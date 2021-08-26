@@ -21,6 +21,7 @@
 #include <vector>
 #include <string>
 #include <unordered_map>
+#include <map>
 #include <atomic>
 #include "src/lite_kernel.h"
 #include "include/ms_tensor.h"
@@ -77,9 +78,13 @@ class LiteSession : public session::LiteSession {
   int Resize(const std::vector<mindspore::tensor::MSTensor *> &inputs,
              const std::vector<std::vector<int>> &dims) override;
 
+  void InitExecutionConfig(std::map<std::string, TypeId> *config) { execution_plan_ = config; }
+
   void set_model(Model *model) { this->model_ = model; }
 
   const std::vector<kernel::LiteKernel *> &get_kernels() const { return this->kernels_; }
+
+  const Delegate *get_delegate() const { return this->delegate_.get(); }
 
  protected:
   static void ConvertTensorsQuantParam(const schema::Tensor *src_tensor, lite::Tensor *dst_tensor);
@@ -156,6 +161,7 @@ class LiteSession : public session::LiteSession {
 #endif
   std::unique_ptr<SchedulerCb> sched_cb_;
   std::shared_ptr<Delegate> delegate_ = nullptr;
+  std::map<std::string, TypeId> *execution_plan_ = nullptr;
 };
 }  // namespace lite
 }  // namespace mindspore

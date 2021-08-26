@@ -104,6 +104,7 @@ class MS_API BenchmarkFlags : public virtual FlagParser {
     // common
     AddFlag(&BenchmarkFlags::model_file_, "modelFile", "Input model file", "");
     AddFlag(&BenchmarkFlags::in_data_file_, "inDataFile", "Input data file, if not set, use random input", "");
+    AddFlag(&BenchmarkFlags::config_file_, "configFile", "Config file", "");
     AddFlag(&BenchmarkFlags::device_, "device", "CPU | GPU | NPU", "CPU");
     AddFlag(&BenchmarkFlags::cpu_bind_mode_, "cpuBindMode",
             "Input 0 for NO_BIND, 1 for HIGHER_CPU, 2 for MID_CPU, default value: 1", 1);
@@ -136,6 +137,7 @@ class MS_API BenchmarkFlags : public virtual FlagParser {
   // common
   std::string model_file_;
   std::string in_data_file_;
+  std::string config_file_;
   std::vector<std::string> input_data_list_;
   InDataType in_data_type_ = kBinary;
   std::string in_data_type_in_ = "bin";
@@ -297,6 +299,7 @@ class MS_API BenchmarkBase {
 
  protected:
   BenchmarkFlags *flags_;
+  std::vector<std::string> benchmark_tensor_names_;
   std::unordered_map<std::string, CheckTensor *> benchmark_data_;
   std::unordered_map<std::string, int> data_type_map_{
     {"FLOAT", kNumberTypeFloat}, {"INT8", kNumberTypeInt8}, {"INT32", kNumberTypeInt32}, {"UINT8", kNumberTypeUInt8}};

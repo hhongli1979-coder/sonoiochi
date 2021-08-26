@@ -527,7 +527,7 @@ void KernelRuntime::AssignCommunicationNodeOutputMem(MemType type, const AnfNode
       return;
     }
     if (context_ptr->get_param<bool>(MS_CTX_ENABLE_HCCL)) {
-      mem_size = mem_manager_->GetCommonAlignSize(mem_size);
+      mem_size = MemoryManager::GetCommonAlignSize(mem_size);
     }
     total_size += mem_size;
     align_size_list.emplace_back(mem_size);
@@ -582,7 +582,7 @@ DeviceAddressPtr KernelRuntime::PreAssignCNodeMemory(const AnfNodePtr &anf_node,
   MS_EXCEPTION_IF_NULL(kernel_mod);
   auto output_sizes = kernel_mod->GetOutputSizeList();
   if (output_sizes.size() <= index) {
-    MS_LOG(EXCEPTION) << "Previous node output size < node index";
+    MS_LOG(EXCEPTION) << "Previous node output size " << output_sizes.size() << " <= node index " << index;
   }
   std::string output_format = AnfAlgo::GetOutputFormat(anf_node, index);
   auto output_type = AnfAlgo::GetOutputDeviceDataType(anf_node, index);
@@ -614,7 +614,7 @@ void KernelRuntime::AssignCommunicationNodeInputMem(MemType type, const AnfNodeP
       MS_LOG(EXCEPTION) << "Communication node inputs only support CNode";
     }
     MS_EXCEPTION_IF_NULL(address);
-    auto mem_size = mem_manager_->GetCommonAlignSize(address->size());
+    auto mem_size = MemoryManager::GetCommonAlignSize(address->size());
     total_size += mem_size;
     addr_size.emplace_back(address, mem_size);
   }
@@ -958,7 +958,7 @@ void KernelRuntime::GenAddrCleanLaunchArgs(const CNodePtr &cnode, AddressPtrList
 }
 
 void KernelRuntime::LaunchKernelEvent(const std::vector<std::vector<std::function<void()>>> &kernel_events,
-                                      size_t index) {
+                                      size_t index) const {
   if (index >= kernel_events.size()) {
     return;
   }
@@ -1008,6 +1008,32 @@ void KernelRuntime::DebugStreamSync(const CNodePtr &kernel) {
   }
 }
 
+bool KernelRuntime::LaunchKernel(const AnfNodePtr &kernel) {
+  auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  AddressPtrList kernel_inputs;
+  AddressPtrList kernel_workspaces;
+  AddressPtrList kernel_outputs;
+  GenLaunchArgs(*kernel_mod, kernel, &kernel_inputs, &kernel_workspaces, &kernel_outputs);
+  bool ret;
+  if (AnfAlgo::IsCommunicationOp(kernel)) {
+    if (pynative_mode_profiling_flag_) {
+      ret = LaunchKernelWithPynativeProfiling(kernel_mod, kernel->fullname_with_scope(), kernel_inputs,
+                                              kernel_workspaces, kernel_outputs, communication_stream_);
+    } else {
+      ret = kernel_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, communication_stream_);
+    }
+  } else {
+    if (pynative_mode_profiling_flag_) {
+      ret = LaunchKernelWithPynativeProfiling(kernel_mod, kernel->fullname_with_scope(), kernel_inputs,
+                                              kernel_workspaces, kernel_outputs, stream_);
+    } else {
+      ret = kernel_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, stream_);
+    }
+  }
+  return ret;
+}
+
 bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph) {
   const auto &kernels = graph.execution_order();
   std::vector<DynamicKernelPtr> dynamic_kernel_list;
@@ -1042,8 +1068,6 @@ bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph) {
     } else {
       auto &kernel = kernels[i];
       MS_EXCEPTION_IF_NULL(kernel);
-      auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
-      MS_EXCEPTION_IF_NULL(kernel_mod);
 
       // Skip transpose kernel with "nop_op" attr which is not hidden or removed in PyNative infer scenario. Transpose
       // kernel, which is not supposed to be executed, is generated in TransDataSplit to support specific Transdata.
@@ -1056,26 +1080,7 @@ bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph) {
         }
         continue;
       }
-      AddressPtrList kernel_inputs;
-      AddressPtrList kernel_workspaces;
-      AddressPtrList kernel_outputs;
-      GenLaunchArgs(*kernel_mod, kernel, &kernel_inputs, &kernel_workspaces, &kernel_outputs);
-      bool ret;
-      if (AnfAlgo::IsCommunicationOp(kernel)) {
-        if (pynative_mode_profiling_flag_) {
-          ret = LaunchKernelWithPynativeProfiling(kernel_mod, kernel->fullname_with_scope(), kernel_inputs,
-                                                  kernel_workspaces, kernel_outputs, communication_stream_);
-        } else {
-          ret = kernel_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, communication_stream_);
-        }
-      } else {
-        if (pynative_mode_profiling_flag_) {
-          ret = LaunchKernelWithPynativeProfiling(kernel_mod, kernel->fullname_with_scope(), kernel_inputs,
-                                                  kernel_workspaces, kernel_outputs, stream_);
-        } else {
-          ret = kernel_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, stream_);
-        }
-      }
+      auto ret = LaunchKernel(kernel);
       if (!ret) {
         MS_LOG(ERROR) << "Launch kernel failed.";
         return false;
@@ -1088,7 +1093,7 @@ bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph) {
   return true;
 }
 
-bool KernelRuntime::LaunchKernel(const session::KernelGraph *graph) {
+bool KernelRuntime::LaunchKernels(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   if (!LaunchKernelMod(*graph)) {
     MS_LOG(ERROR) << "LaunchKernelMod failed!";

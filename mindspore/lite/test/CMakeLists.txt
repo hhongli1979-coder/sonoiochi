@@ -50,7 +50,7 @@ if(SUPPORT_TRAIN)
     list(APPEND KERNEL_OP_SRC ${KERNEL_OP_TRAIN_SRC})
 endif()
 
-if(ENABLE_FP16)
+if(MSLITE_ENABLE_FP16)
     list(APPEND KERNEL_OP_SRC ${FP16_KERNEL_OP_SRC})
 endif()
 
@@ -122,6 +122,7 @@ set(TEST_LITE_SRC
         ${LITE_DIR}/src/common/tensor_util.cc
         ${LITE_DIR}/src/common/context_util.cc
         ${LITE_DIR}/src/common/file_utils.cc
+        ${LITE_DIR}/src/common/config_file.cc
         ${LITE_DIR}/src/common/utils.cc
         ${LITE_DIR}/src/common/dynamic_library_loader.cc
         ${LITE_DIR}/src/common/string_util.cc
@@ -328,6 +329,7 @@ set(TEST_SRC
         ${TEST_CASE_KERNEL_SRC}
         ${TEST_DIR}/main.cc
         ${TEST_DIR}/common/common_test.cc
+        ${TEST_DIR}/st/mix_data_type_test.cc
         ${TEST_DIR}/ut/src/infer_test.cc
         ${TEST_DIR}/ut/src/utils_test.cc
         ${TEST_DIR}/ut/src/dynamic_library_loader_test.cc
@@ -335,6 +337,9 @@ set(TEST_SRC
         ${TEST_DIR}/ut/src/lite_mindrt_test.cc
         ${TEST_DIR}/ut/src/registry/registry_test.cc
         ${TEST_DIR}/ut/src/registry/registry_custom_op_test.cc
+        ${TEST_DIR}/st/multiple_device_test.cc
+        ${TEST_DIR}/st/mindrt_parallel_runtime_test.cc
+        ${TEST_DIR}/st/mix_data_type_test.cc
         )
 
 if(MSLITE_ENABLE_CONVERTER)
@@ -374,7 +379,7 @@ if(MSLITE_GPU_BACKEND STREQUAL opencl)
             )
 endif()
 
-if(ENABLE_FP16)
+if(MSLITE_ENABLE_FP16)
     file(GLOB_RECURSE TEST_CASE_KERNEL_FP16_SRC
             ${TEST_DIR}/ut/src/runtime/kernel/arm/fp16/*.cc
             )
@@ -389,7 +394,7 @@ if(ENABLE_FP16)
             )
 endif()
 
-if(ENABLE_FP16 AND SUPPORT_TRAIN)
+if(MSLITE_ENABLE_FP16 AND SUPPORT_TRAIN)
     file(GLOB_RECURSE TEST_CASE_KERNEL_FP16_SRC_GRAD
             ${TEST_DIR}/ut/src/runtime/kernel/arm/fp16_grad/*.cc)
     list(APPEND TEST_SRC ${TEST_CASE_KERNEL_FP16_SRC_GRAD})
@@ -411,7 +416,7 @@ target_link_libraries(lite-test
         mindspore::gtest
         )
 
-if(PLATFORM_ARM AND ENABLE_FP16)
+if(PLATFORM_ARM AND MSLITE_ENABLE_FP16)
     target_link_libraries(lite-test nnacl_fp16_mid)
     if(PLATFORM_ARM64)
         target_link_libraries(lite-test nnacl_optimize_mid)

@@ -231,7 +231,7 @@ KernelWithIndex AnfRuntimeAlgorithm::VisitKernel(const AnfNodePtr &anf_node, siz
   }
 }
 
-KernelWithIndex AnfRuntimeAlgorithm::VisitKernelWithReturnType(const AnfNodePtr &anf_node, int index,
+KernelWithIndex AnfRuntimeAlgorithm::VisitKernelWithReturnType(const AnfNodePtr &anf_node, size_t index,
                                                                bool visit_nop_node,
                                                                const std::vector<PrimitivePtr> &return_types) {
   MS_EXCEPTION_IF_NULL(anf_node);
@@ -347,7 +347,7 @@ std::vector<KernelWithIndex> AnfRuntimeAlgorithm::GetAllOutputWithIndex(const An
   }
   // The output may be the tuple of node, so need visit all the outputs of node.
   for (size_t i = 0; i < outputs_num; ++i) {
-    auto output_with_index = AnfAlgo::VisitKernelWithReturnType(node, SizeToInt(i), false, return_types);
+    auto output_with_index = AnfAlgo::VisitKernelWithReturnType(node, i, false, return_types);
     MS_EXCEPTION_IF_NULL(output_with_index.first);
 
     // The depend and makeTuple node need recurse.
@@ -857,8 +857,7 @@ std::vector<size_t> AnfRuntimeAlgorithm::GetInputDeviceShape(const AnfNodePtr &n
   if (trans::IsNeedPadding(format, infer_shape.size())) {
     infer_shape = trans::PaddingShape(infer_shape, format, GetInputReshapeType(node, input_idx));
   }
-  auto input_node_index = GetPrevNodeOutput(node, input_idx);
-  return trans::TransShapeToDevice(infer_shape, format, input_node_index.first, input_node_index.second);
+  return trans::TransShapeToDevice(infer_shape, format, node, input_idx, false);
 }
 
 std::string AnfRuntimeAlgorithm::GetInputReshapeType(const AnfNodePtr &node, size_t input_idx) {
@@ -2055,8 +2054,7 @@ std::vector<size_t> AnfRuntimeAlgorithm::GetInputRealDeviceShapeIfExist(const An
     auto max_shape = GetInputMaxShape(anf_node, index);
     std::transform(max_shape.begin(), max_shape.end(), device_shape.begin(), IntToSize);
     auto format = GetInputFormat(anf_node, index);
-    auto input_node_index = GetPrevNodeOutput(anf_node, index);
-    trans::TransShapeToDevice(device_shape, format, input_node_index.first, input_node_index.second);
+    trans::TransShapeToDevice(device_shape, format, anf_node, index, false);
   }
   return device_shape;
 }
@@ -2071,6 +2069,24 @@ std::vector<size_t> AnfRuntimeAlgorithm::GetOutputRealDeviceShapeIfExist(const A
     trans::TransShapeToDevice(device_shape, format, anf_node, index);
   }
   return device_shape;
+}
+
+void AnfRuntimeAlgorithm::GetAllVisitedCNode(const CNodePtr &anf_node, std::vector<AnfNodePtr> *used_kernels) {
+  MS_EXCEPTION_IF_NULL(anf_node);
+  MS_EXCEPTION_IF_NULL(used_kernels);
+  auto input_size = anf_node->inputs().size() - 1;
+  for (size_t i = 0; i < input_size; ++i) {
+    auto input = AnfAlgo::GetInputNode(anf_node, i);
+    if (!input->isa<CNode>()) {
+      continue;
+    }
+    auto input_cnode = input->cast<CNodePtr>();
+    if (!IsRealKernelCNode(input_cnode) || opt::IsNopNode(input_cnode)) {
+      GetAllVisitedCNode(input_cnode, used_kernels);
+    } else {
+      used_kernels->push_back(input);
+    }
+  }
 }
 
 void AnfRuntimeAlgorithm::GetAllFatherRealNode(const AnfNodePtr &anf_node, std::vector<AnfNodePtr> *result,
@@ -2239,6 +2255,138 @@ bool AnfRuntimeAlgorithm::IsNodeInputContainMonad(const AnfNodePtr &node) {
     }
   }
   return false;
+}
+
+void AnfRuntimeAlgorithm::CacheAddrForGraph(const KernelGraphPtr &kernel_graph) {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  auto nodes = kernel_graph->execution_order();
+  for (auto &kernel : nodes) {
+    // Skip transpose kernel with "nop_op" attr which is not hidden or removed in PyNative infer scenario. Transpose
+    // kernel, which is not supposed to be executed, is generated in TransDataSplit to support specific Transdata.
+    // And hard code here should be removed after new Transdata programme is implemented in the foreseeable future.
+    if (HasNodeAttr("nop_op", kernel)) {
+      for (size_t idx = 0; idx < GetOutputTensorNum(kernel); idx += 1) {
+        auto real_input = GetRealInputIndex(kernel, idx);
+        auto device_address = GetPrevNodeMutableOutputAddr(kernel, real_input);
+        SetOutputAddr(device_address, idx, kernel.get());
+      }
+      continue;
+    }
+    auto kernel_mod = GetKernelMod(kernel);
+    MS_EXCEPTION_IF_NULL(kernel_mod);
+    if (GetCNodeName(kernel) == kAtomicAddrCleanOpName) {
+      CacheAddrForAtomicClean(kernel, kernel_mod);
+      continue;
+    }
+    CacheAddrForKernel(kernel, kernel_mod);
+  }
+}
+
+void AnfRuntimeAlgorithm::CacheAddrForKernel(const AnfNodePtr &node, kernel::KernelMod *kernel_mod) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  std::vector<AddressPtr> kernel_inputs;
+  std::vector<AddressPtr> kernel_workspaces;
+  std::vector<AddressPtr> kernel_outputs;
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto visit_nop_node = (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode);
+  size_t input_num = GetInputTensorNum(node);
+  for (size_t i = 0; i < input_num; ++i) {
+    auto op_name = GetCNodeName(cnode);
+    constexpr auto none_placeholder_index = 3;
+    if (op_name == kDynamicRNNOpName && i == none_placeholder_index) {
+      continue;
+    }
+    if (op_name == kDynamicGRUV2OpName) {
+      auto none_index = GetNodeAttr<std::vector<int64_t>>(cnode, "placeholder_index");
+      auto item = std::find(none_index.begin(), none_index.end(), i);
+      if (item != none_index.end()) {
+        continue;
+      }
+    }
+    auto real_input = GetRealInputIndex(node, i);
+    auto device_address = GetPrevNodeOutputAddr(node, real_input, visit_nop_node);
+    MS_EXCEPTION_IF_NULL(device_address);
+    kernel::AddressPtr input = std::make_shared<kernel::Address>();
+    MS_EXCEPTION_IF_NULL(input);
+    input->addr = const_cast<void *>(device_address->GetPtr());
+    MS_EXCEPTION_IF_NULL(input->addr);
+    input->size = device_address->GetSize();
+    kernel_inputs.emplace_back(input);
+  }
+  for (size_t i = 0; i < kernel_mod->GetOutputSizeList().size(); ++i) {
+    auto device_address = GetOutputAddr(node, i, visit_nop_node);
+    kernel::AddressPtr output = std::make_shared<kernel::Address>();
+    MS_EXCEPTION_IF_NULL(output);
+    output->addr = const_cast<void *>(device_address->GetPtr());
+    MS_EXCEPTION_IF_NULL(output->addr);
+    output->size = device_address->GetSize();
+    kernel_outputs.emplace_back(output);
+  }
+  for (size_t i = 0; i < kernel_mod->GetWorkspaceSizeList().size(); ++i) {
+    auto device_address = GetWorkspaceAddr(node, i);
+    kernel::AddressPtr workspace = std::make_shared<kernel::Address>();
+    MS_EXCEPTION_IF_NULL(workspace);
+    workspace->addr = const_cast<void *>(device_address->GetPtr());
+    MS_EXCEPTION_IF_NULL(workspace->addr);
+    workspace->size = device_address->GetSize();
+    kernel_workspaces.emplace_back(workspace);
+  }
+  kernel_mod->set_inputs_addr(kernel_inputs);
+  kernel_mod->set_workspaces_addr(kernel_workspaces);
+  kernel_mod->set_outputs_addr(kernel_outputs);
+}
+
+void AnfRuntimeAlgorithm::CacheAddrForAtomicClean(const AnfNodePtr &node, kernel::KernelMod *kernel_mod) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  std::vector<AddressPtr> kernel_inputs;
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  if (cnode->inputs().size() != 2) {
+    MS_LOG(EXCEPTION) << "Atomic Addr clean Node Input nodes not equal 2.";
+  }
+  MS_EXCEPTION_IF_NULL(cnode->inputs()[1]);
+  auto pre_node = (cnode->inputs()[1])->cast<CNodePtr>();
+  // set clean output address
+  if (HasNodeAttr(kAttrAtomicOutputIndexs, pre_node)) {
+#if defined(__APPLE__)
+    auto clean_output_indexes = GetNodeAttr<std::vector<int>>(pre_node, kAttrAtomicOutputIndexs);
+#else
+    auto clean_output_indexes = GetNodeAttr<std::vector<size_t>>(pre_node, kAttrAtomicOutputIndexs);
+#endif
+    for (auto index : clean_output_indexes) {
+      auto device_address = GetOutputAddr(pre_node, index);
+      kernel::AddressPtr input = std::make_shared<kernel::Address>();
+      MS_EXCEPTION_IF_NULL(input);
+      input->addr = const_cast<void *>(device_address->GetPtr());
+      MS_EXCEPTION_IF_NULL(input->addr);
+      input->size = device_address->GetSize();
+      kernel_inputs.emplace_back(input);
+    }
+    MS_LOG(DEBUG) << "AtomicAddClean clean output size:" << clean_output_indexes.size();
+  }
+  // set clean workspace address
+  if (HasNodeAttr(kAttrAtomicWorkspaceIndexs, pre_node)) {
+#if defined(__APPLE__)
+    auto clean_workspaces_indexes = GetNodeAttr<std::vector<int>>(pre_node, kAttrAtomicWorkspaceIndexs);
+#else
+    auto clean_workspaces_indexes = GetNodeAttr<std::vector<size_t>>(pre_node, kAttrAtomicWorkspaceIndexs);
+#endif
+    for (const auto &index : clean_workspaces_indexes) {
+      auto device_address = GetWorkspaceAddr(pre_node, index);
+      kernel::AddressPtr workspace = std::make_shared<kernel::Address>();
+      MS_EXCEPTION_IF_NULL(workspace);
+      workspace->addr = const_cast<void *>(device_address->GetPtr());
+      MS_EXCEPTION_IF_NULL(workspace->addr);
+      workspace->size = device_address->GetSize();
+      kernel_inputs.emplace_back(workspace);
+    }
+  }
+  kernel_mod->set_inputs_addr(kernel_inputs);
 }
 }  // namespace session
 }  // namespace mindspore

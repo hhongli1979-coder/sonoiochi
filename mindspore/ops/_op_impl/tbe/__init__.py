@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -92,6 +92,7 @@ from .tensor_add import _tensor_add_tbe
 from .tensor_add_ds import _tensor_add_ds_tbe
 from .trans_data import _trans_data_tbe
 from .trans_data_ds import _trans_data_ds_tbe
+from .trans_data_rnn import _trans_data_rnn_tbe
 from .top_k import _top_k_tbe
 from .matmul import _matmul_tbe
 from .matmul_ds import _matmul_ds_tbe
@@ -142,6 +143,7 @@ from .one_hot import _one_hot_tbe
 from .one_hot_ds import _one_hot_ds_tbe
 from .equal import _equal_tbe
 from .equal_ds import _equal_ds_tbe
+from .lerp import _lerp_tbe
 from .less import _less_tbe
 from .less_equal import _less_equal_tbe
 from .logical_and import _logical_and_tbe
@@ -393,9 +395,13 @@ from .not_equal_ds import _not_ds_equal_tbe
 from .reciprocal_ds import _reciprocal_ds_tbe
 from .ctc_loss_v2 import _ctc_loss_v2_tbe
 from .ctc_loss_v2_grad import _ctc_loss_v2_grad_tbe
+from .roll import _roll_tbe
 from .soft_shrink import _soft_shrink_tbe
+from .erfinv import _erfinv_tbe
 from .soft_shrink_grad import _soft_shrink_grad_tbe
+from .index_add import _index_add_tbe
 from .hsigmoid_grad import _hsigmoid_grad_tbe
 from .hsigmoid import _hsigmoid_tbe
 from .hshrink import _hshrink_tbe
 from .hshrink_grad import _hshrink_grad_tbe
+from .new_im2col import _new_im2col_tbe

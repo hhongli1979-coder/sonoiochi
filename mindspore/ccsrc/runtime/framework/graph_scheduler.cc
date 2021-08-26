@@ -39,6 +39,7 @@
 #include "debug/debugger/debugger.h"
 #endif
 #include "profiler/device/profiling.h"
+#include "debug/common.h"
 
 namespace mindspore {
 namespace runtime {
@@ -1377,7 +1378,7 @@ void GraphScheduler::LinkDataArrow(KernelActor *const to_actor, const GraphCompi
   if (from_kernel->isa<Parameter>() && graph_compiler_info.control_node_parser_->IsCallInputKernelGraph(graph)) {
     const auto &kernel_with_index = GetFrontNodeByKernelGraph(from_kernel, graph);
     const auto &real_front_node_with_index =
-      AnfAlgo::VisitKernelWithReturnType(kernel_with_index.first, SizeToInt(kernel_with_index.second));
+      AnfAlgo::VisitKernelWithReturnType(kernel_with_index.first, kernel_with_index.second);
     if (HasAbstractRef(real_front_node_with_index.first)) {
       (void)to_actor->device_tensor_store_keys_.emplace_back(to_kernel_with_input_idx.second,
                                                              real_front_node_with_index.first);
@@ -2816,12 +2817,8 @@ void GraphScheduler::DumpActor(const ActorSet *actor_set, const GraphCompilerInf
   if (!save_graphs) {
     return;
   }
-  auto save_graphs_path = context_ptr->get_param<std::string>(MS_CTX_SAVE_GRAPHS_PATH);
-  if (save_graphs_path.empty()) {
-    save_graphs_path = ".";
-  }
 
-  std::string filename = save_graphs_path + "/actor_set_" + actor_set->name_ + ".ir";
+  std::string filename = GetSaveGraphsPathName("actor_set_" + actor_set->name_ + ".ir");
   std::ofstream ofs(filename);
   if (!ofs.is_open()) {
     MS_LOG(ERROR) << "Open file [" << filename << "] failed!";

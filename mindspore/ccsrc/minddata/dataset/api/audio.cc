@@ -23,6 +23,7 @@
 #include "minddata/dataset/audio/ir/kernels/bandpass_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/bandreject_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/bass_biquad_ir.h"
+#include "minddata/dataset/audio/ir/kernels/complex_norm_ir.h"
 #include "minddata/dataset/audio/ir/kernels/frequency_masking_ir.h"
 #include "minddata/dataset/audio/ir/kernels/time_masking_ir.h"
 #include "minddata/dataset/audio/ir/kernels/time_stretch_ir.h"
@@ -136,9 +137,19 @@ std::shared_ptr<TensorOperation> BassBiquad::Parse() {
   return std::make_shared<BassBiquadOperation>(data_->sample_rate_, data_->gain_, data_->central_freq_, data_->Q_);
 }
 
+// ComplexNorm Transform Operation.
+struct ComplexNorm::Data {
+  explicit Data(float power) : power_(power) {}
+  float power_;
+};
+
+ComplexNorm::ComplexNorm(float power) : data_(std::make_shared<Data>(power)) {}
+
+std::shared_ptr<TensorOperation> ComplexNorm::Parse() { return std::make_shared<ComplexNormOperation>(data_->power_); }
+
 // FrequencyMasking Transform Operation.
 struct FrequencyMasking::Data {
-  Data(bool iid_masks, int32_t frequency_mask_param, int32_t mask_start, double mask_value)
+  Data(bool iid_masks, int32_t frequency_mask_param, int32_t mask_start, float mask_value)
       : iid_masks_(iid_masks),
         frequency_mask_param_(frequency_mask_param),
         mask_start_(mask_start),
@@ -146,10 +157,10 @@ struct FrequencyMasking::Data {
   int32_t frequency_mask_param_;
   int32_t mask_start_;
   bool iid_masks_;
-  double mask_value_;
+  float mask_value_;
 };
 
-FrequencyMasking::FrequencyMasking(bool iid_masks, int32_t frequency_mask_param, int32_t mask_start, double mask_value)
+FrequencyMasking::FrequencyMasking(bool iid_masks, int32_t frequency_mask_param, int32_t mask_start, float mask_value)
     : data_(std::make_shared<Data>(iid_masks, frequency_mask_param, mask_start, mask_value)) {}
 
 std::shared_ptr<TensorOperation> FrequencyMasking::Parse() {
@@ -159,15 +170,15 @@ std::shared_ptr<TensorOperation> FrequencyMasking::Parse() {
 
 // TimeMasking Transform Operation.
 struct TimeMasking::Data {
-  Data(bool iid_masks, int64_t time_mask_param, int64_t mask_start, double mask_value)
+  Data(bool iid_masks, int32_t time_mask_param, int32_t mask_start, float mask_value)
       : iid_masks_(iid_masks), time_mask_param_(time_mask_param), mask_start_(mask_start), mask_value_(mask_value) {}
-  int64_t time_mask_param_;
-  int64_t mask_start_;
+  int32_t time_mask_param_;
+  int32_t mask_start_;
   bool iid_masks_;
-  double mask_value_;
+  float mask_value_;
 };
 
-TimeMasking::TimeMasking(bool iid_masks, int64_t time_mask_param, int64_t mask_start, double mask_value)
+TimeMasking::TimeMasking(bool iid_masks, int32_t time_mask_param, int32_t mask_start, float mask_value)
     : data_(std::make_shared<Data>(iid_masks, time_mask_param, mask_start, mask_value)) {}
 
 std::shared_ptr<TensorOperation> TimeMasking::Parse() {
@@ -190,6 +201,7 @@ TimeStretch::TimeStretch(float hop_length, int n_freq, float fixed_rate)
 std::shared_ptr<TensorOperation> TimeStretch::Parse() {
   return std::make_shared<TimeStretchOperation>(data_->hop_length_, data_->n_freq_, data_->fixed_rate_);
 }
+
 }  // namespace audio
 }  // namespace dataset
 }  // namespace mindspore

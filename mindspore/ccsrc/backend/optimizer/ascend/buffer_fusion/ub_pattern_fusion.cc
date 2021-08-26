@@ -72,11 +72,11 @@ CNodePtr CreateFusionOp(const std::vector<AnfNodePtr> &inputs_list, const std::v
   MS_EXCEPTION_IF_NULL(fusion_op);
 
   std::vector<std::string> input_names;
-  for (uint8_t i = 0; i < inputs_list.size(); i++) {
+  for (size_t i = 0; i < inputs_list.size(); i++) {
     (void)input_names.emplace_back("input" + std::to_string(i));
   }
   std::vector<std::string> output_names;
-  for (uint8_t i = 0; i < outputs_list.size(); i++) {
+  for (size_t i = 0; i < outputs_list.size(); i++) {
     (void)output_names.emplace_back("output" + std::to_string(i));
   }
 
@@ -469,10 +469,9 @@ bool UbPatternFusion::FuseBufferFusionPattern(session::KernelGraph *kernel_graph
   if (!old_build.empty()) {
     kernel_mods = mindspore::kernel::KernelFusion(fusion_scope_infos);
   } else if (!fusion_scope_infos.empty()) {
-    auto build_manager = kernel::ascend::AscendKernelCompileManager::GetInstance();
-    MS_EXCEPTION_IF_NULL(build_manager);
-    build_manager->ResetOldTask();
-    kernel_mods = build_manager->AscendFusionOpCompile(fusion_scope_infos);
+    auto &build_manager = kernel::ascend::AscendKernelCompileManager::GetInstance();
+    kernel_mods = build_manager.AscendFusionOpCompile(fusion_scope_infos);
+    build_manager.ResetOldTask();
   }
   std::set<int64_t> fusion_ids;
   for (auto &buffer_fusion_info : buffer_fusion_infos) {

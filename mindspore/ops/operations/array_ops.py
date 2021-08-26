@@ -1264,7 +1264,7 @@ class Fill(PrimitiveWithInfer):
         return out
 
 
-class Ones(PrimitiveWithInfer):
+class Ones(Primitive):
     r"""
     Creates a tensor filled with value ones.
 
@@ -1301,27 +1301,6 @@ class Ones(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize Ones"""
-
-    def __infer__(self, dims, dtype):
-        if isinstance(dims['value'], int):
-            shape = (dims['value'],)
-        else:
-            shape = dims['value']
-        validator.check_value_type("shape", shape, [tuple], self.name)
-        for i, item in enumerate(shape):
-            validator.check_non_negative_int(item, shape[i], self.name)
-        valid_types = [mstype.bool_, mstype.int8, mstype.int16, mstype.int32, mstype.int64,
-                       mstype.uint8, mstype.uint16, mstype.uint32, mstype.uint64,
-                       mstype.float16, mstype.float32, mstype.float64]
-        validator.check_types_same_and_valid({"value": dtype['value']}, valid_types, self.name)
-        x_nptype = mstype.dtype_to_nptype(dtype['value'])
-        ret = np.ones(shape, x_nptype)
-        out = {
-            'value': Tensor(ret),
-            'shape': shape,
-            'dtype': x_nptype,
-        }
-        return out
 
 
 class Zeros(Primitive):
@@ -1770,6 +1749,10 @@ class ArgMaxWithValue(PrimitiveWithInfer):
     Note:
         In auto_parallel and semi_auto_parallel mode, the first output index can not be used.
 
+    .. warning::
+        - If there are multiple maximum values, the index of the first maximum value is used.
+        - The value range of "axis" is [-dims, dims - 1]. "dims" is the dimension length of "input_x".
+
     Args:
         axis (int): The dimension to reduce. Default: 0.
         keep_dims (bool): Whether to reduce dimension, if true, the output will keep same dimension with the input,
@@ -1777,7 +1760,7 @@ class ArgMaxWithValue(PrimitiveWithInfer):
 
     Inputs:
         - **input_x** (Tensor) - The input tensor, can be any dimension. Set the shape of input tensor as
-          :math:`(x_1, x_2, ..., x_N)`.
+          :math:`(x_1, x_2, ..., x_N)`. And the data type only support mindspore.float16 or float32.
 
     Outputs:
         tuple (Tensor), tuple of 2 tensors, containing the corresponding index and the maximum value of the input
@@ -1833,6 +1816,10 @@ class ArgMinWithValue(PrimitiveWithInfer):
 
     Note:
         In auto_parallel and semi_auto_parallel mode, the first output index can not be used.
+
+    .. warning::
+        - If there are multiple minimum values, the index of the first minimum value is used.
+        - The value range of "axis" is [-dims, dims - 1]. "dims" is the dimension length of "input_x".
 
     Args:
         axis (int): The dimension to reduce. Default: 0.
@@ -2111,7 +2098,7 @@ class UnsortedSegmentMin(PrimitiveWithCheck):
     Inputs:
         - **input_x** (Tensor) - The shape is :math:`(x_1, x_2, ..., x_R)`.
           The data type must be float16, float32 or int32.
-        - **segment_ids** (Tensor) - A `1-D` tensor whose shape is :math:`(x_1)`, the value must be >= 0.
+        - **segment_ids** (Tensor) - A `1-D` tensor whose shape is :math:`(x_1)`, the value must be non-negative tensor.
           The data type must be int32.
         - **num_segments** (int) - The value specifies the number of distinct `segment_ids`.
 
@@ -2170,7 +2157,7 @@ class UnsortedSegmentMax(PrimitiveWithCheck):
     Inputs:
         - **input_x** (Tensor) - The shape is :math:`(x_1, x_2, ..., x_R)`.
           The data type must be float16, float32 or int32.
-        - **segment_ids** (Tensor) - A `1-D` tensor whose shape is :math:`(x_1)`, the value must be >= 0.
+        - **segment_ids** (Tensor) - A `1-D` tensor whose shape is :math:`(x_1)`, the value must be non-negative tensor.
           The data type must be int32.
         - **num_segments** (int) - The value specifies the number of distinct `segment_ids`.
 
@@ -2226,7 +2213,7 @@ class UnsortedSegmentProd(PrimitiveWithInfer):
     Inputs:
         - **input_x** (Tensor) - The shape is :math:`(x_1, x_2, ..., x_R)`.
           With float16, float32 or int32 data type.
-        - **segment_ids** (Tensor) - A `1-D` tensor whose shape is :math:`(x_1)`, the value must be >= 0.
+        - **segment_ids** (Tensor) - A `1-D` tensor whose shape is :math:`(x_1)`, the value must be non-negative tensor.
           Data type must be int32.
         - **num_segments** (int) - The value specifies the number of distinct `segment_ids`,
           must be greater than 0.
@@ -2296,6 +2283,9 @@ class Concat(PrimitiveWithInfer):
 
         (x_1, x_2, ..., \sum_{i=1}^Nx_{mi}, ..., x_R)
 
+    .. warning::
+        "axis" is in the range [-len(x.shape), len(x.shape)].
+
     Args:
         axis (int): The specified axis. Default: 0.
 
@@ -2303,8 +2293,8 @@ class Concat(PrimitiveWithInfer):
         - **input_x** (tuple, list) - A tuple or a list of input tensors.
           Suppose there are two tensors in this tuple or list, namely x1 and x2.
           To perform `Concat` in the axis 0 direction, except for the 0th axis, all other axes should be equal,
-          that is, :math:`x1.shape[1] == x2.shape[1], x1.shape[2] == x2.shape[2], ..., x1.shape[R] == x2.shape[R]',
-          where the :math:`R' indicates the last axis.
+          that is, :math:`x1.shape[1] == x2.shape[1], x1.shape[2] == x2.shape[2], ..., x1.shape[R] == x2.shape[R]`,
+          where the :math:`R` indicates the last axis.
 
     Outputs:
         Tensor, the shape is :math:`(x_1, x_2, ..., \sum_{i=1}^Nx_{mi}, ..., x_R)`.
@@ -2732,6 +2722,9 @@ class ReverseV2(PrimitiveWithInfer):
     """
     Reverses specific dimensions of a tensor.
 
+    .. warning::
+        "axis" must be within the rank of "input_x".
+
     Args:
         axis (Union[tuple(int), list(int)): The indices of the dimensions to reverse.
 
@@ -2838,7 +2831,7 @@ class Rint(PrimitiveWithInfer):
         return x_dtype
 
 
-class Select(PrimitiveWithInfer):
+class Select(Primitive):
     r"""
 
     Returns the selected elements, either from input :math:`x` or input :math:`y`, depending on the `condition`.
@@ -2899,28 +2892,6 @@ class Select(PrimitiveWithInfer):
     def __init__(self):
         """Initialize Select."""
         self.init_prim_io_names(inputs=['condition', 'x', 'y'], outputs=['output'])
-
-    def infer_shape(self, cond_shape, x_shape, y_shape):
-        if cond_shape != x_shape or x_shape != y_shape:
-            raise ValueError('The x_shape and y_shape must be the same as cond_shape.')
-        return x_shape
-
-    def infer_dtype(self, cond_type, x_type, y_type):
-        validator.check_subclass("x_type", x_type, mstype.tensor, self.name)
-        validator.check_subclass("y_type", y_type, mstype.tensor, self.name)
-        validator.check_tensor_dtype_valid("cond", cond_type, [mstype.bool_], self.name)
-        if x_type != y_type:
-            raise TypeError('\'%s\' the x_type %s must be the same as y_type %s.' % (self.name, x_type, y_type))
-        return x_type
-
-    def infer_value(self, cond, x, y):
-        if cond is not None and x is not None and y is not None:
-            cond = cond.asnumpy()
-            x = x.asnumpy()
-            y = y.asnumpy()
-            out = np.where(cond, x, y)
-            return Tensor(out)
-        return None
 
 
 def _compute_slicing_length(begin, end, stride, x_shape, i):
@@ -3740,7 +3711,7 @@ class TensorScatterAdd(PrimitiveWithInfer):
 
     The last axis of `indices` is the depth of each index vectors. For each index vector,
     there must be a corresponding value in `update`. The shape of `update` should be
-    equal to the shape of `input_x[indices]`.
+    equal to the shape of `input_x[indices]`. For more details, see use cases.
 
     Note:
         If some values of the `indices` are out of bound, instead of raising an index error,
@@ -3767,7 +3738,16 @@ class TensorScatterAdd(PrimitiveWithInfer):
         >>> input_x = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]), mindspore.float32)
         >>> indices = Tensor(np.array([[0, 0], [0, 0]]), mindspore.int32)
         >>> update = Tensor(np.array([1.0, 2.2]), mindspore.float32)
+        >>> # Next, demonstrate the approximate operation process of this operator:
+        >>> # 1, indices[0] = [0, 0], indices[1] = [0, 0]
+        >>> # 2, And input_x[0, 0] = -0.1
+        >>> # 3, So input_x[indices] = [-0.1, -0.1]
+        >>> # 4, Satisfy the above formula: input_x[indices].shape=(2) == update.shape=(2)
         >>> op = ops.TensorScatterAdd()
+        >>> # 5, Perform the addition operation for the first time:
+        >>> #      first_input_x = input_x[0][0] + update[0] = [[0.9, 0.3, 3.6], [0.4, 0.5, -3.2]]
+        >>> # 6, Perform the addition operation for the second time:
+        >>> #      second_input_x = input_x[0][0] + update[1] = [[3.1, 0.3, 3.6], [0.4, 0.5, -3.2]]
         >>> output = op(input_x, indices, update)
         >>> print(output)
         [[ 3.1  0.3  3.6]
@@ -5988,6 +5968,7 @@ class TensorScatterMax(PrimitiveWithInfer):
 
     The last axis of the index is the depth of each index vector. For each index vector,
     there must be a corresponding value in update. The shape of update should be equal to the shape of input_x[indices].
+    For more details, see use cases.
 
     Note:
         If some values of the `indices` are out of bound, instead of raising an index error,
@@ -6014,7 +5995,16 @@ class TensorScatterMax(PrimitiveWithInfer):
         >>> input_x = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]), mindspore.float32)
         >>> indices = Tensor(np.array([[0, 0], [0, 0]]), mindspore.int32)
         >>> update = Tensor(np.array([1.0, 2.2]), mindspore.float32)
+        >>> # Next, demonstrate the approximate operation process of this operator:
+        >>> # 1, indices[0] = [0, 0], indices[1] = [0, 0]
+        >>> # 2, And input_x[0, 0] = -0.1
+        >>> # 3, So input_x[indices] = [-0.1, -0.1]
+        >>> # 4, Satisfy the above formula: input_x[indices].shape=(2) == update.shape=(2)
         >>> op = ops.TensorScatterMax()
+        >>> # 5, Perform the max operation for the first time:
+        >>> #      first_input_x = Max(input_x[0][0], update[0]) = [[2.2, 0.3, 3.6], [0.4, 0.5, -3.2]]
+        >>> # 6, Perform the max operation for the second time:
+        >>> #      second_input_x = Max(input_x[0][0], update[0]) = [[2.2, 0.3, 3.6], [0.4, 0.5, -3.2]]
         >>> output = op(input_x, indices, update)
         >>> print(output)
         [[ 2.2  0.3  3.6]
@@ -6046,6 +6036,7 @@ class TensorScatterMin(PrimitiveWithInfer):
 
     The last axis of the index is the depth of each index vector. For each index vector,
     there must be a corresponding value in update. The shape of update should be equal to the shape of input_x[indices].
+    For more details, see use cases.
 
     Note:
         If some values of the `indices` are out of bound, instead of raising an index error,
@@ -6072,7 +6063,16 @@ class TensorScatterMin(PrimitiveWithInfer):
         >>> input_x = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]), mindspore.float32)
         >>> indices = Tensor(np.array([[0, 0], [0, 0]]), mindspore.int32)
         >>> update = Tensor(np.array([1.0, 2.2]), mindspore.float32)
+        >>> # Next, demonstrate the approximate operation process of this operator:
+        >>> # 1, indices[0] = [0, 0], indices[1] = [0, 0]
+        >>> # 2, And input_x[0, 0] = -0.1
+        >>> # 3, So input_x[indices] = [-0.1, -0.1]
+        >>> # 4, Satisfy the above formula: input_x[indices].shape=(2) == update.shape=(2)
         >>> op = ops.TensorScatterMin()
+        >>> # 5, Perform the min operation for the first time:
+        >>> #      first_input_x = Min(input_x[0][0], update[0]) = [[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]
+        >>> # 6, Perform the min operation for the second time:
+        >>> #      second_input_x = Min(input_x[0][0], update[1]) = [[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]
         >>> output = op(input_x, indices, update)
         >>> print(output)
         [[ -0.1  0.3  3.6]
@@ -6107,7 +6107,7 @@ class TensorScatterSub(PrimitiveWithInfer):
 
     The last axis of `indices` is the depth of each index vectors. For each index vector,
     there must be a corresponding value in `update`. The shape of `update` should be
-    equal to the shape of `input_x[indices]`.
+    equal to the shape of `input_x[indices]`. For more details, see use cases.
 
     Note:
         If some values of the `indices` are out of bound, instead of raising an index error,
@@ -6134,7 +6134,16 @@ class TensorScatterSub(PrimitiveWithInfer):
         >>> input_x = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]), mindspore.float32)
         >>> indices = Tensor(np.array([[0, 0], [0, 0]]), mindspore.int32)
         >>> update = Tensor(np.array([1.0, 2.2]), mindspore.float32)
+        >>> # Next, demonstrate the approximate operation process of this operator:
+        >>> # 1, indices[0] = [0, 0], indices[1] = [0, 0]
+        >>> # 2, And input_x[0, 0] = -0.1
+        >>> # 3, So input_x[indices] = [-0.1, -0.1]
+        >>> # 4, Satisfy the above formula: input_x[indices].shape=(2) == update.shape=(2)
         >>> op = ops.TensorScatterSub()
+        >>> # 5, Perform the subtract operation for the first time:
+        >>> #      first_input_x = input_x[0][0] - update[0] = [[-1.1, 0.3, 3.6], [0.4, 0.5, -3.2]]
+        >>> # 6, Perform the subtract operation for the second time:
+        >>> #      second_input_x = input_x[0][0] - update[1] = [[-3.3, 0.3, 3.6], [0.4, 0.5, -3.2]]
         >>> output = op(input_x, indices, update)
         >>> print(output)
         [[-3.3000002  0.3        3.6      ]

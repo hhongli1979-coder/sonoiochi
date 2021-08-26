@@ -81,6 +81,18 @@ def test_recursive_grad():
     f2(x, y)
 
 
+class IndexAdd(nn.Cell):
+    """IndexAdd net definition"""
+
+    def __init__(self, axis):
+        super(IndexAdd, self).__init__()
+        self.index_add = P.IndexAdd(axis)
+        self.input_x = Parameter(Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]).astype(np.float32)))
+
+    def construct(self, indices, updates):
+        return self.index_add(self.input_x, indices, updates)
+
+
 class InputBackward(nn.Cell):
     def __init__(self, network):
         super(InputBackward, self).__init__()
@@ -1239,6 +1251,12 @@ test_case_math_ops = [
         'desc_inputs': [Tensor(np.random.rand(24000, 4).astype(np.bool_))],
         'desc_bprop': [[256, 4], [256, 4]],
         'skip': ['backward']}),
+    ('Lerp', {
+        'block': P.Lerp(),
+        'desc_inputs': [Tensor(np.array([1., 2., 3., 4.]).astype(np.float32)),
+                        Tensor(np.array([10., 10., 10., 10.]).astype(np.float32)),
+                        Tensor(0.5, mstype.float32)],
+        'desc_bprop': [Tensor(np.array([1., 2., 3., 4.]).astype(np.float32))]}),
     ('LessEqual', {
         'block': P.LessEqual(),
         'desc_inputs': [Tensor(np.random.rand(4).astype(np.float16)),
@@ -1661,6 +1679,15 @@ test_case_math_ops = [
                         Tensor(np.random.rand(4).astype(np.int32))],
         'desc_bprop': [],
         'skip': ['backward']}),
+    ('Erfinv', {
+        'block': P.Erfinv(),
+        'desc_inputs': [Tensor(np.array([0.1, 0.1, 0.1]).astype(np.float16))],
+        'desc_bprop': [Tensor(np.array([1, 1, 1]).astype(np.float16))]}),
+    ('IndexAdd', {
+        'block': IndexAdd(1),
+        'desc_inputs': (Tensor(np.array([0, 1, 2]).astype(np.int32)),
+                        Tensor(np.array([[0.5, 1.0, 1.5], [1.0, 1.5, 2.0], [2.0, 2.5, 3.0]]).astype(np.float32))),
+        'desc_bprop': [Tensor(np.array([[1, 1, 1], [1, 1, 1], [1, 1, 1]]).astype(np.float32))]}),
 ]
 
 test_case_nn_ops = [
@@ -2189,6 +2216,10 @@ test_case_nn_ops = [
                         Tensor(np.zeros((1, 1, 2, 2)), mstype.uint16)],
         'desc_bprop': [],
         'skip': ['backward']}),
+    ('Roll', {
+        'block': nn.Roll(shift=[1, -2], axis=[0, 1]),
+        'desc_inputs': [Tensor([[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]], mstype.float32)],
+        'desc_bprop': [Tensor([[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]], mstype.float32)]}),
     ('SoftShrink', {
         'block': P.SoftShrink(),
         'desc_inputs': [Tensor(np.array([[0.5297, 0.7871, 1.1754], [0.7836, 0.6218, -1.1542]]), mstype.float32)],

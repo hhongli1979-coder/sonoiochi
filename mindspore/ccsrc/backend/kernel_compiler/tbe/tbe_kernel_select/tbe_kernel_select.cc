@@ -96,7 +96,7 @@ void TbeKernelSelect::GetCommonPatternKernelInfo(const OpInfo &op_info) {
   size_t real_output_tensor_num = AnfAlgo::GetOutputTensorNum(cnode_ptr_);
   const auto outputs_info = op_info.outputs_ptr();
   if (inputs_info.empty() && outputs_info.empty()) {
-    MS_LOG(EXCEPTION) << "op info input & output is null, please check.";
+    MS_LOG(EXCEPTION) << AnfAlgo::GetCNodeName(cnode_ptr_) << "'s op info input & output is null, please check.";
   }
   // create kernel build info from opinfo
   size_t kernel_build_info_num =
@@ -271,9 +271,8 @@ bool TbeKernelSelect::TbeCheckSupported(const KernelBuildInfoIter &kernel_build_
     }
     ret = AscendKernelBuildClient::Instance().CheckSupported(kernel_json.dump());
   } else {
-    auto build_manager = kernel::ascend::AscendKernelCompileManager::GetInstance();
-    MS_EXCEPTION_IF_NULL(build_manager);
-    if (!build_manager->AscendOpCheckSupported(cnode_ptr_)) {
+    auto &build_manager = kernel::ascend::AscendKernelCompileManager::GetInstance();
+    if (!build_manager.AscendOpCheckSupported(cnode_ptr_)) {
       MS_LOG(WARNING) << "Tbe check supported failed";
       ret = false;
     }
@@ -448,9 +447,8 @@ std::string TbeKernelSelect::OpSelectFormat() {
   } else {
     MS_LOG(INFO) << "Format select for node:[" << AnfAlgo::GetCNodeName(cnode_ptr_) << ", "
                  << cnode_ptr_->fullname_with_scope() << "].";
-    auto build_manager = kernel::ascend::AscendKernelCompileManager::GetInstance();
-    MS_EXCEPTION_IF_NULL(build_manager);
-    res_json_str = build_manager->AscendOpSelectFormat(cnode_ptr_);
+    auto &build_manager = kernel::ascend::AscendKernelCompileManager::GetInstance();
+    res_json_str = build_manager.AscendOpSelectFormat(cnode_ptr_);
   }
   return res_json_str;
 }

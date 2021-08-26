@@ -242,8 +242,12 @@ class Cell(Cell_):
 
     @pipeline_stage.setter
     def pipeline_stage(self, value):
+        if isinstance(value, bool):
+            raise TypeError("'pipeline_stage' must be int type, but got bool.")
         if not isinstance(value, int):
             raise TypeError("'pipeline_stage' must be int type.")
+        if value < 0:
+            raise TypeError("'pipeline_stage' can not less than 0.")
         self._pipeline_stage = value
         for item in self.trainable_params():
             item.add_pipeline_stage(value)
@@ -1458,4 +1462,6 @@ class GraphCell(Cell):
         return self.graph(*inputs)
 
     def __call__(self, *inputs):
+        self.phase = "graph_load_from_mindir"
+        self._add_attr("graph_load_from_mindir", self.graph)
         return self.compile_and_run(*inputs)
