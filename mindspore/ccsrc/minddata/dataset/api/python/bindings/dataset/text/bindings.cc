@@ -111,6 +111,7 @@ PYBIND_REGISTER(VectorsOp, 0, ([](const py::module *m) {
                         double *ptr = reinterpret_cast<double *>(bf.ptr);
                         for (int i = 0; i < bf.shape[0]; ++i) unknown_init.push_back(ptr[i]);
                       }
+                      std::vector<double> res;
                       return VectorsOp::LookupPy(dict, tokens, unknown_init);
                     });
                 }));
