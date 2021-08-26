@@ -608,13 +608,13 @@ atc --input_format=NCHW \
 
   (6)、安装MindX SDK开发套件包。
 
-  - 若用户指定了安装路径。以安装路径“/home/work/MindX_SDK”为例：
+  若用户指定了安装路径。以安装路径“/home/work/MindX_SDK”为例：
 
   ```shell
   ./Ascend-mindxsdk-mxmanufacture_{version}_linux-aarch64.run --install --install-path=/home/work/MindX_SDK
   ```
 
-  - 若用户未指定安装路径：
+  若用户未指定安装路径：
 
   ```shell
   ./Ascend-mindxsdk-mxmanufacture_2.0.1_linux-aarch64.run --install

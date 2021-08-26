@@ -17,14 +17,14 @@
 #ifndef MXBASE_RESNEXT101CLASSIFYOPENCV_H
 #define MXBASE_RESNEXT101CLASSIFYOPENCV_H
 #include <opencv2/opencv.hpp>
-#include <string>
-#include <memory>
-#include <vector>
-#include <vector>
 #include "MxBase/DvppWrapper/DvppWrapper.h"
 #include "MxBase/ModelInfer/ModelInferenceProcessor.h"
 #include "ClassPostProcessors/Resnet50PostProcessor.h"
 #include "MxBase/Tensor/TensorContext/TensorContext.h"
+#include <string>
+#include <memory>
+#include <vector>
+#include <map>
 
 struct InitParam {
   uint32_t deviceId;
