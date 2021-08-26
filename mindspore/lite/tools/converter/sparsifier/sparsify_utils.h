@@ -27,6 +27,8 @@
 #include <algorithm>
 #include <limits>
 #include <utility>
+#include "tools/converter/graphdef_transform.h"
+#include "schema/inner/model_generated.h"
 #include "ops/mat_mul.h"
 #include "ops/lstm.h"
 #include "ops/fusion/full_connection.h"
@@ -46,11 +48,13 @@ namespace mindspore::lite::sparsify {
   constexpr double kWeightLearningRate = 1e-5;
   constexpr double kBiasLearningRate = 1e-4;
   constexpr double kEpsilon = 1e-9;
+  constexpr size_t kMillisecondsBase = 10;
 
 
   struct PostSparsifyConfig {
     std::vector<std::string> image_paths;
     uint32_t batch_count{50};
+    uint32_t epoch_num{50};
     uint32_t thread_num{1};
     std::vector<std::vector<std::vector<int>>> input_shapes;  // different input
   };
@@ -67,7 +71,7 @@ namespace mindspore::lite::sparsify {
  * */
   class SparsifyStrategy {
   public:
-    explicit SparsifyStrategy(size_t weightSize, size_t covWeightQuantChannelThreshold = 16);
+    explicit SparsifyStrategy(size_t weightSize);
 
     ~SparsifyStrategy() = default;
 
@@ -80,11 +84,9 @@ namespace mindspore::lite::sparsify {
     bool CanTensorSparsified(const AnfNodePtr &inputNode) const;
 
     size_t m_weight_size_;
-    size_t m_conv_weight_quant_channel_threshold_;
 
   private:
     static const std::vector<std::string> conv_types_;
-    static const std::vector<std::string> mul_types_;
   };
 
   constexpr float delta = 0.1;

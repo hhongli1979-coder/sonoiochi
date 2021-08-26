@@ -170,7 +170,7 @@ set(LITE_SRC
         ${SRC_DIR}/ops/ops_utils.cc
         ${SRC_DIR}/ops/ops_def.cc
         ${SRC_DIR}/train/train_populate_parameter.cc
-        sparsifier/post_training_sparsifier.h sparsifier/post_training_sparsifier.cc sparsifier/sparsify_utils.h sparsifier/sparsify_utils.cc)
+        )
 
 file(GLOB PROTO_FILE ""
         ${TOP_DIR}/third_party/proto/caffe/caffe.proto

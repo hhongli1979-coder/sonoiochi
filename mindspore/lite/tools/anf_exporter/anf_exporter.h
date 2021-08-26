@@ -24,7 +24,6 @@
 #include <utility>
 #include <set>
 #include <list>
-#include "schema/inner/model_generated.h"
 #include "ops/primitive_c.h"
 #include "ir/func_graph.h"
 #include "tools/anf_exporter/fetch_content.h"

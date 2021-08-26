@@ -23,6 +23,9 @@
 namespace mindspore {
 namespace lite {
 STATUS ExportModel(const FuncGraphPtr &graph, const converter::Flags *flags);
+
+FuncGraphPtr CloneFuncGraph(const FuncGraphPtr &graph);
+
 }  // namespace lite
 }  // namespace mindspore
 

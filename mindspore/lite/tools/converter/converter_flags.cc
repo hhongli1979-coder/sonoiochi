@@ -50,6 +50,7 @@ Flags::Flags() {
           "UINT8 | DEFAULT",
           "DEFAULT");
   AddFlag(&Flags::quantTypeStr, "quantType", "Quantization Type. PostTraining | WeightQuant", "");
+  AddFlag(&Flags::sparsifyTypeStr, "sparsifyType", "Sparsification Type. PostTraining | TrainingAware", "");
   AddFlag(&Flags::bitNumIn, "bitNum", "Weight quantization bitNum", "8");
   AddFlag(&Flags::quantWeightSizeStr, "quantWeightSize", "Weight quantization size threshold", "0");
   AddFlag(&Flags::quantWeightChannelStr, "quantWeightChannel", "Channel threshold for weight quantization", "16");
@@ -362,6 +363,10 @@ int Flags::Init(int argc, const char **argv) {
   if (ret != RET_OK) {
     std::cerr << "Init fmk failed." << std::endl;
     return RET_INPUT_PARAM_INVALID;
+  }
+
+  if (this->sparsifyTypeStr == "PostTraining") {
+    this->sparsifyType = schema::SparsifyType_PostTraining;
   }
 
   ret = InitQuantParam();

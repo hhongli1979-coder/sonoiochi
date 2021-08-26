@@ -86,6 +86,9 @@ class Flags : public virtual mindspore::lite::FlagParser {
   std::string bitNumIn;
   int bitNum;
   ParallelSplitConfig parallel_split_config_{};
+  // used for post-training-sparsification
+  std::string sparsifyTypeStr;
+  schema::SparsifyType sparsifyType;
   std::string configFile;
   std::string quantWeightChannelStr;
   int quantWeightChannel;
