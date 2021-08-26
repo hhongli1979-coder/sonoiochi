@@ -164,18 +164,22 @@ class OrderEnforcer {
     if (!loads.empty()) {
       auto update_state = FindLastUpdateState(maketuple);
       if (update_state != nullptr) {
-        std::unordered_set<AnfNodePtr> maketuple_users = GetSpecialOperatorRealUsers(maketuple);
+        std::unordered_set<AnfNodePtr> maketuple_users = FindUsers(maketuple);
         std::unordered_set<AnfNodePtr> no_push_all_users;
         // Push and Pull at the end of the execution order,
         // In order to ensure push and pull operator cut into the same graph, do not put push operator into updatestate
         for (auto maketuple_user : maketuple_users) {
-          if (!IsPrimitiveCNode(maketuple_user, prim::kPrimPush)) {
+          if (!IsPrimitiveCNode(maketuple_user, prim::kPrimPush) &&
+              !IsPrimitiveCNode(maketuple_user, prim::kPrimUpdateState)) {
             no_push_all_users.insert(maketuple_user);
           }
         }
         for (auto load : loads) {
-          std::unordered_set<AnfNodePtr> load_users = GetSpecialOperatorRealUsers(load);
+          std::unordered_set<AnfNodePtr> load_users = FindUsers(load);
           for (auto load_user : load_users) {
+            if (load_user == maketuple) {
+              continue;
+            }
             no_push_all_users.insert(load_user);
           }
         }
@@ -189,22 +193,6 @@ class OrderEnforcer {
   bool IsRef(const AnfNodePtr &node) {
     auto &abs = node->abstract();
     return abs != nullptr && abs->isa<abstract::AbstractRef>();
-  }
-
-  // Find Load or parameter users as the candidate nodes to enforce order of execution.
-  std::unordered_set<AnfNodePtr> GetSpecialOperatorRealUsers(const AnfNodePtr &node) {
-    auto &node_users = manager_->node_users();
-    auto iter = node_users.find(node);
-    if (iter == node_users.end()) {
-      return {};
-    }
-    std::unordered_set<AnfNodePtr> real_users;
-    auto &users = iter->second;
-    for (auto &user : users) {
-      auto &user_node = user.first;
-      real_users.insert(user_node);
-    }
-    return real_users;
   }
 
   bool IsOneOfPrimitive(const AnfNodePtr &node, const std::set<PrimitivePtr> &special_node_types) const {
@@ -232,14 +220,17 @@ class OrderEnforcer {
         continue;
       }
       // load ref users
-      auto loads = FindLoadUsers(input);
+      auto loads = FindUsers(input);
       for (auto load : loads) {
+        if (!IsPrimitiveCNode(load, prim::kPrimLoad)) {
+          continue;
+        }
         std::unordered_set<AnfNodePtr> load_users = FindUsers(load);
         std::unordered_set<AnfNodePtr> real_users;
         for (auto load_user : load_users) {
           // check the special operator, only one level of user is considered for now
           if (IsOneOfPrimitive(load_user, special_operators)) {
-            std::unordered_set<AnfNodePtr> special_real_users = GetSpecialOperatorRealUsers(load_user);
+            std::unordered_set<AnfNodePtr> special_real_users = FindUsers(load_user);
             real_users.insert(special_real_users.begin(), special_real_users.end());
           } else {
             real_users.insert(load_user);
@@ -275,24 +266,15 @@ class OrderEnforcer {
   // Add load users as input edges of the update_state node.
   void AddInputEdges(const CNodePtr &update_state, const std::unordered_set<AnfNodePtr> &load_users) {
     auto sorted_load_users = SortLoadUsers(load_users);
-    auto inputs = update_state->inputs();
-    size_t origin_size = inputs.size();
     for (auto &load_user : sorted_load_users) {
       if (IsPrimitiveCNode(load_user, prim::kPrimMakeTuple) || IsPrimitiveCNode(load_user, prim::kPrimUpdateState)) {
         continue;
       }
-      if (!IsDependOn(load_user, update_state)) {
+      auto inputs = update_state->inputs();
+      if (!IsDependOn(load_user, update_state) && !IsInUpdateState(load_user, update_state)) {
         processed_nodes_.insert(load_user);
-        if (!IsInUpdateState(load_user, update_state)) {
-          inputs.emplace_back(load_user);
-        }
+        manager_->AddEdge(update_state, load_user);
       }
-    }
-    if (inputs.size() > origin_size) {
-      auto new_update_state = func_graph_->NewCNode(inputs);
-      new_update_state->set_abstract(update_state->abstract());
-      new_update_state->set_scope(update_state->scope());
-      manager_->Replace(update_state, new_update_state);
     }
   }
 
@@ -347,14 +329,14 @@ class OrderEnforcer {
     return topo_sort_map_[node1] < topo_sort_map_[node2];
   }
 
-  // Find Load or parameter users as the candidate nodes to enforce order of execution.
-  std::unordered_set<AnfNodePtr> FindUsers(const AnfNodePtr &load_or_param) {
+  // Find node users as the candidate nodes to enforce order of execution.
+  std::unordered_set<AnfNodePtr> FindUsers(const AnfNodePtr &node) {
     auto &node_users = manager_->node_users();
-    auto iter = node_users.find(load_or_param);
+    auto iter = node_users.find(node);
     if (iter == node_users.end()) {
       return {};
     }
-    std::unordered_set<AnfNodePtr> load_param_users;
+    std::unordered_set<AnfNodePtr> anfnode_users;
     auto &users = iter->second;
     for (auto &user : users) {
       auto &user_node = user.first;
@@ -364,26 +346,9 @@ class OrderEnforcer {
       }
       auto cnode = dyn_cast<CNode>(user_node);
       MS_EXCEPTION_IF_NULL(cnode);
-      load_param_users.insert(cnode);
+      anfnode_users.insert(cnode);
     }
-    return load_param_users;
-  }
-
-  std::unordered_set<AnfNodePtr> FindLoadUsers(const AnfNodePtr &param) {
-    auto &node_users = manager_->node_users();
-    auto iter = node_users.find(param);
-    if (iter == node_users.end()) {
-      return {};
-    }
-    std::unordered_set<AnfNodePtr> loads;
-    auto &users = iter->second;
-    for (auto &user : users) {
-      auto &user_node = user.first;
-      if (IsPrimitiveCNode(user_node, prim::kPrimLoad)) {
-        loads.insert(user_node);
-      }
-    }
-    return loads;
+    return anfnode_users;
   }
 
   const FuncGraphPtr &func_graph_;
