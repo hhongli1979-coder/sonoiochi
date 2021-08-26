@@ -16,6 +16,7 @@
 
 #ifndef MXBASE_RESNEXT101CLASSIFYOPENCV_H
 #define MXBASE_RESNEXT101CLASSIFYOPENCV_H
+#include <opencv2/opencv.hpp>
 
 #include "ClassPostProcessors/Resnet50PostProcessor.h"
 #include "MxBase/DvppWrapper/DvppWrapper.h"
@@ -25,7 +26,7 @@
 #include <memory>
 #include <vector>
 #include <map>
-#include <opencv2/opencv.hpp>
+
 
 struct InitParam {
   uint32_t deviceId;
