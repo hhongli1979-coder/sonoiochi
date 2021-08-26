@@ -117,9 +117,22 @@ std::string GetBaseNameForIR(int64_t stage_idx, const std::string &action_name) 
   return oss.str();
 }
 
+bool CheckAllTensor(const ValueTuplePtr &value_tuple) {
+  auto elements = value_tuple->value();
+  for (auto element : elements) {
+    if (!(element->isa<ValueTuple>() && CheckAllTensor(element->cast<ValueTuplePtr>())) &&
+        !(element->isa<MetaTensor>())) {
+      return false;
+    }
+  }
+  return true;
+}
+
 AbstractBasePtr ArgsToAbstract(const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(value);
   bool broaden = value->isa<MetaTensor>() ||
+                 (MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_TUPLE_TENSOR) &&
+                  value->isa<ValueTuple>() && CheckAllTensor(value->cast<ValueTuplePtr>())) ||
                  (MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) && value->isa<Scalar>());
   return abstract::FromValue(value, broaden);
 }
