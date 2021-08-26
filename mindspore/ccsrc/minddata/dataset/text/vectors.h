@@ -51,20 +51,20 @@ class Vectors {
 
  public:
   /// \brief Build vectors from reading a Pre-train word vectors, max_vectors shuold be more than 0
-  /// \param[in] Word vector file path 
+  /// \param[in] Word vector file path
   /// \param[in] by default, initialize out-of-vocabulary word vectors to zero vectors(Default: nullptr).
   /// \param[in] this can be used to limit the number of pre-trained vectors loaded.  (Default: None)
   Vectors(const std::string &file_path, std::shared_ptr<mindspore::MSTensor> unknown_init = nullptr,
           int max_vectors = INT_MAX);
 
   /// \Lookup the vectors of a list of tokens, if word doesn't exist in vectors, return default_vector
-  /// \param[in] a list of tokens to look up 
+  /// \param[in] a list of tokens to look up
   /// \param[in] Whether to look up the token in the lower case (Default: false).
   /// \return  embedding vectors of tokens
   mindspore::MSTensor Lookup(const std::vector<std::string> &tokens, bool lower_case_backup = false);
 
   /// \Lookup the vectors of a word, if word doesn't exist in vectors, return default_vector
-  /// \param[in] a word to look up 
+  /// \param[in] a word to look up
   /// \param[in] Whether to look up the token in the lower case (Default: false).
   /// \return  embedding vectors of tokens
   mindspore::MSTensor Lookup(const std::string &token, bool lower_case_backup = false);
