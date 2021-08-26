@@ -12,18 +12,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-
 import numpy as np
+import pytest
 import mindspore.dataset.text as text
 from mindspore import Tensor
 
 
 PRE_TRAINING_WORD_VECTORS_FILE = "../data/dataset/testVectors/vectors.txt"
-PRE_TRAINING_WORD_CHARNGRAM_FILE = "../data/dataset/testVectors/CharNGram_20.txt"
-
-
-# 'the' ',' '.' 'of' 'to' 'and' 'in' 'a' 'for' 'that' 'on' 'is'
-
+PRE_TRAINING_NOT_EXIST_FILE = "../data/dataset/testVectors/not_exist.txt"
 
 def test_from_file():
     vector = text.Vectors(PRE_TRAINING_WORD_VECTORS_FILE, unknown_init=None, max_vectors=None)
@@ -80,8 +76,35 @@ def test_lookup_lowercase():
     res_array = res.asnumpy()
     assert np.array_equal(res_array, testRes_array)
 
+def test_from_not_exist_file():
+    myUnk = Tensor(np.array([-1, -1, -1, -1, -1]))
+    myMaxVectors = 5
+    try:
+        vector = text.Vectors(PRE_TRAINING_NOT_EXIST_FILE, unknown_init=myUnk, max_vectors=myMaxVectors)
+    except Exception as e:
+        assert str(e) == "Sorry, the file does not exist."
+
+def test_with_wrong_max_vectors():
+    myUnk = Tensor(np.array([-1, -1, -1, -1, -1]))
+    myMaxVectors = -1
+    try:
+        vector = text.Vectors(PRE_TRAINING_WORD_VECTORS_FILE, unknown_init=myUnk, max_vectors=myMaxVectors)
+    except Exception as e:
+        assert str(e) == "max_vectors cannot be less than or equal to zero."
+
+def test_with_not_wrong_unknowninit():
+    myUnk = Tensor(np.array([-1, -1, -1, -1]))
+    myMaxVectors = 5
+    try:
+        vector = text.Vectors(PRE_TRAINING_WORD_VECTORS_FILE, unknown_init=myUnk, max_vectors=myMaxVectors)
+    except Exception as e:
+        assert str(e) == "The count of `unknown_init`s element is different with word vector."
+
 if __name__ == '__main__':
     test_from_file()
     test_from_file_myUnk()
     test_from_file_myMaxVectors()
     test_lookup_lowercase()
+    test_with_wrong_max_vectors()
+    test_from_not_exist_file()
+    test_with_not_wrong_unknowninit()
