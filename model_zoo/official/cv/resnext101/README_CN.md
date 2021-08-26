@@ -105,8 +105,11 @@ resnext101
 └── train.py                            # 训练模型代码
 
 ```
+
 # 2 训练
+
 ## 2.1 数据集
+
 使用的数据集：[ImageNet](http://www.image-net.org/)
 
   (1)数据集大小：约125G, 共1000个类，包含120万张彩色图像
@@ -131,7 +134,7 @@ cd /root/RMX/resnext101
 docker build -t docker_image --build-arg FROM_IMAGE_NAME=base_image:tag .
 ```
 
-***参数说明：***
+参数说明：
 
 | 参数         | 说明                                                         |
 | ------------ | ------------------------------------------------------------ |
@@ -184,7 +187,7 @@ Ascend:
 
 ```
 
-**参数说明：**
+参数说明：
 
 RANK_TABLE_FILE的获取：
 
@@ -358,7 +361,7 @@ Ascend:
     bash run_standalone_train.sh [RANK_TABLE_FILE] [DATA_PATH] [CHECKPOINT_FILE_PATH]
 ```
 
-**参数说明:**
+参数说明:
 
 | 参数                   | 说明                                           |
 | ---------------------- | ---------------------------------------------- |
@@ -379,11 +382,10 @@ LOG0/output/2021-07-31_time_08_27_42/ckpt_0/0-150_1251.ckpt
 2.3.4 模型训练。
      请参考“模型训练”。
 
-
-
 # 3 推理
 
 ## 3.1 准备容器环境
+
 1. 推理数据准备
 
 （1）获取数据。
@@ -552,10 +554,7 @@ atc --input_format=NCHW \
 
 ---结束 
 
-
-
 ## 3.3 sdk推理
-
 
 **前提条件**：进入推理容器环境
 
@@ -604,7 +603,7 @@ atc --input_format=NCHW \
   ```shell
   mkdir -p /home/work/MindX_SDK
   ```
-  
+
   - 若用户未指定安装路径，软件会默认安装到MindX SDK开发套件包所在的路径。
 
   (6)、安装MindX SDK开发套件包。
@@ -614,13 +613,13 @@ atc --input_format=NCHW \
   ```shell
   ./Ascend-mindxsdk-mxmanufacture_{version}_linux-aarch64.run --install --install-path=/home/work/MindX_SDK
   ```
-  
+
   - 若用户未指定安装路径：
 
   ```shell
   ./Ascend-mindxsdk-mxmanufacture_2.0.1_linux-aarch64.run --install
   ```
-  
+
   ![image-20210803113503558](C:\Users\任美香\AppData\Roaming\Typora\typora-user-images\image-20210803113503558.png)
 
   ![image-20210803113544581](C:\Users\任美香\AppData\Roaming\Typora\typora-user-images\image-20210803113544581.png)
@@ -713,7 +712,7 @@ atc --input_format=NCHW \
 
 参数说明：
 
-**参数说明：**
+参数说明：
 
 - resizeHeight：模型高度，请根据模型的实际尺寸输入。
 - resizeWidth：模型宽度，请根据模型的实际尺寸输入。
@@ -852,7 +851,9 @@ result.json示例如下：
 ```
 
 ## 3.4 mxBase推理
+
 ### 推理过程
+
 mxBase是MindX SDK中的一个组件，其头文件和SO均集成在mxVison的run包中。mxBase提供的API可查看mxVison的开发资料和头文件，本章将通过链接SO的方式进行编译。
 
 操作步骤：
@@ -875,6 +876,7 @@ mxBase是MindX SDK中的一个组件，其头文件和SO均集成在mxVison的ru
            return ret;
      }
    ```
+
 步骤2.编译工程
 
    ```shell
@@ -882,6 +884,7 @@ mxBase是MindX SDK中的一个组件，其头文件和SO均集成在mxVison的ru
     doc2unix 'find . *.sh'
     bash build.sh
    ```
+
 步骤3.运行推理服务。
 
    (1). 建立保存结果的文件夹“result”
@@ -907,6 +910,7 @@ mxBase是MindX SDK中的一个组件，其头文件和SO均集成在mxVison的ru
   
   ./resnext101  /data/imagenet_val/
 ```
+
  参数说明：image_path 推理图片路径，如“../data/images/imagenet/”
 
    (3). 在result中查看预测结果
@@ -931,9 +935,13 @@ python3.7 classification_task_metric.py result/ /data/imagnet_val/val_lable.txt 
 
 如果要在modelarts上进行模型的训练，可以参考modelarts的官方指导文档(https://support.huaweicloud.com/modelarts/)
 开始进行模型的训练和模型冻结，具体操作如下：
+
 - 任务类型: 图像分类
+
 - 支持的框架引擎: Ascend-Powered-Engine-Mindspore-1.2.0-python3.7-aarch64
+
 - 算法输入: obs数据集路径
+
 - 算法输出: 训练生成的ckpt模型
 
 ## 4.1 数据集准备
@@ -975,9 +983,9 @@ python3.7 classification_task_metric.py result/ /data/imagnet_val/val_lable.txt 
 |-----output    #用于存放训练模型.ckpt、冻结模型.air等
 ```
 
-**说明：**
+说明：
 
-**上传代码前先把default_config.yaml中的enable_modelarts参数设置为true，这个参数设置为true表可以在modelarts上应用开发**
+上传代码前先把default_config.yaml中的enable_modelarts参数设置为true，这个参数设置为true表可以在modelarts上应用开发
 
 4.2.3 打开ModelArts管理控制平台
 
@@ -1025,6 +1033,7 @@ python3.7 classification_task_metric.py result/ /data/imagnet_val/val_lable.txt 
   详情中包含作业的基本信息、训练参数、日志详情和资源占用情况。
 
 ## 4.4 迁移学习
+
   (1)、数据集准备
   请参见“训练 > 迁移学习指导”，准备训练所需数据集，将其和标签文件上传至对应OBS桶中。 
 
@@ -1041,7 +1050,7 @@ checkpoint_url设置为在obs中ckpt文件的目录   如：obs://resnext101ms-r
 ```
 
   (3)、创建训练作业，进行迁移学习。
-        请参考“创建训练作业”章节。
+  请参考“创建训练作业”章节。
 
 -----结束
 
@@ -1067,5 +1076,5 @@ file_format设置为AIR
 
 (4)、输出文件夹目录下可以看到模型格式为.air
 
-**----结束**
+----结束
 
