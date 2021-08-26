@@ -103,7 +103,7 @@ class TwoReshapeEliminater : public AnfVisitor {
     return nullptr;
   }
 
-  void Visit(const AnfNodePtr &node) override {
+  void Visit(const CNodePtr &node) override {
     if (IsPrimitiveCNode(node, prim::kPrimReshape)) {
       auto &inputs = node->cast<CNodePtr>()->inputs();
       // {PrimReshape, X, Y}
@@ -112,9 +112,14 @@ class TwoReshapeEliminater : public AnfVisitor {
       }
       prim_ = GetValueNode<PrimitivePtr>(inputs[0]);
       x_ = inputs[1];
-    } else {
-      shape_ = node;
     }
+  }
+
+  void Visit(const AnfNodePtr &node) override {
+    if (prim_ == nullptr || x_ == nullptr) {
+      return;
+    }
+    shape_ = node;
   }
 
   void Reset() {
