@@ -39,6 +39,7 @@
 #include "minddata/dataset/kernels/ir/vision/normalize_ir.h"
 #include "minddata/dataset/kernels/ir/vision/normalize_pad_ir.h"
 #include "minddata/dataset/kernels/ir/vision/pad_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_adjust_sharpness_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_affine_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_color_adjust_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_color_ir.h"
@@ -412,6 +413,19 @@ std::shared_ptr<TensorOperation> Pad::Parse() {
   return std::make_shared<PadOperation>(data_->padding_, data_->fill_value_, data_->padding_mode_);
 }
 #endif  // not ENABLE_ANDROID
+
+// RandomAdjustSharpness.
+struct RandomAdjustSharpness::Data {
+	Data(float degree, float prob) : degree_(degree), probability_(prob) {}
+	float degree_;
+	float probability_;
+};
+
+RandomAdjustSharpness::RandomAdjustSharpness(float degree, float prob) : data_(std::make_shared<Data>(degree, prob)) {}
+
+std::shared_ptr<TensorOperation> RandomAdjustSharpness::Parse() {
+	return std::make_shared<RandomAdjustSharpnessOperation>(data_->degree_, data_->probability_);
+}
 
 // RandomAffine Transform Operation.
 struct RandomAffine::Data {

@@ -26,6 +26,7 @@ from mindspore.dataset.core.validator_helpers import check_value, check_uint8, F
 from .utils import Inter, Border, ImageBatchFormat, SliceMode
 
 
+
 def check_crop_size(size):
     """Wrapper method to check the parameters of crop size."""
     type_check(size, (int, list, tuple), "size")
@@ -153,6 +154,22 @@ def check_degrees(degrees):
                 raise ValueError("degrees should be in (min,max) format. Got (max,min).")
         else:
             raise TypeError("If degrees is a sequence, the length must be 2.")
+
+
+def check_random_adjust_sharpness_args(method):
+    """A wrapper that wraps a parameter checker to comfirm probability of RandomAdjustSharpness"""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [degree, prob], _ = parse_user_args(method, *args, **kwargs)
+        type_check(degree, (float, int,), "degree")
+        check_non_negative_float32(degree, "degree")
+        type_check(prob, (float, int,), "prob")
+        check_value(prob, [0., 1.], "prob")
+
+        return method(self, *args, **kwargs)
+
+    return new_method
 
 
 def check_random_color_adjust_param(value, input_name, center=1, bound=(0, FLOAT_MAX_INTEGER), non_negative=True):
