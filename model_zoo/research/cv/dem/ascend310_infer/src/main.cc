@@ -77,10 +77,6 @@ int main(int argc, char **argv) {
     double buffer;
     int test_att_shape1, test_att_shape2;
     std::ifstream myfile0(input0_path);
-    if (!myfile0.is_open()) {
-        std::cout << "can not open this file0" << std::endl;
-        return 0;
-    }
     myfile0 >> test_att_shape1;
     myfile0 >> test_att_shape2;
     double (* test_att)[312] = new double[test_att_shape1][312];
@@ -93,10 +89,6 @@ int main(int argc, char **argv) {
     ///// test_visual /////
     int test_visual_shape1, test_visual_shape2;
     std::ifstream myfile1(input1_path);
-    if (!myfile1.is_open()) {
-        std::cout << "can not open this file1" << std::endl;
-        return 0;
-    }
     myfile1 >> test_visual_shape1;
     myfile1 >> test_visual_shape2;
     double (* test_visual)[1024] = new double[test_visual_shape1][1024];
@@ -108,10 +100,6 @@ int main(int argc, char **argv) {
     ///// test_id /////
     int test_id_shape1, test_id_shape2;
     std::ifstream myfile2(input2_path);
-    if (!myfile2.is_open()) {
-        std::cout << "can not open this file2" << std::endl;
-        return 0;
-    }
     myfile2 >> test_id_shape1;
     myfile2 >> test_id_shape2;
     int test_id[50];
@@ -121,10 +109,6 @@ int main(int argc, char **argv) {
     ///// test_label /////
     int test_label_shape1, test_label_shape2;
     std::ifstream myfile3(input3_path);
-    if (!myfile3.is_open()) {
-        std::cout << "can not open this file3" << std::endl;
-        return 0;
-    }
     myfile3 >> test_label_shape1;
     myfile3 >> test_label_shape2;
     int test_label[2933];
@@ -134,10 +118,6 @@ int main(int argc, char **argv) {
     ///// test_cub_att /////
     double test_cub_att[50][1024];
     std::ifstream myfile4(input4_path);
-    if (!myfile4.is_open()) {
-        std::cout << "can not open this file4" << std::endl;
-        return 0;
-    }
     for (int i = 0; i < 50; i++) {
         for (int j = 0; j < 1024; j++) {
             myfile4 >> test_cub_att[i][j];
