@@ -47,7 +47,7 @@ std::tuple<int, int, int> InferShape(const std::string &file_path, int max_vecto
   std::string line, word;
   std::ifstream file_in;
   file_in.open(file_path, std::ios::in);
-  if(!file_in) {
+  if (!file_in) {
     throw "Error: Fail to read the file:";
   }
   while (std::getline(file_in, line)) {
@@ -106,13 +106,13 @@ Status VectorsOp::BuildFromFile(std::shared_ptr<VectorsOp> *vectors, const std::
   auto real = Common::GetRealPath(file_path);
   if (!real.has_value()) {
     std::cerr << "Error:Get real path failed, path:" << file_path << std::endl;
-    RETURN_STATUS_UNEXPECTED ("Get real path failed, path:" + file_path);
+    RETURN_STATUS_UNEXPECTED("Get real path failed, path:" + file_path);
   }
-  if(max_vectors <= 0) {
+  if (max_vectors <= 0) {
     std::cerr << "Error:The value of max_Vectors cannot be less than zero." << std::endl;
-    RETURN_STATUS_UNEXPECTED ("The value of max_Vectors cannot be less than zero");
+    RETURN_STATUS_UNEXPECTED("The value of max_Vectors cannot be less than zero");
   }
-  if(delimiter_str.size() != 1) {
+  if (delimiter_str.size() != 1) {
     std::cerr << "Error:Only string delimiters of size 1 are supported." << std::endl;
     RETURN_STATUS_UNEXPECTED("Only string delimiters of size 1 are supported.");
   }
@@ -205,7 +205,7 @@ StrMapVector VectorsOp::BuildFromFilePy(const std::string &file_path, int max_ve
   auto real = Common::GetRealPath(file_path);
   if (!real.has_value()) {
     std::cerr << "Error:Get real path failed, path:" << file_path << std::endl;
-    throw ("Get real path failed, path:" + file_path);
+    throw("Get real path failed, path:" + file_path);
   }
   auto realpath = real.value().c_str();
   const char delimiter = delimiter_str.at(0);
