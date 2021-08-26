@@ -94,3 +94,4 @@ if __name__ == '__main__':
 
     # destroy streams
     stream_manager_api.DestroyAllStreams()
+    
