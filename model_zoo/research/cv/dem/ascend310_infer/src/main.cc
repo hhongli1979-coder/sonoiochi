@@ -28,20 +28,16 @@
 
 #include "include/api/model.h"
 #include "include/api/context.h"
-#include "include/api/types.h"
 #include "include/api/serialization.h"
-#include "include/dataset/execute.h"
-#include "include/dataset/vision.h"
 #include "inc/utils.h"
 
 namespace ms = mindspore;
-namespace ds = mindspore::dataset;
 constexpr auto dem_file = "./model/dem.mindir";
-constexpr auto input0_path = "./dem_test_data/test_proto.txt";   // (50, 312)
-constexpr auto input1_path = "./dem_test_data/test_cub_googlenet_bn.txt";   // (2933, 1024)
-constexpr auto input2_path = "./dem_test_data/testclasses_id.txt";   // (50, )
-constexpr auto input3_path = "./dem_test_data/test_labels_cub.txt";   // (2933, )
-constexpr auto input4_path = "./dem_test_data/test_cub_att.txt";   // (50, 1024)
+constexpr auto path0 = "./dem_test_data/test_proto.txt";   // (50, 312)
+constexpr auto path1 = "./dem_test_data/test_cub_googlenet_bn.txt";   // (2933, 1024)
+constexpr auto path2 = "./dem_test_data/testclasses_id.txt";   // (50, )
+constexpr auto path3 = "./dem_test_data/test_labels_cub.txt";   // (2933, )
+constexpr auto path4 = "./dem_test_data/test_cub_att.txt";   // (50, 1024)
 constexpr auto device_id = 0;
 
 int main(int argc, char **argv) {
@@ -74,53 +70,43 @@ int main(int argc, char **argv) {
 
     // load dataset
     ///// test_att /////
-    double buffer;
     int test_att_shape1, test_att_shape2;
-    std::ifstream myfile0(input0_path);
-    myfile0 >> test_att_shape1;
-    myfile0 >> test_att_shape2;
+    std::ifstream f0(path0), f1(path1), f2(path2), f3(path3), f4(path4);
+    f0 >> test_att_shape1 >> test_att_shape2;
     double (* test_att)[312] = new double[test_att_shape1][312];
     for (int i = 0; i < test_att_shape1; i++) {
         for (int j = 0; j < test_att_shape2; j++) {
-            myfile0 >> buffer;
-            test_att[i][j] = buffer;
+            f0 >> test_att[i][j];
         }
     }
     ///// test_visual /////
     int test_visual_shape1, test_visual_shape2;
-    std::ifstream myfile1(input1_path);
-    myfile1 >> test_visual_shape1;
-    myfile1 >> test_visual_shape2;
+    f1 >> test_visual_shape1 >> test_visual_shape2;
     double (* test_visual)[1024] = new double[test_visual_shape1][1024];
     for (int i = 0; i < test_visual_shape1; i++) {
         for (int j = 0; j < test_visual_shape2; j++) {
-            myfile1 >> test_visual[i][j];
+            f1 >> test_visual[i][j];
         }
     }
     ///// test_id /////
     int test_id_shape1, test_id_shape2;
-    std::ifstream myfile2(input2_path);
-    myfile2 >> test_id_shape1;
-    myfile2 >> test_id_shape2;
+    f2 >> test_id_shape1 >> test_id_shape2;
     int test_id[50];
     for (int i = 0; i < test_id_shape1; i++) {
-        myfile2 >> test_id[i];
+        f2 >> test_id[i];
     }
     ///// test_label /////
     int test_label_shape1, test_label_shape2;
-    std::ifstream myfile3(input3_path);
-    myfile3 >> test_label_shape1;
-    myfile3 >> test_label_shape2;
+    f3 >> test_label_shape1 >> test_label_shape2;
     int test_label[2933];
     for (int i = 0; i < test_label_shape1; i++) {
-        myfile3 >> test_label[i];
+        f3 >> test_label[i];
     }
     ///// test_cub_att /////
     double test_cub_att[50][1024];
-    std::ifstream myfile4(input4_path);
     for (int i = 0; i < 50; i++) {
         for (int j = 0; j < 1024; j++) {
-            myfile4 >> test_cub_att[i][j];
+            f4 >> test_cub_att[i][j];
         }
     }
 

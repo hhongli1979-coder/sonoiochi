@@ -53,4 +53,3 @@ int kNNClassify(double *newInput, double (*dataSet)[1024], int *labels) {
     int voteLabel = labels[min_index];
     return voteLabel;
 }
-
