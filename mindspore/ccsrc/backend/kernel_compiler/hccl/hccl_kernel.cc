@@ -102,7 +102,7 @@ bool HcclKernel::Init(const AnfNodePtr &anf_node) {
     MS_LOG(ERROR) << "GetKernelOutputShape fail!";
     return false;
   }
-  if (!HcomUtil::GetHcomDataType(anf_node, &hccl_data_type_list_)) {
+  if (!HcomUtil::GetHcomDataType(anf_node, &hccl_data_type_list_, &hccl_data_type_)) {
     MS_LOG(ERROR) << "GetHcomDataType fail!";
     return false;
   }
@@ -184,7 +184,7 @@ const std::vector<size_t> &HcclKernel::GetOutputSizeList() const {
     loop_size = AnfAlgo::GetOutputTensorNum(anf_node);
   }
   for (ulong i = 0; i < loop_size; ++i) {
-    if (!HcomUtil::GetHcclOpSize(hccl_data_type_list_[0], hccl_kernel_output_shape_list_[i], &size)) {
+    if (!HcomUtil::GetHcclOpSize(hccl_data_type_, hccl_kernel_output_shape_list_[i], &size)) {
       MS_LOG(ERROR) << "GetHcclOpOutputSize failed";
     }
     output_size_list_.push_back(size);
@@ -197,12 +197,11 @@ const std::vector<size_t> &HcclKernel::GetWorkspaceSizeList() const {
   MS_EXCEPTION_IF_NULL(context_ptr);
   bool is_task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
   auto mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
-  if (!workspace_size_list_.empty() || hccl_data_type_list_.empty() || (!is_task_sink && mode == kGraphMode) ||
-      mode == kPynativeMode) {
+  if (!workspace_size_list_.empty() || (!is_task_sink && mode == kGraphMode) || mode == kPynativeMode) {
     return workspace_size_list_;
   }
   workspace_size_list_.emplace_back(
-    hccl::HcclAdapter::GetInstance().CalcWorkspaceSize(anf_node_.lock(), hccl_data_type_list_[0]));
+    hccl::HcclAdapter::GetInstance().CalcWorkspaceSize(anf_node_.lock(), hccl_data_type_));
   return workspace_size_list_;
 }
 
@@ -214,7 +213,9 @@ std::vector<TaskInfoPtr> HcclKernel::GenTask(const std::vector<AddressPtr> &inpu
     MS_LOG(EXCEPTION) << "anf_node pointer is expired.";
   }
   std::string hccl_type = AnfAlgo::GetCNodeName(anf_node);
-  if (hccl_type == kReceive) {
+  if (hccl_type == kAllToAllv) {
+    // check nothing
+  } else if (hccl_type == kReceive) {
     if (outputs.empty()) {
       MS_LOG(EXCEPTION) << "Outputs is empty";
     }
@@ -230,12 +231,8 @@ std::vector<TaskInfoPtr> HcclKernel::GenTask(const std::vector<AddressPtr> &inpu
   MS_EXCEPTION_IF_NULL(outputs.at(0));
   auto output_data_addr = outputs.at(0)->addr;
   std::vector<uint8_t> private_def;
-  if (hccl_data_type_list_.empty()) {
-    MS_LOG(EXCEPTION) << "Hccl data type list is empty";
-  }
-  HcclDataType data_type = hccl_data_type_list_[0];
   std::vector<hccl::HcclTaskInfo> task_info;
-  bool ret = hccl::HcclAdapter::GetInstance().GenTask(anf_node, data_type, &task_info);
+  bool ret = hccl::HcclAdapter::GetInstance().GenTask(anf_node, hccl_data_type_, &task_info);
   if (!ret) {
     MS_LOG(EXCEPTION) << "Gen Task for " << anf_node->DebugString() << " failed.";
   }
@@ -243,7 +240,7 @@ std::vector<TaskInfoPtr> HcclKernel::GenTask(const std::vector<AddressPtr> &inpu
   std::vector<TaskInfoPtr> results;
   for (auto &task : task_info) {
     MS_LOG(INFO) << "HCCL Task : stream_id=" << stream_id << ", count=" << hccl_count_ << ", root_id=" << root_id_
-                 << ", op_type=" << static_cast<int>(op_type_) << ", data_type=" << static_cast<int>(data_type)
+                 << ", op_type=" << static_cast<int>(op_type_) << ", data_type=" << static_cast<int>(hccl_data_type_)
                  << ", workspace_size=" << task.workspace_size << ", stream_num=" << task.stream_num
                  << ", private_def_size=" << task.private_def.size();
 
@@ -266,7 +263,7 @@ std::vector<TaskInfoPtr> HcclKernel::GenTask(const std::vector<AddressPtr> &inpu
       std::make_shared<HcclTaskInfo>(unique_name_, stream_id, hccl::HcclAdapter::GetHcclType(anf_node), input_data_addr,
                                      output_data_addr, workspace_addr, task.workspace_size, task.stream_num,
                                      private_def, hccl::HcclAdapter::GetInstance().GetHcclOpsKernelInfoStore(),
-                                     hccl_count_, root_id_, op_type_, data_type, group_, NeedDump()));
+                                     hccl_count_, root_id_, op_type_, hccl_data_type_, group_, NeedDump()));
   }
 
   return results;
@@ -283,17 +280,14 @@ device::DynamicKernelPtr HcclKernel::GenDynamicKernel(const CNodePtr &cnode_ptr,
   if (inputs.empty()) {
     MS_LOG(EXCEPTION) << "Hccl kernel input is empty";
   }
-  if (hccl_data_type_list_.empty()) {
-    MS_LOG(EXCEPTION) << "Hccl data type list is empty";
-  }
   MS_EXCEPTION_IF_NULL(inputs.at(0));
   auto input_data_addr = inputs.at(0)->addr;
   MS_EXCEPTION_IF_NULL(outputs.at(0));
   auto output_data_addr = outputs.at(0)->addr;
-  HcclDataType data_type = hccl_data_type_list_[0];
 
-  auto executor = std::make_shared<device::ascend::HcclDynamicKernel>(
-    hccl_type, input_data_addr, output_data_addr, hccl_count_, data_type, op_type_, root_id_, stream_ptr, cnode_ptr);
+  auto executor =
+    std::make_shared<device::ascend::HcclDynamicKernel>(hccl_type, input_data_addr, output_data_addr, hccl_count_,
+                                                        hccl_data_type_, op_type_, root_id_, stream_ptr, cnode_ptr);
   return executor;
 }
 }  // namespace kernel

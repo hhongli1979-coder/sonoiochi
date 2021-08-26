@@ -48,6 +48,7 @@ class HcclKernel : public AscendKernelMod {
   std::vector<std::vector<size_t>> hccl_kernel_output_shape_list_;
   std::vector<HcclDataType> hccl_data_type_list_;
   std::vector<std::string> hccl_format_list_;
+  HcclDataType hccl_data_type_;
   uint64_t hccl_count_;
   HcclReduceOp op_type_;
   uint32_t root_id_;
