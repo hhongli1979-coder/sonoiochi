@@ -21,11 +21,11 @@
 #include "MxBase/DvppWrapper/DvppWrapper.h"
 #include "MxBase/ModelInfer/ModelInferenceProcessor.h"
 #include "MxBase/Tensor/TensorContext/TensorContext.h"
-#include <opencv2/opencv.hpp>
 #include <string>
 #include <memory>
 #include <vector>
 #include <map>
+#include <opencv2/opencv.hpp>
 
 struct InitParam {
   uint32_t deviceId;

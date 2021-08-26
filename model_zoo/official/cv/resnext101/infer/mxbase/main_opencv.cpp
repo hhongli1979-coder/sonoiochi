@@ -15,8 +15,8 @@
  */
 
 #include "Resnext101ClassifyOpencv.h"
-#include "MxBase/Log/Log.h"
 #include <dirent.h>
+#include "MxBase/Log/Log.h"
 
 namespace {
 const uint32_t CLASS_NUM = 1000;
