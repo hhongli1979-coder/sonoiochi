@@ -16,16 +16,17 @@
 
 #ifndef MXBASE_RESNEXT101CLASSIFYOPENCV_H
 #define MXBASE_RESNEXT101CLASSIFYOPENCV_H
-#include <opencv2/opencv.hpp>
 
-#include "MxBase/DvppWrapper/DvppWrapper.h"
-#include "MxBase/ModelInfer/ModelInferenceProcessor.h"
-#include "ClassPostProcessors/Resnet50PostProcessor.h"
-#include "MxBase/Tensor/TensorContext/TensorContext.h"
 #include <string>
 #include <vector>
 #include <memory>
 #include <map>
+#include <opencv2/opencv.hpp>
+#include "MxBase/DvppWrapper/DvppWrapper.h"
+#include "MxBase/ModelInfer/ModelInferenceProcessor.h"
+#include "MxBase/Tensor/TensorContext/TensorContext.h"
+#include "ClassPostProcessors/Resnet50PostProcessor.h"
+
 
 
 struct InitParam {
