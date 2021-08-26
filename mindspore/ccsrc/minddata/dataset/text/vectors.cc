@@ -23,13 +23,7 @@ Vectors::Vectors(const std::string &file_path, std::shared_ptr<mindspore::MSTens
   if (unknown_ms != nullptr) {
     Tensor::CreateFromMSTensor(*unknown_ms, &unknown_init);
   }
-  try {
-    if (max_vectors <= 0) throw "The value of max_Vectors cannot be less than zero";
-    VectorsOp::BuildFromFile(&(this->vectorsop), file_path, unknown_init, max_vectors);
-  } catch (const char *msg) {
-    std::cerr << msg << std::endl;
-    exit(1);
-  }
+  this->vector_status = VectorsOp::BuildFromFile(&(this->vectorsop), file_path, unknown_init, max_vectors);
 }
 mindspore::MSTensor Vectors::Lookup(const std::vector<std::string> &tokens, bool lower_case_backup) {
   std::vector<std::string> temp_tokens = tokens;

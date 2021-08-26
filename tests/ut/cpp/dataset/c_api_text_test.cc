@@ -3729,4 +3729,57 @@ TEST_F(MindDataTestPipeline, TestVectorsSuccess5) {
   }
   mindspore::MSTensor res = vectors->Lookup(wordTemp, false);
   EXPECT_MSTENSOR_EQ(res, expected);
+  Status s = vectors->GetStatus(); 
+  EXPECT_EQ(s,Status::OK());
+}
+
+TEST_F(MindDataTestPipeline, TestVectorsFail1) {
+  //  Test with not exist file
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestVectorsFail1.";
+  std::string vectors_dir = datasets_root_path_ + "/testVectors/not_exist.txt";
+
+  int max_vectors = 3;
+  std::vector<double> unkLabels = {-1, -1, -1, -1, -1, -1};
+  TensorPtr tensor_temp;
+  Tensor::CreateFromVector(unkLabels, TensorShape({6}), &tensor_temp);
+  auto t = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(tensor_temp));
+
+  std::shared_ptr<Vectors> vectors = std::make_shared<Vectors>(vectors_dir,
+                                                               std::make_shared<mindspore::MSTensor>(t), max_vectors);
+  Status s = vectors->GetStatus(); 
+  EXPECT_NE(s,Status::OK());
+}
+
+TEST_F(MindDataTestPipeline, TestVectorsFail2) {
+  //  Test with max_vectors <= 0
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestVectorsFail2.";
+  std::string vectors_dir = datasets_root_path_ + "/testVectors/words.txt";
+
+  int max_vectors = -1;
+  std::vector<double> unkLabels = {-1, -1, -1, -1, -1, -1};
+  TensorPtr tensor_temp;
+  Tensor::CreateFromVector(unkLabels, TensorShape({6}), &tensor_temp);
+  auto t = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(tensor_temp));
+
+  std::shared_ptr<Vectors> vectors = std::make_shared<Vectors>(vectors_dir,
+                                                               std::make_shared<mindspore::MSTensor>(t), max_vectors);
+  Status s = vectors->GetStatus();
+  EXPECT_NE(s,Status::OK());
+}
+
+TEST_F(MindDataTestPipeline, TestVectorsFail3) {
+  //  The count of `unknown_init`'s element is different with word vector.
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestVectorsFail3.";
+  std::string vectors_dir = datasets_root_path_ + "/testVectors/words.txt";
+
+  int max_vectors = 3;
+  std::vector<double> unkLabels = {-1, -1, -1, -1, -1};
+  TensorPtr tensor_temp;
+  Tensor::CreateFromVector(unkLabels, TensorShape({5}), &tensor_temp);
+  auto t = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(tensor_temp));
+
+  std::shared_ptr<Vectors> vectors = std::make_shared<Vectors>(vectors_dir,
+                                                               std::make_shared<mindspore::MSTensor>(t), max_vectors);
+  Status s = vectors->GetStatus();
+  EXPECT_NE(s,Status::OK());
 }

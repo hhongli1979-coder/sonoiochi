@@ -21,6 +21,7 @@ from enum import IntEnum
 import mindspore
 import mindspore._c_dataengine as cde
 import numpy as np
+import os
 
 from .validators import check_from_file, check_from_list, check_from_dict, check_from_dataset, \
     check_from_dataset_sentencepiece, check_from_file_sentencepiece, check_save_model
@@ -353,28 +354,65 @@ class Vectors(cde.VectorsOp):
 
     It contains a map that maps each token(str)/tokens(list(str)) to a tensor(Tensor).
     Args:
-         file_path(str): Word vector file path
-         unknown_init(callable,optional):Returns the zero vector by default for an unknown word vector
-         max_vectors(int,optional):Maximum number of word vectors read
+         file_path(str): Word vector file path 
+         unknown_init(callable, optional):by default, initialize out-of-vocabulary word vectors to zero 
+             vectors; can be any function that takes in a Tensor and returns a Tensor of the same size (default=None)
+         max_vectors(int, optional):this can be used to limit the number of pre-trained vectors loaded. 
+             Most pre-trained vector sets are sorted in the descending order of word frequency. Thus, in 
+             situations where the entire set doesn’t fit in memory, or is not needed for another reason, 
+             passing max_vectors can limit the size of the loaded set. (default=None)
+         
+    Examples:
+        >>> import numpy as np
+        >>>
+        >>> trainpath = "../data/dataset/testVectors/train.txt"  #Pre-train word vectors needed
+        >>> myUnk = Tensor(np.array([-1, -1, -1, -1, -1]))
+        >>> myMaxVectors = 5
+        >>> vector = text.Vectors(file_path=trainpath, unknown_init=myUnk, max_vectors=myMaxVectors)
     """
-
+    
     def __init__(self, file_path, unknown_init=None, max_vectors=None):
-        unknown_ = mindspore.Tensor([]) if unknown_init is None else unknown_init
+        if not os.path.exists(file_path):
+           print("Error:Sorry, the file does not exist.")
+           raise FileNotFoundError("Sorry, the file does not exist.")
+        if max_vectors is not None and max_vectors <= 0:
+           print("Error:max_vectors cannot be less than or equal to zero.")
+           raise ValueError("max_vectors cannot be less than or equal to zero.")
+
+        if unknown_init is None:
+           unknown_ = mindspore.Tensor([])
+           flag = 0
+        else:
+           unknown_ = unknown_init
+           flag = 1
         self.unknown_init = unknown_() if hasattr(unknown_, '__call__') else unknown_
         self.max_vectors = -1 if max_vectors is None else max_vectors
         self.tensor_dict = super().make_vector(file_path, self.max_vectors)
         self.dim = len(list(self.tensor_dict.values())[0])
-
+        if flag == 1 and self.unknown_init.asnumpy().shape[0] != self.dim:
+           print("Error:The count of `unknown_init`s element is different with word vector.")
+           raise TypeError("The count of `unknown_init`s element is different with word vector.")
+  
     def lookup(self, tokens, lower_case_backup=False):
         """
             Find the tensor corresponding to the token
 
             Args:
                 tokens(str or list of str): Words or lists of words
-                lower_case_backup(bool, optional): Whether to find the lowercase form of the word
+                lower_case_backup(bool, optional): Whether to find the lowercase form of the word (default=False)
 
             Returns:
                 tensor
+            
+            Examples:
+                >>> import numpy as np
+                >>>
+                >>> trainpath = "../data/dataset/testVectors/train.txt"  #Pre-train word vectors needed
+                >>> myUnk = Tensor(np.array([-1, -1, -1, -1, -1]))
+                >>> myMaxVectors = 5
+                >>> vector = text.Vectors(file_path=trainpath, unknown_init=myUnk, max_vectors=myMaxVectors)
+                >>> testString = ['the', '.', 'that', 'of', 'am']  #set the testString according to Pre-train word vectors
+                >>> print(vector.lookup(testString))  
         """
 
         if not isinstance(tokens, list):
