@@ -11,6 +11,7 @@ set(DATASET_ENGINE_DATASETOPS_SOURCE_SRC_FILES
     random_data_op.cc
     celeba_op.cc
     text_file_op.cc
+    libri_speech_op.cc
     clue_op.cc
     csv_op.cc
     album_op.cc

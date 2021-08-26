@@ -140,6 +140,7 @@ SET(DE_UT_SRCS
         subset_random_sampler_test.cc
         subset_sampler_test.cc
         swap_red_blue_test.cc
+        test_func_libri_speech_dataset.cc
         take_op_test.cc
         task_manager_test.cc
         tensor_row_test.cc

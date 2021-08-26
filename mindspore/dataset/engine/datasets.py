@@ -59,7 +59,7 @@ from .iterators import DictIterator, TupleIterator, DummyIterator, check_iterato
 from .queue import _SharedQueue
 from .validators import check_batch, check_shuffle, check_map, check_filter, check_repeat, check_skip, check_zip, \
     check_rename, check_numpyslicesdataset, check_device_send, check_take, check_project, check_imagefolderdataset, \
-    check_mnist_cifar_dataset, check_manifestdataset, check_tfrecorddataset, check_vocdataset, check_cocodataset, \
+    check_libri_speech_dataset, check_mnist_cifar_dataset, check_manifestdataset, check_tfrecorddataset, check_vocdataset, check_cocodataset, \
     check_celebadataset, check_minddataset, check_generatordataset, check_sync_wait, check_zip_dataset, \
     check_add_column, check_textfiledataset, check_concat, check_random_dataset, check_split, \
     check_bucket_batch_by_length, check_cluedataset, check_save, check_csvdataset, check_paddeddataset, \
@@ -4545,6 +4545,96 @@ class Cifar100Dataset(MappableDataset):
     def parse(self, children=None):
         return cde.Cifar100Node(self.dataset_dir, self.usage, self.sampler)
 
+class LibriSpeechDataset(MappableDataset):
+   
+    """
+    A source dataset for reading and parsing the LibriSpeech dataset.
+
+    The generated dataset has six columns ["waveform", "samplerate", "utterance", "speaker_id", "chapter_id", "utterance_id"].
+    The type of the waveform tensor is float64. The samplerate, speach_id, chapter_id and utterance_id is a scalar uint32.
+    This dataset can take in a sampler. `sampler` and `shuffle` are mutually exclusive. The table
+    below shows what input arguments are allowed and their expected behavior.
+
+    .. list-table:: Expected Order Behavior of Using 'sampler' and 'shuffle'
+       :widths: 25 25 50
+       :header-rows: 1
+
+       * - Parameter `sampler`
+         - Parameter `shuffle`
+         - Expected Order Behavior
+       * - None
+         - None
+         - random order
+       * - None
+         - True
+         - random order
+       * - None
+         - False
+         - sequential order
+       * - Sampler object
+         - None
+         - order defined by sampler
+       * - Sampler object
+         - True
+         - not allowed
+       * - Sampler object
+         - False
+         - not allowed
+
+    Citation of LibriSpeech dataset.
+
+    @inproceedings{panayotov2015librispeech,
+      title={Librispeech: an ASR corpus based on public domain audio books},
+      author={Panayotov, Vassil and Chen, Guoguo and Povey, Daniel and Khudanpur, Sanjeev},
+      booktitle={Acoustics, Speech and Signal Processing (ICASSP), 2015 IEEE International Conference on},
+      pages={5206--5210},
+      year={2015},
+      organization={IEEE}
+    }
+
+    Args:
+        dataset_dir (str): Path to the root directory that contains the dataset.
+        usage (str, optional): Usage of this dataset, can be "dev-clean", "dev-other", "test-clean",
+            "test-other", "train-clean-100", "train-clean-360" and "train-other-500". (default: "train-clean-100")
+        num_samples (int, optional): The number of audio to be included in the dataset
+            (default=None, will read all audio).
+        num_parallel_workers (int, optional): Number of workers to read the data
+            (default=None, will use value set in the config).
+        shuffle (bool, optional): Whether or not to perform shuffle on the dataset
+            (default=None, expected order behavior shown in the table).
+        sampler (Sampler, optional): Object used to choose samples from the
+            dataset (default=None, expected order behavior shown in the table).
+        num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).
+            When this argument is specified, `num_samples` reflects the max sample number of per shard.
+        shard_id (int, optional): The shard ID within `num_shards` (default=None). This
+            argument can only be specified when `num_shards` is also specified.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+            (default=None, which means no cache is used).
+
+    Raises:
+        RuntimeError: If sampler and shuffle are specified at the same time.
+        RuntimeError: If sampler and sharding are specified at the same time.
+        RuntimeError: If num_shards is specified but shard_id is None.
+        RuntimeError: If shard_id is specified but num_shards is None.
+        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+
+    Examples:
+        >>> librispeech_dataset_dir = "/path/librispeech_dataset_directory/"
+        >>> # Read 3 samples from LibriSpeech dataset
+        >>> dataset = ds.LibriSpeechDataset(dataset_dir=librispeech_dataset_dir, num_samples=3)
+        >>> # Note: In librispeech dataset, each dictionary has keys "waveform", "samplerate", "utterance", "speaker_id", "chapter_id", "utterance_id".
+    """  
+    @check_libri_speech_dataset
+    def __init__(self, dataset_dir, usage=None, num_samples=None, num_parallel_workers=None, shuffle=None,
+                 sampler=None, num_shards=None, shard_id=None, cache=None):
+        super().__init__(num_parallel_workers=num_parallel_workers, sampler=sampler, num_samples=num_samples,
+                         shuffle=shuffle, num_shards=num_shards, shard_id=shard_id, cache=cache)
+
+        self.dataset_dir = dataset_dir
+        self.usage = replace_none(usage, "train-clean-100")
+
+    def parse(self, children=None):
+        return cde.LibriSpeechNode(self.dataset_dir, self.usage, self.sampler)
 
 class RandomDataset(SourceDataset):
     """
