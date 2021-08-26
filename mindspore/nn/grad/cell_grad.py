@@ -92,3 +92,57 @@ class Jvp(Cell):
             second_gradient_net = self.second_grad_op(self.first_grad)
             gradient_output = second_gradient_net(u, jvp_input, v)
         return output, gradient_output
+
+
+class Vjp(Cell):
+    """
+    Computes the dot product between a vector `v` and the Jacobian of the given network at the point
+    given by the inputs.
+
+    Args:
+        network (Cell): The network that takes Tensor inputs and returns a tuple of Tensors or a Tensor.
+
+    Inputs:
+        - **inputs** (tuple of Tensors) - The inputs to `net`. Must be a tuple or a list.
+        - **v** (tuple of Tensors or Tensor) - The vector for which the vector Jacobian product is computed.
+          Must have the same size as the output of `network`.
+
+    Outputs:
+        A tuple with:
+            net_output (Tuple(Tensor...)) - The output of `network(inputs)`.
+            vjp (Tuple(Tensor...)) - The result of the dot product.
+    """
+
+    def __init__(self, fn, is_default_v):
+        super(Vjp, self).__init__()
+        self.fn = fn
+        self.is_default_v = is_default_v
+        self.grad = C.GradOperation(get_all=True, sens_param=True)
+        self.grad_single_value = C.GradOperation(sens_param=True)
+        self.oneslike = P.OnesLike()
+        self.make_tuple = Primitive('MakeTuple')
+        self.tuple_len = Primitive("tuple_len")
+        self.issubclass_ = P.IsSubClass()
+        self.typeof = Primitive('typeof')
+
+    def construct(self, *total_input):
+        if not self.is_default_v:
+            vjp_input = total_input[0:-1]
+            v = total_input[-1]
+            output = self.fn(*vjp_input)
+        else:
+            vjp_input = total_input
+            output = self.fn(*vjp_input)
+            if self.issubclass_(self.typeof(output), mstype.tuple_):
+                v = self.make_tuple()
+                for i in range(self.tuple_len(output)):
+                    v = v + self.make_tuple(self.oneslike(output[i]))
+            else:
+                v = self.oneslike(output)
+
+        if self.tuple_len(vjp_input) == 1:
+            gradient_output = self.grad_single_value(self.fn)(*vjp_input, v)
+        else:
+            gradient_output = self.grad(self.fn)(*vjp_input, v)
+
+        return output, gradient_output

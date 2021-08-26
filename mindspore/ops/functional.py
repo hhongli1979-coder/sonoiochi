@@ -21,7 +21,7 @@ from mindspore.common._register_for_tensor import tensor_operator_registry
 from mindspore.ops import _constants
 from .primitive import Primitive
 from ..common import Tensor
-from ..nn.grad import Jvp
+from ..nn.grad import Jvp, Vjp
 from . import operations as P
 from .operations import _grad_ops
 from .composite import GradOperation
@@ -211,6 +211,31 @@ def jvp(fn, jvp_input, v=None):
     else:
         total_input = (jvp_input, v)
     return Jvp(fn)(*total_input)
+
+
+def vjp(fn, vjp_input, v=None):
+    """
+    Function to compute the vector-jacobian-product of the given network. vjp is equivalent to backward mode autodiff.
+
+    Inputs:
+        - **network** (Cell): The network that takes Tensor inputs and returns a tuple of Tensors or a Tensor.
+        - **inputs** (Tensor or tuple/list of Tensors) - The inputs to `net`.
+        - **v** (tuple/list of Tensors or Tensor) - The vector for which the Vector jacobian product is computed.
+          Must have the same size as the output of `network`.
+
+    Outputs:
+        A tuple with:
+            net_output (Tuple(Tensor...)) - The output of `network(inputs)`.
+            vjp (Tuple(Tensor...)) - The result of the vector jacobian product.
+    """
+    inputs_tuple = _to_tuple(vjp_input, "input")
+    if v is not None:
+        v_tuple = _to_tuple(v, "v")
+        if len(inputs_tuple) != 1:
+            return Vjp(fn, False)(*vjp_input, v_tuple)
+        return Vjp(fn, False)(vjp_input, v)
+
+    return Vjp(fn, True)(*inputs_tuple)
 
 
 def grad(fn, grad_first_param=False):
