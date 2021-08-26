@@ -47,7 +47,9 @@ std::tuple<int, int, int> InferShape(const std::string &file_path, int max_vecto
   std::string line, word;
   std::ifstream file_in;
   file_in.open(file_path, std::ios::in);
-  if(!file_in) { throw "Error: Fail to read the file:"; }
+  if(!file_in) {
+    throw "Error: Fail to read the file:";
+  }
   while (std::getline(file_in, line)) {
     str_vec.clear();
     if (vec_dim == -1) {
@@ -104,11 +106,11 @@ Status VectorsOp::BuildFromFile(std::shared_ptr<VectorsOp> *vectors, const std::
   auto real = Common::GetRealPath(file_path);
   if (!real.has_value()) {
     std::cerr << "Error:Get real path failed, path:" << file_path << std::endl;
-    RETURN_STATUS_UNEXPECTED("Get real path failed, path:" + file_path);
+    RETURN_STATUS_UNEXPECTED ("Get real path failed, path:" + file_path);
   }
   if(max_vectors <= 0) {
     std::cerr << "Error:The value of max_Vectors cannot be less than zero." << std::endl;
-    RETURN_STATUS_UNEXPECTED("The value of max_Vectors cannot be less than zero");
+    RETURN_STATUS_UNEXPECTED ("The value of max_Vectors cannot be less than zero");
   }
   if(delimiter_str.size() != 1) {
     std::cerr << "Error:Only string delimiters of size 1 are supported." << std::endl;
@@ -239,7 +241,6 @@ StrMapVector VectorsOp::BuildFromFilePy(const std::string &file_path, int max_ve
     }
   }
   return result;
-  
 }
 
 std::vector<double> VectorsOp::LookupPy(StrMapVector tensor_dict, const std::vector<std::string> &tokens,
