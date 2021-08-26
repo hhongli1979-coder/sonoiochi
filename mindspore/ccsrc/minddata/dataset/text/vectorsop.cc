@@ -128,7 +128,7 @@ Status VectorsOp::BuildFromFile(std::shared_ptr<VectorsOp> *vectors, const std::
   TensorPtr res_unknown_init;
   try {
     res_unknown_init = CheckDefualtTensor(unknown_init, vec_dim);
-  } catch (std::string msg) {
+  } catch (std::string *msg) {
     std::cerr << msg << std::endl;
     RETURN_STATUS_UNEXPECTED("Error: The count of `unknown_init`'s element is different with word vector.");
   }
