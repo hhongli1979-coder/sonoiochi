@@ -15,8 +15,9 @@
  */
 
 #include "Resnext101ClassifyOpencv.h"
-#include "MxBase/DeviceManager/DeviceManager.h"
 #include "MxBase/Log/Log.h"
+#include "MxBase/DeviceManager/DeviceManager.h"
+
 
 
 namespace {
