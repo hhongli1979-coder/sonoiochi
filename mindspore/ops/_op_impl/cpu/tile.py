@@ -31,7 +31,6 @@ tile_op_info = CpuRegOp("Tile") \
     .dtype_format(DataType.BOOL_Default, DataType.BOOL_Default) \
     .get_op_info()
 
-
 @op_info_register(tile_op_info)
 def _tile_cpu():
     """Tile cpu register"""
