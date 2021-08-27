@@ -198,10 +198,6 @@ if(MSLITE_ENABLE_NNIE AND TARGET_HIMIX200 AND PLATFORM_ARM)
     add_subdirectory(tools/benchmark/nnie)
     add_subdirectory(tools/benchmark/nnie_proposal)
 
-    if(MSLITE_ENABLE_NNIE AND (NOT PLATFORM_ARM))
-        add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/tools/converter/nnie)
-    endif()
-
     string(REPLACE "/mindspore/lite" "" TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR})
     set(CORE_DIR ${TOP_DIR}/mindspore/core)
     set(CCSRC_DIR ${TOP_DIR}/mindspore/ccsrc)
@@ -452,11 +448,6 @@ else()
         add_compile_definitions(ENABLE_ANDROID)
         add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/minddata)
     endif()
-
-    add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/src)
-    add_subdirectory(${CCSRC_DIR}/backend/kernel_compiler/cpu/nnacl build)
-
-    add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/micro/coder)
 
     if(NOT APPLE AND MSLITE_ENABLE_TOOLS)
         if(SUPPORT_TRAIN)
