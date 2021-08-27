@@ -65,16 +65,12 @@ using KernelMap = std::map<KernelKey, std::vector<KernelRefCountPtr>>;
 
 class KernelDef {
  public:
-  KernelMap inputs_;
-  KernelMap outputs_;
-  KernelMap wk_space_;
+  KernelRefCountPtrList inputs_;
+  KernelRefCountPtrList outputs_;
+  KernelRefCountPtrList wk_space_;
   NodeType type_ = kCommonNode;
   KernelDef() = default;
   ~KernelDef() = default;
-  void set_input_refs(const KernelRefCountPtrList &kernelRefPtrList) { input_refs_ = kernelRefPtrList; }
-  void set_output_refs(const KernelRefCountPtrList &kernelRefPtrList) { output_refs_ = kernelRefPtrList; }
-  KernelRefCountPtrList input_refs() const { return input_refs_; }
-  KernelRefCountPtrList output_refs() const { return output_refs_; }
   std::vector<int> GetInputRefIndexs() const;
   std::vector<int> GetOutputRefIndexs() const;
   std::vector<int> GetWorkspaceRefIndexs() const;
@@ -82,17 +78,15 @@ class KernelDef {
   uint32_t stream_id() const { return stream_id_; }
   void set_kernel_name(const std::string &kernel_name) { kernel_name_ = kernel_name; }
   std::string kernel_name() const { return kernel_name_; }
-  void set_scope_full_name(const std::string &scop_name) { scop_full_name_ = scop_name; }
-  std::string scope_full_name() const { return scop_full_name_; }
+  void set_scope_full_name(const std::string &scop_name) { scope_full_name_ = scop_name; }
+  std::string scope_full_name() const { return scope_full_name_; }
   void InsertInputKernel(const std::shared_ptr<KernelDef> &input_kernel) { input_kernels_.insert(input_kernel); }
   const std::set<std::shared_ptr<KernelDef>> &input_kernels() { return input_kernels_; }
 
  private:
-  std::string scop_full_name_;
+  std::string scope_full_name_;
   std::string kernel_name_;
   uint32_t stream_id_{0};
-  KernelRefCountPtrList input_refs_;
-  KernelRefCountPtrList output_refs_;
   std::set<std::shared_ptr<KernelDef>> input_kernels_;
 };
 using KernelDefPtr = std::shared_ptr<KernelDef>;

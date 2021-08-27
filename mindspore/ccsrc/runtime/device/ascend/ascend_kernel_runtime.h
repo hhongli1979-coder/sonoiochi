@@ -41,6 +41,7 @@ class AscendKernelRuntime : public KernelRuntime {
   bool Init() override;
   uint32_t GetRankId() override;
   uint32_t GetRankSize() override;
+  void AssignMemory(session::KernelGraph *graph) override;
   bool LoadData(session::KernelGraph *graph) override;
   bool GenTask(const session::KernelGraph *graph);
   void GenKernelEvents(const session::KernelGraph *graph) override;
@@ -75,6 +76,7 @@ class AscendKernelRuntime : public KernelRuntime {
   bool KernelMemNotReuse(const AnfNodePtr &node) override;
 
   void KernelLaunchProfiling(const std::string &kernel_name) override;
+  memswap::MemCopyManagerPtr CreateMemoryCopyManager() override;
 
  private:
   bool InitDevice();
@@ -99,6 +101,28 @@ class AscendKernelRuntime : public KernelRuntime {
   static bool DeleteDumpDir(std::string path);
   static int DeleteDumpFile(std::string path);
   static std::string GetRealPath(std::string path);
+  bool RunOneStep(const session::KernelGraph *graph);
+  void SetMemUnitSize(const session::KernelGraph *graph);
+  bool LaunchKernelDynamic(const session::KernelGraph *graph, bool profiling = false);
+  bool LaunchKernelDynamicMock(const session::KernelGraph *graph);
+  void LaunchKernelWithTimeProfiling(const AnfNodePtr &kernel, const AddressPtrList &inputs,
+                                     const AddressPtrList &workspace, const AddressPtrList &outputs);
+  bool SearchMemSwapScheme(const session::KernelGraph *graph);
+  bool RefineMemSwapScheme(const session::KernelGraph *graph);
+  bool AllocAtomicAddrCleanDynamicRes(const mindspore::CNodePtr &kernel, AddressPtrList *kernel_inputs);
+  bool AllocKernelInputDynamicRes(const AnfNodePtr &kernel, AddressPtrList *kernel_inputs, bool mock);
+  bool AllocKernelOutputDynamicRes(const kernel::KernelMod &kernel_mod, const AnfNodePtr &kernel,
+                                   AddressPtrList *kernel_outputs, const session::KernelGraph *graph, bool mock);
+  bool AllocKernelWorkspaceDynamicRes(const kernel::KernelMod &kernel_mod,
+                                      const AnfNodePtr &kernel, AddressPtrList *kernel_workspaces,
+                                      bool mock);
+  bool AllocKernelDynamicRes(const kernel::KernelMod &kernel_mod, const AnfNodePtr &kernel,
+                             AddressPtrList *kernel_inputs, AddressPtrList *kernel_workspaces,
+                             AddressPtrList *kernel_outputs, const session::KernelGraph *graph, bool mock);
+  bool UpdateRefOutputDynamicRes(const session::KernelGraph *graph, const mindspore::kernel::KernelMod &kernel_mod,
+                                 const AnfNodePtr &kernel, AddressPtrList *kernel_outputs);
+  void FreeKernelDynamicRes(const AnfNodePtr &kernel, const session::KernelGraph *graph);
+  DeviceAddressPtr GetRealOutputDeviceAddress(const KernelGraphPtr &graph, const KernelWithIndex kernel_index);
 
   rtContext_t rt_context_{nullptr};
   bool initialized_{false};

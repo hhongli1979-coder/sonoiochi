@@ -179,19 +179,21 @@ bool MemSwapManager::IsCommunicationRelevantOp(const AnfNodePtr &kernel) const {
     return true;
   }
 
-  MS_EXCEPTION_IF_NULL(kernel_graph_);
-  const auto &graph_manager = kernel_graph_->manager();
-  MS_EXCEPTION_IF_NULL(graph_manager);
-  NodeUsersMap &user_map = graph_manager->node_users();
-  auto iter = user_map.find(kernel);
-  bool adjacent_with_communication_op = false;
-  if (iter != user_map.end()) {
-    AnfNodeIndexSet node_set = iter->second;
-    adjacent_with_communication_op = std::any_of(
-      node_set.begin(), node_set.end(),
-      [](const std::pair<AnfNodePtr, int> &node_pair) { return AnfAlgo::IsCommunicationOp(node_pair.first); });
+  auto &kernel_exec_info = SearchKernelExecutionInfo(kernel);
+  const size_t output_num = AnfAlgo::GetOutputTensorNum(kernel);
+  for (size_t output_index = 0; output_index < output_num; ++output_index) {
+    const auto &users = kernel_exec_info.node_users_map_[output_index];
+    const auto users_size = users.size();
+    for (size_t i = 0; i < users_size; i += 1) {
+      const auto user_topo = users[i];
+      const auto &user_kernel = execution_order_[user_topo];
+      MS_EXCEPTION_IF_NULL(user_kernel);
+      if (AnfAlgo::IsCommunicationOp(user_kernel)) {
+        return true;
+      }
+    }
   }
-  return adjacent_with_communication_op;
+  return false;
 }
 
 bool MemSwapManager::IsInplaceRelevantOp(const TensorInfo &tensor) {
@@ -223,37 +225,22 @@ bool MemSwapManager::IsInplaceRelevantOp(const TensorInfo &tensor) {
 
 void MemSwapManager::SaveUserKernelTopoOrder() {
   MS_EXCEPTION_IF_NULL(kernel_graph_);
-  const auto &graph_manager = kernel_graph_->manager();
-  MS_EXCEPTION_IF_NULL(graph_manager);
-  NodeUsersMap &user_map = graph_manager->node_users();
+  size_t topo_order = 0;
   for (const auto &kernel : execution_order_) {
-    auto iter = user_map.find(kernel);
-    if (iter == user_map.end()) {
+    if (AnfAlgo::GetCNodeName(kernel) == kAtomicAddrCleanOpName) {
+      topo_order += 1;
       continue;
     }
-    AnfNodeIndexSet node_set = iter->second;
-    auto &kernel_exec_info = SearchKernelExecutionInfo(kernel);
-    for (auto &node_pair : node_set) {
-      auto user_kernel = node_pair.first;
-      if (!AnfAlgo::IsRealCNodeKernel(user_kernel)) {
+    const auto input_num = AnfAlgo::GetInputTensorNum(kernel);
+    for (size_t input_idx = 0; input_idx < input_num; input_idx += 1) {
+      const auto &real_input_pair = AnfAlgo::GetPrevNodeOutput(kernel, input_idx, true);
+      if (!AnfAlgo::IsRealCNodeKernel(real_input_pair.first)) {
         continue;
       }
-
-      if (opt::IsNopNode(user_kernel)) {
-        continue;
-      }
-
-      size_t user_kernel_topo_sort = SearchKernelExecutionInfo(user_kernel).topo_order_;
-      auto kernel_with_index = AnfAlgo::GetPrevNodeOutput(user_kernel, IntToSize(node_pair.second - 1));
-      auto &output_idx = kernel_with_index.second;
-      if (kernel_with_index.first.get() != kernel.get()) {
-        MS_LOG(EXCEPTION) << "Save user kernel topo order failed for op[" << AnfAlgo::GetCNodeName(kernel) << "]";
-      }
-      kernel_exec_info.node_users_map_[output_idx].push_back(user_kernel_topo_sort);
+      auto &input_kernel_exec_info = SearchKernelExecutionInfo(real_input_pair.first);
+      input_kernel_exec_info.node_users_map_[real_input_pair.second].push_back(topo_order);
     }
-    for (auto &node_user_pair : kernel_exec_info.node_users_map_) {
-      sort(node_user_pair.second.begin(), node_user_pair.second.end());
-    }
+    topo_order += 1;
   }
 }
 
@@ -488,10 +475,7 @@ void MemSwapManager::AddKernelExecutionPerform(const AnfNodePtr &kernel, float p
 void MemSwapManager::AddKernelSwapPerform(const AnfNodePtr &kernel, size_t output_idx,
                                           const std::pair<float, float> &perform) {
   MS_EXCEPTION_IF_NULL(kernel);
-  auto iter = kernel_swap_perform_.find(kernel.get());
-  if (iter == kernel_swap_perform_.end()) {
-    kernel_swap_perform_[kernel.get()][output_idx] = perform;
-  }
+  kernel_swap_perform_[kernel.get()][output_idx] = perform;
 }
 
 void MemSwapManager::AddKernelMemSwapInfo(const AnfNodePtr &kernel, const MemSwapInfo &mem_swap_info) {

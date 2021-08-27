@@ -36,6 +36,7 @@
 #include "backend/session/kernel_build_client.h"
 #include "runtime/device/ascend/profiling/profiling_utils.h"
 #include "runtime/device/ascend/ascend_memory_manager.h"
+#include "runtime/device/ascend/ascend_memory_copy_manager.h"
 #include "runtime/device/ascend/ascend_event.h"
 #include "debug/data_dump/dump_json_parser.h"
 #include "toolchain/adx_datadump_server.h"
@@ -353,6 +354,28 @@ bool AscendKernelRuntime::Init() {
   return true;
 }
 
+void AscendKernelRuntime::AssignMemory(session::KernelGraph *graph) {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  mem_manager_->ResetDynamicMemory();
+  AssignStaticMemoryInput(graph);
+  AssignStaticMemoryValueNode(graph);
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  const bool is_enable_dynamic_mem = context_ptr->get_param<bool>(MS_CTX_ENABLE_DYNAMIC_MEM_POOL);
+  if (is_enable_dynamic_mem) {
+    // Use the dynamic memory pool.
+    InitKernelRefCount(graph);
+    InitMemorySwapInfo(graph);
+    InitKernelOutputAddress(graph);
+    InitKernelWorkspaceAddress(graph);
+    SaveGraphOutputNode(graph);
+  } else {
+    AssignStaticMemoryOutput(graph);
+    AssignDynamicMemory(graph);
+    UpdateRefNodeOutputMem(graph);
+  }
+}
+
 bool AscendKernelRuntime::LoadData(mindspore::session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
 #ifdef ENABLE_DEBUGGER
@@ -668,7 +691,29 @@ bool AscendKernelRuntime::Run(session::KernelGraph *const graph, bool is_task_si
   MS_EXCEPTION_IF_NULL(graph);
   bool ret = false;
 
-  if (is_task_sink) {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  const bool is_enable_dynamic_mem = context_ptr->get_param<bool>(MS_CTX_ENABLE_DYNAMIC_MEM_POOL);
+  const bool is_enable_pynative_infer = context_ptr->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER);
+  const bool is_pynative_mode = (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode);
+  const bool run_dynamic_mem_pool = is_enable_dynamic_mem && !is_enable_pynative_infer && !is_pynative_mode;
+
+  if (run_dynamic_mem_pool) {
+    const auto graph_id = graph->graph_id();
+    auto mem_reuse_iter = mem_reuse_util_map_.find(graph_id);
+    if (mem_reuse_iter == mem_reuse_util_map_.end()) {
+      MS_LOG(EXCEPTION) << "Find memory reuse map failed.";
+    }
+    mem_reuse_util_ = mem_reuse_iter->second;
+    MS_EXCEPTION_IF_NULL(mem_reuse_util_);
+    auto iter = mem_swap_map_.find(graph_id);
+    if (iter == mem_swap_map_.end()) {
+      MS_LOG(EXCEPTION) << "Find memory swap map failed.";
+    }
+    mem_swap_manager_ = iter->second;
+    MS_EXCEPTION_IF_NULL(mem_swap_manager_);
+    ret = RunOneStep(graph);
+  } else if (is_task_sink) {
 #if defined(_WIN32) || defined(_WIN64)
     auto start_time = std::chrono::steady_clock::now();
 #else
@@ -1117,6 +1162,12 @@ void AscendKernelRuntime::KernelLaunchProfiling(const std::string &kernel_name) 
   }
 }
 
+memswap::MemCopyManagerPtr AscendKernelRuntime::CreateMemoryCopyManager() {
+  AscendMemCopyManagerPtr mem_copy_manager = std::make_shared<AscendMemCopyManager>();
+  MS_EXCEPTION_IF_NULL(mem_copy_manager);
+  return mem_copy_manager;
+}
+
 std::shared_ptr<DeviceEvent> AscendKernelRuntime::CreateDeviceEvent() {
   auto ascend_event = std::make_shared<AscendEvent>();
   MS_EXCEPTION_IF_NULL(ascend_event);
@@ -1182,5 +1233,487 @@ std::string AscendKernelRuntime::GetRealPath(std::string path) {
     return "";
   }
   return std::string(real_path_mem);
+}
+
+void AscendKernelRuntime::SetMemUnitSize(const session::KernelGraph *graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(mem_reuse_util_);
+  auto max_sum_size = mem_reuse_util_->GetMaxMemSize(graph);
+  if (max_sum_size > AscendMemoryPool::GetInstance().mem_alloc_unit_size()) {
+    size_t unit_size = (max_sum_size / DYNAMIC_MEM_ALLOC_UNIT_SIZE + 1) * DYNAMIC_MEM_ALLOC_UNIT_SIZE;
+    if (unit_size < DYNAMIC_MEM_ALLOC_UNIT_SIZE) {
+      MS_LOG(WARNING) << "Current memory unit size [" << unit_size << "] is too small.";
+      return;
+    }
+    size_t free_mem_size = AscendMemoryPool::GetInstance().free_mem_size();
+    constexpr float kValidMemoryRatio = 0.9;
+    free_mem_size = kValidMemoryRatio * free_mem_size;
+    unit_size = std::min(unit_size, free_mem_size);
+    AscendMemoryPool::GetInstance().set_mem_alloc_unit_size(unit_size);
+  }
+}
+
+bool AscendKernelRuntime::AllocAtomicAddrCleanDynamicRes(const mindspore::CNodePtr &kernel,
+                                                         AddressPtrList *kernel_inputs) {
+  MS_EXCEPTION_IF_NULL(kernel);
+  MS_EXCEPTION_IF_NULL(kernel_inputs);
+  const auto &anf_node = AnfAlgo::GetInputNode(kernel, 0);
+  MS_EXCEPTION_IF_NULL(anf_node);
+  const CNodePtr pre_node = anf_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(pre_node);
+  const auto kernel_mod = AnfAlgo::GetKernelMod(pre_node);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  const auto &clean_sizes = AnfAlgo::GetNodeAttr<std::vector<size_t>>(kernel, kAttrAtomicAddMemSize);
+  size_t clean_index = 0;
+  // malloc output memory
+  if (AnfAlgo::HasNodeAttr(kAttrAtomicOutputIndexs, pre_node)) {
+    auto output_indexes = AnfAlgo::GetNodeAttr<std::vector<size_t>>(pre_node, kAttrAtomicOutputIndexs);
+    for (const auto output_index : output_indexes) {
+      if (clean_index >= clean_sizes.size()) {
+        MS_LOG(EXCEPTION) << "Clean index[" << clean_index << "] is out of bounds for clean sizes["
+                          << clean_sizes.size() << "]";
+      }
+      const auto device_address = AnfAlgo::GetMutableOutputAddr(pre_node, output_index);
+      if (device_address->ptr_ == nullptr && !AttemptMallocMem(device_address, clean_sizes[clean_index], false)) {
+        return false;
+      }
+      kernel::AddressPtr input = std::make_shared<kernel::Address>();
+      MS_EXCEPTION_IF_NULL(input);
+      input->addr = device_address->ptr_;
+      input->size = device_address->size_;
+      kernel_inputs->emplace_back(input);
+      ++clean_index;
+    }
+  }
+  // malloc workspace memory
+  if (AnfAlgo::HasNodeAttr(kAttrAtomicWorkspaceIndexs, pre_node)) {
+    auto workspace_indexs = AnfAlgo::GetNodeAttr<std::vector<size_t>>(pre_node, kAttrAtomicWorkspaceIndexs);
+    for (const auto workspace_index : workspace_indexs) {
+      if (clean_index >= clean_sizes.size()) {
+        MS_LOG(EXCEPTION) << "Clean index[" << clean_index << "] is out of bounds for clean sizes["
+                          << clean_sizes.size() << "]";
+      }
+      const auto device_address = AnfAlgo::GetMutableWorkspaceAddr(pre_node, workspace_index);
+      if (device_address->ptr_ == nullptr && !AttemptMallocMem(device_address, clean_sizes[clean_index], false)) {
+        return false;
+      }
+      kernel::AddressPtr input = std::make_shared<kernel::Address>();
+      MS_EXCEPTION_IF_NULL(input);
+      input->addr = device_address->ptr_;
+      input->size = device_address->size_;
+      kernel_inputs->emplace_back(input);
+      ++clean_index;
+    }
+  }
+  return true;
+}
+
+bool AscendKernelRuntime::AllocKernelInputDynamicRes(const mindspore::AnfNodePtr &kernel, AddressPtrList *kernel_inputs,
+                                                     bool mock) {
+  MS_EXCEPTION_IF_NULL(kernel);
+  MS_EXCEPTION_IF_NULL(kernel_inputs);
+  MS_EXCEPTION_IF_NULL(mem_reuse_util_);
+  size_t input_num = AnfAlgo::GetInputTensorNum(kernel);
+  if (AnfAlgo::GetCNodeName(kernel) == kAtomicAddrCleanOpName) {
+    return AllocAtomicAddrCleanDynamicRes(kernel->cast<CNodePtr>(), kernel_inputs);
+  }
+  constexpr size_t kNonePlaceholderIdx = 3;
+  const auto &op_name = AnfAlgo::GetCNodeName(kernel);
+  for (size_t i = 0; i < input_num; ++i) {
+    if (op_name == kDynamicRNNOpName && i == kNonePlaceholderIdx) {
+      continue;
+    }
+    if (op_name == kDynamicGRUV2OpName) {
+      auto none_index = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel, "placeholder_index");
+      auto item = std::find(none_index.begin(), none_index.end(), i);
+      if (item != none_index.end()) {
+        continue;
+      }
+    }
+    const auto real_input = AnfAlgo::GetRealInputIndex(kernel, i);
+    DeviceAddressPtr device_address;
+    // Graph may be all nop nodes and not remove nop node, so this can not skip nop node.
+    // Graph may be "nop node + depend + node",  the input of node is the depend, so this case need skip nop node.
+    device_address = AnfAlgo::GetPrevNodeMutableOutputAddr(kernel, real_input, !mem_reuse_util_->is_all_nop_node());
+
+    MS_EXCEPTION_IF_NULL(device_address);
+    UpdateHostSwapInQueue(device_address, mock);
+    MS_EXCEPTION_IF_NULL(device_address->ptr_);
+    kernel::AddressPtr input = std::make_shared<kernel::Address>();
+    MS_EXCEPTION_IF_NULL(input);
+    input->addr = device_address->ptr_;
+    input->size = device_address->size_;
+    kernel_inputs->emplace_back(input);
+  }
+  return true;
+}
+
+bool AscendKernelRuntime::AllocKernelOutputDynamicRes(const mindspore::kernel::KernelMod &kernel_mod,
+                                                       const mindspore::AnfNodePtr &kernel,
+                                                       AddressPtrList *kernel_outputs,
+                                                       const session::KernelGraph *graph,bool mock) {
+  MS_EXCEPTION_IF_NULL(kernel);
+  MS_EXCEPTION_IF_NULL(kernel_outputs);
+  UpdateHostSwapOutQueue(mock);
+  if (AnfAlgo::IsCommunicationOp(kernel)) {
+    AllocCommunicationOpOutputDynamicRes(kernel);
+  }
+  auto output_sizes = kernel_mod.GetOutputSizeList();
+  MS_EXCEPTION_IF_NULL(mem_reuse_util_);
+  for (size_t i = 0; i < output_sizes.size(); ++i) {
+    const KernelWithIndex out_pair = {kernel, i};
+    auto device_address = GetMutableOutputAddr(kernel, i, false);
+    MS_EXCEPTION_IF_NULL(device_address);
+    if (graph->IsInRefOutputMap(out_pair)) {
+      auto origin_pair = graph->GetRefCorrespondOutput(out_pair);
+      const auto origin_output_address = GetMutableOutputAddr(origin_pair.first, origin_pair.second, false);
+      MS_EXCEPTION_IF_NULL(origin_output_address);
+      MS_EXCEPTION_IF_NULL(origin_output_address->ptr_);
+      kernel::AddressPtr output = std::make_shared<kernel::Address>();
+      MS_EXCEPTION_IF_NULL(output);
+      output->addr = origin_output_address->ptr_;
+      output->size = output_sizes[i];
+      kernel_outputs->emplace_back(output);
+      device_address->set_ptr(origin_output_address->ptr_);
+      device_address->size_ = output_sizes[i];
+      device_address->from_mem_pool_ = true;
+      continue;
+    }
+    if (device_address->ptr_ == nullptr && !AttemptMallocMem(device_address, output_sizes[i], mock)) {
+      return false;
+    }
+    kernel::AddressPtr output = std::make_shared<kernel::Address>();
+    MS_EXCEPTION_IF_NULL(output);
+    output->addr = device_address->ptr_;
+    output->size = output_sizes[i];
+    kernel_outputs->emplace_back(output);
+  }
+  return true;
+}
+
+bool AscendKernelRuntime::AllocKernelWorkspaceDynamicRes(const mindspore::kernel::KernelMod &kernel_mod,
+                                                         const mindspore::AnfNodePtr &kernel,
+                                                         AddressPtrList *kernel_workspaces, bool mock) {
+  MS_EXCEPTION_IF_NULL(kernel);
+  MS_EXCEPTION_IF_NULL(kernel_workspaces);
+  auto workspace_sizes = kernel_mod.GetWorkspaceSizeList();
+  for (size_t i = 0; i < workspace_sizes.size(); ++i) {
+    if (workspace_sizes[i] == 0) {
+      kernel_workspaces->emplace_back(nullptr);
+      continue;
+    }
+    auto device_address = AnfAlgo::GetMutableWorkspaceAddr(kernel, i);
+    if (device_address->ptr_ == nullptr && !AttemptMallocMem(device_address, workspace_sizes[i], mock)) {
+      return false;
+    }
+    kernel::AddressPtr workspace = std::make_shared<kernel::Address>();
+    MS_EXCEPTION_IF_NULL(workspace);
+    workspace->addr = device_address->ptr_;
+    workspace->size = workspace_sizes[i];
+    kernel_workspaces->emplace_back(workspace);
+  }
+  return true;
+}
+
+bool AscendKernelRuntime::AllocKernelDynamicRes(const mindspore::kernel::KernelMod &kernel_mod,
+                                                const mindspore::AnfNodePtr &kernel, AddressPtrList *kernel_inputs,
+                                                AddressPtrList *kernel_workspaces, AddressPtrList *kernel_outputs,
+                                                const session::KernelGraph *graph, bool mock) {
+  if (!AllocKernelInputDynamicRes(kernel, kernel_inputs, mock)) {
+    return false;
+  }
+  if (!AllocKernelOutputDynamicRes(kernel_mod, kernel, kernel_outputs, graph, mock)) {
+    return false;
+  }
+  return AllocKernelWorkspaceDynamicRes(kernel_mod, kernel, kernel_workspaces, mock);
+}
+
+void AscendKernelRuntime::FreeKernelDynamicRes(const mindspore::AnfNodePtr &kernel, const session::KernelGraph *graph) {
+  MS_EXCEPTION_IF_NULL(kernel);
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  MS_EXCEPTION_IF_NULL(mem_reuse_util_);
+  auto cnode = kernel->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  // Can not free the input addr of communication op when enable multi stream
+  // No need to free AtomicAddrClean input addr
+  if (AnfAlgo::IsCommunicationOp(kernel) || AnfAlgo::GetCNodeName(kernel) == kAtomicAddrCleanOpName) {
+    return;
+  }
+  // Free the output of kernel, if output has no reference.
+  // Free output memory first to avoid freeing ref memory twice
+  size_t output_num = AnfAlgo::GetOutputTensorNum(kernel);
+  for (size_t i = 0; i < output_num; ++i) {
+    auto kernel_ref_count_ptr = mem_reuse_util_->GetRef(cnode, i);
+    if (kernel_ref_count_ptr == nullptr) {
+      continue;
+    }
+    if (kernel_ref_count_ptr->ref_count_dynamic_use_ == 0) {
+      auto device_address = GetMutableOutputAddr(kernel, i, false);
+      if (device_address->ptr_ == nullptr) {
+        continue;
+      }
+      mem_manager_->FreeMemFromMemPool(device_address);
+      device_address->set_status(DeviceAddressStatus::kInDevice);
+    }
+  }
+  // Free the input of kernel by reference count.
+  size_t input_num = AnfAlgo::GetInputTensorNum(kernel);
+  for (size_t i = 0; i < input_num; ++i) {
+    auto kernel_ref_count_ptr = mem_reuse_util_->GetKernelInputRef(cnode, i);
+    if (kernel_ref_count_ptr == nullptr) {
+      continue;
+    }
+    kernel_ref_count_ptr->ref_count_dynamic_use_--;
+    if (kernel_ref_count_ptr->ref_count_dynamic_use_ < 0) {
+      MS_LOG(EXCEPTION) << "Check dynamic reference count failed.";
+    }
+    if (kernel_ref_count_ptr->ref_count_dynamic_use_ == 0) {
+      DeviceAddressPtr device_address;
+      // Graph may be all nop nodes and not remove nop node, so this can not skip nop node.
+      // Graph may be "nop node + depend + node",  the input of node is the depend, so this case need skip nop node.
+      device_address = GetPrevNodeMutableOutputAddr(kernel, i, !mem_reuse_util_->is_all_nop_node());
+      mem_manager_->FreeMemFromMemPool(device_address);
+      device_address->set_status(DeviceAddressStatus::kInDevice);
+      const auto &output_pair = GetPrevNodeOutput(kernel, i);
+      if (graph->IsInRefOutputMap(output_pair)) {
+        const auto &ref_origin_pair = graph->GetRefCorrespondOutput(output_pair);
+        device_address = GetMutableOutputAddr(ref_origin_pair.first, ref_origin_pair.second, false);
+        device_address->set_status(DeviceAddressStatus::kInDevice);
+        device_address->set_ptr(nullptr);
+      }
+    }
+  }
+  // Free the workspace of kernel.
+  auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  for (size_t i = 0; i < kernel_mod->GetWorkspaceSizeList().size(); ++i) {
+    auto device_address = AnfAlgo::GetMutableWorkspaceAddr(kernel, i);
+    MS_EXCEPTION_IF_NULL(device_address);
+    if (device_address->ptr_) {
+      mem_manager_->FreeMemFromMemPool(device_address);
+    }
+  }
+}
+
+DeviceAddressPtr AscendKernelRuntime::GetRealOutputDeviceAddress(const KernelGraphPtr &graph,
+                                                                 const KernelWithIndex kernel_index) {
+  if (!graph->IsInRefOutputMap(kernel_index)) {
+    return GetMutableOutputAddr(kernel_index.first, kernel_index.second, false);
+  }
+  const auto &ref_origin_pair = graph->GetRefCorrespondOutput(kernel_index);
+  return GetMutableOutputAddr(ref_origin_pair.first, ref_origin_pair.second, false);
+}
+
+bool AscendKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bool profiling) {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(mem_reuse_util_);
+  // Reset the reference count.
+  mem_reuse_util_->ResetDynamicUsedRefCount();
+  // The inputs and outputs memory of communication kernel need be continuous, so separate processing.
+  AllocCommunicationOpDynamicRes(graph);
+
+  if (debugger_) {
+    debugger_->UpdateStepNum(graph);
+  }
+  auto &kernels = graph->execution_order();
+
+  for (size_t i = 0; i < kernels.size(); i += 1) {
+    auto &kernel = kernels[i];
+    MS_EXCEPTION_IF_NULL(kernel);
+    auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+    MS_EXCEPTION_IF_NULL(kernel_mod);
+
+    AddressPtrList kernel_inputs;
+    AddressPtrList kernel_workspaces;
+    AddressPtrList kernel_outputs;
+    bool ret = AllocKernelDynamicRes(*kernel_mod, kernel, &kernel_inputs, &kernel_workspaces, &kernel_outputs, graph, false);
+    if (!ret) {
+      return false;
+    }
+    if (profiling) {
+      LaunchKernelWithTimeProfiling(kernel, kernel_inputs, kernel_workspaces, kernel_outputs);
+    } else {
+      if (AnfAlgo::IsCommunicationOp(kernel)) {
+        ret = kernel_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, communication_stream_);
+      } else {
+        ret = kernel_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, stream_);
+      }
+      if (!ret) {
+        MS_LOG(ERROR) << "Launch kernel failed.";
+        return false;
+      }
+      KernelLaunchProfiling(kernels[i]->fullname_with_scope());
+    }
+    FreeKernelDynamicRes(kernel, graph);
+    if (!UpdateMemorySwapTask(kernel, false, profiling)) {
+      return false;
+    }
+  }
+  if (!SyncStream()) {
+    MS_LOG(ERROR) << "SyncStream failed";
+    return false;
+  }
+
+  ClearSwapInfo(false);
+  return true;
+}
+
+void AscendKernelRuntime::LaunchKernelWithTimeProfiling(const AnfNodePtr &kernel, const AddressPtrList &inputs,
+                                                        const AddressPtrList &workspace, const AddressPtrList &outputs) {
+  MS_EXCEPTION_IF_NULL(mem_swap_manager_);
+  auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  float cost_time = 0;
+  rtEvent_t start = nullptr;
+  rtEvent_t end = nullptr;
+
+  auto ret = rtEventCreate(&start);
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Call rtEventCreate, ret[" << ret << "]";
+  }
+  ret = rtEventCreate(&end);
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Call rtEventCreate, ret[" << ret << "]";
+  }
+  const bool is_communication_op = AnfAlgo::IsCommunicationOp(kernel);
+  const auto target_stream = is_communication_op ? communication_stream_ : stream_;
+  ret = rtEventRecord(start, target_stream);
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Call rtEventRecord, ret[" << ret << "]";
+  }
+  ret = kernel_mod->Launch(inputs, workspace, outputs, target_stream);
+  if (!ret) {
+    MS_LOG(EXCEPTION) << "Launch kernel failed.";
+  }
+  ret = rtEventRecord(end, target_stream);
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Call rtEventRecord, ret[" << ret << "]";
+  }
+  ret = rtEventSynchronize(start);
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Call rtEventSynchronize, ret[" << ret << "]";
+  }
+  ret = rtEventSynchronize(end);
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Call rtEventSynchronize, ret[" << ret << "]";
+  }
+  ret = rtEventElapsedTime(&cost_time, start, end);
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Call rtEventElapsedTime, ret[" << ret << "]";
+  }
+  ret = rtEventDestroy(start);
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Call rtEventDestroy, ret[" << ret << "]";
+  }
+  ret = rtEventDestroy(end);
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Call rtEventDestroy, ret[" << ret << "]";
+  }
+  mem_swap_manager_->AddKernelExecutionPerform(kernel, cost_time);
+}
+
+bool AscendKernelRuntime::LaunchKernelDynamicMock(const session::KernelGraph *graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(mem_reuse_util_);
+  // Reset the reference count.
+  mem_reuse_util_->ResetDynamicUsedRefCount();
+  auto &kernels = graph->execution_order();
+  for (size_t i = 0; i < kernels.size(); i += 1) {
+    auto &kernel = kernels[i];
+    MS_EXCEPTION_IF_NULL(kernel);
+    auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+    MS_EXCEPTION_IF_NULL(kernel_mod);
+
+    AddressPtrList kernel_inputs;
+    AddressPtrList kernel_workspaces;
+    AddressPtrList kernel_outputs;
+    auto ret = AllocKernelDynamicRes(*kernel_mod, kernel, &kernel_inputs, &kernel_workspaces, &kernel_outputs, graph, true);
+    if (!ret) {
+      return false;
+    }
+    FreeKernelDynamicRes(kernel, graph);
+    if (!UpdateMemorySwapTask(kernel, true, false)) {
+      return false;
+    }
+  }
+  ClearSwapInfo(true);
+  return true;
+}
+
+bool AscendKernelRuntime::SearchMemSwapScheme(const session::KernelGraph *graph) {
+  MS_LOG(INFO) << "Run out of memory and try memory swapping, it may take some time, please wait a moment.";
+  bool ret = false;
+  ClearKernelOldOutputAndWorkspace(graph);
+  if (!mem_swap_manager_->mem_swap_init()) {
+    if (!mem_swap_manager_->Init(graph)) {
+      return false;
+    }
+  }
+
+  while (!ret) {
+    if (!mem_swap_manager_->RetreatSwapInfo()) {
+      MS_LOG(ERROR) << "Device memory is not enough, run graph failed!";
+      return false;
+    }
+    ret = LaunchKernelDynamicMock(graph);
+    if (!ret) {
+      ClearKernelOldOutputAndWorkspace(graph);
+    }
+  }
+  mem_swap_manager_->AssignHostMemory();
+
+  // Time profiling
+  ret = LaunchKernelDynamic(graph, true);
+  if (!ret) {
+    return ret;
+  }
+  return RefineMemSwapScheme(graph);
+}
+
+bool AscendKernelRuntime::RefineMemSwapScheme(const session::KernelGraph *graph) {
+  MS_LOG(INFO) << "Refine memory swap scheme, it may take some time, please wait a moment.";
+  auto &kernels = graph->execution_order();
+  for (const auto &kernel : kernels) {
+    if (!mem_swap_manager_->QueryKernelTriggerSwapIn(kernel)) {
+      continue;
+    }
+
+    size_t swap_in_task_num = mem_swap_manager_->QueryKernelTriggerSwapInTaskNum(kernel);
+    for (size_t swap_in_task_idx = 0; swap_in_task_idx < swap_in_task_num; swap_in_task_idx++) {
+      bool ret = false;
+      while (!ret) {
+        mem_swap_manager_->AdjustSwapInPos(kernel, swap_in_task_idx);
+        ret = LaunchKernelDynamicMock(graph);
+        if (!ret) {
+          ClearKernelOldOutputAndWorkspace(graph);
+          ClearSwapInfo(true);
+        }
+      }
+    }
+  }
+  return true;
+}
+
+bool AscendKernelRuntime::RunOneStep(const session::KernelGraph *graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  auto graph_id = graph->graph_id();
+  if (!is_first_step_map_[graph_id] || graph->is_dynamic_shape()) {
+    // Normally run graph
+    return LaunchKernelDynamic(graph);
+  }
+  // Mock run first step
+  SetMemUnitSize(graph);
+  bool ret = LaunchKernelDynamicMock(graph);
+  is_first_step_map_[graph_id] = false;
+  if (ret) {
+    // Normally run graph
+    return LaunchKernelDynamic(graph);
+  }
+  if (IsDistributedTraining(graph)) {
+    MS_LOG(ERROR) << "Device memory is not enough, run graph failed!";
+    return false;
+  }
+  // Trigger memory swap
+  return SearchMemSwapScheme(graph);
 }
 }  // namespace mindspore::device::ascend

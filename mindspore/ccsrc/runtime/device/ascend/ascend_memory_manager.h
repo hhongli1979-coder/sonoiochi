@@ -31,9 +31,13 @@ class AscendMemoryManager : public MemoryManager {
   void ResetDynamicMemory() override;
   void ClearGlobalIdleMem() override;
   void *MallocMemFromMemPool(size_t size) override;
+  void FreeMemFromMemPool(void *device_ptr) override;
   uint64_t GetDeviceMemSize();
   void MallocSomasDynamicMem(const session::KernelGraph *graph) override;
   uint8_t *MallocCommunicationMemFromMemPool(size_t size) override;
+  std::vector<void *> MallocContinuousMemFromMemPool(size_t total_size, std::vector<size_t> size_list) override;
+  bool MallocContinuousMemFromMemPool(const DeviceAddressPtrList addr_list, size_t total_size,
+                                      std::vector<size_t> size_list) override;
 
  protected:
   uint8_t *MallocStaticMem(size_t size, bool communication_mem, uint32_t graph_id = kInvalidGraphId) override;

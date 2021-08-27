@@ -45,17 +45,12 @@ class GPUDeviceAddress : public DeviceAddress {
                         const std::string &format = "DefaultFormat") const override;
 
   void ClearDeviceMemory() override;
-  void set_status(DeviceAddressStatus status) { status_ = status; }
-  DeviceAddressStatus status() const { return status_; }
   DeviceAddressType DeviceType() const override { return DeviceAddressType::kGPU; }
 
 #ifdef ENABLE_DEBUGGER
   bool LoadMemToHost(const std::string &tensor_name, int execution_order, const std::string &host_fmt,
                      const ShapeVector &host_shape, TypeId host_type, size_t slot, bool keep_prev) const override;
 #endif
-
- private:
-  DeviceAddressStatus status_{DeviceAddressStatus::kInDevice};
 };
 }  // namespace gpu
 }  // namespace device

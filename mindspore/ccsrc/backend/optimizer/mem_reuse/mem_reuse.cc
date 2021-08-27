@@ -30,7 +30,6 @@ bool MemReuseUtil::InitDynamicOutputKernelRef() {
   if (kernel_cnodes.empty()) {
     return true;
   }
-  int kernel_out_ref_num = 0;
   for (auto &kernel_cnode : kernel_cnodes) {
 #ifdef MEM_REUSE_DEBUG
     MemReuseChecker::GetInstance().CheckSignalOps(kernel_cnode);
@@ -81,9 +80,8 @@ bool MemReuseUtil::InitDynamicOutputKernelRef() {
           }
         }
         kernel_refs.push_back(kernel_ref);
-        kernel_out_ref_num++;
         total_refs_list_.push_back(kernel_ref);
-        output_index++;
+        ++output_index;
       }
       if (!kernel_refs.empty()) {
         kernel_output_refs_[key] = kernel_refs;
@@ -181,30 +179,30 @@ void MemReuseUtil::SetWorkSpaceList() {
 void MemReuseUtil::SetInputMap(const CNodePtr &kernel, KernelDef *kernel_def_ptr) {
   MS_EXCEPTION_IF_NULL(kernel);
   MS_EXCEPTION_IF_NULL(kernel_def_ptr);
-  auto key = kernel.get();
   bool is_comm_op = AnfAlgo::IsCommunicationOp(kernel);
   size_t input_tensor_num = AnfAlgo::GetInputTensorNum(kernel);
   for (size_t i = 0; i < input_tensor_num; ++i) {
+    auto input_node = kernel->input(i + 1);
+    // Graph may be all nop nodes and not remove nop node, so this can not skip nop node.
+    // Graph may be "nop node + depend + node",  the input of node is the depend, so this case need skip nop node.
+    const auto &kernel_input = VisitKernelWithReturnType(input_node, 0, !is_all_nop_node_);
+    const auto &input_kernel_def_iter = kernel_def_ptr_map_.find(kernel_input.first.get());
+    if (input_kernel_def_iter != kernel_def_ptr_map_.end()) {
+      kernel_def_ptr->InsertInputKernel(input_kernel_def_iter->second);
+    }
     auto ref_ptr = GetKernelInputRef(kernel, i);
-    if (ref_ptr != nullptr) {
-      if (is_comm_op) {
-        if (input_tensor_num == 1) {
-          ref_ptr->type_ = kCommReuse;
-        } else {
-          ref_ptr->type_ = kCommNotReuse;
-        }
+    if (ref_ptr == nullptr) {
+      continue;
+    }
+    if (is_comm_op) {
+      if (input_tensor_num == 1) {
+        ref_ptr->type_ = kCommReuse;
+      } else {
+        ref_ptr->type_ = kCommNotReuse;
       }
-
-      if (ref_ptr->reftype() == kStaticRefCount) {
-        continue;
-      } else if (ref_ptr->reftype() == kDynamicRefCount) {
-        auto iter = kernel_def_ptr->inputs_.find(key);
-        if (iter == kernel_def_ptr->inputs_.end()) {
-          kernel_def_ptr->inputs_[key].push_back(ref_ptr);
-        } else {
-          iter->second.push_back(ref_ptr);
-        }
-      }
+    }
+    if (ref_ptr->reftype() == kDynamicRefCount) {
+      kernel_def_ptr->inputs_.emplace_back(ref_ptr);
     }
   }
 }
@@ -213,16 +211,11 @@ void MemReuseUtil::SetOutputMap(const CNodePtr &kernel, KernelDef *kernel_def_pt
   MS_EXCEPTION_IF_NULL(kernel);
   MS_EXCEPTION_IF_NULL(kernel_def_ptr);
   auto key = kernel.get();
-  auto iter = kernel_def_ptr->outputs_.find(key);
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
   for (size_t k = 0; k < kernel_mod->GetOutputSizeList().size(); ++k) {
     KernelRefCountPtr kernel_ref = kernel_output_refs_[key][k];
-    if (iter == kernel_def_ptr->outputs_.end()) {
-      kernel_def_ptr->outputs_[key].push_back(kernel_ref);
-    } else {
-      iter->second.push_back(kernel_ref);
-    }
+    kernel_def_ptr->outputs_.emplace_back(kernel_ref);
   }
 }
 
@@ -232,17 +225,25 @@ void MemReuseUtil::SetWkMap(const CNodePtr &kernel, KernelDef *kernel_def_ptr) {
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
   auto key = kernel.get();
-  for (size_t i = 0; i < kernel_mod->GetWorkspaceSizeList().size(); ++i) {
-    if (kernel_workspace_refs_.find(key) != kernel_workspace_refs_.end()) {
-      auto wk_refs = kernel_workspace_refs_[key];
-      if (i < wk_refs.size()) {
-        auto wk_ref = wk_refs[i];
-        kernel_def_ptr->wk_space_[key].push_back(wk_ref);
-      } else {
-        MS_LOG(EXCEPTION) << "current index: " << i << " larger than wk_refs size " << wk_refs.size();
-      }
+  const size_t workspace_num = kernel_mod->GetWorkspaceSizeList().size();
+  if (workspace_num == 0) {
+    return;
+  }
+  const auto &iter = kernel_workspace_refs_.find(key);
+  if (iter == kernel_workspace_refs_.end()) {
+    MS_LOG(EXCEPTION) << "kernel_workspace_refs_ init error";
+  }
+  const auto &wk_refs = iter->second;
+  if (wk_refs.size() != workspace_num) {
+    MS_LOG(EXCEPTION) << "Number of workspace ref count[" << wk_refs.size() << "] is not equal to num of workspace["
+                      << workspace_num << "].";
+  }
+  for (size_t i = 0; i < workspace_num; ++i) {
+    if (i < wk_refs.size()) {
+      auto wk_ref = wk_refs[i];
+      kernel_def_ptr->wk_space_.emplace_back(wk_ref);
     } else {
-      MS_LOG(EXCEPTION) << "kernel_workspace_refs_ init error";
+      MS_LOG(EXCEPTION) << "current index: " << i << " larger than wk_refs size " << wk_refs.size();
     }
   }
 }
@@ -268,14 +269,8 @@ KernelRefCountPtr MemReuseUtil::GetKernelInputRef(const CNodePtr &kernel, size_t
   }
   auto input_node = kernel->input(input_idx + 1);
   // Graph may be all nop nodes and not remove nop node, so this can not skip nop node.
-  session::KernelWithIndex kernel_input;
-  if (is_all_nop_node_) {
-    // The graph does not remove the nop node.
-    kernel_input = VisitKernelWithReturnType(input_node, 0, false);
-  } else {
-    // The graph removes the nop node.
-    kernel_input = VisitKernelWithReturnType(input_node, 0, true);
-  }
+  // Graph may be "nop node + depend + node",  the input of node is the depend, so this case need skip nop node.
+  const auto &kernel_input = VisitKernelWithReturnType(input_node, 0, !is_all_nop_node_);
   if (IsPrimitive(kernel_input.first, prim::kPrimMakeTuple)) {
     MS_LOG(EXCEPTION) << "Input node [" << input_node->DebugString() << "]'s input " << input_idx << " is MakeTuple";
   }
@@ -294,70 +289,27 @@ void MemReuseUtil::SetKernelDefMap() {
     SetOutputMap(kernel, kernel_def_ptr.get());
     SetWkMap(kernel, kernel_def_ptr.get());
     auto key = kernel.get();
-    kernel_def_ptr->set_input_refs(kernel_def_ptr->inputs_[key]);
-    kernel_def_ptr->set_output_refs(kernel_def_ptr->outputs_[key]);
     if (AnfAlgo::IsCommunicationOp(kernel)) {
       kernel_def_ptr->type_ = kCommunicationNode;
     } else {
       kernel_def_ptr->type_ = kCommonNode;
     }
-    kernel_def_ptr_list_.push_back(kernel_def_ptr);
-    kernel_map_[key] = kernel_def_ptr;
-  }
-  SetKernelDefInputs();
-}
-
-void MemReuseUtil::SetKernelDefInputs() {
-  for (const auto &kernel : graph_->execution_order()) {
-    MS_EXCEPTION_IF_NULL(kernel);
-    auto key = kernel.get();
-    // find kernel_def according to cnode addr
-    auto iter = kernel_map_.find(key);
-    if (iter == kernel_map_.end()) {
-      MS_LOG(EXCEPTION) << "kernel [" << kernel->fullname_with_scope() << "] is not init.";
-    }
-    auto kernel_def = iter->second;
-    size_t input_num = AnfAlgo::GetInputTensorNum(kernel);
-    for (size_t i = 0; i < input_num; ++i) {
-      auto ref_ptr = GetKernelInputRef(kernel, i);
-      if (ref_ptr != nullptr) {
-        // set the inputs of this kernel_def
-        auto input_node = AnfAlgo::GetInputNode(kernel, i);
-        // Graph may be all nop nodes and not remove nop node, so this can not skip nop node.
-        session::KernelWithIndex input;
-        if (is_all_nop_node_) {
-          // The graph does not remove the nop node.
-          input = AnfAlgo::VisitKernelWithReturnType(input_node, 0, false);
-        } else {
-          // The graph removes the nop node.
-          input = AnfAlgo::VisitKernelWithReturnType(input_node, 0, true);
-        }
-        if (IsPrimitive(input.first, prim::kPrimMakeTuple)) {
-          MS_LOG(EXCEPTION) << "Input node [" << input_node->DebugString() << "]'s input " << i << " is MakeTuple";
-        }
-        auto input_key = (input.first).get();
-        auto input_iter = kernel_map_.find(input_key);
-        if (input_iter == kernel_map_.end()) {
-          MS_LOG(EXCEPTION) << "kernel [" << (input.first)->fullname_with_scope() << "] is not init.";
-        }
-        kernel_def->InsertInputKernel(input_iter->second);
-      }
-    }
+    kernel_def_ptr_map_[key] = kernel_def_ptr;
   }
 }
 
 void MemReuseUtil::SetReuseRefCount() {
   auto kernels = graph_->execution_order();
   for (auto &kernel : kernels) {
+    if (AnfAlgo::GetCNodeName(kernel) == kAtomicAddrCleanOpName) {
+      continue;
+    }
     auto key = kernel.get();
-    for (auto &def : kernel_def_ptr_list_) {
-      auto iter = def->inputs_.find(key);
-      if (iter != def->inputs_.end()) {
-        for (auto &input : iter->second) {
-          input->ref_count_++;
-          input->ref_count_dynamic_use_++;
-        }
-      }
+    auto kernel_def = kernel_def_ptr_map_[key];
+    MS_EXCEPTION_IF_NULL(kernel_def);
+    for (auto &input : kernel_def->inputs_) {
+      ++(input->ref_count_);
+      ++(input->ref_count_dynamic_use_);
     }
   }
 }
@@ -389,7 +341,7 @@ void MemReuseUtil::SetSummaryNodesRefCount() {
     }
   }
 #ifdef MEM_REUSE_DEBUG
-  MemReuseChecker::GetInstance().CheckMemReuseIR(total_refs_list_, kernel_def_ptr_list_, graph_);
+  MemReuseChecker::GetInstance().CheckMemReuseIR(total_refs_list_, kernel_def_ptr_map_, graph_);
 #endif
   MS_LOG(INFO) << "Special Tensor total size: SummaryNodes: " << total_summary_size;
 }
@@ -408,7 +360,7 @@ void MemReuseUtil::SetRefNodesInputRefCount() {
 
   MS_LOG(INFO) << "Special Tensor total size: RefNodeInput: " << total_size;
 #ifdef MEM_REUSE_DEBUG
-  MemReuseChecker::GetInstance().CheckMemReuseIR(total_refs_list_, kernel_def_ptr_list_, graph_);
+  MemReuseChecker::GetInstance().CheckMemReuseIR(total_refs_list_, kernel_def_ptr_map_, graph_);
 #endif
 }
 
@@ -416,13 +368,9 @@ void MemReuseUtil::SetGraphOutputRefCount() {
   auto nodes = AnfAlgo::GetAllOutput(graph_->output(), {prim::kPrimTupleGetItem});
   for (const auto &node : nodes) {
     session::KernelWithIndex kernel_input;
-    if (is_all_nop_node_) {
-      // The graph does not remove the nop node.
-      kernel_input = AnfAlgo::VisitKernelWithReturnType(node, 0, false);
-    } else {
-      // The graph removes the nop node.
-      kernel_input = AnfAlgo::VisitKernelWithReturnType(node, 0, true);
-    }
+    // Graph may be all nop nodes and not remove nop node, so this can not skip nop node.
+    // Graph may be "nop node + depend + node",  the input of node is the depend, so this case need skip nop node.
+    kernel_input = AnfAlgo::VisitKernelWithReturnType(node, 0, !is_all_nop_node_);
     MS_EXCEPTION_IF_NULL(kernel_input.first);
     if (!kernel_input.first->isa<CNode>() || !AnfAlgo::IsRealKernel(kernel_input.first)) {
       continue;
@@ -438,7 +386,39 @@ void MemReuseUtil::SetGraphOutputRefCount() {
     }
   }
 #ifdef MEM_REUSE_DEBUG
-  MemReuseChecker::GetInstance().CheckMemReuseIR(total_refs_list_, kernel_def_ptr_list_, graph_);
+  MemReuseChecker::GetInstance().CheckMemReuseIR(total_refs_list_, kernel_def_ptr_map_, graph_);
+#endif
+}
+
+void MemReuseUtil::SetRefNodeOutputRefCount() {
+  auto nodes = graph_->execution_order();
+  for (const auto &node : nodes) {
+    const auto output_num = AnfAlgo::GetOutputTensorNum(node);
+    for (size_t out_index = 0; out_index < output_num; out_index += 1) {
+      session::AnfWithOutIndex out_pair(node, out_index);
+      if (!graph_->IsInRefOutputMap(out_pair)) {
+        continue;
+      }
+      auto ref_ptr = GetRef(node, out_index);
+      MS_EXCEPTION_IF_NULL(ref_ptr);
+      auto origin_pair = graph_->GetRefCorrespondOutput(out_pair);
+      MS_EXCEPTION_IF_NULL(origin_pair.first);
+      if (origin_pair.first->isa<CNode>()) {
+        auto cnode = origin_pair.first->cast<CNodePtr>();
+        MS_EXCEPTION_IF_NULL(cnode);
+        auto origin_ptr = GetRef(cnode, origin_pair.second);
+        if (origin_ptr == nullptr) {
+          continue;
+        }
+        kernel_output_refs_[cnode.get()][origin_pair.second] = ref_ptr;
+      } else {
+        ref_ptr->ref_count_ = kMaxRefCount;
+        ref_ptr->ref_count_dynamic_use_ = kMaxRefCount;
+      }
+    }
+  }
+#ifdef MEM_REUSE_DEBUG
+  MemReuseChecker::GetInstance().CheckMemReuseIR(total_refs_list_, kernel_def_ptr_map_, graph_);
 #endif
 }
 
@@ -461,7 +441,7 @@ void MemReuseUtil::SetAllInfo(const KernelGraph *graph) {
   SetRefNodesInputRefCount();
   SetWorkSpaceList();
 #ifdef MEM_REUSE_DEBUG
-  MemReuseChecker::GetInstance().CheckMemReuseIR(total_refs_list_, kernel_def_ptr_list_, graph);
+  MemReuseChecker::GetInstance().CheckMemReuseIR(total_refs_list_, kernel_def_ptr_map_, graph);
 #endif
 
   enable_visit_kernel_cache_ = context::GraphKernelFlags::GetInstance().IsEnableGraphKernel();
@@ -514,6 +494,66 @@ session::KernelWithIndex MemReuseUtil::VisitKernelWithReturnType(const AnfNodePt
     tag_iter = iter;
   }
   return tag_iter->second;
+}
+
+size_t MemReuseUtil::GetMaxMemSize(const session::KernelGraph *graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  ResetDynamicUsedRefCount();
+  size_t max_sum_size = 0;
+  size_t current_sum_size = 0;
+  constexpr size_t kZeroNumber = 0;
+  auto &kernels = graph->execution_order();
+  for (const auto &cnode : kernels) {
+    auto kernel_mode = AnfAlgo::GetKernelMod(cnode);
+    MS_EXCEPTION_IF_NULL(kernel_mode);
+    auto kernel = cnode->cast<AnfNodePtr>();
+    MS_EXCEPTION_IF_NULL(kernel);
+    if (AnfAlgo::IsCommunicationOp(kernel)) {
+      continue;
+    }
+    const auto &input_size_list = kernel_mode->GetInputSizeList();
+    const auto &output_size_list = kernel_mode->GetOutputSizeList();
+    const auto &workspace_size_list = kernel_mode->GetWorkspaceSizeList();
+
+    size_t input_size = std::accumulate(input_size_list.begin(), input_size_list.end(), kZeroNumber);
+    size_t output_size = std::accumulate(output_size_list.begin(), output_size_list.end(), kZeroNumber);
+    size_t workspace_size = std::accumulate(workspace_size_list.begin(), workspace_size_list.end(), kZeroNumber);
+    current_sum_size = current_sum_size + input_size + output_size + workspace_size;
+    if (current_sum_size > max_sum_size) {
+      max_sum_size = current_sum_size;
+    }
+
+    // Free the input of kernel by reference count.
+    size_t input_num = AnfAlgo::GetInputTensorNum(kernel);
+    if (input_num != input_size_list.size()) {
+      continue;
+    }
+    for (size_t i = 0; i < input_num; ++i) {
+      auto kernel_ref_count_ptr = GetKernelInputRef(cnode, i);
+      if (kernel_ref_count_ptr == nullptr) {
+        continue;
+      }
+      kernel_ref_count_ptr->ref_count_dynamic_use_--;
+      if (kernel_ref_count_ptr->ref_count_dynamic_use_ < 0) {
+        MS_LOG(EXCEPTION) << "Check dynamic reference count failed.";
+      }
+      if (kernel_ref_count_ptr->ref_count_dynamic_use_ == 0) {
+        auto remove_size = kernel_ref_count_ptr->ref_count_ * input_size_list.at(i);
+        if (remove_size <= current_sum_size) {
+          current_sum_size -= remove_size;
+        } else {
+          current_sum_size = 0;
+        }
+      }
+    }
+    auto output_workspace_size = output_size + workspace_size;
+    if (output_workspace_size <= current_sum_size) {
+      current_sum_size -= output_workspace_size;
+    } else {
+      current_sum_size = 0;
+    }
+  }
+  return max_sum_size;
 }
 }  // namespace memreuse
 }  // namespace mindspore

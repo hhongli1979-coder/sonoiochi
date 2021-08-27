@@ -320,3 +320,4 @@ class AnfRuntimeAlgorithm {
 using AnfAlgo = session::AnfRuntimeAlgorithm;
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_SESSION_ANF_RUNTIME_ALGORITHM_H
+

@@ -52,9 +52,6 @@
 namespace mindspore {
 namespace device {
 namespace gpu {
-using mindspore::device::memswap::MemSwapInfoSet;
-using mindspore::device::memswap::MemSwapManager;
-using mindspore::device::memswap::SwapKind;
 static const size_t PARAMETER_OUTPUT_INDEX = 0;
 static thread_local bool cur_thread_device_inited{false};
 
@@ -343,70 +340,9 @@ void GPUKernelRuntime::AllocInplaceNodeMemory(const session::KernelGraph *graph)
   }
 }
 
-bool GPUKernelRuntime::IsDistributedTraining(const session::KernelGraph *graph) {
+void GPUKernelRuntime::SetMemUnitSize(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
-  const auto &kernels = graph->execution_order();
-  return std::any_of(kernels.begin(), kernels.end(),
-                     [](const AnfNodePtr &kernel) { return AnfAlgo::IsCommunicationOp(kernel); });
-}
-
-void GPUKernelRuntime::FetchMemUnitSize(const session::KernelGraph *graph) {
-  MS_EXCEPTION_IF_NULL(graph);
-  mem_reuse_util_->ResetDynamicUsedRefCount();
-  size_t max_sum_size = 0;
-  size_t current_sum_size = 0;
-  constexpr size_t kZeroNumber = 0;
-  auto &kernels = graph->execution_order();
-  for (const auto &cnode : kernels) {
-    auto kernel_mode = AnfAlgo::GetKernelMod(cnode);
-    MS_EXCEPTION_IF_NULL(kernel_mode);
-    auto kernel = cnode->cast<AnfNodePtr>();
-    MS_EXCEPTION_IF_NULL(kernel);
-    if (AnfAlgo::IsCommunicationOp(kernel)) {
-      continue;
-    }
-    const auto &input_size_list = kernel_mode->GetInputSizeList();
-    const auto &output_size_list = kernel_mode->GetOutputSizeList();
-    const auto &workspace_size_list = kernel_mode->GetWorkspaceSizeList();
-
-    size_t input_size = std::accumulate(input_size_list.begin(), input_size_list.end(), kZeroNumber);
-    size_t output_size = std::accumulate(output_size_list.begin(), output_size_list.end(), kZeroNumber);
-    size_t workspace_size = std::accumulate(workspace_size_list.begin(), workspace_size_list.end(), kZeroNumber);
-    current_sum_size = current_sum_size + input_size + output_size + workspace_size;
-    if (current_sum_size > max_sum_size) {
-      max_sum_size = current_sum_size;
-    }
-
-    // Free the input of kernel by reference count.
-    size_t input_num = AnfAlgo::GetInputTensorNum(kernel);
-    if (input_num != input_size_list.size()) {
-      continue;
-    }
-    for (size_t i = 0; i < input_num; ++i) {
-      auto kernel_ref_count_ptr = mem_reuse_util_->GetKernelInputRef(cnode, i);
-      if (kernel_ref_count_ptr == nullptr) {
-        continue;
-      }
-      kernel_ref_count_ptr->ref_count_dynamic_use_--;
-      if (kernel_ref_count_ptr->ref_count_dynamic_use_ < 0) {
-        MS_LOG(EXCEPTION) << "Check dynamic reference count failed.";
-      }
-      if (kernel_ref_count_ptr->ref_count_dynamic_use_ == 0) {
-        auto remove_size = kernel_ref_count_ptr->ref_count_ * input_size_list.at(i);
-        if (remove_size <= current_sum_size) {
-          current_sum_size -= remove_size;
-        } else {
-          current_sum_size = 0;
-        }
-      }
-    }
-    auto output_workspace_size = output_size + workspace_size;
-    if (output_workspace_size <= current_sum_size) {
-      current_sum_size -= output_workspace_size;
-    } else {
-      current_sum_size = 0;
-    }
-  }
+  auto max_sum_size = mem_reuse_util_->GetMaxMemSize(graph);
   if (max_sum_size > GPUMemoryAllocator::GetInstance().mem_alloc_unit_size()) {
     size_t unit_size = (max_sum_size / DYNAMIC_MEM_ALLOC_UNIT_SIZE + 1) * DYNAMIC_MEM_ALLOC_UNIT_SIZE;
     if (unit_size < DYNAMIC_MEM_ALLOC_UNIT_SIZE) {
@@ -568,136 +504,6 @@ bool GPUKernelRuntime::RefineMemSwapScheme(const session::KernelGraph *graph) {
     }
   }
   return true;
-}
-
-void GPUKernelRuntime::InitKernelRefCount(const session::KernelGraph *graph) {
-  MS_EXCEPTION_IF_NULL(graph);
-  MemReuseUtilPtr mem_reuse_util_ptr = std::make_shared<memreuse::MemReuseUtil>();
-  MS_EXCEPTION_IF_NULL(mem_reuse_util_ptr);
-  // Init the kernel reference count.
-  if (!mem_reuse_util_ptr->InitDynamicKernelRef(graph)) {
-    MS_LOG(EXCEPTION) << "Init kernel reference count failed";
-  }
-  mem_reuse_util_ptr->SetKernelDefMap();
-  mem_reuse_util_ptr->SetReuseRefCount();
-  // Can't free the device address of graph output, so set the reference count of graph output specially.
-  mem_reuse_util_ptr->SetGraphOutputRefCount();
-  // Can't free the device address of summary nodes, so set the reference count of summary nodes specially.
-  mem_reuse_util_ptr->SetSummaryNodesRefCount();
-  auto graph_id = graph->graph_id();
-  mem_reuse_util_map_[graph_id] = mem_reuse_util_ptr;
-}
-
-void GPUKernelRuntime::InitMemorySwapInfo(const session::KernelGraph *graph) {
-  MS_EXCEPTION_IF_NULL(graph);
-  GPUMemCopyManagerPtr gpu_mem_copy_manager = std::make_shared<GPUMemCopyManager>();
-  MS_EXCEPTION_IF_NULL(gpu_mem_copy_manager);
-  MemSwapManagerPtr mem_swap_manager = std::make_shared<MemSwapManager>(gpu_mem_copy_manager);
-  MS_EXCEPTION_IF_NULL(mem_swap_manager);
-  auto graph_id = graph->graph_id();
-  mem_swap_map_[graph_id] = mem_swap_manager;
-  is_first_step_map_[graph_id] = true;
-}
-
-void GPUKernelRuntime::InitKernelOutputAddress(const session::KernelGraph *graph) {
-  MS_EXCEPTION_IF_NULL(graph);
-  auto &kernels = graph->execution_order();
-  for (const auto &kernel : kernels) {
-    auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
-    MS_EXCEPTION_IF_NULL(kernel_mod);
-    auto output_sizes = kernel_mod->GetOutputSizeList();
-    for (size_t i = 0; i < output_sizes.size(); ++i) {
-      if (AnfAlgo::OutputAddrExist(kernel, i)) {
-        continue;
-      }
-      std::string output_format = AnfAlgo::GetOutputFormat(kernel, i);
-      auto output_type = AnfAlgo::GetOutputDeviceDataType(kernel, i);
-      auto device_address = CreateDeviceAddress(nullptr, output_sizes[i], output_format, output_type);
-      AnfAlgo::SetOutputAddr(device_address, i, kernel.get());
-    }
-  }
-}
-
-void GPUKernelRuntime::InitKernelWorkspaceAddress(const session::KernelGraph *graph) {
-  MS_EXCEPTION_IF_NULL(graph);
-  auto &kernels = graph->execution_order();
-  for (const auto &kernel : kernels) {
-    auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
-    MS_EXCEPTION_IF_NULL(kernel_mod);
-    auto workspace_sizes = kernel_mod->GetWorkspaceSizeList();
-    for (size_t i = 0; i < workspace_sizes.size(); ++i) {
-      auto device_address = CreateDeviceAddress(nullptr, workspace_sizes[i], "", kTypeUnknown);
-      AnfAlgo::SetWorkspaceAddr(device_address, i, kernel.get());
-    }
-  }
-}
-
-void GPUKernelRuntime::SaveGraphOutputNode(const session::KernelGraph *graph) {
-  MS_EXCEPTION_IF_NULL(graph);
-  auto graph_id = graph->graph_id();
-  const auto &output_nodes = AnfAlgo::GetAllOutput(graph->output(), {prim::kPrimTupleGetItem});
-  for (const auto &node : output_nodes) {
-    graph_output_map_[graph_id].insert(node);
-  }
-}
-
-bool GPUKernelRuntime::IsGraphOutput(const session::KernelGraph *graph, const mindspore::AnfNodePtr &kernel) const {
-  MS_EXCEPTION_IF_NULL(graph);
-  auto graph_id = graph->graph_id();
-  auto iter = graph_output_map_.find(graph_id);
-  if (iter == graph_output_map_.end()) {
-    MS_LOG(EXCEPTION) << "Find graph output info failed.";
-  }
-  auto &graph_output_set = iter->second;
-  return (graph_output_set.find(kernel) != graph_output_set.end());
-}
-
-void GPUKernelRuntime::ClearKernelOldOutputAndWorkspace(const session::KernelGraph *graph) {
-  ClearKernelOutputAddress(graph);
-  ClearKernelWorkspaceAddress(graph);
-}
-
-void GPUKernelRuntime::ClearKernelOutputAddress(const session::KernelGraph *graph) {
-  MS_EXCEPTION_IF_NULL(graph);
-  MS_EXCEPTION_IF_NULL(mem_manager_);
-  auto &kernels = graph->execution_order();
-  for (const auto &kernel : kernels) {
-    if (IsGraphOutput(graph, kernel)) {
-      continue;
-    }
-    auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
-    MS_EXCEPTION_IF_NULL(kernel_mod);
-    auto output_sizes = kernel_mod->GetOutputSizeList();
-    for (size_t i = 0; i < output_sizes.size(); ++i) {
-      if (!AnfAlgo::OutputAddrExist(kernel, i)) {
-        continue;
-      }
-      auto device_address = AnfAlgo::GetMutableOutputAddr(kernel, i, false);
-      MS_EXCEPTION_IF_NULL(device_address);
-      if (device_address->ptr_) {
-        mem_manager_->FreeMemFromMemPool(device_address);
-      }
-      device_address->set_status(DeviceAddressStatus::kInDevice);
-    }
-  }
-}
-
-void GPUKernelRuntime::ClearKernelWorkspaceAddress(const session::KernelGraph *graph) {
-  MS_EXCEPTION_IF_NULL(graph);
-  MS_EXCEPTION_IF_NULL(mem_manager_);
-  auto &kernels = graph->execution_order();
-  for (const auto &kernel : kernels) {
-    auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
-    MS_EXCEPTION_IF_NULL(kernel_mod);
-    auto workspace_sizes = kernel_mod->GetWorkspaceSizeList();
-    for (size_t i = 0; i < workspace_sizes.size(); ++i) {
-      auto device_address = AnfAlgo::GetMutableWorkspaceAddr(kernel, i);
-      MS_EXCEPTION_IF_NULL(device_address);
-      if (device_address->ptr_) {
-        mem_manager_->FreeMemFromMemPool(device_address);
-      }
-    }
-  }
 }
 
 CNodePtr GetLastKernel(const session::KernelGraph *graph) {
@@ -905,150 +711,6 @@ void GPUKernelRuntime::LaunchKernelWithTimeProfiling(const AnfNodePtr &kernel, c
   CHECK_OP_RET_WITH_EXCEPT(CudaDriver::DestroyEvent(end), "Failed to destroy event.");
 }
 
-bool GPUKernelRuntime::AddMemorySwapTask(const AnfNodePtr &kernel, bool mock, bool profiling) {
-  MS_EXCEPTION_IF_NULL(mem_swap_manager_);
-  MS_EXCEPTION_IF_NULL(mem_manager_);
-  const MemSwapInfoSet &mem_swap_info_set = mem_swap_manager_->QueryKernelMemSwapInfo(kernel);
-  for (auto &mem_swap_info : mem_swap_info_set) {
-    auto need_swap_kernel = mem_swap_manager_->QueryKernelByTopoOrder(mem_swap_info.topo_order_);
-    MS_EXCEPTION_IF_NULL(need_swap_kernel);
-    const HostAddress &host_address =
-      mem_swap_manager_->QueryKernelHostAddr(need_swap_kernel, mem_swap_info.output_idx_);
-    auto device_address = GetMutableOutputAddr(need_swap_kernel, mem_swap_info.output_idx_, false);
-    MS_EXCEPTION_IF_NULL(device_address);
-
-    if (mem_swap_info.swap_kind_ == SwapKind::kDeviceToHost) {
-      if (mem_swap_manager_->QueryKernelHostAddrIsDirty(need_swap_kernel, mem_swap_info.output_idx_)) {
-        mem_swap_manager_->AddMemSwapTask(SwapKind::kDeviceToHost, device_address, host_address, mock);
-        mem_swap_manager_->AddKernelHostAddrIsDirty(need_swap_kernel, mem_swap_info.output_idx_, false);
-      } else {
-        mem_manager_->FreeMemFromMemPool(device_address);
-        device_address->set_status(DeviceAddressStatus::kInHost);
-      }
-    } else if (mem_swap_info.swap_kind_ == SwapKind::kHostToDevice) {
-      auto status = device_address->status();
-      if (status == DeviceAddressStatus::kInDeviceToHost) {
-        device_address->set_status(DeviceAddressStatus::kInDevice);
-      } else if (status == DeviceAddressStatus::kInHost) {
-        if (!device_address->ptr_ && !AttemptMallocMem(device_address, device_address->size_, mock)) {
-          return false;
-        }
-        float cost_time = 0;
-        mem_swap_manager_->AddMemSwapTask(SwapKind::kHostToDevice, device_address, host_address, mock, profiling,
-                                          &cost_time);
-        if (profiling) {
-          mem_swap_manager_->AddKernelSwapPerform(need_swap_kernel, mem_swap_info.output_idx_,
-                                                  std::make_pair(0, cost_time));
-        }
-      }
-    }
-  }
-  return true;
-}
-
-bool GPUKernelRuntime::UpdateMemorySwapTask(const AnfNodePtr &kernel, bool mock, bool profiling) {
-  MS_EXCEPTION_IF_NULL(mem_swap_manager_);
-  if (!mem_swap_manager_->trigger_swap()) {
-    return true;
-  }
-  if (mem_swap_manager_->QueryKernelTriggerSwap(kernel)) {
-    if (!mock) {
-      CHECK_OP_RET_WITH_EXCEPT(SyncStream(), "SyncStream failed.");
-    }
-    if (!AddMemorySwapTask(kernel, mock, profiling)) {
-      return false;
-    }
-    if (!mock) {
-      CHECK_OP_RET_WITH_EXCEPT(mem_swap_manager_->SyncMemCopyStream(SwapKind::kDeviceToHost), "SyncCopyStream failed.");
-    }
-  }
-  return true;
-}
-
-void GPUKernelRuntime::UpdateHostSwapInQueue(const DeviceAddressPtr device_address, bool mock) {
-  MS_EXCEPTION_IF_NULL(device_address);
-  MS_EXCEPTION_IF_NULL(mem_swap_manager_);
-  if (!mem_swap_manager_->trigger_swap()) {
-    return;
-  }
-  while (auto device_address_swap_in = mem_swap_manager_->UpdateSwapQueue(SwapKind::kHostToDevice, mock)) {
-    device_address_swap_in->set_status(DeviceAddressStatus::kInDevice);
-  }
-
-  auto status = device_address->status();
-  switch (status) {
-    case DeviceAddressStatus::kInDevice:
-      break;
-    case DeviceAddressStatus::kInDeviceToHost: {
-      device_address->set_status(DeviceAddressStatus::kInDevice);
-      break;
-    }
-    case DeviceAddressStatus::kInHostToDevice: {
-      while (device_address->status() != DeviceAddressStatus::kInDevice) {
-        while (auto device_address_swap_in = mem_swap_manager_->UpdateSwapQueue(SwapKind::kHostToDevice, mock)) {
-          device_address_swap_in->set_status(DeviceAddressStatus::kInDevice);
-        }
-      }
-      break;
-    }
-    case DeviceAddressStatus::kInHost:
-      MS_LOG(WARNING) << "Unexpected device address status: " << status;
-      break;
-    default:
-      MS_LOG(EXCEPTION) << "Invalid device address status: " << status;
-  }
-}
-
-void GPUKernelRuntime::UpdateHostSwapOutQueue(bool mock) {
-  MS_EXCEPTION_IF_NULL(mem_swap_manager_);
-  MS_EXCEPTION_IF_NULL(mem_manager_);
-  if (!mem_swap_manager_->trigger_swap()) {
-    return;
-  }
-  while (auto device_address_swap_out = mem_swap_manager_->UpdateSwapQueue(SwapKind::kDeviceToHost, mock)) {
-    if (device_address_swap_out->status() == DeviceAddressStatus::kInDeviceToHost && device_address_swap_out->ptr_) {
-      device_address_swap_out->set_status(DeviceAddressStatus::kInHost);
-      mem_manager_->FreeMemFromMemPool(device_address_swap_out);
-    }
-  }
-}
-
-void GPUKernelRuntime::ClearSwapInfo(bool mock) {
-  MS_EXCEPTION_IF_NULL(mem_swap_manager_);
-  if (!mem_swap_manager_->trigger_swap()) {
-    return;
-  }
-  mem_swap_manager_->ClearSwapQueue(mock);
-  mem_swap_manager_->ResetHostAddrIsDirty();
-}
-
-bool GPUKernelRuntime::AttemptMallocMem(const DeviceAddressPtr &device_address, size_t size, bool mock) {
-  MS_EXCEPTION_IF_NULL(mem_manager_);
-  MS_EXCEPTION_IF_NULL(mem_swap_manager_);
-  auto ret = mem_manager_->MallocMemFromMemPool(device_address, size);
-  if (!ret) {
-    if (!mem_swap_manager_->trigger_swap()) {
-      return false;
-    }
-    if (!mock) {
-      mem_swap_manager_->SyncMemCopyStream(SwapKind::kDeviceToHost);
-    }
-    UpdateHostSwapOutQueue(mock);
-
-    ret = mem_manager_->MallocMemFromMemPool(device_address, size);
-    if (!ret) {
-      if (!mock) {
-        auto context_ptr = MsContext::GetInstance();
-        MS_EXCEPTION_IF_NULL(context_ptr);
-        auto device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-        MS_LOG(EXCEPTION) << "Device(id:" << device_id << ") memory isn't enough and alloc failed, alloc size:" << size;
-      }
-      return false;
-    }
-  }
-  return true;
-}
-
 bool GPUKernelRuntime::AllocKernelDynamicRes(const mindspore::kernel::KernelMod &kernel_mod,
                                              const mindspore::AnfNodePtr &kernel, AddressPtrList *kernel_inputs,
                                              AddressPtrList *kernel_workspaces, AddressPtrList *kernel_outputs,
@@ -1152,90 +814,6 @@ bool GPUKernelRuntime::AllocKernelWorkspaceDynamicRes(const mindspore::kernel::K
     kernel_workspaces->emplace_back(workspace);
   }
   return true;
-}
-
-void GPUKernelRuntime::AllocCommunicationOpDynamicRes(const session::KernelGraph *graph) {
-  MS_EXCEPTION_IF_NULL(graph);
-  if (is_alloc_communication_res_[graph->graph_id()]) {
-    return;
-  }
-  is_alloc_communication_res_[graph->graph_id()] = true;
-
-  auto &kernels = graph->execution_order();
-  for (auto &kernel : kernels) {
-    MS_EXCEPTION_IF_NULL(kernel);
-    if (AnfAlgo::IsCommunicationOp(kernel) && AnfAlgo::GetCNodeName(kernel) != kHcomSendOpName &&
-        AnfAlgo::GetCNodeName(kernel) != kReceiveOpName) {
-      AllocCommunicationOpInputDynamicRes(kernel);
-    }
-  }
-}
-
-void GPUKernelRuntime::AllocCommunicationOpInputDynamicRes(const mindspore::AnfNodePtr &kernel) {
-  MS_EXCEPTION_IF_NULL(kernel);
-  MS_EXCEPTION_IF_NULL(mem_reuse_util_);
-  bool is_need_alloc_memory = false;
-  bool is_need_free_memory = false;
-  size_t total_size = 0;
-  std::vector<size_t> size_list;
-  DeviceAddressPtrList addr_list;
-  auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
-  MS_EXCEPTION_IF_NULL(kernel_mod);
-  auto intput_sizes = kernel_mod->GetInputSizeList();
-  for (size_t i = 0; i < intput_sizes.size(); ++i) {
-    DeviceAddressPtr device_address;
-    if (mem_reuse_util_->is_all_nop_node()) {
-      // Graph may be all nop nodes and not remove nop node, so this can not skip nop node.
-      device_address = GetPrevNodeMutableOutputAddr(kernel, i, false);
-    } else {
-      // Graph may be "nop node + depend + node",  the input of node is the depend, so this case need skip nop node.
-      device_address = GetPrevNodeMutableOutputAddr(kernel, i, true);
-    }
-    MS_EXCEPTION_IF_NULL(device_address);
-    if (device_address->ptr_ == nullptr) {
-      is_need_alloc_memory = true;
-    } else {
-      is_need_free_memory = true;
-    }
-    total_size += intput_sizes[i];
-    size_list.emplace_back(intput_sizes[i]);
-    addr_list.emplace_back(device_address);
-  }
-  AllocCommunicationOpMemory(is_need_alloc_memory, is_need_free_memory, addr_list, total_size, size_list);
-}
-
-void GPUKernelRuntime::AllocCommunicationOpOutputDynamicRes(const mindspore::AnfNodePtr &kernel) {
-  MS_EXCEPTION_IF_NULL(kernel);
-  bool is_need_alloc_memory = false;
-  bool is_need_free_memory = false;
-  size_t total_size = 0;
-  std::vector<size_t> size_list;
-  DeviceAddressPtrList addr_list;
-  auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
-  MS_EXCEPTION_IF_NULL(kernel_mod);
-  auto output_sizes = kernel_mod->GetOutputSizeList();
-  for (size_t i = 0; i < output_sizes.size(); ++i) {
-    auto device_address = GetMutableOutputAddr(kernel, i, false);
-    MS_EXCEPTION_IF_NULL(device_address);
-    if (device_address->ptr_ == nullptr) {
-      is_need_alloc_memory = true;
-    } else {
-      is_need_free_memory = true;
-    }
-    total_size += output_sizes[i];
-    size_list.emplace_back(output_sizes[i]);
-    addr_list.emplace_back(device_address);
-  }
-  AllocCommunicationOpMemory(is_need_alloc_memory, is_need_free_memory, addr_list, total_size, size_list);
-}
-
-void GPUKernelRuntime::AllocCommunicationOpMemory(bool is_need_alloc_memory, bool, const DeviceAddressPtrList addr_list,
-                                                  size_t total_size, std::vector<size_t> size_list) {
-  MS_EXCEPTION_IF_NULL(mem_manager_);
-  auto ret = mem_manager_->MallocContinuousMemFromMemPool(addr_list, total_size, size_list);
-  if (!ret) {
-    MS_LOG(EXCEPTION) << "Malloc device memory failed.";
-  }
 }
 
 void GPUKernelRuntime::FreeKernelDynamicRes(const mindspore::AnfNodePtr &kernel) {
@@ -1382,6 +960,12 @@ session::KernelWithIndex GPUKernelRuntime::GetPrevNodeOutput(const AnfNodePtr &n
   }
 
   return addr_iter->second[i];
+}
+
+memswap::MemCopyManagerPtr GPUKernelRuntime::CreateMemoryCopyManager() {
+  GPUMemCopyManagerPtr mem_copy_manager = std::make_shared<GPUMemCopyManager>();
+  MS_EXCEPTION_IF_NULL(mem_copy_manager);
+  return mem_copy_manager;
 }
 }  // namespace gpu
 }  // namespace device

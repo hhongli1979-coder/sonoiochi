@@ -29,20 +29,20 @@ void KernelRefCount::SetKernelRefCountInfo(int index, size_t size, RefCountType 
 
 std::vector<int> KernelDef::GetInputRefIndexs() const {
   std::vector<int> input_ref_indexs;
-  if (input_refs_.empty()) {
+  if (inputs_.empty()) {
     return input_ref_indexs;
   }
-  (void)std::transform(input_refs_.begin(), input_refs_.end(), std::back_inserter(input_ref_indexs),
+  (void)std::transform(inputs_.begin(), inputs_.end(), std::back_inserter(input_ref_indexs),
                        [](const KernelRefCountPtr &ref_info) { return ref_info->index_; });
   return input_ref_indexs;
 }
 
 std::vector<int> KernelDef::GetOutputRefIndexs() const {
   std::vector<int> output_ref_indexs;
-  if (output_refs_.empty()) {
+  if (outputs_.empty()) {
     return output_ref_indexs;
   }
-  (void)std::transform(output_refs_.begin(), output_refs_.end(), std::back_inserter(output_ref_indexs),
+  (void)std::transform(outputs_.begin(), outputs_.end(), std::back_inserter(output_ref_indexs),
                        [](const KernelRefCountPtr &ref_info) { return ref_info->index_; });
   return output_ref_indexs;
 }
@@ -53,9 +53,7 @@ std::vector<int> KernelDef::GetWorkspaceRefIndexs() const {
     return wk_ref_indexs;
   }
   // only one key
-  auto wk_refs_iter = wk_space_.begin();
-  auto wk_refs = wk_refs_iter->second;
-  (void)std::transform(wk_refs.begin(), wk_refs.end(), std::back_inserter(wk_ref_indexs),
+  (void)std::transform(wk_space_.begin(), wk_space_.end(), std::back_inserter(wk_ref_indexs),
                        [](const KernelRefCountPtr &ref_info) { return ref_info->index_; });
   return wk_ref_indexs;
 }
