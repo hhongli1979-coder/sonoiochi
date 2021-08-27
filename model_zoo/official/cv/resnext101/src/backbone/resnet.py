@@ -25,7 +25,6 @@ from src.utils.cunstom_op import SEBlock, GroupConv
 __all__ = ['ResNet', 'resnext50', 'resnext101']
 
 
-cast = ops.Cast()
 def weight_variable(shape, factor=0.1):
     return TruncatedNormal(0.02)
 
