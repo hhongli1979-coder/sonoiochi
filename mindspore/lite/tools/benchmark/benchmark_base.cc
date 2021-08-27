@@ -208,17 +208,19 @@ void BenchmarkFlags::InitInputDataList() {
 void BenchmarkFlags::InitResizeDimsList() {
   std::string content = this->resize_dims_in_;
   std::vector<int> shape;
-  auto shape_strs = StrSplit(content, std::string(DELIM_COLON));
-  for (const auto &shape_str : shape_strs) {
-    shape.clear();
-    auto dim_strs = StrSplit(shape_str, std::string(DELIM_COMMA));
-    std::cout << "Resize Dims: ";
-    for (const auto &dim_str : dim_strs) {
-      std::cout << dim_str << " ";
-      shape.emplace_back(static_cast<int>(std::stoi(dim_str)));
+  if (!this->resize_dims_in_.empty()) {
+    auto shape_strs = StrSplit(content, std::string(DELIM_COLON));
+    for (const auto &shape_str : shape_strs) {
+      shape.clear();
+      auto dim_strs = StrSplit(shape_str, std::string(DELIM_COMMA));
+      std::cout << "Resize Dims: ";
+      for (const auto &dim_str : dim_strs) {
+        std::cout << dim_str << " ";
+        shape.emplace_back(static_cast<int>(std::stoi(dim_str)));
+      }
+      std::cout << std::endl;
+      this->resize_dims_.emplace_back(shape);
     }
-    std::cout << std::endl;
-    this->resize_dims_.emplace_back(shape);
   }
 }
 

@@ -388,6 +388,8 @@ if(ENABLE_MODEL_OBF)
 endif()
 
 if(MSLITE_ENABLE_CONVERTER)
+    set(ENABLE_GLIBCXX ON)
+    include(${TOP_DIR}/cmake/external_libs/opencv.cmake)
     include_directories(${PYTHON_INCLUDE_DIRS})
     include(${TOP_DIR}/cmake/external_libs/eigen.cmake)
     include(${TOP_DIR}/cmake/external_libs/protobuf.cmake)
