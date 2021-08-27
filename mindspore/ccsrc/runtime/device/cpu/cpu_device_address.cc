@@ -140,6 +140,11 @@ bool CPUDeviceAddress::SyncHostToDevice(const ShapeVector & /* shape */, size_t 
   }
   return true;
 }
+
+bool CPUDeviceAddress::SyncDeviceToDevice(size_t size, TypeId type, const void *src_ptr) const {
+  MS_LOG(EXCEPTION) << "Not support yet.";
+  return false;
+}
 }  // namespace cpu
 }  // namespace device
 }  // namespace mindspore

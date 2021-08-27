@@ -115,6 +115,11 @@ bool GPUDeviceAddress::SyncHostToDevice(const ShapeVector &, size_t size, TypeId
   return GPUDeviceManager::GetInstance().CopyHostMemToDeviceAsync(ptr_, host_ptr, size, stream);
 }
 
+bool GPUDeviceAddress::SyncDeviceToDevice(size_t size, TypeId type, const void *src_ptr) const {
+  MS_LOG(EXCEPTION) << "Not support yet.";
+  return false;
+}
+
 void GPUDeviceAddress::ClearDeviceMemory() {
   if (ptr_ == nullptr) {
     return;
