@@ -31,7 +31,7 @@ class Gen(nn.Cell):
         self.shortcut_layers = min(shortcut_layers, dec_layers - 1)
         self.inject_layers = min(inject_layers, dec_layers - 1)
         self.f_size = img_size // 2 ** dec_layers  # f_size = 4 for 128x128
-        
+
         layers = []
         n_in = 3
         for i in range(enc_layers):
@@ -41,7 +41,7 @@ class Gen(nn.Cell):
             )]
             n_in = n_out
         self.enc_layers = nn.CellList(layers)
-        
+
         layers = []
         n_in = n_in + n_attrs  # 1024 + 13
         for i in range(dec_layers):
@@ -62,7 +62,7 @@ class Gen(nn.Cell):
         self.view = P.Reshape()
         self.repeat = P.Tile()
         self.cat = P.Concat(1)
-    
+
     def encoder(self, x):
         """Encoder construct"""
         z = x
@@ -71,7 +71,7 @@ class Gen(nn.Cell):
             z = layer(z)
             zs.append(z)
         return zs
-    
+
     def decoder(self, zs, a):
         """Decoder construct"""
         a_tile = self.view(a, (a.shape[0], -1, 1, 1))
@@ -91,7 +91,7 @@ class Gen(nn.Cell):
                 z = self.cat((z, a_tile))
             i = i + 1
         return z
-    
+
     def construct(self, x, a=None, mode="enc-dec"):
         result = None
         if mode == "enc-dec":

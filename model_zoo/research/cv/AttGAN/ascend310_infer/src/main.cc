@@ -56,11 +56,9 @@ DEFINE_int32(device_id, 0, "device id");
 DEFINE_int32(image_height, 128, "image height");
 DEFINE_int32(image_width, 128, "image width");
 
-int main(int argc, char **argv)
-{
+int main(int argc, char **argv) {
     gflags::ParseCommandLineFlags(&argc, &argv, true);
-    if (RealPath(FLAGS_gen_mindir_path).empty())
-    {
+    if (RealPath(FLAGS_gen_mindir_path).empty()) {
         std::cout << "Invalid generator mindir" << std::endl;
         return 1;
     }
@@ -69,33 +67,31 @@ int main(int argc, char **argv)
     ascend310->SetDeviceID(FLAGS_device_id);
     ascend310->SetBufferOptimizeMode("off_optimize");
     context->MutableDeviceInfo().push_back(ascend310);
-    
+
     mindspore::Graph gen_graph;
     Serialization::Load(FLAGS_gen_mindir_path, ModelType::kMindIR, &gen_graph);
-    
+
     Model gen_model;
     Status gen_ret = gen_model.Build(GraphCell(gen_graph), context);
-    
-    if (gen_ret != kSuccess)
-    {
+
+    if (gen_ret != kSuccess) {
         std::cout << "ERROR: Generator build failed." << std::endl;
         return 1;
     }
-    
+
     size_t n_attrs = 13;
     auto all_cfg = ReadCfgToTensor(FLAGS_attr_file_path, &n_attrs);
     auto all_files = GetAllFiles(FLAGS_dataset_path);
     std::map<double, double> costTime_map;
+    double startTimeMs;
+    double endTimeMs;
     size_t size = all_files.size();
-    
-    for (size_t i = 0; i < size; ++i)
-    {
+
+    for (size_t i = 0; i < size; ++i) {
         struct timeval start = {0};
         struct timeval end = {0};
-        double startTimeMs;
-        double endTimeMs;
         std::cout << "Start predict input files:" << all_files[i] << std::endl;
-        
+
         auto img = std::make_shared<MSTensor>();
         std::shared_ptr<TensorTransform> decode(new Decode());
         std::shared_ptr<TensorTransform> hwc2chw(new HWC2CHW());
@@ -106,9 +102,8 @@ int main(int argc, char **argv)
         Execute composeDecode({decode, resize, normalize, hwc2chw});
         auto image = ReadFileToTensor(all_files[i]);
         composeDecode(image, img.get());
-        
-        for (size_t k = 0; k < n_attrs; ++k)
-        {
+
+        for (size_t k = 0; k < n_attrs; ++k) {
             gettimeofday(&start, nullptr);
             std::vector<MSTensor> inputs;
             std::vector<MSTensor> outputs;
@@ -118,12 +113,11 @@ int main(int argc, char **argv)
             inputs.emplace_back(all_cfg[index].Name(), all_cfg[index].DataType(), all_cfg[index].Shape(),
                                 all_cfg[index].Data().get(), all_cfg[index].DataSize());
             Status gen_model_ret = gen_model.Predict(inputs, &outputs);
-            if (gen_model_ret != kSuccess)
-            {
+            if (gen_model_ret != kSuccess) {
                 std::cout << "Generator inference " << all_files[i] << " failed." << std::endl;
                 return 1;
             }
-            Denorm(outputs);
+            Denorm(&outputs);
             int pos = all_files[i].find('.');
             std::string fileName = all_files[i].substr(0, pos);
             WriteResult(fileName + "_" + std::to_string(k) + ".jpg", outputs);
@@ -136,8 +130,7 @@ int main(int argc, char **argv)
     double average = 0.0;
     int inferCount = 0;
 
-    for (auto iter = costTime_map.begin(); iter != costTime_map.end(); iter++)
-    {
+    for (auto iter = costTime_map.begin(); iter != costTime_map.end(); iter++) {
         double diff = 0.0;
         diff = iter->second - iter->first;
         average += diff;

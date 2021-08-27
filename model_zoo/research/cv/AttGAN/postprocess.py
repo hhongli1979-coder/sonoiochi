@@ -14,9 +14,8 @@
 # ============================================================================
 """post process for 310 inference"""
 import os
-import numpy as np
 import argparse
-from os.path import join
+import numpy as np
 from PIL import Image
 
 def parse(arg=None):

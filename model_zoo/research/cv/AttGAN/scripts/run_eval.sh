@@ -46,4 +46,4 @@ python eval.py  \
 --custom_data $data_path \
 --custom_attr $attr_path \
 --custom_img \
---gen_ckpt_name $enc_name ./scripts/EVAL_LOG/log.txt 2>&1 &
+--gen_ckpt_name $gen_ckpt_name > ./scripts/EVAL_LOG/log.txt 2>&1 &

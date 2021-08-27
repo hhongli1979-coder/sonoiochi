@@ -24,7 +24,7 @@
 #include "include/api/types.h"
 
 DIR *OpenDir(std::string_view dirName);
-void Denorm(std::vector<mindspore::MSTensor> &outputs);
+void Denorm(std::vector<mindspore::MSTensor> *outputs);
 std::string RealPath(std::string_view path);
 std::vector<std::string> GetAllFiles(std::string_view dirName);
 std::vector<mindspore::MSTensor> ReadCfgToTensor(const std::string &file, size_t *n_ptr);

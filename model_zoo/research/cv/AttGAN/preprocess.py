@@ -14,9 +14,10 @@
 # ============================================================================
 """pre process for 310 inference"""
 import os
+from os.path import join
+
 import argparse
 import numpy as np
-from os.path import join
 
 selected_attrs = [
     'Bald', 'Bangs', 'Black_Hair', 'Blond_Hair', 'Brown_Hair', 'Bushy_Eyebrows',
@@ -66,7 +67,7 @@ def read_cfg_file(attr_path):
     """Read configuration from attribute file"""
     attr_list = open(attr_path, "r", encoding="utf-8").readlines()[1].split()
     atts = [attr_list.index(att) + 1 for att in selected_attrs]
-    labels = np.loadtxt(attr_path, skiprows=2, usecols=atts, dtype=np.int)    
+    labels = np.loadtxt(attr_path, skiprows=2, usecols=atts, dtype=np.int)
     attr_number = int(open(attr_path, "r", encoding="utf-8").readlines()[0])
     labels = [labels] if attr_number == 1 else labels[0:]
     new_attr = []
@@ -115,8 +116,8 @@ def write_cfg_file(attrs, numbers):
 
 if __name__ == "__main__":
 
-    if (args.attrs_path == None):
+    if args.attrs_path is None:
         print("Path is not correct!")
-    attrs, numbers = read_cfg_file(args.attrs_path)
-    new_attrs = preprocess_cfg(attrs, numbers)
-    write_cfg_file(new_attrs, numbers)
+    attributes, n_images = read_cfg_file(args.attrs_path)
+    new_attrs = preprocess_cfg(attributes, n_images)
+    write_cfg_file(new_attrs, n_images)

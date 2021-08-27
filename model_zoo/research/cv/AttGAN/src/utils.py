@@ -65,7 +65,7 @@ def resume_generator(args, generator, gen_ckpt_name):
     print("Loading the trained models from step {}...".format(args.save_interval))
     generator_path = os.path.join('output', args.experiment_name, 'checkpoint/rank0', gen_ckpt_name)
     param_generator = load_checkpoint(generator_path, generator)
-    
+
     return param_generator
 
 def resume_discriminator(args, discriminator, dis_ckpt_name):
