@@ -98,7 +98,7 @@ bool FusionBuildTbeJsonCreator::CheckInput(const FusionScopeInfo &fusion_scope_i
   MS_LOG(DEBUG) << "Start";
   auto input_nodes = fusion_scope_info.input_nodes;
   auto compute_nodes = fusion_scope_info.compute_nodes;
-  size_t input_size = 0;
+  std::unordered_set<AnfNodePtr> input_nodes_check;
   for (const auto &node : compute_nodes) {
     MS_EXCEPTION_IF_NULL(node);
     auto cnode = node->cast<CNodePtr>();
@@ -110,13 +110,14 @@ bool FusionBuildTbeJsonCreator::CheckInput(const FusionScopeInfo &fusion_scope_i
       auto input = cnode->input(i);
       auto find_iter = std::find(input_nodes.begin(), input_nodes.end(), input);
       if (find_iter != input_nodes.end()) {
-        input_size++;
+        input_nodes_check.insert(*find_iter);
       }
     }
   }
-  if (input_nodes.size() != input_size) {
-    MS_LOG(WARNING) << "Fusion Error: compute node input size: [ " << input_size
-                    << " ] is not equal to input nodes num: [ " << input_nodes.size() << " ].";
+  if (input_nodes.size() != input_nodes_check.size()) {
+    MS_LOG(WARNING)
+      << "Fusion Error: fusion_scope_info's input_nodes are not all compute_nodes' input, input_nodes size is "
+      << input_nodes.size() << ", input_nodes_check is " << input_nodes_check.size();
     return false;
   }
   MS_LOG(DEBUG) << "End";
