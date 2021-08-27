@@ -33,7 +33,7 @@ class __attribute__((visibility("default"))) ShardShuffle : public ShardOperator
 
   Status Execute(ShardTaskList &tasks) override;
 
-  int64_t GetNumSamples(int64_t dataset_size, int64_t num_classes) override;
+  int64_t GetNumSamples(int64_t dataset_size, int64_t) override;
 
  private:
   // Private helper function

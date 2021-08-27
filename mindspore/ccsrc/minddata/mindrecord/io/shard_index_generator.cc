@@ -102,8 +102,8 @@ std::string ShardIndexGenerator::TakeFieldType(const string &field_path, json sc
           return field_type.substr(1, field_type.length() - 2);
         }
       }
-    } catch (...) {
-      MS_LOG(WARNING) << "Exception occurred while get field type.";
+    } catch (const std::exception &e) {
+      MS_LOG(WARNING) << "Exception occurred while get field type: " << e.what();
       return "";
     }
   }
