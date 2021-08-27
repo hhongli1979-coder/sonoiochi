@@ -136,7 +136,7 @@ class _MindSporeFunction:
             para_dict = OrderedDict()
             self._executor.build_data_graph(para_dict, graph_name)
             return
-        self._executor.build_data_graph(self.obj.parameters_dict(), graph_name, self.obj.parameters_broadcast_dict())
+        self._executor.build_data_graph(self.obj.parameters_dict(), graph_name, self.obj._parameters_broadcast_dict())
         init_phase = "init_subgraph" + graph_name[graph_name.find("."):]
         _exec_init_graph(self.obj, init_phase)
 
@@ -341,10 +341,10 @@ def _parameter_broadcast(obj, auto_parallel_mode):
     if auto_parallel_mode:
         auto_split_param_names = _get_auto_split_param_names(obj.parameter_layout_dict)
 
-    broadcast_params_dict = obj.parameters_broadcast_dict()
+    broadcast_params_dict = obj._parameters_broadcast_dict()
     if auto_split_param_names and broadcast_params_dict:
         broadcast_params_dict = OrderedDict()
-        for param_name, param in obj.parameters_broadcast_dict().items():
+        for param_name, param in obj._parameters_broadcast_dict().items():
             if param_name not in auto_split_param_names:
                 broadcast_params_dict[param_name] = param
     broadcast_phase = "_broadcast_subgraph"
@@ -473,7 +473,7 @@ class _Executor:
         return True
 
     def _build_data_graph(self, obj, phase):
-        self._executor.build_data_graph(obj.parameters_dict(), phase, obj.parameters_broadcast_dict())
+        self._executor.build_data_graph(obj.parameters_dict(), phase, obj._parameters_broadcast_dict())
 
     def _set_dataset_mode(self, args_list):
         """set dataset mode."""
@@ -518,7 +518,7 @@ class _Executor:
         self._set_dataset_mode(args_list)
 
         is_sink_mode = args and isinstance(args[0], Tensor) and args[0].virtual_flag
-        if auto_parallel_mode and _need_to_full() and not is_sink_mode and obj.auto_parallel_compile_and_run():
+        if auto_parallel_mode and _need_to_full() and not is_sink_mode and obj._auto_parallel_compile_and_run():
             args_full = _to_full_tensor(args, _get_device_num(), _get_global_rank())
             _, args_list = _generate_pip_args(obj, *args_full)
 
