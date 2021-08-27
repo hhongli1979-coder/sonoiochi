@@ -87,10 +87,7 @@ TensorPtr CheckDefualtTensor(TensorPtr unknown_init, int dim) {
   if (unknown_init != nullptr) {
     dsize_t unknown_init_dim = unknown_init->shape()[0];
     if (unknown_init_dim != (dsize_t)dim) {
-      std::string error_dim1 = "Error: The count of `unknown_init`'s element is different with word vector. ";
-      std::string error_dim2 = error_dim1 + "Word vector has " + std::to_string(dim) + " elements.";
-      std::string error_dim = error_dim2 + "unknown_init has " + std::to_string(unknown_init_dim) + " elements.";
-      throw error_dim;
+      throw "Error: The count of `unknown_init`'s element is different with word vector. ";
     }
     res_tensor = unknown_init;
   } else {
@@ -130,8 +127,10 @@ Status VectorsOp::BuildFromFile(std::shared_ptr<VectorsOp> *vectors, const std::
   TensorPtr res_unknown_init;
   try {
     res_unknown_init = CheckDefualtTensor(unknown_init, vec_dim);
-  } catch (std::string *msg) {
-    std::cerr << msg << std::endl;
+  } catch (const char *msg) {
+    std::cerr << msg;
+    std::cerr << "Word vector has " << std::to_string(vec_dim) << " elements."
+    std::cerr << "unknown_init has " << std::to_string(unknown_init->shape()[0]) << " elements.";
     RETURN_STATUS_UNEXPECTED("Error: The count of `unknown_init`'s element is different with word vector.");
   }
   if (real_lines_counts < max_vectors) {
@@ -261,4 +260,3 @@ std::vector<double> VectorsOp::LookupPy(StrMapVector tensor_dict, const std::vec
 
 }  // namespace dataset
 }  // namespace mindspore
-
