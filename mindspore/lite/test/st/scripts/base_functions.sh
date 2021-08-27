@@ -4,7 +4,7 @@
 function Convert() {
   # $1:cfgFileList; $2:inModelPath; $3:outModelPath; $4:logFile; $5:resultFile;
   local cfg_file_list model_info model_name extra_info model_type cfg_file_name model_file weight_file output_file \
-        quant_type bit_num config_file quant_weight_chn train_model in_dtype out_dtype converter_result cfg_file
+        quant_type bit_num config_file train_model in_dtype out_dtype converter_result cfg_file
   cfg_file_list=$1
   for cfg_file in ${cfg_file_list[*]}; do
     while read line; do
@@ -16,6 +16,8 @@ function Convert() {
       extra_info=${model_info##*;}
       model_type=${model_name##*.}
       cfg_file_name=${cfg_file##*/}
+      echo "================cur_path is====================="${cfg_file%/*}/config/quant
+      quant_config_path="${cfg_file%/*}/config/quant"
       case $model_type in
         pb)
           model_fmk="TF"
@@ -45,7 +47,6 @@ function Convert() {
       quant_type=""
       bit_num=8
       config_file=""
-      quant_weight_chn=0
       train_model="false"
       in_dtype="DEFAULT"
       out_dtype="DEFAULT"
@@ -57,12 +58,13 @@ function Convert() {
       elif [[ ${cfg_file_name} =~ "weightquant" ]]; then
         quant_type="WeightQuant"
         output_file=${output_file}"_weightquant"
+        config_file="${quant_config_path}/ci_weight_quant_${bit_num}bit.cfg"
       elif [[ ${cfg_file_name} =~ "_train" ]]; then
         train_model="true"
       elif [[ ${cfg_file_name} =~ "posttraining" ]]; then
         quant_type="PostTraining"
         output_file=${output_file}"_posttraining"
-        config_file=${model_file}"_posttraining.config"
+        config_file="${quant_config_path}/${model_file}_posttraining.config"
       elif [[ ${cfg_file_name} =~ "awaretraining" || ${extra_info} =~ "aware_training" ]]; then
         in_dtype="FLOAT"
         out_dtype="FLOAT"
@@ -70,11 +72,11 @@ function Convert() {
       # start running converter
       echo ${model_name} >> "$4"
       echo './converter_lite  --fmk='${model_fmk}' --modelFile='${model_file}' --weightFile='${weight_file}' --outputFile='${output_file}\
-        ' --inputDataType='${in_dtype}' --outputDataType='${out_dtype}' --quantType='${quant_type}' --bitNum='${bit_num}\
-        ' --quantWeightChannel='${quant_weight_chn}' --configFile='${config_file}' --trainModel='${train_model} >> "$4"
+        ' --inputDataType='${in_dtype}' --outputDataType='${out_dtype}' \
+         --configFile='${config_file}' --trainModel='${train_model} >> "$4"
       ./converter_lite  --fmk=${model_fmk} --modelFile=${model_file} --weightFile=${weight_file} --outputFile=${output_file}\
-        --inputDataType=${in_dtype} --outputDataType=${out_dtype} --quantType=${quant_type} --bitNum=${bit_num}\
-        --quantWeightChannel=${quant_weight_chn} --configFile=${config_file} --trainModel=${train_model} >> "$4"
+        --inputDataType=${in_dtype} --outputDataType=${out_dtype} \
+        --configFile=${config_file} --trainModel=${train_model} >> "$4"
       if [ $? = 0 ]; then
           converter_result='converter '${model_type}''${quant_type}' '${model_name}' pass';echo ${converter_result} >> $5
       else
