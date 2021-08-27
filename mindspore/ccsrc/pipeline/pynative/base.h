@@ -60,6 +60,7 @@ struct OpExecInfo {
   AbstractBasePtr abstract;
 
   py::list op_inputs;
+  py::dict op_attrs;
   std::vector<int64_t> inputs_mask;
 };
 using OpExecInfoPtr = std::shared_ptr<OpExecInfo>;
