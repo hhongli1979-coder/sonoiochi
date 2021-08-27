@@ -19,6 +19,7 @@
 
 #include <string>
 #include <vector>
+#include <tools/optimizer/sparsifier/sparsifier.h>
 #include "include/api/format.h"
 #include "include/registry/parser_context.h"
 #include "tools/common/flag_parser.h"
@@ -98,6 +99,9 @@ class Flags : public virtual mindspore::lite::FlagParser {
   std::string dec_mode = "AES-GCM";
   std::string graphInputFormatStr;
   mindspore::Format graphInputFormat = mindspore::NHWC;
+  // used for post-training-sparsification
+  std::string sparsifyTypeStr;
+  mindspore::opt::SparsifyType sparsifyType;
 };
 
 bool CheckOfflineParallelConfig(const std::string &file, ParallelSplitConfig *parallel_split_config);

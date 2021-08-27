@@ -20,4 +20,5 @@ add_custom_command(
         WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
         COMMENT "Running Generate ops.fbs" VERBATIM)
 
-add_custom_target(gen_ops ALL DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../../schema/ops.fbs)
+#add_custom_target(gen_ops ALL DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../../schema/ops.fbs)
+add_custom_target(gen_ops ALL DEPENDS)

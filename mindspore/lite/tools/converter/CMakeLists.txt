@@ -134,6 +134,7 @@ add_subdirectory(legacy_optimizer)
 add_subdirectory(quantizer)
 add_subdirectory(registry)
 add_subdirectory(preprocess)
+add_subdirectory(../optimizer/sparsifier sparsifier)
 add_subdirectory(${CORE_DIR} mindspore_core)
 
 set(SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../src)
@@ -220,6 +221,7 @@ target_link_libraries(converter_lite PRIVATE
         mindspore::protobuf
         mindspore::flatbuffers
         preprocess_mid
+        sparsifier_mid
         )
 
 if(NOT MSVC)

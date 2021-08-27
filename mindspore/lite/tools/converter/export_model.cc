@@ -31,7 +31,6 @@
 
 namespace mindspore {
 namespace lite {
-namespace {
 using NodesMap = std::map<std::string, std::vector<AnfNodePtr>>;
 void CloneGraphInputs(const FuncGraphPtr &origin, const FuncGraphPtr &mirror, NodesMap *origin_map,
                       NodesMap *mirror_map) {
@@ -181,7 +180,6 @@ FuncGraphPtr CloneFuncGraph(const FuncGraphPtr &graph, const converter::Flags *f
   }
   return mirror_graph;
 }
-}  // namespace
 
 STATUS ExportModel(const FuncGraphPtr &graph, const converter::Flags *flags) {
   MS_ASSERT(graph != nullptr && flags != nullptr);

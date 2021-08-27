@@ -75,6 +75,7 @@
 #include "tools/optimizer/format/delete_redundant_transpose.h"
 #include "tools/optimizer/format/to_nchw_format.h"
 #include "tools/optimizer/format/to_nhwc_format.h"
+#include "tools/optimizer/sparsifier/post_training_sparsifier.h"
 
 using std::string;
 namespace mindspore::lite {
@@ -355,6 +356,10 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph, con
     return nullptr;
   }
 
+  if (!RunOptimizerPass(old_graph, {"PostTrainingSparsifier"})) {
+    MS_LOG(WARNING) << "Run PostTrainingSparsifier opt pass failed.";
+  }
+
   if (!config->disableFusion) {
     status = RunFusionPass(old_graph, config);
     if (status != RET_OK) {
@@ -413,6 +418,7 @@ void AnfTransform::AppendPassToStoreRoom(const converter::Flags *config) {
   registry::PassRegistry("SpecifyGraphInputFormat",
                          std::make_shared<opt::SpecifyGraphInputFormat>(config->graphInputFormat));
   registry::PassRegistry("DumpGraph", std::make_shared<opt::DumpGraph>(config));
+  registry::PassRegistry("PostTrainingSparsifier", std::make_shared<opt::PostTrainingSparsifier>(config));
 }
 
 FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr &main_graph, const converter::Flags *config) {
