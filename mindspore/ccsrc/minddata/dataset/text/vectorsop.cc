@@ -129,8 +129,8 @@ Status VectorsOp::BuildFromFile(std::shared_ptr<VectorsOp> *vectors, const std::
     res_unknown_init = CheckDefualtTensor(unknown_init, vec_dim);
   } catch (const char *msg) {
     std::cerr << msg;
-    std::cerr << "Word vector has " << std::to_string(vec_dim) << " elements."
-    std::cerr << "unknown_init has " << std::to_string(unknown_init->shape()[0]) << " elements.";
+    std::cerr << "Word vector has " << std::to_string(vec_dim) << " elements." std::cerr << "unknown_init has "
+              << std::to_string(unknown_init->shape()[0]) << " elements.";
     RETURN_STATUS_UNEXPECTED("Error: The count of `unknown_init`'s element is different with word vector.");
   }
   if (real_lines_counts < max_vectors) {
