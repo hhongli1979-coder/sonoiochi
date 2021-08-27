@@ -32,7 +32,7 @@ imagenet_cfg = edict({
     'val_data_path': '/old/dataset/ImageNet2012/ILSVRC2012_val/',
     'device_target': 'Ascend',
     'device_id': 0,
-    'keep_checkpoint_max': 20,
+    'keep_checkpoint_max': 5,
     'checkpoint_path': None,
     'onnx_filename': 'senets',
     'air_filename': 'senets',
