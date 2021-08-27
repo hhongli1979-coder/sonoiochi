@@ -94,6 +94,10 @@ class GlobalComm:
 
     Note:
         The GlobalComm is a global class. The members contains: BACKEND, WORLD_COMM_GROUP.
+        BACKEND: hccl or nccl. Default: hccl.
+        WORLD_COMM_GROUP: hccl_world_group or nccl_world_group. Default: hccl_world_group.
+        INITED: whether or not has been inited. Default: False.
+        CHECK_ENVS: whether or not has checked env. Default: False.
     """
 
 
