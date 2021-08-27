@@ -33,7 +33,8 @@ from ..common import dtype as mstype
 from ..common.api import _executor, _pynative_exec
 from ..common.parameter import Parameter, ParameterTuple
 from ..common.tensor import Tensor
-from ..ops.operations import HookBackward, Cast
+from ..ops.functional import cast
+from ..ops.operations import HookBackward
 from ..ops.primitive import Primitive
 from ..parallel._tensor import _load_tensor_by_layout
 
@@ -117,7 +118,6 @@ class Cell(Cell_):
         self._bprop_debug = False
         self.cell_type = None
         self._auto_parallel_compile_and_run = False
-        self.cast = Cast()
 
     def __getstate__(self):
         base = Cell_.__getstate__(self)
@@ -242,12 +242,8 @@ class Cell(Cell_):
 
     @pipeline_stage.setter
     def pipeline_stage(self, value):
-        if isinstance(value, bool):
-            raise TypeError("'pipeline_stage' must be int type, but got bool.")
         if not isinstance(value, int):
             raise TypeError("'pipeline_stage' must be int type.")
-        if value < 0:
-            raise TypeError("'pipeline_stage' can not less than 0.")
         self._pipeline_stage = value
         for item in self.trainable_params():
             item.add_pipeline_stage(value)
@@ -319,9 +315,9 @@ class Cell(Cell_):
             if isinstance(item, tuple):
                 res.append(self._cast_mixed_precision_inputs(item, dst_type))
             elif isinstance(item, float):
-                res.append(self.cast(item, dst_type))
+                res.append(cast(item, dst_type))
             elif hasattr(item, "dtype") and item.dtype in {mstype.float16, mstype.float32, mstype.float64}:
-                res.append(self.cast(item, dst_type))
+                res.append(cast(item, dst_type))
             else:
                 res.append(item)
         return tuple(res)
@@ -332,7 +328,7 @@ class Cell(Cell_):
             if isinstance(item, tuple):
                 res.append(self.cast_inputs(item, dst_type))
             else:
-                res.append(self.cast(item, dst_type))
+                res.append(cast(item, dst_type))
         return tuple(res)
 
     def do_parameter_broadcast(self):
@@ -855,7 +851,7 @@ class Cell(Cell_):
             param_dict[param.name] = param
         return param_dict
 
-    def parameters_broadcast_dict(self, recurse=True):
+    def _parameters_broadcast_dict(self, recurse=True):
         param_dict = OrderedDict()
         for param in self.get_parameters(expand=recurse):
             if param.layerwise_parallel is False:
