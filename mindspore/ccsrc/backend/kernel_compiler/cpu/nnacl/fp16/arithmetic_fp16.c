@@ -574,7 +574,7 @@ int ElementDivFp16(const float16_t *input0, const float16_t *input1, float16_t *
   }
 #endif
   for (; index < element_size; index++) {
-    NNACL_ASSERT(input1[index] != 0);
+    NNACL_CHECK_ZERO_RETURN_ERR(input1[index]);
     output[index] = input0[index] / input1[index];
   }
   return NNACL_OK;
@@ -596,7 +596,7 @@ int ElementOptDivFp16(const float16_t *input0, const float16_t *input1, float16_
     }
 #endif
     for (; index < element_size; index++) {
-      NNACL_ASSERT(input1[index] != 0);
+      NNACL_CHECK_ZERO_RETURN_ERR(input1[index]);
       output[index] = input0[0] / input1[index];
     }
   } else {
@@ -633,7 +633,7 @@ int ElementDivReluFp16(const float16_t *input0, const float16_t *input1, float16
     if (input1[index] == 0) {
       return NNACL_ERRCODE_DIVISOR_ZERO;
     }
-    NNACL_ASSERT(input1[index] != 0);
+    NNACL_CHECK_ZERO_RETURN_ERR(input1[index]);
     float16_t res = input0[index] / input1[index];
     output[index] = res > 0 ? res : 0;
   }
@@ -660,7 +660,7 @@ int ElementOptDivReluFp16(const float16_t *input0, const float16_t *input1, floa
       if (input1[index] == 0) {
         return NNACL_ERRCODE_DIVISOR_ZERO;
       }
-      NNACL_ASSERT(input1[index] != 0);
+      NNACL_CHECK_ZERO_RETURN_ERR(input1[index]);
       output[index] = MSMAX(input0[0] / input1[index], 0);
     }
   } else {
@@ -757,13 +757,13 @@ int ElementFloorModFp16(const float16_t *input0, const float16_t *input1, float1
 int ElementOptFloorModFp16(const float16_t *input0, const float16_t *input1, float16_t *output, int element_size,
                            const ArithmeticParameter *param) {
   if (param->in_elements_num1_ == 1) {
+    NNACL_CHECK_ZERO_RETURN_ERR(input1[0]);
     for (int i = 0; i < element_size; ++i) {
-      NNACL_ASSERT(input1[0] != 0);
       output[i] = input0[i] - floorf(input0[i] / input1[0]) * input1[0];
     }
   } else {
     for (int i = 0; i < element_size; ++i) {
-      NNACL_ASSERT(input1[i] != 0);
+      NNACL_CHECK_ZERO_RETURN_ERR(input1[i]);
       output[i] = input0[i] - floorf(input0[i] / input1[i]) * input1[i];
     }
   }
@@ -772,7 +772,7 @@ int ElementOptFloorModFp16(const float16_t *input0, const float16_t *input1, flo
 
 int ElementFloorDivFp16(const float16_t *input0, const float16_t *input1, float16_t *output, int element_size) {
   for (int i = 0; i < element_size; ++i) {
-    NNACL_ASSERT(input1[i] != 0);
+    NNACL_CHECK_ZERO_RETURN_ERR(input1[i]);
     output[i] = floorf(input0[i] / input1[i]);
   }
   return NNACL_OK;
@@ -780,13 +780,13 @@ int ElementFloorDivFp16(const float16_t *input0, const float16_t *input1, float1
 int ElementOptFloorDivFp16(const float16_t *input0, const float16_t *input1, float16_t *output, int element_size,
                            const ArithmeticParameter *param) {
   if (param->in_elements_num1_ == 1) {
+    NNACL_CHECK_ZERO_RETURN_ERR(input1[0]);
     for (int i = 0; i < element_size; ++i) {
-      NNACL_ASSERT(input1[0] != 0);
       output[i] = floorf(input0[i] / input1[0]);
     }
   } else {
     for (int i = 0; i < element_size; ++i) {
-      NNACL_ASSERT(input1[i] != 0);
+      NNACL_CHECK_ZERO_RETURN_ERR(input1[i]);
       output[i] = floorf(input0[i] / input1[i]);
     }
   }

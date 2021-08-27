@@ -16,6 +16,7 @@
 #include "nnacl/infer/common_infer.h"
 #include <stdlib.h>
 #include <string.h>
+#include <limits.h>
 #include "nnacl/infer/infer_register.h"
 
 #ifndef CONTROLFLOW_TENSORLIST_CLIP
@@ -275,6 +276,9 @@ int GetElementNum(const TensorC *tensor) {
   }
   int res = 1;
   for (size_t i = 0; i < tensor->shape_size_; i++) {
+    if (INT_MUL_OVERFLOW(res, tensor->shape_[i])) {
+      return NNACL_ERRCODE_MUL_OVERFLOW;
+    }
     res = res * tensor->shape_[i];
   }
   return res;

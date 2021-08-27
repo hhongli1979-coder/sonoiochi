@@ -22,6 +22,7 @@ void RaggedRangeFp16(const float16_t *starts, const float16_t *limits, const flo
     float16_t start = param->starts_is_scalar ? starts[0] : starts[i];
     float16_t limit = param->limits_is_scalar ? limits[0] : limits[i];
     float16_t delta = param->deltas_is_scalar ? deltas[0] : deltas[i];
+    NNACL_CHECK_ZERO_RETURN(delta);
     int len = MSMAX((int)ceil((float16_t)(limit - start) / delta), 0);
     splits[i + 1] = splits[i] + len;
     for (int j = 0; j < len; j++) {
