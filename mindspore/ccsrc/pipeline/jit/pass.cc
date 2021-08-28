@@ -239,6 +239,7 @@ opt::OptPassConfig GetOptPassA1(const opt::irpass::OptimizeIRPassLib &irpass) {
     irpass.inline_,
     irpass.updatestate_useless_node_eliminater_,
     irpass.updatestate_pure_node_eliminater_,
+    irpass.depend_updatestate_eliminater_,
     irpass.load_eliminater_,
     irpass.stopgrad_eliminater_,
     irpass.partial_eliminate_,
@@ -275,6 +276,7 @@ opt::OptPassConfig GetOptPassA1(const opt::irpass::OptimizeIRPassLib &irpass) {
     irpass.inline_,
     irpass.updatestate_useless_node_eliminater_,
     irpass.updatestate_pure_node_eliminater_,
+    irpass.depend_updatestate_eliminater_,
     irpass.load_eliminater_,
     irpass.stopgrad_eliminater_,
     irpass.sparse_tensor_eliminate_,
@@ -364,6 +366,7 @@ OptPassGroupMap GetOptPassesAfterCconv(const opt::irpass::OptimizeIRPassLib &irp
     irpass.inline_,
     irpass.updatestate_useless_node_eliminater_,
     irpass.updatestate_pure_node_eliminater_,
+    irpass.depend_updatestate_eliminater_,
     irpass.load_eliminater_,
     irpass.switch_call_monad_eliminater_,
     irpass.stopgrad_eliminater_,
@@ -408,6 +411,7 @@ OptPassGroupMap GetOptPassesB(const opt::irpass::OptimizeIRPassLib &irpass) {
                                                irpass.inline_,
                                                irpass.updatestate_useless_node_eliminater_,
                                                irpass.updatestate_pure_node_eliminater_,
+                                               irpass.depend_updatestate_eliminater_,
                                                irpass.load_eliminater_,
                                                irpass.stopgrad_eliminater_,
                                                irpass.special_op_eliminate_,
@@ -688,10 +692,13 @@ bool AutoMonadElimOptPass(const FuncGraphPtr &func_graph) {
   opt::SubstitutionPtr updatestate_pure_node_eliminater =
     opt::MakeSubstitution(std::make_shared<opt::irpass::UpdatestatePureNodeEliminater>(),
                           "updatestate_pure_node_eliminater", prim::kPrimUpdateState);
+  opt::SubstitutionPtr depend_updatestate_eliminater = opt::MakeSubstitution(
+    std::make_shared<opt::irpass::DependUpdatestateEliminater>(), "depend_updatestate_eliminater", prim::kPrimDepend);
 
   opt::OptPassConfig updatestate_eliminater = opt::OptPassConfig({
     updatestate_useless_node_eliminater,
     updatestate_pure_node_eliminater,
+    depend_updatestate_eliminater,
   });
   opt::OptPassConfig updatestate_depend_eliminate = opt::OptPassConfig(opt::irpass::UpdatestateDependEliminater());
   opt::OptPassConfig updatestate_assign_eliminate = opt::OptPassConfig(opt::irpass::UpdatestateAssignEliminater());

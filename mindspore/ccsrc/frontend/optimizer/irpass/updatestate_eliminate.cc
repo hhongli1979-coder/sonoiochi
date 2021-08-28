@@ -25,6 +25,7 @@
 #include "frontend/optimizer/irpass.h"
 #include "frontend/optimizer/optimizer_caller.h"
 #include "frontend/optimizer/anf_visitor.h"
+#include "frontend/optimizer/optimizer.h"
 #include "ir/pattern_matcher.h"
 
 namespace mindspore::opt::irpass {
@@ -648,6 +649,30 @@ AnfNodePtr UpdatestatePureNodeEliminater::operator()(const OptimizerPtr &, const
     return nullptr;
   }
   return update_state_node->input(kInputIndex);
+}
+
+// Eliminate redundant Depend that attaches UpdateState.
+// Depend(Depend(x, u1), u), u1==u -> Depend(x, u)
+AnfNodePtr DependUpdatestateEliminater::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
+  auto depend_node = dyn_cast<CNode>(node);
+  if (depend_node == nullptr || depend_node->size() != kDependInputSize) {
+    return nullptr;
+  }
+  auto &input = depend_node->input(kInputIndex);
+  auto &u = depend_node->input(kAttachIndex);
+  if (!IsPrimitiveCNode(input, prim::kPrimDepend) || !HasAbstractMonad(u)) {
+    return nullptr;
+  }
+
+  auto input_cnode = input->cast<CNodePtr>();
+  if (input_cnode->size() != kDependInputSize) {
+    return nullptr;
+  }
+  auto u1 = input_cnode->input(kAttachIndex);
+  if (u1 == u) {
+    return input_cnode;
+  }
+  return nullptr;
 }
 
 // Eliminate redundant UpdateState/Depend pair nodes caused by inline.
