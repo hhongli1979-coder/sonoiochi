@@ -13,13 +13,19 @@
 # limitations under the License.
 # ============================================================================
 """kernel build server for ascend"""
+import os
 import sys
 import warnings
 
-from mindspore._extends.parallel_compile.tbe_compiler.tbe_job_manager import TbeJobManager
-from mindspore._extends.parallel_compile.tbe_compiler.tbe_process import check_supported
-from mindspore._extends.parallel_compile.tbe_compiler.tbe_process import create_tbe_parallel_process, op_select_format
-from mindspore._extends.remote.kernel_build_server import Messager, get_logger, AkgBuilder
+extends_path = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.append(extends_path)
+
+# pylint: disable=wrong-import-position
+from parallel_compile.tbe_compiler.tbe_job_manager import TbeJobManager
+from parallel_compile.tbe_compiler.tbe_process import check_supported
+from parallel_compile.tbe_compiler.tbe_process import create_tbe_parallel_process, op_select_format
+from remote.kernel_build_server import Messager, AkgBuilder
+from remote.kernel_build_server_log import logger
 
 
 class TbeBuilder:
@@ -61,7 +67,7 @@ class AscendMessager(Messager):
 
     def __init__(self, fdin, fdout):
         super().__init__(fdin, fdout)
-        get_logger().info("[TRACE] Ascend Messager init...")
+        logger.info("[TRACE] Ascend Messager init...")
         self.tbe_builder = TbeBuilder()
         self.akg_builder = AkgBuilder("ASCEND")
 
@@ -90,7 +96,7 @@ class AscendMessager(Messager):
         elif arg == 'TBE/WAIT':
             self.send_ack()
             task_id, res, pre = self.tbe_builder.wait()
-            get_logger().debug(f"[TRACE] {str(task_id)} / {str(res)} / {str(pre)}")
+            logger.debug(f"[TRACE] {str(task_id)} / {str(res)} / {str(pre)}")
             if self.get_message() != 'CONTINUE':
                 self.send_ack(False)
                 self.exit()
@@ -127,7 +133,7 @@ class AscendMessager(Messager):
         elif arg == 'SUPPORT':
             self.send_ack()
             json = self.get_message()
-            get_logger().debug(f"[SUPPORT] {json}")
+            logger.debug(f"[SUPPORT] {json}")
             try:
                 res = check_supported(json)
             except json.decoder.JSONDecodeError:
@@ -143,7 +149,7 @@ class AscendMessager(Messager):
     def exit(self):
         self.tbe_builder.reset()
         self.tbe_builder.exit()
-        get_logger().info("[TRACE] Ascend Messager Exit...")
+        logger.info("[TRACE] Ascend Messager Exit...")
         exit()
 
 
@@ -151,6 +157,6 @@ if __name__ == '__main__':
     warnings.simplefilter("ignore")
     if len(sys.argv) != 3:
         raise Exception('Incorrect argv: {}'.format(sys.argv))
-    get_logger().debug(f"[TRACE] argv: {str(sys.argv)}")
+    logger.debug(f"[TRACE] argv: {str(sys.argv)}")
     messager = AscendMessager(int(sys.argv[1]), int(sys.argv[2]))
     messager.run()

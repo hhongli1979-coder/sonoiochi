@@ -18,8 +18,8 @@ import shutil
 import subprocess
 import sys
 from multiprocessing import Pool, cpu_count
-from mindspore import log as logger
-from mindspore._extends.parallel_compile.akg_compiler.get_file_path import get_akg_path
+from remote.kernel_build_server_log import logger
+from parallel_compile.akg_compiler.get_file_path import get_akg_path
 
 
 def copy_json(pid_path, ppid_path):

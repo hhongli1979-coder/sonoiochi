@@ -14,8 +14,15 @@
 # ============================================================================
 """kernel build server for gpu"""
 import sys
+import os
 import warnings
-from mindspore._extends.remote.kernel_build_server import Messager, get_logger, AkgBuilder
+
+extends_path = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.append(extends_path)
+
+# pylint: disable=wrong-import-position
+from remote.kernel_build_server import Messager, AkgBuilder
+from remote.kernel_build_server_log import logger
 
 
 class GpuMessager(Messager):
@@ -26,7 +33,7 @@ class GpuMessager(Messager):
 
     def __init__(self, fdin, fdout):
         super().__init__(fdin, fdout)
-        get_logger().info("[TRACE] GPU Messager init...")
+        logger.info("[TRACE] GPU Messager init...")
         self.akg_builder = AkgBuilder("GPU")
 
     def handle(self):
@@ -42,7 +49,7 @@ class GpuMessager(Messager):
             self.exit()
 
     def exit(self):
-        get_logger().info("[TRACE] GPU Messager Exit...")
+        logger.info("[TRACE] GPU Messager Exit...")
         exit()
 
 
@@ -50,6 +57,6 @@ if __name__ == '__main__':
     warnings.simplefilter("ignore")
     if len(sys.argv) != 3:
         raise Exception('Incorrect argv: {}'.format(sys.argv))
-    get_logger().debug(f"[TRACE] argv: {str(sys.argv)}")
+    logger.debug(f"[TRACE] argv: {str(sys.argv)}")
     messager = GpuMessager(int(sys.argv[1]), int(sys.argv[2]))
     messager.run()
