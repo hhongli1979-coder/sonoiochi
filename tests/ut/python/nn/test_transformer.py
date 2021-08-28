@@ -18,13 +18,8 @@ import pytest
 from mindspore import Tensor
 from mindspore.common import dtype
 from mindspore.parallel.nn import MultiHeadAttention, FeedForward, TransformerEncoderLayer, TransformerEncoder, \
-<<<<<<< HEAD
     TransformerDecoder, TransformerDecoderLayer, Transformer, CrossEntropyLoss, AttentionMask, FixedSparseAttention
-from mindspore.common.api import _executor
-=======
-    TransformerDecoder, TransformerDecoderLayer, Transformer, CrossEntropyLoss, AttentionMask
 from mindspore.common.api import _cell_graph_executor
->>>>>>> Optimize the Executors routines.
 
 
 def test_transformer_encoder_only():

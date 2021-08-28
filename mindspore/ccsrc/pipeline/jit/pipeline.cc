@@ -625,6 +625,7 @@ void GraphExecutorPy::SaveCompiledGraph(const std::string &phase) {
     ExecutorInfoPtr executor_info = std::make_shared<ExecutorInfo>();
     std::string layout_graph = phase + kStepParallelGraph;
     executor_info->func_graph = func_graph;
+    MS_LOG(ERROR) << "Set info_ for phase: " << layout_graph;
     info_[layout_graph] = executor_info;
   } else {
     MS_LOG(DEBUG) << "Save model parallel parameter layout graph null!";
@@ -714,7 +715,7 @@ bool GraphExecutorPy::CompileInner(const py::object &source_obj, const py::tuple
   CheckArgsValid(args);
 
   auto phase = py::cast<std::string>(phase_obj);
-  MS_LOG(INFO) << "Start compiling, phase: " << phase << ", source: {" << py::str(source_obj) << "}";
+  MS_LOG(ERROR) << "Start compiling, phase: " << phase << ", source: {" << py::str(source_obj) << "}";
   MS_LOG(DEBUG) << "args: " << py::str(const_cast<py::tuple &>(args));
 
 #ifdef ENABLE_GE
@@ -752,6 +753,7 @@ bool GraphExecutorPy::CompileInner(const py::object &source_obj, const py::tuple
   resource->set_args_spec(args_spec);
   executor_info->arg_list_size = size;
   executor_info->resource = resource;
+  MS_LOG(ERROR) << "Set info_ for phase: " << phase;
   info_[phase] = executor_info;
   pip->Run(phase);
 

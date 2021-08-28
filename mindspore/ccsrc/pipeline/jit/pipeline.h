@@ -74,6 +74,7 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   const std::string &phase() const { return phase_; }
   void SaveCompiledGraph(const std::string &phase);
   bool CompileInner(const py::object &source_obj, const py::tuple &args, const py::object &phase_obj, bool use_vm,
+                    const std::string &queue_name);
   bool Compile(const py::object &source_obj, const py::tuple &args, const py::object &phase_obj, bool use_vm,
                const std::string &queue_name);
 

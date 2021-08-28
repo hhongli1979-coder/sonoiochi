@@ -160,16 +160,15 @@ class _MindsporeFunctionExecutor:
         self.fn.__parse_method__ = method_name
 
         # Add key with obj
-        obj_id = ""
         if self.obj is not None:
+            if self.obj.__module__ != self.fn.__module__:
+                logger.error('`obj` module not equal to `fn` module: {self.obj.__module__}, {self.fn.__module__}')
             self.obj.__parse_method__ = method_name
-            generate_name = self.obj.__module__ + '.' + generate_name
-            obj_id = str(self.obj.create_time) + '.' + str(id(self.obj))
+            generate_name = generate_name + '.' + str(self.obj.create_time) + '.' + str(id(self.obj))
 
-        generate_name = generate_name + '.' + obj_id
         key = generate_arguments_key(dic)
         phase = generate_name + '.' + str(key)
-        if key not in ms_compile_cache.keys():
+        if phase not in ms_compile_cache.keys():
             is_compile = False
             if self.obj is None:
                 is_compile = self._graph_executor.compile(self.fn, args_list, phase, True, "")
@@ -179,10 +178,12 @@ class _MindsporeFunctionExecutor:
                 raise RuntimeError("Executor compile failed.")
             if context.get_context("enable_ge"):
                 self.build_data_init_graph(phase)
-            ms_compile_cache[key] = phase
+            ms_compile_cache[phase] = phase
+            logger.error(f'compile phase1: {phase}')
             return phase
 
-        return ms_compile_cache[key]
+        logger.error(f'compile phase2: {phase}')
+        return phase
 
     @_wrap_func
     def __call__(self, *args):
@@ -207,6 +208,7 @@ class _MindsporeFunctionExecutor:
                 new_inputs.append(i)
             elif context.get_context("grad_for_scalar") and isinstance(i, (int, float)):
                 new_inputs.append(i)
+        logger.error(f'execute phase: {phase}')
         output = self._graph_executor(tuple(new_inputs), phase)
 
         if context.get_context("mode") == context.PYNATIVE_MODE:
