@@ -20,6 +20,7 @@
 int Int8Unsqueeze(const int8_t *input_ptr, int8_t *output_ptr, const UnSqueezeParameter *para_, size_t data_size,
                   int task_id) {
   float output_scale = para_->quant_arg.out_quant_args_.scale_;
+  NNACL_CHECK_ZERO_RETURN_ERR(output_scale)
   int8_t output_zp = para_->quant_arg.out_quant_args_.zp_;
   float input_scale = para_->quant_arg.in_quant_args_.scale_;
   int8_t input_zp = para_->quant_arg.in_quant_args_.zp_;
