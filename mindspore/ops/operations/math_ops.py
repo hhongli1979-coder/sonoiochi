@@ -86,6 +86,8 @@ class _MathBinaryOp(_BinaryOp):
     def do_infer_dtype(x_dtype, y_dtype, valid_dtype=mstype.number_type, prim_name=None):
         """Staticmethod of infer dtype for _MathBinaryOp."""
         args_type = {"x": x_dtype, "y": y_dtype}
+        if x_dtype == mstype.tensor_type(mstype.complex64) or y_dtype == mstype.tensor_type(mstype.complex64):
+            return mstype.complex64
         validator.check_tensors_dtypes_same_and_valid(args_type, valid_dtype, prim_name)
         return x_dtype
 
@@ -4444,6 +4446,8 @@ class Abs(PrimitiveWithInfer):
 
     def infer_dtype(self, x_type):
         validator.check_tensor_dtype_valid('x', x_type, mstype.number_type, self.name)
+        if x_type == mstype.tensor_type(mstype.complex64):
+            return mstype.float32
         return x_type
 
     def infer_value(self, x):
