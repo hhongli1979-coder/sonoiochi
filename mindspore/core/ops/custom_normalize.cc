@@ -37,7 +37,7 @@ abstract::ShapePtr CustomNormalizeInferShape(const std::vector<AbstractBasePtr> 
   return std::make_shared<abstract::Shape>(infer_shape);
 }
 
-TypePtr CustomNormalizeInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+TypePtr CustomNormalizeInferType(const std::vector<AbstractBasePtr> &input_args) {
   auto infer_type = input_args[0]->BuildType();
   auto tensor_type = infer_type->cast<TensorTypePtr>();
   MS_EXCEPTION_IF_NULL(tensor_type);

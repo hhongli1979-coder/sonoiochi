@@ -54,7 +54,7 @@ int64_t CheckAttrPositiveInt64(const std::string &op, const ValuePtr &attr, cons
   return attr_val;
 }
 
-std::vector<int64_t> CheckAttrIntOrTuple(const std::string &op, const ValuePtr &attr, const size_t start_idx,
+std::vector<int64_t> CheckAttrIntOrTuple(const ValuePtr &attr, const size_t start_idx,
                                          const size_t num_element) {
   std::vector<int64_t> result;
   MS_EXCEPTION_IF_NULL(attr);
