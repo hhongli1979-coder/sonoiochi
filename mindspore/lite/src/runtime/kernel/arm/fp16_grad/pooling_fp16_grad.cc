@@ -34,9 +34,13 @@ constexpr int kNumInputDim_2 = 2;
 constexpr int kNumShapeDim_2 = 2;
 }  // namespace
 int PoolingGradCPUKernelFp16::ReSize() {
+  MS_CHECK_LESS_RET(in_tensors_.size(), DIMENSION_3D);
   PoolingParameter *pool_param = reinterpret_cast<PoolingParameter *>(op_parameter_);
   auto in_shape = in_tensors_.at(0)->shape();
   auto out_shape = in_tensors_.at(1)->shape();
+  MS_CHECK_TRUE_RET(in_shape.size() == COMM_SHAPE_SIZE, RET_ERROR);
+  MS_CHECK_TRUE_RET(out_shape.size() == COMM_SHAPE_SIZE, RET_ERROR);
+
   if (pool_param->pool_mode_ == PoolMode_AvgPool) {
     out_shape = in_tensors_.at(kNumInputDim_2)->shape();
   }
@@ -60,9 +64,12 @@ int PoolingGradCPUKernelFp16::ReSize() {
 int PoolingGradCPUKernelFp16::Init() { return ReSize(); }
 
 int PoolingGradCPUKernelFp16::Execute(int task_id) {
+  MS_CHECK_LESS_RET(in_tensors_.size(), DIMENSION_3D);
+  MS_CHECK_LESS_RET(out_tensors_.size(), 1);
   PoolingParameter *pool_param = reinterpret_cast<PoolingParameter *>(op_parameter_);
   auto input_ptr = reinterpret_cast<float16_t *>(in_tensors_.at(0)->data_c());
   auto output_ptr = reinterpret_cast<float16_t *>(out_tensors_.at(0)->data_c());
+  MS_CHECK_TRUE_RET(thread_num_ > 0, RET_ERROR);
   int stride = UP_DIV(pool_param->output_batch_, thread_num_);
   int count = MSMIN(stride, pool_param->output_batch_ - stride * task_id);
   if (count > 0) {

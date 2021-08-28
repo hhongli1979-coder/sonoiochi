@@ -58,6 +58,8 @@ void SoftmaxCrossEntropyWithLogitsCPUKernel::ForwardPostExecute(const float *lab
 }
 
 int SoftmaxCrossEntropyWithLogitsCPUKernel::Execute(int task_id) {
+  MS_CHECK_LESS_RET(in_tensors_.size(), DIMENSION_2D);
+  MS_CHECK_LESS_RET(out_tensors_.size(), DIMENSION_2D);
   auto ins = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
   auto labels = reinterpret_cast<float *>(in_tensors_.at(1)->MutableData());
   float *out = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
@@ -99,8 +101,11 @@ int SoftmaxCrossEntropyWithLogitsCPUKernel::Run() {
 }
 
 int SoftmaxCrossEntropyWithLogitsCPUKernel::ReSize() {
+  MS_CHECK_LESS_RET(in_tensors_.size(), DIMENSION_2D);
+  MS_CHECK_LESS_RET(out_tensors_.size(), DIMENSION_2D);
   auto dims = in_tensors_.at(0)->shape();
   param_->n_dim_ = 2;
+  MS_CHECK_LESS_RET(dims.size(), DIMENSION_2D);
   param_->number_of_classes_ = dims.at(1);
   param_->batch_size_ = dims.at(0);
   for (unsigned int i = 0; i < dims.size(); i++) param_->input_shape_[i] = dims.at(i);

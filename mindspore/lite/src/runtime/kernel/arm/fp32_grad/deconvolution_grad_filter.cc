@@ -32,13 +32,17 @@ int DeConvolutionGradFilterCPUKernel::Init() {
   // dy is in input 0
   // x is in input 1
   // dw is output 0
-
+  MS_CHECK_LESS_RET(in_tensors_.size(), DIMENSION_2D);
+  MS_CHECK_LESS_RET(out_tensors_.size(), 1);
   auto *x_tensor = in_tensors_.at(1);
   MS_ASSERT(x_tensor != nullptr);
   auto *dy_tensor = in_tensors_.at(0);
   MS_ASSERT(dy_tensor != nullptr);
 
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter_);
+  MS_CHECK_TRUE_RET(dy_tensor->shape().size() == COMM_SHAPE_SIZE, RET_ERROR);
+  MS_CHECK_TRUE_RET(x_tensor->shape().size() == COMM_SHAPE_SIZE, RET_ERROR);
+  MS_CHECK_GT(conv_param->group_, 0, RET_ERROR);
   conv_param->output_batch_ = dy_tensor->shape().at(kNHWC_N);
   conv_param->input_batch_ = x_tensor->shape().at(kNHWC_N);
   conv_param->input_h_ = x_tensor->shape().at(kNHWC_H);
@@ -65,6 +69,8 @@ int DeConvolutionGradFilterCPUKernel::Init() {
 int DeConvolutionGradFilterCPUKernel::ReSize() { return RET_OK; }
 
 int DeConvolutionGradFilterCPUKernel::Execute(int task_id) {
+  MS_CHECK_LESS_RET(in_tensors_.size(), DIMENSION_2D);
+  MS_CHECK_LESS_RET(out_tensors_.size(), 1);
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter_);
   auto *input_dy = in_tensors_.at(0);
   auto *input_x = in_tensors_.at(1);
@@ -86,6 +92,7 @@ int DeConvolutionGradFilterCPUKernel::Execute(int task_id) {
   int out_h = conv_param->output_h_;
   int out_w = conv_param->output_w_;
 
+  MS_CHECK_GT(groups, 0, RET_ERROR);
   const int m = in_ch / groups;
   const int n = k_h * k_w * out_ch / groups;
 

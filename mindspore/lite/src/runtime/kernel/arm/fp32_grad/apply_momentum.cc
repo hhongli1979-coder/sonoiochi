@@ -46,6 +46,7 @@ static int DoApplyMomentum(float *weight, float *accumulate, float learning_rate
 }
 
 int ApplyMomentumCPUKernel::Execute(int task_id) {
+  MS_CHECK_LESS_RET(in_tensors_.size(), DIMENSION_5D);
   auto weight = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
   auto accumulate = reinterpret_cast<float *>(in_tensors_.at(1)->MutableData());
   float learning_rate = lr_;
@@ -53,6 +54,7 @@ int ApplyMomentumCPUKernel::Execute(int task_id) {
   float moment = reinterpret_cast<float *>(in_tensors_.at(4)->MutableData())[0];
   int length = in_tensors_.at(0)->ElementsNum();
 
+  MS_CHECK_TRUE_RET(thread_count_ > 0, RET_ERROR);
   int stride = UP_DIV(length, thread_count_);
   int count = MSMIN(stride, length - stride * task_id);
   count = (count < 0) ? 0 : count;
@@ -99,6 +101,7 @@ int ApplyMomentumCPUKernel::Init() {
 }
 
 int ApplyMomentumCPUKernel::OptimizerStep() {
+  MS_CHECK_LESS_RET(in_tensors_.size(), DIMENSION_5D);
   auto weight = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
   auto accumulate = reinterpret_cast<float *>(in_tensors_.at(1)->MutableData());
   float learning_rate = lr_;
