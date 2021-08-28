@@ -517,7 +517,10 @@ void Redistribution(const std::pair<AnfNodePtr, int64_t> &node_pair, const Opera
   if (IsPrimitiveCNode(middle_node, prim::kPrimReceive)) {
     tensorlayout_in = *(middle_node->user_data<TensorLayout>());
   }
-  if (tensor_redistribution.Init(tensorlayout_in, tensorlayout_out, dev_list) == FAILED) {
+  auto prim_in = GetCNodePrimitive(pre_node);
+  auto prim_in_attrs = prim_in->attrs();
+  bool disable_all_to_all = (prim_in_attrs.find("disable_all_to_all") != prim_in_attrs.end());
+  if (tensor_redistribution.Init(tensorlayout_in, tensorlayout_out, dev_list, disable_all_to_all) == FAILED) {
     MS_LOG(ERROR) << "Redistribution: middle_prim " << middle_prim->name() << " next_prim : " << next_prim_name;
     MS_LOG(ERROR) << "Redistribution: middle_node " << middle_node->ToString() << " next_node "
                   << next_node->ToString();

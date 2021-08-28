@@ -41,7 +41,7 @@ class RedistributionOperatorInfer {
   const int64_t NONE = -1;
   explicit RedistributionOperatorInfer(bool construct_op_flag = true)
       : construct_op_flag_(construct_op_flag), is_cost_model_(false) {}
-  Status Init(const TensorLayout &tensor_layout, const Map &out_tensor_map, RankList dev_list,
+  Status Init(const TensorLayout &tensor_layout, const Map &out_tensor_map, RankList dev_list, bool disable_all_to_all,
               bool is_cost_model = false);
   ~RedistributionOperatorInfer() = default;
   OperatorList operator_list() const { return operator_list_; }
@@ -70,6 +70,7 @@ class RedistributionOperatorInfer {
   RankList dev_list_;
   bool construct_op_flag_;
   bool is_cost_model_;
+  bool disable_all_to_all_ = false;
 };
 }  // namespace parallel
 }  // namespace mindspore
