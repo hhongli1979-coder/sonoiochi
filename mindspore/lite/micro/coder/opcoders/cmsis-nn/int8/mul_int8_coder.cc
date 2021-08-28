@@ -30,9 +30,9 @@ int MulInt8Coder::Prepare(CoderContext *const context) {
   MS_CHECK_PTR(input1_);
   MS_CHECK_PTR(input2_);
 
-  MS_CHECK_TRUE(!input1_->quant_params().empty(), "input1_ quant_params is empty");
-  MS_CHECK_TRUE(!input2_->quant_params().empty(), "input2_ quant_params is empty");
-  MS_CHECK_TRUE(!output_tensor_->quant_params().empty(), "output quant_params is empty");
+  MS_CHECK_TRUE_RET_ERR(!input1_->quant_params().empty(), "input1_ quant_params is empty");
+  MS_CHECK_TRUE_RET_ERR(!input2_->quant_params().empty(), "input2_ quant_params is empty");
+  MS_CHECK_TRUE_RET_ERR(!output_tensor_->quant_params().empty(), "output quant_params is empty");
 
   input_1_offset_ = -input1_->quant_params().at(0).zeroPoint;
   input_2_offset_ = -input2_->quant_params().at(0).zeroPoint;
@@ -48,7 +48,7 @@ int MulInt8Coder::Prepare(CoderContext *const context) {
   CalculateActivationRangeQuantized(false, false, out_offset_, output_scale, &out_activation_min_,
                                     &out_activation_max_);
 
-  MS_CHECK_TRUE(input1_->ElementsNum() == input2_->ElementsNum(), "tensor length not match");
+  MS_CHECK_TRUE_RET_ERR(input1_->ElementsNum() == input2_->ElementsNum(), "tensor length not match");
 
   block_size_ = input1_->ElementsNum();
 

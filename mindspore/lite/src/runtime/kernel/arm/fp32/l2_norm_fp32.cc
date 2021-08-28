@@ -90,28 +90,23 @@ int L2NormCPUKernel::ReSize() {
 }
 
 int L2NormCPUKernel::CalcSquareSum(int task_id) {
+  MS_CHECK_TRUE((task_id < op_parameter_->thread_num_ && task_id >= 0), RET_ERROR);
   int unit = UP_DIV(l2_norm_param_->data_num_, op_parameter_->thread_num_);
-  if (INT_MUL_OVERFLOW(task_id, unit)) {
-    MS_LOG(ERROR) << "int mul overflow.";
-    return RET_ERROR;
-  }
   int begin = task_id * unit;
   int end = MSMIN(begin + unit, l2_norm_param_->data_num_);
   return CalcThreadSquareSum(input_ptr_, tmp_sum_ + task_id, begin, end);
 }
 
 int L2NormCPUKernel::DivSqrtSum(int task_id) {
+  MS_CHECK_TRUE((task_id < op_parameter_->thread_num_ && task_id >= 0), RET_ERROR);
   int unit = UP_DIV(l2_norm_param_->data_num_, op_parameter_->thread_num_);
-  if (INT_MUL_OVERFLOW(task_id, unit)) {
-    MS_LOG(ERROR) << "int mul overflow.";
-    return RET_ERROR;
-  }
   int begin = task_id * unit;
   int end = MSMIN(begin + unit, l2_norm_param_->data_num_);
   return ThreadDivSqrtSum(input_ptr_, output_ptr_, l2_norm_param_, sqrt_sum_, begin, end);
 }
 
 int L2NormCPUKernel::CalcL2NormTrailingAxis(int task_id) {
+  MS_CHECK_TRUE((task_id < op_parameter_->thread_num_ && task_id >= 0), RET_ERROR);
   auto input = in_tensors_.at(0);
   if (input->shape().back() == 0) {
     MS_LOG(ERROR) << "input->shape().back() is 0";
@@ -119,10 +114,6 @@ int L2NormCPUKernel::CalcL2NormTrailingAxis(int task_id) {
   }
   int outer_size = input->ElementsNum() / input->shape().back();
   int unit = UP_DIV(outer_size, op_parameter_->thread_num_);
-  if (INT_MUL_OVERFLOW(task_id, unit)) {
-    MS_LOG(ERROR) << "int mul overflow.";
-    return RET_ERROR;
-  }
   int begin = task_id * unit;
   int end = MSMIN(begin + unit, outer_size);
   return ThreadTrailingAxis(input_ptr_, output_ptr_, l2_norm_param_, begin, end);

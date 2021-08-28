@@ -57,13 +57,13 @@ int DeconvolutionInt8Coder::InitParam() {
   /* optimize normal -> same data layout */
   int oc4 = UP_DIV(conv_param_->output_channel_, C4NUM);
   thread_count_ = MSMIN(conv_param_->op_parameter_.thread_num_, oc4);
-  MS_CHECK_TRUE(thread_count_ > 0, "thread_count_ <= 0");
+  MS_CHECK_TRUE_RET_ERR(thread_count_ > 0, "thread_count_ <= 0");
   thread_stride_ = UP_DIV(oc4, thread_count_);
   return RET_OK;
 }
 
 int DeconvolutionInt8Coder::InitBiasWeight(CoderContext *const context) {
-  MS_CHECK_TRUE(conv_param_->output_channel_ > 0, "invalid output_channel");
+  MS_CHECK_TRUE_RET_ERR(conv_param_->output_channel_ > 0, "invalid output_channel");
   int size = UP_ROUND(conv_param_->output_channel_, C4NUM) * sizeof(int32_t);
   bias_data_ = reinterpret_cast<int32_t *>(allocator_->Malloc(kNumberTypeInt32, size, kOfflinePackWeight));
   MS_CHECK_PTR(bias_data_);
@@ -140,7 +140,7 @@ int DeconvolutionInt8Coder::DoCode(CoderContext *const context) {
   // define conv params
   code.CodeStruct("conv_param_", *conv_param_);
 
-  MS_CHECK_TRUE(conv_param_->input_batch_ == 1, "batch number should be 1.");
+  MS_CHECK_TRUE_RET_ERR(conv_param_->input_batch_ == 1, "batch number should be 1.");
 
   code.CodeFunction("RowMajor2Row16x4MajorInt8", input_tensor_, input_ptr_, matmul_param_->row_, matmul_param_->deep_);
   code.CodeFunction("DeConvPackInputSum", input_ptr_, input_sum_,
@@ -151,7 +151,7 @@ int DeconvolutionInt8Coder::DoCode(CoderContext *const context) {
   int cur_oc = MSMIN(thread_stride_, UP_DIV(conv_param_->output_channel_, C8NUM));
   int cur_oc_res = MSMIN(thread_stride_ * C4NUM, conv_param_->output_channel_);
 
-  MS_CHECK_TRUE(cur_oc > 0, "cur_oc should be greater than 0.");
+  MS_CHECK_TRUE_RET_ERR(cur_oc > 0, "cur_oc should be greater than 0.");
 
   code.CodeFunction("DeConvInt8", input_ptr_, weight_ptr_, tmp_buffer_, weight_sum_, input_sum_,
                     UP_ROUND(matmul_param_->row_, C4NUM), cur_oc * C4NUM * kernel_plane,

@@ -55,7 +55,7 @@ int CoderGraph::ConvertTensors() {
     all_tensors.clear();
   };
   auto check_dim = [](int dim) -> int {
-    MS_CHECK_TRUE(dim > 0, "invalid dim value!");
+    MS_CHECK_TRUE_RET_ERR(dim > 0, "invalid dim value!");
     return RET_OK;
   };
 

@@ -24,7 +24,7 @@ namespace mindspore {
 namespace lite {
 ops::PrimitiveC *OnnxReduceParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
   auto prim = std::make_unique<ops::ReduceFusion>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   prim->set_keep_dims(true);
 
   std::vector<int32_t> axes = {};

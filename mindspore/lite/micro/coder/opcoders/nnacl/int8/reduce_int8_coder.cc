@@ -35,7 +35,7 @@ int ReduceInt8Coder::CalculateQuantArgs() {
   QuantizeMultiplierSmallerThanOne(input_output_multiplier, &quant_arg_.in_out_multiplier_, &shift);
   quant_arg_.in_out_left_shift_ = shift < 0 ? -shift : 0;
   quant_arg_.in_out_right_shift_ = shift > 0 ? shift : 0;
-  MS_CHECK_TRUE(num_axes_ < MAX_SHAPE_SIZE, "the number of axes should be less the max num");
+  MS_CHECK_TRUE_RET_ERR(num_axes_ < MAX_SHAPE_SIZE, "the number of axes should be less the max num");
   if (mode_ == static_cast<int>(schema::ReduceMode_ReduceMean)) {
     for (int i = 0; i < num_axes_; ++i) {
       auto axis = axes_[i];

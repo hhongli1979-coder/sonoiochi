@@ -96,10 +96,10 @@ int Conv2DInt8Coder::DoCode(CoderContext *const context) {
 }
 
 int Conv2DInt8Coder::SetParameters() {
-  MS_CHECK_TRUE(input_tensor_->Channel() == filter_tensor_->DimensionSize(kNHWC_C),
-                "input Channel and filter size not match!");
-  MS_CHECK_TRUE(output_tensor_->Channel() == filter_tensor_->DimensionSize(kNHWC_N),
-                "output Channel and filter size not match!");
+  MS_CHECK_TRUE_RET_ERR(input_tensor_->Channel() == filter_tensor_->DimensionSize(kNHWC_C),
+                        "input Channel and filter size not match!");
+  MS_CHECK_TRUE_RET_ERR(output_tensor_->Channel() == filter_tensor_->DimensionSize(kNHWC_N),
+                        "output Channel and filter size not match!");
 
   input_x_ = input_tensor_->Width();
   input_y_ = input_tensor_->Height();
@@ -114,8 +114,8 @@ int Conv2DInt8Coder::SetParameters() {
   stride_x_ = conv_param_->stride_w_;
   stride_y_ = conv_param_->stride_h_;
 
-  MS_CHECK_TRUE(!input_tensor_->quant_params().empty(), "input quant_params is empty");
-  MS_CHECK_TRUE(!output_tensor_->quant_params().empty(), "output quant_params is empty");
+  MS_CHECK_TRUE_RET_ERR(!input_tensor_->quant_params().empty(), "input quant_params is empty");
+  MS_CHECK_TRUE_RET_ERR(!output_tensor_->quant_params().empty(), "output quant_params is empty");
   LiteQuantParam input_quant_arg = input_tensor_->quant_params().at(0);
   LiteQuantParam output_quant_arg = output_tensor_->quant_params().at(0);
 

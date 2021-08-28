@@ -21,7 +21,7 @@ using mindspore::schema::PrimitiveType_MaxPoolFusion;
 namespace mindspore {
 namespace lite {
 OpParameter *PopulateAvgPoolParameter(const void *primitive) {
-  MS_CHECK_TRUE_RET(primitive != nullptr, nullptr);
+  MS_CHECK_TRUE(primitive != nullptr, nullptr);
   auto pooling_prim = static_cast<const schema::Primitive *>(primitive);
   auto value = pooling_prim->value_as_AvgPoolFusion();
   if (value == nullptr) {

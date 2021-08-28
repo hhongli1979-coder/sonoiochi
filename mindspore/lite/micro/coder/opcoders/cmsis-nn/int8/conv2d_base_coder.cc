@@ -35,7 +35,7 @@ int Conv2DBaseCoder::SetQuantArgs() {
     for (int i = 0; i < channel; ++i) {
       // If per-tensor quantization parameter is specified, broadcast it along the
       // quantization dimension (channels_out).
-      MS_CHECK_TRUE(conv_quant_arg_->filter_arg_num_ == static_cast<size_t>(channel), "quant num not match");
+      MS_CHECK_TRUE_RET_ERR(conv_quant_arg_->filter_arg_num_ == static_cast<size_t>(channel), "quant num not match");
       const auto filter_scale = static_cast<double>(filter_quant_args[i].scale_);
       const double effective_output_scale = input_scale * filter_scale / output_scale;
       QuantizeMultiplier(effective_output_scale, &significand, &channel_shift);

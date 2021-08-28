@@ -166,7 +166,7 @@ int NonMaxSuppressionCPUKernel::Run_Selecte(bool simple_out, int box_num, int ba
   if (!simple_out) {
     const int output_last_dim = 3;
     output->set_shape({selected_num, output_last_dim});
-    MS_CHECK_TRUE_RET(output_last_dim * sizeof(int32_t) == sizeof(NMSIndex), RET_ERROR);
+    MS_CHECK_TRUE(output_last_dim * sizeof(int32_t) == sizeof(NMSIndex), RET_ERROR);
     auto *out_data = reinterpret_cast<int32_t *>(output->ReallocData());
     if (out_data == nullptr) {
       MS_LOG(ERROR) << "out_data is nullptr.";

@@ -93,7 +93,7 @@
 #define NNACL_NC4HW4 13
 
 #if ENABLE_HIGH_PERFORMANCE
-#define MS_CHECK_TRUE_RET(value, errcode)
+#define MS_CHECK_TRUE(value, errcode)
 #define MS_CHECK_FALSE(value, errcode)
 #define MS_CHECK_TRUE_MSG(value, errcode, msg)
 #define MS_CHECK_FALSE_MSG(value, errcode, msg)
@@ -110,11 +110,11 @@
 #define NNACL_CHECK_NULL_RETURN_ERR(ptr)
 #else
 // Check whether value is true, if not return 'errcode'
-#define MS_CHECK_TRUE_RET(value, errcode) \
-  do {                                    \
-    if (!(value)) {                       \
-      return errcode;                     \
-    }                                     \
+#define MS_CHECK_TRUE(value, errcode) \
+  do {                                \
+    if (!(value)) {                   \
+      return errcode;                 \
+    }                                 \
   } while (0)
 
 // Check whether value is false, if not return 'errcode'
@@ -176,9 +176,9 @@
   } while (0)
 
 #define MS_CHECK_INT_MUL_NOT_OVERFLOW(value1, value2, errcode) \
-  MS_CHECK_TRUE(!(INT_MUL_OVERFLOW(value1, value2)), errcode)
+  MS_CHECK_FALSE((INT_MUL_OVERFLOW(value1, value2)), errcode)
 #define MS_CHECK_INT_ADD_NOT_OVERFLOW(value1, value2, errcode) \
-  MS_CHECK_TRUE(!(INT_ADD_OVERFLOW(value1, value2)), errcode)
+  MS_CHECK_FALSE((INT_ADD_OVERFLOW(value1, value2)), errcode)
 
 #define NNACL_CHECK_ZERO_RETURN_ERR(val) \
   do {                                   \

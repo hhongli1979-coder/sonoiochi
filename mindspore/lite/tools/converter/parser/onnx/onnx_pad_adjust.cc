@@ -32,7 +32,7 @@ constexpr uint32_t kQuadraNum = 4;
 ParameterPtr CreateNewParameter(const FuncGraphPtr &func_graph, const std::vector<int> &data) {
   MS_ASSERT(func_graph != nullptr);
   auto parameter = func_graph->add_parameter();
-  MS_CHECK_TRUE_RET(parameter != nullptr, nullptr);
+  MS_CHECK_TRUE(parameter != nullptr, nullptr);
   ShapeVector shape_vector;
   shape_vector.push_back(static_cast<int64_t>(data.size()));
   size_t size = data.size() * sizeof(int);

@@ -47,8 +47,8 @@ void ProcessFilterUint8(int8_t *origin_weight, int16_t *dst_weight, ConvParamete
 int Conv2D3x3Int8Coder::InitWeightBias() {
   int input_channel = conv_param_->input_channel_;
   int output_channel = conv_param_->output_channel_;
-  MS_CHECK_TRUE(input_channel > 0, "invalid input_channel");
-  MS_CHECK_TRUE(output_channel > 0, "invalid output_channel");
+  MS_CHECK_TRUE_RET_ERR(input_channel > 0, "invalid input_channel");
+  MS_CHECK_TRUE_RET_ERR(output_channel > 0, "invalid output_channel");
   int iC8 = UP_DIV(input_channel, C8NUM);
   int oC4 = UP_DIV(output_channel, C4NUM);
   // init weight

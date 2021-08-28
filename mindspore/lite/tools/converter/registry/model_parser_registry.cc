@@ -35,7 +35,7 @@ converter::ModelParser *ModelParserRegistry::GetModelParser(FmkType fmk) {
   auto it = model_parser_room.find(fmk);
   if (it != model_parser_room.end()) {
     auto creator = it->second;
-    MS_CHECK_TRUE_RET(creator != nullptr, nullptr);
+    MS_CHECK_TRUE(creator != nullptr, nullptr);
     return creator();
   }
   return nullptr;

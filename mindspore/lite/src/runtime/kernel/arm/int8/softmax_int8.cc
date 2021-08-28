@@ -80,6 +80,7 @@ int SoftmaxInt8CPUKernel::Init() {
 int SoftmaxInt8CPUKernel::ReSize() { return SoftmaxBaseCPUKernel::ReSize(); }
 
 int SoftmaxInt8CPUKernel::DoSoftmax(int task_id) {
+  MS_CHECK_TRUE((task_id < op_parameter_->thread_num_ && task_id >= 0), RET_ERROR);
   MS_ASSERT(in_tensors_.size() == 1);
   MS_ASSERT(out_tensors_.size() == 1);
 
@@ -97,10 +98,6 @@ int SoftmaxInt8CPUKernel::DoSoftmax(int task_id) {
   }
 
   int stride = UP_DIV(outter_size, thread_count_);
-  if (INT_MUL_OVERFLOW(task_id, stride)) {
-    MS_LOG(ERROR) << "int mul overflow.";
-    return RET_ERROR;
-  }
   int count = MSMIN(stride, outter_size - stride * task_id);
   int stride_size = stride * task_id * inner_size;
 
@@ -129,10 +126,7 @@ int SoftmaxInt8CPUKernel::Run() {
   exp_data_ = reinterpret_cast<int *>(ms_context_->allocator->Malloc(softmax_param_->element_size_ * sizeof(int)));
   int inner_size = 1;
   for (int i = softmax_param_->axis_ + 1; i < softmax_param_->n_dim_; i++) {
-    if (INT_MUL_OVERFLOW(inner_size, softmax_param_->input_shape_[i])) {
-      MS_LOG(ERROR) << "int mul overflow.";
-      return RET_ERROR;
-    }
+    MS_CHECK_INT_MUL_NOT_OVERFLOW(inner_size, softmax_param_->input_shape_[i], RET_ERROR);
     inner_size *= softmax_param_->input_shape_[i];
   }
   sum_data_ = reinterpret_cast<int *>(ms_context_->allocator->Malloc(inner_size * sizeof(int)));

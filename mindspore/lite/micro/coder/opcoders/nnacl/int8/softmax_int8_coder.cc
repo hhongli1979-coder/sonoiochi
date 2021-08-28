@@ -51,8 +51,9 @@ int SoftMaxInt8Coder::Prepare(CoderContext *const context) {
   exp_data_ = static_cast<int *>(allocator_->Malloc(kNumberTypeInt32, exp_data_size_, kWorkspace));
   MS_CHECK_PTR(exp_data_);
   int inner_size = 1;
-  MS_CHECK_TRUE(softmax_param_->n_dim_ <= static_cast<int>(std::extent<decltype(softmax_param_->input_shape_)>::value),
-                "n_dim should be less than the length of maximum value of input_shape");
+  MS_CHECK_TRUE_RET_ERR(
+    softmax_param_->n_dim_ <= static_cast<int>(std::extent<decltype(softmax_param_->input_shape_)>::value),
+    "n_dim should be less than the length of maximum value of input_shape");
   for (int i = softmax_param_->axis_ + 1; i < softmax_param_->n_dim_; i++) {
     inner_size *= softmax_param_->input_shape_[i];
   }
@@ -67,8 +68,9 @@ int SoftMaxInt8Coder::DoCode(CoderContext *const context) {
   for (int i = 0; i < softmax_param_->axis_; i++) {
     outter_size *= softmax_param_->input_shape_[i];
   }
-  MS_CHECK_TRUE(softmax_param_->n_dim_ <= static_cast<int>(std::extent<decltype(softmax_param_->input_shape_)>::value),
-                "n_dim should be less than the length of maximum value of input_shape");
+  MS_CHECK_TRUE_RET_ERR(
+    softmax_param_->n_dim_ <= static_cast<int>(std::extent<decltype(softmax_param_->input_shape_)>::value),
+    "n_dim should be less than the length of maximum value of input_shape");
   Collect(context,
           {
             "nnacl/int8/softmax_int8.h",
@@ -87,7 +89,7 @@ int SoftMaxInt8Coder::DoCode(CoderContext *const context) {
   code.CodeFunction("memset", exp_data_, 0, exp_data_size_);
   code.CodeFunction("memset", sum_data_, 0, sum_data_size_);
 
-  MS_CHECK_TRUE(thread_num_ > 0, "thread_num_ <= 0");
+  MS_CHECK_TRUE_RET_ERR(thread_num_ > 0, "thread_num_ <= 0");
   int stride = UP_DIV(outter_size, thread_num_);
   int count = MSMIN(stride, outter_size - stride * kDefaultTaskId);
   code.CodeFunction("SoftmaxInt8", input_tensor_, output_tensor_, count, exp_data_, sum_data_, "&quant_params",

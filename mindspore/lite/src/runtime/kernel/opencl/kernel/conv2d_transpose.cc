@@ -321,11 +321,11 @@ int Conv2dTransposeOpenCLKernel::StoreConstData() {
 kernel::InnerKernel *OpenCLConv2dTransposeCreator(const std::vector<lite::Tensor *> &inputs,
                                                   const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
                                                   const lite::Context *ctx, const kernel::KernelKey &desc) {
-  MS_CHECK_TRUE_RET(opParameter != nullptr, nullptr);
-  MS_CHECK_TRUE_RET(inputs.size() >= 1, nullptr);
-  MS_CHECK_TRUE_RET(outputs.size() >= 1, nullptr);
-  MS_CHECK_TRUE_RET(inputs.front() != nullptr, nullptr);
-  MS_CHECK_TRUE_RET(outputs.front() != nullptr, nullptr);
+  MS_CHECK_TRUE(opParameter != nullptr, nullptr);
+  MS_CHECK_TRUE(inputs.size() >= 1, nullptr);
+  MS_CHECK_TRUE(outputs.size() >= 1, nullptr);
+  MS_CHECK_TRUE(inputs.front() != nullptr, nullptr);
+  MS_CHECK_TRUE(outputs.front() != nullptr, nullptr);
 
   MS_ASSERT(!inputs.empty());
   MS_ASSERT(!outputs.empty());

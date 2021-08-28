@@ -33,11 +33,12 @@ void TileFP32Coder::ComputeStrides(const int *shape, int *strides, int ndim) con
 
 int TileFP32Coder::Resize() {
   tile_param_ = reinterpret_cast<TileParameter *>(parameter_);
-  MS_CHECK_TRUE(tile_param_->in_dim_ < static_cast<int>(std::extent<decltype(tile_param_->in_dim_)>::value),
-                "invalid dims count");
-  MS_CHECK_TRUE(static_cast<int>(input_tensor_->shape().size()) < tile_param_->in_dim_, "invalid input shape number.");
-  MS_CHECK_TRUE(static_cast<int>(output_tensor_->shape().size()) < tile_param_->in_dim_,
-                "invalid output shape number.");
+  MS_CHECK_TRUE_RET_ERR(tile_param_->in_dim_ < static_cast<int>(std::extent<decltype(tile_param_->in_dim_)>::value),
+                        "invalid dims count");
+  MS_CHECK_TRUE_RET_ERR(static_cast<int>(input_tensor_->shape().size()) < tile_param_->in_dim_,
+                        "invalid input shape number.");
+  MS_CHECK_TRUE_RET_ERR(static_cast<int>(output_tensor_->shape().size()) < tile_param_->in_dim_,
+                        "invalid output shape number.");
   for (int i = 0; i < tile_param_->in_dim_; ++i) {
     tile_param_->in_shape_[i] = input_tensor_->shape().at(i);
     tile_param_->out_shape_[i] = output_tensor_->shape().at(i);

@@ -51,17 +51,14 @@ int ActivationFp16CPUKernel::Init() {
 int ActivationFp16CPUKernel::ReSize() { return RET_OK; }
 
 int ActivationFp16CPUKernel::DoActivation(int task_id) {
+  MS_CHECK_TRUE((task_id < thread_count_ && task_id >= 0), RET_ERROR);
   auto length = in_tensors_.at(0)->ElementsNum();
-
   int stride = UP_DIV(length, thread_count_);
   int count = MSMIN(stride, length - stride * task_id);
   if (count <= 0) {
     return RET_OK;
   }
-  if (INT_MUL_OVERFLOW(stride, task_id)) {
-    MS_LOG(ERROR) << "int mul overflow.";
-    return RET_ERROR;
-  }
+
   int error_code;
   if (type_ == schema::ActivationType_RELU) {
     error_code = ReluFp16(fp16_input_ + stride * task_id, fp16_output_ + stride * task_id, count);

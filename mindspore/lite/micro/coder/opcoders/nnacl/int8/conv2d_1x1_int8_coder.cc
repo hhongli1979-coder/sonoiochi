@@ -152,8 +152,8 @@ int Conv2D1x1Int8Coder::InitWeightBias(CoderContext *const context) {
   int32_t input_channel = filter_tensor_->Channel();
   int32_t output_channel = filter_tensor_->Batch();
   int32_t input_zp = conv_param_->conv_quant_arg_.input_quant_args_[0].zp_;
-  MS_CHECK_TRUE(input_channel > 0, "input_channel should be positive");
-  MS_CHECK_TRUE(output_channel > 0, "output_channel should be positive");
+  MS_CHECK_TRUE_RET_ERR(input_channel > 0, "input_channel should be positive");
+  MS_CHECK_TRUE_RET_ERR(output_channel > 0, "output_channel should be positive");
   nnacl::NNaclInt8Serializer code;
 
   packed_weight_ = static_cast<int8_t *>(allocator_->Malloc(kNumberTypeInt8, kOnlineSize, kOnlinePackWeight));
@@ -195,8 +195,8 @@ int Conv2D1x1Int8Coder::InitFilterPeroc() {
     round_oc = MSMAX(UP_ROUND(output_channel, C16NUM), UP_ROUND(output_channel, C4NUM));
   }
 
-  MS_CHECK_TRUE(conv_quant_arg_->filter_arg_num_ == static_cast<size_t>(output_channel),
-                "weight per channel quant param length is not equal to filter num, filter is not PerChannel");
+  MS_CHECK_TRUE_RET_ERR(conv_quant_arg_->filter_arg_num_ == static_cast<size_t>(output_channel),
+                        "weight per channel quant param length is not equal to filter num, filter is not PerChannel");
   size_t output_size = output_channel * sizeof(int32_t);
   size_t oc_size = round_oc * sizeof(int32_t);
 

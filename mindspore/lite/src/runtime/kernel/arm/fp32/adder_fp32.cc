@@ -72,7 +72,7 @@ int AdderCPUKernel::InitWeightBias() {
   int out_channel = filter_tensor->Batch();
   conv_param_->input_channel_ = in_channel;
   conv_param_->output_channel_ = out_channel;
-  MS_CHECK_FALSE(INT_MUL_OVERFLOW(kernel_h, kernel_w), RET_ERROR);
+  MS_CHECK_INT_MUL_NOT_OVERFLOW(kernel_h, kernel_w, RET_ERROR);
   int kernel_plane = kernel_h * kernel_w;
   const int oc_block = C4NUM;
   int oc_block_num = UP_DIV(out_channel, C4NUM);

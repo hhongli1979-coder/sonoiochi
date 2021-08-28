@@ -76,18 +76,11 @@ int SoftmaxCPUKernel::ReSize() {
 }
 
 int SoftmaxCPUKernel::DoSoftmaxLastAxis(int task_id) {
+  MS_CHECK_TRUE((task_id < op_parameter_->thread_num_ && task_id >= 0), RET_ERROR);
   int unit = UP_DIV(out_plane_size_, op_parameter_->thread_num_);
-  if (INT_MUL_OVERFLOW(task_id, unit)) {
-    MS_LOG(ERROR) << "int mul overflow.";
-    return RET_ERROR;
-  }
   int begin = task_id * unit;
   int end = MSMIN(begin + unit, out_plane_size_);
   int channel = softmax_param_->input_shape_[softmax_param_->axis_];
-  if (INT_MUL_OVERFLOW(begin, channel)) {
-    MS_LOG(ERROR) << "int mul overflow.";
-    return RET_ERROR;
-  }
   int offset = begin * channel;
   auto input_ptr = reinterpret_cast<float *>(in_tensors_.at(kInputIndex)->MutableData());
   auto output_ptr = reinterpret_cast<float *>(out_tensors_.at(kOutputIndex)->MutableData());

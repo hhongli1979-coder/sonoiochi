@@ -22,7 +22,7 @@ namespace mindspore {
 namespace lite {
 namespace {
 OpParameter *PopulateUnstackParameter(const void *prim) {
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   auto *primitive = static_cast<const schema::v0::Primitive *>(prim);
   auto unstack_prim = primitive->value_as_Unstack();
   if (unstack_prim == nullptr) {

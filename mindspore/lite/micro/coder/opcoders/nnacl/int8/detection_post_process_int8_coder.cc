@@ -40,8 +40,8 @@ int DetectionPostProcessInt8Coder::GetInputData(CoderContext *const context, Ser
   Tensor *scores = input_tensors_.at(1);
   MS_CHECK_PTR(scores);
   lite::LiteQuantParam scores_quant_param = scores->quant_params().front();
-  MS_CHECK_TRUE(boxes->data_type() == kNumberTypeInt8, "Input data type error");
-  MS_CHECK_TRUE(scores->data_type() == kNumberTypeInt8, "Input data type error");
+  MS_CHECK_TRUE_RET_ERR(boxes->data_type() == kNumberTypeInt8, "Input data type error");
+  MS_CHECK_TRUE_RET_ERR(scores->data_type() == kNumberTypeInt8, "Input data type error");
 
   Collect(context,
           {

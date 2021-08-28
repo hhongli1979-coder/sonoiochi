@@ -33,9 +33,9 @@ int AddInt8Coder::Prepare(CoderContext *const context) {
   MS_CHECK_PTR(input1_);
   MS_CHECK_PTR(input2);
 
-  MS_CHECK_TRUE(!input1_->quant_params().empty(), "input1_ quant_params is empty");
-  MS_CHECK_TRUE(!input2->quant_params().empty(), "input2_ quant_params is empty");
-  MS_CHECK_TRUE(!output_tensor_->quant_params().empty(), "output quant_params is empty");
+  MS_CHECK_TRUE_RET_ERR(!input1_->quant_params().empty(), "input1_ quant_params is empty");
+  MS_CHECK_TRUE_RET_ERR(!input2->quant_params().empty(), "input2_ quant_params is empty");
+  MS_CHECK_TRUE_RET_ERR(!output_tensor_->quant_params().empty(), "output quant_params is empty");
 
   input_1_offset_ = -input1_->quant_params().at(0).zeroPoint;
   input_2_offset_ = -input2->quant_params().at(0).zeroPoint;
@@ -50,20 +50,20 @@ int AddInt8Coder::Prepare(CoderContext *const context) {
   const double real_output_multiplier =
     twice_max_input_scale / ((1 << static_cast<size_t>(left_shift_)) * static_cast<double>(output_scale));
 
-  MS_CHECK_TRUE((real_input1_multiplier >= 0) && (real_input1_multiplier <= 1),
-                "real_input1_multiplier should be in (0, 1)");
+  MS_CHECK_TRUE_RET_ERR((real_input1_multiplier >= 0) && (real_input1_multiplier <= 1),
+                        "real_input1_multiplier should be in (0, 1)");
   QuantizeMultiplier(real_input1_multiplier, &input_1_mult_, &input_1_shift_);
-  MS_CHECK_TRUE((real_input2_multiplier >= 0) && (real_input2_multiplier <= 1),
-                "real_input2_multiplier should be in (0, 1)");
+  MS_CHECK_TRUE_RET_ERR((real_input2_multiplier >= 0) && (real_input2_multiplier <= 1),
+                        "real_input2_multiplier should be in (0, 1)");
   QuantizeMultiplier(real_input2_multiplier, &input_2_mult_, &input_2_shift_);
-  MS_CHECK_TRUE((real_output_multiplier >= 0) && (real_output_multiplier <= 1),
-                "real_output_multiplier should be in (0, 1)");
+  MS_CHECK_TRUE_RET_ERR((real_output_multiplier >= 0) && (real_output_multiplier <= 1),
+                        "real_output_multiplier should be in (0, 1)");
   QuantizeMultiplier(real_output_multiplier, &out_mult_, &out_shift_);
 
   out_activation_min_ = std::numeric_limits<int8_t>::min();
   out_activation_max_ = std::numeric_limits<int8_t>::max();
 
-  MS_CHECK_TRUE(input1_->ElementsNum() == input2->ElementsNum(), "tensor length not match");
+  MS_CHECK_TRUE_RET_ERR(input1_->ElementsNum() == input2->ElementsNum(), "tensor length not match");
 
   block_size_ = input1_->ElementsNum();
 

@@ -26,7 +26,7 @@ namespace mindspore::lite::micro::nnacl {
 int ArithmeticSelfFP32Coder::ReSize() {
   data_size_ = input_tensor_->ElementsNum();
   thread_sz_count_ = MSMIN(thread_num_, static_cast<int>(data_size_));
-  MS_CHECK_TRUE(thread_sz_count_ > 0, "thread_sz_count_ <= 0");
+  MS_CHECK_TRUE_RET_ERR(thread_sz_count_ > 0, "thread_sz_count_ <= 0");
   thread_sz_stride_ = UP_DIV(data_size_, thread_sz_count_);
   return RET_OK;
 }
@@ -64,7 +64,7 @@ int ArithmeticSelfFP32Coder::Prepare(CoderContext *const context) {
 int ArithmeticSelfFP32Coder::DoCode(CoderContext *const context) {
   int size = MSMIN(thread_sz_stride_, static_cast<int>(data_size_ - kDefaultTaskId * thread_sz_stride_));
 
-  MS_CHECK_TRUE(!arithmetic_self_run_.empty(), "arithmetic_run function is nullptr!");
+  MS_CHECK_TRUE_RET_ERR(!arithmetic_self_run_.empty(), "arithmetic_run function is nullptr!");
 
   Collect(context,
           {

@@ -76,7 +76,7 @@ void Generator::CodeNetRunFunc(std::ofstream &ofs) {
 int Generator::CodeSourceCMakeFile() {
   std::string src_cmake_file = net_src_file_path_ + cmake_file_name_;
   std::ofstream ofs(src_cmake_file);
-  MS_CHECK_TRUE(!ofs.bad(), "filed to open file");
+  MS_CHECK_TRUE_RET_ERR(!ofs.bad(), "filed to open file");
   MS_LOG(INFO) << "write " << src_cmake_file;
   CodeCMakeNetLibrary(ofs, ctx_, config_);
   ofs.close();
@@ -118,7 +118,7 @@ int Generator::CodeStaticContent() {
 int Generator::CodeSessionImplement() {
   std::string cfile = net_src_file_path_ + "session.cc";
   std::ofstream ofs(cfile);
-  MS_CHECK_TRUE(!ofs.bad(), "filed to open file");
+  MS_CHECK_TRUE_RET_ERR(!ofs.bad(), "filed to open file");
   MS_LOG(INFO) << "write " << cfile;
   ofs << g_hwLicense;
   ofs << "#include \"session.h\"\n";
@@ -139,14 +139,14 @@ int Generator::CodeWeightFile() {
   // weight header file
   std::string hfile = net_src_file_path_ + net_weight_hfile_;
   std::ofstream hofs(hfile);
-  MS_CHECK_TRUE(!hofs.bad(), "filed to open file");
+  MS_CHECK_TRUE_RET_ERR(!hofs.bad(), "filed to open file");
   MS_LOG(INFO) << "write " << hfile;
   CodeWeightFileHeader(hofs, ctx_);
 
   // weight source file
   std::string cfile = net_src_file_path_ + "weight.c";
   std::ofstream cofs(cfile);
-  MS_CHECK_TRUE(!cofs.bad(), "filed to open file");
+  MS_CHECK_TRUE_RET_ERR(!cofs.bad(), "filed to open file");
   MS_LOG(INFO) << "write " << cfile;
   cofs << g_hwLicense;
   cofs << "#include \"" << net_weight_hfile_ << "\"\n\n";

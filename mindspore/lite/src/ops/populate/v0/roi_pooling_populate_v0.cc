@@ -22,7 +22,7 @@ namespace mindspore {
 namespace lite {
 namespace {
 OpParameter *PopulateROIPoolingParameter(const void *prim) {
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   auto *primitive = static_cast<const schema::v0::Primitive *>(prim);
   auto roi_pooling_prim = primitive->value_as_ROIPooling();
   if (roi_pooling_prim == nullptr) {

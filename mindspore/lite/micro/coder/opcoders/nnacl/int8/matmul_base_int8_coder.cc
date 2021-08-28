@@ -109,12 +109,12 @@ int MatMulBaseInt8Coder::MallocQuantParam() {
 
 int MatMulBaseInt8Coder::InitQuantParam() {
   std::vector<LiteQuantParam> in_quant_params = input_tensor_->quant_params();
-  MS_CHECK_TRUE(!in_quant_params.empty(), "in_quant_params is empty");
+  MS_CHECK_TRUE_RET_ERR(!in_quant_params.empty(), "in_quant_params is empty");
   quant_.input_.zp_ = in_quant_params.front().zeroPoint;
   quant_.input_.scale_ = static_cast<float>(in_quant_params.front().scale);
 
   std::vector<LiteQuantParam> out_quant_params = output_tensor_->quant_params();
-  MS_CHECK_TRUE(!out_quant_params.empty(), "out_quant_params is empty");
+  MS_CHECK_TRUE_RET_ERR(!out_quant_params.empty(), "out_quant_params is empty");
   quant_.output_.zp_ = out_quant_params.front().zeroPoint;
   quant_.output_.scale_ = static_cast<float>(out_quant_params.front().scale);
   std::vector<LiteQuantParam> weight_quant_params = filter_tensor_->quant_params();

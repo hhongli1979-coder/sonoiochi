@@ -31,7 +31,7 @@ int PowerFP32Coder::DoCode(CoderContext *const context) {
   Tensor *filter_tensor = input_tensors_.at(kWeightIndex);
   MS_CHECK_PTR(filter_tensor);
   int size = input_tensor_->ElementsNum();
-  MS_CHECK_TRUE(thread_num_ > 0, "thread_num_ <= 0");
+  MS_CHECK_TRUE_RET_ERR(thread_num_ > 0, "thread_num_ <= 0");
   int stride = UP_DIV(size, thread_num_);
   int len = MSMIN(stride, size - stride * kDefaultTaskId);
   std::string exp_addr;

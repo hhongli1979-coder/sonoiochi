@@ -78,8 +78,8 @@ int ConvolutionDepthwiseINT8Coder::InitWeightBias(CoderContext *const context) {
 }
 
 int ConvolutionDepthwiseINT8Coder::DoCode(CoderContext *const context) {
-  MS_CHECK_TRUE(conv_param_->input_channel_ == conv_param_->output_channel_,
-                "Only support input channel equals output channel.");
+  MS_CHECK_TRUE_RET_ERR(conv_param_->input_channel_ == conv_param_->output_channel_,
+                        "Only support input channel equals output channel.");
   Collect(context,
           {
             "nnacl/int8/conv_depthwise_int8.h",

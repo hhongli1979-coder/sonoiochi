@@ -24,12 +24,12 @@ namespace mindspore::lite::micro::cmsis {
 int SoftMaxInt8Coder::Prepare(CoderContext *const context) {
   SoftmaxBaseCoder::Init();
 
-  MS_CHECK_TRUE(!input_tensor_->quant_params().empty(), "input quant_params is empty");
+  MS_CHECK_TRUE_RET_ERR(!input_tensor_->quant_params().empty(), "input quant_params is empty");
   LiteQuantParam in_quant_arg = input_tensor_->quant_params().at(0);
   quant_params_.in_quant_args_.zp_ = -in_quant_arg.zeroPoint;
 
   std::vector<LiteQuantParam> out_quant_args = output_tensor_->quant_params();
-  MS_CHECK_TRUE(!out_quant_args.empty(), "output quant_params is empty");
+  MS_CHECK_TRUE_RET_ERR(!out_quant_args.empty(), "output quant_params is empty");
   quant_params_.out_quant_arg_.scale_ = static_cast<float>(out_quant_args.at(0).scale);
   quant_params_.out_quant_arg_.zp_ = out_quant_args.at(0).zeroPoint;
   quant_params_.output_activation_min_ = std::numeric_limits<int8_t>::min();
@@ -50,14 +50,14 @@ int SoftMaxInt8Coder::Prepare(CoderContext *const context) {
 
   const int trailing_dim = static_cast<int>(input_tensor_->shape().size()) - 1;
   const int dims_count = input_tensor_->shape().size();
-  MS_CHECK_TRUE(trailing_dim >= 0 && trailing_dim < dims_count, "trailing_dim should be in [0, dims_count)");
+  MS_CHECK_TRUE_RET_ERR(trailing_dim >= 0 && trailing_dim < dims_count, "trailing_dim should be in [0, dims_count)");
   num_rows_ = 1;
   for (int i = 0; i < dims_count; ++i) {
     num_rows_ *= (i == trailing_dim) ? 1 : input_tensor_->DimensionSize(i);
   }
 
-  MS_CHECK_TRUE(input_tensor_->DimensionSize(trailing_dim) == output_tensor_->DimensionSize(trailing_dim),
-                "input and output DimensionSize mismatch");
+  MS_CHECK_TRUE_RET_ERR(input_tensor_->DimensionSize(trailing_dim) == output_tensor_->DimensionSize(trailing_dim),
+                        "input and output DimensionSize mismatch");
   row_size_ = input_tensor_->DimensionSize(trailing_dim);
 
   ReSize();

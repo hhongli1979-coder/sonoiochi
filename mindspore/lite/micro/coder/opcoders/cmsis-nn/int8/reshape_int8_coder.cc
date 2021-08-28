@@ -27,13 +27,13 @@ int ReshapeInt8Coder::DoCode(CoderContext *const context) {
 
   std::vector<LiteQuantParam> input_quant_args = input_tensor_->quant_params();
   std::vector<LiteQuantParam> output_quant_args = output_tensor_->quant_params();
-  MS_CHECK_TRUE(!input_quant_args.empty(), "input quant_params is empty");
-  MS_CHECK_TRUE(!output_quant_args.empty(), "output quant_params is empty");
+  MS_CHECK_TRUE_RET_ERR(!input_quant_args.empty(), "input quant_params is empty");
+  MS_CHECK_TRUE_RET_ERR(!output_quant_args.empty(), "output quant_params is empty");
   // in Int8Reshape, the following values are checked. then it will do a memory copy
   // para.in_args_.scale_ == para.out_args_.scale_ && para.in_args_.zp_ == para.out_args_.zp_
-  MS_CHECK_TRUE((input_quant_args.at(0).scale == output_quant_args.at(0).scale &&
-                 input_quant_args.at(0).zeroPoint == output_quant_args.at(0).zeroPoint),
-                "the quant arg of input and output should be the same!");
+  MS_CHECK_TRUE_RET_ERR((input_quant_args.at(0).scale == output_quant_args.at(0).scale &&
+                         input_quant_args.at(0).zeroPoint == output_quant_args.at(0).zeroPoint),
+                        "the quant arg of input and output should be the same!");
 
   Serializer code;
   code.precision(kPrecision);

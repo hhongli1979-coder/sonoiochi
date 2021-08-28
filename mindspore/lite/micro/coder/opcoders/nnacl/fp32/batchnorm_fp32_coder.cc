@@ -50,7 +50,7 @@ int BatchnormFP32Coder::DoCode(CoderContext *const context) {
     MS_LOG(ERROR) << "BatchnormFP32Coder Init error";
     return RET_ERROR;
   }
-  MS_CHECK_TRUE(input_tensors_.size() == DIMENSION_3D, "inputs size is not equal to three");
+  MS_CHECK_TRUE_RET_ERR(input_tensors_.size() == DIMENSION_3D, "inputs size is not equal to three");
   Tensor *mean_tensor = input_tensors_.at(1);
   Tensor *var_tensor = input_tensors_.at(kInputSize1);
   MS_CHECK_PTR(mean_tensor);

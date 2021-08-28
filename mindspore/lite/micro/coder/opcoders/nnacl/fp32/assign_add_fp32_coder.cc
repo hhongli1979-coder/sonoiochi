@@ -25,7 +25,7 @@ using mindspore::schema::PrimitiveType_AssignAdd;
 int AssignAddFP32Coder::Prepare(CoderContext *const context) { return RET_OK; }
 
 int AssignAddFP32Coder::DoCode(CoderContext *const context) {
-  MS_CHECK_TRUE(input_tensors_.size() == 2, "inputs size is not equal to two");
+  MS_CHECK_TRUE_RET_ERR(input_tensors_.size() == 2, "inputs size is not equal to two");
   Tensor *input0 = input_tensors_.at(0);
   Tensor *input1 = input_tensors_.at(1);
   if (input0->Size() != input1->Size()) {
