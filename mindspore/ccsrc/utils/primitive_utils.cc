@@ -41,6 +41,13 @@ py::function GetBpropFunction(std::string name) {
   return fn;
 }
 
+py::function GetReverseFunction(std::string name) {
+  static const std::string get_reverse_fn = "get_reverse_fn";
+  static const std::string reverse_module = "mindspore.ops._reverse";
+  py::function fn = parse::python_adapter::GetPyFn(reverse_module, get_reverse_fn)(py::str(name));
+  return fn;
+}
+
 py::function GetComputeFunction(std::string name) {
   static const std::string module = "mindspore._extends.builtin_operations";
   py::module mod = py::module::import(common::SafeCStr(module));

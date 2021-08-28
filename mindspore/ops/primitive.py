@@ -337,6 +337,17 @@ class Primitive(Primitive_):
         self.add_prim_attr("recompute", mode)
         return self
 
+    def invertible_diff(self, mode=True):
+        """
+        Set the primitive invertible differential.
+
+        Args:
+            mode (bool): Specifies whether the primitive is invertible differential. Default: True.
+        """
+        Validator.check_bool(mode)
+        self.add_prim_attr("invertible_diff", mode)
+        return self
+
 
 class PrimitiveWithCheck(Primitive):
     """
