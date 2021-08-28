@@ -19,6 +19,7 @@
 #include <algorithm>
 #include "schema/model_generated.h"
 #include "src/common/log_adapter.h"
+#include "src/common/log_util.h"
 #include "tools/converter/converter_flags.h"
 #include "tools/converter/legacy_optimizer/graph/dtype_trans_pass.h"
 #include "tools/converter/legacy_optimizer/fusion/quant_cast_fusion_pass.h"
@@ -58,10 +59,16 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     auto old_nodes = GetGraphNodes();
     Optimizer unused_op_remove_optimizer;
     if (!ctx.trainModel) {
-      unused_op_remove_optimizer.AddPass(new DropoutNodeRemovePass());
+      auto dropout_node_remove_pass = new DropoutNodeRemovePass();
+      CHECK_NULL_RETURN(dropout_node_remove_pass);
+      unused_op_remove_optimizer.AddPass(dropout_node_remove_pass);
     }
-    unused_op_remove_optimizer.AddPass(new IsolatedNodeRemovePass());
-    unused_op_remove_optimizer.AddPass(new SubgraphNodePass(old_nodes));
+    auto isolate_node_remove_pass = new IsolatedNodeRemovePass();
+    CHECK_NULL_RETURN(isolate_node_remove_pass);
+    unused_op_remove_optimizer.AddPass(isolate_node_remove_pass);
+    auto subgraph_node_pass = new SubgraphNodePass(old_nodes);
+    CHECK_NULL_RETURN(subgraph_node_pass);
+    unused_op_remove_optimizer.AddPass(subgraph_node_pass);
     status = unused_op_remove_optimizer.Run(graph_defT_);
     if (status != RET_OK && status != RET_NO_CHANGE) {
       MS_LOG(ERROR) << "Run unused_op_remove_optimizer graphPasses Failed";
@@ -93,7 +100,9 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     replace_optimizer.AddPass(new (std::nothrow) InferShapePass(ctx.fmk));
     replace_optimizer.AddPass(new (std::nothrow) BatchNormConvertScalePass(ctx.fmk));
     replace_optimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
-    replace_optimizer.AddPass(new SubgraphNodePass(old_nodes));
+    auto subgraph_node_pass_old_nodes = new SubgraphNodePass(old_nodes);
+    CHECK_NULL_RETURN(subgraph_node_pass_old_nodes);
+    replace_optimizer.AddPass(subgraph_node_pass_old_nodes);
     status = replace_optimizer.Run(graph_defT_);
     if (status != RET_OK && status != RET_NO_CHANGE) {
       MS_LOG(ERROR) << "Run replace_optimizer BatchNormConvertScalePass Failed";

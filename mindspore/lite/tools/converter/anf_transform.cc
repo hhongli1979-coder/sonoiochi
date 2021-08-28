@@ -126,10 +126,16 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const converter::
     remove_unused_cast_pass->SetFmkType(config->fmk);
     fusion_pm->AddPass(remove_unused_cast_pass);
   }
-  fusion_pm->AddPass(std::make_shared<opt::ConvConvFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::ConvPadFusion>());
+  auto conv_conv_fusion = std::make_shared<opt::ConvConvFusion>();
+  CHECK_NULL_RETURN(conv_conv_fusion);
+  auto conv_pad_fusion = std::make_shared<opt::ConvPadFusion>();
+  CHECK_NULL_RETURN(conv_pad_fusion);
+  fusion_pm->AddPass(conv_conv_fusion);
+  fusion_pm->AddPass(conv_pad_fusion);
   if (!config->trainModel) {
-    fusion_pm->AddPass(std::make_shared<opt::MatMulAddFusion>());
+    auto matmul_add_fusion = std::make_shared<opt::MatMulAddFusion>();
+    CHECK_NULL_RETURN(matmul_add_fusion);
+    fusion_pm->AddPass(matmul_add_fusion);
   }
   optimizer->AddPassManager(fusion_pm);
   if (optimizer->Optimize(old_graph) == nullptr) {
@@ -146,6 +152,7 @@ int AnfTransform::RunParallelPass(const FuncGraphPtr &old_graph, const converter
   }
   if (config->parallel_split_config_.parallel_split_type_ == converter::SplitByUserRatio) {
     auto optimizer = std::make_shared<opt::GraphOptimizer>();
+    CHECK_NULL_RETURN(optimizer);
     auto graph_inputs = old_graph->get_inputs();
     opt::SplitMode split_mode = opt::NoSplit;
     for (const auto &graph_input : graph_inputs) {
@@ -173,17 +180,29 @@ int AnfTransform::RunParallelPass(const FuncGraphPtr &old_graph, const converter
     }
     opt::Spliter::GetInstance()->RecordGraphInfo(old_graph);
     auto parallel_pm = std::make_shared<opt::PassManager>("anf parallel pass manager", true);
+    CHECK_NULL_RETURN(parallel_pm);
     // 2. preceding parallel pass
-    parallel_pm->AddPass(std::make_shared<opt::IterNodeOutputs>());
-    parallel_pm->AddPass(std::make_shared<opt::NodeOutShapes>());
+    auto iter_node_outputs = std::make_shared<opt::IterNodeOutputs>();
+    CHECK_NULL_RETURN(iter_node_outputs);
+    parallel_pm->AddPass(iter_node_outputs);
+    auto node_out_shapes = std::make_shared<opt::NodeOutShapes>();
+    CHECK_NULL_RETURN(node_out_shapes);
+    parallel_pm->AddPass(node_out_shapes);
     std::set<int, opt::IntCompare> match_multi_numbers = opt::Spliter::GetInstance()->graph_match_multi_numbers();
     int max_match_number = *match_multi_numbers.begin();
     // we do not deal with single conv node
     for (int match_number = max_match_number; match_number > opt::kDefaultBatch; --match_number) {
       // 3. multi_conv parallel pass
-      parallel_pm->AddPass(std::make_shared<opt::MultiConvSplitPass>(split_strategys, config->fmk, match_number));
-      parallel_pm->AddPass(std::make_shared<opt::IterNodeOutputs>());
-      parallel_pm->AddPass(std::make_shared<opt::NodeOutShapes>());
+      auto multi_conv_split_pass =
+        std::make_shared<opt::MultiConvSplitPass>(split_strategys, config->fmk, match_number);
+      CHECK_NULL_RETURN(multi_conv_split_pass);
+      parallel_pm->AddPass(multi_conv_split_pass);
+      auto iter_node_output = std::make_shared<opt::IterNodeOutputs>();
+      CHECK_NULL_RETURN(iter_node_output);
+      parallel_pm->AddPass(iter_node_output);
+      auto node_out_shape = std::make_shared<opt::NodeOutShapes>();
+      CHECK_NULL_RETURN(node_out_shape);
+      parallel_pm->AddPass(node_out_shape);
     }
     optimizer->AddPassManager(parallel_pm);
     if (optimizer->Optimize(old_graph) == nullptr) {
@@ -197,12 +216,15 @@ int AnfTransform::RunParallelPass(const FuncGraphPtr &old_graph, const converter
 
 int AnfTransform::RunGraphPass(const FuncGraphPtr &old_graph, const converter::Flags *config) {
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
+  CHECK_NULL_RETURN(optimizer);
   auto graph_pm = std::make_shared<opt::PassManager>("anf graph pass manager", true);
+  CHECK_NULL_RETURN(graph_pm);
   if (config->fmk == converter::kFmkTypeTflite || config->fmk == converter::kFmkTypeTf ||
       config->fmk == converter::kFmkTypeOnnx) {
     graph_pm->AddPass(std::make_shared<opt::ControlFlowPass>());
   }
   auto slice_prepose_pass = std::make_shared<opt::SlicePreposePass>();
+  CHECK_NULL_RETURN(slice_prepose_pass);
   slice_prepose_pass->SetFmkType(config->fmk);
   graph_pm->AddPass(slice_prepose_pass);
   graph_pm->AddPass(std::make_shared<opt::AddTensorArray>());
@@ -216,8 +238,11 @@ int AnfTransform::RunGraphPass(const FuncGraphPtr &old_graph, const converter::F
 
 int AnfTransform::RunConvertPass(const FuncGraphPtr &old_graph, const converter::Flags *config) {
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
+  CHECK_NULL_RETURN(optimizer);
   auto convert_pm = std::make_shared<opt::PassManager>("anf graph convert pass manager", true);
+  CHECK_NULL_RETURN(convert_pm);
   auto infershape_pass = std::make_shared<opt::InferShapePass>(config->fmk, config->trainModel);
+  CHECK_NULL_RETURN(infershape_pass);
   convert_pm->AddPass(infershape_pass);
   convert_pm->AddPass(std::make_shared<opt::ClipConvertActivationPass>());
   optimizer->AddPassManager(convert_pm);
@@ -230,12 +255,15 @@ int AnfTransform::RunConvertPass(const FuncGraphPtr &old_graph, const converter:
 
 int AnfTransform::RunConstFoldPass(const FuncGraphPtr &old_graph, const converter::Flags *config) {
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
+  CHECK_NULL_RETURN(optimizer);
   auto const_fold_pm = std::make_shared<opt::PassManager>("const fold fusion pass manager", false);
+  CHECK_NULL_RETURN(const_fold_pm);
   const_fold_pm->AddPass(std::make_shared<opt::RemoveRedundantOpPass>(config->trainModel));
   if (!config->trainModel) {
     const_fold_pm->AddPass(std::make_shared<opt::ConstFoldPass>(config->fmk));
   }
   auto update_conv2d_param_pass = std::make_shared<opt::UpdateConv2DParamPass>();
+  CHECK_NULL_RETURN(update_conv2d_param_pass);
   update_conv2d_param_pass->SetFmkType(config->fmk);
   const_fold_pm->AddPass(update_conv2d_param_pass);
   optimizer->AddPassManager(const_fold_pm);
@@ -344,12 +372,14 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph, con
   }
 
   auto reduce_act_pass = std::make_shared<opt::ReduceSameActPass>();
+  CHECK_NULL_RETURN(reduce_act_pass);
   if (!reduce_act_pass->Run(old_graph)) {
     MS_LOG(ERROR) << "Run reduce same act pass failed.";
     return nullptr;
   }
 
   auto split_one_pass = std::make_shared<opt::SplitOnePass>();
+  CHECK_NULL_RETURN(split_one_pass);
   if (!split_one_pass->Run(old_graph)) {
     MS_LOG(ERROR) << "Run split one pass failed.";
     return nullptr;
