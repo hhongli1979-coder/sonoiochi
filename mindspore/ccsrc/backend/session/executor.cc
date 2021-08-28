@@ -13,12 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 #include "backend/session/executor.h"
 #include "backend/session/executor_manager.h"
 #include <algorithm>
 #include <exception>
 #include <set>
 #include "runtime/device/kernel_runtime_manager.h"
+#include "pipeline/pynative/pynative_profiling.h"
 #include "utils/comm_manager.h"
 #include "utils/scoped_long_running.h"
 #include "pybind_api/ir/tensor_py.h"
@@ -150,13 +152,17 @@ void RunGraphTask::Run() {
 }
 
 void RunOpTask::Run() {
+  PynativeProfiler::SetForwardTimePoint("ForwardRunOpImpl", "Start");
   MS_EXCEPTION_IF_NULL(session_);
   session_->RunOpImpl(graph_info_, op_run_info_, input_tensors_, &outputs_, tensors_mask_);
+  PynativeProfiler::SetForwardTimePoint("ForwardRunOpImpl", "End");
 }
 
 void RunOpsInGraphTask::Run() {
+  PynativeProfiler::SetBackwardTimePoint("BackwardRunOpsInGraphImpl", "Start");
   MS_EXCEPTION_IF_NULL(session_);
   session_->RunOpsInGraphImpl(graph_id_, input_tensors_, &outputs_);
+  PynativeProfiler::SetBackwardTimePoint("BackwardRunOpsInGraphImpl", "End");
 }
 
 void CreateCommGroupTask::Run() { result_ = CommManager::GetInstance().CreateGroupSync(group_name_, ranks_); }
@@ -380,8 +386,19 @@ void Executor::RunGraphAsync(const SessionPtr &session, const GraphId &graph_id,
   session->CreateOutputTensors(graph_id, inputs, outputs, &task->tensor_to_node_);
   // maintain a copy of output vector
   task->outputs_ = *outputs;
-  // sync run graph without output tensor(int dataset graph) or the graph require gil.
-  if ((!TensorInVector(outputs) && !graph->HasPostGraph()) || graph->is_need_gil()) {
+
+  // Run graph synchronously when the graph require gil.
+  if (graph != nullptr && graph->is_need_gil()) {
+    std::unique_lock<std::mutex> lock(reenter_mutex_);
+    reenter_cond_var_.wait(lock, [&graph] { return graph->IsPreGraphFinished(); });
+    MsException::Instance().CheckException();
+    task->sync_run_ = true;
+    RunTask(task, true, true);
+    return;
+  }
+
+  // sync run graph without output tensor(int dataset graph)
+  if ((!TensorInVector(outputs) && !graph->HasPostGraph())) {
     task->sync_run_ = true;
     RunTask(task, true, true);
     return;

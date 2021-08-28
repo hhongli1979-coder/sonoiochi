@@ -92,17 +92,17 @@ bash scripts/run_distributed_pretrain_ascend.sh /path/cn-wiki-128 /path/hccl.jso
 - Set bert network config and optimizer hyperparameters in `finetune_eval_config.py`.
 
 - Classification task: Set task related hyperparameters in scripts/run_classifier.sh.
-- Run `bash scripts/run_classifier.py` for fine-tuning of BERT-base and BERT-NEZHA model.
+- Run `bash scripts/run_classifier.sh` for fine-tuning of BERT-base and BERT-NEZHA model.
 
   bash scripts/run_classifier.sh
 
 - NER task: Set task related hyperparameters in scripts/run_ner.sh.
-- Run `bash scripts/run_ner.py` for fine-tuning of BERT-base and BERT-NEZHA model.
+- Run `bash scripts/run_ner.sh` for fine-tuning of BERT-base and BERT-NEZHA model.
 
   bash scripts/run_ner.sh
 
 - SQuAD task: Set task related hyperparameters in scripts/run_squad.sh.
-- Run `bash scripts/run_squad.py` for fine-tuning of BERT-base and BERT-NEZHA model.
+- Run `bash scripts/run_squad.sh` for fine-tuning of BERT-base and BERT-NEZHA model.
 
   bash scripts/run_squad.sh
 ```
@@ -121,19 +121,19 @@ bash scripts/run_distributed_pretrain_for_gpu.sh 8 40 /path/cn-wiki-128
 - Set bert network config and optimizer hyperparameters in `finetune_eval_config.py`.
 
 - Classification task: Set task related hyperparameters in scripts/run_classifier.sh.
-- Run `bash scripts/run_classifier.py` for fine-tuning of BERT-base and BERT-NEZHA model.
+- Run `bash scripts/run_classifier.sh` for fine-tuning of BERT-base and BERT-NEZHA model.
 
   bash scripts/run_classifier.sh
 
 - NER task: Set task related hyperparameters in scripts/run_ner.sh.
-- Run `bash scripts/run_ner.py` for fine-tuning of BERT-base and BERT-NEZHA model.
+- Run `bash scripts/run_ner.sh` for fine-tuning of BERT-base and BERT-NEZHA model.
 
   bash scripts/run_ner.sh
 
-- SQuAD task: Set task related hyperparameters in scripts/run_squad.sh.
-- Run `bash scripts/run_squad.py` for fine-tuning of BERT-base and BERT-NEZHA model.
+- SQuAD task: Set task related hyperparameters in scripts/run_squad_gpu.sh.
+- Run `bash scripts/run_squad_gpu.py` for fine-tuning of BERT-base and BERT-NEZHA model.
 
-  bash scripts/run_squad.sh
+  bash scripts/run_squad_gpu.sh
 ```
 
 - running on ModelArts
@@ -268,7 +268,8 @@ For example, the schema file of cn-wiki-128 dataset for pretraining shows as fol
         ├─README.md
     ├─run_classifier.sh                       # shell script for standalone classifier task on ascend or gpu
     ├─run_ner.sh                              # shell script for standalone NER task on ascend or gpu
-    ├─run_squad.sh                            # shell script for standalone SQUAD task on ascend or gpu
+    ├─run_squad.sh                            # shell script for standalone SQUAD task on ascend
+    ├─run_squad_gpu.sh                        # shell script for standalone SQUAD task on gpu
     ├─run_standalone_pretrain_ascend.sh       # shell script for standalone pretrain on ascend
     ├─run_distributed_pretrain_ascend.sh      # shell script for distributed pretrain on ascend
     ├─run_distributed_pretrain_gpu.sh         # shell script for distributed pretrain on gpu
@@ -654,8 +655,10 @@ The result will be as follows:
 
 - Export on local
 
+We only support export with fine-tuned downstream task model and yaml config file, because the pretrained model is useless in inferences task.
+
 ```shell
-python export.py --config_path [../../*.yaml] --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+python export.py --config_path [../../*.yaml] --export_ckpt_file [CKPT_PATH] --export_file_name [FILE_NAME] --file_format [FILE_FORMAT]
 ```
 
 - Export on ModelArts (If you want to run in modelarts, please check the official documentation of [modelarts](https://support.huaweicloud.com/modelarts/), and you can start as follows)
@@ -686,8 +689,7 @@ python export.py --config_path [../../*.yaml] --ckpt_file [CKPT_PATH] --file_nam
 # You will see bert_ner.mindir under {Output file path}.
 ```
 
-The ckpt_file parameter is required,
-`EXPORT_FORMAT` should be in ["AIR", "MINDIR"]
+The `export_ckpt_file` parameter is required, and `file_format` should be in ["AIR", "MINDIR"]
 
 ### [Inference Process](#contents)
 
@@ -799,4 +801,3 @@ Refer to the [ModelZoo FAQ](https://gitee.com/mindspore/mindspore/tree/master/mo
 - **Q: Why the training process failed with error for the shape can not match?**
   **A**: This is usually caused by the config `seq_length` of model can't match the dataset. You could check and modified the `seq_length` in yaml config according to the dataset you used.
   The parameter of model won't change with `seq_length`, the shapes of parameter only depends on model config `max_position_embeddings`.
-

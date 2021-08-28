@@ -45,7 +45,7 @@ ops::PrimitiveC *OnnxDeConvParser::Parse(const onnx::GraphProto &onnx_graph, con
       prim->set_output_paddings(output_paddings);
     }
   }
-  prim->set_format(mindspore::Format::NCHW);
+  prim->AddAttr(mindspore::ops::kOriginalFormat, MakeValue<int64_t>(mindspore::Format::NCHW));
   prim->set_group(group);
   prim->set_pad_mode(pad_mode);
 
@@ -54,7 +54,7 @@ ops::PrimitiveC *OnnxDeConvParser::Parse(const onnx::GraphProto &onnx_graph, con
     return nullptr;
   }
   if (conv1d) {
-    prim->set_format(mindspore::Format::NCW);
+    prim->AddAttr(mindspore::ops::kOriginalFormat, MakeValue<int64_t>(NCW));
   }
   if (!dilate.empty()) {
     prim->set_dilation(dilate);
@@ -77,9 +77,6 @@ ops::PrimitiveC *OnnxDeConvParser::Parse(const onnx::GraphProto &onnx_graph, con
     std::find_if(onnx_graph.initializer().begin(), onnx_graph.initializer().end(),
                  [onnx_conv_weight](const onnx::TensorProto &proto) { return proto.name() == onnx_conv_weight; });
   if (node_iter == onnx_graph.initializer().end()) {
-    // in_channel and out_channnel is set to 1 by default.
-    prim->set_in_channel(1);
-    prim->set_out_channel(1);
     MS_LOG(WARNING) << "parsing of channelIn/Out is delayed.";
   } else {
     std::vector<int> weight_shape;

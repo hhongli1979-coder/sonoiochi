@@ -30,6 +30,7 @@
 #include "backend/kernel_compiler/tbe/tbe_utils.h"
 #include "backend/kernel_compiler/tbe/tbe_convert_utils.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "common/util/error_manager/error_manager.h"
 #include "debug/anf_ir_dump.h"
 #include "frontend/operator/ops.h"
 #include "utils/ms_context.h"
@@ -55,6 +56,7 @@ constexpr auto kSelectFormat = "SelectFormat";
 constexpr auto kFullySupported = "FULLY_SUPPORTED";
 constexpr auto kLevel = "level";
 constexpr auto kMessage = "message";
+constexpr auto kErrorCode = "errCode";
 constexpr auto kIndex = "index";
 constexpr auto kStatus = "status";
 constexpr auto kJobType = "job_type";
@@ -86,18 +88,38 @@ constexpr auto kTuneBankPath = "tune_bank_path";
 constexpr auto kTbeImplPath = "tbe_impl_path";
 constexpr auto kParaDebugPath = "para_debug_path";
 constexpr auto kMS_BUILD_PROCESS_NUM = "MS_BUILD_PROCESS_NUM";
-constexpr auto kMS_PARA_DEBUG_PATH = "MS_PARA_DEBUG_PATH";
-constexpr auto kTBE_IMPL_PATH = "MS_TBE_IMPL_PATH";
-constexpr auto kTUNE_OPS_NAME = "MS_TUNE_OPS_NAME";
-constexpr auto kDefPath = "/usr/local/HiAI/runtime/ops/op_impl/built-in/ai_core/tbe/";
+constexpr auto kMS_PARA_DEBUG_PATH = "PARA_DEBUG_PATH";
+constexpr auto kTBE_IMPL_PATH = "TBE_IMPL_PATH";
+constexpr auto kTUNE_OPS_NAME = "TUNE_OPS_NAME";
+constexpr auto kDefPath = "/usr/local/Ascend/ascend-toolkit/latest/opp/op_impl/built-in/ai_core/tbe/";
 constexpr auto kBkPath = "/usr/local/Ascend/opp/op_impl/built-in/ai_core/tbe/";
-constexpr int sleep_time = 2;
-constexpr int tune_sleep_time = 10;
-constexpr int kFusionLogLevel = 1;
+constexpr int KSleepSeconds = 3;
+constexpr int KSleepInterval = 1000;
 
 namespace {
 inline bool Order(const nlohmann::json &json1, const nlohmann::json &json2) {
-  return json1[kIndex].dump() > json2[kIndex].dump();
+  return json1[kIndex].dump() < json2[kIndex].dump();
+}
+
+void ReportToErrorManager(const string &message) {
+  nlohmann::json exception_message;
+  if (!ParseJson(message, &exception_message)) {
+    MS_LOG(EXCEPTION) << "Parse tbe exception message error.";
+  }
+  const auto &error_code = GetJsonValue<std::string>(exception_message, kErrorCode);
+  std::map<std::string, std::string> arg_map;
+  for (auto it = exception_message.begin(); it != exception_message.end(); it++) {
+    const std::string arg_key = it.key();
+    if (it.key() == kErrorCode) {
+      continue;
+    }
+    const auto &arg_value = GetJsonValue<std::string>(exception_message, arg_key);
+    arg_map[arg_key] = arg_value;
+  }
+  const auto report_ret = ErrorManager::GetInstance().ReportErrMessage(error_code, arg_map);
+  if (report_ret != 0) {
+    MS_LOG(WARNING) << "Report error message failed, raw error message: " << message;
+  }
 }
 
 void PrintInfo(const nlohmann::json &info, const std::string &job_name, const int job_id, int adjust_log_level) {
@@ -112,6 +134,8 @@ void PrintInfo(const nlohmann::json &info, const std::string &job_name, const in
     MS_LOG(WARNING) << "Job id:" << job_id << ", name :" << job_name << ", message:" << message;
   } else if (level == 3) {
     MS_LOG(ERROR) << "Job id:" << job_id << ", name :" << job_name << ", message:" << message;
+  } else if (level == 4) {
+    ReportToErrorManager(message);
   }
 }
 
@@ -129,20 +153,20 @@ uint32_t GetProcessNum() {
   return process_num;
 }
 
-int StrToInt(const char *env) {
-  if (env == nullptr) {
-    return WARNING;
+int StrToInt(const std::string &env) {
+  if (env == "0") {
+    return DEBUG;
+  } else if (env == "1") {
+    return INFO;
+  } else if (env == "3") {
+    return ERROR;
   }
-  if (strcmp(env, "0") == 0) return DEBUG;
-  if (strcmp(env, "1") == 0) return INFO;
-  if (strcmp(env, "2") == 0) return WARNING;
-  if (strcmp(env, "3") == 0) return ERROR;
   return WARNING;
 }
 
 int GetLogLevel() {
-  static const char *env = std::getenv(kGLOG_v);
-  static int ms_level = StrToInt(env);
+  auto env = common::GetEnv(kGLOG_v);
+  int ms_level = StrToInt(env);
   return ms_level;
 }
 
@@ -176,7 +200,7 @@ std::string GetTbePath() {
     } else if (realpath(kBkPath, real_path)) {
       save_path = real_path;
     } else {
-      MS_LOG(EXCEPTION) << "Can not get access to [" << kDefPath << "] or [" << kBkPath << "]";
+      MS_LOG(WARNING) << "Can not get access to [" << kDefPath << "] or [" << kBkPath << "]";
     }
   }
   return save_path;
@@ -209,7 +233,7 @@ void AscendKernelCompileManager::ResetOldTask() {
   job_list_.clear();
 }
 
-void AscendKernelCompileManager::PrintProcessLog(const nlohmann::json &json, int adjust_log_level = 3) {
+void AscendKernelCompileManager::PrintProcessLog(const nlohmann::json &json, int adjust_log_level = EXCEPTION) {
   auto logs = GetJsonValue<std::vector<nlohmann::json>>(json, kProcessInfo);
   auto job_id = GetJsonValue<int>(json, kJobId);
   auto json_name = GetJsonValue<std::string>(json, kFusionOpName);
@@ -250,7 +274,7 @@ void AscendKernelCompileManager::PrintFusionOpBuildResult(const nlohmann::json &
   auto job_type = GetJsonValue<std::string>(json, kJobType);
   auto json_name = GetJsonValue<std::string>(json, kFusionOpName);
   MS_LOG(DEBUG) << "Job: " << job_type << " post process";
-  PrintProcessLog(json, kFusionLogLevel);
+  PrintProcessLog(json, INFO);
   if (json.at(kStatus) == kFailed) {
     MS_LOG(INFO) << "Job fusion running failed, job_id: " << json.at(kJobId) << ", " << json_name;
     return;
@@ -264,9 +288,15 @@ std::string AscendKernelCompileManager::FormatSelectResultProcess(const nlohmann
   auto job_type = GetJsonValue<std::string>(json, kJobType);
   auto json_name = GetJsonValue<std::string>(json, kFusionOpName);
   MS_LOG(DEBUG) << "Job: " << job_type << " post process";
-  PrintProcessLog(json);
   if (json.at(kStatus) == kFailed) {
-    MS_LOG(EXCEPTION) << "Job:" << job_type << " running failed, job_id: " << json.at(kJobId) << ", " << json_name;
+    if (job_type == kCheckSupport) {
+      PrintProcessLog(json, WARNING);
+      MS_LOG(WARNING) << "Job:" << job_type << " running failed, job_id: " << json.at(kJobId) << ", " << json_name;
+      return kFailed;
+    } else {
+      PrintProcessLog(json);
+      MS_LOG(EXCEPTION) << "Job:" << job_type << " running failed, job_id: " << json.at(kJobId) << ", " << json_name;
+    }
   }
   auto res = GetJsonValue<std::string>(json, kResult);
   MS_LOG(INFO) << "Job:" << job_type << " running success, id: " << json.at(kJobId) << ", " << json_name
@@ -275,7 +305,7 @@ std::string AscendKernelCompileManager::FormatSelectResultProcess(const nlohmann
 }
 
 void AscendKernelCompileManager::QueryResultProcess(const nlohmann::json &json, TargetJobStatus *task_info,
-                                                    int adjust_log_level = 3) {
+                                                    int adjust_log_level = EXCEPTION) {
   auto job_type = GetJsonValue<std::string>(json, kJobType);
   auto json_name = GetJsonValue<std::string>(json, kFusionOpName);
   MS_LOG(DEBUG) << "Job: " << job_type << " post processing";
@@ -339,6 +369,8 @@ void AscendKernelCompileManager::ParseTargetJobStatus(const std::string &type, c
         success_job->emplace_back(task_info.target_job_id);
         MS_LOG(WARNING) << "Single op pre build failed ,res: " << query_obj;
       } else {
+        ResetOldTask();
+        single_processed_kernels_.clear();
         MS_LOG(EXCEPTION) << "Single op compile failed ,res: " << query_obj;
       }
     }
@@ -351,6 +383,7 @@ void AscendKernelCompileManager::ParseTargetJobStatus(const std::string &type, c
 
 void AscendKernelCompileManager::QueryFinishJob(const std::string &job_type) {
   MS_EXCEPTION_IF_NULL(build_manager_);
+  size_t query_cnt = 0;
   while (!job_list_.empty()) {
     std::vector<int> success_job;
     auto iter = job_list_.begin();
@@ -359,6 +392,7 @@ void AscendKernelCompileManager::QueryFinishJob(const std::string &job_type) {
       auto kernel_json = iter->second;
       JsonAssemble(kQuery, kernel_json, &query_json);
       auto build_result = build_manager_->ProcessTbeJob(query_json);
+      query_cnt++;
       ParseTargetJobStatus(job_type, build_result, &success_job);
       iter++;
     }
@@ -367,8 +401,10 @@ void AscendKernelCompileManager::QueryFinishJob(const std::string &job_type) {
     }
     success_job.clear();
     if (!job_list_.empty()) {
-      int s_time = is_tune_flag_ ? tune_sleep_time : sleep_time;
-      sleep(s_time);
+      if (query_cnt % KSleepInterval == 0) {
+        MS_LOG(INFO) << "Querying Parallel Compilation Job, Current Query Count: " << query_cnt;
+        sleep(KSleepSeconds);
+      }
     }
   }
 }
@@ -377,6 +413,7 @@ void AscendKernelCompileManager::QueryFusionFinishJob(KernelModMap *kernel_mode_
   MS_EXCEPTION_IF_NULL(build_manager_);
   MS_EXCEPTION_IF_NULL(kernel_mode_ret);
   int build_failed_nums = 0;
+  size_t query_cnt = 0;
   while (!job_list_.empty()) {
     std::vector<int> success_job;
     auto iter = job_list_.begin();
@@ -385,10 +422,11 @@ void AscendKernelCompileManager::QueryFusionFinishJob(KernelModMap *kernel_mode_
       auto kernel_json = iter->second;
       JsonAssemble(kQuery, kernel_json, &query_json);
       auto build_result = build_manager_->ProcessTbeJob(query_json);
+      query_cnt++;
       auto json_obj = TurnStrToJson(build_result);
       if (json_obj.at(kStatus) == kSuccess) {
         struct TargetJobStatus task_info;
-        QueryResultProcess(json_obj, &task_info);
+        QueryResultProcess(json_obj, &task_info, INFO);
         if (task_info.job_status == kSuccess) {
           MS_LOG(DEBUG) << "Job " << GetJsonValue<std::string>(json_obj, kJobType) << " running success.";
           std::string build_res = GetJsonValue<std::string>(json_obj, kResult);
@@ -416,8 +454,10 @@ void AscendKernelCompileManager::QueryFusionFinishJob(KernelModMap *kernel_mode_
     }
     success_job.clear();
     if (!job_list_.empty()) {
-      int s_time = is_tune_flag_ ? tune_sleep_time : sleep_time;
-      sleep(s_time);
+      if (query_cnt % KSleepInterval == 0) {
+        MS_LOG(INFO) << "Querying Parallel Compilation Job, Current Query Count: " << query_cnt;
+        sleep(KSleepSeconds);
+      }
     }
   }
   MS_LOG(INFO) << "Compile Fusion Kernel Failed Num: " << build_failed_nums;
@@ -535,7 +575,6 @@ bool AscendKernelCompileManager::AscendSingleOpCompile(const std::vector<AnfNode
   MS_EXCEPTION_IF_NULL(build_manager_);
   auto json_creator = std::make_shared<BuildTbeJsonCreator>();
   MS_EXCEPTION_IF_NULL(json_creator);
-  static std::set<std::string> processed_kernel;
   std::string job_type;
   for (const auto &node : anf_nodes) {
     MS_EXCEPTION_IF_NULL(node);
@@ -551,14 +590,15 @@ bool AscendKernelCompileManager::AscendSingleOpCompile(const std::vector<AnfNode
     std::vector<size_t> in_size_list;
     std::vector<size_t> out_size_list;
     (void)TbeKernelBuild::GetIOSize2(kernel_json, &in_size_list, &out_size_list, node);
-    if (!is_tune_flag_ && build_manager_->SearchInCache(json_name, in_size_list, out_size_list, node.get())) {
+    if (!is_tune_flag_ && op_debug_level_ != "1" &&
+        build_manager_->SearchInCache(json_name, in_size_list, out_size_list, node.get())) {
       continue;
     }
-    if (processed_kernel.find(json_name) != processed_kernel.end()) {
+    if (single_processed_kernels_.find(json_name) != single_processed_kernels_.end()) {
       build_manager_->SaveSameOpInfo(node, json_name, in_size_list, out_size_list);
       continue;
     }
-    (void)processed_kernel.insert(json_name);
+    (void)single_processed_kernels_.insert(json_name);
 
     nlohmann::json build_json;
     job_type = is_tune_flag_ ? kTune : kCompile;
@@ -581,6 +621,8 @@ bool AscendKernelCompileManager::AscendSingleOpCompile(const std::vector<AnfNode
       std::string build_res = GetJsonValue<std::string>(json_obj, kResult);
       build_manager_->TaskFinishProcess(task_id, build_res);
     } else {
+      ResetOldTask();
+      single_processed_kernels_.clear();
       MS_LOG(EXCEPTION) << "Kernel compile failed, op [" << op_name << "], build result: " << build_result;
     }
   }
@@ -591,7 +633,6 @@ bool AscendKernelCompileManager::AscendSingleOpCompile(const std::vector<AnfNode
 KernelModMap AscendKernelCompileManager::AscendFusionOpCompile(const std::vector<FusionScopeInfo> &fusion_scopes) {
   MS_LOG(INFO) << "fusion op build start";
   KernelModMap kernel_mode_ret;
-  static std::set<std::string> processed_kernel;
   MS_EXCEPTION_IF_NULL(build_manager_);
   auto json_creator = std::make_shared<FusionBuildTbeJsonCreator>();
   MS_EXCEPTION_IF_NULL(json_creator);
@@ -609,7 +650,7 @@ KernelModMap AscendKernelCompileManager::AscendFusionOpCompile(const std::vector
       continue;
     }
     // cache
-    if (!is_tune_flag_) {
+    if (!is_tune_flag_ && op_debug_level_ != "1") {
       auto kernel_pack = TbeUtils::SearchCache(json_name);
       if (kernel_pack != nullptr) {
         auto kernel_mod = build_manager_->GenKernelMod(input_size_list, output_size_list, kernel_pack);
@@ -621,12 +662,12 @@ KernelModMap AscendKernelCompileManager::AscendFusionOpCompile(const std::vector
     }
 
     // same op no need build, but need wait build finish to set kernel mode
-    if (processed_kernel.find(json_name) != processed_kernel.end()) {
+    if (fusion_processed_kernels_.find(json_name) != fusion_processed_kernels_.end()) {
       build_manager_->SaveSameFusionOpInfo(fusion_scope_iter.scope_id, json_name, tbe::kProcessorAiCore,
                                            input_size_list, output_size_list);
       continue;
     }
-    (void)processed_kernel.insert(json_name);
+    (void)fusion_processed_kernels_.insert(json_name);
 
     nlohmann::json build_json;
     const std::string job_type = is_tune_flag_ ? kTune : kCompile;
@@ -678,6 +719,7 @@ void AscendKernelCompileManager::TbeInitialize() {
     MS_LOG(EXCEPTION) << "Assemble json failed. job type: Initialize.";
   }
   auto offline_tune = (init_json[kJobContent][kSocInfo][kOfflineTune]).get<bool>();
+  op_debug_level_ = (init_json[kJobContent][kSocInfo]["op_debug_level"]).get<std::string>();
   auto auto_tiling_mode = (init_json[kJobContent][kSocInfo]["autoTilingMode"]).get<std::string>();
   tbe_init_flag_ = true;
   is_tune_flag_ = offline_tune || (auto_tiling_mode != "NO_TUNE");
@@ -742,6 +784,8 @@ void AscendKernelCompileManager::TbeFinalize() {
   tbe_init_flag_ = false;
   is_tune_flag_ = false;
   job_list_.clear();
+  single_processed_kernels_.clear();
+  fusion_processed_kernels_.clear();
   MS_LOG(INFO) << "TbeFinalize end";
 }
 

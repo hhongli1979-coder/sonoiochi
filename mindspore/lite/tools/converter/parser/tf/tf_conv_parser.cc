@@ -33,7 +33,7 @@ ops::PrimitiveC *TFConvParser::Parse(const tensorflow::NodeDef &tf_op,
   prim->set_group(1);
 
   auto format = TensorFlowUtils::ParseNodeFormat(tf_op);
-  prim->set_format(format);
+  prim->AddAttr(mindspore::ops::kOriginalFormat, MakeValue<int64_t>(format));
 
   std::vector<int64_t> dilations(2);
   if (ParseDilations(tf_op, format, &dilations) != RET_OK) {
@@ -60,14 +60,19 @@ ops::PrimitiveC *TFConvParser::Parse(const tensorflow::NodeDef &tf_op,
     prim->set_out_channel(kernels[3]);
     prim->set_in_channel(kernels[2]);
   } else {
-    prim->set_kernel_size({0, 0});
-    prim->set_out_channel(1);
-    prim->set_in_channel(1);
     MS_LOG(WARNING) << "parsing of kernelH/W channelIn/Out is delayed";
   }
 
   auto pad_mode = ParsePadMode(tf_op);
   prim->set_pad_mode(pad_mode);
+  if (pad_mode == PadMode::PAD) {
+    std::vector<int64_t> explicit_paddings;
+    if (ParseExplicitPaddings(tf_op, format, &explicit_paddings) != RET_OK) {
+      MS_LOG(ERROR) << "parse explicit paddings attr failed";
+      return nullptr;
+    }
+    prim->set_pad_list(explicit_paddings);
+  }
 
   *output_size = 1;
   if (AddOpInput(tf_op, 0, inputs) != RET_OK || AddOpInput(tf_op, 1, inputs) != RET_OK) {
@@ -76,8 +81,10 @@ ops::PrimitiveC *TFConvParser::Parse(const tensorflow::NodeDef &tf_op,
   }
   if (tf_op.op() == "DepthwiseConv2dNative") {
     prim->AddAttr(ops::kIsDepthWise, MakeValue<bool>(true));
-    prim->set_group(prim->get_in_channel());
-    prim->set_out_channel(prim->get_in_channel());
+    if (prim->GetAttr(ops::kInChannel) != nullptr) {
+      prim->set_group(prim->get_in_channel());
+      prim->set_out_channel(prim->get_in_channel());
+    }
   }
 
   return prim.release();

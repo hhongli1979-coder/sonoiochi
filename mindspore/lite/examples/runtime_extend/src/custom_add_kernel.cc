@@ -33,6 +33,8 @@ class CustomAddKernel : public Kernel {
   CustomAddKernel(const std::vector<MSTensor> &inputs, const std::vector<MSTensor> &outputs,
                   const schema::Primitive *primitive, const mindspore::Context *ctx)
       : Kernel(inputs, outputs, primitive, ctx) {}
+  ~CustomAddKernel() = default;
+
   // Prepare will be called during graph compilation
   int Prepare() override { return lite::RET_OK; }
 
@@ -60,13 +62,13 @@ class CustomAddKernel : public Kernel {
   // if output shape exists value -1, need to be inferred before applying memory for output tensor.
   int PreProcess() {
     if (common::CheckOutputs(outputs_) != lite::RET_OK) {
-      auto ret = lite::registry::RegisterKernelInterface::GetKernelInterface({}, primitive_)
-                   ->Infer(&inputs_, &outputs_, primitive_);
-      if (ret != lite::RET_OK) {
+      auto status =
+        registry::RegisterKernelInterface::GetKernelInterface({}, primitive_)->Infer(&inputs_, &outputs_, primitive_);
+      if (status != kSuccess) {
         std::cerr << "infer failed." << std::endl;
         return lite::RET_ERROR;
       }
-      ret = ReSize();
+      auto ret = ReSize();
       if (ret != lite::RET_OK) {
         std::cerr << "resize failed." << std::endl;
         return ret;

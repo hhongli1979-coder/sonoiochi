@@ -55,7 +55,7 @@ void MatmulFp32BaseCPUKernel::ResizeParameter() {
     // vector matmul col is aligned to C8NUM in avx
     col_tile_ = C8NUM;
 #elif defined(ENABLE_ARM64)
-    col_tile_ = 1;
+    col_tile_ = C8NUM;
 #endif
     row_tile_ = 1;
   }
@@ -64,7 +64,8 @@ void MatmulFp32BaseCPUKernel::ResizeParameter() {
   // avx is aligned to col_tile_
   params_->col_align_ = UP_ROUND(params_->col_, col_tile_);
 #elif defined(ENABLE_ARM64)
-  params_->col_align_ = vec_matmul_ ? params_->col_ : UP_ROUND(params_->col_, col_tile_);
+  // no matter vec_matmul_ or not, use col_tile_ to get col_align_
+  params_->col_align_ = UP_ROUND(params_->col_, col_tile_);
 #else
   params_->col_align_ = vec_matmul_ ? params_->col_ : UP_ROUND(params_->col_, col_tile_);
 #endif
@@ -78,8 +79,8 @@ int MatmulFp32BaseCPUKernel::InitBufferA() {
   if (op_parameter_->is_train_session_) {
     a_pack_ptr_ = reinterpret_cast<float *>(workspace());
   } else {
-    a_pack_ptr_ =
-      reinterpret_cast<float *>(ms_context_->allocator->Malloc(matrix_a_pack_size_ * static_cast<int>(sizeof(float))));
+    a_pack_ptr_ = reinterpret_cast<float *>(
+      ms_context_->allocator->Malloc(static_cast<size_t>(matrix_a_pack_size_) * sizeof(float)));
   }
   if (a_pack_ptr_ == nullptr) {
     MS_LOG(ERROR) << "malloc a_pack_ptr_ failed";
@@ -95,8 +96,8 @@ int MatmulFp32BaseCPUKernel::InitBufferB() {
   if (op_parameter_->is_train_session_) {
     b_pack_ptr_ = reinterpret_cast<float *>(workspace()) + matrix_a_pack_size_;
   } else {
-    b_pack_ptr_ =
-      reinterpret_cast<float *>(ms_context_->allocator->Malloc(matrix_b_pack_size_ * static_cast<int>(sizeof(float))));
+    b_pack_ptr_ = reinterpret_cast<float *>(
+      ms_context_->allocator->Malloc(static_cast<size_t>(matrix_b_pack_size_) * sizeof(float)));
   }
   if (b_pack_ptr_ == nullptr) {
     MS_LOG(ERROR) << "malloc b_pack_ptr_ failed";
@@ -128,7 +129,7 @@ int MatmulFp32BaseCPUKernel::CalBroadCastBiasDataElements() {
 int MatmulFp32BaseCPUKernel::InitBiasData() {
   if (in_tensors_.size() == 3) {
     auto bias_tensor = in_tensors_[2];
-    int max_bias_data = UP_ROUND(bias_tensor->ElementsNum(), col_tile_);
+    size_t max_bias_data = UP_ROUND(bias_tensor->ElementsNum(), col_tile_);
     // malloc addr need to aligned to 32 bytes
     bias_ptr_ = reinterpret_cast<float *>(malloc(max_bias_data * static_cast<int>(sizeof(float))));
     if (bias_ptr_ == nullptr) {
@@ -140,7 +141,7 @@ int MatmulFp32BaseCPUKernel::InitBiasData() {
       max_bias_data = CalBroadCastBiasDataElements();
       float broadcast_data = (reinterpret_cast<float *>(bias_tensor->data_c()))[0];
       // broadcast bias data
-      for (int i = 0; i < max_bias_data; ++i) {
+      for (size_t i = 0; i < max_bias_data; ++i) {
         bias_ptr_[i] = broadcast_data;
       }
     } else {
@@ -178,7 +179,7 @@ int MatmulFp32BaseCPUKernel::InitMatrixB(const float *src_ptr) {
 #ifdef ENABLE_AVX
         RowMajor2Col32Major(src_data, dst, params_->deep_, params_->col_);
 #elif defined(ENABLE_ARM64)
-        memcpy(dst, src_data, params_->col_ * params_->deep_ * static_cast<int>(sizeof(float)));
+        RowMajor2Col8Major(src_data, dst, params_->col_, params_->deep_);
 #else
         memcpy(dst, src_data, params_->col_ * params_->deep_ * static_cast<int>(sizeof(float)));
 #endif
@@ -186,7 +187,7 @@ int MatmulFp32BaseCPUKernel::InitMatrixB(const float *src_ptr) {
 #ifdef ENABLE_AVX
         RowMajor2Row32Major(src_data, dst, params_->col_, params_->deep_);
 #elif defined(ENABLE_ARM64)
-        RowMajor2ColMajor(src_data, dst, params_->deep_, params_->col_);
+        RowMajor2Row8Major(src_data, dst, params_->deep_, params_->col_);
 #else
         RowMajor2ColMajor(src_data, dst, params_->deep_, params_->col_);
 #endif
@@ -260,7 +261,8 @@ int MatmulFp32BaseCPUKernel::FloatRun(int task_id) const {
 #ifdef ENABLE_AVX
     MatVecMulAvxFp32(batch_a_ptr_, b, c, bias, params_->act_type_, params_->deep_, cur_oc, params_->col_align_);
 #elif defined(ENABLE_ARM64)
-    MatVecMulFp32(batch_a_ptr_, b, c, bias, params_->act_type_, params_->deep_, cur_oc);
+    int rest_align_col = MSMIN(params_->col_align_ - current_start_oc, thread_stride_ * col_tile_);
+    MatVecMulFp32Neon64(batch_a_ptr_, b, c, bias, params_->act_type_, params_->deep_, cur_oc, rest_align_col);
 #else
     MatVecMulFp32(batch_a_ptr_, b, c, bias, params_->act_type_, params_->deep_, cur_oc);
 #endif
@@ -404,6 +406,7 @@ int MatmulFp32BaseCPUKernel::InitTmpOutBuffer() {
 int MatmulFp32BaseCPUKernel::Run() {
   if (!params_->a_const_) {
     auto a_ptr = reinterpret_cast<float *>(in_tensors_.at(0)->data_c());
+    CHECK_NULL_RETURN(a_ptr);
     if (RET_OK != InitBufferA()) {
       return RET_ERROR;
     }
@@ -415,6 +418,7 @@ int MatmulFp32BaseCPUKernel::Run() {
   }
   if (!params_->b_const_) {
     auto b_ptr = reinterpret_cast<float *>(in_tensors_.at(1)->data_c());
+    CHECK_NULL_RETURN(b_ptr);
     if (RET_OK != InitBufferB()) {
       FreeResizeBufA();
       return RET_ERROR;

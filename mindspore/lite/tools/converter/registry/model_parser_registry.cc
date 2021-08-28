@@ -19,21 +19,20 @@
 #include "src/common/log_adapter.h"
 
 namespace mindspore {
-namespace lite {
 namespace registry {
 namespace {
 std::map<FmkType, ModelParserCreator> model_parser_room;
 }  // namespace
 
 ModelParserRegistry::ModelParserRegistry(FmkType fmk, ModelParserCreator creator) {
-  if (fmk < converter::FmkType_TF || fmk > converter::FmkType_TFLITE) {
+  if (fmk < converter::kFmkTypeTf || fmk > converter::kFmkTypeTflite) {
     MS_LOG(ERROR) << "ILLEGAL FMK: fmk must be in FmkType.";
     return;
   }
   model_parser_room[fmk] = creator;
 }
 
-ModelParser *ModelParserRegistry::GetModelParser(FmkType fmk) {
+converter::ModelParser *ModelParserRegistry::GetModelParser(FmkType fmk) {
   auto it = model_parser_room.find(fmk);
   if (it != model_parser_room.end()) {
     auto creator = it->second;
@@ -42,5 +41,4 @@ ModelParser *ModelParserRegistry::GetModelParser(FmkType fmk) {
   return nullptr;
 }
 }  // namespace registry
-}  // namespace lite
 }  // namespace mindspore

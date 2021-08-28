@@ -20,6 +20,7 @@
 #include <memory>
 #include <algorithm>
 #include <utility>
+#include "include/registry/node_parser_registry.h"
 #include "ops/primitive_c.h"
 #include "ir/func_graph.h"
 #include "src/common/file_utils.h"
@@ -32,7 +33,7 @@
 #include "tools/converter/parser/parser_utils.h"
 #include "tools/converter/parser/unify_format.h"
 
-using mindspore::lite::converter::FmkType_TFLITE;
+using mindspore::converter::kFmkTypeTflite;
 namespace mindspore::lite {
 namespace {
 constexpr size_t kConvWeightIndex = 2;
@@ -54,7 +55,6 @@ std::unique_ptr<tflite::ModelT> TfliteModelParser::ReadTfliteModel(const std::st
 
 FuncGraphPtr TfliteModelParser::Parse(const converter::ConverterParameters &flag) {
   auto model_file = flag.model_file;
-  quant_type_ = flag.quant_type;
   // load graph
   tflite_model_ = ReadTfliteModel(model_file);
   if (tflite_model_ == nullptr) {
@@ -69,7 +69,7 @@ FuncGraphPtr TfliteModelParser::Parse(const converter::ConverterParameters &flag
     return nullptr;
   }
   res_graph_ = std::make_shared<FuncGraph>();
-  res_graph_->set_attr("fmk", MakeValue(static_cast<int>(converter::FmkType_TFLITE)));
+  res_graph_->set_attr("fmk", MakeValue(static_cast<int>(converter::kFmkTypeTflite)));
 
   auto status = ConvertGraphInputs();
   if (status != RET_OK) {
@@ -105,7 +105,7 @@ FuncGraphPtr TfliteModelParser::Parse(const converter::ConverterParameters &flag
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
     return nullptr;
   }
-  auto unify_format = std::make_shared<UnifyFormatToNHWC>(lite::converter::FmkType_TFLITE, false, quant_type_);
+  auto unify_format = std::make_shared<UnifyFormatToNHWC>(kFmkTypeTflite, false);
   if (!unify_format->Run(res_graph_)) {
     MS_LOG(ERROR) << "Run insert transpose failed.";
     return nullptr;
@@ -134,32 +134,38 @@ STATUS TfliteModelParser::ConvertOps() {
   int op_idx = 0;
   for (auto &op : tflite_subgraph->operators) {
     auto tflite_op_type = (tflite_model_->operator_codes[op->opcode_index])->builtin_code;
-    auto op_type = GetMSOpType(tflite_op_type);
-    auto op_name = op_type + "-" + std::to_string(op_idx);
+    std::string op_type = tflite::EnumNameBuiltinOperator(tflite_op_type);
+    std::string op_name = op_type + "-" + std::to_string(op_idx);
     op_idx++;
     // parse primitive
     MS_LOG(INFO) << "parse node :" << op_name;
-    auto node_parser = TfliteNodeParserRegistry::GetInstance()->GetNodeParser(tflite_op_type);
-    if (node_parser == nullptr) {
-      NotSupportOp::GetInstance()->InsertOp(op_type);
-      status = (status == RET_OK ? RET_NOT_FIND_OP : status);
-      MS_LOG(ERROR) << "Can not find " << op_type << " op parser.";
-      continue;
-    }
-    if (status != RET_OK) {
-      continue;
+    ops::PrimitiveC *primitive_c;
+    auto node_parser = registry::NodeParserRegistry::GetNodeParser(kFmkTypeTflite, op_type);
+    if (node_parser != nullptr) {
+      primitive_c = node_parser->Parse(op, tflite_model_);
+    } else {
+      auto node_parser_builtin = TfliteNodeParserRegistry::GetInstance()->GetNodeParser(tflite_op_type);
+      if (node_parser_builtin == nullptr) {
+        NotSupportOp::GetInstance()->InsertOp(op_type);
+        status = (status == RET_OK ? RET_NOT_FIND_OP : status);
+        MS_LOG(ERROR) << "Can not find " << op_type << " op parser.";
+        continue;
+      }
+      if (status != RET_OK) {
+        continue;
+      }
+      primitive_c = node_parser_builtin->Parse(op, tflite_model_);
     }
 
     std::vector<AnfNodePtr> op_inputs;
-    auto primitiveC = node_parser->Parse(op, tflite_model_);
-    if (primitiveC != nullptr) {
-      op_inputs = {NewValueNode(std::shared_ptr<ops::PrimitiveC>(primitiveC))};
+    if (primitive_c != nullptr) {
+      op_inputs = {NewValueNode(std::shared_ptr<ops::PrimitiveC>(primitive_c))};
     } else {
       MS_LOG(ERROR) << "parse failed for node: " << op_name;
       return RET_ERROR;
     }
 
-    status = ConvertOpQuantParams(op.get(), primitiveC);
+    status = ConvertOpQuantParams(op.get(), primitive_c);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "convert " << op_name << " quant param failed.";
       continue;
@@ -177,10 +183,10 @@ STATUS TfliteModelParser::ConvertOps() {
       }
       const auto &input_tensor = tflite_subgraph->tensors[input_idx];
       auto type_id = GetTfliteDataType(input_tensor.get()->type);
-      if (i == 0 && type_id != kNumberTypeUInt8) {
-        is_uint8_weight_quant = true;
-      }
       if (nodes_.find(input_idx) != nodes_.end()) {
+        if (utils::isa<CNodePtr>(nodes_[input_idx]) && type_id != kNumberTypeUInt8) {
+          is_uint8_weight_quant = true;
+        }
         op_inputs.emplace_back(nodes_.at(input_idx));
         continue;
       }
@@ -336,7 +342,8 @@ STATUS TfliteModelParser::ConvertGraphInputs() {
       return RET_ERROR;
     }
     parameter->set_abstract(abstract_tensor);
-    parameter->set_name("graph_input-" + std::to_string(tflite_graph_input));
+    parameter->set_name(tensor->name);
+    ConverterContext::GetInstance()->AddGraphInputTensorNames(tensor->name);
     nodes_.insert(std::pair(tflite_graph_input, parameter));
   }
   return RET_OK;
@@ -546,5 +553,5 @@ int TfliteModelParser::Tflite2AnfAdjust(const std::set<FuncGraphPtr> &all_func_g
   return RET_OK;
 }
 
-REG_MODEL_PARSER(FmkType_TFLITE, LiteModelParserCreator<TfliteModelParser>)
+REG_MODEL_PARSER(kFmkTypeTflite, converter::LiteModelParserCreator<TfliteModelParser>)
 }  // namespace mindspore::lite

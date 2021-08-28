@@ -593,14 +593,16 @@ SchemaObj::SchemaObj(const std::vector<char> &schema_file) : data_(std::make_sha
 
 // SchemaObj Init function
 Status SchemaObj::Init() {
-  if (!data_->schema_file_.empty()) {
-    Path schema_file(data_->schema_file_);
+  if (data_ != nullptr && !data_->schema_file_.empty()) {
+    std::string real_path;
+    RETURN_IF_NOT_OK(Path::RealPath(data_->schema_file_, real_path));
+    Path schema_file(real_path);
     CHECK_FAIL_RETURN_UNEXPECTED(schema_file.Exists(),
                                  "The file " + data_->schema_file_ + " does not exist or permission denied!");
 
     nlohmann::json js;
     try {
-      std::ifstream in(data_->schema_file_);
+      std::ifstream in(real_path);
       in >> js;
       CHECK_FAIL_RETURN_UNEXPECTED(js.find("columns") != js.end(),
                                    "\"columns\" node is required in the schema json file.");
@@ -656,7 +658,7 @@ Status SchemaObj::add_column_char(const std::vector<char> &name, const std::vect
   return Status::OK();
 }
 
-const std::vector<char> SchemaObj::to_json_char() {
+Status SchemaObj::schema_to_json(nlohmann::json *out_json) {
   nlohmann::json json_file;
   json_file["columns"] = data_->columns_;
   std::string str_dataset_type_(data_->dataset_type_);
@@ -667,7 +669,13 @@ const std::vector<char> SchemaObj::to_json_char() {
   if (data_->num_rows_ > 0) {
     json_file["numRows"] = data_->num_rows_;
   }
+  *out_json = json_file;
+  return Status::OK();
+}
 
+const std::vector<char> SchemaObj::to_json_char() {
+  nlohmann::json json_file;
+  this->schema_to_json(&json_file);
   return StringToChar(json_file.dump(2));
 }
 

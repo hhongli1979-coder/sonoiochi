@@ -32,6 +32,7 @@
 #include "utils/utils.h"
 #include "frontend/parallel/context.h"
 #include "debug/env_config_parser.h"
+#include "pipeline/pynative/pynative_profiling.h"
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/ps_cache/ps_cache_manager.h"
 #endif
@@ -65,7 +66,6 @@ std::vector<AnfNodePtr> GetGraphInputs(const session::KernelGraph *graph) {
 }
 }  // namespace
 constexpr size_t kMinInputSize = 2;
-
 KernelRuntime::~KernelRuntime() {}
 
 bool KernelRuntime::Load(session::KernelGraph *graph, bool is_task_sink) { return true; }
@@ -92,15 +92,67 @@ void KernelRuntime::AssignMemory(session::KernelGraph *graph) {
   UpdateRefNodeOutputMem(graph);
 }
 
-void KernelRuntime::RunOpAssignMemory(const std::vector<tensor::TensorPtr> &input_tensors,
-                                      session::KernelGraph *graph) {
+void KernelRuntime::RunOpMallocPre(const session::KernelGraph &graph,
+                                   const std::vector<tensor::TensorPtr> &input_tensors) {
+  const auto &nodes = graph.execution_order();
+  // Malloc for Node output
+  for (const auto &node : nodes) {
+    auto output_num = AnfAlgo::GetOutputTensorNum(node);
+    for (size_t i = 0; i < output_num; ++i) {
+      std::string output_format = AnfAlgo::GetOutputFormat(node, i);
+      auto output_type = AnfAlgo::GetOutputDeviceDataType(node, i);
+      auto tensor_size = AnfAlgo::GetOutputTensorMemSize(node, i);
+      // Create DeviceAddress without ptr.
+      // Get real device ptr after KernelBuild finish.
+      auto device_address = CreateDeviceAddress(nullptr, tensor_size, output_format, output_type);
+      device_address->set_host_shape(trans::GetRuntimePaddingShape(node, i));
+      AnfAlgo::SetOutputAddr(device_address, i, node.get());
+    }
+  }
+
+  // Malloc for graph input
+  if (input_tensors.size() != graph.inputs().size()) {
+    MS_LOG(EXCEPTION) << "Input tensors size " << input_tensors.size()
+                      << " should be equal to graph input parameter size " << graph.inputs().size();
+  }
+  for (size_t input_index = 0; input_index < graph.inputs().size(); ++input_index) {
+    auto item = graph.inputs()[input_index];
+    MS_EXCEPTION_IF_NULL(item);
+    if (!item->isa<Parameter>()) {
+      continue;
+    }
+    auto output_size = AnfAlgo::GetOutputTensorNum(item);
+    for (size_t index = 0; index < output_size; index++) {
+      auto current_tensor = input_tensors[input_index];
+      MS_EXCEPTION_IF_NULL(current_tensor);
+      auto output_address = std::dynamic_pointer_cast<device::DeviceAddress>(current_tensor->device_address());
+      if (output_address != nullptr && output_address->DeviceType() == GetTargetDeviceAddressType()) {
+        AnfAlgo::SetOutputAddr(output_address, index, item.get());
+        continue;
+      }
+      TypeId output_type_id = AnfAlgo::GetOutputDeviceDataType(item, index);
+      if (output_type_id == kTypeUnknown) {
+        output_type_id = AnfAlgo::GetOutputInferDataType(item, index);
+      }
+      auto tensor_size = AnfAlgo::GetOutputTensorMemSize(item, index);
+      auto device_address =
+        CreateDeviceAddress(nullptr, tensor_size, AnfAlgo::GetOutputFormat(item, index), output_type_id, {item, index});
+      AnfAlgo::SetOutputAddr(device_address, index, item.get());
+      current_tensor->set_device_address(device_address);
+      current_tensor->set_sync_status(kNeedSyncHostToDevice);
+    }
+  }
+}
+
+void KernelRuntime::RunOpAssignMemory(const std::vector<tensor::TensorPtr> &input_tensors, session::KernelGraph *graph,
+                                      const std::map<tensor::TensorPtr, session::KernelWithIndex> &tensor_to_node) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(mem_manager_);
   mem_manager_->ResetDynamicMemory();
   RunOpAssignInputMemory(input_tensors, graph);
   AssignStaticMemoryValueNode(graph);
   for (const auto &cnode : graph->execution_order()) {
-    RunOpAssignOutputMemory(cnode);
+    RunOpAssignOutputMemory(cnode, tensor_to_node);
     RunOpAssignWorkSpaceMemory(cnode);
   }
   UpdateRefNodeOutputMem(graph);
@@ -180,6 +232,10 @@ void KernelRuntime::RunOpAssignInputMemory(const std::vector<tensor::TensorPtr> 
       MS_EXCEPTION_IF_NULL(current_tensor);
       auto output_address = std::dynamic_pointer_cast<device::DeviceAddress>(current_tensor->device_address());
       if (output_address != nullptr && output_address->DeviceType() == GetTargetDeviceAddressType()) {
+        if (output_address->ptr_ == nullptr) {
+          mem_manager_->MallocMemFromMemPool(output_address, output_address->size());
+        }
+
         AnfAlgo::SetOutputAddr(output_address, index, item.get());
         continue;
       }
@@ -201,7 +257,8 @@ void KernelRuntime::RunOpAssignInputMemory(const std::vector<tensor::TensorPtr> 
   }
 }
 
-void KernelRuntime::RunOpAssignOutputMemory(const AnfNodePtr &kernel) {
+void KernelRuntime::RunOpAssignOutputMemory(
+  const AnfNodePtr &kernel, const std::map<tensor::TensorPtr, session::KernelWithIndex> &tensor_to_node) {
   MS_EXCEPTION_IF_NULL(kernel);
   MS_EXCEPTION_IF_NULL(mem_manager_);
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
@@ -211,8 +268,22 @@ void KernelRuntime::RunOpAssignOutputMemory(const AnfNodePtr &kernel) {
     return;
   }
 
+  // Use device_address Allocated in RunOpMallocPre.
+  for (auto &iter : tensor_to_node) {
+    auto device_address = iter.first->device_address();
+    AnfAlgo::SetOutputAddr(std::dynamic_pointer_cast<device::DeviceAddress>(device_address), iter.second.second,
+                           iter.second.first.get());
+  }
+
   for (size_t i = 0; i < output_sizes.size(); ++i) {
-    if (AnfAlgo::OutputAddrExist(kernel, i)) {
+    if (AnfAlgo::OutputAddrExist(kernel, i, false)) {
+      auto address = AnfAlgo::GetMutableOutputAddr(kernel, i, false);
+      MS_EXCEPTION_IF_NULL(address);
+      if (address->ptr() == nullptr) {
+        MS_EXCEPTION_IF_NULL(mem_manager_);
+        mem_manager_->MallocMemFromMemPool(address, address->size());
+      }
+
       continue;
     }
     if (AnfAlgo::GetCNodeName(kernel) == kApplyMomentumOpName) {
@@ -415,15 +486,12 @@ void KernelRuntime::UpdateRefNodeOutputMem(const session::KernelGraph *graph) {
   auto &kernels = graph->execution_order();
   for (auto &kernel : kernels) {
     MS_EXCEPTION_IF_NULL(kernel);
-    auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
-    MS_EXCEPTION_IF_NULL(kernel_mod);
-
-    auto output_sizes = kernel_mod->GetOutputSizeList();
-    if (output_sizes.empty()) {
+    auto output_num = AnfAlgo::GetOutputTensorNum(kernel);
+    if (output_num == 0) {
       MS_LOG(DEBUG) << "This kernel has no output size.";
       continue;
     }
-    for (size_t i = 0; i < output_sizes.size(); ++i) {
+    for (size_t i = 0; i < output_num; ++i) {
       session::AnfWithOutIndex out_pair(kernel, i);
       if (graph->IsInRefOutputMap(out_pair)) {
         auto origin_pair = graph->GetRefCorrespondOutput(out_pair);
@@ -526,7 +594,7 @@ void KernelRuntime::AssignCommunicationNodeOutputMem(MemType type, const AnfNode
       return;
     }
     if (context_ptr->get_param<bool>(MS_CTX_ENABLE_HCCL)) {
-      mem_size = mem_manager_->GetCommonAlignSize(mem_size);
+      mem_size = MemoryManager::GetCommonAlignSize(mem_size);
     }
     total_size += mem_size;
     align_size_list.emplace_back(mem_size);
@@ -581,7 +649,7 @@ DeviceAddressPtr KernelRuntime::PreAssignCNodeMemory(const AnfNodePtr &anf_node,
   MS_EXCEPTION_IF_NULL(kernel_mod);
   auto output_sizes = kernel_mod->GetOutputSizeList();
   if (output_sizes.size() <= index) {
-    MS_LOG(EXCEPTION) << "Previous node output size < node index";
+    MS_LOG(EXCEPTION) << "Previous node output size " << output_sizes.size() << " <= node index " << index;
   }
   std::string output_format = AnfAlgo::GetOutputFormat(anf_node, index);
   auto output_type = AnfAlgo::GetOutputDeviceDataType(anf_node, index);
@@ -613,7 +681,7 @@ void KernelRuntime::AssignCommunicationNodeInputMem(MemType type, const AnfNodeP
       MS_LOG(EXCEPTION) << "Communication node inputs only support CNode";
     }
     MS_EXCEPTION_IF_NULL(address);
-    auto mem_size = mem_manager_->GetCommonAlignSize(address->size());
+    auto mem_size = MemoryManager::GetCommonAlignSize(address->size());
     total_size += mem_size;
     addr_size.emplace_back(address, mem_size);
   }
@@ -759,6 +827,22 @@ void KernelRuntime::AssignStaticMemoryValueNode(session::KernelGraph *graph) {
     MS_EXCEPTION_IF_NULL(value_node);
     if (NodeOutputDeviceAddressExist(value_node, 0)) {
       MS_LOG(DEBUG) << "value_node[" << value_node->DebugString() << "] address already exist";
+
+      // TODO(jojo): PyNaitve Infer ?
+      auto device_address = AnfAlgo::GetMutableOutputAddr(value_node, 0);
+      if (device_address->ptr_ == nullptr) {
+        if (ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER)) {
+          if (!mem_manager_->MallocMemFromMemPool(device_address, device_address->size_)) {
+            MS_LOG(EXCEPTION) << "MallocMemFromMemPool failed";
+          }
+
+        } else {
+          if (mem_manager_->MallocMem(kStaticMem, device_address->size_, device_address, graph->graph_id())) {
+            MS_LOG(EXCEPTION) << "MallocMem kStaticMem failed";
+          }
+        }
+      }
+
       continue;
     }
     auto &node_value = value_node->value();
@@ -957,13 +1041,79 @@ void KernelRuntime::GenAddrCleanLaunchArgs(const CNodePtr &cnode, AddressPtrList
 }
 
 void KernelRuntime::LaunchKernelEvent(const std::vector<std::vector<std::function<void()>>> &kernel_events,
-                                      size_t index) {
+                                      size_t index) const {
   if (index >= kernel_events.size()) {
     return;
   }
   for (auto &event : kernel_events[index]) {
     event();
   }
+}
+
+bool KernelRuntime::LaunchKernelWithPynativeProfiling(kernel::KernelMod *kernel_mod, const std::string &op_name,
+                                                      const std::vector<AddressPtr> &inputs,
+                                                      const std::vector<AddressPtr> &workspace,
+                                                      const std::vector<AddressPtr> &outputs, void *stream) {
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  MS_EXCEPTION_IF_NULL(stream);
+  float cost_time = 0;
+  auto start = CreateDeviceTimeEvent();
+  auto end = CreateDeviceTimeEvent();
+  MS_EXCEPTION_IF_NULL(start);
+  MS_EXCEPTION_IF_NULL(end);
+  start->set_record_stream(stream);
+  end->set_record_stream(stream);
+  start->RecordEvent();
+  bool ret = kernel_mod->Launch(inputs, workspace, outputs, stream);
+  end->RecordEvent();
+  start->SyncEvent();
+  end->SyncEvent();
+  start->ElapsedTime(&cost_time, end.get());
+  auto launch_end_time = GetTime();
+  double launch_start_time = launch_end_time - cost_time / kBasicTimeTransferUnit;
+  auto op_launch_start_time_end_time = std::make_pair(launch_start_time, launch_end_time);
+  PynativeProfiler::SetOpNameAndLaunchTime(std::make_pair(op_name, op_launch_start_time_end_time));
+  if (!ret) {
+    MS_LOG(EXCEPTION) << "Launch kernel failed, kernel name is : " << op_name;
+  }
+  return ret;
+}
+
+void KernelRuntime::DebugStreamSync(const CNodePtr &kernel) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto enable_sync_run = ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
+  if (enable_sync_run) {
+    if (!SyncStream()) {
+      MS_LOG(EXCEPTION) << "Op " << kernel->fullname_with_scope() << " run failed!";
+    }
+  }
+}
+
+bool KernelRuntime::LaunchKernel(const AnfNodePtr &kernel) {
+  auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  AddressPtrList kernel_inputs;
+  AddressPtrList kernel_workspaces;
+  AddressPtrList kernel_outputs;
+  GenLaunchArgs(*kernel_mod, kernel, &kernel_inputs, &kernel_workspaces, &kernel_outputs);
+  bool ret;
+  if (AnfAlgo::IsCommunicationOp(kernel)) {
+    if (pynative_mode_profiling_flag_) {
+      ret = LaunchKernelWithPynativeProfiling(kernel_mod, kernel->fullname_with_scope(), kernel_inputs,
+                                              kernel_workspaces, kernel_outputs, communication_stream_);
+    } else {
+      ret = kernel_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, communication_stream_);
+    }
+  } else {
+    if (pynative_mode_profiling_flag_) {
+      ret = LaunchKernelWithPynativeProfiling(kernel_mod, kernel->fullname_with_scope(), kernel_inputs,
+                                              kernel_workspaces, kernel_outputs, stream_);
+    } else {
+      ret = kernel_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, stream_);
+    }
+  }
+  return ret;
 }
 
 bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph) {
@@ -1000,8 +1150,6 @@ bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph) {
     } else {
       auto &kernel = kernels[i];
       MS_EXCEPTION_IF_NULL(kernel);
-      auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
-      MS_EXCEPTION_IF_NULL(kernel_mod);
 
       // Skip transpose kernel with "nop_op" attr which is not hidden or removed in PyNative infer scenario. Transpose
       // kernel, which is not supposed to be executed, is generated in TransDataSplit to support specific Transdata.
@@ -1014,28 +1162,20 @@ bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph) {
         }
         continue;
       }
-      AddressPtrList kernel_inputs;
-      AddressPtrList kernel_workspaces;
-      AddressPtrList kernel_outputs;
-      GenLaunchArgs(*kernel_mod, kernel, &kernel_inputs, &kernel_workspaces, &kernel_outputs);
-      bool ret;
-      if (AnfAlgo::IsCommunicationOp(kernel)) {
-        ret = kernel_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, communication_stream_);
-      } else {
-        ret = kernel_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, stream_);
-      }
+      auto ret = LaunchKernel(kernel);
       if (!ret) {
         MS_LOG(ERROR) << "Launch kernel failed.";
         return false;
       }
       KernelLaunchProfiling(kernel->fullname_with_scope());
+      DebugStreamSync(kernel);
     }
     LaunchKernelEvent(kernel_post_run_events, i);
   }
   return true;
 }
 
-bool KernelRuntime::LaunchKernel(const session::KernelGraph *graph) {
+bool KernelRuntime::LaunchKernels(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   if (!LaunchKernelMod(*graph)) {
     MS_LOG(ERROR) << "LaunchKernelMod failed!";

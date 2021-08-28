@@ -26,23 +26,29 @@
 #include "utils/utils.h"
 
 namespace mindspore {
-std::string Common::CommonFuncForConfigPath(const std::string &default_path, const std::string &env_path) {
-  std::string res_path = default_path;
+bool Common::CommonFuncForConfigPath(const std::string &default_path, const std::string &env_path, std::string *value) {
+  MS_EXCEPTION_IF_NULL(value);
+  value->clear();
   if (!env_path.empty()) {
     char real_path[PATH_MAX] = {0};
 #if defined(SYSTEM_ENV_WINDOWS)
     if (_fullpath(real_path, common::SafeCStr(env_path), PATH_MAX) == nullptr) {
-      MS_LOG(EXCEPTION) << "The dir " << env_path << " does not exist.";
+      MS_LOG(ERROR) << "The dir " << env_path << " does not exist.";
+      return false;
     }
-    return real_path;
+    *value = real_path;
+    return true;
 #else
     if (realpath(env_path.c_str(), real_path)) {
-      return real_path;
+      *value = real_path;
+      return true;
     }
-    MS_LOG(EXCEPTION) << "Invalid env path, path : " << env_path;
+    MS_LOG(ERROR) << "Invalid env path, path : " << env_path;
+    return false;
 #endif
   }
-  return res_path;
+  *value = default_path;
+  return true;
 }
 
 std::optional<std::string> Common::GetRealPath(const std::string &input_path) {
@@ -322,7 +328,19 @@ struct GlogLogDirRegister {
     if (logtostderr != nullptr && log_dir != nullptr) {
       std::string logtostderr_str = std::string(logtostderr);
       std::string log_dir_str = std::string(log_dir);
-
+      const char *rank_id = std::getenv("RANK_ID");
+      const char *gpu_rank_id = std::getenv("OMPI_COMM_WORLD_RANK");
+      std::string rank = "0";
+      bool both_exist = false;
+      if (rank_id != nullptr && gpu_rank_id == nullptr) {
+        rank = std::string(rank_id);
+      } else if (rank_id == nullptr && gpu_rank_id != nullptr) {
+        rank = std::string(gpu_rank_id);
+      } else if (rank_id != nullptr && gpu_rank_id != nullptr) {
+        rank = std::string(rank_id);
+        both_exist = true;
+      }
+      log_dir_str += "/rank_" + rank + "/logs";
       auto real_log_dir_str = Common::GetRealPath(log_dir_str);
       // While 'GLOG_logtostderr' = 0, logs output to files. 'GLOG_log_dir' must be specified as the path of log files.
       // Here can not throw exception and use python to catch, because the PYBIND11_MODULE is not yet been initialed.
@@ -337,6 +355,10 @@ struct GlogLogDirRegister {
       } else if (logtostderr_str == "0") {
         MS_LOG(ERROR) << "The path of log files, which set by 'GLOG_log_dir', is invalid.";
         exit(EXIT_FAILURE);
+      }
+      if (both_exist) {
+        MS_LOG(WARNING) << "Environment variables RANK_ID and OMPI_COMM_WORLD_RANK both exist, we will use RANK_ID to "
+                           "get rank id by default.";
       }
     }
   }

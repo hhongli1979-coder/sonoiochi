@@ -23,6 +23,7 @@
 #include "base/float16.h"
 #include "ops/fusion/conv2d_fusion.h"
 #include "ops/transpose.h"
+#include "ops/gather.h"
 #include "tools/converter/ops/ops_def.h"
 #include "src/common/common.h"
 #include "tools/common/tensor_util.h"
@@ -495,13 +496,12 @@ int CheckLeastInputSize(const CNodePtr &node, const int size) {
   return lite::RET_OK;
 }
 
-ParameterPtr AddNewBiasNode(float *bias_data, const FuncGraphPtr &func_graph, int kernel_num,
-                            const tensor::TensorPtr &weight_tensor) {
+ParameterPtr AddNewBiasNode(float *bias_data, const FuncGraphPtr &func_graph, int kernel_num, TypeId type_id) {
   auto bias_parameter = func_graph->add_parameter();
   MS_ASSERT(bias_parameter != nullptr);
   std::vector<int64_t> shape_vector = {kernel_num};
-  auto tensor_info = lite::CreateTensorInfo(bias_data, kernel_num * sizeof(float) / sizeof(uint8_t), shape_vector,
-                                            weight_tensor->data_type());
+  auto tensor_info =
+    lite::CreateTensorInfo(bias_data, kernel_num * sizeof(float) / sizeof(uint8_t), shape_vector, type_id);
   if (tensor_info == nullptr) {
     MS_LOG(ERROR) << "create tensor info failed.";
     return nullptr;
@@ -612,6 +612,9 @@ bool IsParamOrValueNodeWithData(const BaseRef &n) {
     }
   }
   if (utils::isa<ParameterPtr>(n)) {
+    if (!utils::cast<ParameterPtr>(n)->has_default()) {
+      return false;
+    }
     auto param = utils::cast<ParameterPtr>(n)->default_param();
     auto tensor = std::dynamic_pointer_cast<tensor::Tensor>(param);
     if (tensor == nullptr || tensor->data_c() == nullptr) {
@@ -1506,6 +1509,37 @@ CNodePtr GenTransposeNode(const FuncGraphPtr &func_graph, const AnfNodePtr &inpu
   auto quant_params_holder = std::make_shared<lite::QuantParamHolder>(kInputSizeTwo, 1);
   auto trans_insert_prim = GetValueNode<PrimitivePtr>(cnode->input(0));
   trans_insert_prim->AddAttr("quant_params", quant_params_holder);
+  return cnode;
+}
+
+CNodePtr GenGatherNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node, const std::vector<int> &indices,
+                       const std::string &cnode_name) {
+  MS_ASSERT(func_graph != nullptr && input_node != nullptr);
+  auto indices_node = BuildIntVecParameterNode(func_graph, indices, cnode_name + "_indices");
+  if (indices_node == nullptr) {
+    MS_LOG(ERROR) << "make indices node failed.";
+    return nullptr;
+  }
+  auto axis_node = BuildIntVecParameterNode(func_graph, {0}, cnode_name + "_indices");
+  if (axis_node == nullptr) {
+    MS_LOG(ERROR) << "make indices node failed.";
+    return nullptr;
+  }
+  auto gather_prim = std::make_shared<ops::Gather>();
+  MS_ASSERT(gather_prim != nullptr);
+  auto cnode = func_graph->NewCNode(gather_prim, {input_node, indices_node, axis_node});
+  MS_ASSERT(cnode != nullptr);
+  auto manager = Manage(func_graph);
+  MS_ASSERT(manager != nullptr);
+  auto tr = manager->Transact();
+  tr.SetEdge(cnode, 1, input_node);
+  tr.SetEdge(cnode, kInputIndexTwo, indices_node);
+  tr.SetEdge(cnode, kInputIndexThree, axis_node);
+  tr.Commit();
+  cnode->set_fullname_with_scope(cnode_name);
+  auto quant_params_holder = std::make_shared<lite::QuantParamHolder>(kInputSizeThree, 1);
+  auto gather_insert_prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+  gather_insert_prim->AddAttr("quant_params", quant_params_holder);
   return cnode;
 }
 

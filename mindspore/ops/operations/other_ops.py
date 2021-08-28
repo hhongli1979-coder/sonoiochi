@@ -15,8 +15,8 @@
 
 """Other operators."""
 import functools
+import mindspore.common._monad as monad
 from mindspore import log as logger
-from mindspore.common import monad
 from mindspore.common._decorator import deprecated
 from .. import signature as sig
 from ..._checkparam import Validator as validator, Rel
@@ -273,6 +273,9 @@ class CheckValid(PrimitiveWithInfer):
 
     Checks whether the bounding box cross data and data border are valid.
 
+    .. warning::
+        specifying the valid boundary (heights x ratio, weights x ratio).
+
     Inputs:
         - **bboxes** (Tensor) - Bounding boxes tensor with shape (N, 4). Data type must be float16 or float32.
         - **img_metas** (Tensor) - Raw image size information with the format of (height, width, ratio).
@@ -339,6 +342,10 @@ class IOU(PrimitiveWithInfer):
         \text{IOU} = \frac{\text{Area of Overlap}}{\text{Area of Union}}
 
         \text{IOF} = \frac{\text{Area of Overlap}}{\text{Area of Ground Truth}}
+
+    .. warning::
+        In Ascend, only computation of float16 data is supported. To avoid overflow, the input length
+        and width are scaled by 0.2 internally.
 
     Args:
         mode (string): The mode is used to specify the calculation method,
@@ -852,17 +859,24 @@ class PyFunc(PrimitiveWithInfer):
     r"""
     Execute Python function.
 
+    `PyFunc` encapsulates Python functions as an operator which could be compiled into computation graph.
+    Unlike normal operators, it cannot be exported to MindIR as it is executed in current Python context.
+    As only the weights of the network is stored in the checkpoint, network include `PyFunc` could save
+    checkpoint and load to the network again, but will lose any Python function state.
+
     .. warning::
         This is an experimental prototype that is subject to change and/or deletion.
 
     Args:
         fn (function): Python function which inputs and outputs should be Python built-in scalar or numpy ndarray.
         in_types (list[:class:`mindspore.dtype`]): The type of the inputs.
-        in_shapes (list[tuple[int]]): The dimensionality of the inputs.
+        in_shapes (list[tuple[int]]): The dimensionality of the inputs. An empty list represents a scalar, otherwise it
+                                      represent a numpy array.
         out_types (list[:class:`mindspore.dtype`]): The type of the outputs.
-        out_shapes (list[tuple[int]]): The dimensionality of the outputs.
+        out_shapes (list[tuple[int]]): The dimensionality of the outputs. An empty list represents a scalar, otherwise
+                                       it represent a numpy array.
         stateful (bool): Whether the function is stateful or not.
-                         If True, the execution order are same with model definition.
+                         If True, the execution order is same with model definition.
 
     Inputs:
         - **input_x** (Union(tuple[Tensor], list[Tensor])) - The input tuple or list
@@ -872,7 +886,9 @@ class PyFunc(PrimitiveWithInfer):
         tuple[Tensor], execution results Python functions.
 
     Raises:
-        TypeError: If the Python function execution failed.
+        TypeError: The Python function execution failed.
+        TypeError: The attributes(in_types/in_shapes/out_types/out_shapes) are inconsistent with Python function
+                   specifications.
 
     Supported Platforms:
         ``CPU``

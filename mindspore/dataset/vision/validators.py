@@ -22,8 +22,8 @@ from mindspore._c_dataengine import TensorOp, TensorOperation
 from mindspore.dataset.core.validator_helpers import check_value, check_uint8, FLOAT_MIN_INTEGER, FLOAT_MAX_INTEGER, \
     check_pos_float32, check_float32, check_2tuple, check_range, check_positive, INT32_MAX, INT32_MIN, \
     parse_user_args, type_check, type_check_list, check_c_tensor_op, UINT8_MAX, check_value_normalize_std, \
-    check_value_cutoff, check_value_ratio, check_odd
-from .utils import Inter, Border, ImageBatchFormat, SliceMode
+    check_value_cutoff, check_value_ratio, check_odd, check_non_negative_float32
+from .utils import Inter, Border, ImageBatchFormat, ConvertMode, SliceMode
 
 
 def check_crop_size(size):
@@ -143,7 +143,7 @@ def check_degrees(degrees):
     """Check if the degrees is legal."""
     type_check(degrees, (int, float, list, tuple), "degrees")
     if isinstance(degrees, (int, float)):
-        check_pos_float32(degrees, "degrees")
+        check_non_negative_float32(degrees, "degrees")
     elif isinstance(degrees, (list, tuple)):
         if len(degrees) == 2:
             type_check_list(degrees, (int, float), "degrees")
@@ -961,6 +961,18 @@ def check_gaussian_blur(method):
             else:
                 raise TypeError("Sigma should be a single number or a list/tuple of length 2 for width and height.")
 
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+def check_convert_color(method):
+    """Wrapper method to check the parameters of convertcolor."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [convert_mode], _ = parse_user_args(method, *args, **kwargs)
+        if convert_mode is not None:
+            type_check(convert_mode, (ConvertMode,), "convert_mode")
         return method(self, *args, **kwargs)
 
     return new_method

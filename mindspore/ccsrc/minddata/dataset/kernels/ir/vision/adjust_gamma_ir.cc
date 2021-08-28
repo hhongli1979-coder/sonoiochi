@@ -13,8 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <algorithm>
-
 #include "minddata/dataset/kernels/ir/vision/adjust_gamma_ir.h"
 
 #ifndef ENABLE_ANDROID
@@ -49,6 +47,15 @@ Status AdjustGammaOperation::to_json(nlohmann::json *out_json) {
   args["gamma"] = gamma_;
   args["gain"] = gain_;
   *out_json = args;
+  return Status::OK();
+}
+
+Status AdjustGammaOperation::from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation) {
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("gamma") != op_params.end(), "Failed to find gamma");
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("gain") != op_params.end(), "Failed to find gain");
+  float gamma = op_params["gamma"];
+  float gain = op_params["gain"];
+  *operation = std::make_shared<vision::AdjustGammaOperation>(gamma, gain);
   return Status::OK();
 }
 #endif

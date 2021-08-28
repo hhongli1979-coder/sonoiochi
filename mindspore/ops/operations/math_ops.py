@@ -2146,6 +2146,10 @@ class Log(PrimitiveWithInfer):
     .. math::
         y_i = log_e(x_i)
 
+    .. warning::
+        If the input value of operator Log is within the range (0, 0.01] or [0.95, 1.05], the output accuracy
+        is subject to change.
+
     Inputs:
         - **x** (Tensor) - The input tensor. The value must be greater than 0.
           :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
@@ -2702,6 +2706,9 @@ class TruncateDiv(_MathBinaryOp):
     When the inputs are one tensor and one scalar,
     the scalar could only be a constant.
 
+    Note:
+        Broadcasting is supported.
+
     Inputs:
         - **x** (Union[Tensor, Number, bool]) - The first input is a number, or a bool,
           or a tensor whose data type is number or bool.
@@ -2729,7 +2736,7 @@ class TruncateDiv(_MathBinaryOp):
 
 
 class TruncateMod(_MathBinaryOp):
-    """
+    r"""
     Returns the remainder of division element-wise.
 
     Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
@@ -2738,6 +2745,13 @@ class TruncateMod(_MathBinaryOp):
     dtypes of them cannot be both bool, and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar could only be a constant.
+
+    .. warning::
+        - The input data does not support 0.
+        - When NUM exceeds 2048 , the accuracy of operator cannot guarantee the requirement of
+          double thousandths in the mini form.
+        - Due to different architectures, the calculation results of this operator on NPU and CPU may be inconsistent.
+        - If shape is expressed as (D1,D2... ,Dn), then D1\*D2... \*DN<=1000000,n<=8.
 
     Inputs:
         - **x** (Union[Tensor, Number, bool]) - The first input is a number, or a bool,
@@ -2766,7 +2780,7 @@ class TruncateMod(_MathBinaryOp):
 
 
 class Mod(_MathBinaryOp):
-    """
+    r"""
     Computes the remainder of dividing the first input tensor by the second input tensor element-wise.
 
     Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
@@ -2777,6 +2791,13 @@ class Mod(_MathBinaryOp):
     .. math::
 
         out_{i} = x_{i} // y_{i}
+
+    .. warning::
+        - The input data does not support 0.
+        - When NUM exceeds 2048 , the accuracy of operator cannot guarantee the requirement of
+          double thousandths in the mini form.
+        - Due to different architectures, the calculation results of this operator on NPU and CPU may be inconsistent.
+        - If shape is expressed as (D1,D2... ,Dn), then D1\*D2... \*DN<=1000000,n<=8.
 
     Inputs:
         - **x** (Union[Tensor, Number]) - The first input is a number or a tensor whose data type is number.
@@ -2854,7 +2875,7 @@ class Floor(PrimitiveWithInfer):
 
 
 class FloorMod(_MathBinaryOp):
-    """
+    r"""
     Computes the remainder of division element-wise. It's a flooring divide.
     E.g. :math:`floor(x / y) * y + mod(x, y) = x`.
 
@@ -2870,6 +2891,13 @@ class FloorMod(_MathBinaryOp):
         out_{i} =\text{floor}(x_{i} // y_{i})
 
     where the :math:`floor` indicates the Floor operator, for more details, please refer to the Floor operator.
+
+    .. warning::
+        - The input data does not support 0.
+        - When NUM exceeds 2048 , the accuracy of operator cannot guarantee the requirement of
+          double thousandths in the mini form.
+        - Due to different architectures, the calculation results of this operator on NPU and CPU may be inconsistent.
+        - If shape is expressed as (D1,D2... ,Dn), then D1\*D2... \*DN<=1000000,n<=8.
 
     Inputs:
         - **x** (Union[Tensor, Number, bool]) - The first input is a number or
@@ -3032,6 +3060,10 @@ class Acosh(PrimitiveWithInfer):
     .. math::
 
         out_i = \cosh^{-1}(input_i)
+
+    .. warning::
+        Given an input tensor x, the function computes inverse hyperbolic cosine of every element.
+        Input range is [1, inf].
 
     Inputs:
         - **x** (Tensor) - The data type should be one of the following types: float16, float32.
@@ -3447,6 +3479,9 @@ class Greater(_LogicBinaryOp):
             & \text{False,   if } x_{i}<=y_{i}
             \end{cases}
 
+    Note:
+        Broadcasting is supported.
+
     Inputs:
         - **x** (Union[Tensor, Number, bool]) - The first input is a number or
           a bool or a tensor whose data type is number or bool.
@@ -3529,6 +3564,53 @@ class GreaterEqual(_LogicBinaryOp):
             out = np.array(np.greater_equal(x, y))
             return Tensor(out)
         return None
+
+
+class Lerp(Primitive):
+    """
+    Does a linear interpolation of two tensors start and end based on a float or tensor weight.
+
+    If `weight` is a tensor, the shapes of three inputs need to be broadcast;
+    If `weight` is a float, the shapes of `start` and `end` need to be broadcast.
+
+    .. math::
+
+        output_{i} = start_{i} + weight_{i} * (end_{i} - start_{i})
+
+    Inputs:
+        - **start** (Tensor) - The tensor with the starting points. Data type must be float16 or float32.
+        - **end** (Tensor) - The tensor with the ending points. Data type must be float16 or float32.
+        - **weight** (Union[float, Tensor]) – The weight for the interpolation formula. Must be a float
+          or a scalar tensor with float16 or float32 data type.
+
+    Outputs:
+        Tensor, has the same type and shape as input `start`.
+
+    Raises:
+        TypeError: If `start` or `end` is not a tensor.
+        TypeError: If `weight` is neither float nor tensor.
+        TypeError: If dtype of `start` or `end` is neither float16 nor float32.
+        TypeError: If dtype of `weight` is neither float16 nor float32 when it is a tensor.
+        TypeError: If `start` and `end` have different data types.
+        TypeError: If `start`, `end` and `weight` have different data types when `weight` is a tensor.
+        ValueError: If `end` could not be broadcast to a tensor with shape of `start`.
+        ValueError: If `weight` could not be broadcast to tensors with shapes of `start` and `end` when it is a tensor.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> start = Tensor(np.array([1., 2., 3., 4.]), mindspore.float32)
+        >>> end = Tensor(np.array([10., 10., 10., 10.]), mindspore.float32)
+        >>> lerp = ops.Lerp()
+        >>> output = lerp(start, end, 0.5)
+        >>> print(output)
+        [5.5 6. 6.5 7. ]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(inputs=['start', 'end', 'weight'], outputs=['output'])
 
 
 class Less(_LogicBinaryOp):
@@ -3641,6 +3723,9 @@ class LogicalNot(PrimitiveWithInfer):
 
         out_{i} = \\neg x_{i}
 
+    .. warning::
+        The input and output values are "1" or "0", corresponding to bool values "true" and "false".
+
     Inputs:
         - **x** (Tensor) - The input tensor whose dtype is bool.
           :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
@@ -3696,6 +3781,9 @@ class LogicalAnd(_LogicBinaryOp):
 
         out_{i} = x_{i} \wedge y_{i}
 
+    Note:
+        LogicalAnd supports broadcasting.
+
     Inputs:
         - **x** (Union[Tensor, bool]) - The first input is a bool or a tensor whose data type is bool.
         - **y** (Union[Tensor, bool]) - The second input is a bool when the first input is a tensor or
@@ -3745,6 +3833,9 @@ class LogicalOr(_LogicBinaryOp):
     .. math::
 
         out_{i} = x_{i} \\vee y_{i}
+
+    Note:
+        LogicalOr supports broadcasting.
 
     Inputs:
         - **x** (Union[Tensor, bool]) - The first input is a bool or a tensor whose data type is bool.
@@ -4085,7 +4176,7 @@ class NPUClearFloatStatus(PrimitiveWithInfer):
         return mstype.float32
 
 
-class Cos(PrimitiveWithInfer):
+class Cos(Primitive):
     r"""
     Computes cosine of input element-wise.
 
@@ -4116,13 +4207,6 @@ class Cos(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize Cos"""
-
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, mstype.number_type, self.name)
-        return x_dtype
 
 
 class ACos(PrimitiveWithInfer):
@@ -4257,6 +4341,9 @@ class NMSWithMask(PrimitiveWithInfer):
 
     .. math::
         \text{IOU} = \frac{\text{Area of Overlap}}{\text{Area of Union}}
+
+    .. warning::
+        Only supports 2864 input boxes at one time.
 
     Args:
         iou_threshold (float): Specifies the threshold of overlap boxes with respect to
@@ -5094,7 +5181,7 @@ class MatrixInverse(PrimitiveWithInfer):
         return x_shape
 
 
-class IndexAdd(PrimitiveWithInfer):
+class IndexAdd(Primitive):
     """
     Adds tensor y to specified axis and indices of tensor x. The axis should be in the range from 0 to len(x.dim) - 1,
     and indices should be in the range from 0 to the size of x at the axis dimension.
@@ -5103,8 +5190,7 @@ class IndexAdd(PrimitiveWithInfer):
         axis (int): The dimension along which to index.
 
     Inputs:
-        - **x** (Parameter) - The input tensor to add to, with data type float64, float32, float16, int32, int16,
-          int8, uint8.
+        - **x** (Parameter) - The input tensor to add to.
         - **indices** (Tensor) - The index of `x` on the `axis` th dimension to add to, with data type int32.
           The `indices` must be 1D with the same size as the size of the `axis` th dimension of `y`. The values
           of `indices` should be in the range of 0 to the size of the `axis` th dimension of `x`.
@@ -5115,16 +5201,15 @@ class IndexAdd(PrimitiveWithInfer):
         Tensor, has the same shape and dtype as x.
 
     Raises:
-        TypeError: If dtype of `x` is not one of: float64, float32, float16, int32, int16, int8, uint8.
+        TypeError: If `x` is not a Tensor.
         TypeError: If neither `indices` nor `y` is a Tensor.
-        TypeError: If shape of `y` is not same as the `x`.
         ValueError: If axis is out of `x` rank's range.
         ValueError: If `x` rank is not the same as `y` rank.
         ValueError: If size of `indices` is not equal to dimension of y[axis].
         ValueError: If `y`'s shape is not the same as `x` except the `axis` th dimension.
 
     Supported Platforms:
-        ``GPU``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> class Net(nn.Cell):
@@ -5158,112 +5243,35 @@ class IndexAdd(PrimitiveWithInfer):
         self.axis = axis
         validator.check_value_type('axis', axis, [int], self.name)
 
-    def infer_dtype(self, x_dtype, idx_type, y_dtype):
-        args = {'input_x': x_dtype, 'input_y': y_dtype}
-        valid_type = [mstype.float64, mstype.float32, mstype.float16, mstype.int32, mstype.int16, mstype.int8,
-                      mstype.uint8]
-        validator.check_tensors_dtypes_same_and_valid(args, valid_type, self.name)
-        valid_idx_type = [mstype.int32]
-        validator.check_tensor_dtype_valid('indices', idx_type, valid_idx_type, self.name)
-        return x_dtype
 
-    def infer_shape(self, x_shape, idx_shape, y_shape):
-        validator.check("x rank", len(x_shape), "y rank", len(y_shape), Rel.EQ, self.name)
-        x_rank = len(x_shape)
-        validator.check_int_range(self.axis, -x_rank - 1, x_rank, Rel.INC_NEITHER, 'axis', self.name)
-        validator.check_equal_int(len(idx_shape), 1, "rank of idx_shape", self.name)
-        validator.check("size of indices", idx_shape[0], "dimension of y[axis]", y_shape[self.axis],
-                        Rel.EQ, self.name)
-        axis = self.axis if self.axis >= 0 else x_rank + self.axis
-        for dim in range(x_rank):
-            if dim != axis:
-                validator.check('x dim %d' % dim, x_shape[dim], "y dim %d" % dim, y_shape[dim], Rel.EQ, self.name)
-        return x_shape
+class Erfinv(Primitive):
+    r"""
+    Computes the inverse error function of input. The inverse error function is defined in the range (-1, 1) as:
 
-class Conj(PrimitiveWithInfer):
-    """
-    Complex Conjugate.
+    .. math::
+                                erfinv(erf(x)) = x
 
     Inputs:
-        - **input** (Tensor, complex)
+        - **input_x** (Tensor) - The input tensor to compute to, with data type float32, float16.
 
     Outputs:
-        - **output** (Tensor, complex)
+        Tensor, has the same shape and dtype as `input_x`.
+
+    Raises:
+        TypeError: If dtype of `input_x` is not one of: float32, float16.
 
     Supported Platforms:
-        ``GPU``
+        ``Ascend``
+
+    Examples:
+        >>> x = Tensor(np.array([0, 0.5, -0.9]), mindspore.float32)
+        >>> erfinv = P.Erfinv()
+        >>> output = erfinv(x)
+        >>> print(output)
+        [ 0.          0.47695306 -1.1630805 ]
     """
 
     @prim_attr_register
     def __init__(self):
-        self.init_prim_io_names(
-            inputs=['input_tensor'],
-            outputs=['output_tensor'])
-
-    def infer_shape(self, input_shape):
-        return input_shape
-
-    def infer_dtype(self, input_dtype):
-        validator.check_tensor_dtype_valid('input_tensor', input_dtype, [
-                                           mstype.complex64, mstype.complex128], self.name)
-        return input_dtype
-
-class Real(PrimitiveWithInfer):
-    """
-    Real of Complex.
-
-    Inputs:
-        - **input** (Tensor, complex)
-
-    Outputs:
-        - **output** (float)
-
-    Supported Platforms:
-        ``GPU``
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        self.init_prim_io_names(
-            inputs=['input_tensor'],
-            outputs=['output_tensor'])
-
-    def infer_shape(self, input_shape):
-        return input_shape
-
-    def infer_dtype(self, input_dtype):
-        validator.check_tensor_dtype_valid('input_tensor', input_dtype, [
-                                           mstype.complex64, mstype.complex128], self.name)
-        if input_dtype == mstype.tensor_type(mstype.complex64):
-            return mstype.float32
-        return mstype.float64
-
-class Imag(PrimitiveWithInfer):
-    """
-    Imag of Complex.
-
-    Inputs:
-        - **input** (Tensor, complex)
-
-    Outputs:
-        - **output** (float)
-
-    Supported Platforms:
-        ``GPU``
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        self.init_prim_io_names(
-            inputs=['input_tensor'],
-            outputs=['output_tensor'])
-
-    def infer_shape(self, input_shape):
-        return input_shape
-
-    def infer_dtype(self, input_dtype):
-        validator.check_tensor_dtype_valid('input_tensor', input_dtype, [
-                                           mstype.complex64, mstype.complex128], self.name)
-        if input_dtype == mstype.tensor_type(mstype.complex64):
-            return mstype.float32
-        return mstype.float64
+        """Initialize Erfinv"""
+        self.init_prim_io_names(inputs=['input_x'], outputs=['output'])

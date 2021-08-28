@@ -346,17 +346,17 @@ class Softplus(Primitive):
 
     Inputs:
         - **input_x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
-          additional dimensions, with float16, float32 or float64 data type.
+          additional dimensions, with float16 or float32 data type.
 
     Outputs:
         Tensor, with the same type and shape as the `input_x`.
 
     Raises:
         TypeError: If `input_x` is not a Tensor.
-        TypeError: If dtype of `input_x` does not belong to any of [float16, float32, float64].
+        TypeError: If the dtype of `input_x` is neither float16 nor float32.
 
     Supported Platforms:
-        ``Ascend``  ``GPU``
+        ``Ascend``  ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([1, 2, 3, 4, 5]), mindspore.float32)
@@ -1065,6 +1065,9 @@ class BNTrainingUpdate(PrimitiveWithInfer):
     BNTrainingReduce. Where the moving averages is a method of analyzing data points by creating a series of averages
     of different subsets of the entire data set.
 
+    .. warning::
+        For Ascend 310, the result accuracy fails to reach 1‰ due to the square root instruction.
+
     Args:
         isRef (bool): If a ref. Default: True. Ref indicates whether to enable the output multiplexing input address.
         epsilon (float): A small value added to variance avoid dividing by zero. Default: 1e-5.
@@ -1178,6 +1181,11 @@ class BatchNorm(PrimitiveWithInfer):
 
     where :math:`\gamma` is scale, :math:`\beta` is bias, :math:`\epsilon` is epsilon, :math:`mean` is the mean of x,
     :math:`variance` is the variance of x.
+
+    .. warning::
+        - If the operation is used for inference, and outputs "reserve_space_1" and "reserve_space_2" are available,
+          then "reserve_space_1" has the same value as "mean" and "reserve_space_2" has the same value as "variance".
+        - For Ascend 310, the result accuracy fails to reach 1‰ due to the square root instruction.
 
     Args:
         is_training (bool): If `is_training` is True, `mean` and `variance` are computed during training.
@@ -1845,6 +1853,16 @@ class MaxPool3D(PrimitiveWithInfer):
 
             - valid: Adopts the way of discarding. The possible largest height and width of output
               will be returned without padding. Extra pixels will be discarded.
+
+            - pad: Implicit paddings on both sides of the input in depth, height, width. The number of "pad" will
+              be padded to the input Tensor borders. "pad" must be greater than or equal to 0.
+
+        pad_list (Union(int, tuple[int])): The pad value to be filled. Default: 0. If `pad` is an integer, the paddings
+            of head, tail, top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of six
+            integers, the padding of head, tail, top, bottom, left and right equal to pad[0], pad[1], pad[2],
+            pad[3], pad[4] and pad[5] correspondingly.
+        ceil_mode (bool): Whether to use ceil instead of floor to calculate output shape. Only effective in "pad" mode.
+            When "pad_mode" is "pad" and "ceil_mode" is "None", "ceil_mode" will be set as "False". Default: None.
         data_format (str) : The optional value for data format. Currently only support 'NCDHW'. Default: 'NCDHW'.
 
     Inputs:
@@ -1858,7 +1876,8 @@ class MaxPool3D(PrimitiveWithInfer):
         TypeError: If `kernel_size` or `strides` is neither an int not a tuple.
         TypeError: If `pad_mode` or `data_format` is not a string.
         ValueError: If numbers in `kernel_size` or `strides` are not positive.
-        ValueError: If `pad_mode` is not one of 'same', 'valid'.
+        ValueError: If `pad_mode` is not one of 'same', 'valid', 'pad'.
+        ValueError: If `pad_mode` is 'same' or 'valid', 'ceil_mode' is not None.
         ValueError: If `kernel_size` or `strides` is a tuple whose length is not equal to 3.
         ValueError: If `data_format` is not 'NCDHW'.
 
@@ -1875,13 +1894,15 @@ class MaxPool3D(PrimitiveWithInfer):
     """
 
     @prim_attr_register
-    def __init__(self, kernel_size=1, strides=1, pad_mode="VALID", data_format="NCDHW"):
+    def __init__(self, kernel_size=1, strides=1, pad_mode="VALID", pad_list=0, ceil_mode=None, data_format="NCDHW"):
         """Initialize MaxPool3D."""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
         validator.check_value_type('kernel_size', kernel_size, [int, tuple], self.name)
         validator.check_value_type('strides', strides, [int, tuple], self.name)
         validator.check_value_type('pad_mode', pad_mode, [str], self.name)
-        self.pad_mode = validator.check_string(pad_mode.upper(), ['VALID', 'SAME'], 'pad_mode', self.name)
+        self.pad_mode = validator.check_string(pad_mode.upper(), ['VALID', 'SAME', 'PAD'], 'pad_mode', self.name)
+        if pad_mode.upper() == "PAD":
+            self.pad_mode = "CALCULATED"
         self.add_prim_attr("pad_mode", self.pad_mode)
         self.data_format = validator.check_string(data_format, ['NCDHW'], 'data_format', self.name)
         self.kernel_size = _check_3d_int_or_tuple("kernel_size", kernel_size, self.name,
@@ -1889,6 +1910,29 @@ class MaxPool3D(PrimitiveWithInfer):
         self.add_prim_attr("kernel_size", self.kernel_size)
         self.strides = _check_3d_int_or_tuple("strides", strides, self.name, allow_five=False, ret_five=True)
         self.add_prim_attr("strides", self.strides)
+        if ceil_mode is None:
+            self.ceil_mode = not self.pad_mode == "CALCULATED"
+        else:
+            self.ceil_mode = validator.check_value_type('ceil_mode', ceil_mode, [bool], self.name)
+            if self.pad_mode != "CALCULATED":
+                raise ValueError("When pad_mode is same or valid, ceil_mode only support 'None'.")
+        self.add_prim_attr("ceil_mode", int(self.ceil_mode))
+
+        validator.check_value_type('pad_list', pad_list, (int, tuple), self.name)
+        self.pad_list = pad_list
+        if isinstance(self.pad_list, int):
+            self.pad_list = (self.pad_list,) * 6
+        if len(self.pad_list) == 3:
+            self.pad_list = (pad_list[0], pad_list[0], pad_list[1], pad_list[1], pad_list[2], pad_list[3])
+        if len(self.pad_list) != 3 and len(self.pad_list) != 6:
+            raise ValueError(f"For `maxpool3d` attr 'pad_list' should be an positive int number or a tuple of "
+                             f"three or six positive int numbers, but got `{len(self.pad_list)}` numbers.")
+        if self.pad_mode != 'CALCULATED' and self.pad_list != (0, 0, 0, 0, 0, 0):
+            raise ValueError(f"For '{self.name}', when pad_list is not 0, pad_mode should be set as 'pad'.")
+        if self.pad_mode == 'CALCULATED':
+            for item in self.pad_list:
+                validator.check_non_negative_int(item, 'pad_list item', self.name)
+        self.add_prim_attr("pad_list", self.pad_list)
 
     def infer_shape(self, x_shape):
         validator.check_equal_int(len(x_shape), 5, "x rank", self.name)
@@ -1905,6 +1949,21 @@ class MaxPool3D(PrimitiveWithInfer):
             out_d = math.ceil(input_d / stride_d)
             out_h = math.ceil(input_h / stride_h)
             out_w = math.ceil(input_w / stride_w)
+        else:
+            out_d = ((input_d + self.pad_list[0] + self.pad_list[1] -
+                      (self.kernel_size[0] - 1) - 1) / stride_d) + 1
+            out_h = ((input_h + self.pad_list[2] + self.pad_list[3] -
+                      (self.kernel_size[1] - 1) - 1) / stride_h) + 1
+            out_w = ((input_w + self.pad_list[4] + self.pad_list[5] -
+                      (self.kernel_size[2] - 1) - 1) / stride_w) + 1
+            if self.ceil_mode:
+                out_d = math.ceil(out_d)
+                out_h = math.ceil(out_h)
+                out_w = math.ceil(out_w)
+            else:
+                out_d = math.floor(out_d)
+                out_h = math.floor(out_h)
+                out_w = math.floor(out_w)
         out_shape = [batch, channel, out_d, out_h, out_w]
 
         _check_shape('output', out_shape, self.name)
@@ -1927,6 +1986,14 @@ class AvgPool(_Pool):
     .. math::
         \text{output}(N_i, C_j, h, w) = \frac{1}{h_{ker} * w_{ker}} \sum_{m=0}^{h_{ker}-1} \sum_{n=0}^{w_{ker}-1}
         \text{input}(N_i, C_j, s_0 \times h + m, s_1 \times w + n)
+
+    .. warning::
+        - Only single input and single output are supported.
+        - Global pooling is supported.
+        - The height of "kernel_size" and the weight of "kernel_size" are positive integers within the range [1, 255].
+          ksize_H * ksize_W < 256.
+        - Due to instruction restrictions, the values of "strides_h" and "strides_w" are
+          positive integers within the range [1, 63].
 
     Args:
         kernel_size (Union[int, tuple[int]]): The size of kernel used to take the average value,
@@ -2611,6 +2678,10 @@ class SmoothL1Loss(PrimitiveWithInfer):
     Its default value is 1.0. :math:`N` is the batch size. This function returns an
     unreduced loss Tensor.
 
+    .. warning::
+        This operator does not perform the "reduce" operation on the loss value.
+        Call other reduce operators to perform "reduce" operation on the loss if required.
+
     Args:
         beta (float): A parameter used to control the point where the function will change from
             quadratic to linear. Default: 1.0.
@@ -2969,6 +3040,11 @@ class ApplyRMSProp(PrimitiveWithInfer):
     :math:`\epsilon` is a smoothing term to avoid division by zero, represents `epsilon`.
     :math:`\eta` represents `learning_rate`. :math:`\nabla Q_{i}(w)` represents `grad`.
 
+    .. warning::
+        Note that in dense implementation of this algorithm, "mean_square" and "moment" will update even if "grad" is 0,
+        but in this sparse implementation, "mean_square" and "moment" will not update
+        in iterations during which "grad" is 0.
+
     Args:
         use_locking (bool): Whether to enable a lock to protect the variable and accumlation tensors
                             from being updated. Default: False.
@@ -3079,6 +3155,11 @@ class ApplyCenteredRMSProp(PrimitiveWithInfer):
         uses the centered RMSProp algorithm, and the centered RRMSProp algorithm uses an estimate of the centered second
         moment(i.e., the variance) for normalization, as opposed to regular RMSProp, which uses the (uncentered)
         second moment. This often helps with training, but is slightly more exapnsive interms of computation and memory.
+
+    .. warning::
+        In dense implementation of this algorithm, mean_gradient, mean_square, and moment will update
+        even if the grad is zero. But in this sparse implementation, mean_gradient, mean_square, and moment
+        will not update in iterations during which the grad is zero.
 
     Args:
         use_locking (bool): Whether to enable a lock to protect the variable and accumlation tensors
@@ -5192,6 +5273,10 @@ class BinaryCrossEntropy(PrimitiveWithInfer):
         \operatorname{mean}(L), & \text{if reduction} = \text{'mean';}\\
         \operatorname{sum}(L),  & \text{if reduction} = \text{'sum'.}
         \end{cases}
+
+    .. warning::
+        - The value of "x" must range from 0 to 1.
+        - The value of "y" must be "0" or "1".
 
     Args:
         reduction (str): Specifies the reduction to be applied to the output.
@@ -7370,9 +7455,6 @@ class DynamicRNN(PrimitiveWithInfer):
     are learnable weights between the output and the input in the formula. For instance,
     :math:`W_{ix}, b_{ix}` are the weight and bias used to transform from input :math:`x` to :math:`i`.
 
-    Note:
-        The `hidden_size` in shape of inputs must be multiple of 16.
-
     Args:
         cell_type (str): A string identifying the cell type in the op. Default: 'LSTM'.
             Only 'LSTM' is currently supported.
@@ -7500,6 +7582,8 @@ class DynamicRNN(PrimitiveWithInfer):
         validator.check("c_shape", c_shape, "h_shape", h_shape, Rel.EQ, self.name)
         self.placeholder_index = [3]
         self.add_prim_attr("placeholder_index", self.placeholder_index)
+        self.add_prim_attr("input_size", input_size)
+        self.add_prim_attr("hidden_size", hidden_size)
         y_shape = (num_step, batch_size, hidden_size)
         return y_shape, y_shape, y_shape, y_shape, y_shape, y_shape, y_shape, y_shape
 
@@ -7827,6 +7911,9 @@ class AvgPool3D(Primitive):
     Typically the input is of shape :math:`(N, C, D_{in}, H_{in}, W_{in})`, AvgPool3D outputs
     regional average in the :math:`(D_{in}, H_{in}, W_{in})`-dimension. Given kernel size
     :math:`ks = (d_{ker}, h_{ker}, w_{ker})` and stride :math:`s = (s_0, s_1, s_2)`, the operation is as follows.
+
+    .. warning::
+        "kernel_size" is in the range [1, 255]. "strides" is in the range [1, 63].
 
     .. math::
         \text{output}(N_i, C_j, d, h, w) =
@@ -8647,6 +8734,7 @@ class Conv3DTranspose(PrimitiveWithInfer):
 class SoftShrink(Primitive):
     r"""
     Applies the soft shrinkage function elementwise.
+
     .. math::
         \text{SoftShrink}(x) =
         \begin{cases}
@@ -8654,6 +8742,7 @@ class SoftShrink(Primitive):
         x + \lambda, & \text{ if } x < -\lambda \\
         0, & \text{ otherwise }
         \end{cases}
+
     Args:
         lambd: the :math:`\lambda` must be no less than zero value for the Softshrink formulation. Default: 0.5.
 

@@ -42,7 +42,7 @@ class Substitution {
   OptimizerCallerPtr transform_;
   std::string name_;
   PredicateFuncType predicate_{nullptr};
-  // An enum to mark this Substitution relation to renormalize pass
+  // An enum to mark this Substitution relation to renormalize pass.
   RenormAction renorm_action_;
   // Determine whether it is a priority substitution, that is, some patterns need to be matched prior to others.
   bool has_priority_pattern_{false};

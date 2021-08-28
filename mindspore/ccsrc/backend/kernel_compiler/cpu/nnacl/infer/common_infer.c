@@ -18,7 +18,7 @@
 #include <string.h>
 #include "nnacl/infer/infer_register.h"
 
-#ifdef ENABLE_CONTROL_TENSORLIST
+#ifndef CONTROLFLOW_TENSORLIST_CLIP
 int MallocTensorListData(TensorListC *tensor_list, TypeIdC dtype, const vvector *tensor_shape) {
   // This function will create a new tensors_
   // Your must to set shape(param2: tensor_shape) and data_type_(tensors_data_type_ = param1: dtype) of each tensor in
@@ -418,7 +418,7 @@ bool InferFlag(const TensorC *const *inputs, size_t inputs_size) {
     if (inputs[i] == NULL) {
       return false;
     }
-#ifdef ENABLE_CONTROL_TENSORLIST
+#ifndef CONTROLFLOW_TENSORLIST_CLIP
     if (inputs[i]->data_type_ == kObjectTypeTensorType) {
       TensorListC *input_tensor_list = (TensorListC *)inputs[i];
       if (input_tensor_list->shape_value_ == -1) {
@@ -431,7 +431,7 @@ bool InferFlag(const TensorC *const *inputs, size_t inputs_size) {
           return false;
         }
       }
-#ifdef ENABLE_CONTROL_TENSORLIST
+#ifndef CONTROLFLOW_TENSORLIST_CLIP
     }
 #endif
   }
@@ -447,7 +447,6 @@ REG_INFER(BinaryCrossEntropyGrad, PrimType_BinaryCrossEntropyGrad, CommonInferSh
 REG_INFER(BiasAdd, PrimType_BiasAdd, CommonInferShape)
 REG_INFER(Ceil, PrimType_Ceil, CommonInferShape)
 REG_INFER(Clip, PrimType_Clip, CommonInferShape)
-REG_INFER(ControlDepend, PrimType_ControlDepend, CommonInferShape)
 REG_INFER(Cos, PrimType_Cos, CommonInferShape)
 REG_INFER(Depend, PrimType_Depend, CommonInferShape)
 REG_INFER(Elu, PrimType_Elu, CommonInferShape)
@@ -455,7 +454,6 @@ REG_INFER(Erf, PrimType_Erf, CommonInferShape)
 REG_INFER(Exp, PrimType_ExpFusion, CommonInferShape)
 REG_INFER(FakeQuantWithMinMaxVars, PrimType_FakeQuantWithMinMaxVars, CommonInferShape)
 REG_INFER(Floor, PrimType_Floor, CommonInferShape)
-REG_INFER(If, PrimType_If, CommonInferShape)
 REG_INFER(InstanceNorm, PrimType_InstanceNorm, CommonInferShape)
 REG_INFER(IsFinite, PrimType_IsFinite, CommonInferShape)
 REG_INFER(LeakyRelu, PrimType_LeakyRelu, CommonInferShape)

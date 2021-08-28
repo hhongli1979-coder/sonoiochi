@@ -44,25 +44,27 @@ constexpr int kDumpOutputs = 2;
 
 namespace lite {
 int BenchmarkUnifiedApi::GenerateInputData() {
-  for (auto tensor : ms_inputs_for_api_) {
-    MS_ASSERT(tensor != nullptr);
-    auto input_data = tensor.MutableData();
-    if (input_data == nullptr) {
-      MS_LOG(ERROR) << "MallocData for inTensor failed";
-      return RET_ERROR;
-    }
-    int status;
+  for (auto &tensor : ms_inputs_for_api_) {
     if (static_cast<int>(tensor.DataType()) == kObjectTypeString) {
-      std::cerr << "Unsupported  kObjectTypeString:" << std::endl;
-      MS_LOG(ERROR) << "Unsupported  kObjectTypeString:";
-      return RET_ERROR;
+      MSTensor *input = MSTensor::StringsToTensor(tensor.Name(), {"you're the best."});
+      if (input == nullptr) {
+        std::cerr << "StringsToTensor failed" << std::endl;
+        MS_LOG(ERROR) << "StringsToTensor failed";
+        return RET_ERROR;
+      }
+      tensor = *input;
     } else {
-      status = GenerateRandomData(tensor.DataSize(), input_data, static_cast<int>(tensor.DataType()));
-    }
-    if (status != RET_OK) {
-      std::cerr << "GenerateRandomData for inTensor failed: " << status << std::endl;
-      MS_LOG(ERROR) << "GenerateRandomData for inTensor failed:" << status;
-      return status;
+      auto input_data = tensor.MutableData();
+      if (input_data == nullptr) {
+        MS_LOG(ERROR) << "MallocData for inTensor failed";
+        return RET_ERROR;
+      }
+      int status = GenerateRandomData(tensor.DataSize(), input_data, static_cast<int>(tensor.DataType()));
+      if (status != RET_OK) {
+        std::cerr << "GenerateRandomData for inTensor failed: " << status << std::endl;
+        MS_LOG(ERROR) << "GenerateRandomData for inTensor failed:" << status;
+        return status;
+      }
     }
   }
   return RET_OK;
@@ -78,7 +80,7 @@ int BenchmarkUnifiedApi::ReadInputFile() {
     return RET_ERROR;
   } else {
     for (size_t i = 0; i < flags_->input_data_list_.size(); i++) {
-      auto cur_tensor = ms_inputs_for_api_.at(i);
+      auto &cur_tensor = ms_inputs_for_api_.at(i);
       MS_ASSERT(cur_tensor != nullptr);
       size_t size;
       char *bin_buf = ReadFile(flags_->input_data_list_[i].c_str(), &size);
@@ -87,9 +89,15 @@ int BenchmarkUnifiedApi::ReadInputFile() {
         return RET_ERROR;
       }
       if (static_cast<int>(cur_tensor.DataType()) == kObjectTypeString) {
-        std::cerr << "Unsupported  kObjectTypeString:" << std::endl;
-        MS_LOG(ERROR) << "Unsupported  kObjectTypeString:";
-        return RET_ERROR;
+        std::string str(bin_buf, size);
+        MSTensor *input = MSTensor::StringsToTensor(cur_tensor.Name(), {str});
+        if (input == nullptr) {
+          std::cerr << "StringsToTensor failed" << std::endl;
+          MS_LOG(ERROR) << "StringsToTensor failed";
+          delete[] bin_buf;
+          return RET_ERROR;
+        }
+        cur_tensor = *input;
       } else {
         auto tensor_data_size = cur_tensor.DataSize();
         if (size != tensor_data_size) {
@@ -120,7 +128,7 @@ int BenchmarkUnifiedApi::ReadTensorData(std::ifstream &in_file_stream, const std
   if (this->benchmark_data_.find(tensor_name) != this->benchmark_data_.end()) {
     return RET_OK;
   }
-  mindspore::MSTensor tensor = GetMSTensorByNameOrShape(tensor_name, dims);
+  mindspore::MSTensor tensor = ms_model_.GetOutputByTensorName(tensor_name);
   if (tensor == nullptr) {
     MS_LOG(ERROR) << "Get tensor failed, tensor name: " << tensor_name;
     return RET_ERROR;
@@ -146,6 +154,7 @@ int BenchmarkUnifiedApi::ReadTensorData(std::ifstream &in_file_stream, const std
     MS_LOG(ERROR) << "New CheckTensor failed, tensor name: " << tensor_name;
     return RET_ERROR;
   }
+  this->benchmark_tensor_names_.push_back(tensor_name);
   this->benchmark_data_.insert(std::make_pair(tensor_name, check_tensor));
   return RET_OK;
 }
@@ -177,20 +186,24 @@ int BenchmarkUnifiedApi::CompareOutput() {
   std::cout << "================ Comparing Output data ================" << std::endl;
   float total_bias = 0;
   int total_size = 0;
+  // check the output tensor name.
+  if (this->benchmark_tensor_names_ != ms_model_.GetOutputTensorNames()) {
+    MS_LOG(ERROR) << "The output tensor name is wrong.";
+    return RET_ERROR;
+  }
   for (const auto &calib_tensor : benchmark_data_) {
-    std::string node_or_tensor_name = calib_tensor.first;
-    mindspore::MSTensor tensor = GetMSTensorByNameOrShape(node_or_tensor_name, calib_tensor.second->shape);
+    std::string tensor_name = calib_tensor.first;
+    mindspore::MSTensor tensor = ms_model_.GetOutputByTensorName(tensor_name);
     if (tensor == nullptr) {
-      MS_LOG(ERROR) << "Get tensor failed, tensor name: " << node_or_tensor_name;
+      MS_LOG(ERROR) << "Get tensor failed, tensor name: " << tensor_name;
       return RET_ERROR;
     }
     int ret;
     if (static_cast<int>(tensor.DataType()) == kObjectTypeString) {
-      std::cerr << "Unsupported  kObjectTypeString:" << std::endl;
-      MS_LOG(ERROR) << "Unsupported  kObjectTypeString:";
-      return RET_ERROR;
+      std::vector<std::string> output_strings = MSTensor::TensorToStrings(tensor);
+      ret = CompareStringData(tensor_name, calib_tensor.second->strings_data, output_strings);
     } else {
-      ret = CompareDataGetTotalBiasAndSize(node_or_tensor_name, &tensor, &total_bias, &total_size);
+      ret = CompareDataGetTotalBiasAndSize(tensor_name, &tensor, &total_bias, &total_size);
     }
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "Error in CompareData";
@@ -215,36 +228,6 @@ int BenchmarkUnifiedApi::CompareOutput() {
     return RET_ERROR;
   }
   return RET_OK;
-}
-
-mindspore::MSTensor BenchmarkUnifiedApi::GetMSTensorByNodeShape(const std::vector<size_t> &node_shape) {
-  std::vector<mindspore::MSTensor> match_tensors;
-  std::vector<int64_t> shape_vector = ConverterToInt64Vector<size_t>(node_shape);
-  auto tensors = ms_model_.GetOutputs();
-  for (auto &out_tensor_pair : tensors) {
-    if (out_tensor_pair.Shape() == shape_vector) {
-      match_tensors.emplace_back(out_tensor_pair);
-    }
-  }
-
-  return match_tensors.front();
-}
-
-mindspore::MSTensor BenchmarkUnifiedApi::GetMSTensorByNameOrShape(const std::string &node_or_tensor_name,
-                                                                  const std::vector<size_t> &dims) {
-  mindspore::MSTensor tensor;
-  auto tensors = ms_model_.GetOutputsByNodeName(node_or_tensor_name);
-  if (tensors.empty() || tensors.size() != 1) {
-    MS_LOG(INFO) << "Cannot find output node: " << node_or_tensor_name
-                 << " or node has more than one output tensor, switch to GetOutputByTensorName";
-    tensor = ms_model_.GetOutputByTensorName(node_or_tensor_name);
-    if (tensor == nullptr) {
-      return GetMSTensorByNodeShape(dims);
-    }
-  } else {
-    tensor = tensors.front();
-  }
-  return tensor;
 }
 
 int BenchmarkUnifiedApi::CompareDataGetTotalBiasAndSize(const std::string &name, mindspore::MSTensor *tensor,
@@ -414,9 +397,12 @@ int BenchmarkUnifiedApi::PrintInputData() {
 
     std::cout << "InData" << i << ": ";
     if (tensor_data_type == TypeId::kObjectTypeString) {
-      std::cerr << "Unsupported  kObjectTypeString:" << std::endl;
-      MS_LOG(ERROR) << "Unsupported  kObjectTypeString:";
-      return RET_ERROR;
+      std::vector<std::string> output_strings = MSTensor::TensorToStrings(input);
+      size_t print_num = std::min(output_strings.size(), static_cast<size_t>(20));
+      for (size_t j = 0; j < print_num; j++) {
+        std::cout << output_strings[j] << std::endl;
+      }
+      continue;
     }
     size_t print_num = std::min(static_cast<int>(input.ElementNum()), kPrintDataNum);
     const void *in_data = input.MutableData();
@@ -471,7 +457,17 @@ int BenchmarkUnifiedApi::RunBenchmark() {
   }
 
   (void)InitMSContext(context);
+
+  if (!flags_->config_file_.empty()) {
+    auto config_ret = ms_model_.LoadConfig(flags_->config_file_);
+    if (config_ret != kSuccess) {
+      MS_LOG(ERROR) << "ms_model_.LoadConfig failed while running ", model_name.c_str();
+      std::cout << "ms_model_.LoadConfig failed while running ", model_name.c_str();
+    }
+  }
+
   auto ret = ms_model_.Build(graph_buf, size, kMindIR, context);
+  delete[] graph_buf;
   if (ret != kSuccess) {
     MS_LOG(ERROR) << "ms_model_.Build failed while running ", model_name.c_str();
     std::cout << "ms_model_.Build failed while running ", model_name.c_str();
@@ -542,11 +538,11 @@ int BenchmarkUnifiedApi::InitTimeProfilingCallbackParameter() {
     if (before_outputs.empty()) {
       MS_LOG(INFO) << "The num of beforeOutputs is empty";
     }
-    if (op_times_by_type_.find(call_param.node_type_) == op_times_by_type_.end()) {
-      op_times_by_type_.insert(std::make_pair(call_param.node_type_, std::make_pair(0, 0.0f)));
+    if (op_times_by_type_.find(call_param.node_type) == op_times_by_type_.end()) {
+      op_times_by_type_.insert(std::make_pair(call_param.node_type, std::make_pair(0, 0.0f)));
     }
-    if (op_times_by_name_.find(call_param.node_name_) == op_times_by_name_.end()) {
-      op_times_by_name_.insert(std::make_pair(call_param.node_name_, std::make_pair(0, 0.0f)));
+    if (op_times_by_name_.find(call_param.node_name) == op_times_by_name_.end()) {
+      op_times_by_name_.insert(std::make_pair(call_param.node_name, std::make_pair(0, 0.0f)));
     }
 
     op_call_times_total_++;
@@ -572,10 +568,10 @@ int BenchmarkUnifiedApi::InitTimeProfilingCallbackParameter() {
       cost = static_cast<float>(gpu_param.execute_time);
     }
     op_cost_total_ += cost;
-    op_times_by_type_[call_param.node_type_].first++;
-    op_times_by_type_[call_param.node_type_].second += cost;
-    op_times_by_name_[call_param.node_name_].first++;
-    op_times_by_name_[call_param.node_name_].second += cost;
+    op_times_by_type_[call_param.node_type].first++;
+    op_times_by_type_[call_param.node_type].second += cost;
+    op_times_by_name_[call_param.node_name].first++;
+    op_times_by_name_[call_param.node_name].second += cost;
     return true;
   };
   return RET_OK;
@@ -634,11 +630,11 @@ int BenchmarkUnifiedApi::InitPerfProfilingCallbackParameter() {
     if (before_outputs.empty()) {
       MS_LOG(INFO) << "The num of beforeOutputs is empty";
     }
-    if (op_perf_by_type_.find(call_param.node_type_) == op_perf_by_type_.end()) {
-      op_perf_by_type_.insert(std::make_pair(call_param.node_type_, std::make_pair(0, zero)));
+    if (op_perf_by_type_.find(call_param.node_type) == op_perf_by_type_.end()) {
+      op_perf_by_type_.insert(std::make_pair(call_param.node_type, std::make_pair(0, zero)));
     }
-    if (op_perf_by_name_.find(call_param.node_name_) == op_perf_by_name_.end()) {
-      op_perf_by_name_.insert(std::make_pair(call_param.node_name_, std::make_pair(0, zero)));
+    if (op_perf_by_name_.find(call_param.node_name) == op_perf_by_name_.end()) {
+      op_perf_by_name_.insert(std::make_pair(call_param.node_name, std::make_pair(0, zero)));
     }
 
     op_call_times_total_++;
@@ -667,12 +663,12 @@ int BenchmarkUnifiedApi::InitPerfProfilingCallbackParameter() {
     float cost2 = static_cast<float>(res.values[1].value);
     op_cost_total_ += cost1;
     op_cost2_total_ += cost2;
-    op_perf_by_type_[call_param.node_type_].first++;
-    op_perf_by_type_[call_param.node_type_].second.value[0] += cost1;
-    op_perf_by_type_[call_param.node_type_].second.value[1] += cost2;
-    op_perf_by_name_[call_param.node_name_].first++;
-    op_perf_by_name_[call_param.node_name_].second.value[0] += cost1;
-    op_perf_by_name_[call_param.node_name_].second.value[1] += cost2;
+    op_perf_by_type_[call_param.node_type].first++;
+    op_perf_by_type_[call_param.node_type].second.value[0] += cost1;
+    op_perf_by_type_[call_param.node_type].second.value[1] += cost2;
+    op_perf_by_name_[call_param.node_name].first++;
+    op_perf_by_name_[call_param.node_name].second.value[0] += cost1;
+    op_perf_by_name_[call_param.node_name].second.value[1] += cost2;
     return true;
   };
 #endif
@@ -739,8 +735,8 @@ std::string GenerateOutputFileName(mindspore::MSTensor *tensor, const std::strin
   for (const auto &dim : tensor->Shape()) {
     file_name += std::to_string(dim) + "_";
   }
-  if (TYPE_ID_MAP.find(static_cast<int>(tensor->DataType())) != TYPE_ID_MAP.end()) {
-    file_name += TYPE_ID_MAP.at(static_cast<int>(tensor->DataType()));
+  if (kTypeIdMap.find(static_cast<int>(tensor->DataType())) != kTypeIdMap.end()) {
+    file_name += kTypeIdMap.at(static_cast<int>(tensor->DataType()));
   }
 
   file_name += +".bin";
@@ -758,12 +754,12 @@ int BenchmarkUnifiedApi::InitPrintTensorDataCallbackParameter() {
   ms_after_call_back_ = [&](const std::vector<mindspore::MSTensor> &after_inputs,
                             const std::vector<mindspore::MSTensor> &after_outputs, const MSCallBackParam &call_param) {
     std::cout << "================================================================" << std::endl;
-    std::cout << call_param.node_name_ << " inputs : " << std::endl;
+    std::cout << call_param.node_name << " inputs : " << std::endl;
     for (auto ms_tensor : after_inputs) {
       std::cout << DumpMSTensor(&ms_tensor) << std::endl;
     }
     std::cout << "----------------------------------------------------------------" << std::endl;
-    std::cout << call_param.node_name_ << " outputs : " << std::endl;
+    std::cout << call_param.node_name << " outputs : " << std::endl;
     for (auto ms_tensor : after_outputs) {
       std::cout << DumpMSTensor(&ms_tensor) << std::endl;
     }
@@ -780,11 +776,11 @@ int BenchmarkUnifiedApi::InitDumpTensorDataCallbackParameter() {
     auto dump_mode = dump_cfg_json_[dump::kSettings][dump::kMode].get<int>();
     auto input_output_mode = dump_cfg_json_[dump::kSettings][dump::kInputOutput].get<int>();
     auto kernels = dump_cfg_json_[dump::kSettings][dump::kKernels].get<std::vector<std::string>>();
-    if (dump_mode == 0 || std::find(kernels.begin(), kernels.end(), call_param.node_name_) != kernels.end()) {
+    if (dump_mode == 0 || std::find(kernels.begin(), kernels.end(), call_param.node_name) != kernels.end()) {
       if (input_output_mode == 0 || input_output_mode == 1) {
         for (size_t i = 0; i < before_inputs.size(); i++) {
           auto ms_tensor = before_inputs.at(i);
-          auto file_name = GenerateOutputFileName(&ms_tensor, call_param.node_name_, "input", i);
+          auto file_name = GenerateOutputFileName(&ms_tensor, call_param.node_name, "input", i);
           auto abs_file_path = dump_file_output_dir_ + "/" + file_name;
           if (WriteToBin(abs_file_path, ms_tensor.MutableData(), ms_tensor.DataSize()) != RET_OK) {  // save to file
             MS_LOG(ERROR) << "write tensor data to file failed.";
@@ -803,11 +799,11 @@ int BenchmarkUnifiedApi::InitDumpTensorDataCallbackParameter() {
     auto input_output_mode = dump_cfg_json_[dump::kSettings][dump::kInputOutput].get<int>();
     auto kernels = dump_cfg_json_[dump::kSettings][dump::kKernels].get<std::vector<std::string>>();
     if (dump_mode == kDumpInputsAndOutputs ||
-        std::find(kernels.begin(), kernels.end(), call_param.node_name_) != kernels.end()) {
+        std::find(kernels.begin(), kernels.end(), call_param.node_name) != kernels.end()) {
       if (input_output_mode == kDumpInputsAndOutputs || input_output_mode == kDumpOutputs) {
         for (size_t i = 0; i < after_outputs.size(); i++) {
           auto ms_tensor = after_outputs.at(i);
-          auto file_name = GenerateOutputFileName(&ms_tensor, call_param.node_name_, "output", i);
+          auto file_name = GenerateOutputFileName(&ms_tensor, call_param.node_name, "output", i);
           auto abs_file_path = dump_file_output_dir_ + "/" + file_name;
           if (WriteToBin(abs_file_path, ms_tensor.MutableData(), ms_tensor.DataSize()) != RET_OK) {  // save to file
             MS_LOG(ERROR) << "write tensor data to file failed.";

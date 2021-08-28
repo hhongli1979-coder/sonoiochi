@@ -29,6 +29,7 @@
 #include "include/api/cell.h"
 #include "include/lite_session.h"
 #include "src/cxx_api/graph/graph_data.h"
+#include "src/inner_context.h"
 
 template <class T>
 void clearVectorOfPointers(std::vector<T> *v) {
@@ -44,7 +45,7 @@ namespace mindspore {
 
 typedef std::shared_ptr<session::LiteSession>(CreateTrainSessionProto)(std::shared_ptr<Graph::GraphData> graph_data,
                                                                        std::shared_ptr<TrainCfg> cfg,
-                                                                       lite::Context *context);
+                                                                       lite::InnerContext *context);
 CreateTrainSessionProto *CreateTrainSessionCallbackHolder(CreateTrainSessionProto *proto = nullptr);
 
 namespace session {
@@ -66,6 +67,9 @@ class ModelImpl {
   Status Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs, const MSKernelCallBack &before,
                  const MSKernelCallBack &after);
 
+  session::LiteSession *CreateLiteSession(lite::InnerContext *context);
+
+  Status LoadConfig(const std::string &config_path);
   std::vector<MSTensor> GetInputs();
   std::vector<MSTensor> GetOutputs();
   MSTensor GetInputByTensorName(const std::string &name);
@@ -81,6 +85,7 @@ class ModelImpl {
     return kSuccess;
   }
   std::vector<Metrics *> GetMetrics() { return metrics_; }
+  const session::LiteSession *GetSession() const { return session_.get(); }
 
  protected:
   // Utility methods
@@ -102,6 +107,7 @@ class ModelImpl {
   void SetContext(const std::shared_ptr<Context> &context) { context_ = context; }
   void SetConfig(const std::shared_ptr<TrainCfg> cfg) { cfg_ = cfg; }
   Status RunGraph(const MSKernelCallBack &before, const MSKernelCallBack &after);
+  std::map<std::string, TypeId> execution_plan_;
 };
 }  // namespace mindspore
 

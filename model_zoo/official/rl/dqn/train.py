@@ -49,7 +49,6 @@ if __name__ == "__main__":
     context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target)
     if args.device_target == 'GPU':
         cfg = cfg_gpu
-        context.set_context(device_id=1)
 
     env = gym.make(cfg.game)
     env = env.unwrapped
@@ -89,7 +88,7 @@ if __name__ == "__main__":
             agent.store_transition(s, a, r, s_)
             ep_r += r
             if agent.memory_counter > cfg.memory_capacity:
-                agent.learn()
+                _ = agent.learn()
                 if done_:
                     print("episode", episode, "total_reward", round(ep_r, 2))
                     rewards.append(round(ep_r, 2))
@@ -105,4 +104,3 @@ if __name__ == "__main__":
     times_numpy = np.array(times)
 
     print(rewards_numpy.mean(), times_numpy.mean())
-    

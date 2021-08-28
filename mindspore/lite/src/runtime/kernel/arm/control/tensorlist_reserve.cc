@@ -26,13 +26,17 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_TensorListReserve;
 
 namespace mindspore::kernel {
-int TensorListReserveCPUKernel::Init() { return RET_OK; }
+int TensorListReserveCPUKernel::Init() {
+  CHECK_LESS_RETURN(in_tensors_.size(), 2);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  return RET_OK;
+}
 
 int TensorListReserveCPUKernel::Run() {
   auto input0 = in_tensors_.at(0);
   auto input1 = in_tensors_.at(1);
-  int num_elements = reinterpret_cast<int *>(input1->data_c())[0];
   MS_ASSERT(input1->data_c() != nullptr);
+  int num_elements = reinterpret_cast<int *>(input1->data_c())[0];
   auto output = reinterpret_cast<lite::TensorList *>(out_tensors_[0]);
   if (output->tensors().size() < static_cast<uint32_t>(num_elements)) {
     auto ele_shape_ptr = reinterpret_cast<int *>(input0->data_c());
@@ -42,7 +46,11 @@ int TensorListReserveCPUKernel::Run() {
     std::vector<std::vector<int> > tmp_shape(num_elements, std::vector<int>());
     output->set_element_shape(std::vector<int>(ele_shape_ptr, ele_shape_ptr + input0->ElementsNum()));
     output->set_shape(std::vector<int>(1, num_elements));
-    output->MallocTensorListData(kTypeUnknown, tmp_shape);
+    auto ret = output->MallocTensorListData(kTypeUnknown, tmp_shape);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Failed to MallocTensorListData";
+      return ret;
+    }
   }
   output->set_tensors_data_type(element_dtype_);
   return RET_OK;

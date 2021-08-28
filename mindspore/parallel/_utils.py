@@ -43,6 +43,23 @@ def _get_pipeline_stages():
     return auto_parallel_context().get_pipeline_stages()
 
 
+def _check_task_sink_envs():
+    """
+    Check whether task_sink environment variables have been exported or not.
+
+    return True if task_sink environment variables have been exported, False otherwise.
+    """
+    import os
+    task_sink = os.getenv("SINGLE_OP_MODE")
+    if task_sink:
+        try:
+            if int(task_sink) == 1:
+                return False
+        except ValueError:
+            return True
+    return True
+
+
 def _check_full_batch():
     """
     full_batch could only be used under semi_auto_parallel or auto_parallel, check it.
@@ -58,20 +75,20 @@ def _check_full_batch():
 
 def _need_to_full():
     """Check whether to convert input to full shape or tensor."""
+    if _get_parallel_mode() not in ("semi_auto_parallel", "auto_parallel"):
+        return False
     dataset_strategy = context.get_auto_parallel_context("dataset_strategy")
-    if dataset_strategy:
+    if dataset_strategy and dataset_strategy not in ("data_parallel", "full_batch"):
         return True
-    parallel_mode = _get_parallel_mode()
-    full_batch = _get_full_batch()
-    need = ((parallel_mode in ("semi_auto_parallel", "auto_parallel"))
-            and (not full_batch))
-    return need
+    return not _get_full_batch()
 
 
 def _to_full_shapes(shapes, device_num):
     """Expanding batch dimension according to device_num, adapt to mindspore minddata graph solution."""
     new_shapes = []
-    dataset_strategy = context.get_auto_parallel_context("dataset_strategy")
+    dataset_strategy = ()
+    if context.get_auto_parallel_context("dataset_strategy") not in ("data_parallel", "full_batch"):
+        dataset_strategy = context.get_auto_parallel_context("dataset_strategy")
     if dataset_strategy:
         if len(shapes) != len(dataset_strategy):
             raise ValueError("The input shapes size {} is not equal to "
@@ -108,7 +125,9 @@ def _to_full_tensor(elem, global_device_num, global_rank, scaling_sens=None):
     if stage_rank >= device_num:
         raise ValueError("The global rank must be smaller than device number, the global rank is {}, "
                          "the device num is {}".format(stage_rank, device_num))
-    dataset_strategy = context.get_auto_parallel_context("dataset_strategy")
+    dataset_strategy = ()
+    if context.get_auto_parallel_context("dataset_strategy") not in ("data_parallel", "full_batch"):
+        dataset_strategy = context.get_auto_parallel_context("dataset_strategy")
     if elem and dataset_strategy:
         if len(elem) != len(dataset_strategy):
             raise ValueError("The input size {} is not equal to "

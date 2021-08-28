@@ -83,6 +83,8 @@ def array(obj, dtype=None, copy=True, ndmin=0):
         >>> print(np.array([1,2,3]))
         [1 2 3]
     """
+    if dtype is not None:
+        dtype = _check_dtype(dtype)
     res = asarray(obj, dtype)
 
     if ndmin > res.ndim:
@@ -163,6 +165,8 @@ def asarray(a, dtype=None):
         >>> print(np.asarray([1,2,3]))
         [1 2 3]
     """
+    if dtype is not None:
+        dtype = _check_dtype(dtype)
     if isinstance(a, Tensor):
         if dtype is None or dtype == a.dtype:
             return a
@@ -235,12 +239,12 @@ def copy_(a):
 
     Args:
         a (Union[int, float, bool, list, tuple, Tensor]): Input data, in any form that can
-            be converted to a `Tensor`. This includes Tensor, list, tuple and numbers.
+            be converted to a Tensor. This includes Tensor, list, tuple and numbers.
 
     Returns:
         Tensor, has the same data as `a`.
 
-     Raises:
+    Raises:
         TypeError: If input `a` has type not specified above.
         ValueError: If input `a` has different sizes at different dimensions.
 
