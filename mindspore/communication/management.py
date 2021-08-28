@@ -36,6 +36,22 @@ def _get_group(group):
         return GlobalComm.WORLD_COMM_GROUP
     return group
 
+def _check_task_sink_envs():
+    """
+    Check whether task_sink environment variables have been exported or not.
+
+    return True if task_sink environment variables have been exported, False otherwise.
+    """
+    import os
+    task_sink = os.getenv("GRAPH_OP_RUN")
+    if task_sink:
+        try:
+            if int(task_sink) == 1:
+                return False
+        except ValueError:
+            return True
+    return True
+
 
 def _check_parallel_envs():
     """
@@ -86,7 +102,13 @@ def init(backend_name=None):
     """
     if _is_role_pserver() or _is_role_sched():
         return
+    task_sink = _check_task_sink_envs()
     device_target = context.get_context("device_target")
+    mode = context.get_context("mode")
+    mpi_init = False
+    if not task_sink and mode == context.GRAPH_MODE:
+        mpi_init = True
+
     if backend_name is None:
         if device_target == "Ascend":
             backend_name = "hccl"
@@ -101,9 +123,12 @@ def init(backend_name=None):
     if backend_name == "hccl":
         if device_target != "Ascend":
             raise RuntimeError("Device target should be 'Ascend' to init hccl, but got {}".format(device_target))
-        _check_parallel_envs()
+        if not mpi_init:
+            _check_parallel_envs()
+            GlobalComm.BACKEND = Backend("hccl")
+        else:
+            GlobalComm.BACKEND = Backend("hccl_mpi")
         init_hccl()
-        GlobalComm.BACKEND = Backend("hccl")
         GlobalComm.WORLD_COMM_GROUP = HCCL_WORLD_COMM_GROUP
         GlobalComm.INITED = True
     elif backend_name == "nccl":
@@ -137,8 +162,7 @@ def get_rank(group=GlobalComm.WORLD_COMM_GROUP):
 
     Args:
         group (str): The communication group to work on. Normally, the group should be created by create_group,
-                     otherwise, using the default group.
-        Default: WORLD_COMM_GROUP.
+                     otherwise, using the default group. Default: WORLD_COMM_GROUP.
 
     Returns:
         int, the rank ID of the calling process within the group.
@@ -161,8 +185,7 @@ def get_local_rank(group=GlobalComm.WORLD_COMM_GROUP):
 
     Args:
         group (str): The communication group to work on. Normally, the group should be created by create_group,
-                     otherwise, using the default group.
-        Default: WORLD_COMM_GROUP.
+                     otherwise, using the default group. Default: WORLD_COMM_GROUP.
 
     Returns:
         int, the local rank ID of the calling process within the group.
@@ -184,8 +207,7 @@ def get_group_size(group=GlobalComm.WORLD_COMM_GROUP):
 
     Args:
         group (str): The communication group to work on. Normally, the group should be created by create_group,
-                     otherwise, using the default group.
-        Default: WORLD_COMM_GROUP.
+                     otherwise, using the default group. Default: WORLD_COMM_GROUP.
 
     Returns:
         int, the rank size of the group.
@@ -208,7 +230,7 @@ def get_local_rank_size(group=GlobalComm.WORLD_COMM_GROUP):
 
     Args:
         group (str): The communication group to work on. The group is created by create_group
-                     or the default world communication group.
+                     or the default world communication group. Default: WORLD_COMM_GROUP.
 
     Returns:
         int, the local rank size where the calling process is within the group.
@@ -308,7 +330,7 @@ def create_group(group, rank_ids):
     Raises:
         TypeError: If group is not a string or `rank_ids` is not a list.
         ValueError: If `rank_ids` size is not larger than 1, or `rank_ids` has duplicate data, or backend is invalid.
-        RuntimeError: If hccl/nccl is not available or MindSpore is GPU version..
+        RuntimeError: If hccl is not available or MindSpore is GPU version.
 
     Examples:
         >>> from mindspore.context import set_context

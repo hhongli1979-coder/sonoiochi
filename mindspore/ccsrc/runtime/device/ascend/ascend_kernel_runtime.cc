@@ -43,6 +43,9 @@
 #include "graphengine/inc/external/acl/error_codes/rt_error_codes.h"
 #include "common/util/error_manager/error_manager.h"
 #include "debug/anf_ir_dump.h"
+#include "frontend/parallel/context.h"
+#include "utils/comm_manager.h"
+#include "utils/runtime_error_codes.h"
 #ifdef MEM_REUSE_DEBUG
 #include "backend/optimizer/mem_reuse/mem_reuse_checker.h"
 #include "debug/env_config_parser.h"
@@ -77,6 +80,7 @@ constexpr size_t kPathMax = 4096;
 
 namespace mindspore::device::ascend {
 static thread_local rtContext_t thread_local_rt_context{nullptr};
+constexpr auto kUnknowErrorString = "Unknown error occurred";
 namespace {
 std::string GetRankIdStr() {
   auto context_ptr = MsContext::GetInstance();
@@ -264,6 +268,10 @@ void AscendKernelRuntime::ReleaseDeviceRes() {
   (void)ResetDevice(device_id);
   (void)ProfilingManager::GetInstance().StopProfiling();
   current_graph_ = nullptr;
+  if (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode &&
+      !context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK)) {
+    HcclCollectiveGroup::instance().FinalizeCollective();
+  }
   MS_LOG(INFO) << "Ascend finalize end";
 }
 
@@ -275,7 +283,7 @@ void AscendKernelRuntime::PreInit() {
   auto ret = ProfilingManager::GetInstance().StartupProfiling(device_id_);
   if (!ret) {
     const string &error_message = ErrorManager::GetInstance().GetErrorMessage();
-    if (!error_message.empty()) {
+    if (!error_message.empty() && error_message.find(kUnknowErrorString) == string::npos) {
       MS_LOG(ERROR) << "Ascend error occurred, error message:\n" << error_message;
     }
     MS_EXCEPTION(DeviceProcessError) << "StartupProfiling failed.";
@@ -335,7 +343,7 @@ bool AscendKernelRuntime::Init() {
     }
   } catch (const std::exception &e) {
     const string &error_message = ErrorManager::GetInstance().GetErrorMessage();
-    if (!error_message.empty()) {
+    if (!error_message.empty() && error_message.find(kUnknowErrorString) == string::npos) {
       MS_LOG(ERROR) << "Ascend error occurred, error message:\n" << error_message;
     }
     throw;
@@ -576,6 +584,7 @@ void AscendKernelRuntime::TaskFailCallback(rtExceptionInfo *task_fail_info) {
                         << "Task overflow infos task_id: " << task_fail_info->taskid
                         << ", stream_id: " << task_fail_info->streamid << ", tid: " << task_fail_info->tid
                         << ", device_id: " << task_fail_info->deviceid << ", retcode: " << task_fail_info->retcode
+                        << " (" << GetErrorMsg(task_fail_info->retcode) << ")"
                         << ", trace: " << trace::DumpSourceLines(node);
         overflow_tasks_[key] = 1;
       } else {
@@ -607,28 +616,49 @@ CNodePtr AscendKernelRuntime::GetErrorNodeName(uint32_t streamid, uint32_t taski
   return nullptr;
 }
 
+std::string AscendKernelRuntime::GetDumpPath() {
+  uint32_t rank_id = 0;
+  auto inst = parallel::ParallelContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(inst);
+  if (inst->parallel_mode() != parallel::STAND_ALONE) {
+    if (!CommManager::GetInstance().GetRankID(kHcclWorldGroup, &rank_id)) {
+      MS_LOG(WARNING) << "Get rank id failed.";
+    }
+  }
+
+  auto ms_om_path = common::GetEnv("MS_OM_PATH");
+  std::string path;
+  if (ms_om_path.empty()) {
+    MS_LOG(WARNING) << "MS_OM_PATH is null, so dump to process local path, as ./rank_id/...";
+    path = "./" + std::to_string(rank_id);
+  } else {
+    path = ms_om_path + "/" + std::to_string(rank_id);
+  }
+  return path;
+}
+
 void AscendKernelRuntime::DumpTaskExceptionInfo(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
-  const std::string local_path = std::string("./task_error_dump/") + std::to_string(task_fail_infoes_.at(0).deviceid);
-  if (access(local_path.c_str(), F_OK) == 0) {
-    if (!DeleteDumpDir(local_path)) {
-      MS_LOG(ERROR) << "Delete dump directory " << local_path << " failed";
+  const std::string path = GetDumpPath();
+  if (access(path.c_str(), F_OK) == 0) {
+    if (!DeleteDumpDir(path)) {
+      MS_LOG(ERROR) << "Delete dump directory " << path << " failed";
     }
   }
   for (const auto &task_fail_info : task_fail_infoes_) {
     MS_LOG(ERROR) << "Task fail infos task_id: " << task_fail_info.taskid << ", stream_id: " << task_fail_info.streamid
                   << ", tid: " << task_fail_info.tid << ", device_id: " << task_fail_info.deviceid
-                  << ", retcode: " << task_fail_info.retcode;
+                  << ", retcode: " << task_fail_info.retcode << " (" << GetErrorMsg(task_fail_info.retcode) << ")";
     auto node = AscendKernelRuntime::GetErrorNodeName(task_fail_info.streamid, task_fail_info.taskid);
     // Dump error data in local path
     if (node == nullptr) {
       continue;
     }
     auto full_scope_name = node->fullname_with_scope();
-    MS_LOG(ERROR) << "Dump node (" << full_scope_name << ") task error input/output data to: " << local_path
+    MS_LOG(ERROR) << "Dump node (" << full_scope_name << ") task error input/output data to: " << path
                   << " trace: " << trace::DumpSourceLines(node);
-    E2eDump::DumpInputImpl(node, false, local_path, &full_scope_name, nullptr);
-    E2eDump::DumpOutputImpl(node, false, local_path, &full_scope_name, nullptr);
+    E2eDump::DumpInputImpl(node, false, path, &full_scope_name, nullptr);
+    E2eDump::DumpOutputImpl(node, false, path, &full_scope_name, nullptr);
   }
 }
 
@@ -856,7 +886,7 @@ bool AscendKernelRuntime::RunTask(const session::KernelGraph *graph) {
     DumpTaskExceptionInfo(graph);
     std::string file_name = "task_error_debug" + std::to_string(graph->graph_id()) + ".ir";
     auto graph_tmp = std::make_shared<session::KernelGraph>(*graph);
-    DumpIR(file_name, graph_tmp);
+    DumpIR(file_name, graph_tmp, true);
 #ifdef ENABLE_TDTQUE
     // Run task error, we should call TdtHostDestroy to release tdt to avoid DeviceQueueOp hostPush hung
     // case1: cpu usage 100% cause thread/process exit, but some tdt thread remain in backend

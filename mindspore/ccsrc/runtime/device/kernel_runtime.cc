@@ -32,7 +32,7 @@
 #include "utils/utils.h"
 #include "frontend/parallel/context.h"
 #include "debug/env_config_parser.h"
-#include "runtime/device/pynative_profiling.h"
+#include "pipeline/pynative/pynative_profiling.h"
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/ps_cache/ps_cache_manager.h"
 #endif
@@ -66,7 +66,6 @@ std::vector<AnfNodePtr> GetGraphInputs(const session::KernelGraph *graph) {
 }
 }  // namespace
 constexpr size_t kMinInputSize = 2;
-
 KernelRuntime::~KernelRuntime() {}
 
 bool KernelRuntime::Load(session::KernelGraph *graph, bool is_task_sink) { return true; }
@@ -527,7 +526,7 @@ void KernelRuntime::AssignCommunicationNodeOutputMem(MemType type, const AnfNode
       return;
     }
     if (context_ptr->get_param<bool>(MS_CTX_ENABLE_HCCL)) {
-      mem_size = mem_manager_->GetCommonAlignSize(mem_size);
+      mem_size = MemoryManager::GetCommonAlignSize(mem_size);
     }
     total_size += mem_size;
     align_size_list.emplace_back(mem_size);
@@ -582,7 +581,7 @@ DeviceAddressPtr KernelRuntime::PreAssignCNodeMemory(const AnfNodePtr &anf_node,
   MS_EXCEPTION_IF_NULL(kernel_mod);
   auto output_sizes = kernel_mod->GetOutputSizeList();
   if (output_sizes.size() <= index) {
-    MS_LOG(EXCEPTION) << "Previous node output size < node index";
+    MS_LOG(EXCEPTION) << "Previous node output size " << output_sizes.size() << " <= node index " << index;
   }
   std::string output_format = AnfAlgo::GetOutputFormat(anf_node, index);
   auto output_type = AnfAlgo::GetOutputDeviceDataType(anf_node, index);
@@ -614,7 +613,7 @@ void KernelRuntime::AssignCommunicationNodeInputMem(MemType type, const AnfNodeP
       MS_LOG(EXCEPTION) << "Communication node inputs only support CNode";
     }
     MS_EXCEPTION_IF_NULL(address);
-    auto mem_size = mem_manager_->GetCommonAlignSize(address->size());
+    auto mem_size = MemoryManager::GetCommonAlignSize(address->size());
     total_size += mem_size;
     addr_size.emplace_back(address, mem_size);
   }
@@ -958,7 +957,7 @@ void KernelRuntime::GenAddrCleanLaunchArgs(const CNodePtr &cnode, AddressPtrList
 }
 
 void KernelRuntime::LaunchKernelEvent(const std::vector<std::vector<std::function<void()>>> &kernel_events,
-                                      size_t index) {
+                                      size_t index) const {
   if (index >= kernel_events.size()) {
     return;
   }
@@ -987,10 +986,9 @@ bool KernelRuntime::LaunchKernelWithPynativeProfiling(kernel::KernelMod *kernel_
   end->SyncEvent();
   start->ElapsedTime(&cost_time, end.get());
   auto launch_end_time = GetTime();
-  auto &profiler_inst = PynativeProfiler::GetInstance();
   double launch_start_time = launch_end_time - cost_time / kBasicTimeTransferUnit;
   auto op_launch_start_time_end_time = std::make_pair(launch_start_time, launch_end_time);
-  profiler_inst.SetOpNameAndLaunchTime(std::make_pair(op_name, op_launch_start_time_end_time));
+  PynativeProfiler::SetOpNameAndLaunchTime(std::make_pair(op_name, op_launch_start_time_end_time));
   if (!ret) {
     MS_LOG(EXCEPTION) << "Launch kernel failed, kernel name is : " << op_name;
   }

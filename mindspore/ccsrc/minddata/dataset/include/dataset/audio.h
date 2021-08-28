@@ -54,9 +54,9 @@ class Angle final : public TensorTransform {
 class BandBiquad final : public TensorTransform {
  public:
   /// \brief Constructor.
-  /// \param[in] sample_rate Sampling rate of the waveform, e.g. 44100 (Hz).
+  /// \param[in] sample_rate Sampling rate of the waveform, e.g. 44100 (Hz), the value can't be zero.
   /// \param[in] central_freq Central frequency (in Hz).
-  /// \param[in] Q Quality factor, https://en.wikipedia.org/wiki/Q_factor (Default: 0.707).
+  /// \param[in] Q Quality factor, https://en.wikipedia.org/wiki/Q_factor, range: (0, 1] (Default: 0.707).
   /// \param[in] noise Choose alternate mode for un-pitched audio or mode oriented to pitched audio(Default: False).
   explicit BandBiquad(int32_t sample_rate, float central_freq, float Q = 0.707, bool noise = false);
 
@@ -76,9 +76,9 @@ class BandBiquad final : public TensorTransform {
 /// \brief Design two-pole allpass filter. Similar to SoX implementation.
 class AllpassBiquad final : public TensorTransform {
  public:
-  /// \param[in] sample_rate Sampling rate of the waveform, e.g. 44100 (Hz).
+  /// \param[in] sample_rate Sampling rate of the waveform, e.g. 44100 (Hz), the value can't be zero.
   /// \param[in] central_freq Central frequency (in Hz).
-  /// \param[in] Q https://en.wikipedia.org/wiki/Q_factor (Default: 0.707).
+  /// \param[in] Q Quality factor, https://en.wikipedia.org/wiki/Q_factor, range: (0, 1] (Default: 0.707).
   explicit AllpassBiquad(int32_t sample_rate, float central_freq, float Q = 0.707);
 
   /// \brief Destructor.
@@ -99,10 +99,11 @@ class AllpassBiquad final : public TensorTransform {
 class AmplitudeToDB final : public TensorTransform {
  public:
   /// \brief Constructor.
-  /// \param[in] stype ['kPower', 'kMagnitude'].
-  /// \param[in] ref_value Calculate db_multiplier.
-  /// \param[in] amin Clamp the input waveform.
-  /// \param[in] top_db Decibels cut-off value.
+  /// \param[in] stype Scale of input tensor, must be one of [ScaleType::kPower, ScaleType::kMagnitude] (Default:
+  ///    ScaleType::kPower).
+  /// \param[in] ref_value Calculate db_multiplier (Default: 1.0).
+  /// \param[in] amin Minimum threshold for input tensor and ref_value (Default: 1e-10). It must be greater than zero.
+  /// \param[in] top_db Decibels cut-off value (Default: 80.0). It must be greater than or equal to zero.
   explicit AmplitudeToDB(ScaleType stype = ScaleType::kPower, float ref_value = 1.0, float amin = 1e-10,
                          float top_db = 80.0);
 
@@ -123,10 +124,10 @@ class AmplitudeToDB final : public TensorTransform {
 class BandpassBiquad final : public TensorTransform {
  public:
   /// \brief Constructor.
-  /// \param[in] sample_rate Sampling rate of the waveform, e.g. 44100 (Hz).
+  /// \param[in] sample_rate Sampling rate of the waveform, e.g. 44100 (Hz), the value can't be zero.
   /// \param[in] central_freq Central frequency (in Hz).
-  /// \param[in] Q Quality factor, https://en.wikipedia.org/wiki/Q_factor (Default: 0.707).
-  /// \param[in] const_skirt_gain, If ``True``, uses a constant skirt gain (peak gain = Q). If ``False``, uses a
+  /// \param[in] Q Quality factor, https://en.wikipedia.org/wiki/Q_factor, range: (0, 1] (Default: 0.707).
+  /// \param[in] const_skirt_gain, If True, uses a constant skirt gain (peak gain = Q). If False, uses a
   ///     constant 0dB peak gain (Default: False).
   explicit BandpassBiquad(int32_t sample_rate, float central_freq, float Q = 0.707, bool const_skirt_gain = false);
 
@@ -147,9 +148,9 @@ class BandpassBiquad final : public TensorTransform {
 class BandrejectBiquad final : public TensorTransform {
  public:
   /// \brief Constructor.
-  /// \param[in] sample_rate Sampling rate of the waveform, e.g. 44100 (Hz).
+  /// \param[in] sample_rate Sampling rate of the waveform, e.g. 44100 (Hz), the value can't be zero.
   /// \param[in] central_freq Central frequency (in Hz).
-  /// \param[in] Q Quality factor, https://en.wikipedia.org/wiki/Q_factor (Default: 0.707).
+  /// \param[in] Q Quality factor, https://en.wikipedia.org/wiki/Q_factor, range: (0, 1] (Default: 0.707).
   explicit BandrejectBiquad(int32_t sample_rate, float central_freq, float Q = 0.707);
 
   /// \brief Destructor.
@@ -169,10 +170,10 @@ class BandrejectBiquad final : public TensorTransform {
 class BassBiquad final : public TensorTransform {
  public:
   /// \brief Constructor.
-  /// \param[in] sample_rate Sampling rate of the waveform, e.g. 44100 (Hz).
+  /// \param[in] sample_rate Sampling rate of the waveform, e.g. 44100 (Hz), the value can't be zero.
   /// \param[in] gain Desired gain at the boost (or attenuation) in dB.
   /// \param[in] central_freq Central frequency (in Hz).
-  /// \param[in] Q https://en.wikipedia.org/wiki/Q_factor (Default: 0.707).
+  /// \param[in] Q Quality factor, https://en.wikipedia.org/wiki/Q_factor, range: (0, 1] (Default: 0.707).
   explicit BassBiquad(int32_t sample_rate, float gain, float central_freq = 100, float Q = 0.707);
 
   /// \brief Destructor.
@@ -215,13 +216,13 @@ class FrequencyMasking final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] iid_masks Whether to apply different masks to each example.
-  /// \param[in] frequency_mask_param Maximum possible length of the mask.
+  /// \param[in] frequency_mask_param Maximum possible length of the mask, range: [0, freq_length] (Default: 0).
   ///     Indices uniformly sampled from [0, frequency_mask_param].
   ///     Mask width when iid_masks=true.
-  /// \param[in] mask_start Mask start when iid_masks=true.
+  /// \param[in] mask_start Mask start when iid_masks=true, range: [0, freq_length-frequency_mask_param] (Default: 0).
   /// \param[in] mask_value Mask value.
   explicit FrequencyMasking(bool iid_masks = false, int32_t frequency_mask_param = 0, int32_t mask_start = 0,
-                            double mask_value = 0.0);
+                            float mask_value = 0.0);
 
   /// \brief Destructor.
   ~FrequencyMasking() = default;
@@ -242,13 +243,13 @@ class TimeMasking final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] iid_masks Whether to apply different masks to each example.
-  /// \param[in] time_mask_param Maximum possible length of the mask.
+  /// \param[in] time_mask_param Maximum possible length of the mask, range: [0, time_length] (Default: 0).
   ///     Indices uniformly sampled from [0, time_mask_param].
   ///     Mask width when iid_masks=true.
-  /// \param[in] mask_start Mask start when iid_masks=true.
+  /// \param[in] mask_start Mask start when iid_masks=true, range: [0, time_length-time_mask_param] (Default: 0).
   /// \param[in] mask_value Mask value.
-  explicit TimeMasking(bool iid_masks = false, int64_t time_mask_param = 0, int64_t mask_start = 0,
-                       double mask_value = 0.0);
+  explicit TimeMasking(bool iid_masks = false, int32_t time_mask_param = 0, int32_t mask_start = 0,
+                       float mask_value = 0.0);
 
   /// \brief Destructor.
   ~TimeMasking() = default;

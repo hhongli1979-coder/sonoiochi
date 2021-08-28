@@ -83,7 +83,7 @@ class AmplitudeToDB(AudioTensorOperation):
         stype (ScaleType, optional): Scale of the input tensor (default=ScaleType.POWER).
             It can be one of ScaleType.MAGNITUDE or ScaleType.POWER.
         ref_value (float, optional): Param for generate db_multiplier.
-        amin (float, optional): Lower bound to clamp the input waveform.
+        amin (float, optional): Lower bound to clamp the input waveform. It must be greater than zero.
         top_db (float, optional): Minimum cut-off decibels. The range of values is non-negative.
             Commonly set at 80 (default=80.0).
     Examples:
@@ -273,9 +273,10 @@ class FrequencyMasking(AudioTensorOperation):
 
     Args:
         iid_masks (bool, optional): Whether to apply different masks to each example (default=false).
-        frequency_mask_param (int): Maximum possible length of the mask (default=0).
+        frequency_mask_param (int): Maximum possible length of the mask, range: [0, freq_length] (default=0).
             Indices uniformly sampled from [0, frequency_mask_param].
-        mask_start (int): Mask start when iid_masks=true (default=0).
+        mask_start (int): Mask start takes effect when iid_masks=true,
+            range: [0, freq_length-frequency_mask_param] (default=0).
         mask_value (double): Mask value (default=0.0).
 
     Examples:
@@ -304,9 +305,10 @@ class TimeMasking(AudioTensorOperation):
 
     Args:
         iid_masks (bool, optional): Whether to apply different masks to each example (default=false).
-        time_mask_param (int): Maximum possible length of the mask (default=0).
+        time_mask_param (int): Maximum possible length of the mask, range: [0, time_length] (default=0).
             Indices uniformly sampled from [0, time_mask_param].
-        mask_start (int): Mask start takes effect when iid_masks=true (default=0).
+        mask_start (int): Mask start takes effect when iid_masks=true,
+            range: [0, time_length-time_mask_param] (default=0).
         mask_value (double): Mask value (default=0.0).
 
     Examples:

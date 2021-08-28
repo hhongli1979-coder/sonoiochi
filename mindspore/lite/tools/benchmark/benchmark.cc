@@ -142,6 +142,7 @@ int Benchmark::ReadTensorData(std::ifstream &in_file_stream, const std::string &
     MS_LOG(ERROR) << "New CheckTensor failed, tensor name: " << tensor_name;
     return RET_ERROR;
   }
+  this->benchmark_tensor_names_.push_back(tensor_name);
   this->benchmark_data_.insert(std::make_pair(tensor_name, check_tensor));
   return RET_OK;
 }
@@ -175,6 +176,11 @@ int Benchmark::CompareOutput() {
   std::cout << "================ Comparing Output data ================" << std::endl;
   float total_bias = 0;
   int total_size = 0;
+  // check the output tensor name.
+  if (this->benchmark_tensor_names_ != session_->GetOutputTensorNames()) {
+    MS_LOG(ERROR) << "The output tensor name is wrong.";
+    return RET_ERROR;
+  }
   for (const auto &calib_tensor : benchmark_data_) {
     std::string tensor_name = calib_tensor.first;
     tensor::MSTensor *tensor = session_->GetOutputByTensorName(tensor_name);
@@ -184,7 +190,8 @@ int Benchmark::CompareOutput() {
     }
     int ret;
     if (tensor->data_type() == kObjectTypeString) {
-      ret = CompareStringData(tensor_name, tensor);
+      std::vector<std::string> output_strings = MSTensorToStrings(tensor);
+      ret = CompareStringData(tensor_name, calib_tensor.second->strings_data, output_strings);
     } else {
       ret = CompareDataGetTotalBiasAndSize(tensor_name, tensor, &total_bias, &total_size);
     }
@@ -725,12 +732,12 @@ std::string GenerateOutputFileName(tensor::MSTensor *tensor, const std::string &
   for (const auto &dim : tensor->shape()) {
     file_name += std::to_string(dim) + "_";
   }
-  if (TYPE_ID_MAP.find(tensor->data_type()) != TYPE_ID_MAP.end()) {
-    file_name += TYPE_ID_MAP.at(tensor->data_type());
+  if (kTypeIdMap.find(tensor->data_type()) != kTypeIdMap.end()) {
+    file_name += kTypeIdMap.at(tensor->data_type());
   }
   auto tensor_format = static_cast<schema::Format>(static_cast<lite::Tensor *>(tensor)->format());
-  if (TENSOR_FORMAT_MAP.find(tensor_format) != TENSOR_FORMAT_MAP.end()) {
-    file_name += "_" + TENSOR_FORMAT_MAP.at(tensor_format) + ".bin";
+  if (kTensorFormatMap.find(tensor_format) != kTensorFormatMap.end()) {
+    file_name += "_" + kTensorFormatMap.at(tensor_format) + ".bin";
   }
   return file_name;
 }

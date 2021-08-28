@@ -18,12 +18,6 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_L
     message(FATAL_ERROR "GCC version ${CMAKE_CXX_COMPILER_VERSION} must not be less than 7.3.0")
 endif()
 
-if(PLATFORM_ARM32 AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 9.0)
-    set(ENABLE_FP16 "off")
-    message(STATUS "If you want to build fp16 in arm82_a32, \
-    your Clang version:[${CMAKE_CXX_COMPILER_VERSION}] must not be less than 9.0 and please use android nkd r21e!")
-endif()
-
 #Options that can be configured through environment variables or manually
 set(MSLITE_GPU_BACKEND "" CACHE STRING "enable gpu backend, \
     only arm64 support opencl, only x86_64 support tensorrt, opencl/cuda/tensorrt/off")
@@ -37,7 +31,7 @@ option(MSLITE_ENABLE_TESTCASES "enable testcase" off)
 option(MSLITE_ENABLE_NNIE "enable NNIE" off)
 option(MSLITE_ENABLE_RUNTIME_PASS "enable runtime pass" on)
 option(MSLITE_COMPILE_NNIE "compile NNIE" off)
-option(MSLITE_ENABLE_HIGH_PERFORMANCE "enable high performance" on)
+option(MSLITE_ENABLE_HIGH_PERFORMANCE "enable high performance" off)
 option(MSLITE_STRING_KERNEL "enable string kernel" on)
 option(MSLITE_CONTROLFLOW_TENSORLIST "enable control and tensorlist" on)
 option(MSLITE_AUTO_PARALLEL "enable automatic parallelism" on)
@@ -46,6 +40,7 @@ option(MSLITE_CUSTOM_KERNEL_REGISTRY "enable extend kernel registry" on)
 option(MSLITE_ENABLE_MINDRT "enable mindrt use" on)
 option(MSLITE_DELEGATE_USE "enable delegate use" on)
 option(MSLITE_ENABLE_V0 "support v0 schema" on)
+option(MSLITE_ENABLE_FP16 "Whether to compile Fp16 operator" off)
 
 #Option that can be configured through manually
 option(ENABLE_VERBOSE "" off)
@@ -117,6 +112,12 @@ endif()
 if(DEFINED ENV{MSLITE_DELEGATE_USE})
     set(MSLITE_DELEGATE_USE $ENV{MSLITE_DELEGATE_USE})
 endif()
+if(DEFINED ENV{MSLITE_ENABLE_V0})
+    set(MSLITE_ENABLE_V0 $ENV{MSLITE_ENABLE_V0})
+endif()
+if(DEFINED ENV{MSLITE_ENABLE_FP16})
+    set(MSLITE_ENABLE_FP16 $ENV{MSLITE_ENABLE_FP16})
+endif()
 
 if(PLATFORM_ARM64)
     if(MSLITE_GPU_BACKEND STREQUAL "")
@@ -182,7 +183,7 @@ if(MSVC)
   set(MSLITE_ENABLE_CONVERTER off)
 endif()
 
-if(MSLITE_ENABLE_CONVERTER AND (
+if((MSLITE_ENABLE_CONVERTER OR MSLITE_ENABLE_TESTCASES) AND (
         NOT MSLITE_ENABLE_MINDRT
         OR NOT MSLITE_STRING_KERNEL
         OR NOT MSLITE_CONTROLFLOW_TENSORLIST
@@ -190,30 +191,42 @@ if(MSLITE_ENABLE_CONVERTER AND (
         OR NOT MSLITE_CUSTOM_KERNEL_REGISTRY))
     message(FATAL_ERROR "If one of 'MSLITE_ENABLE_MINDRT MSLITE_STRING_KERNEL "
             "MSLITE_CONTROLFLOW_TENSORLIST MSLITE_WEIGHT_DECODE MSLITE_CUSTOM_KERNEL_REGISTRY'"
-            "is configured as off, MSLITE_ENABLE_CONVERTER must also be configured as off")
+            "is configured as off, MSLITE_ENABLE_CONVERTER and MSLITE_ENABLE_TESTCASES must also be configured as off")
+endif()
+
+if(((MSLITE_GPU_BACKEND STREQUAL tensorrt) OR MSLITE_ENABLE_NPU) AND (
+        NOT MSLITE_DELEGATE_USE))
+    message(FATAL_ERROR "If MSLITE_DELEGATE_USE use is configured as off, MSLITE_ENABLE_NPU must also be configured
+    as off and MSLITE_GPU_BACKEND nor can it be configured as tensorrt.")
+endif()
+
+if(MSLITE_ENABLE_FP16 AND PLATFORM_ARM32 AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang"
+        AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 9.0)
+    message(FATAL_ERROR "If you want to build fp16 in arm82_a32, \
+    your Clang version:[${CMAKE_CXX_COMPILER_VERSION}] must not be less than 9.0 and please use android nkd r21e!")
 endif()
 
 message(STATUS "************MindSpore Lite Build Option:************")
-message(STATUS "\tMSLITE_GPU_BACKEND      = \t${MSLITE_GPU_BACKEND}")
-message(STATUS "\tMSLITE_ENABLE_NPU       = \t${MSLITE_ENABLE_NPU}")
-message(STATUS "\tMSLITE_ENABLE_TRAIN     = \t${MSLITE_ENABLE_TRAIN}")
-message(STATUS "\tMSLITE_ENABLE_SSE       = \t${MSLITE_ENABLE_SSE}")
-message(STATUS "\tMSLITE_ENABLE_AVX       = \t${MSLITE_ENABLE_AVX}")
-message(STATUS "\tMSLITE_ENABLE_CONVERTER = \t${MSLITE_ENABLE_CONVERTER}")
-message(STATUS "\tMSLITE_ENABLE_TOOLS     = \t${MSLITE_ENABLE_TOOLS}")
-message(STATUS "\tMSLITE_ENABLE_TESTCASES = \t${MSLITE_ENABLE_TESTCASES}")
-message(STATUS "\tMSLITE_ENABLE_HIGH_PERFORMANCE = \t${MSLITE_ENABLE_HIGH_PERFORMANCE}")
-message(STATUS "\tMSLITE_ENABLE_RUNTIME_PASS = \t${MSLITE_ENABLE_RUNTIME_PASS}")
-message(STATUS "\tMSLITE_STRING_KERNEL = \t${MSLITE_STRING_KERNEL}")
-message(STATUS "\tMSLITE_CONTROLFLOW_TENSORLIST = \t${MSLITE_CONTROLFLOW_TENSORLIST}")
-message(STATUS "\tMSLITE_AUTO_PARALLEL = \t${MSLITE_AUTO_PARALLEL}")
-message(STATUS "\tMSLITE_WEIGHT_DECODE = \t${MSLITE_WEIGHT_DECODE}")
-message(STATUS "\tMSLITE_CUSTOM_KERNEL_REGISTRY = \t${MSLITE_CUSTOM_KERNEL_REGISTRY}")
-message(STATUS "\tMSLITE_ENABLE_MINDRT = \t${MSLITE_ENABLE_MINDRT}")
-message(STATUS "\tMSLITE_ENABLE_V0 = \t${MSLITE_ENABLE_V0}")
-message(STATUS "\tBUILD_MINDDATA = \t${BUILD_MINDDATA}")
-message(STATUS "\tMSLITE_DELEGATE_USE = \t${MSLITE_DELEGATE_USE}")
-
+message(STATUS "\tMSLITE_GPU_BACKEND                = \t${MSLITE_GPU_BACKEND}")
+message(STATUS "\tMSLITE_ENABLE_NPU                 = \t${MSLITE_ENABLE_NPU}")
+message(STATUS "\tMSLITE_ENABLE_TRAIN               = \t${MSLITE_ENABLE_TRAIN}")
+message(STATUS "\tMSLITE_ENABLE_SSE                 = \t${MSLITE_ENABLE_SSE}")
+message(STATUS "\tMSLITE_ENABLE_AVX                 = \t${MSLITE_ENABLE_AVX}")
+message(STATUS "\tMSLITE_ENABLE_CONVERTER           = \t${MSLITE_ENABLE_CONVERTER}")
+message(STATUS "\tMSLITE_ENABLE_TOOLS               = \t${MSLITE_ENABLE_TOOLS}")
+message(STATUS "\tMSLITE_ENABLE_TESTCASES           = \t${MSLITE_ENABLE_TESTCASES}")
+message(STATUS "\tMSLITE_ENABLE_HIGH_PERFORMANCE    = \t${MSLITE_ENABLE_HIGH_PERFORMANCE}")
+message(STATUS "\tMSLITE_ENABLE_RUNTIME_PASS        = \t${MSLITE_ENABLE_RUNTIME_PASS}")
+message(STATUS "\tMSLITE_STRING_KERNEL              = \t${MSLITE_STRING_KERNEL}")
+message(STATUS "\tMSLITE_CONTROLFLOW_TENSORLIST     = \t${MSLITE_CONTROLFLOW_TENSORLIST}")
+message(STATUS "\tMSLITE_AUTO_PARALLEL              = \t${MSLITE_AUTO_PARALLEL}")
+message(STATUS "\tMSLITE_WEIGHT_DECODE              = \t${MSLITE_WEIGHT_DECODE}")
+message(STATUS "\tMSLITE_CUSTOM_KERNEL_REGISTRY     = \t${MSLITE_CUSTOM_KERNEL_REGISTRY}")
+message(STATUS "\tMSLITE_ENABLE_MINDRT              = \t${MSLITE_ENABLE_MINDRT}")
+message(STATUS "\tMSLITE_ENABLE_V0                  = \t${MSLITE_ENABLE_V0}")
+message(STATUS "\tBUILD_MINDDATA                    = \t${BUILD_MINDDATA}")
+message(STATUS "\tMSLITE_DELEGATE_USE               = \t${MSLITE_DELEGATE_USE}")
+message(STATUS "\tMSLITE_ENABLE_FP16                = \t${MSLITE_ENABLE_FP16}")
 
 if(MSLITE_ENABLE_HIGH_PERFORMANCE)
     add_compile_definitions(ENABLE_HIGH_PERFORMANCE)
@@ -318,7 +331,7 @@ endif()
 if(ENABLE_NEON)
     add_compile_definitions(ENABLE_NEON)
 endif()
-if(ENABLE_FP16)
+if(MSLITE_ENABLE_FP16)
     add_compile_definitions(ENABLE_FP16)
     if(PLATFORM_ARM32)
         add_compile_definitions(ENABLE_ARM82_A32)

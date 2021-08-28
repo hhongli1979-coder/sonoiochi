@@ -91,6 +91,9 @@ constexpr size_t kBackendTransposeInputTensorNum = 1;
 constexpr size_t kAdamApplyOneWithDecayOutputNum = 3;
 constexpr size_t kLayerNormBetaGammaBackpropInputTensorNum = 4;
 constexpr size_t kLayerNormBetaGammaBackpropOutputNum = 2;
+constexpr size_t kLayerNormBetaGammaBackpropV2InputTensorNum = 2;
+constexpr size_t kLayerNormXBackpropOutputNum = 4;
+constexpr size_t kLayerNormXBackpropV2OutputNum = 2;
 constexpr size_t kLayerNormGradInputTensorNum = 5;
 constexpr size_t kAdamApplyOneOutputNum = 3;
 constexpr size_t kApplyMomentumInputTensorNum = 5;
@@ -213,8 +216,8 @@ bool CheckSupportDataType(const AnfNodePtr &node, const std::set<TypeId> &suppor
 // Create a new value node of func graph,not kernel graph
 ValueNodePtr MakeValueNode(const ValueNodePtr &value_node);
 
-// Transfer depend or updatestate to the new node
-void TransferDependOrUpdateState(const CNodePtr &old_node, const FuncGraphPtr &graph, const CNodePtr &new_node);
+// Transfer depend to the new node
+void TransferDepend(const CNodePtr &old_node, const FuncGraphPtr &graph, const CNodePtr &new_node);
 
 AbstractBasePtr CppInferShape(const PrimitivePtr &prim, const AbstractBasePtrList &args_spec_list);
 

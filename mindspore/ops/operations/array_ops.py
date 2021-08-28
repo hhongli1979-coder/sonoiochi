@@ -1749,6 +1749,10 @@ class ArgMaxWithValue(PrimitiveWithInfer):
     Note:
         In auto_parallel and semi_auto_parallel mode, the first output index can not be used.
 
+    .. warning::
+        - If there are multiple maximum values, the index of the first maximum value is used.
+        - The value range of "axis" is [-dims, dims - 1]. "dims" is the dimension length of "input_x".
+
     Args:
         axis (int): The dimension to reduce. Default: 0.
         keep_dims (bool): Whether to reduce dimension, if true, the output will keep same dimension with the input,
@@ -1756,7 +1760,7 @@ class ArgMaxWithValue(PrimitiveWithInfer):
 
     Inputs:
         - **input_x** (Tensor) - The input tensor, can be any dimension. Set the shape of input tensor as
-          :math:`(x_1, x_2, ..., x_N)`.
+          :math:`(x_1, x_2, ..., x_N)`. And the data type only support mindspore.float16 or float32.
 
     Outputs:
         tuple (Tensor), tuple of 2 tensors, containing the corresponding index and the maximum value of the input
@@ -1812,6 +1816,10 @@ class ArgMinWithValue(PrimitiveWithInfer):
 
     Note:
         In auto_parallel and semi_auto_parallel mode, the first output index can not be used.
+
+    .. warning::
+        - If there are multiple minimum values, the index of the first minimum value is used.
+        - The value range of "axis" is [-dims, dims - 1]. "dims" is the dimension length of "input_x".
 
     Args:
         axis (int): The dimension to reduce. Default: 0.
@@ -2090,7 +2098,7 @@ class UnsortedSegmentMin(PrimitiveWithCheck):
     Inputs:
         - **input_x** (Tensor) - The shape is :math:`(x_1, x_2, ..., x_R)`.
           The data type must be float16, float32 or int32.
-        - **segment_ids** (Tensor) - A `1-D` tensor whose shape is :math:`(x_1)`, the value must be >= 0.
+        - **segment_ids** (Tensor) - A `1-D` tensor whose shape is :math:`(x_1)`, the value must be non-negative tensor.
           The data type must be int32.
         - **num_segments** (int) - The value specifies the number of distinct `segment_ids`.
 
@@ -2149,7 +2157,7 @@ class UnsortedSegmentMax(PrimitiveWithCheck):
     Inputs:
         - **input_x** (Tensor) - The shape is :math:`(x_1, x_2, ..., x_R)`.
           The data type must be float16, float32 or int32.
-        - **segment_ids** (Tensor) - A `1-D` tensor whose shape is :math:`(x_1)`, the value must be >= 0.
+        - **segment_ids** (Tensor) - A `1-D` tensor whose shape is :math:`(x_1)`, the value must be non-negative tensor.
           The data type must be int32.
         - **num_segments** (int) - The value specifies the number of distinct `segment_ids`.
 
@@ -2205,7 +2213,7 @@ class UnsortedSegmentProd(PrimitiveWithInfer):
     Inputs:
         - **input_x** (Tensor) - The shape is :math:`(x_1, x_2, ..., x_R)`.
           With float16, float32 or int32 data type.
-        - **segment_ids** (Tensor) - A `1-D` tensor whose shape is :math:`(x_1)`, the value must be >= 0.
+        - **segment_ids** (Tensor) - A `1-D` tensor whose shape is :math:`(x_1)`, the value must be non-negative tensor.
           Data type must be int32.
         - **num_segments** (int) - The value specifies the number of distinct `segment_ids`,
           must be greater than 0.
@@ -2275,6 +2283,9 @@ class Concat(PrimitiveWithInfer):
 
         (x_1, x_2, ..., \sum_{i=1}^Nx_{mi}, ..., x_R)
 
+    .. warning::
+        "axis" is in the range [-len(x.shape), len(x.shape)].
+
     Args:
         axis (int): The specified axis. Default: 0.
 
@@ -2283,7 +2294,7 @@ class Concat(PrimitiveWithInfer):
           Suppose there are two tensors in this tuple or list, namely x1 and x2.
           To perform `Concat` in the axis 0 direction, except for the 0th axis, all other axes should be equal,
           that is, :math:`x1.shape[1] == x2.shape[1], x1.shape[2] == x2.shape[2], ..., x1.shape[R] == x2.shape[R]`,
-          where the :math:`R' indicates the last axis.
+          where the :math:`R` indicates the last axis.
 
     Outputs:
         Tensor, the shape is :math:`(x_1, x_2, ..., \sum_{i=1}^Nx_{mi}, ..., x_R)`.
@@ -2711,6 +2722,9 @@ class ReverseV2(PrimitiveWithInfer):
     """
     Reverses specific dimensions of a tensor.
 
+    .. warning::
+        "axis" must be within the rank of "input_x".
+
     Args:
         axis (Union[tuple(int), list(int)): The indices of the dimensions to reverse.
 
@@ -2817,7 +2831,7 @@ class Rint(PrimitiveWithInfer):
         return x_dtype
 
 
-class Select(PrimitiveWithInfer):
+class Select(Primitive):
     r"""
 
     Returns the selected elements, either from input :math:`x` or input :math:`y`, depending on the `condition`.
@@ -2878,28 +2892,6 @@ class Select(PrimitiveWithInfer):
     def __init__(self):
         """Initialize Select."""
         self.init_prim_io_names(inputs=['condition', 'x', 'y'], outputs=['output'])
-
-    def infer_shape(self, cond_shape, x_shape, y_shape):
-        if cond_shape != x_shape or x_shape != y_shape:
-            raise ValueError('The x_shape and y_shape must be the same as cond_shape.')
-        return x_shape
-
-    def infer_dtype(self, cond_type, x_type, y_type):
-        validator.check_subclass("x_type", x_type, mstype.tensor, self.name)
-        validator.check_subclass("y_type", y_type, mstype.tensor, self.name)
-        validator.check_tensor_dtype_valid("cond", cond_type, [mstype.bool_], self.name)
-        if x_type != y_type:
-            raise TypeError('\'%s\' the x_type %s must be the same as y_type %s.' % (self.name, x_type, y_type))
-        return x_type
-
-    def infer_value(self, cond, x, y):
-        if cond is not None and x is not None and y is not None:
-            cond = cond.asnumpy()
-            x = x.asnumpy()
-            y = y.asnumpy()
-            out = np.where(cond, x, y)
-            return Tensor(out)
-        return None
 
 
 def _compute_slicing_length(begin, end, stride, x_shape, i):
@@ -3750,7 +3742,7 @@ class TensorScatterAdd(PrimitiveWithInfer):
         >>> # 1, indices[0] = [0, 0], indices[1] = [0, 0]
         >>> # 2, And input_x[0, 0] = -0.1
         >>> # 3, So input_x[indices] = [-0.1, -0.1]
-        >>> # 4, Satisfy the above formula: input_x[indices].shape=(1, 2) == update.shape=(1, 2)
+        >>> # 4, Satisfy the above formula: input_x[indices].shape=(2) == update.shape=(2)
         >>> op = ops.TensorScatterAdd()
         >>> # 5, Perform the addition operation for the first time:
         >>> #      first_input_x = input_x[0][0] + update[0] = [[0.9, 0.3, 3.6], [0.4, 0.5, -3.2]]
@@ -5877,6 +5869,45 @@ class Range(PrimitiveWithCheck):
         return None
 
 
+class MaskedFill(Primitive):
+    """
+    Fills elements of self tensor with value where mask is True.
+
+    The shapes of `input` and `mask` need to be the same or broadcast.
+
+    Inputs:
+        - **input** (Tensor) - The source tensor whose data type is one of float16, float32, int8, int32.
+        - **mask** (Tensor[bool]) - The boolean mask.
+        - **value** (Union[float, Tensor]) – The value to fill in with, which only supports
+          a 0-dimensional tensor or a float number.
+
+    Outputs:
+        Tensor, has the same type and shape as `input`.
+
+    Raises:
+        TypeError: If `input` or `mask` is not a tensor.
+        TypeError: If `value` is neither float number nor tensor.
+        TypeError: If dtype of `input` or `value` is not one of float16, float32, int8, int32.
+        TypeError: If dtype of `value` is different from that of `input`.
+        TypeError: If dtype of `mask` is not bool.
+        ValueError: If the shapes of `input` and `mask` could not be broadcast.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> input = Tensor(np.array([1., 2., 3., 4.]), mindspore.float32)
+        >>> mask = Tensor(np.array([True, True, False, True]), mindspore.bool_)
+        >>> output = ops.MaskedFill()(input, mask, 0.5)
+        >>> print(output)
+        [0.5 0.5 3.  0.5]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(inputs=['input', 'mask', 'value'], outputs=['output'])
+
+
 class MaskedSelect(PrimitiveWithCheck):
     """
     Returns a new 1-D Tensor which indexes the input tensor according to the boolean mask.
@@ -6007,7 +6038,7 @@ class TensorScatterMax(PrimitiveWithInfer):
         >>> # 1, indices[0] = [0, 0], indices[1] = [0, 0]
         >>> # 2, And input_x[0, 0] = -0.1
         >>> # 3, So input_x[indices] = [-0.1, -0.1]
-        >>> # 4, Satisfy the above formula: input_x[indices].shape=(1, 2) == update.shape=(1, 2)
+        >>> # 4, Satisfy the above formula: input_x[indices].shape=(2) == update.shape=(2)
         >>> op = ops.TensorScatterMax()
         >>> # 5, Perform the max operation for the first time:
         >>> #      first_input_x = Max(input_x[0][0], update[0]) = [[2.2, 0.3, 3.6], [0.4, 0.5, -3.2]]
@@ -6075,7 +6106,7 @@ class TensorScatterMin(PrimitiveWithInfer):
         >>> # 1, indices[0] = [0, 0], indices[1] = [0, 0]
         >>> # 2, And input_x[0, 0] = -0.1
         >>> # 3, So input_x[indices] = [-0.1, -0.1]
-        >>> # 4, Satisfy the above formula: input_x[indices].shape=(1, 2) == update.shape=(1, 2)
+        >>> # 4, Satisfy the above formula: input_x[indices].shape=(2) == update.shape=(2)
         >>> op = ops.TensorScatterMin()
         >>> # 5, Perform the min operation for the first time:
         >>> #      first_input_x = Min(input_x[0][0], update[0]) = [[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]
@@ -6146,7 +6177,7 @@ class TensorScatterSub(PrimitiveWithInfer):
         >>> # 1, indices[0] = [0, 0], indices[1] = [0, 0]
         >>> # 2, And input_x[0, 0] = -0.1
         >>> # 3, So input_x[indices] = [-0.1, -0.1]
-        >>> # 4, Satisfy the above formula: input_x[indices].shape=(1, 2) == update.shape=(1, 2)
+        >>> # 4, Satisfy the above formula: input_x[indices].shape=(2) == update.shape=(2)
         >>> op = ops.TensorScatterSub()
         >>> # 5, Perform the subtract operation for the first time:
         >>> #      first_input_x = input_x[0][0] - update[0] = [[-1.1, 0.3, 3.6], [0.4, 0.5, -3.2]]
@@ -6175,3 +6206,87 @@ class TensorScatterSub(PrimitiveWithInfer):
         args = {"x": x_dtype, "value": value_dtype}
         validator.check_tensors_dtypes_same_and_valid(args, (mstype.bool_,) + mstype.number_type, self.name)
         return x_dtype
+
+
+class SplitV(Primitive):
+    r"""
+    Splits the input tensor into num_split tensors along the given dimension.
+
+    The `input_x` tensor will be split into sub-tensors with individual shapes given by `size_splits` along the split
+    dimension. This requires that `input_x.shape(split_dim)` is equal to the sum of `size_splits`.
+
+    The shape of `input_x` is :math:`(x_1, x_2, ..., x_M, ..., x_R)`. The rank of `input_x` is `R`. Set the given
+    `split_dim` as M, and :math:`-R \le M < R`. Set the given `num_split` as `N`, the given `size_splits` as
+    :math:`(x_{m_1}, x_{m_2}, ..., x_{m_N})`, :math:`x_M=\sum_{i=1}^Nx_{m_i}`. The output is a list of tensor objects,
+    for the :math:`i`-th tensor, it has the shape of :math:`(x_1, x_2, ..., x_{m_i}, ..., x_R)`. :math:`x_{m_i}` is the
+    :math:`M`-th dimension of the :math:`i`-th tensor. Then, the shape of the output tensor is
+
+    .. math::
+
+        ((x_1, x_2, ..., x_{m_1}, ..., x_R), (x_1, x_2, ..., x_{m_2}, ..., x_R), ...,
+         (x_1, x_2, ..., x_{m_N}, ..., x_R))
+
+    Args:
+        size_splits (Union[tuple, list]): The list containing the sizes of each output tensor along the split
+                                          dimension. Must sum to the dimension of value along `split_dim`.
+                                          Can contain one -1 indicating that dimension is to be inferred.
+        split_dim (int): The dimension along which to split. Must be in the range [-len(input_x.shape),
+                         len(input_x.shape)).
+        num_split (int): The number of output tensors. Must be positive int.
+
+    Inputs:
+        - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ...,x_M ..., x_R)`.
+
+    Outputs:
+        Tensor, a list of `num_split` Tensor objects with the shape :math:`((x_1, x_2, ..., x_{m_1}, ..., x_R),
+        (x_1, x_2, ..., x_{m_2}, ..., x_R), ..., (x_1, x_2, ..., x_{m_N}, ..., x_R))`, :math:`x_M=\sum_{i=1}^Nx_{m_i}`.
+        The data type is the same with `input_x`.
+
+    Raises:
+        TypeError: If `input_x` is not a Tensor.
+        TypeError: If `size_splits` is not a tuple or a list.
+        TypeError: If element of `size_splits` is not an int.
+        TypeError: If `split_dim` or `num_split` is not an int.
+        ValueError: If rank of the `size_splits` is not equal to `num_split`.
+        ValueError: If sum of the `size_splits` is not equal to the dimension of value along `split_dim`.
+        ValueError: If `split_dim` is out of the range [-len(input_x.shape), len(input_x.shape)).
+        ValueError: If the `num_split` is less than or equal to 0.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> input_x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.int32)
+        >>> op = ops.SplitV(size_splits=[1, -1], split_dim=1, num_split=2)
+        >>> output = op(input_x)
+        >>> print(output)
+        (Tensor(shape=[3, 1], dtype=Int32, value=
+        [[1],
+         [4],
+         [7]]), Tensor(shape=[3, 2], dtype=Int32, value=
+        [[2, 3],
+         [5, 6],
+         [8, 9]]))
+        >>> input_x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.int32)
+        >>> op = ops.SplitV(size_splits=[2, 1], split_dim=0, num_split=2)
+        >>> output = op(input_x)
+        >>> print(output)
+        (Tensor(shape=[2, 3], dtype=Int32, value=
+        [[1, 2, 3],
+         [4, 5, 6]]), Tensor(shape=[1, 3], dtype=Int32, value=
+        [[7, 8, 9]]))
+    """
+
+    @prim_attr_register
+    def __init__(self, size_splits, split_dim, num_split):
+        """Initialize SplitV"""
+        validator.check_value_type("size_splits", size_splits, [tuple, list], self.name)
+        for elements_of_size_splits in size_splits:
+            validator.check_value_type("elements of size_splits", elements_of_size_splits, [int], self.name)
+            if elements_of_size_splits != -1 and elements_of_size_splits < 1:
+                raise ValueError(f"For \'{self.name}\', all elements of size_splits must be positive (except at most "
+                                 f"one default value -1), but got: {elements_of_size_splits}.")
+        validator.check_value_type("split_dim", split_dim, [int], self.name)
+        validator.check_value_type("num_split", num_split, [int], self.name)
+        validator.check_positive_int(num_split, "num_split", self.name)
+        self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
