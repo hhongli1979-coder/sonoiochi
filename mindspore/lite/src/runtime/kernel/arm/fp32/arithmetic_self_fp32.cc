@@ -72,7 +72,12 @@ int ArithmeticSelfCPUKernel::ReSize() { return RET_OK; }
 
 int ArithmeticSelfCPUKernel::DoExecute(int task_id) {
   int elements_num = in_tensors_.at(0)->ElementsNum();
+  MS_CHECK_TRUE_RET(op_parameter_->thread_num_ != 0, RET_ERROR);
   int stride = UP_DIV(elements_num, op_parameter_->thread_num_);
+  if (INT_MUL_OVERFLOW(task_id, stride)) {
+    MS_LOG(ERROR) << "int mul overflow";
+    return RET_ERROR;
+  }
   int offset = task_id * stride;
   int count = MSMIN(stride, elements_num - offset);
   if (count <= 0) {
