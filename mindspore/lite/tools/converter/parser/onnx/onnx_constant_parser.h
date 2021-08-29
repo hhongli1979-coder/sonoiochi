@@ -29,6 +29,7 @@ class OnnxConstantParser : public OnnxNodeParser {
 
   ops::PrimitiveC *Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) override;
 
+ private:
   STATUS AddDataInfoAttr(const onnx::TensorProto &onnx_const_tensor, ops::PrimitiveC *prim);
 };
 }  // namespace lite
