@@ -79,5 +79,16 @@ class Vectors {
   Status GetStatus() { return this->vector_status; }
 };
 
+class FastText: public Vectors{
+ public:
+  /// \brief Build fasttext vectors from reading a Pre-train word vectors, max_vectors shuold be more than 0
+  /// \param[in] Word vector file path
+  /// \param[in] by default, initialize out-of-vocabulary word vectors to zero vectors(Default: nullptr).
+  /// \param[in] this can be used to limit the number of pre-trained vectors loaded.  (Default: None)
+  FastText(const std::string &file_path, std::shared_ptr<mindspore::MSTensor> unknown_init = nullptr,
+           int max_vectors = INT_MAX);
+  ~FastText() = default;
+};
+
 }  // namespace dataset
 }  // namespace mindspore
