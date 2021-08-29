@@ -201,7 +201,7 @@ void CPUSession::PreExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_grap
 }
 
 void CPUSession::PostExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_graph,
-                                  const std::vector<tensor::TensorPtr> &inputs, VectorRef *const outputs) {
+                                  const std::vector<tensor::TensorPtr> &, VectorRef *const) {
   Summary(kernel_graph.get());
 }
 
