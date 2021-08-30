@@ -17,6 +17,7 @@
 #include "src/cxx_api/model/model_impl.h"
 #include <memory>
 #include <algorithm>
+#include <iostream>
 #include "include/api/types.h"
 #include "include/api/context.h"
 #include "include/lite_session.h"
@@ -101,18 +102,19 @@ Status ModelImpl::Build() {
     MS_LOG(ERROR) << "Invalid graph.";
     return kLiteNullptr;
   }
-
+  std::cout << "7777-------------------------" << std::endl;
   if (context_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return kLiteNullptr;
   }
-
+  std::cout << "8888-------------------------" << std::endl;
   lite::InnerContext *lite_context = new lite::InnerContext();
   auto status = A2L_ConvertContext(context_.get(), lite_context);
   if (status != kSuccess) {
     MS_LOG(ERROR) << "Failed to convert Context to Lite Context";
     return status;
   }
+  std::cout << "9999-------------------------" << std::endl;
 
   auto create_callback = CreateTrainSessionCallbackHolder();
   if (create_callback != nullptr) {
@@ -123,25 +125,29 @@ Status ModelImpl::Build() {
       return kSuccess;
     }
   }
+  std::cout << "1010-------------------------" << std::endl;
 
   auto model = graph_->graph_data_->lite_model();
   if (model == nullptr || model->buf == nullptr) {
     MS_LOG(ERROR) << "Lite model has been freed.";
     return kLiteError;
   }
-
+  std::cout << "8888111-------------------------" << std::endl;
   auto session = std::shared_ptr<session::LiteSession>(CreateLiteSession(lite_context));
   if (session == nullptr) {
     MS_LOG(ERROR) << "Allocate session failed.";
     return kLiteNullptr;
   }
+  std::cout << "8888222-------------------------" << std::endl;
   auto ret = session->CompileGraph(model.get());
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Build model failed.";
     return static_cast<StatusCode>(ret);
   }
+  std::cout << "8888333-------------------------" << std::endl;
   session_.swap(session);
   model->Free();
+  std::cout << "8888444-------------------------" << std::endl;
   MS_LOG(DEBUG) << "Build model success.";
   return kSuccess;
 }
