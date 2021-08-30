@@ -28,7 +28,6 @@ namespace mindspore::kernel {
 void MatmulCPUKernel::InitShapeA() {
   auto a_shape = in_tensors_[kInputIndex]->shape();
   int batch = 1;
-  MS_CHECK_TRUE_RET_VOID(a_shape.size() >= 2);
   for (size_t i = 0; i < a_shape.size() - 2; ++i) {
     batch *= a_shape[i];
   }
@@ -40,7 +39,6 @@ void MatmulCPUKernel::InitShapeA() {
 void MatmulCPUKernel::InitShapeB() {
   auto b_shape = in_tensors_[kWeightIndex]->shape();
   int batch = 1;
-  MS_CHECK_TRUE_RET_VOID(b_shape.size() >= 2);
   for (size_t i = 0; i < b_shape.size() - 2; ++i) {
     batch *= b_shape[i];
   }
@@ -52,6 +50,9 @@ void MatmulCPUKernel::InitShapeB() {
 int MatmulCPUKernel::Init() {
   CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  MS_CHECK_TRUE_RET(in_tensors_[kInputIndex]->shape().size() >= 2, RET_ERROR);
+  MS_CHECK_TRUE_RET(in_tensors_[kWeightIndex]->shape().size() >= 2, RET_ERROR);
+  MS_CHECK_TRUE_RET(out_tensors_[kOutputIndex]->shape().size() >= 2, RET_ERROR);
   MatmulFp32BaseCPUKernel::InitParameter();
 
   if (params_->a_const_ == true) {
