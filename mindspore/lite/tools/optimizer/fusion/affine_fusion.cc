@@ -13,13 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #include "tools/optimizer/fusion/affine_fusion.h"
 #include <memory>
 #include <vector>
+#include "schema/inner/model_generated.h"
 #include "ops/affine.h"
 #include "src/common/log_adapter.h"
-#include "schema/inner/model_generated.h"
 #include "ops/splice.h"
 #include "ops/mat_mul.h"
 #include "tools/optimizer/common/gllo_utils.h"
@@ -66,7 +65,7 @@ const AnfNodePtr AffineFusion::Process(const FuncGraphPtr &func_graph, const Anf
     return nullptr;
   }
   auto matmul_node = node->cast<CNodePtr>();
-  if (CheckIfCNodeIsNull(matmul_node) != lite::RET_OK) {
+  if (matmul_node == nullptr) {
     MS_LOG(ERROR) << "the matmul_node is null.";
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
     return nullptr;

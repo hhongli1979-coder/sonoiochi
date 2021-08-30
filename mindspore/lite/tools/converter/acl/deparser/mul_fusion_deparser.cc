@@ -13,18 +13,22 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_NNACL_INT8_SPLICE_INT8_H_
-#define MINDSPORE_NNACL_INT8_SPLICE_INT8_H_
-#include <string.h>
-#include "nnacl/splice_parameter.h"
-#ifdef __cplusplus
-extern "C" {
-#endif
 
-void SpliceInt8(const int8_t *src_data, int src_row, int src_col, const SpliceParameter *splice_parameter,
-                int8_t *dst_data, int dst_row, int dst_col);
+#include "tools/converter/acl/deparser/mul_fusion_deparser.h"
+#include <memory>
+#include "tools/converter/acl/deparser/primitive_deparser_register.h"
 
-#ifdef __cplusplus
+namespace mindspore {
+namespace lite {
+STATUS MulFusionDeparser::Deparser(const CNodePtr &cnode) {
+  auto dst_prim = std::make_shared<ops::Mul>();
+  if (MoveAttrMap(cnode, dst_prim) != RET_OK) {
+    MS_LOG(ERROR) << "MulFusion deparser failed.";
+    return RET_ERROR;
+  }
+  return RET_OK;
 }
-#endif
-#endif  // MINDSPORE_NNACL_INT8_SPLICE_INT8_H_
+
+REGISTER_PRIMITIVE_DEPARSER(kNameMulFusion, MulFusionDeparser)
+}  // namespace lite
+}  // namespace mindspore

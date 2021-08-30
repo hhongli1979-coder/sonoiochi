@@ -230,13 +230,13 @@ build_lite() {
           compile_nnie_script=${BASEPATH}/mindspore/lite/tools/providers/NNIE/Hi3516D/compile_nnie.sh
           cd ${BASEPATH}/../
           if [[ "${local_lite_platform}" == "x86_64" ]]; then
-            sh ${compile_nnie_script} -I x86_64 -b nnie_3516_master -j $THREAD_NUM
+            sh ${compile_nnie_script} -I x86_64 -b nnie_3516_master_dev -j $THREAD_NUM
             if [[ $? -ne 0 ]]; then
               echo "compile x86_64 for nnie failed."
               exit 1
             fi
           elif [[ "${local_lite_platform}" == "arm32" ]]; then
-            sh ${compile_nnie_script} -I arm32 -b nnie_3516_master -j $THREAD_NUM
+            sh ${compile_nnie_script} -I arm32 -b nnie_3516_master_dev -j $THREAD_NUM
             if [[ $? -ne 0 ]]; then
               echo "compile arm32 for nnie failed."
               exit 1
@@ -381,9 +381,18 @@ build_aar() {
     sha256sum mindspore-lite-maven-${VERSION_STR}.zip > mindspore-lite-maven-${VERSION_STR}.zip.sha256
 }
 
+update_submodule()
+{
+  git submodule update --init graphengine
+  cd "${BASEPATH}/graphengine"
+  git submodule update --init metadef
+}
 
 LITE_JAVA_PATH=${BASEPATH}/mindspore/lite/java
 LITE_BUILD_TYPE="Release"
+if [[ "${MSLITE_ENABLE_ACL}" == "on" ]]; then
+    update_submodule
+fi
 if [[ "${DEBUG_MODE}" == "on" ]]; then
     LITE_BUILD_TYPE="Debug"
 fi

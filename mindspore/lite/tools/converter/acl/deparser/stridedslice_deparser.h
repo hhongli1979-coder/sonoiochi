@@ -13,17 +13,24 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_PREPROCESS_OPENCV_CONVERT_UTILS_H
-#define MINDSPORE_LITE_TOOLS_CONVERTER_PREPROCESS_OPENCV_CONVERT_UTILS_H
-#include <string>
-#include <opencv2/opencv.hpp>
+
+#ifndef ACL_DEPARSER_PRIMITIVE_STRIDEDSLICE_DEPARSER_H
+#define ACL_DEPARSER_PRIMITIVE_STRIDEDSLICE_DEPARSER_H
+
+#include "tools/converter/acl/deparser/primitive_deparser.h"
+#include "ops/strided_slice.h"
+
+using mindspore::ops::kNameStridedSlice;
+
 namespace mindspore {
 namespace lite {
-namespace preprocess {
-cv::ColorConversionCodes ConvertColorConversionCodes(const std::string &format);
+class StridedSliceDeparser : public PrimitiveDeparser {
+ public:
+  StridedSliceDeparser() : PrimitiveDeparser(kNameStridedSlice) {}
+  ~StridedSliceDeparser() override = default;
 
-cv::InterpolationFlags ConvertResizeFlag(const std::string &flag);
-}  // namespace preprocess
+  STATUS Deparser(const CNodePtr &cnode) override;
+};
 }  // namespace lite
 }  // namespace mindspore
-#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_PREPROCESS_OPENCV_CONVERT_UTILS_H
+#endif  // ACL_DEPARSER_PRIMITIVE_STRIDEDSLICE_DEPARSER_H

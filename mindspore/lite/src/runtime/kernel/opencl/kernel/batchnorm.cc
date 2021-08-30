@@ -42,6 +42,12 @@ int BatchNormOpenCLKernel::CheckSpecs() {
     MS_LOG(ERROR) << "  Unsupported batch_size >1 ";
     return RET_ERROR;
   }
+  CHECK_NULL_RETURN(in_tensors_[0]);
+  CHECK_NULL_RETURN(in_tensors_[1]);
+  CHECK_NULL_RETURN(in_tensors_[2]);
+  CHECK_NULL_RETURN(in_tensors_[3]);
+  CHECK_NULL_RETURN(in_tensors_[4]);
+  CHECK_NULL_RETURN(out_tensors_[0]);
   return RET_OK;
 }
 
@@ -254,8 +260,6 @@ int BatchNormOpenCLKernel::Prepare() {
 }
 
 int BatchNormOpenCLKernel::Run() {
-  CHECK_NULL_RETURN(in_tensors_.at(0)->data_c());
-  CHECK_NULL_RETURN(out_tensors_.at(0)->data_c());
   MS_LOG(DEBUG) << this->name() << " Running! ";
   int arg_cn = 0;
   if (ocl_runtime_->SetKernelArg(kernel_, arg_cn++, in_tensors_.at(0)->data_c()) != CL_SUCCESS) {
