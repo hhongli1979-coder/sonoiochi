@@ -101,13 +101,22 @@ class LogStream {
   std::shared_ptr<std::stringstream> sstream_;
 };
 
+enum ExceptionType { NoExceptionType = 0 };
+
 enum MsLogLevel : int { DEBUG = 0, INFO, WARNING, ERROR };
+
+enum SubModuleId : int { SM_LITE = 25 };
 
 const char *EnumStrForMsLogLevel(MsLogLevel level);
 
 class LogWriter {
  public:
-  LogWriter(const LocationInfo &location, MsLogLevel log_level) : location_(location), log_level_(log_level) {}
+  using ExceptionHandler = std::function<void(ExceptionType, const std::string &msg)>;
+  using TraceProvider = std::function<void(std::ostringstream &oss)>;
+
+  LogWriter(const LocationInfo &location, MsLogLevel log_level, SubModuleId submodule,
+            ExceptionType excp_type = NoExceptionType)
+      : location_(location), log_level_(log_level) {}
 
   ~LogWriter() = default;
 
@@ -122,10 +131,16 @@ class LogWriter {
 
   LocationInfo location_;
   MsLogLevel log_level_;
+  SubModuleId submodule_;
+  ExceptionType exception_type_;
+
+  ExceptionHandler exception_handler_ = nullptr;
+  TraceProvider trace_provider_ = nullptr;
 };
 
-#define MSLOG_IF(level) \
-  mindspore::LogWriter(mindspore::LocationInfo(FILE_NAME, __LINE__, __FUNCTION__), level) < mindspore::LogStream()
+#define MSLOG_IF(level)                                                                                       \
+  mindspore::LogWriter(mindspore::LocationInfo(FILE_NAME, __LINE__, __FUNCTION__), level, mindspore::SM_LITE, \
+                       mindspore::NoExceptionType) < mindspore::LogStream()
 
 #define MS_LOG(level) MS_LOG_##level
 
