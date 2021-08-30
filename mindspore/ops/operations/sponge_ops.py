@@ -2756,9 +2756,7 @@ class MDIterationLeapFrogLiujian(PrimitiveWithInfer):
         atom_numbers(int32): the number of atoms n.
         dt(float32): time step for finite difference.
         half_dt(float32): half of time step for finite difference.
-        exp_gamma(float32): parameter in Liu's dynamic, equals
-        exp(-gamma_ln * dt), where gamma_ln is the firction factor in Langvin
-        dynamics.
+        exp_gamma(float32): parameter in Liu's dynamic.
 
     Inputs:
         - **inverse_mass** (Tensor) - The inverse value of
