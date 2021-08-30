@@ -16,9 +16,9 @@
 import time
 import math
 import os
-import moxing as mox
 import argparse
 import glob
+import moxing as mox
 import numpy as np
 
 from mindspore import Model

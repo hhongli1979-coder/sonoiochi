@@ -23,7 +23,6 @@
 #include "MxBase/Log/Log.h"
 
 using namespace MxBase;
-
 namespace {
     const uint32_t YUV_BYTE_NU = 3;
     const uint32_t YUV_BYTE_DE = 2;
@@ -136,7 +135,7 @@ APP_ERROR InceptionV4::Inference(const std::vector<MxBase::TensorBase> &inputs,
     auto startTime = std::chrono::high_resolution_clock::now();
     APP_ERROR ret = model_->ModelInference(inputs, outputs, dynamicInfo);
     auto endTime = std::chrono::high_resolution_clock::now();
-	double costMs = std::chrono::duration<double, std::milli>(endTime - startTime).count();
+    double costMs = std::chrono::duration<double, std::milli>(endTime - startTime).count();
     inferCostTimeMilliSec += costMs;
     if (ret != APP_ERR_OK) {
         LogError << "ModelInference failed, ret=" << ret << ".";
@@ -156,7 +155,7 @@ APP_ERROR InceptionV4::PostProcess(const std::vector<MxBase::TensorBase> &inputs
 }
 
 APP_ERROR InceptionV4::SaveResult(const std::string &imgPath,
-    const std::vector<std::vector<MxBase::ClassInfo>> &batchClsInfos){
+    const std::vector<std::vector<MxBase::ClassInfo>> &batchClsInfos) {
     LogInfo << "image path" << imgPath;
     std::string fileName = imgPath.substr(imgPath.find_last_of("/") + 1);
     size_t dot = fileName.find_last_of(".");
@@ -207,8 +206,8 @@ APP_ERROR InceptionV4::Process(const std::string &imgPath) {
 
     auto startTime = std::chrono::high_resolution_clock::now();
     ret = Inference(inputs, outputs);
-	auto endTime = std::chrono::high_resolution_clock::now();
-	double costMs = std::chrono::duration<double, std::milli>(endTime - startTime).count();
+    auto endTime = std::chrono::high_resolution_clock::now();
+    double costMs = std::chrono::duration<double, std::milli>(endTime - startTime).count();
     inferCostTimeMilliSec += costMs;
     if (ret != APP_ERR_OK) {
         LogError << "Inference failed, ret=" << ret << ".";
