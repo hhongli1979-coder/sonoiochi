@@ -151,8 +151,6 @@ extern const std::string GetSubModuleName(SubModuleId module_id) __attribute__((
 extern const std::string GetSubModuleName(SubModuleId module_id) __attribute__((visibility("default")));
 #endif
 
-const char *EnumStrForMsLogLevel(MsLogLevel level);
-
 #if defined(_WIN32) || defined(_WIN64)
 extern std::string GetTimeString() __attribute__((dllexport));
 #else
