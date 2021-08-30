@@ -27,7 +27,7 @@ from .validators import check_from_file, check_from_list, check_from_dict, check
     check_from_dataset_sentencepiece, check_from_file_sentencepiece, check_save_model
 
 __all__ = [
-    "Vocab", "SentencePieceVocab", "to_str", "to_bytes", "Vectors"
+    "Vocab", "SentencePieceVocab", "to_str", "to_bytes", "Vectors", "FastText"
 ]
 
 
@@ -430,3 +430,31 @@ class Vectors(cde.VectorsOp):
         array = super().lookup(self.tensor_dict, tokens, self.unknown_init.asnumpy(), self.dim)
         tensor = mindspore.Tensor(array).reshape(len(tokens), self.dim)
         return tensor
+
+
+class FastText(Vectors):
+    """
+    FastText object that is used to lookup tokens in pre-train words set.
+
+    It contains a map that maps each token(str)/tokens(list(str)) to a tensor(Tensor).
+    Args:
+        file_path(str): Word vector file path
+        unknown_init(callable, optional):by default, initialize out-of-vocabulary word vectors to zero
+             tensor; can be any function that takes in a Tensor and returns a Tensor of the same size (default=None)
+        max_vectors(int, optional):this can be used to limit the number of pre-trained vectors loaded.
+            Most pre-trained vector sets are sorted in the descending order of word frequency. Thus, in
+            situations where the entire set doesn’t fit in memory, or is not needed for another reason,
+            passing max_vectors can limit the size of the loaded set. (default=None)
+
+    Examples:
+        >>> import numpy as np
+        >>>
+        >>> trainpath = "../data/dataset/testVectors/train.txt"  #Pre-train word vectors needed
+        >>> myUnk = Tensor(np.array([-1, -1, -1, -1, -1]))
+        >>> myMaxVectors = 5
+        >>> fasttext = text.FastText(file_path=trainpath, unknown_init=myUnk, max_vectors=myMaxVectors)
+    """
+
+    def __init__(self, file_path, unknown_init=None, max_vectors=None):
+        super(FastText, self).__init__(file_path, unknown_init=unknown_init,
+                                       max_vectors=max_vectors)
