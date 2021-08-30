@@ -16,12 +16,10 @@
 import time
 import math
 import os
-
-from src.model_utils.config import config
-#from src.model_utils.moxing_adapter import moxing_wrapper
-from src.model_utils.device_adapter import get_device_id, get_device_num
-from src.dataset import create_dataset_imagenet, create_dataset_cifar10
-from src.inceptionv4 import Inceptionv4
+import moxing as mox
+import argparse
+import glob
+import numpy as np
 
 from mindspore import Model
 from mindspore import Tensor
@@ -35,12 +33,13 @@ from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, TimeMoni
 from mindspore.train.loss_scale_manager import FixedLossScaleManager
 from mindspore.train.model import ParallelMode
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
-
 from mindspore import export
-import moxing as mox
-import argparse
-import glob
-import numpy as np
+
+from src.model_utils.config import config
+#from src.model_utils.moxing_adapter import moxing_wrapper
+from src.model_utils.device_adapter import get_device_id, get_device_num
+from src.dataset import create_dataset_imagenet, create_dataset_cifar10
+from src.inceptionv4 import Inceptionv4
 
 
 os.environ['PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION'] = 'python'
