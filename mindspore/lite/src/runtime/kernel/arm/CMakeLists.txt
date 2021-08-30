@@ -14,7 +14,7 @@ if(MSLITE_STRING_KERNEL)
         ${KERNEL_STRING_SRC}
         )
 endif()
-if(MSLITE_CONTROLFLOW_TENSORLIST)
+if(MSLITE_CONTROL_TENSORLIST)
     file(GLOB KERNEL_CONTROL_TENSORLIST
             ${CMAKE_CURRENT_SOURCE_DIR}/control/*.cc
             )
@@ -34,7 +34,7 @@ endif()
 add_library(cpu_kernel_mid OBJECT ${KERNEL_SRC})
 add_dependencies(cpu_kernel_mid fbs_src)
 if(PLATFORM_ARM)
-    if(MSLITE_ENABLE_FP16)
+    if(ENABLE_FP16)
         file(GLOB FP16_KERNEL_SRC ${CMAKE_CURRENT_SOURCE_DIR}/fp16/*.cc)
         if(SUPPORT_TRAIN)
             file(GLOB FP16_KERNEL_TRAIN_SRC ${CMAKE_CURRENT_SOURCE_DIR}/fp16_grad/*.cc)

@@ -22,6 +22,14 @@
 #include "src/delegate/npu/transpose_kernel.h"
 namespace mindspore {
 NPUGraph::~NPUGraph() {
+  for (int i = 0; i < all_kernels_.size(); i++) {
+    for (auto output : all_kernels_[i]->outputs()) {
+      if (find(outputs_.begin(), outputs_.end(), output) != outputs_.end()) {
+        free(output.MutableData());
+        output.SetData(nullptr);
+      }
+    }
+  }
   for (auto *kernel : all_kernels_) {
     delete kernel;
   }
@@ -183,10 +191,10 @@ std::vector<NPUOp *> NPUGraph::FindReadySubgraphOps(std::queue<NPUOp *> op_queue
       }
       auto input_ready = std::all_of(out_op->in_ops().begin(), out_op->in_ops().end(),
                                      [&](NPUOp *in_op) { return (*is_visited)[in_op] == true; });
-      if (out_op->type() == schema::PrimitiveType_Transpose) {
-        next_candidate_ops->push(out_op);
-      } else if (input_ready) {
+      if (input_ready && out_op->type() != schema::PrimitiveType_Transpose) {
         op_queue.push(out_op);
+      } else {
+        next_candidate_ops->push(out_op);
       }
     }
   }

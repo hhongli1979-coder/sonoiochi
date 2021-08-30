@@ -36,6 +36,27 @@
 namespace mindspore {
 namespace ps {
 namespace core {
+enum class TcpUserCommand {
+  kPush,
+  kPull,
+  kCount,
+  kReachThreshold,
+  kResetCount,
+  kGetMetadata,
+  kUpdateMetadata,
+  kCounterEvent,
+  kPullWeight,
+  kPushWeight,
+  kSyncIteration,
+  kNotifyLeaderToNextIter,
+  kPrepareForNextIter,
+  kProceedToNextIter,
+  kEndLastIter,
+  kStartFLJob,
+  kUpdateModel,
+  kGetModel
+};
+
 const std::unordered_map<TcpUserCommand, std::string> kUserCommandToMsgType = {
   {TcpUserCommand::kPush, "push"},
   {TcpUserCommand::kPull, "pull"},
@@ -54,22 +75,17 @@ const std::unordered_map<TcpUserCommand, std::string> kUserCommandToMsgType = {
   {TcpUserCommand::kEndLastIter, "endLastIter"},
   {TcpUserCommand::kStartFLJob, "startFLJob"},
   {TcpUserCommand::kUpdateModel, "updateModel"},
-  {TcpUserCommand::kGetModel, "getModel"},
-  {TcpUserCommand::kPushMetrics, "pushMetrics"},
-  {TcpUserCommand::kNewInstance, "newInstance"},
-  {TcpUserCommand::kQueryInstance, "queryInstance"},
-  {TcpUserCommand::kEnableFLS, "enableFLS"},
-  {TcpUserCommand::kDisableFLS, "disableFLS"}};
+  {TcpUserCommand::kGetModel, "getModel"}};
 
 class TcpCommunicator : public CommunicatorBase {
  public:
-  explicit TcpCommunicator(const std::shared_ptr<TaskExecutor> &task_executor, AbstractNode *node)
+  explicit TcpCommunicator(const std::shared_ptr<TaskExecutor> &task_executor, ServerNode *node)
       : task_executor_(task_executor),
         server_num_(0),
         worker_num_(0),
         scheduler_ip_(""),
         scheduler_port_(0),
-        abstrace_node_(node) {}
+        server_node_(node) {}
   ~TcpCommunicator() = default;
 
   bool Start() override;
@@ -77,6 +93,8 @@ class TcpCommunicator : public CommunicatorBase {
 
   void RegisterMsgCallBack(const std::string &msg_type, const MessageCallback &cb) override;
   void RegisterEventCallback(const core::ClusterEvent &event, const EventCallback &event_cb);
+
+  ServerNode *server_node();
 
   template <class T>
   bool SendPbRequest(const T &pb_msg, const uint32_t &rank_id, TcpUserCommand command,
@@ -92,12 +110,12 @@ class TcpCommunicator : public CommunicatorBase {
     }
 
     if (output != nullptr) {
-      if (!abstrace_node_->Send(NodeRole::SERVER, rank_id, msg, msg_str.size(), static_cast<int>(command), output)) {
+      if (!server_node_->Send(NodeRole::SERVER, rank_id, msg, msg_str.size(), static_cast<int>(command), output)) {
         MS_LOG(ERROR) << "Sending protobuffer message to server " << rank_id << " failed.";
         return false;
       }
     } else {
-      if (!abstrace_node_->Send(NodeRole::SERVER, rank_id, msg, msg_str.size(), static_cast<int>(command))) {
+      if (!server_node_->Send(NodeRole::SERVER, rank_id, msg, msg_str.size(), static_cast<int>(command))) {
         MS_LOG(ERROR) << "Sending protobuffer message to server " << rank_id << " failed.";
         return false;
       }
@@ -117,7 +135,7 @@ class TcpCommunicator : public CommunicatorBase {
   std::string scheduler_ip_;
   uint16_t scheduler_port_;
 
-  AbstractNode *abstrace_node_;
+  ServerNode *server_node_;
 };
 }  // namespace core
 }  // namespace ps

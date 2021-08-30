@@ -16,15 +16,9 @@
 
 #include "utils/comm_manager.h"
 #include "utils/convert_utils.h"
-#include "utils/ms_context.h"
-#include "frontend/parallel/context.h"
-#include "frontend/parallel/group_manager.h"
 
 #ifndef NO_DLIB
 #include "runtime/hccl_adapter/hccl_adapter.h"
-#include "hccl/hcom.h"
-#include "runtime/device/ascend/distribute/ascend_collective.h"
-using HcclCollectiveGroup = mindspore::device::ascend::collective::HcclCollectiveGroup;
 #endif
 
 #if defined(ENABLE_GPU)
@@ -72,50 +66,21 @@ bool CommManager::CreateGroupSync(const string &group, const vector<unsigned int
   auto rank_size = rank_id_list.size();
   HCCL_GROUP_CHECK_EMPTY(group);
   HCCL_GROUP_CHECK_IS_WORLD(group);
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  bool is_task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
-  auto mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
-  if (!is_task_sink && mode == kGraphMode) {
-    HcclCollectiveGroup::instance().CreateCommGroup(group, rank_id_list);
-  } else {
-    HCCL_RUN_CHECK(string("create communicate group"), group,
-                   hccl::HcclAdapter::GetInstance().HcclCreateGroup(group, UlongToUint(rank_size),
-                                                                    vector<unsigned int>(rank_id_list).data()));
-  }
+  HCCL_RUN_CHECK(string("create communicate group"), group,
+                 hccl::HcclAdapter::GetInstance().HcclCreateGroup(group, UlongToUint(rank_size),
+                                                                  vector<unsigned int>(rank_id_list).data()));
   return true;
 }
 
 bool CommManager::GetRankID(const string &group, unsigned int *rank_id) const {
   HCCL_GROUP_CHECK_EMPTY(group);
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  if (context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
-    if (!context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK)) {
-      *rank_id = static_cast<unsigned int>(HcclCollectiveGroup::instance().GetRankId(group));
-    } else {
-      HCCL_RUN_CHECK(string("get rank_id"), group, hccl::HcclAdapter::GetInstance().HcclGetRankId(group, rank_id));
-    }
-  } else {
-    HCCL_RUN_CHECK(string("get rank_id"), group, hccl::HcclAdapter::GetInstance().HcclGetRankId(rank_id));
-  }
+  HCCL_RUN_CHECK(string("get rank_id"), group, hccl::HcclAdapter::GetInstance().HcclGetRankId(group, rank_id));
   return true;
 }
 
 bool CommManager::GetRankSize(const string &group, unsigned int *rank_size) const {
   HCCL_GROUP_CHECK_EMPTY(group);
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  if (context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
-    if (!context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK)) {
-      *rank_size = static_cast<unsigned int>(HcclCollectiveGroup::instance().GetRankSize(group));
-    } else {
-      HCCL_RUN_CHECK(string("get rank size"), group,
-                     hccl::HcclAdapter::GetInstance().HcclGetRankSize(group, rank_size));
-    }
-  } else {
-    HCCL_RUN_CHECK(string("get rank size"), group, hccl::HcclAdapter::GetInstance().HcclGetRankSize(rank_size));
-  }
+  HCCL_RUN_CHECK(string("get rank size"), group, hccl::HcclAdapter::GetInstance().HcclGetRankSize(group, rank_size));
   return true;
 }
 
@@ -209,28 +174,4 @@ bool CommManager::GetRankSize(const string &group, unsigned int *rank_size) cons
 
 bool CommManager::DestroyGroup(const string &group) const { return true; }
 #endif
-
-uint32_t GetRank() {
-  uint32_t rank_id = 0;
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  std::string world_group;
-  std::string backend = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (backend == kAscendDevice) {
-    world_group = parallel::HCCL_WORLD_GROUP;
-  } else if (backend == kGPUDevice) {
-    world_group = parallel::NCCL_WORLD_GROUP;
-  } else {
-    // Other backends like CPU not support parallel, return rank_id with default 0.
-    return rank_id;
-  }
-  auto parallel_context = parallel::ParallelContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(parallel_context);
-  if (parallel_context->parallel_mode() != parallel::STAND_ALONE) {
-    if (!CommManager::GetInstance().GetRankID(world_group, &rank_id)) {
-      MS_LOG(EXCEPTION) << "Get rank id failed.";
-    }
-  }
-  return rank_id;
-}
 }  // namespace mindspore

@@ -43,18 +43,17 @@ class FlopsParser:
     # else the task id represents one operator.
     _task_id_threshold = 25000
 
-    def __init__(self, input_dir, output_dir, op_task_dict, device_id, rank_id):
+    def __init__(self, input_dir, output_dir, op_task_dict, device_id):
         self._input_dir = input_dir
         self._output_dir = output_dir
         self._op_task_dict = op_task_dict
         self._device_id = device_id
-        self._rank_id = rank_id
-        self._flops_filename = f'flops_{self._rank_id}.txt'
-        self._flops_summary_filename = f'flops_summary_{self._rank_id}.json'
-        self._flops_scope_filename = f'flops_scope_{self._rank_id}.json'
+        self._flops_filename = f'flops_{self._device_id}.txt'
+        self._flops_summary_filename = f'flops_summary_{self._device_id}.json'
+        self._flops_scope_filename = f'flops_scope_{self._device_id}.json'
         self._aicore_filename = f'aicore.data.{self._device_id}.slice_0'
-        self._optime_filename = f'output_op_compute_time_{self._rank_id}.txt'
-        self._info_json = f'info.json.{self._device_id}'
+        self._optime_filename = f'output_op_compute_time_{self._device_id}.txt'
+        self._info_json = f'info.json.{device_id}'
         self._flops_summary = {
             'FLOPs': 0,
             'FLOPS': 0,
@@ -79,9 +78,6 @@ class FlopsParser:
             op_name = self._get_op_name(result)
             if op_name in op_name_set or op_name == "":
                 continue
-            if op_name not in op_avg_time_dict:
-                logger.warning("Op name {op_name} is not exist in op average time dict.")
-                continue
             # Convert the unit of task_fops to MFLOPs(1e6).
             task_fops = self._compute_task_flops(result) * 1e-6
             op_avg_time = op_avg_time_dict[op_name]
@@ -101,8 +97,6 @@ class FlopsParser:
             op_name_set.add(op_name)
             self._add_flops_to_each_scope(op_name, task_fops)
 
-        if not op_name_set:
-            raise ProfilerRawFileException("No aicore operator found.")
         self._flops_summary['FLOPS'] /= len(op_name_set)
         self._flops_summary['FLOPS_Utilization'] /= len(op_name_set)
         self._format_scope_flops()

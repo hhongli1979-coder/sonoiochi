@@ -63,7 +63,7 @@ std::vector<PrimitivePtr> GetClusterableOpList() {
     prim::kPrimTranspose,
 #if ENABLE_D
     prim::kPrimMatMul,
-    prim::kPrimTransData,
+    prim::KPrimTransData,
     prim::kPrimBatchMatMul,
 #elif ENABLE_GPU
     prim::kPrimACos,
@@ -100,7 +100,6 @@ std::vector<PrimitivePtr> GetClusterableOpList() {
     prim::kPrimSign,
     prim::kPrimSin,
     prim::kPrimStridedSlice,
-    prim::kPrimUserDefined,
 #endif
   };
   const auto &flags = context::GraphKernelFlags::GetInstance();

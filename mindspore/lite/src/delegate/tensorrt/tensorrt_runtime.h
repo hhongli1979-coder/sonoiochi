@@ -45,6 +45,8 @@ class TensorRTRuntime {
 
   ~TensorRTRuntime();
 
+  static TensorRTRuntime *GetInstance();
+
   int Init();
 
   nvinfer1::IBuilder *GetBuilder() { return this->builder_; }
@@ -56,11 +58,12 @@ class TensorRTRuntime {
   TensorRTAllocator *GetAllocator() { return this->allocator_; }
 
  private:
+  static TensorRTRuntime *cuda_runtime_instance_;
   bool is_init_ = false;
   nvinfer1::IBuilder *builder_{nullptr};
   TensorRTLogger logger_;
   TensorRTAllocator *allocator_{nullptr};
-  int batch_size_{0};
+  int batch_size_ = 1;
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_BUILDER_

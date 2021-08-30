@@ -81,7 +81,7 @@ int ArgMinMaxCPUKernel::Run() {
   if (input->data_type() == kNumberTypeFloat32) {
     ArgMinMaxFp32(reinterpret_cast<float *>(input_data), reinterpret_cast<void *>(output_data),
                   reinterpret_cast<float *>(output_value), shape.data(), arg_param_);
-#ifdef ENABLE_FP16
+#ifdef ENABLE_ARM64
   } else if (input->data_type() == kNumberTypeFloat16) {
     ArgMinMaxFp16(reinterpret_cast<float16_t *>(input_data), reinterpret_cast<void *>(output_data),
                   reinterpret_cast<float16_t *>(output_value), shape.data(), arg_param_);
@@ -89,9 +89,6 @@ int ArgMinMaxCPUKernel::Run() {
 #endif
   } else {
     MS_LOG(ERROR) << "unsupported data type!";
-    ms_context_->allocator->Free(arg_param_->arg_elements_);
-    arg_param_->arg_elements_ = nullptr;
-    return RET_ERROR;
   }
 
   ms_context_->allocator->Free(arg_param_->arg_elements_);

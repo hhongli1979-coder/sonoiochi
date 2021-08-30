@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+#include <vector>
+
 #include "minddata/dataset/text/vectors.h"
 
 namespace mindspore {
@@ -23,7 +25,13 @@ Vectors::Vectors(const std::string &file_path, std::shared_ptr<mindspore::MSTens
   if (unknown_ms != nullptr) {
     Tensor::CreateFromMSTensor(*unknown_ms, &unknown_init);
   }
-  this->vector_status = VectorsOp::BuildFromFile(&(this->vectorsop), file_path, unknown_init, max_vectors);
+  try {
+    if (max_vectors <= 0) throw "Division by zero condition!";
+    VectorsOp::BuildFromFile(&(this->vectorsop), file_path, unknown_init, max_vectors);
+  } catch (const char *msg) {
+    std::cerr << msg << std::endl;
+    exit(1);
+  }
 }
 mindspore::MSTensor Vectors::Lookup(const std::vector<std::string> &tokens, bool lower_case_backup) {
   std::vector<std::string> temp_tokens = tokens;
@@ -41,7 +49,7 @@ mindspore::MSTensor Vectors::Lookup(const std::string &token, bool lower_case_ba
   return Vectors::Lookup(tokens, lower_case_backup);
 }
 FastText::FastText(const std::string &file_path, std::shared_ptr<mindspore::MSTensor> unknown_init, int max_vectors)
-  : Vectors(file_path, unknown_init, max_vectors) {}
+    : Vectors(file_path, unknown_init, max_vectors) {}
 
 }  // namespace dataset
 }  // namespace mindspore

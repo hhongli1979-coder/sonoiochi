@@ -105,7 +105,7 @@ class Parameter(Tensor_):
         >>> x = Tensor(np.ones((2, 1)), mindspore.float32)
         >>> print(net(x))
         [[2.]]
-        >>> net.weight.set_data(Tensor(np.zeros((1, 2)), mindspore.float32))
+        >>> _ = net.weight.set_data(Tensor(np.zeros((1, 2)), mindspore.float32))
         >>> print(net(x))
         [[0.]]
     """
@@ -535,7 +535,7 @@ class Parameter(Tensor_):
         Initialize the parameter's data.
 
         Args:
-            layout (Union[None, tuple(list(int))]): Parameter slice
+            layout (Union[None, list(list(int))]): Parameter slice
                 layout [dev_mat, tensor_map, slice_shape]. Default: None.
 
                 - dev_mat (list(int)): Device matrix.

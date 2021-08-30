@@ -22,7 +22,6 @@
         - [Export MindIR](#export-mindir)
         - [Infer on Ascend310](#infer-on-ascend310)
         - [result](#result)
-        - [Post Training Quantization](#post-training-quantization)
     - [Model Description](#model-description)
         - [Performance](#performance)
             - [Training Performance](#training-performance)
@@ -64,7 +63,7 @@ We provide `convert_ic03.py`, `convert_iiit5k.py`, `convert_svt.py` as exmples f
 ## [Environment Requirements](#contents)
 
 - Hardware
-    - Prepare hardware environment with Ascend, GPU or CPU processor.
+    - Prepare hardware environment with Ascend processor or GPU.
 - Framework
     - [MindSpore](https://gitee.com/mindspore/mindspore)
 - For more information, please check the resources below：
@@ -105,16 +104,6 @@ We provide `convert_ic03.py`, `convert_iiit5k.py`, `convert_svt.py` as exmples f
     $ bash scripts/run_standalone_train.sh [DATASET_NAME] [DATASET_PATH] GPU
     ```
 
-    - Running on CPU
-
-    ```shell
-    # standalone training example in CPU
-    $ bash scripts/run_standalone_train_cpu.sh [DATASET_NAME] [DATASET_PATH]
-
-    # evaluation example in CPU
-    $ bash scripts/run_eval_cpu.sh [DATASET_NAME] [DATASET_PATH] [CHECKPOINT_PATH]
-    ```
-
     DATASET_NAME is one of `ic03`, `ic13`, `svt`, `iiit5k`, `synth`.
 
     For distributed training, a hccl configuration file with JSON format needs to be created in advance.
@@ -152,11 +141,9 @@ crnn
 ├── convert_svt.py                              # Convert the original SVT dataset
 ├── requirements.txt                            # Requirements for this dataset
 ├── scripts
-│   ├── run_standalone_train_cpu.sh             # Launch standalone training in CPU
-│   ├── run_eval_cpu.sh                         # Launch evaluation in CPU
-│   ├── run_distribute_train.sh                 # Launch distributed training in Ascend or GPU(8 pcs)
-│   ├── run_eval.sh                             # Launch evaluation in Ascend or GPU
-│   └── run_standalone_train.sh                 # Launch standalone training in Ascend or GPU(1 pcs)
+│   ├── run_distribute_train.sh                 # Launch distributed training in Ascend(8 pcs)
+│   ├── run_eval.sh                             # Launch evaluation
+│   └── run_standalone_train.sh                 # Launch standalone training(1 pcs)
 ├── src
 │   ├── model_utils
 │       ├── config.py                           # Parameter config
@@ -184,14 +171,11 @@ crnn
 #### Training Script Parameters
 
 ```shell
-# distributed training in Ascend or GPU
+# distributed training
 Usage: bash scripts/run_distribute_train.sh [DATASET_NAME] [DATASET_PATH] [PLATFORM] [RANK_TABLE_FILE](if Ascend)
 
-# standalone training in Ascend or GPU
+# standalone training
 Usage: bash scripts/run_standalone_train.sh [DATASET_NAME] [DATASET_PATH] [PLATFORM]
-
-# standalone training in CPU
-Usage: bash scripts/run_standalone_train_cpu.sh [DATASET_NAME] [DATASET_PATH]
 ```
 
 #### Parameters Configuration
@@ -233,12 +217,6 @@ max_text_length": 23,                     # max number of digits in each
 
 ``` bash
 bash scripts/run_standalone_train.sh [DATASET_NAME] [DATASET_PATH] [PLATFORM](optional)
-```
-
-- Or run `run_standalone_train_cpu.sh` for non-distributed training of CRNN model in CPU.
-
-``` bash
-bash scripts/run_standalone_train_cpu.sh [DATASET_NAME] [DATASET_PATH]
 ```
 
 #### [Distributed Training](#contents)
@@ -317,8 +295,6 @@ Epoch time: 2743.688s, per step time: 0.097s
 
 ``` bash
 bash scripts/run_eval.sh [DATASET_NAME] [DATASET_PATH] [CHECKPOINT_PATH] [PLATFORM](optional)
-
-bash scripts/run_eval_cpu.sh [DATASET_NAME] [DATASET_PATH] [CHECKPOINT_PATH]
 ```
 
 Check the `eval/log.txt` and you will get outputs as following:
@@ -336,7 +312,7 @@ You can add `run_eval` to start shell and set it True.You need also add `eval_da
 ### [Export MindIR](#contents)
 
 ```shell
-python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT] --device_target [DEVICE_TARGET] --model_version [MODEL_VERSION](required for cpu)
+python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
 ```
 
 The ckpt_file parameter is required,
@@ -386,41 +362,6 @@ Inference result is saved in current path, you can find result like this in acc.
 ```shell
 correct num: 2042 , total num: 3000
 result CRNNAccuracy is: 0.806666666666
-```
-
-### [Post Training Quantization](#contents)
-
-Relative executing script files reside in the directory "ascend310_quant_infer". Please implement following steps sequentially to complete post quantization.
-Current quantization project bases on IIIT5K dataset.
-
-1. Generate data of .bin format required for AIR model inference at Ascend310 platform.
-
-```shell
-python export_bin.py --eval_dataset [DATASET NAME] --eval_dataset_path [DATA PATH]
-```
-
-2. Export quantized AIR model.
-
-Post quantization of model requires special toolkits for exporting quantized AIR model. Please refer to [official website](https://www.hiascend.com/software/cann/community).
-
-```shell
-python post_quant.py --eval_dataset [DATASET NAME] --eval_dataset_path [DATA PATH] --ckpt_file [CKPT_PATH]
-```
-
-The quantized AIR file will be stored as "./results/crnn_quant.air".
-
-3. Implement inference at Ascend310 platform.
-
-```shell
-# Ascend310 quant inference
-bash run_quant_infer.sh [AIR_PATH] [DATA_PATH] [LABEL_PATH]
-```
-
-Inference result is saved in current path, you can find result like this in acc.log file.
-
-```bash
-correct num: 2398 , total num: 3000
-result CRNNAccuracy is: 0.7933333333333
 ```
 
 ## [Model Description](#contents)

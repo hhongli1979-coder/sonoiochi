@@ -581,10 +581,8 @@ BackendPtr CreateBackend() {
         backend->set_is_multi_graph_sink(false);
         context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, false);
       } else {
-        auto single_op = std::getenv(kAttrGraphOpRun);
-        if (single_op && std::string(single_op) == "1") {
-          context_ptr->set_param<bool>(MS_CTX_ENABLE_TASK_SINK, false);
-        }
+        backend->set_is_multi_graph_sink(true);
+        context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, true);
       }
     }
     return backend;
@@ -615,7 +613,7 @@ void SetMindRTEnable() {
   }
 #endif
 
-  MS_LOG(DEBUG) << "Enable mindRT.";
+  MS_LOG(INFO) << "Enable mindRT.";
   context_ptr->set_param<bool>(MS_CTX_ENABLE_MINDRT, true);
 }
 }  // namespace compile

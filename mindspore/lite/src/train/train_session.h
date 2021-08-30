@@ -54,7 +54,7 @@ class TrainSession : virtual public lite::LiteSession {
   int CompileGraph(lite::Model *model) override;
   virtual int CompileTrainGraph(std::shared_ptr<Model> model);
 
-  virtual int Init(InnerContext *context, const TrainCfg *train_cfg);
+  virtual int Init(const Context *context, const TrainCfg *train_cfg);
 
   int Train() override;
   int Eval() override;
@@ -80,7 +80,9 @@ class TrainSession : virtual public lite::LiteSession {
   mindspore::tensor::MSTensor *GetOutputByTensorName(const std::string &tensor_name) const override {
     return lite::LiteSession::GetOutputByTensorName(tensor_name);
   }
-  int Resize(const std::vector<tensor::MSTensor *> &inputs, const std::vector<std::vector<int>> &dims) override;
+  int Resize(const std::vector<tensor::MSTensor *> &inputs, const std::vector<std::vector<int>> &dims) override {
+    return lite::LiteSession::Resize(inputs, dims);
+  }
 
   std::vector<tensor::MSTensor *> GetPredictions() const override {
     std::vector<tensor::MSTensor *> outputs;
@@ -89,18 +91,11 @@ class TrainSession : virtual public lite::LiteSession {
     }
     return outputs;
   }
-  int Export(const std::string &fb_name, ModelType model_type, QuantizationType quant_type, FormatType,
-             std::vector<std::string> out_put_tensor_name = {}) override;
+  int Export(const std::string &fb_name, ModelType model_type, QuantizationType quant_type, FormatType) override;
 
   std::vector<tensor::MSTensor *> GetFeatureMaps() const override;
 
   int UpdateFeatureMaps(const std::vector<tensor::MSTensor *> &features_map) override;
-  int FindUseInTensorKernel(std::vector<kernel::LiteKernel *> *use_in_tensor_kernels,
-                            const std::vector<lite::Tensor *> &kernel_in_tensors,
-                            const std::vector<kernel::LiteKernel *> &inference_kernels);
-  int FindExportKernels(std::vector<kernel::LiteKernel *> *export_kernels,
-                        const std::vector<std::string> &export_output_tensor_names,
-                        const std::vector<kernel::LiteKernel *> &inference_kernels);
 
  protected:
   int AllocWorkSpace();

@@ -16,9 +16,7 @@
 
 #include "src/sub_graph_kernel.h"
 #include "src/tensor.h"
-#ifndef CONTROLFLOW_TENSORLIST_CLIP
 #include "src/tensorlist.h"
-#endif
 #ifdef ENABLE_FP16
 #include "src/runtime/kernel/arm/fp16/fp16_op_handler.h"
 #endif
@@ -105,9 +103,8 @@ int SubGraphKernel::ReSize() {
       output->FreeData();
     }
     int ret;
-#ifndef CUSTOM_KERNEL_REGISTRY_CLIP
-    ret = lite::KernelInferShape(inputs, outputs, kernel->kernel()->primitive(), kernel->Context()->GetProviders(),
-                                 schema_version_);
+#ifdef ENABLE_CUSTOM_KERNEL_REGISTRY
+    ret = lite::KernelInferShape(inputs, outputs, kernel->kernel()->primitive(), kernel->Context()->GetProviders());
     if (ret == lite::RET_NOT_SUPPORT) {
 #endif
       auto parameter = kernel->op_parameter();
@@ -116,7 +113,7 @@ int SubGraphKernel::ReSize() {
         return RET_ERROR;
       }
       ret = lite::KernelInferShape(inputs, outputs, parameter);
-#ifndef CUSTOM_KERNEL_REGISTRY_CLIP
+#ifdef ENABLE_CUSTOM_KERNEL_REGISTRY
     }
 #endif
     if (ret == RET_INFER_INVALID) {

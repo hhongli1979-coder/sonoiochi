@@ -28,9 +28,6 @@ OpenCLAllocator::~OpenCLAllocator() { Clear(); }
 
 void OpenCLAllocator::SetContext(const AllocatorContext &ctx) {
   lock_flag_ = ctx.lockFlag;
-  if (ctx.shiftFactor < 0) {
-    MS_LOG(ERROR) << "shiftFactor from AllocatorContext is invalid negative.";
-  }
   shift_factor_ = ctx.shiftFactor;
 }
 
@@ -81,8 +78,7 @@ void *OpenCLAllocator::CreateBuffer(size_t size, void *data, size_t flags, cl::B
   MS_ASSERT(host_ptr);
   if (host_ptr == nullptr) {
     delete *buffer;
-    buffer = nullptr;
-    MS_LOG(ERROR) << "Map buffer failed, can not found buffer.";
+    MS_LOG(ERROR) << "Map buffer failed, can not found buffer :" << *buffer << ", host_ptr=" << host_ptr;
     return nullptr;
   }
   cl::Memory *mem = *buffer;

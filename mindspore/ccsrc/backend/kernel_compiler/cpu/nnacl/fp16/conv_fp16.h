@@ -18,7 +18,6 @@
 
 #include <arm_neon.h>
 #include "nnacl/conv_parameter.h"
-#include "nnacl/matmul_parameter.h"
 #include "nnacl/fp16/winograd_utils_fp16.h"
 #include "nnacl/fp16/winograd_transform_fp16.h"
 
@@ -30,26 +29,13 @@ extern "C" {
 #endif
 
 // fp16 convolution common (im2col+gemm)
-void ConvFp16(const float16_t *input_data, float16_t *packed_input, const float16_t *packed_weight,
-              const float16_t *bias_data, float16_t *col_major_input, float16_t *output_data, int task_id,
-              const ConvParameter *conv_param);
-
-void ConvOutNc8hw8Fp16(const float16_t *input_data, float16_t *packed_input, const float16_t *packed_weight,
-                       const float16_t *bias_data, float16_t *col_major_input, float16_t *output_data, int task_id,
-                       const ConvParameter *conv_param);
-
-void Conv1x1OutNc8hw8MultiThreadByInputFp16(const float16_t *input, float16_t *pack_input, const float16_t *weight,
-                                            const float16_t *bias, float16_t *output, int task_id,
-                                            const MatMulParameter *param);
-
-void Conv1x1OutNc8hw8MultiThreadByWeightFp16(const float16_t *input, float16_t *pack_input, const float16_t *weight,
-                                             const float16_t *bias, float16_t *output, int task_id,
-                                             const MatMulParameter *param);
+void ConvFp16(float16_t *input_data, float16_t *packed_input, float16_t *packed_weight, float16_t *bias_data,
+              float16_t *col_major_input, float16_t *output_data, int task_id, ConvParameter *conv_param);
 
 // fp16 convolution winograd
-void ConvWinogardFp16(const float16_t *input_data, const float16_t *trans_weight, const float16_t *bias_data,
-                      float16_t *output_data, TmpBufferAddressFp16 *buffer_list, int task_id,
-                      const ConvParameter *conv_param, InputTransFp16Func in_func, OutputTransFp16Func out_func);
+void ConvWinogardFp16(float16_t *input_data, float16_t *trans_weight, const float16_t *bias_data,
+                      float16_t *output_data, TmpBufferAddressFp16 *buffer_list, int task_id, ConvParameter *conv_param,
+                      InputTransFp16Func in_func, OutputTransFp16Func out_func);
 
 #ifdef __cplusplus
 }

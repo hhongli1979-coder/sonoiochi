@@ -19,13 +19,14 @@
 #include <mutex>
 #include <string>
 #include <vector>
+#include "tools/converter/registry/pass_content.h"
 #include "src/common/log_adapter.h"
 
 namespace mindspore {
-namespace registry {
+namespace lite {
 namespace {
 std::map<std::string, opt::PassPtr> pass_store_room;
-std::map<registry::PassPosition, std::vector<std::string>> external_assigned_passes;
+std::map<PassPosition, std::vector<std::string>> external_assigned_passes;
 std::mutex pass_mutex;
 void RegPass(const std::string &pass_name, const opt::PassPtr &pass) {
   if (pass == nullptr) {
@@ -39,25 +40,13 @@ void RegPass(const std::string &pass_name, const opt::PassPtr &pass) {
 
 PassRegistry::PassRegistry(const std::string &pass_name, const opt::PassPtr &pass) { RegPass(pass_name, pass); }
 
-PassRegistry::PassRegistry(PassPosition position, const std::vector<std::string> &names) {
+PassRegistry::PassRegistry(PassPosition position, const std::vector<std::string> &assigned) {
   std::unique_lock<std::mutex> lock(pass_mutex);
-  external_assigned_passes[position] = names;
+  external_assigned_passes[position] = assigned;
 }
 
-std::vector<std::string> PassRegistry::GetOuterScheduleTask(PassPosition position) {
-  return external_assigned_passes[position];
-}
+std::map<std::string, opt::PassPtr> &PassStoreRoomInfo() { return pass_store_room; }
 
-std::vector<opt::PassPtr> PassRegistry::GetPassFromStoreRoom(const std::vector<std::string> &pass_names) {
-  std::vector<opt::PassPtr> schedule_passes;
-  for (auto &name : pass_names) {
-    auto iter = pass_store_room.find(name);
-    if (iter == pass_store_room.end()) {
-      continue;
-    }
-    schedule_passes.push_back(iter->second);
-  }
-  return schedule_passes;
-}
-}  // namespace registry
+std::map<PassPosition, std::vector<std::string>> &ExternalAssignedPassesInfo() { return external_assigned_passes; }
+}  // namespace lite
 }  // namespace mindspore

@@ -26,8 +26,7 @@ from .._checkparam import check_input_data, check_output_data, Validator
 from .callback import _InternalCallbackParam, RunContext, _CallbackManager, Callback
 from .. import context
 from ..parallel._utils import _get_parallel_mode, _get_device_num, _get_global_rank, \
-    _get_parameter_broadcast, _device_number_check, _parameter_broadcast_check, _parallel_predict_check, \
-    _check_task_sink_envs
+    _get_parameter_broadcast, _device_number_check, _parameter_broadcast_check, _parallel_predict_check
 from ..parallel._ps_context import _is_role_pserver, _is_role_sched
 from ..nn.metrics import Loss
 from .. import nn
@@ -89,14 +88,6 @@ class Model:
 
             O2 is recommended on GPU, O3 is recommended on Ascend.The more detailed explanation of `amp_level` setting
             can be found at `mindspore.amp.build_train_network` .
-        acc_level (str): Option for argument `level` in `mindspore.acc` , level for acc mode
-            training. Supports ["O0", "O1", "O2"]. Default: "O0".
-
-            - O0: Do not change.
-            - O1: Enable the acc mode, the performance is improved by about 20%, and
-              the accuracy is the same as the original accuracy.
-            - O2: Enable the acc mode, the performance is improved by about 30%, and
-              the accuracy is reduced by less than 3%.
     Examples:
         >>> from mindspore import Model, nn
         >>>
@@ -222,7 +213,6 @@ class Model:
                                                   self._optimizer,
                                                   self._loss_fn,
                                                   level=self._amp_level,
-                                                  acc_level=self._acc_level,
                                                   loss_scale_manager=self._loss_scale_manager,
                                                   keep_batchnorm_fp32=self._keep_bn_fp32)
             else:
@@ -230,7 +220,6 @@ class Model:
                                                   self._optimizer,
                                                   self._loss_fn,
                                                   level=self._amp_level,
-                                                  acc_level=self._acc_level,
                                                   keep_batchnorm_fp32=self._keep_bn_fp32)
         elif self._loss_fn:
             network = nn.WithLossCell(network, self._loss_fn)
@@ -418,14 +407,6 @@ class Model:
             sink_size (int): Control the amount of data in each sink. Default: -1.
         """
         epoch = Validator.check_positive_int(epoch)
-        if context.get_context("device_target") == "Ascend" and \
-           context.get_context("mode") == context.GRAPH_MODE and not \
-           _check_task_sink_envs() and \
-           dataset_sink_mode:
-            dataset_sink_mode = False
-            logger.warning("The Ascend cannot support dataset sink when performed with nontask sink mode."
-                           "So the training process will be performed with dataset not sink.")
-
         if self._parameter_broadcast:
             self._train_network.set_broadcast_flag()
 
@@ -615,12 +596,8 @@ class Model:
         Note:
             If dataset_sink_mode is True, data will be sent to device. If device is Ascend, features
             of data will be transferred one by one. The limitation of data transmission per time is 256M.
-            When dataset_sink_mode is True, step_end method of the Callback class will be executed when
-            the epoch_end method is called.
             If sink_size > 0, each epoch the dataset can be traversed unlimited times until you get sink_size
             elements of the dataset. Next epoch continues to traverse from the end position of the previous traversal.
-            The interface builds the computational graphs and then executes the computational graphs.
-            However, when the 'model.build' is executed first, it only performs the graphs execution.
 
         Args:
             epoch (int): Generally, total number of iterations on the data per epoch.
@@ -675,42 +652,6 @@ class Model:
                     callbacks=callbacks,
                     dataset_sink_mode=dataset_sink_mode,
                     sink_size=sink_size)
-
-    def build(self, train_dataset=None, valid_dataset=None, sink_size=-1):
-        """
-        Build computational graphs and data graphs with the sink mode.
-
-        .. warning::
-            This is an experimental prototype that is subject to change and/or deletion.
-
-        Note:
-            Pre-build process only supports `GRAPH_MODE` and `Ascend` target currently.
-            The interface builds the computational graphs, when the interface is executed first,
-            'model.train' only performs the graphs execution.
-            It only support dataset sink mode.
-
-        Args:
-            train_dataset (Dataset): A training dataset iterator. If `train_dataset` is defined, training graphs will be
-                                     initialized. Default: None.
-            valid_dataset (Dataset): An evaluating dataset iterator. If `valid_dataset` is defined, evaluation graphs
-                                     will be initialized, and `metrics` in `Model` can not be None. Default: None.
-            sink_size (int): Control the amount of data in each sink. Default: -1.
-
-        Examples:
-            >>> from mindspore import Model, nn, FixedLossScaleManager
-            >>>
-            >>> # For details about how to build the dataset, please refer to the tutorial
-            >>> # document on the official website.
-            >>> dataset = create_custom_dataset()
-            >>> net = Net()
-            >>> loss = nn.SoftmaxCrossEntropyWithLogits()
-            >>> loss_scale_manager = FixedLossScaleManager()
-            >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
-            >>> model = Model(net, loss_fn=loss, optimizer=optim, metrics=None, loss_scale_manager=loss_scale_manager)
-            >>> model.build(dataset)
-            >>> model.train(2, dataset)
-        """
-        self._init(train_dataset, valid_dataset, sink_size)
 
     def _eval_dataset_sink_process(self, valid_dataset, list_callback=None, cb_params=None):
         """
@@ -792,8 +733,6 @@ class Model:
         Note:
             If dataset_sink_mode is True, data will be sent to device. If device is Ascend, features
             of data will be transferred one by one. The limitation of data transmission per time is 256M.
-            When dataset_sink_mode is True, step_end method of the Callback class will be executed when
-            the epoch_end method is called.
 
         Args:
             valid_dataset (Dataset): Dataset to evaluate the model.
@@ -839,13 +778,6 @@ class Model:
             dataset_sink_mode = False
             logger.warning("CPU cannot support dataset sink mode currently."
                            "So the evaluating process will be performed with dataset non-sink mode.")
-        if context.get_context("device_target") == "Ascend" and \
-           context.get_context("mode") == context.GRAPH_MODE and not \
-           _check_task_sink_envs() and \
-           dataset_sink_mode:
-            dataset_sink_mode = False
-            logger.warning("The Ascend cannot support dataset sink when performed with nontask sink mode."
-                           "So the training process will be performed with dataset not sink.")
 
         with _CallbackManager(callbacks) as list_callback:
             if dataset_sink_mode:

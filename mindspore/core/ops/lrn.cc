@@ -91,7 +91,7 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
   }
   std::map<std::string, TypePtr> types;
   MS_EXCEPTION_IF_NULL(input_args[0]);
-  (void)types.emplace("x", input_args[0]->BuildType());
+  types.emplace("x", input_args[0]->BuildType());
   return CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());
 }
 }  // namespace

@@ -56,14 +56,10 @@ static bool CanBeIsolatedNode(const std::string &var_name, const AnfNodePtr &nod
     // will be ignored even if func_call() has side effects.
     return !var_name.empty() && var_name != "_";
   }
-  // Primitive cnode with side effects can be isolate nodes.
+  // For primitive cnode, only those with side effects can be isolate nodes.
   auto effect_info = GetPrimEffectInfo(prim);
   bool has_effects = (effect_info.memory || effect_info.io);
-  if (has_effects) {
-    return true;
-  }
-  // Primitive cnode with 'no_eliminate' flag can be isolate nodes.
-  return GetPrimitiveFlag(prim, ATTR_NO_ELIMINATE);
+  return has_effects;
 }
 
 // Write variable records the variable name to corresponding node

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -8,7 +8,8 @@
  * http://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
+ * d
+ istributed under the License is distributed on an "AS IS" BASIS,
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
@@ -20,11 +21,11 @@
 #include "pybind11/stl_bind.h"
 
 #include "minddata/dataset/api/python/pybind_register.h"
-#include "minddata/dataset/include/dataset/constants.h"
-#include "minddata/dataset/include/dataset/iterator.h"
-#include "minddata/dataset/text/sentence_piece_vocab.h"
-#include "minddata/dataset/text/vectorsop.h"
 #include "minddata/dataset/text/vocab.h"
+#include "minddata/dataset/text/sentence_piece_vocab.h"
+#include "minddata/dataset/include/dataset/constants.h"
+#include "minddata/dataset/text/vectorsop.h"
+#include "minddata/dataset/include/dataset/iterator.h"
 
 namespace mindspore {
 namespace dataset {
@@ -111,7 +112,6 @@ PYBIND_REGISTER(VectorsOp, 0, ([](const py::module *m) {
                         double *ptr = reinterpret_cast<double *>(bf.ptr);
                         for (int i = 0; i < bf.shape[0]; ++i) unknown_init.push_back(ptr[i]);
                       }
-                      std::vector<double> res;
                       return VectorsOp::LookupPy(dict, tokens, unknown_init);
                     });
                 }));

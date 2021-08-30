@@ -51,23 +51,10 @@ void PSContext::SetPSEnable(bool enabled) {
     worker_num_ = std::strtol(common::GetEnv(kEnvWorkerNum).c_str(), nullptr, kBase);
     server_num_ = std::strtol(common::GetEnv(kEnvPServerNum).c_str(), nullptr, kBase);
     scheduler_host_ = common::GetEnv(kEnvSchedulerHost);
-    if (scheduler_host_.length() > kLength) {
-      MS_LOG(EXCEPTION) << "The scheduler host's length can not exceed " << kLength;
-    }
     scheduler_port_ = std::strtol(common::GetEnv(kEnvSchedulerPort).c_str(), nullptr, kBase);
-    if (scheduler_port_ > kMaxPort) {
-      MS_LOG(EXCEPTION) << "The port: " << scheduler_port_ << " is illegal.";
-    }
-    scheduler_manage_port_ =
-      static_cast<uint16_t>((std::strtol(common::GetEnv(kEnvSchedulerManagePort).c_str(), nullptr, kBase)));
-    if (scheduler_manage_port_ > kMaxPort) {
-      MS_LOG(EXCEPTION) << "The port << " << scheduler_manage_port_ << " is illegal.";
-    }
+    scheduler_manage_port_ = std::strtol(common::GetEnv(kEnvSchedulerManagePort).c_str(), nullptr, kBase);
     cluster_config_ = std::make_unique<core::ClusterConfig>(worker_num_, server_num_, scheduler_host_, scheduler_port_);
     node_id_ = common::GetEnv(kEnvNodeId);
-    if (node_id_.length() > kLength) {
-      MS_LOG(EXCEPTION) << "The node id length can not exceed " << kLength;
-    }
   } else {
     MS_LOG(INFO) << "PS mode is disabled.";
     is_worker_ = false;
@@ -426,11 +413,5 @@ std::string PSContext::config_file_path() const { return config_file_path_; }
 void PSContext::set_node_id(const std::string &node_id) { node_id_ = node_id; }
 
 const std::string &PSContext::node_id() const { return node_id_; }
-
-std::string PSContext::client_password() const { return client_password_; }
-void PSContext::set_client_password(const std::string &password) { client_password_ = password; }
-
-std::string PSContext::server_password() const { return server_password_; }
-void PSContext::set_server_password(const std::string &password) { server_password_ = password; }
 }  // namespace ps
 }  // namespace mindspore

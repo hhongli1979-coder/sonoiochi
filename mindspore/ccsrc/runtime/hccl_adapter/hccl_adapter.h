@@ -24,8 +24,6 @@
 #include "mindspore/core/ir/anf.h"
 #include "hccl/hccl_types.h"
 #include "runtime/hccl_adapter/plugin/hccl_plugin.h"
-#include "runtime/device/ascend/distribute/ascend_collective.h"
-using HcclCollectiveGroup = mindspore::device::ascend::collective::HcclCollectiveGroup;
 
 namespace ge {
 class OpsKernelInfoStore;
@@ -44,7 +42,7 @@ class HcclAdapter {
   static HcclAdapter &GetInstance();
 
   // common
-  bool InitHccl(uint32_t device_id, std::string_view rank_id, std::string_view rank_file, bool is_graph_mode);
+  bool InitHccl(uint32_t device_id, std::string_view rank_id, std::string_view rank_file);
   bool InitHccl();
   bool FinalizeHccl();
 
@@ -52,9 +50,6 @@ class HcclAdapter {
   HcclResult HcclDestroyGroup(const std::string &group) const;
   HcclResult HcclGetRankId(const std::string &group, uint32_t *rank_id) const;
   HcclResult HcclGetRankSize(const std::string &group, uint32_t *rank_size) const;
-
-  HcclResult HcclGetRankId(uint32_t *rank_id) const;
-  HcclResult HcclGetRankSize(uint32_t *rank_size) const;
 
   // for ge node
   bool GenTask(const AnfNodePtr &node, HcclDataType datatype, std::vector<HcclTaskInfo> *task_info_lists) const;
@@ -85,14 +80,6 @@ class HcclAdapter {
   void InitPlugin();
   void FinalizePlugin();
 
-  HcclComm GetHcomm(const std::string &group) const {
-    if (hccl_comm_ != nullptr) {
-      return hccl_comm_;
-    } else {
-      return HcclCollectiveGroup::instance().GetGroupComm(group);
-    }
-  }
-
   bool InitKernelInfoStore(uint32_t device_id, std::string_view rank_id, std::string_view rank_file);
   bool FinalizeKernelInfoStore();
 
@@ -117,8 +104,6 @@ class HcclAdapter {
   HcclAllGatherFunObj launch_hccl_all_gather_ = nullptr;
   HcclSendFunObj launch_hccl_send_ = nullptr;
   HcclRecvFunObj launch_hccl_recv_ = nullptr;
-  HcclGetRankIdFunObj single_op_hccl_get_rank_id_ = nullptr;
-  HcclGetRankSizeFunObj single_op_hccl_get_rank_size_ = nullptr;
 
   HcomCreateGroupFunObj hccl_create_group_ = nullptr;
   HcomDestroyGroupFunObj hccl_destroy_group_ = nullptr;
@@ -136,7 +121,6 @@ class HcclAdapter {
   std::shared_ptr<::ge::OpsKernelBuilder> ops_kernel_builder_ = nullptr;
 
   bool init_flag_ = false;
-  bool is_graph_mode_ = false;
   std::mutex init_mutex_;
 };
 }  // namespace mindspore::hccl

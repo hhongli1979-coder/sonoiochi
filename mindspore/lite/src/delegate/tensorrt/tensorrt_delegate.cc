@@ -38,11 +38,6 @@
 #include "src/delegate/tensorrt/op/pad_tensorrt.h"
 
 namespace mindspore::lite {
-TensorRTDelegate::~TensorRTDelegate() {
-  if (runtime_ != nullptr) {
-    delete runtime_;
-  }
-}
 bool IsHardwareSupport() {
   int driver_version = 0;
   cudaDriverGetVersion(&driver_version);
@@ -53,9 +48,9 @@ bool IsHardwareSupport() {
   return true;
 }
 
-Status TensorRTDelegate::Init() {
+int TensorRTDelegate::Init() {
   if (!IsHardwareSupport()) {
-    return mindspore::kLiteNotSupport;
+    return RET_NOT_SUPPORT;
   }
   std::vector<std::shared_ptr<DeviceInfoContext>> device_list = context_->MutableDeviceInfo();
   auto iter = std::find_if(device_list.begin(), device_list.end(), [](std::shared_ptr<DeviceInfoContext> device) {
@@ -63,12 +58,12 @@ Status TensorRTDelegate::Init() {
   });
   if (iter == device_list.end()) {
     MS_LOG(ERROR) << "no gpu device info found for TensorRT.";
-    return mindspore::kLiteError;
+    return RET_ERROR;
   }
   auto gpu_info = (*iter)->Cast<GPUDeviceInfo>();
   if (gpu_info == nullptr) {
     MS_LOG(ERROR) << "no gpu device info found for TensorRT.";
-    return mindspore::kLiteError;
+    return RET_ERROR;
   }
   device_info_ = gpu_info;
   op_func_lists_.clear();
@@ -98,17 +93,10 @@ Status TensorRTDelegate::Init() {
     {schema::PrimitiveType_Flatten, GetTensorRTOp<ShuffleTensorRT>},
     {schema::PrimitiveType_Sqrt, GetTensorRTOp<UnaryTensorRT>},
   };
-  if (runtime_ == nullptr) {
-    runtime_ = new (std::nothrow) TensorRTRuntime();
-  }
-  if (runtime_->Init() != RET_OK) {
-    MS_LOG(ERROR) << "TensorRTRuntime init failed.";
-    return mindspore::kLiteError;
-  }
-  return mindspore::kSuccess;
+  return RET_OK;
 }
 
-Status TensorRTDelegate::Build(DelegateModel *model) {
+int TensorRTDelegate::Build(DelegateModel *model) {
   KernelIter from, end;
   std::vector<TensorRTOp *> tensorrt_ops;
   int graph_index = 0;
@@ -127,7 +115,7 @@ Status TensorRTDelegate::Build(DelegateModel *model) {
         auto tensorrt_subgraph = CreateTensorRTGraph(tensorrt_ops, model, from, end);
         if (tensorrt_subgraph == nullptr) {
           MS_LOG(ERROR) << "Create TensorRT Graph failed.";
-          return mindspore::kLiteNullptr;
+          return RET_ERROR;
         }
         tensorrt_subgraph->set_name("TensorRtGraph" + std::to_string(graph_index++));
         iter = model->Replace(from, end + 1, tensorrt_subgraph);
@@ -139,13 +127,13 @@ Status TensorRTDelegate::Build(DelegateModel *model) {
     auto tensorrt_subgraph = CreateTensorRTGraph(tensorrt_ops, model, from, end);
     if (tensorrt_subgraph == nullptr) {
       MS_LOG(DEBUG) << "Create TensorRT Graph failed.";
-      return mindspore::kLiteNullptr;
+      return RET_ERROR;
     }
     tensorrt_subgraph->set_name("TensorRtGraph" + std::to_string(graph_index++));
     model->Replace(from, end + 1, tensorrt_subgraph);
     tensorrt_ops.clear();
   }
-  return mindspore::kSuccess;
+  return RET_OK;
 }
 
 TensorRTOp *TensorRTDelegate::FindTensorRTOp(kernel::Kernel *kernel, const schema::Primitive *primitive) {
@@ -166,8 +154,7 @@ TensorRTSubGraph *TensorRTDelegate::CreateTensorRTGraph(const std::vector<Tensor
                                                         KernelIter from, KernelIter end) {
   auto in_tensors = GraphInTensors<TensorRTOp>(ops, model, from, end);
   auto out_tensors = GraphOutTensors<TensorRTOp>(ops, model, from, end);
-  auto *tensorrt_graph =
-    new (std::nothrow) TensorRTSubGraph(ops, in_tensors, out_tensors, context_, device_info_, runtime_);
+  auto *tensorrt_graph = new (std::nothrow) TensorRTSubGraph(ops, in_tensors, out_tensors, context_, device_info_);
   if (tensorrt_graph == nullptr) {
     MS_LOG(ERROR) << "new tensorrt_graph failed.";
     return nullptr;

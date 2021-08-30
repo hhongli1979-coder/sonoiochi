@@ -181,11 +181,7 @@ int FusionEltwiseOpenCLKernel::Prepare() {
     MS_LOG(ERROR) << "Build kernel failed.";
     return ret;
   }
-  ret = InitWeights();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "InitWeights failed.";
-    return ret;
-  }
+  InitWeights();
   SetGlobalLocal();
   if (SetConstArgs() != RET_OK) {
     MS_LOG(ERROR) << "SeConstArgs failed.";

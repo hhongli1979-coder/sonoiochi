@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,16 +20,19 @@
 #include <fstream>
 #include <future>
 #include <iostream>
-#include <limits>
 #include <mutex>
+#include <memory>
 #include <sstream>
 #include <stdexcept>
-#include <tuple>
+#include <string>
 #include <unordered_set>
+#include <unordered_map>
 #include <utility>
+#include <tuple>
+#include <limits>
 
-#include "debug/common.h"
 #include "minddata/dataset/text/vectorsop.h"
+#include "debug/common.h"
 
 namespace mindspore {
 namespace dataset {
@@ -47,9 +50,6 @@ std::tuple<int, int, int> InferShape(const std::string &file_path, int max_vecto
   std::string line, word;
   std::ifstream file_in;
   file_in.open(file_path, std::ios::in);
-  if (!file_in) {
-    throw "Error: Fail to read the file:";
-  }
   while (std::getline(file_in, line)) {
     str_vec.clear();
     if (vec_dim == -1) {
@@ -87,7 +87,9 @@ TensorPtr CheckDefualtTensor(TensorPtr unknown_init, int dim) {
   if (unknown_init != nullptr) {
     dsize_t unknown_init_dim = unknown_init->shape()[0];
     if (unknown_init_dim != (dsize_t)dim) {
-      throw "Error: The count of `unknown_init`'s element is different with word vector. ";
+      std::string error_dim1 = "Error: The count of `unknown_init`'s element is different with word vector. ";
+      std::string error_dim = error_dim1 + "Word vector has " + std::to_string(dim) + " elements.";
+      throw error_dim;
     }
     res_tensor = unknown_init;
   } else {
@@ -99,46 +101,18 @@ TensorPtr CheckDefualtTensor(TensorPtr unknown_init, int dim) {
 
 Status VectorsOp::BuildFromFile(std::shared_ptr<VectorsOp> *vectors, const std::string &file_path,
                                 TensorPtr unknown_init, int max_vectors, std::string delimiter_str) {
-  // Validate parameters
-  auto real = Common::GetRealPath(file_path);
-  if (!real.has_value()) {
-    std::cerr << "Error:Get real path failed, path:" << file_path << std::endl;
-    RETURN_STATUS_UNEXPECTED("Get real path failed, path:" + file_path);
-  }
-  if (max_vectors <= 0) {
-    std::cerr << "Error:The value of max_Vectors cannot be less than zero." << std::endl;
-    RETURN_STATUS_UNEXPECTED("The value of max_Vectors cannot be less than zero");
-  }
-  if (delimiter_str.size() != 1) {
-    std::cerr << "Error:Only string delimiters of size 1 are supported." << std::endl;
-    RETURN_STATUS_UNEXPECTED("Only string delimiters of size 1 are supported.");
-  }
-
-  auto realpath = real.value().c_str();
+  CHECK_FAIL_RETURN_UNEXPECTED(delimiter_str.size() == 1, "Only string delimiters of size 1 are supported.");
   const char delimiter = delimiter_str.at(0);
-  std::cerr << "[INFO] You are reading in `" << realpath << "`" << std::endl;
+  std::cerr << "[INFO] You are reading in `" << file_path << "`" << std::endl;
   int real_lines_counts = -1, header_lines_counts = -1, vec_dim = -1;
-  try {
-    std::tie(real_lines_counts, header_lines_counts, vec_dim) = InferShape(realpath, max_vectors, delimiter);
-  } catch (const char *msg) {
-    std::cerr << msg << realpath << std::endl;
-    RETURN_STATUS_UNEXPECTED("Error: Fail to read the file.");
-  }
-  TensorPtr res_unknown_init;
-  try {
-    res_unknown_init = CheckDefualtTensor(unknown_init, vec_dim);
-  } catch (const char *msg) {
-    std::cerr << msg;
-    std::cout << "Word vector has " << std::to_string(vec_dim) << " elements."
-              << "unknown_init has " << std::to_string(unknown_init->shape()[0]) << " elements.";
-    RETURN_STATUS_UNEXPECTED("Error: The count of `unknown_init`'s element is different with word vector.");
-  }
+  std::tie(real_lines_counts, header_lines_counts, vec_dim) = InferShape(file_path, max_vectors, delimiter);
+  TensorPtr res_unknown_init = CheckDefualtTensor(unknown_init, vec_dim);
   if (real_lines_counts < max_vectors) {
     std::cerr << "[INFO] `max_vectors` will be modified to " << real_lines_counts << std::endl;
   }
   // fetch number
   std::fstream file_in;
-  file_in.open(realpath, std::ios::in);
+  file_in.open(file_path, std::ios::in);
   int header = header_lines_counts;
   while (header_lines_counts > 0) {  // ignore the info header
     file_in.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
@@ -200,23 +174,16 @@ std::shared_ptr<mindspore::MSTensor> VectorsOp::GetUnknownInit() {
 #ifdef ENABLE_PYTHON
 StrMapVector VectorsOp::BuildFromFilePy(const std::string &file_path, int max_vectors,
                                         const std::string &delimiter_str) {
-  // Validate parameters
-  auto real = Common::GetRealPath(file_path);
-  if (!real.has_value()) {
-    std::cerr << "Error:Get real path failed, path:" << file_path << std::endl;
-    throw("Get real path failed, path:" + file_path);
-  }
-  auto realpath = real.value().c_str();
   const char delimiter = delimiter_str.at(0);
-  std::cerr << "[INFO] You are reading in `" << realpath << "`" << std::endl;
+  std::cerr << "[INFO] You are reading in `" << file_path << "`" << std::endl;
   int real_lines_counts = -1, header_lines_counts = -1, vec_dim = -1;
-  std::tie(real_lines_counts, header_lines_counts, vec_dim) = InferShape(realpath, max_vectors, delimiter);
+  std::tie(real_lines_counts, header_lines_counts, vec_dim) = InferShape(file_path, max_vectors, delimiter);
   if (real_lines_counts < max_vectors) {
     std::cerr << "[INFO] `max_vectors` will be modified to " << real_lines_counts << std::endl;
   }
   // fetch number
   std::fstream file_in;
-  file_in.open(realpath, std::ios::in);
+  file_in.open(file_path, std::ios::in);
   int header = header_lines_counts;
   while (header_lines_counts > 0) {  // ignore the info header
     file_in.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
@@ -241,7 +208,6 @@ StrMapVector VectorsOp::BuildFromFilePy(const std::string &file_path, int max_ve
   }
   return result;
 }
-
 std::vector<double> VectorsOp::LookupPy(StrMapVector tensor_dict, const std::vector<std::string> &tokens,
                                         std::vector<double> unknown_init) {
   std::vector<double> res;

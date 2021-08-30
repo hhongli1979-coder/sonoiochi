@@ -45,7 +45,7 @@ if(MSLITE_STRING_KERNEL)
             ${KERNEL_SRC_INFER_STRING}
             )
 endif()
-if(MSLITE_CONTROLFLOW_TENSORLIST)
+if(MSLITE_CONTROL_TENSORLIST)
     file(GLOB KERNEL_SRC_INFER_CONTROL_TENSORLIST
             ${NNACL_DIR}/infer/control/*.c
             )
@@ -116,6 +116,6 @@ if(ENABLE_CPU)
 endif()
 
 ########################### arm fp16 build optimize library ########################
-if(PLATFORM_ARM)
+if(ENABLE_FP16)
     add_subdirectory(${NNACL_DIR}/optimize)
 endif()

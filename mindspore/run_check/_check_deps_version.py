@@ -48,22 +48,22 @@ def check_deps_version(mindspore_version, supported_version):
     """
     try:
         from hccl import sys_version as hccl_version
-        v = '.'.join(hccl_version.__sys_version__.split('.')[0:2])
+        v = hccl_version.__sys_version__
         if v not in supported_version:
             print(f"MindSpore version {mindspore_version} and \"hccl\" wheel package version {v} does not "
                   "match, reference to the match info on: https://www.mindspore.cn/install")
         import te
-        v = '.'.join(te.__version__.split('.')[0:2])
+        v = te.__version__
         if v not in supported_version:
             print(f"MindSpore version {mindspore_version} and \"te\" wheel package version {v} does not "
                   "match, reference to the match info on: https://www.mindspore.cn/install")
         import topi
-        v = '.'.join(topi.__version__.split('.')[0:2])
+        v = topi.__version__
         if v not in supported_version:
             print(f"MindSpore version {mindspore_version} and \"topi\" wheel package version {v} does not "
                   "match, reference to the match info on: https://www.mindspore.cn/install")
 
-    except ImportError as e:
+    except Exception as e:
         print("CheckFailed: ", e.args)
         print("Minspore relies on the 3 whl packages of \"te\", \"topi\" and \"hccl\" in the \"fwkacllib\" "
               "folder of the Ascend 910 AI software package, please check whether they are installed "

@@ -572,9 +572,6 @@ std::vector<size_t> FracZDeviceShapeWithGroups(const std::vector<size_t> &shape,
   if (!CheckDims(shape)) {
     MS_LOG(EXCEPTION) << "Check dims failed.";
   }
-  if (groups <= 0) {
-    MS_LOG(EXCEPTION) << "The value of groups should be greater than 0, but got " << groups;
-  }
   size_t group_size = LongToSize(groups);
   size_t cin_ori = shape[kC];
   size_t cout_ori = shape[kN] / group_size;
@@ -623,34 +620,14 @@ std::vector<int64_t> FracZDeviceShapeWithGroups(const std::vector<int64_t> &shap
   return device_shape;
 }
 
-std::vector<size_t> FracNZDeviceShape(const std::vector<size_t> &shape) {
-  if (shape.size() == 1 && (shape[0] == 1 || shape[0] % kCubeSize == 0)) {
-    // For [1] and [1024] shape we can trait it as NZ shape
-    return shape;
-  }
-  std::vector<size_t> device_shape;
-  if (shape.size() < kShape2dDims) {
-    MS_LOG(EXCEPTION) << "Format FRACTAL_NZ don't support shape with " << shape.size() << " dims";
-  } else {
-    (void)std::copy(shape.begin(), shape.end() - 2, std::back_inserter(device_shape));
-  }
-  auto h1 = (shape[shape.size() - 2] - 1) / kCubeSize + 1;
-  auto w1 = (shape[shape.size() - 1] - 1) / kCubeSize + 1;
-  device_shape.push_back(w1);
-  device_shape.push_back(h1);
-  device_shape.push_back(kCubeSize);
-  device_shape.push_back(kCubeSize);
-  return device_shape;
-}
-
-std::vector<int64_t> FracNZDeviceDynamicShape(const std::vector<int64_t> &shape) {
+std::vector<int64_t> TransShapeToFracNZ(const std::vector<int64_t> &shape) {
   std::vector<int64_t> device_shape;
   if (shape.size() == 1 && (shape[0] == 1 || shape[0] % kCubeSize == 0)) {
     // For [1] and [1024] shape we can trait it as NZ shape
     return shape;
   }
-  if (shape.size() < kShape2dDims) {
-    MS_LOG(EXCEPTION) << "Format FRACTAL_NZ don't support shape with " << shape.size() << " dims";
+  if (shape.size() < 2) {
+    MS_LOG(EXCEPTION) << "Format FRACTAL_NZ is not support shape " << shape.size();
   } else {
     (void)std::copy(shape.begin(), shape.end() - 2, std::back_inserter(device_shape));
   }
@@ -665,21 +642,7 @@ std::vector<int64_t> FracNZDeviceDynamicShape(const std::vector<int64_t> &shape)
   return device_shape;
 }
 
-std::vector<size_t> FracNZLSTMDeviceShape(const std::vector<size_t> &shape) {
-  const size_t c0 = 4;
-  const size_t h = shape.at(kN) / c0;
-  const size_t i = shape.at(kC) - h;
-  const size_t first = DivCeil(i, kCubeSize) + DivCeil(h, kCubeSize);
-  const size_t second = c0 * DivCeil(h, kCubeSize);
-  std::vector<size_t> device_shape;
-  device_shape.push_back(first);
-  device_shape.push_back(second);
-  device_shape.push_back(kCubeSize);
-  device_shape.push_back(kCubeSize);
-  return device_shape;
-}
-
-std::vector<int64_t> FracNZLSTMDeviceDynamicShape(const std::vector<int64_t> &shape) {
+std::vector<int64_t> TransShapeToFracNZLSTM(const std::vector<int64_t> &shape) {
   std::vector<int64_t> device_shape;
   const int64_t c0 = 4;
   const int64_t h_shape = shape.at(kN);
@@ -696,108 +659,6 @@ std::vector<int64_t> FracNZLSTMDeviceDynamicShape(const std::vector<int64_t> &sh
   device_shape.push_back(second);
   device_shape.push_back(kCubeSize);
   device_shape.push_back(kCubeSize);
-  return device_shape;
-}
-
-std::vector<size_t> FracZNRNNDeviceShape(const std::vector<size_t> &shape,
-                                         const std::vector<int64_t> &input_hidden_size = {kAlign16, kAlign16}) {
-  if (shape.size() < kShape2dDims) {
-    MS_LOG(EXCEPTION) << "Format FRACTAL_ZN_RNN don't support shape with " << shape.size() << " dims";
-  }
-  size_t input_size = LongToSize(input_hidden_size[0]);
-  size_t hidden_size = LongToSize(input_hidden_size[1]);
-  auto dim_last1 = shape[shape.size() - 1];
-  auto dim_last2 = shape[shape.size() - 2];
-  if (dim_last1 % hidden_size != 0) {
-    MS_LOG(EXCEPTION) << "Last dim of shape " << shape << " should be multiple of hidden_size " << hidden_size;
-  }
-  size_t n_num = dim_last1 / hidden_size;
-  const size_t NUM16 = 16;
-  const size_t C0 = kCubeSize;
-
-  std::vector<size_t> device_shape = shape;
-  if (dim_last2 == input_size || dim_last2 == hidden_size) {
-    device_shape[shape.size() - 2] = DivCeil(dim_last2, NUM16);
-  } else if (dim_last2 == input_size + hidden_size) {
-    device_shape[shape.size() - 2] = DivCeil(input_size, NUM16) + DivCeil(hidden_size, NUM16);
-  } else {
-    MS_LOG(EXCEPTION) << "The second-last dim value of shape is invalid.";
-  }
-  device_shape[shape.size() - 1] = n_num * DivCeil(hidden_size, C0);
-  device_shape.push_back(NUM16);
-  device_shape.push_back(C0);
-  return device_shape;
-}
-
-std::vector<int64_t> FracZNRNNDeviceDynamicShape(const std::vector<int64_t> &shape,
-                                                 const std::vector<int64_t> &input_hidden_size = {kAlign16, kAlign16}) {
-  if (shape.size() < kShape2dDims) {
-    MS_LOG(EXCEPTION) << "Format FRACTAL_NZ_RNN don't support shape with " << shape.size() << " dims";
-  }
-  int64_t input_size = input_hidden_size[0];
-  int64_t hidden_size = input_hidden_size[1];
-  auto dim_last1 = shape[shape.size() - 1];
-  auto dim_last2 = shape[shape.size() - 2];
-  const int64_t NUM16 = 16;
-  const int64_t C0 = SizeToLong(kCubeSize);
-
-  std::vector<int64_t> device_shape = shape;
-  if (dim_last2 == Shape::SHP_ANY) {
-    device_shape[shape.size() - 2] = Shape::SHP_ANY;
-  } else if (dim_last2 == input_size || dim_last2 == hidden_size) {
-    device_shape[shape.size() - 2] = DivCeil(dim_last2, NUM16);
-  } else if (dim_last2 == input_size + hidden_size) {
-    device_shape[shape.size() - 2] = DivCeil(input_size, NUM16) + DivCeil(hidden_size, NUM16);
-  } else {
-    MS_LOG(EXCEPTION) << "The second-last dim value of shape is invalid.";
-  }
-  if (dim_last1 == Shape::SHP_ANY) {
-    device_shape[shape.size() - 1] = Shape::SHP_ANY;
-  } else {
-    if (dim_last1 % hidden_size != 0) {
-      MS_LOG(EXCEPTION) << "Last dim of shape " << shape << " should be multiple of hidden_size " << hidden_size;
-    }
-    int64_t n_num = shape[shape.size() - 1] / hidden_size;
-    device_shape[shape.size() - 1] = n_num * DivCeil(hidden_size, C0);
-  }
-  device_shape.push_back(NUM16);
-  device_shape.push_back(C0);
-  return device_shape;
-}
-
-std::vector<size_t> NDRNNBiasDeviceShape(const std::vector<size_t> &shape, const int64_t hidden_size = 16) {
-  if (shape.empty()) {
-    MS_LOG(EXCEPTION) << "Format ND_RNN_BIAS don't support empty shape.";
-  }
-  size_t hid_size = LongToSize(hidden_size);
-  // cppcheck-suppress *
-  if (shape[shape.size() - 1] % hid_size != 0) {
-    MS_LOG(EXCEPTION) << "Last dim of shape " << shape << " should be multiple of hidden_size " << hid_size;
-  }
-  size_t n_num = shape[shape.size() - 1] / hid_size;
-  const size_t C0 = kCubeSize;
-  std::vector<size_t> device_shape = shape;
-  device_shape[shape.size() - 1] = n_num * DivCeil(hid_size, C0) * C0;
-  return device_shape;
-}
-
-std::vector<int64_t> NDRNNBiasDeviceDynamicShape(const std::vector<int64_t> &shape, const int64_t hidden_size = 16) {
-  if (shape.empty()) {
-    MS_LOG(EXCEPTION) << "Format ND_RNN_BIAS don't support empty shape.";
-  }
-  const int64_t C0 = SizeToLong(kCubeSize);
-  std::vector<int64_t> device_shape = shape;
-  // cppcheck-suppress *
-  auto dim_last1 = shape[shape.size() - 1];
-  if (dim_last1 == Shape::SHP_ANY) {
-    device_shape[shape.size() - 1] = Shape::SHP_ANY;
-  } else {
-    if (dim_last1 % hidden_size != 0) {
-      MS_LOG(EXCEPTION) << "Last dim of shape " << shape << " should be multiple of hidden_size " << hidden_size;
-    }
-    int64_t n_num = shape[shape.size() - 1] / hidden_size;
-    device_shape[shape.size() - 1] = n_num * DivCeil(hidden_size, C0) * C0;
-  }
   return device_shape;
 }
 }  // namespace
@@ -828,28 +689,12 @@ int64_t GetAttrGroups(const AnfNodePtr &node, const size_t index) {
   return 1;
 }
 
-std::vector<int64_t> GetAttrInputAndHiddenSize(const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  std::vector<int64_t> input_hidden_size = {kAlign16, kAlign16};
-  if (!node->isa<CNode>()) {
-    return input_hidden_size;
-  }
-  auto cnode = node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
-  if (!AnfAlgo::HasNodeAttr(kAttrHiddenSize, cnode) || !AnfAlgo::HasNodeAttr(kAttrInputSize, cnode)) {
-    MS_LOG(EXCEPTION) << "Node with format FRACTAL_ZN_RNN or ND_RNN_BIAS should have hidden_size or input_size attr.";
-  }
-  input_hidden_size[0] = AnfAlgo::GetNodeAttr<int64_t>(node, kAttrInputSize);
-  input_hidden_size[1] = AnfAlgo::GetNodeAttr<int64_t>(node, kAttrHiddenSize);
-  return input_hidden_size;
-}
-
 bool IsNeedPadding(const std::string &format, const size_t shape_size) {
   if (shape_size == 0) {
     return false;
   }
-  if (format == kOpFormat_DEFAULT || format == kOpFormat_NCHW ||
-      kNoPaddingFormatSet.find(format) != kNoPaddingFormatSet.end()) {
+  if (format == kOpFormat_DEFAULT || format == kOpFormat_FRAC_NZ || format == kOpFormat_ChannelLast ||
+      format == kOpFormat_NCHW) {
     return false;
   } else if (shape_size < kNchwDims) {
     return true;
@@ -941,7 +786,7 @@ void StringToAxisVector5D(const std::string &reshape_type_str, std::vector<Axis5
 }
 
 std::vector<size_t> TransShapeToDevice(const std::vector<size_t> &shape, const std::string &format,
-                                       const int64_t groups, const std::vector<int64_t> &input_hidden_size) {
+                                       const int64_t groups) {
   using DeviceShapeTransfer = std::function<std::vector<size_t>(const std::vector<size_t> &)>;
   const std::map<std::string, DeviceShapeTransfer> device_shape_map{{kOpFormat_NCHW, NchwDeviceShape},
                                                                     {kOpFormat_NHWC, NhwcDeviceShape},
@@ -954,9 +799,7 @@ std::vector<size_t> TransShapeToDevice(const std::vector<size_t> &shape, const s
                                                                     {kOpFormat_NCDHW, NcdhwDeviceShape},
                                                                     {kOpFormat_ChannelLast, ChannelLastDeviceShape},
                                                                     {kOpFormat_NDC1HWC0, Ndc1hwc0DeviceShape},
-                                                                    {kOpFormat_FRACTAL_Z_3D, Fracz3DDeviceShape},
-                                                                    {kOpFormat_FRAC_NZ, FracNZDeviceShape},
-                                                                    {kOpFormat_FRACTAL_ZN_LSTM, FracNZLSTMDeviceShape}};
+                                                                    {kOpFormat_FRACTAL_Z_3D, Fracz3DDeviceShape}};
 
   if (format == kOpFormat_ND || format == kOpFormat_DEFAULT) {
     return shape;
@@ -964,15 +807,38 @@ std::vector<size_t> TransShapeToDevice(const std::vector<size_t> &shape, const s
   if (groups > 1 && format == kOpFormat_FRAC_Z) {
     return FracZDeviceShapeWithGroups(shape, groups);
   }
-  if (format == kOpFormat_FRACTAL_ZN_RNN) {
-    return FracZNRNNDeviceShape(shape, input_hidden_size);
-  }
-  if (format == kOpFormat_ND_RNN_BIAS) {
-    return NDRNNBiasDeviceShape(shape, input_hidden_size[1]);
-  }
   auto temp_shape = shape;
-  if (kNoPaddingFormatSet.find(format) == kNoPaddingFormatSet.end() && format != kOpFormat_FRACTAL_ZN_LSTM &&
-      shape.size() != kNchwDims && k3DFormatSet.find(format) == k3DFormatSet.end()) {
+  std::vector<size_t> device_shape;
+  if (format == kOpFormat_FRAC_NZ) {
+    if (shape.size() == 1 && (shape[0] == 1 || shape[0] % kCubeSize == 0)) {
+      // For [1] and [1024] shape we can trait it as NZ shape
+      return shape;
+    }
+    if (shape.size() < 2) {
+      MS_LOG(EXCEPTION) << "Format" << format << " is not support shape " << shape.size();
+    } else {
+      (void)std::copy(shape.begin(), shape.end() - 2, std::back_inserter(device_shape));
+    }
+    auto h1 = (shape[shape.size() - 2] - 1) / kCubeSize + 1;
+    auto w1 = (shape[shape.size() - 1] - 1) / kCubeSize + 1;
+    device_shape.push_back(w1);
+    device_shape.push_back(h1);
+    device_shape.push_back(kCubeSize);
+    device_shape.push_back(kCubeSize);
+    return device_shape;
+  } else if (format == kOpFormat_FRACTAL_ZN_LSTM) {
+    const size_t c0 = 4;
+    const size_t h = shape.at(kN) / c0;
+    const size_t i = shape.at(kC) - h;
+    const size_t first = DivCeil(i, kCubeSize) + DivCeil(h, kCubeSize);
+    const size_t second = c0 * DivCeil(h, kCubeSize);
+    device_shape.push_back(first);
+    device_shape.push_back(second);
+    device_shape.push_back(kCubeSize);
+    device_shape.push_back(kCubeSize);
+    return device_shape;
+  }
+  if (format != kOpFormat_ChannelLast && shape.size() != kNchwDims && k3DFormatSet.find(format) == k3DFormatSet.end()) {
     MS_LOG(WARNING) << "Get Device Shape using a shape size is less than 4 ,should be Padding shape by Default firstly";
     temp_shape = PaddingShapeTo4dDefault(shape);
   }
@@ -987,7 +853,7 @@ std::vector<size_t> TransShapeToDevice(const std::vector<size_t> &shape, const s
 }
 
 std::vector<int64_t> TransShapeToDevice(const std::vector<int64_t> &shape, const std::string &format,
-                                        const int64_t groups, const std::vector<int64_t> &input_hidden_size) {
+                                        const int64_t groups) {
   using DeviceShapeTransfer = std::function<std::vector<int64_t>(const std::vector<int64_t> &)>;
   const std::map<std::string, DeviceShapeTransfer> device_shape_map{
     {kOpFormat_NCHW, NchwDeviceDynamicShape},
@@ -1001,9 +867,7 @@ std::vector<int64_t> TransShapeToDevice(const std::vector<int64_t> &shape, const
     {kOpFormat_NCDHW, NcdhwDeviceDynamicShape},
     {kOpFormat_ChannelLast, ChannelLastDeviceDynamicShape},
     {kOpFormat_NDC1HWC0, Ndc1hwc0DeviceDynamicShape},
-    {kOpFormat_FRACTAL_Z_3D, Fracz3DDeviceDynamicShape},
-    {kOpFormat_FRAC_NZ, FracNZDeviceDynamicShape},
-    {kOpFormat_FRACTAL_ZN_LSTM, FracNZLSTMDeviceDynamicShape}};
+    {kOpFormat_FRACTAL_Z_3D, Fracz3DDeviceDynamicShape}};
 
   if (format == kOpFormat_ND || format == kOpFormat_DEFAULT || format == kOpFormat_NCHW) {
     return shape;
@@ -1011,15 +875,13 @@ std::vector<int64_t> TransShapeToDevice(const std::vector<int64_t> &shape, const
   if (groups > 1 && format == kOpFormat_FRAC_Z) {
     return FracZDeviceShapeWithGroups(shape, groups);
   }
-  if (format == kOpFormat_FRACTAL_ZN_RNN) {
-    return FracZNRNNDeviceDynamicShape(shape, input_hidden_size);
-  }
-  if (format == kOpFormat_ND_RNN_BIAS) {
-    return NDRNNBiasDeviceDynamicShape(shape, input_hidden_size[1]);
-  }
   auto temp_shape = shape;
-  if (kNoPaddingFormatSet.find(format) == kNoPaddingFormatSet.end() && format != kOpFormat_FRACTAL_ZN_LSTM &&
-      shape.size() != kNchwDims && k3DFormatSet.find(format) == k3DFormatSet.end()) {
+  if (format == kOpFormat_FRAC_NZ) {
+    return TransShapeToFracNZ(shape);
+  } else if (format == kOpFormat_FRACTAL_ZN_LSTM) {
+    return TransShapeToFracNZLSTM(shape);
+  }
+  if (format != kOpFormat_ChannelLast && shape.size() != kNchwDims && k3DFormatSet.find(format) == k3DFormatSet.end()) {
     MS_LOG(WARNING) << "Get Device Shape using a shape size is less than 4 ,should be Padding shape by Default firstly";
     temp_shape = PaddingShapeTo4dDefault(shape);
   }
@@ -1357,7 +1219,6 @@ bool NchwToNc1hwc04(const FormatArgs &args, void *result) {
   MS_LOG(DEBUG) << "Trans format from nchw to Nc1hwc04.";
   return NchwToNc1hwc0(args, result);
 }
-
 bool Nc1hwc04ToNchw(const FormatArgs &args, void *result) {
   MS_LOG(DEBUG) << "Trans format from Nc1hwc04 to nchw.";
   return Nc1hwc0ToNchw(args, result);
@@ -1935,9 +1796,6 @@ bool NchwFracZTransWithGroups(const FormatArgs &args, void *result, bool to_devi
   if (size < 1) {
     MS_LOG(ERROR) << "Illegal dtype";
     return false;
-  }
-  if (groups <= 0) {
-    MS_LOG(EXCEPTION) << "The value of groups should be greater than 0, but got " << groups;
   }
   auto n_dim = args.host_shape[kN];
   auto c_dim = args.host_shape[kC];

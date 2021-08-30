@@ -22,7 +22,7 @@
 
 namespace mindspore::opt::irpass {
 // Eliminate useless node that only used by associated update_state.
-class UpdatestateUselessNodeEliminater : public AnfVisitor {
+class UpdatestateOnlyUsedNodeEliminater : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
 };
@@ -34,22 +34,28 @@ class UpdatestatePureNodeEliminater : public AnfVisitor {
 };
 
 // Eliminate redundant UpdateState/Depend pair nodes caused by inline.
-class UpdatestateDependEliminater {
+class UpdatestateDependEliminater : public AnfVisitor {
  public:
-  bool operator()(const FuncGraphPtr &func_graph, const OptimizerPtr &optimizer);
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
 };
 
 // Eliminate UpdateStates between Assign nodes.
 // Eliminate UpdateStates between Assign and MakeTuple.
-class UpdatestateAssignEliminater {
+class UpdatestateAssignEliminater : public AnfVisitor {
  public:
-  bool operator()(const FuncGraphPtr &func_graph, const OptimizerPtr &optimizer);
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
+};
+
+// Eliminate UpdateStates which the second input is MakeTuple.
+class UpdatestateMakeTupleEliminater : public AnfVisitor {
+ public:
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
 };
 
 // Eliminate UpdateStates for consecutive Loads.
-class UpdatestateLoadsEliminater {
+class UpdatestateLoadsEliminater : public AnfVisitor {
  public:
-  bool operator()(const FuncGraphPtr &func_graph, const OptimizerPtr &optimizer);
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
 };
 
 // SwitchCallMonadParameterEliminater eliminates Monad parameter in switch call.

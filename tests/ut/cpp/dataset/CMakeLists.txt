@@ -16,6 +16,7 @@ SET(DE_UT_SRCS
         c_api_audio_r_to_z_test.cc
         c_api_cache_test.cc
         c_api_dataset_album_test.cc
+        c_api_audio_a_to_q_test.cc
         c_api_dataset_cifar_test.cc
         c_api_dataset_clue_test.cc
         c_api_dataset_coco_test.cc
@@ -36,7 +37,9 @@ SET(DE_UT_SRCS
         c_api_pull_based_test.cc
         c_api_repeat_test.cc
         c_api_samplers_test.cc
+        c_api_text_fasttext_test.cc
         c_api_text_sentence_piece_vocab_test.cc
+        c_api_text_vectors_test.cc
         c_api_text_vocab_test.cc
         c_api_transforms_test.cc
         c_api_vision_a_to_q_test.cc

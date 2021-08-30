@@ -63,7 +63,7 @@ bool DoFuse(const FuncGraphPtr &func_graph) {
     if (cnode->size() != 4) {
       continue;
     }
-    auto cast_node = cnode->inputs().back();  // bias node
+    auto cast_node = cnode->input(3);
     if (!IsPrimitiveCNode(cast_node, prim::kPrimCast)) {
       continue;
     }

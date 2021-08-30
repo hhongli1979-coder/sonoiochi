@@ -115,18 +115,19 @@ bool Conv1DInOutAdjust::Run(const FuncGraphPtr &func_graph) {
       MS_LOG(ERROR) << "conv2d is nullptr.";
       return false;
     }
-    if (conv2d_node->GetAttr(ops::kOriginalFormat) == nullptr) {
+    if (conv2d_node->GetAttr(ops::kFormat) == nullptr) {
       MS_LOG(ERROR) << "The format of conv2d is nullptr.";
       return false;
     }
+
     std::vector<int64_t> axis;
-    switch (Format(GetValue<int64_t>(conv2d_node->GetAttr(ops::kOriginalFormat)))) {
+    switch (conv2d_node->get_format()) {
       case mindspore::Format::NWC:
-        conv2d_node->AddAttr(mindspore::ops::kOriginalFormat, MakeValue<int64_t>(mindspore::NHWC));
+        conv2d_node->set_format(mindspore::NHWC);
         axis = {1};
         break;
       case mindspore::Format::NCW:
-        conv2d_node->AddAttr(mindspore::ops::kOriginalFormat, MakeValue<int64_t>(mindspore::NCHW));
+        conv2d_node->set_format(mindspore::NCHW);
         axis = {2};
         break;
       default:

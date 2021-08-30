@@ -17,7 +17,6 @@
 
 class Utils:
     """Model utils"""
-
     def __init__(self):
         pass
 
@@ -230,11 +229,6 @@ class PrimLib:
         'Atan': Prim(ELEMWISE),
         'Atan2': Prim(ELEMWISE),
         'Expm1': Prim(ELEMWISE),
-        'TensorScatterAdd': Prim(OPAQUE),
-        'Gather': Prim(OPAQUE),
-        'GatherNd': Prim(OPAQUE),
-        'UnsortedSegmentSum': Prim(OPAQUE),
-        'UserDefined': Prim(OPAQUE),
     }
 
     default_primtive = Prim(UNKNOWN)
@@ -428,13 +422,14 @@ class Graph:
             for t in op.inputs:
                 if t not in inputs and t.op not in self.ops:
                     inputs.append(t)
-            if op.output in outputs:
-                continue
-            if op.output.para_type == Tensor.PARA_OUTPUT or not op.output.to_ops:
-                outputs.append(op.output)
-                continue
-            if any([succ not in self.ops for succ in op.output.to_ops]):
-                outputs.append(op.output)
+            if op.output not in outputs:
+                if op.output.para_type == Tensor.PARA_OUTPUT or not op.output.to_ops:
+                    outputs.append(op.output)
+                else:
+                    for d in op.output.to_ops:
+                        if d not in self.ops:
+                            outputs.append(op.output)
+                            break
         if self.inputs:
             inputs = self.inputs
 

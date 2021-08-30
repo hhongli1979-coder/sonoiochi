@@ -201,7 +201,8 @@ int Calibrator::CompareOutputs(const Vector<tensor::MSTensor *> &outputs) const 
     CalibTensor *calib = calib_outputs_[i];
     MS_ERROR_IF_NULL(calib);
     if (output->tensor_name() != calib->tensor_name()) {
-      printf("warning, output tensor name is not equal to calib\n");
+      printf("error, output tensor name is not equal to calib\n");
+      return RET_ERROR;
     }
     if (output->ElementsNum() != calib->ElementsNum()) {
       printf("error, output elements num is not equal to calib\n");

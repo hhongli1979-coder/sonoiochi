@@ -23,33 +23,30 @@ from mindspore.parallel._auto_parallel_context import auto_parallel_context
 import mindspore.common.dtype as mstype
 from mindspore.common.tensor import Tensor
 
-
 reduce_opt = C.MultitypeFuncGraph("reduce_opt")
 
 
-def _init_allreduce_operators(length, split_indices, group=GlobalComm.WORLD_COMM_GROUP):
+def _init_allreduce_operators(length, split_indices):
     """ initialize allreduce communication operators"""
-    fusion_type = 2 ** 10
-    split = 1
+    group = 1
     fusion = ()
     for i in range(length):
-        fusion = fusion + (fusion_type,)
-        if split_indices[split - 1] <= i + 1:
-            if split >= len(split_indices):
+        fusion = fusion + (group,)
+        if split_indices[group - 1] <= i + 1:
+            if group >= len(split_indices):
                 continue
-            fusion_type += split
-            split += 1
+            group = group + 1
     index = tuple(range(1, length + 1))
     op_list = ()
     for i in range(length):
-        op = AllReduce('sum', group)
+        op = AllReduce('sum', GlobalComm.WORLD_COMM_GROUP)
         op.add_prim_attr('fusion', fusion[i])
         op.add_prim_attr('index', index[i])
         op_list = op_list + (op,)
     return op_list
 
 
-def _init_allreduce_operators_by_parameters(parameters, split_indices, group, fusion_type=1):
+def _init_allreduce_operators_by_parameters(parameters, split_indices):
     """ initialize allreduce communication operators by parameters"""
     op_list = ()
     param_fusion = False
@@ -65,14 +62,14 @@ def _init_allreduce_operators_by_parameters(parameters, split_indices, group, fu
             if comm_fusion != last_comm_fusion:
                 param_fusion = True
                 last_comm_fusion = comm_fusion
-        op = AllReduce('sum', group)
+        op = AllReduce('sum', GlobalComm.WORLD_COMM_GROUP)
         op.add_prim_attr('fusion', comm_fusion)
         op.add_prim_attr('index', index)
         index += 1
         op_list = op_list + (op,)
     if not param_fusion:
-        if split_indices and fusion_type == 1:
-            op_list = _init_allreduce_operators(len(parameters), split_indices, group)
+        if split_indices and split_indices[-1] == len(parameters) - 1:
+            op_list = _init_allreduce_operators(len(parameters), split_indices)
             param_fusion = True
         else:
             op_list = ()
@@ -299,11 +296,15 @@ class DistributedGradReducer(Cell):
         >>> # Please refer to the tutorial > Distributed Training on mindspore.cn.
         >>> import numpy as np
         >>> from mindspore.communication import init
-        >>> from mindspore import ops
+        >>> from mindspore.ops import composite as C
+        >>> from mindspore.ops import operations as P
+        >>> from mindspore.ops import functional as F
         >>> from mindspore import context
         >>> from mindspore.context import ParallelMode
         >>> from mindspore import Parameter, Tensor
         >>> from mindspore import nn
+        >>> from mindspore.nn.wrap.cell_wrapper import WithLossCell
+        >>> from mindspore.parallel._utils import (_get_device_num, _get_gradients_mean)
         >>>
         >>> context.set_context(mode=context.GRAPH_MODE)
         >>> init()
@@ -317,7 +318,7 @@ class DistributedGradReducer(Cell):
         ...         self.network.add_flags(defer_inline=True)
         ...         self.weights = optimizer.parameters
         ...         self.optimizer = optimizer
-        ...         self.grad = ops.GradOperation(get_by_list=True, sens_param=True)
+        ...         self.grad = C.GradOperation(get_by_list=True, sens_param=True)
         ...         self.sens = sens
         ...         self.reducer_flag = False
         ...         self.grad_reducer = None
@@ -325,26 +326,26 @@ class DistributedGradReducer(Cell):
         ...         if self.parallel_mode in [ParallelMode.DATA_PARALLEL, ParallelMode.HYBRID_PARALLEL]:
         ...             self.reducer_flag = True
         ...         if self.reducer_flag:
-        ...             mean = context.get_auto_parallel_context("gradients_mean")
-        ...             degree = context.get_auto_parallel_context("device_num")
+        ...             mean = _get_gradients_mean()
+        ...             degree = _get_device_num()
         ...             self.grad_reducer = nn.DistributedGradReducer(optimizer.parameters, mean, degree)
         ...
         ...     def construct(self, *args):
         ...         weights = self.weights
         ...         loss = self.network(*args)
-        ...         sens = ops.Fill()(ops.DType()(loss), ops.Shape()(loss), self.sens)
+        ...         sens = P.Fill()(P.DType()(loss), P.Shape()(loss), self.sens)
         ...         grads = self.grad(self.network, weights)(*args, sens)
         ...         if self.reducer_flag:
         ...             # apply grad reducer on grads
         ...             grads = self.grad_reducer(grads)
-        ...         return ops.Depend(loss, self.optimizer(grads))
+        ...         return F.depend(loss, self.optimizer(grads))
         >>>
         >>> class Net(nn.Cell):
         ...     def __init__(self, in_features, out_features):
         ...         super(Net, self).__init__()
         ...         self.weight = Parameter(Tensor(np.ones([in_features, out_features]).astype(np.float32)),
         ...                                 name='weight')
-        ...         self.matmul = ops.MatMul()
+        ...         self.matmul = P.MatMul()
         ...
         ...     def construct(self, x):
         ...         output = self.matmul(x, self.weight)
@@ -353,7 +354,7 @@ class DistributedGradReducer(Cell):
         >>> size, in_features, out_features = 16, 16, 10
         >>> network = Net(in_features, out_features)
         >>> loss = nn.MSELoss()
-        >>> net_with_loss = nn.WithLossCell(network, loss)
+        >>> net_with_loss = WithLossCell(network, loss)
         >>> optimizer = nn.Momentum(net_with_loss.trainable_params(), learning_rate=0.1, momentum=0.9)
         >>> train_cell = TrainingWrapper(net_with_loss, optimizer)
         >>> inputs = Tensor(np.ones([size, in_features]).astype(np.float32))
@@ -363,7 +364,7 @@ class DistributedGradReducer(Cell):
         256.0
     """
 
-    def __init__(self, parameters, mean=True, degree=None, fusion_type=1, group=GlobalComm.WORLD_COMM_GROUP):
+    def __init__(self, parameters, mean=True, degree=None, fusion_type=1):
         super(DistributedGradReducer, self).__init__(auto_prefix=False)
         self.map_ = C.Map()
         if degree is None:
@@ -379,15 +380,14 @@ class DistributedGradReducer(Cell):
         split_indices = auto_parallel_context().get_all_reduce_fusion_split_indices()
         if is_parallel_optimizer and split_indices:
             self.split_fusion = True
-            self.op_list = _init_allreduce_operators(len(parameters), split_indices, group)
+            self.op_list = _init_allreduce_operators(len(parameters), split_indices)
         else:
             self.split_fusion = True
-            self.op_list, param_fusion = _init_allreduce_operators_by_parameters(parameters, split_indices, group,
-                                                                                 fusion_type)
+            self.op_list, param_fusion = _init_allreduce_operators_by_parameters(parameters, split_indices)
             if not param_fusion:
                 self.split_fusion = False
                 self.allreduce = AllReduce().add_prim_attr('fusion', fusion_type)
-        self.allgather = AllGather(group)
+        self.allgather = AllGather(GlobalComm.WORLD_COMM_GROUP)
         ps_filter = lambda x: x.is_param_ps
         self.ps_parameters = tuple(ps_filter(x) for x in parameters)
         self.enable_parameter_server = any(self.ps_parameters)

@@ -20,7 +20,6 @@
 #undef __STDC_FORMAT_MACROS
 #include <utility>
 #include <functional>
-#include <algorithm>
 #include "include/context.h"
 #include "include/ms_tensor.h"
 #include "include/version.h"
@@ -116,7 +115,7 @@ int Benchmark::ReadTensorData(std::ifstream &in_file_stream, const std::string &
   if (this->benchmark_data_.find(tensor_name) != this->benchmark_data_.end()) {
     return RET_OK;
   }
-  tensor::MSTensor *tensor = session_->GetOutputByTensorName(tensor_name);
+  tensor::MSTensor *tensor = GetTensorByNameOrShape(tensor_name, dims);
   if (tensor == nullptr) {
     MS_LOG(ERROR) << "Get tensor failed, tensor name: " << tensor_name;
     return RET_ERROR;
@@ -142,7 +141,6 @@ int Benchmark::ReadTensorData(std::ifstream &in_file_stream, const std::string &
     MS_LOG(ERROR) << "New CheckTensor failed, tensor name: " << tensor_name;
     return RET_ERROR;
   }
-  this->benchmark_tensor_names_.push_back(tensor_name);
   this->benchmark_data_.insert(std::make_pair(tensor_name, check_tensor));
   return RET_OK;
 }
@@ -176,24 +174,18 @@ int Benchmark::CompareOutput() {
   std::cout << "================ Comparing Output data ================" << std::endl;
   float total_bias = 0;
   int total_size = 0;
-  // check the output tensor name.
-  if (this->benchmark_tensor_names_ != session_->GetOutputTensorNames()) {
-    MS_LOG(ERROR) << "The output tensor name is wrong.";
-    return RET_ERROR;
-  }
   for (const auto &calib_tensor : benchmark_data_) {
-    std::string tensor_name = calib_tensor.first;
-    tensor::MSTensor *tensor = session_->GetOutputByTensorName(tensor_name);
+    std::string node_or_tensor_name = calib_tensor.first;
+    tensor::MSTensor *tensor = GetTensorByNameOrShape(node_or_tensor_name, calib_tensor.second->shape);
     if (tensor == nullptr) {
-      MS_LOG(ERROR) << "Get tensor failed, tensor name: " << tensor_name;
+      MS_LOG(ERROR) << "Get tensor failed, tensor name: " << node_or_tensor_name;
       return RET_ERROR;
     }
     int ret;
     if (tensor->data_type() == kObjectTypeString) {
-      std::vector<std::string> output_strings = MSTensorToStrings(tensor);
-      ret = CompareStringData(tensor_name, calib_tensor.second->strings_data, output_strings);
+      ret = CompareStringData(node_or_tensor_name, tensor);
     } else {
-      ret = CompareDataGetTotalBiasAndSize(tensor_name, tensor, &total_bias, &total_size);
+      ret = CompareDataGetTotalBiasAndSize(node_or_tensor_name, tensor, &total_bias, &total_size);
     }
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "Error in CompareData";
@@ -218,6 +210,41 @@ int Benchmark::CompareOutput() {
     return RET_ERROR;
   }
   return RET_OK;
+}
+
+tensor::MSTensor *Benchmark::GetTensorByNodeShape(const std::vector<size_t> &node_shape) {
+  std::vector<tensor::MSTensor *> match_tensors;
+  std::vector<int> shape_vector;
+  (void)std::transform(node_shape.begin(), node_shape.end(), std::back_inserter(shape_vector),
+                       [](const size_t &value) { return static_cast<int>(value); });
+  auto tensors = session_->GetOutputs();
+  for (auto &out_tensor_pair : tensors) {
+    if (out_tensor_pair.second->shape() == shape_vector) {
+      match_tensors.emplace_back(out_tensor_pair.second);
+    }
+  }
+  if (match_tensors.empty() || match_tensors.size() != 1) {
+    MS_LOG(ERROR) << "get tensor by node shape failed";
+    return nullptr;
+  }
+  return match_tensors.front();
+}
+
+tensor::MSTensor *Benchmark::GetTensorByNameOrShape(const std::string &node_or_tensor_name,
+                                                    const std::vector<size_t> &dims) {
+  tensor::MSTensor *tensor = nullptr;
+  auto tensors = session_->GetOutputsByNodeName(node_or_tensor_name);
+  if (tensors.empty() || tensors.size() != 1) {
+    MS_LOG(INFO) << "Cannot find output node: " << node_or_tensor_name
+                 << " or node has more than one output tensor, switch to GetOutputByTensorName";
+    tensor = session_->GetOutputByTensorName(node_or_tensor_name);
+    if (tensor == nullptr) {
+      return GetTensorByNodeShape(dims);
+    }
+  } else {
+    tensor = tensors.front();
+  }
+  return tensor;
 }
 
 int Benchmark::CompareDataGetTotalBiasAndSize(const std::string &name, tensor::MSTensor *tensor, float *total_bias,
@@ -732,12 +759,12 @@ std::string GenerateOutputFileName(tensor::MSTensor *tensor, const std::string &
   for (const auto &dim : tensor->shape()) {
     file_name += std::to_string(dim) + "_";
   }
-  if (kTypeIdMap.find(tensor->data_type()) != kTypeIdMap.end()) {
-    file_name += kTypeIdMap.at(tensor->data_type());
+  if (TYPE_ID_MAP.find(tensor->data_type()) != TYPE_ID_MAP.end()) {
+    file_name += TYPE_ID_MAP.at(tensor->data_type());
   }
   auto tensor_format = static_cast<schema::Format>(static_cast<lite::Tensor *>(tensor)->format());
-  if (kTensorFormatMap.find(tensor_format) != kTensorFormatMap.end()) {
-    file_name += "_" + kTensorFormatMap.at(tensor_format) + ".bin";
+  if (TENSOR_FORMAT_MAP.find(tensor_format) != TENSOR_FORMAT_MAP.end()) {
+    file_name += "_" + TENSOR_FORMAT_MAP.at(tensor_format) + ".bin";
   }
   return file_name;
 }

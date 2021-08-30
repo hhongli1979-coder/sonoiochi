@@ -36,7 +36,6 @@
 #include "pipeline/jit/static_analysis/remove_monad.h"
 #include "abstract/abstract_value.h"
 #include "pipeline/jit/static_analysis/static_analysis.h"
-#include "pipeline/jit/static_analysis/async_eval_result.h"
 #include "pipeline/jit/static_analysis/program_specialize.h"
 #include "pipeline/jit/resource.h"
 #include "utils/ms_context.h"
@@ -109,7 +108,7 @@ void ExecuteActionForMindRT(const ResourcePtr &res) {
   // Construct the graph run function ptr.
   compile::VmEvalFuncPtr run =
     std::make_shared<compile::VmEvalFunc>([mindrt_bc_ptr, actor_info](const VectorRef &args) -> BaseRef {
-      MS_LOG(DEBUG) << "Execute args size " << args.size();
+      MS_LOG(INFO) << "Execute args size " << args.size();
       VectorRef outputs;
       mindrt_bc_ptr->RunGraph(actor_info, args, &outputs);
       MS_LOG(DEBUG) << "out size " << outputs.size();
@@ -122,6 +121,30 @@ using CompileGraphs = compile::CompileGraphs;
 using abstract::AnalysisResult;
 using mindspore::abstract::AnalysisContextPtr;
 
+// Some operators are not defined.
+inline bool ResetCNodeFromLoad(const AnfNodePtr &node) {
+  if (node->isa<CNode>() && node->cast<CNodePtr>()->get_load_flag()) {
+    // Process partial("DeadNode",args) when the graph is loaded.
+    auto operatorPtr = node->cast<CNodePtr>()->input(0);
+    // Set abstract of switch(c,f,t) to null
+    auto prim = GetValueNode<PrimitivePtr>(operatorPtr);
+    if (IsPrimitiveEquals(prim::kPrimSwitch, prim) || IsPrimitiveEquals(prim::kPrimSwitchLayer, prim) ||
+        IsPrimitiveEquals(prim::kPrimPartial, prim)) {
+      node->set_abstract(nullptr);
+      return true;
+    }
+    // If the operator is not a primitive, the abstract will been set to null.
+    // Because there are not some operators in front end, the abstract of primitive should be reserved.
+    if (prim == nullptr) {
+      node->set_abstract(nullptr);
+      return true;
+    }
+    // Previous inferred value
+    return true;
+  }
+  return false;
+}
+
 abstract::AnalysisResult AbstractAnalyze(const ResourcePtr &res, const FuncGraphPtr &func_graph,
                                          const abstract::AbstractBasePtrList &args_spec, bool clear) {
   MS_LOG(DEBUG) << "AbstractAnalyze start";
@@ -133,22 +156,17 @@ abstract::AnalysisResult AbstractAnalyze(const ResourcePtr &res, const FuncGraph
     engine->Clear();
     for (auto &node : manager->all_nodes()) {
       MS_EXCEPTION_IF_NULL(node);
+      const AbstractBasePtr &prev_inferred = node->abstract();
 
       // Handle previous inferred value for CNode if is loaded from MindIR
-      if (res->is_load()) {
-        // If the primitive is not defined in front end,keep the inferred value loaded from MindIR.
-        auto primitive = GetCNodePrimitive(node);
-        if (primitive != nullptr && abstract::GetPrimEvaluator(primitive, engine) == nullptr) {
-          MS_LOG(INFO) << "The primitive is not defined in front end. Primitive: " << primitive->ToString();
-          continue;
-        }
+      if (res->is_load() && ResetCNodeFromLoad(node)) {
+        continue;
       }
 
-      const AbstractBasePtr &prev_inferred = node->abstract();
       // Keep previous inferred value for ValueNode if the inferred value is not AbstractFunction.
       if (!node->isa<ValueNode>() || (prev_inferred != nullptr && prev_inferred->isa<abstract::AbstractFunction>())) {
         node->set_abstract(nullptr);
-        MS_LOG(DEBUG) << "Abstract of node " << node->DebugString() << " is set to nullptr";
+        MS_LOG(DEBUG) << "Abstract of node " << node->ToString() << " is set to nullptr";
       }
     }
   }
@@ -229,6 +247,7 @@ void CheckRootInputShapeAndType(const ResourcePtr &res, const FuncGraphPtr &load
   auto loaded_inputs = loaded_graph->get_inputs();
   MS_LOG(DEBUG) << "root_graph: " << root_graph->ToString();
   MS_LOG(DEBUG) << "loaded_graph: " << loaded_graph->ToString();
+
   size_t root_inputs_num = root_inputs.size();
   size_t loaded_inputs_num = loaded_inputs.size();
   if (root_inputs_num != loaded_inputs_num) {
@@ -256,9 +275,7 @@ void CheckRootInputShapeAndType(const ResourcePtr &res, const FuncGraphPtr &load
     MS_EXCEPTION_IF_NULL(root_type);
     MS_EXCEPTION_IF_NULL(loaded_type);
 
-    auto shapeEqu = (root_shape->shape() == loaded_shape->shape()) ||
-                    (root_shape->shape().size() <= 1 && loaded_shape->shape().size() <= 1);
-    if (!shapeEqu) {
+    if (root_shape->shape() != loaded_shape->shape()) {
       MS_EXCEPTION(ValueError) << "The " << index
                                << " th input shape differ from loaded graph. Input shape: " << root_shape->ToString()
                                << ", input shape of loaded graph: " << loaded_shape->ToString();
@@ -453,7 +470,7 @@ bool AbstractSpecializeAction(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(parallel::ParallelContext::GetInstance());
   context->ParallelParameterContextInitShape(func_graph);
 
-  // Get original loaded graph to check inputs later
+  // get original loaded graph to check inputs later
   auto loaded_graph_ptr = GetLoadedGraph(res);
   // suppose that there is not KeywordArgument for the top graph
   // get the hyper parameter
@@ -491,7 +508,7 @@ bool AbstractSpecializeAction(const ResourcePtr &res) {
       }
     }
   }
-  // Check input after abstract when there is a loaded graph
+  // check input after abstract when there is a loaded graph
   if (loaded_graph_ptr != nullptr) {
     CheckRootInputShapeAndType(res, loaded_graph_ptr);
   }
@@ -514,8 +531,8 @@ bool OptimizeAction(const ResourcePtr &res, const std::vector<PassItem> &passes)
         auto func_graph = res->func_graph();
         MS_EXCEPTION_IF_NULL(func_graph);
         func_graph->DumpFuncGraph(fg_name);
-        DumpIR(fg_name + ".ir", func_graph);
         ExportIR(fg_name + ".dat", func_graph);
+        DumpIR(fg_name + ".ir", func_graph);
         MS_LOG(DEBUG) << "Dump " << fg_name << " func graph.";
       }
       counter++;
@@ -614,19 +631,9 @@ bool TaskEmitAction(const ResourcePtr &res) {
     context_ptr->set_param<bool>(MS_CTX_ENABLE_LOOP_SINK, false);
   } else if (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
     std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-    auto manager = func_graph->manager();
-    auto graphs = manager->func_graphs();
-    bool exist_while =
-      std::any_of(graphs.cbegin(), graphs.cend(), [](const FuncGraphPtr &fg) { return fg->recursive(); });
-    if (device_target == kAscendDevice && backend != kMsVm && !exist_while) {
-      MS_LOG(INFO) << "Run graph mode with multigraph sink.";
+    if (device_target == kAscendDevice && backend != kMsVm) {
       bc_ptr->set_is_multi_graph_sink(true);
       context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, true);
-    } else {
-      MS_LOG(INFO) << "Run graph mode with vm.";
-      bc_ptr->set_is_multi_graph_sink(false);
-      context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, false);
-      context_ptr->set_param<bool>(MS_CTX_ENABLE_LOOP_SINK, false);
     }
   }
 
@@ -740,8 +747,7 @@ bool StartServerAction(const ResourcePtr &res) {
     {"updateModel", true, update_model_time_window, true, update_model_threshold},
     {"getModel"},
     {"pullWeight"},
-    {"pushWeight", false, 3000, true, server_num, true},
-    {"pushMetrics", false, 3000, true, 1}};
+    {"pushWeight", false, 3000, true, server_num, true}};
 
   float share_secrets_ratio = ps::PSContext::instance()->share_secrets_ratio();
   uint64_t cipher_time_window = ps::PSContext::instance()->cipher_time_window();
@@ -822,66 +828,6 @@ bool RemoveValueNodeDuplicationsAction(const ResourcePtr &res) {
 
 bool PipelineSplitAction(const ResourcePtr &res) { return PipelineSplitPass(res); }
 bool ValidateAction(const ResourcePtr &res) { return ValidatePass(res); }
-
-bool SetMindIRGraphAction(const ResourcePtr &res) {
-  MS_EXCEPTION_IF_NULL(res);
-  res->set_is_load(true);
-  auto cell = py::cast<CellPtr>(res->input());
-  if (cell == nullptr) {
-    MS_LOG(EXCEPTION) << "The graph loaded from mindir is null.";
-  }
-  const std::string mindir_graph = "graph_load_from_mindir";
-  auto obj = cell->GetAttr(mindir_graph);
-  if (obj == nullptr) {
-    MS_LOG(EXCEPTION) << "The graph loaded from mindir is null. The cell has not attribute: " << mindir_graph;
-  }
-  auto fg = GetValue<FuncGraphPtr>(obj);
-  if (fg == nullptr) {
-    MS_LOG(EXCEPTION) << "The graph loaded from mindir is null.";
-  }
-  res->set_func_graph(fg);
-  FuncGraphManagerPtr mng = fg->manager();
-  if (mng == nullptr) {
-    auto res_mng = res->manager();
-    MS_EXCEPTION_IF_NULL(res_mng);
-    res_mng->AddFuncGraph(fg);
-    fg->set_manager(res_mng);
-  }
-  abstract::AbstractBasePtrList broaded_args;
-  const auto &args_spec_list = res->args_spec();
-  (void)std::transform(args_spec_list.begin(), args_spec_list.end(), std::back_inserter(broaded_args),
-                       [](const AbstractBasePtr &arg) -> AbstractBasePtr {
-                         MS_EXCEPTION_IF_NULL(arg);
-                         if (arg->GetValueTrack() != kAnyValue) {
-                           return arg->Broaden();
-                         }
-                         return arg;
-                       });
-
-  // suppose that there is not KeywordArgument for the top graph
-  // get the hyper parameter
-  for (const auto &param : fg->parameters()) {
-    auto param_node = std::static_pointer_cast<Parameter>(param);
-    MS_EXCEPTION_IF_NULL(param_node);
-    if (param_node->has_default()) {
-      auto value = param_node->default_param();
-      MS_EXCEPTION_IF_NULL(value);
-      auto abs_value = value->ToAbstract()->cast<abstract::AbstractTensorPtr>();
-      auto ref_key = std::make_shared<RefKey>(param_node->name());
-      auto abs_ref_key = ref_key->ToAbstract();
-      auto abs_ref = std::make_shared<abstract::AbstractRef>(abs_ref_key, abs_value);
-      broaded_args.push_back(abs_ref);
-    }
-  }
-  auto result = AbstractAnalyze(res, res->func_graph(), broaded_args, true);
-  auto it = abstract::AnalysisResultCacheMgr::GetInstance().begin();
-  auto it_end = abstract::AnalysisResultCacheMgr::GetInstance().end();
-  for (; it != it_end; ++it) {
-    it->first->node()->set_abstract(it->second->abstract());
-  }
-  abstract::AnalysisResultCacheMgr::GetInstance().Clear();
-  return true;
-}
 
 bool ActionPyStub(const ResourcePtr &res, opt::python_pass::Phase phase) {
   MS_EXCEPTION_IF_NULL(res->manager());
@@ -1023,17 +969,7 @@ std::vector<ActionItem> BackendPipeline() {
   (void)actions.emplace_back(std::make_pair("execute", ExecuteAction));
   return actions;
 }
-std::vector<ActionItem> MindIRPipeline() {
-  std::vector<ActionItem> actions;
-  // Set funcGraph loaded from MindIR to resource.
-  (void)actions.emplace_back(std::make_pair("load_mindir", SetMindIRGraphAction));
-  (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
-  // compile the ANF graph
-  (void)actions.emplace_back(std::make_pair("task_emit", TaskEmitAction));
-  // to execute the graph
-  (void)actions.emplace_back(std::make_pair("execute", ExecuteAction));
-  return actions;
-}
+
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
 std::vector<ActionItem> ServerPipeline() {
   auto actions = CommonPipeline();

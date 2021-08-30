@@ -45,7 +45,7 @@ import platform
 import numpy as np
 
 import mindspore._c_dataengine as cde
-from mindspore import dtype as mstype
+import mindspore.common.dtype as mstype
 
 from .utils import JiebaMode, NormalizeForm, to_str, SPieceTokenizerOutType, SPieceTokenizerLoadType
 from .validators import check_lookup, check_jieba_add_dict, \
@@ -405,7 +405,7 @@ class ToNumber(TextTensorOperation):
         RuntimeError: If strings are invalid to cast, or are out of range after being cast.
 
     Examples:
-        >>> from mindspore import dtype as mstype
+        >>> import mindspore.common.dtype as mstype
         >>> data = [["1", "2", "3"]]
         >>> dataset = ds.NumpySlicesDataset(data)
         >>> to_number_op = text.ToNumber(mstype.int8)
@@ -767,7 +767,7 @@ if platform.system().lower() != 'windows':
         """
         Replace a part of UTF-8 string tensor with given text according to regular expressions.
 
-        See https://unicode-org.github.io/icu/userguide/strings/regexp.html for supported regex pattern.
+        See http://userguide.icu-project.org/strings/regexp for supported regex pattern.
 
         Note:
             RegexReplace is not supported on Windows platform yet.
@@ -799,7 +799,7 @@ if platform.system().lower() != 'windows':
         """
         Tokenize a scalar tensor of UTF-8 string by regex expression pattern.
 
-        See https://unicode-org.github.io/icu/userguide/strings/regexp.html for supported regex pattern.
+        See http://userguide.icu-project.org/strings/regexp for supported regex pattern.
 
         Note:
             RegexTokenizer is not supported on Windows platform yet.

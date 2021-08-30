@@ -193,7 +193,7 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM"):
 def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
                     async_save=False, append_dict=None, enc_key=None, enc_mode="AES-GCM"):
     """
-    Save checkpoint info to a specified file.
+    Saves checkpoint info to a specified file.
 
     Args:
         save_obj (Union[Cell, list]): The cell object or data list(each element is a dictionary, like
@@ -370,7 +370,7 @@ def load(file_name, **kwargs):
 
 def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=None, dec_key=None, dec_mode="AES-GCM"):
     """
-    Load checkpoint info from a specified file.
+    Loads checkpoint info from a specified file.
 
     Args:
         ckpt_file_name (str): Checkpoint file name.
@@ -499,7 +499,7 @@ def _check_checkpoint_param(ckpt_file_name, filter_prefix=None):
 
 def load_param_into_net(net, parameter_dict, strict_load=False):
     """
-    Load parameters into network.
+    Loads parameters into network.
 
     Args:
         net (Cell): Cell network.
@@ -690,8 +690,7 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
     Export the MindSpore prediction model to a file in the specified format.
 
     Note:
-        1. When exporting to AIR、ONNX format, the size of a single tensor can not exceed 2GB.
-        2. When `file_name` does not have a suffix, the system will automatically add according to the `file_format`.
+        When exporting to AIR、ONNX format, the size of a single tensor can not exceed 2GB.
 
     Args:
         net (Cell): MindSpore network.
@@ -700,9 +699,12 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
         file_format (str): MindSpore currently supports 'AIR', 'ONNX' and 'MINDIR' format for exported model.
 
             - AIR: Ascend Intermediate Representation. An intermediate representation format of Ascend model.
+              Recommended suffix for output file is '.air'.
             - ONNX: Open Neural Network eXchange. An open format built to represent machine learning models.
+              Recommended suffix for output file is '.onnx'.
             - MINDIR: MindSpore Native Intermediate Representation for Anf. An intermediate representation format
               for MindSpore models.
+              Recommended suffix for output file is '.mindir'.
 
         kwargs (dict): Configuration options dictionary.
 
@@ -981,7 +983,7 @@ def _quant_export(network, *inputs, file_format, **kwargs):
 
 def parse_print(print_file_name):
     """
-    Load Print data from a specified file.
+    Loads Print data from a specified file.
 
     Args:
         print_file_name (str): The file name of saved print data.
@@ -1189,7 +1191,8 @@ def merge_sliced_parameter(sliced_parameters, strategy=None):
 
     Examples:
         >>> import numpy as np
-        >>> from mindspore import Tensor, merge_sliced_parameter, Parameter
+        >>> from mindspore import Tensor, merge_sliced_parameter
+        >>> from mindspore.common.parameter import Parameter
         >>>
         >>> sliced_parameters = [
         ...                      Parameter(Tensor(np.array([0.00023915, 0.00013939, -0.00098059])),
@@ -1374,7 +1377,7 @@ def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=
 
 def async_ckpt_thread_status():
     """
-    Get the status of asynchronous save checkpoint thread.
+    Get async save checkpoint thread status.
 
     Returns:
         True, Asynchronous save checkpoint thread is running.

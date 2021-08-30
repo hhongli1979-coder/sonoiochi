@@ -61,20 +61,41 @@ bool TypeListEqual::operator()(TypePtrList const &lhs, TypePtrList const &rhs) c
 }
 
 TypePtr TypeIdToType(TypeId id) {
-  static std::unordered_map<TypeId, TypePtr> type_id_to_type = {
-    {kNumberTypeFloat16, kFloat16},     {kNumberTypeFloat, kFloat32},         {kNumberTypeFloat32, kFloat32},
-    {kNumberTypeFloat64, kFloat64},     {kNumberTypeComplex64, kComplex64},   {kNumberTypeInt8, kInt8},
-    {kNumberTypeInt16, kInt16},         {kNumberTypeInt32, kInt32},           {kNumberTypeInt, kInt32},
-    {kNumberTypeInt64, kInt64},         {kNumberTypeUInt8, kUInt8},           {kNumberTypeUInt16, kUInt16},
-    {kNumberTypeUInt32, kUInt32},       {kNumberTypeUInt64, kUInt64},         {kNumberTypeBool, kBool},
-    {kNumberTypeComplex64, kComplex64}, {kNumberTypeComplex128, kComplex128}, {kMetaTypeExternal, kTypeExternal},
-    {kMetaTypeAnything, kAnyType},      {kMetaTypeNone, kTypeNone},           {kMetaTypeNull, kTypeNull},
-    {kMetaTypeEllipsis, kTypeEllipsis}, {kObjectTypeEnvType, kTypeEnv},       {kObjectTypeRefKey, kRefKeyType},
-    {kObjectTypeRef, kRefType},         {kMetaTypeTypeType, kTypeType},       {kObjectTypeString, kString},
-    {kObjectTypeList, kList},           {kObjectTypeTuple, kTuple},           {kObjectTypeDictionary, kDict},
-    {kObjectTypeSlice, kSlice},         {kObjectTypeKeyword, kKeyword},       {kObjectTypeTensorType, kTensorType},
-    {kObjectTypeUMonad, kUMonadType},   {kObjectTypeIOMonad, kIOMonadType},   {kTypeUnknown, kTypeNone},
-    {kMetaTypeProblem, kTypeNone}};
+  static std::unordered_map<TypeId, TypePtr> type_id_to_type = {{kNumberTypeFloat16, kFloat16},
+                                                                {kNumberTypeFloat, kFloat32},
+                                                                {kNumberTypeFloat32, kFloat32},
+                                                                {kNumberTypeFloat64, kFloat64},
+                                                                {kNumberTypeComplex64, kComplex64},
+                                                                {kNumberTypeInt8, kInt8},
+                                                                {kNumberTypeInt16, kInt16},
+                                                                {kNumberTypeInt32, kInt32},
+                                                                {kNumberTypeInt, kInt32},
+                                                                {kNumberTypeInt64, kInt64},
+                                                                {kNumberTypeUInt8, kUInt8},
+                                                                {kNumberTypeUInt16, kUInt16},
+                                                                {kNumberTypeUInt32, kUInt32},
+                                                                {kNumberTypeUInt64, kUInt64},
+                                                                {kNumberTypeBool, kBool},
+                                                                {kMetaTypeExternal, kTypeExternal},
+                                                                {kMetaTypeAnything, kAnyType},
+                                                                {kMetaTypeNone, kTypeNone},
+                                                                {kMetaTypeNull, kTypeNull},
+                                                                {kMetaTypeEllipsis, kTypeEllipsis},
+                                                                {kObjectTypeEnvType, kTypeEnv},
+                                                                {kObjectTypeRefKey, kRefKeyType},
+                                                                {kObjectTypeRef, kRefType},
+                                                                {kMetaTypeTypeType, kTypeType},
+                                                                {kObjectTypeString, kString},
+                                                                {kObjectTypeList, kList},
+                                                                {kObjectTypeTuple, kTuple},
+                                                                {kObjectTypeDictionary, kDict},
+                                                                {kObjectTypeSlice, kSlice},
+                                                                {kObjectTypeKeyword, kKeyword},
+                                                                {kObjectTypeTensorType, kTensorType},
+                                                                {kObjectTypeUMonad, kUMonadType},
+                                                                {kObjectTypeIOMonad, kIOMonadType},
+                                                                {kTypeUnknown, kTypeNone},
+                                                                {kMetaTypeProblem, kTypeNone}};
   const auto &it = type_id_to_type.find(id);
   if (it == type_id_to_type.end()) {
     MS_LOG(EXCEPTION) << "Not support the type: " << id;
@@ -402,4 +423,18 @@ bool IsSubType(TypePtr const &t1, TypePtr const &t2) {
     return true;
   }
 }
+
+const TypePtr kTypeExternal = std::make_shared<External>();
+const TypePtr kTypeEnv = std::make_shared<EnvType>();
+const TypePtr kTypeType = std::make_shared<TypeType>();
+const TypePtr kTensorType = std::make_shared<TensorType>();
+const TypePtr kRowTensorType = std::make_shared<RowTensorType>();
+const TypePtr kSparseTensorType = std::make_shared<SparseTensorType>();
+const TypePtr kUndeterminedType = std::make_shared<UndeterminedType>();
+const TypePtr kString = std::make_shared<String>();
+const TypePtr kList = std::make_shared<List>();
+const TypePtr kTuple = std::make_shared<Tuple>();
+const TypePtr kDict = std::make_shared<Dictionary>();
+const TypePtr kSlice = std::make_shared<Slice>();
+const TypePtr kKeyword = std::make_shared<Keyword>();
 }  // namespace mindspore

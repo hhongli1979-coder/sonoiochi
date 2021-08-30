@@ -24,11 +24,9 @@ from mindspore.nn.optim import LARS
 from mindspore.nn.wrap.grad_reducer import DistributedGradReducer
 from mindspore.ops import functional as F
 
-from .base import ParameterProcess
-from .grad_accumulation import GradientAccumulation
+from .base import GradientAccumulation, ParameterProcess
 
 __all__ = ['GradientFreeze', 'FreezeOpt', 'freeze_cell']
-
 
 CONTINUOUS_STRATEGY = 0
 INTERVAL_STRATEGY = 1
