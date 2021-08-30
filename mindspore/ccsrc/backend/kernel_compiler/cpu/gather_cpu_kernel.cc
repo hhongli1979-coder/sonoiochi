@@ -40,7 +40,7 @@ bool GatherV2CPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
   indices_data_ = reinterpret_cast<int32_t *>(inputs[1]->addr);
   auto output_addr = reinterpret_cast<int8_t *>(outputs[0]->addr);
   if (is_dynamic_shape_) {
-    axis_ = reinterpret_cast<int64_t *>(inputs[2]->addr)[0];
+    axis_ = reinterpret_cast<int64_t *>(inputs[dAxisIndex]->addr)[0];
   }
 
   int dims = SizeToInt(input_shape_.size());
@@ -98,10 +98,10 @@ void GatherV2CPUKernel<T>::ParallelRun(int8_t *input_addr, int8_t *output_addr, 
 template <typename T>
 void GatherV2CPUKernel<T>::CheckParam(const CNodePtr &kernel_node) {
   size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
-  if (input_num == 3) {
+  if (input_num == dInputNum) {
     is_dynamic_shape_ = true;
     MS_LOG(DEBUG) << " GatherV2CPUKernel running in Dynamic Mode.";
-  } else if (input_num == 2) {
+  } else if (input_num == nInputNum) {
     MS_LOG(DEBUG) << " GatherV2CPUKernel running in Normal Mode.";
   } else {
     MS_LOG(EXCEPTION) << "Argument number is " << input_num << ", but GatherV2CPUKernel needs 2.";
