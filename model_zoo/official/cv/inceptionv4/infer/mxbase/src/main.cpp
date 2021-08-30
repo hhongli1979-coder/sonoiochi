@@ -14,16 +14,15 @@
  * limitations under the License.
  */
 
+#include <dirent.h>
 #include "InceptionV4.h"
 #include "MxBase/Log/Log.h"
-#include <dirent.h>
 
 namespace {
-	const uint32_t CLASS_NUM = 1000;
-} // namespace
+    const uint32_t CLASS_NUM = 1000;
+}  // namespace
 
-APP_ERROR ScanImages(const std::string &path, std::vector<std::string> &imgFiles)
-{
+APP_ERROR ScanImages(const std::string &path, const std::vector<std::string> &imgFiles){
     DIR *dirPtr = opendir(path.c_str());
     if (dirPtr == nullptr) {
         LogError << "opendir failed. dir:" << path;
@@ -43,8 +42,7 @@ APP_ERROR ScanImages(const std::string &path, std::vector<std::string> &imgFiles
 }
 
 
-int main(int argc, char* argv[])
-{
+int main(int argc, char* argv[]){
     if (argc <= 1) {
         LogWarn << "Please input image path, such as './inceptionv4 image_dir'.";
         return APP_ERR_OK;

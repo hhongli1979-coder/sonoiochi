@@ -25,4 +25,4 @@ atc --input_format=NCHW \
     --input_shape="x:1, 3, 299, 299" \
     --output="${output_om_path}" \
     --insert_op_conf="${aipp_cfg_file}" \
-    --soc_version=Ascend310 \
+    --soc_version=Ascend310

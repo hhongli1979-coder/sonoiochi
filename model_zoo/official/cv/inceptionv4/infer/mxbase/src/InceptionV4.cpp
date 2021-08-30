@@ -17,16 +17,20 @@
 #include "InceptionV4.h"
 #include "MxBase/DeviceManager/DeviceManager.h"
 #include "MxBase/Log/Log.h"
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
 
 using namespace MxBase;
+
 namespace {
     const uint32_t YUV_BYTE_NU = 3;
     const uint32_t YUV_BYTE_DE = 2;
     const uint32_t VPC_H_ALIGN = 2;
 }
 
-APP_ERROR InceptionV4::Init(const InitParam &initParam)
-{
+APP_ERROR InceptionV4::Init(const InitParam &initParam){
     deviceId_ = initParam.deviceId;
     APP_ERROR ret = MxBase::DeviceManager::GetInstance()->InitDevices();
     if (ret != APP_ERR_OK) {
@@ -73,8 +77,7 @@ APP_ERROR InceptionV4::Init(const InitParam &initParam)
     return APP_ERR_OK;
 }
 
-APP_ERROR InceptionV4::DeInit()
-{
+APP_ERROR InceptionV4::DeInit(){
     dvppWrapper_->DeInit();
     model_->DeInit();
     post_->DeInit();
@@ -82,25 +85,20 @@ APP_ERROR InceptionV4::DeInit()
     return APP_ERR_OK;
 }
 
-APP_ERROR InceptionV4::ReadImage(const std::string &imgPath, cv::Mat &imageMat)
-{
+APP_ERROR InceptionV4::ReadImage(const std::string &imgPath, cv::Mat &imageMat){
     imageMat = cv::imread(imgPath, cv::IMREAD_COLOR);
     return APP_ERR_OK;
 }
 
-APP_ERROR InceptionV4::ResizeImage(const cv::Mat &srcImageMat, cv::Mat &dstImageMat)
-{
+APP_ERROR InceptionV4::ResizeImage(const cv::Mat &srcImageMat, cv::Mat &dstImageMat){
     static constexpr uint32_t resizeHeight = 299;
     static constexpr uint32_t resizeWidth = 299;
-    
     cv::resize(srcImageMat, dstImageMat, cv::Size(resizeWidth, resizeHeight));
-    
     return APP_ERR_OK;
 }
 
-APP_ERROR InceptionV4::CVMatToTensorBase(const cv::Mat &imageMat, 
-	MxBase::TensorBase &tensorBase)
-{
+APP_ERROR InceptionV4::CVMatToTensorBase(const cv::Mat &imageMat,
+    MxBase::TensorBase &tensorBase){
     const uint32_t dataSize =  imageMat.cols *  imageMat.rows * YUV444_RGB_WIDTH_NU;
     LogInfo << "image size after crop" << imageMat.cols << " " << imageMat.rows;
     MemoryData memoryDataDst(dataSize, MemoryData::MEMORY_DEVICE, deviceId_);
@@ -118,8 +116,7 @@ APP_ERROR InceptionV4::CVMatToTensorBase(const cv::Mat &imageMat,
 }
 
 APP_ERROR InceptionV4::Inference(const std::vector<MxBase::TensorBase> &inputs,
-	std::vector<MxBase::TensorBase> &outputs)
-{
+    std::vector<MxBase::TensorBase> &outputs){
     auto dtypes = model_->GetOutputDataType();
     for (size_t i = 0; i < modelDesc_.outputTensors.size(); ++i) {
         std::vector<uint32_t> shape = {};
@@ -139,7 +136,8 @@ APP_ERROR InceptionV4::Inference(const std::vector<MxBase::TensorBase> &inputs,
     auto startTime = std::chrono::high_resolution_clock::now();
     APP_ERROR ret = model_->ModelInference(inputs, outputs, dynamicInfo);
     auto endTime = std::chrono::high_resolution_clock::now();
-    double costMs = std::chrono::duration<double, std::milli>(endTime - startTime).count();// save time
+	// save time
+    double costMs = std::chrono::duration<double, std::milli>(endTime - startTime).count();
     inferCostTimeMilliSec += costMs;
     if (ret != APP_ERR_OK) {
         LogError << "ModelInference failed, ret=" << ret << ".";
@@ -149,8 +147,7 @@ APP_ERROR InceptionV4::Inference(const std::vector<MxBase::TensorBase> &inputs,
 }
 
 APP_ERROR InceptionV4::PostProcess(const std::vector<MxBase::TensorBase> &inputs,
-	std::vector<std::vector<MxBase::ClassInfo>> &clsInfos)
-{
+    std::vector<std::vector<MxBase::ClassInfo>> &clsInfos){
     APP_ERROR ret = post_->Process(inputs, clsInfos);
     if (ret != APP_ERR_OK) {
         LogError << "Process failed, ret=" << ret << ".";
@@ -159,14 +156,11 @@ APP_ERROR InceptionV4::PostProcess(const std::vector<MxBase::TensorBase> &inputs
     return APP_ERR_OK;
 }
 
-APP_ERROR InceptionV4::SaveResult(const std::string &imgPath, 
-const std::vector<std::vector<MxBase::ClassInfo>> &batchClsInfos)
-{
+APP_ERROR InceptionV4::SaveResult(const std::string &imgPath, const std::vector<std::vector<MxBase::ClassInfo>> &batchClsInfos){
     LogInfo << "image path" << imgPath;
     std::string fileName = imgPath.substr(imgPath.find_last_of("/") + 1);
     size_t dot = fileName.find_last_of(".");
     std::string resFileName = "infer_results/" + fileName.substr(0, dot) + "_1.txt";
-    
     LogInfo << "file path for saving result" << resFileName;
 
     std::ofstream outfile(resFileName);
@@ -183,7 +177,6 @@ const std::vector<std::vector<MxBase::ClassInfo>> &batchClsInfos)
             " classIndex:" <<  clsInfo.classId;
             resultStr += std::to_string(clsInfo.classId) + " ";
         }
-
         outfile << resultStr << std::endl;
         batchIndex++;
     }
@@ -191,15 +184,13 @@ const std::vector<std::vector<MxBase::ClassInfo>> &batchClsInfos)
     return APP_ERR_OK;
 }
 
-APP_ERROR InceptionV4::Process(const std::string &imgPath)
-{
+APP_ERROR InceptionV4::Process(const std::string &imgPath){
     cv::Mat imageMat;
     APP_ERROR ret = ReadImage(imgPath, imageMat);
     if (ret != APP_ERR_OK) {
         LogError << "ReadImage failed, ret=" << ret << ".";
         return ret;
     }
-    
     ResizeImage(imageMat, imageMat);
 
     std::vector<MxBase::TensorBase> inputs = {};
@@ -217,7 +208,8 @@ APP_ERROR InceptionV4::Process(const std::string &imgPath)
     auto startTime = std::chrono::high_resolution_clock::now();
     ret = Inference(inputs, outputs);
     auto endTime = std::chrono::high_resolution_clock::now();
-    double costMs = std::chrono::duration<double, std::milli>(endTime - startTime).count();// save time
+	// save time
+    double costMs = std::chrono::duration<double, std::milli>(endTime - startTime).count();
     inferCostTimeMilliSec += costMs;
     if (ret != APP_ERR_OK) {
         LogError << "Inference failed, ret=" << ret << ".";

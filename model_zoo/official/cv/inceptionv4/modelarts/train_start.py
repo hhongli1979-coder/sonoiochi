@@ -16,7 +16,6 @@
 import time
 import math
 import os
-import numpy as np
 
 from src.model_utils.config import config
 #from src.model_utils.moxing_adapter import moxing_wrapper
@@ -41,6 +40,7 @@ from mindspore import export
 import moxing as mox
 import argparse
 import glob
+import numpy as np
 
 
 os.environ['PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION'] = 'python'
@@ -277,9 +277,9 @@ if __name__ == '__main__':
                         type=str,
                         help="setting dir of training output")
     parser.add_argument('--checkpoint_url',
-                       default="/cache/ckpt/",
-                       type=str,
-                       help="path to checkpoint file")
+                        default="/cache/ckpt/",
+                        type=str,
+                        help="path to checkpoint file")
     parser.add_argument('--resume',
                         default="",
                         type=str,
@@ -295,11 +295,11 @@ if __name__ == '__main__':
     args_opt = parser.parse_args()
 
     if not os.path.exists(config.data_path):
-            os.makedirs(config.data_path, exist_ok=True)
+        os.makedirs(config.data_path, exist_ok=True)
     if not os.path.exists(config.load_path):
-            os.makedirs(config.load_path, exist_ok=True)
+        os.makedirs(config.load_path, exist_ok=True)
     if not os.path.exists(config.output_path):
-            os.makedirs(config.output_path, exist_ok=True)
+        os.makedirs(config.output_path, exist_ok=True)
     mox.file.copy_parallel(args_opt.data_url, config.data_path)
     mox.file.copy_parallel(args_opt.checkpoint_url, config.load_path)
 
