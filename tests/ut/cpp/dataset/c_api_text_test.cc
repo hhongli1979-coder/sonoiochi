@@ -3783,3 +3783,233 @@ TEST_F(MindDataTestPipeline, TestVectorsFail3) {
   Status s = vectors->GetStatus();
   EXPECT_NE(s,Status::OK());
 }
+
+TEST_F(MindDataTestPipeline, TestFastTextSuccess1) {
+  // Test with only one parameter
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestFastTextSuccess1.";
+  std::string fasttext_dir = datasets_root_path_ + "/testVectors/words.txt";
+
+  std::shared_ptr<FastText> vectors = std::make_shared<FastText>(fasttext_dir);
+  std::vector<std::string> words = {"The", "no", ".", "OF", "to", "and", "None"};
+  std::vector<std::string> wordTemp;
+
+  std::vector<double> labels = {
+      0.418, 0.24968, -0.41242, 0.1217, 0.34527, -0.04445718411,
+      0, 0, 0, 0, 0, 0,
+      0.15164, 0.30177, -0.16763, 0.17684, 0.31719, 0.33973,
+      0.70853, 0.57088, -0.4716, 0.18048, 0.54449, 0.72603,
+      0.68047, -0.039263, 0.30186, -0.17792, 0.42962, 0.032246,
+      0.26818, 0.14346, -0.27877, 0.016257, 0.11384, 0.69923,
+      0, 0, 0, 0, 0, 0};
+  TensorPtr expected_ptr;
+  dsize_t dim = 6;
+  std::vector<dsize_t> shape = {(dsize_t)words.size(), dim};
+  Tensor::CreateFromVector(labels, TensorShape(shape), &expected_ptr);
+  auto expected = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(expected_ptr));
+
+  for (uint32_t i = 0; i < 7; ++i) {
+    wordTemp.push_back(words[i]);
+  }
+  mindspore::MSTensor res = vectors->Lookup(wordTemp, true);
+  EXPECT_MSTENSOR_EQ(res, expected);
+}
+
+TEST_F(MindDataTestPipeline, TestFastTextSuccess2) {
+  //  Test with two parameters
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestFastTextSuccess2.";
+  std::string fasttext_dir = datasets_root_path_ + "/testVectors/words.txt";
+
+  std::vector<double> unkLabels = {-1, -1, -1, -1, -1, -1};
+  TensorPtr tensor_temp;
+  Tensor::CreateFromVector(unkLabels, TensorShape({6}), &tensor_temp);
+  auto t = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(tensor_temp));
+
+  std::shared_ptr<FastText> vectors = std::make_shared<FastText>(fasttext_dir,
+                                                               std::make_shared<mindspore::MSTensor>(t));
+  std::vector<std::string> words = {"the", "no", ".", "of", "to", "and", "none"};
+  std::vector<std::string> wordTemp;
+
+  std::vector<double> labels = {
+      0.418, 0.24968, -0.41242, 0.1217, 0.34527, -0.04445718411,
+      -1, -1, -1, -1, -1, -1,
+      0.15164, 0.30177, -0.16763, 0.17684, 0.31719, 0.33973,
+      0.70853, 0.57088, -0.4716, 0.18048, 0.54449, 0.72603,
+      0.68047, -0.039263, 0.30186, -0.17792, 0.42962, 0.032246,
+      0.26818, 0.14346, -0.27877, 0.016257, 0.11384, 0.69923,
+      -1, -1, -1, -1, -1, -1};
+  TensorPtr expected_ptr;
+  dsize_t dim = 6;
+  std::vector<dsize_t> shape = {(dsize_t)words.size(), dim};
+  Tensor::CreateFromVector(labels, TensorShape(shape), &expected_ptr);
+  auto expected = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(expected_ptr));
+
+  for (uint32_t i = 0; i < 7; ++i) {
+    wordTemp.push_back(words[i]);
+  }
+  mindspore::MSTensor res = vectors->Lookup(wordTemp);
+  EXPECT_MSTENSOR_EQ(res, expected);
+}
+
+TEST_F(MindDataTestPipeline, TestFastTextSuccess3) {
+  //  Test with three parameters
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestFastTextSuccess3.";
+  std::string fasttext_dir = datasets_root_path_ + "/testVectors/words.txt";
+
+  int max_vectors = 3;
+  std::vector<double> unkLabels = {-1, -1, -1, -1, -1, -1};
+  TensorPtr tensor_temp;
+  Tensor::CreateFromVector(unkLabels, TensorShape({6}), &tensor_temp);
+  auto t = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(tensor_temp));
+
+  std::shared_ptr<FastText> vectors = std::make_shared<FastText>(fasttext_dir,
+                                                               std::make_shared<mindspore::MSTensor>(t), max_vectors);
+  std::vector<std::string> words = {"the", "no", ".", "of", "to", "and", "none"};
+  std::vector<std::string> wordTemp;
+
+  std::vector<double> labels = {
+      0.418, 0.24968, -0.41242, 0.1217, 0.34527, -0.04445718411,
+      -1, -1, -1, -1, -1, -1,
+      0.15164, 0.30177, -0.16763, 0.17684, 0.31719, 0.33973,
+      -1, -1, -1, -1, -1, -1,
+      -1, -1, -1, -1, -1, -1,
+      -1, -1, -1, -1, -1, -1,
+      -1, -1, -1, -1, -1, -1};
+  TensorPtr expected_ptr;
+  dsize_t dim = 6;
+  std::vector<dsize_t> shape = {(dsize_t)words.size(), dim};
+  Tensor::CreateFromVector(labels, TensorShape(shape), &expected_ptr);
+  auto expected = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(expected_ptr));
+
+  for (uint32_t i = 0; i < 7; ++i) {
+    wordTemp.push_back(words[i]);
+  }
+  mindspore::MSTensor res = vectors->Lookup(wordTemp);
+  EXPECT_MSTENSOR_EQ(res, expected);
+}
+
+TEST_F(MindDataTestPipeline, TestFastTextSuccess4) {
+  //  Test with three parameters and Lookup lower_case_backup=True
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestFastTextSuccess4.";
+  std::string fasttext_dir = datasets_root_path_ + "/testVectors/words.txt";
+
+  int max_vectors = 3;
+  std::vector<double> unkLabels = {-1, -1, -1, -1, -1, -1};
+  TensorPtr tensor_temp;
+  Tensor::CreateFromVector(unkLabels, TensorShape({6}), &tensor_temp);
+  auto t = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(tensor_temp));
+
+  std::shared_ptr<FastText> vectors = std::make_shared<FastText>(fasttext_dir,
+                                                               std::make_shared<mindspore::MSTensor>(t), max_vectors);
+  std::vector<std::string> words = {"The", "no", ".", "of", "to", "and", "none"};
+  std::vector<std::string> wordTemp;
+
+  std::vector<double> labels = {
+      0.418, 0.24968, -0.41242, 0.1217, 0.34527, -0.04445718411,
+      -1, -1, -1, -1, -1, -1,
+      0.15164, 0.30177, -0.16763, 0.17684, 0.31719, 0.33973,
+      -1, -1, -1, -1, -1, -1,
+      -1, -1, -1, -1, -1, -1,
+      -1, -1, -1, -1, -1, -1,
+      -1, -1, -1, -1, -1, -1};
+  TensorPtr expected_ptr;
+  dsize_t dim = 6;
+  std::vector<dsize_t> shape = {(dsize_t)words.size(), dim};
+  Tensor::CreateFromVector(labels, TensorShape(shape), &expected_ptr);
+  auto expected = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(expected_ptr));
+
+  for (uint32_t i = 0; i < 7; ++i) {
+    wordTemp.push_back(words[i]);
+  }
+  mindspore::MSTensor res = vectors->Lookup(wordTemp, true);
+  EXPECT_MSTENSOR_EQ(res, expected);
+}
+
+TEST_F(MindDataTestPipeline, TestFasttextSuccess5) {
+  //  Test with three parameters and Lookup lower_case_backup=False
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestFastTextSuccess5.";
+  std::string fasttext_dir = datasets_root_path_ + "/testVectors/words.txt";
+
+  int max_vectors = 3;
+  std::vector<double> unkLabels = {-1, -1, -1, -1, -1, -1};
+  TensorPtr tensor_temp;
+  Tensor::CreateFromVector(unkLabels, TensorShape({6}), &tensor_temp);
+  auto t = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(tensor_temp));
+
+  std::shared_ptr<FastText> vectors = std::make_shared<FastText>(fasttext_dir,
+                                                               std::make_shared<mindspore::MSTensor>(t), max_vectors);
+  std::vector<std::string> words = {"The", "no", ".", "of", "to", "and", "none"};
+  std::vector<std::string> wordTemp;
+
+  std::vector<double> labels = {
+      -1, -1, -1, -1, -1, -1,
+      -1, -1, -1, -1, -1, -1,
+      0.15164, 0.30177, -0.16763, 0.17684, 0.31719, 0.33973,
+      -1, -1, -1, -1, -1, -1,
+      -1, -1, -1, -1, -1, -1,
+      -1, -1, -1, -1, -1, -1,
+      -1, -1, -1, -1, -1, -1};
+  TensorPtr expected_ptr;
+  dsize_t dim = 6;
+  std::vector<dsize_t> shape = {(dsize_t)words.size(), dim};
+  Tensor::CreateFromVector(labels, TensorShape(shape), &expected_ptr);
+  auto expected = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(expected_ptr));
+
+  for (uint32_t i = 0; i < 7; ++i) {
+    wordTemp.push_back(words[i]);
+  }
+  mindspore::MSTensor res = vectors->Lookup(wordTemp, false);
+  EXPECT_MSTENSOR_EQ(res, expected);
+  Status s = vectors->GetStatus(); 
+  EXPECT_EQ(s,Status::OK());
+}
+
+TEST_F(MindDataTestPipeline, TestFasttextFail1) {
+  //  Test with not exist file
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestFasttextFail1.";
+  std::string fasttext_dir = datasets_root_path_ + "/testVectors/not_exist.txt";
+
+  int max_vectors = 3;
+  std::vector<double> unkLabels = {-1, -1, -1, -1, -1, -1};
+  TensorPtr tensor_temp;
+  Tensor::CreateFromVector(unkLabels, TensorShape({6}), &tensor_temp);
+  auto t = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(tensor_temp));
+
+  std::shared_ptr<FastText> vectors = std::make_shared<Vectors>(fasttext_dir,
+                                                               std::make_shared<mindspore::MSTensor>(t), max_vectors);
+  Status s = vectors->GetStatus(); 
+  EXPECT_NE(s,Status::OK());
+}
+
+TEST_F(MindDataTestPipeline, TestFastTextFail2) {
+  //  Test with max_vectors <= 0
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestFastTextFail2.";
+  std::string fasttext_dir = datasets_root_path_ + "/testVectors/words.txt";
+
+  int max_vectors = -1;
+  std::vector<double> unkLabels = {-1, -1, -1, -1, -1, -1};
+  TensorPtr tensor_temp;
+  Tensor::CreateFromVector(unkLabels, TensorShape({6}), &tensor_temp);
+  auto t = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(tensor_temp));
+
+  std::shared_ptr<FastText> vectors = std::make_shared<FastText>(fasttext_dir,
+                                                               std::make_shared<mindspore::MSTensor>(t), max_vectors);
+  Status s = vectors->GetStatus();
+  EXPECT_NE(s,Status::OK());
+}
+
+TEST_F(MindDataTestPipeline, TestFastTextFail3) {
+  //  The count of `unknown_init`'s element is different with word vector.
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestFastTextFail3.";
+  std::string fasttext_dir = datasets_root_path_ + "/testVectors/words.txt";
+
+  int max_vectors = 3;
+  std::vector<double> unkLabels = {-1, -1, -1, -1, -1};
+  TensorPtr tensor_temp;
+  Tensor::CreateFromVector(unkLabels, TensorShape({5}), &tensor_temp);
+  auto t = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(tensor_temp));
+
+  std::shared_ptr<Vectors> vectors = std::make_shared<Vectors>(fasttext_dir,
+                                                               std::make_shared<mindspore::MSTensor>(t), max_vectors);
+  Status s = vectors->GetStatus();
+  EXPECT_NE(s,Status::OK());
+}
