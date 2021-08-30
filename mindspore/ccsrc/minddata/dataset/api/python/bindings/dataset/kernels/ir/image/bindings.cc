@@ -36,6 +36,7 @@
 #include "minddata/dataset/kernels/ir/vision/normalize_ir.h"
 #include "minddata/dataset/kernels/ir/vision/normalize_pad_ir.h"
 #include "minddata/dataset/kernels/ir/vision/pad_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_adjust_sharpness_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_affine_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_color_adjust_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_color_ir.h"
@@ -271,6 +272,17 @@ PYBIND_REGISTER(PadOperation, 1, ([](const py::module *m) {
                       return pad;
                     }));
                 }));
+
+PYBIND_REGISTER(
+	RandomAdjustSharpnessOperation, 1, ([](const py::module *m) {
+	(void)py::class_<vision::RandomAdjustSharpnessOperation, TensorOperation, std::shared_ptr<vision::RandomAdjustSharpnessOperation >>(
+		*m, "RandomAdjustSharpnessOperation")
+		.def(py::init([](float degree, float prob) {
+		auto random_adjust_sharpness = std::make_shared<vision::RandomAdjustSharpnessOperation>(degree, prob);
+		THROW_IF_ERROR(random_adjust_sharpness->ValidateParams());
+		return random_adjust_sharpness;
+	  }));
+  }));
 
 PYBIND_REGISTER(
   RandomAffineOperation, 1, ([](const py::module *m) {
