@@ -1,0 +1,1 @@
+{"title": "Overall statistical evaluation", "value": [{"key": "Number of images", "value": "49677"}, {"key": "Number of classes", "value": "5"}, {"key": "Top1 accuracy", "value": "79.47%"}, {"key": "Top2 accuracy", "value": "88.81%"}, {"key": "Top3 accuracy", "value": "92.1%"}, {"key": "Top4 accuracy", "value": "93.61%"}, {"key": "Top5 accuracy", "value": "94.6%"}]}
