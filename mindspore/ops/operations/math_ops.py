@@ -86,6 +86,8 @@ class _MathBinaryOp(_BinaryOp):
     def do_infer_dtype(x_dtype, y_dtype, valid_dtype=mstype.number_type, prim_name=None):
         """Staticmethod of infer dtype for _MathBinaryOp."""
         args_type = {"x": x_dtype, "y": y_dtype}
+        if x_dtype == mstype.tensor_type(mstype.complex64) or y_dtype == mstype.tensor_type(mstype.complex64):
+            return mstype.complex64
         validator.check_tensors_dtypes_same_and_valid(args_type, valid_dtype, prim_name)
         return x_dtype
 
@@ -4439,6 +4441,13 @@ class Abs(Primitive):
         """Initialize Abs"""
         self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
 
+    def infer_dtype(self, x_type):
+        validator.check_tensor_dtype_valid('x', x_type, mstype.number_type, self.name)
+        if x_type == mstype.tensor_type(mstype.complex64):
+            return mstype.float32
+        return x_type
+
+
 
 class Sign(PrimitiveWithInfer):
     r"""
@@ -5257,3 +5266,88 @@ class Erfinv(Primitive):
     def __init__(self):
         """Initialize Erfinv"""
         self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
+
+class Conj(PrimitiveWithInfer):
+    """
+    Complex Conjugate.
+
+    Inputs:
+        - **input** (Tensor, complex)
+
+    Outputs:
+        - **output** (Tensor, complex)
+
+    Supported Platforms:
+        ``GPU``
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(
+            inputs=['input_tensor'],
+            outputs=['output_tensor'])
+
+    def infer_shape(self, input_shape):
+        return input_shape
+
+    def infer_dtype(self, input_dtype):
+        validator.check_tensor_dtype_valid('input_tensor', input_dtype,
+                                           [mstype.complex64, mstype.complex128], self.name)
+        return input_dtype
+
+class Real(PrimitiveWithInfer):
+    """
+    Real of Complex.
+
+    Inputs:
+        - **input** (Tensor, complex)
+
+    Outputs:
+        - **output** (float)
+
+    Supported Platforms:
+        ``GPU``
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(
+            inputs=['input_tensor'],
+            outputs=['output_tensor'])
+
+    def infer_shape(self, input_shape):
+        return input_shape
+
+    def infer_dtype(self, input_dtype):
+        validator.check_tensor_dtype_valid('input_tensor', input_dtype,
+                                           [mstype.complex64, mstype.complex128], self.name)
+        return mstype.float32 if input_dtype == mstype.tensor_type(mstype.complex64) else mstype.float64
+
+
+class Imag(PrimitiveWithInfer):
+    """
+    Imag of Complex.
+
+    Inputs:
+        - **input** (Tensor, complex)
+
+    Outputs:
+        - **output** (float)
+
+    Supported Platforms:
+        ``GPU``
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(
+            inputs=['input_tensor'],
+            outputs=['output_tensor'])
+
+    def infer_shape(self, input_shape):
+        return input_shape
+
+    def infer_dtype(self, input_dtype):
+        validator.check_tensor_dtype_valid('input_tensor', input_dtype,
+                                           [mstype.complex64, mstype.complex128], self.name)
+        return mstype.float32 if input_dtype == mstype.tensor_type(mstype.complex64) else mstype.float64
