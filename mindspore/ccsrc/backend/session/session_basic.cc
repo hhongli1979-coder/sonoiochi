@@ -2252,9 +2252,13 @@ void SessionBasic::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector<
   CreateOutputPlaceholder(kernel_graph, inputs, graph_output_info.graph_outputs, &graph_output_info.output_indexes);
   std::map<KernelWithIndex, size_t> cnode_refcount;
   GetRefCount(kernel_graph.get(), &cnode_refcount);
+#ifdef ENABLE_PROFILE
   PynativeProfiler::SetBackwardTimePoint("BackwardBuildOpsInGraph", "Start");
+#endif
   BuildOpsInGraph(graph_id, parameter_index, inputs, cnode_refcount);
+#ifdef ENABLE_PROFILE
   PynativeProfiler::SetBackwardTimePoint("BackwardBuildOpsInGraph", "End");
+#endif
 
   // Clear bucket resources every step
   if (kernel_graph->is_bprop()) {
@@ -2274,11 +2278,15 @@ void SessionBasic::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector<
 
     // Build and run current single op
     VectorRef op_outputs;
+#ifdef ENABLE_PROFILE
     PynativeProfiler::SetBackwardRunOpImplOpName(kernel->fullname_with_scope());
     PynativeProfiler::SetBackwardTimePoint("BackwardRunOpImpl", "Start");
+#endif
     RunOpImplOrigin(graph_info, &run_info, &input_tensor_info.input_tensors, &op_outputs,
                     input_tensor_info.input_tensors_mask);
+#ifdef ENABLE_PROFILE
     PynativeProfiler::SetBackwardTimePoint("BackwardRunOpImpl", "End");
+#endif
     graph_output_info.graph_output_tensors.clear();
     // Handle inputs and outputs of current op
     HandleOpInputs(input_tensor_info.input_kernel, &cnode_refcount, &op_output_map);

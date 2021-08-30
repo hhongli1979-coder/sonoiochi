@@ -289,14 +289,18 @@ bool GetSignatureType(const PrimitivePyPtr &prim, std::vector<SignatureEnumDType
 
 void PynativeInfer(const PrimitivePyPtr &prim, OpExecInfo *const op_exec_info,
                    const abstract::AbstractBasePtrList &args_spec_list) {
+#ifdef ENABLE_PROFILE
   PynativeProfiler::SetForwardTimePoint("ForwardPynativeInfer", "Start");
+#endif
   MS_LOG(DEBUG) << "Prim " << prim->name() << " input infer " << mindspore::ToString(args_spec_list);
   prim->BeginRecordAddAttr();
   AbstractBasePtr infer_res = EvalOnePrim(prim, args_spec_list)->abstract();
   prim->EndRecordAddAttr();
   op_exec_info->abstract = infer_res;
   MS_LOG(DEBUG) << "Prim " << prim->name() << " infer result " << op_exec_info->abstract->ToString();
+#ifdef ENABLE_PROFILE
   PynativeProfiler::SetForwardTimePoint("ForwardPynativeInfer", "End");
+#endif
 }
 
 void GetSingleOpGraphInfo(const OpExecInfoPtr &op_exec_info, const std::vector<tensor::TensorPtr> &input_tensors,
@@ -761,8 +765,10 @@ py::object GetDstType(const TypeId &type_id) {
 }  // namespace
 
 py::object RealRunOp(const py::args &args) {
+#ifdef ENABLE_PROFILE
   PynativeProfiler::SetEnableProfilingFlag();
   PynativeProfiler::SetForwardTimePoint("RealRunOp", "Start");
+#endif
   CheckPyNativeContext();
   const auto &executor = PynativeExecutor::GetInstance();
   MS_EXCEPTION_IF_NULL(executor);
@@ -770,9 +776,11 @@ py::object RealRunOp(const py::args &args) {
   MS_EXCEPTION_IF_NULL(op_exec_info);
   py::object ret = py::none();
   PynativeExecutorTry(executor->forward_executor()->RunOpS, &ret, op_exec_info);
+#ifdef ENABLE_PROFILE
   PynativeProfiler::SetRealRunOpName(op_exec_info->op_name);
   PynativeProfiler::SetForwardTimePoint("RealRunOp", "End");
   PynativeProfiler::SingleOpForwardHostProfilingData();
+#endif
   return ret;
 }
 
@@ -916,7 +924,9 @@ void ForwardExecutor::RunMixedPrecisionCastOp(const OpExecInfoPtr &op_exec_info,
 
 void ForwardExecutor::GetInputsArgsSpec(const OpExecInfoPtr &op_exec_info,
                                         abstract::AbstractBasePtrList *args_spec_list) {
+#ifdef ENABLE_PROFILE
   PynativeProfiler::SetForwardTimePoint("GetInputsAbstract", "Start");
+#endif
   MS_EXCEPTION_IF_NULL(args_spec_list);
   auto prim = op_exec_info->py_primitive;
   for (size_t i = 0; i < op_exec_info->op_inputs.size(); i++) {
@@ -955,11 +965,15 @@ void ForwardExecutor::GetInputsArgsSpec(const OpExecInfoPtr &op_exec_info,
     }
     args_spec_list->emplace_back(abs);
   }
+#ifdef ENABLE_PROFILE
   PynativeProfiler::SetForwardTimePoint("GetInputsAbstract", "End");
+#endif
 }
 
 CNodePtr ForwardExecutor::ConstructForwardGraph(const OpExecInfoPtr &op_exec_info) {
+#ifdef ENABLE_PROFILE
   PynativeProfiler::SetForwardTimePoint("ConstructForwardGraph", "Start");
+#endif
   auto prim = op_exec_info->py_primitive;
   std::vector<AnfNodePtr> inputs;
   std::vector<int64_t> op_masks;
@@ -998,7 +1012,9 @@ CNodePtr ForwardExecutor::ConstructForwardGraph(const OpExecInfoPtr &op_exec_inf
     cnode = grad()->curr_g()->NewCNodeInOrder(inputs);
     MS_LOG(DEBUG) << "Make CNode for " << op_exec_info->op_name << ", new cnode is " << cnode->DebugString();
   }
+#ifdef ENABLE_PROFILE
   PynativeProfiler::SetForwardTimePoint("ConstructForwardGraph", "End");
+#endif
   return cnode;
 }
 
@@ -2701,7 +2717,9 @@ void GradExecutor::CheckNeedCompileGraph() {
 }
 
 void GradExecutor::RunGradGraph(py::object *ret, const py::object &cell, const py::tuple &args) {
+#ifdef ENABLE_PROFILE
   PynativeProfiler::SetBackwardTimePoint("BackwardRunGradGraph", "Start");
+#endif
   MS_EXCEPTION_IF_NULL(ret);
   const auto &cell_id = GetCellId(cell, args);
   MS_LOG(DEBUG) << "Run start cell id " << cell_id;
@@ -2744,9 +2762,11 @@ void GradExecutor::RunGradGraph(py::object *ret, const py::object &cell, const p
   } else if (GetHighOrderStackSize() >= 2) {
     SwitchTopcell();
   }
+#ifdef ENABLE_PROFILE
   PynativeProfiler::SetBackwardTimePoint("BackwardRunGradGraph", "End");
   PynativeProfiler::SingleOpBackwardHostProfilingData();
   PynativeProfiler::SingleOpDeviceProfilingData();
+#endif
 }
 
 void GradExecutor::SwitchTopcell() {
