@@ -41,7 +41,6 @@ APP_ERROR ScanImages(const std::string &path, const std::vector<std::string> &im
     return APP_ERR_OK;
 }
 
-
 int main(int argc, char* argv[]) {
     if (argc <= 1) {
         LogWarn << "Please input image path, such as './inceptionv4 image_dir'.";
