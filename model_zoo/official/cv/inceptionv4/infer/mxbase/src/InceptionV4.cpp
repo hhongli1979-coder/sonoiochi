@@ -22,7 +22,7 @@
 #include "MxBase/DeviceManager/DeviceManager.h"
 #include "MxBase/Log/Log.h"
 
-using MxBase;
+using namespace MxBase;
 namespace {
     const uint32_t YUV_BYTE_NU = 3;
     const uint32_t YUV_BYTE_DE = 2;
@@ -155,7 +155,7 @@ APP_ERROR InceptionV4::PostProcess(const std::vector<MxBase::TensorBase> &inputs
 }
 
 APP_ERROR InceptionV4::SaveResult(const std::string &imgPath,
-    const std::vector<std::vector<MxBase::ClassInfo>> &batchClsInfos) {
+    std::vector<std::vector<MxBase::ClassInfo>> &batchClsInfos) {
     LogInfo << "image path" << imgPath;
     std::string fileName = imgPath.substr(imgPath.find_last_of("/") + 1);
     size_t dot = fileName.find_last_of(".");

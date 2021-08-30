@@ -40,21 +40,21 @@ class InceptionV4 {
  public:
   APP_ERROR Init(const InitParam &initParam);
   APP_ERROR DeInit();
-  APP_ERROR ReadImage(const std::string &imgPath, const cv::Mat &imageMat);
-  APP_ERROR ResizeImage(const cv::Mat &srcImageMat, const cv::Mat &dstImageMat);
-  APP_ERROR CenterCropImage(const cv::Mat &img, const cv::Mat &crop_im);
-  APP_ERROR CVMatToTensorBase(const cv::Mat &imageMat, const MxBase::TensorBase &tensorBase);
+  APP_ERROR ReadImage(const std::string &imgPath, cv::Mat &imageMat);
+  APP_ERROR ResizeImage(const cv::Mat &srcImageMat, cv::Mat &dstImageMat);
+  APP_ERROR CenterCropImage(const cv::Mat &img, cv::Mat &crop_im);
+  APP_ERROR CVMatToTensorBase(const cv::Mat &imageMat, MxBase::TensorBase &tensorBase);
   APP_ERROR Inference(const std::vector<MxBase::TensorBase> &inputs,
-      const std::vector<MxBase::TensorBase> &outputs);
+      std::vector<MxBase::TensorBase> &outputs);
   APP_ERROR PostProcess(const std::vector<MxBase::TensorBase> &inputs,
-      const std::vector<std::vector<MxBase::ClassInfo>> &clsInfos);
+      std::vector<std::vector<MxBase::ClassInfo>> &clsInfos);
   APP_ERROR Process(const std::string &imgPath);
   // get infer time
   double GetInferCostMilliSec() const {return inferCostTimeMilliSec;}
 
  private:
   APP_ERROR SaveResult(const std::string &imgPath,
-      const std::vector<std::vector<MxBase::ClassInfo>> &batchClsInfos);
+      std::vector<std::vector<MxBase::ClassInfo>> &batchClsInfos);
 
  private:
   std::shared_ptr<MxBase::DvppWrapper> dvppWrapper_;

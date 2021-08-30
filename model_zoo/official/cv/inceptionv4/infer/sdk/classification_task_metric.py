@@ -82,7 +82,7 @@ def load_statistical_predict_result(filepath):
             color = f.readline()
         else:
             for ind, cls_ind in enumerate(temp):
-                data_vec[ind] = np.int(cls_ind)
+                data_vec[ind] = np.int32(cls_ind)
     return data_vec, n_label, in_type, color
 
 
