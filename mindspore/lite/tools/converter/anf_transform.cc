@@ -75,6 +75,7 @@
 #include "tools/optimizer/format/delete_redundant_transpose.h"
 #include "tools/optimizer/format/to_nchw_format.h"
 #include "tools/optimizer/format/to_nhwc_format.h"
+#include "tools/converter/acl/acl_pass.h"
 
 using std::string;
 namespace mindspore::lite {
@@ -215,10 +216,15 @@ int AnfTransform::RunGraphPass(const FuncGraphPtr &old_graph, const converter::F
 }
 
 int AnfTransform::RunConvertPass(const FuncGraphPtr &old_graph, const converter::Flags *config) {
+#ifdef ENABLE_LITE_ACL
+  auto acl_pass = std::make_shared<opt::AclPass>(config->fmk);
+  if (!acl_pass->Run(old_graph)) {
+    MS_LOG(ERROR) << "Acl pass failed.";
+    return RET_ERROR;
+  }
+#endif
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto convert_pm = std::make_shared<opt::PassManager>("anf graph convert pass manager", true);
-  auto infershape_pass = std::make_shared<opt::InferShapePass>(config->fmk, config->trainModel);
-  convert_pm->AddPass(infershape_pass);
   convert_pm->AddPass(std::make_shared<opt::ClipConvertActivationPass>());
   optimizer->AddPassManager(convert_pm);
   if (optimizer->Optimize(old_graph) == nullptr) {
@@ -235,8 +241,9 @@ int AnfTransform::RunConstFoldPass(const FuncGraphPtr &old_graph, const converte
   if (!config->trainModel) {
     const_fold_pm->AddPass(std::make_shared<opt::ConstFoldPass>(config->fmk));
   }
+  auto infershape_pass = std::make_shared<opt::InferShapePass>(config->fmk, config->trainModel);
+  const_fold_pm->AddPass(infershape_pass);
   auto update_conv2d_param_pass = std::make_shared<opt::UpdateConv2DParamPass>();
-  update_conv2d_param_pass->SetFmkType(config->fmk);
   const_fold_pm->AddPass(update_conv2d_param_pass);
   optimizer->AddPassManager(const_fold_pm);
   if (optimizer->Optimize(old_graph) == nullptr) {
@@ -271,14 +278,14 @@ void AnfTransform::GetFuncGraphs(const FuncGraphPtr &func_graph, std::set<FuncGr
 
 int AnfTransform::DoSingleGraphQuantize(const FuncGraphPtr &old_graph, const converter::Flags *config) {
   // quant
-  if (config->quantType == schema::QuantType_PostTraining) {
-    this->m_quantizer_ = std::make_unique<quant::PostTrainingQuantizer>(old_graph, config->configFile, config->bitNum);
+  if (config->commonQuantParam.quant_type == schema::QuantType_PostTraining) {
+    this->m_quantizer_ = std::make_unique<quant::PostTrainingQuantizer>(old_graph, config->commonQuantParam.bit_num);
     if (m_quantizer_ == nullptr) {
       MS_LOG(ERROR) << "New PostTrainingQuantizer failed";
       ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_MEMORY_FAILED);
       return RET_ERROR;
     }
-  } else if (config->quantType == schema::QuantType_WeightQuant) {
+  } else if (config->commonQuantParam.quant_type == schema::QuantType_WeightQuant) {
     this->m_quantizer_ = std::make_unique<quant::WeightQuantizer>(old_graph, *config);
     if (m_quantizer_ == nullptr) {
       MS_LOG(ERROR) << "New WeightQuantizer failed";

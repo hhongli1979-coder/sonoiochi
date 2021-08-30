@@ -59,8 +59,8 @@ constexpr const char *DELIM_COLON = ":";
 constexpr const char *DELIM_COMMA = ",";
 constexpr const char *DELIM_SLASH = "/";
 
-extern const std::unordered_map<int, std::string> TYPE_ID_MAP;
-extern const std::unordered_map<schema::Format, std::string> TENSOR_FORMAT_MAP;
+extern const std::unordered_map<int, std::string> kTypeIdMap;
+extern const std::unordered_map<schema::Format, std::string> kTensorFormatMap;
 
 //
 namespace dump {
@@ -189,7 +189,8 @@ class MS_API BenchmarkBase {
 
   virtual int CompareOutput() = 0;
 
-  int CompareStringData(const std::string &name, tensor::MSTensor *tensor);
+  int CompareStringData(const std::string &name, const std::vector<std::string> &calib_strings,
+                        const std::vector<std::string> &output_strings);
 
   int InitDumpConfigFromJson(char *path);
 

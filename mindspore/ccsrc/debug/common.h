@@ -41,7 +41,7 @@ class Common {
   static std::string AddId(const std::string &filename, const std::string &suffix);
   static bool SaveStringToFile(const std::string filename, const std::string string_info);
   static bool FileExists(const std::string &filepath);
-  static std::string CommonFuncForConfigPath(const std::string &default_path, const std::string &env_path);
+  static bool CommonFuncForConfigPath(const std::string &default_path, const std::string &env_path, std::string *value);
 
  private:
   static bool IsEveryFilenameValid(const std::string &path, size_t length_limit, const std::string &error_message);
@@ -59,7 +59,10 @@ inline std::string GetSaveGraphsPathName(const std::string &file_name, const std
   } else {
     save_graphs_path = save_path;
   }
-  return save_graphs_path + "/rank_" + std::to_string(GetRank()) + "/ir_dump/" + file_name;
+  if (IsStandAlone()) {
+    return save_graphs_path + "/" + file_name;
+  }
+  return save_graphs_path + "/rank_" + std::to_string(GetRank()) + "/" + file_name;
 }
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_DEBUG_COMMON_H_

@@ -649,6 +649,10 @@ class Profiler:
 
     def _get_output_path(self, kwargs):
         """Get output path of profiling data."""
+        if os.getenv("MS_DIAGNOSTIC_DATA_PATH") and kwargs.get("output_path") is not None:
+            logger.warning("Both parameter output_path and environment variable MS_DIAGNOSTIC_DATA_PATH"
+                           " have values set, and the profiling data saving path is the value set "
+                           "in parameter output_path")
         if kwargs.get("output_path") is None:
             if "output_path" in kwargs:
                 kwargs.pop("output_path")
@@ -672,7 +676,7 @@ class Profiler:
 
     def _analyse_hccl_info(self):
         """Analyse hccl info."""
-        hccl_path = os.path.join(self._output_path, "hccl_info")
+        hccl_path = os.path.join(self._output_path, "hccl_info_{}".format(self._rank_id))
         if not os.path.exists(hccl_path):
             os.makedirs(hccl_path, exist_ok=True)
             os.chmod(hccl_path, stat.S_IRUSR | stat.S_IWUSR | stat.S_IXUSR)
@@ -690,7 +694,7 @@ class Profiler:
             raise ImportError(err)
         logger.info("Parse hccl info successfully.")
         logger.info("Start analyse hccl info.")
-        hccl_parse = HcclParser(hccl_path, self._dev_id, self._output_path)
+        hccl_parse = HcclParser(hccl_path, self._dev_id, self._rank_id, self._output_path)
         hccl_parse.parse()
         logger.info("Analyse hccl info successfully.")
 

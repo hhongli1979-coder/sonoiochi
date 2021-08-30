@@ -1767,6 +1767,14 @@ test_case_nn_ops = [
         'block': P.MaxPool3D(kernel_size=2, strides=2, pad_mode="VALID"),
         'desc_inputs': [[100, 3, 28, 28, 28]],
         'desc_bprop': [[100, 3, 14, 14, 14]]}),
+    ('MaxPool3D', {
+        'block': P.MaxPool3D(kernel_size=4, strides=2, pad_mode="PAD", pad_list=2, ceil_mode=False),
+        'desc_inputs': [[100, 3, 28, 28, 28]],
+        'desc_bprop': [[100, 3, 14, 14, 14]]}),
+    ('MaxPool3D', {
+        'block': P.MaxPool3D(kernel_size=4, strides=2, pad_mode="PAD", pad_list=2, ceil_mode=True),
+        'desc_inputs': [[100, 3, 28, 28, 28]],
+        'desc_bprop': [[100, 3, 14, 14, 14]]}),
     ('MaxPool3DGrad', {
         'block': G.MaxPool3DGrad(kernel_size=2, strides=2, pad_mode="VALID"),
         'desc_inputs': [[3, 4, 6, 6, 6], [3, 4, 3, 3, 3], [3, 4, 3, 3, 3]],
@@ -2515,6 +2523,13 @@ test_case_array_ops = [
                         Tensor(10, mstype.float32)],
         'skip': ['backward'],
     }),
+    ('MaskedFill', {
+        'block': P.MaskedFill(),
+        'desc_inputs': [Tensor(np.array([[1.0, 2.0, 3.0]]), mstype.float32),
+                        Tensor(np.array([[True, True, False]]), mstype.bool_),
+                        Tensor(4.0, mstype.float32)],
+        'desc_bprop': [Tensor(np.array([[1.0, 2.0, 3.0]]), mstype.float32)],
+    }),
     ('MatrixDiag', {
         'block': inner.MatrixDiag(),
         'desc_inputs': [Tensor(np.array([1, -1]), mstype.float32),
@@ -2545,6 +2560,12 @@ test_case_array_ops = [
         'desc_inputs': [Tensor([[1, 2]], mstype.float32),
                         Tensor([[5, 6]], mstype.float32)],
         'skip': ['backward'],
+    }),
+    ('SplitV', {
+        'block': P.SplitV(size_splits=[1, 2], split_dim=1, num_split=2),
+        'desc_inputs': [Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]])],
+        'desc_bprop': [(Tensor([[1], [4], [7]]),
+                        Tensor([[2, 3], [5, 6], [8, 9]]))],
     }),
 ]
 

@@ -26,7 +26,9 @@ using debugger::EventReply_Status_FAILED;
 using debugger::GraphProto;
 using debugger::Heartbeat;
 using debugger::Metadata;
+using debugger::TensorBase;
 using debugger::TensorProto;
+using debugger::TensorSummary;
 using debugger::WatchpointHit;
 
 namespace mindspore {
@@ -195,6 +197,52 @@ EventReply GrpcClient::SendHeartbeat(const Heartbeat &heartbeat) {
 
   if (!status.ok()) {
     MS_LOG(ERROR) << "RPC failed: SendHeartbeat";
+    MS_LOG(ERROR) << status.error_code() << ": " << status.error_message();
+    reply.set_status(EventReply_Status_FAILED);
+  }
+  return reply;
+}
+
+EventReply GrpcClient::SendTensorBase(const std::list<TensorBase> &tensor_base_list) {
+  EventReply reply;
+  grpc::ClientContext context;
+
+  std::unique_ptr<grpc::ClientWriter<TensorBase> > writer(stub_->SendTensorBase(&context, &reply));
+
+  for (const auto &tensor_base : tensor_base_list) {
+    if (!writer->Write(tensor_base)) {
+      break;
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  }
+  writer->WritesDone();
+  grpc::Status status = writer->Finish();
+
+  if (!status.ok()) {
+    MS_LOG(ERROR) << "RPC failed: SendTensorBase";
+    MS_LOG(ERROR) << status.error_code() << ": " << status.error_message();
+    reply.set_status(EventReply_Status_FAILED);
+  }
+  return reply;
+}
+
+EventReply GrpcClient::SendTensorStats(const std::list<TensorSummary> &tensor_summary_list) {
+  EventReply reply;
+  grpc::ClientContext context;
+
+  std::unique_ptr<grpc::ClientWriter<TensorSummary> > writer(stub_->SendTensorStats(&context, &reply));
+
+  for (const auto &tensor_summary : tensor_summary_list) {
+    if (!writer->Write(tensor_summary)) {
+      break;
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  }
+  writer->WritesDone();
+  grpc::Status status = writer->Finish();
+
+  if (!status.ok()) {
+    MS_LOG(ERROR) << "RPC failed: SendTensorStats";
     MS_LOG(ERROR) << status.error_code() << ": " << status.error_message();
     reply.set_status(EventReply_Status_FAILED);
   }

@@ -19,6 +19,7 @@
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_NULL_PTR;
 using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_BatchNorm;
 
@@ -26,6 +27,11 @@ namespace mindspore::kernel {
 int BatchnormCPUKernel::Init() {
   CHECK_LESS_RETURN(in_tensors_.size(), DIMENSION_3D);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  CHECK_NULL_RETURN(in_tensors_[0]);
+  CHECK_NULL_RETURN(in_tensors_[1]);
+  CHECK_NULL_RETURN(in_tensors_[2]);
+  CHECK_NULL_RETURN(out_tensors_[0]);
+  CHECK_NULL_RETURN(op_parameter_);
   if (!InferShapeDone()) {
     return RET_OK;
   }
@@ -64,6 +70,8 @@ void BatchnormCPUKernel::FillParam() {
 }
 
 int BatchnormCPUKernel::InitConstTensor() {
+  CHECK_LESS_RETURN(MAX_MALLOC_SIZE, in_tensors_.at(1)->Size());
+  CHECK_LESS_RETURN(MAX_MALLOC_SIZE, in_tensors_.at(2)->Size());
   mean_ = malloc(in_tensors_.at(1)->Size());
   variance_ = malloc(in_tensors_.at(2)->Size());
   if (mean_ == nullptr || variance_ == nullptr) {
@@ -71,8 +79,14 @@ int BatchnormCPUKernel::InitConstTensor() {
     FreeMeanAndVariance();
     return RET_ERROR;
   }
-  memcpy(mean_, in_tensors_.at(1)->MutableData(), in_tensors_.at(1)->Size());
-  memcpy(variance_, in_tensors_.at(2)->MutableData(), in_tensors_.at(2)->Size());
+  auto in_tensor_mean_data = in_tensors_.at(1)->MutableData();
+  auto in_tensor_var_data = in_tensors_.at(2)->MutableData();
+  if (in_tensor_mean_data == nullptr || in_tensor_var_data == nullptr) {
+    FreeMeanAndVariance();
+    return RET_ERROR;
+  }
+  memcpy(mean_, in_tensor_mean_data, in_tensors_.at(1)->Size());
+  memcpy(variance_, in_tensor_var_data, in_tensors_.at(2)->Size());
   return RET_OK;
 }
 
@@ -86,11 +100,16 @@ int BatchnormCPUKernel::Run() {
 
 int BatchnormCPUKernel::DoExecute(int task_id) {
   auto param = reinterpret_cast<BatchNormParameter *>(op_parameter_);
-  BatchNormFp32(in_tensors_.at(0)->MutableData(), mean_, variance_, param, task_id, out_tensors_.at(0)->MutableData());
+  auto in_tensor_data = in_tensors_.at(0)->MutableData();
+  CHECK_NULL_RETURN(in_tensor_data);
+  auto out_tensor_data = out_tensors_.at(0)->MutableData();
+  CHECK_NULL_RETURN(out_tensor_data);
+  BatchNormFp32(in_tensor_data, mean_, variance_, param, task_id, out_tensor_data);
   return RET_OK;
 }
 
 int BatchNormRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
+  CHECK_NULL_RETURN(cdata);
   auto kernel = reinterpret_cast<BatchnormCPUKernel *>(cdata);
   auto ret = kernel->DoExecute(task_id);
   if (ret != RET_OK) {

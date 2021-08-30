@@ -196,10 +196,14 @@ from .clip_by_norm_no_div_sum import _clip_by_norm_no_div_sum_tbe
 from .clip_by_value import _clip_by_value_tbe
 from .layer_norm_beta_gamma_backprop import _layer_norm_beta_gamma_backprop_tbe
 from .layer_norm_beta_gamma_backprop_ds import _layer_norm_beta_gamma_backprop_ds_tbe
+from .layer_norm_beta_gamma_backprop_v2 import _layer_norm_beta_gamma_backprop_v2_tbe
+from .layer_norm_beta_gamma_backprop_v2_ds import _layer_norm_beta_gamma_backprop_v2_ds_tbe
 from .layer_norm import _layer_norm_tbe
 from .layer_norm_ds import _layer_norm_ds_tbe
 from .layer_norm_grad import _layer_norm_grad_tbe
 from .layer_norm_x_backprop_ds import _layer_norm_x_backprop_ds_tbe
+from .layer_norm_x_backprop_v2 import _layer_norm_x_backprop_v2_tbe
+from .layer_norm_x_backprop_v2_ds import _layer_norm_x_backprop_v2_ds_tbe
 from .l2_loss import _l2_loss_tbe
 from .l2_normalize import _l2_normalize_tbe
 from .l2_normalize_grad import _l2_normalize_grad_tbe
@@ -343,7 +347,7 @@ from .data_format_dim_map import _data_format_dim_map_tbe
 from .histogram_fixed_width import _histogram_fixed_width_tbe
 from .tensor_scatter_update import _tensor_scatter_update_tbe
 from .inplace_update import _inplace_update_tbe
-from .splitv import _split_v_tbe
+from .split_v import _split_v_tbe
 from .in_top_k import _in_top_k_tbe
 from .lin_space import _lin_space_tbe
 from .diag import _diag_tbe
@@ -384,6 +388,7 @@ from .lamb_apply_optimizer_assign import _lamb_apply_optimizer_assign_tbe
 from .lamb_apply_weight_assign import _lamb_apply_weight_assign_tbe
 from .nll_loss import _nll_loss_tbe
 from .nll_loss_grad import _nll_loss_grad_tbe
+from .masked_fill import _masked_fill_tbe
 from .mish import _mish_tbe
 from .mul_no_nan import _mul_no_nan_tbe
 from .selu import _selu_tbe

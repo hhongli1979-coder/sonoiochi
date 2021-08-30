@@ -177,6 +177,7 @@ constexpr auto kSeed2 = "seed2";
 constexpr auto kSeqDim = "seq_dim";
 constexpr auto kSetattrFlag = "setattr_flag";
 constexpr auto kShape = "shape";
+constexpr auto kShapeGamma = "shape_gamma";
 constexpr auto kShapeSize = "shape_size";
 constexpr auto kShift = "shift";
 constexpr auto kShrinkAxisMask = "shrink_axis_mask";
@@ -253,6 +254,10 @@ constexpr auto kSplitDim = "split_dim";
 constexpr auto kPadTop = "pad_top";
 constexpr auto kTransFormat = "trans_format";
 constexpr auto kApproximate = "approximate";
+constexpr auto kNumOutput = "num_output";
+constexpr auto kUseGlobalStats = "use_global_stats";
+constexpr auto kFmkType = "fmk_type";
+
 const std::set<TypePtr> common_valid_types = {kInt8,   kInt16,  kInt32,   kInt64,   kUInt8,  kUInt16,
                                               kUInt32, kUInt64, kFloat16, kFloat32, kFloat64};
 

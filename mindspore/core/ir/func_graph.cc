@@ -219,7 +219,14 @@ void FuncGraph::AddNode(const AnfNodePtr &node) { nodes_.add(node); }
 
 void FuncGraph::DropNode(const AnfNodePtr &node) {
   nodes_.erase(node);
+  if (node == nullptr) {
+    MS_LOG(ERROR) << "Node is nullptr";
+    return;
+  }
   auto graph = node->func_graph();
+  if (node->isa<Parameter>()) {
+    parameters_.erase(std::remove(parameters_.begin(), parameters_.end(), node), parameters_.end());
+  }
   // Remove the node from order list.
   if (graph) {
     graph->EraseUnusedNodeInOrder(node);
@@ -735,6 +742,13 @@ bool FuncGraph::ContainMultiTarget() const {
   return false;
 }
 
+void FuncGraph::set_used_forward_nodes(const std::vector<AnfNodePtr> &used_forward_nodes) {
+  std::for_each(used_forward_nodes.begin(), used_forward_nodes.end(), [this](const AnfNodePtr &node) {
+    MS_EXCEPTION_IF_NULL(node);
+    used_forward_nodes_.emplace(node);
+  });
+}
+
 size_t NewFgSeenGeneration() {
   static size_t fg_seen_generation = 0;
   return ++fg_seen_generation;
@@ -742,6 +756,9 @@ size_t NewFgSeenGeneration() {
 
 // Implement TopoSort api.
 std::vector<AnfNodePtr> api::FuncGraph::TopoSort(const AnfNodePtr &node) { return mindspore::TopoSort(node); }
+
+// Create an api::FuncGraph instance.
+api::FuncGraphPtr api::FuncGraph::Create() { return std::make_shared<mindspore::FuncGraph>(); }
 
 const PrimitivePtr FuncGraphTransform::func_graph_prim_ = std::make_shared<Primitive>("FuncGraph");
 }  // namespace mindspore

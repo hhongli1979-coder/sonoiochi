@@ -447,6 +447,7 @@ def set_auto_parallel_context(**kwargs):
     """
     _set_auto_parallel_context(**kwargs)
 
+
 def get_auto_parallel_context(attr_key):
     """
     Get auto parallel context attribute value according to the key.
@@ -516,7 +517,7 @@ def _check_target_specific_cfgs(device, arg_key):
                  enable_profiling=bool, profiling_options=str, enable_auto_mixed_precision=bool,
                  enable_graph_kernel=bool, check_bprop=bool, max_device_memory=str, print_file_path=str,
                  enable_sparse=bool, max_call_depth=int, env_config_path=str, graph_kernel_flags=str,
-                 save_compile_cache=bool, load_compile_cache=bool, grad_for_scalar=bool)
+                 save_compile_cache=bool, load_compile_cache=bool, grad_for_scalar=bool, pynative_synchronize=bool)
 def set_context(**kwargs):
     """
     Set context for running environment.
@@ -544,14 +545,14 @@ def set_context(**kwargs):
     check_bprop                  print_file_path              max_device_memory
     device_id                    enable_dump                  enable_graph_kernel
     device_target                save_dump_path               graph_kernel_flags
-    enable_sparse                enable_graph_kernel
+    enable_sparse                enable_graph_kernel          pynative_synchronize
     max_call_depth               enable_reduce_precision
     mode                         enable_profiling
     reserve_class_name_in_scope  profiling_options
     save_graphs                  variable_memory_max_size
     save_graphs_path             auto_tune_mode
     env_config_path              graph_kernel_flags
-    grad_for_scalar
+    grad_for_scalar              pynative_synchronize
     save_compile_cache
     load_compile_cache
     ===========================  ===========================  =================
@@ -566,9 +567,8 @@ def set_context(**kwargs):
         save_graphs (bool): Whether to save graphs. Default: False.
         save_graphs_path (str): Path to save graphs. Default: ".".
 
-             Graphs will be saved to the directory of `save_graphs_path/rank_${rank_id}/ir_dump`.
-             When distributed training, `rank_id` is the ID of the current device in the cluster.
-             Otherwise, `rank_id` is `0`.
+             During distributed training, graphs will be saved to the directory of
+             `save_graphs_path/rank_${rank_id}/`. `rank_id` is the ID of the current device in the cluster.
         enable_graph_kernel (bool): Whether to enable graph kernel fusion to optimize network execution performance.
              Default: False.
         graph_kernel_flags (str): Optimization options of graph kernel fusion. Experienced user only.
@@ -663,6 +663,12 @@ def set_context(**kwargs):
             you should make sure the network has not been changed since the last execution. By now, we have
             not support automatically checking the changes yet. Default: False.
             This is an experimental prototype that is subject to change and/or deletion.
+        pynative_synchronize (bool): Whether to enable synchronous execution of the device in Pynative mode.
+            Default: False. When the value is set to False, the operator is executed asynchronously on the device.
+            When an error occurs in the execution of the operator, the specific error script code location cannot
+            be located; when the value is set to True, the operator is executed synchronously on the device. It will
+            reduce the execution performance of the program. At this time, when an error occurs in the execution of
+            the operator, the location of the error script code can be located according to the call stack of the error.
 
     Raises:
         ValueError: If input key is not an attribute in context.

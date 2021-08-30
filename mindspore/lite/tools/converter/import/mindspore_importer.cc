@@ -42,7 +42,6 @@ STATUS MindsporeImporter::Mindir2AnfAdjust(const FuncGraphPtr &func_graph, const
   }
   auto mindir_adjust_pass = std::make_shared<MindirAdjust>();
   mindir_adjust_pass->SetFmkType(flag.fmk);
-  mindir_adjust_pass->SetQuantType(flag.quantType);
   mindir_adjust_pass->SetTrainFlag(flag.trainModel);
   if (!mindir_adjust_pass->Run(func_graph)) {
     MS_LOG(ERROR) << "MindIr adjust failed.";
@@ -97,7 +96,6 @@ size_t MindsporeImporter::Hex2ByteArray(const std::string &hex_str, unsigned cha
 }
 
 FuncGraphPtr MindsporeImporter::ImportMindIR(const converter::Flags &flag) {
-  quant_type_ = flag.quantType;
   FuncGraphPtr func_graph;
   if (flag.dec_key.size() != 0) {
     unsigned char key[32];
@@ -122,13 +120,17 @@ FuncGraphPtr MindsporeImporter::ImportMindIR(const converter::Flags &flag) {
   }
   func_graph->set_attr("graph_name", MakeValue("main_graph"));
   func_graph->set_attr("fmk", MakeValue(static_cast<int>(converter::kFmkTypeMs)));
+#ifdef ENABLE_LITE_ACL
+  MS_LOG(INFO) << "There is no need to adjust and pass graph when in Ascend310.";
+  return func_graph;
+#endif
   STATUS status;
   if ((status = Mindir2AnfAdjust(func_graph, flag)) != RET_OK) {
     MS_LOG(ERROR) << "Mindir2AnfAdjust failed.";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
     return nullptr;
   }
-  auto unify_format = std::make_shared<UnifyFormatToNHWC>(converter::kFmkTypeMs, flag.trainModel, flag.quantType);
+  auto unify_format = std::make_shared<UnifyFormatToNHWC>(converter::kFmkTypeMs, flag.trainModel);
   if (!unify_format->Run(func_graph)) {
     MS_LOG(ERROR) << "Run insert transpose failed.";
     return nullptr;

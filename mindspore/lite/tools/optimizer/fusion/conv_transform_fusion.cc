@@ -95,7 +95,7 @@ const AnfNodePtr ConvTransformFusion::Process(const FuncGraphPtr &func_graph, co
   }
   // transform node means scale,bn
   auto transform_node = node->cast<CNodePtr>();
-  if (CheckIfCNodeIsNull(transform_node) != lite::RET_OK || CheckLeastInputSize(transform_node, 2) != lite::RET_OK) {
+  if (transform_node == nullptr || transform_node->size() < kInputSizeTwo) {
     return nullptr;
   }
 
@@ -211,7 +211,7 @@ void ConvTransformFusion::GenNewConvTensor(const FuncGraphPtr &func_graph, const
   }
   CalNewBiasTensor(bias_data, kernel_num, bias_flag, trans_scale, trans_bias);
   if (!bias_flag) {
-    auto bias_node = AddNewBiasNode(bias_data, func_graph, kernel_num, weight_tensor);
+    auto bias_node = AddNewBiasNode(bias_data, func_graph, kernel_num, weight_tensor->data_type());
     delete[] bias_data;
     bias_node->set_name(conv_node->fullname_with_scope() + "_bias");
     conv_node->add_input(bias_node);

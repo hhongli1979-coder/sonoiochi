@@ -31,7 +31,7 @@ option(MSLITE_ENABLE_TESTCASES "enable testcase" off)
 option(MSLITE_ENABLE_NNIE "enable NNIE" off)
 option(MSLITE_ENABLE_RUNTIME_PASS "enable runtime pass" on)
 option(MSLITE_COMPILE_NNIE "compile NNIE" off)
-option(MSLITE_ENABLE_HIGH_PERFORMANCE "enable high performance" on)
+option(MSLITE_ENABLE_HIGH_PERFORMANCE "enable high performance" off)
 option(MSLITE_STRING_KERNEL "enable string kernel" on)
 option(MSLITE_CONTROLFLOW_TENSORLIST "enable control and tensorlist" on)
 option(MSLITE_AUTO_PARALLEL "enable automatic parallelism" on)
@@ -41,6 +41,7 @@ option(MSLITE_ENABLE_MINDRT "enable mindrt use" on)
 option(MSLITE_DELEGATE_USE "enable delegate use" on)
 option(MSLITE_ENABLE_V0 "support v0 schema" on)
 option(MSLITE_ENABLE_FP16 "Whether to compile Fp16 operator" off)
+option(MSLITE_ENABLE_ACL "enable ACL" off)
 
 #Option that can be configured through manually
 option(ENABLE_VERBOSE "" off)
@@ -119,6 +120,14 @@ if(DEFINED ENV{MSLITE_ENABLE_FP16})
     set(MSLITE_ENABLE_FP16 $ENV{MSLITE_ENABLE_FP16})
 endif()
 
+if(DEFINED ENV{MSLITE_ENABLE_ACL})
+    set(MSLITE_ENABLE_ACL $ENV{MSLITE_ENABLE_ACL})
+endif()
+
+if(NOT MSLITE_ENABLE_ACL)
+    set(ENABLE_GLIBCXX ON)
+endif()
+
 if(PLATFORM_ARM64)
     if(MSLITE_GPU_BACKEND STREQUAL "")
         set(MSLITE_GPU_BACKEND "opencl")
@@ -194,6 +203,12 @@ if((MSLITE_ENABLE_CONVERTER OR MSLITE_ENABLE_TESTCASES) AND (
             "is configured as off, MSLITE_ENABLE_CONVERTER and MSLITE_ENABLE_TESTCASES must also be configured as off")
 endif()
 
+if(((MSLITE_GPU_BACKEND STREQUAL tensorrt) OR MSLITE_ENABLE_NPU) AND (
+        NOT MSLITE_DELEGATE_USE))
+    message(FATAL_ERROR "If MSLITE_DELEGATE_USE use is configured as off, MSLITE_ENABLE_NPU must also be configured
+    as off and MSLITE_GPU_BACKEND nor can it be configured as tensorrt.")
+endif()
+
 if(MSLITE_ENABLE_FP16 AND PLATFORM_ARM32 AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang"
         AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 9.0)
     message(FATAL_ERROR "If you want to build fp16 in arm82_a32, \
@@ -216,8 +231,8 @@ message(STATUS "\tMSLITE_CONTROLFLOW_TENSORLIST     = \t${MSLITE_CONTROLFLOW_TEN
 message(STATUS "\tMSLITE_AUTO_PARALLEL              = \t${MSLITE_AUTO_PARALLEL}")
 message(STATUS "\tMSLITE_WEIGHT_DECODE              = \t${MSLITE_WEIGHT_DECODE}")
 message(STATUS "\tMSLITE_CUSTOM_KERNEL_REGISTRY     = \t${MSLITE_CUSTOM_KERNEL_REGISTRY}")
-message(STATUS "\tENABLE_MINDRT                     = \t${ENABLE_MINDRT}")
-message(STATUS "\tENABLE_V0                         = \t${ENABLE_V0}")
+message(STATUS "\tMSLITE_ENABLE_MINDRT              = \t${MSLITE_ENABLE_MINDRT}")
+message(STATUS "\tMSLITE_ENABLE_V0                  = \t${MSLITE_ENABLE_V0}")
 message(STATUS "\tBUILD_MINDDATA                    = \t${BUILD_MINDDATA}")
 message(STATUS "\tMSLITE_DELEGATE_USE               = \t${MSLITE_DELEGATE_USE}")
 message(STATUS "\tMSLITE_ENABLE_FP16                = \t${MSLITE_ENABLE_FP16}")
@@ -232,6 +247,21 @@ if(ENABLE_ASAN)
         add_definitions(-mllvm -asan-use-private-alias=1)
     endif()
     add_link_options(-fsanitize=address)
+endif()
+
+if(MSLITE_ENABLE_ACL)
+    set(ENABLE_ACL on)
+    add_definitions(-D ENABLE_LITE_ACL)
+    add_compile_definitions(_GLIBCXX_USE_CXX11_ABI=0)
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wl,--allow-shlib-undefined")
+
+    if(DEFINED ENV{ASCEND_CUSTOM_PATH})
+        set(ASCEND_PATH $ENV{ASCEND_CUSTOM_PATH})
+    else()
+        set(ASCEND_PATH /usr/local/Ascend)
+    endif()
+    set(ASCEND_RUNTIME_PATH ${ASCEND_PATH}/fwkacllib/lib64)
+    set(ASCEND_TOOLKIT_RUNTIME_PATH ${ASCEND_PATH}/ascend-toolkit/latest/fwkacllib/lib64)
 endif()
 
 set(PKG_NAME_PREFIX mindspore-lite-${MS_VERSION_MAJOR}.${MS_VERSION_MINOR}.${MS_VERSION_REVISION})
@@ -388,6 +418,7 @@ if(ENABLE_MODEL_OBF)
 endif()
 
 if(MSLITE_ENABLE_CONVERTER)
+    include(${TOP_DIR}/cmake/external_libs/opencv.cmake)
     include_directories(${PYTHON_INCLUDE_DIRS})
     include(${TOP_DIR}/cmake/external_libs/eigen.cmake)
     include(${TOP_DIR}/cmake/external_libs/protobuf.cmake)

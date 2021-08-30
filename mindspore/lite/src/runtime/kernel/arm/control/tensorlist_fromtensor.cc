@@ -23,7 +23,9 @@ using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_NULL_PTR;
 using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_TensorListFromTensor;
-
+namespace {
+constexpr int kNumInputSize = 2;
+}
 namespace mindspore::kernel {
 int TensorListFromTensorCPUKernel::IsCompatibleShape() {
   if (input1_->data_type() != kNumberTypeInt && input1_->data_type() != kNumberTypeInt32) {  // element_shape
@@ -53,7 +55,14 @@ int TensorListFromTensorCPUKernel::IsCompatibleShape() {
   return RET_OK;
 }
 
-int TensorListFromTensorCPUKernel::Init() { return RET_OK; }
+int TensorListFromTensorCPUKernel::Init() {
+  CHECK_LESS_RETURN(in_tensors_.size(), kNumInputSize);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  CHECK_NULL_RETURN(in_tensors_.at(0));
+  CHECK_NULL_RETURN(in_tensors_.at(1));
+  CHECK_NULL_RETURN(out_tensors_.at(0));
+  return RET_OK;
+}
 
 int TensorListFromTensorCPUKernel::ReSize() { return RET_OK; }
 
@@ -75,6 +84,7 @@ int TensorListFromTensorCPUKernel::Run() {
     return RET_ERROR;
   }
   auto output0 = reinterpret_cast<lite::TensorList *>(output0_);
+  CHECK_NULL_RETURN(output0);
   if (dim0 != output0->ElementsNum()) {
     MS_LOG(ERROR) << "output0_->ElementsNum():" << output0->ElementsNum() << " must be equal to dim0:" << dim0;
     return RET_ERROR;

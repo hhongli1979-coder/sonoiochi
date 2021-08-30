@@ -17,6 +17,7 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_UTILS_H_
 #include <vector>
 #include <NvInfer.h>
+#include <memory>
 #include "src/delegate/tensorrt/op/tensorrt_op.h"
 #include "mindspore/core/ir/dtype/type_id.h"
 #include "schema/ops_generated.h"
@@ -38,6 +39,8 @@ nvinfer1::Dims ConvertCudaDims(const void *data, int64_t size);
 
 nvinfer1::Dims ConvertCudaDims(int data, size_t size);
 
+std::vector<int64_t> ConvertMSShape(const nvinfer1::Dims dims);
+
 nvinfer1::DataType ConvertDataType(DataType type_id);
 
 nvinfer1::IShuffleLayer *NHWC2NCHW(nvinfer1::INetworkDefinition *network, const nvinfer1::ITensor &input);
@@ -57,5 +60,6 @@ nvinfer1::Weights TransposeWeight(const mindspore::MSTensor &ms_tensor, float **
 
 nvinfer1::Weights ConvertWeight(const mindspore::MSTensor &ms_tensor);
 
+void SetCudaDevice(std::shared_ptr<GPUDeviceInfo> device_info_);
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_UTILS_H_

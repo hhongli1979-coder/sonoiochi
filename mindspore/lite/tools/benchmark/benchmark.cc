@@ -190,7 +190,8 @@ int Benchmark::CompareOutput() {
     }
     int ret;
     if (tensor->data_type() == kObjectTypeString) {
-      ret = CompareStringData(tensor_name, tensor);
+      std::vector<std::string> output_strings = MSTensorToStrings(tensor);
+      ret = CompareStringData(tensor_name, calib_tensor.second->strings_data, output_strings);
     } else {
       ret = CompareDataGetTotalBiasAndSize(tensor_name, tensor, &total_bias, &total_size);
     }
@@ -731,12 +732,12 @@ std::string GenerateOutputFileName(tensor::MSTensor *tensor, const std::string &
   for (const auto &dim : tensor->shape()) {
     file_name += std::to_string(dim) + "_";
   }
-  if (TYPE_ID_MAP.find(tensor->data_type()) != TYPE_ID_MAP.end()) {
-    file_name += TYPE_ID_MAP.at(tensor->data_type());
+  if (kTypeIdMap.find(tensor->data_type()) != kTypeIdMap.end()) {
+    file_name += kTypeIdMap.at(tensor->data_type());
   }
   auto tensor_format = static_cast<schema::Format>(static_cast<lite::Tensor *>(tensor)->format());
-  if (TENSOR_FORMAT_MAP.find(tensor_format) != TENSOR_FORMAT_MAP.end()) {
-    file_name += "_" + TENSOR_FORMAT_MAP.at(tensor_format) + ".bin";
+  if (kTensorFormatMap.find(tensor_format) != kTensorFormatMap.end()) {
+    file_name += "_" + kTensorFormatMap.at(tensor_format) + ".bin";
   }
   return file_name;
 }
