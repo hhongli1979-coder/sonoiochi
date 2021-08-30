@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""export AIR file."""
+"""export MINDIR file."""
 import argparse
 import numpy as np
 from mindspore import Tensor, context, load_checkpoint, load_param_into_net, export
@@ -59,7 +59,6 @@ class BuildNetwork(nn.Cell):
         output = self.network(data)
         output = self.softmax(output)
         return output
-
 
 if __name__ == '__main__':
     if args.model == 'DeepLabV3plus_s16':
