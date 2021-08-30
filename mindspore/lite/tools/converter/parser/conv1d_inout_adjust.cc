@@ -65,7 +65,7 @@ lite::STATUS Conv1DInOutAdjust::ExpandFilterShape(const AnfNodePtr &weight_node,
   auto weight_tensor = opt::GetTensorInfo(weight_node);
   MS_CHECK_TRUE_MSG(weight_tensor != nullptr, lite::RET_ERROR, "weight node must be param value.");
   auto shape = weight_tensor->shape();
-  MS_CHECK_TRUE_RET(shape.size() == kTripleNum, lite::RET_OK);
+  MS_CHECK_TRUE(shape.size() == kTripleNum, lite::RET_OK);
   std::vector<int64_t> new_shape(shape);
   switch (format) {
     case schema::Format_NCHW:

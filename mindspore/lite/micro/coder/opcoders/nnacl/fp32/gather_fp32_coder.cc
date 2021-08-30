@@ -47,7 +47,7 @@ int GatherFP32Coder::DoCode(CoderContext *context) {
   int indices_element_size = input1->ElementsNum();
   MS_CHECK_PTR(parameter_);
   int axis = (reinterpret_cast<GatherParameter *>(parameter_))->axis_;
-  MS_CHECK_TRUE(static_cast<int>(in_shape.size()) >= axis, "invalid axis in gather parameter");
+  MS_CHECK_TRUE_RET_ERR(static_cast<int>(in_shape.size()) >= axis, "invalid axis in gather parameter");
   const int limit = in_shape.at(axis);
 
   int outer_size = 1, inner_size = 1;
@@ -57,7 +57,7 @@ int GatherFP32Coder::DoCode(CoderContext *context) {
   for (int i = axis + 1; i < in_rank; ++i) {
     inner_size *= in_shape.at(i);
   }
-  MS_CHECK_TRUE(thread_num_ > 0, "thread_num_ <= 0");
+  MS_CHECK_TRUE_RET_ERR(thread_num_ > 0, "thread_num_ <= 0");
   int stride = UP_DIV(outer_size, thread_num_);
   int count = MSMIN(stride, outer_size - stride * kDefaultTaskId);
 

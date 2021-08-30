@@ -23,7 +23,7 @@ namespace mindspore {
 namespace lite {
 ops::PrimitiveC *OnnxLogSoftmaxParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
   auto prim = std::make_unique<ops::LogSoftmax>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   int64_t axis;
   bool axis_is_def = true;
   for (const auto &onnx_node_attr : onnx_node.attribute()) {

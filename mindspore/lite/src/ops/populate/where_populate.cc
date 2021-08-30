@@ -20,7 +20,7 @@ using mindspore::schema::PrimitiveType_Where;
 namespace mindspore {
 namespace lite {
 OpParameter *PopulateWhereParameter(const void *prim) {
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   auto primitive = static_cast<const schema::Primitive *>(prim);
 
   auto *param = reinterpret_cast<WhereParameter *>(malloc(sizeof(WhereParameter)));

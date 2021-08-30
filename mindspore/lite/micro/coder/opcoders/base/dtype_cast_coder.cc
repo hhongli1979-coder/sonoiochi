@@ -29,7 +29,7 @@ int DTypeCastCoder::Prepare(CoderContext *const context) {
     return RET_OK;
   }
   int thread_num = MSMIN(thread_num_, static_cast<int>(data_num_));
-  MS_CHECK_TRUE(thread_num > 0, "thread_num <= 0");
+  MS_CHECK_TRUE_RET_ERR(thread_num > 0, "thread_num <= 0");
   stride_ = UP_DIV(data_num_, thread_num);
   return RET_OK;
 }

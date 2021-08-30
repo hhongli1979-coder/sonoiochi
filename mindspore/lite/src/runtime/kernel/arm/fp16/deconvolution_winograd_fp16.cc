@@ -239,8 +239,8 @@ int DeConvWgPostFp16Run(void *cdata, int task_id, float lhs_scale, float rhs_sca
 }
 
 int DeConvWinogradFp16CPUKernel::InitComputeParam() {
-  MS_CHECK_TRUE_RET(conv_param_->stride_h_ != 0, RET_ERROR);
-  MS_CHECK_TRUE_RET(conv_param_->stride_w_ != 0, RET_ERROR);
+  MS_CHECK_TRUE(conv_param_->stride_h_ != 0, RET_ERROR);
+  MS_CHECK_TRUE(conv_param_->stride_w_ != 0, RET_ERROR);
 
   auto weight_tensor = in_tensors_.at(1);
   CHECK_NULL_RETURN(weight_tensor);

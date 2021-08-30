@@ -51,6 +51,7 @@ int ActivationCPUKernel::Init() {
 int ActivationCPUKernel::ReSize() { return RET_OK; }
 
 int ActivationCPUKernel::DoActivation(int task_id) {
+  MS_CHECK_TRUE((task_id < thread_count_ && task_id >= 0), RET_ERROR);
   auto input_addr = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
   auto output_addr = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
   MS_ASSERT(input_addr != nullptr);
@@ -62,12 +63,8 @@ int ActivationCPUKernel::DoActivation(int task_id) {
   if (count <= 0) {
     return RET_OK;
   }
-  if (INT_MUL_OVERFLOW(stride, task_id)) {
-    return RET_ERROR;
-  }
 
   auto ret = RET_OK;
-
   if (type_ == schema::ActivationType_RELU) {
     ret = Fp32Relu(input_addr + stride * task_id, count, output_addr + stride * task_id);
   } else if (type_ == schema::ActivationType_RELU6) {

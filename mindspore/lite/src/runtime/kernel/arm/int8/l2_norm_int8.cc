@@ -71,13 +71,10 @@ int L2NormInt8CPUKernel::Run() {
 }
 
 int L2NormInt8CPUKernel::DoExecute(int task_id) {
+  MS_CHECK_TRUE((task_id < op_parameter_->thread_num_ && task_id >= 0), RET_ERROR);
   auto input_tensor = static_cast<lite::Tensor *>(in_tensors().front());
   int outer_size = input_tensor->ElementsNum() / input_tensor->shape().back();
   int stride = UP_DIV(outer_size, op_parameter_->thread_num_);
-  if (INT_MUL_OVERFLOW(task_id, stride)) {
-    MS_LOG(ERROR) << "int mul overflow.";
-    return RET_ERROR;
-  }
   int begin = task_id * stride;
   int end = MSMIN(begin + stride, outer_size);
 

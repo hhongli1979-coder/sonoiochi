@@ -89,7 +89,7 @@ int ConcatInt8Coder::Prepare(CoderContext *const context) {
 
 int ConcatInt8Coder::DoCode(CoderContext *const context) {
   concat_param_->thread_count_ = thread_num_;
-  MS_CHECK_TRUE(thread_num_ > 0, "thread_num_ <= 0");
+  MS_CHECK_TRUE_RET_ERR(thread_num_ > 0, "thread_num_ <= 0");
   count_unit_ = thread_num_ > 1 ? UP_DIV(before_axis_size, thread_num_) : before_axis_size;
   concat_param_->count_unit_ = count_unit_;
 

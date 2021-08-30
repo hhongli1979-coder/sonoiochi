@@ -56,7 +56,7 @@ int ReduceBaseCoder::CheckParameters() {
   if (reduce_to_end_) {
     // actual num of axes to reduce
     num_axes_ = static_cast<int>(input_rank) - axes_[0];
-    MS_CHECK_TRUE(num_axes_ <= MAX_SHAPE_SIZE, "invalid num_axes_, greater than 8.");
+    MS_CHECK_TRUE_RET_ERR(num_axes_ <= MAX_SHAPE_SIZE, "invalid num_axes_, greater than 8.");
     for (auto i = 1; i < num_axes_; ++i) {
       axes_[i] = axes_[0] + i;
     }

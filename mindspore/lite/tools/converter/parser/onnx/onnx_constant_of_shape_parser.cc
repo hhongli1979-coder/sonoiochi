@@ -26,7 +26,7 @@ namespace lite {
 ops::PrimitiveC *OnnxConstantOfShapeParser::Parse(const onnx::GraphProto &onnx_graph,
                                                   const onnx::NodeProto &onnx_node) {
   auto prim = std::make_unique<ops::ConstantOfShape>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   int data_type = 0;
   std::vector<float> values;
   for (const auto &onnx_node_attr : onnx_node.attribute()) {

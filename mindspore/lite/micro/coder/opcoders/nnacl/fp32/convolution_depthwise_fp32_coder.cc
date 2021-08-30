@@ -50,15 +50,15 @@ int ConvolutionDepthwiseFP32Coder::InitWeightBias() {
   // init bias
   if (input_tensors_.size() == kInputSize2) {
     auto *ori_bias = reinterpret_cast<float *>(bias_tensor_->data_c());
-    MS_CHECK_TRUE(bias_tensor_->ElementsNum() > 0, "invalid bias length");
+    MS_CHECK_TRUE_RET_ERR(bias_tensor_->ElementsNum() > 0, "invalid bias length");
     MS_CHECK_RET_CODE(memcpy_s(bias_, bias_size, ori_bias, bias_tensor_->Size()), "memcpy_s bias failed!");
   }
   return RET_OK;
 }
 
 int ConvolutionDepthwiseFP32Coder::DoCode(CoderContext *const context) {
-  MS_CHECK_TRUE(conv_param_->input_channel_ == conv_param_->output_channel_,
-                "Only support input channel equals output channel.");
+  MS_CHECK_TRUE_RET_ERR(conv_param_->input_channel_ == conv_param_->output_channel_,
+                        "Only support input channel equals output channel.");
   // generate code .h .c
   if (target_ != kX86) {
     Collect(context, {}, {},

@@ -26,7 +26,7 @@ namespace lite {
 ops::PrimitiveC *OnnxSpliceParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
   MS_LOG(DEBUG) << "onnx Splice Parser";
   auto primitive = std::make_unique<ops::Splice>();
-  MS_CHECK_TRUE_RET(primitive != nullptr, nullptr);
+  MS_CHECK_TRUE(primitive != nullptr, nullptr);
   std::vector<int64_t> context;
   std::vector<int64_t> forward_indexes;
   int64_t output_dim = 0;

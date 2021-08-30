@@ -51,10 +51,10 @@ int FullConnectionInt8Coder::DoCode(CoderContext *const context) {
 }
 
 int FullConnectionInt8Coder::SetParameters() {
-  MS_CHECK_TRUE(output_tensor_->shape().size() == 2, "output tensor size should be 2");
-  MS_CHECK_TRUE(!input_tensor_->quant_params().empty(), "input quant_params is empty");
-  MS_CHECK_TRUE(!filter_tensor_->quant_params().empty(), "filter quant_params is empty");
-  MS_CHECK_TRUE(!output_tensor_->quant_params().empty(), "output quant_params is empty");
+  MS_CHECK_TRUE_RET_ERR(output_tensor_->shape().size() == 2, "output tensor size should be 2");
+  MS_CHECK_TRUE_RET_ERR(!input_tensor_->quant_params().empty(), "input quant_params is empty");
+  MS_CHECK_TRUE_RET_ERR(!filter_tensor_->quant_params().empty(), "filter quant_params is empty");
+  MS_CHECK_TRUE_RET_ERR(!output_tensor_->quant_params().empty(), "output quant_params is empty");
   LiteQuantParam input_quant_arg = input_tensor_->quant_params().at(0);
   LiteQuantParam filter_quant_arg = filter_tensor_->quant_params().at(0);
   LiteQuantParam output_quant_arg = output_tensor_->quant_params().at(0);

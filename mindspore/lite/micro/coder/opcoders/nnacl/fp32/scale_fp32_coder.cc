@@ -31,7 +31,7 @@ int ScaleFP32Coder::InitScaleOffset() {
     scale_ =
       reinterpret_cast<float *>(allocator_->Malloc(kNumberTypeFloat32, scale_tensor->Size(), kOfflinePackWeight));
     MS_CHECK_PTR(scale_);
-    MS_CHECK_TRUE(scale_tensor->Size() > 0, "invalid scale tensor size");
+    MS_CHECK_TRUE_RET_ERR(scale_tensor->Size() > 0, "invalid scale tensor size");
     MS_CHECK_RET_CODE(memcpy_s(scale_, scale_tensor->Size(), scale_tensor->data_c(), scale_tensor->Size()),
                       "memcpy scale failed");
   } else {
@@ -52,7 +52,7 @@ int ScaleFP32Coder::InitScaleOffset() {
     offset_ =
       reinterpret_cast<float *>(allocator_->Malloc(kNumberTypeFloat32, offset_tensor->Size(), kOfflinePackWeight));
     MS_CHECK_PTR(offset_);
-    MS_CHECK_TRUE(offset_tensor->Size() > 0, "invalid offset tensor size");
+    MS_CHECK_TRUE_RET_ERR(offset_tensor->Size() > 0, "invalid offset tensor size");
     MS_CHECK_RET_CODE(memcpy_s(offset_, offset_tensor->Size(), offset_tensor->data_c(), offset_tensor->Size()),
                       "memcpy_s failed!");
   } else {

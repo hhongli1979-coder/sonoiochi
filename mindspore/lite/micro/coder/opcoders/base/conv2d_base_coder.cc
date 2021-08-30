@@ -76,9 +76,9 @@ void Conv2DBaseCoder::FreeConvQuantParams() {
 }
 
 int Conv2DBaseCoder::MallocConvQuantParams(size_t input_arg_num, size_t filter_arg_num, size_t output_arg_num) {
-  MS_CHECK_TRUE(input_arg_num > 0, "invalid value of input_arg_num");
-  MS_CHECK_TRUE(filter_arg_num > 0, "invalid value of filter_arg_num");
-  MS_CHECK_TRUE(output_arg_num > 0, "invalid value of output_arg_num");
+  MS_CHECK_TRUE_RET_ERR(input_arg_num > 0, "invalid value of input_arg_num");
+  MS_CHECK_TRUE_RET_ERR(filter_arg_num > 0, "invalid value of filter_arg_num");
+  MS_CHECK_TRUE_RET_ERR(output_arg_num > 0, "invalid value of output_arg_num");
   conv_quant_arg_->input_quant_args_ = reinterpret_cast<::QuantArg *>(malloc(input_arg_num * sizeof(::QuantArg)));
   if (conv_quant_arg_->input_quant_args_ == nullptr) {
     FreeConvQuantParams();
@@ -149,20 +149,20 @@ int Conv2DBaseCoder::SetIfPerChannel() {
 
   uint8_t per_channel = 0b0;
   if (conv_quant_arg_->input_arg_num_ != kPerTensor) {
-    MS_CHECK_TRUE(conv_quant_arg_->input_arg_num_ == input_channel,
-                  "input per channel quant param length is not equal to input channel.");
+    MS_CHECK_TRUE_RET_ERR(conv_quant_arg_->input_arg_num_ == input_channel,
+                          "input per channel quant param length is not equal to input channel.");
     per_channel = per_channel | INPUT_PER_CHANNEL;
   }
 
   if (conv_quant_arg_->filter_arg_num_ != kPerTensor) {
-    MS_CHECK_TRUE(conv_quant_arg_->filter_arg_num_ == output_channel,
-                  "weight per channel quant param length is not equal to filter num.");
+    MS_CHECK_TRUE_RET_ERR(conv_quant_arg_->filter_arg_num_ == output_channel,
+                          "weight per channel quant param length is not equal to filter num.");
     per_channel = per_channel | FILTER_PER_CHANNEL;
   }
 
   if (conv_quant_arg_->output_arg_num_ != kPerTensor) {
-    MS_CHECK_TRUE(conv_quant_arg_->output_arg_num_ != output_channel,
-                  "output per channel quant param length is not equal to output channel.");
+    MS_CHECK_TRUE_RET_ERR(conv_quant_arg_->output_arg_num_ != output_channel,
+                          "output per channel quant param length is not equal to output channel.");
     per_channel = per_channel | OUTPUT_PER_CHANNEL;
   }
   conv_quant_arg_->per_channel_ = per_channel;
@@ -281,8 +281,8 @@ int Conv2DBaseCoder::CheckResizeValid() {
   // ===============check in channel================= //
   int32_t filter_in_channel = filter_tensor_->Channel();
   int32_t resize_in_channel = input_tensor_->Channel();
-  MS_CHECK_TRUE(filter_in_channel == resize_in_channel,
-                "Channel of resized input should be equal to in channel of filter.");
+  MS_CHECK_TRUE_RET_ERR(filter_in_channel == resize_in_channel,
+                        "Channel of resized input should be equal to in channel of filter.");
   return RET_OK;
 }
 
@@ -340,7 +340,7 @@ int Conv2DBaseCoder::Init() {
     MS_CHECK_PTR(bias_tensor_);
     MS_CHECK_PTR(bias_tensor_->data_c());
   } else {
-    MS_CHECK_TRUE(input_tensors_.size() == kInputSize1, "wrong input size");
+    MS_CHECK_TRUE_RET_ERR(input_tensors_.size() == kInputSize1, "wrong input size");
   }
 
   conv_param_->input_batch_ = input_tensor_->Batch();
@@ -359,7 +359,7 @@ int Conv2DBaseCoder::CheckLayout(lite::Tensor *input_tensor) {
   mindspore::Format input_format = input_tensor->format();
   mindspore::Format execute_format = mindspore::NHWC4;
   convert_func_ = LayoutTransform(data_type, input_format, execute_format);
-  MS_CHECK_TRUE(!convert_func_.empty(), "layout convert func is nullptr.");
+  MS_CHECK_TRUE_RET_ERR(!convert_func_.empty(), "layout convert func is nullptr.");
   return RET_OK;
 }
 }  // namespace mindspore::lite::micro

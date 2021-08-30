@@ -71,6 +71,7 @@ int QuantDTypeCastCPUKernel::ReSize() {
 }
 
 int QuantDTypeCastCPUKernel::QuantDTypeCast(int task_id) {
+  MS_CHECK_TRUE(task_id < thread_n_num_, RET_ERROR);
   int num_unit_thread = MSMIN(thread_n_stride_, num_unit_ - task_id * thread_n_stride_);
   if (num_unit_thread <= 0) {
     return RET_OK;

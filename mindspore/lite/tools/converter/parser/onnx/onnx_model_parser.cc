@@ -68,7 +68,7 @@ int Onnx2AnfAdjust(const std::set<FuncGraphPtr> &all_func_graphs) {
 ParameterPtr CreateConstParamter(const FuncGraphPtr &anf_graph, int val) {
   MS_ASSERT(anf_graph != nullptr);
   auto const_node = anf_graph->add_parameter();
-  MS_CHECK_TRUE_RET(const_node != nullptr, nullptr);
+  MS_CHECK_TRUE(const_node != nullptr, nullptr);
   auto const_abstract = CreateTensorAbstract({}, kNumberTypeInt32);
   if (const_abstract == nullptr) {
     MS_LOG(ERROR) << "Create tensor abstarct failed";

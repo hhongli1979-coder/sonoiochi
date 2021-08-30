@@ -77,7 +77,7 @@ const std::array<std::string, 8> OutputTransFuncRelu6List8 = {"",
 
 int ConvolutionWinogradFP32Coder::WinogradFilterTransform(const float *weight_data, float *matrix_g,
                                                           const float *matrix_gt, int oc_block) {
-  MS_CHECK_TRUE(oc_block, "Divide by zero!");
+  MS_CHECK_TRUE_RET_ERR(oc_block, "Divide by zero!");
   return WinogradWeightTransform(weight_data, trans_weight_, matrix_g, matrix_gt, oc_block, input_unit_, kernel_unit_,
                                  conv_param_->input_channel_, conv_param_->output_channel_, true);
 }
@@ -121,8 +121,8 @@ int ConvolutionWinogradFP32Coder::Prepare(CoderContext *const context) {
 int ConvolutionWinogradFP32Coder::InitWeightBias() {
   int in_channel = filter_tensor_->Channel();
   int out_channel = filter_tensor_->Batch();
-  MS_CHECK_TRUE(in_channel > 0, "invalid in channel size");
-  MS_CHECK_TRUE(out_channel > 0, "invalid out channel size");
+  MS_CHECK_TRUE_RET_ERR(in_channel > 0, "invalid in channel size");
+  MS_CHECK_TRUE_RET_ERR(out_channel > 0, "invalid out channel size");
   conv_param_->input_channel_ = in_channel;
   conv_param_->output_channel_ = out_channel;
 
@@ -173,9 +173,9 @@ int ConvolutionWinogradFP32Coder::InitWeightBias() {
 
 int ConvolutionWinogradFP32Coder::ConfigInputOutput() {
   in_func_ = GetInputTransFunc(input_unit_);
-  MS_CHECK_TRUE(!in_func_.empty(), "Get input_trans_func failed.");
+  MS_CHECK_TRUE_RET_ERR(!in_func_.empty(), "Get input_trans_func failed.");
   out_func_ = GetOutputTransFunc(input_unit_, output_unit_, conv_param_->act_type_);
-  MS_CHECK_TRUE(!out_func_.empty(), "Get output_trans_func_ failed.");
+  MS_CHECK_TRUE_RET_ERR(!out_func_.empty(), "Get output_trans_func_ failed.");
   return RET_OK;
 }
 

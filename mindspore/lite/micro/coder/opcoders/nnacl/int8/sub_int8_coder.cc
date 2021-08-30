@@ -66,8 +66,8 @@ int SubInt8Coder::Prepare(CoderContext *const context) {
   param_.left_shift_result0_ = (1 << left_shift) * ((1 << left_shift0));
   param_.left_shift_result1_ = (1 << left_shift) * ((1 << left_shift1));
 
-  MS_CHECK_TRUE(left_shift + left_shift0 == left_shift, "shift not match");
-  MS_CHECK_TRUE(left_shift + left_shift1 == left_shift, "shift not match");
+  MS_CHECK_TRUE_RET_ERR(left_shift + left_shift0 == left_shift, "shift not match");
+  MS_CHECK_TRUE_RET_ERR(left_shift + left_shift1 == left_shift, "shift not match");
 
   return RET_OK;
 }

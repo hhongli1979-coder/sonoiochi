@@ -79,7 +79,7 @@
     }                                         \
   } while (0)
 
-#define MS_CHECK_TRUE(code, msg)         \
+#define MS_CHECK_TRUE_RET_ERR(code, msg) \
   do {                                   \
     if (!(code)) {                       \
       MS_LOG(ERROR) << msg;              \

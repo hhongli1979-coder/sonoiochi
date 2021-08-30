@@ -22,8 +22,8 @@ int SoftmaxBaseCoder::Init() {
   this->softmax_param_ = reinterpret_cast<SoftmaxParameter *>(parameter_);
   std::vector<int> in_shape = input_tensor_->shape();
   size_t in_dims = in_shape.size();
-  MS_CHECK_TRUE(in_dims < std::extent<decltype(softmax_param_->input_shape_)>::value,
-                "in_dims should be less than input_shape_ size");
+  MS_CHECK_TRUE_RET_ERR(in_dims < std::extent<decltype(softmax_param_->input_shape_)>::value,
+                        "in_dims should be less than input_shape_ size");
   int ele_size = 1;
   softmax_param_->n_dim_ = in_dims;
   for (int i = 0; i < static_cast<int>(in_dims); i++) {
@@ -37,8 +37,8 @@ int SoftmaxBaseCoder::Init() {
 int SoftmaxBaseCoder::ReSize() {
   std::vector<int> in_shape = input_tensor_->shape();
   size_t in_dims = in_shape.size();
-  MS_CHECK_TRUE(in_dims < std::extent<decltype(softmax_param_->input_shape_)>::value,
-                "in_dims should be less than input_shape_ size");
+  MS_CHECK_TRUE_RET_ERR(in_dims < std::extent<decltype(softmax_param_->input_shape_)>::value,
+                        "in_dims should be less than input_shape_ size");
   int ele_size = 1;
   softmax_param_->n_dim_ = in_dims;
   if (softmax_param_->axis_ == -1) {

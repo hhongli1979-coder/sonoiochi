@@ -66,7 +66,7 @@ int BatchNormInt8Coder::DoCode(CoderContext *context) {
 }
 
 int BatchNormInt8Coder::InitConstTensor() {
-  MS_CHECK_TRUE(input_tensors_.size() >= kInputSize2, "input tensors number not match");
+  MS_CHECK_TRUE_RET_ERR(input_tensors_.size() >= kInputSize2, "input tensors number not match");
   Tensor *input = input_tensor_;
   Tensor *mean = input_tensors_.at(1);
   Tensor *variance = input_tensors_.at(2);
@@ -106,7 +106,7 @@ int BatchNormInt8Coder::InitConstTensor() {
 }
 
 int BatchNormInt8Coder::InitFusedConstTensor() {
-  MS_CHECK_TRUE(input_tensors_.size() >= 5, "input tensors number not match");
+  MS_CHECK_TRUE_RET_ERR(input_tensors_.size() >= 5, "input tensors number not match");
   Tensor *input = input_tensors_.at(0);
   Tensor *scale = input_tensors_.at(1);
   Tensor *offset = input_tensors_.at(2);
