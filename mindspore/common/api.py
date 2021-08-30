@@ -164,12 +164,24 @@ class _MindsporeFunctionExecutor:
             if self.obj.__module__ != self.fn.__module__:
                 logger.error(f'`obj` module not equal to `fn` module: {self.obj.__module__}, {self.fn.__module__}')
             self.obj.__parse_method__ = method_name
+<<<<<<< HEAD
             generate_name = generate_name + '.' + str(self.obj.create_time) + '.' + str(id(self.obj))
 
         key = generate_arguments_key(dic)
         phase = generate_name + '.' + str(key)
         if phase not in ms_compile_cache.keys():
             is_compile = False
+=======
+            generate_name = self.obj.__module__ + "."
+            if self.obj.__class__.__name__ != "ClipByNorm":
+                generate_name = generate_name + str(self.obj.create_time)
+        if self.identify_obj is not None:
+            generate_name = generate_name + str(id(self.identify_obj))
+
+        key = generate_key(generate_name, dic)
+        phase = str(key[1]) + generate_name
+        if key not in ms_compile_cache.keys():
+>>>>>>> ffda6be35cc53db64994d0593154122d8efb543f
             if self.obj is None:
                 is_compile = self._graph_executor.compile(self.fn, args_list, phase, True, "")
             else:
