@@ -18,7 +18,7 @@
 
 namespace mindspore {
 namespace kernel {
-MS_REG_GPU_KERNEL_TWO(restrainforcewithatomenergyandvirial,
+MS_REG_GPU_KERNEL_TWO(RestrainForceWithAtomEnergyVirial,
                       KernelAttr()
                         .AddInputAttr(kNumberTypeInt32)
                         .AddInputAttr(kNumberTypeFloat32)
