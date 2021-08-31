@@ -119,10 +119,10 @@ std::vector<int64_t> GetInputShape(const CNodePtr &cnode, size_t index) {
   auto shape_x = AnfAlgo::GetPrevNodeOutputInferShape(cnode, index);
   auto type_x = AnfAlgo::GetOutputInferDataType(cnode, index);
   if (type_x != TypeId::kNumberTypeInt64) {
-    MS_LOG(EXCEPTION) << "Input x type must be int64, but :" << type_x;
+    MS_LOG(EXCEPTION) << "The type of input x must be int64, but got: " << type_x;
   }
   if (shape_x.size() != 1) {
-    MS_LOG(EXCEPTION) << "Input" << index << " must be [1-D], but " << shape_x.size() << "-D.";
+    MS_LOG(EXCEPTION) << "Input" << index << " must be [1-D], but [" << shape_x.size() << "-D].";
   }
 
   size_t x_num = shape_x[0];
@@ -182,7 +182,7 @@ void DynamicBroadcastGradientArgsKernel::Execute() {
   MS_EXCEPTION_IF_NULL(cnode);
   auto input_num = AnfAlgo::GetInputTensorNum(cnode);
   if (input_num != 2) {
-    MS_LOG(EXCEPTION) << "Invalid Input Num:" << input_num;
+    MS_LOG(EXCEPTION) << "The input num should be 2, but got: " << input_num;
   }
 
   std::vector<std::vector<int64_t>> input_shapes(kInputNum);
