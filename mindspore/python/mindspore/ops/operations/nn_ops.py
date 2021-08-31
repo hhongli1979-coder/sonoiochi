@@ -8582,6 +8582,9 @@ class Dilation2D(Primitive):
         \text{output}(N_i, C_j, h, w) = \max_{m=0, \ldots, h_{ker}-1} \max_{n=0, \ldots, w_{ker}-1}
         \text{input}(N_i, C_j, s_0 \times h + d_0 \times m, s_1 \times w + d_1 \times n) + \text{filter}(C_j, m, n)
 
+    .. warning::
+        This operator is an experimental operator, which has some accuracy problems for some inputs.
+        If the input data type is float32, this operator is still executed in float16 mode.
 
     Args:
         stride (Union(int, tuple[int])): The distance of kernel moving, an int number that represents
@@ -8606,21 +8609,23 @@ class Dilation2D(Primitive):
         data_format (str): The value for data format, only 'NCHW' is supported at present. Default: "NCHW".
 
     Inputs:
-        - **x** (Tensor) - 4D with float16 data type. Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
-        - **filter** (Tensor) - 3D with float16 data type. Tensor of shape :math:`(C_{out}, H_{filter}, W_{filter})`.
+        - **x** (Tensor) - Input data. A four dimension tensor with float16 or float32 data type. The shape must be
+          :math:`(N, C_{in}, H_{in}, W_{in})`.
+        - **filter** (Tensor) - A three dimension tensor with the same type as input. The shape must be
+          :math:`(C_{in}, H_{filter}, W_{filter})`.
 
     Outputs:
         Tensor, the value that applied 2D dilation. The shape is :math:`(N, C_{out}, H_{out}, W_{out})` which
         is not necessarily the same as the input x, the type is the same as the input x.
 
     Raises:
-        TypeError: If type of `x` or `filter` is not float16.
+        TypeError: If type of `x` or `filter` is neither float16 nor float32.
         TypeError: If `stride` or `dilation` is not an int number or a tuple of two or four int numbers.
         ValueError: If the length of `stride` or `dilation` is neither two nor four when they are tuple.
         ValueError: If `stride` or `dilation` shape is not (1, 1, height, width) when it is a tuple of four int numbers.
         ValueError: If `stride` is not in the range of [1, 255].
         ValueError: If `dilation` is less than 1.
-        ValueError: If `pad_mode` is not a str 'same', 'valid', 'SAME' or 'VALID'.
+        ValueError: If `pad_mode` is not a str of 'same', 'valid', 'SAME' or 'VALID'.
         ValueError: If `data_format` is not the str of 'NCHW'.
 
     Supported Platforms:
@@ -8645,14 +8650,14 @@ class Dilation2D(Primitive):
             if isinstance(arg_value, int):
                 ret_value = (1, arg_value, arg_value, 1) if data_format == "NHWC" else (1, 1, arg_value, arg_value)
             elif len(arg_value) == 2:
-                ret_value = (1, arg_value[0], arg_value[1], 1) if data_format == "NHWC" else (
-                1, 1, arg_value[0], arg_value[1])
+                ret_value = (1, arg_value[0], arg_value[1], 1) if data_format == "NHWC" else \
+                    (1, 1, arg_value[0], arg_value[1])
             elif len(arg_value) == 4:
                 if data_format == "NHWC" and (arg_value[0] != 1 or arg_value[3] != 1):
                     raise ValueError(
                         f"For '{prim_name}' attr '{arg_name}' should be [1, {arg_name}_height, {arg_name}_weigth, 1]"
                         f"when data_format is 'NHWC', but got {arg_value}")
-                elif data_format == "NCHW" and (arg_value[0] != 1 or arg_value[1] != 1):
+                if data_format == "NCHW" and (arg_value[0] != 1 or arg_value[1] != 1):
                     raise ValueError(
                         f"For '{prim_name}' attr '{arg_name}' should be [1, 1, {arg_name}_height, {arg_name}_weigth]"
                         f"when data_format is 'NCHW', but got {arg_value}")
@@ -8684,7 +8689,7 @@ class Dilation2D(Primitive):
         self.add_prim_attr('stride', self.stride)
         self.dilation = _check_format_stride_or_dilation("dilation", dilation, self.name, self.data_format)
         self.add_prim_attr('dilation', self.dilation)
-        
+
 
 class SoftShrink(Primitive):
     r"""

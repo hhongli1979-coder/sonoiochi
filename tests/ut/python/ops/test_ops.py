@@ -1445,29 +1445,29 @@ test_case_math_ops = [
         'desc_inputs': [Tensor(np.random.random((16, 32, 13, 37, 33)).astype(np.float16)),
                         Tensor(np.random.random((16, 32, 10, 32, 32)).astype(np.float16))],
         'skip': ['backward']}),
+    ('Conv3DTranspose', {
+        'block': Conv3DTranspose(in_channel=32, out_channel=3, kernel_size=(4, 6, 2), mode=1,
+                                 pad=0, stride=1, dilation=1, group=1, data_format="NCDHW"),
+        'desc_inputs': [Tensor(np.random.random((32, 3, 10, 32, 32)).astype(np.float16)),
+                        Tensor(np.random.random((3, 3, 4, 6, 2)).astype(np.float16))],
+        'skip': ['backward']}),
     ('Dilation2D', {
         'block': P.Dilation2D(stride=1, dilation=1, pad_mode="SAME", data_format="NCHW"),
         'desc_inputs': [Tensor(np.random.rand(10, 32, 32, 32), mstype.float32),
                         Tensor(np.random.rand(32, 3, 3), mstype.float32)],
         'skip': ['backward']}),
     ('Dilation2DBackpropInput', {
-        'block': G.Dilation2DBackpropInput(stride=1,dilation=1,pad_mode="SAME",data_format="NCHW"),
-        'desc_inputs':[Tensor(np.random.random([10, 30, 32, 32]).astype(np.float32), mstype.float32),
-                       Tensor(np.random.random([30 ,3 , 3]).astype(np.float32), mstype.float32),
-                       Tensor(np.random.random([10, 30, 32, 32]).astype(np.float32), mstype.float32)
-                       ],
+        'block': G.Dilation2DBackpropInput(stride=1, dilation=1, pad_mode="SAME", data_format="NCHW"),
+        'desc_inputs': [Tensor(np.random.random([10, 30, 32, 32]).astype(np.float32), mstype.float32),
+                        Tensor(np.random.random([30, 3, 3]).astype(np.float32), mstype.float32),
+                        Tensor(np.random.random([10, 30, 32, 32]).astype(np.float32), mstype.float32)
+                        ],
         'skip': ['backward']}),
     ('Dilation2DBackpropFilter', {
-        'block': G.Dilation2DBackpropFilter(stride=2,dilation=1,pad_mode="SAME",data_format="NCHW"),
+        'block': G.Dilation2DBackpropFilter(stride=2, dilation=1, pad_mode="SAME", data_format="NCHW"),
         'desc_inputs': [Tensor(np.random.random([2, 3, 4, 4]), mstype.float32),
-                       Tensor(np.random.random([3, 2, 2]), mstype.float32),
-                       Tensor(np.random.random([2, 3, 2, 2]), mstype.float32)],
-        'skip': ['backward']}),
-    ('Conv3DTranspose', {
-        'block': Conv3DTranspose(in_channel=32, out_channel=3, kernel_size=(4, 6, 2), mode=1,
-                                 pad=0, stride=1, dilation=1, group=1, data_format="NCDHW"),
-        'desc_inputs': [Tensor(np.random.random((32, 3, 10, 32, 32)).astype(np.float16)),
-                        Tensor(np.random.random((3, 3, 4, 6, 2)).astype(np.float16))],
+                        Tensor(np.random.random([3, 2, 2]), mstype.float32),
+                        Tensor(np.random.random([2, 3, 2, 2]), mstype.float32)],
         'skip': ['backward']}),
     ('CountNonZero', {
         'block': CountNonZero(axis=(), keep_dims=False, dtype=mstype.int32),

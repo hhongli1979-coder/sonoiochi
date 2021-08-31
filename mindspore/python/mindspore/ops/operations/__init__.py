@@ -404,7 +404,6 @@ __all__ = [
     "SpaceToDepth",
     "DepthToSpace",
     "Conv2DBackpropInput",
-    "Dilation2D",
     "ComputeAccidentalHits",
     "Sign",
     "LpNorm",

@@ -36,6 +36,7 @@ dilation2d_op_info = TBERegOp("Dilation2D") \
     .dtype_format(DataType.F16_5HD, DataType.F16_5HD, DataType.F16_5HD) \
     .get_op_info()
 
+
 @op_info_register(dilation2d_op_info)
 def _dilation2d_tbe():
     """Dilation2D TBE register"""

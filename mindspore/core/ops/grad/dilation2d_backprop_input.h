@@ -16,14 +16,15 @@
 
 #ifndef MINDSPORE_CORE_OPS_DILATION2D_BACKPROP_INPUT_H_
 #define MINDSPORE_CORE_OPS_DILATION2D_BACKPROP_INPUT_H_
+
 #include <map>
 #include <memory>
-#include <vector>
 #include <string>
+#include <vector>
 
+#include "abstract/abstract_value.h"
 #include "ops/op_utils.h"
 #include "ops/primitive_c.h"
-#include "abstract/abstract_value.h"
 
 namespace mindspore {
 namespace ops {
@@ -35,12 +36,12 @@ class MS_CORE_API Dilation2DBackpropInput : public PrimitiveC {
   }
   ~Dilation2DBackpropInput() = default;
   MS_DECLARE_PARENT(Dilation2DBackpropInput, PrimitiveC);
-
 };
-AbstractBasePtr Dilation2DBackpropInputInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                         const std::vector<AbstractBasePtr> &input_args);
-using PrimDilation2DBackpropInputPtr = std::shared_ptr<Dilation2DBackpropInput>;
 
+AbstractBasePtr Dilation2DBackpropInputInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                             const std::vector<AbstractBasePtr> &input_args);
+using PrimDilation2DBackpropInputPtr = std::shared_ptr<Dilation2DBackpropInput>;
 }  // namespace ops
 }  // namespace mindspore
+
 #endif  // MINDSPORE_CORE_OPS_DILATION2D_BACKPROP_INPUT_H_

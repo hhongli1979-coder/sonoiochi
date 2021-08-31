@@ -27,7 +27,7 @@ dilation2d_backprop_input_op_info = TBERegOp("Dilation2DBackpropInput") \
     .attr("stride", "required", "listInt", "all") \
     .attr("dilation", "required", "listInt", "all") \
     .attr("pad_mode", "optional", "str", "all", "SAME") \
-    .attr("pads", "optional","listInt", "all", "0,0,0,0") \
+    .attr("pads", "optional", "listInt", "all", "0,0,0,0") \
     .attr("ceil_mode", "optional", "bool", "all", "false") \
     .attr("format", "optional", "str", "all", "NHWC") \
     .input(0, "x", False, "required", "all") \

@@ -2247,6 +2247,9 @@ class Dilation2DBackpropInput(Primitive):
     """
     Computes the gradient of morphological 2-D dilation with respect to the input.
 
+    .. warning::
+        This operator is an experimental operator, which has some accuracy problems for some inputs.
+
     Args:
         stride (Union[int, tuple[int]]): The distance of filter moving, an int number that represents
             the height and width of movement are both strides, a tuple of two int numbers that
@@ -2255,29 +2258,33 @@ class Dilation2DBackpropInput(Primitive):
         dilation (Union[int, tuple[int]]): The input stride for atrous morphological dilation.The data
             type is int or a tuple of 2 or 4 integers. Its value must be greater or equal to 1 and bounded
             by the height and width of the input `x`.
-        pad_mode (str): Modes to fill padding. It could be "VALID", or "SAME". Default: "SAME".
+        pad_mode (str): Specifies padding mode. The optional values are "same", "valid".
+            Default: "same". Both upper and lower case are supported.
         data_format (str): The format of input and output data. Only NCHW format is supported at present.
             Default:'NCHW'
 
     Inputs:
-        - **x** (Tensor) - Input data. A four dimension tensor with float32 data type. The shape must be
+        - **x** (Tensor) - Input data. A four dimension tensor with float16 or float32 data type. The shape must be
           :math:`(N, C_{in}, H_{in}, W_{in})`.
         - **filter** (Tensor) - A three dimension tensor with the same type as input. The shape must be
           :math:`(C_{in}, H_{filter}, W_{filter})`.
-        - **out_backprop** (Tensor) - The gradients write respect to the output of the convolution. A four
-          dimension tensor with same data type as input. The shape must be :math:`(N, C_{in}, H_{out}, W_{out})`.
+        - **out_backprop** (Tensor) - The gradients with respect to the output of the convolution.
+          A four dimension tensor with float16 or float32 data type. The shape must be
+          :math:`(N, C_{in}, H_{out}, W_{out})`.
 
     outputs:
         Tensor, the gradients with respect to the input of convolution. It has the same shape and type as the input `x`.
 
     Raises:
+        TypeError: If type of `x` or `filter` is neither float16 nor float32.
+        TypeError: If type of `out_backprop` is neither float16 nor float32.
         TypeError: If `stride` or `dilation` is not an int number or a tuple of two or four int numbers.
-        TypeError: If dtype of `filter`, `out_backprop` is not float32.
         ValueError: If the length of `stride` or `dilation` is neither two nor four when they are tuples.
-        ValueError: If `stride` or `dilation` is not (1, 1, height, width) when it is a tuple of four int numbers
-        ValueError: If `dilation` or `stride` is less than 1.
-        ValueError: If `pad_mode` is neither "SAME" or "VALID"
-        ValueError: If `data_format` is not "NCHW".
+        ValueError: If `stride` or `dilation` is not (1, 1, height, width) when it is a tuple of four int numbers.
+        ValueError: If `stride` is not in the range of [1, 255].
+        ValueError: If `dilation` is less than 1.
+        ValueError: If `pad_mode` is not a str of 'same', 'valid', 'SAME' or 'VALID'.
+        ValueError: If `data_format` is not the str of 'NCHW'.
 
     Supported Platforms:
         ``Ascend``
@@ -2286,7 +2293,7 @@ class Dilation2DBackpropInput(Primitive):
         >>> out_backprop = Tensor(np.ones([1, 3, 4, 4]), mstype.float32)
         >>> filter = Tensor(np.ones([3 , 2 , 2]), mstype.float32)
         >>> x = Tensor(np.ones([1, 3, 4, 4]), mstype.float32)
-        >>> dilation_backprop_input = P.Dilation2DBackpropInput(stride=1, dilation=1)
+        >>> dilation_backprop_input = G.Dilation2DBackpropInput(stride=1, dilation=1)
         >>> output = dilation_backprop_input(x, filter, out_backprop)
         >>> print(output)
         [[[[1. 1. 1. 1.]
@@ -2304,23 +2311,22 @@ class Dilation2DBackpropInput(Primitive):
     """
 
     @prim_attr_register
-    def __init__(self,
-                 stride,
-                 dilation,
-                 pad_mode="SAME",
-                 data_format="NCHW"):
+    def __init__(self, stride, dilation, pad_mode="SAME", data_format="NCHW"):
         """Initialize Dilation2DBackpropInput"""
-        def _check_format_stride_or_dilation(arg_name, arg_value, prim_name, format):
+
+        def _check_format_stride_or_dilation(arg_name, arg_value, prim_name, data_format):
             validator.check_value_type(arg_name, arg_value, (int, tuple), prim_name)
             if isinstance(arg_value, int):
-                ret_value = (1, arg_value, arg_value, 1) if format=="NHWC" else (1, 1, arg_value, arg_value)
+                ret_value = (1, arg_value, arg_value, 1) if data_format == "NHWC" else (1, 1, arg_value, arg_value)
             elif len(arg_value) == 2:
-                ret_value = (1, arg_value[0], arg_value[1], 1) if format == "NHWC" else (1, 1, arg_value[0], arg_value[1])
+                ret_value = (1, arg_value[0], arg_value[1], 1) if data_format == "NHWC" else \
+                    (1, 1, arg_value[0], arg_value[1])
             elif len(arg_value) == 4:
                 if data_format == "NHWC" and (arg_value[0] != 1 or arg_value[3] != 1):
-                    raise ValueError(f"For '{prim_name}' attr '{arg_name}' should be [1, {arg_name}_height, {arg_name}_weigth, 1]"
-                                     f"when data_format is 'NHWC', but got {arg_value}")
-                elif data_format == "NCHW" and (arg_value[0] != 1 or arg_value[1] != 1):
+                    raise ValueError(f"For '{prim_name}' attr '{arg_name}' should be "
+                                     f"[1, {arg_name}_height, {arg_name}_weigth, 1] when data_format is 'NHWC', "
+                                     f"but got {arg_value}")
+                if data_format == "NCHW" and (arg_value[0] != 1 or arg_value[1] != 1):
                     raise ValueError(
                         f"For '{prim_name}' attr '{arg_name}' should be [1, 1, {arg_name}_height, {arg_name}_weigth]"
                         f"when data_format is 'NCHW', but got {arg_value}")
@@ -2336,21 +2342,25 @@ class Dilation2DBackpropInput(Primitive):
                     f"For '{prim_name}' attr '{arg_name}' should be an positive int number or a tuple of two "
                     f"or four positive int numbers, but got {arg_value}")
             return ret_value
+
         if data_format == 'NHWC':
-             raise ValueError(f"For '{self.name}', NHWC format is not supported at present.")
+            raise ValueError(f"For '{self.name}', NHWC format is not supported at present.")
         self.data_format = validator.check_string(self.data_format, ['NCHW', 'NHWC'], 'data_format', self.name)
-        self.add_prim_attr("data_format",self.data_format)
+        self.add_prim_attr("data_format", self.data_format)
         self.pad_mode = validator.check_string(self.pad_mode, ["SAME", "VALID", 'same', "valid"], "pad_mode", self.name)
-        self.add_prim_attr("pad_mode",self.pad_mode.upper())
+        self.add_prim_attr("pad_mode", self.pad_mode.upper())
         self.stride = _check_format_stride_or_dilation("stride", stride, self.name, self.data_format)
-        self.add_prim_attr("stride",self.stride)
+        self.add_prim_attr("stride", self.stride)
         self.dilation = _check_format_stride_or_dilation("dilation", dilation, self.name, self.data_format)
-        self.add_prim_attr("dilation",self.dilation)
+        self.add_prim_attr("dilation", self.dilation)
 
 
 class Dilation2DBackpropFilter(Primitive):
     """
     Computes the gradient of morphological 2-D dilation with respect to the filter.
+
+    .. warning::
+        This operator is an experimental operator, which has some accuracy problems for some inputs.
 
     Args:
         stride (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
@@ -2361,30 +2371,34 @@ class Dilation2DBackpropFilter(Primitive):
             Specifies the dilation rate to use for dilated convolution.
             If set to be :math:`k > 1`, there will be :math:`k - 1` pixels skipped for each sampling location.
             Its value must be greater or equal to 1 and bounded by the height and width of the input `x`.
-        pad_mode (str): Modes to fill padding. It could be "VALID", or "SAME". Default: "SAME".
-        data_format (str): The optional value for data format. Currently only support 'NCHW'.
+        pad_mode (str): Specifies padding mode. The optional values are "same", "valid".
+            Default: "same". Both upper and lower case are supported.
+        data_format (str): The format of input and output data. Only NCHW format is supported at present.
             Default:'NCHW'
 
     Inputs:
-        - **x** (Tensor) - The input of Dilation2D, which is a 4D tensor with float32 data type.
-          The shape must be :math:`(N, C_{in}, H_{in}, W_{in})`.
-        - **filter** (Tensor) - A 3D tensor with the same type as input. The shape must be
+        - **x** (Tensor) - Input data. A four dimension tensor with float16 or float32 data type. The shape must be
+          :math:`(N, C_{in}, H_{in}, W_{in})`.
+        - **filter** (Tensor) - A three dimension tensor with the same type as input. The shape must be
           :math:`(C_{in}, H_{filter}, W_{filter})`.
-        - **out_backprop** (Tensor) - The gradients write respect to the output of the convolution, which is a 4D
-          tensor with same data type as input. The shape must be :math:`(N, C_{in}, H_{out}, W_{out})`.
+        - **out_backprop** (Tensor) - The gradients with respect to the output of the convolution.
+          A four dimension tensor with float16 or float32 data type. The shape must be
+          :math:`(N, C_{in}, H_{out}, W_{out})`.
 
     outputs:
         Tensor, the gradients with respect to the input of convolution. It has the same shape and type as the input `x`.
 
     Raises:
+        TypeError: If type of `x` or `filter` is neither float16 nor float32.
+        TypeError: If type of `out_backprop` is neither float16 nor float32.
         TypeError: If `stride` or `dilation` is not an int number or a tuple of two or four int numbers.
-        TypeError: If dtype of `filter`, `out_backprop` is not float32.
         ValueError: If the length of `stride` or `dilation` is neither two nor four when they are tuples.
-        ValueError: If `stride` or `dilation` is not (1, 1, height, width) when it is a tuple of four int numbers
+        ValueError: If `stride` or `dilation` is not (1, 1, height, width) when it is a tuple of four int numbers.
         ValueError: If `stride` is not in the range of [1, 255].
-        ValueError: If `dilation` or `stride` is less than 1.
-        ValueError: If `pad_mode` is not a str 'same', 'SAME', 'valid', or 'VALID"
-        ValueError: If `data_format` is not "NCHW".
+        ValueError: If `dilation` is less than 1.
+        ValueError: If `pad_mode` is not a str of 'same', 'valid', 'SAME' or 'VALID'.
+        ValueError: If `data_format` is not the str of 'NCHW'.
+
 
     Supported Platforms:
         ``Ascend``
@@ -2405,18 +2419,20 @@ class Dilation2DBackpropFilter(Primitive):
     @prim_attr_register
     def __init__(self, stride, dilation, pad_mode="SAME", data_format="NCHW"):
         """Initialize Dilation2DBackpropFilter"""
+
         def _check_format_stride_or_dilation(arg_name, arg_value, prim_name, data_format):
             validator.check_value_type(arg_name, arg_value, (int, tuple), prim_name)
             if isinstance(arg_value, int):
-                ret_value = (1, arg_value, arg_value, 1) if data_format=="NHWC" else (1, 1, arg_value, arg_value)
+                ret_value = (1, arg_value, arg_value, 1) if data_format == "NHWC" else (1, 1, arg_value, arg_value)
             elif len(arg_value) == 2:
-                ret_value = (1, arg_value[0], arg_value[1], 1) if data_format == "NHWC" else (1, 1, arg_value[0], arg_value[1])
+                ret_value = (1, arg_value[0], arg_value[1], 1) if data_format == "NHWC" else \
+                    (1, 1, arg_value[0], arg_value[1])
             elif len(arg_value) == 4:
                 if data_format == "NHWC" and (arg_value[0] != 1 or arg_value[3] != 1):
                     raise ValueError(
                         f"For '{prim_name}' attr '{arg_name}' should be [1, {arg_name}_height, {arg_name}_weigth, 1]"
                         f"when data_format is 'NHWC', but got {arg_value}")
-                elif data_format == "NCHW" and (arg_value[0] != 1 or arg_value[1] != 1):
+                if data_format == "NCHW" and (arg_value[0] != 1 or arg_value[1] != 1):
                     raise ValueError(
                         f"For '{prim_name}' attr '{arg_name}' should be [1, 1, {arg_name}_height, {arg_name}_weigth]"
                         f"when data_format is 'NCHW', but got {arg_value}")
@@ -2432,10 +2448,11 @@ class Dilation2DBackpropFilter(Primitive):
                     f"For '{prim_name}' attr '{arg_name}' should be an positive int number or a tuple of two "
                     f"or four positive int numbers, but got {arg_value}")
             return ret_value
+
         if data_format == 'NHWC':
-             raise ValueError(f"For '{self.name}', NHWC format is not supported at present.")
+            raise ValueError(f"For '{self.name}', NHWC format is not supported at present.")
         self.data_format = validator.check_string(self.data_format, ['NCHW', 'NHWC'], 'data_format', self.name)
-        self.add_prim_attr("data_format",self.data_format)
+        self.add_prim_attr("data_format", self.data_format)
         self.pad_mode = validator.check_string(self.pad_mode, ["SAME", "VALID", 'same', "valid"], "pad_mode", self.name)
         self.add_prim_attr("pad_mode", self.pad_mode.upper())
         self.stride = _check_format_stride_or_dilation("stride", stride, self.name, self.data_format)

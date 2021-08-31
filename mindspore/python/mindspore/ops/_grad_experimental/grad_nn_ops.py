@@ -74,16 +74,14 @@ def get_bprop_hshrink(self):
 def get_bprop_dilation2d(self):
     """Grad definition for `Dilation2D` operation"""
 
-    # 调用 Dilation2DBackpropInput
-    input_grad = G.Dilation2DBackpropInput(stride=self.stride, dilation=self.dilation, pad_mode=self.pad_mode, data_format=self.data_format)
-    # 调用 Dilation2DBackpropFilter
-    filter_grad = G.Dilation2DBackpropFilter(stride=self.stride, dilation=self.dilation, pad_mode=self.pad_mode, data_format=self.data_format)
+    input_grad = G.Dilation2DBackpropInput(stride=self.stride, dilation=self.dilation,
+                                           pad_mode=self.pad_mode, data_format=self.data_format)
+    filter_grad = G.Dilation2DBackpropFilter(stride=self.stride, dilation=self.dilation,
+                                             pad_mode=self.pad_mode, data_format=self.data_format)
 
-    get_shape = P.Shape()
-
-    def bprop(x, filter, out, dout):
-        dx = input_grad(dout, filter, get_shape(x))
-        dfilter = filter_grad(dout, x, get_shape(filter))
+    def bprop(x, _filter, out, dout):
+        dx = input_grad(x, _filter, dout)
+        dfilter = filter_grad(x, _filter, dout)
         return dx, dfilter
 
     return bprop

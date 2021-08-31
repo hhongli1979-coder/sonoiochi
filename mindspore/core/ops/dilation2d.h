@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -16,32 +16,32 @@
 
 #ifndef MINDSPORE_CORE_OPS_DILATION2D_H_
 #define MINDSPORE_CORE_OPS_DILATION2D_H_
-#include <map>
-#include <vector>
-#include <string>
-#include <memory>
 
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "abstract/abstract_value.h"
 #include "ops/op_utils.h"
 #include "ops/primitive_c.h"
-#include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
 namespace ops {
 constexpr auto kNameDilation2D = "Dilation2D";
 class MS_CORE_API Dilation2D : public PrimitiveC {
-    public:
-    Dilation2D() : PrimitiveC(kNameDilation2D) { InitIOName({"x", "filter"}, {"y"}); }
-    explicit Dilation2D(const std::string k_name) : PrimitiveC(k_name) { InitIOName({"x", "filter"}, {"y"}); }
-    ~Dilation2D() = default;
-    MS_DECLARE_PARENT(Dilation2D, PrimitiveC);
+ public:
+  Dilation2D() : PrimitiveC(kNameDilation2D) { InitIOName({"x", "filter"}, {"y"}); }
+  explicit Dilation2D(const std::string k_name) : PrimitiveC(k_name) { InitIOName({"x", "filter"}, {"y"}); }
+  ~Dilation2D() = default;
+  MS_DECLARE_PARENT(Dilation2D, PrimitiveC);
 };
 
-AbstractBasePtr Dilation2DInfer(const abstract::AnalysisEnginePtr &,
-                                const PrimitivePtr &primitive,
+AbstractBasePtr Dilation2DInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                 const std::vector<AbstractBasePtr> &input_args);
-
 using PrimDilation2DPtr = std::shared_ptr<Dilation2D>;
 }  // namespace ops
 }  // namespace mindspore
+
 #endif  // MINDSPORE_CORE_OPS_DILATION2D_H_
