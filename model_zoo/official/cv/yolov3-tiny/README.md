@@ -247,7 +247,7 @@ python train.py \
     --ignore_threshold=0.5 \
     --training_shape=416 \
     --lr_scheduler=cosine_annealing > log.txt 2>&1 &
-    
+
 ```
 
 上述python命令将在后台运行，您可以通过`log.txt`文件查看结果。
@@ -312,6 +312,7 @@ bash run_eval.sh /data/COCO2017/ weight/0-320_146560.ckpt
 上述python命令将在后台运行，您可以通过log.txt文件查看结果。测试数据集的mAP如下：
 
 ```text
+
 # log.txt
 =============coco eval result=========
  Average Precision  (AP) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.162
@@ -326,12 +327,15 @@ bash run_eval.sh /data/COCO2017/ weight/0-320_146560.ckpt
  Average Recall     (AR) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.108
  Average Recall     (AR) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.298
  Average Recall     (AR) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.427
+ 
 ```
 
 ## 导出mindir模型
 
 ```shell
+
 python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+
 ```
 
 参数`ckpt_file` 是必需的，目前,`EXPORT_FORMAT` 必须在 ["AIR", "MINDIR"]中进行选择,建议首选MINDIR。
@@ -344,8 +348,10 @@ python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [
 目前仅可处理batch_Size为1，由于使用了DVPP硬件进行图片处理，因此图片必须满足JPEG编码格式，否则将会报错。
 
 ```shell
+
 # Ascend310 推理
 bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [ANNO_PATH] [DEVICE_ID]
+
 ```
 
 `DEVICE_ID` 可选，默认值为 0。
@@ -355,6 +361,7 @@ bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [ANNO_PATH] [DEVICE_ID]
 推理结果保存在当前路径，可在acc.log中看到最终精度结果。
 
 ```eval log
+
 # acc.log
 =============coco eval result=========
  Average Precision  (AP) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.164
@@ -369,6 +376,7 @@ bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [ANNO_PATH] [DEVICE_ID]
  Average Recall     (AR) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.110
  Average Recall     (AR) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.300
  Average Recall     (AR) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.433
+ 
 ```
 
 # 模型描述
