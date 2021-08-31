@@ -23,14 +23,19 @@
 #include "utils/ms_context.h"
 
 namespace mindspore {
-void PynativeProfiler::SetEnableProfilingFlag() {
+void PynativeProfiler::SetEnableProfilingFlag(bool profiling_flag) {
   static bool flag = false;
   if (flag) {
     return;
   }
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  enable_profiler_flag_ = ms_context->get_param<bool>(MS_CTX_ENABLE_PROFILING);
+  auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (device_target == kAscendDevice) {
+    enable_profiler_flag_ = ms_context->get_param<bool>(MS_CTX_ENABLE_PROFILING);
+  } else {
+    enable_profiler_flag_ = profiling_flag;
+  }
   flag = true;
 }
 
@@ -59,7 +64,7 @@ void PynativeProfiler::SetBackwardRunOpImplOpName(const std::string &name) {
   if (!enable_profiler_flag_) {
     return;
   }
-  backward_run_op_impl_op_name_.push_back(name);
+  backward_run_single_op_name_.push_back(name);
 }
 
 void PynativeProfiler::SingleOpForwardHostProfilingData() {
@@ -95,25 +100,36 @@ void PynativeProfiler::SingleOpBackwardHostProfilingData() {
       of_host << ',' << "BackwardRunOpImplOpName" << ',' << i.first + i.second.first + "Time(s)";
       continue;
     }
+    if (i.first == "BackwardCompileGraph" && i.second.first == "Start") {
+      of_host << ',' << "BackwardRunSingleOpName" << ',' << i.first + i.second.first + "Time(s)";
+      continue;
+    }
     of_host << ',' << i.first + i.second.first + "Time(s)";
   }
   of_host << std::endl;
   of_host << backward_run_grad_graph_index_;
-  size_t backward_run_op_impl_op_name_index = 0;
-  size_t backward_run_op_impl_op_name_size = backward_run_op_impl_op_name_.size();
+  int backward_run_single_op_name_index = 0;
+  int backward_run_single_op_name_size = backward_run_single_op_name_.size();
   for (const auto &i : backward_data_) {
     if (i.first == "BackwardRunOpImpl" && i.second.first == "Start") {
-      if (backward_run_op_impl_op_name_index >= backward_run_op_impl_op_name_size) {
-        MS_LOG(EXCEPTION) << "backward_run_op_impl_op_name_index is bigger than backward_run_op_impl_op_name_size";
+      if (backward_run_single_op_name_index >= backward_run_single_op_name_size) {
+        MS_LOG(EXCEPTION) << "backward_run_single_op_name_index is bigger than backward_run_single_op_name_size";
       }
-      of_host << ',' << backward_run_op_impl_op_name_[backward_run_op_impl_op_name_index++] << ',' << i.second.second;
+      of_host << ',' << backward_run_single_op_name_[backward_run_single_op_name_index++] << ',' << i.second.second;
+      continue;
+    }
+    if (i.first == "BackwardCompileGraph" && i.second.first == "Start") {
+      if (backward_run_single_op_name_index >= backward_run_single_op_name_size) {
+        MS_LOG(EXCEPTION) << "backward_run_single_op_name_index is bigger than backward_run_single_op_name_size";
+      }
+      of_host << ',' << backward_run_single_op_name_[backward_run_single_op_name_index++] << ',' << i.second.second;
       continue;
     }
     of_host << ',' << i.second.second;
   }
   of_host << std::endl;
   backward_data_.clear();
-  backward_run_op_impl_op_name_.clear();
+  backward_run_single_op_name_.clear();
 }
 
 void PynativeProfiler::SingleOpDeviceProfilingData() {

@@ -1880,9 +1880,13 @@ py::object ForwardExecutor::RunOpInMs(const OpExecInfoPtr &op_exec_info, Pynativ
     }
 
     mindspore::ScopedLongRunning long_running;
+    PynativeProfiler::SetForwardTimePoint("ForwardCompileGraph", "Start");
     const compile::ActorInfo &actor_info =
       mind_rt_backend->CompileGraph(op_run_info, graph_info, &tensors_mask, &input_tensors);
+    PynativeProfiler::SetForwardTimePoint("ForwardCompileGraph", "End");
+    PynativeProfiler::SetForwardTimePoint("ForwardRunGraph", "Start");
     mind_rt_backend->RunGraph(actor_info, &op_run_info, &tensors_mask, &input_tensors, &outputs);
+    PynativeProfiler::SetForwardTimePoint("ForwardRunGraph", "End");
   }
 
   if (op_exec_info->is_dynamic_shape) {

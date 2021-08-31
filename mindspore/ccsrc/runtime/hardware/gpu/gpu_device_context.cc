@@ -75,6 +75,16 @@ void GPUDeviceContext::Initialize() {
     ms_context->set_param<uint32_t>(MS_CTX_DEVICE_ID, device_context_key_.device_id_);
   }
 
+  // Set pynative profiling flag
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
+  const auto &profiler_inst = profiler::gpu::GPUProfiler::GetInstance();
+  MS_EXCEPTION_IF_NULL(profiler_inst);
+  if (mode == kPynativeMode && profiler_inst->GetEnableFlag()) {
+    PynativeProfiler::SetEnableProfilingFlag(true);
+  }
+
   // Set device id and initialize device resource.
   if (!InitDevice()) {
     MS_LOG(EXCEPTION) << "GPU InitDevice failed.";
