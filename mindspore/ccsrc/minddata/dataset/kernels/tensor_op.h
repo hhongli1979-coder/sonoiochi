@@ -164,6 +164,8 @@ constexpr char kUniqueOp[] = "UniqueOp";
 constexpr char kCFuncOp[] = "CFuncOp";
 constexpr char kPyFuncOp[] = "PyFuncOp";
 constexpr char kPluginOp[] = "PluginOp";
+constexpr char kPandasOp[] = "PandasOp";
+constexpr char kComposePandasOp[] = "ComposePandasOp";
 constexpr char kNoOp[] = "NoOp";
 
 // A class that does a computation on a Tensor

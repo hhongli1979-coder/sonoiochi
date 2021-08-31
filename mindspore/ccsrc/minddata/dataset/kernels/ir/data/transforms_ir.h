@@ -293,23 +293,42 @@ class PluginOperation : public TensorOperation {
   std::string func_name_;
   std::string user_args_;
 };
+
 class PandasOperation : public TensorOperation {
  public:
   explicit PandasOperation(const std::string &func_name, const std::string &user_args, py::function factory_fn)
       : func_name_(func_name), user_args_(user_args), factory_fn_(factory_fn) {}
+      //: func_name_(func_name), user_args_(user_args), factory_fn_(factory_fn) {std::cout << "Pandas Op" << func_name_ << "\n"; std::cout << "Pandas Op factory " << factory_fn_ <<" e\n";}
 
   ~PandasOperation() = default;
 
   std::shared_ptr<TensorOp> Build() override;
+  py::function BuildPython();
+  py::function GetFactory();
 
   Status ValidateParams() override;
 
-  std::string Name() const override { return kPluginOperation; }
+  std::string Name() const override { return kPandasOperation; }
 
  private:
   std::string func_name_;
   std::string user_args_;
   py::function factory_fn_;
+};
+class ComposePandasOperation : public TensorOperation {
+ public:
+  explicit ComposePandasOperation(const std::vector<std::shared_ptr<TensorOperation>> &transforms);
+
+  ~ComposePandasOperation() = default;
+
+  std::shared_ptr<TensorOp> Build() override;
+
+  Status ValidateParams() override;
+
+  std::string Name() const override { return kComposeOperation; }
+
+ private:
+  std::vector<std::shared_ptr<TensorOperation>> transforms_;
 };
 
 #endif

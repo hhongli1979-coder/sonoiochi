@@ -40,20 +40,25 @@ def create_dataframe(num_parallel_workers=12):
     Returns:
         dataset
     """
-
-    #df = ds.CSVDataframe("test.csv")
-                 #return GeneratorDataframe(self.dataset_files, column_names="values")
+    ds.config.set_num_parallel_workers(3)
+    #df = ds.read_csv(["test.csv"])
     df = ds.read_csv(["test.csv"])
-    #df = ds.read_csv(["test.csv", "test11.csv"])
-
+    #df = ds.read_csv(["test.csv", "test2.csv", "test3.csv", "test4.csv"])
     df = df.mean()
-    #for i in df.create_tuple_iterator():
-    #    print("result", i)
     de_result =df.compute()
-    print("DE Result is ", de_result)
+    print("DE Result1 is ", de_result)
     df = pd.read_csv("test.csv")
-    df = df.mean(axis=1)
-    print("pandas result is", df)
+    df = df.mean(axis=0)
+    print("pandas result1 is", df)
+
+    df = ds.read_csv(["test2.csv"])
+    #df = ds.read_csv(["test.csv", "test2.csv"])
+    df = df.mean()
+    de_result =df.compute()
+    print("DE Result2 is ", de_result)
+    df = pd.read_csv("test2.csv")
+    df = df.mean(axis=0)
+    print("pandas result2 is", df)
 
 
 create_dataframe()

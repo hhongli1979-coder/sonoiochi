@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_ENGINE_OPT_PASS_POST_REPEAT_PASS_
-#define MINDSPORE_CCSRC_MINDDATA_DATASET_ENGINE_OPT_PASS_POST_REPEAT_PASS_
+#ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_ENGINE_OPT_PASS_PANDAS_PASS_
+#define MINDSPORE_CCSRC_MINDDATA_DATASET_ENGINE_OPT_PASS_PANDAS_PASS_
 
 #include <memory>
 #include <stack>
@@ -25,17 +25,17 @@
 namespace mindspore {
 namespace dataset {
 
-/// \class AddObjPass
+/// \class PandasPass
 /// \brief This is a post pass that calculate the number of repeats the pipeline needs to fetch the data.
-class AddObjPass : public IRNodePass {
+class PandasPass : public IRNodePass {
  public:
   using op_stack = std::stack<std::shared_ptr<DatasetNode>>;
 
   /// \brief Constructor
-  AddObjPass();
+  PandasPass();
 
   /// \brief Destructor
-  ~AddObjPass() = default;
+  ~PandasPass() = default;
 
   /// \param[in,out] modified Indicator if the node was changed at all
   /// \return Status The status code returned
@@ -47,4 +47,4 @@ class AddObjPass : public IRNodePass {
 }  // namespace dataset
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_ENGINE_OPT_PASS_POST_REPEAT_PASS_
+#endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_ENGINE_OPT_PASS_PANDAS_PASS_

@@ -21,6 +21,7 @@
 
 // Kernel data headers (in alphabetical order)
 #include "minddata/dataset/kernels/data/compose_op.h"
+#include "minddata/dataset/kernels/data/compose_pandas_op.h"
 #ifndef ENABLE_ANDROID
 #include "minddata/dataset/kernels/data/concatenate_op.h"
 #endif
@@ -321,7 +322,33 @@ Status PandasOperation::ValidateParams() {
   return Status::OK();
 }
 std::shared_ptr<TensorOp> PandasOperation::Build() {
-  return std::make_shared<PyFuncOp>( factory_fn_(func_name_, user_args_));
+  return std::make_shared<PyFuncOp>( BuildPython());
+}
+py::function PandasOperation::BuildPython() {
+  py::gil_scoped_acquire gil_acquire;
+  //py::scoped_interpreter guard{}; // start interpreter, dies when out of scope
+
+  py::object obj = py::module::import("mindspore.dataset.transforms.factory");
+  py::object obj2 = obj.attr("pandas_factory");
+  py::function factory_fn = py::reinterpret_borrow<py::function>(obj2);
+  return factory_fn(func_name_, user_args_);
+  //return factory_fn_(func_name_, user_args_);
+}
+py::function PandasOperation::GetFactory() {
+  return factory_fn_;
+}
+ComposePandasOperation::ComposePandasOperation(const std::vector<std::shared_ptr<TensorOperation>> &transforms)
+    : transforms_(transforms) {}
+Status ComposePandasOperation::ValidateParams() {
+  //std::string err_msg;
+  //err_msg += func_name_.empty() ? "func_name_ is empty, please specify function name to load." : "";
+  //if (!err_msg.empty()) {
+  //  RETURN_STATUS_SYNTAX_ERROR(err_msg);
+  //}
+  return Status::OK();
+}
+std::shared_ptr<TensorOp> ComposePandasOperation::Build() {
+  return std::make_shared<mindspore::dataset::ComposePandasOp>(transforms_);
 }
 #endif
 }  // namespace transforms

@@ -7,6 +7,7 @@ set_property(SOURCE ${_CURRENT_SRC_FILES} PROPERTY COMPILE_DEFINITIONS SUBMODULE
 
 set(COMMON_TENSOR_OPS
         data/compose_op.cc
+        data/compose_pandas_op.cc
         data/random_apply_op.cc
         data/random_choice_op.cc
         tensor_op.cc

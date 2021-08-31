@@ -25,11 +25,10 @@ import pandas as orig_pd
 _count = 0
 _kv = {}
 class PandasSumCount:
-    def __init__(self, axis=1):
+    def __init__(self, axis=0):
         
         #self.axis = axis
         self.axis = axis
-        print("In SumCount")
     def __call__(self,df):
         #print("input DF", df, flush=True)
         result = orig_pd.DataFrame(
@@ -40,9 +39,10 @@ class PandasSumCount:
                 )
         #print("output DF", result, flush=True)
         #return result
-        return result if self.axis else result.T
+        result = result if self.axis else result.T
+        return result
 class PandasReduceMean:
-    def __init__(self, axis=1):
+    def __init__(self, axis=0):
         
         #self.axis = axis
         self.axis = axis
@@ -53,8 +53,9 @@ class PandasReduceMean:
         else:
           sum_val = df.loc["sum"]
           count_val = df.loc["count"]
-        sum_val = sum_val.sum(axis=self.axis)
-        count_val = count_val.sum(axis=self.axis)
+        if not isinstance(sum_val, orig_pd.Series):
+          sum_val = sum_val.sum(axis=self.axis)
+          count_val = count_val.sum(axis=self.axis)
         return sum_val/count_val
 class PandasAdd:
     def __init__(other, axis='columns', level=None, fill_value=None):
@@ -75,35 +76,28 @@ class Get:
         #print("ROBIN: get", d, _kv,flush=True)
         if type(d) == list:
             #print("ROBIN: get list", d, flush=True)
+            e = []
             for i in range(len(d)):
-                #print("ROBIN: get list i",i, d, flush=True)
                 if len(d) > 1:
-                  e = _kv.pop(d[i])
+                    e.append(_kv.pop(d[i]))
                 else:
-                  e = _kv.pop(d)
-                if i == 0:
-                   all_e = e
-                if i > 1:
-                   all_e = all_e.concat(e)
-            print("ROBIN: get element",d,"result", all_e)
+                    e.append(_kv.pop(d))
+                #print("ROBIN: get list i",i, d, flush=True)
+            e = orig_pd.concat(e, join="inner")
             return all_e
 
         if d.size ==1:
             e = _kv.pop(int(d))
             return e
+        e=[]
         for i in range(d.size):
-            e = _kv.pop(d[i])
-            if i == 0:
-                all_e = e
-            if i > 1:
-                all_e = all_e.concat(e)
-        print("ROBIN: get element",d,"result", all_e)
-        return all_e
+            e.append(_kv.pop(d[i]))
+        e = orig_pd.concat(e, join="inner")
+        return e
 class Put:
     def __init__(self):
         pass
     def __call__(self, df):
-        print("ROBIN: put", df)
         global _count
         global _kv
         if type(df) == list:
@@ -113,14 +107,17 @@ class Put:
                 _count = _count + 1
                 _kv[i] = e
                 ret_list.append(i)
-            print("ROBIN: put element",df ,"in loc", ret_list, flush=True)
             return ret_list
         else:
             i = _count
             _count = _count + 1
             _kv[i] = df
-            print("ROBIN: put element",df ,"in loc", i, flush=True)
             return np.array(i)
+def read_csv(filename):
+    if not isinstance(filename, str):
+        print("Bad filename.. temp use test1.csv")
+        fillename = test1.csv
+    return orig_pd.read_csv(filename) 
 def pandas_factory(fn_name, fn_args):
     ##todo -- parse fn_args
     if fn_name == "SumCount":
@@ -135,6 +132,8 @@ def pandas_factory(fn_name, fn_args):
         return Get()
     elif fn_name == "Put":
         return Put()
+    elif fn_name == "ReadCSV":
+        return orig_pd.read_csv
 
     else:
         print("Function", fn_name, " not supported in pandas_factory for now", flush=True)

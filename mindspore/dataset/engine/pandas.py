@@ -123,18 +123,51 @@ class ListDataset:
     def __init__(self, list_of_data):
 
         self.data = list_of_data
-        print("ROBIN< LIST is ", self.data)
     def __getitem__(self, idx):
-        print("data is idx",idx, np.array(self.data[idx]))
         return np.array(self.data[idx]),
 
     def __len__(self):
         return len(self.data)
+    
+def _find_files(patterns):
+    """
+        Utility function to search for files with the given glob patterns.
+
+        Args:
+            patterns (Union[str, list[str]]): String or list of patterns to be searched.
+
+        Returns:
+            list, list of files.
+    """
+
+    if not isinstance(patterns, list):
+        patterns = [patterns]
+
+    file_list = []
+    unmatched_patterns = []
+    for pattern in patterns:
+        matches = [match for match in glob.glob(pattern, recursive=True) if os.path.isfile(match)]
+
+        if matches:
+            file_list.extend(matches)
+        else:
+            unmatched_patterns.append(pattern)
+
+    if unmatched_patterns:
+        raise ValueError("The following patterns did not match any files: {}.".format(unmatched_patterns))
+
+    if file_list:  # not empty
+        return file_list
+
 def read_csv(files):
+    print("ROBIN files before", files)
+    files = _find_files(files)
+    print("ROBIN files after", files)
     if not type(files) == list:
         files = [files]
+    print("ROBIN files after2", files)
     #return GeneratorDataframe(ListDataset(Put()(files)), column_names="values",shuffle=False, python_multiprocessing=False)
-    return GeneratorDataframe(ListDataset(Put()(files)), column_names="values",shuffle=False, python_multiprocessing=False).map([Get(),orig_pd.read_csv, Put()])
+    return GeneratorDataframe(ListDataset(Put()(files)), column_names="values",shuffle=False, python_multiprocessing=False).map(operations=c_trans.PandasOp("ReadCSV",""))
     #return GeneratorDataframe(Put()(files), column_names="values").map([Get(),orig_pd.read_csv, Put()])
 
 @check_zip
@@ -247,13 +280,18 @@ class Dataframe:
 
     def mean(self):
         ##if get_factory == pandas_factory add teh get/Put into the pipeline
-        ##TODO: in future this will get added automatically int he optimization pass
+
+        ##DONE: Get and Put are automatically added in pandasPass
+
         #df = self.map([Get(),PandasSumCount(), Put()])
-        df = self.map([Get(),pandas_factory("SumCount",""), Put()])
-        #df = self.map([Get(),c_trans.PandasOp("SumCount"), Put()])
+        #df = self.map([Get(),pandas_factory("SumCount",""), Put()])
+
+        df = self.map(operations=c_trans.PandasOp("SumCount", ""))
+        #df = self.map([Get(),c_trans.PandasOp("SumCount", ""), Put()])
         df =df.batch( 100000, drop_remainder=False)
-        df = df.map([Get(),pandas_factory("ReduceMean", ""),Put()])
-        #df = df.map([Get(),c_trans.PandasOp("Sum"),c_trans.PandasOp("SumDivCount"),Put()])
+        #df = df.map([Get(),pandas_factory("ReduceMean", ""),Put()])
+        df = df.map(operations=c_trans.PandasOp("ReduceMean", ""))
+        #df = df.map([Get(),c_trans.PandasOp("ReduceMean", ""),Put()])
         return df
     def compute(self):
         ##if get_factory == pandas_factory

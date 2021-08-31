@@ -23,6 +23,7 @@
 #include "minddata/dataset/engine/opt/pre/cache_transform_pass.h"
 #include "minddata/dataset/engine/opt/post/repeat_pass.h"
 #endif
+#include "minddata/dataset/engine/opt/post/pandas_pass.h"
 #include "minddata/dataset/engine/opt/pass.h"
 #include "minddata/dataset/engine/opt/post/auto_worker_pass.h"
 #ifdef ENABLE_PYTHON
@@ -104,6 +105,8 @@ Status TreeAdapter::PostPass(std::shared_ptr<DatasetNode> ir) {
 #ifndef ENABLE_ANDROID
   actions.emplace_back(std::make_unique<RepeatPass>());
 #endif
+  //TODO: add check if pandas config mode set
+  actions.emplace_back(std::make_unique<PandasPass>());
   // We will gradually move RepeatPass from ExecutionTree::PrepareTreePostAction to here.
 
   // Vector of flags for each action
