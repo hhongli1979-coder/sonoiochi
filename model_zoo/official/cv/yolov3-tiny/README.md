@@ -255,12 +255,14 @@ python train.py \
 对于Ascend设备，使用shell脚本训练示例(单卡)
 
 ```shell script
+#单卡训练
 bash run_standalone_train.sh /data/COCO2017 weight/mytiny.ckpt
 ```
 
 对于Ascend设备，使用shell脚本分布式训练示例(8卡)
 
 ```shell script
+#8卡训练
 bash run_distribute_train.sh /data/COCO2017 weight/mytiny.ckpt rank_table_8p.json
 ```
 
@@ -292,7 +294,7 @@ bash run_distribute_train.sh /data/COCO2017 weight/mytiny.ckpt rank_table_8p.jso
 运行以下命令。如果在GPU上运行，请在python命令中添加`--device_target=GPU`。
 
 ```python
-
+#Ascend 评估
 python eval.py --data_dir=/data/COCO2017 --pretrained=weight/0-320_146560.ckpt --testing_shape=416 > log.txt 2>&1 &
 
 ```
@@ -300,7 +302,7 @@ python eval.py --data_dir=/data/COCO2017 --pretrained=weight/0-320_146560.ckpt -
 或者
 
 ```shell script
-
+#Ascend 评估
 bash run_eval.sh /data/COCO2017/ weight/0-320_146560.ckpt
 
 ```
@@ -355,7 +357,6 @@ bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [ANNO_PATH] [DEVICE_ID]
 推理结果保存在当前路径，可在acc.log中看到最终精度结果。
 
 ```eval log
-# acc.log
 =============coco eval result=========
  Average Precision  (AP) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.164
  Average Precision  (AP) @[ IoU=0.50      | area=   all | maxDets=100 ] = 0.357
