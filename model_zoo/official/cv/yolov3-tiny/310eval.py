@@ -1,0 +1,41 @@
+'''310eval'''
+import os
+import datetime
+import numpy as np
+from PIL import Image
+from eval import DetectionEngine
+from model_utils.config import config
+
+def get_img_size(file_name):
+    img = Image.open(file_name)
+    return img.size
+
+
+if __name__ == "__main__":
+    config.per_batch_size = 1
+    config.ignore_threshold = 0.001
+    config.nms_thresh = 0.5
+    config.outputs_dir = os.path.join(config.log_path,
+                                      datetime.datetime.now().strftime('%Y-%m-%d_time_%H_%M_%S'))
+    if not os.path.exists(config.outputs_dir):
+        os.makedirs(config.outputs_dir)
+
+    detection = DetectionEngine(config)
+    bs = config.per_batch_size
+
+    f_list = os.listdir(config.img_path)
+    for f in f_list:
+        image_size = get_img_size(os.path.join(config.img_path, f))
+        f = f.split('.')[0]
+        output_big = np.fromfile(os.path.join(config.result_path, f + '_0.bin'), np.float32).reshape(bs, 13, 13, 3, 85)
+        output_me = np.fromfile(os.path.join(config.result_path, f + '_1.bin'), np.float32).reshape(bs, 26, 26, 3, 85)
+        image_id = [int(f.split('_')[-1])]
+        image_shape = [[image_size[0], image_size[1]]]
+
+        detection.detect([output_me, output_big], bs, image_shape, image_id)
+
+    detection.do_nms_for_results()
+    result_file_path = detection.write_result()
+    eval_result = detection.get_eval_result()
+
+    print('\n=============coco eval result=========\n' + eval_result)
