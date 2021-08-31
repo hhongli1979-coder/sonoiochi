@@ -1,7 +1,6 @@
 """Parameter init."""
 import math
 from functools import reduce
-import numpy as np
 from mindspore.common import initializer as init
 import mindspore.nn as nn
 

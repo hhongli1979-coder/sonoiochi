@@ -1,5 +1,4 @@
 """Util class or function."""
-from mindspore.train.serialization import load_checkpoint, load_param_into_net
 import mindspore.common.dtype as mstype
 
 from .yolo_tiny import YOLO_Loss_Block

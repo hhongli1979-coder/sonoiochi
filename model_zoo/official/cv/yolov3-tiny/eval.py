@@ -1,26 +1,20 @@
 """YOLOv3-tiny eval."""
 import os
-os.environ['GLOG_v'] = "3"
 import datetime
 import time
 import sys
 from collections import defaultdict
-
 import numpy as np
 from pycocotools.coco import COCO
 from pycocotools.cocoeval import COCOeval
-
 from mindspore.context import ParallelMode
 from mindspore import context
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
-
 from src.yolo_tiny import YOLOV3_Tiny
 from src.logger import get_logger
 from src.yolo_dataset import create_yolo_dataset
-
 from model_utils.config import config
 from model_utils.moxing_adapter import moxing_wrapper
-from model_utils.device_adapter import get_device_id, get_device_num
 
 
 class Redirct:

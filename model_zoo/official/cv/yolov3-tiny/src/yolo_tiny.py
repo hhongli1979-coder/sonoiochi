@@ -56,23 +56,28 @@ class YOLOV3_Tiny_Backbone(nn.Cell):
         self.maxpool0 = nn.MaxPool2d(kernel_size=2, stride=2)
 
         self.conv1 = nn.Conv2dBnAct(self.in_channel[0], self.out_channel[0], kernel_size=3, stride=1,
-                                    has_bias=False, has_bn=True, momentum=0.03, alpha=0.1, activation='leakyrelu', eps=0.001)
+                                    has_bias=False, has_bn=True, momentum=0.03, alpha=0.1,
+                                    activation='leakyrelu', eps=0.001)
         self.maxpool1 = nn.MaxPool2d(kernel_size=2, stride=2)
 
         self.conv2 = nn.Conv2dBnAct(self.in_channel[1], self.out_channel[1], kernel_size=3, stride=1,
-                                    has_bias=False, has_bn=True, momentum=0.03, alpha=0.1, activation='leakyrelu', eps=0.001)
+                                    has_bias=False, has_bn=True, momentum=0.03, alpha=0.1,
+                                    activation='leakyrelu', eps=0.001)
         self.maxpool2 = nn.MaxPool2d(kernel_size=2, stride=2)
 
         self.conv3 = nn.Conv2dBnAct(self.in_channel[2], self.out_channel[2], kernel_size=3, stride=1,
-                                    has_bias=False, has_bn=True, momentum=0.03, alpha=0.1, activation='leakyrelu', eps=0.001)
+                                    has_bias=False, has_bn=True, momentum=0.03, alpha=0.1,
+                                    activation='leakyrelu', eps=0.001)
         self.maxpool3 = nn.MaxPool2d(kernel_size=2, stride=2)
 
         self.conv4 = nn.Conv2dBnAct(self.in_channel[3], self.out_channel[3], kernel_size=3, stride=1,
-                                    has_bias=False, has_bn=True, momentum=0.03, alpha=0.1, activation='leakyrelu', eps=0.001)
+                                    has_bias=False, has_bn=True, momentum=0.03, alpha=0.1,
+                                    activation='leakyrelu', eps=0.001)
         self.maxpool4 = nn.MaxPool2d(kernel_size=2, stride=2)
 
         self.conv5 = nn.Conv2dBnAct(self.in_channel[4], self.out_channel[4], kernel_size=3, stride=1,
-                                    has_bias=False, has_bn=True, momentum=0.03, alpha=0.1, activation='leakyrelu', eps=0.001)
+                                    has_bias=False, has_bn=True, momentum=0.03, alpha=0.1,
+                                    activation='leakyrelu', eps=0.001)
         self.pad = zeropad()
         self.maxpool5 = nn.SequentialCell(
             [self.pad,

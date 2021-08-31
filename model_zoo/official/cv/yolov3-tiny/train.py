@@ -1,12 +1,10 @@
 import os
-os.environ['GLOG_v'] = "3"
 import time
 import datetime
 
 from mindspore.context import ParallelMode
 from mindspore.nn.optim.momentum import Momentum
 from mindspore import Tensor
-import mindspore.nn as nn
 from mindspore import context
 from mindspore.communication.management import init, get_rank, get_group_size
 from mindspore.train.callback import ModelCheckpoint, RunContext
@@ -27,8 +25,7 @@ from src.util import keep_loss_fp32
 from model_utils.config import config
 from model_utils.moxing_adapter import moxing_wrapper
 
-
-
+set_seed(1)
 
 def conver_training_shape(args):
     training_shape = [int(args.training_shape), int(args.training_shape)]

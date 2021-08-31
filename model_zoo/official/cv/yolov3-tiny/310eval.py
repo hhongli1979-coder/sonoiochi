@@ -1,6 +1,5 @@
 '''310eval'''
 import os
-import argparse
 import datetime
 import numpy as np
 from PIL import Image
@@ -17,7 +16,7 @@ if __name__ == "__main__":
     config.ignore_threshold = 0.001
     config.nms_thresh = 0.5
     config.outputs_dir = os.path.join(config.log_path,
-                                    datetime.datetime.now().strftime('%Y-%m-%d_time_%H_%M_%S'))
+                                      datetime.datetime.now().strftime('%Y-%m-%d_time_%H_%M_%S'))
     if not os.path.exists(config.outputs_dir):
         os.makedirs(config.outputs_dir)
 

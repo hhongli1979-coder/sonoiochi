@@ -36,7 +36,6 @@ YOLOv3使用了完全不同的方法。该方法将单个神经网络应用于�
 YOLOv3使用了一些技巧来改进训练，提高性能，包括多尺度预测、更好的主干分类器等等，详情见论文。
 而YOLOv3-tiny是YOLOv3的简化版，修改了backbone，而且只保留了两个预测分支，速度特别快，可以满足性能要求。
 
-
 [论文](https://pjreddie.com/media/files/papers/YOLOv3.pdf):  YOLOv3: An Incremental Improvement.Joseph Redmon, Ali Farhadi,
 University of Washington
 
@@ -45,6 +44,7 @@ University of Washington
 YOLOv3使用DarkNet53执行特征提取，这是YOLOv2中的Darknet-19和残差网络的一种混合方法。DarkNet53使用连续的3×3和1×1卷积层，并且有一些快捷连接，而且DarkNet53明显更大，它有53层卷积层。
 
 而YOLOv3-tiny使用conv+maxpooling混合叠加执行特征提取，backbone特征结构如下：
+
 ```python
 backbone:
 # [from, number, module, args]
@@ -63,7 +63,9 @@ backbone:
    [-1, 1, nn.MaxPool2d, [2, 1, 0]],  # 12
   ]
 ```
+
 目标检测部分特征结构如下：
+
 ```python
 head:
   [[-1, 1, Conv, [1024, 3, 1]],
@@ -80,6 +82,7 @@ head:
 ```
 
 # 数据集
+
 使用的数据集：[COCO 2017](https://cocodataset.org/#download)
 - 数据集大小：19G，123287张图片，80个物体类别
     - 训练集：18G，118287张图像  
@@ -152,8 +155,8 @@ head:
     ├─lr_scheduler.py                 # 生成学习率
     ├─transforms.py                   # 多尺度等预处理数据
     ├─util.py                         # 工具函数
-    ├─yolo_dataset.py                 # 创建数据集    
-    ├─yolo_tiny.py                    # YOLOv3-tiny网络结构                
+    ├─yolo_dataset.py                 # 创建数据集
+    ├─yolo_tiny.py                    # YOLOv3-tiny网络结构
   ├─weight
     └─mytiny.ckpt                     # YOLOv3-tiny预训练模型
   ├─default_config.yaml               # 参数配置
@@ -219,13 +222,17 @@ train.py中主要参数如下：
   --resize_rate RESIZE_RATE
                         多尺度训练的调整率。默认设置：None。
 ```
+
 ## 训练过程
 
 ### 训练
+
 - 在本地进行训练
 
 运行以下命令。如果在GPU上运行，请在python命令中添加`--device_target=GPU`
+
 ```constet
+
 ```python
 python train.py \
     --data_dir=/data/COCO2017 \
@@ -239,8 +246,8 @@ python train.py \
     --training_shape=416 \
     --lr_scheduler=cosine_annealing > log.txt 2>&1 &
 ```
-上述python命令将在后台运行，您可以通过`log.txt`文件查看结果。
 
+上述python命令将在后台运行，您可以通过`log.txt`文件查看结果。
 
 对于Ascend设备，使用shell脚本训练示例(单卡)
 
@@ -253,14 +260,16 @@ bash run_standalone_train.sh /data/COCO2017 weight/mytiny.ckpt
 ```shell script
 bash run_distribute_train.sh /data/COCO2017 weight/mytiny.ckpt rank_table_8p.json
 ```
+
 - 在 [ModelArts](https://support.huaweicloud.com/modelarts/) 上训练
 
 在modelarts上进行8卡训练(Ascend)
-```python
+
+```text
 (1)上传代码到桶里
 (2)上传预训练模型到桶里，或者使用转换好的mytiny.ckpt
 (3)上传数据集到桶里
-(4)设置代码目录、启动文件、数据集、训练输出位置、作业日志路径 
+(4)设置代码目录、启动文件、数据集、训练输出位置、作业日志路径
 (5)设置参数:
 在网页设置参数 checkpoint_url = obs://your_checkpoint_path
 在网页设置参数 enable_modelarts=True
@@ -278,10 +287,7 @@ bash run_distribute_train.sh /data/COCO2017 weight/mytiny.ckpt rank_table_8p.jso
 运行以下命令。如果在GPU上运行，请在python命令中添加`--device_target=GPU`。
 
 ```python
-python eval.py \
-    --data_dir=/data/COCO2017 \
-    --pretrained=weight/0-320_146560.ckpt \
-    --testing_shape=416 > log.txt 2>&1 &
+python eval.py --data_dir=/data/COCO2017 --pretrained=weight/0-320_146560.ckpt --testing_shape=416 > log.txt 2>&1 &
 ```
 
 或者
@@ -361,16 +367,16 @@ bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [ANNO_PATH] [DEVICE_ID]
 | 参数                 | YOLOv3-tiny                                                        |
 | -------------------------- | ----------------------------------------------------------- |
 | 资源                   | Ascend 910；CPU 192核；内存 2048G；             |
-| 上传日期              | 2021-08-24                                 |                                 
+| 上传日期              | 2021-08-24                                 |
 | MindSpore版本          | 1.2.1                                                 |
 | 数据集                    | COCO2017                                                    |
 | 训练参数        | epoch=320，batch_size=32，lr=0.001，momentum=0.937，ignore_threshold=0.5|
-| 优化器                  | Momentum                                                    | 
+| 优化器                  | Momentum                                                    |
 | 损失函数              | 带logits的Sigmoid交叉熵                           |
 | 输出                    | 边界框和标签                                             |
 | 损失                       | 39                                                          |
 | 速度                      | 1卡：145.3毫秒/步;                                           |
-| 总时长                 | 8卡：18小时                                               | 
+| 总时长                 | 8卡：18小时                                               |
 
 ### 推理性能
 
@@ -379,7 +385,7 @@ bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [ANNO_PATH] [DEVICE_ID]
 | 资源            | Ascend 910|
 | 上传日期       |  2021-08-24 |
 | MindSpore版本   | 1.2.1                 |
-| 数据集             | COCO2017，5000张图像    | 
+| 数据集             | COCO2017，5000张图像    |
 | batch_size          | 1                           |
 | 输出             | mAP0.5:0.95=0.164, mAP0.5=0.357|
 
