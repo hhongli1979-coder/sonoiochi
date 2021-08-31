@@ -908,6 +908,7 @@ OpExecInfoPtr ForwardExecutor::GenerateOpExecInfo(const py::args &args) {
     MS_LOG(EXCEPTION) << "Pyobj is empty";
   }
   op_exec_info->py_primitive = prim;
+  op_exec_info->op_attrs = py::getattr(args[PY_PRIM], "attrs");
   op_exec_info->op_inputs = args[PY_INPUTS];
   return op_exec_info;
 }
