@@ -32,7 +32,7 @@ then
     exit 1
 fi
 
-if [ ! -d $PATH3]
+if [ ! -d $PATH3 ]
 then
     echo "error: TRAIN_OUTPUT_PATH=$PATH3 is not a directory."
 fi
@@ -43,13 +43,13 @@ then
     exit 1
 fi
 
-ulimit -u ulimited
+ulimit -u unlimited
 export DEVICE_NUM=1
 export DEVICE_ID=$1
 export RANK_ID=0
 export RANK_SIZE=1
 
-if [ -d "./train"]
+if [ -d "./train" ]
 then
     rm -rf ./train
     echo "Remove dir ./train."

@@ -50,7 +50,7 @@ then
     exit 1
 fi
 
-ulimit -u ulimited
+ulimit -u unlimited
 export DEVICE_NUM=8
 export RANK_SIZE=8
 export RANK_TABLE_FILE=$PATH5
