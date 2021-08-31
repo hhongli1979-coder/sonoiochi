@@ -174,6 +174,7 @@ class SSDWithLossCell(nn.Cell):
         self.loc_loss = nn.SmoothL1Loss()
 
     def construct(self, x, gt_loc, gt_label, num_matched_boxes):
+        """Construct SSDWithLossCell"""
         pred_loc, pred_label = self.network(x)
         mask = F.cast(self.less(0, gt_label), mstype.float32)
         num_matched_boxes = self.reduce_sum(F.cast(num_matched_boxes, mstype.float32))
@@ -236,6 +237,7 @@ class TrainingWrapper(nn.Cell):
         self.hyper_map = C.HyperMap()
 
     def construct(self, *args):
+        """Construct TrainingWrapper"""
         weights = self.weights
         loss = self.network(*args)
         sens = P.Fill()(P.DType()(loss), P.Shape()(loss), self.sens)

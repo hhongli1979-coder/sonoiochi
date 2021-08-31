@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 
-"""SSD net based MobilenetV2."""
+"""SSD net based resnet34."""
 
 import mindspore.common.dtype as mstype
 import mindspore as ms
@@ -26,8 +26,6 @@ from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.ops import composite as C
 from src.ssd_resnet34 import SSD_ResNet34
-
-
 
 
 def _make_divisible(v, divisor, min_value=None):
@@ -58,7 +56,6 @@ def _last_conv2d(in_channel, out_channel, kernel_size=3, stride=1, pad_mod='same
                                padding=pad, group=in_channels)
     conv = _conv2d(in_channel, out_channel, kernel_size=1)
     return nn.SequentialCell([depthwise_conv, _bn(in_channel), nn.ReLU6(), conv])
-
 
 class ConvBNReLU(nn.Cell):
     """
@@ -99,7 +96,6 @@ class ConvBNReLU(nn.Cell):
     def construct(self, x):
         output = self.features(x)
         return output
-
 
 class InvertedResidual(nn.Cell):
     """
@@ -149,7 +145,6 @@ class InvertedResidual(nn.Cell):
             x = self.relu(x)
         return x
 
-
 class FlattenConcat(nn.Cell):
     """
     Concatenate predictions into a single tensor.
@@ -168,6 +163,7 @@ class FlattenConcat(nn.Cell):
         self.transpose = P.Transpose()
 
     def construct(self, inputs):
+        """Construct FlattenConcat"""
         output = ()
         batch_size = F.shape(inputs[0])[0]
         for x in inputs:
@@ -178,7 +174,6 @@ class FlattenConcat(nn.Cell):
         res = self.concat(output)
         # print("res.shape: ", res.shape)
         return F.reshape(res, (batch_size, self.num_ssd_boxes, -1))
-
 
 class MultiBox(nn.Cell):
     """
@@ -219,7 +214,6 @@ class MultiBox(nn.Cell):
             cls_outputs += (self.multi_cls_layers[i](inputs[i]),)
 
         return self.flatten_concat(loc_outputs), self.flatten_concat(cls_outputs)
-
 
 class WeightSharedMultiBox(nn.Cell):
     """
@@ -286,6 +280,7 @@ class WeightSharedMultiBox(nn.Cell):
         self.flatten_concat = FlattenConcat(config)
 
     def construct(self, inputs):
+        """Construct WeightSharedMultiBox"""
         loc_outputs = ()
         cls_outputs = ()
         num_heads = len(inputs)
@@ -302,6 +297,15 @@ class WeightSharedMultiBox(nn.Cell):
         return self.flatten_concat(loc_outputs), self.flatten_concat(cls_outputs)
 
 class SsdResnet34(nn.Cell):
+    """
+    SsdResnet34
+
+    Args:
+        config (dict): The default config of SSD.
+
+    returns:
+        Tensor,the pred_loc, pred_label
+    """
     def __init__(self, config):
         super(SsdResnet34, self).__init__()
         self.multi_box = MultiBox(config)
@@ -316,9 +320,6 @@ class SsdResnet34(nn.Cell):
         pred_loc = F.cast(pred_loc, mstype.float32)
         pred_label = F.cast(pred_label, mstype.float32)
         return pred_loc, pred_label
-
-
-
 
 class SigmoidFocalClassificationLoss(nn.Cell):
     """"
@@ -377,6 +378,7 @@ class SSDWithLossCell(nn.Cell):
         self.loc_loss = nn.SmoothL1Loss()
 
     def construct(self, x, gt_loc, gt_label, num_matched_boxes):
+        """Construct SSDWithLossCell"""
         pred_loc, pred_label = self.network(x)
         mask = F.cast(self.less(0, gt_label), mstype.float32)
         num_matched_boxes = self.reduce_sum(F.cast(num_matched_boxes, mstype.float32))
@@ -439,6 +441,7 @@ class TrainingWrapper(nn.Cell):
         self.hyper_map = C.HyperMap()
 
     def construct(self, *args):
+        """Construct TrainingWrapper"""
         weights = self.weights
         loss = self.network(*args)
         sens = P.Fill()(P.DType()(loss), P.Shape()(loss), self.sens)
@@ -543,6 +546,7 @@ class SsdInferWithDecoder(nn.Cell):
         self.prior_scaling_wh = config.prior_scaling[1]
 
     def construct(self, x):
+        """Construct SsdInferWithDecoder"""
         pred_loc, pred_label = self.network(x)
 
         default_bbox_xy = self.default_boxes[..., :2]

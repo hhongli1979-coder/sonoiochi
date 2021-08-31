@@ -2,7 +2,7 @@ import mindspore.nn as nn
 from mindspore.ops import operations as P
 
 def _conv3x3(in_channel, out_channel, stride=1):
-    return nn.Conv2d(in_channel, out_channel,kernel_size=3, stride=stride, padding=1, pad_mode='pad')
+    return nn.Conv2d(in_channel, out_channel, kernel_size=3, stride=stride, padding=1, pad_mode='pad')
 
 def _conv1x1(in_channel, out_channel, stride=1):
     return nn.Conv2d(in_channel, out_channel, kernel_size=1, stride=stride, padding=1, pad_mode='pad')
@@ -64,7 +64,7 @@ class BasicBlock(nn.Cell):
         channel = out_channel // self.expansion
         self.conv1 = _conv3x3(in_channel, channel, stride=stride)
         self.bn1 = _bn(channel)
-        self.relu=nn.ReLU();
+        self.relu = nn.ReLU();
         self.conv2 = _conv3x3(channel, channel, stride=1)
         self.bn2 = _bn(channel)
 
@@ -75,11 +75,17 @@ class BasicBlock(nn.Cell):
         self.down_sample_layer = None
 
         if self.down_sample:
-            self.down_sample_layer = nn.SequentialCell([nn.Conv2d(in_channel, out_channel, kernel_size=1, stride=stride, pad_mode='valid'), _bn(out_channel)])
+            self.down_sample_layer = \
+                nn.SequentialCell([nn.Conv2d(in_channel,
+                                             out_channel,
+                                             kernel_size=1,
+                                             stride=stride,
+                                             pad_mode='valid'),
+                                             _bn(out_channel)])
         self.add = P.Add()
 
     def construct(self, x):
-        # print("in.shape: ", x.shape)
+        """Construct net"""
         identity = x
         out = self.conv1(x)
         out = self.bn1(out)
@@ -199,8 +205,4 @@ def resnet34():
     Examples:
         >>> net = resnet34()
     """
-    return ResNet34(BasicBlock,
-                  [3, 4, 6],
-                  [64, 64, 128],
-                  [64, 128, 256],
-                  [1, 2, 1])
+    return ResNet34(BasicBlock, [3, 4, 6], [64, 64, 128], [64, 128, 256], [1, 2, 1])

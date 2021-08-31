@@ -22,7 +22,7 @@ import time
 import numpy as np
 from mindspore import context, Tensor
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
-from src.ssd import  SsdInferWithDecoder,ssd_resnet34
+from src.ssd import SsdInferWithDecoder, ssd_resnet34
 from src.dataset import create_ssd_dataset, create_mindrecord
 from src.config import config
 from src.eval_utils import metrics
@@ -76,6 +76,7 @@ def ssd_eval(dataset_path, ckpt_path, anno_json):
 
 
 def get_eval_args():
+    """Get eval args"""
     parser = argparse.ArgumentParser(description='SSD evaluation')
     parser.add_argument("--data_url", type=str)
     parser.add_argument("--train_url", type=str, default="")

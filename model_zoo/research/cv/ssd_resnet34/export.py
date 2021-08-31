@@ -12,14 +12,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-
+"""Transfer data format"""
 import argparse
 import numpy as np
 
 import mindspore
 from mindspore import context, Tensor
 from mindspore.train.serialization import load_checkpoint, load_param_into_net, export
-from src.ssd import SsdInferWithDecoder,ssd_resnet34
+from src.ssd import SsdInferWithDecoder, ssd_resnet34
 from src.config import config
 from src.box_utils import default_boxes
 

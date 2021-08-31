@@ -54,7 +54,7 @@ Note that you can run the scripts based on the dataset mentioned in original pap
 Dataset used: [COCO2017](<http://images.cocodataset.org/>)
 
 - Dataset size：19G
-  - Train：18G，118000 images  
+  - Train：18G，118000 images
   - Val：1G，5000 images
   - Annotations：241M，instances，captions，person_keypoints etc
 - Data format：image and json files
@@ -71,9 +71,7 @@ Dataset used: [COCO2017](<http://images.cocodataset.org/>)
 
     ```shell
     pip install Cython
-  
     pip install pycocotools
-  
     pip install opencv-python
     ```
 
@@ -155,7 +153,7 @@ bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DEVICE_ID]
     ├─ scripts
       ├─ run_distribute_train.sh      ## shell script for distributed on ascend
       ├─ run_eval.sh                  ## shell script for eval on ascend
-      └─ run_standalone_train.sh      ## shell script for standalone on ascend   
+      └─ run_standalone_train.sh      ## shell script for standalone on ascend
     ├─ src
       ├─ __init__.py                  ## init file
       ├─ anchor_generator.py          ## anchor generator
@@ -164,7 +162,7 @@ bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DEVICE_ID]
       ├─ config.py                    ## total config
       ├─ config_ssd_resnet34.py       ## ssd_resnet34 config
       ├─ dataset.py                   ## create dataset and process dataset
-      ├─ eval_utils.py                ## eval utils    
+      ├─ eval_utils.py                ## eval utils
       ├─ lr_schedule.py               ## learning ratio generator
       ├─ init_params.py               ## parameters utils
       ├─ resnet34.py                  ## resnet34 architecture
@@ -175,8 +173,8 @@ bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DEVICE_ID]
     ├─ README.md                      ## English descriptions about SSD
     ├─ README_CN.md                   ## Chinese descriptions about SSD
     └─ train.py                       ## train script
-    
-```0
+   
+```
 
 ### [Script Parameters](#contents)
 
@@ -353,17 +351,17 @@ mAP: 0.33880018942412393
 ### [Performance](#contents)
 #### Inference Performance
 
-| Parameters          | Ascend                      | 
-| ------------------- | --------------------------- | 
-| Model Version       | SSD_ResNet34                   | 
+| Parameters          | Ascend                      |
+| ------------------- | --------------------------- |
+| Model Version       | SSD_ResNet34                   |
 | Resource            | Ascend 910                  |
-| Uploaded Date       | 08/31/2021 (month/day/year) | 
-| MindSpore Version   | 1.2                       | 
-| Dataset             | COCO2017                    | 
+| Uploaded Date       | 08/31/2021 (month/day/year) |
+| MindSpore Version   | 1.2                       |
+| Dataset             | COCO2017                    |
 | batch_size          | 32                          |
-| outputs             | mAP                         | 
-| Accuracy            | IoU=0.50: 24.0%             | 
-| Model for inference | 98.77M(.ckpt file)             | 
+| outputs             | mAP                         |
+| Accuracy            | IoU=0.50: 24.0%             |
+| Model for inference | 98.77M(.ckpt file)             |
 
 ## [Description of Random Situation](#contents)
 

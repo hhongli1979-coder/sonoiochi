@@ -32,4 +32,3 @@ if config.num_ssd_boxes == -1:
         num += (h // config.steps[i]) * (w // config.steps[i]) * config.num_default[i]
     config.num_ssd_boxes = num
     print("num_ssd_boxes: ", num)
-

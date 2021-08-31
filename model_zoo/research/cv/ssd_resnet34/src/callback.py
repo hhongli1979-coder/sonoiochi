@@ -1,3 +1,4 @@
+"""Train and evaluation"""
 import os
 from mindspore import Tensor
 from mindspore.train.callback import Callback
@@ -11,6 +12,7 @@ from mindspore import save_checkpoint
 
 
 class EvalCallBack(Callback):
+    """EvalCallBack"""
     def __init__(self, eval_dataset, net, eval_per_epoch, train_url, json_path):
         self.net = net
         self.eval_dataset = eval_dataset
@@ -21,6 +23,7 @@ class EvalCallBack(Callback):
         self.best_top_epoch = 0
 
     def epoch_end(self, run_context):
+        """Epoch_end"""
         cb_param = run_context.original_args()
         cur_epoch = cb_param.cur_epoch_num
         if cur_epoch % self.eval_per_epoch == 0:
@@ -47,6 +50,7 @@ class EvalCallBack(Callback):
 
 
 def eval_callback(val_data_url, model, json_path, train_url, eval_per_epoch):
+    """Eval_callback"""
     val_data_list = []
     for i in range(8):
         val_data = os.path.join(val_data_url, "ssd_eval.mindrecord" + str(i))

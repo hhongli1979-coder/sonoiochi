@@ -420,6 +420,7 @@ def create_ssd_dataset(mindrecord_file, batch_size=32, repeat_num=10, device_num
 
 
 def create_mindrecord(dataset="coco", prefix="ssd.mindrecord", is_training=True):
+    """Start create mindrecord"""
     print("Start create dataset!")
     # It will generate mindrecord file in config.mindrecord_dir,
     # and the file name is ssd.mindrecord0, 1, ... file_num.

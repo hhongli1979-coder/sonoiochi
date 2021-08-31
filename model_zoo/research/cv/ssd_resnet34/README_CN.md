@@ -64,9 +64,7 @@ SSD方法基于前向卷积网络，该网络产生固定大小的边界框集�
 
      ```python
      pip install Cython
-     
      pip install pycocotools
-     
      ```
 
      并在`config.py`中更改COCO_ROOT和其他您需要的设置。目录结构如下：
@@ -79,7 +77,6 @@ SSD方法基于前向卷积网络，该网络产生固定大小的边界框集�
          └─instance_val2017.json
        ├─val2017
        └─train2017
-     
      ```
 
   2. 如果使用自己的数据集。**执行脚本时选择数据集为other。**
@@ -87,7 +84,6 @@ SSD方法基于前向卷积网络，该网络产生固定大小的边界框集�
 
      ```text
      train2017/0000001.jpg 0,259,401,459,7 35,28,324,201,2 0,30,59,80,2
-     
      ```
 
      每行是按空间分割的图像标注，第一列是图像的相对路径，其余为[xmin,ymin,xmax,ymax,class]格式的框和类信息。我们从`IMAGE_DIR`（数据集目录）和`ANNO_PATH`（TXT文件路径）的相对路径连接起来的图像路径中读取图像。在`config_ssd_resnet34.py`中设置`IMAGE_DIR`和`ANNO_PATH`。
@@ -98,19 +94,19 @@ SSD方法基于前向卷积网络，该网络产生固定大小的边界框集�
 
 - Ascend处理器环境运行
 
-```shell script
+```shell
 # Ascend分布式训练
 sh scripts/run_distribute_train.sh [RANK_TABLE_FILE] [DATASET] [DATASET_PATH] [MINDRECORD_PATH] [TRAIN_OUTPUT_PATH][PRE_TRAINED_PATH](optional)
 
 ```
 
-```shell script
+```shell
 # Ascend单卡训练
 sh scripts/run_standalone_train.sh [DEVICE_ID] [DATASET] [DATASET_PATH] [MINDRECORD_PATH] [TRAIN_OUTPUT_PATH][PRE_TRAINED_PATH](optional)
 
 ```
 
-```shell script
+```shell
 # Ascend处理器环境运行eval
 sh scripts/run_eval.sh [DEVICE_ID] [DATASET] [DATASET_PATH] [CHECKPOINT_PATH] [MINDRECORD_PATH]
 
@@ -140,14 +136,12 @@ sh scripts/run_eval.sh [DEVICE_ID] [DATASET] [DATASET_PATH] [CHECKPOINT_PATH] [M
       ├─ lr_schedule.py               ## 学习率生成器
       ├─ resnet34.py                  ## resnet34架构
       ├─ ssd.py                       ## SSD架构
-      └─  ssd_resnet34.py              ## ssd_resnet34架构 
+      └─  ssd_resnet34.py              ## ssd_resnet34架构
     ├─ eval.py                        ## 评估脚本
     ├─ export.py                      ## 将checkpoint文件导出为mindir用于310推理
     ├─ README.md                      ## SSD英文相关说明
     ├─ README_CN.md                   ## SSD中文相关说明
     └─ train.py                       ## 训练脚本
-    
-    
 ```
 
 ## 脚本参数
@@ -308,17 +302,17 @@ mAP: 0.33880018942412393
 
 ## 性能
 
-| 参数          | Ascend           | 
+| 参数          | Ascend           |
 | ------------- | ---------------- |
-| 模型版本      | SSD_ResNet34           | 
+| 模型版本      | SSD_ResNet34           |
 | 资源          | Ascend 910       |
-| 上传日期      | 2021-08-31       | 
-| MindSpore版本 | 0.3.0-alpha      | 
-| 数据集        | COCO2017         | 
-| batch_size    | 32                | 
-| 输出          | mAP              | 
+| 上传日期      | 2021-08-31       |
+| MindSpore版本 | 0.3.0-alpha      |
+| 数据集        | COCO2017         |
+| batch_size    | 32                |
+| 输出          | mAP              |
 | 准确率        | IoU=0.50: 24.0%  |
-| 推理模型      | 98.77M（.ckpt文件） | 
+| 推理模型      | 98.77M（.ckpt文件） |
 
 # 随机情况说明
 

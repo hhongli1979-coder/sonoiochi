@@ -37,6 +37,9 @@ set_seed(1)
 
 
 def get_args():
+    """
+    Get args
+    """
     parser = argparse.ArgumentParser(description="SSD_ResNet34 training")
     parser.add_argument("--data_url", type=str)
     parser.add_argument("--train_url", type=str)
@@ -70,7 +73,9 @@ def get_args():
 
 
 def ssd_model_build(args_opt):
-
+    """
+    Build ssd_resnet34.
+    """
     if config.model == "ssd_resnet34":
         ssd = ssd_resnet34(config=config)
         init_net_param(ssd)
@@ -83,6 +88,7 @@ def ssd_model_build(args_opt):
     else:
         raise ValueError(f'config.model: {config.model} is not supported')
     return ssd
+
 
 def main():
     args_opt = get_args()

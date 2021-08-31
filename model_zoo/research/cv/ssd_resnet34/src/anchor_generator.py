@@ -31,6 +31,7 @@ class GridAnchorGenerator:
 
 
     def generate(self, step):
+        """Generate anchor"""
         scales = np.array([2**(float(scale) / self.scales_per_octave)
                            for scale in range(self.scales_per_octave)]).astype(np.float32)
         aspects = np.array(list(self.aspect_ratios)).astype(np.float32)
@@ -80,6 +81,7 @@ class GridAnchorGenerator:
         return self.bbox_centers, self.bbox_corners
 
     def generate_multi_levels(self, steps):
+        """Gennerate multi levels"""
         bbox_centers_list = []
         bbox_corners_list = []
         for step in steps:

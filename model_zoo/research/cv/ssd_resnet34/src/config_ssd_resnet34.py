@@ -1,3 +1,4 @@
+"""Config parameters for SSD_ResNet34 models."""
 from easydict import EasyDict as ed
 
 config = ed({
