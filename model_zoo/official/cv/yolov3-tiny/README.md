@@ -255,17 +255,13 @@ python train.py \
 对于Ascend设备，使用shell脚本训练示例(单卡)
 
 ```shell script
-
 bash run_standalone_train.sh /data/COCO2017 weight/mytiny.ckpt
-
 ```
 
 对于Ascend设备，使用shell脚本分布式训练示例(8卡)
 
 ```shell script
-
 bash run_distribute_train.sh /data/COCO2017 weight/mytiny.ckpt rank_table_8p.json
-
 ```
 
 - 在 [ModelArts](https://support.huaweicloud.com/modelarts/) 上训练
@@ -312,7 +308,6 @@ bash run_eval.sh /data/COCO2017/ weight/0-320_146560.ckpt
 上述python命令将在后台运行，您可以通过log.txt文件查看结果。测试数据集的mAP如下：
 
 ```text
-
 # log.txt
 =============coco eval result=========
  Average Precision  (AP) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.162
@@ -327,7 +322,6 @@ bash run_eval.sh /data/COCO2017/ weight/0-320_146560.ckpt
  Average Recall     (AR) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.108
  Average Recall     (AR) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.298
  Average Recall     (AR) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.427
- 
 ```
 
 ## 导出mindir模型
@@ -361,7 +355,6 @@ bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [ANNO_PATH] [DEVICE_ID]
 推理结果保存在当前路径，可在acc.log中看到最终精度结果。
 
 ```eval log
-
 # acc.log
 =============coco eval result=========
  Average Precision  (AP) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.164
@@ -376,7 +369,7 @@ bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [ANNO_PATH] [DEVICE_ID]
  Average Recall     (AR) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.110
  Average Recall     (AR) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.300
  Average Recall     (AR) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.433
- 
+
 ```
 
 # 模型描述
