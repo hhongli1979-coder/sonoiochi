@@ -16,6 +16,7 @@
 
 #include "include/api/model.h"
 #include <mutex>
+#include <iostream>
 #include "include/api/types.h"
 #include "include/api/context.h"
 #include "include/api/callback/callback.h"
@@ -86,9 +87,13 @@ Status Model::Build(GraphCell graph, const std::shared_ptr<Context> &model_conte
     MS_LOG(ERROR) << err_msg.str();
     return Status(kLiteNullptr, err_msg.str());
   }
+  std::cout << "3333-------------------------" << std::endl;
   impl_->SetContext(model_context);
+  std::cout << "4444-------------------------" << std::endl;
   impl_->SetGraph(graph.GetGraph());
+  std::cout << "5555-------------------------" << std::endl;
   impl_->SetConfig(train_cfg);
+  std::cout << "6666-------------------------" << std::endl;
   return impl_->Build();
 }
 
