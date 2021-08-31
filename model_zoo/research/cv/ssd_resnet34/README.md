@@ -1,33 +1,27 @@
 # Contents
 
 - [Contents](#contents)
-  - [SSD Description](#ssd-description)
-  - [Model Architecture](#model-architecture)
-  - [Dataset](#dataset)
-  - [Environment Requirements](#environment-requirements)
-  - [Quick Start](#quick-start)
-    - [Prepare the model](#prepare-the-model)
-    - [Run the scripts](#run-the-scripts)
-  - [Script Description](#script-description)
-    - [Script and Sample Code](#script-and-sample-code)
-    - [Script Parameters](#script-parameters)
-    - [Training Process](#training-process)
-      - [Training on Ascend](#training-on-ascend)
-      - [Training on GPU](#training-on-gpu)
-      - [Transfer Training](#transfer-training)
-    - [Evaluation Process](#evaluation-process)
-      - [Evaluation on Ascend](#evaluation-on-ascend)
-      - [Evaluation on GPU](#evaluation-on-gpu)
-  - [Inference Process](#inference-process)
-    - [Export MindIR](#export-mindir)
-    - [Infer on Ascend310](#infer-on-ascend310)
-    - [result](#result)
-  - [Model Description](#model-description)
-    - [Performance](#performance)
-      - [Evaluation Performance](#evaluation-performance)
-      - [Inference Performance](#inference-performance)
-  - [Description of Random Situation](#description-of-random-situation)
-  - [ModelZoo Homepage](#modelzoo-homepage)
+    - [SSD Description](#ssd-description)
+    - [Model Architecture](#model-architecture)
+    - [Dataset](#dataset)
+    - [Environment Requirements](#environment-requirements)
+    - [Quick Start](#quick-start)
+        - [Prepare the model](#prepare-the-model)
+        - [Run the scripts](#run-the-scripts)
+    - [Script Description](#script-description)
+        - [Script and Sample Code](#script-and-sample-code)
+        - [Script Parameters](#script-parameters)
+        - [Training Process](#training-process)
+            - [Training on Ascend](#training-on-ascend)
+        - [Evaluation Process](#evaluation-process)
+            - [Evaluation on Ascend](#evaluation-on-ascend)
+            - [Performance](#performance)
+        - [Export Process](#Export-process)
+            - [Export](#Export)
+        - [Inference Process](#Inference-process)
+            - [Inference](#Inference)
+    - [Description of Random Situation](#description-of-random-situation)
+    - [ModelZoo Homepage](#modelzoo-homepage)
 
 ## [SSD Description](#contents)
 
@@ -54,11 +48,11 @@ Note that you can run the scripts based on the dataset mentioned in original pap
 Dataset used: [COCO2017](<http://images.cocodataset.org/>)
 
 - Dataset size：19G
-  - Train：18G，118000 images
-  - Val：1G，5000 images
-  - Annotations：241M，instances，captions，person_keypoints etc
+    - Train：18G，118000 images  
+    - Val：1G，5000 images
+    - Annotations：241M，instances，captions，person_keypoints etc
 - Data format：image and json files
-  - Note：Data will be processed in dataset.py
+    - Note：Data will be processed in dataset.py
 
 ## [Environment Requirements](#contents)
 
@@ -173,7 +167,6 @@ bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DEVICE_ID]
     ├─ README.md                      ## English descriptions about SSD
     ├─ README_CN.md                   ## Chinese descriptions about SSD
     └─ train.py                       ## train script
-   
 ```
 
 ### [Script Parameters](#contents)
@@ -349,6 +342,7 @@ mAP: 0.33880018942412393
 ## [Model Description](#contents)
 
 ### [Performance](#contents)
+
 #### Inference Performance
 
 | Parameters          | Ascend                      |

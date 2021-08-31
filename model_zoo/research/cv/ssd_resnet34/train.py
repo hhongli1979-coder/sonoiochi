@@ -19,7 +19,7 @@ import argparse
 import ast
 import os
 import mindspore.nn as nn
-from mindspore import context, Tensor, DatasetHelper
+from mindspore import context, Tensor
 from mindspore.communication.management import init, get_rank
 from mindspore.train.callback import CheckpointConfig, ModelCheckpoint, LossMonitor, TimeMonitor
 from mindspore.train import Model

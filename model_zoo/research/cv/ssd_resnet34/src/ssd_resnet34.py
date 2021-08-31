@@ -6,10 +6,9 @@ from mindspore import context, Tensor
 from mindspore.context import ParallelMode
 from mindspore.parallel._auto_parallel_context import auto_parallel_context
 from mindspore.communication.management import get_group_size
-from mindspore.ops import operations as P
-from mindspore.ops import functional as F
-from mindspore.ops import composite as C
-from src.config import config
+import mindspore.ops.operations as P
+import mindspore.ops.functional as F
+import mindspore.ops.composite as C
 
 
 class SSD_ResNet34(nn.Cell):
@@ -21,7 +20,7 @@ class SSD_ResNet34(nn.Cell):
         label_num: number of classes (including background 0)
     """
 
-    def __init__(self, config=config):
+    def __init__(self, config):
         super(SSD_ResNet34, self).__init__()
         self.strides = [1, 1, 2, 2, 2, 1]
         self.module = resnet34()
@@ -31,6 +30,9 @@ class SSD_ResNet34(nn.Cell):
         # init_net_param()
 
     def _build_additional_features(self, input_size, input_channels):
+        """
+        Build additional features
+        """
         idx = 0
         if input_size == 38:
             idx = 0
@@ -90,6 +92,9 @@ class SSD_ResNet34(nn.Cell):
         self.additional_blocks = nn.CellList(self.additional_blocks)
 
     def construct(self, x):
+        """
+        Construct SSD_ResNet34
+        """
         layers = self.module(x)
         # print(layers)
         # last result from network goes into additional blocks
@@ -249,5 +254,3 @@ class TrainingWrapper(nn.Cell):
             grads = self.hyper_map(F.partial(grad_scale, F.scalar_to_array(self.sens)), grads)
             grads = C.clip_by_global_norm(grads)
         return F.depend(loss, self.optimizer(grads))
-
-

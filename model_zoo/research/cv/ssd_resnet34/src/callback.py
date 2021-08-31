@@ -1,6 +1,6 @@
 """Train and evaluation"""
 import os
-from mindspore import Tensor
+from mindspore import Tensor, save_checkpoint
 from mindspore.train.callback import Callback
 from src.dataset import create_ssd_dataset
 import numpy as np
@@ -8,8 +8,6 @@ from src.eval_utils import metrics
 from src.box_utils import default_boxes
 from src.config import config
 from src.ssd import SsdInferWithDecoder
-from mindspore import save_checkpoint
-
 
 class EvalCallBack(Callback):
     """EvalCallBack"""
@@ -44,7 +42,7 @@ class EvalCallBack(Callback):
             if mAP > self.best_top_mAP:
                 self.best_top_mAP = mAP
                 self.best_top_epoch = cur_epoch
-                save_checkpoint(self.net._network, self.train_url + "best_card%d.ckpt" % device_id)
+                save_checkpoint(self.net._network, self.train_url + "best_card%d.ckpt" % int(os.getenv("DEVICE_ID")))
             print(f"mAP: {mAP}" + f"   best_top_mAP: {self.best_top_mAP}" + f"   best_top_epochs:{self.best_top_epoch}")
             net.set_train(True)
 
