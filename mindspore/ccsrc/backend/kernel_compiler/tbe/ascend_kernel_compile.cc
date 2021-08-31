@@ -28,6 +28,7 @@
 #include "mindspore/ccsrc/backend/kernel_compiler/tbe/tbe_json/single_tbe_json_creator.h"
 #include "mindspore/ccsrc/backend/kernel_compiler/tbe/tbe_json/fusion_tbe_json_creator.h"
 #include "backend/kernel_compiler/tbe/tbe_utils.h"
+#include "backend/kernel_compiler/common_utils.h"
 #include "backend/kernel_compiler/tbe/tbe_convert_utils.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "common/util/error_manager/error_manager.h"
@@ -307,7 +308,6 @@ std::string AscendKernelCompileManager::FormatSelectResultProcess(const nlohmann
 void AscendKernelCompileManager::QueryResultProcess(const nlohmann::json &json, TargetJobStatus *task_info,
                                                     int adjust_log_level = EXCEPTION) {
   auto job_type = GetJsonValue<std::string>(json, kJobType);
-  auto json_name = GetJsonValue<std::string>(json, kFusionOpName);
   MS_LOG(DEBUG) << "Job: " << job_type << " post processing";
   if (GetJsonValue<std::string>(json, kStatus) == kSuccess) {
     nlohmann::json query_result;
@@ -319,6 +319,7 @@ void AscendKernelCompileManager::QueryResultProcess(const nlohmann::json &json, 
     task_info->target_job_id = target_job_id;
     // target job result
     auto target_job = query_result.at(kJobType);
+    auto json_name = GetJsonValue<std::string>(query_result, kFusionOpName);
     if (target_status == kSuccess) {
       MS_LOG(DEBUG) << "Target job: " << target_job << " running success, job id: " << target_job_id << ", "
                     << json_name;
@@ -359,6 +360,8 @@ void AscendKernelCompileManager::ParseTargetJobStatus(const std::string &type, c
       MS_LOG(DEBUG) << "Job " << GetJsonValue<std::string>(query_obj, kJobType) << " running success.";
       std::string build_result = GetJsonValue<std::string>(query_obj, kResult);
       if (type == kPreCompile) {
+        auto json_name = GetJsonValue<std::string>(query_obj, kFusionOpName);
+        SavePreBuildResult(json_name, build_result);
         build_manager_->PreTaskFinishProcess(task_info.target_job_id, build_result);
       } else {
         build_manager_->TaskFinishProcess(task_info.target_job_id, build_result);
@@ -521,6 +524,29 @@ void AscendKernelCompileManager::GetAllAscendNodes(const std::shared_ptr<session
   }
 }
 
+void AscendKernelCompileManager::SavePreBuildResult(const std::string &json_name, const std::string &build_result) {
+  pre_build_result_[json_name] = build_result;
+}
+
+void AscendKernelCompileManager::SaveSameOpPreBuildResult() {
+  MS_LOG(INFO) << "Save pre build result for same op";
+  for (const auto &json_name : pre_build_same_ops_) {
+    auto build_result = pre_build_result_[json_name];
+    auto node = name_to_node_[json_name];
+    if (node != nullptr && !build_result.empty()) {
+      nlohmann::json result;
+      if (!ParseJson(build_result, &result)) {
+        MS_LOG(EXCEPTION) << "Parse prebuild result error, json_name: " << json_name;
+      }
+      auto fusion_name = GetJsonValue<std::string>(result, "op_pattern");
+      auto fusion_type = kernel::GetFusionTypeByName(fusion_name);
+      auto output_data_desc = GetJsonValue<nlohmann::json>(result, "op_params");
+      AnfAlgo::SetFusionType(node, fusion_type);
+      AnfAlgo::SetOutputDataDesc(node, {output_data_desc});
+    }
+  }
+}
+
 void AscendKernelCompileManager::AscendPreBuild(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_LOG(INFO) << "Single op pre build start.";
@@ -546,6 +572,13 @@ void AscendKernelCompileManager::AscendPreBuild(const std::shared_ptr<session::K
     if (!JsonAssemble(kPreCompile, kernel_json, &build_json)) {
       MS_LOG(EXCEPTION) << "Assemble json failed. job type: " << kPreCompile;
     }
+    // same op no need do pre build again
+    if (pre_build_same_ops_.find(json_name) != pre_build_same_ops_.end()) {
+      MS_LOG(DEBUG) << "Same op no need do pre build again, op: " << json_name;
+      continue;
+    }
+    (void)pre_build_same_ops_.insert(json_name);
+    name_to_node_[json_name] = node;
     auto build_result = build_manager_->ProcessTbeJob(build_json);
     auto json_obj = TurnStrToJson(build_result);
     PrintSingleBuildResult(json_obj);
@@ -556,12 +589,14 @@ void AscendKernelCompileManager::AscendPreBuild(const std::shared_ptr<session::K
       job_list_.insert(pair);
     } else if (json_obj.at(kStatus) == kSuccess) {
       std::string build_res = GetJsonValue<std::string>(json_obj, kResult);
+      SavePreBuildResult(json_name, build_res);
       build_manager_->PreTaskFinishProcess(task_id, build_res);
     } else {
       MS_LOG(WARNING) << "Kernel prebuild failed, op: " << op_name << ", json_name: " << json_name;
     }
   }
   QueryFinishJob(kPreCompile);
+  SaveSameOpPreBuildResult();
   (void)gettimeofday(&end_time, nullptr);
   const uint64_t kUSecondInSecond = 1000000;
   uint64_t cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec);
@@ -786,6 +821,9 @@ void AscendKernelCompileManager::TbeFinalize() {
   job_list_.clear();
   single_processed_kernels_.clear();
   fusion_processed_kernels_.clear();
+  pre_build_same_ops_.clear();
+  name_to_node_.clear();
+  pre_build_result_.clear();
   MS_LOG(INFO) << "TbeFinalize end";
 }
 

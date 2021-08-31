@@ -77,6 +77,8 @@ class AscendKernelCompileManager {
   std::string FormatSelectResultProcess(const nlohmann::json &json);
   void QueryResultProcess(const nlohmann::json &json, TargetJobStatus *task_info, int adjust_log_level);
   nlohmann::json TurnStrToJson(const std::string &str);
+  void SavePreBuildResult(const std::string &json_name, const std::string &build_result);
+  void SaveSameOpPreBuildResult();
 
   static bool tbe_init_flag_;
   static bool is_tune_flag_;
@@ -86,6 +88,9 @@ class AscendKernelCompileManager {
   std::shared_ptr<ParallelBuildManager> build_manager_ = nullptr;
   std::map<int, nlohmann::json> job_list_;
   std::map<int, std::string> fusion_op_names_;
+  std::set<std::string> pre_build_same_ops_;
+  std::map<std::string, AnfNodePtr> name_to_node_;
+  std::map<std::string, std::string> pre_build_result_;
 };
 }  // namespace ascend
 }  // namespace kernel
