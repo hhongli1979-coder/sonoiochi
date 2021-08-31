@@ -1,13 +1,16 @@
 """Train and evaluation"""
 import os
+import numpy as np
+
 from mindspore import Tensor, save_checkpoint
 from mindspore.train.callback import Callback
+
 from src.dataset import create_ssd_dataset
-import numpy as np
 from src.eval_utils import metrics
 from src.box_utils import default_boxes
 from src.config import config
 from src.ssd import SsdInferWithDecoder
+
 
 class EvalCallBack(Callback):
     """EvalCallBack"""

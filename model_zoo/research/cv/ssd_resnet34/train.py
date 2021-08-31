@@ -91,6 +91,9 @@ def ssd_model_build(args_opt):
 
 
 def main():
+    """
+    Execute training process!
+    """
     args_opt = get_args()
     rank = 0
     device_num = 1
@@ -114,7 +117,7 @@ def main():
         mox.file.copy_parallel(args_opt.data_url, config.coco_root)
         # check whether there is a mindrecord file.
         file_list = os.listdir(config.mindrecord_dir)
-        if len(file_list) != 0:
+        if file_list:
             print("Mindrecord files exist.")
             mindrecord_exist = True
             mindrecord_files = [config.mindrecord_dir + "/ssd.mindrecord{}".format(i) for i in range(8)]
@@ -228,6 +231,7 @@ def main():
     if args_opt.run_online:
         import moxing as mox
         mox.file.copy_parallel(local_train_url, args_opt.train_url)
+    return
 
 
 if __name__ == '__main__':

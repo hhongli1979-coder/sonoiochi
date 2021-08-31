@@ -1,3 +1,6 @@
+"""
+ssd_resnet34
+"""
 from src.resnet34 import resnet34
 import mindspore.common.dtype as mstype
 import mindspore as ms
