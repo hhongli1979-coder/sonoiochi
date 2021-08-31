@@ -329,7 +329,7 @@ bash run_eval.sh /data/COCO2017/ weight/0-320_146560.ckpt
  Average Recall     (AR) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.108
  Average Recall     (AR) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.298
  Average Recall     (AR) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.427
- 
+
 ```
 
 ## 导出mindir模型
