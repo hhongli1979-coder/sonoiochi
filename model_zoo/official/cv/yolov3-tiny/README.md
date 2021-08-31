@@ -84,13 +84,14 @@ head:
 # 数据集
 
 使用的数据集：[COCO 2017](https://cocodataset.org/#download)
+
 - 数据集大小：19G，123287张图片，80个物体类别
     - 训练集：18G，118287张图像  
     - 验证集：777M，5000张图像
     - 标注：241M，训练/验证标注
 - 数据集的文件目录结构如下所示
 
-    ```ext
+```ext
         ├── dataset
             ├── coco2017
                 ├── annotations
@@ -104,7 +105,7 @@ head:
                     ├─picture1.jpg
                     ├─ ...
                     └─picturen.jpg
-    ```
+```
 
 - 如果，用户使用的是用户自己的数据集，则需要将数据集格式转化为coco数据格式，并且，json文件中的数据要和图片数据对应好。
   接入用户数据后，因为图片数据尺寸和数量不一样，lr、anchor_scale和training_shape可能需要适当调整。
@@ -234,6 +235,7 @@ train.py中主要参数如下：
 ```constet
 
 ```python
+
 python train.py \
     --data_dir=/data/COCO2017 \
     --pretrained_backbone=weight/mytiny.ckpt \
@@ -245,6 +247,7 @@ python train.py \
     --ignore_threshold=0.5 \
     --training_shape=416 \
     --lr_scheduler=cosine_annealing > log.txt 2>&1 &
+    
 ```
 
 上述python命令将在后台运行，您可以通过`log.txt`文件查看结果。
@@ -252,13 +255,17 @@ python train.py \
 对于Ascend设备，使用shell脚本训练示例(单卡)
 
 ```shell script
+
 bash run_standalone_train.sh /data/COCO2017 weight/mytiny.ckpt
+
 ```
 
 对于Ascend设备，使用shell脚本分布式训练示例(8卡)
 
 ```shell script
+
 bash run_distribute_train.sh /data/COCO2017 weight/mytiny.ckpt rank_table_8p.json
+
 ```
 
 - 在 [ModelArts](https://support.huaweicloud.com/modelarts/) 上训练
@@ -266,6 +273,7 @@ bash run_distribute_train.sh /data/COCO2017 weight/mytiny.ckpt rank_table_8p.jso
 在modelarts上进行8卡训练(Ascend)
 
 ```text
+
 (1)上传代码到桶里
 (2)上传预训练模型到桶里，或者使用转换好的mytiny.ckpt
 (3)上传数据集到桶里
@@ -278,6 +286,7 @@ bash run_distribute_train.sh /data/COCO2017 weight/mytiny.ckpt rank_table_8p.jso
 在网页设置参数 pretrained_model= mytiny.ckpt
 (6)设置节点
 (7)创建训练作业
+
 ```
 
 ## 评估过程
@@ -287,13 +296,17 @@ bash run_distribute_train.sh /data/COCO2017 weight/mytiny.ckpt rank_table_8p.jso
 运行以下命令。如果在GPU上运行，请在python命令中添加`--device_target=GPU`。
 
 ```python
+
 python eval.py --data_dir=/data/COCO2017 --pretrained=weight/0-320_146560.ckpt --testing_shape=416 > log.txt 2>&1 &
+
 ```
 
 或者
 
 ```shell script
+
 bash run_eval.sh /data/COCO2017/ weight/0-320_146560.ckpt
+
 ```
 
 上述python命令将在后台运行，您可以通过log.txt文件查看结果。测试数据集的mAP如下：
