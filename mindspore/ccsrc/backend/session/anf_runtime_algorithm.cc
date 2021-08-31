@@ -63,7 +63,7 @@ bool IsRealKernelCNode(const CNodePtr &cnode) {
     prim::kPrimMakeTuple,    prim::kPrimStateSetItem,  prim::kPrimTupleGetItem,  prim::kPrimReturn,
     prim::kPrimPartial,      prim::kPrimDepend,        prim::kPrimUpdateState,   prim::kPrimLoad};
   if (cnode->inputs().empty()) {
-    MS_LOG(EXCEPTION) << "Illegal null input of cnode(%s)" << cnode->DebugString();
+    MS_LOG(EXCEPTION) << "The input of cnode [" << cnode->DebugString() << "] is empty";
   }
   const auto &input = cnode->inputs().at(0);
   bool is_virtual_node = IsOneOfPrimitive(input, virtual_prims);
@@ -174,7 +174,7 @@ void AnfRuntimeAlgorithm::KeepOrder(const KernelGraphPtr &kg, const AnfNodePtr &
 AnfNodePtr AnfRuntimeAlgorithm::GetTupleGetItemRealInput(const CNodePtr &tuple_get_item) {
   MS_EXCEPTION_IF_NULL(tuple_get_item);
   if (tuple_get_item->size() != kTupleGetItemInputSize) {
-    MS_LOG(EXCEPTION) << "The node tuple_get_item must have 2 inputs!";
+    MS_LOG(EXCEPTION) << "The node tuple_get_item must have 3 inputs, but got: " << tuple_get_item->size();
   }
   return tuple_get_item->input(kRealInputNodeIndexInTupleGetItem);
 }
@@ -182,7 +182,7 @@ AnfNodePtr AnfRuntimeAlgorithm::GetTupleGetItemRealInput(const CNodePtr &tuple_g
 size_t AnfRuntimeAlgorithm::GetTupleGetItemOutIndex(const CNodePtr &tuple_get_item) {
   MS_EXCEPTION_IF_NULL(tuple_get_item);
   if (tuple_get_item->size() != kTupleGetItemInputSize) {
-    MS_LOG(EXCEPTION) << "The node tuple_get_item must have 2 inputs!";
+    MS_LOG(EXCEPTION) << "The node tuple_get_item must have 3 inputs, but got: " << tuple_get_item->size();
   }
   auto output_index_value_node = tuple_get_item->input(kInputNodeOutputIndexInTupleGetItem);
   MS_EXCEPTION_IF_NULL(output_index_value_node);
@@ -211,7 +211,7 @@ KernelWithIndex AnfRuntimeAlgorithm::VisitKernel(const AnfNodePtr &anf_node, siz
       return VisitKernel(node, 0);
     } else if (IsPrimitive(input0, prim::kPrimTupleGetItem)) {
       if (cnode->inputs().size() != kTupleGetItemInputSize) {
-        MS_LOG(EXCEPTION) << "The node tuple_get_item must have 2 inputs!";
+        MS_LOG(EXCEPTION) << "The node must have 3 inputs, but got: " << cnode->inputs().size();
       }
       auto input2 = cnode->input(kInputNodeOutputIndexInTupleGetItem);
       MS_EXCEPTION_IF_NULL(input2);
@@ -996,7 +996,7 @@ const DeviceAddress *AnfRuntimeAlgorithm::GetOutputAddr(const AnfNodePtr &node, 
     if (cnode->size() == kNopNodeInputSize) {
       return AnfRuntimeAlgorithm::GetPrevNodeOutputAddr(cnode, 0);
     } else {
-      MS_LOG(EXCEPTION) << node->DebugString() << "Invalid nop node"
+      MS_LOG(EXCEPTION) << "The size of node is not equal to 2 " << node->DebugString()
                         << " trace: " << trace::DumpSourceLines(node);
     }
   }
@@ -1020,7 +1020,7 @@ DeviceAddressPtr AnfRuntimeAlgorithm::GetMutableOutputAddr(const AnfNodePtr &nod
     if (cnode->inputs().size() == kNopNodeInputSize) {
       return AnfRuntimeAlgorithm::GetPrevNodeMutableOutputAddr(cnode, 0);
     } else {
-      MS_LOG(EXCEPTION) << node->DebugString() << "Invalid nop node."
+      MS_LOG(EXCEPTION) << "The input size of node is not equal to 2 " << node->DebugString()
                         << " trace: " << trace::DumpSourceLines(node);
     }
   }
@@ -1079,7 +1079,7 @@ void AnfRuntimeAlgorithm::SetOutputAddr(const DeviceAddressPtr &addr, size_t out
   auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
   MS_EXCEPTION_IF_NULL(kernel_info);
   if (!kernel_info->SetOutputAddr(addr, output_idx)) {
-    MS_LOG(EXCEPTION) << "Node " << node->DebugString() << "set adr" << output_idx << " fail."
+    MS_LOG(EXCEPTION) << "Node [" << node->DebugString() << "] set address" << output_idx << " failed."
                       << " trace: " << trace::DumpSourceLines(node);
   }
 }
@@ -1090,7 +1090,7 @@ void AnfRuntimeAlgorithm::SetWorkspaceAddr(const DeviceAddressPtr &addr, size_t 
   auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
   MS_EXCEPTION_IF_NULL(kernel_info);
   if (!kernel_info->SetWorkspaceAddr(addr, output_idx)) {
-    MS_LOG(EXCEPTION) << "Node " << node->DebugString() << "set adr" << output_idx << " fail。"
+    MS_LOG(EXCEPTION) << "Node [" << node->DebugString() << "] set address" << output_idx << " failed."
                       << " trace: " << trace::DumpSourceLines(node);
   }
 }
@@ -1102,8 +1102,8 @@ DeviceAddress *AnfRuntimeAlgorithm::GetWorkspaceAddr(const AnfNodePtr &node, siz
   MS_EXCEPTION_IF_NULL(kernel_info);
   auto addr = kernel_info->GetWorkspaceAddr(output_idx);
   if (addr == nullptr) {
-    MS_LOG(EXCEPTION) << "Output_idx " << output_idx << " of node " << node->DebugString()
-                      << "] workspace addr is not exist"
+    MS_LOG(EXCEPTION) << "Output_idx " << output_idx << " of node [" << node->DebugString()
+                      << "] workspace addr is not exist."
                       << " trace: " << trace::DumpSourceLines(node);
   }
   return addr;
@@ -1116,7 +1116,7 @@ DeviceAddressPtr AnfRuntimeAlgorithm::GetMutableWorkspaceAddr(const AnfNodePtr &
   MS_EXCEPTION_IF_NULL(kernel_info);
   auto addr = kernel_info->GetMutableWorkspaceAddr(index);
   if (addr == nullptr) {
-    MS_LOG(EXCEPTION) << "Index " << index << " of node " << node->DebugString() << "] workspace addr is not exist"
+    MS_LOG(EXCEPTION) << "Index " << index << " of node [" << node->DebugString() << "] workspace addr is not exist"
                       << " trace: " << trace::DumpSourceLines(node);
   }
   return addr;
@@ -1129,14 +1129,14 @@ abstract::BaseShapePtr AnfRuntimeAlgorithm::GetOutputDetailShape(const AnfNodePt
     if (output_idx == 0) {
       return base_shape;
     }
-    MS_LOG(EXCEPTION) << "The node " << node->DebugString() << "is a single output node but got index [" << output_idx
-                      << "."
+    MS_LOG(EXCEPTION) << "The node " << node->DebugString() << " is a single output node but got index [" << output_idx
+                      << "]."
                       << " trace: " << trace::DumpSourceLines(node);
   } else if (base_shape->isa<abstract::TupleShape>()) {
     auto tuple_shape = base_shape->cast<abstract::TupleShapePtr>();
     MS_EXCEPTION_IF_NULL(tuple_shape);
     if (output_idx >= tuple_shape->size()) {
-      MS_LOG(EXCEPTION) << "Output index " << output_idx << "is larger than output number " << tuple_shape->size()
+      MS_LOG(EXCEPTION) << "Output index " << output_idx << " is larger than output number " << tuple_shape->size()
                         << " node:" << node->DebugString() << "."
                         << " trace: " << trace::DumpSourceLines(node);
     }
@@ -1825,7 +1825,7 @@ TypeId AnfRuntimeAlgorithm::GetCNodeOutputPrecision(const AnfNodePtr &node) {
 
 TypeId AnfRuntimeAlgorithm::GetPrevNodeOutputPrecision(const AnfNodePtr &node, size_t input_idx) {
   if (!node->isa<CNode>()) {
-    MS_LOG(EXCEPTION) << node->DebugString() << ", input node is not CNode."
+    MS_LOG(EXCEPTION) << "The input node must be CNode, but got :" << node->DebugString()
                       << " trace: " << trace::DumpSourceLines(node);
   }
   auto cnode = node->cast<CNodePtr>();
@@ -1846,7 +1846,7 @@ TypeId AnfRuntimeAlgorithm::GetPrevNodeOutputPrecision(const AnfNodePtr &node, s
 bool AnfRuntimeAlgorithm::IsCondControlKernel(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (node->inputs().empty()) {
-    MS_LOG(EXCEPTION) << "Illegal null input of cnode."
+    MS_LOG(EXCEPTION) << "The inputs of the cnode is empty."
                       << " trace: " << trace::DumpSourceLines(node);
   }
   auto input = node->input(kAnfPrimitiveIndex);
@@ -2036,7 +2036,7 @@ bool IsNodeInputDynamicShape(const CNodePtr &anf_node_ptr) {
 bool AnfRuntimeAlgorithm::IsNodeDynamicShape(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
-    MS_LOG(DEBUG) << "Node is not a cnode";
+    MS_LOG(DEBUG) << "The node should be a CNode, but got :" << node->DebugString();
     return false;
   }
   auto cnode = node->cast<CNodePtr>();
@@ -2124,12 +2124,12 @@ void AnfRuntimeAlgorithm::GetAllFatherRealNode(const AnfNodePtr &anf_node, std::
     }
   } else if (IsPrimitive(input0, prim::kPrimTupleGetItem)) {
     if (cnode->inputs().size() != kTupleGetItemInputSize) {
-      MS_LOG(EXCEPTION) << "The node tuple_get_item must have 2 inputs!";
+      MS_LOG(EXCEPTION) << "The node must have 3 inputs, but got: " << cnode->inputs().size();
     }
     GetAllFatherRealNode(cnode->input(kRealInputNodeIndexInTupleGetItem), result, visited);
   } else if (IsPrimitive(input0, prim::kPrimDepend)) {
     if (cnode->inputs().size() != kDependInputSize) {
-      MS_LOG(EXCEPTION) << "Depend node must have 2 inputs!";
+      MS_LOG(EXCEPTION) << "Depend node must have 3 inputs, but got: " << cnode->inputs().size();
     }
     GetAllFatherRealNode(cnode->input(kRealInputIndexInDepend), result, visited);
     GetAllFatherRealNode(cnode->input(kDependAttachNodeIndex), result, visited);
@@ -2353,7 +2353,7 @@ void AnfRuntimeAlgorithm::CacheAddrForAtomicClean(const AnfNodePtr &node, kernel
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   if (cnode->inputs().size() != 2) {
-    MS_LOG(EXCEPTION) << "Atomic Addr clean Node Input nodes not equal 2.";
+    MS_LOG(EXCEPTION) << "The inputs size of Atomic Addr clean Node is:" << cnode->inputs().size() << " not equal 2.";
   }
   MS_EXCEPTION_IF_NULL(cnode->inputs()[1]);
   auto pre_node = (cnode->inputs()[1])->cast<CNodePtr>();
