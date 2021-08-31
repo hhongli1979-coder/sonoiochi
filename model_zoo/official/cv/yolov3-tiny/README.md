@@ -254,14 +254,14 @@ python train.py \
 
 对于Ascend设备，使用shell脚本训练示例(单卡)
 
-```shell script
+```shell
 #单卡训练
 bash run_standalone_train.sh /data/COCO2017 weight/mytiny.ckpt
 ```
 
 对于Ascend设备，使用shell脚本分布式训练示例(8卡)
 
-```shell script
+```shell
 #8卡训练
 bash run_distribute_train.sh /data/COCO2017 weight/mytiny.ckpt rank_table_8p.json
 ```
@@ -294,17 +294,15 @@ bash run_distribute_train.sh /data/COCO2017 weight/mytiny.ckpt rank_table_8p.jso
 运行以下命令。如果在GPU上运行，请在python命令中添加`--device_target=GPU`。
 
 ```python
-#Ascend 评估
+
 python eval.py --data_dir=/data/COCO2017 --pretrained=weight/0-320_146560.ckpt --testing_shape=416 > log.txt 2>&1 &
 
 ```
 
 或者
 
-```shell script
-#Ascend 评估
+```shell
 bash run_eval.sh /data/COCO2017/ weight/0-320_146560.ckpt
-
 ```
 
 上述python命令将在后台运行，您可以通过log.txt文件查看结果。测试数据集的mAP如下：
