@@ -55,7 +55,7 @@ device_num = config.device_num
 create_dataset = DS_DICT[config.ds_type]
 
 parser = argparse.ArgumentParser(description='Image classification')
-parser.add_argument("--filter_weight", type=ast.literal_eval, default=True,
+parser.add_argument("--filter_weight", type=str, default=True,
                     help="Filter head weight parameters, default is False.")
 parser.add_argument('--data_url',
                     metavar='DIR',
@@ -81,6 +81,7 @@ parser.add_argument('--num_classes',
                     default="1000",
                     type=str,
                     help="classes")
+
 args_opt = parser.parse_args()
 
 set_seed(1)
