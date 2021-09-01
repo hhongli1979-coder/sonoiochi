@@ -110,7 +110,7 @@ def main():
     else:
         context.set_context(mode=context.GRAPH_MODE, device_target=args_opt.run_platform)
 
-    if args_opt.run_online:
+    """if args_opt.run_online:
         import moxing as mox
         config.coco_root = "/cache/data_ori_url"
         config.mindrecord_dir = "/cache/mindrecord_url"
@@ -127,7 +127,7 @@ def main():
                     print(file)
         else:
             mox.file.copy_parallel(args_opt.data_url, config.coco_root)
-        local_train_url = "/cache/train_out"
+        local_train_url = "/cache/train_out"""
 
     if args_opt.distribute:
         init()
@@ -168,12 +168,12 @@ def main():
 
     if args_opt.pre_trained:
         local_pre_train = ""
-        if args_opt.run_online:
+        """if args_opt.run_online:
             import moxing as mox
             local_pre_train = "/cache/pre_checkpoint_path/.ckpt"
             mox.file.copy_parallel(args_opt.pre_trained, local_pre_train)
-        else:
-            local_pre_train = args_opt.pre_trained
+        else:"""
+        local_pre_train = args_opt.pre_trained
 
         param_dict = load_checkpoint(local_pre_train)
         if args_opt.filter_weight:
@@ -205,12 +205,12 @@ def main():
     # train_and_eval
     if args_opt.eval_callback:
         local_eval_data = ""
-        if args_opt.run_online:
+        """if args_opt.run_online:
             local_eval_data = "/cache/data_eval"
             import moxing as mox
             mox.file.copy_parallel(args_opt.mindrecord_url, local_eval_data)
-        else:
-            local_eval_data = args_opt.mindrecord_url
+        else:"""
+        local_eval_data = args_opt.mindrecord_url
 
         eval_cb = eval_callback(local_eval_data, ssd, json_path, local_train_url, eval_per_epoch=10)
         callback.append(eval_cb)
@@ -222,9 +222,9 @@ def main():
     print("Start train SSD, the first epoch will be slower because of the graph compilation.")
     model.train(args_opt.epoch_size, dataset, callbacks=callback, dataset_sink_mode=dataset_sink_mode)
 
-    if args_opt.run_online:
+    """if args_opt.run_online:
         import moxing as mox
-        mox.file.copy_parallel(local_train_url, args_opt.train_url)
+        mox.file.copy_parallel(local_train_url, args_opt.train_url)"""
 
 
 if __name__ == '__main__':
