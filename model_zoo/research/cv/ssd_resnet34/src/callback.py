@@ -45,7 +45,6 @@ class EvalCallBack(Callback):
             if mAP > self.best_top_mAP:
                 self.best_top_mAP = mAP
                 self.best_top_epoch = cur_epoch
-                save_checkpoint(self.net._network, self.train_url + "best_card%d.ckpt" % int(os.getenv("DEVICE_ID")))
             print(f"mAP: {mAP}" + f"   best_top_mAP: {self.best_top_mAP}" + f"   best_top_epochs:{self.best_top_epoch}")
             net.set_train(True)
 
