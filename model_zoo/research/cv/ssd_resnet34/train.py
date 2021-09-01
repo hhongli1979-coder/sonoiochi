@@ -135,13 +135,7 @@ def main():
         context.reset_auto_parallel_context()
         context.set_auto_parallel_context(parallel_mode=ParallelMode.DATA_PARALLEL, gradients_mean=True,
                                           device_num=device_num)
-
-        if config.model == "ssd_resnet50_fpn":
-            context.set_auto_parallel_context(all_reduce_fusion_config=[90, 183, 279])
-        if config.model == "ssd_vgg16":
-            context.set_auto_parallel_context(all_reduce_fusion_config=[20, 41, 62])
-        else:
-            context.set_auto_parallel_context(all_reduce_fusion_config=[29, 58, 89])
+        context.set_auto_parallel_context(all_reduce_fusion_config=[29, 58, 89])
         rank = get_rank()
 
     if not mindrecord_exist:
@@ -159,10 +153,10 @@ def main():
     use_multiprocessing = (args_opt.run_platform != "CPU")
     dataset = create_ssd_dataset(mindrecord_files, repeat_num=1, batch_size=args_opt.batch_size,
                                  device_num=device_num, rank=rank, use_multiprocessing=use_multiprocessing)
-
     dataset_size = dataset.get_dataset_size()
     print(f"Create dataset done! dataset size is {dataset_size}")
     ssd = ssd_model_build(args_opt)
+
     if ("use_float16" in config and config.use_float16) or args_opt.run_platform == "GPU":
         ssd.to_float(dtype.float16)
     net = SSDWithLossCell(ssd, config)
@@ -220,8 +214,8 @@ def main():
 
         eval_cb = eval_callback(local_eval_data, ssd, json_path, local_train_url, eval_per_epoch=10)
         callback.append(eval_cb)
-
     dataset_sink_mode = False
+
     if args_opt.mode == "sink" and args_opt.run_platform != "CPU":
         print("In sink mode, one epoch return a loss.")
         dataset_sink_mode = True
@@ -231,7 +225,6 @@ def main():
     if args_opt.run_online:
         import moxing as mox
         mox.file.copy_parallel(local_train_url, args_opt.train_url)
-    return
 
 
 if __name__ == '__main__':
