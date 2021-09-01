@@ -53,7 +53,7 @@ class InceptionV4 {
 
  private:
   APP_ERROR SaveResult(const std::string &imgPath,
-      std::vector<std::vector<MxBase::ClassInfo>> &batchClsInfos);
+      std::vector<std::vector<MxBase::ClassInfo>> *batchClsInfos);
 
  private:
   std::shared_ptr<MxBase::DvppWrapper> dvppWrapper_;
