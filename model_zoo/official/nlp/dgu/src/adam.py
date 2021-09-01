@@ -139,9 +139,7 @@ def _run_opt_with_sparse(opt, sparse_opt, push, pull, use_locking, use_nesterov,
 
             m_recover = F.assign(m, m_temp / _scaler_ten)
 
-            F.control_depend(m_temp, assign_m_nesterov)
-            F.control_depend(assign_m_nesterov, div_value)
-            F.control_depend(param_update, m_recover)
+
         else:
             param_update = next_m / (op_sqrt(next_v) + eps)
 
@@ -149,8 +147,7 @@ def _run_opt_with_sparse(opt, sparse_opt, push, pull, use_locking, use_nesterov,
 
         next_param = param - lr_t * param_update
 
-        F.control_depend(assign_m, next_m)
-        F.control_depend(assign_v, next_v)
+
 
         success = F.depend(success, F.assign(param, next_param))
         success = F.depend(success, F.assign(m, next_m))
