@@ -16,7 +16,7 @@
 
 #include <vector>
 #include <iostream>
-
+#include <cmath>
 #include "backend/kernel_compiler/gpu/cuda_impl/broadcast_impl.cuh"
 #include "runtime/device/gpu/cuda_common.h"
 
@@ -400,7 +400,7 @@ struct TruncateDivFunc<half2> {
 template <typename T>
 struct TruncateModFunc {
   __device__ __forceinline__ T operator()(const T &lhs, const T &rhs) {
-    T res = static_cast<T>(lhs - static_cast<int>(lhs / rhs) * rhs);
+    T res = static_cast<T>(std::fmod(lhs, rhs));
     return res;
   }
 };
@@ -410,7 +410,7 @@ struct TruncateModFunc<half> {
   __device__ __forceinline__ half operator()(const half &lhs, const half &rhs) {
     float l = __half2float(lhs);
     float r = __half2float(rhs);
-    float res = l - static_cast<int>(l / r) * r;
+    float res = std::fmod(l, r);
     return __float2half_rn(res);
   }
 };
@@ -421,8 +421,8 @@ struct TruncateModFunc<half2> {
     float2 l = __half22float2(lhs);
     float2 r = __half22float2(rhs);
     float2 res;
-    res.x = l.x - static_cast<int>(l.x / r.x) * r.x;
-    res.y = l.y - static_cast<int>(l.y / r.y) * r.y;
+    res.x = static_cast<half2>std::fmod(static_cast<float>l.x, static_cast<float>r.x);
+    res.y = static_cast<half2>std::fmod(static_cast<float>l.y, static_cast<float>r.y);
     return __float22half2_rn(res);
   }
 };
