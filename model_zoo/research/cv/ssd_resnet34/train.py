@@ -164,8 +164,6 @@ def main():
     callback = [TimeMonitor(data_size=dataset_size), LossMonitor(), ckpoint_cb]
     model = Model(net)
 
-    if args_opt.dataset == "coco":
-        json_path = os.path.join(config.coco_root, config.instances_set.format(config.val_data_type))
     dataset_sink_mode = False
     if args_opt.mode == "sink" and args_opt.run_platform != "CPU":
         print("In sink mode, one epoch return a loss.")
