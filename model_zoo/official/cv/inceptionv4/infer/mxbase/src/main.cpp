@@ -77,10 +77,8 @@ int main(int argc, char* argv[]) {
             return ret;
         }
     }
-    auto endTime = std::chrono::high_resolution_clock::now();
     inferInceptionv4->DeInit();
-    double costMilliSecs = std::chrono::duration<double, std::milli>(endTime - startTime).count();
     double fps = 1000.0 * imgFilePaths.size() / inferInceptionv4->GetInferCostMilliSec();
-    LogInfo << "[Process Delay] cost: " << costMilliSecs << " ms\tfps: " << fps << " imgs/sec";
+    LogInfo << " ms\tfps: " << fps << " imgs/sec";
     return APP_ERR_OK;
 }

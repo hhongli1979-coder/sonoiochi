@@ -99,7 +99,7 @@ APP_ERROR InceptionV4::ResizeImage(const cv::Mat &srcImageMat, cv::Mat &dstImage
 APP_ERROR InceptionV4::CVMatToTensorBase(const cv::Mat &imageMat,
     MxBase::TensorBase &tensorBase) {
     const uint32_t dataSize =  imageMat.cols *  imageMat.rows * YUV444_RGB_WIDTH_NU;
-    LogInfo << "image size after crop" << imageMat.cols << " " << imageMat.rows;
+    LogInfo << "image size after resize" << imageMat.cols << " " << imageMat.rows;
     MemoryData memoryDataDst(dataSize, MemoryData::MEMORY_DEVICE, deviceId_);
     MemoryData memoryDataSrc(imageMat.data, dataSize, MemoryData::MEMORY_HOST_MALLOC);
 

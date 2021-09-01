@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -36,7 +36,6 @@ from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore import export
 
 from src.model_utils.config import config
-#from src.model_utils.moxing_adapter import moxing_wrapper
 from src.model_utils.device_adapter import get_device_id, get_device_num
 from src.dataset import create_dataset_imagenet, create_dataset_cifar10
 from src.inceptionv4 import Inceptionv4
@@ -148,6 +147,16 @@ def modelarts_pre_process():
     config.dataset_path = os.path.join(config.data_path, config.modelarts_dataset_unzip_name)
 
 
+def filter_checkpoint_parameter_by_list(origin_dict, param_filter):
+    """remove useless parameters according to filter_list"""
+    for key in list(origin_dict.keys()):
+        for name in param_filter:
+            if name in key:
+                print("Delete parameter from checkpoint: ", key)
+                del origin_dict[key]
+                break
+
+
 def frozen_to_air(net, args):
     param_dict = load_checkpoint(args.get("ckpt_file"))
     load_param_into_net(net, param_dict)
@@ -156,7 +165,6 @@ def frozen_to_air(net, args):
     export(net, input_arr, file_name=args.get("file_name"), file_format=args.get("file_format"))
 
 
-#@moxing_wrapper(pre_process=modelarts_pre_process)
 def inception_v4_train():
     """
     Train Inceptionv4 in data parallelism
@@ -220,7 +228,11 @@ def inception_v4_train():
 
     if config.resume:
         ckpt = load_checkpoint(config.resume)
-        load_param_into_net(net, ckpt)
+        param_dict = load_param_into_net(net, ckpt)
+        if args_opt.filter_weight:
+            filter_list = [x.name for x in net.end_point.get_parameters()]
+            filter_checkpoint_parameter_by_list(param_dict, filter_list)
+        load_param_into_net(net, param_dict)
 
     loss_scale_manager = FixedLossScaleManager(config.loss_scale, drop_overflow_update=False)
 
@@ -267,6 +279,8 @@ def inception_v4_train():
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Image classification')
+    parser.add_argument("--filter_weight", type=ast.literal_eval, default=True,
+                        help="Filter head weight parameters, default is False.")
     parser.add_argument('--data_url',
                         metavar='DIR',
                         default='/cache/data_url',
@@ -308,7 +322,6 @@ if __name__ == '__main__':
 
     if args_opt.ds_type == "imagenet":
         config.ds_type = "imagenet"
-        #config.dataset_path = os.path.join(config.dataset_path, 'train')
         modelarts_pre_process()
 
     inception_v4_train()
