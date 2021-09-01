@@ -110,6 +110,7 @@ class FlopsParser:
 
     def _load_aicore_data(self):
         """Load the original binary aicore data."""
+        
         aicore_file_path = os.path.join(
             self._input_dir,
             "data",
