@@ -94,7 +94,7 @@ To train the model, run the shell script `scripts/train_standalone.sh` with the 
 sh scripts/run_standalone_train.sh [device_id]
 
 # distributed training
-sh scripts/run_distribute_train.sh [device_num]
+sh scripts/run_distribute_train.sh /path/rank_table
 ```
 
 To validate the model, change the settings in `src/opts.py` to the path of the model you want to validate. For example:
@@ -149,10 +149,10 @@ The structure of the files in this repository is shown below.
  │ ├─util.py                      // routine operation
  │ ├─infer_net.py                 // infer net
  │ └─backbone_dla_conv.py         // dla34_conv net
- ├─fairmot_eval.py                // eval fairmot
- ├─fairmot_run.py                 // run fairmot
- ├─fairmot_train.py               // train fairmot
- ├─fairmot_export.py              // export fairmot
+ ├─eval.py                        // eval fairmot
+ ├─inference_demo.py                   // run fairmot
+ ├─train.py                       // train fairmot
+ ├─export.py                      // export fairmot
  └─README.md                      // descriptions about this repository
 ```
 
@@ -183,7 +183,7 @@ The model checkpoint will be saved into `./ckpt`.
 Run `scripts/run_distribute_train.sh` to train the model distributed. The usage of the script is:
 
 ```shell
-sh run_distribute.sh RANK_SIZE DATA_CFG LOAD_PRE_MODEL
+sh run_distribute.sh RANK_TABLE DATA_CFG LOAD_PRE_MODEL
 ```
 
 For example, you can run the shell command below to launch the distributed training procedure.
