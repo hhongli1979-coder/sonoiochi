@@ -43,7 +43,6 @@ from src.inceptionv4 import Inceptionv4
 
 
 os.environ['PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION'] = 'python'
-set_seed(1)
 
 DS_DICT = {
     "imagenet": create_dataset_imagenet,
@@ -54,6 +53,37 @@ config.device_id = get_device_id()
 config.device_num = get_device_num()
 device_num = config.device_num
 create_dataset = DS_DICT[config.ds_type]
+
+parser = argparse.ArgumentParser(description='Image classification')
+parser.add_argument("--filter_weight", type=ast.literal_eval, default=True,
+                    help="Filter head weight parameters, default is False.")
+parser.add_argument('--data_url',
+                    metavar='DIR',
+                    default='/cache/data_url',
+                    help='path to dataset')
+parser.add_argument('--train_url',
+                    default="/cache/output/",
+                    type=str,
+                    help="setting dir of training output")
+parser.add_argument('--checkpoint_url',
+                    default="/cache/ckpt/",
+                    type=str,
+                    help="path to checkpoint file")
+parser.add_argument('--resume',
+                    default="",
+                    type=str,
+                    help="resume training with existed checkpoint")
+parser.add_argument('--ds_type',
+                    default="imagenet",
+                    type=str,
+                    help="dataset type, imagenet or cifar10")
+parser.add_argument('--num_classes',
+                    default="1000",
+                    type=str,
+                    help="classes")
+args_opt = parser.parse_args()
+
+set_seed(1)
 
 
 def generate_cosine_lr(steps_per_epoch, total_epochs,
@@ -166,7 +196,7 @@ def frozen_to_air(net, args):
     export(net, input_arr, file_name=args.get("file_name"), file_format=args.get("file_format"))
 
 
-def inception_v4_train(args_opt_list):
+def inception_v4_train():
     """
     Train Inceptionv4 in data parallelism
     """
@@ -230,7 +260,7 @@ def inception_v4_train(args_opt_list):
     if config.resume:
         ckpt = load_checkpoint(config.resume)
         param_dict = load_param_into_net(net, ckpt)
-        if args_opt_list.filter_weight:
+        if args_opt.filter_weight:
             filter_list = [x.name for x in net.end_point.get_parameters()]
             filter_checkpoint_parameter_by_list(param_dict, filter_list)
         load_param_into_net(net, param_dict)
@@ -275,39 +305,10 @@ def inception_v4_train(args_opt_list):
                           'file_format': 'AIR'}
     frozen_to_air(net, frozen_to_air_args)
 
-    mox.file.copy_parallel(config.output_path, args_opt_list.train_url)
+    mox.file.copy_parallel(config.output_path, args_opt.train_url)
 
 
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description='Image classification')
-    parser.add_argument("--filter_weight", type=ast.literal_eval, default=True,
-                        help="Filter head weight parameters, default is False.")
-    parser.add_argument('--data_url',
-                        metavar='DIR',
-                        default='/cache/data_url',
-                        help='path to dataset')
-    parser.add_argument('--train_url',
-                        default="/cache/output/",
-                        type=str,
-                        help="setting dir of training output")
-    parser.add_argument('--checkpoint_url',
-                        default="/cache/ckpt/",
-                        type=str,
-                        help="path to checkpoint file")
-    parser.add_argument('--resume',
-                        default="",
-                        type=str,
-                        help="resume training with existed checkpoint")
-    parser.add_argument('--ds_type',
-                        default="imagenet",
-                        type=str,
-                        help="dataset type, imagenet or cifar10")
-    parser.add_argument('--num_classes',
-                        default="1000",
-                        type=str,
-                        help="classes")
-    args_opt = parser.parse_args()
-
     if not os.path.exists(config.data_path):
         os.makedirs(config.data_path, exist_ok=True)
     if not os.path.exists(config.load_path):
