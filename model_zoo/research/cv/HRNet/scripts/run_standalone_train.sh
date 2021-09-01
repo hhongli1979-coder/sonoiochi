@@ -42,7 +42,7 @@ export DEVICE_ID=$1
 export RANK_ID=0
 export RANK_SIZE=1
 
-if [ -d "./train"]
+if [ -d "./train" ]
 then
     rm -rf ./train
     echo "Remove dir ./train."

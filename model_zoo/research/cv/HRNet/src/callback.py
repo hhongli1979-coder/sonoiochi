@@ -61,6 +61,7 @@ class EvalCallback(Callback):
         self.train_url = train_url
 
     def epoch_end(self, run_context):
+        """Executions after each epoch."""
         cb_param = run_context.original_args()
         cur_epoch = cb_param.cur_epoch_num
         device_id = int(os.getenv("DEVICE_ID"))

@@ -1,6 +1,7 @@
 # High-resolution networks (HRNets) for Semantic Segmentation
 
 ## Contents
+
 * [Contents](#contents)
 * [Introduction](#introduction)
 * [Segmentation models](#segmentation-models)
@@ -10,9 +11,10 @@
   * [Data preparation](#data-preparation)
   * [Training and evaluation](#training-and-evaluation)
 * [Reference](#reference)
+
 ## Introduction
 
-This is the MindSpore version code of [high-resolution representations for Semantic Segmentation](https://arxiv.org/abs/1904.04514). 
+This is the MindSpore version code of [high-resolution representations for Semantic Segmentation](https://arxiv.org/abs/1904.04514).
 
 We augment the HRNet with a very simple segmentation head shown in the figure below. We aggregate the output representations at four different resolutions, and then use a 1x1 convolutions to fuse these representations. The output representations is fed into the classifier. We evaluate our methods on dataset Cityscapes.
 
@@ -39,7 +41,7 @@ We set super parameters as shown in section *Training and evaluation*. And the p
 ### Install
 
 1. Install MindSpore=r1.2
-2. git clone 
+2. git clone
 3. Install dependencies: pip install -r requirements.txt
 
 Your project tree should be look like this:
@@ -92,7 +94,7 @@ $SEG_ROOT/data
 
 Support train the model with single card or multi cards, and evaluate the model with one card on local machines and ModelArts. Support evaluating while training. Set the argument `eval_callback` to `True`, and give the argument`eval_interval` an integer, which means the epoch interval to evaluate. It will save the checkpoint, if the result is better than the current best result.
 
-**1. Train or evaluate the model on local machines**
+#### 1. Train or evaluate the model on local machines
 
 1. Training
 
@@ -101,7 +103,9 @@ Support train the model with single card or multi cards, and evaluate the model 
    ```bash
    sh scripts/run_standalone_train.sh [DEVICE_ID] [DATASET_PATH] [TRAIN_OUTPUT_PATH] [CHECKPOINT_PATH] [EVAL_CALLBACK]
    ```
+
    or
+
    ```bash
    sh scripts/run_standalone_train.sh [DEVICE_ID] [DATASET_PATH] [TRAIN_OUTPUT_PATH] [CHECKPOINT_PATH] [BEGIN_EPOCH] [EVAL_CALLBACK]
    ```
@@ -118,15 +122,13 @@ Support train the model with single card or multi cards, and evaluate the model 
    sh scripts/run_distribute_train.sh [RANK_TABLE_FILE] [DATASET_PATH] [TRAIN_OUTPUT_PATH] [CHECKPOINT_PATH] [BEGIN_EPOCH] [EVAL_CALLBACK]
    ```
 
-   
-
 2. Evaluation
 
    ```bash
    sh scripts/run_eval.sh [DEVICE_ID] [DATASET_PATH] [CHECKPOINT_PATH]
    ```
 
-**2. Train or evaluate the model on ModelArts**
+#### 2. Train or evaluate the model on ModelArts
 
 1. Training
 
@@ -144,9 +146,9 @@ Support train the model with single card or multi cards, and evaluate the model 
    | end_epoch      | int  | 1000                                              |
    | eval_callback  | str  | True                                              |
    | eval_interval  | int  | 50                                                |
-   
+
    If you want to train the model with only one card，change the argument `run_distribute` to `False`.
-   
+
 2. Evaluation
 
    To evaluate the model with one card.
@@ -161,5 +163,4 @@ Support train the model with single card or multi cards, and evaluate the model 
 
 ## Reference
 
-[1] Deep High-Resolution Representation Learning for Visual Recognition. Jingdong Wang, Ke Sun, Tianheng Cheng, 
-    Borui Jiang, Chaorui Deng, Yang Zhao, Dong Liu, Yadong Mu, Mingkui Tan, Xinggang Wang, Wenyu Liu, Bin Xiao. Accepted by TPAMI. [download](https://arxiv.org/pdf/1908.07919.pdf)
+[1] Deep High-Resolution Representation Learning for Visual Recognition. Jingdong Wang, Ke Sun, Tianheng Cheng, Borui Jiang, Chaorui Deng, Yang Zhao, Dong Liu, Yadong Mu, Mingkui Tan, Xinggang Wang, Wenyu Liu, Bin Xiao. Accepted by TPAMI. [download](https://arxiv.org/pdf/1908.07919.pdf)

@@ -1,7 +1,7 @@
 """Base dataset generator definition."""
+import random
 import cv2
 import numpy as np
-import random
 
 import mindspore.ops as P
 from mindspore import Tensor

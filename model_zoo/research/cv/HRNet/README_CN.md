@@ -1,6 +1,7 @@
 # High-resolution networks (HRNets) for Semantic Segmentation
 
 ## 目录
+
 * [目录](#目录)
 * [介绍](#介绍)
 * [分割模型](#分割模型)
@@ -40,7 +41,7 @@
 ### 安装
 
 1. 安装 MindSpore=r1.2
-2. git clone 
+2. git clone
 3. 安装依赖包：pip install -r requirements.txt
 
 工程中文件的布局应如下所示：
@@ -104,11 +105,15 @@ $SEG_ROOT/data
    ```bash
    sh scripts/run_standalone_train.sh [DEVICE_ID] [DATASET_PATH] [TRAIN_OUTPUT_PATH] [CHECKPOINT_PATH] [EVAL_CALLBACK]
    ```
+
    或
+
    ```bash
    sh scripts/run_standalone_train.sh [DEVICE_ID] [DATASET_PATH] [TRAIN_OUTPUT_PATH] [CHECKPOINT_PATH] [BEGIN_EPOCH] [EVAL_CALLBACK]
    ```
+
    使用多卡训练：
+
    ```bash
    sh scripts/run_distribute_train.sh [RANK_TABLE_FILE] [DATASET_PATH] [TRAIN_OUTPUT_PATH] [CHECKPOINT_PATH] [EVAL_CALLBACK]
    ```
@@ -125,7 +130,7 @@ $SEG_ROOT/data
    sh scripts/run_eval.sh [DEVICE_ID] [DATASET_PATH] [CHECKPOINT_PATH]
    ```
 
-**2. 在ModelArts训练和验证**
+#### 2. 在ModelArts训练和验证
 
 1. 训练
 
@@ -161,5 +166,4 @@ $SEG_ROOT/data
 
 ## 参考文献
 
-[1] Deep High-Resolution Representation Learning for Visual Recognition. Jingdong Wang, Ke Sun, Tianheng Cheng, 
-    Borui Jiang, Chaorui Deng, Yang Zhao, Dong Liu, Yadong Mu, Mingkui Tan, Xinggang Wang, Wenyu Liu, Bin Xiao. Accepted by TPAMI. [download](https://arxiv.org/pdf/1908.07919.pdf)
+[1] Deep High-Resolution Representation Learning for Visual Recognition. Jingdong Wang, Ke Sun, Tianheng Cheng, Borui Jiang, Chaorui Deng, Yang Zhao, Dong Liu, Yadong Mu, Mingkui Tan, Xinggang Wang, Wenyu Liu, Bin Xiao. Accepted by TPAMI. [download](https://arxiv.org/pdf/1908.07919.pdf)

@@ -5,7 +5,7 @@ import numpy as np
 from mindspore import Tensor, context, load_checkpoint, load_param_into_net, export
 
 from src.seg_hrnet import get_seg_model
-from src.config import config
+from src.config import config_hrnetv2_w48 as config
 
 
 def main():

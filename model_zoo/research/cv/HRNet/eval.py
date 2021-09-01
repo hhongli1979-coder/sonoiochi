@@ -10,7 +10,7 @@ from mindspore.train.serialization import load_param_into_net, load_checkpoint
 
 from src.seg_hrnet import get_seg_model
 from src.cityscapes import Cityscapes
-from src.config import config
+from src.config import config_hrnetv2_w48 as config
 from src.config import organize_configuration
 from src.model_utils.moxing_adapter import moxing_wrapper
 

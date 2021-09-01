@@ -3,7 +3,7 @@ import json
 from easydict import EasyDict as ed
 
 
-config = ed({
+config_hrnetv2_w48 = ed({
     "data_url": None,
     "data_path": None,
     "train_url": None,

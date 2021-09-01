@@ -13,7 +13,8 @@ from mindspore.nn import SGD
 from mindspore.train.loss_scale_manager import FixedLossScaleManager
 from mindspore.train.callback import LossMonitor, TimeMonitor, ModelCheckpoint, CheckpointConfig
 
-from src.config import config, organize_configuration
+from src.config import config_hrnetv2_w48 as config
+from src.config import organize_configuration
 from src.cityscapes import Cityscapes
 from src.seg_hrnet import get_seg_model
 from src.loss import CrossEntropyWithLogitsAndWeights
@@ -138,7 +139,8 @@ def main():
     net.set_train(True)
 
     # Create loss
-    loss = CrossEntropyWithLogitsAndWeights(num_classes=config.dataset.num_classes, ignore_label=255, image_size=config.train.image_size)
+    loss = CrossEntropyWithLogitsAndWeights(num_classes=config.dataset.num_classes, ignore_label=255,
+                                            image_size=config.train.image_size)
     loss_scale_manager = FixedLossScaleManager(config.loss.loss_scale, False)
     # Learning rate adjustment.
     steps_per_epoch = dataset.get_dataset_size()
