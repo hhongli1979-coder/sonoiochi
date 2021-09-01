@@ -1,3 +1,18 @@
+# Copyright 2021 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+
 """YOLOv3_tiny Network """
 import mindspore as ms
 import mindspore.ops as ops
@@ -18,8 +33,7 @@ from model_utils.config import config as default_config
 
 class zeropad(nn.Cell):
     """
-    mindspore没有zeropad算子
-
+    zeropad operator
     """
 
     def __init__(self):
@@ -33,16 +47,6 @@ class zeropad(nn.Cell):
 class YOLOV3_Tiny_Backbone(nn.Cell):
     """
     YoloV3_Tiny backbone
-
-    Args:
-    in_channels: Integer. Input channel.
-    out_channels: Integer. Output channel.
-
-    Example:
-    in_channel=[16,32,64,128,256]
-    out_channel=[32,64,128,256,512]
-    YoloV3_Tiny_Backbone(in_channel,out_channel)
-
     """
 
     def __init__(self, config=default_config):
@@ -99,17 +103,9 @@ class YOLOV3_Tiny_Backbone(nn.Cell):
 
         return c9, c12
 
-
-# anchors:
-#   - [10,14, 23,27, 37,58]  # P4/16
-#   - [81,82, 135,169, 344,319]  # P5/32
-
 class Detection_Block(nn.Cell):
     """
     Detection Network
-
-    Input:
-
 
     Returns:
          Tuple, tuple of output tensor,(f1,f2).
@@ -202,7 +198,6 @@ class YOLOV3_Tiny(nn.Cell):
         self.detection_l = detectionBlock('l', self.config, training)
         self.detection_m = detectionBlock('m', self.config, training)
 
-#momentum=0.03 eps=0.001
         self.conv1 = nn.Conv2dBnAct(512, 1024, kernel_size=3, stride=1, has_bias=False, has_bn=True,
                                     momentum=0.03, alpha=0.1, activation='leakyrelu', eps=0.001)
         self.conv2 = nn.Conv2dBnAct(1024, 256, kernel_size=1, stride=1, has_bias=False, has_bn=True,
@@ -229,7 +224,6 @@ class YOLOV3_Tiny(nn.Cell):
         # c12 is (batch_size, backbone_shape[4], h/32, w/32)
         img_hight = P.Shape()(x)[2]
         img_width = P.Shape()(x)[3]
-        # F.shape是实例化的P.Shape()
         input_shape = F.shape(x)[2:4]
         input_shape = F.cast(self.tenser_to_array(input_shape), ms.float32)
 
@@ -239,7 +233,7 @@ class YOLOV3_Tiny(nn.Cell):
         c15 = self.conv3(c14)
 
         c16 = self.conv4(c14)
-        # mindspore缺少nearest算法的Upsample，使用P.ResizeNearestNeighbor代替
+        # nearest-Upsample
         upsample = P.ResizeNearestNeighbor((img_hight // 16, img_width // 16))(c16)
         c17 = upsample
         c18 = self.concat((c17, c9))

@@ -10,7 +10,6 @@ output_path: "/cache/train"
 load_path: "/cache/checkpoint_path"
 device_target: "Ascend" # ['Ascend', 'GPU']
 
-# ==============================================================================
 # Training options
 
 # dataset related
@@ -101,7 +100,6 @@ out_channels: [32, 64, 128, 256, 512]
 
 # confidence under ignore_threshold means no object when training
 ignore_threshold: 0.5
-#设置0.5可以稍微提高精度-0.164
 
 # h->w
 anchor_scales: [[10, 14],
