@@ -278,8 +278,7 @@ def inception_v4_train():
     ckpoint_cb = ModelCheckpoint(prefix=f"inceptionV4-train-rank{config.rank}",
                                  directory=config.output_path, config=config_ck)
     callbacks = [performance_cb, loss_cb]
-    if device_num > 1 and config.is_save_on_master:
-        if get_device_id() == 0:
+    if device_num > 1 and config.is_save_on_master and get_device_id() == 0:
             callbacks.append(ckpoint_cb)
     else:
         callbacks.append(ckpoint_cb)
