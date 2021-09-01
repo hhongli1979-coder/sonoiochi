@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include <memory>
+#include <iostream>
 #include "common/common_test.h"
 #include "include/api/model.h"
 #include "include/api/context.h"
@@ -54,7 +55,9 @@ TEST_F(TestCxxApiLiteModel, test_build_SUCCES) {
   context->MutableDeviceInfo().push_back(cpu_context);
 
   ASSERT_TRUE(Serialization::Load("./nets/conv_train_model.ms", ModelType::kMindIR, &graph) == kSuccess);
+  std::cout << "1111-------------------------" << std::endl;
   ASSERT_TRUE(model.Build(GraphCell(graph), context, nullptr) == kSuccess);
+  std::cout << "2222-------------------------" << std::endl;
 }
 
 TEST_F(TestCxxApiLiteModel, test_train_mode_FAILURE) {
