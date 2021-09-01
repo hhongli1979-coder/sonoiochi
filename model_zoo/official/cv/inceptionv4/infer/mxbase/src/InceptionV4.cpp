@@ -84,12 +84,12 @@ APP_ERROR InceptionV4::DeInit() {
     return APP_ERR_OK;
 }
 
-APP_ERROR InceptionV4::ReadImage(const std::string &imgPath, cv::Mat *imageMat) {
+APP_ERROR InceptionV4::ReadImage(const std::string &imgPath, cv::Mat &imageMat) {
     imageMat = cv::imread(imgPath, cv::IMREAD_COLOR);
     return APP_ERR_OK;
 }
 
-APP_ERROR InceptionV4::ResizeImage(const cv::Mat &srcImageMat, cv::Mat *dstImageMat) {
+APP_ERROR InceptionV4::ResizeImage(const cv::Mat &srcImageMat, cv::Mat &dstImageMat) {
     static constexpr uint32_t resizeHeight = 299;
     static constexpr uint32_t resizeWidth = 299;
     cv::resize(srcImageMat, dstImageMat, cv::Size(resizeWidth, resizeHeight));
@@ -97,7 +97,7 @@ APP_ERROR InceptionV4::ResizeImage(const cv::Mat &srcImageMat, cv::Mat *dstImage
 }
 
 APP_ERROR InceptionV4::CVMatToTensorBase(const cv::Mat &imageMat,
-    MxBase::TensorBase *tensorBase) {
+    MxBase::TensorBase &tensorBase) {
     const uint32_t dataSize =  imageMat.cols *  imageMat.rows * YUV444_RGB_WIDTH_NU;
     LogInfo << "image size after resize" << imageMat.cols << " " << imageMat.rows;
     MemoryData memoryDataDst(dataSize, MemoryData::MEMORY_DEVICE, deviceId_);
@@ -115,7 +115,7 @@ APP_ERROR InceptionV4::CVMatToTensorBase(const cv::Mat &imageMat,
 }
 
 APP_ERROR InceptionV4::Inference(const std::vector<MxBase::TensorBase> &inputs,
-    std::vector<MxBase::TensorBase> *outputs) {
+    std::vector<MxBase::TensorBase> &outputs) {
     auto dtypes = model_->GetOutputDataType();
     for (size_t i = 0; i < modelDesc_.outputTensors.size(); ++i) {
         std::vector<uint32_t> shape = {};
@@ -145,7 +145,7 @@ APP_ERROR InceptionV4::Inference(const std::vector<MxBase::TensorBase> &inputs,
 }
 
 APP_ERROR InceptionV4::PostProcess(const std::vector<MxBase::TensorBase> &inputs,
-    std::vector<std::vector<MxBase::ClassInfo>> *clsInfos) {
+    std::vector<std::vector<MxBase::ClassInfo>> &clsInfos) {
     APP_ERROR ret = post_->Process(inputs, clsInfos);
     if (ret != APP_ERR_OK) {
         LogError << "Process failed, ret=" << ret << ".";
