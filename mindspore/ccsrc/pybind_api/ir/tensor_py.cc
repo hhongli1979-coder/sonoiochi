@@ -456,6 +456,13 @@ REGISTER_PYBIND_DEFINE(Tensor, ([](const py::module *m) {
                                   return TensorPy::MakeTensor(py::array(input), type_ptr);
                                 }),
                                 py::arg("input"), py::arg("dtype") = nullptr)
+                            .def(py::init([](const py::object &input, const TypePtr &type_ptr) {
+                                  if (!PyComplex_CheckExact(input.ptr())) {
+                                    MS_LOG(EXCEPTION) << "Unsupported tensor type!";
+                                  }
+                                  return TensorPy::MakeTensor(py::array(input), type_ptr);
+                                }),
+                                py::arg("input"), py::arg("dtype") = nullptr)
                            .def_property("init_flag", &Tensor::is_init, &Tensor::set_init_flag)
                            .def_property_readonly("_dtype", &Tensor::Dtype, R"mydelimiter(
                              Get the tensor's data type.
