@@ -2,7 +2,7 @@
 import os
 import numpy as np
 
-from mindspore import Tensor, save_checkpoint
+from mindspore import Tensor
 from mindspore.train.callback import Callback
 
 from src.dataset import create_ssd_dataset

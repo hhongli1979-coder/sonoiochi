@@ -31,6 +31,7 @@ from src.config import config
 from src.dataset import create_ssd_dataset, create_mindrecord
 from src.lr_schedule import get_lr
 from src.init_params import init_net_param, filter_checkpoint_parameter_by_list
+from src.callback import eval_callback
 
 
 set_seed(1)
@@ -217,7 +218,6 @@ def main():
         else:
             local_eval_data = args_opt.mindrecord_url
 
-        from src.callback import eval_callback
         eval_cb = eval_callback(local_eval_data, ssd, json_path, local_train_url, eval_per_epoch=10)
         callback.append(eval_cb)
 
