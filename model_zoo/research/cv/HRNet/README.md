@@ -5,7 +5,6 @@
 * [Contents](#contents)
 * [Introduction](#introduction)
 * [Segmentation models](#segmentation-models)
-  * [Model](#model)
 * [Quick start](#quick-start)
   * [Install](#install)
   * [Data preparation](#data-preparation)
