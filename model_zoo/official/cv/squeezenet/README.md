@@ -198,7 +198,7 @@ Parameters for both training and evaluation can be set in *.yaml
 
   ```py
   "class_num": 10,                  # dataset class num
-  "global_batch_size": 32,          # the total batch_size for training and evaluation
+  "global_batch_size": 32,          # the total batch_size for training
   "loss_scale": 1024,               # loss scale
   "momentum": 0.9,                  # momentum
   "weight_decay": 1e-4,             # weight decay
@@ -219,7 +219,7 @@ Parameters for both training and evaluation can be set in *.yaml
 
   ```py
   "class_num": 1000,                # dataset class num
-  "global_batch_size": 256,         # the total batch_size for training and evaluation
+  "global_batch_size": 256,         # the total batch_size for training
   "loss_scale": 1024,               # loss scale
   "momentum": 0.9,                  # momentum
   "weight_decay": 7e-5,             # weight decay
@@ -242,7 +242,7 @@ Parameters for both training and evaluation can be set in *.yaml
 
   ```py
   "class_num": 10,                  # dataset class num
-  "global_batch_size": 32,          # the total batch_size for training and evaluation
+  "global_batch_size": 32,          # the total batch_size for training
   "loss_scale": 1024,               # loss scale
   "momentum": 0.9,                  # momentum
   "weight_decay": 1e-4,             # weight decay
@@ -263,7 +263,7 @@ Parameters for both training and evaluation can be set in *.yaml
 
   ```py
   "class_num": 1000,                # dataset class num
-  "global_batch_size": 256,         # The total batch_size for training and evaluation
+  "global_batch_size": 256,         # The total batch_size for training
   "loss_scale": 1024,               # loss scale
   "momentum": 0.9,                  # momentum
   "weight_decay": 7e-5,             # weight decay
@@ -407,7 +407,7 @@ result: {'top_1_accuracy': 0.6094950384122919, 'top_5_accuracy': 0.8263244238156
 Export MindIR on local
 
 ```shell
-python export.py --checkpoint_file_path [CKPT_PATH] --batch_size [BATCH_SIZE] --net_name [NET] --dataset [DATASET] --file_format [EXPORT_FORMAT] --config_path [CONFIG_PATH]
+python export.py --checkpoint_file_path [CKPT_PATH] --global_batch_size [BATCH_SIZE] --net_name [NET] --dataset [DATASET] --file_format [EXPORT_FORMAT] --device_target [DEVICE_TARGET]--config_path [CONFIG_PATH]
 ```
 
 The checkpoint_file_path parameter is required,
