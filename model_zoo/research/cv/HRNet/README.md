@@ -6,9 +6,6 @@
 * [Introduction](#introduction)
 * [Segmentation models](#segmentation-models)
 * [Quick start](#quick-start)
-  * [Install](#install)
-  * [Data preparation](#data-preparation)
-  * [Training and evaluation](#training-and-evaluation)
 * [Reference](#reference)
 
 ## Introduction
