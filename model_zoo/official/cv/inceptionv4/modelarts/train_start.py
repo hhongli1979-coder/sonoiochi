@@ -17,7 +17,6 @@ import time
 import math
 import os
 import argparse
-import ast
 import glob
 import moxing as mox
 import numpy as np
