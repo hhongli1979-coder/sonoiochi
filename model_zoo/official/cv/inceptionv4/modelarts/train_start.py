@@ -17,6 +17,7 @@ import time
 import math
 import os
 import argparse
+import ast
 import glob
 import moxing as mox
 import numpy as np
@@ -165,7 +166,7 @@ def frozen_to_air(net, args):
     export(net, input_arr, file_name=args.get("file_name"), file_format=args.get("file_format"))
 
 
-def inception_v4_train(args_opt):
+def inception_v4_train(args_opt_list):
     """
     Train Inceptionv4 in data parallelism
     """
@@ -229,7 +230,7 @@ def inception_v4_train(args_opt):
     if config.resume:
         ckpt = load_checkpoint(config.resume)
         param_dict = load_param_into_net(net, ckpt)
-        if args_opt.filter_weight:
+        if args_opt_list.filter_weight:
             filter_list = [x.name for x in net.end_point.get_parameters()]
             filter_checkpoint_parameter_by_list(param_dict, filter_list)
         load_param_into_net(net, param_dict)
