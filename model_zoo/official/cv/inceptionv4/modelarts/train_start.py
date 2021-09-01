@@ -326,5 +326,5 @@ if __name__ == '__main__':
         config.ds_type = "imagenet"
         modelarts_pre_process()
 
-    inception_v4_train(args_opt)
+    inception_v4_train()
     print('Inceptionv4 training success!')
