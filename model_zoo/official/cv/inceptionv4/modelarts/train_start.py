@@ -275,7 +275,7 @@ def inception_v4_train(args_opt_list):
                           'file_format': 'AIR'}
     frozen_to_air(net, frozen_to_air_args)
 
-    mox.file.copy_parallel(config.output_path, args_opt.train_url)
+    mox.file.copy_parallel(config.output_path, args_opt_list.train_url)
 
 
 if __name__ == '__main__':
