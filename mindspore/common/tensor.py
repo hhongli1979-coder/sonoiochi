@@ -412,6 +412,7 @@ class Tensor(Tensor_):
             [[1. 4. 3.]
             [4. 5. 6.]]
         """
+        PynativeExecutor_.get_instance().execute_all_task()
         output = tensor_operator_registry.get('itemset')(self, *args)
         return output
 
