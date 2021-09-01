@@ -31,7 +31,6 @@ from src.config import config
 from src.dataset import create_ssd_dataset, create_mindrecord
 from src.lr_schedule import get_lr
 from src.init_params import init_net_param, filter_checkpoint_parameter_by_list
-from src.callback import eval_callback
 
 
 set_seed(1)
@@ -45,8 +44,6 @@ def get_args():
     parser.add_argument("--data_url", type=str)
     parser.add_argument("--train_url", type=str)
     parser.add_argument("--mindrecord_url", type=str)
-    parser.add_argument("--run_online", type=ast.literal_eval, default=False)
-    parser.add_argument("--eval_callback", type=ast.literal_eval, default=False)
     parser.add_argument("--run_platform", type=str, default="Ascend", choices=("Ascend", "GPU", "CPU"),
                         help="run platform, support Ascend, GPU and CPU.")
     parser.add_argument("--only_create_dataset", type=ast.literal_eval, default=False,
@@ -98,36 +95,14 @@ def main():
     args_opt = get_args()
     rank = 0
     device_num = 1
-
     config.coco_root = args_opt.data_url
     config.mindrecord_dir = args_opt.mindrecord_url
     local_train_url = args_opt.train_url
-    mindrecord_exist = False  # Whether mindrecord files exist.
-    mindrecord_files = []
 
     if args_opt.run_platform == "CPU":
         context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
     else:
         context.set_context(mode=context.GRAPH_MODE, device_target=args_opt.run_platform)
-
-    if args_opt.run_online:
-        import moxing as mox
-        config.coco_root = "/cache/data_ori_url"
-        config.mindrecord_dir = "/cache/mindrecord_url"
-        mox.file.copy_parallel(args_opt.mindrecord_url, config.mindrecord_dir)
-        mox.file.copy_parallel(args_opt.data_url, config.coco_root)
-        # check whether there is a mindrecord file.
-        file_list = os.listdir(config.mindrecord_dir)
-        if file_list:
-            print("Mindrecord files exist.")
-            mindrecord_exist = True
-            mindrecord_files = [config.mindrecord_dir + "/ssd.mindrecord{}".format(i) for i in range(8)]
-            for file in mindrecord_files:
-                if file.split("/")[-1] in file_list:
-                    print(file)
-        else:
-            mox.file.copy_parallel(args_opt.data_url, config.coco_root)
-        local_train_url = "/cache/train_out"
 
     if args_opt.distribute:
         init()
@@ -138,9 +113,7 @@ def main():
         context.set_auto_parallel_context(all_reduce_fusion_config=[29, 58, 89])
         rank = get_rank()
 
-    if not mindrecord_exist:
-        mindrecord_file = create_mindrecord(args_opt.dataset, "ssd.mindrecord", True)
-        mindrecord_files = [mindrecord_file.strip('0') + '{}'.format(i) for i in range(8)]
+    mindrecord_file = create_mindrecord(args_opt.dataset, "ssd.mindrecord", True)
 
     if args_opt.only_create_dataset:
         return
@@ -151,7 +124,7 @@ def main():
 
     # When create MindDataset, using the fitst mindrecord file, such as ssd.mindrecord0.
     use_multiprocessing = (args_opt.run_platform != "CPU")
-    dataset = create_ssd_dataset(mindrecord_files, repeat_num=1, batch_size=args_opt.batch_size,
+    dataset = create_ssd_dataset(mindrecord_file, repeat_num=1, batch_size=args_opt.batch_size,
                                  device_num=device_num, rank=rank, use_multiprocessing=use_multiprocessing)
     dataset_size = dataset.get_dataset_size()
     print(f"Create dataset done! dataset size is {dataset_size}")
@@ -167,18 +140,10 @@ def main():
     ckpoint_cb = ModelCheckpoint(prefix="ssd", directory=local_train_url + "/card{}".format(rank), config=ckpt_config)
 
     if args_opt.pre_trained:
-        local_pre_train = ""
-        if args_opt.run_online:
-            import moxing as mox
-            local_pre_train = "/cache/pre_checkpoint_path/.ckpt"
-            mox.file.copy_parallel(args_opt.pre_trained, local_pre_train)
-        else:
-            local_pre_train = args_opt.pre_trained
-
+        local_pre_train = args_opt.pre_trained
         param_dict = load_checkpoint(local_pre_train)
         if args_opt.filter_weight:
             filter_checkpoint_parameter_by_list(param_dict, config.checkpoint_filter_list)
-
         load_param_into_net(net, param_dict, True)
 
     lr = Tensor(get_lr(global_step=args_opt.pre_trained_epoch_size * dataset_size,
@@ -201,31 +166,12 @@ def main():
 
     if args_opt.dataset == "coco":
         json_path = os.path.join(config.coco_root, config.instances_set.format(config.val_data_type))
-
-    # train_and_eval
-    if args_opt.eval_callback:
-        local_eval_data = ""
-        if args_opt.run_online:
-            local_eval_data = "/cache/data_eval"
-            import moxing as mox
-            mox.file.copy_parallel(args_opt.mindrecord_url, local_eval_data)
-        else:
-            local_eval_data = args_opt.mindrecord_url
-
-        eval_cb = eval_callback(local_eval_data, ssd, json_path, local_train_url, eval_per_epoch=10)
-        callback.append(eval_cb)
     dataset_sink_mode = False
-
     if args_opt.mode == "sink" and args_opt.run_platform != "CPU":
         print("In sink mode, one epoch return a loss.")
         dataset_sink_mode = True
     print("Start train SSD, the first epoch will be slower because of the graph compilation.")
     model.train(args_opt.epoch_size, dataset, callbacks=callback, dataset_sink_mode=dataset_sink_mode)
-
-    if args_opt.run_online:
-        import moxing as mox
-        mox.file.copy_parallel(local_train_url, args_opt.train_url)
-
 
 if __name__ == '__main__':
     main()
