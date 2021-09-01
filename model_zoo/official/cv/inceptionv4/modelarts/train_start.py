@@ -196,10 +196,24 @@ def frozen_to_air(net, args):
     export(net, input_arr, file_name=args.get("file_name"), file_format=args.get("file_format"))
 
 
-def inception_v4_train():
-    """
-    Train Inceptionv4 in data parallelism
-    """
+if __name__ == '__main__':
+    if not os.path.exists(config.data_path):
+        os.makedirs(config.data_path, exist_ok=True)
+    if not os.path.exists(config.load_path):
+        os.makedirs(config.load_path, exist_ok=True)
+    if not os.path.exists(config.output_path):
+        os.makedirs(config.output_path, exist_ok=True)
+    mox.file.copy_parallel(args_opt.data_url, config.data_path)
+    mox.file.copy_parallel(args_opt.checkpoint_url, config.load_path)
+
+    config.resume = args_opt.resume
+    config.ds_type = args_opt.ds_type
+    config.class_num = args_opt.num_classes
+
+    if args_opt.ds_type == "imagenet":
+        config.ds_type = "imagenet"
+        modelarts_pre_process()
+
     print('epoch_size: {} batch_size: {} class_num {}'.format(config.epoch_size, config.batch_size, config.num_classes))
 
     context.set_context(mode=context.GRAPH_MODE, device_target=config.platform)
@@ -305,25 +319,4 @@ def inception_v4_train():
     frozen_to_air(net, frozen_to_air_args)
 
     mox.file.copy_parallel(config.output_path, args_opt.train_url)
-
-
-if __name__ == '__main__':
-    if not os.path.exists(config.data_path):
-        os.makedirs(config.data_path, exist_ok=True)
-    if not os.path.exists(config.load_path):
-        os.makedirs(config.load_path, exist_ok=True)
-    if not os.path.exists(config.output_path):
-        os.makedirs(config.output_path, exist_ok=True)
-    mox.file.copy_parallel(args_opt.data_url, config.data_path)
-    mox.file.copy_parallel(args_opt.checkpoint_url, config.load_path)
-
-    config.resume = args_opt.resume
-    config.ds_type = args_opt.ds_type
-    config.class_num = args_opt.num_classes
-
-    if args_opt.ds_type == "imagenet":
-        config.ds_type = "imagenet"
-        modelarts_pre_process()
-
-    inception_v4_train()
     print('Inceptionv4 training success!')
