@@ -17,7 +17,7 @@
 echo "=============================================================================================================="
 echo "Please run the script as: "
 echo "sh scripts/run_eval.sh [DEVICE_ID] [DATASET] [DATASET_PATH] [CHECKPOINT_PATH] [MINDRECORD_PATH]"
-echo "for example: sh scripts/run_eval.sh 0 coco /home/neu/ssd-coco /home/neu/ssd_resnet34/ssd-990_458.ckpt /home/neu/coco-mindrecord /"
+echo "for example: sh scripts/run_eval.sh 0 coco /home/neu/ssd-coco /home/neu/ssdresnet34lj/ssd-990_458.ckpt /home/neu/coco-mindrecord /"
 echo "It is better to use absolute path."
 echo "================================================================================================================="
 
