@@ -1,8 +1,9 @@
-import mindspore
-import argparse
+"""HRNet training."""
 import os
 import ast
+import argparse
 import numpy as np
+
 import mindspore.dataset as de
 from mindspore.common import set_seed
 from mindspore.context import ParallelMode
@@ -12,8 +13,7 @@ from mindspore.nn import SGD
 from mindspore.train.loss_scale_manager import FixedLossScaleManager
 from mindspore.train.callback import LossMonitor, TimeMonitor, ModelCheckpoint, CheckpointConfig
 
-from src.config import config as config
-from src.config import organize_configuration
+from src.config import config, organize_configuration
 from src.cityscapes import Cityscapes
 from src.seg_hrnet import get_seg_model
 from src.loss import CrossEntropyWithLogitsAndWeights
@@ -25,30 +25,32 @@ set_seed(1)
 de.config.set_seed(1)
 
 
-def eval_callback(model, config):
-    dataset = Cityscapes(config.data_path,
+def eval_callback(network, cfg):
+    """Create an object for inference while training."""
+    dataset = Cityscapes(cfg.data_path,
                          num_samples=None,
-                         num_classes=config.dataset.num_classes,
+                         num_classes=cfg.dataset.num_classes,
                          multi_scale=False,
                          flip=False,
-                         ignore_label=config.dataset.ignore_label,
-                         base_size=config.eval.base_size,
-                         crop_size=config.eval.image_size,
+                         ignore_label=cfg.dataset.ignore_label,
+                         base_size=cfg.eval.base_size,
+                         crop_size=cfg.eval.image_size,
                          downsample_rate=1,
                          scale_factor=16,
-                         mean=config.dataset.mean,
-                         std=config.dataset.std,
+                         mean=cfg.dataset.mean,
+                         std=cfg.dataset.std,
                          is_train=False)
     data_vl = de.GeneratorDataset(dataset, column_names=["image", "label"],
                                   shuffle=False,
-                                  num_parallel_workers=config.workers)
+                                  num_parallel_workers=cfg.workers)
     data_vl = data_vl.batch(1, drop_remainder=True)
-    eval_cb = EvalCallback(model, data_vl, config.dataset.num_classes,
-                           config.dataset.ignore_label, config.output_path, eval_interval=config.eval_interval)
+    eval_cb = EvalCallback(network, data_vl, cfg.dataset.num_classes,
+                           cfg.dataset.ignore_label, cfg.output_path, eval_interval=cfg.eval_interval)
     return eval_cb
 
 
 def get_exp_lr(base_lr, xs, power=4e-10):
+    """Get learning rates for each step."""
     ys = []
     for x in xs:
         ys.append(base_lr / np.exp(power*x**2))
@@ -56,7 +58,7 @@ def get_exp_lr(base_lr, xs, power=4e-10):
 
 
 def parse_args():
-    # set arguement
+    """Get arguments from command-line."""
     parser = argparse.ArgumentParser(description="Mindspore HRNet Training Configurations.")
     parser.add_argument("--data_url", type=str, default=None, help="Storage path of dataset in OBS.")
     parser.add_argument("--train_url", type=str, default=None, help="Storage path of training results in OBS.")
@@ -84,14 +86,12 @@ def parse_args():
                         help="To use inference while training or not.")
     parser.add_argument("--eval_interval", type=int, default=50,
                         help="Epoch interval of evaluating result during training.")
-    args = parser.parse_args()
-    
-    return args
+    return parser.parse_args()
 
 
 @moxing_wrapper(config)
 def main():
-    # Set parallel context
+    """Training process."""
     context.set_context(mode=context.GRAPH_MODE, device_target=config.device_target)
     if config.run_distribute:
         init()
@@ -138,7 +138,7 @@ def main():
     net.set_train(True)
 
     # Create loss
-    loss = CrossEntropyWithLogitsAndWeights(num_classes=config.dataset.num_classes, ignore_label=255)
+    loss = CrossEntropyWithLogitsAndWeights(num_classes=config.dataset.num_classes, ignore_label=255, image_size=config.train.image_size)
     loss_scale_manager = FixedLossScaleManager(config.loss.loss_scale, False)
     # Learning rate adjustment.
     steps_per_epoch = dataset.get_dataset_size()
@@ -169,7 +169,7 @@ def main():
     cb = [time_cb, loss_cb, ckpt_cb]
     # Self-defined callbacks
     if config.eval_callback:
-        eval_cb = eval_callback(model, config)
+        eval_cb = eval_callback(net, config)
         cb.append(eval_cb)
 
     train_epoch = config.end_epoch - config.begin_epoch

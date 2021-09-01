@@ -1,3 +1,4 @@
+#!/usr/bin/env bash
 if [ $# != 5 ] && [ $# != 6 ]
 then
     echo "Using: sh scripts/run_distribute_train.sh [RANK_TABLE_FILE] [DATASET_PATH] [TRAIN_OUTPUT_PATH] [CHECKPOINT_PATH] [EVAL_CALLBACK]"

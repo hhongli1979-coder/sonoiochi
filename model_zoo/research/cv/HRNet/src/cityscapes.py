@@ -1,15 +1,16 @@
+"""Dataset Cityscapes generator."""
 import cv2
 import numpy as np
 
-import mindspore
 import mindspore.ops as P
 from mindspore import Tensor
 from mindspore.common import dtype
 
-from .basedataset import BaseDataset
+from src.basedataset import BaseDataset
 
 
 class Cityscapes(BaseDataset):
+    """Dataset Cityscapes generator."""
     def __init__(self,
                  root,
                  num_samples=None,
@@ -21,12 +22,12 @@ class Cityscapes(BaseDataset):
                  crop_size=(512, 1024),
                  downsample_rate=1,
                  scale_factor=16,
-                 mean=[0.485, 0.456, 0.406],
-                 std=[0.229, 0.224, 0.225],
+                 mean=None,
+                 std=None,
                  is_train=True):
 
         super(Cityscapes, self).__init__(ignore_label, base_size,
-                                         crop_size, downsample_rate, scale_factor, mean, std, )
+                                         crop_size, downsample_rate, scale_factor, mean, std)
 
         self._index = 0
         self.root = root
@@ -35,10 +36,8 @@ class Cityscapes(BaseDataset):
         else:
             self.list_path = root + "/val.lst"
         self.num_classes = num_classes
-
         self.multi_scale = multi_scale
         self.flip = flip
-        
         list_file = open(self.list_path)
         img_list = [line.strip().split() for line in list_file]
         list_file.close()
@@ -70,27 +69,25 @@ class Cityscapes(BaseDataset):
         return self._number
 
     def __getitem__(self, index):
-        if index >= self._number:
-            raise StopIteration
-
-        else:
+        if index < self._number:
             image_path = self.img_list[index][0]
             label_path = self.img_list[index][1]
             image = cv2.imread(image_path, cv2.IMREAD_COLOR)
-
             label = cv2.imread(label_path, cv2.IMREAD_GRAYSCALE)
             label = self.convert_label(label)
-        
             image, label = self.gen_sample(image, label, self.multi_scale, self.flip)
-            # image CHW, label HW
+        else:
+            raise StopIteration
         return image.copy(), label.copy()
 
     def show(self):
+        """Show the total number of val data."""
         print("Total number of data vectors: ", self._number)
         for line in self.img_list:
             print(line)
 
     def convert_label(self, label, inverse=False):
+        """Convert classification ids in labels."""
         temp = label.copy()
         if inverse:
             for v, k in self.label_mapping.items():
@@ -100,7 +97,8 @@ class Cityscapes(BaseDataset):
                 label[temp == k] = v
         return label
 
-    def multi_scale_inference(self, model, image, scales=[1], flip=False):
+    def multi_scale_inference(self, model, image, scales=None, flip=False):
+        """Inference using multi-scale features from dataset Cityscapes."""
         batch, _, ori_height, ori_width = image.shape
         assert batch == 1, "only supporting batchsize 1."
         image = image.asnumpy()[0].transpose((1, 2, 0)).copy()

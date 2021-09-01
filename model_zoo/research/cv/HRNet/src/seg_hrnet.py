@@ -1,4 +1,4 @@
-import os
+"""HRNet definition."""
 import logging
 
 import numpy as np
@@ -24,12 +24,14 @@ def conv3x3(in_planes, out_planes, stride=1):
 class NoneCell(nn.Cell):
     def __init__(self):
         super(NoneCell, self).__init__()
+        self.name = "NoneCell"
 
     def construct(self, x):
         return x
 
 
 class BasicBlock(nn.Cell):
+    """BasicBlock definition."""
     expansion = 1
 
     def __init__(self, inplanes, planes, stride=1, downsample=None):
@@ -45,6 +47,7 @@ class BasicBlock(nn.Cell):
         self.add = ops.Add()
 
     def construct(self, x):
+        """BasicBlock construction."""
         residual = x
 
         out = self.conv1(x)
@@ -64,6 +67,7 @@ class BasicBlock(nn.Cell):
 
 
 class Bottleneck(nn.Cell):
+    """Bottleneck definition."""
     expansion = 4
 
     def __init__(self, inplanes, planes, stride=1, downsample=None):
@@ -85,6 +89,7 @@ class Bottleneck(nn.Cell):
         self.add = ops.Add()
 
     def construct(self, x):
+        """Bottleneck construction."""
         residual = x
 
         out = self.conv1(x)
@@ -108,6 +113,7 @@ class Bottleneck(nn.Cell):
 
 
 class HighResolutionModule(nn.Cell):
+    """HRModule definition."""
     def __init__(self, num_branches, blocks, num_blocks, num_inchannels,
                  num_channels, fuse_method, multi_scale_output=True):
         super(HighResolutionModule, self).__init__()
@@ -126,10 +132,9 @@ class HighResolutionModule(nn.Cell):
         self.relu = nn.ReLU()
         self.add = ops.Add()
         self.resize_bilinear = nn.ResizeBilinear()
-        # self.resize_nearest = ops.ResizeNearestNeighbor()
 
-    def _check_branches(self, num_branches, blocks, num_blocks,
-                        num_inchannels, num_channels):
+    def _check_branches(self, num_branches, blocks, num_blocks, num_inchannels, num_channels):
+        """Check branches."""
         if num_branches != len(num_blocks):
             error_msg = 'NUM_BRANCHES({}) <> NUM_BLOCKS({})'.format(
                 num_branches, len(num_blocks))
@@ -148,8 +153,8 @@ class HighResolutionModule(nn.Cell):
             logger.error(error_msg)
             raise ValueError(error_msg)
 
-    def _make_one_branch(self, branch_index, block, num_blocks, num_channels,
-                         stride=1):
+    def _make_one_branch(self, branch_index, block, num_blocks, num_channels, stride=1):
+        """Make one branch for parallel layer."""
         downsample = None
         if stride != 1 or \
                 self.num_inchannels[branch_index] != num_channels[branch_index] * block.expansion:
@@ -165,9 +170,11 @@ class HighResolutionModule(nn.Cell):
         layers.append(block(self.num_inchannels[branch_index],
                             num_channels[branch_index], stride, downsample))
         self.num_inchannels[branch_index] = num_channels[branch_index] * block.expansion
-        for i in range(1, num_blocks[branch_index]):
+        i = 1
+        while i < num_blocks[branch_index]:
             layers.append(block(self.num_inchannels[branch_index],
                                 num_channels[branch_index]))
+            i += 1
 
         return nn.SequentialCell(layers)
 
@@ -181,6 +188,7 @@ class HighResolutionModule(nn.Cell):
         return nn.CellList(branches)
 
     def _make_fuse_layers(self):
+        """Make fusion layer."""
         if self.num_branches == 1:
             return None
 
@@ -230,6 +238,7 @@ class HighResolutionModule(nn.Cell):
         return self.num_inchannels
 
     def construct(self, x):
+        """HRModule construction."""
         if self.num_branches == 1:
             return [self.branches[0](x[0])]
 
@@ -262,7 +271,7 @@ blocks_dict = {
 
 
 class HighResolutionNet(nn.Cell):
-
+    """HRNet definition."""
     def __init__(self, config, **kwargs):
         extra = config.model.extra
         super(HighResolutionNet, self).__init__()
@@ -335,8 +344,8 @@ class HighResolutionNet(nn.Cell):
                       has_bias=True)
         ])
 
-    def _make_transition_layer(
-            self, num_channels_pre_layer, num_channels_cur_layer):
+    def _make_transition_layer(self, num_channels_pre_layer, num_channels_cur_layer):
+        """Make a transition layer between different stages."""
         num_branches_cur = len(num_channels_cur_layer)
         num_branches_pre = len(num_channels_pre_layer)
 
@@ -376,6 +385,7 @@ class HighResolutionNet(nn.Cell):
         return nn.CellList(transition_layers), flag
 
     def _make_layer(self, block, inplanes, planes, blocks, stride=1):
+        """Make the first stage."""
         downsample = None
         if stride != 1 or inplanes != planes * block.expansion:
             downsample = nn.SequentialCell([
@@ -387,13 +397,15 @@ class HighResolutionNet(nn.Cell):
         layers = []
         layers.append(block(inplanes, planes, stride, downsample))
         inplanes = planes * block.expansion
-        for i in range(1, blocks):
+        i = 1
+        while i < blocks:
             layers.append(block(inplanes, planes))
+            i += 1
 
         return nn.SequentialCell(layers)
 
-    def _make_stage(self, layer_config, num_inchannels,
-                    multi_scale_output=True):
+    def _make_stage(self, layer_config, num_inchannels, multi_scale_output=True):
+        """Make a stage."""
         num_modules = layer_config['NUM_MODULES']
         num_branches = layer_config['NUM_BRANCHES']
         num_blocks = layer_config['NUM_BLOCKS']
@@ -423,6 +435,7 @@ class HighResolutionNet(nn.Cell):
         return nn.SequentialCell(modules), num_inchannels
 
     def construct(self, x):
+        """HRNet construction."""
         x = self.conv1(x)
         x = self.bn1(x)
         x = self.relu1(x)
@@ -480,6 +493,7 @@ class HighResolutionNet(nn.Cell):
 
 
 def get_seg_model(cfg, **kwargs):
+    """Create HRNet object, and initialize it by initializer or checkpoint."""
     model = HighResolutionNet(cfg, **kwargs)
     for _, cell in model.cells_and_names():
         if isinstance(cell, nn.Conv2d):

@@ -1,6 +1,6 @@
-import mindspore
-import argparse
+"""HRNet inference."""
 import ast
+import argparse
 import numpy as np
 
 import mindspore.ops as P
@@ -10,13 +10,16 @@ from mindspore.train.serialization import load_param_into_net, load_checkpoint
 
 from src.seg_hrnet import get_seg_model
 from src.cityscapes import Cityscapes
-from src.config import config as config
+from src.config import config
 from src.config import organize_configuration
 from src.model_utils.moxing_adapter import moxing_wrapper
 
 
 def parse_args():
-    parser = argparse.ArgumentParser(description='HRNet Semantic Segmentation Evaluation.')
+    """
+    Get arguments from command-line.
+    """
+    parser = argparse.ArgumentParser(description='HRNet Semantic Segmentation Inference.')
     parser.add_argument("--data_url", type=str, default=None,
                         help="Storage path of dataset.")
     parser.add_argument("--train_url", type=str, default=None,
@@ -33,16 +36,12 @@ def parse_args():
                         help="Storage path of checkpoint file in OBS.")
     parser.add_argument("--checkpoint_path", type=str,
                         help="Storage path of checkpoint file on machine.")
-    args = parser.parse_args()
-
-    return args
+    return parser.parse_args()
 
 
 def get_confusion_matrix(label, pred, shape, num_class, ignore=-1):
     """
-    Calcute the confusion matrix by given label and pred
-    pred: NCHW, Tensor
-    label: NHW, Tensor
+    Calcute the confusion matrix by given label and pred.
     """
     output = pred.asnumpy().transpose(0, 2, 3, 1)   # NCHW -> NHWC
     seg_pred = np.asarray(np.argmax(output, axis=3), dtype=np.uint8)
@@ -64,7 +63,10 @@ def get_confusion_matrix(label, pred, shape, num_class, ignore=-1):
     return confusion_matrix
 
 
-def testval(dataset, helper, model, num_classes=19, ignore_label=255, scales=[1], flip=False):
+def testval(dataset, helper, model, num_classes=19, ignore_label=255, scales=None, flip=False):
+    """
+    Inference function.
+    """
     confusion_matrix = np.zeros((num_classes, num_classes))
     count = 0
     for batch in helper:
@@ -85,16 +87,17 @@ def testval(dataset, helper, model, num_classes=19, ignore_label=255, scales=[1]
     pos = confusion_matrix.sum(1)
     res = confusion_matrix.sum(0)
     tp = np.diag(confusion_matrix)
-    pixel_acc = tp.sum() / pos.sum()
-    mean_acc = (tp / np.maximum(1.0, pos)).mean()
+    # pixel_acc = tp.sum() / pos.sum()
+    # mean_acc = (tp / np.maximum(1.0, pos)).mean()
     IoU_array = (tp / np.maximum(1.0, pos + res - tp))
     mean_IoU = IoU_array.mean()
 
-    return mean_IoU, IoU_array, pixel_acc, mean_acc
+    return mean_IoU, IoU_array
 
 
 @moxing_wrapper(config)
 def main():
+    """Inference process."""
     # Set context
     context.set_context(mode=context.GRAPH_MODE, device_target=config.device_target)
     # Initialize network
@@ -123,10 +126,10 @@ def main():
     helper = DatasetHelper(dataset, dataset_sink_mode=False)
 
     # Calculate results
-    mean_IoU, IoU_array, pixel_acc, mean_acc = testval(ori_dataset, helper, net,
-                                                       num_classes=config.dataset.num_classes,
-                                                       ignore_label=config.dataset.ignore_label,
-                                                       scales=config.eval.scale_list, flip=config.eval.flip)
+    mean_IoU, IoU_array = testval(ori_dataset, helper, net,
+                                  num_classes=config.dataset.num_classes,
+                                  ignore_label=config.dataset.ignore_label,
+                                  scales=config.eval.scale_list, flip=config.eval.flip)
     # Show results
     print("=========== Validation Result ===========")
     print("===> Checkpoint file: ", args.checkpoint_url)

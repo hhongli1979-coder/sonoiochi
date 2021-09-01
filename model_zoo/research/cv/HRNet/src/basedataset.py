@@ -1,24 +1,23 @@
-import os
-
+"""Base dataset generator definition."""
 import cv2
 import numpy as np
 import random
 
-import mindspore
 import mindspore.ops as P
 from mindspore import Tensor
 from mindspore.common import dtype
 
 
 class BaseDataset:
+    """Base dataset generator class."""
     def __init__(self,
                  ignore_label=-1,
                  base_size=2048,
                  crop_size=(512, 1024),
                  downsample_rate=1,
                  scale_factor=16,
-                 mean=[0.485, 0.456, 0.406],
-                 std=[0.229, 0.224, 0.225]):
+                 mean=None,
+                 std=None):
 
         self.base_size = base_size
         self.crop_size = crop_size
@@ -35,6 +34,7 @@ class BaseDataset:
         return len(self.files)
 
     def input_transform(self, image):
+        """Transform data format of images."""
         image = image.astype(np.float32)[:, :, ::-1]    # BGR2RGB
         image = image / 255.0
         image -= self.mean
@@ -42,9 +42,11 @@ class BaseDataset:
         return image
 
     def label_transform(self, label):
+        """Transform data format of labels."""
         return np.array(label).astype('int32')
 
     def pad_image(self, image, h, w, shape, padvalue):
+        """Pad an image."""
         pad_image = image.copy()
         pad_h = max(shape[0] - h, 0)
         pad_w = max(shape[1] - w, 0)
@@ -56,10 +58,7 @@ class BaseDataset:
         return pad_image
 
     def rand_crop(self, image, label):
-        """
-        image: HWC
-        label: HW
-        """
+        """Crop a feature at a random location."""
         h, w, _ = image.shape
         image = self.pad_image(image, h, w, self.crop_size, (0.0, 0.0, 0.0))
         label = self.pad_image(label, h, w, self.crop_size, (self.ignore_label,))
@@ -73,11 +72,7 @@ class BaseDataset:
         return image, label
 
     def multi_scale_aug(self, image, label=None, rand_scale=1, rand_crop=True):
-        """
-        image: HWC
-        label: HW
-        return: image HWC, label HW
-        """
+        """Augment feature into different scales."""
         long_size = np.int(self.base_size * rand_scale + 0.5)
         h, w, _ = image.shape
         if h > w:
@@ -100,6 +95,7 @@ class BaseDataset:
         return image, label
 
     def gen_sample(self, image, label, multi_scale=False, is_flip=False):
+        """Data preprocessing."""
         if multi_scale:
             rand_scale = 0.5 + random.randint(0, self.scale_factor) / 10.0
             image, label = self.multi_scale_aug(image, label, rand_scale=rand_scale)
@@ -123,6 +119,7 @@ class BaseDataset:
         return image, label
 
     def inference(self, model, image, flip=False):
+        """Inference using one feature."""
         shape = image.shape
         pred = model(image)     # image NCHW
         pred = P.ResizeBilinear((shape[-2], shape[-1]))(pred)
@@ -136,7 +133,8 @@ class BaseDataset:
             pred = Tensor(pred.asnumpy() * 0.5)
         return P.Exp()(pred)
 
-    def multi_scale_inference(self, model, image, scales=[0.5, 0.75, 1.0, 1.25, 1.5, 1.75], flip=False):
+    def multi_scale_inference(self, model, image, scales=None, flip=False):
+        """Inference using multi-scale features."""
         batch, _, ori_height, ori_width = image.shape
         assert batch == 1, "only supporting batchsize 1."
         image = image.asnumpy()[0].transpose((1, 2, 0)).copy()

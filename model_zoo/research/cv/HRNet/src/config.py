@@ -1,5 +1,6 @@
-from easydict import EasyDict as ed
+"""Configuration."""
 import json
+from easydict import EasyDict as ed
 
 
 config = ed({
@@ -103,6 +104,7 @@ config = ed({
 
 
 def show_config(cfg):
+    """Show configuration."""
     split_line_up = "==================================================\n"
     split_line_bt = "\n=================================================="
     print(split_line_up,
@@ -110,7 +112,8 @@ def show_config(cfg):
           split_line_bt)
 
 
-def organize_configuration(config, args):
+def organize_configuration(cfg, args):
+    """Add parameters from command-line into configuration."""
     args_dict = vars(args)
     for item in args_dict.items():
-        config[item[0]] = item[1]
+        cfg[item[0]] = item[1]

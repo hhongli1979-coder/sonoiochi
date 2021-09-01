@@ -1,3 +1,4 @@
+#!/usr/bin/env bash
 if [ $# != 3 ]
 then
     echo "Using: sh scripts/run_eval.sh [DEVICE_ID] [DATASET_PATH] [CHECKPOINT_PATH]"

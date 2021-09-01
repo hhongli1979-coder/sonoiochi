@@ -1,3 +1,4 @@
+"""Callback for inference while training."""
 import os
 import mindspore.ops as P
 from mindspore.train.callback import Callback
@@ -5,10 +6,8 @@ from mindspore import save_checkpoint
 import numpy as np
 
 
-def get_confusion_matrix(label, pred, shape, num_classes, ignore_label): # NHW, NCHW, NHW
-    """
-    Calcute the confusion matrix by given label and pred
-    """
+def get_confusion_matrix(label, pred, shape, num_classes, ignore_label):
+    """Calcute the confusion matrix by given label and pred."""
     output = pred.transpose(0, 2, 3, 1)  # NHWC
     seg_pred = np.asarray(np.argmax(output, axis=3), dtype=np.uint8)  # NHW
     seg_gt = np.asarray(label[:, :shape[-2], :shape[-1]], dtype=np.int32)  # NHW
@@ -29,8 +28,8 @@ def get_confusion_matrix(label, pred, shape, num_classes, ignore_label): # NHW, 
     return confusion_matrix
 
 
-def evaluate_model(model, data_helper, num_classes, ignore_label):
-    net = model._network
+def evaluate_model(net, data_helper, num_classes, ignore_label):
+    """Inference function."""
     net.set_train(False)
     confusion_matrix = np.zeros((num_classes, num_classes))
     for item in data_helper:
@@ -49,13 +48,9 @@ def evaluate_model(model, data_helper, num_classes, ignore_label):
 
 
 class EvalCallback(Callback):
-    """
-    Validate while training.
-    Args:
-        eval_data: DatasetHelper
-    """
-    def __init__(self, model, eval_data, num_classes, ignore_label, train_url, eval_interval=1):
-        self.model = model
+    """Callback for inference while training."""
+    def __init__(self, network, eval_data, num_classes, ignore_label, train_url, eval_interval=1):
+        self.network = network
         self.eval_data = eval_data
         self.best_iouarray = None
         self.best_miou = 0
@@ -70,12 +65,12 @@ class EvalCallback(Callback):
         cur_epoch = cb_param.cur_epoch_num
         device_id = int(os.getenv("DEVICE_ID"))
         if cur_epoch % self.eval_interval == 0:
-            iou_array, miou = evaluate_model(self.model, self.eval_data, self.num_classes, self.ignore_label)
+            iou_array, miou = evaluate_model(self.network, self.eval_data, self.num_classes, self.ignore_label)
             if miou > self.best_miou:
                 self.best_miou = miou
                 self.best_iouarray = iou_array
                 self.best_epoch = cur_epoch
-                save_checkpoint(self.model._network, self.train_url + "/best_card%d.ckpt" % device_id)
+                save_checkpoint(self.network, self.train_url + "/best_card%d.ckpt" % device_id)
 
             log_text1 = 'EPOCH: %d, mIoU: %.4f\n' % (cur_epoch, miou)
             log_text2 = 'BEST EPOCH: %s, BEST mIoU: %0.4f\n' % (self.best_epoch, self.best_miou)
@@ -85,4 +80,4 @@ class EvalCallback(Callback):
                   log_text1,
                   log_text2,
                   "==================================================")
-            self.model._network.set_train(True)
+            self.network.set_train(True)
