@@ -188,12 +188,12 @@ def filter_checkpoint_parameter_by_list(origin_dict, param_filter):
                 break
 
 
-def frozen_to_air(net, args):
-    param_dict = load_checkpoint(args.get("ckpt_file"))
-    load_param_into_net(net, param_dict)
+def frozen_to_air(network, args):
+    param_dict_t = load_checkpoint(args.get("ckpt_file"))
+    load_param_into_net(network, param_dict_t)
 
     input_arr = Tensor(np.zeros([args.get("batch_size"), 3, args.get("height"), args.get("width")], np.float32))
-    export(net, input_arr, file_name=args.get("file_name"), file_format=args.get("file_format"))
+    export(network, input_arr, file_name=args.get("file_name"), file_format=args.get("file_format"))
 
 
 if __name__ == '__main__':
@@ -248,7 +248,7 @@ if __name__ == '__main__':
     # loss
     loss = SoftmaxCrossEntropyWithLogits(sparse=True, reduction="mean")
     # learning rate
-    lr = Tensor(generate_cosine_lr(steps_per_epoch=train_step_size, total_epochs=config.epoch_size))
+    lr_t = Tensor(generate_cosine_lr(steps_per_epoch=train_step_size, total_epochs=config.epoch_size))
 
     decayed_params = []
     no_decayed_params = []
@@ -264,11 +264,11 @@ if __name__ == '__main__':
                     {'params': no_decayed_params},
                     {'order_params': net.trainable_params()}]
 
-    opt = RMSProp(group_params, lr, decay=config.decay, epsilon=config.epsilon, weight_decay=config.weight_decay,
+    opt = RMSProp(group_params, lr_t, decay=config.decay, epsilon=config.epsilon, weight_decay=config.weight_decay,
                   momentum=config.momentum, loss_scale=config.loss_scale)
 
     if get_device_id() == 0:
-        print(lr)
+        print(lr_t)
         print(train_step_size)
 
     if config.resume:
