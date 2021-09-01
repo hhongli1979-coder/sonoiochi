@@ -165,7 +165,7 @@ def frozen_to_air(net, args):
     export(net, input_arr, file_name=args.get("file_name"), file_format=args.get("file_format"))
 
 
-def inception_v4_train():
+def inception_v4_train(args_opt):
     """
     Train Inceptionv4 in data parallelism
     """
@@ -324,5 +324,5 @@ if __name__ == '__main__':
         config.ds_type = "imagenet"
         modelarts_pre_process()
 
-    inception_v4_train()
+    inception_v4_train(args_opt)
     print('Inceptionv4 training success!')

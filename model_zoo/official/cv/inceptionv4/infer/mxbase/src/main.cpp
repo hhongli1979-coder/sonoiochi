@@ -68,7 +68,6 @@ int main(int argc, char* argv[]) {
     if (ret != APP_ERR_OK) {
         return ret;
     }
-    auto startTime = std::chrono::high_resolution_clock::now();
     for (auto &imgFile : imgFilePaths) {
         ret = inferInceptionv4->Process(imgFile);
         if (ret != APP_ERR_OK) {
