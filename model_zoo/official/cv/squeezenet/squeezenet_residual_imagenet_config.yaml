@@ -40,6 +40,7 @@ lr_max: 0.01
 pre_trained: ""
 
 #export
+batch_size: 32
 width: 227
 height: 227
 file_name: "squeezenet"
@@ -57,7 +58,8 @@ load_path: "The location of checkpoint for obs"
 device_target: "Target device type, available: [Ascend, GPU, CPU]"
 enable_profiling: "Whether enable profiling while training, default: False"
 num_classes: "Class for dataset"
-global_batch_size: "The total batch_size for training and evaluation"
+global_batch_size: "The total batch_size for training"
+batch_size: "Batch_size for evaluation and export"
 epoch_size: "Total training epochs."
 keep_checkpoint_max: "keep the last keep_checkpoint_max checkpoint"
 checkpoint_path: "The location of the checkpoint file."
