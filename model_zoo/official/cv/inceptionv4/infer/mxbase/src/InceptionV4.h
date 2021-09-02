@@ -26,6 +26,8 @@
 #include "MxBase/Tensor/TensorContext/TensorContext.h"
 #include "ClassPostProcessors/Resnet50PostProcess.h"
 
+using namespace MxBase;
+
 struct InitParam {
     uint32_t deviceId;
     std::string labelPath;
