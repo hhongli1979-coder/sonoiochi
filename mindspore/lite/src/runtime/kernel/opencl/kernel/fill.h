@@ -37,8 +37,6 @@ class FillOpenCLKernel : public OpenCLKernel {
   int Run() override;
 
  private:
-  int RunFill();
-  int RunShape();
   int default_{0};
 };
 
