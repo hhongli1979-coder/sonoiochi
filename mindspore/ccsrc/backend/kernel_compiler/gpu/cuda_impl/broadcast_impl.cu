@@ -421,8 +421,8 @@ struct TruncateModFunc<half2> {
     float2 l = __half22float2(lhs);
     float2 r = __half22float2(rhs);
     float2 res;
-    res.x = static_cast<half2>std::fmod(static_cast<float>l.x, static_cast<float>r.x);
-    res.y = static_cast<half2>std::fmod(static_cast<float>l.y, static_cast<float>r.y);
+    res.x = l.x - (static_cast<int>(l.x / r.x)) * r.x;
+    res.y = l.y - (static_cast<int>(l.y / r.y)) * r.y;
     return __float22half2_rn(res);
   }
 };
