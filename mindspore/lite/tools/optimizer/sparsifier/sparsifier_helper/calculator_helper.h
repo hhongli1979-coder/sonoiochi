@@ -26,6 +26,9 @@ class CalculatorHelper {
   static void CalculateBasic();
   static void CalculateThreshold();
   static void RecorrectWeights();
+  static double Quantile(const Vector<float> &data, const double &q);
+  static double Mean(const Vector<float> &data);
+  static double Stddev(const Vector<float> &data, const double &mean);
  private:
   static MemoryHelper &memory_helper_;
 };

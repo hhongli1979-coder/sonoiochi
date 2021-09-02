@@ -73,6 +73,7 @@ STATUS CalculateThread::run() {
   MS_LOG(ERROR) << "liuxu end CalculateThread";
   return lite::RET_OK;
 }
+
 void CalculateThread::AddCommend(const ThreadMessage& message) {
   if (message.sender_ == kMain) {
     main_message_queue_.push(message);

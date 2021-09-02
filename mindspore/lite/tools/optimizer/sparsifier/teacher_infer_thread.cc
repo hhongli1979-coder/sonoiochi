@@ -26,7 +26,7 @@ STATUS TeacherInferThread::run() {
   while (true) {
     if (!message_queue_.empty()) {
       ThreadMessage message = message_queue_.front();
-      MS_LOG(INFO) << "get message " << message.ToString();
+      MS_LOG(ERROR) << "get message " << message.ToString();
       switch (message.message_type_) {
         case kCallFunc: {
           switch (message.func_type_) {

@@ -21,16 +21,20 @@ namespace opt {
 MemoryHelper::~MemoryHelper() {
   auto iter_stu = student_sparsify_nodes_.begin();
   while (iter_stu != student_sparsify_nodes_.end()) {
-    if (iter_stu->second != nullptr) {
-      delete (iter_stu->second);
-      iter_stu->second = nullptr;
+    if (iter_stu->second.weights != nullptr && iter_stu->second.outputs != nullptr) {
+//      delete (iter_stu->second.weights);
+//      iter_stu->second.weights = nullptr;
+      delete (iter_stu->second.outputs);
+      iter_stu->second.outputs = nullptr;
     }
   }
   auto iter_tea = teacher_sparsify_nodes_.begin();
   while (iter_tea != teacher_sparsify_nodes_.end()) {
-    if (iter_tea->second != nullptr) {
-      delete (iter_tea->second);
-      iter_tea->second = nullptr;
+    if (iter_tea->second.weights != nullptr && iter_tea->second.outputs != nullptr) {
+//      delete (iter_tea->second.weights);
+//      iter_tea->second.weights = nullptr;
+      delete (iter_tea->second.outputs);
+      iter_tea->second.outputs = nullptr;
     }
   }
 }

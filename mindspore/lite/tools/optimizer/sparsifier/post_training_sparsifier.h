@@ -35,7 +35,7 @@ class PostTrainingSparsifier : public Pass {
 
  private:
   bool PreProcess(const FuncGraphPtr &func_graph);
-  STATUS FindSparsifyNodes(const FuncGraphPtr &func_graph);
+  STATUS FindSparsifyNodes(const FuncGraphPtr &func_graph, int id);
   bool CanOpPostSparsified(const CNodePtr &cnode);
   static void RunCalculateThread();
   static void RunTeacherInferThread();

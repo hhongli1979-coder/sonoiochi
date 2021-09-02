@@ -62,10 +62,10 @@ STATUS InferHelper::Infer() {
     memcpy(tensor_data, memory_helper_.inputs_data_[input->tensor_name()], input->Size());
   }
 
-  std::unordered_map<std::string, float *> &sparsify_nodes =
+  std::unordered_map<std::string, sparsify_nodes> &sparsify_nodes =
     (sender_ == kStudent) ? memory_helper_.student_sparsify_nodes_ : memory_helper_.teacher_sparsify_nodes_;
 
-  KernelCallBack afterCallBack = [&](const std::vector<mindspore::tensor::MSTensor *> &afterInputs,
+  auto afterCallBack = [&](const std::vector<mindspore::tensor::MSTensor *> &afterInputs,
                                      const std::vector<mindspore::tensor::MSTensor *> &afterOutputs,
                                      const CallBackParam &callParam) -> bool {
     if (sparsify_nodes.find(callParam.node_name) == sparsify_nodes.end()) {
@@ -73,7 +73,7 @@ STATUS InferHelper::Infer() {
     }
     for (const auto &tensor: afterOutputs) {
       auto tensor_data = static_cast<const float *>(tensor->data());
-      memcpy(sparsify_nodes[callParam.node_name], tensor_data, tensor->Size());
+      memcpy(sparsify_nodes[callParam.node_name].outputs, tensor_data, tensor->Size());
       ThreadMessage message{sender_, kUpdateOutTensor, kNoneFunc, callParam.node_name};
       calculate_thread_.AddCommend(message);
     }

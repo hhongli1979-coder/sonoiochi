@@ -19,6 +19,16 @@
 #include <base/base.h>
 namespace mindspore {
 namespace opt {
+struct sparsify_nodes {
+  AnfNodePtr weights;
+  float *outputs;
+};
+
+struct teacher_stats {
+  double mean;
+  double stddev;
+};
+
 class MemoryHelper {
  public:
   ~MemoryHelper();
@@ -33,8 +43,9 @@ class MemoryHelper {
 
   FuncGraphPtr teacher_graph_ = nullptr;
   FuncGraphPtr student_graph_ = nullptr;
-  std::unordered_map<std::string, float *> student_sparsify_nodes_;
-  std::unordered_map<std::string, float *> teacher_sparsify_nodes_;
+  std::unordered_map<std::string, sparsify_nodes> student_sparsify_nodes_;
+  std::unordered_map<std::string, sparsify_nodes> teacher_sparsify_nodes_;
+  std::unordered_map<std::string, teacher_stats> teacher_node_stats;
   std::unordered_map<std::string, float *> inputs_data_;
   float *one_iter_input_data_ = nullptr;
   float teacher_weight_mean_ = 0.0f;

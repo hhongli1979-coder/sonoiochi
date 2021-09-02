@@ -100,12 +100,12 @@ bool PostTrainingSparsifier::Run(const FuncGraphPtr &func_graph) {
   return true;
 }
 STATUS PostTrainingSparsifier::InferShapeAtBatchSize(const FuncGraphPtr &func_graph, float batch_size) {
-  MS_LOG(INFO) << "infer shape to batch size: " << batch_size;
+  MS_LOG(ERROR) << "infer shape to batch size: " << batch_size;
   // infer shape to batch size
   const std::vector<AnfNodePtr> inputs = func_graph->get_inputs();
-  for (size_t i = 0; i < inputs.size(); i++) {
-    std::string name = inputs[i]->fullname_with_scope();
-    const AbstractBasePtr &abstract = inputs[i]->abstract();
+  for (const auto & input : inputs) {
+    std::string name = input->fullname_with_scope();
+    const AbstractBasePtr &abstract = input->abstract();
     if (!utils::isa<mindspore::abstract::Shape>(abstract->GetShapeTrack())) {
       MS_LOG(ERROR) << "shape in abstract is invalid.";
       continue;
@@ -114,7 +114,7 @@ STATUS PostTrainingSparsifier::InferShapeAtBatchSize(const FuncGraphPtr &func_gr
     ShapeVector new_shape;
     for (auto dim : shape) {
       new_shape.push_back(dim);
-      MS_LOG(INFO) << "input dim: " << dim;
+      MS_LOG(ERROR) << "input dim: " << dim;
     }
     origin_batch_size_ = new_shape[0];
     new_shape[0] = batch_size;
@@ -153,11 +153,13 @@ bool PostTrainingSparsifier::PreProcess(const FuncGraphPtr &func_graph) {
   }
 
 // 2. find nodes need to be sparsified
-  ret = FindSparsifyNodes(func_graph);
+  ret = FindSparsifyNodes(func_graph, 0);
   if (ret != lite::RET_OK) {
     MS_LOG(ERROR) << "FindSparsifyNodes failed.";
     return false;
   }
+
+  ret = FindSparsifyNodes(memory_helper_.teacher_graph_, 1);
 
 // 3. start threads
   teacher_infer_thread_ = new(std::nothrow)std::thread(RunTeacherInferThread);
@@ -181,10 +183,10 @@ bool PostTrainingSparsifier::PreProcess(const FuncGraphPtr &func_graph) {
     MS_LOG(ERROR) << "create student InferHelper failed.";
     return false;
   }
-  MS_LOG(INFO) << "PreProcess done";
+  MS_LOG(ERROR) << "PreProcess done";
   return true;
 }
-STATUS PostTrainingSparsifier::FindSparsifyNodes(const FuncGraphPtr &func_graph) {
+STATUS PostTrainingSparsifier::FindSparsifyNodes(const FuncGraphPtr &func_graph, int id) {
 // TODO kongzhiliu
   auto node_list = TopoSort(func_graph->get_return());
   for (auto &node: node_list) {
@@ -201,20 +203,28 @@ STATUS PostTrainingSparsifier::FindSparsifyNodes(const FuncGraphPtr &func_graph)
       }
       const ShapeVector out_shape = abstract->GetShapeTrack()->cast<abstract::ShapePtr>()->shape();
       int64_t out_size = std::accumulate(out_shape.begin(), out_shape.end(), 1, std::multiplies<int64_t>());
-      memory_helper_.student_sparsify_nodes_[name] = new(std::nothrow)float[out_size];
-      if (memory_helper_.student_sparsify_nodes_[name] == nullptr) {
-        MS_LOG(ERROR) << "malloc student_sparsify_nodes data for " << name << " size " << out_size << " failed.";
-        return lite::RET_ERROR;
-      }
-      memory_helper_.teacher_sparsify_nodes_[name] = new(std::nothrow)float[out_size];
-      if (memory_helper_.teacher_sparsify_nodes_[name] == nullptr) {
-        MS_LOG(ERROR) << "malloc teacher_sparsify_nodes data for " << name << " size " << out_size << " failed.";
-        return lite::RET_ERROR;
+      if (id == 0) {
+        memory_helper_.student_sparsify_nodes_[name].outputs = new (std::nothrow) float[out_size];
+        auto weight_node = cnode->input(2);
+        memory_helper_.student_sparsify_nodes_[name].weights = weight_node;
+        if (memory_helper_.student_sparsify_nodes_[name].outputs == nullptr) {
+          MS_LOG(ERROR) << "malloc student_sparsify_nodes data for " << name << " size " << out_size << " failed.";
+          return lite::RET_ERROR;
+        }
+      } else {
+        memory_helper_.teacher_sparsify_nodes_[name].outputs = new (std::nothrow) float[out_size];
+        auto tea_node = cnode->input(2);
+        memory_helper_.teacher_sparsify_nodes_[name].weights = tea_node;
+        if (memory_helper_.teacher_sparsify_nodes_[name].outputs == nullptr) {
+          MS_LOG(ERROR) << "malloc teacher_sparsify_nodes data for " << name << " size " << out_size << " failed.";
+          return lite::RET_ERROR;
+        }
       }
     }
   }
   return lite::RET_OK;
 }
+
 STATUS PostTrainingSparsifier::MallocInputData(const FuncGraphPtr &func_graph) {
   const std::vector<AnfNodePtr> inputs = func_graph->get_inputs();
   for (size_t i = 0; i < inputs.size(); i++) {
@@ -230,7 +240,7 @@ STATUS PostTrainingSparsifier::MallocInputData(const FuncGraphPtr &func_graph) {
                                    post_sparsify_config_.batch_count_,
                                    std::multiplies<int64_t>());
     memory_helper_.inputs_data_[name] = new(std::nothrow)float[size];
-    MS_LOG(INFO) << "malloc input raw data for " << name << " size " << size;
+    MS_LOG(ERROR) << "malloc input raw data for " << name << " size " << size;
     if (memory_helper_.inputs_data_[name] == nullptr) {
       MS_LOG(ERROR) << "malloc input raw data for " << name << " size " << size << " failed.";
       return lite::RET_ERROR;
@@ -238,6 +248,7 @@ STATUS PostTrainingSparsifier::MallocInputData(const FuncGraphPtr &func_graph) {
   }
   return lite::RET_OK;
 }
+
 bool PostTrainingSparsifier::CanOpPostSparsified(const CNodePtr &cnode) {
   MS_ASSERT(cnode != nullptr);
   bool contain = false;
