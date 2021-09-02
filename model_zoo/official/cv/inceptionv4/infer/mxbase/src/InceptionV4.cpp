@@ -24,7 +24,7 @@
 
 using namespace MxBase;
 namespace {
-    const uint32_t YUV_BYTE_NU = 3;
+	  const uint32_t YUV_BYTE_NU = 3;
     const uint32_t YUV_BYTE_DE = 2;
     const uint32_t VPC_H_ALIGN = 2;
 }
@@ -32,9 +32,9 @@ namespace {
 APP_ERROR InceptionV4::Init(const InitParam &initParam) {
     deviceId_ = initParam.deviceId;
     APP_ERROR ret = MxBase::DeviceManager::GetInstance()->InitDevices();
-    if (ret != APP_ERR_OK) {
-        LogError << "Init devices failed, ret=" << ret << ".";
-        return ret;
+	if (ret != APP_ERR_OK) {
+		LogError << "Init devices failed, ret=" << ret << ".";
+		return ret;
     }
     ret = MxBase::TensorContext::GetInstance()->SetContext(initParam.deviceId);
     if (ret != APP_ERR_OK) {
@@ -94,8 +94,8 @@ APP_ERROR InceptionV4::ResizeImage(const cv::Mat &srcImageMat, cv::Mat *dstImage
 }
 
 APP_ERROR InceptionV4::CVMatToTensorBase(const cv::Mat &imageMat,
-    MxBase::TensorBase *tensorBase) {
-    const uint32_t dataSize = imageMat.cols *  imageMat.rows * YUV444_RGB_WIDTH_NU;
+	MxBase::TensorBase *tensorBase) {
+    const uint32_t dataSize = imageMat.cols *  imageMat.rows * YUV_BYTE_NU;
     LogInfo << "image size after resize" << imageMat.cols << " " << imageMat.rows;
     MemoryData memoryDataDst(dataSize, MemoryData::MEMORY_DEVICE, deviceId_);
     MemoryData memoryDataSrc(imageMat.data, dataSize, MemoryData::MEMORY_HOST_MALLOC);
@@ -110,7 +110,7 @@ APP_ERROR InceptionV4::CVMatToTensorBase(const cv::Mat &imageMat,
 }
 
 APP_ERROR InceptionV4::Inference(const std::vector<MxBase::TensorBase> &inputs,
-    std::vector<MxBase::TensorBase> *outputs) {
+	std::vector<MxBase::TensorBase> *outputs) {
     auto dtypes = model_->GetOutputDataType();
     for (size_t i = 0; i < modelDesc_.outputTensors.size(); ++i) {
         std::vector<uint32_t> shape = {};
@@ -140,7 +140,7 @@ APP_ERROR InceptionV4::Inference(const std::vector<MxBase::TensorBase> &inputs,
 }
 
 APP_ERROR InceptionV4::PostProcess(const std::vector<MxBase::TensorBase> &inputs,
-    std::vector<std::vector<MxBase::ClassInfo>> *clsInfos) {
+	std::vector<std::vector<MxBase::ClassInfo>> *clsInfos) {
     APP_ERROR ret = post_->Process(inputs, *clsInfos);
     if (ret != APP_ERR_OK) {
         LogError << "Process failed, ret=" << ret << ".";
@@ -150,7 +150,7 @@ APP_ERROR InceptionV4::PostProcess(const std::vector<MxBase::TensorBase> &inputs
 }
 
 APP_ERROR InceptionV4::SaveResult(const std::string &imgPath,
-    std::vector<std::vector<MxBase::ClassInfo>> *batchClsInfos) {
+	std::vector<std::vector<MxBase::ClassInfo>> *batchClsInfos) {
     LogInfo << "image path" << imgPath;
     std::string fileName = imgPath.substr(imgPath.find_last_of("/") + 1);
     size_t dot = fileName.find_last_of(".");
@@ -166,7 +166,7 @@ APP_ERROR InceptionV4::SaveResult(const std::string &imgPath,
         std::string resultStr;
         for (auto clsInfo : clsInfos) {
             LogDebug << " className:" << clsInfo.className << " confidence:" << clsInfo.confidence <<
-                " classIndex:" << clsInfo.classId;
+				" classIndex:" << clsInfo.classId;
             resultStr += std::to_string(clsInfo.classId) + " ";
         }
         outfile << resultStr << std::endl;
@@ -182,7 +182,7 @@ APP_ERROR InceptionV4::Process(const std::string &imgPath) {
     if (ret != APP_ERR_OK) {
         LogError << "ReadImage failed, ret=" << ret << ".";
         return ret;
-    }
+	}
     ResizeImage(imageMat, &imageMat);
     std::vector<MxBase::TensorBase> inputs = {};
     std::vector<MxBase::TensorBase> outputs = {};
