@@ -54,11 +54,12 @@ class OpParallelConfig(_Config):
             >>> config=OpParallelConfig(data_parallel=1, model_parallel=1)
     """
 
-    def __init__(self, data_parallel=1, model_parallel=1):
+    def __init__(self, data_parallel=1, model_parallel=1, sparse_attention=True):
         Validator.check_positive_int(data_parallel, "data_parallel")
         Validator.check_positive_int(model_parallel, "model_parallel")
         self.data_parallel = data_parallel
         self.model_parallel = model_parallel
+        self.sparse_attention = sparse_attention
 
     @property
     def data_parallel(self):

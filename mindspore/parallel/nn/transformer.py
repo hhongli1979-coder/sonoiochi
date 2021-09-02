@@ -18,6 +18,7 @@ Note:
 """
 import math
 import numpy as np
+from functools import partial
 from mindspore.common.tensor import Tensor
 from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer
@@ -33,7 +34,7 @@ from mindspore import log as logger
 from mindspore.parallel._utils import _get_parallel_mode
 from mindspore.context import ParallelMode
 from .layers import _LayerNorm, _Linear, _check_input_shape, \
-    _args_type_validator_check, _valid_type_checks, _valid_value_checks, \
+    _args_type_validator_check, _valid_type_checks, _valid_value_checks, FixedSparseAttention, \
     _check_shape_equal, _check_past_none_input_none, _check_input_dtype, _check_input_shape_value, Router
 from .op_parallel_config import default_dpmp_config, _PipeLineConfig, OpParallelConfig, _Config, _check_config
 
@@ -41,6 +42,7 @@ __all__ = [
     "AttentionMask",
     "VocabEmbedding",
     "MultiHeadAttention",
+    "MultiHeadSparseAttention",
     "FeedForward",
     "TransformerEncoder",
     "TransformerDecoder",
@@ -66,6 +68,7 @@ class MoEConfig:
             noisy_policy (string): The noisy policy is used in routing tokens to experts. Default: None.
             noisy_epsilon (float): The parameter is used in adding noises in routing tokens to experts. Default: 1e-2.
     """
+
     def __init__(self, expert_num=1, capacity_factor=1.1, aux_loss_factor=0.05,
                  num_experts_chosen=1, noisy_policy=None, noisy_epsilon=1e-2):
         self.expert_num = expert_num
@@ -74,6 +77,7 @@ class MoEConfig:
         self.num_experts_chosen = num_experts_chosen
         self.noisy_policy = noisy_policy
         self.noisy_epsilon = noisy_epsilon
+
 
 default_moe_config = MoEConfig()
 
@@ -169,13 +173,14 @@ class TransformerOpParallelConfig(_Config):
     """
 
     def __init__(self, data_parallel=1, model_parallel=1, pipeline_stage=1, micro_batch_num=1, recompute=False,
-                 optimizer_shard=False, gradient_aggregation_group=4, vocab_emb_dp=True):
+                 optimizer_shard=False, gradient_aggregation_group=4, vocab_emb_dp=True, sparse_attention=False):
         self.recompute = recompute
         self.optimizer_shard = optimizer_shard
         self.gradient_aggregation_group = gradient_aggregation_group
         self._embed_dp_mp_config = EmbeddingOpParallelConfig(data_parallel=data_parallel, model_parallel=model_parallel,
                                                              vocab_emb_dp=vocab_emb_dp)
         self._pp_config = _PipeLineConfig(pipeline_stage=pipeline_stage, micro_batch_num=micro_batch_num)
+        self.sparse_attention = sparse_attention
 
     @property
     def recompute(self):
@@ -403,6 +408,7 @@ class FeedForward(Cell):
         output = self.dropout(output)
         return output
 
+
 @constexpr
 def calculate_expert_capacity(k, tokens_per_device, capacity_factor, expert_dim):
     return math.ceil(k * tokens_per_device * capacity_factor / expert_dim)
@@ -433,6 +439,7 @@ class MoE(Cell):
     Outputs:
         Tensor, the output of this layer after mapping. The shape is `[batch, seq_length, hidden_size]`.
     """
+
     def __init__(self, hidden_size,
                  ffn_hidden_size,
                  dropout_rate,
@@ -470,7 +477,6 @@ class MoE(Cell):
                              training=True, parallel_config=parallel_config)
         self.cast = P.Cast()
 
-
     def construct(self, input_tensor):
         bs = self.shape(input_tensor)[0]
         input_tensor = self.reshape(input_tensor, (-1, self.hidden_size))
@@ -505,9 +511,9 @@ class MoE(Cell):
         # expert_output's shape: (self.expert_parallel, self.hidden_size, self.expert_dim, expert_capacity)
         expert_output = self.transpose3(expert_output, (1, 3, 0, 2))
         expert_output = self.reshape(expert_output, (self.expert_parallel, self.hidden_size,
-                                                     self.expert_dim*expert_capacity))
+                                                     self.expert_dim * expert_capacity))
         combine_tensor = self.reshape(combine_tensor, (self.expert_parallel, tokens_per_device,
-                                                       self.expert_dim*expert_capacity))
+                                                       self.expert_dim * expert_capacity))
         # combine_tensor's shape: (self.expert_parallel, self.expert_dim*expert_capacity, tokens_per_device)
         combine_tensor = self.transpose4(combine_tensor, (0, 2, 1))
         combine_tensor = self.cast(combine_tensor, F.dtype(expert_output))
@@ -1057,6 +1063,129 @@ class MultiHeadAttention(Cell):
         return attention_merge
 
 
+class MultiHeadSparseAttention(MultiHeadAttention):
+    """
+    This is an implementation of multihead sparse attention in the paper `Attention is all you need
+    <https://arxiv.org/pdf/1706.03762v5.pdf>`_.
+
+    Args:
+        batch_size(int): The batch size of the input tensor.
+        src_seq_length(int): The sequence length of the query vector.
+        tgt_seq_length(int): The sequence length of the key and value vector.
+        hidden_size(int): The hidden size of the input.
+        num_heads(int): The number of the heads.
+        hidden_dropout_rate(float): The dropout rate of the final output of the layer. Default:0.1
+        attention_dropout_rate(float): The dropout rate of the attention scores. Default:0.1
+        compute_dtype(dtype.Number): The computation type. Default dtype.float16. The computation of the
+            softmax will be converted to the float32.
+        param_init_type(dtype.Number). The parameter initialization type of the module. Default dtype.float32.
+            Can be dtype.float32 or dtype.float16.
+        use_past(bool): Use the past state to compute, used for incremental prediction. Default False.
+        parallel_config(OpParallelConfig): The parallel configure. Default `default_dpmp_config`,
+                                           a instance of `OpParallelConfig` with default args.
+
+    Inputs:
+        - **query_tensor** (Tensor) - the query vector with shape (batch_size, src_seq_length, hidden_size).
+        - **key_tensor** (Tensor) - the key vector with shape (batch_size, tgt_seq_length, hidden_size).
+        - **value_tensor** (Tensor) - the value vector with shape (batch_size, tgt_seq_length, hidden_size).
+        - **attention_mask** (Tensor) - the attention mask matrix with shape (batch_size, src_seq_length,
+          tgt_seq_length).
+        - **key_past** (Tensor) - Float16 tensor with shape (batch_size, num_heads, size_per_head, tgt_seq_length).
+          The past calculated key vector. Used for incremental prediction when the use_past is True.
+          Default None.
+        - **value_past** (Tensor) - Float16 tensor with shape (batch_size, num_heads, tgt_seq_length, size_per_head).
+          The past calculated value vector. Used for incremental prediction when the use_past is True.
+          Default None.
+        - **batch_valid_length** (Tensor) - Int32 tensor with shape (batch_size,) the past calculated the index.
+          Used for incremental prediction when the use_past is True. Default None.
+
+    Outputs:
+        Tuple, a tuple contains(`output`, `layer_present`)
+
+        - **output** (Tensor) - Tensor, the float tensor of the output of the layer with
+          shape (batch_size, src_seq_length, hidden_size)
+
+        - **layer_present** (Tuple) - A tuple of the Tensor the projected key and value vector with
+          ((batch_size, num_heads, size_per_head, tgt_seq_length),
+          (batch_size, num_heads, tgt_seq_length, size_per_head)).
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
+    Examples:
+        >>> model = MultiHeadSparseAttention(batch_size=2, hidden_size=15, src_seq_length=20, tgt_seq_length=20,
+        ...                            num_heads=3)
+        >>> from_tensor = Tensor(np.ones((2, 20, 15)), dtype.float32)
+        >>> to_tensor = Tensor(np.ones((2, 20, 15)), dtype.float16)
+        >>> attention_mask = Tensor(np.ones((2, 1, 20, 20)), dtype.float16)
+        >>> attn_out, past = model(from_tensor, to_tensor, to_tensor, attention_mask)
+        >>> print(attn_out.shape)
+        (2, 20, 15)
+        >>> print(past[0].shape)
+        (2, 3, 5, 20)
+        >>> print(past[1].shape)
+        (2, 3, 20, 5)
+    """
+
+    def __init__(self, batch_size,
+                 src_seq_length,
+                 tgt_seq_length,
+                 hidden_size,
+                 num_heads,
+                 block_size,
+                 num_different_global_patterns,
+                 hidden_dropout_rate=0.1,
+                 attention_dropout_rate=0.1,
+                 compute_dtype=mstype.float16,
+                 softmax_compute_type=mstype.float32,
+                 param_init_type=mstype.float32,
+                 use_past=False,
+                 parallel_config=default_dpmp_config):
+        super(MultiHeadSparseAttention, self).__init__(batch_size=batch_size,
+                                                       src_seq_length=src_seq_length,
+                                                       tgt_seq_length=tgt_seq_length,
+                                                       hidden_size=hidden_size,
+                                                       num_heads=num_heads,
+                                                       hidden_dropout_rate=hidden_dropout_rate,
+                                                       attention_dropout_rate=attention_dropout_rate,
+                                                       compute_dtype=compute_dtype,
+                                                       softmax_compute_type=softmax_compute_type,
+                                                       param_init_type=param_init_type,
+                                                       use_past=use_past,
+                                                       parallel_config=parallel_config)
+        if src_seq_length != tgt_seq_length:
+            raise ValueError(f"source sequence length {src_seq_length} should be equal to "
+                             f"target sequence {tgt_seq_length}")
+
+        self.sparse_attention = FixedSparseAttention(batch_size=batch_size,
+                                                     num_heads=num_heads,
+                                                     size_per_head=hidden_size // num_heads,
+                                                     block_size=block_size,
+                                                     seq_length=src_seq_length,
+                                                     num_different_global_patterns=num_different_global_patterns,
+                                                     parallel_config=parallel_config)
+
+    def construct(self, query_tensor, key_tensor, value_tensor, attention_mask, key_past=None,
+                  value_past=None, batch_valid_length=None):
+        self._check_inputs(query_tensor, key_tensor, value_tensor, attention_mask, key_past,
+                           value_past, batch_valid_length)
+
+        # multi head attention: query, key, value are derived from the same inputs
+        query = self.dense1(query_tensor)
+        key = self.dense2(key_tensor)
+        value = self.dense3(value_tensor)
+        # support input shape is [bs, seq, seq] or [bs, heads, seq, seq]
+        # key and value for current token(s)
+        layer_present = (key, value)
+        # multi head attention considering attention mask
+        # [bs, seq_length, embedding_size]
+        attention = self.sparse_attention(query, key, value, attention_mask)
+        # Output
+        output = self.projection(attention)
+        output = self.dropout(output)
+        return output, layer_present
+
+
 class TransformerEncoderLayer(Cell):
     r"""
     Transformer Encoder Layer. This is an implementation of the single layer of the transformer
@@ -1177,17 +1306,23 @@ class TransformerEncoderLayer(Cell):
         self.layernorm2 = _LayerNorm((hidden_size,)).to_float(layernorm_compute_type)
         self.layernorm2.shard(((parallel_config.data_parallel, 1, 1),))
 
-        self.attention = MultiHeadAttention(batch_size=batch_size,
-                                            src_seq_length=seq_length,
-                                            tgt_seq_length=seq_length,
-                                            hidden_size=hidden_size,
-                                            num_heads=num_heads,
-                                            hidden_dropout_rate=hidden_dropout_rate,
-                                            attention_dropout_rate=attention_dropout_rate,
-                                            softmax_compute_type=softmax_compute_type,
-                                            param_init_type=param_init_type,
-                                            use_past=use_past,
-                                            parallel_config=parallel_config)
+        if not parallel_config.sparse_attention:
+            attention_layer = MultiHeadAttention
+        else:
+            attention_layer = partial(MultiHeadSparseAttention, block_size=64,
+                                      num_different_global_patterns=4)
+        self.attention = attention_layer(batch_size=batch_size,
+                                         src_seq_length=seq_length,
+                                         tgt_seq_length=seq_length,
+                                         hidden_size=hidden_size,
+                                         num_heads=num_heads,
+                                         hidden_dropout_rate=hidden_dropout_rate,
+                                         attention_dropout_rate=attention_dropout_rate,
+                                         softmax_compute_type=softmax_compute_type,
+                                         param_init_type=param_init_type,
+                                         use_past=use_past,
+                                         parallel_config=parallel_config)
+
         self.use_moe = (moe_config.expert_num > 1)
         if self.use_moe is True:
             self.output = MoE(hidden_size=hidden_size,
@@ -1439,17 +1574,24 @@ class TransformerDecoderLayer(Cell):
         self.layernorm2 = _LayerNorm((hidden_size,), parallel_config.data_parallel).to_float(layernorm_compute_type)
         self.layernorm2.shard(((parallel_config.data_parallel, 1, 1),))
 
-        self.attention = MultiHeadAttention(hidden_size=hidden_size,
-                                            num_heads=num_heads,
-                                            batch_size=batch_size,
-                                            src_seq_length=tgt_seq_length,
-                                            tgt_seq_length=tgt_seq_length,
-                                            hidden_dropout_rate=hidden_dropout_rate,
-                                            attention_dropout_rate=attention_dropout_rate,
-                                            use_past=use_past,
-                                            softmax_compute_type=softmax_compute_type,
-                                            param_init_type=param_init_type,
-                                            parallel_config=parallel_config)
+
+        if not parallel_config.sparse_attention:
+            attention_layer = MultiHeadAttention
+        else:
+            attention_layer = partial(MultiHeadSparseAttention, block_size=64,
+                                      num_different_global_patterns=4)
+
+        self.attention = attention_layer(hidden_size=hidden_size,
+                                         num_heads=num_heads,
+                                         batch_size=batch_size,
+                                         src_seq_length=tgt_seq_length,
+                                         tgt_seq_length=tgt_seq_length,
+                                         hidden_dropout_rate=hidden_dropout_rate,
+                                         attention_dropout_rate=attention_dropout_rate,
+                                         use_past=use_past,
+                                         softmax_compute_type=softmax_compute_type,
+                                         param_init_type=param_init_type,
+                                         parallel_config=parallel_config)
         # Cross attention with the output of encoder as memory tensor
         self.cross_attention = MultiHeadAttention(hidden_size=hidden_size,
                                                   num_heads=num_heads,
