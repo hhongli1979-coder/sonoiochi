@@ -400,7 +400,7 @@ struct TruncateDivFunc<half2> {
 template <typename T>
 struct TruncateModFunc {
   __device__ __forceinline__ T operator()(const T &lhs, const T &rhs) {
-    T res = static_cast<T>(std::fmod(static_cast<float>lhs, static_cast<float>rhs));
+    T res = lhs - (static_cast<int>(lhs / rhs)) * rhs;
     return res;
   }
 };
@@ -410,7 +410,7 @@ struct TruncateModFunc<half> {
   __device__ __forceinline__ half operator()(const half &lhs, const half &rhs) {
     float l = __half2float(lhs);
     float r = __half2float(rhs);
-    float res = std::fmod(static_cast<float>l, static_cast<float>r);
+    float res = l - (static_cast<int>(l / r)) * r;
     return __float2half_rn(res);
   }
 };
