@@ -66,6 +66,7 @@ AnfNodePtr NodeOutShapes::Run(const FuncGraphPtr &func_graph, const AnfNodePtr &
     const auto &shape = out_shape->cast<abstract::ShapePtr>()->shape();
     output_shapes.push_back(shape);
   }
+
   std::string node_name = cnode->fullname_with_scope();
   Spliter::GetInstance()->UpdateNodeInputShapes(node_name, input_shapes);
   Spliter::GetInstance()->UpdateNodeOutputShapes(node_name, output_shapes);
