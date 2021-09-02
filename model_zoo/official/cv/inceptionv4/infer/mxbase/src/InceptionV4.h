@@ -23,8 +23,8 @@
 #include <opencv2/opencv.hpp>
 #include "MxBase/DvppWrapper/DvppWrapper.h"
 #include "MxBase/ModelInfer/ModelInferenceProcessor.h"
-#include "ClassPostProcessors/Resnet50PostProcess.h"
 #include "MxBase/Tensor/TensorContext/TensorContext.h"
+#include "ClassPostProcessors/Resnet50PostProcess.h"
 
 struct InitParam {
     uint32_t deviceId;

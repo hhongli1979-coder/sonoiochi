@@ -19,15 +19,15 @@
 #include <string>
 #include <vector>
 #include <map>
-#include "MxBase/DeviceManager/DeviceManager.h"
-#include "MxBase/Log/Log.h"
+#include <MxBase/DeviceManager/DeviceManager>
+#include <MxBase/Log/Log>
 
 using namespace MxBase;
 namespace {
     const uint32_t YUV_BYTE_NU = 3;
     const uint32_t YUV_BYTE_DE = 2;
     const uint32_t VPC_H_ALIGN = 2;
-}  //namespace
+}
 
 APP_ERROR InceptionV4::Init(const InitParam &initParam) {
     deviceId_ = initParam.deviceId;
