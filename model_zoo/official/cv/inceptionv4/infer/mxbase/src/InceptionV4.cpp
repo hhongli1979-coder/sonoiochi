@@ -19,8 +19,6 @@
 #include <string>
 #include <vector>
 #include <map>
-#include <MxBase/DeviceManager/DeviceManager>
-#include <MxBase/Log/Log>
 
 using namespace MxBase;
 namespace {
