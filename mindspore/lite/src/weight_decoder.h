@@ -73,7 +73,15 @@ STATUS UnSparseTensorData(const std::vector<int> &unique_values, const std::vect
   auto nz_cnt = indices.size();
   MS_ASSERT(nz_cnt == coors.size());
   auto channel_cnt = quant_params->size();
+  if (channel_cnt == 0) {
+    MS_LOG(ERROR) << "divied by zero.";
+    return RET_ERROR;
+  }
   auto elem_perchannel = elem_cnt / channel_cnt;
+  if (elem_perchannel == 0) {
+    MS_LOG(ERROR) << "divied by zero.";
+    return RET_ERROR;
+  }
   for (size_t i = 0; i < nz_cnt; i++) {
     auto index = indices[i];
     if (index >= unique_values.size()) {
@@ -153,6 +161,10 @@ class WeightDecoder {
     if (quant_param.size() != kPerTensor) {
       auto shapes = input_tensor->shape();
       auto channels = quant_param.size();
+      if (channels == 0) {
+        MS_LOG(ERROR) << "divied by zero.";
+        return RET_ERROR;
+      }
       if (!channel_first) {
         if (static_cast<int>(shapes.size()) != 2 || shapes[1] != static_cast<int>(channels)) {
           MS_LOG(ERROR) << "shape size: " << shapes.size() << " quant params size: " << channels;

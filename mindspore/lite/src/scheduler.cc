@@ -16,7 +16,6 @@
 
 #include "src/scheduler.h"
 #include <map>
-#include <set>
 #include <queue>
 #include <string>
 #include <vector>
@@ -651,9 +650,13 @@ int Scheduler::InferPartialShape(const lite::Model::Node *node) {
     MS_LOG(ERROR) << "Node is not a partial";
     return RET_PARAM_INVALID;
   }
-  CopyPartialShapeToSubGraph(node);
+  int ret = CopyPartialShapeToSubGraph(node);
+  if (ret != RET_OK || ret != RET_INFER_INVALID) {
+    MS_LOG(ERROR) << "CopyPartialShapeToSubGraph failed";
+    return RET_ERROR;
+  }
   int subgraph_index = GetPartialGraphIndex(node->primitive_, schema_version_);
-  auto ret = InferSubGraphShape(subgraph_index);
+  ret = InferSubGraphShape(subgraph_index);
   if (ret != RET_OK) {
     MS_LOG(WARNING) << "infer subgraph: " << subgraph_index << " failed, ret:" << ret;
   }
