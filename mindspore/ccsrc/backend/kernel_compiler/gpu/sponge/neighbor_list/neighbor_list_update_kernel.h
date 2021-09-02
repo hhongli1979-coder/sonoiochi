@@ -13,6 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+/**
+ *Note:
+ *  NeighborListUpdate. This is an experimental interface that is subject to change and/or deletion.
+ */
 
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_SPONGE_NEIGHBOR_LIST_UPDATE_KERNEL_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_SPONGE_NEIGHBOR_LIST_UPDATE_KERNEL_H_
@@ -38,7 +42,7 @@ class NeighborListUpdateGpuKernel : public GpuKernel {
     atom_numbers = static_cast<int>(GetAttr<int64_t>(kernel_node, "atom_numbers"));
     refresh_interval = static_cast<int>(GetAttr<int64_t>(kernel_node, "refresh_interval"));
     not_first_time = static_cast<int>(GetAttr<int64_t>(kernel_node, "not_first_time"));
-    Nxy = static_cast<int>(GetAttr<int64_t>(kernel_node, "Nxy"));
+    nxy = static_cast<int>(GetAttr<int64_t>(kernel_node, "nxy"));
     excluded_atom_numbers = static_cast<int>(GetAttr<int64_t>(kernel_node, "excluded_atom_numbers"));
 
     cutoff_square = static_cast<float>(GetAttr<float>(kernel_node, "cutoff_square"));
@@ -62,7 +66,7 @@ class NeighborListUpdateGpuKernel : public GpuKernel {
     auto bucket = GetDeviceAddress<int>(inputs, 1);
     auto crd = GetDeviceAddress<float>(inputs, 2);
     auto box_length = GetDeviceAddress<float>(inputs, 3);
-    auto grid_N = GetDeviceAddress<int>(inputs, 4);
+    auto grid_n = GetDeviceAddress<int>(inputs, 4);
     auto grid_length_inverse = GetDeviceAddress<float>(inputs, 5);
     auto atom_in_grid_serial = GetDeviceAddress<int>(inputs, 6);
     auto old_crd = GetDeviceAddress<float>(inputs, 7);
@@ -83,11 +87,9 @@ class NeighborListUpdateGpuKernel : public GpuKernel {
     NEIGHBOR_LIST *nl = GetDeviceAddress<NEIGHBOR_LIST>(workspaces, 2);
     float *half_crd_to_uint_crd_cof = GetDeviceAddress<float>(workspaces, 3);
 
-    // std::vector<GRID_BUCKET> h_bucket(grid_numbers);
     for (size_t i = 0; i < h_bucket.size(); i += 1) {
       h_bucket[i].atom_serial = bucket + i * max_atom_in_grid_numbers;
     }
-    // std::vector<GRID_POINTER> h_gpointer(grid_numbers);
     for (size_t i = 0; i < h_gpointer.size(); i += 1) {
       h_gpointer[i].grid_serial = gpointer + i * 125;
     }
@@ -96,16 +98,15 @@ class NeighborListUpdateGpuKernel : public GpuKernel {
                     reinterpret_cast<cudaStream_t>(stream_ptr));
     cudaMemcpyAsync(d_gpointer, h_gpointer.data(), sizeof(GRID_POINTER) * grid_numbers, cudaMemcpyHostToDevice,
                     reinterpret_cast<cudaStream_t>(stream_ptr));
-    Construct_Neighbor_List(atom_numbers, max_neighbor_numbers, nl_atom_numbers, nl_atom_serial, nl,
-                            reinterpret_cast<cudaStream_t>(stream_ptr));
-
-    Neighbor_List_Update(grid_numbers, atom_numbers, d_refresh_count, refresh_interval, not_first_time, skin, Nxy,
-                         cutoff_square, cutoff_with_skin_square, grid_N, box_length, atom_numbers_in_grid_bucket,
-                         grid_length_inverse, atom_in_grid_serial, d_bucket, crd, old_crd, crd_to_uint_crd_cof,
-                         half_crd_to_uint_crd_cof, uint_crd, uint_dr_to_dr_cof, d_gpointer, nl, excluded_list_start,
-                         excluded_list, excluded_numbers, half_skin_square, need_refresh_flag, max_neighbor_numbers,
-                         reinterpret_cast<cudaStream_t>(stream_ptr));
-    CopyNeighborListAtomNumber(atom_numbers, nl, nl_atom_numbers, reinterpret_cast<cudaStream_t>(stream_ptr));
+    ConstructNeighborListHalf(atom_numbers, max_neighbor_numbers, nl_atom_numbers, nl_atom_serial, nl,
+                              reinterpret_cast<cudaStream_t>(stream_ptr));
+    NeighborListUpdate(grid_numbers, atom_numbers, d_refresh_count, refresh_interval, not_first_time, skin, nxy,
+                       cutoff_square, cutoff_with_skin_square, grid_n, box_length, atom_numbers_in_grid_bucket,
+                       grid_length_inverse, atom_in_grid_serial, d_bucket, crd, old_crd, crd_to_uint_crd_cof,
+                       half_crd_to_uint_crd_cof, uint_crd, uint_dr_to_dr_cof, d_gpointer, nl, excluded_list_start,
+                       excluded_list, excluded_numbers, half_skin_square, need_refresh_flag,
+                       reinterpret_cast<cudaStream_t>(stream_ptr));
+    CopyNeighborListHalf(atom_numbers, nl, nl_atom_numbers, reinterpret_cast<cudaStream_t>(stream_ptr));
     return true;
   }
 
@@ -151,7 +152,7 @@ class NeighborListUpdateGpuKernel : public GpuKernel {
   int atom_numbers;
   int grid_numbers;
   int refresh_interval;
-  int Nxy;
+  int nxy;
   int max_atom_in_grid_numbers;
   int max_neighbor_numbers;
   int excluded_atom_numbers;
