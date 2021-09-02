@@ -34,7 +34,7 @@ APP_ERROR InceptionV4::Init(const InitParam &initParam) {
     APP_ERROR ret = MxBase::DeviceManager::GetInstance()->InitDevices();
     if (ret != APP_ERR_OK) {
         LogError << "Init devices failed, ret=" << ret << ".";
-		return ret;
+        return ret;
     }
     ret = MxBase::TensorContext::GetInstance()->SetContext(initParam.deviceId);
     if (ret != APP_ERR_OK) {
