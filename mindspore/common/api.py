@@ -537,7 +537,9 @@ class _Executor:
         if graph is None:
             raise RuntimeError("Compile graph failed for phase {}.".format(phase))
 
+        logger.error("++++++++++++++++++++graph compile end")
         self._auto_parallel_process(obj, phase, is_sink_mode, auto_parallel_mode, *args)
+        logger.error("++++++++++++++++++++parallel compile end")
 
         if not do_convert:
             return phase, True
@@ -565,7 +567,9 @@ class _Executor:
 
         obj.parameter_layout_dict = self._executor.get_parameter_layout(phase)
         obj.parallel_parameter_name_list = self._executor.get_parallel_parameter_name_list(phase)
+        logger.error("+++++++++++++++++++para init start")
         replace = obj.init_parameters_data(auto_parallel_mode=True)
+        logger.error("+++++++++++++++++++para init end")
         if _get_pipeline_stages() > 1 and (not hasattr(obj, "is_first_iteration") or not obj.is_first_iteration):
             obj.remove_redundant_parameters()
         if not context.get_context("enable_debug_runtime") or context.get_context("enable_ge"):
