@@ -31,7 +31,10 @@
 #ifdef ENABLE_GE
 #include "transform/graph_ir/df_graph_manager.h"
 #endif
+#include "profiler/device/ascend/ascend_profiling.h"
+
 namespace py = pybind11;
+using mindspore::profiler::ascend::AscendProfiler;
 
 namespace mindspore {
 namespace context {
@@ -162,9 +165,14 @@ void GetGeOptions(const std::shared_ptr<MsContext> &ms_context_ptr, std::map<std
   (*ge_options)["ge.exec.dumpMode"] = "output";
   MS_LOG(INFO) << "The enable dump state is " << std::to_string(ms_context_ptr->get_param<bool>(MS_CTX_ENABLE_DUMP))
                << " and save dump path is " << ms_context_ptr->get_param<std::string>(MS_CTX_SAVE_DUMP_PATH) << ".";
-  (*ge_options)["ge.exec.profilingMode"] = std::to_string(ms_context_ptr->get_param<bool>(MS_CTX_ENABLE_PROFILING));
-  if (ms_context_ptr->get_param<bool>(MS_CTX_ENABLE_PROFILING)) {
-    (*ge_options)["ge.exec.profilingOptions"] = ms_context_ptr->get_param<std::string>(MS_CTX_PROFILING_OPTIONS);
+
+  auto ascend_profiler = AscendProfiler::GetInstance();
+  if (ascend_profiler == nullptr) {
+    MS_LOG(EXCEPTION) << "Ascend profiler is nullptr";
+  }
+  (*ge_options)["ge.exec.profilingMode"] = std::to_string(ascend_profiler->GetProfilingEnableFlag());
+  if (ascend_profiler->GetProfilingEnableFlag()) {
+    (*ge_options)["ge.exec.profilingOptions"] = ascend_profiler->GetProfilingOptions();
   }
 
   (*ge_options)["rank_table_file"] = "";

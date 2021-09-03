@@ -21,6 +21,9 @@
 #include <string>
 #include "utils/profile.h"
 #include "utils/ms_context.h"
+#include "profiler/device/ascend/ascend_profiling.h"
+
+using mindspore::profiler::ascend::AscendProfiler;
 
 namespace mindspore {
 void PynativeProfiler::SetEnableProfilingFlag() {
@@ -28,9 +31,11 @@ void PynativeProfiler::SetEnableProfilingFlag() {
   if (flag) {
     return;
   }
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  enable_profiler_flag_ = ms_context->get_param<bool>(MS_CTX_ENABLE_PROFILING);
+
+  auto ascend_profiler = AscendProfiler::GetInstance();
+  MS_EXCEPTION_IF_NULL(ascend_profiler);
+
+  enable_profiler_flag_ = ascend_profiler->GetProfilingEnableFlag();
   flag = true;
 }
 
