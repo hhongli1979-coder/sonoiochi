@@ -295,6 +295,7 @@ def test_if_after_for_in_for_break():
             for _ in range(0, 10):
                 x *= 2
                 if self.param_a % 2 == 0:
+                    self.param_a += 1
                     continue
                 for _ in range(0, 5):
                     self.param_a += 1
