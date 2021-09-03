@@ -140,6 +140,7 @@ int ConvolutionWinogradFP16CPUKernel::ConfigInputOutput() {
 int ConvolutionWinogradFP16CPUKernel::Init() {
   CHECK_LESS_RETURN(in_tensors_.size(), 2);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  UpdateOriginWeightAndBias();
   col_tile_ = C8NUM;
 #ifdef ENABLE_ARM64
   row_tile_ = C16NUM;
@@ -148,6 +149,7 @@ int ConvolutionWinogradFP16CPUKernel::Init() {
 #endif
   if (op_parameter_->is_train_session_) {
     auto weight_tensor = in_tensors_.at(kWeightIndex);
+    CHECK_NULL_RETURN(weight_tensor);
     int in_channel = weight_tensor->Channel();
     int out_channel = weight_tensor->Batch();
     int oc_block_num = UP_DIV(out_channel, col_tile_);

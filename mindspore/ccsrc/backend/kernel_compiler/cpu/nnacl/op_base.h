@@ -21,6 +21,7 @@
 #include <stdlib.h>
 #include <stdbool.h>
 #include <string.h>
+#include <limits.h>
 #if defined(ENABLE_AVX) || defined(ENABLE_SSE) || defined(ENABLE_ARM)
 #include "nnacl/intrinsics/ms_simd_instructions.h"
 #endif
@@ -49,9 +50,29 @@
 #define DOWN_ROUND(x, y) ((x) / (y) * (y))
 
 #define MSVALID(left, x, right) (MSMIN((MSMAX(left, x)), right))
+#define SIZE_MUL_OVERFLOW(x, y) (((x) == 0) ? false : (SIZE_MAX / (x)) < (y))
+#define INT_MUL_OVERFLOW(x, y)                                                             \
+  ((x == 0) ? false                                                                        \
+            : ((x) > 0 ? ((y >= 0) ? (INT_MAX / (x)) < (y) : (INT_MAX / (x)) < (-1 * (y))) \
+                       : ((y >= 0) ? (INT_MAX / (x)) > (-1 * (y)) : (INT_MAX / (x)) > (y))))
+
+#define INT_MUL_OVERFLOW_THRESHOLD(x, y, threshold)                                                \
+  ((x == 0) ? false                                                                                \
+            : ((x) > 0 ? ((y >= 0) ? ((threshold) / (x)) < (y) : ((threshold) / (x)) < (-1 * (y))) \
+                       : ((y >= 0) ? ((threshold) / (x)) > (-1 * (y)) : ((threshold) / (x)) > (y))))
+
+#define INT_ADD_OVERFLOW(x, y) (INT_MAX - (x)) < (y)
+
+#define INT_ADD_OVERFLOW_THRESHOLD(x, y, threshold) ((threshold) - (x)) < (y)
 
 #define COMM_SHAPE_SIZE 4
 #define MAX_SHAPE_SIZE 8
+
+#define FIRST_INPUT 0
+#define SECOND_INPUT 1
+#define THIRD_INPUT 2
+#define FOURTH_INPUT 3
+#define FIFTH_INPUT 4
 
 #define DIMENSION_1D 1
 #define DIMENSION_2D 2
@@ -78,50 +99,140 @@
 #define FLT16_MAX 65504
 #define NNACL_NC4HW4 13
 
-#ifndef ENABLE_HIGH_PERFORMANCE
-#define CHECK_NULL_RETURN(ptr)                       \
-  do {                                               \
-    if ((ptr) == nullptr) {                          \
-      MS_LOG(ERROR) << #ptr << " must not be null!"; \
-      return RET_NULL_PTR;                           \
-    }                                                \
-  } while (0);
+#if ENABLE_HIGH_PERFORMANCE
+#define MS_CHECK_TRUE_RET(value, errcode)
+#define MS_CHECK_TRUE_RET_VOID(value)
+#define MS_CHECK_FALSE(value, errcode)
+#define MS_CHECK_TRUE_MSG(value, errcode, msg)
+#define MS_CHECK_FALSE_MSG(value, errcode, msg)
+#define MS_CHECK_LT(value1, value2, errcode)
+#define MS_CHECK_GT(value1, value2, errcode)
+#define MS_CHECK_LE(value1, value2, errcode)
+#define MS_CHECK_GE(value1, value2, errcode)
+#define MS_CHECK_PTR_IF_NULL(ptr)
 
-#define CHECK_LESS_RETURN(size1, size2)                            \
-  do {                                                             \
-    if ((size1) < (size2)) {                                       \
-      MS_LOG(ERROR) << #size1 << " must not less than " << #size2; \
-      return lite::RET_ERROR;                                      \
-    }                                                              \
-  } while (0);
+#define MS_CHECK_INT_MUL_NOT_OVERFLOW(value1, value2, errcode)
+#define MS_CHECK_INT_ADD_NOT_OVERFLOW(value1, value2, errcode)
+
+#define NNACL_CHECK_ZERO_RETURN_ERR(val)
+#define NNACL_CHECK_ZERO_RETURN(val)
+#define NNACL_CHECK_NULL_RETURN_ERR(ptr)
+#define NNACL_CHECK_NULL_RETURN_VOID(ptr)
+#else
+// Check whether value is true, if not return 'errcode'
+#define MS_CHECK_TRUE_RET(value, errcode) \
+  do {                                    \
+    if (!(value)) {                       \
+      return errcode;                     \
+    }                                     \
+  } while (0)
+
+#define MS_CHECK_TRUE_RET_VOID(value) \
+  do {                                \
+    if (!(value)) {                   \
+      return;                         \
+    }                                 \
+  } while (0)
+
+// Check whether value is false, if not return 'errcode'
+#define MS_CHECK_FALSE(value, errcode) \
+  do {                                 \
+    if ((value)) {                     \
+      return errcode;                  \
+    }                                  \
+  } while (0)
+
+// Check whether value is true, if not return 'errcode'
+// and print error string msg
+#define MS_CHECK_TRUE_MSG(value, errcode, msg) \
+  do {                                         \
+    if (!(value)) {                            \
+      MS_LOG(ERROR) << #msg;                   \
+      return errcode;                          \
+    }                                          \
+  } while (0)
+
+#define MS_CHECK_FALSE_MSG(value, errcode, msg) \
+  do {                                          \
+    if ((value)) {                              \
+      MS_LOG(ERROR) << #msg;                    \
+      return errcode;                           \
+    }                                           \
+  } while (0)
+
+#define MS_CHECK_LT(value1, value2, errcode)                                         \
+  do {                                                                               \
+    if ((value1) >= (value2)) {                                                      \
+      MS_LOG(ERROR) << "check ge fail, value1: " << value1 << " value2: " << value2; \
+      return errcode;                                                                \
+    }                                                                                \
+  } while (0)
+
+#define MS_CHECK_GT(value1, value2, errcode)                                         \
+  do {                                                                               \
+    if ((value1) <= (value2)) {                                                      \
+      MS_LOG(ERROR) << "check gt fail, value1: " << value1 << " value2: " << value2; \
+      return errcode;                                                                \
+    }                                                                                \
+  } while (0)
+
+#define MS_CHECK_LE(value1, value2, errcode)                                         \
+  do {                                                                               \
+    if ((value1) > (value2)) {                                                       \
+      MS_LOG(ERROR) << "check le fail, value1: " << value1 << " value2: " << value2; \
+      return errcode;                                                                \
+    }                                                                                \
+  } while (0)
+
+#define MS_CHECK_GE(value1, value2, errcode)                                         \
+  do {                                                                               \
+    if ((value1) < (value2)) {                                                       \
+      MS_LOG(ERROR) << "check ge fail, value1: " << value1 << " value2: " << value2; \
+      return errcode;                                                                \
+    }                                                                                \
+  } while (0)
+
+#define MS_CHECK_PTR_IF_NULL(ptr)                                \
+  do {                                                           \
+    if ((ptr) == nullptr) {                                      \
+      MS_LOG(ERROR) << ": The pointer[" << #ptr << "] is null."; \
+      return;                                                    \
+    }                                                            \
+  } while (0)
+
+#define MS_CHECK_INT_MUL_NOT_OVERFLOW(value1, value2, errcode) \
+  MS_CHECK_TRUE_RET(!(INT_MUL_OVERFLOW(value1, value2)), errcode)
+#define MS_CHECK_INT_ADD_NOT_OVERFLOW(value1, value2, errcode) \
+  MS_CHECK_TRUE_RET(!(INT_ADD_OVERFLOW(value1, value2)), errcode)
 
 #define NNACL_CHECK_ZERO_RETURN_ERR(val) \
   do {                                   \
     if ((val) == 0) {                    \
       return NNACL_ERR;                  \
     }                                    \
-  } while (0);
+  } while (0)
 
 #define NNACL_CHECK_ZERO_RETURN(val) \
   do {                               \
     if ((val) == 0) {                \
       return;                        \
     }                                \
-  } while (0);
+  } while (0)
 
 #define NNACL_CHECK_NULL_RETURN_ERR(ptr) \
   do {                                   \
     if ((ptr) == NULL) {                 \
       return NNACL_NULL_PTR;             \
     }                                    \
-  } while (0);
+  } while (0)
 
-#else
-#define CHECK_NULL_RETURN(ptr)
-#define CHECK_LESS_RETURN(size1, size2)
-#define NNACL_CHECK_ZERO_RETURN_ERR(val)
-#define NNACL_CHECK_ZERO_RETURN(val)
-#define NNACL_CHECK_NULL_RETURN_ERR(ptr)
+#define NNACL_CHECK_NULL_RETURN_VOID(ptr) \
+  do {                                    \
+    if ((ptr) == NULL) {                  \
+      return;                             \
+    }                                     \
+  } while (0)
+
 #endif
 
 typedef enum LiteDataType {

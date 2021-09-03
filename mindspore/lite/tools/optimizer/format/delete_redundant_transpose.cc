@@ -17,19 +17,17 @@
 #include "tools/optimizer/format/delete_redundant_transpose.h"
 #include <vector>
 #include "tools/optimizer/common/format_utils.h"
+#include "nnacl/op_base.h"
 
 namespace mindspore {
 namespace opt {
-namespace {
-constexpr size_t kDimNumber = 4;
-}  // namespace
-
 STATUS DeleteRedundantTranspose::DeleteNot4DTranspose(const FuncGraphPtr &func_graph) {
   MS_ASSERT(func_graph != nullptr);
   auto manager = func_graph->manager();
   MS_ASSERT(manager != nullptr);
   auto node_list = TopoSort(func_graph->get_return());
   for (auto &node : node_list) {
+    MS_CHECK_TRUE_RET(node != nullptr, lite::RET_NULL_PTR);
     if (!utils::isa<CNode>(node)) {
       continue;
     }
@@ -69,13 +67,16 @@ STATUS DeleteRedundantTranspose::DeleteNot4DTranspose(const FuncGraphPtr &func_g
       MS_LOG(ERROR) << "fetch transpose perm failed.";
       return lite::RET_ERROR;
     }
-    if (!shape.empty() && shape.size() != perm.size()) {
+    if (!shape.empty() && shape.size() != perm.size() && !(shape.size() == 1 && shape[0] == -1)) {
       MS_LOG(DEBUG) << "transpose node need to be deleted.";
       if (UpdateNodeFormat(func_graph, cnode) != lite::RET_OK) {
         MS_LOG(ERROR) << "update cnode format failed.";
         return lite::RET_ERROR;
       }
-      manager->Replace(node, cnode->input(1));
+      if (!manager->Replace(node, cnode->input(1))) {
+        MS_LOG(ERROR) << "replace old node failed, please check.";
+        return lite::RET_ERROR;
+      }
     }
   }
   return lite::RET_OK;
@@ -85,6 +86,7 @@ STATUS DeleteRedundantTranspose::TransTransFusion(const FuncGraphPtr &func_graph
   MS_ASSERT(func_graph != nullptr);
   auto node_lite = TopoSort(func_graph->get_return());
   for (auto &node : node_lite) {
+    MS_CHECK_TRUE_RET(node != nullptr, lite::RET_NULL_PTR);
     if (!utils::isa<CNode>(node)) {
       continue;
     }
@@ -127,7 +129,10 @@ STATUS DeleteRedundantTranspose::TransTransFusion(const FuncGraphPtr &func_graph
       return lite::RET_ERROR;
     }
     if ((pre_perm == kNH2NC && post_perm == kNC2NH) || (pre_perm == kNC2NH && post_perm == kNH2NC)) {
-      func_graph->manager()->Replace(cnode, pre_cnode->input(1));
+      if (!func_graph->manager()->Replace(cnode, pre_cnode->input(1))) {
+        MS_LOG(ERROR) << "replace old node failed, please check.";
+        return lite::RET_ERROR;
+      }
     }
   }
   return lite::RET_OK;
@@ -161,7 +166,7 @@ STATUS DeleteRedundantTranspose::UpdateNodeFormat(const FuncGraphPtr &func_graph
 }
 
 bool DeleteRedundantTranspose::Run(const FuncGraphPtr &func_graph) {
-  MS_ASSERT(func_graph != nullptr);
+  MS_CHECK_TRUE_RET(func_graph != nullptr, false);
   auto manager = Manage(func_graph, true);
   if (manager == nullptr) {
     MS_LOG(ERROR) << "manager is nullptr.";

@@ -67,10 +67,15 @@ class ModelImpl {
   Status Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs, const MSKernelCallBack &before,
                  const MSKernelCallBack &after);
 
-  static session::LiteSession *CreateLiteSession(lite::InnerContext *context);
+  session::LiteSession *CreateLiteSession(lite::InnerContext *context);
 
+  Status LoadConfig(const std::string &config_path);
   std::vector<MSTensor> GetInputs();
   std::vector<MSTensor> GetOutputs();
+  std::vector<MSTensor> GetGradients() const;
+  Status ApplyGradients(const std::vector<MSTensor> &gradients);
+  std::vector<MSTensor> GetOptimizerParams() const;
+  Status SetOptimizerParams(const std::vector<MSTensor> &params);
   MSTensor GetInputByTensorName(const std::string &name);
   std::vector<std::string> GetOutputTensorNames();
   MSTensor GetOutputByTensorName(const std::string &name);
@@ -84,6 +89,7 @@ class ModelImpl {
     return kSuccess;
   }
   std::vector<Metrics *> GetMetrics() { return metrics_; }
+  const session::LiteSession *GetSession() const { return session_.get(); }
 
  protected:
   // Utility methods
@@ -105,6 +111,7 @@ class ModelImpl {
   void SetContext(const std::shared_ptr<Context> &context) { context_ = context; }
   void SetConfig(const std::shared_ptr<TrainCfg> cfg) { cfg_ = cfg; }
   Status RunGraph(const MSKernelCallBack &before, const MSKernelCallBack &after);
+  std::map<std::string, TypeId> execution_plan_;
 };
 }  // namespace mindspore
 

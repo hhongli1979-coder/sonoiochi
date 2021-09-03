@@ -47,6 +47,8 @@ elif config.backbone == "resnet_v1_50":
 elif config.backbone == 'inception_resnet_v2':
     from src.FasterRcnn.faster_rcnn_inceptionresnetv2 import Faster_Rcnn_InceptionResnetV2
 
+config.epoch_size = 20
+
 if config.device_target == "GPU":
     context.set_context(enable_graph_kernel=True)
 if config.run_distribute:

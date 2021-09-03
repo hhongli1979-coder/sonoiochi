@@ -229,8 +229,7 @@ bool TbeKernelJsonCreator::GenTbeSingleKernelJson(const std::shared_ptr<mindspor
   MS_EXCEPTION_IF_NULL(context_ptr);
   auto tune_mode = context_ptr->get_param<std::string>(MS_CTX_TUNE_MODE);
   // generate soc info json
-  nlohmann::json soc_info_json;
-  TbeUtils::GenSocInfo(&soc_info_json);
+  nlohmann::json soc_info_json = TbeUtils::GenSocInfo();
   soc_info_json[kAutoTilingMode] = tune_mode;
 
   std::string json_str = op_info_json.dump() + soc_info_json.dump();
@@ -1054,7 +1053,7 @@ void TbeKernelBuild::GenFusionComputeCommonJson(const mindspore::CNodePtr &cnode
   // replace special op type for buffer fusion op
   auto type = GetRealOpType(origin_type);
   (*compute_op_str)[kJtype] = type;
-  (*compute_op_str)[kJDynamicCompileStatic] = false;
+  (*compute_op_str)[kJDynamicCompileStatic] = op_info_ptr->dynamic_compile_static();
   auto func_name = op_info_ptr->kernel_name();
   (*compute_op_str)[kJFuncName] = func_name;
   (*compute_op_str)[kJInt64Mode] = false;

@@ -191,7 +191,6 @@ lite::Tensor *LiteSession::ConvertTensor(const schema::Tensor &src_tensor) {
 int LiteSession::ConvertTensors(const lite::Model *model) {
   MS_ASSERT(model != nullptr);
   uint32_t tensor_count = model->all_tensors_.size();
-  MS_ASSERT(!model->sub_graphs_.empty());
   auto model_input_indices = model->input_indices_;
   auto model_output_indices = model->output_indices_;
   for (uint32_t i = 0; i < tensor_count; ++i) {
@@ -236,7 +235,6 @@ int LiteSession::ConvertTensors(const lite::Model *model) {
 
 void LiteSession::InitGraphInputTensors(const lite::Model *model) {
   MS_ASSERT(model != nullptr);
-  MS_ASSERT(!(model->sub_graphs_.empty()));
   auto graph_in_size = model->input_indices_.size();
   for (size_t i = 0; i < graph_in_size; ++i) {
     auto in_tensor_idx = model->input_indices_[i];
@@ -307,7 +305,6 @@ void LiteSession::InitGraphInputMap(const lite::Model *model) {
 
 void LiteSession::InitGraphOutputNodeMap(const lite::Model *model) {
   MS_ASSERT(model != nullptr);
-  MS_ASSERT(!(model->sub_graphs_.empty()));
   auto graph_output_node_indexes = GetGraphOutputNodes(model);
   auto graph_out_size = model->output_indices_.size();
   for (auto out_node_index : graph_output_node_indexes) {
@@ -387,10 +384,14 @@ void LiteSession::InitGraphInOutTensorsMap(const lite::Model *model) {
   }
 }
 
-void LiteSession::IsolateOutputTensor() {
+int LiteSession::IsolateOutputTensor() {
   for (Tensor *src_tensor : outputs_) {
     Tensor *new_tensor =
       new Tensor(src_tensor->data_type(), src_tensor->shape(), src_tensor->format(), Tensor::GRAPH_OUTPUT);
+    if (new_tensor == nullptr) {
+      MS_LOG(ERROR) << "duplicate new outptu failed.";
+      return RET_NULL_PTR;
+    }
     new_tensor->set_allocator(src_tensor->allocator()); /* GPU use opencl allocator */
     new_tensor->set_tensor_name(src_tensor->tensor_name() + "_duplicate");
     for (LiteQuantParam quant : src_tensor->quant_params()) {
@@ -420,7 +421,7 @@ void LiteSession::IsolateOutputTensor() {
         }
       }
 #ifndef DELEGATE_CLIP
-      if (subgraph->desc().delegate != nullptr) {
+      if (subgraph->desc().arch == kernel::kDelegate) {
         continue;
       }
 #endif
@@ -441,7 +442,7 @@ void LiteSession::IsolateOutputTensor() {
       }
     }
   }
-  return;
+  return RET_OK;
 }
 
 void LiteSession::FreePackOpWeight(const std::vector<kernel::LiteKernel *> &kernels) {
@@ -508,8 +509,14 @@ int LiteSession::CompileGraph(Model *model) {
   }
   InitGraphInputTensors(model);
   InitGraphOutputTensors(model);
+#ifndef ENABLE_FP16
+  if (context_->GetCpuInfo().enable_float16_) {
+    MS_LOG(WARNING) << unsupport_fp16_log;
+  }
+#endif
   // scheduler kernels
-  Scheduler scheduler(context_, ms_context_, model, &tensors_, inputs_, outputs_, is_train_session_, delegate_);
+  Scheduler scheduler(context_, ms_context_, model, &tensors_, inputs_, outputs_, is_train_session_, execution_plan_,
+                      delegate_, delegate_device_type_);
   scheduler.SetupSchedulerCb(std::move(sched_cb_));
   ret = scheduler.Schedule(&kernels_);
   if (ret != RET_OK) {
@@ -530,7 +537,12 @@ int LiteSession::CompileGraph(Model *model) {
 
 #ifdef ENABLE_MINDRT
   if (use_mindrt_run) {
-    IsolateOutputTensor();
+    ret = IsolateOutputTensor();
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Isolate output tensor failed.";
+      is_running_.store(false);
+      return ret;
+    }
     executor_ = new (std::nothrow) MindrtExecutor(&graph_output_map_);
   } else {
 #endif
@@ -581,7 +593,7 @@ int LiteSession::PrepareKernels(Model *model, bool use_mindrt_run) {
   for (auto kernel : this->kernels_) {
     kernel->FindInoutKernels(this->kernels_);
 #ifndef DELEGATE_CLIP
-    if (kernel->desc().delegate != nullptr) {
+    if (kernel->desc().arch == kernel::kDelegate) {
       all_kernels.push_back(kernel);
     } else {
 #endif
@@ -603,15 +615,15 @@ int LiteSession::PrepareKernels(Model *model, bool use_mindrt_run) {
 
   // init init_ref_count for subgraphs and kernels
   for (auto *kernel : this->kernels_) {
+    kernel->InitOutTensorInitRefCount();
 #ifndef DELEGATE_CLIP
-    if (kernel->desc().delegate != nullptr) {
+    if (kernel->desc().arch == kernel::kDelegate) {
       continue;
     }
 #endif
     if (IsIsolatedSubGraph(kernel)) {
       static_cast<kernel::SubGraphKernel *>(kernel)->InitInputTensorInitRefCount();
     }
-    kernel->InitOutTensorInitRefCount();
   }
   AdjustModelOutputTensorInitRefCount(model);
   for (auto kernel : this->kernels_) {
@@ -639,9 +651,9 @@ int LiteSession::RunGraph(const KernelCallBack &before, const KernelCallBack &af
   }
   MS_ASSERT(this->context_ != nullptr);
   if (before == nullptr && after == nullptr) {
-    ret = executor_->Run(this->inputs_, this->outputs_, this->kernels_, this->context_->allocator.get());
+    ret = executor_->Run(this->inputs_, this->outputs_, this->kernels_);
   } else {
-    ret = executor_->Run(this->inputs_, this->outputs_, this->kernels_, this->context_->allocator.get(), before, after);
+    ret = executor_->Run(this->inputs_, this->outputs_, this->kernels_, before, after);
   }
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "RunGraph failed : " << ret;
@@ -670,7 +682,13 @@ int LiteSession::Init(InnerContext *context) {
     return ret;
   }
   if (context->delegate != nullptr) {
+#ifndef DELEGATE_CLIP
     delegate_ = context->delegate;
+#else
+    MS_LOG(ERROR) << unsupport_delegate_log;
+    is_running_.store(false);
+    return RET_NOT_SUPPORT;
+#endif
   }
   ms_context_ = MSContextFromContext(context);
   if (ms_context_ == nullptr) {
@@ -678,6 +696,7 @@ int LiteSession::Init(InnerContext *context) {
     is_running_.store(false);
     return RET_NULL_PTR;
   }
+#ifndef DELEGATE_CLIP
 #if SUPPORT_NPU
   if (delegate_ == nullptr && context_->IsNpuEnabled()) {
     delegate_ = std::make_shared<NPUDelegate>(context_->GetNpuInfo());
@@ -685,6 +704,7 @@ int LiteSession::Init(InnerContext *context) {
       MS_LOG(ERROR) << "New delegate_ failed";
       return RET_ERROR;
     }
+    delegate_device_type_ = DT_NPU;
   }
 #endif
 #if GPU_TENSORRT
@@ -694,16 +714,19 @@ int LiteSession::Init(InnerContext *context) {
       MS_LOG(ERROR) << "New tensorrt delegate_ failed";
       return RET_ERROR;
     }
+    delegate_device_type_ = DT_GPU;
   }
 #endif
-#ifndef DELEGATE_CLIP
+
   if (delegate_ != nullptr) {
     auto delegate_ret = delegate_->Init();
-    if (delegate_ret == RET_NOT_SUPPORT) {
+    if (delegate_ret == mindspore::kLiteNotSupport) {
       MS_LOG(DEBUG) << "Delegate is unsupported";
+      delegate_.reset();
       delegate_ = nullptr;
-    }
-    if (delegate_ret == RET_ERROR) {
+    } else if (delegate_ret == mindspore::kSuccess) {
+      MS_LOG(INFO) << "Delegate init successfully";
+    } else {
       MS_LOG(ERROR) << "Delegate init failed";
       return RET_ERROR;
     }
@@ -855,7 +878,7 @@ int LiteSession::ReSizeKernels(const std::vector<kernel::LiteKernel *> &kernels)
     }
     auto ret = RET_OK;
 #ifndef DELEGATE_CLIP
-    if (kernel->desc().delegate != nullptr) {
+    if (kernel->desc().arch == kernel::kDelegate) {
       ret = kernel->ReSize();
     } else {
 #endif
@@ -916,14 +939,16 @@ int LiteSession::Resize(const std::vector<mindspore::tensor::MSTensor *> &inputs
 }
 
 int LiteSession::InitGPURuntime() {
-  CpuBindMode cpu_bind_mode = this->context_->device_list_.front().device_info_.cpu_device_info_.cpu_bind_mode_;
-  ActorThreadPool *thread_pool = this->context_->thread_pool();
-  if (thread_pool == nullptr) {
-    MS_LOG(ERROR) << "thread pool is nullptr";
-    is_running_.store(false);
-    return RET_NULL_PTR;
+  if (context_->IsCpuEnabled()) {
+    CpuBindMode cpu_bind_mode = context_->GetCpuDeviceInfo()->cpu_bind_mode_;
+    ActorThreadPool *thread_pool = this->context_->thread_pool();
+    if (thread_pool == nullptr) {
+      MS_LOG(ERROR) << "thread pool is nullptr";
+      is_running_.store(false);
+      return RET_NULL_PTR;
+    }
+    thread_pool->SetProcessAffinity(static_cast<BindMode>(cpu_bind_mode));
   }
-  thread_pool->SetProcessAffinity(static_cast<BindMode>(cpu_bind_mode));
 #if GPU_OPENCL
   if (this->context_->IsGpuEnabled()) {
     opencl_runtime_wrapper_ = new (std::nothrow) opencl::OpenCLRuntimeWrapper();
@@ -949,12 +974,19 @@ int LiteSession::InitGPURuntime() {
   }
 #endif
   // Setting the binding core will affect the opencl drive scheduling.
-  thread_pool->SetProcessAffinity(static_cast<BindMode>(NO_BIND));
+  if (context_->IsCpuEnabled()) {
+    ActorThreadPool *thread_pool = this->context_->thread_pool();
+    thread_pool->SetProcessAffinity(static_cast<BindMode>(NO_BIND));
+  }
   return RET_OK;
 }
 }  // namespace lite
 
 session::LiteSession *session::LiteSession::CreateSession(const lite::Context *context) {
+  if (context == nullptr) {
+    return nullptr;
+  }
+
   auto session = new (std::nothrow) lite::LiteSession();
   if (session == nullptr) {
     MS_LOG(ERROR) << "create session failed";
@@ -962,6 +994,11 @@ session::LiteSession *session::LiteSession::CreateSession(const lite::Context *c
   }
 
   mindspore::lite::InnerContext *inner_context = new (std::nothrow) mindspore::lite::InnerContext(context);
+  if (inner_context == nullptr) {
+    MS_LOG(ERROR) << "new inner context failed";
+    delete session;
+    return nullptr;
+  }
 
   auto ret = session->Init(inner_context);
   if (ret != mindspore::lite::RET_OK) {
@@ -1012,6 +1049,7 @@ int lite::LiteSession::CreateSessionByBuf(const char *model_buf, size_t size, se
   auto ret = session->CompileGraph(model);
   if (ret != lite::RET_OK) {
     MS_LOG(ERROR) << "Compile model failed";
+    model->buf = nullptr;
     delete model;
     return RET_ERROR;
   }

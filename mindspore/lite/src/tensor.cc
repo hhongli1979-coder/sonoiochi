@@ -19,7 +19,6 @@
 #include <string>
 #include <utility>
 #include <algorithm>
-#include <functional>
 #include "securec/include/securec.h"
 #include "include/errorcode.h"
 
@@ -336,6 +335,11 @@ void *Tensor::MutableData() {
       MS_LOG(WARNING) << "Malloc data failed";
     }
   }
+  Prepare();
+  return this->data_;
+}
+
+void *Tensor::data() {
   Prepare();
   return this->data_;
 }

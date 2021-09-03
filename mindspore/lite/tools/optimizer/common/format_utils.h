@@ -34,9 +34,9 @@ struct TransTypePair {
 };
 const std::unordered_map<std::string, std::vector<size_t>> &GetNHWCOpMap();
 const std::unordered_map<std::string, std::vector<size_t>> &GetNCHWOpMap();
-const std::unordered_map<int, int> &GetNC2NHAxisMap();
 const std::vector<std::string> &GetDynamicFormatOpList();
-Format GetFormat(const CNodePtr &cnode);
+bool IsDynamicFormatOp(const std::string &op_type);
+bool IsDynamicFormatOpWithAxis(const std::string &op_type);
 STATUS GetTransposePerm(const CNodePtr &cnode, std::vector<int> *perm);
 void RemoveIfMonad(const CNodePtr &cnode);
 bool IsMonadNode(const AnfNodePtr &node);

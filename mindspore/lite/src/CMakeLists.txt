@@ -84,9 +84,10 @@ set(LITE_SRC
         ${API_SRC}
         ${CMAKE_CURRENT_SOURCE_DIR}/common/context_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/file_utils.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/common/config_file.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/graph_util.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/common/log_adapter.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/common/log.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/lite_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/prim_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/tensor_util.cc
@@ -159,12 +160,10 @@ set(LITE_SRC
     ${KERNEL_REG_SRC}
     )
 
-if(MSLITE_DELEGATE_USE)
-    set(LITE_SRC
-            ${LITE_SRC}
-            ${CMAKE_CURRENT_SOURCE_DIR}/delegate/delegate.cc
-            )
-endif()
+set(LITE_SRC
+        ${LITE_SRC}
+        ${CMAKE_CURRENT_SOURCE_DIR}/delegate/delegate.cc
+        )
 
 if(MSLITE_GPU_BACKEND STREQUAL opencl)
     file(GLOB_RECURSE OPENCL_RUNTIME_SRC
@@ -233,6 +232,11 @@ add_subdirectory(runtime/kernel/arm)
 
 add_library(lite_src_mid OBJECT ${LITE_SRC})
 add_dependencies(lite_src_mid fbs_src)
+
+if(MSLITE_ENABLE_ACL)
+    add_subdirectory(runtime/kernel/ascend310)
+    link_directories(${ASCEND_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
+endif()
 
 add_library(mindspore-lite SHARED $<TARGET_OBJECTS:lite_src_mid>)
 set_target_properties(mindspore-lite PROPERTIES CLEAN_DIRECT_OUTPUT 1)
@@ -319,15 +323,16 @@ if(BUILD_MINDDATA STREQUAL "lite")
 endif()
 
 if(SUPPORT_TRAIN)
-  add_library(mindspore-lite-train SHARED ${TRAIN_SRC})
+  add_library(lite_train_src_mid OBJECT ${TRAIN_SRC})
+  add_dependencies(lite_train_src_mid fbs_src fbs_inner_src)
+
+  add_library(mindspore-lite-train SHARED $<TARGET_OBJECTS:lite_train_src_mid>)
   set_target_properties(mindspore-lite-train PROPERTIES OUTPUT_NAME "mindspore-lite-train")
-  add_dependencies(mindspore-lite-train fbs_src fbs_inner_src)
   set_target_properties(mindspore-lite-train PROPERTIES CLEAN_DIRECT_OUTPUT 1)
   target_link_libraries(mindspore-lite-train minddata-lite mindspore-lite)
 
-  add_library(mindspore-lite-train_static STATIC ${TRAIN_SRC})
+  add_library(mindspore-lite-train_static STATIC $<TARGET_OBJECTS:lite_train_src_mid>)
   set_target_properties(mindspore-lite-train_static PROPERTIES OUTPUT_NAME "mindspore-lite-train")
-  add_dependencies(mindspore-lite-train_static fbs_inner_src)
   set_target_properties(mindspore-lite-train_static PROPERTIES CLEAN_DIRECT_OUTPUT 1)
   target_link_libraries(mindspore-lite-train_static minddata-lite mindspore-lite)
 endif()
@@ -357,7 +362,7 @@ if(PLATFORM_ARM)
         target_link_libraries(mindspore-lite cpu_opt_kernel_mid nnacl_optimize_mid)
         target_link_libraries(mindspore-lite_static cpu_opt_kernel_mid nnacl_optimize_mid)
     endif()
-    if(ENABLE_FP16)
+    if(MSLITE_ENABLE_FP16)
         target_link_libraries(mindspore-lite cpu_fp16_kernel_mid nnacl_fp16_mid)
         target_link_libraries(mindspore-lite_static cpu_fp16_kernel_mid nnacl_fp16_mid)
     endif()
@@ -387,4 +392,9 @@ endif()
 if(ENABLE_MODEL_OBF)
     target_link_libraries(mindspore-lite ${OBF_LIB_DIR}/libmsdeobfuscator-lite.so)
     target_link_libraries(mindspore-lite_static ${OBF_LIB_DIR}/libmsdeobfuscator-lite.so)
+endif()
+
+if(MSLITE_ENABLE_ACL)
+    target_link_libraries(mindspore-lite ascend310_kernel_mid)
+    target_link_libraries(mindspore-lite_static ascend310_kernel_mid)
 endif()

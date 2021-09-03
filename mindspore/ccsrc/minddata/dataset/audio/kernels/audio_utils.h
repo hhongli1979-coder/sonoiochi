@@ -127,6 +127,29 @@ Status Biquad(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *out
   return LFilter(input, output, a_coeffs, b_coeffs, true);
 }
 
+/// \brief Apply contrast effect.
+/// \param input/output: Tensor of shape <..., time>.
+/// \param enhancement_amount: controls the amount of the enhancement.
+/// \return Status code.
+template <typename T>
+Status Contrast(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, T enhancement_amount) {
+  const float enhancement_zoom = 750.0;
+  T enhancement_amount_value = enhancement_amount / enhancement_zoom;
+  TensorShape output_shape{input->shape()};
+  std::shared_ptr<Tensor> out;
+  RETURN_IF_NOT_OK(Tensor::CreateEmpty(output_shape, input->type(), &out));
+  auto itr_out = out->begin<T>();
+  for (auto itr_in = input->begin<T>(); itr_in != input->end<T>(); itr_in++) {
+    T temp1, temp2 = 0;
+    temp1 = static_cast<T>(*itr_in) * (PI / 2);
+    temp2 = enhancement_amount_value * std::sin(temp1 * 4);
+    *itr_out = std::sin(temp1 + temp2);
+    itr_out++;
+  }
+  *output = out;
+  return Status::OK();
+}
+
 /// \brief Perform an IIR filter by evaluating difference equation.
 /// \param input/output: Tensor of shape <..., time>
 /// \param a_coeffs: denominator coefficients of difference equation of dimension of (n_order + 1).
@@ -231,8 +254,8 @@ Status TimeStretch(std::shared_ptr<Tensor> input, std::shared_ptr<Tensor> *outpu
 /// \param axis: Axis to apply masking on (1 -> frequency, 2 -> time).
 /// \param rnd: Number generator.
 /// \return Status code.
-Status RandomMaskAlongAxis(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int64_t mask_param,
-                           double mask_value, int axis, std::mt19937 rnd);
+Status RandomMaskAlongAxis(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t mask_param,
+                           float mask_value, int axis, std::mt19937 rnd);
 
 /// \brief Apply a mask along axis. All examples will have the same mask interval.
 /// \param input: Tensor of shape <..., freq, time>.
@@ -243,8 +266,16 @@ Status RandomMaskAlongAxis(const std::shared_ptr<Tensor> &input, std::shared_ptr
 /// \param mask_value: Value to assign to the masked columns.
 /// \param axis: Axis to apply masking on (1 -> frequency, 2 -> time).
 /// \return Status code.
-Status MaskAlongAxis(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int64_t mask_width,
-                     int64_t mask_start, double mask_value, int axis);
+Status MaskAlongAxis(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t mask_width,
+                     int32_t mask_start, float mask_value, int32_t axis);
+
+/// \brief Compute the norm of complex tensor input.
+/// \param power Power of the norm description (optional).
+/// \param input Tensor shape of <..., complex=2>.
+/// \param output Tensor shape of <..., complex=2>.
+/// \return Status code.
+Status ComplexNorm(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float power);
+
 }  // namespace dataset
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_AUDIO_KERNELS_AUDIO_UTILS_H_

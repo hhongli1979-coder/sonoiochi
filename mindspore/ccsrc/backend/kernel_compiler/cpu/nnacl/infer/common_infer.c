@@ -17,6 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "nnacl/infer/infer_register.h"
+#include "backend/kernel_compiler/cpu/nnacl/op_base.h"
 
 #ifndef CONTROLFLOW_TENSORLIST_CLIP
 int MallocTensorListData(TensorListC *tensor_list, TypeIdC dtype, const vvector *tensor_shape) {
@@ -74,6 +75,8 @@ bool TensorListIsFullyDefined(const int *shape, size_t shape_size) {
 
 int CheckAugmentNull(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                      const OpParameter *parameter) {
+  NNACL_CHECK_NULL_RETURN_ERR(inputs);
+  NNACL_CHECK_NULL_RETURN_ERR(outputs);
   for (size_t i = 0; i < inputs_size; i++) {
     if (inputs[i] == NULL) {
       return NNACL_NULL_PTR;
@@ -275,6 +278,7 @@ int GetElementNum(const TensorC *tensor) {
   }
   int res = 1;
   for (size_t i = 0; i < tensor->shape_size_; i++) {
+    MS_CHECK_INT_MUL_NOT_OVERFLOW(res, tensor->shape_[i], NNACL_ERRCODE_MUL_OVERFLOW);
     res = res * tensor->shape_[i];
   }
   return res;
@@ -447,7 +451,6 @@ REG_INFER(BinaryCrossEntropyGrad, PrimType_BinaryCrossEntropyGrad, CommonInferSh
 REG_INFER(BiasAdd, PrimType_BiasAdd, CommonInferShape)
 REG_INFER(Ceil, PrimType_Ceil, CommonInferShape)
 REG_INFER(Clip, PrimType_Clip, CommonInferShape)
-REG_INFER(ControlDepend, PrimType_ControlDepend, CommonInferShape)
 REG_INFER(Cos, PrimType_Cos, CommonInferShape)
 REG_INFER(Depend, PrimType_Depend, CommonInferShape)
 REG_INFER(Elu, PrimType_Elu, CommonInferShape)
@@ -455,7 +458,6 @@ REG_INFER(Erf, PrimType_Erf, CommonInferShape)
 REG_INFER(Exp, PrimType_ExpFusion, CommonInferShape)
 REG_INFER(FakeQuantWithMinMaxVars, PrimType_FakeQuantWithMinMaxVars, CommonInferShape)
 REG_INFER(Floor, PrimType_Floor, CommonInferShape)
-REG_INFER(If, PrimType_If, CommonInferShape)
 REG_INFER(InstanceNorm, PrimType_InstanceNorm, CommonInferShape)
 REG_INFER(IsFinite, PrimType_IsFinite, CommonInferShape)
 REG_INFER(LeakyRelu, PrimType_LeakyRelu, CommonInferShape)

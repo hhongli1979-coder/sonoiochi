@@ -36,11 +36,11 @@ int InstanceNormCPUKernel::Init() {
 }
 
 int InstanceNormCPUKernel::ReSize() {
-  param_->op_parameter_.thread_num_ = op_parameter_->thread_num_;
   auto in_tensor = in_tensors_.front();
   param_->batch_ = in_tensor->Batch();
   param_->inner_size_ = in_tensor->Height() * in_tensor->Width();
   param_->channel_ = in_tensor->Channel();
+  param_->op_parameter_.thread_num_ = MSMIN(UP_DIV(param_->channel_, C8NUM), op_parameter_->thread_num_);
   return RET_OK;
 }
 
@@ -73,10 +73,10 @@ int InstanceNormCPUKernel::Run() {
   gamma_data_ = reinterpret_cast<float *>(in_tensors_.at(1)->data_c());
   beta_data_ = reinterpret_cast<float *>(in_tensors_.at(2)->data_c());
   dst_data_ = reinterpret_cast<float *>(out_tensors_.at(0)->data_c());
-  MS_ASSERT(src_data_ != nullptr);
-  MS_ASSERT(gamma_data_ != nullptr);
-  MS_ASSERT(beta_data_ != nullptr);
-  MS_ASSERT(dst_data_ != nullptr);
+  CHECK_NULL_RETURN(src_data_);
+  CHECK_NULL_RETURN(gamma_data_);
+  CHECK_NULL_RETURN(beta_data_);
+  CHECK_NULL_RETURN(dst_data_);
   auto ret = ParallelLaunch(this->ms_context_, InstanceNormRun, this, op_parameter_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "InstanceNormRun error error_code[" << ret << "]";

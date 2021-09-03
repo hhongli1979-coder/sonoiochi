@@ -33,6 +33,32 @@
 namespace mindspore {
 namespace ps {
 namespace core {
+enum class TcpUserCommand {
+  kPush,
+  kPull,
+  kCount,
+  kReachThreshold,
+  kResetCount,
+  kGetMetadata,
+  kUpdateMetadata,
+  kCounterEvent,
+  kPullWeight,
+  kPushWeight,
+  kSyncIteration,
+  kNotifyLeaderToNextIter,
+  kPrepareForNextIter,
+  kProceedToNextIter,
+  kEndLastIter,
+  kStartFLJob,
+  kUpdateModel,
+  kGetModel,
+  kPushMetrics,
+  kNewInstance,
+  kQueryInstance,
+  kEnableFLS,
+  kDisableFLS
+};
+
 // CommunicatorBase is used to receive request and send response for server.
 // It is the base class of HttpCommunicator and TcpCommunicator.
 class CommunicatorBase {
@@ -54,7 +80,7 @@ class CommunicatorBase {
 
   virtual void RegisterMsgCallBack(const std::string &msg_type, const MessageCallback &cb) = 0;
 
-  bool SendResponse(const void *rsp_data, size_t rsp_len, std::shared_ptr<MessageHandler> msg_handler);
+  bool SendResponse(const void *rsp_data, size_t rsp_len, const std::shared_ptr<MessageHandler> &msg_handler);
 
   bool running() const;
 

@@ -51,10 +51,13 @@ std::string DbgServices::GetVersion() {
   return "1.4.0";
 }
 
-int32_t DbgServices::Initialize(std::string net_name, std::string dump_folder_path, bool is_sync_mode) {
+int32_t DbgServices::Initialize(std::string net_name, std::string dump_folder_path, bool is_sync_mode,
+                                uint32_t max_mem_usage) {
   MS_LOG(INFO) << "cpp DbgServices initialize network name " << net_name;
   MS_LOG(INFO) << "cpp DbgServices initialize dump folder path " << dump_folder_path;
   MS_LOG(INFO) << "cpp DbgServices initialize sync mode " << is_sync_mode;
+  MS_LOG(INFO) << "cpp DbgServices initialize maximum memory size for debugger internal cache " << max_mem_usage
+               << "MB.";
   if (debug_services_ == nullptr) {
     MS_LOG(EXCEPTION) << "Debugger services initialize failed as occur null pointer error,"
                       << "may be due to memory allocation failure, check as: top";
@@ -62,6 +65,9 @@ int32_t DbgServices::Initialize(std::string net_name, std::string dump_folder_pa
   debug_services_->SetNetName(net_name);
   debug_services_->SetDumpDir(dump_folder_path);
   debug_services_->SetSyncMode(is_sync_mode);
+  // Set the memory ratio used by tensor cache. Leave 50% for other debugger backend usage.
+  auto cache_mem_ratio = 0.5;
+  debug_services_->SetMemLimit(max_mem_usage * pow(2, 20) * cache_mem_ratio);
   return 0;
 }
 
@@ -226,7 +232,7 @@ unsigned int GetTensorSlot(tensor_info_t info) { return info.slot; }
 
 bool GetTensorIsOutput(tensor_info_t info) { return info.is_output; }
 
-std::vector<tensor_data_t> DbgServices::ReadTensors(std::vector<tensor_info_t> info) {
+std::vector<std::shared_ptr<TensorData>> DbgServices::ReadTensorsUtil(std::vector<tensor_info_t> info) {
   for (auto i : info) {
     MS_LOG(INFO) << "cpp DbgServices ReadTensor info name " << i.node_name << ", slot " << i.slot << ", iteration "
                  << i.iteration << ", rank_id " << i.rank_id << ", root_graph_id " << i.root_graph_id << ", is_output "
@@ -238,7 +244,6 @@ std::vector<tensor_data_t> DbgServices::ReadTensors(std::vector<tensor_info_t> i
   std::vector<unsigned int> iteration;
   std::vector<size_t> slot;
   std::vector<std::shared_ptr<TensorData>> result_list;
-  std::vector<tensor_data_t> tensors_read;
   std::vector<bool> is_output;
 
   std::transform(info.begin(), info.end(), std::back_inserter(backend_name), GetTensorFullName);
@@ -257,6 +262,12 @@ std::vector<tensor_data_t> DbgServices::ReadTensors(std::vector<tensor_info_t> i
   }
   debug_services_->ReadDumpedTensor(backend_name, slot, rank_id, iteration, root_graph_id, is_output, file_paths,
                                     &result_list);
+  for (auto result : result_list) {
+    std::string key_name_in_cache = result->GetName() + ":" + std::to_string(result->GetDeviceId()) + ":" +
+                                    std::to_string(result->GetRootGraphId()) + ":" +
+                                    std::to_string(result->GetIsOutput()) + ":" + std::to_string(result->GetSlot());
+    debug_services_->ReleaseInUsedStatus(key_name_in_cache);
+  }
   auto t2 = std::chrono::high_resolution_clock::now();
   /* Getting number of milliseconds as a double. */
   std::chrono::duration<double, std::milli> ms_double = t2 - t1;
@@ -264,10 +275,64 @@ std::vector<tensor_data_t> DbgServices::ReadTensors(std::vector<tensor_info_t> i
   MS_LOG(INFO) << "ReadTensors Took: " << ms_double.count() / 1000 << "s";
   MS_LOG(INFO) << "cpp after";
 
+  return result_list;
+}
+
+std::vector<tensor_data_t> DbgServices::ReadTensors(std::vector<tensor_info_t> info) {
+  std::vector<tensor_data_t> tensors_read;
+  std::vector<std::shared_ptr<TensorData>> result_list;
+  result_list = ReadTensorsUtil(info);
   for (auto result : result_list) {
     tensor_data_t tensor_data_item(result->GetDataPtr(), result->GetByteSize(), result->GetType(), result->GetShape());
     tensors_read.push_back(tensor_data_item);
   }
-  MS_LOG(INFO) << "cpp end";
   return tensors_read;
+}
+
+std::vector<TensorBaseData> DbgServices::ReadTensorsBase(std::vector<tensor_info_t> info) {
+  std::vector<TensorBaseData> tensors_read_base;
+  std::vector<std::shared_ptr<TensorData>> result_list;
+  result_list = ReadTensorsUtil(info);
+  for (auto result : result_list) {
+    if (!result->GetByteSize()) {
+      // tensor not found, adding empty tensor base.
+      TensorBaseData tensor_data_item(0, 0, {});
+      tensors_read_base.push_back(tensor_data_item);
+      continue;
+    }
+    TensorBaseData tensor_data_item(result->GetByteSize(), result->GetType(), result->GetShape());
+    tensors_read_base.push_back(tensor_data_item);
+  }
+  return tensors_read_base;
+}
+
+void AddTensorStatInfo(const DebugServices::TensorStat &tensor_statistics,
+                       std::vector<TensorStatData> *tensors_read_stat) {
+  if (tensors_read_stat == nullptr) {
+    MS_LOG(DEBUG) << "tensors_read_stat is nullptr.";
+    return;
+  }
+  TensorStatData tensor_data_item(
+    tensor_statistics.data_size, tensor_statistics.dtype, tensor_statistics.shape, tensor_statistics.is_bool,
+    tensor_statistics.max_value, tensor_statistics.min_value, tensor_statistics.avg_value, tensor_statistics.count,
+    tensor_statistics.neg_zero_count, tensor_statistics.pos_zero_count, tensor_statistics.nan_count,
+    tensor_statistics.neg_inf_count, tensor_statistics.pos_inf_count, tensor_statistics.zero_count);
+  tensors_read_stat->push_back(tensor_data_item);
+}
+
+std::vector<TensorStatData> DbgServices::ReadTensorsStat(std::vector<tensor_info_t> info) {
+  std::vector<TensorStatData> tensors_read_stat;
+  std::vector<std::shared_ptr<TensorData>> result_list;
+  result_list = ReadTensorsUtil(info);
+  for (auto result : result_list) {
+    if (!result->GetByteSize()) {
+      DebugServices::TensorStat tensor_statistics;
+      AddTensorStatInfo(tensor_statistics, &tensors_read_stat);
+      continue;
+    }
+    DebugServices::TensorStat tensor_statistics = debug_services_->GetTensorStatistics(result);
+    AddTensorStatInfo(tensor_statistics, &tensors_read_stat);
+  }
+
+  return tensors_read_stat;
 }

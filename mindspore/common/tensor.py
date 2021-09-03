@@ -21,6 +21,7 @@ from mindspore.communication.management import get_rank, get_group_size
 from . import dtype as mstype
 from ._register_for_tensor import tensor_operator_registry
 from .._c_expression import Tensor as Tensor_
+from .._c_expression import PynativeExecutor_
 from .._checkparam import Validator as validator
 
 __all__ = ['Tensor', 'RowTensor', 'SparseTensor']
@@ -341,6 +342,11 @@ class Tensor(Tensor_):
         """
         return Tensor(Tensor_.from_numpy(array))
 
+    def assign_value(self, value):
+        PynativeExecutor_.get_instance().execute_all_task()
+        self.assign_value_cpp(value)
+        return self
+
     def item(self, index=None):
         """
         Getitem from the Tensor with the index.
@@ -412,6 +418,7 @@ class Tensor(Tensor_):
     def asnumpy(self):
         """Convert tensor to numpy array."""
         self.init_check()
+        PynativeExecutor_.get_instance().execute_all_task()
         return Tensor_.asnumpy(self)
 
     def flush_from_cache(self):
@@ -1163,7 +1170,7 @@ class Tensor(Tensor_):
             >>> x = Tensor([1, 2, 3, -4, 0, 3, 2, 0]).astype("float32")
             >>> output = x.clip(0, 2)
             >>> print(output)
-            [1 2 2 0 0 2 2 0]
+            [1. 2. 2. 0. 0. 2. 2. 0.]
         """
         if xmin is None and xmax is None:
             raise ValueError("One of max or min must be given.")
@@ -1727,7 +1734,6 @@ class Tensor(Tensor_):
             Numpy arguments `dtype`, `out` and `where` are not supported.
 
         Args:
-            self (Tensor): A Tensor to be calculated.
             axis (Union[None, int, tuple(int)]): Axis or axes along which the standard
                 deviation is computed. Default: `None`.
 

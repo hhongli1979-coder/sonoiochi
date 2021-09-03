@@ -95,8 +95,10 @@ int ConvolutionFP16CPUKernel::InitTmpBuffer() {
 int ConvolutionFP16CPUKernel::Init() {
   CHECK_LESS_RETURN(in_tensors_.size(), 2);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  UpdateOriginWeightAndBias();
   if (op_parameter_->is_train_session_) {
     auto filter_tensor = in_tensors_.at(kWeightIndex);
+    CHECK_NULL_RETURN(filter_tensor);
     int in_channel = filter_tensor->Channel();
     int out_channel = filter_tensor->Batch();
     int oc8 = UP_ROUND(out_channel, col_tile_);
@@ -118,11 +120,13 @@ int ConvolutionFP16CPUKernel::Init() {
   return RET_OK;
 }
 
-void ConvolutionFP16CPUKernel::AdjustNumberOfThread() {
+int ConvolutionFP16CPUKernel::AdjustNumberOfThread() {
   auto out_tensor = out_tensors_.front();
+  CHECK_NULL_RETURN(out_tensor);
   int out_plane = out_tensor->Height() * out_tensor->Width();
   thread_count_ = MSMIN(op_parameter_->thread_num_, UP_DIV(out_plane, row_tile_));
   conv_param_->thread_num_ = thread_count_;
+  return RET_OK;
 }
 
 int ConvolutionFP16CPUKernel::ReSize() {
@@ -146,8 +150,6 @@ int ConvolutionFP16CPUKernel::RunImpl(int task_id) {
   MS_ASSERT(output_tensor != nullptr);
   auto input_ptr = reinterpret_cast<float16_t *>(input_tensor->data_c());
   auto output_ptr = reinterpret_cast<float16_t *>(output_tensor->data_c());
-  CHECK_NULL_RETURN(input_ptr);
-  CHECK_NULL_RETURN(output_ptr);
   if (output_tensor->format() == NC4HW4) {
     ConvOutNc8hw8Fp16(input_ptr, packed_input_, reinterpret_cast<float16_t *>(packed_weight_),
                       reinterpret_cast<float16_t *>(bias_data_), col_major_input_, output_ptr, task_id, conv_param_);

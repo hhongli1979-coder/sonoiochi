@@ -41,7 +41,7 @@ int ActivationCPUKernel::Init() {
       type_ != schema::ActivationType_TANH && type_ != schema::ActivationType_HSWISH &&
       type_ != schema::ActivationType_SWISH && type_ != schema::ActivationType_HSIGMOID &&
       type_ != schema::ActivationType_HARD_TANH && type_ != schema::ActivationType_GELU &&
-      type_ != schema::ActivationType_SOFTPLUS) {
+      type_ != schema::ActivationType_SOFTPLUS && type_ != schema::ActivationType_ELU) {
     MS_LOG(ERROR) << "Activation fp32 not support type: " << type_;
     return RET_ERROR;
   }
@@ -61,6 +61,9 @@ int ActivationCPUKernel::DoActivation(int task_id) {
   int count = MSMIN(stride, length - stride * task_id);
   if (count <= 0) {
     return RET_OK;
+  }
+  if (INT_MUL_OVERFLOW(stride, task_id)) {
+    return RET_ERROR;
   }
 
   auto ret = RET_OK;
@@ -87,6 +90,8 @@ int ActivationCPUKernel::DoActivation(int task_id) {
     ret = Gelu(input_addr + stride * task_id, count, output_addr + stride * task_id, true);
   } else if (type_ == schema::ActivationType_SOFTPLUS) {
     ret = Softplus(input_addr + stride * task_id, count, output_addr + stride * task_id);
+  } else if (type_ == schema::ActivationType_ELU) {
+    ret = Elu(input_addr + stride * task_id, count, output_addr + stride * task_id, alpha_);
   } else {
     MS_LOG(ERROR) << "Activation type error";
     return RET_ERROR;
@@ -98,6 +103,7 @@ int ActivationCPUKernel::DoActivation(int task_id) {
 }
 
 int ActivationRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
+  CHECK_NULL_RETURN(cdata);
   auto activation_kernel = reinterpret_cast<ActivationCPUKernel *>(cdata);
   MS_ASSERT(activation_kernel != nullptr);
   auto error_code = activation_kernel->DoActivation(task_id);

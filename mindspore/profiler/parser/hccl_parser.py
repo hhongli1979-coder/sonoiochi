@@ -59,6 +59,7 @@ class HcclParser:
     Args:
         source_dir (str): The hccl source dir.
         device_id (str): The device ID.
+        rank_id (str): The rank ID.
         output_path (str): The directory of the parsed file. Default: `./`.
 
     Raises:
@@ -68,11 +69,13 @@ class HcclParser:
     _parsed_hccl_file_name = 'hccl_raw_{}.csv'
     _col_names = ['step_num', 'communication_cost', 'wait_cost', 'link_info', 'communication_operator_cost']
 
-    def __init__(self, source_dir, device_id, output_path):
+    def __init__(self, source_dir, device_id, rank_id, output_path):
         self._dev_id = device_id
+        self._rank_id = rank_id
         self._source_dir = source_dir
         self._save_path = self._get_save_path(output_path)
-        self._step_timestamps_info = self._get_step_timestamps_info(output_path)
+        self._step_trace_info = self._get_step_trace_info(output_path)
+        self._communication_operator_name_mapping_info = self._get_communication_operator_name_mapping_info()
 
     def parse(self):
         """Parse communication info."""
@@ -135,14 +138,14 @@ class HcclParser:
         """
         output_path = self._validate_dir_path(output_path)
         return os.path.join(
-            output_path, self._parsed_hccl_file_name.format(self._dev_id)
+            output_path, self._parsed_hccl_file_name.format(self._rank_id)
         )
 
-    def _get_step_timestamps_info(self, source_dir):
-        """Get the start and end timestamps in a step."""
+    def _get_step_trace_info(self, source_dir):
+        """Get the start and end timestamps in a step and communication operators names."""
         file_path = os.path.join(
             source_dir,
-            f'step_trace_raw_{self._dev_id}_detail_time.csv'
+            f'step_trace_raw_{self._rank_id}_detail_time.csv'
         )
         try:
             file_path = validate_and_normalize_path(file_path)
@@ -155,23 +158,62 @@ class HcclParser:
 
         with open(file_path, 'r') as src_file:
             csv_reader = csv.reader(src_file)
+            # The first row of step trace file is like: step_num, start_point,...,communication_operator_name.
+            # The position number of the first communication operator name is 9.
+            communication_operators_names = next(csv_reader)[9:]
+
             # index_0:step_num, index_1:start_point, index_2:end_point
             # The unit of time stamp is 10ns. To convert it to μs, you need to divide it by 100.
             step_timestamps_info = [[info[0], float(info[1]) / 100, float(info[2]) / 100]
                                     for info in csv_reader if info[0].isdigit()]
 
-        return step_timestamps_info
+        return [communication_operators_names, step_timestamps_info]
+
+    def _get_communication_operator_name_mapping_info(self):
+        """Get the name of communication operators mapping between hccl and step trace."""
+        dir_path = self._validate_dir_path(self._source_dir)
+        # The name of the operator in hccl is like：operatorName_{Ordered_number}_xx_xx.
+        operators_names_in_hccl = [entry.name for entry in os.scandir(dir_path) if entry.is_dir()
+                                   and entry.name.endswith(self._dev_id)]
+        operators_names_in_hccl_set = set({i.split('_')[0] for i in operators_names_in_hccl})
+        op_names_in_hccl_dic = dict()
+        for item in operators_names_in_hccl_set:
+            op_names_in_hccl_dic[item] = sorted([i for i in operators_names_in_hccl if i.split('_')[0] == item],
+                                                key=lambda x: int(x.split('_')[1]))
+
+        # The op_info in step trace is like: [op_name,op_name_start_point,op_name_end_point]
+        # The name of the operator in step trace can be obtained every three.
+        # The name of the operator in step trace is like: stream_xx_xx_operatorName-opxx.
+        operators_names_in_step_trace = [self._step_trace_info[0][i]
+                                         for i in range(0, len(self._step_trace_info[0]), 3)]
+        op_names_in_step_trace_set = set({i.split('_')[3].split('-')[0] for i in operators_names_in_step_trace})
+        op_names_in_step_trace_dic = dict()
+        for item in op_names_in_step_trace_set:
+            op_names_in_step_trace_dic[item] = [i for i in operators_names_in_step_trace
+                                                if i.split('_')[3].split('-')[0] == item]
+
+        communication_operator_mapping_info = dict()
+        for hccl_key, hccl_value in op_names_in_hccl_dic.items():
+            for step_trace_key, step_trace_value in op_names_in_step_trace_dic.items():
+                if hccl_key.lower() == step_trace_key.lower():
+                    communication_operator_mapping_info[hccl_key] = list(zip(hccl_value, step_trace_value))
+
+        logger.info("Communication operator name mapping info is %s", communication_operator_mapping_info)
+
+        return communication_operator_mapping_info
 
     def _calculate_the_step_by_timestamp(self, timestamp):
         """Calculate the step according to the timestamp."""
-        step_timestamps_len = len(self._step_timestamps_info)
+        # index0:communication_operator_name, index1:step_timestamps_info
+        step_timestamps_info = self._step_trace_info[1]
+        step_timestamps_len = len(step_timestamps_info)
         # index_0:step_num, index_1:start_point, index_2:end_point
-        if timestamp < self._step_timestamps_info[0][1]:
-            step_num = 1
-        elif self._step_timestamps_info[step_timestamps_len - 1][2] < timestamp:
-            step_num = self._step_timestamps_info[step_timestamps_len - 1][0]
+        if timestamp < step_timestamps_info[0][1]:
+            step_num = "1"
+        elif step_timestamps_info[step_timestamps_len - 1][2] < timestamp:
+            step_num = step_timestamps_info[step_timestamps_len - 1][0]
         else:
-            for item in self._step_timestamps_info:
+            for item in step_timestamps_info:
                 if item[1] <= timestamp < item[2]:
                     step_num = item[0]
         return step_num
@@ -180,11 +222,20 @@ class HcclParser:
         """Obtain time-consuming information of all communication operators."""
         operators_cost_info = dict()
         dir_path = self._validate_dir_path(dir_path)
-        operators_dir = [entry.name for entry in os.scandir(dir_path) if entry.is_dir()]
+        operators_dir = [entry.name for entry in os.scandir(dir_path) if entry.is_dir()
+                         and entry.name.endswith(self._dev_id)]
         operator_dir_path = [os.path.join(dir_path, operator_dir) for operator_dir in operators_dir]
         for operator_dir in operator_dir_path:
             operator_cost = self._calculate_communication_operator_cost(operator_dir)
             operator_name = os.path.basename(operator_dir)
+            op_mapping_info = self._communication_operator_name_mapping_info.get(operator_name.split('_')[0], [])
+            # index1: operator name in step trace.
+            op_mapping_name = [item[1] for item in op_mapping_info if item[0] == operator_name]
+            if not op_mapping_name:
+                logger.warning("The mapping relationship between op name in hccl and op name in step trace "
+                               "cannot be found. Use op name in hccl to show the name of the communication operator.")
+            else:
+                operator_name = op_mapping_name[0]
             operators_cost_info[operator_name] = operator_cost
         return operators_cost_info
 
@@ -221,7 +272,7 @@ class HcclParser:
         """Calculate the time-consuming of communication operator in one execution round."""
 
         def _inner_calculate_communication_operator_iter_cost(events):
-            total_notify_wait = self._calculate_notify_wait_time(events)
+            total_notify_wait = HcclParser._calculate_notify_wait_time(events)
             # Divide information by src dst rank_id.
             src_dst_dict = self._divide_communication_info_by_src_dst_rank(events)
             src_dst_link_info = self._calculate_src_dst_link_info(src_dst_dict)
@@ -254,7 +305,8 @@ class HcclParser:
                 mainstream_communication_operator_iter_cost[1],
                 total_communication_operator_iter_cost[2]]
 
-    def _divide_communication_info_by_thread(self, trace_events: list):
+    @staticmethod
+    def _divide_communication_info_by_thread(trace_events: list):
         """Divide information by thread."""
         threads_dict = dict()
         for item in trace_events:
@@ -352,7 +404,8 @@ class HcclParser:
                     result_dict[key][link_type_key] = sdma_total_cost
         return result_dict
 
-    def _calculate_adma_link_info(self, trace_event: list):
+    @staticmethod
+    def _calculate_adma_link_info(trace_event: list):
         """
         Calculate RDMA link info.
 
@@ -420,7 +473,8 @@ class HcclParser:
             if sdma_communication_size else 0
         return [sdma_communication_time, sdma_communication_size, sdma_bandwidth]
 
-    def _calculate_notify_wait_time(self, trace_event: list):
+    @staticmethod
+    def _calculate_notify_wait_time(trace_event: list):
         """Calculate notify wait time."""
         total_notify_wait_time = 0
         for item in trace_event:
@@ -441,10 +495,11 @@ class HcclParser:
         wait_cost_average = sum([i[2] for i in communication_info]) / communication_info_size
         link_info = [i[3] for i in communication_info]
         calculate_type = 'average'
-        link_average_info = self._calculate_link_value(link_info, calculate_type)
+        link_average_info = HcclParser._calculate_link_value(link_info, calculate_type)
         return [communication_cost_average, wait_cost_average, link_average_info]
 
-    def _calculate_link_value(self, link_info: list, calculate_type):
+    @staticmethod
+    def _calculate_link_value(link_info: list, calculate_type):
         """Calculate link average or total value."""
         result_dict = dict()
         for item in link_info:

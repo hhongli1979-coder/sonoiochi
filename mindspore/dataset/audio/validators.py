@@ -169,6 +169,39 @@ def check_bass_biquad(method):
     return new_method
 
 
+def check_biquad_cutoff_freq(cutoff_freq):
+    """Wrapper method to check the parameters of cutoff_freq."""
+    type_check(cutoff_freq, (float, int), "cutoff_freq")
+    check_float32(cutoff_freq, "cutoff_freq")
+
+
+def check_contrast(method):
+    """Wrapper method to check the parameters of Contrast."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [enhancement_amount], _ = parse_user_args(method, *args, **kwargs)
+        type_check(enhancement_amount, (float, int), "enhancement_amount")
+        check_value(enhancement_amount, [0, 100], "enhancement_amount")
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_lowpass_biquad(method):
+    """Wrapper method to check the parameters of LowpassBiquad."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [sample_rate, cutoff_freq, Q], _ = parse_user_args(method, *args, **kwargs)
+        check_biquad_sample_rate(sample_rate)
+        check_biquad_cutoff_freq(cutoff_freq)
+        check_biquad_Q(Q)
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
 def check_time_stretch(method):
     """Wrapper method to check the parameters of TimeStretch."""
 
@@ -205,6 +238,17 @@ def check_masking(method):
         check_non_negative_float32(mask_start, "mask_start")
         type_check(mask_value, (int, float), "mask_value")
         check_non_negative_float64(mask_value, "mask_value")
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_complex_norm(method):
+    """Wrapper method to check the parameters of ComplexNorm."""
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [power], _ = parse_user_args(method, *args, **kwargs)
+        check_non_negative_float32(power, "power")
         return method(self, *args, **kwargs)
 
     return new_method

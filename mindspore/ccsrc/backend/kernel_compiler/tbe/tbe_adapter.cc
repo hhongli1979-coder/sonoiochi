@@ -30,6 +30,7 @@
 #include "backend/kernel_compiler/tbe/tbe_dynaminc_shape_util.h"
 #include "backend/kernel_compiler/tbe/tbe_json/tbe_json_utils.h"
 #include "utils/json_operation_utils.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace kernel {
@@ -58,10 +59,16 @@ int TypeStrToDstType(const std::string &type_str) {
 }
 
 }  // namespace
-std::unordered_set<std::string> TbeAdapter::input_order_adjusted_ops_ = {
-  kConv2DBackpropInputOpName, kConv2DBackpropFilterOpName, kLogSoftmaxGradOpName,
-  kLayerNormGradOpName,       kLayerNormXBackpropOpName,   kLayerNormBetaGammaBackpropOpName,
-  kMinimumGradOpName,         kMaximumGradOpName,          kApplyCenteredRMSPropOpName};
+std::unordered_set<std::string> TbeAdapter::input_order_adjusted_ops_ = {kConv2DBackpropInputOpName,
+                                                                         kConv2DBackpropFilterOpName,
+                                                                         kLogSoftmaxGradOpName,
+                                                                         kLayerNormGradOpName,
+                                                                         kLayerNormXBackpropOpName,
+                                                                         kLayerNormXBackpropV2OpName,
+                                                                         kLayerNormBetaGammaBackpropOpName,
+                                                                         kMinimumGradOpName,
+                                                                         kMaximumGradOpName,
+                                                                         kApplyCenteredRMSPropOpName};
 
 std::map<std::string, FAttrsPass> TbeAdapter::build_json_attr_pass_map_ = {
   // TODO(xxx): tbeadapter max and min
@@ -328,6 +335,11 @@ std::string TbeAdapter::GetNodeFusionType(const mindspore::CNodePtr &cnode) {
 
 std::string TbeAdapter::FormatPass(const std::string &format, const size_t &origin_shape_size) {
   if (format == kOpFormat_DEFAULT) {
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
+      return kOpFormat_NCHW;
+    }
     return origin_shape_size == kNCHWShapeSize ? kOpFormat_NCHW : kOpFormat_ND;
   } else if (format == kOpFormat_FRAC_Z) {
     return kOpFormat_FRACTAL_Z;

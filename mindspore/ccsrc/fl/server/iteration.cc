@@ -29,6 +29,7 @@ class Server;
 
 Iteration::~Iteration() {
   move_to_next_thread_running_ = false;
+  next_iteration_cv_.notify_all();
   if (move_to_next_thread_.joinable()) {
     move_to_next_thread_.join();
   }
@@ -93,6 +94,9 @@ void Iteration::InitRounds(const std::vector<std::shared_ptr<ps::core::Communica
     while (move_to_next_thread_running_.load()) {
       std::unique_lock<std::mutex> lock(next_iteration_mutex_);
       next_iteration_cv_.wait(lock);
+      if (!move_to_next_thread_running_.load()) {
+        break;
+      }
       MoveToNextIteration(is_last_iteration_valid_, move_to_next_reason_);
     }
   });
@@ -222,12 +226,12 @@ bool Iteration::EnableServerInstance(std::string *result) {
   std::unique_lock<std::mutex> lock(instance_mtx_);
   if (is_instance_being_updated_) {
     *result = "The instance is being updated. Please retry enabling server later.";
-    MS_LOG(WARNING) << result;
+    MS_LOG(WARNING) << *result;
     return false;
   }
   if (instance_state_.load() == InstanceState::kFinish) {
     *result = "The instance is completed. Please do not enabling server now.";
-    MS_LOG(WARNING) << result;
+    MS_LOG(WARNING) << *result;
     return false;
   }
 
@@ -236,6 +240,7 @@ bool Iteration::EnableServerInstance(std::string *result) {
 
   instance_state_ = InstanceState::kRunning;
   *result = "Enabling FL-Server succeeded.";
+  MS_LOG(INFO) << *result;
 
   // End enabling server instance.
   is_instance_being_updated_ = false;
@@ -259,7 +264,7 @@ bool Iteration::DisableServerInstance(std::string *result) {
   if (instance_state_.load() == InstanceState::kDisable) {
     *result = "Disabling FL-Server succeeded.";
     MS_LOG(INFO) << *result;
-    return false;
+    return true;
   }
 
   // Start disabling server instance.
@@ -269,9 +274,11 @@ bool Iteration::DisableServerInstance(std::string *result) {
   instance_state_ = InstanceState::kDisable;
   if (!ForciblyMoveToNextIteration()) {
     *result = "Disabling instance failed. Can't drop current iteration and move to the next.";
-    MS_LOG(ERROR) << result;
+    MS_LOG(ERROR) << *result;
     return false;
   }
+  *result = "Disabling FL-Server succeeded.";
+  MS_LOG(INFO) << *result;
 
   // End disabling server instance.
   is_instance_being_updated_ = false;
@@ -293,8 +300,9 @@ bool Iteration::NewInstance(const nlohmann::json &new_instance_json, std::string
 
   // Reset current instance.
   instance_state_ = InstanceState::kFinish;
-  MS_LOG(INFO) << "Proceed to a new instance.";
+  Server::GetInstance().WaitExitSafeMode();
   WaitAllRoundsFinish();
+  MS_LOG(INFO) << "Proceed to a new instance.";
   for (auto &round : rounds_) {
     MS_ERROR_IF_NULL_W_RET_VAL(round, false);
     round->Reset();
@@ -302,6 +310,9 @@ bool Iteration::NewInstance(const nlohmann::json &new_instance_json, std::string
   iteration_num_ = 1;
   LocalMetaStore::GetInstance().set_curr_iter_num(iteration_num_);
   ModelStore::GetInstance().Reset();
+  if (metrics_ != nullptr) {
+    metrics_->Clear();
+  }
 
   // Update the hyper-parameters on server and reinitialize rounds.
   if (!UpdateHyperParams(new_instance_json)) {
@@ -508,13 +519,6 @@ bool Iteration::BroadcastMoveToNextIterRequest(bool is_last_iter_valid, const st
 void Iteration::HandleMoveToNextIterRequest(const std::shared_ptr<ps::core::MessageHandler> &message) {
   MS_ERROR_IF_NULL_WO_RET_VAL(message);
   MS_ERROR_IF_NULL_WO_RET_VAL(communicator_);
-  MoveToNextIterResponse proceed_to_next_iter_rsp;
-  proceed_to_next_iter_rsp.set_result("success");
-  if (!communicator_->SendResponse(proceed_to_next_iter_rsp.SerializeAsString().data(),
-                                   proceed_to_next_iter_rsp.SerializeAsString().size(), message)) {
-    MS_LOG(ERROR) << "Sending response failed.";
-    return;
-  }
 
   MoveToNextIterRequest proceed_to_next_iter_req;
   (void)proceed_to_next_iter_req.ParseFromArray(message->data(), SizeToInt(message->len()));
@@ -528,6 +532,14 @@ void Iteration::HandleMoveToNextIterRequest(const std::shared_ptr<ps::core::Mess
   // Synchronize the iteration number with leader server.
   iteration_num_ = last_iter_num;
   Next(is_last_iter_valid, reason);
+
+  MoveToNextIterResponse proceed_to_next_iter_rsp;
+  proceed_to_next_iter_rsp.set_result("success");
+  if (!communicator_->SendResponse(proceed_to_next_iter_rsp.SerializeAsString().data(),
+                                   proceed_to_next_iter_rsp.SerializeAsString().size(), message)) {
+    MS_LOG(ERROR) << "Sending response failed.";
+    return;
+  }
 }
 
 void Iteration::Next(bool is_iteration_valid, const std::string &reason) {
@@ -540,7 +552,9 @@ void Iteration::Next(bool is_iteration_valid, const std::string &reason) {
     MS_LOG(INFO) << "Iteration " << iteration_num_ << " is successfully finished.";
   } else {
     // Store last iteration's model because this iteration is considered as invalid.
-    const auto &model = ModelStore::GetInstance().GetModelByIterNum(iteration_num_ - 1);
+    const auto &iter_to_model = ModelStore::GetInstance().iteration_to_model();
+    size_t latest_iter_num = iter_to_model.rbegin()->first;
+    const auto &model = ModelStore::GetInstance().GetModelByIterNum(latest_iter_num);
     ModelStore::GetInstance().StoreModelByIterNum(iteration_num_, model);
     MS_LOG(WARNING) << "Iteration " << iteration_num_ << " is invalid. Reason: " << reason;
   }
@@ -634,7 +648,7 @@ bool Iteration::SummarizeIteration() {
 
   metrics_->set_fl_name(ps::PSContext::instance()->fl_name());
   metrics_->set_fl_iteration_num(ps::PSContext::instance()->fl_iteration_num());
-  metrics_->set_cur_iteration_num(iteration_num_ - 1);
+  metrics_->set_cur_iteration_num(iteration_num_);
   metrics_->set_instance_state(instance_state_.load());
   metrics_->set_loss(loss_);
   metrics_->set_accuracy(accuracy_);
@@ -705,7 +719,7 @@ bool Iteration::ReInitRounds() {
   std::vector<RoundConfig> new_round_config = {
     {"startFLJob", true, start_fl_job_time_window, true, start_fl_job_threshold},
     {"updateModel", true, update_model_time_window, true, update_model_threshold}};
-  if (!Iteration::GetInstance().ReInitForUpdatingHyperParams(new_round_config)) {
+  if (!ReInitForUpdatingHyperParams(new_round_config)) {
     MS_LOG(ERROR) << "Reinitializing for updating hyper-parameters failed.";
     return false;
   }
@@ -727,7 +741,6 @@ bool Iteration::ReInitRounds() {
   }
   return true;
 }
-
 }  // namespace server
 }  // namespace fl
 }  // namespace mindspore
