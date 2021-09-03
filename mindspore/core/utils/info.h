@@ -127,7 +127,7 @@ class TraceContext {
   std::string func_name_;
 };
 
-class DebugInfo : public Base {
+class MS_CORE_API DebugInfo : public Base {
  public:
   DebugInfo();
 

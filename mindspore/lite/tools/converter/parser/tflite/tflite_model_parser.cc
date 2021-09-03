@@ -54,7 +54,7 @@ std::unique_ptr<tflite::ModelT> TfliteModelParser::ReadTfliteModel(const std::st
   return tflite::UnPackModel(tflite_model_buf_);
 }
 
-FuncGraphPtr TfliteModelParser::Parse(const converter::ConverterParameters &flag) {
+api::FuncGraphPtr TfliteModelParser::Parse(const converter::ConverterParameters &flag) {
   auto model_file = flag.model_file;
   // load graph
   tflite_model_ = ReadTfliteModel(model_file);
@@ -99,7 +99,9 @@ FuncGraphPtr TfliteModelParser::Parse(const converter::ConverterParameters &flag
   MS_CHECK_TRUE_RET(attr_value != nullptr, nullptr);
   res_graph_->set_attr("graph_name", attr_value);
   std::set<FuncGraphPtr> all_func_graphs = {};
-  GetAllFuncGraph(res_graph_, &all_func_graphs);
+  auto func_graph = std::dynamic_pointer_cast<FuncGraph>(res_graph_);
+  MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
+  GetAllFuncGraph(func_graph, &all_func_graphs);
 
   if ((status = CommonAnfAdjust(all_func_graphs)) != RET_OK) {
     MS_LOG(ERROR) << "AdjustForAnf failed.";
@@ -113,7 +115,7 @@ FuncGraphPtr TfliteModelParser::Parse(const converter::ConverterParameters &flag
   }
   auto unify_format = std::make_shared<UnifyFormatToNHWC>(kFmkTypeTflite, false);
   MS_CHECK_TRUE_RET(unify_format != nullptr, nullptr);
-  if (!unify_format->Run(res_graph_)) {
+  if (!unify_format->Run(func_graph)) {
     MS_LOG(ERROR) << "Run insert transpose failed.";
     return nullptr;
   }
