@@ -10,10 +10,10 @@ You should create a new obs bucket named se-net and Create the following folder 
 se-net
 ├── code                         #  Store SE-net code
 ├── output                       #  Store result of train on Modelarts
-├── output_exportAIR			       #  Store result of export on Modelarts
+├── output_exportAIR             #  Store result of export on Modelarts
   └── result                     #  Store CKPT and AIR
 ├── dataset                      #  Store the data set
-├── log							             #  Store the log file
+├── log                          #  Store the log file
 └── log_exportAIR                #  Store the exportAIR_log file
 ```
 
