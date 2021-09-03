@@ -36,7 +36,6 @@ from src.dataset import dataset_AwA, dataset_CUB, SingleDataIterable, DoubleData
 from src.demnet import MyTrainOneStepCell
 from src.set_parser import set_parser
 from src.utils import acc_cfg, backbone_cfg, param_cfg, withlosscell_cfg, save_min_acc_cfg
-from src.accuracy import compute_accuracy_att, compute_accuracy_word, compute_accuracy_fusion
 
 if __name__ == "__main__":
     # Set graph mode, device id
@@ -124,37 +123,20 @@ if __name__ == "__main__":
     epoch_size = args.epoch_size
     print("============== Starting Training ==============")
     if np.equal(args.distribute, True):
-        now = time.localtime()
-        nowt = time.strftime("%Y-%m-%d-%H:%M:%S", now)
-        print(nowt)
         loss_cb = LossMonitor(interval_step)
         ckpt_config = CheckpointConfig(save_checkpoint_steps=interval_step)
         ckpt_callback = ModelCheckpoint(prefix='auto_parallel', config=ckpt_config)
         t1 = time.time()
-        model.train(epoch_size, train_dataset=custom_data, callbacks=[loss_cb, ckpt_callback], dataset_sink_mode=False)
-        end = time.time()
-        t3 = 1000 * (end - t1) / (88 * epoch_size)
-        print('total time:', end - start)
+        model.train(epoch_size, train_dataset=custom_data, callbacks=[loss_cb, ckpt_callback])
+        t2 = time.time()
+        t3 = 1000 * (t2 - t1) / (88 * epoch_size)
+        print('total time:', t2 - start, 'seconds')
         print('speed_8p = %.3f ms/step'%t3)
-        now = time.localtime()
-        nowt = time.strftime("%Y-%m-%d-%H:%M:%S", now)
-        print(nowt)
     else:
-        for i in range(epoch_size):
-            t1 = time.time()
-            model.train(1, train_dataset=custom_data, callbacks=LossMonitor(interval_step), dataset_sink_mode=False)
-            t2 = time.time()
-            t3 = 1000 * (t2 - t1) / 88
-            if args.train_mode == 'att':
-                acc = compute_accuracy_att(net, pred_len, test_att, test_x, test_id, test_label)
-            elif args.train_mode == 'word':
-                acc = compute_accuracy_word(net, pred_len, test_word, test_x, test_id, test_label)
-            else:
-                acc = compute_accuracy_fusion(net, pred_len, test_att, test_word, test_x, test_id, test_label)
-            if acc > acc_max:
-                acc_max = acc
-                if acc_max > save_min_acc:
-                    save_checkpoint(net, ckpt_file_name)
-            print('epoch:', i + 1, 'accuracy = %.5f'%acc, 'speed = %.3f ms/step'%t3)
-        end = time.time()
-        print("total time:", end - start)
+        t1 = time.time()
+        model.train(epoch_size, train_dataset=custom_data, callbacks=LossMonitor(interval_step))
+        save_checkpoint(net, ckpt_file_name)
+        t2 = time.time()
+        t3 = 1000 * (t2 - t1) / (88 * epoch_size)
+        print("total time:", t2 - start, 'seconds')
+        print('speed_1p = %.3f ms/step'%t3)
