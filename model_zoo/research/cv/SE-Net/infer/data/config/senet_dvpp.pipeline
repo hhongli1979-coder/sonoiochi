@@ -1,0 +1,54 @@
+{
+"senet_dvpp": {
+    "appsrc": {
+		"factory": "appsrc",
+		"next": "imageDecoder"
+	},
+	"imageDecoder": {
+        "props": {
+            "imageFormat": "jpeg"
+        },
+        "factory": "mxpi_imagedecoder",
+        "next": "imageResize"
+    },
+    "imageResize": {
+            "props": {
+                "resizeHeight": "256",
+                "resizeWidth": "256"
+            },
+            "factory": "mxpi_imageresize",
+            "next": "modelInfer"
+    },
+    "modelInfer": {
+        "props": {
+			"modelPath": "../senet_dvpp.om",
+            "labelPath": "../imagenet1000_clsidx_to_labels.names"
+        },
+		"factory": "mxpi_modelinfer",
+        "next": "modelPostprocess"
+        },
+    "modelPostprocess": {
+        "props": {
+            "dataSource": "modelInfer",
+            "postProcessConfigPath": "../postProcess_config.cfg",
+            "labelPath": "../imagenet1000_clsidx_to_labels.names",
+            "postProcessLibPath": "/home/data/xj_mindx/mxVision/lib/modelpostprocessors/libresnet50postprocess.so"
+        },
+        "factory": "mxpi_classpostprocessor",
+        "next": "dataserialize"
+    },    
+
+	"dataserialize": {
+		"props": {
+			"outputDataKeys": "modelPostprocess"
+		},
+		"factory": "mxpi_dataserialize",
+		"next": "appsink"
+	},
+	"appsink": {
+        "factory": "appsink"
+    }
+
+
+}
+}
