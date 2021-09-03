@@ -159,7 +159,9 @@ int TrainSession::InitCallBack() {
 }
 
 int TrainSession::AllocTensors(const std::vector<kernel::LiteKernel *> &kernels) {
-  if (!IS_STATIC_ALLOCATOR(allocator_)) return RET_OK;
+  if (!IS_STATIC_ALLOCATOR(allocator_)) {
+    return RET_OK;
+  }
   OptAllocator allocator;
   std::unordered_map<lite::Tensor *, int> ref_count;
   std::unordered_map<lite::Tensor *, size_t> offset_map;
@@ -552,9 +554,15 @@ void TrainSession::CompileEvalOutputs() {
       }
     }
   }
-  if (eval_output_node_map_.size() == 0) eval_output_node_map_ = orig_output_node_map_;
-  if (eval_output_tensor_map_.size() == 0) eval_output_tensor_map_ = orig_output_tensor_map_;
-  if (eval_output_tensor_names_.size() == 0) eval_output_tensor_names_ = orig_output_tensor_names_;
+  if (eval_output_node_map_.size() == 0) {
+    eval_output_node_map_ = orig_output_node_map_;
+  }
+  if (eval_output_tensor_map_.size() == 0) {
+    eval_output_tensor_map_ = orig_output_tensor_map_;
+  }
+  if (eval_output_tensor_names_.size() == 0) {
+    eval_output_tensor_names_ = orig_output_tensor_names_;
+  }
 }
 
 void TrainSession::CompileTrainOutputs() {
@@ -562,9 +570,13 @@ void TrainSession::CompileTrainOutputs() {
   train_output_tensor_map_.clear();
   train_output_tensor_names_.clear();
   for (auto kernel : this->train_kernels_) {
-    if (orig_output_node_map_.find(kernel->name()) == orig_output_node_map_.end()) continue;
+    if (orig_output_node_map_.find(kernel->name()) == orig_output_node_map_.end()) {
+      continue;
+    }
     // Mask out optimizer out tensors
-    if (IsMaskOutput(kernel)) continue;
+    if (IsMaskOutput(kernel)) {
+      continue;
+    }
     // insert if not already in
     if (train_output_node_map_.find(kernel->name()) == train_output_node_map_.end()) {
       auto *ms_tensor = kernel->out_tensors().at(0);
@@ -582,9 +594,15 @@ void TrainSession::CompileTrainOutputs() {
       }
     }
   }
-  if (train_output_node_map_.size() == 0) train_output_node_map_ = orig_output_node_map_;
-  if (train_output_tensor_map_.size() == 0) train_output_tensor_map_ = orig_output_tensor_map_;
-  if (train_output_tensor_names_.size() == 0) train_output_tensor_names_ = orig_output_tensor_names_;
+  if (train_output_node_map_.size() == 0) {
+    train_output_node_map_ = orig_output_node_map_;
+  }
+  if (train_output_tensor_map_.size() == 0) {
+    train_output_tensor_map_ = orig_output_tensor_map_;
+  }
+  if (train_output_tensor_names_.size() == 0) {
+    train_output_tensor_names_ = orig_output_tensor_names_;
+  }
 }
 
 void TrainSession::BuildInferenceKernelsRecursive(kernel::LiteKernel *kernel, std::vector<kernel::LiteKernel *> *v) {
