@@ -1130,7 +1130,7 @@ FunctionBlockPtr Parser::ParseIf(const FunctionBlockPtr &block, const py::object
 
   // If the return_ is set, it has its own continuation block
   if (false_end->func_graph()->get_return() == nullptr) {
-    MS_LOG(INFO) << "false_end jump to after";
+    MS_LOG(DEBUG) << "false_end jump to after";
     false_end->Jump(after_block, {});
   }
 

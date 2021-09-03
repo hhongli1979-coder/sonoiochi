@@ -749,11 +749,11 @@ void DepComputer::Recompute(const FuncGraphPtr &fg) {
   }
 }
 
-FuncGraphSetPtr FuncGraphParentsTotalComputer::SeekParents(const FuncGraphPtr &fg,
-                                                           const std::shared_ptr<FuncGraphSet> &parents) {
-  if (parents->contains(fg)) {
+FuncGraphSetPtr FuncGraphParentsTotalComputer::SeekParents(const FuncGraphPtr &fg, size_t seen_num) {
+  if (fg->seen_ == seen_num) {
     return std::make_shared<FuncGraphSet>();
   }
+  FuncGraphSetPtr parents = std::make_shared<FuncGraphSet>();
 
   // Append all the fvs in fg.
   auto &fvs = fg->free_variables();
@@ -764,10 +764,9 @@ FuncGraphSetPtr FuncGraphParentsTotalComputer::SeekParents(const FuncGraphPtr &f
   // Search the fv in fg's child func graph.
   auto &fgs = fg->func_graphs_used();
   for (auto &item : fgs) {
+    fg->seen_ = seen_num;
     auto gt = item.first;
-    auto new_path = parents;
-    new_path->insert(fg);
-    parents->update(SeekParents(gt, new_path));
+    parents->update(SeekParents(gt, seen_num));
   }
   (void)parents->erase(fg);
   return parents;
@@ -775,8 +774,7 @@ FuncGraphSetPtr FuncGraphParentsTotalComputer::SeekParents(const FuncGraphPtr &f
 
 void FuncGraphParentsTotalComputer::RealRecompute(FuncGraphPtr fg) {
   MS_EXCEPTION_IF_NULL(fg);
-  auto parents = std::make_shared<FuncGraphSet>();
-  func_graph_parents_total_analysis_[fg].update(SeekParents(fg, parents));
+  func_graph_parents_total_analysis_[fg].update(SeekParents(fg, NewFgSeenGeneration()));
 }
 
 bool set_len_compare(const FuncGraphSetPair &lhs, const FuncGraphSetPair &rhs) {

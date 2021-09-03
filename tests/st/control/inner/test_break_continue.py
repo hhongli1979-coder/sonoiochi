@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -24,6 +24,7 @@ from mindspore.common.parameter import Parameter
 
 context.set_context(mode=context.GRAPH_MODE, save_graphs=False)
 grad_all = C.GradOperation(get_all=True)
+
 
 class ForBreakForwardNet(nn.Cell):
     def __init__(self, max_cycles=10):
@@ -138,6 +139,7 @@ def test_while_break_forward():
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_while_break_backward():
+    context.set_context(mode=context.GRAPH_MODE, save_graphs=False)
     x = Tensor(np.array(1), mstype.int32)
     y = Tensor(np.array(3), mstype.int32)
     forward_net = WhileBreakForwardNet(max_cycles=10)
@@ -197,7 +199,7 @@ def test_if_after_if_in_while_break_forward():
     x = Tensor(np.array(1), mstype.int32)
     y = Tensor(np.array(3), mstype.int32)
     # Graph Mode
-    context.set_context(mode=context.GRAPH_MODE)
+    context.set_context(mode=context.GRAPH_MODE, save_graphs=False)
     graph_forward_net = IfAfterIfInWhileBreakForwardNet(max_cycles=10)
     graph_mode_out = graph_forward_net(x, y)
 
@@ -407,6 +409,7 @@ def test_while_after_while_in_while_break_backward():
 class TwoBreakDeadForwardNet(nn.Cell):
     def __init__(self):
         super(TwoBreakDeadForwardNet, self).__init__()
+        self.zero = Tensor(np.array(0), mstype.int32)
 
     def construct(self, x):
         while x < 5:
@@ -473,5 +476,5 @@ def test_for_in_for_break():
     y = Tensor(np.array(20), mstype.float32)
     z = Tensor(np.array(2), mstype.float32)
     forward_net = ForInFor2BreakForwardNet()
-    graph_out = forward_net(x, y, x)
+    graph_out = forward_net(x, y, z)
     print("test_for_in_for_break graph out:", graph_out)

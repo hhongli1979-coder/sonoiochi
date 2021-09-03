@@ -42,7 +42,15 @@ class PartialEliminater : public AnfVisitor {
     X_ = nullptr;
     Xs_.clear();
     auto &inputs = node->cast<CNodePtr>()->inputs();
-    Visit(inputs[0]);
+    size_t arg_start_idx;
+    // {prim::kPrimPartial, {prim::kPrimPartial,Xs},Ys} => {prim::kPrimPartial,Xs,Ys}
+    if (IsPrimitiveCNode(node, prim::kPrimPartial)) {
+      arg_start_idx = 2;
+      Visit(inputs[1]);
+    } else {
+      arg_start_idx = 1;
+      Visit(inputs[0]);
+    }
 
     if (Xs_.size() == 0) {
       return nullptr;
@@ -50,12 +58,15 @@ class PartialEliminater : public AnfVisitor {
 
     // {X, Xs, Ys}
     std::vector<AnfNodePtr> args{};
+    if (arg_start_idx == 2) {
+      args.push_back(node->cast<CNodePtr>()->input(0));
+    }
     const auto &xs_size = Xs_.size();
     // Xs_ don't have monad or Ys_ is 0.
     if (!HasAbstractMonad(Xs_.back()) || inputs.empty()) {
       args.push_back(X_);
       (void)std::copy(Xs_.begin(), Xs_.end(), std::back_inserter(args));
-      (void)std::copy(inputs.begin() + 1, inputs.end(), std::back_inserter(args));
+      (void)std::copy(inputs.begin() + arg_start_idx, inputs.end(), std::back_inserter(args));
       TraceGuard guard(std::make_shared<TracePartialTransform>(node->debug_info()));
       auto new_node = node->func_graph()->NewCNode(args);
       return new_node;
@@ -76,7 +87,7 @@ class PartialEliminater : public AnfVisitor {
     }
     args.push_back(X_);
     // Ys first;
-    (void)std::copy(inputs.begin() + 1, inputs.end(), std::back_inserter(args));
+    (void)std::copy(inputs.begin() + arg_start_idx, inputs.end(), std::back_inserter(args));
     (void)std::copy(Xs_.begin(), Xs_.end(), std::back_inserter(args));
     TraceGuard guard(std::make_shared<TracePartialTransform>(node->debug_info()));
     auto new_node = node->func_graph()->NewCNode(args);

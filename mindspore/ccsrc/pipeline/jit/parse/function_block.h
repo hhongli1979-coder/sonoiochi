@@ -75,7 +75,7 @@ class FunctionBlock : public std::enable_shared_from_this<FunctionBlock> {
   void AddIsolatedNode(const AnfNodePtr &target);
   void AttachIsolatedNodesBeforeReturn();
   const std::vector<FunctionBlock *> &prev_blocks() { return prev_blocks_; }
-  bool is_dead_block()  const {return is_dead_block_;}
+  bool is_dead_block() const { return is_dead_block_; }
   void SetAsDeadBlock();
 
  private:
@@ -127,7 +127,7 @@ class FunctionBlock : public std::enable_shared_from_this<FunctionBlock> {
   //         break
   //    else :
   //         break
-  //    x = x - 1   #This afetr block is a dead block
+  //    x = x - 1   #This after block is a dead block
   bool is_dead_block_{false};
 };
 

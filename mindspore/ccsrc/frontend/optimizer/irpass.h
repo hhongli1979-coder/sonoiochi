@@ -228,6 +228,13 @@ inline bool IsCNodeDup(const AnfNodePtr &node) {
   return (inp0 != nullptr) && inp0->isa<CNode>();
 }
 
+inline bool IsPartialCaller(const AnfNodePtr &node) {
+  if (IsPrimitiveCNode(node, prim::kPrimPartial)) {
+    return IsPrimitiveCNode(node->cast<CNodePtr>()->input(1));
+  }
+  return IsCNodeDup(node);
+}
+
 // check if the cnode is a switch cnode
 inline bool IsCNodeSwitch(const AnfNodePtr &node) {
   if (node != nullptr) {
