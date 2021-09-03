@@ -434,6 +434,7 @@ if(PLATFORM_ARM32)
     add_compile_definitions(ENABLE_ARM32)
     add_compile_definitions(ENABLE_ARM)
 endif()
+
 if(PLATFORM_ARM64)
     add_compile_definitions(ENABLE_ARM64)
     add_compile_definitions(ENABLE_ARM)

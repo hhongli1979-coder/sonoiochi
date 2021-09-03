@@ -74,6 +74,7 @@ if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86" || $backen
     fi
 fi
 
+
 if [[ $backend == "all" || $backend == "codegen_and_train" ]]; then
     # run codegen
     sh $cur_path/scripts/run_benchmark_codegen.sh -r $release_path -m $models_path -d $device_id -e $backend
