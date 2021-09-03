@@ -414,6 +414,9 @@ class _PynativeExecutor:
         if BROADCAST_PHASE not in phase and _get_parameter_broadcast():
             _parameter_broadcast(obj, auto_parallel_mode)
 
+    def execute_all_task(self):
+        self._executor.execute_all_task()
+
     def __call__(self, obj, *args, **kwargs):
         args = args + tuple(kwargs.values())
         return self._executor(obj, args)

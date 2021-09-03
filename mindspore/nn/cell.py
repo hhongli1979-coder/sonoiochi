@@ -411,6 +411,7 @@ class Cell(Cell_):
         if isinstance(output, Parameter):
             output = output.data
         _pynative_executor.end_graph(self, output, *inputs, **kwargs)
+        _pynative_executor.execute_all_task()
         return output
 
     def _add_attr(self, name, value):
