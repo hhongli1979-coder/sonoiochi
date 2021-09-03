@@ -25,8 +25,6 @@ config_hrnetv2_w48 = ed({
     "output_path": None,
     "checkpoint_url": None,
     "checkpoint_path": None,
-    "eval_data_url": None,
-    "eval_data_path": None,
     "run_distribute": False,
     "device_target": "Ascend",
     "workers": 8,

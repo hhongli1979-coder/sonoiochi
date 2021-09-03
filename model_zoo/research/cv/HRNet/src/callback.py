@@ -23,13 +23,13 @@ import numpy as np
 
 def get_confusion_matrix(label, pred, shape, num_classes, ignore_label):
     """Calcute the confusion matrix by given label and pred."""
-    output = pred.transpose(0, 2, 3, 1)  # NHWC
-    seg_pred = np.asarray(np.argmax(output, axis=3), dtype=np.uint8)  # NHW
-    seg_gt = np.asarray(label[:, :shape[-2], :shape[-1]], dtype=np.int32)  # NHW
+    output = pred.transpose(0, 2, 3, 1)
+    seg_pred = np.asarray(np.argmax(output, axis=3), dtype=np.uint8)
+    seg_gt = np.asarray(label[:, :shape[-2], :shape[-1]], dtype=np.int32)
 
-    ignore_index = seg_gt != ignore_label  # NHW
-    seg_gt = seg_gt[ignore_index]  # NHW
-    seg_pred = seg_pred[ignore_index]  # NHW
+    ignore_index = seg_gt != ignore_label
+    seg_gt = seg_gt[ignore_index]
+    seg_pred = seg_pred[ignore_index]
 
     index = (seg_gt * num_classes + seg_pred).astype(np.int32)
     label_count = np.bincount(index)

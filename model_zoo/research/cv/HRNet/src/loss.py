@@ -100,7 +100,7 @@ class CrossEntropyWithLogitsAndWeights(_Loss):
         logits = self.resize(logits)
         labels_int = self.cast(labels, mstype.int32)
         labels_int = self.reshape(labels_int, (-1,))
-        logits_ = self.transpose(logits, (0, 2, 3, 1))  # (12, 1024, 2048, 19)
+        logits_ = self.transpose(logits, (0, 2, 3, 1))
         logits_ = self.reshape(logits_, (-1, self.num_classes))
         labels_float = self.cast(labels_int, mstype.float32)
         weights = self.zeros(labels_float.shape, mstype.float32)

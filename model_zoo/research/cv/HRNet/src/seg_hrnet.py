@@ -291,7 +291,6 @@ class HighResolutionNet(nn.Cell):
         extra = config.model.extra
         super(HighResolutionNet, self).__init__()
 
-        # stem net
         self.conv1 = nn.Conv2d(3, 64, kernel_size=3, stride=2, pad_mode='pad', padding=1,
                                has_bias=False)
         self.bn1 = BatchNorm2d(64, momentum=BN_MOMENTUM)
@@ -430,7 +429,6 @@ class HighResolutionNet(nn.Cell):
 
         modules = []
         for i in range(num_modules):
-            # multi_scale_output is only used last module
             if not multi_scale_output and i == num_modules - 1:
                 reset_multi_scale_output = False
             else:
@@ -461,7 +459,6 @@ class HighResolutionNet(nn.Cell):
 
         x_list = []
         for i in range(self.stage2_cfg['NUM_BRANCHES']):
-            # if self.transition1[i] is not None:
             if self.flag1[i] is not None:
                 x_list.append(self.transition1[i](x))
             else:
@@ -470,7 +467,6 @@ class HighResolutionNet(nn.Cell):
 
         x_list = []
         for i in range(self.stage3_cfg['NUM_BRANCHES']):
-            # if self.transition2[i] is not None:
             if self.flag2[i] is not None:
                 if i < self.stage2_cfg['NUM_BRANCHES']:
                     x_list.append(self.transition2[i](y_list[i]))
@@ -482,7 +478,6 @@ class HighResolutionNet(nn.Cell):
 
         x_list = []
         for i in range(self.stage4_cfg['NUM_BRANCHES']):
-            # if self.transition3[i] is not None:
             if self.flag3[i] is not None:
                 if i < self.stage3_cfg['NUM_BRANCHES']:
                     x_list.append(self.transition3[i](y_list[i]))
@@ -492,7 +487,6 @@ class HighResolutionNet(nn.Cell):
                 x_list.append(y_list[i])
         x = self.stage4(x_list)
 
-        # Upsampling
         out1, out2, out3, out4 = x
         h, w = ops.Shape()(out1)[2:]
         x1 = ops.Cast()(out1, mindspore.dtype.float32)

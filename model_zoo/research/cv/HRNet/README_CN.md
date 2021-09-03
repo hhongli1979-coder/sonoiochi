@@ -1,79 +1,66 @@
-# High-resolution networks (HRNets) for Semantic Segmentation
+# 目录
 
-## 目录
+<!-- TOC -->
 
-* [目录](#目录)
-* [介绍](#介绍)
-* [分割模型](#分割模型)
-* [快速开始](#快速开始)
-* [参考文献](#参考文献)
+- [目录](#目录)
+- [HRNet描述](#hrnet描述)
+    - [概述](#概述)
+    - [论文](#论文)
+- [模型架构](#模型架构)
+- [数据集](#数据集)
+- [环境要求](#环境要求)
+- [快速入门](#快速入门)
+- [脚本说明](#脚本说明)
+    - [脚本及样例代码](#脚本及样例代码)
+    - [脚本参数](#脚本参数)
+    - [训练过程](#训练过程)
+        - [用法](#用法)
+            - [Ascend处理器环境运行](#ascend处理器环境运行)
+            - [训练时推理](#训练时推理)
+        - [结果](#结果)
+    - [评估过程](#评估过程)
+        - [用法](#用法-1)
+            - [Ascend处理器环境运行](#ascend处理器环境运行-1)
+        - [结果](#结果-1)
+    - [推理过程](#推理过程)
+- [模型描述](#模型描述)
+    - [性能](#性能)
+        - [评估性能](#评估性能)
+            - [Cityscapes上HRNetV2-W48的性能](#cityscapes上HRNetV2-w48的性能)
+- [随机情况说明](#随机情况说明)
+- [ModelZoo主页](#modelzoo主页)
 
-## 介绍
+<!-- /TOC -->
 
-本代码是基于MindSpore框架实现的 [high-resolution representations for Semantic Segmentation](https://arxiv.org/abs/1904.04514) 。
+# HRNet描述
 
-通过在HRNet中添加一个如下图所示的简单的分割头部，综合四个不同分辨率的特征图，通过一层1x1的卷积融合这些特征图，然后再将输出传递进分类器进行分类。训练和验证使用的数据集是Cityscapes。
+## 概述
 
-![HRNet-v2-seg](figures/seg-hrnet.png)
+HRNet是一个全能型的CV骨干网络，可用于图像分类、语义分割、面部识别等多种CV任务的特征提取阶段。该网络通过在整个处理过程中连接从高到低分辨率的卷积来维持高分辨率表示，并通过重复地融合不同成并行分支的卷积来产生强分辨率表示。
 
-## 分割模型
+如下为MindSpore使用Cityscapes数据集对HRNetV2-W48进行训练的示例，完成语义分割任务。其中V2表示头部版本，W48表示网络宽度（一号分支特征图的通道数）为48。使用8卡Ascend 910训练需要1000周期，能够达到mIoU值0.7915。
 
-使用ImageNet的预训练模型初始化模型参数。可通过该链接获取预训练模型：[j5rg](https://pan.baidu.com/s/1goeT9vH54if2SVGgXxjORQ)。
+## 论文
 
-上述预训练模型并非是通过使用ImageNet训练基于MindSpore框架实现的用于图像分类的HRNet或得到的，而是由 [官方提供的PyTorch预训练模型](https://github.com/HRNet/HRNet-Image-Classification) 转换而来的。转化脚本可参考博客： [Convert PyTorch checkpoint file to MindSpore](https://blog.csdn.net/weixin_41008021/article/details/119350204) 。
+1. [High-Resolution Representations for Labeling Pixels and Regions](https://arxiv.org/abs/1904.04514)
 
-### 模型
+# 模型架构
 
-在Cityscapes数据集上的表现。模型训练和验证的输入尺寸为512x1024和1024x2048。
+HRNet的总体架构如下:
 
-超参数设置如”训练和验证“章节所示，得到的模型性能如下所示。
+![HRNet](figures/seg-hrnet.png)
 
-|    model    | Train Set | Test Set | #Params | GFLOPs | Multi-scale | Flip | mIoU  | Link |
-| :---------: | :-------: | :------: | :-----: | :----: | :---------: | :--: | :---: | ---- |
-| HRNetV2-W48 |   Train   |   Val    |  65.8M  | 696.2  |     No      |  No  | 79.15 |      |
+选用V2头部实现语义分割任务，V2头部结构如下：
 
-## 快速开始
+![head-v2](figures/head-v2.png)
 
-### 安装
+# 数据集
 
-1. 安装 MindSpore=r1.2
-2. git clone
-3. 安装依赖包：pip install -r requirements.txt
+使用数据集：[Cityscapes](https://www.cityscapes-dataset.com/)
 
-工程中文件的布局应如下所示：
+Cityscapes数据集包含5000幅高质量像素级别精细注释的街城市道场景图像。图像按2975/500/1525的分割方式分为三组，分别用于训练、验证和测试。数据集中共包含30类实体，其中19类用于验证。
 
-```bash
-├─ seg-hrnet
-│  ├─ data
-│  │  ├─ cityscapes
-│  │  │  ├─ leftImg8bit
-│  │  │  │  └─ [original_images]
-│  │  │  ├─ gtFine
-│  │  │  │  └─ [label_images]
-│  │  │  ├─ train.lst
-│  │  │  └─ val.lst
-│  ├─ src
-│  │  ├─ model_utils
-│  │  │  └─ moxing_adapter.py
-│  │  ├─ config.py
-│  │  ├─ basedataset.py
-│  │  ├─ cityscapes.py
-│  │  ├─ loss.py
-│  │  ├─ callback.py
-│  │  ├─ seg_hrnet.py
-│  │  └─ utils.py
-│  ├─ train_out
-│  ├─ loss_log_files
-│  ├─ ImageNet-pretrained-hrnet48.ckpt
-│  ├─ train.py
-│  └─ eval.py
-```
-
-### 数据准备
-
-需要下载数据集 [Cityscapes](https://www.cityscapes-dataset.com/)。
-
-数据集的存储目录布局应如下所示：
+数据集下载后的结构模式如下：
 
 ```bash
 $SEG_ROOT/data
@@ -86,80 +73,294 @@ $SEG_ROOT/data
 │  └─ val.lst
 ```
 
-### 训练和验证
+# 环境要求
 
-支持在本地机器、ModelArts上单卡、多卡训练和在单卡验证；
+- 硬件（Ascend）
+    - 准备Ascend处理器搭建硬件环境
+- 框架
+    - [Mindspore](https://www.mindspore.cn/install/en)
+- 如需查看详情，请参见如下资源：
+    - [MindSpore教程](https://www.mindspore.cn/tutorials/zh-CN/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/zh-CN/master/index.html)
 
-支持训练时验证，将参数`eval_callback`设为`True`，并设置验证频率`eval_interval`，意为每训练N个周期执行一次验证。验证结束会保存当前最佳checkpoint。
+# 快速入门
 
-1. **在本地机器训练和验证**
+通过官方网站安装MindSpore后，您可以按照如下步骤进行训练和评估：
 
-1. 训练
+- Ascend处理器环境运行
 
-   使用单卡训练：
+```bash
+# 分布式训练
+sh scripts/run_distribute_train.sh [RANK_TABLE_FILE] [DATASET_PATH] [TRAIN_OUTPUT_PATH] [CHECKPOINT_PATH] [EVAL_CALLBACK]
 
-   ```bash
-   sh scripts/run_standalone_train.sh [DEVICE_ID] [DATASET_PATH] [TRAIN_OUTPUT_PATH] [CHECKPOINT_PATH] [EVAL_CALLBACK]
-   ```
+# 分布式训练，从指定周期开始恢复训练
+sh scripts/run_distribute_train.sh [RANK_TABLE_FILE] [DATASET_PATH] [TRAIN_OUTPUT_PATH] [CHECKPOINT_PATH] [BEGIN_EPOCH] [EVAL_CALLBACK]
 
-   或
+# 单机训练
+sh scripts/run_standalone_train.sh [DEVICE_ID] [DATASET_PATH] [TRAIN_OUTPUT_PATH] [CHECKPOINT_PATH] [EVAL_CALLBACK]
 
-   ```bash
-   sh scripts/run_standalone_train.sh [DEVICE_ID] [DATASET_PATH] [TRAIN_OUTPUT_PATH] [CHECKPOINT_PATH] [BEGIN_EPOCH] [EVAL_CALLBACK]
-   ```
+# 单机训练，从指定周期开始恢复训练
+sh scripts/run_standalone_train.sh [DEVICE_ID] [DATASET_PATH] [TRAIN_OUTPUT_PATH] [CHECKPOINT_PATH] [BEGIN_EPOCH] [EVAL_CALLBACK]
 
-   使用多卡训练：
+# 运行评估
+sh scripts/run_eval.sh [DEVICE_ID] [DATASET_PATH] [CHECKPOINT_PATH]
+```
 
-   ```bash
-   sh scripts/run_distribute_train.sh [RANK_TABLE_FILE] [DATASET_PATH] [TRAIN_OUTPUT_PATH] [CHECKPOINT_PATH] [EVAL_CALLBACK]
-   ```
+如果要在ModelArts上进行模型的训练，可以参考ModelArts的[官方指导文档](https://support.huaweicloud.com/modelarts/)开始进行模型的训练和推理，具体操作如下：
 
-   或
+```bash
+# 在ModelArts上使用分布式训练示例：
+# 
+```
 
-   ```bash
-   sh scripts/run_distribute_train.sh [RANK_TABLE_FILE] [DATASET_PATH] [TRAIN_OUTPUT_PATH] [CHECKPOINT_PATH] [BEGIN_EPOCH] [EVAL_CALLBACK]
-   ```
+# 脚本说明
 
-2. 验证
+## 脚本及样例代码
 
-   ```bash
-   sh scripts/run_eval.sh [DEVICE_ID] [DATASET_PATH] [CHECKPOINT_PATH]
-   ```
+```bash
+├─ seg-hrnet
+│  ├─ scripts
+│  │  ├─ run_standalone_train.sh			# 启动Ascend单机训练（单卡）
+│  │  ├─ run_distribute_train.sh			# 启动Ascend分布式训练（8卡）
+│  │  └─ run_eval.sh						# 启动Asend单机评估（单卡）
+│  ├─ data
+│  │  ├─ cityscapes
+│  │  │  ├─ leftImg8bit
+│  │  │  │  └─ [original_images]			# 数据集图像文件
+│  │  │  ├─ gtFine
+│  │  │  │  └─ [label_images]				# 数据集标签文件
+│  │  │  ├─ train.lst						# 训练集存储路径列表
+│  │  │  └─ val.lst							# 验证集存储路径列表
+│  ├─ src
+│  │  ├─ model_utils
+│  │  │  └─ moxing_adapter.py				# ModelArts设备配置
+│  │  ├─ config.py							# 参数配置
+│  │  ├─ basedataset.py						# 数据集生成器基类
+│  │  ├─ cityscapes.py						# Cityscapes数据集生成器
+│  │  ├─ loss.py							# 损失函数
+│  │  ├─ callback.py						# 训练时推理回调函数
+│  │  ├─ seg_hrnet.py						# HRNet骨干网
+│  │  └─ utils.py							# 参数初始化函数
+│  ├─ train_out
+│  ├─ ImageNet-pretrained-hrnet48.ckpt		# 预训练模型
+│  ├─ train.py								# 训练模型
+│  └─ eval.py								# 评估模型
+```
 
-#### 2. 在ModelArts训练和验证
+## 脚本参数
 
-1. 训练
+在配置文件中可以同时配置训练参数和评估参数。
 
-   多卡训练
+```python
+{
+    "data_url": None,							# 数据集OBS存储路径
+    "data_path": None,							# 数据集本地机器存储路径
+    "train_url": None,							# 训练输出OBS存储路径
+    "output_path": None,						# 训练输出本地机器存储路径
+    "checkpoint_url": None,						# checkpoint文件OBS存储路径
+    "checkpoint_path": None,					# checkpoint文件本地机器存储路径
+    "run_distribute": False,					# 是否为分布式运行
+    "device_target": "Ascend",					# 运行平台
+    "workers": 8,
+    "modelarts": False,							# 是否在ModelArts上运行
+    "lr": 0.0015,								# 基础学习率
+    "lr_power": 4e-10,							# 学习率调整因子
+    "save_checkpoint_epochs": 20,				# 存储checkpoint的频率
+    "keep_checkpoint_max": 20,					# 保存checkpoint的个数
+    "total_epoch": 1000,						# 总训练周期
+    "begin_epoch": 0,							# 开始周期
+    "end_epoch": 1000,							# 结束周期
+    "batchsize": 4,								# 输入张量批次大小
+    "eval_callback": False,						# 是否使用训练时推理
+    "eval_interval": 50,						# 训练时推理的频率
+    "train": {
+        "train_list": "/train.lst",				# 训练集文件存储路径列表
+        "image_size": [512, 1024],				# 训练输入图像大小
+        "base_size": 2048,						# 训练图像的基础大小
+        "multi_scale": True,					# 是否随机放缩图像
+        "flip": True,							# 是否翻转图像
+        "downsample_rate": 1,					# 下采样率
+        "scale_factor": 16,						# 方法因子
+        "shuffle": True,						# 是否混洗
+        "param_initializer": "TruncatedNormal",	# 参数初始化方法
+        "opt_momentum": 0.9,					# 动量优化器
+        "wd": 0.0005,							# 权重衰减
+        "num_samples": 0						# 采样数
+    },
+    "dataset": {
+        "name": "Cityscapes",					# 数据集名称
+        "num_classes": 19,						# 类别数量
+        "ignore_label": 255,					# 不被考虑的类别标签值
+        "mean": [0.485, 0.456, 0.406],			# 均值
+        "std": [0.229, 0.224, 0.225],			# 方差
 
-   | 参数名称               | 参数类型 | 传入值                                            |
-   | ---------------------- | -------- | ------------------------------------------------- |
-   | train_url              | str      | [Storage path of checkpoints.]                    |
-   | data_url               | str      | [Storage path of dataset.]                        |
-   | modelarts              | str      | True                                              |
-   | device_target          | str      | Ascend                                            |
-   | run_distribute         | str      | True                                              |
-   | checkpoint_url             | str      | [Storage path of ImageNet pretrained checkpoint.] |
-   | begin_epoch            | int      | 0                                                 |
-   | end_epoch              | int      | 1000                                              |
-   | batchsize              | int      | 4                                                 |
-   | eval_callback          | str      | True                                              |
-   | eval_interval          | int      | 20                                                |
+    },
+    "eval": {
+        "eval_list": "/val.lst",				# 验证集文件存储路径列表
+        "image_size": [1024, 2048],				# 评估输入图像大小
+        "base_size": 2048,						# 评估图像基础大小
+        "batch_size": 1,						# 评估输入批次大小
+        "num_samples": 0,						# 采样数
+        "flip": False,							# 是否翻转图像
+        "multi_scale": False,					# 是否使用多尺寸特征图
+        "scale_list": [1]						# 放大尺寸列表
+    },
+    "model": {									# 模型相关参数
+        "name": "seg_hrnet_w48",				# 模型名称
+        "extra": {
+            "FINAL_CONV_KERNEL": 1,
+            "STAGE1": {							# stage1参数
+                "NUM_MODULES": 1,				# High-resolution module数量
+                "NUM_BRANCHES": 1,				# 分支数量
+                "BLOCK": "BOTTLENECK",			# 残差块类型
+                "NUM_BLOCKS": [4],				# 各分支残差块数量
+                "NUM_CHANNELS": [64],			# 各分支特征图通道数
+                "FUSE_METHOD": "SUM"			# 分支融合方式
+            },
+            "STAGE2": {							# stage2参数
+                "NUM_MODULES": 1,
+                "NUM_BRANCHES": 2,
+                "BLOCK": "BASIC",
+                "NUM_BLOCKS": [4, 4],
+                "NUM_CHANNELS": [48, 96],
+                "FUSE_METHOD": "SUM"
+            },
+            "STAGE3": {							# stage3参数
+                "NUM_MODULES": 4,
+                "NUM_BRANCHES": 3,
+                "BLOCK": "BASIC",
+                "NUM_BLOCKS": [4, 4, 4],
+                "NUM_CHANNELS": [48, 96, 192],
+                "FUSE_METHOD": "SUM"
+            },
+            "STAGE4": {							# stage4参数
+                "NUM_MODULES": 3,
+                "NUM_BRANCHES": 4,
+                "BLOCK": "BASIC",
+                "NUM_BLOCKS": [4, 4, 4, 4],
+                "NUM_CHANNELS": [48, 96, 192, 384],
+                "FUSE_METHOD": "SUM"
+            }
+        },
+    },
+    "loss": {
+        "loss_scale": 10,						# 损失等级
+        "use_weights": True,
+    },
+}
+```
 
-   如果需要单卡训练，仅需要将`run_distribute`设为`False`，并选择单卡。
+## 训练过程
 
-2. 验证
+### 用法
 
-   使用单卡进行验证。
+#### Ascend处理器环境运行
 
-   | 参数名称      | 参数类型 | 传入值                                               |
-   | ------------- | -------- | ---------------------------------------------------- |
-   | train_url     | str      | [An useless argument.]                               |
-   | data_url      | str      | [Storage path of dataset.]                           |
-   | device_target | str      | Ascend                                               |
-   | modelarts     | str      | True                                                 |
-   | checkpoint_url      | str      | [Storage path of checkpoint, ending with ".*ckpt*".] |
+```bash
+# 分布式训练
+sh scripts/run_distribute_train.sh [RANK_TABLE_FILE] [DATASET_PATH] [TRAIN_OUTPUT_PATH] [CHECKPOINT_PATH] [EVAL_CALLBACK](optional)
 
-## 参考文献
+# 分布式训练，从指定周期开始恢复训练
+sh scripts/run_distribute_train.sh [RANK_TABLE_FILE] [DATASET_PATH] [TRAIN_OUTPUT_PATH] [CHECKPOINT_PATH] [BEGIN_EPOCH] [EVAL_CALLBACK](optional)
 
-[1] Deep High-Resolution Representation Learning for Visual Recognition. Jingdong Wang, Ke Sun, Tianheng Cheng, Borui Jiang, Chaorui Deng, Yang Zhao, Dong Liu, Yadong Mu, Mingkui Tan, Xinggang Wang, Wenyu Liu, Bin Xiao. Accepted by TPAMI. [download](https://arxiv.org/pdf/1908.07919.pdf)
+# 单机训练
+sh scripts/run_standalone_train.sh [DEVICE_ID] [DATASET_PATH] [TRAIN_OUTPUT_PATH] [CHECKPOINT_PATH] [EVAL_CALLBACK](optional)
+
+# 单机训练，从指定周期开始恢复训练
+sh scripts/run_standalone_train.sh [DEVICE_ID] [DATASET_PATH] [TRAIN_OUTPUT_PATH] [CHECKPOINT_PATH] [BEGIN_EPOCH] [EVAL_CALLBACK](optional)
+```
+
+分布式训练需要提前创建JSON格式的HCCL配置文件。
+
+具体操作，参见[hccn_tools](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools)中的说明。
+
+训练结果保存在示例路径中，文件夹名称以“train”或“train_parallel”开头。您可在此路径下的日志中找到检查点文件以及结果，如下所示。
+
+运行单卡用例时如果想更换运行卡号，可以通过设置环境变量 `export DEVICE_ID=x`。
+
+#### 训练时推理
+
+如果需要训练时推理，在执行shell脚本时为`EVAL_CALLBACK`参数传入`True`即可，其默认值为`False`。
+
+### 结果
+
+使用Cityscapes数据集训练HRNetV2-W48
+
+```text
+# 分布式训练结果（8p）
+epoch: 1 step: 93, loss is 0.43366703
+epoch time: 402070.605 ms, per step time: 4323.340 ms
+epoch: 2 step: 93, loss is 0.18313752
+epoch time: 24545.020 ms, per step time: 263.925 ms
+epoch: 3 step: 93, loss is 0.21468787
+epoch time: 24125.228 ms, per step time: 259.411 ms
+epoch: 4 step: 93, loss is 0.37483957
+epoch time: 23772.640 ms, per step time: 255.620 ms
+epoch: 5 step: 93, loss is 0.2204843
+epoch time: 23529.092 ms, per step time: 253.001 ms
+···
+```
+
+## 评估过程
+
+### 用法
+
+#### Ascend处理器环境运行
+
+```bash
+# 运行评估
+sh scripts/run_eval.sh [DEVICE_ID] [DATASET_PATH] [CHECKPOINT_PATH]
+```
+
+### 结果
+
+评估结果保存在示例路径中，文件夹名为“eval”。你可在此路径下的日志文件中找到如下结果：
+
+```text
+Total number of images:  500
+=========== Validation Result ===========
+===> Checkpoint file:  None
+===> mIoU: 0.7915385082093452
+===> IoU array:
+ [0.98450554 0.86698668 0.93139919 0.47847594 0.63927144 0.70170554
+ 0.74003379 0.82040684 0.92889511 0.62590856 0.95020489 0.84317521
+ 0.66020216 0.95250602 0.69239851 0.914563   0.82998989 0.67921576
+ 0.79938756]
+=========================================
+```
+
+## 推理过程
+
+（暂未更新）
+
+
+# 模型描述
+
+## 性能
+
+### 评估性能
+
+#### Cityscapes上HRNetV2-W48的性能
+
+|参数|Ascend 910|
+|------------------------------|------------------------------|
+|模型版本|HRNetV2-W48|
+|资源|Ascend 910；CPU 2.60GHz，192核；内存 755G；系统 Euler2.8|
+|上传日期|2021-09-02|
+|MindSpore版本|1.1.2|
+|数据集|Cityscapes|
+|训练参数|epoch=1000, steps per epoch=93, batch_size = 4|
+|优化器|SGD|
+|损失函数|Softmax交叉熵|
+|输出|mIoU|
+|损失|0.0507812|
+|速度|256毫秒/步（8卡）|
+|总时长|6.5小时|
+
+# 随机情况说明
+
+`train.py`中使用了随机种子。
+
+# ModelZoo主页
+
+ 请浏览官网[主页](https://gitee.com/mindspore/mindspore/tree/master/model_zoo)。

@@ -38,7 +38,6 @@ from src.model_utils.moxing_adapter import moxing_wrapper
 
 
 set_seed(1)
-de.config.set_seed(1)
 
 
 def eval_callback(network, cfg):
@@ -137,7 +136,6 @@ def main():
                          mean=config.dataset.mean,
                          std=config.dataset.std,
                          is_train=True)
-    # dataset.show()
     if device_num == 1:
         dataset = de.GeneratorDataset(data_tr, column_names=["image", "label"],
                                       num_parallel_workers=config.workers,

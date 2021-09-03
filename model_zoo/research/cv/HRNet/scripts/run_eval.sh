@@ -59,5 +59,5 @@ cp -r ./src ./eval
 cd ./eval || exit
 env > env.log
 echo "start evaluation for device $DEVICE_ID"
-python eval.py --data_url $PATH1 --device_target Ascend --modelarts False --ckpt_url $PATH2 &> log &
+python eval.py --data_path $PATH1 --device_target Ascend --modelarts False --checkpoint_path $PATH2 &> log &
 cd ..

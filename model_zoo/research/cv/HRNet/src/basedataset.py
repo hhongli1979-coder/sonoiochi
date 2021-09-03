@@ -50,7 +50,7 @@ class BaseDataset:
 
     def input_transform(self, image):
         """Transform data format of images."""
-        image = image.astype(np.float32)[:, :, ::-1]    # BGR2RGB
+        image = image.astype(np.float32)[:, :, ::-1]
         image = image / 255.0
         image -= self.mean
         image /= self.std
@@ -98,7 +98,6 @@ class BaseDataset:
             new_h = np.int(h * long_size / w + 0.5)
 
         image = cv2.resize(image, (new_w, new_h), interpolation=cv2.INTER_LINEAR)
-        # image = cv2.resize(image, (new_w, new_h), interpolation=cv2.INTER_NEAREST)
         if label is not None:
             label = cv2.resize(label, (new_w, new_h), interpolation=cv2.INTER_NEAREST)
         else:
@@ -115,10 +114,10 @@ class BaseDataset:
             rand_scale = 0.5 + random.randint(0, self.scale_factor) / 10.0
             image, label = self.multi_scale_aug(image, label, rand_scale=rand_scale)
 
-        image = self.input_transform(image)     # HWC
-        label = self.label_transform(label)     # HW
+        image = self.input_transform(image)
+        label = self.label_transform(label)
 
-        image = image.transpose((2, 0, 1))      # CHW
+        image = image.transpose((2, 0, 1))
 
         if is_flip:
             flip = np.random.choice(2) * 2 - 1
@@ -130,13 +129,12 @@ class BaseDataset:
                                fx=self.downsample_rate,
                                fy=self.downsample_rate,
                                interpolation=cv2.INTER_NEAREST)
-        # image CHW, label HW
         return image, label
 
     def inference(self, model, image, flip=False):
         """Inference using one feature."""
         shape = image.shape
-        pred = model(image)     # image NCHW
+        pred = model(image)
         pred = P.ResizeBilinear((shape[-2], shape[-1]))(pred)
         if flip:
             flip_img = image.asnumpy()[:, :, :, ::-1]

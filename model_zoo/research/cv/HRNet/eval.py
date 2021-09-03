@@ -58,7 +58,7 @@ def get_confusion_matrix(label, pred, shape, num_class, ignore=-1):
     """
     Calcute the confusion matrix by given label and pred.
     """
-    output = pred.asnumpy().transpose(0, 2, 3, 1)   # NCHW -> NHWC
+    output = pred.asnumpy().transpose(0, 2, 3, 1)
     seg_pred = np.asarray(np.argmax(output, axis=3), dtype=np.uint8)
     seg_gt = np.asarray(label.asnumpy()[:, :shape[-2], :shape[-1]], dtype=np.int32)
 
@@ -86,14 +86,14 @@ def testval(dataset, helper, model, num_classes=19, ignore_label=255, scales=Non
     count = 0
     for batch in helper:
         print("=====> Image: ", count)
-        image, label = batch    # NCHW, NHW
+        image, label = batch
         shape = label.shape
         pred = dataset.multi_scale_inference(model, image,
                                              scales=scales,
                                              flip=flip)
 
         if pred.shape[-2] != shape[-2] or pred.shape[-1] != shape[-1]:
-            pred = P.ResizeBilinear((shape[-2], shape[-1]))(pred)       # Tensor
+            pred = P.ResizeBilinear((shape[-2], shape[-1]))(pred)
 
         confusion_matrix += get_confusion_matrix(label, pred, shape, num_classes, ignore_label)
         count += 1
@@ -102,8 +102,6 @@ def testval(dataset, helper, model, num_classes=19, ignore_label=255, scales=Non
     pos = confusion_matrix.sum(1)
     res = confusion_matrix.sum(0)
     tp = np.diag(confusion_matrix)
-    # pixel_acc = tp.sum() / pos.sum()
-    # mean_acc = (tp / np.maximum(1.0, pos)).mean()
     IoU_array = (tp / np.maximum(1.0, pos + res - tp))
     mean_IoU = IoU_array.mean()
 
@@ -147,7 +145,7 @@ def main():
                                   scales=config.eval.scale_list, flip=config.eval.flip)
     # Show results
     print("=========== Validation Result ===========")
-    print("===> Checkpoint file: ", args.checkpoint_url)
+    print("===> Checkpoint file: ", config.checkpoint_path)
     print("===> mIoU:", mean_IoU)
     print("===> IoU array: \n", IoU_array)
     print("=========================================")

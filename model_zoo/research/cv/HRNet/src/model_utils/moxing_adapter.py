@@ -89,7 +89,7 @@ def moxing_wrapper(config, pre_process=None, post_process=None):
                     sync_data(config.data_url, config.data_path)
                     print("Dataset downloaded: ", os.listdir(config.data_path))
                 if config.checkpoint_url:
-                    config.checkpoint_path = "/cache/load_checkpoint.ckpt"
+                    config.checkpoint_path = "/cache/" + config.checkpoint_url.split("/")[-1]
                     sync_data(config.checkpoint_url, config.checkpoint_path)
                     print("Preload downloaded: ", config.checkpoint_path)
                 if config.train_url:
