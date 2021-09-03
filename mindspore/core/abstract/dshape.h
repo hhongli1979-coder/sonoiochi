@@ -60,7 +60,7 @@ class MS_CORE_API NoShape : public BaseShape {
   std::string ToString() const override { return type_name(); }
   bool IsDynamic() const override { return false; }
 };
-extern const std::shared_ptr<NoShape> kNoShape;
+MS_CORE_API extern const std::shared_ptr<NoShape> kNoShape;
 
 class MS_CORE_API Shape : public BaseShape {
  public:

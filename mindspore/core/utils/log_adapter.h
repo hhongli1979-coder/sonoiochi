@@ -163,8 +163,8 @@ class LogWriter {
       : location_(location), log_level_(log_level), submodule_(submodule), exception_type_(excp_type) {}
   ~LogWriter() = default;
 
-  MS_CORE_API void operator<(const LogStream &stream) const noexcept;
-  MS_CORE_API void operator^(const LogStream &stream) const __attribute__((noreturn));
+  MS_EXPORT void operator<(const LogStream &stream) const noexcept;
+  MS_EXPORT void operator^(const LogStream &stream) const __attribute__((noreturn));
 
   static void set_exception_handler(ExceptionHandler exception_handler) { exception_handler_ = exception_handler; }
   static void set_trace_provider(TraceProvider trace_provider) { trace_provider_ = trace_provider; }

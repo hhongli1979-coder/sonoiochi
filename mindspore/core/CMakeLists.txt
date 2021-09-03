@@ -12,6 +12,8 @@ endif()
 
 if(NOT(BUILD_LITE))
     add_subdirectory(mindrt)
+else()
+    add_definitions(-DBUILD_LITE)
 endif()
 
 message("************ build core ***************")
