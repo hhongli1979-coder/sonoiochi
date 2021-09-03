@@ -95,7 +95,7 @@ if __name__ == '__main__':
 
     ## copy dataset from obs to modelarts
     obs_data2modelarts(config)
-
+    
 
     ## start to train on Modelarts platform
     bash_header = os.path.join(code_dir, 'run_train.sh')

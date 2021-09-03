@@ -49,7 +49,7 @@ Dataset used: [ImageNet2012](http://www.image-net.org/)
   ```bash
   train_url = /se-net/output/
   data_url = /xj-dataset/imagenet2012/train/
-  pre_trained = None
+  pre_trained = false
   ```
 
 
@@ -59,12 +59,12 @@ Dataset used: [ImageNet2012](http://www.image-net.org/)
 
 - **note:** 
   - `pre_trained` is a hyper parameter.
-  - If you want to use the CKPT file existed to resume train. you should put the CKPT file to  `output/result/`, and then should set the parameter `pre_trained` to CKPT file name.
-  - If not, you should set `pre_trained = None`
+  - If you want to use the CKPT file existed to resume train. you should put the CKPT file to  `output/result/`, and then should set the parameter `pre_trained` to CKPT file **name**. (e.g. `pre_trained = resnet-1_20.ckpt`) and then modify the parameter `pretrain_epoch_size` in `config.py`
+  - If not, you should set `pre_trained = false`
 
 # Export AIR on ModelArts
 
-- If you want to export AIR file, you must have the model CKPT. and then put the CKPT file into folder `output_exportAIR/result`
+- If you want to export AIR file, you must have the model CKPT. and then put the CKPT file into OBS folder `output_exportAIR/result`
 
 - The parameters should be set as follows：
 
@@ -118,7 +118,7 @@ Dataset used: [ImageNet2012](http://www.image-net.org/)
     "lr_max": 0.8,
     "lr_end": 0.0
   ```
-- If you want to fast to acquire a **CKPT** file to inference, i suggest you set the `epoch_size` to 1 and `save_checkpoint_epochs` also to 1. because Modelarts only transport the file when train is finish.
+- If you want to fast to acquire a **CKPT** file to inference, I suggest you set the `epoch_size` to 1 and `save_checkpoint_epochs` also to 1. because Modelarts only transport the file when train is finish.
 - Beacuse there is a conflict of the mindspore version between the Modelarts and project. so if you want to run in Modelarts, you need to replace all `LossBase` in the `src/CrossEntropySmooth.py` with `_Loss`
 # ModelZoo Homepage
 
