@@ -57,7 +57,7 @@ int main(int argc, char* argv[])
     initParam.topk = 5;
     initParam.softmax = false;
     initParam.checkTensor = true;
-    initParam.modelPath = "../data/model/senet_opencv_false.om";
+    initParam.modelPath = "../data/model/senet_opencv.om";
     auto resnet50 = std::make_shared<Senet_resnet50_opencv>();
     APP_ERROR ret = resnet50->Init(initParam);
     if (ret != APP_ERR_OK) {
