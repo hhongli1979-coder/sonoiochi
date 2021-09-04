@@ -195,6 +195,10 @@ void AscendKernelRuntime::ClearGraphRuntimeResource(uint32_t graph_id) {
   }
 }
 
+void *AscendKernelRuntime::GetModelStream(uint32_t graph_id) const {
+  return ModelRunner::Instance().GetModelStream(graph_id);
+}
+
 void AscendKernelRuntime::ClearGlobalIdleMem() {
   if (mem_manager_ != nullptr) {
     mem_manager_->ClearGlobalIdleMem();

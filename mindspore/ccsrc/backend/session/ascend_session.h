@@ -79,6 +79,10 @@ class AscendSession : public SessionBasic {
   void ReportWarningMessage() override;
   void ReportErrorMessage() override;
   void ExecuteAllTaskInQueue() override;
+  void UpdateOutputTensors(const VectorRef *outputs,
+                           const std::map<tensor::TensorPtr, session::KernelWithIndex> &tensor_to_node,
+                           std::map<DeviceAddressPtr, DeviceAddressPtr> *) override;
+  void AssignExtraMemForGraphOutput(const tensor::TensorPtr &tensor, const AnfNodePtr &node, int index) const;
 
  private:
   // compile child graph when session have multiple child graphs

@@ -69,6 +69,10 @@ void AscendMemoryManager::MallocDeviceMemory() {
     MS_LOG(INFO) << "Call rtMalloc to allocate device memory Success, size : " << device_mem_size_
                  << " bytes , address : " << reinterpret_cast<void *>(device_mem_base_);
   }
+  ret = rtMemset(reinterpret_cast<void *>(device_mem_base_), device_mem_size_, 0x0000, device_mem_size_);
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "rtMemset device_mem_base_ failed.";
+  }
   AscendMemoryPool::GetInstance().Init(device_mem_base_, device_mem_size_, dynamic_mem_offset_);
 }
 
@@ -153,7 +157,12 @@ uint8_t *AscendMemoryManager::MallocStaticMem(size_t size, bool communication_me
     uint8_t *alloc_address = reinterpret_cast<uint8_t *>(AscendMemoryPool::GetInstance().AllocTensorMem(align_size));
     return alloc_address + kMemAlignSize;
   } else {
-    return reinterpret_cast<uint8_t *>(AscendMemoryPool::GetInstance().AllocTensorMem(align_size));
+    auto device_addr = reinterpret_cast<uint8_t *>(AscendMemoryPool::GetInstance().AllocTensorMem(align_size));
+    auto ret = rtMemset(reinterpret_cast<void *>(device_addr), align_size, 0x0000, align_size);
+    if (ret != RT_ERROR_NONE) {
+      MS_LOG(EXCEPTION) << "rtMemset static mem failed.";
+    }
+    return device_addr;
   }
 }
 
