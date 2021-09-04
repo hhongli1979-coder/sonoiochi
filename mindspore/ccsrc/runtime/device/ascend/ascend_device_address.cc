@@ -413,10 +413,13 @@ bool AscendDeviceAddress::SyncDeviceToDevice(const ShapeVector &shape, size_t si
   bool sync_ok = false;
   if (format_ == format) {
     if (type_id_ == type) {
+      SyncMemory(ptr_, src_ptr, size, RT_MEMCPY_DEVICE_TO_DEVICE);
+      /*
       if (!AsyncMemcpy(ptr_, size_, src_ptr, size)) {
         MS_LOG(ERROR) << "AsyncMemcpy failed!";
         return false;
       }
+      */
       sync_ok = true;
     } else {
       MS_LOG(EXCEPTION) << "type is different.";
