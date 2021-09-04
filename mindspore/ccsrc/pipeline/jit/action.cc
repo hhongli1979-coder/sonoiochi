@@ -37,7 +37,6 @@
 #include "pipeline/jit/static_analysis/order_enforce.h"
 #include "pipeline/jit/static_analysis/remove_monad.h"
 #include "pipeline/jit/static_analysis/static_analysis.h"
-#include "pipeline/jit/static_analysis/async_eval_result.h"
 #include "pipeline/jit/static_analysis/program_specialize.h"
 #include "pipeline/jit/resource.h"
 #include "pipeline/jit/remove_value_node_dup.h"
@@ -47,6 +46,7 @@
 #include "frontend/optimizer/py_pass_manager.h"
 #include "utils/ms_context.h"
 #include "vm/transform.h"
+#include "load_mindir/infer_mindir.h"
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/parameter_server.h"
 #include "ps/scheduler.h"
@@ -944,29 +944,7 @@ bool SetMindIRGraphAction(const ResourcePtr &res) {
                          }
                          return arg;
                        });
-
-  // suppose that there is not KeywordArgument for the top graph
-  // get the hyper parameter
-  for (const auto &param : fg->parameters()) {
-    auto param_node = std::static_pointer_cast<Parameter>(param);
-    MS_EXCEPTION_IF_NULL(param_node);
-    if (param_node->has_default()) {
-      auto value = param_node->default_param();
-      MS_EXCEPTION_IF_NULL(value);
-      auto abs_value = value->ToAbstract()->cast<abstract::AbstractTensorPtr>();
-      auto ref_key = std::make_shared<RefKey>(param_node->name());
-      auto abs_ref_key = ref_key->ToAbstract();
-      auto abs_ref = std::make_shared<abstract::AbstractRef>(abs_ref_key, abs_value);
-      broaded_args.push_back(abs_ref);
-    }
-  }
-  auto result = AbstractAnalyze(res, res->func_graph(), broaded_args, true);
-  auto it = abstract::AnalysisResultCacheMgr::GetInstance().begin();
-  auto it_end = abstract::AnalysisResultCacheMgr::GetInstance().end();
-  for (; it != it_end; ++it) {
-    it->first->node()->set_abstract(it->second->abstract());
-  }
-  abstract::AnalysisResultCacheMgr::GetInstance().Clear();
+  (void)Infer_mindir(res->func_graph(), broaded_args);
   return true;
 }
 
@@ -1113,6 +1091,7 @@ std::vector<ActionItem> BackendPipeline() {
   (void)actions.emplace_back(std::make_pair("execute", ExecuteAction));
   return actions;
 }
+
 std::vector<ActionItem> MindIRPipeline() {
   std::vector<ActionItem> actions;
   // Set funcGraph loaded from MindIR to resource.
@@ -1124,6 +1103,7 @@ std::vector<ActionItem> MindIRPipeline() {
   (void)actions.emplace_back(std::make_pair("execute", ExecuteAction));
   return actions;
 }
+
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
 std::vector<ActionItem> ServerPipeline() {
   auto actions = CommonPipeline();
