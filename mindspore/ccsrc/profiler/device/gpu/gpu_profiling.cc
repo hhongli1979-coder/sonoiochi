@@ -38,7 +38,7 @@ const size_t ALIGN_SIZE = 8;
     const char *errstr;
     CuptiGetResultString(expression, &errstr);
     MS_LOG(ERROR) << "CUPTI Error:" << errstr << " function:" << (message)
-                  << ". You may not have access to the NVIDIA GPU performance counters on "
+                  << " . You may not have access to the NVIDIA GPU performance counters on "
                   << "the target device,"
                   << "Please use the root account to run profiling or configure permissions;"
                   << "For more help,please refer to the profiler user guide document.";
