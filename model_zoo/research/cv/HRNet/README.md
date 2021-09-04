@@ -143,31 +143,31 @@ If you want to run in modelarts, please check the official documentation of [mod
 ```bash
 ├─ seg-hrnet
 │  ├─ scripts
-│  │  ├─ run_standalone_train.sh			# launch ascend standalone training (1pc)
-│  │  ├─ run_distribute_train.sh			# launch ascend distributed training (8pcs)
-│  │  └─ run_eval.sh						# launch ascend standalone training (1pc)
+│  │  ├─ run_standalone_train.sh            # launch ascend standalone training (1pc)
+│  │  ├─ run_distribute_train.sh            # launch ascend distributed training (8pcs)
+│  │  └─ run_eval.sh                        # launch ascend standalone training (1pc)
 │  ├─ data
 │  │  ├─ cityscapes
 │  │  │  ├─ leftImg8bit
-│  │  │  │  └─ [original_images]			# original images of dataset Cityscapes
+│  │  │  │  └─ [original_images]            # original images of dataset Cityscapes
 │  │  │  ├─ gtFine
-│  │  │  │  └─ [label_images]				# label files of dataset Cityscapes
-│  │  │  ├─ train.lst						# Storage path list of training set
-│  │  │  └─ val.lst							# Storage path list of validation set
+│  │  │  │  └─ [label_images]               # label files of dataset Cityscapes
+│  │  │  ├─ train.lst                       # Storage path list of training set
+│  │  │  └─ val.lst                         # Storage path list of validation set
 │  ├─ src
 │  │  ├─ model_utils
-│  │  │  └─ moxing_adapter.py				# moxing adapter
-│  │  ├─ config.py							# Configurations
-│  │  ├─ basedataset.py						# Base class of dataset generator
-│  │  ├─ cityscapes.py						# Cityscapes generator
-│  │  ├─ loss.py							# Loss functions
-│  │  ├─ callback.py						# Callback for inference while training
-│  │  ├─ seg_hrnet.py						# HRNet
-│  │  └─ utils.py							# Parameter initializer
+│  │  │  └─ moxing_adapter.py               # moxing adapter
+│  │  ├─ config.py                          # Configurations
+│  │  ├─ basedataset.py                     # Base class of dataset generator
+│  │  ├─ cityscapes.py                      # Cityscapes generator
+│  │  ├─ loss.py                            # Loss functions
+│  │  ├─ callback.py                        # Callback for inference while training
+│  │  ├─ seg_hrnet.py                       # HRNet
+│  │  └─ utils.py                           # Parameter initializer
 │  ├─ train_out
-│  ├─ ImageNet-pretrained-hrnet48.ckpt		# Pretrained model
-│  ├─ train.py								# Train net
-│  └─ eval.py								# Evaluate net
+│  ├─ ImageNet-pretrained-hrnet48.ckpt      # Pretrained model
+│  ├─ train.py                              # Train net
+│  └─ eval.py                               # Evaluate net
 ```
 
 ## Script Parameters
