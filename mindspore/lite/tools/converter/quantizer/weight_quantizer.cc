@@ -116,7 +116,8 @@ STATUS WeightQuantizer::DoConvQuantize(const CNodePtr &cnode) {
   auto status = RET_ERROR;
   if (is_mixed_bit_) {
     type_id_ = kNumberTypeInt16;
-    status = QuantFilter(tensor_info, primitive, QuantType_WeightQuant, WeightQuantType::MIXED_BIT_PER_LAYER, type_id_);
+    status = QuantFilter(tensor_info, primitive, QuantType_WeightQuant, WeightQuantType::MIXED_BIT_PER_LAYER, type_id_,
+                         flags.mixedBitWeightQuantParam.init_scale, 1);
   } else if (type_id_ == kNumberTypeInt8) {
     status = QuantFilter<int8_t>(tensor_info, primitive, QuantType_WeightQuant, quant_max_, quant_min_, bit_num_,
                                  WeightQuantType::FIXED_BIT_PER_CHANNEL, type_id_);
@@ -161,7 +162,7 @@ STATUS WeightQuantizer::DoMulQuantize(const CNodePtr &cnode) {
           }
           if (is_mixed_bit_) {
             status = QuantFilter(tensor_info, primitive, QuantType_WeightQuant, WeightQuantType::MIXED_BIT_PER_LAYER,
-                                 type_id_, i - 1);
+                                 type_id_, flags.mixedBitWeightQuantParam.init_scale, i - 1);
           } else if (type_id_ == kNumberTypeInt8) {
             status = QuantFilter<int8_t>(tensor_info, primitive, QuantType_WeightQuant, quant_max_, quant_min_,
                                          bit_num_, weight_quant_type, type_id_, i - 1);
@@ -241,8 +242,8 @@ STATUS WeightQuantizer::DoGatherQuantize(const CNodePtr &cnode) {
 
   auto status = RET_ERROR;
   if (is_mixed_bit_) {
-    status =
-      QuantFilter(tensor_info, primitive, QuantType_WeightQuant, WeightQuantType::MIXED_BIT_PER_LAYER, type_id_, 0);
+    status = QuantFilter(tensor_info, primitive, QuantType_WeightQuant, WeightQuantType::MIXED_BIT_PER_LAYER, type_id_,
+                         flags.mixedBitWeightQuantParam.init_scale, 0);
   } else if (type_id_ == kNumberTypeInt8) {
     status = QuantFilter<int8_t>(tensor_info, primitive, QuantType_WeightQuant, quant_max_, quant_min_, bit_num_,
                                  WeightQuantType::FIXED_BIT_PER_LAYER, type_id_, 0);
@@ -368,7 +369,7 @@ STATUS WeightQuantizer::ProcessLstmWeightByIndex(const CNodePtr &cnode, const Pr
   auto status = RET_ERROR;
   if (is_mixed_bit_) {
     status = QuantFilter(tensor_info, primitive, QuantType_WeightQuant, WeightQuantType::MIXED_BIT_PER_LAYER, type_id_,
-                         index - 1);
+                         flags.mixedBitWeightQuantParam.init_scale, index - 1);
   } else if (type_id_ == kNumberTypeInt8) {
     status = QuantFilter<int8_t>(tensor_info, primitive, QuantType_WeightQuant, quant_max_, quant_min_, bit_num_,
                                  WeightQuantType::FIXED_BIT_PER_CHANNEL, type_id_, index - 1);
