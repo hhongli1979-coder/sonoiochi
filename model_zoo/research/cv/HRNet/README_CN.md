@@ -108,9 +108,35 @@ sh scripts/run_eval.sh [DEVICE_ID] [DATASET_PATH] [CHECKPOINT_PATH]
 
 如果要在ModelArts上进行模型的训练，可以参考ModelArts的[官方指导文档](https://support.huaweicloud.com/modelarts/)开始进行模型的训练和推理，具体操作如下：
 
-```bash
-# 在ModelArts上使用分布式训练示例：
-# 
+```text
+# 训练模型
+1. 创建作业
+2. 选择数据集存储位置
+3. 选择输出存储位置
+2. 在模型参数列表位置按如下形式添加参数：
+    data_url            [自动填充]
+    train_url           [自动填充]
+    checkpoint_url      [CHECKPOINT_PATH_OBS]
+    modelarts           True
+    device_target       Ascend
+    run_distribute      [True/False]
+    eval_callback       [True/False]
+    # 其他可选参数具体详情请参考train.py脚本
+3. 选择相应数量的处理器
+4. 开始运行
+
+# 评估模型
+1. 创建作业
+2. 选择数据集存储位置
+3. 选择输出存储位置
+2. 在模型参数列表位置按如下形式添加参数：
+    data_url            [自动填充]
+    train_url           [自动填充]
+    checkpoint_url      [CHECKPOINT_PATH_OBS]
+    modelarts           True
+    device_target       Ascend
+3. 选择单个处理器
+4. 开始运行
 ```
 
 # 脚本说明
@@ -120,31 +146,31 @@ sh scripts/run_eval.sh [DEVICE_ID] [DATASET_PATH] [CHECKPOINT_PATH]
 ```bash
 ├─ seg-hrnet
 │  ├─ scripts
-│  │  ├─ run_standalone_train.sh			# 启动Ascend单机训练（单卡）
-│  │  ├─ run_distribute_train.sh			# 启动Ascend分布式训练（8卡）
-│  │  └─ run_eval.sh						# 启动Asend单机评估（单卡）
+│  │  ├─ run_standalone_train.sh            # 启动Ascend单机训练（单卡）
+│  │  ├─ run_distribute_train.sh            # 启动Ascend分布式训练（8卡）
+│  │  └─ run_eval.sh                        # 启动Asend单机评估（单卡）
 │  ├─ data
 │  │  ├─ cityscapes
 │  │  │  ├─ leftImg8bit
-│  │  │  │  └─ [original_images]			# 数据集图像文件
+│  │  │  │  └─ [original_images]            # 数据集图像文件
 │  │  │  ├─ gtFine
-│  │  │  │  └─ [label_images]				# 数据集标签文件
-│  │  │  ├─ train.lst						# 训练集存储路径列表
-│  │  │  └─ val.lst							# 验证集存储路径列表
+│  │  │  │  └─ [label_images]               # 数据集标签文件
+│  │  │  ├─ train.lst                       # 训练集存储路径列表
+│  │  │  └─ val.lst                         # 验证集存储路径列表
 │  ├─ src
 │  │  ├─ model_utils
-│  │  │  └─ moxing_adapter.py				# ModelArts设备配置
-│  │  ├─ config.py							# 参数配置
-│  │  ├─ basedataset.py						# 数据集生成器基类
-│  │  ├─ cityscapes.py						# Cityscapes数据集生成器
-│  │  ├─ loss.py							# 损失函数
-│  │  ├─ callback.py						# 训练时推理回调函数
-│  │  ├─ seg_hrnet.py						# HRNet骨干网
-│  │  └─ utils.py							# 参数初始化函数
+│  │  │  └─ moxing_adapter.py               # ModelArts设备配置
+│  │  ├─ config.py                          # 参数配置
+│  │  ├─ basedataset.py                     # 数据集生成器基类
+│  │  ├─ cityscapes.py                      # Cityscapes数据集生成器
+│  │  ├─ loss.py                            # 损失函数
+│  │  ├─ callback.py                        # 训练时推理回调函数
+│  │  ├─ seg_hrnet.py                       # HRNet骨干网
+│  │  └─ utils.py                           # 参数初始化函数
 │  ├─ train_out
-│  ├─ ImageNet-pretrained-hrnet48.ckpt		# 预训练模型
-│  ├─ train.py								# 训练模型
-│  └─ eval.py								# 评估模型
+│  ├─ ImageNet-pretrained-hrnet48.ckpt      # 预训练模型
+│  ├─ train.py                              # 训练模型
+│  └─ eval.py                               # 评估模型
 ```
 
 ## 脚本参数
@@ -152,72 +178,72 @@ sh scripts/run_eval.sh [DEVICE_ID] [DATASET_PATH] [CHECKPOINT_PATH]
 在配置文件中可以同时配置训练参数和评估参数。
 
 ```python
-{
-    "data_url": None,							# 数据集OBS存储路径
-    "data_path": None,							# 数据集本地机器存储路径
-    "train_url": None,							# 训练输出OBS存储路径
-    "output_path": None,						# 训练输出本地机器存储路径
-    "checkpoint_url": None,						# checkpoint文件OBS存储路径
-    "checkpoint_path": None,					# checkpoint文件本地机器存储路径
-    "run_distribute": False,					# 是否为分布式运行
-    "device_target": "Ascend",					# 运行平台
+hrnetv2_w48_configuratiom = {
+    "data_url": None,                           # 数据集OBS存储路径
+    "data_path": None,                          # 数据集本地机器存储路径
+    "train_url": None,                          # 训练输出OBS存储路径
+    "output_path": None,                        # 训练输出本地机器存储路径
+    "checkpoint_url": None,                     # checkpoint文件OBS存储路径
+    "checkpoint_path": None,                    # checkpoint文件本地机器存储路径
+    "run_distribute": False,                    # 是否为分布式运行
+    "device_target": "Ascend",                  # 运行平台
     "workers": 8,
-    "modelarts": False,							# 是否在ModelArts上运行
-    "lr": 0.0015,								# 基础学习率
-    "lr_power": 4e-10,							# 学习率调整因子
-    "save_checkpoint_epochs": 20,				# 存储checkpoint的频率
-    "keep_checkpoint_max": 20,					# 保存checkpoint的个数
-    "total_epoch": 1000,						# 总训练周期
-    "begin_epoch": 0,							# 开始周期
-    "end_epoch": 1000,							# 结束周期
-    "batchsize": 4,								# 输入张量批次大小
-    "eval_callback": False,						# 是否使用训练时推理
-    "eval_interval": 50,						# 训练时推理的频率
+    "modelarts": False,                         # 是否在ModelArts上运行
+    "lr": 0.0015,                               # 基础学习率
+    "lr_power": 4e-10,                          # 学习率调整因子
+    "save_checkpoint_epochs": 20,               # 存储checkpoint的频率
+    "keep_checkpoint_max": 20,                  # 保存checkpoint的个数
+    "total_epoch": 1000,                        # 总训练周期
+    "begin_epoch": 0,                           # 开始周期
+    "end_epoch": 1000,                          # 结束周期
+    "batchsize": 4,                             # 输入张量批次大小
+    "eval_callback": False,                     # 是否使用训练时推理
+    "eval_interval": 50,                        # 训练时推理的频率
     "train": {
-        "train_list": "/train.lst",				# 训练集文件存储路径列表
-        "image_size": [512, 1024],				# 训练输入图像大小
-        "base_size": 2048,						# 训练图像的基础大小
-        "multi_scale": True,					# 是否随机放缩图像
-        "flip": True,							# 是否翻转图像
-        "downsample_rate": 1,					# 下采样率
-        "scale_factor": 16,						# 方法因子
-        "shuffle": True,						# 是否混洗
-        "param_initializer": "TruncatedNormal",	# 参数初始化方法
-        "opt_momentum": 0.9,					# 动量优化器
-        "wd": 0.0005,							# 权重衰减
-        "num_samples": 0						# 采样数
+        "train_list": "/train.lst",             # 训练集文件存储路径列表
+        "image_size": [512, 1024],              # 训练输入图像大小
+        "base_size": 2048,                      # 训练图像的基础大小
+        "multi_scale": True,                    # 是否随机放缩图像
+        "flip": True,                           # 是否翻转图像
+        "downsample_rate": 1,                   # 下采样率
+        "scale_factor": 16,                     # 方法因子
+        "shuffle": True,                        # 是否混洗
+        "param_initializer": "TruncatedNormal", # 参数初始化方法
+        "opt_momentum": 0.9,                    # 动量优化器
+        "wd": 0.0005,                           # 权重衰减
+        "num_samples": 0                        # 采样数
     },
     "dataset": {
-        "name": "Cityscapes",					# 数据集名称
-        "num_classes": 19,						# 类别数量
-        "ignore_label": 255,					# 不被考虑的类别标签值
-        "mean": [0.485, 0.456, 0.406],			# 均值
-        "std": [0.229, 0.224, 0.225],			# 方差
+        "name": "Cityscapes",                   # 数据集名称
+        "num_classes": 19,                      # 类别数量
+        "ignore_label": 255,                    # 不被考虑的类别标签值
+        "mean": [0.485, 0.456, 0.406],          # 均值
+        "std": [0.229, 0.224, 0.225],           # 方差
 
     },
     "eval": {
-        "eval_list": "/val.lst",				# 验证集文件存储路径列表
-        "image_size": [1024, 2048],				# 评估输入图像大小
-        "base_size": 2048,						# 评估图像基础大小
-        "batch_size": 1,						# 评估输入批次大小
-        "num_samples": 0,						# 采样数
-        "flip": False,							# 是否翻转图像
-        "multi_scale": False,					# 是否使用多尺寸特征图
-        "scale_list": [1]						# 放大尺寸列表
+        "eval_list": "/val.lst",                # 验证集文件存储路径列表
+        "image_size": [1024, 2048],             # 评估输入图像大小
+        "base_size": 2048,                      # 评估图像基础大小
+        "batch_size": 1,                        # 评估输入批次大小
+        "num_samples": 0,                       # 采样数
+        "flip": False,                          # 是否翻转图像
+        "multi_scale": False,                   # 是否使用多尺寸特征图
+        "scale_list": [1]                       # 放大尺寸列表
     },
-    "model": {									# 模型相关参数
-        "name": "seg_hrnet_w48",				# 模型名称
+    "model": {                                  # 模型相关参数
+        "name": "seg_hrnet_w48",                # 模型名称
         "extra": {
             "FINAL_CONV_KERNEL": 1,
-            "STAGE1": {							# stage1参数
-                "NUM_MODULES": 1,				# High-resolution module数量
-                "NUM_BRANCHES": 1,				# 分支数量
-                "BLOCK": "BOTTLENECK",			# 残差块类型
-                "NUM_BLOCKS": [4],				# 各分支残差块数量
-                "NUM_CHANNELS": [64],			# 各分支特征图通道数
-                "FUSE_METHOD": "SUM"			# 分支融合方式
+            "STAGE1": {                         # stage1参数
+                "NUM_MODULES": 1,               # High-resolution module数量
+                "NUM_BRANCHES": 1,              # 分支数量
+                "BLOCK": "BOTTLENECK",          # 残差块类型
+                "NUM_BLOCKS": [4],              # 各分支残差块数量
+                "NUM_CHANNELS": [64],           # 各分支特征图通道数
+                "FUSE_METHOD": "SUM"            # 分支融合方式
             },
-            "STAGE2": {							# stage2参数
+            "STAGE2": {                         # stage2参数
                 "NUM_MODULES": 1,
                 "NUM_BRANCHES": 2,
                 "BLOCK": "BASIC",
@@ -225,7 +251,7 @@ sh scripts/run_eval.sh [DEVICE_ID] [DATASET_PATH] [CHECKPOINT_PATH]
                 "NUM_CHANNELS": [48, 96],
                 "FUSE_METHOD": "SUM"
             },
-            "STAGE3": {							# stage3参数
+            "STAGE3": {                         # stage3参数
                 "NUM_MODULES": 4,
                 "NUM_BRANCHES": 3,
                 "BLOCK": "BASIC",
@@ -233,7 +259,7 @@ sh scripts/run_eval.sh [DEVICE_ID] [DATASET_PATH] [CHECKPOINT_PATH]
                 "NUM_CHANNELS": [48, 96, 192],
                 "FUSE_METHOD": "SUM"
             },
-            "STAGE4": {							# stage4参数
+            "STAGE4": {                         # stage4参数
                 "NUM_MODULES": 3,
                 "NUM_BRANCHES": 4,
                 "BLOCK": "BASIC",
@@ -244,7 +270,7 @@ sh scripts/run_eval.sh [DEVICE_ID] [DATASET_PATH] [CHECKPOINT_PATH]
         },
     },
     "loss": {
-        "loss_scale": 10,						# 损失等级
+        "loss_scale": 10,                       # 损失等级
         "use_weights": True,
     },
 }
@@ -332,7 +358,6 @@ Total number of images:  500
 ## 推理过程
 
 （暂未更新）
-
 
 # 模型描述
 

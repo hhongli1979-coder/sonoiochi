@@ -102,10 +102,38 @@ sh scripts/run_standalone_train.sh [DEVICE_ID] [DATASET_PATH] [TRAIN_OUTPUT_PATH
 # Evaluation (1pc)
 sh scripts/run_eval.sh [DEVICE_ID] [DATASET_PATH] [CHECKPOINT_PATH]
 ```
+
 If you want to run in modelarts, please check the official documentation of [modelarts](https://support.huaweicloud.com/modelarts/), and you can start training and evaluation as follows:
 
-```bash
+```text
+# Train model
+1. Create a training task
+2. Add the storage path of dataset
+3. Add the storage path of outputs
+2. Add arguments as follow:
+    data_url            [Auto fill]
+    train_url           [Auto fill]
+    checkpoint_url      [CHECKPOINT_PATH_OBS]
+    modelarts           True
+    device_target       Ascend
+    run_distribute      [True/False]
+    eval_callback       [True/False]
+    # Look up train.py for more optional arguments
+3. Choose the number of processors
+4. Start the task
 
+# Evaluate model
+1. Create a training task
+2. Add the storage path of dataset
+3. Add the storage path of outputs
+2. Add arguments as follow:
+    data_url            [Auto fill]
+    train_url           [Auto fill]
+    checkpoint_url      [CHECKPOINT_PATH_OBS]
+    modelarts           True
+    device_target       Ascend
+3. Choose one processor
+4. Start the task
 ```
 
 # Script Description
@@ -147,72 +175,72 @@ If you want to run in modelarts, please check the official documentation of [mod
 Parameters for both training and evaluation can be set in config file.
 
 ```python
-{
-    "data_url": None,							# Storage url of dataset in OBS
-    "data_path": None,							# Storage path of dataset on local machine
-    "train_url": None,							# Storage url of outputs in OBS
-    "output_path": None,						# Storage path of outputs on local machine
-    "checkpoint_url": None,						# Storage url of checkpoint in OBS
-    "checkpoint_path": None,					# Storage path of checkpoint on local machine
-    "run_distribute": False,					# Run distributed of not
-    "device_target": "Ascend",					# Platform
+hrnetv2_w48_configuratiom = {
+    "data_url": None,                           # Storage url of dataset in OBS
+    "data_path": None,                          # Storage path of dataset on local machine
+    "train_url": None,                          # Storage url of outputs in OBS
+    "output_path": None,                        # Storage path of outputs on local machine
+    "checkpoint_url": None,                     # Storage url of checkpoint in OBS
+    "checkpoint_path": None,                    # Storage path of checkpoint on local machine
+    "run_distribute": False,                    # Run distributed of not
+    "device_target": "Ascend",                  # Platform
     "workers": 8,
-    "modelarts": False,							# Run on ModelArts or not
-    "lr": 0.0015,								# Base learning rate
-    "lr_power": 4e-10,							# Learning rate adjusting factor
-    "save_checkpoint_epochs": 20,				# Frequency to save checkpoint
-    "keep_checkpoint_max": 20,					# The max number of checkpoint to save
-    "total_epoch": 1000,						# Total epochs
-    "begin_epoch": 0,							# Starting epoch
-    "end_epoch": 1000,							# Ending epoch
-    "batchsize": 4,								# Batch size of input during training
-    "eval_callback": False,						# Inference while training or not
-    "eval_interval": 50,						# Frequency of inference
+    "modelarts": False,                         # Run on ModelArts or not
+    "lr": 0.0015,                               # Base learning rate
+    "lr_power": 4e-10,                          # Learning rate adjusting factor
+    "save_checkpoint_epochs": 20,               # Frequency to save checkpoint
+    "keep_checkpoint_max": 20,                  # The max number of checkpoint to save
+    "total_epoch": 1000,                        # Total epochs
+    "begin_epoch": 0,                           # Starting epoch
+    "end_epoch": 1000,                          # Ending epoch
+    "batchsize": 4,                             # Batch size of input during training
+    "eval_callback": False,                     # Inference while training or not
+    "eval_interval": 50,                        # Frequency of inference
     "train": {
-        "train_list": "/train.lst",				# List of storage path of training set
-        "image_size": [512, 1024],				# Image size of inputs
-        "base_size": 2048,						# Base size of image
-        "multi_scale": True,					# Scale image in a random size or not
-        "flip": True,							# Flip image or not
-        "downsample_rate": 1,					# Downsample rate
-        "scale_factor": 16,						# Scale factor
-        "shuffle": True,						# Shuffle or not
-        "param_initializer": "TruncatedNormal",	# Parameter initializer
+        "train_list": "/train.lst",             # List of storage path of training set
+        "image_size": [512, 1024],              # Image size of inputs
+        "base_size": 2048,                      # Base size of image
+        "multi_scale": True,                    # Scale image in a random size or not
+        "flip": True,                           # Flip image or not
+        "downsample_rate": 1,                   # Downsample rate
+        "scale_factor": 16,                     # Scale factor
+        "shuffle": True,                        # Shuffle or not
+        "param_initializer": "TruncatedNormal", # Parameter initializer
         "opt_momentum": 0.9,
-        "wd": 0.0005,							# Weight decay
+        "wd": 0.0005,                           # Weight decay
         "num_samples": 0
     },
     "dataset": {
-        "name": "Cityscapes",					# Name of Dataset
-        "num_classes": 19,						# Number of classes
-        "ignore_label": 255,					# Value of ignored labels
-        "mean": [0.485, 0.456, 0.406],			# Mean
-        "std": [0.229, 0.224, 0.225],			# Variance
+        "name": "Cityscapes",                   # Name of Dataset
+        "num_classes": 19,                      # Number of classes
+        "ignore_label": 255,                    # Value of ignored labels
+        "mean": [0.485, 0.456, 0.406],          # Mean
+        "std": [0.229, 0.224, 0.225],           # Variance
 
     },
     "eval": {
-        "eval_list": "/val.lst",				# List of storage path of training set
-        "image_size": [1024, 2048],				# Image size 
-        "base_size": 2048,						# Image size of inputs
-        "batch_size": 1,						# Base size of image
+        "eval_list": "/val.lst",                # List of storage path of training set
+        "image_size": [1024, 2048],             # Image size
+        "base_size": 2048,                      # Image size of inputs
+        "batch_size": 1,                        # Base size of image
         "num_samples": 0,
-        "flip": False,							# Flip image or not
-        "multi_scale": False,					# Using different scales or not
-        "scale_list": [1]						# List of scalars
+        "flip": False,                          # Flip image or not
+        "multi_scale": False,                   # Using different scales or not
+        "scale_list": [1]                       # List of scalars
     },
-    "model": {									# Configurations about model
-        "name": "seg_hrnet_w48",				# Name of the model
+    "model": {                                  # Configurations about model
+        "name": "seg_hrnet_w48",                # Name of the model
         "extra": {
             "FINAL_CONV_KERNEL": 1,
-            "STAGE1": {							# Configurations of stage1
-                "NUM_MODULES": 1,				# Number of high-resolution modules
-                "NUM_BRANCHES": 1,				# Number of branchs
-                "BLOCK": "BOTTLENECK",			# Residual block type
-                "NUM_BLOCKS": [4],				# Number of residual blocks in each branch
-                "NUM_CHANNELS": [64],			# Number of channels on each branch
-                "FUSE_METHOD": "SUM"			# Way to fusion
+            "STAGE1": {                         # Configurations of stage1
+                "NUM_MODULES": 1,               # Number of high-resolution modules
+                "NUM_BRANCHES": 1,              # Number of branches
+                "BLOCK": "BOTTLENECK",          # Residual block type
+                "NUM_BLOCKS": [4],              # Number of residual blocks in each branch
+                "NUM_CHANNELS": [64],           # Number of channels on each branch
+                "FUSE_METHOD": "SUM"            # Way to fusion
             },
-            "STAGE2": {							# Configurations of stage2
+            "STAGE2": {                         # Configurations of stage2
                 "NUM_MODULES": 1,
                 "NUM_BRANCHES": 2,
                 "BLOCK": "BASIC",
@@ -220,7 +248,7 @@ Parameters for both training and evaluation can be set in config file.
                 "NUM_CHANNELS": [48, 96],
                 "FUSE_METHOD": "SUM"
             },
-            "STAGE3": {							# Configurations of stage3
+            "STAGE3": {                         # Configurations of stage3
                 "NUM_MODULES": 4,
                 "NUM_BRANCHES": 3,
                 "BLOCK": "BASIC",
@@ -228,7 +256,7 @@ Parameters for both training and evaluation can be set in config file.
                 "NUM_CHANNELS": [48, 96, 192],
                 "FUSE_METHOD": "SUM"
             },
-            "STAGE4": {							# Configurations of stage4
+            "STAGE4": {                         # Configurations of stage4
                 "NUM_MODULES": 3,
                 "NUM_BRANCHES": 4,
                 "BLOCK": "BASIC",
@@ -239,7 +267,7 @@ Parameters for both training and evaluation can be set in config file.
         },
     },
     "loss": {
-        "loss_scale": 10,						# Loss scale
+        "loss_scale": 10,                       # Loss scale
         "use_weights": True,
     },
 }
