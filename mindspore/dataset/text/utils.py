@@ -439,7 +439,7 @@ class Glove(Vectors):
     Args:
         file_path(str): Word vector file path
         unknown_init(callable, optional):by default, initialize out-of-vocabulary word vectors to zero
-             tensor; can be any function that takes in a Tensor and returns a Tensor of the same size (default=None)
+            tensor; can be any function that takes in a Tensor and returns a Tensor of the same size (default=None)
         max_vectors(int, optional):this can be used to limit the number of pre-trained vectors loaded.
             Most pre-trained vector sets are sorted in the descending order of word frequency. Thus, in
             situations where the entire set doesnt fit in memory, or is not needed for another reason,
