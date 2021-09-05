@@ -85,7 +85,7 @@ class Glove : public Vectors {
   /// \param[in] by default, initialize out-of-vocabulary word vectors to zero vectors(Default: nullptr).
   /// \param[in] this can be used to limit the number of pre-trained vectors loaded.  (Default: None)
   Glove(const std::string &file_path, std::shared_ptr<mindspore::MSTensor> unknown_init = nullptr,
-           int max_vectors = INT_MAX);
+        int max_vectors = INT_MAX);
   ~Glove() = default;
 };
 
