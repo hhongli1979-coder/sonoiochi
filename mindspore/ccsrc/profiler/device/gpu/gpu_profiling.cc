@@ -33,11 +33,12 @@ namespace profiler {
 namespace gpu {
 const size_t BUF_SIZE = 32 * 1024;
 const size_t ALIGN_SIZE = 8;
-#define CHECK_CUPTI_RET_WITH_ERROR(expression, message)                      \
-  if ((expression) != CUPTI_SUCCESS) {                                       \
-    const char *errstr;                                                      \
-    CuptiGetResultString(expression, &errstr);                               \
-    MS_LOG(ERROR) << "CUPTI Error:" << errstr << "z function:" << (message); \
+#define CHECK_CUPTI_RET_WITH_ERROR(expression, message)                     \
+  if ((expression) != CUPTI_SUCCESS) {                                      \
+    const char *errstr;                                                     \
+    CuptiGetResultString(expression, &errstr);                              \
+    MS_LOG(ERROR) << "CUPTI Error:" << errstr << "z function:" << (message) \
+                  << "cpu profiling permission";                            \
   }
 
 #define CHECK_CUPTI_RET_WITH_EXCEPT(expression, message)                        \
