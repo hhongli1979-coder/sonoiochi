@@ -33,12 +33,16 @@ namespace profiler {
 namespace gpu {
 const size_t BUF_SIZE = 32 * 1024;
 const size_t ALIGN_SIZE = 8;
-#define CHECK_CUPTI_RET_WITH_ERROR(expression, message)                                 \
-  if ((expression) != CUPTI_SUCCESS) {                                                  \
-    const char *errstr;                                                                 \
-    CuptiGetResultString(expression, &errstr);                                          \
-    const char CPU_ROOT[] = "cpu profiling need root permission";                       \
-    MS_LOG(ERROR) << "CUPTI Error:" << errstr << " function:" << (message) << CPU_ROOT; \
+#define CHECK_CUPTI_RET_WITH_ERROR(expression, message)                                  \
+  if ((expression) != CUPTI_SUCCESS) {                                                   \
+    const char *errstr;                                                                  \
+    CuptiGetResultString(expression, &errstr);                                           \
+    const char CPU_ROOT1[] = ". You may not have access to the NVIDIA GPU performance "; \
+    const char CPU_ROOT2[] = "account counters on the target device,Please use the ";    \
+    const char CPU_ROOT3[] = "root to run profiling or configure permissions;For more "; \
+    const char CPU_ROOT4[] = "help,please refer to the profiler user guide document.";   \
+    MS_LOG(ERROR) << "CUPTI Error:" << errstr << " function:" << (message) << CPU_ROOT1  \
+                  << CPU_ROOT2 << CPU_ROOT3 << CPU_ROOT4;                                \
   }
 
 #define CHECK_CUPTI_RET_WITH_EXCEPT(expression, message)                        \
