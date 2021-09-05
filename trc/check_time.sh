@@ -8,7 +8,7 @@ model_name=mobilenetv2
 threads=1
 app_path=${base}/mindspore/lite/build/tools/benchmark_train/benchmark_train
 in_folder=${base}/trc/system_test/train_io
-version=1.3.0
+version=1.5.0
 
 function run_arm() {
 if [ "${save_inference}" = "1" ]; then
@@ -78,6 +78,7 @@ function run_pc() {
    if [ "${save_inference}" = "1" ]; then
    inference=${base}/mindspore/lite/test/st/benchmark_train_test/${model_name}_infer
    fi
+   LD_LIBRARY_PATH=${base}/mindspore/lite/build/src:${base}/mindspore/lite/build/minddata:${base}/mindspore/lite/build/_deps/jpeg_turbo-src/_build  \
    ${debug} ${app_path} \
    --epochs=${epoch_num} \
    --modelFile=${model_path} \

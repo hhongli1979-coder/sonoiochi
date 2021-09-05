@@ -4,7 +4,7 @@ export MSLITE_ENABLE_TOOLS=on
 export MSLITE_ENABLE_TESTCASES=on
 export MSLITE_ENABLE_NPU=on
 export MSLIBS_SERVER=localHost
-version=1.3.0
+version=1.5.0
 PATH=$PATH:/opt/tools/platform-tools
 while getopts "net:vm:" opt; do
     case ${opt} in
@@ -50,7 +50,7 @@ pushd ${base}/mindspore/lite/test/st/
 if [[ "${create_pb}" == "1" ]]; then
 #    ./run_net_export.sh -m ${base}/trc/system_test -c ${base}/trc/models_ms_train.cfg ${epoch_num}
     cd ${base}/mindspore/lite/examples/export_models
-    ./prepare.sh -i -d mindspore/mindspore-gpu:1.2.0 -c ${base}/trc/models_ms_train.cfg
+    ./prepare.sh -i -d mindspore/mindspore-gpu:1.3.0 -c ${base}/trc/models_ms_train.cfg
     cd -
 fi
 
