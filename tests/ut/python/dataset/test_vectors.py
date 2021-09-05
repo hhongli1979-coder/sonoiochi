@@ -192,3 +192,4 @@ if __name__ == '__main__':
     test_glove_with_wrong_max_vectors()
     test_glove_from_not_exist_file()
     test_glove_with_not_wrong_unknowninit()
+    
