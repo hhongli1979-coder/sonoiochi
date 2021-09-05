@@ -39,7 +39,7 @@ const size_t ALIGN_SIZE = 8;
     CuptiGetResultString(expression, &errstr);                                    \
     const char CPU_ROOT[] = "cpu profiling need root permission";                 \
     MS_LOG(ERROR) << "CUPTI Error:" << errstr << " function:" << (message) << " " \
-                  << CPU_ROOT;                                                    \
+                  << (CPU_ROOT);                                                  \
   }
 
 #define CHECK_CUPTI_RET_WITH_EXCEPT(expression, message)                        \
