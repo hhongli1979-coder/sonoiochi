@@ -21,6 +21,7 @@
 "mindspore/mindspore/ccsrc/backend/kernel_compiler/cpu/embedding_look_up_cpu_kernel.cc"               "containerOutOfBounds"
 "mindspore/mindspore/core/ops/strided_slice.cc"                                                       "zerodivcond"
 "mindspore/mindspore/ccsrc/runtime/hccl_adapter/hccl_adapter.cc"                                      "useStlAlgorithm"
+"mindspore/ccsrc/backend/kernel_compiler/gpu/arrays/cast_gpu_kernel.cc"                               "unknownMacro"
 
 # MindData
 "mindspore/mindspore/ccsrc/minddata/dataset/engine/dataset_iterator.cc"                               "useStlAlgorithm"
@@ -35,6 +36,7 @@
 # Lite
 "mindspore/mindspore/core/mindrt/src/thread/"                                                         "useStlAlgorithm"
 "mindspore/mindspore/lite/test/"                                                                      "syntaxError"
+"mindspore/mindspore/lite/test/ut/tools/converter/registry/pass_registry_test.cc"                     "unknownMacro"
 "mindspore/mindspore/lite/src/ops/unsqueeze.cc"                                                       "useStlAlgorithm"
 "mindspore/mindspore/lite/tools/common/flag_parser.cc"                                                "useStlAlgorithm"
 "mindspore/mindspore/lite/tools/common/tensor_util.cc"                                                "useStlAlgorithm"

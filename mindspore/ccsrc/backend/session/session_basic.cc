@@ -35,6 +35,7 @@
 #include "backend/optimizer/common/common_backend_optimization.h"
 #include "backend/optimizer/common/helper.h"
 #include "runtime/device/kernel_runtime_manager.h"
+#include "pipeline/pynative/pynative_profiling.h"
 #include "utils/ms_utils.h"
 #include "ir/anf.h"
 #include "ir/func_graph_cloner.h"
@@ -52,6 +53,7 @@
 #include "abstract/abstract_value.h"
 #endif
 #include "backend/session/session_factory.h"
+#include "backend/session/pynative_task_manager.h"
 
 namespace mindspore {
 namespace session {
@@ -90,10 +92,22 @@ bool RecursiveCheck(const FuncGraphManagerPtr &manager, const std::pair<AnfNodeP
   return false;
 }
 
-bool IsUsedByRealKernel(const FuncGraphManagerPtr &manager, const AnfNodePtr &node) {
+bool IsUsedByRealKernel(const FuncGraphManagerPtr &manager, const AnfNodePtr &node, const uint32_t graph_id) {
   MS_EXCEPTION_IF_NULL(manager);
   MS_EXCEPTION_IF_NULL(node);
   auto node_users = manager->node_users()[node];
+  // filter nodes not in current graph
+  for (auto iter = node_users.begin(); iter != node_users.end(); iter++) {
+    auto func_graph = iter->first->func_graph();
+    auto kernel_graph = func_graph->cast<KernelGraphPtr>();
+    if (kernel_graph == nullptr) {
+      MS_LOG(EXCEPTION) << "func graph cast kernel graph failed, related node is: " << iter->first->DebugString();
+    }
+    if (kernel_graph->graph_id() != graph_id) {
+      iter = node_users.erase(iter);
+    }
+  }
+
   size_t idx = 0;
   if (std::any_of(node_users.begin(), node_users.end(), [&](const std::pair<AnfNodePtr, int64_t> &kernel) {
         return RecursiveCheck(manager, kernel, &idx);
@@ -111,7 +125,7 @@ void SetInputNodeUsage(const KernelGraphPtr &graph, const FuncGraphManagerPtr &m
     if (input_node->isa<Parameter>()) {
       auto node_ptr = input_node->cast<ParameterPtr>();
       MS_EXCEPTION_IF_NULL(node_ptr);
-      if (!IsUsedByRealKernel(manager, input_node)) {
+      if (!IsUsedByRealKernel(manager, input_node, graph->graph_id())) {
         node_ptr->SetNotUsedByRealKernelInGraph(graph->graph_id());
       }
       auto shape = node_ptr->Shape();
@@ -1195,7 +1209,7 @@ GraphInfo SessionBasic::GetSingleOpGraphInfo(const CNodePtr &kernel,
     const auto output_type = AnfAlgo::GetOutputInferDataType(kernel, output_index);
     (void)graph_info.append(std::to_string(output_type) + "_");
   }
-  graph_info.append(prim->id());
+  graph_info.append(std::to_string(prim->id()));
   return graph_info;
 }
 
@@ -1575,21 +1589,22 @@ void SessionBasic::AddParameterToGraphInputs(const std::vector<AnfNodePtr> &para
 }
 
 void SessionBasic::UpdateOutputs(const std::shared_ptr<KernelGraph> &kernel_graph, VectorRef *const outputs,
-                                 const std::vector<tensor::TensorPtr> &input_tensors) const {
+                                 const std::vector<tensor::TensorPtr> &input_tensors,
+                                 std::map<tensor::TensorPtr, session::KernelWithIndex> *tensor_to_node) const {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_EXCEPTION_IF_NULL(outputs);
-  std::map<tensor::TensorPtr, session::KernelWithIndex> tensor_to_node;
+  MS_EXCEPTION_IF_NULL(tensor_to_node);
   KernelMapTensor node_to_tensor;
   auto anf_outputs = kernel_graph->outputs();
   for (auto &item : anf_outputs) {
     MS_EXCEPTION_IF_NULL(item);
     MS_LOG(DEBUG) << "Update output[" << item->DebugString() << "]";
-    outputs->emplace_back(CreateNodeOutputTensors(item, kernel_graph, input_tensors, &tensor_to_node, &node_to_tensor));
+    outputs->emplace_back(CreateNodeOutputTensors(item, kernel_graph, input_tensors, tensor_to_node, &node_to_tensor));
   }
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  for (auto &item : tensor_to_node) {
+  for (auto &item : *tensor_to_node) {
     auto &tensor = item.first;
     auto &node = item.second.first;
     auto &output_index = item.second.second;
@@ -1674,12 +1689,14 @@ void SessionBasic::CreateOutputTensors(const GraphId &graph_id, const std::vecto
 }
 
 void SessionBasic::UpdateOutputTensors(const VectorRef *outputs,
-                                       const std::map<tensor::TensorPtr, session::KernelWithIndex> &tensor_to_node) {
+                                       const std::map<tensor::TensorPtr, session::KernelWithIndex> &tensor_to_node,
+                                       std::map<DeviceAddressPtr, DeviceAddressPtr> *) {
   MS_EXCEPTION_IF_NULL(outputs);
   for (const auto &item : *outputs) {
     if (utils::isa<VectorRefPtr>(item)) {
       const auto &vector_ref = utils::cast<VectorRef>(item);
-      UpdateOutputTensors(&vector_ref, tensor_to_node);
+      std::map<DeviceAddressPtr, DeviceAddressPtr> new_to_old_device_address;
+      UpdateOutputTensors(&vector_ref, tensor_to_node, &new_to_old_device_address);
     } else if (utils::isa<tensor::TensorPtr>(item)) {
       const auto &tensor = utils::cast<tensor::TensorPtr>(item);
       MS_EXCEPTION_IF_NULL(tensor);
@@ -2088,7 +2105,8 @@ std::shared_ptr<KernelGraph> SessionBasic::ConstructSingleOpGraph(const OpRunInf
   // set input[0]
   PrimitivePtr op_prim = op_run_info.primitive;
   MS_EXCEPTION_IF_NULL(op_prim);
-  inputs.push_back(std::make_shared<ValueNode>(op_prim));
+  // Decoupling of frontend PrimitivePy and backend Primitive
+  inputs.push_back(std::make_shared<ValueNode>(std::make_shared<Primitive>(*op_prim)));
   // set input parameter
   if (input_tensors.size() != tensors_mask.size()) {
     MS_LOG(EXCEPTION) << "Input tensors size " << input_tensors.size() << " should be equal to tensors mask size "
@@ -2222,6 +2240,8 @@ void SessionBasic::RunGraphImpl(const GraphId &graph_id, const std::vector<tenso
 
 void SessionBasic::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs,
                                      VectorRef *outputs) {
+  MS_LOG(INFO) << "Clean task in Queue";
+  session::PynativeTaskManager::GetInstance().ExecuteRemainingTasks();
   MS_LOG(INFO) << "Start!";
   auto kernel_graph = GetGraph(graph_id);
   MS_EXCEPTION_IF_NULL(kernel_graph);
@@ -2232,7 +2252,9 @@ void SessionBasic::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector<
   CreateOutputPlaceholder(kernel_graph, inputs, graph_output_info.graph_outputs, &graph_output_info.output_indexes);
   std::map<KernelWithIndex, size_t> cnode_refcount;
   GetRefCount(kernel_graph.get(), &cnode_refcount);
+  PynativeProfiler::SetBackwardTimePoint("BackwardBuildOpsInGraph", "Start");
   BuildOpsInGraph(graph_id, parameter_index, inputs, cnode_refcount);
+  PynativeProfiler::SetBackwardTimePoint("BackwardBuildOpsInGraph", "End");
 
   // Clear bucket resources every step
   if (kernel_graph->is_bprop()) {
@@ -2252,9 +2274,11 @@ void SessionBasic::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector<
 
     // Build and run current single op
     VectorRef op_outputs;
-    RunOpImpl(graph_info, &run_info, &input_tensor_info.input_tensors, &op_outputs,
-              input_tensor_info.input_tensors_mask);
-
+    PynativeProfiler::SetBackwardRunOpImplOpName(kernel->fullname_with_scope());
+    PynativeProfiler::SetBackwardTimePoint("BackwardRunOpImpl", "Start");
+    RunOpImplOrigin(graph_info, &run_info, &input_tensor_info.input_tensors, &op_outputs,
+                    input_tensor_info.input_tensors_mask);
+    PynativeProfiler::SetBackwardTimePoint("BackwardRunOpImpl", "End");
     graph_output_info.graph_output_tensors.clear();
     // Handle inputs and outputs of current op
     HandleOpInputs(input_tensor_info.input_kernel, &cnode_refcount, &op_output_map);
@@ -2268,7 +2292,7 @@ void SessionBasic::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector<
 }
 
 void SessionBasic::EraseValueNodeTensor(const std::vector<int64_t> &tensors_mask,
-                                        std::vector<tensor::TensorPtr> *input_tensors) {
+                                        std::vector<tensor::TensorPtr> *input_tensors) const {
   MS_EXCEPTION_IF_NULL(input_tensors);
   if (input_tensors->size() != tensors_mask.size()) {
     MS_LOG(EXCEPTION) << "Input tensors size " << input_tensors->size() << " should be equal to tensors mask size "
@@ -2326,7 +2350,7 @@ void SessionBasic::RunOpRemoveNopNode(const KernelGraphPtr &kernel_graph) const 
   }
 }
 
-void SessionBasic::RunOpHideNopNode(const KernelGraphPtr &kernel_graph) const {
+void SessionBasic::RunOpHideNopNode(const KernelGraphPtr &kernel_graph) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (!ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER)) {
@@ -2404,8 +2428,10 @@ void PreProcessOnSplitIndex(const KernelGraphPtr &graph, vector<uint32_t> *split
   // obtain graph output tensor num
   auto grads_count = GetBpropGraphGradsCount(graph);
   if (split_index_num >= grads_count) {
-    MS_LOG(EXCEPTION) << "Invalid all_reduce_fusion_config:" << *split_index
-                      << ". fusion index should be smaller than:" << grads_count;
+    MS_LOG(WARNING) << "Invalid all_reduce_fusion_config:" << *split_index << " total grads count:" << grads_count
+                    << ". All AllReduce operators will be fused into one.";
+    split_index->clear();
+    split_index->push_back(grads_count - 1);
   } else if (split_index_num < grads_count - 1) {
     split_index->push_back(grads_count - 1);
   }

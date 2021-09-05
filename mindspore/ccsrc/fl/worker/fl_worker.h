@@ -46,6 +46,9 @@ constexpr uint32_t kWorkerRetryDurationForSafeMode = 500;
 // The rank of the leader server.
 constexpr uint32_t kLeaderServerRank = 0;
 
+// The timeout for worker sending message to server in case of network jitter.
+constexpr uint32_t kWorkerTimeout = 30;
+
 enum class IterationState {
   // This iteration is still in process.
   kRunning,
@@ -71,6 +74,9 @@ class FLWorker {
   uint32_t worker_num() const;
   uint32_t rank_id() const;
   uint64_t worker_step_num_per_iteration() const;
+
+  // Check whether worker has exited.
+  bool running() const;
 
   // These methods set the worker's iteration state.
   void SetIterationRunning();
@@ -116,7 +122,7 @@ class FLWorker {
   void ProcessAfterScalingOut();
   void ProcessAfterScalingIn();
 
-  bool running_;
+  std::atomic_bool running_;
   uint32_t server_num_;
   uint32_t worker_num_;
   std::string scheduler_ip_;

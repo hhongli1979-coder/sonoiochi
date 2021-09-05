@@ -17,7 +17,7 @@ import numpy as np
 import mindspore.nn as nn
 import mindspore as ms
 from mindspore import Tensor, context, Parameter
-from mindspore.common.api import _executor
+from mindspore.common.api import _cell_graph_executor
 from mindspore.ops import operations as P
 from mindspore.common.initializer import initializer
 from mindspore.context import _Context
@@ -43,9 +43,6 @@ class DenseMutMulNet(nn.Cell):
         self.fc2 = nn.Dense(128, 768, activation='relu')
         self.fc3 = nn.Dense(128, 768, activation='relu')
         self.fc4 = nn.Dense(768, 768, activation='relu')
-        self.fc1.recompute()
-        self.fc2.recompute()
-        self.fc3.recompute()
         self.fc1.matmul.shard(((1, 1), (1, 8)))
         self.fc2.matmul.shard(((1, 1), (1, 8)))
         self.fc3.matmul.shard(((1, 1), (1, 8)))
@@ -55,7 +52,6 @@ class DenseMutMulNet(nn.Cell):
         self.matmul1 = P.MatMul()
         self.matmul2 = P.MatMul()
         self.matmul_cell = MatMulCell()
-        self.matmul_cell.recompute()
         self.fc1.recompute(mp_comm_recompute=False)
         self.fc2.recompute(mp_comm_recompute=False)
         self.fc3.recompute(mp_comm_recompute=False)
@@ -83,5 +79,5 @@ def test_dmnet_train_step():
     net = train_step_with_loss_warp(DenseMutMulNet())
     net.set_auto_parallel()
     net.set_train()
-    _executor.compile(net, input_, label)
+    _cell_graph_executor.compile(net, input_, label)
     _Context().set_backend_policy("ge")

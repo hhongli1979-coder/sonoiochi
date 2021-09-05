@@ -24,10 +24,16 @@ __all__ = ["AutoAcc"]
 _acc_config_level = {
     "O0": {
         "less_bn": False,
-        "grad_freeze": False},
+        "grad_freeze": False,
+        "adasum": False},
     "O1": {
         "less_bn": True,
-        "grad_freeze": False}}
+        "grad_freeze": True,
+        "adasum": False},
+    "O2": {
+        "less_bn": True,
+        "grad_freeze": True,
+        "adasum": True}}
 
 
 class AutoAcc:
@@ -47,8 +53,8 @@ class AutoAcc:
         self._gc_flag = True
         self._param_groups = 10
         self._freeze_type = 1
-        self._freeze_p = 0.5
-        self._total_steps = -1
+        self._freeze_p = 0.7
+        self._total_steps = 65536
         self._gradient_groups = None
         self._get_configuration(kwargs)
         self._param_processer = ParameterProcess()
@@ -70,7 +76,7 @@ class AutoAcc:
             optimizer_process.origin_params = \
                 self._param_processer.generate_group_params(group_params, optimizer_process.origin_params)
             if self._gc_flag:
-                optimizer_process.add_grad_centralization()
+                optimizer_process.add_grad_centralization(network)
             optimizer = optimizer_process.generate_new_optimizer()
 
         if self._acc_config["grad_freeze"]:
@@ -78,6 +84,8 @@ class AutoAcc:
                                               self._freeze_p, self._total_steps)
             network, optimizer = freeze_processer.freeze_generate(network, optimizer)
 
+        if self._acc_config["adasum"]:
+            setattr(optimizer, "adasum", True)
         return network, optimizer
 
     def network_auto_process_eval(self, network):

@@ -56,6 +56,14 @@ bool CommUtil::CheckIp(const std::string &ip) {
   return true;
 }
 
+bool CommUtil::CheckPort(const uint16_t &port) {
+  if (port > 65535) {
+    MS_LOG(ERROR) << "The range of port should be 1 to 65535.";
+    return false;
+  }
+  return true;
+}
+
 void CommUtil::GetAvailableInterfaceAndIP(std::string *interface, std::string *ip) {
   MS_EXCEPTION_IF_NULL(interface);
   MS_EXCEPTION_IF_NULL(ip);
@@ -183,18 +191,18 @@ std::string CommUtil::ClusterStateToString(const ClusterState &state) {
   }
 }
 
-std::string CommUtil::ParseConfig(const Configuration &config, const std::string &key) {
+std::string CommUtil::ParseConfig(const Configuration &config, const std::string &data) {
   if (!config.IsInitialized()) {
     MS_LOG(INFO) << "The config is not initialized.";
     return "";
   }
 
-  if (!const_cast<Configuration &>(config).Exists(key)) {
-    MS_LOG(INFO) << "The key:" << key << " is not exist.";
+  if (!const_cast<Configuration &>(config).Exists(data)) {
+    MS_LOG(INFO) << "The data:" << data << " is not exist.";
     return "";
   }
 
-  std::string path = config.GetString(key, "");
+  std::string path = config.GetString(data, "");
   return path;
 }
 

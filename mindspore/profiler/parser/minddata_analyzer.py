@@ -32,7 +32,6 @@ class MinddataProfilingAnalyzer:
 
     Args:
         source_dir (str): The source directory for MindData profiling input files.
-        device_target (str): Device target, either 'CPU', 'GPU' or 'Ascend'.
         device_id (str): The device ID.
         output_path (str): The target directory for the analyzed summary. Default: `./`.
 
@@ -42,9 +41,8 @@ class MinddataProfilingAnalyzer:
         ProfilerFileNotFoundException: If any of the MindData profiling input files do not exist.
     """
 
-    def __init__(self, source_dir, device_target, device_id, output_path='./'):
+    def __init__(self, source_dir, device_id, output_path='./'):
         # Validate and save input parameters
-        self._validate_device_target(device_target)
         self._device_id = device_id
         self._source_dir = self._validate_directory(source_dir, 'Source directory')
         self._output_path = self._validate_directory(output_path, 'Output path')
@@ -52,7 +50,7 @@ class MinddataProfilingAnalyzer:
         # Get MindData profiling input filenames
         self._pipeline_path_filename = self._get_pipeline_path_filename(source_dir)
         self._cpu_utilization_path_filename = self._get_cpu_utilization_path_filename(source_dir)
-        self._device_trace_path_filename, self._device_trace_file_flag = \
+        self._device_trace_path_filename, self._device_queue_file_found = \
             self._get_device_trace_path_filename(source_dir)
 
         # Save output filename
@@ -106,38 +104,21 @@ class MinddataProfilingAnalyzer:
             logger.warning('The MindData CPU utilization file <%s> is empty.', self._cpu_utilization_path_filename)
             raise ProfilerRawFileException('The MindData CPU utilization file is empty.')
 
-        # Check if a device trace profiling filename was identified
-        if self._device_trace_file_flag:
-            # Open the dataset iterator (CPU) or device queue (GPU, Ascend) trace profiling file
-            with open(self._device_trace_path_filename, 'r') as device_trace_file:
-                try:
-                    device_trace_info = device_trace_file.readlines()
-                except (TypeError) as path_filename_error:
-                    logger.warning(path_filename_error)
-                    raise ProfilerRawFileException(
-                        'Failed to find the MindData trace profiling file.') from path_filename_error
-            if not device_trace_info:
-                logger.warning('The MindData trace profiling file <%s> is empty.', self._device_trace_path_filename)
-                raise ProfilerRawFileException('The MindData trace profiling file is empty.')
-        else:
-            device_trace_info = None
+        # Open the device queue or dataset iterator trace profiling file
+        with open(self._device_trace_path_filename, 'r') as device_trace_file:
+            try:
+                device_trace_info = device_trace_file.readlines()
+            except (TypeError) as path_filename_error:
+                logger.warning(path_filename_error)
+                raise ProfilerRawFileException(
+                    'Failed to find the MindData trace profiling file.') from path_filename_error
+        if not device_trace_info:
+            logger.warning('The MindData trace profiling file <%s> is empty.', self._device_trace_path_filename)
+            raise ProfilerRawFileException('The MindData trace profiling file is empty.')
 
         # Analyze the MindData profiling file information and save the result
         summary_dict = self._analyze_and_save(pipeline_info, cpu_util_info, device_trace_info)
         return summary_dict
-
-    def _validate_device_target(self, device_target):
-        """
-        Validate the device_target.
-
-        Args:
-            device_target (str): Device target, either 'CPU', 'GPU' or 'Ascend'.
-        """
-        if device_target not in ('CPU', 'GPU', 'Ascend'):
-            msg = 'Invalid device target "', device_target, '". Must be "CPU", "GPU" or "Ascend."'
-            logger.warning(msg)
-            raise ValueError(msg)
-        self._device_target = device_target
 
     @staticmethod
     def _validate_directory(dir_name, dir_type):
@@ -219,41 +200,43 @@ class MinddataProfilingAnalyzer:
     def _get_device_trace_path_filename(self, source_dir):
         """
         Get the MindData device trace profiling full path filename.
-        On CPU, the filename is 'dataset_iterator_profiling_<device_id>.txt'.
-        On GPU and Ascend, the filename is 'device_trace_profiling_<device_id>.txt'.
+        File search order:
+        1) 'device_queue_profiling_<device_id>.txt' and then
+        2) 'dataset_iterator_profiling_<device_id>.txt'.
 
         Args:
             source_dir (str): The source directory for MindData profiling files.
 
         Returns:
             str, the MindData device trace profiling full path filename.
-            bool, flag which indicates if device trace profiling filename has been identified or not
+            bool, flag which indicates if 'device_queue_profiling_<device_id>.txt' has been found or not
         """
-        # Initialize flag that device trace file as correctly identified
-        device_trace_file_flag = True
+        # Initialize variable for MindData device trace profiling filename
+        device_trace_path_filename = ''
+        # Initialize flag that 'device_queue_profiling_<device_id>.txt' has not yet been found
+        device_queue_file_found = False
 
-        # Determine the device trace profiling filename
-        if self._device_target in ('GPU', 'Ascend'):
-            device_trace_template_filename = 'device_queue_profiling_{}.txt'
-        elif self._device_target == 'CPU':
-            device_trace_template_filename = 'dataset_iterator_profiling_{}.txt'
-        # Note: No need to else statement since self._device_target has already been verified to be valid
-
-        device_trace_path_filename = os.path.join(
+        txt_names = [os.path.join(
             source_dir,
-            device_trace_template_filename.format(self._device_id))
+            txt_name.format(self._device_id)) for txt_name in
+                     ('device_queue_profiling_{}.txt', 'dataset_iterator_profiling_{}.txt')]
 
-        try:
-            device_trace_path_filename = validate_and_normalize_path(device_trace_path_filename)
-        except RuntimeError:
-            logger.warning('The MindData profiling path <%s> is invalid.', device_trace_path_filename)
-            device_trace_file_flag = False
+        # Search for a device trace profiling file
+        if os.path.exists(txt_names[0]):
+            device_trace_path_filename = txt_names[0]
+            device_queue_file_found = True
+        elif os.path.exists(txt_names[1]):
+            device_trace_path_filename = txt_names[1]
+        else:
+            logger.warning('A MindData device trace profiling file <%s> nor <%s> cannot be found.',
+                           txt_names[0], txt_names[1])
+            raise ProfilerPathErrorException('A MindData device trace profiling file cannot be found.')
 
-        if device_trace_file_flag and not os.path.isfile(device_trace_path_filename):
+        if not os.path.isfile(device_trace_path_filename):
             logger.warning('The MindData device trace profiling file <%s> is not found.', device_trace_path_filename)
-            device_trace_file_flag = False
+            raise ProfilerFileNotFoundException(device_trace_path_filename)
 
-        return device_trace_path_filename, device_trace_file_flag
+        return device_trace_path_filename, device_queue_file_found
 
     def _get_save_path(self, output_path):
         """
@@ -295,7 +278,7 @@ class MinddataProfilingAnalyzer:
                 output queue utilization percentage
                 output queue empty frequency percentage
         """
-        # Note: Some ops like DeviceQueue do not have metrics information
+        # Note: Some ops like DeviceQueue and inline ops do not have metrics information
         queue_size = -1
         queue_length = -1
         queue_average_size = -1
@@ -408,13 +391,12 @@ class MinddataProfilingAnalyzer:
         return return_dict
 
     @staticmethod
-    def _parse_cpu_util_info(cpu_util_info, num_pipeline_ops):
+    def _parse_cpu_util_info(cpu_util_info):
         """
         Parse and process the CPU profiling information.
 
         Args:
             cpu_util_info (dict): The CPU utilization profiling information.
-            num_pipeline_ops (int): Number of ops in the pipeline information.
 
         Returns:
             Dictionary with analyzed summary output information
@@ -444,17 +426,9 @@ class MinddataProfilingAnalyzer:
                 op_sys, op_usr = op["metrics"]["sys_utilization"], op["metrics"]["user_utilization"]
                 dict_opid_cpuutil[op["op_id"]] = [op_sys[i] + op_usr[i] for i in range(len(op_sys))]
 
-        # Produce a warning if the CPU utilization data and pipeline data do not include information
-        # for the same number of ops
-        # Note: There are cases in which CPU utilization data does not have information for some ops
-        if len(dict_opid_cpuutil) != num_pipeline_ops:
-            warning_msg = 'Number of ops for CPU utilization data: ' + str(len(dict_opid_cpuutil)) + \
-                          ' does not match number of ops for pipeline data: ' + str(num_pipeline_ops)
-            logger.warning(warning_msg)
-
         # Initialize oplist_avg_cpu_pct with -1 for each pipeline op, since
         # CPU utilization data may not have information for each pipeline op
-        oplist_avg_cpu_pct = [-1] * num_pipeline_ops
+        oplist_avg_cpu_pct = [-1] * len(dict_opid_cpuutil)
         total_cpu = 0
         for op_id, cpu in dict_opid_cpuutil.items():
             op_avg_cpu_pct = sum(cpu) / len(cpu) if cpu else 0
@@ -475,7 +449,9 @@ class MinddataProfilingAnalyzer:
         Returns:
             Dictionary with analyzed summary output information
             Dictionary consists of:
-                avg_batch_time: Average per batch time for pipeline in milliseconds
+                per_batch_time: Average per batch time for pipeline in milliseconds
+                per_pipeline_time: Average per pipeline time in milliseconds
+                per_push_queue_time: Average per queue push time in milliseconds
         """
         # Information on the format of the device tracing profiling information.
         # Format is: type extra-info batch-num value timestamp
@@ -503,15 +479,43 @@ class MinddataProfilingAnalyzer:
             if record[0] == 0:  # type 0: time record
                 q_time[record[1]].append(record[3])
             elif record[0] == 1:  # type 1: connector size record
-                if self._device_target == 'CPU':
+                # Check if dataset_iterator trace profiling file was found
+                if not self._device_queue_file_found:
                     q_time[2].append(record[4] - prev_time)
                     prev_time = record[4]
 
-        # Compute average batch time
+        # Compute average queue times
+        avg_pipeline_time = sum(q_time[0]) / len(q_time[0]) if q_time[0] else -1
+        avg_push_queue_time = sum(q_time[1]) / len(q_time[1]) if q_time[1] else -1
         avg_batch_time = sum(q_time[2]) / len(q_time[2]) if q_time[2] else -1
 
         return_dict = {}
         return_dict['per_batch_time'] = [round(avg_batch_time, 3)]
+        return_dict['per_pipeline_time'] = [round(avg_pipeline_time, 3)]
+        return_dict['per_push_queue_time'] = [round(avg_push_queue_time, 3)]
+
+        return return_dict
+
+    def _compute_composite_info(self, summary_dict):
+        """
+        Compute composite analysis information from the current summary pipeline data.
+
+        Args:
+            summary_dict (dict): Input summary pipeline information.
+
+        Returns:
+            Dictionary with composite analysis output information
+            Dictionary consists of:
+                avg_cpu_pct_per_worker: Average CPU utilization percentage per worker
+        """
+        return_dict = {}
+
+        # Build list: average CPU utilization percentage per worker - for each op
+        avg_cpu_pct_per_worker = []
+        for c, n in zip(summary_dict.get('avg_cpu_pct'), summary_dict.get('num_workers')):
+            avg_cpu_pct_per_worker.append(round(c / n if (n != 0 and c >= 0) else -1, 2))
+        return_dict['avg_cpu_pct_per_worker'] = avg_cpu_pct_per_worker
+
         return return_dict
 
     @staticmethod
@@ -521,9 +525,7 @@ class MinddataProfilingAnalyzer:
         in the MindData pipeline.
 
         Args:
-            summary_dict (dict): Input summary pipeline information.  This is updated the following additional
-                key-value pairs, each value is a list ordered by increasing op id:
-                    avg_cpu_pct_per_worker: Average CPU utilization percentage per worker
+            summary_dict (dict): Input summary pipeline information.
 
         Returns:
             Dictionary with the following information, if applicable:
@@ -535,13 +537,6 @@ class MinddataProfilingAnalyzer:
                 a potential bottleneck, plus suggestion on how to resolve the bottleneck.
                 (This is returned only if a potential bottleneck is identified.)
         """
-
-        # Build list: average CPU utilization percentage per worker - for each op
-        avg_cpu_pct_per_worker = []
-        for c, n in zip(summary_dict.get('avg_cpu_pct'), summary_dict.get('num_workers')):
-            avg_cpu_pct_per_worker.append(round(c / n if (n != 0 and c >= 0) else -1, 2))
-        summary_dict['avg_cpu_pct_per_worker'] = avg_cpu_pct_per_worker
-
         try:
             bottleneck_analyzer = BottleneckAnalyzer(summary_dict)
             return_dict = bottleneck_analyzer.analyze()
@@ -607,17 +602,30 @@ class MinddataProfilingAnalyzer:
         summary_dict.update(self._parse_pipeline_info(pipeline_info))
 
         # Parse and process CPU utilization information
-        # Supply the number of ops from the pipeline information
-        summary_dict.update(self._parse_cpu_util_info(cpu_util_info, len(summary_dict.get('pipeline_ops'))))
+        summary_dict.update(self._parse_cpu_util_info(cpu_util_info))
 
         if device_trace_info is not None:
-            # Parse and process dataset iterator (CPU) or device queue (CPU, Ascend) trace profiling information
+            # Parse and process device queue or dataset iterator trace profiling information
             summary_dict.update(self._parse_device_trace_info(device_trace_info))
 
-        # Analyze pipeline info for potential bottleneck op
-        bottleneck_dict = self._analyze_for_bottleneck_op(summary_dict)
-        if bottleneck_dict:
-            summary_dict.update(bottleneck_dict)
+        # Check if both pipeline data and CPU utilization data have the same number of ops
+        num_pipeline_ops = len(summary_dict.get('pipeline_ops'))
+        num_cpu_util_ops = len(summary_dict.get('avg_cpu_pct'))
+        if num_pipeline_ops == num_cpu_util_ops:
+            # Compute composite analysis information
+            summary_dict.update(self._compute_composite_info(summary_dict))
+
+            # Analyze pipeline info for potential bottleneck op
+            bottleneck_dict = self._analyze_for_bottleneck_op(summary_dict)
+            if bottleneck_dict:
+                summary_dict.update(bottleneck_dict)
+
+        else:
+            # Produce a warning since the pipeline data and the CPU utilization data do not include information
+            # for the same number of ops
+            warning_msg = 'Number of ops for pipeline data: ' + str(num_pipeline_ops) + \
+                          ' does not match number of ops for CPU utilization data: ' + str(num_cpu_util_ops)
+            logger.warning(warning_msg)
 
         # Save summary output dictionary to JSON output file (format#1)
         with open(self._save_path, 'w') as save_file:
@@ -704,7 +712,8 @@ class BottleneckAnalyzer:
         for op_id in self.op_ids:
             if op_id == self.op_id_not_exist or self.op_names[op_id] in self.non_multithreaded_ops:
                 continue
-            elif self.avg_cpu_pct_per_worker[op_id] > self._AVG_CPU_UTIL_PCT_PER_WORKER_MAXIMUM and \
+
+            if self.avg_cpu_pct_per_worker[op_id] > self._AVG_CPU_UTIL_PCT_PER_WORKER_MAXIMUM and \
                     self.op_names[op_id]:
                 cpu_usage_analysis.append(
                     ("{} is using {}% CPU per worker."
@@ -727,7 +736,8 @@ class BottleneckAnalyzer:
         for op_id in self.op_ids:
             if op_id == self.op_id_not_exist or self.op_names[op_id] in self.non_multithreaded_ops:
                 continue
-            elif self.op_names[op_id] == "Batch":
+
+            if self.op_names[op_id] == "Batch":
                 pass
             else:
                 in_op_id, out_q = self.__get_non_inline_child_recur(
@@ -772,12 +782,12 @@ class BottleneckAnalyzer:
                     self.op_names[op_id] in self.non_multithreaded_ops \
                     or self.op_names[op_id] == "DeviceQueue":
                 continue
-            elif wkr_cpu > self._AVG_CPU_UTIL_PCT_PER_WORKER_MAXIMUM:
+
+            if wkr_cpu > self._AVG_CPU_UTIL_PCT_PER_WORKER_MAXIMUM:
                 bottleneck = self.pipeline_ops[op_id]
                 suggestion = "{} has high CPU utilization per worker of {}%".format(
                     self.pipeline_ops[op_id], wkr_cpu)
                 suggestion += " Try increasing num_parallel_workers above {}.".format(self.num_workers[op_id])
-                break
             elif wkr_cpu < self._AVG_CPU_UTIL_PCT_PER_WORKER_MINIMUM:
                 in_op_id = self.__get_non_inline_child_recur(op_id)
                 in_q_usage = self.queue_utilization_pct[in_op_id]
@@ -788,7 +798,5 @@ class BottleneckAnalyzer:
                     suggestion = "{} has low CPU utilization per worker of {}%".format(
                         self.pipeline_ops[op_id], wkr_cpu)
                     suggestion += " and abnormal queue usage. Try increasing prefetch_size."
-
-                    break
 
         return [bottleneck], [suggestion]

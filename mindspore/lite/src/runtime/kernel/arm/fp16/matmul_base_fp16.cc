@@ -26,6 +26,7 @@ using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
 int MatmulBaseFP16Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
+  CHECK_NULL_RETURN(cdata);
   auto op = reinterpret_cast<MatmulBaseFP16CPUKernel *>(cdata);
   auto error_code = op->RunImpl(task_id);
   if (error_code != RET_OK) {
@@ -65,13 +66,15 @@ void MatmulBaseFP16CPUKernel::FreeResizeBufB() {
 }
 
 void MatmulBaseFP16CPUKernel::InitParameter() {
+  NNACL_CHECK_NULL_RETURN_VOID(in_tensors_[0]);
+  NNACL_CHECK_NULL_RETURN_VOID(in_tensors_[1]);
   params_->a_const_ = (in_tensors_[0]->data_c() != nullptr);
   params_->b_const_ = (in_tensors_[1]->data_c() != nullptr);
 }
 
 int MatmulBaseFP16CPUKernel::InitBias() {
   if (params_->col_ != 0 && bias_ptr_ == nullptr) {
-    int max_bias_data = UP_ROUND(params_->col_, C8NUM);
+    int max_bias_data = UP_ROUND(params_->col_, C16NUM);
     bias_ptr_ = reinterpret_cast<float16_t *>(malloc(max_bias_data * sizeof(float16_t)));
     if (bias_ptr_ == nullptr) {
       MS_LOG(ERROR) << "malloc bias_ptr_ failed";
@@ -79,6 +82,7 @@ int MatmulBaseFP16CPUKernel::InitBias() {
     }
     if (in_tensors_.size() == 3) {
       auto bias_tensor = in_tensors_[2];
+      CHECK_NULL_RETURN(bias_tensor);
       memcpy(bias_ptr_, bias_tensor->data_c(), bias_tensor->ElementsNum() * sizeof(float16_t));
     } else {
       memset(bias_ptr_, 0, max_bias_data * sizeof(float16_t));
@@ -98,8 +102,8 @@ int MatmulBaseFP16CPUKernel::ReSize() {
   }
   if (vec_matmul_) {
 #ifdef ENABLE_ARM64
-    thread_count_ = MSMIN(op_parameter_->thread_num_, UP_DIV(params_->col_, C8NUM));
-    thread_stride_ = UP_DIV(UP_DIV(params_->col_, C8NUM), thread_count_) * C8NUM;
+    thread_count_ = MSMIN(op_parameter_->thread_num_, UP_DIV(params_->col_, C16NUM));
+    thread_stride_ = UP_DIV(UP_DIV(params_->col_, C16NUM), thread_count_) * C16NUM;
 #else
     thread_count_ = MSMIN(op_parameter_->thread_num_, UP_DIV(params_->col_, C8NUM));
     thread_stride_ = UP_DIV(UP_DIV(params_->col_, C8NUM), thread_count_) * C8NUM;
@@ -119,7 +123,7 @@ void MatmulBaseFP16CPUKernel::ResizeParameter() {
   if (vec_matmul_) {
     params_->row_align_ = 1;
 #ifdef ENABLE_ARM64
-    params_->col_align_ = params_->col_;
+    params_->col_align_ = UP_ROUND(params_->col_, C16NUM);
 #else
     params_->col_align_ = params_->col_;
 #endif
@@ -156,6 +160,7 @@ int MatmulBaseFP16CPUKernel::InitBufferB() {
 }
 
 void MatmulBaseFP16CPUKernel::InitMatrixA(const void *src_ptr) {
+  NNACL_CHECK_NULL_RETURN_VOID(src_ptr);
   auto src_data_type = in_tensors_[0]->data_type();
 
   if (vec_matmul_) {
@@ -189,6 +194,7 @@ void MatmulBaseFP16CPUKernel::InitMatrixA(const void *src_ptr) {
 }
 
 void MatmulBaseFP16CPUKernel::InitMatrixB(const void *src_ptr, TypeId src_data_type) {
+  NNACL_CHECK_NULL_RETURN_VOID(src_ptr);
   const int8_t *int8_src = reinterpret_cast<const int8_t *>(src_ptr);
 
   if (vec_matmul_) {
@@ -198,7 +204,11 @@ void MatmulBaseFP16CPUKernel::InitMatrixB(const void *src_ptr, TypeId src_data_t
                          params_->batch * params_->col_ * params_->deep_);
       } else {
 #ifdef ENABLE_ARM64
-        memcpy(b_pack_ptr_, src_ptr, params_->batch * params_->col_ * params_->deep_ * sizeof(float16_t));
+        for (auto i = 0; i < params_->batch; ++i) {
+          const auto *b_src = reinterpret_cast<const float16_t *>(src_ptr) + i * params_->col_align_ * params_->deep_;
+          auto *dst = b_pack_ptr_ + i * params_->col_align_ * params_->deep_;
+          RowMajor2Col16MajorFp16Opt(b_src, dst, params_->col_, params_->deep_);
+        }
 #else
         memcpy(b_pack_ptr_, src_ptr, params_->batch * params_->col_ * params_->deep_ * sizeof(float16_t));
 #endif
@@ -206,9 +216,9 @@ void MatmulBaseFP16CPUKernel::InitMatrixB(const void *src_ptr, TypeId src_data_t
     } else {
       for (int i = 0; i < params_->batch; i++) {
 #ifdef ENABLE_ARM64
-        const int8_t *batch_src = int8_src + i * params_->deep_ * params_->col_ * lite::DataTypeSize(src_data_type);
-        float16_t *dst = b_pack_ptr_ + i * params_->deep_ * params_->col_;
-        RowMajor2ColMajorFp16(batch_src, dst, params_->deep_, params_->col_, src_data_type == kNumberTypeFloat32);
+        const auto *b_src = reinterpret_cast<const float16_t *>(src_ptr) + i * params_->col_align_ * params_->deep_;
+        auto *dst = b_pack_ptr_ + i * params_->col_align_ * params_->deep_;
+        RowMajor2Row16MajorFp16Opt(b_src, dst, params_->deep_, params_->col_);
 #else
         const int8_t *batch_src = int8_src + i * params_->deep_ * params_->col_ * lite::DataTypeSize(src_data_type);
         float16_t *dst = b_pack_ptr_ + i * params_->deep_ * params_->col_;
@@ -285,7 +295,7 @@ int MatmulBaseFP16CPUKernel::RunImpl(int task_id) {
 
   if (vec_matmul_) {
 #ifdef ENABLE_ARM64
-    MatVecMulFp16(batch_a_ptr_, b, c, bias, params_->act_type_, params_->deep_, cur_oc);
+    VecMatmulFp16(batch_a_ptr_, b, c, bias, params_->act_type_, params_->deep_, cur_oc);
 #else
     MatVecMulFp16(batch_a_ptr_, b, c, bias, params_->act_type_, params_->deep_, cur_oc);
 #endif
@@ -302,22 +312,21 @@ int MatmulBaseFP16CPUKernel::RunImpl(int task_id) {
 }
 
 int MatmulBaseFP16CPUKernel::Run() {
-  auto c_ptr = reinterpret_cast<float16_t *>(out_tensors_.at(0)->data_c());
+  auto c_ptr = reinterpret_cast<float16_t *>(out_tensors_[0]->data_c());
+  CHECK_NULL_RETURN(c_ptr);
 
   if ((params_->a_const_ == false) || IsRepack()) {
     if (RET_OK != InitBufferA()) {
       return RET_ERROR;
     }
-    MS_ASSERT(in_tensors_.at(0)->data_c() != nullptr);
-    InitMatrixA(in_tensors_.at(0)->data_c());
+    InitMatrixA(in_tensors_[0]->data_c());
   }
   if ((params_->b_const_ == false) || IsRepack()) {
     if (RET_OK != InitBufferB()) {
       FreeResizeBufA();
       return RET_ERROR;
     }
-    MS_ASSERT(in_tensors_.at(1)->data_c() != nullptr);
-    InitMatrixB(in_tensors_.at(1)->data_c(), in_tensors_.at(1)->data_type());
+    InitMatrixB(in_tensors_[1]->data_c(), in_tensors_[1]->data_type());
     InitBias();
   }
 
@@ -325,7 +334,7 @@ int MatmulBaseFP16CPUKernel::Run() {
     if (vec_matmul_) {
       batch_a_ptr_ = a_pack_ptr_ + i * params_->deep_;
 #ifdef ENABLE_ARM64
-      batch_b_ptr_ = b_pack_ptr_ + i * params_->deep_ * params_->col_;
+      batch_b_ptr_ = b_pack_ptr_ + i * params_->deep_ * params_->col_align_;
 #else
       batch_b_ptr_ = b_pack_ptr_ + i * params_->deep_ * params_->col_;
 #endif

@@ -35,11 +35,11 @@ class TensorRTDelegate : public Delegate {
  public:
   explicit TensorRTDelegate(mindspore::Context *context) : context_(context) {}
 
-  ~TensorRTDelegate() override = default;
+  ~TensorRTDelegate() override;
 
-  int Init() override;
+  Status Init() override;
 
-  int Build(DelegateModel *model) override;
+  Status Build(DelegateModel *model) override;
 
  private:
   TensorRTOp *FindTensorRTOp(kernel::Kernel *kernel, const schema::Primitive *primitive);
@@ -52,6 +52,8 @@ class TensorRTDelegate : public Delegate {
   mindspore::Context *context_;
 
   std::shared_ptr<GPUDeviceInfo> device_info_{nullptr};
+
+  TensorRTRuntime *runtime_{nullptr};
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_DELEGATE_

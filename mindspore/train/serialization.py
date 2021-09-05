@@ -20,12 +20,14 @@ import math
 import shutil
 import time
 import copy
+import json
 import threading
 from threading import Thread, Lock
 from collections import defaultdict
 
 import numpy as np
 
+import mindspore
 import mindspore.nn as nn
 from mindspore import context
 from mindspore import log as logger
@@ -37,7 +39,7 @@ from mindspore.train.mind_ir_pb2 import GraphProto as graph_proto
 from mindspore.common.tensor import Tensor
 from mindspore.common.initializer import initializer
 from mindspore.common.parameter import Parameter
-from mindspore.common.api import _executor
+from mindspore.common.api import _cell_graph_executor as _executor
 from mindspore.common import dtype as mstype
 from mindspore._checkparam import check_input_data, Validator
 from mindspore.compression.export import quant_export
@@ -193,7 +195,7 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM"):
 def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
                     async_save=False, append_dict=None, enc_key=None, enc_mode="AES-GCM"):
     """
-    Saves checkpoint info to a specified file.
+    Save checkpoint info to a specified file.
 
     Args:
         save_obj (Union[Cell, list]): The cell object or data list(each element is a dictionary, like
@@ -370,7 +372,7 @@ def load(file_name, **kwargs):
 
 def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=None, dec_key=None, dec_mode="AES-GCM"):
     """
-    Loads checkpoint info from a specified file.
+    Load checkpoint info from a specified file.
 
     Args:
         ckpt_file_name (str): Checkpoint file name.
@@ -499,7 +501,7 @@ def _check_checkpoint_param(ckpt_file_name, filter_prefix=None):
 
 def load_param_into_net(net, parameter_dict, strict_load=False):
     """
-    Loads parameters into network.
+    Load parameters into network.
 
     Args:
         net (Cell): Cell network.
@@ -715,6 +717,7 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
             - enc_key (byte): Byte type key used for encryption. Tha valid length is 16, 24, or 32.
             - enc_mode (str): Specifies the encryption mode, take effect when enc_key is set.
               Option: 'AES-GCM' | 'AES-CBC'. Default: 'AES-GCM'.
+            - dataset (str): Specifies the preprocess methods of network.
 
     Examples:
         >>> import numpy as np
@@ -737,9 +740,10 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
         enc_mode = 'AES-GCM'
         if 'enc_mode' in kwargs.keys():
             enc_mode = Validator.check_isinstance('enc_mode', kwargs['enc_mode'], str)
-        _export(net, file_name, file_format, *inputs, enc_key=enc_key, enc_mode=enc_mode)
+        dataset = kwargs['dataset'] if 'dataset' in kwargs.keys() else None
+        _export(net, file_name, file_format, *inputs, enc_key=enc_key, enc_mode=enc_mode, dataset=dataset)
     else:
-        _export(net, file_name, file_format, *inputs)
+        _export(net, file_name, file_format, *inputs, **kwargs)
 
 
 def _export(net, file_name, file_format, *inputs, **kwargs):
@@ -748,6 +752,8 @@ def _export(net, file_name, file_format, *inputs, **kwargs):
     """
     logger.info("exporting model file:%s format:%s.", file_name, file_format)
     check_input_data(*inputs, data_class=Tensor)
+    if 'dataset' in kwargs.keys() and kwargs['dataset'] is not None:
+        check_input_data(kwargs['dataset'], data_class=mindspore.dataset.Dataset)
 
     if file_format == 'GEIR':
         logger.warning(f"Format 'GEIR' is deprecated, it would be removed in future release, use 'AIR' instead.")
@@ -807,6 +813,10 @@ def _save_mindir(net, file_name, *inputs, **kwargs):
 
     net_dict = net.parameters_dict()
     model.ParseFromString(mindir_stream)
+
+    if 'dataset' in kwargs.keys() and kwargs['dataset'] is not None:
+        dataset = kwargs['dataset']
+        model.preprocessor = json.dumps(dataset.to_json(), indent=2)
 
     save_together = _save_together(net_dict, model)
     is_encrypt = lambda: 'enc_key' in kwargs.keys() and 'enc_mode' in kwargs.keys()
@@ -981,7 +991,7 @@ def _quant_export(network, *inputs, file_format, **kwargs):
 
 def parse_print(print_file_name):
     """
-    Loads Print data from a specified file.
+    Load Print data from a specified file.
 
     Args:
         print_file_name (str): The file name of saved print data.
@@ -1365,16 +1375,16 @@ def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=
         param_dict[param.name] = split_param
 
     if param_not_in_strategy:
-        logger.warning("{} parameters in network are not in the sclice strategy.".format(param_not_in_strategy))
+        logger.warning("{} parameters in network are not in the slice strategy.".format(param_not_in_strategy))
     if param_not_in_ckpt:
-        logger.warning("{} parameters in sclice strategy but not in the checkpoint file.".format(param_not_in_ckpt))
+        logger.warning("{} parameters in slice strategy but not in the checkpoint file.".format(param_not_in_ckpt))
 
     load_param_into_net(network, param_dict)
 
 
 def async_ckpt_thread_status():
     """
-    Get async save checkpoint thread status.
+    Get the status of asynchronous save checkpoint thread.
 
     Returns:
         True, Asynchronous save checkpoint thread is running.

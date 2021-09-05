@@ -19,6 +19,7 @@
 #include <set>
 #include <memory>
 #include <algorithm>
+#include "include/registry/node_parser_registry.h"
 #include "tools/converter/parser/caffe/caffe_node_parser_registry.h"
 #include "tools/converter/parser/caffe/caffe_inspector.h"
 #include "tools/common/graph_util.h"
@@ -32,6 +33,8 @@
 #include "tools/converter/parser/parser_utils.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/converter/parser/unify_format.h"
+#include "nnacl/op_base.h"
+#include "src/common/log_util.h"
 
 using mindspore::converter::kFmkTypeCaffe;
 namespace mindspore::lite {
@@ -52,7 +55,8 @@ bool IsSkipedLayer(const caffe::LayerParameter &layer) {
   return layer.include_size() == 1 && layer.include(0).phase() == caffe::TRAIN;
 }
 
-void FcSqueezeWeightBias(const caffe::LayerParameter &layer, int blob_index, std::vector<int32_t> *shape) {
+STATUS FcSqueezeWeightBias(const caffe::LayerParameter &layer, int blob_index, std::vector<int32_t> *shape) {
+  MSLITE_CHECK_PTR(shape);
   if (layer.type() == "InnerProduct") {
     if (blob_index == 0) {
       if (shape->size() == kConvWeightShapeSize && shape->at(kFcWeightFirstShapeIndex) == 1 &&
@@ -69,6 +73,8 @@ void FcSqueezeWeightBias(const caffe::LayerParameter &layer, int blob_index, std
       }
     }
   }
+
+  return RET_OK;
 }
 }  // namespace
 
@@ -79,13 +85,13 @@ CaffeModelParser::~CaffeModelParser() = default;
 FuncGraphPtr CaffeModelParser::Parse(const converter::ConverterParameters &flag) {
   auto model_file = flag.model_file;
   auto weight_file = flag.weight_file;
-  quant_type_ = flag.quant_type;
   STATUS status = InitOriginModel(model_file, weight_file);
   if (status != RET_OK) {
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
     return nullptr;
   }
   res_graph_ = std::make_shared<FuncGraph>();
+  MS_CHECK_TRUE_RET(res_graph_ != nullptr, nullptr);
   status = ConvertGraphInputs();
   if (status != RET_OK) {
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
@@ -104,7 +110,9 @@ FuncGraphPtr CaffeModelParser::Parse(const converter::ConverterParameters &flag)
     return nullptr;
   }
   res_graph_->set_attr("graph_name", MakeValue("main_graph"));
-  res_graph_->set_attr("fmk", MakeValue(static_cast<int>(converter::kFmkTypeCaffe)));
+  auto value_ptr = MakeValue(static_cast<int>(converter::kFmkTypeCaffe));
+  MS_CHECK_TRUE_RET(value_ptr != nullptr, nullptr);
+  res_graph_->set_attr("fmk", value_ptr);
   std::set<FuncGraphPtr> all_func_graphs = {};
   GetAllFuncGraph(res_graph_, &all_func_graphs);
   if ((status = CommonAnfAdjust(all_func_graphs)) != RET_OK) {
@@ -112,7 +120,8 @@ FuncGraphPtr CaffeModelParser::Parse(const converter::ConverterParameters &flag)
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
     return nullptr;
   }
-  auto unify_format = std::make_shared<UnifyFormatToNHWC>(converter::kFmkTypeCaffe, false, quant_type_);
+  auto unify_format = std::make_shared<UnifyFormatToNHWC>(kFmkTypeCaffe, false);
+  MS_CHECK_TRUE_RET(unify_format != nullptr, nullptr);
   if (!unify_format->Run(res_graph_)) {
     MS_LOG(ERROR) << "Run insert transpose failed.";
     return nullptr;
@@ -145,18 +154,22 @@ STATUS CaffeModelParser::ConvertLayers() {
 
     // parse primitive
     MS_LOG(INFO) << "parse op : " << layer.type();
-    auto node_parser = CaffeNodeParserRegistry::GetInstance()->GetNodeParser(layer.type());
-    if (node_parser == nullptr) {
-      NotSupportOp::GetInstance()->InsertOp(layer.type());
-      status = (status == RET_OK ? RET_NOT_FIND_OP : status);
-      continue;
+    ops::PrimitiveC *primitive_c;
+    auto node_parser = registry::NodeParserRegistry::GetNodeParser(kFmkTypeCaffe, layer.type());
+    if (node_parser != nullptr) {
+      primitive_c = node_parser->Parse(layer, weight);
+    } else {
+      auto node_parser_builtin = CaffeNodeParserRegistry::GetInstance()->GetNodeParser(layer.type());
+      if (node_parser_builtin == nullptr) {
+        NotSupportOp::GetInstance()->InsertOp(layer.type());
+        status = (status == RET_OK ? RET_NOT_FIND_OP : status);
+        continue;
+      }
+      if (status != RET_OK) {
+        continue;
+      }
+      primitive_c = node_parser_builtin->Parse(layer, weight);
     }
-
-    if (status != RET_OK) {
-      continue;
-    }
-
-    auto primitive_c = node_parser->Parse(layer, weight);
     if (primitive_c == nullptr) {
       MS_LOG(ERROR) << "parse node " << layer.name() << " failed.";
       status = RET_ERROR;
@@ -180,7 +193,9 @@ STATUS CaffeModelParser::ConvertLayers() {
     }
 
     // build cnode
-    std::vector<AnfNodePtr> op_inputs = {NewValueNode(std::shared_ptr<ops::PrimitiveC>(primitive_c))};
+    auto valueNode = NewValueNode(std::shared_ptr<ops::PrimitiveC>(primitive_c));
+    MSLITE_CHECK_PTR(valueNode);
+    std::vector<AnfNodePtr> op_inputs = {valueNode};
     op_inputs.insert(op_inputs.end(), input_nodes.begin(), input_nodes.end());
     op_inputs.insert(op_inputs.end(), const_parameters.begin(), const_parameters.end());
     auto new_cnode = res_graph_->NewCNode(op_inputs);
@@ -243,6 +258,10 @@ STATUS CaffeModelParser::ConvertGraphInputsOfLayer() {
   for (int i = 0; i < caffe_model_.layer_size(); i++) {
     auto layer = caffe_model_.layer(i);
     if (layer.type() == "Input") {
+      if (layer.bottom_size() != 0) {
+        MS_LOG(ERROR) << "The input layer should not have inputs";
+        return RET_ERROR;
+      }
       auto parameter = res_graph_->add_parameter();
       std::vector<int64_t> shape = ConverterContext::GetInstance()->GetGraphInputTensorShape(layer.name());
       if (ConverterContext::GetInstance()->GetGraphInputTensorShapeMapSize() > 0 && shape.empty()) {
@@ -259,7 +278,8 @@ STATUS CaffeModelParser::ConvertGraphInputsOfLayer() {
         return RET_ERROR;
       }
       parameter->set_abstract(abstract);
-      parameter->set_name("graph_input-" + std::to_string(i));
+      parameter->set_name(layer.name());
+      ConverterContext::GetInstance()->AddGraphInputTensorNames(layer.name());
       nodes_.insert(std::pair(layer.top(0), parameter));
     }
   }
@@ -291,7 +311,8 @@ STATUS CaffeModelParser::ConvertGraphInputsOfShape() {
       return RET_ERROR;
     }
     parameter->set_abstract(abstract);
-    parameter->set_name("graph_input-" + caffe_model_.input(i));
+    parameter->set_name(caffe_model_.input(i));
+    ConverterContext::GetInstance()->AddGraphInputTensorNames(caffe_model_.input(i));
     nodes_.insert(std::pair(caffe_model_.input(i), parameter));
   }
   return RET_OK;
@@ -323,7 +344,8 @@ STATUS CaffeModelParser::ConvertGraphInputsOfDim() {
       return RET_ERROR;
     }
     parameter->set_abstract(abstract);
-    parameter->set_name("graph_input-" + caffe_model_.input(i));
+    parameter->set_name(caffe_model_.input(i));
+    ConverterContext::GetInstance()->AddGraphInputTensorNames(caffe_model_.input(i));
     nodes_.insert(std::pair(caffe_model_.input(i), parameter));
   }
   return RET_OK;
@@ -334,12 +356,17 @@ STATUS CaffeModelParser::ConvertGraphInputs() {
   if (ret != RET_OK) {
     return ret;
   }
-  if (caffe_model_.input_dim_size() > 0) {
-    return ConvertGraphInputsOfDim();
-  } else {
-    return ConvertGraphInputsOfShape();
+  ret = ConvertGraphInputsOfShape();
+  if (ret != RET_OK) {
+    return ret;
   }
-  return ret;
+  if (caffe_model_.input_dim_size() > 0) {
+    ret = ConvertGraphInputsOfDim();
+    if (ret != RET_OK) {
+      return ret;
+    }
+  }
+  return RET_OK;
 }
 
 STATUS CaffeModelParser::ConvertGraphOutputs() {
@@ -348,11 +375,9 @@ STATUS CaffeModelParser::ConvertGraphOutputs() {
   if (caffeInspector.GetGraphOutput().size() > 1) {
     std::vector<AnfNodePtr> make_tuple_inputs;
     auto make_tuple_prim_ptr = std::make_shared<lite::MakeTuple>();
-    if (make_tuple_prim_ptr == nullptr) {
-      MS_LOG(ERROR) << "new MakeTuple failed";
-      return RET_NULL_PTR;
-    }
+    MSLITE_CHECK_PTR(make_tuple_prim_ptr);
     auto make_tuple_prim = NewValueNode(make_tuple_prim_ptr);
+    MSLITE_CHECK_PTR(make_tuple_prim);
     make_tuple_inputs.emplace_back(make_tuple_prim);
     for (const auto &output_node : caffeInspector.GetGraphOutput()) {
       if (nodes_.find(output_node) == nodes_.end()) {
@@ -363,27 +388,25 @@ STATUS CaffeModelParser::ConvertGraphOutputs() {
       make_tuple_inputs.emplace_back(cnode);
     }
     auto make_tuple_cnode = res_graph_->NewCNode(make_tuple_inputs);
+    MSLITE_CHECK_PTR(make_tuple_cnode);
     make_tuple_cnode->set_fullname_with_scope("return tuple");
 
     std::vector<AnfNodePtr> op_inputs;
     auto return_prim_ptr = std::make_shared<lite::Return>();
-    if (return_prim_ptr == nullptr) {
-      MS_LOG(ERROR) << "new Return failed";
-      return RET_NULL_PTR;
-    }
+    MSLITE_CHECK_PTR(return_prim_ptr);
     auto value_node = NewValueNode(return_prim_ptr);
+    MSLITE_CHECK_PTR(value_node);
     op_inputs.emplace_back(value_node);
     op_inputs.emplace_back(make_tuple_cnode);
     auto cnode = res_graph_->NewCNode(op_inputs);
+    MSLITE_CHECK_PTR(cnode);
     cnode->set_fullname_with_scope("Return");
     res_graph_->set_return(cnode);
   } else {
     auto returnPrim = std::make_shared<lite::Return>();
-    if (returnPrim == nullptr) {
-      MS_LOG(ERROR) << "new Return failed";
-      return RET_NULL_PTR;
-    }
+    MSLITE_CHECK_PTR(returnPrim);
     auto valueNode = NewValueNode(returnPrim);
+    MSLITE_CHECK_PTR(valueNode);
     std::vector<AnfNodePtr> opInputs{valueNode};
     if (nodes_.find(caffeInspector.GetGraphOutput().front()) == nodes_.end()) {
       MS_LOG(ERROR) << "Can't find input node.";
@@ -396,6 +419,7 @@ STATUS CaffeModelParser::ConvertGraphOutputs() {
     }
     opInputs.emplace_back(cnode);
     auto returnCnode = res_graph_->NewCNode(opInputs);
+    MSLITE_CHECK_PTR(returnCnode);
     returnCnode->set_fullname_with_scope("Return");
     res_graph_->set_return(returnCnode);
   }
@@ -406,21 +430,16 @@ STATUS CaffeModelParser::ConvertGraphOutputs() {
 
 STATUS CaffeModelParser::ConvertLayerQuantParams(const caffe::LayerParameter &layer,
                                                  const caffe::LayerParameter &weight, ops::PrimitiveC *primitive_c) {
-  if (primitive_c == nullptr) {
-    MS_LOG(ERROR) << "primitive_c is null, get quant params failed.";
-    return RET_NULL_PTR;
-  }
+  MSLITE_CHECK_PTR(primitive_c);
   auto quant_params_holder =
     std::make_shared<QuantParamHolder>(layer.bottom_size() + weight.blobs_size(), layer.top_size());
+  MSLITE_CHECK_PTR(quant_params_holder);
   primitive_c->AddAttr("quant_params", quant_params_holder);
   return RET_OK;
 }
 
 STATUS CaffeModelParser::ConvertBlobs(const caffe::LayerParameter &layer, std::vector<ParameterPtr> *const_parameters) {
-  if (const_parameters == nullptr) {
-    MS_LOG(ERROR) << "const parameters are null";
-    return RET_NULL_PTR;
-  }
+  MSLITE_CHECK_PTR(const_parameters);
 
   // Layer must have Filter
   if (layer.blobs_size() == 0) {
@@ -454,6 +473,7 @@ STATUS CaffeModelParser::ConvertBlobs(const caffe::LayerParameter &layer, std::v
     if (layer.blobs(i).double_data_size() > 0) {
       count = layer.blobs(i).double_data_size();
       auto buf = std::make_unique<float[]>(count);
+      MSLITE_CHECK_PTR(buf);
       for (int j = 0; j < count; ++j) {
         buf[j] = layer.blobs(j).double_data(j);
       }
@@ -461,16 +481,10 @@ STATUS CaffeModelParser::ConvertBlobs(const caffe::LayerParameter &layer, std::v
     } else {
       count = layer.blobs(i).data_size();
       const float *data_ptr = layer.blobs(i).data().data();
-      if (data_ptr == nullptr) {
-        MS_LOG(INFO) << "data of origin layer is nullptr";
-        return RET_NULL_PTR;
-      }
+      MSLITE_CHECK_PTR(data_ptr);
       tensor_info = CreateTensorInfo(data_ptr, count * sizeof(float), shape_vector, TypeId::kNumberTypeFloat32);
     }
-    if (tensor_info == nullptr) {
-      MS_LOG(ERROR) << "create tensor info failed";
-      return RET_NULL_PTR;
-    }
+    MSLITE_CHECK_PTR(tensor_info);
     auto status = InitParameterFromTensorInfo(parameter, tensor_info);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "init parameter from tensor info failed";
@@ -482,10 +496,7 @@ STATUS CaffeModelParser::ConvertBlobs(const caffe::LayerParameter &layer, std::v
 }
 
 STATUS CaffeModelParser::ConvertBottom(const caffe::LayerParameter &layer, std::vector<AnfNodePtr> *input_nodes) {
-  if (input_nodes == nullptr) {
-    MS_LOG(ERROR) << "input_nodes is null";
-    return RET_NULL_PTR;
-  }
+  MSLITE_CHECK_PTR(input_nodes);
   for (int i = 0; i < layer.bottom_size(); i++) {
     string origin_layer = GetOriginLayerName(layer.bottom(i));
     if (origin_layer.empty()) {
@@ -528,13 +539,18 @@ STATUS CaffeModelParser::ConvertTop(const caffe::LayerParameter &layer, const CN
       return RET_NULL_PTR;
     }
     auto tuple_get_item_prim = NewValueNode(tuple_get_item_prim_ptr);
+    MSLITE_CHECK_PTR(tuple_get_item_prim);
     auto get_item_value = NewValueNode(MakeValue<int>(i));
+    MSLITE_CHECK_PTR(get_item_value);
     std::vector<AnfNodePtr> inputs{tuple_get_item_prim, cnode, get_item_value};
     CNodePtr get_item_cnode = res_graph_->NewCNode(inputs);
+    MSLITE_CHECK_PTR(get_item_cnode);
     get_item_cnode->set_fullname_with_scope(layer.top(i));
     nodes_[layer.top(i)] = get_item_cnode;
   }
-  cnode->set_abstract(std::make_shared<abstract::AbstractTuple>(abstract_list));
+  auto abstract = std::make_shared<abstract::AbstractTuple>(abstract_list);
+  MSLITE_CHECK_PTR(abstract);
+  cnode->set_abstract(abstract);
   return RET_OK;
 }
 

@@ -22,6 +22,7 @@
 #include <iostream>
 #include <fstream>
 #include <memory>
+#include <queue>
 #include <map>
 #include "include/errorcode.h"
 #include "src/executor.h"
@@ -52,17 +53,9 @@ const char *kOptimizerName = "optimizer";
 TrainSession::TrainSession() {
   is_train_session_ = true;
   InitCallBack();
-#ifdef ENABLE_V0
-  if (VersionManager::GetInstance()->CheckV0Schema()) {
-    kernel::PopulateTrainV0Parameters();
-  }
-#endif
-  if (!VersionManager::GetInstance()->CheckV0Schema()) {
-    kernel::PopulateTrainParameters();
-  }
 }
 
-int TrainSession::Init(const Context *context, const TrainCfg *train_cfg) {
+int TrainSession::Init(InnerContext *context, const TrainCfg *train_cfg) {
   if (train_cfg != nullptr) {
     if (train_cfg->mix_precision_cfg_.loss_scale_ <= 0) {
       MS_LOG(ERROR) << "illegal loss scale configuration";
@@ -114,7 +107,10 @@ int TrainSession::AllocWorkSpace() {
 }
 
 void TrainSession::FreeWorkSpace() {
-  free(workspace_);
+  if (workspace_ != nullptr) {
+    free(workspace_);
+    workspace_ = nullptr;
+  }
   for (auto kernel : this->train_kernels_) {
     static_cast<kernel::InnerKernel *>(kernel->kernel())->FreeWorkspace();
   }
@@ -125,14 +121,24 @@ int TrainSession::InitCallBack() {
     if (!context_->IsCpuFloat16Enabled()) {
       return false;
     }
-    auto node_type = GetPrimitiveType(node->primitive_);
+    if (cfg_.mix_precision_cfg_.is_raw_mix_precision_) {
+      auto out_tensor_indexs = node->output_indices_;
+      if (out_tensor_indexs.empty()) {
+        MS_LOG(DEBUG) << "Debug: " << node->name_ << " fp32";
+        return false;
+      }
+      auto is_fp16 = model_->all_tensors_.at(out_tensor_indexs[0])->dataType() == kNumberTypeFloat16;
+      MS_LOG(DEBUG) << "Debug: " << node->name_ << ((is_fp16) ? " fp16" : " fp32");
+      return is_fp16;
+    }
+    auto node_type = GetPrimitiveType(node->primitive_, SCHEMA_VERSION::SCHEMA_CUR);
     if (node_type == schema::PrimitiveType_Cast) {
       return false;
     }
     auto in_size = node->input_indices_.size();
     bool force_fp16 = false;
     for (std::size_t k = 0; k < in_size; k++) {
-      schema::Tensor *tensor = model_.get()->all_tensors_.at(node->input_indices_[k]);
+      schema::Tensor *tensor = model_->all_tensors_.at(node->input_indices_[k]);
       if ((tensor->dataType() == kNumberTypeFloat16) && (tensor->nodeType() == NodeType_ValueNode)) {
         force_fp16 = true;
         break;
@@ -216,6 +222,15 @@ int TrainSession::CompileTrainGraph(std::shared_ptr<Model> model) {
   if (sched_cb_ == nullptr) {
     MS_LOG(ERROR) << "Failed to create SchedulerCb node";
     return RET_ERROR;
+  }
+
+#ifdef ENABLE_V0
+  if (reinterpret_cast<LiteModel *>(model_.get())->GetSchemaVersion() == SCHEMA_VERSION::SCHEMA_V0) {
+    kernel::PopulateTrainV0Parameters();
+  }
+#endif
+  if (reinterpret_cast<LiteModel *>(model_.get())->GetSchemaVersion() == SCHEMA_VERSION::SCHEMA_CUR) {
+    kernel::PopulateTrainParameters();
   }
 
   auto ret = lite::LiteSession::CompileGraph(model_.get());
@@ -432,7 +447,7 @@ int TrainSession::RunGraph(const KernelCallBack &before, const KernelCallBack &a
     return lite::RET_NULL_PTR;
   }
   auto &run_kernels = (train_mode_) ? train_kernels_ : inference_kernels_;
-  if (context_->IsCpuFloat16Enabled()) {
+  if (context_->IsCpuFloat16Enabled() && !cfg_.mix_precision_cfg_.is_raw_mix_precision_) {
     ret = MixPrecisionExecKernels(before, after, run_kernels);
   } else {
     ret = ExecKernels(before, after, run_kernels);
@@ -629,6 +644,10 @@ void TrainSession::CompileOptimizedKernels() {
   for (auto kernel : this->train_kernels_) {
     if (IsOptimizer(kernel)) {
       std::copy(kernel->in_tensors().begin(), kernel->in_tensors().end(), std::back_inserter(out_tensor));
+      if (cfg_.accumulate_gradients_) {
+        auto optimizer = static_cast<kernel::OptimizerKernel *>(kernel->kernel());
+        optimizer->SetOptimizerMode(kernel::WeightUpdateMode::ACCUMULATE_GRADS);
+      }
     }
   }
 
@@ -672,21 +691,136 @@ float TrainSession::GetLearningRate() {
   return 0.0;
 }
 
+std::vector<tensor::MSTensor *> TrainSession::GetOptimizerParams() const {
+  std::vector<tensor::MSTensor *> params;
+  for (auto kernel : this->train_kernels_) {
+    if (IsOptimizer(kernel)) {
+      auto optimizer = static_cast<kernel::OptimizerKernel *>(kernel->kernel());
+      auto kernelParams = optimizer->GetOptimizerParams();
+      for (size_t ix = 0; ix < kernelParams.size(); ix++) {
+        auto kernelParam = kernelParams[ix];
+        auto name = kernelParam->tensor_name();
+        bool found = false;
+        for (size_t iy = 0; iy < params.size(); iy++) {
+          if (params[iy]->tensor_name() == name) {
+            found = true;
+            break;
+          }
+        }
+        if (!found) {
+          params.push_back(kernelParam);
+        }
+      }
+    }
+  }
+  return params;
+}
+
+int TrainSession::SetOptimizerParams(const std::vector<tensor::MSTensor *> &params) {
+  for (size_t ix = 0; ix < params.size(); ix++) {
+    auto param = params[ix];
+    if (param == nullptr) {
+      MS_LOG(ERROR) << "Param tensor " << param->tensor_name() << " is null.";
+      return RET_ERROR;
+    }
+    bool found = false;
+    for (auto kernel : this->train_kernels_) {
+      if (IsOptimizer(kernel)) {
+        auto optimizer = static_cast<kernel::OptimizerKernel *>(kernel->kernel());
+        found = optimizer->SetOptimizerParams(param);
+        if (found) break;
+      }
+    }
+    if (!found) {
+      MS_LOG(ERROR) << "Tensor name " << param->tensor_name() << " is not a valid name.";
+      return RET_ERROR;
+    }
+  }
+  return RET_OK;
+}
+
+std::vector<tensor::MSTensor *> TrainSession::GetGradients() const {
+  std::vector<tensor::MSTensor *> params;
+  for (auto kernel : this->train_kernels_) {
+    if (IsOptimizer(kernel)) {
+      auto optimizer = static_cast<kernel::OptimizerKernel *>(kernel->kernel());
+      auto kernelGradint = optimizer->GetGradients();
+      if (kernelGradint != nullptr) {
+        params.push_back(kernelGradint);
+      }
+    }
+  }
+  return params;
+}
+
+int TrainSession::ApplyGradients(const std::vector<tensor::MSTensor *> &gradients) {
+  auto current_gradients = GetGradients();
+  if (current_gradients.size() != gradients.size()) {
+    MS_LOG(ERROR) << "gradients vector has wrong size " << gradients.size() << " instead of "
+                  << current_gradients.size();
+    return RET_ERROR;
+  }
+  for (size_t ix = 0; ix < gradients.size(); ix++) {
+    auto gradient = gradients[ix];
+    if (gradient == nullptr) {
+      MS_LOG(ERROR) << "gradient tensor " << gradient->tensor_name() << " is null.";
+      return RET_ERROR;
+    }
+    bool found = false;
+    for (size_t iy = 0; iy < current_gradients.size(); iy++) {
+      auto current_gradient = current_gradients[iy];
+      if (current_gradient->tensor_name() == gradient->tensor_name()) {
+        found = true;
+        if (current_gradient->Size() == gradient->Size()) {
+          std::copy(static_cast<char *>(gradient->data()), static_cast<char *>(gradient->data()) + gradient->Size(),
+                    static_cast<char *>(current_gradient->MutableData()));
+        } else {
+          MS_LOG(ERROR) << "gradient tensor " << gradient->tensor_name() << " has wrong size " << gradient->Size()
+                        << " instead of " << current_gradient->Size();
+          return RET_ERROR;
+        }
+        break;
+      }
+    }
+    if (!found) {
+      MS_LOG(ERROR) << "gradient tensor " << gradient->tensor_name() << " not found";
+      return RET_ERROR;
+    }
+  }
+  for (auto kernel : this->train_kernels_) {
+    if (IsOptimizer(kernel)) {
+      auto optimizer = static_cast<kernel::OptimizerKernel *>(kernel->kernel());
+      optimizer->set_grad_sum_valid();
+      auto ret = optimizer->OptimizerStep();
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "failed to optimize model weights";
+        return ret;
+      }
+    }
+  }
+  return RET_OK;
+}
+
 int TrainSession::AdminSetupVirtualBatch(int virtual_batch_multiplier, float lr, float momentum) {
-  auto mod = (virtual_batch_multiplier <= 1) ? kernel::OptimizerKernel::WeightUpdateMode::NORMAL
-                                             : kernel::OptimizerKernel::WeightUpdateMode::VIRTUAL_BATCH;
+  auto mod =
+    (virtual_batch_multiplier <= 1) ? kernel::WeightUpdateMode::NORMAL : kernel::WeightUpdateMode::VIRTUAL_BATCH;
   virtual_batch_multiplier_ = (virtual_batch_multiplier <= 1) ? 0 : virtual_batch_multiplier;
   virtual_batch_idx_ = 0;
 
   for (auto kernel : this->train_kernels_) {
     if (IsOptimizer(kernel)) {
       auto optimizer = static_cast<kernel::OptimizerKernel *>(kernel->kernel());
+      if (optimizer->get_optimizer_mode() != kernel::WeightUpdateMode::NORMAL &&
+          optimizer->get_optimizer_mode() != kernel::WeightUpdateMode::VIRTUAL_BATCH) {
+        MS_LOG(ERROR) << kernel->name() << " failed to set optimizer mode, conflict with accumulate grads";
+        return RET_ERROR;
+      }
       auto ret = optimizer->SetOptimizerMode(mod);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << kernel->name() << " failed to set optimizer mode";
         return RET_ERROR;
       }
-      if (mod == kernel::OptimizerKernel::WeightUpdateMode::VIRTUAL_BATCH) {
+      if (mod == kernel::WeightUpdateMode::VIRTUAL_BATCH) {
         lr = (lr < 0.0f) ? (optimizer->GetLearningRate() / static_cast<float>(virtual_batch_multiplier_)) : lr;
         ret = optimizer->SetLearningRate(lr);
       } else {
@@ -701,7 +835,7 @@ int TrainSession::AdminSetupVirtualBatch(int virtual_batch_multiplier, float lr,
     if (IsBN(kernel) && kernel->IsTrainable()) {
       auto batchnorm = static_cast<kernel::BatchnormCPUKernel *>(kernel->kernel());
       auto ret = RET_OK;
-      if (mod == kernel::OptimizerKernel::WeightUpdateMode::VIRTUAL_BATCH) {
+      if (mod == kernel::WeightUpdateMode::VIRTUAL_BATCH) {
         momentum = (momentum < 0.0f) ? (batchnorm->get_momentum() / virtual_batch_multiplier_) : momentum;
         ret = batchnorm->set_momentum(momentum);
       } else {
@@ -765,8 +899,91 @@ bool TrainSession::IsBN(kernel::LiteKernel *kernel) const {
           (kernel->type() == schema::PrimitiveType_FusedBatchNorm));
 }
 
+int TrainSession::Resize(const std::vector<tensor::MSTensor *> &inputs, const std::vector<std::vector<int>> &dims) {
+  FreeWorkSpace();
+  if (tensors_data_ != nullptr) {
+    free(tensors_data_);
+    tensors_data_ = nullptr;
+  }
+  auto ret = lite::LiteSession::Resize(inputs, dims);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "train resize input failed.";
+    return RET_ERROR;
+  }
+  ret = AllocWorkSpace();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "failed to allocate space";
+    return RET_ERROR;
+  }
+  ret = AllocTensors(train_kernels_);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "train alloc failed after resize.";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int TrainSession::FindUseInTensorKernel(std::vector<kernel::LiteKernel *> *use_in_tensor_kernels,
+                                        const std::vector<lite::Tensor *> &kernel_in_tensors,
+                                        const std::vector<kernel::LiteKernel *> &inference_kernels) {
+  for (size_t i = 0; i < inference_kernels.size(); i++) {
+    for (size_t j = 0; j < kernel_in_tensors.size(); j++) {
+      if (IsContain(inference_kernels[i]->out_tensors(), kernel_in_tensors[j])) {
+        use_in_tensor_kernels->push_back(inference_kernels[i]);
+      }
+    }
+  }
+  return RET_OK;
+}
+
+int TrainSession::FindExportKernels(std::vector<kernel::LiteKernel *> *export_kernels,
+                                    const std::vector<std::string> &export_output_tensor_names,
+                                    const std::vector<kernel::LiteKernel *> &inference_kernels) {
+  std::vector<std::string> all_kernel_name = {};
+  std::transform(inference_kernels.begin(), inference_kernels.end(), std::back_inserter(all_kernel_name),
+                 [](kernel::LiteKernel *kernel) { return kernel->name(); });
+  std::queue<std::string> need_kernel_names;
+  // Find the kernel name according to the tensor name
+  for (auto &kernel : inference_kernels) {
+    if (std::any_of(kernel->out_tensors().begin(), kernel->out_tensors().end(), [&](lite::Tensor *out_tensor) {
+          return IsContain(export_output_tensor_names, out_tensor->tensor_name());
+        })) {
+      need_kernel_names.push(kernel->name());
+    }
+  }
+  if (need_kernel_names.size() == 0) {
+    MS_LOG(ERROR) << "can not find tensor";
+    return RET_ERROR;
+  }
+  // find all kernel
+  while (!need_kernel_names.empty()) {
+    auto kernel_name = need_kernel_names.front();
+    need_kernel_names.pop();
+    auto it = find(all_kernel_name.begin(), all_kernel_name.end(), kernel_name);
+    if (it == all_kernel_name.end()) {
+      MS_LOG(ERROR) << "not find kernel name in export trained model.";
+      return RET_ERROR;
+    }
+    auto kernel = inference_kernels[it - all_kernel_name.begin()];
+    if (!IsContain(*export_kernels, kernel)) {
+      export_kernels->push_back(kernel);
+    }
+    auto kernel_in_tensors = kernel->in_tensors();
+    std::vector<kernel::LiteKernel *> use_in_tensor_kernels;
+    auto status = FindUseInTensorKernel(&use_in_tensor_kernels, kernel_in_tensors, inference_kernels);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "FindUseInTensorKernel failed.";
+      return RET_ERROR;
+    }
+    for (size_t i = 0; i < use_in_tensor_kernels.size(); i++) {
+      need_kernel_names.push(use_in_tensor_kernels[i]->name());
+    }
+  }
+  return RET_OK;
+}
+
 int TrainSession::Export(const std::string &file_name, ModelType model_type, QuantizationType quant_type,
-                         FormatType format) {
+                         FormatType format, std::vector<std::string> out_put_tensor_name) {
   if (file_name.empty()) {
     MS_LOG(ERROR) << "File name cannot be empty";
     return RET_ERROR;
@@ -792,9 +1009,21 @@ int TrainSession::Export(const std::string &file_name, ModelType model_type, Qua
     MS_LOG(ERROR) << "cannot init export";
     return status;
   }
-  status = texport.ExportNet((model_type == MT_TRAIN) ? train_kernels_ : inference_kernels_, tensors_,
-                             (model_type == MT_TRAIN) ? train_output_tensor_names_ : eval_output_tensor_names_,
-                             model_.get(), quant_type);
+
+  if (!out_put_tensor_name.empty() && model_type == MT_INFERENCE) {
+    std::vector<kernel::LiteKernel *> export_kernels = {};
+    status = FindExportKernels(&export_kernels, out_put_tensor_name, inference_kernels_);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "FindExportKernels failed.";
+      return RET_ERROR;
+    }
+    status = texport.ExportNet(export_kernels, tensors_, out_put_tensor_name, model_.get(), quant_type);
+  } else {
+    status = texport.ExportNet((model_type == MT_TRAIN) ? train_kernels_ : inference_kernels_, tensors_,
+                               (model_type == MT_TRAIN) ? train_output_tensor_names_ : eval_output_tensor_names_,
+                               model_.get(), quant_type);
+  }
+
   if (status != RET_OK) {
     MS_LOG(ERROR) << "cannot export Network";
     return status;
@@ -857,7 +1086,9 @@ session::LiteSession *session::TrainSession::CreateTrainSession(const std::strin
       MS_LOG(ERROR) << " cannot convert to static allocation";
     }
   }
-  auto ret = session->Init(context, cfg);
+
+  auto *inner_context = new (std::nothrow) mindspore::lite::InnerContext(context);
+  auto ret = session->Init(inner_context, cfg);
   if (ret != mindspore::lite::RET_OK) {
     MS_LOG(ERROR) << "init session failed";
     return nullptr;

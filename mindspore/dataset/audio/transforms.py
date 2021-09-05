@@ -25,7 +25,8 @@ import mindspore._c_dataengine as cde
 from ..transforms.c_transforms import TensorOperation
 from .utils import ScaleType
 from .validators import check_allpass_biquad, check_amplitude_to_db, check_band_biquad, check_bandpass_biquad, \
-    check_bandreject_biquad, check_bass_biquad, check_masking, check_time_stretch
+    check_bandreject_biquad, check_bass_biquad, check_complex_norm, check_contrast, check_lowpass_biquad, \
+    check_masking, check_time_stretch
 
 
 class AudioTensorOperation(TensorOperation):
@@ -83,7 +84,7 @@ class AmplitudeToDB(AudioTensorOperation):
         stype (ScaleType, optional): Scale of the input tensor (default=ScaleType.POWER).
             It can be one of ScaleType.MAGNITUDE or ScaleType.POWER.
         ref_value (float, optional): Param for generate db_multiplier.
-        amin (float, optional): Lower bound to clamp the input waveform.
+        amin (float, optional): Lower bound to clamp the input waveform. It must be greater than zero.
         top_db (float, optional): Minimum cut-off decibels. The range of values is non-negative.
             Commonly set at 80 (default=80.0).
     Examples:
@@ -244,15 +245,65 @@ class BassBiquad(AudioTensorOperation):
         return cde.BassBiquadOperation(self.sample_rate, self.gain, self.central_freq, self.Q)
 
 
+class ComplexNorm(AudioTensorOperation):
+    """
+    Compute the norm of complex tensor input.
+
+    Args:
+        power (float, optional): Power of the norm, which must be non-negative (default=1.0).
+
+    Examples:
+        >>> import numpy as np
+        >>>
+        >>> waveform = np.random.random([2, 4, 2])
+        >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
+        >>> transforms = [audio.ComplexNorm()]
+        >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+    """
+    @check_complex_norm
+    def __init__(self, power=1.0):
+        self.power = power
+
+    def parse(self):
+        return cde.ComplexNormOperation(self.power)
+
+
+class Contrast(AudioTensorOperation):
+    """
+    Apply contrast effect. Similar to SoX implementation.
+    Comparable with compression, this effect modifies an audio signal to make it sound louder.
+
+    Args:
+        enhancement_amount (float): Controls the amount of the enhancement. Allowed range is [0, 100] (default=75.0).
+            Note that enhancement_amount equal to 0 still gives a significant contrast enhancement.
+
+    Examples:
+        >>> import numpy as np
+        >>>
+        >>> waveform = np.array([[2.716064453125e-03, 6.34765625e-03], [9.246826171875e-03, 1.0894775390625e-02]])
+        >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
+        >>> transforms = [audio.Contrast()]
+        >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+    """
+
+    @check_contrast
+    def __init__(self, enhancement_amount=75.0):
+        self.enhancement_amount = enhancement_amount
+
+    def parse(self):
+        return cde.ContrastOperation(self.enhancement_amount)
+
+
 class FrequencyMasking(AudioTensorOperation):
     """
     Apply masking to a spectrogram in the frequency domain.
 
     Args:
         iid_masks (bool, optional): Whether to apply different masks to each example (default=false).
-        frequency_mask_param (int): Maximum possible length of the mask (default=0).
+        frequency_mask_param (int): Maximum possible length of the mask, range: [0, freq_length] (default=0).
             Indices uniformly sampled from [0, frequency_mask_param].
-        mask_start (int): Mask start when iid_masks=true (default=0).
+        mask_start (int): Mask start takes effect when iid_masks=true,
+            range: [0, freq_length-frequency_mask_param] (default=0).
         mask_value (double): Mask value (default=0.0).
 
     Examples:
@@ -275,15 +326,44 @@ class FrequencyMasking(AudioTensorOperation):
                                              self.mask_value)
 
 
+class LowpassBiquad(AudioTensorOperation):
+    """
+    Design biquad lowpass filter and perform filtering. Similar to SoX implementation.
+
+    Args:
+        sample_rate (int): Sampling rate of the waveform, e.g. 44100 (Hz), the value can't be zero.
+        cutoff_freq (float): Filter cutoff frequency.
+        Q(float, optional): Quality factor, https://en.wikipedia.org/wiki/Q_factor, range: (0, 1] (default=0.707).
+
+    Examples:
+        >>> import numpy as np
+        >>>
+        >>> waveform = np.array([[0.8236, 0.2049, 0.3335], [0.5933, 0.9911, 0.2482],
+        ...                      [0.3007, 0.9054, 0.7598], [0.5394, 0.2842, 0.5634], [0.6363, 0.2226, 0.2288]])
+        >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
+        >>> transforms = [audio.LowpassBiquad(4000, 1500, 0.7)]
+        >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+    """
+    @check_lowpass_biquad
+    def __init__(self, sample_rate, cutoff_freq, Q=0.707):
+        self.sample_rate = sample_rate
+        self.cutoff_freq = cutoff_freq
+        self.Q = Q
+
+    def parse(self):
+        return cde.LowpassBiquadOperation(self.sample_rate, self.cutoff_freq, self.Q)
+
+
 class TimeMasking(AudioTensorOperation):
     """
     Apply masking to a spectrogram in the time domain.
 
     Args:
         iid_masks (bool, optional): Whether to apply different masks to each example (default=false).
-        time_mask_param (int): Maximum possible length of the mask (default=0).
+        time_mask_param (int): Maximum possible length of the mask, range: [0, time_length] (default=0).
             Indices uniformly sampled from [0, time_mask_param].
-        mask_start (int): Mask start takes effect when iid_masks=true (default=0).
+        mask_start (int): Mask start takes effect when iid_masks=true,
+            range: [0, time_length-time_mask_param] (default=0).
         mask_value (double): Mask value (default=0.0).
 
     Examples:

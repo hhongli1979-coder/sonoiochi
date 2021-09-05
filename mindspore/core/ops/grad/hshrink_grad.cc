@@ -28,7 +28,8 @@ namespace ops {
 abstract::ShapePtr HShrinkGradInferShape(const PrimitivePtr &primitive,
                                          const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  CheckAndConvertUtils::CheckInteger("input number", input_args.size(), kEqual, 2, primitive->name());
+  const int64_t input_num = 2;
+  CheckAndConvertUtils::CheckInteger("input number", input_args.size(), kEqual, input_num, primitive->name());
   auto prim_name = primitive->name();
   auto gradients_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto features_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
@@ -40,14 +41,15 @@ abstract::ShapePtr HShrinkGradInferShape(const PrimitivePtr &primitive,
 
 TypePtr HShrinkGradInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
-  CheckAndConvertUtils::CheckInteger("input number", input_args.size(), kEqual, 2, prim->name());
+  const int64_t input_num = 2;
+  CheckAndConvertUtils::CheckInteger("input number", input_args.size(), kEqual, input_num, prim->name());
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
   std::map<std::string, TypePtr> types;
   const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
-  types.emplace("gradients", input_args[0]->BuildType());
-  types.emplace("features", input_args[1]->BuildType());
+  (void)types.emplace("gradients", input_args[0]->BuildType());
+  (void)types.emplace("features", input_args[1]->BuildType());
   return CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());
 }
 

@@ -1,8 +1,30 @@
 add_compile_definitions(USE_ANDROID_LOG)
-if(ENABLE_V0)
+if(MSLITE_ENABLE_V0)
     add_definitions(-DENABLE_V0)
 endif()
 include_directories(${CCSRC_DIR}/backend/kernel_compiler/cpu)
+
+if(NOT MSLITE_STRING_KERNEL)
+    add_compile_definitions(STRING_KERNEL_CLIP)
+endif()
+if(NOT MSLITE_CONTROLFLOW_TENSORLIST)
+    add_compile_definitions(CONTROLFLOW_TENSORLIST_CLIP)
+endif()
+if(NOT MSLITE_AUTO_PARALLEL)
+    add_compile_definitions(AUTO_PARALLEL_CLIP)
+endif()
+if(NOT MSLITE_WEIGHT_DECODE)
+    add_compile_definitions(WEIGHT_DECODE_CLIP)
+endif()
+if(NOT MSLITE_CUSTOM_KERNEL_REGISTRY)
+    add_compile_definitions(CUSTOM_KERNEL_REGISTRY_CLIP)
+endif()
+if(NOT MSLITE_ENABLE_RUNTIME_PASS)
+    add_compile_definitions(RUNTIME_PASS_CLIP)
+endif()
+if(NOT MSLITE_DELEGATE_USE)
+    add_compile_definitions(DELEGATE_CLIP)
+endif()
 
 if(PLATFORM_ARM32 OR PLATFORM_ARM64)
     #for performance
@@ -62,15 +84,15 @@ set(LITE_SRC
         ${API_SRC}
         ${CMAKE_CURRENT_SOURCE_DIR}/common/context_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/file_utils.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/common/config_file.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/graph_util.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/common/log_adapter.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/common/string_util.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/common/log.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/common/lite_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/prim_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/tensor_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/inner_allocator.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/infer_manager.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/runtime/runtime_pass.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/tensor.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/ms_tensor.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/executor.cc
@@ -86,6 +108,19 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/errorcode.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/cpu_info.cc
         )
+
+if(MSLITE_STRING_KERNEL)
+    set(LITE_SRC
+        ${LITE_SRC}
+        ${CMAKE_CURRENT_SOURCE_DIR}/common/string_util.cc
+        )
+endif()
+if(MSLITE_ENABLE_RUNTIME_PASS)
+    set(LITE_SRC
+            ${LITE_SRC}
+            ${CMAKE_CURRENT_SOURCE_DIR}/runtime/runtime_pass.cc
+            )
+endif()
 
 if(MSLITE_CONTROLFLOW_TENSORLIST)
     set(LITE_SRC
@@ -125,12 +160,10 @@ set(LITE_SRC
     ${KERNEL_REG_SRC}
     )
 
-if(MSLITE_DELEGATE_USE)
-    set(LITE_SRC
-            ${LITE_SRC}
-            ${CMAKE_CURRENT_SOURCE_DIR}/delegate/delegate.cc
-            )
-endif()
+set(LITE_SRC
+        ${LITE_SRC}
+        ${CMAKE_CURRENT_SOURCE_DIR}/delegate/delegate.cc
+        )
 
 if(MSLITE_GPU_BACKEND STREQUAL opencl)
     file(GLOB_RECURSE OPENCL_RUNTIME_SRC
@@ -169,14 +202,14 @@ set(TRAIN_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/train/opt_allocator.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../tools/common/storage.cc
         )
-if(ENABLE_V0)
+if(MSLITE_ENABLE_V0)
     set(TRAIN_SRC
             ${TRAIN_SRC}
             ${CMAKE_CURRENT_SOURCE_DIR}/train/train_populate_parameter_v0.cc
             )
 endif()
 
-if(ENABLE_MINDRT)
+if(MSLITE_ENABLE_MINDRT)
     add_subdirectory(${CORE_DIR}/mindrt mindspore_mindrt)
     set(LITE_SRC
         ${LITE_SRC}
@@ -199,6 +232,11 @@ add_subdirectory(runtime/kernel/arm)
 
 add_library(lite_src_mid OBJECT ${LITE_SRC})
 add_dependencies(lite_src_mid fbs_src)
+
+if(MSLITE_ENABLE_ACL)
+    add_subdirectory(runtime/kernel/ascend310)
+    link_directories(${ASCEND_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
+endif()
 
 add_library(mindspore-lite SHARED $<TARGET_OBJECTS:lite_src_mid>)
 set_target_properties(mindspore-lite PROPERTIES CLEAN_DIRECT_OUTPUT 1)
@@ -240,7 +278,7 @@ if(MSVC)
     set_target_properties(mindspore-lite_static PROPERTIES PREFIX lib)
 endif()
 
-if(ENABLE_MINDRT)
+if(MSLITE_ENABLE_MINDRT)
     target_link_libraries(mindspore-lite mindrt_mid)
     target_link_libraries(mindspore-lite_static mindrt_mid)
 endif()
@@ -285,15 +323,16 @@ if(BUILD_MINDDATA STREQUAL "lite")
 endif()
 
 if(SUPPORT_TRAIN)
-  add_library(mindspore-lite-train SHARED ${TRAIN_SRC})
+  add_library(lite_train_src_mid OBJECT ${TRAIN_SRC})
+  add_dependencies(lite_train_src_mid fbs_src fbs_inner_src)
+
+  add_library(mindspore-lite-train SHARED $<TARGET_OBJECTS:lite_train_src_mid>)
   set_target_properties(mindspore-lite-train PROPERTIES OUTPUT_NAME "mindspore-lite-train")
-  add_dependencies(mindspore-lite-train fbs_src fbs_inner_src)
   set_target_properties(mindspore-lite-train PROPERTIES CLEAN_DIRECT_OUTPUT 1)
   target_link_libraries(mindspore-lite-train minddata-lite mindspore-lite)
 
-  add_library(mindspore-lite-train_static STATIC ${TRAIN_SRC})
+  add_library(mindspore-lite-train_static STATIC $<TARGET_OBJECTS:lite_train_src_mid>)
   set_target_properties(mindspore-lite-train_static PROPERTIES OUTPUT_NAME "mindspore-lite-train")
-  add_dependencies(mindspore-lite-train_static fbs_inner_src)
   set_target_properties(mindspore-lite-train_static PROPERTIES CLEAN_DIRECT_OUTPUT 1)
   target_link_libraries(mindspore-lite-train_static minddata-lite mindspore-lite)
 endif()
@@ -323,7 +362,7 @@ if(PLATFORM_ARM)
         target_link_libraries(mindspore-lite cpu_opt_kernel_mid nnacl_optimize_mid)
         target_link_libraries(mindspore-lite_static cpu_opt_kernel_mid nnacl_optimize_mid)
     endif()
-    if(ENABLE_FP16)
+    if(MSLITE_ENABLE_FP16)
         target_link_libraries(mindspore-lite cpu_fp16_kernel_mid nnacl_fp16_mid)
         target_link_libraries(mindspore-lite_static cpu_fp16_kernel_mid nnacl_fp16_mid)
     endif()
@@ -353,4 +392,9 @@ endif()
 if(ENABLE_MODEL_OBF)
     target_link_libraries(mindspore-lite ${OBF_LIB_DIR}/libmsdeobfuscator-lite.so)
     target_link_libraries(mindspore-lite_static ${OBF_LIB_DIR}/libmsdeobfuscator-lite.so)
+endif()
+
+if(MSLITE_ENABLE_ACL)
+    target_link_libraries(mindspore-lite ascend310_kernel_mid)
+    target_link_libraries(mindspore-lite_static ascend310_kernel_mid)
 endif()

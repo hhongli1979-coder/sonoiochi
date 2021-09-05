@@ -16,7 +16,9 @@
 
 #include "src/sub_graph_kernel.h"
 #include "src/tensor.h"
+#ifndef CONTROLFLOW_TENSORLIST_CLIP
 #include "src/tensorlist.h"
+#endif
 #ifdef ENABLE_FP16
 #include "src/runtime/kernel/arm/fp16/fp16_op_handler.h"
 #endif
@@ -77,8 +79,7 @@ int SubGraphKernel::Execute(const KernelCallBack &before, const KernelCallBack &
     MS_LOG(ERROR) << "executor is nullptr";
     return RET_ERROR;
   }
-  auto ret = executor_->Run(this->in_tensors(), this->out_tensors(), this->nodes_, this->Context()->allocator.get(),
-                            before, after);
+  auto ret = executor_->Run(this->in_tensors(), this->out_tensors(), this->nodes_, before, after);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Run sub graph failed: " << ret;
     return ret;
@@ -103,8 +104,9 @@ int SubGraphKernel::ReSize() {
       output->FreeData();
     }
     int ret;
-#ifdef ENABLE_CUSTOM_KERNEL_REGISTRY
-    ret = lite::KernelInferShape(inputs, outputs, kernel->kernel()->primitive(), kernel->Context()->GetProviders());
+#ifndef CUSTOM_KERNEL_REGISTRY_CLIP
+    ret = lite::KernelInferShape(inputs, outputs, kernel->kernel()->primitive(), kernel->Context()->GetProviders(),
+                                 schema_version_);
     if (ret == lite::RET_NOT_SUPPORT) {
 #endif
       auto parameter = kernel->op_parameter();
@@ -113,7 +115,7 @@ int SubGraphKernel::ReSize() {
         return RET_ERROR;
       }
       ret = lite::KernelInferShape(inputs, outputs, parameter);
-#ifdef ENABLE_CUSTOM_KERNEL_REGISTRY
+#ifndef CUSTOM_KERNEL_REGISTRY_CLIP
     }
 #endif
     if (ret == RET_INFER_INVALID) {

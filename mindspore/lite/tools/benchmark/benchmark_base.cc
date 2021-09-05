@@ -58,13 +58,13 @@ constexpr int16_t kInputDataInt8Max = 127;
 constexpr int16_t kInputDataUint8Min = 0;
 constexpr int16_t kInputDataUint8Max = 254;
 
-const std::unordered_map<int, std::string> TYPE_ID_MAP{
+const std::unordered_map<int, std::string> kTypeIdMap{
   {kNumberTypeFloat16, "Float16"}, {kNumberTypeFloat, "Float32"},    {kNumberTypeFloat32, "Float32"},
   {kNumberTypeInt8, "Int8"},       {kNumberTypeInt16, "Int16"},      {kNumberTypeInt, "Int32"},
   {kNumberTypeInt32, "Int32"},     {kNumberTypeUInt8, "UInt8"},      {kNumberTypeUInt16, "UInt16"},
   {kNumberTypeUInt, "UInt32"},     {kNumberTypeUInt32, "UInt32"},    {kObjectTypeString, "String"},
   {kNumberTypeBool, "Bool"},       {kObjectTypeTensorType, "Tensor"}};
-const std::unordered_map<schema::Format, std::string> TENSOR_FORMAT_MAP{
+const std::unordered_map<schema::Format, std::string> kTensorFormatMap{
   {schema::Format_NCHW, "NCHW"}, {schema::Format_NHWC, "NHWC"},     {schema::Format_NHWC4, "NHWC4"},
   {schema::Format_HWKC, "HWKC"}, {schema::Format_HWCK, "HWCK"},     {schema::Format_KCHW, "KCHW"},
   {schema::Format_CKHW, "CKHW"}, {schema::Format_KHWC, "KHWC"},     {schema::Format_CHWK, "CHWK"},
@@ -173,23 +173,20 @@ int BenchmarkBase::ReadCalibData() {
   return RET_OK;
 }
 
-int BenchmarkBase::CompareStringData(const std::string &name, tensor::MSTensor *tensor) {
-  auto iter = this->benchmark_data_.find(name);
-  if (iter != this->benchmark_data_.end()) {
-    std::vector<std::string> calib_strings = iter->second->strings_data;
-    std::vector<std::string> output_strings = MSTensorToStrings(tensor);
-    size_t compare_num = std::min(calib_strings.size(), output_strings.size());
-    size_t print_num = std::min(compare_num, static_cast<size_t>(kNumPrintMin));
+int BenchmarkBase::CompareStringData(const std::string &name, const std::vector<std::string> &calib_strings,
+                                     const std::vector<std::string> &output_strings) {
+  size_t compare_num = std::min(calib_strings.size(), output_strings.size());
+  size_t print_num = std::min(compare_num, static_cast<size_t>(kNumPrintMin));
 
-    std::cout << "Data of node " << name << " : " << std::endl;
-    for (size_t i = 0; i < compare_num; i++) {
-      if (i < print_num) {
-        std::cout << "  " << output_strings[i] << std::endl;
-      }
-      if (calib_strings[i] != output_strings[i]) {
-        MS_LOG(ERROR) << "Compare failed, index: " << i;
-        return RET_ERROR;
-      }
+  std::cout << "Data of node " << name << " : " << std::endl;
+  for (size_t i = 0; i < compare_num; i++) {
+    if (i < print_num) {
+      std::cout << "  " << output_strings[i] << std::endl;
+    }
+    if (calib_strings[i] != output_strings[i]) {
+      MS_LOG(ERROR) << "Compare failed, index: " << i;
+      std::cerr << "Compare failed, index: " << i << std::endl;
+      return RET_ERROR;
     }
   }
   return RET_OK;
@@ -207,6 +204,9 @@ void BenchmarkFlags::InitInputDataList() {
 
 void BenchmarkFlags::InitResizeDimsList() {
   std::string content = this->resize_dims_in_;
+  if (content.empty()) {
+    return;
+  }
   std::vector<int> shape;
   auto shape_strs = StrSplit(content, std::string(DELIM_COLON));
   for (const auto &shape_str : shape_strs) {
@@ -270,7 +270,7 @@ int BenchmarkBase::InitDumpConfigFromJson(char *path) {
     return RET_ERROR;
   }
   if (dump_cfg_json_[dump::kSettings][dump::kNetName] == nullptr) {
-    dump_cfg_json_[dump::kSettings][dump::kNetName] = "Default";
+    dump_cfg_json_[dump::kSettings][dump::kNetName] = "default";
   }
   if (dump_cfg_json_[dump::kSettings][dump::kInputOutput] == nullptr) {
     dump_cfg_json_[dump::kSettings][dump::kInputOutput] = 0;
@@ -324,6 +324,7 @@ int BenchmarkBase::Init() {
   }
   MS_LOG(INFO) << "ModelPath = " << this->flags_->model_file_;
   MS_LOG(INFO) << "InDataPath = " << this->flags_->in_data_file_;
+  MS_LOG(INFO) << "ConfigFilePath = " << this->flags_->config_file_;
   MS_LOG(INFO) << "InDataType = " << this->flags_->in_data_type_in_;
   MS_LOG(INFO) << "LoopCount = " << this->flags_->loop_count_;
   MS_LOG(INFO) << "DeviceType = " << this->flags_->device_;
@@ -335,6 +336,7 @@ int BenchmarkBase::Init() {
   MS_LOG(INFO) << "calibDataPath = " << this->flags_->benchmark_data_file_;
   std::cout << "ModelPath = " << this->flags_->model_file_ << std::endl;
   std::cout << "InDataPath = " << this->flags_->in_data_file_ << std::endl;
+  std::cout << "ConfigFilePath = " << this->flags_->config_file_ << std::endl;
   std::cout << "InDataType = " << this->flags_->in_data_type_in_ << std::endl;
   std::cout << "LoopCount = " << this->flags_->loop_count_ << std::endl;
   std::cout << "DeviceType = " << this->flags_->device_ << std::endl;

@@ -22,9 +22,13 @@ from mindspore.ops import operations as P
 from mindspore.common import dtype as mstype
 
 grad_all = C.GradOperation(get_all=True)
-context.set_context(device_target="GPU")
 
 
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_for_in_for_01():
     class ForInForNet(nn.Cell):
         def __init__(self):
@@ -64,21 +68,19 @@ def test_for_in_for_01():
     context.set_context(mode=context.GRAPH_MODE)
     for_in_for_net = ForInForNet()
     net = GradNet(for_in_for_net)
-    graph_forward_res = for_in_for_net(x)
+
+    forward_net = ForInForNet()
+    graph_forward_res = forward_net(x)
     graph_backward_res = net(x)
 
-    # pynative mode
-    context.set_context(mode=context.PYNATIVE_MODE)
-    for_in_for_net = ForInForNet()
-    net = GradNet(for_in_for_net)
-    pynative_forward_res = for_in_for_net(x)
-    pynative_backward_res = net(x)
+    assert graph_forward_res == Tensor([0], mstype.float32)
+    assert graph_backward_res == (Tensor([0], mstype.int32),)
 
-    assert graph_forward_res == pynative_forward_res
-    assert graph_backward_res == pynative_backward_res
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_for_in_for_02():
     class ForInForNet(nn.Cell):
@@ -114,15 +116,10 @@ def test_for_in_for_02():
     context.set_context(mode=context.GRAPH_MODE)
     for_in_for_net = ForInForNet()
     net = GradNet(for_in_for_net)
-    graph_forward_res = for_in_for_net(x)
+
+    forward_net = ForInForNet()
+    graph_forward_res = forward_net(x)
     graph_backward_res = net(x)
 
-    # pynative mode
-    context.set_context(mode=context.PYNATIVE_MODE)
-    for_in_for_net = ForInForNet()
-    net = GradNet(for_in_for_net)
-    pynative_forward_res = for_in_for_net(x)
-    pynative_backward_res = net(x)
-
-    assert graph_forward_res == pynative_forward_res
-    assert graph_backward_res == pynative_backward_res
+    assert graph_forward_res == Tensor([710], mstype.int32)
+    assert graph_backward_res == (Tensor([512], mstype.int32),)

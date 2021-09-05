@@ -175,8 +175,7 @@ class FixedLossScaleUpdateCell(Cell):
 
     Examples:
         >>> import numpy as np
-        >>> from mindspore import Tensor, Parameter, nn
-        >>> from mindspore.ops as ops
+        >>> from mindspore import Tensor, Parameter, nn, ops
         >>>
         >>> class Net(nn.Cell):
         ...     def __init__(self, in_features, out_features):
@@ -248,8 +247,7 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
 
     Examples:
         >>> import numpy as np
-        >>> from mindspore import Tensor, Parameter, nn
-        >>> from mindspore.ops as ops
+        >>> from mindspore import Tensor, Parameter, nn, ops
         >>> from mindspore import dtype as mstype
         >>>
         >>> class Net(nn.Cell):
@@ -326,10 +324,7 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         overflow = self.process_loss_scale(cond)
         # if there is no overflow, do optimize
         if not overflow:
-            if self.use_grad_accumulation:
-                loss = self.grad_accumulation(loss, grads)
-            else:
-                loss = F.depend(loss, self.optimizer(grads))
+            loss = F.depend(loss, self.optimizer(grads))
         return loss, cond, scaling_sens
 
     def set_sense_scale(self, sens):

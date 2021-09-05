@@ -7,12 +7,14 @@ set(CCSRC_SRC
         ${CCSRC_DIR}/backend/optimizer/common/optimizer.cc
         )
 
-include(${TOP_DIR}/cmake/external_libs/glog.cmake)
 include_directories(${TOP_DIR}/mindspore/ccsrc/backend/kernel_compiler/cpu)
+
+if(NOT WIN32)
+    set(CMAKE_EXE_LINKER_FLAGS "-rdynamic")
+endif()
 
 file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/ops/*.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../flag/flag_parser.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/converter.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/converter_flags.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/anf_transform.cc
@@ -26,10 +28,12 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/node_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/tensor_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/string_util.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../common/lite_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/protobuf_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/func_graph_subgraph.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/flag_parser.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/storage.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../common/parse_config_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/ir/primitive_t_value.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/common/utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/common/dynamic_library_loader.cc
@@ -43,6 +47,7 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/import/mindspore_importer.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/import/primitive_adjust.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/import/mindir_adjust.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/import/mindir_control_flow_adjust.cc
 
         ../optimizer/common/node_pass_extends.cc
         ../optimizer/common/pass_manager_extends.cc
@@ -67,6 +72,7 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ../optimizer/fusion/batchmatmul_fusion.cc
         ../optimizer/fusion/sigmoid_mul_fusion.cc
         ../optimizer/fusion/conv_conv_fusion.cc
+        ../optimizer/fusion/conv_pad_fusion.cc
         ../optimizer/fusion/tflite_lstm_cell_fusion.cc
         ../optimizer/fusion/tf_lstm_cell_fusion.cc
         ../optimizer/fusion/tf_bidirection_gru_fusion.cc
@@ -125,7 +131,17 @@ add_subdirectory(parser/tf)
 add_subdirectory(legacy_optimizer)
 add_subdirectory(quantizer)
 add_subdirectory(registry)
+add_subdirectory(preprocess)
+add_subdirectory(config_parser)
 add_subdirectory(${CORE_DIR} mindspore_core)
+
+if(MSLITE_ENABLE_ACL)
+    set(MODE_ASCEND_ACL ON)
+    include(${TOP_DIR}/cmake/dependency_graphengine.cmake)
+
+    add_subdirectory(acl)
+    link_directories(${ASCEND_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
+endif()
 
 set(SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../src)
 set(API_SRC ${SRC_DIR}/cxx_api/context.cc)
@@ -134,6 +150,8 @@ set(LITE_SRC
         ${SRC_DIR}/common/context_util.cc
         ${SRC_DIR}/common/graph_util.cc
         ${SRC_DIR}/common/string_util.cc
+        ${SRC_DIR}/common/lite_utils.cc
+        ${SRC_DIR}/common/log.cc
         ${SRC_DIR}/common/prim_util.cc
         ${SRC_DIR}/common/tensor_util.cc
         ${SRC_DIR}/runtime/inner_allocator.cc
@@ -178,16 +196,21 @@ set_property(SOURCE ${CONVERTER_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=m
 set_property(SOURCE ${CCSRC_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
 set_property(SOURCE ${LITE_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
 
+add_library(converter_src_mid OBJECT ${CONVERTER_SRC})
+add_dependencies(converter_src_mid fbs_src fbs_inner_src)
+
+add_library(ccsrc_src_mid OBJECT ${CCSRC_SRC})
+add_dependencies(ccsrc_src_mid fbs_src fbs_inner_src)
+
 add_executable(converter_lite
         main.cc
-        ${CCSRC_SRC}
-        ${CONVERTER_SRC}
         ${LITE_SRC}
         )
-add_dependencies(converter_lite fbs_src)
-add_dependencies(converter_lite fbs_inner_src)
+add_dependencies(converter_lite fbs_src fbs_inner_src)
 
 target_link_libraries(converter_lite PRIVATE
+        ccsrc_src_mid
+        converter_src_mid
         mindrt_mid
         cpu_ops_mid
         nnacl_mid
@@ -209,7 +232,15 @@ target_link_libraries(converter_lite PRIVATE
         mindspore::glog
         mindspore::protobuf
         mindspore::flatbuffers
+        preprocess_mid
+        config_parser_mid
         )
+
+if(MSLITE_ENABLE_ACL)
+    target_link_libraries(converter_lite PRIVATE
+            lite_acl_mid
+            mindspore_shared_lib)
+endif()
 
 if(NOT MSVC)
     target_link_libraries(converter_lite PRIVATE pthread)

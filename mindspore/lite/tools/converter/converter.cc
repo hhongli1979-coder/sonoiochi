@@ -23,18 +23,20 @@
 #include "tools/common/storage.h"
 #include "tools/anf_exporter/anf_exporter.h"
 #include "include/version.h"
+#ifdef SUPPORT_TRAIN
 #include "src/train/train_populate_parameter.h"
+#endif
 #include "include/registry/model_parser_registry.h"
 #include "src/common/dynamic_library_loader.h"
-#include "tools/converter/export_model.h"
+#include "src/common/log_util.h"
 #include "tools/converter/parser/parser_utils.h"
 #include "tools/converter/import/mindspore_importer.h"
+#include "nnacl/op_base.h"
 namespace mindspore {
 namespace lite {
 namespace {
 void InitConverterParameters(const converter::Flags &flag, converter::ConverterParameters *converter_parameters) {
   converter_parameters->fmk = flag.fmk;
-  converter_parameters->quant_type = flag.quantType;
   converter_parameters->model_file = flag.modelFile;
   converter_parameters->weight_file = flag.weightFile;
 }
@@ -43,7 +45,9 @@ void InitConverterParameters(const converter::Flags &flag, converter::ConverterP
 FuncGraphPtr Converter::BuildFuncGraph(const converter::Flags &flag) {
   FuncGraphPtr func_graph = nullptr;
   if (flag.fmk == converter::FmkType::kFmkTypeMs) {
+#ifdef SUPPORT_TRAIN
     kernel::PopulateTrainParameters();
+#endif
     MindsporeImporter ms_import;
     func_graph = ms_import.ImportMindIR(flag);
     if (func_graph == nullptr) {
@@ -81,6 +85,7 @@ schema::MetaGraphT *Converter::Convert(const std::unique_ptr<converter::Flags> &
   if (!flag->pluginsPath.empty()) {
     for (auto &path : flag->pluginsPath) {
       auto dl_loader = std::make_shared<DynamicLibraryLoader>();
+      MS_CHECK_TRUE_RET(dl_loader != nullptr, nullptr);
       auto status = dl_loader->Open(path);
       if (status != RET_OK) {
         MS_LOG(ERROR) << "open dynamic library failed. " << path;
@@ -149,8 +154,6 @@ int RunConverter(int argc, const char **argv) {
     }
     return status;
   }
-  // Init dump graph func
-  ExportModelInit(flags.get());
   // Load graph
   MS_LOG(DEBUG) << "start reading model file";
   Converter cvt;

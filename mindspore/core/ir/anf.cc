@@ -347,7 +347,7 @@ bool IsStateEquivalent(const AnfNodePtr &outer, const AnfNodePtr &inner) {
   outer_loads.merge(inner_loads);
   auto &monad = (*outer_loads.begin())->inputs().at(kMonadInput);
   return std::all_of(++outer_loads.begin(), outer_loads.end(),
-                     [&monad](const CNodePtr &load) { return load->inputs().at(kMonadInput) == monad; });
+                     [&monad, kMonadInput](const CNodePtr &load) { return load->inputs().at(kMonadInput) == monad; });
 }
 
 size_t NewSeenGeneration() {
@@ -419,7 +419,7 @@ std::string GetVirtualNodeTargetFromInputs(const AnfNodePtr &node) {
     }
     std::string first_input_target = kTargetUnDefined;
     bool has_diff_target =
-      std::any_of(std::begin(real_inputs), std::end(real_inputs), [&first_input_target](const AnfNodePtr &n) {
+      std::any_of(std::rbegin(real_inputs), std::rend(real_inputs), [&first_input_target](const AnfNodePtr &n) {
         auto target = GetOriginNodeTarget(n);
         if (target == kTargetUnDefined) {
           return false;

@@ -42,6 +42,12 @@ int BatchNormOpenCLKernel::CheckSpecs() {
     MS_LOG(ERROR) << "  Unsupported batch_size >1 ";
     return RET_ERROR;
   }
+  CHECK_NULL_RETURN(in_tensors_[0]);
+  CHECK_NULL_RETURN(in_tensors_[1]);
+  CHECK_NULL_RETURN(in_tensors_[2]);
+  CHECK_NULL_RETURN(in_tensors_[3]);
+  CHECK_NULL_RETURN(in_tensors_[4]);
+  CHECK_NULL_RETURN(out_tensors_[0]);
   return RET_OK;
 }
 
@@ -163,7 +169,10 @@ int BatchNormOpenCLKernel::Initweight() {
   memset(offset_, 0x00, weight_size);
   memset(mean_, 0x00, weight_size);
   memset(variance_, 0x00, weight_size);
-
+  CHECK_NULL_RETURN(in_tensors_.at(1)->data_c());
+  CHECK_NULL_RETURN(in_tensors_.at(2)->data_c());
+  CHECK_NULL_RETURN(in_tensors_.at(3)->data_c());
+  CHECK_NULL_RETURN(in_tensors_.at(4)->data_c());
   if (weight_tensor->data_type() == kNumberTypeFloat16) {
     if (use_fp16_enable_) {
       memcpy(scale_, in_tensors_.at(1)->data_c(), weight_size);

@@ -26,7 +26,6 @@
 #include "pipeline/jit/parse/python_adapter.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/kernel_compiler/common_utils.h"
-#include "backend/kernel_compiler/akg/akg_kernel_json_decoder.h"
 #include "backend/optimizer/graph_kernel/graph_kernel_helper.h"
 #include "debug/anf_ir_dump.h"
 #include "utils/context/graph_kernel_flags.h"
@@ -427,7 +426,7 @@ class AreaGraph {
         auto getitem_node = main_func_graph->NewCNode(getitem_inputs);
         auto abs_tuple = dyn_cast<abstract::AbstractTuple>(main_cnodes[input_area]->abstract());
         if (idx_val < SizeToLong(abs_tuple->size())) {
-          getitem_node->set_abstract(abs_tuple->elements()[idx_val]);
+          getitem_node->set_abstract(abs_tuple->elements()[LongToSize(idx_val)]);
         } else {
           getitem_node->set_abstract(main_cnodes[input_area]->abstract());
         }
@@ -759,7 +758,6 @@ class CostModelSplitSchemer : public SplitSchemer {
 
   virtual bool DecodeJson(const std::string &json_desc, const std::map<std::string, AnfNodePtr> &address_node_map) {
     auto kernel_json = nlohmann::json::parse(json_desc);
-    kernel::AkgKernelJsonDecoder akg_kernel_json_decoder;
     std::vector<nlohmann::json> graph_descs = kernel_json[kJsonKeyGraphDesc];
     std::vector<std::string> graph_modes = kernel_json[kJsonKeyGraphMode];
     if (graph_modes.size() != graph_descs.size()) {
@@ -803,7 +801,7 @@ class CostModelSplitSchemer : public SplitSchemer {
       need_inline_.clear();
       return;
     } else {
-      MS_LOG(INFO) << "CostModel split succeeded. The kernel is split to " << split_plan_.size() << " parts.";
+      MS_LOG(DEBUG) << "CostModel split succeeded. The kernel is split to " << split_plan_.size() << " parts.";
     }
     MapNodeGroup();
     GroupReturnNode();
@@ -894,11 +892,11 @@ class CostModelSplitSchemer : public SplitSchemer {
 };
 
 bool TrySplit(const CNodePtr &sub_root_cnode) {
-  MS_LOG(INFO) << "Split process node: " << sub_root_cnode->fullname_with_scope();
+  MS_LOG(DEBUG) << "Split process node: " << sub_root_cnode->fullname_with_scope();
   auto splitter = Splitter::MakeSplitter(sub_root_cnode, std::make_shared<CostModelSplitSchemer>());
   MS_EXCEPTION_IF_NULL(splitter);
   bool result = splitter->Split();
-  MS_LOG(INFO) << "Split node completed, result: " << result;
+  MS_LOG(DEBUG) << "Split node completed, result: " << result;
   return result;
 }
 }  // namespace

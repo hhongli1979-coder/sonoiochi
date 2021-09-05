@@ -19,13 +19,17 @@
 #include "include/errorcode.h"
 
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Unstack;
 
 namespace mindspore::kernel {
 int UnstackCPUKernel::Init() {
-  CHECK_LESS_RETURN(in_tensors_.size(), 1);
-  CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  MS_CHECK_TRUE_RET(in_tensors_.size() == 1, RET_ERROR);
+  MS_CHECK_TRUE_RET(out_tensors_.size() >= 1, RET_ERROR);
+  CHECK_NULL_RETURN(in_tensors_.front());
+  CHECK_NULL_RETURN(out_tensors_.front());
+  CHECK_NULL_RETURN(op_parameter_);
   if (!InferShapeDone()) {
     return RET_OK;
   }
@@ -34,7 +38,6 @@ int UnstackCPUKernel::Init() {
 
 int UnstackCPUKernel::ReSize() {
   auto input = in_tensors_.at(0);
-  MS_ASSERT(input != nullptr);
   size_t shape_size = input->shape().size();
 
   auto para = reinterpret_cast<UnstackParameter *>(op_parameter_);
@@ -58,6 +61,7 @@ int UnstackCPUKernel::ReSize() {
     free(output_addr_array_);
     output_addr_array_ = nullptr;
   }
+  MS_CHECK_FALSE_MSG(SIZE_MUL_OVERFLOW(sizeof(void *), out_tensors_.size()), RET_ERROR, "mul overflow");
   output_addr_array_ = reinterpret_cast<void **>(malloc(sizeof(void *) * out_tensors_.size()));
   if (output_addr_array_ == nullptr) {
     MS_LOG(ERROR) << "Failed to malloc memory";
@@ -68,12 +72,12 @@ int UnstackCPUKernel::ReSize() {
 
 int UnstackCPUKernel::Run() {
   float *input = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
-  MS_ASSERT(input);
+  CHECK_NULL_RETURN(input);
   size_t out_num = out_tensors_.size();
   for (size_t i = 0; i < out_num; i++) {
     output_addr_array_[i] = out_tensors_.at(i)->data_c();
+    CHECK_NULL_RETURN(output_addr_array_[i]);
   }
-  MS_ASSERT(output_addr_array_);
   auto para = reinterpret_cast<UnstackParameter *>(op_parameter_);
   para->num_ = static_cast<int>(out_num);
   Unstack(input, output_addr_array_, para, sizeof(float));

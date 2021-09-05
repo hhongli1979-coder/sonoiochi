@@ -54,7 +54,6 @@ void Convolution1x1CPUKernel::InitConv1x1MatmulParam() {
   matmul_param_->row_align_ = UP_ROUND(matmul_param_->row_, row_tile_);
   matmul_param_->col_align_ = UP_ROUND(matmul_param_->col_, col_tile_);
   matmul_param_->act_type_ = conv_param_->act_type_;
-  return;
 }
 
 int Convolution1x1CPUKernel::InitConv1x1Param() {
@@ -113,6 +112,7 @@ int Convolution1x1CPUKernel::Init() {
   }
   if (op_parameter_->is_train_session_) {
     auto filter_tensor = in_tensors_.at(kWeightIndex);
+    CHECK_NULL_RETURN(filter_tensor);
     auto input_channel = filter_tensor->Channel();
     auto output_channel = filter_tensor->Batch();
     int size = input_channel * UP_ROUND(output_channel, col_tile_) * sizeof(float);
@@ -142,10 +142,17 @@ int Convolution1x1CPUKernel::DoConv1x1(int task_id) {
   if (cur_oc <= 0) {
     return RET_OK;
   }
+  CHECK_NULL_RETURN(out_tensors()[0]);
   auto bias = (bias_data_ == nullptr) ? nullptr : reinterpret_cast<float *>(bias_data_) + thread_stride_ * task_id;
-  MatMulOpt(pack_input_, reinterpret_cast<float *>(packed_weight_) + task_id * thread_stride_ * matmul_param_->deep_,
-            output_ptr_ + task_id * thread_stride_, bias, matmul_param_->act_type_, matmul_param_->deep_,
-            matmul_param_->row_, cur_oc, matmul_param_->col_, OutType_Nhwc);
+  if (out_tensors()[0]->format() != NC4HW4) {
+    MatMulOpt(pack_input_, reinterpret_cast<float *>(packed_weight_) + task_id * thread_stride_ * matmul_param_->deep_,
+              output_ptr_ + task_id * thread_stride_, bias, matmul_param_->act_type_, matmul_param_->deep_,
+              matmul_param_->row_, cur_oc, matmul_param_->col_, OutType_Nhwc);
+  } else {
+    MatMulOpt(pack_input_, reinterpret_cast<float *>(packed_weight_) + task_id * thread_stride_ * matmul_param_->deep_,
+              output_ptr_ + task_id * thread_stride_ * matmul_param_->row_, bias, matmul_param_->act_type_,
+              matmul_param_->deep_, matmul_param_->row_, cur_oc, matmul_param_->row_, OutType_NC4HW4);
+  }
   return RET_OK;
 }
 
@@ -168,17 +175,29 @@ int Convolution1x1CPUKernel::DoConv1x1Hw(int task_id) {
 
   float *thread_input_ptr = input_ptr_ + task_id * thread_stride_ * matmul_param_->deep_;
   float *thread_pack_input = pack_input_ + task_id * row_tile_ * matmul_param_->deep_;
-  float *thread_output_ptr = output_ptr_ + task_id * thread_stride_ * matmul_param_->col_;
+  float *thread_output_ptr;
+  if (out_tensors()[0]->format() != NC4HW4) {
+    thread_output_ptr = output_ptr_ + task_id * thread_stride_ * matmul_param_->col_;
+  } else {
+    thread_output_ptr = output_ptr_ + task_id * thread_stride_ * MSMIN(matmul_param_->col_, C4NUM);
+  }
   float *cur_intput = thread_input_ptr;
   float *cur_output = thread_output_ptr;
   for (int i = 0; i < cur_hw_; i += row_tile_) {
     int cur_rows = (cur_hw_ - i >= row_tile_) ? row_tile_ : (cur_hw_ - i);
     PackMatmulInput(cur_intput, thread_pack_input, cur_rows, matmul_param_->deep_);
-    MatMulOpt(thread_pack_input, reinterpret_cast<float *>(packed_weight_), cur_output,
-              reinterpret_cast<float *>(bias_data_), matmul_param_->act_type_, matmul_param_->deep_, cur_rows,
-              matmul_param_->col_, matmul_param_->col_, OutType_Nhwc);
+    if (out_tensors()[0]->format() != NC4HW4) {
+      MatMulOpt(thread_pack_input, reinterpret_cast<float *>(packed_weight_), cur_output,
+                reinterpret_cast<float *>(bias_data_), matmul_param_->act_type_, matmul_param_->deep_, cur_rows,
+                matmul_param_->col_, matmul_param_->col_, OutType_Nhwc);
+      cur_output += row_tile_ * matmul_param_->col_;
+    } else {
+      MatMulOpt(thread_pack_input, reinterpret_cast<float *>(packed_weight_), cur_output,
+                reinterpret_cast<float *>(bias_data_), matmul_param_->act_type_, matmul_param_->deep_, cur_rows,
+                matmul_param_->col_, matmul_param_->row_, OutType_NC4HW4);
+      cur_output += row_tile_ * MSMIN(matmul_param_->col_, C4NUM);
+    }
     cur_intput += row_tile_ * matmul_param_->deep_;
-    cur_output += row_tile_ * matmul_param_->col_;
   }
 
   return RET_OK;
@@ -195,10 +214,12 @@ int Convolution1x1RunHw(void *cdata, int task_id, float lhs_scale, float rhs_sca
 }
 
 int Convolution1x1CPUKernel::Run() {
+  CHECK_NULL_RETURN(in_tensors_[0]);
+  CHECK_NULL_RETURN(out_tensors_[0]);
   auto src_in = reinterpret_cast<float *>(in_tensors_[0]->data_c());
   auto src_out = reinterpret_cast<float *>(out_tensors_[0]->data_c());
-  MS_ASSERT(src_in != nullptr);
-  MS_ASSERT(src_out != nullptr);
+  CHECK_NULL_RETURN(src_in);
+  CHECK_NULL_RETURN(src_out);
   int pack_input_size = multi_thread_by_hw_ ? (thread_count_ * row_tile_ * matmul_param_->deep_)
                                             : (matmul_param_->row_align_ * matmul_param_->deep_);
   pack_input_ = reinterpret_cast<float *>(ctx_->allocator->Malloc(pack_input_size * sizeof(float)));
@@ -279,17 +300,17 @@ int Convolution1x1CPUKernel::MallocWeightBiasData() {
       MS_LOG(ERROR) << "Conv1x1 Malloc packed_weight_ error!";
       return RET_ERROR;
     }
-    memset(reinterpret_cast<char *>(packed_weight_), 0, size);
+    memset(packed_weight_, 0, size);
   }
 
-  if (in_tensors_.size() == 3) {
+  if (in_tensors_.size() == kInputSize2) {
     size = UP_ROUND(output_channel, col_tile_) * sizeof(float);
     bias_data_ = malloc(size);
     if (bias_data_ == nullptr) {
       MS_LOG(ERROR) << "Conv1x1 Malloc bias_ptr_ error!";
       return RET_ERROR;
     }
-    memset(reinterpret_cast<char *>(bias_data_), 0, size);
+    memset(bias_data_, 0, size);
   }
   return RET_OK;
 }

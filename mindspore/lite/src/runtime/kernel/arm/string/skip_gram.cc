@@ -21,12 +21,17 @@
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_NULL_PTR;
 using mindspore::lite::RET_OK;
 using mindspore::lite::StringPack;
 using mindspore::schema::PrimitiveType_SkipGram;
 
 namespace mindspore::kernel {
 int SkipGramCPUKernel::Init() {
+  CHECK_LESS_RETURN(in_tensors_.size(), 1);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  CHECK_NULL_RETURN(in_tensors_[0]);
+  CHECK_NULL_RETURN(out_tensors_[0]);
   if (!InferShapeDone()) {
     return RET_OK;
   }
@@ -36,6 +41,7 @@ int SkipGramCPUKernel::Init() {
 int SkipGramCPUKernel::ReSize() { return RET_OK; }
 
 void ParseSentenceToWords(const StringPack &sentence, std::vector<StringPack> *words) {
+  MS_ASSERT(words != nullptr);
   int pre = 0;
   int i;
   for (i = 0; i < sentence.len; i++) {
@@ -59,7 +65,7 @@ void ParseSentenceToWords(const StringPack &sentence, std::vector<StringPack> *w
 
 int SkipGramCPUKernel::Run() {
   skip_gram_parameter_ = reinterpret_cast<SkipGramParameter *>(op_parameter_);
-  MS_ASSERT(skip_gram_parameter_);
+  MS_ASSERT(skip_gram_parameter_ != nullptr);
   if (skip_gram_parameter_->ngram_size < 1) {
     MS_LOG(ERROR) << "Skip Gram Parameter Error, NgramSize should be at least 1, get "
                   << skip_gram_parameter_->ngram_size;

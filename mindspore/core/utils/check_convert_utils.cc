@@ -138,7 +138,11 @@ static std::map<std::string, std::map<std::string, AttrConverterPair>> PrimAttrC
   {"BinaryCrossEntropyGrad", ReductionMap},
   {"NLLLoss", ReductionMap},
   {"DepthToSpace", DataFormatMap},
-};
+  {"Pooling", DataFormatMap},
+  {"Deconvolution", DataFormatMap},
+  {"AvgPoolV2", DataFormatMap},
+  {"MaxPoolV3", DataFormatMap},
+  {"FusedBatchNorm", DataFormatMap}};
 
 bool CheckAndConvertUtils::GetDataFormatEnumValue(const ValuePtr &value, int64_t *enum_value) {
   MS_EXCEPTION_IF_NULL(value);
@@ -720,5 +724,16 @@ size_t CheckAndConvertUtils::GetRemoveMonadAbsNum(const AbstractBasePtrList &abs
     }
   }
   return remove_monad_count;
+}
+
+bool CheckAndConvertUtils::HasDynamicShapeInput(const AbstractBasePtrList &abs_list) {
+  for (const auto &item : abs_list) {
+    MS_EXCEPTION_IF_NULL(item);
+    auto shape = item->BuildShape();
+    if (shape->IsDynamic()) {
+      return true;
+    }
+  }
+  return false;
 }
 }  // namespace mindspore

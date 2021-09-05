@@ -1,4 +1,3 @@
-
 /**
  * Copyright 2020 Huawei Technologies Co., Ltd
  *
@@ -16,6 +15,7 @@
  */
 
 #include "src/runtime/kernel/arm/fp32_grad/apply_momentum.h"
+#include <string>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
@@ -46,13 +46,19 @@ static int DoApplyMomentum(float *weight, float *accumulate, float learning_rate
 }
 
 int ApplyMomentumCPUKernel::Execute(int task_id) {
-  auto weight = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
-  auto accumulate = reinterpret_cast<float *>(in_tensors_.at(1)->MutableData());
+  CHECK_LESS_RETURN(in_tensors_.size(), DIMENSION_5D);
+  auto weight = reinterpret_cast<float *>(in_tensors_.at(0)->data_c());
+  CHECK_NULL_RETURN(weight);
+  auto accumulate = reinterpret_cast<float *>(in_tensors_.at(1)->data_c());
+  CHECK_NULL_RETURN(accumulate);
   float learning_rate = lr_;
-  auto gradient = reinterpret_cast<float *>(in_tensors_.at(3)->MutableData());
-  float moment = reinterpret_cast<float *>(in_tensors_.at(4)->MutableData())[0];
+  auto gradient = reinterpret_cast<float *>(in_tensors_.at(3)->data_c());
+  CHECK_NULL_RETURN(gradient);
+  CHECK_NULL_RETURN(in_tensors_.at(4)->data_c());
+  float moment = reinterpret_cast<float *>(in_tensors_.at(4)->data_c())[0];
   int length = in_tensors_.at(0)->ElementsNum();
 
+  MS_CHECK_TRUE_RET(thread_count_ > 0, RET_ERROR);
   int stride = UP_DIV(length, thread_count_);
   int count = MSMIN(stride, length - stride * task_id);
   count = (count < 0) ? 0 : count;
@@ -65,10 +71,12 @@ int ApplyMomentumCPUKernel::Execute(int task_id) {
 }
 
 int ApplyMomentumRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
-  MS_ASSERT(cdata != nullptr);
+  CHECK_NULL_RETURN(cdata);
   auto applyMomentum_kernel = reinterpret_cast<ApplyMomentumCPUKernel *>(cdata);
   auto error_code = RET_OK;
-  if (applyMomentum_kernel->get_optimizer_mode() == OptimizerKernel::WeightUpdateMode::VIRTUAL_BATCH) {
+  if (applyMomentum_kernel->get_optimizer_mode() == WeightUpdateMode::VIRTUAL_BATCH) {
+    error_code = applyMomentum_kernel->ExecuteVirtualBatch(task_id);
+  } else if (applyMomentum_kernel->get_optimizer_mode() == WeightUpdateMode::ACCUMULATE_GRADS) {
     error_code = applyMomentum_kernel->ExecuteVirtualBatch(task_id);
   } else {
     error_code = applyMomentum_kernel->Execute(task_id);
@@ -90,6 +98,11 @@ int ApplyMomentumCPUKernel::Run() {
 }
 
 int ApplyMomentumCPUKernel::Init() {
+  CHECK_NULL_RETURN(apply_momentum_param_);
+  CHECK_LESS_RETURN(in_tensors_.size(), DIMENSION_5D);
+  for (int i = 0; i < DIMENSION_5D; i++) {
+    CHECK_NULL_RETURN(in_tensors_.at(i));
+  }
   auto ret = OptimizerKernel::Init();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Failed to initialize Apply Momentum Kernel";
@@ -98,11 +111,20 @@ int ApplyMomentumCPUKernel::Init() {
   return RET_OK;
 }
 
+std::vector<int> ApplyMomentumCPUKernel::GetOptimizerParamsIdxs() const {
+  std::vector<int> indices = {4};
+  return indices;
+}
+
 int ApplyMomentumCPUKernel::OptimizerStep() {
-  auto weight = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
-  auto accumulate = reinterpret_cast<float *>(in_tensors_.at(1)->MutableData());
+  auto weight = reinterpret_cast<float *>(in_tensors_.at(0)->data_c());
+  CHECK_NULL_RETURN(weight);
+  auto accumulate = reinterpret_cast<float *>(in_tensors_.at(1)->data_c());
+  CHECK_NULL_RETURN(accumulate);
   float learning_rate = lr_;
-  float moment = reinterpret_cast<float *>(in_tensors_.at(4)->MutableData())[0];
+  CHECK_NULL_RETURN(in_tensors_.at(4)->data_c());
+  float moment = reinterpret_cast<float *>(in_tensors_.at(4)->data_c())[0];
+
   size_t length = in_tensors_.at(0)->ElementsNum();
 
   if (grad_sum_ != nullptr && valid_grad_sum_) {

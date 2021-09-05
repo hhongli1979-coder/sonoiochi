@@ -18,14 +18,14 @@ import numpy as np
 import mindspore.context as context
 import mindspore.nn as nn
 from mindspore import Tensor
-from mindspore.common.api import _executor
+from mindspore.common.api import _cell_graph_executor
 from mindspore.communication._comm_helper import Backend
 from mindspore.communication.management import HCCL_WORLD_COMM_GROUP, NCCL_WORLD_COMM_GROUP, GlobalComm, init
 from mindspore.nn import Dense
 from mindspore.nn import Momentum
 from mindspore.nn import ReLU
 from mindspore.nn import TrainOneStepCell, WithLossCell
-from mindspore.ops.operations.comm_ops import AllReduce, AllGather, _AlltoAll, ReduceOp, ReduceScatter
+from mindspore.ops.operations.comm_ops import AllReduce, AllGather, AlltoAll, ReduceOp, ReduceScatter
 from mindspore.ops.operations.comm_ops import Broadcast, AllSwap
 from mindspore.ops.operations.array_ops import Gather
 import mindspore
@@ -113,7 +113,7 @@ class AlltoAllNet(nn.Cell):
     def __init__(self, input_channel, out_channel):
         super(AlltoAllNet, self).__init__()
         self.dense = Dense(input_channel, out_channel)
-        self.alltoall = _AlltoAll(1, 0, 1)
+        self.alltoall = AlltoAll(1, 0, 1)
         self.relu = ReLU()
 
     def construct(self, x):
@@ -154,7 +154,7 @@ def run_allreduce(op):
                          momentum=0.9)
     network = WithLossCell(network, loss_fn)
     network = TrainOneStepCell(network, optimizer)
-    _executor.compile(network, input_tensor, label_tensor)
+    _cell_graph_executor.compile(network, input_tensor, label_tensor)
 
 
 def test_allreduce():
@@ -178,7 +178,7 @@ def test_allgather():
                          momentum=0.9)
     network = WithLossCell(network, loss_fn)
     network = TrainOneStepCell(network, optimizer)
-    _executor.compile(network, input_tensor, label_tensor)
+    _cell_graph_executor.compile(network, input_tensor, label_tensor)
 
 def test_allswap():
     """run_allswap"""
@@ -192,7 +192,7 @@ def test_allswap():
                          momentum=0.9)
     network = WithLossCell(network, loss_fn)
     network = TrainOneStepCell(network, optimizer)
-    _executor.compile(network, input_tensor, label_tensor)
+    _cell_graph_executor.compile(network, input_tensor, label_tensor)
 
 
 def run_reducescatter(op):
@@ -207,7 +207,7 @@ def run_reducescatter(op):
                          momentum=0.9)
     network = WithLossCell(network, loss_fn)
     network = TrainOneStepCell(network, optimizer)
-    _executor.compile(network, input_tensor, label_tensor)
+    _cell_graph_executor.compile(network, input_tensor, label_tensor)
 
 
 def test_reducescatter():
@@ -228,7 +228,7 @@ def test_broadcast():
                          momentum=0.9)
     network = WithLossCell(network, loss_fn)
     network = TrainOneStepCell(network, optimizer)
-    _executor.compile(network, input_tensor_1, label_tensor)
+    _cell_graph_executor.compile(network, input_tensor_1, label_tensor)
 
 
 def test_alltoall():
@@ -243,4 +243,4 @@ def test_alltoall():
                          momentum=0.9)
     network = WithLossCell(network, loss_fn)
     network = TrainOneStepCell(network, optimizer)
-    _executor.compile(network, input_tensor, label_tensor)
+    _cell_graph_executor.compile(network, input_tensor, label_tensor)
