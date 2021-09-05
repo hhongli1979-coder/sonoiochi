@@ -76,16 +76,16 @@ TEST_F(MindDataTestPipeline, TestBasicTokenizerSuccess1) {
   ASSERT_OK(iter->GetNextRow(&row));
 
   std::vector<std::vector<std::string>> expected = {
-    {"Welcome", "to", "Beijing", "北", "京", "欢", "迎", "您"},
-    {"長", "風", "破", "浪", "會", "有", "時", "，", "直", "掛", "雲", "帆", "濟", "滄", "海"},
-    {"😀", "嘿", "嘿", "😃", "哈", "哈", "😄", "大", "笑", "😁", "嘻", "嘻"},
-    {"明", "朝", "（", "1368", "—",  "1644", "年", "）", "和", "清", "朝", "（", "1644", "—",  "1911", "年", "）",
-     "，", "是", "中", "国",   "封", "建",   "王", "朝", "史", "上", "最", "后", "两",   "个", "朝",   "代"},
-    {"明", "代",   "（", "1368",     "-",  "1644", "）",      "と", "清", "代",    "（", "1644",
-     "-",  "1911", "）", "は",       "、", "中",   "国",      "の", "封", "建",    "王", "朝",
-     "の", "歴",   "史", "における", "最", "後",   "の2つの", "王", "朝", "でした"},
-    {"명나라", "(", "1368", "-",    "1644", ")",      "와",       "청나라", "(",  "1644",    "-",
-     "1911",   ")", "는",   "중국", "봉건", "왕조의", "역사에서", "마지막", "두", "왕조였다"}};
+    {"Welcome", "to", "Beijing", "�?", "�?", "�?", "�?", "�?"},
+    {"�?", "�?", "�?", "�?", "�?", "�?", "�?", "�?", "�?", "�?", "�?", "�?", "�?", "�?", "�?"},
+    {"😀", "�?", "�?", "😃", "�?", "�?", "😄", "�?", "�?", "😁", "�?", "�?"},
+    {"�?", "�?", "�?", "1368", "�?",  "1644", "�?", "�?", "�?", "�?", "�?", "�?", "1644", "�?",  "1911", "�?", "�?",
+     "�?", "�?", "�?", "�?",   "�?", "�?",   "�?", "�?", "�?", "�?", "最", "�?", "�?",   "�?", "�?",   "�?"},
+    {"�?", "�?",   "�?", "1368",     "-",  "1644", "�?",      "�?", "�?", "�?",    "�?", "1644",
+     "-",  "1911", "�?", "�?",       "�?", "�?",   "�?",      "�?", "�?", "�?",    "�?", "�?",
+     "�?", "�?",   "�?", "における", "最", "�?",   "�?2つの", "�?", "�?", "でし�?"},
+    {"명나�?", "(", "1368", "-",    "1644", ")",      "와",       "청나�?", "(",  "1644",    "-",
+     "1911",   ")", "�?",   "중국", "봉건", "왕조�?", "역사에서", "마지�?", "�?", "왕조였�?"}};
 
   uint64_t i = 0;
   while (row.size() != 0) {
@@ -228,9 +228,9 @@ TEST_F(MindDataTestPipeline, TestBasicTokenizerSuccess3) {
 }
 
 std::vector<std::string> list = {
-  "床", "前", "明",    "月",    "光",    "疑",    "是",      "地",        "上",        "霜",   "举",    "头",
-  "望", "低", "思",    "故",    "乡",    "繁",    "體",      "字",        "嘿",        "哈",   "大",    "笑",
-  "嘻", "i",  "am",    "mak",   "make",  "small", "mistake", "##s",       "during",    "work", "##ing", "hour",
+  "�?", "�?", "�?",    "�?",    "�?",    "�?",    "�?",      "�?",        "�?",        "�?",   "�?",    "�?",
+  "�?", "�?", "�?",    "�?",    "�?",    "�?",    "�?",      "�?",        "�?",        "�?",   "�?",    "�?",
+  "�?", "i",  "am",    "mak",   "make",  "small", "mistake", "##s",       "during",    "work", "##ing", "hour",
   "😀",  "😃",  "😄",     "😁",     "+",     "/",     "-",       "=",         "12",        "28",   "40",    "16",
   " ",  "I",  "[CLS]", "[SEP]", "[UNK]", "[PAD]", "[MASK]",  "[unused1]", "[unused10]"};
 
@@ -269,10 +269,10 @@ TEST_F(MindDataTestPipeline, TestBertTokenizerSuccess1) {
   std::unordered_map<std::string, mindspore::MSTensor> row;
   ASSERT_OK(iter->GetNextRow(&row));
 
-  std::vector<std::vector<std::string>> expected = {{"床", "前", "明", "月", "光"},
-                                                    {"疑", "是", "地", "上", "霜"},
-                                                    {"举", "头", "望", "明", "月"},
-                                                    {"低", "头", "思", "故", "乡"}};
+  std::vector<std::vector<std::string>> expected = {{"�?", "�?", "�?", "�?", "�?"},
+                                                    {"�?", "�?", "�?", "�?", "�?"},
+                                                    {"�?", "�?", "�?", "�?", "�?"},
+                                                    {"�?", "�?", "�?", "�?", "�?"}};
 
   uint64_t i = 0;
   while (row.size() != 0) {
@@ -395,7 +395,7 @@ TEST_F(MindDataTestPipeline, TestBertTokenizerSuccess3) {
   ASSERT_OK(iter->GetNextRow(&row));
 
   std::vector<std::vector<std::string>> expected = {
-    {"😀", "嘿", "嘿", "😃", "哈", "哈", "😄", "大", "笑", "😁", "嘻", "嘻"}, {"繁", "體", "字"}};
+    {"😀", "�?", "�?", "😃", "�?", "�?", "😄", "�?", "�?", "😁", "�?", "�?"}, {"�?", "�?", "�?"}};
 
   uint64_t i = 0;
   while (row.size() != 0) {
@@ -751,7 +751,7 @@ TEST_F(MindDataTestPipeline, TestCaseFoldSuccess) {
   std::unordered_map<std::string, mindspore::MSTensor> row;
   ASSERT_OK(iter->GetNextRow(&row));
 
-  std::vector<std::string> expected = {"welcome to beijing!", "北京欢迎您!", "我喜欢english!", "  "};
+  std::vector<std::string> expected = {"welcome to beijing!", "北京欢迎�?!", "我喜欢english!", "  "};
 
   uint64_t i = 0;
   while (row.size() != 0) {
@@ -800,7 +800,7 @@ TEST_F(MindDataTestPipeline, TestJiebaTokenizerSuccess) {
   std::unordered_map<std::string, mindspore::MSTensor> row;
   ASSERT_OK(iter->GetNextRow(&row));
 
-  std::vector<std::string> expected = {"今天天气", "太好了", "我们", "一起", "去", "外面", "玩吧"};
+  std::vector<std::string> expected = {"今天天气", "太好�?", "我们", "一�?", "�?", "外面", "玩吧"};
   std::shared_ptr<Tensor> de_expected_tensor;
   ASSERT_OK(Tensor::CreateFromVector(expected, &de_expected_tensor));
   mindspore::MSTensor expected_tensor =
@@ -849,7 +849,7 @@ TEST_F(MindDataTestPipeline, TestJiebaTokenizerSuccess1) {
   std::unordered_map<std::string, mindspore::MSTensor> row;
   ASSERT_OK(iter->GetNextRow(&row));
 
-  std::vector<std::string> expected = {"今天", "天气", "太", "好", "了", "我们", "一起", "去", "外面", "玩", "吧"};
+  std::vector<std::string> expected = {"今天", "天气", "�?", "�?", "�?", "我们", "一�?", "�?", "外面", "�?", "�?"};
   std::shared_ptr<Tensor> de_expected_tensor;
   ASSERT_OK(Tensor::CreateFromVector(expected, &de_expected_tensor));
   mindspore::MSTensor expected_tensor =
@@ -899,7 +899,7 @@ TEST_F(MindDataTestPipeline, TestJiebaTokenizerSuccess2) {
   std::unordered_map<std::string, mindspore::MSTensor> row;
   ASSERT_OK(iter->GetNextRow(&row));
 
-  std::vector<std::string> expected_tokens = {"今天天气", "太好了", "我们", "一起", "去", "外面", "玩吧"};
+  std::vector<std::string> expected_tokens = {"今天天气", "太好�?", "我们", "一�?", "�?", "外面", "玩吧"};
   std::vector<uint32_t> expected_offsets_start = {0, 12, 21, 27, 33, 36, 42};
   std::vector<uint32_t> expected_offsets_limit = {12, 21, 27, 33, 36, 42, 48};
   
@@ -1073,7 +1073,7 @@ TEST_F(MindDataTestPipeline, TestJiebaTokenizerAddWord) {
   std::unordered_map<std::string, mindspore::MSTensor> row;
   ASSERT_OK(iter->GetNextRow(&row));
 
-  std::vector<std::string> expected = {"男默女泪", "市", "长江大桥"};
+  std::vector<std::string> expected = {"男默女泪", "�?", "长江大桥"};
   std::shared_ptr<Tensor> de_expected_tensor;
   ASSERT_OK(Tensor::CreateFromVector(expected, &de_expected_tensor));
   mindspore::MSTensor expected_tensor =
@@ -1125,7 +1125,7 @@ TEST_F(MindDataTestPipeline, TestJiebaTokenizerAddWord1) {
   std::unordered_map<std::string, mindspore::MSTensor> row;
   ASSERT_OK(iter->GetNextRow(&row));
 
-  std::vector<std::string> expected = {"男默女泪", "市", "长江大桥"};
+  std::vector<std::string> expected = {"男默女泪", "�?", "长江大桥"};
   std::shared_ptr<Tensor> de_expected_tensor;
   ASSERT_OK(Tensor::CreateFromVector(expected, &de_expected_tensor));
   mindspore::MSTensor expected_tensor =
@@ -1177,7 +1177,7 @@ TEST_F(MindDataTestPipeline, TestJiebaTokenizerAddWord2) {
   std::unordered_map<std::string, mindspore::MSTensor> row;
   ASSERT_OK(iter->GetNextRow(&row));
 
-  std::vector<std::string> expected = {"男默女泪", "市", "长江大桥"};
+  std::vector<std::string> expected = {"男默女泪", "�?", "长江大桥"};
   std::shared_ptr<Tensor> de_expected_tensor;
   ASSERT_OK(Tensor::CreateFromVector(expected, &de_expected_tensor));
   mindspore::MSTensor expected_tensor =
@@ -1214,7 +1214,7 @@ TEST_F(MindDataTestPipeline, TestJiebaTokenizerAddWord3) {
   EXPECT_NE(jieba_tokenizer, nullptr);
 
   // Add word with freq 20000
-  ASSERT_OK(jieba_tokenizer->AddWord("江大桥", 20000));
+  ASSERT_OK(jieba_tokenizer->AddWord("江大�?", 20000));
 
   // Create Map operation on ds
   ds = ds->Map({jieba_tokenizer}, {"text"});
@@ -1229,7 +1229,7 @@ TEST_F(MindDataTestPipeline, TestJiebaTokenizerAddWord3) {
   std::unordered_map<std::string, mindspore::MSTensor> row;
   ASSERT_OK(iter->GetNextRow(&row));
 
-  std::vector<std::string> expected = {"江州", "市长", "江大桥", "参加", "了", "长江大桥", "的", "通车", "仪式"};
+  std::vector<std::string> expected = {"江州", "市长", "江大�?", "参加", "�?", "长江大桥", "�?", "通车", "仪式"};
   std::shared_ptr<Tensor> de_expected_tensor;
   ASSERT_OK(Tensor::CreateFromVector(expected, &de_expected_tensor));
   mindspore::MSTensor expected_tensor =
@@ -1289,7 +1289,7 @@ TEST_F(MindDataTestPipeline, TestJiebaTokenizerAddDict) {
   EXPECT_NE(jieba_tokenizer, nullptr);
 
   // Add word with freq 20000
-  std::vector<std::pair<std::string, int64_t>> user_dict = {{"江大桥", 20000}};
+  std::vector<std::pair<std::string, int64_t>> user_dict = {{"江大�?", 20000}};
   ASSERT_OK(jieba_tokenizer->AddDict(user_dict));
 
   // Create Map operation on ds
@@ -1305,7 +1305,7 @@ TEST_F(MindDataTestPipeline, TestJiebaTokenizerAddDict) {
   std::unordered_map<std::string, mindspore::MSTensor> row;
   ASSERT_OK(iter->GetNextRow(&row));
 
-  std::vector<std::string> expected = {"江州", "市长", "江大桥", "参加", "了", "长江大桥", "的", "通车", "仪式"};
+  std::vector<std::string> expected = {"江州", "市长", "江大�?", "参加", "�?", "长江大桥", "�?", "通车", "仪式"};
   std::shared_ptr<Tensor> de_expected_tensor;
   ASSERT_OK(Tensor::CreateFromVector(expected, &de_expected_tensor));
   mindspore::MSTensor expected_tensor =
@@ -1361,7 +1361,7 @@ TEST_F(MindDataTestPipeline, TestJiebaTokenizerAddDictFromFile) {
   std::unordered_map<std::string, mindspore::MSTensor> row;
   ASSERT_OK(iter->GetNextRow(&row));
 
-  std::vector<std::string> expected = {"今天天气", "太好了", "我们", "一起", "去", "外面", "玩吧"};
+  std::vector<std::string> expected = {"今天天气", "太好�?", "我们", "一�?", "�?", "外面", "玩吧"};
   std::shared_ptr<Tensor> de_expected_tensor;
   ASSERT_OK(Tensor::CreateFromVector(expected, &de_expected_tensor));
   mindspore::MSTensor expected_tensor =
@@ -2264,7 +2264,7 @@ TEST_F(MindDataTestPipeline, TestNormalizeUTF8Success) {
   std::unordered_map<std::string, mindspore::MSTensor> row;
   ASSERT_OK(iter->GetNextRow(&row));
 
-  std::vector<std::string> expected = {"ṩ", "ḍ̇", "q̣̇", "fi", "25", "ṩ"};
+  std::vector<std::string> expected = {"�?", "ḍ�?", "q̣̇", "fi", "25", "�?"};
 
   uint64_t i = 0;
   while (row.size() != 0) {
@@ -2310,7 +2310,7 @@ TEST_F(MindDataTestPipeline, TestNormalizeUTF8Success1) {
   std::unordered_map<std::string, mindspore::MSTensor> row;
   ASSERT_OK(iter->GetNextRow(&row));
 
-  std::vector<std::string> expected = {"ṩ", "ḍ̇", "q̣̇", "ﬁ", "2⁵", "ẛ̣"};
+  std::vector<std::string> expected = {"�?", "ḍ�?", "q̣̇", "�?", "2�?", "ẛ�?"};
 
   uint64_t i = 0;
   while (row.size() != 0) {
@@ -2356,7 +2356,7 @@ TEST_F(MindDataTestPipeline, TestNormalizeUTF8Success2) {
   std::unordered_map<std::string, mindspore::MSTensor> row;
   ASSERT_OK(iter->GetNextRow(&row));
 
-  std::vector<std::string> expected = {"ṩ", "ḍ̇", "q̣̇", "ﬁ", "2⁵", "ẛ̣"};
+  std::vector<std::string> expected = {"ṩ", "ḍ̇", "q̣̇", "�?", "2�?", "ẛ̣"};
 
   uint64_t i = 0;
   while (row.size() != 0) {
@@ -2496,7 +2496,7 @@ TEST_F(MindDataTestPipeline, TestRegexReplaceSuccess1) {
   ASSERT_OK(iter->GetNextRow(&row));
 
   std::vector<std::string> expected = {"Hello_World", "Let's_Go",          "1:hello",          "2:world",
-                                       "31:beijing",  "Welcome_to China!", "_我	不想  长大	", "Welcome_to Shenzhen!"};
+                                       "31:beijing",  "Welcome_to China!", "_�?	不想  长大	", "Welcome_to Shenzhen!"};
 
   uint64_t i = 0;
   while (row.size() != 0) {
@@ -2548,7 +2548,7 @@ TEST_F(MindDataTestPipeline, TestRegexTokenizerSuccess) {
                                                     {"2:world"},
                                                     {"31:beijing"},
                                                     {"Welcome", " ", "to", " ", "China!"},
-                                                    {"  ", "我", "	", "不想", "  ", "长大", "	"},
+                                                    {"  ", "�?", "	", "不想", "  ", "长大", "	"},
                                                     {"Welcome", " ", "to", " ", "Shenzhen!"}};
 
   uint64_t i = 0;
@@ -2605,7 +2605,7 @@ TEST_F(MindDataTestPipeline, TestRegexTokenizerSuccess1) {
                                                            {"2:world"},
                                                            {"31:beijing"},
                                                            {"Welcome", " ", "to", " ", "China!"},
-                                                           {"  ", "我", "	", "不想", "  ", "长大", "	"},
+                                                           {"  ", "�?", "	", "不想", "  ", "长大", "	"},
                                                            {"Welcome", " ", "to", " ", "Shenzhen!"}};
 
   std::vector<std::vector<uint32_t>> expected_offsets_start = {
@@ -2676,8 +2676,8 @@ TEST_F(MindDataTestPipeline, TestUnicodeCharTokenizerSuccess) {
 
   std::vector<std::vector<std::string>> expected = {
     {"W", "e", "l", "c", "o", "m", "e", " ", "t", "o", " ", "B", "e", "i", "j", "i", "n", "g", "!"},
-    {"北", "京", "欢", "迎", "您", "！"},
-    {"我", "喜", "欢", "E", "n", "g", "l", "i", "s", "h", "!"},
+    {"�?", "�?", "�?", "�?", "�?", "�?"},
+    {"�?", "�?", "�?", "E", "n", "g", "l", "i", "s", "h", "!"},
     {" ", " "}};
 
   uint64_t i = 0;
@@ -2730,8 +2730,8 @@ TEST_F(MindDataTestPipeline, TestUnicodeCharTokenizerSuccess1) {
 
   std::vector<std::vector<std::string>> expected_tokens = {
     {"W", "e", "l", "c", "o", "m", "e", " ", "t", "o", " ", "B", "e", "i", "j", "i", "n", "g", "!"},
-    {"北", "京", "欢", "迎", "您", "！"},
-    {"我", "喜", "欢", "E", "n", "g", "l", "i", "s", "h", "!"},
+    {"�?", "�?", "�?", "�?", "�?", "�?"},
+    {"�?", "�?", "�?", "E", "n", "g", "l", "i", "s", "h", "!"},
     {" ", " "}};
 
   std::vector<std::vector<uint32_t>> expected_offsets_start = {
@@ -2784,7 +2784,7 @@ TEST_F(MindDataTestPipeline, TestUnicodeCharTokenizerSuccess1) {
 std::vector<std::string> vocab_english = {"book", "cholera", "era", "favor", "##ite", "my",
                                           "is",   "love",    "dur", "##ing", "the"};
 
-std::vector<std::string> vocab_chinese = {"我", "最", "喜", "欢", "的", "书", "是", "霍", "乱", "时", "期", "爱", "情"};
+std::vector<std::string> vocab_chinese = {"�?", "最", "�?", "�?", "�?", "�?", "�?", "�?", "�?", "�?", "�?", "�?", "�?"};
 
 TEST_F(MindDataTestPipeline, TestWordpieceTokenizerSuccess1) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestWordpieceTokenizerSuccess1.";
@@ -2996,8 +2996,8 @@ TEST_F(MindDataTestPipeline, TestWordpieceTokenizerSuccess4) {
   std::unordered_map<std::string, mindspore::MSTensor> row;
   ASSERT_OK(iter->GetNextRow(&row));
 
-  std::vector<std::vector<std::string>> expected = {{"我"}, {"最"}, {"喜"}, {"欢"}, {"的"}, {"书"}, {"是"},   {"霍"},
-                                                    {"乱"}, {"时"}, {"期"}, {"的"}, {"爱"}, {"情"}, {"[UNK]"}};
+  std::vector<std::vector<std::string>> expected = {{"�?"}, {"最"}, {"�?"}, {"�?"}, {"�?"}, {"�?"}, {"�?"},   {"�?"},
+                                                    {"�?"}, {"�?"}, {"�?"}, {"�?"}, {"�?"}, {"�?"}, {"[UNK]"}};
 
   uint64_t i = 0;
   while (row.size() != 0) {
@@ -3223,7 +3223,7 @@ TEST_F(MindDataTestPipeline, TestUnicodeScriptTokenizerSuccess) {
   ASSERT_OK(iter->GetNextRow(&row));
 
   std::vector<std::vector<std::string>> expected = {
-    {"Welcome", "to", "Beijing", "!"}, {"北京欢迎您", "！"}, {"我喜欢", "English", "!"}, {""}};
+    {"Welcome", "to", "Beijing", "!"}, {"北京欢迎�?", "�?"}, {"我喜�?", "English", "!"}, {""}};
 
   uint64_t i = 0;
   while (row.size() != 0) {
@@ -3274,7 +3274,7 @@ TEST_F(MindDataTestPipeline, TestUnicodeScriptTokenizerSuccess1) {
   ASSERT_OK(iter->GetNextRow(&row));
 
   std::vector<std::vector<std::string>> expected = {
-    {"Welcome", " ", "to", " ", "Beijing", "!"}, {"北京欢迎您", "！"}, {"我喜欢", "English", "!"}, {"  "}};
+    {"Welcome", " ", "to", " ", "Beijing", "!"}, {"北京欢迎�?", "�?"}, {"我喜�?", "English", "!"}, {"  "}};
 
   uint64_t i = 0;
   while (row.size() != 0) {
@@ -3327,7 +3327,7 @@ TEST_F(MindDataTestPipeline, TestUnicodeScriptTokenizerSuccess2) {
   ASSERT_OK(iter->GetNextRow(&row));
 
   std::vector<std::vector<std::string>> expected_tokens = {
-    {"Welcome", "to", "Beijing", "!"}, {"北京欢迎您", "！"}, {"我喜欢", "English", "!"}, {""}};
+    {"Welcome", "to", "Beijing", "!"}, {"北京欢迎�?", "�?"}, {"我喜�?", "English", "!"}, {""}};
 
   std::vector<std::vector<uint32_t>> expected_offsets_start = {{0, 8, 11, 18}, {0, 15}, {0, 9, 16}, {0}};
   std::vector<std::vector<uint32_t>> expected_offsets_limit = {{7, 10, 18, 19}, {15, 18}, {9, 16, 17}, {0}};
@@ -3396,7 +3396,7 @@ TEST_F(MindDataTestPipeline, TestUnicodeScriptTokenizerSuccess3) {
   ASSERT_OK(iter->GetNextRow(&row));
 
   std::vector<std::vector<std::string>> expected_tokens = {
-    {"Welcome", " ", "to", " ", "Beijing", "!"}, {"北京欢迎您", "！"}, {"我喜欢", "English", "!"}, {"  "}};
+    {"Welcome", " ", "to", " ", "Beijing", "!"}, {"北京欢迎�?", "�?"}, {"我喜�?", "English", "!"}, {"  "}};
 
   std::vector<std::vector<uint32_t>> expected_offsets_start = {{0, 7, 8, 10, 11, 18}, {0, 15}, {0, 9, 16}, {0}};
   std::vector<std::vector<uint32_t>> expected_offsets_limit = {{7, 8, 10, 11, 18, 19}, {15, 18}, {9, 16, 17}, {2}};
@@ -3783,14 +3783,13 @@ TEST_F(MindDataTestPipeline, TestVectorsFail3) {
   Status s = vectors->GetStatus();
   EXPECT_NE(s,Status::OK());
 }
-<<<<<<< HEAD
 
-TEST_F(MindDataTestPipeline, TestFastTextSuccess1) {
+TEST_F(MindDataTestPipeline, TestGloveSuccess1) {
   // Test with only one parameter
-  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestFastTextSuccess1.";
-  std::string fasttext_dir = datasets_root_path_ + "/testVectors/words.txt";
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestGloveSuccess1.";
+  std::string glove_dir = datasets_root_path_ + "/testVectors/words.txt";
 
-  std::shared_ptr<FastText> vectors = std::make_shared<FastText>(fasttext_dir);
+  std::shared_ptr<Glove> vectors = std::make_shared<Glove>(glove_dir);
   std::vector<std::string> words = {"The", "no", ".", "OF", "to", "and", "None"};
   std::vector<std::string> wordTemp;
 
@@ -3815,17 +3814,17 @@ TEST_F(MindDataTestPipeline, TestFastTextSuccess1) {
   EXPECT_MSTENSOR_EQ(res, expected);
 }
 
-TEST_F(MindDataTestPipeline, TestFastTextSuccess2) {
+TEST_F(MindDataTestPipeline, TestGloveSuccess2) {
   //  Test with two parameters
-  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestFastTextSuccess2.";
-  std::string fasttext_dir = datasets_root_path_ + "/testVectors/words.txt";
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestGloveSuccess2.";
+  std::string glove_dir = datasets_root_path_ + "/testVectors/words.txt";
 
   std::vector<double> unkLabels = {-1, -1, -1, -1, -1, -1};
   TensorPtr tensor_temp;
   Tensor::CreateFromVector(unkLabels, TensorShape({6}), &tensor_temp);
   auto t = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(tensor_temp));
 
-  std::shared_ptr<FastText> vectors = std::make_shared<FastText>(fasttext_dir,
+  std::shared_ptr<Glove> vectors = std::make_shared<Glove>(glove_dir,
                                                                std::make_shared<mindspore::MSTensor>(t));
   std::vector<std::string> words = {"the", "no", ".", "of", "to", "and", "none"};
   std::vector<std::string> wordTemp;
@@ -3851,10 +3850,10 @@ TEST_F(MindDataTestPipeline, TestFastTextSuccess2) {
   EXPECT_MSTENSOR_EQ(res, expected);
 }
 
-TEST_F(MindDataTestPipeline, TestFastTextSuccess3) {
+TEST_F(MindDataTestPipeline, TestGloveSuccess3) {
   //  Test with three parameters
-  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestFastTextSuccess3.";
-  std::string fasttext_dir = datasets_root_path_ + "/testVectors/words.txt";
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestGloveSuccess3.";
+  std::string glove_dir = datasets_root_path_ + "/testVectors/words.txt";
 
   int max_vectors = 3;
   std::vector<double> unkLabels = {-1, -1, -1, -1, -1, -1};
@@ -3862,7 +3861,7 @@ TEST_F(MindDataTestPipeline, TestFastTextSuccess3) {
   Tensor::CreateFromVector(unkLabels, TensorShape({6}), &tensor_temp);
   auto t = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(tensor_temp));
 
-  std::shared_ptr<FastText> vectors = std::make_shared<FastText>(fasttext_dir,
+  std::shared_ptr<Glove> vectors = std::make_shared<Glove>(glove_dir,
                                                                std::make_shared<mindspore::MSTensor>(t), max_vectors);
   std::vector<std::string> words = {"the", "no", ".", "of", "to", "and", "none"};
   std::vector<std::string> wordTemp;
@@ -3888,10 +3887,10 @@ TEST_F(MindDataTestPipeline, TestFastTextSuccess3) {
   EXPECT_MSTENSOR_EQ(res, expected);
 }
 
-TEST_F(MindDataTestPipeline, TestFastTextSuccess4) {
+TEST_F(MindDataTestPipeline, TestGloveSuccess4) {
   //  Test with three parameters and Lookup lower_case_backup=True
-  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestFastTextSuccess4.";
-  std::string fasttext_dir = datasets_root_path_ + "/testVectors/words.txt";
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestGloveSuccess4.";
+  std::string glove_dir = datasets_root_path_ + "/testVectors/words.txt";
 
   int max_vectors = 3;
   std::vector<double> unkLabels = {-1, -1, -1, -1, -1, -1};
@@ -3899,7 +3898,7 @@ TEST_F(MindDataTestPipeline, TestFastTextSuccess4) {
   Tensor::CreateFromVector(unkLabels, TensorShape({6}), &tensor_temp);
   auto t = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(tensor_temp));
 
-  std::shared_ptr<FastText> vectors = std::make_shared<FastText>(fasttext_dir,
+  std::shared_ptr<Glove> vectors = std::make_shared<Glove>(glove_dir,
                                                                std::make_shared<mindspore::MSTensor>(t), max_vectors);
   std::vector<std::string> words = {"The", "no", ".", "of", "to", "and", "none"};
   std::vector<std::string> wordTemp;
@@ -3925,10 +3924,10 @@ TEST_F(MindDataTestPipeline, TestFastTextSuccess4) {
   EXPECT_MSTENSOR_EQ(res, expected);
 }
 
-TEST_F(MindDataTestPipeline, TestFasttextSuccess5) {
+TEST_F(MindDataTestPipeline, TestGloveSuccess5) {
   //  Test with three parameters and Lookup lower_case_backup=False
-  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestFastTextSuccess5.";
-  std::string fasttext_dir = datasets_root_path_ + "/testVectors/words.txt";
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestGloveSuccess5.";
+  std::string glove_dir = datasets_root_path_ + "/testVectors/words.txt";
 
   int max_vectors = 3;
   std::vector<double> unkLabels = {-1, -1, -1, -1, -1, -1};
@@ -3936,7 +3935,7 @@ TEST_F(MindDataTestPipeline, TestFasttextSuccess5) {
   Tensor::CreateFromVector(unkLabels, TensorShape({6}), &tensor_temp);
   auto t = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(tensor_temp));
 
-  std::shared_ptr<FastText> vectors = std::make_shared<FastText>(fasttext_dir,
+  std::shared_ptr<Glove> vectors = std::make_shared<Glove>(glove_dir,
                                                                std::make_shared<mindspore::MSTensor>(t), max_vectors);
   std::vector<std::string> words = {"The", "no", ".", "of", "to", "and", "none"};
   std::vector<std::string> wordTemp;
@@ -3964,10 +3963,10 @@ TEST_F(MindDataTestPipeline, TestFasttextSuccess5) {
   EXPECT_EQ(s,Status::OK());
 }
 
-TEST_F(MindDataTestPipeline, TestFasttextFail1) {
+TEST_F(MindDataTestPipeline, TestGloveFail1) {
   //  Test with not exist file
-  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestFasttextFail1.";
-  std::string fasttext_dir = datasets_root_path_ + "/testVectors/not_exist.txt";
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestGloveFail1.";
+  std::string glove_dir = datasets_root_path_ + "/testVectors/not_exist.txt";
 
   int max_vectors = 3;
   std::vector<double> unkLabels = {-1, -1, -1, -1, -1, -1};
@@ -3975,16 +3974,16 @@ TEST_F(MindDataTestPipeline, TestFasttextFail1) {
   Tensor::CreateFromVector(unkLabels, TensorShape({6}), &tensor_temp);
   auto t = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(tensor_temp));
 
-  std::shared_ptr<FastText> vectors = std::make_shared<Vectors>(fasttext_dir,
+  std::shared_ptr<Glove> vectors = std::make_shared<Glove>(glove_dir,
                                                                std::make_shared<mindspore::MSTensor>(t), max_vectors);
   Status s = vectors->GetStatus(); 
   EXPECT_NE(s,Status::OK());
 }
 
-TEST_F(MindDataTestPipeline, TestFastTextFail2) {
+TEST_F(MindDataTestPipeline, TestGloveFail2) {
   //  Test with max_vectors <= 0
-  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestFastTextFail2.";
-  std::string fasttext_dir = datasets_root_path_ + "/testVectors/words.txt";
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestGloveFail2.";
+  std::string glove_dir = datasets_root_path_ + "/testVectors/words.txt";
 
   int max_vectors = -1;
   std::vector<double> unkLabels = {-1, -1, -1, -1, -1, -1};
@@ -3992,16 +3991,16 @@ TEST_F(MindDataTestPipeline, TestFastTextFail2) {
   Tensor::CreateFromVector(unkLabels, TensorShape({6}), &tensor_temp);
   auto t = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(tensor_temp));
 
-  std::shared_ptr<FastText> vectors = std::make_shared<FastText>(fasttext_dir,
+  std::shared_ptr<Glove> vectors = std::make_shared<Glove>(glove_dir,
                                                                std::make_shared<mindspore::MSTensor>(t), max_vectors);
   Status s = vectors->GetStatus();
   EXPECT_NE(s,Status::OK());
 }
 
-TEST_F(MindDataTestPipeline, TestFastTextFail3) {
+TEST_F(MindDataTestPipeline, TestGloveFail3) {
   //  The count of `unknown_init`'s element is different with word vector.
-  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestFastTextFail3.";
-  std::string fasttext_dir = datasets_root_path_ + "/testVectors/words.txt";
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestGloveFail3.";
+  std::string glove_dir = datasets_root_path_ + "/testVectors/words.txt";
 
   int max_vectors = 3;
   std::vector<double> unkLabels = {-1, -1, -1, -1, -1};
@@ -4009,10 +4008,8 @@ TEST_F(MindDataTestPipeline, TestFastTextFail3) {
   Tensor::CreateFromVector(unkLabels, TensorShape({5}), &tensor_temp);
   auto t = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(tensor_temp));
 
-  std::shared_ptr<Vectors> vectors = std::make_shared<Vectors>(fasttext_dir,
+  std::shared_ptr<Glove> vectors = std::make_shared<Glove>(glove_dir,
                                                                std::make_shared<mindspore::MSTensor>(t), max_vectors);
   Status s = vectors->GetStatus();
   EXPECT_NE(s,Status::OK());
 }
-=======
->>>>>>> 2e2b3b55dd ([fix] [assistant] [I3ZSQM] add new data operator Vectors)

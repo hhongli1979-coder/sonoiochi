@@ -14,10 +14,6 @@
  * limitations under the License.
  */
 
-<<<<<<< HEAD
-#include<vector>
-=======
->>>>>>> 2e2b3b55dd ([fix] [assistant] [I3ZSQM] add new data operator Vectors)
 #include "minddata/dataset/text/vectors.h"
 
 namespace mindspore {
@@ -44,11 +40,7 @@ mindspore::MSTensor Vectors::Lookup(const std::string &token, bool lower_case_ba
   std::vector<std::string> tokens = {token};
   return Vectors::Lookup(tokens, lower_case_backup);
 }
-<<<<<<< HEAD
-FastText::FastText(const std::string &file_path, std::shared_ptr<mindspore::MSTensor> unknown_init, int max_vectors)
-  : Vectors(file_path, unknown_init, max_vectors) {}
-=======
->>>>>>> 2e2b3b55dd ([fix] [assistant] [I3ZSQM] add new data operator Vectors)
-
+Glove::Glove(const std::string &file_path, std::shared_ptr<mindspore::MSTensor> unknown_init, int max_vectors)
+    : Vectors(file_path, unknown_init, max_vectors) {}
 }  // namespace dataset
 }  // namespace mindspore
