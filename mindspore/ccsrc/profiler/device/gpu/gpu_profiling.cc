@@ -37,7 +37,7 @@ const size_t ALIGN_SIZE = 8;
   if ((expression) != CUPTI_SUCCESS) {
     const char *errstr;
     CuptiGetResultString(expression, &errstr);
-    MS_LOG(ERROR) << "CUPTI Error:" << errstr << " function:" << (message) << " root permission"
+    MS_LOG(ERROR) << "CUPTI Error:" << errstr << " function:" << (message)
   }
 
 #define CHECK_CUPTI_RET_WITH_EXCEPT(expression, message)                        \
