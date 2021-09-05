@@ -256,7 +256,7 @@ StrMapVector VectorsOp::BuildFromFilePy(const std::string &file_path, int max_ve
     if (token_index == result.end()) {
       result[token] = vector_temp;
     }
-  }
+    }
   return result;
 }
 
