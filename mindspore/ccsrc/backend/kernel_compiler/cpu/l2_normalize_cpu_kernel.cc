@@ -38,7 +38,7 @@ void L2NormalizeCPUKernel<T>::CalcDenominator(const T *input_addr, const size_t 
   // Calculate transpose axes and stride
   size_t stride = 1;
   std::vector<size_t> axes(input_shape_.size());
-  int k = 0;
+  size_t k = 0;
   for (int i = 0; i < dims; ++i) {
     if (i != axis_) {
       axes[k] = i;

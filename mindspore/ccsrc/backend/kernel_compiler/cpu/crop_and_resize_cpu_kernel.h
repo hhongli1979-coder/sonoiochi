@@ -23,6 +23,20 @@
 
 namespace mindspore {
 namespace kernel {
+constexpr int BILINEAR = 1;
+constexpr int NEAREST = 2;
+constexpr int BILINEAR_V2 = 3;
+constexpr size_t INPUT_NUM = 4;
+constexpr size_t OUTPUT_NUM = 1;
+constexpr size_t BOX_RANK = 2;
+constexpr size_t CROP_SIZE_LEN = 2;
+constexpr size_t IMAGE_DIM = 4;
+constexpr size_t IMAGE = 0;
+constexpr size_t BOXES = 1;
+constexpr size_t BOX_INDEX = 2;
+constexpr size_t CROP_SIZE = 3;
+constexpr size_t IMAGE_HEIGHT = 1;
+constexpr size_t IMAGE_WEIGHT = 2;
 template <typename T>
 class CropAndResizeCPUKernel : public CPUKernel {
  public:
@@ -35,15 +49,14 @@ class CropAndResizeCPUKernel : public CPUKernel {
               const std::vector<AddressPtr> &outputs) override;
 
  private:
-  int method_;
-  float extrapolation_value_;
-  int input_crop_size_;
-  int output_size_;
-  int input_height_;
-  int input_width_;
-  int final_height_;
-  int final_width_;
-  int channel_;
+  int method_{1};
+  float extrapolation_value_{0.0};
+  int output_size_{0};
+  int input_height_{0};
+  int input_width_{0};
+  int final_height_{0};
+  int final_width_{0};
+  int channel_{0};
 };
 
 MS_REG_CPU_KERNEL_T(CropAndResize,
