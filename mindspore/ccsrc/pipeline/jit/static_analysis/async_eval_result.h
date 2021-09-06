@@ -62,7 +62,9 @@ class AnalysisSchedule {
   void Check() {
     MS_LOG(DEBUG) << "The active thread count: " << activeThreadCount_;
     if (activeThreadCount_ == 0) {
+      MS_LOG(DEBUG) << "Before SetNext, The active thread count: " << activeThreadCount_;
       SetNextRunnableImpl();
+      MS_LOG(DEBUG) << "After SetNext, The active thread count: " << activeThreadCount_;
     } else if (activeThreadCount_ < 0) {
       MS_LOG(ERROR) << "There is something wrong. active thread count: " << activeThreadCount_;
     }
