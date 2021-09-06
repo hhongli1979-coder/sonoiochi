@@ -88,7 +88,6 @@ void ActorMgr::TerminateAll() {
     std::unique_ptr<MessageBase> msg(new (std::nothrow) MessageBase("Terminate", MessageBase::Type::KTERMINATE));
     MINDRT_OOM_EXIT(msg);
     (void)(*actorIt)->EnqueMessage(std::move(msg));
-    (*actorIt)->SetRunningStatus(true);
   }
 
   // wait actor's thread to finish.
@@ -211,9 +210,10 @@ void ActorMgr::Terminate(const AID &id) {
   if (actor != nullptr) {
     std::unique_ptr<MessageBase> msg(new (std::nothrow) MessageBase("Terminate", MessageBase::Type::KTERMINATE));
     MINDRT_OOM_EXIT(msg);
+    auto pool = actor->pool_;
     (void)actor->EnqueMessage(std::move(msg));
-    actor->SetRunningStatus(true);
 
+    pool->ActiveWorkers();
     // Wait actor's thread to finish.
     actor->Await();
   }

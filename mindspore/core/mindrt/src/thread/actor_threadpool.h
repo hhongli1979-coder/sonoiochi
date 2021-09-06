@@ -33,7 +33,6 @@ class ActorThreadPool;
 class ActorWorker : public Worker {
  public:
   void CreateThread(ActorThreadPool *pool);
-  bool ActorActive();
 
  private:
   void RunWithSpin();
@@ -60,6 +59,7 @@ class ActorThreadPool : public ThreadPool {
   ActorThreadPool() {}
   int CreateThreads(size_t actor_thread_num, size_t all_thread_num, const std::vector<int> &core_list);
   size_t actor_thread_num_{0};
+  std::atomic_uint cur_work_num_{0};
 
   std::mutex actor_mutex_;
 

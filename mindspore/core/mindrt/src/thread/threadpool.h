@@ -95,6 +95,7 @@ class Worker {
   cpu_set_t mask_;
 #endif
   std::atomic_int status_{kThreadBusy};
+  std::atomic_int active_num_{0};
 
   std::mutex mutex_;
   std::condition_variable cond_var_;
@@ -121,6 +122,7 @@ class ThreadPool {
 
   int ParallelLaunch(const Func &func, Content content, int task_num) const;
   void SetMaxSpinCount(int max_spin_count);
+  void ActiveWorkers() const;
 
  protected:
   ThreadPool() = default;
