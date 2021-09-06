@@ -391,12 +391,14 @@ void AscendSession::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_gra
   uint32_t device_memcpy_nums = 0;
   MS_EXCEPTION_IF_NULL(kernel_graph);
   {
+    /*
     auto runtime_instance = device::KernelRuntimeManager::Instance().GetCurrentKernelRuntime();
     MS_EXCEPTION_IF_NULL(runtime_instance);
     auto ret = runtime_instance->SyncStream();
     if (!ret) {
       MS_LOG(EXCEPTION) << "Sync stream error!";
     }
+    */
   }
 
   if (kernel_graph->input_ctrl_tensors()) {
@@ -469,12 +471,14 @@ void AscendSession::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_gra
     memcpy_event->WaitEvent();
   }*/
   {
+    /*
     auto runtime_instance = device::KernelRuntimeManager::Instance().GetCurrentKernelRuntime();
     MS_EXCEPTION_IF_NULL(runtime_instance);
     auto ret = runtime_instance->SyncStream();
     if (!ret) {
       MS_LOG(EXCEPTION) << "Sync stream error!";
     }
+    */
   }
 }
 
@@ -1884,7 +1888,7 @@ void AscendSession::UpdateOutputTensors(const VectorRef *outputs,
             MS_LOG(EXCEPTION) << "SyncDeviceToDevice failed!";
           }
           tensor->set_sync_status(kNoNeedSync);
-          SyncStream();
+          // SyncStream();
         }
 
         if (AnfAlgo::IsDynamicShape(node)) {
@@ -1901,7 +1905,7 @@ void AscendSession::UpdateOutputTensors(const VectorRef *outputs,
       }
     }
   }
-  SyncStream();
+  // SyncStream();
 }
 void AscendSession::AssignExtraMemForGraphOutput(const tensor::TensorPtr &tensor, const AnfNodePtr &node,
                                                  int index) const {
