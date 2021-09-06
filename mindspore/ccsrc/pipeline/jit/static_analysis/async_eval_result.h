@@ -230,18 +230,20 @@ class AsyncAbstract : public std::enable_shared_from_this<AsyncAbstract> {
         }
         condition_var_.wait(lock, [this] { return runnable_; });
         runnable_ = false;
+        if (hasEnterWaiting) {
+          AnalysisSchedule::GetInstance().LeaveWaiting();
+        }
+
+        MS_LOG(DEBUG) << this << " continue runnable: " << runnable_ << " result: " << (result_ ? result_.get() : 0);
+        StaticAnalysisException::Instance().CheckException();
+        if (result_ != nullptr) {
+          MS_LOG(DEBUG) << this << " Return  result: " << (result_ ? result_.get() : 0);
+          return result_;
+        }
+        // Push to list
+        AnalysisSchedule::GetInstance().Add2Schedule(shared_from_this());
       }
-      if (hasEnterWaiting) {
-        AnalysisSchedule::GetInstance().LeaveWaiting();
-      }
-      MS_LOG(DEBUG) << this << " continue runnable: " << runnable_ << " result: " << (result_ ? result_.get() : 0);
-      StaticAnalysisException::Instance().CheckException();
-      if (result_ != nullptr) {
-        MS_LOG(DEBUG) << this << " Return  result: " << (result_ ? result_.get() : 0);
-        return result_;
-      }
-      // Push to list
-      AnalysisSchedule::GetInstance().Add2Schedule(shared_from_this());
+
       // Notify the next asyncAbastract to run.
       AnalysisSchedule::GetInstance().SetNextRunnable();
       MS_LOG(DEBUG) << this << " SetNextRunnable "
@@ -260,7 +262,10 @@ class AsyncAbstract : public std::enable_shared_from_this<AsyncAbstract> {
 
   int count() const { return count_; }
 
-  bool HasResult() { return result_ != nullptr; }
+  bool HasResult() {
+    std::lock_guard<std::mutex> lock(lock_);
+    return result_ != nullptr;
+  }
   // Not wait
   AbstractBasePtr TryGetResult() {
     std::lock_guard<std::mutex> lock(lock_);
