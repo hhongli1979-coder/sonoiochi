@@ -94,6 +94,10 @@ class TopCellInfo {
   std::string &input_args_id() { return input_args_id_; }
   std::string &all_op_info() { return all_op_info_; }
   void set_input_args_id(const std::string &input_args_id) { input_args_id_ = input_args_id; }
+  std::pair<bool, bool> &grad_operation() { return grad_operation_; }
+  void set_grad_operation(bool grad_inputs, bool grad_weights) {
+    grad_operation_ = std::make_pair(grad_inputs, grad_weights);
+  }
   std::unordered_set<std::string> &sub_cell_list() { return sub_cell_list_; }
   bool IsSubCell(const std::string &cell_id) const;
   OrderedMap<FuncGraphPtr, GraphInfoPtr> &graph_info_map() { return graph_info_map_; }
@@ -130,6 +134,7 @@ class TopCellInfo {
   std::string alread_run_cell_id_;
   std::string input_args_id_;
   std::string all_op_info_;
+  std::pair<bool, bool> grad_operation_{false, false};
   OrderedMap<FuncGraphPtr, GraphInfoPtr> graph_info_map_;
   std::unordered_set<std::string> sub_cell_list_;
   OpInfoWithTensorId op_info_with_tensor_id_;
@@ -219,6 +224,7 @@ class GradExecutor {
   // Higher derivative
   bool IsNestedGrad() const;
   void SwitchTopcell();
+  py::object GetGradOperationOut(const py::object &out);
   void MakeNestedCnode(const py::object &cell, const std::string &cell_id, const py::tuple &forward_args,
                        const pipeline::ResourcePtr &resource, const py::object &out);
   void PushCellStack(const std::string &cell_id);

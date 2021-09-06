@@ -831,6 +831,7 @@ void TopCellInfo::Clear() {
   forward_already_run_ = false;
   input_args_id_.clear();
   all_op_info_.clear();
+  grad_operation_ = {false, false};
 
   if (resource_ != nullptr) {
     resource_->Clean();
@@ -2583,9 +2584,10 @@ FuncGraphPtr GradExecutor::GetBpropGraph(const prim::GradOperationPtr &grad, con
   auto k_pynative_cell_ptr = top_cell()->k_pynative_cell_ptr();
   MS_EXCEPTION_IF_NULL(k_pynative_cell_ptr);
   MS_EXCEPTION_IF_NULL(grad);
-  FuncGraphPtr bprop_graph = ad::GradPynativeCellEnd(k_pynative_cell_ptr, weights, grad->get_all_, grad->get_by_list_,
-                                                     grad->sens_param_, build_formal_param);
+  FuncGraphPtr bprop_graph =
+    ad::GradPynativeCellEnd(k_pynative_cell_ptr, weights, grad->sens_param_, build_formal_param);
   MS_EXCEPTION_IF_NULL(bprop_graph);
+  top_cell_->set_grad_operation(grad->get_all_, grad->get_by_list_);
 
   MS_LOG(DEBUG) << "Top graph input params size " << arg_size;
   std::ostringstream ss;
@@ -2768,6 +2770,36 @@ void GradExecutor::SwitchTopcell() {
   set_top_cell(outer_top_cell);
 }
 
+py::object GradExecutor::GetGradOperationOut(const py::object &out) {
+  if (!py::isinstance<py::tuple>(out)) {
+    MS_LOG(EXCEPTION) << "Grad out put should be tuple";
+  }
+  auto true_grad_out = out.cast<py::tuple>();
+  if (true_grad_out.size() != ARG_SIZE) {
+    MS_LOG(EXCEPTION) << "Grad out size " << true_grad_out.size() << " is not equal to " << ARG_SIZE;
+  }
+  auto [grad_inputs, grad_weights] = top_cell()->grad_operation();
+  py::object true_out;
+  if (grad_inputs && grad_weights) {
+    true_out = out;
+  } else if (grad_inputs) {
+    true_out = true_grad_out[0];
+  } else if (grad_weights) {
+    true_out = true_grad_out[1];
+  } else {
+    // Get First input grad
+    if (!py::isinstance<py::tuple>(true_grad_out[0])) {
+      MS_LOG(EXCEPTION) << "Grad of inputs should be tuple";
+    }
+    auto inputs_grad = true_grad_out[0].cast<py::tuple>();
+    if (inputs_grad.empty()) {
+      MS_LOG(EXCEPTION) << "Grad of inputs is empty";
+    }
+    true_out = inputs_grad[0];
+  }
+  return true_out;
+}
+
 void GradExecutor::MakeNestedCnode(const py::object &cell, const std::string &cell_id, const py::tuple &forward_args,
                                    const pipeline::ResourcePtr &resource, const py::object &out) {
   if (cell_stack_.empty()) {
@@ -2783,7 +2815,7 @@ void GradExecutor::MakeNestedCnode(const py::object &cell, const std::string &ce
   }
   MS_EXCEPTION_IF_NULL(first_grad_fg);
   DumpGraphIR("first_grad_fg.ir", first_grad_fg);
-
+  auto true_out = GetGradOperationOut(out);
   auto first_df_builder = GetDfbuilder(cell_id);
   MS_EXCEPTION_IF_NULL(first_df_builder);
   auto first_graph_info = top_cell()->graph_info_map().at(first_df_builder);
@@ -2853,8 +2885,8 @@ void GradExecutor::MakeNestedCnode(const py::object &cell, const std::string &ce
 
   MS_LOG(DEBUG) << "Get pre graph ptr " << curr_g().get();
   auto cnode = curr_g()->NewCNode(inputs);
-  auto out_id = GetId(out);
-  SetTupleArgsToGraphInfoMap(curr_g(), out, cnode);
+  auto out_id = GetId(true_out);
+  SetTupleArgsToGraphInfoMap(curr_g(), true_out, cnode);
   SetNodeMapInGraphInfoMap(curr_g(), out_id, cnode);
   MS_LOG(DEBUG) << "Nested make cnode is " << cnode->DebugString();
 
@@ -2867,10 +2899,10 @@ void GradExecutor::MakeNestedCnode(const py::object &cell, const std::string &ce
   input_args.insert(input_args.end(), weights_args.begin(), weights_args.end());
   // Get output values
   py::object new_out;
-  if (py::hasattr(cell, parse::CUSTOM_BPROP_NAME) && !py::isinstance<py::tuple>(out)) {
-    new_out = py::make_tuple(out);
+  if (py::hasattr(cell, parse::CUSTOM_BPROP_NAME) && !py::isinstance<py::tuple>(true_out)) {
+    new_out = py::make_tuple(true_out);
   } else {
-    new_out = out;
+    new_out = true_out;
   }
   const auto &out_value = PyObjToValue(new_out);
   if (!top_cell()->k_pynative_cell_ptr()->KPynativeWithFProp(cnode, input_args, out_value, second_grad_fg)) {
