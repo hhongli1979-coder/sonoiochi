@@ -227,7 +227,8 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
     }
   }
   const auto &parameters = fg->parameters();
-  MS_LOG(INFO) << "Set parameters abs, fg:" << fg->debug_info()->debug_id() << "params size:" << parameters.size();
+  MS_LOG(INFO) << "Set parameters abs, fg:" << fg->debug_info()->debug_id() << ",ptr:" << fg.get()
+               << "params size:" << parameters.size();
   for (size_t i = 0; i < nargs; i++) {
     MS_LOG(INFO) << "Params[" << i << "]:" << parameters[i]->DebugString();
     const auto &arg = args_abs_list[i];

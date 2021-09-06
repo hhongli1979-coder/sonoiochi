@@ -179,7 +179,10 @@ class FuncGraph : public api::FuncGraph, public FuncGraphBase, public EffectInfo
   virtual ParameterPtr InsertFrontParameter();
   void InsertFrontParameter(const ParameterPtr &p);
   void PrependParameter(const ParameterPtr &p) { parameters_.insert(parameters_.begin(), p); }
-  void set_parameters(const std::vector<AnfNodePtr> &params) { parameters_ = params; }
+  void set_parameters(const std::vector<AnfNodePtr> &params) {
+    MS_LOG(INFO) << "Set new parameters,last_parameter:" << params.back().get() << "fg:" << this;
+    parameters_ = params;
+  }
   // Add a weight parameter with specific name.
   ParameterPtr AddWeightParameter(const std::string &name);
 

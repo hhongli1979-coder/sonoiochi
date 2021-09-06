@@ -144,7 +144,7 @@ class FuncGraphParentsTotalComputer final : public DepComputer {
   void RealRecompute(FuncGraphPtr fg) override;
 
  private:
-  FuncGraphSetPtr SeekParents(const FuncGraphPtr &fg, size_t seen_num);
+  FuncGraphSetPtr SeekParents(const FuncGraphPtr &fg, const std::unordered_set<FuncGraphPtr> &path);
 };
 
 using FuncGraphToFuncGraphMap = OrderedMap<FuncGraphPtr, FuncGraphPtr>;
