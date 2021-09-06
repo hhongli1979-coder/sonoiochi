@@ -100,9 +100,10 @@ bool AsyncMemcpy(void *dst, uint64_t dst_size, const void *src, uint64_t src_siz
   }
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetCurrentKernelRuntime();
   MS_EXCEPTION_IF_NULL(runtime_instance);
-  auto compute_stream = runtime_instance->compute_stream();
-  rtError_t status = rtMemcpyAsync(dst, dst_size, src, src_size, RT_MEMCPY_DEVICE_TO_DEVICE, compute_stream);
-  if (status != RT_ERROR_NONE) {
+  // auto compute_stream = runtime_instance->compute_stream();
+  auto ret = runtime_instance->MemcpyAsync(dst, src, src_size, static_cast<int32_t>(RT_MEMCPY_DEVICE_TO_DEVICE));
+  // rtError_t status = rtMemcpyAsync(dst, dst_size, src, src_size, RT_MEMCPY_DEVICE_TO_DEVICE, compute_stream);
+  if (!ret) {
     MS_LOG(ERROR) << "rtMemcpyAsync failed!";
     return false;
   }
@@ -413,13 +414,11 @@ bool AscendDeviceAddress::SyncDeviceToDevice(const ShapeVector &shape, size_t si
   bool sync_ok = false;
   if (format_ == format) {
     if (type_id_ == type) {
-      SyncMemory(ptr_, src_ptr, size, RT_MEMCPY_DEVICE_TO_DEVICE);
-      /*
+      // SyncMemory(ptr_, src_ptr, size, RT_MEMCPY_DEVICE_TO_DEVICE);
       if (!AsyncMemcpy(ptr_, size_, src_ptr, size)) {
         MS_LOG(ERROR) << "AsyncMemcpy failed!";
         return false;
       }
-      */
       sync_ok = true;
     } else {
       MS_LOG(EXCEPTION) << "type is different.";
