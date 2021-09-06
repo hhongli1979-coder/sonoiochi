@@ -22,13 +22,14 @@ from mindspore.ops import composite as C
 from mindspore.ops import functional as F
 import mindspore.ops as P
 from mindspore.parallel.nn import TransformerEncoder, TransformerDecoder, Transformer, TransformerOpParallelConfig, \
-    VocabEmbedding, CrossEntropyLoss, OpParallelConfig, EmbeddingOpParallelConfig
+    VocabEmbedding, CrossEntropyLoss, OpParallelConfig, EmbeddingOpParallelConfig, FixedSparseAttention
 from mindspore.nn import Dense as Linear
 from mindspore.nn.wrap.loss_scale import DynamicLossScaleUpdateCell
 from mindspore.nn.optim import AdamWeightDecay
 from mindspore.nn.wrap.cell_wrapper import PipelineCell, _VirtualDatasetCell, TrainOneStepCell
 from mindspore.nn.wrap.loss_scale import _TrainPipelineWithLossScaleCell
 from mindspore.train import Model
+from mindspore.parallel import set_algo_parameters
 from tests.dataset_mock import MindData
 from tests.ut.python.ops.test_math_ops import VirtualLoss
 
@@ -212,6 +213,35 @@ def test_pipeline_single_transformer():
     model.train(1, dataset, dataset_sink_mode=False)
 
 
+def test_transformer_wrong_head():
+    set_auto_parallel_context(device_num=32,
+                              full_batch=True,
+                              pipeline_stages=pipeline_config.pipeline_stage, global_rank=0,
+                              parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+    error_test_config = TransformerOpParallelConfig(data_parallel=1, model_parallel=8, vocab_emb_dp=False)
+    with pytest.raises(ValueError):
+        net = Transformer(batch_size=4,
+                          src_seq_length=20,
+                          tgt_seq_length=10,
+                          encoder_layers=2,
+                          decoder_layers=2,
+                          hidden_size=64,
+                          num_heads=7,
+                          ffn_hidden_size=64,
+                          parallel_config=error_test_config)
+
+    with pytest.raises(ValueError):
+        net = Transformer(batch_size=4,
+                          src_seq_length=20,
+                          tgt_seq_length=10,
+                          encoder_layers=2,
+                          decoder_layers=2,
+                          hidden_size=63,
+                          num_heads=7,
+                          ffn_hidden_size=64,
+                          parallel_config=error_test_config)
+        del net
+
 def test_encoder():
     class NetWithLoss(nn.Cell):
         def __init__(self, network):
@@ -326,8 +356,80 @@ def test_vocabembedding_dp_false():
     model.train(1, dataset, dataset_sink_mode=False)
 
 
+def test_sparse_attention_parallel_mp():
+    set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.AUTO_PARALLEL)
+    set_algo_parameters(fully_use_devices=False)
+    sparse_attention_config = OpParallelConfig(model_parallel=8)
+    net = FixedSparseAttention(batch_size=16,
+                               seq_length=1024,
+                               size_per_head=64,
+                               num_heads=8,
+                               block_size=64,
+                               parallel_config=sparse_attention_config)
+    q = Tensor(np.ones((2, 1024, 512)), mstype.float16)
+    k = Tensor(np.ones((2, 1024, 512)), mstype.float16)
+    v = Tensor(np.ones((2, 1024, 512)), mstype.float16)
+    mask = Tensor(np.ones((2, 1024, 1024)), mstype.float32)
+    dataset = Dataset(q, k, v, mask)
+    model = Model(net)
+    model.train(1, dataset, dataset_sink_mode=False)
+
+def test_sparse_attention_parallel_mix():
+    set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.AUTO_PARALLEL)
+    set_algo_parameters(fully_use_devices=False)
+    sparse_attention_config = OpParallelConfig(data_parallel=2, model_parallel=4)
+    net = FixedSparseAttention(batch_size=16,
+                               seq_length=1024,
+                               size_per_head=64,
+                               num_heads=8,
+                               block_size=64,
+                               parallel_config=sparse_attention_config)
+    q = Tensor(np.ones((2, 1024, 512)), mstype.float16)
+    k = Tensor(np.ones((2, 1024, 512)), mstype.float16)
+    v = Tensor(np.ones((2, 1024, 512)), mstype.float16)
+    mask = Tensor(np.ones((2, 1024, 1024)), mstype.float32)
+    dataset = Dataset(q, k, v, mask)
+    model = Model(net)
+    model.train(1, dataset, dataset_sink_mode=False)
+
+def test_sparse_attention_parallel_mix1():
+    set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.AUTO_PARALLEL)
+    set_algo_parameters(fully_use_devices=False)
+    sparse_attention_config = OpParallelConfig(data_parallel=4, model_parallel=2)
+    net = FixedSparseAttention(batch_size=16,
+                               seq_length=1024,
+                               size_per_head=64,
+                               num_heads=8,
+                               block_size=64,
+                               parallel_config=sparse_attention_config)
+    q = Tensor(np.ones((2, 1024, 512)), mstype.float16)
+    k = Tensor(np.ones((2, 1024, 512)), mstype.float16)
+    v = Tensor(np.ones((2, 1024, 512)), mstype.float16)
+    mask = Tensor(np.ones((2, 1024, 1024)), mstype.float32)
+    dataset = Dataset(q, k, v, mask)
+    model = Model(net)
+    model.train(1, dataset, dataset_sink_mode=False)
+
+def test_sparse_attention_parallel_dp():
+    set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.AUTO_PARALLEL)
+    set_algo_parameters(fully_use_devices=False)
+    sparse_attention_config = OpParallelConfig(data_parallel=8, model_parallel=1)
+    net = FixedSparseAttention(batch_size=16,
+                               seq_length=1024,
+                               size_per_head=64,
+                               num_heads=8,
+                               block_size=64,
+                               parallel_config=sparse_attention_config)
+    q = Tensor(np.ones((2, 1024, 512)), mstype.float16)
+    k = Tensor(np.ones((2, 1024, 512)), mstype.float16)
+    v = Tensor(np.ones((2, 1024, 512)), mstype.float16)
+    mask = Tensor(np.ones((2, 1024, 1024)), mstype.float32)
+    dataset = Dataset(q, k, v, mask)
+    model = Model(net)
+    model.train(1, dataset, dataset_sink_mode=False)
+
 def test_parallel_cross_entroy_loss_semi_auto_parallel():
-    set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+    set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.AUTO_PARALLEL)
 
     class NetWithLoss(nn.Cell):
         def __init__(self, network, config_setting):

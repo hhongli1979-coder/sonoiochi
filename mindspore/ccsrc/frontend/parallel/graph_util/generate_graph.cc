@@ -59,7 +59,7 @@ ValuePtr CreatOpInstance(const OperatorAttrs &attrs, const OperatorName &op_name
   }
   std::vector<py::object> arg_list;
   (void)std::transform(attrs.begin(), attrs.end(), std::back_inserter(arg_list),
-                       [](const Attr &attr) { return ValuePtrToPyData(attr.second); });
+                       [](const Attr &attr) { return ValueToPyData(attr.second); });
   py::object obj =
     parse::python_adapter::CallPyFn(GET_OP_FUNCTION_PATH, GET_OP_FUNCTION, op_name, op_path, instance_name, arg_list);
   ValuePtr op_instance = nullptr;
@@ -165,7 +165,7 @@ AnfNodePtr GenerateGraph::PushBack(const std::vector<AnfNodePtr> &inputs) {
   if (inputs.size() < 2) {
     MS_LOG(EXCEPTION) << "inputs.size() must be more than 1";
   }
-  (void)manager_->Replace(inputs.at(1), cnode);  // using Replace function to insert cnode after inputs[0]
+  (void)manager_->Replace(inputs.at(1), cnode);  // using Replace function to insert cnode after inputs[1]
   auto new_anf_node_ptr = cnode->cast<AnfNodePtr>();
   MS_EXCEPTION_IF_NULL(new_anf_node_ptr);
   return new_anf_node_ptr;

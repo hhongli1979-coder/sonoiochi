@@ -172,7 +172,7 @@ class FuncGraph : public api::FuncGraph, public FuncGraphBase, public EffectInfo
 
   const std::vector<AnfNodePtr> &parameters() const final { return parameters_; }
   // Append
-  virtual ParameterPtr add_parameter();
+  ParameterPtr add_parameter() override;
   void add_parameter(const ParameterPtr &p) final;
   void append_parameter(const ParameterPtr &p) { parameters_.push_back(p); }
   // Prepend
@@ -185,7 +185,7 @@ class FuncGraph : public api::FuncGraph, public FuncGraphBase, public EffectInfo
 
   // Create a cnode with given inputs, bound to this graph.
   CNodePtr NewCNode(const std::vector<AnfNodePtr> &inputs = std::vector<AnfNodePtr>()) override;
-  CNodePtr NewCNode(const PrimitivePtr &primitive, const std::vector<AnfNodePtr> &prim_inputs);
+  CNodePtr NewCNode(const PrimitivePtr &primitive, const std::vector<AnfNodePtr> &prim_inputs) final;
 
   // Create a cnode with given inputs, bound to this graph and push back to order list.
   CNodePtr NewCNodeInOrder(const std::vector<AnfNodePtr> &inputs = std::vector<AnfNodePtr>());
@@ -251,7 +251,7 @@ class FuncGraph : public api::FuncGraph, public FuncGraphBase, public EffectInfo
   }
 
   CNodePtr get_return() const final { return return_; }
-  void set_return(const CNodePtr &cnode) { return_ = cnode; }
+  void set_return(const CNodePtr &cnode) final { return_ = cnode; }
 
   FuncGraphManagerPtr manager() const { return manager_.lock(); }
   void set_manager(const FuncGraphManagerPtr &m) { manager_ = std::weak_ptr<FuncGraphManager>(m); }
@@ -267,7 +267,7 @@ class FuncGraph : public api::FuncGraph, public FuncGraphBase, public EffectInfo
     this->debug_info_ = info;
   }
   // Get all nodes belonging to this func graph.
-  const AnfNodeSet &nodes() const;
+  const AnfNodeSet &nodes() const final;
   void CopyNodes(const FuncGraphPtr &source);
   void ClearNodes();
   void AddNode(const AnfNodePtr &node);
@@ -405,6 +405,10 @@ class FuncGraph : public api::FuncGraph, public FuncGraphBase, public EffectInfo
   std::string bprop_hash() const { return bprop_hash_; }
   void set_bprop_hash(const std::string &bprop_hash) { bprop_hash_ = bprop_hash; }
 
+  const std::unordered_set<AnfNodePtr> &used_forward_nodes() const { return used_forward_nodes_; }
+  void set_used_forward_nodes(const std::vector<AnfNodePtr> &used_forward_nodes);
+  void ClearUsedForwardNodes() { used_forward_nodes_.clear(); }
+
  private:
   // Only used for func_graph manager to control resource free.
   int attached_mng_cnt() const { return attached_mng_cnt_; }
@@ -489,6 +493,10 @@ class FuncGraph : public api::FuncGraph, public FuncGraphBase, public EffectInfo
   bool dropped_ = false;
   // If the graph is a bprop graph, it should has a hash of the bprop directory.
   std::string bprop_hash_;
+
+  // If the graph is decorated by @ms_function and runs grad process in pynative mode,
+  // forward nodes used in grad graph will be added to output for holding output values.
+  std::unordered_set<AnfNodePtr> used_forward_nodes_;
 };
 
 inline CNodePtr NewCNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &fg) {

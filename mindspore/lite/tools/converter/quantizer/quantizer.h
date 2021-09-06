@@ -30,26 +30,11 @@
 
 namespace mindspore::lite::quant {
 using STATUS = int;
-enum QuantType {
-  QuantType_QUANT_NONE = 0,
-  QuantType_AwareTraining = 1,
-  QuantType_WeightQuant = 2,
-  QuantType_PostTraining = 3,
-  QuantType_MIN = QuantType_QUANT_NONE,
-  QuantType_MAX = QuantType_PostTraining
-};
-
 class Quantizer {
  public:
   explicit Quantizer(FuncGraphPtr graph) : funcGraph(std::move(graph)) {}
 
   virtual ~Quantizer() = default;
-
-  virtual STATUS RemoveFakeQuant();
-
-  virtual STATUS GenerateQuantParam();
-
-  virtual STATUS DetermineNodeQuantType();
 
   virtual STATUS DoQuantize(FuncGraphPtr func_graph) = 0;
 
@@ -57,24 +42,6 @@ class Quantizer {
 
  protected:
   FuncGraphPtr funcGraph = nullptr;
-};
-
-class FbQuantizer {
- public:
-  explicit FbQuantizer(schema::MetaGraphT *graph) : graph(graph) {}
-
-  virtual ~FbQuantizer() = default;
-
-  virtual STATUS RemoveFakeQuant();
-
-  virtual STATUS GenerateQuantParam();
-
-  virtual STATUS DetermineNodeQuantType();
-
-  virtual STATUS DoQuantize() = 0;
-
- protected:
-  schema::MetaGraphT *graph = nullptr;
 };
 }  // namespace mindspore::lite::quant
 #endif

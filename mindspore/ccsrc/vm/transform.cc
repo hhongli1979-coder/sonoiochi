@@ -32,7 +32,7 @@
 #include "utils/ms_context.h"
 #include "debug/trace.h"
 #include "debug/anf_ir_dump.h"
-#if (ENABLE_CPU && !_WIN32)
+#if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/ps_context.h"
 #endif
 
@@ -580,6 +580,11 @@ BackendPtr CreateBackend() {
       if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
         backend->set_is_multi_graph_sink(false);
         context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, false);
+      } else {
+        auto single_op = std::getenv(kAttrGraphOpRun);
+        if (single_op && std::string(single_op) == "1") {
+          context_ptr->set_param<bool>(MS_CTX_ENABLE_TASK_SINK, false);
+        }
       }
     }
     return backend;
@@ -604,7 +609,7 @@ void SetMindRTEnable() {
   return;
 #endif
 
-#if (ENABLE_CPU && !_WIN32)
+#if ((defined ENABLE_CPU) && (!defined _WIN32))
   if (ps::PSContext::instance()->is_ps_mode()) {
     return;
   }

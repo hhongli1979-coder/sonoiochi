@@ -27,7 +27,9 @@
 #include "minddata/dataset/audio/ir/kernels/bandreject_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/bass_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/complex_norm_ir.h"
+#include "minddata/dataset/audio/ir/kernels/contrast_ir.h"
 #include "minddata/dataset/audio/ir/kernels/frequency_masking_ir.h"
+#include "minddata/dataset/audio/ir/kernels/lowpass_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/time_masking_ir.h"
 #include "minddata/dataset/audio/ir/kernels/time_stretch_ir.h"
 
@@ -129,12 +131,23 @@ PYBIND_REGISTER(
       }));
   }));
 
+PYBIND_REGISTER(ContrastOperation, 1, ([](const py::module *m) {
+                  (void)
+                    py::class_<audio::ContrastOperation, TensorOperation, std::shared_ptr<audio::ContrastOperation>>(
+                      *m, "ContrastOperation")
+                      .def(py::init([](float enhancement_amount) {
+                        auto contrast = std::make_shared<audio::ContrastOperation>(enhancement_amount);
+                        THROW_IF_ERROR(contrast->ValidateParams());
+                        return contrast;
+                      }));
+                }));
+
 PYBIND_REGISTER(
   FrequencyMaskingOperation, 1, ([](const py::module *m) {
     (void)
       py::class_<audio::FrequencyMaskingOperation, TensorOperation, std::shared_ptr<audio::FrequencyMaskingOperation>>(
         *m, "FrequencyMaskingOperation")
-        .def(py::init([](bool iid_masks, int32_t frequency_mask_param, int32_t mask_start, double mask_value) {
+        .def(py::init([](bool iid_masks, int32_t frequency_mask_param, int32_t mask_start, float mask_value) {
           auto frequency_masking =
             std::make_shared<audio::FrequencyMaskingOperation>(iid_masks, frequency_mask_param, mask_start, mask_value);
           THROW_IF_ERROR(frequency_masking->ValidateParams());
@@ -143,10 +156,21 @@ PYBIND_REGISTER(
   }));
 
 PYBIND_REGISTER(
+  LowpassBiquadOperation, 1, ([](const py::module *m) {
+    (void)py::class_<audio::LowpassBiquadOperation, TensorOperation, std::shared_ptr<audio::LowpassBiquadOperation>>(
+      *m, "LowpassBiquadOperation")
+      .def(py::init([](int sample_rate, float cutoff_freq, float Q) {
+        auto lowpass_biquad = std::make_shared<audio::LowpassBiquadOperation>(sample_rate, cutoff_freq, Q);
+        THROW_IF_ERROR(lowpass_biquad->ValidateParams());
+        return lowpass_biquad;
+      }));
+  }));
+
+PYBIND_REGISTER(
   TimeMaskingOperation, 1, ([](const py::module *m) {
     (void)py::class_<audio::TimeMaskingOperation, TensorOperation, std::shared_ptr<audio::TimeMaskingOperation>>(
       *m, "TimeMaskingOperation")
-      .def(py::init([](bool iid_masks, int64_t time_mask_param, int64_t mask_start, double mask_value) {
+      .def(py::init([](bool iid_masks, int32_t time_mask_param, int32_t mask_start, float mask_value) {
         auto time_masking =
           std::make_shared<audio::TimeMaskingOperation>(iid_masks, time_mask_param, mask_start, mask_value);
         THROW_IF_ERROR(time_masking->ValidateParams());

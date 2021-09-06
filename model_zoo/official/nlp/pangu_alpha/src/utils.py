@@ -83,9 +83,12 @@ def _get_square_sum(grad, value):
 apply_global_norm = C.MultitypeFuncGraph("apply_global_norm")
 
 
-@apply_global_norm.register("Tensor", "Tensor", "Tensor")
-def _apply_global_norm(clip_norm, global_norm, grad):
-    grad = grad * clip_norm / global_norm
+@apply_global_norm.register("Bool", "Tensor", "Tensor", "Tensor")
+def _apply_global_norm(enable_grad_fp16, clip_norm, global_norm, grad):
+    if enable_grad_fp16:
+        grad = P.Cast()(grad * clip_norm / global_norm, mstype.float16)
+    else:
+        grad = grad * clip_norm / global_norm
     return grad
 
 
@@ -136,12 +139,12 @@ class GlobalNorm(nn.Cell):
         super(GlobalNorm, self).__init__()
         self.norm = nn.Norm()
         self.hyper_map = C.HyperMap()
-        self.is_pipeline = (config.stage_num > 1)
+        self.is_pipeline = context.get_auto_parallel_context("pipeline_stages") > 1
         if self.is_pipeline:
             if context.get_auto_parallel_context("enable_parallel_optimizer"):
-                group_size = get_group_size() // config.stage_num
+                group_size = get_group_size() // config.parallel_config.pipeline_stage
             else:
-                group_size = config.mp
+                group_size = config.parallel_config.model_parallel
             group_list, group_name = _get_model_parallel_group(group_size)
             create_group(group_name, group_list)
             self.allreduce = P.AllReduce(group=group_name)
@@ -157,9 +160,10 @@ class GlobalNorm(nn.Cell):
             elif "embedding_table" not in x.name:
                 self.allreduce_group_size = self.allreduce_group_size + (group_size * 1.0,)
             else:
-                if not config.word_emb_dp and "position_embedding.embedding_table" not in x.name \
+                if not config.parallel_config.vocab_emb_dp and "position_embedding.embedding_table" not in x.name \
                         and "top_query_embedding_table" not in x.name:
-                    self.allreduce_group_size = self.allreduce_group_size + (config.dp * 1.0,)
+                    self.allreduce_group_size = self.allreduce_group_size +\
+                                                (config.parallel_config.data_parallel * 1.0,)
                 else:
                     self.allreduce_group_size = self.allreduce_group_size + (group_size * 1.0,)
 
@@ -188,13 +192,17 @@ class ClipByGlobalNorm(nn.Cell):
         self.global_norm = GlobalNorm(params, config)
         self.clip_norm = Tensor([clip_norm], mstype.float32)
         self.hyper_map = C.HyperMap()
+        if config.param_init_type == mstype.float16 and config.enable_offload:
+            self.enable_grad_fp16 = True
+        else:
+            self.enable_grad_fp16 = False
 
     def construct(self, grads):
         """Clip grads by global norm construct"""
         global_norm_value = self.global_norm(grads)
         cond = P.GreaterEqual()(global_norm_value, self.clip_norm)
         global_norm = F.select(cond, global_norm_value, self.clip_norm)
-        grads = self.hyper_map(F.partial(apply_global_norm, self.clip_norm, global_norm), grads)
+        grads = self.hyper_map(F.partial(apply_global_norm, self.enable_grad_fp16, self.clip_norm, global_norm), grads)
         return grads, global_norm_value
 
 

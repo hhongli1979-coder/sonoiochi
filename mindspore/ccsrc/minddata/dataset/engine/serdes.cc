@@ -13,6 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <fstream>
+#include <stack>
 #include "minddata/dataset/engine/serdes.h"
 
 #include "debug/common.h"
@@ -99,15 +101,20 @@ Status Serdes::ConstructPipeline(nlohmann::json json_obj, std::shared_ptr<Datase
     RETURN_IF_NOT_OK(ConstructPipeline(json_obj["children"][0], &child_ds));
     RETURN_IF_NOT_OK(CreateNode(child_ds, json_obj, ds));
   } else {
-    // if json object has more than 1 children, the operation must be zip.
-    CHECK_FAIL_RETURN_UNEXPECTED((json_obj["op_type"] == "Zip"), "Failed to find right op_type - zip");
     std::vector<std::shared_ptr<DatasetNode>> datasets;
     for (auto child_json_obj : json_obj["children"]) {
       RETURN_IF_NOT_OK(ConstructPipeline(child_json_obj, &child_ds));
       datasets.push_back(child_ds);
     }
-    CHECK_FAIL_RETURN_UNEXPECTED(datasets.size() > 1, "Should zip more than 1 dataset");
-    *ds = std::make_shared<ZipNode>(datasets);
+    if (json_obj["op_type"] == "Zip") {
+      CHECK_FAIL_RETURN_UNEXPECTED(datasets.size() > 1, "Should zip more than 1 dataset");
+      RETURN_IF_NOT_OK(ZipNode::from_json(datasets, ds));
+    } else if (json_obj["op_type"] == "Concat") {
+      CHECK_FAIL_RETURN_UNEXPECTED(datasets.size() > 1, "Should concat more than 1 dataset");
+      RETURN_IF_NOT_OK(ConcatNode::from_json(json_obj, datasets, ds));
+    } else {
+      return Status(StatusCode::kMDUnexpectedError, "Operation is not supported");
+    }
   }
   return Status::OK();
 }
@@ -127,7 +134,9 @@ Status Serdes::CreateNode(std::shared_ptr<DatasetNode> child_ds, nlohmann::json 
 }
 
 Status Serdes::CreateDatasetNode(nlohmann::json json_obj, std::string op_type, std::shared_ptr<DatasetNode> *ds) {
-  if (op_type == kCelebANode) {
+  if (op_type == kAlbumNode) {
+    RETURN_IF_NOT_OK(AlbumNode::from_json(json_obj, ds));
+  } else if (op_type == kCelebANode) {
     RETURN_IF_NOT_OK(CelebANode::from_json(json_obj, ds));
   } else if (op_type == kCifar10Node) {
     RETURN_IF_NOT_OK(Cifar10Node::from_json(json_obj, ds));
@@ -139,6 +148,8 @@ Status Serdes::CreateDatasetNode(nlohmann::json json_obj, std::string op_type, s
     RETURN_IF_NOT_OK(CocoNode::from_json(json_obj, ds));
   } else if (op_type == kCSVNode) {
     RETURN_IF_NOT_OK(CSVNode::from_json(json_obj, ds));
+  } else if (op_type == kFlickrNode) {
+    RETURN_IF_NOT_OK(FlickrNode::from_json(json_obj, ds));
   } else if (op_type == kImageFolderNode) {
     RETURN_IF_NOT_OK(ImageFolderNode::from_json(json_obj, ds));
   } else if (op_type == kManifestNode) {
@@ -229,6 +240,7 @@ Status Serdes::ConstructTensorOps(nlohmann::json json_obj, std::vector<std::shar
 std::map<std::string, Status (*)(nlohmann::json json_obj, std::shared_ptr<TensorOperation> *operation)>
 Serdes::InitializeFuncPtr() {
   std::map<std::string, Status (*)(nlohmann::json json_obj, std::shared_ptr<TensorOperation> * operation)> ops_ptr;
+  ops_ptr[vision::kAdjustGammaOperation] = &(vision::AdjustGammaOperation::from_json);
   ops_ptr[vision::kAffineOperation] = &(vision::AffineOperation::from_json);
   ops_ptr[vision::kAutoContrastOperation] = &(vision::AutoContrastOperation::from_json);
   ops_ptr[vision::kBoundingBoxAugmentOperation] = &(vision::BoundingBoxAugmentOperation::from_json);
@@ -237,6 +249,13 @@ Serdes::InitializeFuncPtr() {
   ops_ptr[vision::kCutMixBatchOperation] = &(vision::CutMixBatchOperation::from_json);
   ops_ptr[vision::kCutOutOperation] = &(vision::CutOutOperation::from_json);
   ops_ptr[vision::kDecodeOperation] = &(vision::DecodeOperation::from_json);
+#ifdef ENABLE_ACL
+  ops_ptr[vision::kDvppCropJpegOperation] = &(vision::DvppCropJpegOperation::from_json);
+  ops_ptr[vision::kDvppDecodeResizeOperation] = &(vision::DvppDecodeResizeOperation::from_json);
+  ops_ptr[vision::kDvppDecodeResizeCropOperation] = &(vision::DvppDecodeResizeCropOperation::from_json);
+  ops_ptr[vision::kDvppNormalizeOperation] = &(vision::DvppNormalizeOperation::from_json);
+  ops_ptr[vision::kDvppResizeJpegOperation] = &(vision::DvppResizeJpegOperation::from_json);
+#endif
   ops_ptr[vision::kEqualizeOperation] = &(vision::EqualizeOperation::from_json);
   ops_ptr[vision::kGaussianBlurOperation] = &(vision::GaussianBlurOperation::from_json);
   ops_ptr[vision::kHorizontalFlipOperation] = &(vision::HorizontalFlipOperation::from_json);
@@ -288,6 +307,55 @@ Serdes::InitializeFuncPtr() {
   ops_ptr[transforms::kTypeCastOperation] = &(transforms::TypeCastOperation::from_json);
   ops_ptr[text::kToNumberOperation] = &(text::ToNumberOperation::from_json);
   return ops_ptr;
+}
+
+Status Serdes::ParseMindIRPreprocess(const std::string &dataset_json, const std::string &process_column,
+                                     std::vector<std::shared_ptr<mindspore::dataset::Execute>> *data_graph) {
+  CHECK_FAIL_RETURN_UNEXPECTED(!dataset_json.empty(), "Invalid data, no json data in dataset_json.");
+
+  nlohmann::json dataset_js;
+  try {
+    dataset_js = nlohmann::json::parse(dataset_json);
+  } catch (const std::exception &err) {
+    MS_LOG(ERROR) << "Invalid json content, failed to parse JSON data.";
+    RETURN_STATUS_UNEXPECTED("Invalid json content, failed to parse JSON data.");
+  }
+
+  // Note1: We have to consider if pipeline has multibranch, how to deal with this situation?
+  // op1 - map - |
+  // op2 - map   - concat - map - ...
+  std::stack<nlohmann::json> reverse_traversal;
+  nlohmann::json dataset_nodes = dataset_js;
+  while (dataset_nodes != nullptr) {
+    reverse_traversal.push(dataset_nodes);
+    if (dataset_nodes["children"].size() > 1) {
+      MS_LOG(WARNING) << "Need to support dataset_node with more than one child.";
+    }
+    dataset_nodes = dataset_nodes["children"][0];
+  }
+
+  // Note2: We have to consider if the "image" column does not named with "image", how to select its map ops?
+  // In MindRecord, TFRecord, GeneratorDataset or RenameDataset, it seems that the column names are not fixed.
+  while (!reverse_traversal.empty()) {
+    nlohmann::json node = reverse_traversal.top();
+    reverse_traversal.pop();
+    if (node["op_type"] == "Map") {
+      std::vector<std::shared_ptr<TensorOperation>> tensor_ops;
+      RETURN_IF_NOT_OK(ConstructTensorOps(node["operations"], &tensor_ops));
+      if (node["input_columns"][0] == process_column) {
+        std::vector<std::string> op_names;
+        std::transform(tensor_ops.begin(), tensor_ops.end(), std::back_inserter(op_names),
+                       [](const auto &op) { return op->Name(); });
+        MS_LOG(INFO) << "Find valid preprocess operations: " << op_names;
+        data_graph->push_back(std::make_shared<Execute>(tensor_ops));
+      }
+    }
+  }
+
+  if (!data_graph->size()) {
+    MS_LOG(WARNING) << "Can not find any valid preprocess operation.";
+  }
+  return Status::OK();
 }
 
 }  // namespace dataset

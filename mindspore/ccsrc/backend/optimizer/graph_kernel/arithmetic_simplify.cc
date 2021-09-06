@@ -65,8 +65,10 @@ using ConstMap = std::unordered_map<std::string, graphkernel::NodePtr>;
  lhs_root_ is Pow ;lhs_root_ is Exp */
 class PatternTree {
  public:
-  explicit PatternTree(const std::string &pattern_str) : pattern_str_(pattern_str) { BuildTree(pattern_str); }
-  ~PatternTree() = default;
+  // pattern_str->ex."Pow(Exp(A),B)=Exp(Mul(A,B))"
+  explicit PatternTree(const std::string &pattern_str) { BuildTree(pattern_str); }
+  virtual ~PatternTree() = default;
+
   PatternNodePtr lhs_root() { return lhs_root_; }
   PatternNodePtr rhs_root() { return rhs_root_; }
   std::string GetRootOp() const { return lhs_root_ == nullptr ? "" : lhs_root_->op(); }
@@ -101,7 +103,6 @@ class PatternTree {
  private:
   PatternNodePtr lhs_root_ = nullptr;  // left side's root
   PatternNodePtr rhs_root_ = nullptr;  // right side's root
-  std::string pattern_str_;            // ex."Pow(Exp(A),B)=Exp(Mul(A,B))"
 };
 
 std::string CutStr(const string &s, size_t start_pos = 0, size_t len = std::string::npos) {
@@ -157,12 +158,10 @@ PatternNodePtr PatternTree::BuildTree(const std::string &pattern_str) {
       }
       cur_node->AddInput(BuildTree(op_inputs));
       return cur_node;
-
     } else {
       return std::make_shared<PatternNode>(pattern_str);
     }
   }
-
   return nullptr;
 }
 
@@ -275,7 +274,6 @@ bool DfsMatchGraph(const graphkernel::NodePtr &tmp_node, const PatternNodePtr &t
           return false;
         }
       }
-
     } else {
       for (size_t i = 0; i < tmp_pattern_inputs.size(); i++) {
         if (!DfsMatchGraph(tmp_node_inputs[i], tmp_pattern_inputs[i], para_to_ref, const_to_ref, res)) {
@@ -386,26 +384,21 @@ class ExtraReduce1PatternTree : public PatternTree {
       for (auto &i : GetValue<std::vector<int64_t>>(first_reduce->attrs().find("axis")->second)) {
         axis_set.insert(i);
       }
-
     } else {
       auto first_axis = GetValue<std::vector<int64_t>>(first_reduce->attrs().find("axis")->second);
       auto second_axis = GetValue<std::vector<int64_t>>(origin_root->attrs().find("axis")->second);
       std::set<int64_t> st(first_axis.begin(), first_axis.end());
       std::unordered_map<int64_t, int64_t> mp;
-      int shift = 0;
+      size_t shift = 0;
       for (size_t n = 0; n < first_reduce->inputs()[0]->shape.size(); n++) {
         if (st.find(n) != st.end()) {
           shift++;
         } else {
-          mp[n - shift] = n;
+          mp[SizeToLong(n - shift)] = n;
         }
       }
-      for (auto &i : first_axis) {
-        axis_set.insert(i);
-      }
-      for (auto &i : second_axis) {
-        axis_set.insert(mp[i]);
-      }
+      std::for_each(first_axis.begin(), first_axis.end(), [&axis_set](auto &i) { axis_set.insert(i); });
+      std::for_each(second_axis.begin(), second_axis.end(), [&axis_set, &mp](auto &i) { axis_set.insert(mp[i]); });
     }
     std::copy(axis_set.begin(), axis_set.end(), std::back_inserter(axis));
     attrs_map[this->rhs_root()] = {{"keep_dims", MakeValue(keep_dims)}, {"axis", MakeValue(axis)}};
@@ -541,7 +534,6 @@ std::unordered_map<std::string, std::vector<PatternTreePtr>> GetExpressions() {
   std::unordered_set<std::string> enable_ids{flags.enable_simplify_exprs_only.begin(),
                                              flags.enable_simplify_exprs_only.end()};
   std::unordered_set<std::string> disable_ids{flags.disable_simplify_exprs.begin(), flags.disable_simplify_exprs.end()};
-
   for (auto &e : expressions) {
     if (!enable_ids.empty()) {
       if (enable_ids.count(std::to_string(e.id)) == 0) continue;
@@ -594,7 +586,7 @@ bool ArithmeticSimplify::DoArithmeticTrans(const graphkernel::LiteGraphPtr &lite
       }
     }
     if (!can_simplify) {
-      iter++;
+      ++iter;
     }
   }
   return changed;
@@ -614,7 +606,7 @@ bool ArithmeticSimplify::DoConstantFold(const graphkernel::LiteGraphPtr &litegra
       iter = ops_list.begin();
       changed = true;
     } else {
-      iter++;
+      ++iter;
     }
   }
   return changed;
@@ -624,13 +616,13 @@ void ReorganizeEmptyGraph(const graphkernel::LiteGraphPtr &litegraph) {
   auto &outputs = litegraph->GetOutputs();
   for (size_t i = 0; i < outputs.size(); i++) {
     if (outputs[i]->NodeType() == graphkernel::NType::Value) {
-      graphkernel::PrimOpPtr op_ptr = std::make_shared<graphkernel::BroadcastToOp>("BroadcastTo", "");
+      graphkernel::LiteGraph::GraphBuilder gb;
       std::vector<int64_t> new_shape = {1};
-      op_ptr->Infer({outputs[i]}, {{"shape", MakeValue(new_shape)}});
+      auto op_ptr = gb.Emit("BroadcastTo", {outputs[i]}, {{"shape", MakeValue(new_shape)}});
       litegraph->output()->SetInput(i, op_ptr);
     } else if (outputs[i]->NodeType() == graphkernel::NType::Parameter) {
-      graphkernel::PrimOpPtr op_ptr = std::make_shared<graphkernel::ReshapeOp>("Reshape", "");
-      op_ptr->Infer({outputs[i]}, {{"shape", MakeValue(outputs[i]->shape)}});
+      graphkernel::LiteGraph::GraphBuilder gb;
+      auto op_ptr = gb.Emit("Reshape", {outputs[i]}, {{"shape", MakeValue(outputs[i]->shape)}});
       litegraph->output()->SetInput(i, op_ptr);
     }
   }
@@ -643,33 +635,29 @@ bool ArithmeticSimplify::Run(const FuncGraphPtr &func_graph) {
   expressions_map_ = GetExpressions();
   for (auto node : func_graph->GetOrderedCnodes()) {
     if (AnfAlgo::IsGraphKernel(node)) {
-      try {
-        auto sub_graph = AnfAlgo::GetCNodeFuncGraphPtr(node);
-        graphkernel::LiteGraphPtr lg = AnfGraph2LiteGraph(sub_graph);
-        bool find_pattern = true;
-        bool change_anf_graph = false;
-        while (find_pattern) {
-          find_pattern = false;
-          find_pattern = DoArithmeticTrans(lg) || find_pattern;
-          find_pattern = DoConstantFold(lg) || find_pattern;
-          change_anf_graph = change_anf_graph || find_pattern;
-        }
-        if (!change_anf_graph) continue;
-        ReorganizeEmptyGraph(lg);
-        AnfNodePtrList outputs;
-        auto new_funcgraph = LiteGraph2AnfGraph(lg, &outputs);
-        new_funcgraph->set_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL, sub_graph->get_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL));
-        auto cnode = node->cast<CNodePtr>();
-        AnfNodePtrList inputs(cnode->inputs().begin() + 1, cnode->inputs().end());
-        EliminateRedundantParameters(new_funcgraph, &inputs);
-        auto new_node = CreateNewFuseCNode(func_graph, new_funcgraph, inputs, outputs);
-        SetNewKernelInfo(new_node, new_funcgraph, inputs, outputs);
-        mng->Replace(node, new_node);
-        mng->AddFuncGraph(new_funcgraph);
-        do_simplify = true;
-      } catch (const graphkernel::GKException &e) {
-        MS_LOG(WARNING) << e.what() << ", so we undo airthmetic simplify for this graph";
+      auto sub_graph = AnfAlgo::GetCNodeFuncGraphPtr(node);
+      graphkernel::LiteGraphPtr lg = AnfGraph2LiteGraph(sub_graph);
+      bool find_pattern = true;
+      bool change_anf_graph = false;
+      while (find_pattern) {
+        find_pattern = false;
+        find_pattern = DoArithmeticTrans(lg) || find_pattern;
+        find_pattern = DoConstantFold(lg) || find_pattern;
+        change_anf_graph = change_anf_graph || find_pattern;
       }
+      if (!change_anf_graph) continue;
+      ReorganizeEmptyGraph(lg);
+      AnfNodePtrList outputs;
+      auto new_funcgraph = LiteGraph2AnfGraph(lg, &outputs);
+      new_funcgraph->set_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL, sub_graph->get_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL));
+      auto cnode = node->cast<CNodePtr>();
+      AnfNodePtrList inputs(cnode->inputs().begin() + 1, cnode->inputs().end());
+      EliminateRedundantParameters(new_funcgraph, &inputs);
+      auto new_node = CreateNewFuseCNode(func_graph, new_funcgraph, inputs, outputs);
+      SetNewKernelInfo(new_node, new_funcgraph, inputs, outputs);
+      mng->Replace(node, new_node);
+      mng->AddFuncGraph(new_funcgraph);
+      do_simplify = true;
     }
   }
   return do_simplify;

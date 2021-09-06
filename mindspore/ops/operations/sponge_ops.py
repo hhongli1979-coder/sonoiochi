@@ -13,7 +13,10 @@
 # limitations under the License.
 # ============================================================================
 
-"""Operators for sponge."""
+"""
+Note:
+  SPONGE operators. This is an experimental interface that is subject to change and/or deletion.
+"""
 
 import math
 
@@ -2756,9 +2759,7 @@ class MDIterationLeapFrogLiujian(PrimitiveWithInfer):
         atom_numbers(int32): the number of atoms n.
         dt(float32): time step for finite difference.
         half_dt(float32): half of time step for finite difference.
-        exp_gamma(float32): parameter in Liu's dynamic, equals
-        exp(-gamma_ln * dt), where gamma_ln is the firction factor in Langvin
-        dynamics.
+        exp_gamma(float32): parameter in Liu's dynamic.
 
     Inputs:
         - **inverse_mass** (Tensor) - The inverse value of
@@ -2983,12 +2984,15 @@ class FFT3D(PrimitiveWithInfer):
     """
     Forward FFT with Three-Dimensional Input.
 
+    .. warning::
+        This is an experimental prototype that is subject to change and/or deletion.
+
     Inputs:
         - **input_tensor** (Tensor, float32) - [fftx, ffty, fftz]
 
     Outputs:
-        - **output_real** (float32)
-        - **output_imag** (float32)
+        - **output_tensor** (complex64) - the real part of the output tensor after
+          undergoing fast Fourier transform.
 
     Supported Platforms:
         ``GPU``
@@ -2998,30 +3002,31 @@ class FFT3D(PrimitiveWithInfer):
     def __init__(self):
         self.init_prim_io_names(
             inputs=['input_tensor'],
-            outputs=['output_real', 'output_imag'])
+            outputs=['output_tensor'])
 
     def infer_shape(self, input_shape):
         self.add_prim_attr('fftx', input_shape[0])
         self.add_prim_attr('ffty', input_shape[1])
         self.add_prim_attr('fftz', input_shape[2])
-        return [input_shape[0], input_shape[1], int(input_shape[2]/2)+1],\
-               [input_shape[0], input_shape[1], int(input_shape[2]/2)+1]
+        return [input_shape[0], input_shape[1], int(input_shape[2]/2)+1]
 
     def infer_dtype(self, input_dtype):
-        validator.check_tensor_dtype_valid('input_tensor', input_dtype, mstype.number_type, self.name)
-        return input_dtype, input_dtype
-
+        validator.check_tensor_dtype_valid('input_tensor', input_dtype, [mstype.float32], self.name)
+        return mstype.complex64
 
 class IFFT3D(PrimitiveWithInfer):
     """
     Inverse FFT with Three-Dimensional Input.
 
+    .. warning::
+        This is an experimental prototype that is subject to change and/or deletion.
+
     Inputs:
-        - **input_real** (Tensor, float32) - [fftx, ffty, fftz]
-        - **input_imag** (Tensor, float32) - [fftx, ffty, fftz]
+        - **input_tensor** (Tensor, complex64) - [fftx, ffty, fftz]
 
     Outputs:
-        - **output_tensor** (float32)
+        - **output_tensor** (float32) - returns the tensor after undergoing
+          inverse Fourier transform.
 
     Supported Platforms:
         ``GPU``
@@ -3030,21 +3035,18 @@ class IFFT3D(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         self.init_prim_io_names(
-            inputs=['input_real', 'input_imag'],
+            inputs=['input_tensor'],
             outputs=['output_tensor'])
 
-    def infer_shape(self, input_shape1, input_shape2):
-        for i in range(len(input_shape1)):
-            validator.check_int(input_shape1[i], input_shape2[i], Rel.EQ, "input_shape", self.name)
-        self.add_prim_attr('fftx', input_shape1[0])
-        self.add_prim_attr('ffty', input_shape1[1])
-        self.add_prim_attr('fftz', input_shape1[2])
-        return [input_shape1[0], input_shape1[1], (input_shape1[2]-1)*2]
+    def infer_shape(self, input_shape):
+        self.add_prim_attr('fftx', input_shape[0])
+        self.add_prim_attr('ffty', input_shape[1])
+        self.add_prim_attr('fftz', input_shape[2])
+        return [input_shape[0], input_shape[1], (input_shape[2]-1)*2]
 
-    def infer_dtype(self, input_real_dtype, input_imag_dtype):
-        validator.check_tensor_dtype_valid('input_real', input_real_dtype, mstype.number_type, self.name)
-        validator.check_tensor_dtype_valid('input_imag', input_imag_dtype, mstype.number_type, self.name)
-        return input_real_dtype
+    def infer_dtype(self, input_dtype):
+        validator.check_tensor_dtype_valid('input_tensor', input_dtype, [mstype.complex64], self.name)
+        return mstype.float32
 
 class NeighborListUpdate(PrimitiveWithInfer):
     """
@@ -3058,7 +3060,7 @@ class NeighborListUpdate(PrimitiveWithInfer):
         grid_numbers(int32): the total number of grids divided.
         not_first_time(int32): whether to construct the neighbor
           list first time or not.
-        Nxy(int32): the total number of grids divided in xy plane.
+        nxy(int32): the total number of grids divided in xy plane.
         excluded_atom_numbers(int32): the total atom numbers in the excluded list.
         cutoff(float32): the cutoff distance for short-range force calculation.
         skin(float32): the overflow value of cutoff to maintain a neighbor list.
@@ -3104,7 +3106,7 @@ class NeighborListUpdate(PrimitiveWithInfer):
     """
 
     @prim_attr_register
-    def __init__(self, grid_numbers, atom_numbers, not_first_time, Nxy, excluded_atom_numbers,
+    def __init__(self, grid_numbers, atom_numbers, not_first_time, nxy, excluded_atom_numbers,
                  cutoff_square, half_skin_square, cutoff_with_skin, half_cutoff_with_skin, cutoff_with_skin_square,
                  refresh_interval=20, cutoff=10.0, skin=2.0, max_atom_in_grid_numbers=64, max_neighbor_numbers=800):
         self.grid_numbers = grid_numbers
@@ -3114,7 +3116,7 @@ class NeighborListUpdate(PrimitiveWithInfer):
         self.cutoff = cutoff
         self.skin = skin
         self.max_atom_in_grid_numbers = max_atom_in_grid_numbers
-        self.Nxy = Nxy
+        self.nxy = nxy
         self.excluded_atom_numbers = excluded_atom_numbers
         self.cutoff_square = cutoff_square
         self.half_skin_square = half_skin_square
@@ -3135,7 +3137,7 @@ class NeighborListUpdate(PrimitiveWithInfer):
         self.add_prim_attr('cutoff', self.cutoff)
         self.add_prim_attr('skin', self.skin)
         self.add_prim_attr('max_atom_in_grid_numbers', self.max_atom_in_grid_numbers)
-        self.add_prim_attr('Nxy', self.Nxy)
+        self.add_prim_attr('nxy', self.nxy)
         self.add_prim_attr('excluded_atom_numbers', self.excluded_atom_numbers)
         self.add_prim_attr('cutoff_square', self.cutoff_square)
         self.add_prim_attr('half_skin_square', self.half_skin_square)

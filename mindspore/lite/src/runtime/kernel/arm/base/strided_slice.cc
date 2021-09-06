@@ -28,6 +28,11 @@ using mindspore::schema::PrimitiveType_StridedSlice;
 
 namespace mindspore::kernel {
 int StridedSliceCPUKernel::Init() {
+  CHECK_LESS_RETURN(in_tensors_.size(), 2);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  CHECK_NULL_RETURN(in_tensors_[0]);
+  CHECK_NULL_RETURN(in_tensors_[1]);
+  CHECK_NULL_RETURN(out_tensors_[0]);
   if (!InferShapeDone()) {
     return RET_OK;
   }
@@ -47,6 +52,10 @@ void StridedSliceCPUKernel::InitFastRunParam() {
     inner_ *= in_shape[i];
   }
   // decide multi-thread launch strategy
+  if (op_parameter_->thread_num_ == 0) {
+    MS_LOG(ERROR) << "thread num is zero.";
+    return;
+  }
   if (outer_ == 1) {
     parallel_on_split_axis_ = true;
     cal_num_per_thread_ = UP_DIV(out_shape[split_axis_], op_parameter_->thread_num_);
@@ -131,6 +140,7 @@ int StridedSliceCPUKernel::FastRunImpl(int task_id) {
 }
 
 int StrideRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
+  CHECK_NULL_RETURN(cdata);
   auto stride = reinterpret_cast<StridedSliceCPUKernel *>(cdata);
   auto ret = stride->FastRunImpl(task_id);
   if (ret != RET_OK) {
@@ -162,7 +172,9 @@ int StridedSliceCPUKernel::FastRun() {
       return RET_ERROR;
   }
   input_ptr_ = reinterpret_cast<uint8_t *>(in_tensors_.front()->data_c());
+  CHECK_NULL_RETURN(input_ptr_);
   output_ptr_ = reinterpret_cast<uint8_t *>(out_tensors_.front()->data_c());
+  CHECK_NULL_RETURN(output_ptr_);
   if (input_ptr_ == nullptr || output_ptr_ == nullptr) {
     return RET_NULL_PTR;
   }
@@ -176,7 +188,6 @@ int StridedSliceCPUKernel::FastRun() {
 
 int StridedSliceCPUKernel::NormalRun() {
   auto input = in_tensors_.at(0);
-  MS_ASSERT(input);
   switch (input->data_type()) {
     case kNumberTypeInt8:
       param_->data_type = kDataTypeInt8;
@@ -195,7 +206,8 @@ int StridedSliceCPUKernel::NormalRun() {
       return RET_ERROR;
   }
   auto output = out_tensors_.at(0);
-  MS_ASSERT(output);
+  CHECK_NULL_RETURN(input->data_c());
+  CHECK_NULL_RETURN(output->data_c());
   auto ret = DoStridedSlice(input->data_c(), output->data_c(), param_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "StridedSlice error error_code[" << ret << "]";

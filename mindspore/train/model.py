@@ -26,7 +26,8 @@ from .._checkparam import check_input_data, check_output_data, Validator
 from .callback import _InternalCallbackParam, RunContext, _CallbackManager, Callback
 from .. import context
 from ..parallel._utils import _get_parallel_mode, _get_device_num, _get_global_rank, \
-    _get_parameter_broadcast, _device_number_check, _parameter_broadcast_check, _parallel_predict_check
+    _get_parameter_broadcast, _device_number_check, _parameter_broadcast_check, _parallel_predict_check, \
+    _check_task_sink_envs
 from ..parallel._ps_context import _is_role_pserver, _is_role_sched
 from ..nn.metrics import Loss
 from .. import nn
@@ -36,7 +37,7 @@ from ..context import ParallelMode
 from ..parallel._cost_model_context import _set_multi_subgraphs
 from .dataset_helper import DatasetHelper, connect_network_with_dataset
 from . import amp
-from ..common.api import _pynative_exec
+from ..common.api import _pynative_executor
 
 
 def _transfer_tensor_to_tuple(inputs):
@@ -52,7 +53,7 @@ def _transfer_tensor_to_tuple(inputs):
 class _StepSync(Callback):
     @staticmethod
     def step_end(run_context):
-        _pynative_exec.sync()
+        _pynative_executor.sync()
 
 
 class Model:
@@ -257,7 +258,15 @@ class Model:
             self._eval_indexes = eval_indexes
         else:
             if self._loss_fn is None:
-                raise ValueError("loss_fn can not be None.")
+                raise ValueError(f"If `metrics` is set, `eval_network` must not be None. Do not set `metrics` if you"
+                                 f" don't want an evaluation.\n"
+                                 f"If evaluation is required, you need to specify `eval_network`, which will be used in"
+                                 f" the framework to evaluate the model.\n"
+                                 f"For the simple scenarios with one data, one label and one logits, `eval_network` is"
+                                 f" optional, and then you can set `eval_network` or `loss_fn`. For the latter case,"
+                                 f" framework will automatically build an evaluation network with `network` and"
+                                 f" `loss_fn`.")
+
             self._eval_network = nn.WithEvalCell(self._network, self._loss_fn, self._amp_level in ["O2", "O3", "auto"])
             self._eval_indexes = [0, 1, 2]
 
@@ -417,6 +426,14 @@ class Model:
             sink_size (int): Control the amount of data in each sink. Default: -1.
         """
         epoch = Validator.check_positive_int(epoch)
+        if context.get_context("device_target") == "Ascend" and \
+           context.get_context("mode") == context.GRAPH_MODE and not \
+           _check_task_sink_envs() and \
+           dataset_sink_mode:
+            dataset_sink_mode = False
+            logger.warning("The Ascend cannot support dataset sink when performed with nontask sink mode."
+                           "So the training process will be performed with dataset not sink.")
+
         if self._parameter_broadcast:
             self._train_network.set_broadcast_flag()
 
@@ -606,6 +623,8 @@ class Model:
         Note:
             If dataset_sink_mode is True, data will be sent to device. If device is Ascend, features
             of data will be transferred one by one. The limitation of data transmission per time is 256M.
+            When dataset_sink_mode is True, step_end method of the Callback class will be executed when
+            the epoch_end method is called.
             If sink_size > 0, each epoch the dataset can be traversed unlimited times until you get sink_size
             elements of the dataset. Next epoch continues to traverse from the end position of the previous traversal.
             The interface builds the computational graphs and then executes the computational graphs.
@@ -722,16 +741,16 @@ class Model:
         cb_params.eval_network = self._eval_network
         cb_params.dataset_sink_mode = True
         list_callback.begin(run_context)
+        list_callback.epoch_begin(run_context)
         for inputs in dataset_helper:
             cb_params.cur_step_num += 1
             list_callback.step_begin(run_context)
-
             outputs = self._eval_network(*inputs)
-
             cb_params.net_outputs = outputs
             list_callback.step_end(run_context)
             self._update_metrics(outputs)
 
+        list_callback.epoch_end(run_context)
         metrics = self._get_metrics()
         cb_params.metrics = metrics
         list_callback.end(run_context)
@@ -756,6 +775,7 @@ class Model:
         dataset_helper, _ = self._exec_preprocess(is_train=False,
                                                   dataset=valid_dataset,
                                                   dataset_sink_mode=False)
+        list_callback.epoch_begin(run_context)
         for next_element in dataset_helper:
             cb_params.cur_step_num += 1
             list_callback.step_begin(run_context)
@@ -765,8 +785,8 @@ class Model:
             list_callback.step_end(run_context)
             self._update_metrics(outputs)
 
+        list_callback.epoch_end(run_context)
         valid_dataset.reset()
-
         metrics = self._get_metrics()
         cb_params.metrics = metrics
         list_callback.end(run_context)
@@ -781,6 +801,8 @@ class Model:
         Note:
             If dataset_sink_mode is True, data will be sent to device. If device is Ascend, features
             of data will be transferred one by one. The limitation of data transmission per time is 256M.
+            When dataset_sink_mode is True, step_end method of the Callback class will be executed when
+            the epoch_end method is called.
 
         Args:
             valid_dataset (Dataset): Dataset to evaluate the model.
@@ -826,6 +848,13 @@ class Model:
             dataset_sink_mode = False
             logger.warning("CPU cannot support dataset sink mode currently."
                            "So the evaluating process will be performed with dataset non-sink mode.")
+        if context.get_context("device_target") == "Ascend" and \
+           context.get_context("mode") == context.GRAPH_MODE and not \
+           _check_task_sink_envs() and \
+           dataset_sink_mode:
+            dataset_sink_mode = False
+            logger.warning("The Ascend cannot support dataset sink when performed with nontask sink mode."
+                           "So the training process will be performed with dataset not sink.")
 
         with _CallbackManager(callbacks) as list_callback:
             if dataset_sink_mode:
@@ -989,7 +1018,7 @@ class Model:
             >>> context.set_auto_parallel_context(full_batch=True, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
             >>> input_data = Tensor(np.random.randint(0, 255, [1, 1, 32, 32]), ms.float32)
             >>> model = Model(Net())
-            >>> model.infer_predict_layout(input_data)
+            >>> predict_map = model.infer_predict_layout(input_data)
         """
         if context.get_context("mode") != context.GRAPH_MODE:
             raise RuntimeError('Pre-compile process only supports GRAPH MODE currently.')

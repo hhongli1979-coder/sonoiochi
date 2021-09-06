@@ -13,8 +13,9 @@
 # limitations under the License.
 # ============================================================================
 """
-Transformer Networks
-This is an experimental interface that is subject to change and/or deletion.
+NOTE:
+    Transformer Networks
+    This is an experimental interface that is subject to change and/or deletion.
 """
 from .transformer import *
 from .layers import *
@@ -25,3 +26,4 @@ __all__ = []
 __all__.extend(transformer.__all__)
 __all__.extend(loss.__all__)
 __all__.extend(op_parallel_config.__all__)
+__all__.extend(layers.__all__)

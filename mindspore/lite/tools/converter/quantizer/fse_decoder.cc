@@ -52,8 +52,18 @@ int FSEDecoder::FSECreateStatesForDecoding(const uint16_t *symbol_frequency, int
     uint16_t sym = symbol_table[i];
     uint16_t x = frequency[sym];
     frequency[sym] += 1;
-
+#ifdef _MSC_VER
+    int num = 0;
+    uint32_t tmp = x;
+    tmp |= 1;
+    while (!(tmp & 0x80000000)) {
+      num += 1;
+      tmp <<= 1;
+    }
+    bit_count[i] = table_log - (num ^ 31);
+#else
     bit_count[i] = table_log - (__builtin_clz(x) ^ 31);
+#endif
     new_state[i] = (x << bit_count[i]) - table_size;
   }
   return RET_OK;
@@ -98,6 +108,7 @@ int FSEDecoder::FSEDecode(BitStream *bs, float *buff, int buff_count, uint16_t *
 }
 
 int FSEDecoder::DeCompress(const schema::Tensor &src_tensor, Tensor *dst_tensor) {
+  MS_ASSERT(dst_tensor != nullptr);
   if (dst_tensor->MutableData() == nullptr) {
     MS_LOG(ERROR) << "tensor data is nullptr.";
     return RET_ERROR;

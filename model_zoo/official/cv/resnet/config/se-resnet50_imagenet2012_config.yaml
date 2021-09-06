@@ -59,15 +59,21 @@ dense_init: "TruncatedNormal"
 all_reduce_fusion_config:
     - 1
     - 100
+train_image_size: 224
+eval_image_size: 256
 
 # Export options
 device_id: 0
 width: 256
 height: 256
 file_name: "se-resnet50"
-file_format: "AIR"
+file_format: "MINDIR"
 ckpt_file: ""
 network_dataset: "se-resnet50_imagenet2012"
+
+# postprocess resnet inference
+result_path: ''
+label_path: ''
 
 ---
 # Help description for each configuration

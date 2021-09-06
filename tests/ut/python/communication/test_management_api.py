@@ -120,7 +120,7 @@ def test_raise_error_funcs():
     assert has_raise_error(create_group1, [0]) is False
     assert has_raise_error(create_group2, [0, 0, 1]) is True
     assert has_raise_error(create_group3, [0, 1]) is True
-    assert has_raise_error(create_group4, [0, 1]) is False
+    assert has_raise_error(create_group4, [0, 1]) is True
     assert has_raise_error(get_world_rank_from_group_rank0, None) is True
     assert has_raise_error(get_world_rank_from_group_rank1, None) is True
     assert has_raise_error(get_world_rank_from_group_rank2, None) is True
@@ -132,13 +132,8 @@ def test_raise_error_funcs():
     assert has_raise_error(destroy_group2, '0-1') is False
 
 
-def test_get_rank_none():
-    assert D.get_rank(group=None) == 0
-
-
 def test_group_funs():
     D.GlobalComm.BACKEND = D.Backend.HCCL
-    assert D.get_group_size(group=None) == 1
     assert D.get_group_size('2-abcd') == 2
     assert D.get_world_rank_from_group_rank('0-1', 0) == 0
     assert D.get_group_rank_from_world_rank(0, '0-1') == 0

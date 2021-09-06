@@ -182,9 +182,11 @@ class MS_API LiteSession {
   /// \param[in] model_type indication whether to save full model or only the inference part
   /// \param[in] quant_type indication whether to quantize exported model
   /// \param[in] format of exported file (currently only FT_FLATBUFFERS is supported)
+  /// \param[in] out_put_tensor_name of exported tensorname
   /// \return STATUS as an error code of the set operation, STATUS is defined in errorcode.h
   virtual int Export(const std::string &file_name, lite::ModelType model_type = lite::MT_TRAIN,
-                     lite::QuantizationType quant_type = lite::QT_DEFAULT, lite::FormatType = lite::FT_FLATBUFFERS) {
+                     lite::QuantizationType quant_type = lite::QT_DEFAULT, lite::FormatType = lite::FT_FLATBUFFERS,
+                     std::vector<std::string> out_put_tensor_name = {}) {
     return mindspore::lite::RET_ERROR;
   }
 
@@ -200,6 +202,34 @@ class MS_API LiteSession {
   /// \param[in] features new featuremap
   /// \return STATUS as an error code of the set operation, STATUS is defined in errorcode.h
   virtual int UpdateFeatureMaps(const std::vector<tensor::MSTensor *> &features) { return mindspore::lite::RET_ERROR; }
+
+  /// \brief Get model gradient
+  ///
+  /// \return a vector of gradient tensors (MindSpore Lite MSTensor).
+  virtual std::vector<tensor::MSTensor *> GetGradients() const {
+    std::vector<tensor::MSTensor *> gradients;
+    return gradients;
+  }
+
+  /// \brief update model gradient
+  ///
+  /// \param[in] new gradients
+  /// \return STATUS as an error code of the set operation, STATUS is defined in errorcode.h
+  virtual int ApplyGradients(const std::vector<tensor::MSTensor *> &gradients) { return mindspore::lite::RET_ERROR; }
+
+  /// \brief Get model optimizer params
+  ///
+  /// \return a vector of optimizer parameters (MindSpore Lite MSTensor).
+  virtual std::vector<tensor::MSTensor *> GetOptimizerParams() const {
+    std::vector<tensor::MSTensor *> params;
+    return params;
+  }
+
+  /// \brief set model optimizer params
+  ///
+  /// \param[in] new optimizer params
+  /// \return STATUS as an error code of the set operation, STATUS is defined in errorcode.h
+  virtual int SetOptimizerParams(const std::vector<tensor::MSTensor *> &params) { return mindspore::lite::RET_ERROR; }
 };
 }  // namespace session
 }  // namespace mindspore

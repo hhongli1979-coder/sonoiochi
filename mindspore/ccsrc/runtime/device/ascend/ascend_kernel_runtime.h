@@ -44,7 +44,10 @@ class AscendKernelRuntime : public KernelRuntime {
   bool LoadData(session::KernelGraph *graph) override;
   bool GenTask(const session::KernelGraph *graph);
   void GenKernelEvents(const session::KernelGraph *graph) override;
-  void SetKernelModStream(const std::vector<CNodePtr> &kernels);
+  void SetKernelModStream(const std::vector<CNodePtr> &kernels, std::vector<size_t> *last_stream_nodes);
+  void ProcessBoundaryEvent(const std::vector<CNodePtr> &kernels,
+                            std::vector<std::vector<std::function<void()>>> *kernel_run_events,
+                            const std::vector<size_t> &last_stream_nodes);
   bool LaunchKernel(const AnfNodePtr &kernel) override;
   bool GenDynamicKernel(const session::KernelGraph *graph) override;
   bool RunDynamicKernelAsync(const session::KernelGraph *graph) override;
@@ -92,12 +95,13 @@ class AscendKernelRuntime : public KernelRuntime {
                            const NotNull<std::function<void *()>> &model_handle);
   void LaunchDataDump(GraphId graph_id);
   static CNodePtr GetErrorNodeName(uint32_t streamid, uint32_t taskid);
+  static std::string GetDumpPath();
   static void DumpTaskExceptionInfo(const session::KernelGraph *graph);
   static void TaskFailCallback(rtExceptionInfo *task_fail_info);
   void ReportProfilingData();
-  static bool DeleteDumpDir(std::string path);
+  static bool DeleteDumpDir(const std::string &path);
   static int DeleteDumpFile(std::string path);
-  static std::string GetRealPath(std::string path);
+  static std::string GetRealPath(const std::string &path);
 
   rtContext_t rt_context_{nullptr};
   bool initialized_{false};

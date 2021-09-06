@@ -46,7 +46,7 @@ int TensorListFromTensorInferShape(const TensorC *const *inputs, size_t inputs_s
     return NNACL_NULL_PTR;
   }
   int *ele_shape_ptr = (int *)(input1->data_);
-
+  NNACL_CHECK_NULL_RETURN_ERR(ele_shape_ptr);
   vvector tensor_shape;
   tensor_shape.size_ = (size_t)(dim0);
   tensor_shape.shape_ = (int **)malloc(tensor_shape.size_ * sizeof(int *));

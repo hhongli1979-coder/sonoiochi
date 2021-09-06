@@ -58,6 +58,28 @@ struct KernelWithIndexCmp {
   }
 };
 
+class OpRuntimeInfo {
+ public:
+  OpRuntimeInfo(std::vector<std::string> output_format, std::vector<TypeId> output_type,
+                std::vector<size_t> output_tensor_size)
+      : output_format_(std::move(output_format)),
+        output_type_(std::move(output_type)),
+        output_tensor_size_(std::move(output_tensor_size)) {}
+  ~OpRuntimeInfo() = default;
+
+  // Key for user data.
+  constexpr static char key[] = "OpRuntimeInfo";
+
+  std::string output_format(size_t index) const;
+  TypeId output_type(size_t index) const;
+  size_t output_tensor_size(size_t index) const;
+
+ private:
+  std::vector<std::string> output_format_;
+  std::vector<TypeId> output_type_;
+  std::vector<size_t> output_tensor_size_;
+};
+
 class AnfRuntimeAlgorithm {
  public:
   static AnfNodePtr MakeMonadValueNode(const KernelGraphPtr &kg);
@@ -67,7 +89,7 @@ class AnfRuntimeAlgorithm {
   static size_t GetTupleGetItemOutIndex(const CNodePtr &tuple_get_item);
   // get input_anf_node's real kernel by recurse
   static KernelWithIndex VisitKernel(const AnfNodePtr &input_anf_node, size_t output_index);
-  static KernelWithIndex VisitKernelWithReturnType(const AnfNodePtr &input_anf_node, int output_index,
+  static KernelWithIndex VisitKernelWithReturnType(const AnfNodePtr &input_anf_node, size_t output_index,
                                                    bool visit_nop_node = false,
                                                    const std::vector<PrimitivePtr> &return_types = {
                                                      prim::kPrimMakeTuple});
@@ -199,6 +221,7 @@ class AnfRuntimeAlgorithm {
                                          const std::vector<std::vector<size_t>> &shapes, AnfNode *node);
   // get and set output shape ptr
   static abstract::BaseShapePtr GetOutputDetailShape(const AnfNodePtr &node, size_t output_idx);
+  static abstract::BaseShapePtr GetPrevNodeOutputDetailShape(const AnfNodePtr &node, size_t input_idx);
   static void SetOutputTypeAndDetailShape(const std::vector<TypeId> &types,
                                           const std::vector<abstract::BaseShapePtr> &shapes, AnfNode *node);
   static void CopyAbstract(const AnfNodePtr &from_node, AnfNode *to_node);

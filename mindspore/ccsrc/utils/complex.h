@@ -20,6 +20,7 @@
 #include <limits>
 #ifdef ENABLE_GPU
 #include <thrust/complex.h>
+#include <cublas_v2.h>
 #endif
 #include "base/float16.h"
 #if defined(__CUDACC__)
@@ -62,12 +63,8 @@ struct alignas(sizeof(T) * 2) Complex {
   }
 #endif
   template <typename U = T>
-  HOST_DEVICE explicit Complex(const std::enable_if_t<std::is_same<U, float>::value, Complex<double>> &other)
-      : real_(other.real()), imag_(other.imag()) {}
-
-  template <typename U = T>
-  HOST_DEVICE explicit Complex(const std::enable_if_t<std::is_same<U, double>::value, Complex<float>> &other)
-      : real_(other.real()), imag_(other.imag()) {}
+  HOST_DEVICE inline explicit Complex(const Complex<U> &other)
+      : real_(static_cast<T>(other.real())), imag_(static_cast<T>(other.imag())) {}
 
   HOST_DEVICE inline explicit operator bool() const { return static_cast<bool>(real_) || static_cast<bool>(imag_); }
   HOST_DEVICE inline explicit operator signed char() const { return static_cast<signed char>(real_); }
@@ -80,9 +77,13 @@ struct alignas(sizeof(T) * 2) Complex {
   HOST_DEVICE inline explicit operator uint32_t() const { return static_cast<uint32_t>(real_); }
   HOST_DEVICE inline explicit operator int64_t() const { return static_cast<int64_t>(real_); }
   HOST_DEVICE inline explicit operator uint64_t() const { return static_cast<uint64_t>(real_); }
-  HOST_DEVICE inline explicit operator float16() const { return static_cast<float16>(real_); }
+#if defined(__CUDACC__)
+  HOST_DEVICE inline explicit operator half() const { return static_cast<half>(real_); }
+#else
+  inline explicit operator float16() const { return static_cast<float16>(real_); }
+#endif
 
-  HOST_DEVICE inline constexpr Complex<T> &operator=(const T &real) {
+  HOST_DEVICE inline Complex<T> &operator=(const T &real) {
     real_ = real;
     imag_ = T();
     return *this;
@@ -100,12 +101,14 @@ struct alignas(sizeof(T) * 2) Complex {
 
   HOST_DEVICE inline Complex<T> &operator*=(const T &real) {
     real_ *= real;
+    imag_ *= real;
     return *this;
   }
 
   // Note: check division by zero before use it.
   HOST_DEVICE inline Complex<T> &operator/=(const T &real) {
     real_ /= real;
+    imag_ /= real;
     return *this;
   }
 
