@@ -31,6 +31,7 @@ class CoderContext {
 
   ~CoderContext() = default;
 
+  void set_init_contents(const std::vector<std::string> &init_contents) { initialContent_ = init_contents; }
   std::vector<std::string> init_contents() const { return initialContent_; }
 
   void set_code_blocks(const std::vector<std::string> &code_block) { code_blocks_ = code_block; }

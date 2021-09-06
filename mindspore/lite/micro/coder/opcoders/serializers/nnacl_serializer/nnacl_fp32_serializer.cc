@@ -149,4 +149,11 @@ void NNaclFp32Serializer::CodeStruct(const std::string &name, const ArithmeticWr
                  arithmetic_wrapper_info.out_offset_, arithmetic_wrapper_info.out_stride_,
                  arithmetic_wrapper_info.arithmetic_func_type_);
 }
+
+void NNaclFp32Serializer::CodeStruct(const std::string &name, const SpliceWrapperParam &splice_param) {
+  CodeBaseStruct("SpliceWrapperParam", name, splice_param.src_row, splice_param.src_col, splice_param.dst_row,
+                 splice_param.dst_col, splice_param.context_size, ToString(splice_param.context),
+                 splice_param.src_to_dst_row_offset);
+}
+
 }  // namespace mindspore::lite::micro::nnacl

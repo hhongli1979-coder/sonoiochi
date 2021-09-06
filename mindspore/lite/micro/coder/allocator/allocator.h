@@ -26,6 +26,7 @@
 #include "coder/utils/type_cast.h"
 #include "src/tensor.h"
 #include "src/common/log_adapter.h"
+#include "coder/generator/component/component.h"
 
 namespace mindspore::lite::micro {
 /*
@@ -80,6 +81,8 @@ class MemoryAllocator {
     allocated_.push_back(buffer);
     return buffer;
   }
+
+  Tensor *MallocTensor(TypeId data_type, const std::vector<int> &shape);
 
   /*
    * get the actual runtime address with it's type,
@@ -139,7 +142,7 @@ class MemoryAllocator {
   void *MallocWeightTensor(TypeId type_id, size_t size, MallocType type);
   int AssignTensors(const std::vector<std::unique_ptr<OperatorCoder>> &nodes);
   void AssignGraphInputs(const std::vector<Tensor *> &inputs);
-  void AssignWorkspaces(void *addr, size_t size);
+  size_t AssignWorkspaces(void *addr, size_t size);
   void RecordOriginWeightsAddr(const std::vector<std::unique_ptr<OperatorCoder>> &nodes);
   void RecordTensorsAddr(const std::map<Tensor *, size_t> &offsets);
 
