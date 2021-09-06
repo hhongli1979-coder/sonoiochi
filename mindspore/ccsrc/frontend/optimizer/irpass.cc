@@ -191,6 +191,8 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
                      prim::kPrimUpdateState);
   updatestate_pure_node_eliminater_ = MakeSubstitution(std::make_shared<UpdatestatePureNodeEliminater>(),
                                                        "updatestate_pure_node_eliminater", prim::kPrimUpdateState);
+  depend_updatestate_eliminater_ = MakeSubstitution(std::make_shared<DependUpdatestateEliminater>(),
+                                                    "depend_updatestate_eliminater", prim::kPrimDepend);
   switch_call_monad_eliminater_ = MakeSubstitution(std::make_shared<SwitchCallMonadParameterEliminater>(),
                                                    "switch_call_monad_eliminater", IsCNodeDup);
 

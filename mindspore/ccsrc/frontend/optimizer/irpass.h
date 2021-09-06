@@ -110,6 +110,7 @@ class OptimizeIRPassLib {
   // Auto-monad related eliminaters.
   SubstitutionPtr updatestate_useless_node_eliminater_;
   SubstitutionPtr updatestate_pure_node_eliminater_;
+  SubstitutionPtr depend_updatestate_eliminater_;
   SubstitutionPtr switch_call_monad_eliminater_;
   SubstitutionPtr stopgrad_eliminater_;
   SubstitutionPtr load_eliminater_;

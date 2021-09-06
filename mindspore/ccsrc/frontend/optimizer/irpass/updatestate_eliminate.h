@@ -33,6 +33,13 @@ class UpdatestatePureNodeEliminater : public AnfVisitor {
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
 };
 
+// Eliminate redundant Depend that attaches UpdateState.
+
+class DependUpdatestateEliminater : public AnfVisitor {
+ public:
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
+};
+
 // Eliminate redundant UpdateState/Depend pair nodes caused by inline.
 class UpdatestateDependEliminater {
  public:
