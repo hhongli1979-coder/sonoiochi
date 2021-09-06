@@ -72,6 +72,7 @@ void AnalysisSchedule::Wait() {
 }
 
 void AnalysisSchedule::SetNextRunnableImpl() {
+  MS_LOG(DEBUG) << "Enter  SetNextRunnableImpl";
   if (asyncAbstractList_.empty()) {
     MS_LOG(DEBUG) << "The Health List is empty. ";
     return;
@@ -81,6 +82,7 @@ void AnalysisSchedule::SetNextRunnableImpl() {
     MS_EXCEPTION_IF_NULL(item);
     return item->HasResult();
   });
+  MS_LOG(DEBUG) << "exit find_if";
   if (it == asyncAbstractList_.end()) {
     // Add activate thread count.
     activeThreadCount_++;
@@ -88,13 +90,18 @@ void AnalysisSchedule::SetNextRunnableImpl() {
     MS_LOG(EXCEPTION) << "Enter endless loop. There isn't any branch that can been evaluated. Please check the code.";
   }
   // Push back the not ready async.
-  (void)asyncAbstractList_.insert(asyncAbstractList_.end(), asyncAbstractList_.begin(), it);
+  MS_LOG(DEBUG) << "Before change. asyncAbstractList size: " << asyncAbstractList_.size();
+  std::list<AsyncAbstractPtr> tmpList;
+  (void)tmpList.insert(tmpList.end(), asyncAbstractList_.begin(), it);
   (void)asyncAbstractList_.erase(asyncAbstractList_.begin(), it);
+  asyncAbstractList_.insert(asyncAbstractList_.end(), tmpList.begin(), tmpList.end());
+  MS_LOG(DEBUG) << "After change. asyncAbstractList size: " << asyncAbstractList_.size();
 
   MS_LOG(DEBUG) << asyncAbstractList_.front().get() << " The active thread count is " << activeThreadCount_
                 << " Called times: " << asyncAbstractList_.front()->count();
   asyncAbstractList_.front()->SetRunnable();
   asyncAbstractList_.pop_front();
+  MS_LOG(DEBUG) << "End SetNext. asyncAbstractList size: " << asyncAbstractList_.size();
 }
 // The thread id format is XXXX.YYYY.ZZZZ
 thread_local std::string localThreadID;
