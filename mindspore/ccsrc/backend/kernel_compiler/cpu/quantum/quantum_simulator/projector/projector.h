@@ -14,31 +14,43 @@
  * limitations under the License.
  */
 
-#ifndef MINDQUANTUM_ENGINE_PARAMETER_RESOLVER_H_
-#define MINDQUANTUM_ENGINE_PARAMETER_RESOLVER_H_
-#include <map>
+#ifndef MINDQUANTUM_PROJECTOR_PROJECTOR_H_
+#define MINDQUANTUM_PROJECTOR_PROJECTOR_H_
 #include <string>
-#include <set>
+#ifndef MQONLY
 #include "backend/kernel_compiler/cpu/quantum/quantum_simulator/utils.h"
+#else
+#include "../utils.h"
+#endif
 
 namespace mindspore {
+namespace kernel {
 namespace mindquantum {
-class ParameterResolver {
- public:
-  ParameterResolver();
-  ParameterResolver(const ParaType &, const ParaSetType &, const ParaSetType &);
-  const ParaType &GetData() const;
-  const ParaSetType &GetRequiresGradParameters() const;
-  void SetData(const std::string &, const CalcType &);
-  void InsertNoGrad(const std::string &);
-  void InsertRequiresGrad(const std::string &);
-  ~ParameterResolver() {}
+struct Projector {
+  std::string proj_str_;
+  Index n_qubits_;
+  Index mask1_;
+  Index mask2_;
 
- private:
-  ParaType data_;
-  ParaSetType no_grad_parameters_;
-  ParaSetType requires_grad_parameters_;
+  explicit Projector(const std::string &proj_str) : proj_str_(proj_str) {
+    n_qubits_ = static_cast<Index>(proj_str_.length());
+    mask1_ = 0;
+    mask2_ = 0;
+    for (auto i : proj_str_) {
+      if (i == '1') {
+        mask1_ = mask1_ * 2 + 1;
+      } else {
+        mask1_ = mask1_ * 2;
+      }
+      if (i == '0') {
+        mask2_ = mask2_ * 2;
+      } else {
+        mask2_ = mask2_ * 2 + 1;
+      }
+    }
+  }
 };
 }  // namespace mindquantum
+}  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDQUANTUM_ENGINE_PARAMETER_RESOLVER_H_
+#endif  // MINDQUANTUM_PROJECTOR_PROJECTOR_H_

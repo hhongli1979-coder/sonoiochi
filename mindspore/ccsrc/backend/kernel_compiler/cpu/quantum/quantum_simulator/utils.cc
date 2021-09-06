@@ -14,38 +14,40 @@
  * limitations under the License.
  */
 
+#ifndef MQONLY
 #include "backend/kernel_compiler/cpu/quantum/quantum_simulator/utils.h"
+#else
+#include "./utils.h"
+#endif
 
 namespace mindspore {
+namespace kernel {
 namespace mindquantum {
-ComplexType ComplexInnerProduct(const Simulator::StateVector &v1, const Simulator::StateVector &v2, unsigned len) {
-  CalcType real_part = 0;
-  CalcType imag_part = 0;
-  auto size = len / 2;
-#pragma omp parallel for reduction(+ : real_part, imag_part)
-  for (Index i = 0; i < size; i++) {
-    real_part += v1[2 * i] * v2[2 * i] + v1[2 * i + 1] * v2[2 * i + 1];
-    imag_part += v1[2 * i] * v2[2 * i + 1] - v1[2 * i + 1] * v2[2 * i];
-  }
+TimePoint NOW() { return std::chrono::steady_clock::now(); }
 
-  ComplexType result = {real_part, imag_part};
-  return result;
+int TimeDuration(TimePoint start, TimePoint end) {
+  auto d = end - start;
+  return std::chrono::duration_cast<std::chrono::milliseconds>(d).count();
 }
 
-ComplexType ComplexInnerProductWithControl(const Simulator::StateVector &v1, const Simulator::StateVector &v2,
-                                           Index len, std::size_t ctrlmask) {
-  CalcType real_part = 0;
-  CalcType imag_part = 0;
-  auto size = len / 2;
-#pragma omp parallel for reduction(+ : real_part, imag_part)
-  for (std::size_t i = 0; i < size; i++) {
-    if ((i & ctrlmask) == ctrlmask) {
-      real_part += v1[2 * i] * v2[2 * i] + v1[2 * i + 1] * v2[2 * i + 1];
-      imag_part += v1[2 * i] * v2[2 * i + 1] - v1[2 * i + 1] * v2[2 * i];
+Index GetControlMask(const VT<Index> &ctrls) {
+  Index ctrlmask = std::accumulate(ctrls.begin(), ctrls.end(), 0, [&](Index a, Index b) { return a | (1UL << b); });
+  return ctrlmask;
+}
+
+PauliMask GetPauliMask(const VT<PauliWord> &pws) {
+  VT<Index> out = {0, 0, 0, 0, 0, 0};
+  for (auto &pw : pws) {
+    for (Index i = 0; i < 3; i++) {
+      if (static_cast<Index>(pw.second - 'X') == i) {
+        out[i] += (1UL << pw.first);
+        out[3 + i] += 1;
+      }
     }
   }
-  ComplexType result = {real_part, imag_part};
-  return result;
+  PauliMask res = {out[0], out[1], out[2], out[3], out[4], out[5]};
+  return res;
 }
 }  // namespace mindquantum
+}  // namespace kernel
 }  // namespace mindspore
