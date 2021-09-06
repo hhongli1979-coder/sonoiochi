@@ -643,16 +643,14 @@ isFailed=0
 if [[ $backend == "all" || $backend == "train" || $backend == "x86_train" || $backend == "codegen_and_train" ]]; then
     # Run on x86
     echo "Start Run x86 ..."
-    Run_x86 &
-    Run_x86_PID=$!
-    sleep 1
+    Run_x86
+    Run_x86_status=$?
 fi
 if [[ $backend == "all" || $backend == "train" || $backend == "x86_train" || $backend == "x86-java" || $backend == "codegen_and_train" || $backend == "arm64_train" ]]; then
     # Run Code Examples 
     echo "Start Code Examples ..."
-    Run_CodeExamples &
-    Run_CodeExamples_PID=$!
-    sleep 1
+    Run_CodeExamples
+    Run_CodeExamples_status=$?
 fi
 if [[ $backend == "all" || $backend == "train" || $backend == "arm64_train" || $backend == "codegen_and_train" ]]; then
     # Run on arm64
@@ -672,8 +670,6 @@ if [[ $backend == "all" || $backend == "train" || $backend == "arm32_train" || $
 fi
 
 if [[ $backend == "all" || $backend == "train" || $backend == "x86_train" || $backend == "codegen_and_train" ]]; then
-    wait ${Run_x86_PID}
-    Run_x86_status=$?
     if [[ ${Run_x86_status} != 0 ]];then
         echo "Run_x86 train failed"
         cat ${run_x86_log_file}
@@ -681,8 +677,6 @@ if [[ $backend == "all" || $backend == "train" || $backend == "x86_train" || $ba
     fi
 fi
 if [[ $backend == "all" || $backend == "train" || $backend == "x86_train" || $backend == "x86-java" || $backend == "codegen_and_train" || $backend == "arm64_train" ]]; then
-    wait ${Run_CodeExamples_PID}
-    Run_CodeExamples_status=$?
     if [[ ${Run_CodeExamples_status} != 0 ]];then
         echo "Run CodeExamples failed"
         cat ${run_code_examples_log_file}
