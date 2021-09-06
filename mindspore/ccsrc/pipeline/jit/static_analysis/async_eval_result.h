@@ -240,10 +240,9 @@ class AsyncAbstract : public std::enable_shared_from_this<AsyncAbstract> {
           MS_LOG(DEBUG) << this << " Return  result: " << (result_ ? result_.get() : 0);
           return result_;
         }
-        // Push to list
-        AnalysisSchedule::GetInstance().Add2Schedule(shared_from_this());
       }
-
+      // Push to list
+      AnalysisSchedule::GetInstance().Add2Schedule(shared_from_this());
       // Notify the next asyncAbastract to run.
       AnalysisSchedule::GetInstance().SetNextRunnable();
       MS_LOG(DEBUG) << this << " SetNextRunnable "
