@@ -238,7 +238,7 @@ class AsyncAbstract : public std::enable_shared_from_this<AsyncAbstract> {
 
         MS_LOG(DEBUG) << this << " continue runnable: " << runnable_ << " result: " << (result_ ? result_.get() : 0);
         StaticAnalysisException::Instance().CheckException();
-        if (result_ != nullptr) {
+        if (HasResult()) {
           MS_LOG(DEBUG) << this << " Return  result: " << (result_ ? result_.get() : 0);
           return result_;
         }
@@ -263,10 +263,7 @@ class AsyncAbstract : public std::enable_shared_from_this<AsyncAbstract> {
 
   int count() const { return count_; }
 
-  bool HasResult() {
-    std::lock_guard<std::mutex> lock(lock_);
-    return result_ != nullptr;
-  }
+  bool HasResult() { return hasResult.load(); }
   // Not wait
   AbstractBasePtr TryGetResult() {
     std::lock_guard<std::mutex> lock(lock_);
@@ -276,6 +273,7 @@ class AsyncAbstract : public std::enable_shared_from_this<AsyncAbstract> {
     MS_EXCEPTION_IF_NULL(result);
     std::lock_guard<std::mutex> lock(lock_);
     result_ = result;
+    hasResult.store(true);
   }
   std::string ToString() {
     std::ostringstream buffer;
@@ -289,6 +287,7 @@ class AsyncAbstract : public std::enable_shared_from_this<AsyncAbstract> {
   std::condition_variable condition_var_;
   bool runnable_{false};
   int count_{0};
+  std::atomic_bool hasResult{false};  // Avoid to recursive Lock in SetNextRunnable()
   AbstractBasePtr result_{nullptr};
 };
 
