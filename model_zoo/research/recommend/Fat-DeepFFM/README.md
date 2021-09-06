@@ -215,7 +215,7 @@ Parameters for both training and evaluation can be set in config.py
 - running on GPU
 
   ```shell
-  sh scripts/run_standalone_train_gpu.sh [DATASET_PATH]
+  sh scripts/run_alone_train.sh [DATASET_PATH] [DEVICE_TARGET] [DO_EVAL]
   ```
   After training, you'll get some checkpoint files under `./checkpoint` folder by default. The loss value are saved in loss.log file.
 
