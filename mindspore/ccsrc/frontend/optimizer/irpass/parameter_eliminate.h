@@ -152,6 +152,7 @@ class ParameterEliminator {
     tr->Replace(caller, new_caller);
   }
 
+  // Support erase different unused parameters in different branch in the future.
   static AnfNodePtr CreateNewPartial(const FuncGraphPtr cur_fg, const AnfNodePtr &call_fg,
                                      const std::vector<AnfNodePtr> &args,
                                      const std::unordered_set<size_t> &unused_indexs) {
@@ -185,8 +186,15 @@ class ParameterEliminator {
     }
     auto false_unused_parameters = GetUnusedParameters(false_branch_fg);
     auto true_unused_parameters = GetUnusedParameters(true_branch_fg);
-    EraseUnusedParameters(false_branch_fg, false_unused_parameters, tr);
-    EraseUnusedParameters(true_branch_fg, true_unused_parameters, tr);
+    std::unordered_set<size_t> common_unused_parameters;
+    std::set_intersection(true_unused_parameters.begin(), true_unused_parameters.end(), false_unused_parameters.begin(),
+                          false_unused_parameters.end(),
+                          std::inserter(common_unused_parameters, common_unused_parameters.begin()));
+    if(common_unused_parameters.empty()) {
+      return false;
+    }
+    EraseUnusedParameters(false_branch_fg, common_unused_parameters, tr);
+    EraseUnusedParameters(true_branch_fg, common_unused_parameters, tr);
     // Erase the corresponding args.
     const auto &manager = fg->manager();
     const auto &node_users = manager->node_users();
@@ -195,16 +203,7 @@ class ParameterEliminator {
       MS_LOG(EXCEPTION) << "Switch node:" << switch_node->DebugString() << " has more than 1 user.";
     }
     const auto &switch_caller = it->second.begin()->first->cast<CNodePtr>();
-    const auto &switch_caller_inputs = switch_caller->inputs();
-    auto partial_fg = switch_node->func_graph();
-    auto args = std::vector<AnfNodePtr>(switch_caller_inputs.begin() + 1, switch_caller_inputs.end());
-    auto partial1 = CreateNewPartial(partial_fg, switch_node->input(2), args, true_unused_parameters);
-    auto pratial2 = CreateNewPartial(partial_fg, switch_node->input(3), args, false_unused_parameters);
-    auto new_switch = partial_fg->NewCNode({switch_node->input(0), switch_node->input(1), partial1, pratial2});
-    new_switch->set_abstract(switch_node->abstract());
-    auto new_switch_caller = partial_fg->NewCNode({new_switch});
-    new_switch_caller->set_abstract(switch_caller->abstract());
-    tr->Replace(switch_caller, new_switch_caller);
+    EraseArgs(switch_caller, common_unused_parameters, tr);
     return true;
   }
 };
