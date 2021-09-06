@@ -222,22 +222,20 @@ class AsyncAbstract : public std::enable_shared_from_this<AsyncAbstract> {
       // The active thread count should be dropped if it can't run. It will be added when it can run.
       MS_LOG(DEBUG) << this << " continue runnable: " << runnable_ << " result: " << (result_ ? result_.get() : 0);
       bool hasEnterWaiting = false;
-      if (!runnable_) {
-        AnalysisSchedule::GetInstance().EnterWaiting();
-        hasEnterWaiting = true;
-      }
-      MS_LOG(DEBUG) << this << " runnable: " << runnable_ << " result: " << (result_ ? result_.get() : 0);
       {
         std::unique_lock<std::mutex> lock(lock_);
+        if (!runnable_) {
+          AnalysisSchedule::GetInstance().EnterWaiting();
+          hasEnterWaiting = true;
+        }
         condition_var_.wait(lock, [this] { return runnable_; });
+        runnable_ = false;
       }
       if (hasEnterWaiting) {
         AnalysisSchedule::GetInstance().LeaveWaiting();
       }
       MS_LOG(DEBUG) << this << " continue runnable: " << runnable_ << " result: " << (result_ ? result_.get() : 0);
-
       StaticAnalysisException::Instance().CheckException();
-      SetUnrunnable();
       if (result_ != nullptr) {
         MS_LOG(DEBUG) << this << " Return  result: " << (result_ ? result_.get() : 0);
         return result_;
@@ -258,10 +256,6 @@ class AsyncAbstract : public std::enable_shared_from_this<AsyncAbstract> {
       runnable_ = true;
     }
     condition_var_.notify_one();
-  }
-  void SetUnrunnable() {
-    std::lock_guard<std::mutex> lock(lock_);
-    runnable_ = false;
   }
 
   int count() const { return count_; }
