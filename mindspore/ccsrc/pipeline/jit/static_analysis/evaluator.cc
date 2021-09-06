@@ -227,12 +227,14 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
     }
   }
   const auto &parameters = fg->parameters();
+  MS_LOG(INFO) << "Set parameters abs, fg:" << fg->debug_info()->debug_id() << "params size:" << parameters.size();
   for (size_t i = 0; i < nargs; i++) {
+    MS_LOG(INFO) << "Params[" << i << "]:" << parameters[i]->DebugString();
     const auto &arg = args_abs_list[i];
     const auto &node = parameters[i];
     AnfNodeConfigPtr conf = engine->MakeConfig(node, context, fg);
     engine->SaveEvalResultInCache(conf, std::make_shared<EvalResult>(arg, nullptr));
-    MS_LOG(DEBUG) << GetInferThread() << "Set Param: " << conf->ToString() << "   =   " << arg->ToString();
+    MS_LOG(INFO) << GetInferThread() << "Set Param: " << conf->ToString() << "   =   " << arg->ToString();
   }
   MS_LOG(DEBUG) << "Analysis FuncGraph begin, func graph: " << fg << "/" << fg->ToString()
                 << ", context: " << context->ToString() << ", return node: " << fg->get_return()->DebugString()
