@@ -53,11 +53,11 @@ bool PostTrainingSparsifier::Run(const FuncGraphPtr &func_graph) {
   MS_ASSERT(teacher_infer_);
   MS_ASSERT(calculator_);
 
-  int tot_iter_times = 5;
+  int tot_iter_times = 1;
   for (int iter = 0; iter < tot_iter_times; iter++) {
     MS_LOG(ERROR) << "liuxu iter: " << iter;
-    ThreadMessage message_threshold{kMain, kCallFunc, kCalculateThreshold};
-    calculator_.AddCommend(message_threshold);
+    ThreadMessage message_threshold{kMain, kCallFunc, kCalculateSparsify};
+    calculator_.AddCommand(message_threshold);
 
     // TODO 1. get input data
     STATUS ret = GetInputData();
@@ -67,7 +67,7 @@ bool PostTrainingSparsifier::Run(const FuncGraphPtr &func_graph) {
     }
 
     ThreadMessage message_infer{kMain, kCallFunc, kInfer};
-    teacher_infer_.AddCommend(message_infer);
+    teacher_infer_.AddCommand(message_infer);
 
     // TODO 2. main thread student infer
     ret = student_infer_->Infer();
@@ -76,18 +76,21 @@ bool PostTrainingSparsifier::Run(const FuncGraphPtr &func_graph) {
       continue;
     }
 
+    ThreadMessage message_update{kMain, kCallFunc, kWeightUpdate};
+    calculator_.AddCommand(message_update);
+
     // done one iterator
     if (iter == tot_iter_times - 1) {
       ThreadMessage message_all_iter{kMain, kAllIterationEnd, kNoneFunc};
-      calculator_.AddCommend(message_all_iter);
+      calculator_.AddCommand(message_all_iter);
     } else {
       ThreadMessage message_one_iter{kStudent, kOneIterationEnd, kNoneFunc};
-      calculator_.AddCommend(message_one_iter);
+      calculator_.AddCommand(message_one_iter);
     }
   }
   ThreadMessage message_shut_down{kMain, kShutDown, kNoneFunc};
-  calculator_.AddCommend(message_shut_down);
-  teacher_infer_.AddCommend(message_shut_down);
+  calculator_.AddCommand(message_shut_down);
+  teacher_infer_.AddCommand(message_shut_down);
   calculater_thread_->join();
   teacher_infer_thread_->join();
 
@@ -176,7 +179,7 @@ bool PostTrainingSparsifier::PreProcess(const FuncGraphPtr &func_graph) {
     return false;
   }
   ThreadMessage message{kMain, kCallFunc, kCalculateBasic};
-  calculator_.AddCommend(message);
+  calculator_.AddCommand(message);
 
   student_infer_ = new(std::nothrow)InferHelper(func_graph, flags_, post_sparsify_config_, kStudent);
   if (student_infer_ == nullptr) {

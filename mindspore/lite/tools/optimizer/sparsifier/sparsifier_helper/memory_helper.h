@@ -22,6 +22,7 @@ namespace opt {
 struct sparsify_nodes {
   AnfNodePtr weights;
   float *outputs;
+  size_t output_length;
 };
 
 struct teacher_stats {

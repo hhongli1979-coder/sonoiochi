@@ -50,7 +50,8 @@ enum FuncType {
   kNoneFunc,
   kInfer,
   kCalculateBasic,
-  kCalculateThreshold,
+  kCalculateSparsify,
+  kWeightUpdate
 };
 
 inline const char *const *EnumNameFuncType() {
@@ -58,14 +59,15 @@ inline const char *const *EnumNameFuncType() {
     "NoneFunc",
     "Infer",
     "CalculateBasic",
-    "CalculateThreshold",
+    "CalculateSparsify",
+    "WeightUpdate",
     nullptr
   };
   return names;
 }
 
 inline const char *EnumNameFuncType(FuncType func_type) {
-  if (func_type < kNoneFunc || func_type > kCalculateThreshold) return "";
+  if (func_type < kNoneFunc || func_type > kWeightUpdate) return "";
   const size_t index = static_cast<size_t>(func_type);
   return EnumNameFuncType()[index];
 }

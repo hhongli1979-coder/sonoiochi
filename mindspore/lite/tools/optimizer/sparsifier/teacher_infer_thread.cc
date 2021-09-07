@@ -36,7 +36,7 @@ STATUS TeacherInferThread::run() {
                 MS_LOG(ERROR) << "infer failed.";
               }
               ThreadMessage message_one_iter{kTeacher, kOneIterationEnd, kNoneFunc};
-              calculator_.AddCommend(message_one_iter);
+              calculator_.AddCommand(message_one_iter);
               break;
             }
             default:break;
@@ -56,7 +56,7 @@ STATUS TeacherInferThread::run() {
   MS_LOG(ERROR) << "liuxu end InferThread";
   return lite::RET_OK;
 }
-void TeacherInferThread::AddCommend(const ThreadMessage message) {
+void TeacherInferThread::AddCommand(const ThreadMessage message) {
   message_queue_.push(message);
 }
 STATUS TeacherInferThread::Infer() {

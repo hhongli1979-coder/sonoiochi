@@ -52,7 +52,7 @@ class TeacherInferThread {
   }
 
   STATUS run();
-  void AddCommend(ThreadMessage message);
+  void AddCommand(ThreadMessage message);
 
  private:
   TeacherInferThread() = default;

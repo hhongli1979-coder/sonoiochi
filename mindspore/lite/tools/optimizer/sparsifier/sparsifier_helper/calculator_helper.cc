@@ -22,12 +22,8 @@
 namespace mindspore {
 namespace opt {
 MemoryHelper &CalculatorHelper::memory_helper_ = MemoryHelper::get_instance();
-void CalculatorHelper::CalculateBasic() {
-// calculate teacher mean variance
-  memory_helper_.teacher_weight_mean_ = 0;
-  memory_helper_.teacher_weight_variance_ = 0;
-}
-void CalculatorHelper::CalculateThreshold() {
+
+void CalculatorHelper::CalculateSparsify() {
   int cur_iter = 0;
   int total_iter = 500;
   float target_sparsity = 0.7;
@@ -35,6 +31,7 @@ void CalculatorHelper::CalculateThreshold() {
   Vector<float> weight_pool;
   std::unordered_map<std::string, double> l2value_map;
 
+  // weight pooling
   for (auto & student_sparsify_node : memory_helper_.student_sparsify_nodes_) {
     auto weight_param = student_sparsify_node.second.weights->cast<ParameterPtr>()->default_param();
     auto weight_tensor = std::dynamic_pointer_cast<tensor::Tensor>(weight_param);
@@ -68,13 +65,14 @@ void CalculatorHelper::CalculateThreshold() {
     for (int i = 0; i < stu_weight_tensor->DataSize(); i++) {
       stu_weight_data[i] = std::abs(stu_weight_data[i]) / l2value_map[stu_node.first] > weight_threshold ? stu_weight_data[i] : 0.0;
     }
+
     ShapeVector shape = stu_node.second.weights->abstract()->GetShapeTrack()->cast<abstract::ShapePtr>()->shape();
     auto channel_num = shape.at(0);
     auto data_chunk_size = shape.back();
     for (int i = 0; i < channel_num; i++) {
       stu_data_chunk.push_back(stu_weight_data[i]);
       tea_data_chunk.push_back(tea_weight_data[i]);
-      if (stu_data_chunk.size() == data_chunk_size) {
+      if (stu_data_chunk.size() == (size_t) data_chunk_size) {
         auto stu_mean = Mean(stu_data_chunk);
         auto stu_stddev = Stddev(stu_data_chunk, stu_mean);
         if (cur_iter == 0) {
@@ -84,15 +82,32 @@ void CalculatorHelper::CalculateThreshold() {
           memory_helper_.teacher_node_stats[stu_node.first].stddev = tea_stddev;
         }
         auto lambda = memory_helper_.teacher_node_stats[stu_node.first].stddev / (stu_stddev + 1e-9);
-        for (int j = 0; j < stu_data_chunk.size(); j++) {
+        for (size_t j = 0; j < stu_data_chunk.size(); j++) {
           stu_weight_data[j + i - stu_data_chunk.size()] = lambda * stu_weight_data[j+i-stu_data_chunk.size()] +
                                                            memory_helper_.teacher_node_stats[stu_node.first].mean - lambda * stu_mean;
         }
+        stu_data_chunk.clear();
+        tea_data_chunk.clear();
       }
     }
 
   }
   
+}
+
+void CalculatorHelper::WeightUpdate() {
+  // calculate student layer weight gradients and update weights
+//  double weight_learning_rate = 1e-4;
+//  int batch_size = 10;
+  for (auto &stu_node : memory_helper_.student_sparsify_nodes_) {
+    auto tea_node = memory_helper_.teacher_sparsify_nodes_[stu_node.first];
+    auto node_output_length = stu_node.second.output_length;
+    double loss = 0;
+    for (size_t i = 0; i < node_output_length; ++i) {
+      loss += std::pow((tea_node.outputs[i] - stu_node.second.outputs[i]), 2);
+    }
+    MS_LOG(ERROR) << "node name is: " << stu_node.first << " output length is " << node_output_length << std::endl;
+  }
 }
 
 double CalculatorHelper::Mean(const Vector<float> &data) {
@@ -125,8 +140,5 @@ double CalculatorHelper::Quantile(const Vector<float> &data, const double &q) {
   return (1.0 - h) * qs + h * data[hi];
 }
 
-void CalculatorHelper::RecorrectWeights() {
-
-}
 }  // namespace opt
 }  // namespace mindspore

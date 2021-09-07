@@ -29,6 +29,7 @@ STATUS InferHelper::Infer() {
   // TODO use new api of model, tmp use session
   // teacher only prepare once
   lite::quant::SessionModel sm = lite::quant::CreateSessionByFuncGraph(func_graph_, *flags_, 2);
+  MS_LOG(ERROR) << "run student infer helper" << std::endl;
 
   if (sm.session == nullptr || sm.model == nullptr) {
     MS_LOG(ERROR) << "CreateSessionByFuncGraph failed.";
@@ -74,8 +75,9 @@ STATUS InferHelper::Infer() {
     for (const auto &tensor: afterOutputs) {
       auto tensor_data = static_cast<const float *>(tensor->data());
       memcpy(sparsify_nodes[callParam.node_name].outputs, tensor_data, tensor->Size());
+      sparsify_nodes[callParam.node_name].output_length = tensor->Size();
       ThreadMessage message{sender_, kUpdateOutTensor, kNoneFunc, callParam.node_name};
-      calculate_thread_.AddCommend(message);
+      calculate_thread_.AddCommand(message);
     }
     return true;
   };

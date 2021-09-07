@@ -34,7 +34,7 @@ namespace mindspore::opt {
      return instance;
    }
    STATUS run();
-   void AddCommend(const ThreadMessage& message);
+   void AddCommand(const ThreadMessage& message);
   private:
    CalculateThread() = default;
    CalculatorHelper *calculator_helper_ = nullptr;

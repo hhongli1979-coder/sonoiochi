@@ -23,9 +23,8 @@ class CalculatorHelper {
  public:
   CalculatorHelper() = default;
   ~CalculatorHelper() = default;
-  static void CalculateBasic();
-  static void CalculateThreshold();
-  static void RecorrectWeights();
+  static void CalculateSparsify();
+  static void WeightUpdate();
   static double Quantile(const Vector<float> &data, const double &q);
   static double Mean(const Vector<float> &data);
   static double Stddev(const Vector<float> &data, const double &mean);

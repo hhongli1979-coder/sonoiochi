@@ -26,8 +26,8 @@ STATUS CalculateThread::run() {
     return lite::RET_ERROR;
   }
   std::map<FuncType, std::function<void()>> func_map;
-  func_map[kCalculateThreshold] = CalculatorHelper::CalculateThreshold;
-  func_map[kCalculateBasic] = CalculatorHelper::CalculateBasic;
+  func_map[kCalculateSparsify] = CalculatorHelper::CalculateSparsify;
+  func_map[kWeightUpdate] = CalculatorHelper::WeightUpdate;
 
   while (true) {
     if (!main_message_queue_.empty()) {
@@ -46,7 +46,6 @@ STATUS CalculateThread::run() {
         }
         case kOneIterationEnd:
           // correct weight variance
-          CalculatorHelper::RecorrectWeights();
           break;
         default:break;
       }
@@ -74,7 +73,7 @@ STATUS CalculateThread::run() {
   return lite::RET_OK;
 }
 
-void CalculateThread::AddCommend(const ThreadMessage& message) {
+void CalculateThread::AddCommand(const ThreadMessage& message) {
   if (message.sender_ == kMain) {
     main_message_queue_.push(message);
   } else if (message.sender_ == kTeacher) {
