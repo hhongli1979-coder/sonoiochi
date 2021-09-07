@@ -1901,7 +1901,7 @@ void AscendSession::UpdateOutputTensors(const VectorRef *outputs,
       }
     }
   }
-  // SyncStream();
+  SyncStream();
 }
 void AscendSession::AssignExtraMemForGraphOutput(const tensor::TensorPtr &tensor, const AnfNodePtr &node,
                                                  int index) const {

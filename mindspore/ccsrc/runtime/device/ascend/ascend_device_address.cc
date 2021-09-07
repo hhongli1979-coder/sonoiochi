@@ -419,6 +419,7 @@ bool AscendDeviceAddress::SyncDeviceToDevice(const ShapeVector &shape, size_t si
         MS_LOG(ERROR) << "AsyncMemcpy failed!";
         return false;
       }
+      // SyncStream();
       sync_ok = true;
     } else {
       MS_LOG(EXCEPTION) << "type is different.";
