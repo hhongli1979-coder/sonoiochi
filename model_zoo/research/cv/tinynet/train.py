@@ -19,7 +19,8 @@ import argparse
 import copy
 
 from mindspore.communication.management import init, get_rank, get_group_size
-from mindspore.train.model import ParallelMode, Model
+from mindspore.context import ParallelMode
+from mindspore.train.model import Model
 from mindspore.train.callback import TimeMonitor
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore.train.loss_scale_manager import FixedLossScaleManager
