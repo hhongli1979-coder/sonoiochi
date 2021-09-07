@@ -1241,6 +1241,10 @@ test_case_math_ops = [
         'desc_inputs': [[2, 3, 3, 5]],
         'desc_bprop': [[2, 2, 1, 3]],
         'skip': ['backward']}),
+    ('IsClose', {
+        'block': P.IsClose(rtol=1e-05, atol=1e-08, equal_nan=False),
+        'desc_inputs': [Tensor(1.0, mstype.float32), Tensor(1.0, mstype.float32)],
+        'skip': ['backward']}),
     ('Slice_1', {
         'block': P.Slice(),
         'desc_const': [(0, 1, 2, 1),
