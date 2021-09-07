@@ -390,14 +390,6 @@ void AscendSession::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_gra
   size_t input_ctrl_size = kLoopSinkTensorNum;
   uint32_t device_memcpy_nums = 0;
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  {
-    auto runtime_instance = device::KernelRuntimeManager::Instance().GetCurrentKernelRuntime();
-    MS_EXCEPTION_IF_NULL(runtime_instance);
-    auto ret = runtime_instance->SyncStream();
-    if (!ret) {
-      MS_LOG(EXCEPTION) << "Sync stream error!";
-    }
-  }
 
   if (kernel_graph->input_ctrl_tensors()) {
     input_ctrl_size = LoadCtrlInputTensor(kernel_graph, &inputs);
@@ -407,6 +399,11 @@ void AscendSession::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_gra
     MS_LOG(EXCEPTION) << "Tensor input:" << inputs.size() << " is not equal graph inputs:" << input_nodes.size()
                       << ", input_ctrl_size:" << input_ctrl_size;
   }
+  for (auto item : tensor_device_addr_map_) {
+    auto output_tensor = item.first;
+    output_tensor->set_device_address(item.second);
+  }
+  SyncStream();
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   for (size_t i = 0; i < inputs.size(); ++i) {
@@ -456,7 +453,6 @@ void AscendSession::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_gra
     }
     tensor->set_sync_status(kNoNeedSync);
   }
-  /*
   if (device_memcpy_nums > 0) {
     auto runtime_instance = device::KernelRuntimeManager::Instance().GetCurrentKernelRuntime();
     MS_EXCEPTION_IF_NULL(runtime_instance);
@@ -467,15 +463,6 @@ void AscendSession::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_gra
     memcpy_event->set_record_stream(compute_stream);
     memcpy_event->RecordEvent();
     memcpy_event->WaitEvent();
-  }
-  */
-  {
-    auto runtime_instance = device::KernelRuntimeManager::Instance().GetCurrentKernelRuntime();
-    MS_EXCEPTION_IF_NULL(runtime_instance);
-    auto ret = runtime_instance->SyncStream();
-    if (!ret) {
-      MS_LOG(EXCEPTION) << "Sync stream error!";
-    }
   }
 }
 
@@ -1779,7 +1766,7 @@ void AscendSession::UpdateRefOutputMap(NotNull<KernelGraphPtr> graph,
   }
 }
 
-void AscendSession::SyncStream() {
+void AscendSession::SyncStream() const {
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
   MS_EXCEPTION_IF_NULL(runtime_instance);
   auto ret = runtime_instance->SyncStream();
@@ -1859,6 +1846,7 @@ void AscendSession::UpdateOutputTensors(const VectorRef *outputs,
                                         const std::map<tensor::TensorPtr, session::KernelWithIndex> &tensor_to_node,
                                         std::map<DeviceAddressPtr, DeviceAddressPtr> *) {
   MS_EXCEPTION_IF_NULL(outputs);
+  tensor_device_addr_map_.clear();
   for (const auto &item : *outputs) {
     if (utils::isa<VectorRefPtr>(item)) {
       const auto &vector_ref = utils::cast<VectorRef>(item);
@@ -1877,14 +1865,14 @@ void AscendSession::UpdateOutputTensors(const VectorRef *outputs,
         const auto &address = AnfAlgo::GetMutableOutputAddr(node, output_index);
         tensor->set_device_address(address);
         if (IsVMGraphTaskSink()) {
-          AssignExtraMemForGraphOutput(tensor, node, output_index);
-          auto dst_device_address = tensor->device_address();
+          auto dst_device_address = AssignExtraMemForGraphOutput(tensor, node, output_index);
           if (!dst_device_address->SyncDeviceToDevice(trans::GetRuntimePaddingShape(node, output_index),
                                                       address->GetSize(), address->type_id(), address->GetPtr(),
                                                       address->format())) {
             MS_LOG(EXCEPTION) << "SyncDeviceToDevice failed!";
           }
           tensor->set_sync_status(kNoNeedSync);
+          tensor_device_addr_map_[tensor] = dst_device_address;
         }
 
         if (AnfAlgo::IsDynamicShape(node)) {
@@ -1901,15 +1889,14 @@ void AscendSession::UpdateOutputTensors(const VectorRef *outputs,
       }
     }
   }
-  SyncStream();
 }
-void AscendSession::AssignExtraMemForGraphOutput(const tensor::TensorPtr &tensor, const AnfNodePtr &node,
-                                                 int index) const {
+DeviceAddressPtr AscendSession::AssignExtraMemForGraphOutput(const tensor::TensorPtr &tensor, const AnfNodePtr &node,
+                                                             int index) const {
   MS_EXCEPTION_IF_NULL(tensor);
   MS_EXCEPTION_IF_NULL(node);
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
   MS_EXCEPTION_IF_NULL(runtime_instance);
-  runtime_instance->AssignExtraStaticMem(tensor, node, index);
+  return runtime_instance->AssignExtraStaticMem(tensor, node, index);
 }
 }  // namespace session
 }  // namespace mindspore

@@ -755,7 +755,7 @@ void KernelRuntime::AssignNodeOutputMem(MemType type, const AnfNodePtr &node, in
   }
 }
 
-void KernelRuntime::AssignExtraStaticMem(const TensorPtr &tensor, const AnfNodePtr &node, int index) {
+DeviceAddressPtr KernelRuntime::AssignExtraStaticMem(const TensorPtr &tensor, const AnfNodePtr &node, int index) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(mem_manager_);
   auto i = SizeToInt(index);
@@ -767,7 +767,8 @@ void KernelRuntime::AssignExtraStaticMem(const TensorPtr &tensor, const AnfNodeP
   MS_EXCEPTION_IF_NULL(device_address);
   uint8_t *ptr = mem_manager_->MallocOutputMem(node, i, kStaticMem, tensor_address->size(), device_address, false);
   MS_EXCEPTION_IF_NULL(ptr);
-  tensor->set_device_address(device_address);
+  // tensor->set_device_address(device_address);
+  return device_address;
 }
 
 void KernelRuntime::AssignValueNodeTensor(const ValueNodePtr &value_node, const ValuePtr &node_value,
