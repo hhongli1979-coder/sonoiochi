@@ -26,41 +26,35 @@
 
 namespace mindspore {
 namespace opt {
-std::unordered_set<FuncGraphPtr> GetAllSubGraphs(const std::unordered_set<AnfNodePtr> &call_partial) {
-  std::unordered_set<FuncGraphPtr> graphs;
-  for (auto node : call_partial) {
-    auto cnode = node->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(cnode);
-    int fg_idx = IsPrimitiveCNode(cnode, prim::kPrimCall) ? 0 : 1;
-    auto fg_value_node = cnode->input(fg_idx)->cast<ValueNodePtr>();
-    MS_EXCEPTION_IF_NULL(fg_value_node);
-    auto value = fg_value_node->value();
-    MS_EXCEPTION_IF_NULL(value);
-    auto caller_fg = value->cast<FuncGraphPtr>();
-    auto sub_graphs = caller_fg->func_graphs_used_total();
-    for (auto sub_graph : sub_graphs) {
-      graphs.insert(sub_graph);
-    }
+void GetAllSubGraphs(const CNodePtr &cnode, std::unordered_set<FuncGraphPtr> *graphs) {
+  int fg_idx = IsValueNode<FuncGraph>(cnode->input(0)) ? 0 : 1;
+  auto fg_value_node = cnode->input(fg_idx)->cast<ValueNodePtr>();
+  MS_EXCEPTION_IF_NULL(fg_value_node);
+  auto value = fg_value_node->value();
+  MS_EXCEPTION_IF_NULL(value);
+  auto caller_fg = value->cast<FuncGraphPtr>();
+  graphs->insert(caller_fg);
+  auto sub_graphs = caller_fg->func_graphs_used_total();
+  for (auto sub_graph : sub_graphs) {
+    graphs->insert(sub_graph);
   }
-  return graphs;
 }
 
-bool HasUMonadCallNodeUser(const FuncGraphPtr &fg, const std::unordered_set<AnfNodePtr> &call_partial,
-                           const AnfNodePtr &load_param) {
-  if (call_partial.empty()) {
+bool HasUMonadCallNodeUser(const FuncGraphPtr &fg, const std::unordered_set<FuncGraphPtr> &graphs,
+                           const AnfNodePtr &param) {
+  if (graphs.empty()) {
     return false;
   }
   auto manager = fg->manager();
-  auto load_param_users = manager->node_users()[load_param];
-  std::unordered_set<FuncGraphPtr> sub_graphs = GetAllSubGraphs(call_partial);
-  for (auto user : load_param_users) {
+  auto param_users = manager->node_users()[param];
+  for (auto user : param_users) {
     if (!user.first->isa<CNode>()) {
       continue;
     }
     auto node = user.first->cast<CNodePtr>();
     auto user_graph = node->func_graph();
     // Check if user graph is in sub graphs.
-    bool exist_user_graph = std::any_of(sub_graphs.begin(), sub_graphs.end(),
+    bool exist_user_graph = std::any_of(graphs.begin(), graphs.end(),
                                         [&user_graph](const FuncGraphPtr &graph) { return user_graph == graph; });
     if (exist_user_graph) {
       return true;
@@ -73,53 +67,58 @@ std::vector<std::vector<size_t>> GenerateLoadGroups(const FuncGraphPtr &fg, cons
                                                     std::vector<AnfNodePtr> *need_replace_loads) {
   std::unordered_map<AnfNodePtr, size_t> load_groups_record;
   std::vector<std::vector<size_t>> load_groups;
-  // Record the param and the user set of param in toposet nodes
-  std::unordered_map<AnfNodePtr, std::unordered_set<AnfNodePtr>> unload_users_record;
-  std::unordered_set<AnfNodePtr> call_partial_nodes;
-  std::unordered_map<AnfNodePtr, bool> has_umonad_call_node_users;
+  // Record the param and if the user of param exist in toposet nodes
+  std::unordered_map<AnfNodePtr, bool> unload_users_record;
+  std::unordered_set<FuncGraphPtr> graphs;
+  bool has_umonad_call_node_users = false;
   for (size_t i = 0; i < toposet.size(); i++) {
     auto &node = toposet[i];
     auto cnode = node->cast<CNodePtr>();
     if (cnode == nullptr) {
       continue;
     }
-    // Record param user in toposort nodes.
-    for (const auto &input : cnode->inputs()) {
-      AnfNodePtr cur_param = nullptr;
-      if (input->isa<Parameter>()) {
-        cur_param = input;
-      } else if (IsPrimitiveCNode(input, prim::kPrimLoad)) {
-        cur_param = input->cast<CNodePtr>()->input(1);
-      } else if (IsPrimitiveCNode(input, prim::kPrimDepend) && input->cast<CNodePtr>()->input(1)->isa<Parameter>()) {
-        cur_param = input->cast<CNodePtr>()->input(1);
-      }
-      if (cur_param != nullptr) {
-        unload_users_record[cur_param].insert(cnode);
-      }
-    }
-    if (IsPrimitiveCNode(cnode, prim::kPrimCall) || IsPrimitiveCNode(cnode, prim::kPrimPartial)) {
-      call_partial_nodes.insert(cnode);
+
+    if (IsPrimitiveCNode(cnode, prim::kPrimCall) || IsValueNode<FuncGraph>(cnode->input(0)) ||
+        IsPrimitiveCNode(cnode, prim::kPrimPartial)) {
+      GetAllSubGraphs(cnode, &graphs);
     }
 
-    if (!IsPrimitiveCNode(cnode, prim::kPrimLoad)) {
-      continue;
-    }
     // Exclude free variable node.
     if (cnode->func_graph() != fg) {
       continue;
     }
+
+    // Record param user in toposort nodes.
+    if (!IsPrimitiveCNode(cnode, prim::kPrimLoad)) {
+      const size_t input_size = cnode->inputs().size();
+      for (size_t index = 1; index < input_size; ++index) {
+        const auto &input = cnode->input(index);
+        AnfNodePtr cur_param = nullptr;
+        if (input->isa<Parameter>()) {
+          cur_param = input;
+        } else if (IsPrimitiveCNode(input, prim::kPrimLoad)) {
+          cur_param = input->cast<CNodePtr>()->input(1);
+        } else if (IsPrimitiveCNode(input, prim::kPrimDepend) && input->cast<CNodePtr>()->input(1)->isa<Parameter>()) {
+          cur_param = input->cast<CNodePtr>()->input(1);
+        }
+        if (cur_param != nullptr && unload_users_record[cur_param] == false) {
+          unload_users_record[cur_param] = true;
+        }
+      }
+      continue;
+    }
+
     auto load_param = cnode->input(1);
     // first time get same input1 of load.
     if (load_groups_record.find(load_param) == load_groups_record.end()) {
       load_groups_record[load_param] = load_groups.size();
       load_groups.push_back({i});
       // If had not user in toposort, should check if has call or partial user
-      // If already has call node user, do not need check again.
-      if (!unload_users_record[load_param].empty() || has_umonad_call_node_users[load_param] == true) {
+      if (unload_users_record[load_param] == true) {
         continue;
       }
-      has_umonad_call_node_users[load_param] = HasUMonadCallNodeUser(fg, call_partial_nodes, load_param);
-      if (has_umonad_call_node_users[load_param] == false) {
+      has_umonad_call_node_users = HasUMonadCallNodeUser(fg, graphs, load_param);
+      if (!has_umonad_call_node_users) {
         need_replace_loads->emplace_back(cnode);
       }
     } else {
@@ -151,8 +150,8 @@ std::vector<std::vector<size_t>> SplitGroup(const std::vector<AnfNodePtr> &topos
           return false;
         }
         // if Call/Switch/SwitchLayer, do not replace load.
-        if (IsPrimitiveCNode(node, prim::kPrimCall) || IsPrimitiveCNode(node, prim::kPrimSwitch) ||
-            IsPrimitiveCNode(node, prim::kPrimSwitchLayer)) {
+        if (IsPrimitiveCNode(node, prim::kPrimCall) || IsValueNode<FuncGraph>(node->cast<CNodePtr>()->input(0)) ||
+            IsPrimitiveCNode(node, prim::kPrimSwitch) || IsPrimitiveCNode(node, prim::kPrimSwitchLayer)) {
           return true;
         }
         auto cnode = node->cast<CNodePtr>();
