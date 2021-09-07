@@ -57,7 +57,7 @@ class AnfTransform {
 
   int DoSingleGraphQuantize(const FuncGraphPtr &old_graph, const converter::Flags *config);
 
-  void AppendPassToStoreRoom(const converter::Flags *config);
+  bool StoreBuiltinPass(const converter::Flags *config);
 };
 }  // namespace lite
 }  // namespace mindspore
