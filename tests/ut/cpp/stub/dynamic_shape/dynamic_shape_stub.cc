@@ -18,6 +18,7 @@
 #include "runtime/device/ascend/executor/rts/memcpy_rts_dynamic_kernel.h"
 #include "runtime/device/ascend/executor/rts/profiling_rts_dynamic_kernel.h"
 #include "runtime/device/ascend/executor/ai_core_dynamic_kernel.h"
+#include "runtime/device/ascend/executor/all_to_all_dynamic_kernel.h"
 #include "backend/kernel_compiler/host/host_kernel_metadata.h"
 #include "backend/kernel_compiler/host/host_kernel_build.h"
 
@@ -27,6 +28,11 @@ namespace ascend {
 void HcclDynamicKernel::UpdateArgs() {}
 void HcclDynamicKernel::Execute() {}
 void HcclDynamicKernel::PostExecute() {}
+
+void AllToAllDynamicKernel::UpdateArgs() {}
+void AllToAllDynamicKernel::Execute() {}
+void AllToAllDynamicKernel::PostExecute() {}
+void AllToAllDynamicKernel::CalcOpParam() {}
 
 void MemcpyRtsDynamicKernel::Execute() {}
 
