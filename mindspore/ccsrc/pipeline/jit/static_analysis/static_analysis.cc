@@ -229,8 +229,11 @@ EvalResultPtr AnalysisEngine::Eval(const AnfNodeConfigPtr &conf) {
     eval_result = EvalCNode(cnode, conf);
     trace::TraceEvalCNodeLeave();
   } else {
+    eval_result = std::make_shared<EvalResult>(node->intermediate_abstract(), std::make_shared<AttrValueMap>());
     MS_LOG(EXCEPTION) << "Illegal AnfNode for evaluating, node: " << node->DebugString() << "(" << node->type_name()
-                      << "), fg: " << (node->func_graph() != nullptr ? node->func_graph()->ToString() : "nullgraph");
+                      << "),ptr:" << node.get()
+                      << " fg: " << (node->func_graph() != nullptr ? node->func_graph()->ToString() : "nullgraph")
+                      << ",ptr:" << node->func_graph().get();
   }
 
 #ifdef DEBUG

@@ -20,6 +20,7 @@
 #include <utility>
 #include <unordered_set>
 #include <memory>
+#include <tuple>
 
 #include "frontend/optimizer/irpass.h"
 #include "frontend/optimizer/optimizer.h"
@@ -40,19 +41,29 @@ class ParameterEliminator {
     const auto &manager = func_graph->manager();
     MS_EXCEPTION_IF_NULL(manager);
     bool changes = false;
-    while (true) {
+    bool change = true;
+    while (change) {
+      change = false;
       auto tr = manager->Transact();
-      const auto &[fg, callers] = SearchFuncGraphCallers(func_graph);
+      const auto &[fg, callers, unuse_indexes] = SearchFuncGraphCallers(func_graph);
       if (fg == nullptr) {
         break;
       }
-      const auto &erase_indexes = EraseUnusedParameters(fg, &tr);
       for (auto caller : callers) {
-        // Erase the corresponding args.
-        EraseArgs(caller, erase_indexes, &tr);
+        // Erase switch 2 branch's unused parameters.
+        if (IsPrimitiveCNode(caller, prim::kPrimSwitch)) {
+          change = EraseSwitchParameter(caller, fg, &tr);
+        } else {
+          EraseUnusedParameters(fg, unuse_indexes, &tr);
+          // Erase the corresponding args.
+          EraseArgs(caller, unuse_indexes, &tr);
+          change = true;
+        }
       }
-      changes = true;
-      tr.Commit();
+      if (change) {
+        tr.Commit();
+      }
+      changes = changes | change;
     }
     return changes;
   }
@@ -63,56 +74,56 @@ class ParameterEliminator {
     std::vector<CNodePtr> caller_cnodes = {};
     // Find all caller of fg.
     for (const auto &it : fg_caller_and_indexes) {
-      const auto &fg_caller_and_index = it.first;
-      auto caller_cnode = fg_caller_and_index->first;
-      auto index = fg_caller_and_index->second;
-      // If index != 0, the caller is a indirect caller, can't erase the parameter of graph.Because
-      // in this situation ValueNode<FuncGraph> is a input of Return or of MakeTuple.
-      if (index != 0) {
+      const auto &[caller_cnode, index] = *it.first;
+      // If input index != 0 and caller is not switch, the caller is a indirect caller, can't erase the parameter of
+      // graph.Because in this situation ValueNode<FuncGraph> is a input of Return or of MakeTuple.
+      if (index != 0 && !IsPrimitiveCNode(caller_cnode, prim::kPrimSwitch)) {
         return {};
       }
+      MS_LOG(DEBUG) << "Get caller node:" << caller_cnode->DebugString();
       caller_cnodes.push_back(caller_cnode->cast<CNodePtr>());
     }
     return caller_cnodes;
   }
 
-  static std::pair<FuncGraphPtr, std::vector<CNodePtr>> SearchFuncGraphCallers(const FuncGraphPtr &func_graph) {
-    for (const auto &fg : func_graph->func_graphs_used_total()) {
-      if (fg->has_flag(FUNC_GRAPH_FLAG_DEFER_INLINE)) {
-        continue;
-      }
-      const auto &parameters = fg->parameters();
-      MS_EXCEPTION_IF_NULL(fg->manager());
-      const auto &manager_node_users = fg->manager()->node_users();
-      bool exist_param_unused =
-        std::any_of(parameters.begin(), parameters.end(), [&manager_node_users](const AnfNodePtr &parameter) {
-          const auto &node_users_it = manager_node_users.find(parameter);
-          return node_users_it == manager_node_users.end() || node_users_it->second.empty();
-        });
-      if (exist_param_unused) {
-        const auto &callers = GetCallers(fg);
-        if (!callers.empty()) {
-          return {fg, callers};
-        }
-      }
+  static std::unordered_set<size_t> GetUnusedParameters(const FuncGraphPtr &fg) {
+    if (fg->has_flag(FUNC_GRAPH_FLAG_DEFER_INLINE)) {
+      return {};
     }
-    return {nullptr, {}};
-  }
-
-  static std::unordered_set<size_t> EraseUnusedParameters(const FuncGraphPtr &fg, FuncGraphTransaction *tr) {
+    const auto &parameters = fg->parameters();
     MS_EXCEPTION_IF_NULL(fg->manager());
     const auto &manager_node_users = fg->manager()->node_users();
-    const auto &parameters = fg->parameters();
-    std::unordered_set<size_t> unused_parameter_indexes;
-    // Traverse to find all unused parameters.
     size_t index = 0;
+    std::unordered_set<size_t> unused_parameter_indexes;
     for (const auto &parameter : parameters) {
       const auto &node_users_it = manager_node_users.find(parameter);
       if (node_users_it == manager_node_users.end() || node_users_it->second.empty()) {
+        MS_LOG(DEBUG) << "fg:" << fg->debug_info()->debug_id() << "Get unused index:" << index;
         unused_parameter_indexes.insert(index);
       }
       index++;
     }
+    return unused_parameter_indexes;
+  }
+
+  static std::tuple<FuncGraphPtr, std::vector<CNodePtr>, std::unordered_set<size_t>> SearchFuncGraphCallers(
+    const FuncGraphPtr &func_graph) {
+    for (const auto &fg : func_graph->func_graphs_used_total()) {
+      const auto &unused_parameters = GetUnusedParameters(fg);
+      if (!unused_parameters.empty()) {
+        MS_LOG(INFO) << "fg:" << fg->debug_info()->debug_id() << "has parameter unused";
+        const auto &callers = GetCallers(fg);
+        if (!callers.empty()) {
+          return {fg, callers, unused_parameters};
+        }
+      }
+    }
+    return {nullptr, {}, {}};
+  }
+
+  static void EraseUnusedParameters(const FuncGraphPtr &fg, std::unordered_set<size_t> unused_parameter_indexes,
+                                    FuncGraphTransaction *tr) {
+    const auto &parameters = fg->parameters();
     // Erase unused parameters.
     std::vector<AnfNodePtr> new_parameters;
     for (size_t i = 0; i < parameters.size(); i++) {
@@ -123,7 +134,6 @@ class ParameterEliminator {
       }
     }
     tr->SetParameters(fg, new_parameters);
-    return unused_parameter_indexes;
   }
 
   static void EraseArgs(const CNodePtr &caller, const std::unordered_set<size_t> &unused_parameter_indexes,
@@ -140,6 +150,61 @@ class ParameterEliminator {
     auto new_caller = caller->func_graph()->NewCNode(new_args);
     new_caller->set_abstract(caller->abstract());
     tr->Replace(caller, new_caller);
+  }
+
+  // Support erase different unused parameters in different branch in the future.
+  static AnfNodePtr CreateNewPartial(const FuncGraphPtr cur_fg, const AnfNodePtr &call_fg,
+                                     const std::vector<AnfNodePtr> &args,
+                                     const std::unordered_set<size_t> &unused_indexs) {
+    std::vector<AnfNodePtr> partial_inputs = {NewValueNode(prim::kPrimPartial), call_fg};
+    for (size_t i = 0; i < args.size(); i++) {
+      if (unused_indexs.find(i) == unused_indexs.end()) {
+        partial_inputs.push_back(args[i]);
+      } else {
+        MS_LOG(DEBUG) << "Erase arg:" << args[i]->DebugString() << " of fg:" << cur_fg->debug_info()->debug_id();
+      }
+    }
+    auto partial = cur_fg->NewCNode(partial_inputs);
+    partial->set_abstract(call_fg->abstract());
+    return partial;
+  }
+
+  bool EraseSwitchParameter(const CNodePtr &switch_node, const FuncGraphPtr &fg, FuncGraphTransaction *tr) {
+    FuncGraphPtr true_branch_fg = nullptr;
+    FuncGraphPtr false_branch_fg = nullptr;
+    //    auto switch_node = caller;
+    if (fg == GetValueNode<FuncGraphPtr>(switch_node->input(2))) {
+      true_branch_fg = fg;
+      false_branch_fg = GetValueNode<FuncGraphPtr>(switch_node->input(3));
+    } else {
+      false_branch_fg = fg;
+      true_branch_fg = GetValueNode<FuncGraphPtr>(switch_node->input(2));
+    }
+    if (true_branch_fg == nullptr || false_branch_fg == nullptr) {
+      MS_LOG(DEBUG) << "Get another graph failed!";
+      return false;
+    }
+    auto false_unused_parameters = GetUnusedParameters(false_branch_fg);
+    auto true_unused_parameters = GetUnusedParameters(true_branch_fg);
+    std::unordered_set<size_t> common_unused_parameters;
+    std::set_intersection(true_unused_parameters.begin(), true_unused_parameters.end(), false_unused_parameters.begin(),
+                          false_unused_parameters.end(),
+                          std::inserter(common_unused_parameters, common_unused_parameters.begin()));
+    if(common_unused_parameters.empty()) {
+      return false;
+    }
+    EraseUnusedParameters(false_branch_fg, common_unused_parameters, tr);
+    EraseUnusedParameters(true_branch_fg, common_unused_parameters, tr);
+    // Erase the corresponding args.
+    const auto &manager = fg->manager();
+    const auto &node_users = manager->node_users();
+    auto it = node_users.find(switch_node);
+    if (it == node_users.end() || it->second.size() != 1) {
+      MS_LOG(EXCEPTION) << "Switch node:" << switch_node->DebugString() << " has more than 1 user.";
+    }
+    const auto &switch_caller = it->second.begin()->first->cast<CNodePtr>();
+    EraseArgs(switch_caller, common_unused_parameters, tr);
+    return true;
   }
 };
 }  // namespace irpass

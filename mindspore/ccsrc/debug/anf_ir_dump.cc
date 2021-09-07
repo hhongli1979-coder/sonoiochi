@@ -564,7 +564,8 @@ void DumpSubgraph(const OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>
         }
         MS_EXCEPTION_IF_NULL(parameters[parameters.size() - 1]);
         fout << "%para" << (*para_map)[parameters[parameters.size() - 1]] << "_"
-             << parameters[parameters.size() - 1]->ToString();
+             << parameters[parameters.size() - 1]->ToString()
+             << "_abs:" << (parameters[parameters.size() - 1]->abstract() != nullptr ? "Not Null" : "Null");
       }
     }
     fout << ") {" << std::endl;
