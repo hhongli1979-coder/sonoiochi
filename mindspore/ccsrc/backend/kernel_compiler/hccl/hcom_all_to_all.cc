@@ -17,6 +17,8 @@
 #include "runtime/hccl_adapter/hccl_adapter.h"
 #include "runtime/device/ascend/ge_runtime/task_info.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "runtime/device/kernel_runtime.h"
+#include "runtime/device/ascend/executor/all_to_all_dynamic_kernel.h"
 
 namespace mindspore::kernel {
 HcomAllToAllKernel::HcomAllToAllKernel() {}
@@ -110,5 +112,32 @@ std::vector<TaskInfoPtr> HcomAllToAllKernel::GenTask(const std::vector<AddressPt
 
   return results;
 }
+
+device::DynamicKernelPtr HcomAllToAllKernel::GenDynamicKernel(const CNodePtr &cnode_ptr, void *stream_ptr) {
+  AddressPtrList inputs;
+  AddressPtrList workspaces;
+  AddressPtrList outputs;
+  device::KernelRuntime::GenLaunchArgs(*this, cnode_ptr, &inputs, &workspaces, &outputs);
+  if (inputs.empty()) {
+    MS_LOG(EXCEPTION) << "Hccl kernel input is empty";
+  }
+  if (hccl_data_type_list_.empty()) {
+    MS_LOG(EXCEPTION) << "Hccl data type list is empty";
+  }
+  MS_EXCEPTION_IF_NULL(inputs.at(0));
+  auto input_data_addr = inputs.at(0)->addr;
+  MS_EXCEPTION_IF_NULL(outputs.at(0));
+  auto output_data_addr = outputs.at(0)->addr;
+  HcclDataType data_type = hccl_data_type_list_[0];
+  uint32_t rank_size = 0;
+  ::HcclResult hccl_ret = hccl::HcclAdapter::GetInstance().HcclGetRankSize(group_, &rank_size);
+  if (hccl_ret != ::HcclResult::HCCL_SUCCESS) {
+    MS_LOG(EXCEPTION) << "Get hccl rank size for group " << group_ << "failed, ret = " << hccl_ret;
+  }
+  auto executor = std::make_shared<device::ascend::AllToAllDynamicKernel>(input_data_addr, output_data_addr, data_type,
+                                                                          group_, rank_size, stream_ptr, cnode_ptr);
+  return executor;
+}
+
 MS_HCCL_REG_KERNEL(AllToAllv, HcomAllToAllKernel);
 }  // namespace mindspore::kernel
