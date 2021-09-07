@@ -62,7 +62,9 @@ class AnalysisSchedule {
   void Check() {
     MS_LOG(DEBUG) << "The active thread count: " << activeThreadCount_;
     if (activeThreadCount_ == 0) {
+      MS_LOG(DEBUG) << "Before SetNext, The active thread count: " << activeThreadCount_;
       SetNextRunnableImpl();
+      MS_LOG(DEBUG) << "After SetNext, The active thread count: " << activeThreadCount_;
     } else if (activeThreadCount_ < 0) {
       MS_LOG(ERROR) << "There is something wrong. active thread count: " << activeThreadCount_;
     }
@@ -222,25 +224,24 @@ class AsyncAbstract : public std::enable_shared_from_this<AsyncAbstract> {
       // The active thread count should be dropped if it can't run. It will be added when it can run.
       MS_LOG(DEBUG) << this << " continue runnable: " << runnable_ << " result: " << (result_ ? result_.get() : 0);
       bool hasEnterWaiting = false;
-      if (!runnable_) {
-        AnalysisSchedule::GetInstance().EnterWaiting();
-        hasEnterWaiting = true;
-      }
-      MS_LOG(DEBUG) << this << " runnable: " << runnable_ << " result: " << (result_ ? result_.get() : 0);
       {
         std::unique_lock<std::mutex> lock(lock_);
+        if (!runnable_) {
+          AnalysisSchedule::GetInstance().EnterWaiting();
+          hasEnterWaiting = true;
+        }
         condition_var_.wait(lock, [this] { return runnable_; });
-      }
-      if (hasEnterWaiting) {
-        AnalysisSchedule::GetInstance().LeaveWaiting();
-      }
-      MS_LOG(DEBUG) << this << " continue runnable: " << runnable_ << " result: " << (result_ ? result_.get() : 0);
+        runnable_ = false;
+        if (hasEnterWaiting) {
+          AnalysisSchedule::GetInstance().LeaveWaiting();
+        }
 
-      StaticAnalysisException::Instance().CheckException();
-      SetUnrunnable();
-      if (result_ != nullptr) {
-        MS_LOG(DEBUG) << this << " Return  result: " << (result_ ? result_.get() : 0);
-        return result_;
+        MS_LOG(DEBUG) << this << " continue runnable: " << runnable_ << " result: " << (result_ ? result_.get() : 0);
+        StaticAnalysisException::Instance().CheckException();
+        if (HasResult()) {
+          MS_LOG(DEBUG) << this << " Return  result: " << (result_ ? result_.get() : 0);
+          return result_;
+        }
       }
       // Push to list
       AnalysisSchedule::GetInstance().Add2Schedule(shared_from_this());
@@ -259,14 +260,10 @@ class AsyncAbstract : public std::enable_shared_from_this<AsyncAbstract> {
     }
     condition_var_.notify_one();
   }
-  void SetUnrunnable() {
-    std::lock_guard<std::mutex> lock(lock_);
-    runnable_ = false;
-  }
 
   int count() const { return count_; }
 
-  bool HasResult() { return result_ != nullptr; }
+  bool HasResult() { return hasResult.load(); }
   // Not wait
   AbstractBasePtr TryGetResult() {
     std::lock_guard<std::mutex> lock(lock_);
@@ -276,6 +273,7 @@ class AsyncAbstract : public std::enable_shared_from_this<AsyncAbstract> {
     MS_EXCEPTION_IF_NULL(result);
     std::lock_guard<std::mutex> lock(lock_);
     result_ = result;
+    hasResult.store(true);
   }
   std::string ToString() {
     std::ostringstream buffer;
@@ -289,6 +287,7 @@ class AsyncAbstract : public std::enable_shared_from_this<AsyncAbstract> {
   std::condition_variable condition_var_;
   bool runnable_{false};
   int count_{0};
+  std::atomic_bool hasResult{false};  // Avoid to recursive Lock in SetNextRunnable()
   AbstractBasePtr result_{nullptr};
 };
 
