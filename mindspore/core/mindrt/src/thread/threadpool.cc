@@ -63,6 +63,7 @@ void Worker::Run() {
   while (alive_) {
     if (RunLocalKernelTask()) {
       spin_count_ = 0;
+      continue;
     } else {
       YieldAndDeactive();
     }

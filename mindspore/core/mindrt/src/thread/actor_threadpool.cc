@@ -38,6 +38,7 @@ void ActorWorker::RunWithSpin() {
     // only run either local KernelTask or PoolQueue ActorTask
     if (RunLocalKernelTask() || RunQueueActorTask()) {
       spin_count_ = 0;
+      continue;
     } else {
       YieldAndDeactive();
     }
