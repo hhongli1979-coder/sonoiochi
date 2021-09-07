@@ -29,6 +29,9 @@ namespace mindspore::kernel {
 int MatmulInt8CPUKernel::Init() {
   CHECK_LESS_RETURN(in_tensors_.size(), 2);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  MS_CHECK_TRUE_RET(in_tensors_[kInputIndex]->shape().size() >= 2, RET_ERROR);
+  MS_CHECK_TRUE_RET(in_tensors_[kWeightIndex]->shape().size() >= 2, RET_ERROR);
+  MS_CHECK_TRUE_RET(out_tensors_[kOutputIndex]->shape().size() >= 2, RET_ERROR);
   InitParameter();
 
   auto ret = MatmulBaseInt8CPUKernel::Init();
