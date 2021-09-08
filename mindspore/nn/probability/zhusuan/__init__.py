@@ -16,3 +16,5 @@
 
 from .framework import BayesianNet
 from .variational import ELBO
+from .evaluation import is_loglikelihood
+from .toolkit import *

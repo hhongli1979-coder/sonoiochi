@@ -14,14 +14,17 @@
 # ============================================================================
 """ Utils """
 
+import os
+import gzip
+import urllib.request
 from PIL import Image
 import numpy as np
 
 from mindspore.common import dtype as mstype
 import mindspore.dataset as ds
 import mindspore.dataset.transforms.c_transforms as C
-import mindspore.dataset.transforms.vision.c_transforms as CV
-from mindspore.dataset.transforms.vision import Inter
+import mindspore.dataset.vision.c_transforms as CV
+from mindspore.dataset.vision import Inter
 
 
 def create_dataset(data_path, batch_size=32, repeat_size=1,
@@ -94,3 +97,38 @@ def save_img(data, name, size=32, num=32):
         im = Image.fromarray(img_data, 'L')
         imgs.paste(im, (int(j) * size, (i % 8) * size))
     imgs.save(name)
+
+def unzip_gz(file_name):
+    """
+    Unzip utils
+    """
+    f_name = file_name.replace(".gz", "")
+    g_file = gzip.GzipFile(file_name)
+    open(f_name, "wb+").write(g_file.read())
+    g_file.close()
+
+
+def download_mnist():
+    """
+    Download mnist if not exists
+    """
+    print("Downloading MNIST ... ")
+    url_base = 'https://storage.googleapis.com/cvdf-datasets/mnist/'
+
+    key_file = {
+        'train_img':('train-images-idx3-ubyte.gz', 'train/'),
+        'train_label':('train-labels-idx1-ubyte.gz', 'train/'),
+        'test_img':('t10k-images-idx3-ubyte.gz', 'test/'),
+        'test_label':('t10k-labels-idx1-ubyte.gz', 'test/'),
+    }
+
+    os.makedirs("data/MNIST/train", exist_ok = True)
+    os.makedirs("data/MNIST/test", exist_ok = True)
+
+    for v in key_file.values():
+        file_path = "data/MNIST/" + v[1] + v[0]
+        urllib.request.urlretrieve(url_base + v[0], file_path)
+        unzip_gz(file_path)
+        os.remove(file_path)
+
+    print("Done")
