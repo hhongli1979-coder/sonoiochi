@@ -41,16 +41,16 @@ def create_dataframe(num_parallel_workers=12):
         dataset
     """
 
-    ds.config.set_num_parallel_workers(2)
+    ds.config.set_num_parallel_workers(16)
     print("running large test... may take a while create files iwth createbig.sh first")
     df = ds.read_csv(["big*.csv"])
     #df = ds.read_csv(["test.csv", "test2.csv"])
-    ##df = df.mean()
+    df = df.mean()
     de_result =df.compute()
     print("DE Result1 is ", de_result)
-    df = pd.read_csv("all.csv")
-    df = df.mean(axis=0)
-    print("pandas result1 is", df)
+    #df = pd.read_csv("all.csv")
+    #df = df.mean(axis=0)
+    #print("pandas result1 is", df)
 
 
 

@@ -48,26 +48,29 @@ Status ComposePandasOp::Compute(const TensorRow &inputs, TensorRow *outputs) {
   //Can switch on type of panddas factory here... if python fn do things differently
   if (!init_ops_){
     //if Factory if python factory
-    std::vector<std::shared_ptr<TensorOp>> tensor_ops;
-    py::list pyfunc_ops;
-    for (auto &op_ir : ops_ir_) {
+    std::unique_lock<std::mutex> lock(mutex_);
+    if (!init_ops_){
+      std::vector<std::shared_ptr<TensorOp>> tensor_ops;
+      py::list pyfunc_ops;
+      for (auto &op_ir : ops_ir_) {
 	std::shared_ptr<transforms::PandasOperation> op = std::static_pointer_cast<transforms::PandasOperation>(op_ir);
         //transforms::PandasOperation pandas_op = reinterpret_cast<transforms::PandasOperation>(op);
         py::function func = op->BuildPython();
         //py::function func = reinterpret_cast<std::shared_ptr<transforms::PandasOperation>>(op_ir)->BuildPython();
 	pyfunc_ops.append(func);
-    }
+      }
 
-    py::gil_scoped_acquire gil_acquire;
-    py::object py_trans = py::module::import("mindspore.dataset.transforms.py_transforms");
-    py::object comp_fn = py_trans.attr("Compose");
-    ops_.push_back(std::make_shared<PyFuncOp>( comp_fn(pyfunc_ops)));
+      py::gil_scoped_acquire gil_acquire;
+      py::object py_trans = py::module::import("mindspore.dataset.transforms.py_transforms");
+      py::object comp_fn = py_trans.attr("Compose");
+      ops_.push_back(std::make_shared<PyFuncOp>( comp_fn(pyfunc_ops)));
     //(void)std::transform(ops_ir_.begin(), ops_ir_.end(), std::back_inserter(tensor_ops),
     //                            [](std::shared_ptr<TensorOperation> op) -> std::shared_ptr<TensorOp> { return op->BuildPython(); });
     
     
     //TODO: else if factory is ME
-    init_ops_ = true;
+      init_ops_ = true;
+    }
   }
   IO_CHECK_VECTOR(inputs, outputs);
   TensorRow in_rows = inputs;

@@ -160,12 +160,10 @@ def _find_files(patterns):
         return file_list
 
 def read_csv(files):
-    print("ROBIN files before", files)
     files = _find_files(files)
-    print("ROBIN files after", files)
     if not type(files) == list:
         files = [files]
-    print("ROBIN files after2", files)
+    print("ROBIN read csv, all files are ", files)
     #return GeneratorDataframe(ListDataset(Put()(files)), column_names="values",shuffle=False, python_multiprocessing=False)
     return GeneratorDataframe(ListDataset(Put()(files)), column_names="values",shuffle=False, python_multiprocessing=False).map(operations=c_trans.PandasOp("ReadCSV",""))
     #return GeneratorDataframe(Put()(files), column_names="values").map([Get(),orig_pd.read_csv, Put()])

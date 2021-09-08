@@ -40,13 +40,13 @@ def create_dataframe(num_parallel_workers=12):
     Returns:
         dataset
     """
-    ds.config.set_num_parallel_workers(3)
+    ds.config.set_num_parallel_workers(2)
     #df = ds.read_csv(["test.csv"])
-    df = ds.read_csv(["test.csv"])
+    df = ds.read_csv(["test.csv", "test2.csv"])
     #df = ds.read_csv(["test.csv", "test2.csv", "test3.csv", "test4.csv"])
-    df = df.mean()
+    #df = df.mean()
     de_result =df.compute()
-    print("DE Result1 is ", de_result)
+    #print("DE Result1 is ", de_result)
     df = pd.read_csv("test.csv")
     df = df.mean(axis=0)
     print("pandas result1 is", df)

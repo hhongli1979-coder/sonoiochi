@@ -68,9 +68,12 @@ class PandasAdd:
 
 _kv = {}
 _count = 0
+_class_id = 0
 class Get:
     def __init__(self):
-        pass
+        global _class_id
+        _class_id+= 1
+        self.class_id = _class_id
     def __call__(self, d):
         global _kv
         #print("ROBIN: get", d, _kv,flush=True)
@@ -82,20 +85,28 @@ class Get:
                     e.append(_kv.pop(d[i]))
                 else:
                     e.append(_kv.pop(d))
-                #print("ROBIN: get list i",i, d, flush=True)
-            e = orig_pd.concat(e, join="inner")
+                #print("ROBIN: get list class id", self.class_id," i ",i, d, flush=True)
+            all_e = orig_pd.concat(e, join="inner")
+            #print("ROBIN: get list class id", self.class_id," e ",e, d, flush=True)
             return all_e
 
         if d.size ==1:
             e = _kv.pop(int(d))
+            #print("ROBIN: get single class id", self.class_id," e ",e, d, flush=True)
             return e
         e=[]
         for i in range(d.size):
             e.append(_kv.pop(d[i]))
+            #print("ROBIN: get list class id", self.class_id," i ",i, d, flush=True)
+            all_e = orig_pd.concat(e, join="inner")
         e = orig_pd.concat(e, join="inner")
+        #print("ROBIN: get list class id", self.class_id," e ",e, d, flush=True)
         return e
 class Put:
     def __init__(self):
+        global _class_id
+        #_class_id+= 1
+        self.class_id = _class_id
         pass
     def __call__(self, df):
         global _count
@@ -114,26 +125,29 @@ class Put:
             _kv[i] = df
             return np.array(i)
 def read_csv(filename):
+    #print("In read_csv", filename, flush=True)
     if not isinstance(filename, str):
         print("Bad filename.. temp use test1.csv")
-        fillename = test1.csv
+        #filename = "test.csv"
     return orig_pd.read_csv(filename) 
 def pandas_factory(fn_name, fn_args):
     ##todo -- parse fn_args
     if fn_name == "SumCount":
+        #print("in pandas_factory, SumCount", flush=True)
         return PandasSumCount() 
     elif fn_name == "ReduceMean":
+        #print("in pandas_factory, ReduceMean", flush=True)
         return PandasReduceMean() 
     elif fn_name == "Sum":
         return PandasSum() 
-    elif fn_name == "CSVReader":
-        return PandasAdd(1) 
     elif fn_name == "Get":
         return Get()
     elif fn_name == "Put":
         return Put()
     elif fn_name == "ReadCSV":
-        return orig_pd.read_csv
+        #print("in pandas_factory, read_csv", flush=True)
+        return read_csv
+        ##return orig_pd.read_csv
 
     else:
         print("Function", fn_name, " not supported in pandas_factory for now", flush=True)

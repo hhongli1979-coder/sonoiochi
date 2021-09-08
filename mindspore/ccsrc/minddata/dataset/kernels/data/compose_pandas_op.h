@@ -66,6 +66,7 @@ class ComposePandasOp : public TensorOp {
   std::vector<std::shared_ptr<TensorOperation>> ops_ir_;
   std::vector<std::shared_ptr<TensorOp>> ops_;
   bool init_ops_;
+  std::mutex mutex_;
 };
 }  // namespace dataset
 }  // namespace mindspore
