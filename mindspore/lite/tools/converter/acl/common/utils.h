@@ -28,6 +28,8 @@ namespace acl {
 STATUS GetShapeVectorFromCNode(const mindspore::CNodePtr &cnode, std::vector<int64_t> *shape_vector);
 
 TypeId GetTypeFromNode(const AnfNodePtr &node);
+
+std::vector<int> GetIntParameterData(const ParameterPtr &param_ptr);
 }  // namespace acl
 }  // namespace lite
 }  // namespace mindspore

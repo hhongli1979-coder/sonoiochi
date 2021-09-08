@@ -208,16 +208,7 @@ class Profiler:
                 raise ValueError(msg)
             self._output_path, _ = os.path.split(job_dir)
 
-        env_rank_id = os.getenv("RANK_ID")
-        env_table_file = os.getenv("RANK_TABLE_FILE")
-        env_hccl_path = os.getenv("MINDSPORE_HCCL_CONFIG_PATH")
-        # Determine whether it is multi card training.
-        if env_rank_id and (env_table_file or env_hccl_path):
-            self._profile_communication = kwargs.pop("profile_communication", False)
-        if "profile_communication" in kwargs:
-            kwargs.pop("profile_communication")
-            logger.warning("The profile_communication parameter is invalid in single device training "
-                           " which doesn't work.")
+        self._profile_communication = kwargs.pop("profile_communication", False)
         if not isinstance(self._profile_communication, bool):
             raise TypeError("The parameter profile_communication must be bool.")
         if self._profile_communication:
@@ -244,8 +235,11 @@ class Profiler:
     def _ascend_analyse(self):
         """Collect and analyse ascend performance data"""
         self._rank_size = 1
+        self._profile_communication = False
         if GlobalComm.INITED:
             self._rank_size = get_group_size()
+            self._profile_communication = True
+
         release()
 
         job_id = self._get_profiling_job_id()
@@ -449,7 +443,7 @@ class Profiler:
             optime_parser (OPComputeTimeParserParser): The parser instance for AI Core
                 operator execution time calculation.
         """
-        timeline_analyser = AscendTimelineGenerator(self._output_path, self._rank_id, self._rank_size)
+        timeline_analyser = AscendTimelineGenerator(self._output_path, self._dev_id, self._rank_id, self._rank_size)
         # Get framework info
         integrator = Integrator(self._output_path, self._rank_id)
         aicore_detail_data = integrator.get_aicore_detail_data()
@@ -675,7 +669,7 @@ class Profiler:
             os.chmod(self._output_path, stat.S_IRUSR | stat.S_IWUSR | stat.S_IXUSR)
         else:
             logger.warning("The target dir already exists. "
-                           "There may be some old profiling data, and they will be rewrote in the end.")
+                           "There may be some old profiling data, and they will be rewritten in the end.")
 
     def _analyse_hccl_info(self):
         """Analyse hccl info."""
