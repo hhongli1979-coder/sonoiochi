@@ -249,7 +249,7 @@ std::shared_ptr<LaunchKernel> AscendDeviceAddress::CreateLaunchTransData(const s
 
 bool AscendDeviceAddress::SyncDeviceToHostAndConvertFormatBasedOnTransData(const std::vector<size_t> &host_shape,
                                                                            size_t size, mindspore::TypeId type,
-                                                                           void *host_ptr) const {
+                                                                           void *const host_ptr) const {
   bool sync_ok = true;
   const std::string dst_format = kOpFormat_NCHW;
   if (launch_transdata_ == nullptr) {

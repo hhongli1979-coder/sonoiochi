@@ -31,7 +31,7 @@ class LaunchKernel {
   void LaunchSingleKernel(const std::vector<uint8_t *> &inputs_addr);
   void FreeOutputAndWorkspaceDeviceMem();
 
-  virtual void FreeDeviceMem(void *addr) = 0;
+  virtual void FreeDeviceMem(void *const addr) = 0;
   virtual size_t AlignSizeForLaunchKernel(size_t size) = 0;
   virtual uint8_t *AllocDeviceMem(size_t size) = 0;
   virtual void KernelSelect(std::shared_ptr<session::KernelGraph> kernel_graph) = 0;

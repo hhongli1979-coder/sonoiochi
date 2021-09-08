@@ -23,7 +23,7 @@
 #include "backend/session/anf_runtime_algorithm.h"
 
 namespace mindspore::device::ascend {
-void AscendLaunchTransData::FreeDeviceMem(void *addr) { AscendLaunchKernel::FreeDeviceMem(addr); }
+void AscendLaunchTransData::FreeDeviceMem(void *const addr) { AscendLaunchKernel::FreeDeviceMem(addr); }
 
 size_t AscendLaunchTransData::AlignSizeForLaunchKernel(size_t size) {
   return AscendLaunchKernel::AlignSizeForLaunchKernel(size);
