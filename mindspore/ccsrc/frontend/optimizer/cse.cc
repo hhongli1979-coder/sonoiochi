@@ -133,15 +133,11 @@ static bool HasSideEffect(const AnfNodePtr &node) {
 }
 
 // If true do not merge the node.
-bool CSE::CheckRandomEffect(const AnfNodePtr &main, const AnfNodePtr &node) const {
+bool CSE::CheckRandomEffect(const AnfNodePtr &main) const {
   bool has_random_effect = false;
   auto prim_main = GetCNodePrimitive(main);
-  auto prim_node = GetCNodePrimitive(node);
-  // if has random effect, when generate by different op (not same object), do not merge.
+
   if (prim_main != nullptr) {
-    if (prim_main == prim_node) {
-      return false;
-    }
     auto effect_val = prim_main->GetAttr(GRAPH_FLAG_RANDOM_EFFECT);
     if (effect_val != nullptr && effect_val->isa<BoolImm>()) {
       has_random_effect = GetValue<bool>(effect_val);
@@ -199,7 +195,7 @@ bool CSE::CheckReplace(const AnfNodePtr &main, const AnfNodePtr &node, bool chec
       }
     }
     // When appsame is true, check if has random effect do not merge
-    if (CheckRandomEffect(c_main, c_node)) {
+    if (CheckRandomEffect(c_main)) {
       return false;
     }
     return true;

@@ -36,7 +36,7 @@ class CSE {
 
   virtual bool CheckReplace(const AnfNodePtr &main, const AnfNodePtr &node, bool check_side_effect = true) const;
 
-  virtual bool CheckRandomEffect(const AnfNodePtr &main, const AnfNodePtr &node) const;
+  virtual bool CheckRandomEffect(const AnfNodePtr &main) const;
 
   virtual bool Cse(const FuncGraphPtr root, const FuncGraphManagerPtr manager) const;
 
