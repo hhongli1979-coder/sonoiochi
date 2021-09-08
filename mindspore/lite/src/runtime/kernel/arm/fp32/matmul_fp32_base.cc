@@ -153,11 +153,11 @@ int MatmulFp32BaseCPUKernel::InitBiasData() {
 
 int MatmulFp32BaseCPUKernel::InitMatrixA(const float *src_ptr) {
   if (vec_matmul_) {
-    memcpy(a_pack_ptr_, src_ptr, params_->batch * params_->deep_ * sizeof(float));
+    memcpy(a_pack_ptr_, src_ptr, a_batch_ * params_->deep_ * sizeof(float));
     return RET_OK;
   }
 
-  for (int i = 0; i < params_->batch; i++) {
+  for (int i = 0; i < a_batch_; i++) {
     const float *src = src_ptr + i * params_->deep_ * params_->row_;
     float *dst = a_pack_ptr_ + i * params_->deep_ * params_->row_align_;
     if (params_->a_transpose_) {
@@ -171,7 +171,7 @@ int MatmulFp32BaseCPUKernel::InitMatrixA(const float *src_ptr) {
 
 int MatmulFp32BaseCPUKernel::InitMatrixB(const float *src_ptr) {
   if (vec_matmul_) {
-    for (int i = 0; i < params_->batch; i++) {
+    for (int i = 0; i < b_batch_; i++) {
       const float *src_data = src_ptr + i * params_->deep_ * params_->col_;
       float *dst = b_pack_ptr_ + i * params_->deep_ * params_->col_align_;
       if (params_->b_transpose_) {
@@ -195,7 +195,7 @@ int MatmulFp32BaseCPUKernel::InitMatrixB(const float *src_ptr) {
     return RET_OK;
   }
 
-  for (int i = 0; i < params_->batch; i++) {
+  for (int i = 0; i < b_batch_; i++) {
     const float *src = src_ptr + i * params_->deep_ * params_->col_;
     float *dst = b_pack_ptr_ + i * params_->deep_ * params_->col_align_;
     if (params_->b_transpose_) {
@@ -294,7 +294,7 @@ int MatmulFp32BaseCPUKernel::Init() {
   col_tile_ = C8NUM;
 #endif
   params_->row_align_ = UP_ROUND(params_->row_, row_tile_);
-  matrix_a_pack_size_ = params_->batch * params_->row_align_ * params_->deep_;
+  matrix_a_pack_size_ = a_batch_ * params_->row_align_ * params_->deep_;
   if (matrix_a_pack_size_ < 0) {
     MS_LOG(ERROR) << "Matrix pack size is negative "
                   << "matrix_a_pack_size=" << matrix_a_pack_size_;
@@ -319,12 +319,12 @@ int MatmulFp32BaseCPUKernel::Init() {
     // only copy weight data
     // resize or run to pack
     auto b_tensor = in_tensors_[1];
-    src_b_ = reinterpret_cast<float *>(malloc(params_->batch * params_->deep_ * params_->col_ * sizeof(float)));
+    src_b_ = reinterpret_cast<float *>(malloc(b_batch_ * params_->deep_ * params_->col_ * sizeof(float)));
     if (src_b_ == nullptr) {
       MS_LOG(ERROR) << "matmul fp16 src_b_ is failed!";
       return RET_ERROR;
     }
-    memcpy(src_b_, b_tensor->data_c(), params_->batch * params_->deep_ * params_->col_ * sizeof(float));
+    memcpy(src_b_, b_tensor->data_c(), b_batch_ * params_->deep_ * params_->col_ * sizeof(float));
   }
   return RET_OK;
 }
@@ -338,8 +338,8 @@ void MatmulFp32BaseCPUKernel::FreeBuffSrcB() {
 
 int MatmulFp32BaseCPUKernel::ReSize() {
   ResizeParameter();
-  matrix_a_pack_size_ = params_->batch * params_->row_align_ * params_->deep_;
-  matrix_b_pack_size_ = params_->batch * params_->col_align_ * params_->deep_;
+  matrix_a_pack_size_ = a_batch_ * params_->row_align_ * params_->deep_;
+  matrix_b_pack_size_ = b_batch_ * params_->col_align_ * params_->deep_;
   if (matrix_a_pack_size_ < 0 || matrix_b_pack_size_ < 0) {
     MS_LOG(ERROR) << "Matrix pack size is negative "
                   << "matrix_a_pack_size=" << matrix_a_pack_size_ << "matrix_b_pack_size=" << matrix_b_pack_size_;
@@ -397,7 +397,7 @@ int MatmulFp32BaseCPUKernel::InitTmpOutBuffer() {
   return RET_OK;
 }
 
-int MatmulFp32BaseCPUKernel::Run() {
+int MatmulFp32BaseCPUKernel::CheckConst() {
   if (!params_->a_const_) {
     auto a_ptr = reinterpret_cast<float *>(in_tensors_.at(0)->data_c());
     CHECK_NULL_RETURN(a_ptr);
@@ -431,10 +431,30 @@ int MatmulFp32BaseCPUKernel::Run() {
     MS_LOG(ERROR) << "InitTmpOutBuffer error!";
     return ret;
   }
+  return RET_OK;
+}
 
+int MatmulFp32BaseCPUKernel::Run() {
+  auto ret = CheckConst();
   for (int i = 0; i < params_->batch; ++i) {
-    batch_a_ptr_ = a_pack_ptr_ + i * params_->row_align_ * params_->deep_;
-    batch_b_ptr_ = b_pack_ptr_ + i * params_->deep_ * params_->col_align_;
+    if (!a_broadcast_ && !b_broadcast_) {
+      batch_a_ptr_ = a_pack_ptr_ + i * params_->row_align_ * params_->deep_;
+      batch_b_ptr_ = b_pack_ptr_ + i * params_->deep_ * params_->col_align_;
+    } else if (!a_broadcast_ && b_broadcast_) {
+      batch_a_ptr_ = a_pack_ptr_ + i * params_->row_align_ * params_->deep_;
+      batch_b_ptr_ = b_pack_ptr_ +
+                     (b_mask_[0] * (i / channel_) + b_mask_[1] * (i % channel_)) * params_->deep_ * params_->col_align_;
+    } else if (a_broadcast_ && !b_broadcast_) {
+      batch_a_ptr_ = a_pack_ptr_ +
+                     (a_mask_[0] * (i / channel_) + a_mask_[1] * (i % channel_)) * params_->row_align_ * params_->deep_;
+      batch_b_ptr_ = b_pack_ptr_ + i * params_->deep_ * params_->col_align_;
+    } else {
+      batch_a_ptr_ = a_pack_ptr_ +
+                     (a_mask_[0] * (i / channel_) + a_mask_[1] * (i % channel_)) * params_->row_align_ * params_->deep_;
+      batch_b_ptr_ = b_pack_ptr_ +
+                     (b_mask_[0] * (i / channel_) + b_mask_[1] * (i % channel_)) * params_->deep_ * params_->col_align_;
+    }
+
     if (vec_matmul_) {
       batch_c_ptr_ = output_data_ + i * params_->row_ * params_->col_align_;
     } else {
