@@ -16,6 +16,9 @@
 
 #ifndef MINDSPORE_CORE_UTILS_FLAGS_H
 #define MINDSPORE_CORE_UTILS_FLAGS_H
+
+#include "utils/visible.h"
+
 namespace mindspore {
 extern const char GRAPH_FLAG_MIX_PRECISION_FP16[];
 extern const char GRAPH_FLAG_MIX_PRECISION_FP32[];
@@ -27,7 +30,7 @@ extern const char GRAPH_FLAG_SIDE_EFFECT[];
 extern const char GRAPH_FLAG_SIDE_EFFECT_IO[];
 extern const char GRAPH_FLAG_SIDE_EFFECT_MEM[];
 extern const char GRAPH_FLAG_SIDE_EFFECT_EXCEPTION[];
-extern const char GRAPH_FLAG_SIDE_EFFECT_PROPAGATE[];
+extern const char MS_CORE_API GRAPH_FLAG_SIDE_EFFECT_PROPAGATE[];
 extern const char GRAPH_FLAG_SIDE_EFFECT_BACKPROP[];
 
 extern const char PY_PRIM_METHOD_INFER[];
