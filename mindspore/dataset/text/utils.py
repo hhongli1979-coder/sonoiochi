@@ -27,7 +27,7 @@ from .validators import check_from_file, check_from_list, check_from_dict, check
     check_from_dataset_sentencepiece, check_from_file_sentencepiece, check_save_model
 
 __all__ = [
-    "Vocab", "SentencePieceVocab", "to_str", "to_bytes", "Vectors","Glove"
+    "Vocab", "SentencePieceVocab", "to_str", "to_bytes", "Vectors", "Glove"
 ]
 
 
@@ -442,7 +442,7 @@ class Glove(Vectors):
              tensor; can be any function that takes in a Tensor and returns a Tensor of the same size (default=None)
         max_vectors(int, optional):this can be used to limit the number of pre-trained vectors loaded.
             Most pre-trained vector sets are sorted in the descending order of word frequency. Thus, in
-            situations where the entire set doesn¡¯t fit in memory, or is not needed for another reason,
+            situations where the entire set doesnt fit in memory, or is not needed for another reason,
             passing max_vectors can limit the size of the loaded set. (default=None)
 
     Examples:
@@ -456,3 +456,4 @@ class Glove(Vectors):
     def __init__(self, file_path, unknown_init=None, max_vectors=None):
         super(Glove, self).__init__(file_path, unknown_init=unknown_init,
                                        max_vectors=max_vectors)
+                                       
