@@ -27,7 +27,7 @@ class AscendLaunchKernel : public LaunchKernel {
   explicit AscendLaunchKernel(void *stream) : LaunchKernel(stream) {}
   virtual ~AscendLaunchKernel() = default;
 
-  void FreeDeviceMem(void *addr) override;
+  void FreeDeviceMem(void *const addr) override;
   size_t AlignSizeForLaunchKernel(size_t size) override;
   uint8_t *AllocDeviceMem(size_t size) override;
   void KernelSelect(std::shared_ptr<session::KernelGraph> kernel_graph) override;
