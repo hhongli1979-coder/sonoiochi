@@ -39,7 +39,7 @@ class AscendLaunchTransData : public AscendLaunchKernel {
   ~AscendLaunchTransData() override = default;
 
   void SetInputAddr(uint8_t *input_addr) override { input_addr_ = input_addr; }
-  void FreeDeviceMem(void *addr) override;
+  void FreeDeviceMem(void *const addr) override;
   size_t AlignSizeForLaunchKernel(size_t size) override;
   uint8_t *AllocDeviceMem(size_t size) override;
   void KernelSelect(std::shared_ptr<session::KernelGraph> kernel_graph) override;
