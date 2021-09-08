@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,14 +18,16 @@ use to_bytes and to_str to encode and decode strings into a specified format.
 """
 from enum import IntEnum
 
-import numpy as np
+import os
+import mindspore
 import mindspore._c_dataengine as cde
+import numpy as np
 
 from .validators import check_from_file, check_from_list, check_from_dict, check_from_dataset, \
     check_from_dataset_sentencepiece, check_from_file_sentencepiece, check_save_model
 
 __all__ = [
-    "Vocab", "SentencePieceVocab", "to_str", "to_bytes"
+    "Vocab", "SentencePieceVocab", "to_str", "to_bytes", "Vectors", "Glove"
 ]
 
 
@@ -344,3 +346,113 @@ class SPieceTokenizerLoadType(IntEnum):
     """
     FILE = 0
     MODEL = 1
+
+
+class Vectors(cde.VectorsOp):
+    """
+    Vectors object that is used to lookup tokens.
+
+    It contains a map that maps each token(str)/tokens(list(str)) to a tensor(Tensor).
+    Args:
+        file_path(str): Word vector file path
+        unknown_init(callable, optional):by default, initialize out-of-vocabulary word vectors to zero
+             vectors; can be any function that takes in a Tensor and returns a Tensor of the same size (default=None)
+        max_vectors(int, optional):this can be used to limit the number of pre-trained vectors loaded.
+            Most pre-trained vector sets are sorted in the descending order of word frequency. Thus, in
+            situations where the entire set doesn’t fit in memory, or is not needed for another reason,
+            passing max_vectors can limit the size of the loaded set. (default=None)
+
+    Examples:
+        >>> import numpy as np
+        >>>
+        >>> trainpath = "../data/dataset/testVectors/train.txt"  #Pre-train word vectors needed
+        >>> myUnk = Tensor(np.array([-1, -1, -1, -1, -1]))
+        >>> myMaxVectors = 5
+        >>> vector = text.Vectors(file_path=trainpath, unknown_init=myUnk, max_vectors=myMaxVectors)
+    """
+
+    def __init__(self, file_path, unknown_init=None, max_vectors=None):
+        if not os.path.exists(file_path):
+            print("Error:Sorry, the file does not exist.")
+            raise FileNotFoundError("Sorry, the file does not exist.")
+        if max_vectors is not None and max_vectors <= 0:
+            print("Error:max_vectors cannot be less than or equal to zero.")
+            raise ValueError("max_vectors cannot be less than or equal to zero.")
+
+        if unknown_init is None:
+            unknown_ = mindspore.Tensor([])
+            flag = 0
+        else:
+            unknown_ = unknown_init
+            flag = 1
+        self.unknown_init = unknown_() if hasattr(unknown_, '__call__') else unknown_
+        self.max_vectors = -1 if max_vectors is None else max_vectors
+        self.tensor_dict = super().make_vector(file_path, self.max_vectors)
+        self.dim = len(list(self.tensor_dict.values())[0])
+        if flag == 1 and self.unknown_init.asnumpy().shape[0] != self.dim:
+            print("Error:The count of `unknown_init`s element is different with word vector.")
+            raise TypeError("The count of `unknown_init`s element is different with word vector.")
+
+    def lookup(self, tokens, lower_case_backup=False):
+        """
+            Find the tensor corresponding to the token
+
+            Args:
+                tokens(str or list of str): Words or lists of words
+                lower_case_backup(bool, optional): Whether to find the lowercase form of the word (default=False)
+
+            Returns:
+                tensor
+
+            Examples:
+                >>> import numpy as np
+                >>>
+                >>> trainpath = "../data/dataset/testVectors/train.txt"  #Pre-train word vectors needed
+                >>> myUnk = Tensor(np.array([-1, -1, -1, -1, -1]))
+                >>> myMaxVectors = 5
+                >>> vector = text.Vectors(file_path=trainpath, unknown_init=myUnk, max_vectors=myMaxVectors)
+                >>> testString = ['the', '.', 'that', 'of', 'am']  #set the testString according to Pre-train word vectors
+                >>> print(vector.lookup(testString))
+        """
+
+        if not isinstance(tokens, list):
+            if not isinstance(tokens, str):
+                raise TypeError('tokens should be a str or a list(str)')
+            if tokens is str:
+                tokens = tokens.split()
+            else:
+                for i in tokens:
+                    if not isinstance(i, str):
+                        raise TypeError('tokens should be a str or a list(str)')
+
+        if lower_case_backup:
+            tokens = [token.lower() for token in tokens]
+        array = super().lookup(self.tensor_dict, tokens, self.unknown_init.asnumpy(), self.dim)
+        tensor = mindspore.Tensor(array).reshape(len(tokens), self.dim)
+        return tensor
+
+class Glove(Vectors):
+    """
+    Glove object that is used to lookup tokens in pre-train words set.
+
+    It contains a map that maps each token(str)/tokens(list(str)) to a tensor(Tensor).
+    Args:
+        file_path(str): Word vector file path
+        unknown_init(callable, optional):by default, initialize out-of-vocabulary word vectors to zero
+            tensor; can be any function that takes in a Tensor and returns a Tensor of the same size (default=None)
+        max_vectors(int, optional):this can be used to limit the number of pre-trained vectors loaded.
+            Most pre-trained vector sets are sorted in the descending order of word frequency. Thus, in
+            situations where the entire set doesn't fit in memory, or is not needed for another reason,
+            passing max_vectors can limit the size of the loaded set. (default=None)
+
+    Examples:
+        >>> import numpy as np
+        >>>
+        >>> trainpath = "../data/dataset/testVectors/train.txt"  #Pre-train word vectors needed
+        >>> myUnk = Tensor(np.array([-1, -1, -1, -1, -1]))
+        >>> myMaxVectors = 5
+        >>> glove = text.Glove(file_path=trainpath, unknown_init=myUnk, max_vectors=myMaxVectors)
+    """
+    def __init__(self, file_path, unknown_init=None, max_vectors=None):
+        super(Glove, self).__init__(file_path, unknown_init=unknown_init,
+                                    max_vectors=max_vectors)
