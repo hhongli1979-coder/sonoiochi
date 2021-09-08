@@ -28,9 +28,12 @@
 #include "toolchain/slog.h"
 #include "runtime/base.h"
 #include "runtime/device/ascend/profiling/profiling_callback_register.h"
+#include "profiler/device/ascend/ascend_profiling.h"
 
 using std::map;
 using std::string;
+using mindspore::profiler::ascend::AscendProfiler;
+
 namespace mindspore {
 namespace device {
 namespace ascend {
@@ -50,9 +53,9 @@ class ProfilingManager {
   bool StopProfiling();
 
   inline bool IsProfiling() const {
-    auto context = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(context);
-    return context->get_param<bool>(MS_CTX_ENABLE_PROFILING);
+    auto ascend_profiler = AscendProfiler::GetInstance();
+    MS_EXCEPTION_IF_NULL(ascend_profiler);
+    return ascend_profiler->GetProfilingEnableFlag();
   }
   Status PluginInit() const;
   void PluginUnInit() const;
