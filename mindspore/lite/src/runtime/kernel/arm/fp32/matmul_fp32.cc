@@ -32,7 +32,10 @@ void MatmulCPUKernel::InitShapeA() {
   for (size_t i = 0; i < a_shape.size() - 2; ++i) {
     batch *= a_shape[i];
   }
-  params_->batch = batch;
+  a_batch_ = batch;
+  if (params_->batch < batch) {
+    params_->batch = batch;
+  }
   params_->row_ = params_->a_transpose_ ? a_shape[a_shape.size() - 1] : a_shape[a_shape.size() - 2];
   params_->deep_ = params_->a_transpose_ ? a_shape[a_shape.size() - 2] : a_shape[a_shape.size() - 1];
 }
@@ -44,9 +47,39 @@ void MatmulCPUKernel::InitShapeB() {
   for (size_t i = 0; i < b_shape.size() - 2; ++i) {
     batch *= b_shape[i];
   }
-  params_->batch = batch;
+  b_batch_ = batch;
+  if (params_->batch < batch) {
+    params_->batch = batch;
+  }
   params_->col_ = params_->b_transpose_ ? b_shape[b_shape.size() - 2] : b_shape[b_shape.size() - 1];
   params_->deep_ = params_->b_transpose_ ? b_shape[b_shape.size() - 1] : b_shape[b_shape.size() - 2];
+}
+
+int MatmulCPUKernel::InitBroadcastParams() {
+  auto a_shape = in_tensors_[kInputIndex]->shape();
+  auto b_shape = in_tensors_[kWeightIndex]->shape();
+
+  for (size_t i = 0; i < 2; ++i) {
+    a_mask_[i] = b_shape[i] / a_shape[i] > 1 ? 1 : 0;
+    b_mask_[i] = a_shape[i] / b_shape[i] > 1 ? 1 : 0;
+  }
+  channel_ = std::max(a_shape[1], b_shape[1]);
+
+  for (size_t i = 0; i < a_shape.size() - 2; ++i) {
+    if (a_shape[i] < b_shape[i] && a_shape[i] == 1) {
+      a_broadcast_ = true;
+    } else if (a_shape[i] < b_shape[i] && a_shape[i] != 1) {
+      MS_LOG(ERROR) << "matmul don't support broadcast for dimension " << a_shape << " and " << b_shape;
+      return RET_ERROR;
+    }
+    if (a_shape[i] > b_shape[i] && b_shape[i] == 1) {
+      b_broadcast_ = true;
+    } else if (a_shape[i] > b_shape[i] && b_shape[i] != 1) {
+      MS_LOG(ERROR) << "matmul don't support broadcast for dimension " << a_shape << " and " << b_shape;
+      return RET_ERROR;
+    }
+  }
+  return RET_OK;
 }
 
 int MatmulCPUKernel::Init() {
@@ -76,6 +109,7 @@ int MatmulCPUKernel::Init() {
 int MatmulCPUKernel::ReSize() {
   InitShapeA();
   InitShapeB();
+  InitBroadcastParams();
 
   return MatmulFp32BaseCPUKernel::ReSize();
 }

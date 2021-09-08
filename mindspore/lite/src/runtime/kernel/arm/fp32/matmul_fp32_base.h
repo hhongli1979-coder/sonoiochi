@@ -66,6 +66,13 @@ class MatmulFp32BaseCPUKernel : public InnerKernel {
   MatMulParameter *params_ = nullptr;
   float *a_pack_ptr_ = nullptr;
   float *b_pack_ptr_ = nullptr;
+  bool a_broadcast_ = false;
+  bool b_broadcast_ = false;
+  int a_batch_ = 1;
+  int b_batch_ = 1;
+  int a_mask_[2] = {0, 0};
+  int b_mask_[2] = {0, 0};
+  int channel_ = 0;
 
  private:
   int col_tile_ = 0;
