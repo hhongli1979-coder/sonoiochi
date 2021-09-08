@@ -23,6 +23,8 @@
 #include <utility>
 #include <stack>
 #include <deque>
+#include <map>
+#include <unordered_map>
 
 #include "utils/trace_base.h"
 #include "utils/info.h"
@@ -30,25 +32,42 @@
 #include "ir/func_graph.h"
 #include "pipeline/jit/static_analysis/static_analysis.h"
 #include "utils/any.h"
+#include "debug/anf_ir_utils.h"
 
 namespace mindspore {
 namespace trace {
-using TraceGraphEvalStack = std::deque<std::pair<abstract::AnalysisContextPtr, abstract::AnfNodeConfigPtr>>;
-using TraceCNodeEvalStack = std::vector<abstract::AnfNodeConfigPtr>;
+using abstract::AbstractBasePtr;
+using abstract::AnalysisContextPtr;
+using abstract::AnalysisEnginePtr;
+using abstract::AnfNodeConfigPtr;
 DebugInfoPtr GetSourceCodeDebugInfo(const DebugInfoPtr &info);
-void TraceGraphEval();
-void GetEvalStackInfo(std::ostringstream &oss);
-void TraceGraphEvalEnter(const abstract::AnalysisContextPtr &context, const abstract::AnfNodeConfigPtr &node);
-void TraceGraphEvalLeave(const abstract::AnalysisContextPtr &context);
-void TraceGraphEvalStackPrepare(const TraceGraphEvalStack &graphEvals);
-void TraceEvalCNodeStackPrepare(const TraceCNodeEvalStack &cnodeEvals);
-void TraceEvalCNodeEnter(const abstract::AnfNodeConfigPtr &node_cfg);
-void TraceEvalCNodeLeave();
-TraceCNodeEvalStack &GetCNodeDebugStack();
-TraceGraphEvalStack &GetCurrentGraphEvalStack();
+void GetEvalGraphStackInfo();
+void GetNodeEvalStackInfo(std::ostringstream &oss);
 void GetTraceStackInfo(std::ostringstream &oss);
-std::string GetAbstractStr(const abstract::AbstractBasePtr &abs);
-void ClearTraceStack();
+
+class AnalyzeFailExporter : public AnfExporter {
+ public:
+  AnalyzeFailExporter() : AnfExporter(true, false) {}
+  ~AnalyzeFailExporter() override = default;
+
+  bool ExportFuncGraph(const std::string &filename, const abstract::TraceCNodeEvalStack &node_config_stack);
+
+ protected:
+  void OutputCNode(std::ofstream &ofs, const CNodePtr &cnode, const FuncGraphPtr &func_graph, int *idx,
+                   std::map<AnfNodePtr, int> *const apply_map) override;
+
+ private:
+  std::string GetNodeType(const AnfNodePtr &nd) override;
+  AbstractBasePtr GetNodeAbstract(const AnfNodePtr &nd);
+  AnfNodeConfigPtr GetForwardConfig(const AnfNodeConfigPtr &cfg);
+  void ProcessFuncGraphCall(const CNodePtr &node, std::string *const op_comment);
+  std::unordered_map<FuncGraphPtr, TaggedNodeMap> CreateTaggedNodeMap(
+    const std::vector<abstract::AnfNodeConfigPtr> &node_config_stack);
+
+  AnalysisContextPtr current_context_ = nullptr;
+  AnalysisEnginePtr engine_ = nullptr;
+};
+
 }  // namespace trace
 }  // namespace mindspore
 

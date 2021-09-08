@@ -181,6 +181,8 @@ class MS_CORE_API AbstractBase : public Base {
   /// \return A pointer to the broadened abstract.
   virtual AbstractBasePtr PartialBroaden() const;
 
+  std::string GetAbstractStr() const;
+
  protected:
   /// \brief Build a value when value is not set.
   ///

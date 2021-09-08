@@ -100,7 +100,6 @@ class Parser {
   // Get location info from the ast node
   LocationPtr GetLocation(const py::object &node) const;
   static void InitParserEnvironment(const py::object &obj);
-  static void CleanParserResource();
   static FuncGraphPtr GetTopFuncGraph() { return top_func_graph_.lock(); }
   static void UpdateTopFuncGraph(const FuncGraphPtr &func_graph);
 

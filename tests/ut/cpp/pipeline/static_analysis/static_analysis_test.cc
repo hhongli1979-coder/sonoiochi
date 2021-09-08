@@ -29,6 +29,7 @@
 #include "debug/draw.h"
 #include "utils/log_adapter.h"
 #include "base/core_ops.h"
+#include "pipeline/jit/top_graph_resource.h"
 
 namespace mindspore {
 namespace abstract {
@@ -122,7 +123,10 @@ class TestInfer : public UT::Common {
   AnalysisEnginePtr engine_;
 };
 
-void TestInfer::SetUp() { engine_ = SetupAnalysisEngineStub(); }
+void TestInfer::SetUp() {
+  auto res = pipeline::TopGraphResource::GenOneTopResource();
+  engine_ = SetupAnalysisEngineStub();
+}
 
 static FuncGraphPtr MakeFuncGraph(PrimitivePtr prim) {
   // build the func_graph manually.
@@ -150,6 +154,7 @@ static FuncGraphPtr MakeFuncGraph(PrimitivePtr prim) {
 
 void TestInfer::TearDown() {
   // destroy resource
+  pipeline::TopGraphResource::ClearTopRes();
 }
 
 TEST_F(TestInfer, test_inferred_scalar_add) {
@@ -183,6 +188,7 @@ class TestInferGraph : public UT::Common {
 
 void TestInferGraph::SetUp() {
   // init resource
+  auto res = pipeline::TopGraphResource::GenOneTopResource();
   engine_ = SetupAnalysisEngineStub();
 
   /*
@@ -254,6 +260,7 @@ void TestInferGraph::SetUp() {
 
 void TestInferGraph::TearDown() {
   // destroy resource
+  pipeline::TopGraphResource::ClearTopRes();
 }
 
 TEST_F(TestInferGraph, test_inferred) {
@@ -323,6 +330,7 @@ class TestInferMetaGraph : public UT::Common {
 
 void TestInferMetaGraph::SetUp() {
   // init resource
+  auto res = pipeline::TopGraphResource::GenOneTopResource();
   engine_ = SetupAnalysisEngineStub();
 
   /*
@@ -348,6 +356,7 @@ void TestInferMetaGraph::SetUp() {
 
 void TestInferMetaGraph::TearDown() {
   // destroy resource
+  pipeline::TopGraphResource::ClearTopRes();
 }
 
 TEST_F(TestInferMetaGraph, test_inferred) {
@@ -372,11 +381,13 @@ class TestInferUniform : public UT::Common {
 
 void TestInferUniform::SetUp() {
   // init resource
-  engine_ = SetupAnalysisEngine();
+  auto res = pipeline::TopGraphResource::GenOneTopResource();
+  engine_ = SetupAnalysisEngineStub();
 }
 
 void TestInferUniform::TearDown() {
   // destroy resource
+  pipeline::TopGraphResource::ClearTopRes();
 }
 
 TEST_F(TestInferUniform, test_inferred_scalar_add) {
@@ -406,10 +417,14 @@ class TestEvalOnePrim : public UT::Common {
   AnalysisEnginePtr engine_;
 };
 
-void TestEvalOnePrim::SetUp() { engine_ = SetupAnalysisEngineStub(); }
+void TestEvalOnePrim::SetUp() {
+  auto res = pipeline::TopGraphResource::GenOneTopResource();
+  engine_ = SetupAnalysisEngineStub();
+}
 
 void TestEvalOnePrim::TearDown() {
   // destroy resource
+  pipeline::TopGraphResource::ClearTopRes();
 }
 TEST_F(TestEvalOnePrim, test_scalar_add) {
   double x1 = 1.1;
@@ -434,12 +449,14 @@ class TestGraphEval : public UT::Common {
   UT::PyFuncGraphFetcher getPyFun;
 };
 
-void TestGraphEval::SetUp() { engine_ = SetupAnalysisEngine(); }
+void TestGraphEval::SetUp() {
+  auto res = pipeline::TopGraphResource::GenOneTopResource();
+  engine_ = SetupAnalysisEngineStub();
+}
 
 void TestGraphEval::TearDown() {
   // destroy resource
-  engine_->ClearEvaluatorCache();
-  parse::data_converter::ClearObjectCache();
+  pipeline::TopGraphResource::ClearTopRes();
 }
 
 /* skip ut test cases temporarily

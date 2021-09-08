@@ -27,6 +27,7 @@
 #include "pipeline/jit/action.h"
 #include "ir/anf.h"
 #include "ir/manager.h"
+#include "pipeline/jit/top_graph_resource.h"
 
 namespace mindspore {
 namespace {
@@ -75,7 +76,9 @@ FuncGraphPtr BackendCommon::GetFuncGraph(const FuncGraphPtr &func_graph, const A
     manager->AddFuncGraph(func_graph);
   }
   // Renormalize func_graph to infer and set shape and type information.
-  pipeline::ResourcePtr resource_ = std::make_shared<pipeline::Resource>();
-  return pipeline::Renormalize(resource_, func_graph, args_spec_list);
+  pipeline::ResourcePtr resource_ = pipeline::TopGraphResource::GenOneTopResource();
+  auto graph = pipeline::Renormalize(resource_, func_graph, args_spec_list);
+  pipeline::TopGraphResource::ClearTopRes();
+  return graph;
 }
 }  // namespace mindspore

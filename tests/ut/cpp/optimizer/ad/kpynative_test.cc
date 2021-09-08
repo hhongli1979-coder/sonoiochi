@@ -28,12 +28,14 @@
 #include "pipeline/jit/parse/parse.h"
 #include "debug/anf_ir_utils.h"
 #include "frontend/operator/ops.h"
+#include "pipeline/jit/top_graph_resource.h"
 
 namespace mindspore {
 namespace ad {
 class TestKPynative : public UT::Common {
  public:
-  pipeline::ResourcePtr resource = std::make_shared<pipeline::Resource>();
+  pipeline::ResourcePtr resource = pipeline::TopGraphResource::GenOneTopResource();
+  ~TestKPynative() { pipeline::TopGraphResource::ClearTopRes(); }
 
  protected:
   AbstractBasePtr BuildArg() {

@@ -144,11 +144,6 @@ void Parser::InitParserEnvironment(const py::object &obj) {
   (void)python_adapter::CallPyFn(PYTHON_MOD_PARSE_MODULE, PYTHON_PARSE_GENERATE_SCOPE, obj);
 }
 
-void Parser::CleanParserResource() {
-  Parser::top_func_graph_ = FuncGraphWeakPtr();
-  ScopeManager::GetInstance().ClearScope();
-}
-
 void CheckFuncReturn(const FuncGraphPtr &fn, const std::shared_ptr<ParseFunctionAst> &ast) {
   // Check whether the functions referred by this function and itself are missing 'return' statement
   auto mng = Manage(fn, false);

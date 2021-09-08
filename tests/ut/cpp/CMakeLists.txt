@@ -3,6 +3,11 @@ message("build ut testcases...")
 # virtual project for common include and library file path.
 project(ut)
 
+# To avoid multi link of same library from different path
+# By default ut_tests dlopen librarys by RPATH, RPATH has higher precedence than LD_LIBRARY_PATH
+# Set dtags to enable RUNPATH which disable RPATH, RUNPATH has lower precedence than LD_LIBRARY_PATH
+# Python import library from PYTHON_PATH which same to LD_LIBRARY_PATH
+set(CMAKE_EXE_LINKER_FLAGS "-Wl,--enable-new-dtags")
 set(PROJECT_DIR "${PROJECT_SOURCE_DIR}/../../..")
 if(ENABLE_DUMP_IR)
     add_compile_definitions(ENABLE_DUMP_IR)

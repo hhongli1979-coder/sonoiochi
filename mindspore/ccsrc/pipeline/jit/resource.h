@@ -19,10 +19,13 @@
 
 #include <iostream>
 #include <vector>
+#include <deque>
+#include <map>
 #include <string>
 #include <unordered_map>
 #include <memory>
 #include <unordered_set>
+#include <utility>
 
 #include "pybind11/pybind11.h"
 #include "pybind11/stl.h"
@@ -43,11 +46,10 @@ namespace py = pybind11;
 const char kBackend[] = "backend";
 const char kStepParallelGraph[] = "step_parallel";
 const char kOutput[] = "output";
-const char kPynativeGraphId[] = "graph_id";
-
-class InferenceResource;
 
 using BuiltInTypeMap = std::unordered_map<int64_t, std::unordered_map<std::string, Any>>;
+using TraceGraphEvalStack = std::deque<std::pair<abstract::AnalysisContextPtr, abstract::AnfNodeConfigPtr>>;
+using TraceCNodeEvalStack = std::vector<abstract::AnfNodeConfigPtr>;
 
 BuiltInTypeMap &GetMethodMap();
 
@@ -86,7 +88,7 @@ class Resource : public ResourceBase {
   // Reclaim resource and clear the cache.
   // GraphExecutorPy::Compile() can be called multiple times, so cache
   // should be cleared.
-  void Clean();
+  virtual void Clean();
 
  private:
   abstract::AnalysisEnginePtr engine_;
@@ -100,7 +102,6 @@ class Resource : public ResourceBase {
   bool vm_loop_flag_{false};
   int64_t loop_size_{1};
 };
-
 using ResourcePtr = std::shared_ptr<pipeline::Resource>;
 
 }  // namespace pipeline

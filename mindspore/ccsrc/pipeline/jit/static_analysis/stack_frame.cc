@@ -17,6 +17,7 @@
 #include "pipeline/jit/static_analysis/stack_frame.h"
 #include "debug/trace.h"
 #include "pipeline/jit/static_analysis/async_eval_result.h"
+#include "pipeline/jit/top_graph_resource.h"
 
 namespace mindspore {
 namespace abstract {
@@ -126,10 +127,10 @@ StackFramePtr StackFrame::Jump(const AnalysisEnginePtr &engine) {
   // It's FuncGraph Call or MetaFuncGraph Call. `maybe_func` is definitely a AbstractFunction.
   AnfNodeConfigPtr call_node_conf = engine->MakeConfig(cnode, current_context_, current_context_->func_graph());
   // Enter the call CNode.
-  trace::TraceEvalCNodeEnter(call_node_conf);
+  pipeline::TopGraphResource::TraceEvalCNodeEnter(call_node_conf);
   auto res = DoJump(engine, cnode, dyn_cast<AbstractFunction>(maybe_func));
   if (res == nullptr) {
-    trace::TraceEvalCNodeLeave();
+    pipeline::TopGraphResource::TraceEvalCNodeLeave();
   }
   return res;
 }
@@ -171,7 +172,7 @@ void StackFrame::Back(const AnalysisEnginePtr &engine, const StackFramePtr &last
   engine->SaveEvalResultInCache(node_conf, result);
 
   // Leave the call CNode.
-  trace::TraceEvalCNodeLeave();
+  pipeline::TopGraphResource::TraceEvalCNodeLeave();
 }
 }  // namespace abstract
 }  // namespace mindspore

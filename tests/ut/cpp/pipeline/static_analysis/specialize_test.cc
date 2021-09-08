@@ -28,6 +28,8 @@
 #include "utils/misc.h"
 #include "debug/draw.h"
 #include "base/core_ops.h"
+#include "pipeline/jit/resource.h"
+#include "pipeline/jit/top_graph_resource.h"
 
 namespace mindspore {
 namespace abstract {
@@ -48,6 +50,7 @@ class TestSpecializeGraph : public UT::Common {
 void TestSpecializeGraph::SetUp() {
   UT::InitPythonPath();
   // init resource
+  auto res = pipeline::TopGraphResource::GenOneTopResource();
   engine_ = SetupAnalysisEngine();
 
   special_ = std::make_shared<ProgramSpecializer>(engine_);
@@ -119,7 +122,7 @@ void TestSpecializeGraph::SetUp() {
   graph_alpha_->set_return(cnode_return);
 }
 
-void TestSpecializeGraph::TearDown() {}
+void TestSpecializeGraph::TearDown() { pipeline::TopGraphResource::ClearTopRes(); }
 
 TEST_F(TestSpecializeGraph, test_specialize) {
   AbstractBasePtrList args_spec_list;
@@ -182,6 +185,7 @@ class MetaScalarAdd : public MetaFuncGraph {
 void TestSpecializeMetaFuncGraph::SetUp() {
   UT::InitPythonPath();
   // init resource
+  auto res = pipeline::TopGraphResource::GenOneTopResource();
   engine_ = SetupAnalysisEngine();
   special_ = std::make_shared<ProgramSpecializer>(engine_);
 
@@ -206,7 +210,7 @@ void TestSpecializeMetaFuncGraph::SetUp() {
   graph_->set_return(cnode_return);
 }
 
-void TestSpecializeMetaFuncGraph::TearDown() {}
+void TestSpecializeMetaFuncGraph::TearDown() { pipeline::TopGraphResource::ClearTopRes(); }
 
 TEST_F(TestSpecializeMetaFuncGraph, test_specialize) {
   AbstractBasePtrList args_spec_list;

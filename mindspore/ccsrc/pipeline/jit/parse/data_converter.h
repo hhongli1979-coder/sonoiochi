@@ -32,13 +32,6 @@ namespace mindspore {
 namespace parse {
 // data convert for parse
 namespace data_converter {
-void CacheObjectValue(const std::string &obj_key, const ValuePtr &data);
-bool GetObjectValue(const std::string &obj_key, ValuePtr *const data);
-
-void SetObjGraphValue(const std::string &obj_key, const FuncGraphPtr &data);
-
-const std::unordered_map<std::string, std::vector<FuncGraphPtr>> &GetObjGraphs();
-
 std::vector<std::string> GetObjKey(const py::object &obj);
 ResolveTypeDef GetObjType(const py::object &obj);
 ClassInstanceTypeDef GetClassInstanceType(const py::object &obj);
@@ -48,13 +41,10 @@ py::object CreatePythonObject(const py::object &type, const py::tuple &args_kwar
 py::object CallPythonScript(const py::object &script, const py::tuple &args_kwargs);
 void MakeProperNameToFuncGraph(const FuncGraphPtr &func_graph, std::string name);
 ValuePtr PyDataToValue(const py::object &obj);
-void ClearObjectCache();
 }  // namespace data_converter
 
 ClassPtr ParseDataClass(const py::object &cls_obj);
 FuncGraphPtr ConvertToBpropCut(const py::object &obj);
-
-void CleanDataClassToClassMap();
 
 }  // namespace parse
 }  // namespace mindspore

@@ -26,6 +26,7 @@
 #include "utils/ms_context.h"
 #include "pipeline/jit/static_analysis/stack_frame.h"
 #include "pipeline/jit/static_analysis/async_eval_result.h"
+#include "pipeline/jit/top_graph_resource.h"
 
 namespace mindspore {
 namespace abstract {
@@ -71,7 +72,7 @@ void BaseFuncGraphEvaluator::EnterStackFrame(const AnalysisEnginePtr &engine, co
   auto evaluator = new_stack_frame->evaluator();
   MS_EXCEPTION_IF_NULL(evaluator);
   auto new_context = new_stack_frame->current_context();
-  trace::TraceGraphEvalEnter(new_context, call_conf);
+  pipeline::TopGraphResource::TraceGraphEvalEnter(new_context, call_conf);
 
   // Increase & Check the func graph call depth.
   IncreaseFunctionCallDepth();
@@ -92,11 +93,12 @@ void BaseFuncGraphEvaluator::EnterStackFrame(const AnalysisEnginePtr &engine, co
                 << "), enter, function call depth: " << FunctionCallDepth() << " - " << StackFrameDepth();
 }
 
-void BaseFuncGraphEvaluator::LeaveStackFrame(const AnalysisEnginePtr &, const StackFramePtr &current_stack_frame) {
+void BaseFuncGraphEvaluator::LeaveStackFrame(const AnalysisEnginePtr &engine,
+                                             const StackFramePtr &current_stack_frame) {
   MS_EXCEPTION_IF_NULL(current_stack_frame);
   // Leave current func graph.
   auto current_context = current_stack_frame->current_context();
-  trace::TraceGraphEvalLeave(current_context);
+  pipeline::TopGraphResource::TraceGraphEvalLeave(current_context);
 
   // Decrease the func graph call depth.
   DecreaseFunctionCallDepth();
@@ -214,7 +216,7 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
   FuncGraphPtr fg = GetFuncGraph(engine, args_abs_list);
   MS_EXCEPTION_IF_NULL(fg);
   auto context = parent_context_->NewContext(fg, args_abs_list);
-  trace::TraceGraphEvalEnter(context, out_conf);
+  pipeline::TopGraphResource::TraceGraphEvalEnter(context, out_conf);
 
   std::size_t nargs = fg->parameters().size();
   if (args_abs_list.size() != nargs) {
@@ -264,7 +266,7 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
   }
   MS_LOG(DEBUG) << GetInferThread() << "} //" << fg->ToString() << " = " << res_base->ToString();
 
-  trace::TraceGraphEvalLeave(context);
+  pipeline::TopGraphResource::TraceGraphEvalLeave(context);
   // Decrease the func graph call depth.
   DecreaseFunctionCallDepth();
   MS_LOG(DEBUG) << this << "(" << type_name() << "/" << ToString()

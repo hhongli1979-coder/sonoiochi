@@ -39,6 +39,7 @@
 #include "pipeline/jit/static_analysis/async_eval_result.h"
 #include "pipeline/jit/static_analysis/program_specialize.h"
 #include "pipeline/jit/resource.h"
+#include "pipeline/jit/top_graph_resource.h"
 #include "pipeline/jit/remove_value_node_dup.h"
 #include "pipeline/pynative/pynative_execute.h"
 #include "frontend/optimizer/optimizer.h"
@@ -385,7 +386,7 @@ bool ParseAction(const ResourcePtr &res) {
 // all obj_map's graph shared base_graph
 bool CombineLikeGraphs(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res);
-  auto &obj_map = parse::data_converter::GetObjGraphs();
+  auto &obj_map = TopGraphResource::GetObjGraphs();
   for (auto it : obj_map) {
     auto &graphs = it.second;
     MS_LOG(DEBUG) << "Start combine like graph:" << it.first << ", size:" << graphs.size();

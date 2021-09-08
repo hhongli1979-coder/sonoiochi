@@ -28,6 +28,8 @@
 #include "ir/tensor.h"
 #include "utils/symbolic.h"
 #include "base/core_ops.h"
+#include "pipeline/jit/resource.h"
+#include "pipeline/jit/top_graph_resource.h"
 
 namespace mindspore {
 namespace abstract {
@@ -101,10 +103,14 @@ class TestPrim : public UT::Common {
   UT::PyFuncGraphFetcher getPyFun;
 };
 
-void TestPrim::SetUp() { engine_ = SetupAnalysisEngine(); }
+void TestPrim::SetUp() {
+  auto res = pipeline::TopGraphResource::GenOneTopResource();
+  engine_ = res->engine();
+}
 
 void TestPrim::TearDown() {
   // destroy resource
+  pipeline::TopGraphResource::ClearTopRes();
 }
 
 static FuncGraphPtr MakeFuncGraph(const PrimitivePtr prim, uint64_t nparam) {

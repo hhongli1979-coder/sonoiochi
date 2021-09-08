@@ -59,6 +59,7 @@
 #include "backend/optimizer/common/helper.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "vm/transform.h"
+#include "pipeline/jit/top_graph_resource.h"
 
 #ifdef ENABLE_GE
 #include "pipeline/pynative/pynative_execute_ge.h"
@@ -95,8 +96,8 @@ void PynativeExecutorTry(const std::function<void(T *ret, const Args &...)> &met
   } catch (const py::error_already_set &ex) {
     // print function call stack info before release
     std::ostringstream oss;
-    trace::TraceGraphEval();
-    trace::GetEvalStackInfo(oss);
+    trace::GetEvalGraphStackInfo();
+    trace::GetNodeEvalStackInfo(oss);
     // call py::print to output function call stack to STDOUT, in case of output the log to file, the user can see
     // these info from screen, no need to open log file to find these info
     py::print(oss.str());
@@ -2283,7 +2284,7 @@ void GradExecutor::MakeNewTopGraph(const string &cell_id, const py::args &args, 
   // Create top cell
   curr_g_ = std::make_shared<FuncGraph>();
   auto df_builder = std::make_shared<FuncGraph>();
-  auto resource = std::make_shared<pipeline::Resource>();
+  auto resource = pipeline::TopGraphResource::GenOneTopResource();
   const auto &already_run_cell_id = GetAlreadyRunCellId(cell_id);
   auto top_cell =
     std::make_shared<TopCellInfo>(is_topest, grad_order_, resource, df_builder, cell_id, already_run_cell_id);

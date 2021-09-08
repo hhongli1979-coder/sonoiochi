@@ -142,6 +142,26 @@ AbstractBasePtr AbstractBase::Broaden() const {
 
 AbstractBasePtr AbstractBase::PartialBroaden() const { return Clone(); }
 
+std::string AbstractBase::GetAbstractStr() const {
+  auto shape = BuildShape()->cast<abstract::ShapePtr>();
+  TypePtr type = BuildType();
+  std::ostringstream oss;
+
+  if (type != nullptr) {
+    oss << type->DumpText();
+  }
+
+  if (shape != nullptr) {
+    oss << shape->DumpText();
+  }
+
+  if (oss.rdbuf()->in_avail() == 0) {
+    oss << "Undefined";
+  }
+
+  return oss.str();
+}
+
 std::string AbstractBase::ToString() const {
   std::ostringstream buffer;
   std::string value = std::string("value is null");

@@ -29,6 +29,7 @@
 #include "pipeline/jit/resource.h"
 #include "debug/draw.h"
 #include "pipeline/jit/parse/data_converter.h"
+#include "pipeline/jit/top_graph_resource.h"
 
 namespace mindspore {
 namespace opt {
@@ -39,7 +40,6 @@ class TestOptLib : public UT::Common {
   TestOptLib() : getPyFun("gtest_input.optimizer.opt_test", true), irpass() {}
   void SetUp() {
     UT::InitPythonPath();
-    parse::data_converter::ClearObjectCache();
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
     ms_context->set_param<int>(MS_CTX_EXECUTION_MODE, kGraphMode);
@@ -96,7 +96,7 @@ TEST_F(TestOptLib, test_inline) {
   FuncGraphPtr before1 = getPyFun.CallAndParseRet("test_inline", "before");
   FuncGraphPtr after = getPyFun.CallAndParseRet("test_inline", "after");
   // add infer and renormalize
-  std::shared_ptr<mindspore::pipeline::Resource> res = std::make_shared<mindspore::pipeline::Resource>();
+  std::shared_ptr<mindspore::pipeline::Resource> res = mindspore::pipeline::TopGraphResource::GenOneTopResource();
   AbstractBasePtrList args_spec_list;
   tensor::TensorPtr x_tensor = std::make_shared<tensor::Tensor>(kFloat32->type_id(), std::vector<int64_t>{2, 3});
   tensor::TensorPtr y_tensor = std::make_shared<tensor::Tensor>(kFloat32->type_id(), std::vector<int64_t>{2, 3});
@@ -108,6 +108,7 @@ TEST_F(TestOptLib, test_inline) {
   AnalysisResult result = pipeline::AbstractAnalyze(res, before1, args_spec_list);
   FuncGraphPtr new_graph = pipeline::ProgramSpecialize(res, before1, result.context);
   auto patterns = std::vector<SubstitutionPtr>({irpass.arithmetic_simplify_, irpass.switch_simplify_, irpass.inline_});
+  mindspore::pipeline::TopGraphResource::ClearTopRes();
   ASSERT_TRUE(CheckOpt(new_graph, after, patterns));
 }
 

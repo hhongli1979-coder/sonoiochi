@@ -24,13 +24,13 @@
 #include "frontend/operator/ops.h"
 #include "utils/symbolic.h"
 #include "utils/ms_exception.h"
-#include "ir/tensor.h"
 #include "ir/func_graph_cloner.h"
 #include "pipeline/jit/parse/data_converter.h"
 #include "pipeline/jit/static_analysis/evaluator.h"
 #include "debug/trace.h"
 #include "debug/anf_ir_dump.h"
 #include "pipeline/jit/static_analysis/async_eval_result.h"
+#include "pipeline/jit/top_graph_resource.h"
 
 namespace mindspore {
 namespace abstract {
@@ -224,9 +224,9 @@ EvalResultPtr AnalysisEngine::Eval(const AnfNodeConfigPtr &conf) {
     eval_result = std::make_shared<EvalResult>(abstract, std::make_shared<AttrValueMap>());
   } else if (node->isa<CNode>()) {
     auto cnode = node->cast<CNodePtr>();
-    trace::TraceEvalCNodeEnter(conf);
+    pipeline::TopGraphResource::TraceEvalCNodeEnter(conf);
     eval_result = EvalCNode(cnode, conf);
-    trace::TraceEvalCNodeLeave();
+    pipeline::TopGraphResource::TraceEvalCNodeLeave();
   } else {
     MS_LOG(EXCEPTION) << "Illegal AnfNode for evaluating, node: " << node->DebugString() << "(" << node->type_name()
                       << "), fg: " << (node->func_graph() != nullptr ? node->func_graph()->ToString() : "nullgraph");
@@ -759,14 +759,8 @@ bool NeedWaitForBranches(const AbstractBasePtr &abstract) {
 
 void ExecEvaluator(EvaluatorPtr eval, AnalysisEnginePtr engine, ConfigPtrList args_conf_list, AnfNodeConfigPtr out_conf,
                    const std::string &threadID, AsyncAbstractPtr async_result_branch,
-                   AsyncAbstractPtr async_result_main, AsyncInferTaskPtr async_run_flag,
-                   const trace::TraceGraphEvalStack &graph_evals,
-                   const trace::TraceCNodeEvalStack &trace_c_node_evals) {
+                   AsyncAbstractPtr async_result_main, AsyncInferTaskPtr async_run_flag) {
   AnalysisSchedule::SetThreadID(threadID);
-  // Restore trace stack for dump stack when there is exception.
-  trace::TraceEvalCNodeStackPrepare(trace_c_node_evals);
-  trace::TraceGraphEvalStackPrepare(graph_evals);
-
   try {
     // Wait for Signal to run
     MS_LOG(DEBUG) << async_run_flag.get() << "  " << eval->ToString() << " waiting.";
@@ -844,9 +838,8 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::ve
     // Add point to the async thread.
     AnalysisSchedule::GetInstance().IncreaseThreadCount();
     MS_LOG(DEBUG) << GetInferThread() << "async : " << evaluator->ToString();
-    auto thread =
-      std::thread(ExecEvaluator, evaluator, shared_from_this(), args_conf_list, out_conf, threadId, branchAsyncResult,
-                  asyncResult_main, asyncTask, trace::GetCurrentGraphEvalStack(), trace::GetCNodeDebugStack());
+    auto thread = std::thread(ExecEvaluator, evaluator, shared_from_this(), args_conf_list, out_conf, threadId,
+                              branchAsyncResult, asyncResult_main, asyncTask);
     thread.detach();
     // Push to list of running loop
     asyncRunOrder->SetResult(std::make_shared<AbstractScalar>(1));

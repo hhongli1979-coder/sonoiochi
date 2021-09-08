@@ -31,6 +31,7 @@
 #include "utils/symbolic.h"
 #include "utils/ms_context.h"
 #include "utils/utils.h"
+#include "pipeline/jit/top_graph_resource.h"
 
 namespace mindspore {
 namespace parse {
@@ -157,7 +158,7 @@ FuncGraphPtr ConvertToBpropCut(const py::object &obj) {
   outputs.push_back(p2);
 
   bprop_graph->set_output(bprop_graph->NewCNode(std::move(outputs)));
-  data_converter::SetObjGraphValue(obj_key, bprop_graph);
+  pipeline::TopGraphResource::SetObjGraphValue(obj_key, bprop_graph);
   return bprop_graph;
 }
 
@@ -549,7 +550,7 @@ FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const std::string &python
   std::string obj_key = results[1];
   FuncGraphPtr func_graph = nullptr;
   ValuePtr value = nullptr;
-  bool is_cache = data_converter::GetObjectValue(obj_id, &value);
+  bool is_cache = pipeline::TopGraphResource::GetObjectValue(obj_id, &value);
   if (is_cache && value != nullptr && value->isa<FuncGraph>()) {
     MS_LOG(DEBUG) << "Get the cache data, obj = " << obj_id;
     func_graph = value->cast<FuncGraphPtr>();
@@ -565,40 +566,16 @@ FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const std::string &python
   }
 
   data_converter::MakeProperNameToFuncGraph(func_graph, obj_id);
-  data_converter::CacheObjectValue(obj_id, func_graph);
+  pipeline::TopGraphResource::CacheObjectValue(obj_id, func_graph);
   if (!obj_key.empty()) {
     MS_LOG(DEBUG) << "Add graph:" << obj_key << ", func_graph:" << func_graph->ToString();
-    data_converter::SetObjGraphValue(obj_key, func_graph);
+    pipeline::TopGraphResource::SetObjGraphValue(obj_key, func_graph);
   }
 
   return func_graph;
 }
 
 namespace data_converter {
-static std::unordered_map<std::string, ValuePtr> object_map_;
-
-static std::unordered_map<std::string, std::vector<FuncGraphPtr>> object_graphs_map_;
-
-void SetObjGraphValue(const std::string &obj_key, const FuncGraphPtr &data) {
-  object_graphs_map_[obj_key].push_back(data);
-  MS_LOG(DEBUG) << "Set func graph size:" << object_graphs_map_.size();
-}
-
-const std::unordered_map<std::string, std::vector<FuncGraphPtr>> &GetObjGraphs() {
-  MS_LOG(DEBUG) << "Obj size:" << object_graphs_map_.size();
-  return object_graphs_map_;
-}
-
-void CacheObjectValue(const std::string &obj_key, const ValuePtr &data) { object_map_[obj_key] = data; }
-
-bool GetObjectValue(const std::string &obj_key, ValuePtr *const data) {
-  if (object_map_.count(obj_key)) {
-    *data = object_map_[obj_key];
-    return true;
-  }
-  return false;
-}
-
 std::vector<std::string> GetObjKey(const py::object &obj) {
   py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
   py::tuple obj_tuple = python_adapter::CallPyModFn(mod, PYTHON_MOD_RESOLVE_GET_OBJ_KEY, obj);
@@ -680,11 +657,6 @@ ValuePtr PyDataToValue(const py::object &obj) {
   (void)ConvertData(to_convert, &value);
   return value;
 }
-
-void ClearObjectCache() {
-  object_map_.clear();
-  object_graphs_map_.clear();
-}
 }  // namespace data_converter
 
 static std::unordered_map<std::string, ClassPtr> g_dataClassToClass = {};
@@ -694,9 +666,9 @@ ClassPtr ParseDataClass(const py::object &cls_obj) {
   std::string cls_name = py::cast<std::string>(python_adapter::GetPyObjAttr(cls_obj, "__name__"));
   std::string cls_module = py::cast<std::string>(python_adapter::GetPyObjAttr(cls_obj, "__module__"));
   std::string cls = cls_module + "." + cls_name;
-  auto iterator = g_dataClassToClass.find(cls);
-  if (iterator != g_dataClassToClass.end()) {
-    return iterator->second;
+  auto ms_cls = pipeline::TopGraphResource::GetMSClass(cls);
+  if (ms_cls != nullptr) {
+    return ms_cls;
   }
 
   py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
@@ -719,13 +691,9 @@ ClassPtr ParseDataClass(const py::object &cls_obj) {
   }
 
   std::shared_ptr<Class> me_class = std::make_shared<Class>(Named(cls_name), attributes, methods_map);
-  // static Variable for cache
-  // cppcheck-suppress unreadVariable
-  g_dataClassToClass[cls] = me_class;
-
+  pipeline::TopGraphResource::CachePy2MSClass(cls, me_class);
   return me_class;
 }
 
-void CleanDataClassToClassMap() { g_dataClassToClass.clear(); }
 }  // namespace parse
 }  // namespace mindspore

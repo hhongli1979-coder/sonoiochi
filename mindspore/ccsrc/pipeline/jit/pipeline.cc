@@ -53,10 +53,10 @@
 #include "debug/draw.h"
 #include "debug/common.h"
 #include "load_mindir/load_model.h"
-#include "vm/segment_runner.h"
 #include "backend/session/executor_manager.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/device/kernel_runtime_manager.h"
+#include "pipeline/jit/top_graph_resource.h"
 
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/constants.h"
@@ -741,7 +741,7 @@ bool GraphExecutorPy::CompileInner(const py::object &source_obj, const py::tuple
   GetGeBackendPolicy();
 #endif
   ExecutorInfoPtr executor_info = std::make_shared<ExecutorInfo>();
-  ResourcePtr resource = std::make_shared<Resource>(source_obj);
+  ResourcePtr resource = TopGraphResource::GenOneTopResource(source_obj);
 
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_LOAD_COMPILE_CACHE)) {
 #ifdef ENABLE_PROFILE
@@ -1434,6 +1434,7 @@ void FinalizeBackend() {
 
 void ClearResAtexit() {
   MS_LOG(DEBUG) << "Pipeline clear all resource";
+  TopGraphResource::ClearTopRes();
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
   if (ps::PSContext::instance()->is_ps_mode() && ps::PSContext::instance()->is_worker()) {
     if (ps::PsDataPrefetch::GetInstance().cache_enable()) {
@@ -1483,10 +1484,7 @@ void ClearResAtexit() {
   g_args_cache.clear();
   // clean static variable to prevent from crash. As static variable is released after
   // Python threads is released.
-  parse::data_converter::ClearObjectCache();
-  parse::Parser::CleanParserResource();
-  parse::CleanDataClassToClassMap();
-  trace::ClearTraceStack();
+  ScopeManager::GetInstance().ClearScope();
   InterpretNodeRecorder::GetInstance().Clear();
 }
 
