@@ -455,5 +455,5 @@ class Glove(Vectors):
     """
     def __init__(self, file_path, unknown_init=None, max_vectors=None):
         super(Glove, self).__init__(file_path, unknown_init=unknown_init,
-                                       max_vectors=max_vectors)
+                                    max_vectors=max_vectors)
                                        
