@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 """Operations for random number generators."""
-
 from mindspore.ops.primitive import constexpr
 from .. import operations as P
 from .. import functional as F
@@ -388,7 +387,10 @@ def multinomial(inputs, num_sample, replacement=True, seed=None):
     seed1, seed2 = _get_seed(seed, "multinomial")
     if not replacement:
         if shape(inputs)[-1] < num_sample:
-            const_utils.raise_value_error("num_sample must be less than shape(input)[-1] without replacement")
+            const_utils.raise_value_error("For 'multinomial', the 'num_sample' must be less than "
+                                          "the last dimension of input without 'replacement', "
+                                          "but got 'num_sample': {} and "
+                                          "'replacement': {}".format(num_sample, replacement))
         n_dist = 1
         if len(shape(inputs)) > 1:
             n_dist = shape(inputs)[-2]
