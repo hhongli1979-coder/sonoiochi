@@ -93,6 +93,23 @@ void SyncMemory(void *dst, const void *src, uint64_t size, rtMemcpyKind_t kind) 
   }
 }
 
+bool AsyncMemcpy(void *dst, uint64_t dst_size, const void *src, uint64_t src_size) {
+  if (dst == src) {
+    MS_LOG(INFO) << "dst addr is same with src addr, no need memcpy data.";
+    return true;
+  }
+  auto runtime_instance = device::KernelRuntimeManager::Instance().GetCurrentKernelRuntime();
+  MS_EXCEPTION_IF_NULL(runtime_instance);
+  // auto compute_stream = runtime_instance->compute_stream();
+  auto ret = runtime_instance->MemcpyAsync(dst, src, src_size, static_cast<int32_t>(RT_MEMCPY_DEVICE_TO_DEVICE));
+  // rtError_t status = rtMemcpyAsync(dst, dst_size, src, src_size, RT_MEMCPY_DEVICE_TO_DEVICE, compute_stream);
+  if (!ret) {
+    MS_LOG(ERROR) << "rtMemcpyAsync failed!";
+    return false;
+  }
+  return true;
+}
+
 bool FloatToHalfAndSyncHostToDevice(void *dst, size_t dst_size, const void *src, size_t src_size) {
   auto elem_num = src_size / FLOAT_LEN;
   if (elem_num != (dst_size / FLOAT16_LEN)) {
@@ -377,6 +394,63 @@ bool AscendDeviceAddress::SyncHostToDevice(const ShapeVector &shape, size_t size
     MS_LOG(ERROR) << "Unsupported trans, dev_format:" << format_ << ", dev_type:" << TypeIdLabel(type_id_)
                   << ", host_type:" << TypeIdLabel(type);
     return false;
+  }
+  return sync_ok;
+}
+
+bool AscendDeviceAddress::SyncDeviceToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *src_ptr,
+                                             const std::string &format) const {
+  MS_LOG(INFO) << "SyncDeviceToDevice, dst(format:" << format_ << ", type_id:" << TypeIdLabel(type_id_)
+               << ", size:" << size_ << "), src(format:" << format << ", type_id:" << TypeIdLabel(type)
+               << ", size:" << size << ")";
+  if (type_id_ > kMonadTypeBegin && type_id_ < kMonadTypeEnd) {
+    return true;
+  }
+  std::vector<size_t> src_shape;
+  (void)std::transform(shape.begin(), shape.end(), std::back_inserter(src_shape), LongToSize);
+  if (src_shape.empty()) {
+    src_shape.emplace_back(1);
+  }
+  bool sync_ok = false;
+  if (format_ == format) {
+    if (type_id_ == type) {
+      // SyncMemory(ptr_, src_ptr, size, RT_MEMCPY_DEVICE_TO_DEVICE);
+      if (!AsyncMemcpy(ptr_, size_, src_ptr, size)) {
+        MS_LOG(ERROR) << "AsyncMemcpy failed!";
+        return false;
+      }
+      // SyncStream();
+      sync_ok = true;
+    } else {
+      MS_LOG(EXCEPTION) << "type is different.";
+      sync_ok = false;
+    }
+  } else {
+    MS_LOG(EXCEPTION) << "format is different. src_format: " << format << " dst_format: " << format_;
+    if (type_id_ == type) {
+      const std::string dst_format = format_;
+      if (launch_transdata_ == nullptr) {
+        launch_transdata_ = CreateLaunchTransData(src_shape, format, dst_format);
+        MS_EXCEPTION_IF_NULL(launch_transdata_);
+      }
+      // launch transdata
+      launch_transdata_->SetInputAddr(static_cast<uint8_t *>(const_cast<void *>(src_ptr)));
+      launch_transdata_->LaunchOpKernel();
+      SyncStream();
+      auto output_addr_vec = launch_transdata_->GetKernelOutputAddr();
+      if (output_addr_vec.size() != 1) {
+        MS_LOG(EXCEPTION) << "Launch transdata outputs should have only one output";
+        return false;
+      }
+      if (!AsyncMemcpy(ptr_, size_, output_addr_vec[0], size)) {
+        MS_LOG(ERROR) << "AsyncMemcpy failed!";
+        return false;
+      }
+      sync_ok = true;
+    } else {
+      MS_LOG(ERROR) << "type is different.";
+      sync_ok = false;
+    }
   }
   return sync_ok;
 }
