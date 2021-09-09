@@ -13,11 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <unistd.h>
-#include <sys/stat.h>
+
 #include "Vgg16Classify.h"
 #include "MxBase/DeviceManager/DeviceManager.h"
 #include "MxBase/Log/Log.h"
+#include <unistd.h>
+#include <sys/stat.h>
 #include <map> for map<>
 #include <memory> for make_shared<>
 #include <vector> for vector<>
@@ -210,7 +211,7 @@ APP_ERROR Vgg16Classify::Process(const std::string &imgPath)
 }
 
 APP_ERROR Vgg16Classify::SaveResult(const std::string &imgPath,
-                                            std::vector<std::vector<MxBase::ClassInfo>> &BatchClsInfos)
+                                           const std::vector<std::vector<MxBase::ClassInfo>> &BatchClsInfos)
 {   uint32_t batchIndex = 0;
     std::string fileName = imgPath.substr(imgPath.find_last_of("/") + 1);
     size_t dot = fileName.find_last_of(".");

@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-#include <experimental/filesystem>
 #include "Vgg16Classify.h"
 #include "MxBase/Log/Log.h"
+#include <experimental/filesystem>
 
 namespace fs = std::experimental::filesystem;
 namespace {
@@ -24,8 +24,8 @@ const uint32_t CLASS_NUM = 1000;
 }
 std::vector<double> g_inferCost;
 
-int main(int argc, char* argv[]){
-    if (argc <= 1) {
+int main(int argc, char* argv[])
+{   if (argc <= 1) {
         LogWarn << "Please input image path, such as './main ../data/input 10'.";
         return APP_ERR_OK;
     }
@@ -44,8 +44,8 @@ int main(int argc, char* argv[]){
         return ret;
     }
     std::string imgDir = argv[1];
-    int64 limit = std::strtol(argv[2], nullptr, 0);
-    int64 index = 0;
+    long limit = std::strtol(argv[2], nullptr, 0);
+    long index = 0;
     for (auto & entry : fs::directory_iterator(imgDir)) {
         if (limit > 0 && index == limit) {
             break;

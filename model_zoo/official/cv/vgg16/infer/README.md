@@ -37,6 +37,7 @@
 │   │   └──task_metric.py
 │   ├──Dockerfile        #容器文件
 │   └──docker_start_infer.sh     # 启动容器脚本
+
 ```
 2、下载SDK安装包，将其上传至infer文件夹内（如/home/data/vgg16_mindspore_1.3.0_code/infer/）
 
@@ -58,11 +59,15 @@
   #使环境变量生效
   RUN /bin/bash -c "source ~/.bashrc"
   ~~~
+
 3、编译推理镜像
+
+非root权限，需在指令前面加"sudo"
+
 ```bash
-#非root权限，需在指令前面加"sudo"
 docker build -t infer_image --build-arg FROM_IMAGE_NAME=base_image:tag --build-arg SDK_PKG=sdk_pkg .
 ```
+
 | 参数          | 说明                                                         |
 | ------------- | ------------------------------------------------------------ |
 | *infer_image* | 推理镜像名称，根据需求写入。                                 |
@@ -73,9 +78,11 @@ docker build -t infer_image --build-arg FROM_IMAGE_NAME=base_image:tag --build-a
 注：指令末尾的”.“一定不能省略，这代表当前目录
 4、启动容器
 执行以下命令，启动容器实例。
+
 ```bash
 bash docker_start_infer.sh docker_image:tag model_dir
 ```
+
 | 参数           | 说明                                         |
 | -------------- | -------------------------------------------- |
 | *docker_image* | 推理镜像名称，推理镜像请从Ascend Hub上下载。 |
