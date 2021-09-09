@@ -15,5 +15,5 @@
 # ============================================================================
 DEVICE_ID=$1
 DATA_DIR=$2
-CUDA_VISIBLE_DEVICES=$DEVICE_ID python ./train.py --platform 'GPU' --dataset_path $DATA_DIR > train.log 2>&1 &
+CUDA_VISIBLE_DEVICES=$DEVICE_ID python ./train.py --platform 'GPU' --device_id $DEVICE_ID --dataset_path $DATA_DIR > train.log 2>&1 &
 

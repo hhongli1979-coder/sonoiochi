@@ -34,23 +34,24 @@ NASNet总体网络架构如下：
 
 使用的数据集：[imagenet](http://www.image-net.org/)
 
-- 数据集大小：125G，共1000个类、1.2万张彩色图像
-        - 训练集：120G，共1.2万张图像
+- 数据集大小：125G，共1000个类、1.2百万张彩色图像
+        - 训练集：120G，共1.2百万张图像
         - 测试集：5G，共5万张图像
 - 数据格式：RGB
         * 注：数据在src/dataset.py中处理。
 
 # 环境要求
 
-- 硬件：GPU
+- 硬件：Ascend/GPU
+    - 使用Ascend处理器来搭建硬件环境。
     - 使用GPU处理器来搭建硬件环境。
 
 - 框架
     - [MindSpore](https://www.mindspore.cn/install)
 
 - 如需查看详情，请参见如下资源：
-    - [MindSpore教程](https://www.mindspore.cn/tutorial/training/en/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+    - [MindSpore教程](https://www.mindspore.cn/tutorials/zh-CN/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/zh-CN/master/index.html)
 
 # 脚本说明
 
@@ -62,9 +63,12 @@ NASNet总体网络架构如下：
   ├─README.md
   ├─README_CN.md
   ├─scripts
-    ├─run_standalone_train_for_gpu.sh # 使用GPU平台启动单机训练（单卡）
-    ├─run_distribute_train_for_gpu.sh # 使用GPU平台启动分布式训练（8卡）
-    └─run_eval_for_gpu.sh             # 使用GPU平台进行启动评估
+    ├─run_standalone_train_for_ascend.sh   # 使用Ascend平台启动单机训练（单卡）
+    ├─run_distribute_train_for_ascend.sh   # 使用Ascend平台启动分布式训练（8卡）
+    ├─run_standalone_train_for_gpu.sh      # 使用GPU平台启动单机训练（单卡）
+    ├─run_distribute_train_for_gpu.sh      # 使用GPU平台启动分布式训练（8卡）
+    └─run_eval_for_ascend                  # 使用Ascend平台进行启动评估
+    └─run_eval_for_gpu.sh                  # 使用GPU平台进行启动评估
   ├─src
     ├─config.py                       # 参数配置
     ├─dataset.py                      # 数据预处理
@@ -80,20 +84,22 @@ NASNet总体网络架构如下：
 
 在config.py中可以同时配置训练参数和评估参数。
 
-```python
+```python for Ascend
 'random_seed':1,                # 固定随机种子
 'rank':0,                       # 分布式训练进程序号
 'group_size':1,                 # 分布式训练分组大小
 'work_nums':8,                  # 数据读取人员数
-'epoch_size':500,               # 总周期数
-'keep_checkpoint_max':100,      # 保存检查点最大数
-'ckpt_path':'./checkpoint/',    # 检查点保存路径
+'epoch_size':600,               # 总周期数
+'keep_checkpoint_max':30,       # 保存检查点最大数
+'ckpt_path':'./',               # 检查点保存路径
 'is_save_on_master':1           # 在rank0上保存检查点，分布式参数
-'batch_size':32,                # 输入批次大小
+'train_batch_size':32,          # 训练时输入批次大小
+'val_batch_size':32,            # 评估时输入批次大小
+'image_size' : 224,             # 图片大小为224*224
 'num_classes':1000,             # 数据集类数
 'label_smooth_factor':0.1,      # 标签平滑因子
 'aux_factor':0.4,               # 副对数损失系数
-'lr_init':0.04,                 # 启动学习率
+'lr_init':0.04*8,               # 启动学习率
 'lr_decay_rate':0.97,           # 学习率衰减率
 'num_epoch_per_decay':2.4,      # 衰减周期数
 'weight_decay':0.00004,         # 重量衰减
@@ -101,6 +107,35 @@ NASNet总体网络架构如下：
 'opt_eps':1.0,                  # epsilon参数
 'rmsprop_decay':0.9,            # rmsprop衰减
 'loss_scale':1,                 # 损失规模
+'cutout': True,                 # 训练时是否对输入数据截断
+'coutout_leng': 56,             # 当cutout=True时，训练数据的截断长度
+```
+
+```python for GPU
+'random_seed':1,                # 固定随机种子
+'rank':0,                       # 分布式训练进程序号
+'group_size':1,                 # 分布式训练分组大小
+'work_nums':8,                  # 数据读取人员数
+'epoch_size':600,               # 总周期数
+'keep_checkpoint_max':100,      # 保存检查点最大数
+'ckpt_path':'./checkpoint/',    # 检查点保存路径
+'is_save_on_master':1           # 在rank0上保存检查点，分布式参数
+'train_batch_size':32,          # 训练时输入批次大小
+'val_batch_size':32,            # 评估时输入批次大小
+'image_size' : 224,             # 图片大小为224*224
+'num_classes':1000,             # 数据集类数
+'label_smooth_factor':0.1,      # 标签平滑因子
+'aux_factor':0.4,               # 副对数损失系数
+'lr_init':0.04*8,               # 启动学习率
+'lr_decay_rate':0.97,           # 学习率衰减率
+'num_epoch_per_decay':2.4,      # 衰减周期数
+'weight_decay':0.00004,         # 重量衰减
+'momentum':0.9,                 # 动量
+'opt_eps':1.0,                  # epsilon参数
+'rmsprop_decay':0.9,            # rmsprop衰减
+'loss_scale':1,                 # 损失规模
+'cutout': False,                # 训练时是否对输入数据截断
+'coutout_leng': 56,             # 当cutout=True时，训练数据的截断长度
 ```
 
 ## 训练过程
@@ -109,18 +144,22 @@ NASNet总体网络架构如下：
 
 ```bash
 # 分布式训练示例（8卡）
-sh run_distribute_train_for_gpu.sh DATA_DIR
+bash run_distribute_train_for_ascend.sh DATA_DIR
+bash run_distribute_train_for_gpu.sh DATA_DIR
 # 单机训练
-sh run_standalone_train_for_gpu.sh DEVICE_ID DATA_DIR
+bash run_standalone_train_for_ascend.sh DEVICE_ID DATA_DIR
+bash run_standalone_train_for_gpu.sh DEVICE_ID DATA_DIR
 ```
 
 ### 运行
 
 ```bash
 # GPU分布式训练示例（8卡）
-sh scripts/run_distribute_train_for_gpu.sh /dataset/train
+bash scripts/run_distribute_train_for_ascend.sh /dataset
+bash scripts/run_distribute_train_for_gpu.sh /dataset/train
 # GPU单机训练示例
-sh scripts/run_standalone_train_for_gpu.sh 0 /dataset/train
+bash scripts/run_standalone_train_for_ascend.sh 0 /dataset
+bash scripts/run_standalone_train_for_gpu.sh 0 /dataset/train
 ```
 
 ### 结果
@@ -133,14 +172,16 @@ sh scripts/run_standalone_train_for_gpu.sh 0 /dataset/train
 
 ```bash
 # 评估
-sh run_eval_for_gpu.sh DEVICE_ID DATA_DIR PATH_CHECKPOINT
+bash run_eval_for_ascend.sh DEVICE_ID DATA_DIR PATH_CHECKPOINT
+bash run_eval_for_gpu.sh DEVICE_ID DATA_DIR PATH_CHECKPOINT
 ```
 
 ### 启动
 
 ```bash
 # 检查点评估
-sh scripts/run_eval_for_gpu.sh 0 /dataset/val ./checkpoint/nasnet-a-mobile-rank0-248_10009.ckpt
+bash scripts/run_eval_for_ascend.sh 0 /dataset/val ./checkpoint/nasnet-a-mobile-rank0-248_10009.ckpt
+bash scripts/run_eval_for_gpu.sh 0 /dataset/val ./checkpoint/nasnet-a-mobile-rank0-248_10009.ckpt
 ```
 
 > 训练过程中可以生成检查点。
@@ -148,7 +189,8 @@ sh scripts/run_eval_for_gpu.sh 0 /dataset/val ./checkpoint/nasnet-a-mobile-rank0
 ### 结果
 
 评估结果保存在脚本路径下。路径下的日志中，可以找到如下结果：
-acc=73.5%(TOP1)
+acc=74.0%(TOP1,Ascend)
+acc=73.5%(TOP1,GPU)
 
 # 模型描述
 
@@ -156,30 +198,32 @@ acc=73.5%(TOP1)
 
 ### 训练性能
 
-| 参数                       | NASNet                    |
-| -------------------------- | ------------------------- |
-| 资源                       | NV SMX2 V100-32G          |
-| 上传日期                   | 2020-09-24                |
-| MindSpore版本              | 1.0.0                     |
-| 数据集                     | ImageNet                  |
-| 训练参数                   | src/config.py             |
-| 优化器                     | Momentum                  |
-| 损失函数                   | SoftmaxCrossEntropyWithLogits       |
-| 损失值                     | 1.8965                    |
-| 总时间                     | 8卡运行约144个小时        |
-| 检查点文件大小             | 89 M(.ckpt文件)           |
+| 参数                       | Ascend 910                    | GPU                           |
+| -------------------------- | ----------------------------- |-------------------------------|
+| 模型                       | NASNet                        | NASNet                        |
+| 资源                       | Ascend 910                    | NV SMX2 V100-32G              |
+| 上传日期                   | 2021-09-08                    | 2020-09-24                    |
+| MindSpore版本              | 1.2.0                         | 1.0.0                         |
+| 数据集                     | ImageNet                      | ImageNet                      |
+| 训练参数                   | src/config.py                 | src/config.py                 |
+| 优化器                     | RMSProp                       | RMSProp                       |
+| 损失函数                   | SoftmaxCrossEntropyWithLogits | SoftmaxCrossEntropyWithLogits |
+| 损失值                     | 1.9598                        | 1.8965                        |
+| 总时间                     | 8卡运行约564个小时            | 8卡运行约144个小时            |
+| 检查点文件大小             | 89 M(.ckpt文件)               | 89 M(.ckpt文件)               |
 
 ### 评估性能
 
-| 参数                       |                           |
-| -------------------------- | ------------------------- |
-| 资源                       | NV SMX2 V100-32G          |
-| 上传日期                   | 2020-09-24                |
-| MindSpore版本              | 1.0.0                     |
-| 数据及                     | ImageNet, 1.2W            |
-| batch_size                 | 32                        |
-| 输出                       | 概率                      |
-| 精确度                     | acc=73.5%(TOP1)           |
+| 参数                       | Ascend 910                    | GPU                           |
+| -------------------------- | ----------------------------- |-------------------------------|
+| 模型                       | NASNet                        | NASNet                        |
+| 资源                       | Ascend 910                    | NV SMX2 V100-32G              |
+| 上传日期                   | 2021-09-08                    | 2020-09-24                    |
+| MindSpore版本              | 1.2.0                         | 1.0.0                         |
+| 数据集                     | ImageNet                      | ImageNet                      |
+| batch_size                 | 32                            | 32                            |
+| 输出                       | 概率                          | 概率                          |
+| 精确度                     | acc=74.0%(TOP1)               | acc=73.5%(TOP1)               |
 
 # ModelZoo主页
 
