@@ -272,8 +272,7 @@ class KPynativeCellImpl : public KPynativeCell {
   void UpdateOutputNodeOfTopCell(const AnfNodePtr &output_node) override;
   // Build a back propagate funcgraph, each cnode in primal funcgraph is replaced by value node or formal cnode, so it
   // can be grad again.
-  FuncGraphPtr Finish(const AnfNodePtrList &weights, bool grad_inputs, bool grad_weights, bool has_sens_arg,
-                      bool build_formal_param);
+  FuncGraphPtr Finish(const AnfNodePtrList &weights, bool has_sens_arg, bool build_formal_param);
 
  private:
   bool need_propagate_stop_gradient_{false};
@@ -317,7 +316,7 @@ class KPynativeCellImpl : public KPynativeCell {
   // Set sens and weights parameter nodes by user input info
   void SetSensAndWeights(const AnfNodePtrList &weights, bool has_sens_arg);
   // Set return node according to grad flag
-  void SetOutput(const AnfNodePtrList &weights, bool grad_inputs, bool grad_weights);
+  void SetOutput(const AnfNodePtrList &weights);
 
   // for higher order gradient;
   // Build k mapped node owned by tape_ for each cnode in primal funcgraph, so these node can be
@@ -341,14 +340,13 @@ KPynativeCellPtr GradPynativeCellBegin(const AnfNodePtrList &cell_inputs,
   return std::make_shared<KPynativeCellImpl>(cell_inputs, input_param_values);
 }
 
-FuncGraphPtr GradPynativeCellEnd(const KPynativeCellPtr &k_cell, const AnfNodePtrList &weights, bool grad_inputs,
-                                 bool grad_weights, bool has_sens_arg, bool build_formal_param) {
+FuncGraphPtr GradPynativeCellEnd(const KPynativeCellPtr &k_cell, const AnfNodePtrList &weights, bool has_sens_arg,
+                                 bool build_formal_param) {
   auto k_cell_impl = std::dynamic_pointer_cast<KPynativeCellImpl>(k_cell);
-  return k_cell_impl->Finish(weights, grad_inputs, grad_weights, has_sens_arg, build_formal_param);
+  return k_cell_impl->Finish(weights, has_sens_arg, build_formal_param);
 }
 
-FuncGraphPtr KPynativeCellImpl::Finish(const AnfNodePtrList &weights, bool grad_inputs, bool grad_weights,
-                                       bool has_sens_arg, bool build_formal_param) {
+FuncGraphPtr KPynativeCellImpl::Finish(const AnfNodePtrList &weights, bool has_sens_arg, bool build_formal_param) {
   // propagate stop_gradient flag to cnode before back propagate;
   PropagateStopGradient();
   // Set sens node and weights node
@@ -362,7 +360,7 @@ FuncGraphPtr KPynativeCellImpl::Finish(const AnfNodePtrList &weights, bool grad_
     (void)BackPropagate(!build_formal_param);
   }
   // Return the gradient;
-  SetOutput(weights, grad_inputs, grad_weights);
+  SetOutput(weights);
   // Replace Parameter of primal funcgraph  with parameter of tape_;
   ReplacePrimalParameter(weights, has_sens_arg);
   auto save_graphs_flg = MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
@@ -997,7 +995,8 @@ void KPynativeCellImpl::SetSensAndWeights(const AnfNodePtrList &weights, bool ha
   }
 }
 
-void KPynativeCellImpl::SetOutput(const AnfNodePtrList &weights, bool grad_inputs, bool grad_weights) {
+void KPynativeCellImpl::SetOutput(const AnfNodePtrList &weights) {
+  // Get the gradient of input parameters.
   AnfNodePtrList grad_inputs_list{NewValueNode(prim::kPrimMakeTuple)};
   AbstractBasePtr grad_inputs_spec;
   if (grad_inputs) {
