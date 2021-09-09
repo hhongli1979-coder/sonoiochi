@@ -18,7 +18,13 @@ import numpy as np
 from mindspore import context
 from mindspore import Tensor
 import mindspore.nn as nn
-from mindspore.nn.loss.loss import LossBase
+
+#for mindspore >= 1.3 , use the following code
+#from mindspore.nn.loss.loss import LossBase
+
+#for mindspore < 1.3 , use the following code
+from mindspore.nn.loss.loss import _Loss as LossBase
+
 import mindspore.ops.operations as P
 import mindspore.ops.functional as F
 import mindspore.ops.composite as C

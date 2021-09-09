@@ -13,13 +13,17 @@
 # limitations under the License.
 # ============================================================================
 """define evaluation loss function for network."""
-from mindspore.nn.loss.loss import LossBase
+#for mindspore >= 1.3 , use the following code
+#from mindspore.nn.loss.loss import LossBase
+
+#for mindspore < 1.3 , use the following code
+from mindspore.nn.loss.loss import _Loss as LossBase
+
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore import Tensor
 from mindspore.common import dtype as mstype
 import mindspore.nn as nn
-
 
 class CrossEntropy_Val(LossBase):
     """the redefined loss function with SoftmaxCrossEntropyWithLogits, will be used in inference process"""
