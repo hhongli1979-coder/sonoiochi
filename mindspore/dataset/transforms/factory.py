@@ -26,25 +26,19 @@ _count = 0
 _kv = {}
 class PandasSumCount:
     def __init__(self, axis=0):
-        
-        #self.axis = axis
         self.axis = axis
     def __call__(self,df):
-        #print("input DF", df, flush=True)
         result = orig_pd.DataFrame(
                 {
                     "sum": df.sum(axis=self.axis),
                     "count": df.count(axis=self.axis),
                  }
                 )
-        #print("output DF", result, flush=True)
-        #return result
         result = result if self.axis else result.T
         return result
+
 class PandasReduceMean:
     def __init__(self, axis=0):
-        
-        #self.axis = axis
         self.axis = axis
     def __call__(self,df):
         if self.axis:
@@ -57,6 +51,7 @@ class PandasReduceMean:
           sum_val = sum_val.sum(axis=self.axis)
           count_val = count_val.sum(axis=self.axis)
         return sum_val/count_val
+
 class PandasAdd:
     def __init__(other, axis='columns', level=None, fill_value=None):
         self.other = other

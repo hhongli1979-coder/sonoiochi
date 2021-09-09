@@ -62,6 +62,7 @@ class CsvBase;
 // Dataset classes (in alphabetical order)
 class BatchDataset;
 class MapDataset;
+class ReduceDataset;
 class ProjectDataset;
 class ShuffleDataset;
 class BucketBatchByLengthDataset;
@@ -384,6 +385,51 @@ class Dataset : public std::enable_shared_from_this<Dataset> {
                                         callbacks);
   }
 
+  std::shared_ptr<ReduceDataset> Reduce(std::vector<TensorTransform *> operations,
+                                        const std::vector<std::string> &input_columns = {},
+                                        const std::vector<std::string> &output_columns = {},
+                                        const std::vector<std::string> &project_columns = {},
+                                        const std::shared_ptr<DatasetCache> &cache = nullptr,
+                                        std::vector<std::shared_ptr<DSCallback>> callbacks = {}) {
+    std::vector<std::shared_ptr<TensorOperation>> transform_ops;
+    (void)std::transform(
+      operations.begin(), operations.end(), std::back_inserter(transform_ops),
+      [](TensorTransform *op) -> std::shared_ptr<TensorOperation> { return op != nullptr ? op->Parse() : nullptr; });
+    return std::make_shared<ReduceDataset>(shared_from_this(), transform_ops, VectorStringToChar(input_columns),
+                                           VectorStringToChar(output_columns), VectorStringToChar(project_columns), cache,
+                                           callbacks);
+  }
+
+  std::shared_ptr<ReduceDataset> Reduce(std::vector<std::shared_ptr<TensorTransform>> operations,
+                                        const std::vector<std::string> &input_columns = {},
+                                        const std::vector<std::string> &output_columns = {},
+                                        const std::vector<std::string> &project_columns = {},
+                                        const std::shared_ptr<DatasetCache> &cache = nullptr,
+                                        std::vector<std::shared_ptr<DSCallback>> callbacks = {}) {
+    std::vector<std::shared_ptr<TensorOperation>> transform_ops;
+    (void)std::transform(operations.begin(), operations.end(), std::back_inserter(transform_ops),
+                         [](std::shared_ptr<TensorTransform> op) -> std::shared_ptr<TensorOperation> {
+                           return op != nullptr ? op->Parse() : nullptr;
+                         });
+    return std::make_shared<ReduceDataset>(shared_from_this(), transform_ops, VectorStringToChar(input_columns),
+                                           VectorStringToChar(output_columns), VectorStringToChar(project_columns), cache,
+                                           callbacks);
+  }
+
+  std::shared_ptr<ReduceDataset> Reduce(const std::vector<std::reference_wrapper<TensorTransform>> operations,
+                                     const std::vector<std::string> &input_columns = {},
+                                     const std::vector<std::string> &output_columns = {},
+                                     const std::vector<std::string> &project_columns = {},
+                                     const std::shared_ptr<DatasetCache> &cache = nullptr,
+                                     std::vector<std::shared_ptr<DSCallback>> callbacks = {}) {
+    std::vector<std::shared_ptr<TensorOperation>> transform_ops;
+    (void)std::transform(operations.begin(), operations.end(), std::back_inserter(transform_ops),
+                         [](TensorTransform &op) -> std::shared_ptr<TensorOperation> { return op.Parse(); });
+    return std::make_shared<ReduceDataset>(shared_from_this(), transform_ops, VectorStringToChar(input_columns),
+                                           VectorStringToChar(output_columns), VectorStringToChar(project_columns), cache,
+                                           callbacks);
+  }
+
   /// \brief Function to create a Project Dataset.
   /// \note Applies project to the dataset.
   /// \param[in] columns The name of columns to project.
@@ -627,6 +673,15 @@ class MapDataset : public Dataset {
              const std::vector<std::vector<char>> &project_columns, const std::shared_ptr<DatasetCache> &cache,
              std::vector<std::shared_ptr<DSCallback>> callbacks);
   ~MapDataset() = default;
+};
+
+class ReduceDataset : public Dataset {
+ public:
+  ReduceDataset(std::shared_ptr<Dataset> input, std::vector<std::shared_ptr<TensorOperation>> operations,
+                const std::vector<std::vector<char>> &input_columns, const std::vector<std::vector<char>> &output_columns,
+                const std::vector<std::vector<char>> &project_columns, const std::shared_ptr<DatasetCache> &cache,
+                std::vector<std::shared_ptr<DSCallback>> callbacks);
+  ~ReduceDataset() = default;
 };
 
 class ProjectDataset : public Dataset {

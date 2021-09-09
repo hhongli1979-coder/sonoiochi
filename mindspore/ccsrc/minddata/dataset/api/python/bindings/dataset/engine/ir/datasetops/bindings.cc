@@ -28,6 +28,7 @@
 #include "minddata/dataset/engine/ir/datasetops/dataset_node.h"
 #include "minddata/dataset/engine/ir/datasetops/filter_node.h"
 #include "minddata/dataset/engine/ir/datasetops/map_node.h"
+#include "minddata/dataset/engine/ir/datasetops/reduce_node.h"
 #include "minddata/dataset/engine/ir/datasetops/project_node.h"
 #include "minddata/dataset/engine/ir/datasetops/rename_node.h"
 #include "minddata/dataset/engine/ir/datasetops/repeat_node.h"
@@ -200,6 +201,20 @@ PYBIND_REGISTER(MapNode, 2, ([](const py::module *m) {
                         std::vector<std::shared_ptr<DSCallback>>(py_callbacks.begin(), py_callbacks.end()));
                       THROW_IF_ERROR(map->ValidateParams());
                       return map;
+                    }));
+                }));
+
+PYBIND_REGISTER(ReduceNode, 2, ([](const py::module *m) {
+                  (void)py::class_<ReduceNode, DatasetNode, std::shared_ptr<ReduceNode>>(*m, "ReduceNode", "to create a ReduceNode")
+                    .def(py::init([](std::shared_ptr<DatasetNode> self, py::list operations, py::list input_columns,
+                                     py::list output_columns, py::list project_columns,
+                                     std::vector<std::shared_ptr<PyDSCallback>> py_callbacks) {
+                      auto reduce = std::make_shared<ReduceNode>(
+                        self, std::move(toTensorOperations(operations)), toStringVector(input_columns),
+                        toStringVector(output_columns), toStringVector(project_columns), nullptr,
+                        std::vector<std::shared_ptr<DSCallback>>(py_callbacks.begin(), py_callbacks.end()));
+                      THROW_IF_ERROR(reduce->ValidateParams());
+                      return reduce;
                     }));
                 }));
 
