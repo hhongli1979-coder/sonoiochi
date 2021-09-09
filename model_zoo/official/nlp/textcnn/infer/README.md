@@ -214,12 +214,13 @@ SDK推理结果保存于 ./infer/output/sdk_result 目录下。 推理过程中,
 ==============================================================
 Totol ids input is: 1068,    NegNum: 534,    PosNum: 534
 TP=414,    FP=121,    FN= 120
+Accuracy:  0.774345 
 Precision:  0.773832 
 Recall:  0.775281 
 F1:  0.774556 
 ==============================================================
-Infer images sum: 1068, cost total time: 1.315436 sec.
-The throughput: 811.898031 bin/sec.
+Infer images sum: 1068, cost total time: 1.325859 sec.
+The throughput: 805.515766 bin/sec.
 ```
 ## mxBase推理
 
@@ -290,17 +291,18 @@ build_textcnn
 
 3、在 mxbase目录下执行 **./textcnn ../data/ 1**，推理结果保存在 ./infer/output/目录下的mxbase_result.txt文件。同时，推理精度及性能统计结果在屏幕打印输出,如下示例：
 ```
-I0906 01:55:28.975370 43893 main.cpp:106] ==============================================================
-I0906 01:55:28.975379 43893 main.cpp:108] Precision: 0.773832
-I0906 01:55:28.975411 43893 main.cpp:110] recall: 0.775281
-I0906 01:55:28.975419 43893 main.cpp:111] F1 Score: 0.774556
-I0906 01:55:28.975428 43893 main.cpp:112] ==============================================================
-I0906 01:55:28.980497 43893 DeviceManager.cpp:90] DestroyDevices begin
-I0906 01:55:28.980520 43893 DeviceManager.cpp:92] destory device:0
-I0906 01:55:29.615650 43893 DeviceManager.cpp:98] aclrtDestroyContext successfully!
-I0906 01:55:30.600427 43893 DeviceManager.cpp:106] DestroyDevices successfully
-I0906 01:55:30.600698 43893 main.cpp:120] Infer images sum 1068, cost total time: 717.156 ms.
-I0906 01:55:30.600730 43893 main.cpp:121] The throughput: 1489.22 bin/sec.
+I0909 08:38:57.929585 81602 main.cpp:106] ==============================================================
+I0909 08:38:57.929594 81602 main.cpp:108] Accuracy: 0.774345
+I0909 08:38:57.929630 81602 main.cpp:110] Precision: 0.773832
+I0909 08:38:57.929636 81602 main.cpp:112] Recall: 0.775281
+I0909 08:38:57.929641 81602 main.cpp:113] F1 Score: 0.774556
+I0909 08:38:57.929654 81602 main.cpp:114] ==============================================================
+I0909 08:38:57.934760 81602 DeviceManager.cpp:90] DestroyDevices begin
+I0909 08:38:57.934777 81602 DeviceManager.cpp:92] destory device:0
+I0909 08:38:58.554832 81602 DeviceManager.cpp:98] aclrtDestroyContext successfully!
+I0909 08:38:59.007510 81602 DeviceManager.cpp:106] DestroyDevices successfully
+I0909 08:38:59.007552 81602 main.cpp:122] Infer images sum 1068, cost total time: 718.826 ms.
+I0909 08:38:59.007570 81602 main.cpp:123] The throughput: 1485.76 bin/sec.
 ```
 
 

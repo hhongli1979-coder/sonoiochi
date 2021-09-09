@@ -96,7 +96,7 @@ int main(int argc, char *argv[])
         if (ret != APP_ERR_OK)
         {
             LogError << "textcnnBase process failed, ret=" << ret << ".";
-            textcnnBase->DeInit();
+            textcnnBase->de_init();
             return ret;
         }
     }
@@ -113,7 +113,7 @@ int main(int argc, char *argv[])
         LogInfo << "F1 Score: " << 2 * precision * recall / (precision + recall);
         LogInfo << "==============================================================";
     }
-    textcnnBase->DeInit();
+    textcnnBase->de_init();
     double costSum = 0;
     for (uint32_t i = 0; i < g_infer_cost.size(); i++)
     {

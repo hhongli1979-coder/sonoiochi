@@ -73,20 +73,22 @@ def train_net():
 
     base_lr = float(config.base_lr)
     learning_rate = []
-    warm_up = [
-        base_lr / math.floor(config.epoch_size / 5) * (i + 1)
-        for _ in range(batch_num)
-        for i in range(math.floor(config.epoch_size / 5))
-    ]
-    shrink = [
-        base_lr / (16 * (i + 1)) for _ in range(batch_num)
-        for i in range(math.floor(config.epoch_size * 3 / 5))
-    ]
-    normal_run = [
-        base_lr for _ in range(batch_num)
-        for i in range(config.epoch_size - math.floor(config.epoch_size / 5) -
-                       math.floor(config.epoch_size * 2 / 5))
-    ]
+    
+    warm_up = []
+    for _ in range(batch_num):
+        for i in range(math.floor(config.epoch_size / 5)):
+            warm_up.append(base_lr / math.floor(config.epoch_size / 5) * (i + 1))
+    
+    shrink = []
+    for _ in range(batch_num):
+        for i in range(math.floor(config.epoch_size * 3 / 5)):
+            shrink.append(base_lr / (16 * (i + 1)))
+    
+    normal_run = []
+    for _ in range(batch_num):
+        for i in range(config.epoch_size - math.floor(config.epoch_size / 5) - math.floor(config.epoch_size * 2 / 5)):
+            normal_run.append(base_lr)
+    
     learning_rate = learning_rate + warm_up + normal_run + shrink
 
     net = TextCNN(vocab_len=instance.get_dict_len(),

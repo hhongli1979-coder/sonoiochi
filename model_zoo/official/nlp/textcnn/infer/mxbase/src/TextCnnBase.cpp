@@ -25,7 +25,7 @@ const uint32_t EACH_LABEL_LENGTH = 4;
 const uint32_t MAX_LENGTH = 51;
 const uint32_t CLASS_NUM = 2;
 
-APP_ERROR TextCnnBase::LoadLabels(const std::string &labelPath, std::vector<std::string> *labelMap)
+APP_ERROR TextCnnBase::load_labels(const std::string &labelPath, std::vector<std::string> *labelMap)
 {
     std::ifstream infile;
     // open label file
@@ -87,7 +87,7 @@ APP_ERROR TextCnnBase::init(const InitParam &initParam)
     }
     classNum_ = initParam.classNum;
     // load labels from file
-    ret = LoadLabels(initParam.labelPath, &labelMap_);
+    ret = load_labels(initParam.labelPath, &labelMap_);
     if (ret != APP_ERR_OK)
     {
         LogError << "Failed to load labels, ret=" << ret << ".";
@@ -96,7 +96,7 @@ APP_ERROR TextCnnBase::init(const InitParam &initParam)
     return APP_ERR_OK;
 }
 
-APP_ERROR TextCnnBase::DeInit()
+APP_ERROR TextCnnBase::de_init()
 {
     dvppWrapper_->DeInit();
     model_->DeInit();
@@ -104,7 +104,7 @@ APP_ERROR TextCnnBase::DeInit()
     return APP_ERR_OK;
 }
 
-APP_ERROR TextCnnBase::ReadTensorFromFile(const std::string &file, uint32_t *data, uint32_t size)
+APP_ERROR TextCnnBase::read_tensor_from_file(const std::string &file, uint32_t *data, uint32_t size)
 {
     if (data == NULL || size < MAX_LENGTH)
     {
@@ -129,10 +129,10 @@ APP_ERROR TextCnnBase::read_input_tensor(const std::string &fileName, uint32_t i
                                        std::vector<MxBase::TensorBase> *inputs)
 {
     uint32_t data[MAX_LENGTH] = {0};
-    APP_ERROR ret = ReadTensorFromFile(fileName, data, MAX_LENGTH);
+    APP_ERROR ret = read_tensor_from_file(fileName, data, MAX_LENGTH);
     if (ret != APP_ERR_OK)
     {
-        LogError << "ReadTensorFromFile failed.";
+        LogError << "read_tensor_from_file failed.";
         return ret;
     }
 
@@ -223,10 +223,10 @@ APP_ERROR TextCnnBase::post_process(std::vector<MxBase::TensorBase> *outputs, st
 APP_ERROR TextCnnBase::count_predict_result(const std::string &labelFile, const std::vector<uint32_t> &argmax)
 {
     uint32_t data[MAX_LENGTH] = {0};
-    APP_ERROR ret = ReadTensorFromFile(labelFile, data, MAX_LENGTH);
+    APP_ERROR ret = read_tensor_from_file(labelFile, data, MAX_LENGTH);
     if (ret != APP_ERR_OK)
     {
-        LogError << "ReadTensorFromFile failed.";
+        LogError << "read_tensor_from_file failed.";
         return ret;
     }
     LogInfo << "Target is : " << data[0];
@@ -254,46 +254,46 @@ APP_ERROR TextCnnBase::count_predict_result(const std::string &labelFile, const 
     return APP_ERR_OK;
 }
 
-void TextCnnBase::GetClunerLabel(const std::vector<uint32_t> &argmax, std::multimap<std::string,
+void TextCnnBase::get_cluner_label(const std::vector<uint32_t> &argmax, std::multimap<std::string,
                                                                                     std::vector<uint32_t>> *clunerMap)
 {
-    bool findCluner = false;
-    uint32_t start = 0;
-    std::string clunerName;
+    bool g_find_cluner = false;
+    uint32_t g_start = 0;
+    std::string g_cluner_name;
     for (uint32_t i = 0; i < argmax.size(); i++)
     {
         if (argmax[i] > 0)
         {
-            if (!findCluner)
+            if (!g_find_cluner)
             {
-                start = i;
-                clunerName = labelMap_[(argmax[i] - 1) / EACH_LABEL_LENGTH];
-                findCluner = true;
+                g_start = i;
+                g_cluner_name = labelMap_[(argmax[i] - 1) / EACH_LABEL_LENGTH];
+                g_find_cluner = true;
             }
             else
             {
-                if (labelMap_[(argmax[i] - 1) / EACH_LABEL_LENGTH] != clunerName)
+                if (labelMap_[(argmax[i] - 1) / EACH_LABEL_LENGTH] != g_cluner_name)
                 {
-                    std::vector<uint32_t> position = {start - 1, i - 2};
-                    clunerMap->insert(std::pair<std::string, std::vector<uint32_t>>(clunerName, position));
-                    start = i;
-                    clunerName = labelMap_[(argmax[i] - 1) / EACH_LABEL_LENGTH];
+                    std::vector<uint32_t> position = {g_start - 1, i - 2};
+                    clunerMap->insert(std::pair<std::string, std::vector<uint32_t>>(g_cluner_name, position));
+                    g_start = i;
+                    g_cluner_name = labelMap_[(argmax[i] - 1) / EACH_LABEL_LENGTH];
                 }
             }
         }
         else
         {
-            if (findCluner)
+            if (g_find_cluner)
             {
-                std::vector<uint32_t> position = {start - 1, i - 2};
-                clunerMap->insert(std::pair<std::string, std::vector<uint32_t>>(clunerName, position));
-                findCluner = false;
+                std::vector<uint32_t> position = {g_start - 1, i - 2};
+                clunerMap->insert(std::pair<std::string, std::vector<uint32_t>>(g_cluner_name, position));
+                g_find_cluner = false;
             }
         }
     }
 }
 
-APP_ERROR TextCnnBase::WriteResult(const std::string &fileName, const std::vector<uint32_t> &argmax)
+APP_ERROR TextCnnBase::write_result(const std::string &fileName, const std::vector<uint32_t> &argmax)
 {
     std::string resultPathName = "../output";
     // create result directory when it does not exit
@@ -362,7 +362,7 @@ APP_ERROR TextCnnBase::process(const std::string &inferPath, const std::string &
         return ret;
     }
 
-    ret = WriteResult(fileName, argmax);
+    ret = write_result(fileName, argmax);
     if (ret != APP_ERR_OK)
     {
         LogError << "save result failed, ret=" << ret << ".";

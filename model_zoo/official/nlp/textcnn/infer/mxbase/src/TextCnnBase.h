@@ -51,19 +51,19 @@ class TextCnnBase
 {
 public:
     APP_ERROR init(const InitParam &initParam);
-    APP_ERROR DeInit();
+    APP_ERROR de_init();
     APP_ERROR inference(const std::vector<MxBase::TensorBase> &inputs, std::vector<MxBase::TensorBase> *outputs);
     APP_ERROR process(const std::string &inferPath, const std::string &fileName, bool eval);
     APP_ERROR post_process(std::vector<MxBase::TensorBase> *outputs, std::vector<uint32_t> *argmax);
 
 protected:
-    APP_ERROR ReadTensorFromFile(const std::string &file, uint32_t *data, uint32_t size);
+    APP_ERROR read_tensor_from_file(const std::string &file, uint32_t *data, uint32_t size);
     APP_ERROR read_input_tensor(const std::string &fileName, uint32_t index, std::vector<MxBase::TensorBase> *inputs);
-    APP_ERROR LoadLabels(const std::string &labelPath, std::vector<std::string> *labelMap);
+    APP_ERROR load_labels(const std::string &labelPath, std::vector<std::string> *labelMap);
     APP_ERROR read_input_tensor(const std::string &fileName, const std::vector<uint32_t> &argmax);
-    APP_ERROR WriteResult(const std::string &fileName, const std::vector<uint32_t> &argmax);
+    APP_ERROR write_result(const std::string &fileName, const std::vector<uint32_t> &argmax);
     APP_ERROR count_predict_result(const std::string &labelFile, const std::vector<uint32_t> &argmax);
-    void GetClunerLabel(const std::vector<uint32_t> &argmax,
+    void get_cluner_label(const std::vector<uint32_t> &argmax,
                         std::multimap<std::string, std::vector<uint32_t>> *clunerMap);
 
 private:

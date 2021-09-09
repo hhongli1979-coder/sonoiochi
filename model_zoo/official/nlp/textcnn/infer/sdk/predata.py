@@ -166,7 +166,11 @@ class MovieReview(object):
             neg_temp.append(self.Neg[index * trunk_neg_size:(index + 1) *
                                      trunk_neg_size])
         self.test = pos_temp.pop(2) + neg_temp.pop(2)
-        self.train = [i for item in pos_temp + neg_temp for i in item]
+        # self.train = [i for item in pos_temp + neg_temp for i in item]
+        self.train=[]
+        for item in pos_temp+neg_temp:
+            for i in item:
+                self.train.append(i)
 
         random.shuffle(self.train)
         random.shuffle(self.test)
