@@ -15,11 +15,16 @@
  */
 #ifndef RESNET50_POST_PROCESS_H
 #define RESNET50_POST_PROCESS_H
+
+#include <map> for map<>
+#include <string> for string
+#include <vector> for vector<>
+#include <memory> for shared_ptr<>
 #include "MxBase/PostProcessBases/ClassPostProcessBase.h"
 
 namespace MxBase {
 class Resnet50PostProcess : public ClassPostProcessBase {
-public:
+ public:
     Resnet50PostProcess() = default;
 
     ~Resnet50PostProcess() = default;
@@ -38,11 +43,10 @@ public:
     Resnet50PostProcess &operator=(const Resnet50PostProcess &other);
 
     uint64_t GetCurrentVersion() override
-    {
-        return CURRENT_VERSION;
+    {   return CURRENT_VERSION;
     }
 
-private:
+ private:
     const int CURRENT_VERSION = 2000001;
     uint32_t classNum_ = 0;
     bool softmax_ = false;
@@ -51,7 +55,7 @@ private:
 
 #ifdef ENABLE_POST_PROCESS_INSTANCE
 extern "C" {
-std::shared_ptr<MxBase::Resnet50PostProcess> GetClassInstance();
+std::shared_ptr<MxBase::Resnet50PostProcess> GetClassInstance();// namespace MxBase
 }
 #endif
 }

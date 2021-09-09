@@ -14,15 +14,15 @@
  * limitations under the License.
  */
 
-#include "Vgg16Classify.h"
-#include "MxBase/DeviceManager/DeviceManager.h"
-#include "MxBase/Log/Log.h"
 #include <unistd.h>
 #include <sys/stat.h>
 #include <map> for map<>
 #include <memory> for make_shared<>
 #include <vector> for vector<>
 #include <string> for string
+#include "Vgg16Classify.h"
+#include "MxBase/DeviceManager/DeviceManager.h"
+#include "MxBase/Log/Log.h"
 
 namespace {
     const uint32_t YUV_BYTE_NU = 3;

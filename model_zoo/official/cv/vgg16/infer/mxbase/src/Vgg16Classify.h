@@ -17,14 +17,14 @@
 #ifndef MXBASE_VGG16CLASSIFY_H
 #define MXBASE_VGG16CLASSIFY_H
 
+#include <string> for string
+#include <vector> for vector<>
+#include <memory> for shared_ptr<>
+#include <opencv2/opencv.hpp>
 #include "MxBase/DvppWrapper/DvppWrapper.h"
 #include "MxBase/ModelInfer/ModelInferenceProcessor.h"
 #include "Resnet50PostProcess.h"
 #include "MxBase/Tensor/TensorContext/TensorContext.h"
-#include <opencv2/opencv.hpp>
-#include <string> for string
-#include <vector> for vector<>
-#include <memory> for shared_ptr<>
 
 extern std::vector<double> g_inferCost;
 
@@ -39,7 +39,7 @@ struct InitParam {
 };
 
 class Vgg16Classify {
-    public:
+ public:
     APP_ERROR Init(const InitParam &initParam);
     APP_ERROR DeInit();
     APP_ERROR ReadImage(const std::string &imgPath, cv::Mat &imageMat);
@@ -51,7 +51,7 @@ class Vgg16Classify {
         std::vector<std::vector<MxBase::ClassInfo>> &clsInfos);
     APP_ERROR Process(const std::string &imgPath);
     APP_ERROR SaveResult(const std::string &imgPath, std::vector<std::vector<MxBase::ClassInfo>> &BatchClsInfos);
-    private:
+ private:
     std::shared_ptr<MxBase::DvppWrapper> dvppWrapper_;
     std::shared_ptr<MxBase::ModelInferenceProcessor> model_;
     std::shared_ptr<MxBase::Resnet50PostProcess> post_;
