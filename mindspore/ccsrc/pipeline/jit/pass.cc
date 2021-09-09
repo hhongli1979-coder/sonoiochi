@@ -211,6 +211,22 @@ FuncGraphPtr BpropGraphFinalOptPass(const ResourcePtr &res) {
   return func_graph;
 }
 
+void BpropGraphTupleGetItemPass(const ResourcePtr &res) {
+  MS_EXCEPTION_IF_NULL(res);
+  auto func_graph = res->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  opt::irpass::OptimizeIRPassLib irpass;
+  opt::OptPassConfig bg_getitem_opt = opt::OptPassConfig({
+    irpass.tuple_list_get_set_item_eliminator_,
+    irpass.tuple_list_get_item_eliminator_,
+  });
+  OptPassGroupMap map({
+    {"getitem_opt", bg_getitem_opt},
+  });
+  auto pynative_opt_opt = opt::Optimizer::MakeOptimizer("getitem_opt", res, map);
+  (void)pynative_opt_opt->step(func_graph, false);
+}
+
 namespace {
 bool ReAutoMonadWrapper(const FuncGraphPtr &root, const opt::OptimizerPtr &) { return ReAutoMonad(root); }
 
