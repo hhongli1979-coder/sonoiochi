@@ -3,74 +3,55 @@
 ## MindX SDK推理
 
 1、准备容器环境。
-
 - 准备SDK安装包和Dockerfile文件(resnext50 /Dockerfile），将其一同上传至服务器任意目录（如/home/data）
-
   Dockerfile文件内容：
-
   ~~~ Dockerfile
   ARG FROM_IMAGE_NAME
   #基础镜像
   FROM $FROM_IMAGE_NAME
   ARG SDK_PKG
   #将SDK安装包拷贝到镜像中
-  COPY ./$SDK_PKG . 
+  COPY ./$SDK_PKG .
   #安装SDK
   RUN ./$SDK_PKG --install
   #使环境变量生效
   RUN /bin/bash -c "source ~/.bashrc"
   ~~~
-
-
-- 编译推理镜像： 
-
+- 编译推理镜像：
   ```shell
   #非root权限，需在指令前面加"sudo"
   docker build -t infer_image --build-arg FROM_IMAGE_NAME=base_image:tag --build-arg SDK_PKG=sdk_pkg .
   ```
-
   | 参数          | 说明                                                         |
   | ------------- | ------------------------------------------------------------ |
   | *infer_image* | 推理镜像名称，根据实际写入。                                 |
   | *base_image*  | 基础镜像，可从Ascend Hub上下载,如ascendhub.huawei.com/public-ascendhub/ascend-infer-x86。 |
   | *tag*         | 镜像tag，请根据实际配置，如：21.0.2。                        |
   | sdk_pkg       | 下载的mxManufacture包名称，如Ascend-mindxsdk-mxmanufacture_*{version}*_linux-*{arch}*.run |
-
   注：指令末尾的”.“一定不能省略，这代表当前目录。
-
 - 执行以下命令，启动容器实例：
-
-  ```
+  ```shell
   bash docker_start_infer.sh docker_image:tag model_dir
   ```
-
   | 参数           | 说明                                         |
   | -------------- | -------------------------------------------- |
   | *docker_image* | 推理镜像名称，推理镜像请从Ascend Hub上下载。 |
   | *tag*          | 镜像tag，请根据实际配置，如：21.0.2。        |
   | *model_dir*    | 推理容器挂载路径，本例中为/home/data         |
-
   启动容器时会将推理芯片和数据路径挂载到容器中。
-
-  
-
   其中docker_start_infer.sh的内容如下：
-
   ```shell
   #!/bin/bash
   docker_image=$1
   model_dir=$2
-  
   if [ -z "${docker_image}" ]; then
       echo "please input docker_image"
       exit 1
   fi
-  
   if [ ! -d "${model_dir}" ]; then
       echo "please input model_dir"
       exit 1
   fi
-  
   docker run -it \
              --device=/dev/davinci0 \        #请根据芯片的情况更改
              --device=/dev/davinci_manager \
@@ -81,13 +62,8 @@
              ${docker_image} \
              /bin/bash
   ```
-
-  
-
-2、将源代码(resnext50文件夹)上传至服务器任意目录（如：/home/data/，后续示例将以/home/data/resnext50为例）,并进入该目录。
-
-源码目录结构如下图所示：
-
+  2、将源代码(resnext50文件夹)上传至服务器任意目录（如：/home/data/，后续示例将以/home/data/resnext50为例）,并进入该目录。
+  源码目录结构如下图所示：
 ```python
 /home/data/resnext50
 ├── infer                # MindX高性能预训练模型新增  
@@ -104,7 +80,7 @@
 │   │   │   └──resnext50.pipeline
 │   ├── mxbase           # 基于mxbase推理
 │   │   ├── build
-│   │   ├── src            
+│   │   ├── src
 │   │   │   ├── resnext50Classify.cpp
 │   │   │   ├── resnext50Classify.h
 │   │   │   ├── main.cpp
@@ -112,25 +88,16 @@
 │   │   ├── CMakeLists.txt
 │   │   └── build.sh
 │   └── sdk              # 基于sdk run包推理；如果是C++实现，存放路径一样
-│   │   ├── main.py 
+│   │   ├── main.py
 │   │   └── run.sh
 │   └── util             # 精度验证脚本
 │   │   ├──imagenet2012_val.txt
 │   │   └──task_metric.py
 ```
-
-
-
 3、将air模型放入resnext50/infer/data/model目录下。
-
 4、准备AIPP配置文件。
-
 AIPP需要配置aipp.config文件，在ATC转换的过程中插入AIPP算子，即可与DVPP处理后的数据无缝对接，AIPP参数配置请参见《[CANN 开发辅助工具指南 (推理)](https://support.huawei.com/enterprise/zh/ascend-computing/cann-pid-251168373?category=developer-documents&subcategory=auxiliary-development-tools)》中“ATC工具使用指南”。
-
-
-
 aipp.config文件内容如下，该文件放在resnext50/infer/convert目录下：
-
 ~~~ config
 aipp_op{
     aipp_mode: static
@@ -148,22 +115,13 @@ aipp_op{
     var_reci_chn_2: 0.0174291938997821
 }
 ~~~
-
-
-
 5、进入resnext50/infer/convert目录，并执行：
-
 ```shell
 #本例中模型名称为resnext50.air  
-bash atc.sh ../data/model/resnext50.air         
+bash atc.sh ../data/model/resnext50.air
 ```
-
 利用ATC工具将air模型转换为om模型，om模型会自动放在resnext50/infer/data/model/文件夹下。
-
-
-
 其中atc.sh的内容如下：
-
 ~~~ sh
 model=$1
 atc \
@@ -175,11 +133,8 @@ atc \
   --input_shape="input:1,224,224,3" \
   --log=info \
   --insert_op_conf=aipp.config
-
 ~~~
-
 参数说明：
-
 - --model：待转换的air模型所在路径。
 - --framework：1代表MindSpore框架。
 - --output：转换后输出的om模型存放路径以及名称。
@@ -187,26 +142,15 @@ atc \
 - --input_shape：输入数据的shape。
 - --log=info：打印转换过程中info级别的日志。
 - --insert_op_conf：模型转换使用的AIPP配置文件。
-
-6、数据准备。
-
+  6、数据准备。
   将推离图片数据集放在resnext50/infer/data/input目录下。
-
 - 推理使用的数据集是[ImageNet2012](http://www.image-net.org/)中的验证集，input目录下已有其中十张测试图片。
 - 测试集：6.4 GB，50, 000张图像。
-
 7、准备模型推理所需文件。
-
 （1）在“/home/data/resnext50/infer/data/config/”目录下编写pipeline文件。
-
 根据实际情况修改resnext50.pipeline文件中图片规格、模型路径、配置文件路径和标签路径。
-
 更多介绍请参见《[mxManufacture 用户指南](https://ascend.huawei.com/#/software/mindx-sdk/sdk-detail)》中“基础开发”章节。
-
-
-
 resnext50.pipeline
-
 ```pipeline
 {
   "im_resnext50": {
@@ -289,33 +233,22 @@ resnext50.pipeline
   }
 }
 ```
-
 参数说明：
-
 - resizeHeight：图片缩放后高度，请根据实际需求尺寸输入。
 - resizeWidth：图片缩放后宽度，请根据实际需求尺寸输入。
 - modelPath：模型路径，请根据模型实际路径修改。
 - postProcessConfigPath：模型配置文件路径，请根据模型配置文件的实际路径修改。
 - labelPath：标签文件路径，请根据标签文件的实际路径修改。
-
-（2）在“/home/data/resnext50/infer/data/config/”目录下编写resnext50.cfg配置文件。
-
-  
-
+  （2）在“/home/data/resnext50/infer/data/config/”目录下编写resnext50.cfg配置文件。
   配置文件resnext50.cfg内容如下：
-
 ```python
 CLASS_NUM=1000
 SOFTMAX=false
 TOP_K=5
 ```
-
 （3）进入“/home/data/zjut_mindx/resnext50/infer/sdk/”目录。
-
 根据实际情况修改main.py文件中裁剪图片的位置和**pipeline**文件路径。
-
 其中main.py的内容如下：
-
 ```python
  ...
  def _predict_gen_protobuf(self):
@@ -342,41 +275,26 @@ def main():
             result_fd.write(result_encode(fname, pred_result))
 
     print(f"success, result in {pred_result_file}")
-
 ...
 ```
-
-
-
 8、进入resnext50/infer/sdk文件夹，执行bash run.sh，推理结果保存在当前目录下的resnext50_sdk_pred_result.txt文件中。
-
-
-
 其中run.sh的内容如下：
-
 ~~~ bash
 set -e
-
 CUR_PATH=$(cd "$(dirname "$0")" || { warn "Failed to check path/to/run.sh" ; exit ; } ; pwd)
-
 # Simple log helper functions
 info() { echo -e "\033[1;34m[INFO ][MxStream] $1\033[1;37m" ; }
 warn() { echo >&2 -e "\033[1;31m[WARN ][MxStream] $1\033[1;37m" ; }
-
 export LD_LIBRARY_PATH=${MX_SDK_HOME}/lib:${MX_SDK_HOME}/opensource/lib:${MX_SDK_HOME}/opensource/lib64:/usr/local/Ascend/ascend-toolkit/latest/acllib/lib64:${LD_LIBRARY_PATH}
 export GST_PLUGIN_SCANNER=${MX_SDK_HOME}/opensource/libexec/gstreamer-1.0/gst-plugin-scanner
 export GST_PLUGIN_PATH=${MX_SDK_HOME}/opensource/lib/gstreamer-1.0:${MX_SDK_HOME}/lib/plugins
-
 #to set PYTHONPATH, import the StreamManagerApi.py
 export PYTHONPATH=$PYTHONPATH:${MX_SDK_HOME}/python
-
 python3.7 main.py "../data/input/*.JPEG" resnext50_sdk_pred_result.txt
 exit 0
 ~~~
-
 推理结果：
-
-```
+```shell
 ILSVRC2012_val_00000008 415,928,850,968,911
 ILSVRC2012_val_00000001 65,62,58,54,56
 ILSVRC2012_val_00000009 674,338,333,106,337
@@ -389,28 +307,20 @@ ILSVRC2012_val_00000002 795,970,537,796,672
 ILSVRC2012_val_00000004 809,968,969,504,967
 ......
 ```
-
 9、验证精度，进入resnext50/infer/util目录下并执行：
-
-```
+```shell
 python3.7 task_metric.py ../sdk/resnext50_sdk_pred_result.txt imagenet2012_val.txt resnext50_sdk_pred_result_acc.json 5
 ```
-
 参数说明：
-
 - 第一个参数（../sdk/resnext50_sdk_pred_result.txt）：推理结果保存路径。
 - 第二个参数（imagenet2012_val.txt）：验证集标签文件。
-- 第三个参数（resnext50_sdk_pred_result_acc.json）：结果文件 
+- 第三个参数（resnext50_sdk_pred_result_acc.json）：结果文件
 - 第四个参数（5）："1"表示TOP-1准确率，“5”表示TOP-5准确率。
-
 10、查看推理精度结果。
-
 ~~~ bash
 cat resnext50_sdk_pred_result_acc.json
 ~~~
-
 top-5推理精度:
-
 ```json
   "total": 50000,
   "accuracy": [
@@ -421,77 +331,56 @@ top-5推理精度:
     0.94016
   ]
 ```
-
-
-
 ## mxBase推理
-
 1、准备容器环境。
-
 - 准备SDK安装包和Dockerfile文件(resnext50/Dockerfile），将其一同上传至服务器任意目录（如/home/data）
-
   Dockerfile文件内容：
-
-  ```
+  ```dockerfile
   ARG FROM_IMAGE_NAME
   #基础镜像
   FROM $FROM_IMAGE_NAME
   ARG SDK_PKG
   #将SDK安装包拷贝到镜像中
-  COPY ./$SDK_PKG . 
+  COPY ./$SDK_PKG .
   #安装SDK
   RUN ./$SDK_PKG --install
   #使环境变量生效
   RUN /bin/bash -c "source ~/.bashrc"
   ```
-
 - 编译推理镜像。
-
-  ```
+  ```shell
   #非root权限，需在指令前面加"sudo"
   docker build -t  infer_image  --build-arg FROM_IMAGE_NAME= base_image:tag  --build-arg SDK_PKG= sdk_pkg  .
   ```
-
   | 参数          | 说明                                                         |
   | ------------- | ------------------------------------------------------------ |
   | *infer_image* | 推理镜像名称，根据实际写入。                                 |
   | *base_image*  | 基础镜像，可从Ascend Hub上下载。                             |
   | *tag*         | 镜像tag，请根据实际配置，如：21.0.2。                        |
   | sdk_pkg       | 下载的mxManufacture包名称，如Ascend-mindxsdk-mxmanufacture_*{version}*_linux-*{arch}*.run |
-
 - 执行以下命令，启动容器实例。
-
-  ```
+  ```shell
   bash docker_start_infer.sh docker_image:tag model_dir
   ```
-
   | 参数           | 说明                                         |
   | -------------- | -------------------------------------------- |
   | *docker_image* | 推理镜像名称，推理镜像请从Ascend Hub上下载。 |
   | *tag*          | 镜像tag，请根据实际配置，如：21.0.2。        |
   | *model_dir*    | 推理容器挂载路径，本例中为/home/data         |
-
   启动容器时会将推理芯片和数据路径挂载到容器中。
-
-  
-
   其中docker_start_infer.sh的内容如下：
-
   ```shell
   #!/bin/bash
   docker_image=$1
   model_dir=$2
-  
   if [ -z "${docker_image}" ]; then
       echo "please input docker_image"
       exit 1
   fi
-  
   if [ ! -d "${model_dir}" ]; then
       echo "please input model_dir"
       exit 1
   fi
-  
   docker run -it \
              --device=/dev/davinci0 \
              --device=/dev/davinci_manager \
@@ -502,11 +391,8 @@ top-5推理精度:
              ${docker_image} \
              /bin/bash
   ```
-
-2、将源代码(resnext50文件夹)上传至服务器任意目录（如：/home/data/，后续示例将以/home/data/resnext50为例）,并进入该目录。
-
-源码目录结构如下图所示：
-
+  2、将源代码(resnext50文件夹)上传至服务器任意目录（如：/home/data/，后续示例将以/home/data/resnext50为例）,并进入该目录。
+  源码目录结构如下图所示：
 ```python
 /home/data/resnext50
 ├── infer                # MindX高性能预训练模型新增  
@@ -523,7 +409,7 @@ top-5推理精度:
 │   │   │   └──resnext50.pipeline
 │   ├── mxbase           # 基于mxbase推理
 │   │   ├── build
-│   │   ├── src            
+│   │   ├── src
 │   │   │   ├── resnext50Classify.cpp
 │   │   │   ├── resnext50Classify.h
 │   │   │   ├── main.cpp
@@ -537,11 +423,8 @@ top-5推理精度:
 │   │   ├──imagenet2012_val.txt
 │   │   └──task_metric.py
 ```
-
 3、添加环境变量。
-
 通过vi ~/.bashrc命令打开~/.bashrc文件，将下面的环境变量添加进当前环境，添加好环境变量以后退出文件编辑，执行source ~/.bashrc使环境变量生效。
-
 ```bash
 export ASCEND_HOME="/usr/local/Ascend"
 export ASCEND_VERSION="nnrt/latest"
@@ -549,22 +432,14 @@ export ARCH_PATTERN="."
 export LD_LIBRARY_PATH="${MX_SDK_HOME}/lib/modelpostprocessors:${LD_LIBRARY_PATH}"
 export MXSDK_OPENSOURCE_DIR="${MX_SDK_HOME}/opensource"
 ```
-
 4、进行模型转换，详细步骤见上一章MindX SDK推理。
-
 5、进入resnext50/infer/mxbase目录，并执行:
-
-```
+```shell
 bash build.sh
 ```
-
-
-
 其中build.sh的内容如下：
-
 ```sh
 path_cur=$(dirname $0)
-
 function check_env()
 {
     # set ASCEND_VERSION to ascend-toolkit/latest when it was not specified by user
@@ -583,7 +458,6 @@ function check_env()
         echo "ARCH_PATTERN is set to ${ARCH_PATTERN} by user"
     fi
 }
-
 function build_resnext50()
 {
     cd $path_cur
@@ -599,24 +473,18 @@ function build_resnext50()
     fi
     make install
 }
-
 check_env
 build_resnext50
 ```
-
 6、在当前目录下执行。
-
 ```shell
 #假设图片数量为10，推理结果保存在当前目录下的mx_pred_result.txt文件下
-./resnext ../data/input 5000            
+./resnext ../data/input 5000
 ```
-
 - 第一个参数（../data/input）：图片输入路径。
 - 第二个参数（50000）：图片输入数量。
-
 mx_pred_result.txt（推理结果）:
-
-```
+```shell
 ILSVRC2012_val_00047110 221,267,220,206,266,
 ILSVRC2012_val_00014552 550,505,503,899,804,
 ILSVRC2012_val_00006604 276,275,287,286,212,
@@ -630,28 +498,20 @@ ILSVRC2012_val_00023902 50,44,60,61,54,
 ILSVRC2012_val_00000719 268,151,171,237,285,
 ......
 ```
-
 7、验证精度，进入resnext50/infer/util目录下，并执行：
-
-```
+```python
 python3.7 task_metric.py ../mxbase/mx_pred_result.txt imagenet2012_val.txt resnext50_mxbase_pred_result_acc.json 5
 ```
-
 参数说明：
-
 - 第一个参数（../mxbase/mx_pred_result.txt）：推理结果保存路径。
 - 第二个参数（imagenet2012_val.txt）：验证集标签文件。
 - 第三个参数（resnext50_mx_pred_result_acc.json）：结果文件
 - 第四个参数（5）："1"表示TOP-1准确率，“5”表示TOP-5准确率。
-
 8、查看推理精度结果
-
 ~~~ bash
 cat resnext50_mxbase_pred_result_acc.json
 ~~~
-
 top-5推理精度:
-
 ```json
 "accuracy": [
     0.78386,
@@ -661,4 +521,3 @@ top-5推理精度:
     0.94016
   ]
 ```
-

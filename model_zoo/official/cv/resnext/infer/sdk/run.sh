@@ -1,3 +1,4 @@
+#!/usr/bin/bash
 set -e
 
 CUR_PATH=$(cd "$(dirname "$0")" || { warn "Failed to check path/to/run.sh" ; exit ; } ; pwd)

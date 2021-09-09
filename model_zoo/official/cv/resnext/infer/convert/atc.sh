@@ -1,5 +1,6 @@
+#!/usr/bin/bash
 model=$1
-atc \
+/usr/local/Ascend/atc/bin/atc \
   --model=$model \
   --framework=1 \
   --output=../data/model/resnext50 \
