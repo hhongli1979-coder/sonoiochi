@@ -3,8 +3,8 @@ project(textcnn)
 
 set(TARGET textcnn)
 
-SET(CMAKE_BUILD_TYPE "Debug")
-SET(CMAKE_CXX_FLAGS_DEBUG "$ENV{CXXFLAGS} -O0 -Wall -g2 -ggdb")
+# SET(CMAKE_BUILD_TYPE "Debug")
+# SET(CMAKE_CXX_FLAGS_DEBUG "$ENV{CXXFLAGS} -O0 -Wall -g2 -ggdb")
 
 add_definitions(-DENABLE_DVPP_INTERFACE)
 add_definitions(-D_GLIBCXX_USE_CXX11_ABI=0)

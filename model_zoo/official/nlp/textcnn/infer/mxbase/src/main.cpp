@@ -14,13 +14,9 @@
  * limitations under the License.
  */
 
-#include <dirent.h>
-#include <unistd.h>
-#include <fstream>
-#include <iostream>
-#include <vector>
-#include "MxBase/Log/Log.h"
 #include "TextCnnBase.h"
+#include <dirent.h>
+#include "MxBase/Log/Log.h"
 
 std::vector<double> g_infer_cost;
 uint32_t g_tp = 0;

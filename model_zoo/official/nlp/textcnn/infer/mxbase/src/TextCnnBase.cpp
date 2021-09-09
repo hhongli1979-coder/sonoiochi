@@ -15,9 +15,7 @@
  */
 #include "TextCnnBase.h"
 #include <sys/stat.h>
-#include <unistd.h>
 #include <fstream>
-#include <map>
 #include "MxBase/DeviceManager/DeviceManager.h"
 #include "MxBase/Log/Log.h"
 

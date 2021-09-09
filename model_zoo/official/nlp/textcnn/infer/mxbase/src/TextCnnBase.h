@@ -17,12 +17,7 @@
 #ifndef MXBASE_TEXTCNNBASE_H
 #define MXBASE_TEXTCNNBASE_H
 
-#include <map>
-#include <memory>
 #include <opencv2/opencv.hpp>
-#include <string>
-#include <utility>
-#include <vector>
 #include "MxBase/DvppWrapper/DvppWrapper.h"
 #include "MxBase/ModelInfer/ModelInferenceProcessor.h"
 #include "MxBase/Tensor/TensorContext/TensorContext.h"
