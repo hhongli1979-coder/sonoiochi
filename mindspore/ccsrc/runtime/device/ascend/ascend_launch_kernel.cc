@@ -24,7 +24,7 @@
 #include "runtime/device/ascend/kernel_select_ascend.h"
 
 namespace mindspore::device::ascend {
-void AscendLaunchKernel::FreeDeviceMem(void *addr) { AscendMemoryPool::GetInstance().FreeTensorMem(addr); }
+void AscendLaunchKernel::FreeDeviceMem(void *const addr) { AscendMemoryPool::GetInstance().FreeTensorMem(addr); }
 
 size_t AscendLaunchKernel::AlignSizeForLaunchKernel(size_t size) { return MemoryManager::GetCommonAlignSize(size); }
 
