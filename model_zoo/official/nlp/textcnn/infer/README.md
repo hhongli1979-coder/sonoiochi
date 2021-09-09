@@ -212,7 +212,7 @@ SDK推理命令：
 SDK推理结果保存于 ./infer/output/sdk_result 目录下。 推理过程中,推理精度及性能统计结果在屏幕打印输出,如下示例：
 ```
 ==============================================================
-Totol ids input is: 1068,    NegNum: 534,    PosNum: 534
+Total ids input is: 1068,    NegNum: 534,    PosNum: 534
 TP=414,    FP=121,    FN= 120
 Accuracy:  0.774345 
 Precision:  0.773832 
@@ -298,7 +298,7 @@ I0909 08:38:57.929636 81602 main.cpp:112] Recall: 0.775281
 I0909 08:38:57.929641 81602 main.cpp:113] F1 Score: 0.774556
 I0909 08:38:57.929654 81602 main.cpp:114] ==============================================================
 I0909 08:38:57.934760 81602 DeviceManager.cpp:90] DestroyDevices begin
-I0909 08:38:57.934777 81602 DeviceManager.cpp:92] destory device:0
+I0909 08:38:57.934777 81602 DeviceManager.cpp:92] destroy device:0
 I0909 08:38:58.554832 81602 DeviceManager.cpp:98] aclrtDestroyContext successfully!
 I0909 08:38:59.007510 81602 DeviceManager.cpp:106] DestroyDevices successfully
 I0909 08:38:59.007552 81602 main.cpp:122] Infer images sum 1068, cost total time: 718.826 ms.
