@@ -81,7 +81,7 @@ if __name__ == '__main__':
         load_dict = json.loads(infer_result.data.decode())
         if load_dict.get('MxpiClass') is None:
             dot = file_name.find_last_of(".")
-            with open(res_dir_name + "/" + fileName.substr(0, dot) + '.txt', 'w') as f_write:
+            with open(res_dir_name + "/" + file_name.substr(0, dot) + '.txt', 'w') as f_write:
                 f_write.write("")
             continue
         res_vec = load_dict.get('MxpiClass')
