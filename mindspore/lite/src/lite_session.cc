@@ -714,6 +714,13 @@ int LiteSession::Init(InnerContext *context) {
     is_running_.store(false);
     return ret;
   }
+
+#ifdef MS_COMPILE_IOS
+  context_->thread_pool()->SetSpinCount(kDefaulLiteIosSpinCount);
+#else
+  context_->thread_pool()->SetSpinCount(kDefaulLiteMaxSpinCount);
+#endif
+
   if (context->delegate != nullptr) {
 #ifndef DELEGATE_CLIP
     delegate_ = context->delegate;
