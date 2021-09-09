@@ -55,6 +55,11 @@ class _StepSync(Callback):
     def step_end(run_context):
         _pynative_executor.sync()
 
+class _StepAsyncBuild(Callback):
+    @staticmethod
+    def step_begin(run_context):
+        _pynative_executor.async_build()
+
 
 class Model:
     """
@@ -455,6 +460,7 @@ class Model:
         cb_params.list_callback = self._transform_callbacks(callbacks)
         if context.get_context("mode") == context.PYNATIVE_MODE:
             cb_params.list_callback.insert(0, _StepSync())
+            cb_params.list_callback.append(_StepAsyncBuild())
             callbacks = cb_params.list_callback
         cb_params.train_dataset_element = None
         cb_params.network = self._network

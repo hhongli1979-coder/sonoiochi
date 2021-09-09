@@ -392,6 +392,9 @@ class _PynativeExecutor:
     def sync(self):
         self._executor.sync()
 
+    def async_build(self):
+        self._executor.async_build()
+
     def grad_ms_function(self, output, *args):
         return self._executor.grad_ms_function(output, *args)
 
