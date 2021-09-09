@@ -34,7 +34,7 @@ void UnifyFormatToNHWC::GetTransNodeFormatType(const CNodePtr &cnode, nnie::Tran
   }
 }
 
-STATUS UnifyFormatToNHWC::GenNewInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode, std::vector<int> perm,
+STATUS UnifyFormatToNHWC::GenNewInput(const api::FuncGraphPtr &func_graph, const CNodePtr &cnode, std::vector<int> perm,
                                       bool before, size_t index) {
   MS_ASSERT(func_graph != nullptr && cnode != nullptr);
   AnfNodePtr trans_input = before ? cnode->input(index) : cnode;
@@ -51,22 +51,20 @@ STATUS UnifyFormatToNHWC::GenNewInput(const FuncGraphPtr &func_graph, const CNod
   } else if (perm == nnie::kNH2NC) {
     trans_prim->AddAttr(ops::kFormat, MakeValue<int64_t>(NHWC));
   }
-  auto manager = func_graph->manager();
+  auto manager = func_graph->get_manager();
   if (manager == nullptr) {
-    manager = Manage(func_graph, true);
+    manager = api::FuncGraphManager::Manage(func_graph, true);
   }
   MS_ASSERT(manager != nullptr);
-  auto tr = manager->Transact();
   if (before) {
-    tr.SetEdge(cnode, index, trans_cnode);
-    tr.Commit();
+    manager->SetEdge(cnode, index, trans_cnode);
   } else {
-    func_graph->manager()->Replace(cnode, trans_cnode);
+    manager->Replace(cnode, trans_cnode);
   }
   return lite::RET_OK;
 }
 
-STATUS UnifyFormatToNHWC::InsertPreTransNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
+STATUS UnifyFormatToNHWC::InsertPreTransNode(const api::FuncGraphPtr &func_graph, const CNodePtr &cnode,
                                              const std::vector<int> &perm) {
   MS_ASSERT(func_graph != nullptr && cnode != nullptr);
   auto prim_node = cnode->input(0);
@@ -84,7 +82,7 @@ STATUS UnifyFormatToNHWC::InsertPreTransNode(const FuncGraphPtr &func_graph, con
   return lite::RET_OK;
 }
 
-STATUS UnifyFormatToNHWC::InsertPostTransNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
+STATUS UnifyFormatToNHWC::InsertPostTransNode(const api::FuncGraphPtr &func_graph, const CNodePtr &cnode,
                                               const std::vector<int> &perm) {
   MS_ASSERT(func_graph != nullptr && cnode != nullptr);
   if (!cnode->abstract()->isa<abstract::AbstractTuple>()) {
@@ -93,14 +91,17 @@ STATUS UnifyFormatToNHWC::InsertPostTransNode(const FuncGraphPtr &func_graph, co
       return lite::RET_ERROR;
     }
   } else {
-    auto node_users = func_graph->manager()->node_users()[cnode];
+    auto manager = func_graph->get_manager();
+    MS_ASSERT(manager != nullptr);
+    auto node_map = manager->node_users();
+    auto &node_users = node_map[cnode];
     for (auto &node_user : node_users) {
       auto post_node = node_user.first;
       if (!nnie::CheckPrimitiveType(post_node, prim::kPrimTupleGetItem)) {
         MS_LOG(ERROR) << "post node is invalid.";
         return lite::RET_ERROR;
       }
-      if (func_graph->manager()->node_users()[post_node].empty()) {
+      if (node_map[post_node].empty()) {
         continue;
       }
       auto post_cnode = post_node->cast<CNodePtr>();
@@ -113,7 +114,7 @@ STATUS UnifyFormatToNHWC::InsertPostTransNode(const FuncGraphPtr &func_graph, co
   return lite::RET_OK;
 }
 
-STATUS UnifyFormatToNHWC::HandleGraphInput(const FuncGraphPtr &func_graph) {
+STATUS UnifyFormatToNHWC::HandleGraphInput(const api::FuncGraphPtr &func_graph) {
   MS_ASSERT(func_graph != nullptr);
   auto graph_input = func_graph->get_inputs();
   for (auto &input : graph_input) {
@@ -140,12 +141,12 @@ STATUS UnifyFormatToNHWC::HandleGraphInput(const FuncGraphPtr &func_graph) {
     trans_prim->AddAttr(ops::kFormat, MakeValue<int64_t>(NHWC));
     trans_cnode->set_abstract(abstract->Clone());
     abstract->set_shape(std::make_shared<abstract::Shape>(transfer_shape));
-    func_graph->manager()->Replace(input, trans_cnode);
+    func_graph->get_manager()->Replace(input, trans_cnode);
   }
   return lite::RET_OK;
 }
 
-STATUS UnifyFormatToNHWC::HandleGraphNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
+STATUS UnifyFormatToNHWC::HandleGraphNode(const api::FuncGraphPtr &func_graph, const CNodePtr &cnode) {
   MS_ASSERT(func_graph != nullptr && cnode != nullptr);
   nnie::TransTypePair trans_info;
   GetTransNodeFormatType(cnode, &trans_info);
@@ -174,14 +175,14 @@ STATUS UnifyFormatToNHWC::HandleGraphNode(const FuncGraphPtr &func_graph, const 
   return lite::RET_OK;
 }
 
-bool UnifyFormatToNHWC::BasicProcess(const FuncGraphPtr &func_graph, bool main_graph) {
+bool UnifyFormatToNHWC::BasicProcess(const api::FuncGraphPtr &func_graph, bool main_graph) {
   MS_ASSERT(func_graph != nullptr);
-  auto manager = Manage(func_graph, true);
+  auto manager = api::FuncGraphManager::Manage(func_graph, true);
   if (manager == nullptr) {
     MS_LOG(ERROR) << "manager is nullptr.";
     return false;
   }
-  auto node_list = TopoSort(func_graph->get_return());
+  auto node_list = api::FuncGraph::TopoSort(func_graph->get_return());
   int status;
   for (auto &node : node_list) {
     if (!utils::isa<CNodePtr>(node)) {
@@ -192,13 +193,13 @@ bool UnifyFormatToNHWC::BasicProcess(const FuncGraphPtr &func_graph, bool main_g
       continue;
     }
     if (nnie::CheckPrimitiveType(node, prim::kPrimIf) || nnie::CheckPrimitiveType(node, prim::kPrimWhile)) {
-      auto sub_func_graph = GetValueNode<FuncGraphPtr>(cnode->input(1));
+      auto sub_func_graph = api::FuncGraph::GetFuncGraphFromAnfNode(cnode->input(1));
       if (sub_func_graph == nullptr) {
         MS_LOG(ERROR) << "sub graph is nullptr.";
         return false;
       }
       (void)BasicProcess(sub_func_graph, false);
-      sub_func_graph = GetValueNode<FuncGraphPtr>(cnode->input(2));
+      sub_func_graph = api::FuncGraph::GetFuncGraphFromAnfNode(cnode->input(nnie::kInputIndexTwo));
       if (sub_func_graph == nullptr) {
         MS_LOG(ERROR) << "sub graph is nullptr.";
         return false;
@@ -219,16 +220,16 @@ bool UnifyFormatToNHWC::BasicProcess(const FuncGraphPtr &func_graph, bool main_g
   return true;
 }
 
-STATUS UnifyFormatToNHWC::ConvWeightFormatTrans(const FuncGraphPtr &graph, std::set<AnfNodePtr> *has_visited) {
+STATUS UnifyFormatToNHWC::ConvWeightFormatTrans(const api::FuncGraphPtr &graph, std::set<AnfNodePtr> *has_visited) {
   MS_ASSERT(graph != nullptr && has_visited != nullptr);
-  auto node_list = TopoSort(graph->get_return());
+  auto node_list = api::FuncGraph::TopoSort(graph->get_return());
   for (auto &node : node_list) {
     if (!utils::isa<CNodePtr>(node)) {
       continue;
     }
     auto cnode = node->cast<CNodePtr>();
     if (nnie::CheckPrimitiveType(node, prim::kPrimIf) || nnie::CheckPrimitiveType(node, prim::kPrimWhile)) {
-      auto sub_func_graph = GetValueNode<FuncGraphPtr>(cnode->input(1));
+      auto sub_func_graph = api::FuncGraph::GetFuncGraphFromAnfNode(cnode->input(1));
       if (sub_func_graph == nullptr) {
         MS_LOG(ERROR) << "subgraph is nullptr.";
         return false;
@@ -237,7 +238,7 @@ STATUS UnifyFormatToNHWC::ConvWeightFormatTrans(const FuncGraphPtr &graph, std::
         MS_LOG(ERROR) << "transform conv weight format failed.";
         return lite::RET_ERROR;
       }
-      sub_func_graph = GetValueNode<FuncGraphPtr>(cnode->input(nnie::kInputIndexTwo));
+      sub_func_graph = api::FuncGraph::GetFuncGraphFromAnfNode(cnode->input(nnie::kInputIndexTwo));
       if (sub_func_graph == nullptr) {
         MS_LOG(ERROR) << "subgraph is nullptr.";
         return false;
@@ -265,9 +266,9 @@ STATUS UnifyFormatToNHWC::ConvWeightFormatTrans(const FuncGraphPtr &graph, std::
   return lite::RET_OK;
 }
 
-bool UnifyFormatToNHWC::Run(const FuncGraphPtr &func_graph) {
+bool UnifyFormatToNHWC::Run(const api::FuncGraphPtr &func_graph) {
   MS_ASSERT(func_graph != nullptr);
-  auto node_list = TopoSort(func_graph->get_return());
+  auto node_list = api::FuncGraph::TopoSort(func_graph->get_return());
   for (auto &node : node_list) {
     auto prim = GetValueNode<PrimitivePtr>(node);
     if (prim == nullptr) {

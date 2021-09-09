@@ -22,7 +22,7 @@
 #include <utility>
 #include <memory>
 #include <map>
-#include "pass.h"
+#include "include/registry/pass_base.h"
 #include "include/errorcode.h"
 
 using mindspore::lite::STATUS;
@@ -48,47 +48,47 @@ struct SubgraphC {
   ~SubgraphC();
 };
 
-class NniePass : public Pass {
+class NniePass : public registry::PassBase {
  public:
-  NniePass() : Pass("nnie") {}
+  NniePass() : PassBase("nnie") {}
   ~NniePass() override = default;
 
-  bool Run(const FuncGraphPtr &func_graph) override;
+  bool Execute(const api::FuncGraphPtr &func_graph) override;
 
  protected:
-  static STATUS ReplaceUnSupportedNodes(const FuncGraphPtr &func_graph);
-  static STATUS MarkNodes(const FuncGraphPtr &func_graph);
+  static STATUS ReplaceUnSupportedNodes(const api::FuncGraphPtr &func_graph);
+  static STATUS MarkNodes(const api::FuncGraphPtr &func_graph);
   AnfNodePtrList GetSubgraphNodes(const AnfNodePtrList &cnode_list, int left_id, int right_id, int graph_count);
-  STATUS SplitSubgraphs(const FuncGraphPtr &func_graph);
+  STATUS SplitSubgraphs(const api::FuncGraphPtr &func_graph);
   STATUS FindSubgraphInputNodes();
   STATUS GetSubgraphOutputShapes();
   STATUS FindSubgraphOutputNodes();
-  STATUS RemoveLastUnsupportedSubgraph(const FuncGraphPtr &func_graph);
-  STATUS BuildCustomOutputs(const FuncGraphPtr &func_graph, SubgraphC *subgraph, CNodePtr *cnode);
-  STATUS CreateUnsupportedCustom(const FuncGraphPtr &func_graph);
-  STATUS RestoreGraph(const FuncGraphPtr &func_graph);
-  STATUS GetWKData(const FuncGraphPtr &func_graph);
+  STATUS RemoveLastUnsupportedSubgraph(const api::FuncGraphPtr &func_graph);
+  STATUS BuildCustomOutputs(const api::FuncGraphPtr &func_graph, SubgraphC *subgraph, CNodePtr *cnode);
+  STATUS CreateUnsupportedCustom(const api::FuncGraphPtr &func_graph);
+  STATUS RestoreGraph(const api::FuncGraphPtr &func_graph);
+  STATUS GetWKData(const api::FuncGraphPtr &func_graph);
 
   int FindLastSupportedSubGraphId();
 
-  STATUS GetCustomNodeOutputIndex(const FuncGraphPtr &func_graph, const CNodePtr &cnode, std::vector<int> *index);
-  STATUS GenerateCustomOutput(const FuncGraphPtr &func_graph);
+  STATUS GetCustomNodeOutputIndex(const api::FuncGraphPtr &func_graph, const CNodePtr &cnode, std::vector<int> *index);
+  STATUS GenerateCustomOutput(const api::FuncGraphPtr &func_graph);
 
-  STATUS ParseWKData(const FuncGraphPtr &func_graph);
-  STATUS MapNodeIOInfo(const FuncGraphPtr &func_graph);
-  AnfNodePtr FindNodeByName(const FuncGraphPtr &func_graph, const std::string &node_name);
-  STATUS FindSubgraphIOInfo(const FuncGraphPtr &func_graph);
+  STATUS ParseWKData(const api::FuncGraphPtr &func_graph);
+  STATUS MapNodeIOInfo(const api::FuncGraphPtr &func_graph);
+  AnfNodePtr FindNodeByName(const api::FuncGraphPtr &func_graph, const std::string &node_name);
+  STATUS FindSubgraphIOInfo(const api::FuncGraphPtr &func_graph);
   static STATUS SetCustomAttrs(const SubgraphC &subgraph, int32_t id,
                                std::map<std::string, std::vector<uint8_t>> *custom_attrs);
-  static STATUS SetCustomOutputs(const FuncGraphPtr &func_graph, SubgraphC *subgraph, const CNodePtr &new_cnode);
-  STATUS CreateCustom(const FuncGraphPtr &func_graph);
-  STATUS PrepareGraph(const FuncGraphPtr &func_graph);
+  static STATUS SetCustomOutputs(const api::FuncGraphPtr &func_graph, SubgraphC *subgraph, const CNodePtr &new_cnode);
+  STATUS CreateCustom(const api::FuncGraphPtr &func_graph);
+  STATUS PrepareGraph(const api::FuncGraphPtr &func_graph);
 
-  STATUS ModifyGraphInputs(const FuncGraphPtr &func_graph);
+  STATUS ModifyGraphInputs(const api::FuncGraphPtr &func_graph);
 
  private:
   std::string config_file_;
-  FuncGraphManagerPtr manager_;
+  api::FuncGraphManagerPtr manager_;
   std::shared_ptr<std::vector<char>> wk_data_;
   ParameterPtr wk_parameter_;
   std::vector<SubgraphC> subgraphs_;

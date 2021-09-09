@@ -21,7 +21,7 @@
 #include <vector>
 #include <string>
 #include "ir/anf.h"
-#include "ir/func_graph.h"
+#include "api/ir/func_graph.h"
 #include "ops/primitive_c.h"
 #include "include/errorcode.h"
 
@@ -33,9 +33,9 @@ class InputAdjust {
   InputAdjust() {}
   ~InputAdjust() = default;
 
-  STATUS AddAttrToInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode, int input_num,
+  STATUS AddAttrToInput(const api::FuncGraphPtr &func_graph, const CNodePtr &cnode, int input_num,
                         const std::string &attr_name, int flag);
-  bool Run(const FuncGraphPtr &func_graph);
+  bool Run(const api::FuncGraphPtr &func_graph);
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_NNIE_PARSER_INPUTS_ADJUST_PASS_H_

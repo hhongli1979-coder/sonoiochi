@@ -643,7 +643,7 @@ STATUS GetTransposePerm(const mindspore::CNodePtr &cnode, std::vector<int> *perm
   return RET_ERROR;
 }
 
-mindspore::ParameterPtr BuildIntValueParameterNode(const mindspore::FuncGraphPtr &func_graph, const int32_t &data,
+mindspore::ParameterPtr BuildIntValueParameterNode(const mindspore::api::FuncGraphPtr &func_graph, const int32_t &data,
                                                    const std::string &node_name) {
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(data.size() != 0);
@@ -664,7 +664,7 @@ mindspore::ParameterPtr BuildIntValueParameterNode(const mindspore::FuncGraphPtr
   return param_node;
 }
 
-mindspore::ParameterPtr BuildIntVecParameterNode(const mindspore::FuncGraphPtr &func_graph,
+mindspore::ParameterPtr BuildIntVecParameterNode(const mindspore::api::FuncGraphPtr &func_graph,
                                                  const std::vector<int32_t> &data, const std::string &node_name) {
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(data.size() != 0);
@@ -688,7 +688,7 @@ mindspore::ParameterPtr BuildIntVecParameterNode(const mindspore::FuncGraphPtr &
   return param_node;
 }
 
-mindspore::ParameterPtr BuildIntVec2DParameterNode(const mindspore::FuncGraphPtr &func_graph,
+mindspore::ParameterPtr BuildIntVec2DParameterNode(const mindspore::api::FuncGraphPtr &func_graph,
                                                    const std::vector<std::vector<int32_t>> &data,
                                                    const std::string &node_name) {
   MS_ASSERT(func_graph != nullptr);
@@ -719,7 +719,7 @@ mindspore::ParameterPtr BuildIntVec2DParameterNode(const mindspore::FuncGraphPtr
   return param_node;
 }
 
-mindspore::ParameterPtr BuildFloatValueParameterNode(const mindspore::FuncGraphPtr &func_graph, const float &data,
+mindspore::ParameterPtr BuildFloatValueParameterNode(const mindspore::api::FuncGraphPtr &func_graph, const float &data,
                                                      const std::string &node_name) {
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(data.size() != 0);
@@ -739,8 +739,9 @@ mindspore::ParameterPtr BuildFloatValueParameterNode(const mindspore::FuncGraphP
   return param_node;
 }
 
-mindspore::CNodePtr GenTransposeNode(const mindspore::FuncGraphPtr &func_graph, const mindspore::AnfNodePtr &input_node,
-                                     const std::vector<int> &perm, const std::string &cnode_name) {
+mindspore::CNodePtr GenTransposeNode(const mindspore::api::FuncGraphPtr &func_graph,
+                                     const mindspore::AnfNodePtr &input_node, const std::vector<int> &perm,
+                                     const std::string &cnode_name) {
   MS_ASSERT(func_graph != nullptr && input_node != nullptr);
   auto perm_node = BuildIntVecParameterNode(func_graph, perm, cnode_name + "_perm");
   MS_ASSERT(perm_node != nullptr);

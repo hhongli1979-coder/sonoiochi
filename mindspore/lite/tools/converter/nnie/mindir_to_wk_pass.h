@@ -22,23 +22,23 @@
 #include <map>
 #include <vector>
 #include "proto/nnie_caffe.pb.h"
-#include "pass.h"
+#include "include/registry/pass_base.h"
 
 namespace mindspore::opt {
 
-class MindirToWkPass : public Pass {
+class MindirToWkPass : public registry::PassBase {
  public:
-  MindirToWkPass() : Pass("mindir_to_wk_pass") {}
+  MindirToWkPass() : PassBase("mindir_to_wk_pass") {}
   ~MindirToWkPass() override = default;
   void SetConfigFile(std::string config_file) { config_file_ = std::move(config_file); }
-  bool Run(const FuncGraphPtr &graph) override;
+  bool Execute(const api::FuncGraphPtr &graph) override;
 
  private:
   static bool WriteProtoToTextFile(const std::string &file_path, const caffe::NetParameter &net_parameter);
   static bool WriteProtoToBinaryFile(const std::string &file_path, const caffe::NetParameter &net_parameter);
   int GraphInputConvert(const AnfNodePtr &node);
   int GraphCNodeConvert(const AnfNodePtr &node, const CNodePtrList &output_cnodes);
-  int UpdateWkConfigFile(const string &old_config, const std::string &new_config);
+  int UpdateWkConfigFile(const std::string &old_config, const std::string &new_config);
   int AddSegdataFileToWkConfigFile(const std::string &config);
   int GenerateWkModel();
 

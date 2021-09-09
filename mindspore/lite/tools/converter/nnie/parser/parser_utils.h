@@ -20,14 +20,14 @@
 #include <set>
 #include "ir/anf.h"
 #include "include/api/format.h"
-#include "ir/func_graph.h"
+#include "api/ir/func_graph.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace lite {
-void GetAllFuncGraph(const FuncGraphPtr &func_graph, std::set<FuncGraphPtr> *all_func_graphs);
-int PostAdjust(const std::set<FuncGraphPtr> &all_func_graphs);
-int UnifyConvWeightFormat(const FuncGraphPtr &graph, const CNodePtr &cnode, mindspore::Format src_format,
+void GetAllFuncGraph(const api::FuncGraphPtr &func_graph, std::set<api::FuncGraphPtr> *all_func_graphs);
+int PostAdjust(const std::set<api::FuncGraphPtr> &all_func_graphs);
+int UnifyConvWeightFormat(const api::FuncGraphPtr &graph, const CNodePtr &cnode, mindspore::Format src_format,
                           mindspore::Format dst_format, std::set<AnfNodePtr> *has_visited);
 }  // namespace lite
 }  // namespace mindspore

@@ -71,7 +71,7 @@ int GetTransposePermSharing(mindspore::Format src_format, mindspore::Format dst_
   return lite::RET_OK;
 }
 
-int UnifyVariableConvWeight(const FuncGraphPtr &graph, const AnfNodePtr &weight_node, mindspore::Format src_format,
+int UnifyVariableConvWeight(const api::FuncGraphPtr &graph, const AnfNodePtr &weight_node, mindspore::Format src_format,
                             mindspore::Format dst_format, std::set<AnfNodePtr> *has_visited) {
   MS_ASSERT(graph != nullptr && weight_node != nullptr && has_visited != nullptr);
   if (src_format == dst_format) {
@@ -83,10 +83,11 @@ int UnifyVariableConvWeight(const FuncGraphPtr &graph, const AnfNodePtr &weight_
     MS_LOG(ERROR) << "get perm failed.";
     return status;
   }
-  auto manager = Manage(graph);
+  auto manager = api::FuncGraphManager::Manage(graph);
   MS_ASSERT(manager != nullptr);
   CNodePtr trans_cnode = nullptr;
-  auto weight_node_users = manager->node_users()[weight_node];
+  auto node_map = manager->node_users();
+  auto &weight_node_users = node_map[weight_node];
   for (auto &weight_node_user : weight_node_users) {
     auto post_node = weight_node_user.first;
     if (!utils::isa<CNodePtr>(post_node)) {
@@ -125,15 +126,14 @@ int UnifyVariableConvWeight(const FuncGraphPtr &graph, const AnfNodePtr &weight_
       trans_cnode->set_abstract(abstract);
     }
     auto post_cnode = post_node->cast<CNodePtr>();
-    auto tr = manager->Transact();
-    tr.SetEdge(post_cnode, weight_node_user.second, trans_cnode);
-    tr.Commit();
+    manager->SetEdge(post_cnode, weight_node_user.second, trans_cnode);
   }
   return RET_OK;
 }
 
-int HandleConstConvWeightShared(const FuncGraphPtr &graph, const AnfNodePtr &weight_node, mindspore::Format src_format,
-                                mindspore::Format dst_format, std::set<AnfNodePtr> *has_visited) {
+int HandleConstConvWeightShared(const api::FuncGraphPtr &graph, const AnfNodePtr &weight_node,
+                                mindspore::Format src_format, mindspore::Format dst_format,
+                                std::set<AnfNodePtr> *has_visited) {
   MS_ASSERT(graph != nullptr && weight_node != nullptr && has_visited != nullptr);
   if (src_format == dst_format) {
     return RET_OK;
@@ -144,10 +144,11 @@ int HandleConstConvWeightShared(const FuncGraphPtr &graph, const AnfNodePtr &wei
     MS_LOG(ERROR) << "get perm failed.";
     return status;
   }
-  auto manager = Manage(graph);
+  auto manager = api::FuncGraphManager::Manage(graph);
   MS_ASSERT(manager != nullptr);
   CNodePtr trans_cnode = nullptr;
-  auto weight_node_users = manager->node_users()[weight_node];
+  auto node_map = manager->node_users();
+  auto &weight_node_users = node_map[weight_node];
   for (auto &weight_node_user : weight_node_users) {
     auto post_node = weight_node_user.first;
     if (!utils::isa<CNodePtr>(post_node)) {
@@ -183,14 +184,12 @@ int HandleConstConvWeightShared(const FuncGraphPtr &graph, const AnfNodePtr &wei
       trans_cnode->set_abstract(abstract);
     }
     auto post_cnode = post_node->cast<CNodePtr>();
-    auto tr = manager->Transact();
-    tr.SetEdge(post_cnode, weight_node_user.second, trans_cnode);
-    tr.Commit();
+    manager->SetEdge(post_cnode, weight_node_user.second, trans_cnode);
   }
   return RET_OK;
 }
 
-int UnifyConstConvWeight(const FuncGraphPtr &graph, const AnfNodePtr &weight_node, mindspore::Format src_format,
+int UnifyConstConvWeight(const api::FuncGraphPtr &graph, const AnfNodePtr &weight_node, mindspore::Format src_format,
                          mindspore::Format dst_format, std::set<AnfNodePtr> *has_visited) {
   MS_ASSERT(graph != nullptr && weight_node != nullptr && has_visited != nullptr);
   if (src_format == dst_format) {
@@ -223,7 +222,7 @@ int UnifyConstConvWeight(const FuncGraphPtr &graph, const AnfNodePtr &weight_nod
 }
 }  // namespace
 
-void GetAllFuncGraph(const FuncGraphPtr &func_graph, std::set<FuncGraphPtr> *all_func_graphs) {
+void GetAllFuncGraph(const api::FuncGraphPtr &func_graph, std::set<api::FuncGraphPtr> *all_func_graphs) {
   MS_ASSERT(func_graph != nullptr && all_func_graphs != nullptr);
   if (all_func_graphs->find(func_graph) == all_func_graphs->end()) {
     all_func_graphs->insert(func_graph);
@@ -233,26 +232,24 @@ void GetAllFuncGraph(const FuncGraphPtr &func_graph, std::set<FuncGraphPtr> *all
 
   auto nodes = func_graph->nodes();
   for (auto &node : nodes) {
-    if (IsValueNode<FuncGraph>(node)) {
-      auto new_fg = (node->cast<ValueNodePtr>()->value())->cast<FuncGraphPtr>();
+    auto new_fg = api::FuncGraph::GetFuncGraphFromAnfNode(node);
+    if (new_fg != nullptr) {
       GetAllFuncGraph(new_fg, all_func_graphs);
     }
     if (utils::isa<CNodePtr>(node)) {
       auto cnode = node->cast<CNodePtr>();
       for (auto &input : cnode->inputs()) {
-        if (input->isa<ValueNode>()) {
-          if (IsValueNode<FuncGraph>(input)) {
-            auto new_fg = (input->cast<ValueNodePtr>()->value())->cast<FuncGraphPtr>();
-            GetAllFuncGraph(new_fg, all_func_graphs);
-          }
+        new_fg = api::FuncGraph::GetFuncGraphFromAnfNode(input);
+        if (new_fg != nullptr) {
+          GetAllFuncGraph(new_fg, all_func_graphs);
         }
       }
     }
   }
 }
 
-int PostAdjust(const std::set<FuncGraphPtr> &all_func_graphs) {
-  for (auto func_graph : all_func_graphs) {
+int PostAdjust(const std::set<api::FuncGraphPtr> &all_func_graphs) {
+  for (auto &func_graph : all_func_graphs) {
     auto adjust_input = std::make_shared<InputAdjust>();
     if (!adjust_input->Run(func_graph)) {
       MS_LOG(ERROR) << "adjust input failed.";
@@ -262,7 +259,7 @@ int PostAdjust(const std::set<FuncGraphPtr> &all_func_graphs) {
   return RET_OK;
 }
 
-int UnifyConvWeightFormat(const FuncGraphPtr &graph, const CNodePtr &cnode, mindspore::Format src_format,
+int UnifyConvWeightFormat(const api::FuncGraphPtr &graph, const CNodePtr &cnode, mindspore::Format src_format,
                           mindspore::Format dst_format, std::set<AnfNodePtr> *has_visited) {
   MS_ASSERT(graph != nullptr && cnode != nullptr && has_visited != nullptr);
   if (src_format == dst_format) {

@@ -54,7 +54,7 @@ SubgraphC::~SubgraphC() {
 }
 
 namespace {
-STATUS Relu6SubGraph(const CNodePtr &node, const FuncGraphPtr &func_graph) {
+STATUS Relu6SubGraph(const CNodePtr &node, const api::FuncGraphPtr &func_graph) {
   auto clip_node = node->input(1)->cast<CNodePtr>();
   auto name = clip_node->fullname_with_scope();
 
@@ -111,7 +111,7 @@ STATUS Relu6SubGraph(const CNodePtr &node, const FuncGraphPtr &func_graph) {
   new_cnode3->set_fullname_with_scope(name + "-eltwise-1");
   new_cnode3->set_abstract(std::make_shared<abstract::AbstractTensor>(kFloat32, node->input(1)->Shape()));
 
-  auto manager = Manage(func_graph, true);
+  auto manager = api::FuncGraphManager::Manage(func_graph, true);
   manager->Replace(node->input(1), new_cnode3);
   return RET_OK;
 }
@@ -162,8 +162,8 @@ STATUS SetCustomType(const SubgraphC &subgraph, const std::unique_ptr<mindspore:
 }
 }  // namespace
 
-STATUS NniePass::ReplaceUnSupportedNodes(const FuncGraphPtr &func_graph) {
-  auto node_list = TopoSort(func_graph->get_return());
+STATUS NniePass::ReplaceUnSupportedNodes(const api::FuncGraphPtr &func_graph) {
+  auto node_list = api::FuncGraph::TopoSort(func_graph->get_return());
   for (auto &node : node_list) {
     auto cnode = node->cast<CNodePtr>();
     if (cnode == nullptr) {
@@ -198,8 +198,8 @@ STATUS NniePass::ReplaceUnSupportedNodes(const FuncGraphPtr &func_graph) {
   return RET_OK;
 }
 
-STATUS NniePass::MarkNodes(const FuncGraphPtr &func_graph) {
-  auto node_list = TopoSort(func_graph->get_return());
+STATUS NniePass::MarkNodes(const api::FuncGraphPtr &func_graph) {
+  auto node_list = api::FuncGraph::TopoSort(func_graph->get_return());
   for (auto &node : node_list) {
     auto cnode = node->cast<CNodePtr>();
     if (cnode == nullptr) {
@@ -226,7 +226,8 @@ STATUS NniePass::MarkNodes(const FuncGraphPtr &func_graph) {
     } else {
       auto op_checker = lite::OpCheckerRegistry::GetInstance()->GetOpChecker(op_type_name);
       if (op_checker != nullptr) {
-        auto node_users = func_graph->manager()->node_users()[cnode];
+        auto node_map = func_graph->get_manager()->node_users();
+        auto &node_users = node_map[cnode];
         is_supported = op_checker->Check(cnode, node_users.size(), mindspore::Format::NCHW);
       } else {
         MS_LOG(DEBUG) << "op checker is unsupported:" << op_type_name << ", checker result is false";
@@ -276,12 +277,12 @@ AnfNodePtrList NniePass::GetSubgraphNodes(const AnfNodePtrList &cnode_list, int3
   return nodes;
 }
 
-STATUS NniePass::SplitSubgraphs(const FuncGraphPtr &func_graph) {
+STATUS NniePass::SplitSubgraphs(const api::FuncGraphPtr &func_graph) {
   std::vector<int32_t> split_ids;
   std::vector<bool> flags;
 
   AnfNodePtrList cnode_list;
-  auto node_list = TopoSort(func_graph->get_return());
+  auto node_list = api::FuncGraph::TopoSort(func_graph->get_return());
   for (auto &item : node_list) {
     auto cnode = item->cast<CNodePtr>();
     if (cnode != nullptr) {
@@ -442,7 +443,7 @@ STATUS NniePass::GetSubgraphOutputShapes() {
   return RET_OK;
 }
 
-STATUS NniePass::RemoveLastUnsupportedSubgraph(const FuncGraphPtr &func_graph) {
+STATUS NniePass::RemoveLastUnsupportedSubgraph(const api::FuncGraphPtr &func_graph) {
   auto subgraph_size = this->subgraphs_.size();
   int32_t last_id = subgraph_size - 2;
   if (last_id < 0) {
@@ -521,7 +522,7 @@ STATUS NniePass::RemoveLastUnsupportedSubgraph(const FuncGraphPtr &func_graph) {
   return RET_OK;
 }
 
-STATUS NniePass::BuildCustomOutputs(const FuncGraphPtr &func_graph, SubgraphC *subgraph, CNodePtr *cnode) {
+STATUS NniePass::BuildCustomOutputs(const api::FuncGraphPtr &func_graph, SubgraphC *subgraph, CNodePtr *cnode) {
   if (subgraph->outputs_nodes_.size() == 1) {
     auto abstract_tensor = nnie::CreateTensorAbstract(subgraph->outputs_dims_[0], kNumberTypeFloat32);
     if (abstract_tensor == nullptr) {
@@ -581,7 +582,7 @@ STATUS NniePass::BuildCustomOutputs(const FuncGraphPtr &func_graph, SubgraphC *s
   return RET_OK;
 }
 
-STATUS NniePass::CreateUnsupportedCustom(const FuncGraphPtr &func_graph) {
+STATUS NniePass::CreateUnsupportedCustom(const api::FuncGraphPtr &func_graph) {
   for (auto &subgraph : subgraphs_) {
     if (subgraph.flag_) {
       continue;
@@ -643,7 +644,7 @@ STATUS NniePass::CreateUnsupportedCustom(const FuncGraphPtr &func_graph) {
   return RET_OK;
 }
 
-STATUS NniePass::RestoreGraph(const FuncGraphPtr &func_graph) {
+STATUS NniePass::RestoreGraph(const api::FuncGraphPtr &func_graph) {
   for (auto &iter : replaced_node_map_) {
     if (!manager_->Replace(iter.first, iter.second)) {
       MS_LOG(ERROR) << "replace node failed";
@@ -653,7 +654,7 @@ STATUS NniePass::RestoreGraph(const FuncGraphPtr &func_graph) {
   return RET_OK;
 }
 
-STATUS NniePass::GetWKData(const FuncGraphPtr &func_graph) {
+STATUS NniePass::GetWKData(const api::FuncGraphPtr &func_graph) {
   if (ReplaceUnSupportedNodes(func_graph) != RET_OK) {
     MS_LOG(ERROR) << "mark graph nodes failed";
     return RET_ERROR;
@@ -703,7 +704,7 @@ STATUS NniePass::GetWKData(const FuncGraphPtr &func_graph) {
   }
   if (!disable_inplace_fusion) {
     auto inplace_fusion_pass = std::make_shared<opt::NnieInplaceFusionPass>();
-    if (!inplace_fusion_pass->Run(func_graph)) {
+    if (!inplace_fusion_pass->Execute(func_graph)) {
       MS_LOG(ERROR) << "run inplace fusion pass failed";
       return RET_ERROR;
     }
@@ -716,7 +717,7 @@ STATUS NniePass::GetWKData(const FuncGraphPtr &func_graph) {
 
   auto mindir_to_wk_pass = std::make_shared<opt::MindirToWkPass>();
   mindir_to_wk_pass->SetConfigFile(this->config_file_);
-  if (!mindir_to_wk_pass->Run(func_graph)) {
+  if (!mindir_to_wk_pass->Execute(func_graph)) {
     MS_LOG(ERROR) << "mindir to wk failed";
     return RET_ERROR;
   }
@@ -740,15 +741,16 @@ int NniePass::FindLastSupportedSubGraphId() {
   return last_id;
 }
 
-STATUS NniePass::GetCustomNodeOutputIndex(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
+STATUS NniePass::GetCustomNodeOutputIndex(const api::FuncGraphPtr &func_graph, const CNodePtr &cnode,
                                           std::vector<int> *index) {
-  auto node_users = func_graph->manager()->node_users()[cnode];
+  auto node_map = func_graph->get_manager()->node_users();
+  auto &node_users = node_map[cnode];
   for (auto node_user : node_users) {
     auto output_cnode = node_user.first->cast<CNodePtr>();
     if (!nnie::CheckPrimitiveType(output_cnode, prim::kPrimTupleGetItem)) {
       index->push_back(0);
     } else {
-      auto post_nodes = func_graph->manager()->node_users()[output_cnode];
+      auto post_nodes = node_map[output_cnode];
       if (post_nodes.empty()) {
         continue;
       }
@@ -786,7 +788,7 @@ STATUS NniePass::GetCustomNodeOutputIndex(const FuncGraphPtr &func_graph, const 
   return RET_OK;
 }
 
-STATUS NniePass::GenerateCustomOutput(const FuncGraphPtr &func_graph) {
+STATUS NniePass::GenerateCustomOutput(const api::FuncGraphPtr &func_graph) {
   // get seg info
   std::map<std::string, std::vector<int>> custom_names;
   for (auto &subgraph : this->subgraphs_) {
@@ -834,7 +836,7 @@ STATUS NniePass::GenerateCustomOutput(const FuncGraphPtr &func_graph) {
   return RET_OK;
 }
 
-STATUS NniePass::ParseWKData(const FuncGraphPtr &func_graph) {
+STATUS NniePass::ParseWKData(const api::FuncGraphPtr &func_graph) {
   subgraphs_.clear();
   // read data
   auto wk_names = nnie::GetStrFromWkConfigFile(this->config_file_, "instruction_name");
@@ -916,8 +918,8 @@ STATUS NniePass::ParseWKData(const FuncGraphPtr &func_graph) {
   return RET_OK;
 }
 
-STATUS NniePass::MapNodeIOInfo(const FuncGraphPtr &func_graph) {
-  auto node_list = TopoSort(func_graph->get_return());
+STATUS NniePass::MapNodeIOInfo(const api::FuncGraphPtr &func_graph) {
+  auto node_list = api::FuncGraph::TopoSort(func_graph->get_return());
   for (auto &item : node_list) {
     auto cnode = item->cast<CNodePtr>();
     if (cnode == nullptr || nnie::CheckPrimitiveType(cnode, prim::kPrimReturn) ||
@@ -945,7 +947,7 @@ STATUS NniePass::MapNodeIOInfo(const FuncGraphPtr &func_graph) {
   return RET_OK;
 }
 
-AnfNodePtr NniePass::FindNodeByName(const FuncGraphPtr &func_graph, const std::string &node_name) {
+AnfNodePtr NniePass::FindNodeByName(const api::FuncGraphPtr &func_graph, const std::string &node_name) {
   auto iter = outname_node_map_.find(node_name);
   if (iter != outname_node_map_.end()) {
     return iter->second;
@@ -976,7 +978,7 @@ AnfNodePtr NniePass::FindNodeByName(const FuncGraphPtr &func_graph, const std::s
   return nullptr;
 }
 
-STATUS NniePass::FindSubgraphIOInfo(const FuncGraphPtr &func_graph) {
+STATUS NniePass::FindSubgraphIOInfo(const api::FuncGraphPtr &func_graph) {
   std::vector<int64_t> dims;
   for (auto &subgraph : subgraphs_) {
     if (subgraph.has_roipooling_) {
@@ -1064,7 +1066,7 @@ STATUS NniePass::SetCustomAttrs(const SubgraphC &subgraph, int32_t id,
   return RET_OK;
 }
 
-STATUS NniePass::SetCustomOutputs(const FuncGraphPtr &func_graph, SubgraphC *subgraph, const CNodePtr &new_cnode) {
+STATUS NniePass::SetCustomOutputs(const api::FuncGraphPtr &func_graph, SubgraphC *subgraph, const CNodePtr &new_cnode) {
   std::vector<std::string> outputs_names;
   if (subgraph->outputs_nodes_.size() == 1) {
     auto abstract_tensor = nnie::CreateTensorAbstract(subgraph->outputs_dims_.at(0), kNumberTypeFloat32);
@@ -1080,7 +1082,7 @@ STATUS NniePass::SetCustomOutputs(const FuncGraphPtr &func_graph, SubgraphC *sub
     }
     outputs_names.push_back(subgraph->outputs_names_[0]);
 
-    if (!func_graph->manager()->Replace(subgraph->outputs_nodes_.at(0), new_cnode)) {
+    if (!func_graph->get_manager()->Replace(subgraph->outputs_nodes_.at(0), new_cnode)) {
       MS_LOG(ERROR) << "replace node failed";
       return RET_ERROR;
     }
@@ -1114,7 +1116,7 @@ STATUS NniePass::SetCustomOutputs(const FuncGraphPtr &func_graph, SubgraphC *sub
       }
       outputs_names.push_back(subgraph->outputs_names_[j]);
 
-      if (!func_graph->manager()->Replace(subgraph->outputs_nodes_.at(j), get_item_cnode)) {
+      if (!func_graph->get_manager()->Replace(subgraph->outputs_nodes_.at(j), get_item_cnode)) {
         MS_LOG(ERROR) << "replace node failed";
         return RET_ERROR;
       }
@@ -1126,7 +1128,7 @@ STATUS NniePass::SetCustomOutputs(const FuncGraphPtr &func_graph, SubgraphC *sub
   return RET_OK;
 }
 
-STATUS NniePass::CreateCustom(const FuncGraphPtr &func_graph) {
+STATUS NniePass::CreateCustom(const api::FuncGraphPtr &func_graph) {
   int32_t custom_num = subgraphs_.size();
   int32_t count = 0;
   for (int32_t i = subgraphs_.size() - 1; i >= 0; i--) {
@@ -1169,7 +1171,7 @@ STATUS NniePass::CreateCustom(const FuncGraphPtr &func_graph) {
   return RET_OK;
 }
 
-STATUS NniePass::PrepareGraph(const FuncGraphPtr &func_graph) {
+STATUS NniePass::PrepareGraph(const api::FuncGraphPtr &func_graph) {
   if (ParseWKData(func_graph) != RET_OK) {
     MS_LOG(ERROR) << "parse wk data failed";
     return RET_ERROR;
@@ -1189,7 +1191,7 @@ STATUS NniePass::PrepareGraph(const FuncGraphPtr &func_graph) {
   return RET_OK;
 }
 
-STATUS NniePass::ModifyGraphInputs(const FuncGraphPtr &func_graph) {
+STATUS NniePass::ModifyGraphInputs(const api::FuncGraphPtr &func_graph) {
   auto image_type = nnie::GetStrFromWkConfigFile(this->config_file_, "image_type");
   if (image_type[0].empty()) {
     MS_LOG(ERROR) << "get image type failed";
@@ -1234,13 +1236,13 @@ STATUS NniePass::ModifyGraphInputs(const FuncGraphPtr &func_graph) {
   return RET_OK;
 }
 
-bool NniePass::Run(const FuncGraphPtr &func_graph) {
+bool NniePass::Execute(const api::FuncGraphPtr &func_graph) {
   // prepare
   if (func_graph == nullptr) {
     MS_LOG(ERROR) << "func_graph is nullptr";
     return false;
   }
-  manager_ = Manage(func_graph, true);
+  manager_ = api::FuncGraphManager::Manage(func_graph, true);
   if (manager_ == nullptr) {
     MS_LOG(ERROR) << "manager is nullptr.";
     return false;
@@ -1274,7 +1276,7 @@ bool NniePass::Run(const FuncGraphPtr &func_graph) {
 
 using mindspore::registry::POSITION_BEGIN;
 REG_PASS(NniePass, opt::NniePass)
-std::vector<std::string> schedule_pipe = {
-  "DumpGraph", "ToNCHWFormat", "DeleteRedundantTranspose", "DecreaseTransposeAlgo", "NniePass", "ToNHWCFormat"};
+std::vector<std::string> schedule_pipe = {"DumpGraph", "ToNCHWFormat", "DecreaseTransposeAlgo", "NniePass",
+                                          "ToNHWCFormat"};
 REG_SCHEDULED_PASS(POSITION_BEGIN, schedule_pipe)
 }  // namespace mindspore

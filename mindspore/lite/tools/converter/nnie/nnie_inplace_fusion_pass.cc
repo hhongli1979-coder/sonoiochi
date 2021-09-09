@@ -48,9 +48,9 @@ STATUS SetTopName(const CNodePtr &cur_cnode, const PrimitivePtr &cur_prim) {
 }
 }  // namespace
 
-bool NnieInplaceFusionPass::Run(const FuncGraphPtr &graph) {
+bool NnieInplaceFusionPass::Execute(const api::FuncGraphPtr &graph) {
   MS_ASSERT(graph != nullptr);
-  auto node_list = TopoSort(graph->get_return());
+  auto node_list = api::FuncGraph::TopoSort(graph->get_return());
   for (auto &node : node_list) {
     auto cnode = node->cast<CNodePtr>();
     if (cnode == nullptr) {
@@ -77,7 +77,8 @@ bool NnieInplaceFusionPass::Run(const FuncGraphPtr &graph) {
     if (input_anode->cast<CNodePtr>() == nullptr) {
       continue;
     }
-    auto node_users = graph->manager()->node_users()[input_anode];
+    auto node_map = graph->get_manager()->node_users();
+    auto &node_users = node_map[input_anode];
     if (node_users.size() > 1) {
       continue;
     }

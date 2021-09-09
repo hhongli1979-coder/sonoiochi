@@ -284,9 +284,9 @@ int MindirToWkPass::GenerateWkModel() {
   return lite::RET_OK;
 }
 
-bool MindirToWkPass::Run(const FuncGraphPtr &graph) {
+bool MindirToWkPass::Execute(const api::FuncGraphPtr &graph) {
   MS_ASSERT(graph != nullptr);
-  auto node_list = TopoSort(graph->get_return());
+  auto node_list = api::FuncGraph::TopoSort(graph->get_return());
   int status = lite::RET_OK;
 
   // mindir to caffeir
@@ -294,7 +294,8 @@ bool MindirToWkPass::Run(const FuncGraphPtr &graph) {
     if (utils::isa<ParameterPtr>(node)) {
       status = GraphInputConvert(node);
     } else if (utils::isa<CNodePtr>(node)) {
-      auto node_users = graph->manager()->node_users()[node];
+      auto node_map = graph->get_manager()->node_users();
+      auto &node_users = node_map[node];
       CNodePtrList output_cnodes;
       for (const auto &node_user : node_users) {
         auto output_cnode = node_user.first->cast<CNodePtr>();
