@@ -83,7 +83,7 @@ std::unordered_map<int32_t, std::vector<pid_t>> toIntMap(const py::dict input_di
 
 std::pair<int64_t, int64_t> toIntPair(const py::tuple tuple) {
   std::pair<int64_t, int64_t> pair;
-  if (!tuple.empty()) {
+  if (tuple.size() == 2) {
     pair = std::make_pair(toInt64((tuple)[0]), toInt64((tuple)[1]));
   }
   return pair;
@@ -196,9 +196,15 @@ std::shared_ptr<DatasetCache> toDatasetCache(std::shared_ptr<CacheClient> cc) {
 }
 
 ShuffleMode toShuffleMode(const int32_t shuffle) {
-  if (shuffle == 0) return ShuffleMode::kFalse;
-  if (shuffle == 1) return ShuffleMode::kFiles;
-  if (shuffle == 2) return ShuffleMode::kGlobal;
+  if (shuffle == 0) {
+    return ShuffleMode::kFalse;
+  }
+  if (shuffle == 1) {
+    return ShuffleMode::kFiles;
+  }
+  if (shuffle == 2) {
+    return ShuffleMode::kGlobal;
+  }
   return ShuffleMode();
 }
 

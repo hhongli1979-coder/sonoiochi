@@ -32,9 +32,9 @@ class Path {
 
     ~DirIterator();
 
-    bool hasNext();
+    bool HasNext();
 
-    Path next();
+    Path Next();
 
    private:
     explicit DirIterator(Path *f);
@@ -58,7 +58,7 @@ class Path {
 
   Path &operator=(Path &&) noexcept;
 
-  std::string toString() const { return path_; }
+  std::string ToString() const { return path_; }
 
   Path operator+(const Path &);
 
@@ -115,6 +115,8 @@ class Path {
   Status TruncateFile(int fd) const;
 
   std::string Basename();
+
+  static Status RealPath(const std::string &path, std::string &realpath_str);  // NOLINT
 
   friend std::ostream &operator<<(std::ostream &os, const Path &s);
 

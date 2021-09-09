@@ -32,7 +32,7 @@ std::vector<int64_t> GetInferShape(const std::vector<int64_t> &input_shape, cons
   }
   if (len_sub > 0) {
     for (int64_t i = 0; i < len_sub; i++) {
-      infer_shape.insert(infer_shape.begin(), 1);
+      (void)infer_shape.insert(infer_shape.begin(), 1);
     }
     multiples_w = multiples_v;
   }
@@ -77,7 +77,8 @@ abstract::ShapePtr TileInferShape(const PrimitivePtr &primitive, const std::vect
 TypePtr TileInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
   auto prim_name = prim->name();
-  (void)CheckAndConvertUtils::CheckInteger("tile_prim_infer", input_args.size(), kEqual, 2, prim_name);
+  const int64_t input_num = 2;
+  (void)CheckAndConvertUtils::CheckInteger("infer", SizeToLong(input_args.size()), kEqual, input_num, prim_name);
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }

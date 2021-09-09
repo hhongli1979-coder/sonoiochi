@@ -20,7 +20,6 @@
 #include <unistd.h>
 #include <new>
 #include <sstream>
-#include <utility>
 
 #include "./securec.h"
 #include "utils/ms_utils.h"
@@ -57,7 +56,7 @@ Path &Path::operator=(Path &&p) noexcept {
 Path::Path(Path &&p) noexcept { this->path_ = std::move(p.path_); }
 
 Path Path::operator+(const Path &p) {
-  std::string q = path_ + p.toString();
+  std::string q = path_ + p.ToString();
   return Path(q);
 }
 
@@ -72,7 +71,7 @@ Path Path::operator+(const char *p) {
 }
 
 Path &Path::operator+=(const Path &rhs) {
-  path_ += rhs.toString();
+  path_ += rhs.ToString();
   return *this;
 }
 
@@ -87,7 +86,7 @@ Path &Path::operator+=(const char *p) {
 }
 
 Path Path::operator/(const Path &p) {
-  std::string q = path_ + separator_ + p.toString();
+  std::string q = path_ + separator_ + p.ToString();
   return Path(q);
 }
 
@@ -171,10 +170,10 @@ std::string Path::ParentPath() {
 
 Status Path::CreateDirectories(bool is_common_dir) {
   if (IsDirectory()) {
-    MS_LOG(DEBUG) << "Directory " << toString() << " already exists.";
+    MS_LOG(DEBUG) << "Directory " << ToString() << " already exists.";
     return Status::OK();
   } else {
-    MS_LOG(DEBUG) << "Creating directory " << toString() << ".";
+    MS_LOG(DEBUG) << "Creating directory " << ToString() << ".";
     std::string parent = ParentPath();
     if (!parent.empty()) {
       if (Path(parent).CreateDirectories(is_common_dir)) {
@@ -320,11 +319,11 @@ Path::DirIterator::~DirIterator() {
 }
 
 Path::DirIterator::DirIterator(Path *f) : dir_(f), dp_(nullptr), entry_(nullptr) {
-  MS_LOG(DEBUG) << "Open directory " << f->toString() << ".";
-  dp_ = opendir(f->toString().c_str());
+  MS_LOG(DEBUG) << "Open directory " << f->ToString() << ".";
+  dp_ = opendir(f->ToString().c_str());
 }
 
-bool Path::DirIterator::hasNext() {
+bool Path::DirIterator::HasNext() {
   do {
     entry_ = readdir(dp_);
     if (entry_) {
@@ -337,7 +336,25 @@ bool Path::DirIterator::hasNext() {
   return (entry_ != nullptr);
 }
 
-Path Path::DirIterator::next() { return (*(this->dir_) / Path(entry_->d_name)); }
+Path Path::DirIterator::Next() { return (*(this->dir_) / Path(entry_->d_name)); }
+
+Status Path::RealPath(const std::string &path, std::string &realpath_str) {
+  char real_path[PATH_MAX] = {0};
+  // input_path is only file_name
+#if defined(_WIN32) || defined(_WIN64)
+  CHECK_FAIL_RETURN_UNEXPECTED(path.length() < PATH_MAX,
+                               "The length of path: " + path + " exceeds limit: " + std::to_string(PATH_MAX));
+  auto ret = _fullpath(real_path, common::SafeCStr(path), PATH_MAX);
+  CHECK_FAIL_RETURN_UNEXPECTED(ret != nullptr, "The file " + path + " does not exist.");
+#else
+  CHECK_FAIL_RETURN_UNEXPECTED(path.length() < NAME_MAX,
+                               "The length of path: " + path + " exceeds limit: " + std::to_string(NAME_MAX));
+  auto ret = realpath(common::SafeCStr(path), real_path);
+  CHECK_FAIL_RETURN_UNEXPECTED(ret != nullptr, "The file " + path + " does not exist.");
+#endif
+  realpath_str = std::string(real_path);
+  return Status::OK();
+}
 
 std::ostream &operator<<(std::ostream &os, const Path &s) {
   os << s.path_;

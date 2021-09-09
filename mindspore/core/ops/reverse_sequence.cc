@@ -39,7 +39,9 @@ AbstractBasePtr ReverseSequenceInfer(const abstract::AnalysisEnginePtr &, const 
                                      const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, 2, prim_name);
+  const int64_t input_num = 2;
+  (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, input_num,
+                                           prim_name);
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
@@ -57,7 +59,7 @@ AbstractBasePtr ReverseSequenceInfer(const abstract::AnalysisEnginePtr &, const 
                                            input_shape[LongToSize(batch_dim)], prim_name);
   // infer type
   std::set<TypePtr> valid_x_types(common_valid_types);
-  valid_x_types.emplace(kBool);
+  (void)valid_x_types.emplace(kBool);
   const std::set<TypePtr> valid_seq_types = {kInt32, kInt64};
   auto x_type = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
   auto seq_type = input_args[1]->BuildType()->cast<TensorTypePtr>()->element();

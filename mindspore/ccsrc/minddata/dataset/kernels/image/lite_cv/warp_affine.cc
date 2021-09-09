@@ -205,6 +205,9 @@ static void RemapBilinearNotCurMoreC(int dx, const int16_t *HW, const uint16_t *
 static void RemapBilinearCur1C(LiteMat _src, int dx, const int16_t *HW, const uint16_t *FHW, const int16_t *wblock,
                                size_t src_step, const uint8_t *src_ptr, uint8_t *dst_ptr, PaddBorderType borderType,
                                const std::vector<uint8_t> &borderValue) {
+  if (borderValue.size() == 0) {
+    return;
+  }
   int shx = HW[dx * 2];
   int shy = HW[dx * 2 + 1];
   if (borderType == PADD_BORDER_CONSTANT && (shx >= _src.width_ || shx + 1 < 0 || shy >= _src.height_ || shy + 1 < 0)) {
@@ -233,6 +236,9 @@ static void RemapBilinearCurMoreC(LiteMat _src, int dx, const int16_t *HW, const
                                   PaddBorderType borderType, const std::vector<uint8_t> &borderValue) {
   int shx = HW[dx * 2];
   int shy = HW[dx * 2 + 1];
+  if (borderValue.size() < cn || borderValue.size() == 0) {
+    return;
+  }
   if (borderType == PADD_BORDER_CONSTANT && (shx >= _src.width_ || shx + 1 < 0 || shy >= _src.height_ || shy + 1 < 0)) {
     for (int k = 0; k < cn; k++) dst_ptr[k] = borderValue[k];
   } else {
@@ -381,11 +387,9 @@ bool WarpAffineBilinear(const LiteMat &src, LiteMat &dst, const LiteMat &M, int 
   }
   if (dst.IsEmpty()) {
     (void)dst.Init(dst_w, dst_h, src.channel_, LDataType::UINT8);
-  } else if (dst.height_ != dst_h || dst.width_ != dst_w || dst.channel_ != src.channel_) {
+  } else if (dst.height_ != dst_h || dst.width_ != dst_w || dst.channel_ != src.channel_ ||
+             dst.data_type_ != LDataType::UINT8) {
     return false;
-  } else if (dst.data_type_ != LDataType::UINT8) {
-    return false;
-  } else {
   }
 
   double IM[6];
