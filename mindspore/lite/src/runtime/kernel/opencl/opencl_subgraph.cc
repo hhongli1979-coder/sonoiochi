@@ -298,6 +298,11 @@ void OpenCLSubGraph::GetInOutNodes() {
 }
 
 int OpenCLSubGraph::Prepare() {
+  if (Init() != RET_OK) {
+    MS_LOG(ERROR) << "OpenCLSubGraph Init failed.";
+    return RET_ERROR;
+  }
+
   for (const auto tensor : in_tensors()) {
     MS_ASSERT(tensor);
     tensor->set_allocator(allocator_);

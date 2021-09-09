@@ -45,7 +45,7 @@ class OpenCLSubGraph : public SubGraphKernel {
   ~OpenCLSubGraph() override;
 
   int Prepare() override;
-  int Init() override;
+  int Init();
   int ReSize() override;
   int ReSize(bool interrupt);
   int Execute() override;

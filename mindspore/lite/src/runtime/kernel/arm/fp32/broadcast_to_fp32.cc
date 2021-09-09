@@ -50,7 +50,7 @@ int BroadcastToCPUKernel::ReSize() {
   return RET_OK;
 }
 
-int BroadcastToCPUKernel::Init() {
+int BroadcastToCPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), 1);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
   shape_info_ = reinterpret_cast<BroadcastShapeInfo *>(malloc(sizeof(BroadcastShapeInfo)));
