@@ -89,6 +89,9 @@ Status GeneratorOp::Init() {
 }
 
 Status GeneratorOp::PyRowToTensorRow(py::object py_data, TensorRow *tensor_row) {
+  if (py::isinstance<py::array>(py_data)) {
+    py_data = py::make_tuple(py_data);
+  }
   if (!py::isinstance<py::tuple>(py_data)) {
     return Status(StatusCode::kMDPyFuncException, __LINE__, __FILE__,
                   "Invalid data, Generator should return a tuple of NumPy arrays, currently returned is not a tuple.");
