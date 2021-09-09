@@ -38,6 +38,7 @@
 │   ├──Dockerfile        #容器文件
 │   └──docker_start_infer.sh     # 启动容器脚本
 
+
 ```
 2、下载SDK安装包，将其上传至infer文件夹内（如/home/data/vgg16_mindspore_1.3.0_code/infer/）
 
