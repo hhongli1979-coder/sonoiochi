@@ -56,7 +56,7 @@ APP_ERROR TextCnnBase::LoadLabels(const std::string &labelPath, std::vector<std:
     return APP_ERR_OK;
 }
 
-APP_ERROR TextCnnBase::Init(const InitParam &initParam)
+APP_ERROR TextCnnBase::init(const InitParam &initParam)
 {
     deviceId_ = initParam.deviceId;
     APP_ERROR ret = MxBase::DeviceManager::GetInstance()->InitDevices();
@@ -125,7 +125,7 @@ APP_ERROR TextCnnBase::ReadTensorFromFile(const std::string &file, uint32_t *dat
     return APP_ERR_OK;
 }
 
-APP_ERROR TextCnnBase::ReadInputTensor(const std::string &fileName, uint32_t index,
+APP_ERROR TextCnnBase::read_input_tensor(const std::string &fileName, uint32_t index,
                                        std::vector<MxBase::TensorBase> *inputs)
 {
     uint32_t data[MAX_LENGTH] = {0};
@@ -151,7 +151,7 @@ APP_ERROR TextCnnBase::ReadInputTensor(const std::string &fileName, uint32_t ind
     return APP_ERR_OK;
 }
 
-APP_ERROR TextCnnBase::Inference(const std::vector<MxBase::TensorBase> &inputs,
+APP_ERROR TextCnnBase::inference(const std::vector<MxBase::TensorBase> &inputs,
                                  std::vector<MxBase::TensorBase> *outputs)
 {
     auto dtypes = model_->GetOutputDataType();
@@ -178,7 +178,7 @@ APP_ERROR TextCnnBase::Inference(const std::vector<MxBase::TensorBase> &inputs,
     APP_ERROR ret = model_->ModelInference(inputs, *outputs, dynamicInfo);
     auto endTime = std::chrono::high_resolution_clock::now();
     double costMs = std::chrono::duration<double, std::milli>(endTime - startTime).count();
-    g_inferCost.push_back(costMs);
+    g_infer_cost.push_back(costMs);
     if (ret != APP_ERR_OK)
     {
         LogError << "ModelInference failed, ret=" << ret << ".";
@@ -187,7 +187,7 @@ APP_ERROR TextCnnBase::Inference(const std::vector<MxBase::TensorBase> &inputs,
     return APP_ERR_OK;
 }
 
-APP_ERROR TextCnnBase::PostProcess(std::vector<MxBase::TensorBase> *outputs, std::vector<uint32_t> *argmax)
+APP_ERROR TextCnnBase::post_process(std::vector<MxBase::TensorBase> *outputs, std::vector<uint32_t> *argmax)
 {
     MxBase::TensorBase &tensor = outputs->at(0);
     APP_ERROR ret = tensor.ToHost();
@@ -220,7 +220,7 @@ APP_ERROR TextCnnBase::PostProcess(std::vector<MxBase::TensorBase> *outputs, std
     return APP_ERR_OK;
 }
 
-APP_ERROR TextCnnBase::CountPredictResult(const std::string &labelFile, const std::vector<uint32_t> &argmax)
+APP_ERROR TextCnnBase::count_predict_result(const std::string &labelFile, const std::vector<uint32_t> &argmax)
 {
     uint32_t data[MAX_LENGTH] = {0};
     APP_ERROR ret = ReadTensorFromFile(labelFile, data, MAX_LENGTH);
@@ -235,22 +235,22 @@ APP_ERROR TextCnnBase::CountPredictResult(const std::string &labelFile, const st
     {
         if (data[0] == 1)
         {
-            g_TP += 1;
+            g_tp += 1;
         }
         else
         {
-            g_FP += 1;
+            g_fp += 1;
         }
     }
     else
     {
         if (data[0] == 1)
         {
-            g_FN += 1;
+            g_fn += 1;
         }
     }
 
-    LogInfo << "TP: " << g_TP << ", FP: " << g_FP << ", FN: " << g_FN;
+    LogInfo << "TP: " << g_tp << ", FP: " << g_fp << ", FN: " << g_fn;
     return APP_ERR_OK;
 }
 
@@ -323,31 +323,31 @@ APP_ERROR TextCnnBase::WriteResult(const std::string &fileName, const std::vecto
     return APP_ERR_OK;
 }
 
-APP_ERROR TextCnnBase::Process(const std::string &inferPath, const std::string &fileName, bool eval)
+APP_ERROR TextCnnBase::process(const std::string &inferPath, const std::string &fileName, bool eval)
 {
     std::vector<MxBase::TensorBase> inputs = {};
     std::string inputIdsFile = inferPath + "ids/" + fileName;
-    APP_ERROR ret = ReadInputTensor(inputIdsFile, INPUT_IDS, &inputs);
+    APP_ERROR ret = read_input_tensor(inputIdsFile, INPUT_IDS, &inputs);
     if (ret != APP_ERR_OK)
     {
         LogError << "Read input ids failed, ret=" << ret << ".";
         return ret;
     }
     // std::string inputMaskFile = inferPath + "01_data/" + fileName;
-    // ret = ReadInputTensor(inputMaskFile, INPUT_MASK, &inputs);
+    // ret = read_input_tensor(inputMaskFile, INPUT_MASK, &inputs);
     // if (ret != APP_ERR_OK) {
     //     LogError << "Read input mask file failed, ret=" << ret << ".";
     //     return ret;
     // }
     // std::string tokenTypeIdFile = inferPath + "02_data/" + fileName;
-    // ret = ReadInputTensor(tokenTypeIdFile, TOKEN_TYPE, &inputs);
+    // ret = read_input_tensor(tokenTypeIdFile, TOKEN_TYPE, &inputs);
     // if (ret != APP_ERR_OK) {
     //     LogError << "Read token typeId file failed, ret=" << ret << ".";
     //     return ret;
     // }
 
     std::vector<MxBase::TensorBase> outputs = {};
-    ret = Inference(inputs, &outputs);
+    ret = inference(inputs, &outputs);
     if (ret != APP_ERR_OK)
     {
         LogError << "Inference failed, ret=" << ret << ".";
@@ -355,10 +355,10 @@ APP_ERROR TextCnnBase::Process(const std::string &inferPath, const std::string &
     }
 
     std::vector<uint32_t> argmax;
-    ret = PostProcess(&outputs, &argmax);
+    ret = post_process(&outputs, &argmax);
     if (ret != APP_ERR_OK)
     {
-        LogError << "PostProcess failed, ret=" << ret << ".";
+        LogError << "post_process failed, ret=" << ret << ".";
         return ret;
     }
 
@@ -373,7 +373,7 @@ APP_ERROR TextCnnBase::Process(const std::string &inferPath, const std::string &
     {
         std::string labelFile = inferPath + "labels/" + fileName;
 
-        ret = CountPredictResult(labelFile, argmax);
+        ret = count_predict_result(labelFile, argmax);
         if (ret != APP_ERR_OK)
         {
             LogError << "CalcF1Score read label failed, ret=" << ret << ".";

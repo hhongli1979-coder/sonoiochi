@@ -1,4 +1,5 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+"""
+# Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,15 +14,14 @@
 # limitations under the License.
 # ============================================================================
 """
-##############export checkpoint file into air, onnx, mindir models#################
-python export.py
-"""
 import os
 import numpy as np
 from mindspore import Tensor, load_checkpoint, load_param_into_net, export, context
 
 import sys
-sys.path.append(os.path.join(os.path.abspath(os.path.dirname(__file__)), '../'))
+
+sys.path.append(os.path.join(os.path.abspath(os.path.dirname(__file__)),
+                             '../'))
 
 from model_utils.config import config
 from model_utils.moxing_adapter import moxing_wrapper
@@ -41,27 +41,39 @@ def modelarts_pre_process():
 
 @moxing_wrapper(pre_process=modelarts_pre_process)
 def run_export():
-    """run export."""
+    """
+    transform the checkpoint prarameters model achieved by train model， to MindIR or AIR 
+    the function is adopted for Huawei Clouds Modelarts platform
+    """
+
     if config.dataset == 'MR':
         instance = MovieReview(root_dir=config.data_path,
-                               maxlen=config.word_len, split=0.9)
+                               maxlen=config.word_len,
+                               split=0.9)
     elif config.dataset == 'SUBJ':
         instance = Subjectivity(root_dir=config.data_path,
-                                maxlen=config.word_len, split=0.9)
+                                maxlen=config.word_len,
+                                split=0.9)
     elif config.dataset == 'SST2':
         instance = SST2(root_dir=config.data_path,
-                        maxlen=config.word_len, split=0.9)
+                        maxlen=config.word_len,
+                        split=0.9)
     else:
         raise ValueError("dataset is not support.")
 
-    net = TextCNN(vocab_len=instance.get_dict_len(), word_len=config.word_len,
-                  num_classes=config.num_classes, vec_length=config.vec_length)
+    net = TextCNN(vocab_len=instance.get_dict_len(),
+                  word_len=config.word_len,
+                  num_classes=config.num_classes,
+                  vec_length=config.vec_length)
 
-    param_dict = load_checkpoint(config.load_path+config.checkpoint_file_path)
+    param_dict = load_checkpoint(config.load_path +
+                                 config.checkpoint_file_path)
     load_param_into_net(net, param_dict)
 
     input_arr = Tensor(np.ones([config.batch_size, config.word_len], np.int32))
-    export(net, input_arr, file_name=config.file_name,
+    export(net,
+           input_arr,
+           file_name=config.file_name,
            file_format=config.file_format)
 
 

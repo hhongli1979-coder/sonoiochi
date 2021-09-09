@@ -1,3 +1,4 @@
+"""
 # Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -12,7 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-
+"""
 
 import argparse
 import glob
@@ -24,28 +25,37 @@ import numpy as np
 from StreamManagerApi import StreamManagerApi, MxDataInput, InProtobufVector, \
     MxProtobufIn, StringVector
 
-TP = 0
-FP = 0
-FN = 0
-NegNum = 0
-PosNum = 0
+eval_var = {"TP": 0, "FP": 0, "FN": 0, "NegNum": 0, "PosNum": 0}
+
 sdkFile_path = os.path.realpath(os.path.dirname(__file__))
 
 
 def parse_args():
     """set and check parameters."""
     parser = argparse.ArgumentParser(description="textcnn process")
-    parser.add_argument("--pipeline", type=str,
-                        default="../data/config/textcnn.pipeline", help="SDK infer pipeline")
-    parser.add_argument("--data_dir", type=str, default="../data",
+    parser.add_argument("--pipeline",
+                        type=str,
+                        default="../data/config/textcnn.pipeline",
+                        help="SDK infer pipeline")
+    parser.add_argument("--data_dir",
+                        type=str,
+                        default="../data",
                         help="Dataset contain ids and labels")
-    parser.add_argument("--label_file", type=str,
-                        default="../data/config/infer_label.txt", help="label ids to name")
-    parser.add_argument("--output_file", type=str,
-                        default="output.txt", help="save result to file")
-    parser.add_argument("--do_eval", type=bool, default=True,
+    parser.add_argument("--label_file",
+                        type=str,
+                        default="../data/config/infer_label.txt",
+                        help="label ids to name")
+    parser.add_argument("--output_file",
+                        type=str,
+                        default="output.txt",
+                        help="save result to file")
+    parser.add_argument("--do_eval",
+                        type=bool,
+                        default=True,
                         help="eval the accuracy of model ")
-    parser.add_argument("--max_seq_len", type=int, default=51,
+    parser.add_argument("--max_seq_len",
+                        type=int,
+                        default=51,
                         help="sentence length, default is 51.")
     args_opt = parser.parse_args()
     return args_opt
@@ -91,7 +101,7 @@ def send_source_data(appsrc_id, filename, stream_name, stream_manager):
 
 def send_appsrc_data(args, file_name, stream_name, stream_manager):
     """
-    send one stream （input ids ） to infer model.
+    send one stream (input ids ) to infer model.
     Returns:
         bool: send data success or not
     """
@@ -115,38 +125,35 @@ def read_label_file(label_file):
     return label_list
 
 
-def count_pred_result(args, file_name, logit_id, class_num=2, max_seq_length=51):
+def count_pred_result(args, eval_var, file_name, logit_id):
     """
     Args:
         args: param of config.
         file_name: label file name.
         logit_id: output tensor of infer.
-        class_num: MR data default is 2.
-        max_seq_length: sentence input length default is 51.
 
     global:
         TP: pred == target
         FP: in pred but not in target
         FN: in target but not in pred
     """
-    label_file = os.path.realpath(os.path.join(
-        sdkFile_path, args.data_dir, 'labels', file_name))
+    label_file = os.path.realpath(
+        os.path.join(sdkFile_path, args.data_dir, 'labels', file_name))
     label_ids = np.fromfile(label_file, np.int32)
-    global TP, FP, FN, NegNum, PosNum
     pos_eva = np.isin(logit_id, [1])
     pos_label = np.isin(label_ids, [1])
-    TP += np.sum(pos_eva & pos_label)
-    FP += np.sum(pos_eva & (~pos_label))
-    FN += np.sum((~pos_eva) & pos_label)
-    NegNum += np.sum(~pos_label)
-    PosNum += np.sum(pos_label)
+    eval_var["TP"] += np.sum(pos_eva & pos_label)
+    eval_var["FP"] += np.sum(pos_eva & (~pos_label))
+    eval_var["FN"] += np.sum((~pos_eva) & pos_label)
+    eval_var["NegNum"] += np.sum(~pos_label)
+    eval_var["PosNum"] += np.sum(pos_label)
     if (~pos_eva) & pos_label:
         print('*******************ids: %s is FN error' % (file_name))
     if pos_eva & (~pos_label):
         print('*******************ids: %s is FP error' % (file_name))
 
 
-def post_process(args, file_name, infer_result):
+def post_process(args, eval_var, file_name, infer_result):
     """
     process the result of infer tensor to Visualization results.
     Args:
@@ -157,21 +164,21 @@ def post_process(args, file_name, infer_result):
     """
     result = MxpiDataType.MxpiTensorPackageList()
     result.ParseFromString(infer_result[0].messageBuf)
-    res = np.frombuffer(
-        result.tensorPackageVec[0].tensorVec[0].dataStr, dtype='<f4')
+    res = np.frombuffer(result.tensorPackageVec[0].tensorVec[0].dataStr,
+                        dtype='<f4')
     file_sn = file_name.split('.')[0]
     logit_id = np.argmax(res, axis=-1)
     label_list = read_label_file(os.path.join(sdkFile_path, args.label_file))
     infer_result = label_list[logit_id]
     print("Ids : %s , infer output is: %s" % (file_sn, infer_result))
     filename_save = file_sn + '.txt'
-    output_path = os.path.realpath(os.path.join(
-        sdkFile_path, '../output/sdk_result', filename_save))
-    with open(output_path, "w") as file:
-        file.write("{}\n".format(str(infer_result)))
+    output_path = os.path.realpath(
+        os.path.join(sdkFile_path, '../output/sdk_result', filename_save))
+    with open(output_path, "w") as result_file:
+        result_file.write("{}\n".format(str(infer_result)))
 
     if args.do_eval:
-        count_pred_result(args, file_name, logit_id)
+        count_pred_result(args, eval_var, file_name, logit_id)
 
 
 def run():
@@ -196,14 +203,16 @@ def run():
 
     stream_name = b'im_bertbase'
     infer_total_time = 0
-    res = os.makedirs(os.path.join(
-        sdkFile_path, '../output/sdk_result'), exist_ok=True)
-    file_list = glob.glob(os.path.join(
-        sdkFile_path, args.data_dir, 'ids', '*.bin'))
+    sdk_out_path = '../output/sdk_result'
+    if not os.path.exists(sdk_out_path):
+        os.makedirs(os.path.join(sdkFile_path, sdk_out_path))
+    file_list = glob.glob(
+        os.path.join(sdkFile_path, args.data_dir, 'ids', '*.bin'))
     file_list.sort()
     for input_ids in file_list:
         file_name = input_ids.split('/')[-1]
-        if not send_appsrc_data(args, file_name, stream_name, stream_manager_api):
+        if not send_appsrc_data(args, file_name, stream_name,
+                                stream_manager_api):
             return
         # Obtain the inference result by specifying streamName and uniqueId.
         key_vec = StringVector()
@@ -218,24 +227,28 @@ def run():
             print("GetProtobuf error. errorCode=%d" %
                   (infer_result[0].errorCode))
             return
-        post_process(args, file_name, infer_result)
+        post_process(args, eval_var, file_name, infer_result)
 
     if args.do_eval:
         print("==============================================================")
         print('Totol ids input is: %d,    NegNum: %d,    PosNum: %d' %
-              (len(file_list), NegNum, PosNum))
-        print('TP=%d,    FP=%d,    FN= %d' % (TP, FP, FN))
-        precision = TP / (TP + FP)
+              (len(file_list), eval_var["NegNum"], eval_var["PosNum"]))
+        print('TP=%d,    FP=%d,    FN= %d' %
+              (eval_var["TP"], eval_var["FP"], eval_var["FN"]))
+        accuracy = 1 - (eval_var["FP"] + eval_var["FN"]) / (
+            eval_var["NegNum"] + eval_var["PosNum"])
+        print("Accuracy:  {:.6f} ".format(accuracy))
+        precision = eval_var["TP"] / (eval_var["TP"] + eval_var["FP"])
         print("Precision:  {:.6f} ".format(precision))
-        recall = TP / (TP + FN)
+        recall = eval_var["TP"] / (eval_var["TP"] + eval_var["FN"])
         print("Recall:  {:.6f} ".format(recall))
-        print("F1:  {:.6f} ".format(
-            2 * precision * recall / (precision + recall)))
+        print("F1:  {:.6f} ".format(2 * precision * recall /
+                                    (precision + recall)))
         print("==============================================================")
     print("Infer images sum: {}, cost total time: {:.6f} sec.".format(
         len(file_list), infer_total_time))
-    print(
-        "The throughput: {:.6f} bin/sec.".format(len(file_list) / infer_total_time))
+    print("The throughput: {:.6f} bin/sec.".format(
+        len(file_list) / infer_total_time))
     # destroy streams
     stream_manager_api.DestroyAllStreams()
 

@@ -1,16 +1,31 @@
+"""
+# Copyright 2021 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+"""
+
 import os
 import math
 import random
 import argparse
 import numpy as np
-from pathlib import Path
 
 
-class MovieReview():
+class MovieReview(object):
     """
     preprocess MovieReview dataset
     """
-
     def __init__(self, root_dir, maxlen, split):
         """
         input:
@@ -21,14 +36,11 @@ class MovieReview():
             size: the worker num 
         """
         self.path = root_dir
-        self.feelMap = {
-            'neg': 0,
-            'pos': 1
-        }
+        self.feelMap = {'neg': 0, 'pos': 1}
         self.files = []
         self.doConvert = False
-        mypath = Path(self.path, 'input')
-        if not mypath.exists() or not mypath.is_dir():
+        mypath = os.path.join(self.path, 'input')
+        if not os.path.exists(mypath) or not os.path.isdir(mypath):
             print("please check the root_dir!")
             raise ValueError
 
@@ -122,8 +134,8 @@ class MovieReview():
         # Vocab = {word : index}
         self.Vocab = dict()
 
-        for SentenceLabel in self.Pos+self.Neg:
-            vector = [0]*maxlen
+        for SentenceLabel in self.Pos + self.Neg:
+            vector = [0] * maxlen
             for index, word in enumerate(SentenceLabel[0]):
                 if index >= maxlen:
                     break
@@ -143,29 +155,35 @@ class MovieReview():
             rank: logic order
             size: device num
         """
-        trunk_pos_size = math.ceil((1-split)*len(self.Pos))
-        trunk_neg_size = math.ceil((1-split)*len(self.Neg))
-        trunk_num = int(1/(1-split))
+        trunk_pos_size = math.ceil((1 - split) * len(self.Pos))
+        trunk_neg_size = math.ceil((1 - split) * len(self.Neg))
+        trunk_num = int(1 / (1 - split))
         pos_temp = list()
         neg_temp = list()
         for index in range(trunk_num):
-            pos_temp.append(
-                self.Pos[index*trunk_pos_size:(index+1)*trunk_pos_size])
-            neg_temp.append(
-                self.Neg[index*trunk_neg_size:(index+1)*trunk_neg_size])
-        self.test = pos_temp.pop(2)+neg_temp.pop(2)
-        self.train = [i for item in pos_temp+neg_temp for i in item]
+            pos_temp.append(self.Pos[index * trunk_pos_size:(index + 1) *
+                                     trunk_pos_size])
+            neg_temp.append(self.Neg[index * trunk_neg_size:(index + 1) *
+                                     trunk_neg_size])
+        self.test = pos_temp.pop(2) + neg_temp.pop(2)
+        self.train = [i for item in pos_temp + neg_temp for i in item]
 
         random.shuffle(self.train)
         random.shuffle(self.test)
 
     def save2file(self):
+        """
+        save the serialized sentences into binary files prepared for  test and train process 
+
+        """
         ids_input = []
         labels_input = []
-        ids_path = Path(self.path, 'ids')
-        ids_path.mkdir(parents=True, exist_ok=True)
-        labels_path = Path(self.path, 'labels')
-        labels_path.mkdir(parents=True, exist_ok=True)
+        ids_path = os.path.join(self.path, 'ids')
+        if not os.path.exists(ids_path):
+            os.makedirs(ids_path)
+        labels_path = os.path.join(self.path, 'labels')
+        if not os.path.exists(labels_path):
+            os.makedirs(labels_path)
         ids_total = len(self.test)
         # mylog saves labels corresponding to ids data, using for debug precision analysis
         # mylog = open('recode.log', mode = 'a',encoding='utf-8')
@@ -176,7 +194,7 @@ class MovieReview():
             # print('%d of %d  feel=%d ids: ' % (i,ids_total,labels_input), ids_input, file=mylog)
 
             file_name = "ids/" + str(i) + ".bin"
-            file_path = Path(self.path, file_name)
+            file_path = os.path.join(self.path, file_name)
             np.array(ids_input, dtype=np.int32).tofile(file_path)
 
             file_name = "labels/" + str(i) + ".bin"
@@ -189,11 +207,16 @@ class MovieReview():
 if __name__ == '__main__':
 
     parser = argparse.ArgumentParser(description='TextCNN Dataset Pre_process')
-    parser.add_argument("--max_seq_len", type=int, default=51,
+    parser.add_argument("--max_seq_len",
+                        type=int,
+                        default=51,
                         help="sentence length, default is 51.")
-    parser.add_argument("--data_path", type=str,
-                        default="../data", help="the path of convert dataset.")
+    parser.add_argument("--data_path",
+                        type=str,
+                        default="../data",
+                        help="the path of convert dataset.")
     args_opt = parser.parse_args()
 
     instance = MovieReview(root_dir=args_opt.data_path,
-                           maxlen=args_opt.max_seq_len, split=0.9)
+                           maxlen=args_opt.max_seq_len,
+                           split=0.9)

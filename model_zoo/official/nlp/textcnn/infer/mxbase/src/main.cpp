@@ -22,12 +22,12 @@
 #include "TextCnnBase.h"
 #include "MxBase/Log/Log.h"
 
-std::vector<double> g_inferCost;
-uint32_t g_TP = 0;
-uint32_t g_FP = 0;
-uint32_t g_FN = 0;
+std::vector<double> g_infer_cost;
+uint32_t g_tp = 0;
+uint32_t g_fp = 0;
+uint32_t g_fn = 0;
 
-void InitTextcnnParam(InitParam *initParam)
+void init_textcnn_param(InitParam *initParam)
 {
     initParam->deviceId = 0;
     initParam->labelPath = "../data/config/infer_label.txt";
@@ -35,7 +35,7 @@ void InitTextcnnParam(InitParam *initParam)
     initParam->classNum = 2;
 }
 
-APP_ERROR ReadFilesFromPath(const std::string &path, std::vector<std::string> *files)
+APP_ERROR read_files_from_path(const std::string &path, std::vector<std::string> *files)
 {
     DIR *dir = NULL;
     struct dirent *ptr = NULL;
@@ -69,9 +69,9 @@ int main(int argc, char *argv[])
     }
 
     InitParam initParam;
-    InitTextcnnParam(&initParam);
+    init_textcnn_param(&initParam);
     auto textcnnBase = std::make_shared<TextCnnBase>();
-    APP_ERROR ret = textcnnBase->Init(initParam);
+    APP_ERROR ret = textcnnBase->init(initParam);
     if (ret != APP_ERR_OK)
     {
         LogError << "textcnnBase init failed, ret=" << ret << ".";
@@ -80,7 +80,7 @@ int main(int argc, char *argv[])
 
     std::string inferPath = argv[1];
     std::vector<std::string> files;
-    ret = ReadFilesFromPath(inferPath + "ids", &files);
+    ret = read_files_from_path(inferPath + "ids", &files);
     if (ret != APP_ERR_OK)
     {
         LogError << "Read files from path failed, ret=" << ret << ".";
@@ -92,7 +92,7 @@ int main(int argc, char *argv[])
     {
         LogInfo << "==============================================================";
         LogInfo << "read file name: " << files[i];
-        ret = textcnnBase->Process(inferPath, files[i], eval);
+        ret = textcnnBase->process(inferPath, files[i], eval);
         if (ret != APP_ERR_OK)
         {
             LogError << "textcnnBase process failed, ret=" << ret << ".";
@@ -104,20 +104,22 @@ int main(int argc, char *argv[])
     if (eval)
     {
         LogInfo << "==============================================================";
-        float precision = g_TP * 1.0 / (g_TP + g_FP);
+        float accuracy = 1 - (g_fp + g_fn) * 1.0 / g_infer_cost.size();
+        LogInfo << "Accuracy: " << accuracy;
+        float precision = g_tp * 1.0 / (g_tp + g_fp);
         LogInfo << "Precision: " << precision;
-        float recall = g_TP * 1.0 / (g_TP + g_FN);
-        LogInfo << "recall: " << recall;
+        float recall = g_tp * 1.0 / (g_tp + g_fn);
+        LogInfo << "Recall: " << recall;
         LogInfo << "F1 Score: " << 2 * precision * recall / (precision + recall);
         LogInfo << "==============================================================";
     }
     textcnnBase->DeInit();
     double costSum = 0;
-    for (uint32_t i = 0; i < g_inferCost.size(); i++)
+    for (uint32_t i = 0; i < g_infer_cost.size(); i++)
     {
-        costSum += g_inferCost[i];
+        costSum += g_infer_cost[i];
     }
-    LogInfo << "Infer images sum " << g_inferCost.size() << ", cost total time: " << costSum << " ms.";
-    LogInfo << "The throughput: " << g_inferCost.size() * 1000 / costSum << " bin/sec.";
+    LogInfo << "Infer images sum " << g_infer_cost.size() << ", cost total time: " << costSum << " ms.";
+    LogInfo << "The throughput: " << g_infer_cost.size() * 1000 / costSum << " bin/sec.";
     return APP_ERR_OK;
 }
