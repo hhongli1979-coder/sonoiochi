@@ -14,9 +14,16 @@
 # limitations under the License.
 # ============================================================================
 """
+from model_utils.moxing_adapter import moxing_wrapper
+from model_utils.device_adapter import get_device_id, get_rank_id
+from model_utils.config import config
+from src.textcnn import TextCNN
+from src.textcnn import SoftmaxCrossEntropyExpand
+from src.dataset import MovieReview, SST2, Subjectivity
 
 import os
 import math
+import sys
 
 import mindspore.nn as nn
 from mindspore.nn.metrics import Accuracy
@@ -25,17 +32,8 @@ from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, LossMoni
 from mindspore.train.model import Model
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 
-import sys
-
 sys.path.append(os.path.join(os.path.abspath(os.path.dirname(__file__)),
                              '../'))
-
-from model_utils.moxing_adapter import moxing_wrapper
-from model_utils.device_adapter import get_device_id, get_rank_id
-from model_utils.config import config
-from src.textcnn import TextCNN
-from src.textcnn import SoftmaxCrossEntropyExpand
-from src.dataset import MovieReview, SST2, Subjectivity
 
 
 def modelarts_pre_process():
@@ -47,7 +45,7 @@ def modelarts_pre_process():
 @moxing_wrapper(pre_process=modelarts_pre_process)
 def train_net():
     """
-    train model 
+    train model
     the function is adopted for Huawei Clouds Modelarts platform
     """
     # set context
@@ -73,22 +71,24 @@ def train_net():
 
     base_lr = float(config.base_lr)
     learning_rate = []
-    
+
     warm_up = []
     for _ in range(batch_num):
         for i in range(math.floor(config.epoch_size / 5)):
-            warm_up.append(base_lr / math.floor(config.epoch_size / 5) * (i + 1))
-    
+            warm_up.append(base_lr / math.floor(config.epoch_size / 5) *
+                           (i + 1))
+
     shrink = []
     for _ in range(batch_num):
         for i in range(math.floor(config.epoch_size * 3 / 5)):
             shrink.append(base_lr / (16 * (i + 1)))
-    
+
     normal_run = []
     for _ in range(batch_num):
-        for i in range(config.epoch_size - math.floor(config.epoch_size / 5) - math.floor(config.epoch_size * 2 / 5)):
+        for i in range(config.epoch_size - math.floor(config.epoch_size / 5) -
+                       math.floor(config.epoch_size * 2 / 5)):
             normal_run.append(base_lr)
-    
+
     learning_rate = learning_rate + warm_up + normal_run + shrink
 
     net = TextCNN(vocab_len=instance.get_dict_len(),

@@ -22,7 +22,7 @@ import argparse
 import numpy as np
 
 
-class MovieReview(object):
+class MovieReview():
     """
     preprocess MovieReview dataset
     """
@@ -33,7 +33,7 @@ class MovieReview(object):
             maxlen: set the max length of the sentence
             split: set the ratio of training set to testing set
             rank: the logic order of the worker
-            size: the worker num 
+            size: the worker num
         """
         self.path = root_dir
         self.feelMap = {'neg': 0, 'pos': 1}
@@ -167,8 +167,8 @@ class MovieReview(object):
                                      trunk_neg_size])
         self.test = pos_temp.pop(2) + neg_temp.pop(2)
         # self.train = [i for item in pos_temp + neg_temp for i in item]
-        self.train=[]
-        for item in pos_temp+neg_temp:
+        self.train = []
+        for item in pos_temp + neg_temp:
             for i in item:
                 self.train.append(i)
 
@@ -177,8 +177,7 @@ class MovieReview(object):
 
     def save2file(self):
         """
-        save the serialized sentences into binary files prepared for  test and train process 
-
+        save the serialized sentences into binary files prepared for  test and train process
         """
         ids_input = []
         labels_input = []

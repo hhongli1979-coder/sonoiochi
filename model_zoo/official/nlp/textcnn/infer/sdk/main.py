@@ -125,7 +125,7 @@ def read_label_file(label_file):
     return label_list
 
 
-def count_pred_result(args, eval_var, file_name, logit_id):
+def count_pred_result(args, eval_var_param, file_name, logit_id):
     """
     Args:
         args: param of config.
@@ -142,18 +142,18 @@ def count_pred_result(args, eval_var, file_name, logit_id):
     label_ids = np.fromfile(label_file, np.int32)
     pos_eva = np.isin(logit_id, [1])
     pos_label = np.isin(label_ids, [1])
-    eval_var["TP"] += np.sum(pos_eva & pos_label)
-    eval_var["FP"] += np.sum(pos_eva & (~pos_label))
-    eval_var["FN"] += np.sum((~pos_eva) & pos_label)
-    eval_var["NegNum"] += np.sum(~pos_label)
-    eval_var["PosNum"] += np.sum(pos_label)
+    eval_var_param["TP"] += np.sum(pos_eva & pos_label)
+    eval_var_param["FP"] += np.sum(pos_eva & (~pos_label))
+    eval_var_param["FN"] += np.sum((~pos_eva) & pos_label)
+    eval_var_param["NegNum"] += np.sum(~pos_label)
+    eval_var_param["PosNum"] += np.sum(pos_label)
     if (~pos_eva) & pos_label:
         print('*******************ids: %s is FN error' % (file_name))
     if pos_eva & (~pos_label):
         print('*******************ids: %s is FP error' % (file_name))
 
 
-def post_process(args, eval_var, file_name, infer_result):
+def post_process(args, eval_var_post, file_name, infer_result):
     """
     process the result of infer tensor to Visualization results.
     Args:
@@ -178,7 +178,7 @@ def post_process(args, eval_var, file_name, infer_result):
         result_file.write("{}\n".format(str(infer_result)))
 
     if args.do_eval:
-        count_pred_result(args, eval_var, file_name, logit_id)
+        count_pred_result(args, eval_var_post, file_name, logit_id)
 
 
 def run():

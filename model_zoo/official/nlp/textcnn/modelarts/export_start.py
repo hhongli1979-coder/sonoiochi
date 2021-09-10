@@ -14,19 +14,17 @@
 # limitations under the License.
 # ============================================================================
 """
-import os
-import numpy as np
-from mindspore import Tensor, load_checkpoint, load_param_into_net, export, context
-
-import sys
-
-sys.path.append(os.path.join(os.path.abspath(os.path.dirname(__file__)),
-                             '../'))
-
 from model_utils.config import config
 from model_utils.moxing_adapter import moxing_wrapper
 from src.textcnn import TextCNN
 from src.dataset import MovieReview, SST2, Subjectivity
+import os
+import sys
+import numpy as np
+from mindspore import Tensor, load_checkpoint, load_param_into_net, export, context
+
+sys.path.append(os.path.join(os.path.abspath(os.path.dirname(__file__)),
+                             '../'))
 
 context.set_context(mode=context.GRAPH_MODE,
                     device_target=config.device_target)
@@ -42,7 +40,7 @@ def modelarts_pre_process():
 @moxing_wrapper(pre_process=modelarts_pre_process)
 def run_export():
     """
-    transform the checkpoint prarameters model achieved by train model， to MindIR or AIR 
+    transform the checkpoint prarameters model achieved by train model， to MindIR or AIR
     the function is adopted for Huawei Clouds Modelarts platform
     """
 

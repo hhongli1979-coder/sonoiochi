@@ -14,29 +14,27 @@
 # limitations under the License.
 """
 
+from model_utils.moxing_adapter import moxing_wrapper
+from model_utils.device_adapter import get_device_id
+from model_utils.config import config
+from src.textcnn import TextCNN
+from src.dataset import MovieReview, SST2, Subjectivity
+import os
+import sys
 import mindspore.nn as nn
 from mindspore.nn.metrics import Accuracy
 from mindspore import context
 from mindspore.train.model import Model
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 
-import os
-import sys
-
 sys.path.append(os.path.join(os.path.abspath(os.path.dirname(__file__)),
                              '../'))
-
-from model_utils.moxing_adapter import moxing_wrapper
-from model_utils.device_adapter import get_device_id
-from model_utils.config import config
-from src.textcnn import TextCNN
-from src.dataset import MovieReview, SST2, Subjectivity
 
 
 @moxing_wrapper()
 def eval_net():
     """
-    evaluating the accuracy of checkpoint prarameters achieved by train model. 
+    evaluating the accuracy of checkpoint prarameters achieved by train model.
     the function is adopted for Huawei Clouds Modelarts platform
     """
 
