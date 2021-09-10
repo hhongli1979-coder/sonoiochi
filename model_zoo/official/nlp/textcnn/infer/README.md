@@ -6,36 +6,36 @@
 
 源码目录结构如下图所示：
 
-```
+```bash
 .
-|-- READMD.md					# 代码说明
-|-- convert						# AIR to OM 转换脚本目录
+|-- READMD.md        # 代码说明
+|-- convert          # AIR to OM 转换脚本目录
 |   |-- convert.sh
 |   `-- textcnn.air
-|-- data						# 数据/参数管理目录
-|   |-- config						# 配置文件目录
+|-- data             # 数据/参数管理目录
+|   |-- config           # 配置文件目录
 |   |   |-- infer_label.txt
 |   |   `-- textcnn.pipeline
-|   |-- ids							# 预处理操作生成的ids数据目录
-|   |-- input						# MR原始数据，作为推理数据预处理的输入
+|   |-- ids              # 预处理操作生成的ids数据目录
+|   |-- input            # MR原始数据，作为推理数据预处理的输入
 |   |   |-- rt-polarity.neg
 |   |   `-- rt-polarity.pos
-|   |-- labels						# 预处理操作生成的lables目标数据
-|   `-- model						# OM模型文件
+|   |-- labels           # 预处理操作生成的lables目标数据
+|   `-- model            # OM模型文件
 |       `-- textcnn_batch1.om
-|-- mxbase						# mxbase推理目录
+|-- mxbase           # mxbase推理目录
 |   |-- CMakeLists.txt
 |   |-- build.sh
-|   `-- src							# C++及头文件源码目录
+|   `-- src              # C++及头文件源码目录
 |       |-- TextcnnBase.cpp
 |       |-- TextcnnBase.h
 |       `-- main.cpp
 |-- output
-|   |-- mxbase_result.txt			# mxbase推理结果
-|   `-- sdk_result					# sdk推理结果
+|   |-- mxbase_result.txt    # mxbase推理结果
+|   `-- sdk_result           # sdk推理结果
 `-- sdk
-    |-- main.py						# sdk推理脚本
-    `-- predata.py					# 语料预处理脚本
+    |-- main.py              # sdk推理脚本
+    `-- predata.py           # 语料预处理脚本
 ```
 
 2、下载SDK安装包，将其上传至infer文件夹内（如/home/data/vgg16_mindspore_1.3.0_code/infer/）
@@ -46,7 +46,7 @@
 
   Dockerfile文件内容：
 
-  ~~~ dockerfile
+  ```dockerfile
   ARG FROM_IMAGE_NAME
   #基础镜像
   FROM $FROM_IMAGE_NAME
@@ -57,13 +57,11 @@
   RUN ./$SDK_PKG --install
   #使环境变量生效
   RUN /bin/bash -c "source ~/.bashrc"
-  ~~~
-
-
+  ```
 
 3、编译推理镜像
 
-```
+```bash
 #非root权限，需在指令前面加"sudo"
 docker build -t infer_image --build-arg FROM_IMAGE_NAME=base_image:tag --build-arg SDK_PKG=sdk_pkg .
 ```
@@ -81,7 +79,7 @@ docker build -t infer_image --build-arg FROM_IMAGE_NAME=base_image:tag --build-a
 
 执行以下命令，启动容器实例。
 
-```
+```bash
 bash docker_start_infer.sh docker_image:tag model_dir
 ```
 
@@ -123,14 +121,14 @@ docker run -it \
            /bin/bash
 ```
 
-
 ## 预处理操作
 
 1、模型转换
 将air模型放入 ./infer/convert目录下，执行转换脚本 bash convert.sh。将转换生成的OM模型文件放入 ./infer/data/model目录下。
 
 convert.sh文件内容
-```
+
+```bash
 #!/bin/bash
 air_name=$1
 om_name=$2
@@ -157,17 +155,21 @@ atc --model=${air_name} \
 执行推理之前，需进行数据集语料预处理。数据集使用[Movie Review Data](http://www.cs.cornell.edu/people/pabo/movie-review-data/)，可以从链接网站下载MR数据压缩包，解压后将rt-polarity.neg 和 rt-polarity.pos文件保存在 ./infer/data/input目录下。
 
 在shell中执行：
+
+```bash
+cd sdk
+python3 predata.py
 ```
-	cd sdk
-	python3 predata.py
-```
+
 预处理后的数据保存于 ./infer/data/ids 和 ./infer/data/labels 目录下。
 
 此处语料预处理脚本及生成数据适用于 SDK 和 mxbase 两种推理方式。
- 
+
 ## MindX SDK推理
+
 预先准备MindX SDK编排文件存放于 ./infer/data/config 目录，内容如下：
-```
+
+```json
 {
     "im_bertbase": {
         "stream_config": {
@@ -205,12 +207,15 @@ atc --model=${air_name} \
 进入 ./infer/sdk 子目录，运行SDK推理脚本开启推理过程。
 
 SDK推理命令：
+
+```bash
+cd sdk
+python3 main.py
 ```
-	cd sdk
-	python3 main.py
-```
+
 SDK推理结果保存于 ./infer/output/sdk_result 目录下。 推理过程中,推理精度及性能统计结果在屏幕打印输出,如下示例：
-```
+
+```bash
 ==============================================================
 Total ids input is: 1068,    NegNum: 534,    PosNum: 534
 TP=414,    FP=121,    FN= 120
@@ -222,6 +227,7 @@ F1:  0.774556
 Infer images sum: 1068, cost total time: 1.325859 sec.
 The throughput: 805.515766 bin/sec.
 ```
+
 ## mxBase推理
 
 1、添加环境变量。
@@ -235,11 +241,12 @@ export ARCH_PATTERN="."
 export LD_LIBRARY_PATH="${MX_SDK_HOME}/lib/modelpostprocessors:${LD_LIBRARY_PATH}"
 export MXSDK_OPENSOURCE_DIR="${MX_SDK_HOME}/opensource"
 ```
+
 2、进入 ./infer/mxbase 目录，执行指令**bash build.sh**
 
 shell脚本build.sh内容如下：
 
-```
+```bash
 path_cur=$(dirname $0)
 echo "current dir is: ${path_cur}"
 ASCEND_HOME=$LOCAL_ASCEND
@@ -290,7 +297,8 @@ build_textcnn
 ```
 
 3、在 mxbase目录下执行 **./textcnn ../data/ 1**，推理结果保存在 ./infer/output/目录下的mxbase_result.txt文件。同时，推理精度及性能统计结果在屏幕打印输出,如下示例：
-```
+
+```bash
 I0909 08:38:57.929585 81602 main.cpp:106] ==============================================================
 I0909 08:38:57.929594 81602 main.cpp:108] Accuracy: 0.774345
 I0909 08:38:57.929630 81602 main.cpp:110] Precision: 0.773832
@@ -305,10 +313,8 @@ I0909 08:38:59.007552 81602 main.cpp:122] Infer images sum 1068, cost total time
 I0909 08:38:59.007570 81602 main.cpp:123] The throughput: 1485.76 bin/sec.
 ```
 
-
 *精度说明：*
 
 为更准确反映推理精度，本项目使用gitee网站mindspore r1.3 版本[modelzoo](https://gitee.com/mindspore/mindspore/tree/r1.3/model_zoo/official/nlp/textcnn/)提供的训练代码 ，在910服务器上训练 BatchSize=1 的模型，用于本推理过程。
 
 由于训练过程在 epoch=4 结束时 loss 值存在一定抖动，生成模型的 eval.py 输出精度也略微变化。本人操作时冻结的checkpoint文件对应的eval输出精度为77.4%. 使用本代码进行SDK推理及mxbase推理时统计精度也为77.4%，与训练模型保持了一致。
-

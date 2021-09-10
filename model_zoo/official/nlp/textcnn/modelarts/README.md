@@ -1,6 +1,8 @@
 # ModelArts脚本
+
 modelarts脚本运行于华为云modelarts一站式开发平台，提供TextCnn模型训练、模型评估和模型冻结等功能，代码目录结构如下：
-```
+
+```bash
 modelarts
 |-- eval_start.py               # 模型精度评估脚本
 |-- export_start.py             # 模型冻结脚本
@@ -10,7 +12,8 @@ modelarts
 借鉴gitee网站mindspore r1.3 版本modelzoo目录[textcnn](https://gitee.com/mindspore/mindspore/tree/r1.3/model_zoo/official/nlp/textcnn/)脚本参数引入方式，本项目脚本参数从根目录下 mr_config.yaml 文件读取。如需设定或更改脚本参数，请在脚本运行前修订mr_config.yaml相关字段。
 
 mr_config.yaml 文件内容如下：
-```
+
+```yaml
 # Builtin Configurations(DO NOT CHANGE THESE CONFIGURATIONS unless you know exactly what you are doing)
 enable_modelarts: False
 # Url for modelarts
@@ -82,10 +85,11 @@ checkpoint_file_path: "The location of the checkpoint file."
 
 结合推理服务场景需求，在modelarts平台训练 batchsize=1 的checkpoint模型训练。修订mr_config.yaml文件的如下字段：
 
-```
+```yaml
 enable_modelarts: True
 batch_size: 1
 ```
+
 执行模型训练之前，需下载数据集。数据集使用[Movie Review Data](http://www.cs.cornell.edu/people/pabo/movie-review-data/)，可以从链接网站下载MR数据压缩包，解压后将rt-polarity.neg 和 rt-polarity.pos文件保存在obs桶的 /data 目录下。
 
 华为云modelarts WEB UI完成算法管理、训练管理的相关配置，内容如下：
@@ -99,7 +103,8 @@ batch_size: 1
 | *训练输出*      | train_url， 指向 obs 桶内 /output/                         |
 
 启动训练，成功后出现logs输出内容：
-```
+
+```bash
 epoch: 1 step: 9594, loss is 0.016411183
 epoch time: 70598.192 ms, per step time: 7.359 ms
 epoch: 2 step: 9594, loss is 0.025501017
@@ -111,14 +116,13 @@ epoch time: 10992.999 ms, per step time: 1.146 ms
 train success
 ```
 
-输出checkpoint模型参数保存为 obs://textcnn4modelarts/output/0/checkpoint/train_textcnn-4_9594.ckpt 
-
+输出checkpoint模型参数保存为 obs://textcnn4modelarts/output/0/checkpoint/train_textcnn-4_9594.ckpt
 
 ## 执行精度评估脚本
 
 完成上述模型训练后，可以执行精度评估脚本对得出的模型参数实施精度评估。修订mr_config.yaml文件的如下字段：
 
-```
+```yaml
 enable_modelarts: True
 batch_size: 1
 load_path: "/cache/checkpoint_path/"
@@ -137,7 +141,8 @@ checkpoint_file_path: "train_textcnn-4_9594.ckpt"
 | *训练输出*      | train_url， 指向 obs 桶内 /output/           |
 
 启动评估，成功后出现logs输出内容：
-```
+
+```bash
 accuracy:  {'acc': 0.7743445692883895}
 ```
 
@@ -145,7 +150,7 @@ accuracy:  {'acc': 0.7743445692883895}
 
 完成上述模型训练、评估模型精度满足要求的基础上，可以执行模型冻结操作，生成推理服务所需模型文件。修订mr_config.yaml文件的如下字段：
 
-```
+```bash
 enable_modelarts: True
 batch_size: 1
 load_path: "/cache/checkpoint_path/"
@@ -163,5 +168,4 @@ checkpoint_file_path: "train_textcnn-4_9594.ckpt"
 | *训练输入*      | checkpoint_url， 指向 obs 桶内 /output/0/checkpoint |
 | *训练输出*      | train_url， 指向 obs 桶内 /output/           |
 
-启动冻结模型脚本，执行结束后冻结模型保存为obs://textcnn4modelarts/output/textcnn.air，将该模型下载并执行 /infer/convert 目录下的 convert.sh 脚本，可得出适用于推理服务的OM模型。 
-
+启动冻结模型脚本，执行结束后冻结模型保存为obs://textcnn4modelarts/output/textcnn.air，将该模型下载并执行 /infer/convert 目录下的 convert.sh 脚本，可得出适用于推理服务的OM模型。
