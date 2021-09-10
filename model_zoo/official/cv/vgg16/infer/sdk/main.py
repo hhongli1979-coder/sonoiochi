@@ -21,7 +21,8 @@ import json
 import os
 from contextlib import ExitStack
 
-import StreamManagerApi
+from StreamManagerApi import StreamManagerApi, InitManager, CreateMultipleStreams, \
+                        DestroyAllStreams, SendProtobuf, SendData, GetResult
 import MxpiDataType_pb2 as MxpiDataType
 
 
