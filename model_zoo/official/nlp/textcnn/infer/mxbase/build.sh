@@ -16,7 +16,6 @@
 
 path_cur=$(dirname $0)
 echo "current dir is: ${path_cur}"
-ASCEND_HOME=$LOCAL_ASCEND
 
 function check_env()
 {
@@ -45,7 +44,6 @@ function build_textcnn()
         rm -rf $old_mxbaseResult
         echo "delete $old_mxbaseResult success! "
     fi
-    rm -rf /tmp/*
     rm -rf build
     mkdir -p build
     cd build
