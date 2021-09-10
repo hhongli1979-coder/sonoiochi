@@ -17,8 +17,10 @@
 #ifndef MXBASE_RESNEXT50CLASSIFY_H
 #define MXBASE_RESNEXT50CLASSIFY_H
 
+#include <string> for string
+#include <vector> for vector<>
+#include <memory> for shared_ptr<>
 #include <opencv2/opencv.hpp>
-
 #include "MxBase/DvppWrapper/DvppWrapper.h"
 #include "MxBase/ModelInfer/ModelInferenceProcessor.h"
 #include "Resnet50PostProcess.h"
@@ -37,7 +39,7 @@ struct InitParam {
 };
 
 class resnext50Classify {
-public:
+ public:
     APP_ERROR Init(const InitParam &initParam);
     APP_ERROR DeInit();
     APP_ERROR ReadImage(const std::string &imgPath, cv::Mat &imageMat);
@@ -49,7 +51,7 @@ public:
         std::vector<std::vector<MxBase::ClassInfo>> &clsInfos);
     APP_ERROR Process(const std::string &imgPath);
     APP_ERROR Export(const std::string &imgPath, std::vector<std::vector<MxBase::ClassInfo>> &BatchClsInfos);
-private:
+ private:
     std::shared_ptr<MxBase::DvppWrapper> dvppWrapper_;
     std::shared_ptr<MxBase::ModelInferenceProcessor> model_;
     std::shared_ptr<MxBase::Resnet50PostProcess> post_;
