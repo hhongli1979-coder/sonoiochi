@@ -17,7 +17,7 @@ This README file is to show how to inference SEnet by mxBase and mindX-SDK
     export LD_LIBRARY_PATH="${MX_SDK_HOME}/lib/plugins:${MX_SDK_HOME}/opensource/lib64:${MX_SDK_HOME}/lib:${MX_SDK_HOME}/lib/modelpostprocessors:${MX_SDK_HOME}/opensource/lib:/usr/local/Ascend/nnae/latest/fwkacllib/lib64:${LD_LIBRARY_PATH}"
     export ASCEND_OPP_PATH="/usr/local/Ascend/nnae/latest/opp"
     export ASCEND_AICPU_PATH="/usr/local/Ascend/nnae/latest"
-    ``` 
+    ```
 
 
 
@@ -111,7 +111,7 @@ you will acquire the inference result in folder `result`.
 We offer a python file to calculate the precision.
 
 ```bash
-python postprocess.py --result_path=./XXX/result --data_path=./data/val
+python calPrecision.py --result_path=./XXX/result --data_path=./data/val
 ```
 
 **note:** 
