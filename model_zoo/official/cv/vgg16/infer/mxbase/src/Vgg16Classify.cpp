@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 #include <unistd.h>
 #include <sys/stat.h>
 #include <map> for map<>
@@ -23,7 +24,6 @@
 #include "MxBase/DeviceManager/DeviceManager.h"
 #include "MxBase/Log/Log.h"
 
-using namespace MxBase;
 namespace {
     const uint32_t YUV_BYTE_NU = 3;
     const uint32_t YUV_BYTE_DE = 2;
@@ -74,10 +74,10 @@ APP_ERROR Vgg16Classify::Init(const InitParam &initParam)
         LogError << "Resnet50PostProcess init failed, ret=" << ret << ".";
         return ret;
     }
-    tfile.open("mx_pred_result.txt");
-    if (!tfile) {
-        LogError << "Open result file failed.";
-        return APP_ERR_COMM_OPEN_FAIL;
+    tfile_.open("mx_pred_result.txt");
+    if (!tfile_) {
+       LogError << "Open result file failed.";
+       return APP_ERR_COMM_OPEN_FAIL;
     }
     return APP_ERR_OK;
 }
@@ -87,7 +87,7 @@ APP_ERROR Vgg16Classify::DeInit()
     model_->DeInit();
     post_->DeInit();
     MxBase::DeviceManager::GetInstance()->DestroyDevices();
-    tfile.close();
+    tfile_.close();
     return APP_ERR_OK;
 }
 
@@ -202,26 +202,26 @@ APP_ERROR Vgg16Classify::Process(const std::string &imgPath)
         LogError << "PostProcess failed, ret=" << ret << ".";
         return ret;
     }
-    ret = Export(imgPath, BatchClsInfos);
+    ret = SaveResult(imgPath, BatchClsInfos);
     if (ret != APP_ERR_OK) {
-        LogError << "Export result to file failed, ret=" << ret << ".";
+        LogError << "Save result to file failed, ret=" << ret << ".";
         return ret;
     }
     return APP_ERR_OK;
 }
 
-APP_ERROR Vgg16Classify::Export(const std::string &imgPath,
-                                       std::vector<std::vector<MxBase::ClassInfo>> &BatchClsInfos)
+APP_ERROR Vgg16Classify::SaveResult(const std::string &imgPath,
+                                           const std::vector<std::vector<MxBase::ClassInfo>> &BatchClsInfos)
 {   uint32_t batchIndex = 0;
     std::string fileName = imgPath.substr(imgPath.find_last_of("/") + 1);
     size_t dot = fileName.find_last_of(".");
-    for (const auto &clsInfos: BatchClsInfos) {
+    for (const auto &clsInfos : BatchClsInfos) {
         std::string resultStr;
-        for (const auto &clsInfo: clsInfos) {
+        for (const auto &clsInfo : clsInfos) {
             resultStr += std::to_string(clsInfo.classId) + ",";
         }
-        tfile << fileName.substr(0, dot) << " " << resultStr << std::endl;
-        if (tfile.fail()) {
+        tfile_ << fileName.substr(0, dot) << " " << resultStr << std::endl;
+        if (tfile_.fail()) {
             LogError << "Failed to write the result to file.";
             return APP_ERR_COMM_WRITE_FAIL;
         }
