@@ -22,7 +22,7 @@ import os
 from contextlib import ExitStack
 
 from StreamManagerApi import StreamManagerApi, MxDataInput, InProtobufVector, \
-        MxProtobufIn, StringVector
+        MxProtobufIn
 import MxpiDataType_pb2 as MxpiDataType
 
 
@@ -82,6 +82,7 @@ class Predictor():
         for name, label, data in dataset:
             self.data_input.data = data
             yield self._predict(name, self.data_input)
+            label0 = label
         print("predict end.")
         print('<' * 30)
 
@@ -108,7 +109,7 @@ class Predictor():
         protobuf_vec = InProtobufVector()
         protobuf_vec.push_back(protobuf)
         return protobuf_vec
-    
+
     def _predict_send_protobuf(self, stream_name, in_plugin_id, data):
         self.stream_manager_api.SendProtobuf(stream_name, in_plugin_id, data)
 
