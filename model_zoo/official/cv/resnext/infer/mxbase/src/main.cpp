@@ -25,7 +25,7 @@ const uint32_t CLASS_NUM = 1000;
 std::vector<double> g_inferCost;
 
 int main(int argc, char* argv[])
-{    if (argc <= 1) {
+{   if (argc <= 1) {
         LogWarn << "Please input image path, such as './main ../data/input 10'.";
         return APP_ERR_OK;
     }
@@ -44,8 +44,8 @@ int main(int argc, char* argv[])
         return ret;
     }
     std::string imgDir = argv[1];
-    int64 limit = std::strtol(argv[2], nullptr, 0);
-    int64 index = 0;
+    int limit = std::strtol(argv[2], nullptr, 0);
+    int index = 0;
     for (auto & entry : fs::directory_iterator(imgDir)) {
         if (limit > 0 && index == limit) {
             break;
@@ -55,7 +55,7 @@ int main(int argc, char* argv[])
         ret = resnext50->Process(entry.path());
         if (ret != APP_ERR_OK) {
             LogError << "resnext50Classify process failed, ret=" << ret << ".";
-           resnext50->DeInit();
+            resnext50->DeInit();
             return ret;
         }
     }

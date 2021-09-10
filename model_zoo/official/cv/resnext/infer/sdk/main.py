@@ -20,13 +20,15 @@ import glob
 import json
 import os
 from contextlib import ExitStack
-from StreamManagerApi import StreamManagerApi, MxDataInput, InProtobufVector, MxProtobufIn
+
+from StreamManagerApi import StreamManagerApi, MxDataInput, InProtobufVector, \
+        MxProtobufIn
 import MxpiDataType_pb2 as MxpiDataType
 
 
-class GlobDataLoader:
+class GlobDataLoader():
     def __init__(self, glob_pattern, limit=None):
-        self.glob_pattern = glob_patterns
+        self.glob_pattern = glob_pattern
         self.limit = limit
         self.file_list = self.get_file_list()
         self.cur_index = 0
@@ -49,7 +51,7 @@ class GlobDataLoader:
         return get_file_name(file_path), label, data
 
 
-class Predictor:
+class Predictor():
     def __init__(self, pipeline_conf, stream_name):
         self.pipeline_conf = pipeline_conf
         self.stream_name = stream_name
@@ -77,9 +79,10 @@ class Predictor:
     def predict(self, dataset):
         print("Start predict........")
         print('>' * 30)
-        for name, data in dataset:
+        for name, label, data in dataset:
             self.data_input.data = data
             yield self._predict(name, self.data_input)
+            label0 = label
         print("predict end.")
         print('<' * 30)
 
@@ -165,3 +168,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

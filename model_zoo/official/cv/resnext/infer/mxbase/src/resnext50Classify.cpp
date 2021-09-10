@@ -73,11 +73,11 @@ APP_ERROR resnext50Classify::Init(const InitParam &initParam)
         LogError << "Resnet50PostProcess init failed, ret=" << ret << ".";
         return ret;
     }
-        tfile_.open("mx_pred_result.txt");
-        if (!tfile_) {
-            LogError << "Open result file failed.";
-            return APP_ERR_COMM_OPEN_FAIL;
-        }
+    tfile_.open("mx_pred_result.txt");
+    if (!tfile_) {
+        LogError << "Open result file failed.";
+        return APP_ERR_COMM_OPEN_FAIL;
+    }
     return APP_ERR_OK;
 }
 
@@ -110,16 +110,16 @@ APP_ERROR resnext50Classify::Crop(const cv::Mat &srcMat, cv::Mat &dstMat)
 
 APP_ERROR resnext50Classify::CVMatToTensorBase(const cv::Mat &imageMat, MxBase::TensorBase &tensorBase)
 {   const uint32_t dataSize = imageMat.cols * imageMat.rows * imageMat.channels();
-    MemoryData memoryDataDst(dataSize, MemoryData::MEMORY_DEVICE, deviceId_);
-    MemoryData memoryDataSrc(imageMat.data, dataSize, MemoryData::MEMORY_HOST_MALLOC);
-    APP_ERROR ret = MemoryHelper::MxbsMallocAndCopy(memoryDataDst, memoryDataSrc);
+    MxBase::MemoryData MemoryDataDst(dataSize, MxBase::MemoryData::MEMORY_DEVICE, deviceId_);
+    MxBase::MemoryData MemoryDataSrc(imageMat.data, dataSize, MxBase::MemoryData::MEMORY_HOST_MALLOC);
+    APP_ERROR ret = MxBase::MemoryHelper::MxbsMallocAndCopy(MemoryDataDst, MemoryDataSrc);
     if (ret != APP_ERR_OK) {
         LogError << GetError(ret) << "Memory malloc failed.";
         return ret;
     }
     std::vector<uint32_t> shape = {static_cast<uint32_t>(imageMat.rows),
                                    static_cast<uint32_t>(imageMat.cols), static_cast<uint32_t>(imageMat.channels())};
-    tensorBase = TensorBase(memoryDataDst, false, shape, TENSOR_DTYPE_UINT8);
+    tensorBase = MxBase::TensorBase(MemoryDataDst, false, shape, MxBase::TENSOR_DTYPE_UINT8);
     return APP_ERR_OK;
 }
 
@@ -131,16 +131,16 @@ APP_ERROR resnext50Classify::Inference(const std::vector<MxBase::TensorBase> &in
         for (size_t j = 0; j < modelDesc_.outputTensors[i].tensorDims.size(); ++j) {
             shape.push_back((uint32_t)modelDesc_.outputTensors[i].tensorDims[j]);
         }
-        TensorBase tensor(shape, dtypes[i], MemoryData::MemoryType::MEMORY_DEVICE, deviceId_);
-        APP_ERROR ret = TensorBase::TensorBaseMalloc(tensor);
+        MxBase::TensorBase tensor(shape, dtypes[i], MxBase::MemoryData::MemoryType::MEMORY_DEVICE, deviceId_);
+        APP_ERROR ret = MxBase::TensorBase::TensorBaseMalloc(tensor);
         if (ret != APP_ERR_OK) {
             LogError << "TensorBaseMalloc failed, ret=" << ret << ".";
             return ret;
         }
         outputs.push_back(tensor);
     }
-    DynamicInfo dynamicInfo = {};
-    dynamicInfo.dynamicType = DynamicType::STATIC_BATCH;
+    MxBase::DynamicInfo dynamicInfo = {};
+    dynamicInfo.dynamicType = MxBase::DynamicType::STATIC_BATCH;
     auto startTime = std::chrono::high_resolution_clock::now();
     APP_ERROR ret = model_->ModelInference(inputs, outputs, dynamicInfo);
     auto endTime = std::chrono::high_resolution_clock::now();
@@ -181,7 +181,7 @@ APP_ERROR resnext50Classify::Process(const std::string &imgPath)
         LogError << "Crop failed, ret=" << ret << ".";
         return ret;
     }
-    TensorBase tensorBase;
+    MxBase::TensorBase tensorBase;
     ret = CVMatToTensorBase(cropImage, tensorBase);
     if (ret != APP_ERR_OK) {
         LogError << "CVMatToTensorBase failed, ret=" << ret << ".";
@@ -195,13 +195,13 @@ APP_ERROR resnext50Classify::Process(const std::string &imgPath)
         LogError << "Inference failed, ret=" << ret << ".";
         return ret;
     }
-    std::vector<std::vector<MxBase::ClassInfo>> SaveResult = {};
-    ret = PostProcess(outputs, SaveResult);
+    std::vector<std::vector<MxBase::ClassInfo>> BatchClsInfos = {};
+    ret = PostProcess(outputs, BatchClsInfos);
     if (ret != APP_ERR_OK) {
         LogError << "PostProcess failed, ret=" << ret << ".";
         return ret;
     }
-    ret = Export(imgPath, SaveResult);
+    ret = SaveResult(imgPath, BatchClsInfos);
     if (ret != APP_ERR_OK) {
         LogError << "Export result to file failed, ret=" << ret << ".";
         return ret;
@@ -209,12 +209,12 @@ APP_ERROR resnext50Classify::Process(const std::string &imgPath)
     return APP_ERR_OK;
 }
 
-APP_ERROR resnext50Classify::Export(const std::string &imgPath,
-                                       std::vector<std::vector<MxBase::ClassInfo>> &SaveResult)
+APP_ERROR resnext50Classify::SaveResult(const std::string &imgPath, \
+                                       std::vector<std::vector<MxBase::ClassInfo>> &BatchClsInfos)
 {   uint32_t batchIndex = 0;
     std::string fileName = imgPath.substr(imgPath.find_last_of("/") + 1);
     size_t dot = fileName.find_last_of(".");
-    for (const auto &clsInfos : SaveResult) {
+    for (const auto &clsInfos : BatchClsInfos) {
         std::string resultStr;
         for (const auto &clsInfo : clsInfos) {
             resultStr += std::to_string(clsInfo.classId) + ",";
