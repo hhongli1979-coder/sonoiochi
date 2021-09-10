@@ -22,7 +22,7 @@ import os
 from contextlib import ExitStack
 
 from StreamManagerApi import StreamManagerApi, MxDataInput, InProtobufVector, \
-        MxProtobufIn, StringVector
+        MxProtobufIn
 import MxpiDataType_pb2 as MxpiDataType
 
 
@@ -79,7 +79,7 @@ class Predictor():
     def predict(self, dataset):
         print("Start predict........")
         print('>' * 30)
-        for name, label, data in dataset:
+        for name, data in dataset:
             self.data_input.data = data
             yield self._predict(name, self.data_input)
         print("predict end.")
