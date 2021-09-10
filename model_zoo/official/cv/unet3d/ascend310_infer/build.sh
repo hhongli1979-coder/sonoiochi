@@ -1,4 +1,5 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+#!/bin/bash
+# Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,27 +13,17 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-""" Test Dropout """
-import numpy as np
-import pytest
+if [ -d out ]; then
+    rm -rf out
+fi
 
-import mindspore.nn as nn
-from mindspore import Tensor
-from mindspore import context
+mkdir out
+cd out || exit
 
-context.set_context(device_target="Ascend")
+if [ -f "Makefile" ]; then
+  make clean
+fi
 
-
-def test_check_dropout_3():
-    Tensor(np.ones([20, 16, 50]).astype(np.int32))
-    with pytest.raises(ValueError):
-        nn.Dropout(3)
-
-
-class Net_dropout(nn.Cell):
-    def __init__(self):
-        super(Net_dropout, self).__init__()
-        self.dropout = nn.Dropout(0.5)
-
-    def construct(self, x):
-        return self.dropout(x)
+cmake .. \
+    -DMINDSPORE_PATH="`pip3.7 show mindspore-ascend | grep Location | awk '{print $2"/mindspore"}' | xargs realpath`"
+make

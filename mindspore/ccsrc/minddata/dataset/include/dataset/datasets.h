@@ -2386,6 +2386,56 @@ std::shared_ptr<TFRecordDataset> TFRecord(const std::vector<std::string> &datase
   return ds;
 }
 
+/// \class USPSDataset
+/// \brief A source dataset that reads and parses USPS datasets.
+class USPSDataset : public Dataset {
+ public:
+  /// \brief Constructor of USPSDataset.
+  /// \param[in] dataset_dir Path to the root directory that contains the dataset.
+  /// \param[in] usage Usage of USPS, can be "train", "test" or "all" (Default = "all").
+  /// \param[in] num_samples The number of samples to be included in the dataset
+  ///     (Default = 0 means all samples).
+  /// \param[in] shuffle The mode for shuffling data every epoch (Default=ShuffleMode.kGlobal).
+  ///     Can be any of:
+  ///     ShuffleMode.kFalse - No shuffling is performed.
+  ///     ShuffleMode.kFiles - Shuffle files only.
+  ///     ShuffleMode.kGlobal - Shuffle both the files and samples.
+  /// \param[in] num_shards Number of shards that the dataset should be divided into (Default = 1).
+  /// \param[in] shard_id The shard ID within num_shards. This argument should be
+  ///     specified only when num_shards is also specified (Default = 0).
+  /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
+  explicit USPSDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage, int64_t num_samples,
+                       ShuffleMode shuffle, int32_t num_shards, int32_t shard_id,
+                       const std::shared_ptr<DatasetCache> &cache);
+
+  /// Destructor of USPSDataset.
+  ~USPSDataset() = default;
+};
+
+/// \brief Function to create a USPSDataset.
+/// \notes The generated dataset has two columns ["image", "label"].
+/// \param[in] dataset_dir Path to the root directory that contains the dataset.
+/// \param[in] usage Usage of USPS, can be "train", "test" or "all" (Default = "all").
+/// \param[in] num_samples The number of samples to be included in the dataset
+///     (Default = 0 means all samples).
+/// \param[in] shuffle The mode for shuffling data every epoch (Default=ShuffleMode.kGlobal).
+///     Can be any of:
+///     ShuffleMode.kFalse - No shuffling is performed.
+///     ShuffleMode.kFiles - Shuffle files only.
+///     ShuffleMode.kGlobal - Shuffle both the files and samples.
+/// \param[in] num_shards Number of shards that the dataset should be divided into (Default = 1).
+/// \param[in] shard_id The shard ID within num_shards. This argument should be
+///     specified only when num_shards is also specified (Default = 0).
+/// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
+/// \return Shared pointer to the current USPSDataset.
+inline std::shared_ptr<USPSDataset> USPS(const std::string &dataset_dir, const std::string &usage = "all",
+                                         int64_t num_samples = 0, ShuffleMode shuffle = ShuffleMode::kGlobal,
+                                         int32_t num_shards = 1, int32_t shard_id = 0,
+                                         const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<USPSDataset>(StringToChar(dataset_dir), StringToChar(usage), num_samples, shuffle, num_shards,
+                                       shard_id, cache);
+}
+
 /// \class VOCDataset
 /// \brief A source dataset for reading and parsing VOC dataset.
 class VOCDataset : public Dataset {
@@ -2508,6 +2558,18 @@ inline std::shared_ptr<VOCDataset> VOC(const std::string &dataset_dir, const std
                                       MapStringToChar(class_indexing), decode, sampler, cache, extra_metadata);
 }
 
+/// \brief Function to create a cache to be attached to a dataset.
+/// \note The reason for providing this API is that std::string will be constrained by the
+///    compiler option '_GLIBCXX_USE_CXX11_ABI' while char is free of this restriction.
+/// \param[in] id A user assigned session id for the current pipeline.
+/// \param[in] mem_sz Size of the memory set aside for the row caching (default=0 which means unlimited,
+///     note that it might bring in the risk of running out of memory on the machine).
+/// \param[in] spill Spill to disk if out of memory (default=False).
+/// \param[in] hostname optional host name (default="127.0.0.1").
+/// \param[in] port optional port (default=50052).
+/// \param[in] num_connections optional number of connections (default=12).
+/// \param[in] prefetch_sz optional prefetch size (default=20).
+/// \return Shared pointer to DatasetCache. If error, nullptr is returned.
 std::shared_ptr<DatasetCache> CreateDatasetCacheCharIF(session_id_type id, uint64_t mem_sz, bool spill,
                                                        std::optional<std::vector<char>> hostname = std::nullopt,
                                                        std::optional<int32_t> port = std::nullopt,
@@ -2515,14 +2577,14 @@ std::shared_ptr<DatasetCache> CreateDatasetCacheCharIF(session_id_type id, uint6
                                                        std::optional<int32_t> prefetch_sz = std::nullopt);
 
 /// \brief Function the create a cache to be attached to a dataset.
-/// \param id A user assigned session id for the current pipeline.
-/// \param mem_sz Size of the memory set aside for the row caching (default=0 which means unlimited,
+/// \param[in] id A user assigned session id for the current pipeline.
+/// \param[in] mem_sz Size of the memory set aside for the row caching (default=0 which means unlimited,
 ///     note that it might bring in the risk of running out of memory on the machine).
-/// \param spill Spill to disk if out of memory (default=False).
-/// \param hostname optional host name (default="127.0.0.1").
-/// \param port optional port (default=50052).
-/// \param num_connections optional number of connections (default=12).
-/// \param prefetch_sz optional prefetch size (default=20).
+/// \param[in] spill Spill to disk if out of memory (default=False).
+/// \param[in] hostname optional host name (default="127.0.0.1").
+/// \param[in] port optional port (default=50052).
+/// \param[in] num_connections optional number of connections (default=12).
+/// \param[in] prefetch_sz optional prefetch size (default=20).
 /// \return Shared pointer to DatasetCache. If error, nullptr is returned.
 inline std::shared_ptr<DatasetCache> CreateDatasetCache(session_id_type id, uint64_t mem_sz, bool spill,
                                                         std::optional<std::string> hostname = std::nullopt,

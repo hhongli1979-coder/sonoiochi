@@ -1666,8 +1666,8 @@ class _Pool(PrimitiveWithInfer):
 
         for shape_value in out_shape:
             if shape_value <= 0:
-                raise ValueError(f"For '{self.name}' The kernel size is not valid, "
-                                 f"please check if it is larger than data's shape size.")
+                raise ValueError(f"For '{self.name}', the kernel size is not valid, "
+                                 f"the input shape: {x_shape}, strides shape: {self.strides}.")
         return out_shape
 
     def infer_dtype(self, x_dtype):
@@ -1923,7 +1923,7 @@ class MaxPool3D(PrimitiveWithInfer):
         if isinstance(self.pad_list, int):
             self.pad_list = (self.pad_list,) * 6
         if len(self.pad_list) == 3:
-            self.pad_list = (pad_list[0], pad_list[0], pad_list[1], pad_list[1], pad_list[2], pad_list[3])
+            self.pad_list = (pad_list[0], pad_list[0], pad_list[1], pad_list[1], pad_list[2], pad_list[2])
         if len(self.pad_list) != 3 and len(self.pad_list) != 6:
             raise ValueError(f"For `maxpool3d` attr 'pad_list' should be an positive int number or a tuple of "
                              f"three or six positive int numbers, but got `{len(self.pad_list)}` numbers.")
@@ -1951,11 +1951,11 @@ class MaxPool3D(PrimitiveWithInfer):
             out_w = math.ceil(input_w / stride_w)
         else:
             out_d = ((input_d + self.pad_list[0] + self.pad_list[1] -
-                      (self.kernel_size[0] - 1) - 1) / stride_d) + 1
+                      (kernel_d - 1) - 1) / stride_d) + 1
             out_h = ((input_h + self.pad_list[2] + self.pad_list[3] -
-                      (self.kernel_size[1] - 1) - 1) / stride_h) + 1
+                      (kernel_h - 1) - 1) / stride_h) + 1
             out_w = ((input_w + self.pad_list[4] + self.pad_list[5] -
-                      (self.kernel_size[2] - 1) - 1) / stride_w) + 1
+                      (kernel_w - 1) - 1) / stride_w) + 1
             if self.ceil_mode:
                 out_d = math.ceil(out_d)
                 out_h = math.ceil(out_h)
@@ -4029,13 +4029,12 @@ class BCEWithLogitsLoss(PrimitiveWithInfer):
     Adds sigmoid activation function to input `logits`, and uses the given logits to compute binary cross entropy
     between the logits and the label.
 
-    Sets input logits as :math:`X`, input label as :math:`Y`, output as :math:`L`. Then,
+    Sets input logits as :math:`X`, input label as :math:`Y`, input weight as :math:`W`, output as :math:`L`. Then,
 
     .. math::
 
         \begin{array}{ll} \\
-            p_{ij} = sigmoid(X_{ij}) = \frac{1}{1 + e^{-X_{ij}}} \\
-            L_{ij} = -[Y_{ij} * log(p_{ij}) + (1 - Y_{ij})log(1 - p_{ij})]
+            L_{ij} = -W_{ij}[Y_{ij}log(X_{ij}) + (1 - Y_{ij})log(1 - X_{ij})]
         \end{array}
 
     :math:`i` indicates the :math:`i^{th}` sample, :math:`j` indicates the category. Then,
@@ -4174,19 +4173,19 @@ class Pad(PrimitiveWithInfer):
                 raise ValueError('The shape of paddings must be (n, 2).')
         self.paddings = paddings
 
-    def infer_shape(self, x):
+    def infer_shape(self, x_shape):
+        validator.check_int(len(self.paddings), len(x_shape), Rel.EQ, 'paddings.shape', self.name)
         paddings = np.array(self.paddings)
-        validator.check_int(paddings.size, len(x) * 2, Rel.EQ, 'paddings.shape', self.name)
         if not np.all(paddings >= 0):
             raise ValueError('All elements of paddings must be >= 0.')
         y_shape = ()
         for i in range(int(paddings.size / 2)):
-            y_shape += ((x[i] + paddings[i, 0] + paddings[i, 1]),)
+            y_shape += ((x_shape[i] + paddings[i, 0] + paddings[i, 1]),)
         return y_shape
 
-    def infer_dtype(self, x):
-        validator.check_subclass("input_x", x, mstype.tensor, self.name)
-        return x
+    def infer_dtype(self, x_dtype):
+        validator.check_subclass("input_x", x_dtype, mstype.tensor, self.name)
+        return x_dtype
 
 
 class MirrorPad(PrimitiveWithInfer):
