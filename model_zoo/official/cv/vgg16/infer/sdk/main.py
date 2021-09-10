@@ -25,7 +25,7 @@ import StreamManagerApi
 import MxpiDataType_pb2 as MxpiDataType
 
 
-class GlobDataLoader(object):
+class GlobDataLoader():
     def __init__(self, glob_pattern, limit=None):
         self.glob_pattern = glob_pattern
         self.limit = limit
@@ -50,7 +50,7 @@ class GlobDataLoader(object):
         return get_file_name(file_path), label, data
 
 
-class Predictor(object):
+class Predictor():
     def __init__(self, pipeline_conf, stream_name):
         self.pipeline_conf = pipeline_conf
         self.stream_name = stream_name
