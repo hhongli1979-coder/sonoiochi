@@ -76,6 +76,8 @@ parser.add_argument('--pad_mode', type=str, default='CONSTANT', choices=('CONSTA
 # additional parameters
 parser.add_argument('--dataroot', default='./data/horse2zebra/', \
                     help='path of images (should have subfolders trainA, trainB, testA, testB, etc).')
+parser.add_argument('--data_dir', default='testA', choices=('testA', 'testB'), \
+                    help='the translation direction of CycleGAN.')
 parser.add_argument('--outputs_dir', type=str, default='./outputs', \
                     help='models are saved here, default is ./outputs.')
 parser.add_argument('--load_ckpt', type=ast.literal_eval, default=False, \
@@ -103,6 +105,14 @@ parser.add_argument('--need_dropout', type=ast.literal_eval, default=False, \
                     help='whether need dropout, default is True.')
 parser.add_argument('--max_dataset_size', type=int, default=None, \
                     help='max images pre epoch, default is None.')
+
+# export parameters
+parser.add_argument("--export_batch_size", type=int, default=1, \
+                    help="batch size")
+parser.add_argument("--export_file_name", type=str, default="CycleGAN", \
+                    help="output file name.")
+parser.add_argument("--export_file_format", type=str, choices=["AIR", "ONNX", "MINDIR"], \
+                    default="AIR", help="file format")
 args = parser.parse_args()
 
 
