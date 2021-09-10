@@ -18,6 +18,7 @@
 #include <vector>
 #include <string>
 #include <map>
+#include <set>
 #include <memory>
 #include <mutex>
 
@@ -30,37 +31,33 @@ struct KernelLaunchInfo;
 using AddressPtr = std::shared_ptr<Address>;
 }  // namespace kernel
 using AddressPtrList = std::vector<kernel::AddressPtr>;
-struct GPUMemInfo {
+struct MemInfo {
   AddressPtrList *inputs_;
   AddressPtrList *workspaces_;
   AddressPtrList *outputs_;
 };
-class GPUMemAddressRecorder : public BaseRecorder {
+class MemAddressRecorder : public BaseRecorder {
  public:
-  GPUMemAddressRecorder() {}
-  GPUMemAddressRecorder(const std::string &module, const std::string &name) : BaseRecorder(module, name) {}
-  ~GPUMemAddressRecorder() {}
+  MemAddressRecorder() {}
+  MemAddressRecorder(const std::string &module, const std::string &name) : BaseRecorder(module, name) {}
+  ~MemAddressRecorder() {}
 
   virtual void Export();
-  void SaveMemInfo(const std::string &op_name, const GPUMemInfo &mem_info, size_t id);
-  void SaveMemInfo(const std::string &op_name, const kernel::KernelLaunchInfo *mem_info);
+  void SaveMemInfo(const std::string &op_name, const kernel::KernelLaunchInfo &mem_info);
 
-  void Reset(size_t nsize) {
-    op_names_.resize(nsize);
-    mem_info_inputs_.resize(nsize);
-    mem_info_workspaces_.resize(nsize);
-    mem_info_outputs_.resize(nsize);
+  void Reset() {
+    op_names_.clear();
+    mem_info_stream_.str("");
   }
   void CleanUp();
 
  private:
   mutable std::mutex mtx_;
-  bool printed{false};
-  std::vector<std::string> op_names_;
-  std::vector<AddressPtrList> mem_info_inputs_;
-  std::vector<AddressPtrList> mem_info_workspaces_;
-  std::vector<AddressPtrList> mem_info_outputs_;
+  bool printed_{false};
+
+  std::set<std::string> op_names_;
+  std::ostringstream mem_info_stream_;
 };
-using GPUMemAddressRecorderPtr = std::shared_ptr<GPUMemAddressRecorder>;
+using MemAddressRecorderPtr = std::shared_ptr<MemAddressRecorder>;
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_DEBUG_RDR_MEM_ADDRESS_RECORDER_H_

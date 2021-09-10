@@ -31,8 +31,6 @@ from mindspore import Tensor
 from mindspore.nn import TrainOneStepCell, WithLossCell
 from mindspore.nn.optim import Momentum
 
-context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
-
 
 def train(net, data, label):
     learning_rate = 0.01
@@ -56,9 +54,10 @@ def test_resnet50():
 
 
 def test_lenet():
-    data = Tensor(np.ones([32, 1, 32, 32]).astype(np.float32) * 0.01)
-    label = Tensor(np.ones([32]).astype(np.int32))
     net = LeNet()
+    net = LeNet()
+    data = Tensor(np.ones([net.batch_size, 3, 32, 32]).astype(np.float32) * 0.01)
+    label = Tensor(np.ones([net.batch_size]).astype(np.int32))
     train(net, data, label)
 
 
