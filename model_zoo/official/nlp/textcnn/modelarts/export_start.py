@@ -14,12 +14,12 @@
 # limitations under the License.
 # ============================================================================
 """
+import os
+import sys
 from model_utils.config import config
 from model_utils.moxing_adapter import moxing_wrapper
 from src.textcnn import TextCNN
 from src.dataset import MovieReview, SST2, Subjectivity
-import os
-import sys
 import numpy as np
 from mindspore import Tensor, load_checkpoint, load_param_into_net, export, context
 

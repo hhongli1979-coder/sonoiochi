@@ -14,13 +14,13 @@
 # limitations under the License.
 """
 
+import os
+import sys
 from model_utils.moxing_adapter import moxing_wrapper
 from model_utils.device_adapter import get_device_id
 from model_utils.config import config
 from src.textcnn import TextCNN
 from src.dataset import MovieReview, SST2, Subjectivity
-import os
-import sys
 import mindspore.nn as nn
 from mindspore.nn.metrics import Accuracy
 from mindspore import context
