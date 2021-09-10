@@ -44,8 +44,8 @@ int main(int argc, char* argv[])
         return ret;
     }
     std::string imgDir = argv[1];
-    int limit = std::strtol(argv[2], nullptr, 0);
-    int index = 0;
+    long limit = std::strtol(argv[2], nullptr, 0);
+    long index = 0;
     for (auto & entry : fs::directory_iterator(imgDir)) {
         if (limit > 0 && index == limit) {
             break;
