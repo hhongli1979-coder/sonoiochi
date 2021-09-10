@@ -42,15 +42,15 @@ class resnext50Classify {
  public:
     APP_ERROR Init(const InitParam &initParam);
     APP_ERROR DeInit();
-    APP_ERROR ReadImage(const std::string &imgPath,const cv::Mat &imageMat);
-    APP_ERROR Resize(const cv::Mat &srcImageMat,const cv::Mat &dstImageMat);
+    APP_ERROR ReadImage(const std::string &imgPath, const cv::Mat &imageMat);
+    APP_ERROR Resize(const cv::Mat &srcImageMat, const cv::Mat &dstImageMat);
     APP_ERROR Crop(const cv::Mat &srcMat, const cv::Mat &dstMat);
     APP_ERROR CVMatToTensorBase(const cv::Mat &imageMat, const MxBase::TensorBase &tensorBase);
-    APP_ERROR Inference(const std::vector<MxBase::TensorBase> &inputs,const std::vector<MxBase::TensorBase> &outputs);
+    APP_ERROR Inference(const std::vector<MxBase::TensorBase> &inputs, const std::vector<MxBase::TensorBase> &outputs);
     APP_ERROR PostProcess(const std::vector<MxBase::TensorBase> &inputs,
-        std::vector<std::vector<MxBase::ClassInfo>> &clsInfos);
+        std::vector<std::vector<MxBase::ClassInfo>> const &clsInfos);
     APP_ERROR Process(const std::string &imgPath);
-    APP_ERROR Export(const std::string &imgPath,const std::vector<std::vector<MxBase::ClassInfo>> &BatchClsInfos);
+    APP_ERROR Export(const std::string &imgPath, const std::vector<std::vector<MxBase::ClassInfo>> &BatchClsInfos);
  private:
     std::shared_ptr<MxBase::DvppWrapper> dvppWrapper_;
     std::shared_ptr<MxBase::ModelInferenceProcessor> model_;
