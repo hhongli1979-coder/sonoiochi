@@ -1,4 +1,4 @@
-# /usr/bin/env python
+#/usr/bin/env python
 """
 Copyright 2021 Huawei Technologies Co., Ltd
 
@@ -22,7 +22,7 @@ import os
 from contextlib import ExitStack
 
 from StreamManagerApi import StreamManagerApi, MxDataInput, InProtobufVector, \
-        MxProtobufIn
+        MxProtobufIn, StringVector
 import MxpiDataType_pb2 as MxpiDataType
 
 
@@ -79,7 +79,7 @@ class Predictor():
     def predict(self, dataset):
         print("Start predict........")
         print('>' * 30)
-        for name, data in dataset:
+        for name, label, data in dataset:
             self.data_input.data = data
             yield self._predict(name, self.data_input)
         print("predict end.")
@@ -108,7 +108,7 @@ class Predictor():
         protobuf_vec = InProtobufVector()
         protobuf_vec.push_back(protobuf)
         return protobuf_vec
-
+    
     def _predict_send_protobuf(self, stream_name, in_plugin_id, data):
         self.stream_manager_api.SendProtobuf(stream_name, in_plugin_id, data)
 
