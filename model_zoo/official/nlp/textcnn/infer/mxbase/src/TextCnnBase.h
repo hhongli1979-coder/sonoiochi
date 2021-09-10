@@ -17,6 +17,10 @@
 #ifndef MXBASE_TEXTCNNBASE_H
 #define MXBASE_TEXTCNNBASE_H
 
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
 #include <opencv2/opencv.hpp>
 #include "MxBase/DvppWrapper/DvppWrapper.h"
 #include "MxBase/ModelInfer/ModelInferenceProcessor.h"

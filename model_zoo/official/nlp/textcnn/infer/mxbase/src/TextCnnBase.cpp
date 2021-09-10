@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 #include "TextCnnBase.h"
+
+#include <utility>
 #include <sys/stat.h>
 #include <fstream>
 #include "MxBase/DeviceManager/DeviceManager.h"
