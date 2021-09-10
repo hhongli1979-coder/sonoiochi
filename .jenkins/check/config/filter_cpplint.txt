@@ -58,3 +58,4 @@
 "mindspore/mindspore/lite/src/runtime/thread_pool.c"                                               "runtime/arrays"
 "mindspore/mindspore/lite/src/runtime/thread_pool.c"                                               "runtime/int"
 "mindspore/mindspore/lite/src/ops/ops_def.cc"                                                      "runtime/int"
+"mindspore/model_zoo/official/cv/vgg16/infer/mxbase/src/Vgg16Classify.h"                                               "runtime/references"
