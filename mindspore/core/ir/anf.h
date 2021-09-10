@@ -51,6 +51,7 @@ namespace abstract {
 class BaseShape;
 class AbstractBase;
 }  // namespace abstract
+
 using BaseShapePtr = std::shared_ptr<abstract::BaseShape>;
 using AbstractBasePtr = std::shared_ptr<abstract::AbstractBase>;
 using AbstractBasePtrList = std::vector<AbstractBasePtr>;
