@@ -14,10 +14,23 @@
 # limitations under the License.
 # ============================================================================
 
-if [ $# != 2 ]
+if [ $# -le 2 ]
 then 
-    echo "Usage: sh run_eval_gpu.sh [VALIDATION_JSON_FILE] [CHECKPOINT_PATH]"
+    echo "Usage: sh run_eval_gpu.sh [VALIDATION_JSON_FILE] [CHECKPOINT_PATH] [BACKBONE](option)"
 exit 1
+fi
+
+if [ $3 != "inception_resnet_v2" ]
+then 
+  echo "error: the selected backbone must be resnet_v1.5_50(default), inception_resnet_v2"
+exit 1
+fi
+
+if [ $3 == "inception_resnet_v2" ]
+then
+    BACKBONE="inception_resnet_v2"
+else
+    BACKBONE="resnet_v1.5_50"
 fi
 
 get_real_path(){
@@ -60,5 +73,5 @@ cp -r ../src ./eval
 cd ./eval || exit
 env > env.log
 echo "start eval for device $DEVICE_ID"
-python eval.py --device_target="GPU" --device_id=$DEVICE_ID --ann_file=$PATH1 --checkpoint_path=$PATH2 &> log &
+python eval.py --device_target="GPU" --device_id=$DEVICE_ID --ann_file=$PATH1 --checkpoint_path=$PATH2 --backbone=$BACKBONE &> log &
 cd ..

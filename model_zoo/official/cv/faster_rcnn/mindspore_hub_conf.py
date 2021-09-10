@@ -13,10 +13,19 @@
 # limitations under the License.
 # ============================================================================
 """hub config."""
-from src.FasterRcnn.faster_rcnn_r50 import Faster_Rcnn_Resnet50
-from src.config import config
+parser = argparse.ArgumentParser(description="FasterRcnn")
+parser.add_argument("--backbone", type=str, default="resnet_v1.5_50", help="backbone, default is resnet_v1.5_50")
+args_opt = parser.parse_args()
+if args_opt.backbone == "resnet_v1.5_50":
+    from src.config import config
+    from src.FasterRcnn.faster_rcnn_r50 import Faster_Rcnn_Resnet50
+    net = Faster_Rcnn_Resnet50(config)
+elif args_opt.backbone == 'inception_resnet_v2':
+    from src.config_InceptionResnetV2 import config
+    from src.FasterRcnn.faster_rcnn_inceptionresnetv2 import Faster_Rcnn_InceptionResnetV2
+    net = Faster_Rcnn_InceptionResnetV2(config)
 
 def create_network(name, *args, **kwargs):
     if name == "faster_rcnn":
-        return Faster_Rcnn_Resnet50(config=config)
+        return net
     raise NotImplementedError(f"{name} is not implemented in the repo")

@@ -14,10 +14,23 @@
 # limitations under the License.
 # ============================================================================
 
-if [ $# -ne 1 ]
+if [ $# -le 1 ]
 then 
-    echo "Usage: sh run_standalone_train_ascend.sh [PRETRAINED_PATH]"
+    echo "Usage: sh run_standalone_train_ascend.sh [PRETRAINED_PATH] [BACKBONE](option)"
 exit 1
+fi
+
+if [ $3 != "inception_resnet_v2" ]
+then 
+  echo "error: the selected backbone must be resnet_v1.5_50(default), inception_resnet_v2"
+exit 1
+fi
+
+if [ $3 == "inception_resnet_v2" ]
+then
+    BACKBONE="inception_resnet_v2"
+else
+    BACKBONE="resnet_v1.5_50"
 fi
 
 get_real_path(){
@@ -54,5 +67,5 @@ cp -r ../src ./train
 cd ./train || exit
 echo "start training for device $DEVICE_ID"
 env > env.log
-python train.py --device_id=$DEVICE_ID --pre_trained=$PATH1 &> log &
+python train.py --device_id=$DEVICE_ID --pre_trained=$PATH1 --backbone=$BACKBONE &> log &
 cd ..

@@ -21,10 +21,23 @@ echo "for example: sh run_distribute_train_gpu.sh 8 /path/pretrain.ckpt"
 echo "It is better to use absolute path."
 echo "=============================================================================================================="
 
-if [ $# != 2 ]
+if [ $# -le 2 ]
 then
-    echo "Usage: sh run_distribute_train_gpu.sh [DEVICE_NUM] [PRETRAINED_PATH]"
+    echo "Usage: sh run_distribute_train_gpu.sh [DEVICE_NUM] [PRETRAINED_PATH] [BACKBONE](option)"
 exit 1
+fi
+
+if [ $3 != "inception_resnet_v2" ]
+then 
+  echo "error: the selected backbone must be resnet_v1.5_50(default), inception_resnet_v2"
+exit 1
+fi
+
+if [ $3 == "inception_resnet_v2" ]
+then
+    BACKBONE="inception_resnet_v2"
+else
+    BACKBONE="resnet_v1.5_50"
 fi
 
 rm -rf run_distribute_train
@@ -41,4 +54,5 @@ mpirun -n $RANK_SIZE \
     --run_distribute=True \
     --device_target="GPU" \
     --device_num=$RANK_SIZE \
-    --pre_trained=$PRETRAINED_PATH  > log 2>&1 &
+    --pre_trained=$PRETRAINED_PATH \
+    --backbone=$BACKBONE > log 2>&1 &

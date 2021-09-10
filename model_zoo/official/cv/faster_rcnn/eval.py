@@ -24,8 +24,6 @@ from mindspore import context
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore.common import set_seed, Parameter
 
-from src.FasterRcnn.faster_rcnn_r50 import Faster_Rcnn_Resnet50
-from src.config import config
 from src.dataset import data_to_mindrecord_byte_image, create_fasterrcnn_dataset
 from src.util import coco_eval, bbox2result_1image, results2json
 
@@ -38,14 +36,25 @@ parser.add_argument("--checkpoint_path", type=str, required=True, help="Checkpoi
 parser.add_argument("--device_target", type=str, default="Ascend",
                     help="device where the code will be implemented, default is Ascend")
 parser.add_argument("--device_id", type=int, default=0, help="Device id, default is 0.")
+parser.add_argument("--backbone", type=str, default="resnet_v1.5_50", help="backbone, default is resnet_v1.5_50")
 args_opt = parser.parse_args()
+
+if args_opt.backbone == "resnet_v1.5_50":
+    from src.config import config
+    from src.FasterRcnn.faster_rcnn_r50 import Faster_Rcnn_Resnet50
+elif args_opt.backbone == 'inception_resnet_v2':
+    from src.config_InceptionResnetV2 import config
+    from src.FasterRcnn.faster_rcnn_inceptionresnetv2 import Faster_Rcnn_InceptionResnetV2
 
 context.set_context(mode=context.GRAPH_MODE, device_target=args_opt.device_target, device_id=args_opt.device_id)
 
 def fasterrcnn_eval(dataset_path, ckpt_path, ann_file):
     """FasterRcnn evaluation."""
     ds = create_fasterrcnn_dataset(dataset_path, batch_size=config.test_batch_size, is_training=False)
-    net = Faster_Rcnn_Resnet50(config)
+    if args_opt.backbone == "resnet_v1.5_50":
+        net = Faster_Rcnn_Resnet50(config)
+    elif args_opt.backbone == 'inception_resnet_v2':
+        net = Faster_Rcnn_InceptionResnetV2(config)
     param_dict = load_checkpoint(ckpt_path)
     if args_opt.device_target == "GPU":
         for key, value in param_dict.items():

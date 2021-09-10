@@ -14,10 +14,23 @@
 # limitations under the License.
 # ============================================================================
 
-if [ $# -ne 2 ]
+if [ $# -le 2 ]
 then 
-    echo "Usage: sh run_distribute_train_ascend.sh [RANK_TABLE_FILE] [PRETRAINED_PATH]"
+    echo "Usage: sh run_distribute_train_ascend.sh [RANK_TABLE_FILE] [PRETRAINED_PATH] [BACKBONE](option)"
 exit 1
+fi
+
+if [ $3 != "inception_resnet_v2" ]
+then 
+  echo "error: the selected backbone must be resnet_v1.5_50(default), inception_resnet_v2"
+exit 1
+fi
+
+if [ $3 == "inception_resnet_v2" ]
+then
+    BACKBONE="inception_resnet_v2"
+else
+    BACKBONE="resnet_v1.5_50"
 fi
 
 get_real_path(){
@@ -63,6 +76,6 @@ do
     cd ./train_parallel$i || exit
     echo "start training for rank $RANK_ID, device $DEVICE_ID"
     env > env.log
-    python train.py --device_id=$i --rank_id=$i --run_distribute=True --device_num=$DEVICE_NUM --pre_trained=$PATH2 &> log &
+    python train.py --device_id=$i --rank_id=$i --run_distribute=True --device_num=$DEVICE_NUM --pre_trained=$PATH2 --backbone=$BACKBONE &> log &
     cd ..
 done
