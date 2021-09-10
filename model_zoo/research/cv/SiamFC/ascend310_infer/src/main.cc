@@ -120,10 +120,11 @@ std::vector<std::string> all_videos = { "Basketball", "Biker", "Bird1", "BlurBod
     //std::shared_ptr<TensorTransform> decode(new Decode());
     //std::shared_ptr<TensorTransform> hwc2chw(new HWC2CHW());
     //Execute composeDecode({ decode, hwc2chw });
-    std::shared_ptr<TensorTransform>decode(new Decode());
+
+    //std::shared_ptr<TensorTransform>decode(new Decode());
     std::shared_ptr<TensorTransform>hwc2chw(new HWC2CHW());    
     //auto typeCast = TypeCast(DataType::kNumberTypeFloat32);
-    Execute  transformDecode({decode});
+    //Execute  transformDecode({decode});
     Execute  transform({hwc2chw});
     //mindspore::dataset::Execute  transform(typeCast);
 
@@ -170,15 +171,24 @@ std::vector<std::string> all_videos = { "Basketball", "Biker", "Bird1", "BlurBod
         cout<<"read files to MSTensor"<<endl;
         //auto image = MSTensor(); 
         //composeDecode(imageDecode,&image);
+        cout << " Image first dimension: " << image.Shape()[0] << " second dimension: " << image.Shape()[1]
+             << " third dimension: " << image.Shape()[2] << endl;
         Status ret_decode=transformDecode(image,&image);
         if(ret_decode!=kSuccess){
-  	cout<<"ERROR: Decode failed"<<endl;
-	}
-	else{
-	std::cout<<"Success  decode img"<<endl;
-	}
-        transform(image,&image);
-        cout<<"transform success"<<endl;
+    	cout<<"ERROR: Decode failed"<<endl;
+    	}
+	    else{
+	    std::cout<<"Success  decode img"<<endl;
+	    }
+        cout << " Image first dimension: " << image.Shape()[0] << " second dimension: " << image.Shape()[1]
+           << " third dimension: " << image.Shape()[2] << endl;
+        Status ret_transform = transform(image,&image);
+
+         if (ret_transform != kSuccess) {
+         cout << "ERROR: Decode failed" << endl;
+        } else {
+         std::cout << "Success transform img" << endl;
+        }
         //transformCast(image,&image);
         //cout<<"typeCast success"<<endl;
         std::vector<int64_t> shape = image.Shape();
@@ -205,7 +215,7 @@ std::vector<std::string> all_videos = { "Basketball", "Biker", "Bird1", "BlurBod
         float size_x_scales[3];
         for(int k = 0; k < 3; k++) size_x_scales[k] = s_x * scales[k];
         std::vector<MSTensor> model_inputs_instance = model.GetInputs();
-        Status ret_exemplar = model.Build(GraphCell(graph), context);
+        Status ret_exemplar £»
         for (size_t j = 1; j < size_s; ++j) {
             //struct timeval start;
             //struct timeval end;
