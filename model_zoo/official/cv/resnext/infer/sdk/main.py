@@ -20,7 +20,7 @@ import glob
 import json
 import os
 from contextlib import ExitStack
-from StreamManagerApi import StreamManagerApi, MxDataInput, InProtobufVector, MxProtobufIn, StringVector
+from StreamManagerApi import StreamManagerApi, MxDataInput, InProtobufVector, MxProtobufIn
 import MxpiDataType_pb2 as MxpiDataType
 
 
