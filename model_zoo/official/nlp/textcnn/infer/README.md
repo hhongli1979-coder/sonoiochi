@@ -52,7 +52,7 @@
   FROM $FROM_IMAGE_NAME
   ARG SDK_PKG
   #将SDK安装包拷贝到镜像中
-  COPY ./$SDK_PKG . 
+  COPY ./$SDK_PKG .
   #安装SDK
   RUN ./$SDK_PKG --install
   #使环境变量生效
@@ -174,7 +174,7 @@ python3 predata.py
     "im_bertbase": {
         "stream_config": {
             "deviceId": "0"
-        }, 
+        },
         "appsrc0": {
             "props": {
                 "blocksize": "409600"
@@ -219,10 +219,10 @@ SDK推理结果保存于 ./infer/output/sdk_result 目录下。 推理过程中,
 ==============================================================
 Total ids input is: 1068,    NegNum: 534,    PosNum: 534
 TP=414,    FP=121,    FN= 120
-Accuracy:  0.774345 
-Precision:  0.773832 
-Recall:  0.775281 
-F1:  0.774556 
+Accuracy:  0.774345
+Precision:  0.773832
+Recall:  0.775281
+F1:  0.774556
 ==============================================================
 Infer images sum: 1068, cost total time: 1.325859 sec.
 The throughput: 805.515766 bin/sec.
@@ -313,8 +313,8 @@ I0909 08:38:59.007552 81602 main.cpp:122] Infer images sum 1068, cost total time
 I0909 08:38:59.007570 81602 main.cpp:123] The throughput: 1485.76 bin/sec.
 ```
 
-*精度说明：*
+精度说明 :
 
-为更准确反映推理精度，本项目使用gitee网站mindspore r1.3 版本[modelzoo](https://gitee.com/mindspore/mindspore/tree/r1.3/model_zoo/official/nlp/textcnn/)提供的训练代码 ，在910服务器上训练 BatchSize=1 的模型，用于本推理过程。
+为更准确反映推理精度，本项目使用gitee网站[mindspore](https://gitee.com/mindspore/mindspore/tree/r1.3/model_zoo/official/nlp/textcnn/) r1.3 版本提供的训练代码 ，在910服务器上训练 BatchSize=1 的模型，用于本推理过程。
 
-由于训练过程在 epoch=4 结束时 loss 值存在一定抖动，生成模型的 eval.py 输出精度也略微变化。本人操作时冻结的checkpoint文件对应的eval输出精度为77.4%. 使用本代码进行SDK推理及mxbase推理时统计精度也为77.4%，与训练模型保持了一致。
+由于训练过程在 epoch=4 结束时 loss 值存在一定抖动，生成模型的eval.py输出精度也略微变化。本人操作时冻结的checkpoint文件对应的eval输出精度为77.4%. 使用本代码进行SDK推理及mxbase推理时统计精度也为77.4%，与训练模型保持了一致。
