@@ -55,8 +55,8 @@ class Resnet50PostProcess : public ClassPostProcessBase {
 
 #ifdef ENABLE_POST_PROCESS_INSTANCE
 extern "C" {
-std::shared_ptr<MxBase::Resnet50PostProcess> GetClassInstance();// namespace MxBase
+std::shared_ptr<MxBase::Resnet50PostProcess> GetClassInstance();
 }
 #endif
-}
+}  // namespace MxBase
 #endif

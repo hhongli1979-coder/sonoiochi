@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
+#include <experimental/filesystem>
 #include "Vgg16Classify.h"
 #include "MxBase/Log/Log.h"
-#include <experimental/filesystem>
 
 namespace fs = std::experimental::filesystem;
 namespace {
