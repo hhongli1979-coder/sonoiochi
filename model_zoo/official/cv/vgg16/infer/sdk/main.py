@@ -82,7 +82,6 @@ class Predictor():
         for name, label, data in dataset:
             self.data_input.data = data
             yield self._predict(name, self.data_input)
-            label0 = label
         print("predict end.")
         print('<' * 30)
 
