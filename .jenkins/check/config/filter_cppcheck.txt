@@ -22,13 +22,6 @@
 "mindspore/mindspore/core/ops/strided_slice.cc"                                                       "zerodivcond"
 "mindspore/mindspore/ccsrc/runtime/hccl_adapter/hccl_adapter.cc"                                      "useStlAlgorithm"
 "mindspore/ccsrc/backend/kernel_compiler/gpu/arrays/cast_gpu_kernel.cc"                               "unknownMacro"
-<<<<<<< HEAD
-"mindspore/model_zoo/official/cv/vgg16/infer/mxbase/src/Vgg16Classify.cpp"                          "constVariable"
-=======
-
-#model_zoo
-"mindspore/model_zoo/official/cv/vgg16/infer/mxbase/src/Vgg16Classify.cpp"                            "constVariable"
->>>>>>> ba9fecc536a770a7e845df587acccd6c04499b87
 
 # MindData
 "mindspore/mindspore/ccsrc/minddata/dataset/engine/dataset_iterator.cc"                               "useStlAlgorithm"
