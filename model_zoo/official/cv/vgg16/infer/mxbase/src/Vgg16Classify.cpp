@@ -210,7 +210,7 @@ APP_ERROR Vgg16Classify::Process(const std::string &imgPath)
 }
 
 APP_ERROR Vgg16Classify::SaveResult(const std::string &imgPath, std::vector<std::vector<MxBase::ClassInfo>> \
-                                              &BatchClsInfos)
+                                              *BatchClsInfos)
 {   uint32_t batchIndex = 0;
     std::string fileName = imgPath.substr(imgPath.find_last_of("/") + 1);
     size_t dot = fileName.find_last_of(".");
