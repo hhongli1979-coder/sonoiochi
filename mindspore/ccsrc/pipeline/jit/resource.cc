@@ -324,7 +324,6 @@ void Resource::Clean() {
   parse::data_converter::ClearObjectCache();
   parse::Parser::CleanParserResource();
   parse::CleanDataClassToClassMap();
-  trace::ClearTraceStack();
   is_cleaned_ = true;
 }
 
