@@ -75,7 +75,7 @@
 
    由于后处理使用的是mxVision的后处理库，因此要将其动态库路径导出到环境变量**LD_LIBRARY_PATH**中。
 
-   **export** LD_LIBRARY_PATH=$MX_SDK_HOME/lib/modelpostprocessors/:$LD_LIBRARY_PATH
+   `export LD_LIBRARY_PATH=$MX_SDK_HOME/lib/modelpostprocessors/:$LD_LIBRARY_PATH`
 
    运行推理服务（确保你的输出路径存在，否则会报错）。
 
