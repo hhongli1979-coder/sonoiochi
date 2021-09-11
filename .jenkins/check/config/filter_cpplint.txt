@@ -61,3 +61,5 @@
 "mindspore/mindspore/lite/examples/runtime_gpu_extend/src/cl"                                      "legal/copyright"
 "mindspore/mindspore/lite/examples/runtime_gpu_extend/src/cl"                                      "readability/casting"
 "mindspore/mindspore/lite/examples/runtime_gpu_extend/src/cl"                                      "readability/fn_size"
+"mindspore/model_zoo/official/cv/vgg16/infer/mxbase/src/Vgg16Classify.h"                                               "runtime/references"
+"mindspore/model_zoo/official/cv/vgg16/infer/mxbase/src/Vgg16Classify.cpp"                                               "runtime/references"
