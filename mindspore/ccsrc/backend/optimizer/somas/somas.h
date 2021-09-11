@@ -65,6 +65,7 @@ class Somas {
   std::unordered_map<size_t, SomasTensorPtr> tensors_map_;
   std::map<void *, std::vector<SomasNodePtr>> nodes_map_;
   std::map<void *, vector<SomasParameterPtr>> parameters_map_;
+  std::map<size_t, SomasNodePtr> somas_nodes_map_;
 
   // Vectors
   std::vector<SomasNodePtr> nodes_list_;
@@ -128,6 +129,7 @@ class Somas {
   void DumpOfflineIR(const string filename) const;
   std::string GetSplitName(const string &scope_name) const;
   size_t CalcLowerBound() const;
+  void CalcBreadth();
   void GenGraphStatisticInfo();
   SomasParameterPtr GetSomasParameter(AnfNodePtr node, size_t index);
   SomasParameterPtr CreateSomasParameter(AnfNodePtr node, size_t index);

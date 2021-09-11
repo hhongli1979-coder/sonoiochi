@@ -34,19 +34,25 @@ using std::vector;
 
 namespace mindspore {
 namespace somas {
-constexpr char const *sortingNames[6] = {"size(>), index(<)",
+constexpr char const *sortingNames[9] = {"size(>), index(<)",
+                                         "breadth(>), size(>), index(<)",
+                                         "source_id(<), size(>), index(<)",
+                                         "constraints(>), size(>), index(<)",
                                          "size(>), index(>)",
                                          "size(>), constraints(<), index(<)",
                                          "size(>), constraints(<), index(>)",
                                          "size(>), constraints(>), index(<)",
                                          "size(>), constraints(>), index(>)"};
 constexpr char const *branchingNames[4] = {"bestfit", "smallest", "largest", "worstfit"};
-constexpr char const *algorithmTypeNames[2] = {"Shared Objects", "Single Object"};
+constexpr char const *algorithmTypeNames[2] = {"Many Objects", "Single Object"};
 constexpr auto kParallelComputeSizeThreshold = 2000;
 enum Status { FAILED, SUCCESS };
 enum AlgorithmType { kManyObjects = 0, kSingleObject, kNumAlgorithmTypes };
 enum SortingType {
   kGreaterSizeSmallerIndex = 0,
+  kGreaterBreadthGreaterSize,
+  kSmallerSourceIdGreaterSize,
+  kGreaterConstraintsGreaterSize,
 #ifdef SOMAS_DEBUG
   kGreaterSizeGreaterIndex,
   kGreaterSizeSmallerConstraintsSmallerIndex,
@@ -146,6 +152,9 @@ struct SomasSolverTensorDesc {
   SomasSolverTensorDescPtr right_;
   SomasSolverTensorDescPtr left_;
   bool blocked_;
+  size_t max_operator_breadth_;
+  size_t breadth_id_;
+  size_t source_id_;
 
   SomasSolverTensorDesc() = default;
 
@@ -155,14 +164,21 @@ struct SomasSolverTensorDesc {
     right_ = nullptr;
     left_ = nullptr;
     blocked_ = false;
+    max_operator_breadth_ = 0;
+    breadth_id_ = 0;
+    source_id_ = 0;
   }
 
-  void Update(size_t index, size_t size, size_t offset, bool blifelong, size_t constraints) {
+  void Update(size_t index, size_t size, size_t offset, bool blifelong, size_t constraints, size_t max_operator_breadth,
+              size_t breadth_id, size_t source_id) {
     index_ = index;
     size_ = size;
     offset_ = offset;
     lifelong_ = blifelong;
     constraints_ = constraints;
+    max_operator_breadth_ = max_operator_breadth;
+    breadth_id_ = breadth_id;
+    source_id_ = source_id;
   }
 
   friend std::ostream &operator<<(std::ostream &out, const SomasSolverTensorDescPtr n) {

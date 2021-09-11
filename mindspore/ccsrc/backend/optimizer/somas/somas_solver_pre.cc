@@ -4,7 +4,6 @@
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
-
  * http://www.apache.org/licenses/LICENSE-2.0
 
  * Unless required by applicable law or agreed to in writing, software
@@ -108,7 +107,8 @@ Status SomasSolverPre::Solving(const session::KernelGraph *graph, TensorsDescMap
     bool isMultiThreadValid = isMultiThreadPermit && (total_sol > kSolNumThresholdMultiThread ||
                                                       kParallelComputeSizeThreshold <= tensors.size());
     const double giga = 1024. * 1024. * 1024.;
-    if (isMultiThreadValid) {
+    const bool blockMultiThread = true;
+    if (isMultiThreadValid && !blockMultiThread) {
       vector<std::shared_ptr<SomasSolverCore>> solvers;
       std::vector<common::Task> tasks;
       vector<TensorsDescMap> vecTensorsMap = CreateTensorsMaps(tensors, total_sol);
@@ -157,18 +157,18 @@ Status SomasSolverPre::Solving(const session::KernelGraph *graph, TensorsDescMap
       }
       max_offset_ = best_solver->GetUpperbound();
       constexpr float kFloatPresent = 100.0;
-      MS_LOG(INFO) << "SOMAS SOLVER RESUME:";
-      MS_LOG(INFO) << "Best Solution:[" << 1 + best_sol << "/" << total_sol << "] ";
-      MS_LOG(INFO) << "Best result:" << best << " Bytes " << (best) / (giga) << " GB ("
-                   << (best - best_solver->Getlifelongmemory()) / (giga) << " GB + "
-                   << best_solver->Getlifelongmemory() / (giga) << " GB from lifelong tensors)";
-      MS_LOG(INFO) << "Best timing:" << best_timing << " ms";
-      MS_LOG(INFO) << "Best algorithm: " << algorithmTypeNames[best_solver->algorithm_];
-      MS_LOG(INFO) << "Best sorting strategy: " << sortingNames[best_solver->sort_strategy_];
-      MS_LOG(INFO) << "Best offset strategy: " << branchingNames[best_solver->branching_strategy_];
-      MS_LOG(INFO) << "Time elapsed: " << total_time << " ms";
-      MS_LOG(INFO) << "Spread:" << static_cast<double>((worst - best) / static_cast<double>(best * kFloatPresent))
-                   << " %%";
+      MS_LOG(ERROR) << "SOMAS SOLVER RESUME:";
+      MS_LOG(ERROR) << "Best Solution:[" << 1 + best_sol << "/" << total_sol << "] ";
+      MS_LOG(ERROR) << "Best result:" << best << " Bytes " << (best) / (giga) << " GB ("
+                    << (best - best_solver->Getlifelongmemory()) / (giga) << " GB + "
+                    << best_solver->Getlifelongmemory() / (giga) << " GB from lifelong tensors)";
+      MS_LOG(ERROR) << "Best timing:" << best_timing << " ms";
+      MS_LOG(ERROR) << "Best algorithm: " << algorithmTypeNames[best_solver->algorithm_];
+      MS_LOG(ERROR) << "Best sorting strategy: " << sortingNames[best_solver->sort_strategy_];
+      MS_LOG(ERROR) << "Best offset strategy: " << branchingNames[best_solver->branching_strategy_];
+      MS_LOG(ERROR) << "Time elapsed: " << total_time << " ms";
+      MS_LOG(ERROR) << "Spread:" << static_cast<double>((worst - best) / static_cast<double>(best * kFloatPresent))
+                    << " %%";
     } else {
       if (AddContiguousInfoInMap(continuous_v, ptensors) == FAILED) {
         return FAILED;
@@ -181,8 +181,8 @@ Status SomasSolverPre::Solving(const session::KernelGraph *graph, TensorsDescMap
       pSolver->VerifySolution(bVerifySolution);
       if (SUCCESS == (pSolver->MemoryAllocationSolver())) {
         max_offset_ = pSolver->GetUpperbound();
-        MS_LOG(INFO) << "SomasSolver::Solving SUCCESS";
-        MS_LOG(INFO) << "SomasSolver::Solving RESULT: " << max_offset_ << " (" << max_offset_ / (giga) << " GB)";
+        MS_LOG(ERROR) << "SomasSolver::Solving SUCCESS";
+        MS_LOG(ERROR) << "SomasSolver::Solving RESULT: " << max_offset_ << " (" << max_offset_ / (giga) << " GB)";
       }
     }
     Log(graph, tensors, pConstraints, continuous_v);

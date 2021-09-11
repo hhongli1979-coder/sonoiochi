@@ -135,6 +135,11 @@ bool FootPrint::findOffset(const std::vector<DynamicBitSet> *constraints, const 
 
   *offset = m_offset_;
 
+  // if condition to cover case tensors are not sorted by size first
+  if (m_algorithm_ == kManyObjects && m_starts_.size() > 0 && block.m_size_ > m_starts_[0]->m_size_) {
+    return false;
+  }
+
   // transform constrained tensors in non eligible intervals
   if (block.Alone()) {
     if (m_algorithm_ == kManyObjects && m_starts_.size() > 0 && m_starts_[0]->Alone() &&
