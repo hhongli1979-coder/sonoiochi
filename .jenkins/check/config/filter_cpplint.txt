@@ -19,7 +19,6 @@
 "mindspore/model_zoo/official/cv/yolov4_tiny/infer/mxbase/src/Yolov4TinyDetection.h"                 "runtime/references"
 "mindspore/model_zoo/official/cv/yolov4_tiny/infer/mxbase/src/PostProcess/Yolov4TinyMindsporePost.h" "runtime/references"
 "mindspore/model_zoo/official/cv/vgg16/infer/mxbase/src/Vgg16Classify.h"                                               "runtime/references"
-"mindspore/model_zoo/official/cv/vgg16/infer/mxbase/src/Vgg16Classify.cpp"                                               "runtime/references"
 
 
 # MindData
