@@ -63,7 +63,7 @@ int main(int argc, char* argv[])
     auto alexnet = std::make_shared<Alexnet>();
     APP_ERROR ret = alexnet->Init(initParam);
     if (ret != APP_ERR_OK){
-        LogError << "AlexnetClassify init faild, ret=" << ret << ".";
+        LogError << "AlexnetClassify init failed, ret=" << ret << ".";
         return ret;
     }
 

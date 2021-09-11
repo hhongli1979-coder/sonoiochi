@@ -6,13 +6,13 @@ model_dir=$3
 
 docker run -it --ipc=host \
               --device=/dev/davinci0 \
-	      --device=/dev/davinci1 \
-	      --device=/dev/davinci2 \
-	      --device=/dev/davinci3 \
-	      --device=/dev/davinci4 \
-	      --device=/dev/davinci5 \
-	      --device=/dev/davinci6 \
-	      --device=/dev/davinci7 \
+	            --device=/dev/davinci1 \
+	            --device=/dev/davinci2 \
+	            --device=/dev/davinci3 \
+	            --device=/dev/davinci4 \
+	            --device=/dev/davinci5 \
+	            --device=/dev/davinci6 \
+	            --device=/dev/davinci7 \
               --device=/dev/davinci_manager \
               --device=/dev/devmm_svm --device=/dev/hisi_hdc \
               -v /usr/local/Ascend/driver:/usr/local/Ascend/driver \

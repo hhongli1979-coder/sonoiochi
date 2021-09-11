@@ -21,8 +21,9 @@ python train.py --data_path /YourDataPath
 import os
 import argparse
 import glob
-import numpy as np
 import sys
+import numpy as np
+
 sys.path.append(os.path.join(os.path.abspath(os.path.dirname(__file__)), '../'))
 
 
