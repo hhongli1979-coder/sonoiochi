@@ -17,8 +17,10 @@
 #include "runtime/framework/actor/recorder_actor.h"
 #include <string>
 #include <utility>
+#ifdef ENABLE_DUMP_IR
 #include "debug/rdr/recorder_manager.h"
-#include "debug/rdr/mem_address_recorder.h"
+#include "debug/rdr/running_data_recorder.h"
+#endif
 #include "utils/log_adapter.h"
 
 namespace mindspore {
@@ -34,30 +36,12 @@ void RecorderActor::RecordInfo(const std::string op_name, const KernelLaunchInfo
     MS_LOG(WARNING) << "GPU kernel's op_name is empty, do not record its memory address in RDR.";
     return;
   }
-  // record GPU memory address info
-  if (!RecorderManager::Instance().RdrEnable()) {
-    return;
-  }
   std::string name = "mem_address_list";
-  if (!RecorderManager::Instance().CheckRdrGPUMemIsRecord()) {
-    std::string submodule_name = "KERNEL";
-    auto mem_info_recorder = std::make_shared<GPUMemAddressRecorder>(submodule_name, name);
-    if (mem_info_recorder == nullptr) {
-      MS_LOG(ERROR) << "Make GPUMemAddressRecorder shared pointer failed.";
-      return;
-    }
-    mem_info_recorder->SaveMemInfo(op_name, launch_info_);
-    bool result = RecorderManager::Instance().RecordObject(std::move(mem_info_recorder));
-    if (result) {
-      RecorderManager::Instance().SetRdrGPUMemIsRecord(true);
-    }
+  if (!RecorderManager::Instance().CheckRdrMemIsRecord()) {
+    RDR::RecordMemAddressInfo(SUBMODULE_ID, name);
+    RecorderManager::Instance().SetRdrMemIsRecord(true);
   } else {
-    std::string submodule_name = "KERNEL";
-    auto recorder = RecorderManager::Instance().GetRecorder(submodule_name, name);
-    if (recorder != nullptr) {
-      auto mem_recorder = std::dynamic_pointer_cast<GPUMemAddressRecorder>(recorder);
-      mem_recorder->SaveMemInfo(op_name, launch_info_);
-    }
+    RDR::UpdateMemAddressInfo(SUBMODULE_ID, name, op_name, *launch_info_);
   }
 #endif
 }

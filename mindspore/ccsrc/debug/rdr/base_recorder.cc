@@ -20,23 +20,6 @@
 #include "utils/utils.h"
 
 namespace mindspore {
-void BaseRecorder::SetDirectory(const std::string &directory) {
-  std::string error_message = module_ + ":" + name_ + " set directory failed.";
-  if (Common::IsPathValid(directory, MAX_DIRECTORY_LENGTH, error_message)) {
-    directory_ = directory;
-    if (directory_.back() != '/') {
-      directory_ += "/";
-    }
-  }
-}
-
-void BaseRecorder::SetFilename(const std::string &filename) {
-  std::string error_message = module_ + ":" + name_ + " set filename failed.";
-  if (Common::IsFilenameValid(filename, MAX_DIRECTORY_LENGTH, error_message)) {
-    filename_ = filename;
-  }
-}
-
 std::optional<std::string> BaseRecorder::GetFileRealPath(const std::string &suffix) const {
   std::string filename;
   if (filename_.empty()) {
