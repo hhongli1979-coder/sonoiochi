@@ -58,6 +58,8 @@ from .conv2d import _conv2d_tbe
 from .conv2d_backprop_filter import _conv2d_backprop_filter_tbe
 from .conv2d_backprop_input import _conv2d_backprop_input_tbe
 from .conv2d_ds import _conv2d_ds_tbe
+from .conv2d_backprop_filter_ds import _conv2d_backprop_filter_ds_tbe
+from .conv2d_backprop_input_ds import _conv2d_backprop_input_ds_tbe
 from .confusion_mul_grad import _confusion_mul_grad_tbe
 from .dropout_do_mask import _dropout_do_mask_tbe
 from .dropout_do_mask_ds import _dropout_do_mask_ds_tbe
@@ -344,6 +346,7 @@ from .fused_mul_apply_momentum_extern import _fused_mul_apply_momentum_extern_tb
 from .lamb_next_right import _lamb_next_right_tbe
 from .sparse_gather_v2 import _sparse_gather_v2_tbe
 from .sparse_gather_v2_ds import _sparse_gather_v2_ds_tbe
+from .sparse_apply_r_m_s_prop import _sparse_apply_r_m_s_prop_tbe
 from .data_format_dim_map import _data_format_dim_map_tbe
 from .histogram_fixed_width import _histogram_fixed_width_tbe
 from .tensor_scatter_update import _tensor_scatter_update_tbe

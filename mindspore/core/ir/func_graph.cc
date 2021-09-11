@@ -211,7 +211,7 @@ GraphDebugInfoPtr FuncGraph::debug_info() {
 
 const AnfNodeSet &FuncGraph::nodes() const { return nodes_; }
 
-void FuncGraph::CopyNodes(const FuncGraphPtr &source) { nodes_ = source->nodes(); }
+void FuncGraph::CopyNodes(const FuncGraphPtr &source) { nodes_.update(source->nodes()); }
 
 void FuncGraph::ClearNodes() { nodes_.clear(); }
 
@@ -225,7 +225,7 @@ void FuncGraph::DropNode(const AnfNodePtr &node) {
   }
   auto graph = node->func_graph();
   if (node->isa<Parameter>()) {
-    parameters_.erase(std::remove(parameters_.begin(), parameters_.end(), node), parameters_.end());
+    (void)parameters_.erase(std::remove(parameters_.begin(), parameters_.end(), node), parameters_.end());
   }
   // Remove the node from order list.
   if (graph) {

@@ -68,7 +68,6 @@ Status DvppDecodeResizeJpegOp::Compute(const std::shared_ptr<Tensor> &input, std
     imageInfo.lenOfByte = filesize;
     imageInfo.data = static_cast<void *>(buffer);
     ResourceInfo resource;
-    resource.aclConfigPath = "";
     resource.deviceIds.insert(0);
     std::shared_ptr<ResourceManager> instance = ResourceManager::GetInstance();
     APP_ERROR ret = instance->InitResource(resource);
@@ -121,6 +120,9 @@ Status DvppDecodeResizeJpegOp::OutputShape(const std::vector<TensorShape> &input
   RETURN_IF_NOT_OK(TensorOp::OutputShape(inputs, outputs));
   outputs.clear();
   TensorShape out({-1, 1, 1});  // we don't know what is output image size, but we know it should be 1 channels
+  if (inputs.size() < 1) {
+    RETURN_STATUS_UNEXPECTED("DvppDecodeResizeJpegOp::OutputShape inputs is null");
+  }
   if (inputs[0].Rank() == 1) outputs.emplace_back(out);
   if (!outputs.empty()) return Status::OK();
   return Status(StatusCode::kMDUnexpectedError, "Input has a wrong shape");

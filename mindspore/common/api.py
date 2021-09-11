@@ -1,6 +1,6 @@
 # This is the Python adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
 #
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -169,7 +169,6 @@ class _MindsporeFunctionExecutor:
         key = generate_arguments_key(dic)
         phase = generate_name + '.' + str(key)
         if phase not in ms_compile_cache.keys():
-            is_compile = False
             if self.obj is None:
                 is_compile = self._graph_executor.compile(self.fn, args_list, phase, True, "")
             else:
@@ -210,9 +209,7 @@ class _MindsporeFunctionExecutor:
 
         if context.get_context("mode") == context.PYNATIVE_MODE:
             _pynative_executor.set_graph_phase(phase)
-            _pynative_executor.grad_ms_function(output, *new_inputs)
-            if phase.find("export") == -1:
-                output = output[0]
+            output = _pynative_executor.grad_ms_function(output, *new_inputs)
 
         return output
 
@@ -396,7 +393,7 @@ class _PynativeExecutor:
         self._executor.sync()
 
     def grad_ms_function(self, output, *args):
-        self._executor.grad_ms_function(output, *args)
+        return self._executor.grad_ms_function(output, *args)
 
     def set_graph_phase(self, phase):
         self._executor.set_graph_phase(phase)

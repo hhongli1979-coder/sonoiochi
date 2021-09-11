@@ -1991,6 +1991,10 @@ class UnsortedSegmentSum(PrimitiveWithInfer):
     up. Segment_ids does not need to be sorted, and it does not need to cover all values in the entire valid value
     range.
 
+    The following figure shows the calculation process of UnsortedSegmentSum:
+
+    .. image:: api_img/UnsortedSegmentSum.png
+
     Note:
         If the segment_id i is absent in the segment_ids, then output[i] will be filled with 0.
 
@@ -2091,6 +2095,10 @@ class UnsortedSegmentMin(PrimitiveWithCheck):
     """
     Computes the minimum of a tensor along segments.
 
+    The following figure shows the calculation process of UnsortedSegmentMin:
+
+    .. image:: api_img/UnsortedSegmentMin.png
+
     Note:
         If the segment_id i is absent in the segment_ids, then output[i] will be filled with
         the maximum value of the input_x's type.
@@ -2149,6 +2157,10 @@ class UnsortedSegmentMin(PrimitiveWithCheck):
 class UnsortedSegmentMax(PrimitiveWithCheck):
     """
     Computes the maximum along segments of a tensor.
+
+    The following figure shows the calculation process of UnsortedSegmentMax:
+
+    .. image:: api_img/UnsortedSegmentMax.png
 
     Note:
         If the segment_id i is absent in the segment_ids, then output[i] will be filled with
@@ -2209,6 +2221,10 @@ class UnsortedSegmentMax(PrimitiveWithCheck):
 class UnsortedSegmentProd(PrimitiveWithInfer):
     """
     Computes the product of a tensor along segments.
+
+    The following figure shows the calculation process of UnsortedSegmentProd:
+
+    .. image:: api_img/UnsortedSegmentProd.png
 
     Inputs:
         - **input_x** (Tensor) - The shape is :math:`(x_1, x_2, ..., x_R)`.
@@ -2694,8 +2710,8 @@ class Slice(PrimitiveWithInfer):
     def __infer__(self, x, begin, size):
         x_shape = x['shape']
         x_shp_len = len(x_shape)
-        validator.check_const_input('begin', begin['value'], self.name)
-        validator.check_const_input('size', size['value'], self.name)
+        validator.check_valid_input('begin', begin['value'], self.name)
+        validator.check_valid_input('size', size['value'], self.name)
         begin_v, size_v = begin['value'], size['value']
         if begin_v is None or size_v is None:
             return {'shape': None,
@@ -5548,8 +5564,8 @@ class EditDistance(PrimitiveWithInfer):
         self.set_const_input_indexes([2, 5])
 
     def __infer__(self, h_indices, h_values, h_shape, truth_indices, truth_values, truth_shape):
-        validator.check_const_input('hypothesis_shape', h_shape['value'], self.name)
-        validator.check_const_input('truth_shape', truth_shape['value'], self.name)
+        validator.check_valid_input('hypothesis_shape', h_shape['value'], self.name)
+        validator.check_valid_input('truth_shape', truth_shape['value'], self.name)
         args_int = {"hypothesis_indices": h_indices['dtype'], "hypothesis_shape": h_shape['dtype'],
                     "truth_indices": truth_indices['dtype'], "truth_shape": truth_shape['dtype']}
         validator.check_tensors_dtypes_same_and_valid(args_int, [mstype.int64], self.name)

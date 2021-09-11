@@ -49,6 +49,7 @@ _logger_def_level = '2'
 
 # Log level name and level mapping
 _name_to_level = {
+    'FATAL': 50,
     'ERROR': 40,
     'WARNING': 30,
     'INFO': 20,
@@ -57,6 +58,7 @@ _name_to_level = {
 
 # GLog level and level name
 _gloglevel_to_name = {
+    '4': 'FATAL',
     '3': 'ERROR',
     '2': 'WARNING',
     '1': 'INFO',
@@ -210,6 +212,11 @@ def error(msg, *args, **kwargs):
     _get_logger().error(msg, *args, **kwargs)
 
 
+def exception(msg, *args, **kwargs):
+    """Log a message with severity 'EXCEPTION' on the MindSpore logger."""
+    _get_logger().exception(msg, *args, **kwargs)
+
+
 def warning(msg, *args, **kwargs):
     """Log a message with severity 'WARNING' on the MindSpore logger."""
     _get_logger().warning(msg, *args, **kwargs)
@@ -220,7 +227,7 @@ def get_level():
     Get the logger level.
 
     Returns:
-        str, the Log level includes 3(ERROR), 2(WARNING), 1(INFO), 0(DEBUG).
+        str, the Log level includes 4(EXCEPTION), 3(ERROR), 2(WARNING), 1(INFO), 0(DEBUG).
 
     Examples:
         >>> import os
@@ -302,9 +309,7 @@ def _verify_config(kwargs):
         if console == _std_off and file_path is not None:
             file_real_path = os.path.realpath(file_path)
             if not os.path.exists(file_real_path):
-                raise ValueError(f'The file path does not exist.'
-                                 f'{_confmap_dict["filepath"]}:{file_path}')
-
+                os.makedirs(file_real_path, exist_ok=True)
         # Check the input value of maxBytes
         max_bytes = kwargs.get('maxBytes', None)
         if console == _std_off and max_bytes is not None:
@@ -332,7 +337,8 @@ def _verify_level(level):
     # Check the value of input level
     if level_name not in _name_to_level:
         raise ValueError(f'Incorrect log level:{level}, Please check the configuration of GLOG_v or '
-                         f'GLOG_stderrthreshold, desired log level :{_gloglevel_to_name}')
+                         'GLOG_stderrthreshold, desired log level: 4-EXCEPTION, 3-ERROR, 2-WARNING, '
+                         '1-INFO, 0-DEBUG')
 
 
 def get_log_config():
@@ -440,8 +446,8 @@ def _get_rank_id():
     gpu_rank_id = os.getenv('OMPI_COMM_WORLD_RANK')
     rank = '0'
     if rank_id and gpu_rank_id:
-        logger.warning("Environment variables RANK_ID and OMPI_COMM_WORLD_RANK both exist,"
-                       "RANK_ID will be used.")
+        warnings.warn("Environment variables RANK_ID and OMPI_COMM_WORLD_RANK both exist,"
+                      "we will use RANK_ID to get rank id by default.")
     if rank_id:
         rank = rank_id
     elif gpu_rank_id:

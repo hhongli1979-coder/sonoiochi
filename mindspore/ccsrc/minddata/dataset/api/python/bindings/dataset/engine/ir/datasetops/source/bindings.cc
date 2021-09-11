@@ -28,9 +28,11 @@
 #include "minddata/dataset/engine/ir/datasetops/source/celeba_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/cifar100_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/cifar10_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/cityscapes_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/clue_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/coco_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/csv_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/div2k_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/flickr_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/generator_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/image_folder_node.h"
@@ -43,6 +45,7 @@
 #include "minddata/dataset/engine/ir/datasetops/source/manifest_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/minddata_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/tf_record_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/usps_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/voc_node.h"
 #endif
 
@@ -85,6 +88,18 @@ PYBIND_REGISTER(Cifar100Node, 2, ([](const py::module *m) {
                     }));
                 }));
 
+PYBIND_REGISTER(CityscapesNode, 2, ([](const py::module *m) {
+                  (void)py::class_<CityscapesNode, DatasetNode, std::shared_ptr<CityscapesNode>>(
+                    *m, "CityscapesNode", "to create a CityscapesNode")
+                    .def(py::init([](std::string dataset_dir, std::string usage, std::string quality_mode,
+                                     std::string task, bool decode, py::handle sampler) {
+                      auto cityscapes = std::make_shared<CityscapesNode>(dataset_dir, usage, quality_mode, task, decode,
+                                                                         toSamplerObj(sampler), nullptr);
+                      THROW_IF_ERROR(cityscapes->ValidateParams());
+                      return cityscapes;
+                    }));
+                }));
+
 PYBIND_REGISTER(CLUENode, 2, ([](const py::module *m) {
                   (void)py::class_<CLUENode, DatasetNode, std::shared_ptr<CLUENode>>(*m, "CLUENode",
                                                                                      "to create a CLUENode")
@@ -120,6 +135,18 @@ PYBIND_REGISTER(CSVNode, 2, ([](const py::module *m) {
                                                   num_samples, toShuffleMode(shuffle), num_shards, shard_id, nullptr);
                       THROW_IF_ERROR(csv->ValidateParams());
                       return csv;
+                    }));
+                }));
+
+PYBIND_REGISTER(DIV2KNode, 2, ([](const py::module *m) {
+                  (void)py::class_<DIV2KNode, DatasetNode, std::shared_ptr<DIV2KNode>>(*m, "DIV2KNode",
+                                                                                       "to create a DIV2KNode")
+                    .def(py::init([](std::string dataset_dir, std::string usage, std::string downgrade, int32_t scale,
+                                     bool decode, py::handle sampler) {
+                      auto div2k = std::make_shared<DIV2KNode>(dataset_dir, usage, downgrade, scale, decode,
+                                                               toSamplerObj(sampler), nullptr);
+                      THROW_IF_ERROR(div2k->ValidateParams());
+                      return div2k;
                     }));
                 }));
 
@@ -270,6 +297,18 @@ PYBIND_REGISTER(TFRecordNode, 2, ([](const py::module *m) {
                         toShuffleMode(shuffle), num_shards, shard_id, shard_equal_rows, nullptr);
                       THROW_IF_ERROR(tfrecord->ValidateParams());
                       return tfrecord;
+                    }));
+                }));
+
+PYBIND_REGISTER(USPSNode, 2, ([](const py::module *m) {
+                  (void)py::class_<USPSNode, DatasetNode, std::shared_ptr<USPSNode>>(*m, "USPSNode",
+                                                                                     "to create an USPSNode")
+                    .def(py::init([](std::string dataset_dir, std::string usage, int32_t num_samples, int32_t shuffle,
+                                     int32_t num_shards, int32_t shard_id) {
+                      auto usps = std::make_shared<USPSNode>(dataset_dir, usage, num_samples, toShuffleMode(shuffle),
+                                                             num_shards, shard_id, nullptr);
+                      THROW_IF_ERROR(usps->ValidateParams());
+                      return usps;
                     }));
                 }));
 

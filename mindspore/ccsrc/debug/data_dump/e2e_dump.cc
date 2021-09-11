@@ -28,6 +28,7 @@
 #include "utils/ms_context.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "utils/config_manager.h"
+#include "utils/file_utils.h"
 #ifdef ENABLE_DEBUGGER
 #include "debug/debug_services.h"
 #include "debug/tensor_load.h"
@@ -279,10 +280,21 @@ void E2eDump::DumpSetup(const session::KernelGraph *graph, uint32_t rank_id) {
   bool sink_mode = (ConfigManager::GetInstance().dataset_mode() || E2eDump::isDatasetGraph(graph));
 
   if (dump_json_parser.async_dump_enabled() || dump_json_parser.e2e_dump_enabled()) {
-    if (starting_graph_id == INT32_MAX) {
-      starting_graph_id = graph_id;
-    } else if (starting_graph_id == graph_id) {
-      dump_json_parser.UpdateDumpIter();
+    if (IsDeviceTargetGPU()) {
+      if (starting_graph_id == INT32_MAX) {
+        starting_graph_id = graph_id;
+      } else if (starting_graph_id == graph_id) {
+        dump_json_parser.UpdateDumpIter();
+      }
+    } else {
+      // Identify the first graph id and not increamenting dump iter for the first iteration (initial dump iter = 0).
+      if (starting_graph_id == INT32_MAX) {
+        starting_graph_id = graph_id;
+      } else {
+        // Update dump iter for ascend.
+        // In multi network scripts, dump iter is equal to the number of networks that have been run so far.
+        dump_json_parser.UpdateDumpIter();
+      }
     }
     MS_LOG(DEBUG) << "sink_mode = " << sink_mode;
   }
@@ -301,10 +313,9 @@ void E2eDump::DumpSetup(const session::KernelGraph *graph, uint32_t rank_id) {
     MS_LOG(INFO) << "cur_iter_dump_path: " << cur_iter_dump_path;
 
     // create cur_iter_dump_path dirs
-    bool status = Common::CreateNotExistDirs(root_cur_iter_dump_path);
-    if (!status) {
+    auto dir_path = FileUtils::CreateNotExistDirs(root_cur_iter_dump_path);
+    if (!dir_path.has_value()) {
       MS_LOG(EXCEPTION) << "Failed at CreateNotExistDirs for " << root_cur_iter_dump_path;
-      return;
     }
   }
 }
@@ -340,8 +351,8 @@ void E2eDump::DumpData(const session::KernelGraph *graph, uint32_t rank_id, cons
 
     if (dump_json_parser.IsDumpIter(current_iter)) {
       // create actual dir for iteration in final dump dir
-      bool status = Common::CreateNotExistDirs(cur_iter_dump_path);
-      if (!status) {
+      auto dir_path = FileUtils::CreateNotExistDirs(cur_iter_dump_path);
+      if (!dir_path.has_value()) {
         MS_LOG(EXCEPTION) << "failed at CreateNotExistDirs for " << cur_iter_dump_path;
       }
 

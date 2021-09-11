@@ -146,8 +146,8 @@ uint32_t GetProcessNum() {
     try {
       process_num = UlongToUint(std::stoul(env_process_num));
     } catch (std::invalid_argument &e) {
-      MS_LOG(EXCEPTION) << "Invalid MS_BUILD_PROCESS_NUM env:" << env_process_num
-                        << ". Please set the value of MS_BUILD_PROCESS_NUM in [0, 24]";
+      MS_LOG(EXCEPTION) << "Invalid environment variable 'MS_BUILD_PROCESS_NUM', it should be in [1, 24], but got "
+                        << env_process_num;
     }
   }
   return process_num;
@@ -177,7 +177,9 @@ std::string GetParaDebugPath() {
     if (realpath(save_path.c_str(), real_path)) {
       save_path = real_path;
     } else {
-      MS_LOG(EXCEPTION) << "Invalid env PARA_DEBUG_PATH, path : " << save_path;
+      MS_LOG(EXCEPTION) << "Invalid environment variable 'PARA_DEBUG_PATH', the path is " << save_path
+                        << ". Please check (1) whether the path exists, (2) whether the path has the access "
+                           "permission, (3) whether the path is too long.";
     }
   } else {
     save_path = "";
@@ -192,7 +194,9 @@ std::string GetTbePath() {
     if (realpath(save_path.c_str(), real_path)) {
       save_path = real_path;
     } else {
-      MS_LOG(EXCEPTION) << "Invalid env TBE_IMPL_PATH, path : " << save_path;
+      MS_LOG(EXCEPTION) << "Invalid environment variable 'TBE_IMPL_PATH', the path is " << save_path
+                        << ". Please check (1) whether the path exists, (2) whether the path has the access "
+                           "permission, (3) whether the path is too long. ";
     }
   } else {
     if (realpath(kDefPath, real_path)) {
@@ -344,15 +348,16 @@ nlohmann::json AscendKernelCompileManager::TurnStrToJson(const std::string &stri
   return json;
 }
 
-void AscendKernelCompileManager::ParseTargetJobStatus(const std::string &type, const std::string &build_result,
+void AscendKernelCompileManager::ParseTargetJobStatus(const std::string &type, const std::string &job_result,
                                                       std::vector<int> *success_job) {
   MS_EXCEPTION_IF_NULL(success_job);
-  auto json_obj = TurnStrToJson(build_result);
+  auto json_obj = TurnStrToJson(job_result);
   if (json_obj.at(kStatus) == kSuccess) {
     nlohmann::json query_obj;
     if (!ParseJson(GetJsonValue<std::string>(json_obj, kResult), &query_obj)) {
       MS_LOG(EXCEPTION) << "Parse query result error.";
     }
+    auto kernel_name = GetJsonValue<std::string>(query_obj, kFusionOpName);
     struct TargetJobStatus task_info;
     QueryResultProcess(json_obj, &task_info);
     if (task_info.job_status == kSuccess) {
@@ -367,16 +372,16 @@ void AscendKernelCompileManager::ParseTargetJobStatus(const std::string &type, c
     } else if (task_info.job_status == kFailed) {
       if (type == kPreCompile) {
         success_job->emplace_back(task_info.target_job_id);
-        MS_LOG(WARNING) << "Single op pre build failed ,res: " << query_obj;
+        MS_LOG(WARNING) << "Single op pre build failed ,op: " << kernel_name;
       } else {
         ResetOldTask();
         single_processed_kernels_.clear();
-        MS_LOG(EXCEPTION) << "Single op compile failed ,res: " << query_obj;
+        MS_LOG(EXCEPTION) << "Single op compile failed ,op: " << kernel_name;
       }
     }
   } else {
     auto file_name = GetJsonValue<std::string>(json_obj, kJobType) + "_" + json_obj.at(kJobId).dump();
-    TbeUtils::SaveJsonInfo(file_name, build_result);
+    TbeUtils::SaveJsonInfo(file_name, job_result);
     MS_LOG(EXCEPTION) << "Query job failed";
   }
 }
@@ -391,9 +396,9 @@ void AscendKernelCompileManager::QueryFinishJob(const std::string &job_type) {
       nlohmann::json query_json;
       auto kernel_json = iter->second;
       JsonAssemble(kQuery, kernel_json, &query_json);
-      auto build_result = build_manager_->ProcessTbeJob(query_json);
+      auto job_result = build_manager_->ProcessTbeJob(query_json);
       query_cnt++;
-      ParseTargetJobStatus(job_type, build_result, &success_job);
+      ParseTargetJobStatus(job_type, job_result, &success_job);
       iter++;
     }
     for (auto k : success_job) {
@@ -623,7 +628,7 @@ bool AscendKernelCompileManager::AscendSingleOpCompile(const std::vector<AnfNode
     } else {
       ResetOldTask();
       single_processed_kernels_.clear();
-      MS_LOG(EXCEPTION) << "Kernel compile failed, op [" << op_name << "], build result: " << build_result;
+      MS_LOG(EXCEPTION) << "Kernel compile failed, operator [" << op_name << "], build result: " << build_result;
     }
   }
   QueryFinishJob(job_type);

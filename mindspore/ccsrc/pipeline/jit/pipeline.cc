@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2020 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -91,7 +91,9 @@ using mindspore::abstract::AbstractTuple;
 using mindspore::abstract::AbstractTuplePtr;
 
 #ifdef ENABLE_D
+#ifndef ENABLE_SECURITY
 using mindspore::device::ascend::ProfilingManager;
+#endif
 using HcclCollectiveGroup = mindspore::device::ascend::collective::HcclCollectiveGroup;
 #endif
 
@@ -166,7 +168,7 @@ void SetLoopCount(const ResourcePtr &resource) {
 
 void GetCachedFuncGraph(const ResourcePtr &resource, const std::string &queue_name) {
   MS_EXCEPTION_IF_NULL(resource);
-  auto realpath = Common::GetRealPath(kCompileCacheFilePath);
+  auto realpath = Common::CreatePrefixPath(kCompileCacheFilePath);
   if (!realpath.has_value()) {
     MS_LOG(EXCEPTION) << "Get real path failed. filename=" << kCompileCacheFilePath;
   }
@@ -203,7 +205,7 @@ void GetCachedFuncGraph(const ResourcePtr &resource, const std::string &queue_na
 
 void CacheFuncGraph(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
-  auto realpath = Common::GetRealPath(kCompileCacheFilePath);
+  auto realpath = Common::CreatePrefixPath(kCompileCacheFilePath);
   if (!realpath.has_value()) {
     MS_LOG(EXCEPTION) << "Get real path failed. filename=" << kCompileCacheFilePath;
   }
@@ -1275,7 +1277,9 @@ void InitHccl() {
       ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
     auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(device_name, device_id);
     MS_EXCEPTION_IF_NULL(runtime_instance);
+#ifndef ENABLE_SECURITY
     runtime_instance->PreInit();
+#endif
     (void)context::OpenTsd(ms_context);
     if (!runtime_instance->Init()) {
       MS_LOG(EXCEPTION) << "Runtime init failed.";
@@ -1285,9 +1289,11 @@ void InitHccl() {
   }
 #endif
 #if (defined ENABLE_D)
+#ifndef ENABLE_SECURITY
   if (!ProfilingManager::GetInstance().IsProfiling()) {
     ProfilingManager::GetInstance().SetHcclEnabledBefProfilingEnabled();
   }
+#endif
 #endif
 }
 
@@ -1355,12 +1361,16 @@ void ReleaseGeTsd() {
   }
 }
 
+#ifndef ENABLE_SECURITY
 void StartUpProfiling() {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  if (!ms_context->get_param<bool>(MS_CTX_ENABLE_PROFILING)) {
+#ifdef ENABLE_D
+  if (!ProfilingManager::GetInstance().IsProfiling()) {
     return;
   }
+
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+
   MS_LOG(INFO) << "Startup profiling";
   // Start up profiling before OpenTsd
   uint32_t device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
@@ -1371,13 +1381,17 @@ void StartUpProfiling() {
     MS_EXCEPTION_IF_NULL(runtime_instance);
     runtime_instance->PreInit();
   }
+#endif
 }
+#endif
 
 void InitPipeline() {
   // set python env flag
   mindspore::parse::python_adapter::set_python_env_flag(true);
+#ifndef ENABLE_SECURITY
   // Startup profiling before open tsd
   StartUpProfiling();
+#endif
   // open tsd before ge initialize
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -1438,6 +1452,7 @@ void ClearResAtexit() {
   parse::python_adapter::ResetPythonScope();
   abstract::AnalysisResultCacheMgr::GetInstance().Clear();
   abstract::AnalysisContext::ClearContext();
+  abstract::AnalysisSchedule::GetInstance().Stop();
 #ifdef ENABLE_DEBUGGER
   Debugger::GetInstance()->Reset();
 #endif

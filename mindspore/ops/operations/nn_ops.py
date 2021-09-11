@@ -1666,8 +1666,8 @@ class _Pool(PrimitiveWithInfer):
 
         for shape_value in out_shape:
             if shape_value <= 0:
-                raise ValueError(f"For '{self.name}' The kernel size is not valid, "
-                                 f"please check if it is larger than data's shape size.")
+                raise ValueError(f"For '{self.name}', the kernel size is not valid, "
+                                 f"the input shape: {x_shape}, strides shape: {self.strides}.")
         return out_shape
 
     def infer_dtype(self, x_dtype):
@@ -1923,7 +1923,7 @@ class MaxPool3D(PrimitiveWithInfer):
         if isinstance(self.pad_list, int):
             self.pad_list = (self.pad_list,) * 6
         if len(self.pad_list) == 3:
-            self.pad_list = (pad_list[0], pad_list[0], pad_list[1], pad_list[1], pad_list[2], pad_list[3])
+            self.pad_list = (pad_list[0], pad_list[0], pad_list[1], pad_list[1], pad_list[2], pad_list[2])
         if len(self.pad_list) != 3 and len(self.pad_list) != 6:
             raise ValueError(f"For `maxpool3d` attr 'pad_list' should be an positive int number or a tuple of "
                              f"three or six positive int numbers, but got `{len(self.pad_list)}` numbers.")
@@ -1951,11 +1951,11 @@ class MaxPool3D(PrimitiveWithInfer):
             out_w = math.ceil(input_w / stride_w)
         else:
             out_d = ((input_d + self.pad_list[0] + self.pad_list[1] -
-                      (self.kernel_size[0] - 1) - 1) / stride_d) + 1
+                      (kernel_d - 1) - 1) / stride_d) + 1
             out_h = ((input_h + self.pad_list[2] + self.pad_list[3] -
-                      (self.kernel_size[1] - 1) - 1) / stride_h) + 1
+                      (kernel_h - 1) - 1) / stride_h) + 1
             out_w = ((input_w + self.pad_list[4] + self.pad_list[5] -
-                      (self.kernel_size[2] - 1) - 1) / stride_w) + 1
+                      (kernel_w - 1) - 1) / stride_w) + 1
             if self.ceil_mode:
                 out_d = math.ceil(out_d)
                 out_h = math.ceil(out_h)
@@ -2292,6 +2292,9 @@ class TopK(PrimitiveWithInfer):
     """
     Finds values and indices of the `k` largest entries along the last dimension.
 
+    .. warning::
+        - If sorted set to 'False', it will use aicpu operator, performance may be reduced.
+
     If the `input_x` is a one-dimensional Tensor, finds the `k` largest entries in the Tensor,
     and outputs its value and index as a Tensor. Therefore, values[`k`] is the `k` largest item in `input_x`,
     and its index is indices [`k`].
@@ -2307,7 +2310,7 @@ class TopK(PrimitiveWithInfer):
 
     Args:
         sorted (bool): If true, the obtained elements will
-            be sorted by the values in descending order. Default: False.
+            be sorted by the values in descending order. Default: True.
 
     Inputs:
         - **input_x** (Tensor) - Input to be computed, data type must be float16, float32 or int32.
@@ -2339,9 +2342,10 @@ class TopK(PrimitiveWithInfer):
     """
 
     @prim_attr_register
-    def __init__(self, sorted=False):
+    def __init__(self, sorted=True):
         """Initialize TopK."""
-        validator.check_value_type("sorted", sorted, [bool], self.name)
+        self.sorted = validator.check_value_type("sorted", sorted, [bool], self.name)
+        self.add_prim_attr("sorted", self.sorted)
         self.init_prim_io_names(inputs=['input', 'k'],
                                 outputs=['values', 'indices'])
 
@@ -3418,7 +3422,6 @@ class DropoutGenMask(Primitive):
         validator.check_value_type("Seed0", Seed0, [int], self.name)
         validator.check_value_type("Seed1", Seed1, [int], self.name)
         self.add_prim_attr("_random_effect", True)
-        self.add_prim_attr('side_effect_mem', True)
 
 
 class DropoutDoMask(Primitive):
@@ -4029,13 +4032,12 @@ class BCEWithLogitsLoss(PrimitiveWithInfer):
     Adds sigmoid activation function to input `logits`, and uses the given logits to compute binary cross entropy
     between the logits and the label.
 
-    Sets input logits as :math:`X`, input label as :math:`Y`, output as :math:`L`. Then,
+    Sets input logits as :math:`X`, input label as :math:`Y`, input weight as :math:`W`, output as :math:`L`. Then,
 
     .. math::
 
         \begin{array}{ll} \\
-            p_{ij} = sigmoid(X_{ij}) = \frac{1}{1 + e^{-X_{ij}}} \\
-            L_{ij} = -[Y_{ij} * log(p_{ij}) + (1 - Y_{ij})log(1 - p_{ij})]
+            L_{ij} = -W_{ij}[Y_{ij}log(X_{ij}) + (1 - Y_{ij})log(1 - X_{ij})]
         \end{array}
 
     :math:`i` indicates the :math:`i^{th}` sample, :math:`j` indicates the category. Then,
@@ -4174,19 +4176,19 @@ class Pad(PrimitiveWithInfer):
                 raise ValueError('The shape of paddings must be (n, 2).')
         self.paddings = paddings
 
-    def infer_shape(self, x):
+    def infer_shape(self, x_shape):
+        validator.check_int(len(self.paddings), len(x_shape), Rel.EQ, 'paddings.shape', self.name)
         paddings = np.array(self.paddings)
-        validator.check_int(paddings.size, len(x) * 2, Rel.EQ, 'paddings.shape', self.name)
         if not np.all(paddings >= 0):
             raise ValueError('All elements of paddings must be >= 0.')
         y_shape = ()
         for i in range(int(paddings.size / 2)):
-            y_shape += ((x[i] + paddings[i, 0] + paddings[i, 1]),)
+            y_shape += ((x_shape[i] + paddings[i, 0] + paddings[i, 1]),)
         return y_shape
 
-    def infer_dtype(self, x):
-        validator.check_subclass("input_x", x, mstype.tensor, self.name)
-        return x
+    def infer_dtype(self, x_dtype):
+        validator.check_subclass("input_x", x_dtype, mstype.tensor, self.name)
+        return x_dtype
 
 
 class MirrorPad(PrimitiveWithInfer):
@@ -4573,7 +4575,7 @@ class AdamWeightDecay(PrimitiveWithInfer):
 
     :math:`m` represents the 1st moment vector, :math:`v` represents the 2nd moment vector, :math:`g` represents
     `gradient`, :math:`\beta_1, \beta_2` represent `beta1` and `beta2`,
-    :math:`\lr` represents `learning_rate`, :math:`w` represents `var`, :math:`decay` represents `weight_decay`,
+    :math:`lr` represents `learning_rate`, :math:`w` represents `var`, :math:`decay` represents `weight_decay`,
     :math:`\epsilon` represents `epsilon`.
 
     Args:
@@ -4643,11 +4645,12 @@ class AdamWeightDecay(PrimitiveWithInfer):
         return var_shape, m_shape, v_shape
 
     def infer_dtype(self, var_dtype, m_dtype, v_dtype, lr_dtype, beta1_dtype, beta2_dtype,
-                    epsilon_dtype, decay, grad_dtype):
+                    epsilon_dtype, decay_dtype, grad_dtype):
         args = {"var": var_dtype, "m": m_dtype, "v": v_dtype, "grad": grad_dtype}
         validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
 
-        args = {"lr": lr_dtype, "beta1": beta1_dtype, "beta2": beta2_dtype, "epsilon": epsilon_dtype, "decay": decay}
+        args = {"lr": lr_dtype, "beta1": beta1_dtype, "beta2": beta2_dtype, "epsilon": epsilon_dtype,
+                "decay": decay_dtype}
         validator.check_scalar_or_tensor_types_same(args, [mstype.float32], self.name, True)
         return var_dtype, m_dtype, v_dtype
 
@@ -9042,3 +9045,116 @@ class ApplyAdagradDA(Primitive):
     def __init__(self, use_locking=False):
         """Initialize ApplyAdagradDA"""
         validator.check_value_type("use_locking", use_locking, [bool], self.name)
+
+
+class SparseApplyRMSProp(Primitive):
+    r"""
+    Update relevant entries according to the rmsprop algorithm.
+
+    .. math::
+        \begin{array}{ll} \\
+            ms = rho * ms_{t-1} + (1 - rho) * grad * grad \\
+            mom = momentum * mom_{t-1} + lr * grad / sqrt(ms + epsilon) \\
+            var = var - mom
+        \end{array}
+
+    Inputs of `var`, `ms`, `mom` and `grad` comply with the implicit type conversion rules
+    to make the data types consistent.
+    If they have different data types, lower priority data type will be converted to
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+
+    Args:
+        rho (float): Decay rate. The value should between 0 and 1, otherwise the behavior is undefined.
+        momentum (float): Momentum. The value should be greater or equal to 0, otherwise the behavior is undefined.
+        epsilon (float): A small value added for numerical stability. The value should be greater than 0,
+                         otherwise the behavior is undefined.
+        use_locking (bool): If `True`, updating of the var, ms, and mom tensors is protected by a lock;
+                            otherwise the behavior is undefined, but may exhibit less contention. Default: False.
+
+    Inputs:
+        - **var** (Parameter) - Variable to be updated. The data type must be float16 or float32.
+          The shape is :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
+        - **ms** (Parameter) - The dict of mutable tensor ms. Must have the same shape and dtype as `var`.
+        - **mom** (Parameter) - The dict of mutable tensor mom. Must have the same shape and dtype as `var`.
+        - **lr** ([Number, Tensor]) - Learning rate. Must be a scalar. With float16 or float32 data type.
+        - **grad** (Tensor) - A tensor for gradient. Must have the same shape and dtype as `var`.
+        - **indices** (Tensor) - A tensor of indices in the first dimension of `var`, `ms` and `mom`.
+          If there are duplicates in `indices`, the behavior is undefined. Must be one of the
+          following types: int32, int64 and indices.shape[0] = var.shape[0].
+
+    Outputs:
+        Tuple of 3 Tensors, the updated parameters.
+
+        - **var** (Tensor) -  The same shape and data type as `var`.
+        - **ms** (Tensor) - The same shape and data type as `ms`.
+        - **mom** (Tensor) - The same shape and data type as `mom`.
+
+    Raises:
+        TypeError: If `var`, `ms` or `mom` is not a Parameter.
+        TypeError: If `grad` or `indices` is not a Tensor.
+        TypeError: If dtype of `var`, `ms`, `mom`, `lr`, `grad` is neither float16 nor float32.
+        TypeError: If dtype of `indices` is neither int32 nor int64.
+        TypeError: If `lr` is neither a Number or a Tensor.
+        TypeError: If `use_locking` is not a bool.
+        TypeError: If dtype of `epsilon`, `rho`, `momentum` is not a float.
+        ValueError: If shape of `ms`, `mom`, `grad` is not same as `var`.
+        ValueError: If the shape size of `lr` is not 0.
+        ValueError: If shape of `indices` is not same as shape of first dimension of `var`.
+        ValueError: If `epsilon` is less than or equal to 0.
+        ValueError: If `momentum` is less than 0.
+        ValueError: If `rho` is less than 0 or greater than 1.
+        ValueError: If dimension of `var` is less than 1.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> class SparseApplyRMSPropNet(nn.Cell):
+        ...     def __init__(self, rho, momentum, epsilon, use_locking=False):
+        ...         super(SparseApplyRMSPropNet, self).__init__()
+        ...         self.sparse_apply_r_m_s_prop = P.SparseApplyRMSProp(rho, momentum, epsilon, use_locking)
+        ...         self.var = Parameter(Tensor(np.array([[0.6, 0.3], [0.1, 0.5]]).astype(np.float32)), name="var")
+        ...         self.ms = Parameter(Tensor(np.array([[0.2, 0.4], [0.1, 0.3]]).astype(np.float32)), name="ms")
+        ...         self.mom = Parameter(Tensor(np.array([[0.3, 0.1], [0.3, 0.6]]).astype(np.float32)), name="mom")
+        ...     def construct(self, lr, grad, indices):
+        ...         out = self.sparse_apply_r_m_s_prop(self.var, self.ms, self.mom, lr, grad, indices)
+        ...         return out
+        ...
+        >>> rho = 0.2
+        >>> momentum = 0.01
+        >>> epsilon = 1e-6
+        >>> net = SparseApplyRMSPropNet(rho, momentum, epsilon)
+        >>> lr = 0.01
+        >>> grad = Tensor(np.array([[0.3, 0.7], [0.1, 0.8]]).astype(np.float32))
+        >>> indices = Tensor(np.array([0, 1], dtype=np.int32))
+        >>> out = net(lr, grad, indices)
+        >>> print(out)
+        (Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 5.88035822e-01,  2.88811117e-01],
+         [ 9.10239667e-02,  4.83422279e-01]]), Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 1.12000003e-01,  4.72000003e-01],
+         [ 2.80000009e-02,  5.72000027e-01]]), Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 1.19641740e-02,  1.11888833e-02],
+         [ 8.97603668e-03,  1.65777095e-02]]))
+    """
+
+    __mindspore_signature__ = (
+        sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('ms', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('mom', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('lr', dtype=sig.sig_dtype.T1),
+        sig.make_sig('grad', dtype=sig.sig_dtype.T),
+        sig.make_sig('indices', dtype=sig.sig_dtype.T2)
+    )
+
+    @prim_attr_register
+    def __init__(self, rho, momentum, epsilon, use_locking=False):
+        """"Initialize SparseApplyRMSProp"""
+        validator.check_value_type("rho", rho, [float], self.name)
+        validator.check_value_type("momentum", momentum, [float], self.name)
+        validator.check_value_type("epsilon", epsilon, [float], self.name)
+        validator.check_value_type("use_locking", use_locking, [bool], self.name)
+        self.epsilon = validator.check_number("epsilon", epsilon, 0.0, Rel.GT, self.name)
+        self.momentum = validator.check_number("momentum", momentum, 0.0, Rel.GE, self.name)
+        self.rho = validator.check_float_range(rho, 0.0, 1.0, Rel.INC_BOTH, "rho", self.name)

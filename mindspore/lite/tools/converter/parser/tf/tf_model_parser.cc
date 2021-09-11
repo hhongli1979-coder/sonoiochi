@@ -97,6 +97,7 @@ int GetShapeSize(const tensorflow::TensorProto &tensor_proto) {
   auto &tensor_shape = tensor_proto.tensor_shape();
   int shape_size = 1;
   for (int i = 0; i < tensor_shape.dim_size(); i++) {
+    MS_CHECK_INT_MUL_NOT_OVERFLOW(shape_size, tensor_shape.dim(i).size(), 0);
     shape_size *= tensor_shape.dim(i).size();
   }
   return shape_size;
@@ -582,6 +583,7 @@ FuncGraphPtr TFModelParser::Parse(const converter::ConverterParameters &flag) {
     return nullptr;
   }
   auto unify_format = std::make_shared<UnifyFormatToNHWC>(kFmkTypeTf, false);
+  MS_CHECK_TRUE_RET(unify_format != nullptr, nullptr);
   if (!unify_format->Run(res_graph_)) {
     MS_LOG(ERROR) << "Run insert transpose failed.";
     return nullptr;
@@ -662,7 +664,7 @@ STATUS TFModelParser::ConvertSubgraphOutputs(std::map<std::string, const tensorf
     }
     sub_output_nodes.push_back(anf_node);
   }
-  if (MakeAnfGraphOutputs(&sub_output_nodes, sub_func_graph) != RET_OK) {
+  if (MakeAnfGraphOutputs(sub_output_nodes, sub_func_graph) != RET_OK) {
     MS_LOG(ERROR) << "cmake anf graph outputs node error";
     return RET_ERROR;
   }
@@ -733,6 +735,7 @@ STATUS TFModelParser::ConvertSubgraph() {
     }
 
     FuncGraphPtr sub_func_graph = std::make_shared<FuncGraph>();
+    MS_CHECK_TRUE_RET(sub_func_graph != nullptr, RET_ERROR);
     sub_func_graph->set_attr("graph_name", MakeValue(sub_graph_name));
     sub_func_graph->set_attr("fmk", MakeValue(static_cast<int>(converter::kFmkTypeTf)));
     std::unordered_map<std::string, AnfNodePtr> anf_sub_node_map;
@@ -925,7 +928,10 @@ STATUS TFModelParser::ConvertOps(const tensorflow::NodeDef &node_def,
   MS_ASSERT(func_graph_ptr != nullptr);
   STATUS status = RET_OK;
   const auto &op_type = node_def.op();
-  if (op_type == "Placeholder" || op_type == "Const" || op_type == "Identity" || op_type == "StopGradient") {
+  if (op_type == "Identity" || op_type == "StopGradient") {
+    return RET_OK;
+  } else if (op_type == "Placeholder" || op_type == "Const") {
+    node_output_num_[node_def.name()] = 1;
     return RET_OK;
   }
   MS_LOG(INFO) << "parse op : " << op_type;
@@ -1085,7 +1091,7 @@ STATUS TFModelParser::ConvertRootGraphOutputs() {
       }
     }
   }
-  auto status = MakeAnfGraphOutputs(&output_nodes, res_graph_);
+  auto status = MakeAnfGraphOutputs(output_nodes, res_graph_);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "make anf graph outputs node error";
     return status;
@@ -1094,22 +1100,22 @@ STATUS TFModelParser::ConvertRootGraphOutputs() {
   ConverterContext::GetInstance()->SetGraphOutputTensorNames(graph_output_names_);
   return RET_OK;
 }
-STATUS TFModelParser::MakeAnfGraphOutputs(std::vector<AnfNodePtr> *output_nodes, const FuncGraphPtr &anf_graph) {
-  if (output_nodes->empty() || anf_graph == nullptr) {
+STATUS TFModelParser::MakeAnfGraphOutputs(const std::vector<AnfNodePtr> &output_nodes, const FuncGraphPtr &anf_graph) {
+  if (output_nodes.empty() || anf_graph == nullptr) {
     MS_LOG(ERROR) << "anf output nodes empty or  null anf graph";
     return RET_ERROR;
   }
-  if (output_nodes->size() > 1) {
-    std::vector<AnfNodePtr> *make_tuple_inputs = output_nodes;
+  if (output_nodes.size() > 1) {
+    std::vector<AnfNodePtr> make_tuple_inputs = output_nodes;
     auto make_tuple_prim_ptr = std::make_shared<lite::MakeTuple>();
     if (make_tuple_prim_ptr == nullptr) {
       MS_LOG(ERROR) << "new MakeTuple failed";
       return RET_NULL_PTR;
     }
     auto make_tuple_prim = NewValueNode(make_tuple_prim_ptr);
-    make_tuple_inputs->insert(make_tuple_inputs->begin(), make_tuple_prim);
-    auto make_tuple_cnode = anf_graph->NewCNode(*make_tuple_inputs);
-    make_tuple_cnode->set_fullname_with_scope("return tuple");
+    make_tuple_inputs.insert(make_tuple_inputs.begin(), make_tuple_prim);
+    auto make_tuple_cnode = anf_graph->NewCNode(make_tuple_inputs);
+    make_tuple_cnode->set_fullname_with_scope("return_tuple");
 
     auto return_prim_ptr = std::make_shared<lite::Return>();
     if (return_prim_ptr == nullptr) {
@@ -1128,7 +1134,7 @@ STATUS TFModelParser::MakeAnfGraphOutputs(std::vector<AnfNodePtr> *output_nodes,
       return RET_NULL_PTR;
     }
     auto value_node = NewValueNode(return_prim_ptr);
-    std::vector<AnfNodePtr> op_inputs{value_node, output_nodes->front()};
+    std::vector<AnfNodePtr> op_inputs{value_node, output_nodes.front()};
     auto return_cnode = anf_graph->NewCNode(op_inputs);
     return_cnode->set_fullname_with_scope("Return");
     anf_graph->set_return(return_cnode);
@@ -1139,6 +1145,7 @@ STATUS TFModelParser::MakeAnfGraphOutputs(std::vector<AnfNodePtr> *output_nodes,
 int TFModelParser::TF2AnfAdjust(const std::set<FuncGraphPtr> &all_func_graphs) {
   for (const auto &func_graph : all_func_graphs) {
     auto functionalize_control_op_pass = std::make_shared<opt::FunctionalizeControlOpPass>();
+    MS_CHECK_TRUE_RET(functionalize_control_op_pass != nullptr, RET_ERROR);
     if (!functionalize_control_op_pass->Run(func_graph)) {
       MS_LOG(ERROR) << "functionalize control op pass failed.";
       ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);

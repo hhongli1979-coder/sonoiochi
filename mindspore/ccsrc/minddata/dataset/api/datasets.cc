@@ -91,9 +91,11 @@
 #include "minddata/dataset/engine/ir/datasetops/source/celeba_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/cifar100_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/cifar10_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/cityscapes_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/clue_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/coco_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/csv_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/div2k_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/flickr_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/image_folder_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/random_node.h"
@@ -101,6 +103,7 @@
 #include "minddata/dataset/engine/ir/datasetops/source/manifest_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/minddata_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/tf_record_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/usps_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/voc_node.h"
 #endif
 
@@ -176,7 +179,9 @@ std::shared_ptr<PullIterator> Dataset::CreatePullBasedIterator(std::vector<std::
 
   std::shared_ptr<PullIterator> iter = std::make_shared<PullIterator>();
   Status rc = iter->BuildAndLaunchTree(ds);
-  if (rc.IsError()) MS_LOG(ERROR) << "CreateIterator: Iterator exception caught: " << rc;
+  if (rc.IsError()) {
+    MS_LOG(ERROR) << "CreateIterator: Iterator exception caught: " << rc;
+  }
   RETURN_SECOND_IF_ERROR(rc, nullptr);
   return iter;
 }
@@ -203,7 +208,12 @@ bool Dataset::DeviceQueueCharIF(const std::vector<char> &queue_name, const std::
 
   // Get ToDevice consumer
   auto consumer = std::make_unique<ToDevice>(num_epochs);
-  ToDevice *consumer_ = consumer.get();
+  ToDevice *consumer_ptr = consumer.get();
+  if (consumer_ptr == nullptr) {
+    MS_LOG(ERROR) << "ToDevice: Failed to get consumer.";
+    return false;
+  }
+
   rc = consumer->Init(ds);
   if (rc.IsError()) {
     MS_LOG(ERROR) << "ToDevice: Failed to init. Error status: " << rc;
@@ -212,7 +222,7 @@ bool Dataset::DeviceQueueCharIF(const std::vector<char> &queue_name, const std::
   runtime_context->AssignConsumer(std::move(consumer));
 
   // Send data to device
-  rc = consumer_->Send();
+  rc = consumer_ptr->Send();
   if (rc.IsError()) {
     MS_LOG(ERROR) << "ToDevice: Failed to send data to device. Error status: " << rc;
     return false;
@@ -241,16 +251,22 @@ bool Dataset::SaveCharIF(const std::vector<char> &dataset_path, int32_t num_file
     MS_LOG(ERROR) << "CreateSaver failed." << rc;
     return false;
   }
-  SaveToDisk *consumer_ = consumer.get();
+  SaveToDisk *consumer_ptr = consumer.get();
+  if (consumer_ptr == nullptr) {
+    MS_LOG(ERROR) << "ToDevice: Failed to get consumer.";
+    return false;
+  }
+
   rc = consumer->Init(ds->IRNode());
   if (rc.IsError()) {
     MS_LOG(ERROR) << "CreateSaver failed." << rc;
     return false;
   }
+
   runtime_context->AssignConsumer(std::move(consumer));
 
   // Save data into file
-  rc = consumer_->Save();
+  rc = consumer_ptr->Save();
   if (rc.IsError()) {
     MS_LOG(ERROR) << "Saver: Failed to save data into file. Error status: " << rc;
     return false;
@@ -411,7 +427,9 @@ ConcatDataset::ConcatDataset(const std::vector<std::shared_ptr<Dataset>> &datase
 FilterDataset::FilterDataset(std::shared_ptr<Dataset> input, std::function<MSTensorVec(MSTensorVec)> predicate,
                              const std::vector<std::vector<char>> &input_columns) {
   std::shared_ptr<TensorOp> c_func = nullptr;
-  if (predicate) c_func = std::make_shared<CFuncOp>(std::bind(FuncPtrConverter, predicate, std::placeholders::_1));
+  if (predicate) {
+    c_func = std::make_shared<CFuncOp>(std::bind(FuncPtrConverter, predicate, std::placeholders::_1));
+  }
   auto ds = std::make_shared<FilterNode>(input->IRNode(), c_func, VectorCharToString(input_columns));
 
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
@@ -892,6 +910,35 @@ Cifar100Dataset::Cifar100Dataset(const std::vector<char> &dataset_dir, const std
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
 
+CityscapesDataset::CityscapesDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
+                                     const std::vector<char> &quality_mode, const std::vector<char> &task, bool decode,
+                                     const std::shared_ptr<Sampler> &sampler,
+                                     const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  auto ds = std::make_shared<CityscapesNode>(CharToString(dataset_dir), CharToString(usage), CharToString(quality_mode),
+                                             CharToString(task), decode, sampler_obj, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+
+CityscapesDataset::CityscapesDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
+                                     const std::vector<char> &quality_mode, const std::vector<char> &task, bool decode,
+                                     const Sampler *sampler, const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  auto ds = std::make_shared<CityscapesNode>(CharToString(dataset_dir), CharToString(usage), CharToString(quality_mode),
+                                             CharToString(task), decode, sampler_obj, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+
+CityscapesDataset::CityscapesDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
+                                     const std::vector<char> &quality_mode, const std::vector<char> &task, bool decode,
+                                     const std::reference_wrapper<Sampler> sampler,
+                                     const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler.get().Parse();
+  auto ds = std::make_shared<CityscapesNode>(CharToString(dataset_dir), CharToString(usage), CharToString(quality_mode),
+                                             CharToString(task), decode, sampler_obj, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+
 CLUEDataset::CLUEDataset(const std::vector<std::vector<char>> &dataset_files, const std::vector<char> &task,
                          const std::vector<char> &usage, int64_t num_samples, ShuffleMode shuffle, int32_t num_shards,
                          int32_t shard_id, const std::shared_ptr<DatasetCache> &cache) {
@@ -933,6 +980,33 @@ CSVDataset::CSVDataset(const std::vector<std::vector<char>> &dataset_files, char
   auto ds =
     std::make_shared<CSVNode>(VectorCharToString(dataset_files), field_delim, column_defaults,
                               VectorCharToString(column_names), num_samples, shuffle, num_shards, shard_id, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+
+DIV2KDataset::DIV2KDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
+                           const std::vector<char> &downgrade, int32_t scale, bool decode,
+                           const std::shared_ptr<Sampler> &sampler, const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  auto ds = std::make_shared<DIV2KNode>(CharToString(dataset_dir), CharToString(usage), CharToString(downgrade), scale,
+                                        decode, sampler_obj, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+
+DIV2KDataset::DIV2KDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
+                           const std::vector<char> &downgrade, int32_t scale, bool decode, const Sampler *sampler,
+                           const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  auto ds = std::make_shared<DIV2KNode>(CharToString(dataset_dir), CharToString(usage), CharToString(downgrade), scale,
+                                        decode, sampler_obj, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+
+DIV2KDataset::DIV2KDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
+                           const std::vector<char> &downgrade, int32_t scale, bool decode,
+                           const std::reference_wrapper<Sampler> sampler, const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler.get().Parse();
+  auto ds = std::make_shared<DIV2KNode>(CharToString(dataset_dir), CharToString(usage), CharToString(downgrade), scale,
+                                        decode, sampler_obj, cache);
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
 
@@ -1150,6 +1224,14 @@ TextFileDataset::TextFileDataset(const std::vector<std::vector<char>> &dataset_f
                                  const std::shared_ptr<DatasetCache> &cache) {
   auto ds = std::make_shared<TextFileNode>(VectorCharToString(dataset_files), num_samples, shuffle, num_shards,
                                            shard_id, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+
+USPSDataset::USPSDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage, int64_t num_samples,
+                         ShuffleMode shuffle, int32_t num_shards, int32_t shard_id,
+                         const std::shared_ptr<DatasetCache> &cache) {
+  auto ds = std::make_shared<USPSNode>(CharToString(dataset_dir), CharToString(usage), num_samples, shuffle, num_shards,
+                                       shard_id, cache);
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
 

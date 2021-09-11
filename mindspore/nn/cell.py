@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -336,7 +336,7 @@ class Cell(Cell_):
                 res.append(self.cast(item, dst_type))
         return tuple(res)
 
-    def do_parameter_broadcast(self):
+    def _do_parameter_broadcast(self):
         if context.get_auto_parallel_context("parallel_mode") == ParallelMode.DATA_PARALLEL:
             if not self.parameter_broadcast_done:
                 _pynative_executor.parameter_broadcast(self, self.phase, self._auto_parallel_mode)
@@ -392,7 +392,7 @@ class Cell(Cell_):
             return out
 
         # Run in PyNative mode.
-        self.do_parameter_broadcast()
+        self._do_parameter_broadcast()
         for item in inputs:
             if isinstance(item, numpy.ndarray):
                 raise TypeError("The cell inputs should not be numpy arrays.")
@@ -671,6 +671,12 @@ class Cell(Cell_):
         return _cell_graph_executor(self, *new_inputs, phase=self.phase)
 
     def auto_parallel_compile_and_run(self):
+        """
+        Whether or not to execute compile and run.
+
+        Returns:
+            bool, `_auto_parallel_compile_and_run` value.
+        """
         return self._auto_parallel_compile_and_run
 
     def exec_checkpoint_graph(self):
@@ -860,6 +866,15 @@ class Cell(Cell_):
         return param_dict
 
     def parameters_broadcast_dict(self, recurse=True):
+        """
+        Gets the parameters broadcast dictionary of this cell.
+
+        Args:
+            recurse (bool): Whether contains the parameters of subcells. Default: True.
+
+        Returns:
+            OrderedDict, return parameters broadcast dictionary.
+        """
         param_dict = OrderedDict()
         for param in self.get_parameters(expand=recurse):
             if param.layerwise_parallel is False:
@@ -1130,29 +1145,29 @@ class Cell(Cell_):
         self._add_init_args(**flags)
         return self
 
-    def set_acc(self, acc_type):
+    def set_boost(self, boost_type):
         """
         In order to improve the network performance, configure the network auto enable to
         accelerate the algorithm in the algorithm library.
 
-        If `acc_type is not in the algorithm library`, Please view the algorithm in the algorithm library
+        If `boost_type is not in the algorithm library`, Please view the algorithm in the algorithm library
         through `algorithm library`.
 
         Note:
             Some acceleration algorithms may affect the accuracy of the network, please choose carefully.
 
         Args:
-            acc_type (str): accelerate algorithm.
+            boost_type (str): accelerate algorithm.
 
         Returns:
             Cell, the cell itself.
 
         Raises:
-            ValueError: If acc_type is not in the algorithm library.
+            ValueError: If boost_type is not in the algorithm library.
         """
-        if acc_type not in ("less_bn",):
-            raise ValueError("The acc_type is not in the algorithm library.")
-        flags = {"less_bn": acc_type == "less_bn"}
+        if boost_type not in ("less_bn",):
+            raise ValueError("The boost_type is not in the algorithm library.")
+        flags = {"less_bn": boost_type == "less_bn"}
         self.add_flags_recursive(**flags)
         return self
 
@@ -1295,7 +1310,7 @@ class Cell(Cell_):
                 self._scope = prefix
             elif not self._scope.startswith(prefix):
                 self._scope = prefix + self._scope
-        elif not self._scope is None and self._scope.startswith(prefix):
+        elif self._scope is not None and self._scope.startswith(prefix):
             self._scope = self._scope[len(prefix):]
 
     def _mp_comm_recompute(self, mp_comm_recompute=True):
@@ -1347,9 +1362,10 @@ class Cell(Cell_):
 
         Args:
             mp_comm_recompute (bool): Specifies whether the model parallel communication operators
-        in the cell are recomputed in auto parallel or semi auto parallel mode. Default: True.
+                in the cell are recomputed in auto parallel or semi auto parallel mode. Default: True.
             parallel_optimizer_comm_recompute (bool): Specifies whether the communication operator allgathers
-        introduced by optimizer shard are recomputed in auto parallel or semi auto parallel mode. Default: False.
+                introduced by optimizer shard are recomputed in auto parallel or semi auto parallel mode.
+                Default: False.
         """
         self._recompute()
         if 'mp_comm_recompute' in kwargs.keys():

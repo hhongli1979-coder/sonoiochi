@@ -15,6 +15,7 @@
  */
 
 #include "nnacl/fp32/pack_fp32.h"
+#include "nnacl/fp32/matmul_fp32.h"
 
 void PackWeightKHWToHWKFp32(const void *src, void *dst, int plane, int channel) {
   PackNCHWToNHWCFp32(src, dst, 1, plane, channel, 0, 0);
@@ -106,22 +107,13 @@ void PackNHWCToNC4HW4Fp32(const void *src, void *dst, int batch, int plane, int 
     }
   }
 }
+
 void PackNCHWToNC4HW4Fp32(const void *src, void *dst, int batch, int plane, int channel) {
   int c4 = UP_DIV(channel, C4NUM);
   for (int b = 0; b < batch; b++) {
     int src_offset = b * plane * channel;
     int dst_offset = b * plane * c4 * C4NUM;
-    for (int c = 0; c < channel; c++) {
-      int c4_block_num = c / C4NUM;
-      int c4_block_rem = c % C4NUM;
-      int src_c_offset = src_offset + c * plane;
-      int dst_c_offset = dst_offset + c4_block_num * plane * C4NUM;
-      for (int k = 0; k < plane; k++) {
-        int src_kernel_offset = src_c_offset + k;
-        int dst_kernel_offset = dst_c_offset + C4NUM * k + c4_block_rem;
-        ((float *)dst + dst_kernel_offset)[0] = ((float *)src + src_kernel_offset)[0];
-      }
-    }
+    RowMajor2Col4Major((const float *)src + src_offset, (float *)dst + dst_offset, channel, plane);
   }
 }
 
@@ -337,8 +329,8 @@ void PackNC4HW4ToNHWCFp32(const void *src, void *dst, int batch, int plane, int 
       for (int c = 0; c < c4 - 1; c++) {
         int src_c_offset = src_kernel_offset + c * plane * C4NUM;
         int dst_c_offset = dst_kernel_offset + c * C4NUM;
-#ifdef ENABLE_NEON
-        vst1q_f32((float *)dst + dst_c_offset, vld1q_f32((float *)src + src_c_offset));
+#if defined(ENABLE_NEON) || defined(ENABLE_SSE)
+        MS_STQ_F32((float *)dst + dst_c_offset, MS_LDQ_F32((float *)src + src_c_offset));
 #else
         ((float *)dst + dst_c_offset)[0] = ((float *)src + src_c_offset)[0];
         ((float *)dst + dst_c_offset)[1] = ((float *)src + src_c_offset)[1];
@@ -351,6 +343,41 @@ void PackNC4HW4ToNHWCFp32(const void *src, void *dst, int batch, int plane, int 
       for (int i = 0; i < res_c; i++) {
         int src_res_c_offset = src_kernel_offset + (c4 - 1) * C4NUM * plane + i;
         int dst_res_c_offset = dst_kernel_offset + (c4 - 1) * C4NUM + i;
+        ((float *)dst + dst_res_c_offset)[0] = ((float *)src + src_res_c_offset)[0];
+      }
+    }
+  }
+}
+
+void PackNC8HW8ToNHWCFp32(const void *src, void *dst, int batch, int plane, int channel) {
+  int c8 = UP_DIV(channel, C8NUM);
+  for (int b = 0; b < batch; b++) {
+    int src_offset = b * plane * c8 * C8NUM;
+    int dst_offset = b * plane * channel;
+    for (int k = 0; k < plane; k++) {
+      int src_kernel_offset = src_offset + k * C8NUM;
+      int dst_kernel_offset = dst_offset + k * channel;
+      for (int c = 0; c < c8 - 1; c++) {
+        int src_c_offset = src_kernel_offset + c * plane * C8NUM;
+        int dst_c_offset = dst_kernel_offset + c * C8NUM;
+#ifdef ENABLE_AVX
+        MS_ST256_F32((float *)dst + dst_c_offset, MS_LD256_F32((float *)src + src_c_offset));
+#else
+        ((float *)dst + dst_c_offset)[0] = ((float *)src + src_c_offset)[0];
+        ((float *)dst + dst_c_offset)[1] = ((float *)src + src_c_offset)[1];
+        ((float *)dst + dst_c_offset)[2] = ((float *)src + src_c_offset)[2];
+        ((float *)dst + dst_c_offset)[3] = ((float *)src + src_c_offset)[3];
+        ((float *)dst + dst_c_offset)[4] = ((float *)src + src_c_offset)[4];
+        ((float *)dst + dst_c_offset)[5] = ((float *)src + src_c_offset)[5];
+        ((float *)dst + dst_c_offset)[6] = ((float *)src + src_c_offset)[6];
+        ((float *)dst + dst_c_offset)[7] = ((float *)src + src_c_offset)[7];
+#endif
+      }
+      // res part
+      int res_c = channel - (c8 - 1) * C8NUM;
+      for (int i = 0; i < res_c; i++) {
+        int src_res_c_offset = src_kernel_offset + (c8 - 1) * C8NUM * plane + i;
+        int dst_res_c_offset = dst_kernel_offset + (c8 - 1) * C8NUM + i;
         ((float *)dst + dst_res_c_offset)[0] = ((float *)src + src_res_c_offset)[0];
       }
     }

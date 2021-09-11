@@ -18,6 +18,7 @@
 #include "abstract/utils.h"
 #include "abstract/param_validator.h"
 #include "utils/ms_utils.h"
+#include "utils/check_convert_utils.h"
 
 namespace mindspore {
 namespace abstract {
@@ -278,7 +279,8 @@ AbstractBasePtr InferImplMatMul(const AnalysisEnginePtr &, const PrimitivePtr &p
                                 const AbstractBasePtrList &args_spec_list) {
   constexpr auto kMatMulInputNum = 2;
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, kMatMulInputNum);
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(args_spec_list.size()), kGreaterEqual,
+                                           kMatMulInputNum, op_name);
   auto x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
   MS_EXCEPTION_IF_NULL(x);
   MS_EXCEPTION_IF_NULL(x->shape());
@@ -328,6 +330,14 @@ AbstractBasePtr InferImplMatMul(const AnalysisEnginePtr &, const PrimitivePtr &p
   TypePtr x_type = x->element()->GetTypeTrack();
   if (x_type->type_id() == TypeId::kNumberTypeInt8) {
     x_type = kInt32;
+  }
+  if (primitive->HasAttr("cast_type")) {
+    auto out_type = primitive->GetAttr("cast_type");
+    MS_EXCEPTION_IF_NULL(out_type);
+    if (!out_type->isa<Type>()) {
+      MS_EXCEPTION(ValueError) << "MatMul cast_type must be a `Type`";
+    }
+    x_type = out_type->cast<TypePtr>();
   }
   return std::make_shared<AbstractTensor>(x_type, std::make_shared<Shape>(ret_shape, ret_min_shape, ret_max_shape));
 }
@@ -401,6 +411,14 @@ AbstractBasePtr InferImplBatchMatMul(const AnalysisEnginePtr &, const PrimitiveP
   if (x_type->type_id() == TypeId::kNumberTypeInt8) {
     x_type = kInt32;
   }
+  if (primitive->HasAttr("cast_type")) {
+    auto out_type = primitive->GetAttr("cast_type");
+    MS_EXCEPTION_IF_NULL(out_type);
+    if (!out_type->isa<Type>()) {
+      MS_EXCEPTION(ValueError) << "MatMul cast_type must be a `Type`";
+    }
+    x_type = out_type->cast<TypePtr>();
+  }
   return std::make_shared<AbstractTensor>(x_type, std::make_shared<Shape>(ret_shape, ret_min_shape, ret_max_shape));
 }
 
@@ -424,17 +442,11 @@ AbstractBasePtr InferImplLess(const AnalysisEnginePtr &, const PrimitivePtr &pri
   ShapeVector y_shape_max = y->shape()->max_shape().empty() ? y_shape : y->shape()->max_shape();
 
   auto out_shape = BroadcastShape(x_shape, y_shape);
-  if (out_shape.empty()) {
-    MS_LOG(EXCEPTION) << "Less op BroadcastShape fail: " << args_spec_list[0]->ToString() << ","
-                      << args_spec_list[1]->ToString();
-  }
   auto out_shape_min = BroadcastShape(x_shape_min, y_shape_min);
   auto out_shape_max = BroadcastShape(x_shape_max, y_shape_max);
-
   auto output_type = std::make_shared<Bool>();
-  auto ret =
-    std::make_shared<AbstractTensor>(output_type, std::make_shared<Shape>(out_shape, out_shape_min, out_shape_max));
-  return ret;
+  return std::make_shared<AbstractTensor>(output_type,
+                                          std::make_shared<Shape>(out_shape, out_shape_min, out_shape_max));
 }
 }  // namespace abstract
 }  // namespace mindspore

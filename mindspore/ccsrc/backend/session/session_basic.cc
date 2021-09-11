@@ -42,7 +42,7 @@
 #include "utils/utils.h"
 #include "debug/anf_ir_dump.h"
 #include "debug/dump_proto.h"
-#include "debug/common.h"
+#include "utils/file_utils.h"
 #include "utils/trace_base.h"
 #include "frontend/parallel/context.h"
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
@@ -182,6 +182,20 @@ BaseRef GetNodeOutputTensorFromInputs(const session::KernelWithIndex &node_outpu
       MS_LOG(EXCEPTION) << "Input idx:" << input_idx << "out of range:" << input_tensors.size();
     }
     if (graph->inputs()[input_idx] == node) {
+      size_t output_index = node_output_pair.second;
+      bool is_internal_output = graph->IsInternalOutput(node, output_index);
+      if (!is_internal_output && !AnfAlgo::IsParameterWeight(param_node) &&
+          input_tensors[input_idx]->device_address() != nullptr) {
+        TypeId type_id = AnfAlgo::GetOutputDeviceDataType(node, output_index);
+        if (type_id == kTypeUnknown) {
+          type_id = AnfAlgo::GetOutputInferDataType(node, output_index);
+        }
+        auto tensor = std::make_shared<tensor::Tensor>(*input_tensors[input_idx], type_id);
+        MS_EXCEPTION_IF_NULL(tensor);
+        tensor->set_device_address(input_tensors[input_idx]->device_address());
+        tensor->set_sync_status(kNeedSyncDeviceToHostImmediately);
+        return tensor;
+      }
       return input_tensors[input_idx];
     }
   }
@@ -1121,7 +1135,8 @@ ParameterPtr SessionBasic::CreateNewParameter(const AnfNodePtr &anf, KernelGraph
   return new_parameter;
 }
 
-KernelGraphPtr SessionBasic::ConstructKernelGraph(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) {
+KernelGraphPtr SessionBasic::ConstructKernelGraph(const AnfNodePtrList &lst, const AnfNodePtrList &outputs,
+                                                  bool common_opt) {
   std::unordered_map<AnfNodePtr, AnfNodePtr> other_graph_cnode;
   auto graph = NewKernelGraph();
   MS_EXCEPTION_IF_NULL(graph);
@@ -1161,7 +1176,9 @@ KernelGraphPtr SessionBasic::ConstructKernelGraph(const AnfNodePtrList &lst, con
   // Update Graph Dynamic Shape Attr
   UpdateGraphDynamicShapeAttr(NOT_NULL(graph));
   UpdateGraphAquireGilAttr(NOT_NULL(graph));
-  opt::BackendCommonOptimization(graph);
+  if (common_opt) {
+    opt::BackendCommonOptimization(graph);
+  }
   graph->SetInputNodes();
   SetInputNodeUsage(graph, manager);
   graph->SetOptimizerFlag();
@@ -1226,10 +1243,7 @@ void SessionBasic::GetSingleOpRunInfo(const CNodePtr cnode, OpRunInfo *run_info)
   run_info->abstract = abstract;
   const auto &shape = abstract->BuildShape();
   MS_EXCEPTION_IF_NULL(shape);
-  const auto &shape_info = shape->ToString();
-  if (shape_info.find("-1") != string::npos) {
-    run_info->is_dynamic_shape = true;
-  }
+  run_info->is_dynamic_shape = shape->IsDynamic();
 }
 
 void SessionBasic::GetParameterIndex(const KernelGraph *graph, const std::vector<tensor::TensorPtr> &inputs,
@@ -1251,8 +1265,9 @@ void SessionBasic::GetParameterIndex(const KernelGraph *graph, const std::vector
         MS_LOG(EXCEPTION) << "Shapes of input and parameter are different, input index: " << index
                           << ", parameter: " << param->fullname_with_scope();
       }
+      bool is_dynamic = param->Shape()->IsDynamic();
       for (size_t i = 0; i < input_shape.size(); i += 1) {
-        if (input_shape[i] < 0 || static_cast<size_t>(input_shape[i]) != param_shape[i]) {
+        if (input_shape[i] < 0 || (static_cast<size_t>(input_shape[i]) != param_shape[i] && !is_dynamic)) {
           MS_LOG(EXCEPTION) << "Shapes of input and parameter are different, input index: " << index
                             << ", parameter: " << param->fullname_with_scope();
         }
@@ -2314,7 +2329,8 @@ void SessionBasic::UpdateAllGraphDynamicShapeAttr(const std::vector<KernelGraphP
     is_dynamic = graph->is_dynamic_shape() || is_dynamic;
   }
   if (is_dynamic && all_graphs.size() > 1) {
-    MS_LOG(EXCEPTION) << "Dynamic shape is not supported with control flow.";
+    MS_LOG(EXCEPTION)
+      << "Dynamic shape is not supported with control flow(loop control statements and condition control statements).";
   }
 }
 
@@ -2676,24 +2692,21 @@ void SessionBasic::InitPSParamAndOptim(const KernelGraphPtr &kernel_graph,
 }  // namespace session
 void DumpGraphExeOrder(const std::string &file_name, const std::string &target_dir,
                        const std::vector<CNodePtr> &execution_order) {
-  bool status = Common::CreateNotExistDirs(target_dir + "/execution_order/");
   std::string file_path = target_dir + "/execution_order/" + file_name;
-  if (!status) {
-    MS_LOG(ERROR) << "Failed at CreateNotExistDirs in DumpGraphExeOrder";
-    return;
-  }
-
-  auto realpath = Common::GetRealPath(file_path);
+  auto realpath = Common::CreatePrefixPath(file_path);
   if (!realpath.has_value()) {
-    MS_LOG(ERROR) << "Get real path failed, path=" << file_path;
+    MS_LOG(ERROR) << "Failed to get real path: [" << file_path << "] in dump graph execution order.";
     return;
   }
+  file_path = realpath.value();
 
-  ChangeFileMode(realpath.value(), S_IWUSR);
+  ChangeFileMode(file_path, S_IWUSR);
   // write to csv file
-  std::ofstream ofs(realpath.value());
+  std::ofstream ofs(file_path);
   if (!ofs.is_open()) {
-    MS_LOG(ERROR) << "Open file '" << realpath.value() << "' failed!";
+    MS_LOG(ERROR) << "Failed to open file [" << file_path
+                  << "] in dump graph execution order, please check the file access permission and whether disk space "
+                     "is available.";
     return;
   }
   ofs << "NodeExecutionOrder-FullNameWithScope\n";

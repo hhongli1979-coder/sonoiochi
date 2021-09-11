@@ -25,8 +25,12 @@
 #include "minddata/dataset/audio/ir/kernels/bass_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/complex_norm_ir.h"
 #include "minddata/dataset/audio/ir/kernels/contrast_ir.h"
+#include "minddata/dataset/audio/ir/kernels/deemph_biquad_ir.h"
+#include "minddata/dataset/audio/ir/kernels/equalizer_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/frequency_masking_ir.h"
+#include "minddata/dataset/audio/ir/kernels/highpass_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/lowpass_biquad_ir.h"
+#include "minddata/dataset/audio/ir/kernels/mu_law_decoding_ir.h"
 #include "minddata/dataset/audio/ir/kernels/time_masking_ir.h"
 #include "minddata/dataset/audio/ir/kernels/time_stretch_ir.h"
 
@@ -161,6 +165,35 @@ std::shared_ptr<TensorOperation> Contrast::Parse() {
   return std::make_shared<ContrastOperation>(data_->enhancement_amount_);
 }
 
+// DeemphBiquad Transform Operation.
+struct DeemphBiquad::Data {
+  explicit Data(int32_t sample_rate) : sample_rate_(sample_rate) {}
+  int32_t sample_rate_;
+};
+
+DeemphBiquad::DeemphBiquad(int32_t sample_rate) : data_(std::make_shared<Data>(sample_rate)) {}
+
+std::shared_ptr<TensorOperation> DeemphBiquad::Parse() {
+  return std::make_shared<DeemphBiquadOperation>(data_->sample_rate_);
+}
+
+// EqualizerBiquad Transform Operation.
+struct EqualizerBiquad::Data {
+  Data(int32_t sample_rate, float center_freq, float gain, float Q)
+      : sample_rate_(sample_rate), center_freq_(center_freq), gain_(gain), Q_(Q) {}
+  int32_t sample_rate_;
+  float center_freq_;
+  float gain_;
+  float Q_;
+};
+
+EqualizerBiquad::EqualizerBiquad(int32_t sample_rate, float center_freq, float gain, float Q)
+    : data_(std::make_shared<Data>(sample_rate, center_freq, gain, Q)) {}
+
+std::shared_ptr<TensorOperation> EqualizerBiquad::Parse() {
+  return std::make_shared<EqualizerBiquadOperation>(data_->sample_rate_, data_->center_freq_, data_->gain_, data_->Q_);
+}
+
 // FrequencyMasking Transform Operation.
 struct FrequencyMasking::Data {
   Data(bool iid_masks, int32_t frequency_mask_param, int32_t mask_start, float mask_value)
@@ -182,6 +215,21 @@ std::shared_ptr<TensorOperation> FrequencyMasking::Parse() {
                                                      data_->mask_start_, data_->mask_value_);
 }
 
+// HighpassBiquad Transform Operation.
+struct HighpassBiquad::Data {
+  Data(int32_t sample_rate, float cutoff_freq, float Q) : sample_rate_(sample_rate), cutoff_freq_(cutoff_freq), Q_(Q) {}
+  int32_t sample_rate_;
+  float cutoff_freq_;
+  float Q_;
+};
+
+HighpassBiquad::HighpassBiquad(int32_t sample_rate, float cutoff_freq, float Q)
+    : data_(std::make_shared<Data>(sample_rate, cutoff_freq, Q)) {}
+
+std::shared_ptr<TensorOperation> HighpassBiquad::Parse() {
+  return std::make_shared<HighpassBiquadOperation>(data_->sample_rate_, data_->cutoff_freq_, data_->Q_);
+}
+
 // LowpassBiquad Transform Operation.
 struct LowpassBiquad::Data {
   Data(int32_t sample_rate, float cutoff_freq, float Q) : sample_rate_(sample_rate), cutoff_freq_(cutoff_freq), Q_(Q) {}
@@ -195,6 +243,18 @@ LowpassBiquad::LowpassBiquad(int32_t sample_rate, float cutoff_freq, float Q)
 
 std::shared_ptr<TensorOperation> LowpassBiquad::Parse() {
   return std::make_shared<LowpassBiquadOperation>(data_->sample_rate_, data_->cutoff_freq_, data_->Q_);
+}
+
+// MuLawDecoding Transform Operation.
+struct MuLawDecoding::Data {
+  explicit Data(int quantization_channels) : quantization_channels_(quantization_channels) {}
+  int quantization_channels_;
+};
+
+MuLawDecoding::MuLawDecoding(int quantization_channels) : data_(std::make_shared<Data>(quantization_channels)) {}
+
+std::shared_ptr<TensorOperation> MuLawDecoding::Parse() {
+  return std::make_shared<MuLawDecodingOperation>(data_->quantization_channels_);
 }
 
 // TimeMasking Transform Operation.

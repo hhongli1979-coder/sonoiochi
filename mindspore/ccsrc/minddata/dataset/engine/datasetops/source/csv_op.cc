@@ -20,7 +20,7 @@
 #include <iomanip>
 #include <stdexcept>
 
-#include "debug/common.h"
+#include "utils/file_utils.h"
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/engine/jagged_connector.h"
 #include "minddata/dataset/engine/execution_tree.h"
@@ -177,6 +177,7 @@ int CsvOp::CsvParser::PutRow(int c) {
   Status s = rows_connector_->Add(worker_id_, std::move(cur_row_));
   if (s.IsError()) {
     err_message_ = s.ToString();
+    // if error type is interrupted, return error code -2
     if (s.StatusCode() == kMDInterrupted) return -2;
     return -1;
   }
@@ -451,7 +452,7 @@ Status CsvOp::LoadFile(const std::string &file, int64_t start_offset, int64_t en
   csv_parser.SetStartOffset(start_offset);
   csv_parser.SetEndOffset(end_offset);
 
-  auto realpath = Common::GetRealPath(file);
+  auto realpath = FileUtils::GetRealPath(file.data());
   if (!realpath.has_value()) {
     MS_LOG(ERROR) << "Get real path failed, path=" << file;
     RETURN_STATUS_UNEXPECTED("Get real path failed, path=" + file);
@@ -475,6 +476,7 @@ Status CsvOp::LoadFile(const std::string &file, int64_t start_offset, int64_t en
       int chr = ifs.get();
       int err = csv_parser.ProcessMessage(chr);
       if (err != 0) {
+        // if error code is -2, the returned error is interrupted
         if (err == -2) return Status(kMDInterrupted);
         RETURN_STATUS_UNEXPECTED("Invalid file, failed to parse file: " + file + ": line " +
                                  std::to_string(csv_parser.GetTotalRows() + 1) +
@@ -589,7 +591,7 @@ int64_t CsvOp::CountTotalRows(const std::string &file) {
     return 0;
   }
 
-  auto realpath = Common::GetRealPath(file);
+  auto realpath = FileUtils::GetRealPath(file.data());
   if (!realpath.has_value()) {
     MS_LOG(ERROR) << "Get real path failed, path=" << file;
     return 0;
@@ -691,7 +693,7 @@ Status CsvOp::ColMapAnalyse(const std::string &csv_file_name) {
   if (column_name_list_.empty()) {
     // Actually we only deal with the first file, because the column name set in other files must remain the same
     if (!check_flag_) {
-      auto realpath = Common::GetRealPath(csv_file_name);
+      auto realpath = FileUtils::GetRealPath(csv_file_name.data());
       if (!realpath.has_value()) {
         MS_LOG(ERROR) << "Get real path failed, path=" << csv_file_name;
         RETURN_STATUS_UNEXPECTED("Get real path failed, path=" + csv_file_name);
@@ -751,7 +753,7 @@ bool CsvOp::ColumnNameValidate() {
   std::string match_file;
 
   for (auto &csv_file : csv_files_list_) {
-    auto realpath = Common::GetRealPath(csv_file);
+    auto realpath = FileUtils::GetRealPath(csv_file.data());
     if (!realpath.has_value()) {
       MS_LOG(ERROR) << "Get real path failed, path=" << csv_file;
       return false;

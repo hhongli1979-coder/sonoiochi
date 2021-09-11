@@ -420,66 +420,28 @@ Status MaskAlongAxis(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tenso
 
 template <typename T>
 Status Norm(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float power) {
-  // calcutate total complex num
-  int32_t dim = input->shape().Size();
-  int32_t total_num = 1;
-  for (int32_t i = 0; i < (dim - 1); i++) {
-    total_num *= (input->shape()[i]);
-  }
-
   // calculate the output dimension
   auto input_size = input->shape().AsVector();
   int32_t dim_back = input_size.back();
   CHECK_FAIL_RETURN_UNEXPECTED(
     dim_back == 2, "ComplexNorm: expect complex input of shape <..., 2>, but got: " + std::to_string(dim_back));
   input_size.pop_back();
-  int32_t complex_num = input_size.back();
-  int32_t iter_num = total_num / complex_num;
-  // TensorShape out_put_shape{}
-  input_size.pop_back();
-  input_size.emplace_back(2);
   TensorShape out_shape = TensorShape(input_size);
   RETURN_IF_NOT_OK(Tensor::CreateEmpty(out_shape, input->type(), output));
 
-  // slice input into real tensor and imaginary tensor
-  std::shared_ptr<Tensor> re_tensor;
-  std::shared_ptr<Tensor> im_tensor;
-  RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({total_num, 1}), input->type(), &re_tensor));
-  RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({total_num, 1}), input->type(), &im_tensor));
-  std::vector<SliceOption> slice_re = {};
-  std::vector<SliceOption> slice_im = {};
-  for (int32_t i = 0; i < (dim - 1); i++) {
-    slice_re.emplace_back(SliceOption(true));
-    slice_im.emplace_back(SliceOption(true));
-  }
-  slice_re.emplace_back(SliceOption(std::vector<dsize_t>{0}));
-  slice_im.emplace_back(SliceOption(std::vector<dsize_t>{1}));
-  RETURN_IF_NOT_OK(input->Slice(&re_tensor, slice_re));
-  RETURN_IF_NOT_OK(input->Slice(&im_tensor, slice_im));
-
   // calculate norm, using: .pow(2.).sum(-1).pow(0.5 * power)
   auto itr_out = (*output)->begin<T>();
-  auto itr_re = re_tensor->begin<T>();
-  auto itr_im = im_tensor->begin<T>();
-  for (int32_t i = 0; i < iter_num; i++) {
-    double re = 0.0;
-    double im = 0.0;
-    for (int32_t j = complex_num * i; j < complex_num * (i + 1); j++) {
-      double a = static_cast<double>(*itr_re);
-      double b = static_cast<double>(*itr_im);
-      re = re + (pow(a, 2) - pow(b, 2));
-      im = im + (2 * a * b);
-      ++itr_re;
-      ++itr_im;
-    }
-    std::complex<double> comp(re, im);
-    comp = std::pow(comp, (0.5 * power));
-    *itr_out = static_cast<T>(comp.real());
-    ++itr_out;
-    *itr_out = static_cast<T>(comp.imag());
-    ++itr_out;
+  auto itr_in = input->begin<T>();
+
+  for (; itr_out != (*output)->end<T>(); ++itr_out) {
+    auto a = static_cast<T>(*itr_in);
+    ++itr_in;
+    auto b = static_cast<T>(*itr_in);
+    ++itr_in;
+    auto res = pow(a, 2) + pow(b, 2);
+    *itr_out = static_cast<T>(pow(res, (0.5 * power)));
   }
-  RETURN_IF_NOT_OK((*output)->Reshape(out_shape));
+
   return Status::OK();
 }
 
@@ -488,7 +450,6 @@ Status ComplexNorm(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor>
     if (input->type().value() >= DataType::DE_INT8 && input->type().value() <= DataType::DE_FLOAT16) {
       // convert the data type to float
       std::shared_ptr<Tensor> input_tensor;
-      RETURN_IF_NOT_OK(Tensor::CreateEmpty(input->shape(), DataType(DataType::DE_FLOAT32), &input_tensor));
       RETURN_IF_NOT_OK(TypeCast(input, &input_tensor, DataType(DataType::DE_FLOAT32)));
 
       Norm<float>(input_tensor, output, power);
@@ -504,6 +465,49 @@ Status ComplexNorm(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor>
   } catch (std::runtime_error &e) {
     RETURN_STATUS_UNEXPECTED("ComplexNorm: " + std::string(e.what()));
   }
+}
+
+template <typename T>
+float sgn(T val) {
+  return (static_cast<T>(0) < val) - (val < static_cast<T>(0));
+}
+
+template <typename T>
+Status Decoding(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, T mu) {
+  RETURN_IF_NOT_OK(Tensor::CreateEmpty(input->shape(), input->type(), output));
+  auto itr_out = (*output)->begin<T>();
+  auto itr = input->begin<T>();
+  auto end = input->end<T>();
+
+  while (itr != end) {
+    auto x_mu = *itr;
+    x_mu = ((x_mu) / mu) * 2 - 1.0;
+    x_mu = sgn(x_mu) * expm1(fabs(x_mu) * log1p(mu)) / mu;
+    *itr_out = x_mu;
+    ++itr_out;
+    ++itr;
+  }
+  return Status::OK();
+}
+
+Status MuLawDecoding(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int quantization_channels) {
+  if (input->type().value() >= DataType::DE_INT8 && input->type().value() <= DataType::DE_FLOAT32) {
+    float f_mu = static_cast<float>(quantization_channels) - 1;
+
+    // convert the data type to float
+    std::shared_ptr<Tensor> input_tensor;
+    RETURN_IF_NOT_OK(TypeCast(input, &input_tensor, DataType(DataType::DE_FLOAT32)));
+
+    RETURN_IF_NOT_OK(Decoding<float>(input_tensor, output, f_mu));
+  } else if (input->type().value() == DataType::DE_FLOAT64) {
+    double f_mu = static_cast<double>(quantization_channels) - 1;
+
+    RETURN_IF_NOT_OK(Decoding<double>(input, output, f_mu));
+  } else {
+    RETURN_STATUS_UNEXPECTED("MuLawDecoding: input tensor type should be int, float or double, but got: " +
+                             input->type().ToString());
+  }
+  return Status::OK();
 }
 }  // namespace dataset
 }  // namespace mindspore

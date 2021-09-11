@@ -17,7 +17,7 @@
 #include <stack>
 #include "minddata/dataset/engine/serdes.h"
 
-#include "debug/common.h"
+#include "utils/file_utils.h"
 #include "utils/utils.h"
 
 namespace mindspore {
@@ -56,17 +56,26 @@ Status Serdes::SaveToJSON(std::shared_ptr<DatasetNode> node, const std::string &
 
 Status Serdes::SaveJSONToFile(nlohmann::json json_string, const std::string &file_name) {
   try {
-    auto realpath = Common::GetRealPath(file_name);
+    std::optional<std::string> dir = "";
+    std::optional<std::string> local_file_name = "";
+    FileUtils::SplitDirAndFileName(file_name, &dir, &local_file_name);
+    if (!dir.has_value()) {
+      dir = ".";
+    }
+    auto realpath = FileUtils::GetRealPath(dir.value().data());
     if (!realpath.has_value()) {
       MS_LOG(ERROR) << "Get real path failed, path=" << file_name;
       RETURN_STATUS_UNEXPECTED("Get real path failed, path=" + file_name);
     }
 
-    std::ofstream file(realpath.value());
+    std::optional<std::string> whole_path = "";
+    FileUtils::ConcatDirAndFileName(&realpath, &local_file_name, &whole_path);
+
+    std::ofstream file(whole_path.value());
     file << json_string;
     file.close();
 
-    ChangeFileMode(realpath.value(), S_IRUSR | S_IWUSR);
+    ChangeFileMode(whole_path.value(), S_IRUSR | S_IWUSR);
   } catch (const std::exception &err) {
     RETURN_STATUS_UNEXPECTED("Save json string into " + file_name + " failed!");
   }
@@ -222,18 +231,20 @@ Status Serdes::ConstructSampler(nlohmann::json json_obj, std::shared_ptr<Sampler
 Status Serdes::ConstructTensorOps(nlohmann::json json_obj, std::vector<std::shared_ptr<TensorOperation>> *result) {
   std::vector<std::shared_ptr<TensorOperation>> output;
   for (nlohmann::json item : json_obj) {
-    CHECK_FAIL_RETURN_UNEXPECTED(item.find("is_python_front_end_op") == item.end(),
-                                 "python operation is not yet supported");
-    CHECK_FAIL_RETURN_UNEXPECTED(item.find("tensor_op_name") != item.end(), "Failed to find tensor_op_name");
-    CHECK_FAIL_RETURN_UNEXPECTED(item.find("tensor_op_params") != item.end(), "Failed to find tensor_op_params");
-    std::string op_name = item["tensor_op_name"];
-    nlohmann::json op_params = item["tensor_op_params"];
-    std::shared_ptr<TensorOperation> operation = nullptr;
-    CHECK_FAIL_RETURN_UNEXPECTED(func_ptr_.find(op_name) != func_ptr_.end(), "Failed to find " + op_name);
-    RETURN_IF_NOT_OK(func_ptr_[op_name](op_params, &operation));
-    output.push_back(operation);
+    if (item.find("python_module") != item.end()) {
+      RETURN_IF_NOT_OK(PyFuncOp::from_json(item, result));
+    } else {
+      CHECK_FAIL_RETURN_UNEXPECTED(item.find("tensor_op_name") != item.end(), "Failed to find tensor_op_name");
+      CHECK_FAIL_RETURN_UNEXPECTED(item.find("tensor_op_params") != item.end(), "Failed to find tensor_op_params");
+      std::string op_name = item["tensor_op_name"];
+      nlohmann::json op_params = item["tensor_op_params"];
+      std::shared_ptr<TensorOperation> operation = nullptr;
+      CHECK_FAIL_RETURN_UNEXPECTED(func_ptr_.find(op_name) != func_ptr_.end(), "Failed to find " + op_name);
+      RETURN_IF_NOT_OK(func_ptr_[op_name](op_params, &operation));
+      output.push_back(operation);
+      *result = output;
+    }
   }
-  *result = output;
   return Status::OK();
 }
 

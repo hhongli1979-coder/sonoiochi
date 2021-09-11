@@ -134,7 +134,7 @@ void KernelRuntime::RunOpMallocPre(const session::KernelGraph &graph,
         continue;
       }
       auto op_runtime_info = item->user_data<session::OpRuntimeInfo>();
-
+      MS_EXCEPTION_IF_NULL(op_runtime_info);
       TypeId output_type_id = op_runtime_info->output_type(index);
       auto output_tensor_size = op_runtime_info->output_tensor_size(index);
       auto output_format = op_runtime_info->output_format(index);
@@ -756,6 +756,21 @@ void KernelRuntime::AssignNodeOutputMem(MemType type, const AnfNodePtr &node, in
     device_address->set_host_shape(trans::GetRuntimePaddingShape(node, i));
     AnfAlgo::SetOutputAddr(device_address, i, node.get());
   }
+}
+
+DeviceAddressPtr KernelRuntime::AssignExtraStaticMem(const TensorPtr &tensor, const AnfNodePtr &node, int index) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  auto i = SizeToInt(index);
+  auto tensor_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+  MS_LOG(DEBUG) << "Assign Node:" << node->fullname_with_scope()
+                << "Assign Static Memory for Output node, size:" << tensor_address->size();
+  auto device_address = CreateDeviceAddress(nullptr, tensor_address->size(), tensor_address->format(),
+                                            tensor_address->type_id(), {node, i});
+  MS_EXCEPTION_IF_NULL(device_address);
+  uint8_t *ptr = mem_manager_->MallocOutputMem(node, i, kStaticMem, tensor_address->size(), device_address, false);
+  MS_EXCEPTION_IF_NULL(ptr);
+  return device_address;
 }
 
 void KernelRuntime::AssignValueNodeTensor(const ValueNodePtr &value_node, const ValuePtr &node_value,

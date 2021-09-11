@@ -23,6 +23,7 @@
 #include <memory>
 #include <vector>
 #include <set>
+#include <functional>
 #include "include/version.h"
 #include "ops/concat.h"
 #include "ops/crop.h"
@@ -96,10 +97,7 @@ bool QuantStrategy::CanConvOpQuantized(const CNodePtr &node) const {
     return false;
   }
   auto weight_shape = utils::cast<abstract::ShapePtr>(abstract_base->GetShapeTrack())->shape();
-  size_t shapeSize = 1;
-  for (auto dim : weight_shape) {
-    shapeSize = shapeSize * dim;
-  }
+  size_t shapeSize = std::accumulate(weight_shape.begin(), weight_shape.end(), 1, std::multiplies<int>());
   if (shapeSize < m_weight_size_) {
     MS_LOG(INFO) << "shapeSize Invalid!" << shapeSize;
     return false;
@@ -180,10 +178,7 @@ bool QuantStrategy::CanMulOpQuantized(const CNodePtr &node) const {
     return false;
   }
   auto weight_shape = utils::cast<abstract::ShapePtr>(abstract_base->GetShapeTrack())->shape();
-  size_t shapeSize = 1;
-  for (auto dim : weight_shape) {
-    shapeSize = shapeSize * dim;
-  }
+  size_t shapeSize = std::accumulate(weight_shape.begin(), weight_shape.end(), 1, std::multiplies<int>());
   if (shapeSize < m_weight_size_) {
     MS_LOG(INFO) << "shapeSize Invalid!" << shapeSize;
     return false;
@@ -218,10 +213,7 @@ bool QuantStrategy::CanTensorQuantized(const AnfNodePtr &inputNode) const {
   if (weight_shape.size() < kDim2) {  // do not quant single dim tensors
     return false;
   }
-  size_t shapeSize = 1;
-  for (auto dim : weight_shape) {
-    shapeSize = shapeSize * dim;
-  }
+  size_t shapeSize = std::accumulate(weight_shape.begin(), weight_shape.end(), 1, std::multiplies<int>());
   if (shapeSize < m_weight_size_) {
     MS_LOG(INFO) << "shapeSize Invalid!" << shapeSize;
     return false;
@@ -343,18 +335,19 @@ STATUS CalQuantizationParams(schema::QuantParamT *quantParam, double mMin, doubl
 
 static bool SearchLowerBound(const std::vector<float> &data, const size_t &index, const float &max_tmp, float *min_tmp,
                              size_t *min_idx) {
+  MS_ASSERT(!data.empty());
   size_t length = data.size();
   if (max_tmp - data.at(index) < delta) {
     return false;
   }
   if (fabs(max_tmp - *min_tmp) <= 0.0f || fabs(length - *min_idx) <= 0.0f) {
-    MS_LOG(ERROR) << "divisor cannot be 0";
+    MS_LOG(INFO) << "divisor cannot be 0";
     return false;
   }
   float range_ratio = (data.at(index) - *min_tmp) / (max_tmp - *min_tmp);
   float index_ratio = static_cast<float>(index - *min_idx) / (length - *min_idx);
   if (fabs(index_ratio) <= 0.0f) {
-    MS_LOG(ERROR) << "divisor cannot be 0";
+    MS_LOG(INFO) << "divisor cannot be 0";
     return false;
   }
   if (index_ratio > 0 && range_ratio / index_ratio > ratio) {
@@ -366,18 +359,19 @@ static bool SearchLowerBound(const std::vector<float> &data, const size_t &index
 
 static bool SearchUpperBound(const std::vector<float> &data, const size_t &index, float *max_tmp, const float &min_tmp,
                              size_t *max_idx) {
+  MS_ASSERT(!data.empty());
   size_t length = data.size();
   if (data.at(index) - min_tmp < delta) {
     return false;
   }
   if (fabs(*max_tmp - min_tmp) <= 0.0f || fabs(length - *max_idx) <= 0.0f) {
-    MS_LOG(ERROR) << "divisor cannot be 0";
+    MS_LOG(INFO) << "divisor cannot be 0";
     return false;
   }
   float range_ratio = (*max_tmp - data.at(index)) / (*max_tmp - min_tmp);
   float index_ratio = static_cast<float>(index - *max_idx) / (length - *max_idx);
   if (fabs(index_ratio) <= 0.0f) {
-    MS_LOG(ERROR) << "divisor cannot be 0";
+    MS_LOG(INFO) << "divisor cannot be 0";
     return false;
   }
   if (index_ratio > 0 && range_ratio / index_ratio > ratio) {
@@ -388,19 +382,24 @@ static bool SearchUpperBound(const std::vector<float> &data, const size_t &index
 }
 
 static float CalPercentile(const std::vector<float> &data, const int &outlier_percent) {
+  MS_ASSERT(!data.empty());
   const int size = data.size();
   float val = outlier_percent / kPercentBase * size;
   int index = std::ceil(val);
   float result;
   if (index - val > 0) {
+    MS_ASSERT(index - 1 >= 0);
     result = data.at(index - 1);
   } else {
+    MS_ASSERT(index - 1 >= 0);
     result = (data.at(index - 1) + data.at(index)) / 2;
   }
   return result;
 }
 
 std::pair<float, float> OutlierMethod(std::vector<float> min_datas, std::vector<float> max_datas) {
+  MS_ASSERT(!min_datas.empty());
+  MS_ASSERT(!max_datas.empty());
   std::sort(max_datas.begin(), max_datas.end());
   std::sort(min_datas.begin(), min_datas.end());
   float min_val = CalPercentile(min_datas, percent);
@@ -454,6 +453,7 @@ static std::vector<float> InitClusters(float *data, size_t elem_count, size_t k)
 
 std::vector<int8_t> KMeans(float *data, size_t elem_count, size_t k, size_t epochs, schema::QuantParamT *quantParam) {
   MS_ASSERT(data != nullptr);
+  MS_CHECK_TRUE_MSG(elem_count != 0, std::vector<int8_t>{}, "elem_count is zero.");
   std::vector<float> clusters = InitClusters(data, elem_count, k);
   std::vector<int8_t> clusters_index{};
   double error{0};
@@ -671,6 +671,11 @@ int CalChannels(const ShapeVector &dims, int channel_cnt, bool *channel_at_first
 
 void CalQuantAssitInfo(const PrimitivePtr &primitive, const ShapeVector &shapes, int index, bool *channel_at_first,
                        int *channel_cnt) {
+  MS_ASSERT(primitive != nullptr);
+  if (shapes.empty()) {
+    MS_LOG(ERROR) << " shape vector is empty.";
+    return;
+  }
   if (primitive->name() == ops::kNameMatMul && static_cast<int>(shapes.size()) == 2) {
     auto matmul_prim = primitive->cast<std::shared_ptr<ops::MatMul>>();
     MS_ASSERT(matmul_prim != nullptr);
@@ -700,6 +705,11 @@ void CalQuantAssitInfo(const PrimitivePtr &primitive, const ShapeVector &shapes,
 
 void CalQuantAssitInfo(const schema::PrimitiveT &primitive, const std::vector<int> &shapes, int index,
                        bool *channel_at_first, int *channel_cnt) {
+  MS_ASSERT(primitive != nullptr);
+  if (shapes.empty()) {
+    MS_LOG(ERROR) << " shape vector is empty.";
+    return;
+  }
   if (primitive.value.type == schema::PrimitiveType_MatMul && static_cast<int>(shapes.size()) == 2) {
     auto matmul_prim = primitive.value.AsMatMul();
     MS_ASSERT(matmul_prim != nullptr);

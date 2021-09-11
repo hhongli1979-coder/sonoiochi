@@ -18,9 +18,8 @@ Validators for TensorOps.
 
 from functools import wraps
 
-from mindspore.dataset.core.validator_helpers import check_float32, check_int32_not_zero, \
-    check_non_negative_float32, check_non_negative_float64, check_pos_float32, check_pos_int64, check_value, \
-    parse_user_args, type_check
+from mindspore.dataset.core.validator_helpers import check_float32, check_int32_not_zero, check_non_negative_float32, \
+    check_pos_float32, check_pos_int32, check_value, parse_user_args, type_check
 from .utils import ScaleType
 
 
@@ -107,6 +106,26 @@ def check_band_biquad(method):
     return new_method
 
 
+def check_biquad_cutoff_freq(cutoff_freq):
+    """Wrapper method to check the parameters of cutoff_freq."""
+    type_check(cutoff_freq, (float, int), "cutoff_freq")
+    check_float32(cutoff_freq, "cutoff_freq")
+
+
+def check_highpass_biquad(method):
+    """Wrapper method to check the parameters of HighpassBiquad."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [sample_rate, cutoff_freq, Q], _ = parse_user_args(method, *args, **kwargs)
+        check_biquad_sample_rate(sample_rate)
+        check_biquad_cutoff_freq(cutoff_freq)
+        check_biquad_Q(Q)
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
 def check_allpass_biquad(method):
     """Wrapper method to check the parameters of AllpassBiquad."""
 
@@ -169,12 +188,6 @@ def check_bass_biquad(method):
     return new_method
 
 
-def check_biquad_cutoff_freq(cutoff_freq):
-    """Wrapper method to check the parameters of cutoff_freq."""
-    type_check(cutoff_freq, (float, int), "cutoff_freq")
-    check_float32(cutoff_freq, "cutoff_freq")
-
-
 def check_contrast(method):
     """Wrapper method to check the parameters of Contrast."""
 
@@ -183,6 +196,35 @@ def check_contrast(method):
         [enhancement_amount], _ = parse_user_args(method, *args, **kwargs)
         type_check(enhancement_amount, (float, int), "enhancement_amount")
         check_value(enhancement_amount, [0, 100], "enhancement_amount")
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_deemph_biquad(method):
+    """Wrapper method to check the parameters of CutMixBatch."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [sample_rate], _ = parse_user_args(method, *args, **kwargs)
+        type_check(sample_rate, (int,), "sample_rate")
+        if sample_rate not in (44100, 48000):
+            raise ValueError("Input sample_rate should be 44100 or 48000, but got {0}.".format(sample_rate))
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_equalizer_biquad(method):
+    """Wrapper method to check the parameters of EqualizerBiquad."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [sample_rate, center_freq, gain, Q], _ = parse_user_args(method, *args, **kwargs)
+        check_biquad_sample_rate(sample_rate)
+        check_biquad_central_freq(center_freq)
+        check_biquad_gain(gain)
+        check_biquad_Q(Q)
         return method(self, *args, **kwargs)
 
     return new_method
@@ -202,6 +244,18 @@ def check_lowpass_biquad(method):
     return new_method
 
 
+def check_mu_law_decoding(method):
+    """Wrapper method to check the parameters of MuLawDecoding"""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [quantization_channels], _ = parse_user_args(method, *args, **kwargs)
+        check_pos_int32(quantization_channels, "quantization_channels")
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
 def check_time_stretch(method):
     """Wrapper method to check the parameters of TimeStretch."""
 
@@ -211,10 +265,10 @@ def check_time_stretch(method):
 
         if hop_length is not None:
             type_check(hop_length, (int,), "hop_length")
-            check_pos_int64(hop_length, "hop_length")
+            check_pos_int32(hop_length, "hop_length")
 
         type_check(n_freq, (int,), "n_freq")
-        check_pos_int64(n_freq, "n_freq")
+        check_pos_int32(n_freq, "n_freq")
 
         if fixed_rate is not None:
             type_check(fixed_rate, (int, float), "fixed_rate")
@@ -237,7 +291,7 @@ def check_masking(method):
         type_check(mask_start, (int,), "mask_start")
         check_non_negative_float32(mask_start, "mask_start")
         type_check(mask_value, (int, float), "mask_value")
-        check_non_negative_float64(mask_value, "mask_value")
+        check_non_negative_float32(mask_value, "mask_value")
         return method(self, *args, **kwargs)
 
     return new_method
@@ -248,6 +302,7 @@ def check_complex_norm(method):
     @wraps(method)
     def new_method(self, *args, **kwargs):
         [power], _ = parse_user_args(method, *args, **kwargs)
+        type_check(power, (int, float), "power")
         check_non_negative_float32(power, "power")
         return method(self, *args, **kwargs)
 

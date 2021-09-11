@@ -116,7 +116,9 @@ class LiteSession : public session::LiteSession {
 
   int ResizeInputs(const std::vector<mindspore::tensor::MSTensor *> &inputs, const std::vector<std::vector<int>> &dims);
 
-  int PrepareKernels(Model *model, bool use_mindrt_run);
+  int SetAllocatorForDelegateKernels(const kernel::LiteKernel *kernel);
+
+  int PrepareKernels(Model *model);
 
   static int ReSizeKernels(const std::vector<kernel::LiteKernel *> &kernels);
 
@@ -126,8 +128,6 @@ class LiteSession : public session::LiteSession {
   void ResetInputsShape(const std::vector<std::vector<int>> &dims);
 
   int InitGPURuntime();
-
-  bool IfUseMindrtExecutor();
 
   bool IsIsolatedSubGraph(kernel::LiteKernel *kernel);
 
@@ -157,7 +157,7 @@ class LiteSession : public session::LiteSession {
   bool is_train_session_ = false;
   friend class TransferSession;
 #if GPU_OPENCL
-  opencl::OpenCLRuntimeWrapper *opencl_runtime_wrapper_{nullptr};
+  opencl::OpenCLRuntimeInnerWrapper *opencl_runtime_wrapper_{nullptr};
 #endif
   std::unique_ptr<SchedulerCb> sched_cb_;
   std::shared_ptr<Delegate> delegate_ = nullptr;

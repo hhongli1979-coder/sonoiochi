@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -243,7 +243,7 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
             each_param = {"name": key}
             param_data = Tensor(value.data)
 
-            # in automatic model parallel scenario, some parameters were spliteds to all the devices,
+            # in automatic model parallel scenario, some parameters were split to all the devices,
             # which should be combined before saving
             if key in save_obj.parameter_layout_dict:
                 param_data = _get_merged_param_data(save_obj, key, param_data, integrated_save)
@@ -717,7 +717,7 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
             - enc_key (byte): Byte type key used for encryption. Tha valid length is 16, 24, or 32.
             - enc_mode (str): Specifies the encryption mode, take effect when enc_key is set.
               Option: 'AES-GCM' | 'AES-CBC'. Default: 'AES-GCM'.
-            - dataset (str): Specifies the preprocess methods of network.
+            - dataset (Dataset): Specifies the preprocess methods of network.
 
     Examples:
         >>> import numpy as np

@@ -218,7 +218,7 @@ class BondAtomEnergy(PrimitiveWithInfer):
         - **scaler_f** (Tensor) - The 3-D scale factor (x, y, z),
           between the real space float coordinates and the unsigned int coordinates.
           The data type is float32 and the shape is :math:`(3,)`.
-        - **atom_a** (Tensor, int32) - The first atom index of each bond.
+        - **atom_a** (Tensor) - The first atom index of each bond.
           The data type is int32 and the shape is :math:`(m,)`.
         - **atom_b** (Tensor) - The second atom index of each bond.
           The data type is int32 and the shape is :math:`(m,)`.
@@ -228,7 +228,8 @@ class BondAtomEnergy(PrimitiveWithInfer):
           The data type is float32 and the shape is :math:`(m,)`.
 
     Outputs:
-        - **atom_ene** (Tensor, float32) - [n,], the accumulated potential energy for each atom.
+        - **atom_ene** (Tensor) - The accumulated potential energy for each atom.
+          The data type is float32 and the shape is :math:`(n,)`.
 
     Supported Platforms:
         ``GPU``
@@ -464,8 +465,6 @@ class DihedralForce(PrimitiveWithInfer):
         dihedral_numbers(int32): the number of dihedral terms m.
 
     Inputs:
-        - **dihedral_numbers** (Scalar) - The number of dihedral terms m.
-          The data type is int32.
         - **uint_crd_f** (Tensor) - The unsigned int coordinates
           value of each atom. The data type is uint32 and the shape is :math:`(n, 3)`.
         - **scaler_f** (Tensor) - The 3-D scale factor between
@@ -568,8 +567,6 @@ class DihedralEnergy(PrimitiveWithInfer):
         dihedral_numbers(int32): the number of dihedral terms m.
 
     Inputs:
-        - **dihedral_numbers** (Scalar) - the number of dihedral terms m.
-          The data type is int32.
         - **uint_crd_f** (Tensor) - The unsigned int coordinates
           value of each atom.
           The data type is uint32 and the shape is :math:`(n, 3)`.
@@ -675,8 +672,6 @@ class DihedralAtomEnergy(PrimitiveWithInfer):
         dihedral_numbers(int32): the number of dihedral terms m.
 
     Inputs:
-        - **dihedral_numbers** (Scalar) - the number of dihedral terms m.
-          The data type is int32.
         - **uint_crd_f** (Tensor) - The unsigned int coordinates
           value of each atom. The data type is uint32 and the shape is :math:`(n, 3)`.
         - **scaler_f** (Tensor) - The 3-D scale factor between
@@ -780,8 +775,6 @@ class DihedralForceWithAtomEnergy(PrimitiveWithInfer):
         dihedral_numbers(int32): the number of dihedral terms m.
 
     Inputs:
-        - **dihedral_numbers** (Scalar) - the number of dihedral terms m.
-          The data type is int32.
         - **uint_crd_f** (Tensor) - The unsigned int coordinates
           value of each atom. The data type is uint32 and the shape is :math:`(n, 3)`.
         - **scaler_f** (Tensor) - The 3-D scale factor between
@@ -2329,7 +2322,6 @@ class LJEnergy(PrimitiveWithInfer):
         validator.check_int(len(scaler), 1, Rel.EQ, "scaler_dim", cls_name)
         validator.check_int(len(nl_numbers), 1, Rel.EQ, "nl_numbers_dim", cls_name)
         validator.check_int(len(nl_serial), 2, Rel.EQ, "nl_serial_dim", cls_name)
-        validator.check_int(len(scaler), 1, Rel.EQ, "scaler_dim", cls_name)
         validator.check_int(len(d_lj_b), 1, Rel.EQ, "d_LJ_B_dim", cls_name)
 
         validator.check_int(uint_crd[0], n, Rel.EQ, "uint_crd_shape[0]", cls_name)
@@ -2340,7 +2332,6 @@ class LJEnergy(PrimitiveWithInfer):
         validator.check_int(nl_numbers[0], n, Rel.EQ, "nl_numbers_shape", cls_name)
         validator.check_int(nl_serial[0], n, Rel.EQ, "nl_serial_shape[0]", cls_name)
         validator.check_int(nl_serial[1], 800, Rel.LE, "nl_serial_shape[1]", cls_name)
-        validator.check_int(scaler[0], 3, Rel.EQ, "scaler_shape", cls_name)
         validator.check_int(d_lj_b[0], q, Rel.EQ, "d_LJ_B_shape[0]", cls_name)
         return charge
 
@@ -2421,7 +2412,6 @@ class LJForce(PrimitiveWithInfer):
         validator.check_int(len(scaler), 1, Rel.EQ, "scaler_dim", cls_name)
         validator.check_int(len(nl_numbers), 1, Rel.EQ, "nl_numbers_dim", cls_name)
         validator.check_int(len(nl_serial), 2, Rel.EQ, "nl_serial_dim", cls_name)
-        validator.check_int(len(scaler), 1, Rel.EQ, "scaler_dim", cls_name)
         validator.check_int(len(d_lj_b), 1, Rel.EQ, "d_LJ_B_dim", cls_name)
 
         validator.check_int(uint_crd[0], n, Rel.EQ, "uint_crd_shape[0]", cls_name)
@@ -2432,7 +2422,6 @@ class LJForce(PrimitiveWithInfer):
         validator.check_int(nl_numbers[0], n, Rel.EQ, "nl_numbers_shape", cls_name)
         validator.check_int(nl_serial[0], n, Rel.EQ, "nl_serial_shape[0]", cls_name)
         validator.check_int(nl_serial[1], 800, Rel.LE, "nl_serial_shape[1]", cls_name)
-        validator.check_int(scaler[0], 3, Rel.EQ, "scaler_shape", cls_name)
         validator.check_int(d_lj_b[0], q, Rel.EQ, "d_LJ_B_shape[0]", cls_name)
         return uint_crd
 
@@ -2517,7 +2506,6 @@ class LJForceWithPMEDirectForce(PrimitiveWithInfer):
         validator.check_int(len(scaler), 1, Rel.EQ, "scaler_dim", cls_name)
         validator.check_int(len(nl_numbers), 1, Rel.EQ, "nl_numbers_dim", cls_name)
         validator.check_int(len(nl_serial), 2, Rel.EQ, "nl_serial_dim", cls_name)
-        validator.check_int(len(scaler), 1, Rel.EQ, "scaler_dim", cls_name)
         validator.check_int(len(d_lj_b), 1, Rel.EQ, "d_LJ_B_dim", cls_name)
 
         validator.check_int(uint_crd[0], n, Rel.EQ, "uint_crd_shape[0]", cls_name)
@@ -2528,7 +2516,6 @@ class LJForceWithPMEDirectForce(PrimitiveWithInfer):
         validator.check_int(nl_numbers[0], n, Rel.EQ, "nl_numbers_shape", cls_name)
         validator.check_int(nl_serial[0], n, Rel.EQ, "nl_serial_shape[0]", cls_name)
         validator.check_int(nl_serial[1], 800, Rel.EQ, "nl_serial_shape[1]", cls_name)
-        validator.check_int(scaler[0], 3, Rel.EQ, "scaler_shape", cls_name)
         validator.check_int(d_lj_b[0], q, Rel.EQ, "d_LJ_B_shape[0]", cls_name)
         return uint_crd
 

@@ -90,11 +90,7 @@ void DumpJsonParser::Parse() {
     MS_LOG(EXCEPTION) << "Get dump config file failed";
   }
 
-  auto dump_file_realpath = Common::GetRealPath(dump_config_file.value());
-  if (!dump_file_realpath.has_value()) {
-    MS_LOG(EXCEPTION) << "Get real path failed in Parse.";
-  }
-  std::ifstream json_file(dump_file_realpath.value());
+  std::ifstream json_file(dump_config_file.value());
   if (!json_file.is_open()) {
     MS_LOG(EXCEPTION) << "Dump file:" << dump_config_file.value() << " open failed."
                       << " Errno:" << errno << " ErrInfo:" << strerror(errno);
@@ -132,7 +128,8 @@ void DumpJsonParser::CopyJsonToDir(uint32_t rank_id) {
   }
   std::ifstream json_file(dump_config_file.value());
   if (async_dump_enabled_ || e2e_dump_enabled_) {
-    auto realpath = Common::GetRealPath(path_ + "/rank_" + std::to_string(rank_id) + "/.dump_metadata/data_dump.json");
+    auto realpath =
+      Common::CreatePrefixPath(path_ + "/rank_" + std::to_string(rank_id) + "/.dump_metadata/data_dump.json");
     if (!realpath.has_value()) {
       MS_LOG(ERROR) << "Get real path failed in CopyJsonDir.";
     } else {
@@ -162,7 +159,7 @@ void DumpJsonParser::CopyHcclJsonToDir(uint32_t rank_id) {
     }
   }
   std::ifstream json_file(config_path);
-  auto realpath = Common::GetRealPath(path_ + "/rank_" + std::to_string(rank_id) + "/.dump_metadata/hccl.json");
+  auto realpath = Common::CreatePrefixPath(path_ + "/rank_" + std::to_string(rank_id) + "/.dump_metadata/hccl.json");
   if (!realpath.has_value()) {
     MS_LOG(ERROR) << "Get real path failed in CopyHcclJsonToDir.";
   } else {
@@ -182,7 +179,7 @@ void DumpJsonParser::CopyMSCfgJsonToDir(uint32_t rank_id) {
   if (!IsDumpEnabled()) {
     return;
   }
-  auto realpath = Common::GetRealPath(path_ + "/rank_" + std::to_string(rank_id) + "/.dump_metadata/config.json");
+  auto realpath = Common::CreatePrefixPath(path_ + "/rank_" + std::to_string(rank_id) + "/.dump_metadata/config.json");
   if (!realpath.has_value()) {
     MS_LOG(ERROR) << "Get real path failed in CopyMSConfigJsonToDir.";
   } else {
@@ -190,7 +187,7 @@ void DumpJsonParser::CopyMSCfgJsonToDir(uint32_t rank_id) {
     auto context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context);
     ms_info["device_target"] = context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-    ms_info["ms_version"] = "1.4.0";
+    ms_info["ms_version"] = "1.5.0";
     const std::string file_path = realpath.value();
     ChangeFileMode(file_path, S_IWUSR);
     std::ofstream json_create(file_path);
@@ -212,16 +209,16 @@ bool DumpJsonParser::DumpToFile(const std::string &filename, const void *data, s
     return false;
   }
 
-  auto realpath = Common::GetRealPath(filename + ".npy");
-  if (!realpath.has_value()) {
-    MS_LOG(ERROR) << "Get real path failed.";
+  auto file_path = Common::CreatePrefixPath(filename + ".npy");
+  if (!file_path.has_value()) {
+    MS_LOG(ERROR) << "CreatePrefixPath failed.";
     return false;
   }
-  const std::string file_path = realpath.value();
-  ChangeFileMode(file_path, S_IWUSR);
-  std::ofstream fd(file_path, std::ios::out | std::ios::trunc | std::ios::binary);
+  const std::string file_path_str = file_path.value();
+  ChangeFileMode(file_path_str, S_IWUSR);
+  std::ofstream fd(file_path_str, std::ios::out | std::ios::trunc | std::ios::binary);
   if (!fd.is_open()) {
-    MS_LOG(EXCEPTION) << "Open file " << file_path << " failed."
+    MS_LOG(EXCEPTION) << "Open file " << file_path_str << " failed."
                       << " Errno:" << errno << " ErrInfo:" << strerror(errno);
   }
   std::string npy_header = GenerateNpyHeader(shape, type);
@@ -230,10 +227,10 @@ bool DumpJsonParser::DumpToFile(const std::string &filename, const void *data, s
     (void)fd.write(reinterpret_cast<const char *>(data), SizeToLong(len));
     if (fd.bad()) {
       fd.close();
-      MS_LOG(EXCEPTION) << "Write mem to file " << file_path << " failed.";
+      MS_LOG(EXCEPTION) << "Write mem to file " << file_path_str << " failed.";
     }
     fd.close();
-    ChangeFileMode(file_path, S_IRUSR);
+    ChangeFileMode(file_path_str, S_IRUSR);
   }
   return true;
 }

@@ -82,6 +82,7 @@ void TransposeData(const ShapeVector &origin_shape, const ShapeVector &cur_shape
   for (int i = 0; i < count; ++i) {
     int temp = i;
     for (int j = static_cast<int>(origin_shape.size()) - 1; j >= 0; --j) {
+      MS_ASSERT(origin_shape[j] > 0);
       position_map[j] = temp % origin_shape[j];
       temp /= origin_shape[j];
     }
@@ -101,6 +102,10 @@ STATUS DoTransposeData(const tensor::TensorPtr &tensor, schema::Format src_forma
     MS_LOG(ERROR) << "Filter dim-num is not supported, dim-num: " << origin_shape.size();
     return lite::RET_ERROR;
   }
+  if (std::any_of(origin_shape.begin(), origin_shape.end(), [](int64_t val) { return val <= 0; })) {
+    MS_LOG(ERROR) << "the tensor's shape is invalid.";
+    return lite::RET_ERROR;
+  }
   std::vector<int> perm;
   if (DeduceDimConvertion(src_format, dst_format, &perm) != RET_OK) {
     MS_LOG(ERROR) << "deduce perm failed.";
@@ -114,9 +119,9 @@ STATUS DoTransposeData(const tensor::TensorPtr &tensor, schema::Format src_forma
     }
     new_shape.push_back(origin_shape[val]);
   }
-  int count = std::accumulate(origin_shape.begin(), origin_shape.end(), 1, std::multiplies<int>());
-  if (count <= 0) {
-    MS_LOG(ERROR) << "Dim size invalid";
+  auto count = std::accumulate(origin_shape.begin(), origin_shape.end(), 1LL, std::multiplies<int64_t>());
+  if (count <= 0 || count > static_cast<int64_t>(INT32_MAX)) {
+    MS_LOG(ERROR) << "tensor element num is too big, which should be smaller than int32_max.";
     return RET_ERROR;
   }
   std::vector<T> buf(count);
@@ -212,7 +217,9 @@ AnfNodePtr HandleSexpVector(const BaseRef &sexp, const BaseRef &graph, Primitive
   const auto &tuple = utils::cast<VectorRef>(sexp);
   if (multigraph && utils::isa<VarPtr>(graph)) {
     for (auto &x : tuple) {
-      AnfNodePtr node = SexpToNode(x, std::make_shared<Var>("G"), primitive_vars, true);
+      auto is_var = std::make_shared<Var>("G");
+      MS_CHECK_TRUE_RET(is_var != nullptr, nullptr);
+      AnfNodePtr node = SexpToNode(x, is_var, primitive_vars, true);
       input_nodes.push_back(node);
     }
     auto var_ptr = utils::cast<VarPtr>(graph);
@@ -349,6 +356,34 @@ std::vector<std::vector<int>> CastToVec2DInt(const ValuePtr &value) {
     }
   }
   return result_value;
+}
+
+std::vector<float> CastToFloat(const ValuePtr &value) {
+  if (value == nullptr) {
+    MS_LOG(WARNING) << "valueptr is nullptr.";
+    return {};
+  }
+  std::vector<float> cur_value = {};
+  if (utils::isa<ValueSequeuePtr>(value)) {
+    if (!value->cast<ValueSequeuePtr>()->value().empty()) {
+      auto data_type = value->cast<ValueSequeuePtr>()->value().front()->type()->number_type();
+      if (data_type == kNumberTypeFloat || data_type == kNumberTypeFloat32) {
+        cur_value = GetValue<std::vector<float>>(value);
+      } else {
+        MS_LOG(ERROR) << "the function only process float data.";
+        return {};
+      }
+    }
+  } else {
+    auto data_type = value->type()->number_type();
+    if (data_type == kNumberTypeFloat || data_type == kNumberTypeFloat32) {
+      cur_value.push_back(GetValue<float>(value));
+    } else {
+      MS_LOG(ERROR) << "the function only process float data.";
+      return {};
+    }
+  }
+  return cur_value;
 }
 
 bool CheckPrimitiveType(const AnfNodePtr &node, const PrimitivePtr &primitive_type) {
@@ -754,6 +789,7 @@ std::shared_ptr<std::vector<std::pair<AnfNodePtr, int>>> GetRealNodeUsedList(con
     return nullptr;
   }
   auto output_node_list = std::make_shared<std::vector<std::pair<AnfNodePtr, int>>>();
+  MS_CHECK_TRUE_RET(output_node_list != nullptr, nullptr);
   auto manager = graph->manager();
   if (manager == nullptr) {
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
@@ -1004,6 +1040,29 @@ ParameterPtr BuildFloatValueParameterNode(const FuncGraphPtr &func_graph, const 
   return param_node;
 }
 
+ParameterPtr BuildFloatVecParameterNode(const FuncGraphPtr &func_graph, const std::vector<float> &data,
+                                        const std::string &node_name) {
+  MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
+  auto param_node = func_graph->add_parameter();
+  MS_CHECK_TRUE_RET(param_node != nullptr, nullptr);
+  param_node->set_name(node_name);
+
+  std::vector<int64_t> shape_vector{static_cast<int64_t>(data.size())};
+  auto tensor_info = lite::CreateTensorInfo(data.data(), data.size() * sizeof(float), shape_vector, kNumberTypeFloat);
+  if (tensor_info == nullptr) {
+    MS_LOG(ERROR) << "Create tensor info failed";
+    return nullptr;
+  }
+
+  auto status = lite::InitParameterFromTensorInfo(param_node, tensor_info);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "init parameter from tensor info failed";
+    return nullptr;
+  }
+
+  return param_node;
+}
+
 CNodePtr GenTransposeNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node, const std::vector<int> &perm,
                           const std::string &cnode_name) {
   MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
@@ -1020,6 +1079,7 @@ CNodePtr GenTransposeNode(const FuncGraphPtr &func_graph, const AnfNodePtr &inpu
   manager->SetEdge(cnode, kInputIndexTwo, perm_node);
   cnode->set_fullname_with_scope(cnode_name);
   auto quant_params_holder = std::make_shared<lite::QuantParamHolder>(kInputSizeTwo, 1);
+  MS_CHECK_TRUE_RET(quant_params_holder != nullptr, nullptr);
   trans_prim->AddAttr("quant_params", quant_params_holder);
   return cnode;
 }
@@ -1051,6 +1111,7 @@ CNodePtr GenGatherNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_n
   manager->SetEdge(cnode, kInputIndexThree, axis_node);
   cnode->set_fullname_with_scope(cnode_name);
   auto quant_params_holder = std::make_shared<lite::QuantParamHolder>(kInputSizeThree, 1);
+  MS_CHECK_TRUE_RET(quant_params_holder != nullptr, nullptr);
   gather_prim->AddAttr("quant_params", quant_params_holder);
   return cnode;
 }
@@ -1086,6 +1147,27 @@ STATUS FetchShapeFromAbstract(const abstract::AbstractBasePtr &abstract, ShapeVe
   }
   *shape = utils::cast<abstract::ShapePtr>(abstract_tensor->BuildShape())->shape();
   return lite::RET_OK;
+}
+
+bool IsTrainOp(const CNodePtr &cnode) {
+  auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+  auto cnode_type = prim->type_name();
+  // optimizer op
+  if (cnode_type == "Adam" || cnode_type == "SGD" || cnode_type == "ApplyMomentum") {
+    return true;
+  }
+  // loss op
+  if (cnode_type == "SoftmaxCrossEntropyWithLogits" || cnode_type == "SpareSoftmaxCrossEntropyWithLogits" ||
+      cnode_type == "SmoothL1Loss" || cnode_type == "SmoothL1LossGrad" ||
+      cnode_type == "SigmoidCrossEntropyWithLogits" || cnode_type == "SigmoidCrossEntropyWithLogpitsGrad") {
+    return true;
+  }
+  // grad op
+  if (cnode_type.find("Grad") != std::string::npos ||
+      cnode->fullname_with_scope().find("Gradients") != std::string::npos) {
+    return true;
+  }
+  return false;
 }
 }  // namespace opt
 }  // namespace mindspore
