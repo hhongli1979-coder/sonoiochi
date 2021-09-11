@@ -16,6 +16,7 @@
 # Modelzoo
 "mindspore/model_zoo/official/cv/yolov4_tiny/infer/mxbase/src/Yolov4TinyDetection.h"                 "runtime/references"
 "mindspore/model_zoo/official/cv/yolov4_tiny/infer/mxbase/src/PostProcess/Yolov4TinyMindsporePost.h" "runtime/references"
+"mindspore/model_zoo/research/cv/midas/infer/mxbase/src/midas.h"
 # MindData
 "mindspore/mindspore/ccsrc/minddata/mindrecord/include/shard_page.h"                               "runtime/string"
 "mindspore/mindspore/ccsrc/minddata/dataset/kernels/tensor_op.h"                                   "runtime/references"
