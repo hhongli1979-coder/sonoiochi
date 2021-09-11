@@ -19,11 +19,7 @@
 "mindspore/model_zoo/official/cv/yolov4_tiny/infer/mxbase/src/Yolov4TinyDetection.h"                 "runtime/references"
 "mindspore/model_zoo/official/cv/yolov4_tiny/infer/mxbase/src/PostProcess/Yolov4TinyMindsporePost.h" "runtime/references"
 "mindspore/model_zoo/official/cv/resnext/infer/mxbase/src/resnext50Classify.h"                                               "runtime/references"
-"mindspore/model_zoo/official/cv/resnext/infer/mxbase/src/resnext50Classify.cpp"                                               "readability/casting"
-"mindspore/model_zoo/official/cv/resnext/infer/mxbase/src/resnext50Classify.cpp"                                               "runtime/explicit"
-"mindspore/model_zoo/official/cv/resnext/infer/mxbase/src/resnext50Classify.cpp"                                               "build/namespaces"
-"mindspore/model_zoo/official/cv/resnext/infer/mxbase/src/resnext50Classify.cpp"                                               "runtime/references"
-"mindspore/model_zoo/official/cv/resnext/infer/mxbase/src/resnext50Classify.cpp"                                               "legal/copyright"
+"mindspore/model_zoo/official/cv/resnext/infer/mxbase/src/resnext50Classify.cpp"                                              "constVariable"
 
 
 # MindData
