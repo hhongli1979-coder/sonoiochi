@@ -23,6 +23,12 @@
 "mindspore/mindspore/ccsrc/runtime/hccl_adapter/hccl_adapter.cc"                                      "useStlAlgorithm"
 "mindspore/ccsrc/backend/kernel_compiler/gpu/arrays/cast_gpu_kernel.cc"                               "unknownMacro"
 
+
+
+# Modelzoo
+"mindspore/model_zoo/official/cv/resnext/infer/mxbase/src/resnext50Classify.cpp"                                               "constVariable"
+
+
 # MindData
 "mindspore/mindspore/ccsrc/minddata/dataset/engine/dataset_iterator.cc"                               "useStlAlgorithm"
 "mindspore/mindspore/ccsrc/minddata/dataset/core/tensor_shape.cc"                                     "useStlAlgorithm"
