@@ -16,6 +16,7 @@
 
 #include "runtime/hardware/cpu/cpu_device_context.h"
 #include <string>
+#include "pipeline/pynative/pynative_profiling.h"
 #include "runtime/device/cpu/cpu_device_address.h"
 #include "runtime/device/cpu/cpu_memory_manager.h"
 #include "backend/kernel_compiler/cpu/cpu_kernel_factory.h"

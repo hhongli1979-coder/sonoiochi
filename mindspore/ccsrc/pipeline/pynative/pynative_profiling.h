@@ -36,7 +36,7 @@ class PynativeProfiler {
     op_name_launch_time_vec_.push_back(name_start_end);
   }
 
-  static void SetEnableProfilingFlag();
+  static void SetEnableProfilingFlag(bool profiling_flag = false);
   static void SingleOpForwardHostProfilingData();
   static void SingleOpBackwardHostProfilingData();
   static void SingleOpDeviceProfilingData();
@@ -49,7 +49,7 @@ class PynativeProfiler {
   inline static std::string real_run_op_name_;
   inline static std::vector<std::pair<std::string, std::pair<std::string, double>>> forward_data_;
   inline static int backward_run_grad_graph_index_ = 0;
-  inline static std::vector<std::string> backward_run_op_impl_op_name_;
+  inline static std::vector<std::string> backward_run_single_op_name_;
   inline static std::vector<std::pair<std::string, std::pair<std::string, double>>> backward_data_;
   inline static std::vector<std::pair<std::string, std::pair<double, double>>> op_name_launch_time_vec_;
 };

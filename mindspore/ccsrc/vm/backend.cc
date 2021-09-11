@@ -23,6 +23,7 @@
 #include "backend/session/session_factory.h"
 #include "backend/optimizer/common/helper.h"
 #include "pipeline/pynative/pynative_execute.h"
+#include "pipeline/pynative/pynative_profiling.h"
 #include "pipeline/jit/parse/data_converter.h"
 #include "ir/anf.h"
 #include "pybind_api/ir/base_ref_py.h"
@@ -717,6 +718,7 @@ void PrepareForDebuggr(const GraphCompilerInfo &graph_compiler_info) {
 
 void MindRTBackend::RunGraphBySingleOp(const std::vector<KernelGraphPtr> &graphs,
                                        const std::vector<std::vector<tensor::TensorPtr>> &inputs, VectorRef *outputs) {
+  PynativeProfiler::SetBackwardTimePoint("RunGraphBySingleOp", "Start");
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   for (size_t graph_index = 0; graph_index < graphs.size(); ++graph_index) {
     const auto &graph = graphs[graph_index];
@@ -754,10 +756,15 @@ void MindRTBackend::RunGraphBySingleOp(const std::vector<KernelGraphPtr> &graphs
         graph_compiler_->GetSingleOpRunInfoAndGraphInfo(kernel, input_tensor_info.input_tensors, &op_run_info,
                                                         &graph_info);
 
+        PynativeProfiler::SetBackwardRunOpImplOpName(kernel->fullname_with_scope());
+        PynativeProfiler::SetBackwardTimePoint("BackwardCompileGraph", "Start");
         const ActorInfo &actor_info = CompileGraph(op_run_info, graph_info, &input_tensor_info.input_tensors_mask,
                                                    &input_tensor_info.input_tensors);
+        PynativeProfiler::SetBackwardTimePoint("BackwardCompileGraph", "End");
+        PynativeProfiler::SetBackwardTimePoint("BackwardRunGraph", "Start");
         RunGraph(actor_info, &op_run_info, &input_tensor_info.input_tensors_mask, &input_tensor_info.input_tensors,
                  &op_outputs);
+        PynativeProfiler::SetBackwardTimePoint("BackwardRunGraph", "End");
       } else {
         RunControlOperator(graph_compiler_, graph, kernel, op_output_map, parameter_index, inputs[graph_index],
                            &input_tensor_info, &op_outputs);
@@ -774,6 +781,7 @@ void MindRTBackend::RunGraphBySingleOp(const std::vector<KernelGraphPtr> &graphs
       }
     }
   }
+  PynativeProfiler::SetBackwardTimePoint("RunGraphBySingleOp", "End");
 }
 
 void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args, VectorRef *outputs) {
