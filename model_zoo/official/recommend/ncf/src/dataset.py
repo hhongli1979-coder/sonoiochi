@@ -331,8 +331,8 @@ class NCFDataset:
             items = np.concatenate([items, item_pad])
             labels = np.concatenate([labels, label_pad])
 
-        users = np.reshape(users, (self._batch_size, 1))  # (_batch_size, 1), int32
-        items = np.reshape(items, (self._batch_size, 1))  # (_batch_size, 1), int32
+        users = np.reshape(users, (1, self._batch_size))  # (1, _batch_size), int32
+        items = np.reshape(items, (1, self._batch_size))  # (1, _batch_size), int32
         mask_start_index = np.array(mask_start_index, dtype=np.int32)  # (_batch_size, 1), int32
         valid_pt_mask = np.expand_dims(
             np.less(np.arange(self._batch_size), mask_start_index), -1).astype(np.float32)  # (_batch_size, 1), bool
@@ -392,9 +392,9 @@ class NCFDataset:
         users, items, duplicate_mask = self._assemble_eval_batch(
             users, positive_items, negative_items, self._eval_users_per_batch)
 
-        users = np.reshape(users.flatten(), (self._batch_size, 1))  # (self._batch_size, 1), int32
-        items = np.reshape(items.flatten(), (self._batch_size, 1))  # (self._batch_size, 1), int32
-        duplicate_mask = np.reshape(duplicate_mask.flatten(), (self._batch_size, 1))  # (self._batch_size, 1), bool
+        users = np.reshape(users.flatten(), (1, self._batch_size))  # (1, self._batch_size), int32
+        items = np.reshape(items.flatten(), (1, self._batch_size))  # (1, self._batch_size), int32
+        duplicate_mask = np.reshape(duplicate_mask.flatten(), (1, self._batch_size))  # (1, self._batch_size), bool
 
         return users, items, duplicate_mask
 

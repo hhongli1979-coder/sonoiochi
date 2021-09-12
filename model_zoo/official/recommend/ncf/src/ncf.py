@@ -158,6 +158,7 @@ class NCFModel(nn.Cell):
         self.mul = P.Mul()
         self.squeeze = P.Squeeze(axis=1)
         self.concat = P.Concat(axis=1)
+        self.transpose = P.Transpose()
 
     def construct(self, user_input, item_input):
         """
@@ -165,6 +166,8 @@ class NCFModel(nn.Cell):
         """
         # GMF part
         # embedding_layers
+        user_input = self.transpose(user_input, (1, 0))
+        item_input = self.transpose(item_input, (1, 0))
         embedding_user = self.embedding_user(user_input)  # input: (256, 1)  output: (256, 1, 16 + 32)
         embedding_item = self.embedding_item(item_input)  # input: (256, 1)  output: (256, 1, 16 + 32)
 
