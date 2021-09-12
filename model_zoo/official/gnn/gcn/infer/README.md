@@ -31,6 +31,7 @@ sh run.sh citeseer
 ## 启动SDK推理
 ```text
 cd ./infer/sdk
+# 通过 vim run.sh 更改 MX_SDK_HOME 路径, MX_SDK_HO 设置为 MX_SDK 安装路径
 # 对Cora数据集进行推理
 sh run.sh cora
 # 对Citeseer数据集进行推理
@@ -39,6 +40,7 @@ sh run.sh citeseer
 ## 启动MxBase推理
 ```text
 cd ./infer/mxbase
+# 通过 vim run.sh 更改 MX_SDK_HOME 路径, MX_SDK_HO 设置为 MX_SDK 安装路径
 # 对Cora数据集进行推理
 sh run.sh cora
 # 对Citeseer数据集进行推理
