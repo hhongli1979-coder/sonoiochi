@@ -37,6 +37,7 @@
 #include "minddata/dataset/engine/ir/datasetops/source/generator_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/image_folder_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/mnist_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/photo_tour_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/random_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/text_file_node.h"
 
@@ -245,6 +246,17 @@ PYBIND_REGISTER(MnistNode, 2, ([](const py::module *m) {
                       auto mnist = std::make_shared<MnistNode>(dataset_dir, usage, toSamplerObj(sampler), nullptr);
                       THROW_IF_ERROR(mnist->ValidateParams());
                       return mnist;
+                    }));
+                }));
+
+PYBIND_REGISTER(PhotoTourNode, 2, ([](const py::module *m) {
+                  (void)py::class_<PhotoTourNode, DatasetNode, std::shared_ptr<PhotoTourNode>>(
+                    *m, "PhotoTourNode", "to create a PhotoTourNode")
+                    .def(py::init([](std::string dataset_dir, std::string name, std::string usage, py::handle sampler) {
+                      auto photo_tour =
+                        std::make_shared<PhotoTourNode>(dataset_dir, name, usage, toSamplerObj(sampler), nullptr);
+                      THROW_IF_ERROR(photo_tour->ValidateParams());
+                      return photo_tour;
                     }));
                 }));
 
