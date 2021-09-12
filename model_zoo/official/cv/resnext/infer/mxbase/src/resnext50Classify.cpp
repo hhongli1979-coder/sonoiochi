@@ -209,8 +209,10 @@ APP_ERROR resnext50Classify::Process(const std::string &imgPath)
     return APP_ERR_OK;
 }
 
-APP_ERROR resnext50Classify::SaveResult(const std::string &imgPath, \
-                                         std::vector< std::vector<MxBase::ClassInfo>> &BatchClsInfos)
+
+ APP_ERROR resnext50Classify::SaveResult(const std::string &imgPath, \
+                                      const std::vector< std::vector<MxBase::ClassInfo>> &BatchClsInfos)
+ 
 {   uint32_t batchIndex = 0;
     std::string fileName = imgPath.substr(imgPath.find_last_of("/") + 1);
     size_t dot = fileName.find_last_of(".");

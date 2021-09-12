@@ -50,7 +50,7 @@ class resnext50Classify {
     APP_ERROR PostProcess(const std::vector<MxBase::TensorBase> &inputs,
         std::vector<std::vector<MxBase::ClassInfo>> &clsInfos);
     APP_ERROR Process(const std::string &imgPath);
-    APP_ERROR SaveResult(const std::string &imgPath, std::vector<std::vector<MxBase::ClassInfo>> &BatchClsInfos);
+    APP_ERROR SaveResult(const std::string &imgPath, const std::vector< std::vector<MxBase::ClassInfo>> &BatchClsInfos);
  private:
     std::shared_ptr<MxBase::DvppWrapper> dvppWrapper_;
     std::shared_ptr<MxBase::ModelInferenceProcessor> model_;
