@@ -260,7 +260,7 @@ float Acc(vector<int> pred, vector<int> label, int test_nodes_num)
 
 int main(int argc, char* argv[])
 {
-    std::string pipelineConfigPath = "../utils/gcn_cora.pipeline";
+    std::string pipelineConfigPath = "../data/config/gcn_citeseer.pipeline";
     std::string pipelineConfig = ReadPipelineConfig(pipelineConfigPath);
     if (pipelineConfig == "") {
         return APP_ERR_COMM_INIT_FAIL;
@@ -279,7 +279,7 @@ int main(int argc, char* argv[])
         return ret;
     }
     std::vector<std::string> filePaths = {
-            "../data/input/cora/adj.txt", "../data/input/cora/feature.txt"
+            "../data/input/citeseer/adj.txt", "../data/input/citeseer/feature.txt"
     };
 
     for (int i = 0; i < 2; i++) {
@@ -318,7 +318,7 @@ int main(int argc, char* argv[])
     unsigned short *ptr = (unsigned short *)tensorPtr;
 
     vector<int> pred_label = get_pred(ptr);
-    vector<int> true_label = get_label("../data/input/cora/label_onehot.txt");
+    vector<int> true_label = get_label("../data/input/citeseer/label_onehot.txt");
     float accuracy = Acc(pred_label,true_label,1000);
 
     cout<<"============================  Infer Result ============================"<<endl;

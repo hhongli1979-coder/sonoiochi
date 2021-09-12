@@ -47,12 +47,12 @@ if args.dataset == "cora":
     Node_num = 2708
     Feature_dim = 1433
     Class_num = 7
-    args.pipeline = "../utils/gcn_cora.pipeline"
+    args.pipeline = "../data/config/gcn_cora.pipeline"
 elif args.dataset == "citeseer":
     Node_num = 3312
     Feature_dim = 3703
     Class_num = 6
-    args.pipeline = "../utils/gcn_citeseer.pipeline"
+    args.pipeline = "../data/config/gcn_citeseer.pipeline"
 
 adj_shape = [1, Node_num*Node_num]
 feature_shape = [1, Node_num*Feature_dim]
