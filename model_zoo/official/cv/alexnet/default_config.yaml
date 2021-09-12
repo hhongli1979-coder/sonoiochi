@@ -1,5 +1,5 @@
 # Builtin Configurations(DO NOT CHANGE THESE CONFIGURATIONS unless you know exactly what you are doing)
-enable_modelarts: False
+enable_modelarts: True
 data_url: ""
 train_url: ""
 checkpoint_url: ""

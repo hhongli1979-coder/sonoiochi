@@ -102,6 +102,16 @@ def train_alexnet():
         lr = Tensor(get_lr_cifar10(0, config.learning_rate, config.epoch_size, step_per_epoch))
         opt = nn.Momentum(network.trainable_params(), lr, config.momentum)
         metrics = {"Accuracy": Accuracy()}
+        if config.checkpoint_url != "":
+            param_dict = load_checkpoint(config.checkpoint_url)
+            print("load checkpoint from [{}].".format(config.checkpoint_url))
+            for item in list(param_dict.keys()):
+                if item in ("global_step", "learning_rate") \
+                        or "rcnn.reg_scores" in item \
+                        or "rcnn.cls_scores" in item:
+                    param_dict.pop(item)
+            load_param_into_net(opt, param_dict)
+            load_param_into_net(network, param_dict)
 
     elif config.dataset_name == 'imagenet':
         loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction="mean")
@@ -111,6 +121,16 @@ def train_alexnet():
                           momentum=config.momentum,
                           weight_decay=config.weight_decay,
                           loss_scale=config.loss_scale)
+        if config.checkpoint_url != "":
+            param_dict = load_checkpoint(config.checkpoint_url)
+            print("load checkpoint from [{}].".format(config.checkpoint_url))
+            for item in list(param_dict.keys()):
+                if item in ("global_step", "learning_rate") \
+                        or "rcnn.reg_scores" in item \
+                        or "rcnn.cls_scores" in item:
+                    param_dict.pop(item)
+            load_param_into_net(opt, param_dict)
+            load_param_into_net(network, param_dict)
 
         from mindspore.train.loss_scale_manager import DynamicLossScaleManager, FixedLossScaleManager
         if config.is_dynamic_loss_scale == 1:
