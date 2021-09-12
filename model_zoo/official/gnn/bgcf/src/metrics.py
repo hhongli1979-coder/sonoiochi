@@ -143,7 +143,6 @@ class BGCFEvaluate:
 
     def eval_with_rep(self, user_rep, item_rep, parser):
         
-        
         with open('/cache/train/test_set.pkl', 'wb') as file:
             pickle.dump(self.test_set, file)
         with open('/cache/train/train_set.pkl', 'wb') as file:
@@ -153,9 +152,6 @@ class BGCFEvaluate:
             pickle.dump(self.item_deg_dict, file)
         with open('/cache/train/item_full_set.pkl', 'wb') as file:
             pickle.dump(self.item_full_set, file)
-        print(os.getcwd())
-        print("------------------------------------")
-
 
         """Evaluation with user and item rep"""
         result = {'recall': np.zeros(len(self.Ks)), 'ndcg': np.zeros(len(self.Ks)),
