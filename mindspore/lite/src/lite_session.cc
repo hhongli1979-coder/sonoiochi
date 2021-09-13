@@ -94,7 +94,7 @@ void LiteSession::ConvertTensorsQuantParam(const schema::Tensor *src_tensor, lit
   auto quant_params = src_tensor->quantParams();
   if (quant_params != nullptr) {
     for (size_t j = 0; j < quant_params->size(); j++) {
-      QuantArg quant_arg{};
+      LiteQuantParam quant_arg{};
       quant_arg.bitNum = quant_params->Get(j)->numBits();
       quant_arg.scale = quant_params->Get(j)->scale();
       quant_arg.zeroPoint = quant_params->Get(j)->zeroPoint();
@@ -173,6 +173,31 @@ lite::Tensor *LiteSession::ConvertTensor(const schema::Tensor &src_tensor) {
   return dst_tensor;
 }
 
+namespace {
+void HardCodeForNoNameTensor(const lite::Model *model, size_t tensor_index, lite::Tensor *dst_tensor) {
+  MS_ASSERT(model != nullptr);
+  MS_ASSERT(dst_tensor != nullptr);
+  for (int i = static_cast<int>(model->all_nodes_.size() - 1); i >= 0; i--) {
+    const auto &node = model->all_nodes_.at(i);
+    bool find = false;
+    for (size_t j = 0; j < node->output_indices_.size(); j++) {
+      if (node->output_indices_.at(j) == tensor_index) {
+        if (node->output_indices_.size() == 1) {
+          dst_tensor->set_tensor_name(node->name_);
+        } else {
+          dst_tensor->set_tensor_name(node->name_ + "_o:" + std::to_string(j));
+        }
+        find = true;
+        break;
+      }
+    }
+    if (find) {
+      break;
+    }
+  }
+}
+}  // namespace
+
 int LiteSession::ConvertTensors(const lite::Model *model) {
   MS_ASSERT(model != nullptr);
   uint32_t tensor_count = model->all_tensors_.size();
@@ -209,10 +234,15 @@ int LiteSession::ConvertTensors(const lite::Model *model) {
         MS_LOG(ERROR) << "Graph output shouldn't have data";
         return RET_ERROR;
       }
-      dst_tensor->set_category(Tensor::GRAPH_OUTPUT);
+      // a tensor is as both input and output, would be treated as an input.
+      if (!dst_tensor->IsGraphInput()) {
+        dst_tensor->set_category(Tensor::GRAPH_OUTPUT);
+      }
     }
     if (src_tensor->name() != nullptr) {
       dst_tensor->set_tensor_name(src_tensor->name()->str());
+    } else {  // hardcode for early model without tensor name
+      HardCodeForNoNameTensor(model, i, dst_tensor);
     }
     this->tensors_.emplace_back(dst_tensor);
   }
@@ -364,21 +394,18 @@ void LiteSession::InitGraphInOutTensorsMap(const lite::Model *model) {
   InitGraphInputMap(model);
   InitGraphOutputNodeMap(model);
   InitGraphOutputTensorMap(model);
-  for (auto *tensor : this->inputs_) {
-    tensor->set_category(Tensor::Category::GRAPH_INPUT);
-  }
-  for (auto *tensor : this->outputs_) {
-    tensor->set_category(Tensor::Category::GRAPH_OUTPUT);
-  }
 }
 
 void LiteSession::IsolateOutputTensor() {
   for (Tensor *src_tensor : outputs_) {
+    if (src_tensor->IsGraphInput()) {
+      continue;
+    }
     Tensor *new_tensor =
       new Tensor(src_tensor->data_type(), src_tensor->shape(), src_tensor->format(), Tensor::GRAPH_OUTPUT);
     new_tensor->set_allocator(src_tensor->allocator()); /* GPU use opencl allocator */
     new_tensor->set_tensor_name(src_tensor->tensor_name() + "_duplicate");
-    for (QuantArg quant : src_tensor->quant_params()) {
+    for (LiteQuantParam quant : src_tensor->quant_params()) {
       new_tensor->AddQuantParam(quant);
     }
     new_tensor->set_init_ref_count(src_tensor->init_ref_count());
@@ -661,6 +688,7 @@ int LiteSession::Init(const Context *context) {
       MS_LOG(ERROR) << "New delegate_ failed";
       return RET_ERROR;
     }
+    this->context_->delegate = delegate_;
   }
 #endif
 #if GPU_TENSORRT
@@ -670,24 +698,21 @@ int LiteSession::Init(const Context *context) {
       MS_LOG(ERROR) << "New tensorrt delegate_ failed";
       return RET_ERROR;
     }
+    this->context_->delegate = delegate_;
   }
 #endif
   if (delegate_ != nullptr) {
     auto delegate_ret = delegate_->Init();
-    if (delegate_ret == RET_NOT_SUPPORT) {
+    if (delegate_ret == mindspore::kLiteNotSupport) {
       MS_LOG(DEBUG) << "Delegate is unsupported";
+      delegate_.reset();
       delegate_ = nullptr;
-    }
-    if (delegate_ret == RET_ERROR) {
+    } else if (delegate_ret == mindspore::kSuccess) {
+      MS_LOG(INFO) << "Delegate init successfully";
+    } else {
       MS_LOG(ERROR) << "Delegate init failed";
       return RET_ERROR;
     }
-  }
-  ret = KernelRegistry::GetInstance()->Init();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "KernelRegistry Init Failed.";
-    is_running_.store(false);
-    return ret;
   }
   ret = InitGPURuntime();
   if (ret != RET_OK) {

@@ -36,9 +36,10 @@ class SGDCPUKernel : public CPUKernel {
 
  private:
   static void CheckParam(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
-  float dampening_;
-  float weight_decay_;
+  float dampening_{0.0};
+  float weight_decay_{0.0};
   bool nesterov_{true};
+  enum input_list_ { PARAM, GRAD, LR, ACCUM, MOMENTUM, STAT };
 };
 
 MS_REG_CPU_KERNEL_T(SGD,

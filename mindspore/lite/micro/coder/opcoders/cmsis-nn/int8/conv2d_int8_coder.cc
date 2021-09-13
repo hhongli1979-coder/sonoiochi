@@ -25,6 +25,9 @@
 using mindspore::schema::PrimitiveType_Conv2DFusion;
 
 namespace mindspore::lite::micro::cmsis {
+namespace {
+const int kPartial = 2;
+}
 int Conv2DInt8Coder::Prepare(CoderContext *const context) {
   Conv2DBaseCoder::Init();
   MS_CHECK_RET_CODE(micro::Conv2DBaseCoder::CheckLayout(input_tensor_), "CheckLayout failed");
@@ -116,8 +119,8 @@ int Conv2DInt8Coder::SetParameters() {
 
   MS_CHECK_TRUE(!input_tensor_->quant_params().empty(), "input quant_params is empty");
   MS_CHECK_TRUE(!output_tensor_->quant_params().empty(), "output quant_params is empty");
-  QuantArg input_quant_arg = input_tensor_->quant_params().at(0);
-  QuantArg output_quant_arg = output_tensor_->quant_params().at(0);
+  LiteQuantParam input_quant_arg = input_tensor_->quant_params().at(0);
+  LiteQuantParam output_quant_arg = output_tensor_->quant_params().at(0);
 
   input_offset_ = -input_quant_arg.zeroPoint;
   out_offset_ = output_quant_arg.zeroPoint;
@@ -150,11 +153,13 @@ int Conv2DInt8Coder::InitTmpBuffer() {
   switch (opt_) {
     case Basic:
       buffer_size_ =
-        (2 * input_tensor_->Channel() * filter_tensor_->Width() * filter_tensor_->Height()) * (int32_t)sizeof(int16_t);
+        static_cast<size_t>(kPartial * input_tensor_->Channel() * filter_tensor_->Width() * filter_tensor_->Height()) *
+        sizeof(int16_t);
       break;
     case Convolve_1_x_n:
       buffer_size_ =
-        (2 * input_tensor_->Channel() * filter_tensor_->Width() * filter_tensor_->Height()) * sizeof(int16_t);
+        static_cast<size_t>(kPartial * input_tensor_->Channel() * filter_tensor_->Width() * filter_tensor_->Height()) *
+        sizeof(int16_t);
       break;
     case Convolve_1x1_fast:
       // do nothing
@@ -171,14 +176,9 @@ int Conv2DInt8Coder::InitTmpBuffer() {
 
 std::unique_ptr<OperatorCoder> CmsisConv2DInt8OpCoderCreator(const std::vector<Tensor *> &in_tensors,
                                                              const std::vector<Tensor *> &out_tensors,
-                                                             const Model::Node *node, size_t node_index,
-                                                             Target target) {
+                                                             const Model::Node *node, size_t node_index, Target target,
+                                                             int schema_version) {
   MS_CHECK_PTR_RET_NULL(node);
-  int pt = GetPrimitiveType(node->primitive_);
-  if (pt != schema::PrimitiveType::PrimitiveType_Conv2DFusion) {
-    MS_LOG(ERROR) << "unmatched primitive type " << PrimitiveTypeName(pt);
-    return nullptr;
-  }
   std::unique_ptr<Conv2DInt8Coder> coder =
     std::make_unique<Conv2DInt8Coder>(in_tensors, out_tensors, node, node_index, target);
   return coder;

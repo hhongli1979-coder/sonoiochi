@@ -201,18 +201,18 @@ Status CifarOp::ReadCifar100BlockData() {
 }
 
 Status CifarOp::GetCifarFiles() {
-  const std::string kExtension = ".bin";
+  const std::string extension = ".bin";
   Path dir_path(folder_path_);
   auto dirIt = Path::DirIterator::OpenDirectory(&dir_path);
   if (dirIt) {
-    while (dirIt->hasNext()) {
-      Path file = dirIt->next();
-      if (file.Extension() == kExtension) {
-        cifar_files_.push_back(file.toString());
+    while (dirIt->HasNext()) {
+      Path file = dirIt->Next();
+      if (file.Extension() == extension) {
+        cifar_files_.push_back(file.ToString());
       }
     }
   } else {
-    RETURN_STATUS_UNEXPECTED("Invalid file, failed to open directory: " + dir_path.toString() +
+    RETURN_STATUS_UNEXPECTED("Invalid file, failed to open directory: " + dir_path.ToString() +
                              ", make sure file not damaged or permission denied.");
   }
   CHECK_FAIL_RETURN_UNEXPECTED(!cifar_files_.empty(), "Invalid file, no .bin files found under " + folder_path_);
@@ -236,7 +236,7 @@ Status CifarOp::ParseCifarData() {
 
       std::shared_ptr<Tensor> image_tensor;
       RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({kCifarImageHeight, kCifarImageWidth, kCifarImageChannel}),
-                                           data_schema_->column(0).type(), &image_tensor));
+                                           data_schema_->Column(0).Type(), &image_tensor));
       auto itr = image_tensor->begin<uint8_t>();
       uint32_t total_pix = kCifarImageHeight * kCifarImageWidth;
       for (uint32_t pix = 0; pix < total_pix; ++pix) {
@@ -368,8 +368,8 @@ Status CifarOp::CountTotalRows(const std::string &dir, const std::string &usage,
 Status CifarOp::ComputeColMap() {
   // set the column name map (base class field)
   if (column_name_id_map_.empty()) {
-    for (uint32_t i = 0; i < data_schema_->NumColumns(); ++i) {
-      column_name_id_map_[data_schema_->column(i).name()] = i;
+    for (int32_t i = 0; i < data_schema_->NumColumns(); ++i) {
+      column_name_id_map_[data_schema_->Column(i).Name()] = i;
     }
   } else {
     MS_LOG(WARNING) << "Column name map is already set!";

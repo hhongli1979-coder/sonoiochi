@@ -170,6 +170,7 @@ def check_vocdataset(method):
 
         usage = param_dict.get('usage')
         type_check(usage, (str,), "usage")
+        dataset_dir = os.path.realpath(dataset_dir)
 
         if task == "Segmentation":
             imagesets_file = os.path.join(dataset_dir, "ImageSets", "Segmentation", usage + ".txt")
@@ -284,7 +285,7 @@ def check_save(method):
         nreq_param_str = ['file_name', 'file_type']
         validate_dataset_param_value(nreq_param_int, param_dict, int)
         if (param_dict.get('num_files') <= 0 or param_dict.get('num_files') > 1000):
-            raise ValueError("num_files should between {} and {}.".format(1, 1000))
+            raise ValueError("num_files should between 0 and 1000.")
         validate_dataset_param_value(nreq_param_str, param_dict, str)
         if param_dict.get('file_type') != 'mindrecord':
             raise ValueError("{} dataset format is not supported.".format(param_dict.get('file_type')))
@@ -711,7 +712,7 @@ def check_take(method):
         [count], _ = parse_user_args(method, *args, **kwargs)
         type_check(count, (int,), "count")
         if (count <= 0 and count != -1) or count > INT32_MAX:
-            raise ValueError("count should be either -1 or positive integer.")
+            raise ValueError("count should be either -1 or positive integer, range[1, INT32_MAX].")
 
         return method(self, *args, **kwargs)
 
@@ -837,7 +838,6 @@ def check_schema(method):
         [schema_file], _ = parse_user_args(method, *args, **kwargs)
 
         if schema_file is not None:
-            type_check(schema_file, (str,), "schema_file")
             check_file(schema_file)
 
         return method(self, *args, **kwargs)

@@ -126,12 +126,9 @@ class SymbolResolver {
 
   SymbolPtr symbol() { return symbol_; }
 
-  py::object &result() { return result_; }
+  const py::object &result() { return result_; }
 
   AnfNodePtr resolved_node() { return resolved_node_; }
-
-  // Resolve result
-  py::object result_;
 
  private:
   // namespace where the symbol locates
@@ -140,6 +137,8 @@ class SymbolResolver {
   SymbolPtr symbol_;
   // the node that has been resolved
   AnfNodePtr resolved_node_;
+  // Resolve result
+  py::object result_;
 };
 using SymbolResolverPtr = std::shared_ptr<SymbolResolver>;
 // Resolve symbol in namespace.

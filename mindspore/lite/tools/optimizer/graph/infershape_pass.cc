@@ -196,9 +196,13 @@ STATUS InferShapePass::GetCNodeInputTensors(const CNodePtr &cnode, std::vector<l
             MS_LOG(ERROR) << "Malloc tensor data failed";
             return RET_ERROR;
           }
+          if (tensor->Size() == 0) {
+            MS_LOG(ERROR) << "Tensor size is invalid, maybe shape is not inferred";
+            return RET_ERROR;
+          }
           ret =
             memcpy_s(tensor->MutableData(), tensor->Size(), default_tensor_info->data_c(), default_tensor_info->Size());
-          if (tensor->Size() != 0 && ret != EOK) {
+          if (ret != EOK) {
             MS_LOG(ERROR) << "memcpy error: " << ret;
             return RET_ERROR;
           }
@@ -387,7 +391,7 @@ bool InferShapePass::Run(const FuncGraphPtr &func_graph) {
       fbb.Clear();
       return false;
     }
-    status = KernelInferShape(input_tensors, output_tensors, prim, {});
+    status = KernelInferShape(input_tensors, output_tensors, prim, {}, lite::SCHEMA_CUR);
     if (status == lite::RET_NOT_SUPPORT) {
       auto parameter_gen =
         lite::PopulateRegistry::GetInstance()->GetParameterCreator(prim->value_type(), lite::SCHEMA_CUR);

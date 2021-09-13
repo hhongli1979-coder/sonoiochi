@@ -458,11 +458,7 @@ def check_filename(path):
     """
     if not isinstance(path, str):
         raise TypeError("path: {} is not string".format(path))
-    filename = os.path.basename(path)
-
-    # '#', ':', '|', ' ', '}', '"', '+', '!', ']', '[', '\\', '`',
-    # '&', '.', '/', '@', "'", '^', ',', '_', '<', ';', '~', '>',
-    # '*', '(', '%', ')', '-', '=', '{', '?', '$'
+    filename = os.path.basename(os.path.realpath(path))
     forbidden_symbols = set(r'\/:*?"<>|`&\';')
 
     if set(filename) & forbidden_symbols:
@@ -471,13 +467,11 @@ def check_filename(path):
     if filename.startswith(' ') or filename.endswith(' '):
         raise ValueError("filename should not start/end with space.")
 
-    return True
-
 
 def check_dir(dataset_dir):
     """
     Validates if the argument is a directory.
-.
+
     :param dataset_dir: string containing directory path
     :return: Exception: when the validation fails, nothing otherwise.
     """
@@ -489,11 +483,12 @@ def check_dir(dataset_dir):
 def check_file(dataset_file):
     """
     Validates if the argument is a valid file name.
-.
+
     :param dataset_file: string containing file path
     :return: Exception: when the validation fails, nothing otherwise.
     """
     check_filename(dataset_file)
+    dataset_file = os.path.realpath(dataset_file)
     if not os.path.isfile(dataset_file) or not os.access(dataset_file, os.R_OK):
         raise ValueError("The file {} does not exist or permission denied!".format(dataset_file))
 

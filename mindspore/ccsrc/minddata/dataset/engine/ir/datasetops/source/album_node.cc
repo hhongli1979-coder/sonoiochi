@@ -76,14 +76,14 @@ Status AlbumNode::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_ops)
 
   auto album_op = std::make_shared<AlbumOp>(num_workers_, dataset_dir_, connector_que_size_, decode_, extensions,
                                             std::move(schema), std::move(sampler_rt));
-  album_op->set_total_repeats(GetTotalRepeats());
-  album_op->set_num_repeats_per_epoch(GetNumRepeatsPerEpoch());
+  album_op->SetTotalRepeats(GetTotalRepeats());
+  album_op->SetNumRepeatsPerEpoch(GetNumRepeatsPerEpoch());
   node_ops->push_back(album_op);
   return Status::OK();
 }
 
 // Get the shard id of node
-Status AlbumNode::GetShardId(int32_t *shard_id) {
+Status AlbumNode::GetShardId(int32_t *const shard_id) {
   *shard_id = sampler_->ShardId();
 
   return Status::OK();
@@ -106,8 +106,8 @@ Status AlbumNode::GetDatasetSize(const std::shared_ptr<DatasetSizeGetter> &size_
   }
   std::set<std::string> extensions = {".json", ".JSON"};
 
-  while (dirItr->hasNext()) {
-    Path file = dirItr->next();
+  while (dirItr->HasNext()) {
+    Path file = dirItr->Next();
     if (extensions.empty() || extensions.find(file.Extension()) != extensions.end()) {
       num_rows += 1;
     }

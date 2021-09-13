@@ -62,7 +62,7 @@ Status FilterOp::operator()() {
   TensorRow new_row;
   RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&new_row));
   int64_t cnt = 0;
-  while (child_iterator_->eof_handled() == false) {
+  while (child_iterator_->EofHandled() == false) {
     while (new_row.empty() == false) {
       RETURN_IF_NOT_OK(worker_queues_[cnt % num_workers_]->EmplaceBack(new_row));
       cnt++;
@@ -218,7 +218,7 @@ Status FilterOp::InvokePredicateFunc(const TensorRow &input, bool *out_predicate
 
   return Status(StatusCode::kSuccess, "FilterOp predicate func call succeed");
 }
-int32_t FilterOp::num_consumers() const { return 1; }
+int32_t FilterOp::NumConsumers() const { return 1; }
 
 }  // namespace dataset
 }  // namespace mindspore

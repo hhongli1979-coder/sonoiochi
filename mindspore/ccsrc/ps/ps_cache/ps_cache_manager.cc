@@ -148,7 +148,9 @@ void PsCacheManager::Initialize() {
     Worker::GetInstance().Run();
   }
   embedding_device_cache_ = std::make_shared<EmbeddingDeviceCache>(batch_elements_, vocab_cache_size_);
+  MS_ERROR_IF_NULL_WO_RET_VAL(embedding_device_cache_);
   embedding_host_cache_ = std::make_shared<EmbeddingHostCache>(batch_elements_, host_vocab_cache_size_);
+  MS_ERROR_IF_NULL_WO_RET_VAL(embedding_host_cache_);
   AddEmbeddingTable();
   AllocMemForHashTable();
   SetLocalIdRank();
@@ -235,9 +237,6 @@ void PsCacheManager::AllocMemForHashTable() {
   embedding_device_cache_->hash_swap_value_addr_ = reinterpret_cast<float *>(
     embedding_device_cache_->cache_->MallocMemory(max_embedding_size * batch_elements_ * sizeof(float)));
   MS_EXCEPTION_IF_NULL(embedding_device_cache_->hash_swap_value_addr_);
-  if (!(embedding_device_cache_->cache_->MallocConstantMemory(vocab_cache_size_))) {
-    MS_LOG(EXCEPTION) << "MallocConstantMemory failed.";
-  }
 }
 
 void PsCacheManager::SetLocalIdRank() {
@@ -323,7 +322,17 @@ void PsCacheManager::DoProcessData(uint32_t device_id, const void *context) {
 void PsCacheManager::ProcessDataTask(uint32_t device_id, const void *context) {
   MS_LOG(INFO) << "PS embedding cache process data task begin.";
   running_ = true;
+  MS_ERROR_IF_NULL_WO_RET_VAL(embedding_device_cache_);
+  MS_ERROR_IF_NULL_WO_RET_VAL(embedding_device_cache_->cache_);
   embedding_device_cache_->cache_->InitDevice(device_id, context);
+
+  // MallocConstantMemory need stream on device Ascend, should be called after InitDevice.
+  if (!(embedding_device_cache_->cache_->MallocConstantMemory(vocab_cache_size_))) {
+    MS_LOG(ERROR) << "MallocConstantMemory failed.";
+    running_ = false;
+    return;
+  }
+
   InitParameterServer();
   InitDataChannel();
   while (running_) {
@@ -371,6 +380,7 @@ bool PsCacheManager::ProcessData() {
   auto batch_ids = reinterpret_cast<int *>(data);
   auto batch_ids_len = data_size / sizeof(int);
   std::unique_ptr<int[]> hash_index = std::make_unique<int[]>(batch_ids_len);
+  MS_ERROR_IF_NULL_W_RET_VAL(hash_index, false);
   if (memset_s(&statistics_info_, sizeof(statistics_info_), 0, sizeof(statistics_info_))) {
     MS_LOG(ERROR) << "Process data memset failed.";
     return false;
@@ -631,6 +641,7 @@ bool PsCacheManager::ParseHostDataHostToDevice(size_t id) {
 
 bool PsCacheManager::ParseHostDataDeviceToHost() {
   MS_ERROR_IF_NULL(embedding_device_cache_);
+  MS_ERROR_IF_NULL(embedding_host_cache_);
   int *device_to_host_ids = embedding_device_cache_->device_to_host_ids.get();
   int *device_to_host_index = embedding_host_cache_->device_to_host_index.get();
   MS_ERROR_IF_NULL(device_to_host_ids);
@@ -667,6 +678,9 @@ bool PsCacheManager::ParseHostDataDeviceToHost() {
 
 void PsCacheManager::LookUpTableTask(size_t indices_lens, size_t outer_dim_size, size_t first_dim_size,
                                      const float *input_addr, const int *indices_addr, float *output_addr) {
+  MS_ERROR_IF_NULL_WO_RET_VAL(input_addr);
+  MS_ERROR_IF_NULL_WO_RET_VAL(indices_addr);
+  MS_ERROR_IF_NULL_WO_RET_VAL(output_addr);
   auto type_size = sizeof(float);
   size_t lens = outer_dim_size * type_size;
   for (size_t i = 0; i < indices_lens; ++i) {
@@ -693,6 +707,9 @@ void PsCacheManager::LookUpTableTask(size_t indices_lens, size_t outer_dim_size,
 
 bool PsCacheManager::LookUpHostHashTable(size_t embedding_size, size_t indices_lens, const float *hash_table_addr,
                                          const int *indices_addr, float *output_addr) {
+  MS_ERROR_IF_NULL_W_RET_VAL(hash_table_addr, false);
+  MS_ERROR_IF_NULL_W_RET_VAL(indices_addr, false);
+  MS_ERROR_IF_NULL_W_RET_VAL(output_addr, false);
   size_t first_dim_size = host_vocab_cache_size_;
   size_t outer_dim_size = embedding_size;
 
@@ -723,6 +740,9 @@ bool PsCacheManager::LookUpHostHashTable(size_t embedding_size, size_t indices_l
 
 bool PsCacheManager::InsertHostHashTable(size_t embedding_size, size_t insert_indices_size, const int *insert_indices,
                                          const float *insert_data, float *hash_table_addr) {
+  MS_ERROR_IF_NULL_W_RET_VAL(insert_indices, false);
+  MS_ERROR_IF_NULL_W_RET_VAL(insert_data, false);
+  MS_ERROR_IF_NULL_W_RET_VAL(hash_table_addr, false);
   size_t first_dim_size = host_vocab_cache_size_;
   size_t thread_num = insert_indices_size / kMaxIdsPerThread + 1;
   thread_num = thread_num > kMaxThreadNum ? kMaxThreadNum : thread_num;
@@ -780,8 +800,10 @@ bool PsCacheManager::HashSwapHostToDevice(const HashTableInfo &hash_info) {
     return true;
   }
   auto embedding_size = hash_info.embedding_size;
+  MS_ERROR_IF_NULL_W_RET_VAL(hash_info.device_address.addr, false);
   auto hash_table_addr = reinterpret_cast<float *>(hash_info.device_address.addr);
   auto cache_vocab_size = hash_info.cache_vocab_size;
+  MS_ERROR_IF_NULL_W_RET_VAL(hash_info.host_address, false);
   auto host_hash_table_addr = reinterpret_cast<float *>(hash_info.host_address.get());
   auto swap_out_data = std::make_unique<float[]>(swap_indices_size * embedding_size);
   RETURN_IF_FALSE(LookUpHostHashTable(embedding_size, swap_indices_size, host_hash_table_addr,
@@ -832,7 +854,9 @@ bool PsCacheManager::HashSwapDeviceToHost(const HashTableInfo &hash_info) {
 bool PsCacheManager::HashSwapHostToServer(size_t key, const HashTableInfo &hash_info) {
   MS_ERROR_IF_NULL(embedding_host_cache_);
   auto host_to_server_ids = embedding_host_cache_->host_to_server_ids.get();
+  MS_ERROR_IF_NULL_W_RET_VAL(host_to_server_ids, false);
   auto host_to_server_index = embedding_host_cache_->host_to_server_index.get();
+  MS_ERROR_IF_NULL_W_RET_VAL(host_to_server_index, false);
   auto swap_indices_size = statistics_info_.host_to_server_size_;
   if (swap_indices_size == 0) {
     return true;
@@ -860,11 +884,14 @@ bool PsCacheManager::HashSwapServerToHost(size_t key, const HashTableInfo &hash_
   MS_ERROR_IF_NULL(embedding_host_cache_);
   auto swap_indices_size = statistics_info_.server_to_host_size_;
   auto server_to_host_ids = embedding_host_cache_->server_to_host_ids.get();
+  MS_ERROR_IF_NULL_W_RET_VAL(server_to_host_ids, false);
   auto server_to_host_index = embedding_host_cache_->server_to_host_index.get();
+  MS_ERROR_IF_NULL_W_RET_VAL(server_to_host_index, false);
   if (swap_indices_size == 0) {
     return true;
   }
   auto host_hash_table_addr = reinterpret_cast<float *>(hash_info.host_address.get());
+  MS_ERROR_IF_NULL_W_RET_VAL(host_hash_table_addr, false);
   auto embedding_size = hash_info.embedding_size;
   std::vector<float> lookup_result(swap_indices_size * embedding_size, 0);
   std::vector<int> lookup_ids(swap_indices_size, 0);
@@ -891,6 +918,8 @@ bool PsCacheManager::HashSwapDeviceOut(int *swap_out_index, std::vector<float> *
   if (swap_out_index_size == 0) {
     return true;
   }
+
+  MS_ERROR_IF_NULL_W_RET_VAL(hash_info.device_address.addr, false);
   auto hash_table_addr = reinterpret_cast<float *>(hash_info.device_address.addr);
   auto cache_vocab_size = hash_info.cache_vocab_size;
   auto embedding_size = hash_info.embedding_size;
@@ -917,6 +946,8 @@ bool PsCacheManager::HashSwapDeviceIn(const int *swap_in_ids, const int *swap_in
   if (swap_in_ids_size == 0) {
     return true;
   }
+
+  MS_ERROR_IF_NULL_W_RET_VAL(hash_info.device_address.addr, false);
   auto hash_table_addr = reinterpret_cast<float *>(hash_info.device_address.addr);
   auto cache_vocab_size = hash_info.cache_vocab_size;
   auto embedding_size = hash_info.embedding_size;
@@ -1028,6 +1059,7 @@ bool PsCacheManager::SyncHostEmbeddingTable() {
 
 bool PsCacheManager::SyncDeviceEmbeddingTable() {
   MS_ERROR_IF_NULL(embedding_device_cache_);
+  MS_ERROR_IF_NULL(embedding_device_cache_->cache_);
   const auto &device_hash_map = embedding_device_cache_->device_hash_map_;
   MS_ERROR_IF_NULL(device_hash_map);
   const auto &hash_id_to_index = device_hash_map->hash_id_to_index();
@@ -1080,6 +1112,8 @@ bool PsCacheManager::SyncDeviceEmbeddingTable() {
 }
 
 void PsCacheManager::DumpHashTables(bool dump_device_tables) const {
+  MS_EXCEPTION_IF_NULL(embedding_device_cache_);
+  MS_EXCEPTION_IF_NULL(embedding_device_cache_->cache_);
   for (const auto &item : hash_tables_) {
     const auto &param_name = item.first;
     size_t cache_vocab_size = item.second.cache_vocab_size;

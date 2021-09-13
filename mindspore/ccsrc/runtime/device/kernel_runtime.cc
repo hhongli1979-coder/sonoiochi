@@ -523,7 +523,7 @@ void KernelRuntime::AssignCommunicationNodeOutputMem(MemType type, const AnfNode
       return;
     }
     if (context_ptr->get_param<bool>(MS_CTX_ENABLE_HCCL)) {
-      mem_size = mem_manager_->GetCommonAlignSize(mem_size);
+      mem_size = MemoryManager::GetCommonAlignSize(mem_size);
     }
     total_size += mem_size;
     align_size_list.emplace_back(mem_size);
@@ -610,7 +610,7 @@ void KernelRuntime::AssignCommunicationNodeInputMem(MemType type, const AnfNodeP
       MS_LOG(EXCEPTION) << "Communication node inputs only support CNode";
     }
     MS_EXCEPTION_IF_NULL(address);
-    auto mem_size = mem_manager_->GetCommonAlignSize(address->size());
+    auto mem_size = MemoryManager::GetCommonAlignSize(address->size());
     total_size += mem_size;
     addr_size.emplace_back(address, mem_size);
   }
@@ -709,7 +709,7 @@ void KernelRuntime::AssignValueNodeTensor(const ValueNodePtr &value_node, const 
                              value_node.get());
       continue;
     }
-    size_t tensor_size = tensor->data().nbytes();
+    size_t tensor_size = LongToSize(tensor->data().nbytes());
     auto node_size = AnfAlgo::GetOutputTensorMemSize(value_node, output_idx);
     TypeId output_type_id = AnfAlgo::GetOutputDeviceDataType(value_node, output_idx);
     if (output_type_id == kTypeUnknown) {
@@ -955,7 +955,7 @@ void KernelRuntime::GenAddrCleanLaunchArgs(const CNodePtr &cnode, AddressPtrList
 }
 
 void KernelRuntime::LaunchKernelEvent(const std::vector<std::vector<std::function<void()>>> &kernel_events,
-                                      size_t index) {
+                                      size_t index) const {
   if (index >= kernel_events.size()) {
     return;
   }
@@ -1051,52 +1051,8 @@ bool KernelRuntime::LaunchKernel(const session::KernelGraph *graph) {
   return true;
 }
 
-void KernelRuntime::ClearGraphRuntimeResource(uint32_t graph_id, const std::vector<AnfNodePtr> &,
-                                              const std::unordered_set<ValueNodePtr> &, const std::vector<CNodePtr> &) {
+void KernelRuntime::ClearGraphRuntimeResource(uint32_t graph_id) {
   MS_LOG(INFO) << "Clear graph:" << graph_id << " runtime resource";
-}
-
-void KernelRuntime::ClearOutputAddress(const std::vector<AnfNodePtr> &inputs,
-                                       const std::unordered_set<ValueNodePtr> &value_nodes,
-                                       const std::vector<CNodePtr> &execution_order) {
-  // clear input parameter output address.
-  for (const auto &input_node : inputs) {
-    MS_EXCEPTION_IF_NULL(input_node);
-    if (!input_node->isa<Parameter>()) {
-      continue;
-    }
-    auto parameter = input_node->cast<ParameterPtr>();
-    MS_EXCEPTION_IF_NULL(parameter);
-    parameter->DecreaseUsedGraphCount();
-    // Only the parameter has no graph used, then clear the output address.
-    if (parameter->used_graph_count() != 0) {
-      continue;
-    }
-    size_t output_num = AnfAlgo::GetOutputTensorNum(input_node);
-    for (size_t index = 0; index < output_num; ++index) {
-      if (!AnfAlgo::OutputAddrExist(input_node, index)) {
-        continue;
-      }
-      AnfAlgo::SetOutputAddr(nullptr, index, input_node.get());
-    }
-  }
-  // clear input value node output address.
-  for (const auto &value_node : value_nodes) {
-    if (!AnfAlgo::OutputAddrExist(value_node, 0)) {
-      continue;
-    }
-    AnfAlgo::SetOutputAddr(nullptr, 0, value_node.get());
-  }
-  // clear cnode output address.
-  for (const auto &cnode : execution_order) {
-    size_t output_num = AnfAlgo::GetOutputTensorNum(cnode);
-    for (size_t index = 0; index < output_num; ++index) {
-      if (!AnfAlgo::OutputAddrExist(cnode, index)) {
-        continue;
-      }
-      AnfAlgo::SetOutputAddr(nullptr, index, cnode.get());
-    }
-  }
 }
 
 bool KernelRuntime::LaunchTaskBasedOnSingleKernel(const kernel::KernelModPtr &kernel_mod_ptr,

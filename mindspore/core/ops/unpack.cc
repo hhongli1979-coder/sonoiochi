@@ -19,15 +19,16 @@
 namespace mindspore {
 namespace ops {
 void Unpack::Init(const int64_t axis) { this->set_axis(axis); }
-void Unpack::set_axis(const int64_t axis) { AddAttr(kAxis, MakeValue(axis)); }
+void Unpack::set_axis(const int64_t axis) { (void)AddAttr(kAxis, MakeValue(axis)); }
 int64_t Unpack::get_axis() const { return GetValue<int64_t>(GetAttr(kAxis)); }
 
 AbstractBasePtr UnpackInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                             const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  CheckAndConvertUtils::CheckSubClass("x", input_args[0]->BuildType(), {TypeIdToType(kObjectTypeTensorType)},
-                                      prim_name);
+  MS_EXCEPTION_IF_NULL(input_args[0]);
+  (void)CheckAndConvertUtils::CheckSubClass("x", input_args[0]->BuildType(), {TypeIdToType(kObjectTypeTensorType)},
+                                            prim_name);
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   int64_t dim = SizeToLong(x_shape.size());
   int64_t axis = GetValue<int64_t>(primitive->GetAttr(kAxis));
@@ -40,7 +41,7 @@ AbstractBasePtr UnpackInfer(const abstract::AnalysisEnginePtr &, const Primitive
   (void)CheckAndConvertUtils::CheckInteger("The dimension which to unpack divides output_num", output_valid_check,
                                            kEqual, 0, prim_name);
   std::vector<int64_t> infer_shape(x_shape.begin(), x_shape.begin() + axis);
-  infer_shape.insert(infer_shape.end(), x_shape.begin() + axis + 1, x_shape.end());
+  (void)infer_shape.insert(infer_shape.end(), x_shape.begin() + axis + 1, x_shape.end());
   AbstractBasePtrList output;
   auto tensor_type = input_args[0]->BuildType()->cast<TensorTypePtr>();
   MS_EXCEPTION_IF_NULL(tensor_type);

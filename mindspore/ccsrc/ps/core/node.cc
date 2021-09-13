@@ -64,7 +64,7 @@ uint64_t Node::SendMessageAsync(const std::shared_ptr<TcpClient> &client, const 
   return request_id;
 }
 
-bool Node::SendMessageSync(const std::shared_ptr<TcpClient> &client, std::shared_ptr<MessageMeta> meta,
+bool Node::SendMessageSync(const std::shared_ptr<TcpClient> &client, const std::shared_ptr<MessageMeta> &meta,
                            const Protos &protos, const void *data, size_t size, const uint32_t &timeout) {
   MS_EXCEPTION_IF_NULL(client);
   MS_EXCEPTION_IF_NULL(meta);
@@ -102,7 +102,6 @@ bool Node::CheckMessageTrack(const uint64_t &request_id) {
 void Node::NotifyMessageArrival(const std::shared_ptr<MessageMeta> &meta) {
   std::lock_guard<std::mutex> lock(message_tracker_mutex_);
   uint64_t request_id = meta->request_id();
-
   if (message_tracker_.count(request_id)) {
     message_tracker_[request_id].second++;
   } else {

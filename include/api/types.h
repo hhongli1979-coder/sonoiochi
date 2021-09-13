@@ -25,10 +25,20 @@
 #include "include/api/dual_abi_helper.h"
 #include "include/api/format.h"
 
+#ifndef MS_API
 #ifdef _WIN32
+#ifdef _MSC_VER
+#ifdef BUILDING_DLL
 #define MS_API __declspec(dllexport)
 #else
+#define MS_API __declspec(dllimport)
+#endif
+#else
+#define MS_API __declspec(dllexport)
+#endif
+#else
 #define MS_API __attribute__((visibility("default")))
+#endif
 #endif
 
 namespace mindspore {
@@ -55,6 +65,12 @@ enum OptimizationLevel : uint32_t {
   kO3 = 3,  // Cast network to float16, including bacthnorm
   kAuto = 4,  // Choose optimization based on device
   kOptimizationType = 0xFFFFFFFF
+};
+
+struct QuantParam {
+  int bit_num;
+  double scale;
+  int32_t zero_point;
 };
 
 class Allocator;
@@ -103,6 +119,8 @@ class MS_API MSTensor {
   void SetFormat(mindspore::Format format);
   mindspore::Format format() const;
   void SetData(void *data);
+  std::vector<QuantParam> QuantParams() const;
+  void SetQuantParams(std::vector<QuantParam> quant_args);
   const std::shared_ptr<Impl> impl() const { return impl_; }
 
  private:

@@ -291,6 +291,13 @@ STATUS OnnxModelParser::ConvertOnnxGraph(const onnx::GraphProto &onnx_graph, con
     MS_LOG(ERROR) << "convert graph outputs failed.";
     return RET_ERROR;
   }
+  // save original output tensor names.
+  if (root_node_name == "root_node") {
+    std::vector<std::string> output_names;
+    std::transform(onnx_graph.output().begin(), onnx_graph.output().end(), std::back_inserter(output_names),
+                   [](auto &graph_output) { return graph_output.name(); });
+    ConverterContext::GetInstance()->SetGraphOutputTensorNames(output_names);
+  }
   return status;
 }
 STATUS OnnxModelParser::ConvertConstTensors(const onnx::GraphProto &onnx_graph, const FuncGraphPtr &func_graph_ptr,
@@ -348,6 +355,7 @@ STATUS OnnxModelParser::ConvertGraphInputs(const onnx::GraphProto &onnx_graph, c
     }
     parameter->set_abstract(abstract_tensor);
     parameter->set_name(input_value.name());
+    ConverterContext::GetInstance()->AddGraphInputTensorNames(input_value.name());
     anf_nodes_map->emplace(input_value.name(), parameter);
   }
   return RET_OK;
@@ -934,7 +942,7 @@ STATUS AddIterNumsUpdateEdge(const FuncGraphPtr &anf_graph, std::vector<AnfNodeP
   auto &trip_cout_paramter = anf_nodes_map.at(trip_cout_name);
   if (trip_cout_paramter == nullptr) {
     MS_LOG(ERROR) << "trip_cout_paramter found failed";
-    return ERROR;
+    return RET_ERROR;
   }
   auto const_one_parameter = CreateConstParamter(anf_graph, 1);
   const_one_parameter->set_name(loop_node_name + "_index_update_parameter");

@@ -295,7 +295,7 @@ void AscendDeviceAddress::SyncStream() const {
   MS_LOG(DEBUG) << "Finish!";
 }
 
-bool AscendDeviceAddress::SyncDeviceToHost(size_t size, void *host_ptr) const {
+bool AscendDeviceAddress::SyncDeviceToHost(size_t size, void *const host_ptr) const {
   MS_EXCEPTION_IF_NULL(host_ptr);
   SyncStream();
   SyncMemory(host_ptr, ptr_, size, RT_MEMCPY_DEVICE_TO_HOST);
@@ -396,7 +396,6 @@ kernel::KernelModPtr AscendDeviceAddress::CompileTransDataAndObtainKernelMod(con
   static std::set<std::string> constructed_kernel = {};
   auto build_manager = std::make_shared<kernel::ParallelBuildManager>();
   MS_EXCEPTION_IF_NULL(build_manager);
-  std::string processor = process_aicore;
   // get size
   std::vector<size_t> input_size_list;
   std::vector<size_t> output_size_list;
@@ -422,7 +421,7 @@ kernel::KernelModPtr AscendDeviceAddress::CompileTransDataAndObtainKernelMod(con
   }
   (void)constructed_kernel.insert(json_name);
   // search cache
-  auto cached_kernel_pack = TbeUtils::SearchCache(json_name, processor);
+  auto cached_kernel_pack = TbeUtils::SearchCache(json_name);
   MS_EXCEPTION_IF_NULL(cached_kernel_pack);
   auto kernel_mod_ptr = build_manager->GenKernelMod(input_size_list, output_size_list, cached_kernel_pack);
   return kernel_mod_ptr;
@@ -471,8 +470,7 @@ bool AscendDeviceAddress::SyncDeviceToHostAndConvertFormatBasedOnTransData(const
 
 std::vector<size_t> AscendDeviceAddress::GetWorkspaceSizeList(const nlohmann::json &kernel_json) const {
   std::string json_name = kernel_json[op_info_str][kernel_name_str];
-  std::string processor = process_aicore;
-  auto cached_kernel_pack = TbeUtils::SearchCache(json_name, processor);
+  auto cached_kernel_pack = TbeUtils::SearchCache(json_name);
   MS_EXCEPTION_IF_NULL(cached_kernel_pack);
   auto kernel_json_info = cached_kernel_pack->kernel_json_info();
   return kernel_json_info.workspaces;
@@ -719,7 +717,7 @@ bool AscendDeviceAddress::LoadMemToHost(const std::string &tensor_name, int exec
   MS_LOG(INFO) << "E2E tensor name is " << tensor_name;
   tensor_data->SetTensor(out_tensor);
   tensor_data->SetDataPtr(static_cast<char *>(out_tensor->data_c()));
-  tensor_data->SetByteSize(out_tensor->data().nbytes());
+  tensor_data->SetByteSize((uint64_t)out_tensor->data().nbytes());
   tensor_data->SetType((unsigned int)host_type);
   tensor_data->SetShape(out_tensor->shape());
   ret = Debugger::GetInstance()->LoadNewTensor(tensor_data, keep_prev);

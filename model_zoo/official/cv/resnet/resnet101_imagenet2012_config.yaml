@@ -33,6 +33,8 @@ lr_decay_mode: "cosine"
 use_label_smooth: True
 label_smooth_factor: 0.1
 lr: 0.1
+lars_epsilon: 0.0
+lars_coefficient: 0.001
 
 net_name: "resnet101"
 dataset: "imagenet2012"
@@ -49,6 +51,8 @@ enable_cache: False
 cache_session_id: ""
 mode_name: "GRAPH"
 acc_mode: "O0"
+conv_init: "XavierUniform"
+dense_init: "TruncatedNormal"
 all_reduce_fusion_config:
     - 2
     - 60
@@ -62,6 +66,12 @@ file_name: "resnet101"
 file_format: "AIR"
 ckpt_file: ""
 network_dataset: "resnet101_imagenet2012"
+
+# Retrain options
+save_graphs: False
+save_graphs_path: "./graphs"
+has_trained_epoch: 0
+has_trained_step: 0
 
 ---
 # Help description for each configuration
@@ -78,3 +88,5 @@ batch_size: "Batch size for training and evaluation"
 epoch_size: "Total training epochs."
 checkpoint_path: "The location of the checkpoint file."
 checkpoint_file_path: "The location of the checkpoint file."
+save_graphs: "Whether save graphs during training, default: False."
+save_graphs_path: "Path to save graphs."

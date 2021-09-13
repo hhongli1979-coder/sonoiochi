@@ -41,7 +41,9 @@ Status MixUpBatchOp::ComputeLabels(const TensorRow &input, std::shared_ptr<Tenso
                                    const float lam, const size_t images_size) {
   CHECK_FAIL_RETURN_UNEXPECTED(images_size <= static_cast<size_t>(std::numeric_limits<int64_t>::max()),
                                "The \"images_size\" must not be more than \"INT64_MAX\".");
-  for (int64_t i = 0; i < static_cast<int64_t>(images_size); i++) rand_indx->push_back(i);
+  for (int64_t i = 0; i < static_cast<int64_t>(images_size); i++) {
+    rand_indx->push_back(i);
+  }
   std::shuffle(rand_indx->begin(), rand_indx->end(), rnd_);
 
   RETURN_IF_NOT_OK(TypeCast(std::move(input.at(1)), out_labels, DataType(DataType::DE_FLOAT32)));
@@ -116,6 +118,8 @@ Status MixUpBatchOp::Compute(const TensorRow &input, TensorRow *output) {
   std::gamma_distribution<float> distribution(alpha_, 1);
   float x1 = distribution(rnd_);
   float x2 = distribution(rnd_);
+  CHECK_FAIL_RETURN_UNEXPECTED((std::numeric_limits<float_t>::max() - x1) > x2, "multiplication out of bounds");
+  CHECK_FAIL_RETURN_UNEXPECTED(x1 + x2 != 0.0, "addition out of bounds");
   float lam = x1 / (x1 + x2);
 
   // Calculate random labels

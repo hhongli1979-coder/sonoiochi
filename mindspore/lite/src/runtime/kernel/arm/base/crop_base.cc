@@ -43,7 +43,7 @@ int CropBaseCPUKernel::ReSize() {
   return RET_OK;
 }
 
-void CropBaseCPUKernel::PadOffset(int input_dim, CropParameter *crop_para) {
+void CropBaseCPUKernel::PadOffset(int input_dim, CropParameter *crop_para) const {
   auto axis = crop_para->axis_;
   auto offsets_size = crop_para->offset_size_;
   MS_ASSERT(axis <= input_dim);
@@ -56,7 +56,9 @@ void CropBaseCPUKernel::PadOffset(int input_dim, CropParameter *crop_para) {
       if (offsets_size == 1) {
         crop_offset = crop_para->offset_[0];
       } else if (offsets_size > 1) {
-        crop_offset = crop_para->offset_[i - axis];
+        if (i - axis < CROP_OFFSET_MAX_SIZE) {
+          crop_offset = crop_para->offset_[i - axis];
+        }
       }
     }
     crop_para->in_offset_[i] = crop_offset;

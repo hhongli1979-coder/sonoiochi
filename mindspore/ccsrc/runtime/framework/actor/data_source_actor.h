@@ -41,25 +41,21 @@ using mindspore::kernel::KernelLaunchInfo;
 // -> OnMemoryAllocFinish -> SendMemoryFreeReq -> SendOutput.
 class DataSourceActor : public DebugAwareActor {
  public:
-  DataSourceActor(const std::string &name, size_t buffer_capacity, const AID memory_manager_aid, const AID *debug_aid,
-                  const AID *recorder_aid)
-      : DebugAwareActor(name),
-        buffer_capacity_(buffer_capacity),
-        memory_manager_aid_(memory_manager_aid),
-        debug_aid_(debug_aid),
-        recorder_aid_(recorder_aid) {}
+  DataSourceActor(const std::string &name, KernelTransformType type, size_t buffer_capacity,
+                  const AID &memory_manager_aid, const AID *debug_aid, const AID *recorder_aid)
+      : DebugAwareActor(name, type, recorder_aid, memory_manager_aid, debug_aid), buffer_capacity_(buffer_capacity) {}
   virtual ~DataSourceActor() = default;
 
   void Init() override;
 
   // The process entry of data processing.
-  void FetchData(OpContext<DeviceTensor> *context);
+  void FetchData(OpContext<DeviceTensor> *const context);
 
   // The memory related operation interface.
-  void SendMemoryAllocReq(OpContext<DeviceTensor> *context) override{};
-  void SendMemoryFreeReq(OpContext<DeviceTensor> *context) override{};
+  void SendMemoryAllocReq(OpContext<DeviceTensor> *const context) override{};
+  void SendMemoryFreeReq(OpContext<DeviceTensor> *const context) override{};
   // Copy data from data source to the device tensor buffer of actor after memory alloc finished.
-  void OnMemoryAllocFinish(OpContext<DeviceTensor> *context) override{};
+  void OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) override{};
 
  protected:
   friend class GraphScheduler;
@@ -68,27 +64,17 @@ class DataSourceActor : public DebugAwareActor {
   virtual void FillDataBuffer() = 0;
 
   // Send output result of graph output to output actor.
-  virtual void SendResult(OpContext<DeviceTensor> *context) = 0;
+  virtual void SendResult(OpContext<DeviceTensor> *const context) = 0;
 
   // Send recorder info to recorder actor, only the device queue data source actor need.
-  virtual void SendRecorderInfo(OpContext<DeviceTensor> *context) {}
+  virtual void SendRecorderInfo(OpContext<DeviceTensor> *const context) {}
 
   // Send output to downstream actors to trigger computing after fetching data finished.
-  void SendOutput(OpContext<DeviceTensor> *context);
-
-  // The output result arrows of graph output.
-  std::vector<DataArrowPtr> output_result_arrows_;
+  void SendOutput(OpContext<DeviceTensor> *const context);
 
   // The buffers store the device tensors.
   std::queue<std::vector<DeviceTensor *>> buffers_;
   size_t buffer_capacity_;
-
-  // The id of memory manager actor. Send message to it for alloc and free memory during the data processing.
-  const AID memory_manager_aid_;
-  // The id of debug actor. Send message to it for debug after the kernel launch.
-  const AID *debug_aid_;
-  // The id of recorder actor. Send message to it for recording kernel info after the kernel launch.
-  const AID *recorder_aid_;
 
   //  The output_data_ corresponds to the output_data_arrows_ one by one.
   std::vector<OpDataUniquePtr<DeviceTensor>> output_data_;
@@ -97,25 +83,27 @@ class DataSourceActor : public DebugAwareActor {
 // The class represents that the data source is device queue.
 class DeviceQueueDataSourceActor : public DataSourceActor {
  public:
-  DeviceQueueDataSourceActor(std::string name, size_t buffer_capacity, const DeviceContext *device_context,
-                             const AID memory_manager_aid, const AID *debug_aid, const AID *recorder_aid)
-      : DataSourceActor(name, buffer_capacity, memory_manager_aid, debug_aid, recorder_aid),
-        device_context_(device_context) {}
+  DeviceQueueDataSourceActor(const std::string &name, size_t buffer_capacity, const DeviceContext *device_context,
+                             const AID &memory_manager_aid, const AID *debug_aid, const AID *recorder_aid)
+      : DataSourceActor(name, KernelTransformType::kDeviceDataSourceActor, buffer_capacity, memory_manager_aid,
+                        debug_aid, recorder_aid) {
+    (void)device_contexts_.emplace_back(device_context);
+  }
   ~DeviceQueueDataSourceActor() override = default;
 
   void Init() override;
 
-  void SendMemoryAllocReq(OpContext<DeviceTensor> *context) override;
-  void SendMemoryFreeReq(OpContext<DeviceTensor> *context) override;
-  void OnMemoryAllocFinish(OpContext<DeviceTensor> *context) override;
+  void SendMemoryAllocReq(OpContext<DeviceTensor> *const context) override;
+  void SendMemoryFreeReq(OpContext<DeviceTensor> *const context) override;
+  void OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) override;
 
-  void SendDebugReq(OpContext<DeviceTensor> *context) override;
-  void OnDebugFinish(OpContext<DeviceTensor> *context) override;
+  void SendDebugReq(OpContext<DeviceTensor> *const context) override;
+  void OnDebugFinish(OpContext<DeviceTensor> *const context) override;
 
  protected:
   void FillDataBuffer() override;
-  void SendResult(OpContext<DeviceTensor> *context) override;
-  void SendRecorderInfo(OpContext<DeviceTensor> *context) override;
+  void SendResult(OpContext<DeviceTensor> *const context) override;
+  void SendRecorderInfo(OpContext<DeviceTensor> *const context) override;
 
  private:
   friend class GraphScheduler;
@@ -126,8 +114,6 @@ class DeviceQueueDataSourceActor : public DataSourceActor {
 
   // The kernel launch info is fetched by the device tensors.
   KernelLaunchInfo launch_info_;
-
-  const DeviceContext *device_context_;
 };
 
 // The class represents that the data source is host queue.
@@ -135,18 +121,20 @@ class HostQueueDataSourceActor : public DataSourceActor {
  public:
   HostQueueDataSourceActor(std::string name, size_t buffer_capacity, const AID memory_manager_aid, const AID *debug_aid,
                            const AID *recorder_aid, HostTensorQueuePtr host_queue)
-      : DataSourceActor(name, buffer_capacity, memory_manager_aid, debug_aid, recorder_aid), host_queue_(host_queue) {}
+      : DataSourceActor(name, KernelTransformType::kHostDataSourceActor, buffer_capacity, memory_manager_aid, debug_aid,
+                        recorder_aid),
+        host_queue_(host_queue) {}
   ~HostQueueDataSourceActor() override = default;
 
-  void SendMemoryAllocReq(OpContext<DeviceTensor> *context) override;
-  void SendMemoryFreeReq(OpContext<DeviceTensor> *context) override;
-  void OnMemoryAllocFinish(OpContext<DeviceTensor> *context) override;
+  void SendMemoryAllocReq(OpContext<DeviceTensor> *const context) override;
+  void SendMemoryFreeReq(OpContext<DeviceTensor> *const context) override;
+  void OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) override;
 
-  size_t FetchDataNodePosition(const AnfNodePtr &data_node) const;
+  size_t FetchNodePosition(const AnfNodePtr &node) const override;
 
  protected:
   void FillDataBuffer() override;
-  void SendResult(OpContext<DeviceTensor> *context) override;
+  void SendResult(OpContext<DeviceTensor> *const context) override;
 
  private:
   friend class GraphScheduler;
@@ -157,8 +145,6 @@ class HostQueueDataSourceActor : public DataSourceActor {
   HostTensorQueuePtr host_queue_;
   // Input data nodes fetch data from host queue.
   std::vector<AnfNodePtr> data_nodes_;
-  // The device contexts corresponding to the data nodes.
-  std::vector<const DeviceContext *> device_contexts_;
 
   // The location of the data node in the data source actor.
   std::unordered_map<AnfNodePtr, size_t> data_node_position_map_;

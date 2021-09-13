@@ -25,9 +25,6 @@
 #include "include/version.h"
 
 namespace mindspore {
-namespace {
-constexpr int64_t MAX_MALLOC_SIZE = static_cast<size_t>(2000) * 1024 * 1024;
-}
 class Buffer::Impl {
  public:
   Impl() : data_() { MS_LOG(ERROR) << "Unsupported feature."; }
@@ -81,32 +78,31 @@ MSTensor *MSTensor::CreateTensor(const std::vector<char> &name, enum DataType ty
     MS_LOG(ERROR) << "data_len is error.";
     return nullptr;
   }
-  void *new_data = nullptr;
-  if (data != nullptr) {
-    new_data = malloc(data_len);
-    if (new_data == nullptr) {
-      MS_LOG(ERROR) << "Allocate data failed.";
-      return nullptr;
-    }
-    ::memcpy(new_data, data, data_len);
-  }
-  auto impl = Impl::CreateTensorImpl(CharToString(name), type, shape, new_data, data_len);
-  if (impl == nullptr) {
-    MS_LOG(ERROR) << "Allocate tensor impl failed.";
-    if (new_data != nullptr) {
-      free(new_data);
-    }
+  if (data_len > 0 && data == nullptr) {
+    MS_LOG(ERROR) << "Mull data ptr of tensor.";
     return nullptr;
   }
-  auto ms_tensor = new (std::nothrow) MSTensor(impl);
-  if (ms_tensor == nullptr) {
+  auto impl = Impl::CreateTensorImpl(CharToString(name), type, shape, nullptr, data_len);
+  if (impl == nullptr) {
     MS_LOG(ERROR) << "Allocate tensor impl failed.";
-    if (new_data != nullptr) {
-      free(new_data);
-    }
     return nullptr;
   }
   impl->set_own_data(true);
+
+  auto ms_tensor = new (std::nothrow) MSTensor(impl);
+  if (ms_tensor == nullptr) {
+    MS_LOG(ERROR) << "Allocate tensor impl failed.";
+    return nullptr;
+  }
+
+  if (data != nullptr) {
+    if (ms_tensor->MutableData() == nullptr) {
+      MS_LOG(ERROR) << "Allocate data failed.";
+      delete ms_tensor;
+      return nullptr;
+    }
+    ::memcpy(ms_tensor->MutableData(), data, data_len);
+  }
   return ms_tensor;
 }
 
@@ -123,6 +119,12 @@ MSTensor *MSTensor::CreateRefTensor(const std::vector<char> &name, enum DataType
     return nullptr;
   }
   return ms_tensor;
+}
+
+MSTensor *MSTensor::CreateDevTensor(const std::vector<char> &name, enum DataType type,
+                                    const std::vector<int64_t> &shape, const void *data, size_t data_len) noexcept {
+  MS_LOG(ERROR) << "Unsupported Feature.";
+  return nullptr;
 }
 
 MSTensor *MSTensor::CharStringsToTensor(const std::vector<char> &name, const std::vector<std::vector<char>> &inputs) {
@@ -158,26 +160,27 @@ MSTensor *MSTensor::Clone() const {
     MS_LOG(ERROR) << "Illegal data size of tensor.";
     return nullptr;
   }
-  auto new_data = malloc(data_len);
-  if (new_data == nullptr) {
-    MS_LOG(ERROR) << "Allocate data failed.";
-    return nullptr;
-  }
-  memset(new_data, 0, data_len);
-  auto impl = Impl::CreateTensorImpl(this->Name(), this->DataType(), this->Shape(), new_data, data_len);
+  auto impl = Impl::CreateTensorImpl(this->Name(), this->DataType(), this->Shape(), nullptr, data_len);
   if (impl == nullptr) {
     MS_LOG(ERROR) << "Allocate tensor impl failed.";
-    free(new_data);
     return nullptr;
   }
+  impl->set_own_data(true);
+
   auto ms_tensor = new (std::nothrow) MSTensor(impl);
   if (ms_tensor == nullptr) {
     MS_LOG(ERROR) << "Allocate tensor impl failed.";
-    free(new_data);
     return nullptr;
   }
-  ::memcpy(new_data, impl_->MutableData(), data_len);
-  impl->set_own_data(true);
+
+  if (impl_->Data() != nullptr) {
+    if (ms_tensor->MutableData() == nullptr) {
+      MS_LOG(ERROR) << "Allocate data failed.";
+      delete ms_tensor;
+      return nullptr;
+    }
+    ::memcpy(ms_tensor->MutableData(), impl_->MutableData(), data_len);
+  }
   return ms_tensor;
 }
 
@@ -311,6 +314,22 @@ void MSTensor::SetData(void *data) {
     return;
   }
   return impl_->SetData(data);
+}
+
+std::vector<QuantParam> MSTensor::QuantParams() const {
+  if (impl_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid tensor implement.";
+    return std::vector<QuantParam>{};
+  }
+  return impl_->QuantParams();
+}
+
+void MSTensor::SetQuantParams(std::vector<QuantParam> quant_params) {
+  if (impl_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid tensor implement.";
+    return;
+  }
+  return impl_->SetQuantParams(quant_params);
 }
 
 Buffer::Buffer() : impl_(nullptr) { MS_LOG(ERROR) << "Unsupported feature."; }

@@ -177,6 +177,10 @@ void LiteMat::Init(int width, LDataType data_type) {
   dims_ = 1;
   height_ = 1;
   channel_ = 1;
+  if (!CheckLiteMat()) {
+    Release();
+    return;
+  }
   c_step_ = width;
   size_ = c_step_ * elem_size_;
   data_ptr_ = AlignMalloc(size_);
@@ -193,6 +197,10 @@ void LiteMat::Init(int width, int height, LDataType data_type) {
   height_ = height;
   dims_ = 2;
   channel_ = 1;
+  if (!CheckLiteMat()) {
+    Release();
+    return;
+  }
   c_step_ = width_ * height_;
   size_ = c_step_ * elem_size_;
   data_ptr_ = AlignMalloc(size_);
@@ -209,6 +217,10 @@ void LiteMat::Init(int width, int height, void *p_data, LDataType data_type) {
   height_ = height;
   dims_ = 2;
   channel_ = 1;
+  if (!CheckLiteMat()) {
+    Release();
+    return;
+  }
   c_step_ = height_ * width_;
   size_ = c_step_ * channel_ * elem_size_;
   data_ptr_ = p_data;
@@ -225,6 +237,10 @@ void LiteMat::Init(int width, int height, int channel, LDataType data_type, bool
   height_ = height;
   dims_ = 3;
   channel_ = channel;
+  if (!CheckLiteMat()) {
+    Release();
+    return;
+  }
   if (align_memory) {
     c_step_ = ((height_ * width_ * elem_size_ + ALIGN - 1) & (-ALIGN)) / elem_size_;
   } else {
@@ -247,6 +263,10 @@ void LiteMat::Init(int width, int height, int channel, void *p_data, LDataType d
   height_ = height;
   dims_ = 3;
   channel_ = channel;
+  if (!CheckLiteMat()) {
+    Release();
+    return;
+  }
   c_step_ = height_ * width_;
   size_ = c_step_ * channel_ * elem_size_;
   data_ptr_ = p_data;
@@ -263,9 +283,7 @@ void LiteMat::Release() {
     if (data_ptr_) {
       AlignFree(data_ptr_);
     }
-    if (ref_count_) {
-      delete[] ref_count_;
-    }
+    delete[] ref_count_;
   }
   data_ptr_ = nullptr;
   elem_size_ = 0;
@@ -273,7 +291,7 @@ void LiteMat::Release() {
   height_ = 0;
   channel_ = 0;
   c_step_ = 0;
-  ref_count_ = 0;
+  ref_count_ = nullptr;
   size_ = 0;
   setSteps(0, 0, 0);
 }
@@ -285,6 +303,7 @@ void *LiteMat::AlignMalloc(unsigned int size) {
   }
   void *p_raw = reinterpret_cast<void *>(malloc(size + length));
   if (p_raw) {
+    release_flag = true;
     void **p_algin = reinterpret_cast<void **>(((size_t)(p_raw) + length) & ~(ALIGN - 1));
     p_algin[-1] = p_raw;
     return p_algin;
@@ -293,11 +312,32 @@ void *LiteMat::AlignMalloc(unsigned int size) {
 }
 
 void LiteMat::AlignFree(void *ptr) {
-  (void)free(reinterpret_cast<void **>(ptr)[-1]);
-  ptr = nullptr;
+  if (release_flag) {
+    (void)free(reinterpret_cast<void **>(ptr)[-1]);
+    ptr = nullptr;
+    release_flag = false;
+  }
 }
 
 inline void LiteMat::InitElemSize(LDataType data_type) { elem_size_ = data_type.SizeInBytes(); }
+
+bool LiteMat::CheckLiteMat() {
+  if (width_ <= 0 || height_ <= 0 || channel_ <= 0 || elem_size_ <= 0) {
+    return false;
+  }
+  if (height_ != 1 && height_ > std::numeric_limits<int>::max() / width_) {
+    return false;
+  }
+  int area = height_ * width_;
+  if (channel_ != 1 && channel_ > std::numeric_limits<int>::max() / area) {
+    return false;
+  }
+  int size = area * channel_;
+  if (elem_size_ > std::numeric_limits<int>::max() / size) {
+    return false;
+  }
+  return true;
+}
 
 bool LiteMat::GetROI(int x, int y, int w, int h, LiteMat &m) {
   if (x < 0 || y < 0 || x > width_ - w || h > height_ - y || w <= 0 || h <= 0) {
@@ -376,7 +416,7 @@ inline void SubtractImpl(const uint32_t *src0, const uint32_t *src1, uint32_t *d
 }
 
 inline bool CheckSubstract(const LiteMat &src_a, const LiteMat &src_b, LiteMat *dst) {
-  if (dst == NULL) {
+  if (dst == nullptr) {
     return false;
   }
 
@@ -384,10 +424,7 @@ inline bool CheckSubstract(const LiteMat &src_a, const LiteMat &src_b, LiteMat *
     return false;
   }
 
-  if (src_a.data_type_ != src_b.data_type_) {
-    return false;
-  }
-  return true;
+  return src_a.data_type_ == src_b.data_type_;
 }
 
 bool Subtract(const LiteMat &src_a, const LiteMat &src_b, LiteMat *dst) {
@@ -543,7 +580,7 @@ inline void DivideImpl(const uint32_t *src0, const uint32_t *src1, uint32_t *dst
 }
 
 inline bool CheckDivide(const LiteMat &src_a, const LiteMat &src_b, LiteMat *dst) {
-  if (dst == NULL) {
+  if (dst == nullptr) {
     return false;
   }
 
@@ -551,10 +588,7 @@ inline bool CheckDivide(const LiteMat &src_a, const LiteMat &src_b, LiteMat *dst
     return false;
   }
 
-  if (src_a.data_type_ != src_b.data_type_) {
-    return false;
-  }
-  return true;
+  return src_a.data_type_ == src_b.data_type_;
 }
 
 bool Divide(const LiteMat &src_a, const LiteMat &src_b, LiteMat *dst) {
@@ -651,7 +685,7 @@ inline void MultiplyImpl(const uint32_t *src0, const uint32_t *src1, uint32_t *d
 }
 
 inline bool CheckMultiply(const LiteMat &src_a, const LiteMat &src_b, LiteMat *dst) {
-  if (dst == NULL) {
+  if (dst == nullptr) {
     return false;
   }
 
@@ -659,10 +693,7 @@ inline bool CheckMultiply(const LiteMat &src_a, const LiteMat &src_b, LiteMat *d
     return false;
   }
 
-  if (src_a.data_type_ != src_b.data_type_) {
-    return false;
-  }
-  return true;
+  return src_a.data_type_ == src_b.data_type_;
 }
 
 bool Multiply(const LiteMat &src_a, const LiteMat &src_b, LiteMat *dst) {

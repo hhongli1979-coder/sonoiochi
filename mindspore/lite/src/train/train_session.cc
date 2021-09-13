@@ -49,14 +49,6 @@ const char *kOptimizerName = "optimizer";
 TrainSession::TrainSession() {
   is_train_session_ = true;
   InitCallBack();
-#ifdef ENABLE_V0
-  if (VersionManager::GetInstance()->CheckV0Schema()) {
-    kernel::PopulateTrainV0Parameters();
-  }
-#endif
-  if (!VersionManager::GetInstance()->CheckV0Schema()) {
-    kernel::PopulateTrainParameters();
-  }
 }
 
 int TrainSession::Init(const Context *context, const TrainCfg *train_cfg) {
@@ -122,7 +114,7 @@ int TrainSession::InitCallBack() {
     if (!context_->IsCpuFloat16Enabled()) {
       return false;
     }
-    auto node_type = GetPrimitiveType(node->primitive_);
+    auto node_type = GetPrimitiveType(node->primitive_, SCHEMA_VERSION::SCHEMA_CUR);
     if (node_type == schema::PrimitiveType_Cast) {
       return false;
     }
@@ -170,6 +162,15 @@ int TrainSession::CompileTrainGraph(std::shared_ptr<Model> model) {
     return RET_ERROR;
   }
 
+#ifdef ENABLE_V0
+  if (reinterpret_cast<LiteModel *>(model_.get())->GetSchemaVersion() == SCHEMA_VERSION::SCHEMA_V0) {
+    kernel::PopulateTrainV0Parameters();
+  }
+#endif
+  if (reinterpret_cast<LiteModel *>(model_.get())->GetSchemaVersion() == SCHEMA_VERSION::SCHEMA_CUR) {
+    kernel::PopulateTrainParameters();
+  }
+
   auto ret = lite::LiteSession::CompileGraph(model_.get());
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "failed to compile train model";
@@ -184,7 +185,11 @@ int TrainSession::CompileTrainGraph(std::shared_ptr<Model> model) {
   CompileOptimizedKernels();  // Prepare a list of kernels which are optimized (weight update step)
   CompileTrainOutputs();      // prepare outputs in train mode
   CompileEvalOutputs();       // prepare outputs in eval mode
-  CompileInferenceKernels();  // Prepare a list of eval kernels
+  // Prepare a list of eval kernels
+  if (CompileInferenceKernels() != RET_OK) {
+    MS_LOG(ERROR) << "CompileInferenceKernels failed.";
+    return RET_ERROR;
+  }
   ret = AllocWorkSpace();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "failed to allocate space";
@@ -495,6 +500,8 @@ void TrainSession::CompileTrainOutputs() {
 }
 
 void TrainSession::BuildInferenceKernelsRecursive(kernel::LiteKernel *kernel, std::vector<kernel::LiteKernel *> *v) {
+  MS_ASSERT(kernel != nullptr);
+  MS_ASSERT(v != nullptr);
   if (std::find(v->begin(), v->end(), kernel) == v->end()) {  // kernel is not already in vector
     for (auto in_node : kernel->in_kernels()) {
       BuildInferenceKernelsRecursive(in_node, v);
@@ -517,16 +524,21 @@ void TrainSession::CompileTrainKernels() {
   }
 }
 
-void TrainSession::CompileInferenceKernels() {
+int TrainSession::CompileInferenceKernels() {
   inference_kernels_.clear();
   for (auto item : eval_output_node_map_) {
     std::string kernel_name = item.first;
     auto kernel = TSFindKernel(train_kernels_, kernel_name);
+    if (kernel == nullptr) {
+      MS_LOG(ERROR) << "kernel is nullptr";
+      return RET_ERROR;
+    }
     BuildInferenceKernelsRecursive(kernel, &inference_kernels_);
   }
   if (inference_kernels_.size() == 0) {
     inference_kernels_ = this->train_kernels_;
   }
+  return RET_OK;
 }
 
 void TrainSession::CompileOptimizedKernels() {

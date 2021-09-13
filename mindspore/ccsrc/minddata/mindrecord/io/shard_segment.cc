@@ -97,6 +97,11 @@ std::pair<MSRStatus, std::string> ShardSegment::ReadCategoryInfo() {
 std::pair<MSRStatus, std::vector<std::tuple<int, std::string, int>>> ShardSegment::WrapCategoryInfo() {
   std::map<std::string, int> counter;
 
+  if (!ValidateFieldName(current_category_field_)) {
+    MS_LOG(ERROR) << "category field error from index, it is: " << current_category_field_;
+    return {FAILED, std::vector<std::tuple<int, std::string, int>>()};
+  }
+
   std::string sql = "SELECT " + current_category_field_ + ", COUNT(" + current_category_field_ +
                     ") AS `value_occurrence` FROM indexes GROUP BY " + current_category_field_ + ";";
 
@@ -367,11 +372,10 @@ std::pair<MSRStatus, std::vector<std::tuple<std::vector<uint8_t>, pybind11::obje
 
 std::pair<ShardType, std::vector<std::string>> ShardSegment::GetBlobFields() {
   std::vector<std::string> blob_fields;
-  for (auto &p : GetShardHeader()->GetSchemas()) {
-    // assume one schema
-    const auto &fields = p->GetBlobFields();
+  auto schema_list = GetShardHeader()->GetSchemas();
+  if (!schema_list.empty()) {
+    const auto &fields = schema_list[0]->GetBlobFields();
     blob_fields.assign(fields.begin(), fields.end());
-    break;
   }
   return std::make_pair(kCV, blob_fields);
 }

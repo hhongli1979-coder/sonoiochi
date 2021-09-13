@@ -845,6 +845,12 @@ class MatMul(PrimitiveWithCheck):
 
     The rank of input tensors must equal to `2`.
 
+    .. math::
+
+        (Output)_{i j}=\sum_{k=1}^{p} a_{i k} b_{k j}=a_{i 1} b_{1 j}+a_{i 2} b_{2 j}+\cdots+a_{i p} b_{p j}, p\in N
+
+    where the :math:`i,j` indicates the output of the i-th row and j-th column element.
+
     Args:
         transpose_a (bool): If true, `a` is transposed before multiplication. Default: False.
         transpose_b (bool): If true, `b` is transposed before multiplication. Default: False.
@@ -2083,10 +2089,16 @@ class Minimum(_MathBinaryOp):
     Examples:
         >>> x = Tensor(np.array([1.0, 5.0, 3.0]), mindspore.float32)
         >>> y = Tensor(np.array([4.0, 2.0, 6.0]), mindspore.float32)
-        >>> minimum = ops.Minimum()
+        >>> minimum = ops.Minimum
         >>> output = minimum(x, y)
         >>> print(output)
         [1. 2. 3.]
+        >>> # case 2 : different data type
+        >>> x = Tensor(np.array([1.0, 5.0, 3.0]), mindspore.int32)
+        >>> y = Tensor(np.array([4.0, 2.0, 6.0]), mindspore.float32)
+        >>> output = minimum(x, y)
+        >>> print(output.dtype)
+        Float32
     """
 
     def infer_value(self, x, y):
@@ -2336,6 +2348,22 @@ class MulNoNan(_MathBinaryOp):
         >>> print(output)
         [[ 1. 24. 0.]
         [ 0. 21. 4.]]
+        >>> # case 2 : the shape of two inputs is same, there are some 0 in x, y.
+        >>> x = Tensor(np.array([[-1.0, 6.0, 0], [0, np.nan, 4.0]]), mindspore.int32)
+        >>> y = Tensor(np.array([[-1.0, 4.0, np.inf], [np.nan, 0, 1.0]]), mindspore.float32)
+        >>> output = mul_no_nan(x, y)
+        >>> print(output)
+        [[ 1. 24. 0.]
+         [ 0.  0. 4.]]
+        >>> print(output.dtype)
+        Float32
+        >>> # case 3 : the y is a scalar.
+        >>> x = Tensor(np.array([[-1.0, 6.0, 0], [0, np.nan, 4.0]]), mindspore.float32)
+        >>> y = Tensor(0, mindspore.float32)
+        >>> output = mul_no_nan(x, y)
+        >>> print(output)
+        [[ 0. 0. 0.]
+         [ 0. 0. 0.]]
     """
 
     @prim_attr_register
@@ -2369,7 +2397,7 @@ class FloorDiv(_MathBinaryOp):
 
         out_{i} = \\text{floor}( \\frac{x_i}{y_i})
 
-    where the :math:`floor` indicates the operator that converts the input data into the floor data type.
+    where the :math:`floor` indicates the Floor operator, for more details, please refer to the Floor operator.
 
     Inputs:
         - **x** (Union[Tensor, Number, bool]) - The first input is a number or
@@ -2575,7 +2603,7 @@ class FloorMod(_MathBinaryOp):
 
         out_{i} =\text{floor}(x_{i} // y_{i})
 
-    where the :math:`floor` indicates the operator that converts the input data into the floor data type.
+    where the :math:`floor` indicates the Floor operator, for more details, please refer to the Floor operator.
 
     Inputs:
         - **x** (Union[Tensor, Number, bool]) - The first input is a number or
@@ -2961,8 +2989,17 @@ class Equal(_LogicBinaryOp):
 
 
 class ApproximateEqual(_LogicBinaryOp):
-    """
-    Returns True if abs(x1-x2) is smaller than tolerance element-wise, otherwise False.
+    r"""
+    Returns True if abs(x-y) is smaller than tolerance element-wise, otherwise False.
+
+    .. math::
+
+        out_i = \begin{cases}
+        & \text{ if } \left | x_{i} - y_{i} \right | < \text{tolerance},\ \ True  \\
+        & \text{ if } \left | x_{i} - y_{i} \right | \ge \text{tolerance},\ \  False
+        \end{cases}
+
+    where :math:`\text{tolerance}` indicates Acceptable maximum tolerance.
 
     Inputs of `x1` and `x2` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
@@ -3459,8 +3496,17 @@ class LogicalOr(_LogicBinaryOp):
 
 
 class IsNan(PrimitiveWithInfer):
-    """
+    r"""
     Determines which elements are NaN for each position.
+
+    .. math::
+
+        out_i = \begin{cases}
+          & \text{ if } x_{i} = \text{Nan},\ \ True \\
+          & \text{ if } x_{i} \ne  \text{Nan},\ \ False
+        \end{cases}
+
+    where :math:`Nan` means not a number.
 
     Inputs:
         - **x** (Tensor) - The input tensor.
@@ -3495,8 +3541,17 @@ class IsNan(PrimitiveWithInfer):
 
 
 class IsInf(PrimitiveWithInfer):
-    """
+    r"""
     Determines which elements are inf or -inf for each position
+
+    .. math::
+
+        out_i = \begin{cases}
+        & \text{ if } x_{i} = \text{Inf},\ \ True \\
+        & \text{ if } x_{i} \ne \text{Inf},\ \ False
+        \end{cases}
+
+    where :math:`Inf` means not a number.
 
     Inputs:
         - **x** (Tensor) - The input tensor.
@@ -3531,8 +3586,15 @@ class IsInf(PrimitiveWithInfer):
 
 
 class IsFinite(PrimitiveWithInfer):
-    """
+    r"""
     Determines which elements are finite for each position.
+
+    .. math::
+
+        out_i = \begin{cases}
+          & \text{ if } x_{i} = \text{Finite},\ \ True\  \\
+          & \text{ if } x_{i} \ne \text{Finite},\ \ False
+        \end{cases}
 
     Inputs:
         - **x** (Tensor) - The input tensor.

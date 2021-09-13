@@ -26,13 +26,33 @@
 #include "tools/common/node_util.h"
 #include "src/common/log_adapter.h"
 #include "src/common/utils.h"
+#include "tools/converter/ops/ops_def.h"
 
 namespace mindspore {
 namespace lite {
 namespace {
 enum QuantBitNum { QuantBitNum_INT8 = 8, QuantBitNum_INT16 = 16 };
-}  // namespace
 const int kZeroPointGap = 128;
+}  // namespace
+
+int SetFuncGraphOutput(const FuncGraphPtr &graph, const std::vector<AnfNodePtr> &outputs) {
+  if (outputs.empty()) {
+    return RET_ERROR;
+  }
+  if (outputs.size() == 1) {
+    graph->set_output(outputs.front(), false);
+    return RET_OK;
+  }
+  auto make_tuple_prim_ptr = std::make_shared<lite::MakeTuple>();
+  if (make_tuple_prim_ptr == nullptr) {
+    MS_LOG(ERROR) << "new MakeTuple failed";
+    return lite::RET_NULL_PTR;
+  }
+  auto make_tuple_cnode = graph->NewCNode(make_tuple_prim_ptr, outputs);
+  make_tuple_cnode->set_fullname_with_scope("return tuple");
+  graph->set_output(make_tuple_cnode, false);
+  return RET_OK;
+}
 
 OpDefCopyer GetSimpleOpCopyer() {
   return [](CNodeT *inCNode) -> std::unique_ptr<CNodeT> {
@@ -698,16 +718,21 @@ std::vector<int> GetTransposePerm(MetaGraphT *graph, const std::unique_ptr<CNode
   }
   return perm;
 }
+
+namespace {
+constexpr size_t kBitNumPerByte = 8;
+}
+
 std::string BoolVectorToString(const std::vector<bool> &bool_vec) {
-  size_t size_in_byte = ceil(bool_vec.size() / 8.0);
+  size_t size_in_byte = ceil(bool_vec.size() / kBitNumPerByte);
   std::string str(size_in_byte, '\0');
   auto iter = str.begin();
-  size_t shift = 8;
+  size_t shift = kBitNumPerByte;
   for (bool bit : bool_vec) {
     *iter |= bit << (shift - 1);
     if (--shift == 0) {
       iter++;
-      shift = 8;
+      shift = kBitNumPerByte;
     }
   }
   return str;

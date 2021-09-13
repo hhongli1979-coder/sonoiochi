@@ -41,6 +41,7 @@ namespace dataset {
 #define IM_TOOL_DATA_TYPE_UINT8 (2)
 #define IM_TOOL_RETURN_STATUS_SUCCESS (0)
 #define IM_TOOL_RETURN_STATUS_INVALID_INPUT (1)
+#define IM_TOOL_RETURN_STATUS_FAILED (2)
 
 #define INT16_CAST(X) \
   static_cast<int16_t>(::std::min(::std::max(static_cast<int>(X + (X >= 0.f ? 0.5f : -0.5f)), -32768), 32767));
@@ -215,7 +216,7 @@ bool GetAffineTransform(std::vector<Point> src_point, std::vector<Point> dst_poi
 /// \brief Matrix transpose.
 /// \param[in] src Input matrix.
 /// \param[in] dst Output matrix.
-bool Transpose(LiteMat &src, LiteMat &dst);
+bool Transpose(const LiteMat &src, LiteMat &dst);
 
 /// \brief Filter the image by a Gaussian kernel
 /// \param[in] src LiteMat image to be processed. Only LiteMat of type UINT8 is supported now.

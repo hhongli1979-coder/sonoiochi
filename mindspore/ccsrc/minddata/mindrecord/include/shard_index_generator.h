@@ -57,7 +57,7 @@ class __attribute__((visibility("default"))) ShardIndexGenerator {
   /// \brief create databases for indexes
   MSRStatus WriteToDatabase();
 
-  static MSRStatus finalize(const std::vector<std::string> file_names);
+  static MSRStatus Finalize(const std::vector<std::string> file_names);
 
  private:
   static int Callback(void *not_used, int argc, char **argv, char **az_col_name);
@@ -72,7 +72,7 @@ class __attribute__((visibility("default"))) ShardIndexGenerator {
 
   static std::pair<MSRStatus, std::string> GenerateRawSQL(const std::vector<std::pair<uint64_t, std::string>> &fields);
 
-  std::pair<MSRStatus, sqlite3 *> CheckDatabase(const std::string &shard_address);
+  std::pair<MSRStatus, sqlite3 *> CreateDatabase(const std::string &shard_address);
 
   ///
   /// \param shard_no

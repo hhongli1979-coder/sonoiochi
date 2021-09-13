@@ -72,24 +72,24 @@ NPUDelegate::~NPUDelegate() {
   }
 }
 
-int NPUDelegate::Init() {
+Status NPUDelegate::Init() {
   npu_manager_ = new (std::nothrow) NPUManager(frequency_);
   if (npu_manager_ == nullptr) {
     MS_LOG(ERROR) << "New npu manager failed.";
-    return RET_ERROR;
+    return mindspore::kLiteNullptr;
   }
   if (!npu_manager_->IsSupportNPU()) {
     MS_LOG(DEBUG) << "Checking that npu is unsupported.";
     free(npu_manager_);
     npu_manager_ = nullptr;
-    return RET_NOT_SUPPORT;
+    return mindspore::kLiteNotSupport;
   }
   pass_manager_ = new (std::nothrow) NPUPassManager();
   if (pass_manager_ == nullptr) {
     free(npu_manager_);
     npu_manager_ = nullptr;
     MS_LOG(ERROR) << "New npu pass manager failed.";
-    return RET_ERROR;
+    return mindspore::kLiteNullptr;
   }
   auto transform_pass = new (std::nothrow) NPUTransformPass();
   pass_manager_->AddPass(transform_pass);
@@ -157,10 +157,10 @@ int NPUDelegate::Init() {
     {schema::PrimitiveType_Transpose, GetNPUOp<TransposeNPUOp>},
     {schema::PrimitiveType_Unsqueeze, GetNPUOp<UnsqueezeNPUOp>},
   };
-  return RET_OK;
+  return mindspore::kSuccess;
 }
 
-int NPUDelegate::Build(DelegateModel *model) {
+Status NPUDelegate::Build(DelegateModel *model) {
   KernelIter from, end;
   std::vector<NPUOp *> npu_ops;
   int graph_index = 0;
@@ -179,7 +179,7 @@ int NPUDelegate::Build(DelegateModel *model) {
         auto npu_graph_kernel = CreateNPUGraph(npu_ops, model, from, end);
         if (npu_graph_kernel == nullptr) {
           MS_LOG(ERROR) << "Create NPU Graph failed.";
-          return RET_ERROR;
+          return mindspore::kLiteNullptr;
         }
         npu_graph_kernel->set_name("NpuGraph" + std::to_string(graph_index++));
         iter = model->Replace(from, end + 1, npu_graph_kernel);
@@ -191,7 +191,7 @@ int NPUDelegate::Build(DelegateModel *model) {
     auto npu_graph_kernel = CreateNPUGraph(npu_ops, model, from, end);
     if (npu_graph_kernel == nullptr) {
       MS_LOG(ERROR) << "Create NPU Graph failed.";
-      return RET_ERROR;
+      return mindspore::kLiteNullptr;
     }
     npu_graph_kernel->set_name("NpuGraph" + std::to_string(graph_index++));
     model->Replace(from, end + 1, npu_graph_kernel);
@@ -200,12 +200,20 @@ int NPUDelegate::Build(DelegateModel *model) {
   auto ret = npu_manager_->LoadOMModel();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "NPU client load model failed.";
-    return RET_ERROR;
+    return mindspore::kLiteError;
   }
-  return RET_OK;
+  return mindspore::kSuccess;
 }
 
 NPUOp *NPUDelegate::GetOP(kernel::Kernel *kernel, const schema::Primitive *primitive) {
+  if (primitive == nullptr) {
+    MS_LOG(ERROR) << "primitive is NULL!";
+    return nullptr;
+  }
+  if (kernel == nullptr) {
+    MS_LOG(ERROR) << "kernel is NULL!";
+    return nullptr;
+  }
   auto name = kernel->name();
   NPUOp *npu_op = nullptr;
   auto node_type = primitive->value_type();
@@ -235,32 +243,6 @@ NPUOp *NPUDelegate::GetOP(kernel::Kernel *kernel, const schema::Primitive *primi
   return npu_op;
 }
 
-std::vector<mindspore::MSTensor> GraphInTensors(const std::vector<NPUOp *> &ops, DelegateModel *model, KernelIter from,
-                                                KernelIter end) {
-  auto in_tensors = NPUGraphUtils::GetGraphInTensors(ops);
-  std::vector<mindspore::MSTensor> all_in_tensors;
-  for (auto op : ops) {
-    for (auto in_tensor : op->inputs()) {
-      if (in_tensor.Data() != nullptr && find(in_tensors.begin(), in_tensors.end(), in_tensor) == in_tensors.end()) {
-        all_in_tensors.push_back(in_tensor);
-      }
-    }
-  }
-
-  for (KernelIter iter = model->BeginKernelIterator(); iter != model->EndKernelIterator(); iter++) {
-    if (iter >= from && iter <= end) {
-      continue;
-    }
-    // The output of other kernels is the input of the current subgraph kernel.
-    for (auto out_tensor : (*iter)->outputs()) {
-      if (find(all_in_tensors.begin(), all_in_tensors.end(), out_tensor) != all_in_tensors.end()) {
-        in_tensors.push_back(out_tensor);
-      }
-    }
-  }
-  return in_tensors;
-}
-
 std::vector<mindspore::MSTensor> GraphOutTensors(const std::vector<NPUOp *> &ops, DelegateModel *model, KernelIter from,
                                                  KernelIter end) {
   auto out_tensors = NPUGraphUtils::GetGraphOutTensors(ops);
@@ -279,7 +261,8 @@ std::vector<mindspore::MSTensor> GraphOutTensors(const std::vector<NPUOp *> &ops
     }
     // The input of other kernels is the output of the current subgraph kernel.
     for (auto in_tensor : (*iter)->inputs()) {
-      if (find(all_out_tensors.begin(), all_out_tensors.end(), in_tensor) != all_out_tensors.end()) {
+      if (find(all_out_tensors.begin(), all_out_tensors.end(), in_tensor) != all_out_tensors.end() &&
+          find(out_tensors.begin(), out_tensors.end(), in_tensor) == out_tensors.end()) {
         out_tensors.push_back(in_tensor);
       }
     }
@@ -289,7 +272,7 @@ std::vector<mindspore::MSTensor> GraphOutTensors(const std::vector<NPUOp *> &ops
 
 kernel::Kernel *NPUDelegate::CreateNPUGraph(const std::vector<NPUOp *> &ops, DelegateModel *model, KernelIter from,
                                             KernelIter end) {
-  auto in_tensors = GraphInTensors(ops, model, from, end);
+  auto in_tensors = NPUGraphUtils::GetGraphInTensors(ops);
   auto out_tensors = GraphOutTensors(ops, model, from, end);
   auto graph_kernel = new (std::nothrow) NPUGraph(ops, npu_manager_, in_tensors, out_tensors);
   if (graph_kernel == nullptr) {

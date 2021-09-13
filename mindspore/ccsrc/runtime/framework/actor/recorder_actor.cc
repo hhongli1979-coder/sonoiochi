@@ -17,14 +17,16 @@
 #include "runtime/framework/actor/recorder_actor.h"
 #include <string>
 #include <utility>
+#ifdef ENABLE_DUMP_IR
 #include "debug/rdr/recorder_manager.h"
 #include "debug/rdr/mem_address_recorder.h"
+#endif
 #include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace runtime {
 void RecorderActor::RecordInfo(const std::string op_name, const KernelLaunchInfo *launch_info_,
-                               const DeviceContext *device_context, OpContext<DeviceTensor> *op_context) {
+                               const DeviceContext *device_context, OpContext<DeviceTensor> *const op_context) {
   MS_EXCEPTION_IF_NULL(launch_info_);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(op_context);
@@ -62,7 +64,7 @@ void RecorderActor::RecordInfo(const std::string op_name, const KernelLaunchInfo
 #endif
 }
 
-void RecorderActor::RecordOnStepEnd(OpContext<DeviceTensor> *op_context) {
+void RecorderActor::RecordOnStepEnd(OpContext<DeviceTensor> *const op_context) {
   MS_EXCEPTION_IF_NULL(op_context);
   // todo clear
   // Record iter_start, fp_start and iter_end op name and timestamp at the step end. (GPU)

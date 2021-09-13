@@ -45,27 +45,27 @@ MSRStatus ShardIndexGenerator::Build() {
   auto json_header = ret.second;
 
   auto ret2 = GetDatasetFiles(file_path_, json_header["shard_addresses"]);
-  if (SUCCESS != ret2.first) {
+  if (ret2.first != SUCCESS) {
     return FAILED;
   }
   ShardHeader header = ShardHeader();
   auto addresses = ret2.second;
-  if (header.BuildDataset(addresses) == FAILED) {
+  if (header.BuildDataset(addresses) != SUCCESS) {
     return FAILED;
   }
   shard_header_ = header;
-  MS_LOG(INFO) << "Init header from mindrecord file for index successfully.";
+  MS_LOG(INFO) << "Initialize header from mindrecord file for index successfully.";
   return SUCCESS;
 }
 
 std::pair<MSRStatus, std::string> ShardIndexGenerator::GetValueByField(const string &field, json input) {
   if (field.empty()) {
-    MS_LOG(ERROR) << "The input field is None.";
+    MS_LOG(ERROR) << "The input field is empty.";
     return {FAILED, ""};
   }
 
   if (input.empty()) {
-    MS_LOG(ERROR) << "The input json is None.";
+    MS_LOG(ERROR) << "The input json is empty.";
     return {FAILED, ""};
   }
 
@@ -105,7 +105,7 @@ std::pair<MSRStatus, std::string> ShardIndexGenerator::GetValueByField(const str
 
 std::string ShardIndexGenerator::TakeFieldType(const string &field_path, json schema) {
   std::vector<std::string> field_name = StringSplit(field_path, kPoint);
-  for (uint64_t i = 0; i < field_name.size(); i++) {
+  for (uint64_t i = 0; i < field_name.size(); ++i) {
     try {
       if (i != field_name.size() - 1) {
         // Get type information from json schema
@@ -183,7 +183,7 @@ std::pair<MSRStatus, std::string> ShardIndexGenerator::GenerateFieldName(
   return {SUCCESS, field_name + "_" + std::to_string(field.first)};
 }
 
-std::pair<MSRStatus, sqlite3 *> ShardIndexGenerator::CheckDatabase(const std::string &shard_address) {
+std::pair<MSRStatus, sqlite3 *> ShardIndexGenerator::CreateDatabase(const std::string &shard_address) {
   auto realpath = Common::GetRealPath(shard_address);
   if (!realpath.has_value()) {
     MS_LOG(ERROR) << "Get real path failed, path=" << shard_address;
@@ -214,14 +214,36 @@ MSRStatus ShardIndexGenerator::CreateShardNameTable(sqlite3 *db, const std::stri
   if (ExecuteSQL(sql, db, "drop table successfully.") != SUCCESS) {
     return FAILED;
   }
+
   sql = "CREATE TABLE SHARD_NAME(NAME TEXT NOT NULL);";
   if (ExecuteSQL(sql, db, "create table successfully.") != SUCCESS) {
     return FAILED;
   }
-  sql = "INSERT INTO SHARD_NAME (NAME) VALUES ('" + shard_name + "');";
-  if (ExecuteSQL(sql, db, "insert name successfully.") != SUCCESS) {
+
+  sql = "INSERT INTO SHARD_NAME (NAME) VALUES (:SHARD_NAME);";
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db, common::SafeCStr(sql), -1, &stmt, 0) != SQLITE_OK) {
+    if (stmt != nullptr) {
+      (void)sqlite3_finalize(stmt);
+    }
+    MS_LOG(ERROR) << "SQL error: could not prepare statement, sql: " << sql;
     return FAILED;
   }
+
+  int index = sqlite3_bind_parameter_index(stmt, ":SHARD_NAME");
+  if (sqlite3_bind_text(stmt, index, shard_name.data(), -1, SQLITE_STATIC) != SQLITE_OK) {
+    (void)sqlite3_finalize(stmt);
+    MS_LOG(ERROR) << "SQL error: could not bind parameter, index: " << index << ", field value: " << shard_name;
+    return FAILED;
+  }
+
+  if (sqlite3_step(stmt) != SQLITE_DONE) {
+    (void)sqlite3_finalize(stmt);
+    MS_LOG(ERROR) << "SQL error: Could not step (execute) stmt.";
+    return FAILED;
+  }
+
+  (void)sqlite3_finalize(stmt);
   return SUCCESS;
 }
 
@@ -234,7 +256,7 @@ std::pair<MSRStatus, sqlite3 *> ShardIndexGenerator::CreateDatabase(int shard_no
 
   string shard_name = GetFileName(shard_address).second;
   shard_address += ".db";
-  auto ret1 = CheckDatabase(shard_address);
+  auto ret1 = CreateDatabase(shard_address);
   if (ret1.first != SUCCESS) {
     return {FAILED, nullptr};
   }
@@ -335,7 +357,7 @@ MSRStatus ShardIndexGenerator::BindParameterExecuteSQL(
   const std::vector<std::vector<std::tuple<std::string, std::string, std::string>>> &data) {
   sqlite3_stmt *stmt = nullptr;
   if (sqlite3_prepare_v2(db, common::SafeCStr(sql), -1, &stmt, 0) != SQLITE_OK) {
-    if (stmt) {
+    if (stmt != nullptr) {
       (void)sqlite3_finalize(stmt);
     }
     MS_LOG(ERROR) << "SQL error: could not prepare statement, sql: " << sql;
@@ -477,7 +499,6 @@ ROW_DATA ShardIndexGenerator::GenerateRowData(int shard_no, const std::map<int, 
         in.seekg(page_size_ * (cur_raw_page->GetPageID()) + header_size_ + cur_raw_page_offset, std::ios::beg);
       if (!io_seekg.good() || io_seekg.fail() || io_seekg.bad()) {
         MS_LOG(ERROR) << "File seekg failed";
-        in.close();
         return {FAILED, {}};
       }
 
@@ -489,7 +510,6 @@ ROW_DATA ShardIndexGenerator::GenerateRowData(int shard_no, const std::map<int, 
           auto &io_read = in.read(reinterpret_cast<char *>(&schema_size), kInt64Len);
           if (!io_read.good() || io_read.fail() || io_read.bad()) {
             MS_LOG(ERROR) << "File read failed";
-            in.close();
             return {FAILED, {}};
           }
 
@@ -576,15 +596,21 @@ MSRStatus ShardIndexGenerator::ExecuteTransaction(const int &shard_no, std::pair
     auto sql = GenerateRawSQL(fields_);
     if (sql.first != SUCCESS) {
       MS_LOG(ERROR) << "Generate raw SQL failed";
+      in.close();
+      sqlite3_close(db.second);
       return FAILED;
     }
     auto data = GenerateRowData(shard_no, blob_id_to_page_id, raw_page_id, in);
     if (data.first != SUCCESS) {
       MS_LOG(ERROR) << "Generate raw data failed";
+      in.close();
+      sqlite3_close(db.second);
       return FAILED;
     }
     if (BindParameterExecuteSQL(db.second, sql.second, data.second) == FAILED) {
       MS_LOG(ERROR) << "Execute SQL failed";
+      in.close();
+      sqlite3_close(db.second);
       return FAILED;
     }
     MS_LOG(INFO) << "Insert " << data.second.size() << " rows to index db.";
@@ -668,7 +694,7 @@ void ShardIndexGenerator::DatabaseWriter() {
     shard_no = task_++;
   }
 }
-MSRStatus ShardIndexGenerator::finalize(const std::vector<std::string> file_names) {
+MSRStatus ShardIndexGenerator::Finalize(const std::vector<std::string> file_names) {
   if (file_names.empty()) {
     MS_LOG(ERROR) << "Mindrecord files is empty.";
     return FAILED;

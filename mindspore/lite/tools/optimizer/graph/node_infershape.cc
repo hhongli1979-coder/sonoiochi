@@ -30,6 +30,7 @@
 namespace mindspore {
 namespace opt {
 namespace {
+constexpr int kInputChannal = 3;
 constexpr size_t INITIAL_SIZE = 1024;
 void FreeTensors(std::vector<lite::Tensor *> *tensors) {
   if (tensors == nullptr) {
@@ -63,7 +64,7 @@ void RectifyFormat(const CNodePtr &cnode, const std::vector<lite::Tensor *> &inp
   }
   for (auto &input : inputs) {
     auto shape = input->shape();
-    if (shape.size() == kInputSizeFour && shape[3] == 3 && shape[1] == -1) {
+    if (shape.size() == kInputSizeFour && shape[kInputIndexThree] == kInputChannal && shape[1] == -1) {
       input->set_format(mindspore::NHWC);
     }
   }
@@ -136,7 +137,7 @@ STATUS NodeInferShape::InferShape(const CNodePtr &cnode) {
     fbb.Clear();
     return lite::RET_ERROR;
   }
-  auto ret = KernelInferShape(inputs, outputs, prim, {});
+  auto ret = KernelInferShape(inputs, outputs, prim, {}, lite::SCHEMA_CUR);
   if (ret == lite::RET_NOT_SUPPORT) {
     auto parameter_gen =
       lite::PopulateRegistry::GetInstance()->GetParameterCreator(prim->value_type(), lite::SCHEMA_CUR);

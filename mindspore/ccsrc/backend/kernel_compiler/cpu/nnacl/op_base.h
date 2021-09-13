@@ -48,6 +48,11 @@
 #define DOWN_ROUND(x, y) ((x) / (y) * (y))
 
 #define MSVALID(left, x, right) (MSMIN((MSMAX(left, x)), right))
+#define INT_MUL_OVERFLOW(x, y)                                                             \
+  ((x == 0) ? false                                                                        \
+            : ((x) > 0 ? ((y >= 0) ? (INT_MAX / (x)) < (y) : (INT_MAX / (x)) < (-1 * (y))) \
+                       : ((y >= 0) ? (INT_MAX / (x)) > (-1 * (y)) : (INT_MAX / (x)) > (y))))
+#define INT_ADD_OVERFLOW(x, y) (INT_MAX - (x)) < (y)
 
 #define COMM_SHAPE_SIZE 4
 #define MAX_SHAPE_SIZE 8
@@ -73,6 +78,44 @@
 #define MAX_AXIS_SIZE 6
 #define MAX_LEN 256
 #define FLT16_MAX 65504
+
+#ifndef ENABLE_HIGH_PERFORMANCE
+#define CHECK_NULL_RETURN(ptr)                       \
+  do {                                               \
+    if ((ptr) == nullptr) {                          \
+      MS_LOG(ERROR) << #ptr << " must not be null!"; \
+      return RET_NULL_PTR;                           \
+    }                                                \
+  } while (0);
+
+#define CHECK_LESS_RETURN(size1, size2)                            \
+  do {                                                             \
+    if ((size1) < (size2)) {                                       \
+      MS_LOG(ERROR) << #size1 << " must not less than " << #size2; \
+      return RET_ERROR;                                            \
+    }                                                              \
+  } while (0);
+
+#define NNACL_CHECK_ZERO_RETURN_ERR(val) \
+  do {                                   \
+    if ((val) == 0) {                    \
+      return NNACL_ERR;                  \
+    }                                    \
+  } while (0);
+
+#define NNACL_CHECK_ZERO_RETURN(val) \
+  do {                               \
+    if ((val) == 0) {                \
+      return;                        \
+    }                                \
+  } while (0);
+
+#else
+#define CHECK_NULL_RETURN(ptr)
+#define CHECK_LESS_RETURN(size1, size2)
+#define NNACL_CHECK_ZERO_RETURN_ERR(val)
+#define NNACL_CHECK_ZERO_RETURN(val)
+#endif
 
 typedef enum LiteDataType {
   kDataTypeFloat,

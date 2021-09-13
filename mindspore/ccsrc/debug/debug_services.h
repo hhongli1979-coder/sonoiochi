@@ -127,16 +127,26 @@ class DebugServices {
     std::vector<parameter_t> parameter_list;
     size_t location = 0;
 
-    std::string FindQualifiedTensorName(const std::string &tensor_name) const {
+    std::string FindQualifiedTensorName(const std::string &tensor_name, unsigned const int &tensor_device_id,
+                                        unsigned const int &tensor_root_graph_id) const {
       std::string node_name = tensor_name.substr(0, tensor_name.find_first_of(':'));
+      int indx = 0;
       for (auto check_node : check_node_list) {
         std::string w_name = std::get<0>(check_node);
         bool w_type = std::get<1>(check_node);
         auto found = w_name.find_last_of('/');
-        if (found != std::string::npos && w_name.substr(found + 1) == tensor_name) return w_name;
-        if ((w_type && (tensor_name.find(w_name) == location || w_name == "*")) || (!w_type && node_name == w_name)) {
-          return w_name;
+        bool check_tensor_name = found != std::string::npos && w_name.substr(found + 1) == tensor_name;
+        bool check_node_name = (w_type && (node_name == w_name || w_name == "*")) || (!w_type && node_name == w_name);
+        if (check_tensor_name || check_node_name) {
+          auto device_vec = std::get<1>(check_node_device_list[indx]);
+          auto root_graph_vec = std::get<1>(check_node_graph_list[indx]);
+          auto iter1 = std::find(device_vec.begin(), device_vec.end(), tensor_device_id);
+          auto iter2 = std::find(root_graph_vec.begin(), root_graph_vec.end(), tensor_root_graph_id);
+          if (iter1 != device_vec.end() && iter2 != root_graph_vec.end()) {
+            return w_name;
+          }
         }
+        indx++;
       }
       return {};
     }
@@ -216,8 +226,8 @@ class DebugServices {
                         const bool step_end, const bool recheck, std::vector<unsigned int> *device_id = nullptr,
                         std::vector<unsigned int> *root_graph_id = nullptr);
 
-  void AddWatchPointsToCheck(bool init_dbg_suspend, bool step_end, bool recheck, const std::string &tensor_name,
-                             const std::string &tensor_name_no_slot, bool *previous_iter_tensor_needed,
+  void AddWatchPointsToCheck(bool init_dbg_suspend, bool step_end, bool recheck,
+                             const std::shared_ptr<TensorData> &tensor, bool *previous_iter_tensor_needed,
                              std::string *qualified_tensor_name, std::vector<watchpoint_t> *watchpoints_to_check);
 
 #ifdef OFFLINE_DBG_MODE
@@ -238,7 +248,8 @@ class DebugServices {
   std::vector<std::shared_ptr<TensorData>> ReadNeededDumpedTensors(unsigned int iteration,
                                                                    std::vector<std::string> *async_file_pool);
 
-  void *GetPrevTensor(const std::shared_ptr<TensorData> &tensor, bool previous_iter_tensor_needed);
+  void *GetPrevTensor(const std::shared_ptr<TensorData> &tensor, bool previous_iter_tensor_needed,
+                      uint32_t *prev_num_elements);
 
   void ReadTensorFromNpy(const std::string &file_name, std::string *tensor_type, std::size_t *size,
                          std::vector<int64_t> *shape, std::vector<char> **data_buffer);
@@ -301,6 +312,17 @@ class DebugServices {
   std::vector<std::shared_ptr<TensorData>> GetNodeTensor(const CNodePtr &kernel);
 #endif
 
+  // Find if any operation overflow happened on a particular node name
+  bool CheckOpOverflow(std::string node_name_to_find, unsigned int device_id = 0, unsigned int root_graph_id = 0,
+                       unsigned int iteration = 0);
+
+  bool GetAttrsFromAsyncFilename(const std::string &file_name, std::string *node_name, uint64_t *task_id,
+                                 uint64_t *stream_id);
+
+  std::string RealPath(const std::string &input_path);
+
+  uint64_t BytestoUInt64(const std::vector<char> &buffer);
+
   bool TensorExistsInCurrent(const std::string &tensor_name);
 
   void MoveTensorCurrentToPrev(const std::string &tensor_name);
@@ -320,10 +342,13 @@ class DebugServices {
  private:
   std::mutex lock_;
   std::mutex wp_lock_;
+  std::mutex overflow_wp_lock_;
 
   // to keep track of watchpoints that have been checked already for a tensor in current step
   std::unordered_map<std::string, std::set<int32_t>> wp_id_cache;
   std::unordered_map<unsigned int, watchpoint_t> watchpoint_table;
+  // key is the iteration path, value is vector of op_names which have overflowed
+  std::unordered_map<std::string, std::vector<std::string>> overflow_ops;
   std::string net_name;
   std::string dump_dir;
   bool is_sync_mode;

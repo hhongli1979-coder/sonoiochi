@@ -161,9 +161,17 @@ class OrderEnforcer {
       auto update_state = FindLastUpdateState(maketuple);
       if (update_state != nullptr) {
         std::unordered_set<AnfNodePtr> maketuple_users = GetSpecialOperatorRealUsers(maketuple);
+        std::unordered_set<AnfNodePtr> no_push_maketuple_users;
+        // Push and Pull at the end of the execution order,
+        // In order to ensure push and pull operator cut into the same graph, do not put push operator into updatestate
+        for (auto maketuple_user : maketuple_users) {
+          if (!IsPrimitiveCNode(maketuple_user, prim::kPrimPush)) {
+            no_push_maketuple_users.insert(maketuple_user);
+          }
+        }
         auto update_state_cnode = update_state->cast<CNodePtr>();
         MS_EXCEPTION_IF_NULL(update_state_cnode);
-        AddInputEdges(update_state_cnode, maketuple_users);
+        AddInputEdges(update_state_cnode, no_push_maketuple_users);
       }
     }
   }
@@ -189,7 +197,7 @@ class OrderEnforcer {
     return real_users;
   }
 
-  bool IsOneOfPrimitive(const AnfNodePtr &node, const std::set<PrimitivePtr> &special_node_types) {
+  bool IsOneOfPrimitive(const AnfNodePtr &node, const std::set<PrimitivePtr> &special_node_types) const {
     for (const auto &type : special_node_types) {
       if (IsPrimitiveCNode(node, type)) {
         return true;
@@ -199,6 +207,7 @@ class OrderEnforcer {
   }
 
   void EnforceOrderForOtherCNode(const CNodePtr &cnode) {
+    MS_EXCEPTION_IF_NULL(cnode);
     // Find refs from the cnode inputs.
     auto &inputs = cnode->inputs();
     const size_t last_index = inputs.size() - 1;
@@ -232,6 +241,7 @@ class OrderEnforcer {
   }
 
   bool IsInUpdateState(const AnfNodePtr &load_user, const CNodePtr &update_state) {
+    MS_EXCEPTION_IF_NULL(update_state);
     const size_t attach_index = 2;
     const size_t input_size = update_state->inputs().size();
     for (size_t index = attach_index; index < input_size; index++) {
@@ -363,11 +373,11 @@ class OrderEnforcer {
   std::unordered_map<AnfNodePtr, size_t> topo_sort_map_;
   std::unordered_set<AnfNodePtr> processed_nodes_;
 };
-
 }  // namespace
 
 // Enforce order of execution for Load users node.
 void OrderEnforce(const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
   OrderEnforcer enforcer(func_graph);
   enforcer.Run();
   auto fg_used_total = func_graph->func_graphs_used_total();

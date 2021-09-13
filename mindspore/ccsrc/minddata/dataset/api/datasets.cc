@@ -155,8 +155,6 @@ std::shared_ptr<Iterator> Dataset::CreateIteratorCharIF(std::vector<std::vector<
       MS_LOG(ERROR) << "CreateIterator failed." << rc;
       return nullptr;
     }
-
-    return iter;
   } catch (const std::exception &err) {
     MS_LOG(ERROR) << "CreateIterator: Iterator exception caught: " << err.what();
     return nullptr;
@@ -177,7 +175,9 @@ std::shared_ptr<PullIterator> Dataset::CreatePullBasedIterator(std::vector<std::
 
   std::shared_ptr<PullIterator> iter = std::make_shared<PullIterator>();
   Status rc = iter->BuildAndLaunchTree(ds);
-  if (rc.IsError()) MS_LOG(ERROR) << "CreateIterator: Iterator exception caught: " << rc;
+  if (rc.IsError()) {
+    MS_LOG(ERROR) << "CreateIterator: Iterator exception caught: " << rc;
+  }
   RETURN_SECOND_IF_ERROR(rc, nullptr);
   return iter;
 }
@@ -204,7 +204,11 @@ bool Dataset::DeviceQueueCharIF(const std::vector<char> &queue_name, const std::
 
   // Get ToDevice consumer
   auto consumer = std::make_unique<ToDevice>(num_epochs);
-  ToDevice *consumer_ = consumer.get();
+  ToDevice *consumer_ptr = consumer.get();
+  if (consumer_ptr == nullptr) {
+    MS_LOG(ERROR) << "ToDevice: Failed to get consumer.";
+    return false;
+  }
   rc = consumer->Init(ds);
   if (rc.IsError()) {
     MS_LOG(ERROR) << "ToDevice: Failed to init. Error status: " << rc;
@@ -213,7 +217,7 @@ bool Dataset::DeviceQueueCharIF(const std::vector<char> &queue_name, const std::
   runtime_context->AssignConsumer(std::move(consumer));
 
   // Send data to device
-  rc = consumer_->Send();
+  rc = consumer_ptr->Send();
   if (rc.IsError()) {
     MS_LOG(ERROR) << "ToDevice: Failed to send data to device. Error status: " << rc;
     return false;
@@ -242,16 +246,21 @@ bool Dataset::SaveCharIF(const std::vector<char> &dataset_path, int32_t num_file
     MS_LOG(ERROR) << "CreateSaver failed." << rc;
     return false;
   }
-  SaveToDisk *consumer_ = consumer.get();
+  SaveToDisk *consumer_ptr = consumer.get();
+  if (consumer_ptr == nullptr) {
+    MS_LOG(ERROR) << "ToDevice: Failed to get consumer.";
+    return false;
+  }
   rc = consumer->Init(ds->IRNode());
   if (rc.IsError()) {
     MS_LOG(ERROR) << "CreateSaver failed." << rc;
     return false;
   }
+
   runtime_context->AssignConsumer(std::move(consumer));
 
   // Save data into file
-  rc = consumer_->Save();
+  rc = consumer_ptr->Save();
   if (rc.IsError()) {
     MS_LOG(ERROR) << "Saver: Failed to save data into file. Error status: " << rc;
     return false;
@@ -272,11 +281,15 @@ bool Dataset::SaveCharIF(const std::vector<char> &dataset_path, int32_t num_file
 Dataset::Dataset() { tree_getters_ = std::make_shared<TreeGetters>(); }
 
 int64_t Dataset::GetDatasetSize(bool estimate) {
-  int64_t dataset_size;
+  int64_t dataset_size = -1;
   std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
   RETURN_SECOND_IF_ERROR(runtime_context->Init(), -1);
   std::shared_ptr<DatasetSizeGetter> size_getter = std::make_shared<DatasetSizeGetter>();
   DatasetSizeGetter *consumer = size_getter.get();
+  if (consumer == nullptr) {
+    MS_LOG(ERROR) << "DatasetSizeGetter: Failed to get consumer.";
+    return -1;
+  }
   runtime_context->AssignConsumer(size_getter);
   RETURN_SECOND_IF_ERROR(consumer->Init(this->IRNode()), -1);
   RETURN_SECOND_IF_ERROR(consumer->GetDatasetSize(&dataset_size, estimate), -1);
@@ -288,6 +301,10 @@ std::vector<mindspore::DataType> Dataset::GetOutputTypes() {
   std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
   RETURN_SECOND_IF_ERROR(runtime_context->Init(), {});
   TreeGetters *consumer = tree_getters_.get();
+  if (consumer == nullptr) {
+    MS_LOG(ERROR) << "TreeGetters: Failed to get consumer.";
+    return std::vector<mindspore::DataType>();
+  }
   runtime_context->AssignConsumer(tree_getters_);
   RETURN_SECOND_IF_ERROR(consumer->Init(this->IRNode()), {});
   RETURN_SECOND_IF_ERROR(consumer->GetOutputTypes(&types), {});
@@ -303,6 +320,10 @@ std::vector<std::vector<int64_t>> Dataset::GetOutputShapes() {
   std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
   RETURN_SECOND_IF_ERROR(runtime_context->Init(), {});
   TreeGetters *consumer = tree_getters_.get();
+  if (consumer == nullptr) {
+    MS_LOG(ERROR) << "TreeGetters: Failed to get consumer.";
+    return std::vector<std::vector<int64_t>>();
+  }
   runtime_context->AssignConsumer(tree_getters_);
   RETURN_SECOND_IF_ERROR(consumer->Init(this->IRNode()), {});
   RETURN_SECOND_IF_ERROR(consumer->GetOutputShapes(&shapes), {});
@@ -313,10 +334,14 @@ std::vector<std::vector<int64_t>> Dataset::GetOutputShapes() {
 }
 
 int64_t Dataset::GetNumClasses() {
-  int64_t num_classes;
+  int64_t num_classes = -1;
   std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
   RETURN_SECOND_IF_ERROR(runtime_context->Init(), -1);
   TreeGetters *consumer = tree_getters_.get();
+  if (consumer == nullptr) {
+    MS_LOG(ERROR) << "TreeGetters: Failed to get consumer.";
+    return -1;
+  }
   runtime_context->AssignConsumer(tree_getters_);
   RETURN_SECOND_IF_ERROR(consumer->Init(this->IRNode()), -1);
   RETURN_SECOND_IF_ERROR(consumer->GetNumClasses(&num_classes), -1);
@@ -328,6 +353,10 @@ std::vector<std::vector<char>> Dataset::GetColumnNamesCharIF() {
   std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
   RETURN_SECOND_IF_ERROR(runtime_context->Init(), {});
   TreeGetters *consumer = tree_getters_.get();
+  if (consumer == nullptr) {
+    MS_LOG(ERROR) << "TreeGetters: Failed to get consumer.";
+    return std::vector<std::vector<char>>();
+  }
   runtime_context->AssignConsumer(tree_getters_);
   RETURN_SECOND_IF_ERROR(consumer->Init(this->IRNode()), {});
   RETURN_SECOND_IF_ERROR(consumer->GetColumnNames(&col_names), {});
@@ -339,6 +368,10 @@ std::vector<std::pair<std::vector<char>, std::vector<int32_t>>> Dataset::GetClas
   std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
   RETURN_SECOND_IF_ERROR(runtime_context->Init(), {});
   TreeGetters *consumer = tree_getters_.get();
+  if (consumer == nullptr) {
+    MS_LOG(ERROR) << "TreeGetters: Failed to get consumer.";
+    return std::vector<std::pair<std::vector<char>, std::vector<int32_t>>>();
+  }
   runtime_context->AssignConsumer(tree_getters_);
   RETURN_SECOND_IF_ERROR(consumer->Init(this->IRNode()), {});
   RETURN_SECOND_IF_ERROR(consumer->GetClassIndexing(&output_class_indexing), {});
@@ -412,7 +445,9 @@ ConcatDataset::ConcatDataset(const std::vector<std::shared_ptr<Dataset>> &datase
 FilterDataset::FilterDataset(std::shared_ptr<Dataset> input, std::function<MSTensorVec(MSTensorVec)> predicate,
                              const std::vector<std::vector<char>> &input_columns) {
   std::shared_ptr<TensorOp> c_func = nullptr;
-  if (predicate) c_func = std::make_shared<CFuncOp>(std::bind(FuncPtrConverter, predicate, std::placeholders::_1));
+  if (predicate) {
+    c_func = std::make_shared<CFuncOp>(std::bind(FuncPtrConverter, predicate, std::placeholders::_1));
+  }
   auto ds = std::make_shared<FilterNode>(input->IRNode(), c_func, VectorCharToString(input_columns));
 
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
@@ -474,10 +509,10 @@ TakeDataset::TakeDataset(std::shared_ptr<Dataset> input, int32_t count) {
 
 ZipDataset::ZipDataset(const std::vector<std::shared_ptr<Dataset>> &datasets) {
   std::vector<std::shared_ptr<DatasetNode>> all_datasets;
-  (void)std::transform(
-    datasets.begin(), datasets.end(), std::back_inserter(all_datasets),
-    [](std::shared_ptr<Dataset> dataset) -> std::shared_ptr<DatasetNode> { return dataset->IRNode(); });
-
+  (void)std::transform(datasets.begin(), datasets.end(), std::back_inserter(all_datasets),
+                       [](std::shared_ptr<Dataset> dataset) -> std::shared_ptr<DatasetNode> {
+                         return (dataset != nullptr) ? dataset->IRNode() : nullptr;
+                       });
   auto ds = std::make_shared<ZipNode>(all_datasets);
 
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
@@ -525,6 +560,10 @@ std::shared_ptr<SentencePieceVocab> Dataset::BuildSentencePieceVocabCharIF(
 
   auto consumer = std::make_unique<BuildVocabConsumer>();
   BuildVocabConsumer *bv_consumer = consumer.get();
+  if (bv_consumer == nullptr) {
+    MS_LOG(ERROR) << "BuildVocabConsumer: Failed to get bv_consumer.";
+    return nullptr;
+  }
   rc = consumer->Init(ds);
   if (rc.IsError()) {
     MS_LOG(ERROR) << "BuildSentencePieceVocab: Failed to init consumer. Error status: " << rc;
@@ -558,6 +597,10 @@ std::shared_ptr<Vocab> Dataset::BuildVocabCharIF(const std::vector<std::vector<c
 
   auto consumer = std::make_unique<BuildVocabConsumer>();
   BuildVocabConsumer *bv_consumer = consumer.get();
+  if (bv_consumer == nullptr) {
+    MS_LOG(ERROR) << "BuildVocabConsumer: Failed to get bv_consumer.";
+    return nullptr;
+  }
   rc = consumer->Init(ds);
   if (rc.IsError()) {
     MS_LOG(ERROR) << "BuildVocab: Failed to init consumer. Error status: " << rc;
@@ -594,14 +637,16 @@ SchemaObj::SchemaObj(const std::vector<char> &schema_file) : data_(std::make_sha
 
 // SchemaObj Init function
 Status SchemaObj::Init() {
-  if (!data_->schema_file_.empty()) {
-    Path schema_file(data_->schema_file_);
+  if (data_ != nullptr && !data_->schema_file_.empty()) {
+    std::string real_path;
+    RETURN_IF_NOT_OK(Path::RealPath(data_->schema_file_, real_path));
+    Path schema_file(real_path);
     CHECK_FAIL_RETURN_UNEXPECTED(schema_file.Exists(),
                                  "The file " + data_->schema_file_ + " does not exist or permission denied!");
 
     nlohmann::json js;
     try {
-      std::ifstream in(data_->schema_file_);
+      std::ifstream in(real_path);
       in >> js;
       CHECK_FAIL_RETURN_UNEXPECTED(js.find("columns") != js.end(),
                                    "\"columns\" node is required in the schema json file.");

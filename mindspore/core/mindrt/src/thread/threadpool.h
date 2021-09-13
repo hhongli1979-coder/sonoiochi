@@ -29,6 +29,8 @@
 
 namespace mindspore {
 constexpr int kDefaultSpinCount = 300000;
+constexpr int kMaxCount = 30000;
+constexpr int kMinSpinCount = 1;
 constexpr int kDefaultFrequency = 1;
 constexpr float kMaxScale = 1.;
 
@@ -59,10 +61,14 @@ class Worker {
   void CreateThread();
   // assign task and then activate thread
   void Active(Task *task, int task_id);
+  // activate thread
+  void Active();
   // whether or not it is idle and marked as held
   bool available();
   // assigns task first before running
   bool RunLocalKernelTask();
+  // set max spin count before running
+  void SetMaxSpinCount(int max_spin_count) { max_spin_count_ = max_spin_count; }
 
   void set_frequency(int frequency) { frequency_ = frequency; }
   int frequency() const { return frequency_; }
@@ -72,15 +78,22 @@ class Worker {
   float rhs_scale() const { return rhs_scale_; }
 
   std::thread::id thread_id() const { return thread_.get_id(); }
+#ifdef BIND_CORE
+  void set_mask(const cpu_set_t &mask) { mask_ = mask; }
   pthread_t handle() { return thread_.native_handle(); }
+#endif
 
  protected:
+  void SetAffinity();
   void Run();
   void YieldAndDeactive();
   void WaitUntilActive();
 
   bool alive_{true};
   std::thread thread_;
+#ifdef BIND_CORE
+  cpu_set_t mask_;
+#endif
   std::atomic_int status_{kThreadBusy};
 
   std::mutex mutex_;
@@ -92,11 +105,12 @@ class Worker {
   float rhs_scale_{kMaxScale};
   int frequency_{kDefaultFrequency};
   int spin_count_{0};
+  int max_spin_count_{kMinSpinCount};
 };
 
 class ThreadPool {
  public:
-  static ThreadPool *CreateThreadPool(size_t thread_num);
+  static ThreadPool *CreateThreadPool(size_t thread_num, const std::vector<int> &core_list = {});
   virtual ~ThreadPool();
 
   size_t thread_num() const { return workers_.size(); }
@@ -106,11 +120,12 @@ class ThreadPool {
   int SetProcessAffinity(BindMode bind_mode) const;
 
   int ParallelLaunch(const Func &func, Content content, int task_num) const;
+  void SetMaxSpinCount(int max_spin_count);
 
  protected:
   ThreadPool() = default;
 
-  int CreateThreads(size_t thread_num);
+  int CreateThreads(size_t thread_num, const std::vector<int> &core_list);
 
   int InitAffinityInfo();
 

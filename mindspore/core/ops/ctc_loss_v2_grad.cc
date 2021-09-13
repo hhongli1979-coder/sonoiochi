@@ -33,7 +33,8 @@ abstract::ShapePtr CTCLossV2GradInferShape(const PrimitivePtr &primitive,
                                            const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, kInputSize, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, kInputSize,
+                                           prim_name);
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
@@ -56,8 +57,8 @@ TypePtr CTCLossV2GradInferType(const PrimitivePtr &primitive, const std::vector<
   std::map<std::string, TypePtr> types;
   MS_EXCEPTION_IF_NULL(input_args[0]);
   MS_EXCEPTION_IF_NULL(input_args[1]);
-  types.emplace("grad_out", input_args[0]->BuildType());
-  types.emplace("log_probs", input_args[1]->BuildType());
+  (void)types.emplace("grad_out", input_args[0]->BuildType());
+  (void)types.emplace("log_probs", input_args[1]->BuildType());
   auto out_type = CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, name);
   return out_type;
 }

@@ -84,20 +84,20 @@ Status ImageFolderOp::PrescanMasterEntry(const std::string &filedir) {
 
 // Load 1 TensorRow (image,label) using 1 ImageLabelPair. 1 function call produces 1 TensorTow
 Status ImageFolderOp::LoadTensorRow(row_id_type row_id, TensorRow *trow) {
-  ImageLabelPair pairPtr = image_label_pairs_[row_id];
+  ImageLabelPair pair_ptr = image_label_pairs_[row_id];
   std::shared_ptr<Tensor> image, label;
-  RETURN_IF_NOT_OK(Tensor::CreateScalar(pairPtr->second, &label));
-  RETURN_IF_NOT_OK(Tensor::CreateFromFile(folder_path_ + (pairPtr->first), &image));
+  RETURN_IF_NOT_OK(Tensor::CreateScalar(pair_ptr->second, &label));
+  RETURN_IF_NOT_OK(Tensor::CreateFromFile(folder_path_ + (pair_ptr->first), &image));
 
   if (decode_ == true) {
     Status rc = Decode(image, &image);
     if (rc.IsError()) {
-      std::string err = "Invalid data, failed to decode image: " + folder_path_ + (pairPtr->first);
+      std::string err = "Invalid data, failed to decode image: " + folder_path_ + (pair_ptr->first);
       RETURN_STATUS_UNEXPECTED(err);
     }
   }
   (*trow) = TensorRow(row_id, {std::move(image), std::move(label)});
-  trow->setPath({folder_path_ + (pairPtr->first), std::string("")});
+  trow->setPath({folder_path_ + (pair_ptr->first), std::string("")});
   return Status::OK();
 }
 
@@ -156,12 +156,12 @@ Status ImageFolderOp::PrescanWorkerEntry(int32_t worker_id) {
       RETURN_STATUS_UNEXPECTED("Invalid file, failed to open folder: " + folder_name);
     }
     std::set<std::string> imgs;  // use this for ordering
-    while (dirItr->hasNext()) {
-      Path file = dirItr->next();
+    while (dirItr->HasNext()) {
+      Path file = dirItr->Next();
       if (extensions_.empty() || extensions_.find(file.Extension()) != extensions_.end()) {
-        (void)imgs.insert(file.toString().substr(dirname_offset_));
+        (void)imgs.insert(file.ToString().substr(dirname_offset_));
       } else {
-        MS_LOG(WARNING) << "Image folder operator unsupported file found: " << file.toString()
+        MS_LOG(WARNING) << "Image folder operator unsupported file found: " << file.ToString()
                         << ", extension: " << file.Extension() << ".";
       }
     }
@@ -182,12 +182,12 @@ Status ImageFolderOp::PrescanWorkerEntry(int32_t worker_id) {
 Status ImageFolderOp::RecursiveWalkFolder(Path *dir) {
   std::shared_ptr<Path::DirIterator> dir_itr = Path::DirIterator::OpenDirectory(dir);
   RETURN_UNEXPECTED_IF_NULL(dir_itr);
-  while (dir_itr->hasNext()) {
-    Path subdir = dir_itr->next();
+  while (dir_itr->HasNext()) {
+    Path subdir = dir_itr->Next();
     if (subdir.IsDirectory()) {
       if (class_index_.empty() ||
-          class_index_.find(subdir.toString().substr(dirname_offset_ + 1)) != class_index_.end()) {
-        RETURN_IF_NOT_OK(folder_name_queue_->EmplaceBack(subdir.toString().substr(dirname_offset_)));
+          class_index_.find(subdir.ToString().substr(dirname_offset_ + 1)) != class_index_.end()) {
+        RETURN_IF_NOT_OK(folder_name_queue_->EmplaceBack(subdir.ToString().substr(dirname_offset_)));
       }
       if (recursive_ == true) {
         MS_LOG(ERROR) << "RecursiveWalkFolder(&subdir) functionality is disabled permanently. No recursive walk of "
@@ -256,10 +256,10 @@ Status ImageFolderOp::CountRowsAndClasses(const std::string &path, const std::se
   std::queue<std::string> folder_paths;
   std::shared_ptr<Path::DirIterator> dir_itr = Path::DirIterator::OpenDirectory(&dir);
   std::unordered_set<std::string> folder_names;
-  while (dir_itr->hasNext()) {
-    Path subdir = dir_itr->next();
+  while (dir_itr->HasNext()) {
+    Path subdir = dir_itr->Next();
     if (subdir.IsDirectory()) {
-      folder_paths.push(subdir.toString());
+      folder_paths.push(subdir.ToString());
       if (!class_index.empty()) folder_names.insert(subdir.Basename());
     }
   }
@@ -281,9 +281,9 @@ Status ImageFolderOp::CountRowsAndClasses(const std::string &path, const std::se
     Path subdir(folder_paths.front());
     dir_itr = Path::DirIterator::OpenDirectory(&subdir);
     if (subdir.Exists() == false || dir_itr == nullptr) {
-      RETURN_STATUS_UNEXPECTED("Invalid file, failed to open folder: " + subdir.toString());
+      RETURN_STATUS_UNEXPECTED("Invalid file, failed to open folder: " + subdir.ToString());
     }
-    while (dir_itr->hasNext()) {
+    while (dir_itr->HasNext()) {
       if (exts.empty() || exts.find(subdir.Extension()) != exts.end()) {
         ++row_cnt;
       }
@@ -298,7 +298,7 @@ Status ImageFolderOp::ComputeColMap() {
   // Set the column name map (base class field)
   if (column_name_id_map_.empty()) {
     for (int32_t i = 0; i < data_schema_->NumColumns(); ++i) {
-      column_name_id_map_[data_schema_->column(i).name()] = i;
+      column_name_id_map_[data_schema_->Column(i).Name()] = i;
     }
   } else {
     MS_LOG(WARNING) << "Column name map is already set!";

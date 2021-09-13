@@ -32,6 +32,26 @@ bool StridedSliceCheckInputs(const TensorC *const *inputs, size_t inputs_size) {
   return true;  // note: the original code is ndim_ <= in_shape_size
 }
 
+void ApplyBeginEndEllipsisMask(size_t ndim, int *begins, const uint32_t *const begins_mask, int *ends,
+                               const uint32_t *const ends_mask, const uint32_t *const ellipsis_mask,
+                               const int *const in_shape) {
+  for (size_t i = 0; i < ndim; i++) {
+    if (begins_mask[i]) {
+      begins[i] = 0;
+    }
+    if (ends_mask[i]) {
+      ends[i] = in_shape[i];
+    }
+  }
+  for (size_t i = 0; i < ndim; i++) {
+    if (ellipsis_mask[i]) {
+      begins[i] = 0;
+      ends[i] = in_shape[i];
+      break;
+    }
+  }
+}
+
 int StridedSliceGradInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                                OpParameter *parameter) {
   int check_ret = CheckAugmentNullSize(inputs, inputs_size, outputs, outputs_size, parameter, 5, 1);
@@ -65,8 +85,8 @@ int StridedSliceGradInferShape(const TensorC *const *inputs, size_t inputs_size,
   int *end_data = (int *)(inputs[3]->data_);
   int *stride_data = (int *)(inputs[4]->data_);
 
-  size_t ndim_ = GetElementNum(begin_tensor);
-  for (int i = 0; i < ndim_; ++i) {
+  size_t ndim_ = (size_t)GetElementNum(begin_tensor);
+  for (size_t i = 0; i < ndim_; ++i) {
     ShapePush(begins_, &begins_size, begin_data[i]);
     ShapePush(ends_, &ends_size, end_data[i]);
     ShapePush(strides_, &strides_size, stride_data[i]);
@@ -85,9 +105,9 @@ int StridedSliceGradInferShape(const TensorC *const *inputs, size_t inputs_size,
     ellipsis_mask_[i] = (unsigned)(param->ellipsisMask_) & (1 << i);
     new_axis_mask_[i] = (unsigned)(param->newAxisMask_) & (1 << i);
   }
-  param->num_axes_ = in_shape_size;
-  param->in_shape_length_ = in_shape_size;
-  for (int i = 0; i < ndim_; ++i) {
+  param->num_axes_ = (int)(in_shape_size);
+  param->in_shape_length_ = (int)(in_shape_size);
+  for (size_t i = 0; i < ndim_; ++i) {
     param->begins_[i] = begins_[i];
     param->ends_[i] = ends_[i];
     param->strides_[i] = strides_[i];
@@ -97,7 +117,10 @@ int StridedSliceGradInferShape(const TensorC *const *inputs, size_t inputs_size,
   for (size_t i = 0; i < ndim_; i++) {
     if (new_axis_mask_[i]) {
       ndim_ += 1;
-      ShapeInsert(in_shape_, &in_shape_size, i, 1);
+      int ret = ShapeInsert(in_shape_, &in_shape_size, i, 1);
+      if (ret != NNACL_OK) {
+        return NNACL_ERR;
+      }
       begins_[i] = 0;
       ends_[i] = 1;
       strides_[i] = 1;
@@ -111,38 +134,21 @@ int StridedSliceGradInferShape(const TensorC *const *inputs, size_t inputs_size,
       ellipsis_mask_[i] = false;
     }
   }
-  // ApplyBeginMask;
-  for (size_t i = 0; i < ndim_; i++) {
-    if (begins_mask_[i]) {
-      begins_[i] = 0;
-    }
-  }
-  // ApplyEndMask;
-  for (size_t i = 0; i < ndim_; i++) {
-    if (ends_mask_[i]) {
-      ends_[i] = in_shape_[i];
-    }
-  }
-  // ApplyEllipsisMask;
-  for (size_t i = 0; i < ndim_; i++) {
-    if (ellipsis_mask_[i]) {
-      begins_[i] = 0;
-      ends_[i] = in_shape_[i];
-      break;
-    }
-  }
-
+  ApplyBeginEndEllipsisMask(ndim_, begins_, begins_mask_, ends_, ends_mask_, ellipsis_mask_, in_shape_);
   if (!inferflag) {
     return NNACL_OK;
   }
 
-  size_t output_size = inputs[1]->shape_[0];
+  int output_size = inputs[1]->shape_[0];
   int output_shape[MAX_SHAPE_SIZE] = {0};
   size_t output_shape_size = 0;
   if (inputs[1]->data_ == NULL) {
     return NNACL_ERR;
   }
 
+  if (output_size > MAX_SHAPE_SIZE) {
+    return NNACL_ERR;
+  }
   for (int i = 0; i < output_size; i++) {
     ShapePush(output_shape, &output_shape_size, ((int *)(inputs[1]->data_))[i]);
   }

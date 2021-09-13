@@ -47,11 +47,13 @@ from mindspore.nn.cell import Cell
 
 INIT_OP_NAME = 'Default/InitDataSetQueue'
 
+
 class ProfileOption(Enum):
     """
     Profile Option Enum which be used in Profiler.profile.
     """
     trainable_parameters = 0
+
 
 class Profiler:
     """
@@ -129,8 +131,8 @@ class Profiler:
         os.environ['MINDDATA_PROFILING_DIR'] = self._output_path
 
         if self._device_target:
-            CPUProfiler = c_expression.CPUProfiler
-            self._cpu_profiler = CPUProfiler.get_instance()
+            cpu_profiler = c_expression.CPUProfiler
+            self._cpu_profiler = cpu_profiler.get_instance()
             self._cpu_profiler.init(self._output_path)
             self._cpu_profiler.step_profiling_enable(True)
         if self._device_target and self._device_target == "GPU":
@@ -211,7 +213,7 @@ class Profiler:
             "aic_metrics": "PipeUtilization",
             "aicpu": "on",
             "profile_memory": profile_memory
-            }
+        }
 
         return profiling_options
 
@@ -523,7 +525,8 @@ class Profiler:
 
         return job_id
 
-    def _parse_host_start_log(self, input_file):
+    @staticmethod
+    def _parse_host_start_log(input_file):
         """
         Parse host start log file, get the start time of the job.
 
@@ -539,7 +542,7 @@ class Profiler:
             for line in f.readlines():
                 if "clock_realtime" in line:
                     # 16 means the first digit of the timestamp, len(line)-3 means the last.
-                    job_start_time = line[16:len(line)-3]
+                    job_start_time = line[16:len(line) - 3]
 
         return job_start_time
 
@@ -688,7 +691,7 @@ class Profiler:
         hccl_parse.parse()
 
     @staticmethod
-    def profile(network=None, profile_option=None):
+    def profile(network, profile_option):
         """
         Get the number of trainable parameters in the training network.
 

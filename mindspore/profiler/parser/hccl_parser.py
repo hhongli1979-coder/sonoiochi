@@ -153,7 +153,7 @@ class HcclParser:
             csv_reader = csv.reader(src_file)
             # index_0:step_num, index_1:start_point, index_2:end_point
             # The unit of time stamp is 10ns. To convert it to μs, you need to divide it by 100.
-            step_timestamps_info = [[info[0], float(info[1])/100, float(info[2])/100]
+            step_timestamps_info = [[info[0], float(info[1]) / 100, float(info[2]) / 100]
                                     for info in csv_reader if info[0].isdigit()]
 
         return step_timestamps_info
@@ -215,8 +215,9 @@ class HcclParser:
 
     def _calculate_communication_operator_iter_cost(self, file_path):
         """Calculate the time-consuming of communication operator in one execution round."""
+
         def _inner_calculate_communication_operator_iter_cost(events):
-            total_notify_wait = self._calculate_notify_wait_time(events)
+            total_notify_wait = HcclParser._calculate_notify_wait_time(events)
             # Divide information by src dst rank_id.
             src_dst_dict = self._divide_communication_info_by_src_dst_rank(events)
             src_dst_link_info = self._calculate_src_dst_link_info(src_dst_dict)
@@ -249,7 +250,8 @@ class HcclParser:
                 mainstream_communication_operator_iter_cost[1],
                 total_communication_operator_iter_cost[2]]
 
-    def _divide_communication_info_by_thread(self, trace_events: list):
+    @staticmethod
+    def _divide_communication_info_by_thread(trace_events: list):
         """Divide information by thread."""
         threads_dict = dict()
         for item in trace_events:
@@ -347,7 +349,8 @@ class HcclParser:
                     result_dict[key][link_type_key] = sdma_total_cost
         return result_dict
 
-    def _calculate_adma_link_info(self, trace_event: list):
+    @staticmethod
+    def _calculate_adma_link_info(trace_event: list):
         """
         Calculate RDMA link info.
 
@@ -358,7 +361,7 @@ class HcclParser:
         rdma_communication_size = 0
         rdma_communication_wait_time = 0
         start_index = 0
-        end_index = len(trace_event)-1
+        end_index = len(trace_event) - 1
         while start_index < end_index:
             first_task_type = trace_event[start_index].get("args").get("task type")
             if first_task_type == CommunicationInfo.RDMASEND.value and start_index < end_index - 1:
@@ -382,10 +385,10 @@ class HcclParser:
         # The unit of rdma_communication_wait_time is ms.
         # The unit of rdma_bandwidth is KB/s.
         # The unit of rdma_communication_size is k_byte and The unit of rdma_communication_time is ms.
-        rdma_communication_wait_time = rdma_communication_wait_time/1e3
-        rdma_communication_size = rdma_communication_size/1e3
-        rdma_communication_time = rdma_communication_time/1e3
-        rdma_bandwidth = rdma_communication_size/(rdma_communication_time/1e3) \
+        rdma_communication_wait_time = rdma_communication_wait_time / 1e3
+        rdma_communication_size = rdma_communication_size / 1e3
+        rdma_communication_time = rdma_communication_time / 1e3
+        rdma_bandwidth = rdma_communication_size / (rdma_communication_time / 1e3) \
             if rdma_communication_size else 0
 
         return [rdma_communication_time, rdma_communication_size, rdma_bandwidth, rdma_communication_wait_time]
@@ -409,13 +412,14 @@ class HcclParser:
 
         # The unit of sdma_bandwidth is KB/s.
         # The unit of sdma_communication_size is k_byte and The unit of sdma_communication_time is ms.
-        sdma_communication_time = sdma_communication_time/1e3
-        sdma_communication_size = sdma_communication_size/1e3
-        sdma_bandwidth = sdma_communication_size/(sdma_communication_time/1e3) \
+        sdma_communication_time = sdma_communication_time / 1e3
+        sdma_communication_size = sdma_communication_size / 1e3
+        sdma_bandwidth = sdma_communication_size / (sdma_communication_time / 1e3) \
             if sdma_communication_size else 0
         return [sdma_communication_time, sdma_communication_size, sdma_bandwidth]
 
-    def _calculate_notify_wait_time(self, trace_event: list):
+    @staticmethod
+    def _calculate_notify_wait_time(trace_event: list):
         """Calculate notify wait time."""
         total_notify_wait_time = 0
         for item in trace_event:
@@ -423,7 +427,7 @@ class HcclParser:
             if task_type == CommunicationInfo.NOTIFY_WAIT.value:
                 total_notify_wait_time += item.get("dur", 0)
         # The unit of total_notify_wait_time is ms.
-        total_notify_wait_time = total_notify_wait_time/1e3
+        total_notify_wait_time = total_notify_wait_time / 1e3
         return total_notify_wait_time
 
     def _calculate_communication_average_value(self, communication_info: list):
@@ -432,14 +436,15 @@ class HcclParser:
         if communication_info_size == 0:
             return []
         # index1: communication_cost,index2:wait_cost,index3:link_info
-        communication_cost_average = sum([i[1] for i in communication_info])/communication_info_size
-        wait_cost_average = sum([i[2] for i in communication_info])/communication_info_size
+        communication_cost_average = sum([i[1] for i in communication_info]) / communication_info_size
+        wait_cost_average = sum([i[2] for i in communication_info]) / communication_info_size
         link_info = [i[3] for i in communication_info]
         calculate_type = 'average'
-        link_average_info = self._calculate_link_value(link_info, calculate_type)
+        link_average_info = HcclParser._calculate_link_value(link_info, calculate_type)
         return [communication_cost_average, wait_cost_average, link_average_info]
 
-    def _calculate_link_value(self, link_info: list, calculate_type):
+    @staticmethod
+    def _calculate_link_value(link_info: list, calculate_type):
         """Calculate link average or total value."""
         result_dict = dict()
         for item in link_info:

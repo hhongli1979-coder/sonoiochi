@@ -37,7 +37,7 @@ int TensorListGetItemInferShape(const TensorC *const *inputs, size_t inputs_size
     return NNACL_INFER_INVALID;
   }
   int index = ((int *)(get_index->data_))[0];
-  if (index < 0 || index > (input0->element_num_ - 1)) {
+  if (index < 0 || index > ((int)(input0->element_num_ - 1))) {
     return NNACL_ERR;
   }
   TensorC *tensor_index = &input0->tensors_[index];
@@ -72,7 +72,7 @@ int TensorListGetItemInferShape(const TensorC *const *inputs, size_t inputs_size
       return NNACL_ERR;
     }
     if (!TensorListIsFullyDefined(element_shape, element_shape_size)) {
-      for (int i = 0; i < input0->element_num_; ++i) {
+      for (size_t i = 0; i < input0->element_num_; ++i) {
         TensorC *input = &input0->tensors_[i];
         if (input->data_type_ != kTypeUnknown) {
           status = TensorListMergeShape(element_shape, &element_shape_size, input->shape_, input->shape_size_);

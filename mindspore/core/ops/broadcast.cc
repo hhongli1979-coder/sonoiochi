@@ -27,11 +27,11 @@ void Broadcast::Init(const int64_t root_rank, const std::string &group) {
   this->set_root_rank(root_rank);
   this->set_group(group);
 }
-void Broadcast::set_root_rank(const int64_t root_rank) { this->AddAttr(kKeepProb, MakeValue(root_rank)); }
+void Broadcast::set_root_rank(const int64_t root_rank) { (void)this->AddAttr(kKeepProb, MakeValue(root_rank)); }
 
 void Broadcast::set_group(const std::string &group) {
   CheckAndConvertUtils::CheckString(kGroup, group, {"hccl_world_group", "hccl_world_group"}, this->name());
-  this->AddAttr(kGroup, MakeValue(group));
+  (void)this->AddAttr(kGroup, MakeValue(group));
 }
 int64_t Broadcast::get_root_rank() const {
   auto value_ptr = this->GetAttr(kRootRank);
@@ -58,7 +58,7 @@ AbstractBasePtr BroadcastInfer(const abstract::AnalysisEnginePtr &, const Primit
   for (size_t i = 0; i < input_args.size(); i++) {
     auto out_type = input_args[i]->BuildType()->cast<TensorTypePtr>()->element();
     output_types.push_back(out_type);
-    CheckAndConvertUtils::CheckTensorTypeValid("index_type", out_type, valid_types, prim_name);
+    (void)CheckAndConvertUtils::CheckTensorTypeValid("index_type", out_type, valid_types, prim_name);
   }
   return std::make_shared<abstract::AbstractTensor>(x_type, in_shape);
 }

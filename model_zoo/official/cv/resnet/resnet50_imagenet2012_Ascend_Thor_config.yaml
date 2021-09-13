@@ -33,6 +33,8 @@ label_smooth_factor: 0.1
 lr_init: 0.05803
 lr_decay: 4.04839
 lr_end_epoch: 53
+lars_epsilon: 0.0
+lars_coefficient: 0.001
 damping_init: 0.02714
 damping_decay: 0.50036
 frequency: 834
@@ -52,6 +54,8 @@ enable_cache: False
 cache_session_id: ""
 mode_name: "GRAPH"
 acc_mode: "O0"
+conv_init: "XavierUniform"
+dense_init: "TruncatedNormal"
 all_reduce_fusion_config:
     - 85
     - 160
@@ -64,6 +68,12 @@ file_name: "resnet50"
 file_format: "AIR"
 ckpt_file: ""
 network_dataset: "resnet50_imagenet2012"
+
+# Retrain options
+save_graphs: False
+save_graphs_path: "./graphs"
+has_trained_epoch: 0
+has_trained_step: 0
 
 ---
 # Help description for each configuration
@@ -80,3 +90,5 @@ batch_size: "Batch size for training and evaluation"
 epoch_size: "Total training epochs."
 checkpoint_path: "The location of the checkpoint file."
 checkpoint_file_path: "The location of the checkpoint file."
+save_graphs: "Whether save graphs during training, default: False."
+save_graphs_path: "Path to save graphs."

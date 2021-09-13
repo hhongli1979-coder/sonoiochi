@@ -23,7 +23,14 @@ namespace mindspore::lite {
 int Executor::Run(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
                   const std::vector<kernel::LiteKernel *> &kernels, mindspore::Allocator *allocator,
                   const KernelCallBack &before, const KernelCallBack &after) {
-  MS_ASSERT(allocator != nullptr);
+  CHECK_NULL_RETURN(allocator);
+
+  // init the max spin count.
+  CHECK_NULL_RETURN(ctx_);
+  auto thread_pool = ctx_->thread_pool();
+  CHECK_NULL_RETURN(thread_pool);
+  thread_pool->SetMaxSpinCount(kDefaultSpinCount);
+
   // clear ref_count
   for (auto *kernel : kernels) {
     for (auto *tensor : kernel->in_tensors()) {
@@ -51,6 +58,9 @@ int Executor::Run(const std::vector<Tensor *> &in_tensors, const std::vector<Ten
       }
     }
   }
+
+  // reset the max spin count.
+  thread_pool->SetMaxSpinCount(kMinSpinCount);
   return RET_OK;
 }
 }  // namespace mindspore::lite

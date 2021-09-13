@@ -129,7 +129,9 @@ std::vector<int64_t> GetInputShape(const CNodePtr &cnode, size_t index) {
   std::vector<int64_t> x{SizeToLong(x_num)};
 
   auto x_shape_value = std::make_shared<tensor::Tensor>(type_x, x);
-  x_shape_value->set_device_address(address_x);
+  // The second parameter must be false, otherwise the device address cannot be released and allocated, and the
+  // address size will be wrong in the dynamic shape scenario.
+  x_shape_value->set_device_address(address_x, false);
   x_shape_value->data_sync();
 
   auto x_value = reinterpret_cast<int64_t *>(x_shape_value->data_c());
@@ -179,7 +181,7 @@ void DynamicBroadcastGradientArgsKernel::Execute() {
   auto cnode = cnode_ptr_.lock();
   MS_EXCEPTION_IF_NULL(cnode);
   auto input_num = AnfAlgo::GetInputTensorNum(cnode);
-  if (input_num != 2) {
+  if (input_num != kInputNum) {
     MS_LOG(EXCEPTION) << "Invalid Input Num:" << input_num;
   }
 
