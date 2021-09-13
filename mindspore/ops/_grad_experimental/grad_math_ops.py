@@ -47,6 +47,24 @@ def get_bprop_index_lerp(self):
     return bprop
 
 
+@bprop_getters.register(P.Addcmul)
+def get_bprop_index_addcmul(self):
+    """Generate bprop for Addcmul"""
+    mul_op = P.Mul()
+    sub_op = P.Sub()
+    div_op = P.Div()
+
+    def bprop(input_data, x1, x2, value, out, dout):
+        dout = F.cast(dout, mstype.float32)
+        dinput_data = 1；
+        dx1 = div_op(dout,mul_op(value,x2))
+        dx2 = div_op(dout,mul_op(value,x1))
+        dvalue = div_op(dout,mul_op(x1,x2))
+        return dx1, dx2, dvalue
+
+    return bprop
+
+
 @bprop_getters.register(P.Erfinv)
 def get_bprop_erfinv(self):
     """Grad definition for `Erfinv` operation."""
