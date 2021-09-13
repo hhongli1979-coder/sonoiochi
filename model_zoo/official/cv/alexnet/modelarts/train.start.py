@@ -186,8 +186,8 @@ def train_alexnet_model():
                 dataset_sink_mode=config.dataset_sink_mode, sink_size=config.sink_size)
     ckpt_list = glob.glob(str(ckpt_save_dir) + "/*alexnet*.ckpt")
     if not ckpt_list:
-            print("ckpt file not generated")
-            ckpt_list.sort(key=os.path.getmtime)
+        print("ckpt file not generated")
+        ckpt_list.sort(key=os.path.getmtime)
     ckpt_model = ckpt_list[-1]
 
     network = AlexNet(config.num_classes, phase='train')
