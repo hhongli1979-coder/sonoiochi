@@ -212,7 +212,7 @@ def train_alexnet_model():
                           "image_width": 227,
                           "file_name": "/cache/train/alexnet",
                           "file_format": "AIR"
-    }
+                          }
 
     frozen_to_air(network, frozen_to_air_args)
 
