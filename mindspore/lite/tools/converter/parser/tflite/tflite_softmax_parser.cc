@@ -22,9 +22,9 @@
 namespace mindspore {
 namespace lite {
 ops::PrimitiveC *TfliteSoftmaxParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                            const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                                             const std::unique_ptr<tflite::ModelT> &tflite_model) {
   auto prim = std::make_unique<ops::Softmax>();
-
   prim->set_axis({-1});
 
   return prim.release();
