@@ -78,8 +78,6 @@ int main(int argc, char* argv[]) {
             alexnet->DeInit();
             return ret;
         }
-
-
     }
     auto endTime = std::chrono::high_resolution_clock::now();
     alexnet->DeInit();
