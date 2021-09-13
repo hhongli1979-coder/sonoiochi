@@ -16,9 +16,10 @@
 import json
 import os
 import threading
+from threading import Lock
 import time
 from datetime import datetime
-from threading import Lock
+
 import MxpiDataType_pb2 as MxpiDataType
 import cv2
 from StreamManagerApi import InProtobufVector
@@ -488,11 +489,6 @@ def get_all_images_result(uuid_img_id_zip, stream_manager_api):
     return all_infer_dict_list
 
 
-def write_speed_detail(perf_detail, report_file):
-    report_file.write(perf_detail)
-    report_file.flush()
-
-
 def parse_infer_result(all_infer_dict_list, img_id, infer_result):
     if infer_result.errorCode != 0:
         print(
@@ -581,14 +577,6 @@ def main(unused_arg):
     global TXT_DIR
     global PERF_REPORT_TXT
     global DET_RESULT_JSON
-    """
-    output_dir
-    |_boxed_imgs
-    |_txts
-    |_per_report_npu.txt
-    |_det_result_npu.json
-
-    """
 
     BOXED_IMG_DIR = os.path.join(FLAGS.output_dir, "boxed_imgs")
     TXT_DIR = os.path.join(FLAGS.output_dir, "txts")

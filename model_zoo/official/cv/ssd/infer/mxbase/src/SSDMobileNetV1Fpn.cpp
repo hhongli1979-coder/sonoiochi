@@ -129,7 +129,7 @@ APP_ERROR SSDMobileNetV1Fpn::Resize(const MxBase::TensorBase &inputTensor, MxBas
         MemoryHelper::MxbsFree(memoryData);
         return APP_ERR_COMM_INVALID_PARAM;
     }
-    shape = {output.heightStride * YUV_BYTE_NU / YUV_BYTE_DE, output.widthStride}; 
+    shape = {output.heightStride * YUV_BYTE_NU / YUV_BYTE_DE, output.widthStride};
     outputTensor = TensorBase(memoryData, false, shape, TENSOR_DTYPE_UINT8);
     LogInfo << "Output data height: " << output.height << ", width: " << output.width << ".";
     LogInfo << "Output data widthStride: " << output.widthStride << ", heightStride: " << output.heightStride << "."

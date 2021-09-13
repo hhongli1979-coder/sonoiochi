@@ -40,8 +40,7 @@ struct InitParam {
 
 
 class SSDMobileNetV1Fpn {
-
-public:
+  public:
     APP_ERROR Init(const InitParam &initParam);
     APP_ERROR DeInit();
     APP_ERROR ReadImage(const std::string &imgPath, MxBase::TensorBase &tensor);
@@ -53,7 +52,7 @@ public:
         const std::map<std::string, std::shared_ptr<void>> &configParamMap);
     APP_ERROR Process(const std::string &imgPath);
 
-private:
+  private:
     std::shared_ptr<MxBase::DvppWrapper> dvppWrapper_;
     std::shared_ptr<MxBase::ModelInferenceProcessor> model_;
     std::shared_ptr<MxBase::SsdMobilenetFpnMindsporePost> post_;

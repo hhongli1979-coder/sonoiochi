@@ -14,13 +14,13 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 """
-import argparse
-import ast
+
 import os
 import sys
-from os.path import join
-from os.path import dirname
-from os.path import realpath
+from os.path import join, dirname, realpath
+
+import argparse
+import ast
 
 import moxing as mox
 from src import config as src_config
