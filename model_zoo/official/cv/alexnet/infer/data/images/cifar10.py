@@ -24,7 +24,8 @@ def unpickle(file):
         dict_res = pickle.load(fo, encoding='bytes')
     return dict_res
 
-def cifar10_img(file_dir):
+def cifar10_img():
+    file_dir = './cifar-10-batches-py'
     for i in range(1, 6):
         data_name = file_dir + '/'+'data_batch_' + str(i)
         data_dict = unpickle(data_name)
@@ -52,7 +53,6 @@ def cifar10_img(file_dir):
             f.write("\n")
     print("{} is done".format(test_data_name))
     print('Finish transforming to image')
-    
+
 if __name__ == '__main__':
-    file_dir = './cifar-10-batches-py'
-    cifar10_img(file_dir)
+    cifar10_img()
