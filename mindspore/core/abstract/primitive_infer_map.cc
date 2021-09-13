@@ -29,6 +29,7 @@
 #include "ops/not_equal.h"
 #include "ops/neg.h"
 #include "ops/mul.h"
+#include "ops/div.h"
 #include "ops/sub.h"
 #include "ops/strided_slice.h"
 #include "ops/reduce_sum.h"
@@ -226,7 +227,7 @@ PrimitiveEvalImplMap &GetPrimitiveToBackendEvalImplMap() {
     {prim::kPrimStack, {InferImplStack, nullptr, true}},
     {prim::kPrimPad, {InferImplPad, nullptr, true}},
     {prim::kPrimUnsortedSegmentSum, {InferImplUnsortedSegmentSum, nullptr, true}},
-    {prim::kPrimDiv, {InferImplDiv, nullptr, true}},
+    {prim::kPrimDiv, {ops::DivInfer, nullptr, true}},
     {prim::kPrimRealDiv, {ops::RealDivInfer, nullptr, false}},
     {prim::kPrimShape, {InferImplShape, nullptr, false}},
     {prim::kPrimTranspose, {InferImplTranspose, nullptr, true}},

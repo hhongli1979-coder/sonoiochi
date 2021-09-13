@@ -538,23 +538,6 @@ AbstractBasePtr InferImplSubAndFilter(const AnalysisEnginePtr &, const Primitive
   return std::make_shared<AbstractTuple>(elements);
 }
 
-AbstractBasePtr InferImplDiv(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                             const AbstractBasePtrList &args_spec_list) {
-  const std::string op_name = primitive->name();
-  const size_t size_expected = 2;
-  CheckArgsSize(op_name, args_spec_list, size_expected);
-  auto x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
-  auto y = CheckArg<AbstractTensor>(op_name, args_spec_list, 1);
-  MS_EXCEPTION_IF_NULL(x);
-  MS_EXCEPTION_IF_NULL(x->shape());
-  MS_EXCEPTION_IF_NULL(y);
-  MS_EXCEPTION_IF_NULL(y->shape());
-  ShapeVector x_shape = x->shape()->shape();
-  ShapeVector y_shape = y->shape()->shape();
-  ShapeVector out_shape = BroadcastShape(x_shape, y_shape);
-  return std::make_shared<AbstractTensor>(x->element(), std::make_shared<Shape>(out_shape));
-}
-
 AbstractBasePtr InferImplRealDiv(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                  const AbstractBasePtrList &args_spec_list) {
   const std::string op_name = primitive->name();

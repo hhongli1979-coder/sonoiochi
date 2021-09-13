@@ -16,16 +16,17 @@
 
 #ifndef MINDSPORE_CORE_OPS_DIV_H_
 #define MINDSPORE_CORE_OPS_DIV_H_
+#include <map>
+#include <memory>
 #include <string>
 #include <vector>
-#include <memory>
 #include "ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameDiv = "Div";
+constexpr auto kNameDiv = prim::kDiv;
 class MS_CORE_API Div : public PrimitiveC {
  public:
   Div() : PrimitiveC(kNameDiv) { InitIOName({"x", "y"}, {"output"}); }
