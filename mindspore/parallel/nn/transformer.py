@@ -52,6 +52,11 @@ __all__ = [
     "EmbeddingOpParallelConfig"]
 
 
+@constexpr
+def _compute_prod_shape(shape):
+    return np.prod(shape)
+
+
 class MoEConfig:
     r"""
         The configuration of MoE (Mixture of Expert).
@@ -906,48 +911,15 @@ class MultiHeadAttention(Cell):
                 value,
                 (-1, value_tensor_original_shape[1], self.n_head, self.size_per_head)),
             (0, 2, 1, 3))
+        # key and value for current token(s)
+        layer_present = self._process_past_key_and_value(key, value, key_past, value_past, batch_valid_length)
         # support input shape is [bs, seq, seq] or [bs, heads, seq, seq]
         if len(F.shape(attention_mask)) == 3:
             # expand attention mask from [bs, seq, seq] -> [bs, 1, seq, seq]
             attention_mask = self.expand_dims(attention_mask, 1)
-        # key and value for current token(s)
-        key_present = key
-        value_present = value
-        if self.use_past:
-            # The first graph with the input size of (bs, seq_length)
-            if self.is_first_iteration:
-                # Get the valid input length without padding
-                valid_length_vector = F.cast(self.less(self.range, batch_valid_length.view(1, 1, -1)), self.dtype)
-                # Cover the key and value numbers corresponding to the padding position
-                key_present = self.mul1(key, self.expand_dims(valid_length_vector, 2))
-                value_present = self.mul1(value, self.expand_dims(valid_length_vector, 3))
-            # The second graph with the inpus size of (bs, 1)
-            # the shape of query is (bs, num_heads, 1, size_per_head)
-            # the shape of key is   (bs, num_heads, size_per_head, 1)
-            # the shape of value is (bs, num_heads, 1, size_per_head)
-            else:
-                # Get the current token position index
-                valid_length = self.reducesum(F.cast(self.not_equal(self.slice(key_past, (0, 0, 0, 0),
-                                                                               (F.shape(key_tensor)[0], 1, 1,
-                                                                                self.src_seq_length),
-                                                                               (1, 1, 1, 1)),
-                                                                    0), mstype.float32), (1, 2, 3))
-                valid_length = F.reshape(valid_length, (-1, 1, 1))
-                valid_length_vector = F.cast(self.equal(valid_length, self.range), self.dtype)
-                # Pad the key and value to seq_length with only the position index not zero
-                current_key = self.mul1(self.tile(key, (1, 1, 1, self.seq_length)),
-                                        self.expand_dims(valid_length_vector, 2))
-                current_value = self.mul1(self.tile(value, (1, 1, self.seq_length, 1)),
-                                          self.expand_dims(valid_length_vector, 3))
-                # Concat the previous saved state and current state
-                key = self.add(key_past, current_key)
-                value = self.add(value_past, current_value)
-                # Update key_present and value_present for state update
-                key_present = key
-                value_present = value
-                attention_mask = F.reshape(self.attention_mask, (self.seq_length, self.seq_length, 1, 1))
+        if self.use_past and not self.is_first_iteration:
+            attention_mask = F.reshape(self.attention_mask, (self.seq_length, self.seq_length, 1, 1))
 
-        layer_present = (key_present, value_present)
         # multi head attention considering attention mask
         # [bs, seq_length, hidden_size]
         attention = self._attn(query, key, value, attention_mask)
@@ -977,6 +949,49 @@ class MultiHeadAttention(Cell):
         _check_past_none_input_none(self.use_past, "value_past", self.cls_name, value_past)
         _check_past_none_input_none(self.use_past, "batch_valid_length", self.cls_name, batch_valid_length)
         return True
+
+
+    def _process_past_key_and_value(self, key, value, key_past, value_past, batch_valid_length):
+        r"""used for process the past key and values, if the use_past is True"""
+        if self.use_past:
+            # The first graph with the input size of (bs, seq_length)
+            if self.is_first_iteration:
+                # Get the valid input length without padding
+                valid_length_vector = F.cast(self.less(self.range, batch_valid_length.view(1, 1, -1)), self.dtype)
+                # Cover the key and value numbers corresponding to the padding position
+                key_present = self.mul1(key, self.expand_dims(valid_length_vector, 2))
+                value_present = self.mul1(value, self.expand_dims(valid_length_vector, 3))
+            # The second graph with the inpus size of (bs, 1)
+            # the shape of query is (bs, num_heads, 1, size_per_head)
+            # the shape of key is   (bs, num_heads, size_per_head, 1)
+            # the shape of value is (bs, num_heads, 1, size_per_head)
+            else:
+                # Get the current token position index
+                value_past_shape = F.shape(value_past)
+
+                valid_length = self.reducesum(F.cast(self.not_equal(self.slice(key_past, (0, 0, 0, 0),
+                                                                               (_compute_prod_shape(
+                                                                                   value_past_shape[:-1]), 1, 1,
+                                                                                self.src_seq_length),
+                                                                               (1, 1, 1, 1)),
+                                                                    0), mstype.float32), (1, 2, 3))
+                valid_length = F.reshape(valid_length, (-1, 1, 1))
+                valid_length_vector = F.cast(self.equal(valid_length, self.range), self.dtype)
+                # Pad the key and value to seq_length with only the position index not zero
+                current_key = self.mul1(self.tile(key, (1, 1, 1, self.seq_length)),
+                                        self.expand_dims(valid_length_vector, 2))
+                current_value = self.mul1(self.tile(value, (1, 1, self.seq_length, 1)),
+                                          self.expand_dims(valid_length_vector, 3))
+                # Concat the previous saved state and current state
+                key = self.add(key_past, current_key)
+                value = self.add(value_past, current_value)
+                # Update key_present and value_present for state update
+                key_present = key
+                value_present = value
+
+            return (key_present, value_present)
+
+        return (key, value)
 
     def _merge_heads(self, x):
         """
@@ -1055,6 +1070,122 @@ class MultiHeadAttention(Cell):
         weighted_values = self.batch_matmul(attention_probs, value)
         attention_merge = self._merge_heads(weighted_values)
         return attention_merge
+
+
+class _MultiHeadSelfAttention(MultiHeadAttention):
+    r"""
+    This is an implementation of multihead self attention in the paper `Attention is all you need
+    <https://arxiv.org/pdf/1706.03762v5.pdf>`_. Given the query vector with source length, and the
+    key and value vector with target length, the attention will be performered as the following
+
+    .. math::
+           MultiHeadAttention(query, key, vector) = Concat(head_1, \dots, head_h)W^O
+
+    where :math:`head_i = Attention(QW_i^Q, KW_i^K, VW_i^V)`. The default is with a bias.
+
+    if query, key and value tensor is same, then it will be self attention.
+
+    Args:
+        batch_size(int): The batch size of the input tensor.
+        src_seq_length(int): The sequence length of the query vector.
+        tgt_seq_length(int): The sequence length of the key and value vector.
+        hidden_size(int): The hidden size of the input.
+        num_heads(int): The number of the heads.
+        hidden_dropout_rate(float): The dropout rate of the final output of the layer. Default:0.1
+        attention_dropout_rate(float): The dropout rate of the attention scores. Default:0.1
+        compute_dtype(dtype.Number): The computation type. Default dtype.float16. The computation of the
+            softmax will be converted to the float32.
+        param_init_type(dtype.Number). The parameter initialization type of the module. Default dtype.float32.
+            Can be dtype.float32 or dtype.float16.
+        use_past(bool): Use the past state to compute, used for incremental prediction. Default False.
+        parallel_config(OpParallelConfig): The parallel configure. Default `default_dpmp_config`,
+                                           a instance of `OpParallelConfig` with default args.
+
+    Inputs:
+        - **query_tensor** (Tensor) - the query vector with shape (batch_size, src_seq_length, hidden_size).
+        - **key_tensor** (Tensor) - the key vector with shape (batch_size, tgt_seq_length, hidden_size).
+        - **value_tensor** (Tensor) - the value vector with shape (batch_size, tgt_seq_length, hidden_size).
+        - **attention_mask** (Tensor) - the attention mask matrix with shape (batch_size, src_seq_length,
+          tgt_seq_length).
+        - **key_past** (Tensor) - Float16 tensor with shape (batch_size, num_heads, size_per_head, tgt_seq_length).
+          The past calculated key vector. Used for incremental prediction when the use_past is True.
+          Default None.
+        - **value_past** (Tensor) - Float16 tensor with shape (batch_size, num_heads, tgt_seq_length, size_per_head).
+          The past calculated value vector. Used for incremental prediction when the use_past is True.
+          Default None.
+        - **batch_valid_length** (Tensor) - Int32 tensor with shape (batch_size,) the past calculated the index.
+          Used for incremental prediction when the use_past is True. Default None.
+
+    Outputs:
+        Tuple, a tuple contains(`output`, `layer_present`)
+
+        - **output** (Tensor) - Tensor, the float tensor of the output of the layer with
+          shape (batch_size, src_seq_length, hidden_size)
+
+        - **layer_present** (Tuple) - A tuple of the Tensor the projected key and value vector with
+          ((batch_size, num_heads, size_per_head, tgt_seq_length),
+          (batch_size, num_heads, tgt_seq_length, size_per_head)).
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
+    Examples:
+        >>> model = _MultiHeadSelfAttention(batch_size=2, hidden_size=15, src_seq_length=20, tgt_seq_length=20,
+        ...                                 num_heads=3)
+        >>> from_tensor = Tensor(np.ones((2, 20, 15)), dtype.float32)
+        >>> to_tensor = Tensor(np.ones((2, 20, 15)), dtype.float16)
+        >>> attention_mask = Tensor(np.ones((2, 20, 20)), dtype.float16)
+        >>> attn_out, past = model(from_tensor, to_tensor, to_tensor, attention_mask)
+        >>> print(attn_out.shape)
+        (2, 20, 15)
+        >>> print(past[0].shape)
+        (2, 3, 5, 20)
+        >>> print(past[1].shape)
+        (2, 3, 20, 5)
+    """
+    def construct(self, tensor, attention_mask, key_past=None,
+                  value_past=None, batch_valid_length=None):
+        self._check_inputs(tensor, tensor, tensor, attention_mask, key_past,
+                           value_past, batch_valid_length)
+        query_tensor_original_shape = F.shape(tensor)
+        query_tensor = F.reshape(tensor, (-1, query_tensor_original_shape[-1]))
+        # multi head self attention: query, key, value are derived from the same inputs
+        query = self.dense1(query_tensor)
+        key = self.dense2(query_tensor)
+        value = self.dense3(query_tensor)
+        # [bs, num_heads, seq_length, size_per_head]
+        query = self.transpose(
+            F.reshape(
+                query,
+                (-1, query_tensor_original_shape[1], self.n_head, self.size_per_head)),
+            (0, 2, 1, 3))
+        # [bs, num_heads, size_per_head, seq_length]
+        key = self.transpose(
+            F.reshape(
+                key, (-1, query_tensor_original_shape[1], self.n_head, self.size_per_head)),
+            (0, 2, 3, 1))
+        # [bs, num_heads, seq_length, size_per_head]
+        value = self.transpose(
+            F.reshape(
+                value,
+                (-1, query_tensor_original_shape[1], self.n_head, self.size_per_head)),
+            (0, 2, 1, 3))
+        # key and value for current token(s)
+        layer_present = self._process_past_key_and_value(key, value, key_past, value_past, batch_valid_length)
+        # support input shape is [bs, seq, seq] or [bs, heads, seq, seq]
+        if len(F.shape(attention_mask)) == 3:
+            # expand attention mask from [bs, seq, seq] -> [bs, 1, seq, seq]
+            attention_mask = self.expand_dims(attention_mask, 1)
+        if self.use_past and not self.is_first_iteration:
+            attention_mask = F.reshape(self.attention_mask, (self.seq_length, self.seq_length, 1, 1))
+
+        # multi head attention considering attention mask
+        # [bs, seq_length, hidden_size]
+        attention = self._attn(query, key, value, attention_mask)
+        # Output
+        output = self.projection(attention)
+        output = self.dropout(output)
+        return output, layer_present
 
 
 class TransformerEncoderLayer(Cell):
@@ -1177,17 +1308,17 @@ class TransformerEncoderLayer(Cell):
         self.layernorm2 = _LayerNorm((hidden_size,)).to_float(layernorm_compute_type)
         self.layernorm2.shard(((parallel_config.data_parallel, 1, 1),))
 
-        self.attention = MultiHeadAttention(batch_size=batch_size,
-                                            src_seq_length=seq_length,
-                                            tgt_seq_length=seq_length,
-                                            hidden_size=hidden_size,
-                                            num_heads=num_heads,
-                                            hidden_dropout_rate=hidden_dropout_rate,
-                                            attention_dropout_rate=attention_dropout_rate,
-                                            softmax_compute_type=softmax_compute_type,
-                                            param_init_type=param_init_type,
-                                            use_past=use_past,
-                                            parallel_config=parallel_config)
+        self.attention = _MultiHeadSelfAttention(batch_size=batch_size,
+                                                 src_seq_length=seq_length,
+                                                 tgt_seq_length=seq_length,
+                                                 hidden_size=hidden_size,
+                                                 num_heads=num_heads,
+                                                 hidden_dropout_rate=hidden_dropout_rate,
+                                                 attention_dropout_rate=attention_dropout_rate,
+                                                 softmax_compute_type=softmax_compute_type,
+                                                 param_init_type=param_init_type,
+                                                 use_past=use_past,
+                                                 parallel_config=parallel_config)
         self.use_moe = (moe_config.expert_num > 1)
         if self.use_moe is True:
             self.output = MoE(hidden_size=hidden_size,
@@ -1243,7 +1374,7 @@ class TransformerEncoderLayer(Cell):
             input_x = F.depend(input_x, key_reset)
             input_x = F.depend(input_x, value_reset)
 
-        attention, layer_present = self.attention(input_x, input_x, input_x, input_mask,
+        attention, layer_present = self.attention(input_x, input_mask,
                                                   self.key_past, self.value_past, batch_valid_length)
         # For post-layernorm the inputs for residual path are output of self-attention and output of layernorm
         if self.post_layernorm_residual:
@@ -1439,17 +1570,17 @@ class TransformerDecoderLayer(Cell):
         self.layernorm2 = _LayerNorm((hidden_size,), parallel_config.data_parallel).to_float(layernorm_compute_type)
         self.layernorm2.shard(((parallel_config.data_parallel, 1, 1),))
 
-        self.attention = MultiHeadAttention(hidden_size=hidden_size,
-                                            num_heads=num_heads,
-                                            batch_size=batch_size,
-                                            src_seq_length=tgt_seq_length,
-                                            tgt_seq_length=tgt_seq_length,
-                                            hidden_dropout_rate=hidden_dropout_rate,
-                                            attention_dropout_rate=attention_dropout_rate,
-                                            use_past=use_past,
-                                            softmax_compute_type=softmax_compute_type,
-                                            param_init_type=param_init_type,
-                                            parallel_config=parallel_config)
+        self.attention = _MultiHeadSelfAttention(hidden_size=hidden_size,
+                                                 num_heads=num_heads,
+                                                 batch_size=batch_size,
+                                                 src_seq_length=tgt_seq_length,
+                                                 tgt_seq_length=tgt_seq_length,
+                                                 hidden_dropout_rate=hidden_dropout_rate,
+                                                 attention_dropout_rate=attention_dropout_rate,
+                                                 use_past=use_past,
+                                                 softmax_compute_type=softmax_compute_type,
+                                                 param_init_type=param_init_type,
+                                                 parallel_config=parallel_config)
         # Cross attention with the output of encoder as memory tensor
         self.cross_attention = MultiHeadAttention(hidden_size=hidden_size,
                                                   num_heads=num_heads,
@@ -1523,7 +1654,7 @@ class TransformerDecoderLayer(Cell):
             input_x = F.depend(input_x, key_reset)
             input_x = F.depend(input_x, value_reset)
 
-        attention, layer_present = self.attention(input_x, input_x, input_x, decoder_mask, self.key_past,
+        attention, layer_present = self.attention(input_x, decoder_mask, self.key_past,
                                                   self.value_past, batch_valid_length)
         # For post-layernorm the inputs for residual path are output of self-attention and output of layernorm
         if self.post_layernorm_residual:
