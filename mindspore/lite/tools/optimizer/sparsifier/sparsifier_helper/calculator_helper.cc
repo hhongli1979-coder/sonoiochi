@@ -27,20 +27,20 @@ void CalculatorHelper::CalculateSparsify() {
   int cur_iter = 0;
   int total_iter = 500;
   float target_sparsity = 0.7;
-  float init_sparsity = 0.0;
+  float init_sparsity = 0.1;
   Vector<float> weight_pool;
-  std::unordered_map<std::string, double> l2value_map;
+  std::unordered_map<std::string, float> l2value_map;
 
   // weight pooling
   for (auto & student_sparsify_node : memory_helper_.student_sparsify_nodes_) {
     auto weight_param = student_sparsify_node.second.weights->cast<ParameterPtr>()->default_param();
     auto weight_tensor = std::dynamic_pointer_cast<tensor::Tensor>(weight_param);
     auto weight_data = reinterpret_cast<float *>(weight_tensor->data_c());
-    double value = 0.0;
+    float value = 0.0;
     for (int i = 0; i < weight_tensor->DataSize(); ++i) {
       value += weight_data[i] * weight_data[i];
     }
-    double l2_value = std::sqrt(value);
+    float l2_value = std::sqrt(value);
     l2value_map[student_sparsify_node.first] = l2_value;
     for (int i = 0; i < weight_tensor->DataSize(); ++i) {
       weight_pool.push_back(std::abs(weight_data[i]) / l2_value);
@@ -48,8 +48,8 @@ void CalculatorHelper::CalculateSparsify() {
   }
 
   std::sort(weight_pool.begin(), weight_pool.end());
-  double cur_sparsity = target_sparsity + (init_sparsity - target_sparsity) * std::pow((1 - cur_iter / total_iter),3);
-  double weight_threshold = Quantile(weight_pool, cur_sparsity);
+  float cur_sparsity = target_sparsity + (init_sparsity - target_sparsity) * std::pow((1 - cur_iter / total_iter),3);
+  float weight_threshold = Quantile(weight_pool, cur_sparsity);
 
   Vector<float> stu_data_chunk;
   Vector<float> tea_data_chunk;
@@ -97,16 +97,81 @@ void CalculatorHelper::CalculateSparsify() {
 
 void CalculatorHelper::WeightUpdate() {
   // calculate student layer weight gradients and update weights
+  /** the partial derivative of loss w.r.t weight equals layer input
+  * convolves the partial derivative of loss w.r.t output of this layer
+  * which is like \sigma{L}/\sigma{W^l} = A^{l-1} * \sigma{L}/\sigma{Z^l}
+  */
 //  double weight_learning_rate = 1e-4;
 //  int batch_size = 10;
   for (auto &stu_node : memory_helper_.student_sparsify_nodes_) {
     auto tea_node = memory_helper_.teacher_sparsify_nodes_[stu_node.first];
-    auto node_output_length = stu_node.second.output_length;
-    double loss = 0;
-    for (size_t i = 0; i < node_output_length; ++i) {
-      loss += std::pow((tea_node.outputs[i] - stu_node.second.outputs[i]), 2);
+    auto n = stu_node.second.inter_output_shape[0];
+    auto h = stu_node.second.inter_output_shape[1];
+    auto w = stu_node.second.inter_output_shape[2];
+    auto oc = stu_node.second.inter_output_shape[3];
+    auto stu_out = stu_node.second.inter_output;
+    auto tea_out = tea_node.inter_output;
+
+    auto ic = stu_node.second.inter_input_shape[3];
+    auto stu_in = stu_node.second.inter_input;
+    Vector<float> weight_partial_vec;
+    Vector<float> bias_partial_vec;
+    float w_partial = 0.0;
+    float b_partial = 0.0;
+    int iter = 0;
+    int w_size = h * w * n;
+    int b_size = ic * w_size;
+    for (int oc_ = 0; oc_ < oc; oc_++) {
+      for (int ic_ = 0; ic_ < ic; ic_++) {
+        for (int h_ = 0; h_ < h; h_++) {
+          for (int w_ = 0; w_ < w; w_++) {
+            for (int n_ = 0; n_ < n; n_++) {
+              if (iter != 0 && iter % w_size == 0) {
+                weight_partial_vec.push_back(w_partial / n);
+                w_partial = 0.0;
+              }
+              if ( iter != 0 && iter % b_size == 0) {
+                bias_partial_vec.push_back(b_partial / n);
+                b_partial = 0.0;
+              }
+              w_partial += (stu_out[oc_ + h_ * w * oc + w_ * oc + n_ * h * w * oc] -
+                           tea_out[oc_ + h_ * w * oc + w_ * oc + n_ * h * w * oc]) * stu_in[ic_ + h_*w*ic + w_*ic + n_*h*w*ic];
+              b_partial += (stu_out[oc_ + h_ * w * oc + w_ * oc + n_ * h * w * oc] - tea_out[oc_ + h_ * w * oc + w_ * oc + n_ * h * w * oc]);
+              iter++;
+            }
+          }
+        }
+      }
     }
-    MS_LOG(ERROR) << "node name is: " << stu_node.first << " output length is " << node_output_length << std::endl;
+    Adam(stu_node.first, weight_partial_vec, bias_partial_vec);
+    MS_LOG(ERROR) << "weight partial is " << weight_partial_vec << std::endl;
+  }
+  MS_LOG(ERROR) << "update weight finished!" << std::endl;
+}
+
+void CalculatorHelper::Adam(const string &node_name, const Vector<float> &weight_partial, const Vector<float> &bias_partial) {
+  int cur_iter = 10;
+  auto weight_param = memory_helper_.teacher_sparsify_nodes_[node_name].weights->cast<ParameterPtr>()->default_param();
+  auto weight_tensor = std::dynamic_pointer_cast<tensor::Tensor>(weight_param);
+  auto weight_data = reinterpret_cast<float *>(weight_tensor->data_c());
+  auto oc = weight_tensor->shape()[0];
+  auto ic = weight_tensor->shape()[3];
+  if (memory_helper_.student_adam_stats.find(node_name) == memory_helper_.student_adam_stats.end()) {
+    Vector<float> mv_w(oc*ic);
+    Vector<float> mv_b(oc);
+    memory_helper_.student_adam_stats[node_name].mt_w = Vector<float> (oc * ic, 0);
+    memory_helper_.student_adam_stats[node_name].mt_b = Vector<float> (oc, 0);
+    memory_helper_.student_adam_stats[node_name].vt_w = Vector<float> (oc * ic, 0);
+    memory_helper_.student_adam_stats[node_name].vt_b = Vector<float> (oc, 0);
+  }
+  for (int i = 0; i < oc*ic; i++) {
+    float m_i = memory_helper_.student_adam_stats[node_name].mt_w[i];
+    float v_i = memory_helper_.student_adam_stats[node_name].vt_w[i];
+    m_i = m_i * memory_helper_.beta1 + (1 - memory_helper_.beta1) * weight_partial[i];
+    double m_i_bias_corr = m_i / (1 - std::pow(memory_helper_.beta1, cur_iter));
+    v_i = v_i * memory_helper_.beta2 + (1 - memory_helper_.beta2) * std::pow(weight_partial[i], 2);
+    double v_i_bias_corr = v_i / (1 - std::pow(memory_helper_.beta2, cur_iter));
+    weight_data[i] -= memory_helper_.learning_rate * m_i_bias_corr / (std::sqrt(v_i_bias_corr) + memory_helper_.eps);
   }
 }
 

@@ -17,6 +17,7 @@
 #include <include/errorcode.h>
 #include "infer_helper.h"
 #include "tools/converter/quantizer/quantize_util.h"
+#include <algorithm>
 namespace mindspore {
 namespace opt {
 STATUS InferHelper::Infer() {
@@ -28,7 +29,7 @@ STATUS InferHelper::Infer() {
   }
   // TODO use new api of model, tmp use session
   // teacher only prepare once
-  lite::quant::SessionModel sm = lite::quant::CreateSessionByFuncGraph(func_graph_, *flags_, 2);
+  lite::quant::SessionModel sm = lite::quant::CreateSessionByFuncGraph(func_graph_, *flags_, 1);
   MS_LOG(ERROR) << "run student infer helper" << std::endl;
 
   if (sm.session == nullptr || sm.model == nullptr) {
@@ -66,23 +67,45 @@ STATUS InferHelper::Infer() {
   std::unordered_map<std::string, sparsify_nodes> &sparsify_nodes =
     (sender_ == kStudent) ? memory_helper_.student_sparsify_nodes_ : memory_helper_.teacher_sparsify_nodes_;
 
+  auto beforeCallBack = [&](const std::vector<mindspore::tensor::MSTensor *> &beforeInputs,
+                            const std::vector<mindspore::tensor::MSTensor *> &beforeOutputs,
+                            const CallBackParam &callParam) -> bool {
+    if (sparsify_nodes.find(callParam.node_name) == sparsify_nodes.end()) {
+      return true;
+    }
+
+    auto tensor_in = beforeInputs[0];
+    auto shape_in = tensor_in->shape();
+    sparsify_nodes[callParam.node_name].inter_input_shape = tensor_in->shape();
+    auto tensor_data_in = static_cast<const float *>(tensor_in->data());
+    auto in_length = std::accumulate(shape_in.begin(), shape_in.end(), 1, std::multiplies<int>());
+    for (int i = 0; i < in_length; ++i)  {
+      sparsify_nodes[callParam.node_name].inter_input.push_back(tensor_data_in[i]);
+    }
+
+    return true;
+  };
+
   auto afterCallBack = [&](const std::vector<mindspore::tensor::MSTensor *> &afterInputs,
                                      const std::vector<mindspore::tensor::MSTensor *> &afterOutputs,
                                      const CallBackParam &callParam) -> bool {
     if (sparsify_nodes.find(callParam.node_name) == sparsify_nodes.end()) {
       return true;
     }
-    for (const auto &tensor: afterOutputs) {
-      auto tensor_data = static_cast<const float *>(tensor->data());
-      memcpy(sparsify_nodes[callParam.node_name].outputs, tensor_data, tensor->Size());
-      sparsify_nodes[callParam.node_name].output_length = tensor->Size();
-      ThreadMessage message{sender_, kUpdateOutTensor, kNoneFunc, callParam.node_name};
-      calculate_thread_.AddCommand(message);
+
+    auto tensor_out = afterOutputs[0];
+    auto shape_out = tensor_out->shape();
+    sparsify_nodes[callParam.node_name].inter_output_shape = tensor_out->shape();
+    auto tensor_data_out = static_cast<const float *>(tensor_out->data());
+    auto out_length = std::accumulate(shape_out.begin(), shape_out.end(), 1, std::multiplies<int64_t>());
+    for (int i = 0; i < out_length; ++i) {
+      sparsify_nodes[callParam.node_name].inter_output.push_back(tensor_data_out[i]);
     }
+
     return true;
   };
 
-  auto status = sm.session->RunGraph(nullptr, afterCallBack);
+  auto status = sm.session->RunGraph(beforeCallBack, afterCallBack);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "run model failed!";
     return RET_ERROR;

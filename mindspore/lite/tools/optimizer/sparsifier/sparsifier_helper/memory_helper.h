@@ -21,14 +21,24 @@ namespace mindspore {
 namespace opt {
 struct sparsify_nodes {
   AnfNodePtr weights;
-  float *outputs;
-  size_t output_length;
+  std::vector<float> inter_input;
+  std::vector<float> inter_output;
+  std::vector<int> inter_input_shape;
+  std::vector<int> inter_output_shape;
 };
 
 struct teacher_stats {
   double mean;
   double stddev;
 };
+
+struct adam_stats {
+  std::vector<float> mt_w;
+  std::vector<float> vt_w;
+  std::vector<float> mt_b;
+  std::vector<float> vt_b;
+};
+
 
 class MemoryHelper {
  public:
@@ -47,11 +57,14 @@ class MemoryHelper {
   std::unordered_map<std::string, sparsify_nodes> student_sparsify_nodes_;
   std::unordered_map<std::string, sparsify_nodes> teacher_sparsify_nodes_;
   std::unordered_map<std::string, teacher_stats> teacher_node_stats;
+  std::unordered_map<std::string, adam_stats> student_adam_stats;
   std::unordered_map<std::string, float *> inputs_data_;
   float *one_iter_input_data_ = nullptr;
-  float teacher_weight_mean_ = 0.0f;
-  float teacher_weight_variance_ = 0.0f;
   float threshold_ = 0.0f;
+  float beta1 = 0.9;
+  float beta2 = 0.999;
+  float eps = 1e-6;
+  float learning_rate = 1e-4;
 
  private:
   MemoryHelper() = default;

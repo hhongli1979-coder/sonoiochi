@@ -25,6 +25,7 @@ class CalculatorHelper {
   ~CalculatorHelper() = default;
   static void CalculateSparsify();
   static void WeightUpdate();
+  static void Adam(const std::string &node_name, const std::vector<float> &weight_partial_vec, const std::vector<float> &bias_partial);
   static double Quantile(const Vector<float> &data, const double &q);
   static double Mean(const Vector<float> &data);
   static double Stddev(const Vector<float> &data, const double &mean);

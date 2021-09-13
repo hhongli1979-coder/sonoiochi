@@ -52,11 +52,12 @@ class TeacherInferThread {
   }
 
   STATUS run();
+  STATUS Infer();
   void AddCommand(ThreadMessage message);
 
  private:
   TeacherInferThread() = default;
-  STATUS Infer();
+
   FuncGraphPtr func_graph_ = nullptr;
   MessageQueue<ThreadMessage> message_queue_;
   InferHelper *infer_helper_ = nullptr;

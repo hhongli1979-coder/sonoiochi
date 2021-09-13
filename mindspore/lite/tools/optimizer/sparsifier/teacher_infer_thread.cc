@@ -60,6 +60,11 @@ void TeacherInferThread::AddCommand(const ThreadMessage message) {
   message_queue_.push(message);
 }
 STATUS TeacherInferThread::Infer() {
+  infer_helper_ = new(std::nothrow)InferHelper(func_graph_, flags_, post_sparsify_config_, kTeacher);
+  if (infer_helper_ == nullptr) {
+    MS_LOG(ERROR) << "create infer helper failed.";
+    return lite::RET_ERROR;
+  }
   STATUS ret = infer_helper_->Infer();
   if (ret !=lite::RET_OK) {
     MS_LOG(ERROR) << "infer failed.";

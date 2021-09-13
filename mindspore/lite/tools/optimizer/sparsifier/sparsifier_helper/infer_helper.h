@@ -28,8 +28,7 @@ using mindspore::lite::RET_ERROR;
 namespace mindspore {
 namespace opt {
 class InferHelper {
- public:
-  InferHelper(const FuncGraphPtr &func_graph, const converter::Flags *flags, PostSparsifyConfig &post_sparsify_config, const MessageSender sender) :
+ public:InferHelper(const FuncGraphPtr &func_graph, const converter::Flags *flags, PostSparsifyConfig &post_sparsify_config, const MessageSender sender) :
     func_graph_(func_graph), flags_(flags), post_sparsify_config_(post_sparsify_config), sender_(sender) {};
   ~InferHelper() = default;
   STATUS Infer();

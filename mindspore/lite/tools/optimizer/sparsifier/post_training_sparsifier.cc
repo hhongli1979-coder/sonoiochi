@@ -56,8 +56,12 @@ bool PostTrainingSparsifier::Run(const FuncGraphPtr &func_graph) {
   int tot_iter_times = 1;
   for (int iter = 0; iter < tot_iter_times; iter++) {
     MS_LOG(ERROR) << "liuxu iter: " << iter;
-    ThreadMessage message_threshold{kMain, kCallFunc, kCalculateSparsify};
-    calculator_.AddCommand(message_threshold);
+//    ThreadMessage message_threshold{kMain, kCallFunc, kCalculateSparsify};
+//    calculator_.AddCommand(message_threshold);
+    CalculatorHelper::CalculateSparsify();
+
+
+
 
     // TODO 1. get input data
     STATUS ret = GetInputData();
@@ -66,8 +70,9 @@ bool PostTrainingSparsifier::Run(const FuncGraphPtr &func_graph) {
       continue;
     }
 
-    ThreadMessage message_infer{kMain, kCallFunc, kInfer};
-    teacher_infer_.AddCommand(message_infer);
+//    ThreadMessage message_infer{kMain, kCallFunc, kInfer};
+    teacher_infer_.Infer();
+
 
     // TODO 2. main thread student infer
     ret = student_infer_->Infer();
@@ -76,23 +81,25 @@ bool PostTrainingSparsifier::Run(const FuncGraphPtr &func_graph) {
       continue;
     }
 
-    ThreadMessage message_update{kMain, kCallFunc, kWeightUpdate};
-    calculator_.AddCommand(message_update);
+    CalculatorHelper::WeightUpdate();
+
+//    ThreadMessage message_update{kMain, kCallFunc, kWeightUpdate};
+//    calculator_.AddCommand(message_update);
 
     // done one iterator
-    if (iter == tot_iter_times - 1) {
-      ThreadMessage message_all_iter{kMain, kAllIterationEnd, kNoneFunc};
-      calculator_.AddCommand(message_all_iter);
-    } else {
-      ThreadMessage message_one_iter{kStudent, kOneIterationEnd, kNoneFunc};
-      calculator_.AddCommand(message_one_iter);
-    }
+//    if (iter == tot_iter_times - 1) {
+//      ThreadMessage message_all_iter{kMain, kAllIterationEnd, kNoneFunc};
+//      calculator_.AddCommand(message_all_iter);
+//    } else {
+//      ThreadMessage message_one_iter{kStudent, kOneIterationEnd, kNoneFunc};
+//      calculator_.AddCommand(message_one_iter);
+//    }
   }
-  ThreadMessage message_shut_down{kMain, kShutDown, kNoneFunc};
-  calculator_.AddCommand(message_shut_down);
-  teacher_infer_.AddCommand(message_shut_down);
-  calculater_thread_->join();
-  teacher_infer_thread_->join();
+//  ThreadMessage message_shut_down{kMain, kShutDown, kNoneFunc};
+//  calculator_.AddCommand(message_shut_down);
+//  teacher_infer_.AddCommand(message_shut_down);
+//  calculater_thread_->join();
+//  teacher_infer_thread_->join();
 
   STATUS ret = InferShapeAtBatchSize(func_graph, origin_batch_size_);
   if (ret != lite::RET_OK) {
@@ -165,21 +172,22 @@ bool PostTrainingSparsifier::PreProcess(const FuncGraphPtr &func_graph) {
   ret = FindSparsifyNodes(memory_helper_.teacher_graph_, 1);
 
 // 3. start threads
-  teacher_infer_thread_ = new(std::nothrow)std::thread(RunTeacherInferThread);
-  if (teacher_infer_thread_ == nullptr) {
-    MS_LOG(ERROR) << "create teacher_infer_thread_ failed.";
-    return false;
-  }
+//  teacher_infer_thread_ = new(std::nothrow)std::thread(RunTeacherInferThread);
+//  if (teacher_infer_thread_ == nullptr) {
+//    MS_LOG(ERROR) << "create teacher_infer_thread_ failed.";
+//    return false;
+//  }
   teacher_infer_.SetFlags(flags_);
   teacher_infer_.SetPostSparsifyConfig(post_sparsify_config_);
-
-  calculater_thread_ = new(std::nothrow)std::thread(RunCalculateThread);
-  if (calculater_thread_ == nullptr) {
-    MS_LOG(ERROR) << "create calculater_thread_ failed.";
-    return false;
-  }
-  ThreadMessage message{kMain, kCallFunc, kCalculateBasic};
-  calculator_.AddCommand(message);
+  teacher_infer_.SetFunGraph(memory_helper_.teacher_graph_);
+//
+//  calculater_thread_ = new(std::nothrow)std::thread(RunCalculateThread);
+//  if (calculater_thread_ == nullptr) {
+//    MS_LOG(ERROR) << "create calculater_thread_ failed.";
+//    return false;
+//  }
+//  ThreadMessage message{kMain, kCallFunc, kCalculateBasic};
+//  calculator_.AddCommand(message);
 
   student_infer_ = new(std::nothrow)InferHelper(func_graph, flags_, post_sparsify_config_, kStudent);
   if (student_infer_ == nullptr) {
@@ -204,24 +212,24 @@ STATUS PostTrainingSparsifier::FindSparsifyNodes(const FuncGraphPtr &func_graph,
         MS_LOG(ERROR) << "shape in abstract is invalid.";
         continue;
       }
-      const ShapeVector out_shape = abstract->GetShapeTrack()->cast<abstract::ShapePtr>()->shape();
-      int64_t out_size = std::accumulate(out_shape.begin(), out_shape.end(), 1, std::multiplies<int64_t>());
+//      const ShapeVector out_shape = abstract->GetShapeTrack()->cast<abstract::ShapePtr>()->shape();
+//      int64_t out_size = std::accumulate(out_shape.begin(), out_shape.end(), 1, std::multiplies<int64_t>());
       if (id == 0) {
-        memory_helper_.student_sparsify_nodes_[name].outputs = new (std::nothrow) float[out_size];
+//        memory_helper_.student_sparsify_nodes_[name].outputs = new (std::nothrow) float[out_size];
         auto weight_node = cnode->input(2);
         memory_helper_.student_sparsify_nodes_[name].weights = weight_node;
-        if (memory_helper_.student_sparsify_nodes_[name].outputs == nullptr) {
-          MS_LOG(ERROR) << "malloc student_sparsify_nodes data for " << name << " size " << out_size << " failed.";
-          return lite::RET_ERROR;
-        }
+//        if (memory_helper_.student_sparsify_nodes_[name].outputs == nullptr) {
+//          MS_LOG(ERROR) << "malloc student_sparsify_nodes data for " << name << " size " << out_size << " failed.";
+//          return lite::RET_ERROR;
+//        }
       } else {
-        memory_helper_.teacher_sparsify_nodes_[name].outputs = new (std::nothrow) float[out_size];
+//        memory_helper_.teacher_sparsify_nodes_[name].outputs = new (std::nothrow) float[out_size];
         auto tea_node = cnode->input(2);
         memory_helper_.teacher_sparsify_nodes_[name].weights = tea_node;
-        if (memory_helper_.teacher_sparsify_nodes_[name].outputs == nullptr) {
-          MS_LOG(ERROR) << "malloc teacher_sparsify_nodes data for " << name << " size " << out_size << " failed.";
-          return lite::RET_ERROR;
-        }
+//        if (memory_helper_.teacher_sparsify_nodes_[name].outputs == nullptr) {
+//          MS_LOG(ERROR) << "malloc teacher_sparsify_nodes data for " << name << " size " << out_size << " failed.";
+//          return lite::RET_ERROR;
+//        }
       }
     }
   }
