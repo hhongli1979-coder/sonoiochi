@@ -44,7 +44,7 @@ APP_ERROR ScanImages(const std::string &path, std::vector<std::string> &imgFiles
 
 
 int main(int argc, char* argv[]) {
-    if(argc <= 1) {
+    if (argc <= 1) {
         LogWarn << "Please input image path, such as './alexnet image_dir'";
         return APP_ERR_OK;
     }
@@ -72,7 +72,7 @@ int main(int argc, char* argv[]) {
     auto startTime = std::chrono::high_resolution_clock::now();
     for (auto &imgFile : imgFilePaths) {
         ret = alexnet->Process(imgFile);
-        if(ret !=APP_ERR_OK) {
+        if (ret !=APP_ERR_OK) {
             LogError << "AlexnetClassify process failed, ret=" << ret << ".";
             alexnet->DeInit();
             return ret;
