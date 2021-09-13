@@ -32,7 +32,7 @@ voc_json|-|string|False|dataset为voc时，用于指定数据集标注文件，�
 anno_path|-|string|False|dataset为other时，用于指定数据集标注文件，填相对于data_url的路径。
 pre_trained|-|string|False|迁移学习时，预训练模型路径，模型放在data_url下，填相对于data_url的路径。
 loss_scale|1024|int|False|Loss scale.
-filter_weight|False|Boolean|False|Filter head weight paramaters，迁移学习时需要设置为True。
+filter_weight|False|Boolean|False|Filter head weight parameters，迁移学习时需要设置为True。
 freeze_layer|none|string|False|冻结网络的权重，支持冻结backbone的权重。none、backbone可选。默认不冻结。
 
 

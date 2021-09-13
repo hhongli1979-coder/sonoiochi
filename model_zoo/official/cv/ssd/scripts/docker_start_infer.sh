@@ -18,7 +18,7 @@ if [ ! -d "${share_dir}" ]; then
 fi
 
 if [ -z "${device_id}" ]; then
-    echo "Waring: no device id specified, using default device0"
+    echo "Warning: no device id specified, using default device0"
     device_id=0
 fi
 
