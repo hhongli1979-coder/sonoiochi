@@ -14,10 +14,9 @@
  * limitations under the License.
  */
 
-
+#include <dirent.h>
 #include "Alexnet.h"
 #include "MxBase/Log/Log.h"
-#include <dirent.h>
 
 namespace {
 const uint32_t CLASS_NUM = 10;
@@ -49,7 +48,6 @@ int main(int argc, char* argv[]) {
         LogWarn << "Please input image path, such as './alexnet image_dir'";
         return APP_ERR_OK;
     }
-
     InitParam initParam = {};
     initParam.deviceId = 0;
     initParam.classNum = CLASS_NUM;
@@ -68,7 +66,7 @@ int main(int argc, char* argv[]) {
     std::string imgPath = argv[1];
     std::vector<std::string> imgFilePaths;
     ret = ScanImages(imgPath, imgFilePaths);
-    if (ret != APP_ERR_OK){
+    if (ret != APP_ERR_OK) {
         return ret;
     }
     auto startTime = std::chrono::high_resolution_clock::now();
@@ -79,8 +77,6 @@ int main(int argc, char* argv[]) {
             alexnet->DeInit();
             return ret;
         }
-
-
     }
     auto endTime = std::chrono::high_resolution_clock::now();
     alexnet->DeInit();
@@ -89,4 +85,3 @@ int main(int argc, char* argv[]) {
     LogInfo << "[Process Delay] cost:" << costMilliSecs << " ms\tfps: " << fps << "imgs/sec";
     return APP_ERR_OK;
 }
-
