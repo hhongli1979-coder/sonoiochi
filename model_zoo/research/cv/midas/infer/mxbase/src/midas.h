@@ -67,7 +67,7 @@ class Midas {
         APP_ERROR ResizeImage(const cv::Mat &srcImageMat, cv::Mat &dstImageMat, ImageShape &imgShape);
         APP_ERROR CVMatToTensorBase(const cv::Mat &imageMat, MxBase::TensorBase &tensorBase);
         APP_ERROR WriteResult(const std::string& imageFile, std::vector<MxBase::TensorBase> &outputs,
-                    const std::string & dataset_name, const std::string& seq);
+                    const std::string & dataset_name, const std::string& seq, const std::string& resultPath);
     private:
         APP_ERROR GetImageMeta(const ImageShape &imageShape, MxBase::TensorBase &imgMetas) const;
 

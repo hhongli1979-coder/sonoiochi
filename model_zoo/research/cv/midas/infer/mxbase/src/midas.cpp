@@ -182,7 +182,7 @@ APP_ERROR Midas::Process(const std::string &imgPath, const std::string &resultPa
                 LogError << "Inference failed, ret=" << ret << ".";
                 return ret;
             }
-            WriteResult(image_file, outputs, dataset_name, dir);
+            WriteResult(image_file, outputs, dataset_name, dir, resultPath);
             std::cout<<"time is "<<costMs<<std::endl;
         }
     }
@@ -336,15 +336,15 @@ DIR *OpenDir(std::string dirName) {
 }
 
 APP_ERROR  Midas::WriteResult(const std::string& imageFile, std::vector<MxBase::TensorBase> &outputs,
-                const std::string & dataset_name, const std::string& seq) {
+                const std::string & dataset_name, const std::string& seq, const std::string& resultPath) {
     std::string homePath;
     if (dataset_name == "Kitti") {
         int pos = seq.find('/');
         std::string seq1(seq, 0, pos);
-        homePath = "./result_Files/"+ dataset_name + "/" + seq1;
+        homePath = resultPath + dataset_name + "/" + seq1;
         std::cout << "1" << std::endl;
     } else {
-        homePath = "./result_Files/"+ dataset_name + "/" + seq;
+        homePath = resultPath + dataset_name + "/" + seq;
     }
     std::string path1 = "mkdir -p " + homePath;
     system(path1.c_str());
