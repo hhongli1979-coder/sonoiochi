@@ -153,7 +153,7 @@ APP_ERROR Alexnet::PostProcess(const std::vector<MxBase::TensorBase> &inputs,
     return APP_ERR_OK;
 }
 
-APP_ERROR Alexnet::SaveResult(const std::string &imgPath, 
+APP_ERROR Alexnet::SaveResult(const std::string &imgPath,
 const std::vector<std::vector<MxBase::ClassInfo>> &batchClsInfos) {
     LogInfo << "image path" << imgPath;
     std::string fileName = imgPath.substr(imgPath.find_last_of("/") + 1);
