@@ -53,7 +53,6 @@ int CarryDataKernel::MoveData(const std::vector<lite::Tensor *>::iterator &dst_b
         return RET_NOT_SUPPORT;
 #endif
       } else {
-        MS_LOG(ERROR) << "Carry MoveTensorData";
         ret = MoveTensorData(dst_tensor, src_tensor);
       }
     }

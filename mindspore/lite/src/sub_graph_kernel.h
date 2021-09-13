@@ -106,8 +106,6 @@ class SubGraphKernel : public LiteKernel {
 
   void InitInputTensorInitRefCount();
 
-  int Init() override { return mindspore::lite::RET_OK; }
-
   std::string ToString() const override;
 
   std::vector<LiteKernel *> &nodes() { return this->nodes_; }
@@ -141,7 +139,6 @@ class CpuSubGraph : public SubGraphKernel {
 
   ~CpuSubGraph() override { delete this->executor_; }
   int Prepare() override;
-  int Init() override { return SubGraphKernel::Init(); }
   int Execute() override { return Execute(nullptr, nullptr); }
   int Execute(const KernelCallBack &before, const KernelCallBack &after) override;
 };
@@ -172,14 +169,12 @@ class CpuFp16SubGraph : public CpuSubGraph {
   }
 
   ~CpuFp16SubGraph() override = default;
-  int Init() override {
+
+  int Prepare() override {
     const auto *context = this->Context();
     MS_ASSERT(context != nullptr);
     support_fp16_ = context->device_and_pkg_support_fp16();
-    return CpuSubGraph::Init();
-  }
 
-  int Prepare() override {
     auto ret = CpuSubGraph::Prepare();
     if (ret != RET_OK) {
       return ret;
@@ -225,7 +220,6 @@ class CustomSubGraph : public SubGraphKernel {
 
   ~CustomSubGraph() override { delete this->executor_; }
   int Prepare() override;
-  int Init() override { return SubGraphKernel::Init(); }
   int Execute() override { return Execute(nullptr, nullptr); }
   int Execute(const KernelCallBack &before, const KernelCallBack &after) override;
 };

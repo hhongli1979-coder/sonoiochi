@@ -29,7 +29,7 @@ class BroadcastToCPUKernel : public InnerKernel {
       : InnerKernel(parameter, inputs, outputs, ctx) {}
   ~BroadcastToCPUKernel();
 
-  int Init() override;
+  int Prepare() override;
   int ReSize() override;
   int Run() override;
 

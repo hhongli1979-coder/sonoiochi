@@ -230,9 +230,9 @@ int Scheduler::InitKernels(std::vector<kernel::LiteKernel *> dst_kernels) {
       if (ret != RET_OK) {
         return ret;
       }
-      ret = node->Init();
+      ret = node->Prepare();
       if (ret != RET_OK) {
-        MS_LOG(ERROR) << "Kernel " << node->name() << " Init failed.";
+        MS_LOG(ERROR) << "Kernel " << node->name() << " Prepare failed.";
         return ret;
       }
     }
@@ -879,7 +879,7 @@ int Scheduler::FindCpuKernel(const std::vector<Tensor *> &in_tensors, const std:
   if (ret == RET_OK) {
     MS_LOG(DEBUG) << "Get TypeId(" << kernel_data_type << ") op success: " << PrimitiveCurVersionTypeName(op_type);
     if (is_train_session_) {
-      (*kernel)->Init();
+      (*kernel)->Prepare();
       RestoreTensorData(&restored_origin_tensors);
     }
   }
@@ -1521,9 +1521,9 @@ int Scheduler::ConstructSubGraphs(std::vector<kernel::LiteKernel *> src_kernel,
 #ifndef DELEGATE_CLIP
     if (subgraph->desc().arch != kernel::kDelegate) {
 #endif
-      auto ret = subgraph->Init();
+      auto ret = subgraph->Prepare();
       if (ret != RET_OK) {
-        MS_LOG(ERROR) << "Init SubGraph failed: " << ret;
+        MS_LOG(ERROR) << "Prepare SubGraph failed: " << ret;
         return ret;
       }
 #ifndef DELEGATE_CLIP

@@ -118,7 +118,7 @@ void TestMain(const std::vector<ArgsTupleWithDtype> &input_infos, const std::vec
     free(op_parameter);
     FAIL();
   }
-  auto ret = inner_kernel->Init();
+  auto ret = inner_kernel->Prepare();
   if (ret != RET_OK) {
     std::cerr << "kernel init failed.";
     free(op_parameter);
@@ -149,7 +149,7 @@ void TestMain(const std::vector<ArgsTupleWithDtype> &input_infos, const std::vec
 
   // call sub_graph->Init() after construct subgraph like scheduler.cc
   MS_LOG(DEBUG) << "call sub_graph->Init()";
-  EXPECT_TRUE(sub_graph->Init() == RET_OK);
+  EXPECT_TRUE(sub_graph->Prepare() == RET_OK);
 
   // simulating benchmark:  session_->CompileGraph() -> PrepareKernels() -> OpenCLSubGraph.Prepare()
   MS_LOG(DEBUG) << "call sub_graph->Prepare()";
@@ -283,7 +283,7 @@ void TestMain(const std::vector<ArgsTupleWithDtype> &input_infos, std::tuple<std
     free(op_parameter);
     FAIL();
   }
-  auto ret = inner_kernel->Init();
+  auto ret = inner_kernel->Prepare();
   if (ret != RET_OK) {
     std::cerr << "kernel init failed.";
     free(op_parameter);
@@ -314,7 +314,7 @@ void TestMain(const std::vector<ArgsTupleWithDtype> &input_infos, std::tuple<std
 
   // call sub_graph->Init() after construct subgraph like scheduler.cc
   MS_LOG(DEBUG) << "call sub_graph->Init()";
-  EXPECT_TRUE(sub_graph->Init() == RET_OK);
+  EXPECT_TRUE(sub_graph->Prepare() == RET_OK);
 
   // simulating benchmark:  session_->CompileGraph() -> PrepareKernels() -> OpenCLSubGraph.Prepare()
   MS_LOG(DEBUG) << "call sub_graph->Prepare()";
