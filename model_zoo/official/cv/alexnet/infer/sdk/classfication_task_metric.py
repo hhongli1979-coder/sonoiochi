@@ -164,7 +164,7 @@ if __name__ == '__main__':
         print("Result folder doesn't exist.")
     if not os.path.exists(json_file_name):
         print("json_file_name doesn't exist.")
-
+    global json_file_name
     img_label_dict = cre_groundtruth_dict_fromtxt(annotation_file_path)
     create_visualization_statistical_result(folder_davinci_target,
                                             result_json_path, json_file_name,
