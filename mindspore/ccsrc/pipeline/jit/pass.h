@@ -50,6 +50,7 @@ bool AutoMonadElimOptPass(const FuncGraphPtr &func_graph);
 FuncGraphPtr PrimBpOptPassStep1(const opt::irpass::OptimizeIRPassLib &irpass, const ResourcePtr &res);
 FuncGraphPtr PrimBpOptPassStep2(const opt::irpass::OptimizeIRPassLib &irpass, const ResourcePtr &res);
 FuncGraphPtr BpropGraphFinalOptPass(const ResourcePtr &res);
+void BpropGraphTupleGetItemPass(const ResourcePtr &res);
 }  // namespace pipeline
 }  // namespace mindspore
 
