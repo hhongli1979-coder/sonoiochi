@@ -38,7 +38,7 @@ APP_ERROR ScanImages(const std::string &path, std::vector<std::string> &imgFiles
 
         imgFiles.emplace_back(path + "/" + fileName);
     }
-    LogError << "opendir ok. dir:";
+    LogInfo << "opendir ok. dir:";
     closedir(dirPtr);
     return APP_ERR_OK;
 }
