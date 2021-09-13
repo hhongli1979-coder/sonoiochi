@@ -116,6 +116,8 @@ sh run_process_data.sh ./data citeseer
   |
   ├─infer                  # 离线推理脚本、模型、数据、配置文件等
   |
+  ├─ckpts                  # 训练出口模型、导出模型
+  |
   ├─util                   # 工具包
   |
   ├─train_modelarts.py     # 在modelarts训练网络
@@ -223,10 +225,10 @@ python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [
 ### 启动
 
 ```text
-# 将Cora模型导出ONNX格式
-python preprocess.py --dataset cora
-# 将Citeseer模型导出ONNX格式
-python preprocess.py --dataset citeseer
+# 导出Cora模型推理所需数据集
+python export.py --ckpt_file ./ckpts/cora.ckpt --dataset cora --file_name ./ckpts/cora --file_format ONNX --device_target Ascend
+# 导出citeseer模型推理所需数据集
+python export.py --ckpt_file ./ckpts/citeseer.ckpt --dataset citeseer --file_name ./ckpts/citeseer --file_format ONNX --device_target Ascend
 ```
 
 ##  导出推理所需数据集
@@ -235,10 +237,10 @@ python preprocess.py --dataset citeseer
 ### 启动
 
 ```text
-# 导出Cora模型推理所需数据集
-python export.py --ckpt_file ./ckpts/cora.ckpt --dataset cora --file_name ./ckpts/cora --file_format ONNX --device_target Ascend
-# 导出citeseer模型推理所需数据集
-python export.py --ckpt_file ./ckpts/citeseer.ckpt --dataset citeseer --file_name ./ckpts/citeseer --file_format ONNX --device_target Ascend
+# 将Cora模型导出ONNX格式
+python preprocess.py --dataset cora
+# 将Citeseer模型导出ONNX格式
+python preprocess.py --dataset citeseer
 ```
 
 
