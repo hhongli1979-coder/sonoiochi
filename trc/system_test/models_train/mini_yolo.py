@@ -34,9 +34,9 @@ def _conv_bn_relu(in_channel,
                   stride=1,
                   padding=0,
                   dilation=1,
-                  alpha=0.1,
+                  alpha=0.05,
                   momentum=0.9,
-                  eps=1e-5,
+                  eps=1e-3,
                   pad_mode="same"):
     """Get a conv2d batchnorm and relu layer"""
     return nn.SequentialCell(
@@ -59,7 +59,7 @@ def _conv_relu(in_channel,
                   dilation=1,
                   alpha=0.1,
                   momentum=0.9,
-                  eps=1e-5,
+                  eps=1e-3,
                   pad_mode="same"):
     """Get a conv2d batchnorm and relu layer"""
     return nn.SequentialCell(
