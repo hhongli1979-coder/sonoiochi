@@ -20,8 +20,7 @@ import datetime
 import json
 import os
 import sys
-import struct
-import numpy as np
+
 
 from StreamManagerApi import StreamManagerApi
 from StreamManagerApi import MxDataInput
@@ -50,7 +49,6 @@ if __name__ == '__main__':
     dir_name = sys.argv[1]
     res_dir_name = sys.argv[2]
     file_list = os.listdir(dir_name)
-    
     if not os.path.exists(res_dir_name):
         os.makedirs(res_dir_name)
 
@@ -79,8 +77,7 @@ if __name__ == '__main__':
             exit()
         # print the infer result
         infer_res = infer_result.data.decode()
-        print("process img: {}, infer result: {}".format(file_name, infer_res))
-        
+        print("process img: {}, infer result: {}".format(file_name, infer_res)) 
         load_dict = json.loads(infer_result.data.decode())
         if load_dict.get('MxpiClass') is None:
             with open(res_dir_name + "/" + file_name[:-5] + '.txt', 'w') as f_write:
