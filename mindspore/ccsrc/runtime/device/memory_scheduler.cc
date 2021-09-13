@@ -112,7 +112,7 @@ bool MemScheduler::PreCompute(void *stream) {
       if (priority != kMemPriorityLow) {
         high_priority_device_ptr_[event->key] = device_ptr;
       }
-      mem_handler_->SwapIn(host_ptr, device_ptr, event->mem_size, stream);
+      mem_handler_->SwapInAsync(device_ptr, host_ptr, event->mem_size, nullptr, stream);
       mem_result_[event->key] = device_ptr;
     } else if (event->type == kMalloc) {
       auto device_ptr = mem_handler_->MallocDevice(event->mem_size);
@@ -132,10 +132,9 @@ bool MemScheduler::PreCompute(void *stream) {
         return false;
       }
       MS_EXCEPTION_IF_NULL(host_ptr);
-      mem_handler_->SwapIn(host_ptr, device_ptr, event->mem_size, stream);
+      mem_handler_->SwapInAsync(device_ptr, host_ptr, event->mem_size, nullptr, stream);
       mem_result_[event->key] = device_ptr;
       if (!from_init) {
-        mem_handler_->FreeHost(host_ptr);
         (void)swap_host_ptr_.erase(event->key);
       }
     }
@@ -173,13 +172,14 @@ bool MemScheduler::PostCompute(void *stream) {
       if (host_ptr == nullptr) {
         host_ptr = mem_handler_->MallocHost(event->mem_size);
         swap_host_ptr_[event->key] = host_ptr;
+        swap_host_ptr_set_.insert(host_ptr);
       }
       MS_EXCEPTION_IF_NULL(host_ptr);
-      mem_handler_->SwapOut(device_ptr, host_ptr, event->mem_size, stream);
-      mem_handler_->FreeDevice(device_ptr);
+      mem_handler_->SwapOutAsync(host_ptr, device_ptr, event->mem_size, stream, nullptr);
       (void)mem_result_.erase(device_ptr);
     }
   }
+  UpdateCompletedSwapTask();
   ++compute_index_;
   return true;
 }
@@ -371,6 +371,22 @@ void MemScheduler::GenComputeMemEvents() {
     if (last_event->index < post_compute_events_.size()) {
       (void)post_compute_events_[last_event->index].emplace_back(free_event);
     }
+  }
+}
+
+void MemScheduler::UpdateCompletedSwapTask() {
+  auto device_ptr = mem_handler_->UpdateSwapOutTask();
+  while (device_ptr != nullptr) {
+    mem_handler_->FreeDevice(device_ptr);
+    device_ptr = mem_handler_->UpdateSwapOutTask();
+  }
+  auto host_ptr = mem_handler_->UpdateSwapInTask();
+  while (host_ptr != nullptr) {
+    if (swap_host_ptr_set_.count(host_ptr) != 0) {
+      mem_handler_->FreeHost(host_ptr);
+      swap_host_ptr_set_.erase(host_ptr);
+    }
+    host_ptr = mem_handler_->UpdateSwapInTask();
   }
 }
 }  // namespace device

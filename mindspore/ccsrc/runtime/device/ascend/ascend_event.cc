@@ -87,5 +87,10 @@ void AscendEvent::ElapsedTime(float *cost_time, const DeviceEvent *other) {
   }
 }
 
+bool AscendEvent::QueryEventComplete() {
+  MS_EXCEPTION_IF_NULL(event_);
+  return rtEventQuery(event_) == RT_ERROR_NONE;
+}
+
 bool AscendEvent::NeedWait() { return need_wait_; }
 }  // namespace mindspore::device::ascend

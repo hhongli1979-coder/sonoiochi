@@ -31,6 +31,7 @@ class GpuEvent : public DeviceEvent {
   bool NeedWait() override;
   void SyncEvent() override;
   void ElapsedTime(float *cost_time, const DeviceEvent *other) override;
+  bool QueryEventComplete() override;
   void set_wait_stream(void *wait_stream) override { wait_stream_ = static_cast<cudaStream_t>(wait_stream); }
   void set_record_stream(void *record_stream) override { record_stream_ = static_cast<cudaStream_t>(record_stream); }
 

@@ -31,6 +31,7 @@ class AscendEvent : public DeviceEvent {
   bool NeedWait() override;
   void SyncEvent() override;
   void ElapsedTime(float *cost_time, const DeviceEvent *other) override;
+  bool QueryEventComplete() override;
   void set_wait_stream(rtStream_t wait_stream) override { wait_stream_ = wait_stream; }
   void set_record_stream(rtStream_t record_stream) override { record_stream_ = record_stream; }
 

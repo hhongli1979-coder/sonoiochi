@@ -21,6 +21,7 @@
 #include <set>
 #include <memory>
 #include <utility>
+#include <set>
 
 namespace mindspore {
 namespace device {
@@ -31,8 +32,12 @@ class MemHandler {
   virtual void FreeDevice(void *ptr) = 0;
   virtual void *MallocHost(size_t mem_size) = 0;
   virtual void FreeHost(void *ptr) = 0;
-  virtual void SwapIn(const void *host_ptr, void *device_ptr, size_t mem_size, void *stream) = 0;
-  virtual void SwapOut(const void *device_ptr, void *host_ptr, size_t mem_size, void *stream) = 0;
+  virtual void *UpdateSwapInTask() = 0;
+  virtual void *UpdateSwapOutTask() = 0;
+  virtual void SwapInAsync(void *device_ptr, void *host_ptr, size_t mem_size, void *prefix_stream,
+                           void *suffix_stream) = 0;
+  virtual void SwapOutAsync(void *host_ptr, void *device_ptr, size_t mem_size, void *prefix_stream,
+                            void *suffix_stream) = 0;
 };
 
 enum MemPriority { kMemPriorityLow, kMemPriorityHigh };
@@ -95,6 +100,7 @@ class MemScheduler {
   void CountMemUsage();
   void GenEventSpan();
   void GenNoSwapEventSet();
+  void UpdateCompletedSwapTask();
   std::map<const void *, MemPriority> mem_priority_;
   std::map<const void *, std::vector<std::shared_ptr<Event>>> mem_events_;
   std::vector<std::vector<std::shared_ptr<Event>>> pre_compute_events_;
@@ -103,6 +109,7 @@ class MemScheduler {
   std::map<const void *, void *> init_host_ptr_;
   std::map<const void *, void *> swap_host_ptr_;
   std::map<const void *, void *> high_priority_device_ptr_;
+  std::set<void *> swap_host_ptr_set_;
   size_t compute_index_{0};
   bool need_record_event_{true};
   bool optimized_{false};

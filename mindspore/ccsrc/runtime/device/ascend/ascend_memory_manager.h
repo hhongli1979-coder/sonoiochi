@@ -19,10 +19,13 @@
 
 #include <vector>
 #include "runtime/device/memory_manager.h"
-
+#include "runtime/device/ascend/ascend_event.h"
 namespace mindspore {
 namespace device {
 namespace ascend {
+
+using SwapEventQueue = std::queue<std::pair<std::shared_ptr<AscendEvent>, void *>>;
+
 class AscendMemoryManager : public MemoryManager {
  public:
   AscendMemoryManager() = default;
@@ -42,13 +45,26 @@ class AscendMemoryManager : public MemoryManager {
     return AscendMemoryPool::GetInstance().AllocContinuousTensorMem(total_size, size_list);
   }
 
-  void SwapIn(const void *host_ptr, void *device_ptr, size_t mem_size, void *stream) override;
-  void SwapOut(const void *device_ptr, void *host_ptr, size_t mem_size, void *stream) override;
+  void SwapInAsync(void *device_ptr, void *host_ptr, size_t mem_size, void *prefix_stream,
+                   void *suffix_stream) override;
+  void SwapOutAsync(void *host_ptr, void *device_ptr, size_t mem_size, void *prefix_stream,
+                    void *suffix_stream) override;
+  void *UpdateSwapInTask() override { return UpdateSwapTask(swap_in_event_queue_); }
+  void *UpdateSwapOutTask() override { return UpdateSwapTask(swap_out_event_queue_); }
+
   size_t GetAvailableMemSize() override;
 
  protected:
   uint8_t *MallocStaticMem(size_t size, bool communication_mem, uint32_t graph_id = kInvalidGraphId) override;
   uint8_t *MallocDynamicMem(size_t size, bool communication_mem) override;
+
+ private:
+  void SyncAndFreeOneSwapOutTask();
+  static void *UpdateSwapTask(SwapEventQueue &swap_event_queue);
+  void *swap_out_stream_ = nullptr;
+  void *swap_in_stream_ = nullptr;
+  SwapEventQueue swap_out_event_queue_;
+  SwapEventQueue swap_in_event_queue_;
 };
 }  // namespace ascend
 }  // namespace device
