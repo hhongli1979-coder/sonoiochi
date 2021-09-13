@@ -36,7 +36,7 @@ def cre_groundtruth_dict(gtfile_path):
     """
     img_gt_dict = {}
     for gt_file in os.listdir(gtfile_path):
-        if (gt_file != LABEL_FILE):
+        if gt_file != LABEL_FILE:
             with open(os.path.join(gtfile_path, gtfile), 'r') as f:
                 gt = json.load(f)
                 ret = gt["image"]["annotations"][0]["category_id"]
@@ -50,9 +50,7 @@ def cre_groundtruth_dict_fromtxt(gtfile_path):
     :return: dictionary key imagename, value is label number
     """
     img_gt_dict = {}
-    import pdb;pdb.set_trace()
     with open(gtfile_path, 'r')as f:
-
         for line in f.readlines():
             temp = line.strip().split(" ")
             img_name = temp[0].split(".")[0]
@@ -91,14 +89,6 @@ def load_statistical_predict_result(filepath):
 def create_visualization_statistical_result(prediction_file_path,
                                             result_store_path, json_file_name,
                                             img_gt_dict, topn=5):
-    """
-    :param prediction_file_path:
-    :param result_store_path:
-    :param json_file_name:
-    :param img_gt_dict:
-    :param topn:
-    :return:
-    """
     writer = open(os.path.join(result_store_path, json_file_name), 'w')
     table_dict = {}
     table_dict["title"] = "Overall statistical evaluation"
@@ -152,9 +142,9 @@ def create_visualization_statistical_result(prediction_file_path,
 if __name__ == '__main__':
     try:
         # txt file path
-        folder_davinci_target = sys.argv[1]       
+        folder_davinci_target = sys.argv[1]
         # annotation files path, "val_label.txt"
-        annotation_file_path = sys.argv[2]                
+        annotation_file_path = sys.argv[2]
         # the path to store the results json path
         result_json_path = sys.argv[3]
         # result json file name
@@ -177,5 +167,3 @@ if __name__ == '__main__':
     create_visualization_statistical_result(folder_davinci_target,
                                             result_json_path, json_file_name,
                                             img_label_dict, topn=5)
-
-
