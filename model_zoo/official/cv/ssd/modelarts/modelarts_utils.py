@@ -15,14 +15,15 @@ See the License for the specific language governing permissions and
 limitations under the License.
 """
 
-import os
+
 import sys
+import os
 from os.path import join, dirname, realpath
 
 import argparse
 import ast
-
 import moxing as mox
+
 from src import config as src_config
 
 # 将modelarts上级目录加入PYTHONPATH
