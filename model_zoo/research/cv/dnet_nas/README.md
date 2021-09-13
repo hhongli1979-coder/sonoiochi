@@ -146,7 +146,7 @@ Dataset configuration parameters in src/dnet_nas.yml:
 ### Scripts and Sample Code
 
 ```bash
-sr_ea
+dnet_nas
 ├── eval.py # inference entry
 ├── train.py # pre-training entry
 ├── README.md # Readme
