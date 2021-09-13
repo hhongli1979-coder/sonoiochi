@@ -16,7 +16,6 @@
 import os
 import time
 import datetime
-import subprocess
 
 import mindspore.nn as nn
 from mindspore import Tensor, context
@@ -211,11 +210,11 @@ def freeze_model():
     print("outputs_dir:" + config.outputs_dir)
     config.output_path = "/cache/train1"
     for curDir, dirs, files in os.walk(config.outputs_dir):
+        print(dirs)
         for file in files:
             if file.endswith('.ckpt'):
-
-                config.checkpoint_file_path = os.path.join(curDir,file)
-                print("get_config.checkpoint_file_path:",config.checkpoint_file_path)
+                config.checkpoint_file_path = os.path.join(curDir, file)
+                print("get_config.checkpoint_file_path:", config.checkpoint_file_path)
                 run_export()
 
 

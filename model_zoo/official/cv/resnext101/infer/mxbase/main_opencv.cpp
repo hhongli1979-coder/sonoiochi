@@ -15,15 +15,15 @@
  */
 
 #include "Resnext101ClassifyOpencv.h"
-#include "MxBase/Log/Log.h"
 #include <dirent.h>
+#include "MxBase/Log/Log.h"
+
 
 namespace {
 const uint32_t CLASS_NUM = 1000;
-} // namespace
+}    //namespace
 
-APP_ERROR ScanImages(const std::string &path, std::vector<std::string> &imgFiles)
-{
+APP_ERROR ScanImages(const std::string &path, std::vector<std::string> &imgFiles){
     DIR *dirPtr = opendir(path.c_str());
     if (dirPtr == nullptr) {
         LogError << "opendir failed. dir:" << path;
@@ -43,8 +43,7 @@ APP_ERROR ScanImages(const std::string &path, std::vector<std::string> &imgFiles
 }
 
 
-int main(int argc, char* argv[])
-{
+int main(int argc, char* argv[]){
     if (argc <= 1) {
         LogWarn << "Please input image path, such as './resnext101 image_dir'.";
         return APP_ERR_OK;
