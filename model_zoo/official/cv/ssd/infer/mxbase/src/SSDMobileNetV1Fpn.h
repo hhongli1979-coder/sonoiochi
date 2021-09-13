@@ -33,7 +33,9 @@ struct InitParam {
     std::string modelPath;
 };
 
+
 class SSDMobileNetV1Fpn {
+	
 public:
     APP_ERROR Init(const InitParam &initParam);
     APP_ERROR DeInit();
@@ -45,6 +47,7 @@ public:
         const std::vector<MxBase::ResizedImageInfo> &resizedImageInfos,
         const std::map<std::string, std::shared_ptr<void>> &configParamMap);
     APP_ERROR Process(const std::string &imgPath);
+	
 private:
     std::shared_ptr<MxBase::DvppWrapper> dvppWrapper_;
     std::shared_ptr<MxBase::ModelInferenceProcessor> model_;

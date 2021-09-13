@@ -26,7 +26,7 @@ IMG_20181228_101826.jpg,800,600,Arduino_Nano,317,265,556,342
 
 """
 class_names = "Arduino Nano,ESP8266,Raspberry Pi 3,Heltec ESP32 Lora".split(',')
-class_map = dict(zip(class_names, range(1, len(class_names)+1)))
+class_map = dict(zip(class_names, range(1, len(class_names) + 1)))
 print(class_map)
 
 

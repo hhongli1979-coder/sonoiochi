@@ -55,7 +55,7 @@ flags.DEFINE_string(
     name="infer_stream_name",
     default=None,
     help="Infer stream name configured in pipeline "
-    "configuration file of mxManufacture",
+         "configuration file of mxManufacture",
 )
 
 flags.DEFINE_boolean(
@@ -87,7 +87,7 @@ flags.DEFINE_string(
     name="output_dir",
     default=None,
     help="Where to out put the inferred image with bounding box, if the "
-    "draw_box is set, this parameter must be set.",
+         "draw_box is set, this parameter must be set.",
 )
 
 flags.DEFINE_integer(
@@ -116,7 +116,7 @@ flags.DEFINE_integer(
     name="display_step",
     default=100,
     help="Every how many images to print the inference real speed and "
-    "progress.",
+         "progress.",
 )
 
 flags.mark_flag_as_required("img_dir")
@@ -248,11 +248,12 @@ def parse_result(img_id, json_content):
 
 
 def send_img_with_opencv_handled(stream_manager_api, img_file_name):
-    img = cv2.imread(img_file_name)    #cv2.IMREAD_UNCHANGED
+    img = cv2.imread(img_file_name)  # cv2.IMREAD_UNCHANGED
     height = img.shape[0]
-    width = img.shape[1]    
+    width = img.shape[1]
     img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
-    img = cv2.resize(img, (FLAGS.model_input_width, FLAGS.model_input_height), interpolation=cv2.INTER_AREA) #, interpolation=cv2.INTER_AREA
+    img = cv2.resize(img, (FLAGS.model_input_width, FLAGS.model_input_height),
+                     interpolation=cv2.INTER_AREA)  # , interpolation=cv2.INTER_AREA
 
     img_id = (
         int(os.path.basename(img_file_name).split(".")[0])
@@ -320,7 +321,7 @@ def write_speed_detail(perf_detail, report_file):
 
 
 def handle_infer_result(
-    all_infer_dict_list, img_id, infer_result, img_ext="jpg"
+        all_infer_dict_list, img_id, infer_result, img_ext="jpg"
 ):
     if infer_result.errorCode != 0:
         print(
@@ -341,7 +342,7 @@ def infer_imgs_in_dir_with_open_cv():
         img_name
         for img_name in os.listdir(input_dir)
         if "boxed" not in img_name
-        and img_name.lower().endswith((".jpg", ".jpeg"))
+           and img_name.lower().endswith((".jpg", ".jpeg"))
     ]
 
     img_file_names = [
@@ -399,7 +400,6 @@ def infer_imgs_in_dir_with_open_cv():
 
 
 def send_many_images(stream_manager_api):
-
     input_dir = FLAGS.img_dir
 
     imgs = os.listdir(input_dir)
@@ -433,7 +433,7 @@ def send_many_images(stream_manager_api):
 
     end = time.time()
     time_str = (
-        f"\nSend all images data took: {round((end-start)*1000, 2)} ms\n"
+        f"\nSend all images data took: {round((end - start) * 1000, 2)} ms\n"
     )
     print(time_str)
     with open(PERF_REPORT_TXT, "a+") as fw:
@@ -607,7 +607,7 @@ def main(unused_arg):
         os.makedirs(BOXED_IMG_DIR)
 
     now_time_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    head_info = f"{'-'*50}Perf Test On NPU starts @ {now_time_str}{'-'*50}\n"
+    head_info = f"{'-' * 50}Perf Test On NPU starts @ {now_time_str}{'-' * 50}\n"
     with open(PERF_REPORT_TXT, "a+") as fw:
         fw.write(head_info)
 
@@ -619,7 +619,7 @@ def main(unused_arg):
         infer_imgs_in_dir_with_open_cv()
 
     end_time_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    tail_info = f"{'-'*50}Perf Test On NPU ends @ {end_time_str}{'-'*50}\n"
+    tail_info = f"{'-' * 50}Perf Test On NPU ends @ {end_time_str}{'-' * 50}\n"
     with open(PERF_REPORT_TXT, "a+") as fw:
         fw.write(tail_info)
 

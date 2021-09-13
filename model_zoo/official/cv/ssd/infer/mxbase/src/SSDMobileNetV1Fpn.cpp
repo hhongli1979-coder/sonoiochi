@@ -17,8 +17,11 @@
 #include "SSDMobileNetV1Fpn.h"
 #include "MxBase/DeviceManager/DeviceManager.h"
 #include "MxBase/Log/Log.h"
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
 
-using namespace MxBase;
 namespace {
     const uint32_t YUV_BYTE_NU = 3;
     const uint32_t YUV_BYTE_DE = 2;
@@ -86,14 +89,15 @@ APP_ERROR SSDMobileNetV1Fpn::ReadImage(const std::string &imgPath, MxBase::Tenso
         LogError << "DvppWrapper DvppJpegDecode failed, ret=" << ret << ".";
         return ret;
     }
-    MxBase::MemoryData memoryData((void *) output.data, output.dataSize, MemoryData::MemoryType::MEMORY_DVPP,
+    MxBase::MemoryData memoryData((reinterpret_cast<void *>) output.data, output.dataSize, MemoryData::MemoryType::MEMORY_DVPP,
                                   deviceId_);
     if (output.heightStride % VPC_H_ALIGN != 0) {
         LogError << "Output data height(" << output.heightStride << ") can't be divided by " << VPC_H_ALIGN << ".";
         MemoryHelper::MxbsFree(memoryData);
         return APP_ERR_COMM_INVALID_PARAM;
     }
-    std::vector<uint32_t> shape = {output.heightStride * YUV_BYTE_NU / YUV_BYTE_DE, output.widthStride}; //* YUV_BYTE_NU / YUV_BYTE_DE
+    std::vector<uint32_t> shape = {output.heightStride * YUV_BYTE_NU / YUV_BYTE_DE, 
+	                               output.widthStride}; 
     tensor = TensorBase(memoryData, false, shape, TENSOR_DTYPE_UINT8);
     return APP_ERR_OK;
 }
@@ -106,7 +110,7 @@ APP_ERROR SSDMobileNetV1Fpn::Resize(const MxBase::TensorBase &inputTensor, MxBas
     input.heightStride = (uint32_t) shape[0] * YUV_BYTE_DE / YUV_BYTE_NU;
     input.widthStride = shape[1];
     input.dataSize = inputTensor.GetByteSize();
-    input.data = (uint8_t *) inputTensor.GetBuffer();
+    input.data = (reinterpret_cast<uint8_t *>) inputTensor.GetBuffer();
     const uint32_t resizeHeight = 300;
     const uint32_t resizeWidth = 300;
     MxBase::ResizeConfig resize = {};
@@ -118,7 +122,7 @@ APP_ERROR SSDMobileNetV1Fpn::Resize(const MxBase::TensorBase &inputTensor, MxBas
         LogError << "VpcResize failed, ret=" << ret << ".";
         return ret;
     }
-    MxBase::MemoryData memoryData((void *) output.data, output.dataSize, MemoryData::MemoryType::MEMORY_DVPP,
+    MxBase::MemoryData memoryData((reinterpret_cast<void *>) output.data, output.dataSize, MemoryData::MemoryType::MEMORY_DVPP,
                                   deviceId_);
     if (output.heightStride % VPC_H_ALIGN != 0) {
         LogError << "Output data height(" << output.heightStride << ") can't be divided by " << VPC_H_ALIGN << ".";
@@ -126,7 +130,7 @@ APP_ERROR SSDMobileNetV1Fpn::Resize(const MxBase::TensorBase &inputTensor, MxBas
         MemoryHelper::MxbsFree(memoryData);
         return APP_ERR_COMM_INVALID_PARAM;
     }
-    shape = {output.heightStride * YUV_BYTE_NU / YUV_BYTE_DE, output.widthStride}; //*YUV_BYTE_NU / YUV_BYTE_DE
+    shape = {output.heightStride * YUV_BYTE_NU / YUV_BYTE_DE, output.widthStride}; 
     outputTensor = TensorBase(memoryData, false, shape, TENSOR_DTYPE_UINT8);
     LogInfo << "Output data height: " << output.height << ", width: " << output.width << ".";
     LogInfo << "Output data widthStride: " << output.widthStride << ", heightStride: " << output.heightStride << "."
@@ -203,7 +207,6 @@ APP_ERROR SSDMobileNetV1Fpn::Process(const std::string &imgPath) {
     std::vector<std::vector<MxBase::ObjectInfo>> objectInfos = {};
     std::map<std::string, std::shared_ptr<void>> configParamMap = {};
 
-    std::vector<std::vector<MxBase::ClassInfo>> BatchClsInfos = {};
     ret = PostProcess(outputs, objectInfos, resizedImageInfos, configParamMap);
     if (ret != APP_ERR_OK) {
         LogError << "PostProcess failed, ret=" << ret << ".";
