@@ -50,7 +50,6 @@ def cre_groundtruth_dict_fromtxt(gtfile_path):
     :return: dictionary key imagename, value is label number
     """
     img_gt_dict = {}
-    import pdb;pdb.set_trace()
     with open(gtfile_path, 'r')as f:
 
         for line in f.readlines():
@@ -158,17 +157,13 @@ if __name__ == '__main__':
     except IndexError:
         print("Please enter target file result folder | ground truth label file | result json file folder | "
               "result json file name, such as ./result val_label.txt . result.json")
-        exit(1)
-        
+        exit(1)    
     if not os.path.exists(folder_davinci_target):
-        print("Target file folder does not exist.")
-
+        print("Target file folder does not exist."
     if not os.path.exists(annotation_file_path):
         print("Ground truth file does not exist.")
-
     if not os.path.exists(result_json_path):
         print("Result folder doesn't exist.")
-
     img_label_dict = cre_groundtruth_dict_fromtxt(annotation_file_path)
     create_visualization_statistical_result(folder_davinci_target,
                                             result_json_path, json_file_name,
