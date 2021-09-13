@@ -1,138 +1,128 @@
 # Contents
 
 - [Contents](#contents)
-    - [Algorithm Introduction](#algorithm-introduction)
-    - [Algorithm Principle](#algorithm-principle)
-        - [Search Space and Search Policy](#search-space-and-search-policy)
-        - [Configuring](#configuring)
-    - [Dataset](#dataset)
-    - [Requirements](#requirements)
-        - [Hardware (Ascend)](#hardware-ascend)
-        - [Framework](#framework)
-        - [For more information, please check the resources below](#for-more-information-please-check-the-resources-below)
-    - [Script Description](#script-description)
-        - [Scripts and Sample Code](#scripts-and-sample-code)
-        - [Script Parameter](#script-parameter)
-    - [Training Process](#training-process)
-        - [For training](#for-training)
-    - [Evaluation](#evaluation)
-        - [Evaluation Process](#evaluation-process)
-        - [Evaluation Result](#evaluation-result)
-    - [Performance](#performance)
-        - [Inference Performance](#inference-performance)
-    - [ModeZoo Homepage](#modezoo-homepage)
+  - [Algorithm Introduction](#algorithm-introduction)
+  - [Algorithm Description](#algorithm-description)
+    - [Configuring](#configuring)
+  - [Dataset](#dataset)
+  - [Requirements](#requirements)
+    - [Hardware (Ascend)](#hardware-ascend)
+    - [Framework](#framework)
+    - [For more information, please check the resources below](#for-more-information-please-check-the-resources-below)
+  - [Script Description](#script-description)
+    - [Scripts and Sample Code](#scripts-and-sample-code)
+    - [Script Parameter](#script-parameter)
+  - [Training Process](#training-process)
+    - [For training](#for-training)
+  - [Evaluation](#evaluation)
+    - [Evaluation Process](#evaluation-process)
+    - [Evaluation Result](#evaluation-result)
+  - [ModelZoo Homepage](#modelzoo-homepage)
 
 ## Algorithm Introduction
+The Davincit chips are used in many service scenarios for image and video classification, object detection, and segmentation. In these scenarios, there are various requirements for real-time performance or precision. The current model is optimized based on a backbone network. Therefore, it is important to find a backbone model that runs efficiently and with high accuracy on a D-chip.
 
-SR-EA is a module that uses the evolutionary algorithm (EA) to search for the image super-resolution (SR) network architecture. EA is a common automatic network architecture search method (NAS). The search process is as follows：
-
-1. Sampling a series of models (usually random), and perform incomplete training (for example, reduce the number of iterations or training samples) on each model.
-2. Calculating a Pareto front (pareto front) of all currently generated models, generating an evolutionary model based on the Pareto front, and performing incomplete training on each model;
-3. Repeat step 2 until the specified maximum iterations are reached or the specified performance is achieved.
-
-## Algorithm Principle
-
-SR-EA provides two series of network architectures: modified SRResNet (baseline) and CCRN-NAS (from Noah's Ark ). The following figure shows the structure of Modified SRResNet:
-
-![Modified SRResNet](image/sr_ea_SRResNet.png)
-
-SR-EA provides two architecture search policies ( random search & brute force search ), which focus on searching for the number of blocks and channels in the architecture.
-CCRN-NAS is a network architecture dedicated to lightweight networks. The CCRN-NAS consists of three types of blocks:
-
-1. Residual block whose kernel size is 2;
-2. Residual block whose kernel size is 3;
-3. Channel Acquisition Block (CIB): consists of the two modules in sequence. Each module combines the above two outputs in the channel dimension. Therefore, the number of channels is doubled after the CIB.
-
-Pipeline provides a sample for CCRN-NAS architecture search. It searches for the combination of the three modules to optimize the network architecture.
-
-### Search Space and Search Policy
-
-The search space of the modified SRResNet includes the number of blocks and channels. We provide two search methods: random search (RS) and brute force (BF). In the two search methods, users need to define the range of the block number and the channel number for each convolution layer. RS generates model randomly from these range until the number of models reaches max_count. On the other size, BF will train all selected models.
-
-The search space of CCRN-NAS is a combination of three types of blocks:
-
-1. Random search: The number of residual blocks and the number of CIBs are selected based on user-defined conditions. In the residual block, the ratio of convolution layer with kernel size 2 is randomly generated between [0,1]. The sampling process generates a common residual block and randomly inserts CIB into the residual block.
-
-2. Evolution search: Models on Pareto front are selected for modification each time. Following operations are allowed:
-  – Change the kernel size of a random residual block from 2 to 3 or from 3 to 2.
-  – A residual block is added to the random number of layers, and the kernel size is randomly generated in 2 and 3.
+## Algorithm Description
+The current NAS method has two approaches:
+a) Search for the Cell Internal Structure(Micro-level Structure). However, the stacking mode of cells is fixed. Such work has DARTS, PNAS, AmoebaNet.
+b) Search for how to stack these Cell's Macro-level structure of channel. The structure of the cell is fixed such cell has Residual Bottleneck, ResNext Block, MobileNet Block. Such work has EffecientNet, RegNet, SM-NAS.
+It can be seen that a neural network Micro-level Structure and Macro-level structure are very important for their performance. We expect to use the NAS method to obtain efficient cell designs on D chips and to use these efficient cells to construct an efficient entire network. Therefore, we adopt a two-stage search strategy:
+Micro-level Search: to search for efficient cell designs on a D-chip.
+Macro-Level Search: Use the efficient cell design obtained in the previous phase to construct an efficient entire network.
 
 ### Configuring
 
-For details, see the configuration file sr_ea/sr_ea.yml in the sample code.
+For details, see the configuration file src/dnet_nas.yml in the sample code.
 
 ```yaml
-pipeline: [random, mutate]
+pipeline: [block_nas, net_nas]
 
-random:
+block_nas:
     pipe_step:
         type: SearchPipeStep
 
-    search_space:                              # Set the network structure search parameters.
-        type: SearchSpace
-        modules: ['custom']
-        custom:
-            type: MtMSR
-            in_channel: 3                      # number of input channels
-            out_channel: 3                     # number of output channels
-            upscale: 2                         # Up scale
-            rgb_mean: [0.4040, 0.4371, 0.4488] # mean of rgb value
-            candidates: [res2, res3]
-            block_range: [10, 80]              # the range of block number
-            cib_range: [3, 4]                  # the range of CIB number
-
     search_algorithm:
-        type: SRRandom
-        codec: SRCodec
-        policy:
-            mum_sample: 1000
+        type: DblockNas
+        codec: DblockNasCodec
+        range:
+            max_sample: 100
+            min_sample: 10
 
-mutate:
     search_space:
-        ref: random.search_space
+        hyperparameters:
+            -   key: network.backbone.op_num
+                type: CATEGORY
+                range: [2, 3]
+            -   key: network.backbone.skip_num
+                type: CATEGORY
+                range: [0, 1,]
+            -   key: network.backbone.base_channel
+                type: CATEGORY
+                range:  [16, 32, 64]
+                #range:  [16, 32, 48, 56, 64]
+            -   key: network.backbone.doublechannel
+                type: CATEGORY
+                range: [3, 4]
+            -   key: network.backbone.downsample
+                type: CATEGORY
+                range: [3, 4]
+    model:
+        model_desc:
+            modules: ['backbone']
+            backbone:
+                type: DNet
+                n_class: 1000
 
+net_nas:
     search_algorithm:
-        type: SRMutate
-        codec: SRCodec
+        type: DnetNas
+        codec: DnetNasCodec
         policy:
-            mum_sample: 1000                   # Set the number of samples
-            num_mutate: 3                      # Set Genetic Algebra for Genetic Algorithm
+            num_mutate: 10
+            random_ratio: 0.5
+        range:
+            max_sample: 100
+            min_sample: 10
+
+    search_space:
+        hyperparameters:
+            -   key: network.backbone.code_length
+                type: INT
+                range: [12,50]
+            -   key: network.backbone.base_channel
+                type: CATEGORY
+                range:  [32, 64, 128]
+            -   key: network.backbone.final_channel
+                type: CATEGORY
+                range:  [512, 1024, 2048]
+            -   key: network.backbone.downsample
+                type: CATEGORY
+                range: [2, 3]
+    model:
+        models_folder: "{local_base_path}/output/block_nas/"
+        model_desc:
+            modules: ['backbone']
+            backbone:
+                type: DNet
+                n_class: 1000
 ```
 
 ## Dataset
 
 The benchmark datasets can be downloaded as follows:
 
-[DIV2K](https://cv.snu.ac.kr/research/EDSR/DIV2K.tar).
+[ImageNet2012](https://image-net.org/challenges/LSVRC/2012/).
 
 After downloaded the correspond dataset to the target place, You can configure and use the dataset separately for train and test.
 
-Dataset configuration parameters in sr_ea/sr_ea.yml:
+Dataset configuration parameters in src/dnet_nas.yml:
 
 ```yaml
-random:
-    dataset:
-        type: DIV2K
+        type: Imagenet
         common:
-            value_div: 255.0
-        train:
-            root_HR: /cache/datasets/DIV2K/div2k_train/hr # Directory where the HR image is located
-            root_LR: /cache/datasets/DIV2K/div2k_train/lr # Directory where the LR image is located
-            upscale: 2                                    # Up scale
-            crop: 64                                      # crop size of lr image
-            hflip: true                                   # flip image horizontally
-            vflip: true                                   # flip image vertically
-            rot90: true                                   # flip image diagonally
-            shuffle: true                                 # shuffle
-            num_workers: 2                                # Number of read threads
-            batch_size: 16                                # batch size
-            pin_memory: false                             # Pin memeory
-        test:
-            root_HR: /cache/datasets/DIV2K/div2k_valid/hr
-            root_LR: /cache/datasets/DIV2K/div2k_valid/lr
-            upscale: 2
-            crop: 64
-            pin_memory: false
+            data_path: "/cache/datasets/ILSVRC/Data/CLS-LOC"
+            batch_size: 64
+            n_class: 1000
 
 ```
 
@@ -159,20 +149,17 @@ random:
 sr_ea
 ├── eval.py # inference entry
 ├── train.py # pre-training entry
-├── image
-│   └── sr_ea_SRResNet.png # the illustration of sr_ea network
 ├── README.md # Readme
 ├── scripts
 │   ├── run_standalone.sh # shell script for standalone train on ascend
 │   ├── run_distributed.sh # shell script for distributed train on ascend
 └── src
-    └── sr_ea.yml # options/hyper-parameters of sr_ea
-
+    └── dnet_nas.yml # options/hyper-parameters of dnet_nas
 ```
 
 ### Script Parameter
 
-> For details about hyperparameters, see src/sr_ea.yml.
+> For details about hyperparameters, see src/dnet_nas.yml.
 
 ## Training Process
 
@@ -221,32 +208,10 @@ python3 eval.py
 
 ### Evaluation Result
 
-The result are evaluated by the value of PSNR, and the format is as following.
+The result are evaluated by the value of accuracy, flops, params and inference time.
 
-```bash
-INFO finished host evaluation, id: 44, performance: {'PSNR': 43.35796722215399, 'latency': 0.5015704035758972}
-```
+For details about inference performance, see noah-vega [modelzoo](https://github.com/huawei-noah/vega/blob/master/docs/model_zoo.md#dnet).
 
-## Performance
-
-### Inference Performance
-
-The Results on super resolution tasks are listed as below.
-
-| Parameters                 | Ascend                                                                                      |
-| -------------------------- | ------------------------------------------------------------------------------------------- |
-| Model Version              | V1                                                                                          |
-| Resource                   | CentOs 8.2; Ascend 910; CPU 2.60GHz, 192cores; Memory 755G                                             |
-| uploaded Date              | 08/26/2021 (month/day/year)                                                                 |
-| MindSpore Version          | 1.2.0                                                                                       |
-| Dataset                    | DIV2K Dataset                                                                               |
-| Training Parameters        | epoch=20000,  batch_size = 50                                                                 |
-| Optimizer                  | Adam                                                                                        |
-| Loss Function              | L1Loss                                                                                     |
-| Output                     | super resolution image                                                                             |
-| PSNR                       | 43.35                                                               |
-| Scripts                    | [sr_ea script](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/cv/sr_ea) |
-
-## ModeZoo Homepage
+## ModelZoo Homepage
 
 Please check the official [homepage](https://gitee.com/mindspore/mindspore/tree/master/model_zoo).
