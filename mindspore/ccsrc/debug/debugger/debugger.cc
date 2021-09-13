@@ -346,7 +346,8 @@ void Debugger::PreExecute(const KernelGraphPtr &graph_ptr) {
     if (pipeline::GraphExecutorPy::GetDebugTerminate()) {
       return;
     }
-    if (!(run_level_ == "node" && suspended_at_last_kernel_)) {
+    UpdateStepNum(graph_ptr.get());
+    if (debugger_enabled_ && !(run_level_ == "node" && suspended_at_last_kernel_)) {
       CommandLoop();
     }
     debug_services_->ResetLoadedTensors();
@@ -559,6 +560,7 @@ void Debugger::CheckGraphPtr(const KernelGraphPtr &graph_ptr) {
         // get graph proto and send to Mindinsight
         auto graph_proto = graph_proto_list_.front();
         SendGraphAndSuspend(graph_proto);
+        graph_proto_list_.clear();
       }
     }
   }
@@ -1435,16 +1437,6 @@ void Debugger::UpdateStepNum(const session::KernelGraph *graph) {
   // update step number if we are processing the first graph (to support multigraph)
   if (device_target_ == kGPUDevice && (debugger_enabled_ || device::KernelRuntime::DumpDataEnabledIteration()) &&
       (graph->graph_id() == debugger_->GetFirstRunGraphId())) {
-    // access lock for public method
-    std::lock_guard<std::mutex> a_lock(access_lock_);
-    ++num_step_;
-  }
-}
-void Debugger::UpdateStepNumGPU() {
-  // UpdateStepNum with DebugActor::DebugOnStepEnd
-  if (device_target_ == kGPUDevice && (debugger_enabled_ || DumpDataEnabledIteration())) {
-    // access lock for public method
-    std::lock_guard<std::mutex> a_lock(access_lock_);
     ++num_step_;
   }
 }
