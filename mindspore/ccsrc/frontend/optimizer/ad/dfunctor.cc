@@ -186,6 +186,25 @@ static bool HasSideEffectBackProp(const CNodePtr &cnode) {
   return false;
 }
 
+// If the dtype of a gradient(din) is complex number and the input of that is real number,
+// only the real part of the gradient make sense in back propagate.
+// Because we can not get the dtype of din in ad optimizer, we insert Real() ops to get
+// the real part of gradient after all dins, and eliminate Real() ops in real_eleminate_pass
+// if the dtypes of input and its corresponding din are real number.
+CNodePtr DFunctor::HandleRealToComplex(const AnfNodePtr &input, const CNodePtr &din) {
+  MS_EXCEPTION_IF_NULL(input);
+  TypePtr src_type = input->Type();
+  CNodePtr new_din = din;
+  if (src_type != nullptr && src_type->isa<TensorType>()) {
+    src_type = src_type->cast<TensorTypePtr>()->element();
+    MS_EXCEPTION_IF_NULL(src_type);
+    if (src_type->type_id() != kNumberTypeComplex64 && src_type->type_id() != kNumberTypeComplex128) {
+      new_din = tape_->NewCNode({NewValueNode(prim::kPrimReal), din});
+    }
+  }
+  return new_din;
+}
+
 void DFunctor::BackPropagate(const CNodePtr &cnode_morph, const CNodePtr &k_app, const AdjointPtr &node_adjoint) {
   auto bprop =
     k_graph_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), k_app, NewValueNode(static_cast<int64_t>(1))});
@@ -209,6 +228,7 @@ void DFunctor::BackPropagate(const CNodePtr &cnode_morph, const CNodePtr &k_app,
   for (size_t i = 0; i < cnode_morph->size(); i++) {
     auto din = tape_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), bprop_app, NewValueNode(SizeToLong(i))});
     auto input = cnode_morph->input(i);
+    din = HandleRealToComplex(input, din);
     // Backprop sens wrt fvs.
     if (IsValueNode<FuncGraph>(input)) {
       auto func_graph = GetValueNode<FuncGraphPtr>(input);
