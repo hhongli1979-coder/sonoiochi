@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
-
+#include <dirent.h>
 #include "Alexnet.h"
 #include "MxBase/Log/Log.h"
-#include <dirent.h>
+
 
 namespace {
 const uint32_t CLASS_NUM = 10;
@@ -43,9 +43,8 @@ APP_ERROR ScanImages(const std::string &path, std::vector<std::string> &imgFiles
     return APP_ERR_OK;
 }
 
-
 int main(int argc, char* argv[]) {
-    if(argc <= 1) {
+    if (argc <= 1) {
         LogWarn << "Please input image path, such as './alexnet image_dir'";
         return APP_ERR_OK;
     }
@@ -68,13 +67,13 @@ int main(int argc, char* argv[]) {
     std::string imgPath = argv[1];
     std::vector<std::string> imgFilePaths;
     ret = ScanImages(imgPath, imgFilePaths);
-    if (ret != APP_ERR_OK){
+    if (ret != APP_ERR_OK) {
         return ret;
     }
     auto startTime = std::chrono::high_resolution_clock::now();
     for (auto &imgFile : imgFilePaths) {
         ret = alexnet->Process(imgFile);
-        if(ret !=APP_ERR_OK) {
+        if (ret !=APP_ERR_OK) {
             LogError << "AlexnetClassify process failed, ret=" << ret << ".";
             alexnet->DeInit();
             return ret;
