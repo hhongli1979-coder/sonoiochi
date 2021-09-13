@@ -38,4 +38,5 @@ def cifar10_img(file_dir):
     print('Finish transforming to image')
 if __name__ == '__main__':
     file_dir = './cifar-10-batches-py'
+    global file_dir
     cifar10_img(file_dir)
