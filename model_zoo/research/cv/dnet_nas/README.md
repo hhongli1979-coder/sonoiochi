@@ -31,7 +31,7 @@ b) Search for how to stack these Cell's Macro-level structure of channel. The st
 
 It can be seen that a neural network Micro-level Structure and Macro-level structure are very important for their performance. We expect to use the NAS method to obtain efficient cell designs on D chips and to use these efficient cells to construct an efficient entire network. Therefore, we adopt a two-stage search strategy:
 
-Micro-level Search: to search for efficient cell designs on a D-chip.
+Micro-level Search: Search for efficient cell designs on a D-chip.
 
 Macro-Level Search: Use the efficient cell design obtained in the previous phase to construct an efficient entire network.
 
