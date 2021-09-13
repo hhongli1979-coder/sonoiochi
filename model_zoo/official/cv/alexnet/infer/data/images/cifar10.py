@@ -1,4 +1,3 @@
-import os
 import cv2
 import numpy as np
 
@@ -10,6 +9,7 @@ def unpickle(file):
 
 loc_1 = './train_cifar10/'
 loc_2 = './test_cifar10/'
+file_dir = './cifar-10-batches-py'
 
 def cifar10_img(file_dir):
     for i in range(1, 6):
@@ -38,5 +38,4 @@ def cifar10_img(file_dir):
     print(test_data_name + ' is done')
     print('Finish transforming to image')
 if __name__ == '__main__':
-    file_dir = './cifar-10-batches-py'
     cifar10_img(file_dir)
