@@ -23,8 +23,8 @@ import argparse
 import glob
 import sys
 import numpy as np
+import moxing as mox
 
-sys.path.append(os.path.join(os.path.abspath(os.path.dirname(__file__)), '../'))
 
 
 
@@ -47,7 +47,8 @@ from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, LossMoni
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore.common import set_seed
 
-import moxing as mox
+sys.path.append(os.path.join(os.path.abspath(os.path.dirname(__file__)), '../'))
+
 
 
 parser = argparse.ArgumentParser(description='Image classification')
@@ -93,7 +94,7 @@ def frozen_to_air(net, args):
     export(net, input_arr, file_name=args.get("file_name"), file_format=args.get("file_format"))
 
 @moxing_wrapper(pre_process=modelarts_pre_process)
-def train_alexnet():
+def train_alexnet_model():
     print(config)
     print('device id:', get_device_id())
     print('device num:', get_device_num())
@@ -218,5 +219,5 @@ def train_alexnet():
 
 if __name__ == "__main__":
 
-    train_alexnet()
+    train_alexnet_model()
 

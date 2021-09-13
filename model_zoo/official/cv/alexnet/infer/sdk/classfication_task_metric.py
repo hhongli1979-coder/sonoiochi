@@ -14,10 +14,10 @@
 # limitations under the License.
 
 
-import numpy as np
 import os
 import sys
 import json
+import numpy as np
 
 np.set_printoptions(threshold=sys.maxsize)
 
