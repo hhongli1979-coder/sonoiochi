@@ -81,9 +81,9 @@ def load_statistical_predict_result(filepath):
     return data_vec, n_label, in_type, color
 
 def create_visualization_statistical_result(prediction_file_path,
-                                            result_store_path, json_file,
+                                            result_store_path, json_file_name,
                                             img_gt_dict, topn=5):
-    writer = open(os.path.join(result_store_path, json_file), 'w')
+    writer = open(os.path.join(result_store_path, json_file_name), 'w')
     table_dict = {}
     table_dict["title"] = "Overall statistical evaluation"
     table_dict["value"] = []
