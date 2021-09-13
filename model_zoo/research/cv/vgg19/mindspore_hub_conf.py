@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2020 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,7 +14,7 @@
 # ============================================================================
 """hub config."""
 from src.vgg import vgg19 as VGG19
-
+from model_utils.moxing_adapter import config
 
 def vgg19(*args, **kwargs):
     return VGG19(*args, **kwargs)
@@ -22,5 +22,5 @@ def vgg19(*args, **kwargs):
 
 def create_network(name, *args, **kwargs):
     if name == "vgg19":
-        return vgg19(*args, **kwargs)
+        return vgg19(args=config, *args, **kwargs)
     raise NotImplementedError(f"{name} is not implemented in the repo")
