@@ -135,15 +135,11 @@ def create_visualization_statistical_result(prediction_file_path,
     writer.close()
 
 
-if __name__ == '__main__':   
-    try:
-        folder_davinci_target = sys.argv[1]
-        annotation_file_path = sys.argv[2]
-        result_json_path = sys.argv[3]
-        json_file_name = sys.argv[4]
-    except IndexError:
-        print("Please enter target file result folder | ground truth label file | result json file folder | "
-              "result json file name, such as ./result val_label.txt . result.json")   
+if __name__ == '__main__':
+    folder_davinci_target = sys.argv[1]
+    annotation_file_path = sys.argv[2]
+    result_json_path = sys.argv[3]
+    json_file_name = sys.argv[4]
     if not os.path.exists(folder_davinci_target):
         print("Target file folder does not exist.")
     if not os.path.exists(annotation_file_path):
