@@ -60,7 +60,7 @@ class Alexnet {
      std::shared_ptr<MxBase::ModelInferenceProcessor> model_;
      std::shared_ptr<MxBase::Resnet50PostProcess> post_;
      MxBase::ModelDesc modelDesc_;
-     uint32_t deviceId_ = 0;        
+     uint32_t deviceId_ = 0;
      double inferCostTimeMilliSec = 0.0;
 };
 #endif
