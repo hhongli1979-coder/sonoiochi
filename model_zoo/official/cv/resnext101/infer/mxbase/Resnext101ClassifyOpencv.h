@@ -16,10 +16,10 @@
 
 #ifndef MXBASE_RESNEXT101CLASSIFYOPENCV_H
 #define MXBASE_RESNEXT101CLASSIFYOPENCV_H
-#include <opencv2/opencv.hpp>
 #include <string>
 #include <vector>
 #include <memory>
+#include <opencv2/opencv.hpp>
 #include "MxBase/DvppWrapper/DvppWrapper.h"
 #include "MxBase/ModelInfer/ModelInferenceProcessor.h"
 #include "MxBase/Tensor/TensorContext/TensorContext.h"
@@ -36,7 +36,7 @@ struct InitParam {
 };
 
 class Resnext101ClassifyOpencv {
-     public:
+   public:
          APP_ERROR Init(const InitParam &initParam);
          APP_ERROR DeInit();
          APP_ERROR ReadImage(const std::string &imgPath, cv::Mat &imageMat);
@@ -51,11 +51,11 @@ class Resnext101ClassifyOpencv {
          // get infer time
          double GetInferCostMilliSec() const {return inferCostTimeMilliSec;}
 
-    private:
+   private:
          APP_ERROR SaveResult(const std::string &imgPath,
          const std::vector<std::vector<MxBase::ClassInfo>> &batchClsInfos);
 
-    private:
+   private:
          std::shared_ptr<MxBase::DvppWrapper> dvppWrapper_;
          std::shared_ptr<MxBase::ModelInferenceProcessor> model_;
          std::shared_ptr<MxBase::Resnet50PostProcess> post_;

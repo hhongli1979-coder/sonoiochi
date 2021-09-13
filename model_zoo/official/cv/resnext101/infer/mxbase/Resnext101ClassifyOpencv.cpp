@@ -140,7 +140,7 @@ APP_ERROR Resnext101ClassifyOpencv::Inference(const std::vector<MxBase::TensorBa
     auto startTime = std::chrono::high_resolution_clock::now();
     APP_ERROR ret = model_->ModelInference(inputs, outputs, dynamicInfo);
     auto endTime = std::chrono::high_resolution_clock::now();
-    double costMs = std::chrono::duration<double, std::milli>(endTime - startTime).count();//  save time
+    double costMs = std::chrono::duration<double, std::milli>(endTime - startTime).count();  //  save time
     inferCostTimeMilliSec += costMs;
     if (ret != APP_ERR_OK) {
         LogError << "ModelInference failed, ret=" << ret << ".";
@@ -224,7 +224,7 @@ APP_ERROR Resnext101ClassifyOpencv::Process(const std::string &imgPath) {
     auto startTime = std::chrono::high_resolution_clock::now();
     ret = Inference(inputs, outputs);
     auto endTime = std::chrono::high_resolution_clock::now();
-    double costMs = std::chrono::duration<double, std::milli>(endTime - startTime).count();//  save time
+    double costMs = std::chrono::duration<double, std::milli>(endTime - startTime).count();  //  save time
     inferCostTimeMilliSec += costMs;
     if (ret != APP_ERR_OK) {
         LogError << "Inference failed, ret=" << ret << ".";
