@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-import os
 import cv2
 import numpy as np
 
@@ -50,7 +49,7 @@ def cifar10_img(file_dir):
         cv2.imwrite(img_name, img)
         with open("test_label.txt", "a") as f:
             f.write(img_label + " "*10 + str(test_dict[b'labels'][m]))
-            f.write("\n") 
+            f.write("\n")
     print("{} is done".format(test_data_name))
     print('Finish transforming to image')
 if __name__ == '__main__':
