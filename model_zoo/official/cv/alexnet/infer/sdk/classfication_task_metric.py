@@ -90,14 +90,7 @@ def load_statistical_predict_result(filepath):
 def create_visualization_statistical_result(prediction_file_path,
                                             result_store_path, json_file_name,
                                             img_gt_dict, topn=5):
-    """
-    :param prediction_file_path:
-    :param result_store_path:
-    :param json_file_name:
-    :param img_gt_dict:
-    :param topn:
-    :return:
-    """
+    json_file_name = sys.argv[4]
     writer = open(os.path.join(result_store_path, json_file_name), 'w')
     table_dict = {}
     table_dict["title"] = "Overall statistical evaluation"
@@ -148,7 +141,7 @@ def create_visualization_statistical_result(prediction_file_path,
     writer.close()
 
 
-if __name__ == '__main__':
+if __name__ == '__main__':   
     try:
         folder_davinci_target = sys.argv[1]
         annotation_file_path = sys.argv[2]
@@ -156,8 +149,7 @@ if __name__ == '__main__':
         json_file_name = sys.argv[4]
     except IndexError:
         print("Please enter target file result folder | ground truth label file | result json file folder | "
-              "result json file name, such as ./result val_label.txt . result.json")
-        exit(1)    
+              "result json file name, such as ./result val_label.txt . result.json")   
     if not os.path.exists(folder_davinci_target):
         print("Target file folder does not exist.")
     if not os.path.exists(annotation_file_path):
