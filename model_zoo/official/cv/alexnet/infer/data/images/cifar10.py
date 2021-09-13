@@ -15,14 +15,14 @@
 import cv2
 import numpy as np
 
+loc_1 = './train_cifar10/'
+loc_2 = './test_cifar10/'
+
 def unpickle(file):
     import pickle
     with open(file, 'rb') as fo:
         dict_res = pickle.load(fo, encoding='bytes')
     return dict_res
-
-loc_1 = './train_cifar10/'
-loc_2 = './test_cifar10/'
 
 def cifar10_img(file_dir):
     for i in range(1, 6):
@@ -52,6 +52,7 @@ def cifar10_img(file_dir):
             f.write("\n")
     print("{} is done".format(test_data_name))
     print('Finish transforming to image')
+    
 if __name__ == '__main__':
     file_dir = './cifar-10-batches-py'
     cifar10_img(file_dir)
