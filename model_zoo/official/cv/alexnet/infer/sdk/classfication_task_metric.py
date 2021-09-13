@@ -13,21 +13,17 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-
 import os
 import sys
 import json
 import numpy as np
 
 np.set_printoptions(threshold=sys.maxsize)
-
 LABEL_FILE = "HiAI_label.json"
-
 
 def gen_file_name(img_name):
     full_name = img_name.split('/')[-1]
     return os.path.splitext(full_name)
-
 
 def cre_groundtruth_dict(gtfile_path):
     """
@@ -90,7 +86,6 @@ def load_statistical_predict_result(filepath):
 def create_visualization_statistical_result(prediction_file_path,
                                             result_store_path, json_file_name,
                                             img_gt_dict, topn=5):
-    json_file_name = sys.argv[4]
     writer = open(os.path.join(result_store_path, json_file_name), 'w')
     table_dict = {}
     table_dict["title"] = "Overall statistical evaluation"
@@ -135,8 +130,7 @@ def create_visualization_statistical_result(prediction_file_path,
             accuracy = np.cumsum(count_hit) / count
         for i in range(res_cnt):
             table_dict["value"].append({"key": "Top" + str(i + 1) + " accuracy",
-                                        "value": str(
-                                            round(accuracy[i] * 100, 2)) + '%'})
+                                        "value": str(round(accuracy[i] * 100, 2)) + '%'})
         json.dump(table_dict, writer)
     writer.close()
 
