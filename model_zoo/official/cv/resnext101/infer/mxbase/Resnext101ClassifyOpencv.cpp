@@ -14,13 +14,12 @@
  * limitations under the License.
  */
 
-#include "MxBase/DeviceManager/DeviceManager.h"
-#include "MxBase/Log/Log.h"
-
 #include <map>
 #include <string>
 #include <vector>
 #include <memory>
+#include "MxBase/DeviceManager/DeviceManager.h"
+#include "MxBase/Log/Log.h"
 #include "Resnext101ClassifyOpencv.h"
 
 // using namespace MxBase;
