@@ -90,7 +90,8 @@ def frozen_to_air(net, args):
     param_dict = load_checkpoint(args.get("ckpt_file"))
     load_param_into_net(net, param_dict)
 
-    input_arr = Tensor(np.zeros([args.get("batch_size"), 3, args.get("image_height"), args.get("image_width")], np.float32))
+    input_arr = Tensor(np.zeros([args.get("batch_size"), 3, \
+    args.get("image_height"), args.get("image_width")], np.float32))
     export(net, input_arr, file_name=args.get("file_name"), file_format=args.get("file_format"))
 
 @moxing_wrapper(pre_process=modelarts_pre_process)
@@ -218,6 +219,4 @@ def train_alexnet_model():
     mox.file.copy_parallel(config.output_path, config.train_url)
 
 if __name__ == "__main__":
-
     train_alexnet_model()
-
