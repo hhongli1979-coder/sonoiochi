@@ -47,7 +47,7 @@ function param_check() {
 param_check
 
 docker run -it \
-  --device=/dev/davinci6 \
+  --device=/dev/davinci0 \
   --device=/dev/davinci_manager \
   --device=/dev/devmm_svm \
   --device=/dev/hisi_hdc \

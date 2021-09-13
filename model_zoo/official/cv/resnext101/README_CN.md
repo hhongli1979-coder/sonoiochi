@@ -838,7 +838,7 @@ mxBase是MindX SDK中的一个组件，其头文件和SO均集成在mxVison的ru
   ${MX_SDK_HOME}/opensource/lib:${MX_SDK_HOME}/opensource/lib64:/usr/local/
   Ascend/ascend-toolkit/latest/acllib/lib64:${LD_LIBRARY_PATH}
   echo $LD_LIBRARY_PATH
-  ./resnext101  /data/imagenet_val/ 
+  ./resnext101  /data/imagenet_val/
 ```
 
  参数说明：image_path 推理图片路径，如“../data/images/imagenet/test.jpg”
