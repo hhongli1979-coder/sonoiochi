@@ -159,7 +159,7 @@ if __name__ == '__main__':
               "result json file name, such as ./result val_label.txt . result.json")
         exit(1)    
     if not os.path.exists(folder_davinci_target):
-        print("Target file folder does not exist."
+        print("Target file folder does not exist.")
     if not os.path.exists(annotation_file_path):
         print("Ground truth file does not exist.")
     if not os.path.exists(result_json_path):
