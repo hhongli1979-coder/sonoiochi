@@ -77,7 +77,7 @@ APP_ERROR Alexnet::Init(const InitParam &initParam) {
     return APP_ERR_OK;
 }
 
-APP_ERROR Alexnet::DeInit() {
+void Alexnet::DeInit() {
     dvppWrapper_->DeInit();
     model_->DeInit();
     post_->DeInit();
@@ -85,13 +85,12 @@ APP_ERROR Alexnet::DeInit() {
     return APP_ERR_OK;
 }
 
-APP_ERROR Alexnet::ReadImage(const std::string &imgPath,  cv::Mat &imageMat) {
+void Alexnet::ReadImage(const std::string &imgPath, cv::Mat &imageMat) {
     imageMat = cv::imread(imgPath, cv::IMREAD_COLOR);
-    LogError << "data" <<  imageMat.size();
-    return APP_ERR_OK;
+    LogInfo << "data" << imageMat.size();
 }
 
-APP_ERROR Alexnet::ResizeImage(const cv::Mat &srcImageMat, cv::Mat &dstImageMat) {
+void Alexnet::ResizeImage(const cv::Mat &srcImageMat, cv::Mat &dstImageMat) {
     static constexpr uint32_t resizeHeight = 227;
     static constexpr uint32_t resizeWidth = 227;
     cv::resize(srcImageMat, dstImageMat, cv::Size(resizeWidth, resizeHeight));
