@@ -36,7 +36,7 @@ def cre_groundtruth_dict(gtfile_path):
     """
     img_gt_dict = {}
     for gt_file in os.listdir(gtfile_path):
-        if (gt_file != LABEL_FILE):
+        if gt_file != LABEL_FILE:
             with open(os.path.join(gtfile_path, gtfile), 'r') as f:
                 gt = json.load(f)
                 ret = gt["image"]["annotations"][0]["category_id"]
@@ -151,19 +151,15 @@ def create_visualization_statistical_result(prediction_file_path,
 
 if __name__ == '__main__':
     try:
-        # txt file path
-        folder_davinci_target = sys.argv[1]       
-        # annotation files path, "val_label.txt"
-        annotation_file_path = sys.argv[2]                
-        # the path to store the results json path
+        folder_davinci_target = sys.argv[1]
+        annotation_file_path = sys.argv[2]
         result_json_path = sys.argv[3]
-        # result json file name
         json_file_name = sys.argv[4]
     except IndexError:
         print("Please enter target file result folder | ground truth label file | result json file folder | "
               "result json file name, such as ./result val_label.txt . result.json")
         exit(1)
-
+        
     if not os.path.exists(folder_davinci_target):
         print("Target file folder does not exist.")
 
@@ -177,5 +173,3 @@ if __name__ == '__main__':
     create_visualization_statistical_result(folder_davinci_target,
                                             result_json_path, json_file_name,
                                             img_label_dict, topn=5)
-
-
