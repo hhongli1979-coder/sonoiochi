@@ -17,6 +17,11 @@
 #ifndef SSD_MOBILENET_V1_FPN_H
 #define SSD_MOBILENET_V1_FPN_H
 
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
 #include "MxBase/DvppWrapper/DvppWrapper.h"
 #include "MxBase/ModelInfer/ModelInferenceProcessor.h"
 #include "ObjectPostProcessors/SsdMobilenetFpnMindsporePost.h"

@@ -26,10 +26,9 @@ from StreamManagerApi import InProtobufVector
 from StreamManagerApi import MxDataInput
 from StreamManagerApi import MxProtobufIn
 from StreamManagerApi import StreamManagerApi
-from StreamManagerApi import StringVector
 from absl import app
 from absl import flags
-import numpy as np
+
 
 BOXED_IMG_DIR = None
 TXT_DIR = None
@@ -164,23 +163,23 @@ def draw_img_fun(img_id, bboxes):
 
 
 def trans_class_id(k):
-    if k >= 1 and k <= 11:
+    if 1 <= k <= 11:
         return k
-    elif k >= 12 and k <= 24:
+    elif 12 <= k <= 24:
         return k + 1
-    elif k >= 25 and k <= 26:
+    elif 25 <= k <= 26:
         return k + 2
-    elif k >= 27 and k <= 40:
+    elif 27 <= k <= 40:
         return k + 4
-    elif k >= 41 and k <= 60:
+    elif 41 <= k <= 60:
         return k + 5
     elif k == 61:
         return k + 6
     elif k == 62:
         return k + 8
-    elif k >= 63 and k <= 73:
+    elif 63 <= k <= 73:
         return k + 9
-    elif k >= 74 and k <= 80:
+    elif 74 <= k <= 80:
         return k + 10
 
 

@@ -15,12 +15,12 @@
  */
 
 #include "SSDMobileNetV1Fpn.h"
-#include "MxBase/DeviceManager/DeviceManager.h"
-#include "MxBase/Log/Log.h"
 #include <map>
 #include <memory>
 #include <string>
 #include <vector>
+#include "MxBase/DeviceManager/DeviceManager.h"
+#include "MxBase/Log/Log.h"
 
 namespace {
     const uint32_t YUV_BYTE_NU = 3;
@@ -89,15 +89,14 @@ APP_ERROR SSDMobileNetV1Fpn::ReadImage(const std::string &imgPath, MxBase::Tenso
         LogError << "DvppWrapper DvppJpegDecode failed, ret=" << ret << ".";
         return ret;
     }
-    MxBase::MemoryData memoryData((reinterpret_cast<void *>) output.data, output.dataSize, MemoryData::MemoryType::MEMORY_DVPP,
-                                  deviceId_);
+    MxBase::MemoryData memoryData((reinterpret_cast<void *>) output.data, output.dataSize,
+                                  MemoryData::MemoryType::MEMORY_DVPP, deviceId_);
     if (output.heightStride % VPC_H_ALIGN != 0) {
         LogError << "Output data height(" << output.heightStride << ") can't be divided by " << VPC_H_ALIGN << ".";
         MemoryHelper::MxbsFree(memoryData);
         return APP_ERR_COMM_INVALID_PARAM;
     }
-    std::vector<uint32_t> shape = {output.heightStride * YUV_BYTE_NU / YUV_BYTE_DE, 
-	                               output.widthStride}; 
+    std::vector<uint32_t> shape = {output.heightStride * YUV_BYTE_NU / YUV_BYTE_DE, output.widthStride};
     tensor = TensorBase(memoryData, false, shape, TENSOR_DTYPE_UINT8);
     return APP_ERR_OK;
 }
@@ -122,8 +121,8 @@ APP_ERROR SSDMobileNetV1Fpn::Resize(const MxBase::TensorBase &inputTensor, MxBas
         LogError << "VpcResize failed, ret=" << ret << ".";
         return ret;
     }
-    MxBase::MemoryData memoryData((reinterpret_cast<void *>) output.data, output.dataSize, MemoryData::MemoryType::MEMORY_DVPP,
-                                  deviceId_);
+    MxBase::MemoryData memoryData((reinterpret_cast<void *>) output.data, output.dataSize,
+                                   MemoryData::MemoryType::MEMORY_DVPP, deviceId_);
     if (output.heightStride % VPC_H_ALIGN != 0) {
         LogError << "Output data height(" << output.heightStride << ") can't be divided by " << VPC_H_ALIGN << ".";
         MemoryHelper::MxbsFree(memoryData);

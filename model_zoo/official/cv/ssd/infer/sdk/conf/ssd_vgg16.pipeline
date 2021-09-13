@@ -1,46 +1,45 @@
 {
-	"detection": {
+        "detection": {
         "stream_config": {
-                "deviceId": "0"
+             "deviceId": "0"
         },
-		"appsrc0": {
-			"props": {
-				"blocksize": "409600"
+        "appsrc0": {
+            "props": {
+                "blocksize": "409600"
 			},
 			"factory": "appsrc",
 			"next": "mxpi_tensorinfer0"
 		},
 		"mxpi_tensorinfer0": {
-			"props": {
-				"dataSource": "appsrc0",
-				"modelPath": "/home/lig/SSD_VGG_MS_code/ssd_vgg16.om"
-			},
-			"factory": "mxpi_tensorinfer",
-			"next": "mxpi_objectpostprocessor0"
+		    "props": {
+		        "dataSource": "appsrc0",
+		        "modelPath": "/home/lig/SSD_VGG_MS_code/ssd_vgg16.om"
+		    },
+		    "factory": "mxpi_tensorinfer",
+		    "next": "mxpi_objectpostprocessor0"
 		},
 		"mxpi_objectpostprocessor0": {
-			"props": {
-				"dataSource": "mxpi_tensorinfer0",
-				"postProcessConfigPath": "/home/lig/SSD_VGG_MS_code/infer/sdk/conf/ssd_vgg16_postprocess.cfg",
-				"labelPath": "/home/lig/SSD_VGG_MS_code/infer/sdk/conf/coco.names",
-				"postProcessLibPath": "/home/lig/SSD_VGG_MS_code/mxManufacture-2.0.1/lib/modelpostprocessors/libSsdMobilenetFpnMindsporePost.so"
-			},
-			"factory": "mxpi_objectpostprocessor",
-			"next": "mxpi_dataserialize0"
+		    "props": {
+		        "dataSource": "mxpi_tensorinfer0",
+		        "postProcessConfigPath": "/home/lig/SSD_VGG_MS_code/infer/sdk/conf/ssd_vgg16_postprocess.cfg",
+		        "labelPath": "/home/lig/SSD_VGG_MS_code/infer/sdk/conf/coco.names",
+		        "postProcessLibPath": "/home/lig/SSD_VGG_MS_code/mxManufacture-2.0.1/lib/modelpostprocessors/libSsdMobilenetFpnMindsporePost.so"
+		    },
+		    "factory": "mxpi_objectpostprocessor",
+		    "next": "mxpi_dataserialize0"
 		},
 		"mxpi_dataserialize0": {
-			"props": {
-				"outputDataKeys": "mxpi_objectpostprocessor0"
-			},
-			"factory": "mxpi_dataserialize",
-			"next": "appsink0"
+		    "props": {
+		         "outputDataKeys": "mxpi_objectpostprocessor0"
+		    },
+		    "factory": "mxpi_dataserialize",
+		    "next": "appsink0"
 		},
 		"appsink0": {
-            "props": {
-                "blocksize": "409600"
-            },
-            "factory": "appsink"
-        }
-
-	}
+		    "props": {
+		        "blocksize": "409600"
+		    },
+		    "factory": "appsink"
+		}
 }
+

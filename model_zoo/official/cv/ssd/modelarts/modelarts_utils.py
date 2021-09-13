@@ -21,10 +21,11 @@ import sys
 from os.path import join, dirname, realpath
 
 import moxing as mox
+from src import config as src_config
 
 # 将modelarts上级目录加入PYTHONPATH
 sys.path.append(join(dirname(realpath(__file__)), os.path.pardir))
-from src import config as src_config
+
 
 CACHE_TRAIN_DATA_URL = "/cache/train_data_url"
 CACHE_TRAIN_OUT_URL = "/cache/train_out_url"
