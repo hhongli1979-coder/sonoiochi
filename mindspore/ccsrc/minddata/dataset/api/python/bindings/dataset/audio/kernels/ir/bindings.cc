@@ -29,10 +29,12 @@
 #include "minddata/dataset/audio/ir/kernels/bass_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/complex_norm_ir.h"
 #include "minddata/dataset/audio/ir/kernels/contrast_ir.h"
+#include "minddata/dataset/audio/ir/kernels/dc_shift_ir.h"
 #include "minddata/dataset/audio/ir/kernels/deemph_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/equalizer_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/frequency_masking_ir.h"
 #include "minddata/dataset/audio/ir/kernels/highpass_biquad_ir.h"
+#include "minddata/dataset/audio/ir/kernels/lfilter_ir.h"
 #include "minddata/dataset/audio/ir/kernels/lowpass_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/mu_law_decoding_ir.h"
 #include "minddata/dataset/audio/ir/kernels/time_masking_ir.h"
@@ -147,6 +149,16 @@ PYBIND_REGISTER(ContrastOperation, 1, ([](const py::module *m) {
                       }));
                 }));
 
+PYBIND_REGISTER(DCShiftOperation, 1, ([](const py::module *m) {
+                  (void)py::class_<audio::DCShiftOperation, TensorOperation, std::shared_ptr<audio::DCShiftOperation>>(
+                    *m, "DCShiftOperation")
+                    .def(py::init([](float shift, float limiter_gain) {
+                      auto dc_shift = std::make_shared<audio::DCShiftOperation>(shift, limiter_gain);
+                      THROW_IF_ERROR(dc_shift->ValidateParams());
+                      return dc_shift;
+                    }));
+                }));
+
 PYBIND_REGISTER(
   DeemphBiquadOperation, 1, ([](const py::module *m) {
     (void)py::class_<audio::DeemphBiquadOperation, TensorOperation, std::shared_ptr<audio::DeemphBiquadOperation>>(
@@ -192,6 +204,16 @@ PYBIND_REGISTER(
         return highpass_biquad;
       }));
   }));
+
+PYBIND_REGISTER(LFilterOperation, 1, ([](const py::module *m) {
+                  (void)py::class_<audio::LFilterOperation, TensorOperation, std::shared_ptr<audio::LFilterOperation>>(
+                    *m, "LFilterOperation")
+                    .def(py::init([](std::vector<float> a_coeffs, std::vector<float> b_coeffs, bool clamp) {
+                      auto lfilter = std::make_shared<audio::LFilterOperation>(a_coeffs, b_coeffs, clamp);
+                      THROW_IF_ERROR(lfilter->ValidateParams());
+                      return lfilter;
+                    }));
+                }));
 
 PYBIND_REGISTER(
   LowpassBiquadOperation, 1, ([](const py::module *m) {
