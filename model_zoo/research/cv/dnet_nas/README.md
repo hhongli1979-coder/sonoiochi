@@ -24,8 +24,11 @@ The Davincit chips are used in many service scenarios for image and video classi
 
 ## Algorithm Description
 The current NAS method has two approaches:
-a) Search for the Cell Internal Structure(Micro-level Structure). However, the stacking mode of cells is fixed. Such work has DARTS, PNAS, AmoebaNet.
+
+a) Search for the Cell Internal Structure(Micro-level Structure). However, the stacking mode of cells is fixed. Such work has DARTS, PNAS, and AmoebaNet.
+
 b) Search for how to stack these Cell's Macro-level structure of channel. The structure of the cell is fixed such cell has Residual Bottleneck, ResNext Block, MobileNet Block. Such work has EffecientNet, RegNet, SM-NAS.
+
 It can be seen that a neural network Micro-level Structure and Macro-level structure are very important for their performance. We expect to use the NAS method to obtain efficient cell designs on D chips and to use these efficient cells to construct an efficient entire network. Therefore, we adopt a two-stage search strategy:
 Micro-level Search: to search for efficient cell designs on a D-chip.
 Macro-Level Search: Use the efficient cell design obtained in the previous phase to construct an efficient entire network.
