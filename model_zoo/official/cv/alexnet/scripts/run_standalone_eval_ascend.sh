@@ -28,9 +28,9 @@ export DEVICE_ID=$4
 BASE_PATH=$(cd ./"`dirname $0`" || exit; pwd)
 
 if [ $# -ge 1 ]; then
-  if [ $1 == 'imagenet' ]; then
+  if [ $1 = 'imagenet' ]; then
     CONFIG_FILE="${BASE_PATH}/../config_imagenet.yaml"
-  elif [ $1 == 'cifar10' ]; then
+  elif [ $1 = 'cifar10' ]; then
     CONFIG_FILE="${BASE_PATH}/../default_config.yaml"
   else
     echo "Unrecognized parameter"
@@ -40,7 +40,7 @@ else
   CONFIG_FILE="${BASE_PATH}/../default_config.yaml"
 fi
 
-python ../eval.py --config_path=$CONFIG_FILE --dataset_name=$DATASET_NAME \
+python3.7 ../eval.py --config_path=$CONFIG_FILE --dataset_name=$DATASET_NAME \
     --data_path=$DATA_PATH --ckpt_path=$CKPT_PATH \
-    --device_id=$DEVICE_ID --device_target="Ascend" > eval_log 2>&1 &
+    --device_id=$DEVICE_ID --device_target="Ascend" > eval.log 2>&1 &
     
