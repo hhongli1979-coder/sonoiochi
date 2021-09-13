@@ -47,7 +47,7 @@ def cifar10_img(file_dir):
         img = np.reshape(test_dict[b'data'][m], (3, 32, 32))
         img = np.transpose(img, (1, 2, 0))
         img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
-        img_name = loc_2 + str(test_dict[b'labels'][m]) + str(10000 + m) + '.jpg'
+        img_name = 'loc_2%d%d%s' % (test_dict[b'labels'][m], 10000 + m, '.jpg')
         img_label = str(test_dict[b'labels'][m]) + str(10000 + m) + '.jpg'
         cv2.imwrite(img_name, img)
         with open("test_label.txt", "a") as f:
