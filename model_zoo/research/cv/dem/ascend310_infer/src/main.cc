@@ -1,0 +1,159 @@
+/**
+ * Copyright 2021 Huawei Technologies Co., Ltd
+ * 
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ * http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#include <sys/time.h>
+#include <gflags/gflags.h>
+#include <dirent.h>
+#include <stdlib.h>
+#include <iostream>
+#include <string>
+#include <algorithm>
+#include <iosfwd>
+#include <vector>
+#include <map>
+#include <fstream>
+#include <sstream>
+
+#include "include/api/model.h"
+#include "include/api/context.h"
+#include "include/api/serialization.h"
+#include "inc/utils.h"
+
+namespace ms = mindspore;
+constexpr auto dem_file = "./model/dem.mindir";
+constexpr auto path0 = "./dem_test_data/test_proto.txt";   // (50, 312)
+constexpr auto path1 = "./dem_test_data/test_cub_googlenet_bn.txt";   // (2933, 1024)
+constexpr auto path2 = "./dem_test_data/testclasses_id.txt";   // (50, )
+constexpr auto path3 = "./dem_test_data/test_labels_cub.txt";   // (2933, )
+constexpr auto path4 = "./dem_test_data/test_cub_att.txt";   // (50, 1024)
+constexpr auto device_id = 0;
+
+int main(int argc, char **argv) {
+    // set context
+    auto context = std::make_shared<ms::Context>();
+    auto ascend310_info = std::make_shared<ms::Ascend310DeviceInfo>();
+    ascend310_info->SetDeviceID(device_id);
+    context->MutableDeviceInfo().push_back(ascend310_info);
+
+    // Load MindIR model
+    ms::Graph graph;
+    ms::Status ret = ms::Serialization::Load(dem_file, ms::ModelType::kMindIR, &graph);
+    if (ret != ms::kSuccess) {
+        std::cout << "Load model failed." << std::endl;
+        return 1;
+    }
+    // Build model with graph object
+    ms::Model dem;
+    ret = dem.Build(ms::GraphCell(graph), context);
+    if (ret != ms::kSuccess) {
+        std::cout << "Build model failed." << std::endl;
+        return 1;
+    }
+    // get model info
+    std::vector<ms::MSTensor> model_inputs = dem.GetInputs();
+    if (model_inputs.empty()) {
+        std::cout << "Invalid model, inputs is empty." << std::endl;
+        return 1;
+    }
+
+    // load dataset
+    ///// test_att /////
+    int test_att_shape1, test_att_shape2;
+    std::ifstream f0(path0), f1(path1), f2(path2), f3(path3), f4(path4);
+    f0 >> test_att_shape1 >> test_att_shape2;
+    double (* test_att)[312] = new double[test_att_shape1][312];
+    for (int i = 0; i < test_att_shape1; i++) {
+        for (int j = 0; j < test_att_shape2; j++) {
+            f0 >> test_att[i][j];
+        }
+    }
+    ///// test_visual /////
+    int test_visual_shape1, test_visual_shape2;
+    f1 >> test_visual_shape1 >> test_visual_shape2;
+    double (* test_visual)[1024] = new double[test_visual_shape1][1024];
+    for (int i = 0; i < test_visual_shape1; i++) {
+        for (int j = 0; j < test_visual_shape2; j++) {
+            f1 >> test_visual[i][j];
+        }
+    }
+    ///// test_id /////
+    int test_id_shape1, test_id_shape2;
+    f2 >> test_id_shape1 >> test_id_shape2;
+    int test_id[50];
+    for (int i = 0; i < test_id_shape1; i++) {
+        f2 >> test_id[i];
+    }
+    ///// test_label /////
+    int test_label_shape1, test_label_shape2;
+    f3 >> test_label_shape1 >> test_label_shape2;
+    int test_label[2933];
+    for (int i = 0; i < test_label_shape1; i++) {
+        f3 >> test_label[i];
+    }
+    ///// test_cub_att /////
+    double test_cub_att[50][1024];
+    for (int i = 0; i < 50; i++) {
+        for (int j = 0; j < 1024; j++) {
+            f4 >> test_cub_att[i][j];
+        }
+    }
+
+    // compute accuracy
+    std::vector<ms::MSTensor> inputs, outputs;
+    ms::MSTensor test_att_0("test_att_0", ms::DataType::kNumberTypeFloat32, \
+{static_cast<int64_t>(4)}, test_att, 124800);
+    inputs.emplace_back(model_inputs[0].Name(), model_inputs[0].DataType(), \
+model_inputs[0].Shape(), test_att_0.Data().get(), test_att_0.DataSize());
+
+    std::map<double, double> costTime_map;
+    struct timeval start = {0}, end = {0};
+    gettimeofday(&start, nullptr);
+    ret = dem.Predict(inputs, &outputs);
+    if (ret != ms::kSuccess) {
+        std::cout << "Predict failed." << std::endl;
+        return 1;
+    }
+    int inferCount = test_visual_shape1;
+    std::vector<int> outpred;
+    for (int i = 0; i < inferCount; i++) {
+        double mid[1024];
+        for (int j = 0; j < 1024; j++) {
+            mid[j] = test_visual[i][j];
+        }
+        outpred.push_back(kNNClassify(mid, test_cub_att, test_id));
+    }
+    double sum = 0.0;
+    for (int i = 0; i < inferCount; i++) {
+        if (outpred[i] == test_label[i]) {
+            sum += 1;
+        }
+    }
+    double acc = sum / inferCount;
+    std::cout << "Infer_count = " << inferCount << "  Top1 accuracy = " << acc << std::endl;
+    gettimeofday(&end, nullptr);
+
+    // time
+    double startTimeMs = (1.0 * start.tv_sec * 1000000 + start.tv_usec) / 1000;
+    double endTimeMs = (1.0 * end.tv_sec * 1000000 + end.tv_usec) / 1000;
+    costTime_map.insert(std::pair<double, double>(startTimeMs, endTimeMs));
+    double sum_time = 0.0;
+    for (auto iter = costTime_map.begin(); iter != costTime_map.end(); iter++) {
+        sum_time = sum_time + iter->second - iter->first;
+    }
+    double avg_time = sum_time / inferCount;
+    std::cout << "NN inference cost average time: " << avg_time << "ms of infer_count " << inferCount << std::endl;
+    costTime_map.clear();
+    return 0;
+}
