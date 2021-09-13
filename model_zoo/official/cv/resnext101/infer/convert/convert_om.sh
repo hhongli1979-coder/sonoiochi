@@ -12,8 +12,8 @@ then
 fi
 
 input_air_path=$1
-output_om_path=$2
-aipp_cfg=$3
+aipp_cfg=$2
+output_om_path=$3
 
 export ASCEND_ATC_PATH=/usr/local/Ascend/atc/bin/atc
 export LD_LIBRARY_PATH=/usr/local/Ascend/atc/lib64:$LD_LIBRARY_PATH
@@ -34,5 +34,6 @@ atc --input_format=NCHW \
 --soc_version=Ascend310 \
 --disable_reuse_memory=0 \
 --insert_op_conf=${aipp_cfg} \
+--output_type=FP32 \
 --precision_mode=allow_fp32_to_fp16  \
 --op_select_implmode=high_precision

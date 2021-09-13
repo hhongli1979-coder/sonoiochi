@@ -57,7 +57,7 @@ def _bn_last(channel):
 
 def _fc(in_channel, out_channel):
     weight_shape = (out_channel, in_channel)
-    weight = _weight_variable(weight_shape)
+    weight = _weight_ variable(weight_shape)
     return nn.Dense(in_channel, out_channel, has_bias=True, weight_init=weight, bias_init=0)
 
 

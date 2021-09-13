@@ -16,6 +16,7 @@
 import os
 import time
 import datetime
+import subprocess
 
 import mindspore.nn as nn
 from mindspore import Tensor, context
@@ -37,6 +38,7 @@ from src.utils.var_init import load_pretrain_model
 from src.image_classification import get_network
 from src.model_utils.config import config
 from src.model_utils.moxing_adapter import moxing_wrapper
+from export import run_export
 
 set_seed(1)
 
@@ -204,6 +206,23 @@ def train():
 
     model.train(config.max_epoch, de_dataset, callbacks=callbacks, dataset_sink_mode=True)
 
+def freeze_model():
+    # 找到ckpt文件
+    print("outputs_dir:" + config.outputs_dir)
+    config.output_path = "/cache/train1"
+    for curDir, dirs, files in os.walk(config.outputs_dir):
+        for file in files:
+            if file.endswith('.ckpt'):
+
+                config.checkpoint_file_path = os.path.join(curDir,file)
+                print("get_config.checkpoint_file_path:",config.checkpoint_file_path)
+                run_export()
+
+
+def main():
+    train()
+    freeze_model()
+
 
 if __name__ == "__main__":
-    train()
+    main()
