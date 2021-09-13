@@ -13,16 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#include "Alexnet.h"
-#include "MxBase/DeviceManager/DeviceManager.h"
-#include "MxBase/Log/Log.h"
-#include <map>
 #include <memory>
 #include <string>
 #include <vector>
-
-
+#include <map>
+#include "Alexnet.h"
+#include "MxBase/DeviceManager/DeviceManager.h"
+#include "MxBase/Log/Log.h"
 
 namespace {
     const uint32_t YUV_BYTE_NU = 3;
@@ -59,12 +56,10 @@ APP_ERROR Alexnet::Init(const InitParam &initParam) {
     MxBase::ConfigData configData;
     const std::string softmax = initParam.softmax ? "true" : "false";
     const std::string checkTensor = initParam.checkTensor ? "true" : "false";
-
     configData.SetJsonValue("CLASS_NUM", std::to_string(initParam.classNum));
     configData.SetJsonValue("TOP_K", std::to_string(initParam.topk));
     configData.SetJsonValue("SOFTMAX", softmax);
     configData.SetJsonValue("CHECK_MODEL", checkTensor);
-
     auto jsonStr = configData.GetCfgJson().serialize();
     std::map<std::string, std::shared_ptr<void>> config;
     config["postProcessConfigContent"] = std::make_shared<std::string>(jsonStr);
@@ -76,7 +71,6 @@ APP_ERROR Alexnet::Init(const InitParam &initParam) {
         LogError << "AlexnetPostProcess init failed, ret=" << ret << ".";
         return ret;
     }
-
     return APP_ERR_OK;
 }
 
@@ -112,7 +106,6 @@ APP_ERROR Alexnet::CVMatToTensorBase(const cv::Mat &imageMat, MxBase::TensorBase
         LogError << GetError(ret) << "Memory malloc failed.";
         return ret;
     }
-
     std::vector<uint32_t> shape = {imageMat.rows * YUV444_RGB_WIDTH_NU, static_cast<uint32_t>(imageMat.cols)};
     tensorBase = TensorBase(memoryDataDst, false, shape, TENSOR_DTYPE_UINT8);
     return APP_ERR_OK;
@@ -148,7 +141,6 @@ APP_ERROR Alexnet::Inference(const std::vector<MxBase::TensorBase> &inputs,
     return APP_ERR_OK;
 }
 
-
 APP_ERROR Alexnet::PostProcess(const std::vector<MxBase::TensorBase> &inputs,
                                         std::vector<std::vector<MxBase::ClassInfo>> &clsInfos) {
     APP_ERROR ret = post_->Process(inputs, clsInfos);
@@ -159,19 +151,18 @@ APP_ERROR Alexnet::PostProcess(const std::vector<MxBase::TensorBase> &inputs,
     return APP_ERR_OK;
 }
 
-APP_ERROR Alexnet::SaveResult(const std::string &imgPath, const std::vector<std::vector<MxBase::ClassInfo>> &batchClsInfos) {
+APP_ERROR Alexnet::SaveResult(const std::string &imgPath, \
+const std::vector<std::vector<MxBase::ClassInfo>> &batchClsInfos) {
     LogInfo << "image path" << imgPath;
     std::string fileName = imgPath.substr(imgPath.find_last_of("/") + 1);
     size_t dot = fileName.find_last_of(".");
     std::string resFileName = "./result/" + fileName.substr(0, dot) + "_1.txt";
     LogInfo << "file path for saving result" << resFileName;
-
     std::ofstream outfile(resFileName);
     if (outfile.fail()) {
         LogError << "Failed to open result file: ";
         return APP_ERR_COMM_FAILURE;
     }
-
     uint32_t batchIndex = 0;
     for (auto clsInfos : batchClsInfos) {
         std::string resultStr;
@@ -180,7 +171,6 @@ APP_ERROR Alexnet::SaveResult(const std::string &imgPath, const std::vector<std:
             " classIndex:" <<  clsInfo.classId;
             resultStr += std::to_string(clsInfo.classId) + " ";
         }
-
         outfile << resultStr << std::endl;
         batchIndex++;
     }
@@ -189,7 +179,6 @@ APP_ERROR Alexnet::SaveResult(const std::string &imgPath, const std::vector<std:
 }
 
 APP_ERROR Alexnet::Process(const std::string &imgPath) {
-    
     cv::Mat imageMat;
     APP_ERROR ret = ReadImage(imgPath, imageMat);
     if (ret != APP_ERR_OK) {
@@ -201,17 +190,13 @@ APP_ERROR Alexnet::Process(const std::string &imgPath) {
     LogError << "data1122" <<  imageMat.size();
     std::vector<MxBase::TensorBase> inputs = {};
     std::vector<MxBase::TensorBase> outputs = {};
-
     TensorBase tensorBase;
     ret = CVMatToTensorBase(imageMat, tensorBase);
     if (ret != APP_ERR_OK) {
         LogError << "CVMatToTensorBase failed, ret=" << ret << ".";
         return ret;
     }
-
     inputs.push_back(tensorBase);
-    
-
     auto startTime = std::chrono::high_resolution_clock::now();
     ret = Inference(inputs, outputs);
     auto endTime = std::chrono::high_resolution_clock::now();
@@ -228,13 +213,10 @@ APP_ERROR Alexnet::Process(const std::string &imgPath) {
         LogError << "PostProcess failed, ret=" << ret << ".";
         return ret;
     }
-    
     ret = SaveResult(imgPath, BatchClsInfos);
-    
     if (ret != APP_ERR_OK) {
         LogError << "Save infer results into file failed. ret = " << ret << ".";
         return ret;
     }
-
     return APP_ERR_OK;
 }
