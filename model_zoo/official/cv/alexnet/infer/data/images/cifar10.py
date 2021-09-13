@@ -51,7 +51,7 @@ def cifar10_img(file_dir):
         with open("test_label.txt", "a") as f:
             f.write(img_label + " "*10 + str(test_dict[b'labels'][m]))
             f.write("\n") 
-    print(test_data_name + ' is done')
+    print("{} is done".format(test_data_name))
     print('Finish transforming to image')
 if __name__ == '__main__':
     file_dir = './cifar-10-batches-py'
