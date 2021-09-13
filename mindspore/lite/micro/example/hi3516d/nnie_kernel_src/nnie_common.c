@@ -834,7 +834,6 @@ int NnieCommCreate(NnieRunCfg *nnie_run_cfg, char *model_buf, int size, int **in
     LOGE("NnieParamInit failed!");
     return HI_FAILURE;
   }
-  nnie_run_cfg->run_idx_.seg_idx_ = 0;
   return HI_SUCCESS;
 }
 

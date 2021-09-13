@@ -72,6 +72,36 @@ static int SvpSysExit() {
   return HI_SUCCESS;
 }
 
+static int FillRoiPooling(NnieRunCfg *cfg, NnieTensors *inputs, int idx) {
+  int *roi_shape = inputs->shape_[idx];
+  if (roi_shape[1] != NNIE_COORDI_NUM) {
+    LOGE("Roi shape err!");
+    return HI_FAILURE;
+  }
+
+  if (roi_shape[0] > (int64_t)(cfg->cfg_.max_roi_num_)) {
+    LOGE("NNIE_RUNTIME_CONFIG_PATH: The maximum [max_roi_num] value set is less than the actual value: %d < %d.",
+         cfg->cfg_.max_roi_num_, (int)(roi_shape[0]));
+    return HI_FAILURE;
+  }
+  cfg->param_.rpn_bbox_.unShape.stWhc.u32Height = roi_shape[0];
+  HI_U32 dst_stride = cfg->param_.rpn_bbox_.u32Stride;
+  HI_S32 *proposal_result = NNIE_CONVERT_64BIT_ADDR(HI_S32, cfg->param_.rpn_bbox_.u64VirAddr);
+  float *float_src_data = (float *)(inputs->data_[idx]);
+
+  for (size_t j = 0; j < cfg->param_.rpn_bbox_.unShape.stWhc.u32Height; j++) {
+    proposal_result[dst_stride / sizeof(HI_U32) * j] = *(float_src_data++) * NNIE_QUANT_BASE;
+    proposal_result[dst_stride / sizeof(HI_U32) * j + 1] = *(float_src_data++) * NNIE_QUANT_BASE;
+    proposal_result[dst_stride / sizeof(HI_U32) * j + 2] = *(float_src_data++) * NNIE_QUANT_BASE;
+    proposal_result[dst_stride / sizeof(HI_U32) * j + 3] = *(float_src_data++) * NNIE_QUANT_BASE;
+  }
+  NnieMemFlushCache(cfg->param_.rpn_bbox_.u64PhyAddr,
+                    NNIE_CONVERT_64BIT_ADDR(HI_VOID, cfg->param_.rpn_bbox_.u64VirAddr),
+                    dst_stride * cfg->param_.rpn_bbox_.unShape.stWhc.u32Height);
+
+  return HI_SUCCESS;
+}
+
 int NnieInit(NnieHandle *h, NnieTensors *inputs) {
   if (SvpSysInit() != HI_SUCCESS) return HI_FAILURE;
   if (NnieCommCreate(&h->cfg_, h->model_buf_, h->buf_size_, inputs->shape_, inputs->shape_len_, inputs->name_,
@@ -87,23 +117,24 @@ int NnieFillData(NnieHandle *h, NnieTensors *inputs) {
   SVP_NNIE_MODEL_S *model = h->cfg_.param_.model_;
   unsigned int seg_id = h->cfg_.run_idx_.seg_idx_;
   bool run_box = false;
+  size_t i, j;
   if (model->astSeg[seg_id].enNetType == SVP_NNIE_NET_TYPE_ROI) {
-    // run_box = true;
-    // for (i = 0; i < input_size; i++) {
-    //   if (!strcmp(input_name[i], "proposal")) {
-    //     FillRoiPooling(inputs[i]);
-    //     break;
-    //   }
-    // }
-    // if (i == input_size) {
-    //   LOGE("Can't find proposal out!");
-    //   return RET_ERROR;
-    // }
+    run_box = true;
+    for (i = 0; i < inputs->size_; i++) {
+      if (!strcmp(inputs->name_[i], "proposal")) {
+        if (FillRoiPooling(&h->cfg_, inputs, i)) return HI_FAILURE;
+        break;
+      }
+    }
+    if (i == inputs->size_) {
+      LOGE("Can't find proposal out!");
+      return HI_FAILURE;
+    }
   } else if (inputs->size_ < 1 || inputs->size_ != model->astSeg[seg_id].u16SrcNum) {
     LOGE("Input Size Err!");
     return HI_FAILURE;
   }
-  size_t i, j;
+
   for (i = 0; i < model->astSeg[seg_id].u16SrcNum; i++) {
     if (h->cfg_.param_.mem_cfg_.seg_[seg_id].src_node_[i]) {
       continue;
@@ -147,19 +178,6 @@ int NnieRun(NnieHandle *h, NnieTensors *outputs) {
     LOGE("seg%d: %d output tensors are required, but there are %d outputs.", seg_id, model->astSeg[seg_id].u16DstNum,
          outputs->size_);
     return HI_FAILURE;
-  }
-  if (run_box) {
-    // for (i = 0; i < output_size; i++) {
-    //   if (output_dtype[i] == NNIE_FLOAT32) {
-    //     auto ptr_shape = (*outputs)[i]->shape();
-    //     int max_roi_num = nnie_cfg_.param_.seg_data_[nnie_cfg_.run_idx_.seg_idx_ - 1].dst_[0].u32Num;
-    //     ptr_shape.insert(ptr_shape.begin(), max_roi_num);
-    //     (*outputs)[i]->set_shape(ptr_shape);
-    //   } else {
-    //     LOGE("Unsupported DataType!");
-    //     return RET_ERROR;
-    //   }
-    // }
   }
   for (i = 0; i < model->astSeg[seg_id].u16DstNum; i++) {
     if (h->cfg_.param_.mem_cfg_.seg_[seg_id].dst_node_[i]) {

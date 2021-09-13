@@ -16,6 +16,8 @@
 #ifndef MINDSPORE_LITE_SRC_RUNTIME_AGENT_NNIE_NNIE_MICRO_H_
 #define MINDSPORE_LITE_SRC_RUNTIME_AGENT_NNIE_NNIE_MICRO_H_
 
+#define MAX_TENSOR_NUM 16
+
 #include "nnie_common.h"
 
 typedef struct {
@@ -27,11 +29,11 @@ typedef struct {
 } NnieHandle;
 
 typedef struct {
-  void **data_;
-  char **name_;
-  int **shape_;
-  int *shape_len_;
-  NnieDataType *dtype_;
+  void *data_[MAX_TENSOR_NUM];
+  char *name_[MAX_TENSOR_NUM];
+  int *shape_[MAX_TENSOR_NUM];
+  int shape_len_[MAX_TENSOR_NUM];
+  NnieDataType dtype_[MAX_TENSOR_NUM];
   int size_;
 } NnieTensors;
 
