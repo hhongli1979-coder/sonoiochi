@@ -25,7 +25,7 @@ from StreamManagerApi import StreamManagerApi
 from StreamManagerApi import MxDataInput
 
 
-if __name__ == '__main__':
+def run():
     # init stream manager
     stream_manager_api = StreamManagerApi()
     ret = stream_manager_api.InitManager()
@@ -88,3 +88,6 @@ if __name__ == '__main__':
 
     # destroy streams
     stream_manager_api.DestroyAllStreams()
+
+if __name__ == '__main__':
+    run()
