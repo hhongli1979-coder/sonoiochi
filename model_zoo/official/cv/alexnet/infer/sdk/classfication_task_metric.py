@@ -39,7 +39,6 @@ def cre_groundtruth_dict(gtfile_path):
                 img_gt_dict[gen_file_name(gtfile)] = ret
     return img_gt_dict
 
-
 def cre_groundtruth_dict_fromtxt(gtfile_path):
     """
     :param filename: file contains the imagename and label number
@@ -54,7 +53,6 @@ def cre_groundtruth_dict_fromtxt(gtfile_path):
             img_lab = temp[-1]
             img_gt_dict[img_name] = img_lab
     return img_gt_dict
-
 
 def load_statistical_predict_result(filepath):
     """
@@ -82,7 +80,6 @@ def load_statistical_predict_result(filepath):
                 data_vec[ind] = np.int(cls_ind)
     return data_vec, n_label, in_type, color
 
-
 def create_visualization_statistical_result(prediction_file_path,
                                             result_store_path, json_file,
                                             img_gt_dict, topn=5):
@@ -90,7 +87,6 @@ def create_visualization_statistical_result(prediction_file_path,
     table_dict = {}
     table_dict["title"] = "Overall statistical evaluation"
     table_dict["value"] = []
-
     count = 0
     res_cnt = 0
     n_labels = ""
@@ -112,7 +108,6 @@ def create_visualization_statistical_result(prediction_file_path,
             real_label = int(gt) + 1
         else:
             real_label = int(gt)
-
         res_cnt = min(len(prediction), topn)
         for i in range(res_cnt):
             if str(real_label) == str(int(prediction[i])):
@@ -133,7 +128,6 @@ def create_visualization_statistical_result(prediction_file_path,
                                         "value": str(round(accuracy[i] * 100, 2)) + '%'})
         json.dump(table_dict, writer)
     writer.close()
-
 
 if __name__ == '__main__':
     folder_davinci_target = sys.argv[1]
