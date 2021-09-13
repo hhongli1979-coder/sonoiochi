@@ -84,9 +84,9 @@ def load_statistical_predict_result(filepath):
 
 
 def create_visualization_statistical_result(prediction_file_path,
-                                            result_store_path, json_file_name,
+                                            result_store_path, json_file,
                                             img_gt_dict, topn=5):
-    writer = open(os.path.join(result_store_path, json_file_name), 'w')
+    writer = open(os.path.join(result_store_path, json_file), 'w')
     table_dict = {}
     table_dict["title"] = "Overall statistical evaluation"
     table_dict["value"] = []
@@ -139,7 +139,7 @@ if __name__ == '__main__':
     folder_davinci_target = sys.argv[1]
     annotation_file_path = sys.argv[2]
     result_json_path = sys.argv[3]
-    json_file_name = sys.argv[4]
+    json_file = sys.argv[4]
     if not os.path.exists(folder_davinci_target):
         print("Target file folder does not exist.")
     if not os.path.exists(annotation_file_path):
@@ -150,5 +150,5 @@ if __name__ == '__main__':
         print("json_file_name  doesn't exist.")
     img_label_dict = cre_groundtruth_dict_fromtxt(annotation_file_path)
     create_visualization_statistical_result(folder_davinci_target,
-                                            result_json_path, json_file_name,
+                                            result_json_path, json_file,
                                             img_label_dict, topn=5)
