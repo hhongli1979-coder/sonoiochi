@@ -25,9 +25,6 @@ import sys
 import numpy as np
 import moxing as mox
 
-
-
-
 from src.model_utils.moxing_adapter import moxing_wrapper
 from src.model_utils.device_adapter import get_device_id, get_device_num, get_rank_id, get_job_id
 from src.dataset import create_dataset_cifar10, create_dataset_imagenet
@@ -48,8 +45,6 @@ from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore.common import set_seed
 
 sys.path.append(os.path.join(os.path.abspath(os.path.dirname(__file__)), '../'))
-
-
 
 parser = argparse.ArgumentParser(description='Image classification')
 parser.add_argument("--enable_modelarts", type=bool, default=True, help="")
@@ -81,7 +76,6 @@ config = parser.parse_args()
 
 set_seed(1)
 
-
 def modelarts_pre_process():
     #pass
     config.ckpt_path = os.path.join(config.output_path, str(get_rank_id()), config.checkpoint_path)
@@ -89,7 +83,6 @@ def modelarts_pre_process():
 def frozen_to_air(net, args):
     param_dict = load_checkpoint(args.get("ckpt_file"))
     load_param_into_net(net, param_dict)
-
     input_arr = Tensor(np.zeros([args.get("batch_size"), \
     3, args.get("image_height"), args.get("image_width")], np.float32))
     export(net, input_arr, file_name=args.get("file_name"), file_format=args.get("file_format"))
@@ -191,15 +184,8 @@ def train_alexnet_model():
     print("============== Starting Training ==============")
     model.train(config.epoch_size, ds_train, callbacks=[time_cb, ckpoint_cb, LossMonitor()],
                 dataset_sink_mode=config.dataset_sink_mode, sink_size=config.sink_size)
-    if device_num > 1:
-        ckpt_list = glob.glob(str(ckpt_save_dir) + "/*alexnet*.ckpt")
-        print(ckpt_list)
-        if not ckpt_list:
-            print("ckpt file not generated")
-            ckpt_list.sort(key=os.path.getmtime)
-    else:
-        ckpt_list = glob.glob(str(ckpt_save_dir) + "*alexnet*.ckpt")
-        if not ckpt_list:
+    ckpt_list = glob.glob(str(ckpt_save_dir) + "/*alexnet*.ckpt")
+    if not ckpt_list:
             print("ckpt file not generated")
             ckpt_list.sort(key=os.path.getmtime)
     ckpt_model = ckpt_list[-1]
