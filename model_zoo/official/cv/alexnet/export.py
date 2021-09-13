@@ -46,7 +46,7 @@ def export_alexnet():
         net = AlexNet(num_classes=config.num_classes)
         param_dict = load_checkpoint(config.ckpt_file)
         load_param_into_net(net, param_dict)
-        input_arr = Tensor(np.zeros([config.batch_size, 3, config.image_height, config.image_width]), ms.float32)
+        input_arr = Tensor(np.zeros([1, 3, config.image_height, config.image_width]), ms.float32)
         export(net, input_arr, file_name=config.file_name, file_format=config.file_format)
 
 if __name__ == '__main__':

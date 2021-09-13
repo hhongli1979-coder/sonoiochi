@@ -85,7 +85,7 @@ def create_dataset_imagenet(cfg, dataset_path, batch_size=32, repeat_num=1, trai
 
     num_parallel_workers = 16
     if device_num == 1:
-        num_parallel_workers = 48
+        num_parallel_workers = 8
         ds.config.set_prefetch_size(8)
     else:
         ds.config.set_numa_enable(True)
