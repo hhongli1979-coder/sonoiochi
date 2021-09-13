@@ -211,11 +211,8 @@ def train_alexnet_model():
                           "image_height": 227,
                           "image_width": 227,
                           "file_name": "/cache/train/alexnet",
-                          "file_format": "AIR"
-                           }
-
+                          "file_format": "AIR"}
     frozen_to_air(network, frozen_to_air_args)
-
     mox.file.copy_parallel(config.output_path, config.train_url)
 
 if __name__ == "__main__":
