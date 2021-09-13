@@ -34,7 +34,7 @@ def get_last_ckpt():
     ckpts = glob.glob(ckpt_pattern)
     if not ckpts:
         print(f"Cant't found ckpt in {ma.CACHE_TRAIN_OUT_URL}")
-        return
+        return None
     ckpts.sort(key=os.path.getmtime)
     return ckpts[-1]
 

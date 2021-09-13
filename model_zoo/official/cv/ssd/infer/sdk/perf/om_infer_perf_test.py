@@ -19,7 +19,6 @@ import threading
 import time
 from datetime import datetime
 from threading import Lock
-
 import MxpiDataType_pb2 as MxpiDataType
 import cv2
 from StreamManagerApi import InProtobufVector
@@ -145,7 +144,7 @@ def draw_image(input_image, bboxes, output_img):
         color_key = index % 10
         color = color_index_dict.get(color_key)
         # Coordinate must be integer.
-        bbox = list(map(lambda cor: int(cor), bbox))
+        # bbox = list(map(lambda cor: int(cor), bbox))
         # pdb.set_trace()
         cv2.rectangle(image, (bbox[0], bbox[1]), (bbox[2], bbox[3]), color, 2)
 
@@ -165,22 +164,23 @@ def draw_img_fun(img_id, bboxes):
 def trans_class_id(k):
     if 1 <= k <= 11:
         return k
-    elif 12 <= k <= 24:
+    if 12 <= k <= 24:
         return k + 1
-    elif 25 <= k <= 26:
+    if 25 <= k <= 26:
         return k + 2
-    elif 27 <= k <= 40:
+    if 27 <= k <= 40:
         return k + 4
-    elif 41 <= k <= 60:
+    if 41 <= k <= 60:
         return k + 5
-    elif k == 61:
+    if k == 61:
         return k + 6
-    elif k == 62:
+    if k == 62:
         return k + 8
-    elif 63 <= k <= 73:
+    if 63 <= k <= 73:
         return k + 9
-    elif 74 <= k <= 80:
+    if 74 <= k <= 80:
         return k + 10
+    return k
 
 
 def parse_result(img_id, json_content):
@@ -340,8 +340,7 @@ def infer_imgs_in_dir_with_open_cv():
     imgs = [
         img_name
         for img_name in os.listdir(input_dir)
-        if "boxed" not in img_name
-           and img_name.lower().endswith((".jpg", ".jpeg"))
+        if "boxed" not in img_name and img_name.lower().endswith((".jpg", ".jpeg"))
     ]
 
     img_file_names = [

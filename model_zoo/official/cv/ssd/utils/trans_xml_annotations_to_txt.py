@@ -16,15 +16,6 @@
 import os
 from collections import defaultdict
 
-"""
-Create txt files from Kaggle micorcontroller detection dataset
-
-
-IMG_20181228_101826.jpg,800,600,Arduino_Nano,317,265,556,342
-
-==> train2017/0000001.jpg 0,259,401,459,7 35,28,324,201,2 0,30,59,80,2
-
-"""
 class_names = "Arduino Nano,ESP8266,Raspberry Pi 3,Heltec ESP32 Lora".split(',')
 class_map = dict(zip(class_names, range(1, len(class_names) + 1)))
 print(class_map)

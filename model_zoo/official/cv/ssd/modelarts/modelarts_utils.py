@@ -18,7 +18,9 @@ import argparse
 import ast
 import os
 import sys
-from os.path import join, dirname, realpath
+from os.path import join
+from os.path import dirname
+from os.path import realpath
 
 import moxing as mox
 from src import config as src_config
