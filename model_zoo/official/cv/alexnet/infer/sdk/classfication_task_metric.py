@@ -35,8 +35,8 @@ def cre_groundtruth_dict(gtfile_path):
     :return: dictionary key imagename, value is label number
     """
     img_gt_dict = {}
-    for gtfile in os.listdir(gtfile_path):
-        if (gtfile != LABEL_FILE):
+    for gt_file in os.listdir(gtfile_path):
+        if (gt_file != LABEL_FILE):
             with open(os.path.join(gtfile_path, gtfile), 'r') as f:
                 gt = json.load(f)
                 ret = gt["image"]["annotations"][0]["category_id"]

@@ -17,10 +17,14 @@
 #include "Alexnet.h"
 #include "MxBase/DeviceManager/DeviceManager.h"
 #include "MxBase/Log/Log.h"
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
 
 
 
-namespace{
+namespace {
     const uint32_t YUV_BYTE_NU = 3;
     const uint32_t YUV_BYTE_DE = 2;
     const uint32_t VPC_H_ALIGN = 2;
@@ -28,8 +32,7 @@ namespace{
 
 }
 
-APP_ERROR Alexnet::Init(const InitParam &initParam)
-{
+APP_ERROR Alexnet::Init(const InitParam &initParam) {
     deviceId_ = initParam.deviceId;
     APP_ERROR ret = MxBase::DeviceManager::GetInstance()->InitDevices();
     if (ret != APP_ERR_OK) {
@@ -77,8 +80,7 @@ APP_ERROR Alexnet::Init(const InitParam &initParam)
     return APP_ERR_OK;
 }
 
-APP_ERROR Alexnet::DeInit()
-{
+APP_ERROR Alexnet::DeInit() {
     dvppWrapper_->DeInit();
     model_->DeInit();
     post_->DeInit();
@@ -86,26 +88,20 @@ APP_ERROR Alexnet::DeInit()
     return APP_ERR_OK;
 }
 
-
-APP_ERROR Alexnet::ReadImage(const std::string &imgPath,  cv::Mat &imageMat)
-{   
+APP_ERROR Alexnet::ReadImage(const std::string &imgPath,  cv::Mat &imageMat) {
     imageMat = cv::imread(imgPath, cv::IMREAD_COLOR);
     LogError << "data" <<  imageMat.size();
     return APP_ERR_OK;
 }
 
-APP_ERROR Alexnet::ResizeImage(const cv::Mat &srcImageMat, cv::Mat &dstImageMat)
-{
+APP_ERROR Alexnet::ResizeImage(const cv::Mat &srcImageMat, cv::Mat &dstImageMat) {
     static constexpr uint32_t resizeHeight = 227;
     static constexpr uint32_t resizeWidth = 227;
-
     cv::resize(srcImageMat, dstImageMat, cv::Size(resizeWidth, resizeHeight));
     return APP_ERR_OK;
 }
 
-
-APP_ERROR Alexnet::CVMatToTensorBase(const cv::Mat &imageMat, MxBase::TensorBase &tensorBase)
-{
+APP_ERROR Alexnet::CVMatToTensorBase(const cv::Mat &imageMat, MxBase::TensorBase &tensorBase) {
     const uint32_t dataSize =  imageMat.cols *  imageMat.rows * YUV444_RGB_WIDTH_NU;
     LogInfo << "image size after crop" << imageMat.cols << " " << imageMat.rows;
     MemoryData memoryDataDst(dataSize, MemoryData::MEMORY_DEVICE, deviceId_);
@@ -123,8 +119,7 @@ APP_ERROR Alexnet::CVMatToTensorBase(const cv::Mat &imageMat, MxBase::TensorBase
 }
 
 APP_ERROR Alexnet::Inference(const std::vector<MxBase::TensorBase> &inputs,
-                                      std::vector<MxBase::TensorBase> &outputs)
-{
+                                      std::vector<MxBase::TensorBase> &outputs) {
     auto dtypes = model_->GetOutputDataType();
     for (size_t i = 0; i < modelDesc_.outputTensors.size(); ++i) {
         std::vector<uint32_t> shape = {};
@@ -155,8 +150,7 @@ APP_ERROR Alexnet::Inference(const std::vector<MxBase::TensorBase> &inputs,
 
 
 APP_ERROR Alexnet::PostProcess(const std::vector<MxBase::TensorBase> &inputs,
-                                        std::vector<std::vector<MxBase::ClassInfo>> &clsInfos)
-{
+                                        std::vector<std::vector<MxBase::ClassInfo>> &clsInfos) {
     APP_ERROR ret = post_->Process(inputs, clsInfos);
     if (ret != APP_ERR_OK) {
         LogError << "Process failed, ret=" << ret << ".";
@@ -165,8 +159,7 @@ APP_ERROR Alexnet::PostProcess(const std::vector<MxBase::TensorBase> &inputs,
     return APP_ERR_OK;
 }
 
-APP_ERROR Alexnet::SaveResult(const std::string &imgPath, const std::vector<std::vector<MxBase::ClassInfo>> &batchClsInfos)
-{
+APP_ERROR Alexnet::SaveResult(const std::string &imgPath, const std::vector<std::vector<MxBase::ClassInfo>> &batchClsInfos) {
     LogInfo << "image path" << imgPath;
     std::string fileName = imgPath.substr(imgPath.find_last_of("/") + 1);
     size_t dot = fileName.find_last_of(".");
@@ -195,8 +188,7 @@ APP_ERROR Alexnet::SaveResult(const std::string &imgPath, const std::vector<std:
     return APP_ERR_OK;
 }
 
-APP_ERROR Alexnet::Process(const std::string &imgPath)
-{
+APP_ERROR Alexnet::Process(const std::string &imgPath) {
     
     cv::Mat imageMat;
     APP_ERROR ret = ReadImage(imgPath, imageMat);

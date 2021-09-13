@@ -1,6 +1,7 @@
+import os
 import cv2
 import numpy as np
-import os
+
 
 
 
@@ -10,45 +11,34 @@ def unpickle(file):
     with open(file, 'rb') as fo:
         dict = pickle.load(fo, encoding='bytes')
     return dict
- 
 loc_1 = './train_cifar10/'
 loc_2 = './test_cifar10/'
- 
 
 if os.path.exists(loc_1) == False:
     os.mkdir(loc_1)
 if os.path.exists(loc_2) == False:
     os.mkdir(loc_2)
- 
- 
 
 def cifar10_img(file_dir):
-    for i in range(1,6):
-        data_name = file_dir + '/'+'data_batch_'+ str(i)
+    for i in range(1, 6):
+        data_name = file_dir + '/'+'data_batch_' + str(i)
         data_dict = unpickle(data_name)
         print(data_name + ' is processing')
- 
         for j in range(10000):
-            img = np.reshape(data_dict[b'data'][j],(3,32,32))
-            img = np.transpose(img,(1,2,0))
+            img = np.reshape(data_dict[b'data'][j], (3, 32, 32))
+            img = np.transpose(img, (1, 2, 0))
            
-            img = cv2.cvtColor(img,cv2.COLOR_BGR2RGB)
+            img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
             img_name = loc_1 + str(data_dict[b'labels'][j]) + str((i)*10000 + j) + '.jpg'
-            cv2.imwrite(img_name,img)
- 
+            cv2.imwrite(img_name, img)
         print(data_name + ' is done')
- 
- 
     test_data_name = file_dir + '/test_batch'
     print(test_data_name + ' is processing')
     test_dict = unpickle(test_data_name)
- 
     for m in range(10):
         img = np.reshape(test_dict[b'data'][m], (3, 32, 32))
         img = np.transpose(img, (1, 2, 0))
-    
         img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
-        
         img_name = loc_2 + str(test_dict[b'labels'][m]) + str(10000 + m) + '.jpg'
         img_label = str(test_dict[b'labels'][m]) + str(10000 + m) + '.jpg'
         cv2.imwrite(img_name, img)

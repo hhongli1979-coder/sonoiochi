@@ -23,8 +23,7 @@ namespace {
 const uint32_t CLASS_NUM = 10;
 }
 
-APP_ERROR ScanImages(const std::string &path, std::vector<std::string> &imgFiles)
-{
+APP_ERROR ScanImages(const std::string &path, std::vector<std::string> &imgFiles) {
     DIR *dirPtr = opendir(path.c_str());
     if (dirPtr == nullptr) {
         LogError << "opendir failed. dir:" << path << path.c_str();
@@ -45,8 +44,7 @@ APP_ERROR ScanImages(const std::string &path, std::vector<std::string> &imgFiles
 }
 
 
-int main(int argc, char* argv[])
-{
+int main(int argc, char* argv[]) {
     if(argc <= 1) {
         LogWarn << "Please input image path, such as './alexnet image_dir'";
         return APP_ERR_OK;
@@ -62,7 +60,7 @@ int main(int argc, char* argv[])
     initParam.modelPath = "../data/models/alexnet_bs1.om";
     auto alexnet = std::make_shared<Alexnet>();
     APP_ERROR ret = alexnet->Init(initParam);
-    if (ret != APP_ERR_OK){
+    if (ret != APP_ERR_OK) {
         LogError << "AlexnetClassify init failed, ret=" << ret << ".";
         return ret;
     }
@@ -74,7 +72,7 @@ int main(int argc, char* argv[])
         return ret;
     }
     auto startTime = std::chrono::high_resolution_clock::now();
-    for (auto &imgFile : imgFilePaths){
+    for (auto &imgFile : imgFilePaths) {
         ret = alexnet->Process(imgFile);
         if(ret !=APP_ERR_OK) {
             LogError << "AlexnetClassify process failed, ret=" << ret << ".";

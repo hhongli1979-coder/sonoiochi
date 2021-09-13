@@ -22,7 +22,9 @@
 #include "MxBase/ModelInfer/ModelInferenceProcessor.h"
 #include "MxBase/postprocess/include/ClassPostProcessors/Resnet50PostProcess.h"
 #include "MxBase/Tensor/TensorContext/TensorContext.h"
-
+#include <string>
+#include <vector>
+#include <memory>
 
 struct InitParam {
     uint32_t deviceId;
