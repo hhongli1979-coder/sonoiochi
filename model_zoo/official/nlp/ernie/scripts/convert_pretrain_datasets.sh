@@ -52,7 +52,7 @@ MODEL_PATH=${CUR_DIR}/pretrain_models/converted
 
 # ner task
 # train dataset
-python ${CUR_DIR}/src/pretrain_reader.py  \
+python -m src.pretrain_reader  \
     --vocab_path="${MODEL_PATH}/vocab.txt" \
     --max_seq_len=512 \
     --random_seed=1 \

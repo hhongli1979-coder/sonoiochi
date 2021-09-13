@@ -13,12 +13,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-if [ $# -ne 3 ]
+if [ $# -ne 4 ]
 then
     echo "=============================================================================================================="
     echo "Please run the script as: "
-    echo "sh convert_finetune_dataset.sh [DATASET_PATH] [OUTPUT_PATH] [TASK_TYPE]"
-    echo "for example: sh scripts/convert_finetune_dataset.sh /path/msra_ner/ /path/msra_ner/mindrecord/ msra_ner"
+    echo "sh convert_finetune_dataset.sh [DATASET_PATH] [OUTPUT_PATH] [TASK_TYPE] [MODEL_DIR]"
+    echo "for example: sh scripts/convert_finetune_dataset.sh /path/msra_ner/ /path/msra_ner/mindrecord/ msra_ner /path/pretrain_models/"
     echo "TASK_TYPE including [msra_ner, chnsenticorp, xnli, dbqa, drcd, cmrc]"
     echo "It is better to use absolute path."
     echo "=============================================================================================================="
@@ -44,8 +44,7 @@ OUTPUT_PATH=$(get_real_path $2)
 echo $OUTPUT_PATH
 if [ ! -d $OUTPUT_PATH ]
 then
-    echo "error: OUTPUT_PATH=$OUTPUT_PATH is not valid"
-exit 1
+    mkdir -p OUTPUT_PATH
 fi
 
 TASK_TYPE=$3
@@ -95,11 +94,11 @@ case $TASK_TYPE in
   esac
 
 CUR_DIR=`pwd`
-MODEL_PATH=${CUR_DIR}/pretrain_models/ernie
+MODEL_PATH=$(get_real_path $4)
 
 # ner task
 # train dataset
-python ${CUR_DIR}/src/finetune_task_reader.py  \
+python -m src.finetune_task_reader  \
     --task_type=$TASK_TYPE \
     --label_map_config="${DATASET_PATH}/label_map.json" \
     --vocab_path="${MODEL_PATH}/vocab.txt" \
@@ -113,7 +112,7 @@ python ${CUR_DIR}/src/finetune_task_reader.py  \
     --is_training="true"
 
 # dev dataset
-python ${CUR_DIR}/src/finetune_task_reader.py  \
+python -m src.finetune_task_reader  \
     --task_type=$TASK_TYPE \
     --label_map_config="${DATASET_PATH}/label_map.json" \
     --vocab_path="${MODEL_PATH}/vocab.txt" \
@@ -129,7 +128,7 @@ python ${CUR_DIR}/src/finetune_task_reader.py  \
 # test dataset
 if [ ${HAVE_TEST} = "true" ]
 then
-  python ${CUR_DIR}/src/finetune_task_reader.py  \
+  python -m src.finetune_task_reader  \
       --task_type=$TASK_TYPE \
       --label_map_config="${DATASET_PATH}/label_map.json" \
       --vocab_path="${MODEL_PATH}/vocab.txt" \
@@ -142,3 +141,5 @@ then
       --shard_num=1 \
       --is_training="false"
 fi
+echo "============================================================"
+echo "convert $TASK_TYPE dataset finished!"

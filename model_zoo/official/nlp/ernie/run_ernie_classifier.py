@@ -34,7 +34,7 @@ from mindspore.train.model import Model
 from mindspore.train.callback import CheckpointConfig, ModelCheckpoint, TimeMonitor
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore.context import ParallelMode
-from mindspore.communication.management import init
+from mindspore.communication.management import init, get_rank, get_group_size
 
 _cur_dir = os.getcwd()
 
@@ -43,6 +43,8 @@ def do_train(task_type, dataset=None, network=None, load_checkpoint_path="", sav
     if load_checkpoint_path == "":
         raise ValueError("Pretrain model missed, finetune task must load pretrain model!")
     steps_per_epoch = 500
+    if context.get_context("device_target") == "GPU":
+        steps_per_epoch = dataset.get_dataset_size()
     # optimizer
     if optimizer_cfg.optimizer == 'AdamWeightDecay':
         lr_schedule = ErnieLearningRate(learning_rate=optimizer_cfg.AdamWeightDecay.learning_rate,
@@ -202,6 +204,12 @@ def run_classifier():
             init()
         elif args_opt.device_target == "GPU":
             init("nccl")
+            rank = get_rank()
+            device_num = get_group_size()
+            if args_opt.do_eval == "true" and rank == 0:
+                args_opt.do_eval = "true"
+            else:
+                args_opt.do_eval = "false"
             context.set_auto_parallel_context(parallel_mode=ParallelMode.AUTO_PARALLEL,
                                               gradients_mean=True)
         else:
@@ -222,8 +230,8 @@ def run_classifier():
         context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", device_id=args_opt.device_id)
     elif target == "GPU":
         context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
-        if ernie_net_cfg.compute_type != mstype.float32:
-            logger.warning('GPU only support fp32 temporarily, run with fp32.')
+        if ernie_net_cfg.compute_type != mstype.float32 and not args_opt.run_distribute:
+            #logger.warning('GPU only support fp32 temporarily, run with fp32.')
             ernie_net_cfg.compute_type = mstype.float32
     else:
         raise Exception("Target error, GPU or Ascend is supported.")
@@ -234,7 +242,7 @@ def run_classifier():
         ds = create_finetune_dataset(batch_size=args_opt.train_batch_size,
                                      repeat_count=1,
                                      data_file_path=args_opt.train_data_file_path,
-                                     rank_size=args_opt.device_num,
+                                     rank_size=device_num,
                                      rank_id=rank,
                                      do_shuffle=(args_opt.train_data_shuffle.lower() == "true"))
         do_train(args_opt.task_type + '-' + str(rank), ds, netwithloss,

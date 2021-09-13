@@ -29,7 +29,7 @@ from mindspore.train.model import Model
 from mindspore.train.callback import CheckpointConfig, ModelCheckpoint, TimeMonitor
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore.context import ParallelMode
-from mindspore.communication.management import init
+from mindspore.communication.management import init, get_rank, get_group_size
 from src.ernie_for_finetune import ErnieMRCCell, ErnieMRC
 from src.dataset import create_mrc_dataset
 from src.utils import make_directory, LossCallBack, LoadNewestCkpt, ErnieLearningRate
@@ -190,7 +190,13 @@ def run_mrc():
             init()
         elif args_opt.device_target == "GPU":
             init("nccl")
-            context.set_auto_parallel_context(parallel_mode=ParallelMode.AUTO_PARALLEL,
+            rank = get_rank()
+            device_num = get_group_size()
+            if args_opt.do_eval == "true" and rank == 0:
+                args_opt.do_eval = "true"
+            else:
+                args_opt.do_eval = "false"
+            context.set_auto_parallel_context(parallel_mode=ParallelMode.DATA_PARALLEL,
                                               gradients_mean=True)
         else:
             raise ValueError(args_opt.device_target)
@@ -198,9 +204,6 @@ def run_mrc():
         rank = 0
         device_num = 1
 
-    load_pretrain_checkpoint_path = args_opt.load_pretrain_checkpoint_path
-    save_finetune_checkpoint_path = args_opt.save_finetune_checkpoint_path
-    load_finetune_checkpoint_path = args_opt.load_finetune_checkpoint_path
     target = args_opt.device_target
     if target == "Ascend":
         context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", device_id=args_opt.device_id)
@@ -219,7 +222,7 @@ def run_mrc():
         ds = create_mrc_dataset(batch_size=args_opt.train_batch_size,
                                 repeat_count=repeat,
                                 data_file_path=args_opt.train_data_file_path,
-                                rank_size=args_opt.device_num,
+                                rank_size=device_num,
                                 rank_id=rank,
                                 do_shuffle=(args_opt.train_data_shuffle.lower() == "true"),
                                 drop_reminder=True)
