@@ -27,9 +27,10 @@ loc_2 = './test_cifar10/'
 
 def cifar10_img(file_dir):
     for i in range(1, 6):
+        data_name = os.path.join(file_dir,'/'+'data_batch_' + str(i))
         data_name = file_dir + '/'+'data_batch_' + str(i)
         data_dict = unpickle(data_name)
-        print(data_name + ' is processing')
+        print('{} is processing'.format(data_name))
         for j in range(10000):
             img = np.reshape(data_dict[b'data'][j], (3, 32, 32))
             img = np.transpose(img, (1, 2, 0))
@@ -38,8 +39,9 @@ def cifar10_img(file_dir):
             img_name = loc_1 + str(data_dict[b'labels'][j]) + str((i)*10000 + j) + '.jpg'
             cv2.imwrite(img_name, img)
         print(data_name + ' is done')
+        print('{} is done'.format(data_name))
     test_data_name = file_dir + '/test_batch'
-    print(test_data_name + ' is processing')
+    print('{} is processing'.format(test_data_name))
     test_dict = unpickle(test_data_name)
     for m in range(10):
         img = np.reshape(test_dict[b'data'][m], (3, 32, 32))
