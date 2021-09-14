@@ -14,14 +14,9 @@
  * limitations under the License.
  */
 
-#include <map>
-#include <string>
-#include <vector>
-#include <memory>
+#include "Resnext101ClassifyOpencv.h"
 #include "MxBase/DeviceManager/DeviceManager.h"
 #include "MxBase/Log/Log.h"
-#include "Resnext101ClassifyOpencv.h"
-
 // using namespace MxBase;
 namespace {
     const uint32_t YUV_BYTE_NU = 3;
@@ -29,7 +24,8 @@ namespace {
     const uint32_t VPC_H_ALIGN = 2;
 }
 
-APP_ERROR Resnext101ClassifyOpencv::Init(const InitParam &initParam) {
+APP_ERROR Resnext101ClassifyOpencv::Init(const InitParam &initParam)
+{
     deviceId_ = initParam.deviceId;
     APP_ERROR ret = MxBase::DeviceManager::GetInstance()->InitDevices();
     if (ret != APP_ERR_OK) {
@@ -76,7 +72,8 @@ APP_ERROR Resnext101ClassifyOpencv::Init(const InitParam &initParam) {
     return APP_ERR_OK;
 }
 
-APP_ERROR Resnext101ClassifyOpencv::DeInit() {
+APP_ERROR Resnext101ClassifyOpencv::DeInit()
+{
     dvppWrapper_->DeInit();
     model_->DeInit();
     post_->DeInit();
@@ -84,12 +81,14 @@ APP_ERROR Resnext101ClassifyOpencv::DeInit() {
     return APP_ERR_OK;
 }
 
-APP_ERROR Resnext101ClassifyOpencv::ReadImage(const std::string &imgPath, cv::Mat &imageMat) {
+APP_ERROR Resnext101ClassifyOpencv::ReadImage(const std::string &imgPath, cv::Mat &imageMat)
+{
     imageMat = cv::imread(imgPath, cv::IMREAD_COLOR);
     return APP_ERR_OK;
 }
 
-APP_ERROR Resnext101ClassifyOpencv::ResizeImage(const cv::Mat &srcImageMat, cv::Mat &dstImageMat) {
+APP_ERROR Resnext101ClassifyOpencv::ResizeImage(const cv::Mat &srcImageMat, cv::Mat &dstImageMat)
+{
     static constexpr uint32_t resizeHeight = 256;
     static constexpr uint32_t resizeWidth = 256;
 
@@ -97,50 +96,53 @@ APP_ERROR Resnext101ClassifyOpencv::ResizeImage(const cv::Mat &srcImageMat, cv::
     return APP_ERR_OK;
 }
 
-APP_ERROR Resnext101ClassifyOpencv::CVMatToTensorBase(const cv::Mat &imageMat, MxBase::TensorBase &tensorBase) {
-    const uint32_t dataSize =  imageMat.cols *  imageMat.rows * YUV444_RGB_WIDTH_NU;
+APP_ERROR Resnext101ClassifyOpencv::CVMatToTensorBase(const cv::Mat &imageMat, MxBase::TensorBase &tensorBase)
+{
+    const uint32_t dataSize =  imageMat.cols *  imageMat.rows * MxBase::YUV444_RGB_WIDTH_NU;
     LogInfo << "image size after crop" << imageMat.cols << " " << imageMat.rows;
-    MemoryData memoryDataDst(dataSize, MemoryData::MEMORY_DEVICE, deviceId_);
-    MemoryData memoryDataSrc(imageMat.data, dataSize, MemoryData::MEMORY_HOST_MALLOC);
+    MxBase::MemoryData memoryDataDst(dataSize, MxBase::MemoryData::MEMORY_DEVICE, deviceId_);
+    MxBase::MemoryData memoryDataSrc(imageMat.data, dataSize, MxBase::MemoryData::MEMORY_HOST_MALLOC);
 
-    APP_ERROR ret = MemoryHelper::MxbsMallocAndCopy(memoryDataDst, memoryDataSrc);
+    APP_ERROR ret = MxBase::MemoryHelper::MxbsMallocAndCopy(memoryDataDst, memoryDataSrc);
     if (ret != APP_ERR_OK) {
         LogError << GetError(ret) << "Memory malloc failed.";
         return ret;
     }
 
-    std::vector<uint32_t> shape = {imageMat.rows * YUV444_RGB_WIDTH_NU, static_cast<uint32_t>(imageMat.cols)};
-    tensorBase = TensorBase(memoryDataDst, false, shape, TENSOR_DTYPE_UINT8);
+    std::vector<uint32_t> shape = {imageMat.rows * MxBase::YUV444_RGB_WIDTH_NU, static_cast<uint32_t>(imageMat.cols)};
+    tensorBase = MxBase::TensorBase(memoryDataDst, false, shape, MxBase::TENSOR_DTYPE_UINT8);
     return APP_ERR_OK;
 }
-APP_ERROR Resnext101ClassifyOpencv::Crop(const cv::Mat &srcImageMat, cv::Mat &dstImageMat) {
+APP_ERROR Resnext101ClassifyOpencv::Crop(const cv::Mat &srcImageMat, cv::Mat &dstImageMat)
+{
     static cv::Rect rectOfImg(16, 16, 224, 224);
     dstImageMat = srcImageMat(rectOfImg).clone();
     return APP_ERR_OK;
 }
 
 APP_ERROR Resnext101ClassifyOpencv::Inference(const std::vector<MxBase::TensorBase> &inputs,
-                                      std::vector<MxBase::TensorBase> &outputs) {
+                                      std::vector<MxBase::TensorBase> &outputs)
+{
     auto dtypes = model_->GetOutputDataType();
     for (size_t i = 0; i < modelDesc_.outputTensors.size(); ++i) {
         std::vector<uint32_t> shape = {};
         for (size_t j = 0; j < modelDesc_.outputTensors[i].tensorDims.size(); ++j) {
             shape.push_back((uint32_t)modelDesc_.outputTensors[i].tensorDims[j]);
         }
-        TensorBase tensor(shape, dtypes[i], MemoryData::MemoryType::MEMORY_DEVICE, deviceId_);
-        APP_ERROR ret = TensorBase::TensorBaseMalloc(tensor);
+        MxBase::TensorBase tensor(shape, dtypes[i], MxBase::MemoryData::MemoryType::MEMORY_DEVICE, deviceId_);
+        APP_ERROR ret = MxBase::TensorBase::TensorBaseMalloc(tensor);
         if (ret != APP_ERR_OK) {
             LogError << "TensorBaseMalloc failed, ret=" << ret << ".";
             return ret;
         }
         outputs.push_back(tensor);
     }
-    DynamicInfo dynamicInfo = {};
-    dynamicInfo.dynamicType = DynamicType::STATIC_BATCH;
+    MxBase::DynamicInfo dynamicInfo = {};
+    dynamicInfo.dynamicType = MxBase::DynamicType::STATIC_BATCH;
     auto startTime = std::chrono::high_resolution_clock::now();
     APP_ERROR ret = model_->ModelInference(inputs, outputs, dynamicInfo);
     auto endTime = std::chrono::high_resolution_clock::now();
-    double costMs = std::chrono::duration<double, std::milli>(endTime - startTime).count();  //  save time
+    double costMs = std::chrono::duration<double, std::milli>(endTime - startTime).count();// save time
     inferCostTimeMilliSec += costMs;
     if (ret != APP_ERR_OK) {
         LogError << "ModelInference failed, ret=" << ret << ".";
@@ -150,22 +152,25 @@ APP_ERROR Resnext101ClassifyOpencv::Inference(const std::vector<MxBase::TensorBa
 }
 
 APP_ERROR Resnext101ClassifyOpencv::PostProcess(const std::vector<MxBase::TensorBase> &inputs,
-                                        std::vector<std::vector<MxBase::ClassInfo>> &clsInfos) {
+                                        std::vector<std::vector<MxBase::ClassInfo>> &clsInfos)
+{
     APP_ERROR ret = post_->Process(inputs, clsInfos);
     if (ret != APP_ERR_OK) {
-         LogError << "Process failed, ret=" << ret << ".";
+    	 LogError << "Process failed, ret=" << ret << ".";
          return ret;
     }
+
     return APP_ERR_OK;
 }
 
-APP_ERROR Resnext101ClassifyOpencv::SaveResult(const std::string &imgPath,
-                                        const std::vector<std::vector<MxBase::ClassInfo>> &BatchClsInfos) {
+APP_ERROR Resnext101ClassifyOpencv::SaveResult(const std::string &imgPath, const std::vector<std::vector<MxBase::ClassInfo>> &BatchClsInfos)
+{
     LogInfo << "image path" << imgPath;
     std::string fileName = imgPath.substr(imgPath.find_last_of("/") + 1);
     size_t dot = fileName.find_last_of(".");
     std::string resFileName = "result/" + fileName.substr(0, dot) + "_1.txt";
     LogInfo << "file path for saving result" << resFileName;
+
     std::ofstream outfile(resFileName);
     if (outfile.fail()) {
         LogError << "Failed to open result file: ";
@@ -188,7 +193,8 @@ APP_ERROR Resnext101ClassifyOpencv::SaveResult(const std::string &imgPath,
     return APP_ERR_OK;
 }
 
-APP_ERROR Resnext101ClassifyOpencv::Process(const std::string &imgPath) {
+APP_ERROR Resnext101ClassifyOpencv::Process(const std::string &imgPath)
+{
     cv::Mat imageMat;
     APP_ERROR ret = ReadImage(imgPath, imageMat);
     if (ret != APP_ERR_OK) {
@@ -212,7 +218,7 @@ APP_ERROR Resnext101ClassifyOpencv::Process(const std::string &imgPath) {
     std::vector<MxBase::TensorBase> inputs = {};
     std::vector<MxBase::TensorBase> outputs = {};
 
-    TensorBase tensorBase;
+    MxBase::TensorBase tensorBase;
     ret = CVMatToTensorBase(cropImage, tensorBase);
     if (ret != APP_ERR_OK) {
         LogError << "CVMatToTensorBase failed, ret=" << ret << ".";
@@ -224,7 +230,7 @@ APP_ERROR Resnext101ClassifyOpencv::Process(const std::string &imgPath) {
     auto startTime = std::chrono::high_resolution_clock::now();
     ret = Inference(inputs, outputs);
     auto endTime = std::chrono::high_resolution_clock::now();
-    double costMs = std::chrono::duration<double, std::milli>(endTime - startTime).count();  //  save time
+    double costMs = std::chrono::duration<double, std::milli>(endTime - startTime).count();// save time
     inferCostTimeMilliSec += costMs;
     if (ret != APP_ERR_OK) {
         LogError << "Inference failed, ret=" << ret << ".";
