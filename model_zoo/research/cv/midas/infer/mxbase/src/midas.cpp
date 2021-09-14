@@ -131,7 +131,7 @@ APP_ERROR Midas::Process(const std::string &imgPath, const std::string &resultPa
     ImageShape imageShape{};
     ImageShape resizedImageShape{};
     std::vector<std::string> dirs;
-    auto data_set = imgPath;
+    auto data_set;
     if (dataset_name == "TUM") {
         data_set = imgPath + "/TUM/rgbd_dataset_freiburg2_desk_with_person";
         dirs.emplace_back("TUM");
@@ -149,7 +149,7 @@ APP_ERROR Midas::Process(const std::string &imgPath, const std::string &resultPa
     for (const auto &dir : dirs) {
         std::vector<std::string> images;
         if (dataset_name == "TUM") images = GetAlldir(data_set, "TUM");
-        else 
+        else
             images = GetAllFiles(data_set + dir);
         for (const auto& image_file : images) {
             cv::Mat imageMat;
@@ -163,7 +163,6 @@ APP_ERROR Midas::Process(const std::string &imgPath, const std::string &resultPa
                 LogError << "ResizeImage failed, ret=" << ret << ".";
                 return ret;
             }
-            
             TensorBase tensorBase;
             ret = CVMatToTensorBase(imageMat, tensorBase);
             if (ret != APP_ERR_OK) {
@@ -369,9 +368,9 @@ APP_ERROR  Midas::WriteResult(const std::string& imageFile, std::vector<MxBase::
         std::string outFileName = homePath + "/" + fileName;
         std::cout << "output file is " << outFileName << std::endl;
         FILE *outputFile = fopen(outFileName.c_str(), "wb");
-        if (outputFile == NULL) {
-            std::cout << "read fail" << std::endl;
-        }
+        // if (outputFile == NULL) {
+        //     std::cout << "read fail" << std::endl;
+        // }
         auto count1 = fwrite(netOutput, outputSize, sizeof(char), outputFile);
         std::cout << "count is " << count1 << " " << sizeof(char) << std::endl;
         fclose(outputFile);

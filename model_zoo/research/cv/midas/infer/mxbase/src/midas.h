@@ -60,8 +60,8 @@ class Midas {
         APP_ERROR Init(const InitParam &initParam);
         APP_ERROR DeInit();
         APP_ERROR Inference(const std::vector<MxBase::TensorBase> &inputs, std::vector<MxBase::TensorBase> &outputs);
-        APP_ERROR PostProcess(const std::vector<MxBase::TensorBase> &inputs,
-                            const std::map<std::string, float> meta, std::string seq, std::string image_file);
+        // APP_ERROR PostProcess(const std::vector<MxBase::TensorBase> &inputs,
+        //                     const std::map<std::string, float> meta, std::string seq, std::string image_file);
         APP_ERROR Process(const std::string &imgPath, const std::string &resultPath, const std::string &dataset_name);
         APP_ERROR ReadImageCV(const std::string &imgPath, cv::Mat &imageMat, ImageShape &imgShape);
         APP_ERROR ResizeImage(const cv::Mat &srcImageMat, cv::Mat &dstImageMat, ImageShape &imgShape);
