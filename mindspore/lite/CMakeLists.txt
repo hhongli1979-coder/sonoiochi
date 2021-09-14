@@ -34,6 +34,7 @@ option(MSLITE_COMPILE_NNIE "compile NNIE" off)
 # Option that can be configured through manually
 option(ENABLE_VERBOSE "" off)
 option(ENABLE_MINDRT "if support mindrt" on)
+option(USE_MINDRT "use mindrt inference" on)
 option(ENABLE_MODEL_OBF "if support model obfuscation" off)
 option(ENABLE_V0 "support v0 schema" on)
 if(APPLE)

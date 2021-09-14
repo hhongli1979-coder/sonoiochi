@@ -2,6 +2,11 @@ add_compile_definitions(USE_ANDROID_LOG)
 if(ENABLE_V0)
     add_definitions(-DENABLE_V0)
 endif()
+
+if(USE_MINDRT)
+    add_compile_definitions(USE_MINDRT)
+endif()
+
 include_directories(${CCSRC_DIR}/backend/kernel_compiler/cpu)
 set(LITE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/..)
 include_directories(${LITE_DIR}/nnacl/)
