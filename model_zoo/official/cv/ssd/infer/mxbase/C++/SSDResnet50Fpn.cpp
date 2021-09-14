@@ -90,7 +90,8 @@ APP_ERROR SSDResnet50Fpn::ReadImage(const std::string &imgPath, MxBase::TensorBa
         LogError << "DvppWrapper DvppJpegDecode failed, ret=" << ret << ".";
         return ret;
     }
-    MxBase::MemoryData memoryData(<void *> output.data, output.dataSize, MemoryData::MemoryType::MEMORY_DVPP, deviceId_);
+    MxBase::MemoryData memoryData(<void *> output.data, output.dataSize, MemoryData::MemoryType::MEMORY_DVPP,
+                                  deviceId_);
     if (output.heightStride % VPC_H_ALIGN != 0) {
         LogError << "Output data height(" << output.heightStride << ") can't be divided by " << VPC_H_ALIGN << ".";
         MemoryHelper::MxbsFree(memoryData);
