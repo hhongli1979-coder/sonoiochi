@@ -18,6 +18,7 @@
 import types
 import sys
 import os
+import inspect
 from collections import OrderedDict
 from functools import wraps
 
@@ -484,6 +485,31 @@ class _CellGraphExecutor:
         else:
             _set_dataset_mode_config('normal')
 
+    def _check_args(self, obj, args_list):
+        """Check the args needed by the function cell.construct"""
+        if not hasattr(obj, "construct"):
+            return
+        positional_args = 0
+        default_args = 0
+        for value in inspect.signature(getattr(obj, "construct")).parameters.values():
+            if value.kind is inspect.Parameter.VAR_POSITIONAL or value.kind is inspect.Parameter.VAR_KEYWORD:
+                return
+            if value.kind is inspect.Parameter.POSITIONAL_OR_KEYWORD:
+                if value.default is inspect.Parameter.empty:
+                    positional_args += 1
+                else:
+                    default_args += 1
+
+        if len(args_list) < positional_args:
+            raise TypeError(
+                f"The function construct need {positional_args} positional argument, but only provided "
+                f"{len(args_list)}.")
+
+        if len(args_list) > positional_args + default_args:
+            raise TypeError(
+                f"The function construct need {positional_args} positional argument and {default_args} default "
+                f"argument, but provided {len(args_list)}")
+
     def compile(self, obj, *args, phase='predict', do_convert=True, auto_parallel_mode=False):
         """
         Compiles graph.
@@ -510,6 +536,7 @@ class _CellGraphExecutor:
             logger.debug("%r graph has existed.", phase)
             return phase, False
 
+        self._check_args(obj, args_list)
         obj.check_names()
         _check_full_batch()
         self._set_dataset_mode(args_list)
