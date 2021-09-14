@@ -334,7 +334,7 @@ class _Linear(Cell):
         if self.activation_flag:
             # some operations has many primitives, need to manually set the shard
             if self.act_name.lower() == "leakyrelu":
-                self.activation.maximum.shard((strategy_activation[0], strategy_activation[0]))
+                self.activation.select_op.shard((strategy_activation[0], strategy_activation[0]))
             elif self.act_name.lower() == "logsigmoid":
                 self.activation.mul.shard((strategy_activation[0], ()))
                 self.activation.exp.shard(strategy_activation)

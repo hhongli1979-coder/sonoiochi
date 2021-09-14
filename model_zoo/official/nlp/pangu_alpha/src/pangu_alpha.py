@@ -24,7 +24,7 @@ from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.nn import Cell
 from mindspore.parallel.nn.transformer import VocabEmbedding, TransformerEncoder, TransformerEncoderLayer, \
-    AttentionMask
+    AttentionMask, MultiHeadAttention
 from mindspore.parallel.nn.layers import _LayerNorm
 
 
@@ -33,20 +33,19 @@ class EmbeddingLayer(nn.Cell):
     def __init__(self, config):
         super(EmbeddingLayer, self).__init__()
         # Only for the pipeline mode, the embedding needs to be row sliced.
-        copied_parallel_config = copy.deepcopy(config.parallel_config)
-        if copied_parallel_config.pipeline_stage > 1:
-            copied_parallel_config.vocab_emb_dp = False
         self.word_embedding = VocabEmbedding(vocab_size=config.vocab_size,
                                              embedding_size=config.hidden_size,
                                              param_init=initializer("normal", [config.vocab_size, config.hidden_size],
                                                                     dtype=config.param_init_type),
-                                             parallel_config=copied_parallel_config.embedding_dp_mp_config)
+                                             parallel_config=config.parallel_config.embedding_dp_mp_config)
+        copied_parallel_config = copy.deepcopy(config.parallel_config)
+        copied_parallel_config.vocab_emb_dp = True
         self.position_embedding = VocabEmbedding(vocab_size=config.seq_length,
                                                  embedding_size=config.hidden_size,
                                                  param_init=initializer("normal",
                                                                         [config.seq_length, config.hidden_size],
                                                                         dtype=config.param_init_type),
-                                                 parallel_config=config.parallel_config.embedding_dp_mp_config)
+                                                 parallel_config=copied_parallel_config.embedding_dp_mp_config)
         self.add = P.Add().shard(
             ((config.parallel_config.data_parallel, 1, 1), (config.parallel_config.data_parallel, 1, 1)))
         self.dropout = nn.Dropout(1 - config.dropout_rate)
@@ -95,6 +94,17 @@ class QueryLayer(TransformerEncoderLayer):
                                          hidden_act=hidden_act,
                                          use_past=use_past,
                                          parallel_config=parallel_config.dp_mp_config)
+
+        self.attention = MultiHeadAttention(hidden_size=hidden_size,
+                                            num_heads=num_heads,
+                                            batch_size=batch_size,
+                                            src_seq_length=seq_length,
+                                            tgt_seq_length=seq_length,
+                                            hidden_dropout_rate=hidden_dropout_rate,
+                                            attention_dropout_rate=attention_dropout_rate,
+                                            use_past=use_past,
+                                            param_init_type=param_init_type,
+                                            parallel_config=parallel_config.dp_mp_config)
 
     def construct(self, x, query_vector, input_mask, init_reset=True, batch_valid_length=None):
         r"""
@@ -249,13 +259,14 @@ class PanguAlpha_Model(Cell):
                                          param_init_type=config.param_init_type,
                                          use_past=config.use_past,
                                          parallel_config=config.parallel_config).blocks
-
+        copied_parallel_config = copy.deepcopy(config.parallel_config)
+        copied_parallel_config.vocab_emb_dp = True
         self.top_query_embedding = VocabEmbedding(vocab_size=config.seq_length,
                                                   embedding_size=config.hidden_size,
                                                   param_init=initializer("normal",
                                                                          [config.seq_length, config.hidden_size],
                                                                          dtype=config.param_init_type),
-                                                  parallel_config=config.parallel_config.embedding_dp_mp_config)
+                                                  parallel_config=copied_parallel_config.embedding_dp_mp_config)
         self.top_query_embedding.pipeline_stage = config.parallel_config.pipeline_stage - 1
         if config.parallel_config.pipeline_stage > 1:
             self.top_query_embedding.set_comm_fusion(2)
@@ -356,11 +367,8 @@ class PanguAlphaModel(nn.Cell):
     def __init__(self, config):
         super(PanguAlphaModel, self).__init__()
         # Network head to get logits over vocabulary
-        copied_parallel_config = copy.deepcopy(config.parallel_config)
-        if copied_parallel_config.pipeline_stage > 1:
-            copied_parallel_config.vocab_emb_dp = False
         self.head = PanGuHead(hidden_size=config.hidden_size,
-                              parallel_config=copied_parallel_config)
+                              parallel_config=config.parallel_config)
         self.head.pipeline_stage = config.parallel_config.pipeline_stage - 1
         self.backbone = PanguAlpha_Model(config)
         self.backbone.embedding.word_embedding.embedding_table.add_pipeline_stage(self.head.pipeline_stage)
