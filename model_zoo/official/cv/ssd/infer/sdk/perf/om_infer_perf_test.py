@@ -18,7 +18,6 @@ import os
 import threading
 import time
 from datetime import datetime
-from threading import Lock
 
 import MxpiDataType_pb2 as MxpiDataType
 import cv2
@@ -37,7 +36,7 @@ DET_RESULT_RESIZED_JSON = None
 DET_RESULT_JSON = None
 
 FLAGS = flags.FLAGS
-infer_ret_list_lock = Lock()
+infer_ret_list_lock = threading.Lock()
 det_restore_ratio = dict()
 
 flags.DEFINE_string(
@@ -145,7 +144,7 @@ def draw_image(input_image, bboxes, output_img):
         color_key = index % 10
         color = color_index_dict.get(color_key)
         # Coordinate must be integer.
-        bbox = list(map(lambda cor: int(cor), bbox))
+        # bbox = list(map(lambda cor: int(cor), bbox))
         # pdb.set_trace()
         cv2.rectangle(image, (bbox[0], bbox[1]), (bbox[2], bbox[3]), color, 2)
 
