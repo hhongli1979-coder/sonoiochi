@@ -21,18 +21,18 @@
 
    将ibnnet脚本文件夹上传至“code”目录，数据集“ReDWeb_V1”上传至“dataset”目录。其格式应该是下面的样子：
 
-   ```
+   ```python
    ├── dataset
    │   ├── ReDWeb_V1
-   |	|	├── Imgs
-   |	|	|	├── 1.png
-   |	|	|	├── 2.png
-   |	|	|	└── ...
-   |	|	└── RDs
-   |	|	|	├── 1.png
-   |	|	|	├── 2.png
-   |	|	|	└── ...
-   
+   |   |   ├── Imgs
+   |   |	  |   ├── 1.png
+   |   |	  |   ├── 2.png
+   |   |	  |   └── ...
+   |   |	  ├── RDs
+   |   |	  |   ├── 1.png
+   |   |	  |   ├── 2.png
+   |   |	  |   └── ...
+
    ```
 
 ## 创建训练作业
@@ -67,7 +67,6 @@
 
       ![img](https://r.huaweistatic.com/s/ascendstatic/lst/modelZooImg/zh-cn_image_0000001102434478.png)
 
-   
    4. 完成参数填写后，单击“提交”。
 
 4. 在“规格确认”页面，确认填写信息无误后，单击“确认”，完成训练作业的创建。
