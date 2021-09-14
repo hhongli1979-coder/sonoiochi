@@ -44,7 +44,6 @@ def run():
 
     # Construct the input of the stream
     data_input = MxDataInput()
-
     dir_name = sys.argv[1]
     res_dir_name = sys.argv[2]
     file_list = os.listdir(dir_name)
@@ -56,7 +55,6 @@ def run():
             continue
         with open(file_path, 'rb') as f:
             data_input.data = f.read()
-        empty_data = []
         stream_name = b'im_alexnet'
         in_plugin_id = 0
         unique_id = stream_manager_api.SendData(stream_name, in_plugin_id, data_input)
