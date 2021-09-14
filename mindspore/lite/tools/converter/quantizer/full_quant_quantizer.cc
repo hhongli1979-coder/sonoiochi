@@ -51,6 +51,11 @@ using std::vector;
 
 namespace mindspore::lite::quant {
 namespace {
+static const std::set<PrimitivePtr> has_bias_operator = {prim::kPrimConv2DFusion, prim::kPrimConv2dTransposeFusion,
+                                                         prim::kPrimMatMul, prim::kPrimFullConnection,
+                                                         prim::kPrimLayerNormFusion};
+}
+namespace {
 STATUS ComputeBiasDataAndQuantParam(const std::vector<double> &bias_scales, const std::vector<double> &input_scales,
                                     const float *raw_datas, const QuantParamHolderPtr &quant_param_holder,
                                     std::vector<schema::QuantParamT> *quant_params, std::vector<int32_t> *quant_datas) {
@@ -461,7 +466,7 @@ FullQuantQuantizer::~FullQuantQuantizer() {
 }
 
 STATUS FullQuantQuantizer::SetInOutQuantParam(double scale, int zero_point, struct MaxMin *max_min,
-                                              const PrimitivePtr &primitive, bool is_input) const {
+                                              const PrimitivePtr &primitive, bool is_input, size_t index) const {
   MS_ASSERT(max_min != nullptr);
   MS_ASSERT(primitive != nullptr);
   auto quant_param_holder = GetCNodeQuantHolder(primitive);
@@ -483,9 +488,9 @@ STATUS FullQuantQuantizer::SetInOutQuantParam(double scale, int zero_point, stru
   quant_param.multiplier = 1;
   std::vector<schema::QuantParamT> quant_params = {quant_param};
   if (is_input) {
-    quant_param_holder->AddInputQuantParam(quant_params);
+    quant_param_holder->set_input_quant_param(index, quant_params);
   } else {
-    quant_param_holder->AddOutputQuantParam(quant_params);
+    quant_param_holder->set_output_quant_param(index, quant_params);
   }
   return RET_OK;
 }
@@ -589,7 +594,12 @@ STATUS FullQuantQuantizer::DoBiasQuant(const AnfNodePtr &bias, const PrimitivePt
   std::vector<schema::QuantParamT> quant_params;
   for (double bias_scale : bias_scales) {
     schema::QuantParamT quant_param;
-    quant_param.scale = bias_scale;
+    if (bias_scale == 0) {
+      MS_LOG(WARNING) << "bias_scale == 0";
+      quant_param.scale = 1;
+    } else {
+      quant_param.scale = bias_scale;
+    }
     quant_param.zeroPoint = 0;
     quant_param.inited = true;
     quant_params.emplace_back(quant_param);
@@ -603,7 +613,7 @@ STATUS FullQuantQuantizer::DoBiasQuant(const AnfNodePtr &bias, const PrimitivePt
     MS_LOG(ERROR) << "compute bias data failed.";
     return RET_ERROR;
   }
-  quant_param_holder->AddInputQuantParam(quant_params);
+  quant_param_holder->set_input_quant_param(2, quant_params);
   auto ret = SetTensorData(bias_param, quant_datas.data(), shape_size * sizeof(int32_t));
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "set tensor data failed.";
@@ -638,6 +648,7 @@ STATUS FullQuantQuantizer::QuantNodeSimpleOp(const CNodePtr &cnode) {
   auto op_name = cnode->fullname_with_scope();
   auto primitive_quant_holder = GetCNodeQuantHolder(primitive);
   MS_CHECK_TRUE_MSG(primitive_quant_holder != nullptr, RET_NULL_PTR, "primitive_quant_holder is nullptr.");
+  size_t activation_input_index = 0;
   for (size_t i = 1; i < cnode->inputs().size(); i++) {
     auto input_node = cnode->input(i);
     MS_ASSERT(input_node != nullptr);
@@ -648,9 +659,6 @@ STATUS FullQuantQuantizer::QuantNodeSimpleOp(const CNodePtr &cnode) {
       }
     }
     if (input_node->isa<mindspore::CNode>()) {
-      if (primitive->name() == ops::kNameGather) {
-        continue;
-      }
       auto input_cnode = std::dynamic_pointer_cast<mindspore::CNode>(input_node);
       auto input_cnode_primitive = GetValueNode<PrimitivePtr>(input_cnode->input(0));
       if (input_cnode_primitive == nullptr) {
@@ -663,25 +671,25 @@ STATUS FullQuantQuantizer::QuantNodeSimpleOp(const CNodePtr &cnode) {
                         "input_primitive_quant_holder is nullptr.");
       if (input_primitive_quant_holder->IsOutputQuantParamsInited()) {
         auto quant_param = input_primitive_quant_holder->get_output_quant_params().front();
-        primitive_quant_holder->AddInputQuantParam(quant_param);
+        primitive_quant_holder->set_input_quant_param(activation_input_index, quant_param);
       } else {
         // do input quant
-        auto &info = (*inputs_diverg_info)[op_name][i - 1];
+        auto &info = (*inputs_diverg_info)[op_name][activation_input_index++];
         auto input_scale = info->GetScale().second;
         auto input_zp = info->GetZeropoint().second;
         struct MaxMin input_min_max {};
         input_min_max.max = info->max;
         input_min_max.min = info->min;
-        SetInOutQuantParam(input_scale, input_zp, &input_min_max, primitive, true);
+        return SetInOutQuantParam(input_scale, input_zp, &input_min_max, primitive, true, i - 1);
       }
     } else if (is_graph_input) {
-      auto &info = (*inputs_diverg_info)[op_name][i - 1];
+      auto &info = (*inputs_diverg_info)[op_name][activation_input_index++];
       auto input_scale = info->GetScale().second;
       auto input_zp = info->GetZeropoint().second;
       struct MaxMin input_min_max {};
       input_min_max.max = info->max;
       input_min_max.min = info->min;
-      SetInOutQuantParam(input_scale, input_zp, &input_min_max, primitive, true);
+      return SetInOutQuantParam(input_scale, input_zp, &input_min_max, primitive, true, i - 1);
     } else {
       MS_LOG(DEBUG) << "node: " << op_name << " input " << i << " not a cnode";
       // get dtype
@@ -755,8 +763,8 @@ STATUS FullQuantQuantizer::QuantNode() {
 
       if (input_primitive_quant_holder->get_output_quant_params().size() > index) {
         auto quant_param = input_primitive_quant_holder->get_output_quant_params()[index];
-        primitive_quant_holder->AddInputQuantParam(quant_param);
-        primitive_quant_holder->AddOutputQuantParam(quant_param);
+        primitive_quant_holder->set_input_quant_param(0, quant_param);
+        primitive_quant_holder->set_output_quant_param(0, quant_param);
       } else {
         MS_LOG(WARNING) << "this TupleGetItem node's input node: " << input_cnode->fullname_with_scope()
                         << "'s output quant_params size: "
@@ -773,7 +781,7 @@ STATUS FullQuantQuantizer::QuantNode() {
       struct MaxMin input_min_max {};
       input_min_max.max = info->max;
       input_min_max.min = info->min;
-      SetInOutQuantParam(input_scale, input_zp, &input_min_max, primitive, true);
+      SetInOutQuantParam(input_scale, input_zp, &input_min_max, primitive, true, 0);
       // do weight quant
       auto weight = cnode->input(2);
       bool per_channel = false;
@@ -795,14 +803,15 @@ STATUS FullQuantQuantizer::QuantNode() {
     }
     // do output quant, there may multi-output
     auto &infos = (*outputs_diverg_info)[op_name];
-    for (auto &info : infos) {
+    for (size_t index = 0; index < infos.size(); index++) {
+      auto &info = infos.at(index);
       auto output_scale = info->GetScale().second;
       auto output_zp = info->GetZeropoint().second;
       struct MaxMin output_min_max {};
       output_min_max.max = info->max;
       output_min_max.min = info->min;
 
-      SetInOutQuantParam(output_scale, output_zp, &output_min_max, primitive, false);
+      SetInOutQuantParam(output_scale, output_zp, &output_min_max, primitive, false, index);
       primitive_quant_holder->set_quant_type(schema::QuantType_QUANT_ALL);
     }
   }
