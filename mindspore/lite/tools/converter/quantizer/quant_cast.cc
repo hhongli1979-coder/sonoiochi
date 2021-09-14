@@ -53,17 +53,6 @@ STATUS QuantCast::Run(const FuncGraphPtr &graph) {
     MS_CHECK_TRUE_MSG(primitive_quant_param_holder != nullptr, RET_NULL_PTR,
                       "primitive_quant_param_holder is nullptr.");
     auto curnode_quant_type = primitive_quant_param_holder->quant_type();
-    if (!opt::IsSpecialType(cnode)) {
-      TypeId type_id;
-      auto ret = opt::GetDataTypeFromAnfNode(cnode, &type_id);
-      if (ret != RET_OK) {
-        MS_LOG(ERROR) << "Fetch DataType from cnode failed.";
-        return ret;
-      }
-      if (type_id != kNumberTypeFloat32) {
-        continue;
-      }
-    }
     for (size_t i = 1; i < cnode->inputs().size(); i++) {
       auto input_node = cnode->input(i);
       auto is_graph_input = false;
@@ -74,6 +63,19 @@ STATUS QuantCast::Run(const FuncGraphPtr &graph) {
       }
       if (!input_node->isa<mindspore::CNode>() && !is_graph_input) {
         continue;
+      }
+      bool is_special_node =
+        input_node->isa<mindspore::CNode>() && opt::IsSpecialType(input_node->cast<mindspore::CNodePtr>());
+      if (!is_special_node || is_graph_input) {
+        TypeId type_id;
+        auto ret = opt::GetDataTypeFromAnfNode(input_node, &type_id);
+        if (ret != RET_OK) {
+          MS_LOG(ERROR) << "Fetch DataType from cnode failed.";
+          return ret;
+        }
+        if (type_id != kNumberTypeFloat32) {
+          continue;
+        }
       }
       auto input_cnode_quant_type = schema::QuantType_QUANT_NONE;
       std::shared_ptr<ops::PrimitiveC> input_cnode_primitive_c = nullptr;

@@ -772,8 +772,7 @@ STATUS FullQuantQuantizer::QuantNode() {
       }
       primitive_quant_holder->set_quant_type(schema::QuantType_QUANT_ALL);
       continue;
-    } else if (op_type == ops::kNameConv2DFusion || op_type == ops::kNameConv2dTransposeFusion ||
-               op_type == ops::kNameFullConnection || op_type == ops::kNameLayerNormFusion) {
+    } else if (CheckNodeInSet(cnode, has_bias_operator)) {
       // do input quant
       auto &info = (*inputs_diverg_info)[op_name][0];
       auto input_scale = info->GetScale().second;
