@@ -22,7 +22,7 @@ from mindspore import Model, context
 from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, TimeMonitor
 from mindspore.context import ParallelMode
 from mindspore.communication.management import get_rank, get_group_size, init
-from mindspore.nn.wrap.cell_wrapper import VirtualDatasetCellTriple
+from mindspore.nn.wrap.cell_wrapper import _VirtualDatasetCell
 from mindspore.common import set_seed
 
 from src.wide_and_deep import PredictWithSigmoid, TrainStepWrap, NetWithLossClass, WideDeepModel
@@ -42,12 +42,12 @@ def get_wide_deep_net(config):
     wide_deep_net = WideDeepModel(config)
     loss_net = NetWithLossClass(wide_deep_net, config)
     if cache_enable:
-        loss_net = VirtualDatasetCellTriple(loss_net)
+        loss_net = _VirtualDatasetCell(loss_net)
     train_net = TrainStepWrap(loss_net, parameter_server=bool(config.parameter_server),
                               sparse=config.sparse, cache_enable=(config.vocab_cache_size > 0))
     eval_net = PredictWithSigmoid(wide_deep_net)
     if cache_enable:
-        eval_net = VirtualDatasetCellTriple(eval_net)
+        eval_net = _VirtualDatasetCell(eval_net)
     return train_net, eval_net
 
 
