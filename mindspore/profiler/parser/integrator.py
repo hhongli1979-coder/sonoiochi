@@ -406,6 +406,7 @@ class Integrator:
         Args:
             filter_condition (dict): The filter condition.
         """
+
         def _inner_filter(item: list):
             return self._default_filter(item, filter_condition)
 
@@ -523,7 +524,7 @@ class BaseTimelineGenerator:
     _op_name_idx, _tid_idx, _start_time_idx, _duration_idx = 0, 1, 2, 3
     _max_scope_name_num = 0
     _host_cpu_process = 11000
-    _host_cpu_Op_label = 'HostCpuOps'
+    _host_cpu_op_label = 'HostCpuOps'
 
     def write_timeline(self, size_limit=SIZE_LIMIT_DEFAULT):
         """Load data according to the parsed profiling files."""
@@ -612,7 +613,7 @@ class BaseTimelineGenerator:
         else:
             return
 
-        if tid_name == self._host_cpu_Op_label:
+        if tid_name == self._host_cpu_op_label:
             thread_name_meta_data['pid'] = self._host_cpu_process
 
         thread_name_meta_data["tid"] = tid
@@ -677,7 +678,8 @@ class BaseTimelineGenerator:
                         or time_item[op_full_name_idx] == self._step_end_op_name:
                     start_time = timeline_list[val['start_item_idx']][self._start_time_idx]
                     duration = (float(timeline_list[val['end_item_idx']][self._start_time_idx]) - float(start_time)) * \
-                        factor_start_time_to_duration + float(timeline_list[val['end_item_idx']][self._duration_idx])
+                               factor_start_time_to_duration + float(
+                        timeline_list[val['end_item_idx']][self._duration_idx])
                     scope_name_time_item = [key, tid, start_time, duration]
                     scope_name_time_list.append(scope_name_time_item)
                     scope_name_start_duration_dict[key]['start_item_idx'] = invalid_idx
@@ -719,7 +721,7 @@ class BaseTimelineGenerator:
                 cur_step_start_time = time_item[self._start_time_idx]
             if time_item[self._op_name_idx] == self._step_end_op_name:
                 cur_step_duration_time = (float(time_item[self._start_time_idx]) - float(cur_step_start_time)) * \
-                    factor_start_time_to_duration + float(time_item[self._duration_idx])
+                                         factor_start_time_to_duration + float(time_item[self._duration_idx])
                 step_time_item = [str(step_num), tid, float(cur_step_start_time), cur_step_duration_time]
                 step_time_list.append(step_time_item)
                 step_num += 1
@@ -774,7 +776,7 @@ class GpuTimelineGenerator(BaseTimelineGenerator):
             # remove the level of scope name which has a format like "0-conv2-Conv2d".
             timeline_dict['name'] = "-".join(op_meta.op_name.split('-')[1:])
             timeline_dict['scope_level'] = int(op_meta.op_name.split('-')[0])
-        elif op_meta.stream_id == self._host_cpu_Op_label:
+        elif op_meta.stream_id == self._host_cpu_op_label:
             timeline_dict['pid'] = self._host_cpu_process
 
         if len(timeline) > 4:
@@ -1053,7 +1055,7 @@ class AscendTimelineGenerator(BaseTimelineGenerator):
             # remove the level of scope name which has a format like "0-conv2-Conv2d".
             timeline_dict['name'] = "-".join(op_meta.op_name.split('-')[1:])
             timeline_dict['scope_level'] = int(op_meta.op_name.split('-')[0])
-        elif op_meta.stream_id == self._host_cpu_Op_label:
+        elif op_meta.stream_id == self._host_cpu_op_label:
             timeline_dict['pid'] = self._host_cpu_process
 
         if op_meta.pid is None:
@@ -1373,14 +1375,14 @@ class AscendTimelineGenerator(BaseTimelineGenerator):
         step = 0
         cur_step_metric_time = 0
         step_end_time = step_time_list[step][self._start_time_idx] + \
-            step_time_list[step][self._duration_idx]
+                        step_time_list[step][self._duration_idx]
         for time_item in metric_timeline:
             start_time = time_item[self._start_time_idx]
             if start_time > step_end_time:
                 per_step_time_list.append(cur_step_metric_time)
                 step += 1
                 step_end_time = step_time_list[step][self._start_time_idx] + \
-                    step_time_list[step][self._duration_idx]
+                                step_time_list[step][self._duration_idx]
                 cur_step_metric_time = 0
             cur_step_metric_time += time_item[self._duration_idx]
         per_step_time_list.append(cur_step_metric_time)
@@ -1398,7 +1400,7 @@ class AscendTimelineGenerator(BaseTimelineGenerator):
         time_merged_segment_list = []
         tid = self._tid_dict[display_name]
         for time_item in time_list:
-            time_segment = list(map(float, time_item[self._start_time_idx:self._duration_idx+1]))
+            time_segment = list(map(float, time_item[self._start_time_idx:self._duration_idx + 1]))
             time_segment[1] += time_segment[0]
             if not time_merged_segment_list or \
                     time_segment[0] > time_merged_segment_list[-1]:
