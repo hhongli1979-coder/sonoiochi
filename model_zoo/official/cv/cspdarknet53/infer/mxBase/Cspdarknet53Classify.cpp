@@ -90,7 +90,7 @@ APP_ERROR CspdarknetClassify::ReadImage(const std::string &imgPath, cv::Mat &ima
     return APP_ERR_OK;
 }
 
-APP_ERROR CspdarknetClassify::CenterCropImage(cv::Mat &img, cv::Mat &cropImg) {
+APP_ERROR CspdarknetClassify::CenterCropImage(const cv::Mat &img, cv::Mat &cropImg) {
     float central_fraction = 0.75;
     int crop_x = img.cols * central_fraction;
     int crop_y = img.rows * central_fraction;
