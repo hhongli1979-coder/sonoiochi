@@ -49,7 +49,8 @@ class CspdarknetClassify {
      APP_ERROR Inference(const std::vector<MxBase::TensorBase> &inputs, std::vector<MxBase::TensorBase> &outputs);
      APP_ERROR PostProcess(const std::vector<MxBase::TensorBase> &inputs,
                            std::vector<std::vector<MxBase::ClassInfo>> &clsInfos);
-     APP_ERROR SaveInferResult(const std::string &imgPath, const std::vector<std::vector<MxBase::ClassInfo>> &batchClsInfos);
+     APP_ERROR SaveInferResult(const std::string &imgPath, 
+                              const std::vector<std::vector<MxBase::ClassInfo>> &batchClsInfos);
      APP_ERROR Process(const std::string &imgPath);
  private:
      std::shared_ptr<MxBase::DvppWrapper> dvppWrapper_;
