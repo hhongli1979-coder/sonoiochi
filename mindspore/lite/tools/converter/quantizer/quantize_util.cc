@@ -98,7 +98,7 @@ bool QuantStrategy::CanConvOpQuantized(const CNodePtr &node) const {
   return true;
 }
 
-bool QuantStrategy::CanOpPostQuantized(const AnfNodePtr &node) {
+bool QuantStrategy::CanOpFullQuantized(const AnfNodePtr &node) {
   MS_CHECK_TRUE_RET(node != nullptr, false);
   if (!node->isa<mindspore::CNode>()) {
     return false;

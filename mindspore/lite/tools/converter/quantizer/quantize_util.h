@@ -80,7 +80,7 @@ class QuantStrategy {
 
   bool CanConvOpQuantized(const CNodePtr &node) const;
   bool CanMulOpQuantized(const CNodePtr &node) const;
-  static bool CanOpPostQuantized(const AnfNodePtr &node);
+  static bool CanOpFullQuantized(const AnfNodePtr &node);
   bool CanTensorQuantized(const AnfNodePtr &inputNode) const;
 
   size_t m_weight_size_;

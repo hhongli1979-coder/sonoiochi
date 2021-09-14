@@ -191,7 +191,7 @@ class Calibrator {
 
   size_t GetInputNum() const { return data_pre_process_param_.calibrate_path_vector.size(); }
 
-  STATUS AddQuantizedOp(const CNodePtr &node);
+  STATUS AddQuantizedOp(const CNodePtr &cnode);
 
   static STATUS RecordMaxMinValue(const std::vector<float> &data, const std::unique_ptr<DivergInfo> &diverg_info);
 

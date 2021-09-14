@@ -414,17 +414,17 @@ STATUS Calibrator::UpdateDataFrequency(const vector<float> &data, const std::uni
   return RET_OK;
 }
 
-STATUS Calibrator::AddQuantizedOp(const CNodePtr &node) {
-  if (node == nullptr) {
-    MS_LOG(ERROR) << "To be quantized node is null";
+STATUS Calibrator::AddQuantizedOp(const CNodePtr &cnode) {
+  if (cnode == nullptr) {
+    MS_LOG(ERROR) << "To be quantized cnode is null";
     return RET_ERROR;
   }
-  string node_name = node->fullname_with_scope();
+  string node_name = cnode->fullname_with_scope();
   std::unique_ptr<DivergInfo> input_diverg = std::make_unique<DivergInfo>(
-    node, kDefaultBinNumber, bit_num_, quant_max_, quant_min_, full_quant_param_.activation_quant_method);
+    cnode, kDefaultBinNumber, bit_num_, quant_max_, quant_min_, full_quant_param_.activation_quant_method);
   MS_CHECK_TRUE_MSG(input_diverg != nullptr, RET_NULL_PTR, "input_diverg is nullptr.");
   std::unique_ptr<DivergInfo> output_diverg = std::make_unique<DivergInfo>(
-    node, kDefaultBinNumber, bit_num_, quant_max_, quant_min_, full_quant_param_.activation_quant_method);
+    cnode, kDefaultBinNumber, bit_num_, quant_max_, quant_min_, full_quant_param_.activation_quant_method);
   MS_CHECK_TRUE_MSG(output_diverg != nullptr, RET_NULL_PTR, "output_diverg is nullptr.");
   inputs_diverg_info_[node_name].push_back(std::move(input_diverg));
   outputs_diverg_info_[node_name].push_back(std::move(output_diverg));
@@ -843,7 +843,7 @@ STATUS FullQuantQuantizer::PreProcess() {
       MS_LOG(ERROR) << " cnode is null";
       return RET_NULL_PTR;
     }
-    if (mindspore::lite::quant::QuantStrategy::CanOpPostQuantized(anf)) {
+    if (mindspore::lite::quant::QuantStrategy::CanOpFullQuantized(anf)) {
       calibrator_->AddQuantizedOp(cnode);
     }
     auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
@@ -868,8 +868,8 @@ STATUS FullQuantQuantizer::CheckFp32TensorVec(const std::string &node_name,
   auto *tensor = tensor_vec[0];
   MS_ASSERT(tensor != nullptr);
   if (tensor->data_type() != kNumberTypeFloat32) {
-    MS_LOG(WARNING) << "node: " << node_name << " will not quantize"
-                    << " tensor data_type: " << tensor->data_type();
+    MS_LOG(INFO) << "node: " << node_name << " will not quantize"
+                 << " tensor data_type: " << tensor->data_type();
     return RET_ERROR;
   }
   return RET_OK;
@@ -906,12 +906,15 @@ STATUS FullQuantQuantizer::DoInference() {
       if (diverg_info_map->find(callParam.node_name) == diverg_info_map->end()) {
         return true;
       }
-      if (FullQuantQuantizer::CheckFp32TensorVec(callParam.node_name, beforeInputs) != RET_OK) {
-        return false;
+      if (FullQuantQuantizer::CheckFp32TensorVec(callParam.node_name, beforeOutputs) != RET_OK) {
+        return true;
       }
-      if ((*diverg_info_map)[callParam.node_name].size() == 1 &&
-          (callParam.node_type == kTypeConcat || callParam.node_type == kTypeAdd)) {
+      bool is_init = beforeInputs.size() > 1 && (*diverg_info_map)[callParam.node_name].size() == 1;
+      if (is_init) {
         for (size_t i = 1; i < beforeInputs.size(); i++) {
+          if (beforeInputs.at(i)->data_type() != kNumberTypeFloat32 || beforeInputs.at(i)->IsConst()) {
+            continue;
+          }
           auto input_diverg = std::make_unique<DivergInfo>();
           MS_CHECK_TRUE_MSG(input_diverg != nullptr, RET_NULL_PTR, "input_diverg is nullptr.");
           *input_diverg = *((*diverg_info_map)[callParam.node_name][0]);
@@ -938,9 +941,10 @@ STATUS FullQuantQuantizer::DoInference() {
         return true;
       }
       if (FullQuantQuantizer::CheckFp32TensorVec(callParam.node_name, afterOutputs) != RET_OK) {
-        return false;
+        return true;
       }
-      if ((*diverg_info_map)[callParam.node_name].size() == 1 && afterOutputs.size() > 1) {
+      bool is_init = afterOutputs.size() > 1 && (*diverg_info_map)[callParam.node_name].size() == 1;
+      if (is_init) {
         for (size_t i = 1; i < afterOutputs.size(); i++) {
           auto output_diverg = std::make_unique<DivergInfo>();
           MS_CHECK_TRUE_MSG(output_diverg != nullptr, RET_NULL_PTR, "output_diverg is nullptr.");
@@ -1350,14 +1354,14 @@ bool FullQuantQuantizer::OpOutputChMeanDataHandle(OperationType type, const stri
 KernelCallBack FullQuantQuantizer::GetBeforeCallBack(bool int8_op) {
   KernelCallBack before_call_back;
   if (!int8_op) {
-    before_call_back = [this](const std::vector<mindspore::tensor::MSTensor *> &beforeInputs,
-                              const std::vector<mindspore::tensor::MSTensor *> &beforeOutputs,
+    before_call_back = [this](const std::vector<mindspore::tensor::MSTensor *> &before_inputs,
+                              const std::vector<mindspore::tensor::MSTensor *> &before_outputs,
                               const CallBackParam &callParam) -> bool {
       if (callParam.node_type == kTypeConv2D || callParam.node_type == kTypeDepthwiseConv2D) {
-        if (FullQuantQuantizer::CheckFp32TensorVec(callParam.node_name, beforeInputs) != RET_OK) {
+        if (FullQuantQuantizer::CheckFp32TensorVec(callParam.node_name, before_inputs) != RET_OK) {
           return false;
         }
-        auto tensor = beforeInputs[0];
+        auto tensor = before_inputs[0];
         MS_ASSERT(tensor != nullptr);
         size_t elem_count = tensor->ElementsNum();
         std::vector<float> fp32_op_input(elem_count);
@@ -1374,15 +1378,15 @@ KernelCallBack FullQuantQuantizer::GetBeforeCallBack(bool int8_op) {
       return true;
     };
   } else {
-    before_call_back = [this](const std::vector<mindspore::tensor::MSTensor *> &beforeInputs,
-                              const std::vector<mindspore::tensor::MSTensor *> &beforeOutputs,
+    before_call_back = [this](const std::vector<mindspore::tensor::MSTensor *> &before_inputs,
+                              const std::vector<mindspore::tensor::MSTensor *> &before_outputs,
                               const CallBackParam &callParam) -> bool {
       if (callParam.node_type == kTypeConv2D || callParam.node_type == kTypeDepthwiseConv2D) {
         vector<float> fp32_op_input;
         while (!OpInputDataHandle(FETCH, callParam.node_name, &fp32_op_input)) {
           std::this_thread::sleep_for(std::chrono::milliseconds(kMillisecondsBase));
         }
-        auto tensor = beforeInputs[0];
+        auto tensor = before_inputs[0];
         MS_ASSERT(tensor != nullptr);
         auto lite_tensor = dynamic_cast<mindspore::lite::Tensor *>(tensor);
         if (lite_tensor == nullptr) {
