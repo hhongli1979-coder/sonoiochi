@@ -24,5 +24,5 @@ then
 exit 1
 fi
 
-python3 -m vega.tools.run_pipeline ../src/adelaide_ea.yml -b m -d NPU \
+python3 -m vega.tools.run_pipeline ../src/dnet_nas.yml -b m -d NPU \
 > train.log 2>&1 &

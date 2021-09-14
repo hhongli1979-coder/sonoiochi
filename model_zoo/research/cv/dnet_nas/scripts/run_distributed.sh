@@ -1,3 +1,4 @@
+#!/bin/bash
 # Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -12,10 +13,25 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""train"""
-import vega
 
+ulimit -u unlimited
+export DEVICE_NUM=8
+export RANK_SIZE=8
 
-if __name__ == '__main__':
-    vega.run('./src/adelaide_ea.yml')
-    vega.set_backend('mindspore', 'NPU')
+if [ $# != 1 ]
+then
+    echo "Usage: sh run_distribution.sh [RANK_TABLE_FILE]"
+exit 1
+fi
+
+if [ ! -f $1 ]
+then
+    echo "error: RANK_TABLE_FILE=$1 is not a file"
+exit 1
+fi
+
+RANK_TABLE_FILE=$(realpath $1)
+export RANK_TABLE_FILE
+
+python3 -m vega.tools.run_pipeline ../src/dnet_nas.yml -b m -d NPU \
+> train.log 2>&1 &
