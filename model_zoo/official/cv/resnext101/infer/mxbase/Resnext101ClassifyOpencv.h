@@ -41,7 +41,6 @@ class Resnext101ClassifyOpencv {
      APP_ERROR DeInit();
      APP_ERROR ReadImage(const std::string &imgPath, cv::Mat &imageMat);
      APP_ERROR ResizeImage(const cv::Mat &srcImageMat, cv::Mat &dstImageMat);
-     APP_ERROR CenterCropImage(const cv::Mat &img, cv::Mat &crop_im);
      APP_ERROR CVMatToTensorBase(const cv::Mat &imageMat, MxBase::TensorBase &tensorBase);
      APP_ERROR Crop(const cv::Mat &srcImageMat, cv::Mat &dstImageMat);
      APP_ERROR Inference(const std::vector<MxBase::TensorBase> &inputs, std::vector<MxBase::TensorBase> &outputs);
