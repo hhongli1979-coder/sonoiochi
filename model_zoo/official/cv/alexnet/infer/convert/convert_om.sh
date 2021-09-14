@@ -14,7 +14,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-
 if [ $# -ne 3 ]
 then
   echo "Wrong parameter format."
