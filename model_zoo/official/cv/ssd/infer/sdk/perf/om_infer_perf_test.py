@@ -321,9 +321,7 @@ def write_speed_detail(perf_detail, report_file):
     report_file.flush()
 
 
-def handle_infer_result(
-    all_infer_dict_list, img_id, infer_result, img_ext="jpg"
-):
+def handle_infer_result( all_infer_dict_list, img_id, infer_result, img_ext="jpg"):
     if infer_result.errorCode != 0:
         print(
             "GetResultWithUniqueId error. errorCode=%d, errorMsg=%s"
@@ -585,14 +583,13 @@ def main(unused_arg):
     global TXT_DIR
     global PERF_REPORT_TXT
     global DET_RESULT_JSON
-    """
+    '''
     output_dir
     |_boxed_imgs
     |_txts
     |_per_report_npu.txt
     |_det_result_npu.json
-
-    """
+    '''
 
     BOXED_IMG_DIR = os.path.join(FLAGS.output_dir, "boxed_imgs")
     TXT_DIR = os.path.join(FLAGS.output_dir, "txts")
