@@ -1312,3 +1312,16 @@ def get_bprop_index_add(self):
         return dout, zeros_like(indices), gather(dout, indices, _axis)
 
     return bprop
+
+
+@bprop_getters.register(P.LpNorm)
+def get_bprop_lpnorm(self):
+    """Grad definition for `lpnorm` operation."""
+    #input_grad = G.lpnormGrad(self.axis, self.epsilon)
+
+    def bprop(x, out, dout):
+        dx = zeros_like(dout)
+        return (dx,)
+
+    return bprop
+    
