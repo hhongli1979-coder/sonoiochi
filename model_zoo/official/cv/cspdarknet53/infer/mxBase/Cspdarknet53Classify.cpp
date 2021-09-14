@@ -13,13 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
- 
+
+#include <unistd.h>
+#include <sys/stat.h>
 #include <map>
 #include <memory>
 #include <string>
 #include <vector>
-#include <unistd.h>
-#include <sys/stat.h>
 #include "Cspdarknet53Classify.h"
 #include "MxBase/DeviceManager/DeviceManager.h"
 #include "MxBase/Log/Log.h"
@@ -100,7 +100,7 @@ APP_ERROR CspdarknetClassify::CenterCropImage(cv::Mat &img, cv::Mat &cropImg) {
 
     cv::Rect myROI(crop_x1, crop_y1, crop_x, crop_y);
     LogInfo << "images crop_x1: " <<  crop_x1 << ", crop_x: "
-	<< crop_x << ", crop_y1: " << crop_y1 << ", crop_y: " << crop_y;
+    << crop_x << ", crop_y1: " << crop_y1 << ", crop_y: " << crop_y;
     cropImg = img(myROI);
     return APP_ERR_OK;
 }
@@ -159,8 +159,8 @@ APP_ERROR CspdarknetClassify::Inference(const std::vector<MxBase::TensorBase> &i
 }
 
 APP_ERROR CspdarknetClassify::PostProcess(const std::vector<MxBase::TensorBase> &inputs,
-                                          std::vector<std::vector<MxBase::ClassInfo>> &clsInfos) {		
-    APP_ERROR ret = post_->Process(inputs, clsInfos);  
+                                          std::vector<std::vector<MxBase::ClassInfo>> &clsInfos) {
+    APP_ERROR ret = post_->Process(inputs, clsInfos);
     if (ret != APP_ERR_OK) {
         LogError << "Process failed, ret=" << ret << ".";
         return ret;
