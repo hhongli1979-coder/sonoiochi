@@ -40,22 +40,22 @@ struct InitParam {
 
 class CspdarknetClassify {
  public:
-    APP_ERROR Init(const InitParam &initParam);
-    APP_ERROR DeInit();
-    APP_ERROR ReadImage(const std::string &imgPath, cv::Mat &imageMat);
-    APP_ERROR Resize(const cv::Mat &srcImageMat, cv::Mat &dstImageMat);
-    APP_ERROR CenterCropImage(cv::Mat &img, cv::Mat &cropImg);
-    APP_ERROR CVMatToTensorBase(const cv::Mat &imageMat, MxBase::TensorBase &tensorBase);
-    APP_ERROR Inference(const std::vector<MxBase::TensorBase> &inputs, std::vector<MxBase::TensorBase> &outputs);
-    APP_ERROR PostProcess(const std::vector<MxBase::TensorBase> &inputs,
-                          std::vector<std::vector<MxBase::ClassInfo>> &clsInfos);
-    APP_ERROR SaveInferResult(const std::string &imgPath, std::vector<std::vector<MxBase::ClassInfo>> &batchClsInfos);
-    APP_ERROR Process(const std::string &imgPath);
+     APP_ERROR Init(const InitParam &initParam);
+     APP_ERROR DeInit();
+     APP_ERROR ReadImage(const std::string &imgPath, cv::Mat &imageMat);
+     APP_ERROR Resize(const cv::Mat &srcImageMat, cv::Mat &dstImageMat);
+     APP_ERROR CenterCropImage(cv::Mat &img, cv::Mat &cropImg);
+     APP_ERROR CVMatToTensorBase(const cv::Mat &imageMat, MxBase::TensorBase &tensorBase);
+     APP_ERROR Inference(const std::vector<MxBase::TensorBase> &inputs, std::vector<MxBase::TensorBase> &outputs);
+     APP_ERROR PostProcess(const std::vector<MxBase::TensorBase> &inputs,
+                           std::vector<std::vector<MxBase::ClassInfo>> &clsInfos);
+     APP_ERROR SaveInferResult(const std::string &imgPath, std::vector<std::vector<MxBase::ClassInfo>> &batchClsInfos);
+     APP_ERROR Process(const std::string &imgPath);
  private:
-    std::shared_ptr<MxBase::DvppWrapper> dvppWrapper_;
-    std::shared_ptr<MxBase::ModelInferenceProcessor> model_;
-    std::shared_ptr<MxBase::Resnet50PostProcess> post_;
-    MxBase::ModelDesc modelDesc_;
-    uint32_t deviceId_ = 0;
+     std::shared_ptr<MxBase::DvppWrapper> dvppWrapper_;
+     std::shared_ptr<MxBase::ModelInferenceProcessor> model_;
+     std::shared_ptr<MxBase::Resnet50PostProcess> post_;
+     MxBase::ModelDesc modelDesc_;
+     uint32_t deviceId_ = 0;
 };
 #endif
