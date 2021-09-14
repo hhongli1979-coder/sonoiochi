@@ -187,6 +187,7 @@ def connect_network_with_dataset(network, dataset_helper):
 
 class DatasetHelper:
     """
+
     DatasetHelper is a class to process the MindData dataset and it provides the information of dataset.
 
     According to different contexts, change the iterations of dataset and use the same iteration for loop in different
