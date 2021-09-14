@@ -168,7 +168,7 @@ APP_ERROR CspdarknetClassify::PostProcess(const std::vector<MxBase::TensorBase> 
 }
 
 APP_ERROR CspdarknetClassify::SaveInferResult(const std::string &imagePath,
-    std::vector<std::vector<MxBase::ClassInfo>> &batchClsInfos) {
+    const std::vector<std::vector<MxBase::ClassInfo>> &batchClsInfos) {
     uint32_t batchIndex = 0;
     LogInfo << "image path: " << imagePath;
     std::string fileName = imagePath.substr(imagePath.find_last_of("/") + 1);
