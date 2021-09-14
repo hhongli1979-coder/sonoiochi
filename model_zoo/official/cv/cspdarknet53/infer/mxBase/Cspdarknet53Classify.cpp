@@ -1,3 +1,23 @@
+/*
+ * Copyright (c) 2021. Huawei Technologies Co., Ltd. All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+ 
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
 #include <unistd.h>
 #include <sys/stat.h>
 #include "Cspdarknet53Classify.h"
@@ -11,8 +31,8 @@ const uint32_t YUV_BYTE_DE = 2;
 const uint32_t VPC_H_ALIGN = 2;
 }
 
-APP_ERROR CspdarknetClassify::Init(const InitParam &initParam){
-	deviceId_ = initParam.deviceId;
+APP_ERROR CspdarknetClassify::Init(const InitParam &initParam) {
+    deviceId_ = initParam.deviceId;
     APP_ERROR ret = MxBase::DeviceManager::GetInstance()->InitDevices();
     if (ret != APP_ERR_OK) {
         LogError << "Init devices failed, ret=" << ret << ".";
@@ -59,7 +79,7 @@ APP_ERROR CspdarknetClassify::Init(const InitParam &initParam){
 }
 
 APP_ERROR CspdarknetClassify::DeInit() {
-	dvppWrapper_->DeInit();
+    dvppWrapper_->DeInit();
     model_->DeInit();
     post_->DeInit();
     MxBase::DeviceManager::GetInstance()->DestroyDevices();
@@ -67,12 +87,11 @@ APP_ERROR CspdarknetClassify::DeInit() {
 }
 
 APP_ERROR CspdarknetClassify::ReadImage(const std::string &imgPath, cv::Mat &imageMat) {
-	imageMat = cv::imread(imgPath, cv::IMREAD_COLOR);
+    imageMat = cv::imread(imgPath, cv::IMREAD_COLOR);
     return APP_ERR_OK;
 }
 
-APP_ERROR CspdarknetClassify::CenterCropImage(cv::Mat &img, cv::Mat &cropImg)
-{
+APP_ERROR CspdarknetClassify::CenterCropImage(cv::Mat &img, cv::Mat &cropImg) {
     float central_fraction = 0.75;
     int crop_x = img.cols * central_fraction;
     int crop_y = img.rows * central_fraction;
@@ -80,13 +99,13 @@ APP_ERROR CspdarknetClassify::CenterCropImage(cv::Mat &img, cv::Mat &cropImg)
     int crop_y1 = (img.rows - crop_y) / 2;
 
     cv::Rect myROI(crop_x1, crop_y1, crop_x, crop_y);
-    LogInfo << "images crop_x1: " <<  crop_x1 << ", crop_x: " << crop_x << ", crop_y1: " << crop_y1 << ", crop_y: " << crop_y;
+    LogInfo << "images crop_x1: " <<  crop_x1 << ", crop_x: "
+	<< crop_x << ", crop_y1: " << crop_y1 << ", crop_y: " << crop_y;
     cropImg = img(myROI);
     return APP_ERR_OK;
 }
 
-APP_ERROR CspdarknetClassify::Resize(const cv::Mat &srcImageMat, cv::Mat &dstImageMat)
-{
+APP_ERROR CspdarknetClassify::Resize(const cv::Mat &srcImageMat, cv::Mat &dstImageMat) {
     static constexpr uint32_t resizeHeight = 224;
     static constexpr uint32_t resizeWidth = 224;
 
@@ -94,8 +113,7 @@ APP_ERROR CspdarknetClassify::Resize(const cv::Mat &srcImageMat, cv::Mat &dstIma
     return APP_ERR_OK;
 }
 
-APP_ERROR CspdarknetClassify::CVMatToTensorBase(const cv::Mat &imageMat, MxBase::TensorBase &tensorBase)
-{
+APP_ERROR CspdarknetClassify::CVMatToTensorBase(const cv::Mat &imageMat, MxBase::TensorBase &tensorBase) {
     const uint32_t dataSize = imageMat.cols * imageMat.rows * YUV444_RGB_WIDTH_NU;
     MemoryData memoryDataDst(dataSize, MemoryData::MEMORY_DEVICE, deviceId_);
     MemoryData memoryDataSrc(imageMat.data, dataSize, MemoryData::MEMORY_HOST_MALLOC);
@@ -110,8 +128,8 @@ APP_ERROR CspdarknetClassify::CVMatToTensorBase(const cv::Mat &imageMat, MxBase:
     return APP_ERR_OK;
 }
 
-APP_ERROR CspdarknetClassify::Inference(const std::vector<MxBase::TensorBase> &inputs, 
-	std::vector<MxBase::TensorBase> &outputs) {
+APP_ERROR CspdarknetClassify::Inference(const std::vector<MxBase::TensorBase> &inputs,
+                                        std::vector<MxBase::TensorBase> &outputs) {
     auto dtypes = model_->GetOutputDataType();
     for (size_t i = 0; i < modelDesc_.outputTensors.size(); ++i) {
         std::vector<uint32_t> shape = {};
@@ -128,7 +146,7 @@ APP_ERROR CspdarknetClassify::Inference(const std::vector<MxBase::TensorBase> &i
     }
     DynamicInfo dynamicInfo = {};
     dynamicInfo.dynamicType = DynamicType::STATIC_BATCH;
-    auto startTime = std::chrono::high_resolution_clock::now(); // search for learning
+    auto startTime = std::chrono::high_resolution_clock::now();  // search for learning
     APP_ERROR ret = model_->ModelInference(inputs, outputs, dynamicInfo);
     auto endTime = std::chrono::high_resolution_clock::now();
     double costMs = std::chrono::duration<double, std::milli>(endTime - startTime).count();
@@ -141,10 +159,8 @@ APP_ERROR CspdarknetClassify::Inference(const std::vector<MxBase::TensorBase> &i
 }
 
 APP_ERROR CspdarknetClassify::PostProcess(const std::vector<MxBase::TensorBase> &inputs,
-    std::vector<std::vector<MxBase::ClassInfo>> &clsInfos) {
-    	
-    APP_ERROR ret = post_->Process(inputs, clsInfos);
-    
+                                          std::vector<std::vector<MxBase::ClassInfo>> &clsInfos) {		
+    APP_ERROR ret = post_->Process(inputs, clsInfos);  
     if (ret != APP_ERR_OK) {
         LogError << "Process failed, ret=" << ret << ".";
         return ret;
@@ -152,13 +168,13 @@ APP_ERROR CspdarknetClassify::PostProcess(const std::vector<MxBase::TensorBase> 
     return APP_ERR_OK;
 }
 
-APP_ERROR CspdarknetClassify::SaveInferResult(const std::string &imagePath, std::vector<std::vector<MxBase::ClassInfo>> &batchClsInfos)
-{
+APP_ERROR CspdarknetClassify::SaveInferResult(const std::string &imagePath,
+    std::vector<std::vector<MxBase::ClassInfo>> &batchClsInfos) {
     uint32_t batchIndex = 0;
     LogInfo << "image path: " << imagePath;
     std::string fileName = imagePath.substr(imagePath.find_last_of("/") + 1);
     size_t dot = fileName.find_last_of(".");
-    
+
     std::string resultPathName = "result";
     if (access(resultPathName.c_str(), 0) != 0) {
         APP_ERROR ret = mkdir(resultPathName.c_str(), S_IRUSR | S_IWUSR | S_IXUSR);
@@ -167,14 +183,14 @@ APP_ERROR CspdarknetClassify::SaveInferResult(const std::string &imagePath, std:
             return APP_ERR_COMM_FAILURE;
         }
     }
-    std::string resFileName = "result/" + fileName.substr(0,dot) + "_1.txt";
+    std::string resFileName = "result/" + fileName.substr(0, dot) + "_1.txt";
     LogInfo << "file path for saving result: " << resFileName;
     std::ofstream tfile(resFileName);
     if (tfile.fail()) {
         LogError << "Failed to open result file";
         return APP_ERR_COMM_FAILURE;
     }
-    
+
     for (auto clsInfos : batchClsInfos) {
         std::string resultStr = "";
         for (auto clsInfo : clsInfos) {
@@ -186,17 +202,17 @@ APP_ERROR CspdarknetClassify::SaveInferResult(const std::string &imagePath, std:
         batchIndex += 1;
     }
     tfile.close();
-    return APP_ERR_OK; 
+    return APP_ERR_OK;
 }
 
 APP_ERROR CspdarknetClassify::Process(const std::string &imgPath) {
-	cv::Mat imageMat;
+    cv::Mat imageMat;
     APP_ERROR ret = ReadImage(imgPath, imageMat);
     if (ret != APP_ERR_OK) {
         LogError << "ReadImage failed, ret=" << ret << ".";
         return ret;
     }
-	
+
     ret = CenterCropImage(imageMat, imageMat);
     if (ret != APP_ERR_OK) {
         LogError << "crop failed, ret=" << ret << ".";
@@ -235,7 +251,7 @@ APP_ERROR CspdarknetClassify::Process(const std::string &imgPath) {
         LogError << "Save results failed, ret: " << ret << ".";
         return ret;
     }
-    
+
     imageMat.release();
     return APP_ERR_OK;
 }
