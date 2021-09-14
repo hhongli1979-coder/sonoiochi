@@ -13,10 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
- 
+
 #ifndef MXBASE_CSPDARKNETCLASSIFY_H
 #define MXBASE_CSPDARKNETCLASSIFY_H
 
+#include <vector>
+#include <string>
+#include <memory>
 #include <opencv2/opencv.hpp>
 #include "MxBase/DvppWrapper/DvppWrapper.h"
 #include "MxBase/ModelInfer/ModelInferenceProcessor.h"
@@ -44,7 +47,7 @@ class CspdarknetClassify {
     APP_ERROR CenterCropImage(cv::Mat &img, cv::Mat &cropImg);
     APP_ERROR CVMatToTensorBase(const cv::Mat &imageMat, MxBase::TensorBase &tensorBase);
     APP_ERROR Inference(const std::vector<MxBase::TensorBase> &inputs, std::vector<MxBase::TensorBase> &outputs);
-	APP_ERROR PostProcess(const std::vector<MxBase::TensorBase> &inputs,
+    APP_ERROR PostProcess(const std::vector<MxBase::TensorBase> &inputs,
                           std::vector<std::vector<MxBase::ClassInfo>> &clsInfos);
     APP_ERROR SaveInferResult(const std::string &imgPath, std::vector<std::vector<MxBase::ClassInfo>> &batchClsInfos);
     APP_ERROR Process(const std::string &imgPath);
