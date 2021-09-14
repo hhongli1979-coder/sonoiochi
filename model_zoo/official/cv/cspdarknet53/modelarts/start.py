@@ -16,7 +16,6 @@
 import os
 import time
 import glob
-import argparse
 import datetime
 import sys
 import numpy as np
@@ -219,7 +218,7 @@ def run_train():
         param_dict = load_checkpoint(config.pretrained)
 
         if config.filter_weight:
-            filter_list = ['head.fc.weight','head.fc.bias']
+            filter_list = ['head.fc.weight', 'head.fc.bias']
             filter_checkpoint_parameter_by_list(param_dict, filter_list)
         load_param_into_net(network, param_dict)
 
@@ -251,7 +250,7 @@ def run_train():
     # checkpoint save
 
     progress_cb = ProgressMonitor(config)
-    callbacks = [progress_cb, ]
+    callbacks = [progress_cb,]
     if config.rank_save_ckpt_flag:
         ckpt_config = CheckpointConfig(save_checkpoint_steps=config.ckpt_interval * config.steps_per_epoch,
                                        keep_checkpoint_max=config.ckpt_save_max)
