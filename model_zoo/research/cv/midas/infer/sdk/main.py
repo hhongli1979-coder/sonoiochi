@@ -63,10 +63,9 @@ def parser_args():
         "dataset name."
     )
 
-    
 
-    args = parser.parse_args()
-    return args
+    args1 = parser.parse_args()
+    return args1
 
 def write_depth(path, depth, bits=1):
     """Write depth map to pfm and png file.
@@ -154,10 +153,8 @@ def image_inference(pipeline_path, stream_name, img_dir, result_dir, dataset_nam
     sdk_api = SdkApi(pipeline_path)
     if not sdk_api.init():
         exit(-1)
-    
     if not os.path.exists(result_dir):
         os.makedirs(result_dir)
-    
     img_data_plugin_id = 0
     dirs = []
     #print(f"\nBegin to inference for {img_dir}.\n")
@@ -170,7 +167,7 @@ def image_inference(pipeline_path, stream_name, img_dir, result_dir, dataset_nam
     elif dataset_name == "Sintel":
         data_set = img_dir + "/Sintel/final_left"
         dirs = os.listdir(data_set)
-    else :
+    else:
         data_set = img_dir
         dirs = os.listdir(data_set)
 
@@ -225,7 +222,6 @@ def image_inference(pipeline_path, stream_name, img_dir, result_dir, dataset_nam
 
 if __name__ == "__main__":
     args = parser_args()
-
 
     stream_name1 = cfg.STREAM_NAME.encode("utf-8")
     image_inference(args.pipeline_path, stream_name1, args.img_path,

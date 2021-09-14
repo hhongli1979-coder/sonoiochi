@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-
+'''sdk infer'''
 import json
 import logging
 import MxpiDataType_pb2 as MxpiDataType
@@ -59,8 +59,6 @@ class SdkApi:
             return False
 
         self._data_input = MxDataInput()
-
-        
 
         return True
 

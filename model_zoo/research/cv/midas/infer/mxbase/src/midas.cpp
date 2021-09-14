@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-''' mxbase cpp'''
+/*mxbase cpp */
 #include <boost/property_tree/json_parser.hpp>
 #include "acl/acl.h"
 #include "MxBase/DeviceManager/DeviceManager.h"

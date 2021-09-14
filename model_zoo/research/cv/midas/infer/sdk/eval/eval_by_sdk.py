@@ -20,7 +20,7 @@ import argparse
 import cv2
 from PIL import Image
 import numpy as np
-from .util import depth_read_kitti, depth_read_sintel, BadPixelMetric
+from eval.util import depth_read_kitti, depth_read_sintel, BadPixelMetric
 
 
 def get_eval_result(img_path, result_path, data_name):

@@ -1,7 +1,5 @@
    # 推理
 
-
-
    ## 模型转换
 
    1. 准备模型文件。
@@ -34,13 +32,9 @@
    mv midas.om data/model/
    ```
 
-
-
 ## mxBase推理
 
 1. 编译工程。
-
-   
 
    目前mxBase推理仅实现了基于DVPP方式推理。
 
@@ -49,11 +43,7 @@
    bash build.sh
    ```
 
-   
-
 2. （可选）修改配置文件。
-
-   
 
    可根据实际情况修改，配置文件位于“mxbase/src/main.cpp”中，可修改参数如下。
 
@@ -61,43 +51,27 @@
    namespace {
    const uint32_t DEVICE_ID = 0;	// 指定设备ID，默认为0，可根据实际情况调整
    static std::string RESULT_PATH = "../data/mx_result/"; 	// 推理结果保存路径
-  
+
    } // namespace
    ...
    ```
 
-   
-
 3. 运行推理服务。
 
-   
-
    运行推理服务（确保你的输出路径存在，否则会报错）。
-
    **./build/midas_mindspore**  *om_path* *img_path* *dataset_name*
-
    | 参数       | 说明                           |
    | ---------- | ------------------------------ |
    | om_path | om存放路径。如：“../data/model/midas.om”。 |
    | img_path | 推理图片路径。如：“../data/input/”。 |
    | dataset_name | 推理数据集名称。如：“Kitti”。 |
 
-   
-
 4. 观察结果。
    推理结果以bin格式保存，路径为“../data/mx_result/”.
-   
-
-
 
 ## MindX SDK推理
 
-
-   
-
 1. （可选）修改配置文件。
-
-   
 
    1. 可根据实际情况修改pipeline文件。
 
@@ -107,22 +81,12 @@
       │   └──  midas_ms_test.pipeline # PIPELINE文件
       ```
 
-      
-
-   
-
 2. 模型推理。
-
-   
-
-   
 
    1. 执行推理。
 
       切换到sdk目录下，执行推理脚本。
-
       **python main.py**  *img_path* *pipeline_path* *infer_result_path* *dataset_name* *infer_mode*
-
       | 参数        | 说明                                  |
       | ----------- | ------------------------------------- |
       | img_path  | 推理图片路径。如：“../data/”。        |
@@ -131,29 +95,16 @@
       | dataset_name | 数据集名称。如："Kitti"。 |
       | infer_mode | 推理模式，默认为infer，可用eval直接得到精度对比 |
 
-      
-
-   
-
 3. 执行精度测试。
 
-   
-
    推理精度存放在"./eval/"目录下。保存为result_val.json文件,脚本示例如下：
-
    ```
    python eval_by_sdk.py --dataset_path ../data/input  --result_path ../data/result --dataset_name Kitti
    ```
-
    脚本接受3个参数，依次是数据集路径，输出结果路径，数据集名称。
 
-   
-
 4. 查看性能结果。
-
-   
     ```
       # cat ./eval/result_val.json
       {"TUM": 13.319143050564358}
     ```
-  
