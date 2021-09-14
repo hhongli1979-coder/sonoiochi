@@ -257,7 +257,7 @@ class MS_CORE_API AnyValue : public Value {
   bool operator==(const Value &other) const override;
   abstract::AbstractBasePtr ToAbstract() override;
 };
-extern const ValuePtr kAnyValue;
+MS_CORE_API extern const ValuePtr kAnyValue;
 
 class MS_CORE_API Monad : public Value {
  public:
