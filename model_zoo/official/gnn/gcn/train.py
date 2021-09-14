@@ -49,7 +49,8 @@ def update_graph(i, data, scat, plot):
 def train():
     """Train model."""
     parser = argparse.ArgumentParser(description='GCN')
-    parser.add_argument('--data_dir', type=str, default='./data/cora/cora_mr', help='Dataset directory')
+    parser.add_argument('--dataset', type=str, default='cora', help='Dataset name')
+    parser.add_argument('--data_dir', type=str, default='./scripts/data_mr/cora', help='Dataset directory')
     parser.add_argument('--train_nodes_num', type=int, default=140, help='Nodes numbers for training')
     parser.add_argument('--eval_nodes_num', type=int, default=500, help='Nodes numbers for evaluation')
     parser.add_argument('--test_nodes_num', type=int, default=1000, help='Nodes numbers for test')
@@ -70,7 +71,8 @@ def train():
 
     class_num = label_onehot.shape[1]
     input_dim = feature.shape[1]
-    gcn_net = GCN(config, input_dim, class_num)
+    node_nums = feature.shape[0]
+    gcn_net = GCN(config, input_dim, class_num, node_nums)
     gcn_net.add_flags_recursive(fp16=True)
 
     adj = Tensor(adj)
@@ -116,9 +118,9 @@ def train():
         if epoch > config.early_stopping and loss_list[-1] > np.mean(loss_list[-(config.early_stopping+1):-1]):
             print("Early stopping...")
             break
-    save_checkpoint(gcn_net, "ckpts/gcn.ckpt")
-    gcn_net_test = GCN(config, input_dim, class_num)
-    load_checkpoint("ckpts/gcn.ckpt", net=gcn_net_test)
+    save_checkpoint(gcn_net, "ckpts/"+args_opt.dataset+".ckpt")
+    gcn_net_test = GCN(config, input_dim, class_num, node_nums)
+    load_checkpoint("ckpts/"+args_opt.dataset+".ckpt", net=gcn_net_test)
     gcn_net_test.add_flags_recursive(fp16=True)
 
     test_net = LossAccuracyWrapper(gcn_net_test, label_onehot, test_mask, config.weight_decay)

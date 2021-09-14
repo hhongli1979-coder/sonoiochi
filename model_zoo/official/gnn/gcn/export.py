@@ -41,15 +41,17 @@ if __name__ == "__main__":
     if args.dataset == "cora":
         input_dim = 1433
         class_num = 7
-        adj = Tensor(np.zeros((2708, 2708), np.float64))
-        feature = Tensor(np.zeros((2708, 1433), np.float32))
+        node_nums = 2708
+        adj = Tensor(np.zeros((1, 2708*2708), np.float32))
+        feature = Tensor(np.zeros((1, 2708*1433), np.float32))
     else:
         input_dim = 3703
         class_num = 6
-        adj = Tensor(np.zeros((3312, 3312), np.float64))
-        feature = Tensor(np.zeros((3312, 3703), np.float32))
+        node_nums = 3312
+        adj = Tensor(np.zeros((1, 3312*3312), np.float32))
+        feature = Tensor(np.zeros((1, 3312*3703), np.float32))
 
-    gcn_net = GCN(config, input_dim, class_num)
+    gcn_net = GCN(config, input_dim, class_num, node_nums)
 
     gcn_net.set_train(False)
     load_checkpoint(args.ckpt_file, net=gcn_net)

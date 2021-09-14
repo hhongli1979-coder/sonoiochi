@@ -17,6 +17,12 @@
         - [用法](#用法-1)
         - [启动](#启动-1)
         - [结果](#结果)
+    - [模型导出](#模型导出)
+        - [用法](#用法-2)
+        - [启动](#启动-2)
+    - [导出推理所需数据集](#导出推理所需数据集)
+        - [用法](#用法-3)
+        - [启动](#启动-3)
 - [模型描述](#模型描述)
     - [性能](#性能)
 - [随机情况说明](#随机情况说明)
@@ -57,7 +63,7 @@ GCN包含两个图卷积层。每一层以节点特征和邻接矩阵为输入�
 
 - 从github下载/kimiyoung/planetoid提供的数据集Cora或Citeseer
 
-- 将数据集放到任意路径，文件夹应该包含如下文件（以Cora数据集为例）：
+- 将数据集放到 ./scripts 文件夹下，文件夹应该包含如下文件（以Cora数据集为例）：
 
 ```text
 .
@@ -99,7 +105,9 @@ sh run_process_data.sh ./data citeseer
 .
 └─gcn
   ├─README.md
+  ├─ModelArts.md
   ├─scripts
+  | ├─data                 # 模型训练数据
   | ├─run_process_data.sh  # 生成MindRecord格式的数据集
   | └─run_train.sh         # 启动训练，目前只支持Ascend后端
   |
@@ -109,7 +117,19 @@ sh run_process_data.sh ./data citeseer
   | ├─gcn.py               # GCN骨干
   | └─metrics.py           # 损失和准确率
   |
-  └─train.py               # 训练网络，每个训练轮次后评估验证结果收敛后，训练停止，然后进行测试。
+  ├─infer                  # 离线推理脚本、模型、数据、配置文件等
+  |
+  ├─ckpts                  # 训练出口模型、导出模型
+  |
+  ├─util                   # 工具包
+  |
+  ├─train.py               # 训练网络，每个训练轮次后评估验证结果收敛后，训练停止，然后进行测试。
+  ├─train_modelarts.py     # 在 modelarts 上训练网络
+  ├─export.py              # 模型导出脚本
+  ├─export_modelarts.py    #  modelarts 上模型导出脚本
+  ├─preprocess.py          # 预处理脚本,生成离线推理所需数据
+  ├─preprocess_modelarts.py# 预处理脚本,在 modelarts 上生成离线推理所需数据
+  └─mindspore_hub_conf.py  # mindspore hub 脚本
 ```
 
 ## 脚本参数
@@ -129,20 +149,21 @@ sh run_process_data.sh ./data citeseer
 
 ### 用法
 
-```text
-# 使用Cora或Citeseer数据集进行训练，DATASET_NAME为Cora或Citeseer
-sh run_train.sh [DATASET_NAME]
+```
+# 在 cora 或 citeseer 数据集上训练, DATASET_NAME 设置为 cora 或 citeseer
+bash run_train.sh [DATASET_NAME]
 ```
 
 ### 启动
 
-```bash
-sh run_train.sh cora
+```
+# 在 cora 或 citeseer 数据集上训练, DATASET_NAME 设置为 cora 或 citeseer
+bash run_train.sh cora
 ```
 
 ### 结果
 
-训练结果将保存在脚本路径下，文件夹名称以“train”开头。您可在日志中找到如下结果：
+训练结果将保存在脚本路径下，文件夹名称以“ckpts”开头。您可在日志中找到如下结果：
 
 ```text
 Epoch:0001 train_loss= 1.95373 train_acc= 0.09286 val_loss= 1.95075 val_acc= 0.20200 time= 7.25737
@@ -157,9 +178,47 @@ Epoch:0198 train_loss= 0.60680 train_acc= 0.95000 val_loss= 1.04847 val_acc= 0.7
 Epoch:0199 train_loss= 0.61920 train_acc= 0.96429 val_loss= 1.04797 val_acc= 0.78400 time= 0.00413
 Epoch:0200 train_loss= 0.57948 train_acc= 0.96429 val_loss= 1.04753 val_acc= 0.78600 time= 0.00415
 Optimization Finished!
-Test set results: cost= 1.00983 accuracy= 0.81300 time= 0.39083
+Test set results: cost= 1.00983 accuracy= 0.81800 time= 0.39083
 ...
 ```
+
+##  模型导出
+
+### 用法
+
+```
+python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+```
+
+参数ckpt_file为必填项， `EXPORT_FORMAT` 必须在 ["ONNX", "AIR", "MINDIR"]中选择。
+
+### 启动
+
+```text
+# 导出Cora模型推理所需数据集
+python export.py --ckpt_file ./ckpts/cora.ckpt --dataset cora --file_name ./infer/data/model/cora --file_format ONNX --device_target Ascend
+# 导出citeseer模型推理所需数据集
+python export.py --ckpt_file ./ckpts/citeseer.ckpt --dataset citeseer --file_name ./infer/data/model/citeseer --file_format ONNX --device_target Ascend
+```
+
+##  导出推理所需数据集
+
+### 用法
+
+```
+# DATASET_NAME 设置为 cora 或 citeseer
+python preprocess.py --dataset [DATASET_NAME]
+```
+
+### 启动
+
+```text
+# 将Cora模型导出ONNX格式
+python preprocess.py --dataset cora
+# 将Citeseer模型导出ONNX格式
+python preprocess.py --dataset citeseer
+```
+
 
 # 模型描述
 
@@ -167,14 +226,14 @@ Test set results: cost= 1.00983 accuracy= 0.81300 time= 0.39083
 
 | 参数                 | GCN                                                            |
 | -------------------------- | -------------------------------------------------------------- |
-| 资源                   | Ascend 910                                                     |
-| 上传日期              | 2020-06-09                                    |
-| MindSpore版本          | 0.5.0-beta                                                     |
+| 资源                   | Ascend 310                                                     |
+| 上传日期              | 2021-09-12                                   |
+| MindSpore版本          | 1.3.0                                                 |
 | 数据集                    | Cora/Citeseer                                                  |
 | 训练参数        | epoch=200                                                      |
 | 优化器                 | Adam                                                           |
 | 损失函数              | Softmax交叉熵                                          |
-| 准确率                   | 81.5/70.3                                                      |
+| 准确率                   | 81.8/71.3                                                      |
 | 参数(B)             | 92160/59344                                                    |
 | 脚本                    | <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/gnn/gcn> |
 
