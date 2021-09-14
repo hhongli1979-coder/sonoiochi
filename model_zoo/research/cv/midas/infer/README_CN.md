@@ -53,15 +53,15 @@
 
    可根据实际情况修改，配置文件位于“mxbase/src/main.cpp”中，可修改参数如下。
 
-   ```c++
+```c++
 
-   namespace {
-   const uint32_t DEVICE_ID = 0;  // 指定设备ID，默认为0,可根据实际情况调整
-   static std::string RESULT_PATH = "../data/mx_result/";  // 推理结果保存路径
-   } // namespace
-   ...
+namespace {
+const uint32_t DEVICE_ID = 0;  // 指定设备ID，默认为0,可根据实际情况调整
+std::string RESULT_PATH = "../data/mx_result/";  // 推理结果保存路径
+} // namespace
+...
 
-   ```
+```
 
 3. 运行推理服务。
 
@@ -106,21 +106,17 @@
 
 3. 执行精度测试。
 
-   推理精度存放在"./eval/"目录下。保存为result_val.json文件,脚本示例如下：
+   推理精度存放在"./eval/"目录下。保存为result_val.json文件,脚本接受3个参数，依次是数据集路径，输出结果路径，数据集名称。脚本示例如下：
 
-   ```python
-
-   python eval_by_sdk.py --dataset_path ../data/input  --result_path ../data/result --dataset_name Kitti
-
-   ```
-
-   脚本接受3个参数，依次是数据集路径，输出结果路径，数据集名称。
+```python
+python eval_by_sdk.py --dataset_path ../data/input  --result_path ../data/result --dataset_name Kitti
+```
 
 4. 查看性能结果。
 
-    ```bash
+```bash
 
-      # cat ./eval/result_val.json
-      {"TUM": 13.319143050564358}
+# cat ./eval/result_val.json
+{"TUM": 13.319143050564358}
 
-    ```
+```

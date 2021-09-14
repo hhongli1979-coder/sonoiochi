@@ -19,9 +19,7 @@
 
 namespace {
 const uint32_t DEVICE_ID = 0;
-static std::string RESULT_PATH = "../data/predict_result.json";
-
-
+std::string RESULT_PATH = "../data/predict_result.json";
 
 }  // namespace
 

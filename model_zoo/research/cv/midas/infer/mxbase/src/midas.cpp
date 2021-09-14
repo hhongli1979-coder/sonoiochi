@@ -183,7 +183,7 @@ APP_ERROR Midas::Process(const std::string &imgPath, const std::string &resultPa
                 return ret;
             }
             WriteResult(image_file, outputs, dataset_name, dir, resultPath);
-            std::cout<<"time is "<<costMs<<std::endl;
+            std::cout << "time is " << costMs << std::endl;
         }
     }
     return APP_ERR_OK;
@@ -370,7 +370,7 @@ APP_ERROR  Midas::WriteResult(const std::string& imageFile, std::vector<MxBase::
         std::cout << "output file is " << outFileName << std::endl;
         FILE *outputFile = fopen(outFileName.c_str(), "wb");
         if (outputFile == NULL) {
-            std::cout<<"read fail"<<std::endl;
+            std::cout << "read fail" << std::endl;
         }
         auto count1 = fwrite(netOutput, outputSize, sizeof(char), outputFile);
         std::cout << "count is " << count1 << " " << sizeof(char) << std::endl;
