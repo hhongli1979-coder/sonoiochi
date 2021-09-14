@@ -882,6 +882,7 @@ OpExecInfoPtr ForwardExecutor::GenerateOpExecInfo(const py::args &args) {
   }
   op_exec_info->py_primitive = prim;
   op_exec_info->op_inputs = args[PY_INPUTS];
+  op_exec_info->async_build = async_build_;
   return op_exec_info;
 }
 
@@ -1110,6 +1111,7 @@ py::object ForwardExecutor::DoAutoCast(const py::object &arg, const TypeId &type
   inputs[0] = arg;
   inputs[1] = dst_type;
   op_exec_info->op_inputs = inputs;
+  op_exec_info->async_build = async_build_;
   py::object ret = py::none();
   RunOpInner(&ret, op_exec_info);
   return ret;
@@ -1872,6 +1874,7 @@ py::object ForwardExecutor::RunOpInMs(const OpExecInfoPtr &op_exec_info, Pynativ
                                     op_exec_info->abstract,
                                     op_exec_info->is_dynamic_shape,
                                     op_exec_info->is_mixed_precision_cast,
+                                    op_exec_info->async_build,
                                     op_exec_info->next_op_name,
                                     static_cast<int>(op_exec_info->next_input_index)};
 #else
@@ -1880,6 +1883,7 @@ py::object ForwardExecutor::RunOpInMs(const OpExecInfoPtr &op_exec_info, Pynativ
                                     op_exec_info->abstract,
                                     op_exec_info->is_dynamic_shape,
                                     op_exec_info->is_mixed_precision_cast,
+                                    op_exec_info->async_build,
                                     op_exec_info->next_op_name,
                                     op_exec_info->next_input_index};
 #endif
@@ -3130,6 +3134,8 @@ void PynativeExecutor::Sync() {
   }
 }
 
+void PynativeExecutor::AsyncBuild() { forward_executor()->set_async_build(true); }
+
 void PynativeExecutor::ExecuteAllTask() { session::PynativeTaskManager::GetInstance().ExecuteRemainingTasks(); }
 
 REGISTER_PYBIND_DEFINE(PynativeExecutor_, ([](const py::module *m) {
@@ -3144,6 +3150,7 @@ REGISTER_PYBIND_DEFINE(PynativeExecutor_, ([](const py::module *m) {
                            .def("clear_cell", &PynativeExecutor::ClearCell, "pynative clear status.")
                            .def("clear_grad", &PynativeExecutor::ClearGrad, "pynative clear grad status.")
                            .def("sync", &PynativeExecutor::Sync, "pynative sync stream.")
+                           .def("async_build", &PynativeExecutor::AsyncBuild, "pynative build kernel async")
                            .def("execute_all_task", &PynativeExecutor::ExecuteAllTask, "clear all task")
                            .def("__call__", &PynativeExecutor::Run, "pynative executor run grad graph.")
                            .def("set_graph_phase", &PynativeExecutor::set_graph_phase, "pynative set graph phase")

@@ -318,6 +318,7 @@ class ForwardExecutor {
   std::unordered_map<std::string, abstract::AbstractBasePtr> &node_abs_map() { return node_abs_map_; }
   void ClearRes();
   CNodePtr ConstructForwardGraph(const OpExecInfoPtr &op_exec_info);
+  void set_async_build(bool async_build) { async_build_ = async_build; }
 
  private:
   GradExecutorPtr grad() const;
@@ -350,6 +351,7 @@ class ForwardExecutor {
   PrimAbsCache prim_abs_list_;
   ImplicitCastCache implicit_cast_map_;
   std::unordered_map<std::string, abstract::AbstractBasePtr> node_abs_map_;
+  bool async_build_{false};
 };
 
 class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
@@ -392,6 +394,7 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   void ClearRes();
   // Sync stream
   void Sync();
+  void AsyncBuild();
   void ExecuteAllTask();
 
  private:
