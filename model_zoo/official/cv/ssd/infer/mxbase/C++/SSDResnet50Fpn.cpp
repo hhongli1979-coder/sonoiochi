@@ -13,14 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#include "SSDResnet50Fpn.h"
-#include "MxBase/DeviceManager/DeviceManager.h"
-#include "MxBase/Log/Log.h"
 #include <map>
 #include <memory>
 #include <string>
 #include <vector>
+
+#include "SSDResnet50Fpn.h"
+#include "MxBase/DeviceManager/DeviceManager.h"
+#include "MxBase/Log/Log.h"
 
 using namespace MxBase;
 namespace {
@@ -90,8 +90,7 @@ APP_ERROR SSDResnet50Fpn::ReadImage(const std::string &imgPath, MxBase::TensorBa
         LogError << "DvppWrapper DvppJpegDecode failed, ret=" << ret << ".";
         return ret;
     }
-    MxBase::MemoryData memoryData(<void *> output.data, output.dataSize, MemoryData::MemoryType::MEMORY_DVPP,
-                                  deviceId_);
+    MxBase::MemoryData memoryData(<void *> output.data, output.dataSize, MemoryData::MemoryType::MEMORY_DVPP, deviceId_);
     if (output.heightStride % VPC_H_ALIGN != 0) {
         LogError << "Output data height(" << output.heightStride << ") can't be divided by " << VPC_H_ALIGN << ".";
         MemoryHelper::MxbsFree(memoryData);
