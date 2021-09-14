@@ -56,9 +56,8 @@
    ```c++
 
    namespace {
-   const uint32_t DEVICE_ID = 0;	// 指定设备ID，默认为0，可根据实际情况调整
-   static std::string RESULT_PATH = "../data/mx_result/"; 	// 推理结果保存路径
-
+   const uint32_t DEVICE_ID = 0;  // 指定设备ID，默认为0,可根据实际情况调整
+   static std::string RESULT_PATH = "../data/mx_result/";  // 推理结果保存路径
    } // namespace
    ...
 
@@ -108,14 +107,17 @@
 3. 执行精度测试。
 
    推理精度存放在"./eval/"目录下。保存为result_val.json文件,脚本示例如下：
+
    ```python
 
    python eval_by_sdk.py --dataset_path ../data/input  --result_path ../data/result --dataset_name Kitti
 
    ```
+
    脚本接受3个参数，依次是数据集路径，输出结果路径，数据集名称。
 
 4. 查看性能结果。
+
     ```bash
 
       # cat ./eval/result_val.json
