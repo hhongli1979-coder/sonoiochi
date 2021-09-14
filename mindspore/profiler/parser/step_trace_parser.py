@@ -377,6 +377,9 @@ class GpuStepTraceParser(BaseStepTraceParser):
     """The parser for gpu step trace data."""
 
     def get_fp_bp(self, f_obj, all_step_fp, all_step_bp):
+        """parser the fp and bp."""
+
+        fp_start, bp_end = 0, 1
         if self._is_gpu_kernel_async_launch:
             for line in f_obj:
                 line = line.strip().split()
@@ -398,7 +401,6 @@ class GpuStepTraceParser(BaseStepTraceParser):
         Returns:
             dict, parsed point info.
         """
-        fp_start, bp_end = 0, 1
         all_step_points = []
         all_step_fp = []
         all_step_bp = []
