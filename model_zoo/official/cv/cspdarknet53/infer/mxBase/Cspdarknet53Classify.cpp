@@ -255,4 +255,3 @@ APP_ERROR CspdarknetClassify::Process(const std::string &imgPath) {
     imageMat.release();
     return APP_ERR_OK;
 }
-
