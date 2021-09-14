@@ -26,12 +26,12 @@ echo $DATASET_NAME
 cd ../../ || exit
 
 if [ $DATASET_NAME = cora ]; then
-  atc  --model=./ckpts/cora.onnx \
+  atc  --model=./infer/data/model/cora.onnx \
      --framework=5 \
      --output=./infer/data/model/cora \
      --soc_version=Ascend310
 else
-  atc  --model=./ckpts/citeseer.onnx \
+  atc  --model=./infer/data/model/citeseer.onnx \
      --framework=5 \
      --output=./infer/data/model/citeseer \
      --soc_version=Ascend310

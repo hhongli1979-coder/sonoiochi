@@ -22,7 +22,6 @@ import argparse
 import numpy as np
 from src.dataset import get_adj_features_labels, get_mask
 
-
 def w2txt(file, data):
     s = ""
     for i in range(len(data)):

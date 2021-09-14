@@ -18,9 +18,11 @@
         - [启动](#启动-1)
         - [结果](#结果)
     - [模型导出](#模型导出)
-        - [启动](#用法-2)
+        - [用法](#用法-2)
+        - [启动](#启动-2)
     - [导出推理所需数据集](#导出推理所需数据集)
-        - [启动](#用法-3)
+        - [用法](#用法-3)
+        - [启动](#启动-3)
 - [模型描述](#模型描述)
     - [性能](#性能)
 - [随机情况说明](#随机情况说明)
@@ -61,7 +63,7 @@ GCN包含两个图卷积层。每一层以节点特征和邻接矩阵为输入�
 
 - 从github下载/kimiyoung/planetoid提供的数据集Cora或Citeseer
 
-- 将数据集放到任意路径，文件夹应该包含如下文件（以Cora数据集为例）：
+- 将数据集放到 ./scripts 文件夹下，文件夹应该包含如下文件（以Cora数据集为例）：
 
 ```text
 .
@@ -103,6 +105,7 @@ sh run_process_data.sh ./data citeseer
 .
 └─gcn
   ├─README.md
+  ├─ModelArts.md
   ├─scripts
   | ├─data                 # 模型训练数据
   | ├─run_process_data.sh  # 生成MindRecord格式的数据集
@@ -120,10 +123,12 @@ sh run_process_data.sh ./data citeseer
   |
   ├─util                   # 工具包
   |
-  ├─train_modelarts.py     # 在modelarts训练网络
   ├─train.py               # 训练网络，每个训练轮次后评估验证结果收敛后，训练停止，然后进行测试。
+  ├─train_modelarts.py     # 在 modelarts 上训练网络
   ├─export.py              # 模型导出脚本
+  ├─export_modelarts.py    #  modelarts 上模型导出脚本
   ├─preprocess.py          # 预处理脚本,生成离线推理所需数据
+  ├─preprocess_modelarts.py# 预处理脚本,在 modelarts 上生成离线推理所需数据
   └─mindspore_hub_conf.py  # mindspore hub 脚本
 ```
 
@@ -142,55 +147,18 @@ sh run_process_data.sh ./data citeseer
 
 ## 培训、评估、测试过程
 
-### 启动：在本地使用Ascend训练
+### 用法
 
 ```
 # 在 cora 或 citeseer 数据集上训练, DATASET_NAME 设置为 cora 或 citeseer
 bash run_train.sh [DATASET_NAME]
 ```
 
-### 启动：在 ModelArts 上使用单卡训练
-- [ModelArts](https://support.huaweicloud.com/modelarts/)
+### 启动
 
 ```
-# 在 ModelArts 上使用 单卡训练
-
-# ==================================创建算法=============================================
-# (1) 上传你的代码和数据集到 S3 桶上
-# (2) 创建方式: 自定义脚本
-	  AI引擎：Ascend-Powered-Engine mindspore_1.3.0-cann_5.0.2-py_3.7-euler_2.8.3-aarch64
-      代码目录： /S3/mindspore/
-      启动文件： /S3/mindspore/model_zoo/official/gnn/gcn/train_modelarts.py
-# (3) 超参：
-      名称               类型            必需
-      dataset           String          是
-      data_dir          String          是
-      train_dir         String          是
-      train_nodes_num   String          是
-# (4) 自定义超参：支持
-# (5) 输入数据配置:  "映射名称 = '数据来源'", "代码路径参数 = 'data_dir'"
-# (6) 输出数据配置:  "映射名称 = '模型输出'", "代码路径参数 = 'train_dir'"
-# (7) 添加训练约束： 否
-
-# ==================================创建训练作业==========================================
-# (1) 算法： 在我的算法中选择前面创建的算法
-# (2) 训练输入： '/S3/mindspore/model_zoo/official/gnn/gcn/scripts/data_mr/'
-# (3) 训练输出： '/S3/mindspore/model_zoo/official/gnn/gcn/ckpts/'
-
-# 训练 cora 数据集
-# (4) 超参：
-         "dataset = 'cora'"
-         "data_dir = 'obs://S3/mindspore/model_zoo/official/gnn/gcn/scripts/data_mr/'"
-         "train_dir='obs://S3/mindspore/model_zoo/official/gnn/gcn/ckpts/'"
-         "train_nodes_num=140"
-# 训练 citeseer 数据集
-# (4) 超参：
-         "dataset = 'citeseer'"
-         "data_dir = 'obs://S3/mindspore/model_zoo/official/gnn/gcn/scripts/data_mr/'"
-         "train_dir='obs://S3/mindspore/model_zoo/official/gnn/gcn/ckpts/'"
-         "train_nodes_num=120"
-         
-# (5) 设置作业日志路径
+# 在 cora 或 citeseer 数据集上训练, DATASET_NAME 设置为 cora 或 citeseer
+bash run_train.sh cora
 ```
 
 ### 结果
@@ -216,6 +184,8 @@ Test set results: cost= 1.00983 accuracy= 0.81800 time= 0.39083
 
 ##  模型导出
 
+### 用法
+
 ```
 python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
 ```
@@ -226,13 +196,19 @@ python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [
 
 ```text
 # 导出Cora模型推理所需数据集
-python export.py --ckpt_file ./ckpts/cora.ckpt --dataset cora --file_name ./ckpts/cora --file_format ONNX --device_target Ascend
+python export.py --ckpt_file ./ckpts/cora.ckpt --dataset cora --file_name ./infer/data/model/cora --file_format ONNX --device_target Ascend
 # 导出citeseer模型推理所需数据集
-python export.py --ckpt_file ./ckpts/citeseer.ckpt --dataset citeseer --file_name ./ckpts/citeseer --file_format ONNX --device_target Ascend
+python export.py --ckpt_file ./ckpts/citeseer.ckpt --dataset citeseer --file_name ./infer/data/model/citeseer --file_format ONNX --device_target Ascend
 ```
 
 ##  导出推理所需数据集
 
+### 用法
+
+```
+# DATASET_NAME 设置为 cora 或 citeseer
+python preprocess.py --dataset [DATASET_NAME]
+```
 
 ### 启动
 
