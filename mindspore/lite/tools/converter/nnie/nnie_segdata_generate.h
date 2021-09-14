@@ -86,7 +86,7 @@ STATUS TransBinDataToTxt(const char *buf, const size_t size, const std::string &
   return RET_OK;
 }
 
-STATUS GenerateCustomLayerOutputData(const FuncGraphPtr &func_graph, const std::string &wk_config,
+STATUS GenerateCustomLayerOutputData(const api::FuncGraphPtr &func_graph, const std::string &wk_config,
                                      const std::map<std::string, std::vector<int>> &custom_names);
 
 }  // namespace opt

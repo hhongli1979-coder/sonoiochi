@@ -27,7 +27,7 @@
 #include "common/data_transpose_utils.h"
 #include "parser/parser_utils.h"
 #include "parser/unify_format.h"
-#include "ir/func_graph.h"
+#include "api/ir/func_graph.h"
 #include "parser_context.h"
 #include "ops_def.h"
 
@@ -79,7 +79,7 @@ CaffeModelParser::CaffeModelParser() = default;
 
 CaffeModelParser::~CaffeModelParser() = default;
 
-FuncGraphPtr CaffeModelParser::Parse(const converter::ConverterParameters &flag) {
+api::FuncGraphPtr CaffeModelParser::Parse(const converter::ConverterParameters &flag) {
   mindspore::common_log_init();
   auto model_file = flag.model_file;
   auto weight_file = flag.weight_file;
@@ -88,7 +88,7 @@ FuncGraphPtr CaffeModelParser::Parse(const converter::ConverterParameters &flag)
     MS_LOG(ERROR) << "init origin model failed.";
     return nullptr;
   }
-  res_graph_ = std::make_shared<FuncGraph>();
+  res_graph_ = api::FuncGraph::Create();
   status = ConvertGraphInputs();
   if (status != RET_OK) {
     MS_LOG(ERROR) << "convert graph inputs failed.";
@@ -108,7 +108,7 @@ FuncGraphPtr CaffeModelParser::Parse(const converter::ConverterParameters &flag)
   }
   res_graph_->set_attr("graph_name", MakeValue("main_graph"));
   res_graph_->set_attr("fmk", MakeValue(static_cast<int>(kFmkTypeCaffe)));
-  std::set<FuncGraphPtr> all_func_graphs = {};
+  std::set<api::FuncGraphPtr> all_func_graphs = {};
   GetAllFuncGraph(res_graph_, &all_func_graphs);
   if (PostAdjust(all_func_graphs) != RET_OK) {
     MS_LOG(ERROR) << "AdjustForAnf failed.";

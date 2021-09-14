@@ -26,7 +26,7 @@
 #include "include/errorcode.h"
 #include "utils/log_adapter.h"
 #include "ir/anf.h"
-#include "ir/func_graph.h"
+#include "api/ir/func_graph.h"
 #include "model_parser_registry.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
@@ -105,21 +105,22 @@ mindspore::abstract::AbstractBasePtr GetCNodeInputAbstract(const mindspore::CNod
 
 STATUS GetTransposePerm(const mindspore::CNodePtr &cnode, std::vector<int> *perm);
 
-mindspore::ParameterPtr BuildIntValueParameterNode(const mindspore::FuncGraphPtr &func_graph, const int32_t &data,
+mindspore::ParameterPtr BuildIntValueParameterNode(const mindspore::api::FuncGraphPtr &func_graph, const int32_t &data,
                                                    const std::string &node_name);
 
-mindspore::ParameterPtr BuildIntVecParameterNode(const mindspore::FuncGraphPtr &func_graph,
+mindspore::ParameterPtr BuildIntVecParameterNode(const mindspore::api::FuncGraphPtr &func_graph,
                                                  const std::vector<int32_t> &data, const std::string &node_name);
 
-mindspore::ParameterPtr BuildIntVec2DParameterNode(const mindspore::FuncGraphPtr &func_graph,
+mindspore::ParameterPtr BuildIntVec2DParameterNode(const mindspore::api::FuncGraphPtr &func_graph,
                                                    const std::vector<std::vector<int32_t>> &data,
                                                    const std::string &node_name);
 
-mindspore::ParameterPtr BuildFloatValueParameterNode(const mindspore::FuncGraphPtr &func_graph, const float &data,
+mindspore::ParameterPtr BuildFloatValueParameterNode(const mindspore::api::FuncGraphPtr &func_graph, const float &data,
                                                      const std::string &node_name);
 
-mindspore::CNodePtr GenTransposeNode(const mindspore::FuncGraphPtr &func_graph, const mindspore::AnfNodePtr &input_node,
-                                     const std::vector<int> &perm, const std::string &cnode_name);
+mindspore::CNodePtr GenTransposeNode(const mindspore::api::FuncGraphPtr &func_graph,
+                                     const mindspore::AnfNodePtr &input_node, const std::vector<int> &perm,
+                                     const std::string &cnode_name);
 
 mindspore::tensor::TensorPtr GetTensorInfo(const mindspore::AnfNodePtr &node);
 

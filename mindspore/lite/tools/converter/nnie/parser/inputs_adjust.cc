@@ -19,7 +19,7 @@
 #include "common/utils.h"
 
 namespace mindspore::lite {
-STATUS InputAdjust::AddAttrToInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode, int input_num,
+STATUS InputAdjust::AddAttrToInput(const api::FuncGraphPtr &func_graph, const CNodePtr &cnode, int input_num,
                                    const std::string &attr_name, int flag) {
   MS_ASSERT(cnode != nullptr);
   if (!nnie::CheckInputs(cnode)) {
@@ -41,33 +41,30 @@ STATUS InputAdjust::AddAttrToInput(const FuncGraphPtr &func_graph, const CNodePt
     MS_LOG(ERROR) << "input num is invalid.";
     return lite::RET_ERROR;
   }
+  AnfNodePtr param_node;
   switch (flag) {
     case 1: {
       auto value_data = nnie::CastToInt(value_ptr).front();
-      auto param_node =
+      param_node =
         nnie::BuildIntValueParameterNode(func_graph, value_data, cnode->fullname_with_scope() + "_" + attr_name);
-      inputs.push_back(param_node);
       break;
     }
     case 2: {
       auto value_data = nnie::CastToInt(value_ptr);
-      auto param_node =
+      param_node =
         nnie::BuildIntVecParameterNode(func_graph, value_data, cnode->fullname_with_scope() + "_" + attr_name);
-      inputs.push_back(param_node);
       break;
     }
     case 3: {
       auto value_data = nnie::CastToVec2DInt(value_ptr);
-      auto param_node =
+      param_node =
         nnie::BuildIntVec2DParameterNode(func_graph, value_data, cnode->fullname_with_scope() + "_" + attr_name);
-      inputs.push_back(param_node);
       break;
     }
     case 4: {
       auto value_data = GetValue<float>(value_ptr);
-      auto param_node =
+      param_node =
         nnie::BuildFloatValueParameterNode(func_graph, value_data, cnode->fullname_with_scope() + "_" + attr_name);
-      inputs.push_back(param_node);
       break;
     }
     default: {
@@ -75,19 +72,21 @@ STATUS InputAdjust::AddAttrToInput(const FuncGraphPtr &func_graph, const CNodePt
       return lite::RET_ERROR;
     }
   }
-  cnode->set_inputs(inputs);
+  auto manager = func_graph->get_manager();
+  MS_ASSERT(manager != nullptr);
+  manager->AddEdge(cnode, param_node);
 
   return lite::RET_OK;
 }
 
-bool InputAdjust::Run(const FuncGraphPtr &func_graph) {
+bool InputAdjust::Run(const api::FuncGraphPtr &func_graph) {
   MS_ASSERT(func_graph != nullptr);
-  auto manager = Manage(func_graph, true);
+  auto manager = api::FuncGraphManager::Manage(func_graph, true);
   if (manager == nullptr) {
     MS_LOG(ERROR) << "manager is nullptr.";
     return lite ::RET_NULL_PTR;
   }
-  auto node_list = TopoSort(func_graph->get_return());
+  auto node_list = api::FuncGraph::TopoSort(func_graph->get_return());
   STATUS status = lite::RET_OK;
   for (auto &node : node_list) {
     auto cnode = node->cast<CNodePtr>();

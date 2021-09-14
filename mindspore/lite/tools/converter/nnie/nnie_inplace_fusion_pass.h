@@ -17,15 +17,15 @@
 #ifndef MINDSPORE_LITE_TOOLS_CONVERTER_NNIE_NNIE_INPLACE_FUSION_PASS_H_
 #define MINDSPORE_LITE_TOOLS_CONVERTER_NNIE_NNIE_INPLACE_FUSION_PASS_H_
 
-#include "pass.h"
+#include "include/registry/pass_base.h"
 
 namespace mindspore::opt {
 
-class NnieInplaceFusionPass : public Pass {
+class NnieInplaceFusionPass : public registry::PassBase {
  public:
-  NnieInplaceFusionPass() : Pass("nnie_activation_fusion_pass") {}
+  NnieInplaceFusionPass() : PassBase("nnie_activation_fusion_pass") {}
   ~NnieInplaceFusionPass() override = default;
-  bool Run(const FuncGraphPtr &graph) override;
+  bool Execute(const api::FuncGraphPtr &graph) override;
 };
 }  // namespace mindspore::opt
 

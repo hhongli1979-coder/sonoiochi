@@ -30,7 +30,7 @@
 #include <vector>
 #include <algorithm>
 #include <functional>
-#include "ir/func_graph.h"
+#include "api/ir/func_graph.h"
 #include "common/dynamic_library_loader.h"
 #include "proto/nnie_caffe.pb.h"
 
@@ -98,7 +98,7 @@ bool RemoveDir(const std::string &path) {
 }
 }  // namespace
 
-STATUS GetInputsShape(const FuncGraphPtr &func_graph, std::vector<std::vector<int>> *inputs_shape) {
+STATUS GetInputsShape(const api::FuncGraphPtr &func_graph, std::vector<std::vector<int>> *inputs_shape) {
   MS_ASSERT(inputs_shape != nullptr);
   auto func_inputs = func_graph->get_inputs();
   if (func_inputs.empty()) {
@@ -609,7 +609,7 @@ STATUS GenerateCustomData(const std::map<std::string, std::vector<int>> &custom_
   return RET_OK;
 }
 
-STATUS GenerateCustomLayerOutputData(const FuncGraphPtr &func_graph, const std::string &wk_config,
+STATUS GenerateCustomLayerOutputData(const api::FuncGraphPtr &func_graph, const std::string &wk_config,
                                      const std::map<std::string, std::vector<int>> &custom_names) {
   string wk_directory;
   const size_t last_slash_idx = wk_config.rfind('/');  // windows下得改为‘\\’
