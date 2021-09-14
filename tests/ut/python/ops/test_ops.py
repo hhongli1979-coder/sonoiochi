@@ -1849,6 +1849,10 @@ test_case_nn_ops = [
         'desc_inputs': [[2, 2], [2, 2], [2, 2]],
         'desc_bprop': [[2, 2]],
         'skip': ['backward']}),
+    ('LpNorm', {
+        'block': P.LpNorm(),
+        'desc_inputs': [[2, 2]],
+        'desc_bprop': [[2, 2]]}),
     ('LayerNorm', {
         'block': P.LayerNorm(),
         'desc_inputs': [[2, 16], [16], [16]],
