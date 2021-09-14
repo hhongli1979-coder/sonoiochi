@@ -824,6 +824,8 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bo
 void GPUKernelRuntime::LaunchKernelWithoutMock(const session::KernelGraph *graph, const AnfNodePtr &kernel,
                                                const AddressPtrList &inputs, const AddressPtrList &workspaces,
                                                const AddressPtrList &outputs, bool profiling) {
+  MS_LOG(WARNING) << "hello boy *************************************** launch kernel:"
+                  << kernel->fullname_with_scope();
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(kernel);
 

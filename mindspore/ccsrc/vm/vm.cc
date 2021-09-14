@@ -314,7 +314,7 @@ void FinalVM::InstRealSwitch(const VectorRef &args) {
   bool bool_value = false;
   MS_EXCEPTION_IF_NULL(backend_);
   if (backend_->GetCond(c, &bool_value)) {
-    MS_LOG(DEBUG) << "Cond:" << bool_value;
+    MS_LOG(WARNING) << "hello boy ******************************* Cond:" << bool_value;
     if (bool_value) {
       Push(Ref(vtrue));
     } else {

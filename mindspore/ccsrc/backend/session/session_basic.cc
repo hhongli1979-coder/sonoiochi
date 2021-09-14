@@ -194,6 +194,8 @@ BaseRef GetNodeOutputTensorFromInputs(const session::KernelWithIndex &node_outpu
         MS_EXCEPTION_IF_NULL(tensor);
         tensor->set_device_address(input_tensors[input_idx]->device_address());
         tensor->set_sync_status(kNeedSyncDeviceToHostImmediately);
+        MS_LOG(WARNING) << "hello boy ************************************ graph:" << graph->ToString()
+                        << " node:" << node->DebugString();
         return tensor;
       }
       return input_tensors[input_idx];
