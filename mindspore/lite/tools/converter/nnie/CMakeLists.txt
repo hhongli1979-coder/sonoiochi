@@ -58,14 +58,7 @@ set_property(SOURCE ${NNIE_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindsp
 
 add_library(mslite_nnie_converter SHARED ${NNIE_SRC})
 
-target_link_libraries(mslite_nnie_converter
-        mslite_converter_plugin
-        -Wl,--whole-archive mindspore_core -Wl,--no-whole-archive
-        mindspore_gvar
-        crypto
-        securec
-        glog
-        protobuf)
+target_link_libraries(mslite_nnie_converter protobuf)
 
 if(NOT WIN32)
     add_dependencies(mslite_nnie_converter mslite_nnie_data_process)
