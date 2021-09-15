@@ -18,6 +18,7 @@ import json
 import os
 import stat
 from decimal import Decimal
+import numpy as np
 
 from mindspore import log as logger
 from mindspore.context import get_auto_parallel_context
@@ -299,8 +300,11 @@ class Integrator:
             reduce_info = self._sort_reduce_by_time(row_info_dict)
             if reduce_info:
                 reduce_infos.extend(reduce_info)
-
-        return reduce_infos
+        # sorted by time.
+        time_info = np.array([[x[2]] for x in reduce_infos])
+        time_sort = np.lexsort(time_info.T)
+        reduce_output = [reduce_infos[x] for x in time_sort]
+        return reduce_output
 
     def _get_info_dict_from_row_data(self, row_info, time_type):
         """
