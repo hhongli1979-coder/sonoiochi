@@ -33,6 +33,7 @@ from mindspore.train.model import Model
 from mindspore.train.loss_scale_manager import DynamicLossScaleManager, FixedLossScaleManager
 from mindspore.common import set_seed
 
+sys.path.append(os.path.join(os.path.abspath(os.path.dirname(__file__)), '../'))
 from src.dataset import create_dataset
 from src.loss import CrossEntropy
 from src.lr_generator import get_lr
@@ -45,11 +46,7 @@ from model_utils.config import config as default_config
 from model_utils.moxing_adapter import moxing_wrapper
 from model_utils.device_adapter import get_device_id, get_rank_id, get_device_num
 
-sys.path.append(os.path.join(os.path.abspath(os.path.dirname(__file__)), '../'))
-
 set_seed(1)
-
-CACHE_TRAINING_URL = "/cache/training/"
 
 
 class ProgressMonitor(Callback):
@@ -283,9 +280,6 @@ def run_train():
                           'file_name': file_name,
                           'file_format': 'AIR'}
     frozen_to_air(net, frozen_to_air_args)
-
-    # mox.file.copy_parallel(CACHE_TRAINING_URL, config.train_url)
-
 
 if __name__ == '__main__':
     run_train()
