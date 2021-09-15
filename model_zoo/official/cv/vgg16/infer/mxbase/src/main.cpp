@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021. Huawei Technologies Co., Ltd. All rights reserved.
+ * Copyright 2021. Huawei Technologies Co., Ltd.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -47,7 +47,7 @@ int main(int argc, char* argv[])
     int limit = std::strtol(argv[2], nullptr, 0);
     int index = 0;
     for (auto & entry : fs::directory_iterator(imgDir)) {
-        if (limit > 0 && index == limit) {
+        if (index == limit) {
             break;
         }
         index++;

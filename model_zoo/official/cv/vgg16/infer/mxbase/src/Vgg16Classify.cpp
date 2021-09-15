@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021. Huawei Technologies Co., Ltd. All rights reserved.
+ * Copyright 2021. Huawei Technologies Co., Ltd.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -210,11 +210,7 @@ APP_ERROR Vgg16Classify::Process(const std::string &imgPath)
 }
 
 APP_ERROR Vgg16Classify::SaveResult(const std::string &imgPath, const std::vector<std::vector<MxBase::ClassInfo>> \
-<<<<<<< HEAD
                                               &BatchClsInfos)
-=======
-                                              *BatchClsInfos)
->>>>>>> 1ee781b03325a33fde25773302b8810b8bab0581
 {   uint32_t batchIndex = 0;
     std::string fileName = imgPath.substr(imgPath.find_last_of("/") + 1);
     size_t dot = fileName.find_last_of(".");
