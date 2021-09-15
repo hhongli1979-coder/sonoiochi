@@ -52,7 +52,6 @@ def cre_groundtruth_dict_fromtxt(gtfile_path):
             img_name = image_line_info[0].split(".")[0]
             img_gt_dict[img_name] = image_line_info[1]
     return img_gt_dict
-   
 
 def load_statistical_predict_result(filepath):
     """
@@ -69,10 +68,7 @@ def load_statistical_predict_result(filepath):
         label_info = f.readline().strip().split(" ")
         data_vec = np.zeros((len(label_info)), dtype=np.float32)
         n_label = len(label_info)
-        if n_label == 0:
-            in_type = f.readline()
-            color = f.readline()
-        else:
+        if n_label != 0:
             for ind, cls_ind in enumerate(label_info):
                 data_vec[ind] = np.int(cls_ind)
     return data_vec, n_label
@@ -133,9 +129,9 @@ def create_visualization_statistical_result(prediction_file_path,
 def main():
     if len(sys.argv) == 5:
         # txt file path
-        folder_davinci_target = sys.argv[1]       
+        folder_davinci_target = sys.argv[1]
         # annotation files path, "val_label.txt"
-        annotation_file_path = sys.argv[2]                
+        annotation_file_path = sys.argv[2]
         # the path to store the results json path
         result_json_path = sys.argv[3]
         # result json file name
