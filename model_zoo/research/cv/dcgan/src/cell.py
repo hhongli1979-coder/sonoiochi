@@ -31,6 +31,10 @@ from mindspore.train.callback._checkpoint import _check_file_name_prefix, _cur_d
 
 
 class Reshape(nn.Cell):
+    """
+    Reshapes input tensor with the same values based on a given shape tuple.
+    """
+
     def __init__(self, shape, auto_prefix=True):
         super().__init__(auto_prefix=auto_prefix)
         self.shape = shape
@@ -40,6 +44,9 @@ class Reshape(nn.Cell):
 
 
 class Normal(Initializer):
+    """
+    Draw random samples from a normal (Gaussian) distribution.
+    """
     def __init__(self, mean=0.0, sigma=0.01):
         super(Normal, self).__init__()
         self.sigma = sigma

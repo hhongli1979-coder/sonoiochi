@@ -76,7 +76,7 @@ Train DCGAN Dataset used: [Imagenet-1k](<http://www.image-net.org/index>)
     ├─generator.py            // generator structure
     ├─config.py               // config
  ├─ train.py                  // train dcgan
- ├─ eval.py                   //  eval dcgan
+ ├─ eval.py                   // eval dcgan
 ```
 
 ## [Script Parameters](#contents)

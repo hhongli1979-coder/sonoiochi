@@ -12,12 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""dcgan dataset"""
-import os
+"""dataset.py"""
 import numpy as np
 
 import mindspore.dataset as ds
 import mindspore.dataset.vision.c_transforms as vision
+
 from src.config import dcgan_imagenet_cfg
 
 
@@ -32,13 +32,7 @@ def create_dataset_imagenet(dataset_path, num_parallel_workers=None):
         dataset
     """
 
-    device_num, rank_id = _get_rank_info()
-
-    if device_num == 1:
-        data_set = ds.ImageFolderDataset(dataset_path, num_parallel_workers=num_parallel_workers)
-    else:
-        data_set = ds.ImageFolderDataset(dataset_path, num_parallel_workers=num_parallel_workers,
-                                         num_shards=device_num, shard_id=rank_id)
+    data_set = ds.ImageFolderDataset(dataset_path, num_parallel_workers=num_parallel_workers)
 
     assert dcgan_imagenet_cfg.image_height == dcgan_imagenet_cfg.image_width, "image_height not equal image_width"
     image_size = dcgan_imagenet_cfg.image_height
@@ -67,20 +61,4 @@ def create_dataset_imagenet(dataset_path, num_parallel_workers=None):
     )
 
     data_set = data_set.batch(dcgan_imagenet_cfg.batch_size)
-
     return data_set
-
-
-def _get_rank_info():
-    """
-    get rank size and rank id
-    """
-    rank_size = int(os.environ.get("RANK_SIZE", 1))
-
-    if rank_size > 1:
-        from mindspore.communication.management import get_rank, get_group_size
-        rank_size = get_group_size()
-        rank_id = get_rank()
-    else:
-        rank_size = rank_id = None
-    return rank_size, rank_id
