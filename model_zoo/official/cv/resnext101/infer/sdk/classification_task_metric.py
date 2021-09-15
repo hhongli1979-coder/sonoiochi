@@ -1,4 +1,4 @@
-# coding = utf-8
+#coding = utf-8
 # Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the BSD 3-Clause License  (the "License");
@@ -18,9 +18,16 @@ import sys
 import json
 import numpy as np
 
+
 np.set_printoptions(threshold=sys.maxsize)
 
 LABEL_FILE = "HiAI_label.json"
+
+
+def gen_file_name(img_name):
+    full_name = img_name.split('/')[-1]
+    return os.path.splitext(full_name)
+
 
 def cre_groundtruth_dict(gtfile_path):
     """
@@ -32,8 +39,8 @@ def cre_groundtruth_dict(gtfile_path):
         if gtfile != LABEL_FILE:
             with open(os.path.join(gtfile_path, gtfile), 'r') as f:
                 gt = json.load(f)
-                image_name = os.path.splitext(gtfile.split('/')[-1])
-                img_gt_dict[image_name] = gt["image"]["annotations"][0]["category_id"]
+                ret = gt["image"]["annotations"][0]["category_id"]
+                img_gt_dict[gen_file_name(gtfile)] = ret
     return img_gt_dict
 
 
@@ -47,7 +54,8 @@ def cre_groundtruth_dict_fromtxt(gtfile_path):
         for line in f.readlines():
             temp = line.strip().split(" ")
             img_name = temp[0].split(".")[0]
-            img_gt_dict[img_name] = temp[1]
+            img_lab = temp[1]
+            img_gt_dict[img_name] = img_lab
     return img_gt_dict
 
 
@@ -63,9 +71,12 @@ def load_statistical_predict_result(filepath):
     :return: probabilities, numble of label, in_type, color
     """
     with open(filepath, 'r')as f:
-        temp = f.readline().strip().split(" ")
-        data_vec = np.zeros((len(temp)), dtype=np.float32)
+        data = f.readline()
+        temp = data.strip().split(" ")
         n_label = len(temp)
+        data_vec = np.zeros((n_label), dtype=np.float32)
+        in_type = ''
+        color = ''
         if n_label == 0:
             in_type = f.readline()
             color = f.readline()
@@ -101,15 +112,22 @@ def create_visualization_statistical_result(prediction_file_path,
         index = temp.rfind('_')
         img_name = temp[:index]
         filepath = os.path.join(prediction_file_path, tfile_name)
-        prediction, n_labels = load_statistical_predict_result(filepath)
-        if n_labels == 1001:
-            real_label = int(img_gt_dict[img_name]) + 1
+
+        ret = load_statistical_predict_result(filepath)
+        prediction = ret[0]
+        n_labels = ret[1]
+
+        gt = img_gt_dict[img_name]
+        if n_labels == 1000:
+            real_label = int(gt)
+        elif n_labels == 1001:
+            real_label = int(gt) + 1
         else:
-            real_label = int(img_gt_dict[img_name])
+            real_label = int(gt)
 
         res_cnt = min(len(prediction), topn)
         for i in range(res_cnt):
-            if real_label == int(prediction[i]):
+            if str(real_label) == str(int(prediction[i])):
                 count_hit[i] += 1
                 break
     if 'value' not in table_dict.keys():
@@ -118,7 +136,10 @@ def create_visualization_statistical_result(prediction_file_path,
         table_dict["value"].extend(
             [{"key": "Number of images", "value": str(count)},
              {"key": "Number of classes", "value": str(n_labels)}])
-        accuracy = np.cumsum(count_hit) / count if count else 0
+        if count == 0:
+            accuracy = 0
+        else:
+            accuracy = np.cumsum(count_hit) / count
         for i in range(res_cnt):
             table_dict["value"].append({"key": "Top" + str(i + 1) + " accuracy",
                                         "value": str(
@@ -128,7 +149,7 @@ def create_visualization_statistical_result(prediction_file_path,
 
 
 if __name__ == '__main__':
-    if len(sys.argv) == 5:
+    try:
         # txt file path
         folder_davinci_target = sys.argv[1]
         # annotation files path, "val_label.txt"
@@ -137,7 +158,7 @@ if __name__ == '__main__':
         result_json_path = sys.argv[3]
         # result json file name
         result_json_file_name = sys.argv[4]
-    else:
+    except IndexError:
         print("Please enter target file result folder | ground truth label file | result json file folder | "
               "result json file name, such as ./result val_label.txt . result.json")
         exit(1)
