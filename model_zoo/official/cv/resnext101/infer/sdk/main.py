@@ -31,7 +31,6 @@ if __name__ == '__main__':
 
     # create streams by pipeline config file
     with open("resnext101.pipeline", 'rb') as f:
-        #    with open("pipeline.json", 'rb') as f:
         pipelineStr = f.read()
     ret = stream_manager_api.CreateMultipleStreams(pipelineStr)
 
