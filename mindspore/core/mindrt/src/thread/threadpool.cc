@@ -171,6 +171,17 @@ int ThreadPool::ParallelLaunch(const Func &func, Content content, int task_num) 
   THREAD_DEBUG("launch: %d", task_num);
   Task task = {func, content};
 
+  // if single thread, run master thread
+  if (thread_num() <= 1 || task_num <= 1) {
+    for (int i = 0; i < task_num; ++i) {
+      int ret = func(content, i, 0, 1);
+      if (ret != 0) {
+        return ret;
+      }
+    }
+    return THREAD_OK;
+  }
+
   DistributeTask(&task, task_num);
   // synchronization
   // wait until the finished is equal to task_num

@@ -478,6 +478,10 @@ void LiteSession::FreePackOpWeight(const std::vector<kernel::LiteKernel *> &kern
 }
 
 bool LiteSession::IfUseMindrtExecutor() {
+#ifndef USE_MINDRT
+  return false;
+#endif
+
   bool use_mindrt_run = true;
 #ifdef ENABLE_MINDRT
   use_mindrt_run = (is_train_session_) ? false : true;

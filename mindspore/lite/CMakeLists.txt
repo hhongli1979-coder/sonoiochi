@@ -41,6 +41,7 @@ option(MSLITE_ENABLE_HIGH_PERFORMANCE "enable high performance" on)
 # Option that can be configured through manually
 option(ENABLE_VERBOSE "" off)
 option(ENABLE_MINDRT "if support mindrt" on)
+option(USE_MINDRT "use mindrt inference" on)
 option(ENABLE_MODEL_OBF "if support model obfuscation" off)
 option(ENABLE_V0 "support v0 schema" on)
 set(BUILD_MINDDATA "lite_cv" CACHE STRING "off, lite, lite_cv, wrapper or full")
