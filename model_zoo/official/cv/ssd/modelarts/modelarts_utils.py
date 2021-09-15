@@ -1,6 +1,6 @@
 # coding=utf-8
 """
-Copyright 2021 Huawei Technologies Co., Ltd
+Copyright 2021 Huawei Technologies Co., Ltd.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -52,14 +52,12 @@ def update_argparse_args(args, params):
 
 def parse_args():
     parser = argparse.ArgumentParser(description="SSD training")
-    # 模型输出目录
     parser.add_argument("--train_url",
                         type=str, default='', help='the path model saved')
-    # 数据集目录
+
     parser.add_argument("--data_url",
                         type=str, default='', help='the training data')
 
-    # 原参数
     parser.add_argument("--run_platform", type=str, default="Ascend", choices=("Ascend", "GPU", "CPU"),
                         help="run platform, support Ascend, GPU and CPU.")
     parser.add_argument("--only_create_dataset", type=ast.literal_eval, default=False,
