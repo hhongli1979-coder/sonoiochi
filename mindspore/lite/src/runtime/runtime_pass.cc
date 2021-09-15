@@ -145,7 +145,7 @@ bool RuntimePassValid(const InnerContext *context, std::vector<kernel::LiteKerne
     }
   }
 
-#if defined(ENABLE_ARM64)
+#if defined(ENABLE_ARM64) || defined(ENABLE_AVX)
   return true;
 #endif
 
