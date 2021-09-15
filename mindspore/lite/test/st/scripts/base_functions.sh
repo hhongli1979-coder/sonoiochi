@@ -246,7 +246,7 @@ function Run_Benchmark() {
         if [ $? = 0 ]; then
             run_result="$6_$7_${mode}_loop: ${model_file##*/} pass"; echo ${run_result} >> $5
         else
-            run_result="$6_$7_${mode}_loop: ${model_file##*/} failed"; echo ${run_result} >> $5; return 1
+            run_result="$6_$7_${mode}_loop: ${model_file##*/} failed"; echo ${run_result} >> $5
         fi
       fi
     done < ${cfg_file}
