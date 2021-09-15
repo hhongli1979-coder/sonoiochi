@@ -35,7 +35,7 @@ INT32_MAX = 2147483647
 UINT32_MAX = 4294967295
 
 _config = cde.GlobalContext.config_manager()
-_factory = pandas_factory 
+_factory = pandas_factory
 
 
 def _init_device_info():
@@ -472,13 +472,14 @@ def set_sending_batches(batch_num):
     if not isinstance(batch_num, int):
         raise TypeError("batch_num must be an int dtype.")
     _config.set_sending_batches(batch_num)
+    
 def set_factory(fn_type, factory_fn):
     """
     Set the default factory to use to create generic functions
 
     Args:
-        fn_type(int): (TODO, needs to be enum.. for now 1 == pyfunc.. later add C fns) 
-        fn_factory(function): function to call to create generic ops...  This factory shoudl accept "type, args" 
+        fn_type(int): (TODO, needs to be enum.. for now 1 == pyfunc.. later add C fns)
+        fn_factory(function): function to call to create generic ops...  This factory shoudl accept "type, args"
         and return a callable class or function that will be called per element of the dataset).
 
     Raises:

@@ -330,6 +330,7 @@ py::function PandasOperation::BuildPython() {
 
   py::object obj = py::module::import("mindspore.dataset.transforms.factory");
   py::object obj2 = obj.attr("pandas_factory");
+  // py::object obj2 = obj.attr("numpy_factory");
   py::function factory_fn = py::reinterpret_borrow<py::function>(obj2);
   return factory_fn(func_name_, user_args_);
   //return factory_fn_(func_name_, user_args_);

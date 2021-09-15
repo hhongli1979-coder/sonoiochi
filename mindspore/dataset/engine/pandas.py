@@ -40,6 +40,12 @@ import copy
 import weakref
 import platform
 import psutil
+import pandas as orig_pd
+from pandas._libs import lib
+from pandas._typing import FilePathOrBuffer, StorageOptions
+from typing import Union, IO, AnyStr
+import inspect
+import pathlib
 import numpy as np
 from scipy.io import loadmat
 from PIL import Image
@@ -128,7 +134,7 @@ class ListDataset:
 
     def __len__(self):
         return len(self.data)
-    
+
 def _find_files(patterns):
     """
         Utility function to search for files with the given glob patterns.
@@ -159,14 +165,74 @@ def _find_files(patterns):
     if file_list:  # not empty
         return file_list
 
-def read_csv(files):
-    files = _find_files(files)
+def read_csv(
+    #filepath_or_buffer: Union[str, pathlib.Path, IO[AnyStr], list[str]],
+    filepath_or_buffer,
+    #sep=lib.no_default,
+    sep=",",
+    delimiter=None,
+    header="infer",
+    #names=lib.no_default,
+    names=None,
+    index_col=None,
+    usecols=None,
+    squeeze=False,
+    #prefix=lib.no_default,
+    prefix=None,
+    mangle_dupe_cols=True,
+    dtype=None,
+    engine=None,
+    converters=None,
+    true_values=None,
+    false_values=None,
+    skipinitialspace=False,
+    skiprows=None,
+    nrows=None,
+    na_values=None,
+    keep_default_na=True,
+    na_filter=True,
+    verbose=False,
+    skip_blank_lines=True,
+    parse_dates=False,
+    infer_datetime_format=False,
+    keep_date_col=False,
+    date_parser=None,
+    dayfirst=False,
+    cache_dates=True,
+    iterator=False,
+    chunksize=None,
+    compression="infer",
+    thousands=None,
+    decimal: str = ".",
+    lineterminator=None,
+    quotechar='"',
+    quoting=0,
+    escapechar=None,
+    comment=None,
+    encoding=None,
+    encoding_errors="strict",
+    dialect=None,
+    error_bad_lines=None,
+    warn_bad_lines=None,
+    on_bad_lines=None,
+    skipfooter=0,
+    doublequote=True,
+    delim_whitespace=False,
+    low_memory=True,
+    memory_map=False,
+    float_precision=None,
+    storage_options: StorageOptions = None,
+):
+    files = _find_files(filepath_or_buffer)
     if not type(files) == list:
         files = [files]
-    print("ROBIN read csv, all files are ", files)
-    #return GeneratorDataframe(ListDataset(Put()(files)), column_names="values",shuffle=False, python_multiprocessing=False)
-    return GeneratorDataframe(ListDataset(Put()(files)), column_names="values",shuffle=False, python_multiprocessing=False).map(operations=c_trans.PandasOp("ReadCSV",""))
-    #return GeneratorDataframe(Put()(files), column_names="values").map([Get(),orig_pd.read_csv, Put()])
+    _pd_read_csv_signature = {val.name for val in inspect.signature(orig_pd.read_csv).parameters.values()}
+    _, _, _, f_locals = inspect.getargvalues(inspect.currentframe())
+    kwargs = {k: v for k, v in f_locals.items() if k in _pd_read_csv_signature}
+    # pop the filepath_or_buffer values which will be loaded in the Get() data
+    kwargs.pop('filepath_or_buffer')
+    args_string = json.dumps(kwargs)
+    return GeneratorDataframe(ListDataset(Put()(files)), column_names="values", shuffle=False, python_multiprocessing=False).map(operations=c_trans.PandasOp("ReadCSV", args_string))
 
 @check_zip
 def zip(datasets):
@@ -276,29 +342,40 @@ class Dataframe:
         self._class_indexing = None
         self._sync = False
 
-    def mean(self):
+    def mean(self, axis=0, **kwargs):
         ##if get_factory == pandas_factory add teh get/Put into the pipeline
-
         ##DONE: Get and Put are automatically added in pandasPass
-
         #df = self.map([Get(),PandasSumCount(), Put()])
         #df = self.map([Get(),pandas_factory("SumCount",""), Put()])
-
-        df = self.map(operations=c_trans.PandasOp("SumCount", ""))
+        _pd_mean_signature = {val.name for val in inspect.signature(orig_pd.DataFrame.mean).parameters.values()}
+        _, _, _, f_locals = inspect.getargvalues(inspect.currentframe())
+        kwargs = {k: v for k, v  in f_locals.items() if k in _pd_mean_signature}
+        kwargs.pop("self")
+        args_string = json.dumps(kwargs)
+        df = self.map(operations=c_trans.PandasOp("SumCount", args_string))
         #df = self.map([Get(),c_trans.PandasOp("SumCount", ""), Put()])
-        df =df.batch( 100000, drop_remainder=False)
+        df =df.batch(100000, drop_remainder=False)
         #df = df.map([Get(),pandas_factory("ReduceMean", ""),Put()])
-        df = df.map(operations=c_trans.PandasOp("ReduceMean", ""))
+        df = df.map(operations=c_trans.PandasOp("ReduceMean", args_string))
         #df = df.map([Get(),c_trans.PandasOp("ReduceMean", ""),Put()])
         return df
+
     def compute(self):
         ##if get_factory == pandas_factory
         result = []
         for i in self.create_tuple_iterator():
             i = i[0].asnumpy()
-            result.append(Get()(i))
+            res = Get()(i)
+            if isinstance(res, np.ndarray):
+                if res.ndim == 1:
+                    ### TODO: add columns(index) names to the series if axis==0(axis==1)
+                    # print("DESSY convert numpy to pandas.Series...")
+                    res = orig_pd.Series(res)
+                else:
+                    res = orig_pd.DataFrame(res)
+            result.append(res)
         return result
-        ##else if ME might not need to add teh Get....   or have different Get... 
+        ##else if ME might not need to add teh Get....   or have different Get...
 
 
     def create_ir_tree(self):
