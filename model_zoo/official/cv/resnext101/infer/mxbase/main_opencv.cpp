@@ -68,6 +68,7 @@ int main(int argc, char* argv[]) {
     std::vector<std::string> imgFilePaths;
     ret = ScanImages(imgPath, imgFilePaths);
     if (ret != APP_ERR_OK) {
+        resnext101->DeInit();
         return ret;
     }
     auto startTime = std::chrono::high_resolution_clock::now();
