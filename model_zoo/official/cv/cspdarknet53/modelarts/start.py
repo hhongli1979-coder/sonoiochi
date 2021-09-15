@@ -17,7 +17,6 @@ import os
 import time
 import glob
 import datetime
-import sys
 import numpy as np
 
 import mindspore as ms
