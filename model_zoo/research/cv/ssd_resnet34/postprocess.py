@@ -82,7 +82,7 @@ def get_result(result_path, img_id_file_path):
             "image_shape": image_shape
         })
     mAP = metrics(pred_data, args.anno_file)
-    print(mAP)
+    print("mAP:{}".format(mAP))
 
 if __name__ == '__main__':
     get_result(args.result_path, args.img_path)
