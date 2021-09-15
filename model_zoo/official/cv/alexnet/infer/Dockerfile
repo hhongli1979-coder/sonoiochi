@@ -3,16 +3,16 @@ FROM ${FROM_IMAGE_NAME}
 
 
 
-# 添加Python符号链接
+
 RUN ln -s  /usr/local/python3.7.5/bin/python3.7 /usr/bin/python
-# 安装相关依赖包，根据实际模型依赖修改
+
 RUN apt-get update && \
     apt-get install libglib2.0-dev -y || \
     rm -rf /var/lib/dpkg/info && \
     mkdir /var/lib/dpkg/info && \
     apt-get install libglib2.0-dev dos2unix -y && \
     pip install pytest-runner==5.3.0
-# 安装Python依赖包，根据实际模型依赖修改
+
 COPY requirements.txt .
 RUN pip3.7 install -r requirements.txt
 
