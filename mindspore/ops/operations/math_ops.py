@@ -5411,3 +5411,38 @@ class Imag(PrimitiveWithInfer):
         elif input_dtype == mstype.tensor_type(mstype.complex128):
             output_dtype = mstype.float64
         return output_dtype
+
+
+class LpNorm(Primitive):
+    """
+    Calculates the p-norm of the input specified dimension.
+
+    Inputs:
+        - **x** (Tensor) - The input tensor. With float16 or float32 data type.
+          The value must be greater than -1.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
+
+    Outputs:
+        Tensor, has the same shape as the `x`.
+
+    Raises:
+        TypeError: If dtype of `x` is neither float16 nor float32.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
+    Examples:
+        >>> x = Tensor(np.array([1.0, 2.0, 4.0]), mindspore.float32)
+        >>> LpNorm = ops.LpNorm()
+        >>> output = LpNorm(x)
+        >>> print(output)
+        [0.6931472 1.0986123 1.609438 ]
+    """
+
+    @prim_attr_register
+    def __init__(self, p, axis, keep_dims=False):
+        """Initialize LpNorm """
+        validator.check_value_type("p", p, [int], self.name)
+        validator.check_value_type("axis", axis, [int, tuple, list], self.name)
+        validator.check_value_type("keep_dims", keep_dims, [bool], self.name)
+        self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
