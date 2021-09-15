@@ -117,7 +117,7 @@ sh scripts/run_eval.sh [DEVICE_ID] [DATASET] [DATASET_PATH] [CHECKPOINT_PATH] [M
     ├─ scripts
       ├─ run_distribute_train.sh      ## Ascend 910分布式shell脚本
       ├─ run_standalone_train.sh      ## Ascend 910单卡shell脚本
-      ├─ run_310_infer.sh             ## Ascend 310评估shell脚本
+      ├─ run_infer_310.sh             ## Ascend 310评估shell脚本
       └─ run_eval.sh                  ## Ascend910 评估shell脚本
     ├─ src
       ├─ __init__.py                  ## 初始化文件

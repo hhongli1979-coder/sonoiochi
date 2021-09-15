@@ -147,7 +147,7 @@ bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DEVICE_ID]
     ├─ scripts
       ├─ run_distribute_train.sh      ## shell script for distributed on ascend 910
       ├─ run_eval.sh                  ## shell script for eval on ascend 910
-      ├─ run_310_infer.sh             ## shell script for eval on ascend 310
+      ├─ run_infer_310.sh             ## shell script for eval on ascend 310
       └─ run_standalone_train.sh      ## shell script for standalone on ascend 910
     ├─ src
       ├─ __init__.py                  ## init file
