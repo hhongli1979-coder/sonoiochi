@@ -129,7 +129,7 @@ def create_visualization_statistical_result(prediction_file_path,
         json.dump(table_dict, writer)
     writer.close()
 
-def main():
+def run():
     folder_davinci_target = sys.argv[1]
     annotation_file_path = sys.argv[2]
     result_json_path = sys.argv[3]
@@ -146,4 +146,4 @@ def main():
                                             img_label_dict, topn=5)
 
 if __name__ == '__main__':
-    main()
+    run()
