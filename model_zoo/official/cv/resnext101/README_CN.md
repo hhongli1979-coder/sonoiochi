@@ -825,7 +825,7 @@ mxBase是MindX SDK中的一个组件，其头文件和SO均集成在mxVison的ru
 
    (3). 在result中查看预测结果
 
-**----结束**
+----结束
 
 # 4 在Modelarts上的应用
 
