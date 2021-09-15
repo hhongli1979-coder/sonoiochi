@@ -35,7 +35,7 @@ def run():
         pipelineStr = f.read()
     ret = stream_manager_api.CreateMultipleStreams(pipelineStr)
     if ret != 0:
-        print("Failed to create Stream, ret=%s" % str(ret)
+        print("Failed to create Stream, ret=%s" % str(ret))
         return False
 
     # Construct the input of the stream
