@@ -39,12 +39,12 @@ Learning'. *Presented at CVPR 2017*.
 ADNet模型由vgg-m提供视频帧的特征提取,满足模型轻量化需求,结合历史行为信息动态预测模型的下个行为信息以及当前行为的置信度.
 ## 数据集
 
-使用的数据集：[VOT2013]、[VOT2014]、[VOT2015]、[OTB100]
-百度网盘链接：https://pan.baidu.com/s/1co6NSk3imqhLWfq3H1ek1A VOT13~15
-提取码：bs6g
+使用的数据集：[VOT2013]、[VOT2014]、[VOT2015]、[OTB100].
+百度网盘链接：https://pan.baidu.com/s/1co6NSk3imqhLWfq3H1ek1A VOT13~15.
+提取码：bs6g.
 OTB100:
-百度网盘链接：https://pan.baidu.com/s/1mGrfVPXs7yz16vCBRwDurA
-提取码:faqb
+百度网盘链接：https://pan.baidu.com/s/1mGrfVPXs7yz16vCBRwDurA.
+提取码:faqb.
 
 ## 环境要求
 
@@ -130,6 +130,10 @@ Ascend训练：生成[RANK_TABLE_FILE](https://gitee.com/mindspore/mindspore/tre
     │   │   │   │   ├── vot14-otb.txt   
     │   │   │   │   ├── vot15-otb.txt         
     ├── README_CN.md                    // ADNet相关说明
+    ├── train.py                        // 训练入口
+    ├── eval.py                         // 评估入口
+    ├── create_plots.py                 // 精度生成脚本
+
 ```
 
 ### 脚本参数
