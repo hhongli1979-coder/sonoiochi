@@ -37,7 +37,6 @@ def cifar10_img():
             img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
             img_name = "%s%s%s.jpg" % (loc_1, str(data_dict[b'labels'][j]), str((i)*10000 + j))
             cv2.imwrite(img_name, img)
-        print(data_name + ' is done')
         print('{} is done'.format(data_name))
     test_data_name = file_dir + '/test_batch'
     print('{} is processing'.format(test_data_name))
