@@ -13,10 +13,10 @@
 # limitations under the License.
 # ============================================================================
 import argparse
-from options.general import opts
-from models.ADNet import adnet
-from utils.get_train_videos import get_train_videos
-from trainers.adnet_test import adnet_test
+from src.options.general import opts
+from src.models.ADNet import adnet
+from src.utils.get_train_videos import get_train_videos
+from src.trainers.adnet_test import adnet_test
 
 from mindspore import context,nn,Tensor
 from mindspore.nn import TrainOneStepCell

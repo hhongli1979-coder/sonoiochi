@@ -12,12 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-from trainers.adnet_train_sl import adnet_train_sl
+from src.trainers.adnet_train_sl import adnet_train_sl
 import argparse
-from options.general import opts
-from models.ADNet import adnet
-from utils.get_train_videos import get_train_videos
-from trainers.adnet_train_rl import adnet_train_rl
+from src.options.general import opts
+from src.models.ADNet import adnet
+from src.utils.get_train_videos import get_train_videos
+from src.trainers.adnet_train_rl import adnet_train_rl
 import os
 
 from mindspore import context
@@ -53,7 +53,7 @@ parser.add_argument('--multidomain', default=True, type=str2bool, help='Separati
 parser.add_argument('--save_result_images', default=True, type=str2bool, help='Whether to save the results or not. Save folder: images/')
 parser.add_argument('--display_images', default=False, type=str2bool, help='Whether to display images or not')
 parser.add_argument('--distributed', type=str2bool, default=False)
-parser.add_argument('--run_online', type=str, default='True')
+parser.add_argument('--run_online', type=str, default='False')
 parser.add_argument('--data_url', type=str)
 parser.add_argument('--train_url', type=str)
 
@@ -82,8 +82,8 @@ if args.run_supervised:
             #moving ckpt
             moxing.file.copy_parallel(args.resume, local_weight)
             #moving multidomain
-            if not os.path.exists(local_weight+"domain_weights/"):
-                os.makedirs(local_weight+"domain_weights/")
+            if not os.path.exists("/cache/weight/domain_weights/"):
+                os.makedirs("/cache/weight/domain_weights/")
             moxing.file.copy_parallel(args.resume[:args.resume.rfind('/')] +'/domain_weights/', "/cache/weight/domain_weights/")
             args.resume = local_weight
     else:

@@ -32,7 +32,3 @@ def get_action_history_onehot(action_history, opts):
             onehot[start_idx + action_history[i]] = 1.
     return onehot
 
-# test the module
-# from utils.init_params import opts
-# action_history = np.array([0,2,4,2,-1,-1,-1])
-# get_action_history_onehot(action_history, opts)
