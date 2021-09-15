@@ -153,8 +153,8 @@ def create_visualization_statistical_result(prediction_file_path,
     writer.close()
 
 
-if __name__ == '__main__':
-    start = time.time()
+
+def main():
     try:
         # txt file path
         folder_davinci_target = sys.argv[1]
@@ -171,19 +171,21 @@ if __name__ == '__main__':
 
     if not os.path.exists(folder_davinci_target):
         print("target file folder does not exist.")
-        exit()
+        return
 
     if not os.path.exists(annotation_file_path):
 
         print("Ground truth file does not exist.")
-        exit()
+        return
 
     if not os.path.exists(result_json_path):
         print("Result folder doesn't exist.")
-        exit()
+        return
 
     img_label_dict = cre_groundtruth_dict_fromtxt(annotation_file_path)
     create_visualization_statistical_result(folder_davinci_target,
                                             result_json_path, json_file_name,
                                             img_label_dict, topn=5)
 
+if __name__ == '__main__':
+    main()
