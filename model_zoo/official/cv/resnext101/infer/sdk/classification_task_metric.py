@@ -18,12 +18,9 @@ import sys
 import json
 import numpy as np
 
-
 np.set_printoptions(threshold=sys.maxsize)
 
 LABEL_FILE = "HiAI_label.json"
-
-
 
 def cre_groundtruth_dict(gtfile_path):
     """
@@ -68,6 +65,7 @@ def load_statistical_predict_result(filepath):
     with open(filepath, 'r')as f:
         temp = f.readline().strip().split(" ")
         data_vec = np.zeros((len(temp)), dtype=np.float32)
+        n_label = len(temp)
         if n_label == 0:
             in_type = f.readline()
             color = f.readline()
@@ -104,7 +102,6 @@ def create_visualization_statistical_result(prediction_file_path,
         img_name = temp[:index]
         filepath = os.path.join(prediction_file_path, tfile_name)
         prediction, n_labels = load_statistical_predict_result(filepath)
-      
         if n_labels == 1001:
             real_label = int(img_gt_dict[img_name]) + 1
         else:
@@ -112,7 +109,7 @@ def create_visualization_statistical_result(prediction_file_path,
 
         res_cnt = min(len(prediction), topn)
         for i in range(res_cnt):
-            if str(real_label) == str(int(prediction[i])):
+            if real_label == int(prediction[i]):
                 count_hit[i] += 1
                 break
     if 'value' not in table_dict.keys():
@@ -131,7 +128,7 @@ def create_visualization_statistical_result(prediction_file_path,
 
 
 if __name__ == '__main__':
-    try:
+    if len(sys.argv) == 5:
         # txt file path
         folder_davinci_target = sys.argv[1]
         # annotation files path, "val_label.txt"
@@ -140,7 +137,7 @@ if __name__ == '__main__':
         result_json_path = sys.argv[3]
         # result json file name
         result_json_file_name = sys.argv[4]
-    except IndexError:
+    else:
         print("Please enter target file result folder | ground truth label file | result json file folder | "
               "result json file name, such as ./result val_label.txt . result.json")
         exit(1)
