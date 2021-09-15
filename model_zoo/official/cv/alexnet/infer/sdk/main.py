@@ -74,7 +74,7 @@ def run():
             continue
         res_vec = load_dict.get('MxpiClass')
         res_name = os.path.join(res_dir_name, '{}_1.txt'.format(file_name[:-4]))
-        with open(res_name', 'w') as f_write:
+        with open(res_name, 'w') as f_write:
             res_list = [str(item.get("classId"))+ " " for item in res_vec]
             f_write.writelines(res_list)
             f_write.write('\n')
