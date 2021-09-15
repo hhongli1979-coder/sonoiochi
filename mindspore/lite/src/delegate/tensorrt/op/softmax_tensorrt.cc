@@ -70,7 +70,6 @@ nvinfer1::ISoftMaxLayer *SoftMaxTensorRT::AddSoftMaxOp(nvinfer1::INetworkDefinit
   std::vector<int64_t> axis_val;
   auto axis = softmax_op_->axis();
   axis_val = std::vector<int64_t>(axis->begin(), axis->end());
-
   if (axis_val.size() != 1) {
     MS_LOG(WARNING) << "axis needs check";
   }
