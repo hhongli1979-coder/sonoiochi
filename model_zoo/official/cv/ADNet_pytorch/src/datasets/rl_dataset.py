@@ -142,7 +142,7 @@ class RLDataset():
                 new_state, reward, done, info = self.env.step(action)
                 if done and info['finish_epoch']:
                     pass
-                # check oscilating
+                # check oscillating
                 elif any((np.array(new_state).round() == x).all() for x in np.array(box_history_clip).round()):
                     action = opts['stop_action']
                     reward, done, finish_epoch = self.env.go_to_next_frame()
