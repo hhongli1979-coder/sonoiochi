@@ -23,7 +23,7 @@
                 "dataSource": "mxpi_tensorinfer0",
                 "postProcessConfigPath": "/home/lig/SSD_VGG_MS_code/infer/sdk/conf/ssd_vgg16_postprocess.cfg",
                 "labelPath": "/home/lig/SSD_VGG_MS_code/infer/sdk/conf/coco.names",
-                "postProcessLibPath": "/home/lig/SSD_VGG_MS_code/mxManufacture-2.0.1/lib/modelpostprocessors/libSsdMobilenetFpnMindsporePost.so"
+                "postProcessLibPath": "/usr/local/sdk_home/mxManufacture/lib/modelpostprocessors/libSsdMobilenetFpnMindsporePost.so"
             },
             "factory": "mxpi_objectpostprocessor",
             "next": "mxpi_dataserialize0"
