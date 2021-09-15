@@ -406,61 +406,36 @@ LOG0/output/2021-07-31_time_08_27_42/ckpt_0/0-150_1251.ckpt
 
 2. 将软件包上传至推理服务器任意目录（如”/root/REE“）
 
-```shell
-cd root/REE/resnext101/infer
-```
+   ```shell
+   ##在环境上执行
+   unzip resnext101.zip
+   cd root/REE/resnext101/infer
+   ```
 
-3. 下载MindX SDK开发套件(mxManufacture)。
-
-- 下载路径：https://www.hiascend.com/software/mindx-sdk/sdk-detail
-- 配套版本: 2.0.2
-
-将下载好的软件包上传到代码目录”ResNeXt101_for_Mindspore_1.2.0_code/infer“下
-
-4. 编译推理镜像
-
-```shell
-docker build -t infer_image --build-arg FROM_IMAGE_NAME=base_image:tag --build-arg SDK_PKG=sdk_pkg
-```
-
-参数说明
-
-| 参数        | 说明                                                         |
-| ----------- | ------------------------------------------------------------ |
-| infer_image | 推理镜像名称，根据实际写入                                   |
-| base_image  | 基础镜像，可从Ascend Hub上下载。推理镜像名称，推理镜像请从Ascend Hub（[AscendHub (huawei.com)](https://ascendhub.huawei.com/#/detail/ascend-infer-arm)）上下载。要根据你的电脑是属于arm还是x86来下载镜像，我们下载的镜像是ascendhub.huawei.com/public-ascendhub/ascend-infer-arm:21.0.1 |
-| tag         | 镜像版本号，请根据实际配置，如：21.0.1                       |
-| sdk_pkg     | 下载的mxManufacture包名称，如Ascend-mindxsdk-mxmanufacture_2.0.2_linux-aarch64.run |
-
-```shell
-实例：
-docker build -t resnext101msarm_infer --build-arg FROM_IMAGE_NAME=ascendhub.huawei.com/public-ascendhub/ascend-infer-arm:21.0.1 --build-arg SDK_PKG=Ascend-mindxsdk-mxmanufacture_2.0.2_linux-aarch64.run .
-```
-
-**说明：**最后的"."不要忘记
-
-5. 启动容器
+3. 启动容器
 
    进入到infer目录中，启动容器
 
-```shell
-cd root/REE/resnext101/infer
-bash docker_start_infer.sh infer_image model_dir data_dir
-```
+   ```shell
+   cd root/REE/resnext101/infer
+   bash docker_start_infer.sh infer_image model_dir data_dir
+   ```
 
-参数说明：
+   参数说明：
 
-| 参数        | 说明                                        |
-| ----------- | ------------------------------------------- |
-| infer_image | 镜像的实际名称,如：resnext101msarm_infer    |
-| model_dir   | 推理模型的路径，如：/root/RMX/resnext/      |
-| data_path   | 数据路径，如：“/data/imagenet_val/imagenet" |
+   | 参数        | 说明                                        |
+   | ----------- | ------------------------------------------- |
+   | infer_image | 镜像的实际名称,如：resnext101msarm_infer    |
+   | model_dir   | 推理模型的路径，如：/root/RMX/resnext/      |
+   | data_path   | 数据路径，如：“/data/imagenet_val/imagenet" |
 
-命令行实例
+   命令行实例
 
-```shell
-bash infer/docker_start_infer.sh infer_image model_dir /data/imagnet_val
-```
+   ```shell
+   bash infer/docker_start_infer.sh infer_image model_dir /data/imagnet_val
+   ```
+
+   说明：MindX SDK开发套件（mxManufacture）已安装在基础镜像中，安装路径：”/usr/local/sdk_home“。
 
 ## 3.2 模型转换
 
@@ -563,13 +538,16 @@ atc --input_format=NCHW \
 
 步骤1. 准备模型推理文件
 
-  (1)、 将“sdk”目录下的所有文件都拷贝到“resnex101t/infer/mxManufacture-2.0.2/samples/mxManufacture/python”目录。同名文件会被直接覆盖，若想保留原有文件，可先将“/home/HwHiAiUser/mxManufacture/samples/mxManufacture/python”目录下的同名文件重命名备份。
+  (1)、 将“infer/sdk”目录下的所有文件都拷贝到“/usr/local/sdk_home/mxManufacture-2.0.2/samples/mxManufacture/python”目录。同名文件会被直接覆盖。进入到该目录下，包含如下四个文件：
 
-  (2)、 进入模型文件所在目录“/mxManufacture/samples/mxManufacture/python/models”，把推理所需的文件拷贝到"models"文件夹下。“models”文件夹包含的内容如下所示：
+```python
+classification_task_metric.py  ##计算精度的文件
+main.py
+resnext101.pipeline
+run.sh ##运行推理服务脚本文件
+```
 
-   ![image-20210823185732376](C:\Users\任美香\AppData\Roaming\Typora\typora-user-images\image-20210823185732376.png)
-
-  (3)、 进入“/home/HwHiAiUser/mxManufacture/samples/mxManufacture/python/pipeline”目录。
+  (2)、  进入/usr/local/sdk_home/mxManufacture/samples/mxManufacture/python/pipeline”目录。
 
    “modelPath”、“postProcessConfigPath”、"labelPath"和"postProcessLibPath"这三个参数需要修改
 
@@ -646,11 +624,14 @@ atc --input_format=NCHW \
 参数说明：
 
 - resizeHeight：模型高度，请根据模型的实际尺寸输入。
+
 - resizeWidth：模型宽度，请根据模型的实际尺寸输入。
+
 - modelPath：模型路径，请根据模型实际路径修改。
+
 - postProcessLibPath：后处理插件.so的路径
 
-  (4)、 进入“mxManufacture/samples/mxManufacture/python”目录。根据实际情况修改main.py文件中的 **pipeline**、 **dir_name**和 ***res_dir_name***文件路径。
+  (3)、 进入“mxManufacture/samples/mxManufacture/python”目录。根据实际情况修改main.py文件中的 **pipeline**、 **dir_name**和 ***res_dir_name***文件路径。
 
 ```shell
 # import StreamManagerApi.py
@@ -719,7 +700,7 @@ bash run.sh /data/imagenet/val/ resnext101_8p_result
 bash run.sh /data/imagenet/val/ resnext101_8p_result
 ```
 
-  a. 在日志目录“/home/HwHiAiUser/mxManufacture/logs/”查看性能统计结果。
+  a. 在日志目录“/usr/local/sdk_home/mxManufacture/logs/”查看性能统计结果。
 
   b.进入“/mxManufacture/samples/mxManufacture/python”目录。
 
@@ -789,31 +770,31 @@ mxBase是MindX SDK中的一个组件，其头文件和SO均集成在mxVison的ru
 
 操作步骤：
 
-步骤1. 进入”infer/MxBase/mxManufacture-2.0.2/samples/mxManufacture/C++“目录，修改main_opencv.cpp文件中的配置文件路径。
+步骤1. 将”resnext101/infer/mxbase“目录中的所有文件拷贝到”/usr/local/sdk_home/mxManufacture-2.0.2/samples/mxManufacture/C++“目录，进入该目录，修改main_opencv.cpp文件中的配置文件路径。
 
    ```shell
-    InitParam initParam = {};
-    initParam.deviceId = 0;
-    initParam.classNum = CLASS_NUM;
-    initParam.labelPath = "../models/imagenet1000_clsidx_to_labels.names"; ##根据实际存放位置进行修改
-    initParam.topk = 5;
-    initParam.softmax = false;
-    initParam.checkTensor = true;
-    initParam.modelPath = "../models/resnext101/resnext101_8p.om";##根据实际存放位置进行修改
-    auto resnext101 = std::make_shared<Resnext101ClassifyOpencv>();
-    APP_ERROR ret = resnext101->Init(initParam);
-    if (ret != APP_ERR_OK) {
-           LogError << "Resnext101Classify init failed, ret=" << ret << ".";
-           return ret;
-     }
+ InitParam initParam = {};
+ initParam.deviceId = 0;
+ initParam.classNum = CLASS_NUM;
+ initParam.labelPath = "../models/imagenet1000_clsidx_to_labels.names"; ##根据实际存放位置进行修改
+ initParam.topk = 5;
+ initParam.softmax = false;
+ initParam.checkTensor = true;
+ initParam.modelPath = "../models/resnext101/resnext101_8p.om";##根据实际存放位置进行修改
+ auto resnext101 = std::make_shared<Resnext101ClassifyOpencv>();
+ APP_ERROR ret = resnext101->Init(initParam);
+ if (ret != APP_ERR_OK) {
+        LogError << "Resnext101Classify init failed, ret=" << ret << ".";
+        return ret;
+  }
    ```
 
 步骤2.编译工程
 
    ```shell
-    source ~/.bashrc
-    doc2unix 'find . *.sh'
-    bash build.sh
+ source ~/.bashrc
+ doc2unix 'find . *.sh'
+ bash build.sh
    ```
 
 步骤3.运行推理服务。
@@ -833,7 +814,6 @@ mxBase是MindX SDK中的一个组件，其头文件和SO均集成在mxVison的ru
   run.sh中的内容
 
 ```shell
-
   export LD_LIBRARY_PATH=${MX_SDK_HOME}/lib:${MX_SDK_HOME}/lib/modelpostprocessors:
   ${MX_SDK_HOME}/opensource/lib:${MX_SDK_HOME}/opensource/lib64:/usr/local/
   Ascend/ascend-toolkit/latest/acllib/lib64:${LD_LIBRARY_PATH}
@@ -845,21 +825,7 @@ mxBase是MindX SDK中的一个组件，其头文件和SO均集成在mxVison的ru
 
    (3). 在result中查看预测结果
 
-   (4). mxManufacture-2.0.2/samples/mxManufacture/C++ 将软件包中classification_task_metric.py文件拷贝到该目录下。
-       执行命令计算推理精度。
-
-```shell
-python3.7 classification_task_metric.py result/ /data/imagnet_val/val_lable.txt ./ ./result.json
-```
-
-参数说明：
-
-- 第一个参数（result/）：推理结果保存路径。
-- 第二个参数（./val_label.txt）：验证集标签文件。
-- 第三个参数（./）：精度结果保存目录。
-- 第四个参数（./result.json）：结果文件。
-
-  **----结束**
+**----结束**
 
 # 4 在Modelarts上的应用
 
@@ -898,7 +864,7 @@ python3.7 classification_task_metric.py result/ /data/imagnet_val/val_lable.txt 
 
 ## 4.2 训练过程
 
-4.2.1 先创建一个obs桶，如：”resnext01“
+4.2.1 先创建一个obs桶，如：”resnext101“
 
 ![image-20210823111026181](C:\Users\任美香\AppData\Roaming\Typora\typora-user-images\image-20210823111026181.png)
 
@@ -915,7 +881,7 @@ python3.7 classification_task_metric.py result/ /data/imagnet_val/val_lable.txt 
 
 说明：
 
-上传代码前先把default_config.yaml中的enable_modelarts参数设置为true，这个参数设置为true表可以在modelarts上应用开发
+上传代码前先把default_config.yaml中的enable_modelarts参数设置为true，这个参数设置为true，表示可以在modelarts上应用开发，将启动文件从"code/resnext101/modelarts"目录下拷贝到"code"目录下。
 
 4.2.3 打开ModelArts管理控制平台
 
@@ -945,11 +911,11 @@ python3.7 classification_task_metric.py result/ /data/imagnet_val/val_lable.txt 
 
 参数说明
 
-| 参数         | 说明                                                         |
-| ------------ | ------------------------------------------------------------ |
-| 名称         | 训练作业的名称，也可自定义                                   |
-| 训练输入     | 点击”选择数据存储位置“按钮从你创建的obs桶中选择模型的训练数据 |
-| 训练输出     | 选择存放模型输出的目录，如obs桶中的output目录                |
+| 参数     | 说明                                                         |
+| -------- | ------------------------------------------------------------ |
+| 名称     | 训练作业的名称，也可自定义                                   |
+| 训练输入 | 点击”选择数据存储位置“按钮从你创建的obs桶中选择模型的训练数据 |
+| 训练输出 | 选择存放模型输出的目录，如obs桶中的output目录                |
 
   (3)、单击“提交”，完成训练作业的创建。
    训练作业一般都需要运行一段时间，根据您选择的数据量和资源不同，训练时间将耗时几分钟到几十分钟不等。
@@ -985,4 +951,5 @@ checkpoint_url设置为在obs中ckpt文件的目录   如：obs://resnext101ms-r
   请参考“创建训练作业”章节。
 
 ----结束
+
 
