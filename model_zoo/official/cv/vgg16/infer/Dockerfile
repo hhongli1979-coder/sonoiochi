@@ -1,10 +1,10 @@
 ARG FROM_IMAGE_NAME
-#基础镜像
+#Base mirror
 FROM $FROM_IMAGE_NAME
 ARG SDK_PKG
-#将SDK安装包拷贝到镜像中
+#Copy the SDK installation package to the image
 COPY ./$SDK_PKG . 
-#安装SDK
+#Install SDK
 RUN ./$SDK_PKG --install
-#使环境变量生效
+#Make environment variables take effect
 RUN /bin/bash -c "source ~/.bashrc"

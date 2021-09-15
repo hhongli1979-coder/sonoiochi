@@ -24,8 +24,8 @@ const uint32_t CLASS_NUM = 1000;
 }
 std::vector<double> g_inferCost;
 
-int main(int argc, char* argv[])
-{   if (argc <= 1) {
+int main(int argc, char* argv[]) {
+    if (argc <= 1) {
         LogWarn << "Please input image path, such as './main ../data/input 10'.";
         return APP_ERR_OK;
     }

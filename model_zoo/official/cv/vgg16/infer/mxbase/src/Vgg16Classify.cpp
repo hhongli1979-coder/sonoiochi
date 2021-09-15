@@ -29,8 +29,8 @@ namespace {
     const uint32_t VPC_H_ALIGN = 2;
 }
 
-APP_ERROR Vgg16Classify::Init(const InitParam &initParam)
-{   deviceId_ = initParam.deviceId;
+APP_ERROR Vgg16Classify::Init(const InitParam &initParam) {
+    deviceId_ = initParam.deviceId;
     APP_ERROR ret = MxBase::DeviceManager::GetInstance()->InitDevices();
     if (ret != APP_ERR_OK) {
         LogError << "Init devices failed, ret=" << ret << ".";
@@ -81,8 +81,8 @@ APP_ERROR Vgg16Classify::Init(const InitParam &initParam)
     return APP_ERR_OK;
 }
 
-APP_ERROR Vgg16Classify::DeInit()
-{   dvppWrapper_->DeInit();
+APP_ERROR Vgg16Classify::DeInit() {
+    dvppWrapper_->DeInit();
     model_->DeInit();
     post_->DeInit();
     MxBase::DeviceManager::GetInstance()->DestroyDevices();
@@ -90,26 +90,26 @@ APP_ERROR Vgg16Classify::DeInit()
     return APP_ERR_OK;
 }
 
-APP_ERROR Vgg16Classify::ReadImage(const std::string &imgPath, cv::Mat &imageMat)
-{   imageMat = cv::imread(imgPath, cv::IMREAD_COLOR);
+APP_ERROR Vgg16Classify::ReadImage(const std::string &imgPath, cv::Mat &imageMat) {
+    imageMat = cv::imread(imgPath, cv::IMREAD_COLOR);
     return APP_ERR_OK;
 }
 
-APP_ERROR Vgg16Classify::Resize(const cv::Mat &srcImageMat, cv::Mat &dstImageMat)
-{   static constexpr uint32_t resizeHeight = 256;
+APP_ERROR Vgg16Classify::Resize(const cv::Mat &srcImageMat, cv::Mat &dstImageMat) {
+    static constexpr uint32_t resizeHeight = 256;
     static constexpr uint32_t resizeWidth = 256;
     cv::resize(srcImageMat, dstImageMat, cv::Size(resizeHeight, resizeWidth));
     return APP_ERR_OK;
 }
 
-APP_ERROR Vgg16Classify::Crop(const cv::Mat &srcMat, cv::Mat &dstMat)
-{   static cv::Rect rectOfImg(16, 16, 224, 224);
+APP_ERROR Vgg16Classify::Crop(const cv::Mat &srcMat, cv::Mat &dstMat) {
+    static cv::Rect rectOfImg(16, 16, 224, 224);
     dstMat = srcMat(rectOfImg).clone();
     return APP_ERR_OK;
 }
 
-APP_ERROR Vgg16Classify::CVMatToTensorBase(const cv::Mat &imageMat, MxBase::TensorBase &tensorBase)
-{   const uint32_t dataSize = imageMat.cols * imageMat.rows * imageMat.channels();
+APP_ERROR Vgg16Classify::CVMatToTensorBase(const cv::Mat &imageMat, MxBase::TensorBase &tensorBase) {
+    const uint32_t dataSize = imageMat.cols * imageMat.rows * imageMat.channels();
     MxBase::MemoryData MemoryDataDst(dataSize, MxBase::MemoryData::MEMORY_DEVICE, deviceId_);
     MxBase::MemoryData MemoryDataSrc(imageMat.data, dataSize, MxBase::MemoryData::MEMORY_HOST_MALLOC);
     APP_ERROR ret = MxBase::MemoryHelper::MxbsMallocAndCopy(MemoryDataDst, MemoryDataSrc);
@@ -124,8 +124,8 @@ APP_ERROR Vgg16Classify::CVMatToTensorBase(const cv::Mat &imageMat, MxBase::Tens
 }
 
 APP_ERROR Vgg16Classify::Inference(const std::vector<MxBase::TensorBase> &inputs,
-                                             std::vector<MxBase::TensorBase> &outputs)
-{   auto dtypes = model_->GetOutputDataType();
+                                             std::vector<MxBase::TensorBase> &outputs) {
+    auto dtypes = model_->GetOutputDataType();
     for (size_t i = 0; i < modelDesc_.outputTensors.size(); ++i) {
         std::vector<uint32_t> shape = {};
         for (size_t j = 0; j < modelDesc_.outputTensors[i].tensorDims.size(); ++j) {
@@ -154,8 +154,8 @@ APP_ERROR Vgg16Classify::Inference(const std::vector<MxBase::TensorBase> &inputs
 }
 
 APP_ERROR Vgg16Classify::PostProcess(const std::vector<MxBase::TensorBase> &inputs,
-                                               std::vector<std::vector<MxBase::ClassInfo>> &clsInfos)
-{   APP_ERROR ret = post_->Process(inputs, clsInfos);
+                                               std::vector<std::vector<MxBase::ClassInfo>> &clsInfos) {
+    APP_ERROR ret = post_->Process(inputs, clsInfos);
     if (ret != APP_ERR_OK) {
         LogError << "Process failed, ret=" << ret << ".";
         return ret;
@@ -163,8 +163,8 @@ APP_ERROR Vgg16Classify::PostProcess(const std::vector<MxBase::TensorBase> &inpu
     return APP_ERR_OK;
 }
 
-APP_ERROR Vgg16Classify::Process(const std::string &imgPath)
-{   cv::Mat imageMat;
+APP_ERROR Vgg16Classify::Process(const std::string &imgPath) {
+    cv::Mat imageMat;
     APP_ERROR ret = ReadImage(imgPath, imageMat);
     if (ret != APP_ERR_OK) {
         LogError << "ReadImage failed, ret=" << ret << ".";
@@ -210,8 +210,8 @@ APP_ERROR Vgg16Classify::Process(const std::string &imgPath)
 }
 
 APP_ERROR Vgg16Classify::SaveResult(const std::string &imgPath, const std::vector<std::vector<MxBase::ClassInfo>> \
-                                              &BatchClsInfos)
-{   uint32_t batchIndex = 0;
+                                              &BatchClsInfos) {
+    uint32_t batchIndex = 0;
     std::string fileName = imgPath.substr(imgPath.find_last_of("/") + 1);
     size_t dot = fileName.find_last_of(".");
     for (const auto &clsInfos : BatchClsInfos) {

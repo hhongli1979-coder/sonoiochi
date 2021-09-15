@@ -26,24 +26,16 @@ namespace MxBase {
 class Resnet50PostProcess : public ClassPostProcessBase {
  public:
     Resnet50PostProcess() = default;
-
     ~Resnet50PostProcess() = default;
-
     Resnet50PostProcess(const Resnet50PostProcess &other) = default;
-
     APP_ERROR Init(const std::map<std::string, std::shared_ptr<void>> &postConfig) override;
-
     APP_ERROR DeInit() override;
-
     APP_ERROR Process(const std::vector<TensorBase> &tensors, std::vector<std::vector<ClassInfo>> &classInfos,
                       const std::map<std::string, std::shared_ptr<void>> &configParamMap = {}) override;
-
     bool IsValidTensors(const std::vector<TensorBase> &tensors) const override;
-
     Resnet50PostProcess &operator=(const Resnet50PostProcess &other);
-
-    uint64_t GetCurrentVersion() override
-    {   return CURRENT_VERSION;
+    uint64_t GetCurrentVersion() override {
+        return CURRENT_VERSION;
     }
 
  private:

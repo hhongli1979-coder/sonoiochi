@@ -176,7 +176,7 @@ model=$1
 
 将推理图片数据集放在vgg16_mindspore_1.3.0_code/infer/data/input目录下
 
-- 本例推理使用的数据集是[ImageNet2012](http://www.image-net.org/)中的验证集，input目录下已有其中十张测试图片
+- 本例推理使用的数据集是[ImageNet2012](http://www.image-net.org/)中的验证集，input目录下已有其中一张测试图片
 
 - 测试集：6.4 GB，50, 000张图像
 
