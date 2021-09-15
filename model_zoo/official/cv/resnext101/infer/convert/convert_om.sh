@@ -1,5 +1,6 @@
 #!/bin/bash
 
+# Copyright 2021 Huawei Technologies Co., Ltd
 if [ $# -ne 3 ]
 then
   echo "Wrong parameter format."
