@@ -27,7 +27,7 @@ def unpickle(file):
 def cifar10_img():
     file_dir = './cifar-10-batches-py'
     for i in range(1, 6):
-        data_name = file_dir + '/'+'data_batch_' + str(i)
+        data_name = os.path.join(file_dir, 'data_batch_' + str(i))
         data_dict = unpickle(data_name)
         print('{} is processing'.format(data_name))
         for j in range(10000):
