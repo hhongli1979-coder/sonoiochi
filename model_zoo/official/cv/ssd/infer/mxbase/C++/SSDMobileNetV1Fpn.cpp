@@ -1,5 +1,5 @@
 /*
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -126,7 +126,6 @@ APP_ERROR SSDMobileNetV1Fpn::Resize(const MxBase::TensorBase &inputTensor, MxBas
     if (output.heightStride % VPC_H_ALIGN != 0) {
         LogError << "Output data height(" << output.heightStride << ") can't be divided by " << VPC_H_ALIGN << ".";
         MemoryHelper::MxbsFree(memoryData);
-        MemoryHelper::MxbsFree(memoryData);
         return APP_ERR_COMM_INVALID_PARAM;
     }
     shape = {output.heightStride * YUV_BYTE_NU / YUV_BYTE_DE, output.widthStride};
@@ -212,16 +211,17 @@ APP_ERROR SSDMobileNetV1Fpn::Process(const std::string &imgPath) {
         LogError << "PostProcess failed, ret=" << ret << ".";
         return ret;
     }
+    if (objectInfos.empty()) {
+        LogInfo << "No object detected." << std::endl;
+        return APP_ERR_OK;
+    }
 
-    LogInfo << "Object detected num: " << objectInfos.size();
-    if (!objectInfos.empty()) {
-        std::vector<MxBase::ObjectInfo> objects = objectInfos.at(0);
-        for (size_t i = 0; i < objects.size(); i++) {
-            ObjectInfo obj = objects.at(i);
-            LogInfo << "BBox[" << i << "]:[x0=" << obj.x0 << ", y0=" << obj.y0 << ", x1=" << obj.x1
-            << ", y1=" << obj.y1 << "], confidence=" << obj.confidence << ", classId=" << obj.classId
-            << ", className=" << obj.className << std::endl;
-        }
+    std::vector<MxBase::ObjectInfo> objects = objectInfos.at(0);
+    for (size_t i = 0; i < objects.size(); i++) {
+        ObjectInfo obj = objects.at(i);
+        LogInfo << "BBox[" << i << "]:[x0=" << obj.x0 << ", y0=" << obj.y0 << ", x1=" << obj.x1 << ", y1=" << obj.y1
+                << "], confidence=" << obj.confidence << ", classId=" << obj.classId << ", className=" << obj.className
+                << std::endl;
     }
     return APP_ERR_OK;
 }
