@@ -145,9 +145,10 @@ bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DEVICE_ID]
   └─ ssd_resnet34
     ├─ ascend310_infer
     ├─ scripts
-      ├─ run_distribute_train.sh      ## shell script for distributed on ascend
-      ├─ run_eval.sh                  ## shell script for eval on ascend
-      └─ run_standalone_train.sh      ## shell script for standalone on ascend
+      ├─ run_distribute_train.sh      ## shell script for distributed on ascend 910
+      ├─ run_eval.sh                  ## shell script for eval on ascend 910
+      ├─ run_310_infer.sh             ## shell script for eval on ascend 310
+      └─ run_standalone_train.sh      ## shell script for standalone on ascend 910
     ├─ src
       ├─ __init__.py                  ## init file
       ├─ anchor_generator.py          ## anchor generator
@@ -164,6 +165,7 @@ bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DEVICE_ID]
       └─ ssd_resnet34.py              ## ssd_resnet34 architecture
     ├─ eval.py                        ## eval script
     ├─ export.py                      ## export mindir script
+    ├─ postprocess.py                 ## eval on ascend 310
     ├─ README.md                      ## English descriptions about SSD
     ├─ README_CN.md                   ## Chinese descriptions about SSD
     └─ train.py                       ## train script

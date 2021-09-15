@@ -115,9 +115,10 @@ sh scripts/run_eval.sh [DEVICE_ID] [DATASET] [DATASET_PATH] [CHECKPOINT_PATH] [M
   └─ ssd_resnet34
     ├─ ascend310_infer
     ├─ scripts
-      ├─ run_distribute_train.sh      ## Ascend分布式shell脚本
-      ├─ run_standalone_train.sh      ## Ascend单卡shell脚本
-      └─ run_eval.sh                  ## Ascend评估shell脚本
+      ├─ run_distribute_train.sh      ## Ascend 910分布式shell脚本
+      ├─ run_standalone_train.sh      ## Ascend 910单卡shell脚本
+      ├─ run_310_infer.sh             ## Ascend 310评估shell脚本
+      └─ run_eval.sh                  ## Ascend910 评估shell脚本
     ├─ src
       ├─ __init__.py                  ## 初始化文件
       ├─ anchor_generator.py          ## anchor生成器
@@ -134,6 +135,7 @@ sh scripts/run_eval.sh [DEVICE_ID] [DATASET] [DATASET_PATH] [CHECKPOINT_PATH] [M
       └─  ssd_resnet34.py              ## ssd_resnet34架构
     ├─ eval.py                        ## 评估脚本
     ├─ export.py                      ## 将checkpoint文件导出为mindir用于310推理
+    ├─ postprocess.py                 ## Ascend 310 评估
     ├─ README.md                      ## SSD英文相关说明
     ├─ README_CN.md                   ## SSD中文相关说明
     └─ train.py                       ## 训练脚本
