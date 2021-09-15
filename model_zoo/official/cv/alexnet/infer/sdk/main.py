@@ -27,15 +27,16 @@ def run():
     stream_manager_api = StreamManagerApi()
     ret = stream_manager_api.InitManager()
     if ret != 0:
-        erro_ms = "Failed to init Stream manager, ret=%s" % str(ret)
-        return erro_ms
+        print("Failed to init Stream manager, ret=%s" % str(ret))
+        return False
 
     # create streams by pipeline config file
     with open("./pipeline/alexnet.pipeline", 'rb') as f:
         pipelineStr = f.read()
     ret = stream_manager_api.CreateMultipleStreams(pipelineStr)
     if ret != 0:
-        return "Failed to create Stream, ret=%s" % str(ret)
+        print("Failed to create Stream, ret=%s" % str(ret)
+        return False
 
     # Construct the input of the stream
     data_input = MxDataInput()
@@ -54,7 +55,8 @@ def run():
         in_plugin_id = 0
         unique_id = stream_manager_api.SendData(stream_name, in_plugin_id, data_input)
         if unique_id < 0:
-            return "Failed to send data to stream."
+            print("Failed to send data to stream.")
+            return False
         # Obtain the inference result by specifying streamName and uniqueId.
         start_time = datetime.datetime.now()
         infer_result = stream_manager_api.GetResult(stream_name, unique_id)
