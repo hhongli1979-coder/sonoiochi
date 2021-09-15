@@ -103,6 +103,15 @@ bool load(const std::vector<char> &file) {
   return true;
 }
 
+// Function to set the default type of factory
+bool set_factory_type(std::string factory_type) {
+  _config->set_factory_type(factory_type);
+  return true;
+}
+
+// Function to get the default type of factory
+std::string get_factory_type() { return _config->get_factory_type(); }
+
 }  // namespace config
 }  // namespace dataset
 }  // namespace mindspore

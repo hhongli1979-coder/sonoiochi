@@ -246,6 +246,12 @@ class ConfigManager {
   bool enable_shared_mem() { return enable_shared_mem_; }
 
   // setter function
+  void set_factory_type(std::string factory_type);
+  
+  // getter function
+  std::string get_factory_type() const { return factory_type_; }
+
+  // setter function
   // @param type - integer
   // @param function pointer - factory function
   //void set_factory(int factory_type, py::function factory_fn) {
@@ -253,7 +259,7 @@ class ConfigManager {
   // factory_type_ = factory_type;
   //  factory_fn_ = std::move(factory_fn);
   //}
-  
+
   // getter function
   // @return - Flag to indicate whether shared memory for multi-processing is enabled
   //py::function get_factory() { return factory_fn_; }
@@ -282,6 +288,7 @@ class ConfigManager {
   int32_t auto_num_workers_num_shards_;
   uint8_t auto_worker_config_;
   bool enable_shared_mem_;
+  std::string factory_type_;
   //uint8_t factory_type_;
   //py::function factory_fn_;
   // Private helper function that takes a nlohmann json format and populates the settings

@@ -322,15 +322,18 @@ Status PandasOperation::ValidateParams() {
   return Status::OK();
 }
 std::shared_ptr<TensorOp> PandasOperation::Build() {
-  return std::make_shared<PyFuncOp>( BuildPython());
+  return std::make_shared<PyFuncOp>(BuildPython());
 }
 py::function PandasOperation::BuildPython() {
   py::gil_scoped_acquire gil_acquire;
   //py::scoped_interpreter guard{}; // start interpreter, dies when out of scope
 
   py::object obj = py::module::import("mindspore.dataset.transforms.factory");
-  py::object obj2 = obj.attr("pandas_factory");
-  // py::object obj2 = obj.attr("numpy_factory");
+  std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
+  factory_type_ = cfg->get_factory_type();
+  // py::object obj2 = obj.attr("pandas_factory");
+  const char* py_factory_type = factory_type_.data();
+  py::object obj2 = obj.attr(py_factory_type);
   py::function factory_fn = py::reinterpret_borrow<py::function>(obj2);
   return factory_fn(func_name_, user_args_);
   //return factory_fn_(func_name_, user_args_);

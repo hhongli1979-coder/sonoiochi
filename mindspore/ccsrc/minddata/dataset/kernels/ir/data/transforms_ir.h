@@ -314,6 +314,7 @@ class PandasOperation : public TensorOperation {
   std::string func_name_;
   std::string user_args_;
   py::function factory_fn_;
+  std::string factory_type_;
 };
 class ComposePandasOperation : public TensorOperation {
  public:
