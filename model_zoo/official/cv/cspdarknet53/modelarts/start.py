@@ -33,7 +33,6 @@ from mindspore.train.model import Model
 from mindspore.train.loss_scale_manager import DynamicLossScaleManager, FixedLossScaleManager
 from mindspore.common import set_seed
 
-sys.path.append(os.path.join(os.path.abspath(os.path.dirname(__file__)), '../'))
 from src.dataset import create_dataset
 from src.loss import CrossEntropy
 from src.lr_generator import get_lr
@@ -47,7 +46,6 @@ from model_utils.moxing_adapter import moxing_wrapper
 from model_utils.device_adapter import get_device_id, get_rank_id, get_device_num
 
 set_seed(1)
-
 
 class ProgressMonitor(Callback):
     """monitor loss and cost time."""
