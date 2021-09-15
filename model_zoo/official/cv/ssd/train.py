@@ -71,8 +71,8 @@ def ssd_model_build():
             from src.vgg16 import ssd_vgg_key_mapper
             for k in ssd_vgg_key_mapper:
                 v = ssd_vgg_key_mapper[k]
-                param_dict["network.backbone." + v + ".weight"] = param_dict[k + ".weight"]
-                del param_dict[k + ".weight"]
+                param_dict["network.backbone." + k + ".weight"] = param_dict["network.backbone." + v + ".weight"]
+                del param_dict["network.backbone." + v + ".weight"]
             load_param_into_net(ssd.backbone, param_dict)
     else:
         raise ValueError(f'config.model: {config.model_name} is not supported')

@@ -15,9 +15,10 @@
 
 import json
 import os
+import threading
+from threading import Lock
 import time
 from datetime import datetime
-from threading import Lock, Thread
 
 import MxpiDataType_pb2 as MxpiDataType
 import cv2
@@ -26,8 +27,6 @@ from StreamManagerApi import InProtobufVector
 from StreamManagerApi import MxDataInput
 from StreamManagerApi import MxProtobufIn
 from StreamManagerApi import StreamManagerApi
-from StreamManagerApi import StringVector
-
 from absl import app
 from absl import flags
 
@@ -55,7 +54,7 @@ flags.DEFINE_string(
     name="infer_stream_name",
     default=None,
     help="Infer stream name configured in pipeline "
-    "configuration file of mxManufacture",
+         "configuration file of mxManufacture",
 )
 
 flags.DEFINE_boolean(
@@ -87,7 +86,7 @@ flags.DEFINE_string(
     name="output_dir",
     default=None,
     help="Where to out put the inferred image with bounding box, if the "
-    "draw_box is set, this parameter must be set.",
+         "draw_box is set, this parameter must be set.",
 )
 
 flags.DEFINE_integer(
@@ -104,19 +103,19 @@ flags.DEFINE_integer(
 
 flags.DEFINE_integer(
     name="model_input_height",
-    default=640,
+    default=300,
     help="Image height input to " "model.",
 )
 
 flags.DEFINE_integer(
-    name="model_input_width", default=640, help="Image width input to model."
+    name="model_input_width", default=300, help="Image width input to model."
 )
 
 flags.DEFINE_integer(
     name="display_step",
     default=100,
     help="Every how many images to print the inference real speed and "
-    "progress.",
+         "progress.",
 )
 
 flags.mark_flag_as_required("img_dir")
@@ -296,8 +295,6 @@ def send_img_with_opencv_handled(stream_manager_api, img_file_name):
         print("Failed to send data to stream.")
         exit()
 
-    key_vec = StringVector()
-    key_vec.push_back(b"mxpi_modelinfer0")
     return unique_id
 
 
@@ -311,7 +308,7 @@ def display_infer_progress(img_num, index, report_file, start_secs):
         f"average inference speed at: {real_speed} ms/image\n"
     )
     print(perf_detail)
-    Thread(
+    threading.Thread(
         target=write_speed_detail, args=(perf_detail, report_file)
     ).start()
 
@@ -367,7 +364,7 @@ def infer_imgs_in_dir_with_open_cv():
         name, ext = os.path.splitext(os.path.basename(img_file_name))
         img_id = int(name) if FLAGS.coco else name
 
-        t = Thread(
+        t = threading.Thread(
             target=handle_infer_result,
             args=(all_infer_dict_list, img_id, infer_result, ext),
         )
@@ -433,7 +430,7 @@ def send_many_images(stream_manager_api):
 
     end = time.time()
     time_str = (
-        f"\nSend all images data took: {round((end-start)*1000, 2)} ms\n"
+        f"\nSend all images data took: {round((end - start) * 1000, 2)} ms\n"
     )
     print(time_str)
     with open(PERF_REPORT_TXT, "a+") as fw:
@@ -469,11 +466,11 @@ def get_all_images_result(uuid_img_id_zip, stream_manager_api):
                 f"average inference speed at: {real_speed} ms/image\n"
             )
             print(perf_detail)
-            Thread(
+            threading.Thread(
                 target=write_speed_detail, args=(perf_detail, report_file)
             ).start()
 
-        Thread(
+        threading.Thread(
             target=parse_infer_result,
             args=(all_infer_dict_list, img_id, infer_result),
         ).start()
@@ -574,14 +571,6 @@ def infer_imgs():
 
 
 def main(unused_arg):
-    """
-    output_dir
-    |_boxed_imgs
-    |_txts
-    |_per_report_npu.txt
-    |_det_result_npu.json
-
-    """
     global BOXED_IMG_DIR
     global TXT_DIR
     global PERF_REPORT_TXT
@@ -602,7 +591,7 @@ def main(unused_arg):
         os.makedirs(BOXED_IMG_DIR)
 
     now_time_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    head_info = f"{'-'*50}Perf Test On NPU starts @ {now_time_str}{'-'*50}\n"
+    head_info = f"{'-' * 50}Perf Test On NPU starts @ {now_time_str}{'-' * 50}\n"
     with open(PERF_REPORT_TXT, "a+") as fw:
         fw.write(head_info)
 
@@ -614,7 +603,7 @@ def main(unused_arg):
         infer_imgs_in_dir_with_open_cv()
 
     end_time_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    tail_info = f"{'-'*50}Perf Test On NPU ends @ {end_time_str}{'-'*50}\n"
+    tail_info = f"{'-' * 50}Perf Test On NPU ends @ {end_time_str}{'-' * 50}\n"
     with open(PERF_REPORT_TXT, "a+") as fw:
         fw.write(tail_info)
 
