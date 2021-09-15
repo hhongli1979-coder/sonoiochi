@@ -70,7 +70,7 @@ class AscendKernelCompileManager {
   void QueryFinishJob(const std::string &type);
   void ParseTargetJobStatus(const std::string &type, const std::string &job_result, std::vector<int> *success_job);
   void QueryPreBuildFinishJob();
-  void QueryFusionFinishJob(KernelModMap *kernel_mode_ret);
+  void QueryFusionFinishJob();
   void PrintProcessLog(const nlohmann::json &json, int adjust_log_level);
   bool JsonAssemble(const std::string &job_type, const nlohmann::json &src_json, nlohmann::json *dst_json);
   void PrintInitResult(const nlohmann::json &json);
