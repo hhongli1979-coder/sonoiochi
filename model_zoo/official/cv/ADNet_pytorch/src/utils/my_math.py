@@ -18,7 +18,7 @@ import numpy as np
 # https://stackoverflow.com/a/41206290/3839572
 def normal_round(n):
     if isinstance(n, (list, np.ndarray)):
-        if type(n) is list:
+        if isinstance(n) is list:
             temp = np.array(n)
         else:
             temp = n
@@ -28,7 +28,7 @@ def normal_round(n):
                 temp[idx] = math.floor(value)
             temp[idx] = math.ceil(value)
 
-        if type(n) is list:
+        if isinstance(n) is list:
             return list(temp)
         else:
             return temp

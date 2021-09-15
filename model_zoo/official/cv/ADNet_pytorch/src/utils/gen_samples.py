@@ -15,12 +15,12 @@
 # Generate sample bounding boxes.
 # matlab code:
 # https://github.com/hellbell/ADNet/blob/master/utils/gen_samples.m
-
-from src.options.general import opts
 import numpy as np
-from src.utils.my_math import normal_round as round
 
-def gen_samples(type, bb, n, opts, trans_f, scale_f):
+from src.utils.my_math import normal_round
+
+
+def gen_samples(dst_type, bb, n, opts, trans_f, scale_f):
     # type => sampling method
     #    'gaussian'          generate samples from a Gaussian distribution centered at bb
     #                        -> positive samples, target candidates
@@ -30,35 +30,35 @@ def gen_samples(type, bb, n, opts, trans_f, scale_f):
     #                        -> training samples for bbox regression
     #    'whole'             generate samples from the whole image
     #                        -> negative samples at the initial frame
-    assert type in ['gaussian', 'uniform', 'uniform_aspect', 'whole'], "type of sampling method is unavailable"
+    assert dst_type in ['gaussian', 'uniform', 'uniform_aspect', 'whole'], "type of sampling method is unavailable"
 
     h = opts['imgSize'][0]
     w = opts['imgSize'][1]
 
     # [center_x center_y width height]
-    sample = [bb[0] + bb[2]/2, bb[1] + bb[3]/2, bb[2], bb[3]]
+    sample = [bb[0] + bb[2] / 2, bb[1] + bb[3] / 2, bb[2], bb[3]]
     # sampl = np.matlib.repmat(sample, n, 1)
     samples = np.tile(sample, (n, 1))
-    if type == 'gaussian':
-        samples[:, 0:2] = samples[:, 0:2] + trans_f * round(np.mean(bb[2:4])) * \
-                          np.maximum(-1, np.minimum(1, 0.5*np.random.randn(n, 2)))
+    if dst_type == 'gaussian':
+        samples[:, 0:2] = samples[:, 0:2] + trans_f * normal_round(np.mean(bb[2:4])) * \
+                          np.maximum(-1, np.minimum(1, 0.5 * np.random.randn(n, 2)))
         samples[:, 2:4] = np.multiply(samples[:, 2:4],
                                       np.power(opts['scale_factor'], scale_f *
-                                               np.maximum(-1, np.minimum(1, 0.5*np.random.randn(n, 1)))))
-    elif type == 'uniform':
-        samples[:, 0:2] = samples[:, 0:2] + trans_f * round(np.mean(bb[2:4])) * (np.random.rand(n, 2) * 2 - 1)
+                                               np.maximum(-1, np.minimum(1, 0.5 * np.random.randn(n, 1)))))
+    elif dst_type == 'uniform':
+        samples[:, 0:2] = samples[:, 0:2] + trans_f * normal_round(np.mean(bb[2:4])) * (np.random.rand(n, 2) * 2 - 1)
         samples[:, 2:4] = np.multiply(samples[:, 2:4],
                                       np.power(opts['scale_factor'], scale_f * (np.random.rand(n, 1) * 2 - 1)))
-    elif type == 'uniform_aspect':
+    elif dst_type == 'uniform_aspect':
         samples[:, 0:2] = samples[:, 0:2] + trans_f * np.multiply(bb[2:4], np.random.rand(n, 2) * 2 - 1)
-        samples[:, 2:4] = np.multiply(samples[:, 2:4], np.power(opts['scale_factor'], np.random.rand(n, 2)*4-2))
-        samples[:, 2:4] = np.multiply(samples[:, 2:4], np.power(opts['scale_factor'], scale_f*np.random.rand(n, 1)))
+        samples[:, 2:4] = np.multiply(samples[:, 2:4], np.power(opts['scale_factor'], np.random.rand(n, 2) * 4 - 2))
+        samples[:, 2:4] = np.multiply(samples[:, 2:4], np.power(opts['scale_factor'], scale_f * np.random.rand(n, 1)))
     else:  # elif type == 'whole'
         # TODO: I am not very sure if this is correct or not...
-        range_ = np.array(round([bb[2]/2, bb[3]/2, w-bb[2]/2, h-bb[3]/2])).astype(int)
-        stride = np.array(round([bb[2]/5, bb[3]/5])).astype(int)
-        dx, dy, ds = np.meshgrid(range(range_[0], range_[2]+stride[0], stride[0]),
-                                 range(range_[1], range_[3]+stride[1], stride[1]),
+        range_ = np.array(normal_round([bb[2] / 2, bb[3] / 2, w - bb[2] / 2, h - bb[3] / 2])).astype(int)
+        stride = np.array(normal_round([bb[2] / 5, bb[3] / 5])).astype(int)
+        dx, dy, ds = np.meshgrid(range(range_[0], range_[2] + stride[0], stride[0]),
+                                 range(range_[1], range_[3] + stride[1], stride[1]),
                                  range(-5, 6))
         windows = [dx, dy, bb[2] * np.power(opts['scale_factor'], ds), bb[3] * np.power(opts['scale_factor'], ds)]
 
@@ -85,18 +85,18 @@ def gen_samples(type, bb, n, opts, trans_f, scale_f):
 
     # [left top width height]
     bb_samples = np.array([samples[:, 0] - samples[:, 2] / 2,
-                  samples[:, 1] - samples[:, 3] / 2,
-                  samples[:, 2],
-                  samples[:, 3]]).transpose()
+                           samples[:, 1] - samples[:, 3] / 2,
+                           samples[:, 2],
+                           samples[:, 3]]).transpose()
 
     bb_samples[:, 0] = np.maximum(1 - bb_samples[:, 2],
                                   np.minimum(w - bb_samples[:, 2] / 2, bb_samples[:, 0]))
     bb_samples[:, 1] = np.maximum(1 - bb_samples[:, 3],
                                   np.minimum(h - bb_samples[:, 3] / 2, bb_samples[:, 1]))
-    bb_samples = round(bb_samples)
+    bb_samples = normal_round(bb_samples)
     bb_samples = bb_samples.astype(np.float32)
 
     return bb_samples
 
 # test the module
-#gen_samples('whole', [10, 11, 12, 13], opts['nPos_train']*5, opts, 0.1, 5)
+# gen_samples('whole', [10, 11, 12, 13], opts['nPos_train']*5, opts, 0.1, 5)

@@ -14,27 +14,20 @@
 # ============================================================================
 # matlab code: https://github.com/hellbell/ADNet/blob/master/train/adnet_train_RL.m
 # policy gradient in pytorch: https://medium.com/@ts1829/policy-gradient-reinforcement-learning-in-pytorch-df1383ea0baf
-import sys
-import time
-import numpy as np
-from src.utils.get_video_infos import get_video_infos
-import cv2
-from src.utils.augmentations import ADNet_Augmentation
 import os
-from src.trainers.RL_tools import TrackingEnvironment
-from src.trainers.RL_tools import TrackingPolicyLoss
-from src.utils.display import display_result
-
+import time
 import copy
+
+import numpy as np
+
+from src.trainers.RL_tools import TrackingPolicyLoss
 from src.datasets.rl_dataset import RLDataset
-#from tensorboardX import SummaryWriter
-from src.models.ADNet import adnet
-from mindspore import nn,Tensor,context,ops
-from mindspore import dataset as ds
-from mindspore import load_checkpoint,load_param_into_net,save_checkpoint
-from mindspore import dtype as mstype
-from mindspore.communication.management import get_rank, get_group_size
 from src.models.CustomizedCell import WithLossCell,TrainOneStepCell
+
+from mindspore import nn, ops
+from mindspore import dataset as ds
+from mindspore import save_checkpoint
+from mindspore.communication.management import get_rank, get_group_size
 
 
 def adnet_train_rl(net, domain_specific_nets, train_videos, opts, args):

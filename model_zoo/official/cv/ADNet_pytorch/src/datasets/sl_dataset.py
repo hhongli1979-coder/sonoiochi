@@ -18,12 +18,11 @@
 # reference:
 # https://github.com/amdegroot/ssd.pytorch/blob/master/data/voc0712.py
 
-import os
 import cv2
 import numpy as np
 from src.datasets.get_train_dbs import get_train_dbs
 from src.utils.get_video_infos import get_video_infos
-from mindspore import Tensor
+
 
 class SLDataset:
     # train_videos = get_train_videos(opts)

@@ -12,33 +12,38 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-from trainers.adnet_train_sl import adnet_train_sl
-import argparse
-from options.general import opts
-from models.ADNet import adnet
-from utils.get_train_videos import get_train_videos
-from trainers.adnet_train_rl import adnet_train_rl
 import os
+import argparse
+
+from src.trainers.adnet_train_sl import adnet_train_sl
+from src.options.general import opts
+from src.models.ADNet import adnet
+from src.utils.get_train_videos import get_train_videos
+from src.trainers.adnet_train_rl import adnet_train_rl
+
 
 from mindspore import context
 from mindspore.communication.management import init
 from mindspore.context import ParallelMode
 
+
 def str2bool(v):
     return v.lower() in ("yes", "true", "t", "1")
 
+
 parser = argparse.ArgumentParser(
     description='ADNet training')
-
-
 parser.add_argument('--device_target', type=str, default="Ascend", choices=['Ascend', 'GPU', 'CPU'])
 parser.add_argument('--target_device', type=int, default=0)
 parser.add_argument('--resume', default=None, type=str, help='Resume from checkpoint')
 parser.add_argument('--num_workers', default=1, type=int, help='Number of workers used in dataloading')
-parser.add_argument('--start_iter', default=0, type=int, help='Begin counting iterations starting from this value (should be used with resume)')
+parser.add_argument('--start_iter', default=0, type=int,
+                    help='Begin counting iterations starting from this value (should be used with resume)')
 parser.add_argument('--gamma', default=0.1, type=float, help='Gamma update for SGD')
-parser.add_argument('--visualize', default=False, type=str2bool, help='Use tensorboardx to for loss visualization')
-parser.add_argument('--send_images_to_visualization', type=str2bool, default=False, help='Sample a random image from each 10th batch, send it to visdom after augmentations step')
+parser.add_argument('--visualize', default=False, type=str2bool,
+                    help='Use tensorboardx to for loss visualization')
+parser.add_argument('--send_images_to_visualization', type=str2bool, default=False,
+                    help='Sample a random image from each 10th batch, send it to visdom after augmentations step')
 parser.add_argument('--save_folder', default='weights', help='Location to save checkpoint models')
 
 parser.add_argument('--save_file', default='ADNet_SL_', type=str, help='save file part of file name for SL')
@@ -48,12 +53,14 @@ parser.add_argument('--start_epoch', default=0, type=int, help='Begin counting e
 
 parser.add_argument('--run_supervised', default=True, type=str2bool, help='Whether to run supervised learning or not')
 
-parser.add_argument('--multidomain', default=True, type=str2bool, help='Separating weight for each videos (default) or not')
+parser.add_argument('--multidomain', default=True, type=str2bool,
+                    help='Separating weight for each videos (default) or not')
 
-parser.add_argument('--save_result_images', default=True, type=str2bool, help='Whether to save the results or not. Save folder: images/')
+parser.add_argument('--save_result_images', default=True, type=str2bool,
+                    help='Whether to save the results or not. Save folder: images/')
 parser.add_argument('--display_images', default=False, type=str2bool, help='Whether to display images or not')
 parser.add_argument('--distributed', type=str2bool, default=False)
-parser.add_argument('--run_online', type=str, default='True')
+parser.add_argument('--run_online', type=str, default='False')
 parser.add_argument('--data_url', type=str)
 parser.add_argument('--train_url', type=str)
 
@@ -82,8 +89,8 @@ if args.run_supervised:
             #moving ckpt
             moxing.file.copy_parallel(args.resume, local_weight)
             #moving multidomain
-            if not os.path.exists(local_weight+"domain_weights/"):
-                os.makedirs(local_weight+"domain_weights/")
+            if not os.path.exists("/cache/weight/domain_weights/"):
+                os.makedirs("/cache/weight/domain_weights/")
             moxing.file.copy_parallel(args.resume[:args.resume.rfind('/')] +'/domain_weights/', "/cache/weight/domain_weights/")
             args.resume = local_weight
     else:
@@ -105,7 +112,7 @@ else:
         "Please put result of supervised learning or reinforcement learning with --resume (filename)"
     train_videos = get_train_videos(opts)
     opts['num_videos'] = len(train_videos['video_names'])
-    if args.run_online =='True':
+    if args.run_online == 'True':
         import moxing
         local_data_url = "/cache/data"
         # move dataset path
@@ -115,20 +122,19 @@ else:
         moxing.file.copy_parallel(args.resume, local_weight_url)
         args.resume = local_weight_url
     if args.start_iter == 0:  # means the weight came from the SL
-        net, domain_specific_nets = adnet(opts, trained_file=args.resume, random_initialize_domain_specific=True, multidomain=args.multidomain,distributed=args.distributed, run_online=args.run_online)
+        net, domain_specific_nets = adnet(opts, trained_file=args.resume,
+                                          random_initialize_domain_specific=True,
+                                          multidomain=args.multidomain,
+                                          distributed=args.distributed,
+                                          run_online=args.run_online)
     else:  # resume the adnet
-        net, domain_specific_nets = adnet(opts, trained_file=args.resume, random_initialize_domain_specific=False, multidomain=args.multidomain,distributed=args.distributed, run_online=args.run_online)
-
-# if args.cuda:
-#     net = nn.DataParallel(net)
-#     cudnn.benchmark = True
-#
-#     net = net.cuda()
+        net, domain_specific_nets = adnet(opts, trained_file=args.resume,
+                                          random_initialize_domain_specific=False,
+                                          multidomain=args.multidomain,
+                                          distributed=args.distributed,
+                                          run_online=args.run_online)
 
 # Reinforcement Learning part
 opts['minibatch_size'] = 32
 
 net = adnet_train_rl(net, domain_specific_nets, train_videos, opts, args)
-
-
-

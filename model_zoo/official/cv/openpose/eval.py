@@ -176,7 +176,7 @@ def compute_candidate_connections(paf, cand_a, cand_b, img_len, params_):
                 continue
             ys = np.linspace(joint_a[1], joint_b[1], num=params_.n_integ_points)
             xs = np.linspace(joint_a[0], joint_b[0], num=params_.n_integ_points)
-            integ_points = np.stack([ys, xs]).T.round().astype('i')
+            integ_points = np.stack([ys, xs]).T.normal_round().astype('i')
 
             paf_in_edge = np.hstack([paf[0][np.hsplit(integ_points, 2)], paf[1][np.hsplit(integ_points, 2)]])
             unit_vector = vector / norm
@@ -364,7 +364,7 @@ def draw_person_pose(orig_img, poses):
     canvas = orig_img.copy()
 
     # limbs
-    for pose in poses.round().astype('i'):
+    for pose in poses.normal_round().astype('i'):
         for i, (limb, color) in enumerate(zip(config.limbs_point, limb_colors)):
             if i not in (9, 13):  # don't show ear-shoulder connection
                 limb_ind = np.array(limb)
@@ -373,7 +373,7 @@ def draw_person_pose(orig_img, poses):
                     cv2.line(canvas, tuple(joint1), tuple(joint2), color, 2)
 
     # joints
-    for pose in poses.round().astype('i'):
+    for pose in poses.normal_round().astype('i'):
         for i, ((x, y, v), color) in enumerate(zip(pose, joint_colors)):
             if v != 0:
                 cv2.circle(canvas, (x, y), 3, color, -1)
@@ -420,7 +420,7 @@ def val():
             for index, pose in enumerate(poses):
                 data = dict()
 
-                pose = pose[[0, 15, 14, 17, 16, 5, 2, 6, 3, 7, 4, 11, 8, 12, 9, 13, 10, 1], :].round().astype('i')
+                pose = pose[[0, 15, 14, 17, 16, 5, 2, 6, 3, 7, 4, 11, 8, 12, 9, 13, 10, 1], :].normal_round().astype('i')
 
                 keypoints = pose.reshape(-1).tolist()
                 keypoints = keypoints[:-3]

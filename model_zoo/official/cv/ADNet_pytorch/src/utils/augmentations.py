@@ -17,18 +17,15 @@
 # other reference: https://github.com/amdegroot/ssd.pytorch/blob/master/utils/augmentations.py
 
 import numpy as np
-import types
 import cv2
-import types
 
 
-
-class ToTensor(object):
+class ToTensor:
     def __call__(self, cvimage, box=None, action_label=None, conf_label=None):
         return cvimage.astype(np.float32), box, action_label, conf_label
 
 
-class SubtractMeans(object):
+class SubtractMeans:
     def __init__(self, mean):
         self.mean = np.array(mean, dtype=np.float32)
 
@@ -38,7 +35,7 @@ class SubtractMeans(object):
         return image.astype(np.float32), box, action_label, conf_label
 
 
-class CropRegion(object):
+class CropRegion:
     def __call__(self, image, box, action_label=None, conf_label=None):
         image = np.array(image)
         box = np.array(box)
@@ -62,7 +59,7 @@ class CropRegion(object):
 
 
 # crop "multiplication" times of the box width and height
-class CropRegion_withContext(object):
+class CropRegion_withContext:
     def __init__(self, multiplication=None):
         if multiplication is None:
             multiplication = 1.4  # same with default CropRegion
@@ -91,7 +88,7 @@ class CropRegion_withContext(object):
         return im.astype(np.float32), box, action_label, conf_label
 
 
-class ResizeImage(object):
+class ResizeImage:
     def __init__(self, inputSize):
         self.inputSize = inputSize  # network's input size (which is the output size of this function)
 
@@ -100,7 +97,7 @@ class ResizeImage(object):
         return im.astype(np.float32), box, action_label, conf_label
 
 
-class Compose(object):
+class Compose():
     """Composes several augmentations together.
     Args:
         transforms (List[Transform]): list of transforms to compose.
@@ -120,7 +117,7 @@ class Compose(object):
         return img, box, action_label, conf_label
 
 
-class ADNet_Augmentation(object):
+class ADNet_Augmentation:
     def __init__(self, opts):
         self.augment = Compose([
             SubtractMeans(opts['means']),

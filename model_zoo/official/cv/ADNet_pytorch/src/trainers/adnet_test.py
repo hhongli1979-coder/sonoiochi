@@ -12,29 +12,29 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-#ADNet/adnet_test.m
-import sys
-import cv2
+# ADNet/adnet_test.m
 import os
-import numpy as np
-from src.models.ADNet import adnet
-from src.options.general import opts
-from src.models.ADNet import SoftmaxCrossEntropyExpand,WithLossCell_ADNET
+from random import shuffle
+
 import glob
+import cv2
+import numpy as np
+
+from src.models.ADNet import WithLossCell_ADNET
+
 from src.datasets.online_adaptation_dataset import OnlineAdaptationDataset, OnlineAdaptationDatasetStorage
 from src.utils.augmentations import ADNet_Augmentation
 from src.utils.do_action import do_action
 import time
 from src.utils.display import display_result, draw_box
 from src.utils.gen_samples import gen_samples
-from src.utils.precision_plot import distance_precision_plot, iou_precision_plot
-from random import shuffle
 
 from mindspore import dtype as mstype
 from mindspore import dataset as ds
-from mindspore import Tensor,nn,ops
+from mindspore import Tensor, nn, ops
 from mindspore.nn import TrainOneStepCell
 from mindspore.communication.management import get_rank, get_group_size
+
 
 def adnet_test(net, vid_path, opts, args):
     transform = ADNet_Augmentation(opts)
@@ -49,13 +49,8 @@ def adnet_test(net, vid_path, opts, args):
     # Load video sequences
     ################################
 
-    vid_info={
-        'gt' : [],
-        'img_files' : [],
-        'nframes' : 0
-    }
+    vid_info = {'gt': [], 'img_files': glob.glob(os.path.join(vid_path, 'img', '*.jpg')), 'nframes': 0}
 
-    vid_info['img_files'] = glob.glob(os.path.join(vid_path, 'img', '*.jpg'))
     vid_info['img_files'].sort(key=str.lower)
 
     gt_path = os.path.join(vid_path, 'groundtruth_rect.txt')
@@ -106,7 +101,6 @@ def adnet_test(net, vid_path, opts, args):
 
     # init containers
     bboxes = np.zeros(np.array(vid_info['gt']).shape)  # tracking result containers
-
     ntraining = 0
 
     # setup training
@@ -117,10 +111,8 @@ def adnet_test(net, vid_path, opts, args):
         {'params': net.fc7.trainable_params(), 'lr': 1e-3}],
         learning_rate=1e-3, momentum=opts['train']['momentum'], weight_decay=opts['train']['weightDecay'])
 
-
     action_criterion = ops.SparseSoftmaxCrossEntropyWithLogits()
     score_criterion = ops.SparseSoftmaxCrossEntropyWithLogits()
-
     net_action_with_criterion = WithLossCell_ADNET(net, action_criterion, 'action')
     net_score_with_criterion = WithLossCell_ADNET(net, score_criterion, 'score')
     net_action = TrainOneStepCell(net_action_with_criterion, optimizer)
@@ -133,7 +125,7 @@ def adnet_test(net, vid_path, opts, args):
     t = 0
 
     for idx in range(vid_info['nframes']):
-    # for frame_idx, frame_path in enumerate(vid_info['img_files']):
+        # for frame_idx, frame_path in enumerate(vid_info['img_files']):
         frame_idx = idx
         frame_path = vid_info['img_files'][idx]
         t0_wholetracking = time.time()
@@ -204,15 +196,16 @@ def adnet_test(net, vid_path, opts, args):
                     is_negative = True
 
                     # redetection process
-                    redet_samples = gen_samples('gaussian', curr_bbox_old, opts['redet_samples'], opts, min(1.5, 0.6 * 1.15 ** cont_negatives), opts['redet_scale_factor'])
+                    redet_samples = gen_samples('gaussian', curr_bbox_old, opts['redet_samples'], opts,
+                                                min(1.5, 0.6 * 1.15 ** cont_negatives), opts['redet_scale_factor'])
                     score_samples = []
 
                     for redet_sample in redet_samples:
-                        temp_patch, temp_bbox, _, _ = transform(frame, redet_sample, None, None)
+                        temp_patch, _, _, _ = transform(frame, redet_sample, None, None)
                         temp_patch = Tensor(np.expand_dims(temp_patch, 0), mstype.float32).transpose(0, 3, 1, 2)
 
                         # 1 batch input [1, curr_patch.shape]
-                        fc6_out_temp, fc7_out_temp = net.construct(temp_patch, -1, False)
+                        _, fc7_out_temp = net.construct(temp_patch, -1, False)
                         score_samples.append(fc7_out_temp.asnumpy()[0][1])
 
                     score_samples = np.array(score_samples)
@@ -244,9 +237,11 @@ def adnet_test(net, vid_path, opts, args):
 
         # create or update storage + set iteration_range for training
         if frame_idx == 0:
-            dataset_storage_pos = OnlineAdaptationDatasetStorage(initial_frame=frame, first_box=curr_bbox, opts=opts, args=args, positive=True)
+            dataset_storage_pos = OnlineAdaptationDatasetStorage(
+                initial_frame=frame, first_box=curr_bbox, opts=opts, args=args, positive=True)
             if opts['nNeg_init'] != 0:  # (thanks to small hack in adnet_test) the nNeg_online is also 0
-                dataset_storage_neg = OnlineAdaptationDatasetStorage(initial_frame=frame, first_box=curr_bbox, opts=opts, args=args, positive=False)
+                dataset_storage_neg = OnlineAdaptationDatasetStorage(
+                    initial_frame=frame, first_box=curr_bbox, opts=opts, args=args, positive=False)
 
             iteration_range = range(opts['finetune_iters'])
         else:
@@ -256,7 +251,7 @@ def adnet_test(net, vid_path, opts, args):
 
             # if confident or when always generate samples, generate new samples
             if ntraining < args.believe_score_result:
-                always_generate_samples = True  # as FC7 wasn't trained, it is better to wait for some time to believe its confidence result to decide whether to generate samples or not.. Before believe it, better to just generate sample always
+                always_generate_samples = True
             else:
                 always_generate_samples = False
 
@@ -280,13 +275,12 @@ def adnet_test(net, vid_path, opts, args):
                 rank_size = get_group_size()
 
                 data_loader_pos = ds.GeneratorDataset(source=dataset_pos,
-                                              column_names=["im", "bbox", "action_label", "score_label",],
-                                              num_parallel_workers=args.num_workers, shuffle=True,
-                                              num_shards=rank_size,
-                                              shard_id=rank_id)
+                                                      column_names=["im", "bbox", "action_label", "score_label", ],
+                                                      num_parallel_workers=args.num_workers, shuffle=True,
+                                                      num_shards=rank_size,
+                                                      shard_id=rank_id)
                 data_loader_pos = data_loader_pos.batch(batch_size=opts['minibatch_size'])
             batch_iterator_pos = None
-
 
             if opts['nNeg_init'] != 0:  # (thanks to small hack in adnet_test) the nNeg_online is also 0
                 dataset_neg = OnlineAdaptationDataset(dataset_storage_neg)
@@ -297,10 +291,10 @@ def adnet_test(net, vid_path, opts, args):
                     data_loader_neg = data_loader_neg.batch(batch_size=opts['minibatch_size'])
                 else:
                     data_loader_neg = ds.GeneratorDataset(source=dataset_neg,
-                                                  column_names=["im", "bbox", "action_label", "score_label", ],
-                                                  num_parallel_workers=args.num_workers, shuffle=True,
-                                                  num_shards=rank_size,
-                                                  shard_id=rank_id)
+                                                          column_names=["im", "bbox", "action_label", "score_label", ],
+                                                          num_parallel_workers=args.num_workers, shuffle=True,
+                                                          num_shards=rank_size,
+                                                          shard_id=rank_id)
                     data_loader_neg = data_loader_neg.batch(batch_size=opts['minibatch_size'])
                 batch_iterator_neg = None
             else:
@@ -325,27 +319,27 @@ def adnet_test(net, vid_path, opts, args):
             for iteration in iteration_range:
                 all_iteration += 1  # use this for update the visualization
                 # create batch iterator
-                if (not batch_iterator_pos):
+                if not batch_iterator_pos:
                     batch_iterator_pos = iter(data_loader_pos)
 
                 if opts['nNeg_init'] != 0:
-                    if (not batch_iterator_neg):
+                    if not batch_iterator_neg:
                         batch_iterator_neg = iter(data_loader_neg)
 
                 # load train data
                 if which_dataset[iteration % len(which_dataset)]:  # if positive
                     try:
-                        images, bbox, action_label, score_label = next(batch_iterator_pos)
+                        images, _, action_label, score_label = next(batch_iterator_pos)
                     except StopIteration:
                         batch_iterator_pos = iter(data_loader_pos)
-                        images, bbox, action_label, score_label = next(batch_iterator_pos)
+                        images, _, action_label, score_label = next(batch_iterator_pos)
 
                 else:
                     try:
-                        images, bbox, action_label, score_label = next(batch_iterator_neg)
+                        images, _, action_label, score_label = next(batch_iterator_neg)
                     except StopIteration:
                         batch_iterator_neg = iter(data_loader_neg)
-                        images, bbox, action_label, score_label = next(batch_iterator_neg)
+                        images, _, action_label, score_label = next(batch_iterator_neg)
 
                 images = images.transpose(0, 3, 1, 2)
 
@@ -381,11 +375,11 @@ def adnet_test(net, vid_path, opts, args):
         bboxes = np.array(bboxes)
         vid_info['gt'] = np.array(vid_info['gt'])
 
-    # iou_precisions = iou_precision_plot(bboxes, vid_info['gt'], vid_path, show=args.display_images, save_plot=args.save_result_images)
-    #
-    # distance_precisions = distance_precision_plot(bboxes, vid_info['gt'], vid_path, show=args.display_images, save_plot=args.save_result_images)
-    #
-    # precisions = [distance_precisions, iou_precisions]
+        # iou_precisions = iou_precision_plot(bboxes, vid_info['gt'], vid_path, show=args.display_images, save_plot=args.save_result_images)
+        #
+        # distance_precisions = distance_precision_plot(bboxes, vid_info['gt'], vid_path, show=args.display_images, save_plot=args.save_result_images)
+        #
+        # precisions = [distance_precisions, iou_precisions]
         if args.run_online == 'True':
             import moxing
             np.save(args.save_result_npy + '-bboxes.npy', bboxes)

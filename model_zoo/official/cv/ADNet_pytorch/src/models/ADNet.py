@@ -12,21 +12,17 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-import numpy as np
 import os
 
 from src.utils.get_action_history_onehot import get_action_history_onehot
-
-from mindspore import dtype as mstype
-from mindspore import Tensor,Parameter
-from mindspore import nn,context,ops
-from mindspore.common.initializer import initializer
-from mindspore import numpy as nps
-from mindspore import dtype as mstype
-from mindspore.train.serialization import load_checkpoint, load_param_into_net
-from mindspore import numpy as nps
 from src.models.vggm import vggm
 
+from mindspore import dtype as mstype
+from mindspore import Tensor, Parameter
+from mindspore import nn, ops
+from mindspore.common.initializer import initializer
+from mindspore import numpy as nps
+from mindspore.train.serialization import load_checkpoint, load_param_into_net
 
 # __all__ = ['vggm']
 
@@ -113,7 +109,7 @@ class ADNetDomainSpecific(nn.Cell):
         for key in pretrained_dict:
             update = nn.ParameterUpdate(model_dict[key])
             update.phase = "update_param"
-            output = update(Tensor(pretrained_dict[key]))
+            update(Tensor(pretrained_dict[key]))
 
 
 class ADNet(nn.Cell):
@@ -207,7 +203,7 @@ class ADNet(nn.Cell):
         for key in pretrained_dict:
             update = nn.ParameterUpdate(model_dict[key])
             update.phase = "update_param"
-            output = update(Tensor(pretrained_dict[key].asnumpy()))
+            update(Tensor(pretrained_dict[key].asnumpy()))
 
 
     def load_weights(self, base_file, load_domain_specific=None):
@@ -217,7 +213,7 @@ class ADNet(nn.Cell):
             load_domain_specific: (None or int) None if not loading.
                 Fill it with int of the video idx to load the specific domain weight
         """
-        other, ext = os.path.splitext(base_file)
+        _, ext = os.path.splitext(base_file)
         if ext == '.ckpt':
             print('Loading weights into state dict...')
             # self.load_state_dict(torch.load(base_file,
@@ -238,7 +234,7 @@ class ADNet(nn.Cell):
             for key in pretrained_dict:
                 update = nn.ParameterUpdate(model_dict[key])
                 update.phase = "update_param"
-                output = update(Tensor(pretrained_dict[key].asnumpy()))
+                update(Tensor(pretrained_dict[key].asnumpy()))
             # 3. load the new state dict
             # load_param_into_net(self, pretrained_dict)
 
@@ -280,7 +276,8 @@ class ADNet(nn.Cell):
         self.phase = phase
 
 
-def adnet(opts, base_network='vggm', trained_file=None, random_initialize_domain_specific=False, multidomain=True, distributed=False, run_online='False'):
+def adnet(opts, base_network='vggm', trained_file=None, random_initialize_domain_specific=False,
+          multidomain=True, distributed=False, run_online='False'):
     """
     Args:
         base_network: (string)
@@ -341,7 +338,7 @@ def adnet(opts, base_network='vggm', trained_file=None, random_initialize_domain
     for idx in range(num_videos):
         domain_nets.append(ADNetDomainSpecific(num_classes=num_classes, num_history=num_history))
 
-        scal = Tensor([0.01],mstype.float32)
+        scal = Tensor([0.01], mstype.float32)
 
         if trained_file and not random_initialize_domain_specific:
             domain_nets[idx].load_weights(trained_file, idx, run_online)
@@ -351,11 +348,14 @@ def adnet(opts, base_network='vggm', trained_file=None, random_initialize_domain
             else:
                 domain_nets[idx].init_parameters_data(auto_parallel_mode=False)
             # fc 6
-            domain_nets[idx].fc6.weight.set_data(initializer('Normal',  domain_nets[idx].fc6.weight.shape, mstype.float32))
-            domain_nets[idx].fc6.weight.set_data(domain_nets[idx].fc6.weight.data * scal.expand_as(domain_nets[idx].fc6.weight.data))
+            domain_nets[idx].fc6.weight.set_data(
+                initializer('Normal',  domain_nets[idx].fc6.weight.shape, mstype.float32))
+            domain_nets[idx].fc6.weight.set_data(
+                domain_nets[idx].fc6.weight.data * scal.expand_as(domain_nets[idx].fc6.weight.data))
             domain_nets[idx].fc6.bias.set_data(nps.full(shape=domain_nets[idx].fc6.bias.shape, fill_value=0.))
             # fc 7
-            domain_nets[idx].fc7.weight.set_data(initializer('Normal', domain_nets[idx].fc7.weight.shape, mstype.float32))
+            domain_nets[idx].fc7.weight.set_data(
+                initializer('Normal', domain_nets[idx].fc7.weight.shape, mstype.float32))
             domain_nets[idx].fc7.weight.set_data(
                 domain_nets[idx].fc7.weight.data * scal.expand_as(domain_nets[idx].fc7.weight.data))
             domain_nets[idx].fc7.bias.set_data(nps.full(shape=domain_nets[idx].fc7.bias.shape, fill_value=0.))
@@ -393,13 +393,11 @@ class WithLossCell_ADNET(nn.Cell):
         self._loss_fn = loss_fn
         self.phase = phase
 
-
     def construct(self, data, label):
         fc6_out, fc7_out = self._backbone(data)
         if self.phase == 'score':
             return self._loss_fn(fc7_out, label)
-        else:
-            return self._loss_fn(fc6_out, label)
+        return self._loss_fn(fc6_out, label)
 
     @property
     def backbone_network(self):

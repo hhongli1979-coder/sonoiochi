@@ -15,10 +15,11 @@
 # matlab code:
 # https://github.com/hellbell/ADNet/blob/3a7955587b5d395401ebc94a5ab067759340680d/utils/get_train_videos.m
 
-from src.options.general import opts
+import numpy as np
+
 from src.utils.get_benchmark_path import get_benchmark_path
 from src.utils.get_benchmark_info import get_benchmark_info
-import numpy as np
+
 
 def get_train_videos(opts):
     train_db_names = opts['train_dbs']
@@ -40,11 +41,10 @@ def get_train_videos(opts):
         bench_names.extend(list(np.tile(bench_name, (1, len(video_names_)))[0]))
 
     train_db = {
-        'video_names' : video_names,
-        'video_paths' : video_paths,
-        'bench_names' : bench_names
+        'video_names': video_names,
+        'video_paths': video_paths,
+        'bench_names': bench_names
     }
-    print(train_db)
     return train_db
 
 # test the module

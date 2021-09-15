@@ -51,11 +51,3 @@ def do_action(bbox, opts, act, imSize):
     bbox[1] = bbox[1] - 0.5 * bbox[3]
 
     return bbox_next
-
-
-# # test module
-# from utils.init_params import opts
-# bbox = [11, 12, 13, 14]
-# imSize = [112, 112, 3]
-# act = 2
-# new_bbox = do_action(bbox, opts, act, imSize)

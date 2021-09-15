@@ -14,8 +14,8 @@
 # ============================================================================
 from __future__ import print_function, division, absolute_import
 
-from mindspore import nn,Tensor,ops
-from mindspore import load_checkpoint,load_param_into_net
+from mindspore import nn, ops
+from mindspore import load_checkpoint, load_param_into_net
 # source: https://github.com/Cadene/pretrained-models.pytorch/blob/master/pretrainedmodels/models/vggm.py
 
 __all__ = ['vggm']

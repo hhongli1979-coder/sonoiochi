@@ -16,6 +16,7 @@
 # https://github.com/hellbell/ADNet/blob/master/utils/get_benchmark_path.m
 import os
 
+
 def get_benchmark_path(bench_name):
     assert bench_name in ['vot15', 'vot14', 'vot13']
     if not os.path.exists('/cache/data/vot2015'):

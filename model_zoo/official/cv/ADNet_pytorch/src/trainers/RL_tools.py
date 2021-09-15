@@ -13,16 +13,14 @@
 # limitations under the License.
 # ============================================================================
 import numpy as np
-from src.utils.get_video_infos import get_video_infos
 import cv2
+
+from src.utils.get_video_infos import get_video_infos
 from src.utils.do_action import do_action
 from src.utils.overlap_ratio import overlap_ratio
-# import torch.nn as nn
-import math
-# import torch
 from src.utils.augmentations import CropRegion
-from mindspore import Tensor,ops,nn
-import mindspore.numpy as nps
+
+from mindspore import Tensor, ops, nn
 import mindspore
 
 # class TrackingPolicyLoss(nn.Cell):
@@ -49,6 +47,7 @@ class TrackingPolicyLoss(nn.Cell):
         self.cast = ops.Cast()
     # TODO: make sure about this calculation...
     # https://github.com/pytorch/examples/blob/master/reinforcement_learning/reinforce.py#L68
+
     def construct(self, saved_log_probs, rewards):
         # rewards = self.cast(rewards, mindspore.dtype.float32)
         # saved_log_probs = self.cast(saved_log_probs, mindspore.dtype.float32)
@@ -63,12 +62,11 @@ class TrackingPolicyLoss(nn.Cell):
             else:
                 policy_loss += (-saved_log_probs[idx:idx+1] * rewards[idx:idx+1])
         return policy_loss
-        # return policy_loss
 
 
 # TrackingEnvironment for all of the videos in one epoch
 # Number of steps can be set in opts['train']['RL_steps'] before initialize this environment
-class TrackingEnvironment(object):
+class TrackingEnvironment:
     def __init__(self, train_videos, opts, transform, args):
         self.videos = []  # list of clips dict
 
@@ -147,7 +145,7 @@ class TrackingEnvironment(object):
     # info: a dictionary
     def step(self, action):
         info = {
-            'finish_epoch' : False
+            'finish_epoch': False
         }
 
         # do action
@@ -185,7 +183,7 @@ class TrackingEnvironment(object):
             self.state = self.videos[self.vid_idx]['init_bbox'][self.clip_idx]
             self.gt = self.videos[self.vid_idx]['end_bbox'][self.clip_idx]
 
-            frameStart = self.videos[self.vid_idx]['frame_start'][self.clip_idx]
+            # frameStart = self.videos[self.vid_idx]['frame_start'][self.clip_idx]
             self.current_img_idx = 1  # self.current_img_idx = frameStart + 1
             self.current_img = cv2.imread(self.videos[self.vid_idx]['img_path'][self.clip_idx][self.current_img_idx])
             self.current_patch, _, _, _ = self.transform(self.current_img, np.array(self.state))
@@ -248,4 +246,3 @@ def reward_original(gt, box):
         reward = -1
 
     return reward
-

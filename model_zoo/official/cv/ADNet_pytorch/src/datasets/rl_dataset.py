@@ -18,22 +18,19 @@
 # reference:
 # https://github.com/amdegroot/ssd.pytorch/blob/master/data/voc0712.py
 
-import os
+import time
 import cv2
 import numpy as np
-from src.datasets.get_train_dbs import get_train_dbs
-from src.utils.get_video_infos import get_video_infos
 
-import time
 from src.trainers.RL_tools import TrackingEnvironment
 from src.utils.augmentations import ADNet_Augmentation
 from src.utils.display import display_result, draw_box
 
-import mindspore.nn.probability.distribution as msd
-from mindspore import Tensor,ops
+from mindspore import Tensor, ops
 from mindspore import dtype as mstype
 
-class RLDataset():
+
+class RLDataset:
 
     def __init__(self, net, domain_specific_nets, train_videos, opts, args):
         self.env = None
@@ -123,7 +120,7 @@ class RLDataset():
                 # else:
                 net.load_domain_specific(domain_specific_nets[vid_idx])
 
-                fc6_out, fc7_out = net(curr_patch, -1, True)
+                fc6_out, _ = net(curr_patch, -1, True)
                 net.update_action_dynamic(net.action_history)
 
                 action = np.argmax(fc6_out.asnumpy())

@@ -12,21 +12,20 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+
+from src.utils.precision_plot import iou_precision_plot, distance_precision_plot
 import argparse
 import glob
 import os
-import numpy as np
 import sys
-sys.path.append(os.path.dirname(os.path.dirname(__file__)))
-from utils.precision_plot import iou_precision_plot, distance_precision_plot
-
+import numpy as np
 parser = argparse.ArgumentParser(
     description='ADNet create plot')
 
 def str2bool(v):
     return v.lower() in ("yes", "true", "t", "1")
 
-parser.add_argument('--bboxes_folder', default='results_on_test_images_part2/ADNet_RL_-0.5', type=str, help='location where bboxes files are saved')
+parser.add_argument('--bboxes_folder', default='', type=str, help='location where bboxes files are saved')
 parser.add_argument('--save_plot_folder', default=None, type=str, help='save plots folder')
 parser.add_argument('--show_plot', default=False, type=str2bool, help='show plot or not')
 
@@ -79,8 +78,7 @@ for gt in all_gt:
 all_bboxes_merge = np.array(all_bboxes_merge)
 all_gt_merge = np.array(all_gt_merge)
 
-iou_precisions = iou_precision_plot(all_bboxes_merge, all_gt_merge, 'ALL', show=args.show_plot,
-                                        save_plot=save_plot_file)
+iou_precisions = iou_precision_plot(all_bboxes_merge, all_gt_merge, 'ALL', show=args.show_plot,save_plot=save_plot_file)
 
 distance_precisions = distance_precision_plot(all_bboxes_merge, all_gt_merge, 'ALL', show=args.show_plot,
                                               save_plot=save_plot_file)

@@ -16,7 +16,10 @@
 # https://github.com/hellbell/ADNet/blob/master/utils/get_benchmark_info.m
 
 import os
-ROOT_PATH =  os.path.dirname(__file__)
+
+ROOT_PATH = os.path.dirname(__file__)
+
+
 def get_benchmark_info(bench_name=None):
     if bench_name is None:
         bench_name = 'otb-vot15'

@@ -19,7 +19,7 @@
 import os
 import sys
 import glob
-import numpy as np
+
 ROOT_PATH = os.path.dirname(__file__)
 def get_video_infos(bench_name, video_path, video_name):
     assert bench_name in ['vot13', 'vot14', 'vot15']
@@ -30,8 +30,8 @@ def get_video_infos(bench_name, video_path, video_name):
             'gt': [],
             'img_files': [],
             'name': video_name,
-            'db_name' : bench_name,
-            'nframes' : 0
+            'db_name': bench_name,
+            'nframes': 0
         }
         benchmarkSeqHome = video_path
         # img path
@@ -85,14 +85,3 @@ def get_video_infos(bench_name, video_path, video_name):
 
         return video_info
 
-
-
-
-# test the module
-# from utils.get_train_videos import get_train_videos
-# from utils.init_params import opts
-# train_videos = get_train_videos(opts)
-# bench_name = train_videos['bench_names'][0]
-# video_name = train_videos['video_names'][0]
-# video_path = train_videos['video_paths'][0]
-# get_video_infos(bench_name, video_path, video_name)

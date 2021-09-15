@@ -14,11 +14,8 @@
 # ============================================================================
 # matlab code:
 # https://github.com/hellbell/ADNet/blob/3a7955587b5d395401ebc94a5ab067759340680d/train/get_train_dbs.m
-import sys
-
 import cv2
 import numpy as np
-# import numpy.matlib
 
 from src.utils.gen_samples import gen_samples
 from src.utils.overlap_ratio import overlap_ratio
@@ -57,7 +54,7 @@ def get_train_dbs(vid_info, opts):
         img_idx = train_sequences[train_i]
         gt_bbox = vid_info['gt'][img_idx]
 
-        if len(gt_bbox) == 0:
+        if not gt_bbox:
             continue
 
         pos_examples = []
@@ -65,7 +62,7 @@ def get_train_dbs(vid_info, opts):
             pos = gen_samples('gaussian', gt_bbox, opts['nPos_train']*5, opts, 0.1, 5)
             r = overlap_ratio(pos, np.tile(gt_bbox, (len(pos), 1)))
             pos = pos[np.array(r) > opts['posThre_train']]
-            if len(pos) == 0:
+            if not pos:
                 continue
             pos = pos[np.random.randint(low=0, high=len(pos),
                                         size=min(len(pos), opts['nPos_train']-len(pos_examples))), :]
@@ -77,7 +74,7 @@ def get_train_dbs(vid_info, opts):
             neg = gen_samples('gaussian', gt_bbox, opts['nNeg_train']*5, opts, 2, 10)
             r = overlap_ratio(neg, np.tile(gt_bbox, (len(neg), 1)))
             neg = neg[np.array(r) < opts['negThre_train']]
-            if len(neg) == 0:
+            if not neg:
                 continue
             neg = neg[np.random.randint(low=0, high=len(neg),
                                         size=min(len(neg), opts['nNeg_train']-len(neg_examples))), :]

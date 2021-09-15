@@ -18,15 +18,14 @@
 # reference:
 # https://github.com/amdegroot/ssd.pytorch/blob/master/data/voc0712.py
 
-import os
-import cv2
+
 import numpy as np
-from src.datasets.get_train_dbs import get_train_dbs
-from src.utils.get_video_infos import get_video_infos
+
 from src.utils.gen_samples import gen_samples
 from src.utils.overlap_ratio import overlap_ratio
 from src.utils.gen_action_labels import gen_action_labels
 from src.utils.augmentations import ADNet_Augmentation
+
 
 class OnlineAdaptationDatasetStorage():
     def __init__(self, initial_frame, first_box, opts, args, positive=True):
@@ -79,7 +78,7 @@ class OnlineAdaptationDatasetStorage():
 
     # add past frame...
     def add_frame_then_generate_samples(self, frame, curr_box):
-        if len(self.train_db) == 0:
+        if not self.train_db:
             init = True
         else:
             init = False
@@ -111,17 +110,17 @@ class OnlineAdaptationDatasetStorage():
         if init:
             if positive:
                 n = self.opts['nPos_init']
-                Thre = self.opts['posThre_init']
+                thre = self.opts['posThre_init']
             else:
                 n = self.opts['nNeg_init']
-                Thre = self.opts['negThre_init']
+                thre = self.opts['negThre_init']
         else:
             if positive:
                 n = self.opts['nPos_online']
-                Thre = self.opts['posThre_online']
+                thre = self.opts['posThre_online']
             else:
                 n = self.opts['nNeg_online']
-                Thre = self.opts['negThre_online']
+                thre = self.opts['negThre_online']
 
         assert n > 0, "if n = 0, don't initialize this class"
 
@@ -129,7 +128,7 @@ class OnlineAdaptationDatasetStorage():
             examples = gen_samples('gaussian', curr_bbox, n * 2, self.opts,
                                    self.opts['finetune_trans'], self.opts['finetune_scale_factor'])
             r = overlap_ratio(examples, np.tile(curr_bbox, (len(examples), 1)))
-            examples = examples[np.array(r) > Thre]
+            examples = examples[np.array(r) > thre]
             examples = examples[np.random.randint(low=0, high=len(examples),
                                                   size=min(len(examples), n)), :]
 
@@ -141,7 +140,7 @@ class OnlineAdaptationDatasetStorage():
         else:
             examples = gen_samples('uniform', curr_bbox, n * 2, self.opts, 2, 5)
             r = overlap_ratio(examples, np.tile(curr_bbox, (len(examples), 1)))
-            examples = examples[np.array(r) < Thre]
+            examples = examples[np.array(r) < thre]
             examples = examples[np.random.randint(low=0, high=len(examples),
                                                   size=min(len(examples), n)), :]
 
@@ -157,7 +156,7 @@ class OnlineAdaptationDatasetStorage():
 
 
 # should be initialized again whenever the dataset_storage has changed
-class OnlineAdaptationDataset():
+class OnlineAdaptationDataset:
     def __init__(self, dataset_storage):
         self.dataset_storage = dataset_storage
 

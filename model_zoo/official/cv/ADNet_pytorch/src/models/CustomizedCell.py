@@ -19,24 +19,23 @@ import mindspore.ops.functional as F
 import mindspore.ops.composite as C
 from mindspore.parallel._utils import _get_device_num, _get_parallel_mode, _get_gradients_mean
 from mindspore.context import ParallelMode
-from mindspore.ops import OnesLike, ZerosLike
 from mindspore.nn.wrap.grad_reducer import DistributedGradReducer
-from mindspore import ops,Tensor
+from mindspore import ops
 import mindspore
 
 class WithLossCell(nn.Cell):
     """GenWithLossCell"""
-    def __init__(self, net, criterion,auto_prefix=True):
+    def __init__(self, net, criterion, auto_prefix=True):
         super(WithLossCell, self).__init__(auto_prefix=auto_prefix)
         self.net = net
         self.loss_fn = criterion
 
     def construct(self, patch, reward):
         """adnet construct"""
-        fc6_out_, fc7_out_ = self.net(patch, -1, False)
+        fc6_out_, _ = self.net(patch, -1, False)
         # loss
         action = ops.Argmax(1, mindspore.dtype.int32)(fc6_out_)
-        log_prob = ops.Log()(fc6_out_[:,action])
+        log_prob = ops.Log()(fc6_out_[:, action])
         loss = self.loss_fn(log_prob, reward)
         return loss
 

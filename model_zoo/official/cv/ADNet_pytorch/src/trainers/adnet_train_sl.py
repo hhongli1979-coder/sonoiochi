@@ -16,29 +16,26 @@
 # https://github.com/hellbell/ADNet/blob/master/train/adnet_train_SL.m
 # reference: https://github.com/amdegroot/ssd.pytorch/blob/master/train.py
 
-import sys
+import os
+import time
+from random import shuffle
 
-from src.models.ADNet import adnet,WithLossCell_ADNET,SoftmaxCrossEntropyExpand
+import numpy as np
+
+from src.models.ADNet import adnet, WithLossCell_ADNET, SoftmaxCrossEntropyExpand
 from src.utils.get_train_videos import get_train_videos
 from src.datasets.sl_dataset import initialize_pos_neg_dataset
 from src.utils.augmentations import ADNet_Augmentation
 
 from mindspore.communication.management import get_rank, get_group_size
-from mindspore import nn,Tensor
+from mindspore import nn, Tensor
 from mindspore import ops
 from mindspore import dataset as ds
-from mindspore import load_checkpoint,load_param_into_net,save_checkpoint
+from mindspore import save_checkpoint
 from mindspore.common.initializer import initializer
 from mindspore import dtype as mstype
 from mindspore.nn import TrainOneStepCell
-
-from random import shuffle
 import mindspore.numpy as nps
-
-import os
-import time
-import numpy as np
-
 
 
 def adnet_train_sl(args, opts):
@@ -55,24 +52,17 @@ def adnet_train_sl(args, opts):
     train_videos = get_train_videos(opts)
     opts['num_videos'] = len(train_videos['video_names'])
 
-    net, domain_specific_nets = adnet(opts=opts, trained_file=args.resume, multidomain=args.multidomain,distributed=args.distributed,
-                                      run_online=args.run_online)
-    # TODO distributed
-    # if args.cuda:
-    #     net = nn.DataParallel(net)
-    #     cudnn.benchmark = True
-    #
-    #     net = net.cuda()
+    net, domain_specific_nets = adnet(opts=opts, trained_file=args.resume, multidomain=args.multidomain,
+                                      distributed=args.distributed, run_online=args.run_online)
 
     optimizer = nn.SGD([
-            {'params': net.base_network.trainable_params(), 'lr': 1e-4},
-            {'params': net.fc4_5.trainable_params()},
-            {'params': net.fc6.trainable_params()},
-            {'params': net.fc7.trainable_params()}],
-            learning_rate=1e-3, momentum=opts['train']['momentum'], weight_decay=opts['train']['weightDecay'])
+        {'params': net.base_network.trainable_params(), 'lr': 1e-4},
+        {'params': net.fc4_5.trainable_params()},
+        {'params': net.fc6.trainable_params()},
+        {'params': net.fc7.trainable_params()}],
+        learning_rate=1e-3, momentum=opts['train']['momentum'], weight_decay=opts['train']['weightDecay'])
 
     net.set_train()
-
 
     if not args.resume:
         print('Initializing weights...')
@@ -195,14 +185,14 @@ def adnet_train_sl(args, opts):
 
             if not args.distributed or rank_id == 0:
                 print('Saving state, epoch:', epoch)
-                save_checkpoint(net, os.path.join(save_path,args.save_folder, args.save_file) +
+                save_checkpoint(net, os.path.join(save_path, args.save_folder, args.save_file) +
                                 'epoch' + repr(epoch) + '.ckpt')
 
                 # save domain_specific
                 if args.multidomain:
                     for curr_domain, domain_specific_net in enumerate(domain_specific_nets):
                         save_checkpoint(domain_specific_net,
-                                        os.path.join(save_path,args.save_folder, args.save_domain_dir,
+                                        os.path.join(save_path, args.save_folder, args.save_domain_dir,
                                                      'epoch' + repr(epoch) + '_' + str(curr_domain) + '.ckpt'))
                 if args.run_online == 'True':
                     import moxing as mox
@@ -220,7 +210,7 @@ def adnet_train_sl(args, opts):
         #     for data_loader_neg in data_loaders_neg:
         #         batch_iterators_neg.append(iter(data_loader_neg))
         if len(batch_iterators_pos) == 0 or len(batch_iterators_neg) == 0:
-        # # create batch iterator
+            # # create batch iterator
             for data_loader_pos in data_loaders_pos:
                 batch_iterators_pos.append(iter(data_loader_pos))
             for data_loader_neg in data_loaders_neg:
@@ -236,19 +226,18 @@ def adnet_train_sl(args, opts):
         # load train data
         if which_dataset[iteration % len(which_dataset)]:  # if positive
             try:
-                images, bbox, action_label, score_label, vid_idx = next(batch_iterators_pos[curr_domain])
+                images, _, action_label, score_label, vid_idx = next(batch_iterators_pos[curr_domain])
             except StopIteration:
                 batch_iterators_pos[curr_domain] = iter(data_loaders_pos[curr_domain])
-                images, bbox, action_label, score_label, vid_idx = next(batch_iterators_pos[curr_domain])
+                images, _, action_label, score_label, vid_idx = next(batch_iterators_pos[curr_domain])
         else:
             try:
-                images, bbox, action_label, score_label, vid_idx = next(batch_iterators_neg[curr_domain])
+                images, _, action_label, score_label, vid_idx = next(batch_iterators_neg[curr_domain])
             except StopIteration:
                 batch_iterators_neg[curr_domain] = iter(data_loaders_neg[curr_domain])
-                images, bbox, action_label, score_label, vid_idx = next(batch_iterators_neg[curr_domain])
+                images, _, action_label, score_label, vid_idx = next(batch_iterators_neg[curr_domain])
 
         images = Tensor(images).transpose(0, 3, 1, 2)
-        bbox = Tensor(bbox)
         action_label = Tensor(action_label, dtype=mstype.float32)
         score_label = Tensor(score_label, dtype=mstype.int32)
         t0 = time.time()
@@ -262,7 +251,6 @@ def adnet_train_sl(args, opts):
 
         # forward
         # action_out, score_out = net(images)
-
 
         # backprop
         # optimizer.zero_grad()
@@ -286,20 +274,18 @@ def adnet_train_sl(args, opts):
             print('Timer: %.4f sec.' % (t1 - t0))
             print('iter ' + repr(iteration) + ' || Loss: %.4f ||' % (loss.asnumpy()), end=' ')
 
-
         if iteration % 5000 == 0:
-
 
             # save_checkpoint(net, os.path.join(args.save_folder, args.save_file) +
             #                 str(iteration) + '_epoch' + str(epoch) + '.ckpt')
             if not args.distributed or rank_id == 0:
                 print('Saving state, iter:', iteration)
-                save_checkpoint(net, os.path.join(save_path,args.save_folder, args.save_file) +
+                save_checkpoint(net, os.path.join(save_path, args.save_folder, args.save_file) +
                                 str(iteration) + '_epoch' + str(epoch) + '.ckpt')
                 if args.multidomain:
                     for curr_domain, domain_specific_net in enumerate(domain_specific_nets):
                         save_checkpoint(domain_specific_net,
-                                        os.path.join(save_path,args.save_folder, args.save_domain_dir,
+                                        os.path.join(save_path, args.save_folder, args.save_domain_dir,
                                                      str(iteration) + '_epoch' + str(epoch) + '_' + str(
                                                          curr_domain) + '.ckpt'))
                 if args.run_online == 'True':
@@ -311,12 +297,9 @@ def adnet_train_sl(args, opts):
         if args.multidomain:
             for curr_domain, domain_specific_net in enumerate(domain_specific_nets):
                 save_checkpoint(domain_specific_net,
-                                os.path.join(save_path,args.save_folder, args.save_domain_dir,
+                                os.path.join(save_path, args.save_folder, args.save_domain_dir,
                                              'final' + '_' + str(curr_domain) + '.ckpt'))
     if args.run_online == 'True':
         import moxing as mox
         mox.file.copy_parallel('/cache/train_out/weights', args.train_url)
     return net, domain_specific_nets, train_videos
-
-
-

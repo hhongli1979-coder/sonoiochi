@@ -58,7 +58,8 @@ def distance_precision_plot(bboxes, ground_truth, title, show=True, save_plot=No
         ground_truth = ground_truth[:n]
 
     # calculate distances to ground truth over all frames
-    distances = np.sqrt(np.square(positions[:, 0] - ground_truth[:, 0]) + np.square(positions[:, 1] - ground_truth[:, 1]))
+    distances = np.sqrt(
+        np.square(positions[:, 0] - ground_truth[:, 0]) + np.square(positions[:, 1] - ground_truth[:, 1]))
 
     distances = distances[~np.isnan(distances)]
 
@@ -79,13 +80,13 @@ def distance_precision_plot(bboxes, ground_truth, title, show=True, save_plot=No
 def iou_precision_plot(bboxes, ground_truth, title, show=True, save_plot=None):
     max_threshold = 100  # used for graphs in the paper
 
-    precisions = np.zeros([max_threshold, 1])
+    # precisions = np.zeros([max_threshold, 1])
 
     if len(bboxes) != len(ground_truth):
         print("WARNING: the size of iou and ground_truth are not same")
         # just ignore any extra frames, in either results or ground truth
         n = min(len(bboxes), len(ground_truth))
-        positions = bboxes[:n]
+        # positions = bboxes[:n]
         ground_truth = ground_truth[:n]
 
     iou = overlap_ratio(bboxes, ground_truth)
@@ -100,7 +101,6 @@ def iou_precision_plot(bboxes, ground_truth, title, show=True, save_plot=None):
     if show or save_plot:
         if save_plot is not None:
             save_plot += '-iou'
-        plot_result(precisions, title, show=show, save_plot=save_plot, xlabel='iou threshold (x0.01)', ylabel='precision')
-
+        plot_result(precisions, title,
+                    show=show, save_plot=save_plot, xlabel='iou threshold (x0.01)', ylabel='precision')
     return precisions
-

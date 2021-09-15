@@ -17,8 +17,8 @@
 # https://github.com/hellbell/ADNet/blob/master/utils/gen_action_labels.m
 
 import numpy as np
-from options.general import opts
-from utils.overlap_ratio import overlap_ratio
+
+from src.utils.overlap_ratio import overlap_ratio
 
 
 def gen_action_labels(num_actions, opts, bb_samples, gt_bbox):
