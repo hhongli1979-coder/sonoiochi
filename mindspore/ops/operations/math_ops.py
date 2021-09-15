@@ -985,6 +985,9 @@ class CumProd(PrimitiveWithInfer):
     """
     Computes the cumulative product of the tensor x along axis.
 
+    .. math::
+        y_i = x_1 * x_2 * x_3 * ... * x_i
+
     Args:
         exclusive (bool): If true, perform exclusive cumulative product. Default: False.
         reverse (bool): If true, reverse the result along axis. Default: False
@@ -1148,14 +1151,14 @@ class BatchMatMul(MatMul):
 
     .. math::
 
-        \\text{output}[..., :, :] = \\text{matrix}(x[..., :, :]) * \\text{matrix}(y[..., :, :])
+        \text{output}[..., :, :] = \text{matrix}(x[..., :, :]) * \text{matrix}(y[..., :, :])
 
     The two input tensors must have the same rank and the rank must be not less than `3`.
 
     Args:
-        transpose_x (bool): If true, the last two dimensions of `x` is transposed before multiplication.
+        transpose_a (bool): If true, the last two dimensions of `x` is transposed before multiplication.
             Default: False.
-        transpose_y (bool): If true, the last two dimensions of `y` is transposed before multiplication.
+        transpose_b (bool): If true, the last two dimensions of `y` is transposed before multiplication.
             Default: False.
 
     Inputs:
@@ -1169,7 +1172,7 @@ class BatchMatMul(MatMul):
         Tensor, the shape of the output tensor is :math:`(*B, N, M)`.
 
     Raises:
-        TypeError: If `transpose_x` or `transpose_y` is not a bool.
+        TypeError: If `transpose_a` or `transpose_b` is not a bool.
         ValueError: If length of shape of `x` is not equal to length of shape of `y` or
                     length of shape of `x` is less than 3.
 
@@ -2212,6 +2215,9 @@ class Log1p(Primitive):
     """
     Returns the natural logarithm of one plus the input tensor element-wise.
 
+    .. math::
+        y_i = {log_e}(x_i + 1)
+
     Inputs:
         - **x** (Tensor) - The input tensor. With float16 or float32 data type.
           The value must be greater than -1.
@@ -2335,6 +2341,9 @@ class Minimum(_MathBinaryOp):
     When the inputs are one tensor and one scalar,
     the scalar could only be a constant.
 
+    .. math::
+        output_i = min(x_i, y_i)
+
     Inputs:
         - **x** (Union[Tensor, Number, bool]) - The first input is a number or
           a bool or a tensor whose data type is number or bool.
@@ -2388,6 +2397,9 @@ class Maximum(_MathBinaryOp):
     dtypes of them cannot be both bool, and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar could only be a constant.
+
+    .. math::
+        output_i = max(x_i, y_i)
 
     Inputs:
         - **x** (Union[Tensor, Number, bool]) - The first input is a number or
@@ -2543,7 +2555,7 @@ class Div(_MathBinaryOp):
 
 
 class DivNoNan(_MathBinaryOp):
-    """
+    r"""
     Computes a safe divide and returns 0 if the y is zero.
 
     Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
@@ -2562,6 +2574,12 @@ class DivNoNan(_MathBinaryOp):
     Outputs:
         Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
+
+    .. math::
+        output_{i} = \begin{cases}
+        0, & \text{ if } y_{i} = 0\\
+        x_{i} / y_{i}, & \text{ if } y_{i} \ne 0
+        \end{cases}
 
     Raises:
         TypeError: If neither `x` nor `y` is a Tensor.
@@ -2603,6 +2621,12 @@ class MulNoNan(_MathBinaryOp):
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors, the shapes of them could be broadcasted.
     When the inputs are one tensor and one scalar, the scalar could only be a constant.
+
+    .. math::
+        output_{ij} = \begin{cases}
+        0, & if\ x_{ij} = 0\ or\ y_{ij} = 0;\\
+        x_{ij} * y_{ij}, & else.
+        \end{cases}
 
     Note:
         The shapes of `x` and `y` should be the same or can be broadcasted.
@@ -5094,6 +5118,10 @@ class LinSpace(PrimitiveWithInfer):
     r"""
     Generates values in an interval (inclusive of start and stop) and returns the corresponding
     interpolated array with **num** number of ticks.
+
+    .. math::
+        step = (stop - start)/(num - 1)\\
+        output = [start, start+step, start+2*step, ... , stop]
 
     Inputs:
         - **start** (Tensor[float32]) - Start value of interval, With shape of 0-D.
