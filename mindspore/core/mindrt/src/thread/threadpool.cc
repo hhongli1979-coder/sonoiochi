@@ -109,9 +109,9 @@ int ThreadPool::CreateThreads(size_t thread_num) {
   size_t core_num = std::thread::hardware_concurrency();
   thread_num = thread_num < core_num ? thread_num : core_num;
   THREAD_INFO("ThreadInfo, Num: [%zu], CoreNum: [%zu]", thread_num, core_num);
-  if (thread_num <= 0) {
-    THREAD_ERROR("thread num is invalid");
-    return THREAD_ERROR;
+  if (thread_num == 0) {
+    THREAD_INFO("running thread is current.");
+    return THREAD_OK;
   }
   std::lock_guard<std::mutex> _l(pool_mutex_);
   for (size_t i = 0; i < thread_num; ++i) {
@@ -125,6 +125,17 @@ int ThreadPool::CreateThreads(size_t thread_num) {
 }
 
 int ThreadPool::ParallelLaunch(const Func &func, Content content, int task_num) const {
+  // if single thread, run master thread
+  if (thread_num() <= 1 || task_num <= 1) {
+    for (int i = 0; i < task_num; ++i) {
+      int ret = func(content, i, 0, 1);
+      if (ret != 0) {
+        return ret;
+      }
+    }
+    return THREAD_OK;
+  }
+
   // distribute task to the KernelThread and the idle ActorThread,
   // if the task num is greater than the KernelThread num
   THREAD_INFO("launch: %d", task_num);

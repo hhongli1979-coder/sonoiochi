@@ -22,6 +22,7 @@
 #include "src/common/tensor_util.h"
 #include "src/runtime/inner_allocator.h"
 #include "src/runtime/kernel/arm/base/partial_fusion.h"
+#include "thread/actor_threadpool.h"
 #ifdef ENABLE_FP16
 #include "src/runtime/kernel/arm/fp16/fp16_op_handler.h"
 #endif
@@ -721,7 +722,7 @@ std::vector<std::shared_ptr<LiteOpActor>> CreateOpActor(const std::vector<kernel
                                                         const lite::InnerContext *ctx) {
   std::vector<std::shared_ptr<LiteOpActor>> actors;
   std::unordered_map<kernel::LiteKernel *, AID> subgraph_name_AID_map{};
-  auto thread_pool = ctx->thread_pool();
+  auto thread_pool = reinterpret_cast<ActorThreadPool *>(ctx->thread_pool());
   if (thread_pool == nullptr) {
     MS_LOG(ERROR) << "thread pool is nullptr";
     return actors;

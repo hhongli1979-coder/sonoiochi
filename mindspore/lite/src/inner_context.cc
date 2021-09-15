@@ -18,6 +18,9 @@
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
 #include "src/common/utils.h"
+#ifdef ENABLE_MINDRT
+#include "thread/actor_threadpool.h"
+#endif
 #ifdef SUPPORT_NPU
 #include "include/HiAiModelManagerType.h"
 #endif
@@ -66,8 +69,12 @@ int InnerContext::Init() {
     return RET_NOT_SUPPORT;
   }
   if (this->thread_pool_ == nullptr && this->IsCpuEnabled()) {
+#ifdef ENABLE_MINDRT
     int actor_parallel_thread = this->enable_parallel_ ? 2 : 1;
     thread_pool_ = ActorThreadPool::CreateThreadPool(actor_parallel_thread, this->thread_num_);
+#else
+    thread_pool_ = ThreadPool::CreateThreadPool(thread_num_ - 1);
+#endif
     if (thread_pool_ == nullptr) {
       MS_LOG(ERROR) << "Create ThreadPool failed";
       return RET_NULL_PTR;
@@ -79,6 +86,7 @@ int InnerContext::Init() {
       thread_pool_->SetCpuAffinity(this->affinity_core_list_);
     }
   }
+
   if (this->allocator == nullptr) {
     this->allocator = mindspore::Allocator::Create();
     if (this->allocator == nullptr) {
@@ -281,12 +289,12 @@ NpuDeviceInfo InnerContext::GetNpuInfo() const {
   }
 }
 
-ActorThreadPool *InnerContext::thread_pool() const { return thread_pool_; }
+ThreadPool *InnerContext::thread_pool() const { return thread_pool_; }
 
 bool InnerContext::device_and_pkg_support_fp16() const { return this->device_and_pkg_support_fp16_; }
 
 int ParallelLaunch(const Context *context, const Func &func, Content content, int task_num) {
-  ActorThreadPool *pool = static_cast<const lite::InnerContext *>(context)->thread_pool();
+  ThreadPool *pool = static_cast<const lite::InnerContext *>(context)->thread_pool();
   if (pool == nullptr) {
     MS_LOG(ERROR) << "thread pool is nullptr";
     return RET_NULL_PTR;

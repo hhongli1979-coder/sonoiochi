@@ -33,7 +33,7 @@ option(MSLITE_COMPILE_NNIE "compile NNIE" off)
 
 # Option that can be configured through manually
 option(ENABLE_VERBOSE "" off)
-option(ENABLE_MINDRT "if support mindrt" on)
+option(ENABLE_MINDRT "if support mindrt" off)
 option(ENABLE_MODEL_OBF "if support model obfuscation" off)
 option(ENABLE_V0 "support v0 schema" on)
 if(APPLE)
@@ -309,10 +309,8 @@ if(WIN32)
     add_compile_definitions(BUILDING_DLL)
 endif()
 
-if(ENABLE_MINDRT OR TARGET_HIMIX200)
-    include_directories(${CORE_DIR}/mindrt/include)
-    include_directories(${CORE_DIR}/mindrt/src)
-endif()
+include_directories(${CORE_DIR}/mindrt/include)
+include_directories(${CORE_DIR}/mindrt/src)
 
 if(NOT WIN32 AND NOT APPLE)
     if(ENABLE_MODEL_OBF)
