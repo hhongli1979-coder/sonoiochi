@@ -47,7 +47,6 @@ if __name__ == '__main__':
     if not os.path.exists(res_dir_name):
         os.makedirs(res_dir_name)
 
-    #for file_name in file_list[:1000]:
     for file_name in file_list:
         file_path = os.path.join(dir_name, file_name)
         if not (file_name.lower().endswith(".jpg")
