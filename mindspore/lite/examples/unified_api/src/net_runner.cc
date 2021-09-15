@@ -130,7 +130,7 @@ bool after_callback(const std::vector<mindspore::tensor::MSTensor *> &after_inpu
     int num2p = (after_outputs.at(i)->ElementsNum());
     printf("ou%zu(%d): ", i, num2p);
     if (num2p > kElem2Print) {
-      num2p = kElem2Print
+      num2p = kElem2Print;
     }
     for (int j = 0; j < num2p; j++) printf("%f, ", d[j]);
     printf("\n");
@@ -147,7 +147,7 @@ void NetRunner::InitAndFigureInputs() {
   context->MutableDeviceInfo().push_back(cpu_context);
 
   graph_ = new mindspore::Graph();
-  auto status = mindspore::Serialization::Load(ms_file_, mindspore::kMindIR, graph_);
+  auto status = mindspore::Serialization::Load(ms_file_, mindspore::kFlatBuffer, graph_);
   if (status != mindspore::kSuccess) {
     std::cout << "Error " << status << " during serialization of graph " << ms_file_;
     MS_ASSERT(status != mindspore::kSuccess);
