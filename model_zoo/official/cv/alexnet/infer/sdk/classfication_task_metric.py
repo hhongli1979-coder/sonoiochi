@@ -129,20 +129,21 @@ def create_visualization_statistical_result(prediction_file_path,
         json.dump(table_dict, writer)
     writer.close()
 
-if __name__ == '__main__':
+def main():
     folder_davinci_target = sys.argv[1]
     annotation_file_path = sys.argv[2]
     result_json_path = sys.argv[3]
     json_file = sys.argv[4]
     if not os.path.exists(folder_davinci_target):
-        print("Target file folder does not exist.")
+        return "Target file folder does not exist"
     if not os.path.exists(annotation_file_path):
-        print("Ground truth file does not exist.")
+        return "Ground truth file does not exist."
     if not os.path.exists(result_json_path):
-        print("Result folder doesn't exist.")
-    if not os.path.exists(json_file_name):
-        print("json_file_name  doesn't exist.")
+        return "Result folder doesn't exist."
     img_label_dict = cre_groundtruth_dict_fromtxt(annotation_file_path)
     create_visualization_statistical_result(folder_davinci_target,
                                             result_json_path, json_file,
                                             img_label_dict, topn=5)
+
+if __name__ == '__main__':
+    main()
