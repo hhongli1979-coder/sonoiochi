@@ -24,10 +24,6 @@ np.set_printoptions(threshold=sys.maxsize)
 LABEL_FILE = "HiAI_label.json"
 
 
-def gen_file_name(img_name):
-    full_name = img_name.split('/')[-1]
-    return os.path.splitext(full_name)
-
 
 def cre_groundtruth_dict(gtfile_path):
     """
@@ -39,8 +35,8 @@ def cre_groundtruth_dict(gtfile_path):
         if gtfile != LABEL_FILE:
             with open(os.path.join(gtfile_path, gtfile), 'r') as f:
                 gt = json.load(f)
-                ret = gt["image"]["annotations"][0]["category_id"]
-                img_gt_dict[gen_file_name(gtfile)] = ret
+                image_name = os.path.splitext(gtfile.split('/')[-1])
+                img_gt_dict[image_name] = gt["image"]["annotations"][0]["category_id"]
     return img_gt_dict
 
 
@@ -54,8 +50,7 @@ def cre_groundtruth_dict_fromtxt(gtfile_path):
         for line in f.readlines():
             temp = line.strip().split(" ")
             img_name = temp[0].split(".")[0]
-            img_lab = temp[1]
-            img_gt_dict[img_name] = img_lab
+            img_gt_dict[img_name] = temp[1]
     return img_gt_dict
 
 
@@ -71,12 +66,8 @@ def load_statistical_predict_result(filepath):
     :return: probabilities, numble of label, in_type, color
     """
     with open(filepath, 'r')as f:
-        data = f.readline()
-        temp = data.strip().split(" ")
-        n_label = len(temp)
-        data_vec = np.zeros((n_label), dtype=np.float32)
-        in_type = ''
-        color = ''
+        temp = f.readline().strip().split(" ")
+        data_vec = np.zeros((len(temp)), dtype=np.float32)
         if n_label == 0:
             in_type = f.readline()
             color = f.readline()
@@ -112,18 +103,12 @@ def create_visualization_statistical_result(prediction_file_path,
         index = temp.rfind('_')
         img_name = temp[:index]
         filepath = os.path.join(prediction_file_path, tfile_name)
-
-        ret = load_statistical_predict_result(filepath)
-        prediction = ret[0]
-        n_labels = ret[1]
-
-        gt = img_gt_dict[img_name]
-        if n_labels == 1000:
-            real_label = int(gt)
-        elif n_labels == 1001:
-            real_label = int(gt) + 1
+        prediction, n_labels = load_statistical_predict_result(filepath)
+      
+        if n_labels == 1001:
+            real_label = int(img_gt_dict[img_name]) + 1
         else:
-            real_label = int(gt)
+            real_label = int(img_gt_dict[img_name])
 
         res_cnt = min(len(prediction), topn)
         for i in range(res_cnt):
@@ -136,10 +121,7 @@ def create_visualization_statistical_result(prediction_file_path,
         table_dict["value"].extend(
             [{"key": "Number of images", "value": str(count)},
              {"key": "Number of classes", "value": str(n_labels)}])
-        if count == 0:
-            accuracy = 0
-        else:
-            accuracy = np.cumsum(count_hit) / count
+        accuracy = np.cumsum(count_hit) / count if count else 0
         for i in range(res_cnt):
             table_dict["value"].append({"key": "Top" + str(i + 1) + " accuracy",
                                         "value": str(
