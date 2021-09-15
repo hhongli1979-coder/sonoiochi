@@ -142,19 +142,21 @@ def main():
         exit(1)
 
     if not os.path.exists(folder_davinci_target):
-        return "Target file folder does not exist."
+        print("Target file folder does not exist.")
+        return
 
     if not os.path.exists(annotation_file_path):
-        return "Ground truth file does not exist."
+        print("Ground truth file does not exist.")
+        return
 
     if not os.path.exists(result_json_path):
-        return "Result folder doesn't exist."
+        print("Result folder doesn't exist.")
+        return
 
     img_label_dict = cre_groundtruth_dict_fromtxt(annotation_file_path)
     create_visualization_statistical_result(folder_davinci_target,
                                             result_json_path, json_file_name,
                                             img_label_dict, topn=5)
-
 
 if __name__ == '__main__':
     main()
