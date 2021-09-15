@@ -257,6 +257,14 @@ python eval.py --config_path=[YAML_CONFIG_PATH] --device_target="GPU" --dataset=
     ├── vgg19
         ├── README.md                             // descriptions about vgg
         ├── README_CN.md                          // descriptions about vgg with Chinese
+        ├── ascend310_infer
+        ├── ├── CMakeLists.txt                    // CMake
+        ├── ├── build.sh                          // shell file of build
+        ├── ├── inc
+        ├── ├── ├── utils.h                       // utils.h
+        ├── ├── src
+        ├── ├── ├── main.cc                       // main file
+        ├── ├── ├── utils.cc                      // utils.cc
         ├── model_utils
         │   ├── __init__.py                       // init file
         │   ├── config.py                         // Parse arguments
@@ -501,7 +509,8 @@ Current batch_Size for imagenet2012 dataset can only be set to 1.
 Inference result is saved in current path, you can find result like this in acc.log file.
 
 ```bash
-'acc': 0.92
+'top1 acc': 0.748
+'top5 acc': 0.922
 ```
 
 ## [Model Description](#contents)
