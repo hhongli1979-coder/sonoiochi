@@ -24,7 +24,7 @@ from src.fat_deepffm import ModelBuilder
 from src.metrics import AUCMetric
 from mindspore import context, Model
 from mindspore.common import set_seed
-from mindspore.communication.management import init, get_rank
+from mindspore.communication.management import init, get_rank, get_group_size
 from mindspore.context import ParallelMode
 from mindspore.train.callback import CheckpointConfig, ModelCheckpoint
 
@@ -48,17 +48,29 @@ set_seed(1)
 if __name__ == '__main__':
     model_config = ModelConfig()
     if rank_size > 1:
-        device_id = int(os.getenv('DEVICE_ID'))
-        context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target,
-                            device_id=device_id)
-        context.reset_auto_parallel_context()
-        context.set_auto_parallel_context(parallel_mode=ParallelMode.DATA_PARALLEL,
-                                          gradients_mean=True,
-                                          all_reduce_fusion_config=[9, 11])
-        init()
-        rank_id = get_rank()
+        if args.device_target == "Ascend":
+            device_id = int(os.getenv('DEVICE_ID'))
+            context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target,
+                                device_id=device_id)
+            context.reset_auto_parallel_context()
+            context.set_auto_parallel_context(parallel_mode=ParallelMode.DATA_PARALLEL,
+                                              gradients_mean=True,
+                                              all_reduce_fusion_config=[9, 11])
+            init()
+            rank_id = get_rank()
+        elif args.device_target == "GPU":
+            init()
+            context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target)
+            context.reset_auto_parallel_context()
+            context.set_auto_parallel_context(device_num=get_group_size(),
+                                              parallel_mode=ParallelMode.DATA_PARALLEL,
+                                              gradients_mean=True)
+            rank_id = get_rank()
+        else:
+            raise Exception("Unsupported device_target", args.device_target)
     else:
-        device_id = int(os.getenv('DEVICE_ID'))
+        if args.device_target == "Ascend":
+            device_id = int(os.getenv('DEVICE_ID'))
         context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target,
                             device_id=device_id)
         rank_size = None
@@ -72,12 +84,12 @@ if __name__ == '__main__':
     time_callback = TimeMonitor(data_size=ds_train.get_dataset_size())
     loss_callback = LossCallback(args.loss_file_name)
     cb = [loss_callback, time_callback]
-    if rank_size == 1 or device_id == 0:
+    if rank_size == 1:
         config_ck = CheckpointConfig(save_checkpoint_steps=ds_train.get_dataset_size() * model_config.epoch_size,
                                      keep_checkpoint_max=model_config.keep_checkpoint_max)
         ckpoint_cb = ModelCheckpoint(prefix=args.ckpt_path, config=config_ck)
         cb += [ckpoint_cb]
-    if args.do_eval and device_id == 0:
+    if args.do_eval:
         ds_test = get_mindrecord_dataset(args.dataset_path, train_mode=False)
         eval_callback = AUCCallBack(model, ds_test, eval_file_path=args.eval_file_name)
         cb.append(eval_callback)
