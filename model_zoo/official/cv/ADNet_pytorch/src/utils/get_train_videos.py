@@ -15,9 +15,9 @@
 # matlab code:
 # https://github.com/hellbell/ADNet/blob/3a7955587b5d395401ebc94a5ab067759340680d/utils/get_train_videos.m
 
-from options.general import opts
-from utils.get_benchmark_path import get_benchmark_path
-from utils.get_benchmark_info import get_benchmark_info
+from src.options.general import opts
+from src.utils.get_benchmark_path import get_benchmark_path
+from src.utils.get_benchmark_info import get_benchmark_info
 import numpy as np
 
 def get_train_videos(opts):

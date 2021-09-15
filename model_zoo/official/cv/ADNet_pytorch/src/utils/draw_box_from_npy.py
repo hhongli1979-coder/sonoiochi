@@ -13,13 +13,11 @@
 # limitations under the License.
 # ============================================================================
 import sys
-if '/opt/ros/kinetic/lib/python2.7/dist-packages' in sys.path:
-    sys.path.remove('/opt/ros/kinetic/lib/python2.7/dist-packages')
 import numpy as np
 import glob
 import os
 import cv2
-from utils.display import draw_box
+from src.utils.display import draw_box
 
 
 def draw_box_from_npy(video_path, npy_file, save_path):

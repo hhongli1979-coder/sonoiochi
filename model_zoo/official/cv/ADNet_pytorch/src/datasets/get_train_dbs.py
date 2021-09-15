@@ -15,16 +15,14 @@
 # matlab code:
 # https://github.com/hellbell/ADNet/blob/3a7955587b5d395401ebc94a5ab067759340680d/train/get_train_dbs.m
 import sys
-if '/opt/ros/kinetic/lib/python2.7/dist-packages' in sys.path:
-    sys.path.remove('/opt/ros/kinetic/lib/python2.7/dist-packages')
 
 import cv2
 import numpy as np
 # import numpy.matlib
 
-from utils.gen_samples import gen_samples
-from utils.overlap_ratio import overlap_ratio
-from utils.gen_action_labels import gen_action_labels
+from src.utils.gen_samples import gen_samples
+from src.utils.overlap_ratio import overlap_ratio
+from src.utils.gen_action_labels import gen_action_labels
 
 
 def get_train_dbs(vid_info, opts):

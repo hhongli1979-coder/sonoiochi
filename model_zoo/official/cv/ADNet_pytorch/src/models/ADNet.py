@@ -15,7 +15,7 @@
 import numpy as np
 import os
 
-from utils.get_action_history_onehot import get_action_history_onehot
+from src.utils.get_action_history_onehot import get_action_history_onehot
 
 from mindspore import dtype as mstype
 from mindspore import Tensor,Parameter
@@ -25,7 +25,7 @@ from mindspore import numpy as nps
 from mindspore import dtype as mstype
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore import numpy as nps
-from models.vggm import vggm
+from src.models.vggm import vggm
 
 
 # __all__ = ['vggm']

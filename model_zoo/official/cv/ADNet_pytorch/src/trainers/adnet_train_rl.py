@@ -15,28 +15,26 @@
 # matlab code: https://github.com/hellbell/ADNet/blob/master/train/adnet_train_RL.m
 # policy gradient in pytorch: https://medium.com/@ts1829/policy-gradient-reinforcement-learning-in-pytorch-df1383ea0baf
 import sys
-if '/opt/ros/kinetic/lib/python2.7/dist-packages' in sys.path:
-    sys.path.remove('/opt/ros/kinetic/lib/python2.7/dist-packages')
 import time
 import numpy as np
-from utils.get_video_infos import get_video_infos
+from src.utils.get_video_infos import get_video_infos
 import cv2
-from utils.augmentations import ADNet_Augmentation
+from src.utils.augmentations import ADNet_Augmentation
 import os
-from trainers.RL_tools import TrackingEnvironment
-from trainers.RL_tools import TrackingPolicyLoss
-from utils.display import display_result
+from src.trainers.RL_tools import TrackingEnvironment
+from src.trainers.RL_tools import TrackingPolicyLoss
+from src.utils.display import display_result
 
 import copy
-from datasets.rl_dataset import RLDataset
+from src.datasets.rl_dataset import RLDataset
 #from tensorboardX import SummaryWriter
-from models.ADNet import adnet
+from src.models.ADNet import adnet
 from mindspore import nn,Tensor,context,ops
 from mindspore import dataset as ds
 from mindspore import load_checkpoint,load_param_into_net,save_checkpoint
 from mindspore import dtype as mstype
 from mindspore.communication.management import get_rank, get_group_size
-from models.CustomizedCell import WithLossCell,TrainOneStepCell
+from src.models.CustomizedCell import WithLossCell,TrainOneStepCell
 
 
 def adnet_train_rl(net, domain_specific_nets, train_videos, opts, args):

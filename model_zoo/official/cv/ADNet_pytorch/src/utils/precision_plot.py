@@ -15,7 +15,7 @@
 import numpy as np
 from matplotlib import pyplot as plt
 import matplotlib
-from utils.overlap_ratio import overlap_ratio
+from src.utils.overlap_ratio import overlap_ratio
 
 def plot_result(Z, title, show=True, save_plot=None, xlabel=None, ylabel=None) -> None:
     plt.plot(Z)

@@ -14,22 +14,20 @@
 # ============================================================================
 #ADNet/adnet_test.m
 import sys
-if '/opt/ros/kinetic/lib/python2.7/dist-packages' in sys.path:
-    sys.path.remove('/opt/ros/kinetic/lib/python2.7/dist-packages')
 import cv2
 import os
 import numpy as np
-from models.ADNet import adnet
-from options.general import opts
-from models.ADNet import SoftmaxCrossEntropyExpand,WithLossCell_ADNET
+from src.models.ADNet import adnet
+from src.options.general import opts
+from src.models.ADNet import SoftmaxCrossEntropyExpand,WithLossCell_ADNET
 import glob
-from datasets.online_adaptation_dataset import OnlineAdaptationDataset, OnlineAdaptationDatasetStorage
-from utils.augmentations import ADNet_Augmentation
-from utils.do_action import do_action
+from src.datasets.online_adaptation_dataset import OnlineAdaptationDataset, OnlineAdaptationDatasetStorage
+from src.utils.augmentations import ADNet_Augmentation
+from src.utils.do_action import do_action
 import time
-from utils.display import display_result, draw_box
-from utils.gen_samples import gen_samples
-from utils.precision_plot import distance_precision_plot, iou_precision_plot
+from src.utils.display import display_result, draw_box
+from src.utils.gen_samples import gen_samples
+from src.utils.precision_plot import distance_precision_plot, iou_precision_plot
 from random import shuffle
 
 from mindspore import dtype as mstype

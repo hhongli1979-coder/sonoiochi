@@ -13,14 +13,14 @@
 # limitations under the License.
 # ============================================================================
 import numpy as np
-from utils.get_video_infos import get_video_infos
+from src.utils.get_video_infos import get_video_infos
 import cv2
-from utils.do_action import do_action
-from utils.overlap_ratio import overlap_ratio
+from src.utils.do_action import do_action
+from src.utils.overlap_ratio import overlap_ratio
 # import torch.nn as nn
 import math
 # import torch
-from utils.augmentations import CropRegion
+from src.utils.augmentations import CropRegion
 from mindspore import Tensor,ops,nn
 import mindspore.numpy as nps
 import mindspore

@@ -21,22 +21,18 @@
 import os
 import cv2
 import numpy as np
-# import torch
-# import torch.utils.data as data
-from datasets.get_train_dbs import get_train_dbs
-from utils.get_video_infos import get_video_infos
+from src.datasets.get_train_dbs import get_train_dbs
+from src.utils.get_video_infos import get_video_infos
 
 import time
-from trainers.RL_tools import TrackingEnvironment
-from utils.augmentations import ADNet_Augmentation
-from utils.display import display_result, draw_box
-# from torch.distributions import Categorical
+from src.trainers.RL_tools import TrackingEnvironment
+from src.utils.augmentations import ADNet_Augmentation
+from src.utils.display import display_result, draw_box
 
 import mindspore.nn.probability.distribution as msd
 from mindspore import Tensor,ops
 from mindspore import dtype as mstype
 
-# class RLDataset(data.Dataset):
 class RLDataset():
 
     def __init__(self, net, domain_specific_nets, train_videos, opts, args):

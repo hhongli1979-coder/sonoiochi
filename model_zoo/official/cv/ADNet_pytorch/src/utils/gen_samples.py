@@ -16,11 +16,10 @@
 # matlab code:
 # https://github.com/hellbell/ADNet/blob/master/utils/gen_samples.m
 
-from options.general import opts
+from src.options.general import opts
 import numpy as np
-from utils.my_math import normal_round as round
+from src.utils.my_math import normal_round as round
 
-np.random.seed(5)
 def gen_samples(type, bb, n, opts, trans_f, scale_f):
     # type => sampling method
     #    'gaussian'          generate samples from a Gaussian distribution centered at bb

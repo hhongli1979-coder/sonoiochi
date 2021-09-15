@@ -18,8 +18,6 @@
 
 import numpy as np
 import types
-# import torch
-# from torchvision import transforms
 import cv2
 import types
 

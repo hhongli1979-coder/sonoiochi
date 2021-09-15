@@ -21,12 +21,12 @@
 import os
 import cv2
 import numpy as np
-from datasets.get_train_dbs import get_train_dbs
-from utils.get_video_infos import get_video_infos
-from utils.gen_samples import gen_samples
-from utils.overlap_ratio import overlap_ratio
-from utils.gen_action_labels import gen_action_labels
-from utils.augmentations import ADNet_Augmentation
+from src.datasets.get_train_dbs import get_train_dbs
+from src.utils.get_video_infos import get_video_infos
+from src.utils.gen_samples import gen_samples
+from src.utils.overlap_ratio import overlap_ratio
+from src.utils.gen_action_labels import gen_action_labels
+from src.utils.augmentations import ADNet_Augmentation
 
 class OnlineAdaptationDatasetStorage():
     def __init__(self, initial_frame, first_box, opts, args, positive=True):

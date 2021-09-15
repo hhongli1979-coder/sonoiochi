@@ -21,10 +21,8 @@
 import os
 import cv2
 import numpy as np
-# import torch
-# import torch.utils.data as data
-from datasets.get_train_dbs import get_train_dbs
-from utils.get_video_infos import get_video_infos
+from src.datasets.get_train_dbs import get_train_dbs
+from src.utils.get_video_infos import get_video_infos
 from mindspore import Tensor
 
 class SLDataset:

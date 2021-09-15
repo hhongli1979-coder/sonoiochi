@@ -17,13 +17,11 @@
 # reference: https://github.com/amdegroot/ssd.pytorch/blob/master/train.py
 
 import sys
-if '/opt/ros/kinetic/lib/python2.7/dist-packages' in sys.path:
-    sys.path.remove('/opt/ros/kinetic/lib/python2.7/dist-packages')
 
-from models.ADNet import adnet,WithLossCell_ADNET,SoftmaxCrossEntropyExpand
-from utils.get_train_videos import get_train_videos
-from datasets.sl_dataset import initialize_pos_neg_dataset
-from utils.augmentations import ADNet_Augmentation
+from src.models.ADNet import adnet,WithLossCell_ADNET,SoftmaxCrossEntropyExpand
+from src.utils.get_train_videos import get_train_videos
+from src.datasets.sl_dataset import initialize_pos_neg_dataset
+from src.utils.augmentations import ADNet_Augmentation
 
 from mindspore.communication.management import get_rank, get_group_size
 from mindspore import nn,Tensor
@@ -36,13 +34,11 @@ from mindspore.nn import TrainOneStepCell
 
 from random import shuffle
 import mindspore.numpy as nps
-# import mindspore
 
 import os
 import time
 import numpy as np
 
-# from tensorboardX import SummaryWriter
 
 
 def adnet_train_sl(args, opts):
