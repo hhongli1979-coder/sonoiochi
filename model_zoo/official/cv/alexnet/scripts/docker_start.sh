@@ -19,7 +19,7 @@ docker run -it --ipc=host \
                -v /usr/local/Ascend/add-ons/:/usr/local/Ascend/add-ons/ \
                -v ${model_dir}:${model_dir} \
                -v ${data_dir}:${data_dir}  \
-               -v /var/log/npu/conf/slog/slog.conf:/var/log/npu/conf/slog/slog.conf \
-               -v /var/log/npu/slog/:/var/log/npu/slog -v /var/log/npu/profiling/:/var/log/npu/profiling \
-               -v /var/log/npu/dump/:/var/log/npu/dump -v /var/log/npu/:/usr/slog ${docker_image} \
+               -v ~/ascend/log/npu/conf/slog/slog.conf:/var/log/npu/conf/slog/slog.conf \
+               -v ~/ascend/log/npu/slog/:/var/log/npu/slog -v ~/ascend/log/npu/profiling/:/var/log/npu/profiling \
+               -v ~/ascend/log/npu/dump/:/var/log/npu/dump -v ~/ascend/log/npu/:/usr/slog ${docker_image} \
                /bin/bash
