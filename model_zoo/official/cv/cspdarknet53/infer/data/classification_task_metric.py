@@ -187,4 +187,3 @@ if __name__ == '__main__':
                                             result_json_path, json_file_name,
                                             img_label_dict, topn=5)
 
-    elapsed = (time.time() - start)
