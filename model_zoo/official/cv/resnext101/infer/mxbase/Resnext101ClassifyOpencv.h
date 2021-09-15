@@ -48,7 +48,7 @@ class Resnext101ClassifyOpencv {
                         std::vector<std::vector<MxBase::ClassInfo>> &clsInfos);
      APP_ERROR Process(const std::string &imgPath);
      // get infer time
-     double GetInferCostMilliSec() const {return inferCostTimeMilliSec;}
+     double GetInferCostMilliSec() const {return inferCostTimeMilliSec_;}
 
  private:
      APP_ERROR SaveResult(const std::string &imgPath,
@@ -61,7 +61,7 @@ class Resnext101ClassifyOpencv {
      MxBase::ModelDesc modelDesc_;
      uint32_t deviceId_ = 0;
      // infer time
-     double inferCostTimeMilliSec = 0.0;
+     double inferCostTimeMilliSec_ = 0.0;
 };
 
 #endif
