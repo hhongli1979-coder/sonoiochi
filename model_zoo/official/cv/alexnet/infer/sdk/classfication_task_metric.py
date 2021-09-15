@@ -135,11 +135,11 @@ def run():
     result_json_path = sys.argv[3]
     json_file = sys.argv[4]
     if not os.path.exists(folder_davinci_target):
-        return False
+        return "Ground truth file does not exist"
     if not os.path.exists(annotation_file_path):
-        return False
+        return "Ground truth file does not exist."
     if not os.path.exists(result_json_path):
-        return False
+        return "Result folder doesn't exist."
     img_label_dict = cre_groundtruth_dict_fromtxt(annotation_file_path)
     create_visualization_statistical_result(folder_davinci_target,
                                             result_json_path, json_file,
