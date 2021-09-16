@@ -23,7 +23,7 @@
 #include <opencv2/opencv.hpp>
 #include "MxBase/DvppWrapper/DvppWrapper.h"
 #include "MxBase/ModelInfer/ModelInferenceProcessor.h"
-#include "Resnet50PostProcess.h"
+#include "MxBase/postprocess/include/ClassPostProcessors/Resnet50PostProcess.h"
 #include "MxBase/Tensor/TensorContext/TensorContext.h"
 
 extern std::vector<double> g_inferCost;
