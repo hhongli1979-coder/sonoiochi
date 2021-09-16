@@ -1,8 +1,18 @@
-# 这里是两个路径 model_path: air文件的路径
-#             output_model_name: 转换过后om的输出路径以及名字
-#这里建议放在sdk/models里面 就可以不用修改pipeline里面的东西 modelpath也可以放在models里面 这边建议把放进sdk中的models文件下 并改名为facerecognition.om 这样不需要修改pipeline中的路径问题了
+#coding = utf-8
+# Copyright 2021 Huawei Technologies Co., Ltd
+#
+# Licensed under the BSD 3-Clause License  (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# https://opensource.org/licenses/BSD-3-Clause
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
 
-#记住 一定要用FP32的输出 因为FP16的输出不是很好取
 model_path=$1
 output_model_name=$2
 
@@ -13,5 +23,5 @@ output_model_name=$2
 --input_format=NCHW \
 --input_shape="actual_input_1:1,3,112,112" \
 --soc_version=Ascend310 \
---insert_op_conf=./aipp.config
+--insert_op_conf=./aipp.config \
 --output_type=FP32

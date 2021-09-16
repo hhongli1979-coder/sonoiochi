@@ -51,35 +51,32 @@ int main(int argc, char* argv[])
         return APP_ERR_OK;
     }
 	
-	InitParam initParam = {};
-	initParam.deviceId = 0;
-	initParam.classNum = emb_size;
+    InitParam initParam = {};
+    initParam.deviceId = 0;
+    initParam.classNum = emb_size;
     initParam.labelPath = argv[1];
-	initParam.topk = emb_size;
-	initParam.softmax = false;
-	initParam.checkTensor = true;
-	initParam.modelPath = argv[2];
-	auto resnet50 = std::make_shared<FaceRecognition>();
-	APP_ERROR ret = resnet50->Init(initParam);
-	if (ret != APP_ERR_OK) {
-		LogError << "facerecognition init failed, ret=" << ret << ".";
-		return ret;
-	}
+    initParam.topk = emb_size;
+    initParam.softmax = false;
+    initParam.checkTensor = true;
+    initParam.modelPath = argv[2];
+    auto resnet50 = std::make_shared<FaceRecognition>();
+    APP_ERROR ret = resnet50->Init(initParam);
+    if (ret != APP_ERR_OK) {
+        LogError << "facerecognition init failed, ret=" << ret << ".";
+        return ret;
+    }
 
-	std::string zj_list_path = argv[3];
-	std::string jk_list_path = argv[4];
-	std::string dis_list_path = argv[5];
-	
-	
-	auto startTime = std::chrono::high_resolution_clock::now();
-	ret = resnet50->main(zj_list_path, jk_list_path, dis_list_path);
-	if (ret != APP_ERR_OK) {
-		LogError << "facerecognition main failed, ret=" << ret << ".";
-		resnet50->DeInit();
-		return ret;
-	}
-	auto endTime = std::chrono::high_resolution_clock::now();
-	resnet50->DeInit();
+    std::string zj_list_path = argv[3];
+    std::string jk_list_path = argv[4];
+    std::string dis_list_path = argv[5];
+
+    ret = resnet50->main(zj_list_path, jk_list_path, dis_list_path);
+    if (ret != APP_ERR_OK) {
+        LogError << "facerecognition main failed, ret=" << ret << ".";
+        resnet50->DeInit();
+        return ret;
+    }
+    resnet50->DeInit();
     return APP_ERR_OK;
 }
 

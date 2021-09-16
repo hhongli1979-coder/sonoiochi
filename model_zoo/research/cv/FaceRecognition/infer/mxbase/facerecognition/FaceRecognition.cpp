@@ -29,7 +29,7 @@ namespace {
     const uint32_t YUV_BYTE_NU = 3;
     const uint32_t YUV_BYTE_DE = 2;
     const uint32_t VPC_H_ALIGN = 2;
-	const int emb_size = 256;
+    const int emb_size = 256;
 }
 
 union Fp32 {
@@ -39,10 +39,9 @@ union Fp32 {
 
 // liang_函数
 vector<int> FaceRecognition::cal_topk(int idx, string str_zj, map<string, vector<string>>zj2jk_pairs, map<string, vector<float>>test_embedding_tot,
-vector<vector<float> >dis_embedding_tot_np, map<int,vector<vector<float> > >jk_all_embedding)
+vector<vector<float> >dis_embedding_tot_np, const map<int,vector<vector<float> > >jk_all_embedding)
 {
     vector<int>correct(2, 0);
-    vector<int>tot(1, 0);
 
     vector<string>jk_all = zj2jk_pairs[str_zj];
     vector<float>zj_embedding = test_embedding_tot[str_zj];
@@ -59,29 +58,24 @@ vector<vector<float> >dis_embedding_tot_np, map<int,vector<vector<float> > >jk_a
     }
     std::cout << "mm _ max" << mm_max << std::endl;
     vector<float>mm_max_jk_all(jk_all.size(), FLT_MIN);
-    float temp = 0;
+    float sum;
     for (int k = 0; k < jk_all.size(); k++) {
         vector<float>jk_embedding = test_embedding_tot[jk_all[k]];
         for (int i = 0; i < dis_embedding_tot_np.size(); i++) {
-                temp = 0;
+                sum = 0;
                 for (int j = 0; j < jk_embedding.size(); j++) {
-                    temp += jk_embedding[j]*dis_embedding_tot_np[i][j];
+                    sum += jk_embedding[j]*dis_embedding_tot_np[i][j];
                 }
-                if (mm_max_jk_all[k] < temp) {
-                    mm_max_jk_all[k] = temp;
+                if (mm_max_jk_all[k] < sum) {
+                    mm_max_jk_all[k] = sum;
                 }
             }
     }
 
-    tot[0] = jk_all.size();
-
     for (int i = 0; i < jk_all.size(); i++) {
         vector<float>jk_embedding = test_embedding_tot[jk_all[i]];
         // 22:23
-        float similarity = 0;
-        for (int i = 0; i < 256; i++) {
-            similarity += jk_embedding[i]*zj_embedding[i];
-        }
+        float similarity = inner_product(jk_embedding.begin(), jk_embedding.end(), zj_embedding.begin(), 0.0);
         if (similarity > mm_max) {
             correct[0]++;
         }
@@ -147,7 +141,7 @@ void FaceRecognition::deal_txt_img(string s, int& count, int batch_img, int out_
 
         // tensor输入进网络得到out
         vector<vector<float>>out(batch_img, vector<float>(out_vector_len, 1));
-	    Process(imgPath, out);
+        Process(imgPath, out);
 
 
         // out l2正则化
@@ -169,7 +163,7 @@ void FaceRecognition::deal_txt_img_dis(string s, int& count, int batch_img, int 
         string imgPath = ss;
         // tensor输入进网络得到out
         vector<vector<float>>out(batch_img, vector<float>(out_vector_len, 1));
-	    Process(imgPath, out);
+        Process(imgPath, out);
 
         // out l2正则化
         l2normalize(out);
@@ -378,10 +372,10 @@ APP_ERROR FaceRecognition::PostProcess(std::vector<MxBase::TensorBase> &tensors,
 {
     APP_ERROR ret = APP_ERR_OK;
     for (MxBase::TensorBase &input : tensors) {
-	    ret = input.ToHost();
-	    if (ret != APP_ERR_OK) {
-		    std::cout << "----------Error occur!!" << std::endl;
-	    }
+        ret = input.ToHost();
+        if (ret != APP_ERR_OK) {
+            std::cout << "----------Error occur!!" << std::endl;
+        }
     }
     auto inputs = tensors;
     if (ret != APP_ERR_OK) {
@@ -391,14 +385,12 @@ APP_ERROR FaceRecognition::PostProcess(std::vector<MxBase::TensorBase> &tensors,
     const uint32_t softmaxTensorIndex = 0;
     auto softmaxTensor = inputs[softmaxTensorIndex];
     auto shape = softmaxTensor.GetShape();
-    uint32_t batchSize = shape[0];
     void *softmaxTensorPtr = softmaxTensor.GetBuffer();
     uint32_t topk = 256;
     std::vector<uint32_t> idx = {};
     for (uint32_t j = 0; j < topk; j++) {
         idx.push_back(j);
     }
-    std::vector<float> softmax = {};
     for (uint32_t j = 0; j < topk; j++) {
         float value = *((float*)softmaxTensorPtr + 0 * topk + j);
         out[0][j] = value;
@@ -410,20 +402,20 @@ APP_ERROR FaceRecognition::PostProcess(std::vector<MxBase::TensorBase> &tensors,
 // 再添加一个参数 out，传入传出参数
 APP_ERROR FaceRecognition::Process(const std::string &imgPath, vector<vector<float>>& out)
 {
-	std::cout << "processing ---------" << imgPath << std::endl;
-	// read image
+    std::cout << "processing ---------" << imgPath << std::endl;
+    // read image
     cv::Mat imageMat;
     APP_ERROR ret = ReadImage(imgPath, imageMat);
     if (ret != APP_ERR_OK) {
         LogError << "ReadImage failed, ret=" << ret << ".";
         return ret;
     }
-	// resize image
+    // resize image
     ResizeImage(imageMat, imageMat);
     std::vector<MxBase::TensorBase> inputs = {};
     std::vector<MxBase::TensorBase> outputs = {};
     TensorBase tensorBase;
-	// convert to tensor
+    // convert to tensor
     ret = CVMatToTensorBase(imageMat, tensorBase);
     if (ret != APP_ERR_OK) {
         LogError << "CVMatToTensorBase failed, ret=" << ret << ".";
@@ -440,9 +432,7 @@ APP_ERROR FaceRecognition::Process(const std::string &imgPath, vector<vector<flo
         LogError << "Inference failed, ret=" << ret << ".";
         return ret;
     }
-	// there to new (1, 256) array
-    std::vector<std::vector<MxBase::ClassInfo>> BatchClsInfos = {};
-	// to postprocess
+    // to postprocess
     ret = PostProcess(outputs, out);
     if (ret != APP_ERR_OK) {
         LogError << "PostProcess failed, ret=" << ret << ".";
@@ -453,25 +443,25 @@ APP_ERROR FaceRecognition::Process(const std::string &imgPath, vector<vector<flo
 
 APP_ERROR FaceRecognition::main(const std::string &zj_list_path, const std::string &jk_list_path, const std::string &dis_list_path)
 {
-	// 依次读取zj jk dis中的文件
+	// read zj jk dis txt content
     string s_zj = zj_list_path;
     string s_jk = jk_list_path;
     string s_dis = dis_list_path;
-    // zj+jk的总数
+    // total number of zj and jk txt length
     int img_tot = 0;
     img_tot += line_of_txt(s_zj);
     int img_tot_zj = img_tot;
     img_tot += line_of_txt(s_jk);
     int img_tot_jk = img_tot - img_tot_zj;
     cout << img_tot << endl;
-    // out对应的维数，1*256
+    // out shape is 1,256
     int batch_img = 1;
     int out_vector_len = 256;
-    // 定义 test_tot_np（根据idx来存储） 用来存储 out
+    // Define test_tot_np (stored according to idx) to store out
     vector<vector<float> >test_embedding_tot_np(img_tot, vector<float>(out_vector_len, 0));
-    // 定义 test_tot（根据label来存储） 用来存储out
+    // Define test_tot (stored according to label) to store out
     map<string, vector<float> >test_embedding_tot;
-    // 对读取到的txt里面的图片 进行处理
+    // Process the images in the read txt
     int count = 0;
     std::cout << "-------------------zj--------------------" << std::endl;
     deal_txt_img(s_zj, count, batch_img, out_vector_len, test_embedding_tot_np, test_embedding_tot);
@@ -510,7 +500,6 @@ APP_ERROR FaceRecognition::main(const std::string &zj_list_path, const std::stri
         correct[1] += out1[1];
         tot[0] += zj2jk_pairs[str_zj].size();
     }
-    string test_set_name = "test_dataset";
     std::cout << "tot[0] is " << tot[0] << std::endl;
     float zj2jk_acc = (float)correct[0]/(float)tot[0];
     float jk2zj_acc = (float)correct[1]/(float)tot[0];

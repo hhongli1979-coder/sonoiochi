@@ -57,20 +57,25 @@ class FaceRecognition {
         APP_ERROR PostProcess(std::vector<MxBase::TensorBase> &inputs,
                               std::vector<std::vector<float>> &out);
         APP_ERROR Process(const std::string &imgPath, std::vector<std::vector<float>> &out);
-		APP_ERROR main(const std::string &zj_list_path, const std::string &jk_list_path, const std::string &dis_list_path);
+        APP_ERROR main(const std::string &zj_list_path, const std::string &jk_list_path, const std::string &dis_list_path);
         float uint6_cov_float(uint16_t value);
-	    // get infer time
+        // get infer time
         double GetInferCostMilliSec() const {return inferCostTimeMilliSec;}
 
-        //lqy-函数
-        vector<int> cal_topk(int idx, string str_zj, map<string, vector<string> >zj2jk_pairs, map<string, vector<float> >test_embedding_tot, vector<vector<float> >dis_embedding_tot_np, map<int, vector<vector<float> > >jk_all_embedding);
+        //lqy-function
+        vector<int> cal_topk(int idx, string str_zj, map<string, vector<string> >zj2jk_pairs, map<string, vector<float> >test_embedding_tot,
+        vector<vector<float> >dis_embedding_tot_np, const map<int, vector<vector<float> > >jk_all_embedding);
         void l2normalize(vector<vector<float>>& out);
         int line_of_txt(string s);
-        void deal_txt_img(string s, int& count, int batch_img, int out_vector_len, vector<vector<float>>& test_embedding_tot_np, map<string, vector<float> >& test_embedding_tot);
-	    void deal_txt_img_dis(string s, int& count, int batch_img, int out_vector_len, vector<vector<float>>& test_embedding_tot_np, map<string, vector<float> >& test_embedding_tot);
+        void deal_txt_img(string s, int& count, int batch_img, int out_vector_len, vector<vector<float>>& test_embedding_tot_np,
+        map<string, vector<float> >& test_embedding_tot);
+        void deal_txt_img_dis(string s, int& count, int batch_img, int out_vector_len, vector<vector<float>>& test_embedding_tot_np,
+        map<string, vector<float> >& test_embedding_tot);
         string get_lable_num(string s);
-        void txt_to_pair(map<string, vector<string> >& zj2jk_pairs, int img_tot_zj, int img_tot_jk, vector<int>& ID_nums, const std::string &zj_list_path, const std::string &jk_list_path);
-        void get_jk_all_embedding(vector<int>ID_nums, map<string,vector<float> >test_embedding_tot, map<int, vector<vector<float> > >& jk_all_embedding, const std::string &jk_list_path);
+        void txt_to_pair(map<string, vector<string> >& zj2jk_pairs, int img_tot_zj, int img_tot_jk, vector<int>& ID_nums,
+        const std::string &zj_list_path, const std::string &jk_list_path);
+        void get_jk_all_embedding(vector<int>ID_nums, map<string,vector<float> >test_embedding_tot, map<int, vector<vector<float> > >& jk_all_embedding,
+        const std::string &jk_list_path);
 
     private:
         APP_ERROR SaveResult(const std::string &imgPath, const std::vector<std::vector<MxBase::ClassInfo>> &batchClsInfos, int index);
