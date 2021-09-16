@@ -24,15 +24,15 @@ from mindspore.ops import functional as F
 from mindspore.ops import operations as P
 from mindspore.common import dtype as mstype
 from mindspore.common.parameter import ParameterTuple
-
+import pickle
 from src.utils import convert_item_id
-
+from src.config import argparse, parser_args
 
 def TestBGCF(forward_net, num_user, num_item, input_dim, test_graph_dataset):
     """BGCF test wrapper"""
     user_reps = np.zeros([num_user, input_dim * 3])
     item_reps = np.zeros([num_item, input_dim * 3])
-
+    test_inputs = []
     for _ in range(50):
         test_graph_dataset.random_select_sampled_graph()
         u_test_neighs, u_test_gnew_neighs = test_graph_dataset.get_user_sapmled_neighbor()
@@ -46,6 +46,15 @@ def TestBGCF(forward_net, num_user, num_item, input_dim, test_graph_dataset):
         users = Tensor(np.arange(num_user).reshape(-1,), mstype.int32)
         items = Tensor(np.arange(num_item).reshape(-1,), mstype.int32)
         neg_items = Tensor(np.arange(num_item).reshape(-1, 1), mstype.int32)
+    
+        test_input = [users.asnumpy(),
+                    items.asnumpy(),
+                    neg_items.asnumpy(),
+                    u_test_neighs.asnumpy(),
+                    u_test_gnew_neighs.asnumpy(),
+                    i_test_neighs.asnumpy(),
+                    i_test_gnew_neighs.asnumpy()]
+        test_inputs.append(test_input)
 
         user_rep, item_rep = forward_net(users,
                                          items,
@@ -58,6 +67,9 @@ def TestBGCF(forward_net, num_user, num_item, input_dim, test_graph_dataset):
         user_reps += user_rep.asnumpy()
         item_reps += item_rep.asnumpy()
 
+    if parser_args().device_target == "Ascend":
+        with open('/cache/train/test_inputs.pkl', 'wb') as file:
+            pickle.dump(test_inputs, file)
     user_reps /= 50
     item_reps /= 50
     return user_reps, item_reps
@@ -73,6 +85,14 @@ class ForwardBGCF(nn.Cell):
 
     def construct(self, users, items, neg_items, u_neighs, u_gnew_neighs, i_neighs, i_gnew_neighs):
         """Calculate the user and item representation"""
+        neg_items = neg_items.view(3570,1)
+        u_neighs = u_neighs.view(7068,40)
+        u_gnew_neighs = u_gnew_neighs.view(7068,20)
+        i_neighs = i_neighs.view(3570,40)
+        i_gnew_neighs = i_gnew_neighs.view(3570,20)
+        if len(users.shape) == 2:
+            users = users[0]
+            items = items[0]
         _, user_rep, _, item_rep, _, _, = self.network(users,
                                                        items,
                                                        neg_items,

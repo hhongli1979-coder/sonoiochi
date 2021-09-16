@@ -55,13 +55,13 @@ if __name__ == "__main__":
 
     forward_net = ForwardBGCF(network)
 
-    users = Tensor(np.zeros([num_user,]).astype(np.int32))
-    items = Tensor(np.zeros([num_item,]).astype(np.int32))
-    neg_items = Tensor(np.zeros([num_item, 1]).astype(np.int32))
-    u_test_neighs = Tensor(np.zeros([num_user, args.row_neighs]).astype(np.int32))
-    u_test_gnew_neighs = Tensor(np.zeros([num_user, args.gnew_neighs]).astype(np.int32))
-    i_test_neighs = Tensor(np.zeros([num_item, args.row_neighs]).astype(np.int32))
-    i_test_gnew_neighs = Tensor(np.zeros([num_item, args.gnew_neighs]).astype(np.int32))
+    users = Tensor(np.zeros([1,num_user]).astype(np.int32))
+    items = Tensor(np.zeros([1,num_item]).astype(np.int32))
+    neg_items = Tensor(np.zeros([1,num_item]).astype(np.int32))
+    u_test_neighs = Tensor(np.zeros([1,num_user*args.row_neighs]).astype(np.int32))
+    u_test_gnew_neighs = Tensor(np.zeros([1,num_user* args.gnew_neighs]).astype(np.int32))
+    i_test_neighs = Tensor(np.zeros([1,num_item*args.row_neighs]).astype(np.int32))
+    i_test_gnew_neighs = Tensor(np.zeros([1,num_item* args.gnew_neighs]).astype(np.int32))
 
     input_data = [users, items, neg_items, u_test_neighs, u_test_gnew_neighs, i_test_neighs, i_test_gnew_neighs]
     export(forward_net, *input_data, file_name=args.file_name, file_format=args.file_format)
