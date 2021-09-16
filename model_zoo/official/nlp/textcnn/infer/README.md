@@ -9,6 +9,8 @@
 ```bash
 .
 |-- READMD.md        # 代码说明
+|-- Dockerfile
+|-- docker_start_infer.sh
 |-- convert          # AIR to OM 转换脚本目录
 |   |-- convert.sh
 |   `-- textcnn.air

@@ -26,7 +26,7 @@ uint32_t g_fn = 0;
 void init_textcnn_param(InitParam *initParam) {
     initParam->deviceId = 0;
     initParam->labelPath = "../data/config/infer_label.txt";
-    initParam->modelPath = "../data/model/textcnn_batch1.om";
+    initParam->modelPath = "../data/model/textcnn.om";
     initParam->classNum = 2;
 }
 
@@ -95,12 +95,14 @@ int main(int argc, char *argv[]) {
         if (g_tp + g_fp) {
             float precision = g_tp * 1.0 / (g_tp + g_fp);
             LogInfo << "Precision: " << precision;
-        }
-        if (g_tp + g_fn) {
-            float recall = g_tp * 1.0 / (g_tp + g_fn);
-            LogInfo << "Recall: " << recall;
-            LogInfo << "F1 Score: " << 2 * precision * recall / (precision + recall);
-            LogInfo << "==========================================================";
+            if (g_tp + g_fn) {
+                float recall = g_tp * 1.0 / (g_tp + g_fn);
+                LogInfo << "Recall: " << recall;
+                if (precision + recall) {
+                    LogInfo << "F1 Score: " << 2 * precision * recall / (precision + recall);
+                    LogInfo << "==========================================================";
+                }
+            }
         }
     }
 
