@@ -225,8 +225,7 @@ STATUS DTypeTransPass::DoNodeInoutDTypeTrans(schema::MetaGraphT *graph) {
       continue;
     }
 
-    if ((*iter)->primitive->value.type == schema::PrimitiveType_QuantDTypeCast ||
-        (*iter)->primitive->value.type == schema::PrimitiveType_Cast) {
+    if ((*iter)->primitive->value.type == schema::PrimitiveType_QuantDTypeCast) {
       continue;
     }
 

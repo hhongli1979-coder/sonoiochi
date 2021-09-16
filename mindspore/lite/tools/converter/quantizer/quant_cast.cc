@@ -17,22 +17,23 @@
 #include "mindspore/lite/tools/converter/quantizer/quant_cast.h"
 #include <memory>
 #include <vector>
-#include "ops/gather.h"
 #include "ops/quant_dtype_cast.h"
 #include "tools/converter/quantizer/quantize_util.h"
+#include "tools/optimizer/common/gllo_utils.h"
 
 namespace mindspore::lite::quant {
 ValueNodePtr NewQuantCastValueNode(int src_type, int dst_type, const std::vector<schema::QuantParamT> &quant_params) {
   auto prim_c = std::make_shared<ops::QuantDTypeCast>();
   MS_CHECK_TRUE_MSG(prim_c != nullptr, nullptr, "prim_c is nullptr.");
   prim_c->Init(src_type, dst_type);
-  auto quant_params_holder = std::make_shared<QuantParamHolder>(0, 0);
+  auto quant_params_holder = std::make_shared<QuantParamHolder>(quant_params.size(), quant_params.size());
   MS_CHECK_TRUE_MSG(quant_params_holder != nullptr, nullptr, "quant_params_holder is nullptr.");
   quant_params_holder->set_quant_type(schema::QuantType_QUANT_ALL);
-  for (auto &quant_param : quant_params) {
+  for (size_t i = 0; i < quant_params.size(); i++) {
+    auto quant_param = quant_params[i];
     std::vector<schema::QuantParamT> quant_params_in = {quant_param};
-    quant_params_holder->AddInputQuantParam(quant_params_in);
-    quant_params_holder->AddOutputQuantParam(quant_params_in);
+    quant_params_holder->set_input_quant_param(i, quant_params_in);
+    quant_params_holder->set_output_quant_param(i, quant_params_in);
   }
   prim_c->AddAttr("quant_params", quant_params_holder);
   return NewValueNode(prim_c);
@@ -51,11 +52,20 @@ STATUS QuantCast::Run(const FuncGraphPtr &graph) {
     MS_CHECK_TRUE_MSG(primitive_quant_param_holder != nullptr, RET_NULL_PTR,
                       "primitive_quant_param_holder is nullptr.");
     auto curnode_quant_type = primitive_quant_param_holder->quant_type();
-    if (primitive_c->name() == ops::kNameGather) {
-      continue;
-    }
     for (size_t i = 1; i < cnode->inputs().size(); i++) {
       auto input_node = cnode->input(i);
+      static const std::set<PrimitivePtr> ignore_op = {prim::kPrimReturn};
+      if (!CheckNodeInSet(cnode, ignore_op)) {
+        TypeId type_id;
+        auto ret = opt::GetDataTypeFromAnfNode(input_node, &type_id);
+        if (ret != RET_OK) {
+          MS_LOG(ERROR) << "Fetch DataType from cnode failed.";
+          return ret;
+        }
+        if (type_id != kNumberTypeFloat32) {
+          continue;
+        }
+      }
       auto is_graph_input = false;
       if (input_node->isa<Parameter>()) {
         if (!input_node->cast<ParameterPtr>()->has_default()) {
