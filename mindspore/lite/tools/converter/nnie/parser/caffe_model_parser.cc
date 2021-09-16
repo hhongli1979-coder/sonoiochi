@@ -546,6 +546,15 @@ std::string CaffeModelParser::GetOriginLayerName(const std::string &layer_name) 
   }
   return layer.name();
 }
-REG_MODEL_PARSER(kFmkTypeCaffe, converter::LiteModelParserCreator<CaffeModelParser>)
+
+converter::ModelParser *CaffeModelParserCreator() {
+  auto *parser = new (std::nothrow) CaffeModelParser();
+  if (parser == nullptr) {
+    MS_LOG(ERROR) << "caffe model parser failed";
+    return nullptr;
+  }
+  return parser;
+}
+REG_MODEL_PARSER(kFmkTypeCaffe, CaffeModelParserCreator)
 }  // namespace lite
 }  // namespace mindspore
