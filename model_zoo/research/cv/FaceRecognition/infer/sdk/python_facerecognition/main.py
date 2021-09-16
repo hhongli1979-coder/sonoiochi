@@ -294,7 +294,7 @@ def run_eval(test_img_predix, test_img_list, dis_img_predix, dis_img_list):
     correct = np.array([0] * (2 * task_num))
     tot = np.array([0] * task_num)
 
-    # caculate the accuracy
+    # calculate the accuracy
     for i in range(int(len(test_img_list) / 2)):
         jk_list = test_img_list[2 * i]
         zj_list = test_img_list[2 * i + 1]

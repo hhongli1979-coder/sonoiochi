@@ -423,7 +423,7 @@ APP_ERROR FaceRecognition::Process(const std::string &imgPath, vector<vector<flo
     std::vector<MxBase::TensorBase> inputs = {};
     std::vector<MxBase::TensorBase> outputs = {};
     TensorBase tensorBase;
-	// conver to tensor
+	// convert to tensor
     ret = CVMatToTensorBase(imageMat, tensorBase);
     if (ret != APP_ERR_OK) {
         LogError << "CVMatToTensorBase failed, ret=" << ret << ".";
