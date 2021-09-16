@@ -97,11 +97,36 @@ Fat - DeepFFM consists of three parts. The FFM component is a factorization mach
 
   [hccl tools](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools).
 
+- running on GPU
+
+  ```shell
+  # run training example
+  python train.py \
+    --dataset_path='data/mindrecord' \
+    --ckpt_path='./checkpoint/Fat-DeepFFM' \
+    --eval_file_name='./auc.log' \
+    --loss_file_name='./loss.log' \
+    --device_target='GPU' \
+    --do_eval=True > output.log 2>&1 &
+
+  # run distributed training example
+   bash scripts/run_distribute_train_gpu.sh  8 /dataset_path
+
+  # run evaluation example
+  python eval.py \
+    --dataset_path='dataset/mindrecord' \
+    --ckpt_path='./checkpoint/Fat-DeepFFM.ckpt'\
+    --device_target = 'GPU'\
+    --device_id=0  > eval_output.log 2>&1 &
+  OR
+  bash scripts/run_eval.sh  0 GPU  /dataset_path  /ckpt_path
+  ```
+
 # [Script Description](#contents)
 
 ## [Script and Sample Code](#contents)
 
-```path
+```bash
 .
 └─Fat-deepffm
   ├─README.md
@@ -109,6 +134,7 @@ Fat - DeepFFM consists of three parts. The FFM component is a factorization mach
   ├─scripts
     ├─run_alone_train.sh              # launch standalone training(1p) in Ascend
     ├─run_distribute_train.sh         # launch distributed training(8p) in Ascend
+    ├─run_distribute_train_gpu.sh     # launch distributed training(8p) in GPU
     └─run_eval.sh                     # launch evaluating in Ascend
   ├─src
     ├─config.py                       # parameter configuration
@@ -189,6 +215,24 @@ Parameters for both training and evaluation can be set in config.py
 
   The model checkpoint will be saved in the current directory.
 
+- running on GPU
+
+  ```shell
+  bash scripts/run_alone_train.sh [DATASET_PATH] [DEVICE_TARGET] [DO_EVAL]
+  ```
+
+  After training, you'll get some checkpoint files under `./checkpoint` folder by default. The loss value are saved in loss.log file.
+
+  ```log
+  2021-06-19 21:59:10 epoch: 1 step: 5166, loss is 0.46262410283088684
+  2021-06-19 22:12:13 epoch: 2 step: 5166, loss is 0.4792023301124573
+  2021-06-19 22:21:03 epoch: 3 step: 5166, loss is 0.4666571617126465
+  2021-06-19 22:29:54 epoch: 4 step: 5166, loss is 0.44029417634010315
+  ...
+  ```
+
+  The model checkpoint will be saved in the current directory.
+
 ### Distributed Training
 
 - running on Ascend
@@ -198,6 +242,12 @@ Parameters for both training and evaluation can be set in config.py
   ```
 
   The above shell script will run distribute training in the background. You can view the results through the file `log[X]/output.log`. The loss value are saved in loss.log file.
+
+- running on GPU
+
+  ```shell
+   bash scripts/run_distribute_train_gpu.sh 8 /dataset_path
+  ```
 
 ## [Evaluation Process](#contents)
 
@@ -261,37 +311,37 @@ Inference result is saved in current path, you can find result like this in acc.
 
 ### Training Performance
 
-| Parameters                 | Ascend                                                      |
-| -------------------------- | ----------------------------------------------------------- |
-| Model Version              | Fat-DeepFFM                                                      |
-| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8                |
-| uploaded Date              | 09/15/2020 (month/day/year)                                 |
-| MindSpore Version          | 1.2.0                                                 |
-| Dataset                    | Criteo                                                       |
-| Training Parameters        | epoch=30, batch_size=1000, lr=1e-4                          |
-| Optimizer                  | Adam                                                        |
-| Loss Function              | Sigmoid Cross Entropy With Logits                           |
-| outputs                    | AUC                                                    |
-| Loss                       | 0.45                                                        |
-| Speed                      | 1pc: 8.16 ms/step;                                          |
-| Total time                 | 1pc: 4 hours;                                               |
-| Parameters (M)             | 560.34                                                        |
-| Checkpoint for Fine tuning | 87.65M (.ckpt file)                                           |
+| Parameters                 | Ascend                                                      |  GPU
+| -------------------------- | ----------------------------------------------------------- | -------------------------------------------
+| Model Version              | Fat-DeepFFM                                                 | Fat-DeepFFM
+| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8 | NV SMX2 V100-32G
+| uploaded Date              | 09/15/2020 (month/day/year)                                 | 09/04/2021 (month/day/year)
+| MindSpore Version          | 1.2.0                                                       | 1.3.0
+| Dataset                    | Criteo                                                      | Criteo
+| Training Parameters        | epoch=30, batch_size=1000, lr=1e-4                          | epoch=30, batch_size=1000, lr=1e-4
+| Optimizer                  | Adam                                                        | Adam
+| Loss Function              | Sigmoid Cross Entropy With Logits                           | Sigmoid Cross Entropy With Logits
+| outputs                    | AUC                                                         | AUC
+| Loss                       | 0.45                                                        | 0.43
+| Speed                      | 1pc: 8.16 ms/step;                                          | N/A
+| Total time                 | 1pc: 4 hours;                                               | 1pc: 10 hours;
+| Parameters (M)             | 560.34                                                      | 560.34
+| Checkpoint for Fine tuning | 87.65M (.ckpt file)                                         | 89.35M (.ckpt file)
 | Scripts                    | [deepfm script](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/recommend/Fat-DeepFFM) |
 
 ### Inference Performance
 
-| Parameters          | Ascend                      |
-| ------------------- | --------------------------- |
-| Model Version       | DeepFM                      |
-| Resource            | Ascend 910; OS Euler2.8     |
-| Uploaded Date       | 06/20/2021 (month/day/year) |
-| MindSpore Version   | 1.2.0                       |
-| Dataset             | Criteo                      |
-| batch_size          | 1000                        |
-| outputs             | AUC                         |
-| AUC                 | 1pc: 80.90%;                |
-| Model for inference | 87.65M (.ckpt file)         |
+| Parameters          | Ascend                      | GPU
+| ------------------- | --------------------------- | ---------------------------
+| Model Version       | DeepFM                      | DeepFM
+| Resource            | Ascend 910; OS Euler2.8     | NV SMX2 V100-32G; OS Euler3.10
+| Uploaded Date       | 06/20/2021 (month/day/year) | 09/04/2021 (month/day/year)
+| MindSpore Version   | 1.2.0                       | 1.3.0
+| Dataset             | Criteo                      | Criteo
+| batch_size          | 1000                        | 1000
+| outputs             | AUC                         | AUC
+| AUC                 | 1pc: 80.90%;                | 1pc: 79.54%;
+| Model for inference | 87.65M (.ckpt file)         | 89.35M (.ckpt file)
 
 # [Description of Random Situation](#contents)
 
