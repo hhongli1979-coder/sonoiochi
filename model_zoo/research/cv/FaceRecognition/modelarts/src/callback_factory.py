@@ -45,8 +45,6 @@ class ProgressMonitor(Callback):
         self.step_start_time = time.time()
 
     def step_end(self, run_context):
-        cb_params = run_context.original_args()
-        time_used = time.time() - self.step_start_time
         self.step_start_time = time.time()
 
     def end(self, run_context):

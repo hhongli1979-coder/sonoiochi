@@ -36,11 +36,8 @@ from src.metric_factory import get_metric_fc
 from src.loss_factory import get_loss
 from src.lrsche_factory import warmup_step_list, list_to_gen
 from src.callback_factory import ProgressMonitor
-
-from model_utils.moxing_adapter import moxing_wrapper
 from model_utils.config import config
 from model_utils.device_adapter import get_device_id, get_device_num, get_rank_id
-import moxing as mox
 from myexport import run_export_modelarts
 
 mindspore.common.seed.set_seed(1)
@@ -201,14 +198,17 @@ def modelarts_pre_process():
 # @moxing_wrapper(pre_process=modelarts_pre_process)
 def run_train():
     '''这里需要修改一下数据集的路径 改为服务器上的指定地址'''
+
     config.data_dir = args_opt.data_url
     config.ckpt_path = os.path.join(args_opt.train_url, str(get_rank_id()), config.ckpt_path)
 
     '''run train function.'''
+
     config.local_rank = get_rank_id()
     config.world_size = get_device_num()
 
     """ write the logs  """
+
     log_path = os.path.join(config.ckpt_path, 'logs')
     config.logger = get_logger(log_path, config.local_rank)
 
@@ -262,6 +262,7 @@ def run_train():
 
     config.logger.info('get_backbone----in----')
     """ get the backbone """
+
     _backbone = get_backbone(config)
     config.logger.info('get_backbone----out----')
 
@@ -279,15 +280,18 @@ def run_train():
     config.logger.info('network fp16----out----')
 
     """ get the loss function """
+
     criterion_1 = get_loss(config)
     if config.fp16 == 1 and config.model_parallel == 0:
         criterion_1.add_flags_recursive(fp32=True)
 
     """ Check if pre-training is needed by using the parameters in yaml """
+
     network_1 = load_pretrain(config, network_1)
     train_net = BuildTrainNetwork(network_1, criterion_1, config)
 
     """ call warmup_step should behind the config steps_per_epoch 其实就是衰减策略"""
+
     config.lrs = warmup_step_list(config, gamma=0.1)
     lrs_gen = list_to_gen(config.lrs)
     opt = Momentum(params=train_net.trainable_params(), learning_rate=lrs_gen, momentum=config.momentum,
@@ -327,6 +331,7 @@ def run_train():
         if ".ckpt" in file:
             print("--------------file ", file)
             '''冻结参数'''
+
             run_export_modelarts(config.ckpt_path + '/' + file, config.ckpt_path + '/')
 
 

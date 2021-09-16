@@ -27,14 +27,14 @@ from model_utils.config import config
 
 def modelarts_pre_process():
     '''modelarts pre process function.'''
+
     config.file_name = os.path.join(config.output_path, config.file_name)
 
 
 """ this function is to used by modelarts"""
 
-
 def run_export_modelarts(path, outpath):
-    '''run export.'''
+    ''' run export. '''
     config.pre_bn = config.export_pre_bn
     config.inference = config.export_inference
     config.use_se = config.export_use_se
@@ -71,14 +71,12 @@ def run_export_modelarts(path, outpath):
     input_data = np.random.uniform(low=0, high=1.0, size=(config.batch_size, 3, 112, 112)).astype(np.float32)
     tensor_input_data = Tensor(input_data)
 
-    file_path = ckpt_path
     export(network, tensor_input_data, file_name=outpath + config.file_name, file_format=config.file_format)
     print('-----------------------export model success, save file:{}-----------------------'.format(
         outpath + config.file_name))
 
 
 """ this function you can directly run it ,just modify the base_config.yaml """
-
 
 @moxing_wrapper(pre_process=modelarts_pre_process)
 def run_export():

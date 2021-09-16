@@ -1,4 +1,4 @@
-#coding = utf-8
+# coding = utf-8
 # Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the BSD 3-Clause License  (the "License");
@@ -216,8 +216,8 @@ def run_eval(test_img_predix, test_img_list, dis_img_predix, dis_img_list):
             keyVec.push_back(key)
 
         infer_result = stream_manager_api.GetProtobuf(stream_name, unique_id, keyVec)
-        """Since the output of mxpi_tensorinfer is tensorpackagelist, it needs a corresponding data type for storage, 
-        create a data type """
+        """ Since the output of mxpi_tensorinfer is tensorpackagelist, it needs a corresponding data type for storage"""
+        """ create a data type """
         result = MxpiDataType.MxpiTensorPackageList()
         result.ParseFromString(infer_result[0].messageBuf)
         """ 这里的dtype是获取模型推理之后的结构的数据类型 如果在转换成om的时候 没有添加output_type=FP32 那么就需要将dtype=float16才行  """
@@ -332,8 +332,7 @@ if __name__ == '__main__':
 
     test_img_list = [os.path.join(test_dir, config.test_img_list_jk),
                      os.path.join(test_dir, config.test_img_list_zj)]
-    dis_img_predix = [os.path.join(test_dir, config.dis_img_predix), ]
-    dis_img_list = [os.path.join(test_dir, config.dis_img_list), ]
+    dis_img_predix = [os.path.join(test_dir, config.dis_img_predix)]
+    dis_img_list = [os.path.join(test_dir, config.dis_img_list)]
 
     run_eval(test_img_predix, test_img_list, dis_img_predix, dis_img_list)
-
