@@ -104,7 +104,7 @@ def overlap_ratio(rect1, rect2):
 
             # compute the intersection over union by taking the intersection
             # area and dividing it by the sum of prediction + ground-truth
-            # areas - the interesection area
+            # areas - the intersection area
             _iou = interArea / float(boxAArea + boxBArea - interArea)
 
             if _iou < 0:
@@ -133,7 +133,7 @@ def overlap_ratio(rect1, rect2):
 
         # compute the intersection over union by taking the intersection
         # area and dividing it by the sum of prediction + ground-truth
-        # areas - the interesection area
+        # areas - the intersection area
         iou = interArea / float(boxAArea + boxBArea - interArea)
 
         if iou < 0:

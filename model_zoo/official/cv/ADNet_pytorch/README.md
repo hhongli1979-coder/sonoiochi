@@ -85,7 +85,7 @@ Requirements:
                 ├── vot15-otb.txt
         ├── (various python files)
 ├── scripts
-        (scripts for replicating experiement results)
+        (scripts for replicating experiment results)
 ├── work
         (default folder to store logs/models)
 ├── vggm.pth
