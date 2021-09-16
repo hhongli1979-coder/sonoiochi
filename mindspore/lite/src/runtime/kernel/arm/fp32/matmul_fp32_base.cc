@@ -304,7 +304,7 @@ void MatmulFp32BaseCPUKernel::init_global_variable() {
   vec_matmul_ = false;
 }
 
-int MatmulFp32BaseCPUKernel::Init() {
+int MatmulFp32BaseCPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
   init_global_variable();
