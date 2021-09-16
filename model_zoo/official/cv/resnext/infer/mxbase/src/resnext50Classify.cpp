@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021. Huawei Technologies Co., Ltd. All rights reserved.
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,8 +29,8 @@ namespace {
     const uint32_t VPC_H_ALIGN = 2;
 }
 
-APP_ERROR resnext50Classify::Init(const InitParam &initParam)
-{   deviceId_ = initParam.deviceId;
+APP_ERROR resnext50Classify::Init(const InitParam &initParam) {  
+    deviceId_ = initParam.deviceId;
     APP_ERROR ret = MxBase::DeviceManager::GetInstance()->InitDevices();
     if (ret != APP_ERR_OK) {
         LogError << "Init devices failed, ret=" << ret << ".";
@@ -81,8 +81,8 @@ APP_ERROR resnext50Classify::Init(const InitParam &initParam)
     return APP_ERR_OK;
 }
 
-APP_ERROR resnext50Classify::DeInit()
-{   dvppWrapper_->DeInit();
+APP_ERROR resnext50Classify::DeInit() {
+    dvppWrapper_->DeInit();
     model_->DeInit();
     post_->DeInit();
     MxBase::DeviceManager::GetInstance()->DestroyDevices();
@@ -90,26 +90,26 @@ APP_ERROR resnext50Classify::DeInit()
     return APP_ERR_OK;
 }
 
-APP_ERROR resnext50Classify::ReadImage(const std::string &imgPath, cv::Mat &imageMat)
-{   imageMat = cv::imread(imgPath, cv::IMREAD_COLOR);
+APP_ERROR resnext50Classify::ReadImage(const std::string &imgPath, cv::Mat &imageMat) {
+    imageMat = cv::imread(imgPath, cv::IMREAD_COLOR);
     return APP_ERR_OK;
 }
 
-APP_ERROR resnext50Classify::Resize(const cv::Mat &srcImageMat, cv::Mat &dstImageMat)
-{   static constexpr uint32_t resizeHeight = 256;
+APP_ERROR resnext50Classify::Resize(const cv::Mat &srcImageMat, cv::Mat &dstImageMat) {
+    static constexpr uint32_t resizeHeight = 256;
     static constexpr uint32_t resizeWidth = 256;
     cv::resize(srcImageMat, dstImageMat, cv::Size(resizeHeight, resizeWidth));
     return APP_ERR_OK;
 }
 
-APP_ERROR resnext50Classify::Crop(const cv::Mat &srcMat, cv::Mat &dstMat)
-{   static cv::Rect rectOfImg(16, 16, 224, 224);
+APP_ERROR resnext50Classify::Crop(const cv::Mat &srcMat, cv::Mat &dstMat) {
+    static cv::Rect rectOfImg(16, 16, 224, 224);
     dstMat = srcMat(rectOfImg).clone();
     return APP_ERR_OK;
 }
 
-APP_ERROR resnext50Classify::CVMatToTensorBase(const cv::Mat &imageMat, MxBase::TensorBase &tensorBase)
-{   const uint32_t dataSize = imageMat.cols * imageMat.rows * imageMat.channels();
+APP_ERROR resnext50Classify::CVMatToTensorBase(const cv::Mat &imageMat, MxBase::TensorBase &tensorBase) {
+    const uint32_t dataSize = imageMat.cols * imageMat.rows * imageMat.channels();
     MxBase::MemoryData MemoryDataDst(dataSize, MxBase::MemoryData::MEMORY_DEVICE, deviceId_);
     MxBase::MemoryData MemoryDataSrc(imageMat.data, dataSize, MxBase::MemoryData::MEMORY_HOST_MALLOC);
     APP_ERROR ret = MxBase::MemoryHelper::MxbsMallocAndCopy(MemoryDataDst, MemoryDataSrc);
@@ -124,8 +124,8 @@ APP_ERROR resnext50Classify::CVMatToTensorBase(const cv::Mat &imageMat, MxBase::
 }
 
 APP_ERROR resnext50Classify::Inference(const std::vector<MxBase::TensorBase> &inputs,
-                                             std::vector<MxBase::TensorBase> &outputs)
-{   auto dtypes = model_->GetOutputDataType();
+                                             std::vector<MxBase::TensorBase> &outputs) {
+    auto dtypes = model_->GetOutputDataType();
     for (size_t i = 0; i < modelDesc_.outputTensors.size(); ++i) {
         std::vector<uint32_t> shape = {};
         for (size_t j = 0; j < modelDesc_.outputTensors[i].tensorDims.size(); ++j) {
@@ -154,8 +154,8 @@ APP_ERROR resnext50Classify::Inference(const std::vector<MxBase::TensorBase> &in
 }
 
 APP_ERROR resnext50Classify::PostProcess(const std::vector<MxBase::TensorBase> &inputs,
-                                               std::vector<std::vector<MxBase::ClassInfo>> &clsInfos)
-{   APP_ERROR ret = post_->Process(inputs, clsInfos);
+                                               std::vector<std::vector<MxBase::ClassInfo>> &clsInfos) {
+    APP_ERROR ret = post_->Process(inputs, clsInfos);
     if (ret != APP_ERR_OK) {
         LogError << "Process failed, ret=" << ret << ".";
         return ret;
@@ -163,8 +163,8 @@ APP_ERROR resnext50Classify::PostProcess(const std::vector<MxBase::TensorBase> &
     return APP_ERR_OK;
 }
 
-APP_ERROR resnext50Classify::Process(const std::string &imgPath)
-{   cv::Mat imageMat;
+APP_ERROR resnext50Classify::Process(const std::string &imgPath) {
+    cv::Mat imageMat;
     APP_ERROR ret = ReadImage(imgPath, imageMat);
     if (ret != APP_ERR_OK) {
         LogError << "ReadImage failed, ret=" << ret << ".";
@@ -211,8 +211,8 @@ APP_ERROR resnext50Classify::Process(const std::string &imgPath)
 
 
 APP_ERROR resnext50Classify::SaveResult(const std::string &imgPath, \
-                                      const std::vector< std::vector<MxBase::ClassInfo>> &BatchClsInfos)
-{   uint32_t batchIndex = 0;
+                                      const std::vector< std::vector<MxBase::ClassInfo>> &BatchClsInfos) {
+    uint32_t batchIndex = 0;
     std::string fileName = imgPath.substr(imgPath.find_last_of("/") + 1);
     size_t dot = fileName.find_last_of(".");
     for (const auto &clsInfos : BatchClsInfos) {

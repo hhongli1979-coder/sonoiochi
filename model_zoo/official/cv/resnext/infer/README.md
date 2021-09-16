@@ -572,7 +572,7 @@ python3.7 task_metric.py ../mxbase/mx_pred_result.txt imagenet2012_val.txt resne
 
 - 第一个参数（../mxbase/mx_pred_result.txt）：推理结果保存路径。
 - 第二个参数（imagenet2012_val.txt）：验证集标签文件。
-- 第三个参数（resnext50_mx_pred_result_acc.json）：结果文件
+- 第三个参数（resnext50_mxbase_pred_result_acc.json）：结果文件
 - 第四个参数（5）："1"表示TOP-1准确率，“5”表示TOP-5准确率。
 
 8、查看推理精度结果
