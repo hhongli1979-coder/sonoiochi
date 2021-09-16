@@ -32,52 +32,45 @@ extern uint32_t g_fp;
 extern uint32_t g_fn;
 
 struct InitParam {
-  uint32_t deviceId;
-  std::string labelPath;
-  std::string modelPath;
-  uint32_t classNum;
+    uint32_t deviceId;
+    std::string labelPath;
+    std::string modelPath;
+    uint32_t classNum;
 };
 
 enum DataIndex {
-  INPUT_IDS = 0,
-  INPUT_MASK = 1,
-  TOKEN_TYPE = 2,
+    INPUT_IDS = 0,
+    INPUT_MASK = 1,
+    TOKEN_TYPE = 2,
 };
 
 class TextCnnBase {
- public:
-  APP_ERROR init(const InitParam &initParam);
-  APP_ERROR de_init();
-  APP_ERROR inference(const std::vector<MxBase::TensorBase> &inputs,
-                      std::vector<MxBase::TensorBase> *outputs);
-  APP_ERROR process(const std::string &inferPath, const std::string &fileName,
-                    bool eval);
-  APP_ERROR post_process(std::vector<MxBase::TensorBase> *outputs,
-                         std::vector<uint32_t> *argmax);
+   public:
+    APP_ERROR init(const InitParam &initParam);
+    APP_ERROR de_init();
+    APP_ERROR inference(const std::vector<MxBase::TensorBase> &inputs,
+                        std::vector<MxBase::TensorBase> *outputs);
+    APP_ERROR process(const std::string &inferPath, const std::string &fileName, bool eval);
+    APP_ERROR post_process(std::vector<MxBase::TensorBase> *outputs, std::vector<uint32_t> *argmax);
 
- protected:
-  APP_ERROR read_tensor_from_file(const std::string &file, uint32_t *data,
-                                  uint32_t size);
-  APP_ERROR read_input_tensor(const std::string &fileName, uint32_t index,
-                              std::vector<MxBase::TensorBase> *inputs);
-  APP_ERROR load_labels(const std::string &labelPath,
-                        std::vector<std::string> *labelMap);
-  APP_ERROR read_input_tensor(const std::string &fileName,
-                              const std::vector<uint32_t> &argmax);
-  APP_ERROR write_result(const std::string &fileName,
-                         const std::vector<uint32_t> &argmax);
-  APP_ERROR count_predict_result(const std::string &labelFile,
-                                 const std::vector<uint32_t> &argmax);
-  void get_cluner_label(
-      const std::vector<uint32_t> &argmax,
-      std::multimap<std::string, std::vector<uint32_t>> *clunerMap);
+   protected:
+    APP_ERROR read_tensor_from_file(const std::string &file, uint32_t *data, uint32_t size);
+    APP_ERROR read_input_tensor(const std::string &fileName, uint32_t index,
+                                std::vector<MxBase::TensorBase> *inputs);
+    APP_ERROR load_labels(const std::string &labelPath, std::vector<std::string> *labelMap);
+    APP_ERROR read_input_tensor(const std::string &fileName, const std::vector<uint32_t> &argmax);
+    APP_ERROR write_result(const std::string &fileName, const std::vector<uint32_t> &argmax);
+    APP_ERROR count_predict_result(const std::string &labelFile,
+                                   const std::vector<uint32_t> &argmax);
+    void get_cluner_label(const std::vector<uint32_t> &argmax,
+                          std::multimap<std::string, std::vector<uint32_t>> *clunerMap);
 
- private:
-  std::shared_ptr<MxBase::DvppWrapper> dvppWrapper_;
-  std::shared_ptr<MxBase::ModelInferenceProcessor> model_;
-  MxBase::ModelDesc modelDesc_ = {};
-  std::vector<std::string> labelMap_ = {};
-  uint32_t deviceId_ = 0;
-  uint32_t classNum_ = 0;
+   private:
+    std::shared_ptr<MxBase::DvppWrapper> dvppWrapper_;
+    std::shared_ptr<MxBase::ModelInferenceProcessor> model_;
+    MxBase::ModelDesc modelDesc_ = {};
+    std::vector<std::string> labelMap_ = {};
+    uint32_t deviceId_ = 0;
+    uint32_t classNum_ = 0;
 };
 #endif
