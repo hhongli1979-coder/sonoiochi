@@ -22,6 +22,7 @@
 #include <string>
 #include <memory>
 #include <functional>
+#include "include/api/dual_abi_helper.h"
 #else
 #include <stdint.h>
 #include <stdlib.h>
@@ -51,6 +52,7 @@ class MSTensor;
 
 namespace lite {
 struct DeviceContext;
+struct DeviceContextChar;
 struct LiteQuantParam;
 }  // namespace lite
 
@@ -654,6 +656,11 @@ using KernelCallBack = std::function<bool(Vector<tensor::MSTensor *> inputs, Vec
 namespace lite {
 using String = std::string;
 using DeviceContextVector = std::vector<DeviceContext>;
+using DeviceContextVectorChar = std::vector<DeviceContextChar>;
+
+Vector<Vector<char> > MS_API MSTensorToChar(const tensor::MSTensor *tensor);
+
+int MS_API StringsToMSTensor(const Vector<Vector<char> > &inputs, tensor::MSTensor *tensor);
 
 /// \brief Set data of MSTensor from string vector.
 ///
@@ -661,12 +668,16 @@ using DeviceContextVector = std::vector<DeviceContext>;
 /// \param[out] MSTensor.
 ///
 /// \return STATUS as an error code of this interface, STATUS is defined in errorcode.h.
-int MS_API StringsToMSTensor(const Vector<String> &inputs, tensor::MSTensor *tensor);
+inline int MS_API StringsToMSTensor(const Vector<String> &inputs, tensor::MSTensor *tensor) {
+  return StringsToMSTensor(VectorStringToChar(inputs), tensor);
+}
 
 /// \brief Get string vector from MSTensor.
 /// \param[in] MSTensor.
 /// \return string vector.
-Vector<String> MS_API MSTensorToStrings(const tensor::MSTensor *tensor);
+inline Vector<String> MS_API MSTensorToStrings(const tensor::MSTensor *tensor) {
+  return VectorCharToString(MSTensorToChar(tensor));
+}
 }  // namespace lite
 #endif  // NOT_USE_STL
 }  // namespace mindspore

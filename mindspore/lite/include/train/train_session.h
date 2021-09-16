@@ -16,7 +16,9 @@
 #ifndef MINDSPORE_LITE_INCLUDE_TRAIN_TRAIN_SESSION_H_
 #define MINDSPORE_LITE_INCLUDE_TRAIN_TRAIN_SESSION_H_
 #include <string>
+#include <vector>
 #include "include/lite_session.h"
+#include "include/api/dual_abi_helper.h"
 
 namespace mindspore {
 namespace session {
@@ -30,10 +32,9 @@ class TrainSession {
   /// \param[in] train_mode training mode to initialize Session with
   ///
   /// \return Pointer of MindSpore LiteSession
-  static LiteSession *CreateTransferSession(const std::string &filename_backbone, const std::string &filename_head,
-                                            const lite::Context *context, bool train_mode = false,
-                                            const lite::TrainCfg *cfg = nullptr);
-
+  inline static LiteSession *CreateTransferSession(const std::string &filename_backbone,
+                                                   const std::string &filename_head, const lite::Context *context,
+                                                   bool train_mode = false, const lite::TrainCfg *cfg = nullptr);
   /// \brief Static method to create a TrainSession object
   ///
   /// \param[in] filename name of flatbuffer that holds the flatbuffer
@@ -42,9 +43,27 @@ class TrainSession {
   /// \param[in] cfg training configuration, set to null for default configuration
   ///
   /// \return Pointer of MindSpore LiteSession
-  static LiteSession *CreateTrainSession(const std::string &filename, const lite::Context *context,
+  inline static LiteSession *CreateTrainSession(const std::string &filename, const lite::Context *context,
+                                                bool train_mode = false, const lite::TrainCfg *cfg = nullptr);
+
+ private:
+  static LiteSession *CreateTransferSession(const std::vector<char> &filename_backbone,
+                                            const std::vector<char> &filename_head, const lite::Context *context,
+                                            bool train_mode = false, const lite::TrainCfg *cfg = nullptr);
+  static LiteSession *CreateTrainSession(const std::vector<char> &filename, const lite::Context *context,
                                          bool train_mode = false, const lite::TrainCfg *cfg = nullptr);
 };
+
+LiteSession *TrainSession::CreateTransferSession(const std::string &filename_backbone, const std::string &filename_head,
+                                                 const lite::Context *context, bool train_mode,
+                                                 const lite::TrainCfg *cfg) {
+  return CreateTransferSession(StringToChar(filename_backbone), StringToChar(filename_head), context, train_mode, cfg);
+}
+
+LiteSession *TrainSession::CreateTrainSession(const std::string &filename, const lite::Context *context,
+                                              bool train_mode, const lite::TrainCfg *cfg) {
+  return CreateTrainSession(StringToChar(filename), context, train_mode, cfg);
+}
 }  // namespace session
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_INCLUDE_TRAIN_TRAIN_SESSION_H_

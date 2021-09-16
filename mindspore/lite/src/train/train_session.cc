@@ -1080,9 +1080,9 @@ int TrainSession::UpdateFeatureMaps(const std::vector<tensor::MSTensor *> &featu
   return RET_OK;
 }
 }  // namespace lite
-
-session::LiteSession *session::TrainSession::CreateTrainSession(const std::string &fn, const lite::Context *context,
-                                                                bool train_mode, const lite::TrainCfg *cfg) {
+session::LiteSession *session::TrainSession::CreateTrainSession(const std::vector<char> &fn,
+                                                                const lite::Context *context, bool train_mode,
+                                                                const lite::TrainCfg *cfg) {
   if (context == nullptr) {
     MS_LOG(ERROR) << "context cannot be nullptr";
     return nullptr;
@@ -1106,7 +1106,7 @@ session::LiteSession *session::TrainSession::CreateTrainSession(const std::strin
     return nullptr;
   }
 
-  std::string filename = fn;
+  std::string filename = CharToString(fn);
   if (filename.substr(filename.find_last_of(".") + 1) != "ms") {
     filename = filename + ".ms";
   }
