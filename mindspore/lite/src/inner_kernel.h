@@ -59,24 +59,24 @@ class InnerKernel : public Kernel {
       return ret;
     }
 
-    // Support ZeroShape
-    size_t zero_shape_num = 0;
-    for (auto tensor : this->out_tensors()) {
-      for (size_t i = 0; i < tensor->shape().size(); i++) {
-        if (tensor->shape()[i] == 0) {
-          zero_shape_num++;
-          break;
-        }
-      }
-    }
+//    // Support ZeroShape
+//    size_t zero_shape_num = 0;
+//    for (auto tensor : this->out_tensors()) {
+//      for (size_t i = 0; i < tensor->shape().size(); i++) {
+//        if (tensor->shape()[i] == 0) {
+//          zero_shape_num++;
+//          break;
+//        }
+//      }
+//    }
 
-    if (zero_shape_num != this->out_tensors().size()) {
-      auto ret = Run();
-      if (lite::RET_OK != ret) {
-        MS_LOG(ERROR) << "run kernel failed, name: " << this->name();
-        return ret;
-      }
+//    if (zero_shape_num != this->out_tensors().size()) {
+    ret = Run();
+    if (lite::RET_OK != ret) {
+      MS_LOG(ERROR) << "run kernel failed, name: " << this->name();
+      return ret;
     }
+//    }
 
     ret = PostProcess();
     if (lite::RET_OK != ret) {
