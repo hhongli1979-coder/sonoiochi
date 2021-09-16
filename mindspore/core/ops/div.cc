@@ -14,39 +14,43 @@
  * limitations under the License.
  */
 
-#include <map>
-#include <string>
-#include <vector>
-#include <memory>
 #include "ops/div.h"
 #include "ops/op_utils.h"
-#include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
+abstract::ShapePtr DivInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   return BroadCastInferShape(prim_name, input_args);
 }
 
-TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
+TypePtr DivInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  auto prim_name = prim->name();
+  auto x_dtype = input_args[kInputIndex0]->BuildType();
+  auto y_dtype = input_args[kInputIndex1]->BuildType();
+
+  auto valid_type_set = all_types;
+  valid_type_set.insert({kTensorType});
+
+  (void)CheckAndConvertUtils::CheckSubClass("x_type", x_dtype, valid_type_set, prim_name);
+  (void)CheckAndConvertUtils::CheckSubClass("y_type", y_dtype, valid_type_set, prim_name);
+
+  if (!IsSubType(x_dtype, kTensorType) && !IsSubType(y_dtype, kTensorType)) {
+    MS_EXCEPTION(TypeError) << "the x_type " << x_dtype->ToString() << "  y_type " << y_dtype->ToString()
+                            << " must have at least one is tensor";
   }
-  std::map<std::string, TypePtr> types;
-  (void)types.emplace("x", input_args[0]->BuildType());
-  (void)types.emplace("y", input_args[1]->BuildType());
-  return CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types, prim->name());
+  return x_dtype;
 }
 }  // namespace
 
 AbstractBasePtr DivInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                          const std::vector<AbstractBasePtr> &input_args) {
-  return std::make_shared<abstract::AbstractTensor>(InferType(primitive, input_args),
-                                                    InferShape(primitive, input_args)->shape());
+  const int64_t input_num = 2;
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
+
+  return abstract::MakeAbstract(DivInferShape(primitive, input_args), DivInferType(primitive, input_args));
 }
 REGISTER_PRIMITIVE_C(kNameDiv, Div);
 }  // namespace ops

@@ -2533,14 +2533,6 @@ class Div(_MathBinaryOp):
         Float32
     """
 
-    def infer_value(self, x, y):
-        if x is not None and y is not None:
-            x = x.asnumpy()
-            y = y.asnumpy()
-            out = np.array(x / y, x.dtype)
-            return Tensor(out)
-        return None
-
 
 class DivNoNan(_MathBinaryOp):
     """
