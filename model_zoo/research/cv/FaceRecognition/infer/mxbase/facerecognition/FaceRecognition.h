@@ -23,14 +23,14 @@
 #include "ClassPostProcessors/Resnet50PostProcess.h"
 #include "MxBase/Tensor/TensorContext/TensorContext.h"
 
-#include<iostream>
-#include<fstream>
-#include<string>
-#include<sstream>
-#include<vector>
-#include<time.h>
-#include<cmath>
-#include<map>
+#include <iostream>
+#include <fstream>
+#include <string>
+#include <sstream>
+#include <vector>
+#include <time.h>
+#include <cmath>
+#include <map>
 #include <numeric>
 
 using namespace std;
