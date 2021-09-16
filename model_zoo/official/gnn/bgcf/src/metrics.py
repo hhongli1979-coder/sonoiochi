@@ -22,7 +22,7 @@ import os
 import numpy as np
 import pickle
 from src.utils import convert_item_id
-
+from src.config import argparse, parser_args
 
 def ndcg_k(actual, predicted, topk):
     """Calculates the normalized discounted cumulative gain at k"""
@@ -143,15 +143,16 @@ class BGCFEvaluate:
 
     def eval_with_rep(self, user_rep, item_rep, parser):
         
-        with open('/cache/train/test_set.pkl', 'wb') as file:
-            pickle.dump(self.test_set, file)
-        with open('/cache/train/train_set.pkl', 'wb') as file:
-            pickle.dump(self.train_set, file)
+        if parser_args().device_target == "Ascend":
+            with open('/cache/train/test_set.pkl', 'wb') as file:
+                pickle.dump(self.test_set, file)
+            with open('/cache/train/train_set.pkl', 'wb') as file:
+                pickle.dump(self.train_set, file)
 
-        with open('/cache/train/item_deg_dict.pkl', 'wb') as file:
-            pickle.dump(self.item_deg_dict, file)
-        with open('/cache/train/item_full_set.pkl', 'wb') as file:
-            pickle.dump(self.item_full_set, file)
+            with open('/cache/train/item_deg_dict.pkl', 'wb') as file:
+                pickle.dump(self.item_deg_dict, file)
+            with open('/cache/train/item_full_set.pkl', 'wb') as file:
+                pickle.dump(self.item_full_set, file)
 
         """Evaluation with user and item rep"""
         result = {'recall': np.zeros(len(self.Ks)), 'ndcg': np.zeros(len(self.Ks)),

@@ -26,7 +26,7 @@ from mindspore.common import dtype as mstype
 from mindspore.common.parameter import ParameterTuple
 import pickle
 from src.utils import convert_item_id
-
+from src.config import argparse, parser_args
 
 def TestBGCF(forward_net, num_user, num_item, input_dim, test_graph_dataset):
     """BGCF test wrapper"""
@@ -66,8 +66,10 @@ def TestBGCF(forward_net, num_user, num_item, input_dim, test_graph_dataset):
 
         user_reps += user_rep.asnumpy()
         item_reps += item_rep.asnumpy()
-    with open('/cache/train/test_inputs.pkl', 'wb') as file:
-        pickle.dump(test_inputs, file)
+
+    if parser_args().device_target == "Ascend":
+        with open('/cache/train/test_inputs.pkl', 'wb') as file:
+            pickle.dump(test_inputs, file)
     user_reps /= 50
     item_reps /= 50
     return user_reps, item_reps
