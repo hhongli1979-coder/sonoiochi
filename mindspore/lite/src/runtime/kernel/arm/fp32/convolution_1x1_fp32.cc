@@ -178,7 +178,8 @@ void Convolution1x1CPUKernel::PackMatmulInput(const float *src_ptr, float *dst_p
 #elif defined(ENABLE_SSE)
   RowMajor2Col4Major(src_ptr, dst_ptr, row, col);
 #else
-  RowMajor2Col12Major(src_ptr, dst_ptr, row, col);
+  // RowMajor2Col12Major(src_ptr, dst_ptr, row, col);
+  RowMajor2Col24Major(src_ptr, dst_ptr, row, col);
 #endif
 }
 
@@ -299,10 +300,11 @@ void Convolution1x1CPUKernel::PackWeight() {
   MS_ASSERT(filter_tensor->data_c() != nullptr);
 #ifdef ENABLE_AVX
   RowMajor2Col16Major(reinterpret_cast<float *>(filter_tensor->data_c()), weight_ptr_, output_channel, input_channel);
-#elif defined(ENABLE_ARM32)
-  RowMajor2Col4Major(reinterpret_cast<float *>(filter_tensor->data_c()), weight_ptr_, output_channel, input_channel);
+// #elif defined(ENABLE_ARM32)
 #else
-  RowMajor2Col8Major(reinterpret_cast<float *>(filter_tensor->data_c()), weight_ptr_, output_channel, input_channel);
+  RowMajor2Col4Major(reinterpret_cast<float *>(filter_tensor->data_c()), weight_ptr_, output_channel, input_channel);
+// #else
+//  RowMajor2Col8Major(reinterpret_cast<float *>(filter_tensor->data_c()), weight_ptr_, output_channel, input_channel);
 #endif
 }
 

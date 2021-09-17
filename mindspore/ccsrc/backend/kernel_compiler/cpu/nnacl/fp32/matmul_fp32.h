@@ -57,6 +57,8 @@ void RowMajor2Col32Major(const float *src_ptr, float *dst_ptr, int row, int col)
 #ifdef ENABLE_ARM64
 void MatmulFloatNeon64(const float *a, const float *b, float *c, const float *bias, int act_type, int depth, int row,
                        int col, size_t stride, size_t writeNhwc, size_t WriteWino);
+void MatmulFloatNeon64Opt_24(const float *a, const float *b, float *c, const float *bias, int act_type, int depth, int row,
+                       int col, size_t stride, size_t writeMode);
 void MatmulFloatNeon64Opt(const float *a, const float *b, float *c, const float *bias, int act_type, int depth, int row,
                           int col, size_t stride, size_t write_mode);
 void MatmulFloatNeon64OptRow8(const float *a, const float *b, float *c, const float *bias, int act_type, int depth,

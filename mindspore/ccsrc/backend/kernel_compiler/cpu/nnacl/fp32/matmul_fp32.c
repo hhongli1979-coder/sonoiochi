@@ -359,6 +359,46 @@ void RowMajor2Col12Major(const float *src_ptr, float *dst_ptr, int row, int col)
   }
 }
 
+#define C24NUM 24
+void RowMajor2Col24Major(const float *src_ptr, float *dst_ptr, int row, int col) {
+    const float *src_r = src_ptr;
+    float *dst_r = dst_ptr;
+    size_t ri = 0;
+    for (; ri < (row / C24NUM * C24NUM); ri += C24NUM) {
+        size_t ci = 0;
+        for (; ci < (col / C4NUM * C4NUM); ci += C4NUM) {
+            const float* src_c = src_r + ci;
+            float* dst_c = dst_r + C24NUM * ci;
+
+            for (int tr = 0; tr < C24NUM; tr++) {
+                for (int tc = 0; tc < C4NUM; tc++) {
+                    dst_c[tc * C24NUM + tr] = src_c[tr * col + tc];
+                }
+            }
+        }
+        for (; ci < col; ci++) {
+            const float *src_c = src_r + ci;
+            float* dst_c = dst_r + ci * C24NUM;
+            for (size_t i = 0; i < C24NUM; i++) {
+                dst_c[i] = src_c[i * col];
+            }
+        }
+        src_r += C24NUM * col;
+        dst_r += C24NUM * col;
+    }
+    for (; ri < row; ri++, dst_r++, src_r += col) {
+        for (size_t i = 0; i < col; i++) {
+            dst_r[i * C24NUM] = src_r[i];
+        }
+    }
+    for (; ri < UP_ROUND(row, C24NUM); ri++, dst_r++) {
+        for (size_t i = 0; i < col; i++) {
+            dst_r[i * C24NUM] = 0;
+        }
+    }
+    return;
+}
+
 #ifdef ENABLE_ARM64
 void RowMajor2Col8Major_arm64(const float *src_c, float *dst_c, size_t col) {
   size_t stride = col * sizeof(float);
@@ -1045,7 +1085,8 @@ void MatMulOpt(const float *a, const float *b, float *c, const float *bias, ActT
   if (out_type == OutType_C8) {
     MatmulFloatNeon64(a, b, c, bias, (int)act_type, deep, row, col, stride, 0, 0);
   } else {
-    MatmulFloatNeon64Opt(a, b, c, bias, (int)act_type, deep, row, col, stride, (int)(out_type));
+    // MatmulFloatNeon64Opt(a, b, c, bias, (int)act_type, deep, row, col, stride, (int)(out_type));
+    MatmulFloatNeonOpt64_24(a, b, c, bias, (int)act_type, deep, row, col, stride, (int)(out_type));
   }
 #elif ENABLE_ARM32
   if (out_type == OutType_C8) {
