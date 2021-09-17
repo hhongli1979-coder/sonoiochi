@@ -1007,15 +1007,12 @@ void KernelRuntime::AssignStaticMemoryValueNode(session::KernelGraph *graph) {
     MS_EXCEPTION_IF_NULL(value_node);
     if (NodeOutputDeviceAddressExist(value_node, 0)) {
       MS_LOG(DEBUG) << "value_node[" << value_node->DebugString() << "] address already exist";
-
-      // TODO(jojo): PyNaitve Infer ?
       auto device_address = AnfAlgo::GetMutableOutputAddr(value_node, 0);
       if (device_address->ptr_ == nullptr) {
         if (ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER)) {
           if (!mem_manager_->MallocMemFromMemPool(device_address, device_address->size_)) {
             MS_LOG(EXCEPTION) << "MallocMemFromMemPool failed";
           }
-
         } else {
           if (mem_manager_->MallocMem(kStaticMem, device_address->size_, device_address, graph->graph_id())) {
             MS_LOG(EXCEPTION) << "MallocMem kStaticMem failed";
