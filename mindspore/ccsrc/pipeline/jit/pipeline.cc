@@ -34,6 +34,7 @@
 #include "debug/anf_ir_dump.h"
 #include "debug/dump_proto.h"
 #include "debug/anf_ir_utils.h"
+#include "debug/common.h"
 #include "utils/config_manager.h"
 #include "utils/convert_utils.h"
 #include "utils/convert_utils_py.h"
@@ -45,7 +46,6 @@
 #include "backend/session/executor_manager.h"
 #include "debug/trace.h"
 #include "debug/draw.h"
-#include "debug/common.h"
 #include "pipeline/pynative/pynative_execute.h"
 #include "frontend/optimizer/py_pass_manager.h"
 #include "pybind_api/pybind_patch.h"
@@ -113,13 +113,14 @@ std::unordered_map<abstract::AbstractBasePtrList, uint64_t, abstract::AbstractBa
 
 namespace {
 constexpr char kCompileCacheFilePath[] = "compile_cache.mindir";
-
+#ifdef ENABLE_DUMP_IR
 std::string GetBaseNameForIR(int64_t stage_idx, const std::string &action_name) {
   std::ostringstream oss;
   int spaces = 2;
   oss << std::setfill('0') << std::setw(spaces) << stage_idx << "_" << action_name;
   return oss.str();
 }
+#endif
 
 AbstractBasePtr ArgsToAbstract(const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(value);
@@ -909,7 +910,6 @@ void Pipeline::Run(const std::string &phase) {
         }
         MS_LOG(INFO) << "Recording FuncGraph in pipeline end.";
       }
-#endif
 
       if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG) && graph != nullptr) {
         user_graph = graph;
@@ -926,6 +926,7 @@ void Pipeline::Run(const std::string &phase) {
         // generate IR file in a heavily commented format, which can also be reloaded
         ExportIR(base_name + ".dat", graph);
       }
+#endif
       i++;
 #ifdef ENABLE_TIMELINE
       dump_time.Record(action.first, GetTime(), false);
@@ -937,9 +938,11 @@ void Pipeline::Run(const std::string &phase) {
   MsProfile::Reset();
 #endif
 
+#ifdef ENABLE_DUMP_IR
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG) && (user_graph != nullptr)) {
     draw::DrawUserFuncGraph("ModelDigraph.dot", user_graph);
   }
+#endif
   MS_LOG(INFO) << "End";
 }
 
@@ -1265,8 +1268,9 @@ void InitHccl() {
   uint32_t device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
 #if ENABLE_D
   bool task_sink = true;
-  auto single_op = std::getenv(kGraphOpRun);
-  if (single_op && std::string(single_op) == "1") {
+  auto single_op = common::GetEnv(kGraphOpRun);
+  auto enable_mem_scheduler = common::GetEnv(kEnableMemScheduler);
+  if (single_op == "1" || enable_mem_scheduler == "1") {
     task_sink = false;
   }
   auto mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
@@ -1345,12 +1349,14 @@ FuncGraphPtr LoadMindIR(const std::string &file_name, char *dec_key, const size_
                         const std::string &dec_mode) {
   auto func_graph =
     mindspore::LoadMindIR(file_name, false, reinterpret_cast<unsigned char *>(dec_key), key_len, dec_mode);
+#ifdef ENABLE_DUMP_IR
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
   if (save_graphs) {
     DumpIR("load.ir", func_graph);
   }
+#endif
   return func_graph;
 }
 

@@ -140,7 +140,7 @@ void MindrtExecutor::TransferGraphOutput() {
     if (src_tensor->data_type() == kNumberTypeFloat16) {
       dst_tensor->MallocData();
       Fp16ToFloat32(reinterpret_cast<uint16_t *>(src_tensor->MutableData()),
-                    reinterpret_cast<float *>(dst_tensor->data_c()), dst_tensor->ElementsNum());
+                    reinterpret_cast<float *>(dst_tensor->data()), dst_tensor->ElementsNum());
     } else {
       dst_tensor->set_data(src_tensor->data());
       src_tensor->set_data(nullptr);
@@ -171,12 +171,11 @@ void MindrtExecutor::FreeOutputTensor() {
 int MindrtExecutor::Run(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
                         const std::vector<kernel::LiteKernel *> &kernels, const KernelCallBack &before,
                         const KernelCallBack &after) {
-  // init the max spin count.
   CHECK_NULL_RETURN(ctx_);
   auto thread_pool = ctx_->thread_pool();
   CHECK_NULL_RETURN(thread_pool);
   if (ctx_->delegate == nullptr) {
-    thread_pool->SetMaxSpinCount(kDefaultSpinCount);
+    thread_pool->SetSpinCountMaxValue();
   }
 
   FreeOutputTensor();
@@ -189,8 +188,7 @@ int MindrtExecutor::Run(const std::vector<Tensor *> &in_tensors, const std::vect
 
   TransferGraphOutput();
 
-  // reset the max spin count.
-  thread_pool->SetMaxSpinCount(kMinSpinCount);
+  thread_pool->SetSpinCountMinValue();
   return RET_OK;
 }
 }  // namespace mindspore::lite

@@ -48,7 +48,6 @@ class AscendKernelRuntime : public KernelRuntime {
   void ProcessBoundaryEvent(const std::vector<CNodePtr> &kernels,
                             std::vector<std::vector<std::function<void()>>> *kernel_run_events,
                             const std::vector<size_t> &last_stream_nodes);
-  bool LaunchKernel(const AnfNodePtr &kernel) override;
   bool GenDynamicKernel(const session::KernelGraph *graph) override;
   bool RunDynamicKernelAsync(const session::KernelGraph *graph) override;
   bool LoadTask(const session::KernelGraph *graph);
@@ -102,7 +101,9 @@ class AscendKernelRuntime : public KernelRuntime {
 #endif
   static CNodePtr GetErrorNodeName(uint32_t streamid, uint32_t taskid);
   static std::string GetDumpPath();
+#ifndef ENABLE_SECURITY
   static void DumpTaskExceptionInfo(const session::KernelGraph *graph);
+#endif
   static void TaskFailCallback(rtExceptionInfo *task_fail_info);
   static bool DeleteDumpDir(const std::string &path);
   static int DeleteDumpFile(std::string path);

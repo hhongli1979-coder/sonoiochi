@@ -26,7 +26,6 @@ from mindspore import context
 import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
-from mindspore.ops.primitive import constexpr
 from mindspore.nn.cell import Cell
 from mindspore._checkparam import Validator
 from mindspore import log as logger
@@ -34,8 +33,9 @@ from mindspore.parallel._utils import _get_parallel_mode
 from mindspore.context import ParallelMode
 from .layers import _LayerNorm, _Linear, _check_input_shape, \
     _args_type_validator_check, _valid_type_checks, _valid_value_checks, \
-    _check_shape_equal, _check_past_none_input_none, _check_input_dtype, _check_input_shape_value, Router
+    _check_shape_equal, _check_past_none_input_none, _check_input_dtype, _check_input_shape_value
 from .op_parallel_config import default_dpmp_config, _PipeLineConfig, OpParallelConfig, _Config, _check_config
+from .moe import default_moe_config, MoE
 
 __all__ = [
     "AttentionMask",
@@ -47,35 +47,8 @@ __all__ = [
     "TransformerEncoderLayer",
     "TransformerDecoderLayer",
     "Transformer",
-    "MoEConfig",
     "TransformerOpParallelConfig",
     "EmbeddingOpParallelConfig"]
-
-
-class MoEConfig:
-    r"""
-        The configuration of MoE (Mixture of Expert).
-
-        Args:
-            expert_num (int): The number of experts employed. Default: 1
-            capacity_factor (float): The factor is used to indicate how much to expand expert capacity,
-                which is >=1.0. Default: 1.1.
-            aux_loss_factor (float): The factor is used to indicate how much the load balance loss (produced by the
-                router) to be added to the entire model loss, which is < 1.0. Default: 0.05.
-            num_experts_chosen (int): The number of experts is chosen by each token. Default: 1.
-            noisy_policy (string): The noisy policy is used in routing tokens to experts. Default: None.
-            noisy_epsilon (float): The parameter is used in adding noises in routing tokens to experts. Default: 1e-2.
-    """
-    def __init__(self, expert_num=1, capacity_factor=1.1, aux_loss_factor=0.05,
-                 num_experts_chosen=1, noisy_policy=None, noisy_epsilon=1e-2):
-        self.expert_num = expert_num
-        self.capacity_factor = capacity_factor
-        self.aux_loss_factor = aux_loss_factor
-        self.num_experts_chosen = num_experts_chosen
-        self.noisy_policy = noisy_policy
-        self.noisy_epsilon = noisy_epsilon
-
-default_moe_config = MoEConfig()
 
 
 class EmbeddingOpParallelConfig(_Config):
@@ -396,131 +369,12 @@ class FeedForward(Cell):
         _check_input_shape(F.shape(x), "x", self.cls_name, 3)
         _check_input_dtype(F.dtype(x), "x", [mstype.float32, mstype.float16], self.cls_name)
         x = self.cast(x, mstype.float16)
-        # [bs, seq_length, ffn_hidden_size]
+        # returned shape is [bs, seq_length, ffn_hidden_size]
         hidden = self.mapping(x)
         output = self.projection(hidden)
-        # [bs, seq_length, hidden_size]
+        # returned shape is [bs, seq_length, hidden_size]
         output = self.dropout(output)
         return output
-
-@constexpr
-def calculate_expert_capacity(k, tokens_per_device, capacity_factor, expert_dim):
-    return math.ceil(k * tokens_per_device * capacity_factor / expert_dim)
-
-
-class MoE(Cell):
-    """
-    The mixture of experts (MoE) implementation. The implementation includes a router and a FeedForward layer.
-    The router dispatches tokens to experts in FeedForward, then FeedForward does computation, and the final output is
-    obtained by multiplying FeedForward's output and router's combine weight.
-
-    Args:
-        hidden_size (int): The dimension of the inputs.
-        ffn_hidden_size (int): The intermediate hidden size.
-        dropout_rate (float): The dropout rate for the second linear's output.
-        hidden_act (str): The activation of the internal feedforward layer. Supports 'relu',
-                         'relu6', 'tanh', 'gelu', 'fast_gelu', 'elu', 'sigmoid', 'prelu', 'leakyrelu', 'hswish',
-                         'hsigmoid', 'logsigmoid' and so on. Default: gelu.
-        param_init_type (dtype.Number): The parameter initialization type. Can be dtype.float32 or dtype.float16.
-        moe_config(MoEConfig): The configuration of MoE (Mixture of Expert).
-        parallel_config(OpParallelConfig): The config of parallel setting, see `OpParallelConfig`.
-                                           Default `default_dpmp_config`, a instance of `OpParallelConfig` with default
-                                           args.
-
-    Inputs:
-        - **x** (Tensor) - should be `[batch, seq_length, hidden_size]`. Float tensor.
-
-    Outputs:
-        Tensor, the output of this layer after mapping. The shape is `[batch, seq_length, hidden_size]`.
-    """
-    def __init__(self, hidden_size,
-                 ffn_hidden_size,
-                 dropout_rate,
-                 hidden_act='gelu',
-                 param_init_type=mstype.float32,
-                 moe_config=default_moe_config,
-                 parallel_config=default_dpmp_config):
-        super(MoE, self).__init__()
-        self.hidden_size = hidden_size
-        self.expert_dim = moe_config.expert_num
-        self.capacity_factor = moe_config.capacity_factor
-        self.aux_loss_factor = moe_config.aux_loss_factor
-        self.num_experts_chosen = moe_config.num_experts_chosen
-        self.expert_parallel = parallel_config.data_parallel
-        self.dp = parallel_config.data_parallel
-
-        self.ffn = FeedForward(hidden_size=hidden_size,
-                               ffn_hidden_size=ffn_hidden_size,
-                               dropout_rate=dropout_rate,
-                               hidden_act=hidden_act,
-                               expert_num=self.expert_dim,
-                               param_init_type=param_init_type,
-                               parallel_config=parallel_config)
-        self.reshape = P.Reshape()
-        self.shape = P.Shape()
-        self.transpose = P.Transpose().shard(((self.dp, 1, 1),))
-        self.transpose2 = P.Transpose().shard(((self.dp, 1, 1, 1),))
-        self.transpose3 = P.Transpose().shard(((self.dp, 1, 1, 1),))
-        self.transpose4 = P.Transpose().shard(((self.dp, 1, 1),))
-        self.transpose5 = P.Transpose().shard(((self.dp, 1, 1),))
-        self.batch_mm = P.BatchMatMul().shard(((self.dp, 1, 1), (self.dp, 1, 1)))
-        self.batch_mm2 = P.BatchMatMul().shard(((self.dp, 1, 1), (self.dp, 1, 1)))
-        self.mul = P.Mul().shard(((), ()))
-        self.router = Router(d_model=hidden_size, moe_config=moe_config, routing_policy=None,
-                             training=True, parallel_config=parallel_config)
-        self.cast = P.Cast()
-
-
-    def construct(self, input_tensor):
-        bs = self.shape(input_tensor)[0]
-        input_tensor = self.reshape(input_tensor, (-1, self.hidden_size))
-        bs_and_dmodel = self.shape(input_tensor)
-        tokens_per_device = bs_and_dmodel[0] / self.expert_parallel
-        input_tensor = self.reshape(input_tensor, (self.expert_parallel, tokens_per_device, self.hidden_size))
-
-        expert_capacity = calculate_expert_capacity(self.num_experts_chosen, tokens_per_device,
-                                                    self.capacity_factor, self.expert_dim)
-        # dispatch_tensor's shape: (self.expert_parallel, tokens_per_device, self.expert_dim, expert_capacity)
-        # combine_tensor's shape: (self.expert_parallel, tokens_per_device, self.expert_dim, expert_capacity)
-        dispatch_tensor, combine_tensor, aux_loss = self.router(input_tensor)
-
-        # after transpose, input_tensor's shape: (self.expert_parallel, self.hidden_size, tokens_per_device)
-        input_tensor = self.transpose(input_tensor, (0, 2, 1))
-        dispatch_tensor = self.reshape(dispatch_tensor, (self.expert_parallel, tokens_per_device,
-                                                         self.expert_dim * expert_capacity))
-        dispatch_tensor = self.cast(dispatch_tensor, F.dtype(input_tensor))
-        # expert_input's shape: (self.expert_parallel, self.hidden_size, self.expert_dim * expert_capacity)
-        expert_input = self.batch_mm(input_tensor, dispatch_tensor)
-        expert_input = self.reshape(expert_input, (self.expert_parallel, self.hidden_size, self.expert_dim,
-                                                   expert_capacity))
-        # expert_input's shape: (self.expert_dim, self.expert_parallel, expert_capacity, self.hidden_size)
-        expert_input = self.transpose2(expert_input, (2, 0, 3, 1))
-        expert_input = self.reshape(expert_input, (self.expert_dim, self.expert_parallel * expert_capacity,
-                                                   self.hidden_size))
-
-        # expert_output's shape: (self.expert_dim, self.expert_parallel*expert_capacity, self.hidden_size)
-        expert_output = self.ffn(expert_input)
-        expert_output = self.reshape(expert_output, (self.expert_dim, self.expert_parallel,
-                                                     expert_capacity, self.hidden_size))
-        # expert_output's shape: (self.expert_parallel, self.hidden_size, self.expert_dim, expert_capacity)
-        expert_output = self.transpose3(expert_output, (1, 3, 0, 2))
-        expert_output = self.reshape(expert_output, (self.expert_parallel, self.hidden_size,
-                                                     self.expert_dim*expert_capacity))
-        combine_tensor = self.reshape(combine_tensor, (self.expert_parallel, tokens_per_device,
-                                                       self.expert_dim*expert_capacity))
-        # combine_tensor's shape: (self.expert_parallel, self.expert_dim*expert_capacity, tokens_per_device)
-        combine_tensor = self.transpose4(combine_tensor, (0, 2, 1))
-        combine_tensor = self.cast(combine_tensor, F.dtype(expert_output))
-
-        # combined_output's shape: (self.expert_parallel, self.hidden_size, tokens_per_device)
-        combined_output = self.batch_mm2(expert_output, combine_tensor)
-        # combined_output's shape: (self.expert_parallel, tokens_per_device, self.hidden_size)
-        combined_output = self.transpose5(combined_output, (0, 2, 1))
-        combined_output = self.reshape(combined_output, (bs_and_dmodel[0], bs_and_dmodel[1]))
-        combined_output = self.reshape(combined_output, (bs, -1, self.hidden_size))
-
-        aux_loss = self.mul(self.aux_loss_factor, aux_loss)
-        return combined_output, aux_loss
 
 
 class AttentionMask(Cell):
@@ -588,7 +442,7 @@ class AttentionMask(Cell):
         mask_right = self.reshape(input_mask, shape_right)
         attention_mask = self.mul(mask_left, mask_right)
         lower_traiangle = self.expand_dim(self.lower_triangle_mask, 0)
-        # [bs, seq_length, seq_length]
+        # the returned shape is [bs, seq_length, seq_length]
         attention_mask = self.multiply(
             attention_mask, lower_traiangle)
         return attention_mask
@@ -768,6 +622,7 @@ class MultiHeadAttention(Cell):
                  parallel_config=default_dpmp_config):
         super(MultiHeadAttention, self).__init__()
         _check_config(parallel_config)
+        self.is_parallel_mode = _get_parallel_mode() in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL)
         self.src_seq_length = src_seq_length
         self.tgt_seq_length = tgt_seq_length
         self.hidden_size = hidden_size
@@ -783,7 +638,7 @@ class MultiHeadAttention(Cell):
         if num_heads % parallel_config.model_parallel != 0:
             raise ValueError(f"The number of heads {num_heads} must be a "
                              f"multiple of parallel_config.model_parallel {parallel_config.model_parallel}.")
-        if batch_size % parallel_config.data_parallel != 0:
+        if self.is_parallel_mode and batch_size % parallel_config.data_parallel != 0:
             raise ValueError(f"The batch size {batch_size} must be a "
                              f"multiple of parallel_config.data_parallel {parallel_config.data_parallel}.")
         # Output layer
@@ -815,7 +670,7 @@ class MultiHeadAttention(Cell):
             ((1,), (parallel_config.data_parallel, 1, 1, 1)))
         self.mul = P.Mul().shard(
             ((parallel_config.data_parallel, 1, 1, 1), (1,)))
-        self.add = P.TensorAdd().shard(
+        self.add = P.Add().shard(
             ((parallel_config.data_parallel, 1, 1, 1),
              (parallel_config.data_parallel, parallel_config.model_parallel, 1, 1)))
         # Normalize factor for attention, sqrt(dk) as widely used
@@ -865,7 +720,7 @@ class MultiHeadAttention(Cell):
             self.reducesum = P.ReduceSum().shard(((1, 1, 1, 1),))
             self.expand_dims = P.ExpandDims().shard(((1, 1, 1),))
             self.tensor_le = P.LessEqual().shard(((1, 1, 1), (1, 1, 1)))
-            self.add = P.TensorAdd().shard(((1, 1, 1, 1), (1, 1, 1, 1)))
+            self.add = P.Add().shard(((1, 1, 1, 1), (1, 1, 1, 1)))
             self.equal = P.Equal().shard(((1, 1, 1), (1, 1, 1)))
             self.sub1 = P.Sub().shard(((1,), ()))
             self.tile = P.Tile().shard(((1, 1, 1, 1),))
@@ -889,18 +744,18 @@ class MultiHeadAttention(Cell):
         query = self.dense1(query_tensor)
         key = self.dense2(key_tensor)
         value = self.dense3(value_tensor)
-        # [bs, num_heads, seq_length, size_per_head]
+        # the returned shape is [bs, num_heads, seq_length, size_per_head]
         query = self.transpose(
             F.reshape(
                 query,
                 (-1, query_tensor_original_shape[1], self.n_head, self.size_per_head)),
             (0, 2, 1, 3))
-        # [bs, num_heads, size_per_head, seq_length]
+        # the returned shape is [bs, num_heads, size_per_head, seq_length]
         key = self.transpose(
             F.reshape(
                 key, (-1, key_tensor_original_shape[1], self.n_head, self.size_per_head)),
             (0, 2, 3, 1))
-        # [bs, num_heads, seq_length, size_per_head]
+        # the returned shape is [bs, num_heads, seq_length, size_per_head]
         value = self.transpose(
             F.reshape(
                 value,
@@ -949,7 +804,7 @@ class MultiHeadAttention(Cell):
 
         layer_present = (key_present, value_present)
         # multi head attention considering attention mask
-        # [bs, seq_length, hidden_size]
+        # the return shape is [bs, seq_length, hidden_size]
         attention = self._attn(query, key, value, attention_mask)
         # Output
         output = self.projection(attention)
@@ -1019,8 +874,8 @@ class MultiHeadAttention(Cell):
         ori_dtype = P.DType()(score)
         score = P.Cast()(score, self.softmax_dtype)
 
-        # for input size of (bs, 1) namely the second graph, the shape of attention_mask matrix should be
-        # (bs, 1, 1, seq_length)
+        # for input size of (bs, 1) namely the second graph,
+        # the shape of attention_mask matrix should be (bs, 1, 1, seq_length)
         if self.use_past and not self.is_first_iteration:
             # Calculate the current total token
             current_index = self.reducesum(F.cast(self.not_equal(self.slice(key, (0, 0, 0, 0),
@@ -1206,7 +1061,7 @@ class TransformerEncoderLayer(Cell):
                                       hidden_act=hidden_act,
                                       parallel_config=parallel_config)
         self.post_layernorm_residual = post_layernorm_residual
-        self.add = P.TensorAdd().shard(((parallel_config.data_parallel, 1, 1), (parallel_config.data_parallel, 1, 1)))
+        self.add = P.Add().shard(((parallel_config.data_parallel, 1, 1), (parallel_config.data_parallel, 1, 1)))
         self.dtype = mstype.float16
         self.key_past = None
         self.value_past = None
@@ -1483,7 +1338,7 @@ class TransformerDecoderLayer(Cell):
                                       param_init_type=param_init_type,
                                       parallel_config=parallel_config)
         self.post_layernorm_residual = post_layernorm_residual
-        self.add = P.TensorAdd().shard(((parallel_config.data_parallel, 1, 1), (parallel_config.data_parallel, 1, 1)))
+        self.add = P.Add().shard(((parallel_config.data_parallel, 1, 1), (parallel_config.data_parallel, 1, 1)))
         self.dtype = mstype.float16
         self.key_past = None
         self.value_past = None
@@ -1508,7 +1363,7 @@ class TransformerDecoderLayer(Cell):
                   memory_mask=None,
                   init_reset=True, batch_valid_length=None):
         self._check_input(hidden_stats, decoder_mask, encoder_output, memory_mask, init_reset, batch_valid_length)
-        # [bs, seq_length, embedding_size]
+        # the returned shape is [bs, seq_length, embedding_size]
         input_x = self.layernorm1(hidden_stats)
         input_x = F.cast(input_x, self.dtype)
 
@@ -1764,7 +1619,7 @@ class TransformerEncoder(Cell):
         _check_config(parallel_config)
 
         self.use_moe = (moe_config.expert_num > 1)
-        self.add = P.TensorAdd().shard(((), ()))
+        self.add = P.Add().shard(((), ()))
         self.aux_loss = Tensor(0.0, mstype.float32)
         if _get_parallel_mode() in (ParallelMode.AUTO_PARALLEL,):
             raise RuntimeError(f"The {self.cls_name} does not support auto parallel mode now.")
@@ -1947,7 +1802,7 @@ class TransformerDecoder(Cell):
         super(TransformerDecoder, self).__init__()
         _check_config(parallel_config)
 
-        self.add = P.TensorAdd().shard(((), ()))
+        self.add = P.Add().shard(((), ()))
         self.aux_loss = Tensor(0.0, mstype.float32)
         if _get_parallel_mode() in (ParallelMode.AUTO_PARALLEL,):
             raise RuntimeError(f"The {self.cls_name} does not support auto parallel mode now.")
@@ -2168,7 +2023,7 @@ class Transformer(Cell):
             lambda_func = _get_lambda_func(total_layer=encoder_layers + decoder_layers)
 
         self.use_moe = (moe_config.expert_num > 1)
-        self.add = P.TensorAdd().shard(((), ()))
+        self.add = P.Add().shard(((), ()))
         self.aux_loss = Tensor(0.0, mstype.float32)
         if encoder_layers > 0:
             self.encoder = TransformerEncoder(num_layers=encoder_layers,

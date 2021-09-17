@@ -71,8 +71,7 @@ class OptimizerKernel : public InnerKernel {
     for (size_t ix = 0; ix < indices.size(); ix++) {
       auto param = in_tensors_.at(indices[ix]);
       if (param->data() == nullptr) {
-        MS_LOG(ERROR) << "Tensor: " << param->tensor_name() << "has no data";
-        return params;
+        continue;
       }
       params.push_back(param);
     }
@@ -97,10 +96,6 @@ class OptimizerKernel : public InnerKernel {
         found = true;
         break;
       }
-    }
-    if (!found) {
-      MS_LOG(ERROR) << "Tensor " << param->tensor_name() << " with " << param->ElementsNum() << " elelmts and type "
-                    << param->data_type() << " is not a vlid params tensor";
     }
     return found;
   }
@@ -173,7 +168,9 @@ class OptimizerKernel : public InnerKernel {
   }
 
   int Eval() override {
-    OptimizerStep();
+    if (weight_update_mod_ != WeightUpdateMode::ACCUMULATE_GRADS) {
+      OptimizerStep();
+    }
     return InnerKernel::Eval();
   }
 
@@ -186,7 +183,7 @@ class OptimizerKernel : public InnerKernel {
     auto ctx = static_cast<const lite::InnerContext *>(this->ms_context_);
     if (ctx->IsCpuFloat16Enabled()) {
       auto t = in_tensors_.at(grad_idx_);
-      auto gradient = reinterpret_cast<float *>(t->data_c());
+      auto gradient = reinterpret_cast<float *>(t->data());
       int length = in_tensors_.at(grad_idx_)->ElementsNum();
 
       for (int i = 0; i < length; ++i) {

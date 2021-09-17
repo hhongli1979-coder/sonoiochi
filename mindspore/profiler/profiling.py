@@ -121,6 +121,9 @@ class Profiler:
     _aicpu_op_output_filename_target = "output_data_preprocess_aicpu_"
 
     def __init__(self, **kwargs):
+        if c_expression.security.enable_security():
+            raise Runtime("Profiler is not supported if compiled with \'-s on\'")
+
         # get device_id and device_target
         self._get_devid_rankid_and_devtarget()
         self._get_output_path(kwargs)
@@ -135,8 +138,8 @@ class Profiler:
             self._cpu_profiler.init(self._output_path)
             self._cpu_profiler.step_profiling_enable(True)
         if self._device_target and self._device_target == "GPU":
-            GPUProfiler = c_expression.GPUProfiler
-            self._gpu_profiler = GPUProfiler.get_instance()
+            gpu_profiler = c_expression.GPUProfiler
+            self._gpu_profiler = gpu_profiler.get_instance()
             self._gpu_profiler.init(self._output_path)
             self._gpu_profiler.step_profiling_enable(True)
             if GlobalComm.WORLD_COMM_GROUP == "nccl_world_group":
@@ -228,6 +231,8 @@ class Profiler:
         """
         Collect and analyse performance data, called after training or during training. The example shows above.
         """
+        if c_expression.security.enable_security():
+            raise Runtime("Profiler is not supported if compiled with \'-s on\'")
         self._cpu_profiler.stop()
         _stop_dataset_profiler()
         if self._device_target and self._device_target == "GPU":

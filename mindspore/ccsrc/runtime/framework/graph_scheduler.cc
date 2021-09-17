@@ -30,7 +30,9 @@
 #if !defined(_WIN32) && !defined(_WIN64)
 #include "utils/signal_util.h"
 #endif
+#ifndef ENABLE_SECURITY
 #include "debug/data_dump/dump_json_parser.h"
+#endif
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/recorder_manager.h"
 #endif
@@ -246,12 +248,15 @@ void GraphScheduler::BuildAndScheduleGlobalActor() {
   (void)actorMgr->Spawn(base_recorder_actor, true);
 
   // Create and schedule debug actor.
+#ifndef ENABLE_SECURITY
   bool debugger_actor_need = DumpJsonParser::GetInstance().e2e_dump_enabled();
+#endif
 #ifdef ENABLE_DEBUGGER
   if (Debugger::GetInstance()->DebuggerBackendEnabled()) {
     debugger_actor_need = true;
   }
 #endif
+#ifndef ENABLE_SECURITY
   if (debugger_actor_need) {
     auto debug_actor = std::make_shared<DebugActor>();
     MS_EXCEPTION_IF_NULL(debug_actor);
@@ -259,6 +264,7 @@ void GraphScheduler::BuildAndScheduleGlobalActor() {
     auto base_debug_actor = static_cast<ActorReference>(debug_actor);
     (void)actorMgr->Spawn(base_debug_actor, true);
   }
+#endif
 }
 
 ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info) {
@@ -328,13 +334,6 @@ bool GraphScheduler::Run(const ActorSet *actor_set, const std::vector<std::vecto
 
   // Trigger data prepare actor running.
   Async(actor_set->data_prepare_actor_->GetAID(), &DataPrepareActor::PrepareData, input_tensors, &op_context);
-
-  // Trigger output actor running when there are no data source actor and kernel actor.
-  if ((actor_set->data_source_actors_.size() == 0) && (actor_set->kernel_actors_.size() == 0)) {
-    MS_EXCEPTION_IF_NULL(actor_set->output_actor_);
-    Async(actor_set->output_actor_->GetAID(), &OutputActor::CollectLoopCount, actor_set->output_actor_->loop_count_,
-          &op_context);
-  }
 
   // Get the run result.
   auto result_future = result[0].GetFuture();
@@ -1392,6 +1391,12 @@ void GraphScheduler::LinkControlArrowForDataPrepareActor(DataPrepareActor *data_
     MS_EXCEPTION_IF_NULL(no_input_kernel_actor);
     (void)data_prepare_actor->no_input_kernel_aids_.emplace_back(no_input_kernel_actor->GetAID());
     no_input_kernel_actor->input_controls_num_++;
+  }
+
+  // Data prepare actor --> loop count actor.
+  if ((actor_set->data_source_actors_.size() + actor_set->no_input_kernel_actors_.size() == 0) &&
+      (actor_set->loop_count_actor_ != nullptr)) {
+    data_prepare_actor->loop_count_aid_ = &(actor_set->loop_count_actor_->GetAID());
   }
 }
 

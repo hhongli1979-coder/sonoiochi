@@ -1985,9 +1985,11 @@ std::string GradExecutor::GetCellId(const py::object &cell, const py::args &args
 }
 
 void GradExecutor::DumpGraphIR(const std::string &filename, const FuncGraphPtr &graph) {
+#ifdef ENABLE_DUMP_IR
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
     DumpIR(filename, graph);
   }
+#endif
 }
 
 inline bool GradExecutor::IsNestedGrad() const {
@@ -2037,10 +2039,10 @@ void GradExecutor::ClearCellRes(const std::string &cell_id) {
     const auto &top_cell_id = (*it)->cell_id();
     const auto &already_run_cell_id = (*it)->already_run_cell_id();
     if (IsCellObjIdEq(cell_id, top_cell_id)) {
+      MS_LOG(DEBUG) << "Clear top cell resource. Top cell id " << top_cell_id;
       (*it)->Clear();
       it = top_cell_list_.erase(it);
       (void)already_run_top_cell_.erase(already_run_cell_id);
-      MS_LOG(DEBUG) << "Clear top cell resource. Top cell id " << top_cell_id;
       continue;
     }
     ++it;
@@ -2101,6 +2103,8 @@ void GradExecutor::InitResourceAndDfBuilder(const std::string &cell_id, const py
       auto cur_top_is_dynamic = top_cell()->is_dynamic();
       MakeNewTopGraph(cell_id, args, false);
       top_cell()->set_is_dynamic(cur_top_is_dynamic);
+    } else {
+      MS_LOG(EXCEPTION) << "cell stack size " << cell_stack_.size() << ", grad_order_ " << grad_order_;
     }
   }
 
@@ -2323,7 +2327,9 @@ void GradExecutor::EndGraphInner(py::object *ret, const py::object &cell, const 
   // Just only dump the last forward graph
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG) && is_top_cell_end) {
     curr_g_->set_output(GetObjNode(out, out_id));
+#ifdef ENABLE_DUMP_IR
     DumpIR("fg.ir", curr_g_);
+#endif
   }
 
   // Reset grad flag and update output node of top cell
@@ -2368,6 +2374,10 @@ void GradExecutor::DoGradForCustomBprop(const py::object &cell, const py::object
   (void)fake_prim->AddAttr(parse::CUSTOM_BPROP_NAME, MakeValue(true));
 
   py::object code_obj = py::getattr(bprop_func, "__code__");
+  py::object co_name = py::getattr(code_obj, "co_name");
+  if (std::string(py::str(co_name)) == "staging_specialize") {
+    MS_LOG(EXCEPTION) << "Decorating bprop with '@ms_function' is not supported.";
+  }
   // Three parameters self, out and dout need to be excluded
   const size_t inputs_num = py::cast<int64_t>(py::getattr(code_obj, "co_argcount")) - 3;
   if (inputs_num > args.size()) {
@@ -3169,6 +3179,7 @@ REGISTER_PYBIND_DEFINE(PynativeExecutor_, ([](const py::module *m) {
                            .def("grad_ms_function", &PynativeExecutor::GradMsFunction, "pynative grad for ms_function.")
                            .def("grad_net", &PynativeExecutor::GradNet, "pynative grad graph.")
                            .def("clear_cell", &PynativeExecutor::ClearCell, "pynative clear status.")
+                           .def("clear_res", &PynativeExecutor::ClearRes, "pynative clear exception res.")
                            .def("clear_grad", &PynativeExecutor::ClearGrad, "pynative clear grad status.")
                            .def("sync", &PynativeExecutor::Sync, "pynative sync stream.")
                            .def("set_lazy_build", &PynativeExecutor::SetLazyBuild, "pynative build kernel async")

@@ -158,6 +158,17 @@ int ThreadPool::CreateThreads(size_t thread_num, const std::vector<int> &core_li
 }
 
 int ThreadPool::ParallelLaunch(const Func &func, Content content, int task_num) const {
+  // if single thread, run master thread
+  if (thread_num() <= 1 || task_num <= 1) {
+    for (int i = 0; i < task_num; ++i) {
+      int ret = func(content, i, 0, 1);
+      if (ret != 0) {
+        return ret;
+      }
+    }
+    return THREAD_OK;
+  }
+
   // distribute task to the KernelThread and the idle ActorThread,
   // if the task num is greater than the KernelThread num
   THREAD_DEBUG("launch: %d", task_num);
@@ -305,6 +316,22 @@ int ThreadPool::SetProcessAffinity(BindMode bind_mode) const {
 #endif  // BIND_CORE
 }
 
+void ThreadPool::SetSpinCountMaxValue() {
+  for (auto worker : workers_) {
+    THREAD_RETURN_IF_NULL(worker);
+    worker->SetMaxSpinCount(max_spin_count_);
+  }
+  return;
+}
+
+void ThreadPool::SetSpinCountMinValue() {
+  for (auto worker : workers_) {
+    THREAD_RETURN_IF_NULL(worker);
+    worker->SetMaxSpinCount(min_spin_count_);
+  }
+  return;
+}
+
 ThreadPool *ThreadPool::CreateThreadPool(size_t thread_num, const std::vector<int> &core_list) {
   ThreadPool *pool = new (std::nothrow) ThreadPool();
   if (pool == nullptr) {
@@ -323,13 +350,5 @@ ThreadPool *ThreadPool::CreateThreadPool(size_t thread_num, const std::vector<in
   }
 #endif  // BIND_CORE
   return pool;
-}
-
-int ThreadPool::SetMaxSpinCount(int max_spin_count) {
-  for (auto worker : workers_) {
-    THREAD_ERROR_IF_NULL(worker);
-    worker->SetMaxSpinCount(max_spin_count);
-  }
-  return THREAD_OK;
 }
 }  // namespace mindspore

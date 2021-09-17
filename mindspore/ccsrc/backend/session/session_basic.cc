@@ -182,20 +182,6 @@ BaseRef GetNodeOutputTensorFromInputs(const session::KernelWithIndex &node_outpu
       MS_LOG(EXCEPTION) << "Input idx:" << input_idx << "out of range:" << input_tensors.size();
     }
     if (graph->inputs()[input_idx] == node) {
-      size_t output_index = node_output_pair.second;
-      bool is_internal_output = graph->IsInternalOutput(node, output_index);
-      if (!is_internal_output && !AnfAlgo::IsParameterWeight(param_node) &&
-          input_tensors[input_idx]->device_address() != nullptr) {
-        TypeId type_id = AnfAlgo::GetOutputDeviceDataType(node, output_index);
-        if (type_id == kTypeUnknown) {
-          type_id = AnfAlgo::GetOutputInferDataType(node, output_index);
-        }
-        auto tensor = std::make_shared<tensor::Tensor>(*input_tensors[input_idx], type_id);
-        MS_EXCEPTION_IF_NULL(tensor);
-        tensor->set_device_address(input_tensors[input_idx]->device_address());
-        tensor->set_sync_status(kNeedSyncDeviceToHostImmediately);
-        return tensor;
-      }
       return input_tensors[input_idx];
     }
   }
@@ -1566,7 +1552,9 @@ std::shared_ptr<KernelGraph> SessionBasic::ConstructKernelGraph(const FuncGraphP
     }
     // Create cnode
     if (!CreateCNodeOfKernelGraph(node, graph.get())) {
+#ifdef ENABLE_DUMP_IR
       DumpIR("construct_kernel_graph_fail.ir", func_graph);
+#endif
       MS_LOG(EXCEPTION) << "Construct func graph " << func_graph->ToString() << " failed."
                         << trace::DumpSourceLines(node);
     }
@@ -1701,11 +1689,23 @@ void SessionBasic::CreateOutputTensors(const GraphId &graph_id, const std::vecto
     MS_LOG(INFO) << "Create node output[" << item->DebugString() << "]";
     outputs->emplace_back(CreateNodeOutputTensors(item, kernel_graph, input_tensors, tensor_to_node, &node_to_tensor));
   }
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto enable_mem_scheduler = ms_context->get_param<bool>(MS_CTX_ENABLE_MEM_SCHEDULER);
+  if (enable_mem_scheduler) {
+    kernel_graph->SetOutputNodeToTensor(node_to_tensor);
+  }
 }
 
 void SessionBasic::UpdateOutputTensors(const VectorRef *outputs,
                                        const std::map<tensor::TensorPtr, session::KernelWithIndex> &tensor_to_node,
                                        std::map<DeviceAddressPtr, DeviceAddressPtr> *) {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  auto enable_mem_scheduler = context_ptr->get_param<bool>(MS_CTX_ENABLE_MEM_SCHEDULER);
+  if (enable_mem_scheduler) {
+    return;
+  }
   MS_EXCEPTION_IF_NULL(outputs);
   for (const auto &item : *outputs) {
     if (utils::isa<VectorRefPtr>(item)) {

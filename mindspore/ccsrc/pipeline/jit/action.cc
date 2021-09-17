@@ -565,6 +565,7 @@ bool OptimizeAction(const ResourcePtr &res, const std::vector<PassItem> &passes)
       if (!result) {
         MS_LOG(EXCEPTION) << "Pass running to end, failed in pass:" << pass.first;
       }
+#ifdef ENABLE_DUMP_IR
       if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG) && res->func_graph() != nullptr) {
         auto fg_name = "opt_pass_" + std::to_string(counter) + "_" + pass.first;
         auto func_graph = res->func_graph();
@@ -574,6 +575,7 @@ bool OptimizeAction(const ResourcePtr &res, const std::vector<PassItem> &passes)
         ExportIR(fg_name + ".dat", func_graph);
         MS_LOG(DEBUG) << "Dump " << fg_name << " func graph.";
       }
+#endif
       counter++;
       MS_LOG(DEBUG) << "Pass " << pass.first << " end.";
     };
@@ -986,9 +988,10 @@ bool SetMindIRGraphAction(const ResourcePtr &res) {
                          return arg->abstract()->Broaden();
                        });
   if (!AbstractBasePtrListDeepEqual(func_args, broaded_args)) {
-    MS_LOG(EXCEPTION) << "The args is not compatible with the function graph."
-                      << " Please check the args is compatible with the follow: " << abstract::ArgsToString(func_args)
-                      << " The input args:" << abstract::ArgsToString(broaded_args);
+    MS_LOG(EXCEPTION) << "The input arguments is not compatible with the function graph which has been exported before."
+                      << " Please check the args is same with export.\n"
+                      << "Export input args info:" << abstract::ArgsToString(func_args) << "\n"
+                      << "The input args info:" << abstract::ArgsToString(broaded_args);
   }
 
   // suppose that there is not KeywordArgument for the top graph

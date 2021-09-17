@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -54,7 +54,7 @@ void TopKCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs, const st
   std::vector<common::Task> tasks;
   tasks.reserve(outer_size_);
   for (size_t i = 0; i < outer_size_; ++i) {
-    tasks.emplace_back([this, i, k_num, &comparator, input, workspace, indices, output]() {
+    (void)tasks.emplace_back([this, i, k_num, &comparator, input, workspace, indices, output]() {
       size_t *idx = workspace + i * inner_size_;
       auto base_input = i * inner_size_;
       std::iota(idx, idx + inner_size_, base_input);
@@ -81,12 +81,15 @@ void TopKCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs, const st
       return common::SUCCESS;
     });
   }
-  common::ThreadPool::GetInstance().SyncRun(tasks);
+  (void)common::ThreadPool::GetInstance().SyncRun(tasks);
 }
 
 void TopKCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   auto x_shape_ = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+  if (x_shape_.size() < 1) {
+    MS_LOG(EXCEPTION) << "Input shape size should not less than 1";
+  }
   for (size_t i = 0; i < x_shape_.size() - 1; ++i) {
     outer_size_ *= x_shape_[i];
   }
@@ -98,8 +101,7 @@ void TopKCPUKernel::InitKernel(const CNodePtr &kernel_node) {
 void TopKCPUKernel::InitInputOutputSize(const CNodePtr &kernel_node) {
   CPUKernel::InitInputOutputSize(kernel_node);
   size_t element_size = outer_size_ * inner_size_;
-  // id
-  workspace_size_list_.emplace_back((sizeof(size_t) * element_size));
+  (void)workspace_size_list_.emplace_back((sizeof(size_t) * element_size));
 }
 
 bool TopKCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
@@ -109,6 +111,8 @@ bool TopKCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
     LaunchKernel<float16>(inputs, workspaces, outputs);
   } else if (dtype_ == kNumberTypeFloat32) {
     LaunchKernel<float>(inputs, workspaces, outputs);
+  } else {
+    MS_LOG(EXCEPTION) << "Unsupported input data type: " << dtype_;
   }
   return true;
 }

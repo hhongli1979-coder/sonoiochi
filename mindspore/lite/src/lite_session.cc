@@ -230,7 +230,7 @@ int LiteSession::ConvertTensors(const lite::Model *model) {
     }
     ConvertTensorsQuantParam(src_tensor, dst_tensor);
     if (IsContain(model_input_indices, i)) {
-      if (dst_tensor->data_c() != nullptr) {
+      if (dst_tensor->data() != nullptr) {
         MS_LOG(ERROR) << "Graph input shouldn't have data";
         delete dst_tensor;
         return RET_ERROR;
@@ -238,7 +238,7 @@ int LiteSession::ConvertTensors(const lite::Model *model) {
       dst_tensor->set_category(Tensor::GRAPH_INPUT);
     }
     if (IsContain(model_output_indices, i)) {
-      if (dst_tensor->data_c() != nullptr) {
+      if (dst_tensor->data() != nullptr) {
         MS_LOG(ERROR) << "Graph output shouldn't have data";
         delete dst_tensor;
         return RET_ERROR;
@@ -714,6 +714,12 @@ int LiteSession::Init(InnerContext *context) {
     is_running_.store(false);
     return ret;
   }
+
+#ifdef MS_COMPILE_IOS
+  context_->thread_pool()->SetMaxSpinCount(kDefaulLiteIosSpinCount);
+  context_->thread_pool()->SetMinSpinCount(kDefaulLiteIosSpinCount);
+#endif
+
   if (context->delegate != nullptr) {
 #ifndef DELEGATE_CLIP
     delegate_ = context->delegate;
@@ -894,8 +900,9 @@ int LiteSession::ResizeInputs(const std::vector<mindspore::tensor::MSTensor *> &
     inputs_[i]->FreeData();
     inputs_[i]->set_shape(dims[i]);
   }
-
-  executor_->Resize(inputs, dims);
+  if (!is_train_session_) {
+    executor_->Resize(inputs, dims);
+  }
   return RET_OK;
 }
 
@@ -977,7 +984,7 @@ int LiteSession::Resize(const std::vector<mindspore::tensor::MSTensor *> &inputs
 int LiteSession::InitGPURuntime() {
   if (context_->IsCpuEnabled()) {
     CpuBindMode cpu_bind_mode = context_->GetCpuDeviceInfo()->cpu_bind_mode_;
-    ActorThreadPool *thread_pool = this->context_->thread_pool();
+    ThreadPool *thread_pool = this->context_->thread_pool();
     if (thread_pool == nullptr) {
       MS_LOG(ERROR) << "thread pool is nullptr";
       is_running_.store(false);
@@ -1011,7 +1018,7 @@ int LiteSession::InitGPURuntime() {
 #endif
   // Setting the binding core will affect the opencl drive scheduling.
   if (context_->IsCpuEnabled()) {
-    ActorThreadPool *thread_pool = this->context_->thread_pool();
+    ThreadPool *thread_pool = this->context_->thread_pool();
     thread_pool->SetProcessAffinity(static_cast<BindMode>(NO_BIND));
   }
   return RET_OK;

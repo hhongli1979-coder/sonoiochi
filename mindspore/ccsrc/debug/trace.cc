@@ -126,7 +126,7 @@ void TraceGraphEval() {
   oss << std::endl;
   DumpInferStack(oss);
   oss << "\n*************************************************************************************";
-  MS_LOG(ERROR) << oss.str();
+  MS_LOG(INFO) << oss.str();
 }
 
 class AnalyzeFailExporter : public AnfExporter {
@@ -429,12 +429,14 @@ void GetEvalStackInfo(std::ostringstream &oss) {
     MS_LOG(INFO) << "Length of analysis information stack is empty.";
     return;
   }
+  oss << "\nThe function call stack";
+#ifndef ENABLE_SECURITY
   std::string file_name = GetEvalFailDatPath();
   auto ret = OutputAnalyzedGraphWithType(file_name);
-  oss << "\nThe function call stack";
   if (ret) {
     oss << " (See file '" << file_name << "' for more details)";
   }
+#endif
   oss << ":\n";
 
   int index = 0;

@@ -88,7 +88,6 @@ struct GraphOutputInfo {
   std::vector<tensor::TensorPtr> graph_output_tensors;
 };
 
-using KernelMapTensor = std::map<session::KernelWithIndex, BaseRef, session::KernelWithIndexCmp>;
 class Executor;
 
 class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
@@ -155,6 +154,7 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
   static void RunOpHideNopNode(const KernelGraphPtr &kernel_graph);
   virtual void ReportWarningMessage() {}
   virtual void ReportErrorMessage() {}
+  virtual void SetThreadContext() {}
 #ifdef ENABLE_DEBUGGER
   // set debugger
   void SetDebugger() {

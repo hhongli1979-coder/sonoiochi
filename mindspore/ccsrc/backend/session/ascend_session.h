@@ -78,12 +78,13 @@ class AscendSession : public SessionBasic {
   std::string GetCommWorldGroup() override { return kHcclWorldGroup; }
   void ReportWarningMessage() override;
   void ReportErrorMessage() override;
+  void SetThreadContext() override;
   void ExecuteAllTaskInQueue() override;
   void UpdateOutputTensors(const VectorRef *outputs,
                            const std::map<tensor::TensorPtr, session::KernelWithIndex> &tensor_to_node,
                            std::map<DeviceAddressPtr, DeviceAddressPtr> *) override;
   DeviceAddressPtr AssignExtraMemForGraphOutput(const tensor::TensorPtr &tensor, const AnfNodePtr &node,
-                                                int index) const;
+                                                size_t index) const;
 
  private:
   // compile child graph when session have multiple child graphs
@@ -109,14 +110,16 @@ class AscendSession : public SessionBasic {
   void RunOpGenKernelEvent(const KernelGraph *graph) const;
   void Load(const std::shared_ptr<KernelGraph> &kernel_graph) const;
   void Execute(const std::shared_ptr<KernelGraph> &kernel_graph, bool is_task) const;
+#ifndef ENABLE_SECURITY
   void Dump(const std::shared_ptr<KernelGraph> &kernel_graph) const;
   void DumpSetup(const std::shared_ptr<KernelGraph> &kernel_graph) const;
+#endif
   void DumpAllGraphs(const std::vector<KernelGraphPtr> &all_graphs);
   void LoadTensor(const std::shared_ptr<KernelGraph> &kernel_graph) const;
   // below functions are used for run op
   void RunOpHardwareOptimize(const std::shared_ptr<session::KernelGraph> &kernel_graph) const;
 
-  void RootGraphExecutorValidate(NotNull<KernelGraphPtr> graph);
+  void RootGraphExecutorValidate(NotNull<KernelGraphPtr> graph, const std::vector<KernelGraphPtr> &all_graphs);
   // merge execution order list of child graphs
   void MergeGraphExecOrder();
   // get graph order vector by graph id
