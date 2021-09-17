@@ -230,7 +230,7 @@ class MS_API GPUDeviceInfo : public DeviceInfoContext {
   void SetGpuTrtInferMode(bool gpu_trt_infer_mode);
   bool GetGpuTrtInferMode() const;
 
-  inline void SetPrecisionMode(const std::string &precison_mode);
+  inline void SetPrecisionMode(const std::string &precision_mode);
   inline std::string GetPrecisionMode() const;
 
   /// \brief Set enables to perform the float16 inference
