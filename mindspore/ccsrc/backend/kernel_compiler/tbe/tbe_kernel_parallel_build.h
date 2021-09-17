@@ -25,6 +25,7 @@
 
 #include "backend/kernel_compiler/kernel.h"
 #include "backend/session/kernel_build_client.h"
+#include "backend/kernel_compiler/kernel_fusion.h"
 
 namespace mindspore {
 namespace kernel {
@@ -38,7 +39,11 @@ struct KernelBuildTaskInfo {
   std::vector<size_t> output_size_list;
   int64_t scope_id;
 };
-
+struct TaskInfo {
+  AnfNodePtr node;
+  std::string json_name;
+};
+using KernelModMap = std::map<int64_t, KernelModPtr>;
 class ParallelBuildManager {
  public:
   ParallelBuildManager() { AscendKernelBuildClient::Instance().TbeReset(); }
@@ -46,6 +51,13 @@ class ParallelBuildManager {
   void SaveTaskInfo(int32_t task_id, const AnfNodePtr &anf_node, const std::string &json_name,
                     const std::vector<size_t> &input_size_list, const std::vector<size_t> &output_size_list,
                     int64_t scope_id = 0);
+  void AddOpKernelBuildInfo(const AnfNodePtr &anf_node, const nlohmann::json kernel_json, int64_t scope_id = 0);
+  bool AddFusionKernelBuildInfo(const FusionScopeInfo &fusion_scope_info, const nlohmann::json fusion_json);
+  void SaveCompileInfo(uint32_t task_id, const std::string &build_ret);
+  bool LoadKernelMod();
+  KernelModMap LoadFusionMod();
+  void InsertTaskInfo(uint32_t task_id, const std::string &json_name, const AnfNodePtr anf_node);
+
   void SavePreBuildTaskInfo(int32_t task_id, const AnfNodePtr &anf_node, const std::string &json_name);
   void SaveSameOpInfo(const AnfNodePtr &anf_node, const std::string &json_name,
                       const std::vector<size_t> &input_size_list, const std::vector<size_t> &output_size_list);
@@ -70,6 +82,9 @@ class ParallelBuildManager {
   AnfNodePtr GetAnfNodeByTaskID(int32_t task_id);
 
  private:
+  std::vector<KernelBuildTaskInfo> kernel_build_info_list_;
+  std::vector<KernelBuildTaskInfo> fusion_build_info_list_;
+  std::map<int32_t, TaskInfo> task_id_node_compile_map_;
   std::map<int32_t, AnfNodePtr> pre_task_map_;
   std::map<int32_t, KernelBuildTaskInfo> pre_build_task_map_;
   std::map<int32_t, KernelBuildTaskInfo> task_map_;

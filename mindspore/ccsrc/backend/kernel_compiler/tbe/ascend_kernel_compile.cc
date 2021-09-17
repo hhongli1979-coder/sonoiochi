@@ -358,7 +358,7 @@ void AscendKernelCompileManager::ParseTargetJobStatus(const std::string &type, c
       if (type == kPreCompile) {
         build_manager_->PreTaskFinishProcess(task_info.target_job_id, build_result);
       } else {
-        build_manager_->TaskFinishProcess(task_info.target_job_id, build_result);
+        build_manager_->SaveCompileInfo(task_info.target_job_id, build_result);
       }
       success_job->emplace_back(task_info.target_job_id);
     } else if (task_info.job_status == kFailed) {
@@ -411,10 +411,9 @@ void AscendKernelCompileManager::QueryFinishJob(const std::string &job_type) {
   }
 }
 
-// 融合算子查询记录以及查询结果解析
-void AscendKernelCompileManager::QueryFusionFinishJob(KernelModMap *kernel_mode_ret) {
+// query and parse the compiled results of the fusion operator
+void AscendKernelCompileManager::QueryFusionFinishJob() {
   MS_EXCEPTION_IF_NULL(build_manager_);
-  MS_EXCEPTION_IF_NULL(kernel_mode_ret);
   int build_failed_nums = 0;
   size_t query_cnt = 0;
   while (!job_list_.empty()) {
@@ -432,11 +431,6 @@ void AscendKernelCompileManager::QueryFusionFinishJob(KernelModMap *kernel_mode_
         QueryResultProcess(json_obj, &task_info);
         if (task_info.job_status == kSuccess) {
           MS_LOG(DEBUG) << "Job " << GetJsonValue<std::string>(json_obj, kJobType) << " running success.";
-          std::string build_res = GetJsonValue<std::string>(json_obj, kResult);
-          auto kernel_mode_item = build_manager_->TaskFinishProcess(task_info.target_job_id, build_res, false);
-          if (kernel_mode_item.second != nullptr) {
-            (void)kernel_mode_ret->emplace(kernel_mode_item);
-          }
           success_job.emplace_back(task_info.target_job_id);
         } else if (task_info.job_status == kFailed) {
           MS_LOG(INFO) << "FusionOp compile failed, json name: " << task_info.json_name
@@ -594,15 +588,14 @@ bool AscendKernelCompileManager::AscendSingleOpCompile(const std::vector<AnfNode
                         << "], node trace: " << trace::DumpSourceLines(node);
     }
     auto json_name = json_creator->GetJsonName();
-    std::vector<size_t> in_size_list;
-    std::vector<size_t> out_size_list;
-    (void)TbeKernelBuild::GetIOSize2(kernel_json, &in_size_list, &out_size_list, node);
-    if (!is_tune_flag_ && op_debug_level_ != "1" &&
-        build_manager_->SearchInCache(json_name, in_size_list, out_size_list, node.get())) {
+
+    build_manager_->AddOpKernelBuildInfo(node, kernel_json);
+    // search and load local cache
+    if (!is_tune_flag_ && op_debug_level_ != "1" && TbeUtils::SearchCache(json_name)) {
       continue;
     }
+    // search cache that compiling
     if (single_processed_kernels_.find(json_name) != single_processed_kernels_.end()) {
-      build_manager_->SaveSameOpInfo(node, json_name, in_size_list, out_size_list);
       continue;
     }
     (void)single_processed_kernels_.insert(json_name);
@@ -625,7 +618,7 @@ bool AscendKernelCompileManager::AscendSingleOpCompile(const std::vector<AnfNode
     auto json_obj = TurnStrToJson(build_result);
     // print message of build
     PrintCompileResult(json_obj);
-    build_manager_->SaveTaskInfo(task_id, node, json_name, in_size_list, out_size_list);
+    build_manager_->InsertTaskInfo(task_id, json_name, node);
     if (json_obj.at(kStatus) == kRunning) {
       // job is running, save into job_list.
       MS_LOG(DEBUG) << "Target job is running, keep it into job_list, json name: " << json_name;
@@ -635,7 +628,7 @@ bool AscendKernelCompileManager::AscendSingleOpCompile(const std::vector<AnfNode
       // job running success, save build result.
       MS_LOG(DEBUG) << "Target job compile success, save build result, json name: " << json_name;
       std::string build_res = GetJsonValue<std::string>(json_obj, kResult);
-      build_manager_->TaskFinishProcess(task_id, build_res);
+      build_manager_->SaveCompileInfo(task_id, build_res);
     } else {
       // job running failed, raise exception (only single op)
       ResetOldTask();
@@ -646,7 +639,7 @@ bool AscendKernelCompileManager::AscendSingleOpCompile(const std::vector<AnfNode
   }
   // query job if build success
   QueryFinishJob(job_type);
-  return build_manager_->GenSameOpKernelMod();
+  return build_manager_->LoadKernelMod();
 }
 
 KernelModMap AscendKernelCompileManager::AscendFusionOpCompile(const std::vector<FusionScopeInfo> &fusion_scopes) {
@@ -662,28 +655,15 @@ KernelModMap AscendKernelCompileManager::AscendFusionOpCompile(const std::vector
       continue;
     }
     auto json_name = json_creator->GetJsonName();
-    std::vector<size_t> input_size_list;
-    std::vector<size_t> output_size_list;
-    if (!TbeKernelBuild::GetIOSize(fusion_op[kOpList], fusion_scope_iter.output_nodes, &input_size_list,
-                                   &output_size_list)) {
+    if (!build_manager_->AddFusionKernelBuildInfo(fusion_scope_iter, fusion_op)) {
       continue;
     }
-    // cache
-    if (!is_tune_flag_ && op_debug_level_ != "1") {
-      auto kernel_pack = TbeUtils::SearchCache(json_name);
-      if (kernel_pack != nullptr) {
-        auto kernel_mod = build_manager_->GenKernelMod(input_size_list, output_size_list, kernel_pack);
-        if (kernel_mod != nullptr) {
-          kernel_mode_ret[fusion_scope_iter.scope_id] = kernel_mod;
-          continue;
-        }
-      }
+    // search and load local cache
+    if (!is_tune_flag_ && op_debug_level_ != "1" && TbeUtils::SearchCache(json_name)) {
+      continue;
     }
-
     // same op no need build, but need wait build finish to set kernel mode
     if (fusion_processed_kernels_.find(json_name) != fusion_processed_kernels_.end()) {
-      build_manager_->SaveSameFusionOpInfo(fusion_scope_iter.scope_id, json_name, tbe::kProcessorAiCore,
-                                           input_size_list, output_size_list);
       continue;
     }
     // op has been processed
@@ -702,27 +682,16 @@ KernelModMap AscendKernelCompileManager::AscendFusionOpCompile(const std::vector
     PrintCompileResult(json_obj);
     auto task_id = GetJsonValue<int>(json_obj, kJobId);
     fusion_op_names_[task_id] = json_name;
-    build_manager_->SaveTaskInfo(task_id, nullptr, json_name, input_size_list, output_size_list,
-                                 fusion_scope_iter.scope_id);
     if (json_obj.at(kStatus) == kRunning) {
       // job is running, save it into job_list.
       std::pair<int, nlohmann::json> pair(task_id, build_json);
       job_list_.insert(pair);
     } else if (json_obj.at(kStatus) == kSuccess) {
-      // job running success, save build result.
-      std::string build_res = GetJsonValue<std::string>(json_obj, kResult);
-      auto kernel_mode_item = build_manager_->TaskFinishProcess(task_id, build_res, false);
-      if (kernel_mode_item.second != nullptr) {
-        (void)kernel_mode_ret.emplace(kernel_mode_item);
-      }
+      continue;
     }
   }
-  // start query if job has finished
-  QueryFusionFinishJob(&kernel_mode_ret);
-  if (!build_manager_->GenSameFusionOpKernelMod(&kernel_mode_ret)) {
-    MS_LOG(INFO) << "Fusion warning: cache failed.";
-  }
-  return kernel_mode_ret;
+  QueryFusionFinishJob();
+  return build_manager_->LoadFusionMod();
 }
 
 void AscendKernelCompileManager::PrintInitResult(const nlohmann::json &json) {
