@@ -253,6 +253,7 @@ if(ENABLE_ASAN)
     add_link_options(-fsanitize=address)
 endif()
 
+add_compile_definitions(_GLIBCXX_USE_CXX11_ABI=0)
 if(MSLITE_ENABLE_ACL)
     add_definitions(-D ENABLE_LITE_ACL)
     add_compile_definitions(_GLIBCXX_USE_CXX11_ABI=0)

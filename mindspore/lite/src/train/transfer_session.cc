@@ -299,13 +299,13 @@ static session::LiteSession *CreateTransferSessionInt(const char *model_buf_back
   return session;
 }
 
-session::LiteSession *session::TrainSession::CreateTransferSession(const std::string &filename_backbone,
-                                                                   const std::string &filename_head,
+session::LiteSession *session::TrainSession::CreateTransferSession(const std::vector<char> &filename_backbone,
+                                                                   const std::vector<char> &filename_head,
                                                                    const lite::Context *ctxt, bool train_mode,
                                                                    const lite::TrainCfg *cfg) {
   size_t size_head = 0;
   size_t size_backbone = 0;
-  std::string filename = filename_head;
+  std::string filename = CharToString(filename_head);
   if (filename.substr(filename.find_last_of(".") + 1) != "ms") {
     filename = filename + ".ms";
   }
@@ -314,7 +314,7 @@ session::LiteSession *session::TrainSession::CreateTransferSession(const std::st
   if (buf_head == nullptr) {
     return nullptr;
   }
-  filename = filename_backbone;
+  filename = CharToString(filename_backbone);
   if (filename.substr(filename.find_last_of(".") + 1) != "ms") {
     filename = filename + ".ms";
   }

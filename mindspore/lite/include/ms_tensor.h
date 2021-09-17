@@ -39,8 +39,8 @@ class MS_API MSTensor {
   /// \brief Create a MSTensor.
   ///
   /// \return Pointer to an instance of MindSpore Lite MSTensor.
-  static MSTensor *CreateTensor(const String &name, TypeId type, const Vector<int> &shape, const void *data,
-                                size_t data_len);
+  inline static MSTensor *CreateTensor(const String &name, TypeId type, const Vector<int> &shape, const void *data,
+                                       size_t data_len);
 
   /// \brief Set memory allocator for current MSTensor.
   ///
@@ -128,7 +128,16 @@ class MS_API MSTensor {
   ///
   /// \return Const flag of MSTensor
   virtual bool IsConst() const = 0;
+
+ private:
+  static MSTensor *CreateTensor(const Vector<char> &name, TypeId type, const Vector<int> &shape, const void *data,
+                                size_t data_len);
 };
+
+MSTensor *MSTensor::CreateTensor(const String &name, TypeId type, const Vector<int> &shape, const void *data,
+                                 size_t data_len) {
+  return CreateTensor(StringToChar(name), type, shape, data, data_len);
+}
 }  // namespace tensor
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_INCLUDE_MS_TENSOR_H_

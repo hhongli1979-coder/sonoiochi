@@ -30,14 +30,14 @@
 
 namespace mindspore {
 namespace lite {
-int StringsToMSTensor(const std::vector<std::string> &inputs, tensor::MSTensor *tensor) {
+int StringsToMSTensor(const std::vector<std::vector<char>> &inputs, tensor::MSTensor *tensor) {
 #ifndef STRING_KERNEL_CLIP
   if (tensor == nullptr) {
     return RET_PARAM_INVALID;
   }
 
   std::vector<StringPack> all_pack;
-  for (auto &input : inputs) {
+  for (auto &input : VectorCharToString(inputs)) {
     StringPack pack = {static_cast<int>(input.length()), input.data()};
     all_pack.push_back(pack);
   }
@@ -48,10 +48,10 @@ int StringsToMSTensor(const std::vector<std::string> &inputs, tensor::MSTensor *
 #endif
 }
 
-std::vector<std::string> MSTensorToStrings(const tensor::MSTensor *tensor) {
+std::vector<std::vector<char>> MSTensorToChar(const tensor::MSTensor *tensor) {
 #ifndef STRING_KERNEL_CLIP
   if (tensor == nullptr) {
-    return {""};
+    return std::vector<std::vector<char>>();
   }
   const void *ptr = const_cast<Tensor *>(static_cast<const Tensor *>(tensor))->data();
   std::vector<StringPack> all_pack = ParseStringBuffer(ptr);
@@ -60,10 +60,10 @@ std::vector<std::string> MSTensorToStrings(const tensor::MSTensor *tensor) {
     std::string str(pack.data, pack.len);
     return str;
   });
-  return result;
+  return VectorStringToChar(result);
 #else
   MS_LOG(ERROR) << unsupport_string_tensor_log;
-  return {""};
+  return std::vector<std::vector<char>>();
 #endif
 }
 }  // namespace lite

@@ -55,8 +55,8 @@ struct DeviceInfo {
 struct DeviceContext {
   DeviceType device_type_ = DT_CPU;
   DeviceInfo device_info_;
-  std::string provider_{};
-  std::string provider_device_{};
+  String provider_{};
+  String provider_device_{};
   AllocatorPtr allocator_ = nullptr;
 };
 
@@ -74,5 +74,63 @@ struct Context {
 #endif  // NOT_USE_STL
   DelegatePtr delegate = nullptr;
 };
+
+struct DeviceContextChar {
+  DeviceType device_type_ = DT_CPU;
+  DeviceInfo device_info_;
+  std::vector<char> provider_{};
+  std::vector<char> provider_device_{};
+  AllocatorPtr allocator_ = nullptr;
+};
+
+struct ContextChar {
+  std::vector<char> vendor_name_;
+  int thread_num_ = 2; /**< thread number config for thread pool */
+  bool enable_parallel_ = false;
+  Vector<int> affinity_core_list_; /**< explicitly specify the core to be bound. priority use affinity core list */
+  AllocatorPtr allocator = nullptr;
+#ifndef NOT_USE_STL
+  DeviceContextVectorChar device_list_;
+#else
+  DeviceContextVector device_list_;
+#endif  // NOT_USE_STL
+  DelegatePtr delegate = nullptr;
+};
+
+inline void MS_API ContextToContextChar(const lite::Context *context,  lite::ContextChar *context_char) {
+  context_char->vendor_name_ = StringToChar(context->vendor_name_);
+  context_char->thread_num_ = context->thread_num_;
+  context_char->enable_parallel_ = context->enable_parallel_;
+  context_char->affinity_core_list_ = context->affinity_core_list_;
+  context_char->allocator = context->allocator;
+  context_char->delegate = context->delegate;
+#ifndef NOT_USE_STL
+  for (const auto &device : context->device_list_) {
+    lite::DeviceContextChar dev_ctx = {device.device_type_, device.device_info_, StringToChar(device.provider_),
+                                       StringToChar(device.provider_device_), device.allocator_};
+    context_char->device_list_.emplace_back(dev_ctx);
+  }
+#else
+  context_char->device_list_ = context->device_list_;
+#endif
+}
+
+inline void MS_API ContextCharToContext(const lite::ContextChar *context_char, lite::Context *context) {
+  context->vendor_name_ = CharToString(context_char->vendor_name_);
+  context->thread_num_ = context_char->thread_num_;
+  context->enable_parallel_ = context_char->enable_parallel_;
+  context->affinity_core_list_ = context_char->affinity_core_list_;
+  context->allocator = context_char->allocator;
+  context->delegate = context_char->delegate;
+#ifndef NOT_USE_STL
+  for (const auto &device : context_char->device_list_) {
+    lite::DeviceContext dev_ctx = {device.device_type_, device.device_info_, CharToString(device.provider_),
+                                   CharToString(device.provider_device_), device.allocator_};
+    context->device_list_.emplace_back(dev_ctx);
+  }
+#else
+  context->device_list_ = context->device_list_;
+#endif
+}
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_INCLUDE_CONTEXT_H_
