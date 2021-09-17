@@ -108,9 +108,9 @@ int TransposeCPUKernel::TransposeDim2to6() {
 }
 
 int TransposeCPUKernel::TransposeDimGreaterThan6(int task_id) {
-  TransposeDimsFp32(static_cast<const float *>(in_data_), static_cast<float *>(out_data_), out_shape_, param_, task_id,
-                    op_parameter_->thread_num_);
-  return RET_OK;
+  int ret = TransposeDimsFp32(static_cast<const float *>(in_data_), static_cast<float *>(out_data_), out_shape_, param_,
+                              task_id, op_parameter_->thread_num_);
+  return ret;
 }
 
 void TransposeCPUKernel::GetNHNCTransposeFunc(lite::Tensor *in_tensor, lite::Tensor *out_tensor) {

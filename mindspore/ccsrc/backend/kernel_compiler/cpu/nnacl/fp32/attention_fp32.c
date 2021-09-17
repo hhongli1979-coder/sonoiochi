@@ -357,7 +357,7 @@ void QWithPosition(RelativePositionAttentionParameter *param, Matrix *q_mat, Mat
     size_t q_with_pu_trans_data_size =
       q2wq_with_pu_trans_mat->batch_ * q2wq_with_pu_trans_mat->row_ * q2wq_with_pu_trans_mat->col_ * sizeof(float);
     memset(q_with_pu_trans, 0, q_with_pu_trans_data_size);
-    TransposeDimsFp32(q_with_pu, q_with_pu_trans, q_with_pos_trans_out_shape, &q_with_pos_trans_param, 0, 1);
+    (void)TransposeDimsFp32(q_with_pu, q_with_pu_trans, q_with_pos_trans_out_shape, &q_with_pos_trans_param, 0, 1);
   }
 
   // Q_WQ + POS_V
@@ -375,7 +375,7 @@ void QWithPosition(RelativePositionAttentionParameter *param, Matrix *q_mat, Mat
     size_t q_with_pv_trans_data_size =
       q2wq_with_pv_trans_mat->batch_ * q2wq_with_pv_trans_mat->row_ * q2wq_with_pv_trans_mat->col_ * sizeof(float);
     memset(q_with_pv_trans, 0, q_with_pv_trans_data_size);
-    TransposeDimsFp32(q_with_pv, q_with_pv_trans, q_with_pos_trans_out_shape, &q_with_pos_trans_param, 0, 1);
+    (void)TransposeDimsFp32(q_with_pv, q_with_pv_trans, q_with_pos_trans_out_shape, &q_with_pos_trans_param, 0, 1);
   }
 }
 
@@ -407,7 +407,7 @@ void KMulWeightK(RelativePositionAttentionParameter *param, Matrix *k_mat, Matri
   int k2wk_out_shape[] = {batch, num_heads, depth, param->k_seq_};
   int k2wk_perm[] = {0, 2, 3, 1};
   (void)GetTransposeParameter(&k2wk_trans_param, k2wk_in_shape, 4, k2wk_out_shape, 4, k2wk_perm, 4);
-  TransposeDimsFp32(k2wk, k2wk_trans_data, k2wk_out_shape, &k2wk_trans_param, 0, 1);
+  (void)TransposeDimsFp32(k2wk, k2wk_trans_data, k2wk_out_shape, &k2wk_trans_param, 0, 1);
 }
 
 void VMulWeightV(RelativePositionAttentionParameter *param, Matrix *v_mat, Matrix *wv_mat, Matrix *bv_mat,
@@ -438,7 +438,7 @@ void VMulWeightV(RelativePositionAttentionParameter *param, Matrix *v_mat, Matri
   int v2wv_out_shape[] = {batch, num_heads, param->v_seq_, depth};
   int v2wv_perm[] = {0, 2, 1, 3};
   (void)GetTransposeParameter(&v2wv_trans_param, v2wv_in_shape, 4, v2wv_out_shape, 4, v2wv_perm, 4);
-  TransposeDimsFp32(v2wv, v2wv_trans_data, v2wv_out_shape, &v2wv_trans_param, 0, 1);
+  (void)TransposeDimsFp32(v2wv, v2wv_trans_data, v2wv_out_shape, &v2wv_trans_param, 0, 1);
 }
 
 void PMulWeightP(RelativePositionAttentionParameter *param, Matrix *p_mat, Matrix *wp_mat, Matrix *p2wp_mat,
@@ -470,7 +470,7 @@ void PMulWeightP(RelativePositionAttentionParameter *param, Matrix *p_mat, Matri
   int p2wp_out_shape[] = {batch, num_heads, depth, param->p_seq_};
   int p2wp_perm[] = {0, 2, 3, 1};
   (void)GetTransposeParameter(&p2wp_trans_param, p2wp_in_shape, 4, p2wp_out_shape, 4, p2wp_perm, 4);
-  TransposeDimsFp32(p2wp_data, p2wp_trans_data, p2wp_out_shape, &p2wp_trans_param, 0, 1);
+  (void)TransposeDimsFp32(p2wp_data, p2wp_trans_data, p2wp_out_shape, &p2wp_trans_param, 0, 1);
 }
 
 void CalculateLogits(RelativePositionAttentionParameter *param, Matrix *q2wq_with_pu_trans_mat,
@@ -546,7 +546,7 @@ void RelPosAttention(RelativePositionAttentionParameter *param, Matrix *logits_m
   int logits2v_trans_perm[] = {0, 2, 1, 3};
   (void)GetTransposeParameter(&logits2v_trans_param, logits2v_trans_in_shape, 4, logits2v_trans_out_shape, 4,
                               logits2v_trans_perm, 4);
-  TransposeDimsFp32(logits2v_data, logits2v_trans_data, logits2v_trans_out_shape, &logits2v_trans_param, 0, 1);
+  (void)TransposeDimsFp32(logits2v_data, logits2v_trans_data, logits2v_trans_out_shape, &logits2v_trans_param, 0, 1);
   // concat = reshape [batch, -1, d_model]
   logits2v_trans_mat->batch_ = batch;
   logits2v_trans_mat->row_ = param->q_seq_;

@@ -15,7 +15,7 @@
  */
 
 #include "nnacl/int8/transpose_int8.h"
-void TransposeDim2Int8(const int8_t *in_data, int8_t *out_data, const int *strides, int *out_strides, const int *perm,
+void TransposeDim2Int8(const int8_t *in_data, int8_t *out_data, const int *strides, const int *perm,
                        const int *output_shape) {
   const int stride0 = strides[perm[0]];
   const int stride1 = strides[perm[1]];
@@ -173,14 +173,15 @@ void TransposeDim6Int8(const int8_t *in_data, int8_t *out_data, const int *strid
 }
 
 int DoTransposeInt8(const int8_t *in_data, int8_t *out_data, const int *output_shape,
-                    TransposeParameter *transpose_param) {
-  if (in_data == NULL || out_data == NULL) {
-    return NNACL_NULL_PTR;
-  }
+                    const TransposeParameter *transpose_param) {
+  NNACL_CHECK_NULL_RETURN_ERR(in_data);
+  NNACL_CHECK_NULL_RETURN_ERR(out_data);
+  NNACL_CHECK_NULL_RETURN_ERR(output_shape);
+  NNACL_CHECK_NULL_RETURN_ERR(transpose_param);
 
-  int *perm = transpose_param->perm_;
-  int *strides = transpose_param->strides_;
-  int *out_strides = transpose_param->out_strides_;
+  const int *perm = transpose_param->perm_;
+  const int *strides = transpose_param->strides_;
+  const int *out_strides = transpose_param->out_strides_;
   int num_axes = transpose_param->num_axes_;
 
   // check if transpose is needed
@@ -199,7 +200,7 @@ int DoTransposeInt8(const int8_t *in_data, int8_t *out_data, const int *output_s
 
   switch (num_axes) {
     case 2:
-      TransposeDim2Int8(in_data, out_data, strides, out_strides, perm, output_shape);
+      TransposeDim2Int8(in_data, out_data, strides, perm, output_shape);
       break;
     case 3:
       TransposeDim3Int8(in_data, out_data, strides, out_strides, perm, output_shape);
@@ -220,8 +221,15 @@ int DoTransposeInt8(const int8_t *in_data, int8_t *out_data, const int *output_s
   return NNACL_OK;
 }
 
-void TransposeDimsInt8(const int8_t *in_data, int8_t *out_data, const int *output_shape,
-                       const TransposeParameter *transpose_param, int task_id, int thread_num) {
+int TransposeDimsInt8(const int8_t *in_data, int8_t *out_data, const int *output_shape,
+                      const TransposeParameter *transpose_param, int task_id, int thread_num) {
+  if (thread_num < 1) {
+    return NNACL_PARAM_INVALID;
+  }
+  NNACL_CHECK_NULL_RETURN_ERR(in_data);
+  NNACL_CHECK_NULL_RETURN_ERR(out_data);
+  NNACL_CHECK_NULL_RETURN_ERR(output_shape);
+  NNACL_CHECK_NULL_RETURN_ERR(transpose_param);
   const int *perm = transpose_param->perm_;
   const int *strides = transpose_param->strides_;
   const int *out_strides = transpose_param->out_strides_;
@@ -230,8 +238,8 @@ void TransposeDimsInt8(const int8_t *in_data, int8_t *out_data, const int *outpu
   size_t offset_size = UP_DIV(data_size, thread_num);
   size_t task_offset = offset_size * task_id;
   size_t count = data_size - task_offset;
-  if (data_size < task_offset) {
-    return;
+  if (data_size <= task_offset) {
+    return NNACL_OK;
   }
   count = MSMIN(offset_size, count);
   for (size_t idx = task_offset; idx < task_offset + count; ++idx) {
@@ -239,6 +247,7 @@ void TransposeDimsInt8(const int8_t *in_data, int8_t *out_data, const int *outpu
     int output_idx = 0;
     int input_idx = 0;
     for (int i = 0; i < num_axes; ++i) {
+      NNACL_CHECK_ZERO_RETURN_ERR(*(out_strides + i));
       int position = pos / *(out_strides + i);
       int out_stride = i < num_axes - 1 ? out_strides[i] : 1;
       output_idx += (position * out_stride);
@@ -247,4 +256,5 @@ void TransposeDimsInt8(const int8_t *in_data, int8_t *out_data, const int *outpu
     }
     out_data[output_idx] = in_data[input_idx];
   }
+  return NNACL_OK;
 }

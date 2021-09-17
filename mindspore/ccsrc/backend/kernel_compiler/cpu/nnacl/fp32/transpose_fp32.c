@@ -16,7 +16,7 @@
 
 #include "nnacl/fp32/transpose_fp32.h"
 
-void TransposeDim2Fp32(const float *in_data, float *out_data, const int *strides, int *out_strides, const int *perm,
+void TransposeDim2Fp32(const float *in_data, float *out_data, const int *strides, const int *perm,
                        const int *output_shape) {
   const int stride0 = strides[perm[0]];
   const int stride1 = strides[perm[1]];
@@ -171,11 +171,15 @@ void TransposeDim6Fp32(const float *in_data, float *out_data, const int *strides
   }
 }
 
-void TransposeDimsFp32(const float *in_data, float *out_data, const int *output_shape,
-                       const TransposeParameter *transpose_param, int task_id, int thread_num) {
-  if (thread_num == 0) {
-    return;
+int TransposeDimsFp32(const float *in_data, float *out_data, const int *output_shape,
+                      const TransposeParameter *transpose_param, int task_id, int thread_num) {
+  if (thread_num < 1) {
+    return NNACL_PARAM_INVALID;
   }
+  NNACL_CHECK_NULL_RETURN_ERR(in_data);
+  NNACL_CHECK_NULL_RETURN_ERR(out_data);
+  NNACL_CHECK_NULL_RETURN_ERR(output_shape);
+  NNACL_CHECK_NULL_RETURN_ERR(transpose_param);
   int *perm = (int *)(transpose_param->perm_);
   int *strides = (int *)(transpose_param->strides_);
   int *out_strides = (int *)(transpose_param->out_strides_);
@@ -185,7 +189,7 @@ void TransposeDimsFp32(const float *in_data, float *out_data, const int *output_
   int task_offset = offset_size * task_id;
   int count = data_size - task_offset;
   if (count <= 0) {
-    return;
+    return NNACL_OK;
   }
   count = MSMIN(offset_size, count);
   for (int idx = task_offset; idx < task_offset + count; ++idx) {
@@ -193,7 +197,7 @@ void TransposeDimsFp32(const float *in_data, float *out_data, const int *output_
     int output_idx = 0;
     int input_idx = 0;
     for (int i = 0; i < num_axes; ++i) {
-      NNACL_CHECK_ZERO_RETURN(*(out_strides + i));
+      NNACL_CHECK_ZERO_RETURN_ERR(*(out_strides + i));
       int position = pos / *(out_strides + i);
       int out_stride = i < num_axes - 1 ? out_strides[i] : 1;
       output_idx += (position * out_stride);
@@ -202,6 +206,7 @@ void TransposeDimsFp32(const float *in_data, float *out_data, const int *output_
     }
     out_data[output_idx] = in_data[input_idx];
   }
+  return NNACL_OK;
 }
 
 int DoTransposeFp32(const float *in_data, float *out_data, const int *output_shape,
@@ -234,7 +239,7 @@ int DoTransposeFp32(const float *in_data, float *out_data, const int *output_sha
     }
   }
   if (num_axes == 2) {
-    TransposeDim2Fp32(in_data, out_data, strides, out_strides, perm, output_shape);
+    TransposeDim2Fp32(in_data, out_data, strides, perm, output_shape);
   } else if (num_axes == 3) {
     TransposeDim3Fp32(in_data, out_data, strides, out_strides, perm, output_shape);
   } else if (num_axes == 4) {
