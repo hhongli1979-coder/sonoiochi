@@ -1,7 +1,7 @@
 diff -Npur flatbuffers-src/CMakeLists.txt flatbuffers-src_patch/CMakeLists.txt
---- flatbuffers-src/CMakeLists.txt	2019-04-25 02:34:53.000000000 +0800
-+++ flatbuffers-src_patch/CMakeLists.txt	2021-06-28 11:37:12.922988687 +0800
-@@ -161,7 +161,7 @@
+--- flatbuffers-src/CMakeLists.txt	2021-09-17 00:48:25.828128926 -0700
++++ flatbuffers-src_patch/CMakeLists.txt	2021-09-17 00:48:00.154999014 -0700
+@@ -161,7 +161,7 @@ if(EXISTS "${CMAKE_TOOLCHAIN_FILE}")
    message(STATUS "Using toolchain file: ${CMAKE_TOOLCHAIN_FILE}.")
  elseif(APPLE)
    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++11 -stdlib=libc++")
@@ -10,3 +10,12 @@ diff -Npur flatbuffers-src/CMakeLists.txt flatbuffers-src_patch/CMakeLists.txt
    set(FLATBUFFERS_PRIVATE_CXX_FLAGS "-Wold-style-cast")
  elseif(CMAKE_COMPILER_IS_GNUCXX)
    if(CYGWIN)
+@@ -190,7 +190,7 @@ elseif(CMAKE_COMPILER_IS_GNUCXX)
+ 
+ elseif(${CMAKE_CXX_COMPILER_ID} MATCHES "Clang")
+   set(CMAKE_CXX_FLAGS
+-      "${CMAKE_CXX_FLAGS} -std=c++0x -Wall -pedantic -Werror -Wextra -Wno-unused-parameter")
++      "${CMAKE_CXX_FLAGS} -std=c++0x -Wall -pedantic -Werror -Wextra -Wno-unused-parameter -Wno-deprecated")
+   set(FLATBUFFERS_PRIVATE_CXX_FLAGS "-Wold-style-cast")
+   if(NOT CMAKE_CXX_COMPILER_VERSION VERSION_LESS 3.8)
+     list(APPEND FLATBUFFERS_PRIVATE_CXX_FLAGS "-Wimplicit-fallthrough" "-Wextra-semi" "-Werror=unused-private-field") # enable warning

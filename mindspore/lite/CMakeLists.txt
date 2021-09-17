@@ -49,7 +49,7 @@ option(ENABLE_VERBOSE "" off)
 option(ENABLE_MODEL_OBF "if support model obfuscation" off)
 set(BUILD_MINDDATA "lite_cv" CACHE STRING "off, lite, lite_cv, wrapper or full")
 
-if(APPLE)
+if(APPLE OR ${CMAKE_CXX_COMPILER_ID} MATCHES "Clang")
     find_package(Patch)
     if(NOT Patch_FOUND)
         message(FATAL_ERROR "Patch not found, "
