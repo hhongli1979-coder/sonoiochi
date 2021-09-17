@@ -36,6 +36,7 @@ namespace converter {
 using mindspore::lite::RET_INPUT_PARAM_INVALID;
 using mindspore::lite::RET_OK;
 namespace {
+constexpr size_t kOuterPluginMaxNum = 10;
 constexpr int kQuantBitNumInt16 = 16;
 constexpr int kPathLengthUpperLimit = 1024;
 constexpr int kMinShapeSizeInStr = 2;
@@ -246,6 +247,11 @@ int Flags::InitConfigFile() {
   if (!plugins_path_str.empty()) {
     const char *delimiter = ";";
     auto relative_path = lite::SplitStringToVector(plugins_path_str, *delimiter);
+    if (relative_path.size() > kOuterPluginMaxNum) {
+      MS_LOG(ERROR) << "The number of extended plugin libraries is too large, which shouldn't be greater than "
+                    << kOuterPluginMaxNum;
+      return lite::RET_ERROR;
+    }
     for (size_t i = 0; i < relative_path.size(); i++) {
       this->pluginsPath.push_back(lite::RealPath(relative_path[i].c_str()));
     }

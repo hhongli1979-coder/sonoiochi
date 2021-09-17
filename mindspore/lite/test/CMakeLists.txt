@@ -72,6 +72,8 @@ if(MSLITE_ENABLE_CONVERTER)
                 ${LITE_DIR}/tools/benchmark/benchmark.cc
                 )
     endif()
+    file(GLOB CONVERT_REG_SRC ${LITE_DIR}/tools/converter/registry/*.cc)
+    list(APPEND TEST_UT_SRC ${CONVERT_REG_SRC})
     add_definitions(-DPRIMITIVE_WRITEABLE)
     add_definitions(-DUSE_GLOG)
     file(GLOB_RECURSE TEST_CONVERTER_UT_SRC
@@ -136,7 +138,6 @@ endif()
 if(MSLITE_ENABLE_CONVERTER)
     target_link_libraries(lite-test
             anf_exporter_mid
-            mslite_converter_plugin
             tflite_parser_mid
             caffe_parser_mid
             onnx_parser_mid
