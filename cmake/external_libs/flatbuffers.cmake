@@ -19,26 +19,30 @@ else()
     set(MD5 "a27992324c3cbf86dd888268a23d17bd")
 endif()
 
-if(APPLE)
-    set(FLATBUFFERS_PATCH ${TOP_DIR}/third_party/patch/flatbuffers/flatbuffers.patch001)
-    mindspore_add_pkg(flatbuffers
-            VER 2.0.0
-            LIBS flatbuffers
-            EXE flatc
-            URL ${REQ_URL}
-            MD5 ${MD5}
-            PATCHES ${FLATBUFFERS_PATCH}
-            CMAKE_OPTION -DFLATBUFFERS_BUILD_TESTS=OFF -DCMAKE_INSTALL_LIBDIR=lib)
-else()
-    mindspore_add_pkg(flatbuffers
-            VER 2.0.0
-            LIBS flatbuffers
-            EXE flatc
-            URL ${REQ_URL}
-            MD5 ${MD5}
-            CMAKE_OPTION -DCMAKE_C_COMPILER=${FLATC_GCC_COMPILER} -DCMAKE_CXX_COMPILER=${FLATC_GXX_COMPILER}
-            -DFLATBUFFERS_BUILD_TESTS=OFF -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_BUILD_TYPE=Release)
+set(fb_option "-DFLATBUFFERS_BUILD_TESTS=OFF -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_BUILD_TYPE=Release")
+
+if(FLATC_GXX_COMPILER)
+    set(fb_option "-DCMAKE_CXX_COMPILER=${FLATC_GXX_COMPILER} ${fb_option}")
 endif()
+
+if(FLATC_GCC_COMPILER)
+    set(fb_option "-DCMAKE_C_COMPILER=${FLATC_GCC_COMPILER} ${fb_option}")
+endif()
+
+if(APPLE OR ${CMAKE_CXX_COMPILER_ID} MATCHES "Clang")
+    set(fb_patch ${TOP_DIR}/third_party/patch/flatbuffers/flatbuffers.patch001)
+else()
+    set(fb_patch "")
+endif()
+
+mindspore_add_pkg(flatbuffers
+        VER 2.0.0
+        LIBS flatbuffers
+        EXE flatc
+        URL ${REQ_URL}
+        MD5 ${MD5}
+        PATCHES ${fb_patch}
+        CMAKE_OPTION ${fb_option})
 
 include_directories(${flatbuffers_INC})
 add_library(mindspore::flatbuffers ALIAS flatbuffers::flatbuffers)
