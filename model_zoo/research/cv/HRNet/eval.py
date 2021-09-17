@@ -145,9 +145,8 @@ def main():
                                   scales=config.eval.scale_list, flip=config.eval.flip)
     # Show results
     print("=========== Validation Result ===========")
-    print("===> Checkpoint file: ", config.checkpoint_path)
-    print("===> mIoU:", mean_IoU)
-    print("===> IoU array: \n", IoU_array)
+    print("mIoU:", mean_IoU)
+    print("IoU array: \n", IoU_array)
     print("=========================================")
 
 
