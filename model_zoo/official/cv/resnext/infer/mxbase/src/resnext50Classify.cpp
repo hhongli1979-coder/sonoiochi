@@ -12,6 +12,7 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ * ============================================================================
  */
 #include <unistd.h>
 #include <sys/stat.h>
@@ -39,12 +40,6 @@ APP_ERROR resnext50Classify::Init(const InitParam &initParam) {
     ret = MxBase::TensorContext::GetInstance()->SetContext(initParam.deviceId);
     if (ret != APP_ERR_OK) {
         LogError << "Set context failed, ret=" << ret << ".";
-        return ret;
-    }
-    dvppWrapper_ = std::make_shared<MxBase::DvppWrapper>();
-    ret = dvppWrapper_->Init();
-    if (ret != APP_ERR_OK) {
-        LogError << "DvppWrapper init failed, ret=" << ret << ".";
         return ret;
     }
     model_ = std::make_shared<MxBase::ModelInferenceProcessor>();
@@ -82,7 +77,6 @@ APP_ERROR resnext50Classify::Init(const InitParam &initParam) {
 }
 
 APP_ERROR resnext50Classify::DeInit() {
-    dvppWrapper_->DeInit();
     model_->DeInit();
     post_->DeInit();
     MxBase::DeviceManager::GetInstance()->DestroyDevices();

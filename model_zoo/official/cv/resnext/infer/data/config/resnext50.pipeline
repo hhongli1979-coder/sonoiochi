@@ -44,7 +44,7 @@
         "dataSource": "mxpi_tensorinfer0",
         "postProcessConfigPath": "../data/config/resnext50.cfg",
         "labelPath": "../data/config/imagenet1000_clsidx_to_labels.names",
-        "postProcessLibPath": "libresnet50postprocess.so"
+        "postProcessLibPath": "/home/data/zjut_mindx/SDK_2.0.2/mxManufacture/lib/modelpostprocessors/libresnet50postprocess.so"
       },
       "factory": "mxpi_classpostprocessor",
       "next": "mxpi_dataserialize0"

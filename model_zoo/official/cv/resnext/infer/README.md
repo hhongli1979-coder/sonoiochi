@@ -14,11 +14,11 @@
   ARG SDK_PKG
   #将SDK安装包拷贝到镜像中
   COPY ./$SDK_PKG .
-  #安装SDK
-  RUN ./$SDK_PKG --install
-  #使环境变量生效
-  RUN /bin/bash -c "source ~/.bashrc"
   ~~~
+  
+- 下载MindX SDK开发套件（mxManufacture）。
+
+  将下载的软件包上传到代码目录“/home/data/resnext50/infer”下并执行安装命令：./Ascend-mindxsdk-mxManufacture_xxx_linux-x86_64.run --install --install-path=安装路径（安装路径为源代码存放路径，如第一点所说的/home/data/infer）。
 
 - 编译推理镜像：
 
@@ -220,7 +220,7 @@ resnext50.pipeline
         "dataSource": "mxpi_tensorinfer0",
         "postProcessConfigPath": "../data/config/resnext50.cfg",
         "labelPath": "../data/config/imagenet1000_clsidx_to_labels.names",
-        "postProcessLibPath": "../../../mxManufacture/lib/modelpostprocessors/libresnet50postprocess.so"
+        "postProcessLibPath": "/home/data/zjut_mindx/SDK_2.0.2/mxManufacture/lib/modelpostprocessors/libresnet50postprocess.so"
       },
       "factory": "mxpi_classpostprocessor",
       "next": "mxpi_dataserialize0"
@@ -386,12 +386,12 @@ top-5推理精度:
   ARG SDK_PKG
   #将SDK安装包拷贝到镜像中
   COPY ./$SDK_PKG .
-  #安装SDK
-  RUN ./$SDK_PKG --install
-  #使环境变量生效
-  RUN /bin/bash -c "source ~/.bashrc"
   ```
+  
+- 下载MindX SDK开发套件（mxManufacture）。
 
+  将下载的软件包上传到代码目录“/home/data/resnext50/infer”下并执行安装命令：./Ascend-mindxsdk-mxManufacture_xxx_linux-x86_64.run --install --install-path=安装路径（安装路径为源代码存放路径，如第一点所说的/home/data/infer）。
+  
 - 编译推理镜像。
 
   ```shell
@@ -405,6 +405,7 @@ top-5推理精度:
   | *base_image*  | 基础镜像，可从Ascend Hub上下载。                             |
   | *tag*         | 镜像tag，请根据实际配置，如：21.0.2。                        |
   | sdk_pkg       | 下载的mxManufacture包名称，如Ascend-mindxsdk-mxmanufacture_*{version}*_linux-*{arch}*.run |
+  
 - 执行以下命令，启动容器实例。
 
   ```shell

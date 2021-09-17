@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021. Huawei Technologies Co., Ltd. All rights reserved.
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -12,8 +12,8 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ * ============================================================================
  */
-
 #ifndef MXBASE_resnext50CLASSIFY_H
 #define MXBASE_resnext50CLASSIFY_H
 
@@ -21,7 +21,6 @@
 #include <vector> for vector<>
 #include <memory> for shared_ptr<>
 #include <opencv2/opencv.hpp>
-#include "MxBase/DvppWrapper/DvppWrapper.h"
 #include "MxBase/ModelInfer/ModelInferenceProcessor.h"
 #include "MxBase/postprocess/include/ClassPostProcessors/Resnet50PostProcess.h"
 #include "MxBase/Tensor/TensorContext/TensorContext.h"
@@ -52,7 +51,6 @@ class resnext50Classify {
     APP_ERROR Process(const std::string &imgPath);
     APP_ERROR SaveResult(const std::string &imgPath, const std::vector< std::vector<MxBase::ClassInfo>> &BatchClsInfos);
  private:
-    std::shared_ptr<MxBase::DvppWrapper> dvppWrapper_;
     std::shared_ptr<MxBase::ModelInferenceProcessor> model_;
     std::shared_ptr<MxBase::Resnet50PostProcess> post_;
     MxBase::ModelDesc modelDesc_;

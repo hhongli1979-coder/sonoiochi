@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021. Huawei Technologies Co., Ltd. All rights reserved.
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -12,8 +12,8 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ * ============================================================================
  */
-
 #include <experimental/filesystem>
 #include "resnext50Classify.h"
 #include "MxBase/Log/Log.h"
@@ -26,13 +26,13 @@ std::vector<double> g_inferCost;
 
 int main(int argc, char* argv[])
 {   if (argc <= 1) {
-        LogWarn << "Please input image path, such as './main ../data/input 10'.";
+        LogWarn << "Please input image path, such as './resnext ../data/input 10'.";
         return APP_ERR_OK;
     }
     InitParam initParam = {};
     initParam.deviceId = 0;
     initParam.classNum = CLASS_NUM;
-    initParam.labelPath = "../data/config/imagenet1000_clsidx_to_labels.names";
+    initParam.labelPath = "../data/model/imagenet1000_clsidx_to_labels.names";
     initParam.topk = 5;
     initParam.softmax = false;
     initParam.checkTensor = true;
