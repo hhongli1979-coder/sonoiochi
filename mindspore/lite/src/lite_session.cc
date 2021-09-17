@@ -1025,18 +1025,19 @@ int LiteSession::InitGPURuntime() {
 }
 }  // namespace lite
 
-session::LiteSession *session::LiteSession::CreateSession(const lite::Context *context) {
-  if (context == nullptr) {
+session::LiteSession *session::LiteSession::CreateSession(const lite::ContextChar *context_char) {
+  if (context_char == nullptr) {
     return nullptr;
   }
-
+  lite::Context context;
+  ContextCharToContext(context_char, &context);
   auto session = new (std::nothrow) lite::LiteSession();
   if (session == nullptr) {
     MS_LOG(ERROR) << "create session failed";
     return nullptr;
   }
 
-  mindspore::lite::InnerContext *inner_context = new (std::nothrow) mindspore::lite::InnerContext(context);
+  mindspore::lite::InnerContext *inner_context = new (std::nothrow) mindspore::lite::InnerContext(&context);
   if (inner_context == nullptr) {
     MS_LOG(ERROR) << "new inner context failed";
     delete session;
@@ -1053,8 +1054,13 @@ session::LiteSession *session::LiteSession::CreateSession(const lite::Context *c
 }
 
 session::LiteSession *session::LiteSession::CreateSession(const char *model_buf, size_t size,
-                                                          const lite::Context *context) {
-  auto *session = LiteSession::CreateSession(context);
+                                                          const lite::ContextChar *context_char) {
+  if (context_char == nullptr) {
+    return nullptr;
+  }
+  lite::Context context;
+  ContextCharToContext(context_char, &context);
+  auto *session = LiteSession::CreateSession(&context);
   if (session == nullptr) {
     MS_LOG(ERROR) << "Create session failed";
     return nullptr;

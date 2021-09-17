@@ -27,6 +27,7 @@
 #include "include/context.h"
 #include "include/errorcode.h"
 #include "include/lite_types.h"
+#include "include/api/dual_abi_helper.h"
 
 namespace mindspore {
 namespace lite {
@@ -42,7 +43,7 @@ class MS_API LiteSession {
   /// \param[in] context Define the context of session to be created.
   ///
   /// \return Pointer of MindSpore Lite LiteSession.
-  static LiteSession *CreateSession(const lite::Context *context);
+  inline static LiteSession *CreateSession(const lite::Context *context);
 
   /// \brief Static method to create a LiteSession pointer which has already compiled a model.
   ///
@@ -51,7 +52,7 @@ class MS_API LiteSession {
   /// \param[in] context Define the context of session to be created.
   ///
   /// \return Pointer of MindSpore Lite LiteSession.
-  static LiteSession *CreateSession(const char *model_buf, size_t size, const lite::Context *context);
+  inline static LiteSession *CreateSession(const char *model_buf, size_t size, const lite::Context *context);
 
   /// \brief Destructor of MindSpore Lite LiteSession.
   virtual ~LiteSession() = default;
@@ -230,7 +231,33 @@ class MS_API LiteSession {
   /// \param[in] new optimizer params
   /// \return STATUS as an error code of the set operation, STATUS is defined in errorcode.h
   virtual int SetOptimizerParams(const std::vector<tensor::MSTensor *> &params) { return mindspore::lite::RET_ERROR; }
+
+ private:
+  static LiteSession *CreateSession(const lite::ContextChar *context_char);
+
+  static LiteSession *CreateSession(const char *model_buf, size_t size, const lite::ContextChar *context_char);
 };
+
+LiteSession *LiteSession::CreateSession(const lite::Context *context) {
+  if (context == nullptr) {
+    return nullptr;
+  }
+  lite::ContextChar context_char;
+  ContextToContextChar(context, &context_char);
+  return CreateSession(&context_char);
+}
+
+LiteSession *LiteSession::CreateSession(const char *model_buf, size_t size, const lite::Context *context) {
+  if (context == nullptr) {
+    return nullptr;
+  }
+  lite::ContextChar context_char;
+  ContextToContextChar(context, &context_char);
+  return CreateSession(model_buf, size, &context_char);
+}
+
+
+
 }  // namespace session
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_INCLUDE_LITE_SESSION_H

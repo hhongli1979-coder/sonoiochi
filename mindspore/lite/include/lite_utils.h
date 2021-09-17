@@ -51,6 +51,7 @@ class MSTensor;
 
 namespace lite {
 struct DeviceContext;
+struct DeviceContextChar;
 struct LiteQuantParam;
 }  // namespace lite
 
@@ -654,6 +655,7 @@ using KernelCallBack = std::function<bool(Vector<tensor::MSTensor *> inputs, Vec
 namespace lite {
 using String = std::string;
 using DeviceContextVector = std::vector<DeviceContext>;
+using DeviceContextVectorChar = std::vector<DeviceContextChar>;
 
 /// \brief Set data of MSTensor from string vector.
 ///
