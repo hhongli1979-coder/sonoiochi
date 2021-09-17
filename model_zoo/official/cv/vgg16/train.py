@@ -18,6 +18,7 @@
 import datetime
 import os
 import time
+import export
 
 import mindspore.nn as nn
 from mindspore import Tensor
@@ -233,6 +234,7 @@ def run_train():
         callbacks.append(ckpt_cb)
 
     model.train(config.max_epoch, dataset, callbacks=callbacks)
+    export.run_export(save_ckpt_path)
 
 if __name__ == '__main__':
     run_train()

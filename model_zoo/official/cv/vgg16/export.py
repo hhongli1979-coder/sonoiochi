@@ -31,10 +31,19 @@ def modelarts_pre_process():
     '''modelarts pre process function.'''
     config.file_name = os.path.join(config.output_path, config.file_name)
 
+def _get_last_ckpt(ckpt_dir):
+    ckpt_files = [ckpt_file for ckpt_file in os.listdir(ckpt_dir)
+                  if ckpt_file.endswith('.ckpt')]
+    if not ckpt_files:
+        print("No ckpt file found.")
+        return None
+
+    return os.path.join(ckpt_dir, sorted(ckpt_files)[-1])
 
 @moxing_wrapper(pre_process=modelarts_pre_process)
-def run_export():
-    config.image_size = list(map(int, config.image_size.split(',')))
+def run_export(ckpt_dir):
+    ckpt_file = _get_last_ckpt(ckpt_dir)
+#   config.image_size = list(map(int, config.image_size.split(',')))
 
     context.set_context(mode=context.GRAPH_MODE, device_target=config.device_target)
     if config.device_target == "Ascend":
@@ -46,12 +55,10 @@ def run_export():
     else:
         net = vgg16(config.num_classes, config, phase="test")
 
-    load_checkpoint(config.ckpt_file, net=net)
+    load_checkpoint(ckpt_file, net=net)
     net.set_train(False)
 
     input_data = Tensor(np.zeros([config.batch_size, 3, config.image_size[0], config.image_size[1]]), mstype.float32)
     export(net, input_data, file_name=config.file_name, file_format=config.file_format)
 
 
-if __name__ == '__main__':
-    run_export()
