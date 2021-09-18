@@ -151,16 +151,15 @@ class AdaptiveAvgPool2D(PrimitiveWithInfer):
 
         Shape of the output is `input_x_shape[:len(input_x_shape) - len(out_shape)] + out_shape`.
 
-        If `output_size` contains `None`:
+    .. math::
 
-        - `out_shape = input_x_shape[-2] + output_size[1]`: If `output_size` is `(None, w)`
-        - `out_shape = output_size[0] + input_x_shape[-1]`: If `output_size` is `(h, None)`
-        - `out_shape = input_x_shape[-2:]: If output_size` is `(None, None)`
-
-        If `output_size` does not contain `None`:
-
-        - `out_shape = (h, h)`: If `output_size` is `h`
-        - `out_shape = (h, w)`: If `output_size` is `(h, w)`
+        out\_shape = \begin{cases}
+        input\_x\_shape[-2] + output\_size[1], & \text{if output_size is (None, w);}\\
+        output\_size[0] + input\_x\_shape[-1], & \text{if output_size is (h, None);}\\
+        input\_x\_shape[-2:], & \text{if output_size is (None, None);}\\
+        (h, h), & \text{if output_size is h;}\\
+        (h, w), & \text{if output_size is (h, w)}
+        \end{cases}
 
     Raises:
         ValueError: If `output_size` is a tuple and if `output_size` length is not 2.
@@ -419,12 +418,19 @@ class Softsign(PrimitiveWithInfer):
 
 class ReLU(Primitive):
     r"""
-    Computes ReLU (Rectified Linear Unit) of input tensors element-wise.
+    Rectified Linear Unit activation function.
 
-    It returns :math:`\max(x,\  0)` element-wise.
+    Applies the rectified linear unit function element-wise.
+
+    .. math::
+
+        \text{ReLU}(x) = (x)^+ = \max(0, x)
+
+    It returns element-wise :math:`\max(0, x)`, specially, the neurons with the negative output
+    will be suppressed and the active neurons will stay the same.
 
     Note:
-        In general, this operator is more commonly used. The difference from `ReLuV2` is that the operator will
+        In general, this operator is more commonly used. The difference from `ReLuV2` is that the `ReLuV2` will
         output one more Mask.
 
     Inputs:
@@ -606,9 +612,16 @@ class ReLU6(PrimitiveWithCheck):
 
 class ReLUV2(Primitive):
     r"""
-    Computes ReLU (Rectified Linear Unit) of input tensors element-wise.
+    Rectified Linear Unit activation function.
 
-    It returns :math:`\max(x,\  0)` element-wise.
+    Applies the rectified linear unit function element-wise.
+
+    .. math::
+
+        \text{ReLU}(x) = (x)^+ = \max(0, x)
+
+    It returns element-wise :math:`\max(0, x)`, specially, the neurons with the negative output
+    will be suppressed and the active neurons will stay the same.
 
     Note:
         The difference from `ReLu` is that the operator will output one more Mask,
@@ -4147,8 +4160,17 @@ class BCEWithLogitsLoss(PrimitiveWithInfer):
 
 
 class Pad(PrimitiveWithInfer):
-    """
+    r"""
     Pads the input tensor according to the paddings.
+
+    .. math::
+        \text{ input_x_shape} = (N_{1},N_{2},...,N_{n})\\
+        \begin{aligned}
+            \text{output_shape = }(&N_{1}+paddings[0,0]+paddings[0,1], \\
+                             & N_{2}+paddings[1,0]+paddings[1,1], \\
+                             &... , \\
+                             & N_{n}+paddings[n-1,0]+paddings[n-1,1])
+            \end{aligned}
 
     Args:
         paddings (tuple): The shape of parameter `paddings` is (N, 2). N is the rank of input data. All elements of
