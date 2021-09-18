@@ -7,6 +7,7 @@ file(GLOB_RECURSE _SESSION_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
     "executor_manager.cc"
     "anf_runtime_algorithm.cc"
     "single_kernel_graph.cc"
+    "pynative_task_manager.cc"
 )
 
 if("${ENABLE_HIDDEN}" STREQUAL "OFF")

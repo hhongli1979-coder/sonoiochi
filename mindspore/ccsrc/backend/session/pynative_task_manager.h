@@ -109,27 +109,16 @@ class PynativeTaskManager {
     execute_all_ = execute_all;
     inited_ = true;
   }
+
+  void ExecuteAllLaunchTask(
+    std::function<void(const KernelGraphPtr &, const std::map<tensor::TensorPtr, session::KernelWithIndex> &, bool,
+                       const std::vector<tensor::TensorPtr> &)>
+      launch_func);
   const std::vector<std::shared_ptr<SessionTask>> &GetAllBuildTasks() { return build_tasks_; }
-  std::queue<std::shared_ptr<SessionTask>> &GetAllLaunchTasks() { return launch_tasks_; }
   void ClearAllBuildTasks() { build_tasks_.clear(); }
-  void Reset() {
-    ClearAllResources();
-    execute_all_ = nullptr;
-    inited_ = false;
-  }
-  void ClearAllResources() {
-    build_tasks_.clear();
-    std::queue<std::shared_ptr<SessionTask>> empty;
-    std::swap(launch_tasks_, empty);
-  }
-  void ExecuteRemainingTasks() {
-    if (!executing_) {
-      ExecuteGuard guard;
-      if (execute_all_ != nullptr) {
-        execute_all_();
-      }
-    }
-  }
+  void Reset();
+  void ClearAllResources();
+  void ExecuteRemainingTasks();
 
   void PushBuildTask(const std::shared_ptr<SessionTask> &build_task) { build_tasks_.push_back(build_task); }
   void PushLaunchTask(const std::shared_ptr<SessionTask> &launch_task) { launch_tasks_.push(launch_task); }
