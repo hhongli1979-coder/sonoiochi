@@ -177,7 +177,7 @@ class GlobalNorm(nn.Cell):
             global_norms = F.sqrt(global_square_reduce_sum)
         else:
             global_norms = F.sqrt(P.AllReduce()(square_reduce_sum))
-        return global_norms
+        return grads, global_norms
 
 
 class ClipByGlobalNorm(nn.Cell):
@@ -199,12 +199,11 @@ class ClipByGlobalNorm(nn.Cell):
 
     def construct(self, grads):
         """Clip grads by global norm construct"""
-        global_norm_value = self.global_norm(grads)
+        grads, global_norm_value = self.global_norm(grads)
         cond = P.GreaterEqual()(global_norm_value, self.clip_norm)
         global_norm = F.select(cond, global_norm_value, self.clip_norm)
         grads = self.hyper_map(F.partial(apply_global_norm, self.enable_grad_fp16, self.clip_norm, global_norm), grads)
         return grads, global_norm_value
-
 
 class LearningRate(LearningRateSchedule):
     """
@@ -338,6 +337,14 @@ def add_training_params(opt):
                      type=int,
                      default=0,
                      help="Enable optimizer status offload to host CPU, default is 0")
+    opt.add_argument("--enable_moe",
+                     type=int,
+                     default=0,
+                     help="Enable moe, default is 0")
+    opt.add_argument("--expert_num_per_ep",
+                     type=int,
+                     default=1,
+                     help="Expert nums in one expert parallel dim, only effective when applying moe, default is 1")
     opt.add_argument("--eod_id",
                      type=int,
                      default=6,

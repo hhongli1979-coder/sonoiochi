@@ -39,6 +39,8 @@ class PanguAlphaConfig:
                  hidden_act='fast_gelu',
                  eod_reset=True,
                  enable_offload=False,
+                 enable_moe=False,
+                 expert_num_per_ep=4,
                  parallel_config=None):
         self.batch_size = batch_size
         self.seq_length = seq_length
@@ -58,7 +60,9 @@ class PanguAlphaConfig:
         self.hidden_act = hidden_act
         self.use_past = use_past
         self.eod_reset = eod_reset
-        self.enable_offload = enable_offload
+        self.enable_offload = bool(enable_offload)
+        self.enable_moe = bool(enable_moe)
+        self.expert_num_per_ep = expert_num_per_ep
 
     def __str__(self):
         info = "[PANGUALPHAConfig]" + '===' * 10 + '\n'
@@ -105,6 +109,8 @@ def set_parse(args_opt):
             args_opt.end_lr = 1e-6
             args_opt.optimizer_shard = 1
             args_opt.full_batch = 0
+            if args_opt.opt_offload == 1:
+                args_opt.full_batch = 1
             if args_opt.per_batch_size == 0:
                 args_opt.per_batch_size = 8
             if args_opt.stage_num > 1:
@@ -124,6 +130,8 @@ def set_parse(args_opt):
             args_opt.end_lr = 1e-6
             args_opt.optimizer_shard = 1
             args_opt.full_batch = 0
+            if args_opt.opt_offload == 1:
+                args_opt.full_batch = 1
             if args_opt.per_batch_size == 0:
                 args_opt.per_batch_size = 16
             if args_opt.stage_num > 1:
