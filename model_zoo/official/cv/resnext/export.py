@@ -33,12 +33,22 @@ def modelarts_pre_process():
     '''modelarts pre process function.'''
     config.file_name = os.path.join(config.output_path, config.file_name)
 
+def _get_last_ckpt(ckpt_dir):
+    ckpt_files = [ckpt_file for ckpt_file in os.listdir(ckpt_dir)
+                  if ckpt_file.endswith('.ckpt')]
+    if not ckpt_files:
+        print("No ckpt file found.")
+        return None
+
+    return os.path.join(ckpt_dir, sorted(ckpt_files)[-1])
+
 @moxing_wrapper(pre_process=modelarts_pre_process)
-def run_export():
+def run_export(ckpt_dir):
     """run export."""
+    checkpoint_file_path = _get_last_ckpt(ckpt_dir)
     network = get_network(network=config.network, num_classes=config.num_classes, platform=config.device_target)
 
-    param_dict = load_checkpoint(config.checkpoint_file_path)
+    param_dict = load_checkpoint(checkpoint_file_path)
     load_param_into_net(network, param_dict)
     if config.device_target == "Ascend":
         network.to_float(mstype.float16)
@@ -48,6 +58,3 @@ def run_export():
     input_shp = [config.batch_size, 3, config.height, config.width]
     input_array = Tensor(np.random.uniform(-1.0, 1.0, size=input_shp).astype(np.float32))
     export(network, input_array, file_name=config.file_name, file_format=config.file_format)
-
-if __name__ == '__main__':
-    run_export()
