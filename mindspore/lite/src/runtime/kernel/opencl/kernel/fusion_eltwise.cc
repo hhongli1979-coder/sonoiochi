@@ -119,6 +119,9 @@ FusionEltwiseParameter *CreateParam(LiteKernel *node,
     MS_LOG(ERROR) << "Parameter is nullptr.";
     return nullptr;
   }
+
+  param->op_parameter_.kernel_info_.is_infershape_done_ = true;
+  param->op_parameter_.kernel_info_.is_zero_shape_ = false;
   return param;
 }
 

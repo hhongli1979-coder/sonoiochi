@@ -256,12 +256,18 @@ typedef enum DataOrder {
   ColMajor,
 } DataOrder;
 
+typedef struct KernelInfo {
+  bool is_infershape_done_;
+  bool is_zero_shape_;
+} KernelInfo;
+
 typedef struct OpParameter {
   char name_[100];
   int type_;
   int thread_num_;
   int quant_type_;
   bool is_train_session_;
+  KernelInfo kernel_info_;
 } OpParameter;
 
 typedef struct QuantArg {

@@ -108,6 +108,12 @@ int OpenCLSubGraph::GenToFormatOp(const std::vector<lite::Tensor *> &in_tensors,
       new_tensor = nullptr;
       return RET_ERROR;
     }
+
+    parameter->op_parameter.kernel_info_.is_zero_shape_ = false;
+    auto shape = in_tensor->shape();
+    parameter->op_parameter.kernel_info_.is_infershape_done_ =
+      shape.end() == std::find_if(shape.begin(), shape.end(), [](int s) { return s < 0; });
+
     parameter->op_parameter.type_ = PRIM_TO_FORMAT;
     parameter->out_mem_type = mem_type;
     out_parameters->emplace_back(parameter);

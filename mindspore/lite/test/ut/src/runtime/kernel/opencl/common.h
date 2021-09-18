@@ -89,6 +89,8 @@ T *CreateParameter(schema::PrimitiveType type) {
   memset(param, 0, sizeof(T));
   (reinterpret_cast<OpParameter *>(param))->type_ = type;
   (reinterpret_cast<OpParameter *>(param))->thread_num_ = 1;
+  (reinterpret_cast<OpParameter *>(param))->kernel_info_.is_infershape_done_ = true;
+  (reinterpret_cast<OpParameter *>(param))->kernel_info_.is_zero_shape_ = false;
   return param;
 }
 
