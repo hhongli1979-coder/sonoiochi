@@ -1910,6 +1910,7 @@ py::object ForwardExecutor::RunOpInMs(const OpExecInfoPtr &op_exec_info, Pynativ
 
 void ForwardExecutor::ClearRes() {
   MS_LOG(DEBUG) << "Clear forward res";
+  lazy_build_ = false;
   implicit_cast_map_.clear();
   prim_abs_list_.clear();
   node_abs_map_.clear();
@@ -2029,6 +2030,7 @@ void GradExecutor::ClearCellRes(const std::string &cell_id) {
     MS_LOG(DEBUG) << "In process of clearing all cell resources, so no need to clear single cell resource again";
     return;
   }
+
   // clear when cell destruction
   for (auto it = top_cell_list_.begin(); it != top_cell_list_.end();) {
     const auto &top_cell_id = (*it)->cell_id();
@@ -2098,8 +2100,6 @@ void GradExecutor::InitResourceAndDfBuilder(const std::string &cell_id, const py
       auto cur_top_is_dynamic = top_cell()->is_dynamic();
       MakeNewTopGraph(cell_id, args, false);
       top_cell()->set_is_dynamic(cur_top_is_dynamic);
-    } else {
-      MS_LOG(EXCEPTION) << "cell stack size " << cell_stack_.size() << ", grad_order_ " << grad_order_;
     }
   }
 
@@ -2987,16 +2987,19 @@ void GradExecutor::ClearGrad(const py::object &cell, const py::args &args) {
 
 void GradExecutor::ClearRes() {
   MS_LOG(DEBUG) << "Clear grad res";
-  grad_order_ = 0;
-  top_cell_switch_counts_ = 0;
   grad_flag_ = false;
   enable_op_cache_ = true;
   grad_is_running_ = false;
   need_renormalize_ = false;
   eliminate_forward_ = true;
+  grad_order_ = 0;
+  top_cell_switch_counts_ = 0;
+  custom_bprop_cell_count_ = 0;
   top_cell_ = nullptr;
   curr_g_ = nullptr;
+  grad_operation_.clear();
   bprop_cell_list_.clear();
+  check_graph_cell_id_.clear();
   ClearCellRes();
   std::stack<std::pair<std::string, bool>>().swap(bprop_grad_stack_);
   std::stack<std::string>().swap(cell_stack_);
