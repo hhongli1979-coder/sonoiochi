@@ -1596,16 +1596,26 @@ TypeId Scheduler::GetFirstFp32Fp16OrInt8Type(const std::vector<Tensor *> &in_ten
 
 void Scheduler::SetKernelTensorDataType(kernel::LiteKernel *kernel) {
   MS_ASSERT(kernel != nullptr);
-  if (kernel->desc().arch != kernel::KERNEL_ARCH::kCPU) {
+  auto kernel_arch = kernel->desc().arch;
+
+  if (kernel_arch != kernel::KERNEL_ARCH::kCPU && kernel_arch != kernel::KERNEL_ARCH::kGPU) {
     return;
   }
+
   if (kernel->desc().data_type == kNumberTypeFloat16) {
     for (auto tensor : kernel->out_tensors()) {
       if (tensor->data_type() == kNumberTypeFloat32) {
         tensor->set_data_type(kNumberTypeFloat16);
       }
     }
-  } else if (kernel->desc().data_type == kNumberTypeFloat32) {
+    return;
+  }
+
+  if (kernel_arch == kernel::KERNEL_ARCH::kGPU) {
+    return;
+  }
+
+  if (kernel->desc().data_type == kNumberTypeFloat32) {
     for (auto tensor : kernel->in_tensors()) {
       if (!tensor->IsConst() && tensor->data_type() == kNumberTypeFloat16) {
         tensor->set_data_type(kNumberTypeFloat32);

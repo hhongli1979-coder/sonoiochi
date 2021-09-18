@@ -263,6 +263,8 @@ void SearchSubGraph::ConvertSubGraphToModel(std::vector<Subgraph> *sub_graphs) {
       op_parameters_->at(cur_node->output_indices_.at(0))->thread_num_ = thread_num;
     }
 
+    std::sort(new_sub_graph->node_indices_.begin(), new_sub_graph->node_indices_.end());
+
     for (uint32_t head_index : subgraph.heads_) {
       Model::Node *head_node = model_->all_nodes_[head_index];
       std::vector<uint32_t> inputs = head_node->input_indices_;
