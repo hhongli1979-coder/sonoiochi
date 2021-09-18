@@ -230,9 +230,10 @@ def get_level():
 
     Examples:
         >>> import os
-        >>> os.environ['GLOG_v'] = '0'
+        >>> os.environ['GLOG_v'] = '3'
         >>> from mindspore import log as logger
         >>> logger.get_level()
+        '3'
     """
     # level and glog level mapping dictionary
     level_to_glog_level = dict(zip(_name_to_level.values(), _gloglevel_to_name.keys()))
@@ -357,6 +358,8 @@ def get_log_config():
         >>> os.environ['GLOG_stderrthreshold'] = '2'
         >>> from mindspore import log as logger
         >>> logger.get_log_config()
+        {'GLOG_v': '1', 'GLOG_logtostderr': '0', 'GLOG_log_dir': '/var/log/rank_0/logs',
+        'logger_maxBytes': 5242880, 'logger_backupCount': 10, 'GLOG_stderrthreshold': '2'}
     """
     logger = _get_logger()
     handler = logger.handlers[0]

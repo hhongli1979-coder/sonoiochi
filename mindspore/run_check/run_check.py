@@ -45,6 +45,7 @@ def _check_mul():
 def run_check():
     """
     Provide a convenient API to check if the installation is successful or failed.
+    When called, installation information will be directly printed to the screen.
 
     Examples:
         >>> import mindspore
