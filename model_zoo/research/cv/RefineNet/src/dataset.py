@@ -122,7 +122,7 @@ class SegDataset:
         label_out = label_out.copy()
         return image_out, label_out
 
-    def get_dataset1(self, repeat=1):
+    def get_dataset1(self):
         ds.config.set_seed(1000)
         data_set = ds.MindDataset(dataset_file=self.data_file, columns_list=["data", "label"],
                                   shuffle=True, num_parallel_workers=self.num_readers,

@@ -67,13 +67,12 @@ def _generate_steps_lr(lr_init, lr_max, total_steps, warmup_steps):
     return lr_each_step
 
 
-def _generate_poly_lr(lr_init, lr_end, lr_max, total_steps, warmup_steps):
+def _generate_poly_lr(lr_init, lr_max, total_steps, warmup_steps):
     """
     Applies polynomial decay to generate learning rate array.
 
     Args:
        lr_init(float): init learning rate.
-       lr_end(float): end learning rate
        lr_max(float): max learning rate.
        total_steps(int): all steps in training.
        warmup_steps(int): all steps in warmup epochs.
@@ -98,13 +97,12 @@ def _generate_poly_lr(lr_init, lr_end, lr_max, total_steps, warmup_steps):
     return lr_each_step
 
 
-def _generate_cosine_lr(lr_init, lr_end, lr_max, total_steps, warmup_steps):
+def _generate_cosine_lr(lr_init, lr_max, total_steps, warmup_steps):
     """
     Applies cosine decay to generate learning rate array.
 
     Args:
        lr_init(float): init learning rate.
-       lr_end(float): end learning rate
        lr_max(float): max learning rate.
        total_steps(int): all steps in training.
        warmup_steps(int): all steps in warmup epochs.

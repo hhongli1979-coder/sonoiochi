@@ -65,9 +65,8 @@ def parse_args():
     # train
     parser.add_argument('--device_target', type=str, default='Ascend', choices=['Ascend', 'CPU'],
                         help='device where the code will be implemented. (Default: Ascend)')
-    '''-----------------------------------------------------------------'''
-    parser.add_argument('--device_id',type=str,default='0',choices=['0','1','2','3','4','5','6','7'],help='which device will be implemented')
-    '''-----------------------------------------------------------------'''
+    parser.add_argument('--device_id', type=str, default='0', choices=['0', '1', '2', '3', '4', '5', '6', '7'],
+                        help='which device will be implemented')
     parser.add_argument('--is_distributed', action='store_true', help='distributed training')
     parser.add_argument('--rank', type=int, default=0, help='local rank of distributed')
     parser.add_argument('--group_size', type=int, default=1, help='world size of distributed')

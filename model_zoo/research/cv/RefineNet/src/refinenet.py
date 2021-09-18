@@ -25,8 +25,8 @@ def conv3x3(in_planes, out_planes, stride=1, bias=False):
 
 
 class CRPBlock(nn.Cell):
-    def __init__(self,in_planes, out_planes, n_stages):
-        super().__init__()
+    def __init__(self, in_planes, out_planes, n_stages):
+        super(CRPBlock, self).__init__()
         layers = []
         for i in range(n_stages):
             if i == 0:

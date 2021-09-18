@@ -96,12 +96,6 @@ Pascal VOC数据集和语义边界数据集（Semantic Boundaries Dataset，SBD�
 - 安装requirements.txt中的python包。
 - 生成config json文件用于8卡训练。
 
-     ```
-  #进入文件目录，找到配置8卡脚本
-   cd RefineNet/src/tool/
-   python hccl_tools.py
-     ```
-
 # 快速入门
 
 通过官方网站安装MindSpore后，您可以按照如下步骤进行训练和评估：
@@ -115,11 +109,13 @@ Pascal VOC数据集和语义边界数据集（Semantic Boundaries Dataset，SBD�
 ```bash
 run_standalone_train_ascend.sh
 ```
+
 运行以下训练脚本配置8卡训练参数,微调ResNet_101模型：
 
 ```bash
 run_distribute_train_ascend_r1.sh
 ```
+
 运行以下训练脚本配置8卡训练参数,微调上一步骤模型：
 
 ```bash
@@ -132,6 +128,7 @@ run_distribute_train_ascend_r2.sh
 
 ```bash
 run_eval_ascend.sh
+```
 
 # 脚本说明
 
@@ -151,7 +148,6 @@ run_eval_ascend.sh
     ├── tools
       ├── get_dataset_lst.py                    # 获取数据清单文件
       ├── build_MRcd.py                         # 获取MindRecord文件
-      ├── hccl_tools.py                         # 获取rank_table文件
     ├── dataset.py                              # 数据预处理
     ├── refinenet.py                            # RefineNet网络结构
     ├── learning_rates.py                       # 生成学习率
@@ -198,7 +194,7 @@ run_eval_ascend.sh
 ```bash
 # run_standalone_train.sh
 if [ $# -ne 3 ]
-then 
+then
     echo "Usage: sh run_distribute_train_ascend.sh [RANK_TABLE_FILE] [DATASET_PATH] [PRETRAINED_PATH]"
 exit 1
 ulimit -u unlimited
@@ -221,15 +217,14 @@ do
     python train.py --device_id=$i --rank=$i --is_distribute --data_file=$DATASET_PATH --ckpt_pre_trained=$PRETRAINED_PATH --base_lr=0.0015 --batch_size=32 &> log &
     cd ..
 done
-
-
 ```
 
 运行以下训练脚本配置单卡训练参数，微调上一步模型：
+
 ```bash
 # run_distribute_train.sh
 if [ $# -ne 3 ]
-then 
+then
     echo "Usage: sh run_distribute_train_ascend.sh [RANK_TABLE_FILE] [DATASET_PATH] [PRETRAINED_PATH]"
 exit 1
 ulimit -u unlimited
@@ -252,14 +247,14 @@ do
     python train.py --device_id=$i --rank=$i --is_distribute --data_file=$DATASET_PATH --ckpt_pre_trained=$PRETRAINED_PATH --base_lr=0.00015 --batch_size=32 &> log &
     cd ..
 done
-
-
 ```
+
 运行以下训练脚本配置八卡训练参数，微调ResNet_101模型：
+
 ```bash
 # run_distribute_train.sh
 if [ $# -ne 3 ]
-then 
+then
     echo "Usage: sh run_distribute_train_ascend.sh [RANK_TABLE_FILE] [DATASET_PATH] [PRETRAINED_PATH]"
 exit 1
 ulimit -u unlimited
@@ -282,15 +277,14 @@ do
     python train.py --device_id=$i --rank=$i --is_distribute --data_file=$DATASET_PATH --ckpt_pre_trained=$PRETRAINED_PATH --base_lr=0.0035 --batch_size=32 &> log &
     cd ..
 done
-
-
 ```
 
 运行以下训练脚本配置八卡训练参数，微调上一步模型：
+
 ```bash
 # run_distribute_train.sh
 if [ $# -ne 3 ]
-then 
+then
     echo "Usage: sh run_distribute_train_ascend.sh [RANK_TABLE_FILE] [DATASET_PATH] [PRETRAINED_PATH]"
 exit 1
 ulimit -u unlimited
@@ -313,8 +307,6 @@ do
     python train_r2.py --device_id=$i --rank=$i --is_distribute --data_file=$DATASET_PATH --ckpt_pre_trained=$PRETRAINED_PATH --base_lr=0.00032 &> log &
     cd ..
 done
-
-
 ```
 
 ### 结果
@@ -337,9 +329,9 @@ epoch: 5 step: 284, loss is 0.62343127
 epoch time: 309631.879 ms, per step time: 1090.253 ms
 epoch: 6 step: 284, loss is 0.3367705
 epoch time: 298388.706 ms, per step time: 1050.664 ms
-
 ...
 ```
+
 ```bash
 # 分布式训练结果（8P）
 epoch: 1 step: 142, loss is 0.781318
@@ -356,7 +348,9 @@ epoch: 6 step: 142, loss is 0.34565672
 epoch time: 54295.630 ms, per step time: 382.364 ms
 ...
 ```
+
 - 在单独的VOC2012数据集上训练,微调上一步模型
+
 ```bash
 # 分布式训练结果（单卡）
 epoch: 1 step: 45, loss is 0.27439225
@@ -373,6 +367,7 @@ epoch: 6 step: 45, loss is 0.12949142
 epoch time: 47178.499 ms, per step time: 1048.411 ms
 ...
 ```
+
 ```bash
 # 分布式训练结果（8P）
 epoch: 1 step: 22, loss is 1.2161481
@@ -389,6 +384,7 @@ epoch: 6 step: 22, loss is 0.1707601
 epoch time: 12969.236 ms, per step time: 589.511 ms
 ...
 ```
+
 ## 评估过程
 
 ### 用法
@@ -407,11 +403,12 @@ per-class IoU [0.92730402 0.89903323 0.42117934 0.82678775 0.69056955 0.72132475
 mean IoU 0.8038030230633278
 
 ```
+
 测试脚本示例如下：
 
 ```bash
 if [ $# -ne 3 ]
-then 
+then
     echo "Usage: sh run_eval_ascend.sh [DATASET_PATH] [PRETRAINED_PATH] [DEVICE_ID]"
 exit 1
 ulimit -u unlimited
@@ -430,8 +427,6 @@ echo "start training for device $DEVICE_ID"
 env > env.log
 python eval_utils.py --data_lst=$DATASET_PATH --ckpt_path=$PRETRAINED_PATH --device_id=$DEVICE_ID --flip &> log &
 cd ..
-
-
 ```
 
 ### 结果
@@ -440,11 +435,9 @@ cd ..
 
 #### 训练准确率
 
-
 | **网络** | mIOU |论文中的mIOU |
 | :----------: | :-----: | :-------------: |
 | refinenet | 80.3 | 80.3    |
-
 
 # 模型描述
 
