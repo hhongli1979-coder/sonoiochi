@@ -332,15 +332,14 @@ class LeakyReLU(Cell):
         validator.check_value_type('alpha', alpha, [float, int], self.cls_name)
         self.greater_equal = P.GreaterEqual()
         self.mul = P.Mul()
-        self.maximum = P.Maximum()
         self.alpha = alpha
+        self.select_op = P.Maximum()
+        if self.alpha > 1:
+            self.select_op = P.Minimum()
 
     def construct(self, x):
         alpha_array = P.Cast()(F.scalar_to_array(self.alpha), P.DType()(x))
-        if self.alpha <= 1:
-            out = self.maximum(alpha_array * x, x)
-        else:
-            out = self.maximum(alpha_array * x, x)
+        out = self.select_op(alpha_array * x, x)
         return out
 
 
@@ -735,7 +734,7 @@ class LogSigmoid(Cell):
         TypeError: If dtype of `x` is neither float16 nor float32.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> net = nn.LogSigmoid()
@@ -898,6 +897,5 @@ def get_activation(name, prim_name=None):
         return None
 
     if name not in _activation:
-        raise KeyError(f"{msg_prefix} 'name' should be in {_activation}, but got '{name}'. "
-                       f"Refer to official documents for more information.")
+        raise KeyError(f"{msg_prefix} 'name' should be in {_activation}, but got {name}.")
     return _activation[name]()

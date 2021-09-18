@@ -14,14 +14,18 @@
  * limitations under the License.
  */
 
-#include <functional>
-
 #include "backend/kernel_compiler/cpu/sparse_tensor_dense_matmul_cpu_kernel.h"
+#include <functional>
 
 namespace mindspore {
 namespace kernel {
+namespace {
+constexpr size_t kSparseTensorDenseMatmulOutputShapeSize = 2;
+constexpr size_t kSparseTensorDenseMatmulDenseShapeSize = 2;
+}  // namespace
 template <typename I, typename T>
 void SparseTensorDenseMatmulCPUKernel<I, T>::InitKernel(const CNodePtr &kernel_node) {
+  MS_EXCEPTION_IF_NULL(kernel_node);
   adj_st_ = AnfAlgo::GetNodeAttr<bool>(kernel_node, ADJ_ST);
   adj_dt_ = AnfAlgo::GetNodeAttr<bool>(kernel_node, ADJ_dT);
   auto indices_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, INDICES);
@@ -41,6 +45,14 @@ void SparseTensorDenseMatmulCPUKernel<I, T>::InitKernel(const CNodePtr &kernel_n
   output_shape_ = AnfAlgo::GetOutputInferShape(kernel_node, 0);
   values_size_ = values_shape[0];
   b_shape_ = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, DENSE);
+  if (b_shape_.size() != kSparseTensorDenseMatmulDenseShapeSize) {
+    MS_LOG(EXCEPTION) << "Dense shape size should equal to " << kSparseTensorDenseMatmulDenseShapeSize << ", but got "
+                      << b_shape_.size();
+  }
+  if (output_shape_.size() != kSparseTensorDenseMatmulOutputShapeSize) {
+    MS_LOG(EXCEPTION) << "Output shape size not equal to " << kSparseTensorDenseMatmulOutputShapeSize << ", but got "
+                      << output_shape_.size();
+  }
 }
 
 template <typename I, typename T>
@@ -86,20 +98,21 @@ bool SparseTensorDenseMatmulCPUKernel<I, T>::Launch(const std::vector<kernel::Ad
       MS_EXCEPTION(ValueError) << "The indices including out of bounds index, row range: [0, " << out_dim_0
                                << "), col range: [0, " << same_dim << "), but got row: " << row << ", col: " << col;
     }
-
+    const size_t row_s = IntToSize(row);
+    const size_t col_s = IntToSize(col);
     for (size_t n = 0; n < out_dim_1; ++n) {
       if (adj_dt_) {
-        if (n * b_dim_1 + col >= b_length) {
+        if (n * b_dim_1 + col_s >= b_length) {
           MS_LOG(EXCEPTION) << "The index of b out of bounds.";
         }
-        const T b_value = b[n * b_dim_1 + col];
-        out[row * out_dim_1 + n] += a_values[i] * b_value;
+        const T b_value = b[n * b_dim_1 + col_s];
+        out[row_s * out_dim_1 + n] += a_values[i] * b_value;
       } else {
-        if (col * b_dim_1 + n >= b_length) {
+        if (col_s * b_dim_1 + n >= b_length) {
           MS_LOG(EXCEPTION) << "The index of b out of bounds.";
         }
-        const T b_value = b[col * b_dim_1 + n];
-        out[row * out_dim_1 + n] += a_values[i] * b_value;
+        const T b_value = b[col_s * b_dim_1 + n];
+        out[row_s * out_dim_1 + n] += a_values[i] * b_value;
       }
     }
   }

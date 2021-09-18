@@ -290,7 +290,7 @@ void LiteOpActor::MoveTensorInputData(Tensor *dst_tensor, Tensor *src_tensor) {
 
   src_tensor->allocator()->IncRefCount(src_tensor->data(), dst_tensor->ref_count());
 
-  if (src_tensor->data_c() != nullptr) {
+  if (src_tensor->data() != nullptr) {
     dst_tensor->set_data(src_tensor->MutableData()); /* using MutableData to sync GPU data */
   }
 
@@ -405,7 +405,7 @@ void LiteOpActor::MoveTensorListInputData(TensorList *dst_tensorlist, TensorList
       src_tensor->allocator()->IncRefCount(src_tensor->data(), dst_tensor->ref_count());
     }
     dst_tensor->set_own_data(src_tensor->own_data());
-    if (src_tensor->data_c() != nullptr) {
+    if (src_tensor->data() != nullptr) {
       dst_tensor->set_data(src_tensor->MutableData()); /* using MutableData to sync GPU data */
     }
     dst_tensor->set_shape(src_tensor->shape());
@@ -784,7 +784,7 @@ std::vector<std::shared_ptr<LiteOpActor>> CreateOpActor(const std::vector<kernel
                                                         const lite::InnerContext *ctx) {
   std::vector<std::shared_ptr<LiteOpActor>> actors;
   std::unordered_map<kernel::LiteKernel *, AID> subgraph_name_AID_map{};
-  auto thread_pool = ctx->thread_pool();
+  ActorThreadPool *thread_pool = reinterpret_cast<ActorThreadPool *>(ctx->thread_pool());
   if (thread_pool == nullptr) {
     MS_LOG(ERROR) << "thread pool is nullptr";
     return actors;
@@ -826,7 +826,7 @@ std::vector<std::shared_ptr<LiteOpActor>> CreateOpActor(const std::vector<kernel
   return actors;
 }
 
-int MindrtInit() { return mindspore::Initialize("tcp://127.0.0.1:8080", "", "", ""); }
+int MindrtInit() { return mindspore::Initialize("", "", "", ""); }
 
 void MindrtTerminate(const std::vector<std::shared_ptr<LiteOpActor>> &actor_list) {
   for (const auto &actor : actor_list) {

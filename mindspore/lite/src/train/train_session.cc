@@ -298,13 +298,13 @@ void TrainSession::RestoreTensorData() {
     MS_ASSERT(restored_tensor != nullptr);
 
     bool own_data = restored_tensor->own_data();
-    if (origin_tensor->data_c() == nullptr) {
+    if (origin_tensor->data() == nullptr) {
       restored_tensor->FreeData();
     } else {
       origin_tensor->FreeData();
     }
     origin_tensor->set_data_type(restored_tensor->data_type());
-    origin_tensor->set_data(restored_tensor->data_c());
+    origin_tensor->set_data(restored_tensor->data());
     origin_tensor->set_own_data(own_data);
   }
 }
@@ -736,6 +736,8 @@ int TrainSession::SetOptimizerParams(const std::vector<tensor::MSTensor *> &para
       }
     }
     if (!found) {
+      MS_LOG(ERROR) << "Tensor " << param->tensor_name() << " with " << param->ElementsNum() << " elelmts and type "
+                    << param->data_type() << " is not a valid params tensor";
       return RET_ERROR;
     }
   }
@@ -743,17 +745,17 @@ int TrainSession::SetOptimizerParams(const std::vector<tensor::MSTensor *> &para
 }
 
 std::vector<tensor::MSTensor *> TrainSession::GetGradients() const {
-  std::vector<tensor::MSTensor *> params;
+  std::vector<tensor::MSTensor *> gradients;
   for (auto kernel : this->train_kernels_) {
     if (IsOptimizer(kernel)) {
       auto optimizer = static_cast<kernel::OptimizerKernel *>(kernel->kernel());
       auto kernelGradint = optimizer->GetGradients();
       if (kernelGradint != nullptr) {
-        params.push_back(kernelGradint);
+        gradients.push_back(kernelGradint);
       }
     }
   }
-  return params;
+  return gradients;
 }
 
 int TrainSession::ApplyGradients(const std::vector<tensor::MSTensor *> &gradients) {
@@ -1081,6 +1083,10 @@ int TrainSession::UpdateFeatureMaps(const std::vector<tensor::MSTensor *> &featu
 
 session::LiteSession *session::TrainSession::CreateTrainSession(const std::string &fn, const lite::Context *context,
                                                                 bool train_mode, const lite::TrainCfg *cfg) {
+  if (context == nullptr) {
+    MS_LOG(ERROR) << "context cannot be nullptr";
+    return nullptr;
+  }
   auto session = std::make_unique<lite::TrainSession>();
   if (session == nullptr) {
     MS_LOG(ERROR) << "create session failed";

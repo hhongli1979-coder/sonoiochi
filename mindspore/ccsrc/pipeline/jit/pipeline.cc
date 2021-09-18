@@ -113,13 +113,14 @@ std::unordered_map<abstract::AbstractBasePtrList, uint64_t, abstract::AbstractBa
 
 namespace {
 constexpr char kCompileCacheFilePath[] = "compile_cache.mindir";
-
+#ifdef ENABLE_DUMP_IR
 std::string GetBaseNameForIR(int64_t stage_idx, const std::string &action_name) {
   std::ostringstream oss;
   int spaces = 2;
   oss << std::setfill('0') << std::setw(spaces) << stage_idx << "_" << action_name;
   return oss.str();
 }
+#endif
 
 AbstractBasePtr ArgsToAbstract(const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(value);
@@ -215,8 +216,7 @@ void CacheFuncGraph(const ResourcePtr &resource) {
   ChangeFileMode(realpath.value(), S_IRWXU);
   std::ofstream fout(realpath.value());
   if (!fout.is_open()) {
-    MS_LOG(EXCEPTION) << "Open cache file '" << realpath.value() << "' failed!"
-                      << " Errno:" << errno << " ErrInfo:" << strerror(errno);
+    MS_LOG(EXCEPTION) << "Open cache file '" << realpath.value() << "' failed!" << ErrnoToString(errno);
   }
   FuncGraphPtr fg = resource->func_graph();
   mind_ir::ModelProto fg_model = GetBinaryProto(fg, true);
@@ -540,7 +540,8 @@ void GraphExecutorPy::GetWeightInfo(
     return;
   }
   cnode = x->cast<CNodePtr>();
-  if (cnode == nullptr || IsPrimitiveCNode(cnode, prim::kPrimLoad) || cnode->size() != 4) {
+  constexpr size_t expect_input_size = 4;
+  if (cnode == nullptr || IsPrimitiveCNode(cnode, prim::kPrimLoad) || cnode->size() != expect_input_size) {
     return;
   }
   const size_t fakequant_index = 2;
@@ -1267,8 +1268,9 @@ void InitHccl() {
   uint32_t device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
 #if ENABLE_D
   bool task_sink = true;
-  auto single_op = std::getenv(kGraphOpRun);
-  if (single_op && std::string(single_op) == "1") {
+  auto single_op = common::GetEnv(kGraphOpRun);
+  auto enable_mem_scheduler = common::GetEnv(kEnableMemScheduler);
+  if (single_op == "1" || enable_mem_scheduler == "1") {
     task_sink = false;
   }
   auto mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);

@@ -50,7 +50,6 @@
 #include "pipeline/jit/action.h"
 
 #include "pipeline/pynative/base.h"
-#include "pipeline/pynative/pynative_profiling.h"
 #include "pybind_api/api_register.h"
 #include "pybind_api/pybind_patch.h"
 #include "vm/transform.h"
@@ -288,14 +287,12 @@ bool GetSignatureType(const PrimitivePyPtr &prim, std::vector<SignatureEnumDType
 
 void PynativeInfer(const PrimitivePyPtr &prim, OpExecInfo *const op_exec_info,
                    const abstract::AbstractBasePtrList &args_spec_list) {
-  PynativeProfiler::SetForwardTimePoint("ForwardPynativeInfer", "Start");
   MS_LOG(DEBUG) << "Prim " << prim->name() << " input infer " << mindspore::ToString(args_spec_list);
   prim->BeginRecordAddAttr();
   AbstractBasePtr infer_res = EvalOnePrim(prim, args_spec_list)->abstract();
   prim->EndRecordAddAttr();
   op_exec_info->abstract = infer_res;
   MS_LOG(DEBUG) << "Prim " << prim->name() << " infer result " << op_exec_info->abstract->ToString();
-  PynativeProfiler::SetForwardTimePoint("ForwardPynativeInfer", "End");
 }
 
 void GetSingleOpGraphInfo(const OpExecInfoPtr &op_exec_info, const std::vector<tensor::TensorPtr> &input_tensors,
@@ -598,58 +595,31 @@ void ResetTopCellInfo(const TopCellInfoPtr &top_cell, const py::args &args) {
   top_cell->set_input_args_id(input_args_id);
 }
 
-void CreateNewTensorsInGradGraph(const TopCellInfoPtr &top_cell, const OpExecInfoPtr &op_exec_info,
-                                 const ValuePtr &added_out, const FuncGraphPtr &ms_func_graph,
-                                 const FuncGraphPtr &grad_graph) {
-  MS_EXCEPTION_IF_NULL(top_cell);
+void RunReplace(const CNodePtr &added_make_tuple, const std::vector<tensor::TensorPtr> &total_output_tensors,
+                const FuncGraphPtr &grad_graph) {
   MS_EXCEPTION_IF_NULL(grad_graph);
-  MS_EXCEPTION_IF_NULL(op_exec_info);
-  MS_EXCEPTION_IF_NULL(ms_func_graph);
-  // Get Added forward nodes.
-  auto merge_node = ms_func_graph->output();
-  MS_EXCEPTION_IF_NULL(merge_node);
-  auto merge_make_tuple = merge_node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(merge_make_tuple);
-  if (merge_make_tuple->size() != 3) {
-    MS_LOG(EXCEPTION) << "The input size of merge make tuple node should be 3, but it is: " << merge_make_tuple->size();
-  }
-  const auto &added_forward_node = merge_make_tuple->input(2);
-  MS_EXCEPTION_IF_NULL(added_forward_node);
-  if (added_forward_node->isa<ValueNode>()) {
-    MS_LOG(DEBUG) << "The added forward make tuple node info: " << added_forward_node->DebugString();
-    std::vector<tensor::TensorPtr> total_output_tensors;
-    TensorValueToTensor(added_out, &total_output_tensors);
-    top_cell->set_op_info_with_ms_func_forward_tensors(op_exec_info->op_info, total_output_tensors);
-    return;
-  }
-  auto added_make_tuple = added_forward_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(added_make_tuple);
-  MS_LOG(DEBUG) << "The added forward make tuple node info: " << added_make_tuple->DebugString();
-
-  // Get Added forward output tensors when forward func graph has been ran.
-  std::vector<tensor::TensorPtr> total_output_tensors;
-  TensorValueToTensor(added_out, &total_output_tensors);
-  // Create new output tensors for forward nodes, it will also work in grad graph with same value node.
   size_t index = 0;
   for (size_t i = 1; i < added_make_tuple->size(); ++i) {
     auto cnode = added_make_tuple->input(i)->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
-    MS_LOG(DEBUG) << "Create New output tensor for cnode: " << cnode->DebugString();
+    MS_LOG(DEBUG) << "Replace new output tensors for cnode: " << cnode->DebugString();
     auto output_vnode = cnode->forward().first;
     MS_EXCEPTION_IF_NULL(output_vnode);
     grad_graph->AddValueNode(output_vnode);
     MS_LOG(DEBUG) << "Original output value node: " << output_vnode << " info: " << output_vnode->ToString();
-    // Create new tensor.
     size_t output_num = AnfAlgo::GetOutputTensorNum(cnode);
     if (index + output_num > total_output_tensors.size()) {
       MS_LOG(EXCEPTION) << "The size of total_output_tensors: " << total_output_tensors.size()
                         << ", but the current index: " << index << ", output num: " << output_num;
     }
+    // Get new tensors.
     std::vector<ValuePtr> new_values;
-    std::for_each(total_output_tensors.begin() + index, total_output_tensors.begin() + index + output_num,
-                  [&new_values](const auto &tensor) { new_values.push_back(tensor); });
+    for (size_t j = index; j < index + output_num; ++j) {
+      new_values.push_back(total_output_tensors[j]);
+    }
     index = index + output_num;
-    // Create new value.
+    // Replace new tensors.
     if (output_num == 1) {
       output_vnode->set_value(new_values[0]);
     } else if (output_num > 1) {
@@ -659,12 +629,46 @@ void CreateNewTensorsInGradGraph(const TopCellInfoPtr &top_cell, const OpExecInf
     }
     MS_LOG(DEBUG) << "New output value node: " << output_vnode << " info: " << output_vnode->ToString();
   }
-
   // Save op info with new tensors for current running ms_function func graph.
   if (index != total_output_tensors.size()) {
     MS_LOG(EXCEPTION) << "The index: " << index
                       << " should be equal to the size of total_output_tensors: " << total_output_tensors.size();
   }
+}
+
+void ReplaceNewTensorsInGradGraph(const TopCellInfoPtr &top_cell, const OpExecInfoPtr &op_exec_info,
+                                  const ValuePtr &added_out, const FuncGraphPtr &ms_func_graph,
+                                  const FuncGraphPtr &grad_graph) {
+  MS_EXCEPTION_IF_NULL(top_cell);
+  MS_EXCEPTION_IF_NULL(grad_graph);
+  MS_EXCEPTION_IF_NULL(op_exec_info);
+  MS_EXCEPTION_IF_NULL(ms_func_graph);
+  // Get added forward nodes.
+  auto merge_node = ms_func_graph->output();
+  MS_EXCEPTION_IF_NULL(merge_node);
+  auto merge_make_tuple = merge_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(merge_make_tuple);
+  constexpr size_t merge_output_size = 3;
+  if (merge_make_tuple->size() != merge_output_size) {
+    MS_LOG(EXCEPTION) << "The input size of merge make tuple node should be 3, but it is: " << merge_make_tuple->size();
+  }
+  constexpr size_t added_output_index = 2;
+  const auto &added_forward_node = merge_make_tuple->input(added_output_index);
+  MS_EXCEPTION_IF_NULL(added_forward_node);
+  if (added_forward_node->isa<ValueNode>()) {
+    MS_LOG(DEBUG) << "The added forward output node is value node: " << added_forward_node->DebugString();
+    std::vector<tensor::TensorPtr> total_output_tensors;
+    TensorValueToTensor(added_out, &total_output_tensors);
+    top_cell->set_op_info_with_ms_func_forward_tensors(op_exec_info->op_info, total_output_tensors);
+    return;
+  }
+  // Replace new output tensors for forward nodes, it will also work in grad graph with same value node.
+  auto added_make_tuple = added_forward_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(added_make_tuple);
+  MS_LOG(DEBUG) << "The added forward make tuple node info: " << added_make_tuple->DebugString();
+  std::vector<tensor::TensorPtr> total_output_tensors;
+  TensorValueToTensor(added_out, &total_output_tensors);
+  RunReplace(added_make_tuple, total_output_tensors, grad_graph);
   top_cell->set_op_info_with_ms_func_forward_tensors(op_exec_info->op_info, total_output_tensors);
 }
 
@@ -760,8 +764,6 @@ py::object GetDstType(const TypeId &type_id) {
 }  // namespace
 
 py::object RealRunOp(const py::args &args) {
-  PynativeProfiler::SetEnableProfilingFlag();
-  PynativeProfiler::SetForwardTimePoint("RealRunOp", "Start");
   CheckPyNativeContext();
   const auto &executor = PynativeExecutor::GetInstance();
   MS_EXCEPTION_IF_NULL(executor);
@@ -769,9 +771,6 @@ py::object RealRunOp(const py::args &args) {
   MS_EXCEPTION_IF_NULL(op_exec_info);
   py::object ret = py::none();
   PynativeExecutorTry(executor->forward_executor()->RunOpS, &ret, op_exec_info);
-  PynativeProfiler::SetRealRunOpName(op_exec_info->op_name);
-  PynativeProfiler::SetForwardTimePoint("RealRunOp", "End");
-  PynativeProfiler::SingleOpForwardHostProfilingData();
   return ret;
 }
 
@@ -910,7 +909,6 @@ void ForwardExecutor::RunMixedPrecisionCastOp(const OpExecInfoPtr &op_exec_info,
 
 void ForwardExecutor::GetInputsArgsSpec(const OpExecInfoPtr &op_exec_info,
                                         abstract::AbstractBasePtrList *args_spec_list) {
-  PynativeProfiler::SetForwardTimePoint("GetInputsAbstract", "Start");
   MS_EXCEPTION_IF_NULL(args_spec_list);
   auto prim = op_exec_info->py_primitive;
   for (size_t i = 0; i < op_exec_info->op_inputs.size(); i++) {
@@ -949,11 +947,9 @@ void ForwardExecutor::GetInputsArgsSpec(const OpExecInfoPtr &op_exec_info,
     }
     args_spec_list->emplace_back(abs);
   }
-  PynativeProfiler::SetForwardTimePoint("GetInputsAbstract", "End");
 }
 
 CNodePtr ForwardExecutor::ConstructForwardGraph(const OpExecInfoPtr &op_exec_info) {
-  PynativeProfiler::SetForwardTimePoint("ConstructForwardGraph", "Start");
   auto prim = op_exec_info->py_primitive;
   std::vector<AnfNodePtr> inputs;
   std::vector<int64_t> op_masks;
@@ -992,7 +988,6 @@ CNodePtr ForwardExecutor::ConstructForwardGraph(const OpExecInfoPtr &op_exec_inf
     cnode = grad()->curr_g()->NewCNodeInOrder(inputs);
     MS_LOG(DEBUG) << "Make CNode for " << op_exec_info->op_name << ", new cnode is " << cnode->DebugString();
   }
-  PynativeProfiler::SetForwardTimePoint("ConstructForwardGraph", "End");
   return cnode;
 }
 
@@ -2039,10 +2034,10 @@ void GradExecutor::ClearCellRes(const std::string &cell_id) {
     const auto &top_cell_id = (*it)->cell_id();
     const auto &already_run_cell_id = (*it)->already_run_cell_id();
     if (IsCellObjIdEq(cell_id, top_cell_id)) {
+      MS_LOG(DEBUG) << "Clear top cell resource. Top cell id " << top_cell_id;
       (*it)->Clear();
       it = top_cell_list_.erase(it);
       (void)already_run_top_cell_.erase(already_run_cell_id);
-      MS_LOG(DEBUG) << "Clear top cell resource. Top cell id " << top_cell_id;
       continue;
     }
     ++it;
@@ -2103,6 +2098,8 @@ void GradExecutor::InitResourceAndDfBuilder(const std::string &cell_id, const py
       auto cur_top_is_dynamic = top_cell()->is_dynamic();
       MakeNewTopGraph(cell_id, args, false);
       top_cell()->set_is_dynamic(cur_top_is_dynamic);
+    } else {
+      MS_LOG(EXCEPTION) << "cell stack size " << cell_stack_.size() << ", grad_order_ " << grad_order_;
     }
   }
 
@@ -2372,6 +2369,10 @@ void GradExecutor::DoGradForCustomBprop(const py::object &cell, const py::object
   (void)fake_prim->AddAttr(parse::CUSTOM_BPROP_NAME, MakeValue(true));
 
   py::object code_obj = py::getattr(bprop_func, "__code__");
+  py::object co_name = py::getattr(code_obj, "co_name");
+  if (std::string(py::str(co_name)) == "staging_specialize") {
+    MS_LOG(EXCEPTION) << "Decorating bprop with '@ms_function' is not supported.";
+  }
   // Three parameters self, out and dout need to be excluded
   const size_t inputs_num = py::cast<int64_t>(py::getattr(code_obj, "co_argcount")) - 3;
   if (inputs_num > args.size()) {
@@ -2711,7 +2712,6 @@ void GradExecutor::CheckNeedCompileGraph() {
 }
 
 void GradExecutor::RunGradGraph(py::object *ret, const py::object &cell, const py::tuple &args) {
-  PynativeProfiler::SetBackwardTimePoint("BackwardRunGradGraph", "Start");
   MS_EXCEPTION_IF_NULL(ret);
   const auto &cell_id = GetCellId(cell, args);
   MS_LOG(DEBUG) << "Run start cell id " << cell_id;
@@ -2750,13 +2750,10 @@ void GradExecutor::RunGradGraph(py::object *ret, const py::object &cell, const p
   }
   // High order
   if (top_cell()->vm_compiled()) {
-    MakeNestedCnode(cell, cell_id, converted_args, resource, *ret);
+    MakeNestedCnode(cell, converted_args, resource, *ret);
   } else if (GetHighOrderStackSize() >= ARG_SIZE) {
     SwitchTopcell();
   }
-  PynativeProfiler::SetBackwardTimePoint("BackwardRunGradGraph", "End");
-  PynativeProfiler::SingleOpBackwardHostProfilingData();
-  PynativeProfiler::SingleOpDeviceProfilingData();
 }
 
 void GradExecutor::SwitchTopcell() {
@@ -2775,7 +2772,7 @@ void GradExecutor::SwitchTopcell() {
   set_top_cell(outer_top_cell);
 }
 
-void GradExecutor::MakeNestedCnode(const py::object &cell, const std::string &cell_id, const py::tuple &forward_args,
+void GradExecutor::MakeNestedCnode(const py::object &cell, const py::tuple &forward_args,
                                    const pipeline::ResourcePtr &resource, const py::object &out) {
   if (cell_stack_.empty()) {
     MS_LOG(DEBUG) << "No nested grad find";
@@ -2904,7 +2901,8 @@ void GradExecutor::GradMsFunctionInner(const std::string &phase, const py::objec
     MS_LOG(EXCEPTION) << "The output value of ms_function func graph should be a tuple.";
   }
   auto tuple_out = py::cast<py::tuple>(out);
-  if (tuple_out.size() != 2) {
+  constexpr size_t tuple_out_size = 2;
+  if (tuple_out.size() != tuple_out_size) {
     MS_LOG(EXCEPTION) << "The tuple size of output value of ms_function func graph should be 2.";
   }
   py::object actual_out = tuple_out[0];
@@ -2931,7 +2929,7 @@ void GradExecutor::GradMsFunctionInner(const std::string &phase, const py::objec
   if (!need_construct_graph()) {
     MS_LOG(EXCEPTION) << "The flag of need construct graph is False.";
   }
-  CreateNewTensorsInGradGraph(top_cell(), op_exec_info, added_out, ms_func_graph, grad_graph);
+  ReplaceNewTensorsInGradGraph(top_cell(), op_exec_info, added_out, ms_func_graph, grad_graph);
 
   // Clone new ms_function func graph and grad graph.
   auto new_ms_func_graph = BasicClone(ms_func_graph);
@@ -3173,6 +3171,7 @@ REGISTER_PYBIND_DEFINE(PynativeExecutor_, ([](const py::module *m) {
                            .def("grad_ms_function", &PynativeExecutor::GradMsFunction, "pynative grad for ms_function.")
                            .def("grad_net", &PynativeExecutor::GradNet, "pynative grad graph.")
                            .def("clear_cell", &PynativeExecutor::ClearCell, "pynative clear status.")
+                           .def("clear_res", &PynativeExecutor::ClearRes, "pynative clear exception res.")
                            .def("clear_grad", &PynativeExecutor::ClearGrad, "pynative clear grad status.")
                            .def("sync", &PynativeExecutor::Sync, "pynative sync stream.")
                            .def("set_lazy_build", &PynativeExecutor::SetLazyBuild, "pynative build kernel async")

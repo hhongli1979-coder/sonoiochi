@@ -25,6 +25,11 @@ file(GLOB_RECURSE CORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
   "load_mindir/*.cc"
   )
 
+if(ENABLE_SECURITY)
+    file(GLOB_RECURSE _INFER_SUMMARY_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "ops/*_summary.cc")
+    list(REMOVE_ITEM CORE_SRC_LIST ${_INFER_SUMMARY_FILES})
+endif()
+
 file(GLOB_RECURSE PROTO_FILE RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "proto/*.proto")
 if(NOT(BUILD_LITE))
     ms_protobuf_generate_py(PROTO_SRCS PY_HDRS PY_PYS ${PROTO_FILE})
@@ -52,5 +57,8 @@ if(USE_GLOG)
 endif()
 
 if(${CMAKE_SYSTEM_NAME} MATCHES "Linux")
-    target_link_libraries(mindspore_core PRIVATE mindspore::crypto -pthread)
+    if((NOT BUILD_LITE) OR (BUILD_LITE AND MSLITE_ENABLE_MODEL_ENCRYPTION))
+        target_link_libraries(mindspore_core PRIVATE mindspore::crypto -pthread)
+        add_compile_definitions(ENABLE_OPENSSL)
+    endif()
 endif()

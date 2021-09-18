@@ -73,8 +73,9 @@ Strategys PrepareMatMul(const std::shared_ptr<Graph> &graph, const std::vector<s
   // HCCL does not support multi-dimension partition, and the hardware does not support excessive
   // number of EVENT, so we temporarily disable matmul's multi-dimension partition function.
   const auto max_cut = 1.0 / g_device_manager->DeviceNum();
-  if (graph->nodes[iter_graph].apply.arguments[0].tensor_str.str_h != max_cut &&
-      graph->nodes[iter_graph].apply.arguments[1].tensor_str.str_w != max_cut) {
+  // The rule of cut is 0.5, 0.125. To compare the result we have to use ">" so we multiply max_cut to 1.1
+  if (graph->nodes[iter_graph].apply.arguments[0].tensor_str.str_h > max_cut * 1.1 &&
+      graph->nodes[iter_graph].apply.arguments[1].tensor_str.str_w > max_cut * 1.1) {
     graph->nodes[iter_graph].apply.arguments[0].tensor_str.str_h = 1.0;
     graph->nodes[iter_graph].apply.arguments[0].tensor_str.str_w = 1.0;
     graph->nodes[iter_graph].apply.arguments[1].tensor_str.str_h = 1.0;
@@ -151,6 +152,31 @@ Strategys PrepareBiasAdd(const std::shared_ptr<Dimensions> &s) {
   s_biasadd.push_back(s->at(1));
   strategies.push_back(s_biasadd);
   return strategies;
+}
+
+Strategys PrepareStridedSlice(const std::vector<std::shared_ptr<OperatorInfo>> &ops, const size_t iter_ops,
+                              Dimensions basic_stra) {
+  Strategys stra;
+
+  auto begin = GetValue<std::vector<int64_t>>(ops[iter_ops]->input_value().at(1));
+  auto end = GetValue<std::vector<int64_t>>(ops[iter_ops]->input_value().at(2));
+  auto strides = GetValue<std::vector<int64_t>>(ops[iter_ops]->input_value().at(3));
+
+  for (size_t i = 0; i < strides.size(); ++i) {
+    if ((strides[i] != 1) && (basic_stra[i] > 1)) {
+      basic_stra[i] = 1;
+    }
+  }
+
+  for (size_t i = 0; i < begin.size(); ++i) {
+    bool no_fully_fetch = ((begin[i] != 0) || (end[i] < ops[iter_ops]->inputs_tensor_info()[0].shape()[i]));
+    if (no_fully_fetch && (basic_stra[i] != 1)) {
+      basic_stra[i] = 1;
+    }
+  }
+
+  stra.push_back(basic_stra);
+  return stra;
 }
 
 Strategys PrepareOneHot(const std::shared_ptr<Graph> &graph, const std::vector<std::shared_ptr<OperatorInfo>> &ops,
@@ -634,16 +660,18 @@ Dimensions CopyVirtualDataset(const std::shared_ptr<Graph> &graph,
                               const std::vector<std::shared_ptr<OperatorInfo>> &ops, const size_t iter_ops,
                               const size_t iter_graph) {
   Dimensions s;
-  for (auto input : ops[iter_ops]->inputs_tensor_info()) {
-    auto input_stra_dim = input.shape().size();
-    auto virtual_dataset_str = CheckVirtualDatasetStrategy(graph, iter_graph);
-    if (input_stra_dim == 0) {
-      continue;
+  auto input_stra_dim = ops[iter_ops]->inputs_tensor_info()[0].shape().size();
+  auto virtual_dataset_str = CheckVirtualDatasetStrategy(graph, iter_graph);
+  if (input_stra_dim == 0) {
+    return s;
+  } else {
+    if (virtual_dataset_str == 0) {
+      s.push_back(1);
     } else {
       s.push_back(1 / virtual_dataset_str);
-      for (size_t i = 1; i < input_stra_dim; i++) {
-        s.push_back(1);
-      }
+    }
+    for (size_t i = 1; i < input_stra_dim; i++) {
+      s.push_back(1);
     }
   }
   return s;
@@ -929,6 +957,9 @@ Strategys GenerateStrategiesFromStrategy(const std::vector<std::shared_ptr<Opera
   auto s_ptr = std::make_shared<Dimensions>(basic_stra);
   if (ops[iter_ops]->type() == BIAS_ADD) {
     return PrepareBiasAdd(s_ptr);
+  }
+  if (ops[iter_ops]->type() == STRIDED_SLICE) {
+    return PrepareStridedSlice(ops, iter_ops, basic_stra);
   }
   if (ops[iter_ops]->type() == GATHERV2) {
     auto pos = ops[iter_ops]->name().find("Info");

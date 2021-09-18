@@ -33,13 +33,16 @@
 #include "minddata/dataset/audio/ir/kernels/dc_shift_ir.h"
 #include "minddata/dataset/audio/ir/kernels/deemph_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/equalizer_biquad_ir.h"
+#include "minddata/dataset/audio/ir/kernels/fade_ir.h"
 #include "minddata/dataset/audio/ir/kernels/frequency_masking_ir.h"
 #include "minddata/dataset/audio/ir/kernels/highpass_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/lfilter_ir.h"
 #include "minddata/dataset/audio/ir/kernels/lowpass_biquad_ir.h"
+#include "minddata/dataset/audio/ir/kernels/magphase_ir.h"
 #include "minddata/dataset/audio/ir/kernels/mu_law_decoding_ir.h"
 #include "minddata/dataset/audio/ir/kernels/time_masking_ir.h"
 #include "minddata/dataset/audio/ir/kernels/time_stretch_ir.h"
+#include "minddata/dataset/audio/ir/kernels/vol_ir.h"
 
 namespace mindspore {
 namespace dataset {
@@ -192,6 +195,26 @@ PYBIND_REGISTER(EqualizerBiquadOperation, 1, ([](const py::module *m) {
                     }));
                 }));
 
+PYBIND_REGISTER(FadeShape, 0, ([](const py::module *m) {
+                  (void)py::enum_<FadeShape>(*m, "FadeShape", py::arithmetic())
+                    .value("DE_FADESHAPE_LINEAR", FadeShape::kLinear)
+                    .value("DE_FADESHAPE_EXPONENTIAL", FadeShape::kExponential)
+                    .value("DE_FADESHAPE_LOGARITHMIC", FadeShape::kLogarithmic)
+                    .value("DE_FADESHAPE_QUARTERSINE", FadeShape::kQuarterSine)
+                    .value("DE_FADESHAPE_HALFSINE", FadeShape::kHalfSine)
+                    .export_values();
+                }));
+
+PYBIND_REGISTER(FadeOperation, 1, ([](const py::module *m) {
+                  (void)py::class_<audio::FadeOperation, TensorOperation, std::shared_ptr<audio::FadeOperation>>(
+                    *m, "FadeOperation")
+                    .def(py::init([](int fade_in_len, int fade_out_len, FadeShape fade_shape) {
+                      auto fade = std::make_shared<audio::FadeOperation>(fade_in_len, fade_out_len, fade_shape);
+                      THROW_IF_ERROR(fade->ValidateParams());
+                      return fade;
+                    }));
+                }));
+
 PYBIND_REGISTER(
   FrequencyMaskingOperation, 1, ([](const py::module *m) {
     (void)
@@ -237,6 +260,17 @@ PYBIND_REGISTER(
       }));
   }));
 
+PYBIND_REGISTER(MagphaseOperation, 1, ([](const py::module *m) {
+                  (void)
+                    py::class_<audio::MagphaseOperation, TensorOperation, std::shared_ptr<audio::MagphaseOperation>>(
+                      *m, "MagphaseOperation")
+                      .def(py::init([](float power) {
+                        auto magphase = std::make_shared<audio::MagphaseOperation>(power);
+                        THROW_IF_ERROR(magphase->ValidateParams());
+                        return magphase;
+                      }));
+                }));
+
 PYBIND_REGISTER(
   MuLawDecodingOperation, 1, ([](const py::module *m) {
     (void)py::class_<audio::MuLawDecodingOperation, TensorOperation, std::shared_ptr<audio::MuLawDecodingOperation>>(
@@ -271,5 +305,22 @@ PYBIND_REGISTER(
       }));
   }));
 
+PYBIND_REGISTER(VolOperation, 1, ([](const py::module *m) {
+                  (void)py::class_<audio::VolOperation, TensorOperation, std::shared_ptr<audio::VolOperation>>(
+                    *m, "VolOperation")
+                    .def(py::init([](float gain, GainType gain_type) {
+                      auto vol = std::make_shared<audio::VolOperation>(gain, gain_type);
+                      THROW_IF_ERROR(vol->ValidateParams());
+                      return vol;
+                    }));
+                }));
+
+PYBIND_REGISTER(GainType, 0, ([](const py::module *m) {
+                  (void)py::enum_<GainType>(*m, "GainType", py::arithmetic())
+                    .value("DE_GAINTYPE_AMPLITUDE", GainType::kAmplitude)
+                    .value("DE_GAINTYPE_POWER", GainType::kPower)
+                    .value("DE_GAINTYPE_DB", GainType::kDb)
+                    .export_values();
+                }));
 }  // namespace dataset
 }  // namespace mindspore

@@ -27,7 +27,13 @@ using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_BatchNorm;
-
+namespace {
+constexpr int kNumInput0 = 0;
+constexpr int kNumInput1 = 1;
+constexpr int kNumInput2 = 2;
+constexpr int kNumInput3 = 3;
+constexpr int kNumInput4 = 4;
+}  // namespace
 namespace mindspore::kernel {
 int BatchNormOpenCLKernel::CheckSpecs() {
   if (in_tensors_.size() != INPUT_TENSOR_SIZE_5 || out_tensors_.size() != OUTPUT_TENSOR_SIZE_1) {
@@ -42,11 +48,11 @@ int BatchNormOpenCLKernel::CheckSpecs() {
     MS_LOG(ERROR) << "  Unsupported batch_size >1 ";
     return RET_ERROR;
   }
-  CHECK_NULL_RETURN(in_tensors_[0]);
-  CHECK_NULL_RETURN(in_tensors_[1]);
-  CHECK_NULL_RETURN(in_tensors_[2]);
-  CHECK_NULL_RETURN(in_tensors_[3]);
-  CHECK_NULL_RETURN(in_tensors_[4]);
+  CHECK_NULL_RETURN(in_tensors_[kNumInput0]);
+  CHECK_NULL_RETURN(in_tensors_[kNumInput1]);
+  CHECK_NULL_RETURN(in_tensors_[kNumInput2]);
+  CHECK_NULL_RETURN(in_tensors_[kNumInput3]);
+  CHECK_NULL_RETURN(in_tensors_[kNumInput4]);
   CHECK_NULL_RETURN(out_tensors_[0]);
   return RET_OK;
 }
@@ -169,26 +175,26 @@ int BatchNormOpenCLKernel::Initweight() {
   memset(offset_, 0x00, weight_size);
   memset(mean_, 0x00, weight_size);
   memset(variance_, 0x00, weight_size);
-  CHECK_NULL_RETURN(in_tensors_.at(1)->data_c());
-  CHECK_NULL_RETURN(in_tensors_.at(2)->data_c());
-  CHECK_NULL_RETURN(in_tensors_.at(3)->data_c());
-  CHECK_NULL_RETURN(in_tensors_.at(4)->data_c());
+  CHECK_NULL_RETURN(in_tensors_.at(kNumInput1)->data());
+  CHECK_NULL_RETURN(in_tensors_.at(kNumInput2)->data());
+  CHECK_NULL_RETURN(in_tensors_.at(kNumInput3)->data());
+  CHECK_NULL_RETURN(in_tensors_.at(kNumInput4)->data());
   if (weight_tensor->data_type() == kNumberTypeFloat16) {
     if (use_fp16_enable_) {
-      memcpy(scale_, in_tensors_.at(1)->data_c(), weight_size);
-      memcpy(offset_, in_tensors_.at(2)->data_c(), weight_size);
-      memcpy(mean_, in_tensors_.at(3)->data_c(), weight_size);
-      memcpy(variance_, in_tensors_.at(4)->data_c(), weight_size);
+      memcpy(scale_, in_tensors_.at(1)->data(), weight_size);
+      memcpy(offset_, in_tensors_.at(2)->data(), weight_size);
+      memcpy(mean_, in_tensors_.at(3)->data(), weight_size);
+      memcpy(variance_, in_tensors_.at(4)->data(), weight_size);
     } else {
       auto scale_fp32 = reinterpret_cast<float *>(scale_);
       auto offset_fp32 = reinterpret_cast<float *>(offset_);
       auto mean_fp32 = reinterpret_cast<float *>(mean_);
       auto variance_fp32 = reinterpret_cast<float *>(variance_);
 
-      auto origin_scale_fp16 = reinterpret_cast<float16_t *>(in_tensors_.at(1)->data_c());
-      auto origin_offset_fp16 = reinterpret_cast<float16_t *>(in_tensors_.at(2)->data_c());
-      auto origin_mean_fp16 = reinterpret_cast<float16_t *>(in_tensors_.at(3)->data_c());
-      auto origin_variance_fp16 = reinterpret_cast<float16_t *>(in_tensors_.at(4)->data_c());
+      auto origin_scale_fp16 = reinterpret_cast<float16_t *>(in_tensors_.at(1)->data());
+      auto origin_offset_fp16 = reinterpret_cast<float16_t *>(in_tensors_.at(2)->data());
+      auto origin_mean_fp16 = reinterpret_cast<float16_t *>(in_tensors_.at(3)->data());
+      auto origin_variance_fp16 = reinterpret_cast<float16_t *>(in_tensors_.at(4)->data());
 
       for (int i = 0; i < img_info.ElementsNum; ++i) {
         scale_fp32[i] = static_cast<float>(origin_scale_fp16[i]);
@@ -204,10 +210,10 @@ int BatchNormOpenCLKernel::Initweight() {
       auto mean_fp16 = reinterpret_cast<float16_t *>(mean_);
       auto variance_fp16 = reinterpret_cast<float16_t *>(variance_);
 
-      auto origin_scale_fp32 = reinterpret_cast<float *>(in_tensors_.at(1)->data_c());
-      auto origin_offset_fp32 = reinterpret_cast<float *>(in_tensors_.at(2)->data_c());
-      auto origin_mean_fp32 = reinterpret_cast<float *>(in_tensors_.at(3)->data_c());
-      auto origin_variance_fp32 = reinterpret_cast<float *>(in_tensors_.at(4)->data_c());
+      auto origin_scale_fp32 = reinterpret_cast<float *>(in_tensors_.at(1)->data());
+      auto origin_offset_fp32 = reinterpret_cast<float *>(in_tensors_.at(2)->data());
+      auto origin_mean_fp32 = reinterpret_cast<float *>(in_tensors_.at(3)->data());
+      auto origin_variance_fp32 = reinterpret_cast<float *>(in_tensors_.at(4)->data());
 
       for (int i = 0; i < img_info.ElementsNum; ++i) {
         scale_fp16[i] = static_cast<float16_t>(origin_scale_fp32[i]);
@@ -216,10 +222,10 @@ int BatchNormOpenCLKernel::Initweight() {
         variance_fp16[i] = static_cast<float16_t>(origin_variance_fp32[i]);
       }
     } else {
-      memcpy(scale_, in_tensors_.at(1)->data_c(), weight_size);
-      memcpy(offset_, in_tensors_.at(2)->data_c(), weight_size);
-      memcpy(mean_, in_tensors_.at(3)->data_c(), weight_size);
-      memcpy(variance_, in_tensors_.at(4)->data_c(), weight_size);
+      memcpy(scale_, in_tensors_.at(1)->data(), weight_size);
+      memcpy(offset_, in_tensors_.at(2)->data(), weight_size);
+      memcpy(mean_, in_tensors_.at(3)->data(), weight_size);
+      memcpy(variance_, in_tensors_.at(4)->data(), weight_size);
     }
   }
   if (UnmapBuffer() != RET_OK) {
@@ -262,7 +268,7 @@ int BatchNormOpenCLKernel::Prepare() {
 int BatchNormOpenCLKernel::Run() {
   MS_LOG(DEBUG) << this->name() << " Running! ";
   int arg_cn = 0;
-  if (ocl_runtime_->SetKernelArg(kernel_, arg_cn++, in_tensors_.at(0)->data_c()) != CL_SUCCESS) {
+  if (ocl_runtime_->SetKernelArg(kernel_, arg_cn++, in_tensors_.at(0)->data()) != CL_SUCCESS) {
     MS_LOG(ERROR) << "SetKernelArg failed.";
     return RET_ERROR;
   }  // input tensor
@@ -282,7 +288,7 @@ int BatchNormOpenCLKernel::Run() {
     MS_LOG(ERROR) << "SetKernelArg failed.";
     return RET_ERROR;
   }  // variance
-  if (ocl_runtime_->SetKernelArg(kernel_, arg_cn++, out_tensors_.at(0)->data_c()) != CL_SUCCESS) {
+  if (ocl_runtime_->SetKernelArg(kernel_, arg_cn++, out_tensors_.at(0)->data()) != CL_SUCCESS) {
     MS_LOG(ERROR) << "SetKernelArg failed.";
     return RET_ERROR;
   }  // out tensor

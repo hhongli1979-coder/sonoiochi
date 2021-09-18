@@ -177,7 +177,7 @@ void ModifyOutputNode(const FuncGraphPtr &func_graph) {
   auto merge_node = func_graph->NewCNode(new_output_nodes);
   abstract::AbstractBasePtrList new_output_abs{original_output_abs, added_output_abs};
   merge_node->set_abstract(std::make_shared<abstract::AbstractTuple>(new_output_abs));
-  MS_LOG(DEBUG) << "Merge node info: " << merge_node->DebugString(2);
+  MS_LOG(DEBUG) << "Merge node info: " << merge_node->DebugString();
   func_graph->set_output(merge_node);
 
   // Clear
@@ -988,9 +988,10 @@ bool SetMindIRGraphAction(const ResourcePtr &res) {
                          return arg->abstract()->Broaden();
                        });
   if (!AbstractBasePtrListDeepEqual(func_args, broaded_args)) {
-    MS_LOG(EXCEPTION) << "The args is not compatible with the function graph."
-                      << " Please check the args is compatible with the follow: " << abstract::ArgsToString(func_args)
-                      << " The input args:" << abstract::ArgsToString(broaded_args);
+    MS_LOG(EXCEPTION) << "The input arguments is not compatible with the function graph which has been exported before."
+                      << " Please check the args is same with export.\n"
+                      << "Export input args info:" << abstract::ArgsToString(func_args) << "\n"
+                      << "The input args info:" << abstract::ArgsToString(broaded_args);
   }
 
   // suppose that there is not KeywordArgument for the top graph

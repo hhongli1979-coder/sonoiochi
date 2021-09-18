@@ -13,14 +13,17 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-
-pytest -s -v tbe_compile_fail.py > test_tbe_compile_fail.log 2>&1 &
-
-process_pid=$(echo $!)
-wait ${process_pid}
-
-status=$(echo $?)
-if [ "${status}" == "0" ]; then
-  exit 1
+if [ -d out ]; then
+    rm -rf out
 fi
-exit 0
+
+mkdir out
+cd out || exit
+
+if [ -f "Makefile" ]; then
+  make clean
+fi
+
+cmake .. \
+    -DMINDSPORE_PATH="`pip3.7 show mindspore-ascend | grep Location | awk '{print $2"/mindspore"}' | xargs realpath`"
+make

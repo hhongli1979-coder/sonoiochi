@@ -47,6 +47,7 @@ from PIL import Image
 import mindspore._c_dataengine as cde
 from mindspore._c_expression import typing
 
+from mindspore import Tensor
 from mindspore import log as logger
 from mindspore.parallel._ps_context import _is_role_pserver, _is_role_sched
 from mindspore.parallel._utils import _get_device_num
@@ -2429,7 +2430,7 @@ def wait_pid():
 # and thread can't be a member function otherwise python won't collect and release resources.
 def _watch_dog(eot, pids):
     """
-    This thread is for monitoring subprocesses forked by BatchDataset
+    This thread is for monitoring subprocesses forked by GeneratorDataset/MapDataset/BatchDataset
     """
     while not eot.is_set():
         subprocess_exit_num = 0
@@ -2455,7 +2456,7 @@ def _watch_dog(eot, pids):
                 wait_pid()
             ## multiprocessing.queue may hang in .get() forever when put() process was killed.
             ## We have to exit main process otherwise main process will hang.
-            logger.error("The subprocess of BatchDataset may exit unexpected or be killed, "
+            logger.error("The subprocess of dataset may exit unexpected or be killed, "
                          "main process will exit.")
             os.kill(os.getpid(), signal.SIGTERM)
 
@@ -2595,7 +2596,6 @@ class _PythonCallable:
 
 def _mp_pool_exit_preprocess():
     if check_iterator_cleanup() is False:
-        logger.info("Execution preprocessing process before map exit.")
         # Set the iterator_cleanup flag to True before exiting, and wait 3s for all apply_async
         # applied to the multiprocessing task to prevent multiprocessing from hang when exiting
         _set_iterator_cleanup()
@@ -3661,11 +3661,16 @@ def _check_shm_usage(num_worker, queue_size, max_rowsize, num_queues=1):
 
 
 def _convert_row(row):
+    """
+    Convert Op return value to numpy
+    """
     value = []
     # convert each column in row into numpy array
     for x in row:
-        if isinstance(x, bytes):
+        if isinstance(x, bytes):         # got image bytes from a file
             value.append(np.frombuffer(x, np.uint8))
+        elif isinstance(x, Tensor):      # got mindspore.Tensor
+            value.append(x.asnumpy())
         else:
             value.append(np.array(x, copy=False))
     return tuple(value)

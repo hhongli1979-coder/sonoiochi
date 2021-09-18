@@ -95,7 +95,7 @@ int AnfExporter::SetPostTrainOutputTensorType(const std::unique_ptr<schema::Meta
                                               const std::unique_ptr<schema::CNodeT> &dst_node) {
   auto first_output_index = dst_node->outputIndex[0];
   auto first_tensor_output = meta_graph->allTensors[first_output_index].get();
-  if (dst_node->quantType == schema::QuantType_PostTraining) {
+  if (dst_node->quantType == schema::QuantType_QUANT_ALL) {
     if (primitive->name() != mindspore::ops::kNameQuantDTypeCast) {
       first_tensor_output->dataType = kNumberTypeInt8;
     } else {
@@ -124,11 +124,7 @@ static STATUS CompressTensor(schema::TensorT *tensor_input, const std::unique_pt
           return RET_OK;
         }
         quant::FSEEncoder fse_encoder;
-        if (dst_node->primitive->value.type == PrimitiveType_GRU) {
-          fse_encoder.Compress(tensor_input);
-        } else {
-          fse_encoder.Compress(tensor_input);
-        }
+        fse_encoder.Compress(tensor_input);
       } else if (bit_num <= kBitNum8) {
         repetition_packed = PackRepetition<int8_t>(bit_num, tensor_input);
       } else {

@@ -18,6 +18,7 @@
 #include <dirent.h>
 #include <future>
 #include <map>
+#include <set>
 #include <memory>
 #include <algorithm>
 #include <unordered_map>
@@ -28,16 +29,13 @@
 #include <thread>
 #include <vector>
 #include <fstream>
-#include "ops/fusion/conv2d_fusion.h"
-#include "ops/fusion/conv2d_transpose_fusion.h"
 #include "ops/fusion/full_connection.h"
-#include "ops/fusion/layer_norm_fusion.h"
-#include "ops/gather.h"
 #include "tools/converter/ops/ops_def.h"
 #include "src/tensor.h"
 #include "tools/converter/quantizer/quant_cast.h"
 #include "tools/converter/quantizer/quantize_util.h"
 #include "tools/optimizer/common/gllo_utils.h"
+#include "tools/optimizer/common/format_utils.h"
 #include "src/common/log_adapter.h"
 #include "securec/include/securec.h"
 #include "tools/common/tensor_util.h"
@@ -50,6 +48,11 @@ using std::string;
 using std::vector;
 
 namespace mindspore::lite::quant {
+namespace {
+static const std::set<PrimitivePtr> has_bias_operator = {prim::kPrimConv2DFusion, prim::kPrimConv2dTransposeFusion,
+                                                         prim::kPrimMatMul, prim::kPrimFullConnection,
+                                                         prim::kPrimLayerNormFusion};
+}
 namespace {
 STATUS ComputeBiasDataAndQuantParam(const std::vector<double> &bias_scales, const std::vector<double> &input_scales,
                                     const float *raw_datas, const QuantParamHolderPtr &quant_param_holder,
@@ -409,17 +412,17 @@ STATUS Calibrator::UpdateDataFrequency(const vector<float> &data, const std::uni
   return RET_OK;
 }
 
-STATUS Calibrator::AddQuantizedOp(const CNodePtr &node) {
-  if (node == nullptr) {
-    MS_LOG(ERROR) << "To be quantized node is null";
+STATUS Calibrator::AddQuantizedOp(const CNodePtr &cnode) {
+  if (cnode == nullptr) {
+    MS_LOG(ERROR) << "To be quantized cnode is null";
     return RET_ERROR;
   }
-  string node_name = node->fullname_with_scope();
+  string node_name = cnode->fullname_with_scope();
   std::unique_ptr<DivergInfo> input_diverg = std::make_unique<DivergInfo>(
-    node, kDefaultBinNumber, bit_num_, quant_max_, quant_min_, full_quant_param_.activation_quant_method);
+    cnode, kDefaultBinNumber, bit_num_, quant_max_, quant_min_, full_quant_param_.activation_quant_method);
   MS_CHECK_TRUE_MSG(input_diverg != nullptr, RET_NULL_PTR, "input_diverg is nullptr.");
   std::unique_ptr<DivergInfo> output_diverg = std::make_unique<DivergInfo>(
-    node, kDefaultBinNumber, bit_num_, quant_max_, quant_min_, full_quant_param_.activation_quant_method);
+    cnode, kDefaultBinNumber, bit_num_, quant_max_, quant_min_, full_quant_param_.activation_quant_method);
   MS_CHECK_TRUE_MSG(output_diverg != nullptr, RET_NULL_PTR, "output_diverg is nullptr.");
   inputs_diverg_info_[node_name].push_back(std::move(input_diverg));
   outputs_diverg_info_[node_name].push_back(std::move(output_diverg));
@@ -460,32 +463,40 @@ FullQuantQuantizer::~FullQuantQuantizer() {
   delete int8_model_;
 }
 
-STATUS FullQuantQuantizer::SetInOutQuantParam(double scale, int zero_point, struct MaxMin *max_min,
-                                              const PrimitivePtr &primitive, bool is_input) const {
-  MS_ASSERT(max_min != nullptr);
-  MS_ASSERT(primitive != nullptr);
+STATUS FullQuantQuantizer::SetInOutQuantParam(const AnfNodePtr &input_node, const std::unique_ptr<DivergInfo> &info,
+                                              const PrimitivePtr &primitive, bool is_input, size_t index) const {
   auto quant_param_holder = GetCNodeQuantHolder(primitive);
   MS_CHECK_TRUE_MSG(quant_param_holder != nullptr, RET_NULL_PTR, "quant_param_holder is nullptr.");
   schema::QuantParamT quant_param;
-  if (scale == 0) {
-    MS_LOG(WARNING) << "The input or output values are very close to 0, so set the scale to 1.";
-    quant_param.scale = 1;
-  } else {
-    quant_param.scale = scale;
+  TypeId type_id = kTypeUnknown;
+  if (opt::GetDataTypeFromAnfNode(input_node, &type_id) != RET_OK) {
+    MS_LOG(ERROR) << "Get data type failed.";
+    return RET_ERROR;
   }
-  quant_param.zeroPoint = zero_point;
-  quant_param.max = max_min->max;
-  quant_param.min = max_min->min;
-  quant_param.numBits = bit_num;
-  quant_param.narrowRange = false;
-  quant_param.inited = true;
-  quant_param.roundType = 1;
-  quant_param.multiplier = 1;
+  if (type_id == kNumberTypeFloat32 && info != nullptr) {
+    auto scale = info->GetScale().second;
+    if (scale == 0) {
+      MS_LOG(WARNING) << "The input or output values are very close to 0, so set the scale to 1.";
+      quant_param.scale = 1;
+    } else {
+      quant_param.scale = scale;
+    }
+    quant_param.zeroPoint = info->GetZeropoint().second;
+    quant_param.max = info->max;
+    quant_param.min = info->min;
+    quant_param.numBits = bit_num;
+    quant_param.narrowRange = false;
+    quant_param.inited = true;
+    quant_param.roundType = 1;
+    quant_param.multiplier = 1;
+  } else {
+    quant_param.inited = false;
+  }
   std::vector<schema::QuantParamT> quant_params = {quant_param};
   if (is_input) {
-    quant_param_holder->AddInputQuantParam(quant_params);
+    quant_param_holder->set_input_quant_param(index, quant_params);
   } else {
-    quant_param_holder->AddOutputQuantParam(quant_params);
+    quant_param_holder->set_output_quant_param(index, quant_params);
   }
   return RET_OK;
 }
@@ -513,7 +524,7 @@ STATUS FullQuantQuantizer::DoWeightQuant(const std::string &op_name, const AnfNo
   auto quant_max_t = quant_max;
   auto quant_min_t = quant_min;
   auto weight_quant_type = per_channel ? WeightQuantType::FIXED_BIT_PER_CHANNEL : WeightQuantType::FIXED_BIT_PER_LAYER;
-  auto status = FixedBitQuantFilter<int8_t>(tensor_info, primitive, QuantType_PostTraining, quant_max_t, quant_min_t,
+  auto status = FixedBitQuantFilter<int8_t>(tensor_info, primitive, QuantType_QUANT_ALL, quant_max_t, quant_min_t,
                                             bit_num_t, weight_quant_type, kNumberTypeInt8);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "QuantFilter failed: " << status;
@@ -589,7 +600,12 @@ STATUS FullQuantQuantizer::DoBiasQuant(const AnfNodePtr &bias, const PrimitivePt
   std::vector<schema::QuantParamT> quant_params;
   for (double bias_scale : bias_scales) {
     schema::QuantParamT quant_param;
-    quant_param.scale = bias_scale;
+    if (bias_scale == 0) {
+      MS_LOG(WARNING) << "bias_scale == 0";
+      quant_param.scale = 1;
+    } else {
+      quant_param.scale = bias_scale;
+    }
     quant_param.zeroPoint = 0;
     quant_param.inited = true;
     quant_params.emplace_back(quant_param);
@@ -603,7 +619,7 @@ STATUS FullQuantQuantizer::DoBiasQuant(const AnfNodePtr &bias, const PrimitivePt
     MS_LOG(ERROR) << "compute bias data failed.";
     return RET_ERROR;
   }
-  quant_param_holder->AddInputQuantParam(quant_params);
+  quant_param_holder->set_input_quant_param(2, quant_params);
   auto ret = SetTensorData(bias_param, quant_datas.data(), shape_size * sizeof(int32_t));
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "set tensor data failed.";
@@ -628,6 +644,51 @@ STATUS FullQuantQuantizer::DoBiasQuant(const AnfNodePtr &bias, const PrimitivePt
   return RET_OK;
 }
 
+STATUS FullQuantQuantizer::DoParameterNodeQuant(const CNodePtr &cnode, const AnfNodePtr &input_node,
+                                                size_t input_index) {
+  auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
+  if (primitive == nullptr) {
+    return RET_ERROR;
+  }
+  auto op_name = cnode->fullname_with_scope();
+  STATUS ret;
+  TypeId type_id = kTypeUnknown;
+  if (opt::GetDataTypeFromAnfNode(input_node, &type_id) != RET_OK) {
+    MS_LOG(ERROR) << "Get data type failed.";
+    return RET_ERROR;
+  }
+  if (type_id != kNumberTypeFloat32) {
+    ret = SetInOutQuantParam(input_node, nullptr, primitive, true, input_index);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Set In/Out quant param failed.";
+      return ret;
+    }
+    return RET_CONTINUE;
+  }
+  if (CheckNodeInSet(cnode, has_bias_operator)) {
+    if (input_index == 3) {
+      ret = DoBiasQuant(input_node, primitive);
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "Do bias quant failed.";
+        return ret;
+      }
+    } else {
+      ret = DoWeightQuant(op_name, input_node, primitive, true);
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "Do bias quant failed.";
+        return ret;
+      }
+    }
+  } else {
+    ret = DoWeightQuant(op_name, input_node, primitive, false);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Do bias quant failed.";
+      return ret;
+    }
+  }
+  return RET_OK;
+}
+
 STATUS FullQuantQuantizer::QuantNodeSimpleOp(const CNodePtr &cnode) {
   MS_ASSERT(cnode != nullptr);
   auto inputs_diverg_info = calibrator_->GetInputDivergInfo();
@@ -638,6 +699,8 @@ STATUS FullQuantQuantizer::QuantNodeSimpleOp(const CNodePtr &cnode) {
   auto op_name = cnode->fullname_with_scope();
   auto primitive_quant_holder = GetCNodeQuantHolder(primitive);
   MS_CHECK_TRUE_MSG(primitive_quant_holder != nullptr, RET_NULL_PTR, "primitive_quant_holder is nullptr.");
+  size_t activation_input_index = 0;
+  STATUS ret;
   for (size_t i = 1; i < cnode->inputs().size(); i++) {
     auto input_node = cnode->input(i);
     MS_ASSERT(input_node != nullptr);
@@ -647,10 +710,15 @@ STATUS FullQuantQuantizer::QuantNodeSimpleOp(const CNodePtr &cnode) {
         is_graph_input = true;
       }
     }
-    if (input_node->isa<mindspore::CNode>()) {
-      if (primitive->name() == ops::kNameGather) {
-        continue;
+    if (is_graph_input) {
+      // do input quant
+      auto &info = (*inputs_diverg_info)[op_name][activation_input_index++];
+      ret = SetInOutQuantParam(input_node, info, primitive, true, i - 1);
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "Set activation quant failed.";
+        return ret;
       }
+    } else if (input_node->isa<mindspore::CNode>()) {
       auto input_cnode = std::dynamic_pointer_cast<mindspore::CNode>(input_node);
       auto input_cnode_primitive = GetValueNode<PrimitivePtr>(input_cnode->input(0));
       if (input_cnode_primitive == nullptr) {
@@ -663,48 +731,27 @@ STATUS FullQuantQuantizer::QuantNodeSimpleOp(const CNodePtr &cnode) {
                         "input_primitive_quant_holder is nullptr.");
       if (input_primitive_quant_holder->IsOutputQuantParamsInited()) {
         auto quant_param = input_primitive_quant_holder->get_output_quant_params().front();
-        primitive_quant_holder->AddInputQuantParam(quant_param);
+        primitive_quant_holder->set_input_quant_param(i - 1, quant_param);
       } else {
         // do input quant
-        auto &info = (*inputs_diverg_info)[op_name][i - 1];
-        auto input_scale = info->GetScale().second;
-        auto input_zp = info->GetZeropoint().second;
-        struct MaxMin input_min_max {};
-        input_min_max.max = info->max;
-        input_min_max.min = info->min;
-        SetInOutQuantParam(input_scale, input_zp, &input_min_max, primitive, true);
+        auto &info = (*inputs_diverg_info)[op_name][activation_input_index++];
+        ret = SetInOutQuantParam(input_node, info, primitive, true, i - 1);
+        if (ret != RET_OK) {
+          MS_LOG(ERROR) << "Set activation quant failed.";
+          return ret;
+        }
       }
-    } else if (is_graph_input) {
-      auto &info = (*inputs_diverg_info)[op_name][i - 1];
-      auto input_scale = info->GetScale().second;
-      auto input_zp = info->GetZeropoint().second;
-      struct MaxMin input_min_max {};
-      input_min_max.max = info->max;
-      input_min_max.min = info->min;
-      SetInOutQuantParam(input_scale, input_zp, &input_min_max, primitive, true);
+    } else if (input_node->isa<mindspore::Parameter>()) {
+      ret = DoParameterNodeQuant(cnode, input_node, i);
+      if (ret == RET_CONTINUE) {
+        continue;
+      } else if (ret != RET_OK) {
+        MS_LOG(ERROR) << "Do parameter node quant failed.";
+        return ret;
+      }
     } else {
-      MS_LOG(DEBUG) << "node: " << op_name << " input " << i << " not a cnode";
-      // get dtype
-      auto abstractBase = input_node->abstract();
-      if (abstractBase == nullptr) {
-        MS_LOG(ERROR) << "Abstract of parameter is nullptr, " << input_node->fullname_with_scope();
-        return RET_ERROR;
-      }
-      if (!utils::isa<abstract::AbstractTensorPtr>(abstractBase)) {
-        MS_LOG(ERROR) << "Abstract of parameter should be anstract tensor, " << input_node->fullname_with_scope();
-        return RET_ERROR;
-      }
-      auto abstractTensor = utils::cast<abstract::AbstractTensorPtr>(abstractBase);
-      if (abstractTensor == nullptr || abstractTensor->element() == nullptr) {
-        MS_LOG(ERROR) << "abstractTensor is nullptr, " << input_node->fullname_with_scope();
-        return RET_NULL_PTR;
-      }
-      if (abstractTensor->element()->GetTypeTrack()->type_id() == kNumberTypeFloat32) {
-        MS_LOG(DEBUG) << "this parameter do quant";
-        DoWeightQuant(op_name, input_node, primitive, false);
-      } else {
-        MS_LOG(DEBUG) << "this parameter no need to do quant";
-      }
+      MS_LOG(ERROR) << input_node->fullname_with_scope() << ":" << input_node->type_name() << " is not support type";
+      return RET_ERROR;
     }
   }
   return RET_OK;
@@ -755,8 +802,8 @@ STATUS FullQuantQuantizer::QuantNode() {
 
       if (input_primitive_quant_holder->get_output_quant_params().size() > index) {
         auto quant_param = input_primitive_quant_holder->get_output_quant_params()[index];
-        primitive_quant_holder->AddInputQuantParam(quant_param);
-        primitive_quant_holder->AddOutputQuantParam(quant_param);
+        primitive_quant_holder->set_input_quant_param(0, quant_param);
+        primitive_quant_holder->set_output_quant_param(0, quant_param);
       } else {
         MS_LOG(WARNING) << "this TupleGetItem node's input node: " << input_cnode->fullname_with_scope()
                         << "'s output quant_params size: "
@@ -764,28 +811,6 @@ STATUS FullQuantQuantizer::QuantNode() {
       }
       primitive_quant_holder->set_quant_type(schema::QuantType_QUANT_ALL);
       continue;
-    } else if (op_type == ops::kNameConv2DFusion || op_type == ops::kNameConv2dTransposeFusion ||
-               op_type == ops::kNameFullConnection || op_type == ops::kNameLayerNormFusion) {
-      // do input quant
-      auto &info = (*inputs_diverg_info)[op_name][0];
-      auto input_scale = info->GetScale().second;
-      auto input_zp = info->GetZeropoint().second;
-      struct MaxMin input_min_max {};
-      input_min_max.max = info->max;
-      input_min_max.min = info->min;
-      SetInOutQuantParam(input_scale, input_zp, &input_min_max, primitive, true);
-      // do weight quant
-      auto weight = cnode->input(2);
-      bool per_channel = false;
-      if (op_type == ops::kNameConv2DFusion || op_type == ops::kNameFullConnection) {
-        per_channel = true;
-      }
-      DoWeightQuant(op_name, weight, primitive, per_channel);
-      // do bias quant
-      if (cnode->inputs().size() == 4) {
-        auto bias = cnode->input(3);
-        DoBiasQuant(bias, primitive);
-      }
     } else {  // do simple op quant
       auto status = QuantNodeSimpleOp(cnode);
       if (status != RET_OK) {
@@ -795,14 +820,13 @@ STATUS FullQuantQuantizer::QuantNode() {
     }
     // do output quant, there may multi-output
     auto &infos = (*outputs_diverg_info)[op_name];
-    for (auto &info : infos) {
-      auto output_scale = info->GetScale().second;
-      auto output_zp = info->GetZeropoint().second;
-      struct MaxMin output_min_max {};
-      output_min_max.max = info->max;
-      output_min_max.min = info->min;
-
-      SetInOutQuantParam(output_scale, output_zp, &output_min_max, primitive, false);
+    for (size_t index = 0; index < infos.size(); index++) {
+      auto &info = infos.at(index);
+      auto ret = SetInOutQuantParam(cnode, info, primitive, false, index);
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "Set In/Out quant param failed.";
+        return ret;
+      }
       primitive_quant_holder->set_quant_type(schema::QuantType_QUANT_ALL);
     }
   }
@@ -835,7 +859,7 @@ STATUS FullQuantQuantizer::PreProcess() {
       MS_LOG(ERROR) << " cnode is null";
       return RET_NULL_PTR;
     }
-    if (mindspore::lite::quant::QuantStrategy::CanOpPostQuantized(anf)) {
+    if (mindspore::lite::quant::QuantStrategy::CanOpFullQuantized(anf)) {
       calibrator_->AddQuantizedOp(cnode);
     }
     auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
@@ -860,8 +884,8 @@ STATUS FullQuantQuantizer::CheckFp32TensorVec(const std::string &node_name,
   auto *tensor = tensor_vec[0];
   MS_ASSERT(tensor != nullptr);
   if (tensor->data_type() != kNumberTypeFloat32) {
-    MS_LOG(WARNING) << "node: " << node_name << " will not quantize"
-                    << " tensor data_type: " << tensor->data_type();
+    MS_LOG(INFO) << "node: " << node_name << " will not quantize"
+                 << " tensor data_type: " << tensor->data_type();
     return RET_ERROR;
   }
   return RET_OK;
@@ -898,12 +922,15 @@ STATUS FullQuantQuantizer::DoInference() {
       if (diverg_info_map->find(callParam.node_name) == diverg_info_map->end()) {
         return true;
       }
-      if (FullQuantQuantizer::CheckFp32TensorVec(callParam.node_name, beforeInputs) != RET_OK) {
-        return false;
+      if (FullQuantQuantizer::CheckFp32TensorVec(callParam.node_name, beforeOutputs) != RET_OK) {
+        return true;
       }
-      if ((*diverg_info_map)[callParam.node_name].size() == 1 &&
-          (callParam.node_type == kTypeConcat || callParam.node_type == kTypeAdd)) {
+      bool is_init = beforeInputs.size() > 1 && (*diverg_info_map)[callParam.node_name].size() == 1;
+      if (is_init) {
         for (size_t i = 1; i < beforeInputs.size(); i++) {
+          if (beforeInputs.at(i)->data_type() != kNumberTypeFloat32 || beforeInputs.at(i)->IsConst()) {
+            continue;
+          }
           auto input_diverg = std::make_unique<DivergInfo>();
           MS_CHECK_TRUE_MSG(input_diverg != nullptr, RET_NULL_PTR, "input_diverg is nullptr.");
           *input_diverg = *((*diverg_info_map)[callParam.node_name][0]);
@@ -930,9 +957,10 @@ STATUS FullQuantQuantizer::DoInference() {
         return true;
       }
       if (FullQuantQuantizer::CheckFp32TensorVec(callParam.node_name, afterOutputs) != RET_OK) {
-        return false;
+        return true;
       }
-      if ((*diverg_info_map)[callParam.node_name].size() == 1 && afterOutputs.size() > 1) {
+      bool is_init = afterOutputs.size() > 1 && (*diverg_info_map)[callParam.node_name].size() == 1;
+      if (is_init) {
         for (size_t i = 1; i < afterOutputs.size(); i++) {
           auto output_diverg = std::make_unique<DivergInfo>();
           MS_CHECK_TRUE_MSG(output_diverg != nullptr, RET_NULL_PTR, "output_diverg is nullptr.");
@@ -1152,7 +1180,7 @@ STATUS FullQuantQuantizer::CollectDataFrequency() {
         return true;
       }
       if (FullQuantQuantizer::CheckFp32TensorVec(callParam.node_name, beforeInputs) != RET_OK) {
-        return false;
+        return true;
       }
       for (size_t i = 0; i < (*diverg_info_map)[callParam.node_name].size(); i++) {
         auto tensor = beforeInputs[i];
@@ -1174,7 +1202,7 @@ STATUS FullQuantQuantizer::CollectDataFrequency() {
         return true;
       }
       if (FullQuantQuantizer::CheckFp32TensorVec(call_param.node_name, after_outputs) != RET_OK) {
-        return false;
+        return true;
       }
       int output_i = 0;
       for (const auto &tensor : after_outputs) {
@@ -1264,7 +1292,6 @@ STATUS FullQuantQuantizer::DoQuantize(FuncGraphPtr func_graph) {
 
   // add quant_cast
   quant::QuantCast quant_cast;
-  quant_cast.SetInputDataDType(kNumberTypeFloat32);
   status = quant_cast.Run(func_graph);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "add QuantCast error";
@@ -1275,7 +1302,7 @@ STATUS FullQuantQuantizer::DoQuantize(FuncGraphPtr func_graph) {
   if (calibrator_->GetBiasCorrection()) {
     // init in8 session
     MS_LOG(INFO) << "create quant session";
-    flags.commonQuantParam.quant_type = schema::QuantType_PostTraining;
+    flags.commonQuantParam.quant_type = schema::QuantType_QUANT_ALL;
     auto int8_sm = CreateSessionByFuncGraph(func_graph, flags, calibrator_->GetThreadNum());
     int8_session_ = int8_sm.session;
     int8_model_ = int8_sm.model;
@@ -1343,14 +1370,14 @@ bool FullQuantQuantizer::OpOutputChMeanDataHandle(OperationType type, const stri
 KernelCallBack FullQuantQuantizer::GetBeforeCallBack(bool int8_op) {
   KernelCallBack before_call_back;
   if (!int8_op) {
-    before_call_back = [this](const std::vector<mindspore::tensor::MSTensor *> &beforeInputs,
-                              const std::vector<mindspore::tensor::MSTensor *> &beforeOutputs,
+    before_call_back = [this](const std::vector<mindspore::tensor::MSTensor *> &before_inputs,
+                              const std::vector<mindspore::tensor::MSTensor *> &before_outputs,
                               const CallBackParam &callParam) -> bool {
       if (callParam.node_type == kTypeConv2D || callParam.node_type == kTypeDepthwiseConv2D) {
-        if (FullQuantQuantizer::CheckFp32TensorVec(callParam.node_name, beforeInputs) != RET_OK) {
-          return false;
+        if (FullQuantQuantizer::CheckFp32TensorVec(callParam.node_name, before_inputs) != RET_OK) {
+          return true;
         }
-        auto tensor = beforeInputs[0];
+        auto tensor = before_inputs[0];
         MS_ASSERT(tensor != nullptr);
         size_t elem_count = tensor->ElementsNum();
         std::vector<float> fp32_op_input(elem_count);
@@ -1367,15 +1394,15 @@ KernelCallBack FullQuantQuantizer::GetBeforeCallBack(bool int8_op) {
       return true;
     };
   } else {
-    before_call_back = [this](const std::vector<mindspore::tensor::MSTensor *> &beforeInputs,
-                              const std::vector<mindspore::tensor::MSTensor *> &beforeOutputs,
+    before_call_back = [this](const std::vector<mindspore::tensor::MSTensor *> &before_inputs,
+                              const std::vector<mindspore::tensor::MSTensor *> &before_outputs,
                               const CallBackParam &callParam) -> bool {
       if (callParam.node_type == kTypeConv2D || callParam.node_type == kTypeDepthwiseConv2D) {
         vector<float> fp32_op_input;
         while (!OpInputDataHandle(FETCH, callParam.node_name, &fp32_op_input)) {
           std::this_thread::sleep_for(std::chrono::milliseconds(kMillisecondsBase));
         }
-        auto tensor = beforeInputs[0];
+        auto tensor = before_inputs[0];
         MS_ASSERT(tensor != nullptr);
         auto lite_tensor = dynamic_cast<mindspore::lite::Tensor *>(tensor);
         if (lite_tensor == nullptr) {
@@ -1511,7 +1538,7 @@ KernelCallBack FullQuantQuantizer::GetFloatAfterCallBack() {
                                           const CallBackParam &callParam) -> bool {
     if (callParam.node_type == kTypeConv2D || callParam.node_type == kTypeDepthwiseConv2D) {
       if (FullQuantQuantizer::CheckFp32TensorVec(callParam.node_name, afterOutputs) != RET_OK) {
-        return false;
+        return true;
       }
       auto tensor = afterOutputs[0];
       MS_ASSERT(tensor != nullptr);

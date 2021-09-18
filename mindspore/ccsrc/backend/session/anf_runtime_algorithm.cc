@@ -58,10 +58,16 @@ bool IsOneOfPrimitive(const AnfNodePtr &node, const PrimitiveSet &prim_set) {
 }
 
 bool IsRealKernelCNode(const CNodePtr &cnode) {
+#ifndef ENABLE_SECURITY
   static const PrimitiveSet virtual_prims = {
     prim::kPrimImageSummary, prim::kPrimScalarSummary, prim::kPrimTensorSummary, prim::kPrimHistogramSummary,
     prim::kPrimMakeTuple,    prim::kPrimStateSetItem,  prim::kPrimTupleGetItem,  prim::kPrimReturn,
     prim::kPrimPartial,      prim::kPrimDepend,        prim::kPrimUpdateState,   prim::kPrimLoad};
+#else
+  static const PrimitiveSet virtual_prims = {prim::kPrimMakeTuple,   prim::kPrimStateSetItem, prim::kPrimTupleGetItem,
+                                             prim::kPrimReturn,      prim::kPrimPartial,      prim::kPrimDepend,
+                                             prim::kPrimUpdateState, prim::kPrimLoad};
+#endif
   if (cnode->inputs().empty()) {
     MS_LOG(EXCEPTION) << "Illegal null input of cnode(%s)" << cnode->DebugString();
   }
@@ -272,8 +278,8 @@ KernelWithIndex AnfRuntimeAlgorithm::VisitKernelWithReturnType(const AnfNodePtr 
   auto cnode = anf_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   if (CheckPrimitiveType(cnode, prim::kPrimTupleGetItem)) {
-    auto item_with_index_tmp = VisitKernelWithReturnType(
-      GetTupleGetItemRealInput(cnode), SizeToInt(GetTupleGetItemOutIndex(cnode)), visit_nop_node, return_types);
+    auto item_with_index_tmp = VisitKernelWithReturnType(GetTupleGetItemRealInput(cnode),
+                                                         GetTupleGetItemOutIndex(cnode), visit_nop_node, return_types);
     if (CheckPrimitiveType(item_with_index_tmp.first, prim::kPrimMakeTuple)) {
       MS_EXCEPTION_IF_NULL(item_with_index_tmp.first);
       auto make_tuple = item_with_index_tmp.first->cast<CNodePtr>();
@@ -1754,79 +1760,76 @@ bool AnfRuntimeAlgorithm::IsScalarOutput(const CNodePtr &cnode, size_t index) {
   return shape.size() == kShape1dDims && shape[0] == 1;
 }
 
-void AnfRuntimeAlgorithm::ReorderOptimizerExecList(NotNull<std::vector<CNodePtr> *> node_list) {
-  std::vector<CNodePtr> all_opt_list;
-  std::vector<CNodePtr> non_opt_list;
-  std::vector<CNodePtr> trans_list;
-  std::vector<CNodePtr> transpose_list;
-  std::vector<CNodePtr> cast_list;
-  for (const auto &node : *node_list) {
-    MS_EXCEPTION_IF_NULL(node);
-    auto trans_pose_func = [&](const CNodePtr &node) -> bool {
-      MS_EXCEPTION_IF_NULL(node);
-      if (AnfAlgo::GetCNodeName(node) == prim::kPrimTranspose->name()) {
-        auto kernel_index = AnfAlgo::VisitKernelWithReturnType(AnfAlgo::GetInputNode(node, 0), 0);
-        MS_EXCEPTION_IF_NULL(kernel_index.first);
-        if (kernel_index.first->isa<CNode>() && kOptOperatorSet.find(AnfAlgo::GetCNodeName(
-                                                  kernel_index.first->cast<CNodePtr>())) != kOptOperatorSet.end()) {
-          return true;
+namespace {
+std::vector<CNodePtr> DelayExecNode(const std::vector<CNodePtr> &nodes, const std::string &node_name, bool only_seed) {
+  std::map<size_t, std::vector<CNodePtr>> insert_nodes;
+  std::set<size_t> invalid_position;
+  for (size_t i = 0; i < nodes.size(); ++i) {
+    auto &node = nodes[i];
+    if (AnfAlgo::GetCNodeName(node) != node_name) {
+      continue;
+    }
+    if (only_seed) {
+      bool is_seed = true;
+      auto input_size = node->inputs().size() - 1;
+      for (size_t k = 0; k < input_size; ++k) {
+        auto input = AnfAlgo::VisitKernelWithReturnType(AnfAlgo::GetInputNode(node, k), 0).first;
+        if (input != nullptr && input->isa<CNode>()) {
+          is_seed = false;
+          break;
         }
       }
-      return false;
-    };
-
-    auto trans_data_func = [&](const CNodePtr &node) -> bool {
-      MS_EXCEPTION_IF_NULL(node);
-      if (AnfAlgo::GetCNodeName(node) == prim::kPrimTransData->name()) {
-        auto kernel_index = AnfAlgo::VisitKernelWithReturnType(AnfAlgo::GetInputNode(node, 0), 0);
-        MS_EXCEPTION_IF_NULL(kernel_index.first);
-        if (kernel_index.first->isa<CNode>() && kOptOperatorSet.find(AnfAlgo::GetCNodeName(
-                                                  kernel_index.first->cast<CNodePtr>())) != kOptOperatorSet.end()) {
-          return true;
-        }
-        if (!kernel_index.first->isa<CNode>()) {
-          return false;
-        }
-        return trans_pose_func(kernel_index.first->cast<CNodePtr>());
+      if (!is_seed) {
+        continue;
       }
-      return false;
-    };
-
-    auto cast_func = [&](const CNodePtr &node) -> bool {
-      MS_EXCEPTION_IF_NULL(node);
-      if (AnfAlgo::GetCNodeName(node) == prim::kPrimCast->name()) {
-        auto kernel_index = AnfAlgo::VisitKernelWithReturnType(AnfAlgo::GetInputNode(node, 0), 0);
-        MS_EXCEPTION_IF_NULL(kernel_index.first);
-        if (kernel_index.first->isa<CNode>() && kOptOperatorSet.find(AnfAlgo::GetCNodeName(
-                                                  kernel_index.first->cast<CNodePtr>())) != kOptOperatorSet.end()) {
-          return true;
+    }
+    bool found = false;
+    for (size_t j = i + 1; j < nodes.size(); ++j) {
+      auto &child = nodes[j];
+      auto input_size = child->inputs().size() - 1;
+      for (size_t k = 0; k < input_size; ++k) {
+        auto kernel_index = AnfAlgo::VisitKernelWithReturnType(AnfAlgo::GetInputNode(child, k), 0);
+        if (kernel_index.first == node) {
+          found = true;
+          break;
         }
-        if (!kernel_index.first->isa<CNode>()) {
-          return false;
-        }
-        return trans_data_func(kernel_index.first->cast<CNodePtr>());
       }
-      return false;
-    };
-
-    if (trans_pose_func(node)) {
-      (void)transpose_list.emplace_back(node);
-    } else if (trans_data_func(node)) {
-      (void)trans_list.emplace_back(node);
-    } else if (cast_func(node)) {
-      (void)cast_list.emplace_back(node);
-    } else if (kOptOperatorSet.find(AnfAlgo::GetCNodeName(node)) != kOptOperatorSet.end()) {
-      (void)all_opt_list.emplace_back(node);
-    } else {
-      (void)non_opt_list.emplace_back(node);
+      if (found) {
+        (void)invalid_position.insert(i);
+        auto iter = insert_nodes.find(j);
+        if (iter != insert_nodes.end()) {
+          iter->second.emplace_back(node);
+        } else {
+          insert_nodes[j] = {node};
+        }
+        break;
+      }
     }
   }
+  std::vector<CNodePtr> result;
+  for (size_t i = 0; i < nodes.size(); ++i) {
+    auto iter = insert_nodes.find(i);
+    if (iter != insert_nodes.end()) {
+      (void)result.insert(result.end(), iter->second.begin(), iter->second.end());
+    }
+    if (invalid_position.find(i) != invalid_position.end()) {
+      continue;
+    }
+    result.emplace_back(nodes[i]);
+  }
+  return result;
+}
+}  // namespace
+
+void AnfRuntimeAlgorithm::ReorderExecList(NotNull<std::vector<CNodePtr> *> node_list) {
+  std::vector<CNodePtr> result;
+  std::copy(node_list->begin(), node_list->end(), std::back_inserter(result));
+  result = DelayExecNode(result, "TransData", true);
+  result = DelayExecNode(result, "Cast", true);
+  result = DelayExecNode(result, "AdamApplyOneWithDecay", false);
+  result = DelayExecNode(result, "AdamApplyOne", false);
   node_list->clear();
-  (void)std::copy(non_opt_list.begin(), non_opt_list.end(), std::back_inserter(*node_list));
-  (void)std::copy(all_opt_list.begin(), all_opt_list.end(), std::back_inserter(*node_list));
-  (void)std::copy(transpose_list.begin(), transpose_list.end(), std::back_inserter(*node_list));
-  (void)std::copy(trans_list.begin(), trans_list.end(), std::back_inserter(*node_list));
-  (void)std::copy(cast_list.begin(), cast_list.end(), std::back_inserter(*node_list));
+  std::copy(result.begin(), result.end(), std::back_inserter(*node_list));
 }
 
 void AnfRuntimeAlgorithm::ReorderPosteriorExecList(NotNull<std::vector<CNodePtr> *> node_list) {
@@ -2123,9 +2126,16 @@ std::vector<size_t> AnfRuntimeAlgorithm::GetOutputRealDeviceShapeIfExist(const A
   return device_shape;
 }
 
-void AnfRuntimeAlgorithm::GetAllVisitedCNode(const CNodePtr &anf_node, std::vector<AnfNodePtr> *used_kernels) {
+void AnfRuntimeAlgorithm::GetAllVisitedCNode(const CNodePtr &anf_node, std::vector<AnfNodePtr> *used_kernels,
+                                             std::set<AnfNodePtr> *visited) {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(used_kernels);
+  MS_EXCEPTION_IF_NULL(visited);
+  if (visited->find(anf_node) != visited->end()) {
+    MS_LOG(INFO) << "Node:" << anf_node->fullname_with_scope() << " has already been visited";
+    return;
+  }
+  visited->insert(anf_node);
   auto input_size = anf_node->inputs().size() - 1;
   for (size_t i = 0; i < input_size; ++i) {
     auto input = AnfAlgo::GetInputNode(anf_node, i);
@@ -2134,7 +2144,7 @@ void AnfRuntimeAlgorithm::GetAllVisitedCNode(const CNodePtr &anf_node, std::vect
     }
     auto input_cnode = input->cast<CNodePtr>();
     if (!IsRealKernelCNode(input_cnode) || opt::IsNopNode(input_cnode)) {
-      GetAllVisitedCNode(input_cnode, used_kernels);
+      GetAllVisitedCNode(input_cnode, used_kernels, visited);
     } else {
       used_kernels->push_back(input);
     }
@@ -2238,7 +2248,7 @@ void AnfRuntimeAlgorithm::InferShape(const CNodePtr &node, std::map<uint32_t, te
   node->set_abstract(eval_result);
 }
 
-void AnfRuntimeAlgorithm::InsertMakeTupleForOutput(NotNull<KernelGraphPtr> root_graph) {
+void AnfRuntimeAlgorithm::InsertMakeTupleForOutput(const NotNull<KernelGraphPtr> &root_graph) {
   auto return_node = root_graph->get_return();
   MS_EXCEPTION_IF_NULL(return_node);
   if (return_node->size() <= kReturnDataIndex) {
@@ -2311,6 +2321,12 @@ bool AnfRuntimeAlgorithm::IsNodeInputContainMonad(const AnfNodePtr &node) {
 
 void AnfRuntimeAlgorithm::CacheAddrForGraph(const KernelGraphPtr &kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode &&
+      ms_context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK) == true) {
+    return;
+  }
   auto nodes = kernel_graph->execution_order();
   for (auto &kernel : nodes) {
     // Skip transpose kernel with "nop_op" attr which is not hidden or removed in PyNative infer scenario. Transpose
@@ -2398,7 +2414,7 @@ void AnfRuntimeAlgorithm::CacheAddrForAtomicClean(const AnfNodePtr &node, kernel
   std::vector<AddressPtr> kernel_inputs;
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
-  if (cnode->inputs().size() != 2) {
+  if (cnode->inputs().size() != kIndex2) {
     MS_LOG(EXCEPTION) << "Atomic Addr clean Node Input nodes not equal 2.";
   }
   MS_EXCEPTION_IF_NULL(cnode->inputs()[1]);

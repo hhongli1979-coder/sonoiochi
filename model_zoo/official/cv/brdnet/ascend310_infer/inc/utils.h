@@ -14,24 +14,19 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_IR_FUSION_SET_FRACZ_GROUP_ATTR_H_
-#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_IR_FUSION_SET_FRACZ_GROUP_ATTR_H_
+#ifndef MINDSPORE_INFERENCE_UTILS_H_
+#define MINDSPORE_INFERENCE_UTILS_H_
 
+#include <sys/stat.h>
+#include <dirent.h>
 #include <vector>
+#include <string>
 #include <memory>
-#include <utility>
-#include "ir/anf.h"
-#include "backend/optimizer/common/pass.h"
+#include "include/api/types.h"
 
-namespace mindspore {
-namespace opt {
-class SetFraczGroupAttr : public Pass {
- public:
-  SetFraczGroupAttr() : Pass("set_fracz_group_attr") {}
-  ~SetFraczGroupAttr() override = default;
-  bool Run(const FuncGraphPtr &graph) override;
-};
-}  // namespace opt
-}  // namespace mindspore
-
-#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_IR_FUSION_SET_FRACZ_GROUP_ATTR_H_
+std::vector<std::string> GetAllFiles(std::string_view dirName);
+DIR *OpenDir(std::string_view dirName);
+std::string RealPath(std::string_view path);
+mindspore::MSTensor ReadFileToTensor(const std::string &file);
+int WriteResult(const std::string& imageFile, const std::vector<mindspore::MSTensor> &outputs);
+#endif

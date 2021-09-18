@@ -96,6 +96,7 @@ constexpr auto kFlattenGradOpName = "FlattenGrad";
 constexpr auto kExpandDimsOpName = "ExpandDims";
 constexpr auto kReshapeOpName = "Reshape";
 constexpr auto kTransposeOpName = "Transpose";
+constexpr auto kTransposeNODOpName = "TransposeNOD";
 constexpr auto kSplitOpName = "Split";
 constexpr auto kSplitVOpName = "SplitV";
 constexpr auto kSparseApplyAdagradOpName = "SparseApplyAdagrad";
@@ -481,6 +482,7 @@ constexpr auto kValueTargetOther = "target_other";
 
 // env key
 constexpr auto kGraphOpRun = "GRAPH_OP_RUN";
+constexpr auto kEnableMemScheduler = "ENABLE_MEM_SCHEDULER";
 
 // some size
 const size_t kShape4dDims = 4;
@@ -528,6 +530,7 @@ constexpr auto kLoadRealInput = 1;
 constexpr auto kLoadStateInput = 2;
 // time transfer unit
 constexpr int kBasicTimeTransferUnit = 1000;
+constexpr int kMaxVectorSize = 10000;
 // index of input or output
 enum Index : size_t {
   kIndex0 = 0,

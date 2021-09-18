@@ -19,6 +19,22 @@ enum for audio ops
 from enum import Enum
 
 
+class FadeShape(str, Enum):
+    """Fade Shape"""
+    LINEAR: str = "linear"
+    EXPONENTIAL: str = "exponential"
+    LOGARITHMIC: str = "logarithmic"
+    QUARTERSINE: str = "quarter_sine"
+    HALFSINE: str = "half_sine"
+
+
+class GainType(str, Enum):
+    """Gain Type"""
+    POWER: str = "power"
+    AMPLITUDE: str = "amplitude"
+    DB: str = "db"
+
+
 class ScaleType(str, Enum):
     """Scale Type"""
     POWER: str = "power"

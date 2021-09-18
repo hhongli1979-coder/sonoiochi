@@ -79,6 +79,13 @@ enum class ScaleType {
   kPower = 1,      ///< Audio scale is power.
 };
 
+/// \brief The scale for gain type.
+enum class GainType {
+  kAmplitude = 0,  ///< Audio gain type is amplitude.
+  kPower = 1,      ///< Audio gain type is power.
+  kDb = 2,         ///< Audio gain type is db.
+};
+
 /// \brief The method of padding.
 enum class BorderType {
   kConstant = 0,  ///< Fill the border with constant values.
@@ -184,6 +191,15 @@ enum class OutputFormat {
   kNormal = 0,  ///< Normal format.
   kCoo = 1,     ///< COO format.
   kCsr = 2      ///< CSR format.
+};
+
+/// \brief Possible options for fade shape.
+enum class FadeShape {
+  kLinear = 0,       ///< Fade shape is linear mode.
+  kExponential = 1,  ///< Fade shape is exponential mode.
+  kLogarithmic = 2,  ///< Fade shape is logarithmic mode.
+  kQuarterSine = 3,  ///< Fade shape is quarter_sine mode.
+  kHalfSine = 4,     ///< Fade shape is half_sine mode.
 };
 
 /// \brief Convenience function to check bitmask for a 32bit int

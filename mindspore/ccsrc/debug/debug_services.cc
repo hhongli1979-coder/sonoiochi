@@ -34,6 +34,7 @@
 #include "backend/session/anf_runtime_algorithm.h"
 #endif
 #include "debug/debugger/tensor_summary.h"
+#include "utils/file_utils.h"
 #ifdef ONLINE_DBG_MODE
 namespace mindspore {
 #endif
@@ -255,7 +256,7 @@ void DebugServices::AddAnalyzedTensorToCache(const bool recheck, const unsigned 
   // add analyzed tensor to cache
   if (!recheck) {
     wp_lock_.lock();
-    wp_id_cache_[tensor_name].insert(id);
+    (void)wp_id_cache_[tensor_name].insert(id);
     wp_lock_.unlock();
   }
 }
@@ -410,14 +411,18 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *const name, std::
                                      std::vector<unsigned int> *root_graph_id) {
   std::lock_guard<std::mutex> lg(lock_);
   auto t1 = std::chrono::high_resolution_clock::now();
-  if (watchpoint_table_.empty()) return;
+  if (watchpoint_table_.empty()) {
+    return;
+  }
   // vector to store execution order of tensors hit
   std::vector<int> exec_order;
   std::vector<std::string> time_stamps;
   int tensor_list_size = tensor_list->size();
   uint64_t tensor_list_byte_size = 0;
   MS_LOG(INFO) << "tensor list size: " << tensor_list_size;
-  if (tensor_list_size == 0) return;
+  if (tensor_list_size == 0) {
+    return;
+  }
   // default value for number of threads
   const int default_thread_num = 16;
   int max_thread_num = default_thread_num;
@@ -1165,7 +1170,7 @@ void DebugServices::ReadNodesTensors(const std::vector<std::string> &name, std::
   tensor_loader_->SearchTensors(name, &result_list);
 
   for (auto result : result_list) {
-    if (!std::get<1>(result)) {
+    if (std::get<1>(result) == nullptr) {
       continue;
     }
     ret_name->push_back(std::get<0>(result));
@@ -1205,7 +1210,7 @@ bool DebugServices::IsWatchPoint(const std::string &kernel_name, const CNodePtr 
 }
 
 bool DebugServices::IsWatchPointNodeInput(const std::string &w_name, const CNodePtr &kernel) const {
-  if (kernel && w_name.length() > 0) {
+  if (kernel != nullptr && w_name.length() > 0) {
     auto input_size = AnfAlgo::GetInputTensorNum(kernel);
     for (size_t j = 0; j < input_size; ++j) {
       auto input_kernel = kernel->input(j + 1);
@@ -1221,13 +1226,7 @@ bool DebugServices::IsWatchPointNodeInput(const std::string &w_name, const CNode
 }
 #endif
 
-void DebugServices::EmptyTensor() { tensor_loader_->EmptyTensor(); }
-
 std::vector<std::shared_ptr<TensorData>> DebugServices::GetTensor() const { return tensor_loader_->GetTensor(); }
-
-uint32_t DebugServices::GetTensorLoaderIterNum() const { return tensor_loader_->GetIterNum(); }
-
-void DebugServices::SetTensorLoaderIterNum(uint32_t iter_num) { tensor_loader_->set_iter_num(iter_num); }
 
 void DebugServices::EmptyCurrentTensor() { tensor_loader_->EmptyCurrentTensor(); }
 
@@ -1243,10 +1242,6 @@ bool DebugServices::DumpTensorToFile(const std::string &tensor_name, bool trans_
 
 bool DebugServices::LoadNewTensor(const std::shared_ptr<TensorData> &tensor, bool keep_prev) {
   return tensor_loader_->LoadNewTensor(tensor, keep_prev);
-}
-
-std::unordered_map<unsigned int, DebugServices::watchpoint_t> DebugServices::GetWatchpointTable() {
-  return watchpoint_table_;
 }
 
 void DebugServices::ResetLoadedTensors() {
@@ -1268,7 +1263,9 @@ std::vector<std::shared_ptr<TensorData>> DebugServices::GetNodeTensor(const CNod
   for (size_t j = 0; j < output_size; ++j) {
     auto tensor_name_with_slot = kernel_name + ":" + std::to_string(j);
     auto tensor = tensor_loader_->GetTensor(tensor_name_with_slot);
-    if (tensor) result.push_back(tensor);
+    if (tensor != nullptr) {
+      result.push_back(tensor);
+    }
   }
   return result;
 }
@@ -1281,14 +1278,18 @@ bool DebugServices::CheckOpOverflow(std::string node_name_to_find, unsigned int 
   std::string overflow_bin_path;
 
 #ifdef ONLINE_DBG_MODE
+  if (DumpJsonParser::GetInstance().path().empty()) {
+    // Dump config is not set.
+    return false;
+  }
   auto debugger = Debugger::GetInstance();
   overflow_bin_path = DumpJsonParser::GetInstance().GetOpOverflowBinPath(debugger->GetGraphPtr()->graph_id());
-  std::string check_overflow_bin_path = RealPath(overflow_bin_path);
-  if (check_overflow_bin_path.empty()) {
+  auto realpath = FileUtils::GetRealPath(overflow_bin_path.c_str());
+  if (!realpath.has_value()) {
     MS_LOG(INFO) << "Get real path failed for overflow_bin_path.";
     return false;
   }
-  overflow_bin_path = check_overflow_bin_path;
+  overflow_bin_path = realpath.value();
 #else
   overflow_bin_path = dump_dir_ + "/rank_" + std::to_string(device_id) + "/" + net_name_ + "/" +
                       std::to_string(root_graph_id) + "/" + IterationString(iteration) + "/";
@@ -1471,7 +1472,7 @@ std::string DebugServices::RealPath(const std::string &input_path) {
       MS_LOG(EXCEPTION) << "The length of file name : " << file_name.length() << " exceeds limit: " << NAME_MAX;
     }
     if (realpath(prefix_path.c_str(), real_path) == nullptr) {
-      MS_LOG(WARNING) << "The dir " << prefix_path << " does not exist.";
+      MS_LOG(ERROR) << "The dir " << prefix_path << " does not exist.";
       return "";
     }
 

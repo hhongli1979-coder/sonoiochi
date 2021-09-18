@@ -54,7 +54,7 @@ bool NeedBitUppackCheck(const schema::Tensor &src_tensor) {
     return true;
   }
   bool need_bit_unpack = src_tensor.quantParams() != nullptr && src_tensor.quantParams()->size() > 0 &&
-                         src_tensor.quantParams()->Get(0) != nullptr && src_tensor.quantParams()->Get(0)->inited();
+                         src_tensor.quantParams()->Get(0) != nullptr;
   if (need_bit_unpack) {
     auto num_bits = src_tensor.quantParams()->Get(0)->numBits();
     need_bit_unpack = ((num_bits >= kBitNum1 && num_bits < kBitNum8) || (num_bits > kBitNum8 && num_bits < kBitNum16));
@@ -100,16 +100,21 @@ void LiteSession::ConvertTensorsQuantParam(const schema::Tensor *src_tensor, lit
   auto quant_params = src_tensor->quantParams();
   if (quant_params != nullptr) {
     for (size_t j = 0; j < quant_params->size(); j++) {
+      auto quant_param = quant_params->Get(j);
       LiteQuantParam quant_arg{};
-      quant_arg.bitNum = quant_params->Get(j)->numBits();
-      quant_arg.scale = quant_params->Get(j)->scale();
-      quant_arg.zeroPoint = quant_params->Get(j)->zeroPoint();
-      quant_arg.var_corr = quant_params->Get(j)->varCorr();
-      quant_arg.mean_corr = quant_params->Get(j)->meanCorr();
-      quant_arg.inited = quant_params->Get(j)->inited();
-      quant_arg.roundType = quant_params->Get(j)->roundType();
-      quant_arg.multiplier = quant_params->Get(j)->multiplier();
-      quant_arg.dstDtype = quant_params->Get(j)->dstDtype();
+      if (quant_param == nullptr) {
+        quant_arg.inited = false;
+      } else {
+        quant_arg.inited = true;
+        quant_arg.bitNum = quant_param->numBits();
+        quant_arg.scale = quant_param->scale();
+        quant_arg.zeroPoint = quant_param->zeroPoint();
+        quant_arg.var_corr = quant_param->varCorr();
+        quant_arg.mean_corr = quant_param->meanCorr();
+        quant_arg.roundType = quant_param->roundType();
+        quant_arg.multiplier = quant_param->multiplier();
+        quant_arg.dstDtype = quant_param->dstDtype();
+      }
       dst_tensor->AddQuantParam(quant_arg);
     }
   }
@@ -230,7 +235,7 @@ int LiteSession::ConvertTensors(const lite::Model *model) {
     }
     ConvertTensorsQuantParam(src_tensor, dst_tensor);
     if (IsContain(model_input_indices, i)) {
-      if (dst_tensor->data_c() != nullptr) {
+      if (dst_tensor->data() != nullptr) {
         MS_LOG(ERROR) << "Graph input shouldn't have data";
         delete dst_tensor;
         return RET_ERROR;
@@ -238,7 +243,7 @@ int LiteSession::ConvertTensors(const lite::Model *model) {
       dst_tensor->set_category(Tensor::GRAPH_INPUT);
     }
     if (IsContain(model_output_indices, i)) {
-      if (dst_tensor->data_c() != nullptr) {
+      if (dst_tensor->data() != nullptr) {
         MS_LOG(ERROR) << "Graph output shouldn't have data";
         delete dst_tensor;
         return RET_ERROR;
@@ -714,6 +719,12 @@ int LiteSession::Init(InnerContext *context) {
     is_running_.store(false);
     return ret;
   }
+
+#ifdef MS_COMPILE_IOS
+  context_->thread_pool()->SetMaxSpinCount(kDefaulLiteIosSpinCount);
+  context_->thread_pool()->SetMinSpinCount(kDefaulLiteIosSpinCount);
+#endif
+
   if (context->delegate != nullptr) {
 #ifndef DELEGATE_CLIP
     delegate_ = context->delegate;
@@ -894,8 +905,9 @@ int LiteSession::ResizeInputs(const std::vector<mindspore::tensor::MSTensor *> &
     inputs_[i]->FreeData();
     inputs_[i]->set_shape(dims[i]);
   }
-
-  executor_->Resize(inputs, dims);
+  if (!is_train_session_) {
+    executor_->Resize(inputs, dims);
+  }
   return RET_OK;
 }
 
@@ -918,7 +930,7 @@ int LiteSession::ReSizeKernels(const std::vector<kernel::LiteKernel *> &kernels)
       ret = kernel->ReSize();
     } else {
 #endif
-      if (kernel->subgraph_type() == kernel::kGpuSubGraph) {
+      if (kernel->subgraph_type() == kernel::kGpuFp16SubGraph || kernel->subgraph_type() == kernel::kGpuFp32SubGraph) {
 #if GPU_OPENCL
         auto sub_graph = reinterpret_cast<kernel::OpenCLSubGraph *>(kernel);
         ret = sub_graph->ReSize(false);
@@ -977,7 +989,7 @@ int LiteSession::Resize(const std::vector<mindspore::tensor::MSTensor *> &inputs
 int LiteSession::InitGPURuntime() {
   if (context_->IsCpuEnabled()) {
     CpuBindMode cpu_bind_mode = context_->GetCpuDeviceInfo()->cpu_bind_mode_;
-    ActorThreadPool *thread_pool = this->context_->thread_pool();
+    ThreadPool *thread_pool = this->context_->thread_pool();
     if (thread_pool == nullptr) {
       MS_LOG(ERROR) << "thread pool is nullptr";
       is_running_.store(false);
@@ -1011,7 +1023,7 @@ int LiteSession::InitGPURuntime() {
 #endif
   // Setting the binding core will affect the opencl drive scheduling.
   if (context_->IsCpuEnabled()) {
-    ActorThreadPool *thread_pool = this->context_->thread_pool();
+    ThreadPool *thread_pool = this->context_->thread_pool();
     thread_pool->SetProcessAffinity(static_cast<BindMode>(NO_BIND));
   }
   return RET_OK;

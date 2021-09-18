@@ -323,6 +323,30 @@ class EqualizerBiquad final : public TensorTransform {
   std::shared_ptr<Data> data_;
 };
 
+/// \brief Add fade in or/and fade out on the input audio.
+class Fade final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] fade_in_len Length of fade-in (time frames), which must be non-negative
+  ///     and no more than the length of waveform (Default: 0).
+  /// \param[in] fade_out_len Length of fade-out (time frames), which must be non-negative
+  ///     and no more than the length of waveform (Default: 0).
+  /// \param[in] fade_shape An enum for the fade shape (Default: FadeShape::kLinear).
+  explicit Fade(int32_t fade_in_len = 0, int32_t fade_out_len = 0, FadeShape fade_shape = FadeShape::kLinear);
+
+  /// \brief Destructor.
+  ~Fade() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
 /// \brief FrequencyMasking TensorTransform.
 /// \notes Apply masking to a spectrogram in the frequency domain.
 class FrequencyMasking final : public TensorTransform {
@@ -419,6 +443,26 @@ class LowpassBiquad final : public TensorTransform {
   std::shared_ptr<Data> data_;
 };
 
+/// \brief Separate a complex-valued spectrogram with shape (..., 2) into its magnitude and phase.
+class Magphase final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] power Power of the norm, which must be non-negative (Default: 1.0).
+  explicit Magphase(float power);
+
+  /// \brief Destructor.
+  ~Magphase() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
 /// \brief MuLawDecoding TensorTransform.
 /// \note Decode mu-law encoded signal.
 class MuLawDecoding final : public TensorTransform {
@@ -491,6 +535,29 @@ class TimeStretch final : public TensorTransform {
   std::shared_ptr<Data> data_;
 };
 
+/// \brief Vol TensorTransform.
+/// \notes Add a volume to an waveform.
+class Vol final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] gain Gain value, varies according to the value of gain_type. If gain_type is GainType::kAmplitude,
+  ///    gain must be greater than or equal to zero. If gain_type is GainType::kPower, gain must be greater than zero.
+  ///    If gain_type is GainType::kDb, there is no limit for gain.
+  /// \param[in] gain_type Type of gain, should be one of [GainType::kAmplitude, GainType::kDb, GainType::kPower].
+  explicit Vol(float gain, GainType gain_type = GainType::kAmplitude);
+
+  /// \brief Destructor.
+  ~Vol() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
 }  // namespace audio
 }  // namespace dataset
 }  // namespace mindspore

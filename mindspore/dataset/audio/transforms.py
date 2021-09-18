@@ -23,11 +23,11 @@ import numpy as np
 
 import mindspore._c_dataengine as cde
 from ..transforms.c_transforms import TensorOperation
-from .utils import ScaleType
+from .utils import FadeShape, GainType, ScaleType
 from .validators import check_allpass_biquad, check_amplitude_to_db, check_band_biquad, check_bandpass_biquad, \
     check_bandreject_biquad, check_bass_biquad, check_biquad, check_complex_norm, check_contrast, check_dc_shift, \
-    check_deemph_biquad, check_equalizer_biquad, check_highpass_biquad, check_lfilter, check_lowpass_biquad, \
-    check_masking, check_mu_law_decoding, check_time_stretch
+    check_deemph_biquad, check_equalizer_biquad, check_fade, check_highpass_biquad, check_lfilter, \
+    check_lowpass_biquad, check_magphase, check_masking, check_mu_law_decoding, check_time_stretch, check_vol
 
 
 class AudioTensorOperation(TensorOperation):
@@ -408,6 +408,56 @@ class EqualizerBiquad(AudioTensorOperation):
         return cde.EqualizerBiquadOperation(self.sample_rate, self.center_freq, self.gain, self.Q)
 
 
+DE_C_FADESHAPE_TYPE = {FadeShape.LINEAR: cde.FadeShape.DE_FADESHAPE_LINEAR,
+                       FadeShape.EXPONENTIAL: cde.FadeShape.DE_FADESHAPE_EXPONENTIAL,
+                       FadeShape.LOGARITHMIC: cde.FadeShape.DE_FADESHAPE_LOGARITHMIC,
+                       FadeShape.QUARTERSINE: cde.FadeShape.DE_FADESHAPE_QUARTERSINE,
+                       FadeShape.HALFSINE: cde.FadeShape.DE_FADESHAPE_HALFSINE}
+
+
+class Fade(AudioTensorOperation):
+    """
+    Add a fade in and/or fade out to an waveform.
+
+    Args:
+        fade_in_len (int, optional): Length of fade-in (time frames), which must be non-negative (default=0).
+        fade_out_len (int, optional): Length of fade-out (time frames), which must be non-negative (default=0).
+        fade_shape (FadeShape, optional): Shape of fade (default=FadeShape.LINEAR). Can be one of
+            [FadeShape.LINEAR, FadeShape.EXPONENTIAL, FadeShape.LOGARITHMIC, FadeShape.QUARTERSINC, FadeShape.HALFSINC].
+
+            -FadeShape.LINEAR, means it linear to 0.
+
+            -FadeShape.EXPONENTIAL, means it tend to 0 in an exponential function.
+
+            -FadeShape.LOGARITHMIC, means it tend to 0 in an logrithmic function.
+
+            -FadeShape.QUARTERSINE, means it tend to 0 in an quarter sin function.
+
+            -FadeShape.HALFSINE, means it tend to 0 in an half sin function.
+
+    Raises:
+        RuntimeError: If fade_in_len exceeds waveform length.
+        RuntimeError: If fade_out_len exceeds waveform length.
+
+    Examples:
+          >>> import numpy as np
+          >>>
+          >>> waveform = np.array([[2.716064453125e-03, 6.34765625e-03, 9.246826171875e-03, 1.0894775390625e-02]])
+          >>> dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
+          >>> transforms = [audio.Fade(fade_in_len=3, fade_out_len=2, fade_shape=FadeShape.LINEAR)]
+          >>> dataset = dataset.map(operations=transforms, input_columns=["audio"])
+    """
+
+    @check_fade
+    def __init__(self, fade_in_len=0, fade_out_len=0, fade_shape=FadeShape.LINEAR):
+        self.fade_in_len = fade_in_len
+        self.fade_out_len = fade_out_len
+        self.fade_shape = fade_shape
+
+    def parse(self):
+        return cde.FadeOperation(self.fade_in_len, self.fade_out_len, DE_C_FADESHAPE_TYPE[self.fade_shape])
+
+
 class FrequencyMasking(AudioTensorOperation):
     """
     Apply masking to a spectrogram in the frequency domain.
@@ -529,6 +579,30 @@ class LowpassBiquad(AudioTensorOperation):
         return cde.LowpassBiquadOperation(self.sample_rate, self.cutoff_freq, self.Q)
 
 
+class Magphase(AudioTensorOperation):
+    """
+    Separate a complex-valued spectrogram with shape (..., 2) into its magnitude and phase.
+
+    Args:
+        power (float): Power of the norm, which must be non-negative (default=1.0).
+
+    Examples:
+        >>> import numpy as np
+        >>>
+        >>> waveform = np.random.random([2, 4, 2])
+        >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
+        >>> transforms = [audio.Magphase()]
+        >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+    """
+
+    @check_magphase
+    def __init__(self, power=1.0):
+        self.power = power
+
+    def parse(self):
+        return cde.MagphaseOperation(self.power)
+
+
 class MuLawDecoding(AudioTensorOperation):
     """
     Decode mu-law encoded signal.
@@ -594,15 +668,12 @@ class TimeStretch(AudioTensorOperation):
         fixed_rate (float, optional): Rate to speed up or slow down the input in time (default=None).
 
     Examples:
-        >>> freq = 44100
-        >>> num_frame = 30
-        >>> def gen():
-        ...     np.random.seed(0)
-        ...     data =  np.random.random([freq, num_frame])
-        ...     yield (np.array(data, dtype=np.float32), )
-        >>> data1 = ds.GeneratorDataset(source=gen, column_names=["multi_dimensional_data"])
-        >>> transforms = [py_audio.TimeStretch()]
-        >>> data1 = data1.map(operations=transforms, input_columns=["multi_dimensional_data"])
+        >>> import numpy as np
+        >>>
+        >>> waveform = np.random.random([1, 30])
+        >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
+        >>> transforms = [audio.TimeStretch()]
+        >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
     """
     @check_time_stretch
     def __init__(self, hop_length=None, n_freq=201, fixed_rate=None):
@@ -615,3 +686,38 @@ class TimeStretch(AudioTensorOperation):
 
     def parse(self):
         return cde.TimeStretchOperation(self.hop_length, self.n_freq, self.fixed_rate)
+
+
+DE_C_GAINTYPE_TYPE = {GainType.AMPLITUDE: cde.GainType.DE_GAINTYPE_AMPLITUDE,
+                      GainType.POWER: cde.GainType.DE_GAINTYPE_POWER,
+                      GainType.DB: cde.GainType.DE_GAINTYPE_DB}
+
+
+class Vol(AudioTensorOperation):
+    """
+    Apply amplification or attenuation to the whole waveform.
+
+    Args:
+        gain (float): Value of gain adjustment.
+            If gain_type = amplitude, gain stands for nonnegative amplitude ratio.
+            If gain_type = power, gain stands for power.
+            If gain_type = db, gain stands for decibels.
+        gain_type (ScaleType, optional): Type of gain, contains the following three enumeration values
+            GainType.AMPLITUDE, GainType.POWER and GainType.DB (default=GainType.AMPLITUDE).
+
+    Examples:
+        >>> import numpy as np
+        >>>
+        >>> waveform = np.random.random([20, 30])
+        >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
+        >>> transforms = [audio.Vol(gain=10, gain_type=GainType.DB)]
+        >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+    """
+
+    @check_vol
+    def __init__(self, gain, gain_type=GainType.AMPLITUDE):
+        self.gain = gain
+        self.gain_type = gain_type
+
+    def parse(self):
+        return cde.VolOperation(self.gain, DE_C_GAINTYPE_TYPE[self.gain_type])

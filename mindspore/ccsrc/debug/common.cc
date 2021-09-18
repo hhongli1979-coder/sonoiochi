@@ -181,8 +181,8 @@ std::optional<std::string> Common::GetConfigFile(const std::string &env) {
   if (env.empty()) {
     MS_LOG(EXCEPTION) << "Invalid env";
   }
-  auto config_path_str = std::getenv(env.c_str());
-  if (config_path_str == nullptr) {
+  auto config_path_str = common::GetEnv(env);
+  if (config_path_str.empty()) {
     MS_LOG(ERROR) << "Please export env:" << env;
     return std::nullopt;
   }
@@ -344,8 +344,7 @@ bool Common::SaveStringToFile(const std::string filename, const std::string stri
   ofs.open(real_path.value());
 
   if (!ofs.is_open()) {
-    MS_LOG(ERROR) << "Open dump file '" << real_path.value() << "' failed!"
-                  << " Errno:" << errno << " ErrInfo:" << strerror(errno);
+    MS_LOG(ERROR) << "Open dump file '" << real_path.value() << "' failed!" << ErrnoToString(errno);
     return false;
   }
   ofs << string_info << std::endl;
@@ -369,6 +368,9 @@ struct GlogLogDirRegister {
     if (logtostderr != nullptr && log_dir != nullptr) {
       std::string logtostderr_str = std::string(logtostderr);
       std::string log_dir_str = std::string(log_dir);
+      if (logtostderr_str != "0") {
+        return;
+      }
       const char *rank_id = std::getenv("RANK_ID");
       const char *gpu_rank_id = std::getenv("OMPI_COMM_WORLD_RANK");
       std::string rank = "0";
@@ -381,19 +383,11 @@ struct GlogLogDirRegister {
         rank = std::string(rank_id);
         both_exist = true;
       }
-      log_dir_str += "/rank_" + rank + "/logs";
-      auto real_log_dir_str = Common::CreatePrefixPath(log_dir_str);
+      log_dir_str += "/rank_" + rank + "/logs/";
+      auto real_log_dir_str = Common::CreatePrefixPath(log_dir_str, true);
       // While 'GLOG_logtostderr' = 0, logs output to files. 'GLOG_log_dir' must be specified as the path of log files.
       // Here can not throw exception and use python to catch, because the PYBIND11_MODULE is not yet been initialed.
-      if (logtostderr_str == "0" && real_log_dir_str.has_value()) {
-        if (!Common::IsPathValid(real_log_dir_str.value(), MAX_DIRECTORY_LENGTH, "")) {
-          MS_LOG(ERROR) << "The path of log files, which set by 'GLOG_log_dir', is invalid";
-          exit(EXIT_FAILURE);
-        } else if (!FileUtils::CreateNotExistDirs(real_log_dir_str.value())) {
-          MS_LOG(ERROR) << "Create the path of log files, which set by 'GLOG_log_dir', failed.";
-          exit(EXIT_FAILURE);
-        }
-      } else if (logtostderr_str == "0") {
+      if (!real_log_dir_str.has_value()) {
         MS_LOG(ERROR) << "The path of log files, which set by 'GLOG_log_dir', is invalid.";
         exit(EXIT_FAILURE);
       }
