@@ -19,7 +19,8 @@
 
 #include "nnacl/op_base.h"
 
-#define SPLIT_STRIDES_SIZE 32
+#define SPLIT_STRIDES_SIZE 8
+#define MAX_SPLIT_NUM 96
 #define SPLIT_MAX_SLICE_NUM 10
 
 typedef struct SplitQuantArg {
@@ -33,7 +34,7 @@ typedef struct SplitParameter {
   // primitive parameter
   OpParameter op_parameter_;
   int num_split_;
-  int *split_sizes_;
+  int split_sizes_[MAX_SPLIT_NUM];
   int split_dim_;
 
   // shape correlative

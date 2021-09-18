@@ -54,7 +54,10 @@ void SplitCPUKernel<T>::LaunchSplit(T *input, T **output, size_t size) {
     param.strides_[i] = param.strides_[i + 1] * input_shape_[i + 1];
   }
   auto split_sizes = std::make_unique<int[]>(param.num_split_);
-  param.split_sizes_ = split_sizes.get();
+  auto ret = memcpy_s(param.split_sizes_, MAX_SPLIT_NUM, split_sizes.get(), param.num_split_);
+  if (ret != 0) {
+    MS_LOG(EXCEPTION) << "memcpy_s error, errorno" << ret;
+  }
   int split_size = input_shape_[param.split_dim_] / output_num_;
   for (int i = 0; i < param.num_split_; i++) {
     param.split_sizes_[i] = split_size;

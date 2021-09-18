@@ -27,7 +27,6 @@ OpParameter *CreateParameter(int split_dim_, int num_split_, std::vector<int> sp
   param->split_dim_ = split_dim_;
   param->num_split_ = num_split_;
   param->split_count_ = num_split_;
-  param->split_sizes_ = reinterpret_cast<int *>(malloc(param->num_split_ * sizeof(int)));
   for (int i = 0; i < param->num_split_; ++i) {
     param->split_sizes_[i] = split_sizes_[i];
   }

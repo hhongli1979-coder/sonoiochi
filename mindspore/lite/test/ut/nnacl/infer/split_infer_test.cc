@@ -37,8 +37,9 @@ TEST_F(SplitInferTest, SplitInferTest0) {
   SplitParameter *parameter = new SplitParameter;
   parameter->num_split_ = 3;
   // parameter->split_count_ = 3;
-  std::vector<int> split_sizes = {4, 15, 11};
-  parameter->split_sizes_ = split_sizes.data();
+  parameter->split_sizes_[0] = 4;
+  parameter->split_sizes_[1] = 15;
+  parameter->split_sizes_[2] = 11;
   parameter->split_dim_ = 1;
   int ret = SplitInferShape((const TensorC **)inputs.data(), inputs.size(), outputs.data(), outputs.size(),
                             reinterpret_cast<OpParameter *>(parameter));
@@ -113,7 +114,6 @@ TEST_F(SplitInferTest, SplitInferTest2) {
   SplitParameter *parameter = new SplitParameter;
   parameter->num_split_ = 3;
   parameter->split_count_ = 3;
-  parameter->split_sizes_ = reinterpret_cast<int *>(malloc(sizeof(int) * 3));
   parameter->split_sizes_[0] = 1;
   parameter->split_sizes_[1] = 4;
   parameter->split_sizes_[2] = 2;
@@ -143,7 +143,6 @@ TEST_F(SplitInferTest, SplitInferTest2) {
   for (size_t i = 0; i < outputs.size(); i++) {
     delete outputs[i];
   }
-  free(parameter->split_sizes_);
 }
 
 TEST_F(SplitInferTest, SplitInferTest3) {

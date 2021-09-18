@@ -82,10 +82,6 @@ int SplitOpenCLKernel::CheckSpecs() {
     MS_LOG(ERROR) << "split_dim_ must between 0~3";
     return RET_ERROR;
   }
-  if (param->split_sizes_ == nullptr) {
-    MS_LOG(ERROR) << "split_sizes_ can not nullptr";
-    return RET_ERROR;
-  }
   if (param->num_split_ == 1 && param->split_sizes_[0] == 0) {
     MS_LOG(ERROR) << "param->split_sizes_[0] is zero.";
     return RET_ERROR;

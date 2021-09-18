@@ -32,12 +32,7 @@ class SplitBaseCPUKernel : public InnerKernel {
       : InnerKernel(parameter, inputs, outputs, ctx) {
     param = reinterpret_cast<SplitParameter *>(op_parameter_);
   }
-  ~SplitBaseCPUKernel() override {
-    if (param != nullptr && param->split_sizes_ != nullptr) {
-      free(param->split_sizes_);
-      param->split_sizes_ = nullptr;
-    }
-  }
+  ~SplitBaseCPUKernel() = default;
   int Init() override;
   int ReSize() override;
   int Run() override;

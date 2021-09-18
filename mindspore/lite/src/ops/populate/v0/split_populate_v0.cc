@@ -42,14 +42,7 @@ OpParameter *PopulateSplitParameter(const void *prim) {
     free(split_param);
     return nullptr;
   }
-  int *split_sizes = reinterpret_cast<int *>(malloc(split_param->num_split_ * sizeof(int)));
-  if (split_sizes == nullptr) {
-    MS_LOG(ERROR) << "malloc split size of SplitParameter failed.";
-    free(split_param);
-    return nullptr;
-  }
-  memset(split_sizes, 0, split_param->num_split_ * sizeof(int));
-  split_param->split_sizes_ = split_sizes;
+
   auto split_sizes_vector_ = split_prim->sizeSplits();
   if (split_sizes_vector_ != nullptr) {
     int i = 0;

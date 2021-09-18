@@ -32,7 +32,12 @@ class TfliteModelParser : public ModelParser {
  public:
   TfliteModelParser() = default;
 
-  ~TfliteModelParser() override = default;
+  ~TfliteModelParser() override {
+    if (tflite_model_buf_ != nullptr) {
+      delete[] tflite_model_buf_;
+      tflite_model_buf_ = nullptr;
+    }
+  }
 
   FuncGraphPtr Parse(const converter::ConverterParameters &flag) override;
 
