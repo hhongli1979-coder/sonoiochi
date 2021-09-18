@@ -37,6 +37,7 @@ from model_utils.config import config
 from model_utils.moxing_adapter import moxing_wrapper
 from model_utils.device_adapter import get_device_id, get_device_num
 
+# set random seed
 ms.set_seed(1)
 
 
