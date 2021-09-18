@@ -67,6 +67,7 @@ int KernelInferShape(const std::vector<lite::Tensor *> &inputs, const std::vecto
 
 int KernelInferShape(const std::vector<lite::Tensor *> &inputs, const std::vector<lite::Tensor *> &outputs,
                      OpParameter *parameter) {
+  parameter->is_infershape_done_ = true;
   std::vector<TensorC *> in_tensors;
   std::vector<TensorC *> out_tensors;
   if (parameter->type_ == schema::PrimitiveType_PartialFusion || parameter->type_ == schema::PrimitiveType_Switch ||
@@ -111,6 +112,7 @@ int KernelInferShape(const std::vector<lite::Tensor *> &inputs, const std::vecto
       TensorC2Tensor(out_tensors.at(i), outputs.at(i));
     }
     if (ret == NNACL_INFER_INVALID) {
+      parameter->is_infershape_done_ = false;
       outputs.at(i)->set_shape({-1});
     }
   }
@@ -120,6 +122,21 @@ int KernelInferShape(const std::vector<lite::Tensor *> &inputs, const std::vecto
     return RET_INFER_INVALID;
   } else if (ret != NNACL_OK) {
     return RET_INFER_ERR;
+  }
+
+  // Support ZeroShape
+  parameter->is_zero_shape_ = false;
+  size_t zero_shape_num = 0;
+  for (auto tensor : outputs) {
+    for (size_t i = 0; i < tensor->shape().size(); i++) {
+      if (tensor->shape()[i] == 0) {
+        zero_shape_num++;
+        break;
+      }
+    }
+  }
+  if (zero_shape_num == outputs.size()) {
+    parameter->is_zero_shape_ = true;
   }
   return RET_OK;
 }

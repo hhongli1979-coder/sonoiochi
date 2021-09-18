@@ -88,7 +88,23 @@ class LiteKernel {
 
   virtual ~LiteKernel() = default;
 
-  virtual int Execute() { return Execute(nullptr, nullptr); }
+  virtual int Execute() {
+    auto ret = kernel_->Execute();
+    if ((ret == lite::RET_OK) && (desc_.provider != kBuiltin)) {
+      for (auto *output : this->out_tensors()) {
+        MS_ASSERT(output != nullptr);
+        output->ResetRefCount();
+      }
+      for (auto &in_tensor : this->in_tensors()) {
+        MS_ASSERT(in_tensor != nullptr);
+        if (in_tensor->root_tensor() == in_tensor) {
+          continue;
+        }
+        in_tensor->DecRefCount();
+      }
+    }
+    return ret;
+  }
 
   virtual int Execute(const KernelCallBack &before, const KernelCallBack &after) {
     if (before != nullptr) {

@@ -59,19 +59,8 @@ class InnerKernel : public Kernel {
       return ret;
     }
 
-    // Support ZeroShape
-    size_t zero_shape_num = 0;
-    for (auto tensor : this->out_tensors()) {
-      for (size_t i = 0; i < tensor->shape().size(); i++) {
-        if (tensor->shape()[i] == 0) {
-          zero_shape_num++;
-          break;
-        }
-      }
-    }
-
-    if (zero_shape_num != this->out_tensors().size()) {
-      auto ret = Run();
+    if (op_parameter_->is_zero_shape_ == false) {
+      ret = Run();
       if (lite::RET_OK != ret) {
         MS_LOG(ERROR) << "run kernel failed, name: " << this->name();
         return ret;
@@ -119,15 +108,16 @@ class InnerKernel : public Kernel {
   OpParameter *op_parameter() const { return op_parameter_; }
 
   bool InferShapeDone() const {
-    if (std::any_of(in_tensors_.begin(), in_tensors_.end(),
-                    [](lite::Tensor *input) { return input->data_type() == kObjectTypeTensorType; })) {
-      return false;
-    }
-    auto shape = out_tensors_.front()->shape();
-    if (std::find(shape.begin(), shape.end(), -1) != shape.end()) {
-      return false;
-    }
-    return true;
+    return op_parameter_->is_infershape_done_;
+    //    if (std::any_of(in_tensors_.begin(), in_tensors_.end(),
+    //                    [](lite::Tensor *input) { return input->data_type() == kObjectTypeTensorType; })) {
+    //      return false;
+    //    }
+    //    auto shape = out_tensors_.front()->shape();
+    //    if (std::find(shape.begin(), shape.end(), -1) != shape.end()) {
+    //      return false;
+    //    }
+    //    return true;
   }
 
   schema::PrimitiveType type() const override {
