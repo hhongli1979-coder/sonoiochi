@@ -30,6 +30,8 @@
 #include "acl/acl_rt.h"
 #include "mindspore/core/load_mindir/infer_mindir.h"
 #include "debug/trace.h"
+#include "backend/optimizer/common/optimizer.h"
+#include "backend/optimizer/ascend/enhancer/add_placeholder_for_dynamic_rnn.h"
 
 namespace mindspore {
 API_FACTORY_REG(ModelImpl, Ascend310, AclModelMulti);
@@ -140,6 +142,14 @@ GraphId MultiGraphAclSession::CompileGraphImpl(const AnfNodePtrList &lst, const 
   MS_LOG(INFO) << "Start MultiGraph Compile.";
   auto kernel_graph = ConstructKernelGraph(lst, outputs, false);
   MS_EXCEPTION_IF_NULL(kernel_graph);
+  {
+    auto optimizer = std::make_shared<opt::GraphOptimizer>();
+    auto pm = std::make_shared<opt::PassManager>("310_control_pm");
+    pm->AddPass(std::make_shared<opt::InsertPlaceholderForDynamicRNN>());
+    optimizer->AddPassManager(pm);
+    (void)optimizer->Optimize(kernel_graph);
+    kernel_graph->SetExecOrderByDefault();
+  }
   ModelConverter model_converter_;
   model_converter_.set_options(options_);
   FirstGraphModeGuard guard(options_);
