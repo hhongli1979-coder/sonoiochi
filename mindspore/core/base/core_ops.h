@@ -90,6 +90,7 @@ constexpr auto kDiagPart = "DiagPart";
 constexpr auto kDynamicBroadcastGradientArgs = "DynamicBroadcastGradientArgs";
 constexpr auto kTranspose = "Transpose";
 constexpr auto kSplitV = "SplitV";
+constexpr auto kUpperBound = "UpperBound";
 
 // NN
 constexpr auto kCTCLoss = "CTCLoss";
@@ -252,6 +253,7 @@ inline const PrimitivePtr kPrimMaskedSelect = std::make_shared<Primitive>("Maske
 inline const PrimitivePtr kPrimDiag = std::make_shared<Primitive>(kDiag);
 inline const PrimitivePtr kPrimDiagPart = std::make_shared<Primitive>(kDiagPart);
 inline const PrimitivePtr kPrimNonZero = std::make_shared<Primitive>("NonZero");
+inline const PrimitivePtr kPrimUpperBound = std::make_shared<Primitive>("UpperBound");
 
 // NN
 inline const PrimitivePtr kPrimAdam = std::make_shared<Primitive>("Adam");
