@@ -14,11 +14,13 @@
 # ============================================================================
 
 """Define the grad rules of math related operations."""
-
+from mindspore import Tensor
+from mindspore.ops.primitive import constexpr
 from mindspore.common import dtype as mstype
 import numpy as np
 from .. import functional as F
 from .. import operations as P
+from mindspore.ops.operations import _grad_ops as G
 from .._grad.grad_base import bprop_getters
 from .._grad.grad_math_ops import binop_grad_common
 from ..operations import _grad_ops as G
@@ -54,6 +56,10 @@ def get_bprop_cdist(self):
 
     return bprop
 
+
+@constexpr
+def _create_tensor(x_shape):
+    return Tensor(x_shape, mstype.int64)
 
 @bprop_getters.register(P.Lerp)
 def get_bprop_index_lerp(self):
@@ -94,5 +100,19 @@ def get_bprop_erfinv(self):
         dout_square = square(dout)
         dx = dout * root_pi_over_two * exp(dout_square)
         return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(P.Trace)
+def get_bprop_erfinv(self):
+    """Grad definition for `Trace` operation."""
+    input_grad = G.TraceGrad()
+    shape = P.Shape()
+
+    def bprop(x, out, dout):
+        dx = input_grad(dout, _create_tensor(shape(x)))
+        return (dx,)
+
 
     return bprop

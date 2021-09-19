@@ -2288,3 +2288,28 @@ class HShrinkGrad(Primitive):
         if lambd < 0.0:
             lambd = 0.0
             self.add_prim_attr('lambd', lambd)
+
+
+class TraceGrad(Primitive):
+    """
+    Computes grad for Trace operation.
+
+     Inputs:
+         - **Y_grad** (Tensor) - the grad of trace to output of Trace function.
+           Currently grad data type support float16,float32,int8,int16,int32,int64,uint8,uint16,uint32,utin64,double.
+         - **X_shape** (Tensor) - the shape of trace to output of Trace function.
+           Currently shape data type support int32, int64.
+
+     Outputs:
+         x_grad - Tensor, with the same data type as 'Y_grad' and shape is X_shape.
+
+     Rasise:
+         ValusError: If 'X_shape' is not 2.
+         TypeError: If 'X_shape' is not int32 or int64.
+
+     Support Platforms:
+         ``Ascend``
+    """
+    @prim_attr_register
+    def __init__(self):
+        pass

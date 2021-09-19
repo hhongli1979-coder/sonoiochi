@@ -5452,3 +5452,44 @@ class Imag(PrimitiveWithInfer):
         elif input_dtype == mstype.tensor_type(mstype.complex128):
             output_dtype = mstype.float64
         return output_dtype
+
+
+class Trace(Primitive):
+    """
+    Return the trace of the input matrix.
+    result may be returned
+
+    Note:
+	input must be matrix, and complex number is nor supported at persent.
+
+    Inputs:
+	- **x**(Tensor) - A matrix to be calculated. The maxtix must be two dimension ,and the two dimensions can be the different size. type: double, float16, float32, int8, uint8, int16, uint16, int32, uint32, int64, uint64.
+   
+    Output:
+	Tensor, has the same type as input 'x', the size is 1.
+
+    Raises:
+	TypeError: If dtpe of 'x' is not listed above.
+	ShapeError: If shape is not 2.
+
+    Supported Platforms:
+	``Ascend``
+
+    Examples:
+	>>> x = Tensor(np.array([[1, 2], [3, 4], [5, 6]]), mindspore.flaot32)
+	>>> trace = ops.Trace()
+	>>> output = ttrce(x)
+	>>> print(output)
+	[5] 
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        pass
+
+    def infer_shape(self, x_shape):
+        return x_shape
+
+    def infer_dtype(self, x_dtype):
+        validator.check_tensor_dtype_valid('x', x_dtype, mstype.number_type, self.name)
+        return x_dtype	
