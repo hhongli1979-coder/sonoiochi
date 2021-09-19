@@ -2309,6 +2309,12 @@ test_case_nn_ops = [
 ]
 
 test_case_array_ops = [
+       ('UpperBound', {
+        'block': P.UpperBound(),
+        'desc_inputs': [Tensor(np.arange(20).reshape(4, 5), mstype.int8),
+                        Tensor([[3], [6], [7], [8]], mstype.int8)],
+        'skip': ['backward']}
+    ),
     ('SpaceToDepth', {
         'block': P.SpaceToDepth(2),
         'desc_inputs': [[1, 3, 2, 2]],
