@@ -67,11 +67,11 @@ if __name__ == '__main__':
         local_data_url = '/cache/data'
         local_train_url = '/cache/ckpt'
         if device_num > 1:
-           init()
-           context.set_auto_parallel_context(device_num=device_num,
-                                             parallel_mode='data_parallel',
-                                             gradients_mean=True)
-           local_data_url = os.path.join(local_data_url, str(device_id))
+            init()
+            context.set_auto_parallel_context(device_num=device_num,
+                                              parallel_mode='data_parallel',
+                                              gradients_mean=True)
+            local_data_url = os.path.join(local_data_url, str(device_id))
         mox.file.copy_parallel(args_opt.data_url, local_data_url)
     else:
         if args_opt.run_distribute:
@@ -85,7 +85,7 @@ if __name__ == '__main__':
         else:
             context.set_context(device_id=args_opt.device_id)
             device_num = 1
-            device_id = 0 
+            device_id = 0
     # define network
     net = Mnasnet()
     if args_opt.device_target == "Ascend":
