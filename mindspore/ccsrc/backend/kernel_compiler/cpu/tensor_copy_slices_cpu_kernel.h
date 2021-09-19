@@ -31,16 +31,27 @@ class TensorCopySlicesCPUKernel : public CPUKernel {
   ~TensorCopySlicesCPUKernel() override = default;
 
   void InitKernel(const CNodePtr &kernel_node) override;
+
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
 
  private:
+  void FillEmptyDims(const CNodePtr &kernel_node);
+  void FillUpdateDim();
+  void CheckAtrrAndShapeValid(const CNodePtr &kernel_node);
+  template <typename T>
+  void DoCopySlices(const void *update, void *output);
+
   TypeId data_type_;
-  size_t offset_{0};
-  size_t copy_size_{0};
+
+  std::vector<int64_t> begin_;
+  std::vector<int64_t> end_;
+  std::vector<int64_t> strides_;
+
   std::vector<int64_t> input_shape_;
   std::vector<int64_t> update_shape_;
   std::vector<int64_t> output_shape_;
+  inline static size_t kMaxDims = 8;
 };
 
 MS_REG_CPU_KERNEL(TensorCopySlices, KernelAttr(), TensorCopySlicesCPUKernel);
