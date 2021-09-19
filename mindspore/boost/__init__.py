@@ -13,9 +13,9 @@
 # limitations under the License.
 # ============================================================================
 """
-MindBoost(Beta Feature)
+MindSpore Boost (Beta Feature)
 
-Provide auto accelerating for network, such as Less BN, Gradient Freeze.
+Provide auto accelerating for network, such as Less BN, Gradient Freeze, GradientAccumulation, and Adaptive Sum.
 """
 from .boost import *
 from .base import *
