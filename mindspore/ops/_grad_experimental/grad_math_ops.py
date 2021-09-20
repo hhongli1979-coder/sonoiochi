@@ -14,7 +14,8 @@
 # ============================================================================
 
 """Define the grad rules of math related operations."""
-
+from mindspore import Tensor
+from mindspore.ops.primitive import constexpr
 from mindspore.common import dtype as mstype
 import numpy as np
 from .. import functional as F
@@ -33,6 +34,11 @@ transpose = P.Transpose()
 def _generate_perm(x_dim):
     perm = tuple(range(x_dim - 2))
     return perm
+
+
+@constexpr
+def _create_tensor(x_shape):
+    return Tensor(x_shape, mstype.int64)
 
 
 @bprop_getters.register(P.Cdist)
@@ -94,6 +100,19 @@ def get_bprop_erfinv(self):
         root_pi_over_two = cast(sqrt(F.scalar_to_tensor(np.pi)) / 2, dtype(dout))
         dout_square = square(dout)
         dx = dout * root_pi_over_two * exp(dout_square)
+        return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(P.Trace)
+def get_bprop_trace(self):
+    """Grad definition for `Trace` operation."""
+    input_grad = G.TraceGrad()
+    shape = P.Shape()
+
+    def bprop(x, out, dout):
+        dx = input_grad(dout, _create_tensor(shape(x)))
         return (dx,)
 
     return bprop

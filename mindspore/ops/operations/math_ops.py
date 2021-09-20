@@ -5564,6 +5564,39 @@ class Imag(PrimitiveWithInfer):
         return output_dtype
 
 
+class Trace(Primitive):
+    """
+    Returns a new tensor that is the sum of the input trace.
+
+    Note:
+        Input must be matrix, and complex number is nor supported at present.
+
+    Inputs:
+        - **x**(Tensor) - A matrix to be calculated. The matrix must be two dimensional.
+
+    Output:
+        Tensor, with the same data type as input 'x', and size equals to 1.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        ValueError: If the dimension of `x` is not equal to 2.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32)
+        >>> trace = ops.Trace()
+        >>> output = trace(x)
+        >>> print(output)
+        15.
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        pass
+
+
 class Trunc(Primitive):
     """
     Returns a new tensor with the truncated integer values of the elements of input.
@@ -5589,4 +5622,11 @@ class Trunc(Primitive):
 
     @prim_attr_register
     def __init__(self):
-        """Initialize Trunc"""
+        pass
+
+    def infer_shape(self, x_shape):
+        return x_shape
+
+    def infer_dtype(self, x_dtype):
+        validator.check_tensor_dtype_valid('x', x_dtype, mstype.number_type, self.name)
+        return x_dtype
