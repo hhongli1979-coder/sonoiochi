@@ -37,7 +37,7 @@ using HostDynamicKernel = mindspore::device::ascend::HostDynamicKernel;
 namespace mindspore {
 namespace kernel {
 constexpr auto AICPU_OPS_SO_NAME = "libaicpu_kernels.so";
-constexpr auto CUST_AICPU_OPS_SO_NAME = "libcpu_kernels_Upper_Bound.so";
+constexpr auto CUST_AICPU_OPS_SO_NAME = "libcpu_kernels_UpperBound.so";
 
 AicpuOpKernelMod::AicpuOpKernelMod() : anf_node_(nullptr) {}
 
