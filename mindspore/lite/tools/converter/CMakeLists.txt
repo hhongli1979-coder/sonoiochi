@@ -19,6 +19,7 @@ if(NOT WIN32)
 endif()
 
 file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_CURRENT_SOURCE_DIR}/registry/*.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/ops/*.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/converter.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/converter_flags.cc
@@ -135,7 +136,6 @@ add_subdirectory(parser/onnx)
 add_subdirectory(parser/tf)
 add_subdirectory(legacy_optimizer)
 add_subdirectory(quantizer)
-add_subdirectory(registry)
 add_subdirectory(preprocess)
 add_subdirectory(config_parser)
 add_subdirectory(${CORE_DIR} mindspore_core)
@@ -148,9 +148,16 @@ if(MSLITE_ENABLE_ACL)
 endif()
 
 set(SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../src)
-set(API_SRC ${SRC_DIR}/cxx_api/context.cc)
+set(API_SRC
+        ${SRC_DIR}/cxx_api/context.cc
+        ${SRC_DIR}/cxx_api/context.cc
+        ${SRC_DIR}/cxx_api/types.cc
+        ${SRC_DIR}/cxx_api/tensor/tensor_impl.cc
+        ${SRC_DIR}/cxx_api/tensor_utils.cc)
+file(GLOB KERNEL_REG_SRC ${SRC_DIR}/registry/*.cc)
 set(LITE_SRC
         ${API_SRC}
+        ${KERNEL_REG_SRC}
         ${SRC_DIR}/common/context_util.cc
         ${SRC_DIR}/common/graph_util.cc
         ${SRC_DIR}/common/string_util.cc
@@ -235,7 +242,6 @@ target_link_libraries(converter_lite PRIVATE
         mindspore::json
         mindspore::eigen
         -Wl,--whole-archive mindspore_core -Wl,--no-whole-archive
-        mslite_converter_plugin
         mindspore::glog
         mindspore::protobuf
         mindspore::flatbuffers
