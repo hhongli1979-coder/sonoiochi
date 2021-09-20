@@ -19,7 +19,6 @@ if(NOT WIN32)
 endif()
 
 file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
-        ${CMAKE_CURRENT_SOURCE_DIR}/registry/*.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/ops/*.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/converter.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/converter_flags.cc
@@ -136,6 +135,7 @@ add_subdirectory(parser/onnx)
 add_subdirectory(parser/tf)
 add_subdirectory(legacy_optimizer)
 add_subdirectory(quantizer)
+add_subdirectory(registry)
 add_subdirectory(preprocess)
 add_subdirectory(config_parser)
 add_subdirectory(${CORE_DIR} mindspore_core)
@@ -223,6 +223,7 @@ add_executable(converter_lite
 add_dependencies(converter_lite fbs_src fbs_inner_src)
 
 target_link_libraries(converter_lite PRIVATE
+        converter_reg_mid
         ccsrc_src_mid
         converter_src_mid
         mindrt_mid

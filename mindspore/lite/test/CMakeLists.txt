@@ -11,9 +11,9 @@ include(${TOP_DIR}/cmake/external_libs/gtest.cmake)
 if(MSLITE_ENABLE_V0)
     add_definitions(-DENABLE_V0)
 endif()
-string(REPLACE "-Werror " "" CMAKE_C_FLAGS "${CMAKE_C_FLAGS}")
-string(REPLACE "-Werror " "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
+
 file(GLOB_RECURSE TEST_UT_SRC
+        ${TEST_DIR}/main.cc
         ${TEST_DIR}/common/common_test.cc
         ${TEST_DIR}/ut/src/infer_test.cc
         ${TEST_DIR}/ut/src/utils_test.cc
@@ -91,7 +91,9 @@ if(MSLITE_ENABLE_CONVERTER)
             )
     list(APPEND TEST_UT_SRC ${TEST_CONVERTER_UT_SRC})
 
+    file(GLOB CONVERTER_REG_SRC ${LITE_DIR}/tools/converter/registry/*.cc)
     set(TEST_LITE_SRC
+        ${CONVERTER_REG_SRC}
         ${TEST_LITE_SRC}
         ${TEST_DIR}/common/import_from_meta_graphT.cc
         ${LITE_DIR}/src/ops/ops_utils.cc
@@ -100,10 +102,12 @@ if(MSLITE_ENABLE_CONVERTER)
         )
 endif()
 
-add_library(test_ut_mid OBJECT ${TEST_UT_SRC})
-add_dependencies(test_ut_mid fbs_src fbs_inner_src)
+set(TEST_SRC
+        ${TEST_LITE_SRC}
+        ${TEST_UT_SRC}
+        )
 
-add_executable(lite-test ${TEST_DIR}/main.cc)
+add_executable(lite-test ${TEST_SRC})
 add_dependencies(lite-test fbs_src fbs_inner_src)
 
 target_link_libraries(lite-test mindspore-lite dl mindspore::gtest)
@@ -132,13 +136,7 @@ if(MSLITE_ENABLE_MINDRT)
 endif()
 
 if(MSLITE_ENABLE_CONVERTER)
-    add_library(test_lite_mid OBJECT ${TEST_LITE_SRC})
-    add_dependencies(test_lite_mid fbs_src fbs_inner_src)
     target_link_libraries(lite-test
-            ccsrc_src_mid
-            converter_src_mid
-            test_lite_mid
-            test_ut_mid
             anf_exporter_mid
             tflite_parser_mid
             caffe_parser_mid
@@ -148,6 +146,8 @@ if(MSLITE_ENABLE_CONVERTER)
             fusion_mid
             quantizer_mid
             proto_mid
+            ccsrc_src_mid
+            converter_src_mid
             mindspore::protobuf
             mindspore::eigen
             mindspore::json
@@ -156,8 +156,6 @@ if(MSLITE_ENABLE_CONVERTER)
             preprocess_mid
             config_parser_mid
             )
-else()
-    target_link_libraries(lite-test test_ut_mid)
 endif()
 
 if(ENABLE_MODEL_OBF)
