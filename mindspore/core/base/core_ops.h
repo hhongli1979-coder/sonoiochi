@@ -253,7 +253,7 @@ inline const PrimitivePtr kPrimMaskedSelect = std::make_shared<Primitive>("Maske
 inline const PrimitivePtr kPrimDiag = std::make_shared<Primitive>(kDiag);
 inline const PrimitivePtr kPrimDiagPart = std::make_shared<Primitive>(kDiagPart);
 inline const PrimitivePtr kPrimNonZero = std::make_shared<Primitive>("NonZero");
-inline const PrimitivePtr kPrimUpperBound = std::make_shared<Primitive>("UpperBound");
+inline const PrimitivePtr kPrimUpperBound = std::make_shared<Primitive>(kUpperBound);
 
 // NN
 inline const PrimitivePtr kPrimAdam = std::make_shared<Primitive>("Adam");
