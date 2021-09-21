@@ -26,21 +26,21 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
-  namespace ops {
-    constexpr auto kNameUpperBound = "UpperBound";
-    class MS_CORE_API UpperBound : public PrimitiveC {
-      public:
-      UpperBound() : PrimitiveC(kNameUpperBound) { 
-        InitIOName({"sorted_x", "values"}, {"y"}); 
-      }
-      ~UpperBound() = default;
-      MS_DECLARE_PARENT(UpperBound, PrimitiveC);
-    };
-    AbstractBasePtr UpperBoundInfer(const abstract::AnalysisEnginePtr &, 
+namespace ops {
+constexpr auto kNameUpperBound = "UpperBound";
+class MS_CORE_API UpperBound : public PrimitiveC {
+ public:
+  UpperBound() : PrimitiveC(kNameUpperBound) {
+  InitIOName({"sorted_x", "values"}, {"y"});
+  }
+  ~UpperBound() = default;
+  MS_DECLARE_PARENT(UpperBound, PrimitiveC);
+ };
+AbstractBasePtr UpperBoundInfer(const abstract::AnalysisEnginePtr &,
                                 const PrimitivePtr &primitive,
                                 const std::vector<AbstractBasePtr> &input_args);
-    using PrimUpperBound = std::shared_ptr<UpperBound>;
-  }  // namespace ops
+using PrimUpperBound = std::shared_ptr<UpperBound>;
+}  // namespace ops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_OPS_UPPER_BOUND_H_
