@@ -91,7 +91,9 @@ if(MSLITE_ENABLE_CONVERTER)
             )
     list(APPEND TEST_UT_SRC ${TEST_CONVERTER_UT_SRC})
 
+    file(GLOB CONVERTER_REG_SRC ${LITE_DIR}/tools/converter/registry/*.cc)
     set(TEST_LITE_SRC
+        ${CONVERTER_REG_SRC}
         ${TEST_LITE_SRC}
         ${TEST_DIR}/common/import_from_meta_graphT.cc
         ${LITE_DIR}/src/ops/ops_utils.cc
@@ -101,8 +103,8 @@ if(MSLITE_ENABLE_CONVERTER)
 endif()
 
 set(TEST_SRC
-        ${TEST_UT_SRC}
         ${TEST_LITE_SRC}
+        ${TEST_UT_SRC}
         )
 
 add_executable(lite-test ${TEST_SRC})
@@ -136,7 +138,6 @@ endif()
 if(MSLITE_ENABLE_CONVERTER)
     target_link_libraries(lite-test
             anf_exporter_mid
-            mslite_converter_plugin
             tflite_parser_mid
             caffe_parser_mid
             onnx_parser_mid

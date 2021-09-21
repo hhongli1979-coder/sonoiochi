@@ -148,9 +148,16 @@ if(MSLITE_ENABLE_ACL)
 endif()
 
 set(SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../src)
-set(API_SRC ${SRC_DIR}/cxx_api/context.cc)
+set(API_SRC
+        ${SRC_DIR}/cxx_api/context.cc
+        ${SRC_DIR}/cxx_api/context.cc
+        ${SRC_DIR}/cxx_api/types.cc
+        ${SRC_DIR}/cxx_api/tensor/tensor_impl.cc
+        ${SRC_DIR}/cxx_api/tensor_utils.cc)
+file(GLOB KERNEL_REG_SRC ${SRC_DIR}/registry/*.cc)
 set(LITE_SRC
         ${API_SRC}
+        ${KERNEL_REG_SRC}
         ${SRC_DIR}/common/context_util.cc
         ${SRC_DIR}/common/graph_util.cc
         ${SRC_DIR}/common/string_util.cc
@@ -216,6 +223,7 @@ add_executable(converter_lite
 add_dependencies(converter_lite fbs_src fbs_inner_src)
 
 target_link_libraries(converter_lite PRIVATE
+        converter_reg_mid
         ccsrc_src_mid
         converter_src_mid
         mindrt_mid
@@ -235,7 +243,6 @@ target_link_libraries(converter_lite PRIVATE
         mindspore::json
         mindspore::eigen
         -Wl,--whole-archive mindspore_core -Wl,--no-whole-archive
-        mslite_converter_plugin
         mindspore::glog
         mindspore::protobuf
         mindspore::flatbuffers
