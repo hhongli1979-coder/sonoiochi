@@ -24,7 +24,7 @@ from mindspore import dtype as mstype
 class Net(nn.Cell):
     def __init__(self, out_type):
         super(Net, self).__init__()
-        self.upper_bound=P.UpperBound(out_type = out_type)
+        self.upper_bound = P.UpperBound(out_type=out_type)
 
     def construct(self, x_, y_):
         return self.upper_bound(x_, y_)
