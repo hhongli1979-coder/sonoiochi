@@ -35,7 +35,7 @@ class MS_CORE_API UpperBound : public PrimitiveC {
   }
   ~UpperBound() = default;
   MS_DECLARE_PARENT(UpperBound, PrimitiveC);
- };
+};
 AbstractBasePtr UpperBoundInfer(const abstract::AnalysisEnginePtr &,
                                 const PrimitivePtr &primitive,
                                 const std::vector<AbstractBasePtr> &input_args);
