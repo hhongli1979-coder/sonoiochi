@@ -6486,7 +6486,7 @@ class ScatterElements(Primitive):
 
 class   UpperBound(Primitive):
     """
-    Returns a tensor that contains the index for finding the upper bound of 
+    Returns a tensor that contains the index for finding the upper bound of
     the value of the input values element in the input sorted_x.
 
     Args:
@@ -6494,8 +6494,9 @@ class   UpperBound(Primitive):
         dtype.int32` and `mindspore.dtype.int64`.
 
     Inputs:
-        - **sorted_x** (Tensor) - The input tensor whose dtype is real number. The rank must be 2.
-        - **values** (Tensor) - The input tensor whose dtype is the same as `sorted_x`. 
+        - **sorted_x** (Tensor) - The input tensor whose dtype is real number.
+        The rank must be 2.
+        - **values** (Tensor) - The input tensor whose dtype is the same as `sorted_x`.
         The rank must be 2.
 
     Outputs:
@@ -6521,9 +6522,9 @@ class   UpperBound(Primitive):
         [2]]
     """
     @prim_attr_register
-    def __init__(self, out_type = mstype.int64):
+    def __init__(self, out_type=mstype.int64):
         """Initialize UpperBound"""
-        valid_values = (mstype.int32, mstype.int64)
+        valid_values=(mstype.int32, mstype.int64)
         validator.check_type_name("out_type", out_type, valid_values, self.name)
         self.init_prim_io_names(inputs=['sorted_x', 'values'], outputs=['y'])
         
