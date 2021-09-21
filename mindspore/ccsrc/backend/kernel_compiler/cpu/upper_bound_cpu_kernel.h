@@ -43,159 +43,115 @@ class UpperBoundCPUKernel : public CPUKernel {
   size_t kDataSizeThreshold_;
 };
 
-MS_REG_CPU_KERNEL_T_S(UpperBound,
-                  KernelAttr()
-                    .AddInputAttr(kNumberTypeFloat16)
-                    .AddInputAttr(kNumberTypeFloat16)
-                    .AddOutputAttr(kNumberTypeInt32),
-                  UpperBoundCPUKernel, float16, int32_t);
+MS_REG_CPU_KERNEL_T_S(
+  UpperBound,
+  KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeInt32),
+  UpperBoundCPUKernel, float16, int32_t);
 
-MS_REG_CPU_KERNEL_T_S(UpperBound,
-                  KernelAttr()
-                    .AddInputAttr(kNumberTypeFloat32)
-                    .AddInputAttr(kNumberTypeFloat32)
-                    .AddOutputAttr(kNumberTypeInt32),
-                  UpperBoundCPUKernel, float, int32_t);
+MS_REG_CPU_KERNEL_T_S(
+  UpperBound,
+  KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeInt32),
+  UpperBoundCPUKernel, float, int32_t);
 
-MS_REG_CPU_KERNEL_T_S(UpperBound,
-                  KernelAttr()
-                    .AddInputAttr(kNumberTypeFloat64)
-                    .AddInputAttr(kNumberTypeFloat64)
-                    .AddOutputAttr(kNumberTypeInt32),
-                  UpperBoundCPUKernel, double, int32_t);
+MS_REG_CPU_KERNEL_T_S(
+  UpperBound,
+  KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeInt32),
+  UpperBoundCPUKernel, double, int32_t);
 
-MS_REG_CPU_KERNEL_T_S(UpperBound,
-                  KernelAttr()
-                    .AddInputAttr(kNumberTypeInt8)
-                    .AddInputAttr(kNumberTypeInt8)
-                    .AddOutputAttr(kNumberTypeInt32),
-                  UpperBoundCPUKernel, int8_t, int32_t);
+MS_REG_CPU_KERNEL_T_S(
+  UpperBound,
+  KernelAttr().AddInputAttr(kNumberTypeInt8).AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt32),
+  UpperBoundCPUKernel, int8_t, int32_t);
 
-MS_REG_CPU_KERNEL_T_S(UpperBound,
-                  KernelAttr()
-                    .AddInputAttr(kNumberTypeInt16)
-                    .AddInputAttr(kNumberTypeInt16)
-                    .AddOutputAttr(kNumberTypeInt32),
-                  UpperBoundCPUKernel, int16_t, int32_t);
+MS_REG_CPU_KERNEL_T_S(
+  UpperBound,
+  KernelAttr().AddInputAttr(kNumberTypeInt16).AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt32),
+  UpperBoundCPUKernel, int16_t, int32_t);
 
-MS_REG_CPU_KERNEL_T_S(UpperBound,
-                  KernelAttr()
-                    .AddInputAttr(kNumberTypeInt32)
-                    .AddInputAttr(kNumberTypeInt32)
-                    .AddOutputAttr(kNumberTypeInt32),
-                  UpperBoundCPUKernel, int32_t, int32_t);
+MS_REG_CPU_KERNEL_T_S(
+  UpperBound,
+  KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
+  UpperBoundCPUKernel, int32_t, int32_t);
 
-MS_REG_CPU_KERNEL_T_S(UpperBound,
-                  KernelAttr()
-                    .AddInputAttr(kNumberTypeInt64)
-                    .AddInputAttr(kNumberTypeInt64)
-                    .AddOutputAttr(kNumberTypeInt32),
-                  UpperBoundCPUKernel, int64_t, int32_t);
+MS_REG_CPU_KERNEL_T_S(
+  UpperBound,
+  KernelAttr().AddInputAttr(kNumberTypeInt64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt32),
+  UpperBoundCPUKernel, int64_t, int32_t);
 
-MS_REG_CPU_KERNEL_T_S(UpperBound,
-                  KernelAttr()
-                    .AddInputAttr(kNumberTypeUInt8)
-                    .AddInputAttr(kNumberTypeUInt8)
-                    .AddOutputAttr(kNumberTypeInt32),
-                  UpperBoundCPUKernel, uint8_t, int32_t);
+MS_REG_CPU_KERNEL_T_S(
+  UpperBound,
+  KernelAttr().AddInputAttr(kNumberTypeUInt8).AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeInt32),
+  UpperBoundCPUKernel, uint8_t, int32_t);
 
-MS_REG_CPU_KERNEL_T_S(UpperBound,
-                  KernelAttr()
-                    .AddInputAttr(kNumberTypeUInt16)
-                    .AddInputAttr(kNumberTypeUInt16)
-                    .AddOutputAttr(kNumberTypeInt32),
-                  UpperBoundCPUKernel, uint16_t, int32_t);
+MS_REG_CPU_KERNEL_T_S(
+  UpperBound,
+  KernelAttr().AddInputAttr(kNumberTypeUInt16).AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeInt32),
+  UpperBoundCPUKernel, uint16_t, int32_t);
 
-MS_REG_CPU_KERNEL_T_S(UpperBound,
-                  KernelAttr()
-                    .AddInputAttr(kNumberTypeUInt32)
-                    .AddInputAttr(kNumberTypeUInt32)
-                    .AddOutputAttr(kNumberTypeInt32),
-                  UpperBoundCPUKernel, uint32_t, int32_t);
+MS_REG_CPU_KERNEL_T_S(
+  UpperBound,
+  KernelAttr().AddInputAttr(kNumberTypeUInt32).AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeInt32),
+  UpperBoundCPUKernel, uint32_t, int32_t);
 
-MS_REG_CPU_KERNEL_T_S(UpperBound,
-                  KernelAttr()
-                    .AddInputAttr(kNumberTypeUInt64)
-                    .AddInputAttr(kNumberTypeUInt64)
-                    .AddOutputAttr(kNumberTypeInt32),
-                  UpperBoundCPUKernel, uint64_t, int32_t);
+MS_REG_CPU_KERNEL_T_S(
+  UpperBound,
+  KernelAttr().AddInputAttr(kNumberTypeUInt64).AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeInt32),
+  UpperBoundCPUKernel, uint64_t, int32_t);
 
-MS_REG_CPU_KERNEL_T_S(UpperBound,
-                  KernelAttr()
-                    .AddInputAttr(kNumberTypeFloat16)
-                    .AddInputAttr(kNumberTypeFloat16)
-                    .AddOutputAttr(kNumberTypeInt64),
-                  UpperBoundCPUKernel, float16, int64_t);
+MS_REG_CPU_KERNEL_T_S(
+  UpperBound,
+  KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeInt64),
+  UpperBoundCPUKernel, float16, int64_t);
 
-MS_REG_CPU_KERNEL_T_S(UpperBound,
-                  KernelAttr()
-                    .AddInputAttr(kNumberTypeFloat32)
-                    .AddInputAttr(kNumberTypeFloat32)
-                    .AddOutputAttr(kNumberTypeInt64),
-                  UpperBoundCPUKernel, float, int64_t);
+MS_REG_CPU_KERNEL_T_S(
+  UpperBound,
+  KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeInt64),
+  UpperBoundCPUKernel, float, int64_t);
 
-MS_REG_CPU_KERNEL_T_S(UpperBound,
-                  KernelAttr()
-                    .AddInputAttr(kNumberTypeFloat64)
-                    .AddInputAttr(kNumberTypeFloat64)
-                    .AddOutputAttr(kNumberTypeInt64),
-                  UpperBoundCPUKernel, double, int64_t);
+MS_REG_CPU_KERNEL_T_S(
+  UpperBound,
+  KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeInt64),
+  UpperBoundCPUKernel, double, int64_t);
 
-MS_REG_CPU_KERNEL_T_S(UpperBound,
-                  KernelAttr()
-                    .AddInputAttr(kNumberTypeInt8)
-                    .AddInputAttr(kNumberTypeInt8)
-                    .AddOutputAttr(kNumberTypeInt64),
-                  UpperBoundCPUKernel, int8_t, int64_t);
+MS_REG_CPU_KERNEL_T_S(
+  UpperBound,
+  KernelAttr().AddInputAttr(kNumberTypeInt8).AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt64),
+  UpperBoundCPUKernel, int8_t, int64_t);
 
-MS_REG_CPU_KERNEL_T_S(UpperBound,
-                  KernelAttr()
-                    .AddInputAttr(kNumberTypeInt16)
-                    .AddInputAttr(kNumberTypeInt16)
-                    .AddOutputAttr(kNumberTypeInt64),
-                  UpperBoundCPUKernel, int16_t, int64_t);
+MS_REG_CPU_KERNEL_T_S(
+  UpperBound,
+  KernelAttr().AddInputAttr(kNumberTypeInt16).AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt64),
+  UpperBoundCPUKernel, int16_t, int64_t);
 
-MS_REG_CPU_KERNEL_T_S(UpperBound,
-                  KernelAttr()
-                    .AddInputAttr(kNumberTypeInt32)
-                    .AddInputAttr(kNumberTypeInt32)
-                    .AddOutputAttr(kNumberTypeInt64),
-                  UpperBoundCPUKernel, int32_t, int64_t);
+MS_REG_CPU_KERNEL_T_S(
+  UpperBound,
+  KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt64),
+  UpperBoundCPUKernel, int32_t, int64_t);
 
-MS_REG_CPU_KERNEL_T_S(UpperBound,
-                  KernelAttr()
-                    .AddInputAttr(kNumberTypeInt64)
-                    .AddInputAttr(kNumberTypeInt64)
-                    .AddOutputAttr(kNumberTypeInt64),
-                  UpperBoundCPUKernel, int64_t, int64_t);
+MS_REG_CPU_KERNEL_T_S(
+  UpperBound,
+  KernelAttr().AddInputAttr(kNumberTypeInt64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),
+  UpperBoundCPUKernel, int64_t, int64_t);
 
-MS_REG_CPU_KERNEL_T_S(UpperBound,
-                  KernelAttr()
-                    .AddInputAttr(kNumberTypeUInt8)
-                    .AddInputAttr(kNumberTypeUInt8)
-                    .AddOutputAttr(kNumberTypeInt64),
-                  UpperBoundCPUKernel, uint8_t, int64_t);
+MS_REG_CPU_KERNEL_T_S(
+  UpperBound,
+  KernelAttr().AddInputAttr(kNumberTypeUInt8).AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeInt64),
+  UpperBoundCPUKernel, uint8_t, int64_t);
 
-MS_REG_CPU_KERNEL_T_S(UpperBound,
-                  KernelAttr()
-                    .AddInputAttr(kNumberTypeUInt16)
-                    .AddInputAttr(kNumberTypeUInt16)
-                    .AddOutputAttr(kNumberTypeInt64),
-                  UpperBoundCPUKernel, uint16_t, int64_t);
+MS_REG_CPU_KERNEL_T_S(
+  UpperBound,
+  KernelAttr().AddInputAttr(kNumberTypeUInt16).AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeInt64),
+  UpperBoundCPUKernel, uint16_t, int64_t);
 
-MS_REG_CPU_KERNEL_T_S(UpperBound,
-                  KernelAttr()
-                    .AddInputAttr(kNumberTypeUInt32)
-                    .AddInputAttr(kNumberTypeUInt32)
-                    .AddOutputAttr(kNumberTypeInt64),
-                  UpperBoundCPUKernel, uint32_t, int64_t);
+MS_REG_CPU_KERNEL_T_S(
+  UpperBound,
+  KernelAttr().AddInputAttr(kNumberTypeUInt32).AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeInt64),
+  UpperBoundCPUKernel, uint32_t, int64_t);
 
-MS_REG_CPU_KERNEL_T_S(UpperBound,
-                  KernelAttr()
-                    .AddInputAttr(kNumberTypeUInt64)
-                    .AddInputAttr(kNumberTypeUInt64)
-                    .AddOutputAttr(kNumberTypeInt64),
-                  UpperBoundCPUKernel, uint64_t, int64_t);
+MS_REG_CPU_KERNEL_T_S(
+  UpperBound,
+  KernelAttr().AddInputAttr(kNumberTypeUInt64).AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeInt64),
+  UpperBoundCPUKernel, uint64_t, int64_t);
 }  // namespace kernel
 }  // namespace mindspore
 
