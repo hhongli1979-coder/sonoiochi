@@ -6524,7 +6524,7 @@ class   UpperBound(Primitive):
     @prim_attr_register
     def __init__(self, out_type=mstype.int64):
         """Initialize UpperBound"""
-        valid_values=(mstype.int32, mstype.int64)
+        valid_values = (mstype.int32, mstype.int64)
         validator.check_type_name("out_type", out_type, valid_values, self.name)
         self.init_prim_io_names(inputs=['sorted_x', 'values'], outputs=['y'])
         
