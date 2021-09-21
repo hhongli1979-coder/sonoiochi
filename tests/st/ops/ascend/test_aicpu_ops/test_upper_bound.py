@@ -24,7 +24,7 @@ from mindspore import dtype as mstype
 class Net(nn.Cell):
     def __init__(self, out_type):
         super(Net, self).__init__()
-        self.upper_bound = P.UpperBound(out_type = out_type)
+        self.upper_bound=P.UpperBound(out_type = out_type)
 
     def construct(self, x_, y_):
         return self.upper_bound(x_, y_)
@@ -32,7 +32,7 @@ class Net(nn.Cell):
 def test_upper_bound():
     a = Tensor(np.arange(12).reshape(3, 4).astype(np.int8))
     b = Tensor(np.array([[3], [4], [8]]).astype(np.int8))
-    context.set_context(mode = context.GRAPH_MODE, device_target = "Ascend")
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     LB = Net(mstype.int32)
     output = LB(a, b)
     print(output)

@@ -67,12 +67,11 @@ constexpr auto kResizeBilinearGrad = "ResizeBilinearGrad";
 constexpr auto kScatterElements = "ScatterElements";
 constexpr auto kUpperBound = "UpperBound";
 const std::set<std::string> kCustAiCpuKernelOps{kIdentity,     kMaskedSelect,   kMaskedSelectGrad,   kDynamicStitch,
-                                                kSearchSorted, kResizeBilinear, kResizeBilinearGrad, kScatterElements,
-                                                kUpperBound};
+                                                kSearchSorted, kResizeBilinear, kResizeBilinearGrad, kScatterElements, kUpperBound};
 const std::set<std::string> kCacheKernelOps{kUpdateCache, kCacheSwapTable, kSubAndFilter,
                                             kPadAndShift, kDropout3D,      kDropout2D};
-const std::set<std::string> kDynamicInputOps{
-  kPrint, kPack, kMeshgrid, kStackInitOpName, kStackDestroyOpName, kStackPushOpName, kStackPopOpName, kDynamicStitch};
+const std::set<std::string> kDynamicInputOps{kPrint, kPack, kMeshgrid, kStackInitOpName, kStackDestroyOpName,
+                                            kStackPushOpName, kStackPopOpName, kDynamicStitch};
 struct AicpuParamHead {
   uint32_t length;         // Total length: include cunstom message
   uint32_t ioAddrNum;      // Input and output address number
