@@ -367,12 +367,20 @@ class Dataframe:
             i = i[0].asnumpy()
             res = Get()(i)
             if isinstance(res, np.ndarray):
-                if res.ndim == 1:
-                    ### TODO: add columns(index) names to the series if axis==0(axis==1)
+                values = res[0]
+                inds = res[1]
+                if inds.dtype in [np.float16, np.float32, np.float64]:
+                    inds = inds.astype(int)
+                ### TODO: add flexible type conversion?
+                if values.dtype == object:
+                    values = values.astype(float)
+                if values.ndim == 1:
                     # print("DESSY convert numpy to pandas.Series...")
-                    res = orig_pd.Series(res)
+                    # print("DESSY values: {}, index: {}".format(values, inds))
+                    res = orig_pd.Series(values, index=inds)
                 else:
-                    res = orig_pd.DataFrame(res)
+                    # print("DESSY convert numpy to pandas.DataFrame...")
+                    res = orig_pd.DataFrame(values)
             result.append(res)
         return result
         ##else if ME might not need to add teh Get....   or have different Get...

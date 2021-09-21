@@ -45,11 +45,15 @@ class NumpySumCount:
 
     def __call__(self, inp):
         if isinstance(inp, orig_pd.DataFrame):
+            cols = inp.columns.to_numpy()
+            inds = inp.index.to_numpy()
             arr = inp.to_numpy()
         sum = np.sum(arr, self.axis)
         count = np.ones(sum.shape)*arr.shape[1] if self.axis else np.ones(sum.shape)*arr.shape[0]
-        result = np.stack([sum, count])
-        # print("DESSY: NumpySumCount result: ", result)
+        if self.axis == 1:
+            cols = inds
+        result = np.stack([sum, count, cols])
+        # print("DESSY: NumpySumCount result: {}, sum: {}, cols: {}".format(result.dtype, sum.dtype, cols.dtype))
         return result
 
 class PandasReduceMean:
@@ -77,6 +81,7 @@ class NumpyReduceMean:
         if arr.ndim == 2:
             sum_val = arr[0]
             count_val = arr[1]
+            col_names = arr[2]
         else:
             sum_val = []
             count_val = []
@@ -85,8 +90,10 @@ class NumpyReduceMean:
                 count_val.append(arr[i][1])
             sum_val = np.sum(np.asarray(sum_val), axis=0)
             count_val = np.sum(np.asarray(count_val), axis=0)
+            col_names = arr[0][-1]
         # print("DESSY: NumpyReduceMean result: ", sum_val/count_val)
-        return sum_val/count_val
+        # print("DESSY: columns: ", col_names)
+        return np.stack([sum_val/count_val, col_names])
 
 class PandasAdd:
     def __init__(other, axis='columns', level=None, fill_value=None):
