@@ -59,8 +59,7 @@ MS_REG_CPU_KERNEL_T_S(
   UpperBoundCPUKernel, double, int32_t);
 
 MS_REG_CPU_KERNEL_T_S(
-  UpperBound,
-  KernelAttr().AddInputAttr(kNumberTypeInt8).AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt32),
+  UpperBound, KernelAttr().AddInputAttr(kNumberTypeInt8).AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt32),
   UpperBoundCPUKernel, int8_t, int32_t);
 
 MS_REG_CPU_KERNEL_T_S(
@@ -114,8 +113,7 @@ MS_REG_CPU_KERNEL_T_S(
   UpperBoundCPUKernel, double, int64_t);
 
 MS_REG_CPU_KERNEL_T_S(
-  UpperBound,
-  KernelAttr().AddInputAttr(kNumberTypeInt8).AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt64),
+  UpperBound, KernelAttr().AddInputAttr(kNumberTypeInt8).AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt64),
   UpperBoundCPUKernel, int8_t, int64_t);
 
 MS_REG_CPU_KERNEL_T_S(
