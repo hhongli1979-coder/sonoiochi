@@ -55,6 +55,7 @@ from .reduce_mean import _reduce_mean_cpu
 from .reduce_max import _reduce_max_cpu
 from .reduce_sum import _reduce_sum_cpu
 from .reduce_min import _reduce_min_cpu
+from .reduce_prod import _reduce_prod_cpu
 from .reduce_all import _reduce_all_cpu
 from .reduce_any import _reduce_any_cpu
 from .transpose import _transpose_cpu
