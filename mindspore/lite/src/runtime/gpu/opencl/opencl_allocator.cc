@@ -161,7 +161,7 @@ int OpenCLAllocator::GetImgDtypeSize(const ImageSize &img_size) {
     return RET_ERROR;
   }
   uint32_t image_alignment = ocl_runtime_->GetImagePitchAlignment();
-  size_t size = UP_ROUND(img_size.width, image_alignment) * img_size.height * C4NUM * dtype_size;
+  size_t size = UP_ROUND(img_size.width * C4NUM * dtype_size, image_alignment) * image_alignment * img_size.height;
   return size;
 }
 
