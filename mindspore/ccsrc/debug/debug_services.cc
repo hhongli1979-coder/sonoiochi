@@ -1326,7 +1326,7 @@ bool DebugServices::CheckOpOverflow(std::string node_name_to_find, unsigned int 
           // form fully qualified  filename
           std::string file_path = overflow_bin_path;
           std::string file_name = dir->d_name;
-          file_path.append(file_name);
+          (void)file_path.append(file_name);
           // attempt to read the file
           std::ifstream infile;
           infile.open(file_path.c_str(), std::ios::ate | std::ios::binary | std::ios::in);
