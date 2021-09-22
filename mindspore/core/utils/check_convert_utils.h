@@ -208,7 +208,7 @@ class MS_CORE_API CheckAndConvertUtils {
       buffer << item << ",";
     }
     buffer << "]";
-    buffer << " must " << iter_to_string->second << "[";
+    buffer << " must " << iter_to_string->second << ":[";
     for (auto item : value) {
       buffer << item << ",";
     }

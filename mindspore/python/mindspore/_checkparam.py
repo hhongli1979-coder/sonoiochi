@@ -97,17 +97,21 @@ rel_strs = {
 
 
 def _check_3d_int_or_tuple(arg_name, arg_value, prim_name, allow_five=False, ret_five=False,
-                           greater_zero=True, third_one=False, three_input=False):
+                           greater_zero=True, third_one=False, three_input=False, allow_all_zero=False):
     """
     Checks whether an argument is a positive int or tuple with 3 or 5(when allow_five is True) positive int elements.
     """
 
-    def _raise_message(third_one_flag=False, three_input_flag=False):
+    def _raise_message(third_one_flag=False, three_input_flag=False, allow_all_zero_flag=allow_all_zero):
         if third_one_flag:
             raise ValueError(f"For '{prim_name}' the depth of attr '{arg_name}' should be 1, but got {ret_value[-3]}")
         if three_input_flag:
             raise ValueError(f"For '{prim_name}' attr '{arg_name}' should be an positive int number or a tuple of "
                              f"three positive int numbers, but got {arg_value}")
+        if allow_all_zero_flag and not allow_five:
+            raise ValueError(f"For '{prim_name}' attr '{arg_name}' should be a non-negative int number or "
+                             f"a tuple of three zero or a tuple of three positive int numbers, but got {arg_value}.")
+
         raise ValueError(f"For '{prim_name}' attr '{arg_name}' should be an positive int number or a tuple of three "
                          f"{'or five ' if allow_five else ''}positive int numbers, but got {arg_value}")
 
