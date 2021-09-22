@@ -30,6 +30,7 @@
 #include "include/api/serialization.h"
 #include "include/dataset/vision_ascend.h"
 #include "include/dataset/execute.h"
+#include "include/dataset/constants.h"
 #include "include/dataset/transforms.h"
 #include "include/dataset/vision.h"
 #include "inc/utils.h"
@@ -54,19 +55,16 @@ DEFINE_string(mindir_path, "", "mindir path");
 DEFINE_string(dataset_path, ".", "dataset path");
 DEFINE_int32(device_id, 0, "device id");
 
-int main() {
-    gflags::ParseCommandLineFlags(&argc, &argv, true);  // 从命令行获取参数
-    // 检查mindir是否存在
+int main(int argc, char **argv) {
+    gflags::ParseCommandLineFlags(&argc, &argv, true);
     if (RealPath(FLAGS_mindir_path).empty()) {
         std::cout << "Invalid mindir." << std::endl;
         return 1;
     }
-    // 设置环境
     auto context = std::make_shared<Context>();
     auto ascend310 = std::make_shared<mindspore::Ascend310DeviceInfo>();
     ascend310->SetDeviceID(FLAGS_device_id);
     context->MutableDeviceInfo().push_back(ascend310);
-    // 导入、建立模型
     mindspore::Graph graph;
     Serialization::Load(FLAGS_mindir_path, ModelType::kMindIR, &graph);
     Model model;
@@ -75,40 +73,37 @@ int main() {
         std::cout << "ERROR: Build failed." << std::endl;
         return 1;
     }
-    // 导入数据集
-    auto all_files = GetAllFiles(FLAGS_dataset_path);       // auto 根据初始值的类型自动为变量匹配类型
+    auto all_files = GetAllFiles(FLAGS_dataset_path);
     std::cout << typeid(all_files).name() << std::endl;
     if (all_files.empty()) {
         std::cout << "ERROR: no input data." << std::endl;
         return 1;
     }
-
-    std::vector<MSTensor> modelInputs = model.GetInputs();  // 获取模型输入格式？？？
+    std::vector<MSTensor> modelInputs = model.GetInputs();
     std::map<double, double> costTime_map;
     size_t size = all_files.size();
-    // 开始进行推理
     for (size_t i = 0; i < size; ++i) {
         struct timeval start = {0};
         struct timeval end = {0};
         double startTimeMs;
         double endTimeMs;
-        std::vector<MSTensor> inputs;   // tensor类型的vector
+        std::vector<MSTensor> inputs;
         std::vector<MSTensor> outputs;
         std::cout << "==> Image: " << all_files[i] << std::endl;
         MSTensor image = ReadFileToTensor(all_files[i]);
         inputs.emplace_back(modelInputs[0].Name(), modelInputs[0].DataType(), modelInputs[0].Shape(),
                             image.Data().get(), image.DataSize());
-        gettimeofday(&start, nullptr);  // 记录一张图片预测的开始时间
+        gettimeofday(&start, nullptr);
         ret = model.Predict(inputs, &outputs);
-        gettimeofday(&end, nullptr);    // 记录一张图片预测的结束时间
+        gettimeofday(&end, nullptr);
         if (ret != kSuccess) {
             std::cout << "Predict " << all_files[i] << " failed." << std::endl;
             return 1;
         }
-        startTimeMs = (1.0 * start.tv_sec * 1000000 + start.tv_used) / 1000;
+        startTimeMs = (1.0 * start.tv_sec * 1000000 + start.tv_usec) / 1000;
         endTimeMs = (1.0 * end.tv_sec * 1000000 + end.tv_usec) / 1000;
         costTime_map.insert(std::pair<double, double>(startTimeMs, endTimeMs));
-        WriteResult(all_files[i], outputs);     // 用预测结果的bin文件覆盖原图文件
+        WriteResult(all_files[i], outputs);
     }
     double average = 0.0;
     int inferCount = 0;
@@ -116,8 +111,7 @@ int main() {
         average += iter->second - iter->first;
         inferCount++;
     }
-    average = average / inferCount;     // 计算平均预测时间
-    // 记录时间日志
+    average = average / inferCount;
     std::stringstream timeCost;
     timeCost << "NN inference cost average time: "<< average << " ms of infer_count " << inferCount << std::endl;
     std::cout << "NN inference cost average time: "<< average << "ms of infer_count " << inferCount << std::endl;

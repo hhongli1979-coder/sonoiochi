@@ -44,7 +44,7 @@ def main():
     load_param_into_net(net, params_dict)
     net.set_train(False)
     height, width = config.eval.image_size[0], config.eval.image_size[1]
-    input_data = Tensor(np.zeros([config.batchsize, 3, height, width], dtype=np.float32))
+    input_data = Tensor(np.zeros([1, 3, height, width], dtype=np.float32))
     export(net, input_data, file_name=args.file_name, file_format=args.file_format)
 
 

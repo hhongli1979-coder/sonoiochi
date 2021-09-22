@@ -21,6 +21,9 @@
             - [Running on Ascend](#running-on-ascend-1)
         - [Result](#result-1)
     - [Inference Process](#inference-process)
+        - [export MindIR](#export-mindir)
+        - [Infer on Ascend310](#infer-on-ascend310)
+        - [Result](#result)
 - [Model Description](#model-description)
     - [Performance](#performance)
         - [Evaluation Performance](#evaluation-performance)
@@ -142,10 +145,19 @@ If you want to run in modelarts, please check the official documentation of [mod
 
 ```bash
 ├─ seg-hrnet
+│  ├─ ascend310_infer                       # scripts for inference on ascend310
+│  │  ├─ inc
+│  │  │  └─ utils.py
+│  │  └─ src
+│  │  │  ├─ build.sh
+│  │  │  ├─ CMakeLists.txt
+│  │  │  ├─ main.cc
+│  │  │  └─ utils.cc
 │  ├─ scripts
+│  │  ├─ ascend310_inference.sh             # launch ascend310 standalone inference (1pc)
 │  │  ├─ run_standalone_train.sh            # launch ascend standalone training (1pc)
 │  │  ├─ run_distribute_train.sh            # launch ascend distributed training (8pcs)
-│  │  └─ run_eval.sh                        # launch ascend standalone training (1pc)
+│  │  └─ run_eval.sh                        # launch ascend standalone evaluation (1pc)
 │  ├─ data
 │  │  ├─ cityscapes
 │  │  │  ├─ leftImg8bit
@@ -165,6 +177,9 @@ If you want to run in modelarts, please check the official documentation of [mod
 │  │  ├─ seg_hrnet.py                       # HRNet
 │  │  └─ utils.py                           # Parameter initializer
 │  ├─ train_out
+│  ├─ export.py                             # export mindir for 310 inference
+│  ├─ preprocess.py                         # dataset preprocess for 310 inference
+│  ├─ postprocess.py                        # calculate mIoU for 310 inference
 │  ├─ ImageNet-pretrained-hrnet48.ckpt      # Pretrained model
 │  ├─ train.py                              # Train net
 │  └─ eval.py                               # Evaluate net
@@ -354,7 +369,43 @@ Total number of images:  500
 
 ## Inference Process
 
-(Not update yet)
+### Export MindIR
+
+```bash
+python export.py --device_id [DEVICE_ID] --checkpoint_file [CKPT_PATH] --file_name [FILE_NAME] --file_format MINDIR --device_target Ascend
+```
+
+### Infer on Ascend310
+
+Before inference, mindir must be exported by `export.py`. The instruction is as follow. At present, only inference with batchsize of 1 in Cityscapes dataset is supported.
+
+```bash
+sh scripts/ascend310_inference.sh [MINDIR_PATH] [DATA_PATH] [DEVICE_ID]
+```
+
+- `MINDIR_PATH` storage path of mindir
+- `DATA_PATH` storage path of original Cityscapes
+- `DEVICE_ID` device id
+
+There are 3 steps in this scripts:
+
+1. `preprocess.py` does preprocess on dataset, and stores the processed dataset in binary form in `./preprocess_Result/`.
+2. `ascend310_infer/src/main.cc` does inference, and stores results of prediction in binary form in `./result_Files/`. Log is written in `infer.log`.
+3. `postprocess.py` calculates mIoU. Log is written in `acc.log`.
+
+### Result
+
+```text
+Total number of images:  500
+=========== 310 Inference Result ===========
+mIoU: 0.7805375699654142
+IoU array:
+ [0.9822263  0.85431413 0.92618458 0.47425175 0.63154809 0.66750455
+ 0.71864714 0.79067412 0.92372495 0.61869852 0.94185077 0.82840378
+ 0.64899521 0.94318618 0.6880863  0.9083234  0.82483778 0.67261768
+ 0.78613859]
+=========================================
+```
 
 # Model Description
 

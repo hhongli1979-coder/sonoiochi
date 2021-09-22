@@ -61,3 +61,4 @@ def export_cityscapes_to_bin(args):
 if __name__ == "__main__":
     args_opt = parse_args()
     export_cityscapes_to_bin(args=args_opt)
+

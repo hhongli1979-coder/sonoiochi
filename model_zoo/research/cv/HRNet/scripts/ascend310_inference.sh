@@ -52,7 +52,7 @@ fi
 
 function compile_app()
 {
-    cd ../ascend310_infer/src/ || exit
+    cd ./ascend310_infer/src/ || exit
     if [ -f "Makefile" ]; then
         make clean
     fi
@@ -65,7 +65,7 @@ function preprocess_data()
         rm -rf ./preprocess_Result
     fi
     mkdir preprocess_Result
-    python3.7 ../preprocess.py --data_path=$data_path --output_path=./preprocess_Result &> preprocess.log
+    python3.7 ./preprocess.py --data_path=$data_path --output_path=./preprocess_Result &> preprocess.log
 }
 
 function infer()
@@ -79,14 +79,38 @@ function infer()
     fi
     mkdir result_Files
     mkdir time_Result
-    ../ascend310_infer/src/main --mindir_path=$model --dataset_path=./preprocess_Result/image --device_id=$device_id  &> infer.log
+    ./ascend310_infer/src/main --mindir_path=$model --dataset_path=./preprocess_Result/image --device_id=$device_id  &> infer.log
 }
 
 function cal_acc()
 {
-    python 3.7 ../postprocess.py --result_path=./result_Files --label_path=./preprocess_Result/label &> acc.log
+    python3.7 ./postprocess.py --result_path=./result_Files --label_path=./preprocess_Result/label &> acc.log
     if [ $? -ne 0 ]; then
         echo "Calculate accuracy failed."
         exit 1
     fi
 }
+
+preprocess_data
+if [ $? -ne 0 ]; then
+    echo "Dataset preprocessing failed."
+    exit 1
+fi
+
+compile_app
+if [ $? -ne 0 ]; then
+    echo "Compile app code failed."
+    exit 1
+fi
+
+infer
+if [ $? -ne 0 ]; then
+    echo "Execute inference failed."
+    exit 1
+fi
+
+cal_acc
+if [ $? -ne 0 ]; then
+    echo "Calculate mIoU failed."
+    exit 1
+fi

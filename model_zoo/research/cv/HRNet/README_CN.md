@@ -23,6 +23,9 @@
             - [Ascend处理器环境运行](#ascend处理器环境运行-1)
         - [结果](#结果-1)
     - [推理过程](#推理过程)
+        - [导出MindIR](#导出mindir)
+        - [在Ascend310执行推理](#在ascend310执行推理)
+        - [结果](#结果)
 - [模型描述](#模型描述)
     - [性能](#性能)
         - [评估性能](#评估性能)
@@ -145,7 +148,16 @@ sh scripts/run_eval.sh [DEVICE_ID] [DATASET_PATH] [CHECKPOINT_PATH]
 
 ```bash
 ├─ seg-hrnet
+│  ├─ ascend310_infer                       # 310推理相关脚本
+│  │  ├─ inc
+│  │  │  └─ utils.py
+│  │  └─ src
+│  │  │  ├─ build.sh
+│  │  │  ├─ CMakeLists.txt
+│  │  │  ├─ main.cc
+│  │  │  └─ utils.cc
 │  ├─ scripts
+│  │  ├─ ascend310_inference.sh             # 启动Ascend310推理（单卡）
 │  │  ├─ run_standalone_train.sh            # 启动Ascend单机训练（单卡）
 │  │  ├─ run_distribute_train.sh            # 启动Ascend分布式训练（8卡）
 │  │  └─ run_eval.sh                        # 启动Asend单机评估（单卡）
@@ -168,6 +180,9 @@ sh scripts/run_eval.sh [DEVICE_ID] [DATASET_PATH] [CHECKPOINT_PATH]
 │  │  ├─ seg_hrnet.py                       # HRNet骨干网
 │  │  └─ utils.py                           # 参数初始化函数
 │  ├─ train_out
+│  ├─ export.py                             # 310推理，导出mindir
+│  ├─ preprocess.py                         # 310推理，数据预处理
+│  ├─ postprocess.py                        # 310推理，计算mIoU
 │  ├─ ImageNet-pretrained-hrnet48.ckpt      # 预训练模型
 │  ├─ train.py                              # 训练模型
 │  └─ eval.py                               # 评估模型
@@ -357,7 +372,43 @@ Total number of images:  500
 
 ## 推理过程
 
-（暂未更新）
+### 导出MindIR
+
+```bash
+python export.py --device_id [DEVICE_ID] --checkpoint_file [CKPT_PATH] --file_name [FILE_NAME] --file_format MINDIR --device_target Ascend
+```
+
+### 在Ascend310执行推理
+
+在执行推理之前，必须先通过`export.py`脚本到本mindir文件。以下展示了使用mindir模型执行推理的示例。目前只支持Cityscapes数据集batchsize为1的推理。
+
+```bash
+sh scripts/ascend310_inference.sh [MINDIR_PATH] [DATA_PATH] [DEVICE_ID]
+```
+
+- `MINDIR_PATH` mindir文件的存储路径
+- `DATA_PATH` Cityscapes原始数据集的存储路径
+- `DEVICE_ID` 卡号
+
+脚本内部分为三步：
+
+1. `preprocess.py`对原始数据集进行预处理，并将处理后的数据集以二进制的形式存储在`./preprocess_Result/`路径下；
+2. `ascend310_infer/src/main.cc`执行推理过程，并将预测结果以二进制的形式存储在`./result_Files/`路径下，推理日志可在`infer.log`中查看；
+3. `postprocess.py`利用预测结果与相应标签计算mIoU，计算结果可在`acc.log`中查看。
+
+### 结果
+
+```text
+Total number of images:  500
+=========== 310 Inference Result ===========
+mIoU: 0.7805375699654142
+IoU array:
+ [0.9822263  0.85431413 0.92618458 0.47425175 0.63154809 0.66750455
+ 0.71864714 0.79067412 0.92372495 0.61869852 0.94185077 0.82840378
+ 0.64899521 0.94318618 0.6880863  0.9083234  0.82483778 0.67261768
+ 0.78613859]
+=========================================
+```
 
 # 模型描述
 
