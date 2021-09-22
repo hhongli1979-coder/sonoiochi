@@ -177,13 +177,21 @@ def read_csv(filename):
 
 class PandasReadCSV:
     """docstring for PandasReadCSV."""
-
     def __init__(self, args_dict):
         super(PandasReadCSV, self).__init__()
         self.kwargs = args_dict
 
     def __call__(self, f):
         return orig_pd.read_csv(f, **self.kwargs)
+
+class PandasDataFrame:
+    """docstring for PandasDataFrame."""
+    def __init__(self, args_dict):
+        super(PandasDataFrame, self).__init__()
+        self.kwargs = args_dict
+
+    def __call__(self, d):
+        return orig_pd.DataFrame(d, **self.kwargs)
 
 def pandas_factory(fn_name, fn_args):
     kwargs = None
@@ -203,6 +211,8 @@ def pandas_factory(fn_name, fn_args):
         ##return read_csv
         ##return orig_pd.read_csv
         return PandasReadCSV(kwargs)
+    elif fn_name == "DataFrame":
+        return PandasDataFrame(kwargs)
     else:
         print("Function", fn_name, " not supported in pandas_factory for now", flush=True)
 
@@ -220,6 +230,8 @@ def numpy_factory(fn_name, fn_args):
         return Put()
     elif fn_name == "ReadCSV":
         return PandasReadCSV(kwargs)
+    elif fn_name == "DataFrame":
+        return PandasDataFrame(kwargs)
     else:
         print("Function", fn_name, " not supported in numpy_factory for now", flush=True)
 

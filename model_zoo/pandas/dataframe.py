@@ -21,6 +21,7 @@ import mindspore.dataset as ds
 import mindspore.dataset.vision.c_transforms as C
 import mindspore.dataset.transforms.c_transforms as C2
 import pandas as pd
+import numpy as np
 
 
 def create_dataframe(num_parallel_workers=12):
@@ -63,6 +64,31 @@ def create_dataframe(num_parallel_workers=12):
     df = df.mean(axis=1)
     de_result =df.compute()
     print("DE axis1 result is ", de_result)
+
+    df = pd.DataFrame({'a': [1, 2, 3], 'b': [4, 5, 6]})
+    df = df.mean()
+    print("pandas dataframe mean: ", df)
+    df = ds.DataFrame({'a': [1, 2, 3], 'b': [4, 5, 6]})
+    df = df.mean()
+    de_result = df.compute()
+    print("DE dataframe mean: ", de_result)
+    
+    arr = np.random.rand(3, 5) 
+    df = pd.DataFrame(arr)
+    df = df.mean()
+    print("pandas dataframe mean: ", df)
+    df = ds.DataFrame(arr)
+    df = df.mean()
+    de_result = df.compute()
+    print("DE dataframe mean: ", de_result)
+
+    df = pd.DataFrame([1,2,3,4,5,6,7,8])
+    df = df.mean()
+    print("pandas dataframe mean: ", df)
+    df = ds.DataFrame([1,2,3,4,5,6,7,8])
+    df = df.mean()
+    de_result = df.compute()
+    print("DE dataframe mean: ", de_result)
 
 
 create_dataframe()

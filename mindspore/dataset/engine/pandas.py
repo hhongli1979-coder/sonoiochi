@@ -124,16 +124,17 @@ def shuffle_to_bool(shuffle):
         shuffle_bool = True
     return shuffle_bool
 
-import pandas as orig_pd
+
 class ListDataset:
     def __init__(self, list_of_data):
-
         self.data = list_of_data
+
     def __getitem__(self, idx):
         return np.array(self.data[idx]),
 
     def __len__(self):
         return len(self.data)
+
 
 def _find_files(patterns):
     """
@@ -164,6 +165,7 @@ def _find_files(patterns):
 
     if file_list:  # not empty
         return file_list
+
 
 def read_csv(
     #filepath_or_buffer: Union[str, pathlib.Path, IO[AnyStr], list[str]],
@@ -233,6 +235,32 @@ def read_csv(
     kwargs.pop('filepath_or_buffer')
     args_string = json.dumps(kwargs)
     return GeneratorDataframe(ListDataset(Put()(files)), column_names="values", shuffle=False, python_multiprocessing=False).map(operations=c_trans.PandasOp("ReadCSV", args_string))
+
+is_list_like = lib.is_list_like
+def is_dict_like(obj) -> bool:
+    dict_like_attrs = ("__getitem__", "keys", "__contains__")
+    return (
+        all(hasattr(obj, attr) for attr in dict_like_attrs)
+        # [GH 25196] exclude Classes
+        and not isinstance(obj, type)
+    )
+class DataFrame:
+    def __new__(cls, data=None, index=None, columns=None, dtype=None, copy=None):
+        if is_list_like(data) and not is_dict_like(data):
+            old_dtype = getattr(data, "dtype", None)
+            values = [obj for obj in data]
+            if isinstance(data, np.ndarray):
+                data = np.array(values, dtype=old_dtype)
+            else:
+                try:
+                    data = type(data)(values, dtype=old_dtype)
+                except TypeError:
+                    data = values
+        elif is_dict_like(data) and not isinstance(data, (orig_pd.Series, orig_pd.DataFrame)):
+            data = {k:v for k, v in data.items()}
+        args_string = json.dumps({"index": index, "columns": columns, "dtype": dtype, "copy": copy})
+        return GeneratorDataframe(ListDataset(Put()([data])), column_names="values", shuffle=False, python_multiprocessing=False).map(operations=c_trans.PandasOp("DataFrame", args_string))
+
 
 @check_zip
 def zip(datasets):
@@ -384,7 +412,6 @@ class Dataframe:
             result.append(res)
         return result
         ##else if ME might not need to add teh Get....   or have different Get...
-
 
     def create_ir_tree(self):
         """
