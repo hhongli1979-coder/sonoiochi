@@ -23,11 +23,12 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-int RMSPropUnuseCenterFp32(float *variable, float *mean_square, float *moment, float *gradients, float momentum,
+int RMSPropUnuseCenterFp32(float *variable, float *mean_square, float *moment, const float *gradients, float momentum,
                            float learning_rate, float decay, float epsilon, size_t start, size_t end);
 
-int RMSPropUseCenterFp32(float *variable, float *mean_square, float *moment, float *gradients, float *mean_gradients,
-                         float momentum, float learning_rate, float decay, float epsilon, size_t start, size_t end);
+int RMSPropUseCenterFp32(float *variable, float *mean_square, float *moment, const float *gradients,
+                         float *mean_gradients, float momentum, float learning_rate, float decay, float epsilon,
+                         size_t start, size_t end);
 
 #ifdef __cplusplus
 }

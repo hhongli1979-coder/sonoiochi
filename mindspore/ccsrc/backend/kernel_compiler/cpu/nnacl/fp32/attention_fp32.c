@@ -316,7 +316,7 @@ static bool GetTransposeParameter(TransposeParameter *param, const int in_shape[
   return true;
 }
 
-void QWithPosition(RelativePositionAttentionParameter *param, Matrix *q_mat, const Matrix *wq_mat, Matrix *bq_mat,
+void QWithPosition(RelativePositionAttentionParameter *param, const Matrix *q_mat, const Matrix *wq_mat, Matrix *bq_mat,
                    Matrix *q2wq_mat, Matrix *pu_mat, Matrix *pv_mat, Matrix *q2wq_with_pos_mat,
                    Matrix *q2wq_with_pu_trans_mat, Matrix *q2wq_with_pv_trans_mat) {
   int num_heads = param->num_heads_;
@@ -381,7 +381,7 @@ void QWithPosition(RelativePositionAttentionParameter *param, Matrix *q_mat, con
   }
 }
 
-void KMulWeightK(RelativePositionAttentionParameter *param, Matrix *k_mat, const Matrix *wk_mat, Matrix *bk_mat,
+void KMulWeightK(const RelativePositionAttentionParameter *param, Matrix *k_mat, const Matrix *wk_mat, Matrix *bk_mat,
                  Matrix *k2wk_mat, Matrix *k2wk_trans_mat) {
   int num_heads = param->num_heads_;
   int d_model = param->d_model_;
@@ -443,7 +443,7 @@ void VMulWeightV(RelativePositionAttentionParameter *param, Matrix *v_mat, const
   TransposeDimsFp32(v2wv, v2wv_trans_data, v2wv_out_shape, &v2wv_trans_param, 0, 1);
 }
 
-void PMulWeightP(RelativePositionAttentionParameter *param, Matrix *p_mat, const Matrix *wp_mat, Matrix *p2wp_mat,
+void PMulWeightP(const RelativePositionAttentionParameter *param, Matrix *p_mat, const Matrix *wp_mat, Matrix *p2wp_mat,
                  Matrix *p2wp_trans_mat) {
   int num_heads = param->num_heads_;
   int d_model = param->d_model_;
