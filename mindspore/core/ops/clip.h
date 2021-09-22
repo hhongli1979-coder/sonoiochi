@@ -36,6 +36,7 @@ class MS_CORE_API Clip : public PrimitiveC {
   float get_min() const;
 };
 
+using PrimClipPtr = std::shared_ptr<Clip>;
 }  // namespace ops
 }  // namespace mindspore
 
