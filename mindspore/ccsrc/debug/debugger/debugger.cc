@@ -68,6 +68,7 @@ Debugger::Debugger()
     : grpc_client_(nullptr),
       debug_services_(nullptr),
       heartbeat_thread_(nullptr),
+      root_graph_id_(UINT32_MAX),
       device_id_(0),
       device_target_(""),
       num_step_(0),
@@ -77,6 +78,8 @@ Debugger::Debugger()
       node_name_(""),
       cur_name_(""),
       training_done_(false),
+      send_metadata_done_(false),
+      received_new_root_graph_(false),
       is_dataset_graph_(false),
       partial_memory_(false),
       initial_suspend_(true),
@@ -282,6 +285,7 @@ void Debugger::PreExecuteGraphDebugger(const std::vector<KernelGraphPtr> &graphs
   if (device_target_ != kGPUDevice) {
     return;
   }
+  MS_LOG(INFO) << " midrt backend is used";
   for (size_t graph_index = 0; graph_index < graphs.size(); ++graph_index) {
     const auto &graph = graphs[graph_index];
     if (debugger_) {
@@ -296,6 +300,11 @@ void Debugger::PreExecute(const KernelGraphPtr &graph_ptr) {
   std::lock_guard<std::mutex> a_lock(access_lock_);
   CheckDatasetSinkMode();
   auto graph_id = graph_ptr->graph_id();
+  auto root_graph_id = graph_ptr->root_graph_id();
+  MS_LOG(INFO) << "PreExecute is called for graph " << graph_id;
+  MS_LOG(INFO) << "number of steps is " << num_step_;
+  MS_LOG(INFO) << "root_graph_id is " << root_graph_id;
+
   // collect rungrap_ids to update step number in multigraph case
   if (!rungraph_id_list_.size()) {
     rungraph_id_list_.push_back(graph_id);
@@ -322,6 +331,9 @@ void Debugger::PreExecute(const KernelGraphPtr &graph_ptr) {
         // revert graph ptr to original value
         graph_ptr_ = dbg_graph_ptr;
 
+        MS_LOG(INFO) << " multi clear is called";
+        debug_services_->ClearAllWatchpoints();
+        MS_LOG(INFO) << " SendMultiGraphsAndSuspend is called";
         SendMultiGraphsAndSuspend(graph_proto_list_);
 
         graph_proto_list_.clear();
@@ -336,9 +348,12 @@ void Debugger::PreExecute(const KernelGraphPtr &graph_ptr) {
       debug_services_->ResetLoadedTensors();
     }
     // In single graph case, reset graph_ptr_ to be nullptr for the initial step
-    if (num_step_ == 0) {
+    if (received_new_root_graph_) {
       graph_ptr_ = nullptr;
+
+      MS_LOG(INFO) << "sendgraph is called";
       CheckGraphPtr(graph_ptr);
+      received_new_root_graph_ = false;
     }
   } else if (debugger_enabled_ && graph_id == rungraph_id_list_.front() && device_target_ == kGPUDevice) {
     // Multiple graph, and not the initial step,
@@ -525,6 +540,12 @@ void Debugger::LoadGraphs(const KernelGraphPtr &graph_ptr) {
     MS_LOG(INFO) << "LoadGraphs Debugger got new graph: " << graph_ptr->graph_id();
     // save new graph_ptr
     graph_ptr_ = graph_ptr;
+    auto root_graph_id = graph_ptr->root_graph_id();
+    if (root_graph_id != root_graph_id_) {
+      MS_LOG(INFO) << "Debugger received new root graph";
+      root_graph_id_ = root_graph_id;
+      received_new_root_graph_ = true;
+    }
     CheckDatasetGraph();
     if (!is_dataset_graph_) {
       // get proto for new graph_ptr
@@ -548,11 +569,15 @@ void Debugger::CheckGraphPtr(const KernelGraphPtr &graph_ptr) {
     graph_ptr_ = graph_ptr;
     if (!is_dataset_graph_) {
       // only try to enable debugger if it is not a dataset graph
-      EnableDebugger();
+      if (!debugger_enabled_) {
+        EnableDebugger();
+      }
       if (debugger_enabled_) {
         LoadParametersAndConst();
         // get graph proto and send to Mindinsight
         auto graph_proto = graph_proto_list_.front();
+        MS_LOG(INFO) << "Single clear is called";
+        debug_services_->ClearAllWatchpoints();
         SendGraphAndSuspend(graph_proto);
       }
     }
@@ -625,9 +650,16 @@ void Debugger::SendGraphAndSuspend(const GraphProto &graph_proto) {
     if (reply.status() != reply.OK) {
       MS_LOG(ERROR) << "Error: SendGraph failed";
     }
-    // enter command loop, wait and process commands
-    CommandLoop();
+    send_metadata_done_ = true;
   }
+
+  // send graph to Mindinsight server
+  EventReply reply = grpc_client_->SendGraph(graph_proto);
+  if (reply.status() != reply.OK) {
+    MS_LOG(ERROR) << "Error: SendGraph failed";
+  }
+  // enter command loop, wait and process commands
+  CommandLoop();
 }
 
 bool Debugger::SendMetadata(bool version_check) {
@@ -642,7 +674,7 @@ bool Debugger::SendMetadata(bool version_check) {
   metadata.set_training_done(training_done_);
   metadata.set_ms_version(version_);
   MS_LOG(INFO) << "Is training done?" << training_done_;
-  // set graph munber to not_dataset_graph_sum_
+  // set graph number to not_dataset_graph_sum_
   metadata.set_graph_num(not_dataset_graph_sum_);
 
   MS_EXCEPTION_IF_NULL(grpc_client_);
@@ -677,8 +709,12 @@ bool Debugger::SendMetadata(bool version_check) {
 }
 
 void Debugger::SendMultiGraphsAndSuspend(const std::list<GraphProto> &graph_proto_list) {
-  if (!SendMetadata(true)) {
-    return;
+  if (!send_metadata_done_) {
+    if (!SendMetadata(true)) {
+      return;
+    }
+    MS_LOG(INFO) << "SendMetadata done ";
+    send_metadata_done_ = true;
   }
   MS_EXCEPTION_IF_NULL(grpc_client_);
   // send multiple graphs to mindinght server
@@ -706,6 +742,7 @@ void Debugger::SendMultiGraphsAndSuspend(const std::list<GraphProto> &graph_prot
       chunked_graph_proto_list.push_back(chunk);
     }
   }
+  MS_LOG(INFO) << "SendMultiGraphs is called";
   EventReply reply = grpc_client_->SendMultiGraphs(chunked_graph_proto_list);
   if (reply.status() != reply.OK) {
     MS_LOG(ERROR) << "Error: SendGraph failed";

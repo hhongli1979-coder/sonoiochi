@@ -247,6 +247,7 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   std::unique_ptr<DebugServices> debug_services_;
   std::unique_ptr<std::thread> heartbeat_thread_;
   KernelGraphPtr graph_ptr_;
+  uint32_t root_graph_id_;
   uint32_t device_id_;
   std::string device_target_;
   int32_t num_step_;
@@ -256,6 +257,8 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   std::string node_name_;
   std::string cur_name_;
   bool training_done_;
+  bool send_metadata_done_;
+  bool received_new_root_graph_;
   bool is_dataset_graph_;
   bool partial_memory_;
   std::mutex access_lock_;
