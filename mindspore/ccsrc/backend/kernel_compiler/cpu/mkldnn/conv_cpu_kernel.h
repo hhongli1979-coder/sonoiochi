@@ -33,8 +33,11 @@ class ConvCPUKernel : public MKLCPUKernel {
               const std::vector<AddressPtr> &outputs) override;
 };
 
-MS_REG_CPU_KERNEL(Conv2D, KernelAttr(), ConvCPUKernel);
-MS_REG_CPU_KERNEL(Conv3D, KernelAttr(), ConvCPUKernel);
+#ifndef ENABLE_ARM
+MS_REG_CPU_KERNEL(Conv2D, KernelAttr(), ConvCPUKernel)
+#endif
+
+MS_REG_CPU_KERNEL(Conv3D, KernelAttr(), ConvCPUKernel)
 
 }  // namespace kernel
 }  // namespace mindspore
