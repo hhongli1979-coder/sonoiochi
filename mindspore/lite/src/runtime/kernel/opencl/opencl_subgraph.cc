@@ -300,6 +300,11 @@ void OpenCLSubGraph::GetInOutNodes() {
 
 int OpenCLSubGraph::Prepare() {
   ocl_runtime_->SetFp16Enable(subgraph_type() == kGpuFp16SubGraph);
+  if (Init() != RET_OK) {
+    MS_LOG(ERROR) << "OpenCLSubGraph Prepare failed.";
+    return RET_ERROR;
+  }
+
   for (const auto tensor : in_tensors()) {
     MS_ASSERT(tensor);
     tensor->set_allocator(allocator_);
