@@ -256,7 +256,7 @@ class CheckAndConvertUtils {
       buffer << item << ",";
     }
     buffer << "]";
-    buffer << " must " << iter_to_string->second << "[";
+    buffer << " must " << iter_to_string->second << value_name << ":[";
     for (auto item : value) {
       buffer << item << ",";
     }

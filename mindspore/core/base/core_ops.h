@@ -111,6 +111,10 @@ constexpr auto kDropoutGrad = "DropoutGrad";
 constexpr auto kConv2DTranspose = "Conv2DTranspose";
 constexpr auto kRoll = "Roll";
 constexpr auto kTanh = "Tanh";
+constexpr auto kMaxUnpool2D = "MaxUnpool2D";
+constexpr auto kMaxUnpool2DGrad = "MaxUnpool2DGrad";
+constexpr auto kMaxUnpool3D = "MaxUnpool3D";
+constexpr auto kMaxUnpool3DGrad = "MaxUnpool3DGrad";
 
 // Here list all primitives used in backend or some special primitives used by core.
 // GetNext
@@ -311,6 +315,10 @@ inline const PrimitivePtr kPrimMaxPool = std::make_shared<Primitive>("MaxPool");
 inline const PrimitivePtr kPrimMaxPoolGrad = std::make_shared<Primitive>("MaxPoolGrad");
 inline const PrimitivePtr kPrimMaxPoolWithArgmax = std::make_shared<Primitive>("MaxPoolWithArgmax");
 inline const PrimitivePtr kPrimMaxPoolGradWithArgmax = std::make_shared<Primitive>("MaxPoolGradWithArgmax");
+inline const PrimitivePtr kPrimMaxUnpool2D = std::make_shared<Primitive>(kMaxUnpool2D);
+inline const PrimitivePtr kPrimMaxUnpool2DGrad = std::make_shared<Primitive>(kMaxUnpool2DGrad);
+inline const PrimitivePtr kPrimMaxUnpool3D = std::make_shared<Primitive>(kMaxUnpool3D);
+inline const PrimitivePtr kPrimMaxUnpool3DGrad = std::make_shared<Primitive>(kMaxUnpool3DGrad);
 inline const PrimitivePtr kPrimApplyCenteredRMSProp = std::make_shared<Primitive>("ApplyCenteredRMSProp");
 inline const PrimitivePtr kPrimAvgPool = std::make_shared<Primitive>("AvgPool");
 inline const PrimitivePtr kPrimAvgPool3D = std::make_shared<Primitive>("AvgPool3D");

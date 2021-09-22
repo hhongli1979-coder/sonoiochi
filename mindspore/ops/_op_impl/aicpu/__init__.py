@@ -82,3 +82,7 @@ from .ctc_greedy_decoder import _ctc_greedy_decoder_aicpu
 from .resize_bilinear import _resize_bilinear_aicpu
 from .resize_bilinear_grad import _resize_bilinear_grad_aicpu
 from .scatter_elements import _scatter_elements_aicpu
+from .max_unpool2d import _max_unpool2d_aicpu
+from .max_unpool2d_grad import _max_unpool2d_grad_aicpu
+from .max_unpool3d import _max_unpool3d_aicpu
+from .max_unpool3d_grad import _max_unpool3d_grad_aicpu
