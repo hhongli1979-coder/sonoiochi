@@ -42,7 +42,7 @@ class MS_CORE_API NonMaxSuppression : public PrimitiveC {
 };
 AbstractBasePtr NonMaxSuppressionInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                        const std::vector<AbstractBasePtr> &input_args);
-using PrimNonMaxSuppressionPtr = std::shared_ptr<NonMaxSuppression>;
+
 }  // namespace ops
 }  // namespace mindspore
 

@@ -44,7 +44,7 @@ class MS_CORE_API LayerNorm : public PrimitiveC {
 
 AbstractBasePtr LayerNormInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                const std::vector<AbstractBasePtr> &input_args);
-using PrimLayerNormPtr = std::shared_ptr<LayerNorm>;
+
 
 }  // namespace ops
 }  // namespace mindspore
