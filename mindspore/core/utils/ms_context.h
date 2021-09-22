@@ -51,6 +51,7 @@ const char kCPUDevice[] = "CPU";
 const char kGPUDevice[] = "GPU";
 const char kAscendDevice[] = "Ascend";
 const char kDavinciInferenceDevice[] = "AscendInference";
+const char kDavinciMultiGraphInferenceDevice[] = "AscendMultiGraphInference";
 const char kGpuInferenceDevice[] = "GpuInference";
 const char kDavinciDevice[] = "Davinci";
 const char KNpuLog[] = "_npu_log";
@@ -64,14 +65,14 @@ const float kDefaultMaxDeviceMemory = 1024;
 enum MsCtxParam : unsigned {
   // parameter of type bool
   MS_CTX_TYPE_BOOL_BEGIN,
-  MS_CTX_ENABLE_AUTO_MIXED_PRECISION = MS_CTX_TYPE_BOOL_BEGIN,
-  MS_CTX_CHECK_BPROP_FLAG,
+  MS_CTX_CHECK_BPROP_FLAG = MS_CTX_TYPE_BOOL_BEGIN,
   MS_CTX_ENABLE_DUMP,
   MS_CTX_ENABLE_DYNAMIC_MEM_POOL,
   MS_CTX_ENABLE_GPU_SUMMARY,
   MS_CTX_ENABLE_GRAPH_KERNEL,
   MS_CTX_ENABLE_HCCL,
   MS_CTX_ENABLE_LOOP_SINK,
+  MS_CTX_ENABLE_MEM_SCHEDULER,
   MS_CTX_ENABLE_PYNATIVE_HOOK,
   MS_CTX_ENABLE_PYNATIVE_INFER,
   MS_CTX_ENABLE_REDUCE_PRECISION,
@@ -199,6 +200,11 @@ class MsContext {
 // set method implementation for type bool/int/uint32_t/float/std::string
 template <>
 inline void MsContext::set_param<bool>(MsCtxParam param, const bool &value) {
+#ifdef ENABLE_SECURITY
+  if (param == MS_CTX_SAVE_GRAPHS_FLAG) {
+    MS_EXCEPTION(ValueError) << "The save_graphs is not supported, please without '-s on' and recompile source.";
+  }
+#endif
   bool_params_[param - MS_CTX_TYPE_BOOL_BEGIN] = value;
 }
 
@@ -219,6 +225,11 @@ inline void MsContext::set_param<float>(MsCtxParam param, const float &value) {
 
 template <>
 inline void MsContext::set_param<std::string>(MsCtxParam param, const std::string &value) {
+#ifdef ENABLE_SECURITY
+  if (param == MS_CTX_SAVE_GRAPHS_PATH) {
+    MS_EXCEPTION(ValueError) << "The save_graphs is not supported, please without '-s on' and recompile source.";
+  }
+#endif
   if (seter_ != nullptr && param == MS_CTX_DEVICE_TARGET) {
     MS_LOG(INFO) << "ms set context device target:" << value;
     seter_(value);

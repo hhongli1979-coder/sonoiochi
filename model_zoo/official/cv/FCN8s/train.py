@@ -44,7 +44,7 @@ def modelarts_pre_process():
 @moxing_wrapper(pre_process=modelarts_pre_process)
 def train():
     device_num = get_device_num()
-    context.set_context(mode=context.GRAPH_MODE, enable_auto_mixed_precision=True, save_graphs=False,
+    context.set_context(mode=context.GRAPH_MODE, save_graphs=False,
                         device_target=config.device_target, device_id=get_device_id())
     # init multicards training
     config.rank = 0
@@ -78,7 +78,7 @@ def train():
     if context.get_auto_parallel_context("parallel_mode") in [ParallelMode.SEMI_AUTO_PARALLEL,
                                                               ParallelMode.AUTO_PARALLEL]:
         net.set_model_parallel_shard_strategy(device_num)
-    loss_ = loss.SoftmaxCrossEntropyLoss(config.num_classes, config.ignore_label)
+    loss_ = loss.SoftmaxCrossEntropyLoss(config.num_classes, config.ignore_label, device_num=device_num)
 
     # load pretrained vgg16 parameters to init FCN8s
     if config.ckpt_vgg16:

@@ -89,7 +89,7 @@ int CoderGraph::ConvertTensors() {
       MS_CHECK_TRUE_WITH_EXE(origin_tensor->data()->size() > 0, "invalid meta_tensor data size.", delete dstTensor);
       auto data_size = static_cast<size_t>(origin_tensor->data()->size());
       MS_CHECK_RET_CODE_WITH_EXE(dstTensor->MallocData(), "dst tensor malloc data failed!", delete dstTensor);
-      void *dst_data = dstTensor->data_c();
+      void *dst_data = dstTensor->data();
       MS_CHECK_RET_CODE_WITH_EXE(memcpy_s(dst_data, dstTensor->Size(), origin_tensor->data()->data(), data_size),
                                  "memcpy_s copy data failed!", delete dstTensor);
       dstTensor->set_data(dst_data);
@@ -100,16 +100,21 @@ int CoderGraph::ConvertTensors() {
     auto quant_params = origin_tensor->quantParams();
     if (quant_params != nullptr) {
       for (int j = 0; j < static_cast<int>(quant_params->size()); j++) {
+        auto quant_param = quant_params->Get(j);
         LiteQuantParam quant_arg{};
-        quant_arg.bitNum = quant_params->Get(j)->numBits();
-        quant_arg.scale = quant_params->Get(j)->scale();
-        quant_arg.zeroPoint = quant_params->Get(j)->zeroPoint();
-        quant_arg.var_corr = quant_params->Get(j)->varCorr();
-        quant_arg.mean_corr = quant_params->Get(j)->meanCorr();
-        quant_arg.inited = quant_params->Get(j)->inited();
-        quant_arg.roundType = quant_params->Get(j)->roundType();
-        quant_arg.multiplier = quant_params->Get(j)->multiplier();
-        quant_arg.dstDtype = quant_params->Get(j)->dstDtype();
+        if (quant_param == nullptr) {
+          quant_arg.inited = false;
+        } else {
+          quant_arg.inited = true;
+          quant_arg.bitNum = quant_param->numBits();
+          quant_arg.scale = quant_param->scale();
+          quant_arg.zeroPoint = quant_param->zeroPoint();
+          quant_arg.var_corr = quant_param->varCorr();
+          quant_arg.mean_corr = quant_param->meanCorr();
+          quant_arg.roundType = quant_param->roundType();
+          quant_arg.multiplier = quant_param->multiplier();
+          quant_arg.dstDtype = quant_param->dstDtype();
+        }
         dstTensor->AddQuantParam(quant_arg);
       }
     }

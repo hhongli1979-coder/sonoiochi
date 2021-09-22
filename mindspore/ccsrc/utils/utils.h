@@ -96,6 +96,7 @@ constexpr auto kFlattenGradOpName = "FlattenGrad";
 constexpr auto kExpandDimsOpName = "ExpandDims";
 constexpr auto kReshapeOpName = "Reshape";
 constexpr auto kTransposeOpName = "Transpose";
+constexpr auto kTransposeNODOpName = "TransposeNOD";
 constexpr auto kSplitOpName = "Split";
 constexpr auto kSplitVOpName = "SplitV";
 constexpr auto kSparseApplyAdagradOpName = "SparseApplyAdagrad";
@@ -391,6 +392,7 @@ constexpr auto kAttrSrTag = "sr_tag";
 constexpr auto kAttrRootRank = "root_rank";
 constexpr auto kAttrIsTraining = "is_training";
 constexpr auto kAttrFusionId = "fusion_id";
+constexpr auto kAttrDuplicated = "duplicated";
 constexpr auto kAttrBucketId = "bucket_id";
 constexpr auto kAttrGradOutputIndex = "grad_output_index";
 constexpr auto kAttrLabelIndex = "label_index";
@@ -470,7 +472,6 @@ constexpr auto kAttrMultiCallEnd = "multicall_end";
 constexpr auto kAttrProfilingIterEnd = "PROFILING_ITER_END";
 constexpr auto kAttrHiddenSize = "hidden_size";
 constexpr auto kAttrInputSize = "input_size";
-constexpr auto kAttrGraphOpRun = "GRAPH_OP_RUN";
 
 // primal attr key name
 constexpr auto kPrimalAttrForwardNodeName = "forward_node_name";
@@ -479,6 +480,10 @@ constexpr auto kPrimalAttrForwardNodeName = "forward_node_name";
 constexpr auto kValueTargetSwitch = "target_switch";
 constexpr auto kValueTargetOther = "target_other";
 
+// env key
+constexpr auto kGraphOpRun = "GRAPH_OP_RUN";
+constexpr auto kEnableMemScheduler = "ENABLE_MEM_SCHEDULER";
+
 // some size
 const size_t kShape4dDims = 4;
 const size_t kShape3dDims = 3;
@@ -486,6 +491,7 @@ const size_t kShape2dDims = 2;
 const size_t kShape5dDims = 5;
 const size_t kShape1dDims = 1;
 const size_t kCubeSize = 16;
+const size_t kCubeSize_C04 = 4;
 const size_t kNiSize = 16;
 const size_t kMemAlignSize = 512;
 const size_t kBNChannelMultipleFactor = 4;
@@ -524,6 +530,7 @@ constexpr auto kLoadRealInput = 1;
 constexpr auto kLoadStateInput = 2;
 // time transfer unit
 constexpr int kBasicTimeTransferUnit = 1000;
+constexpr int kMaxVectorSize = 10000;
 // index of input or output
 enum Index : size_t {
   kIndex0 = 0,
@@ -669,7 +676,7 @@ const std::set<std::string> kNoPaddingFormatSet = {kOpFormat_ChannelLast, kOpFor
                                                    kOpFormat_ND_RNN_BIAS};
 
 const std::set<std::string> DynamicShapeConstInputToAttr = {
-  kCastOpName,       kExpandDimsOpName, kReshapeOpName,   kEmbeddingLookupOpName, kTransposeOpName, kReduceMinOpName,
+  kCastOpName,       kExpandDimsOpName, kReshapeOpName,   kEmbeddingLookupOpName, kReduceMinOpName,
   kReduceMeanOpName, kReduceMaxOpName,  kReduceAllOpName, kReduceAnyOpName,       kConcatOpName};
 
 const std::set<std::string> DynamicShapeConstInputToAttrGPU = {

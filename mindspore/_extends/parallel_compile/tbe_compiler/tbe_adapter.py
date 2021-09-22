@@ -55,6 +55,7 @@ def _tune_init(job: TbeJob):
         os.environ["ENABLE_TUNE_DUMP"] = "TRUE"
     if op_bank_update:
         sync_op_tune_params("tbe.common.tiling.tiling_api", "reset_repository", False, "")
+
     if need_ga or need_rl or offline_tune:
         try:
             import auto_tune.auto_tune_main as at_atm
@@ -65,7 +66,6 @@ def _tune_init(job: TbeJob):
                     job.error("check soc version failed in tune init")
                     job.error("GATune run Failed. Run .o Failed, because soc_version doesn't match the device")
                     return False
-
         except ImportError:
             msg = "TBEException", \
                   "No module named `auto_tune` or `schedule_search`. If you want tune your op's performance," \
@@ -350,6 +350,8 @@ def get_prebuild_output(op_name):
         res = json.loads(params_str)
     except ValueError:
         res = {}
+    finally:
+        pass
     return res
 
 
@@ -467,7 +469,7 @@ def ga_tune(job: TbeJob):
     """
     l1_size = job.content["l1_size"]
     op_kernel_name = job.content["fusion_op_name"]
-    dispatch_autotune_task(job.source_id, job.id, l1_size, json.dumps(job.content), [], op_kernel_name)
+    dispatch_autotune_task(job.source_id, job.id, l1_size, json.dumps(job.content), {}, op_kernel_name)
     job.status = JobStatus.JOB_RUNNING
     return True
 
@@ -513,13 +515,15 @@ def rl_tune_single_op(job: TbeJob):
         job.error(
             "exc_type:{}, exc_value:{}, exc_traceback:{}".format(exc_type, exc_value, traceback.format_exc()))
         return False
+    finally:
+        pass
     tune_op_module_name = op_module_name + "@" + py_module_path
     base_kernel = job.content["SocInfo"]["op_debug_dir"] + "/kernel_meta/" + op_kernel_name + ".o"
     from schedule_search.rl_online_tune import dispatch_single_tune_task
     pack_args = pack_op_args(inputs, outputs, attrs)
     res = dispatch_single_tune_task(job.source_id, job.id, l1_size, base_kernel, op_kernel_name, full_name,
                                     tune_op_module_name, op_func_name, op_type, pack_args)
-    res = _process_rl_tune_result(job, res)
+    res = _process_rl_tune_result(job, op_type, res)
     return res
 
 
@@ -542,23 +546,30 @@ def rl_tune_fusion_op(job: TbeJob):
         job.error(
             "exc_type:{}, exc_value:{}, exc_traceback:{}".format(exc_type, exc_value, traceback.format_exc()))
         return False
+    finally:
+        pass
     l1_size = job.content["l1_size"]
     base_kernel = job.content["SocInfo"]["op_debug_dir"] + "/kernel_meta/" + op_kernel_name + ".o"
     compute_op_list = get_compute_op_list(job.content)
     op_module_names_str = ""
+    op_type_set = set()
     for op in compute_op_list:
         op_module_names_str = op_module_names_str + "," + get_module_name(op)
+        op_type_set.add(op["type"])
     op_module_names_str = op_module_names_str[1:]
+    op_type = "__".join(list(op_type_set))
     from schedule_search.rl_online_tune import dispatch_fusion_tune_task
     res = dispatch_fusion_tune_task(job.source_id, job.id, l1_size, base_kernel, op_kernel_name, op_module_names_str,
                                     json.dumps(job.content))
-    res = _process_rl_tune_result(job, res)
+    res = _process_rl_tune_result(job, op_type, res)
     return res
 
 
-def _process_rl_tune_result(job, res):
+def _process_rl_tune_result(job, op_type, res):
     if not res:
-        res = bool(job.sys_offline_tune or os.getenv("REPEAT_TUNE", "False").lower() != "true")
+        from schedule_search.tune_util import filter_black_op_type
+        res = bool(job.sys_offline_tune or os.getenv("REPEAT_TUNE", "False").lower() != "true" or filter_black_op_type(
+            op_type))
     else:
         job.status = JobStatus.JOB_RUNNING
         res = True

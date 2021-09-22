@@ -520,7 +520,6 @@ AnalysisContextPtr FuncGraphSpecializer::MakeContext(const AnalysisEnginePtr &en
                                                      const BaseFuncGraphEvaluatorPtr &evaluator,
                                                      const AbstractBasePtrList &args_spec_list) {
   AbstractBasePtrList normalized_args_spec_list = evaluator->NormalizeArgs(args_spec_list);
-  normalized_args_spec_list = evaluator->BroadenUndeterminedArgs(normalized_args_spec_list);
   FuncGraphPtr fg = evaluator->GetFuncGraph(engine, normalized_args_spec_list);
   MS_EXCEPTION_IF_NULL(evaluator->parent_context());
   AnalysisContextPtr new_context = evaluator->parent_context()->NewContext(fg, normalized_args_spec_list);
@@ -673,7 +672,7 @@ void FuncGraphSpecializer::ProcessCNode(const CNodePtr &new_node) {
   while (IsPrimitiveCNode(func, prim::kPrimPartial)) {
     std::vector<AnfNodePtr> inputs = func->cast<CNodePtr>()->inputs();
     // First element is partial, second is func so arg is start from 2
-    (void)args.insert(args.begin(), inputs.begin() + arg_start_index, inputs.end());
+    (void)args.insert(args.begin(), inputs.begin() + IntToSize(arg_start_index), inputs.end());
     func = inputs[1];
   }
   new_inputs = args;

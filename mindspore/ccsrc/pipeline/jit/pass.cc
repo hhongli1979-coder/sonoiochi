@@ -193,13 +193,13 @@ FuncGraphPtr BpropGraphFinalOptPass(const ResourcePtr &res) {
   });
 
   if (pynative::PynativeExecutor::GetInstance()->grad_executor()->need_renormalize()) {
-    map.emplace_back(std::make_pair("renormalize", opt::OptPassConfig::Renormalize()));
+    (void)map.emplace_back(std::make_pair("renormalize", opt::OptPassConfig::Renormalize()));
     opt::OptPassConfig env_eliminate = opt::OptPassConfig({
       irpass.incorporate_call_,
       irpass.incorporate_call_switch_,
       irpass.incorporate_getitem_set_,
     });
-    map.emplace_back(std::make_pair("env_eliminate", env_eliminate));
+    (void)map.emplace_back(std::make_pair("env_eliminate", env_eliminate));
   }
 
   auto bprop_graph_final_opt = opt::Optimizer::MakeOptimizer("bprop_graph_final_opt", res, map);
@@ -229,7 +229,7 @@ void AddParallelRenormalize(OptPassGroupMap *map_a) {
     auto parallel_end_opt =
       find_if(map_a->begin(), map_a->end(), [](auto opt_pair) { return opt_pair.first == "grad"; });
     if (parallel_end_opt != map_a->end()) {
-      map_a->insert(parallel_end_opt, {"parallel_renormalize", opt::OptPassConfig::Renormalize()});
+      (void)map_a->insert(parallel_end_opt, {"parallel_renormalize", opt::OptPassConfig::Renormalize()});
     }
   }
 }
@@ -467,7 +467,7 @@ OptPassGroupMap GetOptPassesC(const opt::irpass::OptimizeIRPassLib &) {
   return OptPassGroupMap({{"renormalize", opt::OptPassConfig::Renormalize()}});
 }
 
-OptPassGroupMap GetControlPhases(const opt::irpass::OptimizeIRPassLib &irpass) {
+OptPassGroupMap GetControlPhases(const opt::irpass::OptimizeIRPassLib &) {
   opt::OptPassConfig control_group = opt::OptPassConfig(opt::irpass::ConvertSwitchReplacement());
   OptPassGroupMap map({
     {"control_group", control_group},
@@ -632,33 +632,11 @@ bool CconvPass(const ResourcePtr &res) {
 
 bool PipelineSplitPass(const ResourcePtr &res) { return PipelineSplit(res); }
 
-void UpdateFuncGraphParameter(const FuncGraphPtr &func_graph) {
-  MS_EXCEPTION_IF_NULL(func_graph);
-  std::vector<AnfNodePtr> new_paras;
-  for (const auto &param : func_graph->parameters()) {
-    auto param_node = param->cast<ParameterPtr>();
-    MS_EXCEPTION_IF_NULL(param_node);
-    if (param_node->has_default()) {
-      new_paras.push_back(param_node);
-      continue;
-    }
-    AbstractBasePtr par_abs = param_node->abstract();
-    MS_EXCEPTION_IF_NULL(par_abs);
-    if (par_abs->isa<abstract::AbstractUndetermined>() ||
-        (MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) && par_abs->BuildType() != nullptr &&
-         par_abs->BuildType()->isa<Number>())) {
-      new_paras.push_back(param_node);
-    }
-  }
-  func_graph->set_parameters(new_paras);
-}
-
 bool ValidatePass(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res);
   MS_EXCEPTION_IF_NULL(res->func_graph());
   FuncGraphPtr func_graph = res->func_graph();
   Validate(func_graph);
-  UpdateFuncGraphParameter(func_graph);
   return true;
 }
 

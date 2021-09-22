@@ -468,7 +468,7 @@ class PipelineCell(Cell):
         >>> net = PipelineCell(net, 4)
     """
     def __init__(self, network, micro_size):
-        super(PipelineCell, self).__init__()
+        super(PipelineCell, self).__init__(auto_prefix=False)
         self.network = network
         self.micro_inputs = nn.CellList()
         self.micro_size = micro_size
@@ -656,7 +656,7 @@ class _BroadCastCell(Cell):
         from mindspore import context
         self.map_ = C.Map()
         self.params = tuple(params)
-        if context.get_context("device_target") == "Ascend":
+        if context.get_context("device_target") == "Ascend" and context.get_context("mode") != context.PYNATIVE_MODE:
             rank_list = [id for id in range(0, get_group_size())]
             create_group("BroadcastWorldGroup", rank_list)
             self.broadcast = P.Broadcast(0, group="BroadcastWorldGroup")

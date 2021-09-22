@@ -29,6 +29,7 @@
 #include "utils/config_manager.h"
 #include "utils/convert_utils.h"
 #include "utils/ms_context.h"
+#include "utils/check_convert_utils.h"
 #include "transform/graph_ir/op_adapter_map.h"
 #include "ops/state_ops.h"
 #include "ops/array_ops.h"
@@ -1370,10 +1371,12 @@ void DfGraphConvertor::ProcessSubgraph(AnfNodePtr node, const std::vector<AnfNod
   converter.use_inputs_ = true;
   converter.inputs_ = inputs;
   (void)converter.ConvertAllNode().BuildGraph();
+#ifdef ENABLE_DUMP_IR
   std::string name = graph_node->ToString() + "_ge_graph.dot";
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
     converter.DrawComputeGraph(name);
   }
+#endif
   branches_map_[node.get()] = *(converter.df_graph_);
 }
 
@@ -1798,17 +1801,21 @@ void DfGraphConvertor::SaveParamFormat(const CNodePtr node) {
   if (IsValueNode<Primitive>(op)) {
     auto prim = GetValueNode<PrimitivePtr>(op);
     for (auto attr : prim->attrs()) {
-      if (attr.first == "format" && attr.second->ToString() == "NCDHW") {
+      if (attr.first == "format") {
+        if (attr.second->isa<Int64Imm>()) {
+          CheckAndConvertUtils::ConvertAttrValueToString(prim->name(), "format", &attr.second);
+        }
         std::string format = attr.second->ToString();
-        auto inputs_size = node->size();
-        for (size_t i = 1; i < inputs_size; i++) {
+        if (format != "NCDHW") {
+          break;
+        }
+        for (size_t i = 1; i < node->size(); i++) {
           auto input = node->input(i);
           if (input->isa<Parameter>()) {
             param_format_[input->DebugString()] = format;
             MS_LOG(DEBUG) << "Save Param " << input->DebugString() << " format: " << format;
           }
         }
-        continue;
       }
     }
   }
@@ -1872,7 +1879,6 @@ OperatorPtr DfGraphConvertor::ConvertValueNode(const ValueNodePtr node) {
     MS_LOG(WARNING) << "set attr value for const failed";
   }
 
-#if (defined ENABLE_GE)
   auto const_op = std::static_pointer_cast<Constant>(op);
   if (const_op == nullptr) {
     MS_LOG(ERROR) << "Get Constant operator failed";
@@ -1881,7 +1887,6 @@ OperatorPtr DfGraphConvertor::ConvertValueNode(const ValueNodePtr node) {
   auto ge_tensor = const_op->get_attr_value();
   auto ge_desc = ge_tensor.GetTensorDesc();
   (void)const_op->update_output_desc_y(ge_desc);
-#endif
 
   op_cache_[node.get()] = op;
   return op_cache_[node.get()];

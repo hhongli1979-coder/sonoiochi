@@ -16,12 +16,14 @@
 The module DbgServices provides offline debugger APIs.
 """
 
-import mindspore._mindspore_offline_debug as cds
+from mindspore._c_expression import security
 from mindspore.offline_debug.mi_validators import check_init, check_initialize, check_add_watchpoint,\
      check_remove_watchpoint, check_check_watchpoints, check_read_tensor_info, check_initialize_done, \
          check_tensor_info_init, check_tensor_data_init, check_tensor_base_data_init, check_tensor_stat_data_init,\
               check_watchpoint_hit_init, check_parameter_init
 from mindspore.offline_debug.mi_validator_helpers import replace_minus_one
+if not security.enable_security():
+    import mindspore._mindspore_offline_debug as cds
 
 
 def get_version():
@@ -35,7 +37,11 @@ def get_version():
         >>> from mindspore.ccsrc.debug.debugger.offline_debug import dbg_services
         >>> version = dbg_services.get_version()
     """
+    if security.enable_security():
+        raise ValueError("Offline debugger is not supported in security mode. " \
+                         "Please recompile mindspore without `-s on`.")
     return cds.DbgServices(False).GetVersion()
+
 
 class DbgLogger:
     """
@@ -75,6 +81,9 @@ class DbgServices():
 
     @check_init
     def __init__(self, dump_file_path, verbose=False):
+        if security.enable_security():
+            raise ValueError("Offline debugger is not supported in security mode. "\
+                             "Please recompile mindspore without `-s on`.")
         log.verbose = verbose
         log("in Python __init__, file path is ", dump_file_path)
         self.dump_file_path = dump_file_path
@@ -108,6 +117,40 @@ class DbgServices():
         log("in Python Initialize dump_file_path ", self.dump_file_path)
         self.initialized = True
         return self.dbg_instance.Initialize(net_name, self.dump_file_path, is_sync_mode, max_mem_usage)
+
+    def transform_check_node_list(self, info_name, info_param, node_name, check_node_list):
+        """
+        Transforming check_node_list based on info_name and info_param.
+
+        Args:
+            info_name (str): Info name of check_node_list, either 'rank_id', 'root_graph_id' or 'is_output'
+            info_param (list[int]): Info parameters of check_node_list, mapped to info_name.
+            node_name (str): Node name as key of check_node_list.
+            check_node_list (dict): Dictionary of node names (str or '*' to check all nodes) as key,
+                                    mapping to rank_id (list of ints or '*' to check all devices),
+                                    root_graph_id (list of ints or '*' to check all graphs) and is_output (bool).
+
+        Returns:
+            Transformed check_node_list.
+
+        Examples:
+        >>> from mindspore.offline_debug import dbg_services
+        >>> d = dbg_services.DbgServices(dump_file_path="dump_file_path",
+        >>>                              verbose=True)
+        >>> d_init = d.initialize(is_sync_mode=True)
+        >>> d_wp = d_init.transform_check_node_list(info_name="rank_id",
+        >>>                                         info_param=[0],
+        >>>                                         node_name="conv2.bias",
+        >>>                                         check_node_list={"conv2.bias" : {"rank_id": [0],
+        >>>                                                                         root_graph_id: [0],
+        >>>                                                                         "is_output": True}})
+        """
+        if info_name in ["rank_id", "root_graph_id"]:
+            if info_param in ["*"]:
+                check_node_list[node_name][info_name] = ["*"]
+            else:
+                check_node_list[node_name][info_name] = list(map(str, info_param))
+        return check_node_list
 
     @check_initialize_done
     @check_add_watchpoint
@@ -146,11 +189,7 @@ class DbgServices():
         log("in Python AddWatchpoint")
         for node_name, node_info in check_node_list.items():
             for info_name, info_param in node_info.items():
-                if info_name in ["rank_id", "root_graph_id"]:
-                    if info_param in ["*"]:
-                        check_node_list[node_name][info_name] = ["*"]
-                    else:
-                        check_node_list[node_name][info_name] = list(map(str, info_param))
+                check_node_list = self.transform_check_node_list(info_name, info_param, node_name, check_node_list)
         parameter_list_inst = []
         for elem in parameter_list:
             parameter_list_inst.append(elem.instance)
@@ -359,6 +398,7 @@ class DbgServices():
             tensor_stat_data_list_ret.append(tensor_stat_data)
         return tensor_stat_data_list_ret
 
+
 class TensorInfo():
     """
     Tensor Information class.
@@ -382,6 +422,9 @@ class TensorInfo():
 
     @check_tensor_info_init
     def __init__(self, node_name, slot, iteration, rank_id, root_graph_id, is_output=True):
+        if security.enable_security():
+            raise ValueError("Offline debugger is not supported in security mode. " \
+                             "Please recompile mindspore without `-s on`.")
         iteration = replace_minus_one(iteration)
         self.instance = cds.tensor_info(node_name, slot, iteration, rank_id, root_graph_id, is_output)
 
@@ -511,6 +554,7 @@ class TensorInfo():
 
         return self.instance.get_is_output()
 
+
 class TensorData():
     """
     TensorData class.
@@ -531,6 +575,9 @@ class TensorData():
 
     @check_tensor_data_init
     def __init__(self, data_ptr, data_size, dtype, shape):
+        if security.enable_security():
+            raise ValueError("Offline debugger is not supported in security mode." \
+                             "Please recompile mindspore without `-s on`.")
         self.instance = cds.tensor_data(data_ptr, data_size, dtype, shape)
 
     @property
@@ -609,6 +656,7 @@ class TensorData():
 
         return self.instance.get_shape()
 
+
 class TensorBaseData():
 
     """
@@ -627,6 +675,9 @@ class TensorBaseData():
     """
     @check_tensor_base_data_init
     def __init__(self, data_size, dtype, shape):
+        if security.enable_security():
+            raise ValueError("Offline debugger is not supported in security mode. " \
+                             "Please recompile mindspore without `-s on`.")
         self.instance = cds.TensorBaseData(data_size, dtype, shape)
 
     def __str__(self):
@@ -690,6 +741,8 @@ class TensorBaseData():
         """
 
         return self.instance.shape()
+
+
 class TensorStatData():
 
     """
@@ -727,6 +780,9 @@ class TensorStatData():
     @check_tensor_stat_data_init
     def __init__(self, data_size, dtype, shape, is_bool, max_value, min_value, avg_value, count,
                  neg_zero_count, pos_zero_count, nan_count, neg_inf_count, pos_inf_count, zero_count):
+        if security.enable_security():
+            raise ValueError("Offline debugger is not supported in security mode. " \
+                             "Please recompile mindspore without `-s on`.")
         self.instance = cds.TensorStatData(data_size, dtype, shape, is_bool, max_value,
                                            min_value, avg_value, count, neg_zero_count,
                                            pos_zero_count, nan_count, neg_inf_count,
@@ -1035,6 +1091,7 @@ class TensorStatData():
         """
         return self.instance.pos_inf_count()
 
+
 class WatchpointHit():
     """
     WatchpointHit class.
@@ -1064,6 +1121,9 @@ class WatchpointHit():
 
     @check_watchpoint_hit_init
     def __init__(self, name, slot, condition, watchpoint_id, parameters, error_code, rank_id, root_graph_id):
+        if security.enable_security():
+            raise ValueError("Offline debugger is not supported in security mode. " \
+                             "Please recompile mindspore without `-s on`.")
         parameter_list_inst = []
         for elem in parameters:
             parameter_list_inst.append(elem.instance)
@@ -1263,6 +1323,7 @@ class WatchpointHit():
 
         return self.instance.get_root_graph_id()
 
+
 class Parameter():
     """
     Parameter class.
@@ -1285,6 +1346,9 @@ class Parameter():
 
     @check_parameter_init
     def __init__(self, name, disabled, value, hit=False, actual_value=0.0):
+        if security.enable_security():
+            raise ValueError("Offline debugger is not supported in security mode. " \
+                             "Please recompile mindspore without `-s on`.")
         self.instance = cds.parameter(name, disabled, value, hit, actual_value)
 
     @property

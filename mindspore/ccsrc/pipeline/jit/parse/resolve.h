@@ -112,6 +112,20 @@ class PyObjectWrapper : public Named {
   py::object obj_;
 };
 
+// InterpretedObject class wrappers interpreted python object.
+class InterpretedObject : public PyObjectWrapper {
+ public:
+  explicit InterpretedObject(const py::object &obj, const std::string &name = "Interpreted object")
+      : PyObjectWrapper(obj, name) {}
+  ~InterpretedObject() override = default;
+  MS_DECLARE_PARENT(InterpretedObject, PyObjectWrapper);
+  abstract::AbstractBasePtr ToAbstract() override {
+    return std::make_shared<abstract::AbstractScalar>(shared_from_base<InterpretedObject>(),
+                                                      std::make_shared<External>());
+  }
+};
+using InterpretedObjectPtr = std::shared_ptr<InterpretedObject>;
+
 // ClassObject class wrappers dataclass
 class ClassObject : public PyObjectWrapper {
  public:

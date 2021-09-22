@@ -1,10 +1,6 @@
 add_definitions(-DPRIMITIVE_WRITEABLE)
 add_definitions(-DUSE_GLOG)
 
-if(MSLITE_ENABLE_ACL)
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wl,--allow-shlib-undefined")
-endif()
-
 set(CCSRC_SRC
         ${CCSRC_DIR}/backend/optimizer/common/pattern_engine.cc
         ${CCSRC_DIR}/backend/optimizer/common/visit.cc
@@ -14,7 +10,8 @@ set(CCSRC_SRC
 include_directories(${TOP_DIR}/mindspore/ccsrc/backend/kernel_compiler/cpu)
 
 if(NOT WIN32)
-    set(CMAKE_EXE_LINKER_FLAGS "-rdynamic")
+    set(CMAKE_C_FLAGS  "${CMAKE_C_FLAGS} -rdynamic -fvisibility=hidden")
+    set(CMAKE_CXX_FLAGS  "${CMAKE_CXX_FLAGS} -rdynamic -fvisibility=hidden")
 endif()
 
 file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
@@ -127,6 +124,10 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ../optimizer/graph/specify_graph_input_format.cc
         )
 
+if(NOT MSLITE_ENABLE_ACL)
+    list(APPEND CONVERTER_SRC "acl/stub/stub_acl_pass.cc")
+endif()
+
 add_subdirectory(../anf_exporter anf_exporter)
 add_subdirectory(parser/caffe)
 add_subdirectory(parser/tflite)
@@ -188,7 +189,10 @@ file(GLOB PROTO_FILE ""
         ${TOP_DIR}/third_party/proto/onnx/onnx.proto)
 
 ms_protobuf_generate(PROTO_SRCS PROTO_HDRS ${PROTO_FILE})
+
 add_library(proto_mid OBJECT ${PROTO_SRCS})
+target_compile_options(proto_mid PRIVATE "-Wno-array-bounds")
+
 set(TFLITE_FBS_FILES
         ${TOP_DIR}/third_party/proto/tensorflow/lite/schema.fbs
         )

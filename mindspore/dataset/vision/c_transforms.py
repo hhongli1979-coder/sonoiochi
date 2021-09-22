@@ -48,10 +48,10 @@ from PIL import Image
 import mindspore._c_dataengine as cde
 
 from .utils import Inter, Border, ImageBatchFormat, ConvertMode, SliceMode
-from .validators import check_prob, check_crop, check_center_crop, check_resize_interpolation, check_random_resize_crop, \
+from .validators import check_prob, check_crop, check_center_crop, check_resize_interpolation, \
     check_mix_up_batch_c, check_normalize_c, check_normalizepad_c, check_random_crop, check_random_color_adjust, \
     check_random_rotation, check_range, check_resize, check_rescale, check_pad, check_cutout, \
-    check_uniform_augment_cpp, check_convert_color, \
+    check_uniform_augment_cpp, check_convert_color, check_random_resize_crop, \
     check_bounding_box_augment_cpp, check_random_select_subpolicy_op, check_auto_contrast, check_random_affine, \
     check_random_solarize, check_soft_dvpp_decode_random_crop_resize_jpeg, check_positive_degrees, FLOAT_MAX_INTEGER, \
     check_cut_mix_batch_c, check_posterize, check_gaussian_blur, check_rotate, check_slice_patches, check_adjust_gamma
@@ -260,13 +260,54 @@ class ConvertColor(ImageTensorOperation):
     Args:
         convert_mode (ConvertMode): The mode of image channel conversion.
 
+            - ConvertMode.COLOR_BGR2BGRA, Add alpha channel to BGR image.
+
+            - ConvertMode.COLOR_RGB2RGBA, Add alpha channel to RGB image.
+
+            - ConvertMode.COLOR_BGRA2BGR, Remove alpha channel to BGR image.
+
+            - ConvertMode.COLOR_RGBA2RGB, Remove alpha channel to RGB image.
+
+            - ConvertMode.COLOR_BGR2RGBA, Convert BGR image to RGBA image.
+
+            - ConvertMode.COLOR_RGB2BGRA, Convert RGB image to BGRA image.
+
+            - ConvertMode.COLOR_RGBA2BGR, Convert RGBA image to BGR image.
+
+            - ConvertMode.COLOR_BGRA2RGB, Convert BGRA image to RGB image.
+
+            - ConvertMode.COLOR_BGR2RGB, Convert BGR image to RGB image.
+
+            - ConvertMode.COLOR_RGB2BGR, Convert RGB image to BGR image.
+
+            - ConvertMode.COLOR_BGRA2RGBA, Convert BGRA image to RGBA image.
+
+            - ConvertMode.COLOR_RGBA2BGRA, Convert RGBA image to BGRA image.
+
+            - ConvertMode.COLOR_BGR2GRAY, Convert BGR image to GRAY image.
+
+            - ConvertMode.COLOR_RGB2GRAY, Convert RGB image to GRAY image.
+
+            - ConvertMode.COLOR_GRAY2BGR, Convert GRAY image to BGR image.
+
+            - ConvertMode.COLOR_GRAY2RGB, Convert GRAY image to RGB image.
+
+            - ConvertMode.COLOR_GRAY2BGRA, Convert GRAY image to BGRA image.
+
+            - ConvertMode.COLOR_GRAY2RGBA, Convert GRAY image to RGBA image.
+
+            - ConvertMode.COLOR_BGRA2GRAY, Convert BGRA image to GRAY image.
+
+            - ConvertMode.COLOR_RGBA2GRAY, Convert RGBA image to GRAY image.
+
     Examples:
+        >>> import mindspore.dataset.vision.utils as mode
         >>> # Convert RGB images to GRAY images
-        >>> convert_op = c_vision.ConvertColor(ConvertMode.COLOR_RGB2GRAY)
+        >>> convert_op = c_vision.ConvertColor(mode.ConvertMode.COLOR_RGB2GRAY)
         >>> image_folder_dataset = image_folder_dataset.map(operations=convert_op,
         ...                                                 input_columns=["image"])
         >>> # Convert RGB images to BGR images
-        >>> convert_op = c_vision.ConvertColor(ConvertMode.COLOR_RGB2BGR)
+        >>> convert_op = c_vision.ConvertColor(mode.ConvertMode.COLOR_RGB2BGR)
         >>> image_folder_dataset_1 = image_folder_dataset_1.map(operations=convert_op,
         ...                                                     input_columns=["image"])
     """

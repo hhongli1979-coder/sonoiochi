@@ -17,203 +17,11 @@
 Note:
   SPONGE operators for new modules. This is an experimental interface that is subject to change and/or deletion.
 """
-
+import math
 from ..primitive import PrimitiveWithInfer, prim_attr_register
 from ..._checkparam import Rel
 from ..._checkparam import Validator as validator
 from ...common import dtype as mstype
-
-
-class RestrainForce(PrimitiveWithInfer):
-    """
-    Calculate the restraint force.
-
-    .. warning::
-        This is an experimental prototype that is subject to change and/or deletion.
-
-    Args:
-        atom_numbers(int32): the number of atoms n.
-        restrain_numbers(int32): the number of restrained atoms m.
-        factor(float32): the force constant of resilience when restrained atom is not at the reference coordinate.
-
-    Inputs:
-        - **restrain_list** (Tensor, int32) - [m, ], the atom index of each restrained atom.
-        - **uint_crd** (Tensor, uint32 ) - [n, 3], the unsigned int coordinate value of each atom.
-        - **uint_crd_ref** (Tensor, uint32) - [n, 3], the reference unsigned int coordinate of each atom.
-        - **scaler** (Tensor, float32) - [3,], the 3-D scale factor (x, y, z),
-          between the real space float coordinates and the unsigned int coordinates.
-
-    Outputs:
-        - **frc** (float32 Tensor) - [n, 3], the force felt by each atom.
-
-    Supported Platforms:
-        ``GPU``
-    """
-
-    @prim_attr_register
-    def __init__(self, restrain_numbers, atom_numbers, factor):
-        self.restrain_numbers = restrain_numbers
-        self.atom_numbers = atom_numbers
-        self.factor = factor
-        self.add_prim_attr('restrain_numbers', self.restrain_numbers)
-        self.add_prim_attr('atom_numbers', self.atom_numbers)
-        self.add_prim_attr('factor', self.factor)
-        self.init_prim_io_names(
-            inputs=['restrain_list', 'uint_crd', 'uint_crd_ref', 'scaler'],
-            outputs=['frc'])
-
-    def infer_shape(self, restrain_list_shape, uint_crd_shape, uint_crd_ref_shape, scaler_shape):
-        cls_name = self.name
-        n = self.atom_numbers
-        m = self.restrain_numbers
-        validator.check_int(len(uint_crd_shape), 2, Rel.EQ, "uint_crd_dim", cls_name)
-        validator.check_int(len(scaler_shape), 1, Rel.EQ, "scaler_dim", cls_name)
-        validator.check_int(len(uint_crd_ref_shape), 2, Rel.EQ, "atom_auint_crd_ref_dim", cls_name)
-        validator.check_int(len(restrain_list_shape), 1, Rel.EQ, "restrain_list_dim", cls_name)
-
-        validator.check_int(uint_crd_shape[0], n, Rel.EQ, "uint_crd_shape[0]", cls_name)
-        validator.check_int(uint_crd_shape[1], 3, Rel.EQ, "uint_crd_shape[1]", cls_name)
-        validator.check_int(scaler_shape[0], 3, Rel.EQ, "scaler_shape", cls_name)
-
-        validator.check_int(restrain_list_shape[0], m, Rel.EQ, "restrain_list_shape", cls_name)
-        validator.check_int(uint_crd_ref_shape[0], n, Rel.EQ, "uint_crd_ref_shape[0]", cls_name)
-        validator.check_int(uint_crd_ref_shape[1], 3, Rel.EQ, "uint_crd_ref_shape[1]", cls_name)
-        return [n, 3]
-
-    def infer_dtype(self, restrain_list_dtype, uint_crd_f_dtype, uint_crd_ref_dtype, scaler_f_type):
-        validator.check_tensor_dtype_valid('uint_crd_f', uint_crd_f_dtype, [mstype.uint32], self.name)
-        validator.check_tensor_dtype_valid('scaler_f', scaler_f_type, [mstype.float32], self.name)
-        validator.check_tensor_dtype_valid('restrain_list', restrain_list_dtype, [mstype.int32], self.name)
-        validator.check_tensor_dtype_valid('uint_crd_ref', uint_crd_ref_dtype, [mstype.int32], self.name)
-        return mstype.float32
-
-
-class RestrainEnergy(PrimitiveWithInfer):
-    """
-    Calculate the restrain energy.
-
-    .. warning::
-        This is an experimental prototype that is subject to change and/or deletion.
-
-    Args:
-        atom_numbers(int32): the number of atoms n.
-        restrain_numbers(int32): the number of restrained atoms m.
-        weight(float32): the force constant of resilience when restrained atom is not at the reference coordinate.
-
-    Inputs:
-        - **restrain_list** (Tensor, int32) - [m, ], the atom index of each restrained atom.
-        - **crd** (Tensor, float32) - [n, 3], the coordinate value of each atom.
-        - **crd_ref** (Tensor, float32) - [n, 3], the reference coordinate of each atom.
-        - **boxlength** (Tensor, float32) - [3,], the size of simulating system in each dimension (x, y, z).
-
-    Outputs:
-        - **ene** (float32 Tensor) - [n, ], the restrain energy of each atom.
-
-    Supported Platforms:
-        ``GPU``
-    """
-
-    @prim_attr_register
-    def __init__(self, restrain_numbers, atom_numbers, weight):
-        self.restrain_numbers = restrain_numbers
-        self.atom_numbers = atom_numbers
-        self.weight = weight
-        self.add_prim_attr('restrain_numbers', self.restrain_numbers)
-        self.add_prim_attr('atom_numbers', self.atom_numbers)
-        self.add_prim_attr('weight', self.weight)
-        self.init_prim_io_names(
-            inputs=['restrain_list', 'crd', 'crd_ref', 'boxlength'],
-            outputs=['ene'])
-
-    def infer_shape(self, restrain_list_shape, crd_shape, crd_ref_shape, boxlength_shape):
-        cls_name = self.name
-        n = self.atom_numbers
-        m = self.restrain_numbers
-        validator.check_int(len(crd_shape), 2, Rel.EQ, "crd_dim", cls_name)
-        validator.check_int(len(boxlength_shape), 1, Rel.EQ, "scaler_dim", cls_name)
-        validator.check_int(len(crd_ref_shape), 2, Rel.EQ, "crd_ref_shape_dim", cls_name)
-        validator.check_int(len(restrain_list_shape), 1, Rel.EQ, "restrain_list_dim", cls_name)
-
-        validator.check_int(crd_shape[0], n, Rel.EQ, "crd_shape[0]", cls_name)
-        validator.check_int(crd_shape[1], 3, Rel.EQ, "crd_shape[1]", cls_name)
-        validator.check_int(boxlength_shape[0], 3, Rel.EQ, "boxlength_shape", cls_name)
-
-        validator.check_int(restrain_list_shape[0], m, Rel.EQ, "restrain_list_shape", cls_name)
-        validator.check_int(crd_ref_shape[0], n, Rel.EQ, "crd_ref_shape[0]", cls_name)
-        validator.check_int(crd_ref_shape[1], 3, Rel.EQ, "crd_ref_shape[1]", cls_name)
-        return [n,]
-
-    def infer_dtype(self, restrain_list_dtype, crd_f_dtype, crd_ref_dtype, boxlength_type):
-        validator.check_tensor_dtype_valid('crd', crd_f_dtype, [mstype.float32], self.name)
-        validator.check_tensor_dtype_valid('boxlength', boxlength_type, [mstype.float32], self.name)
-        validator.check_tensor_dtype_valid('restrain_list', restrain_list_dtype, [mstype.int32], self.name)
-        validator.check_tensor_dtype_valid('crd_ref', crd_ref_dtype, [mstype.float32], self.name)
-        return mstype.float32
-
-
-class RestrainForceWithAtomEnergyVirial(PrimitiveWithInfer):
-    """
-    Calculate the restraint force, energy and virial.
-
-    .. warning::
-        This is an experimental prototype that is subject to change and/or deletion.
-
-    Args:
-        atom_numbers(int32): the number of atoms n.
-        restrain_numbers(int32): the number of restrained atoms m.
-        weight(float32): the force constant of resilience when restrained atom is not at the reference coordinate.
-
-    Inputs:
-        - **restrain_list** (Tensor, int32) - [m, ], the atom index of each restrained atom.
-        - **crd** (Tensor, float32) - [n, 3], the coordinate value of each atom.
-        - **crd_ref** (Tensor, float32) - [n, 3], the reference coordinate of each atom.
-        - **boxlength** (Tensor, float32) - [3,], the size of simulating system in each dimension (x, y, z).
-
-    Outputs:
-        - **atom_ene** (float32 Tensor) - [n, ], the restraint energy of each atom.
-        - **atom_virial** (float32 Tensor) - [n,], the virial caused by restraint force of each atom.
-        - **frc** (float32 Tensor) - [n, 3], the force felt by each atom.
-
-    Supported Platforms:
-        ``GPU``
-    """
-
-    @prim_attr_register
-    def __init__(self, restrain_numbers, atom_numbers, weight):
-        self.restrain_numbers = restrain_numbers
-        self.atom_numbers = atom_numbers
-        self.weight = weight
-        self.add_prim_attr('restrain_numbers', self.restrain_numbers)
-        self.add_prim_attr('atom_numbers', self.atom_numbers)
-        self.add_prim_attr('weight', self.weight)
-        self.init_prim_io_names(
-            inputs=['restrain_list', 'crd', 'crd_ref', 'boxlength'],
-            outputs=['atom_ene', 'atom_virial', 'frc'])
-
-    def infer_shape(self, restrain_list_shape, crd_shape, crd_ref_shape, boxlength_shape):
-        cls_name = self.name
-        n = self.atom_numbers
-        m = self.restrain_numbers
-        validator.check_int(len(crd_shape), 2, Rel.EQ, "crd_dim", cls_name)
-        validator.check_int(len(boxlength_shape), 1, Rel.EQ, "scaler_dim", cls_name)
-        validator.check_int(len(crd_ref_shape), 2, Rel.EQ, "crd_ref_shape_dim", cls_name)
-        validator.check_int(len(restrain_list_shape), 1, Rel.EQ, "restrain_list_dim", cls_name)
-
-        validator.check_int(crd_shape[0], n, Rel.EQ, "crd_shape[0]", cls_name)
-        validator.check_int(crd_shape[1], 3, Rel.EQ, "crd_shape[1]", cls_name)
-        validator.check_int(boxlength_shape[0], 3, Rel.EQ, "boxlength_shape", cls_name)
-
-        validator.check_int(restrain_list_shape[0], m, Rel.EQ, "restrain_list_shape", cls_name)
-        validator.check_int(crd_ref_shape[0], n, Rel.EQ, "crd_ref_shape[0]", cls_name)
-        validator.check_int(crd_ref_shape[1], 3, Rel.EQ, "crd_ref_shape[1]", cls_name)
-        return [n,], [n,], [n, 3]
-
-    def infer_dtype(self, restrain_list_dtype, crd_f_dtype, crd_ref_dtype, boxlength_type):
-        validator.check_tensor_dtype_valid('crd', crd_f_dtype, [mstype.float32], self.name)
-        validator.check_tensor_dtype_valid('boxlength', boxlength_type, [mstype.float32], self.name)
-        validator.check_tensor_dtype_valid('restrain_list', restrain_list_dtype, [mstype.int32], self.name)
-        validator.check_tensor_dtype_valid('crd_ref', crd_ref_dtype, [mstype.float32], self.name)
-        return mstype.float32, mstype.float32, mstype.float32
 
 
 class RefreshUintCrd(PrimitiveWithInfer):
@@ -224,19 +32,23 @@ class RefreshUintCrd(PrimitiveWithInfer):
         This is an experimental prototype that is subject to change and/or deletion.
 
     Args:
-        atom_numbers(int32): the number of atoms n.
-        half_exp_gamma_plus_half(float32): constant value (1.0 + exp(gamma * dt)) if Langvin-Liu thermostat is used,
-        where gamma is friction coefficient and dt is the simulation time step, 1.0 otherwise.
+        atom_numbers (int32): the number of atoms n.
+        half_exp_gamma_plus_half (float32): constant value (1.0 + exp(gamma * dt)) if Langvin-Liu thermostat is used,
+            where gamma is friction coefficient and dt is the simulation time step, 1.0 otherwise.
 
     Inputs:
-        - **crd** (Tensor, float32) - [n, 3], the coordinate value of each atom.
-        - **quarter_cof** (Tensor, float32) - [3, ], the 3-D scale factor (x, y, z)
-          between the real space float coordinates and the 0.25 times unsigned int coordinates.
-        - **test_frc** (Tensor, float32) - [n, 3], the constrained force calculated in last iteration.
-        - **mass_inverse** (Tensor, float32) - [n, ], the inverse value of mass of each atom.
+        - **crd** (Tensor) - The coordinate of each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **quarter_cof** (Tensor) - The 3-D scale factor.
+          The data type is float32 and the shape is :math:`(3,)`.
+        - **test_frc** (Tensor) - The constraint force.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **mass_inverse** (Tensor) - The inverse value of mass of each atom.
+          The data type is float32 and the shape is :math:`(n,)`.
 
     Outputs:
-        - **uint_crd** (Tensor, uint32) - [n, 3], the unsigned int coordinate of each atom after update.
+        - **uint_crd** (Tensor) - The unsigned int coordinate value of each atom.
+          The data type is uint32 and the shape is :math:`(n, 3)`.
 
     Supported Platforms:
         ``GPU``
@@ -244,6 +56,8 @@ class RefreshUintCrd(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, atom_numbers, half_exp_gamma_plus_half):
+        validator.check_value_type('atom_numbers', atom_numbers, int, self.name)
+        validator.check_value_type('half_exp_gamma_plus_half', half_exp_gamma_plus_half, float, self.name)
         self.atom_numbers = atom_numbers
         self.half_exp_gamma_plus_half = half_exp_gamma_plus_half
         self.add_prim_attr('atom_numbers', self.atom_numbers)
@@ -256,17 +70,17 @@ class RefreshUintCrd(PrimitiveWithInfer):
         cls_name = self.name
         n = self.atom_numbers
         validator.check_int(len(crd_shape), 2, Rel.EQ, "crd_dim", cls_name)
-        # validator.check_int(len(quarter_cof_shape), 1, Rel.EQ, "scaler_dim", cls_name)
-        # validator.check_int(len(test_frc_shape), 2, Rel.EQ, "crd_ref_shape_dim", cls_name)
-        # validator.check_int(len(restrain_list_shape), 1, Rel.EQ, "restrain_list_dim", cls_name)
+        validator.check_int(len(quarter_cof_shape), 1, Rel.EQ, "quarter_cof_dim", cls_name)
+        validator.check_int(len(test_frc_shape), 2, Rel.EQ, "test_frc_dim", cls_name)
+        validator.check_int(len(mass_inverse_shape), 1, Rel.EQ, "mass_inverse_dim", cls_name)
 
         validator.check_int(crd_shape[0], n, Rel.EQ, "crd_shape[0]", cls_name)
         validator.check_int(crd_shape[1], 3, Rel.EQ, "crd_shape[1]", cls_name)
-        # validator.check_int(boxlength_shape[0], 3, Rel.EQ, "boxlength_shape", cls_name)
+        validator.check_int(quarter_cof_shape[0], 3, Rel.EQ, "quarter_cof_shape", cls_name)
+        validator.check_int(test_frc_shape[0], n, Rel.EQ, "test_frc_shape[0]", cls_name)
+        validator.check_int(test_frc_shape[1], 3, Rel.EQ, "test_frc_shape[1]", cls_name)
+        validator.check_int(mass_inverse_shape[0], n, Rel.EQ, "mass_inverse_shape", cls_name)
 
-        # validator.check_int(restrain_list_shape[0], m, Rel.EQ, "restrain_list_shape", cls_name)
-        # validator.check_int(crd_ref_shape[0], n, Rel.EQ, "crd_ref_shape[0]", cls_name)
-        # validator.check_int(crd_ref_shape[1], 3, Rel.EQ, "crd_ref_shape[1]", cls_name)
         return [n, 3]
 
     def infer_dtype(self, crd_dtype, quarter_cof_dtype, test_frc_dtype, mass_inverse_dtype):
@@ -285,23 +99,30 @@ class ConstrainForceCycleWithVirial(PrimitiveWithInfer):
         This is an experimental prototype that is subject to change and/or deletion.
 
     Args:
-        atom_numbers(int32): the number of atoms n.
-        constrain_pair_numbers(int32): the number of constrain pairs m.
+        atom_numbers (int32): the number of atoms n.
+        constrain_pair_numbers (int32): the number of constrain pairs m.
 
     Inputs:
-        - **uint_crd** (Tensor, uint32 ) - [n, 3], the unsigned int coordinate value of each atom.
-        - **scaler** (Tensor, float32) - [3,], the 3-D scale factor (x, y, z),
-          between the real space float coordinates and the unsigned int coordinates.
-        - **pair_dr** (Tensor, float32) - [m, 3], the displacement vector of each constrained atom pair.
-        - **atom_i_serials** (Tensor, int32) - [m,], the first atom index of each constrained atom pair.
-        - **atom_j_serials** (Tensor, int32) - [m,], the second atom index of each constrained atom pair.
-        - **constant_rs** (Tensor, float32) - [m,], the constrained distance of each constrained atom pair.
-        - **constrain_ks** (Tensor, float32) - [m,], m1 * m2/ (m1 + m2) of each constrained atom pair.
+        - **uint_crd** (Tensor) - The unsigned int coordinate value of each atom.
+          The data type is uint32 and the shape is :math:`(n, 3)`.
+        - **scaler** (Tensor) - The 3-D scale factor (x, y, z),
+          The data type is float32 and the shape is :math:`(3,)`.
+        - **pair_dr** (Tensor) - The displacement vector of each constrained atom pair.
+          The data type is float32 and the shape is :math:`(m, 3)`.
+        - **atom_i_serials** (Tensor) - The first atom index of each constrained atom pair.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **atom_j_serials** (Tensor) - The second atom index of each constrained atom pair.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **constant_rs** (Tensor) - The constrained distance of each constrained atom pair.
+          The data type is float32 and the shape is :math:`(m,)`.
+        - **constrain_ks** (Tensor) - The coefficient of each constrained atom pair.
+          The data type is float32 and the shape is :math:`(m,)`.
 
     Outputs:
-        - **test_frc** (Tensor, float32) - [n, 3], the constraint force on each atom.
-        - **atom_virial** (Tensor, float32) - [n,], the virial caused by constraint force of each atom.
-
+        - **test_frc** (Tensor) - The constraint force.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **atom_virial** (Tensor) - The virial caused by constraint force of each atom.
+          The data type is float32 and the shape is :math:`(m,)`.
 
     Supported Platforms:
         ``GPU``
@@ -309,6 +130,8 @@ class ConstrainForceCycleWithVirial(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, atom_numbers, constrain_pair_numbers):
+        validator.check_value_type('atom_numbers', atom_numbers, int, self.name)
+        validator.check_value_type('constrain_pair_numbers', constrain_pair_numbers, int, self.name)
         self.atom_numbers = atom_numbers
         self.constrain_pair_numbers = constrain_pair_numbers
         self.add_prim_attr('atom_numbers', self.atom_numbers)
@@ -325,11 +148,21 @@ class ConstrainForceCycleWithVirial(PrimitiveWithInfer):
         m = self.constrain_pair_numbers
         validator.check_int(len(uint_crd_shape), 2, Rel.EQ, "uint_crd_dim", cls_name)
         validator.check_int(len(scaler_shape), 1, Rel.EQ, "scaler_dim", cls_name)
+        validator.check_int(len(pair_dr_shape), 2, Rel.EQ, "pair_dr_dim", cls_name)
+        validator.check_int(len(atom_i_serials_shape), 1, Rel.EQ, "atom_i_serials_dim", cls_name)
+        validator.check_int(len(atom_j_serials_shape), 1, Rel.EQ, "atom_j_serials_dim", cls_name)
+        validator.check_int(len(constant_rs_shape), 1, Rel.EQ, "constant_rs_dim", cls_name)
+        validator.check_int(len(constrain_ks_shape), 1, Rel.EQ, "constrain_ks_dim", cls_name)
 
         validator.check_int(uint_crd_shape[0], n, Rel.EQ, "uint_crd_shape[0]", cls_name)
         validator.check_int(uint_crd_shape[1], 3, Rel.EQ, "uint_crd_shape[1]", cls_name)
         validator.check_int(scaler_shape[0], 3, Rel.EQ, "scaler_shape", cls_name)
-
+        validator.check_int(pair_dr_shape[0], m, Rel.EQ, "pair_dr_shape[0]", cls_name)
+        validator.check_int(pair_dr_shape[1], 3, Rel.EQ, "pair_dr_shape[1]", cls_name)
+        validator.check_int(atom_i_serials_shape[0], m, Rel.EQ, "atom_i_serials_shape", cls_name)
+        validator.check_int(atom_j_serials_shape[0], m, Rel.EQ, "atom_j_serials_shape", cls_name)
+        validator.check_int(constant_rs_shape[0], m, Rel.EQ, "constant_rs_shape", cls_name)
+        validator.check_int(constrain_ks_shape[0], m, Rel.EQ, "constrain_ks_shape", cls_name)
         return [n, 3], [m,]
 
     def infer_dtype(self, uint_crd_dtype, scaler_dtype, pair_dr_dtype, atom_i_serials_dtype,
@@ -352,22 +185,28 @@ class LastCrdToDr(PrimitiveWithInfer):
         This is an experimental prototype that is subject to change and/or deletion.
 
     Args:
-        atom_numbers(int32): the number of atoms n.
-        constrain_pair_numbers(int32): the number of constrain pairs m.
+        atom_numbers (int32): the number of atoms n.
+        constrain_pair_numbers (int32): the number of constrain pairs m.
 
     Inputs:
-        - **crd** (Tensor, float32) - [n, 3], the coordinate of each atom.
-        - **uint_dr_to_dr** (Tensor, float32) - [3,], the 3-D scale factor (x, y, z)
-          between the unsigned int value and the real space coordinates.
-        - **quarter_cof** (Tensor, float32) - [3,], the 3-D scale factor (x, y, z)
-          between the real space float coordinates and the 0.25 times unsigned int coordinates.
-        - **atom_i_serials** (Tensor, int32) - [m,], the first atom index of each constrained atom pair.
-        - **atom_j_serials** (Tensor, int32) - [m,], the second atom index of each constrained atom pair.
-        - **constant_rs** (Tensor, float32) - [m,], the constrained distance of each constrained atom pair.
-        - **constrain_ks** (Tensor, float32) - [m,], m1 * m2/ (m1 + m2) of each constrained atom pair.
+        - **crd** (Tensor) - The coordinate of each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **quarter_cof** (Tensor) - The 3-D scale factor.
+          The data type is float32 and the shape is :math:`(3,)`.
+        - **uint_dr_to_dr** (Tensor) - The 3-D scale factor (x, y, z)
+          The data type is int32 and the shape is :math:`(3,)`..
+        - **atom_i_serials** (Tensor) - The first atom index of each constrained atom pair.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **atom_j_serials** (Tensor) - The second atom index of each constrained atom pair.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **constant_rs** (Tensor) - The constrained distance of each constrained atom pair.
+          The data type is float32 and the shape is :math:`(m,)`.
+        - **constrain_ks** (Tensor) - The coefficient of each constrained atom pair.
+          The data type is float32 and the shape is :math:`(m,)`.
 
     Outputs:
-        - **pair_dr** (Tensor, float32) - [m, 3], the displacement vector of each constrained atom pair.
+        - **pair_dr** (Tensor) - The displacement vector of each constrained atom pair.
+          The data type is float32 and the shape is :math:`(m, 3)`.
 
     Supported Platforms:
         ``GPU``
@@ -375,6 +214,8 @@ class LastCrdToDr(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, atom_numbers, constrain_pair_numbers):
+        validator.check_value_type('atom_numbers', atom_numbers, int, self.name)
+        validator.check_value_type('constrain_pair_numbers', constrain_pair_numbers, int, self.name)
         self.constrain_pair_numbers = constrain_pair_numbers
         self.atom_numbers = atom_numbers
         self.add_prim_attr('constrain_pair_numbers', self.constrain_pair_numbers)
@@ -390,10 +231,20 @@ class LastCrdToDr(PrimitiveWithInfer):
         m = self.constrain_pair_numbers
         validator.check_int(len(crd_shape), 2, Rel.EQ, "crd_dim", cls_name)
         validator.check_int(len(quarter_cof_shape), 1, Rel.EQ, "quarter_cof_dim", cls_name)
+        validator.check_int(len(uint_dr_to_dr_shape), 1, Rel.EQ, "quarter_cof_dim", cls_name)
+        validator.check_int(len(atom_i_serials_shape), 1, Rel.EQ, "atom_i_serials_dim", cls_name)
+        validator.check_int(len(atom_j_serials_shape), 1, Rel.EQ, "atom_j_serials_dim", cls_name)
+        validator.check_int(len(constant_rs_shape), 1, Rel.EQ, "constant_rs_dim", cls_name)
+        validator.check_int(len(constrain_ks_shape), 1, Rel.EQ, "constrain_ks_dim", cls_name)
 
         validator.check_int(crd_shape[0], n, Rel.EQ, "crd_shape[0]", cls_name)
         validator.check_int(crd_shape[1], 3, Rel.EQ, "crd_shape[1]", cls_name)
         validator.check_int(quarter_cof_shape[0], 3, Rel.EQ, "quarter_cof_shape", cls_name)
+        validator.check_int(uint_dr_to_dr_shape[0], 3, Rel.EQ, "uint_dr_to_dr_shape", cls_name)
+        validator.check_int(atom_i_serials_shape[0], m, Rel.EQ, "atom_i_serials_shape", cls_name)
+        validator.check_int(atom_j_serials_shape[0], m, Rel.EQ, "atom_j_serials_shape", cls_name)
+        validator.check_int(constant_rs_shape[0], m, Rel.EQ, "constant_rs_shape", cls_name)
+        validator.check_int(constrain_ks_shape[0], m, Rel.EQ, "constrain_ks_shape", cls_name)
 
         return [m, 3]
 
@@ -417,20 +268,25 @@ class RefreshCrdVel(PrimitiveWithInfer):
         This is an experimental prototype that is subject to change and/or deletion.
 
     Args:
-        atom_numbers(int32): the number of atoms n.
-        dt_inverse(float32): the inverse value of simulation time step.
-        dt(float32): the simulation time step.
-        exp_gamma(float32): constant value exp(gamma * dt).
-        half_exp_gamma_plus_half(float32): constant value (1 + exp_gamma)/2.
+        atom_numbers (int32): the number of atoms n.
+        dt_inverse (float32): the inverse value of simulation time step.
+        dt (float32): the simulation time step.
+        exp_gamma (float32): constant value exp(gamma * dt).
+        half_exp_gamma_plus_half (float32): constant value (1 + exp_gamma)/2.
 
     Inputs:
-        - **crd** (Tensor, float32) - [n, 3], the coordinate of each atom.
-        - **vel** (Tensor, float32) - [n, 3], the velocity of each atom.
-        - **test_frc** (Tensor, float32) - [n, 3], the constraint force calculated in the last oteration.
-        - **mass_inverse** (Tensor, float32) - [n, ], the inverse value of mass of each atom.
+        - **crd** (Tensor) - The coordinate of each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **vel** (Tensor) - The velocity of each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **test_frc** (Tensor) - The constraint force calculated in the last oteration.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **mass_inverse** (Tensor) - The inverse value of mass of each atom.
+          The data type is float32 and the shape is :math:`(n,)`.
 
     Outputs:
-        - **res** ()
+        - **res** (Tensor) - The return value after updating successfully.
+          The data type is float32 and the shape is :math:`(1,)`.
 
     Supported Platforms:
         ``GPU``
@@ -438,6 +294,11 @@ class RefreshCrdVel(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, atom_numbers, dt_inverse, dt, exp_gamma, half_exp_gamma_plus_half):
+        validator.check_value_type('atom_numbers', atom_numbers, int, self.name)
+        validator.check_value_type('dt', dt, float, self.name)
+        validator.check_value_type('dt_inverse', dt_inverse, float, self.name)
+        validator.check_value_type('exp_gamma', dt, float, self.name)
+        validator.check_value_type('half_exp_gamma_plus_half', half_exp_gamma_plus_half, float, self.name)
         self.atom_numbers = atom_numbers
         self.dt_inverse = dt_inverse
         self.dt = dt
@@ -457,11 +318,16 @@ class RefreshCrdVel(PrimitiveWithInfer):
         n = self.atom_numbers
         validator.check_int(len(crd_shape), 2, Rel.EQ, "crd_dim", cls_name)
         validator.check_int(len(vel_shape), 2, Rel.EQ, "vel_dim", cls_name)
+        validator.check_int(len(test_frc_shape), 2, Rel.EQ, "test_frc_dim", cls_name)
+        validator.check_int(len(mass_inverse_shape), 1, Rel.EQ, "mass_inverse_dim", cls_name)
 
         validator.check_int(crd_shape[0], n, Rel.EQ, "crd_shape[0]", cls_name)
         validator.check_int(crd_shape[1], 3, Rel.EQ, "crd_shape[1]", cls_name)
         validator.check_int(vel_shape[0], n, Rel.EQ, "vel_shape[0]", cls_name)
         validator.check_int(vel_shape[1], 3, Rel.EQ, "vel_shape[1]", cls_name)
+        validator.check_int(test_frc_shape[0], n, Rel.EQ, "test_frc_shape[0]", cls_name)
+        validator.check_int(test_frc_shape[1], 3, Rel.EQ, "test_frc_shape[1]", cls_name)
+        validator.check_int(mass_inverse_shape[0], n, Rel.EQ, "mass_inverse_shape[0]", cls_name)
         return [1,]
 
     def infer_dtype(self, crd_dtype, vel_dtype, test_frc_dtype, mass_inverse_dtype):
@@ -480,15 +346,19 @@ class CalculateNowrapCrd(PrimitiveWithInfer):
         This is an experimental prototype that is subject to change and/or deletion.
 
     Args:
-        atom_numbers(int32): the number of atoms n.
+        atom_numbers (int32): the number of atoms n.
 
     Inputs:
-        - **crd** (Tensor, float32) - [n, 3], the coordinate of each atom.
-        - **box** (Tensor, float32) - [3, ], the 3-D size of system.
-        - **box_map_times** (Tensor, int32) - [n, 3], The number of times each atom has crossed the box.
+        - **crd** (Tensor) - The coordinate of each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **box** (Tensor) - The 3-D size of system.
+          The data type is float32 and the shape is :math:`(3, )`.
+        - **box_map_times** (Tensor) - The number of times each atom has crossed the box.
+          The data type is int32 and the shape is :math:`(n, 3)`.
 
     Outputs:
-        - **nowrap_crd** (Tensor, float32) - [n, 3], the inside-box periodic image of each atom.
+        - **nowrap_crd** (Tensor) - The inside-box periodic image of each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
 
     Supported Platforms:
         ``GPU``
@@ -496,6 +366,7 @@ class CalculateNowrapCrd(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, atom_numbers):
+        validator.check_value_type('atom_numbers', atom_numbers, int, self.name)
         self.atom_numbers = atom_numbers
         self.add_prim_attr('atom_numbers', self.atom_numbers)
         self.init_prim_io_names(
@@ -506,9 +377,14 @@ class CalculateNowrapCrd(PrimitiveWithInfer):
         cls_name = self.name
         n = self.atom_numbers
         validator.check_int(len(crd_shape), 2, Rel.EQ, "crd_dim", cls_name)
+        validator.check_int(len(box_shape), 1, Rel.EQ, "box_dim", cls_name)
+        validator.check_int(len(box_map_times_shape), 2, Rel.EQ, "box_map_times_dim", cls_name)
 
         validator.check_int(crd_shape[0], n, Rel.EQ, "crd_shape[0]", cls_name)
         validator.check_int(crd_shape[1], 3, Rel.EQ, "crd_shape[1]", cls_name)
+        validator.check_int(box_shape[0], 3, Rel.EQ, "box_shape[0]", cls_name)
+        validator.check_int(box_map_times_shape[0], n, Rel.EQ, "box_map_times_shape[0]", cls_name)
+        validator.check_int(box_map_times_shape[1], 3, Rel.EQ, "box_map_times_shape[1]", cls_name)
         return [n, 3]
 
     def infer_dtype(self, crd_dtype, box_dtype, box_map_times_dtype):
@@ -527,17 +403,21 @@ class RefreshBoxmapTimes(PrimitiveWithInfer):
         This is an experimental prototype that is subject to change and/or deletion.
 
     Args:
-        atom_numbers(int32): the number of atoms n.
+        atom_numbers (int32): the number of atoms n.
 
     Inputs:
-        - **crd** (Tensor, float32) - [n, 3], the coordinate of each atom.
-        - **old_crd** (Tensor, float32) - [n, 3], the coordinate of each atom at last update.
-        - **box_length_inverse** (Tensor, float32) - [3,], the inverse value of box length in 3 dimensions.
-        - **box_map_times** (Tensor, int32) - [n, 3], The number of times each atom has crossed the box
-        since the last update in 3 dimensions.
+        - **crd** (Tensor) - The coordinate of each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **old_crd** (Tensor) - The coordinate of each atom at last update.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **box_length_inverse** (Tensor) - The inverse value of box length in 3 dimensions.
+          The data type is float32 and the shape is :math:`(3,)`.
+        - **box_map_times** (Tensor) - The number of times each atom has crossed the box.
+          The data type is int32 and the shape is :math:`(n, 3)`.
 
     Outputs:
-        - **res** ()
+        - **res** (Tensor) - The return value after updating successfully.
+          The data type is float32 and the shape is :math:`(1,)`.
 
     Supported Platforms:
         ``GPU``
@@ -545,6 +425,7 @@ class RefreshBoxmapTimes(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, atom_numbers):
+        validator.check_value_type('atom_numbers', atom_numbers, int, self.name)
         self.atom_numbers = atom_numbers
         self.add_prim_attr('atom_numbers', self.atom_numbers)
         self.init_prim_io_names(
@@ -556,11 +437,16 @@ class RefreshBoxmapTimes(PrimitiveWithInfer):
         n = self.atom_numbers
         validator.check_int(len(crd_shape), 2, Rel.EQ, "crd_dim", cls_name)
         validator.check_int(len(old_crd_shape), 2, Rel.EQ, "old_crd_dim", cls_name)
+        validator.check_int(len(box_length_inverse_shape), 1, Rel.EQ, "box_length_inverse_dim", cls_name)
+        validator.check_int(len(box_map_times_shape), 2, Rel.EQ, "box_map_times_dim", cls_name)
 
         validator.check_int(crd_shape[0], n, Rel.EQ, "crd_shape[0]", cls_name)
         validator.check_int(crd_shape[1], 3, Rel.EQ, "crd_shape[1]", cls_name)
         validator.check_int(old_crd_shape[0], n, Rel.EQ, "old_crd_shape[0]", cls_name)
         validator.check_int(old_crd_shape[1], 3, Rel.EQ, "old_crd_shape[1]", cls_name)
+        validator.check_int(box_length_inverse_shape[0], 3, Rel.EQ, "box_length_inverse_shape[0]", cls_name)
+        validator.check_int(box_map_times_shape[0], n, Rel.EQ, "box_map_times_shape[0]", cls_name)
+        validator.check_int(box_map_times_shape[1], 3, Rel.EQ, "box_map_times_shape[1]", cls_name)
         return [1,]
 
     def infer_dtype(self, crd_dtype, old_crd_dtype, box_length_inverse_dtype, box_map_times_dtype):
@@ -581,14 +467,17 @@ class Totalc6get(PrimitiveWithInfer):
         This is an experimental prototype that is subject to change and/or deletion.
 
     Args:
-        atom_numbers(int32): the number of atoms n.
+        atom_numbers (int32): the number of atoms n.
 
     Inputs:
-        - **atom_lj_type**(Tensor, int32) - [n, 3], the Lennard-Jones type of each atom.
-        - **lj_b** (Tensor, float32) - [m*(m+1)/2, ], the attraction coefficient.
+        - **atom_lj_type** (Tensor) - The Lennard-Jones type of each atom.
+          The data type is float32 and the shape is :math:`(n,)`.
+        - **lj_b** (Tensor) - The attraction coefficient of each type. the number of pair atoms is m.
+          The data type is float32 and the shape is :math:`(m,)`.
 
     Outputs:
-        - **factor** (float32) - the average dispersion constant of Lennard-Jones interaction.
+        - **factor** (Tensor) - The average dispersion constant of Lennard-Jones interaction.
+          The data type is float32 and the shape is :math:`(1,)`.
 
     Supported Platforms:
         ``GPU``
@@ -596,6 +485,7 @@ class Totalc6get(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, atom_numbers):
+        validator.check_value_type('atom_numbers', atom_numbers, int, self.name)
         self.atom_numbers = atom_numbers
         self.add_prim_attr('atom_numbers', self.atom_numbers)
         self.init_prim_io_names(
@@ -603,6 +493,11 @@ class Totalc6get(PrimitiveWithInfer):
             outputs=['factor'])
 
     def infer_shape(self, atom_lj_type, lj_b):
+        cls_name = self.name
+        n = self.atom_numbers
+        validator.check_int(len(atom_lj_type), 1, Rel.EQ, "atom_lj_type_dim", cls_name)
+        validator.check_int(len(lj_b), 1, Rel.EQ, "LJ_b_dim", cls_name)
+        validator.check_int(atom_lj_type[0], n, Rel.EQ, "atom_lj_type_shape[0]", cls_name)
         return [1,]
 
     def infer_dtype(self, atom_lj_type, lj_b):
@@ -619,14 +514,17 @@ class CrdToUintCrdQuarter(PrimitiveWithInfer):
         This is an experimental prototype that is subject to change and/or deletion.
 
     Args:
-        atom_numbers(int32): the number of atoms n.
+        atom_numbers (int32): the number of atoms n.
 
     Inputs:
-        - **crd_to_uint_crd_cof** (Tensor, float32) - [3,], the .
-        - **crd** (Tensor, float32) - [n, 3], the coordinate of each atom.
+        - **crd_to_uint_crd_cof** (Tensor) - The crd_to_uint_crd coefficient.
+          The data type is float32 and the shape is :math:`(3,)`.
+        - **crd** (Tensor) - The coordinate of each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
 
     Outputs:
-        - **output** (uint32)
+        - **output** (Tensor) - The unsigned int coordinates.
+          The data type is unsigned int32 and the shape is :math:`(n, 3)`.
 
     Supported Platforms:
         ``GPU``
@@ -634,7 +532,8 @@ class CrdToUintCrdQuarter(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, atom_numbers):
-        """Initialize CrdToUintCrdQuarter."""
+        """Initialize CrdToUintCrdQuarter"""
+        validator.check_value_type('atom_numbers', atom_numbers, int, self.name)
         self.atom_numbers = atom_numbers
         self.add_prim_attr('atom_numbers', self.atom_numbers)
         self.init_prim_io_names(
@@ -642,8 +541,12 @@ class CrdToUintCrdQuarter(PrimitiveWithInfer):
             outputs=['output'])
 
     def infer_shape(self, crd_to_uint_crd_cof, crd):
+        cls_name = self.name
+        n = self.atom_numbers
+        validator.check_int(len(crd), 2, Rel.EQ, "crd_dim", cls_name)
+        validator.check_int(len(crd_to_uint_crd_cof), 1, Rel.EQ, "crd_to_uint_crd_cof_dim", cls_name)
         validator.check_int(crd_to_uint_crd_cof[0], 3, Rel.EQ, "crd_to_uint_crd_cof_shape", self.name)
-        validator.check_int(crd[0], self.atom_numbers, Rel.EQ, "crd[0]", self.name)
+        validator.check_int(crd[0], n, Rel.EQ, "crd[0]", self.name)
         validator.check_int(crd[1], 3, Rel.EQ, "crd[1]", self.name)
         return crd
 
@@ -668,27 +571,33 @@ class MDIterationLeapFrogLiujianWithMaxVel(PrimitiveWithInfer):
         This is an experimental prototype that is subject to change and/or deletion.
 
     Args:
-        atom_numbers(int32): the number of atoms n.
-        dt(float32): time step for finite difference.
-        half_dt(float32): half of time step for finite difference.
-        exp_gamma(float32): parameter in Liu's dynamic, exp(-gamma_ln * dt).
-        max_vel(float32): the maximum velocity limit.
+        atom_numbers (int32): the number of atoms n.
+        dt (float32): time step for finite difference.
+        half_dt (float32): half of time step for finite difference.
+        exp_gamma (float32): parameter in Liu's dynamic, exp(-gamma_ln * dt).
+        max_vel (float32): the maximum velocity limit.
 
     Inputs:
-        - **inverse_mass** (Tensor, float32) - [n,], the inverse value of
-        mass of each atom.
-        - **sqrt_mass_inverse** (Tensor, float32) - [n,], the inverse square root value
-        of effect mass in Liu's dynamics of each atom.
-        - **vel** (Tensor, float32) - [n, 3], the velocity of each atom.
-        - **crd** (Tensor, float32) - [n, 3], the coordinate of each atom.
-        - **frc** (Tensor, float32) - [n, 3], the force felt by each atom.
-        - **acc** (Tensor, float32) - [n, 3], the acceleration of each atom.
-        - **rand_state** (Tensor, float32) - [math.ceil(atom_numbers * 3.0 / 4.0) * 16,], random state to generate
-        random force.
-        - **rand_frc** (Tensor, float32) - [n, 3], the random forces.
+        - **inverse_mass** (Tensor) - The inverse value of mass of each atom.
+          The data type is float32 and the shape is :math:`(n,)`.
+        - **sqrt_mass_inverse** (Tensor) - The inverse sqrt of the mass in Liu's dynamics of each atom.
+          The data type is float32 and the shape is :math:`(n,)`.
+        - **vel** (Tensor) - The velocity of each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **crd** (Tensor) - The coordinate of each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **frc** (Tensor) - The force felt by each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **acc** (Tensor) - The acceleration of each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **rand_state** (Tensor) - Random state to generate random force.
+          The data type is float32 and the shape is :math:`(math.ceil(n * 3.0 / 4.0) * 16, )`.
+        - **rand_frc** (Tensor) - The random forces.
+          The data type is float32 and the shape is :math:`(n, 3)`.
 
     Outputs:
-        - **output** (float32)
+        - **output** (float32) - The output coordinate of each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
 
     Supported Platforms:
         ``GPU``
@@ -696,7 +605,12 @@ class MDIterationLeapFrogLiujianWithMaxVel(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, atom_numbers, half_dt, dt, exp_gamma, max_vel):
-        """Initialize MDIterationLeapFrogLiujian."""
+        """Initialize MDIterationLeapFrogLiujian"""
+        validator.check_value_type('atom_numbers', atom_numbers, int, self.name)
+        validator.check_value_type('half_dt', half_dt, float, self.name)
+        validator.check_value_type('dt', dt, float, self.name)
+        validator.check_value_type('exp_gamma', exp_gamma, float, self.name)
+        validator.check_value_type('max_vel', max_vel, float, self.name)
         self.atom_numbers = atom_numbers
         self.half_dt = half_dt
         self.dt = dt
@@ -714,10 +628,27 @@ class MDIterationLeapFrogLiujianWithMaxVel(PrimitiveWithInfer):
 
     def infer_shape(self, inverse_mass, sqrt_mass_inverse, vel, crd, frc, acc, rand_state, rand_frc):
         n = self.atom_numbers
-        validator.check_int(len(inverse_mass), 1, Rel.EQ, "inverse_mass", self.name)
-        validator.check_int(len(sqrt_mass_inverse), 1, Rel.EQ, "sqrt_mass_inverse", self.name)
+        validator.check_int(len(inverse_mass), 1, Rel.EQ, "inverse_mass_dim", self.name)
+        validator.check_int(len(sqrt_mass_inverse), 1, Rel.EQ, "sqrt_mass_inverse_dim", self.name)
+        validator.check_int(len(rand_state), 1, Rel.EQ, "rand_state_dim", self.name)
+        validator.check_int(len(rand_frc), 2, Rel.EQ, "rand_frc_dim", self.name)
+        validator.check_int(len(vel), 2, Rel.EQ, "vel_dim", self.name)
+        validator.check_int(len(crd), 2, Rel.EQ, "crd_dim", self.name)
+        validator.check_int(len(frc), 2, Rel.EQ, "frc_dim", self.name)
+        validator.check_int(len(acc), 2, Rel.EQ, "acc_dim", self.name)
         validator.check_int(inverse_mass[0], n, Rel.EQ, "inverse_mass", self.name)
         validator.check_int(sqrt_mass_inverse[0], n, Rel.EQ, "sqrt_mass_inverse", self.name)
+        validator.check_int(vel[0], n, Rel.EQ, "vel_shape[0]", self.name)
+        validator.check_int(vel[1], 3, Rel.EQ, "vel_shape[1]", self.name)
+        validator.check_int(crd[0], n, Rel.EQ, "crd_shape[0]", self.name)
+        validator.check_int(crd[1], 3, Rel.EQ, "crd_shape[1]", self.name)
+        validator.check_int(frc[0], n, Rel.EQ, "frc_shape[0]", self.name)
+        validator.check_int(frc[1], 3, Rel.EQ, "frc_shape[1]", self.name)
+        validator.check_int(acc[0], n, Rel.EQ, "acc_shape[0]", self.name)
+        validator.check_int(acc[1], 3, Rel.EQ, "acc_shape[1]", self.name)
+        validator.check_int(rand_frc[0], n, Rel.EQ, "rand_frc_shape[0]", self.name)
+        validator.check_int(rand_frc[1], 3, Rel.EQ, "rand_frc_shape[1]", self.name)
+        validator.check_int(rand_state[0], math.ceil(self.atom_numbers * 3 / 4.0) * 16, Rel.EQ, "rand_state", self.name)
         return [self.atom_numbers, 3]
 
     def infer_dtype(self, inverse_mass, sqrt_mass_inverse, vel, crd, frc, acc, rand_state, rand_frc):
@@ -728,6 +659,7 @@ class MDIterationLeapFrogLiujianWithMaxVel(PrimitiveWithInfer):
         validator.check_tensor_dtype_valid('frc', frc, [mstype.float32], self.name)
         validator.check_tensor_dtype_valid('acc', acc, [mstype.float32], self.name)
         validator.check_tensor_dtype_valid('rand_frc', rand_frc, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('rand_state', rand_state, [mstype.float32], self.name)
         return mstype.float32
 
 
@@ -739,16 +671,23 @@ class GetCenterOfMass(PrimitiveWithInfer):
         This is an experimental prototype that is subject to change and/or deletion.
 
     Args:
-        residue_numbers(int32): the number of residues m.
+        residue_numbers (int32): the number of residues m.
 
     Inputs:
-        - **start** (Tensor, int32): [m, ], the start atom index of each residue.
-        - **end** (Tensor, int32): [m, ], the end atom index of each residue.
-        - **atom_mass** (Tensor, float32): [n, ], the mass of each atom.
-        - **residue_mass_inverse** (Tensor, float32): [m, ], the inverse of mass of each residue.
+        - **start** (Tensor) - The start atom index of each residue.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **end** (Tensor) - The end atom index of each residue.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **crd** (Tensor) - The coordinate of each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **atom_mass** (Tensor) - The mass of each atom and the atom number is n.
+          The data type is float32 and the shape is :math:`(n,)`.
+        - **residue_mass_inverse** (Tensor) - The inverse of mass of each residue.
+          The data type is float32 and the shape is :math:`(m,)`.
 
     Outputs:
-        - **center_of_mass** (Tensor, float32): [m, 3], the coordinate of centroid of each residue.
+        - **center_of_mass** (Tensor) - The coordinate of centroid of each residue.
+          The data type is float32 and the shape is :math:`(m, 3)`.
 
     Supported Platforms:
         ``GPU``
@@ -756,7 +695,7 @@ class GetCenterOfMass(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, residue_numbers):
-        """Initialize GetCenterOfGeometry."""
+        """Initialize GetCenterOfMass"""
         validator.check_value_type('residue_numbers', residue_numbers, int, self.name)
         self.residue_numbers = residue_numbers
         self.add_prim_attr('residue_numbers', self.residue_numbers)
@@ -765,10 +704,27 @@ class GetCenterOfMass(PrimitiveWithInfer):
             outputs=['center_of_mass'])
 
     def infer_shape(self, start, end, crd, atom_mass, residue_mass_inverse):
+        n = crd[0]
         m = self.residue_numbers
+        validator.check_int(len(start), 1, Rel.EQ, "start_dim", self.name)
+        validator.check_int(len(end), 1, Rel.EQ, "end_dim", self.name)
+        validator.check_int(len(crd), 2, Rel.EQ, "crd_dim", self.name)
+        validator.check_int(len(atom_mass), 1, Rel.EQ, "atom_mass_dim", self.name)
+        validator.check_int(len(residue_mass_inverse), 1, Rel.EQ, "residue_mass_inverse_dim", self.name)
+        validator.check_int(start[0], m, Rel.EQ, "start_shape", self.name)
+        validator.check_int(end[0], m, Rel.EQ, "end_shape", self.name)
+        validator.check_int(crd[0], n, Rel.EQ, "crd_shape[0]", self.name)
+        validator.check_int(crd[1], 3, Rel.EQ, "crd_shape[1]", self.name)
+        validator.check_int(atom_mass[0], n, Rel.EQ, "atom_mass_shape[0]", self.name)
+        validator.check_int(residue_mass_inverse[0], m, Rel.EQ, "residue_mass_inverse_shape", self.name)
         return [m, 3]
 
     def infer_dtype(self, start, end, crd, atom_mass, residue_mass_inverse):
+        validator.check_tensor_dtype_valid('start', start, [mstype.int32], self.name)
+        validator.check_tensor_dtype_valid('end', end, [mstype.int32], self.name)
+        validator.check_tensor_dtype_valid('crd', crd, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('atom_mass', atom_mass, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('residue_mass_inverse', residue_mass_inverse, [mstype.float32], self.name)
         return mstype.float32
 
 
@@ -781,19 +737,27 @@ class MapCenterOfMass(PrimitiveWithInfer):
         This is an experimental prototype that is subject to change and/or deletion.
 
     Args:
-        residue_numbers(int32): the number of residues m.
-        scaler(float32): the scaling factor.
+        residue_numbers (int32): the number of residues m.
 
     Inputs:
-        - **start** (Tensor, int32): [m, ], the start atom index of each residue.
-        - **end** (Tensor, int32): [m, ], the end atom index of each residue.
-        - **center_of_mass** (Tensor, float32): [m, 3], the coordinate of centroid of each residue.
-        - **box_length** (Tensor, float32): [3, ], the size of system in 3-dimensions.
-        - **no_wrap_crd** (Tensor, float32): [n, 3], the coordinate of each atom before wrap.
-        - **crd** (Tensor, float32): [n, 3], the coordinate of each atom after wrap.
+        - **start** (Tensor) - The start atom index of each residue.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **end** (Tensor) - The end atom index of each residue.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **center_of_mass** (Tensor) - The coordinate of centroid of each residue.
+          The data type is float32 and the shape is :math:`(m, 3)`.
+        - **box_length** (Tensor) - The box length of the simulation box.
+          The data type is float32 and the shape is :math:`(3,)`.
+        - **no_wrap_crd** (Tensor) - The coordinate of each atom before wrap.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **crd** (Tensor) - The coordinate of each atom after wrap.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **scaler** (Tensor) - The scaler of system.
+          The data type is float32 and the shape is :math:`(1,)`.
 
     Outputs:
-        - **res**
+        - **res** (Tensor) - The return value after updating successfully.
+          The data type is float32 and the shape is :math:`(1,)`.
 
     Supported Platforms:
         ``GPU``
@@ -801,7 +765,7 @@ class MapCenterOfMass(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, residue_numbers):
-        """Initialize GetCenterOfGeometry."""
+        """Initialize MapCenterOfMass"""
         validator.check_value_type('residue_numbers', residue_numbers, int, self.name)
         self.residue_numbers = residue_numbers
         self.add_prim_attr('residue_numbers', self.residue_numbers)
@@ -811,9 +775,36 @@ class MapCenterOfMass(PrimitiveWithInfer):
             outputs=['res'])
 
     def infer_shape(self, start, end, center_of_mass, box_length, no_wrap_crd, crd, scaler):
+        m = self.residue_numbers
+        n = crd[0]
+        validator.check_int(len(start), 1, Rel.EQ, "start_dim", self.name)
+        validator.check_int(len(end), 1, Rel.EQ, "end_dim", self.name)
+        validator.check_int(len(center_of_mass), 2, Rel.EQ, "center_of_mass_dim", self.name)
+        validator.check_int(len(box_length), 1, Rel.EQ, "box_length_dim", self.name)
+        validator.check_int(len(no_wrap_crd), 2, Rel.EQ, "no_wrap_crd_dim", self.name)
+        validator.check_int(len(crd), 2, Rel.EQ, "crd_dim", self.name)
+        validator.check_int(len(scaler), 1, Rel.EQ, "scaler_dim", self.name)
+
+        validator.check_int(start[0], m, Rel.EQ, "start_shape", self.name)
+        validator.check_int(end[0], m, Rel.EQ, "end_shape", self.name)
+        validator.check_int(center_of_mass[0], m, Rel.EQ, "center_of_mass_shape[0]", self.name)
+        validator.check_int(center_of_mass[1], 3, Rel.EQ, "center_of_mass_shape[1]", self.name)
+        validator.check_int(box_length[0], 3, Rel.EQ, "box_length_shape", self.name)
+        validator.check_int(scaler[0], 1, Rel.EQ, "scaler_shape", self.name)
+        validator.check_int(no_wrap_crd[0], n, Rel.EQ, "no_wrap_crd_shape[0]", self.name)
+        validator.check_int(no_wrap_crd[1], 3, Rel.EQ, "no_wrap_crd_shape[1]", self.name)
+        validator.check_int(crd[0], n, Rel.EQ, "crd_shape[0]", self.name)
+        validator.check_int(crd[1], 3, Rel.EQ, "crd_shape[1]", self.name)
         return [1,]
 
     def infer_dtype(self, start, end, center_of_mass, box_length, no_wrap_crd, crd, scaler):
+        validator.check_tensor_dtype_valid('start', start, [mstype.int32], self.name)
+        validator.check_tensor_dtype_valid('end', end, [mstype.int32], self.name)
+        validator.check_tensor_dtype_valid('crd', crd, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('center_of_mass', center_of_mass, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('box_length', box_length, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('no_wrap_crd', no_wrap_crd, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('scaler', scaler, [mstype.float32], self.name)
         return mstype.float32
 
 
@@ -826,51 +817,67 @@ class NeighborListRefresh(PrimitiveWithInfer):
         This is an experimental prototype that is subject to change and/or deletion.
 
     Args:
-        atom_numbers(int32): the number of atoms n.
-        grid_numbers(int32): the total number of grids divided G.
-        not_first_time(int32): whether to construct the neighbor list first time or not.
-        nxy(int32): the total number of grids divided in xy plane.
-        excluded_atom_numbers(int32): the total atom numbers in the excluded list E.
-        cutoff(float32): the cutoff distance for short-range force calculation. Default: 10.0.
-        skin(float32): the overflow value of cutoff to maintain a neighbor list. Default: 2.0.
-        cutoff_square(float32): the suqare value of cutoff.
-        half_skin_square(float32): skin*skin/4, indicates the maximum square value of the distance atom
-        allowed to move between two updates.
-        cutoff_with_skin(float32): cutoff + skin, indicates the radius of the neighbor list for each atom.
-        half_cutoff_with_skin(float32): cutoff_with_skin/2.
-        cutoff_with_skin_square(float32): the square value of cutoff_with_skin.
-        refresh_interval(int32): the number of iteration steps between two updates of neighbor list. Default: 20.
-        max_atom_in_grid_numbers(int32): the maximum number of atoms in one grid m. Default: 64.
-        max_neighbor_numbers(int32): The maximum number of neighbors L. Default: 800.
-        force_update(int32): the flag that decides whether to force an update.
-        force_check(int32): the flag that decides whether to force an check.
+        grid_numbers (int32): the total number of grids divided G.
+        atom_numbers (int32): the number of atoms n.
+        not_first_time (int32): whether to construct the neighbor list first time or not.
+        nxy (int32): the total number of grids divided in xy plane.
+        excluded_atom_numbers (int32): the total atom numbers in the excluded list E.
+        cutoff_square (float32): the cutoff square distance for short-range force calculation.
+        half_skin_square (float32): the maximum square value of the distance atom allowed to move between two updates.
+        cutoff_with_skin (float32): cutoff + skin, indicates the radius of the neighbor list for each atom.
+        half_cutoff_with_skin (float32): cutoff_with_skin/2.
+        cutoff_with_skin_square (float32): the square value of cutoff_with_skin.
+        refresh_interval (int32): the number of iteration steps between two updates of neighbor list. Default: 20.
+        cutoff (float32): the cutoff distance for short-range force calculation. Default: 10.0.
+        skin (float32): the maximum value of the distance atom allowed to move. Default: 2.0.
+        max_atom_in_grid_numbers (int32): the maximum number of atoms in one grid m. Default: 64.
+        max_neighbor_numbers (int32): The maximum number of neighbors m. Default: 800.
+        forced_update (int32): the flag that decides whether to force an update. Default: 0.
+        forced_check (int32): the flag that decides whether to force an check. Default: 0.
 
     Inputs:
-        - **atom_numbers_in_grid_bucket** (Tensor, int32) - [G,], the number of atoms in each grid bucket.
-        - **bucket** (Tensor, int32) - (Tensor,int32) - [G, m], the atom indices in each grid bucket.
-        - **crd** (Tensor, float32) - [n,], the coordinates of each atom.
-        - **box_length** (Tensor, float32) - [3,], the length of 3 dimensions of the simulation box.
-        - **grid_n** (Tensor, int32) - [3,], the number of grids divided of 3 dimensions of the simulation box.
-        - **grid_length_inverse** (float32) - the inverse value of grid length.
-        - **atom_in_grid_serial** (Tensor, int32) - [n,], the grid index for each atom.
-        - **old_crd** (Tensor, float32) - [n, 3], the coordinates before update of each atom.
-        - **crd_to_uint_crd_cof** (Tensor, float32) - [3,], the scale factor
-          between the unsigned int value and the real space coordinates.
-        - **uint_crd** (Tensor, uint32) - [n, 3], the unsigned int coordinates value fo each atom.
-        - **gpointer** (Tensor, int32) - [G, 125], the 125 nearest neighbor grids (including self) of each grid.
-          G is the number of nearest neighbor grids.
-        - **nl_atom_numbers** (Tensor, int32) - [n,], the number of atoms in neighbor list of each atom.
-        - **nl_atom_serial** (Tensor, int32) - [n, L], the indices of atoms in neighbor list of each atom.
-        - **uint_dr_to_dr_cof** (Tensor, float32) - [3,], the scale factor between
-          the real space coordinates and the unsigned int value.
-        - **excluded_list_start** (Tensor, int32) - [n,], the start excluded index in excluded list for each atom.
-        - **excluded_numbers** (Tensor, int32) - [n,], the number of atom excluded in excluded list for each atom.
-        - **excluded_list** (Tensor, int32) - [E,], the contiguous join of excluded list of each atom.
-        - **need_refresh_flag** (Tensor, int32) - [n,], whether the neighbor list of each atom need update or not.
-        - **refresh_count** (Tensor, int32) - [1,], count how many iteration steps have passed since last update.
+        - **atom_numbers_in_grid_bucket** (Tensor) - The number of atoms in each grid bucket.
+          The data type is int32 and the shape is :math:`(G,)`.
+        - **bucket** (Tensor) - (Tensor) - The atom indices in each grid bucket.
+          The data type is int32 and the shape is :math:`(G, m)`.
+        - **crd** (Tensor) - The coordinates of each atom.
+          The data type is float32 and the shape is :math:`(n,)`.
+        - **box_length** (Tensor) - The box length of the simulation box.
+          The data type is float32 and the shape is :math:`(3,)`.
+        - **grid_n** (Tensor) - The number of grids divided of 3 dimensions of the simulation box.
+          The data type is int32 and the shape is :math:`(3,)`.
+        - **grid_length_inverse** (Tensor) - The inverse value of grid length.
+          The data type is int32 and the shape is :math:`(3,)`.
+        - **atom_in_grid_serial** (Tensor) - The grid index for each atom.
+          The data type is int32 and the shape is :math:`(n,)`.
+        - **old_crd** (Tensor) - The coordinates before update of each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **crd_to_uint_crd_cof** (Tensor) - The scale factor between the unsigned int coordinate and the real one.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **uint_crd** (Tensor) - The unsigned int coordinates value fo each atom.
+          The data type is unsigned int32 and the shape is :math:`(n, 3)`.
+        - **gpointer** (Tensor) - The nearest neighbor grids (including self) of each grid.
+          The data type is int32 and the shape is :math:`(G, 125)`.
+        - **nl_atom_numbers** (Tensor) - The number of atoms in neighbor list of each atom.
+          The data type is int32 and the shape is :math:`(n,)`.
+        - **nl_atom_serial** (Tensor) - The indices of atoms in neighbor list of each atom.
+          The data type is int32 and the shape is :math:`(n, m)`.
+        - **uint_dr_to_dr_cof** (Tensor) - The scale factor.
+          The data type is float32 and the shape is :math:`(3,)`.
+        - **excluded_list_start** (Tensor) - The start excluded index in excluded list for each atom.
+          The data type is int32 and the shape is :math:`(n,)`.
+        - **excluded_list** (Tensor) - The contiguous join of excluded list of each atom.
+          The data type is int32 and the shape is :math:`(E,)`.
+        - **excluded_numbers** (Tensor) - The number of atom excluded in excluded list for each atom.
+          The data type is int32 and the shape is :math:`(n,)`.
+        - **need_refresh_flag** (Tensor) - Whether the neighbor list of each atom need update or not.
+          The data type is int32 and the shape is :math:`(1,)`.
+        - **refresh_count** (Tensor) - Count how many iteration steps have passed since last update.
+          The data type is int32 and the shape is :math:`(1,)`.
 
     Outputs:
-        - **res** (float32)
+        - **res** (Tensor) - The return value after updating successfully.
+          The data type is float32 and the shape is :math:`(1,)`.
 
     Supported Platforms:
         ``GPU``
@@ -881,7 +888,7 @@ class NeighborListRefresh(PrimitiveWithInfer):
                  cutoff_square, half_skin_square, cutoff_with_skin, half_cutoff_with_skin, cutoff_with_skin_square,
                  refresh_interval=20, cutoff=10.0, skin=2.0, max_atom_in_grid_numbers=64, max_neighbor_numbers=800,
                  forced_update=0, forced_check=0):
-        """Initialize NeighborListUpdate."""
+        """Initialize NeighborListUpdate"""
         self.grid_numbers = grid_numbers
         self.atom_numbers = atom_numbers
         self.refresh_interval = refresh_interval
@@ -946,7 +953,7 @@ class NeighborListRefresh(PrimitiveWithInfer):
         validator.check_int(len(excluded_list_shape), 1, Rel.EQ, "excluded_list_dim", self.name)
         validator.check_int(len(excluded_numbers_shape), 1, Rel.EQ, "excluded_numbers_dim", self.name)
         validator.check_int(len(need_refresh_flag_shape), 1, Rel.EQ, "need_refresh_flag_dim", self.name)
-
+        validator.check_int(len(refresh_count_shape), 1, Rel.LE, "need_refresh_flag_dim", self.name)
         validator.check_int(atom_numbers_in_grid_bucket_shape[0], self.grid_numbers, Rel.EQ,
                             "atom_numbers_in_grid_bucket", self.name)
         validator.check_int(bucket_shape[0], self.grid_numbers, Rel.EQ, "bucket", self.name)
@@ -976,7 +983,8 @@ class NeighborListRefresh(PrimitiveWithInfer):
                             self.name)
         validator.check_int(excluded_numbers_shape[0], self.atom_numbers, Rel.EQ, "excluded_numbers", self.name)
         validator.check_int(need_refresh_flag_shape[0], 1, Rel.EQ, "need_refresh_flag", self.name)
-
+        if refresh_count_shape:
+            validator.check_int(refresh_count_shape[0], 1, Rel.EQ, "refresh_count_shape", self.name)
         return [1,]
 
     def infer_dtype(self, atom_numbers_in_grid_bucket_dtype, bucket_dtype, crd_dtype, box_length_dtype, grid_n_dtype,
@@ -1009,6 +1017,8 @@ class NeighborListRefresh(PrimitiveWithInfer):
         validator.check_tensor_dtype_valid('excluded_numbers', excluded_numbers_dtype, [mstype.int32], self.name)
         validator.check_tensor_dtype_valid('need_refresh_flag', need_refresh_flag_dtype, [mstype.int32],
                                            self.name)
+        validator.check_tensor_dtype_valid('refresh_count', refresh_count_dtype, [mstype.int32],
+                                           self.name)
 
         return mstype.float32
 
@@ -1022,19 +1032,26 @@ class MDIterationLeapFrog(PrimitiveWithInfer):
         This is an experimental prototype that is subject to change and/or deletion.
 
     Args:
-        atom_numbers(int32): the number of atoms n.
-        dt(float32): the simulation time step.
+        atom_numbers (int32): the number of atoms n.
+        dt (float32): the simulation time step.
 
     Inputs:
-        -**sqrt_mass_inverse** (Tensor, float32):?
-        -**vel** (Tensor, float32): [n, 3], the velocity of each atom.
-        -**crd** (Tensor, float32): [n, 3], the coordinate of each atom.
-        -**frc** (Tensor, float32): [n, 3], the force on each atom.
-        -**acc** (Tensor, float32): [n, 3], the acceleration of each atom.
-        -**inverse_mass** (Tensor, float32): [n, 1], the inverse value of mass of each atom.
+        - **sqrt_mass_inverse** (Tensor) - The square root of the inverse value of the mass of each atom.
+          The data type is float32 and the shape is :math:`(n,)`.
+        - **vel** (Tensor) - The velocity of each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **crd** (Tensor) - The coordinate of each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **frc** (Tensor) - The force felt by each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **acc** (Tensor) - The acceleration of each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **inverse_mass** (Tensor) - The inverse value of mass of each atom.
+          The data type is float32 and the shape is :math:`(n,)`.
 
     Outputs:
-        -**res**
+        - **res** (Tensor) - The return value after updating successfully.
+          The data type is float32 and the shape is :math:`(1,)`.
 
     Supported Platforms:
         ``GPU``
@@ -1042,10 +1059,11 @@ class MDIterationLeapFrog(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, atom_numbers, dt):
-        """Initialize MDIterationLeapFrogLiujian."""
+        """Initialize MDIterationLeapFrog"""
+        validator.check_value_type('atom_numbers', atom_numbers, int, self.name)
+        validator.check_value_type('dt', dt, float, self.name)
         self.atom_numbers = atom_numbers
         self.dt = dt
-
         self.add_prim_attr('atom_numbers', self.atom_numbers)
         self.add_prim_attr('dt', self.dt)
         self.init_prim_io_names(
@@ -1054,8 +1072,20 @@ class MDIterationLeapFrog(PrimitiveWithInfer):
 
     def infer_shape(self, vel, crd, frc, acc, inverse_mass):
         n = self.atom_numbers
-        validator.check_int(len(inverse_mass), 1, Rel.EQ, "inverse_mass", self.name)
-        validator.check_int(inverse_mass[0], n, Rel.EQ, "inverse_mass", self.name)
+        validator.check_int(len(vel), 2, Rel.EQ, "vel_dim", self.name)
+        validator.check_int(len(crd), 2, Rel.EQ, "crd_dim", self.name)
+        validator.check_int(len(frc), 2, Rel.EQ, "frc_dim", self.name)
+        validator.check_int(len(acc), 2, Rel.EQ, "acc_dim", self.name)
+        validator.check_int(len(inverse_mass), 1, Rel.EQ, "inverse_mass_dim", self.name)
+        validator.check_int(vel[0], n, Rel.EQ, "vel_shape[0]", self.name)
+        validator.check_int(vel[1], 3, Rel.EQ, "vel_shape[1]", self.name)
+        validator.check_int(crd[0], n, Rel.EQ, "crd_shape[0]", self.name)
+        validator.check_int(crd[1], 3, Rel.EQ, "crd_shape[1]", self.name)
+        validator.check_int(frc[0], n, Rel.EQ, "frc_shape[0]", self.name)
+        validator.check_int(frc[1], 3, Rel.EQ, "frc_shape[1]", self.name)
+        validator.check_int(acc[0], n, Rel.EQ, "acc_shape[0]", self.name)
+        validator.check_int(acc[1], 3, Rel.EQ, "acc_shape[1]", self.name)
+        validator.check_int(inverse_mass[0], n, Rel.EQ, "inverse_mass_shape", self.name)
         return [1,]
 
     def infer_dtype(self, vel, crd, frc, acc, inverse_mass):
@@ -1075,20 +1105,25 @@ class MDIterationLeapFrogWithMaxVel(PrimitiveWithInfer):
         This is an experimental prototype that is subject to change and/or deletion.
 
     Args:
-        atom_numbers(int32): the number of atoms n.
-        dt(float32): the simulation time step.
-        max_velocity(float32): the maximum velocity limit.
+        atom_numbers (int32): the number of atoms n.
+        dt (float32): the simulation time step.
+        max_velocity (float32): the maximum velocity limit.
 
     Inputs:
-        -**sqrt_mass_inverse** (Tensor, float32):?
-        -**vel** (Tensor, float32): [n, 3], the velocity of each atom.
-        -**crd** (Tensor, float32): [n, 3], the coordinate of each atom.
-        -**frc** (Tensor, float32): [n, 3], the force on each atom.
-        -**acc** (Tensor, float32): [n, 3], the acceleration of each atom.
-        -**inverse_mass** (Tensor, float32): [n, 1], the inverse value of mass of each atom.
+        - **vel** (Tensor) - The velocity of each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **crd** (Tensor) - The coordinate of each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **frc** (Tensor) - The force felt by each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **acc** (Tensor) - The acceleration of each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **inverse_mass** (Tensor) - The inverse value of mass of each atom.
+          The data type is float32 and the shape is :math:`(n,)`.
 
     Outputs:
-        -**res** ()
+        - **res** (Tensor) - The return value after updating successfully.
+          The data type is float32 and the shape is :math:`(1,)`.
 
 
     Supported Platforms:
@@ -1097,7 +1132,10 @@ class MDIterationLeapFrogWithMaxVel(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, atom_numbers, dt, max_velocity):
-        """Initialize MDIterationLeapFrogLiujian."""
+        """Initialize MDIterationLeapFrogWithMaxVel"""
+        validator.check_value_type('atom_numbers', atom_numbers, int, self.name)
+        validator.check_value_type('dt', dt, float, self.name)
+        validator.check_value_type('max_velocity', max_velocity, float, self.name)
         self.atom_numbers = atom_numbers
         self.dt = dt
         self.max_velocity = max_velocity
@@ -1106,13 +1144,25 @@ class MDIterationLeapFrogWithMaxVel(PrimitiveWithInfer):
         self.add_prim_attr('dt', self.dt)
         self.add_prim_attr('max_velocity', self.max_velocity)
         self.init_prim_io_names(
-            inputs=['sqrt_mass_inverse', 'vel', 'crd', 'frc', 'acc', 'inverse_mass'],
+            inputs=['vel', 'crd', 'frc', 'acc', 'inverse_mass'],
             outputs=['res'])
 
     def infer_shape(self, vel, crd, frc, acc, inverse_mass):
         n = self.atom_numbers
-        validator.check_int(len(inverse_mass), 1, Rel.EQ, "inverse_mass", self.name)
-        validator.check_int(inverse_mass[0], n, Rel.EQ, "inverse_mass", self.name)
+        validator.check_int(len(vel), 2, Rel.EQ, "vel_dim", self.name)
+        validator.check_int(len(crd), 2, Rel.EQ, "crd_dim", self.name)
+        validator.check_int(len(frc), 2, Rel.EQ, "frc_dim", self.name)
+        validator.check_int(len(acc), 2, Rel.EQ, "acc_dim", self.name)
+        validator.check_int(len(inverse_mass), 1, Rel.EQ, "inverse_mass_dim", self.name)
+        validator.check_int(inverse_mass[0], n, Rel.EQ, "inverse_mass_shape", self.name)
+        validator.check_int(vel[0], n, Rel.EQ, "vel_shape[0]", self.name)
+        validator.check_int(vel[1], 3, Rel.EQ, "vel_shape[1]", self.name)
+        validator.check_int(crd[0], n, Rel.EQ, "crd_shape[0]", self.name)
+        validator.check_int(crd[1], 3, Rel.EQ, "crd_shape[1]", self.name)
+        validator.check_int(frc[0], n, Rel.EQ, "frc_shape[0]", self.name)
+        validator.check_int(frc[1], 3, Rel.EQ, "frc_shape[1]", self.name)
+        validator.check_int(acc[0], n, Rel.EQ, "acc_shape[0]", self.name)
+        validator.check_int(acc[1], 3, Rel.EQ, "acc_shape[1]", self.name)
         return [1,]
 
     def infer_dtype(self, vel, crd, frc, acc, inverse_mass):
@@ -1132,15 +1182,18 @@ class MDIterationGradientDescent(PrimitiveWithInfer):
         This is an experimental prototype that is subject to change and/or deletion.
 
     Args:
-        atom_numbers(int32): the number of atoms n.
-        learning_rate(float32): the update step length.
+        atom_numbers (int32): the number of atoms n.
+        learning_rate (float32): the update step length.
 
     Inputs:
-        - **crd** (Tensor, float32) - [n, 3], the coordinate of each atom.
-        - **frc** (Tensor, float32) - [n, 3], the force on each atom.
+        - **crd** (Tensor) - The coordinate of each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **frc** (Tensor), The force felt by each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
 
     Output:
-        - **res** ()
+        - **res** (Tensor) - The return value after updating successfully.
+          The data type is float32 and the shape is :math:`(1,)`.
 
     Supported Platforms:
         ``GPU``
@@ -1148,10 +1201,11 @@ class MDIterationGradientDescent(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, atom_numbers, learning_rate):
-        """Initialize MDIterationGradientDescent."""
+        """Initialize MDIterationGradientDescent"""
+        validator.check_value_type('atom_numbers', atom_numbers, int, self.name)
+        validator.check_value_type('learning_rate', learning_rate, float, self.name)
         self.atom_numbers = atom_numbers
         self.learning_rate = learning_rate
-
         self.add_prim_attr('atom_numbers', self.atom_numbers)
         self.add_prim_attr('learning_rate', self.learning_rate)
         self.init_prim_io_names(
@@ -1159,6 +1213,13 @@ class MDIterationGradientDescent(PrimitiveWithInfer):
             outputs=['res'])
 
     def infer_shape(self, crd, frc):
+        n = self.atom_numbers
+        validator.check_int(len(crd), 2, Rel.EQ, "crd_dim", self.name)
+        validator.check_int(len(frc), 2, Rel.EQ, "frc_dim", self.name)
+        validator.check_int(crd[0], n, Rel.EQ, "crd_shape[0]", self.name)
+        validator.check_int(crd[1], 3, Rel.EQ, "crd_shape[1]", self.name)
+        validator.check_int(frc[0], n, Rel.EQ, "frc_shape[0]", self.name)
+        validator.check_int(frc[1], 3, Rel.EQ, "frc_shape[1]", self.name)
         return [1,]
 
     def infer_dtype(self, crd, frc):
@@ -1175,22 +1236,21 @@ class BondForceWithAtomEnergyAndVirial(PrimitiveWithInfer):
 
     Because there is a large amount of inputs and each of them are related,
     there is no way to construct `Examples` using random methods. For details, refer the webpage `SPONGE in MindSpore
-    <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge>`_.
+    <https://gitee.com/mindspore/mindscience/blob/master/MindSPONGE/docs/simple_formula.md>`_.
 
     .. warning::
         This is an experimental prototype that is subject to change and/or deletion.
 
     Args:
-        atom_numbers(int32): the number of atoms n.
-        bond_numbers(int32): the number of harmonic bonds m.
+        atom_numbers (int32): the number of atoms n.
+        bond_numbers (int32): the number of harmonic bonds m.
 
     Inputs:
         - **uint_crd_f** (Tensor) - The unsigned int coordinate value of each atom.
           The data type is uint32 and the shape is :math:`(n, 3)`.
         - **scaler_f** (Tensor) - The 3-D scale factor (x, y, z),
-          between the real space float coordinates and the unsigned int coordinates.
           The data type is float32 and the shape is :math:`(3,)`.
-        - **atom_a** (Tensor, int32) - The first atom index of each bond.
+        - **atom_a** (Tensor) - The first atom index of each bond.
           The data type is int32 and the shape is :math:`(m,)`.
         - **atom_b** (Tensor) - The second atom index of each bond.
           The data type is int32 and the shape is :math:`(m,)`.
@@ -1200,9 +1260,12 @@ class BondForceWithAtomEnergyAndVirial(PrimitiveWithInfer):
           The data type is float32 and the shape is :math:`(m,)`.
 
     Outputs:
-        - **frc_f** (Tensor, float32) - [n, 3], same as operator BondForce().
-        - **atom_e** (Tensor, float32) - [n,], same as atom_ene in operator BondAtomEnergy().
-        - **atom_virial** (Tensor, float32) - [n,], same as atom_ene in operator BondAtomEnergy().
+        - **frc_f** (Tensor) - The force of each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **atom_e** (Tensor) - The energy of each atom.
+          The data type is float32 and the shape is :math:`(n,)`.
+        - **atom_virial** (Tensor) - The virial of each atom.
+          The data type is float32 and the shape is :math:`(n,)`.
 
     Supported Platforms:
         ``GPU``
@@ -1210,7 +1273,7 @@ class BondForceWithAtomEnergyAndVirial(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, bond_numbers, atom_numbers):
-        """Initialize BondForceWithAtomEnergyAndVirial."""
+        """Initialize BondForceWithAtomEnergyAndVirial"""
         validator.check_value_type('bond_numbers', bond_numbers, int, self.name)
         validator.check_value_type('atom_numbers', atom_numbers, int, self.name)
         self.bond_numbers = bond_numbers
@@ -1218,7 +1281,7 @@ class BondForceWithAtomEnergyAndVirial(PrimitiveWithInfer):
         self.add_prim_attr('bond_numbers', self.bond_numbers)
         self.add_prim_attr('atom_numbers', self.atom_numbers)
         self.init_prim_io_names(inputs=['uint_crd_f', 'scaler_f', 'atom_a', 'atom_b', 'bond_k', 'bond_r0'],
-                                outputs=['frc_f', 'atom_e', 'atom_v'])
+                                outputs=['frc_f', 'atom_e', 'atom_virial'])
 
     def infer_shape(self, uint_crd_f_shape, scaler_f_shape, atom_a_shape, atom_b_shape, bond_k_shape, bond_r0_shape):
         cls_name = self.name
@@ -1233,7 +1296,7 @@ class BondForceWithAtomEnergyAndVirial(PrimitiveWithInfer):
         validator.check_int(uint_crd_f_shape[0], n, Rel.EQ, "uint_crd_f_shape[0]", cls_name)
         validator.check_int(uint_crd_f_shape[1], 3, Rel.EQ, "uint_crd_f_shape[1]", cls_name)
         validator.check_int(scaler_f_shape[0], 3, Rel.EQ, "scaler_f_shape", cls_name)
-        validator.check_int(atom_a_shape[0], m, Rel.EQ, "uint_crd_f_shape", cls_name)
+        validator.check_int(atom_a_shape[0], m, Rel.EQ, "atom_a_shape", cls_name)
         validator.check_int(atom_b_shape[0], m, Rel.EQ, "atom_b_shape", cls_name)
         validator.check_int(bond_k_shape[0], m, Rel.EQ, "bond_k_shape", cls_name)
         validator.check_int(bond_r0_shape[0], m, Rel.EQ, "bond_r0_shape", cls_name)
@@ -1252,70 +1315,6 @@ class BondForceWithAtomEnergyAndVirial(PrimitiveWithInfer):
         return mstype.float32, mstype.float32, mstype.float32
 
 
-class ConstrainForceCycle(PrimitiveWithInfer):
-    """
-    Calculate the constraint force in each iteration.
-
-    .. warning::
-        This is an experimental prototype that is subject to change and/or deletion.
-
-    Args:
-        atom_numbers(int32): the number of atoms n.
-        constrain_pair_numbers(int32): the number of constrain pairs m.
-
-    Inputs:
-        - **uint_crd** (Tensor, uint32 ) - [n, 3], the unsigned int coordinate value of each atom.
-        - **scaler** (Tensor, float32) - [3,], the 3-D scale factor (x, y, z),
-          between the real space float coordinates and the unsigned int coordinates.
-        - **pair_dr** (Tensor, float32) - [m, 3], the displacement vector of each constrained atom pair.
-        - **atom_i_serials** (Tensor, int32) - [m,], the first atom index of each constrained atom pair.
-        - **atom_j_serials** (Tensor, int32) - [m,], the second atom index of each constrained atom pair.
-        - **constant_rs** (Tensor, float32) - [m,], the constrained distance of each constrained atom pair.
-        - **constrain_ks** (Tensor, float32) - [m,], m1 * m2/ (m1 + m2) of each constrained atom pair.
-
-    Outputs:
-        - **test_frc** (Tensor, float32) - [n, 3], the constraint force on each atom.
-
-    Supported Platforms:
-        ``GPU``
-    """
-
-    @prim_attr_register
-    def __init__(self, atom_numbers, constrain_pair_numbers):
-        self.atom_numbers = atom_numbers
-        self.constrain_pair_numbers = constrain_pair_numbers
-        self.add_prim_attr('atom_numbers', self.atom_numbers)
-        self.add_prim_attr('constrain_pair_numbers', self.constrain_pair_numbers)
-        self.init_prim_io_names(
-            inputs=['uint_crd', 'scaler', 'pair_dr', 'atom_i_serials', 'atom_j_serials',
-                    'constant_rs', 'constrain_ks'],
-            outputs=['test_frc'])
-
-    def infer_shape(self, uint_crd_shape, scaler_shape, pair_dr_shape, atom_i_serials_shape,
-                    atom_j_serials_shape, constant_rs_shape, constrain_ks_shape):
-        cls_name = self.name
-        n = self.atom_numbers
-        validator.check_int(len(uint_crd_shape), 2, Rel.EQ, "uint_crd_dim", cls_name)
-        validator.check_int(len(scaler_shape), 1, Rel.EQ, "scaler_dim", cls_name)
-
-        validator.check_int(uint_crd_shape[0], n, Rel.EQ, "uint_crd_shape[0]", cls_name)
-        validator.check_int(uint_crd_shape[1], 3, Rel.EQ, "uint_crd_shape[1]", cls_name)
-        validator.check_int(scaler_shape[0], 3, Rel.EQ, "scaler_shape", cls_name)
-
-        return [n, 3]
-
-    def infer_dtype(self, uint_crd_dtype, scaler_dtype, pair_dr_dtype, atom_i_serials_dtype,
-                    atom_j_serials_dtype, constant_rs_dtype, constrain_ks_dtype):
-        validator.check_tensor_dtype_valid('uint_crd', uint_crd_dtype, [mstype.uint32], self.name)
-        validator.check_tensor_dtype_valid('scaler', scaler_dtype, [mstype.float32], self.name)
-        validator.check_tensor_dtype_valid('pair_dr', pair_dr_dtype, [mstype.float32], self.name)
-        validator.check_tensor_dtype_valid('atom_i_serials', atom_i_serials_dtype, [mstype.int32], self.name)
-        validator.check_tensor_dtype_valid('atom_j_serials', atom_j_serials_dtype, [mstype.int32], self.name)
-        validator.check_tensor_dtype_valid('constant_rs', constant_rs_dtype, [mstype.float32], self.name)
-        validator.check_tensor_dtype_valid('constrain_ks', constrain_ks_dtype, [mstype.float32], self.name)
-        return mstype.float32
-
-
 class LJForceWithVirialEnergy(PrimitiveWithInfer):
     """
     Calculate the Lennard-Jones force, virial and atom energy together.
@@ -1325,38 +1324,42 @@ class LJForceWithVirialEnergy(PrimitiveWithInfer):
 
     Because there is a large amount of inputs and each of them are related,
     there is no way to construct `Examples` using random methods. For details, refer the webpage `SPONGE in MindSpore
-    <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge>`_.
+    <https://gitee.com/mindspore/mindscience/blob/master/MindSPONGE/docs/simple_formula.md>`_.
 
     .. warning::
         This is an experimental prototype that is subject to change and/or deletion.
 
     Args:
-        atom_numbers(int32): the number of atoms, n.
-        cutoff_square(float32): the square value of cutoff.
-        pme_beta(float32): PME beta parameter, same as operator PMEReciprocalForce().
-        max_neighbor_numbers(int32): the max neighbor numbers, default 800.
+        atom_numbers (int32): the number of atoms, n.
+        cutoff (float32): the square value of cutoff.
+        pme_beta (float32): PME beta parameter, same as operator PMEReciprocalForce().
+        max_neighbor_numbers (int32): the max neighbor numbers, default 800.
 
     Inputs:
         - **uint_crd** (Tensor) - The unsigned int coordinate value of each atom.
           The data type is uint32 and the shape is :math:`(n, 3)`.
         - **LJtype** (Tensor) - The Lennard-Jones type of each atom.
-          The data type is float32 and the shape is :math:`(n,)`.
+          The data type is int32 and the shape is :math:`(n,)`.
         - **charge** (Tensor) - The charge carried by each atom.
           The data type is float32 and the shape is :math:`(n,)`.
         - **scaler** (Tensor) - The scale factor between real
           space coordinate and its unsigned int value.
           The data type is float32 and the shape is :math:`(3,)`.
-        - **nl_numbers** - (Tensor) - The each atom.
+        - **nl_numbers** (Tensor) - The each atom.
           The data type is int32 and the shape is :math:`(n,)`.
-        - **nl_serial** - (Tensor) - The neighbor list of each atom, the max number is 800.
+        - **nl_serial** (Tensor) - The neighbor list of each atom, the max number is 800.
           The data type is int32 and the shape is :math:`(n, 800)`.
         - **d_LJ_A** (Tensor) - The Lennard-Jones A coefficient of each kind of atom pair.
-          q is the number of atom pair. The data type is float32 and the shape is :math:`(q,)`.
+          The number of atom pair is q. The data type is float32 and the shape is :math:`(q,)`.
         - **d_LJ_B** (Tensor) - The Lennard-Jones B coefficient of each kind of atom pair.
-          q is the number of atom pair. The data type is float32 and the shape is :math:`(q,)`.
+          The number of atom pair is q. The data type is float32 and the shape is :math:`(q,)`.
 
     Outputs:
         - **frc** (Tensor), The force felt by each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **virial** (Tensor), The virial felt by each atom.
+          The data type is float32 and the shape is :math:`(n,)`.
+        - **atom_energy** (Tensor), The atom energy felt by each atom.
           The data type is float32 and the shape is :math:`(n, 3)`.
 
     Supported Platforms:
@@ -1365,7 +1368,7 @@ class LJForceWithVirialEnergy(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, atom_numbers, cutoff, pme_beta, max_neighbor_numbers=800):
-        """Initialize LJForceWithPMEDirectForce."""
+        """Initialize LJForceWithVirialEnergy"""
         validator.check_value_type('atom_numbers', atom_numbers, int, self.name)
         validator.check_value_type('cutoff', cutoff, float, self.name)
         validator.check_value_type('pme_beta', pme_beta, float, self.name)
@@ -1386,13 +1389,14 @@ class LJForceWithVirialEnergy(PrimitiveWithInfer):
         cls_name = self.name
         n = self.atom_numbers
         q = d_lj_a[0]
+        m = self.max_neighbor_numbers
         validator.check_int(len(uint_crd), 2, Rel.EQ, "uint_crd_dim", cls_name)
         validator.check_int(len(ljtype), 1, Rel.EQ, "LJtype_dim", cls_name)
         validator.check_int(len(charge), 1, Rel.EQ, "charge_dim", cls_name)
         validator.check_int(len(scaler), 1, Rel.EQ, "scaler_dim", cls_name)
         validator.check_int(len(nl_numbers), 1, Rel.EQ, "nl_numbers_dim", cls_name)
         validator.check_int(len(nl_serial), 2, Rel.EQ, "nl_serial_dim", cls_name)
-        validator.check_int(len(scaler), 1, Rel.EQ, "scaler_dim", cls_name)
+        validator.check_int(len(d_lj_a), 1, Rel.EQ, "d_LJ_A_dim", cls_name)
         validator.check_int(len(d_lj_b), 1, Rel.EQ, "d_LJ_B_dim", cls_name)
 
         validator.check_int(uint_crd[0], n, Rel.EQ, "uint_crd_shape[0]", cls_name)
@@ -1402,8 +1406,8 @@ class LJForceWithVirialEnergy(PrimitiveWithInfer):
         validator.check_int(scaler[0], 3, Rel.EQ, "scaler_shape", cls_name)
         validator.check_int(nl_numbers[0], n, Rel.EQ, "nl_numbers_shape", cls_name)
         validator.check_int(nl_serial[0], n, Rel.EQ, "nl_serial_shape[0]", cls_name)
-        validator.check_int(nl_serial[1], 800, Rel.EQ, "nl_serial_shape[1]", cls_name)
-        validator.check_int(scaler[0], 3, Rel.EQ, "scaler_shape", cls_name)
+        validator.check_int(nl_serial[1], m, Rel.EQ, "nl_serial_shape[1]", cls_name)
+        validator.check_int(d_lj_a[0], q, Rel.EQ, "d_LJ_A_shape[0]", cls_name)
         validator.check_int(d_lj_b[0], q, Rel.EQ, "d_LJ_B_shape[0]", cls_name)
         return [n, 3], [n,], [n,]
 
@@ -1428,38 +1432,39 @@ class LJForceWithPMEDirectForceUpdate(PrimitiveWithInfer):
 
     Because there is a large amount of inputs and each of them are related,
     there is no way to construct `Examples` using random methods. For details, refer the webpage `SPONGE in MindSpore
-    <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge>`_.
+    <https://gitee.com/mindspore/mindscience/blob/master/MindSPONGE/docs/simple_formula.md>`_.
 
     .. warning::
         This is an experimental prototype that is subject to change and/or deletion.
 
     Args:
-        atom_numbers(int32): the number of atoms, n.
-        cutoff_square(float32): the square value of cutoff.
-        pme_beta(float32): PME beta parameter, same as operator PMEReciprocalForce().
-        need_update(int32): if need_update = 1, calculate the pressure, default 0.
+        atom_numbers (int32): the number of atoms, n.
+        cutoff (float32): the square value of cutoff.
+        pme_beta (float32): PME beta parameter, same as operator PMEReciprocalForce().
+        need_update (int32): if need_update = 1, calculate the pressure, default 0.
 
     Inputs:
         - **uint_crd** (Tensor) - The unsigned int coordinate value of each atom.
           The data type is uint32 and the shape is :math:`(n, 3)`.
         - **LJtype** (Tensor) - The Lennard-Jones type of each atom.
-          The data type is float32 and the shape is :math:`(n,)`.
+          The data type is int32 and the shape is :math:`(n,)`.
         - **charge** (Tensor) - The charge carried by each atom.
           The data type is float32 and the shape is :math:`(n,)`.
         - **scaler** (Tensor) - The scale factor between real
           space coordinate and its unsigned int value.
           The data type is float32 and the shape is :math:`(3,)`.
-        - **nl_numbers** - (Tensor) - The each atom.
+        - **nl_numbers** (Tensor) - The each atom.
           The data type is int32 and the shape is :math:`(n,)`.
-        - **nl_serial** - (Tensor) - The neighbor list of each atom, the max number is 800.
+        - **nl_serial** (Tensor) - The neighbor list of each atom, the max number is 800.
           The data type is int32 and the shape is :math:`(n, 800)`.
         - **d_LJ_A** (Tensor) - The Lennard-Jones A coefficient of each kind of atom pair.
-          q is the number of atom pair. The data type is float32 and the shape is :math:`(q,)`.
+          The number of atom pair is q. The data type is float32 and the shape is :math:`(q,)`.
         - **d_LJ_B** (Tensor) - The Lennard-Jones B coefficient of each kind of atom pair.
-          q is the number of atom pair. The data type is float32 and the shape is :math:`(q,)`.
+          The number of atom pair is q. The data type is float32 and the shape is :math:`(q,)`.
+        - **beta** (Tensor) - PME beta parameter. The data type is float32 and the shape is :math:`(1,)`.
 
     Outputs:
-        - **frc** (Tensor), The force felt by each atom.
+        - **frc** (Tensor) - The force felt by each atom.
           The data type is float32 and the shape is :math:`(n, 3)`.
 
     Supported Platforms:
@@ -1468,10 +1473,11 @@ class LJForceWithPMEDirectForceUpdate(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, atom_numbers, cutoff, pme_beta, need_update=0):
-        """Initialize LJForceWithPMEDirectForce."""
+        """Initialize LJForceWithPMEDirectForce"""
         validator.check_value_type('atom_numbers', atom_numbers, int, self.name)
         validator.check_value_type('cutoff', cutoff, float, self.name)
         validator.check_value_type('pme_beta', pme_beta, float, self.name)
+        validator.check_value_type('need_update', need_update, int, self.name)
         self.atom_numbers = atom_numbers
         self.cutoff = cutoff
         self.pme_beta = pme_beta
@@ -1488,14 +1494,16 @@ class LJForceWithPMEDirectForceUpdate(PrimitiveWithInfer):
         cls_name = self.name
         n = self.atom_numbers
         q = d_lj_a[0]
+        m = nl_serial[1]
         validator.check_int(len(uint_crd), 2, Rel.EQ, "uint_crd_dim", cls_name)
         validator.check_int(len(ljtype), 1, Rel.EQ, "LJtype_dim", cls_name)
         validator.check_int(len(charge), 1, Rel.EQ, "charge_dim", cls_name)
         validator.check_int(len(scaler), 1, Rel.EQ, "scaler_dim", cls_name)
         validator.check_int(len(nl_numbers), 1, Rel.EQ, "nl_numbers_dim", cls_name)
         validator.check_int(len(nl_serial), 2, Rel.EQ, "nl_serial_dim", cls_name)
-        validator.check_int(len(scaler), 1, Rel.EQ, "scaler_dim", cls_name)
+        validator.check_int(len(d_lj_a), 1, Rel.EQ, "d_LJ_A_dim", cls_name)
         validator.check_int(len(d_lj_b), 1, Rel.EQ, "d_LJ_B_dim", cls_name)
+        validator.check_int(len(beta), 1, Rel.EQ, "beta_dim", cls_name)
 
         validator.check_int(uint_crd[0], n, Rel.EQ, "uint_crd_shape[0]", cls_name)
         validator.check_int(uint_crd[1], 3, Rel.EQ, "uint_crd_shape[1]", cls_name)
@@ -1504,9 +1512,10 @@ class LJForceWithPMEDirectForceUpdate(PrimitiveWithInfer):
         validator.check_int(scaler[0], 3, Rel.EQ, "scaler_shape", cls_name)
         validator.check_int(nl_numbers[0], n, Rel.EQ, "nl_numbers_shape", cls_name)
         validator.check_int(nl_serial[0], n, Rel.EQ, "nl_serial_shape[0]", cls_name)
-        validator.check_int(nl_serial[1], 800, Rel.EQ, "nl_serial_shape[1]", cls_name)
-        validator.check_int(scaler[0], 3, Rel.EQ, "scaler_shape", cls_name)
+        validator.check_int(nl_serial[1], m, Rel.EQ, "nl_serial_shape[1]", cls_name)
+        validator.check_int(d_lj_a[0], q, Rel.EQ, "d_LJ_A_shape[0]", cls_name)
         validator.check_int(d_lj_b[0], q, Rel.EQ, "d_LJ_B_shape[0]", cls_name)
+        validator.check_int(beta[0], 1, Rel.EQ, "beta_shape", cls_name)
         return [n, 3]
 
     def infer_dtype(self, uint_crd, ljtype, charge, scaler, nl_numbers, nl_serial, d_lj_a, d_lj_b, beta):
@@ -1518,6 +1527,7 @@ class LJForceWithPMEDirectForceUpdate(PrimitiveWithInfer):
         validator.check_tensor_dtype_valid('nl_serial', nl_serial, [mstype.int32], self.name)
         validator.check_tensor_dtype_valid('d_LJ_A', d_lj_a, [mstype.float32], self.name)
         validator.check_tensor_dtype_valid('d_LJ_B', d_lj_b, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('beta', beta, [mstype.float32], self.name)
         return mstype.float32
 
 
@@ -1532,34 +1542,34 @@ class PMEReciprocalForceUpdate(PrimitiveWithInfer):
 
     Because there is a large amount of inputs and each of them are related,
     there is no way to construct `Examples` using random methods. For details, refer the webpage `SPONGE in MindSpore
-    <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge>`_.
+    <https://gitee.com/mindspore/mindscience/blob/master/MindSPONGE/docs/simple_formula.md>`_.
 
     .. warning::
         This is an experimental prototype that is subject to change and/or deletion.
 
     Args:
-        atom_numbers(int32): the number of atoms, n.
-        beta(float32): the PME beta parameter, determined by the
+        atom_numbers (int32): the number of atoms, n.
+        beta (float32): the PME beta parameter, determined by the
                        non-bond cutoff value and simulation precision tolerance.
-        fftx(int32): the number of points for Fourier transform in dimension X.
-        ffty(int32): the number of points for Fourier transform in dimension Y.
-        fftz(int32): the number of points for Fourier transform in dimension Z.
-        box_length_0(float32): the value of boxlength idx 0
-        box_length_1(float32): the value of boxlength idx 1
-        box_length_2(float32): the value of boxlength idx 2
-        need_update(int32): if need_update = 1, calculate the pressure, default 0.
+        fftx (int32): the number of points for Fourier transform in dimension X.
+        ffty (int32): the number of points for Fourier transform in dimension Y.
+        fftz (int32): the number of points for Fourier transform in dimension Z.
+        box_length_0 (float32): the value of boxlength idx 0
+        box_length_1 (float32): the value of boxlength idx 1
+        box_length_2 (float32): the value of boxlength idx 2
+        need_update (int32): if need_update = 1, calculate the pressure, default 0.
 
     Inputs:
-        - **uint_crd** (Tensor) - [n, 3], the unsigned int coordinates value of each atom.
-          The data type is uint32 and the shape is :math:`(n, 3]`
-        - **charge** (Tensor) - [n,], the charge carried by each atom.
-          The data type is float32 and the shape is :math:`(n,]`
+        - **uint_crd** (Tensor) - The unsigned int coordinate value of each atom.
+          The data type is uint32 and the shape is :math:`(n, 3)`.
+        - **charge** (Tensor) - The charge carried by each atom.
+          The data type is float32 and the shape is :math:`(n,)`
         - **beta** (Tensor) - The PME beta parameter to be updated in pressure calculation.
-          The data type is float32 and the shape is :math:`(1,]`
+          The data type is float32 and the shape is :math:`(1,)`
 
     Outputs:
         - **force** (Tensor) - The force felt by each atom.
-          The data type is float32 and the shape is :math:`(n, 3]`
+          The data type is float32 and the shape is :math:`(n, 3)`
 
     Supported Platforms:
         ``GPU``
@@ -1568,7 +1578,7 @@ class PMEReciprocalForceUpdate(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, atom_numbers, beta, fftx, ffty, fftz,
                  box_length_0, box_length_1, box_length_2, need_update=0):
-        """Initialize PMEReciprocalForce."""
+        """Initialize PMEReciprocalForce"""
         validator.check_value_type('atom_numbers', atom_numbers, int, self.name)
         validator.check_value_type('beta', beta, float, self.name)
         validator.check_value_type('fftx', fftx, int, self.name)
@@ -1577,7 +1587,7 @@ class PMEReciprocalForceUpdate(PrimitiveWithInfer):
         validator.check_value_type('box_length_0', box_length_0, float, self.name)
         validator.check_value_type('box_length_1', box_length_1, float, self.name)
         validator.check_value_type('box_length_2', box_length_2, float, self.name)
-        # print(box_length_0.shape, box_length_1.shape, box_length_2.shape)
+        validator.check_value_type('need_update', need_update, int, self.name)
         self.atom_numbers = atom_numbers
         self.beta = beta
         self.fftx = fftx
@@ -1605,15 +1615,17 @@ class PMEReciprocalForceUpdate(PrimitiveWithInfer):
         n = self.atom_numbers
         validator.check_int(len(uint_crd_shape), 2, Rel.EQ, "uint_crd_dim", cls_name)
         validator.check_int(len(charge_shape), 1, Rel.EQ, "charge_dim", cls_name)
-
+        validator.check_int(len(beta), 1, Rel.EQ, "beta_dim", cls_name)
         validator.check_int(uint_crd_shape[0], n, Rel.EQ, "uint_crd_shape[0]", cls_name)
         validator.check_int(uint_crd_shape[1], 3, Rel.EQ, "uint_crd_shape[1]", cls_name)
         validator.check_int(charge_shape[0], n, Rel.EQ, "charge_shape", cls_name)
+        validator.check_int(beta[0], 1, Rel.EQ, "beta_shape", cls_name)
         return uint_crd_shape
 
     def infer_dtype(self, uint_crd_type, charge_type, beta):
         validator.check_tensor_dtype_valid('uint_crd', uint_crd_type, [mstype.uint32], self.name)
         validator.check_tensor_dtype_valid('charge', charge_type, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('beta', beta, [mstype.float32], self.name)
         return charge_type
 
 
@@ -1625,37 +1637,37 @@ class PMEExcludedForceUpdate(PrimitiveWithInfer):
 
     Because there is a large amount of inputs and each of them are related,
     there is no way to construct `Examples` using random methods. For details, refer the webpage `SPONGE in MindSpore
-    <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge>`_.
+    <https://gitee.com/mindspore/mindscience/blob/master/MindSPONGE/docs/simple_formula.md>`_.
 
     .. warning::
         This is an experimental prototype that is subject to change and/or deletion.
 
     Args:
-        atom_numbers(int32): the number of atoms, n.
-        excluded_numbers(int32): the length of excluded list, E.
-        beta(float32): the PME beta parameter, determined by the
+        atom_numbers (int32): the number of atoms, n.
+        excluded_numbers (int32): the length of excluded list, E.
+        beta (float32): the PME beta parameter, determined by the
           non-bond cutoff value and simulation precision tolerance.
-        need_update(int32): if need_update = 1, calculate the pressure, default 0.
+        need_update (int32): if need_update = 1, calculate the pressure, default 0.
 
     Inputs:
         - **uint_crd** (Tensor) - The unsigned int coordinates value of each atom.
-          The data type is uint32 and the shape is :math:`(n, 3]`
+          The data type is uint32 and the shape is :math:`(n, 3)`
         - **scaler** (Tensor) - The scale factor between real space
-          coordinates and its unsigned int value. The data type is float32 and the shape is :math:`(3,]`
+          coordinates and its unsigned int value. The data type is float32 and the shape is :math:`(3,)`
         - **charge** (Tensor) - The charge carried by each atom.
-          The data type is float32 and the shape is :math:`(n,]`
+          The data type is float32 and the shape is :math:`(n,)`
         - **excluded_list_start** (Tensor) - The start excluded index
-          in excluded list for each atom. The data type is int32 and the shape is :math:`(n,]`
+          in excluded list for each atom. The data type is int32 and the shape is :math:`(n,)`
         - **excluded_list** (Tensor) - The contiguous join of excluded
-          list of each atom. E is the number of excluded atoms. The data type is int32 and the shape is :math:`(E,]`
+          list of each atom. E is the number of excluded atoms. The data type is int32 and the shape is :math:`(E,)`
         - **excluded_atom_numbers** (Tensor) - The number of atom excluded
-          in excluded list for each atom. The data type is int32 and the shape is :math:`(n,]`
+          in excluded list for each atom. The data type is int32 and the shape is :math:`(n,)`
         - **beta** (Tensor) - The PME beta parameter to be updated in pressure calculation.
-          The data type is float32 and the shape is :math:`(1,]`
+          The data type is float32 and the shape is :math:`(1,)`
 
     Outputs:
         - **force** (Tensor) - The force felt by each atom.
-          The data type is float32 and the shape is :math:`(n, 3]`
+          The data type is float32 and the shape is :math:`(n, 3)`
 
     Supported Platforms:
         ``GPU``
@@ -1663,44 +1675,49 @@ class PMEExcludedForceUpdate(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, atom_numbers, excluded_numbers, beta, need_update=0):
-        """Initialize PMEExcludedForce."""
+        """Initialize PMEExcludedForce"""
         validator.check_value_type('atom_numbers', atom_numbers, int, self.name)
         validator.check_value_type('excluded_numbers', excluded_numbers, int, self.name)
         validator.check_value_type('beta', beta, float, self.name)
+        validator.check_value_type('need_update', need_update, int, self.name)
         self.atom_numbers = atom_numbers
         self.excluded_numbers = excluded_numbers
         self.beta = beta
         self.need_update = need_update
         self.init_prim_io_names(
-            inputs=['uint_crd', 'sacler', 'charge', 'excluded_list_start', 'excluded_list',
-                    'excluded_atom_numbers', 'factor'],
+            inputs=['uint_crd', 'scaler', 'charge', 'excluded_list_start', 'excluded_list',
+                    'excluded_atom_numbers', 'beta'],
             outputs=['force'])
         self.add_prim_attr('atom_numbers', self.atom_numbers)
         self.add_prim_attr('excluded_numbers', self.excluded_numbers)
         self.add_prim_attr('beta', self.beta)
         self.add_prim_attr('need_update', self.need_update)
 
-    def infer_shape(self, uint_crd_shape, sacler_shape, charge_shape, excluded_list_start_shape, excluded_list_shape,
+    def infer_shape(self, uint_crd_shape, scaler_shape, charge_shape, excluded_list_start_shape, excluded_list_shape,
                     excluded_atom_numbers_shape, beta):
         cls_name = self.name
         n = self.atom_numbers
+        e = self.excluded_numbers
         validator.check_int(len(uint_crd_shape), 2, Rel.EQ, "uint_crd_dim", cls_name)
-        validator.check_int(len(sacler_shape), 1, Rel.EQ, "sacler_dim", cls_name)
+        validator.check_int(len(scaler_shape), 1, Rel.EQ, "scaler_dim", cls_name)
         validator.check_int(len(charge_shape), 1, Rel.EQ, "charge_dim", cls_name)
         validator.check_int(len(excluded_list_start_shape), 1, Rel.EQ, "excluded_list_start_dim", cls_name)
         validator.check_int(len(excluded_atom_numbers_shape), 1, Rel.EQ, "excluded_atom_numbers_dim", cls_name)
-
+        validator.check_int(len(excluded_list_shape), 1, Rel.EQ, "excluded_list_dim", cls_name)
+        validator.check_int(len(beta), 1, Rel.EQ, "beta_dim", cls_name)
         validator.check_int(uint_crd_shape[0], n, Rel.EQ, "uint_crd_shape[0]", cls_name)
         validator.check_int(uint_crd_shape[1], 3, Rel.EQ, "uint_crd_shape[1]", cls_name)
-        validator.check_int(sacler_shape[0], 3, Rel.EQ, "sacler_shape", cls_name)
+        validator.check_int(scaler_shape[0], 3, Rel.EQ, "scaler_shape", cls_name)
         validator.check_int(charge_shape[0], n, Rel.EQ, "charge_shape", cls_name)
         validator.check_int(excluded_list_start_shape[0], n, Rel.EQ, "excluded_list_start_shape", cls_name)
         validator.check_int(excluded_atom_numbers_shape[0], n, Rel.EQ, "excluded_atom_numbers_shape", cls_name)
+        validator.check_int(excluded_list_shape[0], e, Rel.EQ, "excluded_list_shape", cls_name)
+        validator.check_int(beta[0], 1, Rel.EQ, "beta_shape", cls_name)
         return [n, 3]
 
-    def infer_dtype(self, uint_crd_type, sacler_type, charge_type, excluded_list_start_type, excluded_list_type,
+    def infer_dtype(self, uint_crd_type, scaler_type, charge_type, excluded_list_start_type, excluded_list_type,
                     excluded_atom_numbers_type, beta):
-        validator.check_tensor_dtype_valid('sacler', sacler_type, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('scaler', scaler_type, [mstype.float32], self.name)
         validator.check_tensor_dtype_valid('uint_crd', uint_crd_type, [mstype.uint32], self.name)
         validator.check_tensor_dtype_valid('charge', charge_type, [mstype.float32], self.name)
         validator.check_tensor_dtype_valid('excluded_list_start', excluded_list_start_type, [mstype.int32],
@@ -1709,6 +1726,7 @@ class PMEExcludedForceUpdate(PrimitiveWithInfer):
                                            self.name)
         validator.check_tensor_dtype_valid('excluded_atom_numbers', excluded_atom_numbers_type, [mstype.int32],
                                            self.name)
+        validator.check_tensor_dtype_valid('beta', beta, [mstype.float32], self.name)
         return mstype.float32
 
 
@@ -1721,45 +1739,44 @@ class LJForceWithVirialEnergyUpdate(PrimitiveWithInfer):
 
     Because there is a large amount of inputs and each of them are related,
     there is no way to construct `Examples` using random methods. For details, refer the webpage `SPONGE in MindSpore
-    <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge>`_.
+    <https://gitee.com/mindspore/mindscience/blob/master/MindSPONGE/docs/simple_formula.md>`_.
 
     .. warning::
         This is an experimental prototype that is subject to change and/or deletion.
 
     Args:
-        atom_numbers(int32): the number of atoms, n.
-        cutoff_square(float32): the square value of cutoff.
-        pme_beta(float32): PME beta parameter, same as operator PMEReciprocalForce().
-        max_neighbor_numbers(int32): the max neighbor numbers, default 800.
-        need_update(int32): if need_update = 1, calculate the pressure, default 0.
+        atom_numbers (int32): the number of atoms, n.
+        cutoff (float32): the square value of cutoff.
+        pme_beta (float32): PME beta parameter, same as operator PMEReciprocalForce().
+        max_neighbor_numbers (int32): the max neighbor numbers, default 800.
+        need_update (int32): if need_update = 1, calculate the pressure, default 0.
 
     Inputs:
         - **uint_crd** (Tensor) - The unsigned int coordinate value of each atom.
           The data type is uint32 and the shape is :math:`(n, 3)`.
         - **LJtype** (Tensor) - The Lennard-Jones type of each atom.
-          The data type is float32 and the shape is :math:`(n,)`.
+          The data type is int32 and the shape is :math:`(n,)`.
         - **charge** (Tensor) - The charge carried by each atom.
           The data type is float32 and the shape is :math:`(n,)`.
-        - **scaler** (Tensor) - The scale factor between real
-          space coordinate and its unsigned int value.
+        - **scaler** (Tensor) - The scale factor.
           The data type is float32 and the shape is :math:`(3,)`.
-        - **nl_numbers** - (Tensor) - The each atom.
+        - **nl_numbers** (Tensor) - The each atom.
           The data type is int32 and the shape is :math:`(n,)`.
-        - **nl_serial** - (Tensor) - The neighbor list of each atom, the max number is 800.
+        - **nl_serial** (Tensor) - The neighbor list of each atom, the max number is 800.
           The data type is int32 and the shape is :math:`(n, 800)`.
         - **d_LJ_A** (Tensor) - The Lennard-Jones A coefficient of each kind of atom pair.
-          q is the number of atom pair. The data type is float32 and the shape is :math:`(q,)`.
+          The number of atom pair is q. The data type is float32 and the shape is :math:`(q,)`.
         - **d_LJ_B** (Tensor) - The Lennard-Jones B coefficient of each kind of atom pair.
-          q is the number of atom pair. The data type is float32 and the shape is :math:`(q,)`.
+          The number of atom pair is q. The data type is float32 and the shape is :math:`(q,)`.
         - **beta** (Tensor) - The PME beta parameter to be updated in pressure calculation.
-          The data type is float32 and the shape is :math:`(1,]`
+          The data type is float32 and the shape is :math:`(1,)`
 
     Outputs:
         - **frc** (Tensor) - The force felt by each atom.
           The data type is float32 and the shape is :math:`(n, 3)`.
-        - **atom_energy** (Tensor) - The accumulated potential energy for each atom.
+        - **virial** (Tensor) - The accumulated potential virial for each atom.
           The data type is float32 and the shape is :math:`(n, )`.
-        - **atom_virial** (Tensor) - The accumulated potential virial for each atom.
+        - **atom_energy** (Tensor) - The accumulated potential energy for each atom.
           The data type is float32 and the shape is :math:`(n, )`.
 
     Supported Platforms:
@@ -1768,7 +1785,7 @@ class LJForceWithVirialEnergyUpdate(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, atom_numbers, cutoff, pme_beta, max_neighbor_numbers=800, need_update=0):
-        """Initialize LJForceWithPMEDirectForce."""
+        """Initialize LJForceWithPMEDirectForce"""
         validator.check_value_type('atom_numbers', atom_numbers, int, self.name)
         validator.check_value_type('cutoff', cutoff, float, self.name)
         validator.check_value_type('pme_beta', pme_beta, float, self.name)
@@ -1780,7 +1797,7 @@ class LJForceWithVirialEnergyUpdate(PrimitiveWithInfer):
         self.max_neighbor_numbers = max_neighbor_numbers
         self.need_update = need_update
         self.init_prim_io_names(
-            inputs=['uint_crd', 'LJtype', 'charge', 'scaler', 'nl_numbers', 'nl_serial', 'd_LJ_A', 'd_LJ_B'],
+            inputs=['uint_crd', 'LJtype', 'charge', 'scaler', 'nl_numbers', 'nl_serial', 'd_LJ_A', 'd_LJ_B', 'beta'],
             outputs=['frc', 'virial', 'atom_energy'])
         self.add_prim_attr('atom_numbers', self.atom_numbers)
         self.add_prim_attr('cutoff', self.cutoff)
@@ -1792,15 +1809,16 @@ class LJForceWithVirialEnergyUpdate(PrimitiveWithInfer):
         cls_name = self.name
         n = self.atom_numbers
         q = d_lj_a[0]
+        m = self.max_neighbor_numbers
         validator.check_int(len(uint_crd), 2, Rel.EQ, "uint_crd_dim", cls_name)
         validator.check_int(len(ljtype), 1, Rel.EQ, "LJtype_dim", cls_name)
         validator.check_int(len(charge), 1, Rel.EQ, "charge_dim", cls_name)
         validator.check_int(len(scaler), 1, Rel.EQ, "scaler_dim", cls_name)
         validator.check_int(len(nl_numbers), 1, Rel.EQ, "nl_numbers_dim", cls_name)
         validator.check_int(len(nl_serial), 2, Rel.EQ, "nl_serial_dim", cls_name)
-        validator.check_int(len(scaler), 1, Rel.EQ, "scaler_dim", cls_name)
+        validator.check_int(len(d_lj_a), 1, Rel.EQ, "d_LJ_A_dim", cls_name)
         validator.check_int(len(d_lj_b), 1, Rel.EQ, "d_LJ_B_dim", cls_name)
-
+        validator.check_int(len(beta), 1, Rel.EQ, "beta_dim", cls_name)
         validator.check_int(uint_crd[0], n, Rel.EQ, "uint_crd_shape[0]", cls_name)
         validator.check_int(uint_crd[1], 3, Rel.EQ, "uint_crd_shape[1]", cls_name)
         validator.check_int(ljtype[0], n, Rel.EQ, "LJtype_shape", cls_name)
@@ -1808,9 +1826,10 @@ class LJForceWithVirialEnergyUpdate(PrimitiveWithInfer):
         validator.check_int(scaler[0], 3, Rel.EQ, "scaler_shape", cls_name)
         validator.check_int(nl_numbers[0], n, Rel.EQ, "nl_numbers_shape", cls_name)
         validator.check_int(nl_serial[0], n, Rel.EQ, "nl_serial_shape[0]", cls_name)
-        validator.check_int(nl_serial[1], 800, Rel.EQ, "nl_serial_shape[1]", cls_name)
-        validator.check_int(scaler[0], 3, Rel.EQ, "scaler_shape", cls_name)
+        validator.check_int(nl_serial[1], m, Rel.EQ, "nl_serial_shape[1]", cls_name)
+        validator.check_int(d_lj_a[0], q, Rel.EQ, "d_LJ_A_shape[0]", cls_name)
         validator.check_int(d_lj_b[0], q, Rel.EQ, "d_LJ_B_shape[0]", cls_name)
+        validator.check_int(beta[0], 1, Rel.EQ, "beta_shape[0]", cls_name)
         return [n, 3], [n,], [n,]
 
     def infer_dtype(self, uint_crd, ljtype, charge, scaler, nl_numbers, nl_serial, d_lj_a, d_lj_b, beta):
@@ -1822,6 +1841,7 @@ class LJForceWithVirialEnergyUpdate(PrimitiveWithInfer):
         validator.check_tensor_dtype_valid('nl_serial', nl_serial, [mstype.int32], self.name)
         validator.check_tensor_dtype_valid('d_LJ_A', d_lj_a, [mstype.float32], self.name)
         validator.check_tensor_dtype_valid('d_LJ_B', d_lj_b, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('beta', beta, [mstype.float32], self.name)
         return mstype.float32, mstype.float32, mstype.float32
 
 
@@ -1843,25 +1863,34 @@ class Dihedral14ForceWithAtomEnergyVirial(PrimitiveWithInfer):
         atom_numbers (int32): the number of atoms n.
 
     Inputs:
-        - **uint_crd_f** (Tensor, uint32) - [n, 3], the unsigned int coordinate value of each atom.
-        - **LJ_type** (Tensor, int32) - [n,], the Lennard-Jones type of each atom.
-        - **charge** (Tensor, float32) - [n,], the charge of each atom.
-        - **boxlength** (Tensor, float32) - [3,], the length of molecular simulation box in 3 dimensions.
-        - **a_14** (Tensor, int32) - [m,], the first atom index of each dihedral 1,4 term.
-        - **b_14** (Tensor, int32) - [m,], the second atom index of each dihedral 1,4 term.
-        - **lj_scale_factor** (Tensor, float32) - [m,], the scale factor for the
+        - **uint_crd_f** (Tensor) - The unsigned int coordinate value of each atom.
+          The data type is uint32 and the shape is :math:`(n, 3)`.
+        - **LJtype** (Tensor) - The Lennard-Jones type of each atom.
+          The data type is int32 and the shape is :math:`(n,)`.
+        - **charge** (Tensor) - The charge carried by each atom.
+          The data type is float32 and the shape is :math:`(n,)`.
+        - **boxlength** (Tensor) - The length of molecular simulation box in 3 dimensions.
+          The data type is float32 and the shape is :math:`(3,)`.
+        - **a_14** (Tensor) - The first atom index of each dihedral 1,4 term.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **b_14** (Tensor) - The second atom index of each dihedral 1,4 term.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **lj_scale_factor** (Tensor) - The scale factor for the
           Lennard-Jones part of force correction of each dihedral 1,4 term.
-        - **cf_scale_factor** (Tensor, float) - [m,], the scale factor for the
-          Coulomb part of force correction for each dihedral 1,4 terms.
-        - **LJ_type_A** (Tensor, float32) - [q,], the A parameter in Lennard-Jones scheme of each atom pair type.
-          q is the number of atom pair.
-        - **LJ_type_B** (Tensor, float32) - [q,], the B parameter in Lennard-Jones shceme of each atom pair type.
-          q is the number of atom pair.
+        - **cf_scale_factor** (Tensor) - The scale factor for the Coulomb force.
+          The data type is float32 and the shape is :math:`(m,)`.
+        - **LJ_type_A** (Tensor) - The A parameter in Lennard-Jones scheme of each atom pair type.
+          The number of atom pair is q. The data type is float32 and the shape is :math:`(q,)`.
+        - **LJ_type_B** (Tensor) - The B parameter in Lennard-Jones shceme of each atom pair type.
+          The number of atom pair is q. The data type is float32 and the shape is :math:`(q,)`.
 
     Outputs:
-        - **frc_f** (Tensor, float32) - [n, 3], the force felt by each atom.
-        - **atom_energy** (Tensor, float32) - [n,], the accumulated potential energy for each atom.
-        - **atom_virial** (Tensor, float32) - [n,], the accumulated potential energy for each atom.
+        - **frc** (Tensor) - The force felt by each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **atom_energy** (Tensor) - The accumulated potential energy for each atom.
+          The data type is float32 and the shape is :math:`(n, )`.
+        - **atom_virial** (Tensor) - The accumulated potential virial for each atom.
+          The data type is float32 and the shape is :math:`(n, )`.
 
     Supported Platforms:
         ``GPU``
@@ -1869,7 +1898,7 @@ class Dihedral14ForceWithAtomEnergyVirial(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, nb14_numbers, atom_numbers):
-        """Initialize Dihedral14LJCFForceWithAtomEnergy."""
+        """Initialize Dihedral14LJCFForceWithAtomEnergy"""
         validator.check_value_type('nb14_numbers', nb14_numbers, int, self.name)
         validator.check_value_type('atom_numbers', atom_numbers, int, self.name)
         self.dihedral_14_numbers = nb14_numbers
@@ -1878,7 +1907,7 @@ class Dihedral14ForceWithAtomEnergyVirial(PrimitiveWithInfer):
         self.init_prim_io_names(
             inputs=['uint_crd_f', 'LJtype', 'charge', 'boxlength', 'a_14', 'b_14', 'lj_scale_factor',
                     'cf_scale_factor', 'LJ_type_A', 'LJ_type_B'],
-            outputs=['frc_f', 'atom_energy', 'atom_virial'])
+            outputs=['frc', 'atom_energy', 'atom_virial'])
         self.add_prim_attr('dihedral_14_numbers', self.dihedral_14_numbers)
         self.add_prim_attr('atom_numbers', self.atom_numbers)
 
@@ -1896,6 +1925,7 @@ class Dihedral14ForceWithAtomEnergyVirial(PrimitiveWithInfer):
         validator.check_int(len(b_14_shape), 1, Rel.EQ, "b_14_dim", cls_name)
         validator.check_int(len(lj_scale_factor_shape), 1, Rel.EQ, "lj_scale_factor_dim", cls_name)
         validator.check_int(len(cf_scale_factor_shape), 1, Rel.EQ, "cf_scale_factor_dim", cls_name)
+        validator.check_int(len(lj_type_a_shape), 1, Rel.EQ, "LJ_type_A_dim", cls_name)
         validator.check_int(len(lj_type_b_shape), 1, Rel.EQ, "LJ_type_B_dim", cls_name)
 
         validator.check_int(uint_crd_f_shape[0], n, Rel.EQ, "uint_crd_f_shape[0]", cls_name)
@@ -1903,6 +1933,7 @@ class Dihedral14ForceWithAtomEnergyVirial(PrimitiveWithInfer):
         validator.check_int(ljtype_shape[0], n, Rel.EQ, "LJtype_shape", cls_name)
         validator.check_int(charge_shape[0], n, Rel.EQ, "charge_shape", cls_name)
         validator.check_int(boxlength_f_shape[0], 3, Rel.EQ, "boxlength_f_shape", cls_name)
+        validator.check_int(lj_type_a_shape[0], q, Rel.EQ, "LJ_type_A_shape", cls_name)
         validator.check_int(lj_type_b_shape[0], q, Rel.EQ, "LJ_type_B_shape", cls_name)
         validator.check_int(a_14_shape[0], m, Rel.EQ, "a_14_shape", cls_name)
         validator.check_int(b_14_shape[0], m, Rel.EQ, "b_14_shape", cls_name)
@@ -1932,54 +1963,56 @@ class PMEEnergyUpdate(PrimitiveWithInfer):
 
     Because there is a large amount of inputs and each of them are related,
     there is no way to construct `Examples` using random methods. For details, refer the webpage `SPONGE in MindSpore
-    <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge>`_.
+    <https://gitee.com/mindspore/mindscience/blob/master/MindSPONGE/docs/simple_formula.md>`_.
 
     .. warning::
         This is an experimental prototype that is subject to change and/or deletion.
 
     Args:
-        atom_numbers(int32): the number of atoms, n.
-        excluded_numbers(int32): the length of excluded list, E.
-        beta(float32): the PME beta parameter, determined by the
+        atom_numbers (int32): the number of atoms, n.
+        excluded_numbers (int32): the length of excluded list, E.
+        beta (float32): the PME beta parameter, determined by the
                        non-bond cutoff value and simulation precision tolerance.
-        fftx(int32): the number of points for Fourier transform in dimension X.
-        ffty(int32): the number of points for Fourier transform in dimension Y.
-        fftz(int32): the number of points for Fourier transform in dimension Z.
-        box_length_0(float32): the value of boxlength idx 0.
-        box_length_1(float32): the value of boxlength idx 1.
-        box_length_2(float32): the value of boxlength idx 2.
-        max_neighbor_numbers(int32): the max neighbor numbers, default 800.
-        need_update(int32): if need_update = 1, calculate the pressure, default 0.
+        fftx (int32): the number of points for Fourier transform in dimension X.
+        ffty (int32): the number of points for Fourier transform in dimension Y.
+        fftz (int32): the number of points for Fourier transform in dimension Z.
+        box_length_0 (float32): the value of boxlength idx 0.
+        box_length_1 (float32): the value of boxlength idx 1.
+        box_length_2 (float32): the value of boxlength idx 2.
+        max_neighbor_numbers (int32): the max neighbor numbers, m, default 800.
+        need_update (int32): if need_update = 1, calculate the pressure, default 0.
 
     Inputs:
         - **uint_crd** (Tensor) - The unsigned int coordinates value of each atom.
-          The data type is uint32 and the shape is :math:`(n, 3]`
+          The data type is uint32 and the shape is :math:`(n, 3)`
         - **charge** (Tensor) - The charge carried by each atom.
-          The data type is float32 and the shape is :math:`(n,]`
+          The data type is float32 and the shape is :math:`(n,)`
         - **nl_numbers** - (Tensor) - The each atom.
-          The data type is int32 and the shape is :math:`(n, 3]`
+          The data type is int32 and the shape is :math:`(n, 3)`
         - **nl_serial** - (Tensor) - The neighbor list of each atom, the max number is 800.
-          The data type is int32 and the shape is :math:`(n, 800]`
+          The data type is int32 and the shape is :math:`(n, m)`
         - **scaler** (Tensor) - The scale factor between real space
-          coordinates and its unsigned int value. The data type is float32 and the shape is :math:`(3,]`
+          coordinates and its unsigned int value. The data type is float32 and the shape is :math:`(3,)`
         - **excluded_list_start** (Tensor) - The start excluded index
-          in excluded list for each atom. The data type is int32 and the shape is :math:`(n,]`
+          in excluded list for each atom. The data type is int32 and the shape is :math:`(n,)`
         - **excluded_list** (Tensor) - The contiguous join of excluded
-          list of each atom. E is the number of excluded atoms. The data type is int32 and the shape is :math:`(E,]`
+          list of each atom. E is the number of excluded atoms. The data type is int32 and the shape is :math:`(E,)`
         - **excluded_atom_numbers** (Tensor) - The number of atom excluded
-          in excluded list for each atom. The data type is int32 and the shape is :math:`(n,]`
+          in excluded list for each atom. The data type is int32 and the shape is :math:`(n,)`
         - **factor** (Tensor) - The factor parameter to be updated in pressure calculation.
-          The data type is float32 and the shape is :math:`(1,]`
+          The data type is float32 and the shape is :math:`(1,)`
         - **beta** (Tensor) - The PME beta parameter to be updated in pressure calculation.
-          The data type is float32 and the shape is :math:`(1,]`
+          The data type is float32 and the shape is :math:`(1,)`
 
     Outputs:
-        - **reciprocal_ene** (Scalar) - the reciprocal term of PME energy.
-          The data type is float32.
-        - **self_ene** (Scalar) - the self term of PME energy.
-          The data type is float32.
-        - **direct_ene** (Scalar) - the direct term of PME energy. The data type is float32.
-        - **correction_ene** (Scalar) - the correction term of PME energy. The data type is float32.
+        - **reciprocal_ene** (Tensor) - The reciprocal term of PME energy.
+          The data type is float32 and the the shape is :math:`(1,)`.
+        - **self_ene** (Tensor) - The self term of PME energy.
+          The data type is float32 and the the shape is :math:`(1,)`.
+        - **direct_ene** (Tensor) - The direct term of PME energy.
+          The data type is float32 and the the shape is :math:`(1,)`.
+        - **correction_ene** (Tensor) - The correction term of PME energy.
+          The data type is float32 and the the shape is :math:`(1,)`.
 
     Supported Platforms:
         ``GPU``
@@ -1988,7 +2021,7 @@ class PMEEnergyUpdate(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, atom_numbers, excluded_numbers, beta, fftx, ffty, fftz, box_length_0, box_length_1,
                  box_length_2, max_neighbor_numbers=800, need_update=0):
-        """Initialize PMEEnergy."""
+        """Initialize PMEEnergyUpdate"""
         validator.check_value_type('atom_numbers', atom_numbers, int, self.name)
         validator.check_value_type('excluded_numbers', excluded_numbers, int, self.name)
         validator.check_value_type('beta', beta, float, self.name)
@@ -2009,7 +2042,7 @@ class PMEEnergyUpdate(PrimitiveWithInfer):
         self.box_length_0 = box_length_0
         self.box_length_1 = box_length_1
         self.box_length_2 = box_length_2
-
+        self.max_neighbor_numbers = max_neighbor_numbers
         self.need_update = need_update
         self.init_prim_io_names(
             inputs=['uint_crd', 'charge', 'nl_numbers', 'nl_serial', 'scaler', 'excluded_list_start',
@@ -2031,23 +2064,30 @@ class PMEEnergyUpdate(PrimitiveWithInfer):
                     excluded_list, excluded_atom_numbers, factor, beta):
         cls_name = self.name
         n = self.atom_numbers
+        m = self.max_neighbor_numbers
+        e = self.excluded_numbers
         validator.check_int(len(uint_crd), 2, Rel.EQ, "uint_crd_dim", cls_name)
         validator.check_int(len(charge), 1, Rel.EQ, "charge_dim", cls_name)
         validator.check_int(len(nl_numbers), 1, Rel.EQ, "nl_numbers_dim", cls_name)
-        validator.check_int(len(nl_serial), 2, Rel.LE, "nl_serial_dim", cls_name)
+        validator.check_int(len(nl_serial), 2, Rel.EQ, "nl_serial_dim", cls_name)
         validator.check_int(len(excluded_list_start), 1, Rel.EQ, "excluded_list_start_dim", cls_name)
         validator.check_int(len(excluded_atom_numbers), 1, Rel.EQ, "excluded_atom_numbers_dim", cls_name)
-        validator.check_int(len(excluded_list), 1, Rel.GE, "excluded_list", cls_name)
-
+        validator.check_int(len(excluded_list), 1, Rel.EQ, "excluded_list_dim", cls_name)
+        validator.check_int(len(scaler), 1, Rel.EQ, "scaler_dim", cls_name)
+        validator.check_int(len(factor), 1, Rel.EQ, "factor_dim", cls_name)
+        validator.check_int(len(beta), 1, Rel.EQ, "beta_dim", cls_name)
         validator.check_int(uint_crd[0], n, Rel.EQ, "uint_crd_shape[0]", cls_name)
         validator.check_int(uint_crd[1], 3, Rel.EQ, "uint_crd_shape[1]", cls_name)
         validator.check_int(charge[0], n, Rel.EQ, "charge_shape", cls_name)
         validator.check_int(nl_numbers[0], n, Rel.EQ, "nl_numbers_shape[0]", cls_name)
-        validator.check_int(nl_serial[0], n, Rel.LE, "nl_serial_shape[0]", cls_name)
-        validator.check_int(nl_serial[1], 800, Rel.LE, "nl_serial_shape[1]", cls_name)
+        validator.check_int(nl_serial[0], n, Rel.EQ, "nl_serial_shape[0]", cls_name)
+        validator.check_int(nl_serial[1], m, Rel.LE, "nl_serial_shape[1]", cls_name)
         validator.check_int(excluded_list_start[0], n, Rel.EQ, "excluded_list_start_shape", cls_name)
         validator.check_int(excluded_atom_numbers[0], n, Rel.EQ, "excluded_atom_numbers_shape", cls_name)
-        validator.check_int(excluded_list[0], 0, Rel.GE, "excluded_list_shape", cls_name)
+        validator.check_int(excluded_list[0], e, Rel.EQ, "excluded_list_shape", cls_name)
+        validator.check_int(factor[0], 1, Rel.EQ, "factor_shape", cls_name)
+        validator.check_int(beta[0], 1, Rel.EQ, "beta_shape", cls_name)
+        validator.check_int(scaler[0], 3, Rel.EQ, "scaler_shape", cls_name)
         return [1,], [1,], [1,], [1,]
 
     def infer_dtype(self, uint_crd, charge, nl_numbers, nl_serial, scaler, excluded_list_start,
@@ -2063,7 +2103,93 @@ class PMEEnergyUpdate(PrimitiveWithInfer):
                                            self.name)
         validator.check_tensor_dtype_valid('excluded_atom_numbers', excluded_atom_numbers, [mstype.int32],
                                            self.name)
+        validator.check_tensor_dtype_valid('factor', factor, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('beta', beta, [mstype.float32], self.name)
         return charge, charge, charge, charge
+
+
+class ConstrainForceCycle(PrimitiveWithInfer):
+    """
+    Calculate the constraint force in each iteration.
+
+    .. warning::
+        This is an experimental prototype that is subject to change and/or deletion.
+
+    Args:
+        atom_numbers (int32): the number of atoms n.
+        constrain_pair_numbers (int32): the number of constrain pairs m.
+
+    Inputs:
+        - **uint_crd** (Tensor) - The unsigned int coordinate value of each atom.
+          The data type is uint32 and the shape is :math:`(n, 3)`.
+        - **scaler** (Tensor) - The 3-D scale factor (x, y, z),
+          The data type is float32 and the shape is :math:`(3,)`.
+        - **pair_dr** (Tensor) - The displacement vector of each constrained atom pair.
+          The data type is float32 and the shape is :math:`(m, 3)`.
+        - **atom_i_serials** (Tensor) - The first atom index of each constrained atom pair.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **atom_j_serials** (Tensor) - The second atom index of each constrained atom pair.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **constant_rs** (Tensor) - The constrained distance of each constrained atom pair.
+          The data type is float32 and the shape is :math:`(m,)`.
+        - **constrain_ks** (Tensor) - The coefficient of each constrained atom pair.
+          The data type is float32 and the shape is :math:`(m,)`.
+
+    Outputs:
+        - **test_frc** (Tensor) - The constraint force.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+
+    Supported Platforms:
+        ``GPU``
+    """
+
+    @prim_attr_register
+    def __init__(self, atom_numbers, constrain_pair_numbers):
+        validator.check_value_type('atom_numbers', atom_numbers, int, self.name)
+        validator.check_value_type('constrain_pair_numbers', constrain_pair_numbers, int, self.name)
+        self.atom_numbers = atom_numbers
+        self.constrain_pair_numbers = constrain_pair_numbers
+        self.add_prim_attr('atom_numbers', self.atom_numbers)
+        self.add_prim_attr('constrain_pair_numbers', self.constrain_pair_numbers)
+        self.init_prim_io_names(
+            inputs=['uint_crd', 'scaler', 'pair_dr', 'atom_i_serials', 'atom_j_serials',
+                    'constant_rs', 'constrain_ks'],
+            outputs=['test_frc'])
+
+    def infer_shape(self, uint_crd_shape, scaler_shape, pair_dr_shape, atom_i_serials_shape,
+                    atom_j_serials_shape, constant_rs_shape, constrain_ks_shape):
+        cls_name = self.name
+        n = self.atom_numbers
+        m = self.constrain_pair_numbers
+        validator.check_int(len(uint_crd_shape), 2, Rel.EQ, "uint_crd_dim", cls_name)
+        validator.check_int(len(scaler_shape), 1, Rel.EQ, "scaler_dim", cls_name)
+        validator.check_int(len(pair_dr_shape), 2, Rel.EQ, "pair_dr_dim", cls_name)
+        validator.check_int(len(atom_i_serials_shape), 1, Rel.EQ, "atom_i_serials_dim", cls_name)
+        validator.check_int(len(atom_j_serials_shape), 1, Rel.EQ, "atom_j_serials_dim", cls_name)
+        validator.check_int(len(constant_rs_shape), 1, Rel.EQ, "constant_rs_dim", cls_name)
+        validator.check_int(len(constrain_ks_shape), 1, Rel.EQ, "constrain_ks_dim", cls_name)
+
+        validator.check_int(uint_crd_shape[0], n, Rel.EQ, "uint_crd_shape[0]", cls_name)
+        validator.check_int(uint_crd_shape[1], 3, Rel.EQ, "uint_crd_shape[1]", cls_name)
+        validator.check_int(scaler_shape[0], 3, Rel.EQ, "scaler_shape", cls_name)
+        validator.check_int(pair_dr_shape[0], m, Rel.EQ, "pair_dr_shape[0]", cls_name)
+        validator.check_int(pair_dr_shape[1], 3, Rel.EQ, "pair_dr_shape[1]", cls_name)
+        validator.check_int(atom_i_serials_shape[0], m, Rel.EQ, "atom_i_serials_shape[0]", cls_name)
+        validator.check_int(atom_j_serials_shape[0], m, Rel.EQ, "atom_j_serials_shape[0]", cls_name)
+        validator.check_int(constant_rs_shape[0], m, Rel.EQ, "constant_rs_shape[0]", cls_name)
+        validator.check_int(constrain_ks_shape[0], m, Rel.EQ, "constrain_ks_shape[0]", cls_name)
+        return [n, 3]
+
+    def infer_dtype(self, uint_crd_dtype, scaler_dtype, pair_dr_dtype, atom_i_serials_dtype,
+                    atom_j_serials_dtype, constant_rs_dtype, constrain_ks_dtype):
+        validator.check_tensor_dtype_valid('uint_crd', uint_crd_dtype, [mstype.uint32], self.name)
+        validator.check_tensor_dtype_valid('scaler', scaler_dtype, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('pair_dr', pair_dr_dtype, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('atom_i_serials', atom_i_serials_dtype, [mstype.int32], self.name)
+        validator.check_tensor_dtype_valid('atom_j_serials', atom_j_serials_dtype, [mstype.int32], self.name)
+        validator.check_tensor_dtype_valid('constant_rs', constant_rs_dtype, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('constrain_ks', constrain_ks_dtype, [mstype.float32], self.name)
+        return mstype.float32
 
 
 class ConstrainForceVirial(PrimitiveWithInfer):
@@ -2074,25 +2200,38 @@ class ConstrainForceVirial(PrimitiveWithInfer):
         This is an experimental prototype that is subject to change and/or deletion.
 
     Args:
-        atom_numbers(int32): the number of atoms n.
-        constrain_pair_numbers(int32): the number of constrain pairs m.
-        iteration_numbers(int32): the number of iteration numbers p.
-        half_exp_gamma_plus_half(float32): half exp_gamma plus half q.
+        atom_numbers (int32): the number of atoms n.
+        constrain_pair_numbers (int32): the number of constrain pairs m.
+        iteration_numbers (int32): the number of iteration numbers p.
+        half_exp_gamma_plus_half (float32): half exp_gamma plus half q.
 
     Inputs:
-        - **uint_crd** (Tensor, uint32 ) - [n, 3], the unsigned int coordinate value of each atom.
-        - **scaler** (Tensor, float32) - [3,], the 3-D scale factor (x, y, z),
-          between the real space float coordinates and the unsigned int coordinates.
-        - **pair_dr** (Tensor, float32) - [m, 3], the displacement vector of each constrained atom pair.
-        - **atom_i_serials** (Tensor, int32) - [m,], the first atom index of each constrained atom pair.
-        - **atom_j_serials** (Tensor, int32) - [m,], the second atom index of each constrained atom pair.
-        - **constant_rs** (Tensor, float32) - [m,], the constrained distance of each constrained atom pair.
-        - **constrain_ks** (Tensor, float32) - [m,], m1 * m2/ (m1 + m2) of each constrained atom pair.
+        - **crd** (Tensor) - The coordinate of each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **quarter_cof** (Tensor) - The 3-D scale factor.
+          The data type is float32 and the shape is :math:`(3,)`.
+        - **mass_inverse** (Tensor) - The inverse value of mass of each atom.
+          The data type is float32 and the shape is :math:`(n,)`.
+        - **scaler** (Tensor) - The 3-D scale factor (x, y, z),
+          The data type is float32 and the shape is :math:`(3,)`.
+        - **pair_dr** (Tensor) - The displacement vector of each constrained atom pair.
+          The data type is float32 and the shape is :math:`(m, 3)`.
+        - **atom_i_serials** (Tensor) - The first atom index of each constrained atom pair.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **atom_j_serials** (Tensor) - The second atom index of each constrained atom pair.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **constant_rs** (Tensor) - The constrained distance of each constrained atom pair.
+          The data type is float32 and the shape is :math:`(m,)`.
+        - **constrain_ks** (Tensor) - The coefficient of each constrained atom pair.
+          The data type is float32 and the shape is :math:`(m,)`.
 
     Outputs:
-        - **uint_crd** (Tensor, unsigned int32) - [n, 3], the uint crd on each atom.
-        - **frc** (Tensor, float32) - [n, 3], the constraint force on each atom.
-        - **virial** (Tensor, float32) - [n, 3], the constraint virial on each atom.
+        - **uint_crd** (Tensor) - The unsigned int coordinate value of each atom.
+          The data type is uint32 and the shape is :math:`(n, 3)`.
+        - **frc** (Tensor) - The force felt by each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **virial** (Tensor) - The constraint virial on each atom.
+          The data type is float32 and the shape is :math:`(m,)`.
 
     Supported Platforms:
         ``GPU``
@@ -2100,6 +2239,10 @@ class ConstrainForceVirial(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, atom_numbers, constrain_pair_numbers, iteration_numbers, half_exp_gamma_plus_half):
+        validator.check_value_type('atom_numbers', atom_numbers, int, self.name)
+        validator.check_value_type('constrain_pair_numbers', constrain_pair_numbers, int, self.name)
+        validator.check_value_type('iteration_numbers', iteration_numbers, int, self.name)
+        validator.check_value_type('half_exp_gamma_plus_half', half_exp_gamma_plus_half, float, self.name)
         self.atom_numbers = atom_numbers
         self.constrain_pair_numbers = constrain_pair_numbers
         self.iteration_numbers = iteration_numbers
@@ -2115,14 +2258,42 @@ class ConstrainForceVirial(PrimitiveWithInfer):
                     'constant_rs', 'constrain_ks', 'test_frc', 'atom_virial'],
             outputs=['uint_crd', 'frc', 'virial'])
 
-    def infer_shape(self, crd, quarter_cof, mass_inverse, scaler_dtype, pair_dr_dtype, atom_i_serials_dtype,
-                    atom_j_serials_dtype, constant_rs_dtype, constrain_ks_dtype):
+    def infer_shape(self, crd, quarter_cof, mass_inverse, scaler_shape, pair_dr_shape, atom_i_serials_shape,
+                    atom_j_serials_shape, constant_rs_shape, constrain_ks_shape):
+        cls_name = self.name
         n = self.atom_numbers
         m = self.constrain_pair_numbers
+        validator.check_int(len(crd), 2, Rel.EQ, "crd_dim", cls_name)
+        validator.check_int(len(quarter_cof), 1, Rel.EQ, "quarter_cof_dim", cls_name)
+        validator.check_int(len(mass_inverse), 1, Rel.EQ, "mass_inverse_dim", cls_name)
+        validator.check_int(len(scaler_shape), 1, Rel.EQ, "scaler_dim", cls_name)
+        validator.check_int(len(pair_dr_shape), 2, Rel.EQ, "pair_dr_dim", cls_name)
+        validator.check_int(len(atom_i_serials_shape), 1, Rel.EQ, "atom_i_serials_dim", cls_name)
+        validator.check_int(len(atom_j_serials_shape), 1, Rel.EQ, "atom_j_serials_dim", cls_name)
+        validator.check_int(len(constant_rs_shape), 1, Rel.EQ, "constant_rs_dim", cls_name)
+        validator.check_int(len(constrain_ks_shape), 1, Rel.EQ, "constrain_ks_dim", cls_name)
+        validator.check_int(quarter_cof[0], 3, Rel.EQ, "quarter_cof_shape", cls_name)
+        validator.check_int(mass_inverse[0], n, Rel.EQ, "quarter_cof_shape", cls_name)
+        validator.check_int(scaler_shape[0], 3, Rel.EQ, "scaler_shape", cls_name)
+        validator.check_int(pair_dr_shape[0], m, Rel.EQ, "pair_dr_shape[0]", cls_name)
+        validator.check_int(pair_dr_shape[1], 3, Rel.EQ, "pair_dr_shape[1]", cls_name)
+        validator.check_int(atom_i_serials_shape[0], m, Rel.EQ, "atom_i_serials_shape[0]", cls_name)
+        validator.check_int(atom_j_serials_shape[0], m, Rel.EQ, "atom_j_serials_shape[0]", cls_name)
+        validator.check_int(constant_rs_shape[0], m, Rel.EQ, "constant_rs_shape[0]", cls_name)
+        validator.check_int(constrain_ks_shape[0], m, Rel.EQ, "constrain_ks_shape[0]", cls_name)
         return [n, 3], [n, 3], [m,]
 
     def infer_dtype(self, crd, quarter_cof, mass_inverse, scaler_dtype, pair_dr_dtype, atom_i_serials_dtype,
                     atom_j_serials_dtype, constant_rs_dtype, constrain_ks_dtype):
+        validator.check_tensor_dtype_valid('crd', crd, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('quarter_cof', quarter_cof, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('mass_inverse', mass_inverse, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('scaler', scaler_dtype, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('pair_dr', pair_dr_dtype, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('atom_i_serials', atom_i_serials_dtype, [mstype.int32], self.name)
+        validator.check_tensor_dtype_valid('atom_j_serials', atom_j_serials_dtype, [mstype.int32], self.name)
+        validator.check_tensor_dtype_valid('constant_rs', constant_rs_dtype, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('constrain_ks', constrain_ks_dtype, [mstype.float32], self.name)
         return mstype.uint32, mstype.float32, mstype.float32
 
 
@@ -2134,25 +2305,34 @@ class ConstrainForce(PrimitiveWithInfer):
         This is an experimental prototype that is subject to change and/or deletion.
 
     Args:
-        atom_numbers(int32): the number of atoms n.
-        constrain_pair_numbers(int32): the number of constrain pairs m.
-        iteration_numbers(int32): the number of iteration numbers p.
-        half_exp_gamma_plus_half(float32): half exp_gamma plus half q.
+        atom_numbers (int32): the number of atoms n.
+        constrain_pair_numbers (int32): the number of constrain pairs m.
+        iteration_numbers (int32): the number of iteration numbers p.
+        half_exp_gamma_plus_half (float32): half exp_gamma plus half q.
 
     Inputs:
-        - **uint_crd** (Tensor, uint32 ) - [n, 3], the unsigned int coordinate value of each atom.
-        - **scaler** (Tensor, float32) - [3,], the 3-D scale factor (x, y, z),
-          between the real space float coordinates and the unsigned int coordinates.
-        - **pair_dr** (Tensor, float32) - [m, 3], the displacement vector of each constrained atom pair.
-        - **atom_i_serials** (Tensor, int32) - [m,], the first atom index of each constrained atom pair.
-        - **atom_j_serials** (Tensor, int32) - [m,], the second atom index of each constrained atom pair.
-        - **constant_rs** (Tensor, float32) - [m,], the constrained distance of each constrained atom pair.
-        - **constrain_ks** (Tensor, float32) - [m,], m1 * m2/ (m1 + m2) of each constrained atom pair.
+        - **uint_crd** (Tensor) - The unsigned int coordinate value of each atom.
+          The data type is uint32 and the shape is :math:`(n, 3)`.
+        - **scaler** (Tensor) - The 3-D scale factor (x, y, z),
+          The data type is float32 and the shape is :math:`(3,)`.
+        - **pair_dr** (Tensor) - The displacement vector of each constrained atom pair.
+          The data type is float32 and the shape is :math:`(m, 3)`.
+        - **atom_i_serials** (Tensor) - The first atom index of each constrained atom pair.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **atom_j_serials** (Tensor) - The second atom index of each constrained atom pair.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **constant_rs** (Tensor) - The constrained distance of each constrained atom pair.
+          The data type is float32 and the shape is :math:`(m,)`.
+        - **constrain_ks** (Tensor) - The coefficient of each constrained atom pair.
+          The data type is float32 and the shape is :math:`(m,)`.
 
     Outputs:
-        - **uint_crd** (Tensor, unsigned int32) - [n, 3], the uint crd on each atom.
-        - **frc** (Tensor, float32) - [n, 3], the constraint force on each atom.
-        - **virial** (Tensor, float32) - [n, 3], the constraint virial on each atom and it is zero.
+        - **uint_crd** (Tensor) - The unsigned int coordinate value of each atom.
+          The data type is uint32 and the shape is :math:`(n, 3)`.
+        - **frc** (Tensor) - The constraint force on each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **virial** (Tensor) - The constraint virial on each atom and it is zero.
+          The data type is float32 and the shape is :math:`(m,)`.
 
     Supported Platforms:
         ``GPU``
@@ -2160,6 +2340,10 @@ class ConstrainForce(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, atom_numbers, constrain_pair_numbers, iteration_numbers, half_exp_gamma_plus_half):
+        validator.check_value_type('atom_numbers', atom_numbers, int, self.name)
+        validator.check_value_type('constrain_pair_numbers', constrain_pair_numbers, int, self.name)
+        validator.check_value_type('iteration_numbers', iteration_numbers, int, self.name)
+        validator.check_value_type('half_exp_gamma_plus_half', half_exp_gamma_plus_half, float, self.name)
         self.atom_numbers = atom_numbers
         self.constrain_pair_numbers = constrain_pair_numbers
         self.iteration_numbers = iteration_numbers
@@ -2171,18 +2355,45 @@ class ConstrainForce(PrimitiveWithInfer):
 
         self.init_prim_io_names(
             inputs=['crd', 'quarter_cof', 'mass_inverse',
-                    'scaler', 'pair_dr', 'atom_i_serials', 'atom_j_serials',
-                    'constant_rs', 'constrain_ks', 'test_frc', 'atom_virial'],
+                    'scaler', 'pair_dr', 'atom_i_serials', 'atom_j_serials', 'constant_rs', 'constrain_ks'],
             outputs=['uint_crd', 'frc', 'virial'])
 
-    def infer_shape(self, crd, quarter_cof, mass_inverse, scaler_dtype, pair_dr_dtype, atom_i_serials_dtype,
-                    atom_j_serials_dtype, constant_rs_dtype, constrain_ks_dtype):
+    def infer_shape(self, crd, quarter_cof, mass_inverse, scaler_shape, pair_dr_shape, atom_i_serials_shape,
+                    atom_j_serials_shape, constant_rs_shape, constrain_ks_shape):
+        cls_name = self.name
         n = self.atom_numbers
         m = self.constrain_pair_numbers
+        validator.check_int(len(crd), 2, Rel.EQ, "crd_dim", cls_name)
+        validator.check_int(len(quarter_cof), 1, Rel.EQ, "quarter_cof_dim", cls_name)
+        validator.check_int(len(mass_inverse), 1, Rel.EQ, "mass_inverse_dim", cls_name)
+        validator.check_int(len(scaler_shape), 1, Rel.EQ, "scaler_dim", cls_name)
+        validator.check_int(len(pair_dr_shape), 2, Rel.EQ, "pair_dr_dim", cls_name)
+        validator.check_int(len(atom_i_serials_shape), 1, Rel.EQ, "atom_i_serials_dim", cls_name)
+        validator.check_int(len(atom_j_serials_shape), 1, Rel.EQ, "atom_j_serials_dim", cls_name)
+        validator.check_int(len(constant_rs_shape), 1, Rel.EQ, "constant_rs_dim", cls_name)
+        validator.check_int(len(constrain_ks_shape), 1, Rel.EQ, "constrain_ks_dim", cls_name)
+        validator.check_int(quarter_cof[0], 3, Rel.EQ, "quarter_cof_shape", cls_name)
+        validator.check_int(mass_inverse[0], n, Rel.EQ, "quarter_cof_shape", cls_name)
+        validator.check_int(scaler_shape[0], 3, Rel.EQ, "scaler_shape", cls_name)
+        validator.check_int(pair_dr_shape[0], m, Rel.EQ, "pair_dr_shape[0]", cls_name)
+        validator.check_int(pair_dr_shape[1], 3, Rel.EQ, "pair_dr_shape[1]", cls_name)
+        validator.check_int(atom_i_serials_shape[0], m, Rel.EQ, "atom_i_serials_shape[0]", cls_name)
+        validator.check_int(atom_j_serials_shape[0], m, Rel.EQ, "atom_j_serials_shape[0]", cls_name)
+        validator.check_int(constant_rs_shape[0], m, Rel.EQ, "constant_rs_shape[0]", cls_name)
+        validator.check_int(constrain_ks_shape[0], m, Rel.EQ, "constrain_ks_shape[0]", cls_name)
         return [n, 3], [n, 3], [m,]
 
     def infer_dtype(self, crd, quarter_cof, mass_inverse, scaler_dtype, pair_dr_dtype, atom_i_serials_dtype,
                     atom_j_serials_dtype, constant_rs_dtype, constrain_ks_dtype):
+        validator.check_tensor_dtype_valid('crd', crd, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('quarter_cof', quarter_cof, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('mass_inverse', mass_inverse, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('scaler', scaler_dtype, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('pair_dr', pair_dr_dtype, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('atom_i_serials', atom_i_serials_dtype, [mstype.int32], self.name)
+        validator.check_tensor_dtype_valid('atom_j_serials', atom_j_serials_dtype, [mstype.int32], self.name)
+        validator.check_tensor_dtype_valid('constant_rs', constant_rs_dtype, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('constrain_ks', constrain_ks_dtype, [mstype.float32], self.name)
         return mstype.uint32, mstype.float32, mstype.float32
 
 
@@ -2194,26 +2405,36 @@ class Constrain(PrimitiveWithInfer):
         This is an experimental prototype that is subject to change and/or deletion.
 
     Args:
-        atom_numbers(int32): the number of atoms n.
-        constrain_pair_numbers(int32): the number of constrain pairs m.
-        iteration_numbers(int32): the number of iteration numbers p.
-        half_exp_gamma_plus_half(float32): half exp_gamma plus half q.
+        atom_numbers (int32): the number of atoms n.
+        constrain_pair_numbers (int32): the number of constrain pairs m.
+        iteration_numbers (int32): the number of iteration numbers p.
+        half_exp_gamma_plus_half (float32): half exp_gamma plus half q.
 
     Inputs:
-        - **uint_crd** (Tensor, uint32 ) - [n, 3], the unsigned int coordinate value of each atom.
-        - **scaler** (Tensor, float32) - [3,], the 3-D scale factor (x, y, z),
-          between the real space float coordinates and the unsigned int coordinates.
-        - **pair_dr** (Tensor, float32) - [m, 3], the displacement vector of each constrained atom pair.
-        - **atom_i_serials** (Tensor, int32) - [m,], the first atom index of each constrained atom pair.
-        - **atom_j_serials** (Tensor, int32) - [m,], the second atom index of each constrained atom pair.
-        - **constant_rs** (Tensor, float32) - [m,], the constrained distance of each constrained atom pair.
-        - **constrain_ks** (Tensor, float32) - [m,], m1 * m2/ (m1 + m2) of each constrained atom pair.
-        - **need_pressure** (Tensor, int32) - [1,], if need pressure, 1 else 0.
+        - **uint_crd** (Tensor) - The unsigned int coordinate value of each atom.
+          The data type is uint32 and the shape is :math:`(n, 3)`.
+        - **scaler** (Tensor) - The 3-D scale factor (x, y, z),
+          The data type is float32 and the shape is :math:`(3,)`.
+        - **pair_dr** (Tensor) - The displacement vector of each constrained atom pair.
+          The data type is float32 and the shape is :math:`(m, 3)`.
+        - **atom_i_serials** (Tensor) - The first atom index of each constrained atom pair.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **atom_j_serials** (Tensor) - The second atom index of each constrained atom pair.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **constant_rs** (Tensor) - The constrained distance of each constrained atom pair.
+          The data type is float32 and the shape is :math:`(m,)`.
+        - **constrain_ks** (Tensor) - The coefficient of each constrained atom pair.
+          The data type is float32 and the shape is :math:`(m,)`.
+        - **need_pressure** (Tensor) - If need pressure, 1 else 0.
+          The data type is int32 and the shape is :math:`(1,)`.
 
     Outputs:
-        - **uint_crd** (Tensor, unsigned int32) - [n, 3], the uint crd on each atom.
-        - **frc** (Tensor, float32) - [n, 3], the constraint force on each atom.
-        - **virial** (Tensor, float32) - [n, 3], the constraint virial on each atom.
+        - **uint_crd** (Tensor) - The unsigned int coordinate value of each atom.
+          The data type is uint32 and the shape is :math:`(n, 3)`.
+        - **frc** (Tensor) - The constraint force on each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **virial** (Tensor) - The constraint virial on each atom.
+          The data type is float32 and the shape is :math:`(m,)`.
 
     Supported Platforms:
         ``GPU``
@@ -2222,6 +2443,11 @@ class Constrain(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, atom_numbers, constrain_pair_numbers, iteration_numbers, half_exp_gamma_plus_half,
                  update_interval=10):
+        validator.check_value_type('atom_numbers', atom_numbers, int, self.name)
+        validator.check_value_type('constrain_pair_numbers', constrain_pair_numbers, int, self.name)
+        validator.check_value_type('iteration_numbers', iteration_numbers, int, self.name)
+        validator.check_value_type('half_exp_gamma_plus_half', half_exp_gamma_plus_half, float, self.name)
+        validator.check_value_type('update_interval', update_interval, int, self.name)
         self.atom_numbers = atom_numbers
         self.constrain_pair_numbers = constrain_pair_numbers
         self.iteration_numbers = iteration_numbers
@@ -2236,15 +2462,45 @@ class Constrain(PrimitiveWithInfer):
         self.init_prim_io_names(
             inputs=['crd', 'quarter_cof', 'mass_inverse',
                     'scaler', 'pair_dr', 'atom_i_serials', 'atom_j_serials',
-                    'constant_rs', 'constrain_ks', 'test_frc', 'atom_virial', 'need_pressure'],
+                    'constant_rs', 'constrain_ks', 'need_pressure'],
             outputs=['uint_crd', 'frc', 'virial'])
 
-    def infer_shape(self, crd, quarter_cof, mass_inverse, scaler_dtype, pair_dr_dtype, atom_i_serials_dtype,
-                    atom_j_serials_dtype, constant_rs_dtype, constrain_ks_dtype, need_pressure):
+    def infer_shape(self, crd, quarter_cof, mass_inverse, scaler_shape, pair_dr_shape, atom_i_serials_shape,
+                    atom_j_serials_shape, constant_rs_shape, constrain_ks_shape, need_pressure):
+        cls_name = self.name
         n = self.atom_numbers
         m = self.constrain_pair_numbers
+        validator.check_int(len(crd), 2, Rel.EQ, "crd_dim", cls_name)
+        validator.check_int(len(quarter_cof), 1, Rel.EQ, "quarter_cof_dim", cls_name)
+        validator.check_int(len(mass_inverse), 1, Rel.EQ, "mass_inverse_dim", cls_name)
+        validator.check_int(len(scaler_shape), 1, Rel.EQ, "scaler_dim", cls_name)
+        validator.check_int(len(pair_dr_shape), 2, Rel.EQ, "pair_dr_dim", cls_name)
+        validator.check_int(len(atom_i_serials_shape), 1, Rel.EQ, "atom_i_serials_dim", cls_name)
+        validator.check_int(len(atom_j_serials_shape), 1, Rel.EQ, "atom_j_serials_dim", cls_name)
+        validator.check_int(len(constant_rs_shape), 1, Rel.EQ, "constant_rs_dim", cls_name)
+        validator.check_int(len(constrain_ks_shape), 1, Rel.EQ, "constrain_ks_dim", cls_name)
+        validator.check_int(len(need_pressure), 1, Rel.LE, "need_pressure_dim", cls_name)
+        validator.check_int(quarter_cof[0], 3, Rel.EQ, "quarter_cof_shape", cls_name)
+        validator.check_int(mass_inverse[0], n, Rel.EQ, "quarter_cof_shape", cls_name)
+        validator.check_int(scaler_shape[0], 3, Rel.EQ, "scaler_shape", cls_name)
+        validator.check_int(pair_dr_shape[0], m, Rel.EQ, "pair_dr_shape[0]", cls_name)
+        validator.check_int(pair_dr_shape[1], 3, Rel.EQ, "pair_dr_shape[1]", cls_name)
+        validator.check_int(atom_i_serials_shape[0], m, Rel.EQ, "atom_i_serials_shape[0]", cls_name)
+        validator.check_int(atom_j_serials_shape[0], m, Rel.EQ, "atom_j_serials_shape[0]", cls_name)
+        validator.check_int(constant_rs_shape[0], m, Rel.EQ, "constant_rs_shape[0]", cls_name)
+        validator.check_int(constrain_ks_shape[0], m, Rel.EQ, "constrain_ks_shape[0]", cls_name)
         return [n, 3], [n, 3], [m,]
 
     def infer_dtype(self, crd, quarter_cof, mass_inverse, scaler_dtype, pair_dr_dtype, atom_i_serials_dtype,
                     atom_j_serials_dtype, constant_rs_dtype, constrain_ks_dtype, need_pressure):
+        validator.check_tensor_dtype_valid('crd', crd, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('quarter_cof', quarter_cof, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('mass_inverse', mass_inverse, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('scaler', scaler_dtype, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('pair_dr', pair_dr_dtype, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('atom_i_serials', atom_i_serials_dtype, [mstype.int32], self.name)
+        validator.check_tensor_dtype_valid('atom_j_serials', atom_j_serials_dtype, [mstype.int32], self.name)
+        validator.check_tensor_dtype_valid('constant_rs', constant_rs_dtype, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('constrain_ks', constrain_ks_dtype, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('need_pressure', need_pressure, [mstype.int32], self.name)
         return mstype.uint32, mstype.float32, mstype.float32

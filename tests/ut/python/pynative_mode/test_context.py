@@ -15,10 +15,11 @@
 """ test_context """
 import os
 import shutil
-import json
 import pytest
 
 from mindspore import context
+from mindspore._c_expression import security
+from tests.security_utils import security_off_wrap
 
 
 # pylint: disable=W0212
@@ -36,6 +37,22 @@ def test_contex_create_context():
         ctx = context._context()
         assert ctx is not None
     context._k_context = None
+
+
+def test_set_save_graphs_in_security():
+    """ test set save_graphs in the security mode"""
+    if security.enable_security():
+        with pytest.raises(ValueError) as err:
+            context.set_context(save_graphs=True)
+        assert "not supported" in str(err.value)
+
+
+def test_set_save_graphs_path_in_security():
+    """ test set save_graphs_path in the security mode"""
+    if security.enable_security():
+        with pytest.raises(ValueError) as err:
+            context.set_context(save_graphs_path="ir_files")
+        assert "not supported" in str(err.value)
 
 
 def test_switch_mode():
@@ -76,38 +93,6 @@ def test_dump_target():
     assert context.get_context("save_dump_path") == "."
 
 
-def test_enable_profiling():
-    """ test_profiling_mode """
-    with pytest.raises(TypeError):
-        context.set_context(enable_profiling=1)
-    with pytest.raises(TypeError):
-        context.set_context(enable_profiling="1")
-    context.set_context(enable_profiling=True)
-    assert context.get_context("enable_profiling") is True
-    context.set_context(enable_profiling=False)
-    assert context.get_context("enable_profiling") is False
-
-
-def test_profiling_options():
-    """ test_profiling_options """
-    with pytest.raises(TypeError):
-        context.set_context(profiling_options=True)
-    with pytest.raises(TypeError):
-        context.set_context(profiling_options=1)
-    profiling_options = {
-        "output": "",
-        "fp_point": "",
-        "bp_point": "",
-        "training_trace": "on",
-        "task_trace": "on",
-        "aic_metrics": "PipeUtilization",
-        "aicpu": "on"
-    }
-    profiling_options = json.dumps(profiling_options)
-    context.set_context(profiling_options=profiling_options)
-    assert context.get_context("profiling_options") == profiling_options
-
-
 def test_variable_memory_max_size():
     """test_variable_memory_max_size"""
     with pytest.raises(TypeError):
@@ -132,6 +117,7 @@ def test_print_file_path():
         context.set_context(print_file_path="./")
 
 
+@security_off_wrap
 def test_set_context():
     """ test_set_context """
     context.set_context.__wrapped__(device_id=0)

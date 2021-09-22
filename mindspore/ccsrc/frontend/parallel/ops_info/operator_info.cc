@@ -360,6 +360,13 @@ void AddCommOpFusionType(const CNodePtr &comm_node, const AnfNodePtr &param_node
   int32_t fusion_type = param_info->comm_fusion();
   attrs[FUSION] = MakeValue<int64_t>(fusion_type);
   prim->SetAttrs(attrs);
+  bool parallel_optimizer_comm_recompute = param_info->parallel_optimizer_comm_recompute();
+  std::string instance_name = prim->instance_name();
+  if (instance_name == PARALLEL_OPTIMIZER_ALLGATHER_NOT_COMPUTE && parallel_optimizer_comm_recompute &&
+      prim->name() == ALL_GATHER) {
+    prim->set_attr(RECOMPUTE, MakeValue(true));
+    prim->set_instance_name(PARALLEL_OPTIMIZER_ALLGATHER);
+  }
   MS_LOG(INFO) << "Set comm fusion:" << param->param_info()->name() << "'s fusion type is " << fusion_type;
 }
 
@@ -383,7 +390,7 @@ void AddCommOpParamFlag(const CNodePtr &comm_node) {
   for (auto &node_user : node_users) {
     if (IsPrimitiveCNode(node_user.first, prim::kPrimSend)) {
       auto prim = GetCNodePrimitive(comm_node);
-      prim->AddAttr(PARAMETER_MICRO, MakeValue(0));
+      (void)prim->AddAttr(PARAMETER_MICRO, MakeValue(0));
       return;
     }
   }
@@ -1022,6 +1029,9 @@ Status PrepareStrategyBase(int64_t stage_id, size_t dev_num, const Shapes &input
 }
 
 std::shared_ptr<Strategys> OperatorInfo::GenerateBatchStrategies() {
+  if (inputs_shape_.empty() && InferAttrs() != SUCCESS) {
+    MS_LOG(EXCEPTION) << name_ << ": Infer attrs failed";
+  }
   ComputeBatchSplitFlagList();
   return GenerateBatchStrategiesBySplitFlag(inputs_shape_, split_flag_list_);
 }

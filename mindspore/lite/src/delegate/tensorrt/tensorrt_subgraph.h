@@ -67,7 +67,9 @@ class TensorRTSubGraph : public kernel::Kernel {
 
   nvinfer1::ITensor *SetTensorRTNetworkInput(const mindspore::MSTensor &in_tensor);
 
-  static nvinfer1::ITensor *FindTensorRTInputs(TensorRTOp *cur_op, const mindspore::MSTensor &in_tensor);
+  ITensorHelper FindTensorRTInputs(TensorRTOp *cur_op, const mindspore::MSTensor &in_tensor);
+
+  int MarkOutputs();
 
   std::vector<TensorRTOp *> all_ops_{};
   // subgraph input nodes.
@@ -91,6 +93,7 @@ class TensorRTSubGraph : public kernel::Kernel {
   nvinfer1::IBuilderConfig *config_{nullptr};
   nvinfer1::ICudaEngine *engine_{nullptr};
   nvinfer1::IExecutionContext *trt_context_{nullptr};
+  nvinfer1::IOptimizationProfile *profile_{nullptr};
 
   int input_batchsize_index_{0};
   int output_batchsize_index_{0};

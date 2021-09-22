@@ -150,6 +150,40 @@ Status Contrast(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *o
   return Status::OK();
 }
 
+/// \brief Apply a DC shift to the audio.
+/// \param input/output: Tensor of shape <...,time>.
+/// \param shift: the amount to shift the audio.
+/// \param limiter_gain: used only on peaks to prevent clipping.
+/// \return Status code.
+template <typename T>
+Status DCShift(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float shift, float limiter_gain) {
+  float limiter_threshold = 0.0;
+  if (shift != limiter_gain && shift != 0) {
+    limiter_threshold = 1.0 - (std::abs(shift) - limiter_gain);
+    for (auto itr = input->begin<T>(); itr != input->end<T>(); itr++) {
+      if (*itr > limiter_threshold && shift > 0) {
+        T peak = (*itr - limiter_threshold) * limiter_gain / (1 - limiter_threshold);
+        T sample = (peak + limiter_threshold + shift);
+        *itr = sample > limiter_threshold ? limiter_threshold : sample;
+      } else if (*itr < -limiter_threshold && shift < 0) {
+        T peak = (*itr + limiter_threshold) * limiter_gain / (1 - limiter_threshold);
+        T sample = (peak + limiter_threshold + shift);
+        *itr = sample < -limiter_threshold ? -limiter_threshold : sample;
+      } else {
+        T sample = (*itr + shift);
+        *itr = (sample > 1 || sample < -1) ? (sample > 1 ? 1 : -1) : sample;
+      }
+    }
+  } else {
+    for (auto itr = input->begin<T>(); itr != input->end<T>(); itr++) {
+      T sample = (*itr + shift);
+      *itr = sample > 1 || sample < -1 ? (sample > 1 ? 1 : -1) : sample;
+    }
+  }
+  *output = input;
+  return Status::OK();
+}
+
 /// \brief Perform an IIR filter by evaluating difference equation.
 /// \param input/output: Tensor of shape <..., time>
 /// \param a_coeffs: denominator coefficients of difference equation of dimension of (n_order + 1).
@@ -238,12 +272,12 @@ Status LFilter(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *ou
 }
 
 /// \brief Stretch STFT in time at a given rate, without changing the pitch.
-/// \param[in] input - Tensor of shape <..., freq, time>.
-/// \param[in] rate - Stretch factor.
-/// \param[in] phase_advance - Expected phase advance in each bin.
-/// \param[out] output - Tensor after stretch in time domain.
-/// \return Status return code.
-Status TimeStretch(std::shared_ptr<Tensor> input, std::shared_ptr<Tensor> *output, float rate, float hop_length,
+/// \param input: Tensor of shape <..., freq, time>.
+/// \param rate: Stretch factor.
+/// \param phase_advance: Expected phase advance in each bin.
+/// \param output: Tensor after stretch in time domain.
+/// \return Status code.
+Status TimeStretch(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float rate, float hop_length,
                    float n_freq);
 
 /// \brief Apply a mask along axis.
@@ -272,9 +306,71 @@ Status MaskAlongAxis(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tenso
 /// \brief Compute the norm of complex tensor input.
 /// \param power Power of the norm description (optional).
 /// \param input Tensor shape of <..., complex=2>.
-/// \param output Tensor shape of <..., complex=2>.
+/// \param output Tensor shape of <..., >.
 /// \return Status code.
 Status ComplexNorm(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float power);
+
+/// \brief Decode mu-law encoded signal.
+/// \param input Tensor of shape <..., time>.
+/// \param output Tensor of shape <..., time>.
+/// \param quantization_channels Number of channels.
+/// \return Status code.
+Status MuLawDecoding(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int quantization_channels);
+
+/// \brief Add a fade in and/or fade out to an input.
+/// \param[in] input: The input tensor.
+/// \param[out] output: Added fade in and/or fade out audio with the same shape.
+/// \param[in] fade_in_len: Length of fade-in (time frames).
+/// \param[in] fade_out_len: Length of fade-out (time frames).
+/// \param[in] fade_shape: Shape of fade.
+Status Fade(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t fade_in_len,
+            int32_t fade_out_len, FadeShape fade_shape);
+
+/// \brief Add a volume to an waveform.
+/// \param input/output: Tensor of shape <..., time>.
+/// \param gain: Gain value, varies according to the value of gain_type.
+/// \param gain_type: Type of gain, should be one of [GainType::kAmplitude, GainType::kDb, GainType::kPower].
+/// \return Status code.
+template <typename T>
+Status Vol(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, T gain, GainType gain_type) {
+  const T lower_bound = -1;
+  const T upper_bound = 1;
+
+  // DB is a unit which converts a numeric value into decibel scale and for conversion, we have to use log10
+  // A(in dB) = 20log10(A in amplitude)
+  // When referring to measurements of power quantities, a ratio can be expressed as a level in decibels by evaluating
+  // ten times the base-10 logarithm of the ratio of the measured quantity to reference value
+  // A(in dB) = 10log10(A in power)
+  const int power_factor_div = 20;
+  const int power_factor_mul = 10;
+  const int base = 10;
+
+  if (gain_type == GainType::kDb) {
+    if (gain != 0) {
+      gain = std::pow(base, (gain / power_factor_div));
+    }
+  } else if (gain_type == GainType::kPower) {
+    gain = power_factor_mul * std::log10(gain);
+    gain = std::pow(base, (gain / power_factor_div));
+  }
+
+  for (auto itr = input->begin<T>(); itr != input->end<T>(); itr++) {
+    if (gain != 0 || gain_type == GainType::kAmplitude) {
+      *itr = (*itr) * gain;
+    }
+    *itr = std::min(std::max((*itr), lower_bound), upper_bound);
+  }
+
+  *output = input;
+
+  return Status::OK();
+}
+
+/// \brief Separate a complex-valued spectrogram with shape (…, 2) into its magnitude and phase.
+/// \param input: Complex tensor.
+/// \param output: The magnitude and phase of the complex tensor.
+/// \param power: Power of the norm.
+Status Magphase(const TensorRow &input, TensorRow *output, float power);
 
 }  // namespace dataset
 }  // namespace mindspore

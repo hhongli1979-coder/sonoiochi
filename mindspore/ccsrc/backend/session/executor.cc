@@ -20,7 +20,6 @@
 #include <exception>
 #include <set>
 #include "runtime/device/kernel_runtime_manager.h"
-#include "pipeline/pynative/pynative_profiling.h"
 #include "utils/comm_manager.h"
 #include "utils/scoped_long_running.h"
 #include "pybind_api/ir/tensor_py.h"
@@ -137,6 +136,7 @@ void RunGraphTask::Run() {
     std::map<DeviceAddressPtr, DeviceAddressPtr> new_to_old_device_address;
     session_->UpdateOutputTensors(&outputs_, tensor_to_node_, &new_to_old_device_address);
   } catch (const std::exception &e) {
+    session_->ReportErrorMessage();
     ExecutorManager::Instance().OnEvent(ExecutorEvent::kException);
     MsException::Instance().SetException();
   }
@@ -153,17 +153,13 @@ void RunGraphTask::Run() {
 }
 
 void RunOpTask::Run() {
-  PynativeProfiler::SetForwardTimePoint("ForwardRunOpImpl", "Start");
   MS_EXCEPTION_IF_NULL(session_);
   session_->RunOpImpl(graph_info_, op_run_info_, input_tensors_, &outputs_, tensors_mask_);
-  PynativeProfiler::SetForwardTimePoint("ForwardRunOpImpl", "End");
 }
 
 void RunOpsInGraphTask::Run() {
-  PynativeProfiler::SetBackwardTimePoint("BackwardRunOpsInGraphImpl", "Start");
   MS_EXCEPTION_IF_NULL(session_);
   session_->RunOpsInGraphImpl(graph_id_, input_tensors_, &outputs_);
-  PynativeProfiler::SetBackwardTimePoint("BackwardRunOpsInGraphImpl", "End");
 }
 
 void CreateCommGroupTask::Run() { result_ = CommManager::GetInstance().CreateGroupSync(group_name_, ranks_); }
@@ -213,6 +209,9 @@ void Executor::WorkerLoop() {
       return;
     }
     try {
+      if (task->session_ != nullptr) {
+        task->session_->SetThreadContext();
+      }
       task->Run();
       if (task->session_ != nullptr) {
         task->session_->ReportWarningMessage();

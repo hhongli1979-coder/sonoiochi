@@ -89,9 +89,9 @@ STATUS UnSparseTensorData(const std::vector<int> &unique_values, const std::vect
       return RET_ERROR;
     }
     auto coor = coors[i];
-    auto cur_channel = data_index / elem_perchannel;
-    auto zp = quant_params->Get(cur_channel)->zeroPoint();
     for (size_t j = 0; j < coor; j++) {
+      auto cur_channel = data_index / elem_perchannel;
+      auto zp = quant_params->Get(cur_channel)->zeroPoint();
       un_sparsed_data.push_back(zp);
       data_index++;
     }
@@ -141,7 +141,7 @@ class WeightDecoder {
 
   template <typename ST, typename DT = float>
   static DT *DequantData(lite::Tensor *input_tensor, bool channel_first = true) {
-    const auto *quant_datas = static_cast<const ST *>(input_tensor->data_c());
+    const auto *quant_datas = static_cast<const ST *>(input_tensor->data());
     if (quant_datas == nullptr) {
       MS_LOG(ERROR) << "Get quant tensor failed.";
       return nullptr;

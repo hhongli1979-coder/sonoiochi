@@ -34,7 +34,7 @@ from .array_ops import (Argmax, Argmin, Cast, Concat, Pack, Stack, Unpack, Unsta
                         UnsortedSegmentProd, UnsortedSegmentSum, SpaceToDepth, DepthToSpace, SpaceToBatch,
                         BatchToSpace, SpaceToBatchND, BatchToSpaceND, BroadcastTo, InplaceUpdate, ReverseSequence,
                         EmbeddingLookup, Unique, GatherD, Identity, Range, MaskedFill, MaskedSelect, SearchSorted,
-                        TensorScatterMax, TensorScatterMin, TensorScatterSub)
+                        TensorScatterMax, TensorScatterMin, TensorScatterSub, ScatterElements)
 from .comm_ops import (AllGather, AllReduce, NeighborExchange, AlltoAll, AllSwap, ReduceScatter, Broadcast,
                        _MirrorOperator, _MirrorMiniStepOperator, _MiniStepAllGather, ReduceOp, _VirtualDataset,
                        _VirtualOutput, _VirtualDiv, _GetTensorSlice, _VirtualAdd, _VirtualAssignAdd, _VirtualAccuGrad,
@@ -49,7 +49,7 @@ from .inner_ops import (ScalarCast, Randperm, NoRepeatNGram, LambApplyOptimizerA
 from .math_ops import (Abs, ACos, Asin, Asinh, AddN, AccumulateNV2, AssignAdd, AssignSub, Atan2, BatchMatMul,
                        BitwiseAnd, BitwiseOr,
                        BitwiseXor, Inv, Invert, ApproximateEqual, InplaceAdd, InplaceSub,
-                       ReduceMax, ReduceMin, ReduceMean, ReduceSum, ReduceAll, ReduceProd, CumProd, ReduceAny,
+                       ReduceMax, ReduceMin, ReduceMean, ReduceSum, ReduceAll, ReduceProd, CumProd, Cdist, ReduceAny,
                        Cos, Div, DivNoNan, Equal, EqualCount, Exp, Expm1, Erf, Erfc, Floor, FloorDiv, FloorMod, Ceil,
                        Acosh, Greater, GreaterEqual, Lerp, Less, LessEqual, Log, Log1p, LogicalAnd, Mod,
                        LogicalNot, LogicalOr, MatMul, Maximum, MulNoNan,
@@ -83,7 +83,7 @@ from .nn_ops import (LSTM, SGD, Adam, AdamWeightDecay, FusedSparseAdam, FusedSpa
                      SparseSoftmaxCrossEntropyWithLogits, Tanh,
                      TopK, BinaryCrossEntropy, KLDivLoss, SparseApplyAdagrad, LARSUpdate, ApplyFtrl, SparseApplyFtrl,
                      ApplyProximalAdagrad, SparseApplyProximalAdagrad, SparseApplyAdagradV2, SparseApplyFtrlV2,
-                     FusedSparseFtrl, FusedSparseProximalAdagrad,
+                     FusedSparseFtrl, FusedSparseProximalAdagrad, SparseApplyRMSProp,
                      ApplyAdaMax, ApplyAdadelta, ApplyAdagrad, ApplyAdagradV2, ApplyAdagradDA,
                      ApplyAddSign, ApplyPowerSign, ApplyGradientDescent, ApplyProximalGradientDescent,
                      ApplyRMSProp, ApplyCenteredRMSProp, BasicLSTMCell, InTopK, AdaptiveAvgPool2D, SoftShrink)
@@ -108,10 +108,9 @@ from .sponge_ops import (BondForce, BondEnergy, BondAtomEnergy, BondForceWithAto
                          LJForce, LJEnergy, LJForceWithPMEDirectForce, PMEExcludedForce, PMEEnergy, Dihedral14LJForce,
                          Dihedral14LJForceWithDirectCF, Dihedral14LJEnergy, Dihedral14LJCFForceWithAtomEnergy,
                          Dihedral14LJAtomEnergy, Dihedral14CFEnergy, Dihedral14CFAtomEnergy,
-                         GetCenterOfGeometry, MDTemperature, MDIterationLeapFrogLiujian,
+                         MDTemperature, MDIterationLeapFrogLiujian,
                          CrdToUintCrd, MDIterationSetupRandState, TransferCrd, FFT3D, IFFT3D, NeighborListUpdate)
-from .sponge_update_ops import (RestrainForce, RestrainEnergy, RestrainForceWithAtomEnergyVirial,
-                                ConstrainForceCycleWithVirial, RefreshUintCrd, LastCrdToDr, RefreshCrdVel,
+from .sponge_update_ops import (ConstrainForceCycleWithVirial, RefreshUintCrd, LastCrdToDr, RefreshCrdVel,
                                 CalculateNowrapCrd, RefreshBoxmapTimes, Totalc6get, CrdToUintCrdQuarter,
                                 MDIterationLeapFrogLiujianWithMaxVel, GetCenterOfMass, MapCenterOfMass,
                                 NeighborListRefresh, MDIterationLeapFrog, MDIterationLeapFrogWithMaxVel,
@@ -121,7 +120,7 @@ from .sponge_update_ops import (RestrainForce, RestrainEnergy, RestrainForceWith
                                 Dihedral14ForceWithAtomEnergyVirial, PMEEnergyUpdate,
                                 ConstrainForceVirial, ConstrainForce, Constrain)
 from .rl_ops import (BufferAppend, BufferGetItem, BufferSample)
-from ._inner_ops import (MatmulDDS, DSDMatmul)
+from ._inner_ops import (MatmulDDS, DSDMatmul, NonZero)
 
 __all__ = [
     'Unique',
@@ -171,6 +170,7 @@ __all__ = [
     'LinSpace',
     'Adam',
     'AdamWeightDecay',
+    'FusedCastAdamWeightDecay',
     'FusedSparseAdam',
     'FusedSparseLazyAdam',
     'AdamNoUpdateParam',
@@ -368,6 +368,7 @@ __all__ = [
     'ReduceMin',
     'ReduceProd',
     'CumProd',
+    'Cdist',
     'Log',
     'Log1p',
     'SigmoidCrossEntropyWithLogits',
@@ -413,6 +414,7 @@ __all__ = [
     "ApplyProximalAdagrad",
     "SparseApplyProximalAdagrad",
     "FusedSparseProximalAdagrad",
+    "SparseApplyRMSProp",
     "ApplyAdaMax",
     "ApplyAdadelta",
     "ApplyAdagrad",
@@ -463,6 +465,27 @@ __all__ = [
     "IndexAdd",
     "PQC",
     "Evolution",
+    "AdaptiveAvgPool2D",
+    "TensorScatterMax",
+    "TensorScatterMin",
+    "TensorScatterSub",
+    "ScatterElements",
+    "NonZero",
+    "SoftShrink",
+    "FFT3D",
+    "IFFT3D",
+    "HShrink",
+    "PyFunc",
+    "BufferAppend",
+    "BufferGetItem",
+    "BufferSample",
+    "Erfinv",
+    "Conj",
+    "Real",
+    "Imag"
+]
+
+__sponge__ = [
     "BondForce",
     "BondEnergy",
     "BondAtomEnergy",
@@ -490,35 +513,13 @@ __all__ = [
     "Dihedral14CFEnergy",
     "MDIterationLeapFrog",
     "Dihedral14CFAtomEnergy",
-    "GetCenterOfGeometry",
     "MDTemperature",
     "NeighborListUpdate",
     "MDIterationLeapFrogLiujian",
     "CrdToUintCrd",
     "MDIterationSetupRandState",
     "TransferCrd",
-    "AdaptiveAvgPool2D",
-    "TensorScatterMax",
-    "TensorScatterMin",
-    "TensorScatterSub",
-    "SoftShrink",
-    "FFT3D",
-    "IFFT3D",
-    "HShrink",
-    "PyFunc",
-    "BufferAppend",
-    "BufferGetItem",
-    "BufferSample",
-    "Erfinv",
-    "Conj",
-    "Real",
-    "Imag"
-]
-
-__sponge__ = [
-    "RestrainForce",
-    "RestrainEnergy",
-    "RestrainForceWithAtomEnergyVirial",
+    # Update
     "ConstrainForceCycleWithVirial",
     "RefreshUintCrd",
     "LastCrdToDr",
