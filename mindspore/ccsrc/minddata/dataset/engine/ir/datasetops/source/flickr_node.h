@@ -30,7 +30,7 @@ class FlickrNode : public MappableSourceNode {
  public:
   /// \brief Constructor
   FlickrNode(const std::string &dataset_dir, const std::string &annotation_file, bool decode,
-             std::shared_ptr<SamplerObj> sampler, std::shared_ptr<DatasetCache> cache);
+             const std::shared_ptr<SamplerObj> &sampler, std::shared_ptr<DatasetCache> cache);
 
   /// \brief Destructor
   ~FlickrNode() = default;

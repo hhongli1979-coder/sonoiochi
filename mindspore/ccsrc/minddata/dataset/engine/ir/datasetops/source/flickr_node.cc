@@ -32,7 +32,7 @@ namespace mindspore {
 namespace dataset {
 // Constructor for FlickrNode
 FlickrNode::FlickrNode(const std::string &dataset_dir, const std::string &annotation_file, bool decode,
-                       std::shared_ptr<SamplerObj> sampler, std::shared_ptr<DatasetCache> cache)
+                       const std::shared_ptr<SamplerObj> &sampler, std::shared_ptr<DatasetCache> cache)
     : MappableSourceNode(std::move(cache)),
       dataset_dir_(dataset_dir),
       annotation_file_(annotation_file),
@@ -108,7 +108,7 @@ Status FlickrNode::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_ops
 
 // Get the shard id of node
 Status FlickrNode::GetShardId(int32_t *shard_id) {
-  *shard_id = sampler_->ShardId();
+  *shard_id = static_cast<int32_t>(sampler_->ShardId());
   return Status::OK();
 }
 
@@ -165,7 +165,7 @@ Status FlickrNode::from_json(nlohmann::json json_obj, std::shared_ptr<DatasetNod
   std::shared_ptr<DatasetCache> cache = nullptr;
   RETURN_IF_NOT_OK(DatasetCache::from_json(json_obj, &cache));
   *ds = std::make_shared<FlickrNode>(dataset_dir, annotation_file, decode, sampler, cache);
-  (*ds)->SetNumWorkers(json_obj["num_parallel_workers"]);
+  *ds = (*ds)->SetNumWorkers(json_obj["num_parallel_workers"]);
   return Status::OK();
 }
 }  // namespace dataset

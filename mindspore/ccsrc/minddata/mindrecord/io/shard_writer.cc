@@ -697,8 +697,8 @@ Status ShardWriter::WriteByShard(int shard_id, int start_row, int end_row,
   vector<std::pair<int, int>> rows_in_group;
   std::shared_ptr<Page> last_raw_page = nullptr;
   std::shared_ptr<Page> last_blob_page = nullptr;
-  SetLastRawPage(shard_id, last_raw_page);
-  SetLastBlobPage(shard_id, last_blob_page);
+  RETURN_IF_NOT_OK(SetLastRawPage(shard_id, last_raw_page));
+  RETURN_IF_NOT_OK(SetLastBlobPage(shard_id, last_blob_page));
 
   RETURN_IF_NOT_OK(CutRowGroup(start_row, end_row, blob_data, rows_in_group, last_raw_page, last_blob_page));
   RETURN_IF_NOT_OK(AppendBlobPage(shard_id, blob_data, rows_in_group, last_blob_page));
@@ -866,7 +866,7 @@ Status ShardWriter::ShiftRawPage(const int &shard_id, const std::vector<std::pai
   (void)shard_header_->AddPage(std::make_shared<Page>(page));
 
   // Reset: last raw page
-  SetLastRawPage(shard_id, last_raw_page);
+  RETURN_IF_NOT_OK(SetLastRawPage(shard_id, last_raw_page));
   return Status::OK();
 }
 
@@ -899,7 +899,7 @@ Status ShardWriter::EmptyRawPage(const int &shard_id, std::shared_ptr<Page> &las
   auto page_type_id = last_raw_page ? last_raw_page->GetPageID() : -1;
   auto page = Page(++page_id, shard_id, kPageTypeRaw, ++page_type_id, 0, 0, row_group_ids, 0);
   RETURN_IF_NOT_OK(shard_header_->AddPage(std::make_shared<Page>(page)));
-  SetLastRawPage(shard_id, last_raw_page);
+  RETURN_IF_NOT_OK(SetLastRawPage(shard_id, last_raw_page));
   return Status::OK();
 }
 
@@ -919,7 +919,7 @@ Status ShardWriter::AppendRawPage(const int &shard_id, const std::vector<std::pa
   }
 
   if (chunk_id > 0) {
-    row_group_ids.emplace_back(++last_row_group_id, n_bytes);
+    (void)row_group_ids.emplace_back(++last_row_group_id, n_bytes);
   }
   n_bytes += std::accumulate(raw_data_size_.begin() + rows_in_group[chunk_id].first,
                              raw_data_size_.begin() + rows_in_group[chunk_id].second, 0);
@@ -1110,18 +1110,18 @@ Status ShardWriter::SetBlobDataSize(const std::vector<std::vector<uint8_t>> &blo
 Status ShardWriter::SetLastRawPage(const int &shard_id, std::shared_ptr<Page> &last_raw_page) {
   // Get last raw page
   auto last_raw_page_id = shard_header_->GetLastPageIdByType(shard_id, kPageTypeRaw);
-  CHECK_FAIL_RETURN_SYNTAX_ERROR(last_raw_page_id >= 0, "Invalid data, last_raw_page_id: " +
-                                                          std::to_string(last_raw_page_id) + " should be positive.");
-  RETURN_IF_NOT_OK(shard_header_->GetPage(shard_id, last_raw_page_id, &last_raw_page));
+  if (last_raw_page_id >= 0) {
+    RETURN_IF_NOT_OK(shard_header_->GetPage(shard_id, last_raw_page_id, &last_raw_page));
+  }
   return Status::OK();
 }
 
 Status ShardWriter::SetLastBlobPage(const int &shard_id, std::shared_ptr<Page> &last_blob_page) {
   // Get last blob page
   auto last_blob_page_id = shard_header_->GetLastPageIdByType(shard_id, kPageTypeBlob);
-  CHECK_FAIL_RETURN_SYNTAX_ERROR(last_blob_page_id >= 0, "Invalid data, last_blob_page_id: " +
-                                                           std::to_string(last_blob_page_id) + " should be positive.");
-  RETURN_IF_NOT_OK(shard_header_->GetPage(shard_id, last_blob_page_id, &last_blob_page));
+  if (last_blob_page_id >= 0) {
+    RETURN_IF_NOT_OK(shard_header_->GetPage(shard_id, last_blob_page_id, &last_blob_page));
+  }
   return Status::OK();
 }
 
