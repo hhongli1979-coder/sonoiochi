@@ -1165,7 +1165,7 @@ void KernelRuntime::GenLaunchArgs(const mindspore::kernel::KernelMod &kernel_mod
 }
 
 void KernelRuntime::GenAddrCleanLaunchArgs(const CNodePtr &cnode, AddressPtrList *kernel_inputs,
-                                           const std::shared_ptr<MemScheduler> &mem_scheduler) {
+                                           const std::shared_ptr<MemScheduler> &mem_scheduler, bool mock) {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(kernel_inputs);
   const size_t kNodeInputSize = 2;
@@ -1186,7 +1186,7 @@ void KernelRuntime::GenAddrCleanLaunchArgs(const CNodePtr &cnode, AddressPtrList
       kernel::AddressPtr input = std::make_shared<kernel::Address>();
       MS_EXCEPTION_IF_NULL(input);
       if (mem_scheduler != nullptr) {
-        GetOrMallocAddress(mem_scheduler, device_address, input);
+        GetOrMallocAddress(mem_scheduler, device_address, input, mock);
       } else {
         input->addr = device_address->ptr_;
         MS_EXCEPTION_IF_NULL(input->addr);
@@ -1208,7 +1208,7 @@ void KernelRuntime::GenAddrCleanLaunchArgs(const CNodePtr &cnode, AddressPtrList
       kernel::AddressPtr workspace = std::make_shared<kernel::Address>();
       MS_EXCEPTION_IF_NULL(workspace);
       if (mem_scheduler != nullptr) {
-        GetOrMallocAddress(mem_scheduler, device_address, workspace);
+        GetOrMallocAddress(mem_scheduler, device_address, workspace, mock);
       } else {
         workspace->addr = device_address->ptr_;
         MS_EXCEPTION_IF_NULL(workspace->addr);
@@ -1271,11 +1271,18 @@ void KernelRuntime::DebugStreamSync(const CNodePtr &kernel) {
 }
 
 void KernelRuntime::GetOrMallocAddress(const std::shared_ptr<MemScheduler> &mem_scheduler,
-                                       const DeviceAddress *device_address, const kernel::AddressPtr &kernel_addr) {
+                                       const DeviceAddress *device_address, const kernel::AddressPtr &kernel_addr,
+                                       bool mock) {
+  MS_EXCEPTION_IF_NULL(mem_scheduler);
   if (device_address->ptr_ != nullptr) {
     kernel_addr->addr = device_address->ptr_;
   } else {
-    kernel_addr->addr = mem_scheduler->GetOrMalloc(device_address, device_address->size_);
+    if (mock) {
+      mem_scheduler->RecordGetOrMalloc(device_address, device_address->size());
+      return;
+    } else {
+      kernel_addr->addr = mem_scheduler->GetOrMalloc(device_address);
+    }
     if (mem_scheduler->IsHighPriorityMem(device_address)) {
       device_address->ptr_ = kernel_addr->addr;
     }
@@ -1284,7 +1291,7 @@ void KernelRuntime::GetOrMallocAddress(const std::shared_ptr<MemScheduler> &mem_
 
 void KernelRuntime::AssignKernelAddress(const std::shared_ptr<MemScheduler> &mem_scheduler, const AnfNodePtr &kernel,
                                         AddressPtrList *kernel_inputs, AddressPtrList *kernel_workspaces,
-                                        AddressPtrList *kernel_outputs) {
+                                        AddressPtrList *kernel_outputs, bool mock) {
   MS_EXCEPTION_IF_NULL(kernel);
   MS_EXCEPTION_IF_NULL(kernel_inputs);
   MS_EXCEPTION_IF_NULL(kernel_workspaces);
@@ -1292,7 +1299,7 @@ void KernelRuntime::AssignKernelAddress(const std::shared_ptr<MemScheduler> &mem
   auto cnode = kernel->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   if (AnfAlgo::GetCNodeName(cnode) == kAtomicAddrCleanOpName) {
-    return GenAddrCleanLaunchArgs(cnode, kernel_inputs, mem_scheduler);
+    return GenAddrCleanLaunchArgs(cnode, kernel_inputs, mem_scheduler, mock);
   }
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
@@ -1305,7 +1312,7 @@ void KernelRuntime::AssignKernelAddress(const std::shared_ptr<MemScheduler> &mem
     auto device_address = AnfAlgo::GetOutputAddr(input_node, index, true);
     MS_EXCEPTION_IF_NULL(device_address);
     kernel::AddressPtr input = std::make_shared<kernel::Address>();
-    GetOrMallocAddress(mem_scheduler, device_address, input);
+    GetOrMallocAddress(mem_scheduler, device_address, input, mock);
     input->size = device_address->size_;
     kernel_inputs->emplace_back(input);
   }
@@ -1313,7 +1320,7 @@ void KernelRuntime::AssignKernelAddress(const std::shared_ptr<MemScheduler> &mem
   for (size_t j = 0; j < kernel_mod->GetOutputSizeList().size(); ++j) {
     auto device_address = AnfAlgo::GetOutputAddr(kernel, j, true);
     kernel::AddressPtr output = std::make_shared<kernel::Address>();
-    GetOrMallocAddress(mem_scheduler, device_address, output);
+    GetOrMallocAddress(mem_scheduler, device_address, output, mock);
     output->size = device_address->size_;
     kernel_outputs->emplace_back(output);
   }
@@ -1321,7 +1328,7 @@ void KernelRuntime::AssignKernelAddress(const std::shared_ptr<MemScheduler> &mem
   for (size_t i = 0; i < kernel_mod->GetWorkspaceSizeList().size(); ++i) {
     auto device_address = AnfAlgo::GetWorkspaceAddr(kernel, i);
     kernel::AddressPtr workspace = std::make_shared<kernel::Address>();
-    GetOrMallocAddress(mem_scheduler, device_address, workspace);
+    GetOrMallocAddress(mem_scheduler, device_address, workspace, mock);
     workspace->size = device_address->size_;
     kernel_workspaces->emplace_back(workspace);
   }
@@ -1366,7 +1373,7 @@ void KernelRuntime::SyncNodeOutputTensors(const std::shared_ptr<MemScheduler> &m
 }
 
 void KernelRuntime::InitGraphInputTensors(const std::shared_ptr<MemScheduler> &mem_scheduler,
-                                          const session::KernelGraph &graph) {
+                                          const session::KernelGraph &graph, bool mock) {
   MS_EXCEPTION_IF_NULL(mem_scheduler);
   auto &input_nodes = graph.input_nodes();
   auto &input_tensors = graph.input_tensors();
@@ -1374,23 +1381,28 @@ void KernelRuntime::InitGraphInputTensors(const std::shared_ptr<MemScheduler> &m
     MS_LOG_EXCEPTION << "Invalid input tensor size:" << input_tensors.size() << " vs node size:" << input_nodes.size();
   }
   for (size_t i = 0; i < input_tensors.size(); ++i) {
-    auto tensor = input_tensors[i];
-    MS_EXCEPTION_IF_NULL(tensor);
     auto input_node = input_nodes[i];
+    MS_EXCEPTION_IF_NULL(input_node);
     if (!input_node->isa<Parameter>()) {
       continue;
     }
-    auto input_param = input_node->cast<ParameterPtr>();
-    if (AnfAlgo::OutputAddrExist(input_node, 0)) {
-      auto device_address = AnfAlgo::GetMutableOutputAddr(input_node, 0);
-      MS_EXCEPTION_IF_NULL(tensor);
+    auto tensor = input_tensors[i];
+    MS_EXCEPTION_IF_NULL(tensor);
+    if (!AnfAlgo::OutputAddrExist(input_node, 0)) {
+      continue;
+    }
+    auto device_address = AnfAlgo::GetMutableOutputAddr(input_node, 0);
+    MS_EXCEPTION_IF_NULL(device_address);
+    if (mock) {
       MemPriority priority = kMemPriorityHigh;
       auto tensor_address = tensor->device_address();
       if (tensor_address != nullptr && tensor_address != device_address) {
         tensor->data_sync(false);
         priority = kMemPriorityLow;
       }
-      mem_scheduler->Init(device_address.get(), tensor->data_c(), tensor->data().nbytes(), priority);
+      mem_scheduler->RecordInit(device_address.get(), tensor->data().nbytes(), priority);
+    } else {
+      mem_scheduler->Init(device_address.get(), tensor->data_c());
     }
   }
 }
@@ -1417,7 +1429,7 @@ bool KernelRuntime::LaunchKernel(const session::KernelGraph &graph, const AnfNod
     if (!ret) {
       return ret;
     }
-    AssignKernelAddress(mem_scheduler, kernel, &kernel_inputs, &kernel_workspaces, &kernel_outputs);
+    AssignKernelAddress(mem_scheduler, kernel, &kernel_inputs, &kernel_workspaces, &kernel_outputs, false);
   } else if (!kernel_mod->GetInputsAddr().empty() || !kernel_mod->GetOutputsAddr().empty()) {
     kernel_inputs = kernel_mod->GetInputsAddr();
     kernel_outputs = kernel_mod->GetOutputsAddr();
@@ -1443,6 +1455,22 @@ bool KernelRuntime::LaunchKernel(const session::KernelGraph &graph, const AnfNod
   return ret;
 }
 
+bool KernelRuntime::RecordMemUsage(const std::shared_ptr<MemScheduler> &mem_scheduler,
+                                   const session::KernelGraph &graph) {
+  MS_EXCEPTION_IF_NULL(mem_scheduler);
+  mem_scheduler->ResetComputeIndex();
+  InitGraphInputTensors(mem_scheduler, graph, true);
+  const auto &kernels = graph.execution_order();
+  for (const auto & kernel : kernels) {
+    MS_EXCEPTION_IF_NULL(kernel);
+    AddressPtrList kernel_inputs;
+    AddressPtrList kernel_workspaces;
+    AddressPtrList kernel_outputs;
+    AssignKernelAddress(mem_scheduler, kernel, &kernel_inputs, &kernel_workspaces, &kernel_outputs, true);
+    mem_scheduler->IncreaseComputeIndex();
+  }
+}
+
 bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph, bool mock) {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
@@ -1452,8 +1480,8 @@ bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph, bool mock
     mem_scheduler = mem_scheduler_manager_.GetOrCreateMemScheduler(graph.graph_id());
     MS_EXCEPTION_IF_NULL(mem_scheduler);
     mem_scheduler->SetMemHandler(mem_manager_);
-    mem_scheduler->RecordMemUsage();
-    InitGraphInputTensors(mem_scheduler, graph);
+    mem_scheduler->ResetComputeIndex();
+    InitGraphInputTensors(mem_scheduler, graph, false);
   }
   const auto &kernels = graph.execution_order();
   std::vector<DynamicKernelPtr> dynamic_kernel_list;
@@ -1520,10 +1548,8 @@ void KernelRuntime::UseMemSchedulerIfNeeded(const session::KernelGraph &graph) {
   MS_EXCEPTION_IF_NULL(context_ptr);
   auto enable_mem_scheduler = context_ptr->get_param<bool>(MS_CTX_ENABLE_MEM_SCHEDULER);
   if (enable_mem_scheduler) {
-    auto mem_scheduler = mem_scheduler_manager_.GetOrCreateMemScheduler(graph.graph_id());
-    if (mem_scheduler->need_record_event()) {
-      (void)LaunchKernelMod(graph, true);
-    }
+    auto mem_scheduler = mem_scheduler_manager_.GetOrCreateMemScheduler(graph->graph_id());
+    RecordMemUsage(mem_scheduler, graph);
     float mem_used_factor = kMaxMemReuseFactor;
     while (!mem_scheduler->optimized() && mem_used_factor >= kMinMemReuseFactor) {
       mem_scheduler->SetMemUsedFactor(mem_used_factor);

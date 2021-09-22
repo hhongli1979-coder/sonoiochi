@@ -148,18 +148,21 @@ class KernelRuntime {
   void ResetNodeAddress(const session::KernelGraph &graph);
   void AssignKernelAddress(const std::shared_ptr<MemScheduler> &mem_scheduler, const AnfNodePtr &kernel,
                            AddressPtrList *kernel_inputs, AddressPtrList *kernel_workspaces,
-                           AddressPtrList *kernel_outputs);
+                           AddressPtrList *kernel_outputs, bool mock = false);
   static void GetOrMallocAddress(const std::shared_ptr<MemScheduler> &mem_scheduler,
-                                 const DeviceAddress *device_address, const kernel::AddressPtr &kernel_addr);
-  void InitGraphInputTensors(const std::shared_ptr<MemScheduler> &mem_scheduler, const session::KernelGraph &graph);
+                                 const DeviceAddress *device_address, const kernel::AddressPtr &kernel_addr,
+                                 bool mock = false);
+  static void InitGraphInputTensors(const std::shared_ptr<MemScheduler> &mem_scheduler,
+                                    const session::KernelGraph &graph, bool mock = false);
   void SyncNodeOutputTensors(const std::shared_ptr<MemScheduler> &mem_scheduler, const session::KernelGraph &graph,
                              const AnfNodePtr &kernel, bool mock);
   void AssignStaticMemoryOutput(const session::KernelGraph &graph);
   bool LaunchKernelMod(const session::KernelGraph &graph, bool mock = false);
+  bool RecordMemUsage(const std::shared_ptr<MemScheduler> &mem_scheduler, const session::KernelGraph &graph);
   void LaunchKernelEvent(const std::vector<std::vector<std::function<void()>>> &run_events, size_t index) const;
   void DebugStreamSync(const CNodePtr &kernel);
   static void GenAddrCleanLaunchArgs(const CNodePtr &cnode, AddressPtrList *kernel_inputs,
-                                     const std::shared_ptr<MemScheduler> &mem_schedule = nullptr);
+                                     const std::shared_ptr<MemScheduler> &mem_schedule = nullptr, bool mock = false);
   void RunOpAssignInputMemory(const std::vector<tensor::TensorPtr> &input_tensors, const session::KernelGraph &graph);
   void RunOpAssignOutputMemory(const AnfNodePtr &kernel,
                                const std::map<tensor::TensorPtr, session::KernelWithIndex> &tensor_to_node = {});

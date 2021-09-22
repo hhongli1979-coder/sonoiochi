@@ -56,19 +56,23 @@ class MemScheduler {
   MemScheduler() = default;
   ~MemScheduler() = default;
 
-  bool need_record_event() const { return need_record_event_; }
-
   bool optimized() const { return optimized_; }
 
   void SetOptimized(bool flag) { optimized_ = flag; }
 
   void SetMemHandler(const std::shared_ptr<MemHandler> &handler) { mem_handler_ = handler; }
 
-  void Init(const void *key, void *host_ptr, size_t mem_size, MemPriority priority = kMemPriorityLow);
+  void Init(const void *key, void *host_ptr);
 
-  void *GetOrMalloc(const void *key, size_t mem_size, MemPriority priority = kMemPriorityLow);
+  void RecordInit(const void *key, size_t mem_size, MemPriority priority = kMemPriorityLow);
 
-  void RecordMemUsage() { compute_index_ = 0; }
+  void *GetOrMalloc(const void *key);
+
+  void RecordGetOrMalloc(const void *key, size_t mem_size, MemPriority priority = kMemPriorityLow);
+
+  void ResetComputeIndex() { compute_index_ = 0; }
+
+  void IncreaseComputeIndex() { ++compute_index_; }
 
   bool PreCompute(void *stream);
 
@@ -102,7 +106,6 @@ class MemScheduler {
   std::map<const void *, void *> swap_host_ptr_;
   std::map<const void *, void *> high_priority_device_ptr_;
   size_t compute_index_{0};
-  bool need_record_event_{true};
   bool optimized_{false};
   std::shared_ptr<MemHandler> mem_handler_{nullptr};
   bool need_swap_{false};
