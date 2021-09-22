@@ -49,7 +49,7 @@ class MS_CORE_API BatchNorm : public PrimitiveC {
 
 AbstractBasePtr BatchNormInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                const std::vector<AbstractBasePtr> &input_args);
-using PrimBatchNormPtr = std::shared_ptr<BatchNorm>;
+
 
 }  // namespace ops
 }  // namespace mindspore
