@@ -84,7 +84,6 @@ In order to facilitate developers to enjoy the benefits of MindSpore framework, 
     - [High Performance Computing](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc)
         - [GOMO](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/ocean_model/README.md)
         - [Molecular_Dynamics](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/molecular_dynamics/README.md)
-        - [SPONGE](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge/README.md)
         - [PINNs](https://gitee.com/mindspore/mindspore/blob/master/model_zoo/research/hpc/pinns/README.md)
 - [Community](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/community)
 
@@ -101,6 +100,8 @@ In order to facilitate developers to enjoy the benefits of MindSpore framework, 
 Here is the ModelZoo for MindSpore which support different devices including Ascend, GPU, CPU and mobile.
 
 If you are looking for exclusive models only for Ascend using different ML platform, you could refer to [Ascend ModelZoo](https://hiascend.com/software/modelzoo) and corresponding [gitee repository](https://gitee.com/ascend/modelzoo)
+
+Modelzoo will be transferred to a new repo [models](https://gitee.com/mindspore/models).
 
 ## Disclaimers
 
@@ -119,3 +120,7 @@ MindSpore is Apache 2.0 licensed. Please see the LICENSE file.
 - **Q: How to resolve the lack of memory while using `PYNATIVE_MODE` with errors such as *Failed to alloc memory pool memory*?**
 
   **A**: `PYNATIVE_MODE` usually requires more memory than `GRAPH_MODE`, especially in training process which have to deal with back propagation. You could try using smaller batch size.
+
+- **Q: How to resolve the error about the interface not supported, such as `cann not import`?**
+
+  **A**: Please check the version of MindSpore and the branch you fetch the modelzoo scripts. Some model scripits in latest branch will use new interface in the latest version of MindSpore.

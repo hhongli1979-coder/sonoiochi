@@ -27,7 +27,7 @@ ShapeVector CalLayerNormMeanAndVarShape(int64_t begin_norm_axis, const ShapeVect
   if (begin_norm_axis == -1) {
     mean_var_shape_value[input_rank - 1] = 1;
   } else {
-    for (size_t i = begin_norm_axis; i < input_rank; i++) {
+    for (size_t i = LongToSize(begin_norm_axis); i < input_rank; i++) {
       mean_var_shape_value[i] = 1;
     }
   }
@@ -111,7 +111,7 @@ AbstractBasePtr LayerNormInfer(const abstract::AnalysisEnginePtr &, const Primit
     (void)shapes_list.emplace_back(std::make_shared<abstract::Shape>(mean_var_shape));
   } else {
     auto mean_var_shape_min = CalLayerNormMeanAndVarShape(begin_norm_axis, input_min_shape);
-    auto mean_var_shape_max = CalLayerNormMeanAndVarShape(begin_norm_axis, input_min_shape);
+    auto mean_var_shape_max = CalLayerNormMeanAndVarShape(begin_norm_axis, input_max_shape);
     (void)shapes_list.emplace_back(
       std::make_shared<abstract::Shape>(mean_var_shape, mean_var_shape_min, mean_var_shape_max));
     (void)shapes_list.emplace_back(

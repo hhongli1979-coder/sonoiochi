@@ -74,14 +74,15 @@ class NetWithLossFiveInputs(nn.Cell):
 
 def run_total_transformer_model_head(e_layer,
                                      d_layer,
-                                     arg_parallel_config):
+                                     arg_parallel_config,
+                                     mode=ParallelMode.SEMI_AUTO_PARALLEL):
     dp = arg_parallel_config.data_parallel
     mp = arg_parallel_config.model_parallel
     pp = arg_parallel_config.pipeline_stage
     if dp * mp * pp != 1:
         set_auto_parallel_context(device_num=8,
                                   full_batch=True,
-                                  global_rank=0, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+                                  global_rank=0, parallel_mode=mode)
 
     class Net(nn.Cell):
         def __init__(self, en_layer, de_layer, parallel_config):
@@ -156,6 +157,37 @@ def test_transformer_model():
     model.train(1, dataset, dataset_sink_mode=False)
 
 
+def test_transformer_model_int64_inputs():
+    set_auto_parallel_context(device_num=8, global_rank=0,
+                              full_batch=True,
+                              parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+    net = Transformer(encoder_layers=1,
+                      decoder_layers=2,
+                      batch_size=2,
+                      src_seq_length=20,
+                      tgt_seq_length=10,
+                      hidden_size=64,
+                      num_heads=8,
+                      ffn_hidden_size=64,
+                      parallel_config=config)
+
+    encoder_input_value = Tensor(np.ones((2, 20, 64)), mstype.int64)
+    encoder_input_mask = Tensor(np.ones((2, 20, 20)), mstype.float16)
+    decoder_input_value = Tensor(np.ones((2, 10, 64)), mstype.float32)
+    decoder_input_mask = Tensor(np.ones((2, 10, 10)), mstype.float16)
+    memory_mask = Tensor(np.ones((2, 10, 20)), mstype.float16)
+    net = NetWithLossFiveInputs(net)
+    params = net.trainable_params()
+    optimizer = AdamWeightDecay(params)
+    dataset = Dataset(encoder_input_value, encoder_input_mask, decoder_input_value, decoder_input_mask,
+                      memory_mask)
+    net_with_grad = TrainOneStepCell(net, optimizer=optimizer)
+    model = Model(net_with_grad)
+
+    with pytest.raises(TypeError):
+        model.train(1, dataset, dataset_sink_mode=False)
+
+
 def test_transformer_model_head_parallel_only_encoder():
     local_config = TransformerOpParallelConfig(data_parallel=1, model_parallel=8)
     run_total_transformer_model_head(e_layer=2, d_layer=0, arg_parallel_config=local_config)
@@ -175,6 +207,13 @@ def test_transformer_model_head_parallel_decoder():
 def test_transformer_model_head_stand_alone():
     local_config = TransformerOpParallelConfig(data_parallel=1, model_parallel=1)
     run_total_transformer_model_head(e_layer=2, d_layer=2, arg_parallel_config=local_config)
+
+
+def test_transformer_model_auto_parallel_no_support():
+    local_config = TransformerOpParallelConfig(data_parallel=8, model_parallel=1)
+    with pytest.raises(RuntimeError):
+        run_total_transformer_model_head(e_layer=2, d_layer=2, arg_parallel_config=local_config,
+                                         mode=ParallelMode.AUTO_PARALLEL)
 
 
 def test_pipeline_single_transformer():
@@ -241,6 +280,28 @@ def test_transformer_wrong_head():
                           ffn_hidden_size=64,
                           parallel_config=error_test_config)
         del net
+
+
+def test_transformer_wrong_dp_no_error():
+    set_auto_parallel_context(device_num=32, full_batch=False, parallel_mode=ParallelMode.DATA_PARALLEL,
+                              pipeline_stages=pipeline_config.pipeline_stage, global_rank=0)
+    check_config = TransformerOpParallelConfig(data_parallel=8, model_parallel=1, vocab_emb_dp=False)
+    net = Transformer(batch_size=4, src_seq_length=20, tgt_seq_length=10, encoder_layers=2,
+                      decoder_layers=2, hidden_size=64, num_heads=2, ffn_hidden_size=64,
+                      parallel_config=check_config)
+    del net
+
+
+def test_transformer_wrong_semi_auto_dp_error():
+    set_auto_parallel_context(device_num=32, full_batch=False, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL,
+                              pipeline_stages=pipeline_config.pipeline_stage, global_rank=0)
+    check_config = TransformerOpParallelConfig(data_parallel=16, model_parallel=1, vocab_emb_dp=False)
+    with pytest.raises(ValueError):
+        net = Transformer(batch_size=4, src_seq_length=20, tgt_seq_length=10, encoder_layers=2,
+                          decoder_layers=2, hidden_size=64, num_heads=2, ffn_hidden_size=64,
+                          parallel_config=check_config)
+        del net
+
 
 def test_encoder():
     class NetWithLoss(nn.Cell):
@@ -374,6 +435,7 @@ def test_sparse_attention_parallel_mp():
     model = Model(net)
     model.train(1, dataset, dataset_sink_mode=False)
 
+
 def test_sparse_attention_parallel_mix():
     set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.AUTO_PARALLEL)
     set_algo_parameters(fully_use_devices=False)
@@ -391,6 +453,7 @@ def test_sparse_attention_parallel_mix():
     dataset = Dataset(q, k, v, mask)
     model = Model(net)
     model.train(1, dataset, dataset_sink_mode=False)
+
 
 def test_sparse_attention_parallel_mix1():
     set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.AUTO_PARALLEL)
@@ -410,6 +473,7 @@ def test_sparse_attention_parallel_mix1():
     model = Model(net)
     model.train(1, dataset, dataset_sink_mode=False)
 
+
 def test_sparse_attention_parallel_dp():
     set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.AUTO_PARALLEL)
     set_algo_parameters(fully_use_devices=False)
@@ -427,6 +491,7 @@ def test_sparse_attention_parallel_dp():
     dataset = Dataset(q, k, v, mask)
     model = Model(net)
     model.train(1, dataset, dataset_sink_mode=False)
+
 
 def test_parallel_cross_entroy_loss_semi_auto_parallel():
     set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.AUTO_PARALLEL)
@@ -451,6 +516,36 @@ def test_parallel_cross_entroy_loss_semi_auto_parallel():
 
     model = Model(net)
     model.train(1, dataset, dataset_sink_mode=False)
+
+
+def test_transformer_args():
+
+    with pytest.raises(TypeError):
+        Transformer(hidden_size=10, batch_size=2, ffn_hidden_size=20, src_seq_length=10,
+                    tgt_seq_length=20, decoder_layers="aa")
+
+    with pytest.raises(TypeError):
+        Transformer(hidden_size=10, batch_size=2, ffn_hidden_size=20, src_seq_length=10,
+                    tgt_seq_length="a")
+
+    with pytest.raises(TypeError):
+        Transformer(hidden_size=10, batch_size=2, ffn_hidden_size=20, src_seq_length=10,
+                    tgt_seq_length=20, softmax_compute_type=mstype.int64)
+
+    with pytest.raises(TypeError):
+        Transformer(hidden_size=10, batch_size=2, ffn_hidden_size=20, src_seq_length=10,
+                    tgt_seq_length=20, layernorm_compute_type=mstype.int64)
+
+    with pytest.raises(TypeError):
+        Transformer(hidden_size=10, batch_size=2, ffn_hidden_size=20, src_seq_length=10,
+                    tgt_seq_length=20, param_init_type=mstype.int64)
+
+    with pytest.raises(TypeError):
+        Transformer(hidden_size=10, batch_size=2, ffn_hidden_size=20, src_seq_length=10,
+                    tgt_seq_length=20, hidden_dropout_rate=mstype.int64)
+
+    Transformer(hidden_size=10, batch_size=2, ffn_hidden_size=20, src_seq_length=10,
+                tgt_seq_length=20, softmax_compute_type=mstype.float16)
 
 
 def test_transformer_parallel_config():

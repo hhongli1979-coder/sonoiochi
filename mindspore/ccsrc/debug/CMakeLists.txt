@@ -1,5 +1,7 @@
 include_directories(${CMAKE_SOURCE_DIR}/mindspore/ccsrc/debug/)
 include_directories(${CMAKE_BINARY_DIR})
+file(STRINGS "${CMAKE_SOURCE_DIR}/version.txt" MSVERSION)
+add_definitions(-DMSVERSION=\"${MSVERSION}\")
 
 set(_DEBUG_SRC_LIST
     "${CMAKE_CURRENT_SOURCE_DIR}/anf_ir_dump.cc"
@@ -60,13 +62,15 @@ endif()
 set_property(SOURCE ${_DEBUG_SRC_LIST} ${_RDR_SRC_LIST} PROPERTY COMPILE_DEFINITIONS
     SUBMODULE_ID=mindspore::SubModuleId::SM_DEBUG)
 add_library(_mindspore_debug_obj OBJECT ${_DEBUG_SRC_LIST} ${_RDR_SRC_LIST})
-if(NOT CMAKE_SYSTEM_NAME MATCHES "Windows")
-    add_compile_options(-Wall -DOFFLINE_DBG_MODE -fPIC -O2)
-    set_property(SOURCE ${_OFFLINE_SRC_LIST} PROPERTY COMPILE_DEFINITIONS
-        SUBMODULE_ID=mindspore::SubModuleId::SM_OFFLINE_DEBUG)
-    add_library(_mindspore_offline_debug SHARED ${_OFFLINE_SRC_LIST})
-    set_target_properties(_mindspore_offline_debug PROPERTIES
-        PREFIX "${PYTHON_MODULE_PREFIX}"
-        SUFFIX "${PYTHON_MODULE_EXTENSION}"
-        )
+if(ENABLE_DEBUGGER)
+    if(NOT CMAKE_SYSTEM_NAME MATCHES "Windows")
+        add_compile_options(-Wall -DOFFLINE_DBG_MODE -fPIC -O2)
+        set_property(SOURCE ${_OFFLINE_SRC_LIST} PROPERTY COMPILE_DEFINITIONS
+            SUBMODULE_ID=mindspore::SubModuleId::SM_OFFLINE_DEBUG)
+        add_library(_mindspore_offline_debug SHARED ${_OFFLINE_SRC_LIST})
+        set_target_properties(_mindspore_offline_debug PROPERTIES
+            PREFIX "${PYTHON_MODULE_PREFIX}"
+            SUFFIX "${PYTHON_MODULE_EXTENSION}"
+            )
+    endif()
 endif()

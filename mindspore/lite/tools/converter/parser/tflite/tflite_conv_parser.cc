@@ -23,8 +23,10 @@
 namespace mindspore {
 namespace lite {
 ops::PrimitiveC *TfliteConvParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                         const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                                          const std::unique_ptr<tflite::ModelT> &tflite_model) {
   MS_CHECK_TRUE_RET(tflite_op != nullptr, nullptr);
+  MS_CHECK_TRUE_RET(tflite_subgraph != nullptr, nullptr);
   MS_CHECK_TRUE_RET(tflite_model != nullptr, nullptr);
   auto prim = std::make_unique<ops::Conv2DFusion>();
   MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
@@ -33,11 +35,6 @@ ops::PrimitiveC *TfliteConvParser::Parse(const std::unique_ptr<tflite::OperatorT
   prim->set_group(1);
   prim->set_format(mindspore::Format::NHWC);
 
-  const auto &tflite_subgraph = tflite_model->subgraphs.front();
-  if (tflite_subgraph == nullptr) {
-    MS_LOG(ERROR) << "tflite_subgraph is nullptr";
-    return nullptr;
-  }
   const auto &tflite_attr = tflite_op->builtin_options.AsConv2DOptions();
   if (tflite_attr == nullptr) {
     MS_LOG(ERROR) << "get conv attr failed";
@@ -50,12 +47,20 @@ ops::PrimitiveC *TfliteConvParser::Parse(const std::unique_ptr<tflite::OperatorT
   prim->set_activation_type(GetActivationFunctionType(tflite_attr->fused_activation_function));
 
   // get weight tensor
+  if (tflite_op->inputs.size() < THIRD_INPUT) {
+    MS_LOG(ERROR) << "the tflite_op shape is illegal";
+    return nullptr;
+  }
   const auto &weight_tensor = tflite_subgraph->tensors.at(tflite_op->inputs[1]);
   if (weight_tensor == nullptr) {
     MS_LOG(ERROR) << "the weight tensor is null";
     return nullptr;
   }
   auto weight_shape = weight_tensor->shape;
+  if (weight_shape.empty() || weight_shape.size() < FIFTH_INPUT) {
+    MS_LOG(ERROR) << "the weight shape is illegal";
+    return nullptr;
+  }
   prim->set_in_channel(weight_shape[3]);
   prim->set_out_channel(weight_shape[0]);
   prim->set_kernel_size({weight_shape[1], weight_shape[2]});
@@ -76,8 +81,10 @@ ops::PrimitiveC *TfliteConvParser::Parse(const std::unique_ptr<tflite::OperatorT
 }
 
 ops::PrimitiveC *TfliteDepthwiseConv2DParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                    const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                                                     const std::unique_ptr<tflite::ModelT> &tflite_model) {
   MS_CHECK_TRUE_RET(tflite_op != nullptr, nullptr);
+  MS_CHECK_TRUE_RET(tflite_subgraph != nullptr, nullptr);
   MS_CHECK_TRUE_RET(tflite_model != nullptr, nullptr);
   auto prim = std::make_unique<ops::Conv2DFusion>();
   MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
@@ -85,11 +92,6 @@ ops::PrimitiveC *TfliteDepthwiseConv2DParser::Parse(const std::unique_ptr<tflite
   prim->set_pad({0, 0, 0, 0});
   prim->set_format(mindspore::Format::NHWC);
 
-  const auto &tflite_subgraph = tflite_model->subgraphs.front();
-  if (tflite_subgraph == nullptr) {
-    MS_LOG(ERROR) << "tflite_subgraph is nullptr";
-    return nullptr;
-  }
   const auto &tflite_attr = tflite_op->builtin_options.AsDepthwiseConv2DOptions();
   if (tflite_attr == nullptr) {
     MS_LOG(ERROR) << "get op de attr failed";
@@ -102,12 +104,20 @@ ops::PrimitiveC *TfliteDepthwiseConv2DParser::Parse(const std::unique_ptr<tflite
   prim->set_activation_type(GetActivationFunctionType(tflite_attr->fused_activation_function));
 
   // get weight tensor
+  if (tflite_op->inputs.size() < THIRD_INPUT) {
+    MS_LOG(ERROR) << "the tflite_op shape is illegal";
+    return nullptr;
+  }
   const auto &weight_tensor = tflite_subgraph->tensors.at(tflite_op->inputs.at(1));
   if (weight_tensor == nullptr) {
     MS_LOG(ERROR) << "the weight tensor is null";
     return nullptr;
   }
   auto weight_shape = weight_tensor->shape;
+  if (weight_shape.empty() || weight_shape.size() < FIFTH_INPUT) {
+    MS_LOG(ERROR) << "the weight shape is illegal";
+    return nullptr;
+  }
   prim->set_kernel_size({weight_shape[1], weight_shape[2]});
   prim->set_in_channel(weight_shape[3]);
   if (tflite_attr->depth_multiplier == 0) {

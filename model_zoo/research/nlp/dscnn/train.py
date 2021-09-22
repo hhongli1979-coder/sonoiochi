@@ -18,7 +18,7 @@ import datetime
 import numpy as np
 from mindspore import context
 from mindspore import Tensor, Model
-from mindspore.train.model import ParallelMode
+from mindspore.context import ParallelMode
 from mindspore.nn.optim import Momentum
 from mindspore.common import dtype as mstype
 from mindspore.train.serialization import load_checkpoint
@@ -96,12 +96,12 @@ def modelarts_pre_process():
 @moxing_wrapper(pre_process=modelarts_pre_process)
 def train():
     '''Train.'''
-    context.set_context(mode=context.GRAPH_MODE, device_target=config.device_target, enable_auto_mixed_precision=True)
+    context.set_context(mode=context.GRAPH_MODE, device_target=config.device_target)
     config.rank_save_ckpt_flag = 1
 
     # init distributed
     if config.is_distributed:
-        if get_device_id().isdigit():
+        if get_device_id():
             context.set_context(device_id=get_device_id())
         init()
         rank = get_rank_id()

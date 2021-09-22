@@ -245,6 +245,7 @@ int MindirAdjust::ComputeQuantParams(std::shared_ptr<AnfNode> anf_node) {
 
   auto quant_param_holder =
     std::make_shared<lite::QuantParamHolder>(inputs.size(), lite::GetCNodeOutputsSize(anf_node, train_flag_));
+  MS_CHECK_TRUE_MSG(quant_param_holder != nullptr, RET_NULL_PTR, "quant_param_holder is nullptr.");
   primitive->AddAttr("quant_params", quant_param_holder);
 
   if (ConvertQuantParam(primitive, inputs) != lite::RET_OK) {
@@ -252,6 +253,37 @@ int MindirAdjust::ComputeQuantParams(std::shared_ptr<AnfNode> anf_node) {
     return lite::RET_ERROR;
   }
   return lite::RET_OK;
+}
+
+int MindirAdjust::UpdateConv2DTransposeInput(const CNodePtr &cnode) {
+  MS_ASSERT(cnode != nullptr);
+  if (!opt::CheckPrimitiveType(cnode, prim::kPrimConv2dTransposeFusion)) {
+    return RET_OK;
+  }
+  auto inputs = cnode->inputs();
+  if (inputs.size() != opt::kInputSizeFour) {
+    MS_LOG(ERROR) << "the input size of mindir conv2dtranspose should be 4, but now is " << inputs.size()
+                  << ", please check.";
+    return RET_ERROR;
+  }
+  inputs.pop_back();
+  cnode->set_inputs(inputs);
+  return RET_OK;
+}
+
+int MindirAdjust::ResetFuncGraph(const FuncGraphPtr &fg, std::set<FuncGraphPtr> all_func_graphs) {
+  MS_CHECK_TRUE_MSG(fg != nullptr, RET_NULL_PTR, "fg is nullptr.");
+  auto manager = fg->manager();
+  MS_CHECK_TRUE_MSG(manager != nullptr, RET_NULL_PTR, "manager is nullptr.");
+  manager->Clear();
+  manager->AddFuncGraph(fg, true);
+  for (auto &item : all_func_graphs) {
+    if (item == fg) {
+      continue;
+    }
+    manager->AddFuncGraph(item);
+  }
+  return RET_OK;
 }
 
 bool MindirAdjust::Run(const FuncGraphPtr &func_graph) {
@@ -268,6 +300,9 @@ bool MindirAdjust::Run(const FuncGraphPtr &func_graph) {
     for (auto &node : node_list) {
       if (utils::isa<CNodePtr>(node)) {
         status = ComputeQuantParams(node);
+        if (status == RET_OK || status == RET_NO_CHANGE) {
+          status = UpdateConv2DTransposeInput(node->cast<CNodePtr>());
+        }
       } else if (utils::isa<ValueNodePtr>(node)) {
         status = ValueNodeInt64Convert(node);
       }
@@ -280,6 +315,10 @@ bool MindirAdjust::Run(const FuncGraphPtr &func_graph) {
       MS_LOG(ERROR) << "Adjust mindir failed.";
       return false;
     }
+  }
+  if (ResetFuncGraph(func_graph, all_func_graphs) != RET_OK) {
+    MS_LOG(ERROR) << "ResetFuncGraph failed.";
+    return false;
   }
   return true;
 }

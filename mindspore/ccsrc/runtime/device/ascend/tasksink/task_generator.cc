@@ -19,8 +19,10 @@
 #include <runtime/rt.h>
 #include "backend/kernel_compiler/task_stream.h"
 #include "utils/ms_utils.h"
+#ifndef ENABLE_SECURITY
 #include "runtime/device/ascend/profiling/profiling_utils.h"
 #include "runtime/device/ascend/profiling/profiling_manager.h"
+#endif
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/running_data_recorder.h"
 #endif
@@ -42,14 +44,16 @@ bool TaskGenerator::GenTasks(const std::vector<CNodePtr> &anf_node_list, std::ve
 #ifdef ENABLE_DUMP_IR
   string task_info_name = "task_info_graph." + std::to_string(graph_id);
   (void)mindspore::RDR::RecordTaskDebugInfo(SUBMODULE_ID, task_info_name, task_debug_info_list_);
-#endif
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
   if (save_graphs) {
+#ifndef ENABLE_SECURITY
     std::string file_path = GetSaveGraphsPathName("task_info_graph_" + std::to_string(graph_id) + ".ir");
     DumpTaskInfo(file_path);
+#endif
   }
+#endif
   return true;
 }
 
@@ -260,10 +264,12 @@ bool TaskGenerator::LaunchAllKernel(const std::vector<CNodePtr> &anf_node_list,
     current_op_index++;
   }
 
+#ifndef ENABLE_SECURITY
   ProfilingUtils::SetGraphKernelName(graph_id, kernel_name_list);
   if (ProfilingManager::GetInstance().IsProfiling()) {
     ProfilingUtils::SetGraphProfilingCNode(graph_id, profiling_cnode_list);
   }
+#endif
 
   return true;
 }

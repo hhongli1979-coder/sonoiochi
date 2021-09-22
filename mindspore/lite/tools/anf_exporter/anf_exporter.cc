@@ -21,7 +21,6 @@
 #include <functional>
 #include <utility>
 #include <vector>
-#include <algorithm>
 #include "tools/converter/converter_flags.h"
 #include "abstract/abstract_value.h"
 #include "mindspore/core/ir/primitive.h"
@@ -40,6 +39,7 @@
 #include "src/ops/ops_utils.h"
 #include "src/weight_decoder.h"
 #include "tools/common/node_util.h"
+#include "src/common/log_util.h"
 #include "tools/converter/converter_context.h"
 #include "tools/converter/quantizer/quantize_util.h"
 #include "tools/converter/quantizer/mixed_bit_weight_quantizer.h"
@@ -95,7 +95,7 @@ int AnfExporter::SetPostTrainOutputTensorType(const std::unique_ptr<schema::Meta
                                               const std::unique_ptr<schema::CNodeT> &dst_node) {
   auto first_output_index = dst_node->outputIndex[0];
   auto first_tensor_output = meta_graph->allTensors[first_output_index].get();
-  if (dst_node->quantType == schema::QuantType_PostTraining) {
+  if (dst_node->quantType == schema::QuantType_QUANT_ALL) {
     if (primitive->name() != mindspore::ops::kNameQuantDTypeCast) {
       first_tensor_output->dataType = kNumberTypeInt8;
     } else {
@@ -124,11 +124,7 @@ static STATUS CompressTensor(schema::TensorT *tensor_input, const std::unique_pt
           return RET_OK;
         }
         quant::FSEEncoder fse_encoder;
-        if (dst_node->primitive->value.type == PrimitiveType_GRU) {
-          fse_encoder.Compress(tensor_input);
-        } else {
-          fse_encoder.Compress(tensor_input);
-        }
+        fse_encoder.Compress(tensor_input);
       } else if (bit_num <= kBitNum8) {
         repetition_packed = PackRepetition<int8_t>(bit_num, tensor_input);
       } else {
@@ -166,6 +162,7 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
     quant_param_holder = std::make_shared<QuantParamHolder>(dst_node->inputIndex.size(), dst_node->outputIndex.size());
   }
 
+  CHECK_NULL_RETURN(quant_param_holder);
   input_quant_params = quant_param_holder->get_input_quant_params();
   output_quant_params = quant_param_holder->get_output_quant_params();
   dst_node->quantType = quant_param_holder->quant_type();
@@ -208,6 +205,7 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
       if (output_tensor->quantParams.empty() && dst_node->quantType != schema::QuantType_WeightQuant) {
         std::unique_ptr<schema::QuantParamT> output_quant_param_ptr =
           std::make_unique<schema::QuantParamT>(channel_quant_param);
+        CHECK_NULL_RETURN(output_quant_param_ptr);
         MS_LOG(DEBUG) << "[output]node: " << dst_node->name << " scale: " << output_quant_param_ptr->scale
                       << " zp: " << output_quant_param_ptr->zeroPoint;
         output_tensor->quantParams.emplace_back(std::move(output_quant_param_ptr));
@@ -383,7 +381,11 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
       return RET_ERROR;
     }
 
-    RemoveIfDepend(cnode);
+    ret = RemoveIfDepend(cnode);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "RemoveIfDepend failed";
+      break;
+    }
     if (prim->name() == mindspore::ops::kNameDepend || prim->name() == mindspore::lite::kNameTupleGetItem ||
         prim->name() == mindspore::lite::kNameMakeTuple) {
       continue;
@@ -391,7 +393,11 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
     if (prim->name() == "make_tuple") {
       continue;
     }
-    RemoveIfMakeTuple(cnode);
+    ret = RemoveIfMakeTuple(cnode);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "RemoveIfMakeTuple failed";
+      break;
+    }
     auto node = std::make_unique<schema::CNodeT>();
     if (node == nullptr) {
       MS_LOG(ERROR) << "object failed to be constructed";
@@ -454,7 +460,9 @@ int AnfExporter::ExportSubgraph(const FuncGraphPtr &func_graph, const std::uniqu
     return RET_OK;
   }
 
-  meta_graphT->subGraph.emplace_back(std::make_unique<schema::SubGraphT>());
+  auto subgraph_ptr = std::make_unique<schema::SubGraphT>();
+  CHECK_NULL_RETURN(subgraph_ptr);
+  meta_graphT->subGraph.emplace_back(std::move(subgraph_ptr));
   auto subgraph_index = meta_graphT->subGraph.size() - 1;
   fg_subgraph_map_[func_graph] = subgraph_index;
   auto subgraph_name = func_graph->get_attr("graph_name");

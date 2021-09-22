@@ -40,6 +40,7 @@
 #include "utils/log_adapter.h"
 #include "utils/comm_manager.h"
 #include "abstract/abstract_value.h"
+#include "utils/file_utils.h"
 
 namespace mindspore {
 // namespace to support debug trace information
@@ -125,7 +126,7 @@ void TraceGraphEval() {
   oss << std::endl;
   DumpInferStack(oss);
   oss << "\n*************************************************************************************";
-  MS_LOG(ERROR) << oss.str();
+  MS_LOG(INFO) << oss.str();
 }
 
 class AnalyzeFailExporter : public AnfExporter {
@@ -139,15 +140,16 @@ class AnalyzeFailExporter : public AnfExporter {
   void OutputCNode(std::ofstream &ofs, const CNodePtr &cnode, const FuncGraphPtr &func_graph, int *idx,
                    std::map<AnfNodePtr, int> *const apply_map) override;
 
- private:
+ protected:
   std::string GetNodeType(const AnfNodePtr &nd) override;
   AbstractBasePtr GetNodeAbstract(const AnfNodePtr &nd);
   AnfNodeConfigPtr GetForwardConfig(const AnfNodeConfigPtr &cfg);
   void ProcessFuncGraphCall(const CNodePtr &node, std::string *const op_comment);
-  void OutputStatementComment(std::ofstream &ofs, const CNodePtr &node);
+  void OutputStatementComment(std::ofstream &ofs, const CNodePtr &node) override;
   std::unordered_map<FuncGraphPtr, TaggedNodeMap> CreateTaggedNodeMap(
     const std::vector<abstract::AnfNodeConfigPtr> &node_config_stack);
 
+ private:
   AnalysisContextPtr current_context_ = nullptr;
   AnalysisEnginePtr engine_ = nullptr;
 };
@@ -350,7 +352,7 @@ bool AnalyzeFailExporter::ExportFuncGraph(const std::string &filename, const Tra
     MS_LOG(DEBUG) << "Node configs is empty";
     return false;
   }
-  auto real_filepath = Common::GetRealPath(filename);
+  auto real_filepath = Common::CreatePrefixPath(filename);
   if (!real_filepath.has_value()) {
     MS_LOG(ERROR) << "The export ir path: " << filename << " is not illegal.";
     return false;
@@ -358,8 +360,7 @@ bool AnalyzeFailExporter::ExportFuncGraph(const std::string &filename, const Tra
   ChangeFileMode(real_filepath.value(), S_IWUSR);
   std::ofstream ofs(real_filepath.value());
   if (!ofs.is_open()) {
-    MS_LOG(ERROR) << "Open file '" << real_filepath.value() << "' failed!"
-                  << " Errno:" << errno << " ErrInfo:" << strerror(errno);
+    MS_LOG(ERROR) << "Open file '" << real_filepath.value() << "' failed!" << ErrnoToString(errno);
     return false;
   }
 
@@ -413,7 +414,8 @@ std::string GetEvalFailDatPath() {
     path = ".";
   }
   path += "/rank_" + std::to_string(GetRank()) + "/om/analyze_fail.dat";
-  auto realpath = Common::GetRealPath(path);
+  // Support "../" in path.
+  auto realpath = Common::CreatePrefixPath(path, true);
   if (!realpath.has_value()) {
     MS_EXCEPTION(ValueError) << "Get real path failed. path=" << path;
   }
@@ -427,12 +429,14 @@ void GetEvalStackInfo(std::ostringstream &oss) {
     MS_LOG(INFO) << "Length of analysis information stack is empty.";
     return;
   }
+  oss << "\nThe function call stack";
+#ifndef ENABLE_SECURITY
   std::string file_name = GetEvalFailDatPath();
   auto ret = OutputAnalyzedGraphWithType(file_name);
-  oss << "\nThe function call stack";
   if (ret) {
     oss << " (See file '" << file_name << "' for more details)";
   }
+#endif
   oss << ":\n";
 
   int index = 0;

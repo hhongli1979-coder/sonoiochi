@@ -226,6 +226,7 @@ Execute::~Execute() {
 Status Execute::operator()(const mindspore::MSTensor &input, mindspore::MSTensor *output) {
   // Validate input tensor
   CHECK_FAIL_RETURN_UNEXPECTED(input.DataSize() > 0, "Input Tensor has no data.");
+  CHECK_FAIL_RETURN_UNEXPECTED(output != nullptr, "Output Tensor can not be nullptr.");
   CHECK_FAIL_RETURN_UNEXPECTED(ValidateDevice(), "Device Type should be 'Ascend310' or 'CPU'.");
 
   // Parse TensorTransform transforms_ into TensorOperation ops_
@@ -265,15 +266,18 @@ Status Execute::operator()(const mindspore::MSTensor &input, mindspore::MSTensor
 
     // Apply transforms on tensor
     for (auto &t : transforms) {
-      std::shared_ptr<dataset::Tensor> de_output;
-      Status rc_ = t->Compute(de_tensor, &de_output);
+      TensorRow de_tensor_row;
+      TensorRow de_output_row;
+      de_tensor_row.push_back(de_tensor);
+      de_output_row.resize(1);
+      Status rc_ = t->Compute(de_tensor_row, &de_output_row);
       if (rc_.IsError()) {
         MS_LOG(ERROR) << rc_;
         return rc_;
       }
 
       // For next transform
-      de_tensor = std::move(de_output);
+      de_tensor = std::move(de_output_row[0]);
     }
 
     // Convert dataset::Tensor to mindspore::Tensor
@@ -311,6 +315,8 @@ Status Execute::operator()(const mindspore::MSTensor &input, mindspore::MSTensor
 Status Execute::operator()(const std::vector<MSTensor> &input_tensor_list, std::vector<MSTensor> *output_tensor_list) {
   // Validate input tensor
   CHECK_FAIL_RETURN_UNEXPECTED(!input_tensor_list.empty(), "Input Tensor is not valid.");
+  CHECK_FAIL_RETURN_UNEXPECTED(output_tensor_list != nullptr, "Output Tensor can not be nullptr.");
+  output_tensor_list->clear();
   for (auto &tensor : input_tensor_list) {
     CHECK_FAIL_RETURN_UNEXPECTED(tensor.DataSize() > 0, "Input Tensor has no data.");
   }
@@ -657,6 +663,42 @@ Status Execute::DeviceMemoryRelease() {
     RETURN_STATUS_UNEXPECTED(err_msg);
   }
   return Status::OK();
+}
+
+Status Execute::Run(const std::vector<std::shared_ptr<dataset::Execute>> &data_graph,
+                    const std::vector<mindspore::MSTensor> &inputs, std::vector<mindspore::MSTensor> *outputs) {
+  std::vector<MSTensor> transform_inputs = inputs;
+  std::vector<MSTensor> transform_outputs;
+  if (!data_graph.empty()) {
+    for (auto exes : data_graph) {
+      CHECK_FAIL_RETURN_UNEXPECTED(exes != nullptr, "Given execute object is null.");
+      Status ret = exes->operator()(transform_inputs, &transform_outputs);
+      if (ret != kSuccess) {
+        MS_LOG(ERROR) << "Run preprocess failed:" << ret.GetErrDescription();
+        return ret;
+      }
+      MS_LOG(DEBUG) << "transform_outputs[0].Shape: " << transform_outputs[0].Shape();
+      transform_inputs = transform_outputs;
+    }
+    *outputs = std::move(transform_outputs);
+  } else {
+    std::string msg = "The set of Executors can not be empty.";
+    MS_LOG(ERROR) << msg;
+    RETURN_STATUS_UNEXPECTED(msg);
+  }
+  return Status::OK();
+}
+
+// In the current stage, there is a cyclic dependency between libmindspore.so and c_dataengine.so,
+// we make a C function here and dlopen by libminspore.so to avoid linking explicitly,
+// will be fix after decouling libminspore.so into multi submodules
+extern "C" {
+// ExecuteRun_C has C-linkage specified, but returns user-defined type 'mindspore::Status' which is incompatible with C
+void ExecuteRun_C(const std::vector<std::shared_ptr<dataset::Execute>> &data_graph,
+                  std::vector<mindspore::MSTensor> &inputs, std::vector<mindspore::MSTensor> *outputs, Status *s) {
+  Status ret = Execute::Run(data_graph, inputs, outputs);
+  *s = Status(ret);
+}
 }
 
 }  // namespace dataset

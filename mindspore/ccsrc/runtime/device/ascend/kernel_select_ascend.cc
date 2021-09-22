@@ -430,7 +430,7 @@ void SetTensorDeviceInfo(const CNodePtr &kernel_node) {
   for (size_t input_index = 0; input_index < input_num; ++input_index) {
     auto input_kernel_node = AnfAlgo::GetInputNode(kernel_node, input_index);
     MS_EXCEPTION_IF_NULL(input_kernel_node);
-    auto input_with_index = AnfAlgo::VisitKernel(input_kernel_node, 0);
+    auto input_with_index = AnfAlgo::VisitKernelWithReturnType(input_kernel_node, 0);
     MS_EXCEPTION_IF_NULL(input_with_index.first);
     auto real_input_node = input_with_index.first;
     if (RefreshCastAndParamWeightFormat(real_input_node, selected_kernel_info->GetInputFormat(input_index))) {
@@ -470,6 +470,7 @@ KernelSelectStatus SetMatchedKernelInfo(const CNodePtr &kernel_node,
     }
   }
   // Set kernel info to the anfnode
+  MS_LOG(INFO) << "Current node: " << kernel_node->DebugString() << " selected: " << selected_kernel_info->ToString();
   AnfAlgo::SetSelectKernelBuildInfo(selected_kernel_info, kernel_node.get());
   // Set format and data type for input tensor.
   if (AnfAlgo::HasNodeAttr(kAttrPynativeNextOpName, kernel_node)) {
@@ -503,12 +504,12 @@ KernelSelectStatus SelectKernelInfo(const CNodePtr &kernel_node, KernelType kern
   if (select_status == kNoMatched) {
     std::ostringstream buffer;
     PrintInputAndOutputInferType(buffer, kernel_node);
-    MS_LOG(WARNING) << ">>> Candidates kernel info list:";
+    MS_LOG(WARNING) << ">>> Candidates supported kernel info(input and output data type) list:";
     for (size_t index = 0; index < kernel_info_list.size(); ++index) {
-      MS_LOG(WARNING) << "Kernel [" << index << "] :" << kernel_info_list[index]->ToString();
+      MS_LOG(WARNING) << "Kernel info [" << index << "] :" << kernel_info_list[index]->ToString();
     }
     for (size_t index = 0; index < aicpu_kernel_info_list.size(); ++index) {
-      MS_LOG(WARNING) << "Kernel [" << (kernel_info_list.size() + index)
+      MS_LOG(WARNING) << "Kernel info [" << (kernel_info_list.size() + index)
                       << "] :" << aicpu_kernel_info_list[index]->ToString();
     }
     if (IsPrimitiveCNode(kernel_node, prim::kPrimLabelSwitch)) {
@@ -518,10 +519,11 @@ KernelSelectStatus SelectKernelInfo(const CNodePtr &kernel_node, KernelType kern
       SetTensorDeviceInfo(kernel_node);
     } else {
       MS_LOG(WARNING) << " <<<";
-      MS_EXCEPTION(TypeError) << "The node [" << kernel_node->DebugString()
-                              << "] cannot find valid kernel info, not supported the type:" << buffer.str()
-                              << ", please refer to the supported dtypes in candidates kernel info list."
-                              << " trace: " << trace::DumpSourceLines(kernel_node);
+      MS_EXCEPTION(TypeError)
+        << "The operator [" << AnfAlgo::GetCNodeName(kernel_node)
+        << "] cannot find valid kernel info(input and output data type), not supported the data type: " << buffer.str()
+        << ", please refer to the supported data types in candidates kernel info list."
+        << " trace: " << trace::DumpSourceLines(kernel_node) << ", Node DebugString: " << kernel_node->DebugString();
     }
   }
   return select_status;

@@ -107,15 +107,26 @@ void ConvFp32(const float *input_data, float *packed_input, const float *packed_
   }
 }
 
-#ifdef ENABLE_ARM64
+#if defined(ENABLE_AVX) || defined(ENABLE_ARM64)
 void ConvFp32OutNC4HW4(const float *input_data, float *packed_input, const float *packed_weight, const float *bias_data,
                        float *col_major_input, float *output_data, int task_id, const ConvParameter *conv_param) {
   if (conv_param->thread_num_ == 0) {
     return;
   }
   int output_hw = conv_param->output_h_ * conv_param->output_w_;
+  int out_channel = conv_param->output_channel_;
+  int input_hw = conv_param->input_h_ * conv_param->input_w_;
+  int in_channel = conv_param->input_channel_;
   Row2ColMajorFuncPtr Row2ColMajor = NULL;
   int cal_num = 0;
+  int out_tile = 0;
+#ifdef ENABLE_AVX
+  cal_num = C6NUM;
+  out_tile = C8NUM;
+  Row2ColMajor = RowMajor2Col6Major;
+  int align_channel = UP_DIV(out_channel, C16NUM) * C16NUM;
+#else
+  out_tile = C4NUM;
   MatmulFloatOptFuncPtr MatmulFloatOpt = NULL;
   if (output_hw <= C4NUM) {
     cal_num = C4NUM;
@@ -130,7 +141,7 @@ void ConvFp32OutNC4HW4(const float *input_data, float *packed_input, const float
     Row2ColMajor = RowMajor2Col12Major;
     MatmulFloatOpt = MatmulFloatNeon64OptRow12;
   }
-
+#endif
   int block_per_thread = UP_DIV(UP_DIV(output_hw, cal_num), conv_param->thread_num_);
   int start_block = block_per_thread * task_id;
   int start_hw = start_block * cal_num;
@@ -138,31 +149,160 @@ void ConvFp32OutNC4HW4(const float *input_data, float *packed_input, const float
   if (start_hw >= end_hw) {
     return;
   }
-  int out_stride = MSMIN(conv_param->output_channel_, C4NUM) * cal_num;
+#ifdef ENABLE_AVX
+  int act_type = 0;
+  if (conv_param->act_type_ == ActType_Relu6) {
+    act_type += 1;
+  }
+  if (conv_param->act_type_ == ActType_Relu || conv_param->act_type_ == ActType_Relu6) {
+    act_type += 2;
+  }
+  int out_stride = out_tile * cal_num;
+  int out_block_stride = output_hw * C8NUM;
+#else
+  int out_stride = MSMIN(out_channel, out_tile) * cal_num;
+#endif
   int deep = conv_param->kernel_h_ * conv_param->kernel_w_ * conv_param->input_channel_;
   packed_input += task_id * deep * cal_num;
   col_major_input += task_id * deep * cal_num;
   size_t input_size = deep * cal_num * sizeof(float);
 
   for (int b = 0; b < conv_param->input_batch_; b++) {
-    int out_channel = conv_param->output_channel_;
-    int in_offset = b * conv_param->input_channel_ * conv_param->input_h_ * conv_param->input_w_;
-    int out_offset = b * out_channel * output_hw + start_hw * MSMIN(out_channel, C4NUM);
+    int in_offset = b * in_channel * input_hw;
+#ifdef ENABLE_AVX
+    int out_offset = b * align_channel * output_hw + start_hw * out_tile;
+#else
+    int out_offset = b * out_channel * output_hw + start_hw * MSMIN(out_channel, out_tile);
+#endif
     for (int i = start_hw; i < end_hw; i += cal_num, out_offset += out_stride) {
       int real_cal_row = MSMIN(output_hw - i, cal_num);
       memset(packed_input, 0, input_size);
       Im2ColPackUnitFp32(input_data + in_offset, conv_param, packed_input, real_cal_row, i);
       Row2ColMajor(packed_input, col_major_input, cal_num, deep);
       float *gemm_output = output_data + out_offset;
-
+#ifdef ENABLE_AVX
+      for (int oc = 0; oc < out_channel; oc += C16NUM) {
+        CommonConv6x16Kernel(gemm_output + oc * output_hw, col_major_input, packed_weight + oc * deep, bias_data + oc,
+                             deep, out_block_stride, act_type, real_cal_row);
+      }
+#else
       MatmulFloatOpt(col_major_input, packed_weight, gemm_output, bias_data, conv_param->act_type_, deep, real_cal_row,
                      out_channel, output_hw, OutType_NC4HW4);
+#endif
     }
   }
 }
 #endif
 
 #ifdef ENABLE_AVX
+void CommonConv6x16Kernel(float *dst, const float *src, const float *weight, const float *bias, const size_t depth,
+                          const size_t out_step, const size_t act_flag, const size_t real_cal_row) {
+#define Store1                   \
+  _mm256_storeu_ps(dst, out[0]); \
+  _mm256_storeu_ps(dst + out_step, out[1]);
+#define Store2                                  \
+  Store1 _mm256_storeu_ps(dst + C8NUM, out[2]); \
+  _mm256_storeu_ps(dst + out_step + C8NUM, out[3]);
+#define Store3                                   \
+  Store2 _mm256_storeu_ps(dst + C16NUM, out[4]); \
+  _mm256_storeu_ps(dst + out_step + C16NUM, out[5]);
+#define Store4                                   \
+  Store3 _mm256_storeu_ps(dst + C24NUM, out[6]); \
+  _mm256_storeu_ps(dst + out_step + C24NUM, out[7]);
+#define Store5                                   \
+  Store4 _mm256_storeu_ps(dst + C32NUM, out[8]); \
+  _mm256_storeu_ps(dst + out_step + C32NUM, out[9]);
+#define Store6                                    \
+  Store5 _mm256_storeu_ps(dst + C40NUM, out[10]); \
+  _mm256_storeu_ps(dst + out_step + C40NUM, out[11]);
+
+  __m256 out[12];
+  if (bias != NULL) {
+    out[0] = _mm256_loadu_ps(bias);
+    out[1] = _mm256_loadu_ps(bias + C8NUM);
+  } else {
+    out[0] = _mm256_set1_ps(0.0f);
+    out[1] = _mm256_set1_ps(0.0f);
+  }
+  out[2] = out[0];
+  out[3] = out[1];
+  out[4] = out[0];
+  out[5] = out[1];
+  out[6] = out[0];
+  out[7] = out[1];
+  out[8] = out[0];
+  out[9] = out[1];
+  out[10] = out[0];
+  out[11] = out[1];
+  for (int d = 0; d < depth; ++d) {
+    __m256 w1 = _mm256_loadu_ps(weight);
+    __m256 w2 = _mm256_loadu_ps(weight + C8NUM);
+    __m256 s1 = _mm256_set1_ps(*src);
+    __m256 s2 = _mm256_set1_ps(*(src + 1));
+    out[0] = _mm256_fmadd_ps(s1, w1, out[0]);
+    out[1] = _mm256_fmadd_ps(s1, w2, out[1]);
+    out[2] = _mm256_fmadd_ps(s2, w1, out[2]);
+    out[3] = _mm256_fmadd_ps(s2, w2, out[3]);
+    s1 = _mm256_set1_ps(*(src + 2));
+    s2 = _mm256_set1_ps(*(src + 3));
+    out[4] = _mm256_fmadd_ps(s1, w1, out[4]);
+    out[5] = _mm256_fmadd_ps(s1, w2, out[5]);
+    out[6] = _mm256_fmadd_ps(s2, w1, out[6]);
+    out[7] = _mm256_fmadd_ps(s2, w2, out[7]);
+    s1 = _mm256_set1_ps(*(src + 4));
+    s2 = _mm256_set1_ps(*(src + 5));
+    out[8] = _mm256_fmadd_ps(s1, w1, out[8]);
+    out[9] = _mm256_fmadd_ps(s1, w2, out[9]);
+    out[10] = _mm256_fmadd_ps(s2, w1, out[10]);
+    out[11] = _mm256_fmadd_ps(s2, w2, out[11]);
+    weight += C16NUM;
+    src += C6NUM;
+  }
+  __m256 six = _mm256_set1_ps(6.0f);
+  __m256 zero = _mm256_set1_ps(0.0f);
+  if (0x1 & act_flag) {  // relu6
+    out[0] = _mm256_min_ps(out[0], six);
+    out[1] = _mm256_min_ps(out[1], six);
+    out[2] = _mm256_min_ps(out[2], six);
+    out[3] = _mm256_min_ps(out[3], six);
+    out[4] = _mm256_min_ps(out[4], six);
+    out[5] = _mm256_min_ps(out[5], six);
+    out[6] = _mm256_min_ps(out[6], six);
+    out[7] = _mm256_min_ps(out[7], six);
+    out[8] = _mm256_min_ps(out[8], six);
+    out[9] = _mm256_min_ps(out[9], six);
+    out[10] = _mm256_min_ps(out[10], six);
+    out[11] = _mm256_min_ps(out[11], six);
+  }
+  if (0x2 & act_flag) {  // relu
+    out[0] = _mm256_max_ps(out[0], zero);
+    out[1] = _mm256_max_ps(out[1], zero);
+    out[2] = _mm256_max_ps(out[2], zero);
+    out[3] = _mm256_max_ps(out[3], zero);
+    out[4] = _mm256_max_ps(out[4], zero);
+    out[5] = _mm256_max_ps(out[5], zero);
+    out[6] = _mm256_max_ps(out[6], zero);
+    out[7] = _mm256_max_ps(out[7], zero);
+    out[8] = _mm256_max_ps(out[8], zero);
+    out[9] = _mm256_max_ps(out[9], zero);
+    out[10] = _mm256_max_ps(out[10], zero);
+    out[11] = _mm256_max_ps(out[11], zero);
+  }
+  if (real_cal_row == C6NUM) {
+    Store6
+  } else if (real_cal_row == C5NUM) {
+    Store5
+  } else if (real_cal_row == C4NUM) {
+    Store4
+  } else if (real_cal_row == C3NUM) {
+    Store3
+  } else if (real_cal_row == C2NUM) {
+    Store2
+  } else if (real_cal_row == C1NUM) {
+    Store1
+  }
+}
+
 void SWBorder(float *dst, const float *src, const float *weight, const float *bias, int top, int bottom, int left,
               int right, const ConvParameter *conv_param, const SlidingWindowParam *sw_param, const SWConvKernel kernel,
               int act_type, int ow_bock, int oc_block, size_t write_mode) {
@@ -171,7 +311,7 @@ void SWBorder(float *dst, const float *src, const float *weight, const float *bi
     int start_kh = MSMAX(0, UP_DIV(-ih, conv_param->dilation_h_));
     int end_kh = MSMIN(conv_param->kernel_h_, UP_DIV(conv_param->input_h_ - ih, conv_param->dilation_h_));
     const float *src_h = src + ih * sw_param->in_h_step_;
-    float *dst_kernel = dst + left * sw_param->block_channel_;
+    float *dst_kernel = dst + left * sw_param->out_w_step_;
     for (int ow = left; ow < right; ow += ow_bock) {
       int iw = ow * conv_param->stride_w_ - conv_param->pad_l_;
       int start_kw = MSMAX(0, UP_DIV(-iw, conv_param->dilation_w_));
@@ -181,10 +321,10 @@ void SWBorder(float *dst, const float *src, const float *weight, const float *bi
       const float *weight_kernel =
         weight + (start_kh * conv_param->kernel_w_ + start_kw) * sw_param->ic_align_ * C8NUM * oc_block;
       kernel(dst_kernel, src_kernel, weight_kernel, bias, end_kh - start_kh, end_kw - start_kw, act_type, ow_bock,
-             oc_block, sw_param->block_channel_, sw_param->ic_align_, sw_param->in_kw_step_, sw_param->in_kh_step_,
+             oc_block, sw_param->out_block_step_, sw_param->ic_align_, sw_param->in_kw_step_, sw_param->in_kh_step_,
              sw_param->in_sw_step_,
              (conv_param->kernel_w_ - end_kw + start_kw) * C8NUM * oc_block * sw_param->ic_align_, write_mode);
-      dst_kernel += ow_bock * sw_param->block_channel_;
+      dst_kernel += ow_bock * sw_param->out_w_step_;
     }  // width loop
     dst += sw_param->out_h_step_;
   }  // height loop
@@ -210,13 +350,15 @@ void ConvSWFp32(const float *input_data, const float *packed_weight, const float
   }
   int kernel_h = conv_param->kernel_h_;
   int kernel_w = conv_param->kernel_w_;
-  int oc_algin = sw_param->block_channel_;
   int ic_algin = sw_param->ic_align_;
   int in_sw_step = sw_param->in_sw_step_;
   int in_kw_step = sw_param->in_kw_step_;
   int in_kh_step = sw_param->in_kh_step_;
   int in_sh_step = sw_param->in_sh_step_;
   int out_h_step = sw_param->out_h_step_;
+  int out_c_step = sw_param->out_c_step_;
+  int out_w_step = sw_param->out_w_step_;
+  int out_block_step = sw_param->out_block_step_;
   int kernel_step = sw_param->kernel_step_;
   int in_step = sw_param->in_step_;
   int out_step = sw_param->out_step_;
@@ -225,7 +367,6 @@ void ConvSWFp32(const float *input_data, const float *packed_weight, const float
   int left = sw_param->left_;
   int right = sw_param->right_;
   int bottom = sw_param->bottom_;
-  int block_channel = sw_param->block_channel_;
   int stride_h = conv_param->stride_h_;
   int stride_w = conv_param->stride_w_;
   int out_w = conv_param->output_w_;
@@ -237,10 +378,6 @@ void ConvSWFp32(const float *input_data, const float *packed_weight, const float
   int in_w_start = left * stride_w - pad_l;
   int center_step = in_h_start * in_h_step + in_w_start * ic_algin;
   int write_mode = conv_param->out_format_;
-  int kernel_out_step = oc_algin;
-  if (write_mode == 13) {
-    kernel_out_step = out_h * out_w;
-  }
   const int ow_block_num[4] = {12, 6, 4, 3};
   const SWConvKernel kernel[4][2] = {{SWConv1x8Kernel, SWConv12x8Kernel},
                                      {SWConv1x16Kernel, SWConv6x16Kernel},
@@ -259,14 +396,15 @@ void ConvSWFp32(const float *input_data, const float *packed_weight, const float
         if (bias != NULL) {
           bias = bias_data + oc * oc_tile_;
         }
-        float *dst_w = dst_oh + oc * oc_tile_;
+        // nhwc dst_w = dst_oh + oc * oc_tile_;  nc8hw8 dst_w = dst_oh * oc * ow * oh * oc_tile_;
+        float *dst_oc = dst_oh + oc * out_c_step;
         const SWConvKernel kernel_border = kernel[oc_block - 1][0];
         if (oh < top || oh >= bottom) {  // oh in up or down border
-          SWBorder(dst_w, input_data, weight, bias, oh, oh + 1, 0, out_w, conv_param, sw_param, kernel_border, act_type,
-                   1, oc_block, write_mode);
+          SWBorder(dst_oc, input_data, weight, bias, oh, oh + 1, 0, out_w, conv_param, sw_param, kernel_border,
+                   act_type, 1, oc_block, write_mode);
         } else {  // oh in center
           // ow in right
-          SWBorder(dst_w, input_data, weight, bias, oh, oh + 1, 0, left, conv_param, sw_param, kernel_border, act_type,
+          SWBorder(dst_oc, input_data, weight, bias, oh, oh + 1, 0, left, conv_param, sw_param, kernel_border, act_type,
                    1, oc_block, write_mode);
           // ow in center
           const float *src_w = src_h + (oh - top) * in_sh_step;
@@ -277,12 +415,12 @@ void ConvSWFp32(const float *input_data, const float *packed_weight, const float
               ow_block = 1;
             }
             kernel[oc_block - 1][ow_block / ow_block_num[oc_block - 1]](
-              dst_w + ow * block_channel, src_w, weight, bias, kernel_h, kernel_w, act_type, ow_block, oc_block,
-              kernel_out_step, ic_algin, in_kw_step, in_kh_step, in_sw_step, 0, write_mode);
+              dst_oc + ow * out_w_step, src_w, weight, bias, kernel_h, kernel_w, act_type, ow_block, oc_block,
+              out_block_step, ic_algin, in_kw_step, in_kh_step, in_sw_step, 0, write_mode);
             src_w += ow_block * in_sw_step;
           }
           // ow in left
-          SWBorder(dst_w, input_data, weight, bias, oh, oh + 1, right, out_w, conv_param, sw_param, kernel_border,
+          SWBorder(dst_oc, input_data, weight, bias, oh, oh + 1, right, out_w, conv_param, sw_param, kernel_border,
                    act_type, 1, oc_block, write_mode);
         }
       }
@@ -457,9 +595,9 @@ void SWConv1x32Kernel(float *dst, const float *src, const float *weight, const f
                       size_t write_mode) {
   in_kh_step *= sizeof(float);
   in_kw_step *= sizeof(float);
-  out_step *= sizeof(float);
   kw_remainder *= sizeof(float);
   float *dst_4 = dst + out_step * C3NUM;
+  out_step *= sizeof(float);
   asm volatile(
     "cmpq $0, %2\n"
     "je 0f\n"
@@ -712,7 +850,7 @@ void SWConv4x24Kernel(float *dst, const float *src, const float *weight, const f
     "vmovups %%ymm10, 0x60(%2, %1, 1)\n"
     "vmovups %%ymm2, (%2, %1, 2)\n"
     "vmovups %%ymm5, 0x20(%2, %1, 2)\n"
-    "vmovups %%ymm8, 0x60(%2, %1, 2)\n"
+    "vmovups %%ymm8, 0x40(%2, %1, 2)\n"
     "vmovups %%ymm11, 0x60(%2, %1, 2)\n"
     "2:\n"
     :

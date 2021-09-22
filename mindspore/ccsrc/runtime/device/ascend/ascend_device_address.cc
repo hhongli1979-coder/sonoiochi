@@ -31,7 +31,9 @@
 #include "abstract/utils.h"
 #include "utils/utils.h"
 #include "common/trans.h"
+#ifndef ENABLE_SECURITY
 #include "debug/data_dump/dump_json_parser.h"
+#endif
 #ifdef ENABLE_DEBUGGER
 #include "debug/tensor_load.h"
 #endif
@@ -91,6 +93,24 @@ void SyncMemory(void *dst, const void *src, uint64_t size, rtMemcpyKind_t kind) 
       MS_EXCEPTION(DeviceProcessError) << "MemcpyAsync failed";
     }
   }
+}
+
+bool DataSync(void *dst, uint64_t dst_size, const void *src, uint64_t src_size) {
+  if (dst == src) {
+    MS_LOG(INFO) << "dst addr is same with src addr, no need memcpy data.";
+    return true;
+  }
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id);
+  MS_EXCEPTION_IF_NULL(runtime_instance);
+  auto ret = runtime_instance->MemcpyAsync(dst, src, src_size, static_cast<int32_t>(RT_MEMCPY_DEVICE_TO_DEVICE));
+  if (!ret) {
+    MS_LOG(ERROR) << "rtMemcpyAsync failed!";
+    return false;
+  }
+  return true;
 }
 
 bool FloatToHalfAndSyncHostToDevice(void *dst, size_t dst_size, const void *src, size_t src_size) {
@@ -262,6 +282,7 @@ bool AscendDeviceAddress::SyncDeviceToHostAndConvertFormatBasedOnTransData(const
   SyncStream();
   auto output_addr_vec = launch_transdata_->GetKernelOutputAddr();
   if (output_addr_vec.size() != 1) {
+    launch_transdata_->FreeLaunchDeviceMem();
     MS_LOG(EXCEPTION) << "Launch transdata outputs should have only one output";
     return false;
   }
@@ -275,9 +296,11 @@ bool AscendDeviceAddress::SyncDeviceToHostAndConvertFormatBasedOnTransData(const
     sync_ok = trans::TransDataType(type_args, host_ptr);
     if (!sync_ok) {
       MS_LOG(ERROR) << "Trans data type failed.";
+      launch_transdata_->FreeLaunchDeviceMem();
       return false;
     }
   }
+  launch_transdata_->FreeLaunchDeviceMem();
   return sync_ok;
 }
 
@@ -381,6 +404,28 @@ bool AscendDeviceAddress::SyncHostToDevice(const ShapeVector &shape, size_t size
   return sync_ok;
 }
 
+bool AscendDeviceAddress::SyncDeviceToDevice(const ShapeVector &, size_t size, TypeId type, const void *src_ptr,
+                                             const std::string &format) const {
+  MS_LOG(INFO) << "SyncDeviceToDevice, dst(format:" << format_ << ", type_id:" << TypeIdLabel(type_id_)
+               << ", size:" << size_ << "), src(format:" << format << ", type_id:" << TypeIdLabel(type)
+               << ", size:" << size << ")";
+  if (type_id_ > kMonadTypeBegin && type_id_ < kMonadTypeEnd) {
+    return true;
+  }
+  bool sync_ok = false;
+  if (format_ == format && type_id_ == type) {
+    if (!DataSync(ptr_, size_, src_ptr, size)) {
+      MS_LOG(ERROR) << "DataSync failed!";
+      return false;
+    }
+    sync_ok = true;
+  } else {
+    MS_LOG(ERROR) << "format or type is different.";
+    sync_ok = false;
+  }
+  return sync_ok;
+}
+
 bool AscendDeviceAddress::ConvertFormatAndSyncHostToDevice(const ShapeVector &shape, size_t size,
                                                            mindspore::TypeId type, const void *host_ptr) const {
   bool sync_ok = false;
@@ -445,13 +490,9 @@ void AscendDeviceAddress::ClearDeviceMemory() {
   }
 }
 
-AscendDeviceAddress::~AscendDeviceAddress() {
-  ClearDeviceMemory();
-  if (launch_transdata_ != nullptr) {
-    launch_transdata_->FreeLaunchDeviceMem();
-  }
-}
+AscendDeviceAddress::~AscendDeviceAddress() { ClearDeviceMemory(); }
 
+#ifndef ENABLE_SECURITY
 bool AscendDeviceAddress::DumpMemToFile(const std::string &filepath, const std::string &host_fmt,
                                         const ShapeVector &host_shape, TypeId host_type, bool trans_flag) const {
   bool ret = false;
@@ -483,6 +524,7 @@ bool AscendDeviceAddress::DumpMemToFile(const std::string &filepath, const std::
 
   return ret;
 }
+#endif
 
 #ifdef ENABLE_DEBUGGER
 bool AscendDeviceAddress::LoadMemToHost(const std::string &tensor_name, int execution_order, const std::string &,
@@ -509,7 +551,7 @@ bool AscendDeviceAddress::LoadMemToHost(const std::string &tensor_name, int exec
   MS_LOG(INFO) << "E2E tensor name is " << tensor_name;
   tensor_data->SetTensor(out_tensor);
   tensor_data->SetDataPtr(static_cast<char *>(out_tensor->data_c()));
-  tensor_data->SetByteSize(out_tensor->data().nbytes());
+  tensor_data->SetByteSize(LongToSize(out_tensor->data().nbytes()));
   tensor_data->SetType((unsigned int)host_type);
   tensor_data->SetShape(out_tensor->shape());
   ret = Debugger::GetInstance()->LoadNewTensor(tensor_data, keep_prev);

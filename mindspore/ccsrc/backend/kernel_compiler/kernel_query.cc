@@ -55,8 +55,8 @@ void FilterInvalidKernelInfo(const CNodePtr &kernel_node,
         buffer << "Kernel node's output size [" << output_tensor_num << "]"
                << " cannot match the kernel's output size [" << kernel_info->GetOutputNum() << "]";
       } else {
-        buffer << "Kernel node's output size [" << input_tensor_num << "]"
-               << " cannot match the kernel's output size [" << kernel_info->GetInputNum() << "]";
+        buffer << "Kernel node's input size [" << input_tensor_num << "]"
+               << " cannot match the kernel's input size [" << kernel_info->GetInputNum() << "]";
       }
       MS_LOG(INFO) << "Kernel [ " << index << " ] :" << kernel_info->ToString() << buffer.str();
     }
@@ -127,7 +127,7 @@ void KernelQuery(const CNodePtr &kernel_node, std::vector<std::shared_ptr<kernel
   }
 
   if (kernel_info_list->empty()) {
-    MS_EXCEPTION(NotExistsError) << "Can not find any available operator info for op ["
+    MS_EXCEPTION(NotExistsError) << "Can not find any available operator info for operator ["
                                  << AnfAlgo::GetCNodeName(kernel_node) << ", " << kernel_node->fullname_with_scope()
                                  << "]. Node DebugString:" << kernel_node->DebugString()
                                  << ", maybe the operator can not supported on current platform. \n trace "

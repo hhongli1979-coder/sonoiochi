@@ -33,20 +33,19 @@ class EmbeddingLayer(nn.Cell):
     def __init__(self, config):
         super(EmbeddingLayer, self).__init__()
         # Only for the pipeline mode, the embedding needs to be row sliced.
-        copied_parallel_config = copy.deepcopy(config.parallel_config)
-        if copied_parallel_config.pipeline_stage > 1:
-            copied_parallel_config.vocab_emb_dp = False
         self.word_embedding = VocabEmbedding(vocab_size=config.vocab_size,
                                              embedding_size=config.hidden_size,
                                              param_init=initializer("normal", [config.vocab_size, config.hidden_size],
                                                                     dtype=config.param_init_type),
-                                             parallel_config=copied_parallel_config.embedding_dp_mp_config)
+                                             parallel_config=config.parallel_config.embedding_dp_mp_config)
+        copied_parallel_config = copy.deepcopy(config.parallel_config)
+        copied_parallel_config.vocab_emb_dp = True
         self.position_embedding = VocabEmbedding(vocab_size=config.seq_length,
                                                  embedding_size=config.hidden_size,
                                                  param_init=initializer("normal",
                                                                         [config.seq_length, config.hidden_size],
                                                                         dtype=config.param_init_type),
-                                                 parallel_config=config.parallel_config.embedding_dp_mp_config)
+                                                 parallel_config=copied_parallel_config.embedding_dp_mp_config)
         self.add = P.Add().shard(
             ((config.parallel_config.data_parallel, 1, 1), (config.parallel_config.data_parallel, 1, 1)))
         self.dropout = nn.Dropout(1 - config.dropout_rate)
@@ -207,7 +206,7 @@ def set_parallel_configure_for_layer(network, layer_id, offset, parallel_config,
     print(f"pipeline stage id is {pp_id}", flush=True)
 
     # Used for optimizer's fusion tag
-    dis = max(int(layers / parallel_config.gradient_aggregation_group), 1)
+    dis = max(int((layers + 1) / parallel_config.gradient_aggregation_group), 1)
     if parallel_config.pipeline_stage > 1:
         # we give the fusion in pipeline mode a fixed value, otherwise the performance may become worse.
         network.set_comm_fusion(2)
@@ -249,13 +248,14 @@ class PanguAlpha_Model(Cell):
                                          param_init_type=config.param_init_type,
                                          use_past=config.use_past,
                                          parallel_config=config.parallel_config).blocks
-
+        copied_parallel_config = copy.deepcopy(config.parallel_config)
+        copied_parallel_config.vocab_emb_dp = True
         self.top_query_embedding = VocabEmbedding(vocab_size=config.seq_length,
                                                   embedding_size=config.hidden_size,
                                                   param_init=initializer("normal",
                                                                          [config.seq_length, config.hidden_size],
                                                                          dtype=config.param_init_type),
-                                                  parallel_config=config.parallel_config.embedding_dp_mp_config)
+                                                  parallel_config=copied_parallel_config.embedding_dp_mp_config)
         self.top_query_embedding.pipeline_stage = config.parallel_config.pipeline_stage - 1
         if config.parallel_config.pipeline_stage > 1:
             self.top_query_embedding.set_comm_fusion(2)
@@ -398,7 +398,7 @@ class PanGUAlphaWithLoss(Cell):
         self.not_equal = P.NotEqual().shard(((dp, 1), ()))
         self.batch_size = config.batch_size
         self.len = config.seq_length
-        self.expand = P.ExpandDims().shard(((dp, 1, 1),))
+        self.slice2 = P.StridedSlice().shard(((dp, 1, 1),))
         self.micro_batch_step = 1
         if config.parallel_config.pipeline_stage > 1:
             self.micro_batch_step = config.parallel_config.micro_batch_num
@@ -407,13 +407,14 @@ class PanGUAlphaWithLoss(Cell):
         r"""Forward process of the pangu alpha model"""
         tokens = self.slice(input_ids, (0, 0), (self.batch_size, -1), (1, 1))
         input_position = self.slice(input_position, (0, 0), (self.batch_size, self.len), (1, 1))
-        encoder_attention_masks = attention_mask
+        decoder_attention_masks = self.slice2(attention_mask, (0, 0, 0), (self.batch_size, self.len, self.len),
+                                              (1, 1, 1))
         input_mask = F.cast(self.not_equal(tokens, self.eod_token),
                             mstype.float32)
 
         logits = self.network(tokens,
                               input_position,
-                              encoder_attention_masks)
+                              decoder_attention_masks)
         # Get label corresponding to input tokens
         labels = self.slice(input_ids, (0, 1), (self.batch_size, self.len + 1),
                             (1, 1))

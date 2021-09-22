@@ -27,7 +27,7 @@
 #include <set>
 #include <unordered_map>
 #include "securec/include/securec.h"
-#include "tools/converter/model_parser.h"
+#include "include/registry/model_parser.h"
 #include "include/registry/model_parser_registry.h"
 #include "tools/converter/parser/onnx/onnx_node_parser_registry.h"
 #include "proto/onnx.pb.h"
@@ -41,7 +41,7 @@ class OnnxModelParser : public converter::ModelParser {
 
   ~OnnxModelParser() override = default;
 
-  FuncGraphPtr Parse(const converter::ConverterParameters &flag) override;
+  api::FuncGraphPtr Parse(const converter::ConverterParameters &flag) override;
 
  private:
   STATUS InitOriginModel(const std::string &model_file);

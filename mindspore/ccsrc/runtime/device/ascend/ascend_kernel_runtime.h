@@ -28,7 +28,9 @@
 #include "runtime/device/ascend/ge_runtime/davinci_model.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "backend/session/session_basic.h"
+#ifndef ENABLE_SECURITY
 #include "runtime/device/ascend/dump/data_dumper.h"
+#endif
 
 using std::unordered_map;
 using std::vector;
@@ -39,22 +41,19 @@ class AscendKernelRuntime : public KernelRuntime {
   AscendKernelRuntime() = default;
   ~AscendKernelRuntime() override;
   bool Init() override;
-  uint32_t GetRankId() override;
-  uint32_t GetRankSize() override;
-  bool LoadData(session::KernelGraph *graph) override;
-  bool GenTask(const session::KernelGraph *graph);
-  void GenKernelEvents(const session::KernelGraph *graph) override;
+  bool LoadData(const session::KernelGraph &graph) override;
+  bool GenTask(const session::KernelGraph &graph);
+  void GenKernelEvents(const session::KernelGraph &graph) override;
   void SetKernelModStream(const std::vector<CNodePtr> &kernels, std::vector<size_t> *last_stream_nodes);
   void ProcessBoundaryEvent(const std::vector<CNodePtr> &kernels,
                             std::vector<std::vector<std::function<void()>>> *kernel_run_events,
                             const std::vector<size_t> &last_stream_nodes);
-  bool LaunchKernel(const AnfNodePtr &kernel) override;
-  bool GenDynamicKernel(const session::KernelGraph *graph) override;
-  bool RunDynamicKernelAsync(const session::KernelGraph *graph) override;
-  bool LoadTask(const session::KernelGraph *graph);
-  bool RunTask(const session::KernelGraph *graph);
-  bool Load(session::KernelGraph *graph, bool is_task_sink) override;
-  bool Run(session::KernelGraph *graph, bool is_task_sink) override;
+  bool GenDynamicKernel(const session::KernelGraph &graph) override;
+  bool RunDynamicKernelAsync(const session::KernelGraph &graph) override;
+  bool LoadTask(const session::KernelGraph &graph);
+  bool RunTask(const session::KernelGraph &graph);
+  bool Load(const session::KernelGraph &graph, bool is_task_sink) override;
+  bool Run(const session::KernelGraph &graph, bool is_task_sink) override;
   void ClearGraphRuntimeResource(uint32_t graph_id) override;
   void ClearGlobalIdleMem() override;
   bool SyncStream() override;
@@ -62,19 +61,22 @@ class AscendKernelRuntime : public KernelRuntime {
   void SetContext() override;
   void CreateContext() override;
   const void *context() const override { return rt_context_; }
+#ifndef ENABLE_SECURITY
   void PreInit() override;
+#endif
   uint64_t GetAvailableMemMaxSize() const override;
   DeviceAddressType GetTargetDeviceAddressType() const override { return DeviceAddressType::kAscend; };
   std::shared_ptr<DeviceEvent> CreateDeviceEvent() override;
   std::shared_ptr<DeviceEvent> CreateDeviceTimeEvent() override;
   void *compute_stream() const override { return stream_; }
   void *communication_stream() const override { return communication_stream_; }
+  void *GetModelStream(uint32_t graph_id) const override;
 
  protected:
   DeviceAddressPtr CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
-                                       TypeId type_id) override;
+                                       TypeId type_id) const override;
   DeviceAddressPtr CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format, TypeId type_id,
-                                       const KernelWithIndex &node_index) override;
+                                       const KernelWithIndex &node_index) const override;
   bool KernelMemNotReuse(const AnfNodePtr &node) override;
 
   void KernelLaunchProfiling(const std::string &kernel_name) override;
@@ -89,16 +91,19 @@ class AscendKernelRuntime : public KernelRuntime {
 
   void ClearGraphModelMap();
   void ReleaseDeviceRes() override;
-  bool GraphWithEmptyTaskList(const session::KernelGraph *graph) const;
+  bool GraphWithEmptyTaskList(const session::KernelGraph &graph) const;
   bool CheckGraphIdValid(GraphId graph_id) const;
-  void DistributeDebugTask(NotNull<const session::KernelGraph *> graph,
-                           const NotNull<std::function<void *()>> &model_handle);
+#ifndef ENABLE_SECURITY
+  void DistributeDebugTask(const session::KernelGraph &graph, const NotNull<std::function<void *()>> &model_handle);
   void LaunchDataDump(GraphId graph_id);
+  void ReportProfilingData();
+#endif
   static CNodePtr GetErrorNodeName(uint32_t streamid, uint32_t taskid);
   static std::string GetDumpPath();
-  static void DumpTaskExceptionInfo(const session::KernelGraph *graph);
+#ifndef ENABLE_SECURITY
+  static void DumpTaskExceptionInfo(const session::KernelGraph &graph);
+#endif
   static void TaskFailCallback(rtExceptionInfo *task_fail_info);
-  void ReportProfilingData();
   static bool DeleteDumpDir(const std::string &path);
   static int DeleteDumpFile(std::string path);
   static std::string GetRealPath(const std::string &path);
@@ -107,7 +112,9 @@ class AscendKernelRuntime : public KernelRuntime {
   bool initialized_{false};
   unordered_map<GraphId, vector<std::shared_ptr<TaskInfo>>> task_map_;
   unordered_map<GraphId, std::shared_ptr<ge::model_runner::DavinciModel>> graph_model_map_;
+#ifndef ENABLE_SECURITY
   unordered_map<GraphId, std::shared_ptr<DataDumper>> graph_data_dumper_;
+#endif
   std::map<std::pair<uint32_t, uint32_t>, std::string> stream_id_task_id_op_name_map_;
   static std::map<std::string, uint32_t> overflow_tasks_;
   static std::vector<rtExceptionInfo> task_fail_infoes_;

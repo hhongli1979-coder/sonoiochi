@@ -18,6 +18,8 @@
 #define MINDSPORE_CCSRC_FL_SERVER_KERNEL_SHARE_SECRETS_KERNEL_H
 
 #include <vector>
+#include <string>
+#include <memory>
 #include "fl/server/common.h"
 #include "fl/server/executor.h"
 #include "fl/server/kernel/round/round_kernel.h"
@@ -33,7 +35,7 @@ class ShareSecretsKernel : public RoundKernel {
   ShareSecretsKernel() = default;
   ~ShareSecretsKernel() override = default;
   void InitKernel(size_t required_cnt) override;
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
               const std::vector<AddressPtr> &outputs) override;
   bool Reset() override;
 
@@ -41,6 +43,8 @@ class ShareSecretsKernel : public RoundKernel {
   Executor *executor_;
   size_t iteration_time_window_;
   armour::CipherShares *cipher_share_;
+  bool CountForShareSecrets(const std::shared_ptr<FBBuilder> &fbb, const schema::RequestShareSecrets *share_secrets_req,
+                            const size_t iter_num);
 };
 }  // namespace kernel
 }  // namespace server

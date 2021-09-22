@@ -29,6 +29,7 @@ namespace mindspore {
 namespace lite {
 namespace {
 constexpr int kNumWeightIndex = 2;
+constexpr int kNumTransposePermSize = 4;
 constexpr size_t kTensorListMinSize = 3 * sizeof(int32_t);
 static const std::unordered_map<int, int> TypeToTypeMap = {
   {kNumberTypeInt, kNumberTypeInt32}, {kNumberTypeUInt, kNumberTypeUInt32}, {kNumberTypeFloat, kNumberTypeFloat32}};
@@ -338,9 +339,11 @@ int SetFormatForCnode(const CNodePtr &cnode, size_t index, converter::FmkType fm
     if (opt::GetTransposePerm(cnode->input(index)->cast<CNodePtr>(), &perm) != RET_OK) {
       return RET_ERROR;
     }
-    if (perm.size() < 4) {
+    if (perm.size() < kNumTransposePermSize) {
       return RET_OK;
     }
+    // NHWC to NCHW: perm is {0, 3, 1, 2}
+    // NCHW to NHWC: perm is {0, 2, 3, 1}
     if (perm[0] == 0 && perm[1] == 3 && perm[2] == 1 && perm[3] == 2 &&
         (data_info->format_ == NHWC || data_info->format_ == KHWC)) {
       data_info->format_ = NCHW;
@@ -399,7 +402,7 @@ int FetchDataFromCNode(const CNodePtr &cnode, size_t index, converter::FmkType f
   return RET_OK;
 }
 
-void RemoveIfDepend(const CNodePtr &cnode) {
+int RemoveIfDepend(const CNodePtr &cnode) {
   bool has_depend = false;
   std::vector<AnfNodePtr> inputs;
   inputs.clear();
@@ -415,7 +418,7 @@ void RemoveIfDepend(const CNodePtr &cnode) {
     auto value_node = depend_node->input(0)->cast<ValueNodePtr>();
     if (value_node == nullptr) {
       MS_LOG(ERROR) << "value node is invalid.";
-      return;
+      return RET_ERROR;
     }
     if (value_node->value() != nullptr && opt::CheckPrimitiveType(depend_node, prim::kPrimDepend)) {
       has_depend = true;
@@ -436,9 +439,10 @@ void RemoveIfDepend(const CNodePtr &cnode) {
   if (has_depend) {
     cnode->set_inputs(inputs);
   }
+  return RET_OK;
 }
 
-void RemoveIfMakeTuple(const CNodePtr &cnode) {
+int RemoveIfMakeTuple(const CNodePtr &cnode) {
   bool has_make_tuple = false;
   std::vector<AnfNodePtr> inputs;
   inputs.clear();
@@ -454,7 +458,7 @@ void RemoveIfMakeTuple(const CNodePtr &cnode) {
     auto value_node = make_tuple_node->input(0)->cast<ValueNodePtr>();
     if (value_node == nullptr) {
       MS_LOG(ERROR) << "value node is invalid.";
-      return;
+      return RET_ERROR;
     }
     if (value_node->value() != nullptr && (opt::CheckPrimitiveType(make_tuple_node, prim::kPrimMakeTuple) ||
                                            opt::CheckPrimitiveType(make_tuple_node, opt::kPrimMakeTupleV2))) {
@@ -469,6 +473,7 @@ void RemoveIfMakeTuple(const CNodePtr &cnode) {
   if (has_make_tuple) {
     cnode->set_inputs(inputs);
   }
+  return RET_OK;
 }
 }  // namespace lite
 }  // namespace mindspore

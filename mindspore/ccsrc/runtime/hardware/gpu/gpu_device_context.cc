@@ -41,7 +41,9 @@
 #include "debug/rdr/running_data_recorder.h"
 #endif
 #include "utils/comm_manager.h"
+#ifdef ENABLE_DEBUGGER
 #include "debug/debugger/debugger.h"
+#endif
 #include "backend/optimizer/pass/optimize_updatestate.h"
 
 namespace mindspore {
@@ -95,13 +97,14 @@ void GPUDeviceContext::Initialize() {
     (*init_nccl_comm_funcptr)();
   }
 
+#ifndef ENABLE_SECURITY
   // Dump json config file if dump is enabled.
   auto rank_id = GetRankID();
   auto &json_parser = DumpJsonParser::GetInstance();
   json_parser.Parse();
   json_parser.CopyJsonToDir(rank_id);
   json_parser.CopyMSCfgJsonToDir(rank_id);
-
+#endif
   initialized_ = true;
 }
 
@@ -135,17 +138,19 @@ bool GPUDeviceContext::InitDevice() {
 
 void GPUDeviceContext::Destroy() {
   // Release GPU buffer manager resource
+#ifdef ENABLE_DEBUGGER
   auto debugger = Debugger::GetInstance();
   if (debugger && debugger->debugger_enabled()) {
     debugger->SetTrainingDone(true);
     debugger->SendMetadata(false);
   }
+#endif
 
   if (GpuBufferMgr::GetInstance().IsInit()) {
     if (!GpuBufferMgr::GetInstance().IsClosed() && !GpuBufferMgr::GetInstance().CloseNotify()) {
-      MS_LOG(EXCEPTION) << "Could not close gpu data queue.";
+      MS_LOG(ERROR) << "Could not close gpu data queue.";
     }
-    CHECK_OP_RET_WITH_EXCEPT(GpuBufferMgr::GetInstance().Destroy(), "Could not destroy gpu data queue.");
+    CHECK_OP_RET_WITH_ERROR(GpuBufferMgr::GetInstance().Destroy(), "Could not destroy gpu data queue.");
   }
 
   // Release stream, cudnn and cublas handle, etc.
@@ -354,6 +359,7 @@ void GPUDeviceContext::SetOperatorInfo(const std::vector<CNodePtr> &nodes) const
 void GPUDeviceContext::CreateKernel(const std::vector<CNodePtr> &nodes) const { CreateGPUKernel(nodes); }
 
 void GPUDeviceContext::UpdateDynamicShape(const CNodePtr &kernel) const {
+  MS_EXCEPTION_IF_NULL(kernel);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   bool is_pynative_infer = ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER);
@@ -366,7 +372,7 @@ void GPUDeviceContext::UpdateDynamicShape(const CNodePtr &kernel) const {
   MS_EXCEPTION_IF_NULL(kernel_mod);
 
   if (session::AnfRuntimeAlgorithm::GetKernelType(kernel) == KernelType::AKG_KERNEL) {
-    MS_LOG(EXCEPTION) << "Akg kernels do not support dynamic shape by now.";
+    MS_LOG(EXCEPTION) << "Akg kernel do not support dynamic shape: " << kernel->fullname_with_scope();
   }
 
   kernel::GpuKernel *gpu_kernel = dynamic_cast<kernel::GpuKernel *>(kernel_mod);
@@ -405,6 +411,14 @@ bool GPUDeviceContext::LaunchKernel(const CNodePtr &kernel, const std::vector<Ad
     return false;
   }
 
+  // Sync running.
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if ((ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) &&
+      ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE) && !SyncStream()) {
+    return false;
+  }
+
   // Processing after execution of dynamic kernel to update output shape.
   if (is_dynamic_shape) {
     kernel::GpuKernel *gpu_kernel = dynamic_cast<kernel::GpuKernel *>(kernel_mod);
@@ -440,7 +454,9 @@ bool GPUDeviceContext::LaunchKernelWithProfiling(const CNodePtr &kernel, const s
 
   auto op_launch_start_end_time = profiler_inst->GetSingleOpLaunchTime();
   std::string op_name = kernel->fullname_with_scope();
-  PynativeProfiler::SetOpNameAndLaunchTime(std::make_pair(op_name, op_launch_start_end_time));
+  PynativeProfiler::SetDeviceOpNameAndLaunchTimePoint(std::make_pair(op_name, op_launch_start_end_time));
+  PynativeProfiler::SetDeviceOpNameAndLaunchCostTime(
+    std::make_pair(op_name, op_launch_start_end_time.second - op_launch_start_end_time.first));
 
   if (profiler_inst->GetSyncEnableFlag()) {
     CHECK_RET_WITH_RETURN_ERROR(SyncStream(), "Profiler SyncStream failed.");

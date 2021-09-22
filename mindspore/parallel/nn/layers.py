@@ -16,7 +16,8 @@
 The basic layer of the Transformer Networks. This is an experimental interface that is subject to
 change and/or deletion.
 """
-
+from functools import wraps, partial
+import inspect
 import math
 import numpy as np
 from mindspore.common.parameter import Parameter
@@ -25,11 +26,11 @@ import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
 from mindspore._extends import cell_attr_register
 from mindspore.nn.cell import Cell
-from mindspore.nn.layer import Dense
 import mindspore.nn as nn
+from mindspore.nn.layer.activation import get_activation
 from mindspore.ops import functional as F
 from mindspore._checkparam import Validator
-from mindspore.ops.primitive import constexpr
+from mindspore.ops.primitive import constexpr, Primitive
 from .op_parallel_config import default_dpmp_config, OpParallelConfig
 
 __all__ = [
@@ -37,10 +38,59 @@ __all__ = [
 ]
 
 
+def _args_type_validator_check(*type_args, **type_kwargs):
+    """Check whether input data type is correct."""
+
+    def type_check(func):
+        sig = inspect.signature(func)
+        bound_types = sig.bind_partial(*type_args, **type_kwargs).arguments
+
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            nonlocal bound_types
+            bound_values = sig.bind(*args, **kwargs)
+
+            argument_dict = bound_values.arguments
+            if "kwargs" in bound_types:
+                bound_types = bound_types["kwargs"]
+            if "kwargs" in argument_dict:
+                argument_dict = argument_dict["kwargs"]
+            for name, value in argument_dict.items():
+                if name in bound_types:
+                    bound_types[name](value, name)
+            return func(*args, **kwargs)
+
+        return wrapper
+
+    return type_check
+
+
+def _valid_type_checks(types, class_name):
+    # types should be a list of types, this function check if the type is in the valid dtypes
+    def validator_check_func(value, name):
+        # The args of Validator.check_type_name is (arg_name, arg_type, valid_types, prim_name)
+        # as the input of _args_type_validator_check is fixed, so we need to manually change the input order
+        partial_check = partial(Validator.check_type_name, valid_types=types, prim_name=class_name)
+        return partial_check(name, type(value))
+
+    return validator_check_func
+
+
+def _valid_value_checks(types, class_name):
+    # the value should be a list of types, this function check if the value is in the valid dtypes
+    def validator_check_func(value, name):
+        # The args of Validator.check_type_name is (arg_name, arg_type, valid_types, prim_name)
+        # as the input of _args_type_validator_check is fixed, so we need to manually change the input order
+        partial_check = partial(Validator.check_type_name, valid_types=types, prim_name=class_name)
+        return partial_check(name, value)
+
+    return validator_check_func
+
+
 @constexpr
 def _check_input_shape(input_shape, param_name, func_name, target_len):
     if len(input_shape) != target_len:
-        raise ValueError(f"{func_name} {param_name} should be 2d, but got shape {input_shape}")
+        raise ValueError(f"{func_name} {param_name} should be {target_len}d, but got shape {input_shape}")
     return True
 
 
@@ -106,10 +156,10 @@ class _LayerNorm(Cell):
         self.sqrt = P.Sqrt()
         self.sub1 = P.Sub()
         self.sub2 = P.Sub()
-        self.add = P.TensorAdd()
+        self.add = P.Add()
         self.eps = eps
         self.mul = P.Mul()
-        self.add2 = P.TensorAdd()
+        self.add2 = P.Add()
         self.real_div = P.RealDiv()
 
     def construct(self, x):
@@ -135,7 +185,7 @@ class _LayerNorm(Cell):
         Args:
             strategy (tuple): The strategy for the dropout. Should be the same shape as the inputs.
         Examples:
-            >>> net = nn.parallel.transformer.LayerNorm(normalized_shape=(1024, 10))
+            >>> net = mindspore.parallel.nn.transformer.LayerNorm(normalized_shape=(1024, 10))
             >>> net.shard(((10, 2, 1),))
         """
         self.mean.shard(strategy)
@@ -151,7 +201,7 @@ class _LayerNorm(Cell):
         return self
 
 
-class _Linear(Dense):
+class _Linear(Cell):
     r"""
     The dense connected layer. Once the parallel mode is enabled, the input shape should be
     3-D tensor.
@@ -176,6 +226,8 @@ class _Linear(Dense):
         has_bias (bool): Specifies whether the layer uses a bias vector. Default: True.
         activation (str): activate function applied to the output of the fully connected layer,
             eg. 'ReLU'.Default: None.
+        expert_num (int): The number of experts used in this Linear. Here, for the case expert_num > 1, BatchMatMul is
+            used and the first dimension in BatchMatMul indicate expert_num. Default: 1.
         compute_dtype (mstype): The computation type. Default: mstype.float16
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(*, in\_channels)`. The `in_channels` in `Args` should be equal
@@ -206,14 +258,12 @@ class _Linear(Dense):
                  has_bias=True,
                  activation=None,
                  transpose_b=True,
+                 expert_num=1,
                  param_init_type=mstype.float32,
                  compute_dtype=mstype.float16):
-        super(_Linear, self).__init__(in_channels=in_channels,
-                                      out_channels=out_channels,
-                                      weight_init=weight_init,
-                                      bias_init=bias_init,
-                                      has_bias=has_bias,
-                                      activation=activation)
+        super(_Linear, self).__init__()
+        self.in_channels = Validator.check_positive_int(in_channels)
+        self.out_channels = Validator.check_positive_int(out_channels)
         if param_init_type not in [mstype.float32, mstype.float16]:
             raise TypeError(f"param type should in [float32, float16], but found type {type(param_init_type)}")
         if activation and not isinstance(activation, str):
@@ -226,26 +276,41 @@ class _Linear(Dense):
             weight_shape = [out_channels, in_channels]
         else:
             weight_shape = [in_channels, out_channels]
-        self.weight = Parameter(initializer(weight_init, weight_shape, param_init_type), name="weight")
-        self.matmul = P.MatMul(transpose_b=transpose_b)
+        self.expert_num = expert_num
+        if self.expert_num > 1:
+            self.expert_flag = True
+            self.weight = Parameter(initializer(weight_init, [self.expert_num] + weight_shape, param_init_type),
+                                    name="weight")
+            self.matmul = P.BatchMatMul(transpose_b=transpose_b)
+        else:
+            self.expert_flag = False
+            self.weight = Parameter(initializer(weight_init, weight_shape, param_init_type), name="weight")
+            self.matmul = P.MatMul(transpose_b=transpose_b)
         self.bias = None
+        self.has_bias = has_bias
         if self.has_bias:
             if isinstance(bias_init, Tensor):
                 if bias_init.ndim != 1 or bias_init.shape[0] != out_channels:
                     raise ValueError("Bias init shape error.")
             self.bias = Parameter(initializer(bias_init, [out_channels], param_init_type), name="bias")
-            self.bias_add = P.BiasAdd()
+            self.bias_add = P.Add()
         self.act_name = activation
+        self.activation = get_activation(activation) if isinstance(activation, str) else activation
+        if activation is not None and not isinstance(self.activation, (Cell, Primitive)):
+            raise TypeError("The activation must be str or Cell or Primitive,"" but got {}.".format(activation))
+        self.activation_flag = self.activation is not None
         self.dtype = compute_dtype
         self.cast = P.Cast()
-        self.has_bias = self.has_bias
 
     def construct(self, x):
         out_shape = P.Shape()(x)[:-1] + (self.out_channels,)
         x = P.Reshape()(x, (-1, self.in_channels))
+        if self.expert_flag is True:
+            x = P.Reshape()(x, (self.expert_num, -1, self.in_channels))
         weight = self.cast(self.weight, self.dtype)
         x = self.matmul(x, weight)
-        x = self.bias_add(x, self.cast(self.bias, self.dtype))
+        if self.has_bias:
+            x = self.bias_add(x, self.cast(self.bias, self.dtype))
         output = P.Reshape()(x, out_shape)
         if self.activation_flag:
             output = self.activation(output)
@@ -271,7 +336,7 @@ class _Linear(Dense):
         if self.activation_flag:
             # some operations has many primitives, need to manually set the shard
             if self.act_name.lower() == "leakyrelu":
-                self.activation.maximum.shard((strategy_activation[0], strategy_activation[0]))
+                self.activation.select_op.shard((strategy_activation[0], strategy_activation[0]))
             elif self.act_name.lower() == "logsigmoid":
                 self.activation.mul.shard((strategy_activation[0], ()))
                 self.activation.exp.shard(strategy_activation)
@@ -340,6 +405,13 @@ class FixedSparseAttention(nn.Cell):
         (2, 1024, 512)
     """
 
+    @_args_type_validator_check(batch_size=Validator.check_positive_int,
+                                num_heads=Validator.check_positive_int,
+                                size_per_head=Validator.check_positive_int,
+                                block_size=Validator.check_positive_int,
+                                seq_length=Validator.check_positive_int,
+                                num_different_global_patterns=Validator.check_positive_int,
+                                parallel_config=_valid_type_checks([OpParallelConfig], "FixedSparseAttention"))
     def __init__(self,
                  batch_size,
                  num_heads,
@@ -349,15 +421,6 @@ class FixedSparseAttention(nn.Cell):
                  num_different_global_patterns=4,
                  parallel_config=default_dpmp_config):
         super(FixedSparseAttention, self).__init__()
-        if not isinstance(parallel_config, OpParallelConfig):
-            raise TypeError(
-                f"The parallel_config should be a OpParallelConfig type, but found {type(parallel_config)}")
-        Validator.check_positive_int(batch_size, "batch_size")
-        Validator.check_positive_int(num_heads, "num_heads")
-        Validator.check_positive_int(size_per_head, "size_per_head")
-        Validator.check_positive_int(block_size, "block_size")
-        Validator.check_positive_int(seq_length, "seq_length")
-        Validator.check_positive_int(num_different_global_patterns, "num_different_global_patterns")
         dp, mp = parallel_config.data_parallel, parallel_config.model_parallel
         if num_heads % mp != 0:
             raise ValueError(f"The number of heads {num_heads} must be a "
@@ -377,7 +440,7 @@ class FixedSparseAttention(nn.Cell):
         self.transpose = P.Transpose().shard(((dp, 1, mp, 1),))
         self.batch_matmul = P.BatchMatMul().shard(((dp, 1, 1, 1), (dp, 1, 1, 1)))
         self.multiply = P.Mul().shard(((dp, 1, 1, 1), (1, 1, 1)))
-        self.multiply_data = Tensor([-10000.0,], dtype=mstype.float32)
+        self.multiply_data = Tensor([-10000.0], dtype=mstype.float32)
         self.parallel_config = parallel_config
         size_per_head_list = [64, 128]
         if self.seq_length != 1024:
@@ -400,7 +463,7 @@ class FixedSparseAttention(nn.Cell):
         global_mask_original = -10000 * global_mask_original
         global_mask_fx = global_mask_original.reshape((self.seq_length // 16, 16, self.global_size // 16, 16))
         global_mask = np.transpose(global_mask_fx, (2, 0, 1, 3))
-        global_mask = np.repeat(global_mask[np.newaxis, :, :, :, :,], self.batch_size, axis=0)
+        global_mask = np.repeat(global_mask[np.newaxis, :, :, :, :], self.batch_size, axis=0)
         global_mask = global_mask.reshape((self.batch_size * self.global_size // 16, self.seq_length // 16, 16, 16))
         self.global_mask = Tensor(global_mask, mstype.float32)
         self.local_mask_triangle = Tensor(np.tril(local_ones), mstype.float32)
@@ -416,6 +479,7 @@ class FixedSparseAttention(nn.Cell):
         self.transpose2 = P.Transpose().shard(((dp, 1, 1, 1),))
         self.transpose3 = P.Transpose().shard(((dp, mp, 1, 1, 1, 1),))
         self.transpose4 = P.Transpose().shard(((dp, mp, 1, 1),))
+        self.div = P.RealDiv().shard(((mp, dp, 1, 1), ()))
         self.slice1 = P.StridedSlice().shard(((dp, 1, 1),))
 
     def _transpose_inputs(self, q, k, v):
@@ -490,8 +554,8 @@ class FixedSparseAttention(nn.Cell):
 
         q, k, v = self._transpose_inputs(q, k, v)
         local_mask, global_mask = self._generate_attention_mask(attention_mask)
-        q = q / F.cast(self.scale_factor, F.dtype(q))
-        k = k / F.cast(self.scale_factor, F.dtype(k))
+        q = self.div(q, F.cast(self.scale_factor, F.dtype(q)))
+        k = self.div(k, F.cast(self.scale_factor, F.dtype(k)))
         local_prob, global_prob = self.matmul_dds(q, k, local_mask, global_mask)
         attention = self.matmul_dsd(local_prob, global_prob, v)
         attention_merge = self.transpose3(attention, (0, 1, 3, 4, 2, 5))

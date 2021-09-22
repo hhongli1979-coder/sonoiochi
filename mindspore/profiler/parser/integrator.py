@@ -299,7 +299,7 @@ class Integrator:
             reduce_info = self._sort_reduce_by_time(row_info_dict)
             if reduce_info:
                 reduce_infos.extend(reduce_info)
-
+        reduce_infos.sort(key=lambda x: float(x[2]))
         return reduce_infos
 
     def _get_info_dict_from_row_data(self, row_info, time_type):
@@ -406,6 +406,7 @@ class Integrator:
         Args:
             filter_condition (dict): The filter condition.
         """
+
         def _inner_filter(item: list):
             return self._default_filter(item, filter_condition)
 
@@ -522,6 +523,8 @@ class BaseTimelineGenerator:
     }
     _op_name_idx, _tid_idx, _start_time_idx, _duration_idx = 0, 1, 2, 3
     _max_scope_name_num = 0
+    _host_cpu_process = 11000
+    _host_cpu_op_label = 'HostCpuOps'
 
     def write_timeline(self, size_limit=SIZE_LIMIT_DEFAULT):
         """Load data according to the parsed profiling files."""
@@ -532,10 +535,9 @@ class BaseTimelineGenerator:
 
     def write_timeline_to_json_by_limitation(self, size_limit):
         """Write timeline to json by limitation."""
-        display_filename = self._display_filename.format(self._device_id)
         display_file_path = os.path.join(
             self._profiling_dir,
-            display_filename
+            self._display_filename
         )
         display_file_path = validate_and_normalize_path(display_file_path)
 
@@ -564,7 +566,7 @@ class BaseTimelineGenerator:
         """Write timeline summary to json."""
         timeline_summary_file_path = os.path.join(
             self._profiling_dir,
-            self._timeline_summary_filename.format(self._device_id)
+            self._timeline_summary_filename
         )
 
         timeline_summary_file_path = validate_and_normalize_path(timeline_summary_file_path)
@@ -610,6 +612,9 @@ class BaseTimelineGenerator:
             tid = int(tid_name.split("#")[-1])
         else:
             return
+
+        if tid_name == self._host_cpu_op_label:
+            thread_name_meta_data['pid'] = self._host_cpu_process
 
         thread_name_meta_data["tid"] = tid
         thread_name_meta_data["args"]["name"] = tid_name
@@ -737,6 +742,8 @@ class GpuTimelineGenerator(BaseTimelineGenerator):
         self._profiling_dir = profiling_dir
         self._device_id = device_id
         self._timeline_meta = []
+        self._display_filename = self._display_filename.format(device_id)
+        self._timeline_summary_filename = self._timeline_summary_filename.format(device_id)
 
     def _get_and_validate_path(self, file_name):
         """Generate op or activity file path from file name, and validate this path."""
@@ -768,6 +775,8 @@ class GpuTimelineGenerator(BaseTimelineGenerator):
             # remove the level of scope name which has a format like "0-conv2-Conv2d".
             timeline_dict['name'] = "-".join(op_meta.op_name.split('-')[1:])
             timeline_dict['scope_level'] = int(op_meta.op_name.split('-')[0])
+        elif op_meta.stream_id == self._host_cpu_op_label:
+            timeline_dict['pid'] = self._host_cpu_process
 
         if len(timeline) > 4:
             # len(timeline) > 4 refers to activity data, else op data.
@@ -990,9 +999,10 @@ class AscendTimelineGenerator(BaseTimelineGenerator):
     _timeline_summary_filename = 'ascend_timeline_summary_{}.json'
     _cluster_analyse_filename = 'ascend_cluster_analyse_{}_{}_{}_{}.csv'
 
-    def __init__(self, profiling_dir, device_id, rank_size):
+    def __init__(self, profiling_dir, device_id, rank_id, rank_size):
         self._profiling_dir = profiling_dir
         self._device_id = device_id
+        self._rank_id = rank_id
         self._tid_dict = {
             "aicore": 7999,
             "communication_not_overlapped": 8000,
@@ -1000,12 +1010,14 @@ class AscendTimelineGenerator(BaseTimelineGenerator):
             "free_time": 8002
         }
         self._rank_size = rank_size
+        self._display_filename = self._display_filename.format(rank_id)
+        self._timeline_summary_filename = self._timeline_summary_filename.format(rank_id)
 
     def _load_timeline_data(self):
         """Load timeline data from file."""
         file_path = os.path.join(
             self._profiling_dir,
-            self._output_timeline_data_file_path.format(self._device_id)
+            self._output_timeline_data_file_path.format(self._rank_id)
         )
         file_path = validate_and_normalize_path(file_path)
         if not os.path.exists(file_path):
@@ -1042,6 +1054,8 @@ class AscendTimelineGenerator(BaseTimelineGenerator):
             # remove the level of scope name which has a format like "0-conv2-Conv2d".
             timeline_dict['name'] = "-".join(op_meta.op_name.split('-')[1:])
             timeline_dict['scope_level'] = int(op_meta.op_name.split('-')[0])
+        elif op_meta.stream_id == self._host_cpu_op_label:
+            timeline_dict['pid'] = self._host_cpu_process
 
         if op_meta.pid is None:
             timeline_dict['pid'] = int(self._device_id)
@@ -1070,7 +1084,7 @@ class AscendTimelineGenerator(BaseTimelineGenerator):
 
         logger.info('Initiating timeline...')
         timeline_list = self._load_timeline_data()
-        cpu_timeline_generator = CpuTimelineGenerator(self._profiling_dir, self._device_id)
+        cpu_timeline_generator = CpuTimelineGenerator(self._profiling_dir, self._rank_id)
         cpu_timeline_list = cpu_timeline_generator.get_timeline_data()
         if cpu_timeline_list:
             self._clock_synchronize_to_device(cpu_timeline_list, source_path)
@@ -1331,7 +1345,7 @@ class AscendTimelineGenerator(BaseTimelineGenerator):
 
         cluster_analyse_file_path = os.path.join(
             self._profiling_dir,
-            self._cluster_analyse_filename.format(parallel_mode, stage_num, self._rank_size, self._device_id)
+            self._cluster_analyse_filename.format(parallel_mode, stage_num, self._rank_size, self._rank_id)
         )
         cluster_analyse_file_path = validate_and_normalize_path(cluster_analyse_file_path)
 
@@ -1385,7 +1399,7 @@ class AscendTimelineGenerator(BaseTimelineGenerator):
         time_merged_segment_list = []
         tid = self._tid_dict[display_name]
         for time_item in time_list:
-            time_segment = list(map(float, time_item[self._start_time_idx:self._duration_idx+1]))
+            time_segment = list(map(float, time_item[self._start_time_idx:self._duration_idx + 1]))
             time_segment[1] += time_segment[0]
             if not time_merged_segment_list or \
                     time_segment[0] > time_merged_segment_list[-1]:
