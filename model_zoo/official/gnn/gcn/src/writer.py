@@ -15,7 +15,7 @@
 """
 ######################## write mindrecord example ########################
 Write mindrecord by data dictionary:
-python writer.py --mindrecord_script /YourScriptPath ...
+python writer.py mindrecord_script /YourScriptPath ...
 """
 import argparse
 import os
@@ -24,10 +24,10 @@ from importlib import import_module
 from multiprocessing import Pool
 
 from mindspore.mindrecord import FileWriter
-from graph_map_schema import GraphMapSchema
+from src.graph_map_schema import GraphMapSchema
 
 
-def exec_task(task_id, parallel_writer=True):
+def exec_task(task_id, mindrecord_dict_data, graph_map_schema, writer, parallel_writer=True):
     """
     Execute task with specified task id
     """
@@ -55,58 +55,21 @@ def exec_task(task_id, parallel_writer=True):
             break
 
 
-def read_args():
-    """
-    read args
-    """
-    parser = argparse.ArgumentParser(description='Mind record writer')
-    parser.add_argument('--mindrecord_script', type=str, default="template",
-                        help='path where script is saved')
-
-    parser.add_argument('--mindrecord_file', type=str, default="/tmp/mindrecord/xyz",
-                        help='written file name prefix')
-
-    parser.add_argument('--mindrecord_partitions', type=int, default=1,
-                        help='number of written files')
-
-    parser.add_argument('--mindrecord_header_size_by_bit', type=int, default=24,
-                        help='mindrecord file header size')
-
-    parser.add_argument('--mindrecord_page_size_by_bit', type=int, default=25,
-                        help='mindrecord file page size')
-
-    parser.add_argument('--mindrecord_workers', type=int, default=8,
-                        help='number of parallel workers')
-
-    parser.add_argument('--num_node_tasks', type=int, default=1,
-                        help='number of node tasks')
-
-    parser.add_argument('--num_edge_tasks', type=int, default=1,
-                        help='number of node tasks')
-
-    parser.add_argument('--graph_api_args', type=str, default="/tmp/nodes.csv:/tmp/edges.csv",
-                        help='nodes and edges data file, csv format with header.')
-
-    ret_args = parser.parse_args()
-
-    return ret_args
-
-
-def init_writer(mr_schema):
+def init_writer(mr_schema, mindrecord_file, mindrecord_partitions, mindrecord_header_size_by_bit, mindrecord_page_size_by_bit):
     """
     init writer
     """
     print("Init writer  ...")
-    mr_writer = FileWriter(os.path.join(args.mindrecord_file, args.mindrecord_script), args.mindrecord_partitions)
+    mr_writer = FileWriter(mindrecord_file, mindrecord_partitions)
 
     # set the header size
-    if args.mindrecord_header_size_by_bit != 24:
-        header_size = 1 << args.mindrecord_header_size_by_bit
+    if mindrecord_header_size_by_bit != 24:
+        header_size = 1 << mindrecord_header_size_by_bit
         mr_writer.set_header_size(header_size)
 
     # set the page size
-    if args.mindrecord_page_size_by_bit != 25:
-        page_size = 1 << args.mindrecord_page_size_by_bit
+    if mindrecord_page_size_by_bit != 25:
+        page_size = 1 << mindrecord_page_size_by_bit
         mr_writer.set_page_size(page_size)
 
     # create the schema
@@ -118,12 +81,12 @@ def init_writer(mr_schema):
     return mr_writer
 
 
-def run_parallel_workers(num_tasks):
+def run_parallel_workers(num_tasks, mindrecord_workers, mindrecord_dict_data, graph_map_schema, writer):
     """
     run parallel workers
     """
     # set number of workers
-    num_workers = args.mindrecord_workers
+    num_workers = mindrecord_workers
 
     task_list = list(range(num_tasks))
 
@@ -132,27 +95,39 @@ def run_parallel_workers(num_tasks):
 
     if os.name == 'nt':
         for window_task_id in task_list:
-            exec_task(window_task_id, False)
+            exec_task(window_task_id, mindrecord_dict_data, graph_map_schema, writer, False)
     elif num_tasks > 1:
         with Pool(num_workers) as p:
             p.map(exec_task, task_list)
     else:
-        exec_task(0, False)
+        exec_task(0, mindrecord_dict_data, graph_map_schema, writer, False)
 
 
-if __name__ == "__main__":
-    args = read_args()
-    print(args)
+def writer_data(mindrecord_script = "template",
+                mindrecord_file = "/tmp/mindrecord/xyz",
+                mindrecord_partitions = 1,
+                mindrecord_header_size_by_bit = 24,
+                mindrecord_page_size_by_bit = 25,
+                mindrecord_workers = 8,
+                num_node_tasks = 1,
+                num_edge_tasks = 1,
+                graph_api_args = "/tmp/nodes.csv:/tmp/edges.csv"):
+    print(mindrecord_file)
+    print(graph_api_args)
+    if os.path.exists(os.path.join(mindrecord_file, mindrecord_script)):
+        os.remove(os.path.join(mindrecord_file, mindrecord_script))
+        os.remove(os.path.join(mindrecord_file, mindrecord_script + ".db"))
 
+    mindrecord_file = os.path.join(mindrecord_file, mindrecord_script)
     start_time = time.time()
 
     # pass mr_api arguments
-    os.environ['graph_api_args'] = args.graph_api_args
+    os.environ['graph_api_args'] = graph_api_args
 
     try:
-        mr_api = import_module(args.mindrecord_script + '.mr_api')
+        mr_api = import_module('src.' + mindrecord_script + '.mr_api')
     except ModuleNotFoundError:
-        raise RuntimeError("Unknown module path: {}".format(args.mindrecord_script + '.mr_api'))
+        raise RuntimeError("Unknown module path: {}".format(mindrecord_script + '.mr_api'))
 
     # init graph schema
     graph_map_schema = GraphMapSchema()
@@ -166,20 +141,20 @@ if __name__ == "__main__":
     graph_schema = graph_map_schema.get_schema
 
     # init writer
-    writer = init_writer(graph_schema)
+    writer = init_writer(graph_schema, mindrecord_file, mindrecord_partitions, mindrecord_header_size_by_bit, mindrecord_page_size_by_bit)
 
     # write nodes data
     mindrecord_dict_data = mr_api.yield_nodes
-    run_parallel_workers(args.num_node_tasks)
+    run_parallel_workers(num_node_tasks, mindrecord_workers, mindrecord_dict_data, graph_map_schema, writer)
 
     # write edges data
     mindrecord_dict_data = mr_api.yield_edges
-    run_parallel_workers(args.num_edge_tasks)
+    run_parallel_workers(num_edge_tasks, mindrecord_workers, mindrecord_dict_data, graph_map_schema, writer)
 
     # writer wrap up
     ret = writer.commit()
 
     end_time = time.time()
-    print("--------------------------------------------")
+    print("")
     print("END. Total time: {}".format(end_time - start_time))
-    print("--------------------------------------------")
+    print("")

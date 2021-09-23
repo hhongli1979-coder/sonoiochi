@@ -147,7 +147,7 @@ Epoch: 0198 train_loss= 0.60680 train_acc= 0.95000 val_loss= 1.04847 val_acc= 0.
 Epoch: 0199 train_loss= 0.61920 train_acc= 0.96429 val_loss= 1.04797 val_acc= 0.78400 time= 0.00413
 Epoch: 0200 train_loss= 0.57948 train_acc= 0.96429 val_loss= 1.04753 val_acc= 0.78600 time= 0.00415
 Optimization Finished!
-Test set results: cost= 1.00983 accuracy= 0.81300 time= 0.39083
+Test set results: cost= 1.00983 accuracy= 0.81800 time= 0.39083
 ...
 ```
 
@@ -158,13 +158,13 @@ Test set results: cost= 1.00983 accuracy= 0.81300 time= 0.39083
 | Parameters                 | GCN                                                            |
 | -------------------------- | -------------------------------------------------------------- |
 | Resource                   | Ascend 910                                                     |
-| uploaded Date              | 06/09/2020 (month/day/year)                                    |
+| uploaded Date              | 09/17/2021 (month/day/year)                                    |
 | MindSpore Version          | 1.0.0                                                   |
 | Dataset                    | Cora/Citeseer                                                  |
 | Training Parameters        | epoch=200                                                      |
 | Optimizer                  | Adam                                                           |
 | Loss Function              | Softmax Cross Entropy                                          |
-| Accuracy                   | 81.5/70.3                                                      |
+| Accuracy                   | 81.8/71.3                                                      |
 | Parameters (B)             | 92160/59344                                                    |
 | Scripts                    | <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/gnn/gcn> |
 

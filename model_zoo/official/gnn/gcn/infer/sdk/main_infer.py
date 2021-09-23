@@ -34,7 +34,7 @@ def parse_args():
     parser.add_argument("--dataset", type=str, default="cora", help="SDK infer pipeline")
     parser.add_argument('--data_dir', type=str, default='../data/input', help='Data path')
     parser.add_argument("--pipeline", type=str, default="../utils/gcn_cora.pipeline", help="SDK infer pipeline")
-    parser.add_argument('--data_adj', type=str, default="adj.txt")
+    parser.add_argument('--data_adj', type=str, default="adjacency.txt")
     parser.add_argument("--data_feature", type=str, default="feature.txt")
     parser.add_argument('--data_label', type=str, default="label_onehot.txt")
     parser.add_argument('--test_nodes_num', type=int, default=1000, help='Nodes numbers for test')
@@ -57,10 +57,6 @@ elif args.dataset == "citeseer":
 adj_shape = [1, Node_num*Node_num]
 feature_shape = [1, Node_num*Feature_dim]
 
-print(args.dataset)
-print("adj_shape: ",adj_shape)
-print("feature_shape: ",feature_shape)
-
 def send_source_data(appsrc_id, filename, stream_name, stream_manager, shape, tp):
     """
     Construct the input of the stream,
@@ -69,7 +65,7 @@ def send_source_data(appsrc_id, filename, stream_name, stream_manager, shape, tp
     Returns:
         bool: send data success or not
     """
-    tensors = (np.loadtxt(os.path.join(args.data_dir,args.dataset,filename), dtype=tp)).astype(np.float32)
+    tensors = (np.loadtxt(os.path.join(args.data_dir, args.dataset, filename), dtype=tp)).astype(np.float32)
     tensors = tensors.reshape(shape[0], shape[1])
     tensor_package_list = MxpiDataType.MxpiTensorPackageList()
     tensor_package = tensor_package_list.tensorPackageVec.add()
@@ -110,7 +106,7 @@ def send_appsrc_data(appsrc_id, file_name, stream_name, stream_manager, shape, t
         return False
     return True
 
-def Accuracy(label, preds):
+def accurate(label, preds):
     """Accuracy with masking."""
     preds = preds.astype(np.float32)
     correct_prediction = np.equal(np.argmax(preds, axis=1), np.argmax(label, axis=1))
@@ -144,7 +140,7 @@ def post_process(args, infer_result):
 
     pred_label = np.argmax(res, axis=1)
     ground_true_label = np.argmax(label, axis=1)
-    acc = Accuracy(label, res)
+    acc = accurate(label, res)
     print('============================  Infer Result ============================')
     print("Pred_label  label:{}".format(pred_label))
     print("Infer acc:%f"%(acc))

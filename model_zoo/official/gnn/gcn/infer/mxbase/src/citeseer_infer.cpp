@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2020.Huawei Technologies Co., Ltd. All rights reserved.
+ * Copyright (c) 2021.Huawei Technologies Co., Ltd. All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,6 +28,18 @@ const int INT32_BYTELEN = 4;
 const int FLOAT16_BYTELEN = 2;
 const int FLOAT32_BYTELEN = 4;
 const int FLOAT64_BYTELEN = 8;
+
+const int FS_BITS = 0x8000;
+const int FE_BITS = 0x7c00;
+const int FM_BITS = 0x03ff;
+const int FS_SHIFT = 16;
+const int FE_SHIFT = 10;
+const int FM_SHIFT = 13;
+const int EXP_SHIFT = 23;
+const int FE_BIAS = 0x70;
+
+const int INPUT_NUMS = 2;
+const int TEST_NODE_NUMS = 1000;
 }
 using namespace std;
 
@@ -92,31 +104,25 @@ std::string ReadPipelineConfig(std::string &pipelineConfigPath)
     return pipelineConfig;
 }
 
+
 //float恢复为32位
 float half_to_float(unsigned short h)
 {
   short *ptr;
   int fs, fe, fm, rlt;
-
   ptr = (short *)&h;
-
-  fs = ((*ptr)&0x8000) << 16;
-
-  fe = ((*ptr)&0x7c00) >> 10;
-  fe = fe + 0x70;
-  fe = fe << 23;
-
-  fm = ((*ptr)&0x03ff) << 13;
-
+  fs = ((*ptr)&FS_BITS) << FS_SHIFT;
+  fe = ((*ptr)&FE_BITS) >> FE_SHIFT;
+  fe = fe + FE_BIAS;
+  fe = fe << EXP_SHIFT;
+  fm = ((*ptr)&FM_BITS) << FM_SHIFT;
   rlt = fs | fe | fm;
   return *((float *)&rlt);
 }
 
 void GetTensors(const std::shared_ptr<MxTools::MxpiTensorPackageList> &tensorPackageList, std::vector<MxBase::TensorBase> &tensors) {
-//    int size = tensorPackageList->tensorpackagevec(0).tensorvec(0).tensordatasize();
     for (int i = 0; i < tensorPackageList->tensorpackagevec_size(); ++i) {
         for (int j = 0; j < tensorPackageList->tensorpackagevec(i).tensorvec_size(); j++) {
-//        cout<<'*'<<tensorPackageList->tensorpackagevec(i).tensorvec_size()<<endl;
             MxBase::MemoryData memoryData = {};
             memoryData.deviceId = tensorPackageList->tensorpackagevec(i).tensorvec(j).deviceid();
             memoryData.type = (MxBase::MemoryData::MemoryType)tensorPackageList
@@ -151,7 +157,7 @@ void GetTensors(const std::shared_ptr<MxTools::MxpiTensorPackageList> &tensorPac
                     .tensordatatype());
             tensors.push_back(tmpTensor);
             class_nums = tensors[0].GetSize();
-            node_nums = memoryData.size/2/tensors[0].GetSize();
+            node_nums = memoryData.size/FLOAT16_BYTELEN/tensors[0].GetSize();
             cout<<"node_nums="<<node_nums<<endl;
             cout<<"class_nums="<<class_nums<<endl;
         }
@@ -221,7 +227,7 @@ vector<int> get_pred(unsigned short *data)
 
 vector<int> get_label(string file)
 {
-    vector<int> onehots,ret;
+    vector<int> onehots, ret;
     ifstream ifile(file);
     int k;
     for(int i = 0; i < node_nums*class_nums; ++i)
@@ -279,10 +285,10 @@ int main(int argc, char* argv[])
         return ret;
     }
     std::vector<std::string> filePaths = {
-            "../data/input/citeseer/adj.txt", "../data/input/citeseer/feature.txt"
+            "../data/input/citeseer/adjacency.txt", "../data/input/citeseer/feature.txt"
     };
 
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < INPUT_NUMS; i++) {
         ifstream ifile(filePaths[i]);
         ostringstream buf;
         char ch;
@@ -319,7 +325,7 @@ int main(int argc, char* argv[])
 
     vector<int> pred_label = get_pred(ptr);
     vector<int> true_label = get_label("../data/input/citeseer/label_onehot.txt");
-    float accuracy = Acc(pred_label,true_label,1000);
+    float accuracy = Acc(pred_label,true_label,TEST_NODE_NUMS);
 
     cout<<"============================  Infer Result ============================"<<endl;
     cout<<"Infer acc:"<<accuracy<<endl;
