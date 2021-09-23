@@ -43,6 +43,7 @@ option(MSLITE_ENABLE_V0 "support v0 schema" on)
 option(MSLITE_ENABLE_FP16 "Whether to compile Fp16 operator" off)
 option(MSLITE_ENABLE_ACL "enable ACL" off)
 option(MSLITE_ENABLE_MODEL_ENCRYPTION "enable model encryption, only converter support" on)
+option(MSLITE_ENABLE_SPARSE_COMPUTE "enable sparse kernel" off)
 
 #Option that can be configured through manually
 option(ENABLE_VERBOSE "" off)
@@ -119,6 +120,9 @@ if(DEFINED ENV{MSLITE_ENABLE_V0})
 endif()
 if(DEFINED ENV{MSLITE_ENABLE_FP16})
     set(MSLITE_ENABLE_FP16 $ENV{MSLITE_ENABLE_FP16})
+endif()
+if(DEFINED ENV{MSLITE_ENABLE_SPARSE_COMPUTE})
+    set(MSLITE_ENABLE_SPARSE_COMPUTE $ENV{MSLITE_ENABLE_SPARSE_COMPUTE})
 endif()
 if(DEFINED ENV{MSLITE_ENABLE_ACL})
     set(MSLITE_ENABLE_ACL $ENV{MSLITE_ENABLE_ACL})
@@ -218,6 +222,7 @@ message(STATUS "\tMSLITE_DELEGATE_USE               = \t${MSLITE_DELEGATE_USE}")
 message(STATUS "\tMSLITE_ENABLE_ACL                 = \t${MSLITE_ENABLE_ACL}")
 message(STATUS "\tMSLITE_ENABLE_FP16                = \t${MSLITE_ENABLE_FP16}")
 message(STATUS "\tMSLITE_ENABLE_MODEL_ENCRYPTION    = \t${MSLITE_ENABLE_MODEL_ENCRYPTION}")
+message(STATUS "\tMSLITE_ENABLE_SPARSE_COMPUTE      = \t${MSLITE_ENABLE_SPARSE_COMPUTE}")
 
 if((MSLITE_ENABLE_CONVERTER OR MSLITE_ENABLE_TESTCASES) AND (
         NOT MSLITE_ENABLE_MINDRT
