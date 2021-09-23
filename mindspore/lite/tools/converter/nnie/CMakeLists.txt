@@ -47,7 +47,6 @@ else()
     endif()
 endif()
 
-link_directories(${CMAKE_CURRENT_SOURCE_DIR}/third_party/ms_lite/tools/converter/lib)
 link_directories(${CMAKE_CURRENT_SOURCE_DIR}/third_party)
 
 if(NOT WIN32)
@@ -58,7 +57,7 @@ set_property(SOURCE ${NNIE_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindsp
 
 add_library(mslite_nnie_converter SHARED ${NNIE_SRC})
 
-target_link_libraries(mslite_nnie_converter protobuf)
+target_link_libraries(mslite_nnie_converter mindspore::protobuf)
 
 if(NOT WIN32)
     add_dependencies(mslite_nnie_converter mslite_nnie_data_process)
