@@ -58,18 +58,10 @@ bool ActorWorker::RunQueueActorTask() {
   return true;
 }
 
-bool ActorWorker::Active() {
-  if (status_ != kThreadIdle) {
-    return false;
-  }
-  status_ = kThreadBusy;
-  cond_var_.notify_one();
-  return true;
-}
-
 ActorThreadPool::~ActorThreadPool() {
   // wait until actor queue is empty
   bool terminate = false;
+  int count = 0;
   do {
     {
 #ifdef USE_HQUEUE
@@ -80,9 +72,12 @@ ActorThreadPool::~ActorThreadPool() {
 #endif
     }
     if (!terminate) {
+      for (auto &worker : workers_) {
+        worker->Active();
+      }
       std::this_thread::yield();
     }
-  } while (!terminate);
+  } while (!terminate && count++ < kMaxCount);
   for (auto &worker : workers_) {
     delete worker;
     worker = nullptr;
@@ -122,12 +117,8 @@ void ActorThreadPool::PushActorToQueue(ActorBase *actor) {
   }
   THREAD_DEBUG("actor[%s] enqueue success", actor->GetAID().Name().c_str());
   // active one idle actor thread if exist
-  for (size_t i = 0; i < actor_thread_num_; ++i) {
-    auto worker = reinterpret_cast<ActorWorker *>(workers_[i]);
-    if (worker->Active()) {
-      break;
-    }
-  }
+  auto worker = workers_[cur_work_num_++ % actor_thread_num_];
+  worker->Active();
 }
 
 int ActorThreadPool::CreateThreads(size_t actor_thread_num, size_t all_thread_num, const std::vector<int> &core_list) {

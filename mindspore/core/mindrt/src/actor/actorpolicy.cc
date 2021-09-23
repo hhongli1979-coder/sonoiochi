@@ -92,16 +92,13 @@ int ShardedThread::EnqueMessage(std::unique_ptr<MessageBase> &&msg) {
   ++msgCount;
 
   // true : The actor is running. else  the actor will  be  ready to run.
-  if (start && (ready == false) && (terminated == false)) {
-    ActorMgr::GetActorMgrRef()->SetActorReady(actor);
-    ready = true;
-  }
+  Notify();
   mailboxLock.unlock();
   return msgCount;
 }
 
 void ShardedThread::Notify() {
-  if (start && ready == false && terminated == false && msgCount > 0) {
+  if (start && ready == false && terminated == false) {
     ActorMgr::GetActorMgrRef()->SetActorReady(actor);
     ready = true;
   }

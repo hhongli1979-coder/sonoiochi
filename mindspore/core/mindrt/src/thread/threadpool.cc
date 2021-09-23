@@ -96,7 +96,8 @@ void Worker::YieldAndDeactive() {
 
 void Worker::WaitUntilActive() {
   std::unique_lock<std::mutex> _l(mutex_);
-  cond_var_.wait(_l, [&] { return status_ == kThreadBusy || !alive_; });
+  cond_var_.wait(_l, [&] { return status_ == kThreadBusy || active_num_ > 0 || !alive_; });
+  active_num_--;
 }
 
 void Worker::set_scale(float lhs_scale, float rhs_scale) {
@@ -109,6 +110,15 @@ void Worker::Active(Task *task, int task_id) {
     std::lock_guard<std::mutex> _l(mutex_);
     task_id_.store(task_id, std::memory_order_relaxed);
     task_.store(task, std::memory_order_relaxed);
+    status_ = kThreadBusy;
+  }
+  cond_var_.notify_one();
+}
+
+void Worker::Active() {
+  {
+    std::lock_guard<std::mutex> _l(mutex_);
+    active_num_++;
     status_ = kThreadBusy;
   }
   cond_var_.notify_one();
@@ -259,6 +269,12 @@ void ThreadPool::ActiveWorkers(const std::vector<Worker *> &workers, Task *task,
     if (worker == curr) {
       (void)worker->RunLocalKernelTask();
     }
+  }
+}
+
+void ThreadPool::ActiveWorkers() const {
+  for (auto &worker : workers_) {
+    worker->Active();
   }
 }
 
