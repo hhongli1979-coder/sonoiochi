@@ -57,7 +57,7 @@ DEFINE_int32(gdevice_id, 0, "device id");
 
 int main(int argc, char **argv) {
     gflags::ParseCommandLineFlags(&argc, &argv, true);
-    if (RealPath(FLAGS_gmindir_path).empty()) {
+    if (real_path(FLAGS_gmindir_path).empty()) {
         std::cout << "Invalid mindir." << std::endl;
         return 1;
     }
@@ -73,7 +73,7 @@ int main(int argc, char **argv) {
         std::cout << "ERROR: Build failed." << std::endl;
         return 1;
     }
-    auto all_files = GetAllFiles(FLAGS_gdataset_path);
+    auto all_files = get_all_files(FLAGS_gdataset_path);
     std::cout << typeid(all_files).name() << std::endl;
     if (all_files.empty()) {
         std::cout << "ERROR: no input data." << std::endl;
@@ -90,7 +90,7 @@ int main(int argc, char **argv) {
         std::vector<MSTensor> inputs;
         std::vector<MSTensor> outputs;
         std::cout << "==> Image: " << all_files[i] << std::endl;
-        MSTensor image = ReadFileToTensor(all_files[i]);
+        MSTensor image = read_file_to_tensor(all_files[i]);
         inputs.emplace_back(modelInputs[0].Name(), modelInputs[0].DataType(), modelInputs[0].Shape(),
                             image.Data().get(), image.DataSize());
         gettimeofday(&start, nullptr);
@@ -103,7 +103,7 @@ int main(int argc, char **argv) {
         startTimeMs = (1.0 * start.tv_sec * 1000000 + start.tv_usec) / 1000;
         endTimeMs = (1.0 * end.tv_sec * 1000000 + end.tv_usec) / 1000;
         costTime_map.insert(std::pair<double, double>(startTimeMs, endTimeMs));
-        WriteResult(all_files[i], outputs);
+        write_result(all_files[i], outputs);
     }
     double average = 0.0;
     int inferCount = 0;

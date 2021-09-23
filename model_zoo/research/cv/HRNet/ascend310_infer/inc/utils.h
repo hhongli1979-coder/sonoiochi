@@ -24,10 +24,10 @@
 #include <memory>
 #include "include/api/types.h"
 
-DIR *OpenDir(std::string_view dirName);
-std::string RealPath(std::string_view path);
-mindspore::MSTensor ReadFileToTensor(const std::string &file);
-int WriteResult(const std::string& imageFile, const std::vector<mindspore::MSTensor> &outputs);
-std::vector<std::string> GetAllFiles(std::string dir_name);
+DIR *get_all_files(std::string_view dirName);
+std::string real_path(std::string_view path);
+mindspore::MSTensor read_file_to_tensor(const std::string &file);
+int write_result(const std::string& imageFile, const std::vector<mindspore::MSTensor> &outputs);
+std::vector<std::string> get_all_files(std::string dir_name);
 
 #endif

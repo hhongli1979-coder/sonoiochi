@@ -22,45 +22,45 @@
 using mindspore::MSTensor;
 using mindspore::DataType;
 
-std::vector<std::string> GetAllFiles(std::string dirName) {
+std::vector<std::string> get_all_files(std::string dirName) {
     struct dirent *filename;
-    DIR *dir = OpenDir(dirName);
+    DIR *dir = get_all_files(dirName);
     if (dir == nullptr) {
         return {};
     }
-    std::vector<std::string> dirs;
-    std::vector<std::string> files;
+    std::vector<std::string> gdirs;
+    std::vector<std::string> gfiles;
     while ((filename = readdir(dir)) != nullptr) {
         std::string dName = std::string(filename->d_name);
         if (dName == "." || dName == "..") {
             continue;
         } else if (filename->d_type == DT_DIR) {
-            dirs.emplace_back(std::string(dirName) + "/" + filename->d_name);
+            gdirs.emplace_back(std::string(dirName) + "/" + filename->d_name);
         } else if (filename->d_type == DT_REG) {
-            files.emplace_back(std::string(dirName) + "/" + filename->d_name);
+            gfiles.emplace_back(std::string(dirName) + "/" + filename->d_name);
         } else {
             continue;
         }
     }
 
-    for (auto d : dirs) {
-        dir = OpenDir(d);
+    for (auto d : gdirs) {
+        dir = get_all_files(d);
         while ((filename = readdir(dir)) != nullptr) {
             std::string dName = std::string(filename->d_name);
             if (dName == "." || dName == ".." || filename->d_type != DT_REG) {
                 continue;
             }
-            files.emplace_back(std::string(d) + "/" + filename->d_name);
+            gfiles.emplace_back(std::string(d) + "/" + filename->d_name);
         }
     }
-    std::sort(files.begin(), files.end());
-    for (auto &f : files) {
+    std::sort(gfiles.begin(), gfiles.end());
+    for (auto &f : gfiles) {
         std::cout << "image file: " << f << std::endl;
     }
-    return files;
+    return gfiles;
 }
 
-int WriteResult(const std::string& imageFile, const std::vector<MSTensor> &outputs) {
+int write_result(const std::string& imageFile, const std::vector<MSTensor> &outputs) {
     std::string homePath = "./result_Files";
     for (size_t i = 0; i < outputs.size(); ++i) {
         size_t outputSize = outputs[i].DataSize();
@@ -77,7 +77,7 @@ int WriteResult(const std::string& imageFile, const std::vector<MSTensor> &outpu
     return 0;
 }
 
-mindspore::MSTensor ReadFileToTensor(const std::string &file) {
+mindspore::MSTensor read_file_to_tensor(const std::string &file) {
     if (file.empty()) {
         std::cout << "Pointer file is nullptr" << std::endl;
         return mindspore::MSTensor();
@@ -106,20 +106,19 @@ mindspore::MSTensor ReadFileToTensor(const std::string &file) {
     return buffer;
 }
 
-DIR *OpenDir(std::string_view dirName) {
+DIR *get_all_files(std::string_view dirName) {
     if (dirName.empty()) {
         std::cout << " dirName is null ! " << std::endl;
         return nullptr;
     }
-    std::string realPath = RealPath(dirName);
+    std::string realPath = real_path(dirName);
     struct stat s;
     lstat(realPath.c_str(), &s);
     if (!S_ISDIR(s.st_mode)) {
         std::cout << "dirName is not a valid directory !" << std::endl;
         return nullptr;
     }
-    DIR *dir;
-    dir = opendir(realPath.c_str());
+    DIR *dir = opendir(realPath.c_str());
     if (dir == nullptr) {
         std::cout << "Can not open dir " << dirName << std::endl;
         return nullptr;
@@ -128,7 +127,7 @@ DIR *OpenDir(std::string_view dirName) {
     return dir;
 }
 
-std::string RealPath(std::string_view path) {
+std::string real_path(std::string_view path) {
     char realPathMem[PATH_MAX] = {0};
     char *realPathRet = nullptr;
     realPathRet = realpath(path.data(), realPathMem);
