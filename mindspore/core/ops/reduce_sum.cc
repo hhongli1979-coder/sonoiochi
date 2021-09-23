@@ -82,7 +82,7 @@ void InferImplReduceFuncCalShape(ShapeVector *shape, const ShapeVector &x_shape,
 
 abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto shape_ptr = CheckAndConvertUtils::GetTensorInputShape("ReduceSum", input_args, 0);
+  auto shape_ptr = CheckAndConvertUtils::GetTensorInputShape(input_args, 0, "ReduceSum");
   auto input_shape = shape_ptr->shape();
   auto input_min_shape = shape_ptr->min_shape();
   auto input_max_shape = shape_ptr->max_shape();

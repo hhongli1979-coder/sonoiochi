@@ -49,7 +49,7 @@ AbstractBasePtr ExpandDimsInfer(const abstract::AnalysisEnginePtr &, const Primi
 
   // Infer type
   const int64_t x_index = 0;
-  auto x_type = CheckAndConvertUtils::GetInputTensorType(input_args, x_index, prim_name);
+  auto x_type = CheckAndConvertUtils::GetTensorInputType(input_args, x_index, prim_name);
   std::set<TypePtr> valid_x_type = {kTensorType};
   (void)CheckAndConvertUtils::CheckSubClass("x_type", x_type, valid_x_type, prim_name);
   return std::make_shared<abstract::AbstractTensor>(x_type, out_shape);

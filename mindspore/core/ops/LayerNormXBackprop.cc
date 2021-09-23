@@ -28,7 +28,7 @@ namespace {
 abstract::ShapePtr LayerNormXBackpropInferShape(const PrimitivePtr &primitive,
                                                 const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto x_shape = CheckAndConvertUtils::GetTensorInputShape(primitive->name(), input_args, 1);
+  auto x_shape = CheckAndConvertUtils::GetTensorInputShape(input_args, 1, primitive->name());
   return x_shape;
 }
 

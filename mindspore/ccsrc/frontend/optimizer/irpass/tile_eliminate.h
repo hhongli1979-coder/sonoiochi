@@ -43,6 +43,9 @@ class TileEliminater : public AnfVisitor {
     }
 
     auto value = GetValueNode(tuple_);
+    if (value->isa<tensor::Tensor>()) {
+      return nullptr;
+    }
     auto elements = GetValue<std::vector<int64_t>>(value);
     if (elements.empty()) {
       return x_;
