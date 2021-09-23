@@ -14,8 +14,8 @@
 # limitations under the License.
 # ============================================================================
 
-if [[ $# -lt 3 || $# -gt 4 ]]; then
-    echo "Usage: bash run_infer_310.sh [MODEL_PATH] [SEQ_ROOT_PATH] [DEVICE_TARGET] [DEVICE_ID]
+if [[ $# -lt 4 || $# -gt 5 ]]; then
+    echo "Usage: bash run_infer_310.sh [MODEL_PATH1] [MODEL_PATH2] [SEQ_ROOT_PATH] [DEVICE_TARGET] [DEVICE_ID]
     DEVICE_TARGET must choose from ['GPU', 'CPU', 'Ascend']
     NEED_PREPROCESS means weather need preprocess or not, it's value is 'y' or 'n'.
     DEVICE_ID is optional, it can be set by environment variable device_id, otherwise the value is zero"
@@ -30,12 +30,13 @@ else
      echo "$(realpath -m $PWD/$1)"
 fi	
 }
-model=$(get_real_path $1)
-seq_root_path=$(get_real_path $2)
+model1=$(get_real_path $1)
+model2=$(get_real_path $2)
+seq_root_path=$(get_real_path $3)
 
 
-if [ "$3" == "GPU" ] || [ "$3" == "CPU" ] || [ "$3" == "Ascend" ];then
-    device_target=$3
+if [ "$4" == "GPU" ] || [ "$4" == "CPU" ] || [ "$4" == "Ascend" ];then
+    device_target=$4
 else
   echo "device_target must be in  ['GPU', 'CPU', 'Ascend']"
   exit 1
@@ -43,13 +44,14 @@ fi
 
 device_id=0
 if [ $# == 4 ]; then
-    device_id=$4
+    device_id=$5
 fi
 
-echo "mindir name: "$model
+echo "mindir name1: "$model1
+echo "mindir name2: "$model2
 echo "dataset path: "$seq_root_path
-echo "device_target: "$3
-echo "device id: "$4
+echo "device_target: "$4
+echo "device id: "$5
 
 export ASCEND_HOME=/usr/local/Ascend/
 if [ -d ${ASCEND_HOME}/ascend-toolkit ]; then
@@ -84,7 +86,7 @@ function infer()
     mkdir result_Files
     mkdir time_Result
 
-    ../ascend310_infer/out/main --model_path=$model  --device_id=$device_id --device_target=$3 --seq_root_path=$seq_root_path &> infer.log
+    ../ascend310_infer/out/main --model_path1=$model1 --model_path2=$model2  --device_id=$device_id --device_target=$5 --seq_root_path=$seq_root_path 
 
 }
 
