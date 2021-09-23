@@ -657,7 +657,7 @@ def get_bprop_strided_slice(self):
         x_shape = shape_op(x)
         if -1 in x_shape:
             x_shape = dyn_shape_op(x)
-        dx = input_grad(dout, x_shape, begin, end, strides)
+        dx = input_grad(x_shape, begin, end, strides, dout)
         return dx, zeros_like(begin), zeros_like(end), zeros_like(strides)
 
     return bprop
