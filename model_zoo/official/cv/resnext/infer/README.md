@@ -306,6 +306,8 @@ TOP_K=5
 ...
 ```
 
+
+
 8、进入resnext50/infer/sdk文件夹，执行bash run.sh，推理结果保存在当前目录下的resnext50_sdk_pred_result.txt文件中。
 其中run.sh的内容如下：
 
@@ -352,8 +354,37 @@ python3.7 task_metric.py ../sdk/resnext50_sdk_pred_result.txt imagenet2012_val.t
 - 第二个参数（imagenet2012_val.txt）：验证集标签文件。
 - 第三个参数（resnext50_sdk_pred_result_acc.json）：结果文件
 - 第四个参数（5）："1"表示TOP-1准确率，“5”表示TOP-5准确率。
+- 
 
-10、查看推理精度结果。
+10、查看推理性能和精度
+
+- 打开性能统计开关。将“enable_ps”参数设置为true，“ps_interval_time”参数设置为6。
+
+  **vi /usr/local/sdk_home/mxManufacture/config/sdk.conf**
+
+  ```bash
+  # MindX SDK configuration file
+  
+  # whether to enable performance statistics, default is false [dynamic config]
+  enable_ps=true
+  ...
+  ps_interval_time=6
+  ...
+  ```
+
+- 执行run.sh脚本  **bash run.sh**
+
+- 在日志目录"/usr/local/sdk_home/mxManufacture/logs"查看性能统计结果。
+
+  ```bash
+  performance--statistics.log.e2e.xxx
+  performance--statistics.log.plugin.xxx
+  performance--statistics.log.tpr.xxx
+  ```
+
+  其中e2e日志统计端到端时间，plugin日志统计单插件时间。
+
+查看推理精度
 
 ~~~ bash
 cat resnext50_sdk_pred_result_acc.json
