@@ -135,7 +135,7 @@ class HighResolutionModule(nn.Cell):
                  num_channels, fuse_method, multi_scale_output=True):
         super(HighResolutionModule, self).__init__()
         self._check_branches(
-            num_branches, blocks, num_blocks, num_inchannels, num_channels)
+            num_branches, num_blocks, num_inchannels, num_channels)
 
         self.num_inchannels = num_inchannels
         self.fuse_method = fuse_method
@@ -505,7 +505,7 @@ class HighResolutionNet(nn.Cell):
         return x
 
 
-def get_seg_model(cfg, **kwargs):
+def get_seg_model(cfg):
     """Create HRNet object, and initialize it by initializer or checkpoint."""
     model = HighResolutionNet(cfg)
     for _, cell in model.cells_and_names():
