@@ -180,6 +180,7 @@ FuncGraphPtr BpropGraphFinalOptPass(const ResourcePtr &res) {
     irpass.inline_,
     irpass.tuple_list_get_set_item_eliminator_,
     irpass.tuple_list_get_item_eliminator_,
+    irpass.make_slice_get_slice_eliminator_,
     irpass.tuple_list_set_item_eliminator_,
     irpass.depend_value_elim_,
     irpass.reshape_eliminate_,
@@ -253,6 +254,7 @@ opt::OptPassConfig GetOptPassA1(const opt::irpass::OptimizeIRPassLib &irpass) {
 
     // Miscellaneous
     irpass.tuple_list_get_item_eliminator_,
+    irpass.make_slice_get_slice_eliminator_,
     irpass.tuple_list_get_item_const_eliminator_,
     irpass.tuple_list_set_item_eliminator_,
     irpass.tuple_list_get_set_item_eliminator_,
@@ -393,9 +395,9 @@ OptPassGroupMap GetOptPassesAfterCconv(const opt::irpass::OptimizeIRPassLib &irp
 OptPassGroupMap GetOptPassesTransformGraph(const opt::irpass::OptimizeIRPassLib &irpass) {
   opt::OptPassConfig d_1 =
     opt::OptPassConfig({irpass.call_graph_tuple_transform_, irpass.tuple_list_get_item_eliminator_,
-                        irpass.tuple_list_get_item_const_eliminator_, irpass.tuple_list_set_item_eliminator_,
-                        irpass.tuple_list_get_set_item_eliminator_, irpass.tuple_list_get_item_depend_reorder_,
-                        irpass.tuple_list_convert_item_index_to_positive_});
+                        irpass.make_slice_get_slice_eliminator_, irpass.tuple_list_get_item_const_eliminator_,
+                        irpass.tuple_list_set_item_eliminator_, irpass.tuple_list_get_set_item_eliminator_,
+                        irpass.tuple_list_get_item_depend_reorder_, irpass.tuple_list_convert_item_index_to_positive_});
 
   OptPassGroupMap map_a({{"d_1", d_1}, {"renormalize", opt::OptPassConfig::Renormalize()}});
 
@@ -405,6 +407,7 @@ OptPassGroupMap GetOptPassesTransformGraph(const opt::irpass::OptimizeIRPassLib 
 OptPassGroupMap GetOptPassesB(const opt::irpass::OptimizeIRPassLib &irpass) {
   opt::OptPassConfig b_1 = opt::OptPassConfig({irpass.zero_like_fill_zero_,
                                                irpass.tuple_list_get_item_eliminator_,
+                                               irpass.make_slice_get_slice_eliminator_,
                                                irpass.tuple_list_get_item_const_eliminator_,
                                                irpass.tuple_list_set_item_eliminator_,
                                                irpass.tuple_list_get_set_item_eliminator_,

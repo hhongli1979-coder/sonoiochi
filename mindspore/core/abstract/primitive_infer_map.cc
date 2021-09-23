@@ -139,7 +139,6 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimMakeTuple, {InferImplMakeTuple, nullptr, true}},
     {prim::kPrimMakeList, {InferImplMakeList, nullptr, true}},
     {prim::kPrimMakeDict, {InferImplMakeDict, nullptr, true}},
-    {prim::kPrimMakeSlice, {InferImplMakeSlice, nullptr, true}},
     {prim::kPrimMakeKeywordArg, {InferImplMakeKwarg, nullptr, true}},
     {prim::kPrimExtractKeywordArg, {InferImplExtractKwarg, nullptr, true}},
     {prim::kPrimTupleGetItem, {InferImplTupleGetItem, nullptr, true}},

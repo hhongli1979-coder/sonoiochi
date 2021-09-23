@@ -115,6 +115,9 @@ AnfNodePtr ConvertGetAttrToTupleGetItem(const CNodePtr &node) {
   if (dt == nullptr || dt->BuildType()->type_id() == kObjectTypeUndeterminedType) {
     return nullptr;
   }
+  if (dt->isa<abstract::AbstractSlice>()) {
+    return node->func_graph()->NewCNode({NewValueNode(prim::kPrimSliceGetItem), data, cons});
+  }
 
   if (!dt->isa<AbstractClass>()) {
     MS_LOG(EXCEPTION) << "First parameter of getattr is not AbstractClass, but " << dt->type_name() << ".";

@@ -30,6 +30,7 @@
 #include "ir/cell.h"
 #include "utils/symbolic.h"
 #include "utils/ms_context.h"
+#include "utils/utils.h"
 
 namespace mindspore {
 namespace parse {
@@ -302,12 +303,14 @@ ValuePtr ConvertSlice(const py::object &obj) {
       auto value = py::cast<int64_t>(py_attr);
       return MakeValue(value);
     }
-    MS_LOG(EXCEPTION) << "Attribute '" << attr << "' of " << py::str(obj) << " should be int but got "
-                      << py::str(py_attr);
+    if (py::isinstance<Tensor>(py_attr)) {
+      return py::cast<TensorPtr>(py_attr);
+    }
+    MS_LOG(EXCEPTION) << "Attribute '" << attr << "' of " << py::str(obj) << " should be int or Tensor with Int type but got "<< py::str(py_attr);
   };
-  ValuePtr start = convert_func("start");
-  ValuePtr stop = convert_func("stop");
-  ValuePtr step = convert_func("step");
+  ValuePtr start = convert_func(kSliceStart);
+  ValuePtr stop = convert_func(kSliceStop);
+  ValuePtr step = convert_func(kSliceStep);
   return std::make_shared<ValueSlice>(start, stop, step);
 }
 
