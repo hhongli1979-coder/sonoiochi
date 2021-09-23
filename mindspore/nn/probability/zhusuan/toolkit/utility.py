@@ -1,9 +1,35 @@
-""" -*- coding: utf-8 -*- """
+# Copyright 2020 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+""" The loss functions """
 from mindspore.ops import operations as P
 from mindspore import ops
 from mindspore import dtype as mstype
 from mindspore import Tensor
 from mindspore import nn
+
+class DatasetGenerator:
+    """The datasets generator"""
+    def __init__(self, x, y):
+        self.data = x
+        self.label = y
+
+    def __getitem__(self, index):
+        return self.data[index], self.label[index]
+
+    def __len__(self):
+        return len(self.data)
 
 class WithNLLLossCell(nn.Cell):
     r"""
@@ -57,6 +83,15 @@ class WithNLLLossCell(nn.Cell):
         """
         return self._backbone
 class NLLLoss(nn.Cell):
+    """The NLL loss.
+
+    Args:
+        y (Tensor): the ground truth.
+        mean (Tensor): the predictive mean.
+        logvar (Tensor): the predictive log variance.
+    Attributes:
+        loss_value: the NLL loss result for the regression.
+    """
     def __init__(self):
         super().__init__()
     def construct(self, y, mean, logvar):
@@ -104,8 +139,6 @@ class WithMMDLossCell(nn.Cell):
 
     def construct(self, data, label):
         mean, logvar = self._backbone(data)
-        # mean = mean + 0.1 * mnp.sqrt(mnp.exp(logvar))
-        # return self._loss_fn(label, mean)
         return self._loss_fn(label, mean, logvar)
 
     @property
@@ -122,15 +155,17 @@ class MMDLoss(nn.Cell):
     """The mmd loss.
 
     Args:
-        source_features: the ground truth
-        target_features: the prediction value
+        source_features (Tensor): the ground truth
+        target_features (Tensor): the prediction value
+        logvar (Tensor): the predictive log variance.
     Attributes:
-        loss_value: the nll loss result for the regression.
+        loss_value: the mmd loss result for the regression.
     """
     def __init__(self):
         super().__init__()
         self.sigmas = Tensor([1.0, 4.0, 8.0, 16.0, 24.0, 64.0],mstype.float32)
         self.print = ops.Print()
+
     def construct(self, source_features, target_features, logvar):
         loss_nll = 0.5*(P.Exp()((-1)*logvar)) * P.Square()(source_features - target_features) + 0.5*logvar
         loss_nll = P.ReduceMean()(loss_nll)
@@ -139,11 +174,7 @@ class MMDLoss(nn.Cell):
         loss_value = loss_nll + 5 * loss_value
 
         return loss_value
-    # def construct(self, source_features, target_features):
-    #     loss_value = self.maximum_mean_discrepancy(
-    #         source_features, target_features, self.sigmas)
 
-    #     return loss_value
     def pairwise_distance(self, x, y):
         x = x.view(x.shape[0], x.shape[1], 1)
         y = y.transpose((1,0))
@@ -162,25 +193,11 @@ class MMDLoss(nn.Cell):
         s = P.MatMul()(beta, dist_)
         s = P.ReduceSum()(P.Exp()(-s), 0)
         s = s.reshape(dist.shape)
-        # self.print(s)
 
         return s
 
-    # def maximum_mean_discrepancy(self, x, y, kernel= gaussian_kernel_matrix):
-
-    #     cost = P.ReduceMean()(kernel(x, x))
-    #     cost += P.ReduceMean()(kernel(y, y))
-    #     cost -= 2 * P.ReduceMean()(kernel(x, y))
-
-    #     return cost
     def maximum_mean_discrepancy(self, x, y, sigmas):
-
         cost = P.ReduceMean()(self.gaussian_kernel_matrix(x, x, sigmas))
-        # self.print(cost)
         cost += P.ReduceMean()(self.gaussian_kernel_matrix(y, y,sigmas))
         cost -= 2 * P.ReduceMean()(self.gaussian_kernel_matrix(x, y,sigmas))
         return cost
-# np.random.seed(2)
-# data_1 = Tensor(np.random.normal(loc=0,scale=100,size=(100,50)),mstype.float32)
-# data_2 = Tensor(np.random.normal(loc=10,scale=10,size=(90,50)),mstype.float32)
-# print("MMD Loss:",mmd_loss()(data_1,data_2))

@@ -1,4 +1,18 @@
-""" -*- coding: utf-8 -*- """
+# Copyright 2020 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+""" data preprocessing """
 import os
 import numpy as np
 import pandas as pd
@@ -21,7 +35,6 @@ def _series_to_supervised(data, n_in=1, n_out=1, dropnan=True):
         Pandas DataFrame of series framed for supervised learning.
     """
 
-    # n_vars = 1 if type(data) is list else data.shape[1]
     n_vars = 1 if isinstance(data,list) else data.shape[1]
     df = pd.DataFrame(data)
     cols, names = list(), list()
@@ -54,12 +67,26 @@ def load_exp_data(dataname='pm25', window_szie=15, prediction_window_size=1, fra
         window_size (int, optional): Number of lag observations as input. Defaults to 15.
         prediction_window_size (int, optional): Prediction window size. Defaults to 10.
         fractions: (list, optional): the training data, test data and validation data ratio, Defaults to [0.6,0.2,0.2].
-        is_shuffle (bool, optional): whether to shuffle the raw data. Defaults to True.
-        is_scaler: (bool, optional): whether to scale the raw data. Defaults to True.
+        isshuffle (bool, optional): whether to shuffle the raw data. Defaults to True.
+        isscaler: (bool, optional): whether to scale the raw data. Defaults to True.
+    
+    Raises:
+        ValueError: If `dataname` is a valid dataset.
+        TypeError: If `fractions` is not a list.
+        TypeError: If `isshuffle` or 'isscaler'  is a bool.
+
     Returns:
         a splitted dataset(NumPy array): train_data, train_label, test_data, test_label,
         validation_data, validation_label
     """
+    if dataname not in ('bike_sharing','air_quality','metro_traffic','pm25'):
+        raise ValueError('The kernel type should be bike_sharing, air_quality, metro_traffic or pm25.')
+    if not isinstance(fractions,list):
+        raise TypeError('The fractions should be list type.')
+    if not isinstance(isshuffle, bool):
+        raise TypeError('The isshuffle should be bool type.')
+    if not isinstance(isscaler, bool):
+        raise TypeError('The isscaler should be bool type.')
     data_dir = os.path.join(os.path.dirname(__file__), './exp_data/')
     data_path = data_dir + dataname + '.csv'
     data = pd.read_csv(data_path)
@@ -92,14 +119,3 @@ def load_exp_data(dataname='pm25', window_szie=15, prediction_window_size=1, fra
     test_data = test_data.reshape((test_data.shape[0], window_szie, -1))
     val_data = val_data.reshape((val_data.shape[0], window_szie,-1))
     return train_data, train_label, test_data, test_label, val_data, val_label, scaler
-
-class DatasetGenerator:
-    def __init__(self, x, y):
-        self.data = x
-        self.label = y
-
-    def __getitem__(self, index):
-        return self.data[index], self.label[index]
-
-    def __len__(self):
-        return len(self.data)

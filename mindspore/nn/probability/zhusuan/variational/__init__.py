@@ -15,4 +15,4 @@
 
 """ Variational inference related codes """
 
-from .elbo import ELBO
+from .elbo import *
