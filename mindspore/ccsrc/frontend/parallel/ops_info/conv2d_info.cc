@@ -31,7 +31,28 @@
 
 namespace mindspore {
 namespace parallel {
+namespace {
+ValuePtr MakeListValue(const std::vector<int64_t> &v) {
+  std::vector<ValuePtr> list;
+  (void)std::transform(v.begin(), v.end(), std::back_inserter(list), [](int64_t ele) { return MakeValue(ele); });
+  return std::make_shared<ValueSequeue>(list);
+}
+
+ValuePtr MakeTupleListValue(const Shapes &v) {
+  std::vector<ValuePtr> tuple;
+  (void)std::transform(v.begin(), v.end(), std::back_inserter(tuple),
+                       [](const std::vector<int64_t> &list) { return MakeListValue(list); });
+  return std::make_shared<ValueTuple>(tuple);
+}
+}  // namespace
 Status Conv2DInfo::GetAttrsBase() {
+  // format
+  format_ = GetStringAttr(FORMAT);
+  if (format_ != NCHW) {
+    MS_LOG(ERROR) << name_ << ": The format must be 'NCHW', but got " << format_;
+    return FAILED;
+  }
+
   // out_channel
   out_channel_ = GetIntAttr(OUT_CHANNEL);
   if (out_channel_ <= 0) {
@@ -104,13 +125,6 @@ Status Conv2DInfo::GetAttrsBase() {
 
   // group
   group_ = GetIntAttr(GROUP);
-
-  // format
-  format_ = GetStringAttr(FORMAT);
-  if (format_ != NCHW) {
-    MS_LOG(ERROR) << name_ << ": The format must be 'NCHW', but got " << format_;
-    return FAILED;
-  }
 
   MS_LOG(INFO) << name_ << ": The out channel is " << out_channel_ << ", kernel size is " << kernel_size_
                << ", mode is " << mode_ << ", pad mode is " << pad_mode_ << ", pad list is " << pad_list_
@@ -639,10 +653,10 @@ OperatorAttrs Conv2DInfo::CreateNeighborExchangeAttrs(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(tensor_type);
   auto dtype = tensor_type->element();
   MS_EXCEPTION_IF_NULL(dtype);
-  Attr send_ranks = {SEND_RNAK_IDS, MakeValue(send_rank_ids_)};
-  Attr recv_ranks = {RECV_RNAK_IDS, MakeValue(recv_rank_ids_)};
-  Attr send_shapes = {SEND_SHAPES, MakeValue(send_shapes_)};
-  Attr recv_shapes = {RECV_SHAPES, MakeValue(recv_shapes_)};
+  Attr send_ranks = {SEND_RNAK_IDS, MakeListValue(send_rank_ids_)};
+  Attr recv_ranks = {RECV_RNAK_IDS, MakeListValue(recv_rank_ids_)};
+  Attr send_shapes = {SEND_SHAPES, MakeTupleListValue(send_shapes_)};
+  Attr recv_shapes = {RECV_SHAPES, MakeTupleListValue(recv_shapes_)};
   Attr recv_type = {RECV_TYPE, dtype};
   OperatorAttrs attrs = {send_ranks, recv_ranks, recv_shapes, send_shapes, recv_type};
   return attrs;

@@ -411,7 +411,7 @@ def set_auto_parallel_context(**kwargs):
         full_batch (bool): If you load whole batch datasets in auto_parallel mode, this parameter
                        should be set as True. Default: False. The interface is not be recommended currently,
                        it is better using 'dataset_strategy' to replace it.
-        dataset_strategy Union[str, tuple]: Dataset sharding strategy. Default: "data_parallel".
+        dataset_strategy (Union[str, tuple]): Dataset sharding strategy. Default: "data_parallel".
                        dataset_strategy="data_parallel" is equal to full_batch=False, dataset_strategy="full_batch" is
                        equal to full_batch=True. For dataset load into net by model parallel strategy likes
                        ds_stra ((1, 8), (1, 8)), it requires using set_auto_parallel_context(dataset_strategy=ds_stra).
@@ -509,6 +509,7 @@ def _check_target_specific_cfgs(device, arg_key):
                    ", ignore it.")
     return False
 
+
 @args_unreset_check(device_id=int, variable_memory_max_size=str, max_device_memory=str)
 @args_type_check(mode=int, precompile_only=bool, device_target=str, device_id=int, save_graphs=bool,
                  save_graphs_path=str, enable_dump=bool, auto_tune_mode=str,
@@ -532,36 +533,61 @@ def set_context(**kwargs):
 
     Some configurations are device specific, see the below table for details:
 
-    =======================      ===========================  =========================
-    Function Classification      Configuration Parameters     Hardware Platform Support
-    =======================      ===========================  =========================
-    System Configuration         device_id                    CPU/GPU/Ascend
-                                 device_target                CPU/GPU/Ascend
-                                 max_device_memory            GPU
-                                 variable_memory_max_size     Ascend
-    Debug Configuration          save_graphs                  CPU/GPU/Ascend
-                                 save_graphs_path             CPU/GPU/Ascend
-                                 enable_dump                  Ascend
-                                 save_dump_path               Ascend
-                                 enable_profiling             Ascend
-                                 profiling_options            Ascend
-                                 print_file_path              Ascend
-                                 env_config_path              CPU/GPU/Ascend
-                                 precompile_only              CPU/GPU/Ascend
-                                 reserve_class_name_in_scope  CPU/GPU/Ascend
-                                 pynative_synchronize         GPU/Ascend
-    Executive Control            mode                         CPU/GPU/Ascend
-                                 enable_graph_kernel          Ascend/GPU
-                                 graph_kernel_flags           Ascend/GPU
-                                 enable_reduce_precision      Ascend
-                                 auto_tune_mode               Ascend
-                                 check_bprop                  CPU/GPU/Ascend
-                                 max_call_depth               CPU/GPU/Ascend
-                                 enable_sparse                CPU/GPU/Ascend
-                                 grad_for_scalar              CPU/GPU/Ascend
-                                 save_compile_cache           CPU/GPU/Ascend
-                                 load_compile_cache           CPU/GPU/Ascend
-    =======================      ===========================  =========================
+    +-------------------------+------------------------------+----------------------------+
+    | Function Classification |   Configuration Parameters   |   Hardware Platform Support|
+    +=========================+==============================+============================+
+    | System Configuration    |   device_id                  |   CPU/GPU/Ascend           |
+    |                         +------------------------------+----------------------------+
+    |                         |   device_target              |   CPU/GPU/Ascend           |
+    |                         +------------------------------+----------------------------+
+    |                         |  max_device_memory           |  GPU                       |
+    |                         +------------------------------+----------------------------+
+    |                         |  variable_memory_max_size    |  Ascend                    |
+    +-------------------------+------------------------------+----------------------------+
+    | Debug Configuration     |  save_graphs                 |  CPU/GPU/Ascend            |
+    |                         +------------------------------+----------------------------+
+    |                         |  save_graphs_path            |  CPU/GPU/Ascend            |
+    |                         +------------------------------+----------------------------+
+    |                         |  enable_dump                 |  Ascend                    |
+    |                         +------------------------------+----------------------------+
+    |                         |  save_dump_path              |  Ascend                    |
+    |                         +------------------------------+----------------------------+
+    |                         |  enable_profiling            |  Ascend                    |
+    |                         +------------------------------+----------------------------+
+    |                         |  profiling_options           |  Ascend                    |
+    |                         +------------------------------+----------------------------+
+    |                         |  print_file_path             |  Ascend                    |
+    |                         +------------------------------+----------------------------+
+    |                         |  env_config_path             |  CPU/GPU/Ascend            |
+    |                         +------------------------------+----------------------------+
+    |                         |  precompile_only             |  CPU/GPU/Ascend            |
+    |                         +------------------------------+----------------------------+
+    |                         |  reserve_class_name_in_scope |  CPU/GPU/Ascend            |
+    |                         +------------------------------+----------------------------+
+    |                         |  pynative_synchronize        |  GPU/Ascend                |
+    +-------------------------+------------------------------+----------------------------+
+    | Executive Control       |   mode                       |   CPU/GPU/Ascend           |
+    |                         +------------------------------+----------------------------+
+    |                         |  enable_graph_kernel         |  Ascend/GPU                |
+    |                         +------------------------------+----------------------------+
+    |                         |  graph_kernel_flags          |  Ascend/GPU                |
+    |                         +------------------------------+----------------------------+
+    |                         |  enable_reduce_precision     |  Ascend                    |
+    |                         +------------------------------+----------------------------+
+    |                         |  auto_tune_mode              |  Ascend                    |
+    |                         +------------------------------+----------------------------+
+    |                         |  check_bprop                 |  CPU/GPU/Ascend            |
+    |                         +------------------------------+----------------------------+
+    |                         |  max_call_depth              |  CPU/GPU/Ascend            |
+    |                         +------------------------------+----------------------------+
+    |                         |  enable_sparse               |  CPU/GPU/Ascend            |
+    |                         +------------------------------+----------------------------+
+    |                         |  grad_for_scalar             |  CPU/GPU/Ascend            |
+    |                         +------------------------------+----------------------------+
+    |                         |  save_compile_cache          |  CPU/GPU/Ascend            |
+    |                         +------------------------------+----------------------------+
+    |                         |  load_compile_cache          |  CPU/GPU/Ascend            |
+    +-------------------------+------------------------------+----------------------------+
 
     Args:
         device_id (int): ID of the target device, the value must be in [0, device_num_per_host-1],
@@ -584,53 +610,10 @@ def set_context(**kwargs):
         save_dump_path (str): When the program is executed on Ascend, operators can dump data in this path.
             The root dump path is configured in /home/HwHiAiUser/ide_daemon/ide_daemon.cfg.
             So the real dump path is "{configured root dump path}/{`save_dump_path`}". Default: ".".
-        enable_profiling (bool): Whether to open profiling. Default: False.
-        profiling_options (str): Set profiling collection options, operators can profiling data here.
-            The values of profiling collection options are as follows, supporting the collection of multiple data.
-
-            - output: The saving path of the profiling collection result. The directory specified by this
-              parameter should be created in advance in the training environment (container or host side) and ensure
-              that the running user configured during installation has read and write permissions. It supports the
-              configuration of absolute or relative paths(relative to the current path when executing the command line).
-              The absolute path configuration starts with '/', for example:/home/data/output.
-              The relative path configuration starts with the directory name, for example: output.
-
-            - training_trace: collect iterative trajectory data, that is, the training task and software information of
-              the AI software stack, to realize performance analysis of the training task, focusing on data
-              enhancement, forward and backward calculation, gradient aggregation update and other related data.
-              The value is on/off.
-
-            - task_trace: collect task trajectory data, that is, the hardware information of the HWTS/AICore of
-              the Ascend 910 processor, and analyze the information of beginning and ending of the task.
-              The value is on/off.
-
-            - aicpu: collect profiling data enhanced by aicpu data. The value is on/off.
-
-            - fp_point: specify the start position of the forward operator of the training network iteration trajectory,
-              which is used to record the start timestamp of the forward calculation. The configuration value is
-              the name of the first operator specified in the forward direction. When the value is empty,
-              the system will automatically obtain the forward operator name.
-
-            - bp_point: specify the end position of the iteration trajectory reversal operator of the training network,
-              record the end timestamp of the backward calculation. The configuration value is the name of the operator
-              after the specified reverse. When the value is empty, the system will automatically obtain the backward
-              operator name.
-
-            - aic_metrics:
-                the values are as follows:
-              ArithmeticUtilization:
-                percentage statistics of various calculation indicators.
-              PipeUtilization:
-                the time-consuming ratio of calculation unit and handling unit, this item is
-                the default value.
-              Memory:
-                percentage of external memory read and write instructions.
-              MemoryL0:
-                percentage of internal memory read and write instructions.
-              ResourceConflictRatio:
-                proportion of pipline queue instructions.
-
-            The profiling_options is like '{"output":'/home/data/output', 'training_trace':'on'}'
+        enable_profiling (bool): This parameters is deprecated, and will be deleted in the next version.
+            Please use mindspore.profiler.Profiler api instead.
+        profiling_options (str): This parameters is deprecated, and will be deleted in the next version.
+            Please use mindspore.profiler.Profiler api instead.
         print_file_path (str): The path of saving print data. If this parameter is set, print data is saved to
             a file by default, and print_file_path is not set, the screen will be displayed.
             If the saved file already exists, the timestamp suffix will be added to the file. Saving data to a file
@@ -638,21 +621,30 @@ def set_context(**kwargs):
             If it is not set, an error will be reported: prompt to set the upper absolute path.
         env_config_path (str): Config path for DFX.
             Through context.set_context(env_config_path="./mindspore_config.json")
+
             configure RDR:
-                enable: controls whether the RDR is enabled to collects the key data during training and
-                    saves key data in the fault scenario. When set to true, the RDR will be turned on.
-                    When set to false, the RDR will be turned off.
-                path: sets the path where RDR saves data. The current path must be absolute.
+
+            - enable: controls whether the RDR is enabled to collects the key data during training and
+              saves key data in the fault scenario. When set to true, the RDR will be turned on.
+              When set to false, the RDR will be turned off.
+            - path: sets the path where RDR saves data. The current path must be absolute.
+
             Memory reuse:
-                mem_Reuse: controls whether the memory reuse function is turned on. When set to True,
-                the memory reuse function is turned on. When set to False, the memory reuse function is turned off.
+
+            - mem_Reuse: controls whether the memory reuse function is turned on. When set to True,
+            - the memory reuse function is turned on. When set to False, the memory reuse function is turned off.
+
         precompile_only (bool): Whether to only precompile the network. Default: False.
             If set to True, the network will only be compiled, not executed.
         reserve_class_name_in_scope (bool) : Whether to save the network class name in the scope. Default: True.
             Each node has a scope. A scope of a subnode is the name of its parent node. If reserve_class_name_in_scope
             is set, the class name will be saved after keyword 'net-' in the scope.
-            For example:Default/net-Net1/net-Net2 (reserve_class_name_in_scope=True)
-                         Default/net/net (reserve_class_name_in_scope=False)
+            For example:
+
+            Default/net-Net1/net-Net2 (reserve_class_name_in_scope=True)
+
+            Default/net/net (reserve_class_name_in_scope=False)
+
         pynative_synchronize (bool): Whether to enable synchronous execution of the device in PyNative mode.
             Default: False. When the value is set to False, the operator is executed asynchronously on the device.
             When an error occurs in the execution of the operator, the specific error script code location cannot
@@ -673,28 +665,34 @@ def set_context(**kwargs):
             Optimization options of graph kernel fusion, and the priority is higher when it conflicts
             with enable_graph_kernel. Experienced user only.
             For example, context.set_context(graph_kernel_flags=”–opt_level=2 –dump_as_text”). Some general options:
-            opt_level: Set the optimization level.
-                Default: 2. Graph kernel fusion can be enabled equivalently by setting opt_level greater than 0.
-                Available values are:
-                0: Disable graph kernel fusion;
-                1: enable the basic fusion of operators;
-                2: includes all optimizations of level 1,
-                    and turns on more optimizations such as CSE, arithmetic simplication and so on;
-                3: includes all optimizations of level 2, and turns on more optimizations such as SitchingFusion,
-                    ParallelFusion and so on. Optimizations of this level are radical and unstable in some scenarios.
-                    Be caution when using this level.
-                dump_as_text: dump detail info as text files. Default: false.
+
+            - opt_level: Set the optimization level.
+              Default: 2. Graph kernel fusion can be enabled equivalently by setting opt_level greater than 0.
+              Available values are:
+
+              - 0: Disable graph kernel fusion;
+              - 1: enable the basic fusion of operators;
+              - 2: includes all optimizations of level 1,
+                and turns on more optimizations such as CSE, arithmetic simplication and so on;
+              - 3: includes all optimizations of level 2, and turns on more optimizations such as SitchingFusion,
+                ParallelFusion and so on. Optimizations of this level are radical and unstable in some scenarios.
+                Be caution when using this level.
+
+            - dump_as_text: dump detail info as text files. Default: false.
+
             More options can refer to the implementation code. These options can also be set by environment
             variable MS_GRAPH_KERNEL_FLAGS, without modifying network source code.
-            For example, export MS_GRAPH_KERNEL_FLAGS=”–opt_level=2 –dump_as_text”.
+            For example, export MS_GRAPH_KERNEL_FLAGS="–opt_level=2 –dump_as_text".
         enable_reduce_precision (bool): Whether to enable precision reduction. Default: True.
         auto_tune_mode (str): The mode of auto tune when op building, get the best tiling performance.
             Default: NO_TUNE. The value must be in ['RL', 'GA', 'RL,GA'].
-            RL: Reinforcement Learning tune.
-            GA: Genetic Algorithm tune.
-            RL,GA: When both RL and GA optimization are enabled, the tool automatically selects RL or GA based on
-                   different types of operators in the network model. The sequence of RL and GA is not differentiated.
-                   (Automatic selection).
+
+            - RL: Reinforcement Learning tune.
+            - GA: Genetic Algorithm tune.
+            - RL,GA: When both RL and GA optimization are enabled, the tool automatically selects RL or GA based on
+              different types of operators in the network model. The sequence of RL and GA is not differentiated.
+              (Automatic selection).
+
             For more information about the enable operator tuning tool settings, please check
             `Enable the operator optimization tool <https://www.mindspore.cn/docs/programming_guide/en
             /master/enable_auto_tune.html>`_.
@@ -706,7 +704,7 @@ def set_context(**kwargs):
             set larger too, otherwise a `core dumped` exception may be raised because of system stack overflow.
         enable_sparse (bool): Whether to enable sparsity feature. Default: False.
             For details of sparsity and sparse tensor, please check
-             `sparse tensor <https://www.mindspore.cn/docs/programming_guide/en/master/tensor.html#sparse-tensor>`_.
+            `sparse tensor <https://www.mindspore.cn/docs/programming_guide/en/master/tensor.html#sparse-tensor>`_.
         grad_for_scalar (bool):  Whether to get gradient for scalar. Default: False.
             When grad_for_scalar is set to True, the function's scalar input can be derived.
             The default value is False. Because the back-end does not support scaling operations currently,
@@ -763,6 +761,10 @@ def set_context(**kwargs):
     for key, value in kwargs.items():
         if key == "enable_auto_mixed_precision":
             logger.warning(f" '{key}' mixing accuracy is controlled by amp, '{key}' will be deleted later.")
+            continue
+        if key in ('enable_profiling', 'profiling_options'):
+            logger.warning(f" '{key}' is deprecated. Please use Profiler instead. The parameter will"
+                           "be deleted in the next version.")
             continue
         if not _check_target_specific_cfgs(device, key):
             continue

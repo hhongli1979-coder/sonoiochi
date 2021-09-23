@@ -55,7 +55,7 @@ int SparseToDenseOpenCLKernel::InitOutputToDefault() {
 
 int SparseToDenseOpenCLKernel::InitWeights() {
   auto allocator = ocl_runtime_->GetAllocator();
-  MS_CHECK_GE(in_tensors_.size(), 3, RET_ERROR);
+  MS_CHECK_GE(in_tensors_.size(), DIMENSION_3D, RET_ERROR);
   auto weight_tensor = in_tensors_[2];
   size_t size = 1;
   for (int i = 0; i < weight_tensor->shape().size(); ++i) {
@@ -112,12 +112,12 @@ int SparseToDenseOpenCLKernel::InitWeights() {
 
 int SparseToDenseOpenCLKernel::CheckSpecs() {
   if (in_tensors_.size() < DIMENSION_3D || out_tensors_.at(0)->shape().size() > DIMENSION_4D) {
-    MS_LOG(ERROR) << " only support out_tensors_ dim <= 4 and in_tensors_.size >= 3";
+    MS_LOG(WARNING) << " only support out_tensors_ dim <= 4 and in_tensors_.size >= 3";
     return RET_ERROR;
   }
   if (in_tensors_.at(0)->shape().size() > DIMENSION_4D || out_tensors_.at(0)->shape().size() > DIMENSION_4D) {
-    MS_LOG(ERROR) << "Unsupported inputdim: " << in_tensors_[0]->shape().size() << "outdim"
-                  << out_tensors_[0]->shape().size();
+    MS_LOG(WARNING) << "Unsupported inputdim: " << in_tensors_[0]->shape().size() << "outdim"
+                    << out_tensors_[0]->shape().size();
     return RET_ERROR;
   }
   if (input_dim_ == DIMENSION_2D) {
@@ -129,7 +129,7 @@ int SparseToDenseOpenCLKernel::CheckSpecs() {
   }
   auto param = reinterpret_cast<SparseToDenseParameter *>(op_parameter_);
   if (param->validate_indices_) {
-    MS_LOG(ERROR) << "Unsupported unordered for in_tensors_indices";
+    MS_LOG(WARNING) << "Unsupported unordered for in_tensors_indices";
     return RET_ERROR;
   }
   return RET_OK;
@@ -176,7 +176,7 @@ void SparseToDenseOpenCLKernel::SetGlobalLocal() {
 int SparseToDenseOpenCLKernel::Prepare() {
   enable_fp16_ = ocl_runtime_->GetFp16Enable();
   input_dim_ = in_tensors_[0]->shape().size();
-  MS_CHECK_GE(input_dim_, 2, RET_ERROR);
+  MS_CHECK_GE(input_dim_, DIMENSION_2D, RET_ERROR);
   inshapeindex1_dim = in_tensors_[0]->shape()[1];
   weight_scalar_ = in_tensors_[2]->IsScalar();
   const std::string kernel_name = "SparseToDense" + std::string(weight_scalar_ ? "Scalar" : "Vector");

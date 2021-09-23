@@ -52,7 +52,6 @@ class DumpJsonParser {
   std::string path() const { return path_; }
   std::string iteration_string() const { return iteration_; }
   std::string net_name() const { return net_name_; }
-  uint32_t input_output() const { return input_output_; }
   uint32_t op_debug_mode() const { return op_debug_mode_; }
   bool trans_flag() const { return trans_flag_; }
   uint32_t cur_dump_iter() const { return cur_dump_iter_; }
@@ -61,7 +60,7 @@ class DumpJsonParser {
   bool InputNeedDump() const;
   bool OutputNeedDump() const;
   std::string GetOpOverflowBinPath(uint32_t graph_id) const;
-  void UpdateNeedDumpKernels(NotNull<const session::KernelGraph *> kernel_graph);
+  void UpdateNeedDumpKernels(const session::KernelGraph &kernel_graph);
 
   void ClearGraph() { graphs_.clear(); }
   void SaveGraph(session::KernelGraph *graph) { (void)graphs_.emplace_back(graph); }

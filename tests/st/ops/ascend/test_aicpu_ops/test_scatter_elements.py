@@ -17,37 +17,28 @@ import numpy as np
 import mindspore.context as context
 import mindspore.nn as nn
 from mindspore import Tensor
-from mindspore.common.api import ms_function
-from mindspore.common.initializer import initializer
-from mindspore.common.parameter import Parameter
 from mindspore.ops import operations as P
 
-context.set_context(device_target="Ascend")
+context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 
 
 class Net(nn.Cell):
     def __init__(self):
         super(Net, self).__init__()
-        out_channel = 64
-        kernel_size = 7
-        self.conv = P.Conv2D(out_channel,
-                             kernel_size,
-                             mode=1,
-                             pad_mode="valid",
-                             pad=0,
-                             stride=99,
-                             dilation=1,
-                             group=1)
-        self.w = Parameter(initializer(
-            'normal', [64, 3, 7, 7]), name='w')
+        self.scatter_elements = P.ScatterElements(1)
 
-    @ms_function
-    def construct(self, x):
-        return self.conv(x, self.w)
+    def construct(self, data, indices, updates):
+        return self.scatter_elements(data, indices, updates)
 
 
-def test_tbe_compile_faile():
-    x = np.random.randn(32, 3, 224, 224).astype(np.float32)
-    conv = Net()
-    output = conv(Tensor(x))
+def test_net():
+    data = np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]).astype(np.float32)
+    indices = np.array([[1, 0, 2], [0, 2, 1]]).astype(np.int32)
+    updates = np.array([[0, 0, 0], [0, 0, 0]]).astype(np.float32)
+    net = Net()
+    tdata = Tensor(data)
+    tindices = Tensor(indices)
+    tupdates = net(updates)
+    output = net(tdata, tindices, tupdates)
     print(output.asnumpy())
+    assert np.all([[0.0, 0.0, 3.0], [0.0, 5.0, 0.0], [7.0, 0.0, 0.0]] == output.asnumpy())

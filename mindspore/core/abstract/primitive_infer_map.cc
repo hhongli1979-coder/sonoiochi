@@ -70,8 +70,8 @@ std::vector<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   if (device == kAscendDevice) {
-    dynamic_shape_depends.insert({kReduceSum, {1}});
-    dynamic_shape_depends.insert({kTranspose, {1}});
+    (void)dynamic_shape_depends.insert({kReduceSum, {1}});
+    (void)dynamic_shape_depends.insert({kTranspose, {1}});
   }
 
   MS_EXCEPTION_IF_NULL(cnode);
@@ -117,6 +117,7 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimUnsortedSegmentMin, {InferImplUnsortedSegmentMin, nullptr, true}},
     {prim::kPrimScatterAdd, {InferImplScatterAdd, nullptr, true}},
     {prim::kPrimScatterSub, {InferImplScatterSub, nullptr, true}},
+    {prim::kPrimScatterElements, {InferImplScatterElements, nullptr, true}},
     {prim::kPrimSubAndFilter, {InferImplSubAndFilter, nullptr, true}},
     {prim::kPrimScatterUpdate, {InferImplScatterUpdate, nullptr, true}},
     {prim::kPrimMapCacheIdx, {InferImplMapCacheIdx, nullptr, true}},
@@ -133,6 +134,7 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimSort, {InferImplSort, nullptr, true}},
     {prim::kPrimMaskedSelect, {InferImplMaskedSelect, nullptr, true}},
     {prim::kPrimTensorCopySlices, {InferImplTensorCopySlices, nullptr, true}},
+    {prim::kPrimNonZero, {InferImplNonZero, nullptr, true}},
     // Structure
     {prim::kPrimMakeTuple, {InferImplMakeTuple, nullptr, true}},
     {prim::kPrimMakeList, {InferImplMakeList, nullptr, true}},

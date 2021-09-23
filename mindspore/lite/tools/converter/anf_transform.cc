@@ -297,13 +297,14 @@ int AnfTransform::RunGraphPass(const FuncGraphPtr &old_graph, const converter::F
 }
 
 int AnfTransform::RunConvertPass(const FuncGraphPtr &old_graph, const converter::Flags *config) {
-#ifdef ENABLE_LITE_ACL
-  auto acl_pass = std::make_shared<opt::AclPass>(config->fmk);
-  if (!acl_pass->Run(old_graph)) {
-    MS_LOG(ERROR) << "Acl pass failed.";
-    return RET_ERROR;
+  if (config->device == "Ascend310") {
+    auto acl_pass =
+      std::make_shared<opt::AclPass>(config->fmk, config->graphInputFormatStr, config->aclModelOptionCfgParam);
+    if (!acl_pass->Run(old_graph)) {
+      MS_LOG(ERROR) << "Acl pass failed.";
+      return RET_ERROR;
+    }
   }
-#endif
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   CHECK_NULL_RETURN(optimizer);
   auto convert_pm = std::make_shared<opt::PassManager>("anf graph convert pass manager", true);
@@ -368,7 +369,7 @@ void AnfTransform::GetFuncGraphs(const FuncGraphPtr &func_graph, std::set<FuncGr
 
 int AnfTransform::DoSingleGraphQuantize(const FuncGraphPtr &old_graph, const converter::Flags *config) {
   // quant
-  if (config->commonQuantParam.quant_type == schema::QuantType_PostTraining) {
+  if (config->commonQuantParam.quant_type == schema::QuantType_QUANT_ALL) {
     this->m_quantizer_ = std::make_unique<quant::FullQuantQuantizer>(old_graph, config->commonQuantParam.bit_num);
     if (m_quantizer_ == nullptr) {
       MS_LOG(ERROR) << "New FullQuantQuantizer failed";

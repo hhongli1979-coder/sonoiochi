@@ -277,7 +277,7 @@ Status LFilter(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *ou
 /// \param phase_advance: Expected phase advance in each bin.
 /// \param output: Tensor after stretch in time domain.
 /// \return Status code.
-Status TimeStretch(std::shared_ptr<Tensor> input, std::shared_ptr<Tensor> *output, float rate, float hop_length,
+Status TimeStretch(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float rate, float hop_length,
                    float n_freq);
 
 /// \brief Apply a mask along axis.
@@ -365,6 +365,13 @@ Status Vol(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output
 
   return Status::OK();
 }
+
+/// \brief Separate a complex-valued spectrogram with shape (…, 2) into its magnitude and phase.
+/// \param input: Complex tensor.
+/// \param output: The magnitude and phase of the complex tensor.
+/// \param power: Power of the norm.
+Status Magphase(const TensorRow &input, TensorRow *output, float power);
+
 }  // namespace dataset
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_AUDIO_KERNELS_AUDIO_UTILS_H_

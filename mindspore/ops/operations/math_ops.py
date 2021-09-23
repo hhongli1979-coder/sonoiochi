@@ -936,7 +936,7 @@ class ReduceProd(_Reduce):
         ValueError: If `axis` is not one of the following: int, tuple or list.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
@@ -1059,6 +1059,52 @@ class CumProd(PrimitiveWithInfer):
             raise ValueError(f"For '{self.name}', the 'axis' cannot be None, but got {axis}.")
 
 
+class Cdist(Primitive):
+    """
+    Computes batched the p norm distance between each pair of the two collections of row vectors.
+
+    Args:
+        p (float): P value for the p norm distance to calculate between each vector pair ∈[0,∞].
+
+    Inputs:
+        - **input_x** (Tensor) - Input tensor of shape :math:`(B, P, M)`.
+          Letter :math:`B` represents 0 or positive int number.
+          When :math:`B` is equal to 0, it means this dimension can be ignored,
+          i.e. shape of the tensor is :math:`(P, M)`.
+        - **input_y** (Tensor) - Input tensor of shape :math:`(B, R, M)`.
+
+    Outputs:
+        Tensor, has the same dtype as `input_x`, which shape is :math:`(B, P, R)`.
+
+    Raises:
+        TypeError: If `input_x` or `input_y` is not a Tensor.
+        TypeError: If dtype of `input_x` or `input_y` is neither float16 nor float32.
+        TypeError: If `p` is not a float.
+        ValueError: If `p` is a negative float.
+        ValueError: If dimension of `input_x` is not the same as `input_y`.
+        ValueError: If dimension of `input_x` or `input_y` is neither 2 or 3.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> input_x = Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32))
+        >>> input_y = Tensor(np.array([[[3.0, 3.0], [3.0, 3.0]]]).astype(np.float32))
+        >>> op = ops.Cdist(p=2.0)
+        >>> output = op(input_x, input_y)
+        >>> print(output)
+        [[[2.8284273 2.8284273]
+          [1.4142137 1.4142137]]]
+    """
+
+    @prim_attr_register
+    def __init__(self, p=2.0):
+        """Initialize Cdist"""
+        validator.check_value_type("p", p, [float], self.name)
+        validator.check_non_negative_float(p, "p", self.name)
+        self.init_prim_io_names(inputs=['input_x', 'input_y'], outputs=['output'])
+
+
 class MatMul(PrimitiveWithCheck):
     r"""
     Multiplies matrix `x` and matrix `y`.
@@ -1117,11 +1163,6 @@ class MatMul(PrimitiveWithCheck):
     def check_shape(self, x1, x2):
         self.check_shape_size(x1, x2)
         cls_name = self.name
-        # expected dimension of x, y, x:[...,a,b] y:[..., c,d], the dim size should be the same except the last two
-        for i in range(len(x1) - 2):
-            if x1[i] != x2[i]:
-                raise ValueError(f"For '{cls_name}', the dim[{i}] of 'x' should be equal to the dim[{i}] of 'y', "
-                                 f"but got 'x[{i}]': {x1[i]} and 'y[{i}]': {x2[i]}.")
 
         # validate whether last two dims satisfying matrix multiply
         x1_last = x1[-2:]
@@ -1150,7 +1191,7 @@ class BatchMatMul(MatMul):
 
         \\text{output}[..., :, :] = \\text{matrix}(x[..., :, :]) * \\text{matrix}(y[..., :, :])
 
-    The two input tensors must have the same rank and the rank must be not less than `3`.
+    The first input tensor must be not less than `3` and the second input must be not less than `2`.
 
     Args:
         transpose_x (bool): If true, the last two dimensions of `x` is transposed before multiplication.
@@ -1214,9 +1255,9 @@ class BatchMatMul(MatMul):
         validator.check_value_type("transpose_b", transpose_b, [bool], cls_name)
 
     def check_shape_size(self, x, y):
-        if len(x) != len(y) or len(x) < 3:
-            raise ValueError(f"For '{self.name}', input 'x', 'y' should be the same dimension size and should be "
-                             f"greater than or equal to 3, but got 'x' size: {len(x)}, 'y' size: {len(y)}.")
+        if len(x) < 3 or len(y) < 2:
+            raise ValueError(f"For '{self.name}', input 'x' should be greater than or equal to 3, input 'y' should "
+                             f"be greater than or equal to 2, but got 'x' size: {len(x)}, 'y' size: {len(y)}.")
 
 
 class CumSum(PrimitiveWithInfer):
@@ -5369,6 +5410,39 @@ class Real(PrimitiveWithInfer):
         elif input_dtype == mstype.tensor_type(mstype.complex128):
             output_dtype = mstype.float64
         return output_dtype
+
+class Complex(Primitive):
+    """
+    Returns a complex Tensor from the real part and the imag part.
+
+    Inputs:
+        - **real** (Tensor) - The real input tensor. types: float32, float64.
+        - **imag** (Tensor) - The imag input tensor. types: float32, float64.
+
+    Outputs:
+        Tensor, has the complex type.
+
+    Raises:
+       TypeError: If the dtype of input is not one of: float32, float64.
+                  If the dtypes of two inputs are not same.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> real = Tensor(np.asarray(1, mindspore.complex64)
+        >>> imag = Tensor(np.asarray(2, mindspore.complex64)
+        >>> complex = ops.Complex()
+        >>> output = complex(real, imag)
+        >>> print(output)
+        (1 + 2j)
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Complex"""
+        self.init_prim_io_names(inputs=['input_real', 'input_imag'], outputs=['output'])
+
 
 class Imag(PrimitiveWithInfer):
     """

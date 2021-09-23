@@ -20,8 +20,13 @@
 #include <map>
 #include <string>
 #include <algorithm>
+#include <numeric>
+#include <deque>
+#include <functional>
 #include "backend/session/session_basic.h"
 #include "backend/session/session_factory.h"
+#include "backend/optimizer/common/optimizer.h"
+#include "backend/optimizer/ascend/enhancer/add_placeholder_for_dynamic_rnn.h"
 #include "cxx_api/factory.h"
 #include "vm/backend.h"
 #include "vm/transform.h"
@@ -33,6 +38,14 @@ namespace mindspore {
 API_FACTORY_REG(ModelImpl, Ascend310, AclModelMulti);
 
 namespace {
+std::map<DataType, size_t> kDtypeMap = {
+  {DataType::kNumberTypeBool, sizeof(bool)},       {DataType::kNumberTypeInt8, sizeof(int8_t)},
+  {DataType::kNumberTypeInt16, sizeof(int16_t)},   {DataType::kNumberTypeInt32, sizeof(int32_t)},
+  {DataType::kNumberTypeInt64, sizeof(int64_t)},   {DataType::kNumberTypeFloat16, sizeof(float16)},
+  {DataType::kNumberTypeFloat32, sizeof(float)},   {DataType::kNumberTypeFloat64, sizeof(double)},
+  {DataType::kNumberTypeUInt8, sizeof(uint8_t)},   {DataType::kNumberTypeUInt16, sizeof(uint16_t)},
+  {DataType::kNumberTypeUInt32, sizeof(uint32_t)}, {DataType::kNumberTypeUInt64, sizeof(uint64_t)}};
+
 class MSTensorRef : public BaseRef {
  public:
   static VectorRef Convert(const std::vector<MSTensor> &tensors) {
@@ -46,14 +59,7 @@ class MSTensorRef : public BaseRef {
     std::vector<MSTensor> res;
     if (utils::isa<VectorRef>(args)) {
       VectorRef args_vec = utils::cast<VectorRef>(args);
-      for (size_t i = 0; i < args_vec.size(); ++i) {
-        const auto &item = args_vec[i];
-        if (!utils::isa<MSTensorRef>(item)) {
-          MS_LOG(EXCEPTION) << "Invalid item " << item.ToString() << " at index " << i;
-        }
-        auto wrapper = utils::cast<MSTensorRef>(item);
-        res.push_back(wrapper.ms_tensor_);
-      }
+      res = ConvertTuple(args_vec);
     } else if (utils::isa<MSTensorRef>(args)) {
       auto wrapper = utils::cast<MSTensorRef>(args);
       res.push_back(wrapper.ms_tensor_);
@@ -82,17 +88,34 @@ class MSTensorRef : public BaseRef {
     if (!utils::isa<MSTensorRef>(other)) {
       return false;
     }
-    return *this == utils::cast<MSTensorRef>(other);
-  }
-
-  bool operator==(MSTensorRef &other) {
-    return (ms_tensor_.Name() == other.ms_tensor_.Name()) && (ms_tensor_.Shape() == other.ms_tensor_.Shape()) &&
-           (ms_tensor_.MutableData() == other.ms_tensor_.MutableData()) &&
-           (ms_tensor_.DataSize() == other.ms_tensor_.DataSize()) &&
-           (ms_tensor_.DataType() == other.ms_tensor_.DataType());
+    auto other_ms_tensor = utils::cast<MSTensorRef>(other).ms_tensor_;
+    auto this_ms_tensor = ms_tensor_;
+    return (this_ms_tensor.Name() == other_ms_tensor.Name()) && (this_ms_tensor.Shape() == other_ms_tensor.Shape()) &&
+           (this_ms_tensor.MutableData() == other_ms_tensor.MutableData()) &&
+           (this_ms_tensor.DataSize() == other_ms_tensor.DataSize()) &&
+           (this_ms_tensor.DataType() == other_ms_tensor.DataType());
   }
 
  private:
+  static std::vector<MSTensor> ConvertTuple(const VectorRef &args) {
+    std::vector<MSTensor> outs;
+    for (size_t i = 0; i < args.size(); ++i) {
+      const auto &item = args[i];
+      if (utils::isa<VectorRef>(item)) {
+        VectorRef args_vec = utils::cast<VectorRef>(args);
+        auto ret = ConvertTuple(args_vec);
+        outs.insert(outs.end(), ret.begin(), ret.end());
+      } else if (utils::isa<MSTensorRef>(item)) {
+        auto wrapper = utils::cast<MSTensorRef>(item);
+        outs.push_back(wrapper.ms_tensor_);
+      } else {
+        MS_LOG(EXCEPTION) << "Invalid BaseRef " << args.ToString()
+                          << " must be MSTensorRef or VectorRef{MSTensorRef...}";
+      }
+    }
+    return outs;
+  }
+
   MSTensor ms_tensor_;
 };
 
@@ -106,7 +129,11 @@ class MultiGraphAclSession : public session::SessionBasic {
   void SetOptions(const std::shared_ptr<AclModelOptions> &options) { options_ = options; }
 
  private:
+  VectorRef ConstructOutputRef(GraphId graph_id, std::deque<MSTensor> *out_tensors);
+  VectorRef ConstructOutputRefByTupleNode(const CNodePtr &tuple_node, std::deque<MSTensor> *out_tensors);
+
   std::map<GraphId, GraphCell> graphs_ = {};
+  std::map<GraphId, KernelGraphPtr> kernel_graphs_ = {};
   std::shared_ptr<AclModelOptions> options_ = nullptr;
 };
 
@@ -130,8 +157,16 @@ GraphId MultiGraphAclSession::CompileGraphImpl(const AnfNodePtrList &lst, const 
     std::shared_ptr<AclModelOptions> options_;
   };
   MS_LOG(INFO) << "Start MultiGraph Compile.";
-  auto kernel_graph = ConstructKernelGraph(lst, outputs, false);
+  // construct kernel graph
+  auto kernel_graph = SessionBasic::ConstructKernelGraph(lst, outputs, false);
   MS_EXCEPTION_IF_NULL(kernel_graph);
+  auto optimizer = std::make_shared<opt::GraphOptimizer>();
+  auto pm = std::make_shared<opt::PassManager>("310_multi_graph_pm");
+  pm->AddPass(std::make_shared<opt::InsertPlaceholderForDynamicRNN>());
+  optimizer->AddPassManager(pm);
+  (void)optimizer->Optimize(kernel_graph);
+  kernel_graph->SetExecOrderByDefault();
+  // concert to om data
   ModelConverter model_converter_;
   model_converter_.set_options(options_);
   FirstGraphModeGuard guard(options_);
@@ -140,6 +175,7 @@ GraphId MultiGraphAclSession::CompileGraphImpl(const AnfNodePtrList &lst, const 
     MS_LOG(ERROR) << "Load MindIR failed.";
     return kMCFailed;
   }
+  // load
   std::shared_ptr<Graph> graph = std::make_shared<Graph>(std::make_shared<Graph::GraphData>(om_data, ModelType::kOM));
   MS_EXCEPTION_IF_NULL(graph);
   auto graph_cell = GraphCell(graph);
@@ -148,6 +184,7 @@ GraphId MultiGraphAclSession::CompileGraphImpl(const AnfNodePtrList &lst, const 
     MS_LOG(EXCEPTION) << "Load failed.";
   }
   graphs_[kernel_graph->graph_id()] = graph_cell;
+  kernel_graphs_[kernel_graph->graph_id()] = kernel_graph;
   MS_LOG(INFO) << "Mulit graph compile success, graph id " << kernel_graph->graph_id();
   return kernel_graph->graph_id();
 }
@@ -164,7 +201,61 @@ void MultiGraphAclSession::RunGraph(GraphId graph_id, const std::vector<MSTensor
   if (ret != kSuccess) {
     MS_LOG(EXCEPTION) << "Graph id " << graph_id << " run failed.";
   }
-  (*outputs) = MSTensorRef::Convert(out_tensors);
+
+  std::deque<MSTensor> out_tensors_deque(out_tensors.begin(), out_tensors.end());
+  (*outputs) = ConstructOutputRef(graph_id, &out_tensors_deque);
+}
+
+VectorRef MultiGraphAclSession::ConstructOutputRef(GraphId graph_id, std::deque<MSTensor> *out_tensors) {
+  MS_EXCEPTION_IF_NULL(out_tensors);
+  VectorRef outs;
+  auto out_nodes = kernel_graphs_[graph_id]->outputs();
+  for (auto &out : out_nodes) {
+    if (out_tensors->empty()) {
+      MS_LOG(EXCEPTION) << "Can not find MSTensor for output node " << out->DebugString();
+    }
+    auto item_with_index = AnfAlgo::VisitKernelWithReturnType(out, 0);
+    auto &anf_node = item_with_index.first;
+    if (AnfAlgo::CheckPrimitiveType(anf_node, prim::kPrimMakeTuple)) {
+      auto cnode = anf_node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
+      outs.emplace_back(ConstructOutputRefByTupleNode(cnode, out_tensors));
+    } else {
+      outs.emplace_back(MSTensorRef(out_tensors->front()));
+      out_tensors->pop_front();
+    }
+  }
+
+  if (!out_tensors->empty()) {
+    MS_LOG(EXCEPTION) << "Number of output size " << outs.size() << " but " << out_tensors->size()
+                      << " MSTensor remained.";
+  }
+
+  return outs;
+}
+
+VectorRef MultiGraphAclSession::ConstructOutputRefByTupleNode(const CNodePtr &tuple_node,
+                                                              std::deque<MSTensor> *out_tensors) {
+  MS_EXCEPTION_IF_NULL(out_tensors);
+  VectorRef outs;
+  for (size_t i = 1; i < tuple_node->inputs().size(); ++i) {
+    auto item_with_index = AnfAlgo::VisitKernelWithReturnType(tuple_node->input(i), 0);
+    auto &anf_node = item_with_index.first;
+    if (out_tensors->empty()) {
+      MS_LOG(EXCEPTION) << "Can not find MSTensor for output node " << anf_node->DebugString();
+    }
+
+    if (AnfAlgo::CheckPrimitiveType(anf_node, prim::kPrimMakeTuple)) {
+      auto cnode = anf_node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
+      outs.emplace_back(ConstructOutputRefByTupleNode(cnode, out_tensors));
+    } else {
+      outs.emplace_back(MSTensorRef(out_tensors->front()));
+      out_tensors->pop_front();
+    }
+  }
+
+  return outs;
 }
 
 class AclBackend : public compile::MsBackend {
@@ -369,6 +460,8 @@ Status AclModelMulti::Build() {
                          return abstract;
                        });
   (void)InferMindir(ModelImpl::GetFuncGraph(), broaded_args);
+  // set output
+  SetOutput();
   // create vm
   auto backend = CreateBackend(std::make_shared<AclModelOptions>(model_context_));
   auto context_ptr = MsContext::GetInstance();
@@ -446,6 +539,51 @@ void AclModelMulti::SetInputs() {
     }
   } else {
     MS_LOG(DEBUG) << "inputs_ has been set.";
+  }
+}
+
+void AclModelMulti::SetOutput() {
+  if (outputs_.empty()) {
+    auto fg = ModelImpl::GetFuncGraph();
+    MS_EXCEPTION_IF_NULL(fg);
+    const auto output = fg->output();
+    MS_EXCEPTION_IF_NULL(output);
+    auto abs = output->abstract();
+    MS_EXCEPTION_IF_NULL(abs);
+
+    // DataType
+    DataType type_id;
+    if (abs->isa<abstract::AbstractTensor>()) {
+      auto abs_tensor = abs->cast<abstract::AbstractTensorPtr>();
+      auto ele = abs_tensor->element();
+      MS_EXCEPTION_IF_NULL(ele);
+      MS_EXCEPTION_IF_NULL(ele->GetTypeTrack());
+      type_id = static_cast<DataType>(ele->GetTypeTrack()->type_id());
+    } else {
+      MS_EXCEPTION_IF_NULL(abs->GetTypeTrack());
+      type_id = static_cast<DataType>(abs->GetTypeTrack()->type_id());
+    }
+    // Shape
+    auto shape_track = abs->GetShapeTrack();
+    MS_EXCEPTION_IF_NULL(shape_track);
+    std::vector<int64_t> shape = {};
+    if (shape_track->isa<abstract::Shape>()) {
+      auto shapeptr = shape_track->cast<abstract::ShapePtr>();
+      shape = static_cast<std::vector<int64_t>>(shapeptr->shape());
+    }
+    // Size
+    size_t ato_size = 0;
+    if (kDtypeMap.find(type_id) != kDtypeMap.end()) {
+      ato_size = kDtypeMap[type_id];
+    }
+    int64_t ele_num = std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<int64_t>());
+    size_t size = ato_size * ele_num;
+    // create tensor
+    auto output_tensor = MSTensor::CreateTensor("", type_id, shape, nullptr, size);
+    outputs_.emplace_back(*output_tensor);
+    MSTensor::DestroyTensorPtr(output_tensor);
+  } else {
+    MS_LOG(DEBUG) << "outputs_ has been set.";
   }
 }
 
