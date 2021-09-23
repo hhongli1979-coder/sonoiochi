@@ -17,7 +17,7 @@
 import mindspore.nn as nn
 
 from mindspore.ops import operations as P
-from mindspore.nn.probablity.zhusuan.framework import BayesianNet
+from mindspore.nn.probability.zhusuan.framework import BayesianNet
 
 
 class ELBO(nn.Cell):
