@@ -27,6 +27,132 @@ from .._utils import get_broadcast_shape
 from ..primitive import Primitive, PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_register, _run_op
 
 
+class TensorProd(PrimitiveWithInfer):
+    """
+    Adds two input tensors element-wise.
+    """
+    @prim_attr_register
+    def __init__(self, axis='', keep_dims=False):
+        validator.check_value_type('axis', axis, [int, str], self.name)
+        validator.check_value_type('keep_dims', keep_dims, [bool], self.name)
+        self.axis = axis
+        self.keep_dims = keep_dims
+        self.add_prim_attr('axis', self.axis)
+        self.add_prim_attr('keep_dims', self.keep_dims)
+        self.init_prim_io_names(inputs=['x'], outputs=['y'])
+
+    def infer_shape(self, x_shape):
+        x_shape.pop(self.axis)
+
+        return x_shape
+
+    def infer_dtype(self, x_dtype):
+
+        return x_dtype
+
+
+class Eigh(PrimitiveWithInfer):
+    """
+    Return the eigenvalues and eigenvectors of a complexHermitian or real symmetric matrix
+
+    math:
+        det(X * W  - V*W) = 0
+        where W is the eigenvalues of input tensor X, V is the eigenvectors of input tensor X.
+
+    Args:
+        UPLO (str): Specifies whether the calculation is done with the lower triangular part of a (‘L’, default) or
+            the upper triangular part (‘U’). Irrespective of this value only the real parts of the diagonal
+            will be considered in the computation to preserve the notion of a Hermitian matrix. It therefore
+            follows that the imaginary part of the iagonal will always be treated as zero.
+
+    Inputs:
+        - **x** (Tensor) - The input tensor. support float16, float32 or float64 data type. the shape of x is (N,M,M),
+          where N is the batch
+
+    Outputs:
+        Tuple of 2 Tensors, has the same dtype of input tensor.
+        - **w** (Tensor) - the shape is (N, M), eigenvalues in ascending order, each repeated according to its
+          multiplicity.
+        - **v** (Tensor) - the shape of v is (N,M,M), column v[:, i] is the eigenvector corresponding to the
+          eigenvalue w[i]. Will return a matrix object if a is a matrix object.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> x = Tensor([[3.5,0.5,0],[0.5,3.5,0],[0,0,2]], mindspore.float32)
+        >>> W,V = ops.Eigh(UPLO="L")(x)
+        >>> print(W)
+        [2.        3.        3.9999998]
+        >>> print(V)
+        [[ 0.          0.          1.        ]
+        [ 0.70710677 -0.70710677  0.        ]
+        [ 0.70710677  0.70710677  0.        ]]
+    """
+
+    @prim_attr_register
+    def __init__(self, UPLO='L'):
+        """Initialize Log1p."""
+        self.uplo = UPLO
+        validator.check_value_type("UPLO", UPLO, [str], self.name)
+        self.init_prim_io_names(inputs=['x'], outputs=['y1', 'y2'])
+
+    def infer_shape(self, x_shape):
+        if len(x_shape) == 2:
+            return [x_shape[-1]], x_shape
+        return x_shape[:-1], x_shape
+
+    def infer_dtype(self, x_dtype):
+
+        return x_dtype, x_dtype
+
+
+class GatherBatch(PrimitiveWithInfer):
+    r"""
+    Returns a slice of the input tensor based on the specified indices and axis.
+
+    Slices the input tensor base on the indices at specified axis. See the following example for more clear.
+
+    Inputs:
+        - **input_params** (Tensor) - The shape of tensor is :math:`(N, x_1, x_2, ..., x_R)`.
+          The original Tensor, where the N is the batch number.
+        - **input_indices** (Tensor) - The shape of tensor is :math:`(N, y_1, y_2, ..., y_S)`.
+          Specifies the indices of elements of the original Tensor. Must be in the range
+          `[0, input_param.shape[1 + axis])`. The data type can be int32 or int64.
+        - **axis** (int) - Specifies the dimension index to gather indices.
+
+    Outputs:
+        Tensor, the shape of tensor is
+        :math:`input\_params.shape[:axis + 1] + input\_indices.shape + input\_params.shape[axis + 2:]`.
+
+    Raises:
+        TypeError: If `axis` is not an int.
+        TypeError: If `input_indices` is not an int.
+
+    Supported Platforms:
+        ``GPU``
+    """
+    @prim_attr_register
+    def __init__(self, axis=0, batch=1):
+        self.axis = axis
+        self.batch = batch
+        self.add_prim_attr("axis", self.axis)
+        self.add_prim_attr("batch", self.batch)
+        self.init_prim_io_names(inputs=['params', 'indices'], outputs=['output'])
+
+    def infer_shape(self, params_shape, indices_shape):
+        if self.axis < 0:
+            axis = len(params_shape) + self.axis - self.batch
+        else:
+            axis = self.axis
+
+        return params_shape[:axis + self.batch] + indices_shape[self.batch:] + params_shape[axis + 1 + self.batch:]
+
+    def infer_dtype(self, params_dtype, indices_dtype):
+
+        return params_dtype
+
+
 def _infer_shape_reduce(x, axis, keep_dims, prim_name):
     """Common infer for reduce operator"""
 

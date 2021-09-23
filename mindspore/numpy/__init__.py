@@ -57,7 +57,7 @@ from .math_ops import (mean, inner, add, subtract, multiply, divide, true_divide
                        interp, sum_, corrcoef, gradient, sign, copysign, digitize, bincount, histogram,
                        histogramdd, histogram2d, matrix_power, around, polyadd, polysub, polyval,
                        polyder, polymul, polyint, result_type, unwrap, cumprod, ravel_multi_index,
-                       norm, bitwise_and, bitwise_or, bitwise_xor, invert, rint, correlate, radians)
+                       norm, bitwise_and, bitwise_or, bitwise_xor, invert, rint, correlate, radians, eigh)
 from .logic_ops import (not_equal, less_equal, less, greater_equal, greater, equal, isfinite,
                         isnan, isinf, isposinf, isneginf, isscalar, logical_and, logical_not,
                         logical_or, logical_xor, in1d, isin, isclose, signbit, sometrue,
@@ -106,7 +106,7 @@ math_module = ['mean', 'inner', 'add', 'subtract', 'multiply', 'divide', 'true_d
                'copysign', 'radians', 'digitize', 'bincount', 'histogram', 'histogramdd', 'histogram2d',
                'polyadd', 'polysub', 'polyval', 'polyder', 'polymul', 'polyint', 'result_type',
                'unwrap', 'cumprod', 'ravel_multi_index', 'norm', 'bitwise_and', 'bitwise_or',
-               'bitwise_xor', 'invert', 'bitwise_not', 'rint', "correlate"]
+               'bitwise_xor', 'invert', 'bitwise_not', 'rint', "correlate", "eigh"]
 
 logic_module = ['not_equal', 'less_equal', 'less', 'greater_equal', 'greater', 'equal', 'isfinite',
                 'isnan', 'isinf', 'isposinf', 'isneginf', 'isscalar', 'logical_and', 'logical_not',
