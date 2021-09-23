@@ -37,11 +37,13 @@ def conv3x3(in_planes, out_planes, stride=1):
 
 
 class NoneCell(nn.Cell):
+    """Cell doing nothing."""
     def __init__(self):
         super(NoneCell, self).__init__()
         self.name = "NoneCell"
 
     def construct(self, x):
+        """NoneCell construction."""
         return x
 
 
@@ -148,7 +150,7 @@ class HighResolutionModule(nn.Cell):
         self.add = ops.Add()
         self.resize_bilinear = nn.ResizeBilinear()
 
-    def _check_branches(self, num_branches, blocks, num_blocks, num_inchannels, num_channels):
+    def _check_branches(self, num_branches, num_blocks, num_inchannels, num_channels):
         """Check branches."""
         if num_branches != len(num_blocks):
             error_msg = 'NUM_BRANCHES({}) <> NUM_BLOCKS({})'.format(
@@ -194,6 +196,7 @@ class HighResolutionModule(nn.Cell):
         return nn.SequentialCell(layers)
 
     def _make_branches(self, num_branches, block, num_blocks, num_channels):
+        """Make branches in parallel layer."""
         branches = []
 
         for i in range(num_branches):
@@ -250,6 +253,7 @@ class HighResolutionModule(nn.Cell):
         return nn.CellList(fuse_layers)
 
     def get_num_inchannels(self):
+        """Get the number of in_channels."""
         return self.num_inchannels
 
     def construct(self, x):
@@ -287,7 +291,7 @@ blocks_dict = {
 
 class HighResolutionNet(nn.Cell):
     """HRNet definition."""
-    def __init__(self, config, **kwargs):
+    def __init__(self, config):
         extra = config.model.extra
         super(HighResolutionNet, self).__init__()
 
@@ -503,7 +507,7 @@ class HighResolutionNet(nn.Cell):
 
 def get_seg_model(cfg, **kwargs):
     """Create HRNet object, and initialize it by initializer or checkpoint."""
-    model = HighResolutionNet(cfg, **kwargs)
+    model = HighResolutionNet(cfg)
     for _, cell in model.cells_and_names():
         if isinstance(cell, nn.Conv2d):
             cell.weight.set_data(initializer.initializer(initializer.TruncatedNormal(sigma=0.001),

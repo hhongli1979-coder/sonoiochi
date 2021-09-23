@@ -51,7 +51,7 @@ using mindspore::kSuccess;
 using mindspore::MSTensor;
 using mindspore::dataset::Execute;
 
-DEFINE_string(mindir_path, "", "mindir path");
+DEFINE_string(mindir_path, "./hrnet-v2-w48.mindir", "mindir path");
 DEFINE_string(dataset_path, ".", "dataset path");
 DEFINE_int32(device_id, 0, "device id");
 
@@ -85,8 +85,8 @@ int main(int argc, char **argv) {
     for (size_t i = 0; i < size; ++i) {
         struct timeval start = {0};
         struct timeval end = {0};
-        double startTimeMs;
-        double endTimeMs;
+        double startTimeMs = 0;
+        double endTimeMs = 0;
         std::vector<MSTensor> inputs;
         std::vector<MSTensor> outputs;
         std::cout << "==> Image: " << all_files[i] << std::endl;

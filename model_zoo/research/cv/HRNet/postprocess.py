@@ -23,6 +23,7 @@ from src.config import config_hrnetv2_w48 as config
 
 
 def parse_args():
+    """Get arguments from command-line."""
     parser = argparse.ArgumentParser(description="HRNet Semantic Segmentation 310 Inference.")
     parser.add_argument("--result_path", type=str, default="./result_Files", help="Storage path of pred bin.")
     parser.add_argument("--label_path", type=str, help="Storage path of label bin.")
@@ -54,6 +55,7 @@ def get_confusion_matrix(label, output, shape, num_class, ignore=-1):
 
 
 def main(args):
+    """Main function for mIoU calculation."""
     result_list = os.listdir(args.label_path)
     num_classes = config.dataset.num_classes
     confusion_matrix = np.zeros((num_classes, num_classes))

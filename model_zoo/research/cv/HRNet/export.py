@@ -24,6 +24,7 @@ from src.config import config_hrnetv2_w48 as config
 
 
 def main():
+    """Export mindir for 310 inference."""
     parser = argparse.ArgumentParser("HRNet Semantic Segmentation exporting.")
     parser.add_argument("--device_id", type=int, default=0, help="Device ID. ")
     parser.add_argument("--checkpoint_file", type=str, help="Checkpoint file path. ")

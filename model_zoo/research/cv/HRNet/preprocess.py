@@ -21,6 +21,7 @@ from src.config import config_hrnetv2_w48 as config
 
 
 def parse_args():
+    """Get arguments from command-line."""
     parser = argparse.ArgumentParser(description="Cityscapes preprocess for HRNet-seg.")
     parser.add_argument("--data_path", type=str, help="Storage path of dataset.")
     parser.add_argument("--output_path", type=str, help="Storage path of bin files.")
@@ -30,6 +31,7 @@ def parse_args():
 
 
 def export_cityscapes_to_bin(args):
+    """Convert data format from png to bin."""
     image_path = os.path.join(args.output_path, "image")
     label_path = os.path.join(args.output_path, "label")
     os.makedirs(image_path)

@@ -15,6 +15,7 @@
 
 """Moxing adapter for ModelArts"""
 import os
+import time
 import functools
 from mindspore import context
 from src.config import show_config
@@ -24,21 +25,25 @@ _global_sync_count = 0
 
 
 def get_device_id():
+    """Get device id."""
     device_id = os.getenv('DEVICE_ID', '0')
     return int(device_id)
 
 
 def get_device_num():
+    """Get number of devices."""
     device_num = os.getenv('RANK_SIZE', '1')
     return int(device_num)
 
 
 def get_rank_id():
+    """Get rank id."""
     global_rank_id = os.getenv('RANK_ID', '0')
     return int(global_rank_id)
 
 
 def get_job_id():
+    """Get job id."""
     job_id = os.getenv('JOB_ID')
     job_id = job_id if job_id != "" else "default"
     return job_id
@@ -50,7 +55,6 @@ def sync_data(from_path, to_path):
     Upload data from local directory to remote obs in contrast.
     """
     import moxing as mox
-    import time
     global _global_sync_count
     sync_lock = "/tmp/copy_sync.lock" + str(_global_sync_count)
     _global_sync_count += 1
@@ -80,8 +84,10 @@ def moxing_wrapper(config, pre_process=None, post_process=None):
     Moxing wrapper to download dataset and upload outputs.
     """
     def wrapper(run_func):
+        """Moxing wrapper."""
         @functools.wraps(run_func)
         def wrapped_func(*args, **kwargs):
+            """Moxing wrapper function."""
             # Download data from data_url
             if config.modelarts:
                 if config.data_url:

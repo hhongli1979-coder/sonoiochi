@@ -34,7 +34,7 @@ class Cityscapes(BaseDataset):
                  flip=False,
                  ignore_label=-1,
                  base_size=2048,
-                 crop_size=(512, 1024),
+                 crop_size=None,
                  downsample_rate=1,
                  scale_factor=16,
                  mean=None,
@@ -56,7 +56,7 @@ class Cityscapes(BaseDataset):
         list_file = open(self.list_path)
         img_list = [line.strip().split() for line in list_file]
         list_file.close()
-        self.img_list = [(self.root+"/"+vector[0], self.root+"/"+vector[1]) for vector in img_list]
+        self.img_list = [(self.root + "/" + vector[0], self.root + "/" + vector[1]) for vector in img_list]
         self._number = len(self.img_list)
 
         if num_samples:

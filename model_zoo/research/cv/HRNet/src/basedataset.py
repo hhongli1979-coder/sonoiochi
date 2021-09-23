@@ -23,12 +23,12 @@ from mindspore import Tensor
 from mindspore.common import dtype
 
 
-class BaseDataset:
+class BaseDataset(object):
     """Base dataset generator class."""
     def __init__(self,
                  ignore_label=-1,
                  base_size=2048,
-                 crop_size=(512, 1024),
+                 crop_size=None,
                  downsample_rate=1,
                  scale_factor=16,
                  mean=None,
