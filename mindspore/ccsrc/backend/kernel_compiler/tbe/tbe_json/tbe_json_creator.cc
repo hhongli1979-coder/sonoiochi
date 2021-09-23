@@ -172,7 +172,7 @@ bool ParseAttrDefaultValue(const std::string &type, const std::string &value, nl
 bool TbeJsonCreator::GenComputeJson(const AnfNodePtr &anf_node, nlohmann::json *compute_json) {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(compute_json);
-  MS_LOG(DEBUG) << "Start.";
+  MS_LOG(DEBUG) << "Start for " << anf_node->fullname_with_scope();
 
   if (!GenInputsJson(anf_node, compute_json)) {
     MS_LOG(ERROR) << "generate inputs json failed, node full name:" << anf_node->fullname_with_scope();

@@ -26,6 +26,7 @@
 #include "backend/kernel_compiler/tbe/tbe_dynaminc_shape_util.h"
 #include "backend/kernel_compiler/tbe/tbe_kernel_build.h"
 #include "backend/kernel_compiler/tbe/ascend_kernel_compile.h"
+#include "backend/kernel_compiler/tbe/tbe_json/single_tbe_json_creator.h"
 #include "backend/kernel_compiler/tbe/tbe_kernel_select/common_utils.h"
 #include "backend/kernel_compiler/tbe/tbe_kernel_select/tbe_kernel_broadcast_selecter.h"
 #include "backend/kernel_compiler/tbe/tbe_kernel_select/tbe_kernel_reduce_selecter.h"
@@ -54,17 +55,53 @@ void TbeMetadataInfo(const CNodePtr &kernel_node, std::vector<std::shared_ptr<Ke
 TbeKernelSelect::TbeKernelSelect(CNodePtr kernel_node, std::vector<std::shared_ptr<KernelBuildInfo>> *kernel_info_list)
     : cnode_ptr_(std::move(kernel_node)), kernel_info_list_(kernel_info_list) {}
 
+std::string TbeKernelSelect::GetKernelHashName() {
+  nlohmann::json kernel_json;
+  std::string old_build = common::GetEnv("MS_OLD_BUILD_PROCESS");
+  std::string kernel_hash_name;
+  if (!old_build.empty()) {
+    TbeKernelJsonCreator creator(OP_SELECT_FORMAT);
+    bool ret = creator.GenTbeSingleKernelJson(cnode_ptr_, &kernel_json);
+    if (!ret) {
+      MS_LOG(EXCEPTION) << "GenTbeSingleKernelJson failed for " << cnode_ptr_->fullname_with_scope();
+    }
+    kernel_hash_name = creator.json_name();
+  } else {
+    auto json_creator = std::make_shared<SelectTbeJsonCreator>();
+    MS_EXCEPTION_IF_NULL(json_creator);
+    bool ret = json_creator->GenJson(cnode_ptr_, &kernel_json);
+    if (!ret) {
+      MS_LOG(EXCEPTION) << "Gen select json failed. [" << cnode_ptr_->fullname_with_scope() << "]";
+    }
+    kernel_hash_name = json_creator->GetJsonName();
+  }
+  return kernel_hash_name;
+}
+
 void TbeKernelSelect::TbeMetadataInfoEx() {
   MS_EXCEPTION_IF_NULL(cnode_ptr_);
   MS_EXCEPTION_IF_NULL(kernel_info_list_);
+  MS_LOG(DEBUG) << "Get select kernel info for node " << cnode_ptr_->fullname_with_scope();
   node_name_ = AnfAlgo::GetCNodeName(cnode_ptr_);
-
   auto op_info_ptr = tbe::TbeDynamicShapeUtil::FindOp(node_name_, cnode_ptr_);
   if (!op_info_ptr) {
     return;
   }
   if (!TbePropertyChecker::CheckTbeProperties(cnode_ptr_)) {
     MS_LOG(INFO) << "Warning: node(" << cnode_ptr_->fullname_with_scope() << ") not support tbe aicore.";
+    return;
+  }
+
+  static std::map<std::string, std::vector<std::shared_ptr<KernelBuildInfo>>> select_cache;
+  auto kernel_hash_name = GetKernelHashName();
+  auto iter = select_cache.find(kernel_hash_name);
+  if (iter != select_cache.end()) {
+    for (auto cache_info : iter->second) {
+      auto builder = KernelBuildInfo::KernelBuildInfoBuilder(cache_info);
+      kernel_info_list_->emplace_back(builder.Build());
+    }
+    MS_LOG(DEBUG) << "Select kernel cache hit " << kernel_hash_name << " for node "
+                  << cnode_ptr_->fullname_with_scope();
     return;
   }
 
@@ -81,11 +118,16 @@ void TbeKernelSelect::TbeMetadataInfoEx() {
     } else if (pattern == kReducePattern) {
       GetReducePatternKernelInfo(*op_info_ptr);
     } else {
-      MS_LOG(INFO) << "Warning: op pattern is invailed.";
+      MS_LOG(INFO) << "Warning: op pattern is invalid.";
     }
   }
   // check support
   FilterInVaildKernelInfo(*op_info_ptr);
+  for (auto kernel_info : *kernel_info_list_) {
+    auto builder = KernelBuildInfo::KernelBuildInfoBuilder(kernel_info);
+    select_cache[kernel_hash_name].emplace_back(builder.Build());
+  }
+  MS_LOG(DEBUG) << "Add select kernel cache " << kernel_hash_name << " from node " << cnode_ptr_->fullname_with_scope();
 }
 
 void TbeKernelSelect::GetCommonPatternKernelInfo(const OpInfo &op_info) {
