@@ -28,6 +28,10 @@
 namespace mindspore {
 namespace ops {
 namespace {
+const std::string begin_name = "begin";
+const std::string end_name = "end";
+const std::string stride_name = "stride";
+
 std::vector<int64_t> TenToTwo(int64_t num) {
   std::vector<int64_t> output;
   if (num == 0) {
@@ -42,12 +46,58 @@ std::vector<int64_t> TenToTwo(int64_t num) {
   return output;
 }
 
-int64_t get_stride_with_not_zero(int64_t start_pos, int64_t end_pos, int64_t strides) {
+std::vector<int64_t> GetTensorValue(const tensor::TensorPtr &tensor) {
+  auto data = reinterpret_cast<int64_t *>(tensor->data_c());
+  std::vector<int64_t> tensor_value{data, data + tensor->DataSize()};
+  return tensor_value;
+}
+
+int64_t ComputeSlicingLength(int64_t start_pos, int64_t end_pos, int64_t strides, int64_t x_dim) {
   int64_t slicing_length = 0;
-  if (strides != 0) {
-    slicing_length = 1 + (end_pos + 1 - start_pos) / strides;
+  if (strides > 0) {
+    if ((start_pos >= x_dim) || end_pos < -x_dim) {
+      slicing_length = 0;
+    } else {
+      if (-x_dim <= start_pos && start_pos < 0) {
+        start_pos += x_dim;
+      }
+      if (start_pos < -x_dim) {
+        start_pos = 0;
+      }
+      if (-x_dim <= end_pos && end_pos < 0) {
+        end_pos += x_dim;
+      }
+      if (end_pos > x_dim) {
+        end_pos = x_dim;
+      }
+      if (start_pos > end_pos) {
+        slicing_length = 0;
+      } else {
+        slicing_length = 1 + (end_pos - 1 - start_pos) / strides;
+      }
+    }
   } else {
-    MS_EXCEPTION(ValueError) << "the strides must be non-zero but got " << strides;
+    if (start_pos < -x_dim || end_pos >= x_dim) {
+      slicing_length = 0;
+    } else {
+      if (start_pos > 0 && start_pos < x_dim) {
+        start_pos += -x_dim;
+      }
+      if (start_pos >= x_dim) {
+        start_pos = -1;
+      }
+      if (end_pos >= 0 && end_pos < x_dim) {
+        end_pos += -x_dim;
+      }
+      if (end_pos < -x_dim - 1) {
+        end_pos = -x_dim - 1;
+      }
+      if (start_pos <= end_pos) {
+        slicing_length = 0;
+      } else {
+        slicing_length = 1 + (end_pos + 1 - start_pos) / strides;
+      }
+    }
   }
   return slicing_length;
 }
@@ -60,8 +110,6 @@ void EllipsisInferShape(const PrimitivePtr &primitive, const std::vector<int64_t
     return;
   }
   MS_EXCEPTION_IF_NULL(primitive);
-  auto strided_slice_prim = primitive->cast<PrimStridedSlicePtr>();
-  MS_EXCEPTION_IF_NULL(strided_slice_prim);
   size_t x_rank = x_shape.size();
   size_t slice_len = begin_v.size();
   std::vector<int64_t> begin_pos = TenToTwo(GetValue<int64_t>(primitive->GetAttr(kBeginMask)));
@@ -109,7 +157,7 @@ void EllipsisInferShape(const PrimitivePtr &primitive, const std::vector<int64_t
       i += 1;
       continue;
     }
-    int64_t slicing_length = strided_slice_prim->compute_slicing_length(start, finish, strides, x_dim_size);
+    int64_t slicing_length = ComputeSlicingLength(start, finish, strides, x_dim_size);
     infer_shape->push_back(slicing_length);
     i += 1;
     j += 1;
@@ -117,25 +165,26 @@ void EllipsisInferShape(const PrimitivePtr &primitive, const std::vector<int64_t
   return;
 }
 
-const std::vector<int64_t> CheckAndGetValidStrides(const AbstractBasePtr &stride_arg) {
-  MS_EXCEPTION_IF_NULL(stride_arg);
-  auto temp_strides = stride_arg->cast<abstract::AbstractTuplePtr>()->BuildValue();
-  MS_EXCEPTION_IF_NULL(temp_strides);
-  auto strides = GetValue<std::vector<int64_t>>(temp_strides);
-  if (std::any_of(strides.begin(), strides.end(), [](int64_t stride) { return stride == 0; })) {
-    MS_EXCEPTION(ValueError) << "StridedSlice's input strides cannot contain 0.";
-  }
-  return strides;
-}
-
 std::vector<int64_t> ComputeInferShape(const PrimitivePtr &primitive, const std::vector<int64_t> &begin_v,
                                        const std::vector<int64_t> &end_v, const std::vector<int64_t> &x_shape,
-                                       const std::vector<int64_t> &strides_v) {
-  std::vector<int64_t> begin_pos = TenToTwo(GetValue<int64_t>(primitive->GetAttr(kBeginMask)));
-  std::vector<int64_t> end_pos = TenToTwo(GetValue<int64_t>(primitive->GetAttr(kEndMask)));
-  std::vector<int64_t> ellipsis_pos = TenToTwo(GetValue<int64_t>(primitive->GetAttr(kEllipsisMask)));
-  std::vector<int64_t> new_axis_pos = TenToTwo(GetValue<int64_t>(primitive->GetAttr(kNewAxisMask)));
-  std::vector<int64_t> shrink_axis_pos = TenToTwo(GetValue<int64_t>(primitive->GetAttr(kShrinkAxisMask)));
+                                       const std::vector<int64_t> &strides_v, bool slice_dynamic) {
+  auto begin_mask = GetValue<int64_t>(primitive->GetAttr(kBeginMask));
+  auto end_mask = GetValue<int64_t>(primitive->GetAttr(kEndMask));
+  auto ellipsis_mask = GetValue<int64_t>(primitive->GetAttr(kEllipsisMask));
+  auto new_axis_mask = GetValue<int64_t>(primitive->GetAttr(kNewAxisMask));
+  auto shrink_axis_mask = GetValue<int64_t>(primitive->GetAttr(kShrinkAxisMask));
+
+  if (slice_dynamic) {
+    if (begin_mask != 0 || end_mask != 0 || ellipsis_mask != 0 || new_axis_mask != 0 || shrink_axis_mask != 0) {
+      MS_EXCEPTION(ValueError) << "When slice dynamic, mask is currently not supported.";
+    }
+  }
+  std::vector<int64_t> begin_pos = TenToTwo(begin_mask);
+  std::vector<int64_t> end_pos = TenToTwo(end_mask);
+  std::vector<int64_t> ellipsis_pos = TenToTwo(ellipsis_mask);
+  std::vector<int64_t> new_axis_pos = TenToTwo(new_axis_mask);
+  std::vector<int64_t> shrink_axis_pos = TenToTwo(shrink_axis_mask);
+
   size_t i = 0;
   size_t j = 0;
   int64_t start;
@@ -146,13 +195,15 @@ std::vector<int64_t> ComputeInferShape(const PrimitivePtr &primitive, const std:
   std::vector<int64_t> infer_shape;
   size_t slice_len = begin_v.size();
   size_t x_rank = x_shape.size();
-  (void)CheckAndConvertUtils::CheckInteger("end_v size", SizeToLong(end_v.size()), kGreaterEqual, SizeToLong(slice_len),
-                                           primitive->name());
-  (void)CheckAndConvertUtils::CheckInteger("strides_v size", SizeToLong(strides_v.size()), kGreaterEqual,
-                                           SizeToLong(slice_len), primitive->name());
   while (i < x_rank || j < slice_len) {
     int64_t x_dim_size = x_shape[i];
     if (j < slice_len) {
+      if (slice_dynamic) {
+        infer_shape.push_back(-1);
+        i += 1;
+        j += 1;
+        continue;
+      }
       start = begin_v[j];
       finish = end_v[j];
       strides = strides_v[j];
@@ -184,9 +235,7 @@ std::vector<int64_t> ComputeInferShape(const PrimitivePtr &primitive, const std:
       finish = x_shape[0];
       strides = 1;
     }
-    auto strided_slice_prim = primitive->cast<PrimStridedSlicePtr>();
-    MS_EXCEPTION_IF_NULL(strided_slice_prim);
-    slicing_length = strided_slice_prim->compute_slicing_length(start, finish, strides, x_dim_size);
+    slicing_length = ComputeSlicingLength(start, finish, strides, x_dim_size);
     infer_shape.push_back(slicing_length);
     i += 1;
     j += 1;
@@ -195,31 +244,63 @@ std::vector<int64_t> ComputeInferShape(const PrimitivePtr &primitive, const std:
   return infer_shape;
 }
 
+bool CheckAndGetDynamicSlice(const AbstractBasePtr &input_arg, const std::string &arg_name, ShapeVector &slice_value) {
+  auto temp_value = input_arg->BuildValue();
+  MS_EXCEPTION_IF_NULL(temp_value);
+
+  if (input_arg->isa<abstract::AbstractTuple>()) {
+    if (!temp_value->isa<Int64Imm>()) {
+      MS_EXCEPTION(TypeError) << "For StridedSlice, elements of begin, end and stride must be int64.";
+    }
+    slice_value = GetValue<std::vector<int64_t>>(temp_value);
+  } else if (input_arg->isa<abstract::AbstractTensor>()) {
+    if (!temp_value->isa<tensor::Tensor>()) {
+      return true;
+    }
+    auto value = temp_value->cast<tensor::TensorPtr>();
+    slice_value = GetTensorValue(value);
+  } else {
+    MS_EXCEPTION(TypeError) << "For StridedSlice, begin, end and stride must be tuple or Tensor.";
+  }
+
+  if (arg_name == stride_name) {
+    if (std::any_of(slice_value.begin(), slice_value.end(), [](int64_t stride_value) { return stride_value == 0; })) {
+      MS_EXCEPTION(ValueError) << "StridedSlice's input strides cannot contain 0.";
+    }
+  }
+  return false;
+}
+
 abstract::ShapePtr StridedSliceInferShape(const PrimitivePtr &primitive,
                                           const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto tuple_begin_v = input_args[kInputIndex1]->cast<abstract::AbstractTuplePtr>();
-  MS_EXCEPTION_IF_NULL(tuple_begin_v);
-  auto temp_begin_v = tuple_begin_v->BuildValue();
-  MS_EXCEPTION_IF_NULL(temp_begin_v);
-  auto begin_v = GetValue<std::vector<int64_t>>(temp_begin_v);
+  auto prim_name = primitive->name();
+  ShapeVector begin_v;
+  ShapeVector end_v;
+  ShapeVector strides_v;
+  bool slice_dynamic = false;
+  bool begin_dynamic = CheckAndGetDynamicSlice(input_args[1], begin_name, begin_v);
+  bool end_dynamic = CheckAndGetDynamicSlice(input_args[2], end_name, end_v);
+  bool stride_dynamic = CheckAndGetDynamicSlice(input_args[3], stride_name, strides_v);
+  if (begin_dynamic || end_dynamic || stride_dynamic) {
+    slice_dynamic = true;
+  }
 
-  auto tuple_end_v = input_args[kInputIndex2]->cast<abstract::AbstractTuplePtr>();
-  MS_EXCEPTION_IF_NULL(tuple_end_v);
-  auto temp_end_v = tuple_end_v->BuildValue();
-  MS_EXCEPTION_IF_NULL(temp_end_v);
-  auto end_v = GetValue<std::vector<int64_t>>(temp_end_v);
-  auto strides_v = CheckAndGetValidStrides(input_args[kInputIndex3]);
-
-  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
-  auto min_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kMinShape];
-  auto max_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kMaxShape];
-  auto ret_in_shape = ComputeInferShape(primitive, begin_v, end_v, x_shape, strides_v);
-  if (min_shape.empty() || max_shape.empty()) {
+  const int64_t x_index = 0;
+  auto x_shape = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, x_index);
+  //(void)CheckAndConvertUtils::CheckInteger("end_v size", SizeToLong(end_v.size()), kGreaterEqual, SizeToLong(slice_len),
+  //                                         primitive->name());
+  //(void)CheckAndConvertUtils::CheckInteger("strides_v size", SizeToLong(strides_v.size()), kGreaterEqual,
+  //                                         SizeToLong(slice_len), primitive->name());
+  auto ret_in_shape = ComputeInferShape(primitive, begin_v, end_v, x_shape->shape(), strides_v, slice_dynamic);
+  if (x_shape->IsDynamic()) {
+    MS_EXCEPTION(ValueError) << "input x dynamic shape is currently not supported.";
+  }
+  if (!slice_dynamic) {
     return std::make_shared<abstract::Shape>(ret_in_shape);
   }
-  auto ret_min_shape = ComputeInferShape(primitive, begin_v, end_v, min_shape, strides_v);
-  auto ret_max_shape = ComputeInferShape(primitive, begin_v, end_v, max_shape, strides_v);
+  ShapeVector ret_min_shape(x_shape->shape().size(), 1);
+  ShapeVector ret_max_shape = x_shape->shape();
   return std::make_shared<abstract::Shape>(ret_in_shape, ret_min_shape, ret_max_shape);
 }
 
@@ -282,56 +363,6 @@ void StridedSlice::Init(const int64_t begin_mask, const int64_t end_mask, const 
   this->set_ellipsis_mask(ellipsis_mask);
   this->set_new_axis_mask(new_axis_mask);
   this->set_shrink_axis_mask(shrink_axis_mask);
-}
-
-int64_t StridedSlice::compute_slicing_length(int64_t start_pos, int64_t end_pos, int64_t strides, int64_t x_dim) const {
-  int64_t slicing_length = 0;
-  if (strides > 0) {
-    if ((start_pos >= x_dim) || end_pos < -x_dim) {
-      slicing_length = 0;
-    } else {
-      if (-x_dim <= start_pos && start_pos < 0) {
-        start_pos += x_dim;
-      }
-      if (start_pos < -x_dim) {
-        start_pos = 0;
-      }
-      if (-x_dim <= end_pos && end_pos < 0) {
-        end_pos += x_dim;
-      }
-      if (end_pos > x_dim) {
-        end_pos = x_dim;
-      }
-      if (start_pos > end_pos) {
-        slicing_length = 0;
-      } else {
-        slicing_length = 1 + (end_pos - 1 - start_pos) / strides;
-      }
-    }
-  } else {
-    if (start_pos < -x_dim || end_pos >= x_dim) {
-      slicing_length = 0;
-    } else {
-      if (start_pos > 0 && start_pos < x_dim) {
-        start_pos += -x_dim;
-      }
-      if (start_pos >= x_dim) {
-        start_pos = -1;
-      }
-      if (end_pos >= 0 && end_pos < x_dim) {
-        end_pos += -x_dim;
-      }
-      if (end_pos < -x_dim - 1) {
-        end_pos = -x_dim - 1;
-      }
-      if (start_pos <= end_pos) {
-        slicing_length = 0;
-      } else {
-        slicing_length = get_stride_with_not_zero(start_pos, end_pos, strides);
-      }
-    }
-  }
-  return slicing_length;
 }
 
 AbstractBasePtr StridedSliceInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
