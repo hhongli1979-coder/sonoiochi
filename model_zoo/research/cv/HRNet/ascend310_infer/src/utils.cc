@@ -24,7 +24,7 @@ using mindspore::DataType;
 
 std::vector<std::string> get_all_files(std::string dirName) {
     struct dirent *filename;
-    DIR *dir = get_all_files(dirName);
+    DIR *dir = open_dir(dirName);
     if (dir == nullptr) {
         return {};
     }
@@ -44,7 +44,7 @@ std::vector<std::string> get_all_files(std::string dirName) {
     }
 
     for (auto d : gdirs) {
-        dir = get_all_files(d);
+        dir = open_dir(d);
         while ((filename = readdir(dir)) != nullptr) {
             std::string dName = std::string(filename->d_name);
             if (dName == "." || dName == ".." || filename->d_type != DT_REG) {
@@ -106,7 +106,7 @@ mindspore::MSTensor read_file_to_tensor(const std::string &file) {
     return buffer;
 }
 
-DIR *get_all_files(std::string_view dirName) {
+DIR *open_dir(std::string_view dirName) {
     if (dirName.empty()) {
         std::cout << " dirName is null ! " << std::endl;
         return nullptr;

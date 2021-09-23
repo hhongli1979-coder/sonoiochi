@@ -24,7 +24,7 @@
 #include <memory>
 #include "include/api/types.h"
 
-DIR *get_all_files(std::string_view dirName);
+DIR *open_dir(std::string_view dirName);
 std::string real_path(std::string_view path);
 mindspore::MSTensor read_file_to_tensor(const std::string &file);
 int write_result(const std::string& imageFile, const std::vector<mindspore::MSTensor> &outputs);

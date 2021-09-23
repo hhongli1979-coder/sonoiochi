@@ -79,7 +79,7 @@ function infer()
     fi
     mkdir result_Files
     mkdir time_Result
-    ./ascend310_infer/src/main --mindir_path=$model --dataset_path=./preprocess_Result/image --device_id=$device_id  &> infer.log
+    ./ascend310_infer/src/main --gmindir_path=$model --gdataset_path=./preprocess_Result/image --gdevice_id=$device_id  &> infer.log
 }
 
 function cal_acc()
@@ -91,11 +91,11 @@ function cal_acc()
     fi
 }
 
-preprocess_data
-if [ $? -ne 0 ]; then
-    echo "Dataset preprocessing failed."
-    exit 1
-fi
+# preprocess_data
+# if [ $? -ne 0 ]; then
+#     echo "Dataset preprocessing failed."
+#     exit 1
+# fi
 
 compile_app
 if [ $? -ne 0 ]; then
