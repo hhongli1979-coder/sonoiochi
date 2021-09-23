@@ -28,7 +28,7 @@ namespace mindspore {
 namespace dataset {
 // Constructor for DIV2KNode
 DIV2KNode::DIV2KNode(const std::string &dataset_dir, const std::string &usage, const std::string &downgrade,
-                     int32_t scale, bool decode, std::shared_ptr<SamplerObj> sampler,
+                     int32_t scale, bool decode, const std::shared_ptr<SamplerObj> &sampler,
                      std::shared_ptr<DatasetCache> cache)
     : MappableSourceNode(std::move(cache)),
       dataset_dir_(dataset_dir),
@@ -108,7 +108,7 @@ Status DIV2KNode::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_ops)
 
 // Get the shard id of node
 Status DIV2KNode::GetShardId(int32_t *shard_id) {
-  *shard_id = sampler_->ShardId();
+  *shard_id = static_cast<int32_t>(sampler_->ShardId());
   return Status::OK();
 }
 
@@ -125,7 +125,6 @@ Status DIV2KNode::GetDatasetSize(const std::shared_ptr<DatasetSizeGetter> &size_
   std::shared_ptr<SamplerRT> sampler_rt = nullptr;
   RETURN_IF_NOT_OK(sampler_->SamplerBuild(&sampler_rt));
   sample_size = sampler_rt->CalculateNumSamples(num_rows);
-
   if (sample_size == -1) {
     RETURN_IF_NOT_OK(size_getter->DryRun(shared_from_this(), &sample_size));
   }
