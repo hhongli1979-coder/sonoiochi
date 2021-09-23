@@ -63,10 +63,8 @@ std::vector<std::string> GetAllFiles(std::string dirName) {
 int WriteResult(const std::string& imageFile, const std::vector<MSTensor> &outputs) {
     std::string homePath = "./result_Files";
     for (size_t i = 0; i < outputs.size(); ++i) {
-        size_t outputSize;
-        std::shared_ptr<const void> netOutput;
-        netOutput = outputs[i].Data();
-        outputSize = outputs[i].DataSize();
+        size_t outputSize = outputs[i].DataSize();
+        std::shared_ptr<const void> netOutput = outputs[i].Data();
         int pos = imageFile.rfind('/');
         std::string fileName(imageFile, pos + 1);
         fileName.replace(fileName.find('.'), fileName.size() - fileName.find('.'), '_' + std::to_string(i) + ".bin");
@@ -98,7 +96,8 @@ mindspore::MSTensor ReadFileToTensor(const std::string &file) {
 
     ifs.seekg(0, std::ios::end);
     size_t size = ifs.tellg();
-    mindspore::MSTensor buffer(file, mindspore::DataType::kNumberTypeUInt8, {static_cast<int64_t>(size)}, nullptr, size);
+    mindspore::MSTensor buffer(file, mindspore::DataType::kNumberTypeUInt8,
+                               {static_cast<int64_t>(size)}, nullptr, size);
 
     ifs.seekg(0, std::ios::beg);
     ifs.read(reinterpret_cast<char *>(buffer.MutableData()), size);
@@ -106,7 +105,6 @@ mindspore::MSTensor ReadFileToTensor(const std::string &file) {
 
     return buffer;
 }
-
 
 DIR *OpenDir(std::string_view dirName) {
     if (dirName.empty()) {

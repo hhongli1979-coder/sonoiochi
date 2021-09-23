@@ -51,29 +51,29 @@ using mindspore::kSuccess;
 using mindspore::MSTensor;
 using mindspore::dataset::Execute;
 
-DEFINE_string(mindir_path, "./hrnet-v2-w48.mindir", "mindir path");
-DEFINE_string(dataset_path, ".", "dataset path");
-DEFINE_int32(device_id, 0, "device id");
+DEFINE_string(gmindir_path, "./hrnet-v2-w48.mindir", "mindir path");
+DEFINE_string(gdataset_path, ".", "dataset path");
+DEFINE_int32(gdevice_id, 0, "device id");
 
 int main(int argc, char **argv) {
     gflags::ParseCommandLineFlags(&argc, &argv, true);
-    if (RealPath(FLAGS_mindir_path).empty()) {
+    if (RealPath(FLAGS_gmindir_path).empty()) {
         std::cout << "Invalid mindir." << std::endl;
         return 1;
     }
     auto context = std::make_shared<Context>();
     auto ascend310 = std::make_shared<mindspore::Ascend310DeviceInfo>();
-    ascend310->SetDeviceID(FLAGS_device_id);
+    ascend310->SetDeviceID(FLAGS_gdevice_id);
     context->MutableDeviceInfo().push_back(ascend310);
     mindspore::Graph graph;
-    Serialization::Load(FLAGS_mindir_path, ModelType::kMindIR, &graph);
+    Serialization::Load(FLAGS_gmindir_path, ModelType::kMindIR, &graph);
     Model model;
     Status ret = model.Build(GraphCell(graph), context);
     if (ret != kSuccess) {
         std::cout << "ERROR: Build failed." << std::endl;
         return 1;
     }
-    auto all_files = GetAllFiles(FLAGS_dataset_path);
+    auto all_files = GetAllFiles(FLAGS_gdataset_path);
     std::cout << typeid(all_files).name() << std::endl;
     if (all_files.empty()) {
         std::cout << "ERROR: no input data." << std::endl;
@@ -113,8 +113,8 @@ int main(int argc, char **argv) {
     }
     average = average / inferCount;
     std::stringstream timeCost;
-    timeCost << "NN inference cost average time: "<< average << " ms of infer_count " << inferCount << std::endl;
-    std::cout << "NN inference cost average time: "<< average << "ms of infer_count " << inferCount << std::endl;
+    timeCost << "NN inference cost average time: " << average << " ms of infer_count " << inferCount << std::endl;
+    std::cout << "NN inference cost average time: " << average << "ms of infer_count " << inferCount << std::endl;
     std::string fileName = "./time_Result" + std::string("/test_perform_static.txt");
     std::ofstream fileStream(fileName.c_str(), std::ios::trunc);
     fileStream << timeCost.str();

@@ -63,10 +63,10 @@ def main(args):
     count = 0
     for result in result_list:
         prefix = result.rstrip(".bin")
-        pred = np.fromfile(os.path.join(args.result_path, prefix+"_0.bin"), dtype=np.float32).reshape(19, 256, 512)
+        pred = np.fromfile(os.path.join(args.result_path, prefix + "_0.bin"), dtype=np.float32).reshape(19, 256, 512)
         output = pred.transpose(1, 2, 0)
         output = np.array([cv2.resize(output, (2048, 1024), interpolation=cv2.INTER_LINEAR)])
-        label = np.fromfile(os.path.join(args.label_path, prefix+".bin"), dtype=np.int32).reshape(1, 1024, 2048)
+        label = np.fromfile(os.path.join(args.label_path, prefix + ".bin"), dtype=np.int32).reshape(1, 1024, 2048)
         confusion_matrix += get_confusion_matrix(label, output, [1, 1024, 2048], num_classes, ignore_label)
         count += 1
     print("Total number of images: ", count)

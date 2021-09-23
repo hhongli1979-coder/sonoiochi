@@ -68,7 +68,7 @@ def get_exp_lr(base_lr, xs, power=4e-10):
     """Get learning rates for each step."""
     ys = []
     for x in xs:
-        ys.append(base_lr / np.exp(power*x**2))
+        ys.append(base_lr / np.exp(power * x ** 2))
     return ys
 
 
@@ -179,7 +179,7 @@ def main():
     ckpt_config = CheckpointConfig(save_checkpoint_steps=steps_per_epoch * config.save_checkpoint_epochs,
                                    keep_checkpoint_max=config.keep_checkpoint_max)
     ckpt_cb = ModelCheckpoint(prefix='{}'.format("seg_hrnetw48-SGD"),
-                              directory=config.output_path+"/card{}".format(device_id),
+                              directory=config.output_path + "/card{}".format(device_id),
                               config=ckpt_config)
     cb = [time_cb, loss_cb, ckpt_cb]
     # Self-defined callbacks
