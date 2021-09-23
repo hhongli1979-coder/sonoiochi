@@ -27,7 +27,7 @@ class AkgGpuKernelBuilder : public AkgKernelBuilder {
   AkgGpuKernelBuilder() = default;
   ~AkgGpuKernelBuilder() = default;
 
-  kernel::KernelBuildClient *GetClient() override { return &(kernel::GpuKernelBuildClient::Instance()); }
+  kernel::KernelBuildClient *GetClient() override { return &(kernel::AkgKernelBuildClient::Instance()); }
   KernelPackPtr AkgSearchCache(const std::string &kernel_name) override;
   KernelPackPtr AkgInsertCache(const std::string &kernel_name) override;
   void AkgSetKernelMod(const KernelPackPtr &kernel_pack, const AkgKernelJsonGenerator &json_generator,
