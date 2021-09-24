@@ -70,6 +70,9 @@ void ReduceCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
     } else if (kernel_name == "ReduceMean") {
       reduce_type_ = kReduceMean;
       reduce_func_ = [](const T *input, size_t pos, T *out) { *out += input[pos]; };
+    } else if (kernel_name == "ReduceProd") {
+      reduce_type_ = kReduceProd;
+      reduce_func_ = [](const T *input, size_t pos, T *out) { *out *= input[pos]; };
     } else {
       MS_LOG(EXCEPTION) << "Unsupported reduce operation:  " << kernel_name;
     }
