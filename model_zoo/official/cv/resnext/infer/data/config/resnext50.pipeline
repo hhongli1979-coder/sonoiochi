@@ -43,8 +43,8 @@
       "props": {
         "dataSource": "mxpi_tensorinfer0",
         "postProcessConfigPath": "../data/config/resnext50.cfg",
-        "labelPath": "../data/config/imagenet1000_clsidx_to_labels.names",
-        "postProcessLibPath": "/home/data/zjut_mindx/SDK_2.0.2/mxManufacture/lib/modelpostprocessors/libresnet50postprocess.so"
+        "labelPath": "../data/model/imagenet1000_clsidx_to_labels.names",
+        "postProcessLibPath": "/usr/local/sdk_home/mxManufacture/lib/modelpostprocessors/libresnet50postprocess.so"
       },
       "factory": "mxpi_classpostprocessor",
       "next": "mxpi_dataserialize0"
