@@ -402,25 +402,35 @@ class PanGUAlphaWithLoss(Cell):
         self.micro_batch_step = 1
         if config.parallel_config.pipeline_stage > 1:
             self.micro_batch_step = config.parallel_config.micro_batch_num
+        self.parallel_split_num = config.parallel_split_num
+        self.split1 = P.Split(0, config.parallel_split_num).shard(((1, 1),))
+        self.split2 = P.Split(0, config.parallel_split_num).shard(((1, 1, 1),))
 
     def construct(self, input_ids, input_position=None, attention_mask=None):
         r"""Forward process of the pangu alpha model"""
-        tokens = self.slice(input_ids, (0, 0), (self.batch_size, -1), (1, 1))
-        input_position = self.slice(input_position, (0, 0), (self.batch_size, self.len), (1, 1))
-        decoder_attention_masks = self.slice2(attention_mask, (0, 0, 0), (self.batch_size, self.len, self.len),
-                                              (1, 1, 1))
-        input_mask = F.cast(self.not_equal(tokens, self.eod_token),
-                            mstype.float32)
+        new_input_ids = self.split1(input_ids)
+        new_input_position = self.split1(input_position)
+        new_attention_mask = self.split2(attention_mask)
+        output = 0.0
+        for split_index in range(self.parallel_split_num):
+            tokens = self.slice(new_input_ids[split_index], (0, 0), (self.batch_size, -1), (1, 1))
+            input_position = self.slice(new_input_position[split_index], (0, 0), (self.batch_size, self.len), (1, 1))
+            decoder_attention_masks = self.slice2(new_attention_mask[split_index], (0, 0, 0),
+                                                  (self.batch_size, self.len, self.len), (1, 1, 1))
+            input_mask = F.cast(self.not_equal(tokens, self.eod_token),
+                                mstype.float32)
 
-        logits = self.network(tokens,
-                              input_position,
-                              decoder_attention_masks)
-        # Get label corresponding to input tokens
-        labels = self.slice(input_ids, (0, 1), (self.batch_size, self.len + 1),
-                            (1, 1))
-        labels = P.Reshape()(labels, (-1,))
-        input_mask = P.Reshape()(input_mask, (-1,))
-        output = self.loss(logits, labels, input_mask)
+            logits = self.network(tokens,
+                                  input_position,
+                                  decoder_attention_masks)
+            # Get label corresponding to input tokens
+            labels = self.slice(new_input_ids[split_index], (0, 1), (self.batch_size, self.len + 1),
+                                (1, 1))
+            labels = P.Reshape()(labels, (-1,))
+            input_mask = P.Reshape()(input_mask, (-1,))
+            output_component = self.loss(logits, labels, input_mask)
+            output += output_component
+        output /= self.parallel_split_num
         return output
 
 
