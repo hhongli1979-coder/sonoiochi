@@ -40,6 +40,12 @@ import copy
 import weakref
 import platform
 import psutil
+import pandas as orig_pd
+from pandas._libs import lib
+from pandas._typing import FilePathOrBuffer, StorageOptions
+from typing import Union, IO, AnyStr
+import inspect
+import pathlib
 import numpy as np
 from scipy.io import loadmat
 from PIL import Image
@@ -118,17 +124,18 @@ def shuffle_to_bool(shuffle):
         shuffle_bool = True
     return shuffle_bool
 
-import pandas as orig_pd
+
 class ListDataset:
     def __init__(self, list_of_data):
-
         self.data = list_of_data
+
     def __getitem__(self, idx):
         return np.array(self.data[idx]),
 
     def __len__(self):
         return len(self.data)
-    
+
+
 def _find_files(patterns):
     """
         Utility function to search for files with the given glob patterns.
@@ -159,14 +166,101 @@ def _find_files(patterns):
     if file_list:  # not empty
         return file_list
 
-def read_csv(files):
-    files = _find_files(files)
+
+def read_csv(
+    #filepath_or_buffer: Union[str, pathlib.Path, IO[AnyStr], list[str]],
+    filepath_or_buffer,
+    #sep=lib.no_default,
+    sep=",",
+    delimiter=None,
+    header="infer",
+    #names=lib.no_default,
+    names=None,
+    index_col=None,
+    usecols=None,
+    squeeze=False,
+    #prefix=lib.no_default,
+    prefix=None,
+    mangle_dupe_cols=True,
+    dtype=None,
+    engine=None,
+    converters=None,
+    true_values=None,
+    false_values=None,
+    skipinitialspace=False,
+    skiprows=None,
+    nrows=None,
+    na_values=None,
+    keep_default_na=True,
+    na_filter=True,
+    verbose=False,
+    skip_blank_lines=True,
+    parse_dates=False,
+    infer_datetime_format=False,
+    keep_date_col=False,
+    date_parser=None,
+    dayfirst=False,
+    cache_dates=True,
+    iterator=False,
+    chunksize=None,
+    compression="infer",
+    thousands=None,
+    decimal: str = ".",
+    lineterminator=None,
+    quotechar='"',
+    quoting=0,
+    escapechar=None,
+    comment=None,
+    encoding=None,
+    encoding_errors="strict",
+    dialect=None,
+    error_bad_lines=None,
+    warn_bad_lines=None,
+    on_bad_lines=None,
+    skipfooter=0,
+    doublequote=True,
+    delim_whitespace=False,
+    low_memory=True,
+    memory_map=False,
+    float_precision=None,
+    storage_options: StorageOptions = None,
+):
+    files = _find_files(filepath_or_buffer)
     if not type(files) == list:
         files = [files]
-    print("ROBIN read csv, all files are ", files)
-    #return GeneratorDataframe(ListDataset(Put()(files)), column_names="values",shuffle=False, python_multiprocessing=False)
-    return GeneratorDataframe(ListDataset(Put()(files)), column_names="values",shuffle=False, python_multiprocessing=False).map(operations=c_trans.PandasOp("ReadCSV",""))
-    #return GeneratorDataframe(Put()(files), column_names="values").map([Get(),orig_pd.read_csv, Put()])
+    _pd_read_csv_signature = {val.name for val in inspect.signature(orig_pd.read_csv).parameters.values()}
+    _, _, _, f_locals = inspect.getargvalues(inspect.currentframe())
+    kwargs = {k: v for k, v in f_locals.items() if k in _pd_read_csv_signature}
+    # pop the filepath_or_buffer values which will be loaded in the Get() data
+    kwargs.pop('filepath_or_buffer')
+    args_string = json.dumps(kwargs)
+    return GeneratorDataframe(ListDataset(Put()(files)), column_names="values", shuffle=False, python_multiprocessing=False).map(operations=c_trans.PandasOp("ReadCSV", args_string))
+
+is_list_like = lib.is_list_like
+def is_dict_like(obj) -> bool:
+    dict_like_attrs = ("__getitem__", "keys", "__contains__")
+    return (
+        all(hasattr(obj, attr) for attr in dict_like_attrs)
+        # [GH 25196] exclude Classes
+        and not isinstance(obj, type)
+    )
+class DataFrame:
+    def __new__(cls, data=None, index=None, columns=None, dtype=None, copy=None):
+        if is_list_like(data) and not is_dict_like(data):
+            old_dtype = getattr(data, "dtype", None)
+            values = [obj for obj in data]
+            if isinstance(data, np.ndarray):
+                data = np.array(values, dtype=old_dtype)
+            else:
+                try:
+                    data = type(data)(values, dtype=old_dtype)
+                except TypeError:
+                    data = values
+        elif is_dict_like(data) and not isinstance(data, (orig_pd.Series, orig_pd.DataFrame)):
+            data = {k:v for k, v in data.items()}
+        args_string = json.dumps({"index": index, "columns": columns, "dtype": dtype, "copy": copy})
+        return GeneratorDataframe(ListDataset(Put()([data])), column_names="values", shuffle=False, python_multiprocessing=False).map(operations=c_trans.PandasOp("DataFrame", args_string))
+
 
 @check_zip
 def zip(datasets):
@@ -276,30 +370,45 @@ class Dataframe:
         self._class_indexing = None
         self._sync = False
 
-    def mean(self):
+    def mean(self, axis=0, **kwargs):
         ##if get_factory == pandas_factory add teh get/Put into the pipeline
-
         ##DONE: Get and Put are automatically added in pandasPass
-
         #df = self.map([Get(),PandasSumCount(), Put()])
         #df = self.map([Get(),pandas_factory("SumCount",""), Put()])
-
-        df = self.map(operations=c_trans.PandasOp("SumCount", ""))
-        #df = self.map([Get(),c_trans.PandasOp("SumCount", ""), Put()])
-        df =df.batch( 100000, drop_remainder=False)
-        #df = df.map([Get(),pandas_factory("ReduceMean", ""),Put()])
-        df = df.map(operations=c_trans.PandasOp("ReduceMean", ""))
+        _pd_mean_signature = {val.name for val in inspect.signature(orig_pd.DataFrame.mean).parameters.values()}
+        _, _, _, f_locals = inspect.getargvalues(inspect.currentframe())
+        kwargs = {k: v for k, v  in f_locals.items() if k in _pd_mean_signature}
+        kwargs.pop("self")
+        args_string = json.dumps(kwargs)
+        df = self.map(operations=c_trans.PandasOp("SumCount", args_string))
+        df = df.reduce(operations=c_trans.PandasOp("ReduceMean", args_string))
         #df = df.map([Get(),c_trans.PandasOp("ReduceMean", ""),Put()])
         return df
+
     def compute(self):
         ##if get_factory == pandas_factory
         result = []
         for i in self.create_tuple_iterator():
             i = i[0].asnumpy()
-            result.append(Get()(i))
+            res = Get()(i)
+            if isinstance(res, np.ndarray):
+                values = res[0]
+                inds = res[1]
+                if inds.dtype in [np.float16, np.float32, np.float64]:
+                    inds = inds.astype(int)
+                ### TODO: add flexible type conversion?
+                if values.dtype == object:
+                    values = values.astype(float)
+                if values.ndim == 1:
+                    # print("DESSY convert numpy to pandas.Series...")
+                    # print("DESSY values: {}, index: {}".format(values, inds))
+                    res = orig_pd.Series(values, index=inds)
+                else:
+                    # print("DESSY convert numpy to pandas.DataFrame...")
+                    res = orig_pd.DataFrame(values)
+            result.append(res)
         return result
-        ##else if ME might not need to add teh Get....   or have different Get... 
-
+        ##else if ME might not need to add teh Get....   or have different Get...
 
     def create_ir_tree(self):
         """
@@ -825,6 +934,13 @@ class Dataframe:
 
         return MapDataframe(self, operations, input_columns, output_columns, column_order, num_parallel_workers,
                           python_multiprocessing, cache, callbacks)
+
+    def reduce(self, operations, input_columns=None, output_columns=None, column_order=None,
+               num_parallel_workers=None, python_multiprocessing=False, cache=None, callbacks=None):
+        return ReduceDataframe(self, operations, input_columns, output_columns, column_order, num_parallel_workers,
+                               python_multiprocessing, cache, callbacks)
+
+
 
     @check_filter
     def filter(self, predicate, input_columns=None, num_parallel_workers=None):
@@ -2770,6 +2886,125 @@ class MapDataframe(Dataframe):
         if hasattr(self, 'process_pool') and self.process_pool is not None:
             self.process_pool.close()
             self.process_pool.join()
+
+class ReduceDataframe(Dataframe):
+
+    def __init__(self, input_dataset, operations=None, input_columns=None, output_columns=None, column_order=None,
+                 num_parallel_workers=None, python_multiprocessing=False, cache=None, callbacks=None, max_rowsize=16):
+        super().__init__(children=input_dataset, num_parallel_workers=num_parallel_workers, cache=cache)
+        self.operations = to_list(operations)
+        self.operations = py_transforms.Compose.reduce(self.operations)
+        self.input_columns = to_list(input_columns)
+        self.output_columns = to_list(output_columns)
+        self.column_order = replace_none(column_order, [])
+
+        #  If output_columns were not provided then use input_columns
+        self.output_columns = self.input_columns if not self.output_columns else self.output_columns
+
+        if self.input_columns and self.output_columns \
+                and len(self.input_columns) != len(self.output_columns) \
+                and not self.column_order:
+            raise ValueError("When length of input_columns and output_columns are not equal,"
+                             " column_order must be specified.")
+
+        self.python_multiprocessing = python_multiprocessing
+        self.process_pool = None
+        self.hook = None
+
+        self.callbacks = to_list(callbacks)
+        self.max_rowsize = max_rowsize
+
+    def parse(self, children=None):
+        operations = []
+        for op in self.operations:
+            if op and getattr(op, 'parse', None):
+                operations.append(op.parse())
+            else:
+                operations.append(op)
+
+        callbacks = [cb.create_runtime_obj() for cb in self.callbacks]
+        return cde.ReduceNode(children[0], operations, self.input_columns, self.output_columns, self.column_order,
+                              callbacks)
+
+    def __deepcopy__(self, memodict):
+        return self.__safe_deepcopy__(memodict, exclude=("operations", "callbacks", "__transfer_dataset__"))
+
+    # Iterator bootstrap will be called on iterator construction.
+    # A deep copy of Dataframe object is created prior of iterator_bootstrap.
+    # This method will create per iterator process pool and bind pyfunc execution to the pool.
+    def iterator_bootstrap(self):
+        """
+        Per iterator bootstrap callback.
+        """
+
+        if self.python_multiprocessing:
+            iter_specific_operations = []
+            callable_list = []
+            arg_q_list = []
+            res_q_list = []
+
+            # If user didn't specify num_parallel_workers, set it to default
+            if self.num_parallel_workers is not None:
+                num_parallel = self.num_parallel_workers
+            else:
+                num_parallel = get_num_parallel_workers()
+
+            if get_enable_shared_mem():
+                _check_shm_usage(num_parallel, 1, self.max_rowsize, 2)
+                for _ in range(num_parallel):
+                    arg_q_list.append(_SharedQueue(1, max_rowsize=self.max_rowsize))
+                    res_q_list.append(_SharedQueue(1, max_rowsize=self.max_rowsize))
+
+            # Pass #1, look for Python callables and build list
+            for op in self.operations:
+                # our c transforms is now callable and should not be run in Python multithreading
+                if callable(op) and str(op).find("c_transform") < 0:
+                    callable_list.append(op)
+
+            if callable_list:
+                # Register clean zombie subprocesses signal here
+                if platform.system().lower() != 'windows':
+                    signal.signal(signal.SIGCHLD, wait_child_processes)
+
+                # Construct pool with the callable list
+                # The callable list and _pyfunc_worker_init are used to pass lambda function in to subprocesses
+                self.process_pool = multiprocessing.Pool(processes=num_parallel,
+                                                         initializer=_pyfunc_worker_init,
+                                                         initargs=(callable_list, arg_q_list, res_q_list))
+
+                # Pass #2
+                idx = 0
+                global _OP_NAME, _OP_PROCESS, _LOCK
+                op_id = _OP_NAME[str(self)]
+                # obtain process id from multiprocessing.pool
+                process_id = {op_id: [self.num_parallel_workers, set()]}
+                for pool in self.process_pool._pool:  # pylint: disable=W0212
+                    process_id[op_id][1].add(pool.pid)
+                with _LOCK:
+                    _OP_PROCESS.update(process_id)
+                for op in self.operations:
+                    # our c transforms is now callable and should not be run in Python multithreading
+                    if callable(op) and str(op).find("c_transform") < 0:
+                        # Wrap Python callable into _PythonCallable
+                        iter_specific_operations.append(_PythonCallable(op, idx, self.process_pool,
+                                                                        arg_q_list, res_q_list))
+                        idx += 1
+                    else:
+                        # CPP ops remain the same
+                        iter_specific_operations.append(op)
+                self.operations = iter_specific_operations
+                self.hook = _ExceptHookHandler()
+                atexit.register(_mp_pool_exit_preprocess)
+                # If Python version greater than 3.8, we need to close ThreadPool in atexit for unclean pool teardown.
+                if sys.version_info >= (3, 8):
+                    atexit.register(self.process_pool.close)
+
+    def __del__(self):
+        if hasattr(self, 'process_pool') and self.process_pool is not None:
+            self.process_pool.close()
+            self.process_pool.join()
+
+
 
 
 class FilterDataframe(Dataframe):

@@ -80,6 +80,14 @@ bool load(const std::vector<char> &file);
 /// \param[in] file Path of the configuration file to be loaded.
 inline bool load(std::string file) { return load(StringToChar(file)); }
 
+/// \brief A function to set the default number of parallel workers.
+/// \param[in] num_parallel_workers Number of parallel workers to be used as the default for each operation.
+bool set_factory_type(std::string factory_type);
+
+/// \brief A function to get the default number of parallel workers.
+/// \return Number of parallel workers to be used as the default for each operation.
+std::string get_factory_type();
+
 }  // namespace config
 }  // namespace dataset
 }  // namespace mindspore

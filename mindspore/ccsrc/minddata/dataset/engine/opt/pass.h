@@ -39,6 +39,7 @@ class ConcatNode;
 class EpochCtrlNode;
 class FilterNode;
 class MapNode;
+class ReduceNode;
 class ProjectNode;
 class RenameNode;
 class RepeatNode;
@@ -186,6 +187,8 @@ class IRNodePass : public IRPass {
 #endif
   virtual Status Visit(std::shared_ptr<MapNode> node, bool *const modified);
   virtual Status VisitAfter(std::shared_ptr<MapNode> node, bool *const modified);
+  virtual Status Visit(std::shared_ptr<ReduceNode> node, bool *const modified);
+  virtual Status VisitAfter(std::shared_ptr<ReduceNode> node, bool *const modified);
 #ifndef ENABLE_ANDROID
   virtual Status Visit(std::shared_ptr<MindDataNode> node, bool *const modified);
   virtual Status VisitAfter(std::shared_ptr<MindDataNode> node, bool *const modified);

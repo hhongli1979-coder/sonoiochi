@@ -44,6 +44,7 @@ add_dependencies(engine engine-datasetops
                     engine-perf
                     engine-cache-client
                     engine-datasetops-mapop
+		    engine-datasetops-reduceop
                     )
 
 if(ENABLE_TDTQUE)
