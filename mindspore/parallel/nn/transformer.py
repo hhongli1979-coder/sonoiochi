@@ -51,6 +51,7 @@ __all__ = [
     "EmbeddingOpParallelConfig"]
 
 
+
 class EmbeddingOpParallelConfig(_Config):
     r"""
         EmbeddingOpParallelConfig for the setting data parallel or row slice for the embedding table.
