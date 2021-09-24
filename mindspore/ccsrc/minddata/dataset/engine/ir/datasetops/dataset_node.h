@@ -30,6 +30,7 @@
 #include "minddata/dataset/engine/datasetops/dataset_op.h"
 #include "minddata/dataset/engine/datasetops/filter_op.h"
 #include "minddata/dataset/engine/datasetops/map_op/map_op.h"
+#include "minddata/dataset/engine/datasetops/reduce_op/reduce_op.h"
 #include "minddata/dataset/engine/datasetops/project_op.h"
 #include "minddata/dataset/engine/datasetops/repeat_op.h"
 #include "minddata/dataset/engine/datasetops/shuffle_op.h"
@@ -62,6 +63,7 @@ constexpr char kConcatNode[] = "Concat";
 constexpr char kEpochCtrlNode[] = "EpochCtrl";
 constexpr char kFilterNode[] = "Filter";
 constexpr char kMapNode[] = "Map";
+constexpr char kReduceNode[] = "Reduce";
 constexpr char kProjectNode[] = "Project";
 constexpr char kRenameNode[] = "Rename";
 constexpr char kRepeatNode[] = "Repeat";

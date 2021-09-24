@@ -40,6 +40,7 @@ class PandasPass : public IRNodePass {
   /// \param[in,out] modified Indicator if the node was changed at all
   /// \return Status The status code returned
   Status Visit(std::shared_ptr<MapNode> node, bool *const modified) override;
+  Status Visit(std::shared_ptr<ReduceNode> node, bool *const modified) override;
 
 
  private:

@@ -62,6 +62,7 @@
 #endif
 
 #include "minddata/dataset/engine/ir/datasetops/map_node.h"
+#include "minddata/dataset/engine/ir/datasetops/reduce_node.h"
 #include "minddata/dataset/engine/ir/datasetops/project_node.h"
 
 #ifndef ENABLE_ANDROID
@@ -426,6 +427,18 @@ MapDataset::MapDataset(std::shared_ptr<Dataset> input, std::vector<std::shared_p
   auto ds = std::make_shared<MapNode>(input->IRNode(), operations, VectorCharToString(input_columns),
                                       VectorCharToString(output_columns), VectorCharToString(project_columns), cache,
                                       callbacks);
+
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+
+ReduceDataset::ReduceDataset(std::shared_ptr<Dataset> input, std::vector<std::shared_ptr<TensorOperation>> operations,
+                             const std::vector<std::vector<char>> &input_columns,
+                             const std::vector<std::vector<char>> &output_columns,
+                             const std::vector<std::vector<char>> &project_columns,
+                             const std::shared_ptr<DatasetCache> &cache, std::vector<std::shared_ptr<DSCallback>> callbacks) {
+  auto ds = std::make_shared<ReduceNode>(input->IRNode(), operations, VectorCharToString(input_columns),
+                                         VectorCharToString(output_columns), VectorCharToString(project_columns), cache,
+                                         callbacks);
 
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }

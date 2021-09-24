@@ -46,6 +46,7 @@ constexpr char kDeviceQueueOp[] = "DeviceQueueOp";
 constexpr char kEpochCtrlOp[] = "EpochCtrlOp";
 constexpr char kFilterOp[] = "FilterOp";
 constexpr char kMapOp[] = "MapOp";
+constexpr char kReduceOp[] = "ReduceOp";
 constexpr char kParallelOp[] = "ParallelOp";
 constexpr char kPipelineOp[] = "PipelineOp";
 constexpr char kProjectOp[] = "ProjectOp";

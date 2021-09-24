@@ -381,10 +381,7 @@ class Dataframe:
         kwargs.pop("self")
         args_string = json.dumps(kwargs)
         df = self.map(operations=c_trans.PandasOp("SumCount", args_string))
-        #df = self.map([Get(),c_trans.PandasOp("SumCount", ""), Put()])
-        df =df.batch(100000, drop_remainder=False)
-        #df = df.map([Get(),pandas_factory("ReduceMean", ""),Put()])
-        df = df.map(operations=c_trans.PandasOp("ReduceMean", args_string))
+        df = df.reduce(operations=c_trans.PandasOp("ReduceMean", args_string))
         #df = df.map([Get(),c_trans.PandasOp("ReduceMean", ""),Put()])
         return df
 
@@ -937,6 +934,13 @@ class Dataframe:
 
         return MapDataframe(self, operations, input_columns, output_columns, column_order, num_parallel_workers,
                           python_multiprocessing, cache, callbacks)
+
+    def reduce(self, operations, input_columns=None, output_columns=None, column_order=None,
+               num_parallel_workers=None, python_multiprocessing=False, cache=None, callbacks=None):
+        return ReduceDataframe(self, operations, input_columns, output_columns, column_order, num_parallel_workers,
+                               python_multiprocessing, cache, callbacks)
+
+
 
     @check_filter
     def filter(self, predicate, input_columns=None, num_parallel_workers=None):
@@ -2882,6 +2886,125 @@ class MapDataframe(Dataframe):
         if hasattr(self, 'process_pool') and self.process_pool is not None:
             self.process_pool.close()
             self.process_pool.join()
+
+class ReduceDataframe(Dataframe):
+
+    def __init__(self, input_dataset, operations=None, input_columns=None, output_columns=None, column_order=None,
+                 num_parallel_workers=None, python_multiprocessing=False, cache=None, callbacks=None, max_rowsize=16):
+        super().__init__(children=input_dataset, num_parallel_workers=num_parallel_workers, cache=cache)
+        self.operations = to_list(operations)
+        self.operations = py_transforms.Compose.reduce(self.operations)
+        self.input_columns = to_list(input_columns)
+        self.output_columns = to_list(output_columns)
+        self.column_order = replace_none(column_order, [])
+
+        #  If output_columns were not provided then use input_columns
+        self.output_columns = self.input_columns if not self.output_columns else self.output_columns
+
+        if self.input_columns and self.output_columns \
+                and len(self.input_columns) != len(self.output_columns) \
+                and not self.column_order:
+            raise ValueError("When length of input_columns and output_columns are not equal,"
+                             " column_order must be specified.")
+
+        self.python_multiprocessing = python_multiprocessing
+        self.process_pool = None
+        self.hook = None
+
+        self.callbacks = to_list(callbacks)
+        self.max_rowsize = max_rowsize
+
+    def parse(self, children=None):
+        operations = []
+        for op in self.operations:
+            if op and getattr(op, 'parse', None):
+                operations.append(op.parse())
+            else:
+                operations.append(op)
+
+        callbacks = [cb.create_runtime_obj() for cb in self.callbacks]
+        return cde.ReduceNode(children[0], operations, self.input_columns, self.output_columns, self.column_order,
+                              callbacks)
+
+    def __deepcopy__(self, memodict):
+        return self.__safe_deepcopy__(memodict, exclude=("operations", "callbacks", "__transfer_dataset__"))
+
+    # Iterator bootstrap will be called on iterator construction.
+    # A deep copy of Dataframe object is created prior of iterator_bootstrap.
+    # This method will create per iterator process pool and bind pyfunc execution to the pool.
+    def iterator_bootstrap(self):
+        """
+        Per iterator bootstrap callback.
+        """
+
+        if self.python_multiprocessing:
+            iter_specific_operations = []
+            callable_list = []
+            arg_q_list = []
+            res_q_list = []
+
+            # If user didn't specify num_parallel_workers, set it to default
+            if self.num_parallel_workers is not None:
+                num_parallel = self.num_parallel_workers
+            else:
+                num_parallel = get_num_parallel_workers()
+
+            if get_enable_shared_mem():
+                _check_shm_usage(num_parallel, 1, self.max_rowsize, 2)
+                for _ in range(num_parallel):
+                    arg_q_list.append(_SharedQueue(1, max_rowsize=self.max_rowsize))
+                    res_q_list.append(_SharedQueue(1, max_rowsize=self.max_rowsize))
+
+            # Pass #1, look for Python callables and build list
+            for op in self.operations:
+                # our c transforms is now callable and should not be run in Python multithreading
+                if callable(op) and str(op).find("c_transform") < 0:
+                    callable_list.append(op)
+
+            if callable_list:
+                # Register clean zombie subprocesses signal here
+                if platform.system().lower() != 'windows':
+                    signal.signal(signal.SIGCHLD, wait_child_processes)
+
+                # Construct pool with the callable list
+                # The callable list and _pyfunc_worker_init are used to pass lambda function in to subprocesses
+                self.process_pool = multiprocessing.Pool(processes=num_parallel,
+                                                         initializer=_pyfunc_worker_init,
+                                                         initargs=(callable_list, arg_q_list, res_q_list))
+
+                # Pass #2
+                idx = 0
+                global _OP_NAME, _OP_PROCESS, _LOCK
+                op_id = _OP_NAME[str(self)]
+                # obtain process id from multiprocessing.pool
+                process_id = {op_id: [self.num_parallel_workers, set()]}
+                for pool in self.process_pool._pool:  # pylint: disable=W0212
+                    process_id[op_id][1].add(pool.pid)
+                with _LOCK:
+                    _OP_PROCESS.update(process_id)
+                for op in self.operations:
+                    # our c transforms is now callable and should not be run in Python multithreading
+                    if callable(op) and str(op).find("c_transform") < 0:
+                        # Wrap Python callable into _PythonCallable
+                        iter_specific_operations.append(_PythonCallable(op, idx, self.process_pool,
+                                                                        arg_q_list, res_q_list))
+                        idx += 1
+                    else:
+                        # CPP ops remain the same
+                        iter_specific_operations.append(op)
+                self.operations = iter_specific_operations
+                self.hook = _ExceptHookHandler()
+                atexit.register(_mp_pool_exit_preprocess)
+                # If Python version greater than 3.8, we need to close ThreadPool in atexit for unclean pool teardown.
+                if sys.version_info >= (3, 8):
+                    atexit.register(self.process_pool.close)
+
+    def __del__(self):
+        if hasattr(self, 'process_pool') and self.process_pool is not None:
+            self.process_pool.close()
+            self.process_pool.join()
+
+
 
 
 class FilterDataframe(Dataframe):
