@@ -120,6 +120,9 @@ class Profiler:
     _aicpu_op_output_filename_target = "output_data_preprocess_aicpu_"
 
     def __init__(self, **kwargs):
+        if context.get_context("mode") == context.PYNATIVE_MODE:
+            raise TypeError("Profiler is not supported in pynative mode currently, "
+                            "and it is only supported in graph mode.")
         # get device_id and device_target
         self._get_devid_and_devtarget()
         self._get_output_path(kwargs)
@@ -219,6 +222,9 @@ class Profiler:
         """
         Collect and analyse performance data, called after training or during training. The example shows above.
         """
+        if context.get_context("mode") == context.PYNATIVE_MODE:
+            raise TypeError("Profiler is not supported in pynative mode currently, "
+                            "and it is only supported in graph mode.")
         self._cpu_profiler.stop()
         _stop_dataset_profiler()
         if self._device_target and self._device_target == "GPU":
