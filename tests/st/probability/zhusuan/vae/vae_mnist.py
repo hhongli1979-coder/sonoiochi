@@ -14,8 +14,11 @@
 # ============================================================================
 """ VAE """
 
+import sys
 import os
 import numpy as np
+
+sys.path.append('..')
 
 from utils import create_dataset, save_img, download_mnist
 
@@ -65,11 +68,11 @@ class Generator(zs.BayesianNet):
         z_std = self.ones((self.batch_size, self.z_dim))
 
         nodes, _ = self.normal('z', mean=z_mean, sd=z_std, sample_shape=(()), \
-                               observed=observed, nodes=nodes, reparameterize=False)
+                               observed=observed, nodes=nodes, reparameterize=False, reduce_sum=(1,))
         z = nodes['z'][0]
         x_mean = composite.clip_by_value\
                     (self.sigmoid(self.fc3(self.act2(self.fc2(self.act1(self.fc1(z)))))), 1e-6, 1 - 1e-6)
-        nodes, _ = self.bernoulli('x', probs=x_mean, sample_shape=(()), observed=observed, nodes=nodes)
+        nodes, _ = self.bernoulli('x', probs=x_mean, sample_shape=(()), observed=observed, nodes=nodes,reduce_sum=(1,))
         nodes['x_mean'] = (x_mean, None)
         return nodes, nodes.keys()
 
@@ -104,7 +107,7 @@ class Variational(zs.BayesianNet):
         z_mean = self.fc3(z_logits)
         z_sd = self.exp(self.fc4(z_logits))
         nodes, _ = self.normal('z', mean=z_mean, sd=z_sd, sample_shape=(()),\
-                observed=observed, nodes=nodes, reparameterize=True)
+                observed=observed, nodes=nodes, reparameterize=True, reduce_sum=(1,))
         return nodes, nodes.keys()
 
 
@@ -121,7 +124,8 @@ class Model(nn.Cell):
 
 def main():
     # We currently support GRAPH mode with device GPU
-    context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
+    #context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
+    context.set_context(mode=context.GRAPH_MODE, device_target='CPU')
     epoch_size = 10
     batch_size = 32
 

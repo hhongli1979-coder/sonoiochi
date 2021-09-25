@@ -37,9 +37,10 @@ class BayesianNet(nn.Cell):
         self.bernoulli_dist = msd.Bernoulli(dtype=mstype.float32)
         self.fill = P.Fill()
         self.reduce_sum = P.ReduceSum(keep_dims=True)
+        self.reduce_mean = P.ReduceMean(keep_dims=True)
         self.support_non_tensor_inputs = True
 
-    def bernoulli(self, name, probs, sample_shape, observed, nodes):
+    def bernoulli(self, name, probs, sample_shape, observed, nodes, reduce_sum=None, reduce_mean=None):
         """ 
         Bernoulli distribution wrappered stochastic node.
 
@@ -59,18 +60,29 @@ class BayesianNet(nn.Cell):
         Raises:
             TypeError: If type(name) not equals to str
         """
-        if not type(name)  == str:
-            raise TypeError("the name should be a string")
+
+        #if not isinstance(name, str):
+        #    raise TypeError("the name should be a string")
 
         if name in observed:
             node = observed[name]
         else:
             node = self.bernoulli_dist('sample', sample_shape, probs)
-        logprob = self.reduce_sum(self.bernoulli_dist('log_prob', node, probs), 1)
+
+        logprob = self.bernoulli_dist('log_prob', node, probs)
+        
+        if not reduce_sum is None:
+            logprob = self.reduce_sum(logprob, reduce_sum)
+
+        if not reduce_mean is None:
+            logprob = self.reduce_mean(logprob, reduce_mean)
+
+
         nodes[name] = (node, logprob)
         return nodes, nodes.keys()
 
-    def normal(self, name, mean, sd, sample_shape, observed, nodes, reparameterize=True):
+    def normal(self, name, mean, sd, sample_shape, observed, nodes, \
+            reparameterize=True, reduce_sum=None, reduce_mean=None):
         """ 
         Normal distribution wrappered stochastic node.
 
@@ -93,8 +105,8 @@ class BayesianNet(nn.Cell):
             TypeError: If type(name) not equals to str
         """
 
-        if not type(name)  == str:
-            raise TypeError("the name should be a string")
+        #if not isinstance(name, str):
+        #    raise TypeError("the name should be a string")
 
         if name in observed:
             node = observed[name]
@@ -107,7 +119,13 @@ class BayesianNet(nn.Cell):
             else:
                 node = self.normal_dist('sample', sample_shape, mean, sd)
 
-        logprob = self.reduce_sum(self.normal_dist('log_prob', node, mean, sd), 1)
+        logprob = self.normal_dist('log_prob', node, mean, sd)
+        if not reduce_sum is None:
+            logprob = self.reduce_sum(logprob,reduce_sum)
+
+        if not reduce_mean is None:
+            logprob = self.reduce_mean(logprob,reduce_mean)
+
         nodes[name] = (node, logprob)
         return nodes, nodes.keys()
 
