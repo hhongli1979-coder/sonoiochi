@@ -66,7 +66,7 @@ void Worker::Run() {
     } else {
       YieldAndDeactive();
     }
-    if (spin_count_ >= max_spin_count_) {
+    if (spin_count_ > max_spin_count_) {
       WaitUntilActive();
       spin_count_ = 0;
     }
@@ -96,7 +96,8 @@ void Worker::YieldAndDeactive() {
 
 void Worker::WaitUntilActive() {
   std::unique_lock<std::mutex> _l(mutex_);
-  cond_var_.wait(_l, [&] { return status_ == kThreadBusy || !alive_; });
+  cond_var_.wait(_l, [&] { return status_ == kThreadBusy || active_num_ > 0 || !alive_; });
+  active_num_--;
 }
 
 void Worker::set_scale(float lhs_scale, float rhs_scale) {
@@ -109,6 +110,15 @@ void Worker::Active(Task *task, int task_id) {
     std::lock_guard<std::mutex> _l(mutex_);
     task_id_.store(task_id, std::memory_order_relaxed);
     task_.store(task, std::memory_order_relaxed);
+    status_ = kThreadBusy;
+  }
+  cond_var_.notify_one();
+}
+
+void Worker::Active() {
+  {
+    std::lock_guard<std::mutex> _l(mutex_);
+    active_num_++;
     status_ = kThreadBusy;
   }
   cond_var_.notify_one();
@@ -135,8 +145,8 @@ int ThreadPool::CreateThreads(size_t thread_num, const std::vector<int> &core_li
   thread_num = thread_num < core_num ? thread_num : core_num;
   THREAD_INFO("ThreadInfo, Num: [%zu], CoreNum: [%zu]", thread_num, core_num);
   if (thread_num == 0) {
-    THREAD_ERROR("thread num is invalid");
-    return THREAD_ERROR;
+    THREAD_INFO("Current thread as working thread.");
+    return THREAD_OK;
   }
   std::lock_guard<std::mutex> _l(pool_mutex_);
   for (size_t i = 0; i < thread_num; ++i) {
@@ -241,6 +251,9 @@ void ThreadPool::CalculateScales(const std::vector<Worker *> &assigned, int sum_
   // divide task according to computing power(core frequency)
   float lhs_scale = 0;
   float rhs_scale = 0;
+  if (sum_frequency == 0) {
+    return;
+  }
   for (const auto &worker : assigned) {
     THREAD_RETURN_IF_NULL(worker);
     rhs_scale += worker->frequency() * 1.0 / sum_frequency;
@@ -259,6 +272,12 @@ void ThreadPool::ActiveWorkers(const std::vector<Worker *> &workers, Task *task,
     if (worker == curr) {
       (void)worker->RunLocalKernelTask();
     }
+  }
+}
+
+void ThreadPool::ActiveWorkers() const {
+  for (auto &worker : workers_) {
+    worker->Active();
   }
 }
 
@@ -330,6 +349,20 @@ void ThreadPool::SetSpinCountMinValue() {
     worker->SetMaxSpinCount(min_spin_count_);
   }
   return;
+}
+
+void ThreadPool::SetMaxSpinCount(int spin_count) {
+  if (spin_count <= 0) {
+    return;
+  }
+  max_spin_count_ = spin_count;
+}
+
+void ThreadPool::SetMinSpinCount(int spin_count) {
+  if (spin_count <= 0) {
+    return;
+  }
+  min_spin_count_ = spin_count;
 }
 
 ThreadPool *ThreadPool::CreateThreadPool(size_t thread_num, const std::vector<int> &core_list) {

@@ -62,7 +62,7 @@ def _make_directory(path):
             os.makedirs(path)
             real_path = path
         except PermissionError as e:
-            logger.error(f"No write permission on the directory `{path}, error = {e}")
+            logger.error(f"No write permission on the directory `{path}`, error = {e}")
             raise ValueError(f"No write permission on the directory `{path}`.")
     return real_path
 
@@ -509,6 +509,7 @@ def _check_target_specific_cfgs(device, arg_key):
                    ", ignore it.")
     return False
 
+
 @args_unreset_check(device_id=int, variable_memory_max_size=str, max_device_memory=str)
 @args_type_check(mode=int, precompile_only=bool, device_target=str, device_id=int, save_graphs=bool,
                  save_graphs_path=str, enable_dump=bool, auto_tune_mode=str,
@@ -663,7 +664,7 @@ def set_context(**kwargs):
         graph_kernel_flags (str) –
             Optimization options of graph kernel fusion, and the priority is higher when it conflicts
             with enable_graph_kernel. Experienced user only.
-            For example, context.set_context(graph_kernel_flags=”–opt_level=2 –dump_as_text”). Some general options:
+            For example, context.set_context(graph_kernel_flags="–opt_level=2 –dump_as_text"). Some general options:
 
             - opt_level: Set the optimization level.
               Default: 2. Graph kernel fusion can be enabled equivalently by setting opt_level greater than 0.

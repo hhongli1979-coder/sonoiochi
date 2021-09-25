@@ -1,10 +1,6 @@
 add_definitions(-DPRIMITIVE_WRITEABLE)
 add_definitions(-DUSE_GLOG)
 
-if(MSLITE_ENABLE_ACL)
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wl,--allow-shlib-undefined")
-endif()
-
 set(CCSRC_SRC
         ${CCSRC_DIR}/backend/optimizer/common/pattern_engine.cc
         ${CCSRC_DIR}/backend/optimizer/common/visit.cc
@@ -128,6 +124,10 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ../optimizer/graph/specify_graph_input_format.cc
         )
 
+if(NOT MSLITE_ENABLE_ACL)
+    list(APPEND CONVERTER_SRC "acl/stub/stub_acl_pass.cc")
+endif()
+
 add_subdirectory(../anf_exporter anf_exporter)
 add_subdirectory(parser/caffe)
 add_subdirectory(parser/tflite)
@@ -159,6 +159,7 @@ set(LITE_SRC
         ${SRC_DIR}/common/prim_util.cc
         ${SRC_DIR}/common/tensor_util.cc
         ${SRC_DIR}/runtime/inner_allocator.cc
+        ${SRC_DIR}/runtime/optimize_allocator.cc
         ${SRC_DIR}/runtime/infer_manager.cc
         ${SRC_DIR}/runtime/runtime_pass.cc
         ${SRC_DIR}/inner_context.cc

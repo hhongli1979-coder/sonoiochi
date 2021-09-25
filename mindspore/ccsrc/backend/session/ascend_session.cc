@@ -291,8 +291,9 @@ size_t LoadCtrlInputTensor(const std::shared_ptr<KernelGraph> &graph, std::vecto
 void UpdateCtrlInputTensor(const std::shared_ptr<KernelGraph> &graph, std::vector<tensor::TensorPtr> *inputs,
                            size_t *input_ctrl_size) {
   if (graph->input_ctrl_tensors()) {
+    auto &dump_json_parser = DumpJsonParser::GetInstance();
     bool sink_mode = (ConfigManager::GetInstance().dataset_mode() == DS_SINK_MODE || graph->IsDatasetGraph());
-    if (sink_mode) {
+    if (sink_mode || !dump_json_parser.async_dump_enabled()) {
       *input_ctrl_size = LoadCtrlInputTensor(graph, inputs);
     } else {
       LoadCtrlInputTensor(graph, nullptr);
@@ -1255,7 +1256,7 @@ void AscendSession::GraphKernelOptimize(const std::shared_ptr<KernelGraph> &kern
   if (!context::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
     return;
   }
-  opt::GraphKernelOptimize(kernel_graph);
+  graphkernel::GraphKernelOptimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();
 }
 
@@ -1529,17 +1530,17 @@ void AscendSession::Execute(const std::shared_ptr<KernelGraph> &kernel_graph, bo
   }
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
   MS_EXCEPTION_IF_NULL(runtime_instance);
-  if (is_task && is_task_sink) {
 #ifndef ENABLE_SECURITY
+  if (is_task && is_task_sink) {
     DumpSetup(kernel_graph);
-#endif
   }
+#endif
   bool ret_ok = runtime_instance->Run(*kernel_graph, is_task_sink);
-  if (is_task && is_task_sink) {
 #ifndef ENABLE_SECURITY
+  if (is_task && is_task_sink) {
     Dump(kernel_graph);
-#endif
   }
+#endif
   if (!ret_ok) {
 #ifdef ENABLE_DUMP_IR
     mindspore::RDR::TriggerAll();
