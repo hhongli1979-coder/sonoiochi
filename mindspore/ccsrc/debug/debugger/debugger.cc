@@ -117,7 +117,7 @@ void Debugger::Init(const uint32_t device_id, const std::string device_target) {
   device_id_ = device_id;
   MS_LOG(INFO) << "Debugger got device_target: " << device_target;
   device_target_ = device_target;
-  version_ = "1.5.0";
+  version_ = MSVERSION;
 }
 
 bool IsTypeDebuggerSupported(TypeId type) {
@@ -191,7 +191,7 @@ void Debugger::EnableDebugger() {
     // initialize grpc client
     grpc_client_ = std::make_unique<GrpcClient>(host, port);
     // initialize sending heartbeat
-    heartbeat_thread_ = std::make_unique<std::thread>([=]() { SendHeartbeat(heartbeat_period_second); });
+    heartbeat_thread_ = std::make_unique<std::thread>([this]() { SendHeartbeat(heartbeat_period_second); });
   }
   debug_services_ = std::make_unique<DebugServices>();
 }
@@ -274,6 +274,7 @@ void Debugger::Reset() {
   debug_services_ = nullptr;
   graph_proto_list_.clear();
   graph_ptr_list_.clear();
+  graph_ptr_step_vec_.clear();
   MS_LOG(INFO) << "Release Debugger resource.";
 }
 
@@ -282,6 +283,9 @@ void Debugger::PreExecuteGraphDebugger(const std::vector<KernelGraphPtr> &graphs
   if (device_target_ != kGPUDevice) {
     return;
   }
+  E2eDump::UpdateIterGPUDump();
+  // Store graphs that are run in one step.
+  graph_ptr_step_vec_ = graphs;
   for (size_t graph_index = 0; graph_index < graphs.size(); ++graph_index) {
     const auto &graph = graphs[graph_index];
     if (debugger_) {
@@ -429,16 +433,16 @@ void Debugger::PostExecuteGraphDebugger() {
   if (device_target_ != kGPUDevice) {
     return;
   }
-  // LoadParametersAndConst for all the graphs
+  // LoadParametersAndConst for all the graphs that have been run in the current step
   if (debugger_) {
-    for (auto graph : graph_ptr_list_) {
+    for (auto graph : graph_ptr_step_vec_) {
       debugger_->LoadParametersAndConst(graph);
     }
   }
   // debug used for dump
   if (debugger_ && debugger_->CheckDebuggerDumpEnabled()) {
     // Dump Parameters and consts
-    for (auto graph : graph_ptr_list_) {
+    for (auto graph : graph_ptr_step_vec_) {
       debugger_->Dump(graph);
       if (!debugger_->debugger_enabled()) {
         debugger_->ClearCurrentData();
@@ -642,7 +646,7 @@ bool Debugger::SendMetadata(bool version_check) {
   metadata.set_training_done(training_done_);
   metadata.set_ms_version(version_);
   MS_LOG(INFO) << "Is training done?" << training_done_;
-  // set graph munber to not_dataset_graph_sum_
+  // set graph number to not_dataset_graph_sum_
   metadata.set_graph_num(not_dataset_graph_sum_);
 
   MS_EXCEPTION_IF_NULL(grpc_client_);
@@ -766,7 +770,7 @@ void Debugger::CommandLoop() {
         break;
       case DebuggerCommand::kExitCMD:
         MS_LOG(INFO) << "ExitCMD";
-        Exit();
+        Exit(true);
         // Used for debugger termination
         run = true;
         break;
@@ -920,7 +924,8 @@ void AddTensorProtoInfo(TensorProto *tensor_item, const TensorProto &tensor) {
   tensor_item->clear_dims();
 }
 
-void AddTensorStatInfo(const DebugServices::TensorStat &tensor_stat, std::list<TensorSummary> *tensor_summary_list) {
+void AddTensorStatInfo(const DebugServices::TensorStat &tensor_stat,
+                       std::list<TensorSummary> *const tensor_summary_list) {
   if (tensor_summary_list == nullptr) {
     MS_LOG(DEBUG) << "tensor_summary_list is nullptr.";
     return;
@@ -928,7 +933,7 @@ void AddTensorStatInfo(const DebugServices::TensorStat &tensor_stat, std::list<T
   TensorSummary tensor_summary_item;
   TensorBase *tensor_base = tensor_summary_item.mutable_tensor_base();
   tensor_base->set_data_type(tensor_stat.dtype);
-  tensor_base->set_data_size(tensor_stat.data_size);
+  tensor_base->set_data_size((int64_t)tensor_stat.data_size);
   for (auto elem : tensor_stat.shape) {
     tensor_base->add_shape(elem);
   }
@@ -1043,8 +1048,8 @@ std::list<TensorBase> Debugger::LoadTensorsBase(const ProtoVector<TensorProto> &
     }
     // tensor was found creating tensor base object.
     TensorBase tensor_base_item;
-    tensor_base_item.set_data_size(tensor->GetByteSize());
-    tensor_base_item.set_data_type(tensor->GetType());
+    tensor_base_item.set_data_size((int64_t)tensor->GetByteSize());
+    tensor_base_item.set_data_type((int64_t)tensor->GetType());
     for (auto elem : tensor->GetShape()) {
       tensor_base_item.add_shape(elem);
     }
@@ -1074,11 +1079,11 @@ std::list<TensorSummary> Debugger::LoadTensorsStat(const ProtoVector<TensorProto
   return tensor_summary_list;
 }
 
-void Debugger::Exit() {
+void Debugger::Exit(bool exit_success) {
   // debugger will notify main thread to exit because main thread can only exit at step boundary.
   MS_LOG(INFO) << "Exit Debugger";
   SetEnableHeartbeat(false);
-  pipeline::GraphExecutorPy::DebugTerminate(true);
+  pipeline::GraphExecutorPy::DebugTerminate(true, exit_success);
 }
 
 std::list<WatchpointHit> Debugger::CheckWatchpoints(const std::string &watchnode, const CNodePtr &kernel,

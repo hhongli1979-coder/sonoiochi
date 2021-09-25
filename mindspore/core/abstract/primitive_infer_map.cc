@@ -70,8 +70,8 @@ std::vector<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   if (device == kAscendDevice) {
-    dynamic_shape_depends.insert({kReduceSum, {1}});
-    dynamic_shape_depends.insert({kTranspose, {1}});
+    (void)dynamic_shape_depends.insert({kReduceSum, {1}});
+    (void)dynamic_shape_depends.insert({kTranspose, {1}});
   }
 
   MS_EXCEPTION_IF_NULL(cnode);
@@ -104,6 +104,7 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimMaximumGrad, {InferImplMinOrMaxGrad, nullptr, true}},
     {prim::kPrimMinimumGrad, {InferImplMinOrMaxGrad, nullptr, true}},
     {prim::kPrimSqrt, {InferImplSqrt, nullptr, true}},
+    {prim::kPrimReal, {InferImplReal, nullptr, true}},
     // Array
     {prim::kPrimRange, {InferImplRange, nullptr, true}},
     {prim::kPrimScalarToArray, {InferImplScalarToArray, nullptr, true}},
@@ -159,7 +160,6 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimPoolingGrad, {InferImplPoolingGrad, nullptr, true}},
     {prim::kPrimBatchNorm, {InferImplBatchNorm, nullptr, true}},
     {prim::kPrimConv2D, {InferImplConv2D, nullptr, true}},
-    {prim::kPrimBiasAdd, {InferImplBiasAdd, nullptr, true}},
     {prim::kPrimBpropCut, {InferImplBpropCut, nullptr, true}},
     {prim::kPrimDropout, {InferImplDropout, nullptr, true}},
     {prim::kPrimSparseApplyFtrl, {InferImplSparseApplyFtrl, nullptr, true}},

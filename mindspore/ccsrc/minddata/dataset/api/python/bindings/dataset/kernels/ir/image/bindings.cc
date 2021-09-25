@@ -37,6 +37,7 @@
 #include "minddata/dataset/kernels/ir/vision/normalize_pad_ir.h"
 #include "minddata/dataset/kernels/ir/vision/pad_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_affine_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_auto_contrast_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_color_adjust_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_color_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_crop_decode_resize_ir.h"
@@ -44,6 +45,7 @@
 #include "minddata/dataset/kernels/ir/vision/random_crop_with_bbox_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_horizontal_flip_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_horizontal_flip_with_bbox_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_invert_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_posterize_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_resized_crop_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_resized_crop_with_bbox_ir.h"
@@ -286,6 +288,18 @@ PYBIND_REGISTER(
       }));
   }));
 
+PYBIND_REGISTER(RandomAutoContrastOperation, 1, ([](const py::module *m) {
+                  (void)py::class_<vision::RandomAutoContrastOperation, TensorOperation,
+                                   std::shared_ptr<vision::RandomAutoContrastOperation>>(*m,
+                                                                                         "RandomAutoContrastOperation")
+                    .def(py::init([](float cutoff, const std::vector<uint32_t> &ignore, float prob) {
+                      auto random_auto_contrast =
+                        std::make_shared<vision::RandomAutoContrastOperation>(cutoff, ignore, prob);
+                      THROW_IF_ERROR(random_auto_contrast->ValidateParams());
+                      return random_auto_contrast;
+                    }));
+                }));
+
 PYBIND_REGISTER(RandomColorAdjustOperation, 1, ([](const py::module *m) {
                   (void)py::class_<vision::RandomColorAdjustOperation, TensorOperation,
                                    std::shared_ptr<vision::RandomColorAdjustOperation>>(*m,
@@ -372,6 +386,17 @@ PYBIND_REGISTER(RandomHorizontalFlipWithBBoxOperation, 1, ([](const py::module *
                       return random_horizontal_flip_with_bbox;
                     }));
                 }));
+
+PYBIND_REGISTER(
+  RandomInvertOperation, 1, ([](const py::module *m) {
+    (void)py::class_<vision::RandomInvertOperation, TensorOperation, std::shared_ptr<vision::RandomInvertOperation>>(
+      *m, "RandomInvertOperation")
+      .def(py::init([](float prob) {
+        auto random_invert = std::make_shared<vision::RandomInvertOperation>(prob);
+        THROW_IF_ERROR(random_invert->ValidateParams());
+        return random_invert;
+      }));
+  }));
 
 PYBIND_REGISTER(RandomPosterizeOperation, 1, ([](const py::module *m) {
                   (void)py::class_<vision::RandomPosterizeOperation, TensorOperation,

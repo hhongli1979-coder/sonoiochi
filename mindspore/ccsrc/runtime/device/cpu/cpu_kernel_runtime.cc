@@ -233,7 +233,9 @@ tensor::TensorPtr CPUKernelRuntime::CreatTensorForOutput(
     }
     (void)bound_addresses_.insert(address);
   }
-  tensor->set_sync_status(kNeedSyncDeviceToHostImmediately);
+  if (address->ptr_ != nullptr) {
+    tensor->set_sync_status(kNeedSyncDeviceToHostImmediately);
+  }
   session::KernelWithIndex node_index(node, index);
   tensor->SetNeedWait(true);
   tensor->SetIsGraphOutput();
@@ -380,6 +382,7 @@ void CPUKernelRuntime::BindOutputTensorAddressPtr(const VectorRef *outputs) {
 void CPUKernelRuntime::BindInputOutput(session::KernelGraph *kernel_graph, const std::vector<tensor::TensorPtr> &inputs,
                                        VectorRef *outputs) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
+  MS_EXCEPTION_IF_NULL(outputs);
   BindInputTensorAddressPtr(*kernel_graph, inputs);
   BindOutputTensorAddressPtr(outputs);
 }
