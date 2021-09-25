@@ -1,0 +1,15 @@
+# meta
+*_meta
+
+# dataset
+dataset
+APDrawingDB
+
+# checkpoints
+checkpoints
+
+# pycache
+__pycache__
+
+# .dat
+*.dat
