@@ -6569,3 +6569,48 @@ class ScatterElements(Primitive):
         """Initialize ScatterElements"""
         validator.check_value_type("axis", axis, [int], self.name)
         self.init_prim_io_names(inputs=['data', 'indices', 'updates'], outputs=['y'])
+
+class   UpperBound(Primitive):
+    """
+    Returns a tensor that contains the index for finding the upper bound of
+    the value of the input values element in the input sorted_x.
+
+    Args:
+        out_type (:class:`mindspore.dtype`): An optional data type of `mindspore.
+        dtype.int32` and `mindspore.dtype.int64`.
+
+    Inputs:
+        - **sorted_x** (Tensor) - The input tensor whose dtype is real number.
+        The rank must be 2.
+        - **values** (Tensor) - The input tensor whose dtype is the same as `sorted_x`.
+        The rank must be 2.
+
+    Outputs:
+        Tensor, determined by attribute `out_type`.
+
+    Raises:
+        TypeError: If `sorted_x` is not a Tensor.
+        TypeError: If `values` is not a Tensor.
+        ValueError: If rank of the `sorted_x` is not equal to 2.
+        ValueError: If rank of the `values` is not equal to 2.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> upperbound = ops.upperBound(out_type = mindspore.int32)
+        >>> sorted_x = Tensor(np.arange(12).reshape(3, 4).astype(np.int8))
+        >>> values = Tensor(np.array([[3], [6], [9]]).astype(np.int8))
+        >>> output = upperbound(sorted_x, values)
+        >>> print(output)
+        [[4],
+        [3],
+        [2]]
+    """
+    @prim_attr_register
+    def __init__(self, out_type=mstype.int64):
+        """Initialize UpperBound"""
+        valid_values = (mstype.int32, mstype.int64)
+        validator.check_type_name("out_type", out_type, valid_values, self.name)
+        self.init_prim_io_names(inputs=['sorted_x', 'values'], outputs=['y'])
+        
