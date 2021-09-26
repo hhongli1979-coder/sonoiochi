@@ -383,6 +383,11 @@ def add_training_params(opt):
                      type=str,
                      default="input_ids",
                      help="Column name of datasets")
+    opt.add_argument("--parallel_split_num",
+                     type=int,
+                     default=1,
+                     help="Parallel split num of batch size")
+
 
 
 def get_args(inference=False):

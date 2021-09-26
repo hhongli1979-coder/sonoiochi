@@ -101,6 +101,7 @@ def run_train(args_opt):
     model_parallel_num = args_opt.op_level_model_parallel_num
     data_parallel_num = int(device_num / model_parallel_num)
     batch_size = args_opt.per_batch_size * data_parallel_num
+    parallel_split_num = args_opt.parallel_split_num
     parallel_config = TransformerOpParallelConfig(data_parallel=data_parallel_num,
                                                   model_parallel=model_parallel_num,
                                                   pipeline_stage=args_opt.stage_num,
@@ -108,7 +109,7 @@ def run_train(args_opt):
                                                   optimizer_shard=bool(args_opt.optimizer_shard),
                                                   vocab_emb_dp=bool(args_opt.word_emb_dp),
                                                   recompute=True)
-    config = PanguAlphaConfig(batch_size=batch_size, num_heads=args_opt.num_heads,
+    config = PanguAlphaConfig(batch_size=batch_size // parallel_split_num, num_heads=args_opt.num_heads,
                               hidden_size=args_opt.embedding_size, seq_length=args_opt.seq_length,
                               vocab_size=args_opt.vocab_size, num_layers=args_opt.num_layers,
                               ffn_hidden_size=args_opt.embedding_size * 4,
@@ -122,7 +123,8 @@ def run_train(args_opt):
     # Define network
     pangu_alpha = PanguAlphaModel(config=config)
     loss = CrossEntropyLoss(config.parallel_config.dp_mp_config)
-    pangu_alpha_with_loss_net = PanGUAlphaWithLoss(config, pangu_alpha, loss)
+    pangu_alpha_with_loss_net = PipelineCell(PanGUAlphaWithLoss(config, pangu_alpha, loss),
+                                             parallel_split_num)
     pangu_alpha_with_loss = _VirtualDatasetCell(pangu_alpha_with_loss_net)
 
     print("=====args_opt is: ", args_opt, flush=True)
@@ -145,9 +147,9 @@ def run_train(args_opt):
     loss_scale_value = math.pow(2, 32)
     epoch_num = args_opt.epoch_size
     # Dataset loading mindrecord files
-    ds = create_dataset(config.batch_size, data_path=cache_url, data_start_index=0, eod_reset=config.eod_reset,
-                        full_batch=bool(args_opt.full_batch), eod_id=args_opt.eod_id, device_num=device_num,
-                        rank=rank, column_name=args_opt.data_column_name, epoch=epoch_num)
+    ds = create_dataset(config.batch_size * parallel_split_num, data_path=cache_url, data_start_index=0,
+                        eod_reset=config.eod_reset, full_batch=bool(args_opt.full_batch), eod_id=args_opt.eod_id,
+                        device_num=device_num, rank=rank, column_name=args_opt.data_column_name, epoch=epoch_num)
     actual_epoch_num = int(epoch_num * ds.get_dataset_size() / args_opt.sink_size)
     callback = [TimeMonitor(args_opt.sink_size), LossCallBack(args_opt.sink_size, rank, 0, 0)]
     update_cell = DynamicLossScaleUpdateCell(loss_scale_value=loss_scale_value, scale_factor=2, scale_window=1000)
