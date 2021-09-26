@@ -333,11 +333,11 @@ def thor(net, learning_rate, damping, momentum, weight_decay=0.0, loss_scale=1.0
 
     Examples:
         >>> net = Net()
-        >>> optim = thor(net, lr=Tensor(1e-3), damping=Tensor(1e-3), momentum=0.9)
+        >>> optim = thor(net, learning_rate=Tensor(1e-3), damping=Tensor(1e-3), momentum=0.9)
         >>> loss = nn.SoftmaxCrossEntropyWithLogits()
-        >>> model = ConvertModelUtils().convert_to_thor_model(model=model, network=net, loss_fn=loss, optimizer=opt,
-        ... loss_scale_manager=loss_scale, metrics={'acc'}, amp_level="O2", keep_batchnorm_fp32=False)
-        >>> model.train(config.epoch_size, dataset, callbacks=cb, sink_size=100, dataset_sink_mode=True)
+        >>> model = Model(net,loss_fn=loss,optimizer=optim)
+        >>> model = ConvertModelUtils().convert_to_thor_model(model=model, network=net, loss_fn=loss, optimizer=optim,
+        ... metrics={'acc'}, amp_level="O2", keep_batchnorm_fp32=False)
 
     """
     context.set_context(max_call_depth=10000)
