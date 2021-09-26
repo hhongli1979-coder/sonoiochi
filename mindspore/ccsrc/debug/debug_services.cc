@@ -81,7 +81,10 @@ void DebugServices::AddWatchpoint(
 
 void DebugServices::RemoveWatchpoint(unsigned int id) {
   std::lock_guard<std::mutex> lg(lock_);
-  (void)watchpoint_table_.erase(id);
+  size_t res = watchpoint_table_.erase(id);
+  if (res == 0) {
+    MS_LOG(ERROR) << "The id: " << id << "does not included in the watchpoint_table!";
+  }
 }
 
 std::unique_ptr<ITensorSummary> GetSummaryPtr(const std::shared_ptr<TensorData> &tensor,
@@ -241,7 +244,7 @@ void DebugServices::AddWatchPointsToCheck(bool init_dbg_suspend, bool step_end, 
     std::string found = wp.FindQualifiedTensorName(tensor_name_no_slot, tensor_device_id, tensor_root_graph_id);
     if (!found.empty()) {
       *qualified_tensor_name = found;
-      watchpoints_to_check->push_back(w_table_item.second);
+      watchpoints_to_check->emplace_back(w_table_item.second);
 #ifdef OFFLINE_DBG_MODE
       if (wp.change_condition()) {
         *previous_iter_tensor_needed = true;
@@ -273,8 +276,8 @@ void DebugServices::SetCheckWatchpointsResult(
   (*chunk_exec_orders)[chunk_id].push_back(exec_order);
   (*chunk_names)[chunk_id].push_back(qualified_tensor_name);
   (*chunk_slots)[chunk_id].push_back(tensor_slot);
-  (*chunk_conditions)[chunk_id].push_back(wp.condition.type);
-  (*chunk_watchpoint_id)[chunk_id].push_back(wp.id);
+  (*chunk_conditions)[chunk_id].emplace_back(wp.condition.type);
+  (*chunk_watchpoint_id)[chunk_id].emplace_back(wp.id);
   if (device_id != nullptr) {
     (*chunk_device_id)[chunk_id].push_back(device_id_val);
   }
@@ -453,7 +456,7 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *const name, std::
       end++;
       remainder--;
     }
-    tensor_future_vec.push_back(std::async(
+    tensor_future_vec.emplace_back(std::async(
       std::launch::async, &DebugServices::CheckWatchpointsForTensor, this, &chunk_names, &chunk_slots,
       &chunk_conditions, &chunk_watchpoint_id, &chunk_parameters, &chunk_error_codes, op_overflows, async_file_pool,
       &chunk_exec_orders, tensor_list, begin, end, i, init_dbg_suspend, step_end, recheck, &chunk_device_id,
@@ -577,7 +580,7 @@ void DebugServices::ReadTensorFromNpy(const std::string &tensor_name, const std:
   std::stringstream check_shape(shape_str);
   MS_LOG(INFO) << "Shape of " << file_name << " is: [" << shape_str << "]";
   while (getline(check_shape, intermediate, ',')) {
-    shape->push_back(std::stoi(intermediate));
+    shape->emplace_back(std::stoi(intermediate));
   }
   std::size_t word_size = std::stoul(std::string(1, (*tensor_type)[1]));
   std::size_t data_len = std::accumulate(shape->begin(), shape->end(), 1, std::multiplies<uint64_t>());
@@ -623,8 +626,8 @@ void DebugServices::ConvertToHostFormat(const std::map<std::string, std::vector<
         }
       }
       if (!already_converted) {
-        files_to_convert_in_dir.push_back(dump_key + "/" + file_name);
-        files_after_convert_in_dir.push_back(dump_key + "/" + file_name_without_scope);
+        files_to_convert_in_dir.emplace_back(dump_key + "/" + file_name);
+        files_after_convert_in_dir.emplace_back(dump_key + "/" + file_name_without_scope);
       }
     }
     MS_LOG(INFO) << "Number of files to convert: " << files_to_convert_in_dir.size();
@@ -808,7 +811,7 @@ void DebugServices::GetTensorDataInfoAsync(const std::vector<std::tuple<std::str
 
       if (file_name.find(specific_dump_dir) != std::string::npos && found != std::string::npos &&
           found_out != std::string::npos) {
-        slot_list.push_back(std::stoul(file_name.substr(found_dot_start + 1, found_dot_end - found_dot_start - 1)));
+        slot_list.emplace_back(std::stoul(file_name.substr(found_dot_start + 1, found_dot_end - found_dot_start - 1)));
       }
     }
     for (auto slot : slot_list) {
@@ -1100,7 +1103,7 @@ std::vector<std::shared_ptr<TensorData>> DebugServices::ReadNeededDumpedTensors(
         dump_style_name += ".input";
       }
 
-      proto_to_dump.push_back(std::tuple<std::string, std::string>(orig_name, dump_style_name));
+      proto_to_dump.emplace_back(std::tuple<std::string, std::string>(orig_name, dump_style_name));
     }
 
     if (!is_sync_mode_) {
@@ -1174,11 +1177,11 @@ void DebugServices::ReadNodesTensors(const std::vector<std::string> &name, std::
     if (std::get<1>(result) == nullptr) {
       continue;
     }
-    ret_name->push_back(std::get<0>(result));
-    data_ptr->push_back(reinterpret_cast<char *>(std::get<1>(result)->GetDataPtr()));
-    data_size->push_back(std::get<1>(result)->GetByteSize());
-    dtype->push_back(std::get<1>(result)->GetType());
-    shape->push_back(std::get<1>(result)->GetShape());
+    ret_name->emplace_back(std::get<0>(result));
+    data_ptr->emplace_back(reinterpret_cast<char *>(std::get<1>(result)->GetDataPtr()));
+    data_size->emplace_back(std::get<1>(result)->GetByteSize());
+    dtype->emplace_back(std::get<1>(result)->GetType());
+    shape->emplace_back(std::get<1>(result)->GetShape());
   }
 }
 
@@ -1357,7 +1360,7 @@ bool DebugServices::CheckOpOverflow(std::string node_name_to_find, unsigned int 
             task_id = BytestoUInt64(std::vector<char>(buffer.begin() + task_id_offset, buffer.end()));
             MS_LOG(INFO) << "Overflow bin file " << file_name << ", task_id " << task_id << ", stream_id " << stream_id
                          << ".";
-            task_stream_hit.push_back(std::make_pair(task_id, stream_id));
+            task_stream_hit.emplace_back(std::make_pair(task_id, stream_id));
           } else {
             // regular bin file
             bool success_parse = GetAttrsFromAsyncFilename(file_name, &node_name, &task_id, &stream_id);

@@ -17,6 +17,9 @@
 #define OFFLINE_LOGGER_H_
 
 #include <iostream>
+#include <string>
+#include "utils/ms_utils.h"
+namespace common = mindspore::common;
 
 #define PATH_MAX 4096
 
@@ -39,10 +42,10 @@ class DbgLogger {
   explicit DbgLogger(DbgLoggerLvl lvl) : lvl_(lvl) {}
   ~DbgLogger() = default;
   void operator<(std::ostream &os) const {
-    char *dbg_log_path = std::getenv("OFFLINE_DBG_LOG");
-    if (dbg_log_path != nullptr) {
+    std::string dbg_log_path = common::GetEnv("OFFLINE_DBG_LOG");
+    if (!dbg_log_path.empty()) {
       char abspath[PATH_MAX];
-      if (sizeof(dbg_log_path) > PATH_MAX || NULL == realpath(dbg_log_path, abspath)) {
+      if (dbg_log_path.size() > PATH_MAX || NULL == realpath(dbg_log_path.c_str(), abspath)) {
         std::cout << "ERROR: DbgLogger could not create real path";
       }
       FILE *fp = freopen(abspath, "a", stdout);
