@@ -23,6 +23,9 @@
 
 namespace mindspore {
 namespace kernel {
+constexpr size_t nInputNum = 2;
+constexpr size_t dInputNum = 3;
+constexpr size_t dAxisIndex = 2;
 template <typename T>
 class GatherV2CPUKernel : public CPUKernel {
  public:
