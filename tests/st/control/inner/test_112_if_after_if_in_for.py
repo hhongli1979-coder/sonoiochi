@@ -133,7 +133,8 @@ def control_flow_if_after_if_in_for(input_net, x, expect1, expect2):
     assert graph_backward_res == expect2
 
 
-# @pytest.mark.skip(reason="ME EvalCNode error")
+# Previously raise subgraph number explosion problem in inline.
+# Solved after changing the HasBranch logic in inline pass.
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
