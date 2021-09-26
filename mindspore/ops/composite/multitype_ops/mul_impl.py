@@ -188,6 +188,8 @@ def _scalar_mul_tuple(x, y):
     Outputs:
         Tuple, has the same dtype as x.
     """
+    if x == 0:
+    	return []
     res = y
     for i in range(x-1):
         res += y
@@ -202,10 +204,13 @@ def _tuple_mul_scalar(x, y):
     Outputs:
         Tuple, has the same dtype as x.
     """
+    if y == 0:
+    	return []
     res = x
     for i in range(y-1):
         res += x
     return res
+
 
 
 @mul.register("Number", "List")
@@ -216,6 +221,8 @@ def _scalar_mul_list(x, y):
     Outputs:
         List, has the same dtype as x.
     """
+    if x == 0:
+    	return []
     res = y
     for i in range(x-1):
         for j in range(len(y)):
@@ -230,7 +237,8 @@ def _list_mul_scalar(x, y):
     Outputs:
         List, has the same dtype as x.
     """
-
+    if y == 0:
+    	return []
     res = x
     for i in range(y-1):
         for j in range(len(x)):
