@@ -29,6 +29,7 @@ from mindspore.train.model import Model
 from mindspore.train.loss_scale_manager import DynamicLossScaleManager, FixedLossScaleManager
 from mindspore.common import set_seed
 from mindspore import context, Tensor, load_checkpoint, load_param_into_net, export
+import mindspore.common.initializer as weight_init
 from mindspore.common import dtype as mstype
 
 from src.dataset import classification_dataset
@@ -169,6 +170,39 @@ def run_export(ckpt_dir):
     export(network, input_array, file_name=config.file_name, file_format=config.file_format)
     mox.file.copy_parallel(os.getcwd(), config.train_url)
 
+def filter_checkpoint_parameter_by_list(origin_dict, param_filter):
+    """remove useless parameters according to filter_list"""
+    for key in list(origin_dict.keys()):
+        for name in param_filter:
+            if name in key:
+                print("Delete parameter from checkpoint: ", key)
+                del origin_dict[key]
+                break
+
+def init_weight(net):
+    if os.path.exists(config.checkpoint_file_path):
+        param_dict = load_checkpoint(config.checkpoint_file_path)
+        filter_weight = True
+        print(1111111)
+        if filter_weight:
+            filter_list = ['head.fc.weight', 'head.fc.bias']
+            filter_checkpoint_parameter_by_list(param_dict, filter_list)
+        load_param_into_net(net, param_dict)
+
+    else:
+        for _, cell in net.cells_and_names():
+            if isinstance(cell, nn.Conv2d):
+                cell.weight.set_data(
+                    weight_init.initializer(weight_init.XavierUniform(),
+                                            cell.weight.shape,
+                                            cell.weight.dtype))
+            if isinstance(cell, nn.Dense):
+                cell.weight.set_data(
+                    weight_init.initializer(weight_init.TruncatedNormal(),
+                                            cell.weight.shape,
+                                            cell.weight.dtype))
+
+
 @moxing_wrapper()
 def train():
     """training process"""
@@ -194,8 +228,8 @@ def train():
     config.logger.important_info('start create network')
     # get network and init
     network = get_network(network=config.network, num_classes=config.num_classes, platform=config.device_target)
+    init_weight(network)
 
-    load_pretrain_model(config.checkpoint_file_path, network, config)
 
     # lr scheduler
     lr = get_lr(config)
