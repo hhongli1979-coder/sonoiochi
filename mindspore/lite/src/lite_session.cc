@@ -617,19 +617,6 @@ int LiteSession::PrepareKernels(Model *model) {
     kernel->FindInoutKernels(all_kernels);
   }
 
-  // init init_ref_count for subgraphs and kernels
-  for (auto *kernel : this->kernels_) {
-    kernel->InitOutTensorInitRefCount();
-#ifndef DELEGATE_CLIP
-    if (kernel->desc().arch == kernel::kDelegate) {
-      continue;
-    }
-#endif
-    if (IsIsolatedSubGraph(kernel)) {
-      static_cast<kernel::SubGraphKernel *>(kernel)->InitInputTensorInitRefCount();
-    }
-  }
-  AdjustModelOutputTensorInitRefCount(model);
   for (auto kernel : this->kernels_) {
     if (kernel->desc().arch == kernel::kDelegate) {
       auto ret = SetAllocatorForDelegateKernels(kernel);
@@ -643,7 +630,35 @@ int LiteSession::PrepareKernels(Model *model) {
       MS_LOG(ERROR) << "Prepare kernel " << kernel->name() << " failed: " << ret;
       return ret;
     }
+    if (!is_train_session_ && kernel->desc().arch != kernel::kDelegate) {
+      auto subgraph_kernel = static_cast<kernel::SubGraphKernel *>(kernel);
+      if (subgraph_kernel == nullptr) {
+        MS_LOG(ERROR) << "kernel: " << kernel->name() << " not is subgraph kernel.";
+        return RET_ERROR;
+      }
+      for (auto &node : subgraph_kernel->nodes()) {
+        ret = node->Prepare();
+        if (ret != RET_OK) {
+          MS_LOG(ERROR) << "node: " << node->name() << " prepare failed.";
+          return ret;
+        }
+      }
+    }
   }
+
+  // init init_ref_count for subgraphs and kernels
+  for (auto *kernel : this->kernels_) {
+    kernel->InitOutTensorInitRefCount();
+#ifndef DELEGATE_CLIP
+    if (kernel->desc().arch == kernel::kDelegate) {
+      continue;
+    }
+#endif
+    if (IsIsolatedSubGraph(kernel)) {
+      static_cast<kernel::SubGraphKernel *>(kernel)->InitInputTensorInitRefCount();
+    }
+  }
+  AdjustModelOutputTensorInitRefCount(model);
   return RET_OK;
 }
 

@@ -49,13 +49,13 @@ class OpenCLSubGraph : public SubGraphKernel {
   ~OpenCLSubGraph() override;
 
   int Prepare() override;
-  int Init() override;
   int ReSize() override;
   int ReSize(bool interrupt);
   int Execute() override;
   int Execute(const KernelCallBack &before, const KernelCallBack &after) override;
 
  private:
+  int Init();
   void UnInit();
   int UpdateTensorDataTypePass();
   void ReplaceOutTensorAndKernelToConvert(const lite::Tensor *in_tensor,
