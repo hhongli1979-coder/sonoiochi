@@ -53,25 +53,16 @@ void MemScheduler::Record(const void *key, const EventType &event_type, size_t m
   mem_events_[key].emplace_back(event);
 }
 
-void MemScheduler::Init(const void *key, void *host_ptr, size_t mem_size, MemPriority priority) {
-  if (need_record_event_) {
-    mem_priority_[key] = priority;
-    Record(key, kInit, mem_size);
-  } else {
-    init_host_ptr_[key] = host_ptr;
-  }
+void MemScheduler::Init(const void *key, void *host_ptr) {
+  init_host_ptr_[key] = host_ptr;
 }
 
-void *MemScheduler::GetOrMalloc(const void *key, size_t mem_size, MemPriority priority) {
-  if (need_record_event_) {
-    if (mem_priority_.find(key) == mem_priority_.end()) {
-      mem_priority_[key] = priority;
-      Record(key, kMalloc, mem_size);
-    } else {
-      Record(key, kGet, mem_size);
-    }
-    return nullptr;
-  }
+void MemScheduler::RecordInit(const void *key, size_t mem_size, MemPriority priority) {
+  mem_priority_[key] = priority;
+  Record(key, kInit, mem_size);
+}
+
+void *MemScheduler::GetOrMalloc(const void *key) {
   auto iter = mem_result_.find(key);
   if (iter != mem_result_.end()) {
     auto ptr = iter->second;
@@ -82,10 +73,16 @@ void *MemScheduler::GetOrMalloc(const void *key, size_t mem_size, MemPriority pr
   }
 }
 
-bool MemScheduler::PreCompute(void *stream) {
-  if (need_record_event_) {
-    return true;
+void MemScheduler::RecordGetOrMalloc(const void *key, size_t mem_size, MemPriority priority) {
+  if (mem_priority_.find(key) == mem_priority_.end()) {
+    mem_priority_[key] = priority;
+    Record(key, kMalloc, mem_size);
+  } else {
+    Record(key, kGet, mem_size);
   }
+}
+
+bool MemScheduler::PreCompute(void *stream) {
   MS_EXCEPTION_IF_NULL(mem_handler_);
   if (pre_compute_events_.size() <= compute_index_) {
     MS_LOG_EXCEPTION << "Index out of pre event range, index:" << compute_index_
@@ -147,10 +144,6 @@ bool MemScheduler::PreCompute(void *stream) {
 }
 
 bool MemScheduler::PostCompute(void *stream) {
-  if (need_record_event_) {
-    ++compute_index_;
-    return true;
-  }
   MS_EXCEPTION_IF_NULL(mem_handler_);
   if (post_compute_events_.size() <= compute_index_) {
     MS_LOG_EXCEPTION << "Index out of post event range, index:" << compute_index_
@@ -183,12 +176,11 @@ bool MemScheduler::PostCompute(void *stream) {
       mem_result_.erase(device_ptr);
     }
   }
-  ++compute_index_;
+  IncreaseComputeIndex();
   return true;
 }
 
 void MemScheduler::OptMemUsage() {
-  need_record_event_ = false;
   if (optimized_) {
     return;
   }
