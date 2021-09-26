@@ -23,6 +23,7 @@ from mindspore import Tensor
 from mindspore.ops import operations as P
 from mindspore.profiler import Profiler
 
+
 class Net(nn.Cell):
     def __init__(self):
         super(Net, self).__init__()
@@ -34,6 +35,7 @@ class Net(nn.Cell):
 
 x = np.random.randn(1, 3, 3, 4).astype(np.float32)
 y = np.random.randn(1, 3, 3, 4).astype(np.float32)
+
 
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
