@@ -1,23 +1,34 @@
 # Contents
 
+- [Contents](#contents)
 - [FasterRcnn Description](#fasterrcnn-description)
 - [Model Architecture](#model-architecture)
 - [Dataset](#dataset)
 - [Environment Requirements](#environment-requirements)
 - [Quick Start](#quick-start)
-- [Run in docker](#Run-in-docker)
+    - [Run on Ascend](#run-on-ascend)
+    - [Run on GPU](#run-on-gpu)
+    - [Run in docker](#run-in-docker)
 - [Script Description](#script-description)
-    - [Script and Sample Code](#script-and-sample-code)
-    - [Training Process](#training-process)
-        - [Training Usage](#usage)
-        - [Training Result](#result)
-    - [Evaluation Process](#evaluation-process)
-        - [Evaluation Usage](#usage)
-        - [Evaluation Result](#result)
+  - [Script and Sample Code](#script-and-sample-code)
+  - [Training Process](#training-process)
+      - [Usage](#usage)
+          - [on Ascend](#on-ascend)
+          - [on GPU](#on-gpu)
+      - [Result](#result)
+  - [Evaluation Process](#evaluation-process)
+    - [Usage](#usage-1)
+        - [on Ascend](#on-ascend-1)
+        - [on GPU](#on-gpu-1)
+    - [Result](#result-1)
+  - [Model Export](#model-export)
+  - [Inference Process](#inference-process)
+    - [Usage](#usage-2)
+    - [result](#result-2)
 - [Model Description](#model-description)
-    - [Performance](#performance)  
-        - [Evaluation Performance](#evaluation-performance)
-        - [Inference Performance](#inference-performance)
+  - [Performance](#performance)
+      - [Evaluation Performance](#evaluation-performance)
+      - [Inference Performance](#inference-performance)
 - [ModelZoo Homepage](#modelzoo-homepage)
 
 # FasterRcnn Description
@@ -89,10 +100,10 @@ Dataset used: [COCO2017](<https://cocodataset.org/>)
         Organize the dataset information into a TXT file, each row in the file is as follows:
 
         ```log
-        train2017/0000001.jpg 0,259,401,459,7 35,28,324,201,2 0,30,59,80,2
+        train2017/0000001.jpg 0,259,401,459,7,0 35,28,324,201,2 0,30,59,80,2,0
         ```
 
-        Each row is an image annotation which split by space, the first column is a relative path of image, the others are box and class information of the format [xmin,ymin,xmax,ymax,class]. We read image from an image path joined by the `IMAGE_DIR`(dataset directory) and the relative path in `ANNO_PATH`(the TXT file path), `IMAGE_DIR` and `ANNO_PATH` are setting in `default_config_50.yaml、default_config_101.yaml or default_config_152.yaml`.
+        Each row is an image annotation which split by space, the first column is a relative path of image, the others are box, class and if it is crowd information of the format [xmin,ymin,xmax,ymax,class,is_crowd]. We read image from an image path joined by the `IMAGE_DIR`(dataset directory) and the relative path in `ANNO_PATH`(the TXT file path), `IMAGE_DIR` and `ANNO_PATH` are setting in `default_config_50.yaml、default_config_101.yaml or default_config_152.yaml`.
 
 # Quick Start
 
