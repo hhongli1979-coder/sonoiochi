@@ -260,7 +260,7 @@ STATUS CaffeModelParser::ConvertInputLayers() {
         return RET_ERROR;
       }
       parameter->set_abstract(abstract);
-      parameter->set_name("graph_input-" + std::to_string(i));
+      parameter->set_name(layer.name());
       nodes_.insert(std::pair(layer.top(0), parameter));
       // set heights and widths of input for proposal.
       if (shape.size() == nnie::kInputSizeFour && SetProposalHeightAndWidth(shape) != RET_OK) {
