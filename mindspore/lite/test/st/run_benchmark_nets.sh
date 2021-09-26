@@ -28,7 +28,7 @@ done
 cur_path=$(pwd)
 echo "cur_path is "$cur_path
 # This value could not be set to ON.
-fail_not_return="OFF"
+fail_not_return="ON"
 
 if [[ $backend == "all" || $backend == "arm64_cpu" || $backend == "arm64_fp32" || $backend == "arm64_fp16" ]]; then
     sh $cur_path/scripts/run_benchmark_arm64.sh -r $release_path -m $models_path -d $device_id -e $backend -p $fail_not_return
