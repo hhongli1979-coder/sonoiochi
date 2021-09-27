@@ -63,6 +63,7 @@ Mnasnet总体网络架构如下：
   ├── scripts
   │   ├──run_standalone_train.sh   # 用于单卡训练的shell脚本
   │   ├──run_distribute_train.sh   # 用于八卡训练的shell脚本
+  │   ├──run_infer_310.sh          # 用于310推断的shell脚本
   │   └──run_eval.sh               # 用于评估的shell脚本
   ├── src
   │   ├──models                    # MNasNet架构
@@ -167,6 +168,24 @@ epoch time: 301278.408, per step time: 482.045, avg loss: 3.689
 result: {'Loss': 2.0364865480325163, 'Top_1_Acc': 0.7412459935897436, 'Top_5_Acc': 0.9159655448717948} ckpt= /disk2/mnas3/model_0/Mnasnet-rank0-250_625.ckpt
 ```
 
+## [推理过程](#contents)
+
+### 用法
+
+在执行推理之前，需要通过export.py导出mindir文件。
+目前仅可处理batch_Size为1。
+
+```shell
+#Ascend310 推理
+bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DEVICE_ID]
+```
+
+`DEVICE_ID` 可选，默认值为 0。
+
+### 结果
+
+推理结果保存在当前路径，可在acc.log中看到最终精度结果。
+
 # 模型说明
 
 ## 训练性能
@@ -187,6 +206,18 @@ result: {'Loss': 2.0364865480325163, 'Top_1_Acc': 0.7412459935897436, 'Top_5_Acc
 | 评估总时间                  | 1min                                    |
 | 参数量 (M)                 | 61M                                   |
 | 脚本                       | [链接](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/cv/mnasnet) |
+
+## 推理性能
+
+| 参数                | MNASNet                      |
+| ------------------- | --------------------------- |
+| 资源            | Ascend 310; CentOS 7.6     |
+| 上传日期        | 08/13/2021 (month/day/year) |
+| MindSpore版本   | 1.4.0                       |
+| 数据集             | ImageNet                    |
+| batch_size          | 1                           |
+| 输出             | 概率                    |
+| 准确率            | TOP1: 74.0%, TOP5: 91.61%  |
 
 # 随机情况的描述
 
