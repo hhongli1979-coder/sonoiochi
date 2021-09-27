@@ -163,7 +163,7 @@ Test Acc: 0.9954400658607483  Loss: 0.02102319709956646
 | outputs                    | Accuracy                                                 |
 | Loss                       | 0.002                                                      |
 | Speed                      | 215 ms/step                          |
-| Total time                 | 3 h 23m (8p)                |
+| Total time                 | 3 h 23m(8p)                |
 | Checkpoint for Fine tuning | 440 KB (.ckpt file)                                         |
 | Scripts                    | <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/cv/ProtoNet> |
 
