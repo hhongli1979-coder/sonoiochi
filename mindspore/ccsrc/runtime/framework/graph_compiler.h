@@ -181,6 +181,10 @@ class GraphCompiler {
   // Create device address for all anf nodes of graph.
   void CreateDeviceAddress(const KernelGraphPtr &graph, const DeviceContext *device_context) const;
 
+  void CreateDeviceAddressNoWorkspace(const KernelGraphPtr &graph, const DeviceContext *device_context) const;
+
+  void CreateDeviceAddressWorkspace(const KernelGraphPtr &graph, const DeviceContext *device_context) const;
+
   // Single op kernel graph cache for PyNative mode.
   std::unordered_map<GraphInfo, KernelGraphPtr> run_op_graphs_;
   // Single op kernel graph output nodes cache for PyNative mode.
