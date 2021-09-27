@@ -452,6 +452,34 @@ class _MicroBatch(Cell):
         return micro_inputs
 
 
+class BatchSizePipelineCell(Cell):
+    """
+    Wrap the network with Batch Size.
+
+    Args:
+        network (Cell): The target network to wrap.
+        batch_size_split_num (int): split num of batch size.
+
+    Examples:
+        >>> net = Net()
+        >>> net = BatchSizePipelineCell(net, 4)
+    """
+    def __init__(self, network, batch_size_split_num):
+        super(BatchSizePipelineCell, self).__init__(auto_prefix=False)
+        self.network = network
+        self.batch_size_split_num = batch_size_split_num
+        self.batch_size_split_inputs = nn.CellList()
+        for i in range(batch_size_split_num):
+            batch_input_data = _MicroBatch(batch_size_split_num)
+            self.batch_size_split_inputs.append(batch_input_data)
+
+    def construct(self, *inputs):
+        output = 0.0
+        for i in range(self.batch_size_split_num):
+            batch_size_split_input = self.batch_size_split_inputs[i](i, *inputs)
+            output += self.network(*batch_size_split_input)
+        return output / self.batch_size_split_num
+
 class PipelineCell(Cell):
     """
     Wrap the network with Micro Batch.

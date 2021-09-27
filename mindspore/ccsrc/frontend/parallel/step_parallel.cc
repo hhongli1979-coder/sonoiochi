@@ -1706,6 +1706,47 @@ void CoverSliceShape(const FuncGraphPtr &root) {
   g_RefMap.clear();
 }
 
+bool FindVirtualDataSetNode(const CNodePtr &node, AnfNodePtr virtual_dataset) {
+  MS_EXCEPTION_IF_NULL(node);
+  FuncGraphPtr func_graph = node->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  FuncGraphManagerPtr manager = func_graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  for (auto &fg : manager->func_graphs()) {
+    for (auto &node : fg->nodes()) {
+      if (IsPrimitiveCNode(node, prim::kPrimVirtualDataset)) {
+        virtual_dataset = node;
+        return true;
+      }
+    }
+  }
+  MS_LOG(EXCEPTION) << "Can't find virtual dataset node.";
+  return false;
+}
+
+void LableBatchSizeSplit(const CNodePtr &node, const AnfNodePtr &virtual_dataset) {
+  MS_EXCEPTION_IF_NULL(node);
+  FuncGraphPtr func_graph = node->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  FuncGraphManagerPtr manager = func_graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  auto node_user_map = manager->node_users();
+  auto node_users = node_user_map[virtual_dataset];
+  for (auto &node_user : node_users) {
+    if (IsPrimitiveCNode(node_user.first, prim::kPrimTupleGetItem)) {
+      auto data_users = manager->node_users()[node_user.first];
+      auto node_first = data_users.front().first;
+      if (!IsPrimitiveCNode(node_first, prim::kPrimStridedSlice)) {
+        data_users.clear();
+        data_users = node_user_map[node_first];
+      }
+      for (auto &data_user : data_users) {
+        SetStridedSliceStrategy(data_user.first);
+      }
+    }
+  }
+}
+
 void SetVirtualDatasetStrategy(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
@@ -1714,6 +1755,12 @@ void SetVirtualDatasetStrategy(const CNodePtr &node) {
   PrimitivePtr prim = GetValueNode<PrimitivePtr>(node->input(0));
   MS_EXCEPTION_IF_NULL(prim);
   if (prim->name() == VIRTUAL_DATA_SET || prim->name() == VIRTUAL_OUTPUT) {
+    if (prim->name() == VIRTUAL_DATA_SET) {
+      AnfNodePtr virtual_dataset = nullptr;
+      if (FindVirtualDataSetNode(node, virtual_dataset)) {
+        LableBatchSizeSplit(node, virtual_dataset);
+      }
+    }
     CheckGlobalDeviceManager();
     auto attrs_temp = prim->attrs();
     if (!ParallelContext::GetInstance()->dataset_strategy().empty() && prim->name() == VIRTUAL_DATA_SET) {

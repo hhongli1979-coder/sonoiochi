@@ -110,6 +110,10 @@ std::string SetParallelShape(const AnfNodePtr &parameter, const std::pair<AnfNod
 // change parameters'shape in resource
 void CoverSliceShape(const FuncGraphPtr &root);
 
+bool FindVirtualDataSetNode(const CNodePtr &node, AnfNodePtr virtual_dataset);
+
+void LableBatchSizeSplit(const CNodePtr &node, const AnfNodePtr &virtual_dataset);
+
 void SetVirtualDatasetStrategy(const CNodePtr &node);
 bool IsInsertVirtualOutput(const FuncGraphPtr &root);
 // Create parallel operator for primitive node(has strategy)
