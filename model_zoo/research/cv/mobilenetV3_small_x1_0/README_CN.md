@@ -59,21 +59,25 @@ MobileNetV3总体网络架构如下：
 
 ```python
 ├── MobileNetV3
-  ├── README_CN.md     # MobileNetV3相关描述
+  ├── README_CN.md                 # 模型相关描述
+  ├── ascend310_infer              # 实现310推理源代码
   ├── scripts
   │   ├──run_standalone_train.sh   # 用于单卡训练的shell脚本
   │   ├──run_distribute_train.sh   # 用于八卡训练的shell脚本
-  │   └──run_eval.sh    # 用于评估的shell脚本
+  │   ├──run_infer_310.sh          # Ascend推理shell脚本
+  │   └──run_eval.sh               # 用于评估的shell脚本
   ├── src
-  │   ├──config.py      # 参数配置
-  │   ├──dataset.py     # 创建数据集
-  │   ├──loss.py        # 损失函数
-  │   ├──lr_generator.py     # 配置学习率
-  │   ├──mobilenetV3.py      # MobileNetV3架构
-  │   └──monitor.py          # 监控网络损失和其他数据
-  ├── eval.py       # 评估脚本
-  ├── export.py     # 模型格式转换脚本
-  └── train.py      # 训练脚本
+  │   ├──config.py                 # 参数配置
+  │   ├──dataset.py                # 创建数据集
+  │   ├──loss.py                   # 损失函数
+  │   ├──lr_generator.py           # 配置学习率
+  │   ├──mobilenetV3.py            # MobileNetV3架构
+  │   └──Monitor.py                # 监控网络损失和其他数据
+  ├── create_imagenet2012_label.py # 创建数据标签
+  ├── eval.py                      # 评估脚本
+  ├── export.py                    # 模型格式转换脚本
+  ├── postprogress.py              # 310推理后处理脚本
+  └── train.py                     # 训练脚本
 ```
 
 ## 脚本参数
