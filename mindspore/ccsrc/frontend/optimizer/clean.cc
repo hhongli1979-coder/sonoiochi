@@ -435,7 +435,7 @@ bool SimplifyDataStructures(const FuncGraphPtr &root, const FuncGraphManagerPtr 
       new_node = EraseMakeKeywordArgNode(cnode);
     } else if (IsPrimitiveCNode(node, prim::kPrimExtractKeywordArg)) {
       new_node = EraseExtractKeywordArg(cnode);
-    } else if (IsPrimitiveCNode(node, prim::kPrimDictItems)){
+    } else if (IsPrimitiveCNode(node, prim::kPrimDictItems)) {
       new_node = EraseDictItems(cnode);
     }
 
