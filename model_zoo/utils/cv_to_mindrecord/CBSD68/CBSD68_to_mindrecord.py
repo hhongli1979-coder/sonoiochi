@@ -29,6 +29,7 @@ def get_data_as_dict_train():
         data["image_name"] = line         
         yield data
 
+
 def gen_mindrecord():
     """gen mindreocrd"""
     fw_train = FileWriter(MINDRECORD_TRAIN_FILE_NAME)
@@ -52,6 +53,7 @@ def gen_mindrecord():
 
     fw_train.commit()
     print(">>generated successfully")
+
 
 def main():
     """run gen_mindrecord"""
