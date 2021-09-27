@@ -18,7 +18,7 @@ for file in os.listdir(BSD68_TRAIN_PATH):
 
 # train
 def get_data_as_dict_train():
-      """get and yield data"""
+    """get and yield data"""
     for line in train_image_name:
         data={}
         image_path=os.path.join(os.path.join(BSD68_TRAIN_PATH, line))

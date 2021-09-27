@@ -52,6 +52,7 @@ def gen_mindrecord():
 
     fw_train.commit()
     print(">>generated successfully")
+
 def main():
     """generate mindrecord"""
     print(">> begin generate mindrecord")
