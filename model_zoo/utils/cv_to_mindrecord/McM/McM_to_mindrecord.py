@@ -30,7 +30,7 @@ def get_data_as_dict_train():
         yield data
     
 def gen_mindrecord():
-      """gen mindreocrd"""
+    """gen mindreocrd"""
     # train test to mindrecord
     fw_train = FileWriter(MINDRECORD_TRAIN_FILE_NAME)
     schema = {"image": {"type": "bytes"},

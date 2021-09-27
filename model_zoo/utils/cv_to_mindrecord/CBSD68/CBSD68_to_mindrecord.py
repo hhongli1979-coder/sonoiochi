@@ -21,14 +21,14 @@ def get_data_as_dict_train():
     """get and yield data"""
     for line in train_image_name:
         data={}
-        image_path=os.path.join(os.path.join(CBSD68_TRAIN_PATH,line))
+        image_path=os.path.join(os.path.join(CBSD68_TRAIN_PATH, line))
         image_content=open(image_path, "rb")
         image_bytes = image_content.read()
         image_content.close()
         data["image"] = image_bytes 
         data["image_name"] = line         
         yield data
-    
+
 def gen_mindrecord():
     """gen mindreocrd"""
     fw_train = FileWriter(MINDRECORD_TRAIN_FILE_NAME)
@@ -46,12 +46,13 @@ def gen_mindrecord():
     
     for _ in range(batch_size):
         data_list_train.append(get_data_iter_train.__next__())
-        transform_count_train+= 1
+        transform_count_train += 1
     fw_train.write_raw_data(data_list_train)
     print(">> transformed {} train record...".format(transform_count_train))
 
     fw_train.commit()
     print(">>generated successfully")
+
 def main():
     """run gen_mindrecord"""
     print(">> begin generate mindrecord")
