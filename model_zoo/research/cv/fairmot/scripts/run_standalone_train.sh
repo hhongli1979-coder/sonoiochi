@@ -23,5 +23,5 @@ export DEVICE_ID=$1
 DATA_CFG=$2
 LOAD_PRE_MODEL=$3
 echo "start training for device $DEVICE_ID"
-python -u ../fairmot_train.py --id ${DEVICE_ID} --data_cfg ${DATA_CFG} --load_pre_model ${LOAD_PRE_MODEL} --is_modelarts False > train${DEVICE_ID}.log 2>&1 &
+python -u ../train.py --id ${DEVICE_ID} --data_cfg ${DATA_CFG} --load_pre_model ${LOAD_PRE_MODEL} --is_modelarts False > train${DEVICE_ID}.log 2>&1 &
 echo "finish"

@@ -14,5 +14,5 @@
 # limitations under the License.
 # ============================================================================
 export DEVICE_ID=$1
-python -u ../midas_train.py  \
+python -u ../train.py  \
     --device_id=$DEVICE_ID > train_$DEVICE_ID.log 2>&1 &

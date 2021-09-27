@@ -16,33 +16,27 @@
 
 echo "========================================================================"
 echo "Please run the script as: "
-echo "bash run_distribute.sh RANK_SIZE DATA_CFG(options) LOAD_PRE_MODEL(options)"
-echo "For example: bash run_distribute.sh 8 ./data.json ./dla34.ckpt"
+echo "bash run_distribute.sh RANK_TABLE DATA_CFG(options) LOAD_PRE_MODEL(options)"
+echo "For example: bash run_distribute.sh /path/rank_table ./data.json ./dla34.ckpt"
 echo "It is better to use the absolute path."
 echo "========================================================================"
 set -e
+get_real_path(){
+  if [ "${1:0:1}" == "/" ]; then
+    echo "$1"
+  else
+    echo "$(realpath -m $PWD/$1)"
+  fi
+}
 
-RANK_SIZE=$1
+RANK_TABLE=$(get_real_path $1)
 DATA_CFG=$2
 LOAD_PRE_MODEL=$3
-export RANK_SIZE
 
+export RANK_TABLE_FILE=$RANK_TABLE
+export RANK_SIZE=8
 EXEC_PATH=$(pwd)
 echo "$EXEC_PATH"
-
-test_dist_8pcs()
-{
-    export RANK_TABLE_FILE=${EXEC_PATH}/rank_table_8pcs.json
-    export RANK_SIZE=8
-}
-
-test_dist_2pcs()
-{
-    export RANK_TABLE_FILE=${EXEC_PATH}/rank_table_2pcs.json
-    export RANK_SIZE=2
-}
-
-test_dist_${RANK_SIZE}pcs
 
 export PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python
 
@@ -59,7 +53,7 @@ do
     cd src
     mkdir utils
     cd ../../../
-    cp ./fairmot_train.py ./distribute_train/device$i
+    cp ./train.py ./distribute_train/device$i
     cp ./src/*.py ./distribute_train/device$i/src
     cp ./src/utils/*.py ./distribute_train/device$i/src/utils
     cd ./distribute_train/device$i
@@ -69,9 +63,9 @@ do
     env > env$i.log
     if [ -f ${DATA_CFG} ]
     then
-        python fairmot_train.py --run_distribute True --data_cfg ${DATA_CFG} --load_pre_model ${LOAD_PRE_MODEL} --is_modelarts False > train$i.log 2>&1 &
+        python train.py --run_distribute True --data_cfg ${DATA_CFG} --load_pre_model ${LOAD_PRE_MODEL} --is_modelarts False > train$i.log 2>&1 &
     else
-        python fairmot_train.py --run_distribute True --is_modelarts False > train$i.log 2>&1 &
+        python train.py --run_distribute True --is_modelarts False > train$i.log 2>&1 &
     fi
     echo "$i finish"
     cd ../

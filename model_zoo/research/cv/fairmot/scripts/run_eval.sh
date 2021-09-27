@@ -22,5 +22,5 @@ echo "========================================================================"
 export DEVICE_ID=$1
 export LOAD_MODEL=$2
 echo "start training for device $DEVICE_ID"
-python -u ../fairmot_eval.py  --id=$DEVICE_ID --load_model=$LOAD_MODEL > eval_$DEVICE_ID.txt 2>&1 &
+python -u ../eval.py  --id=$DEVICE_ID --load_model=$LOAD_MODEL > eval_$DEVICE_ID.txt 2>&1 &
 echo "finish"

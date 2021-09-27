@@ -59,7 +59,7 @@
 
 ```python
 # 分布式训练运行示例
-sh scripts/run_distribute_train.sh /path/dataset /path/evalset pretrained_model.ckpt rank_size
+sh scripts/run_distribute_train.sh /path/dataset /path/evalset pretrained_model.ckpt /path/rank_table
 
 # 单机训练运行示例
 sh scripts/run_standalone_train.sh /path/dataset /path/evalset pretrained_model.ckpt
@@ -138,7 +138,7 @@ sh scripts/run_standalone_train_gpu.sh /path/dataset /path/evalset pretrained_mo
 - 在Ascend环境训练
 
 ```shell
-sh scripts/run_distribute_train.sh /path/dataset /path/evalset pretrained_model.ckpt rank_size
+sh scripts/run_distribute_train.sh /path/dataset /path/evalset pretrained_model.ckpt /path/rank_table
 ```
 
 上述shell脚本将在后台运行分布训练。可以通过`device[X]/test_*.log`文件查看结果。

@@ -82,7 +82,7 @@ Midas的总体网络架构如下：
 
 ```text
 # 分布式训练
-用法：sh run_distribute_train.sh 8
+用法：sh run_distribute_train.sh /path/rank_table
 
 # 单机训练
 用法：sh run_standalone_train.sh [DEVICE_ID]
@@ -114,10 +114,10 @@ Midas的总体网络架构如下：
     ├── util.py                            # 读取图片工具
     └── midas_net.py                       # 主干网络定义
   ├── config.yaml                          # 训练参数配置文件
-  ├── midas_eval.py                        # 评估网络
-  ├── midas_export.py                      # 模型导出
-  ├── midas_run.py                         # 模型运行
-  └── midas_train.py                       # 训练网络
+  ├── eval.py                              # 评估网络
+  ├── export.py                            # 模型导出
+  ├── inference_demo.py                    # 模型运行
+  └── train.py                             # 训练网络
 ```
 
 ## 脚本参数
@@ -186,7 +186,7 @@ file_format: "AIR"                          #AIR/MIDIR
 
 ```text
 # 分布式训练
-用法：sh run_distribute_train.sh 8
+用法：sh run_distribute_train.sh /path/rank_table
 # 单机训练
 用法：sh run_standalone_train.sh [DEVICE_ID]
 # 运行评估示例
