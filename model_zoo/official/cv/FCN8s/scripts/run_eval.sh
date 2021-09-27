@@ -18,7 +18,7 @@
 echo "=============================================================================================================="
 echo "Please run the script as: "
 echo "sh run_distribute_eval.sh DEVICE_NUM RANK_TABLE_FILE DATASET CKPT_PATH"
-echo "for example: sh scripts/run_eval.sh path/to/data_root /path/to/dataset /path/to/ckpt"
+echo "for example: sh scripts/run_eval.sh path/to/data_root /path/to/dataset /path/to/ckpt [/path/to/config]"
 echo "It is better to use absolute path."
 echo "================================================================================================================="
 
@@ -26,6 +26,7 @@ echo "==========================================================================
 export DATA_ROOT=$1
 DATA_PATH=$2
 CKPT_PATH=$3
+CONFIG_PATH=$4
 
 rm -rf eval
 mkdir ./eval
@@ -35,10 +36,18 @@ cp -r ./src ./eval
 cd ./eval || exit
 echo "start testing"
 env > env.log
+if [ -n "$CONFIG_PATH" ]; then
+python eval.py  \
+--data_root=$DATA_ROOT  \
+--data_lst=$DATA_PATH   \
+--ckpt_file=$CKPT_PATH \
+--config_paht=$CONFIG_PATH #> log.txt 2>&1 &
+else
 python eval.py  \
 --data_root=$DATA_ROOT  \
 --data_lst=$DATA_PATH   \
 --ckpt_file=$CKPT_PATH #> log.txt 2>&1 &
+fi
 
 cd ../
 
