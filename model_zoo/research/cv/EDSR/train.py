@@ -128,7 +128,7 @@ def run_train():
     model = Model(net, loss_fn=loss, optimizer=opt, amp_level=cfg.amp_level)
 
     metrics = {
-        "psnr": PSNR(rgb_range=cfg.rgb_range, shave=True),
+        "psnr": PSNR(rgb_range=cfg.rgb_range, shave=None),
     }
     eval_cb = EvalCallBack(eval_net, ds_val, cfg.eval_epoch_frq, cfg.epoch_size, metrics=metrics)
 

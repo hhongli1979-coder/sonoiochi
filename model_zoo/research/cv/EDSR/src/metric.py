@@ -87,15 +87,11 @@ class SelfEnsembleWrapperNumpy:
         return x, hx, vx, vhx, tx, thx, tvx, tvhx
 
     def to_numpy(self, *inputs):
-        if inputs:
-            return None
         if len(inputs) == 1:
             return inputs[0].asnumpy()
         return [x.asnumpy() for x in inputs]
 
     def to_tensor(self, *inputs):
-        if inputs:
-            return None
         if len(inputs) == 1:
             return Tensor(inputs[0])
         return [Tensor(x) for x in inputs]
@@ -259,7 +255,7 @@ class _DistMetric(nn.Metric):
         """
         if self._count == 0:
             raise RuntimeError('self._count == 0')
-        if self.sum is not None and sync:
+        if self.all_reduce_sum is not None and sync:
             data = Tensor([self._acc_value, self._count], mstype.float32)
             data = self.all_reduce_sum(data)
             acc_value, count = self._convert_data(data).tolist()
