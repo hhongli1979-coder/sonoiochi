@@ -18,19 +18,20 @@ for file in os.listdir(Set12_TRAIN_PATH):
 
 # train
 def get_data_as_dict_train():
-
+    """generate mindrecord"""
     for line in train_image_name:
         data={}
-        image_path=os.path.join(os.path.join(Set12_TRAIN_PATH,line))
+        image_path=os.path.join(os.path.join(Set12_TRAIN_PATH, line))
         image_content=open(image_path, "rb")
         image_bytes = image_content.read()
         image_content.close()
         data["image"] = image_bytes 
         data["image_name"] = line         
         yield data
-    
+  
+
 def gen_mindrecord():
-    # train to mindrecord
+    """gen mindreocrd"""
     fw_train = FileWriter(MINDRECORD_TRAIN_FILE_NAME)
     schema = {"image": {"type": "bytes"},
               "image_name": {"type": "string"}
@@ -46,14 +47,16 @@ def gen_mindrecord():
     
     for _ in range(batch_size):
         data_list_train.append(get_data_iter_train.__next__())
-        transform_count_train+= 1
+        transform_count_train += 1
     fw_train.write_raw_data(data_list_train)
     print(">> transformed {} train record...".format(transform_count_train))
 
     fw_train.commit()
     print(">>generated successfully")
+
+
 def main():
-    # generate mindrecord
+    """generate mindrecord"""
     print(">> begin generate mindrecord")
     gen_mindrecord()
 

@@ -121,9 +121,9 @@ def gen_mindrecord():
                     data_list_train.append(get_data_iter_train.__next__())
                     data_list_test.append(get_data_iter_test.__next__())
                     data_list_val.append(get_data_iter_val.__next__())
-                    transform_count_train+= 1
-                    transform_count_test+= 1
-                    transform_count_val+= 1
+                    transform_count_train += 1
+                    transform_count_test += 1
+                    transform_count_val += 1
                 fw_train.write_raw_data(data_list_train)
                 fw_test.write_raw_data(data_list_test)
                 fw_val.write_raw_data(data_list_val)
@@ -149,6 +149,8 @@ def gen_mindrecord():
         fw_test.commit()
         fw_val.commit()
     print(">>generated successfully")
+
+
 def main():
     # generate mindrecord
     print(">> begin generate mindrecord")
