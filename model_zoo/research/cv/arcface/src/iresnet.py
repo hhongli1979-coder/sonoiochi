@@ -67,7 +67,7 @@ class IBasicBlock(nn.Cell):
             planes,
             eps=1e-05,
         )
-        self.prelu = nn.PReLU(planes)  # ?
+        self.prelu = nn.PReLU(planes)
         self.conv2 = conv3x3(planes, planes, stride)
         self.bn3 = nn.BatchNorm2d(
             planes,
