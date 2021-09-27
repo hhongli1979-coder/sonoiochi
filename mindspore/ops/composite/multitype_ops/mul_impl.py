@@ -75,45 +75,66 @@ def _tensor_mul_scalar(x, y):
 @mul.register("List", "Number")
 def _list_mul_scalar(x, y):
     """
-    Returns x * y where x is a list and y is a number. y must be integer.
-
+    Returns x * y where x is a list and y is a scalar. x and y have same dtype.
     Outputs:
-        List.
+        List, has the same dtype as x.
     """
-    return const_utils.sequence_mul_int(x, y)
+    if y == 0:
+    	return []
+    res = x
+    for i in range(y-1):
+        for j in range(len(x)):
+            res.append(x[j])
+    return res
 
 
 @mul.register("Number", "List")
 def _scalar_mul_list(x, y):
     """
-    Returns x * y where x is a number and y is a list. x must be integer.
+    Returns x * y where x is a scalar and y is a list. x and y have same dtype.
 
     Outputs:
-        List.
+        List, has the same dtype as x.
     """
-    return const_utils.sequence_mul_int(y, x)
+    if x == 0:
+    	return []
+    res = y
+    for i in range(x-1):
+        for j in range(len(y)):
+            res.append(y[j])
+    return res
 
 
 @mul.register("Tuple", "Number")
 def _tuple_mul_scalar(x, y):
     """
-    Returns x * y where x is a tuple and y is a number. y must be integer.
+    Returns x * y where x is a tuple and y is a scalar. x and y have same dtype.
 
     Outputs:
-        Tuple.
+        Tuple, has the same dtype as x.
     """
-    return const_utils.sequence_mul_int(x, y)
+    if y == 0:
+    	return []
+    res = x
+    for i in range(y-1):
+        res += x
+    return res
 
 
 @mul.register("Number", "Tuple")
 def _scalar_mul_tuple(x, y):
     """
-    Returns x * y where x is a number and y is a tuple. x must be integer.
+    Returns x * y where x is a scalar and y is a tuple. x and y have same dtype.
 
     Outputs:
-        Tuple.
+        Tuple, has the same dtype as x.
     """
-    return const_utils.sequence_mul_int(y, x)
+    if x == 0:
+    	return []
+    res = y
+    for i in range(x-1):
+        res += y
+    return res
 
 
 @mul.register("Tensor", "Tuple")
@@ -178,69 +199,3 @@ def _list_mul_tensor(x, y):
     """
     x = utils.sequence_to_tensor(x, y.dtype)
     return F.tensor_mul(x, y)
-
-
-@mul.register("Number", "Tuple")
-def _scalar_mul_tuple(x, y):
-    """
-    Returns x * y where x is a scalar and y is a tuple. x and y have same dtype.
-
-    Outputs:
-        Tuple, has the same dtype as x.
-    """
-    if x == 0:
-    	return []
-    res = y
-    for i in range(x-1):
-        res += y
-    return res
-
-
-@mul.register("Tuple", "Number")
-def _tuple_mul_scalar(x, y):
-    """
-    Returns x * y where x is a tuple and y is a scalar. x and y have same dtype.
-
-    Outputs:
-        Tuple, has the same dtype as x.
-    """
-    if y == 0:
-    	return []
-    res = x
-    for i in range(y-1):
-        res += x
-    return res
-
-
-
-@mul.register("Number", "List")
-def _scalar_mul_list(x, y):
-    """
-    Returns x * y where x is a scalar and y is a list. x and y have same dtype.
-
-    Outputs:
-        List, has the same dtype as x.
-    """
-    if x == 0:
-    	return []
-    res = y
-    for i in range(x-1):
-        for j in range(len(y)):
-            res.append(y[j])
-    return res
-
-
-@mul.register("List", "Number")
-def _list_mul_scalar(x, y):
-    """
-    Returns x * y where x is a list and y is a scalar. x and y have same dtype.
-    Outputs:
-        List, has the same dtype as x.
-    """
-    if y == 0:
-    	return []
-    res = x
-    for i in range(y-1):
-        for j in range(len(x)):
-            res.append(x[j])
-    return res
