@@ -313,7 +313,7 @@ AbstractBasePtr InferImplDictGetValues(const AnalysisEnginePtr &, const Primitiv
 }
 
 AbstractBasePtr InferImplDictItems(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                    const AbstractBasePtrList &args_spec_list) {
+                                   const AbstractBasePtrList &args_spec_list) {
   // Inputs: a dict.
   const std::string op_name = primitive->name();
   CheckArgsSize(op_name, args_spec_list, 1);
