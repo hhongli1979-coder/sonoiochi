@@ -399,7 +399,7 @@ class FileWriter:
                         return False, error
                 elif len(v) == 2 and 'type' in v:
                     res_1, res_2 = self._validate_array(k, v)
-                    if not res_1 :
+                    if not res_1:
                         return res_1, res_2
                 else:
                     error = "Field '{}' contains illegal attributes.".format(v)
