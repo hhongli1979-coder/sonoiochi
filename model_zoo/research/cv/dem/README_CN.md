@@ -198,6 +198,17 @@ sh run_standalone_eval_ascend.sh CUB att /data/DEM_data ../output/train.ckpt
 accuracy _ CUB _ att = 0.58984
 ```
 
+## 310推理
+
+### 示例
+
+```bash
+# 进入./script目录, 运行脚本
+sh run_infer_310.sh [MINDIR_PATH] [DATASET_PATH] [DEVICE_ID]
+# 例如：
+sh run_infer_310.sh ../ascend310_infer/model/dem.mindir ../ascend310_infer/dem_test_data 0
+```
+
 # 模型描述
 
 ## 性能

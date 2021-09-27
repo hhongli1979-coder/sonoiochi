@@ -178,7 +178,7 @@ Before running the command below, please check the checkpoint path used for eval
 
 ```bash
 python eval.py --data_path=/YourDataPath --save_ckpt=/YourCkptPath --dataset=[AwA|CUB] --train_mode=[att|word|fusion]
-# or enter script dir, and run the script
+# or enter ./script dir, and run the script
 sh run_standalone_eval_ascend.sh [AwA|CUB] [att|word|fusion] [DATA_PATH] [SAVE_CKPT]
 # Example:
 sh run_standalone_eval_ascend.sh CUB att /data/DEM_data ../output/train.ckpt
@@ -189,6 +189,17 @@ The accuracy of the test dataset is as follows:
 ```bash
 ============== Starting Evaluating ==============
 accuracy _ CUB _ att = 0.58984
+```
+
+## 310 infer
+
+### Example
+
+```bash
+# enter ./script dir, and run the script
+sh run_infer_310.sh [MINDIR_PATH] [DATASET_PATH] [DEVICE_ID]
+# Example：
+sh run_infer_310.sh ../ascend310_infer/model/dem.mindir ../ascend310_infer/dem_test_data 0
 ```
 
 # [Model Description](#contents)
