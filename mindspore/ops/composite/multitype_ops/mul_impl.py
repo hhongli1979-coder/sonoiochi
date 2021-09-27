@@ -75,9 +75,10 @@ def _tensor_mul_scalar(x, y):
 @mul.register("List", "Number")
 def _list_mul_scalar(x, y):
     """
-    Returns x * y where x is a list and y is a scalar. x and y have same dtype.
+    Returns x * y where x is a list and y is a number. y must be integer.
+
     Outputs:
-        List, has the same dtype as x.
+        List.
     """
     if y == 0:
     	return []
@@ -91,10 +92,10 @@ def _list_mul_scalar(x, y):
 @mul.register("Number", "List")
 def _scalar_mul_list(x, y):
     """
-    Returns x * y where x is a scalar and y is a list. x and y have same dtype.
+    Returns x * y where x is a number and y is a list. x must be integer.
 
     Outputs:
-        List, has the same dtype as x.
+        List.
     """
     if x == 0:
     	return []
@@ -108,10 +109,10 @@ def _scalar_mul_list(x, y):
 @mul.register("Tuple", "Number")
 def _tuple_mul_scalar(x, y):
     """
-    Returns x * y where x is a tuple and y is a scalar. x and y have same dtype.
+    Returns x * y where x is a tuple and y is a number. y must be integer.
 
     Outputs:
-        Tuple, has the same dtype as x.
+        Tuple.
     """
     if y == 0:
     	return []
@@ -124,10 +125,10 @@ def _tuple_mul_scalar(x, y):
 @mul.register("Number", "Tuple")
 def _scalar_mul_tuple(x, y):
     """
-    Returns x * y where x is a scalar and y is a tuple. x and y have same dtype.
+    Returns x * y where x is a number and y is a tuple. x must be integer.
 
     Outputs:
-        Tuple, has the same dtype as x.
+        Tuple.
     """
     if x == 0:
     	return []
