@@ -81,11 +81,12 @@ def _list_mul_scalar(x, y):
         List.
     """
     if y == 0:
-    	return []
+        return []
     res = x
-    for i in range(y-1):
-        for j in range(len(x)):
-            res.append(x[j])
+    i = 0
+    while i < (y - 1):
+        res = res + x
+        i = i + 1
     return res
 
 
@@ -98,11 +99,12 @@ def _scalar_mul_list(x, y):
         List.
     """
     if x == 0:
-    	return []
+        return []
     res = y
-    for i in range(x-1):
-        for j in range(len(y)):
-            res.append(y[j])
+    i = 0
+    while i < (x - 1):
+        res = res + y
+        i = i + 1
     return res
 
 
@@ -115,10 +117,12 @@ def _tuple_mul_scalar(x, y):
         Tuple.
     """
     if y == 0:
-    	return []
+        return ()
     res = x
-    for i in range(y-1):
+    i = 0
+    while i < (y - 1):
         res += x
+        i = i + 1
     return res
 
 
@@ -131,10 +135,12 @@ def _scalar_mul_tuple(x, y):
         Tuple.
     """
     if x == 0:
-    	return []
+        return ()
     res = y
-    for i in range(x-1):
+    i = 0
+    while i < (x - 1):
         res += y
+        i = i + 1
     return res
 
 
