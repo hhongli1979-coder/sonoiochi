@@ -424,6 +424,7 @@ class RandomCrop final : public TensorTransform {
   ///   - BorderType::kEdge, Fill the border with the last value on the edge.
   ///   - BorderType::kReflect, Reflect the values on the edge omitting the last value of edge.
   ///   - BorderType::kSymmetric, Reflect the values on the edge repeating the last value of edge.
+  /// \note If the input image is more than one, then make sure that the image size is the same.
   explicit RandomCrop(std::vector<int32_t> size, std::vector<int32_t> padding = {0, 0, 0, 0},
                       bool pad_if_needed = false, std::vector<uint8_t> fill_value = {0, 0, 0},
                       BorderType padding_mode = BorderType::kConstant);
@@ -509,6 +510,27 @@ class RandomCropWithBBox final : public TensorTransform {
 
   /// \brief Destructor.
   ~RandomCropWithBBox() = default;
+
+ protected:
+  /// \brief The function to convert a TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
+/// \brief Randomly apply histogram equalization on the input image with a given probability.
+class RandomEqualize final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] prob A float representing the probability of equalization, which
+  ///     must be in range of [0, 1] (default=0.5).
+  explicit RandomEqualize(float prob = 0.5);
+
+  /// \brief Destructor.
+  ~RandomEqualize() = default;
 
  protected:
   /// \brief The function to convert a TensorTransform object into a TensorOperation object.
@@ -666,6 +688,7 @@ class RandomResizedCrop final : public TensorTransform {
   ///   - InterpolationMode::kCubicPil, Interpolation method is bicubic interpolation like implemented in pillow.
   /// \param[in] max_attempts The maximum number of attempts to propose a valid.
   ///     crop_area (default=10). If exceeded, fall back to use center_crop instead.
+  /// \note If the input image is more than one, then make sure that the image size is the same.
   explicit RandomResizedCrop(std::vector<int32_t> size, std::vector<float> scale = {0.08, 1.0},
                              std::vector<float> ratio = {3. / 4., 4. / 3.},
                              InterpolationMode interpolation = InterpolationMode::kLinear, int32_t max_attempts = 10);

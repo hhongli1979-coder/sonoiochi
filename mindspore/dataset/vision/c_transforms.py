@@ -894,6 +894,9 @@ class RandomCrop(ImageTensorOperation):
     Crop the input image at a random location. If input image size is smaller than output size,
     input image will be padded before cropping.
 
+    Note:
+        If the input image is more than one, then make sure that the image size is the same.
+
     Args:
         size (Union[int, sequence]): The output size of the cropped image.
             If size is an integer, a square crop of size (size, size) is returned.
@@ -1082,6 +1085,28 @@ class RandomCropWithBBox(ImageTensorOperation):
                                                border_type)
 
 
+class RandomEqualize(ImageTensorOperation):
+    """
+    Apply histogram equalization on the input image with a given probability.
+
+    Args:
+        prob (float, optional): Probability of the image being equalized, which
+            must be in range of [0, 1] (default=0.5).
+
+    Examples:
+        >>> transforms_list = [c_vision.Decode(), c_vision.RandomEqualize(0.5)]
+        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
+        ...                                                 input_columns=["image"])
+    """
+
+    @check_prob
+    def __init__(self, prob=0.5):
+        self.prob = prob
+
+    def parse(self):
+        return cde.RandomEqualizeOperation(self.prob)
+
+
 class RandomHorizontalFlip(ImageTensorOperation):
     """
     Randomly flip the input image horizontally with a given probability.
@@ -1177,6 +1202,9 @@ class RandomResizedCrop(ImageTensorOperation):
     """
     Crop the input image to a random size and aspect ratio. This operator will crop the input image randomly, and
     resize the cropped image using a selected interpolation mode.
+
+    Note:
+        If the input image is more than one, then make sure that the image size is the same.
 
     Args:
         size (Union[int, sequence]): The output size of the resized image.
