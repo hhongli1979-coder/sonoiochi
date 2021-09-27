@@ -44,7 +44,7 @@ class Tensor(Tensor_):
             output tensor will be the same as the `input_data`. Default: None.
         shape (Union[tuple, list, int]): A list of integers, a tuple of integers or an integer as the shape of
             output. If `input_data` is available, `shape` doesn't need to be set. Default: None.
-        init (Initializer): the information of init data.
+        init (Initializer): The information of init data.
             'init' is used for delayed initialization in parallel mode. Usually, it is not recommended to use
             'init' interface to initialize parameters in other conditions. If 'init' interface is used to initialize
             parameters, the `Tensor.init_data` API needs to be called to convert `Tensor` to the actual data.
@@ -1920,7 +1920,7 @@ class RowTensor:
     Examples:
         >>> import mindspore as ms
         >>> import mindspore.nn as nn
-        >>> from mindspore import RowTensor
+        >>> from mindspore import Tensor, RowTensor
         >>> class Net(nn.Cell):
         ...     def __init__(self, dense_shape):
         ...         super(Net, self).__init__()
@@ -1961,7 +1961,7 @@ class RowTensor:
 
 class SparseTensor:
     """
-    A sparse representation of a set of nonzero elememts from a tensor at given indices.
+    A sparse representation of a set of nonzero elements from a tensor at given indices.
 
     SparseTensor can only be used in the `Cell`'s construct method.
 
@@ -1985,7 +1985,7 @@ class SparseTensor:
     Examples:
         >>> import mindspore as ms
         >>> import mindspore.nn as nn
-        >>> from mindspore import SparseTensor
+        >>> from mindspore import Tensor, SparseTensor
         >>> class Net(nn.Cell):
         ...     def __init__(self, dense_shape):
         ...         super(Net, self).__init__()

@@ -35,8 +35,9 @@ constexpr size_t size_two = 2;
 constexpr size_t size_three = 3;
 
 // Function to create RandomRotationOperation.
-RandomRotationOperation::RandomRotationOperation(std::vector<float> degrees, InterpolationMode resample, bool expand,
-                                                 std::vector<float> center, std::vector<uint8_t> fill_value)
+RandomRotationOperation::RandomRotationOperation(const std::vector<float> &degrees, InterpolationMode resample,
+                                                 bool expand, const std::vector<float> &center,
+                                                 const std::vector<uint8_t> &fill_value)
     : TensorOperation(true),
       degrees_(degrees),
       interpolation_mode_(resample),
@@ -78,6 +79,14 @@ Status RandomRotationOperation::ValidateParams() {
   }
   // fill_value
   RETURN_IF_NOT_OK(ValidateVectorFillvalue("RandomRotation", fill_value_));
+  // interpolation
+  if (interpolation_mode_ != InterpolationMode::kLinear &&
+      interpolation_mode_ != InterpolationMode::kNearestNeighbour && interpolation_mode_ != InterpolationMode::kCubic &&
+      interpolation_mode_ != InterpolationMode::kArea) {
+    std::string err_msg = "RandomRotation: Invalid InterpolationMode, check input value of enum.";
+    MS_LOG(ERROR) << err_msg;
+    RETURN_STATUS_SYNTAX_ERROR(err_msg);
+  }
   return Status::OK();
 }
 

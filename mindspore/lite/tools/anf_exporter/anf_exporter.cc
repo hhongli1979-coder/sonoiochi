@@ -95,7 +95,7 @@ int AnfExporter::SetPostTrainOutputTensorType(const std::unique_ptr<schema::Meta
                                               const std::unique_ptr<schema::CNodeT> &dst_node) {
   auto first_output_index = dst_node->outputIndex[0];
   auto first_tensor_output = meta_graph->allTensors[first_output_index].get();
-  if (dst_node->quantType == schema::QuantType_PostTraining) {
+  if (dst_node->quantType == schema::QuantType_QUANT_ALL) {
     if (primitive->name() != mindspore::ops::kNameQuantDTypeCast) {
       first_tensor_output->dataType = kNumberTypeInt8;
     } else {
@@ -381,7 +381,11 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
       return RET_ERROR;
     }
 
-    RemoveIfDepend(cnode);
+    ret = RemoveIfDepend(cnode);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "RemoveIfDepend failed";
+      break;
+    }
     if (prim->name() == mindspore::ops::kNameDepend || prim->name() == mindspore::lite::kNameTupleGetItem ||
         prim->name() == mindspore::lite::kNameMakeTuple) {
       continue;
@@ -389,7 +393,11 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
     if (prim->name() == "make_tuple") {
       continue;
     }
-    RemoveIfMakeTuple(cnode);
+    ret = RemoveIfMakeTuple(cnode);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "RemoveIfMakeTuple failed";
+      break;
+    }
     auto node = std::make_unique<schema::CNodeT>();
     if (node == nullptr) {
       MS_LOG(ERROR) << "object failed to be constructed";
@@ -486,8 +494,7 @@ int AnfExporter::ExportSubgraph(const FuncGraphPtr &func_graph, const std::uniqu
   return RET_OK;
 }
 
-FuncGraphPtr GetFinalGraph(const FuncGraphPtr &func_graph) {
-  static int i = 0;
+FuncGraphPtr GetFinalGraph(const FuncGraphPtr &func_graph, int i) {
   if (i > kMaxDepth) {
     MS_LOG(ERROR) << "exceed max depth 2048, i " << i;
     return nullptr;
@@ -507,10 +514,10 @@ FuncGraphPtr GetFinalGraph(const FuncGraphPtr &func_graph) {
   if (opt::CheckPrimitiveType(cnode, prim::kPrimSwitch)) {
     auto false_cnode = cnode->input(kSwitchFalseIndex)->cast<CNodePtr>();
     auto false_fg = GetValueNode<FuncGraphPtr>(false_cnode->input(kFirstDataIndex));
-    return GetFinalGraph(false_fg);
+    return GetFinalGraph(false_fg, i);
   } else {
     auto fg = GetValueNode<FuncGraphPtr>(cnode->input(kFirstDataIndex));
-    return GetFinalGraph(fg);
+    return GetFinalGraph(fg, i);
   }
 
   MS_LOG(ERROR) << "Can not find final graph.";
@@ -520,9 +527,6 @@ FuncGraphPtr GetFinalGraph(const FuncGraphPtr &func_graph) {
 int AnfExporter::SetMetaGraphInput(const FuncGraphPtr &func_graph,
                                    const std::unique_ptr<schema::MetaGraphT> &meta_graphT) {
   MS_ASSERT(func_graph != nullptr);
-  if (!reorder_input_) {
-    return RET_OK;
-  }
   meta_graphT->inputIndex.clear();
   for (const auto &input : func_graph->get_inputs()) {
     auto iter = graph_inputs_map_.find(input);
@@ -536,7 +540,8 @@ int AnfExporter::SetMetaGraphInput(const FuncGraphPtr &func_graph,
 
 int AnfExporter::SetMetaGraphOutput(const FuncGraphPtr &func_graph,
                                     const std::unique_ptr<schema::MetaGraphT> &meta_graphT) {
-  auto final_fg = GetFinalGraph(func_graph);
+  int i = 0;
+  auto final_fg = GetFinalGraph(func_graph, i);
   if (final_fg == nullptr) {
     MS_LOG(ERROR) << "GetFinalGraph failed.";
     return RET_ERROR;
@@ -557,7 +562,6 @@ schema::MetaGraphT *AnfExporter::Export(const FuncGraphPtr &func_graph, bool kee
                                         bool train_flag) {
   this->train_flag_ = train_flag;
   // hardcode for nnie and train
-  this->reorder_input_ = !(ConverterContext::GetInstance()->GetGraphInputTensorNames().empty());
   this->graph_inputs_map_.clear();
   auto meta_graphT = std::make_unique<schema::MetaGraphT>();
   MS_CHECK_TRUE_MSG(meta_graphT != nullptr, nullptr, "meta_graphT is nullptr");
@@ -768,11 +772,7 @@ int AnfExporter::SetOpInputNode(const CNodePtr &cnode, const std::unique_ptr<sch
       if (IsContain(graph_inputs_, input_node->cast<AnfNodePtr>()) &&
           graph_inputs_has_exported_.find(input_node) == graph_inputs_has_exported_.end()) {
         graph_inputs_has_exported_.insert(input_node);
-        if (reorder_input_) {
-          graph_inputs_map_[input_node] = meta_graphT->allTensors.size() - 1;
-        } else {
-          meta_graphT->inputIndex.push_back(meta_graphT->allTensors.size() - 1);
-        }
+        graph_inputs_map_[input_node] = meta_graphT->allTensors.size() - 1;
       }
     } else if (input_node->isa<ValueNode>()) {
       auto ret = ConvertInputValueNode(cnode, i, primitive_c, meta_graphT, fb_node);

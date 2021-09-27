@@ -18,9 +18,7 @@
 
 #include "backend/optimizer/graph_kernel/expanders/expander_factory.h"
 
-namespace mindspore {
-namespace opt {
-namespace expanders {
+namespace mindspore::graphkernel::expanders {
 class ExpandDims : public OpExpander {
  public:
   ExpandDims() {
@@ -28,13 +26,6 @@ class ExpandDims : public OpExpander {
     (void)validators_.emplace_back(std::make_unique<CheckAttr>(attrs));
   }
   ~ExpandDims() = default;
-  NodePtrList Expand() override {
-    const auto &inputs = gb.Get()->inputs();
-    const auto &input_x = inputs[0];
-    auto shape = MakeValue(ExpandDims::InferShape(input_x->shape, GetAxisList(this->attrs_["axis"])));
-    auto result = gb.Emit("Reshape", {input_x}, {{"shape", shape}});
-    return {result};
-  }
 
   static ShapeVector InferShape(const ShapeVector &shape, const std::vector<int64_t> &axis) {
     ShapeVector new_shape = shape;
@@ -51,12 +42,19 @@ class ExpandDims : public OpExpander {
     }
     return new_shape;
   }
+
+ protected:
+  NodePtrList Expand() override {
+    const auto &inputs = gb.Get()->inputs();
+    const auto &input_x = inputs[0];
+    auto shape = MakeValue(ExpandDims::InferShape(input_x->shape, GetAxisList(this->attrs_["axis"])));
+    auto result = gb.Emit("Reshape", {input_x}, {{"shape", shape}});
+    return {result};
+  }
 };
 OP_EXPANDER_REGISTER("ExpandDims", ExpandDims);
 
 ShapeVector ExpandDimsInferShape(const ShapeVector &shape, const std::vector<int64_t> &axis) {
   return ExpandDims::InferShape(shape, axis);
 }
-}  // namespace expanders
-}  // namespace opt
-}  // namespace mindspore
+}  // namespace mindspore::graphkernel::expanders

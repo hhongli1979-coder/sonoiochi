@@ -22,6 +22,7 @@ file(GLOB_RECURSE TEST_UT_SRC
         ${TEST_DIR}/ut/src/registry/registry_custom_op_test.cc
         ${TEST_DIR}/ut/src/runtime/runtime_pass_tests.cc
         ${TEST_DIR}/st/multiple_device_test.cc
+        ${TEST_DIR}/st/optimize_allocator_test.cc
         ${TEST_DIR}/st/mindrt_parallel_runtime_test.cc
         ${TEST_DIR}/st/mix_data_type_test.cc
         ${TEST_DIR}/ut/nnacl/infer/*.cc
@@ -37,6 +38,13 @@ if(MSLITE_ENABLE_TRAIN)
             ${TEST_DIR}/ut/src/runtime/kernel/arm/cxx_api/*.cc
             )
     list(APPEND TEST_UT_SRC ${TEST_TRAIN_UT_SRC})
+endif()
+
+if(MSLITE_ENABLE_SPARSE_COMPUTE)
+    file(GLOB_RECURSE SPARSE_KERNEL_UT
+            ${TEST_DIR}/ut/src/runtime/kernel/arm/fp32-sparsity/*.cc
+            )
+    list(APPEND TEST_UT_SRC ${SPARSE_KERNEL_UT})
 endif()
 
 if(MSLITE_GPU_BACKEND STREQUAL opencl)

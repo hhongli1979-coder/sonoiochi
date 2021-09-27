@@ -180,11 +180,11 @@ uint8_t *AscendMemoryManager::MallocDynamicMem(size_t size, bool communication_m
   auto offset = dynamic_mem_offset_;
   auto new_offset = dynamic_mem_offset_ + align_size;
   if (new_offset >= device_mem_pool_offset) {
-    MS_LOG(EXCEPTION) << "Out of memory!!! total[" << device_mem_size_ << "] (dynamic[" << total_dynamic_size_
+    MS_LOG(EXCEPTION) << "Out of Memory!!! total[" << device_mem_size_ << "] (dynamic[" << total_dynamic_size_
                       << "] memory pool[" << device_mem_size_ - device_mem_pool_offset << "])"
                       << " malloc [" << align_size
                       << "] failed! Please try to reduce 'batch_size' or check whether exists extra large shape. More "
-                         "details can be found in mindspore's FAQ";
+                         "details can be found in MindSpore's FAQ with keyword 'Out of Memory'.";
   }
   total_dynamic_size_ += align_size;
   dynamic_mem_offset_ = new_offset;
@@ -197,11 +197,12 @@ uint8_t *AscendMemoryManager::MallocDynamicMem(size_t size, bool communication_m
   }
 }
 
-void AscendMemoryManager::MallocSomasDynamicMem(const session::KernelGraph *graph) {
+void AscendMemoryManager::MallocSomasDynamicMem(const session::KernelGraph &graph) {
   MemoryManager::MallocSomasDynamicMem(graph);
 #ifndef ENABLE_SECURITY
   if (MemoryProfiling::GetInstance().IsMemoryProfilingEnable()) {
-    somas_reuse_util_ptr_->ConvertToProfilingNode(graph->graph_id());
+    MS_EXCEPTION_IF_NULL(somas_reuse_util_ptr_);
+    somas_reuse_util_ptr_->ConvertToProfilingNode(graph.graph_id());
   }
 #endif
 }

@@ -19,6 +19,7 @@ mindspore.run_check
 The goal is to provide a convenient API to check if the installation is successful or failed.
 """
 
+
 def _check_mul():
     """
     Define the mul method.
@@ -45,6 +46,7 @@ def _check_mul():
 def run_check():
     """
     Provide a convenient API to check if the installation is successful or failed.
+    If there is no return value, the verification status will be displayed directly.
 
     Examples:
         >>> import mindspore

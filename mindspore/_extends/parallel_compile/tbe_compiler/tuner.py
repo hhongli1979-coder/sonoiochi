@@ -196,8 +196,11 @@ class TbeTuner:
         te_log_level = os.environ.get("TE_LOGLEVEL")
         glog_level = os.environ.get("GLOG_v")
         if glog_level is not None and te_log_level is None:
-            os.environ["TE_LOGLEVEL"] = TE_LOG_LEVEL[int(glog_level)]
-            global_loglevel = int(glog_level)
+            level = int(glog_level)
+            if level >= len(TE_LOG_LEVEL):
+                level = len(TE_LOG_LEVEL) - 1
+            os.environ["TE_LOGLEVEL"] = TE_LOG_LEVEL[level]
+            global_loglevel = level
         elif glog_level is None and te_log_level is None:
             os.environ["TE_LOGLEVEL"] = TE_LOG_LEVEL[2]
             global_loglevel = 3
@@ -306,6 +309,8 @@ class TbeTuner:
             log.error(
                 "exc_type:{}, exc_value:{}, exc_traceback:{}".format(exc_type, exc_value, traceback.format_exc()))
             return False, job_type, compile_info
+        finally:
+            pass
         if self.offline_tune:
             job_type = RL_OFFLINE
             dump_fusion_json(converted_json, self.offline_dump_path)

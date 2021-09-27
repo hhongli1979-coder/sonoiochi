@@ -1447,9 +1447,7 @@ void SVBkSb(int m, int n, int nb, LiteMat w, LiteMat u, LiteMat v, const LiteMat
   int nm = std::min(m, n);
 
   for (int i = 0; i < n; i++) {
-    for (int j = 0; j < nb; j++) {
-      dst.ptr<T>(i)[0] = 0;
-    }
+    dst.ptr<T>(i)[0] = 0;
   }
 
   for (int i = 0; i < nm; i++) {
@@ -1624,7 +1622,7 @@ bool GetAffineTransform(std::vector<Point> src_point, std::vector<Point> dst_poi
   return true;
 }
 
-bool ConvertRgbToBgr(const LiteMat &src, LDataType data_type, int w, int h, LiteMat &mat) {
+bool ConvertRgbToBgr(const LiteMat &src, const LDataType &data_type, int w, int h, LiteMat &mat) {
   if (data_type == LDataType::UINT8) {
     if (src.IsEmpty()) {
       return false;

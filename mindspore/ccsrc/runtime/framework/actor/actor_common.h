@@ -56,7 +56,13 @@ enum class KernelTransformType {
   kOutputActor,
   kDeviceTensorStore,
   // Internal parameter is the output of previous kernel graph which is related to the input of next kernel graph.
-  kInternalParameter
+  kInternalParameter,
+  // Control flow actor type.
+  kSwitchActor,
+  kGatherActor,
+  kEntranceActor,
+  kExitActor,
+  kStackActor
 };
 
 #define SET_OPCONTEXT_FAIL_RET_WITH_ERROR(op_context, message) \
@@ -84,14 +90,14 @@ enum class KernelTransformType {
 
 #define SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(strategy, op_context, device_context, kernel_name, alloc_size) \
   {                                                                                                                \
-    std::string message = "Device(id:" + std::to_string(device_context->device_context_key().device_id_) +         \
+    std::string message = "Device(id:" + std::to_string((device_context).device_context_key().device_id_) +        \
                           ") memory isn't enough and alloc failed, kernel name: " + kernel_name +                  \
                           ", alloc size: " + std::to_string(alloc_size) + "B.";                                    \
     if (strategy == GraphExecutionStrategy::kStep) {                                                               \
       MS_LOG(EXCEPTION) << message;                                                                                \
     }                                                                                                              \
     MS_LOG(ERROR) << message;                                                                                      \
-    op_context.SetFailed(kFailure);                                                                                \
+    (op_context).SetFailed(kFailure);                                                                              \
     return;                                                                                                        \
   }
 

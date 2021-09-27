@@ -104,6 +104,12 @@ class CholeskyGpuKernel : public GpuKernel {
     handle_ = device::gpu::GPUDeviceManager::GetInstance().GetCusolverDnHandle();
     blas_handle_ = device::gpu::GPUDeviceManager::GetInstance().GetCublasHandle();
     auto in_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    is_null_input_ = CHECK_NULL_INPUT(in_shape);
+    if (is_null_input_) {
+      MS_LOG(WARNING) << "For 'CholeskySolveGpuKernel', input is null";
+      InitSizeLists();
+      return true;
+    }
     split_dim_ = static_cast<int>(GetAttr<int64_t>(kernel_node, "split_dim"));
     if (split_dim_ == 0) {
       if (!InitNoSpltDim(in_shape)) {
@@ -230,11 +236,11 @@ class CholeskyGpuKernel : public GpuKernel {
     size_t output_size = batch_ * m_ * lda_ * unit_size;
     output_size_list_.push_back(output_size);
     workspace_size = batch_ * sizeof(T *);
-    workspace_size_list_.insert(workspace_size_list_.begin(), workspace_size);
+    (void)workspace_size_list_.insert(workspace_size_list_.begin(), workspace_size);
     workspace_size = batch_ * sizeof(T *);
-    workspace_size_list_.insert(workspace_size_list_.begin(), workspace_size);
+    (void)workspace_size_list_.insert(workspace_size_list_.begin(), workspace_size);
     workspace_size = batch_ * sizeof(int);
-    workspace_size_list_.insert(workspace_size_list_.begin(), workspace_size);
+    (void)workspace_size_list_.insert(workspace_size_list_.begin(), workspace_size);
   }
 
  private:

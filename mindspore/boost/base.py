@@ -34,7 +34,7 @@ class OptimizerProcess:
 
     Examples:
         >>> from mindspore import Tensor, Parameter, nn
-        >>> from mindspore.ops import operations as P
+        >>> import mindspore.ops import ops
         >>> from mindspore.boost import OptimizerProcess
         >>>
         >>> class Net(nn.Cell):
@@ -135,6 +135,7 @@ class OptimizerProcess:
 
         return opt
 
+
 class ParameterProcess:
     """
     Process parameter for Boost. Currently, this class supports creating group parameters
@@ -142,7 +143,7 @@ class ParameterProcess:
 
     Examples:
         >>> from mindspore import Tensor, Parameter, nn
-        >>> from mindspore.ops import operations as P
+        >>> import mindspore.ops as ops
         >>> from mindspore.boost import OptimizerProcess
         >>>
         >>> class Net(nn.Cell):

@@ -19,7 +19,6 @@ if(ENABLE_D OR ENABLE_ACL)
     file(GLOB_RECURSE API_ACL_SRC ${CMAKE_CURRENT_SOURCE_DIR}
             "akg_kernel_register.cc"
             "model/acl/*.cc"
-            "model/acl/model_converter.cc"
             "model/model_converter_utils/*.cc"
             "graph/acl/*.cc"
             )
@@ -60,6 +59,7 @@ if(BUILD_LITE)
             "${CMAKE_CURRENT_SOURCE_DIR}/model/acl/acl_model_multi.cc"
             "${CMAKE_CURRENT_SOURCE_DIR}/model/acl/acl_model.cc"
             "${CMAKE_CURRENT_SOURCE_DIR}/serialization.cc"
+            "${CMAKE_CURRENT_SOURCE_DIR}/types.cc"
             "${CMAKE_CURRENT_SOURCE_DIR}/model/model.cc"
             "${CMAKE_CURRENT_SOURCE_DIR}/model/model_impl.cc"
             $<TARGET_OBJECTS:_mindspore_vm_obj>)

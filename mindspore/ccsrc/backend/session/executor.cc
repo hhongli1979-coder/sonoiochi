@@ -20,7 +20,6 @@
 #include <exception>
 #include <set>
 #include "runtime/device/kernel_runtime_manager.h"
-#include "pipeline/pynative/pynative_profiling.h"
 #include "utils/comm_manager.h"
 #include "utils/scoped_long_running.h"
 #include "pybind_api/ir/tensor_py.h"
@@ -154,17 +153,13 @@ void RunGraphTask::Run() {
 }
 
 void RunOpTask::Run() {
-  PynativeProfiler::SetForwardTimePoint("ForwardRunOpImpl", "Start");
   MS_EXCEPTION_IF_NULL(session_);
   session_->RunOpImpl(graph_info_, op_run_info_, input_tensors_, &outputs_, tensors_mask_);
-  PynativeProfiler::SetForwardTimePoint("ForwardRunOpImpl", "End");
 }
 
 void RunOpsInGraphTask::Run() {
-  PynativeProfiler::SetBackwardTimePoint("BackwardRunOpsInGraphImpl", "Start");
   MS_EXCEPTION_IF_NULL(session_);
   session_->RunOpsInGraphImpl(graph_id_, input_tensors_, &outputs_);
-  PynativeProfiler::SetBackwardTimePoint("BackwardRunOpsInGraphImpl", "End");
 }
 
 void CreateCommGroupTask::Run() { result_ = CommManager::GetInstance().CreateGroupSync(group_name_, ranks_); }
@@ -409,6 +404,9 @@ void Executor::RunGraphAsync(const SessionPtr &session, const GraphId &graph_id,
     return;
   }
   WaitLockedInputs(task);
+  for (auto &tensor_node : task->tensor_to_node_) {
+    tensor_node.first->SetNeedWait(true);
+  }
   {
     std::lock_guard<std::mutex> lock(pending_task_mutex_);
     if (!IsTaskReady(task)) {
@@ -424,6 +422,9 @@ void Executor::RunOp(const SessionPtr &session, OpRunInfo *op_run_info, const Gr
                      std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
                      const std::vector<int64_t> &tensors_mask) {
   MS_EXCEPTION_IF_NULL(session);
+  MS_EXCEPTION_IF_NULL(input_tensors);
+  MS_EXCEPTION_IF_NULL(outputs);
+  MS_EXCEPTION_IF_NULL(op_run_info);
   auto ms_context = MsContext::GetInstance();
   auto target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   if (target == kGPUDevice) {

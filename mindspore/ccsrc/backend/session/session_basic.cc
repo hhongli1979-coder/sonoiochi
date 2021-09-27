@@ -35,7 +35,6 @@
 #include "backend/optimizer/common/common_backend_optimization.h"
 #include "backend/optimizer/common/helper.h"
 #include "runtime/device/kernel_runtime_manager.h"
-#include "pipeline/pynative/pynative_profiling.h"
 #include "utils/ms_utils.h"
 #include "ir/anf.h"
 #include "ir/func_graph_cloner.h"
@@ -97,7 +96,7 @@ bool IsUsedByRealKernel(const FuncGraphManagerPtr &manager, const AnfNodePtr &no
   MS_EXCEPTION_IF_NULL(node);
   auto node_users = manager->node_users()[node];
   // filter nodes not in current graph
-  for (auto iter = node_users.begin(); iter != node_users.end(); iter++) {
+  for (auto iter = node_users.begin(); iter != node_users.end();) {
     auto func_graph = iter->first->func_graph();
     auto kernel_graph = func_graph->cast<KernelGraphPtr>();
     if (kernel_graph == nullptr) {
@@ -105,6 +104,8 @@ bool IsUsedByRealKernel(const FuncGraphManagerPtr &manager, const AnfNodePtr &no
     }
     if (kernel_graph->graph_id() != graph_id) {
       iter = node_users.erase(iter);
+    } else {
+      iter++;
     }
   }
 
@@ -225,6 +226,7 @@ BaseRef CreateNodeOutputTensor(const session::KernelWithIndex &node_output_pair,
   } else {
     tensor = std::make_shared<tensor::Tensor>(type_id, temp_shape);
   }
+  MS_EXCEPTION_IF_NULL(tensor);
   tensor->set_padding_type(AnfAlgo::GetOutputReshapeType(node, output_index));
   if (is_internal_output) {
     tensor->set_sync_status(kNoNeedSync);
@@ -239,7 +241,6 @@ BaseRef CreateNodeOutputTensor(const session::KernelWithIndex &node_output_pair,
       tensor->set_sync_status(kNeedSyncDeviceToHost);
     }
   }
-  tensor->SetNeedWait(true);
   tensor->SetIsGraphOutput();
   (*tensor_to_node)[tensor] = node_output_pair;
   return tensor;
@@ -356,6 +357,7 @@ void DumpGraphOutput(const Any &any, size_t recurse_level = 0) {
   MS_LOG(INFO) << tab_str;
 }
 
+#ifndef ENABLE_SECURITY
 bool ExistSummaryNode(const KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   auto ret = graph->get_return();
@@ -369,6 +371,7 @@ bool ExistSummaryNode(const KernelGraph *graph) {
   }
   return false;
 }
+#endif
 
 BaseRef CreateNodeOutputPlaceholder(const session::KernelWithIndex &node_output_pair, const KernelGraphPtr &graph,
                                     const std::vector<tensor::TensorPtr> &input_tensors,
@@ -434,6 +437,7 @@ BaseRef CreateNodeOutputPlaceholder(const AnfNodePtr &anf, const KernelGraphPtr 
 }
 
 void CheckInputTensorShape(const TensorPtr &tensor, const CNodePtr &kernel, size_t input_index) {
+  MS_EXCEPTION_IF_NULL(tensor);
   const auto &tensor_shape = tensor->shape();
   const auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel, input_index);
   if (tensor_shape.size() != input_shape.size()) {
@@ -1154,9 +1158,12 @@ KernelGraphPtr SessionBasic::ConstructKernelGraph(const AnfNodePtrList &lst, con
     graph->set_manager(manager);
   }
   graph->SetExecOrderByDefault();
+
+#ifndef ENABLE_SECURITY
   if (ExistSummaryNode(graph.get())) {
     graph->set_summary_node_exist(true);
   }
+#endif
 
   UnifyMindIR(graph);
   // Update Graph Dynamic Shape Attr
@@ -1565,9 +1572,13 @@ std::shared_ptr<KernelGraph> SessionBasic::ConstructKernelGraph(const FuncGraphP
   graph->SetInputNodes();
   SetInputNodeUsage(graph, manager);
   graph->SetExecOrderByDefault();
+
+#ifndef ENABLE_SECURITY
   if (ExistSummaryNode(graph.get())) {
     graph->set_summary_node_exist(true);
   }
+#endif
+
   all_out_graph->push_back(graph);
   return graph;
 }
@@ -1796,6 +1807,7 @@ void SessionBasic::GetModelOutputsInfo(uint32_t graph_id, std::vector<tensor::Te
   }
 }
 
+#ifndef ENABLE_SECURITY
 void SessionBasic::RegisterSummaryCallBackFunc(const CallBackFunc &callback) {
   MS_EXCEPTION_IF_NULL(callback);
   summary_callback_ = callback;
@@ -1875,6 +1887,7 @@ void SessionBasic::Summary(KernelGraph *graph) {
   // call callback function here
   summary_callback_(0, params_list);
 }
+#endif
 
 namespace {
 bool CNodeFirstInputIsPrimitive(const AnfNodePtr &node) {
@@ -2267,9 +2280,7 @@ void SessionBasic::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector<
   CreateOutputPlaceholder(kernel_graph, inputs, graph_output_info.graph_outputs, &graph_output_info.output_indexes);
   std::map<KernelWithIndex, size_t> cnode_refcount;
   GetRefCount(kernel_graph.get(), &cnode_refcount);
-  PynativeProfiler::SetBackwardTimePoint("BackwardBuildOpsInGraph", "Start");
   BuildOpsInGraph(graph_id, parameter_index, inputs, cnode_refcount);
-  PynativeProfiler::SetBackwardTimePoint("BackwardBuildOpsInGraph", "End");
 
   // Clear bucket resources every step
   if (kernel_graph->is_bprop()) {
@@ -2289,11 +2300,8 @@ void SessionBasic::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector<
 
     // Build and run current single op
     VectorRef op_outputs;
-    PynativeProfiler::SetBackwardRunOpImplOpName(kernel->fullname_with_scope());
-    PynativeProfiler::SetBackwardTimePoint("BackwardRunOpImpl", "Start");
     RunOpImplOrigin(graph_info, &run_info, &input_tensor_info.input_tensors, &op_outputs,
                     input_tensor_info.input_tensors_mask);
-    PynativeProfiler::SetBackwardTimePoint("BackwardRunOpImpl", "End");
     graph_output_info.graph_output_tensors.clear();
     // Handle inputs and outputs of current op
     HandleOpInputs(input_tensor_info.input_kernel, &cnode_refcount, &op_output_map);

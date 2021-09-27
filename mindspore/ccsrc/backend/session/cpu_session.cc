@@ -102,6 +102,7 @@ void CPUSession::Optimize(const std::shared_ptr<KernelGraph> &kernel_graph) {
 void CPUSession::ProcessCast(const std::shared_ptr<KernelGraph> &kernel_graph) {
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
+  MS_EXCEPTION_IF_NULL(pm);
   pm->AddPass(std::make_shared<opt::InsertCastCPU>("insert_cast_cpu"));
   MS_LOG(INFO) << "Insert cast pass";
   pm->AddPass(std::make_shared<opt::EraseVisitAttr>());
@@ -146,7 +147,9 @@ GraphId CPUSession::CompileGraphImpl(const AnfNodePtrList &lst, const AnfNodePtr
   MS_LOG(INFO) << "Assign kernel address";
   runtime_.AssignKernelAddress(graph.get());
   // set summary node
+#ifndef ENABLE_SECURITY
   SetSummaryNodes(graph.get());
+#endif
   runtime_.IncreaseSummaryRefCount(graph->summary_nodes());
   DumpGraph(graph);
   return graph_id;
@@ -205,11 +208,13 @@ void CPUSession::PreExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_grap
 
 void CPUSession::PostExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_graph,
                                   const std::vector<tensor::TensorPtr> &, VectorRef *const) {
+#ifndef ENABLE_SECURITY
   Summary(kernel_graph.get());
+#endif
 }
 
 void CPUSession::ExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_graph) {
-  bool ret = runtime_.Run(kernel_graph.get(), false);
+  bool ret = runtime_.Run(*kernel_graph, false);
   if (!ret) {
     MS_LOG(EXCEPTION) << "Run graph failed";
   }
@@ -259,6 +264,7 @@ void CPUSession::UpdateDynamicOutputShape(const std::map<tensor::TensorPtr, Kern
       const auto &shape = AnfAlgo::GetOutputInferShape(kernel, output_index);
       std::vector<int64_t> refresh_shape;
       (void)std::copy(shape.begin(), shape.end(), std::back_inserter(refresh_shape));
+      MS_EXCEPTION_IF_NULL(tensor_node.first);
       tensor_node.first->set_shape(refresh_shape);
     }
   }
@@ -291,7 +297,7 @@ void CPUSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info,
   runtime_.CreateOutputTensors(kernel_graph.get(), *input_tensors, outputs, &tensor_to_node);
   runtime_.BindInputOutput(kernel_graph.get(), *input_tensors, outputs);
 
-  bool ret = runtime_.Run(kernel_graph.get(), false);
+  bool ret = runtime_.Run(*kernel_graph, false);
   if (!ret) {
     MS_LOG(EXCEPTION) << "Run Op failed";
   }
@@ -301,7 +307,7 @@ void CPUSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info,
     UpdateOutputAbstract(kernel_graph, op_run_info);
   }
   SetOutputFlags(*outputs);
-  runtime_.RunOpClearMemory(kernel_graph.get());
+  runtime_.RunOpClearMemory(*kernel_graph);
 }
 
 void CPUSession::SetKernelInfo(const KernelGraph *kernel_graph) {

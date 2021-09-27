@@ -190,17 +190,19 @@ class Adam(Optimizer):
     r"""
     Updates gradients by the Adaptive Moment Estimation (Adam) algorithm.
 
+    The Adam optimizer can dynamically adjust the learning rate of each parameter using the first-order
+    moment estimation and the second-order moment estimation of the gradient.
     The Adam algorithm is proposed in `Adam: A Method for Stochastic Optimization <https://arxiv.org/abs/1412.6980>`_.
 
     The updating formulas are as follows,
 
     .. math::
-        \begin{array}{ll} \\
+        \begin{gather*}
             m_{t+1} = \beta_1 * m_{t} + (1 - \beta_1) * g \\
             v_{t+1} = \beta_2 * v_{t} + (1 - \beta_2) * g * g \\
-            l = \alpha * \frac{\sqrt{1-\beta_2^t}}{1-\beta_1^t} \\
+            l_{t+1} = l_{t} * \frac{\sqrt{1-\beta_2^t}}{1-\beta_1^t} \\
             w_{t+1} = w_{t} - l * \frac{m_{t+1}}{\sqrt{v_{t+1}} + \epsilon}
-        \end{array}
+        \end{gather*}
 
     :math:`m` represents the 1st moment vector `moment1`, :math:`v` represents the 2nd moment vector `moment2`,
     :math:`g` represents `gradients`, :math:`l` represents scaling factor, :math:`\beta_1, \beta_2` represent
@@ -403,6 +405,12 @@ class AdamWeightDecay(Optimizer):
         on the parameters without 'beta' or 'gamma' in their names if `weight_decay` is positive.
 
         To improve parameter groups performance, the customized order of parameters can be supported.
+
+        There is usually no connection between a optimizer and mixed precision. But when `FixedLossScaleManager` is used
+        and `drop_overflow_update` in `FixedLossScaleManager` is set to False, optimizer needs to set the 'loss_scale'.
+        As this optimizer has no argument of `loss_scale`, so `loss_scale` needs to be processed by other means, refer
+        document `LossScale <https://www.mindspore.cn/docs/programming_guide/zh-CN/master/lossscale.html>`_ to process
+        `loss_scale` correctly.
 
     Args:
         params (Union[list[Parameter], list[dict]]): When the `params` is a list of `Parameter` which will be updated,

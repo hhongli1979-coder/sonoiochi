@@ -199,9 +199,11 @@ FuncGraphPtr KPrim::BpropToK(const T &primal, const FuncGraphPtr &bprop_fg, cons
 
   GraphDebugInfoPtr debug_info = nullptr;
   {
-    TraceGuard guard(std::make_shared<TraceGradFprop>(bprop_fg->debug_info()));
+    TraceGuard guard(std::make_shared<TraceCopy>(bprop_fg->debug_info()));
     debug_info = std::make_shared<GraphDebugInfo>();
-    debug_info->set_name(primal->ToString());
+  }
+  if (debug_info->trace_info() != nullptr && debug_info->trace_info()->debug_info() != nullptr) {
+    debug_info->trace_info()->debug_info()->set_name(primal->ToString());
   }
   cloned_bprop_fg->debug_info()->set_name("");
   cloned_bprop_fg->debug_info()->set_trace_info(std::make_shared<TraceGradBprop>(debug_info));
@@ -266,6 +268,16 @@ FuncGraphPtr KPrim::BpropToK(const T &primal, const FuncGraphPtr &bprop_fg, cons
   outer->set_output(outer->NewCNode({NewValueNode(prim::kPrimMakeTuple), out_value, NewValueNode(cloned_bprop_fg)}));
   return BasicClone(outer);
 }
+
+// Handle bprob of op which input dtype is real number and output dtype is complex number.
+// If the dtype of a gradient(din) is complex number and the input of that is real number,
+// only the real part of the gradient make sense in back propagate. So we handle it by
+// insert a Real() ops after the gradient.
+// input: AnfNode with input of op which input dtype is real number and output dtype is complex number.
+// din: CNodePtr with gradient of input.
+// fg: Funcgraph witch input and din belong to.
+// return: New din with inserted real op if necessarily.
+AnfNodePtr HandleRealToComplex(const AnfNodePtr &input, const CNodePtr &din, FuncGraphPtr fg);
 }  // namespace ad
 }  // namespace mindspore
 

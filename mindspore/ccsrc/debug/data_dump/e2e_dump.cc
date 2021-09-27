@@ -197,6 +197,7 @@ void E2eDump::DumpInputImpl(const CNodePtr &node, bool trans_flag, const std::st
     uint32_t stream_id = 0;
     std::string file_path = dump_path + '/' + op_type + '.' + op_name + '.' + std::to_string(task_id) + '.' +
                             std::to_string(stream_id) + '.' + std::to_string(timestamp) + ".input." + std::to_string(j);
+    MS_EXCEPTION_IF_NULL(addr);
     if (IsDeviceTargetGPU()) {
       DumpGPUMemToFile(file_path, tensor_name, *addr, int_shapes, type, device_type, trans_flag, slot, debugger);
     } else {
@@ -215,6 +216,7 @@ void E2eDump::DumpSingleAnfNode(const AnfNodePtr &anf_node, const size_t output_
   std::string node_name = GetKernelNodeName(anf_node);
   std::string dump_name = node_name;
   if (anf_node->isa<ValueNode>()) {
+    MS_EXCEPTION_IF_NULL(const_map);
     auto iter = const_map->find(node_name);
     if (iter == const_map->end()) {
       return;
@@ -279,32 +281,24 @@ void E2eDump::UpdateIterDumpSetup(const session::KernelGraph *graph, bool sink_m
   if (IsDeviceTargetGPU()) {
     if (starting_graph_id == INT32_MAX) {
       starting_graph_id = graph_id;
-    } else if (starting_graph_id == graph_id) {
+    } else if (starting_graph_id == graph_id && !MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
+      // Update dump iter for mindrt runtime is done using UpdateIterGPUDump().
+      // Update dump iter for GPU old runtime.
       dump_json_parser.UpdateDumpIter();
     }
-  } else {
-    // If device target is Ascend
+    return;
+  }
+  // If device target is Ascend
+  if (sink_mode && graph->IsDatasetGraph()) {
+    MS_LOG(INFO) << "No need to update iteration for dataset graph.";
+    return;
+  }
+  if (starting_graph_id == INT32_MAX) {
     // Identify the first graph id and not increasing dump iter for the first iteration (initial dump iter = 0).
-    if (starting_graph_id == INT32_MAX) {
-      if (sink_mode) {
-        if (!CheckDatasetGraph(graph)) {
-          starting_graph_id = graph_id;
-        }
-      } else {
-        starting_graph_id = graph_id;
-      }
-
-    } else {
-      // Update dump iter for ascend.
-      // In multi network scripts, dump iter is equal to the number of networks that have been run so far.
-      if (sink_mode) {
-        if (!CheckDatasetGraph(graph)) {
-          dump_json_parser.UpdateDumpIter();
-        }
-      } else {
-        dump_json_parser.UpdateDumpIter();
-      }
-    }
+    starting_graph_id = graph_id;
+  } else {
+    // In multi network scripts, dump iter is equal to the number of networks that have been run so far.
+    dump_json_parser.UpdateDumpIter();
   }
 }
 
@@ -314,6 +308,12 @@ void E2eDump::DumpSetup(const session::KernelGraph *graph, uint32_t rank_id) {
 
   if (dump_json_parser.async_dump_enabled() || dump_json_parser.e2e_dump_enabled()) {
     UpdateIterDumpSetup(graph, sink_mode);
+  }
+}
+
+void E2eDump::UpdateIterGPUDump() {
+  if (starting_graph_id != INT32_MAX) {
+    DumpJsonParser::GetInstance().UpdateDumpIter();
   }
 }
 
@@ -372,19 +372,7 @@ bool E2eDump::isDatasetGraph(const session::KernelGraph *graph) {
   const auto &nodes = graph->execution_order();
   for (const auto &node : nodes) {
     auto node_name = AnfAlgo::GetCNodeName(node);
-    if (node_name == "GetNext" || node_name == "InitDataSetQueue") {
-      return true;
-    }
-  }
-  return false;
-}
-
-bool E2eDump::CheckDatasetGraph(const session::KernelGraph *graph) {
-  // Check if there is a InitDataSetQueue node to identify dataset graph.
-  const auto &nodes = graph->execution_order();
-  for (const auto &node : nodes) {
-    auto node_name = AnfAlgo::GetCNodeName(node);
-    if (node_name == "InitDataSetQueue") {
+    if (node_name == prim::kPrimGetNext->name() || node_name == prim::kPrimInitDataSetQueue->name()) {
       return true;
     }
   }

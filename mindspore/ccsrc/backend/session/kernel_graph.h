@@ -176,8 +176,10 @@ class KernelGraph : public FuncGraph {
   bool executable() const { return executable_; }
   // set executable of graph
   void set_executable(bool executable) { executable_ = executable; }
+#ifndef ENABLE_SECURITY
   // set summary_node of graph
   void set_summary_node_exist(bool summary_node_exist) { summary_node_exist_ = summary_node_exist; }
+#endif
   // check whether exist summary node in graph
   bool summary_node_exist() const { return summary_node_exist_; }
   // set invalid inputs for control sink
@@ -373,7 +375,10 @@ class KernelGraph : public FuncGraph {
   void set_is_need_gil(bool flag) { is_need_gil_ = flag; }
   bool is_need_gil() { return is_need_gil_; }
 
-  bool isDatasetGraph() const;
+  bool IsDatasetGraph() const;
+
+  bool is_sink() const { return is_sink_; }
+  void set_is_sink(bool is_sink) { is_sink_ = is_sink; }
 
  private:
   // remove value node form graph
@@ -387,14 +392,14 @@ class KernelGraph : public FuncGraph {
   // add node depend edge by data edge
   void AddDependEdge(const AnfNodePtr &node, const AnfNodePtr &input, size_t depend_edge_num);
   std::vector<AnfNodePtr> GetOutputNodes(const AnfNodePtr &node);
-  AnfNodePtr TransValueNodeTuple(const AbstractBasePtr abstract, const ValuePtr &value);
+  AnfNodePtr TransValueNodeTuple(const AbstractBasePtr &abstract, const ValuePtr &value);
   AnfNodePtr TransParameterTuple(const AbstractBasePtr &abstract);
   AnfNodePtr TransCNodeTuple(const CNodePtr &node);
   AnfNodePtr CreatTupleGetItemNode(const AnfNodePtr &node, size_t output_idx);
   std::vector<CNodePtr> SortStartLabelAndEndGoto();
   // checkout whether loop exist in graph
   void CheckLoop();
-  uint32_t GetLoopNum(std::map<AnfNodePtr, size_t> none_zero_nodes);
+  uint32_t GetLoopNum(const std::map<AnfNodePtr, size_t> &none_zero_nodes);
   void GetLoopNodesByDFS(const AnfNodePtr &node, uint32_t *loop_num);
 
   // members
@@ -485,6 +490,9 @@ class KernelGraph : public FuncGraph {
 
   // Indicate whether the kernels in the graphs acquire Python GIL.
   bool is_need_gil_{false};
+
+  // Indicate whether the kernel graph sink to the device executing.
+  bool is_sink_{false};
 };
 }  // namespace session
 using KernelGraphPtr = std::shared_ptr<session::KernelGraph>;

@@ -34,11 +34,12 @@
 namespace mindspore::lite {
 
 typedef enum { GRAPH, OP_BY_OP } MindRTMode;
-const constexpr int kSwitchMaxInputsSize = 3;
-const constexpr int kSwitchMinInputsSize = 2;
-const constexpr int kSwitchCondInputIndex = 0;
+const constexpr int kSwitchMaxInputKernelSize = 3;
+const constexpr int kSwitchMinInputKernelSize = 2;
 const constexpr int kSwitchTruePartialInputIndex = 1;
 const constexpr int kSwitchFalsePartialInputIndex = 2;
+const constexpr int kSwitchMinInputTensorSize = 3;
+const constexpr int kSwitchCondTensorIndex = 0;
 
 class LiteOpActor : public OpActor<lite::Tensor> {
  public:
@@ -50,11 +51,6 @@ class LiteOpActor : public OpActor<lite::Tensor> {
 #endif
   }
   ~LiteOpActor() override {
-    for (auto map : isolate_input_map_) {
-      auto isolate_input_tensor = map.first;
-      isolate_input_tensor->set_data(nullptr);
-      delete isolate_input_tensor;
-    }
     delete call_node_;
     delete partial_node_;
   }
@@ -68,7 +64,8 @@ class LiteOpActor : public OpActor<lite::Tensor> {
     }
     return ret;
   }
-  int LiteActorInit(std::vector<std::shared_ptr<LiteOpActor>> *actors);
+  int LiteActorInit(std::vector<std::shared_ptr<LiteOpActor>> *actors,
+                    std::unordered_map<Tensor *, Tensor *> *input_map);
   int ResizeGraphInput(const std::vector<mindspore::tensor::MSTensor *> &inputs,
                        const std::vector<std::vector<int>> &dims);
 
@@ -92,7 +89,7 @@ class LiteOpActor : public OpActor<lite::Tensor> {
   std::unordered_map<kernel::LiteKernel *, AID> subgraph_to_actor_{};
   std::vector<OpDataPtr<Tensor>> outputs_data_{};
   std::vector<Tensor *> inputs_data_{};
-  std::unordered_map<Tensor *, Tensor *> isolate_input_map_{}; /* <calculate-tensor,  src-input-tensor> */
+  std::unordered_map<Tensor *, Tensor *> *isolate_input_map_ = nullptr; /* real obj in session */
 
  private:
   void ReplaceNodeInTensor(kernel::LiteKernel *kernel, Tensor *old_tensor, Tensor *new_tensor);
@@ -133,6 +130,8 @@ class LiteSwitchOpActor : public LiteOpActor {
  private:
   void AsyncTrueBranchOutput(OpContext<Tensor> *context);
   void AsyncFalseBranchOutput(OpContext<Tensor> *context);
+  void DecreaseTrueBranchInputTensor();
+  void DecreaseFalseBranchInputTensor();
   int GetSwitchAndCallNode(kernel::SubGraphKernel *subgraph_kernel);
   void AppendOutputTensors();
   int CompileTrueBranchArrow();
@@ -142,7 +141,6 @@ class LiteSwitchOpActor : public LiteOpActor {
   std::vector<DataArrowPtr> true_branch_output_data_arrows_;
   std::vector<DataArrowPtr> false_branch_output_data_arrows_;
 
-  kernel::LiteKernel *bool_node_ = nullptr;
   kernel::LiteKernel *true_partial_node_ = nullptr;
   kernel::LiteKernel *false_partial_node_ = nullptr;
   kernel::LiteKernel *switch_node_ = nullptr;
