@@ -14,9 +14,9 @@
 # limitations under the License.
 # ============================================================================
 
-if [[ $# -lt 2 || $# -gt 3 ]]; then
-    echo "Usage: bash run_infer_310.sh [MINDIR_PATH] [NEED_PREPROCESS] [DEVICE_ID]
-    NEED_PREPROCESS means weather need preprocess or not, it's value is 'y' or 'n'.
+if [[ $# -lt 2 || $# -gt 4 ]]; then
+    echo "Usage: bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH]] [DEVICE_ID] 
+    DATA_PATH is the path of the dataset.
     DEVICE_ID is optional, it can be set by environment variable device_id, otherwise the value is zero"
 exit 1
 fi
@@ -30,12 +30,8 @@ get_real_path(){
 }
 model=$(get_real_path $1)
 
-if [ "$2" == "y" ] || [ "$2" == "n" ];then
-    need_preprocess=$2
-else
-  echo "weather need preprocess or not, it's value must be in [y, n]"
-  exit 1
-fi
+need_preprocess="y"
+data_path=$2
 
 device_id=0
 if [ $# == 3 ]; then
@@ -43,7 +39,7 @@ if [ $# == 3 ]; then
 fi
 
 echo "mindir name: "$model
-echo "need preprocess: "$need_preprocess
+echo "data path: "$data_path
 echo "device id: "$device_id
 
 export ASCEND_HOME=/usr/local/Ascend/
@@ -66,7 +62,7 @@ function preprocess_data()
         rm -rf ./preprocess_Result
     fi
     mkdir preprocess_Result
-    python3.7 ../preprocess.py --result_path=./preprocess_Result/
+    python3.7 ../preprocess.py --result_path=./preprocess_Result/ --data_path=$data_path
 }
 
 function compile_app()

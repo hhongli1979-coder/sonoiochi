@@ -26,10 +26,12 @@ def parse_args(cloud_args=None):
     parser = argparse.ArgumentParser('preprocess')
     parser.add_argument('--result_path', type=str, default='./preprocess_Result/',
                         help='result path')
+    parser.add_argument('--data_path', type=str, default='./icpr/',
+                        help='data path')
     args_opt = parser.parse_args()
 
-    args_opt.data_dir = cfg.data_dir
-    args_opt.train_image_dir_name = os.path.join(cfg.data_dir, cfg.train_image_dir_name)
+    args_opt.data_dir = arg.data_path
+    args_opt.train_image_dir_name = os.path.join(arg.data_path, cfg.train_image_dir_name)
     args_opt.val_fname = cfg.val_fname
 
     return args_opt

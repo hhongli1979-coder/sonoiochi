@@ -60,6 +60,7 @@ This project is inherited by [huoyijie/AdvancedEAST](https://github.com/huoyijie
   ├── scripts
     ├── run_distribute_train_ascend.sh        # launch ascend distributed training(8 pcs)
     ├── run_standalone_train_ascend.sh     # launch ascend standalone training(1 pcs)
+    ├── run_infer_310.sh                   # launch ascend 310 inference(1 pcs)
     ├── run_distribute_train_gpu.sh        # launch gpu distributed training(8 pcs)
     └── run_standalone_train_gpu.sh        # launch gpu standalone training(1 pcs)
     └── eval.sh                            # evaluate model(1 pcs)
@@ -76,6 +77,7 @@ This project is inherited by [huoyijie/AdvancedEAST](https://github.com/huoyijie
     └── vgg.py                             # vgg model
   ├── export.py                            # export model for inference
   ├── prepare_data.py                      # exec data preprocessing
+  ├── postprocess.py                       # postprocess data
   ├── eval.py                              # eval net
   ├── train.py                             # train net on multi-size input
   └── train_single_size.py                 # train net on fix-size input
