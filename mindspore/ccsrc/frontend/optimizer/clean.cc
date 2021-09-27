@@ -343,7 +343,7 @@ AnfNodePtr EraseDictItems(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(inputs[0]->cast<ValueNodePtr>()->value()->cast<ValueTuplePtr>());
   ValuePtrList keys = inputs[0]->cast<ValueNodePtr>()->value()->cast<ValueTuplePtr>()->value();
   std::vector<AnfNodePtr> outer_node{NewValueNode(prim::kPrimMakeList)};
-  for(size_t i = 0; i < keys.size(); ++i) {
+  for (size_t i = 0; i < keys.size(); ++i) {
     std::vector<AnfNodePtr> inner_node;
     inner_node.push_back(NewValueNode(prim::kPrimMakeTuple));
     inner_node.push_back(NewValueNode(keys[i]));
