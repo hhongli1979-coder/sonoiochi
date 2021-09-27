@@ -347,10 +347,11 @@ AnfNodePtr EraseDictItems(const CNodePtr &node) {
     std::vector<AnfNodePtr> inner_node;
     inner_node.push_back(NewValueNode(prim::kPrimMakeTuple));
     inner_node.push_back(NewValueNode(keys[i]));
-    inner_node.push_back(NewCNode(std::vector<AnfNodePtr>{NewValueNode(prim::kPrimTupleGetItem), inputs[1], NewValueNode(i)}, node->func_graph()));
+    inner_node.push_back(NewCNode(
+      std::vector<AnfNodePtr>{NewValueNode(prim::kPrimTupleGetItem), inputs[1], NewValueNode(i)}, node->func_graph()));
     outer_node.push_back(NewCNode(inner_node, node->func_graph()));
-    }
-    return NewCNode(outer_node, node->func_graph());
+  }
+  return NewCNode(outer_node, node->func_graph());
 }
 
 AnfNodePtr EraseMakeKeywordArgNode(const CNodePtr &node) {
