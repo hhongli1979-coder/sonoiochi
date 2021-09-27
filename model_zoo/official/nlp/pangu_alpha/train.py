@@ -116,6 +116,8 @@ def run_train(args_opt):
                               load_ckpt_path=args_opt.load_ckpt_path,
                               param_init_type=mstype.float32 if args_opt.param_init_type == 'fp32' else mstype.float16,
                               enable_offload=bool(args_opt.opt_offload),
+                              enable_moe=bool(args_opt.enable_moe),
+                              expert_num_per_ep=args_opt.expert_num_per_ep,
                               parallel_config=parallel_config)
     print("===config is: ", config, flush=True)
 
@@ -290,6 +292,8 @@ if __name__ == "__main__":
     if opt.per_batch_size == 0:
         raise ValueError("The per_batch_size has not been configured.")
     if opt.stage_num > 1:
+        if bool(opt.enable_moe) or bool(opt.opt_offload):
+            raise ValueError("Currently, moe and host device mode is not supported in pipeline parallel.")
         run_train_pipeline(opt)
     else:
         run_train(opt)
