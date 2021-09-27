@@ -66,6 +66,7 @@
 #include "ps/ps_cache/ps_cache_manager.h"
 #include "fl/server/server.h"
 #include "fl/worker/fl_worker.h"
+#include "cluster/cluster_context.h"
 #endif
 
 #if ((defined ENABLE_GE) || (defined ENABLE_D))
@@ -680,7 +681,8 @@ std::vector<ActionItem> GetPipeline(const ResourcePtr &resource, const std::stri
     resource->results()[kBackend] = compile::CreateBackend();
     return PServerPipeline();
   }
-  if (ps::PSContext::instance()->is_scheduler()) {
+  if (ps::PSContext::instance()->is_scheduler() ||
+      cluster::ClusterContext::instance()->ms_role() == cluster::kEnvRoleOfScheduler) {
     return PSchedulerPipeline();
   }
 #endif

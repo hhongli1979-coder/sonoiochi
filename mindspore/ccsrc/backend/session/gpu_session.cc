@@ -103,11 +103,8 @@ using InitNCCLComm = device::gpu::InitNCCLComm;
 void GPUSession::Init(uint32_t device_id) {
   const void *collective_handle_ = CollectiveInitializer::instance().collective_handle();
   bool collective_inited = CollectiveInitializer::instance().collective_inited();
-  if (collective_inited && collective_handle_ != nullptr) {
-    auto get_local_rank_funcptr =
-      reinterpret_cast<GetLocalRankId>(dlsym(const_cast<void *>(collective_handle_), "local_rank_id"));
-    MS_EXCEPTION_IF_NULL(get_local_rank_funcptr);
-    device_id = IntToUint((*get_local_rank_funcptr)());
+  if (collective_inited) {
+    device_id = CollectiveInitializer::instance().local_rank_id();
   }
   bool ret = device::gpu::CudaDriver::SetDevice(UintToInt(device_id));
   if (!ret) {

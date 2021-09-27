@@ -40,6 +40,7 @@
 #include "ps/util.h"
 #endif
 #include "ps/ps_context.h"
+#include "cluster/cluster_context.h"
 
 #include "pybind_api/gil_scoped_long_running.h"
 
@@ -58,6 +59,7 @@ using ParallelContext = mindspore::parallel::ParallelContext;
 using CostModelContext = mindspore::parallel::CostModelContext;
 using mindspore::MsCtxParam;
 using PSContext = mindspore::ps::PSContext;
+using ClusterContext = mindspore::cluster::ClusterContext;
 
 // Interface with python
 PYBIND11_MODULE(_c_expression, m) {
@@ -429,6 +431,13 @@ PYBIND11_MODULE(_c_expression, m) {
          "Set dp norm clip for federated learning secure aggregation.")
     .def("set_encrypt_type", &PSContext::set_encrypt_type,
          "Set encrypt type for federated learning secure aggregation.");
+
+  (void)py::class_<ClusterContext, std::shared_ptr<ClusterContext>>(m, "ClusterContext")
+    .def_static("get_instance", &ClusterContext::instance, "Get cluster context instance.")
+    .def("initialize", &ClusterContext::Initialize, "Initialize the cluster configuration and build network.")
+    .def("finalize", &ClusterContext::Finalize, "Finalize the cluster and process exits.")
+    .def("get_rank_id", &ClusterContext::GetRankId, "Get rank id of this process in the specified group.")
+    .def("get_group_size", &ClusterContext::GetGroupSize, "Get group size for the specified group.");
 
   (void)m.def("_encrypt", &mindspore::pipeline::PyEncrypt, "Encrypt the data.");
   (void)m.def("_decrypt", &mindspore::pipeline::PyDecrypt, "Decrypt the data.");

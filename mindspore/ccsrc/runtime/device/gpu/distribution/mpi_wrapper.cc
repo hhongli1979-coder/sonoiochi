@@ -72,8 +72,7 @@ bool MPIWrapper::CreateCommGroup(const std::string &group_name, const std::vecto
   }
 
   NcclGroupInfo nccl_group = {static_cast<int>(ranks.size()), group_rank[0], group_unique_id, nullptr, ranks};
-  NCCLWrapper::instance().AddGroupInfo(group_name, &nccl_group);
-  return true;
+  return NCCLWrapper::instance().AddGroupInfo(group_name, &nccl_group);
 }
 
 int MPIWrapper::GetRankIDByGroup(const std::string &group_name) {
@@ -100,8 +99,7 @@ bool MPIWrapper::DestroyGroup(const std::string &group_name) {
   group_name_to_mpi_group_map_.erase(group_name);
   MPI_Group mpi_group = group_iter->second;
   CHECK_RET(MPI_Group_free(&mpi_group), MPI_SUCCESS, "Failed to free MPI group for " + group_name);
-  NCCLWrapper::instance().DestroyGroup(group_name);
-  return true;
+  return NCCLWrapper::instance().DestroyGroup(group_name);
 }
 
 void MPIWrapper::Init() {

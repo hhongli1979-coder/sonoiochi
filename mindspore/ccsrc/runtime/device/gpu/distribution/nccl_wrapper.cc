@@ -97,23 +97,24 @@ ncclResult_t NCCLWrapper::GroupStart() { return ncclGroupStart(); }
 
 ncclResult_t NCCLWrapper::GroupEnd() { return ncclGroupEnd(); }
 
-void NCCLWrapper::AddGroupInfo(const std::string &group_name, NcclGroupInfo *group) {
+bool NCCLWrapper::AddGroupInfo(const std::string &group_name, NcclGroupInfo *group) {
   if (comm_init_done_) {
     CHECK_RET(ncclCommInitRank(&(group->comm), group->size, group->unique_id, group->rank), ncclSuccess,
               "Failed to init nccl communicator for group " + group_name);
   }
   group_info_[group_name] = *group;
+  return true;
 }
 
-void NCCLWrapper::DestroyGroup(const std::string &group_name) {
+bool NCCLWrapper::DestroyGroup(const std::string &group_name) {
   auto group_iter = group_info_.find(group_name);
   if (group_iter == group_info_.end()) {
-    return;
+    return false;
   }
   ncclComm_t group_comm = group_iter->second.comm;
   CHECK_RET(ncclCommDestroy(group_comm), ncclSuccess, "Failed to destroy NCCL communicator for " + group_name);
   group_info_.erase(group_iter);
-  return;
+  return true;
 }
 
 std::vector<int> NCCLWrapper::GetGroupRanks(const std::string &group_name) {

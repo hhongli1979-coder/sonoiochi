@@ -22,6 +22,7 @@
 #include <vector>
 #include <atomic>
 #include <thread>
+#include <exception>
 
 #define DISABLE_COPY_AND_ASSIGN(ClassType) \
   ClassType(const ClassType &) = delete;   \
@@ -67,6 +68,16 @@ static inline void SetOMPThreadNum() {
   std::string OMP_env = std::to_string(OMP_thread_num);
   (void)SetEnv("OMP_NUM_THREADS", OMP_env.c_str(), 0);
 }
+
+#define TRY_AND_CATCH_WITH_EXCEPTION(expr, error_msg)                            \
+  do {                                                                           \
+    try {                                                                        \
+      (expr);                                                                    \
+    } catch (const std::exception &e) {                                          \
+      MS_LOG(EXCEPTION) << "Caught exception " << e.what() << ". " << error_msg; \
+    }                                                                            \
+  } while (0)
+
 }  // namespace common
 }  // namespace mindspore
 
