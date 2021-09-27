@@ -312,6 +312,23 @@ AbstractBasePtr InferImplDictGetValues(const AnalysisEnginePtr &, const Primitiv
   return std::make_shared<AbstractTuple>(values);
 }
 
+AbstractBasePtr InferImplDictItems(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                           const AbstractBasePtrList &args_spec_list) {
+  // Inputs: a dict.
+  const std::string op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 1);
+  AbstractDictionaryPtr dict = CheckArg<AbstractDictionary>(op_name, args_spec_list, 0);
+  std::vector<AbstractAttribute> dict_elems = dict->elements();
+  AbstractBasePtrList items;
+  for(size_t i = 0; i < dict_elems.size(); ++i){
+      AbstractBasePtrList key_value;
+      key_value.push_back(std::make_shared<AbstractScalar>(dict_elems[i].first));
+      key_value.push_back(dict_elems[i].second);
+      items.push_back(std::make_shared<AbstractTuple>(key_value));
+  }
+  return std::make_shared<AbstractList>(items);
+}
+
 AbstractBasePtr InferImplListAppend(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                     const AbstractBasePtrList &args_spec_list) {
   // Inputs: a list and an object of a subclass of AbstractBase.
