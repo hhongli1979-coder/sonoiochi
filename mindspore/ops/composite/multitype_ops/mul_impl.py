@@ -85,8 +85,8 @@ def _list_mul_scalar(x, y):
     res = x
     i = 0
     while i < (y - 1):
-        res = res + x
-        i = i + 1
+        res += x
+        i += 1
     return res
 
 
@@ -103,8 +103,8 @@ def _scalar_mul_list(x, y):
     res = y
     i = 0
     while i < (x - 1):
-        res = res + y
-        i = i + 1
+        res += y
+        i += 1
     return res
 
 
@@ -122,7 +122,7 @@ def _tuple_mul_scalar(x, y):
     i = 0
     while i < (y - 1):
         res += x
-        i = i + 1
+        i += 1
     return res
 
 
@@ -140,7 +140,7 @@ def _scalar_mul_tuple(x, y):
     i = 0
     while i < (x - 1):
         res += y
-        i = i + 1
+        i += 1
     return res
 
 
