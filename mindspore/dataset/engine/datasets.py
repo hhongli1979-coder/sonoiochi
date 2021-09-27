@@ -3820,7 +3820,7 @@ class SamplerFn:
         self.ppid = os.getpid()
         self.pids = []
         # Event for end of epoch
-        if multi_process :
+        if multi_process:
             try:
                 self.eof = multiprocessing.Event()
             except Exception:
@@ -3838,7 +3838,7 @@ class SamplerFn:
         if multi_process and get_enable_shared_mem():
             _check_shm_usage(num_worker, queue_size, max_rowsize)
         for _ in range(num_worker):
-            if multi_process :
+            if multi_process:
                 try:
                     worker = _GeneratorWorkerMp(dataset, self.eof, max_rowsize, queue_size)
                 except Exception:
@@ -5903,7 +5903,7 @@ class _Flowers102Dataset:
         if not os.path.exists(image_path):
             raise RuntimeError("Can not find image file: " + image_path)
 
-        if self.decode :
+        if self.decode:
             image = np.asarray(Image.open(image_path).convert("RGB"))
         else:
             image = np.fromfile(image_path, dtype=np.uint8)
@@ -5915,7 +5915,7 @@ class _Flowers102Dataset:
                 os.path.join(self.dataset_dir, "segmim", "segmim_" + str(self.indices[index]).zfill(5) + ".jpg")
             if not os.path.exists(segmentation_path):
                 raise RuntimeError("Can not find segmentation file: " + segmentation_path)
-            if self.decode :
+            if self.decode:
                 segmentation = np.asarray(Image.open(segmentation_path).convert("RGB"))
             else:
                 segmentation = np.fromfile(segmentation_path, dtype=np.uint8)
