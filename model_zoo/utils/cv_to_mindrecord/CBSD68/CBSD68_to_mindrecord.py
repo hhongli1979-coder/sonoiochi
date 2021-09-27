@@ -18,7 +18,7 @@ for file in os.listdir(CBSD68_TRAIN_PATH):
 
 # train
 def get_data_as_dict_train():
-
+      """get and yield data"""
     for line in train_image_name:
         data={}
         image_path=os.path.join(os.path.join(CBSD68_TRAIN_PATH,line))
@@ -30,7 +30,7 @@ def get_data_as_dict_train():
         yield data
     
 def gen_mindrecord():
-    # train to mindrecord
+    """gen mindreocrd"""
     fw_train = FileWriter(MINDRECORD_TRAIN_FILE_NAME)
     schema = {"image": {"type": "bytes"},
               "image_name": {"type": "string"}
@@ -53,7 +53,7 @@ def gen_mindrecord():
     fw_train.commit()
     print(">>generated successfully")
 def main():
-    # generate mindrecord
+    """run gen_mindrecord"""
     print(">> begin generate mindrecord")
     gen_mindrecord()
 

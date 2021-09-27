@@ -1,3 +1,4 @@
+"""create Kodak24 data"""
 import mindspore.dataset as ds
 
 def create_dataset(data_file):

@@ -1,3 +1,4 @@
+"""create Describable Textures Datasetdata to MindDataset """
 import mindspore.dataset as ds
 
 def create_dataset(data_file,i):
