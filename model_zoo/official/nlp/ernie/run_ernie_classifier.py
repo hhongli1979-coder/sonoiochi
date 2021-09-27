@@ -34,7 +34,7 @@ from mindspore.train.model import Model
 from mindspore.train.callback import CheckpointConfig, ModelCheckpoint, TimeMonitor
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore.context import ParallelMode
-from mindspore.communication.management import init
+from mindspore.communication.management import init, get_rank, get_group_size
 
 _cur_dir = os.getcwd()
 
@@ -202,6 +202,12 @@ def run_classifier():
             init()
         elif args_opt.device_target == "GPU":
             init("nccl")
+            rank = get_rank()
+            device_num = get_group_size()
+            if args_opt.do_eval == "true" and rank == 0:
+                args_opt.do_eval = "true"
+            else:
+                args_opt.do_eval = "false"
             context.set_auto_parallel_context(parallel_mode=ParallelMode.AUTO_PARALLEL,
                                               gradients_mean=True)
         else:
@@ -234,7 +240,7 @@ def run_classifier():
         ds = create_finetune_dataset(batch_size=args_opt.train_batch_size,
                                      repeat_count=1,
                                      data_file_path=args_opt.train_data_file_path,
-                                     rank_size=args_opt.device_num,
+                                     rank_size=device_num,
                                      rank_id=rank,
                                      do_shuffle=(args_opt.train_data_shuffle.lower() == "true"))
         do_train(args_opt.task_type + '-' + str(rank), ds, netwithloss,
