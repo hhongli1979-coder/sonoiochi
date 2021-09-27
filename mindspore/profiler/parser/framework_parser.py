@@ -480,7 +480,7 @@ class FrameworkParser:
                 first_row = True
                 with open(path, 'r') as graph_file:
                     for graph_info in graph_file:
-                        if first_row is True:
+                        if first_row:
                             first_row = False
                             # The last row of the previous file and the first row of the current file may need
                             # to be combined to one row
