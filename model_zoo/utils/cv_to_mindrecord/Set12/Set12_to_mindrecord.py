@@ -18,7 +18,7 @@ for file in os.listdir(Set12_TRAIN_PATH):
 
 # train
 def get_data_as_dict_train():
-      """generate mindrecord"""
+    """generate mindrecord"""
     for line in train_image_name:
         data={}
         image_path=os.path.join(os.path.join(Set12_TRAIN_PATH, line))
