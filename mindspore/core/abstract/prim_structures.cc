@@ -319,16 +319,11 @@ AbstractBasePtr InferImplDictItems(const AnalysisEnginePtr &, const PrimitivePtr
   CheckArgsSize(op_name, args_spec_list, 1);
   AbstractDictionaryPtr dict = CheckArg<AbstractDictionary>(op_name, args_spec_list, 0);
   std::vector<AbstractAttribute> dict_elems = dict->elements();
-  AbstractBasePtrList keys,values;
-  std::transform(dict_elems.begin(), dict_elems.end(), std::back_inserter(keys),
-                 [](const AbstractAttribute &item) { return std::make_shared<AbstractScalar>(item.first); });
-  std::transform(dict_elems.begin(), dict_elems.end(), std::back_inserter(values),
-                 [](const AbstractAttribute &item) { return item.second; });
   AbstractBasePtrList items;
-  for(size_t i = 0; i < values.size(); ++i){
+  for(size_t i = 0; i < dict_elems.size(); ++i){
       AbstractBasePtrList key_value;
-      key_value.push_back(keys[i]);
-      key_value.push_back(values[i]);
+      key_value.push_back(std::make_shared<AbstractScalar>(dict_elems[i].first));
+      key_value.push_back(dict_elems[i].second);
       items.push_back(std::make_shared<AbstractTuple>(key_value));
   }
   return std::make_shared<AbstractList>(items);
