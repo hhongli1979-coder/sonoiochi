@@ -2602,6 +2602,7 @@ class MDTemperature(PrimitiveWithInfer):
         validator.check_tensor_dtype_valid('atom_mass', atom_mass_dtype, [mstype.float32], self.name)
         return atom_mass_dtype
 
+
 class MDIterationLeapFrogWithRF(PrimitiveWithInfer):
     """
     One step of classical leap frog algorithm to solve the finite difference
@@ -3127,30 +3128,11 @@ class NeighborListUpdate(PrimitiveWithInfer):
         self.add_prim_attr('half_cutoff_with_skin', self.half_cutoff_with_skin)
         self.add_prim_attr('cutoff_with_skin_square', self.cutoff_with_skin_square)
 
-    def infer_shape(self, atom_numbers_in_grid_bucket_shape, bucket_shape, crd_shape, box_length_shape, grid_N_shape,
+    def infer_shape(self, atom_numbers_in_grid_bucket_shape, bucket_shape, crd_shape, box_length_shape, grid_n_shape,
                     grid_length_inverse_shape, atom_in_grid_serial_shape, old_crd_shape, crd_to_uint_crd_cof_shape,
                     uint_crd_shape, gpointer_shape, nl_atom_numbers_shape, nl_atom_serial_shape,
                     uint_dr_to_dr_cof_shape, excluded_list_start_shape, excluded_list_shape, excluded_numbers_shape,
                     need_refresh_flag_shape, refresh_count_shape):
-        assert len(atom_numbers_in_grid_bucket_shape) == 1
-        assert len(bucket_shape) == 2
-        assert len(crd_shape) == 2
-        assert len(box_length_shape) == 1
-        assert len(grid_N_shape) == 1
-        assert len(grid_length_inverse_shape) == 1
-        assert len(atom_in_grid_serial_shape) == 1
-        assert len(old_crd_shape) == 2
-        assert len(crd_to_uint_crd_cof_shape) == 1
-        assert len(uint_crd_shape) == 2
-        assert len(gpointer_shape) == 2
-        assert len(nl_atom_numbers_shape) == 1
-        assert len(nl_atom_serial_shape) == 2
-        assert len(uint_dr_to_dr_cof_shape) == 1
-        assert len(excluded_list_start_shape) == 1
-        assert len(excluded_list_shape) == 1
-        assert len(excluded_numbers_shape) == 1
-        assert len(need_refresh_flag_shape) == 1
-
         validator.check_int(atom_numbers_in_grid_bucket_shape[0], self.grid_numbers, Rel.EQ,
                             "atom_numbers_in_grid_bucket", self.name)
         validator.check_int(bucket_shape[0], self.grid_numbers, Rel.EQ, "bucket", self.name)
@@ -3158,7 +3140,7 @@ class NeighborListUpdate(PrimitiveWithInfer):
         validator.check_int(crd_shape[0], self.atom_numbers, Rel.EQ, "crd", self.name)
         validator.check_int(crd_shape[1], 3, Rel.EQ, "crd", self.name)
         validator.check_int(box_length_shape[0], 3, Rel.EQ, "box_length", self.name)
-        validator.check_int(grid_N_shape[0], 3, Rel.EQ, "grid_N", self.name)
+        validator.check_int(grid_n_shape[0], 3, Rel.EQ, "grid_n", self.name)
         validator.check_int(grid_length_inverse_shape[0], 3, Rel.EQ, "grid_length_inverse", self.name)
         validator.check_int(atom_in_grid_serial_shape[0], self.atom_numbers, Rel.EQ, "atom_in_grid_serial",
                             self.name)
@@ -3183,7 +3165,7 @@ class NeighborListUpdate(PrimitiveWithInfer):
 
         return [1,]
 
-    def infer_dtype(self, atom_numbers_in_grid_bucket_dtype, bucket_dtype, crd_dtype, box_length_dtype, grid_N_dtype,
+    def infer_dtype(self, atom_numbers_in_grid_bucket_dtype, bucket_dtype, crd_dtype, box_length_dtype, grid_n_dtype,
                     grid_length_inverse_dtype, atom_in_grid_serial_dtype, old_crd_dtype, crd_to_uint_crd_cof_dtype,
                     uint_crd_dtype, gpointer_dtype, nl_atom_numbers_dtype, nl_atom_serial_dtype,
                     uint_dr_to_dr_cof_dtype, excluded_list_start_dtype, excluded_list_dtype, excluded_numbers_dtype,
@@ -3193,7 +3175,7 @@ class NeighborListUpdate(PrimitiveWithInfer):
         validator.check_tensor_dtype_valid('bucket', bucket_dtype, [mstype.int32], self.name)
         validator.check_tensor_dtype_valid('crd', crd_dtype, [mstype.float32], self.name)
         validator.check_tensor_dtype_valid('box_length', box_length_dtype, [mstype.float32], self.name)
-        validator.check_tensor_dtype_valid('grid_N', grid_N_dtype, [mstype.int32], self.name)
+        validator.check_tensor_dtype_valid('grid_n', grid_n_dtype, [mstype.int32], self.name)
         validator.check_tensor_dtype_valid('grid_length_inverse', grid_length_inverse_dtype, [mstype.float32],
                                            self.name)
         validator.check_tensor_dtype_valid('atom_in_grid_serial', atom_in_grid_serial_dtype, [mstype.int32],
