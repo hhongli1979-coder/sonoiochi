@@ -21,7 +21,7 @@ from mindspore import Model, context
 from mindspore.train.callback import TimeMonitor
 from mindspore.context import ParallelMode
 from mindspore.communication.management import get_rank, get_group_size, init
-from mindspore.nn.wrap.cell_wrapper import VirtualDatasetCellTriple
+from mindspore.nn.wrap.cell_wrapper import _VirtualDatasetCell
 
 from src.wide_and_deep import PredictWithSigmoid, TrainStepWrap, NetWithLossClass, WideDeepModel
 from src.callbacks import LossCallBack, EvalCallBack
@@ -39,10 +39,10 @@ init()
 def get_WideDeep_net(config):
     WideDeep_net = WideDeepModel(config)
     loss_net = NetWithLossClass(WideDeep_net, config)
-    loss_net = VirtualDatasetCellTriple(loss_net)
+    loss_net = _VirtualDatasetCell(loss_net)
     train_net = TrainStepWrap(loss_net)
     eval_net = PredictWithSigmoid(WideDeep_net)
-    eval_net = VirtualDatasetCellTriple(eval_net)
+    eval_net = _VirtualDatasetCell(eval_net)
     return train_net, eval_net
 
 
