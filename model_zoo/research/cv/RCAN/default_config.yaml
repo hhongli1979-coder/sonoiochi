@@ -1,0 +1,38 @@
+dataset_path: "/home/lbc/Set5/HR/X2"
+output_path: "/home/lbc/scripts/output/"
+load_path: "/home/lbc/rcan.mindir"
+label_path: "/home/lbc/Set5/HR/"
+device_target: "Ascend"
+enable_profiling: False
+object_name: "rcan"
+
+run_distribute: False
+
+device_id: 0
+file_name: "cnnctc"
+file_format: "MINDIR"
+ckpt_file: "/home/lbc/rcan.mindir"
+
+
+batch_size: 1
+lr: 1e-4
+save_checkpoint: True
+save_checkpoint_epochs: 50
+keep_checkpoint_max: 10
+save_checkpoint_path: "./"
+use_dropout: False
+image_height: 128
+image_width: 256
+loss_scale: 1
+weight_decay: 65536.
+run_eval: False
+save_best_ckpt: True
+eval_dataset_path: "/home/lbc/Set5/HR/"
+img_path: "/home/lbc/Set5/HR/"
+result_path: '/home/lbc/scripts/result_Files' # "result files path."
+
+device_target: ['Ascend', 'GPU', 'CPU']
+file_format: ['AIR', 'ONNX', 'MINDIR']
+
+
+
