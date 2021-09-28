@@ -121,6 +121,15 @@ bool StridedSliceGradCPUKernel::LaunchKernel(const std::vector<kernel::AddressPt
   (void)std::transform(output_shape_.begin(), output_shape_.end(), std::back_inserter(output_),
                        [](const size_t &value) { return static_cast<int>(value); });
   auto ret = DoStridedSliceGrad(dy, dx, output_.data(), param_);
+  if (dy == NULL) {
+    MS_LOG(ERROR) << "dy null";	  
+  }
+  if (dx == NULL) {
+    Ms_LOG(ERROR) << "dx null";	  
+  }
+  if (param_ == NULL) {
+    MS_LOG(ERROR) << "param_ null";
+  }
   free(param_);
   param_ = NULL;
   if (ret != EOK) {
