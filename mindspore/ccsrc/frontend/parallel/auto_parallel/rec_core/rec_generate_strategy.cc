@@ -72,7 +72,7 @@ Strategys PrepareMatMul(const std::shared_ptr<Graph> &graph, const std::vector<s
 
   // HCCL does not support multi-dimension partition, and the hardware does not support excessive
   // number of EVENT, so we temporarily disable matmul's multi-dimension partition function.
-  const auto max_cut = 1.0 / g_device_manager->DeviceNum();
+  const float max_cut = 1.0 / SizeToFloat(g_device_manager->DeviceNum());
   // The rule of cut is 0.5, 0.125. To compare the result we have to use ">" so we multiply max_cut to 1.1
   if (graph->nodes[iter_graph].apply.arguments[0].tensor_str.str_h > max_cut * 1.1 &&
       graph->nodes[iter_graph].apply.arguments[1].tensor_str.str_w > max_cut * 1.1) {
@@ -388,8 +388,8 @@ Strategys PrepareAxisRelatedStrategy(const std::shared_ptr<Graph> &graph,
     if (axis >= SizeToLong(strategies[0].size()) || axis < 0) {
       MS_LOG(EXCEPTION) << ops[iter_ops]->name() << ": axis value is out of range.";
     }
-    if (strategies[0][axis] != 1) {
-      strategies[0][axis] = 1;
+    if (strategies[0][LongToSize(axis)] != 1) {
+      strategies[0][LongToSize(axis)] = 1;
       MS_LOG(INFO) << ops[iter_ops]->name() << ": adjust strategy to 1 on axis " << axis;
     }
   }
@@ -694,20 +694,20 @@ Dimensions CopyIncomingOperatorOutputStrategy(const std::shared_ptr<Graph> &grap
       continue;
     }
     if (input_stra_dim == 1) {
-      s.push_back(1 / graph->nodes[iter_graph].tensor_parm.tensor_str.str_w);
+      s.push_back(static_cast<int64_t>(1 / graph->nodes[iter_graph].tensor_parm.tensor_str.str_w));
     } else if (input_stra_dim == 2) {
-      s.push_back(1 / graph->nodes[iter_graph].tensor_parm.tensor_str.str_h);
-      s.push_back(1 / graph->nodes[iter_graph].tensor_parm.tensor_str.str_w);
+      s.push_back(static_cast<int64_t>(1 / graph->nodes[iter_graph].tensor_parm.tensor_str.str_h));
+      s.push_back(static_cast<int64_t>(1 / graph->nodes[iter_graph].tensor_parm.tensor_str.str_w));
     } else if (input_stra_dim == 3) {
       // Experimental support for 3D data.
-      s.push_back(1 / graph->nodes[iter_graph].tensor_parm.tensor_str.str_c);
-      s.push_back(1 / graph->nodes[iter_graph].tensor_parm.tensor_str.str_h);
-      s.push_back(1 / graph->nodes[iter_graph].tensor_parm.tensor_str.str_w);
+      s.push_back(static_cast<int64_t>(1 / graph->nodes[iter_graph].tensor_parm.tensor_str.str_c));
+      s.push_back(static_cast<int64_t>(1 / graph->nodes[iter_graph].tensor_parm.tensor_str.str_h));
+      s.push_back(static_cast<int64_t>(1 / graph->nodes[iter_graph].tensor_parm.tensor_str.str_w));
     } else if (input_stra_dim == 4) {
-      s.push_back(1 / graph->nodes[iter_graph].tensor_parm.tensor_str.str_n);
-      s.push_back(1 / graph->nodes[iter_graph].tensor_parm.tensor_str.str_c);
-      s.push_back(1 / graph->nodes[iter_graph].tensor_parm.tensor_str.str_h);
-      s.push_back(1 / graph->nodes[iter_graph].tensor_parm.tensor_str.str_w);
+      s.push_back(static_cast<int64_t>(1 / graph->nodes[iter_graph].tensor_parm.tensor_str.str_n));
+      s.push_back(static_cast<int64_t>(1 / graph->nodes[iter_graph].tensor_parm.tensor_str.str_c));
+      s.push_back(static_cast<int64_t>(1 / graph->nodes[iter_graph].tensor_parm.tensor_str.str_h));
+      s.push_back(static_cast<int64_t>(1 / graph->nodes[iter_graph].tensor_parm.tensor_str.str_w));
     } else {
       MS_LOG(EXCEPTION) << ops[iter_ops]->name() << ": Tensor's shape is unknown.";
     }
@@ -1024,8 +1024,8 @@ Dimensions ApplyBroadcast(const std::vector<std::shared_ptr<OperatorInfo>> &ops,
                           size_t first_tensor_dim, size_t second_tensor_dim, bool broadcast_first_tensor) {
   Dimensions s_empty = {};
   Dimensions s_broadcast;
-  int64_t target_tensor_index = 0;
-  int64_t refer_tensor_index = 0;
+  unsigned target_tensor_index = 0;
+  unsigned refer_tensor_index = 0;
   size_t target_tensor_dim;
   size_t refer_tensor_dim;
 

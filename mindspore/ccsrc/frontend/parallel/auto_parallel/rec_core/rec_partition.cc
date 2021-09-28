@@ -84,8 +84,8 @@ double GetWeights(const Graph::NodeType &node) {
     auto cost_ptr = std::make_shared<CostBatchParallel>();
 
     return cost_ptr->GetMaxCostIn();
-  } else if (op.op_type == OperatorType::kRecUnkownType) {
-    // For Unkown type
+  } else if (op.op_type == OperatorType::kRecUnknownType) {
+    // For Unknown type
     return 0.0;
   } else {
     MS_LOG(EXCEPTION) << "Failure: GetOperatorWeight failed.";
@@ -182,8 +182,8 @@ StrategyRec PartitionNode(const Graph::NodeType &node,
     // For SoftmaxCrossEntropyWithLogits type
     auto cost_ptr = std::make_shared<CostSoftmaxCrossEntropyWithLogits>();
     return cost_ptr->GetOptimalStr(node);
-  } else if (node.apply.op_type == OperatorType::kRecUnkownType) {
-    // For Unkown type
+  } else if (node.apply.op_type == OperatorType::kRecUnknownType) {
+    // For Unknown type
     StrategyRec default_strategy;
     return default_strategy;
   } else {
@@ -240,11 +240,7 @@ Status PartitionForAllDevices(const size_t num_device, const double device_memor
     }
   }
 
-  if (DevicesMemoryControl(num_device, device_memory, graph) != SUCCESS) {
-    return FAILED;
-  } else {
-    return SUCCESS;
-  }
+  return DevicesMemoryControl(num_device, device_memory, graph);
 }
 
 // Apply OP Strategy to Tensor Strategy
