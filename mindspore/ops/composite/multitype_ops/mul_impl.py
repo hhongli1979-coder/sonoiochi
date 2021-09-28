@@ -15,7 +15,6 @@
 
 """Implementation for internal polymorphism `mul` operations."""
 
-from . import _constexpr_utils as const_utils
 from . import _compile_utils as utils
 from ...composite import base
 from ... import functional as F
