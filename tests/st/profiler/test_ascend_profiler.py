@@ -22,6 +22,7 @@ import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore.ops import operations as P
 from mindspore.profiler import Profiler
+from mindspore._c_expression import init_pipeline
 
 
 class Net(nn.Cell):
@@ -47,6 +48,7 @@ def test_ascend_profiling():
         shutil.rmtree("./data_ascend_profiler")
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     profiler = Profiler(output_path="./data_ascend_profiler", is_detail=True, is_show_op_path=False, subgraph="all")
+    init_pipeline()
     add = Net()
     add(Tensor(x), Tensor(y))
     profiler.analyse()
