@@ -1018,15 +1018,37 @@ int LiteSession::InitExecutor() {
 }
 
 int LiteSession::RuntimeAllocatorValid() {
+#ifdef ENABLE_ARM32
+  MS_LOG(DEBUG) << "Not support runtime allocator in arm32.";
+  return RET_ERROR;
+#endif
+
+#ifndef ENABLE_MINDRT
+  MS_LOG(DEBUG) << "Not support runtime allocator in converter.";
+  return RET_ERROR;
+#endif
+
+  if (context_->enable_parallel_ == true) {
+    MS_LOG(DEBUG) << "Not support runtime allocator in subgraph parallel.";
+    return RET_ERROR;
+  }
   if (is_infershape_ != RET_OK) {
-    MS_LOG(ERROR) << "Not support opt allocator in runtime-infershape.";
+    MS_LOG(DEBUG) << "Not support runtime allocator in runtime-infershape.";
+    return RET_ERROR;
+  }
+  if (is_train_session_ == true) {
+    MS_LOG(DEBUG) << "Not support runtime allocator in train session.";
+    return RET_ERROR;
+  }
+  if (IS_STATIC_ALLOCATOR(context_->allocator)) {
+    MS_LOG(DEBUG) << "Not support runtime allocator in train.";
     return RET_ERROR;
   }
   if (is_control_flow_ == true) {
-    MS_LOG(ERROR) << "Not support opt allocator in control flow model.";
+    MS_LOG(DEBUG) << "Not support runtime allocator in control flow model.";
     return RET_ERROR;
   }
-  return RET_ERROR;
+  return RET_OK;
 }
 
 void LiteSession::RuntimeAllocatorInitGraphOutput() {
