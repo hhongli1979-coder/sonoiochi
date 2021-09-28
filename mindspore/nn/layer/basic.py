@@ -684,6 +684,7 @@ class Pad(Cell):
 
         mode (str): Specifies padding mode. The optional values are "CONSTANT", "REFLECT", "SYMMETRIC".
             Default: "CONSTANT".
+        constant (int or float): Specifies padding value when mode is "CONSTANT". Default: 0.
 
     Inputs:
         - **x** (Tensor) - The input tensor.
@@ -691,9 +692,10 @@ class Pad(Cell):
     Outputs:
         Tensor, the tensor after padding.
 
-        - If `mode` is "CONSTANT", it fills the edge with 0, regardless of the values of the `x`.
+        - If `mode` is "CONSTANT", it fills the edge with constant, regardless of the values of the `x`.
           If the `x` is [[1,2,3], [4,5,6], [7,8,9]] and `paddings` is [[1,1], [2,2]], then the
-          Outputs is [[0,0,0,0,0,0,0], [0,0,1,2,3,0,0], [0,0,4,5,6,0,0], [0,0,7,8,9,0,0], [0,0,0,0,0,0,0]].
+          Outputs is [[c,c,c,c,c,c,c], [c,c,1,2,3,c,c], [c,c,4,5,6,c,c], [c,c,7,8,9,c,c], [c,c,c,c,c,c,c]]
+          where c is the value of constant.
         - If `mode` is "REFLECT", it uses a way of symmetrical copying through the axis of symmetry to fill in.
           If the `x` is [[1,2,3], [4,5,6], [7,8,9]] and `paddings` is [[1,1], [2,2]], then the
           Outputs is [[6,5,4,5,6,5,4], [3,2,1,2,3,2,1], [6,5,4,5,6,5,4], [9,8,7,8,9,8,7], [6,5,4,5,6,5,4]].
@@ -718,17 +720,17 @@ class Pad(Cell):
         >>> class Net(nn.Cell):
         ...     def __init__(self):
         ...         super(Net, self).__init__()
-        ...         self.pad = nn.Pad(paddings=((1, 1), (2, 2)), mode="CONSTANT")
+        ...         self.pad = nn.Pad(paddings=((1, 1), (2, 2)), mode="CONSTANT", constant=2)
         ...     def construct(self, x):
         ...         return self.pad(x)
         >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6]]), mindspore.float32)
         >>> pad = Net()
         >>> output = pad(x)
         >>> print(output)
-        [[0. 0. 0. 0. 0. 0. 0.]
-         [0. 0. 1. 2. 3. 0. 0.]
-         [0. 0. 4. 5. 6. 0. 0.]
-         [0. 0. 0. 0. 0. 0. 0.]]
+        [[2. 2. 2. 2. 2. 2. 2.]
+         [2. 2. 1. 2. 3. 2. 2.]
+         [2. 2. 4. 5. 6. 2. 2.]
+         [2. 2. 2. 2. 2. 2. 2.]]
         >>> # Another way to call
         >>> pad = ops.Pad(paddings=((1, 1), (2, 2)))
         >>> # From the above code, we can see following:
@@ -794,7 +796,7 @@ class Pad(Cell):
          [5. 4. 4. 5. 6. 6. 5.]]
     """
 
-    def __init__(self, paddings, mode="CONSTANT"):
+    def __init__(self, paddings, mode="CONSTANT", constant=0):
         """Initialize Pad."""
         super(Pad, self).__init__()
         self.mode = mode
@@ -812,13 +814,16 @@ class Pad(Cell):
                              f"{len(paddings)}.")
         if mode == "CONSTANT":
             self.pad = P.Pad(self.paddings)
+            self.constant = constant
         else:
             self.paddings = Tensor(np.array(self.paddings), dtype=mstype.int64)
             self.pad = P.MirrorPad(mode=mode)
 
     def construct(self, x):
         if self.mode == "CONSTANT":
+            x = x - self.constant
             x = self.pad(x)
+            x = x + self.constant
         else:
             x = self.pad(x, self.paddings)
         return x
