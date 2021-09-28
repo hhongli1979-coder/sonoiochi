@@ -684,6 +684,7 @@ class Model:
                              If dataset_sink_mode is False, set sink_size as invalid.
                              Default: -1.
 
+
         Examples:
             >>> from mindspore import Model, nn, FixedLossScaleManager
             >>>
