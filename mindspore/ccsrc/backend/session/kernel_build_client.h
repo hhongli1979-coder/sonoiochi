@@ -234,15 +234,8 @@ class AscendKernelBuildClient : public KernelBuildClient {
     return GetScriptFilePath(env, kGetPathScript, kServerScript);
   }
 
-  // Before building.
-  std::string SelectFormat(const std::string &json);
-  bool CheckSupported(const std::string &json);
-
   // Run TBE building.
   std::string TbeSendJob(const std::string &job_json_str);
-  int TbeStart(const std::string &json, const std::string &mode);
-  bool TbeWait(int *task_id, std::string *task_result, std::string *pre_build_result);
-  void TbeReset();
 
   AscendKernelBuildClient(const AscendKernelBuildClient &) = delete;
   AscendKernelBuildClient &operator=(const AscendKernelBuildClient &) = delete;
@@ -251,7 +244,6 @@ class AscendKernelBuildClient : public KernelBuildClient {
   AscendKernelBuildClient &operator=(AscendKernelBuildClient &&) = delete;
 
  private:
-  void TbePre(const std::string &mode);
   AscendKernelBuildClient() { Open(); }
   ~AscendKernelBuildClient() override { Close(); }
 };

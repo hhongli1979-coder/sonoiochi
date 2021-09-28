@@ -22,10 +22,7 @@
 #include <set>
 #include <map>
 #include "runtime/device/ascend/kernel_select_ascend.h"
-#include "runtime/device/kernel_info.h"
-#include "backend/kernel_compiler/kernel.h"
-#include "backend/kernel_compiler/tbe/ascend_kernel_compile.h"
-#include "backend/kernel_compiler/tbe/tbe_kernel_parallel_build.h"
+#include "backend/kernel_compiler/tbe/tbe_kernel_compile.h"
 #include "backend/kernel_compiler/akg/ascend/akg_ascend_kernel_build.h"
 #include "backend/kernel_compiler/aicpu/aicpu_kernel_build.h"
 #include "backend/kernel_compiler/host/host_kernel_build.h"
@@ -33,8 +30,6 @@
 #include "backend/kernel_compiler/rts/rt_kernel_build.h"
 #include "backend/kernel_compiler/tbe/tbe_utils.h"
 #include "backend/kernel_compiler/common_utils.h"
-#include "frontend/operator/ops.h"
-#include "backend/session/anf_runtime_algorithm.h"
 
 namespace mindspore {
 namespace device {
@@ -103,14 +98,9 @@ static bool KernelBuildParallelCompile(const std::vector<CNodePtr> &kernels) {
   auto bin_map = kernel::tbe::KernelMeta::GetInstance();
   MS_EXCEPTION_IF_NULL(bin_map);
   if (!tbe_nodes.empty()) {
-    std::string old_build = common::GetEnv("MS_OLD_BUILD_PROCESS");
-    if (!old_build.empty()) {
-      tbe_ret = kernel::TbeOpParallelBuild(tbe_nodes);
-    } else {
-      auto &build_manager = kernel::ascend::AscendKernelCompileManager::GetInstance();
-      tbe_ret = build_manager.AscendSingleOpCompile(tbe_nodes);
-      build_manager.ResetOldTask();
-    }
+    auto &build_manager = kernel::ascend::TbeKernelCompileManager::GetInstance();
+    tbe_ret = build_manager.TbeSingleOpCompile(tbe_nodes);
+    build_manager.ResetOldTask();
     auto config_path = TbeUtils::GetOpDebugPath();
     std::string dir = config_path + "kernel_meta/";
     (void)bin_map->ReadIndex(dir);

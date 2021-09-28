@@ -34,6 +34,7 @@
 #include "runtime/device/ascend/profiling/profiling_manager.h"
 #include "backend/optimizer/ascend/ascend_backend_optimization.h"
 #include "backend/optimizer/common/common_backend_optimization.h"
+#include "backend/kernel_compiler/tbe/tbe_kernel_compile.h"
 #include "runtime/device/kernel_adjust.h"
 #include "runtime/device/ascend/ascend_stream_assign.h"
 #include "backend/session/anf_runtime_algorithm.h"
@@ -1247,6 +1248,8 @@ void AscendSession::BuildKernel(const std::vector<CNodePtr> &kernels) {
   uint64_t cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec);
   cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);
   MS_LOG(INFO) << "KernelBuild run in  " << PRIu64 << " us " << cost;
+  auto &build_manager = kernel::ascend::TbeKernelCompileManager::GetInstance();
+  build_manager.GenKernelMod(kernels);
   MS_LOG(INFO) << "Finish!";
 }
 

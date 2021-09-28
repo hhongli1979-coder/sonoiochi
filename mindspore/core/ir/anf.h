@@ -276,6 +276,8 @@ class MS_CORE_API CNode : public AnfNode, public EffectInfoHolder {
 
   std::string fullname_with_scope() override;
   void set_fullname_with_scope(const std::string full_name) { fullname_with_scope_ = full_name; }
+  std::string json_name() { return json_name_; }
+  void set_json_name(const std::string &json_name) { json_name_ = json_name; }
   std::string DebugString(int recursive_level = 1) const override;
   std::string DebugString(bool recursive) const override { return DebugString(recursive ? 1 : 0); }
 
@@ -362,6 +364,7 @@ class MS_CORE_API CNode : public AnfNode, public EffectInfoHolder {
   std::unordered_map<std::string, ValuePtr> primal_attrs_;
   std::vector<NodeDebugInfoPtr> primal_debug_infos_;
   ssize_t input_tensor_num_ = -1;
+  std::string json_name_;
 };
 
 // ANode represents the atomic node. It's derived Parameter and ValueNode.

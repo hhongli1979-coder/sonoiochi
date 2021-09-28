@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "backend/kernel_compiler/tbe/ascend_kernel_compile.h"
+#include "backend/kernel_compiler/tbe/tbe_kernel_compile.h"
 #include <sys/syscall.h>
 #include <unistd.h>
 #include <algorithm>
@@ -24,12 +24,15 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
-#include "mindspore/ccsrc/backend/kernel_compiler/tbe/tbe_json/tbe_json_creator.h"
-#include "mindspore/ccsrc/backend/kernel_compiler/tbe/tbe_json/single_tbe_json_creator.h"
-#include "mindspore/ccsrc/backend/kernel_compiler/tbe/tbe_json/fusion_tbe_json_creator.h"
+#include "backend/kernel_compiler/tbe/tbe_json/tbe_json_creator.h"
+#include "backend/kernel_compiler/tbe/tbe_json/single_tbe_json_creator.h"
+#include "backend/kernel_compiler/tbe/tbe_json/fusion_tbe_json_creator.h"
+#include "backend/kernel_compiler/common_utils.h"
 #include "backend/kernel_compiler/tbe/tbe_utils.h"
+#include "backend/kernel_compiler/tbe/tbe_kernel_mod.h"
 #include "backend/kernel_compiler/tbe/tbe_convert_utils.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "backend/session/kernel_build_client.h"
 #include "common/util/error_manager/error_manager.h"
 #include "debug/anf_ir_dump.h"
 #include "frontend/operator/ops.h"
@@ -112,7 +115,7 @@ void ReportToErrorManager(const string &message) {
   }
   const auto &error_code = GetJsonValue<std::string>(exception_message, kErrorCode);
   std::map<std::string, std::string> arg_map;
-  for (auto it = exception_message.begin(); it != exception_message.end(); (void)it++) {
+  for (auto it = exception_message.begin(); it != exception_message.end(); it++) {
     const std::string arg_key = it.key();
     if (it.key() == kErrorCode) {
       continue;
@@ -277,15 +280,8 @@ std::vector<std::string> GetTuneOpsList(const std::string &d) {
 }
 }  // namespace
 
-void AscendKernelCompileManager::ResetOldTask() {
-  if (build_manager_ != nullptr) {
-    build_manager_->ResetTaskInfo();
-  }
-  job_list_.clear();
-  job_id_to_node_.clear();
-}
 
-void AscendKernelCompileManager::PrintProcessLog(const nlohmann::json &json, int adjust_log_level = EXCEPTION) {
+void TbeKernelCompileManager::PrintProcessLog(const nlohmann::json &json, int adjust_log_level = EXCEPTION) {
   auto all_logs = GetJsonValue<std::vector<nlohmann::json>>(json, kProcessInfo);
   auto job_id = GetJsonValue<int>(json, kJobId);
   auto json_name = GetJsonValue<std::string>(json, kFusionOpName);
@@ -295,7 +291,7 @@ void AscendKernelCompileManager::PrintProcessLog(const nlohmann::json &json, int
   }
 }
 
-void AscendKernelCompileManager::PrintCompileResult(const nlohmann::json &json) {
+void TbeKernelCompileManager::PrintCompileResult(const nlohmann::json &json) {
   auto job_type = GetJsonValue<std::string>(json, kJobType);
   auto json_name = GetJsonValue<std::string>(json, kFusionOpName);
   MS_LOG(DEBUG) << "Job: " << job_type << " post process";
@@ -311,13 +307,12 @@ void AscendKernelCompileManager::PrintCompileResult(const nlohmann::json &json) 
       auto target_node = job_id_to_node_[task_id];
       MS_LOG(EXCEPTION) << "Job " << job_type << " running failed, json name: " << json_name
                         << "node trace: " << trace::DumpSourceLines(target_node);
-      return;
     }
   }
   MS_LOG(INFO) << "Job " << job_type << " running " << json.at(kStatus) << ", json name: " << json_name;
 }
 
-void AscendKernelCompileManager::QueryResultProcess(const nlohmann::json &json, TargetJobStatus *task_info) {
+void TbeKernelCompileManager::QueryResultProcess(const nlohmann::json &json, TargetJobStatus *task_info) {
   if (GetJsonValue<std::string>(json, kStatus) == kSuccess) {
     nlohmann::json query_result;
     if (!ParseJson(GetJsonValue<std::string>(json, kResult), &query_result)) {
@@ -341,7 +336,7 @@ void AscendKernelCompileManager::QueryResultProcess(const nlohmann::json &json, 
   }
 }
 
-nlohmann::json AscendKernelCompileManager::TurnStrToJson(const std::string &string) const {
+nlohmann::json TbeKernelCompileManager::TurnStrToJson(const std::string &string) const {
   nlohmann::json json;
   if (!ParseJson(string, &json)) {
     MS_LOG(EXCEPTION) << "Parse build result error.";
@@ -352,133 +347,8 @@ nlohmann::json AscendKernelCompileManager::TurnStrToJson(const std::string &stri
   return json;
 }
 
-void AscendKernelCompileManager::ParseTargetJobStatus(const std::string &type, const std::string &job_result,
-                                                      std::vector<int> *success_job) {
-  MS_EXCEPTION_IF_NULL(success_job);
-  auto json_obj = TurnStrToJson(job_result);
-  // the query job' status.
-  if (json_obj.at(kStatus) == kSuccess) {
-    nlohmann::json query_obj;
-    if (!ParseJson(GetJsonValue<std::string>(json_obj, kResult), &query_obj)) {
-      MS_LOG(EXCEPTION) << "Parse query result error.";
-    }
-    auto kernel_name = GetJsonValue<std::string>(query_obj, kFusionOpName);
-    struct TargetJobStatus task_info;
-    QueryResultProcess(json_obj, &task_info);
-    auto target_node = job_id_to_node_[task_info.target_job_id];
-    if (task_info.job_status == kSuccess) {
-      MS_LOG(DEBUG) << "Job " << GetJsonValue<std::string>(query_obj, kJobType) << " running success.";
-      std::string build_result = GetJsonValue<std::string>(query_obj, kResult);
-      if (type == kPreCompile) {
-        build_manager_->PreTaskFinishProcess(task_info.target_job_id, build_result);
-      } else {
-        (void)build_manager_->TaskFinishProcess(task_info.target_job_id, build_result);
-      }
-      (void)success_job->emplace_back(task_info.target_job_id);
-    } else if (task_info.job_status == kFailed) {
-      if (type == kPreCompile) {
-        (void)success_job->emplace_back(task_info.target_job_id);
-        MS_LOG(WARNING) << "Single op pre build failed ,op: " << kernel_name
-                        << "\n except_msg : " << task_info.except_msg;
-      } else {
-        ResetOldTask();
-        single_processed_kernels_.clear();
-        MS_LOG(EXCEPTION) << "Single op compile failed, op: " << kernel_name
-                          << "\n except_msg : " << task_info.except_msg
-                          << "\n node trace: " << trace::DumpSourceLines(target_node);
-      }
-    }
-  } else {
-    if (type == kPreCompile) {
-      MS_LOG(WARNING) << "Query job failed.";
-      return;
-    }
-    MS_LOG(EXCEPTION) << "Query job failed.";
-  }
-}
-
-void AscendKernelCompileManager::QueryFinishJob(const std::string &job_type) {
-  MS_EXCEPTION_IF_NULL(build_manager_);
-  size_t query_cnt = 0;
-  while (!job_list_.empty()) {
-    std::vector<int> success_job;
-    auto iter = job_list_.begin();
-    while (iter != job_list_.end()) {
-      nlohmann::json query_json;
-      auto kernel_json = iter->second;
-      JsonAssemble(kQuery, kernel_json, &query_json);
-      auto job_result = build_manager_->ProcessTbeJob(query_json);
-      query_cnt++;
-      ParseTargetJobStatus(job_type, job_result, &success_job);
-      (void)iter++;
-    }
-    for (auto k : success_job) {
-      (void)job_list_.erase(k);
-    }
-    success_job.clear();
-    if (!job_list_.empty()) {
-      if (query_cnt % KSleepInterval == 0) {
-        MS_LOG(INFO) << "Querying Parallel Compilation Job. Current Query Count: " << query_cnt;
-        (void)sleep(KSleepSeconds);
-      }
-    }
-  }
-}
-
-void AscendKernelCompileManager::QueryFusionFinishJob(KernelModMap *kernel_mode_ret) {
-  MS_EXCEPTION_IF_NULL(build_manager_);
-  MS_EXCEPTION_IF_NULL(kernel_mode_ret);
-  int build_failed_nums = 0;
-  size_t query_cnt = 0;
-  while (!job_list_.empty()) {
-    std::vector<int> success_job;
-    auto iter = job_list_.begin();
-    while (iter != job_list_.end()) {
-      nlohmann::json query_json;
-      auto kernel_json = iter->second;
-      JsonAssemble(kQuery, kernel_json, &query_json);
-      auto build_result = build_manager_->ProcessTbeJob(query_json);
-      query_cnt++;
-      auto json_obj = TurnStrToJson(build_result);
-      if (json_obj.at(kStatus) == kSuccess) {
-        struct TargetJobStatus task_info;
-        QueryResultProcess(json_obj, &task_info);
-        if (task_info.job_status == kSuccess) {
-          MS_LOG(DEBUG) << "Job " << GetJsonValue<std::string>(json_obj, kJobType) << " running success.";
-          std::string build_res = GetJsonValue<std::string>(json_obj, kResult);
-          auto kernel_mode_item = build_manager_->TaskFinishProcess(task_info.target_job_id, build_res, false);
-          if (kernel_mode_item.second != nullptr) {
-            (void)kernel_mode_ret->emplace(kernel_mode_item);
-          }
-          (void)success_job.emplace_back(task_info.target_job_id);
-        } else if (task_info.job_status == kFailed) {
-          MS_LOG(INFO) << "FusionOp compile failed, json name: " << task_info.json_name
-                       << "\n Except_msg: " << task_info.except_msg;
-          auto target_id = task_info.target_job_id;
-          (void)success_job.emplace_back(target_id);
-          build_failed_nums += 1;
-        }
-      } else {
-        MS_LOG(EXCEPTION) << "Fusion op query failed. message: " << build_result;
-      }
-      (void)iter++;
-    }
-    for (auto k : success_job) {
-      (void)job_list_.erase(k);
-    }
-    success_job.clear();
-    if (!job_list_.empty()) {
-      if (query_cnt % KSleepInterval == 0) {
-        MS_LOG(INFO) << "Querying Parallel Compilation Job. Current Query Count: " << query_cnt;
-        (void)sleep(KSleepSeconds);
-      }
-    }
-  }
-  MS_LOG(INFO) << "Compile Fusion Kernel Failed Num: " << build_failed_nums;
-}
-
-void AscendKernelCompileManager::JsonAssemble(const std::string &job_type, const nlohmann::json &src_json,
-                                              nlohmann::json *dst_json) {
+void TbeKernelCompileManager::JsonAssemble(const std::string &job_type, const nlohmann::json &src_json,
+                                           nlohmann::json *dst_json) {
   MS_EXCEPTION_IF_NULL(src_json);
   MS_EXCEPTION_IF_NULL(dst_json);
   static size_t job_id = 0;
@@ -516,8 +386,8 @@ void AscendKernelCompileManager::JsonAssemble(const std::string &job_type, const
   }
 }
 
-void AscendKernelCompileManager::GetAllAscendNodes(const std::shared_ptr<session::KernelGraph> &kernel_graph,
-                                                   std::vector<AnfNodePtr> *tbe_nodes) {
+void TbeKernelCompileManager::GetAllTbeNodes(const std::shared_ptr<session::KernelGraph> &kernel_graph,
+                                             std::vector<AnfNodePtr> *tbe_nodes) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto all_nodes = kernel_graph->execution_order();
   for (const auto &anf_node : all_nodes) {
@@ -528,54 +398,22 @@ void AscendKernelCompileManager::GetAllAscendNodes(const std::shared_ptr<session
     KernelType kernel_type = AnfAlgo::GetKernelType(anf_node);
     if (kernel_type == TBE_KERNEL) {
       if (AnfAlgo::GetKernelMod(anf_node) == nullptr) {
-        tbe_nodes->push_back(anf_node);
+        (void)tbe_nodes->push_back(anf_node);
       }
     }
   }
 }
 
-void AscendKernelCompileManager::AscendPreBuild(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
+
+void TbeKernelCompileManager::TbePreBuild(const KernelGraphPtr &kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_LOG(INFO) << "Single op pre build start.";
   struct timeval start_time, end_time;
   (void)gettimeofday(&start_time, nullptr);
-  MS_EXCEPTION_IF_NULL(build_manager_);
   std::vector<AnfNodePtr> anf_nodes;
-  GetAllAscendNodes(kernel_graph, &anf_nodes);
-  if (anf_nodes.empty()) {
-    return;
-  }
-  auto json_creator = std::make_shared<BuildTbeJsonCreator>();
-  MS_EXCEPTION_IF_NULL(json_creator);
-  for (const auto &node : anf_nodes) {
-    MS_EXCEPTION_IF_NULL(node);
-    auto op_name = AnfAlgo::GetCNodeName(node);
-    nlohmann::json kernel_json;
-    if (!json_creator->GenJson(node, &kernel_json)) {
-      MS_LOG(EXCEPTION) << "Generate prebuild json failed, [" << op_name << ", " << node->fullname_with_scope()
-                        << "], node trace:" << trace::DumpSourceLines(node);
-    }
-    auto json_name = json_creator->GetJsonName();
-    nlohmann::json build_json;
-    JsonAssemble(kPreCompile, kernel_json, &build_json);
-    auto build_result = build_manager_->ProcessTbeJob(build_json);
-    auto json_obj = TurnStrToJson(build_result);
-    PrintCompileResult(json_obj);
-    auto task_id = GetJsonValue<int>(json_obj, kJobId);
-    build_manager_->SavePreBuildTaskInfo(task_id, node, json_name);
-    if (json_obj.at(kStatus) == kRunning) {
-      std::pair<int, nlohmann::json> pair(task_id, build_json);
-      std::pair<int, AnfNodePtr> id_node(task_id, node);
-      (void)job_list_.insert(pair);
-      (void)job_id_to_node_.insert(id_node);
-    } else if (json_obj.at(kStatus) == kSuccess) {
-      std::string build_res = GetJsonValue<std::string>(json_obj, kResult);
-      build_manager_->PreTaskFinishProcess(task_id, build_res);
-    } else {
-      MS_LOG(WARNING) << "Kernel prebuild failed, op: " << op_name << ", json_name: " << json_name;
-    }
-  }
-
+  GetAllTbeNodes(kernel_graph, &anf_nodes);
+  if (anf_nodes.empty()) { return; }
+  (void)TbeSingleOpCompile(anf_nodes, kPreCompile);
   QueryFinishJob(kPreCompile);
   (void)gettimeofday(&end_time, nullptr);
   const uint64_t kUSecondInSecond = 1000000;
@@ -583,84 +421,311 @@ void AscendKernelCompileManager::AscendPreBuild(const std::shared_ptr<session::K
   cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);
   MS_LOG(INFO) << "Kernel PreBuild run in " << PRIu64 << " us " << cost;
   MS_LOG(INFO) << "Single op pre build end.";
+
 }
 
-bool AscendKernelCompileManager::AscendSingleOpCompile(const std::vector<AnfNodePtr> &anf_nodes) {
-  MS_LOG(INFO) << "Single op parallel build start";
-  MS_EXCEPTION_IF_NULL(build_manager_);
-  auto json_creator = std::make_shared<BuildTbeJsonCreator>();
-  MS_EXCEPTION_IF_NULL(json_creator);
-  std::string job_type;
-  for (const auto &node : anf_nodes) {
+std::string TbeKernelCompileManager::ProcessTbeJob(const nlohmann::json &kernel_json) {
+  return AscendKernelBuildClient::Instance().TbeSendJob(kernel_json.dump());
+}
+
+void TbeKernelCompileManager::PreTaskFinishProcess(int32_t task_id, const std::string &pre_build_result) {
+  MS_LOG(DEBUG) << "Find pre-build task_id: " << task_id << ", result:" << pre_build_result;
+  auto task_iter = task_map_.find(task_id);
+  if (task_iter == task_map_.end()) {
+    MS_EXCEPTION(ArgumentError) << "Can not find pre-build task_id:" << task_id;
+  }
+  nlohmann::json result;
+  if (!ParseJson(pre_build_result, &result)) {
+    MS_LOG(EXCEPTION) << "Parse pre-build result error. Origin result: " << pre_build_result;
+  }
+  auto op_pattern = GetJsonValue<std::string>(result, "op_pattern");
+  auto fusion_type = kernel::GetFusionTypeByName(op_pattern);
+  auto output_data_desc = GetJsonValue<nlohmann::json>(result, "op_params");
+
+  auto node = task_iter->second.node;
+  auto json_name = task_iter->second.json_name;
+  AnfAlgo::SetFusionType(node, fusion_type);
+  AnfAlgo::SetOutputDataDesc(node, {output_data_desc});
+  AnfAlgo::SetNodeAttr("ResetOpPattern", MakeValue(true), node);
+  struct PreBuildResult pre_res;
+  pre_res.node = node;
+  pre_res.json_name = json_name;
+  pre_res.fusion_type = fusion_type;
+  pre_res.output_data_desc = output_data_desc;
+  prebuild_res_map_[json_name] = pre_res;
+}
+
+void TbeKernelCompileManager::TaskFinishProcess(int task_id, const std::string &compile_info,
+                                                const std::string &job_type) {
+  if (job_type == kPreCompile) {
+    PreTaskFinishProcess(task_id, compile_info);
+    return;
+  } else if (job_type == kCompile) {
+    auto task_info = task_map_[task_id];
+    auto node = task_info.node;
     MS_EXCEPTION_IF_NULL(node);
-    if (AnfAlgo::GetKernelMod(node) != nullptr && !is_tune_flag_) {
+    auto json_name = task_info.json_name;
+    auto is_dynamic = AnfAlgo::IsDynamicShape(node);
+    if (is_dynamic) {
+      if (compile_info.empty() || compile_info.find("vars") == std::string::npos) {
+        MS_LOG(EXCEPTION) << "The build result of dynamic shape op [" << node->fullname_with_scope()
+                          << "] should not be empty, or can not find key ['vars'] in the result. compile_info:["
+                          << compile_info << "].";
+      }
+      bool save_flag = true;
+      MS_LOG(INFO) << "Save compile info to json file for op: " << json_name << ", compile_info:" << compile_info;
+      TbeUtils::SaveCompileInfo(json_name, compile_info, &save_flag);
+      if (!save_flag) {
+        MS_LOG(EXCEPTION) << "Save json file failed, op: " << json_name << ", compile_info:" << compile_info;
+      }
+    }
+  }
+}
+
+void TbeKernelCompileManager::ResetOldTask() {
+  prebuild_res_map_.clear();
+  task_map_.clear();
+  job_id_to_node_.clear();
+  single_processed_kernels_.clear();
+  fusion_processed_kernels_.clear();
+}
+
+void TbeKernelCompileManager::SaveSingleKernelBuildJson(const AnfNodePtr &node, const nlohmann::json &kernel_json,
+                                                        const std::string &json_name, const std::string &job_type) {
+  MS_EXCEPTION_IF_NULL(node);
+  struct KernelBuildTaskInfo build_info;
+  build_info.processor = kProcessorAiCore;
+  build_info.json_name = json_name;
+  build_info.node = node;
+  build_info.build_json = kernel_json;
+  std::vector<size_t> input_size_list;
+  std::vector<size_t> output_size_list;
+  (void)TbeKernelBuild::GetIOSize(kernel_json, &input_size_list, &output_size_list);
+  build_info.input_size_list = output_size_list;
+  build_info.output_size_list = output_size_list;
+  (void)single_kernel_build_task_info_list_.emplace_back(build_info);
+}
+
+void TbeKernelCompileManager::SaveIOSizeInfo(const nlohmann::json &json, const std::string &json_name,
+                                             const std::string &job_type, const std::vector<AnfNodePtr> &output_nodes) {
+  struct KernelIOSizeInfo info;
+  std::vector<size_t> input_size_list;
+  std::vector<size_t> output_size_list;
+  if (job_type == kFusionCompile) {
+    (void)TbeKernelBuild::GetIOSize(json[kOpList], output_nodes, &input_size_list, &output_size_list);
+  } else {
+    (void)TbeKernelBuild::GetIOSize(json, &input_size_list, &output_size_list);
+  }
+  info.json_name = json_name;
+  info.input_size_list.assign(input_size_list.begin(), input_size_list.end());
+  info.output_size_list.assign(output_size_list.begin(), output_size_list.end());
+  kernel_io_size_info_[json_name] = info;
+}
+
+void TbeKernelCompileManager::SaveTaskInfo(const AnfNodePtr &node, const nlohmann::json &build_json,
+                                           const std::string &json_name, int task_id) {
+  struct TaskInfo task_info;
+  task_info.node = node;
+  task_info.json_name = json_name;
+  task_info.build_json = build_json;
+  task_info.task_id = task_id;
+  task_map_[task_id] = task_info;
+}
+
+void TbeKernelCompileManager::ParseTargetJobStatus(const std::string &type, const std::string &job_result,
+                                                   std::vector<int> *success_job) {
+  MS_EXCEPTION_IF_NULL(success_job);
+  auto json_obj = TurnStrToJson(job_result);
+  // the query job' status.
+  if (json_obj.at(kStatus) == kSuccess) {
+    nlohmann::json query_obj;
+    if (!ParseJson(GetJsonValue<std::string>(json_obj, kResult), &query_obj)) {
+      MS_LOG(EXCEPTION) << "Parse query result error.";
+    }
+    auto kernel_name = GetJsonValue<std::string>(query_obj, kFusionOpName);
+    struct TargetJobStatus task_info;
+    QueryResultProcess(json_obj, &task_info);
+    if (task_info.job_status == kSuccess) {
+      MS_LOG(DEBUG) << "Job " << GetJsonValue<std::string>(query_obj, kJobType) << " running success.";
+      std::string build_result = GetJsonValue<std::string>(query_obj, kResult);
+      TaskFinishProcess(task_info.target_job_id, build_result, type);
+      (void)success_job->emplace_back(task_info.target_job_id);
+    } else if (task_info.job_status == kFailed) {
+      if (type == kPreCompile) {
+        (void)success_job->emplace_back(task_info.target_job_id);
+        MS_LOG(WARNING) << "Single op pre build failed ,op: " << kernel_name
+                        << "\n except_msg : " << task_info.except_msg;
+      } else if (type == kCompile) {
+        auto target_node = job_id_to_node_[task_info.target_job_id];
+        ResetOldTask();
+        MS_LOG(EXCEPTION) << "Single op compile failed, op: " << kernel_name
+                          << "\n except_msg : " << task_info.except_msg
+                          << "\n node trace: " << trace::DumpSourceLines(target_node);
+      } else if (type == kFusionCompile) {
+        MS_LOG(INFO) << "Warning, fusion op compile failed, op: " << kernel_name
+                     << "\n except_msg : " << task_info.except_msg;
+        (void)success_job->emplace_back(task_info.target_job_id);
+      }
+    }
+  } else {
+    if (type == kPreCompile) {
+      MS_LOG(WARNING) << "Query job failed.";
+      return;
+    }
+    MS_LOG(EXCEPTION) << "Query job failed.";
+  }
+}
+
+void TbeKernelCompileManager::QueryFinishJob(const std::string &type) {
+  size_t query_cnt = 0;
+  while (!task_map_.empty()) {
+    std::vector<int> success_job;
+    auto iter = task_map_.begin();
+    while (iter != task_map_.end()) {
+      nlohmann::json query_json;
+      auto task_info = iter->second;
+      auto kernel_json = task_info.build_json;
+      JsonAssemble(kQuery, kernel_json, &query_json);
+      auto job_result = ProcessTbeJob(query_json);
+      query_cnt++;
+      ParseTargetJobStatus(type, job_result, &success_job);
+      (void)iter++;
+    }
+    for (auto k : success_job) {
+      (void)task_map_.erase(k);
+    }
+    success_job.clear();
+    if (!task_map_.empty()) {
+      if (query_cnt % KSleepInterval == 0) {
+        MS_LOG(INFO) << "Querying Parallel Compilation Job. Current Query Count: " << query_cnt;
+        sleep(KSleepSeconds);
+      }
+    }
+  }
+}
+
+void TbeKernelCompileManager::GenKernelMod(const std::vector<CNodePtr> &anf_nodes) {
+  for (auto &node : anf_nodes) {
+    MS_EXCEPTION_IF_NULL(node);
+    if (AnfAlgo::GetKernelMod(node) != nullptr) {
+      // kernel mod already exist, continue;
       continue;
     }
-    auto op_name = AnfAlgo::GetCNodeName(node);
+    auto json_name = node->json_name();
+    auto iter = kernel_io_size_info_.find(json_name);
+    if (iter == kernel_io_size_info_.end() || iter->second.json_name != json_name) {
+      MS_LOG(EXCEPTION) << "Can not find node io size info, node: " << node->fullname_with_scope()
+                        << ", node trace: " << trace::DumpSourceLines(node);
+    }
+    auto kernel_pack = tbe::TbeUtils::SearchCache(json_name, false);
+    if (kernel_pack == nullptr) {
+      MS_LOG(EXCEPTION) << "Can not find .json file or the .o file for op:" << node->fullname_with_scope()
+                        << ", trace: " << trace::DumpSourceLines(node);
+    }
+    auto kernel_info_json = kernel_pack->kernel_json_info();
+    auto kernel_mod_ptr = std::make_shared<TbeKernelMod>(kernel_pack);
+    MS_EXCEPTION_IF_NULL(kernel_mod_ptr);
+    kernel_mod_ptr->SetInputSizeList(iter->second.input_size_list);
+    kernel_mod_ptr->SetOutputSizeList(iter->second.output_size_list);
+    kernel_mod_ptr->SetWorkspaceSizeList(kernel_info_json.workspaces);
+    AnfAlgo::SetKernelMod(kernel_mod_ptr, node.get());
+  }
+}
+
+void TbeKernelCompileManager::SameOpPrebuildResultLoad() {
+  for (const auto &item : single_kernel_build_task_info_list_) {
+    auto node = item.node;
+    MS_EXCEPTION_IF_NULL(node);
+    if (AnfAlgo::HasNodeAttr("ResetOpPattern", node->cast<CNodePtr>())) {
+      AnfAlgo::EraseNodeAttr("ResetOpPattern", node->cast<CNodePtr>());
+      continue;
+    }
+    auto kernel_name = item.json_name;
+    auto pre_res = prebuild_res_map_[kernel_name];
+    MS_LOG(DEBUG) << "Gen kernel mod for op: " << kernel_name;
+    auto fusion_type = pre_res.fusion_type;
+    auto output_data_desc = pre_res.output_data_desc;
+    AnfAlgo::SetFusionType(node, fusion_type);
+    AnfAlgo::SetOutputDataDesc(node, {output_data_desc});
+  }
+}
+
+bool TbeKernelCompileManager::TbeSingleOpCompile(const std::vector<AnfNodePtr> &anf_nodes,
+                                                 const std::string &job_type) {
+  MS_LOG(INFO) << "Single op parallel build start";
+  auto json_creator = std::make_shared<BuildTbeJsonCreator>();
+  MS_EXCEPTION_IF_NULL(json_creator);
+  auto task_type = is_tune_flag_ ? kTune : job_type;
+  for (const auto &node : anf_nodes) {
+    MS_EXCEPTION_IF_NULL(node);
+    if (task_type != kPreCompile && (AnfAlgo::GetKernelMod(node) != nullptr && !is_tune_flag_)) {
+      // kernel mode exist, no need build
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    if (!cnode->json_name().empty()) {
+      continue;
+    }
     nlohmann::json kernel_json;
     if (!json_creator->GenJson(node, &kernel_json)) {
-      MS_LOG(EXCEPTION) << "Generate compile json failed, [" << op_name << ", " << node->fullname_with_scope()
+      MS_LOG(EXCEPTION) << "Generate compile json failed, [" << node->fullname_with_scope()
                         << "], node trace: " << trace::DumpSourceLines(node);
     }
     auto json_name = json_creator->GetJsonName();
-    std::vector<size_t> in_size_list;
-    std::vector<size_t> out_size_list;
-    (void)TbeKernelBuild::GetIOSize2(kernel_json, &in_size_list, &out_size_list, node);
-    if (!is_tune_flag_ && op_debug_level_ != "1" &&
-        build_manager_->SearchInCache(json_name, in_size_list, out_size_list, node.get())) {
+    if (task_type != kPreCompile) {
+      cnode->set_json_name(json_name);
+      SaveIOSizeInfo(kernel_json, json_name, task_type);
+    }
+    SaveSingleKernelBuildJson(node, kernel_json, json_name, task_type);
+    if (task_type != kPreCompile &&
+        (!is_tune_flag_ && op_debug_level_ != "1" && tbe::TbeUtils::SearchCache(json_name, false) != nullptr)) {
+      // cache exist, no need build
       continue;
     }
     if (single_processed_kernels_.find(json_name) != single_processed_kernels_.end()) {
-      build_manager_->SaveSameOpInfo(node, json_name, in_size_list, out_size_list);
+      // same op no need build
       continue;
     }
     (void)single_processed_kernels_.insert(json_name);
 
     nlohmann::json build_json;
-    job_type = is_tune_flag_ ? kTune : kCompile;
-    JsonAssemble(job_type, kernel_json, &build_json);
+    JsonAssemble(task_type, kernel_json, &build_json);
     auto build_str = build_json.dump(indent);
-    MS_LOG(DEBUG) << "Op build json file : " << build_str;
     TbeUtils::SaveJsonInfo(json_name, build_str);
+
     // save pair<task_id, node> for exception print and get node trace
     auto task_id = GetJsonValue<int>(build_json, kJobId);
+    SaveTaskInfo(node, build_json, json_name, task_id);
     std::pair<int, AnfNodePtr> id_node(task_id, node);
     (void)job_id_to_node_.insert(id_node);
-    // start compile
-    auto build_result = build_manager_->ProcessTbeJob(build_json);
+
+    auto build_result = ProcessTbeJob(build_json);
     auto json_obj = TurnStrToJson(build_result);
     // print message of build
     PrintCompileResult(json_obj);
-    build_manager_->SaveTaskInfo(task_id, node, json_name, in_size_list, out_size_list);
-    if (json_obj.at(kStatus) == kRunning) {
-      // job is running, save into job_list.
-      MS_LOG(DEBUG) << "Target job is running, keep it into job_list, json name: " << json_name;
-      std::pair<int, nlohmann::json> pair(task_id, build_json);
-      (void)job_list_.insert(pair);
-    } else if (json_obj.at(kStatus) == kSuccess) {
-      // job running success, save build result.
-      MS_LOG(DEBUG) << "Target job compile success, save build result, json name: " << json_name;
-      std::string build_res = GetJsonValue<std::string>(json_obj, kResult);
-      (void)build_manager_->TaskFinishProcess(task_id, build_res);
-    } else {
-      // job running failed, raise exception (only single op)
-      ResetOldTask();
-      single_processed_kernels_.clear();
-      MS_LOG(EXCEPTION) << "Kernel compile failed, operator [" << op_name << ", " << json_name
-                        << "], node trace: " << trace::DumpSourceLines(node);
+    if (json_obj.at(kStatus) != kRunning && json_obj.at(kStatus) != kSuccess) {
+      if (task_type == kPreCompile) {
+        MS_LOG(WARNING) << "Kernel prebuild failed, json_name: " << json_name;
+      } else if (task_type == kCompile) {
+        ResetOldTask();
+        MS_LOG(EXCEPTION) << "Op compile failed, op:" << json_name << ", node trace: " << trace::DumpSourceLines(node);
+      }
     }
   }
-  // query job if build success
-  QueryFinishJob(job_type);
-  return build_manager_->GenSameOpKernelMod();
+  QueryFinishJob(task_type);
+  if (task_type == kPreCompile) {
+    SameOpPrebuildResultLoad();
+  }
+  return true;
 }
 
-KernelModMap AscendKernelCompileManager::AscendFusionOpCompile(const std::vector<FusionScopeInfo> &fusion_scopes) {
+JsonNameMap TbeKernelCompileManager::TbeFusionOpCompile(const std::vector<FusionScopeInfo> &fusion_scopes) {
   MS_LOG(INFO) << "Fusion op build start";
-  KernelModMap kernel_mode_ret;
-  MS_EXCEPTION_IF_NULL(build_manager_);
   auto json_creator = std::make_shared<FusionBuildTbeJsonCreator>();
   MS_EXCEPTION_IF_NULL(json_creator);
+  const std::string job_type = is_tune_flag_ ? kTune : kFusionCompile;
+  JsonNameMap json_name_ret;
   for (const auto &fusion_scope_iter : fusion_scopes) {
     nlohmann::json fusion_op;
     if (!json_creator->GenJson(fusion_scope_iter, &fusion_op)) {
@@ -668,106 +733,44 @@ KernelModMap AscendKernelCompileManager::AscendFusionOpCompile(const std::vector
       continue;
     }
     auto json_name = json_creator->GetJsonName();
-    std::vector<size_t> input_size_list;
-    std::vector<size_t> output_size_list;
-    if (!TbeKernelBuild::GetIOSize(fusion_op[kOpList], fusion_scope_iter.output_nodes, &input_size_list,
-                                   &output_size_list)) {
+    json_name_ret[fusion_scope_iter.scope_id] = json_name;
+    SaveIOSizeInfo(fusion_op, json_name, job_type, fusion_scope_iter.output_nodes);
+    if (!is_tune_flag_ && op_debug_level_ != "1" && tbe::TbeUtils::SearchCache(json_name, false) != nullptr) {
+      // cache exist, no need build
       continue;
     }
-    // cache
-    if (!is_tune_flag_ && op_debug_level_ != "1") {
-      auto kernel_pack = TbeUtils::SearchCache(json_name);
-      if (kernel_pack != nullptr) {
-        auto kernel_mod = build_manager_->GenKernelMod(input_size_list, output_size_list, kernel_pack);
-        if (kernel_mod != nullptr) {
-          kernel_mode_ret[fusion_scope_iter.scope_id] = kernel_mod;
-          continue;
-        }
-      }
-    }
-
-    // same op no need build, but need wait build finish to set kernel mode
     if (fusion_processed_kernels_.find(json_name) != fusion_processed_kernels_.end()) {
-      build_manager_->SaveSameFusionOpInfo(fusion_scope_iter.scope_id, json_name, tbe::kProcessorAiCore,
-                                           input_size_list, output_size_list);
+      // same op no need build
       continue;
     }
-    // op has been processed
     (void)fusion_processed_kernels_.insert(json_name);
 
     nlohmann::json build_json;
-    const std::string job_type = is_tune_flag_ ? kTune : kFusionCompile;
     JsonAssemble(job_type, fusion_op, &build_json);
     auto build_str = build_json.dump(indent);
     MS_LOG(DEBUG) << "FusionOp build json file : " << build_str;
     TbeUtils::SaveJsonInfo(json_name, build_str);
-    auto build_result = build_manager_->ProcessTbeJob(build_json);
+    auto build_result = ProcessTbeJob(build_json);
     auto json_obj = TurnStrToJson(build_result);
     PrintCompileResult(json_obj);
     auto task_id = GetJsonValue<int>(json_obj, kJobId);
-    fusion_op_names_[task_id] = json_name;
-    build_manager_->SaveTaskInfo(task_id, nullptr, json_name, input_size_list, output_size_list,
-                                 fusion_scope_iter.scope_id);
-    if (json_obj.at(kStatus) == kRunning) {
-      // job is running, save it into job_list.
-      std::pair<int, nlohmann::json> pair(task_id, build_json);
-      (void)job_list_.insert(pair);
-    } else if (json_obj.at(kStatus) == kSuccess) {
-      // job running success, save build result.
-      std::string build_res = GetJsonValue<std::string>(json_obj, kResult);
-      auto kernel_mode_item = build_manager_->TaskFinishProcess(task_id, build_res, false);
-      if (kernel_mode_item.second != nullptr) {
-        (void)kernel_mode_ret.emplace(kernel_mode_item);
-      }
-    }
+    SaveTaskInfo(nullptr, build_json, json_name, task_id);
+    PrintCompileResult(json_obj);
   }
-  // start query if job has finished
-  QueryFusionFinishJob(&kernel_mode_ret);
-  if (!build_manager_->GenSameFusionOpKernelMod(&kernel_mode_ret)) {
-    MS_LOG(INFO) << "Fusion warning: cache failed.";
-  }
-  return kernel_mode_ret;
+  QueryFinishJob(job_type);
+  return json_name_ret;
 }
 
-void AscendKernelCompileManager::PrintInitResult(const nlohmann::json &json) {
-  auto job_type = GetJsonValue<std::string>(json, kJobType);
-  MS_LOG(DEBUG) << "Job: " << job_type << " result processing.";
-  // init only concern about result, but don't care about the process.
+void TbeKernelCompileManager::PrintInitResult(const nlohmann::json &json) {
   if (json.at(kStatus) == kFailed) {
     PrintProcessLog(json);
-    MS_LOG(EXCEPTION) << "Job " << job_type << " running failed.";
+    MS_LOG(EXCEPTION) << "TbeInitialize running failed.";
   }
-  MS_LOG(INFO) << "Job: " << job_type << " running success.";
+  MS_LOG(INFO) << "TbeInitialize running success.";
 }
 
-void AscendKernelCompileManager::TbeInitialize() {
-  if (tbe_init_flag_) {
-    MS_LOG(DEBUG) << "TbeInitialize already complete, no need do again";
-    return;
-  }
-  MS_LOG(INFO) << "TbeInitialize start";
-  build_manager_ = std::make_shared<ParallelBuildManager>();
-  MS_EXCEPTION_IF_NULL(build_manager_);
-  nlohmann::json init_json;
-  nlohmann::json soc_info = TbeUtils::GenSocInfo();
-  JsonAssemble(kInitialize, soc_info, &init_json);
-  auto offline_tune = (init_json[kJobContent][kSocInfo][kOfflineTune]).get<bool>();
-  op_debug_level_ = (init_json[kJobContent][kSocInfo]["op_debug_level"]).get<std::string>();
-  auto auto_tiling_mode = (init_json[kJobContent][kSocInfo]["autoTilingMode"]).get<std::string>();
-  tbe_init_flag_ = true;
-  is_tune_flag_ = offline_tune || (auto_tiling_mode != "NO_TUNE");
-
-  auto init_str = init_json.dump();
-  MS_LOG(INFO) << "TbeInitialize json file : " << init_str;
-  TbeUtils::SaveJsonInfo(kInitialize, init_str);
-  auto init_ret = build_manager_->ProcessTbeJob(init_json);
-  auto json_ret = TurnStrToJson(init_ret);
-  PrintInitResult(json_ret);
-  MS_LOG(INFO) << "TbeInitialize end.";
-}
-
-std::string AscendKernelCompileManager::OpSelectAndCheckResultProcess(const nlohmann::json &json,
-                                                                      const AnfNodePtr &node) {
+std::string TbeKernelCompileManager::OpSelectAndCheckResultProcess(const nlohmann::json &json,
+                                                                   const AnfNodePtr &node) {
   // for check supported and format select
   MS_EXCEPTION_IF_NULL(node);
   auto job_type = GetJsonValue<std::string>(json, kJobType);
@@ -792,64 +795,83 @@ std::string AscendKernelCompileManager::OpSelectAndCheckResultProcess(const nloh
   return res;
 }
 
-std::string AscendKernelCompileManager::AscendOpSelectFormat(const AnfNodePtr &node) {
+std::string TbeKernelCompileManager::TbeOpSelectFormat(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
-  auto op_name = AnfAlgo::GetCNodeName(node);
-  MS_LOG(INFO) << "Op select format start for op [" << op_name << ", " << node->fullname_with_scope() << "]";
-  MS_EXCEPTION_IF_NULL(build_manager_);
+  auto full_name = node->fullname_with_scope();
+  MS_LOG(INFO) << "Op select format start for op [" << full_name << "]";
   auto json_creator = std::make_shared<SelectTbeJsonCreator>();
   MS_EXCEPTION_IF_NULL(json_creator);
   nlohmann::json kernel_info;
   nlohmann::json select_json;
   if (!json_creator->GenJson(node, &kernel_info)) {
-    MS_LOG(EXCEPTION) << "Gen select json failed. [" << op_name << ", " << node->fullname_with_scope() << "]";
+    MS_LOG(EXCEPTION) << "Gen select json failed. [" << full_name << "], trace: " << trace::DumpSourceLines(node);
   }
   JsonAssemble(kSelectFormat, kernel_info, &select_json);
-  auto select_ret = build_manager_->ProcessTbeJob(select_json);
+  auto select_ret = ProcessTbeJob(select_json);
   auto json_ret = TurnStrToJson(select_ret);
   return OpSelectAndCheckResultProcess(json_ret, node);
 }
 
-bool AscendKernelCompileManager::AscendOpCheckSupported(const AnfNodePtr &node) {
+bool TbeKernelCompileManager::TbeOpCheckSupported(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   auto full_name = node->fullname_with_scope();
   MS_LOG(INFO) << "Check supported for op [" << full_name << "]";
-  MS_EXCEPTION_IF_NULL(build_manager_);
   auto json_creator = std::make_shared<CheckTbeJsonCreator>();
   MS_EXCEPTION_IF_NULL(json_creator);
   nlohmann::json kernel_info;
   nlohmann::json check_json;
   if (!json_creator->GenJson(node, &kernel_info)) {
-    MS_LOG(EXCEPTION) << "Gen check supported json failed.[" << full_name
-                      << "], node trace: " << trace::DumpSourceLines(node);
+    MS_LOG(EXCEPTION) << "Gen check json failed.[" << full_name << "], trace: " << trace::DumpSourceLines(node);
   }
   JsonAssemble(kCheckSupport, kernel_info, &check_json);
-  auto check_ret = build_manager_->ProcessTbeJob(check_json);
+  auto check_ret = ProcessTbeJob(check_json);
   auto json_ret = TurnStrToJson(check_ret);
   std::string check_info = OpSelectAndCheckResultProcess(json_ret, node);
   return check_info == kFullySupported;
 }
 
-void AscendKernelCompileManager::TbeFinalize() {
+void TbeKernelCompileManager::TbeInitialize() {
+  if (tbe_init_flag_) {
+    MS_LOG(DEBUG) << "TbeInitialize already complete, no need do again";
+    return;
+  }
+  MS_LOG(INFO) << "TbeInitialize start";
+  nlohmann::json init_json;
+  nlohmann::json soc_info = TbeUtils::GenSocInfo();
+  JsonAssemble(kInitialize, soc_info, &init_json);
+  auto offline_tune = (init_json[kJobContent][kSocInfo][kOfflineTune]).get<bool>();
+  op_debug_level_ = (init_json[kJobContent][kSocInfo]["op_debug_level"]).get<std::string>();
+  auto auto_tiling_mode = (init_json[kJobContent][kSocInfo]["autoTilingMode"]).get<std::string>();
+  tbe_init_flag_ = true;
+  is_tune_flag_ = offline_tune || (auto_tiling_mode != "NO_TUNE");
+
+  auto init_str = init_json.dump();
+  MS_LOG(INFO) << "TbeInitialize json file : " << init_str;
+  TbeUtils::SaveJsonInfo(kInitialize, init_str);
+  auto init_ret = ProcessTbeJob(init_json);
+  auto json_ret = TurnStrToJson(init_ret);
+  PrintInitResult(json_ret);
+}
+
+void TbeKernelCompileManager::TbeFinalize() {
   MS_LOG(INFO) << "TbeFinalize start.";
   if (!tbe_init_flag_) {
     MS_LOG(DEBUG) << "TbeFinalize already complete, no need do again";
     return;
   }
-  build_manager_ = nullptr;
+  op_debug_level_ = "";
   tbe_init_flag_ = false;
   is_tune_flag_ = false;
-  job_list_.clear();
-  job_id_to_node_.clear();
-  single_processed_kernels_.clear();
-  fusion_processed_kernels_.clear();
+  ResetOldTask();
+  kernel_io_size_info_.clear();
+  single_kernel_build_task_info_list_.clear();
   MS_LOG(INFO) << "TbeFinalize end.";
 }
 
-AscendKernelCompileManager::~AscendKernelCompileManager() { TbeFinalize(); }
+TbeKernelCompileManager::~TbeKernelCompileManager() { TbeFinalize(); }
 
-bool AscendKernelCompileManager::tbe_init_flag_ = false;
-bool AscendKernelCompileManager::is_tune_flag_ = false;
+bool TbeKernelCompileManager::tbe_init_flag_ = false;
+bool TbeKernelCompileManager::is_tune_flag_ = false;
 }  // namespace ascend
 }  // namespace kernel
 }  // namespace mindspore
