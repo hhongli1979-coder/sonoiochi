@@ -213,4 +213,3 @@ def _list_mul_tensor(x, y):
     """
     x = utils.sequence_to_tensor(x, y.dtype)
     return F.tensor_mul(x, y)
-    
