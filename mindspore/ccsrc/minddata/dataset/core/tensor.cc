@@ -116,7 +116,7 @@ Status Tensor::CreateFromMemory(const TensorShape &shape, const DataType &type, 
   if (src != nullptr && out != nullptr) {
     // Given the shape/type of this tensor, compute the data size and copy in the input bytes.
     int64_t byte_size = (*out)->SizeInBytes();
-    if ( byte_size == 0 ) {
+    if (byte_size == 0) {
       return Status::OK();
     }
 
