@@ -440,25 +440,6 @@ TEST_F(TestOptLib, test_incorporate_getitem_through_switch) {
   ASSERT_TRUE(CheckOpt(before, after, patterns));
 }
 
-TEST_F(TestOptLib, test_incorporate_call) {
-  FuncGraphPtr before = getPyFun.CallAndParseRet("test_incorporate_call", "before");
-  FuncGraphPtr after = getPyFun.CallAndParseRet("test_incorporate_call", "after");
-
-  auto patterns = std::vector<SubstitutionPtr>({irpass.incorporate_call_});
-  ASSERT_TRUE(CheckOpt(before, after, patterns));
-}
-
-TEST_F(TestOptLib, test_incorporate_call_through_switch) {
-  FuncGraphPtr before = getPyFun.CallAndParseRet("test_incorporate_call_through_switch", "before");
-  FuncGraphPtr after = getPyFun.CallAndParseRet("test_incorporate_call_through_switch", "after");
-  auto patterns = std::vector<SubstitutionPtr>({
-    irpass.incorporate_call_switch_,
-    irpass.incorporate_call_,
-    irpass.arithmetic_simplify_,
-  });
-  ASSERT_TRUE(CheckOpt(before, after, patterns));
-}
-
 TEST_F(TestOptLib, test_float_tuple_getitem_through_switch) {
   FuncGraphPtr before = getPyFun.CallAndParseRet("test_float_tuple_getitem_through_switch", "before");
   FuncGraphPtr after = getPyFun.CallAndParseRet("test_float_tuple_getitem_through_switch", "after");
