@@ -27,7 +27,8 @@ from operator import (  # noqa
 
 # support system function call
 from builtins import (  # noqa
-    bool, getattr, setattr, len, iter, next, pow, range, map, zip, print, enumerate, isinstance, filter
+    bool, getattr, setattr, len, iter, next, pow, range, map, zip, 
+    print, enumerate, isinstance, filter
 )
 
 # support functools
