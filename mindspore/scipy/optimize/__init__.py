@@ -13,3 +13,6 @@
 # limitations under the License.
 # ============================================================================
 """Optimize submodule"""
+from .minimize import minimize
+
+__all__ = ["minimize"]

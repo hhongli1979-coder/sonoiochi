@@ -15,7 +15,11 @@
 """minimize"""
 from typing import Optional
 from typing import NamedTuple
+
 from mindspore.common import Tensor
+from mindspore import numpy as mnp
+
+from .bfgs import minimize_bfgs
 
 
 class OptimizeResults(NamedTuple):
@@ -45,7 +49,7 @@ class OptimizeResults(NamedTuple):
     nit: int
 
 
-def minimize(fun, x0, args, *, method, tol=None, options=None) -> OptimizeResults:
+def minimize(func, x0, args=(), *, method, tol=None, options) -> OptimizeResults:
     """Minimization of scalar function of one or more variables.
 
     This API for this function matches SciPy with some minor deviations:
@@ -82,11 +86,34 @@ def minimize(fun, x0, args, *, method, tol=None, options=None) -> OptimizeResult
         An (OptimizeResults): class:`OptimizeResults` object.
 
     Examples:
+        >>> import numpy as onp
         >>> from mindspore.scipy.optimize import minimize
-        >>> from mindspore.numpy as np
-        >>> x0 = np.ones(2) * 6.
+        >>> from mindspore.numpy as mnp
+        >>> from mindspore.common import Tensor
+        >>> x0 = Tensor(onp.ones(2).astype(onp.float))
         >>> func = lambda x: (x[0] ** 2 + x[1] - 11.) ** 2 + (x[0] + x[1] ** 2 - 7.) ** 2
-        >>> res = minimize(rosen, x0, method='BFGS', options=dict(maxiter=None, gtol=1e-6))
+        >>> res = minimize(func, x0, method='BFGS', maxiter=10, gtol=1e-6)
         >>> res.x
-        [ 1.,  1.,  1.,  1.,  1.]
+        [3. 2.]
     """
+    if options is None:
+        options = {}
+
+    if not isinstance(args, tuple):
+        msg = "args argument to mindspore.scipy.optimize.minimize must be a tuple, got {}"
+        raise TypeError(msg.format(args))
+
+    if method.lower() == 'bfgs':
+        results = minimize_bfgs(func, x0, **options)
+        success = results.converged and mnp.logical_not(results.failed)
+        return OptimizeResults(x=results.x_k,
+                               success=success,
+                               status=results.status,
+                               fun=results.f_k,
+                               jac=results.g_k,
+                               hess_inv=results.H_k,
+                               nfev=results.nfev,
+                               njev=results.ngev,
+                               nit=results.k)
+
+    raise ValueError("Method {} not recognized".format(method))
