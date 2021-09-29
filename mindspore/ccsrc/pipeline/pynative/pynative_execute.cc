@@ -3237,6 +3237,10 @@ void PynativeExecutor::Sync() {
     }
     kSession->SyncStream();
   } else {
+    if (!runtime::GraphScheduler::GetInstance().WaitActorResult()) {
+      MS_LOG(EXCEPTION) << "Actor execute failed";
+    }
+
     std::string device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
     uint32_t device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
     const auto &device_context =

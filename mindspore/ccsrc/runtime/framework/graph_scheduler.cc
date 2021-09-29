@@ -342,9 +342,24 @@ bool GraphScheduler::Run(const ActorSet *actor_set, const std::vector<std::vecto
 
   // Get the run result.
   auto result_future = result[0].GetFuture();
-  result_future.Wait();
-  MsException::Instance().CheckException();
-  return result_future.IsOK();
+
+  run_futures_.emplace_back(result_future);
+  return true;
+
+//  result_future.Wait();
+//  MsException::Instance().CheckException();
+//  return result_future.IsOK();
+}
+
+bool GraphScheduler::WaitActorResult() {
+  for (auto &future : run_futures_) {
+    future.Wait();
+    MsException::Instance().CheckException();
+    if (!future.IsOK()) {
+      return false;
+    }
+  }
+  return true;
 }
 
 ActorSet *GraphScheduler::Fetch(const ActorInfo &actor_info) const {
@@ -591,11 +606,13 @@ std::vector<KernelActorPtr> GraphScheduler::BuildKernelActor(const GraphCompiler
     auto execution_order = graph->execution_order();
 
     // Single op graph in step mode, kernel actor executes synchronously.
-    bool is_single_op_graph = execution_order.size() == 1;
+    // bool is_single_op_graph = execution_order.size() == 1;
     GraphExecutionStrategy strategy = graph_compiler_info.strategy_;
-    if (strategy == GraphExecutionStrategy::kStep) {
-      strategy = (is_single_op_graph ? strategy : GraphExecutionStrategy::kPipeline);
-    }
+//    if (strategy == GraphExecutionStrategy::kStep) {
+//      strategy = (is_single_op_graph ? strategy : GraphExecutionStrategy::kPipeline);
+//    }
+
+    strategy = GraphExecutionStrategy::kPipeline;
 
     for (auto &kernel : execution_order) {
       MS_EXCEPTION_IF_NULL(kernel);

@@ -108,6 +108,8 @@ class GraphScheduler {
   // Fetch the actor set by actor info.
   ActorSet *Fetch(const ActorInfo &actor_info) const;
 
+  bool WaitActorResult();
+
  private:
   GraphScheduler() = default;
   ~GraphScheduler() = default;
@@ -239,6 +241,8 @@ class GraphScheduler {
   // 3.Beaceuse the copy actors are built in the link, so need record the all copy actors in the link process to push
   // into the actor set after link.
   std::vector<CopyActorPtr> copy_actors_;
+
+  std::vector<Future<int>> run_futures_;
 
   // The id of global actor.
   AID memory_manager_aid_;
