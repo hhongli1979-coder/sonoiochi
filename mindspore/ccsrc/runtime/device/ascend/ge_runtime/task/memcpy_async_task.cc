@@ -33,7 +33,7 @@ MemcpyAsyncTask::MemcpyAsyncTask(const ModelContext &model_context,
   stream_ = stream_list[stream_id];
 }
 
-MemcpyAsyncTask::~MemcpyAsyncTask() {}
+MemcpyAsyncTask::~MemcpyAsyncTask() { DestroyStream(stream_); }
 
 void MemcpyAsyncTask::Distribute() {
   MS_LOG(INFO) << "MemcpyAsyncTask Distribute start.";

@@ -18,7 +18,7 @@
 #include <string>
 #include "runtime/mem.h"
 #include "runtime/rt_model.h"
-#include "mindspore/core/utils/log_adapter.h"
+#include "mindspore/core/utils/convert_utils_base.h"
 
 namespace mindspore::ge::model_runner {
 std::weak_ptr<LabelManager> LabelManager::instance_;
@@ -36,7 +36,7 @@ static std::string GetVectorString(const std::vector<T> &vec) {
   return ret;
 }
 
-LabelGuard::~LabelGuard() {
+LabelGuard::~LabelGuard() noexcept {
   void *label_info = GetLabelInfo();
   if (label_info != nullptr) {
     rtError_t rt_ret = rtFree(label_info);
@@ -64,7 +64,7 @@ std::shared_ptr<LabelGuard> LabelManager::GetLabelInfo(rtModel_t model, const st
   rtError_t rt_ret;
   auto model_iter = model_info_mapping_.find(model);
   if (model_iter == model_info_mapping_.end()) {
-    model_info_mapping_.emplace(model, std::map<std::string, std::weak_ptr<LabelGuard>>());
+    (void)model_info_mapping_.emplace(model, std::map<std::string, std::weak_ptr<LabelGuard>>());
     model_iter = model_info_mapping_.find(model);
   }
 
@@ -83,35 +83,35 @@ std::shared_ptr<LabelGuard> LabelManager::GetLabelInfo(rtModel_t model, const st
   void *label_info = nullptr;
   std::vector<void *> label_list;
   bool status = true;
-  std::transform(label_ids.begin(), label_ids.end(), std::back_inserter(label_list),
-                 [&all_label, &status](uint32_t idx) -> void * {
-                   if (idx >= all_label.size()) {
-                     MS_LOG(ERROR) << "Invalid label id " << idx << " all label list size " << all_label.size();
-                     status = false;
-                     return nullptr;
-                   }
-                   return all_label[idx];
-                 });
+  (void)std::transform(label_ids.begin(), label_ids.end(), std::back_inserter(label_list),
+                       [&all_label, &status](uint32_t idx) -> void * {
+                         if (idx >= all_label.size()) {
+                           MS_LOG(ERROR) << "Invalid label id " << idx << " all label list size " << all_label.size();
+                           status = false;
+                           return nullptr;
+                         }
+                         return all_label[idx];
+                       });
   if (!status) {
     MS_LOG(ERROR) << "Get label info failed.";
     return nullptr;
   }
-  uint32_t label_info_size = sizeof(rtLabelDevInfo) * label_list.size();
+  uint32_t label_info_size = SizeToUint(sizeof(rtLabelDevInfo) * label_list.size());
   rt_ret = rtMalloc(&label_info, label_info_size, RT_MEMORY_HBM);
   if (rt_ret != RT_ERROR_NONE) {
     MS_LOG(ERROR) << "Call rt api rtMalloc failed, ret: " << rt_ret;
     return nullptr;
   }
 
-  rt_ret = rtLabelListCpy(label_list.data(), label_list.size(), label_info, label_info_size);
+  rt_ret = rtLabelListCpy(label_list.data(), SizeToUint(label_list.size()), label_info, label_info_size);
   if (rt_ret != RT_ERROR_NONE) {
     MS_LOG(ERROR) << "Call rt api rtLabelListCpy failed, ret: " << rt_ret;
-    rtFree(label_info);
+    (void)rtFree(label_info);
     return nullptr;
   }
 
   auto label_guard = std::make_shared<LabelGuard>(label_info);
-  label_map.emplace(label_id_str, label_guard);
+  (void)label_map.emplace(label_id_str, label_guard);
   return label_guard;
 }
 }  // namespace mindspore::ge::model_runner

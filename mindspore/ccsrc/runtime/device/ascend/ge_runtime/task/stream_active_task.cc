@@ -38,7 +38,10 @@ StreamActiveTask::StreamActiveTask(const ModelContext &model_context,
   active_stream_ = stream_list[active_stream_id];
 }
 
-StreamActiveTask::~StreamActiveTask() {}
+StreamActiveTask::~StreamActiveTask() {
+  DestroyStream(stream_);
+  DestroyStream(active_stream_);
+}
 
 void StreamActiveTask::Distribute() {
   MS_LOG(INFO) << "Distribute start";
