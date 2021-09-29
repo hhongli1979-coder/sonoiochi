@@ -83,7 +83,7 @@ Status Serdes::SaveJSONToFile(nlohmann::json json_string, const std::string &fil
   return Status::OK();
 }
 
-Status Serdes::Deserialize(std::string json_filepath, std::shared_ptr<DatasetNode> *ds) {
+Status Serdes::Deserialize(const std::string &json_filepath, std::shared_ptr<DatasetNode> *ds) {
   nlohmann::json json_obj;
   CHECK_FAIL_RETURN_UNEXPECTED(json_filepath.size() != 0, "Json path is null");
   std::ifstream json_in(json_filepath);
@@ -130,7 +130,7 @@ Status Serdes::ConstructPipeline(nlohmann::json json_obj, std::shared_ptr<Datase
   return Status::OK();
 }
 
-Status Serdes::CreateNode(std::shared_ptr<DatasetNode> child_ds, nlohmann::json json_obj,
+Status Serdes::CreateNode(const std::shared_ptr<DatasetNode> &child_ds, nlohmann::json json_obj,
                           std::shared_ptr<DatasetNode> *ds) {
   CHECK_FAIL_RETURN_UNEXPECTED(json_obj.find("op_type") != json_obj.end(), "Failed to find op_type in json.");
   std::string op_type = json_obj["op_type"];
@@ -144,7 +144,8 @@ Status Serdes::CreateNode(std::shared_ptr<DatasetNode> child_ds, nlohmann::json 
   return Status::OK();
 }
 
-Status Serdes::CreateDatasetNode(nlohmann::json json_obj, std::string op_type, std::shared_ptr<DatasetNode> *ds) {
+Status Serdes::CreateDatasetNode(const nlohmann::json &json_obj, const std::string &op_type,
+                                 std::shared_ptr<DatasetNode> *ds) {
   if (op_type == kAlbumNode) {
     RETURN_IF_NOT_OK(AlbumNode::from_json(json_obj, ds));
   } else if (op_type == kCelebANode) {
@@ -179,8 +180,8 @@ Status Serdes::CreateDatasetNode(nlohmann::json json_obj, std::string op_type, s
   return Status::OK();
 }
 
-Status Serdes::CreateDatasetOperationNode(std::shared_ptr<DatasetNode> ds, nlohmann::json json_obj, std::string op_type,
-                                          std::shared_ptr<DatasetNode> *result) {
+Status Serdes::CreateDatasetOperationNode(const std::shared_ptr<DatasetNode> &ds, const nlohmann::json &json_obj,
+                                          const std::string &op_type, std::shared_ptr<DatasetNode> *result) {
   if (op_type == kBatchNode) {
     RETURN_IF_NOT_OK(BatchNode::from_json(json_obj, ds, result));
   } else if (op_type == kMapNode) {
@@ -234,7 +235,7 @@ Status Serdes::ConstructTensorOps(nlohmann::json json_obj, std::vector<std::shar
   std::vector<std::shared_ptr<TensorOperation>> output;
   for (nlohmann::json item : json_obj) {
     if (item.find("python_module") != item.end()) {
-      if (Py_IsInitialized()) {
+      if (Py_IsInitialized() != 0) {
         RETURN_IF_NOT_OK(PyFuncOp::from_json(item, result));
       } else {
         RETURN_STATUS_SYNTAX_ERROR("Python module is not initialized or Pyfunction is not supported on this platform.");
@@ -374,6 +375,19 @@ Status Serdes::ParseMindIRPreprocess(const std::string &dataset_json, const std:
     MS_LOG(WARNING) << "Can not find any valid preprocess operation.";
   }
   return Status::OK();
+}
+
+// In the current stage, there is a cyclic dependency between libmindspore.so and c_dataengine.so,
+// we make a C function here and dlopen by libminspore.so to avoid linking explicitly,
+// will be fix after decouling libminspore.so into multi submodules
+extern "C" {
+// ParseMindIRPreprocess_C has C-linkage specified, but returns user-defined type 'mindspore::Status'
+// which is incompatible with C
+void ParseMindIRPreprocess_C(const std::string &dataset_json, const std::string &process_column,
+                             std::vector<std::shared_ptr<mindspore::dataset::Execute>> *data_graph, Status *s) {
+  Status ret = Serdes::ParseMindIRPreprocess(dataset_json, process_column, data_graph);
+  *s = Status(ret);
+}
 }
 
 }  // namespace dataset

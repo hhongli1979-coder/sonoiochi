@@ -156,6 +156,7 @@ int SubGraph::InitSubGraphNode(const std::set<CNodePtr> &head_nodes) {
   }
   while (!q.empty()) {
     auto cur_node = q.front();
+    MS_CHECK_PTR_IF_NULL(cur_node);
     q.pop();
     this->nodes_.insert(cur_node);
     // check output-cnode of cur-node only depend on cur-node
@@ -175,7 +176,7 @@ int SubGraph::InitSubGraphNode(const std::set<CNodePtr> &head_nodes) {
       if (opt::CheckPrimitiveType(post_cnode, prim::kPrimReturn)) {
         continue;
       }
-      MS_CHECK_TRUE_MSG(post_cnode != nullptr, RET_NULL_PTR, "post_cnode is nullptr");
+      MS_CHECK_PTR_IF_NULL(post_cnode);
       bool non_depend = true;
       // check all inputs of output-cnode
       for (const auto &input : post_cnode->inputs()) {
@@ -436,6 +437,7 @@ int SubGraph::CreatePartialInBelongAnf() {
   call_cnode->set_fullname_with_scope(graph_name + "/call");
   // replace belong-graph's output
   auto return_node = belong_anf_->get_return();
+  // return node should has 2 inputs
   MS_ASSERT(return_node != nullptr && return_node->inputs().size() == 2);
   auto ori_output = return_node->inputs().at(1);
   manager->Replace(ori_output, call_cnode);

@@ -296,6 +296,22 @@ def check_size_scale_ration_max_attempts_paras(size, scale, ratio, max_attempts)
         check_value(max_attempts, (1, FLOAT_MAX_INTEGER))
 
 
+def check_random_adjust_sharpness(method):
+    """Wrapper method to check the parameters of RandomAdjustSharpness."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [degree, prob], _ = parse_user_args(method, *args, **kwargs)
+        type_check(degree, (float, int), "degree")
+        check_non_negative_float32(degree, "degree")
+        type_check(prob, (float, int), "prob")
+        check_value(prob, [0., 1.], "prob")
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
 def check_random_resize_crop(method):
     """A wrapper that wraps a parameter checker around the original function(random resize crop operation)."""
 
@@ -305,6 +321,30 @@ def check_random_resize_crop(method):
         if interpolation is not None:
             type_check(interpolation, (Inter,), "interpolation")
         check_size_scale_ration_max_attempts_paras(size, scale, ratio, max_attempts)
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_random_auto_contrast(method):
+    """Wrapper method to check the parameters of Python RandomAutoContrast op."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [cutoff, ignore, prob], _ = parse_user_args(method, *args, **kwargs)
+        type_check(cutoff, (int, float), "cutoff")
+        check_value_cutoff(cutoff, [0, 50], "cutoff")
+        if ignore is not None:
+            type_check(ignore, (list, tuple, int), "ignore")
+        if isinstance(ignore, int):
+            check_value(ignore, [0, 255], "ignore")
+        if isinstance(ignore, (list, tuple)):
+            for item in ignore:
+                type_check(item, (int,), "item")
+                check_value(item, [0, 255], "ignore")
+        type_check(prob, (float, int,), "prob")
+        check_value(prob, [0., 1.], "prob")
 
         return method(self, *args, **kwargs)
 
@@ -964,6 +1004,7 @@ def check_gaussian_blur(method):
         return method(self, *args, **kwargs)
 
     return new_method
+
 
 def check_convert_color(method):
     """Wrapper method to check the parameters of convertcolor."""

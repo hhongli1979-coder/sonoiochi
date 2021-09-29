@@ -23,7 +23,7 @@
 #include <set>
 #include <map>
 #include <utility>
-#include "tools/converter/model_parser.h"
+#include "include/registry/model_parser.h"
 #include "include/registry/model_parser_registry.h"
 #include "tools/converter/parser/tflite/tflite_node_parser_registry.h"
 #include "tools/common/tensor_util.h"
@@ -34,7 +34,12 @@ class TfliteModelParser : public converter::ModelParser {
  public:
   TfliteModelParser() = default;
 
-  ~TfliteModelParser() override = default;
+  ~TfliteModelParser() override {
+    if (tflite_model_buf_ != nullptr) {
+      delete[] tflite_model_buf_;
+      tflite_model_buf_ = nullptr;
+    }
+  }
 
   api::FuncGraphPtr Parse(const converter::ConverterParameters &flag) override;
 

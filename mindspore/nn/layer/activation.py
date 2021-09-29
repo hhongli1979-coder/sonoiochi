@@ -552,7 +552,7 @@ class PReLU(Cell):
     Args:
         channel (int): The elements number of parameter.
           It could be an int, and the value is 1 or the channels number of input tensor `x`. Default: 1.
-        w (Union[float, list, Tensor): The initial value of parameter. It could be a float, a float list or
+        w (Union[float, list, Tensor]): The initial value of parameter. It could be a float, a float list or
           a tensor has the same dtype as the input tensor `x`. Default: 0.25.
 
     Inputs:
@@ -734,7 +734,7 @@ class LogSigmoid(Cell):
         TypeError: If dtype of `x` is neither float16 nor float32.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> net = nn.LogSigmoid()
@@ -897,6 +897,5 @@ def get_activation(name, prim_name=None):
         return None
 
     if name not in _activation:
-        raise KeyError(f"{msg_prefix} 'name' should be in {_activation}, but got '{name}'. "
-                       f"Refer to official documents for more information.")
+        raise KeyError(f"{msg_prefix} 'name' should be in {_activation}, but got {name}.")
     return _activation[name]()

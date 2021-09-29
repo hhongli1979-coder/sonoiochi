@@ -15,10 +15,6 @@
  */
 
 #include "backend/kernel_compiler/tbe/tbe_json/single_tbe_json_creator.h"
-#include <memory>
-#include <list>
-#include <string>
-#include <algorithm>
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/kernel_compiler/tbe/tbe_adapter.h"
@@ -110,7 +106,7 @@ bool SingleTbeJsonCreator::GenInputsJson(const AnfNodePtr &anf_node, nlohmann::j
   std::vector<OpIOInfoPtr> inputs_ptr = op_info_ptr->inputs_ptr();
   std::vector<nlohmann::json> inputs_json;
   if (inputs_ptr.empty()) {
-    MS_LOG(WARNING) << op_name << " registration info has no input info.";
+    MS_LOG(DEBUG) << op_name << " registration info has no input info.";
     (*compute_json)[kJInputDesc] = inputs_json;
     return true;
   }
@@ -175,6 +171,7 @@ void SingleTbeJsonCreator::GenInputDescJson(const AnfNodePtr &anf_node, size_t r
   (*input_desc)[kJFormat] = format;
   (*input_desc)[kJValid] = true;
   (*input_desc)[kJRange] = tbe::TbeDynamicShapeUtil::GetInputDynamicRange(anf_node, real_input_index, format);
+  GenInputConstValue(anf_node, real_input_index, input_desc);
 }
 
 void SingleTbeJsonCreator::GenOutputDescJson(const AnfNodePtr &anf_node, size_t node_out_idx,
@@ -353,11 +350,11 @@ void SelectTbeJsonCreator::GenInputDescJson(const AnfNodePtr &anf_node, size_t r
                                             nlohmann::json *input_desc) {
   MS_EXCEPTION_IF_NULL(anf_node);
   GenDesJsonCommon(input_desc);
-  auto shape = TbeJsonUtils::GetInputOriShapeForTbeBuild(anf_node, real_input_index);
-  if (shape.empty()) {
-    shape.emplace_back(1);
+  auto ori_shape = TbeJsonUtils::GetInputOriShapeForTbeBuild(anf_node, real_input_index);
+  if (ori_shape.empty()) {
+    ori_shape.emplace_back(1);
   }
-  auto ori_shape = shape;
+  auto shape = ori_shape;
 
   auto def_format = TbeJsonUtils::IsNeedChangeDefaultFormat(anf_node) ? kOpFormat_NCDHW : kOpFormat_NCHW;
   auto format = def_format;
@@ -389,13 +386,9 @@ void CheckTbeJsonCreator::GenDescJson(const AnfNodePtr &anf_node, size_t node_ou
   if (ori_shape.empty()) {
     ori_shape.emplace_back(1);
   }
-  shape = TbeJsonUtils::GetOutputDeviceShapeForTbeBuild(anf_node, node_out_idx);
-  if (shape.empty()) {
-    shape.emplace_back(1);
-  }
+  shape = ori_shape;
   auto def_format = TbeJsonUtils::IsNeedChangeDefaultFormat(anf_node) ? kOpFormat_NCDHW : kOpFormat_NCHW;
-  auto format = AnfAlgo::GetOutputFormat(anf_node, node_out_idx);
-  format = TbeAdapter::FormatPass(format, ori_shape.size());
+  auto format = def_format;
 
   (*output_desc)[kJDataType] = tbe::TypeIdToString(AnfAlgo::GetOutputDeviceDataType(anf_node, node_out_idx));
   (*output_desc)[kJDtype] = GetJsonValue<std::string>(*output_desc, kJDataType);
@@ -414,14 +407,10 @@ void CheckTbeJsonCreator::GenInputDescJson(const AnfNodePtr &anf_node, size_t re
   if (ori_shape.empty()) {
     ori_shape.emplace_back(1);
   }
-  auto shape = TbeJsonUtils::GetInputDeviceShapeForTbeBuild(anf_node, real_input_index);
-  if (shape.empty()) {
-    shape.emplace_back(1);
-  }
+  auto shape = ori_shape;
 
   auto def_format = TbeJsonUtils::IsNeedChangeDefaultFormat(anf_node) ? kOpFormat_NCDHW : kOpFormat_NCHW;
-  auto format = AnfAlgo::GetInputFormat(anf_node, real_input_index);
-  format = TbeAdapter::FormatPass(format, ori_shape.size());
+  auto format = def_format;
   (*input_desc)[kJDtype] = tbe::TypeIdToString(AnfAlgo::GetInputDeviceDataType(anf_node, real_input_index));
   (*input_desc)[kJDataType] = GetJsonValue<std::string>(*input_desc, kJDtype);
   (*input_desc)[kJOriShape] = ori_shape;
@@ -430,5 +419,6 @@ void CheckTbeJsonCreator::GenInputDescJson(const AnfNodePtr &anf_node, size_t re
   (*input_desc)[kJFormat] = format;
   (*input_desc)[kJValid] = true;
   (*input_desc)[kJRange] = tbe::TbeDynamicShapeUtil::GetInputDynamicRange(anf_node, real_input_index, format);
+  GenInputConstValue(anf_node, real_input_index, input_desc);
 }
 }  // namespace mindspore::kernel

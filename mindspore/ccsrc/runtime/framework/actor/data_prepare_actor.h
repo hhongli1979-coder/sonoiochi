@@ -26,7 +26,7 @@
 #include "runtime/framework/graph_compiler.h"
 #include "runtime/framework/actor/actor_common.h"
 #include "runtime/framework/actor/data_source_actor.h"
-#include "runtime/framework/actor/memory_aware_actor.h"
+#include "runtime/framework/actor/debug_aware_actor.h"
 #include "runtime/framework/device_tensor_store.h"
 #include "runtime/hardware/device_context.h"
 
@@ -36,22 +36,27 @@ using mindspore::device::DeviceContext;
 
 // The data prepare actor is used to prepare data for device tensor store and host tensor queue to represent the begin
 // of one step.
-class DataPrepareActor : public MemoryAwareActor {
+class DataPrepareActor : public DebugAwareActor {
  public:
-  DataPrepareActor(const std::string &name, const AID &memory_manager_aid, const GraphCompilerInfo *graph_compiler_info,
-                   const HostQueueDSActorPtr &host_data_source_actor, const HostTensorQueuePtr &host_tensor_queue)
-      : MemoryAwareActor(name, KernelTransformType::kDataPrepareActor, nullptr, memory_manager_aid),
+  DataPrepareActor(const std::string &name, const AID &memory_manager_aid, const AID *debug_aid,
+                   const GraphCompilerInfo *graph_compiler_info, const HostQueueDSActorPtr &host_data_source_actor,
+                   const HostTensorQueuePtr &host_tensor_queue)
+      : DebugAwareActor(name, KernelTransformType::kDataPrepareActor, nullptr, memory_manager_aid, debug_aid),
         graph_compiler_info_(graph_compiler_info),
         strategy_(GraphExecutionStrategy::kPipeline),
         host_data_source_actor_(host_data_source_actor),
         host_tensor_queue_(host_tensor_queue),
-        first_running_(true) {}
+        loop_count_aid_(nullptr) {}
   ~DataPrepareActor() override = default;
 
   void Init() override;
 
   // The process entry of data prepare.
   void PrepareData(const std::vector<std::vector<TensorPtr>> &input_tensors, OpContext<DeviceTensor> *const context);
+
+  // The debug related operation interface.
+  void SendDebugReq(OpContext<DeviceTensor> *const context) override;
+  void OnDebugFinish(OpContext<DeviceTensor> *const context) override;
 
   // The continuous memory related operation interface.
   void SendMemoryAllocReq(OpContext<DeviceTensor> *const context) override;
@@ -97,11 +102,12 @@ class DataPrepareActor : public MemoryAwareActor {
   GraphExecutionStrategy strategy_;
   HostQueueDSActorPtr host_data_source_actor_;
   HostTensorQueuePtr host_tensor_queue_;
-  bool first_running_;
 
   // The output controls contain the data source actors and the no input kernel actors.
   std::vector<AID> data_source_aids_;
   std::vector<AID> no_input_kernel_aids_;
+  // If has no data source actor and kernel actor, then need send to loop count actor.
+  const AID *loop_count_aid_;
 
   // The nodes need continuous memory, which must allocate in the begin of step running. The first bool of pair
   // expresses the inputs of node need continuous memory, the second bool of pair expresses the outputs of node need

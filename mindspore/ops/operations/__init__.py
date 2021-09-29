@@ -34,7 +34,7 @@ from .array_ops import (Argmax, Argmin, Cast, Concat, Pack, Stack, Unpack, Unsta
                         UnsortedSegmentProd, UnsortedSegmentSum, SpaceToDepth, DepthToSpace, SpaceToBatch,
                         BatchToSpace, SpaceToBatchND, BatchToSpaceND, BroadcastTo, InplaceUpdate, ReverseSequence,
                         EmbeddingLookup, Unique, GatherD, Identity, Range, MaskedFill, MaskedSelect, SearchSorted,
-                        TensorScatterMax, TensorScatterMin, TensorScatterSub)
+                        TensorScatterMax, TensorScatterMin, TensorScatterSub, ScatterElements, ExtractVolumePatches)
 from .comm_ops import (AllGather, AllReduce, NeighborExchange, AlltoAll, AllSwap, ReduceScatter, Broadcast,
                        _MirrorOperator, _MirrorMiniStepOperator, _MiniStepAllGather, ReduceOp, _VirtualDataset,
                        _VirtualOutput, _VirtualDiv, _GetTensorSlice, _VirtualAdd, _VirtualAssignAdd, _VirtualAccuGrad,
@@ -47,9 +47,9 @@ from .inner_ops import (ScalarCast, Randperm, NoRepeatNGram, LambApplyOptimizerA
                         FusedWeightScaleApplyMomentum, FusedCastAdamWeightDecay)
 
 from .math_ops import (Abs, ACos, Asin, Asinh, AddN, AccumulateNV2, AssignAdd, AssignSub, Atan2, BatchMatMul,
-                       BitwiseAnd, BitwiseOr,
+                       BitwiseAnd, BitwiseOr, Ger,
                        BitwiseXor, Inv, Invert, ApproximateEqual, InplaceAdd, InplaceSub,
-                       ReduceMax, ReduceMin, ReduceMean, ReduceSum, ReduceAll, ReduceProd, CumProd, ReduceAny,
+                       ReduceMax, ReduceMin, ReduceMean, ReduceSum, ReduceAll, ReduceProd, CumProd, Cdist, ReduceAny,
                        Cos, Div, DivNoNan, Equal, EqualCount, Exp, Expm1, Erf, Erfc, Floor, FloorDiv, FloorMod, Ceil,
                        Acosh, Greater, GreaterEqual, Lerp, Less, LessEqual, Log, Log1p, LogicalAnd, Mod,
                        LogicalNot, LogicalOr, MatMul, Maximum, MulNoNan,
@@ -59,7 +59,7 @@ from .math_ops import (Abs, ACos, Asin, Asinh, AddN, AccumulateNV2, AssignAdd, A
                        Reciprocal, CumSum, HistogramFixedWidth, SquaredDifference, Xdivy, Xlogy,
                        Sin, Sqrt, Rsqrt, BesselI0e, BesselI1e, TruncateDiv, TruncateMod,
                        Square, Sub, TensorAdd, Add, Sign, Round, SquareSumAll, Atan, Atanh, Cosh, Sinh, Eps, Tan,
-                       MatrixInverse, IndexAdd, Erfinv, Conj, Real, Imag)
+                       MatrixInverse, IndexAdd, Erfinv, Conj, Real, Imag, Complex, Trunc,)
 
 from .random_ops import (RandomChoiceWithMask, StandardNormal, Gamma, Poisson, UniformInt, UniformReal,
                          RandomCategorical, StandardLaplace, Multinomial, UniformCandidateSampler,
@@ -120,9 +120,10 @@ from .sponge_update_ops import (ConstrainForceCycleWithVirial, RefreshUintCrd, L
                                 Dihedral14ForceWithAtomEnergyVirial, PMEEnergyUpdate,
                                 ConstrainForceVirial, ConstrainForce, Constrain)
 from .rl_ops import (BufferAppend, BufferGetItem, BufferSample)
-from ._inner_ops import (MatmulDDS, DSDMatmul)
+from ._inner_ops import (MatmulDDS, DSDMatmul, NonZero)
 
 __all__ = [
+    'Ger',
     'Unique',
     'ReverseSequence',
     'Sort',
@@ -368,6 +369,7 @@ __all__ = [
     'ReduceMin',
     'ReduceProd',
     'CumProd',
+    'Cdist',
     'Log',
     'Log1p',
     'SigmoidCrossEntropyWithLogits',
@@ -468,6 +470,8 @@ __all__ = [
     "TensorScatterMax",
     "TensorScatterMin",
     "TensorScatterSub",
+    "ScatterElements",
+    "NonZero",
     "SoftShrink",
     "FFT3D",
     "IFFT3D",
@@ -479,7 +483,10 @@ __all__ = [
     "Erfinv",
     "Conj",
     "Real",
-    "Imag"
+    "Imag",
+    "Trunc",
+    "Complex",
+    "ExtractVolumePatches",
 ]
 
 __sponge__ = [

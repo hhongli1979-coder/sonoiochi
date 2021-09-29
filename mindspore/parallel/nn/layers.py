@@ -26,8 +26,7 @@ import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
 from mindspore._extends import cell_attr_register
 from mindspore.nn.cell import Cell
-from mindspore.nn.layer import Dense
-import mindspore.nn as nn
+from mindspore import nn
 from mindspore.nn.layer.activation import get_activation
 from mindspore.ops import functional as F
 from mindspore._checkparam import Validator
@@ -88,33 +87,81 @@ def _valid_value_checks(types, class_name):
     return validator_check_func
 
 
-@constexpr
-def _check_input_shape(input_shape, param_name, func_name, target_len):
-    if len(input_shape) != target_len:
-        raise ValueError(f"{func_name} {param_name} should be {target_len}d, but got shape {input_shape}")
-    return True
+class _LayerInputCheck:
+    """
+       A input check class for the inputs of the transformer model.
+    """
+    @staticmethod
+    def check_shape_length(input_shape, param_name, func_name, target_len):
+        """
+        Check the input shape's length is equal to the expected shape
+        :param input_shape(list): a list of the tensor shapes.
+        :param param_name(str): the name of the checked parameter.
+        :param func_name(str): the name of the function.
+        :param target_len: the expected length of the shape.
+        :return:
+        """
+        if not isinstance(target_len, list):
+            target_len = [target_len]
+        matched = False
+        for item in target_len:
+            if len(input_shape) == item:
+                matched = True
+        if not matched:
+            raise ValueError(f"{func_name} {param_name} shape length should be one of {target_len} dimension, "
+                             f"but got shape {input_shape}")
+        return True
 
+    @staticmethod
+    def check_shape_equal(input_shape, param_name, func_name, target_shape):
+        """
+        Check the input shape's is equal to the expected shape
+        :param input_shape(list): a list of the tensor shapes.
+        :param param_name(str): the name of the checked parameter.
+        :param func_name(str): the name of the function.
+        :param target_shape: the expected shape.
+        :return:
+        """
+        if not isinstance(target_shape[0], list):
+            target_shape = [target_shape]
+        if isinstance(input_shape, tuple):
+            input_shape = list(input_shape)
+        _LayerInputCheck.check_shape_length(input_shape, param_name, func_name,
+                                            [len(item) for item in target_shape])
+        matched = False
+        for item in target_shape:
+            if item == input_shape:
+                matched = True
+                break
 
-@constexpr
-def _check_past_none_input_none(use_past, param_name, func_name, input_tensor, default_value=None):
-    """ If the past is True, check whether the inputs is None"""
-    if not use_past and input_tensor is not default_value:
-        raise ValueError(f"{func_name} {param_name} should be {default_value}, if use_past is False.")
-    if use_past and input_tensor is default_value:
-        raise ValueError(f"{func_name} {param_name} should not be {default_value}, if use_past is True.")
-    return True
-
-
-@constexpr
-def _check_shape_equal(input_shape, param_name, func_name, target_shape):
-    if len(input_shape) != len(target_shape):
-        raise ValueError(f"{func_name} {param_name} shape should be {target_shape},"
-                         f"but got {input_shape}")
-    for i in range(len(input_shape)):
-        if input_shape[i] != target_shape[i]:
-            raise ValueError(f"{func_name} {param_name} shape should be {target_shape},"
+        if not matched:
+            raise ValueError(f"{func_name} {param_name} shape should be one of {target_shape},"
                              f"but got {input_shape}")
+        return True
+
+    @staticmethod
+    def check_shape_value_on_axis(input_shape, dim, param_name, cls_name, target_value):
+        if input_shape[dim] != target_value:
+            raise ValueError(f"{cls_name} {param_name} at {dim} shape should be {target_value},"
+                             f"but got {input_shape[dim]}")
+        return True
+
+
+
+@constexpr
+def _check_past_none_input_none(use_past, param_name, func_name, default_value, is_tensor, is_default):
+    """ If the past is True, check whether the inputs is None"""
+    if not use_past:
+        if is_tensor:
+            raise TypeError(f"{func_name} {param_name} should be {default_value}, if use_pat is False, but found "
+                            f"a tensor")
+        if not is_default:
+            raise TypeError(f"{func_name} {param_name} should be {default_value}, if use_pat is False.")
+    else:
+        if not is_tensor:
+            raise TypeError(f"{func_name} {param_name} should be tensor, if use_pat is True")
     return True
+
 
 
 @constexpr
@@ -123,10 +170,20 @@ def _check_input_dtype(input_dtype, param_name, allow_dtypes, cls_name):
 
 
 @constexpr
+def _check_input_shape(input_shape, param_name, func_name, target_len):
+    # check the input length
+    _LayerInputCheck.check_shape_length(input_shape, param_name, func_name, target_len)
+
+
+@constexpr
+def _check_shape_equal(input_shape, param_name, func_name, target_shape):
+    # check the input length
+    _LayerInputCheck.check_shape_equal(input_shape, param_name, func_name, target_shape)
+
+
+@constexpr
 def _check_input_shape_value(input_shape, dim, param_name, cls_name, target_value):
-    if input_shape[dim] != target_value:
-        raise ValueError(f"{cls_name} {param_name} at {dim} shape should be {target_value},"
-                         f"but got {input_shape[dim]}")
+    _LayerInputCheck.check_shape_value_on_axis(input_shape, dim, param_name, cls_name, target_value)
 
 
 class _LayerNorm(Cell):
@@ -148,6 +205,11 @@ class _LayerNorm(Cell):
         super(_LayerNorm, self).__init__()
         if param_init_type not in [mstype.float32, mstype.float16]:
             raise TypeError(f"param type should in [float32, float16], but found type {type(param_init_type)}")
+        if normalized_shape[0] <= 1024:
+            self.layer_norm = P.LayerNorm(begin_norm_axis=-1,
+                                          begin_params_axis=-1,
+                                          epsilon=eps)
+        self.is_self_defined = normalized_shape[0] > 1024
         self.gamma = Parameter(initializer('ones', normalized_shape, param_init_type), name="gamma",
                                parallel_optimizer=False)
         self.beta = Parameter(initializer('zeros', normalized_shape, param_init_type), name="beta",
@@ -157,22 +219,25 @@ class _LayerNorm(Cell):
         self.sqrt = P.Sqrt()
         self.sub1 = P.Sub()
         self.sub2 = P.Sub()
-        self.add = P.TensorAdd()
+        self.add = P.Add()
         self.eps = eps
         self.mul = P.Mul()
-        self.add2 = P.TensorAdd()
+        self.add2 = P.Add()
         self.real_div = P.RealDiv()
 
     def construct(self, x):
         r"""
           x : batch x seq_length x hidden_size
         """
-        mean = self.mean(x, -1)
-        diff = self.sub1(x, mean)
-        variance = self.mean(self.square(diff), -1)
-        variance_eps = self.sqrt(self.add(variance, self.eps))
-        output = self.real_div(diff, variance_eps)
-        output = self.add2(self.mul(output, self.gamma), self.beta)
+        if self.is_self_defined:
+            mean = self.mean(x, -1)
+            diff = self.sub1(x, mean)
+            variance = self.mean(self.square(diff), -1)
+            variance_eps = self.sqrt(self.add(variance, self.eps))
+            output = self.real_div(diff, variance_eps)
+            output = self.add2(self.mul(output, self.gamma), self.beta)
+        else:
+            output, _, _ = self.layer_norm(x, self.gamma, self.beta)
         return output
 
     def shard(self, strategy):
@@ -189,15 +254,18 @@ class _LayerNorm(Cell):
             >>> net = mindspore.parallel.nn.transformer.LayerNorm(normalized_shape=(1024, 10))
             >>> net.shard(((10, 2, 1),))
         """
-        self.mean.shard(strategy)
-        self.square.shard(strategy)
-        self.sqrt.shard(strategy)
-        self.sub1.shard((strategy[0], strategy[0]))
-        self.sub2.shard((strategy[0], strategy[0]))
-        self.add.shard((strategy[0], ()))
-        self.mul.shard((strategy[0], (1,)))
-        self.add2.shard((strategy[0], (1,)))
-        self.real_div.shard((strategy[0], strategy[0]))
+        if self.is_self_defined:
+            self.mean.shard(strategy)
+            self.square.shard(strategy)
+            self.sqrt.shard(strategy)
+            self.sub1.shard((strategy[0], strategy[0]))
+            self.sub2.shard((strategy[0], strategy[0]))
+            self.add.shard((strategy[0], ()))
+            self.mul.shard((strategy[0], (1,)))
+            self.add2.shard((strategy[0], (1,)))
+            self.real_div.shard((strategy[0], strategy[0]))
+        else:
+            self.layer_norm.shard((strategy[0], (1,), (1,)))
 
         return self
 
@@ -280,7 +348,8 @@ class _Linear(Cell):
         self.expert_num = expert_num
         if self.expert_num > 1:
             self.expert_flag = True
-            self.weight = Parameter(initializer(weight_init, [self.expert_num] + weight_shape), name="weight")
+            self.weight = Parameter(initializer(weight_init, [self.expert_num] + weight_shape, param_init_type),
+                                    name="weight")
             self.matmul = P.BatchMatMul(transpose_b=transpose_b)
         else:
             self.expert_flag = False
@@ -293,7 +362,7 @@ class _Linear(Cell):
                 if bias_init.ndim != 1 or bias_init.shape[0] != out_channels:
                     raise ValueError("Bias init shape error.")
             self.bias = Parameter(initializer(bias_init, [out_channels], param_init_type), name="bias")
-            self.bias_add = P.TensorAdd()
+            self.bias_add = P.Add()
         self.act_name = activation
         self.activation = get_activation(activation) if isinstance(activation, str) else activation
         if activation is not None and not isinstance(self.activation, (Cell, Primitive)):
@@ -376,14 +445,14 @@ class FixedSparseAttention(nn.Cell):
                              only supports 64, 128 for now
 
     Inputs:
-        - **q** - Tensor uery (:class:`mstype.fp16` [batch_size, seq_length, hidden_size]): Sequence of
+        - **q** (Tensor) - Tensor query (:class:`mstype.fp16` [batch_size, seq_length, hidden_size]): Sequence of
           queries to query the context.
-        - **k** - Tensor key (:class:`mstype.fp16` [batch_size, seq_length, hidden_size]): Sequence of
+        - **k** (Tensor) - Tensor key (:class:`mstype.fp16` [batch_size, seq_length, hidden_size]): Sequence of
           queries to query the context.
-        - **v** - Tensor value (:class:`mstype.fp16` [batch size, sequence length, Embedding Size]): Sequence of
-          queries to query the context.
-        - **attention_mask** - Tensor the mask of (:class:`mstype.fp32` [batch_size, seq_length, seq_length]):
-          Lower triangular matrix to pass masked information.
+        - **v** (Tensor) - Tensor value (:class:`mstype.fp16` [batch size, sequence length, Embedding Size]):
+          Sequence of queries to query the context.
+        - **attention_mask** (Tensor) - Float Tensor the mask of (:class:`mstype.fp32`, :class:`mstype.fp16`
+          [batch_size, seq_length, seq_length]): Lower triangular matrix to pass masked information.
 
     Outputs:
         A Tensor. The output of the attention with shape [batch_size, seq_length, hidden_size]
@@ -396,10 +465,10 @@ class FixedSparseAttention(nn.Cell):
         ...                              num_heads=8,
         ...                              size_per_head=64,
         ...                              block_size=64)
-        >>> q = Tensor(np.ones((2, 1024, 8*64)), dtype.float16)
-        >>> k = Tensor(np.ones((2, 1024, 8*64)), dtype.float16)
-        >>> v = Tensor(np.ones((2, 1024, 8*64)), dtype.float16)
-        >>> attention_mask = Tensor(np.ones((2, 1024, 1024)), dtype.float16)
+        >>> q = Tensor(np.ones((2, 1024, 8*64)), mstype.float16)
+        >>> k = Tensor(np.ones((2, 1024, 8*64)), mstype.float16)
+        >>> v = Tensor(np.ones((2, 1024, 8*64)), mstype.float16)
+        >>> attention_mask = Tensor(np.ones((2, 1024, 1024)), mstype.float32)
         >>> output = model(q, k, v, attention_mask)
         >>> print(output.shape)
         (2, 1024, 512)
@@ -550,7 +619,7 @@ class FixedSparseAttention(nn.Cell):
         _check_input_dtype(F.dtype(v), "v", [mstype.float16], self.cls_name)
         _check_shape_equal(F.shape(attention_mask), "attention_mask", self.cls_name,
                            [self.batch_size, self.seq_length, self.seq_length])
-        _check_input_dtype(F.dtype(attention_mask), "attention_mask", [mstype.float32], self.cls_name)
+        _check_input_dtype(F.dtype(attention_mask), "attention_mask", [mstype.float32, mstype.float16], self.cls_name)
 
         q, k, v = self._transpose_inputs(q, k, v)
         local_mask, global_mask = self._generate_attention_mask(attention_mask)
@@ -568,252 +637,3 @@ class FixedSparseAttention(nn.Cell):
             (-1, self.seq_length, self.size_per_head * self.num_heads))
 
         return attention_merge
-
-
-class _CumSum(Cell):
-    r"""
-        A layer used to calculate cumulative summation of a tensor along a dimension.
-
-        Inputs:
-            - **expert_mask** (Tensor) - Tensor of shape :math:`(expert\_parallel, tokens\_per\_device,
-            expert\_dim)`.
-
-        Outputs:
-            Tensor of shape :math:`(expert\_parallel, tokens\_per\_device, expert\_dim)`.
-    """
-
-    def __init__(self, config):
-        super(_CumSum, self).__init__()
-        dp = config.data_parallel
-        self.range = P.Range().shard(((1,),))
-        self.reshape = P.Reshape()
-        self.matmul = P.MatMul().shard(((dp, 1), (1, 1)))
-        self.shape = P.Shape()
-        self.cast = P.Cast()
-
-        self.transpose = P.Transpose().shard(((dp, 1, 1),))
-        self.transpose2 = P.Transpose().shard(((1, 1),))
-        self.transpose3 = P.Transpose().shard(((dp, 1, 1),))
-        self.expand = P.ExpandDims().shard(((1,),))
-        self.greater = P.Greater().shard(((1, 1), (1, 1)))
-
-        self.start = Tensor(0, mstype.int32)
-        self.limit = Tensor(0, mstype.int32)
-        self.delta = Tensor(1, mstype.int32)
-        self.add = P.TensorAdd().shard(((1,), ()))
-
-    def construct(self, expert_mask):
-        # origin_shape: (expert_parallel, tokens_per_device, self.expert_dim)
-        origin_shape = self.shape(expert_mask)
-        tokens_per_device = origin_shape[1]
-        # expert_mask_trans's shape: (expert_parallel, self.expert_dim, tokens_per_device)
-        expert_mask_trans = self.transpose(expert_mask, (0, 2, 1))
-        # expert_mask_reshaped's shape: (expert_parallel*self.expert_dim, tokens_per_device)
-        expert_mask_reshaped = self.reshape(expert_mask_trans, (-1, tokens_per_device))
-
-        one_dim = self.expand(self.range(self.start, self.add(self.limit, tokens_per_device), self.delta), 0)
-        other_dim = self.transpose2(one_dim, (1, 0))
-        # up_tri_matrix's shape: (tokens_per_device, tokens_per_device)
-        up_tri_matrix = self.greater(one_dim, other_dim)
-        up_tri_matrix = self.cast(up_tri_matrix, mstype.float32)
-
-        # cum_sum's shape: (expert_parallel*self.expert_dim, tokens_per_device)
-        cum_sum = self.matmul(expert_mask_reshaped, up_tri_matrix)
-        # cum_sum's shape: (expert_parallel, self.expert_dim, tokens_per_device)
-        cum_sum = self.reshape(cum_sum, (origin_shape[0], origin_shape[2], tokens_per_device))
-        # cum_sum's shape: (expert_parallel, tokens_per_device, self.expert_dim)
-        cum_sum = self.transpose3(cum_sum, (0, 2, 1))
-        return cum_sum
-
-
-@constexpr
-def calculate_expert_capacity(k, tokens_per_device, capacity_factor, expert_dim):
-    return math.ceil(k * tokens_per_device * capacity_factor / expert_dim)
-
-
-class Router(Cell):
-    r"""
-        A router backbone used to calculate logits of each token, which should be cascaded by router implementations
-        mapping tokens to experts.
-
-        Args:
-            d_model (int): The hidden size of each token.
-            moe_config(MoEConfig): The configuration of MoE (Mixture of Expert).
-            routing_policy: The policy of mapping tokens to experts. Default: SwitchRouter
-            training (bool): The value indicating whether is in training phase.
-            parallel_config: The parallel-related configuration.
-        Inputs:
-            - **input_tensor** (Tensor) - Tensor of shape :math:`(expert\_parallel, tokens\_per\_device,
-            hidden\_size)`.
-
-        Outputs:
-            Tensor of shape :math:`(expert\_parallel, tokens\_per\_device, expert\_dim)`.
-    """
-
-    def __init__(self,
-                 d_model,
-                 moe_config,
-                 routing_policy=None,
-                 training=True,
-                 parallel_config=None):
-        super(Router, self).__init__()
-        dp = parallel_config.data_parallel
-        self.d_model = d_model
-        self.expert_dim = moe_config.expert_num
-        self.capacity_factor = moe_config.capacity_factor
-        self.training = training
-        self.routing_policy = routing_policy
-        self.noisy_policy = moe_config.noisy_policy  # candidate: ["jitter", "rsample", "None"]
-        self.noisy_epsilon = moe_config.noisy_epsilon
-        self.noise = Tensor(np.random.uniform(1 - self.noisy_epsilon, 1 + self.noisy_epsilon, (d_model,)))
-
-        self.dense = Dense(in_channels=self.d_model, out_channels=self.expert_dim, has_bias=False)
-        self.dense.matmul.shard(((dp, 1), (1, 1)))
-        self.mul = P.Mul().shard(((dp, 1, 1), (dp,)))
-        self.cast = P.Cast()
-
-        if self.routing_policy is None:
-            self.router = SwitchRouter(d_model=d_model, moe_config=moe_config, training=training,
-                                       parallel_config=parallel_config)
-        else:
-            self.router = routing_policy
-
-    def construct(self, input_tensor):
-        input_tensor = self.cast(input_tensor, mstype.float32)
-        if self.noisy_policy == "jitter" and self.training is True:
-            # Here, we temporarily implement the multiplicative jitter this way,
-            # for the lack of UniforReal parallel operator.
-            input_tensor = self.mul(input_tensor, self.noise)
-
-        router_logits = self.dense(input_tensor)
-        return self.router(router_logits)
-
-
-class SwitchRouter(Cell):
-    r"""
-        A router implementation which maps each tokens to the top1 expert.
-        Reference: https://github.com/tensorflow/mesh/blob/master/mesh_tensorflow/transformer/moe.py
-
-        Args:
-            d_model (int): The hidden size of each token.
-            moe_config(MoEConfig): The configuration of MoE (Mixture of Expert).
-            training (bool): The value indicating whether is in training phase.
-            config: The parallel-related configuration.
-        Inputs:
-            - **input_tensor** (Tensor) - Tensor of shape :math:`(expert\_parallel, tokens\_per\_device,
-            hidden\_size)`.
-
-        Outputs:
-            Tensor of shape :math:`(expert\_parallel, tokens\_per\_device, expert\_dim, expert\_capacity)`,
-            Tensor of shape :math:`(expert\_parallel, tokens\_per\_device, expert\_dim, expert\_capacity)`,
-            Tensor of shape :math:`(1)`.
-    """
-
-    def __init__(self,
-                 d_model,
-                 moe_config,
-                 training=True,
-                 parallel_config=None):
-        super(SwitchRouter, self).__init__()
-        dp = parallel_config.data_parallel
-        self.d_model = d_model
-        self.expert_dim = moe_config.expert_num
-        self.capacity_factor = moe_config.capacity_factor
-        self.training = training
-        self.expert_parallel = dp
-        self.noisy_policy = moe_config.noisy_policy
-        self.cast = P.Cast()
-        self.reshape = P.Reshape()
-        self.shape = P.Shape()
-        self.softmax = P.Softmax(axis=-1).shard(((dp, 1, 1,),))
-        self.argmax = P.ArgMaxWithValue(axis=-1, keep_dims=False).shard(((dp, 1, 1),))
-
-        self.onehot = P.OneHot().shard(((dp, 1, 1), (), ()))
-        self.onehot2 = P.OneHot().shard(((dp, 1, 1), (), ()))
-        self.onehot3 = P.OneHot().shard(((dp, 1, 1, 1), (), ()))
-        self.on_value = Tensor(1.0, mstype.float32)
-        self.off_value = Tensor(0.0, mstype.float32)
-
-        self.reduce_mean = P.ReduceMean(keep_dims=False).shard(((dp, 1, 1),))
-        self.reduce_mean2 = P.ReduceMean(keep_dims=False).shard(((dp, 1, 1),))
-        self.reduce_mean3 = P.ReduceMean(keep_dims=False).shard(((dp, 1),))
-        self.mul = P.Mul().shard(((dp, 1), (dp, 1)))
-        self.mul2 = P.Mul().shard(((1,), ()))
-        self.mul3 = P.Mul().shard(((1,), ()))
-        self.mul4 = P.Mul().shard(((dp, 1, 1), (dp, 1, 1)))
-        self.mul5 = P.Mul().shard(((dp, 1, 1), (dp, 1, 1)))
-        self.mul6 = P.Mul().shard(((dp, 1), (dp, 1)))
-        self.mul7 = P.Mul().shard(((dp, 1), (dp, 1)))
-        self.mul8 = P.Mul().shard(((dp, 1, 1), (dp, 1, 1)))
-        self.mul9 = P.Mul().shard(((dp, 1, 1, 1), (dp, 1, 1, 1)))
-
-        self.cumsum = _CumSum(config=parallel_config)
-        self.less = P.Less().shard(((dp, 1, 1), ()))
-        self.reduce_sum = P.ReduceSum(keep_dims=False).shard(((dp, 1, 1),))
-        self.expand = P.ExpandDims().shard(((dp, 1),))
-        self.expand2 = P.ExpandDims().shard(((dp, 1, 1),))
-
-    def _auxiliary_loss(self, expert_mask, router_prob):
-        """
-        Computing the load balance loss.
-        """
-        # density_1's shape: (expert_parallel, self.expert_dim)
-        density_1 = self.reduce_mean(expert_mask, 1)
-        # density_1_proxy's shape: (expert_parallel, self.expert_dim)
-        density_1_proxy = self.reduce_mean2(router_prob, 1)
-        loss = self.mul(density_1, density_1_proxy)
-        loss = self.reduce_mean3(loss)
-        loss = self.mul3(self.mul2(loss, self.expert_dim), self.expert_dim)
-        return loss
-
-    def _maskout_overflowed_tokens(self, expert_mask, expert_capacity, expert_gate):
-        """
-        Keeping only the tokens that fit within expert_capacity.
-        """
-        cumsum = self.cumsum(expert_mask)
-        # position_in_expert's shape: (expert_parallel, tokens_per_device, self.expert_dim)
-        position_in_expert = self.mul4(cumsum, expert_mask)
-        less_result = self.less(position_in_expert, expert_capacity)
-        # expert_mask's shape: (expert_parallel, tokens_per_device, self.expert_dim)
-        expert_mask = self.mul5(less_result, expert_mask)
-        # expert_mask_flat's shape: (expert_parallel, tokens_per_device)
-        expert_mask_flat = self.reduce_sum(expert_mask, -1)
-
-        # Mask out the experts that have overflowed the expert_capacity.
-        # expert_gate's shape: (expert_parallel, tokens_per_device)
-        expert_gate = self.mul6(expert_gate, expert_mask_flat)
-        return expert_gate, expert_mask_flat, position_in_expert
-
-    def construct(self, router_logits):
-        router_logits_shape = self.shape(router_logits)
-        router_logits = self.reshape(router_logits, (-1, router_logits_shape[-1]))
-        logits_shape = self.shape(router_logits)
-        tokens_per_device = logits_shape[0] / self.expert_parallel
-        expert_capacity = calculate_expert_capacity(1, tokens_per_device, self.capacity_factor, self.expert_dim)
-        router_logits = self.reshape(router_logits, (self.expert_parallel, tokens_per_device, self.expert_dim))
-        # Currently, lack of gumbel sampler for router_logits.
-
-        # Probabilities for each token of what expert is should be sent to
-        router_prob = self.softmax(router_logits)
-        # shape is : (expert_parallel, tokens_per_device)
-        expert_index, expert_gate = self.argmax(router_prob)
-        # expert_mask's shape: (expert_parallel, tokens_per_device, self.expert_dim)
-        expert_mask = self.onehot(expert_index, self.expert_dim, self.on_value, self.off_value)
-
-        # Computing the load balance loss:
-        loss = self._auxiliary_loss(expert_mask, router_prob)
-
-        expert_gate, expert_mask_flat, position_in_expert = \
-            self._maskout_overflowed_tokens(expert_mask, expert_capacity, expert_gate)
-
-        # combine_tensor's shape: (expert_parallel, tokens_per_device)
-        combine_tensor = self.mul7(expert_gate, expert_mask_flat)
-        # combine_tensor's shape: (expert_parallel, tokens_per_device, self.expert_dim)
-        combine_tensor = self.mul8(self.expand(combine_tensor, -1),
-                                   self.onehot2(expert_index, self.expert_dim, self.on_value, self.off_value))
-        # combine_tensor's shape: (expert_parallel, tokens_per_device, self.expert_dim, self.expert_capacity)
-        combine_tensor = self.mul9(self.expand2(combine_tensor, -1),
-                                   self.onehot3(self.cast(position_in_expert, mstype.int32), expert_capacity,
-                                                self.on_value, self.off_value))
-        dispatch_tensor = self.cast(combine_tensor, mstype.bool_)
-        return dispatch_tensor, combine_tensor, loss

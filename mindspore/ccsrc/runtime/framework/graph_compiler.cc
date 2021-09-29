@@ -261,6 +261,7 @@ void UpdateDeviceAddressForInplaceNode(const KernelGraphPtr &graph) {
 }
 
 void SetSummaryNodesRefCount(const KernelGraph *graph) {
+  MS_EXCEPTION_IF_NULL(graph);
   if (!graph->summary_node_exist()) {
     return;
   }
@@ -313,6 +314,28 @@ GraphId GraphCompiler::CompileGraph(const AnfNodePtrList &nodes, const AnfNodePt
   return CompileGraphImpl(graph, device_context);
 }
 
+GraphId GraphCompiler::CompileGraph(const FuncGraphPtr &func_graph, const DeviceContext *device_context) {
+  MS_EXCEPTION_IF_NULL(session_);
+  MS_EXCEPTION_IF_NULL(func_graph);
+  // Generate kernel graph.
+  std::vector<KernelGraphPtr> all_graphs;
+  KernelGraphPtr root_graph = session_->ConstructKernelGraph(func_graph, &all_graphs);
+  MS_EXCEPTION_IF_NULL(root_graph);
+  for (const auto &graph : all_graphs) {
+    MS_EXCEPTION_IF_NULL(graph);
+    graph->set_root_graph_id(root_graph->graph_id());
+  }
+
+  // Cache the backend graph output nodes to front nodes with output index.
+  auto output = func_graph->output();
+  MS_EXCEPTION_IF_NULL(output);
+  auto backend_node = root_graph->GetBackendAnfByFrontAnf(output);
+  MS_EXCEPTION_IF_NULL(backend_node);
+  root_graph->CacheGraphOutputToFrontNodeWithIndex(backend_node, output);
+
+  return CompileGraphImpl(root_graph, device_context);
+}
+
 GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const DeviceContext *device_context) const {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(device_context);
@@ -339,6 +362,10 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   // Adjust kernel graph before run graph.
   device_context->PreprocessBeforeRunGraph(graph);
 
+  // Set the graph sink flag.
+  auto is_sink = device_context->IsGraphSink(graph);
+  graph->set_is_sink(is_sink);
+
   MS_LOG(INFO) << "Get graph outputs after optimizer, graph id: " << graph->graph_id();
   auto outputs_after_optimizer = AnfAlgo::GetAllOutputWithIndex(graph->output());
   // Update the output map of kernel graph by modified output nodes.
@@ -353,8 +380,9 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
 
   MS_EXCEPTION_IF_NULL(session_);
   session_->InitAllBucket(graph, device_context);
-
+#ifndef ENABLE_SECURITY
   session_->SetSummaryNodes(graph.get());
+#endif
   SetSummaryNodesRefCount(graph.get());
 #ifdef ENABLE_DUMP_IR
   // Dump .pb graph after graph optimization.
@@ -481,6 +509,7 @@ TensorPtr GraphCompiler::GetSingleOpInputTensorByIndex(const CNodePtr &kernel,
 void GraphCompiler::GetSingleOpRunInfoAndGraphInfo(const CNodePtr &kernel, const std::vector<TensorPtr> &input_tensors,
                                                    OpRunInfo *const run_info, GraphInfo *const graph_info) {
   MS_EXCEPTION_IF_NULL(session_);
+  MS_EXCEPTION_IF_NULL(graph_info);
   session_->GetSingleOpRunInfo(kernel, run_info);
   *graph_info = session_->GetSingleOpGraphInfo(kernel, input_tensors);
 }
@@ -525,13 +554,17 @@ const std::vector<KernelWithIndex> &GraphCompiler::GetGraphOutputNodes(GraphId g
 
 void GraphCompiler::RegisterSummaryCallBackFunc(const CallBackFunc &callback) const {
   MS_EXCEPTION_IF_NULL(session_);
+#ifndef ENABLE_SECURITY
   session_->RegisterSummaryCallBackFunc(callback);
+#endif
 }
 
 void GraphCompiler::Summary(const std::vector<KernelGraphPtr> &graphs) const {
   MS_EXCEPTION_IF_NULL(session_);
   for (const auto &graph : graphs) {
+#ifndef ENABLE_SECURITY
     session_->Summary(graph.get());
+#endif
   }
 }
 

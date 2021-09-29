@@ -49,8 +49,13 @@ Status RandomCropAndResizeOp::Compute(const TensorRow &input, TensorRow *output)
   IO_CHECK_VECTOR(input, output);
   if (input.size() != 1) {
     for (size_t i = 0; i < input.size() - 1; i++) {
+      if (input[i]->Rank() != 2 && input[i]->Rank() != 3) {
+        std::string err_msg = "RandomCropAndResizeOp: image shape is not <H,W,C> or <H, W>, but got rank:" +
+                              std::to_string(input[i]->Rank());
+        RETURN_STATUS_UNEXPECTED(err_msg);
+      }
       if (input[i]->shape()[0] != input[i + 1]->shape()[0] || input[i]->shape()[1] != input[i + 1]->shape()[1]) {
-        RETURN_STATUS_UNEXPECTED("RandomCropAndResizeOp: The width and height of the image need to be the same size.");
+        RETURN_STATUS_UNEXPECTED("RandomCropAndResizeOp: Input images must have the same size.");
       }
     }
   }
@@ -61,12 +66,11 @@ Status RandomCropAndResizeOp::Compute(const TensorRow &input, TensorRow *output)
   int crop_height = 0;
   int crop_width = 0;
   for (size_t i = 0; i < input.size(); i++) {
-    CHECK_FAIL_RETURN_UNEXPECTED(input[i]->shape().Size() >= 2,
-                                 "RandomCropAndResize: the image is not <H,W,C> or <H,W>");
+    RETURN_IF_NOT_OK(ValidateImageRank("RandomCropAndResize", input[i]->shape().Size()));
     int h_in = input[i]->shape()[0];
     int w_in = input[i]->shape()[1];
     if (i == 0) {
-      (void)GetCropBox(h_in, w_in, &x, &y, &crop_height, &crop_width);
+      RETURN_IF_NOT_OK(GetCropBox(h_in, w_in, &x, &y, &crop_height, &crop_width));
     }
     RETURN_IF_NOT_OK(CropAndResize(input[i], &(*output)[i], x, y, crop_height, crop_width, target_height_,
                                    target_width_, interpolation_));
@@ -87,7 +91,9 @@ Status RandomCropAndResizeOp::OutputShape(const std::vector<TensorShape> &inputs
   if (!outputs.empty()) {
     return Status::OK();
   }
-  return Status(StatusCode::kMDUnexpectedError, "RandomCropAndResize: invalid input shape");
+  return Status(StatusCode::kMDUnexpectedError,
+                "RandomCropAndResize: invalid input shape, expected 2D or 3D input, but got input dimension is: " +
+                  std::to_string(inputs[0].Rank()));
 }
 Status RandomCropAndResizeOp::GetCropBox(int h_in, int w_in, int *x, int *y, int *crop_height, int *crop_width) {
   CHECK_FAIL_RETURN_UNEXPECTED(crop_height != nullptr, "crop_height is nullptr.");

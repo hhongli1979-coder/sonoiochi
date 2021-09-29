@@ -28,6 +28,7 @@ from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
 from ... import context
 
+
 class LossBase(Cell):
     """
     Base class for other losses.
@@ -123,6 +124,7 @@ def _check_is_tensor(param_name, input_data, cls_name):
     if input_data is not None and not isinstance(F.typeof(input_data), mstype.tensor_type):
         raise TypeError(f"For '{cls_name}', the '{param_name}' should be '{mstype.tensor_type}', "
                         f"but got '{F.typeof(input_data)}'")
+
 
 class L1Loss(LossBase):
     r"""
@@ -580,6 +582,7 @@ class SoftmaxCrossEntropyWithLogits(LossBase):
         x = self.softmax_cross_entropy(logits, labels)[0]
         return self.get_loss(x)
 
+
 @constexpr
 def _check_label_dtype(labels_dtype, cls_name):
     """Internal function, used to check whether the data type of labels meets the requirements."""
@@ -699,7 +702,7 @@ class MultiClassDiceLoss(LossBase):
         ValueError: If `weights` is a tensor, but its dimension is not 2.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> loss = nn.MultiClassDiceLoss(weights=None, ignore_indiex=None, activation="softmax")
@@ -988,7 +991,7 @@ class BCELoss(LossBase):
         L = \{l_1,\dots,l_N\}^\top, \quad
         l_n = - w_n \left[ y_n \cdot \log x_n + (1 - y_n) \cdot \log (1 - x_n) \right]
 
-    Then,
+    where N is the batch size. Then,
 
     .. math::
         \ell(x, y) = \begin{cases}
@@ -998,8 +1001,10 @@ class BCELoss(LossBase):
         \end{cases}
 
     Note:
-        Note that the predicted labels should always be the output of sigmoid and the true labels should be numbers
-        between 0 and 1.
+        Note that the predicted labels should always be the output of sigmoid. Because it is a two-class
+        classification, the true labels should be numbers between 0 and 1.
+        And if input is either 0 or 1, one of the log terms would be mathematically undefined in the above loss
+        equation.
 
     Args:
         weight (Tensor, optional): A rescaling weight applied to the loss of each batch element.
@@ -1095,7 +1100,7 @@ class CosineEmbeddingLoss(LossBase):
         ValueError: If `margin` is not in range [-1, 1].
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> logits_x1 = Tensor(np.array([[0.3, 0.8], [0.4, 0.3]]), mindspore.float32)
@@ -1203,9 +1208,9 @@ class BCEWithLogitsLoss(LossBase):
         super(BCEWithLogitsLoss, self).__init__()
         self.bce_with_logits_loss = P.BCEWithLogitsLoss(reduction=reduction)
         if isinstance(weight, Parameter):
-            raise TypeError(f"For '{self.cls_name}', the 'weight' can not be a parameter.")
+            raise TypeError(f"For '{self.cls_name}', the 'weight' can not be a Parameter.")
         if isinstance(pos_weight, Parameter):
-            raise TypeError(f"For '{self.cls_name}', the 'pos_weight' can not be a parameter.")
+            raise TypeError(f"For '{self.cls_name}', the 'pos_weight' can not be a Parameter.")
         self.weight = weight
         self.pos_weight = pos_weight
         self.ones = P.OnesLike()
@@ -1228,7 +1233,7 @@ class BCEWithLogitsLoss(LossBase):
 
 @constexpr
 def _check_ndim(logits_nidm, labels_ndim, prime_name=None):
-    '''Internal function, used to check whether the dimension of logits and labels meets the requirements。'''
+    '''Internal function, used to check whether the dimension of logits and labels meets the requirements.'''
     msg_prefix = f'For \'{prime_name}\', the' if prime_name else "The"
     if logits_nidm < 2 or logits_nidm > 4:
         raise ValueError(f"{msg_prefix} dimensions of 'logits' should be in [2, 4], but got"
@@ -1248,8 +1253,9 @@ def _check_channel_and_shape(logits, labels, prime_name=None):
     if logits == 1:
         raise ValueError(f"{msg_prefix} single channel prediction is not supported, but got {logits}.")
     if labels not in (1, logits):
-        raise ValueError(f"{msg_prefix} 'labels' must have a channel or the same shape as 'logits'."
-                         f"If it has a channel, it should be the range [0, C-1], where C is the number of classes "
+        raise ValueError(f"{msg_prefix} channel of 'labels' must be one or the 'labels' must be the same as that of "
+                         f"the 'logits'. If there is only one channel, its value should be in the range [0, C-1], "
+                         f"where C is the number of classes "
                          f"inferred from 'logits': C={logits}, but got 'labels': {labels}.")
 
 

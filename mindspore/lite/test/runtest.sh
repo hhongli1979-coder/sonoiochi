@@ -13,6 +13,7 @@ mkdir -pv ${CUR_DIR}/do_test
 cd ${CUR_DIR}/do_test
 cp ${BUILD_DIR}/test/lite-test ./
 cp ${BUILD_DIR}/googletest/googlemock/gtest/libgtest.so ./
+cp ${BUILD_DIR}/googletest/googlemock/gtest/libgmock.so ./
 ls -l *.so*
 export LD_LIBRARY_PATH=./:${TENSORRT_PATH}/lib:${CUDA_HOME}/lib64:${LD_LIBRARY_PATH}
 
@@ -94,6 +95,9 @@ echo 'run custom delegate st test'
 
 echo 'runtime pass'
 ./lite-test --gtest_filter="RuntimePass.*"
+
+echo 'Optimize Allocator'
+./lite-test --gtest_filter="OptAllocator.*"
 
 echo 'Runtime config file test'
 ./lite-test --gtest_filter="MixDataTypeTest.Config1"

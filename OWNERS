@@ -3,7 +3,6 @@ approvers:
 - guoqi1024
 - baochong
 - zhaizhiqiang
-- leonwanghui
 
 files:
   "akg":
@@ -16,8 +15,12 @@ files:
     approvers:
     - zhoufeng54
     - jjfeing
+    - guoqi1024
+    - baochong
 
   "version.txt":
     approvers:
     - zhoufeng54
     - jjfeing
+    - guoqi1024
+    - baochong

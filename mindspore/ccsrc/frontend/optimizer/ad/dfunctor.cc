@@ -39,7 +39,6 @@ namespace ad {
 std::unordered_map<FuncGraphPtr, DFunctorPtr> DFunctor::func_graph_to_functor_;
 std::unordered_map<AnfNodePtr, AdjointPtr> DFunctor::anfnode_to_adjoin_definition_;
 
-std::shared_ptr<PynativeDFunctor> py_dfunctor = std::make_shared<PynativeDFunctor>();
 bool lift_fv_before_grad = true;
 
 DFunctor::DFunctor(const FuncGraphPtr &primal_graph, const pipeline::ResourceBasePtr &resources)
@@ -187,6 +186,42 @@ static bool HasSideEffectBackProp(const CNodePtr &cnode) {
   return false;
 }
 
+AnfNodePtr HandleRealToComplex(const AnfNodePtr &input, const CNodePtr &din, FuncGraphPtr fg) {
+  MS_EXCEPTION_IF_NULL(input);
+  TypePtr input_type = input->Type();
+  if (input_type == nullptr || !input_type->isa<TensorType>()) {
+    return din;
+  }
+  input_type = input_type->cast<TensorTypePtr>()->element();
+  MS_EXCEPTION_IF_NULL(input_type);
+  if (input_type->type_id() == kNumberTypeComplex64 || input_type->type_id() == kNumberTypeComplex128) {
+    return din;
+  }
+
+  MS_EXCEPTION_IF_NULL(din);
+  // If we can not get the dtype of din, we insert real op ignoring din's dtype,
+  // and eliminate it in "real_op_elimiate" pass.
+  MS_EXCEPTION_IF_NULL(fg);
+  if (din->abstract() == nullptr) {
+    return fg->NewCNode({NewValueNode(prim::kPrimReal), din});
+  }
+
+  TypePtr din_type = din->Type();
+  if (din_type == nullptr || !din_type->isa<TensorType>()) {
+    return din;
+  }
+  din_type = din_type->cast<TensorTypePtr>()->element();
+  MS_EXCEPTION_IF_NULL(din_type);
+  if (din_type->type_id() != kNumberTypeComplex64 && din_type->type_id() != kNumberTypeComplex128) {
+    return din;
+  }
+  AnfNodePtr new_din = fg->NewCNode({NewValueNode(prim::kPrimReal), din});
+  AbstractBasePtr abs = std::make_shared<abstract::AbstractTensor>(
+    abstract::AbstractTensor(input_type, input->abstract()->GetShapeTrack()));
+  new_din->set_abstract(abs);
+  return new_din;
+}
+
 void DFunctor::BackPropagate(const CNodePtr &cnode_morph, const CNodePtr &k_app, const AdjointPtr &node_adjoint) {
   auto bprop =
     k_graph_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), k_app, NewValueNode(static_cast<int64_t>(1))});
@@ -210,6 +245,14 @@ void DFunctor::BackPropagate(const CNodePtr &cnode_morph, const CNodePtr &k_app,
   for (size_t i = 0; i < cnode_morph->size(); i++) {
     auto din = tape_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), bprop_app, NewValueNode(SizeToLong(i))});
     auto input = cnode_morph->input(i);
+    // Skip HookBackward op
+    if (IsPrimitiveCNode(input, prim::kPrimHookBackward)) {
+      auto inp_i = input->cast<CNodePtr>();
+      input = inp_i->input(1);
+    }
+    auto din_with_real = HandleRealToComplex(input, din, tape_);
+    MS_EXCEPTION_IF_NULL(din_with_real);
+    din = din_with_real->cast<CNodePtr>();
     // Backprop sens wrt fvs.
     if (IsValueNode<FuncGraph>(input)) {
       auto func_graph = GetValueNode<FuncGraphPtr>(input);
@@ -257,6 +300,13 @@ AdjointPtr DFunctor::MapMorphism(const AnfNodePtr &morph) {
   std::vector<AdjointPtr> param_adjoints;
   for (size_t i = 0; i < cnode_morph->size(); i++) {
     auto node = cnode_morph->input(i);
+    // Skip HookBackward op
+    if (IsPrimitiveCNode(node, prim::kPrimHookBackward)) {
+      auto input_i = node->cast<CNodePtr>();
+      MS_LOG(WARNING)
+        << "Hook operation does not work in graph mode or ms_function, it will be eliminated during compilation.";
+      node = input_i->input(1);
+    }
     AdjointPtr node_adjoint = nullptr;
     auto node_adjoint_iter = anfnode_to_adjoin_.find(node);
     if (node_adjoint_iter != anfnode_to_adjoin_.end()) {
@@ -283,7 +333,7 @@ AdjointPtr DFunctor::MapMorphism(const AnfNodePtr &morph) {
     auto pynative_exec = pynative::PynativeExecutor::GetInstance();
     auto grad_exec = pynative_exec->grad_executor();
     if (grad_exec->eliminate_forward()) {
-      py_dfunctor->ReplaceEquivdout(k_app, cnode_morph);
+      PynativeDFunctor::ReplaceEquivdout(k_app, cnode_morph);
       cnode_morph->clear_inputs_value();
     }
   }
@@ -292,10 +342,11 @@ AdjointPtr DFunctor::MapMorphism(const AnfNodePtr &morph) {
     param_adjoints[i]->RegisterKUser(k_app, i);
   }
   // Do forward computation
-  auto foward_app =
+  auto forward_app =
     k_graph_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), k_app, NewValueNode(static_cast<int64_t>(0))});
+  forward_app->set_user_data<abstract::AbstractBase>("primal_abstract", cnode_morph->abstract());
   // K:: cnode -> forward_app
-  auto node_adjoint = std::make_shared<Adjoint>(morph, foward_app, tape_);
+  auto node_adjoint = std::make_shared<Adjoint>(morph, forward_app, tape_);
   UpdateAdjoint(node_adjoint);
   anfnode_to_adjoin_[morph] = node_adjoint;
   if (cnode_morph->stop_gradient()) {
@@ -417,11 +468,19 @@ void DFunctor::MapMorphism() {
 
   // Handle free morphism before output, because in some case, free morphism might depend on output's fv tangent
   MapFreeMorphism();
+  // Skip HookBackward when it is the output node.
+  auto output_node = primal_graph_->output();
+  if (IsPrimitiveCNode(output_node, prim::kPrimHookBackward)) {
+    auto output_cnode = output_node->cast<CNodePtr>();
+    MS_LOG(WARNING)
+      << "Hook operation does not work in graph mode or ms_function, it will be eliminated during compilation.";
+    output_node = output_cnode->input(1);
+  }
   // Handle morphism from output.
-  (void)MapMorphism(primal_graph_->output());
+  (void)MapMorphism(output_node);
 
-  // Construct K for primal_graph_
-  auto output_adjoint = anfnode_to_adjoin_.find(primal_graph_->output());
+  // Construct K for primal_graph_.
+  auto output_adjoint = anfnode_to_adjoin_.find(output_node);
   // Attach dout_ parameter to output_adjoint.
   output_adjoint->second->AccumulateDout(dout_);
 
@@ -612,7 +671,9 @@ void DFunctor::MapValueObject() {
 
     AdjointPtr adjoint = nullptr;
     if (IsValueNode<Primitive>(node)) {  // Primitive.
-      if (GetValueNode<PrimitivePtr>(node) == prim::kPrimReturn) {
+      auto prim = GetValueNode<PrimitivePtr>(node);
+      if (GetValueNode<PrimitivePtr>(node) == prim::kPrimReturn ||
+          (prim->Hash() == prim::kPrimHookBackward->Hash() && prim->name() == prim::kPrimHookBackward->name())) {
         continue;
       }
       MS_LOG(DEBUG) << "Map Primitive node " << node->DebugString() << ".";

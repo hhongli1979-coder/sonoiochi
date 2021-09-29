@@ -50,10 +50,9 @@ void AscendMemoryPool::Init(uint8_t *device_mem_base, uint64_t device_mem_size, 
 size_t AscendMemoryPool::CalMemBlockAllocSize(size_t size) {
   auto device_free_mem_size = free_mem_size();
   if (device_free_mem_size < size) {
-    MS_LOG(EXCEPTION) << "Memory not enough: current free memory size[" << device_free_mem_size
-                      << "] is smaller than required size[" << size << "], dynamic offset ["
-                      << graph_dynamic_mem_offset_ << "] memory pool offset["
-                      << device_mem_size_ - device_mem_pool_offset_ << "])";
+    MS_LOG(WARNING) << "Memory not enough: current free memory size[" << device_free_mem_size
+                    << "] is smaller than required size[" << size << "], dynamic offset [" << graph_dynamic_mem_offset_
+                    << "] memory pool offset[" << device_mem_size_ - device_mem_pool_offset_ << "])";
     return 0;
   }
   auto alloc_mem_size = ASCEND_DYNAMIC_MEM_ALLOC_UNIT_SIZE;
@@ -86,9 +85,11 @@ size_t AscendMemoryPool::AllocDeviceMem(size_t size, DeviceMemPtr *addr) {
   }
 
   if (device_mem_pool_offset_ - size < graph_dynamic_mem_offset_) {
-    MS_LOG(EXCEPTION) << "Failed to alloc memory pool memory, the current device_mem_pool_offset_ ["
+    MS_LOG(EXCEPTION) << "Out of Memory!!! Failed to alloc memory pool memory, the current device_mem_pool_offset_ ["
                       << device_mem_pool_offset_ << "], current graph_dynamic_mem_offset_ " << graph_dynamic_mem_offset_
-                      << "], need memory size [" << size << "]";
+                      << "], need memory size [" << size
+                      << "]. Please try to reduce 'batch_size' or check whether exists extra large shape. More details "
+                         "can be found in MindSpore's FAQ with keyword 'Out of Memory'.";
   }
   device_mem_pool_offset_ -= size;
   *addr = device_mem_pool_base_ + device_mem_pool_offset_;
@@ -106,6 +107,7 @@ bool AscendMemoryPool::FreeDeviceMem(const DeviceMemPtr &addr) {
 void AscendMemoryPool::ResetIdleMemBuf() {
   auto idle_mem_buf_map = DynamicMemPoolBestFit::global_idle_mem_buf_map();
   for (auto &it : idle_mem_buf_map) {
+    MS_EXCEPTION_IF_NULL(it.second);
     (void)rtMemset(it.second->device_addr_, it.first, 0, it.first);
   }
 }

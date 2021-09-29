@@ -66,7 +66,7 @@ from .validators import check_batch, check_shuffle, check_map, check_filter, che
     check_bucket_batch_by_length, check_cluedataset, check_save, check_csvdataset, check_paddeddataset, \
     check_tuple_iterator, check_dict_iterator, check_schema, check_to_device_send, check_flickr_dataset, \
     check_sb_dataset, check_flowers102dataset, check_cityscapes_dataset, check_usps_dataset, check_div2k_dataset, \
-    check_sbu_dataset
+    check_sbu_dataset, check_qmnist_dataset
 from ..core.config import get_callback_timeout, _init_device_info, get_enable_shared_mem, get_num_parallel_workers, \
     get_prefetch_size
 from ..core.datatypes import mstype_to_detype, mstypelist_to_detypelist
@@ -428,7 +428,8 @@ class Dataset:
 
     @check_batch
     def batch(self, batch_size, drop_remainder=False, num_parallel_workers=None, per_batch_map=None,
-              input_columns=None, output_columns=None, column_order=None, pad_info=None, python_multiprocessing=False):
+              input_columns=None, output_columns=None, column_order=None, pad_info=None,
+              python_multiprocessing=False, max_rowsize=16):
         """
         Combine batch_size number of consecutive rows into batches.
 
@@ -470,6 +471,8 @@ class Dataset:
                 (default=None).
             python_multiprocessing (bool, optional): Parallelize Python function per_batch_map with multi-processing.
                 This option could be beneficial if the function is computational heavy (default=False).
+            max_rowsize(int, optional): Maximum size of row in MB that is used for shared memory allocation to copy
+               data between processes.  This is only used if python_multiprocessing is set to True (default=16).
 
         Returns:
             BatchDataset, dataset batched.
@@ -492,7 +495,7 @@ class Dataset:
             >>> dataset = dataset.batch(batch_size=8, input_columns=["image"], per_batch_map=np_resize)
         """
         return BatchDataset(self, batch_size, drop_remainder, num_parallel_workers, per_batch_map, input_columns,
-                            output_columns, column_order, pad_info, python_multiprocessing)
+                            output_columns, column_order, pad_info, python_multiprocessing, max_rowsize)
 
     @check_sync_wait
     def sync_wait(self, condition_name, num_batch=1, callback=None):
@@ -626,7 +629,7 @@ class Dataset:
 
     @check_map
     def map(self, operations, input_columns=None, output_columns=None, column_order=None,
-            num_parallel_workers=None, python_multiprocessing=False, cache=None, callbacks=None):
+            num_parallel_workers=None, python_multiprocessing=False, cache=None, callbacks=None, max_rowsize=16):
         """
         Apply each operation in operations to this dataset.
 
@@ -666,6 +669,8 @@ class Dataset:
             cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
                 (default=None, which means no cache is used).
             callbacks (DSCallback, list[DSCallback], optional): List of Dataset callbacks to be called (Default=None).
+            max_rowsize(int, optional): Maximum size of row in MB that is used for shared memory allocation to copy
+               data between processes.  This is only used if python_multiprocessing is set to True (default=16).
 
 
         Returns:
@@ -759,7 +764,7 @@ class Dataset:
         """
 
         return MapDataset(self, operations, input_columns, output_columns, column_order, num_parallel_workers,
-                          python_multiprocessing, cache, callbacks)
+                          python_multiprocessing, cache, callbacks, max_rowsize)
 
     @check_filter
     def filter(self, predicate, input_columns=None, num_parallel_workers=None):
@@ -2085,7 +2090,7 @@ class BatchDataset(Dataset):
         pad_info (dict, optional): Whether to perform padding on selected columns. pad_info={"col1":([224,224],0)}
             will pad column with name "col1" to a tensor of size [224,224] and fill the missing with 0.
         max_rowsize(int, optional): Maximum size of row in MB that is used for shared memory allocation to copy
-            data between processes.  This is only used if python_multiprocessing is set to True (default 16 MB).
+            data between processes.  This is only used if python_multiprocessing is set to True (default=16).
 
     """
 
@@ -2426,11 +2431,12 @@ def wait_pid():
         # waitpid may be failed for some reasons so we ignore this error
         pass
 
+
 # Dataset need _watch_dog thread to monitoring fork multi-processing,
 # and thread can't be a member function otherwise python won't collect and release resources.
 def _watch_dog(eot, pids):
     """
-    This thread is for monitoring subprocesses forked by BatchDataset
+    This thread is for monitoring subprocesses forked by GeneratorDataset/MapDataset/BatchDataset
     """
     while not eot.is_set():
         subprocess_exit_num = 0
@@ -2456,8 +2462,8 @@ def _watch_dog(eot, pids):
                 wait_pid()
             ## multiprocessing.queue may hang in .get() forever when put() process was killed.
             ## We have to exit main process otherwise main process will hang.
-            logger.error("The subprocess of BatchDataset may exit unexpected or be killed, "
-                         "main process will exit.")
+            logger.exception("The subprocess of dataset may exit unexpected or be killed, "
+                             "main process will exit.")
             os.kill(os.getpid(), signal.SIGTERM)
 
 
@@ -2584,6 +2590,9 @@ class _PythonCallable:
         # Invoke original Python callable in master process in case the pool is gone.
         return self.py_callable(*args)
 
+    def to_json(self):
+        return self.py_callable.to_json()
+
     def _pool_is_running(self):
         # note here: the RUN state of python3.7 and python3.8 is different:
         # python3.7: RUN = 0
@@ -2596,7 +2605,6 @@ class _PythonCallable:
 
 def _mp_pool_exit_preprocess():
     if check_iterator_cleanup() is False:
-        logger.info("Execution preprocessing process before map exit.")
         # Set the iterator_cleanup flag to True before exiting, and wait 3s for all apply_async
         # applied to the multiprocessing task to prevent multiprocessing from hang when exiting
         _set_iterator_cleanup()
@@ -2608,7 +2616,7 @@ class _ExceptHookHandler:
         sys.excepthook = self.__handler_exception
 
     def __handler_exception(self, ex_type, value, tb):
-        logger.error("Uncaught exception: ", exc_info=(ex_type, value, tb))
+        logger.exception("Uncaught exception: ", exc_info=(ex_type, value, tb))
         _mp_pool_exit_preprocess()
 
 
@@ -2638,7 +2646,7 @@ class MapDataset(Dataset):
             (default=None, which means no cache is used).
         callbacks (DSCallback, list[DSCallback], optional): List of Dataset callbacks to be called (Default=None)
         max_rowsize(int, optional): Maximum size of row in MB that is used for shared memory allocation to copy
-            data between processes.  This is only used if python_multiprocessing is set to True (default 16 MB).
+            data between processes.  This is only used if python_multiprocessing is set to True (default=16).
 
         Raises:
             ValueError: If len(input_columns) != len(output_columns) and column_order is not specified.
@@ -3092,6 +3100,7 @@ class TransferDataset(Dataset):
         super().__init__(children=input_dataset)
         self.queue_name = str(uuid.uuid1())
         self.device_type = context.get_context("device_target") if context else "CPU"
+        self.device_id = context.get_context("device_id") if context else 0
 
         self._send_epoch_end = replace_none(send_epoch_end, True)
         self._create_data_info_queue = create_data_info_queue
@@ -3099,10 +3108,9 @@ class TransferDataset(Dataset):
 
     def parse(self, children=None):
         total_batch = 0
-        device_id = context.get_context("device_id")
         if hasattr(self.children[0], "__total_batch__"):
             total_batch = self.children[0].__total_batch__
-        return cde.TransferNode(children[0], self.queue_name, self.device_type, device_id, self._send_epoch_end,
+        return cde.TransferNode(children[0], self.queue_name, self.device_type, self.device_id, self._send_epoch_end,
                                 total_batch, self._create_data_info_queue)
 
     def create_dict_iterator(self, num_epochs=-1, output_numpy=False):
@@ -3436,6 +3444,131 @@ class MnistDataset(MappableDataset):
         return cde.MnistNode(self.dataset_dir, self.usage, self.sampler)
 
 
+class QMnistDataset(MappableDataset):
+    """
+    A source dataset for reading and parsing the QMNIST dataset.
+
+    The generated dataset has two columns :py:obj:`[image, label]`.
+    The tensor of column :py:obj:`image` is of the uint8 type.
+    The tensor of column :py:obj:`label` is a scalar when `compat` is True else a tensor both of the uint32 type.
+
+    Args:
+        dataset_dir (str): Path to the root directory that contains the dataset.
+        usage (str, optional): Usage of this dataset, can be `train`, `test`, `test10k`, `test50k`, `nist`
+            or `all` (default=None, will read all samples).
+        compat (bool, optional): Whether the label for each example is class number (compat=True) or the full QMNIST
+            information (compat=False) (default=True).
+        num_samples (int, optional): The number of images to be included in the dataset
+            (default=None, will read all images).
+        num_parallel_workers (int, optional): Number of workers to read the data
+            (default=None, will use value set in the config).
+        shuffle (bool, optional): Whether or not to perform shuffle on the dataset
+            (default=None, expected order behavior shown in the table).
+        sampler (Sampler, optional): Object used to choose samples from the
+            dataset (default=None, expected order behavior shown in the table).
+        num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).
+            When this argument is specified, `num_samples` reflects the maximum sample number of per shard.
+        shard_id (int, optional): The shard ID within `num_shards` (default=None). This
+            argument can only be specified when `num_shards` is also specified.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+            (default=None, which means no cache is used).
+
+    Raises:
+        RuntimeError: If dataset_dir does not contain data files.
+        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
+        RuntimeError: If sampler and shuffle are specified at the same time.
+        RuntimeError: If sampler and sharding are specified at the same time.
+        RuntimeError: If num_shards is specified but shard_id is None.
+        RuntimeError: If shard_id is specified but num_shards is None.
+        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+
+    Note:
+        - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
+          The table below shows what input arguments are allowed and their expected behavior.
+
+    .. list-table:: Expected Order Behavior of Using `sampler` and `shuffle`
+       :widths: 25 25 50
+       :header-rows: 1
+
+       * - Parameter `sampler`
+         - Parameter `shuffle`
+         - Expected Order Behavior
+       * - None
+         - None
+         - random order
+       * - None
+         - True
+         - random order
+       * - None
+         - False
+         - sequential order
+       * - Sampler object
+         - None
+         - order defined by sampler
+       * - Sampler object
+         - True
+         - not allowed
+       * - Sampler object
+         - False
+         - not allowed
+
+    Examples:
+        >>> qmnist_dataset_dir = "/path/to/qmnist_dataset_directory"
+        >>>
+        >>> # Read 3 samples from QMNIST train dataset
+        >>> dataset = ds.QMnistDataset(dataset_dir=qmnist_dataset_dir, num_samples=3)
+        >>>
+        >>> # Note: In QMNIST dataset, each dictionary has keys "image" and "label"
+
+    About QMNIST dataset:
+
+    The QMNIST dataset was generated from the original data found in the NIST Special Database 19 with the goal to
+    match the MNIST preprocessing as closely as possible.
+    Through an iterative process, researchers tried to generate an additional 50k images of MNIST-like data.
+    They started with a reconstruction process given in the paper and used the Hungarian algorithm to find the best
+    matches between the original MNIST samples and their reconstructed samples.
+
+    Here is the original QMNIST dataset structure.
+    You can unzip the dataset files into this directory structure and read by MindSpore's API.
+
+    .. code-block::
+
+        .
+        └── qmnist_dataset_dir
+             ├── qmnist-train-images-idx3-ubyte
+             ├── qmnist-train-labels-idx2-int
+             ├── qmnist-test-images-idx3-ubyte
+             ├── qmnist-test-labels-idx2-int
+             ├── xnist-images-idx3-ubyte
+             └── xnist-labels-idx2-int
+
+    Citation:
+
+    .. code-block::
+
+        @incollection{qmnist-2019,
+           title = "Cold Case: The Lost MNIST Digits",
+           author = "Chhavi Yadav and L\'{e}on Bottou",\
+           booktitle = {Advances in Neural Information Processing Systems 32},
+           year = {2019},
+           publisher = {Curran Associates, Inc.},
+        }
+    """
+
+    @check_qmnist_dataset
+    def __init__(self, dataset_dir, usage=None, compat=True, num_samples=None, num_parallel_workers=None,
+                 shuffle=None, sampler=None, num_shards=None, shard_id=None, cache=None):
+        super().__init__(num_parallel_workers=num_parallel_workers, sampler=sampler, num_samples=num_samples,
+                         shuffle=shuffle, num_shards=num_shards, shard_id=shard_id, cache=cache)
+
+        self.dataset_dir = dataset_dir
+        self.usage = replace_none(usage, "all")
+        self.compat = compat
+
+    def parse(self, children=None):
+        return cde.QMnistNode(self.dataset_dir, self.usage, self.compat, self.sampler)
+
+
 class MindDataset(MappableDataset):
     """
     A source dataset for reading and parsing MindRecord dataset.
@@ -3646,7 +3779,7 @@ def _check_shm_usage(num_worker, queue_size, max_rowsize, num_queues=1):
     when training in parallel mode.
     """
     threshold_ratio = 0.8
-    if platform.system() != "Windows" and _get_device_num() > 1:
+    if platform.system() != "Windows":
         shm_estimate_usage = _get_device_num() * num_worker * num_queues * \
             (queue_size + 2) * max_rowsize * 1024 * 1024
         try:
@@ -3693,7 +3826,7 @@ class SamplerFn:
         if multi_process is True:
             try:
                 self.eof = multiprocessing.Event()
-            except:
+            except Exception:
                 raise RuntimeError("Init multiprocessing.Event() failed, This might be caused by insufficient shm,"
                                    + " and the recommended shm size is at least 5 GB.")
         else:
@@ -3711,7 +3844,7 @@ class SamplerFn:
             if multi_process is True:
                 try:
                     worker = _GeneratorWorkerMp(dataset, self.eof, max_rowsize, queue_size)
-                except:
+                except Exception:
                     raise RuntimeError("Init multiprocessing.Queue() failed, This might be caused by insufficient shm,"
                                        + " and the recommended shm size is at least 5 GB.")
                 worker.daemon = True

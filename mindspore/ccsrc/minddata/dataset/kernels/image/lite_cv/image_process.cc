@@ -251,6 +251,14 @@ static bool Conv2DImplement(const LiteMat &src, const LiteMat &kernel, T2 *dst, 
   int border_y = static_cast<int>(kernel.height_ / 2);
 
   LiteMat pad_mat;
+
+  if ((border_x > INT_MAX / 2) || (src.width_ > INT_MAX - 2 * border_x)) {
+    return false;
+  }
+  if ((border_y > INT_MAX / 2) || (src.height_ > INT_MAX - 2 * border_y)) {
+    return false;
+  }
+
   pad_mat.Init(src.width_ + 2 * border_x, src.height_ + 2 * border_y, src.channel_, src.data_type_);
 
   if (!Pad(src, pad_mat, border_y, border_y, border_x, border_x, pad_type)) {
@@ -1447,9 +1455,7 @@ void SVBkSb(int m, int n, int nb, LiteMat w, LiteMat u, LiteMat v, const LiteMat
   int nm = std::min(m, n);
 
   for (int i = 0; i < n; i++) {
-    for (int j = 0; j < nb; j++) {
-      dst.ptr<T>(i)[0] = 0;
-    }
+    dst.ptr<T>(i)[0] = 0;
   }
 
   for (int i = 0; i < nm; i++) {
@@ -1624,7 +1630,7 @@ bool GetAffineTransform(std::vector<Point> src_point, std::vector<Point> dst_poi
   return true;
 }
 
-bool ConvertRgbToBgr(const LiteMat &src, LDataType data_type, int w, int h, LiteMat &mat) {
+bool ConvertRgbToBgr(const LiteMat &src, const LDataType &data_type, int w, int h, LiteMat &mat) {
   if (data_type == LDataType::UINT8) {
     if (src.IsEmpty()) {
       return false;

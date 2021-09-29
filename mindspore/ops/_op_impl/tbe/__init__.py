@@ -65,6 +65,7 @@ from .dropout_do_mask import _dropout_do_mask_tbe
 from .dropout_do_mask_ds import _dropout_do_mask_ds_tbe
 from .gelu import _gelu_tbe
 from .gelu_grad import _gelu_grad_tbe
+from .ger import _ger_tbe
 from .fast_gelu import _fast_gelu_tbe
 from .fast_gelu_grad import _fast_gelu_grad_tbe
 from .max_pool import _max_pool_tbe
@@ -175,6 +176,7 @@ from .sparse_apply_ftrl_d_ds import _sparse_apply_ftrl_d_ds
 from .sparse_apply_proximal_adagrad import _sparse_apply_proximal_adagrad
 from .sparse_apply_proximal_adagrad_ds import _sparse_apply_proximal_adagrad_ds
 from .apply_proximal_adagrad import _apply_proximal_adagrad
+from .transpose import _transpose_tbe
 from .transpose_d import _transpose_d_tbe
 from .truncate_div import _truncate_div_tbe
 from .truncate_mod import _truncate_mod_tbe
@@ -399,6 +401,8 @@ from .selu import _selu_tbe
 from .centralization import _centralization_tbe
 from .exp_ds import _exp_ds_tbe
 from .log_ds import _log_ds_tbe
+from .cdist import _cdist_tbe
+from .cdist_grad import _cdist_grad_tbe
 from .neg_ds import _neg_ds_tbe
 from .not_equal_ds import _not_ds_equal_tbe
 from .reciprocal_ds import _reciprocal_ds_tbe
@@ -414,3 +418,6 @@ from .hsigmoid import _hsigmoid_tbe
 from .hshrink import _hshrink_tbe
 from .hshrink_grad import _hshrink_grad_tbe
 from .new_im2col import _new_im2col_tbe
+from .non_zero_ds import _non_zero_ds_tbe
+from .trunc import _trunc_tbe
+from .extract_volume_patches import _extract_volume_patches_tbe

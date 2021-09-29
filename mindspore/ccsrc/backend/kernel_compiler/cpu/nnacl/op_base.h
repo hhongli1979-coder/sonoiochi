@@ -101,6 +101,10 @@
 #define MAX_LEN 256
 #define FLT16_MAX 65504
 #define NNACL_NC4HW4 13
+#define kDefaulLiteMaxSpinCount 300000
+#define kDefaulLiteMinSpinCount 1
+#define kDefaulLiteIosSpinCount 1
+#define INPUT_MAX_NUM 10
 
 #if ENABLE_HIGH_PERFORMANCE
 #define MS_CHECK_TRUE_RET(value, errcode)
@@ -258,6 +262,8 @@ typedef struct OpParameter {
   int thread_num_;
   int quant_type_;
   bool is_train_session_;
+  bool is_zero_shape_;
+  void (*destroy_func_)(struct OpParameter *param);
 } OpParameter;
 
 typedef struct QuantArg {

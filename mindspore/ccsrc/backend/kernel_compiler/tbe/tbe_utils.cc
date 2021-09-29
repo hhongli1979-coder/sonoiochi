@@ -116,6 +116,9 @@ std::string TbeUtils::GetOpDebugPath() {
                       << ". Please check (1) whether the path exists, (2) whether the path has the access "
                          "permission, (3) whether the path is too long. ";
   }
+  if (config_path.empty()) {
+    MS_LOG(EXCEPTION) << "config path is empty.";
+  }
   if (!old_build.empty()) {
     if (config_path[config_path.length() - 1] == '/') {
       debug_path = config_path;
@@ -195,7 +198,7 @@ nlohmann::json TbeUtils::GenSocInfo() {
 void TbeUtils::SaveJsonInfo(const std::string &json_name, const std::string &info) {
   auto config_path = TbeUtils::GetOpDebugPath();
   std::string path = config_path + kCceKernelMeta + json_name + kInfoSuffix;
-  auto realpath = Common::GetRealPath(path);
+  auto realpath = Common::CreatePrefixPath(path);
   if (!realpath.has_value()) {
     MS_LOG(WARNING) << "Get real path failed, invalid path: " << realpath.value();
     return;
@@ -245,10 +248,13 @@ KernelPackPtr TbeUtils::InsertCache(const std::string &kernel_name, const std::s
 
 int KernelManager::BinaryRegister(const mindspore::kernel::FlexArray &kernel_buffer, void **module, const string &magic,
                                   const bool dynamic_flag) {
-  static std::map<string, uint32_t> magic_maps = {{"RT_DEV_BINARY_MAGIC_ELF", RT_DEV_BINARY_MAGIC_ELF},
-                                                  {"RT_DEV_BINARY_MAGIC_PLAIN", RT_DEV_BINARY_MAGIC_PLAIN},
+  static std::map<string, uint32_t> magic_maps = {{"RT_DEV_BINARY_MAGIC_PLAIN", RT_DEV_BINARY_MAGIC_PLAIN},
                                                   {"RT_DEV_BINARY_MAGIC_PLAIN_AICPU", RT_DEV_BINARY_MAGIC_PLAIN_AICPU},
-                                                  {"RT_DEV_BINARY_MAGIC_ELF_AICPU", RT_DEV_BINARY_MAGIC_ELF_AICPU}};
+                                                  {"RT_DEV_BINARY_MAGIC_PLAIN_AIVEC", RT_DEV_BINARY_MAGIC_PLAIN_AIVEC},
+                                                  {"RT_DEV_BINARY_MAGIC_ELF", RT_DEV_BINARY_MAGIC_ELF},
+                                                  {"RT_DEV_BINARY_MAGIC_ELF_AICPU", RT_DEV_BINARY_MAGIC_ELF_AICPU},
+                                                  {"RT_DEV_BINARY_MAGIC_ELF_AIVEC", RT_DEV_BINARY_MAGIC_ELF_AIVEC},
+                                                  {"RT_DEV_BINARY_MAGIC_ELF_AICUBE", RT_DEV_BINARY_MAGIC_ELF_AICUBE}};
   // object for device register.
   rtDevBinary_t dev_bin;
   dev_bin.data = kernel_buffer.contents;
@@ -271,6 +277,7 @@ int KernelManager::BinaryRegister(const mindspore::kernel::FlexArray &kernel_buf
 uintptr_t KernelManager::GenFuncStub(const mindspore::kernel::KernelPack &kernel_pack, bool force_reload,
                                      uint32_t *block_dim, const bool dynamic_flag, void **handle,
                                      std::string *origin_key) {
+  MS_EXCEPTION_IF_NULL(block_dim);
   auto kernel = kernel_pack.GetKernel();
   if (kernel == nullptr) {
     MS_LOG(EXCEPTION) << "Invalid kernel pack, json or kernel is nullptr.";

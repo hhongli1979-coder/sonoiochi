@@ -136,6 +136,46 @@ class _BitwiseBinaryOp(_MathBinaryOp):
         return _BitwiseBinaryOp._check_bitwise_op_input_type(x1_type, x2_type, self.name)
 
 
+class Ger(Primitive):
+    r"""
+    Ger product of `x1` and `x2`. Calculate the outer product of two one-dimensional arrays.If `x1` is a 1D Tensor of
+    shape :math:`(m,)` and `x2` is a 1D Tensor of shape :math:`(n,)`,then `output` must be a Tensor of shape
+    :math:`(m * n)`.
+
+
+    Inputs:
+        - **x1** - (Tensor) - 1-D input Tensor, with dtype of float16 or float32.
+        - **x2** - (Tensor) - 1-D input Tensor, with dtype of float16 or float32.
+
+    Outputs:
+        Tensor, output matrix with the same dtype as inputs.With `x1` shape :math:`(m,)` and
+        `x2` shape of :math:`(n,)`,`output` has shape :math:`(m * n)`.
+
+    Raises:
+        TypeError: If `x1` or `x2` is not a Tensor.
+        TypeError: If the dtype of `x1` and `x2` is neither float16 nor float32.
+        ValueError: If `x1` or `x2` is not a 1D Tensor.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> x1 = Tensor([1., 2., 3., 4.], mindspore.float32)
+        >>> x2 = Tensor([1., 2., 3.], mindspore.float32)
+        >>> ger = ops.Ger()
+        >>> output = ger(x1, x2)
+        >>> print(output)
+        [[ 1.  2.  3.]
+         [ 2.  4.  6.]
+         [ 3.  6.  9.]
+         [ 4.  8. 12.]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Ger"""
+        self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['y'])
+
 
 class Add(_MathBinaryOp):
     r"""
@@ -936,7 +976,7 @@ class ReduceProd(_Reduce):
         ValueError: If `axis` is not one of the following: int, tuple or list.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
@@ -984,6 +1024,10 @@ class ReduceProd(_Reduce):
 class CumProd(PrimitiveWithInfer):
     """
     Computes the cumulative product of the tensor x along axis.
+    For example, if input is a vector of size N, the result will also be a vector of size N, with elements.
+
+    .. math::
+        y_i = x_1 * x_2 * x_3 * ... * x_i
 
     Args:
         exclusive (bool): If true, perform exclusive cumulative product. Default: False.
@@ -1059,6 +1103,52 @@ class CumProd(PrimitiveWithInfer):
             raise ValueError(f"For '{self.name}', the 'axis' cannot be None, but got {axis}.")
 
 
+class Cdist(Primitive):
+    """
+    Computes batched the p norm distance between each pair of the two collections of row vectors.
+
+    Args:
+        p (float): P value for the p norm distance to calculate between each vector pair ∈[0,∞].
+
+    Inputs:
+        - **input_x** (Tensor) - Input tensor of shape :math:`(B, P, M)`.
+          Letter :math:`B` represents 0 or positive int number.
+          When :math:`B` is equal to 0, it means this dimension can be ignored,
+          i.e. shape of the tensor is :math:`(P, M)`.
+        - **input_y** (Tensor) - Input tensor of shape :math:`(B, R, M)`.
+
+    Outputs:
+        Tensor, has the same dtype as `input_x`, which shape is :math:`(B, P, R)`.
+
+    Raises:
+        TypeError: If `input_x` or `input_y` is not a Tensor.
+        TypeError: If dtype of `input_x` or `input_y` is neither float16 nor float32.
+        TypeError: If `p` is not a float.
+        ValueError: If `p` is a negative float.
+        ValueError: If dimension of `input_x` is not the same as `input_y`.
+        ValueError: If dimension of `input_x` or `input_y` is neither 2 nor 3.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> input_x = Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32))
+        >>> input_y = Tensor(np.array([[[3.0, 3.0], [3.0, 3.0]]]).astype(np.float32))
+        >>> op = ops.Cdist(p=2.0)
+        >>> output = op(input_x, input_y)
+        >>> print(output)
+        [[[2.8284273 2.8284273]
+          [1.4142137 1.4142137]]]
+    """
+
+    @prim_attr_register
+    def __init__(self, p=2.0):
+        """Initialize Cdist"""
+        validator.check_value_type("p", p, [float], self.name)
+        validator.check_non_negative_float(p, "p", self.name)
+        self.init_prim_io_names(inputs=['input_x', 'input_y'], outputs=['output'])
+
+
 class MatMul(PrimitiveWithCheck):
     r"""
     Multiplies matrix `x` and matrix `y`.
@@ -1117,11 +1207,6 @@ class MatMul(PrimitiveWithCheck):
     def check_shape(self, x1, x2):
         self.check_shape_size(x1, x2)
         cls_name = self.name
-        # expected dimension of x, y, x:[...,a,b] y:[..., c,d], the dim size should be the same except the last two
-        for i in range(len(x1) - 2):
-            if x1[i] != x2[i]:
-                raise ValueError(f"For '{cls_name}', the dim[{i}] of 'x' should be equal to the dim[{i}] of 'y', "
-                                 f"but got 'x[{i}]': {x1[i]} and 'y[{i}]': {x2[i]}.")
 
         # validate whether last two dims satisfying matrix multiply
         x1_last = x1[-2:]
@@ -1148,14 +1233,14 @@ class BatchMatMul(MatMul):
 
     .. math::
 
-        \\text{output}[..., :, :] = \\text{matrix}(x[..., :, :]) * \\text{matrix}(y[..., :, :])
+        \text{output}[..., :, :] = \text{matrix}(x[..., :, :]) * \text{matrix}(y[..., :, :])
 
-    The two input tensors must have the same rank and the rank must be not less than `3`.
+    The first input tensor must be not less than `3` and the second input must be not less than `2`.
 
     Args:
-        transpose_x (bool): If true, the last two dimensions of `x` is transposed before multiplication.
+        transpose_a (bool): If true, the last two dimensions of `x` is transposed before multiplication.
             Default: False.
-        transpose_y (bool): If true, the last two dimensions of `y` is transposed before multiplication.
+        transpose_b (bool): If true, the last two dimensions of `y` is transposed before multiplication.
             Default: False.
 
     Inputs:
@@ -1169,7 +1254,7 @@ class BatchMatMul(MatMul):
         Tensor, the shape of the output tensor is :math:`(*B, N, M)`.
 
     Raises:
-        TypeError: If `transpose_x` or `transpose_y` is not a bool.
+        TypeError: If `transpose_a` or `transpose_b` is not a bool.
         ValueError: If length of shape of `x` is not equal to length of shape of `y` or
                     length of shape of `x` is less than 3.
 
@@ -1214,9 +1299,9 @@ class BatchMatMul(MatMul):
         validator.check_value_type("transpose_b", transpose_b, [bool], cls_name)
 
     def check_shape_size(self, x, y):
-        if len(x) != len(y) or len(x) < 3:
-            raise ValueError(f"For '{self.name}', input 'x', 'y' should be the same dimension size and should be "
-                             f"greater than or equal to 3, but got 'x' size: {len(x)}, 'y' size: {len(y)}.")
+        if len(x) < 3 or len(y) < 2:
+            raise ValueError(f"For '{self.name}', input 'x' should be greater than or equal to 3, input 'y' should "
+                             f"be greater than or equal to 2, but got 'x' size: {len(x)}, 'y' size: {len(y)}.")
 
 
 class CumSum(PrimitiveWithInfer):
@@ -2212,6 +2297,9 @@ class Log1p(Primitive):
     """
     Returns the natural logarithm of one plus the input tensor element-wise.
 
+    .. math::
+        out_i = {log_e}(x_i + 1)
+
     Inputs:
         - **x** (Tensor) - The input tensor. With float16 or float32 data type.
           The value must be greater than -1.
@@ -2325,7 +2413,7 @@ class Erfc(PrimitiveWithInfer):
 
 
 class Minimum(_MathBinaryOp):
-    """
+    r"""
     Computes the minimum of input tensors element-wise.
 
     Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
@@ -2334,6 +2422,10 @@ class Minimum(_MathBinaryOp):
     dtypes of them cannot be both bool, and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar could only be a constant.
+    If one of the elements being compared is a NaN, then that element is returned.
+
+    .. math::
+        output_i = min(x_i, y_i)
 
     Inputs:
         - **x** (Union[Tensor, Number, bool]) - The first input is a number or
@@ -2388,6 +2480,10 @@ class Maximum(_MathBinaryOp):
     dtypes of them cannot be both bool, and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar could only be a constant.
+    If one of the elements being compared is a NaN, then that element is returned.
+
+    .. math::
+        output_i = max(x_i, y_i)
 
     Inputs:
         - **x** (Union[Tensor, Number, bool]) - The first input is a number or
@@ -2543,7 +2639,7 @@ class Div(_MathBinaryOp):
 
 
 class DivNoNan(_MathBinaryOp):
-    """
+    r"""
     Computes a safe divide and returns 0 if the y is zero.
 
     Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
@@ -2552,6 +2648,12 @@ class DivNoNan(_MathBinaryOp):
     dtypes of them cannot be both bool, and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar could only be a constant.
+
+    .. math::
+        output_{i} = \begin{cases}
+        0, & \text{ if } y_{i} = 0\\
+        x_{i} / y_{i}, & \text{ if } y_{i} \ne 0
+        \end{cases}
 
     Inputs:
         - **x** (Union[Tensor, Number, bool]) - The first input is a number or
@@ -2603,6 +2705,12 @@ class MulNoNan(_MathBinaryOp):
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors, the shapes of them could be broadcasted.
     When the inputs are one tensor and one scalar, the scalar could only be a constant.
+
+    .. math::
+        output_{ij} = \begin{cases}
+        0, & if\ x_{ij} = 0\ or\ y_{ij} = 0;\\
+        x_{ij} * y_{ij}, & otherwise.
+        \end{cases}
 
     Note:
         The shapes of `x` and `y` should be the same or can be broadcasted.
@@ -2764,7 +2872,7 @@ class TruncateMod(_MathBinaryOp):
 
     .. warning::
         - The input data does not support 0.
-        - When NUM exceeds 2048 , the accuracy of operator cannot guarantee the requirement of
+        - When the elements of input exceeds 2048 , the accuracy of operator cannot guarantee the requirement of
           double thousandths in the mini form.
         - Due to different architectures, the calculation results of this operator on NPU and CPU may be inconsistent.
         - If shape is expressed as (D1,D2... ,Dn), then D1\*D2... \*DN<=1000000,n<=8.
@@ -2810,7 +2918,7 @@ class Mod(_MathBinaryOp):
 
     .. warning::
         - The input data does not support 0.
-        - When NUM exceeds 2048 , the accuracy of operator cannot guarantee the requirement of
+        - When the elements of input exceeds 2048 , the accuracy of operator cannot guarantee the requirement of
           double thousandths in the mini form.
         - Due to different architectures, the calculation results of this operator on NPU and CPU may be inconsistent.
         - If shape is expressed as (D1,D2... ,Dn), then D1\*D2... \*DN<=1000000,n<=8.
@@ -2910,7 +3018,7 @@ class FloorMod(_MathBinaryOp):
 
     .. warning::
         - The input data does not support 0.
-        - When NUM exceeds 2048 , the accuracy of operator cannot guarantee the requirement of
+        - When the elements of input exceeds 2048 , the accuracy of operator cannot guarantee the requirement of
           double thousandths in the mini form.
         - Due to different architectures, the calculation results of this operator on NPU and CPU may be inconsistent.
         - If shape is expressed as (D1,D2... ,Dn), then D1\*D2... \*DN<=1000000,n<=8.
@@ -3739,9 +3847,6 @@ class LogicalNot(PrimitiveWithInfer):
 
         out_{i} = \\neg x_{i}
 
-    .. warning::
-        The input and output values are "1" or "0", corresponding to bool values "true" and "false".
-
     Inputs:
         - **x** (Tensor) - The input tensor whose dtype is bool.
           :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
@@ -4374,7 +4479,7 @@ class NMSWithMask(PrimitiveWithInfer):
         \text{IOU} = \frac{\text{Area of Overlap}}{\text{Area of Union}}
 
     .. warning::
-        Only supports 2864 input boxes at one time.
+        Only supports up to 2864 input boxes at one time.
 
     Args:
         iou_threshold (float): Specifies the threshold of overlap boxes with respect to
@@ -5092,8 +5197,12 @@ class Eps(PrimitiveWithInfer):
 
 class LinSpace(PrimitiveWithInfer):
     r"""
-    Generates values in an interval (inclusive of start and stop) and returns the corresponding
-    interpolated array with **num** number of ticks.
+    The OP returns a Tensor whose value is num evenly spaced in the interval start and stop (including start and stop),
+    and the length of the output Tensor is num.
+
+    .. math::
+        step = (stop - start)/(num - 1)\\
+        output = [start, start+step, start+2*step, ... , stop]
 
     Inputs:
         - **start** (Tensor[float32]) - Start value of interval, With shape of 0-D.
@@ -5370,6 +5479,39 @@ class Real(PrimitiveWithInfer):
             output_dtype = mstype.float64
         return output_dtype
 
+class Complex(Primitive):
+    """
+    Returns a complex Tensor from the real part and the imag part.
+
+    Inputs:
+        - **real** (Tensor) - The real input tensor. types: float32, float64.
+        - **imag** (Tensor) - The imag input tensor. types: float32, float64.
+
+    Outputs:
+        Tensor, has the complex type.
+
+    Raises:
+       TypeError: If the dtype of input is not one of: float32, float64.
+                  If the dtypes of two inputs are not same.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> real = Tensor(np.asarray(1, mindspore.complex64)
+        >>> imag = Tensor(np.asarray(2, mindspore.complex64)
+        >>> complex = ops.Complex()
+        >>> output = complex(real, imag)
+        >>> print(output)
+        (1 + 2j)
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Complex"""
+        self.init_prim_io_names(inputs=['input_real', 'input_imag'], outputs=['output'])
+
+
 class Imag(PrimitiveWithInfer):
     """
     Returns a new tensor containing imaginary value of the input.
@@ -5411,3 +5553,31 @@ class Imag(PrimitiveWithInfer):
         elif input_dtype == mstype.tensor_type(mstype.complex128):
             output_dtype = mstype.float64
         return output_dtype
+
+
+class Trunc(Primitive):
+    """
+    Returns a new tensor with the truncated integer values of the elements of input.
+
+    Inputs:
+        - **input_x** (Tensor) - Input_x is a tensor.
+
+    Outputs:
+        Tensor, the same shape and data type as the input.
+
+    Raises:
+        TypeError: If `input_x` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> trunc = ops.Trunc()
+        >>> output = trunc(Tensor(np.array([3.4742, 0.5466, -0.8008, -3.9079]),mindspore.float32))
+        >>> print(output)
+        [ 3. 0. 0. -3.]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Trunc"""

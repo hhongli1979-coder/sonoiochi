@@ -58,18 +58,18 @@ class _StepSync(Callback):
 
 class Model:
     """
-    High-Level API for Training or Testing.
+    High-Level API for training or inference.
 
     `Model` groups layers into an object with training and inference features.
 
     Args:
         network (Cell): A training or testing network.
         loss_fn (Cell): Objective function, if loss_fn is None, the
-                             network should contain the logic of loss and grads calculation, and the logic
-                             of parallel if needed. Default: None.
+                             network should contain the logic of loss and grads calculation,
+                             and parallel if needed. Default: None.
         optimizer (Cell): Optimizer for updating the weights. Default: None.
         metrics (Union[dict, set]): A Dictionary or a set of metrics to be evaluated by the model during
-                        training and testing. eg: {'accuracy', 'recall'}. Default: None.
+                        training and inference. eg: {'accuracy', 'recall'}. Default: None.
         eval_network (Cell): Network for evaluation. If not defined, `network` and `loss_fn` would be wrapped as
                              `eval_network` . Default: None.
         eval_indexes (list): When defining the `eval_network`, if `eval_indexes` is None, all outputs of the
@@ -186,7 +186,8 @@ class Model:
     def _check_kwargs(self, kwargs):
         for arg in kwargs:
             if arg not in ['loss_scale_manager', 'keep_batchnorm_fp32']:
-                raise ValueError(f"Unsupported arg '{arg}'")
+                raise ValueError(f"The argument in 'kwargs' should be 'loss_scale_manager' or "
+                                 f"'keep_batchnorm_fp32', but got '{arg}'.")
 
     def _check_reuse_dataset(self, dataset):
         if not hasattr(dataset, '__model_hash__'):
@@ -298,7 +299,7 @@ class Model:
         if isinstance(outputs, Tensor):
             outputs = (outputs,)
         if not isinstance(outputs, tuple):
-            raise ValueError("The `outputs` is not tuple.")
+            raise ValueError(f"The argument `outputs` should be tuple, but got {type(outputs)}.")
 
         if self._eval_indexes is not None and len(outputs) < 3:
             raise ValueError("The length of `outputs` must be greater than or equal to 3, \
@@ -398,7 +399,7 @@ class Model:
             raise RuntimeError('Pre-init process only supports GRAPH MODE and Ascend target currently.')
 
         if not train_dataset and not valid_dataset:
-            raise ValueError('Both train_dataset and valid_dataset can not be None or empty.')
+            raise ValueError("'Train_dataset' and 'valid_dataset' can not both be None or empty.")
 
         _device_number_check(self._parallel_mode, self._device_number)
 
@@ -422,7 +423,8 @@ class Model:
 
         if valid_dataset:
             if not self._metric_fns:
-                raise RuntimeError('If define `valid_dataset`, metric fn can not be None or empty.')
+                raise RuntimeError("If define `valid_dataset`, metric fn can not be None or empty, "
+                                   "you should set the argument 'metrics' for model.")
 
             valid_dataset.__no_send__ = True
             valid_dataset_helper, eval_network = self._exec_preprocess(is_train=False,
@@ -612,8 +614,9 @@ class Model:
                 len_element = len(next_element)
                 next_element = _transfer_tensor_to_tuple(next_element)
                 if self._loss_fn and len_element != 2:
-                    raise ValueError("when loss_fn is not None, train_dataset should "
-                                     "return two elements, but got {}".format(len_element))
+                    raise ValueError("When 'loss_fn' is not None, 'train_dataset' should return "
+                                     "two elements, but got {}, please check the number of elements "
+                                     "returned by 'train_dataset'".format(len_element))
                 cb_params.cur_step_num += 1
 
                 cb_params.train_dataset_element = next_element
@@ -651,13 +654,13 @@ class Model:
         When setting pynative mode or CPU, the training process will be performed with dataset not sink.
 
         Note:
-            If dataset_sink_mode is True, data will be sent to device. If device is Ascend, features
+            If dataset_sink_mode is True, data will be sent to device. If the device is Ascend, features
             of data will be transferred one by one. The limitation of data transmission per time is 256M.
-            When dataset_sink_mode is True, step_end method of the Callback class will be executed when
+            When dataset_sink_mode is True, the step_end method of the Callback class will be executed when
             the epoch_end method is called.
-            If sink_size > 0, each epoch the dataset can be traversed unlimited times until you get sink_size
-            elements of the dataset. Next epoch continues to traverse from the end position of the previous traversal.
-            The interface builds the computational graphs and then executes the computational graphs.
+            If sink_size > 0, each epoch of the dataset can be traversed unlimited times until you get sink_size
+            elements of the dataset. The next epoch continues to traverse from the end position of the previous
+            traversal. The interface builds the computational graphs and then executes the computational graphs.
             However, when the 'model.build' is executed first, it only performs the graphs execution.
 
         Args:
@@ -672,7 +675,7 @@ class Model:
             callbacks (Optional[list[Callback], Callback]): List of callback objects or callback object,
                                                             which should be executed while training.
                                                             Default: None.
-            dataset_sink_mode (bool): Determines whether to pass the data through dataset channel. Default: True.
+            dataset_sink_mode (bool): Determines whether to pass the data through dataset channel.
                                       Configure pynative mode or CPU, the training process will be performed with
                                       dataset not sink. Default: True.
             sink_size (int): Control the amount of data in each sink.
@@ -696,15 +699,15 @@ class Model:
         """
         dataset_sink_mode = Validator.check_bool(dataset_sink_mode)
         if isinstance(self._train_network, nn.GraphCell) and dataset_sink_mode is True:
-            raise ValueError("Sink mode is currently not supported when training with a GraphCell.")
+            raise ValueError("Dataset sink mode is currently not supported when training with a GraphCell.")
         Validator.check_is_int(sink_size)
         dataset_size = train_dataset.get_dataset_size()
         if dataset_size == 0:
-            raise ValueError("There is no valid data in dataset, please check dataset file first.")
+            raise ValueError("There is no valid data in dataset, please check dataset file firstly.")
         if sink_size == -1:
             sink_size = dataset_size
         if sink_size < -1 or sink_size == 0:
-            raise ValueError("The sink_size must be -1 or positive, but got sink_size {}.".format(sink_size))
+            raise ValueError("The 'sink_size' must be -1 or positive, but got sink_size {}.".format(sink_size))
 
         _device_number_check(self._parallel_mode, self._device_number)
 
@@ -829,9 +832,9 @@ class Model:
         Configure to pynative mode or CPU, the evaluating process will be performed with dataset non-sink mode.
 
         Note:
-            If dataset_sink_mode is True, data will be sent to device. If device is Ascend, features
+            If dataset_sink_mode is True, data will be sent to device. If the device is Ascend, features
             of data will be transferred one by one. The limitation of data transmission per time is 256M.
-            When dataset_sink_mode is True, step_end method of the Callback class will be executed when
+            When dataset_sink_mode is True, the step_end method of the Callback class will be executed when
             the epoch_end method is called.
 
         Args:
@@ -842,7 +845,8 @@ class Model:
                 Default: True.
 
         Returns:
-            Dict, which returns the loss value and metrics values for the model in the test mode.
+            Dict, the key is the metric name defined by users and the value is the metrics value for
+            the model in the test mode.
 
         Examples:
             >>> from mindspore import Model, nn
@@ -859,7 +863,8 @@ class Model:
 
         _device_number_check(self._parallel_mode, self._device_number)
         if not self._metric_fns:
-            raise ValueError("metric fn can not be None or empty.")
+            raise ValueError("The model argument 'metrics' can not be None or empty, "
+                             "you should set the argument 'metrics' for model.")
         if isinstance(self._eval_network, nn.GraphCell) and dataset_sink_mode is True:
             raise ValueError("Sink mode is currently not supported when evaluating with a GraphCell.")
 
@@ -901,8 +906,8 @@ class Model:
             This is a pre-compile function. The arguments should be the same with model.predict() function.
 
         Args:
-           predict_data (Tensor): The predict data, can be bool, int, float, str, None, tensor,
-                         or tuple, list and dict that store these types.
+            predict_data (Optional[Tensor, list[Tensor], tuple[Tensor]]): The predict data, can be a single tensor,
+                a list of tensor, or a tuple of tensor.
 
         Returns:
             Tensor, array(s) of predictions.
@@ -933,22 +938,23 @@ class Model:
             sink_size (int): Control the amount of data in each sink.
         """
         if context.get_context("mode") != context.GRAPH_MODE:
-            raise RuntimeError('Pre-compile process only supports GRAPH MODE and Ascend target currently.')
+            raise RuntimeError("Pre-compile process that generate parameter layout for the train network "
+                               "only supports GRAPH MODE and Ascend target currently.")
         if _get_parallel_mode() not in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL):
-            raise RuntimeError('infer train layout only supports semi auto parallel and auto parallel mode.')
+            raise RuntimeError('Infer train layout only supports semi auto parallel and auto parallel mode.')
         dataset_sink_mode = Validator.check_bool(dataset_sink_mode)
         if not dataset_sink_mode:
             raise ValueError("Only dataset sink mode is supported for now.")
         if isinstance(self._train_network, nn.GraphCell) and dataset_sink_mode is True:
-            raise ValueError("Sink mode is currently not supported when training with a GraphCell.")
+            raise ValueError("Dataset sink mode is currently not supported when training with a GraphCell.")
         Validator.check_is_int(sink_size)
         dataset_size = train_dataset.get_dataset_size()
         if dataset_size == 0:
-            raise ValueError("There is no valid data in dataset, please check dataset file first.")
+            raise ValueError("There is no valid data in dataset, please check dataset file firstly.")
         if sink_size == -1:
             sink_size = dataset_size
         if sink_size < -1 or sink_size == 0:
-            raise ValueError("The sink_size must be -1 or positive, but got sink_size {}.".format(sink_size))
+            raise ValueError("The 'sink_size' must be -1 or positive, but got sink_size {}.".format(sink_size))
 
     def infer_train_layout(self, train_dataset, dataset_sink_mode=True, sink_size=-1):
         """
@@ -967,7 +973,7 @@ class Model:
                          returned and passed to the network. Otherwise, a tuple (data, label) should
                          be returned. The data and label would be passed to the network and loss
                          function respectively.
-            dataset_sink_mode (bool): Determines whether to pass the data through dataset channel. Default: True.
+            dataset_sink_mode (bool): Determines whether to pass the data through dataset channel.
                                       Configure pynative mode or CPU, the training process will be performed with
                                       dataset not sink. Default: True.
             sink_size (int): Control the amount of data in each sink.
@@ -1030,6 +1036,7 @@ class Model:
 
         Returns:
             Dict, Parameter layout dictionary used for load distributed checkpoint.
+            Using as one of input parameters of load_distributed_checkpoint, always.
 
         Raises:
             RuntimeError: If get_context is not GRAPH_MODE.
@@ -1051,9 +1058,10 @@ class Model:
             >>> predict_map = model.infer_predict_layout(input_data)
         """
         if context.get_context("mode") != context.GRAPH_MODE:
-            raise RuntimeError('Pre-compile process only supports GRAPH MODE currently.')
+            raise RuntimeError("Pre-compile process that generate parameter layout for the predict network "
+                               "only supports GRAPH MODE and Ascend target currently.")
         if _get_parallel_mode() not in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL):
-            raise RuntimeError('infer predict layout only supports semi auto parallel and auto parallel mode.')
+            raise RuntimeError('Infer predict layout only supports semi auto parallel and auto parallel mode.')
         _parallel_predict_check()
         check_input_data(*predict_data, data_class=Tensor)
 

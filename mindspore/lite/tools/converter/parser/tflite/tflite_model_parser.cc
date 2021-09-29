@@ -183,7 +183,7 @@ STATUS TfliteModelParser::ConvertOps(const std::unique_ptr<tflite::SubGraphT> &t
     op_idx++;
     // parse primitive
     MS_LOG(INFO) << "parse node :" << op_name;
-    ops::PrimitiveC *primitive_c;
+    ops::PrimitiveC *primitive_c = nullptr;
     auto node_parser = registry::NodeParserRegistry::GetNodeParser(kFmkTypeTflite, op_type);
     if (node_parser != nullptr) {
       primitive_c = node_parser->Parse(op, tflite_subgraph, tflite_model_);
@@ -405,8 +405,8 @@ STATUS TfliteModelParser::ConvertGraphInputs(const std::unique_ptr<tflite::SubGr
     }
     auto parameter = func_graph->add_parameter();
     const auto &tensor = tflite_subgraph->tensors.at(tflite_graph_input);
-    std::vector<int64_t> shape_vector = ConverterContext::GetInstance()->GetGraphInputTensorShape(tensor->name);
-    if (ConverterContext::GetInstance()->GetGraphInputTensorShapeMapSize() > 0 && shape_vector.empty()) {
+    std::vector<int64_t> shape_vector = ConverterInnerContext::GetInstance()->GetGraphInputTensorShape(tensor->name);
+    if (ConverterInnerContext::GetInstance()->GetGraphInputTensorShapeMapSize() > 0 && shape_vector.empty()) {
       MS_LOG(WARNING) << "Can not find name in map. name is " << tensor->name;
     }
     if (shape_vector.empty()) {
@@ -422,7 +422,6 @@ STATUS TfliteModelParser::ConvertGraphInputs(const std::unique_ptr<tflite::SubGr
     parameter->set_abstract(abstract_tensor);
     if (tflite_subgraph == tflite_model_->subgraphs.front()) {
       parameter->set_name(tensor->name);
-      ConverterContext::GetInstance()->AddGraphInputTensorNames(tensor->name);
     } else {
       parameter->set_name(tflite_subgraph->name + "_input_" + std::to_string(i) + "_parameter");
     }
@@ -501,7 +500,7 @@ STATUS TfliteModelParser::ConvertGraphOutputs(const std::unique_ptr<tflite::SubG
     auto output_idx = tflite_subgraph->outputs;
     std::transform(output_idx.begin(), output_idx.end(), std::back_inserter(output_names),
                    [&](auto out_idx) { return tflite_subgraph->tensors.at(out_idx)->name; });
-    ConverterContext::GetInstance()->SetGraphOutputTensorNames(output_names);
+    ConverterInnerContext::GetInstance()->SetGraphOutputTensorNames(output_names);
   } else {
     // set output cnode name for subgraph
     for (size_t i = 0; i < output_nodes.size(); i++) {
@@ -734,5 +733,5 @@ int TfliteModelParser::Tflite2AnfAdjust(const std::set<FuncGraphPtr> &all_func_g
   return RET_OK;
 }
 
-REG_MODEL_PARSER(kFmkTypeTflite, converter::LiteModelParserCreator<TfliteModelParser>)
+REG_MODEL_PARSER(kFmkTypeTflite, LiteModelParserCreator<TfliteModelParser>)
 }  // namespace mindspore::lite

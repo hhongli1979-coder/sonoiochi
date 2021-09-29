@@ -26,36 +26,38 @@
 #include <algorithm>
 #include <iomanip>
 
+#include "pybind_api/pybind_patch.h"
 #include "ir/param_info.h"
 #include "pipeline/jit/pass.h"
 #include "pipeline/jit/parse/data_converter.h"
-#include "frontend/optimizer/ad/dfunctor.h"
 #include "pipeline/jit/static_analysis/async_eval_result.h"
-#include "debug/anf_ir_dump.h"
-#include "debug/dump_proto.h"
-#include "debug/anf_ir_utils.h"
-#include "debug/common.h"
+#include "pipeline/pynative/pynative_execute.h"
+#include "frontend/optimizer/py_pass_manager.h"
+#include "frontend/optimizer/ad/dfunctor.h"
+#include "frontend/optimizer/ad/prim_bprop_optimizer.h"
+#include "frontend/parallel/context.h"
+#include "frontend/parallel/graph_util/get_parallel_info.h"
 #include "utils/config_manager.h"
 #include "utils/convert_utils.h"
 #include "utils/convert_utils_py.h"
 #include "utils/context/context_extends.h"
-#include "vm/segment_runner.h"
-#include "frontend/parallel/context.h"
-#include "frontend/parallel/graph_util/get_parallel_info.h"
-#include "runtime/device/kernel_runtime_manager.h"
-#include "backend/session/executor_manager.h"
-#include "debug/trace.h"
-#include "debug/draw.h"
-#include "pipeline/pynative/pynative_execute.h"
-#include "frontend/optimizer/py_pass_manager.h"
-#include "pybind_api/pybind_patch.h"
 #include "utils/shape_utils.h"
 #include "utils/info.h"
-#include "load_mindir/load_model.h"
-#include "frontend/optimizer/ad/prim_bprop_optimizer.h"
-#include "runtime/hardware/device_context_manager.h"
 #include "utils/crypto.h"
 #include "utils/comm_manager.h"
+#include "utils/interpret_node_recorder.h"
+#include "debug/anf_ir_dump.h"
+#include "debug/dump_proto.h"
+#include "debug/anf_ir_utils.h"
+#include "debug/trace.h"
+#include "debug/draw.h"
+#include "debug/common.h"
+#include "load_mindir/load_model.h"
+#include "vm/segment_runner.h"
+#include "backend/session/executor_manager.h"
+#include "runtime/hardware/device_context_manager.h"
+#include "runtime/device/kernel_runtime_manager.h"
+
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/constants.h"
 #include "ps/util.h"
@@ -105,6 +107,7 @@ GraphExecutorPyPtr GraphExecutorPy::executor_ = nullptr;
 std::mutex GraphExecutorPy::instance_lock_;
 #ifdef ENABLE_DEBUGGER
 bool GraphExecutorPy::debugger_terminate_ = false;
+bool GraphExecutorPy::exit_success_ = false;
 #endif
 
 std::unordered_map<abstract::AbstractBasePtrList, uint64_t, abstract::AbstractBasePtrListHasher,
@@ -113,13 +116,14 @@ std::unordered_map<abstract::AbstractBasePtrList, uint64_t, abstract::AbstractBa
 
 namespace {
 constexpr char kCompileCacheFilePath[] = "compile_cache.mindir";
-
+#ifdef ENABLE_DUMP_IR
 std::string GetBaseNameForIR(int64_t stage_idx, const std::string &action_name) {
   std::ostringstream oss;
   int spaces = 2;
   oss << std::setfill('0') << std::setw(spaces) << stage_idx << "_" << action_name;
   return oss.str();
 }
+#endif
 
 AbstractBasePtr ArgsToAbstract(const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(value);
@@ -215,8 +219,7 @@ void CacheFuncGraph(const ResourcePtr &resource) {
   ChangeFileMode(realpath.value(), S_IRWXU);
   std::ofstream fout(realpath.value());
   if (!fout.is_open()) {
-    MS_LOG(EXCEPTION) << "Open cache file '" << realpath.value() << "' failed!"
-                      << " Errno:" << errno << " ErrInfo:" << strerror(errno);
+    MS_LOG(EXCEPTION) << "Open cache file '" << realpath.value() << "' failed!" << ErrnoToString(errno);
   }
   FuncGraphPtr fg = resource->func_graph();
   mind_ir::ModelProto fg_model = GetBinaryProto(fg, true);
@@ -540,7 +543,8 @@ void GraphExecutorPy::GetWeightInfo(
     return;
   }
   cnode = x->cast<CNodePtr>();
-  if (cnode == nullptr || IsPrimitiveCNode(cnode, prim::kPrimLoad) || cnode->size() != 4) {
+  constexpr size_t expect_input_size = 4;
+  if (cnode == nullptr || IsPrimitiveCNode(cnode, prim::kPrimLoad) || cnode->size() != expect_input_size) {
     return;
   }
   const size_t fakequant_index = 2;
@@ -720,9 +724,8 @@ bool GraphExecutorPy::CompileInner(const py::object &source_obj, const py::tuple
   CheckArgsValid(args);
 
   auto phase = py::cast<std::string>(phase_obj);
-  MS_LOG(INFO) << "Start compiling, phase: " << phase << ".";
-  MS_LOG(DEBUG) << "Compiling source: {" << py::str(source_obj)
-                << "}\n\n Args: " << py::str(const_cast<py::tuple &>(args));
+  MS_LOG(INFO) << "Start compiling, phase: " << phase;
+  MS_LOG(DEBUG) << "source: {" << py::str(source_obj) << "}\nargs: " << py::str(const_cast<py::tuple &>(args));
 
 #ifdef ENABLE_GE
   GetGeBackendPolicy();
@@ -1002,7 +1005,11 @@ void GraphExecutorPy::TerminateDebugger() {
   if (debugger_terminate_) {
     MS_LOG(INFO) << "Terminate debugger and clear resources!";
     ClearResAtexit();
-    exit(1);
+    if (exit_success_) {
+      exit(0);
+    } else {
+      exit(1);
+    }
   }
 }
 #endif
@@ -1171,6 +1178,7 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
   }
 #endif
   MS_LOG(INFO) << "Start InitDataSet Entry";
+  mindspore::parse::python_adapter::set_python_env_flag(true);
   ShapeVector int_input_indexes;
   (void)std::transform(input_indexes.begin(), input_indexes.end(), std::back_inserter(int_input_indexes),
                        [](int64_t item) { return static_cast<int64_t>(item); });
@@ -1267,8 +1275,9 @@ void InitHccl() {
   uint32_t device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
 #if ENABLE_D
   bool task_sink = true;
-  auto single_op = std::getenv(kGraphOpRun);
-  if (single_op && std::string(single_op) == "1") {
+  auto single_op = common::GetEnv(kGraphOpRun);
+  auto enable_mem_scheduler = common::GetEnv(kEnableMemScheduler);
+  if (single_op == "1" || enable_mem_scheduler == "1") {
     task_sink = false;
   }
   auto mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
@@ -1468,6 +1477,7 @@ void ClearResAtexit() {
   parse::Parser::CleanParserResource();
   parse::CleanDataClassToClassMap();
   trace::ClearTraceStack();
+  InterpretNodeRecorder::GetInstance().Clear();
 }
 
 py::bytes PyEncrypt(char *plain_data, size_t plain_len, char *key, size_t key_len, const std::string &enc_mode) {

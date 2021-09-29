@@ -27,7 +27,6 @@ from textwrap import dedent
 import asttokens
 
 from mindspore import Tensor
-from mindspore import context
 from mindspore import log as logger
 from mindspore import nn
 from mindspore import ops
@@ -78,6 +77,7 @@ parse_expr_statement_white_list = (
 
 _builtin_function_or_method_type = type(abs)
 
+
 def create_slice_obj(start, end, step):
     """Create slice object"""
     return slice(start, end, step)
@@ -105,8 +105,6 @@ def get_parse_method_of_class(obj, parse_method=None):
         method_name = parse_method
     elif isinstance(obj, nn.Cell):
         if obj.enable_hook:
-            if context.get_context("mode") == context.GRAPH_MODE:
-                raise ValueError("The graph mode does not support hook function.")
             method_name = "_hook_construct"
         else:
             method_name = "construct"
@@ -137,6 +135,7 @@ def get_bprop_method_of_class(obj, parse_method=None):
 # The fallback feature is enabled in default.
 # Not support change the flag during the process is alive.
 support_fallback_ = os.getenv('ENV_SUPPORT_FALLBACK')
+
 
 def resolve_symbol(namespace, symbol):
     """
@@ -262,10 +261,14 @@ def get_obj_type(obj):
     elif _is_class_instance(obj):
         obj_type = RESOLVE_TYPE_CLASS_INSTANCE
     else:
-        # here for ndarray, just print its shape (in case of the array to large and print many data in screen)
-        is_ndarray = type(obj).__name__ == 'ndarray' and hasattr(obj, 'shape')
-        raise TypeError(f'Not support for this object with type `{type(obj)}` and {"shape" if is_ndarray else "value"} '
-                        f'`{obj.shape if is_ndarray else obj}`.')
+        # Raise a proper error if not using Fallback feature.
+        if support_fallback_ == '1':
+            obj_type = RESOLVE_TYPE_INVALID
+        else:
+            # here for ndarray, just print its shape (in case of the array to large and print many data in screen)
+            is_ndarray = type(obj).__name__ == 'ndarray' and hasattr(obj, 'shape')
+            raise TypeError(f'Not support for this object with type `{type(obj)}` and '
+                            f'{"shape" if is_ndarray else "value"} `{obj.shape if is_ndarray else obj}`.')
     return obj_type
 
 
@@ -303,8 +306,10 @@ def _convert_tuple_to_args_kwargs(params):
             args += (param,)
     return (args, kwargs)
 
+
 def is_supported_create_instance_type(cls_type):
     return issubclass(cls_type, (nn.Cell, ops.Primitive))
+
 
 def create_instance(cls_type, params=None):
     """Create python instance."""
@@ -430,6 +435,7 @@ def get_operation_namespace_symbol(var: str):
     logger.debug("get operation ops info = %r", ops_info)
     return ops_info
 
+
 def get_ast_type(node):
     """Get the ast type."""
     ast_type = AST_SUB_TYPE_UNKNOWN
@@ -497,6 +503,7 @@ def get_args(node):
         args.append(node.args.kwarg)
     return args
 
+
 def eval_script(exp_str, params):
     """Evaluate a python expression."""
     if not isinstance(params, tuple):
@@ -528,7 +535,7 @@ class Parser:
         self.fn = fn
         self.parse_method = parse_method
         self.line_offset = 0
-        self.filename: str = inspect.getfile(self.fn)
+        self.filename: str = inspect.getfile(inspect.unwrap(self.fn))
 
         # Used to resolve mindspore builtin ops namespace.
         self.ms_common_ns = CellNamespace('mindspore.common')
@@ -600,7 +607,7 @@ class Parser:
     def is_unsupported_builtin_type(self, value_type):
         """To check if not supported builtin type"""
         logger.debug(f'value_type: {value_type}, {type([])}, {type(())}.')
-        return value_type == type([]) or value_type == type(())
+        return value_type in (list, tuple)
 
     def is_supported_namespace_module(self, value):
         """To check if the module is allowed to support."""

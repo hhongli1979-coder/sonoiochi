@@ -24,6 +24,7 @@
 #include <memory>
 #include <string>
 #include <cmath>
+#include <set>
 #include <array>
 #include <vector>
 #include <algorithm>
@@ -74,21 +75,17 @@ struct SessionModel {
  * */
 class QuantStrategy {
  public:
-  explicit QuantStrategy(size_t weightSize, size_t covWeightQuantChannelThreshold = 16);
+  QuantStrategy(size_t min_quant_weight_size, size_t min_quant_weight_channel)
+      : min_quant_weight_size_(min_quant_weight_size), min_quant_weight_channel_(min_quant_weight_channel) {}
 
   ~QuantStrategy() = default;
 
-  bool CanConvOpQuantized(const CNodePtr &node) const;
-  bool CanMulOpQuantized(const CNodePtr &node) const;
-  static bool CanOpPostQuantized(const AnfNodePtr &node);
-  bool CanTensorQuantized(const AnfNodePtr &inputNode) const;
-
-  size_t m_weight_size_;
-  size_t m_conv_weight_quant_channel_threshold_;
+  static bool CanOpFullQuantized(const AnfNodePtr &node);
+  bool CanTensorQuantized(const AnfNodePtr &input_node, int preferred_dim) const;
 
  private:
-  static const std::vector<std::string> conv_types_;
-  static const std::vector<std::string> mul_types_;
+  size_t min_quant_weight_size_;
+  size_t min_quant_weight_channel_;
 };
 
 constexpr float delta = 0.1;
@@ -186,7 +183,7 @@ STATUS FixedBitQuantFilter(const tensor::TensorPtr &weight, const PrimitivePtr &
     ret = DoPerChannelQuant<T>(static_cast<float *>(weight->data_c()), weight->DataSize(),
                                static_cast<mindspore::schema::QuantType>(quant_type), &quant_params, quant_max,
                                quant_min, bit_num, k_means, &quant_data, channels, channel_at_first);
-    if (ret == RET_CONTINUE) {
+    if (ret == RET_QUANT_CONTINUE) {
       return ret;
     } else if (ret != RET_OK) {
       MS_LOG(ERROR) << "Do per channel quant failed.";
@@ -222,8 +219,8 @@ STATUS FixedBitQuantFilter(const tensor::TensorPtr &weight, const PrimitivePtr &
     return RET_ERROR;
   }
   auto quant_param_holder = GetCNodeQuantHolder(primitive);
-  if (quant_type == QuantType_PostTraining) {
-    quant_param_holder->AddInputQuantParam(quant_params);
+  if (quant_type == QuantType_QUANT_ALL) {
+    quant_param_holder->set_input_quant_param(index, quant_params);
   } else {
     quant_param_holder->set_input_quant_param(index, quant_params);
   }
@@ -240,5 +237,6 @@ FuncGraphPtr CopyFuncGraph(const FuncGraphPtr &);
 
 void GetLiteParameter(const AnfNodePtr &node, ParameterPtr *param_node, tensor::TensorPtr *tensor_info);
 
+bool CheckNodeInSet(const CNodePtr &cnode, const std::set<PrimitivePtr> &support_primitive_types);
 }  // namespace mindspore::lite::quant
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANTIZE_UTIL_H_

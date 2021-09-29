@@ -22,7 +22,9 @@
 #include <algorithm>
 #include "backend/kernel_compiler/gpu/data/dataset_utils.h"
 #include "backend/kernel_compiler/common_utils.h"
+#ifndef ENABLE_SECURITY
 #include "profiler/device/gpu/gpu_profiling.h"
+#endif
 #include "runtime/device/gpu/gpu_buffer_mgr.h"
 #include "runtime/device/gpu/gpu_common.h"
 
@@ -56,9 +58,6 @@ bool DatasetIteratorKernel::Init(const CNodePtr &kernel_node) {
   GetShapeAndType(kernel_node, &shapes, &types);
   for (auto item : types) {
     MS_EXCEPTION_IF_NULL(item);
-  }
-  if (types.size() < shapes.size()) {
-    MS_LOG(EXCEPTION) << "types size is less than shapes size.";
   }
   for (size_t i = 0; i < shapes.size(); i++) {
     int unit = UnitSizeInBytes(types[i]->type_id());

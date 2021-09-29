@@ -269,11 +269,10 @@ class NormalizePad final : public TensorTransform {
   ///     The standard deviation values must be in range (0.0, 255.0].
   /// \param[in] dtype The output datatype of Tensor.
   ///     The standard deviation values must be "float32" or "float16"（default = "float32"）.
-  explicit NormalizePad(const std::vector<float> &mean, const std::vector<float> &std,
-                        const std::string &dtype = "float32")
+  NormalizePad(const std::vector<float> &mean, const std::vector<float> &std, const std::string &dtype = "float32")
       : NormalizePad(mean, std, StringToChar(dtype)) {}
 
-  explicit NormalizePad(const std::vector<float> &mean, const std::vector<float> &std, const std::vector<char> &dtype);
+  NormalizePad(const std::vector<float> &mean, const std::vector<float> &std, const std::vector<char> &dtype);
 
   /// \brief Destructor.
   ~NormalizePad() = default;
@@ -324,6 +323,53 @@ class Pad final : public TensorTransform {
   std::shared_ptr<Data> data_;
 };
 
+/// \brief Automatically adjust the contrast of the image with a given probability.
+class RandomAutoContrast final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] cutoff Percent of the lightest and darkest pixels to be cut off from
+  ///     the histogram of the input image. The value must be in range of [0.0, 50.0) (default=0.0).
+  /// \param[in] ignore The background pixel values to be ignored, each of which must be
+  ///     in range of [0, 255] (default={}).
+  /// \param[in] prob A float representing the probability of AutoContrast, which must be
+  ///     in range of [0, 1] (default=0.5).
+  explicit RandomAutoContrast(float cutoff = 0.0, std::vector<uint32_t> ignore = {}, float prob = 0.5);
+
+  /// \brief Destructor.
+  ~RandomAutoContrast() = default;
+
+ protected:
+  /// \brief The function to convert a TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
+/// \brief Randomly adjust the sharpness of the input image with a given probability.
+class RandomAdjustSharpness final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] degree A float representing sharpness adjustment degree, which must be non negative.
+  /// \param[in] prob A float representing the probability of the image being sharpness adjusted, which
+  ///     must in range of [0, 1] (default=0.5).
+  explicit RandomAdjustSharpness(float degree, float prob = 0.5);
+
+  /// \brief Destructor.
+  ~RandomAdjustSharpness() = default;
+
+ protected:
+  /// \brief The function to convert a TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
 /// \brief Blend an image with its grayscale version with random weights
 ///        t and 1 - t generated from a given range. If the range is trivial
 ///        then the weights are determinate and t equals to the bound of the interval.
@@ -332,7 +378,7 @@ class RandomColor final : public TensorTransform {
   /// \brief Constructor.
   /// \param[in] t_lb Lower bound random weights.
   /// \param[in] t_ub Upper bound random weights.
-  explicit RandomColor(float t_lb, float t_ub);
+  RandomColor(float t_lb, float t_ub);
 
   /// \brief Destructor.
   ~RandomColor() = default;
@@ -400,6 +446,7 @@ class RandomCrop final : public TensorTransform {
   ///   - BorderType::kEdge, Fill the border with the last value on the edge.
   ///   - BorderType::kReflect, Reflect the values on the edge omitting the last value of edge.
   ///   - BorderType::kSymmetric, Reflect the values on the edge repeating the last value of edge.
+  /// \note If the input image is more than one, then make sure that the image size is the same.
   explicit RandomCrop(std::vector<int32_t> size, std::vector<int32_t> padding = {0, 0, 0, 0},
                       bool pad_if_needed = false, std::vector<uint8_t> fill_value = {0, 0, 0},
                       BorderType padding_mode = BorderType::kConstant);
@@ -496,6 +543,27 @@ class RandomCropWithBBox final : public TensorTransform {
   std::shared_ptr<Data> data_;
 };
 
+/// \brief Randomly apply histogram equalization on the input image with a given probability.
+class RandomEqualize final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] prob A float representing the probability of equalization, which
+  ///     must be in range of [0, 1] (default=0.5).
+  explicit RandomEqualize(float prob = 0.5);
+
+  /// \brief Destructor.
+  ~RandomEqualize() = default;
+
+ protected:
+  /// \brief The function to convert a TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
 /// \brief Randomly flip the input image horizontally with a given probability.
 class RandomHorizontalFlip final : public TensorTransform {
  public:
@@ -525,6 +593,27 @@ class RandomHorizontalFlipWithBBox final : public TensorTransform {
 
   /// \brief Destructor.
   ~RandomHorizontalFlipWithBBox() = default;
+
+ protected:
+  /// \brief The function to convert a TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
+/// \brief Randomly invert the input image with a given probability.
+class RandomInvert final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] prob A float representing the probability of the image being inverted, which
+  ///     must be in range of [0, 1] (default=0.5).
+  explicit RandomInvert(float prob = 0.5);
+
+  /// \brief Destructor.
+  ~RandomInvert() = default;
 
  protected:
   /// \brief The function to convert a TensorTransform object into a TensorOperation object.
@@ -621,6 +710,7 @@ class RandomResizedCrop final : public TensorTransform {
   ///   - InterpolationMode::kCubicPil, Interpolation method is bicubic interpolation like implemented in pillow.
   /// \param[in] max_attempts The maximum number of attempts to propose a valid.
   ///     crop_area (default=10). If exceeded, fall back to use center_crop instead.
+  /// \note If the input image is more than one, then make sure that the image size is the same.
   explicit RandomResizedCrop(std::vector<int32_t> size, std::vector<float> scale = {0.08, 1.0},
                              std::vector<float> ratio = {3. / 4., 4. / 3.},
                              InterpolationMode interpolation = InterpolationMode::kLinear, int32_t max_attempts = 10);

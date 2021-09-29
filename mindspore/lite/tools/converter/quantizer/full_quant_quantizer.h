@@ -36,92 +36,7 @@
 
 namespace mindspore::lite::quant {
 class Calibrator;
-
-struct MaxMin {
- public:
-  float min;
-  float max;
-};
-
 constexpr int kDefaultBinNumber = 2048;
-
-class FullQuantQuantizer : public Quantizer {
- public:
-  FullQuantQuantizer(FuncGraphPtr graph, int bit_num, TypeId target_type = kNumberTypeInt8, bool per_channel = true);
-  ~FullQuantQuantizer() override;
-
-  STATUS DoQuantize(FuncGraphPtr func_graph) override;
-
-  size_t bit_num;
-  int quant_max{INT8_MAX};
-  int quant_min{INT8_MIN};
-
- private:
-  std::map<std::string, int> opname_bit_;
-
-  bool per_channel_{true};
-
-  TypeId target_type_{kNumberTypeInt8};
-
-  std::unique_ptr<Calibrator> calibrator_;
-
-  session::LiteSession *fp32_session_{nullptr};
-  Model *fp32_model_{nullptr};
-  session::LiteSession *int8_session_{nullptr};
-  Model *int8_model_{nullptr};
-
-  std::map<std::string, std::vector<float>> fp32_op_input_map;           // concurrency
-  std::map<std::string, std::vector<float>> fp32_op_output_ch_mean_map;  // concurrency
-  std::map<std::string, std::vector<float>> op_bias_diff_map;            // only use by int8 model
-  std::mutex mutex_op_input;
-  std::mutex mutex_op_output;
-
-  enum OperationType {
-    STORE,
-    FETCH,
-  };
-
-  bool OpInputDataHandle(OperationType type, const string &op_name, std::vector<float> *data);
-  bool OpOutputChMeanDataHandle(OperationType type, const string &op_name, std::vector<float> *data);
-
-  const std::string kTypeConv2D = schema::EnumNamePrimitiveType(schema::PrimitiveType_Conv2DFusion);
-  const std::string kTypeDepthwiseConv2D = schema::EnumNamePrimitiveType(schema::PrimitiveType_Conv2DFusion);
-  const std::string kTypeConcat = schema::EnumNamePrimitiveType(schema::PrimitiveType_Concat);
-  const std::string kTypeAdd = schema::EnumNamePrimitiveType(schema::PrimitiveType_AddFusion);
-
-  STATUS PreProcess();
-
-  static STATUS CheckFp32TensorVec(const std::string &node_name,
-                                   const std::vector<mindspore::tensor::MSTensor *> &tensor_vec);
-
-  STATUS DoInference();
-
-  STATUS UpdateDivergInverval();
-
-  STATUS CollectDataFrequency();
-
-  STATUS ComputeThreshold();
-
-  STATUS QuantNodeSimpleOp(const CNodePtr &cnode);
-
-  STATUS QuantNode();
-
-  STATUS SetInOutQuantParam(double scale, int32_t zero_point, struct MaxMin *max_min, const PrimitivePtr &primitive,
-                            bool is_input) const;
-
-  STATUS DoWeightQuant(const std::string &op_name, const AnfNodePtr &weight, const PrimitivePtr &primitive,
-                       bool per_channel) const;
-
-  static STATUS DoBiasQuant(const AnfNodePtr &bias, const PrimitivePtr &primitive);
-  STATUS Int8Inference();
-  STATUS BiasCorrection(const FuncGraphPtr &func_graph);
-  STATUS BiasCorrection(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
-  KernelCallBack GetBeforeCallBack(bool int8_op);
-  KernelCallBack GetAfterCallBack(bool int8_op);
-  KernelCallBack GetInt8AfterCallBack();
-  KernelCallBack GetFloatAfterCallBack();
-};
-
 struct DivergInfo {
   std::vector<float> histogram;
   CNodePtr cnode;
@@ -173,6 +88,80 @@ struct DivergInfo {
   std::pair<CNodePtr, int32_t> GetZeropoint();
 };
 
+class FullQuantQuantizer : public Quantizer {
+ public:
+  FullQuantQuantizer(FuncGraphPtr graph, int bit_num, TypeId target_type = kNumberTypeInt8, bool per_channel = true);
+  ~FullQuantQuantizer() override;
+
+  STATUS DoQuantize(FuncGraphPtr func_graph) override;
+
+  size_t bit_num;
+  int quant_max{INT8_MAX};
+  int quant_min{INT8_MIN};
+
+ private:
+  bool per_channel_{true};
+  TypeId target_type_{kNumberTypeInt8};
+  std::unique_ptr<Calibrator> calibrator_{nullptr};
+
+  session::LiteSession *fp32_session_{nullptr};
+  Model *fp32_model_{nullptr};
+  session::LiteSession *int8_session_{nullptr};
+  Model *int8_model_{nullptr};
+
+  std::map<std::string, std::vector<float>> fp32_op_input_map;           // concurrency
+  std::map<std::string, std::vector<float>> fp32_op_output_ch_mean_map;  // concurrency
+  std::map<std::string, std::vector<float>> op_bias_diff_map;            // only use by int8 model
+  std::mutex mutex_op_input;
+  std::mutex mutex_op_output;
+
+  enum OperationType {
+    STORE,
+    FETCH,
+  };
+
+  bool OpInputDataHandle(OperationType type, const string &op_name, std::vector<float> *data);
+  bool OpOutputChMeanDataHandle(OperationType type, const string &op_name, std::vector<float> *data);
+
+  const std::string kTypeConv2D = schema::EnumNamePrimitiveType(schema::PrimitiveType_Conv2DFusion);
+  const std::string kTypeDepthwiseConv2D = schema::EnumNamePrimitiveType(schema::PrimitiveType_Conv2DFusion);
+  const std::string kTypeConcat = schema::EnumNamePrimitiveType(schema::PrimitiveType_Concat);
+
+  STATUS PreProcess();
+
+  static STATUS CheckFp32TensorVec(const std::string &node_name,
+                                   const std::vector<mindspore::tensor::MSTensor *> &tensor_vec);
+
+  STATUS DoInference();
+
+  STATUS UpdateDivergInverval();
+
+  STATUS CollectDataFrequency();
+
+  STATUS ComputeThreshold();
+
+  STATUS QuantNodeSimpleOp(const CNodePtr &cnode);
+
+  STATUS QuantNode();
+
+  STATUS SetInOutQuantParam(const AnfNodePtr &input_node, const std::unique_ptr<DivergInfo> &info,
+                            const PrimitivePtr &primitive, bool is_input, size_t index) const;
+
+  STATUS DoWeightQuant(const std::string &op_name, const AnfNodePtr &weight, const PrimitivePtr &primitive,
+                       bool per_channel, int input_index) const;
+
+  STATUS DoParameterNodeQuant(const CNodePtr &cnode, const AnfNodePtr &input_node, size_t input_index);
+
+  static STATUS DoBiasQuant(const AnfNodePtr &bias, const PrimitivePtr &primitive);
+  STATUS Int8Inference();
+  STATUS BiasCorrection(const FuncGraphPtr &func_graph);
+  STATUS BiasCorrection(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
+  KernelCallBack GetBeforeCallBack(bool int8_op);
+  KernelCallBack GetAfterCallBack(bool int8_op);
+  KernelCallBack GetInt8AfterCallBack();
+  KernelCallBack GetFloatAfterCallBack();
+};
+
 class Calibrator {
  public:
   explicit Calibrator(size_t bit_num, int quant_max, int quant_min)
@@ -191,7 +180,7 @@ class Calibrator {
 
   size_t GetInputNum() const { return data_pre_process_param_.calibrate_path_vector.size(); }
 
-  STATUS AddQuantizedOp(const CNodePtr &node);
+  STATUS AddQuantizedOp(const CNodePtr &cnode);
 
   static STATUS RecordMaxMinValue(const std::vector<float> &data, const std::unique_ptr<DivergInfo> &diverg_info);
 

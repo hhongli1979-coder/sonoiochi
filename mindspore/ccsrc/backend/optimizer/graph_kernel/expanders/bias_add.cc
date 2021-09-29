@@ -21,9 +21,7 @@
 #include "backend/optimizer/graph_kernel/expanders/expander_factory.h"
 #include "backend/optimizer/graph_kernel/expanders/utils.h"
 
-namespace mindspore {
-namespace opt {
-namespace expanders {
+namespace mindspore::graphkernel::expanders {
 class BiasAdd : public OpExpander {
  public:
   BiasAdd() {
@@ -31,11 +29,13 @@ class BiasAdd : public OpExpander {
     support_format->AddFormat({kOpFormat_DEFAULT, kOpFormat_DEFAULT});
     support_format->AddFormat({kOpFormat_NCHW, kOpFormat_DEFAULT});
     support_format->AddFormat({kOpFormat_NHWC, kOpFormat_DEFAULT});
-    validators_.emplace_back(std::move(support_format));
+    (void)validators_.emplace_back(std::move(support_format));
     auto attrs = std::initializer_list<std::string>{"format"};
-    validators_.emplace_back(std::make_unique<CheckAttr>(attrs));
+    (void)validators_.emplace_back(std::make_unique<CheckAttr>(attrs));
   }
   ~BiasAdd() = default;
+
+ protected:
   NodePtrList Expand() override {
     const auto &inputs = gb.Get()->inputs();
     auto input_x = inputs[0];
@@ -54,6 +54,4 @@ class BiasAdd : public OpExpander {
   }
 };
 OP_EXPANDER_REGISTER("BiasAdd", BiasAdd);
-}  // namespace expanders
-}  // namespace opt
-}  // namespace mindspore
+}  // namespace mindspore::graphkernel::expanders

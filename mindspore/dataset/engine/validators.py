@@ -92,6 +92,36 @@ def check_mnist_cifar_dataset(method):
     return new_method
 
 
+def check_qmnist_dataset(method):
+    """A wrapper that wraps a parameter checker around the original Dataset(QMnistDataset)."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        _, param_dict = parse_user_args(method, *args, **kwargs)
+
+        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
+        nreq_param_bool = ['shuffle', 'compat']
+
+        dataset_dir = param_dict.get('dataset_dir')
+        check_dir(dataset_dir)
+
+        usage = param_dict.get('usage')
+        if usage is not None:
+            check_valid_str(usage, ["train", "test", "test10k", "test50k", "nist", "all"], "usage")
+
+        validate_dataset_param_value(nreq_param_int, param_dict, int)
+        validate_dataset_param_value(nreq_param_bool, param_dict, bool)
+
+        check_sampler_shuffle_shard_options(param_dict)
+
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
 def check_manifestdataset(method):
     """A wrapper that wraps a parameter checker around the original Dataset(ManifestDataset)."""
 
@@ -227,6 +257,7 @@ def check_vocdataset(method):
 
         usage = param_dict.get('usage')
         type_check(usage, (str,), "usage")
+        dataset_dir = os.path.realpath(dataset_dir)
 
         if task == "Segmentation":
             imagesets_file = os.path.join(dataset_dir, "ImageSets", "Segmentation", usage + ".txt")
@@ -550,6 +581,9 @@ def check_bucket_batch_by_length(method):
         if element_length_function is None and len(column_names) != 1:
             raise ValueError("If element_length_function is not specified, exactly one column name should be passed.")
 
+        if element_length_function is not None and not callable(element_length_function):
+            raise TypeError("element_length_function object is not callable.")
+
         # check bucket_boundaries: must be list of int, positive and strictly increasing
         if not bucket_boundaries:
             raise ValueError("bucket_boundaries cannot be empty.")
@@ -594,8 +628,9 @@ def check_batch(method):
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
-        [batch_size, drop_remainder, num_parallel_workers, per_batch_map, input_columns, output_columns,
-         column_order, pad_info, python_multiprocessing], param_dict = parse_user_args(method, *args, **kwargs)
+        [batch_size, drop_remainder, num_parallel_workers, per_batch_map,
+         input_columns, output_columns, column_order, pad_info,
+         python_multiprocessing, max_rowsize], param_dict = parse_user_args(method, *args, **kwargs)
 
         if not (isinstance(batch_size, int) or (callable(batch_size))):
             raise TypeError("batch_size should either be an int or a callable.")
@@ -610,6 +645,7 @@ def check_batch(method):
         if num_parallel_workers is not None:
             check_num_parallel_workers(num_parallel_workers)
         type_check(drop_remainder, (bool,), "drop_remainder")
+        type_check(max_rowsize, (int,), "max_rowsize")
 
         if (pad_info is not None) and (per_batch_map is not None):
             raise ValueError("pad_info and per_batch_map can't both be set.")
@@ -680,7 +716,7 @@ def check_map(method):
     def new_method(self, *args, **kwargs):
         from mindspore.dataset.callback import DSCallback
         [_, input_columns, output_columns, column_order, num_parallel_workers, python_multiprocessing, cache,
-         callbacks], _ = \
+         callbacks, max_rowsize], _ = \
             parse_user_args(method, *args, **kwargs)
 
         nreq_param_columns = ['input_columns', 'output_columns', 'column_order']
@@ -691,6 +727,7 @@ def check_map(method):
             check_num_parallel_workers(num_parallel_workers)
         type_check(python_multiprocessing, (bool,), "python_multiprocessing")
         check_cache_option(cache)
+        type_check(max_rowsize, (int,), "max_rowsize")
 
         if callbacks is not None:
             if isinstance(callbacks, (list, tuple)):

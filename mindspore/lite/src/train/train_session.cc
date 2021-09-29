@@ -736,6 +736,8 @@ int TrainSession::SetOptimizerParams(const std::vector<tensor::MSTensor *> &para
       }
     }
     if (!found) {
+      MS_LOG(ERROR) << "Tensor " << param->tensor_name() << " with " << param->ElementsNum() << " elelmts and type "
+                    << param->data_type() << " is not a valid params tensor";
       return RET_ERROR;
     }
   }
@@ -743,17 +745,17 @@ int TrainSession::SetOptimizerParams(const std::vector<tensor::MSTensor *> &para
 }
 
 std::vector<tensor::MSTensor *> TrainSession::GetGradients() const {
-  std::vector<tensor::MSTensor *> params;
+  std::vector<tensor::MSTensor *> gradients;
   for (auto kernel : this->train_kernels_) {
     if (IsOptimizer(kernel)) {
       auto optimizer = static_cast<kernel::OptimizerKernel *>(kernel->kernel());
       auto kernelGradint = optimizer->GetGradients();
       if (kernelGradint != nullptr) {
-        params.push_back(kernelGradint);
+        gradients.push_back(kernelGradint);
       }
     }
   }
-  return params;
+  return gradients;
 }
 
 int TrainSession::ApplyGradients(const std::vector<tensor::MSTensor *> &gradients) {
@@ -1081,13 +1083,17 @@ int TrainSession::UpdateFeatureMaps(const std::vector<tensor::MSTensor *> &featu
 
 session::LiteSession *session::TrainSession::CreateTrainSession(const std::string &fn, const lite::Context *context,
                                                                 bool train_mode, const lite::TrainCfg *cfg) {
+  if (context == nullptr) {
+    MS_LOG(ERROR) << "context cannot be nullptr";
+    return nullptr;
+  }
   auto session = std::make_unique<lite::TrainSession>();
   if (session == nullptr) {
     MS_LOG(ERROR) << "create session failed";
     return nullptr;
   }
   if (context->allocator == nullptr) {
-    const_cast<lite::Context *>(context)->allocator = std::shared_ptr<Allocator>(new (std::nothrow) StaticAllocator());
+    const_cast<lite::Context *>(context)->allocator = std::make_shared<StaticAllocator>();
     if (context->allocator == nullptr) {
       MS_LOG(ERROR) << " cannot convert to static allocation";
     }

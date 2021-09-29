@@ -443,6 +443,26 @@ class LowpassBiquad final : public TensorTransform {
   std::shared_ptr<Data> data_;
 };
 
+/// \brief Separate a complex-valued spectrogram with shape (..., 2) into its magnitude and phase.
+class Magphase final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] power Power of the norm, which must be non-negative (Default: 1.0).
+  explicit Magphase(float power);
+
+  /// \brief Destructor.
+  ~Magphase() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
 /// \brief MuLawDecoding TensorTransform.
 /// \note Decode mu-law encoded signal.
 class MuLawDecoding final : public TensorTransform {
@@ -453,6 +473,27 @@ class MuLawDecoding final : public TensorTransform {
 
   /// \brief Destructor.
   ~MuLawDecoding() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
+/// \brief Apply RIAA vinyl playback equalization.
+class RiaaBiquad final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] sample_rate Sampling rate of the waveform, e.g. 44100 (Hz),
+  ///     can only be one of 44100, 48000, 88200, 96000.
+  explicit RiaaBiquad(int32_t sample_rate);
+
+  /// \brief Destructor.
+  ~RiaaBiquad() = default;
 
  protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
@@ -515,6 +556,52 @@ class TimeStretch final : public TensorTransform {
   std::shared_ptr<Data> data_;
 };
 
+/// \brief Design a treble tone-control effect.
+class TrebleBiquad final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] sample_rate Sampling rate of the waveform, e.g. 44100 (Hz), the value can't be zero.
+  /// \param[in] gain Desired gain at the boost (or attenuation) in dB.
+  /// \param[in] central_freq Central frequency (in Hz) (Default: 3000).
+  /// \param[in] Q Quality factor, https://en.wikipedia.org/wiki/Q_factor, range: (0, 1] (Default: 0.707).
+  TrebleBiquad(int32_t sample_rate, float gain, float central_freq = 3000, float Q = 0.707);
+
+  /// \brief Destructor.
+  ~TrebleBiquad() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
+/// \brief Vol TensorTransform.
+/// \notes Add a volume to an waveform.
+class Vol final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] gain Gain value, varies according to the value of gain_type. If gain_type is GainType::kAmplitude,
+  ///    gain must be greater than or equal to zero. If gain_type is GainType::kPower, gain must be greater than zero.
+  ///    If gain_type is GainType::kDb, there is no limit for gain.
+  /// \param[in] gain_type Type of gain, should be one of [GainType::kAmplitude, GainType::kDb, GainType::kPower].
+  explicit Vol(float gain, GainType gain_type = GainType::kAmplitude);
+
+  /// \brief Destructor.
+  ~Vol() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
 }  // namespace audio
 }  // namespace dataset
 }  // namespace mindspore

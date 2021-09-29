@@ -35,8 +35,10 @@
 #include "runtime/device/gpu/gpu_memory_copy_manager.h"
 #include "common/trans.h"
 #include "ir/dtype.h"
+#ifndef ENABLE_SECURITY
 #include "profiler/device/gpu/gpu_profiling.h"
 #include "profiler/device/gpu/gpu_profiling_utils.h"
+#endif
 #include "utils/shape_utils.h"
 #ifndef ENABLE_SECURITY
 #include "debug/data_dump/dump_json_parser.h"
@@ -271,10 +273,10 @@ void GPUKernelRuntime::ReleaseDeviceRes() {
   if (GpuBufferMgr::GetInstance().IsInit()) {
     if (!GpuBufferMgr::GetInstance().IsClosed()) {
       if (!GpuBufferMgr::GetInstance().CloseNotify()) {
-        MS_LOG(EXCEPTION) << "Could not close gpu data queue.";
+        MS_LOG(ERROR) << "Could not close gpu data queue.";
       }
     }
-    CHECK_OP_RET_WITH_EXCEPT(GpuBufferMgr::GetInstance().Destroy(), "Could not destroy gpu data queue.");
+    CHECK_OP_RET_WITH_ERROR(GpuBufferMgr::GetInstance().Destroy(), "Could not destroy gpu data queue.");
   }
 
   // Destroy remaining memory swap events and free host memory.
@@ -431,7 +433,7 @@ void GPUKernelRuntime::FetchMemUnitSize(const session::KernelGraph *graph) {
   }
 }
 
-void GPUKernelRuntime::AssignMemory(session::KernelGraph *graph) {
+void GPUKernelRuntime::AssignMemory(const session::KernelGraph &graph) {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   MS_EXCEPTION_IF_NULL(mem_manager_);
@@ -441,18 +443,17 @@ void GPUKernelRuntime::AssignMemory(session::KernelGraph *graph) {
   bool is_enable_dynamic_mem = context_ptr->get_param<bool>(MS_CTX_ENABLE_DYNAMIC_MEM_POOL);
   if (is_enable_dynamic_mem) {
     // Use the dynamic memory pool.
-    InitKernelRefCount(graph);
-    InitMemorySwapInfo(graph);
-    InitKernelOutputAddress(graph);
-    InitKernelWorkspaceAddress(graph);
-    SaveGraphOutputNode(graph);
+    InitKernelRefCount(&graph);
+    InitMemorySwapInfo(&graph);
+    InitKernelOutputAddress(&graph);
+    InitKernelWorkspaceAddress(&graph);
+    SaveGraphOutputNode(&graph);
   } else {
     AssignDynamicMemory(graph);
   }
 }
 
-bool GPUKernelRuntime::Run(session::KernelGraph *graph, bool is_task_sink) {
-  MS_EXCEPTION_IF_NULL(graph);
+bool GPUKernelRuntime::Run(const session::KernelGraph &graph, bool is_task_sink) {
   struct timeval start_time, end_time;
   (void)gettimeofday(&start_time, nullptr);
   bool ret = true;
@@ -462,7 +463,7 @@ bool GPUKernelRuntime::Run(session::KernelGraph *graph, bool is_task_sink) {
   bool is_enable_pynative_infer = context_ptr->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER);
   bool is_pynative_mode = (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode);
   if (is_enable_dynamic_mem && !is_pynative_mode && !is_enable_pynative_infer) {
-    auto graph_id = graph->graph_id();
+    auto graph_id = graph.graph_id();
     auto iter = mem_swap_map_.find(graph_id);
     if (iter == mem_swap_map_.end()) {
       MS_LOG(EXCEPTION) << "Find memory swap map failed.";
@@ -476,11 +477,11 @@ bool GPUKernelRuntime::Run(session::KernelGraph *graph, bool is_task_sink) {
     mem_reuse_util_ = mem_reuse_iter->second;
     MS_EXCEPTION_IF_NULL(mem_reuse_util_);
 
-    ret = RunOneStep(graph);
+    ret = RunOneStep(&graph);
   } else {
-    if (graph->is_dynamic_shape()) {
+    if (graph.is_dynamic_shape()) {
       // run dynamic shape graph in pynative
-      ret = RunOpLaunchKernelDynamic(graph);
+      ret = RunOpLaunchKernelDynamic(&graph);
     } else {
       ret = LaunchKernels(graph);
     }
@@ -592,8 +593,10 @@ void GPUKernelRuntime::InitKernelRefCount(const session::KernelGraph *graph) {
   mem_reuse_util_ptr->SetReuseRefCount();
   // Can't free the device address of graph output, so set the reference count of graph output specially.
   mem_reuse_util_ptr->SetGraphOutputRefCount();
+#ifndef ENABLE_SECURITY
   // Can't free the device address of summary nodes, so set the reference count of summary nodes specially.
   mem_reuse_util_ptr->SetSummaryNodesRefCount();
+#endif
   auto graph_id = graph->graph_id();
   mem_reuse_util_map_[graph_id] = mem_reuse_util_ptr;
 }
@@ -793,6 +796,7 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bo
         gpu_kernel->PostExecute();
       }
 #ifdef ENABLE_DEBUGGER
+      MS_EXCEPTION_IF_NULL(debugger_);
       // called once per kernel to collect the outputs to the kernel (does a SyncDeviceToHost)
       LoadKernelData(debugger_.get(), kernel, kernel_inputs, kernel_workspaces, kernel_outputs, exec_order, stream_,
                      dump_enabled, kernel == last_kernel);
@@ -803,6 +807,7 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bo
     if (!UpdateMemorySwapTask(kernel, mock, profiling)) {
 #ifdef ENABLE_DEBUGGER
       if (!mock) {
+        MS_EXCEPTION_IF_NULL(debugger_);
         // invalidate current data collected by the debugger
         debugger_->ClearCurrentData();
       }
@@ -844,6 +849,7 @@ void GPUKernelRuntime::LaunchKernelWithoutMock(const session::KernelGraph *graph
 #endif
     auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
     MS_EXCEPTION_IF_NULL(kernel_mod);
+    MS_EXCEPTION_IF_NULL(stream_);
     if (!kernel_mod->Launch(inputs, workspaces, outputs, stream_)) {
 #ifdef ENABLE_DUMP_IR
       mindspore::RDR::TriggerAll();
@@ -887,8 +893,10 @@ bool GPUKernelRuntime::RunOpLaunchKernelDynamic(const session::KernelGraph *grap
     AddressPtrList kernel_inputs;
     AddressPtrList kernel_workspaces;
     AddressPtrList kernel_outputs;
-    GenLaunchArgs(*kernel_mod, kernel, &kernel_inputs, &kernel_workspaces, &kernel_outputs);
-    auto ret = kernel_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, stream_);
+    KernelLaunchInfo kernel_launch_info;
+    GenLaunchArgs(*kernel_mod, kernel, &kernel_launch_info);
+    MS_EXCEPTION_IF_NULL(stream_);
+    auto ret = kernel_mod->Launch(kernel_launch_info, stream_);
     if (!ret) {
       MS_LOG(ERROR) << "Launch kernel failed.";
       return false;
@@ -911,6 +919,7 @@ void GPUKernelRuntime::LaunchKernelWithTimeProfiling(const AnfNodePtr &kernel, c
   CHECK_OP_RET_WITH_EXCEPT(CudaDriver::CreateEvent(&start), "Failed to create event.");
   CHECK_OP_RET_WITH_EXCEPT(CudaDriver::CreateEvent(&end), "Failed to create event.");
 
+  MS_EXCEPTION_IF_NULL(stream_);
   CHECK_OP_RET_WITH_EXCEPT(CudaDriver::RecordEvent(start, stream_), "Failed to record event to stream.");
   CHECK_OP_RET_WITH_EXCEPT(kernel_mod->Launch(inputs, workspace, outputs, stream_), "Launch kernel failed.");
   CHECK_OP_RET_WITH_EXCEPT(CudaDriver::RecordEvent(end, stream_), "Failed to record event to stream.");

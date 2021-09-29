@@ -34,13 +34,16 @@
 #include "minddata/dataset/audio/ir/kernels/highpass_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/lfilter_ir.h"
 #include "minddata/dataset/audio/ir/kernels/lowpass_biquad_ir.h"
+#include "minddata/dataset/audio/ir/kernels/magphase_ir.h"
 #include "minddata/dataset/audio/ir/kernels/mu_law_decoding_ir.h"
+#include "minddata/dataset/audio/ir/kernels/riaa_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/time_masking_ir.h"
 #include "minddata/dataset/audio/ir/kernels/time_stretch_ir.h"
+#include "minddata/dataset/audio/ir/kernels/treble_biquad_ir.h"
+#include "minddata/dataset/audio/ir/kernels/vol_ir.h"
 
 namespace mindspore {
 namespace dataset {
-
 namespace audio {
 // AllpassBiquad Transform Operation.
 struct AllpassBiquad::Data {
@@ -191,8 +194,8 @@ std::shared_ptr<TensorOperation> Contrast::Parse() {
 // DCShift Transform Operation.
 struct DCShift::Data {
   Data(float shift, float limiter_gain) : shift_(shift), limiter_gain_(limiter_gain) {}
-  float limiter_gain_;
   float shift_;
+  float limiter_gain_;
 };
 
 DCShift::DCShift(float shift) : data_(std::make_shared<Data>(shift, shift)) {}
@@ -255,9 +258,9 @@ struct FrequencyMasking::Data {
         frequency_mask_param_(frequency_mask_param),
         mask_start_(mask_start),
         mask_value_(mask_value) {}
+  bool iid_masks_;
   int32_t frequency_mask_param_;
   int32_t mask_start_;
-  bool iid_masks_;
   float mask_value_;
 };
 
@@ -315,25 +318,47 @@ std::shared_ptr<TensorOperation> LowpassBiquad::Parse() {
   return std::make_shared<LowpassBiquadOperation>(data_->sample_rate_, data_->cutoff_freq_, data_->Q_);
 }
 
-// MuLawDecoding Transform Operation.
-struct MuLawDecoding::Data {
-  explicit Data(int quantization_channels) : quantization_channels_(quantization_channels) {}
-  int quantization_channels_;
+// Magphase Transform Operation.
+struct Magphase::Data {
+  explicit Data(float power) : power_(power) {}
+  float power_;
 };
 
-MuLawDecoding::MuLawDecoding(int quantization_channels) : data_(std::make_shared<Data>(quantization_channels)) {}
+Magphase::Magphase(float power) : data_(std::make_shared<Data>(power)) {}
+
+std::shared_ptr<TensorOperation> Magphase::Parse() { return std::make_shared<MagphaseOperation>(data_->power_); }
+
+// MuLawDecoding Transform Operation.
+struct MuLawDecoding::Data {
+  explicit Data(int32_t quantization_channels) : quantization_channels_(quantization_channels) {}
+  int32_t quantization_channels_;
+};
+
+MuLawDecoding::MuLawDecoding(int32_t quantization_channels) : data_(std::make_shared<Data>(quantization_channels)) {}
 
 std::shared_ptr<TensorOperation> MuLawDecoding::Parse() {
   return std::make_shared<MuLawDecodingOperation>(data_->quantization_channels_);
+}
+
+// RiaaBiquad Transform Operation.
+struct RiaaBiquad::Data {
+  explicit Data(int32_t sample_rate) : sample_rate_(sample_rate) {}
+  int32_t sample_rate_;
+};
+
+RiaaBiquad::RiaaBiquad(int32_t sample_rate) : data_(std::make_shared<Data>(sample_rate)) {}
+
+std::shared_ptr<TensorOperation> RiaaBiquad::Parse() {
+  return std::make_shared<RiaaBiquadOperation>(data_->sample_rate_);
 }
 
 // TimeMasking Transform Operation.
 struct TimeMasking::Data {
   Data(bool iid_masks, int32_t time_mask_param, int32_t mask_start, float mask_value)
       : iid_masks_(iid_masks), time_mask_param_(time_mask_param), mask_start_(mask_start), mask_value_(mask_value) {}
+  bool iid_masks_;
   int32_t time_mask_param_;
   int32_t mask_start_;
-  bool iid_masks_;
   float mask_value_;
 };
 
@@ -347,18 +372,48 @@ std::shared_ptr<TensorOperation> TimeMasking::Parse() {
 
 // TimeStretch Transform Operation.
 struct TimeStretch::Data {
-  explicit Data(float hop_length, int n_freq, float fixed_rate)
+  explicit Data(float hop_length, int32_t n_freq, float fixed_rate)
       : hop_length_(hop_length), n_freq_(n_freq), fixed_rate_(fixed_rate) {}
   float hop_length_;
-  int n_freq_;
+  int32_t n_freq_;
   float fixed_rate_;
 };
 
-TimeStretch::TimeStretch(float hop_length, int n_freq, float fixed_rate)
+TimeStretch::TimeStretch(float hop_length, int32_t n_freq, float fixed_rate)
     : data_(std::make_shared<Data>(hop_length, n_freq, fixed_rate)) {}
 
 std::shared_ptr<TensorOperation> TimeStretch::Parse() {
   return std::make_shared<TimeStretchOperation>(data_->hop_length_, data_->n_freq_, data_->fixed_rate_);
+}
+
+// TrebleBiquad Transform Operation.
+struct TrebleBiquad::Data {
+  Data(int32_t sample_rate, float gain, float central_freq, float Q)
+      : sample_rate_(sample_rate), gain_(gain), central_freq_(central_freq), Q_(Q) {}
+  int32_t sample_rate_;
+  float gain_;
+  float central_freq_;
+  float Q_;
+};
+
+TrebleBiquad::TrebleBiquad(int32_t sample_rate, float gain, float central_freq, float Q)
+    : data_(std::make_shared<Data>(sample_rate, gain, central_freq, Q)) {}
+
+std::shared_ptr<TensorOperation> TrebleBiquad::Parse() {
+  return std::make_shared<TrebleBiquadOperation>(data_->sample_rate_, data_->gain_, data_->central_freq_, data_->Q_);
+}
+
+// Vol Transform Operation.
+struct Vol::Data {
+  Data(float gain, GainType gain_type) : gain_(gain), gain_type_(gain_type) {}
+  float gain_;
+  GainType gain_type_;
+};
+
+Vol::Vol(float gain, GainType gain_type) : data_(std::make_shared<Data>(gain, gain_type)) {}
+
+std::shared_ptr<TensorOperation> Vol::Parse() {
+  return std::make_shared<VolOperation>(data_->gain_, data_->gain_type_);
 }
 }  // namespace audio
 }  // namespace dataset

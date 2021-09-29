@@ -142,7 +142,7 @@ class Gamma(PrimitiveWithInfer):
     Produces random positive floating-point values x, distributed according to probability density function:
 
     .. math::
-        \text{P}(x|α,β) = \frac{\exp(-x/β)}{{β^α}\cdot{\Gamma(α)}}\cdot{x^{α-1}},
+        \text{P}(x|α,β) = \frac{\exp(-x/β)}{{β^α}\cdot{\Gamma(α)}}\cdot{x^{α-1}}
 
     Args:
         seed (int): Random seed, must be non-negative. Default: 0.
@@ -301,7 +301,7 @@ class UniformInt(PrimitiveWithInfer):
         Tensor. The shape is the same as the input 'shape', and the data type is int32.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> shape = (2, 4)
@@ -362,7 +362,7 @@ class UniformReal(StandardNormal):
         ValueError: If `shape` is not a constant value.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> shape = (2, 2)

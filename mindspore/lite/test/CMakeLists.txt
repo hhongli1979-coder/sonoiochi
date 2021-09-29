@@ -39,12 +39,21 @@ if(MSLITE_ENABLE_TRAIN)
     list(APPEND TEST_UT_SRC ${TEST_TRAIN_UT_SRC})
 endif()
 
-if(MSLITE_GPU_BACKEND STREQUAL opencl)
-    file(GLOB_RECURSE TEST_GPU_UT_SRC
-            ${TEST_DIR}/ut/src/runtime/kernel/opencl/*.cc
-            ${TEST_DIR}/ut/src/registry/registry_gpu_custom_op_test.cc
+if(MSLITE_ENABLE_SPARSE_COMPUTE)
+    file(GLOB_RECURSE SPARSE_KERNEL_UT
+            ${TEST_DIR}/ut/src/runtime/kernel/arm/fp32-sparsity/*.cc
             )
-    list(APPEND TEST_UT_SRC ${TEST_GPU_UT_SRC})
+    list(APPEND TEST_UT_SRC ${SPARSE_KERNEL_UT})
+endif()
+
+if(MSLITE_GPU_BACKEND STREQUAL opencl)
+    if(PLATFORM_ARM)
+        file(GLOB_RECURSE TEST_GPU_UT_SRC
+                ${TEST_DIR}/ut/src/runtime/kernel/opencl/*.cc
+                ${TEST_DIR}/ut/src/registry/registry_gpu_custom_op_test.cc
+                )
+        list(APPEND TEST_UT_SRC ${TEST_GPU_UT_SRC})
+    endif()
 endif()
 
 if(MSLITE_ENABLE_FP16)
@@ -109,6 +118,13 @@ add_executable(lite-test ${TEST_SRC})
 add_dependencies(lite-test fbs_src fbs_inner_src)
 
 target_link_libraries(lite-test mindspore-lite dl mindspore::gtest)
+
+# test file using gmock
+target_link_libraries(lite-test mindspore::gmock)
+add_library(gmock_tests OBJECT ${TEST_DIR}/st/optimize_allocator_test.cc)
+add_dependencies(gmock_tests fbs_src fbs_inner_src)
+target_compile_options(gmock_tests PRIVATE -fno-rtti)
+target_link_libraries(lite-test gmock_tests)
 
 if(MSLITE_ENABLE_TRAIN)
     target_link_libraries(lite-test mindspore-lite-train minddata-lite)

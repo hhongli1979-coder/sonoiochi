@@ -20,10 +20,10 @@
 #define MINDSPORE_CORE_IR_MANAGER_H_
 
 #include <unordered_set>
+#include <unordered_map>
 #include <set>
 #include <map>
 #include <list>
-#include <deque>
 #include <string>
 #include <vector>
 #include <utility>
@@ -137,7 +137,7 @@ class FuncGraphParentsTotalComputer final : public DepComputer {
   void RealRecompute(FuncGraphPtr fg) override;
 
  private:
-  FuncGraphSetPtr SeekParents(const FuncGraphPtr &fg, size_t seen_num);
+  FuncGraphSetPtr SeekParents(const FuncGraphPtr &fg, std::unordered_map<FuncGraphPtr, FuncGraphSetPtr> *seen_fgs);
 };
 
 using FuncGraphToFuncGraphMap = OrderedMap<FuncGraphPtr, FuncGraphPtr>;
@@ -303,7 +303,7 @@ class FuncGraphManager : public std::enable_shared_from_this<FuncGraphManager>, 
   void MoveAllCNodeDropGraph(const FuncGraphPtr &source, const FuncGraphPtr &target, const ScopePtr &scope);
 
   FuncGraphTransaction Transact();
-  void CommitChanges(std::deque<change::ChangePtr> &&changes);
+  void CommitChanges(std::vector<change::ChangePtr> &&changes);
 
   bool IsManaged() const { return is_manage_; }
 
@@ -404,7 +404,7 @@ class FuncGraphTransaction {
 
  private:
   FuncGraphManager *manager_;
-  std::deque<change::ChangePtr> changes_;
+  std::vector<change::ChangePtr> changes_;
 };
 
 inline FuncGraphTransaction FuncGraphManager::Transact() { return FuncGraphTransaction(this); }

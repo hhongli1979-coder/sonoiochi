@@ -60,6 +60,7 @@
 #include "tools/optimizer/graph/reduce_same_act_pass.h"
 #include "tools/optimizer/graph/split_one_pass.h"
 #include "tools/optimizer/graph/decrease_transpose_algo.h"
+#include "tools/optimizer/graph/special_node_postprocess.h"
 #include "tools/optimizer/graph/specify_graph_input_format.h"
 #include "tools/optimizer/graph/dump_graph.h"
 #include "tools/converter/quantizer/full_quant_quantizer.h"
@@ -297,24 +298,24 @@ int AnfTransform::RunGraphPass(const FuncGraphPtr &old_graph, const converter::F
 }
 
 int AnfTransform::RunConvertPass(const FuncGraphPtr &old_graph, const converter::Flags *config) {
-#ifdef ENABLE_LITE_ACL
-  auto acl_pass = std::make_shared<opt::AclPass>(config->fmk);
-  if (!acl_pass->Run(old_graph)) {
-    MS_LOG(ERROR) << "Acl pass failed.";
-    return RET_ERROR;
+  if (config->device == "Ascend310") {
+    auto acl_pass =
+      std::make_shared<opt::AclPass>(config->fmk, config->graphInputFormatStr, config->aclModelOptionCfgParam);
+    if (!acl_pass->Run(old_graph)) {
+      MS_LOG(ERROR) << "Acl pass failed.";
+      return RET_ERROR;
+    }
   }
-#endif
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   CHECK_NULL_RETURN(optimizer);
   auto convert_pm = std::make_shared<opt::PassManager>("anf graph convert pass manager", true);
   CHECK_NULL_RETURN(convert_pm);
+  convert_pm->AddPass(std::make_shared<opt::RemoveRedundantOpPass>(config->trainModel));
   auto infershape_pass = std::make_shared<opt::InferShapePass>(config->fmk, config->trainModel);
   CHECK_NULL_RETURN(infershape_pass);
   convert_pm->AddPass(infershape_pass);
   auto update_conv2d_param_pass = std::make_shared<opt::UpdateConv2DParamPass>();
   convert_pm->AddPass(update_conv2d_param_pass);
-  convert_pm->AddPass(std::make_shared<opt::ClipConvertActivationPass>());
-  convert_pm->AddPass(std::make_shared<opt::InferShapePass>(config->fmk, config->trainModel));
   optimizer->AddPassManager(convert_pm);
   if (optimizer->Optimize(old_graph) == nullptr) {
     MS_LOG(ERROR) << "run graph convert pass failed.";
@@ -329,10 +330,12 @@ int AnfTransform::RunConstFoldPass(const FuncGraphPtr &old_graph, const converte
   auto const_fold_pm = std::make_shared<opt::PassManager>("const fold fusion pass manager", false);
   CHECK_NULL_RETURN(optimizer);
   CHECK_NULL_RETURN(const_fold_pm);
-  const_fold_pm->AddPass(std::make_shared<opt::RemoveRedundantOpPass>(config->trainModel));
+  const_fold_pm->AddPass(std::make_shared<opt::InferShapePass>(config->fmk, config->trainModel));
   if (!config->trainModel) {
     const_fold_pm->AddPass(std::make_shared<opt::ConstFoldPass>(config->fmk));
   }
+  const_fold_pm->AddPass(std::make_shared<opt::UpdateConv2DParamPass>());
+  const_fold_pm->AddPass(std::make_shared<opt::ClipConvertActivationPass>());
   optimizer->AddPassManager(const_fold_pm);
   if (optimizer->Optimize(old_graph) == nullptr) {
     MS_LOG(ERROR) << "run const fold failed.";
@@ -368,7 +371,7 @@ void AnfTransform::GetFuncGraphs(const FuncGraphPtr &func_graph, std::set<FuncGr
 
 int AnfTransform::DoSingleGraphQuantize(const FuncGraphPtr &old_graph, const converter::Flags *config) {
   // quant
-  if (config->commonQuantParam.quant_type == schema::QuantType_PostTraining) {
+  if (config->commonQuantParam.quant_type == schema::QuantType_QUANT_ALL) {
     this->m_quantizer_ = std::make_unique<quant::FullQuantQuantizer>(old_graph, config->commonQuantParam.bit_num);
     if (m_quantizer_ == nullptr) {
       MS_LOG(ERROR) << "New FullQuantQuantizer failed";
@@ -414,13 +417,8 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph, con
     MS_LOG(ERROR) << "config should be specified";
     return nullptr;
   }
-  int status = RunConstFoldPass(old_graph, config);
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "Run const fold pass failed.";
-    return nullptr;
-  }
 
-  status = RunConvertPass(old_graph, config);
+  auto status = RunConvertPass(old_graph, config);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Run convert pass failed.";
     return nullptr;
@@ -428,6 +426,12 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph, con
 
   if (!RunExternalPass(old_graph, registry::POSITION_BEGIN)) {
     MS_LOG(ERROR) << "Run external pass failed, place is BEGIN";
+    return nullptr;
+  }
+
+  status = RunConstFoldPass(old_graph, config);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "Run const fold pass failed.";
     return nullptr;
   }
 
@@ -469,12 +473,12 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph, con
 
   if (!RunOptimizerPass(old_graph, {"InferShapePass"})) {
     MS_LOG(WARNING) << "Run infershape opt pass failed.";
-    if (!RunOptimizerPass(old_graph, {"SpecifyGraphInputFormat"})) {
+    if (!RunOptimizerPass(old_graph, {"SpecifyGraphInputFormat", "SpecialNodePostProcess"})) {
       MS_LOG(ERROR) << "specify the input format of exported model failed.";
       return nullptr;
     }
   } else {
-    if (!RunOptimizerPass(old_graph, {"SpecifyGraphInputFormat", "DecreaseTransposeAlgo"})) {
+    if (!RunOptimizerPass(old_graph, {"SpecifyGraphInputFormat", "SpecialNodePostProcess", "DecreaseTransposeAlgo"})) {
       MS_LOG(ERROR) << "Run transpose opt pass failed.";
       return nullptr;
     }
@@ -510,13 +514,17 @@ bool AnfTransform::StoreBuiltinPass(const converter::Flags *config) {
   auto is_train = config->trainModel;
   std::unordered_map<std::string, opt::PassPtr> passes = {
     {"DumpGraph", std::make_shared<opt::DumpGraph>(config)},
+    {"ConstFoldPass", std::make_shared<opt::ConstFoldPass>(config->fmk)},
     {"ToNCHWFormat", std::make_shared<opt::ToNCHWFormat>(fmk, is_train)},
     {"ToNHWCFormat", std::make_shared<opt::ToNHWCFormat>(fmk, is_train)},
     {"InferShapePass", std::make_shared<opt::InferShapePass>(fmk, is_train)},
+    {"DeleteRedundantTranspose", std::make_shared<opt::DeleteRedundantTranspose>()},
+    {"SpecialNodePostProcess", std::make_shared<opt::SpecialNodePostProcess>()},
     {"DecreaseTransposeAlgo", std::make_shared<opt::DecreaseTransposeAlgo>(fmk, is_train)},
     {"SpecifyGraphInputFormat", std::make_shared<opt::SpecifyGraphInputFormat>(config->graphInputFormat)}};
   bool succeed_store = true;
   for (auto iter = passes.begin(); iter != passes.end(); ++iter) {
+    MS_CHECK_TRUE_RET(iter->second != nullptr, false);
     if (PassStorage::StorePass(iter->first, iter->second) != RET_OK) {
       MS_LOG(ERROR) << "external pass name conflicts with that of internal pass, the pass name is " << iter->first
                     << ", please edit external pass name.";

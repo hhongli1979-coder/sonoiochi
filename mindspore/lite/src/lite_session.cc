@@ -31,6 +31,7 @@
 #include "src/kernel_registry.h"
 #include "src/lite_model.h"
 #include "src/weight_decoder.h"
+#include "src/runtime/runtime_allocator.h"
 #ifdef ENABLE_MINDRT
 #include "src/mindrt_executor.h"
 #endif
@@ -54,7 +55,7 @@ bool NeedBitUppackCheck(const schema::Tensor &src_tensor) {
     return true;
   }
   bool need_bit_unpack = src_tensor.quantParams() != nullptr && src_tensor.quantParams()->size() > 0 &&
-                         src_tensor.quantParams()->Get(0) != nullptr && src_tensor.quantParams()->Get(0)->inited();
+                         src_tensor.quantParams()->Get(0) != nullptr;
   if (need_bit_unpack) {
     auto num_bits = src_tensor.quantParams()->Get(0)->numBits();
     need_bit_unpack = ((num_bits >= kBitNum1 && num_bits < kBitNum8) || (num_bits > kBitNum8 && num_bits < kBitNum16));
@@ -100,16 +101,21 @@ void LiteSession::ConvertTensorsQuantParam(const schema::Tensor *src_tensor, lit
   auto quant_params = src_tensor->quantParams();
   if (quant_params != nullptr) {
     for (size_t j = 0; j < quant_params->size(); j++) {
+      auto quant_param = quant_params->Get(j);
       LiteQuantParam quant_arg{};
-      quant_arg.bitNum = quant_params->Get(j)->numBits();
-      quant_arg.scale = quant_params->Get(j)->scale();
-      quant_arg.zeroPoint = quant_params->Get(j)->zeroPoint();
-      quant_arg.var_corr = quant_params->Get(j)->varCorr();
-      quant_arg.mean_corr = quant_params->Get(j)->meanCorr();
-      quant_arg.inited = quant_params->Get(j)->inited();
-      quant_arg.roundType = quant_params->Get(j)->roundType();
-      quant_arg.multiplier = quant_params->Get(j)->multiplier();
-      quant_arg.dstDtype = quant_params->Get(j)->dstDtype();
+      if (quant_param == nullptr) {
+        quant_arg.inited = false;
+      } else {
+        quant_arg.inited = true;
+        quant_arg.bitNum = quant_param->numBits();
+        quant_arg.scale = quant_param->scale();
+        quant_arg.zeroPoint = quant_param->zeroPoint();
+        quant_arg.var_corr = quant_param->varCorr();
+        quant_arg.mean_corr = quant_param->meanCorr();
+        quant_arg.roundType = quant_param->roundType();
+        quant_arg.multiplier = quant_param->multiplier();
+        quant_arg.dstDtype = quant_param->dstDtype();
+      }
       dst_tensor->AddQuantParam(quant_arg);
     }
   }
@@ -425,7 +431,7 @@ int LiteSession::IsolateOutputTensor() {
     }
     src_tensor->set_ref_count(1);
 
-    graph_output_map_.insert(std::make_pair(new_tensor, src_tensor));
+    isolate_graph_output_map_.insert(std::make_pair(new_tensor, src_tensor));
 
     /* set new tensor for calculate */
     for (auto subgraph : kernels_) {
@@ -466,6 +472,8 @@ int LiteSession::IsolateOutputTensor() {
 }
 
 void LiteSession::FreePackOpWeight(const std::vector<kernel::LiteKernel *> &kernels) {
+  // For reducing runtime RAM
+  // free pack-op weight because pack-op will not access origin weight in runtime
   for (auto *kernel : kernels) {
     MS_ASSERT(kernel != nullptr);
     if (kernel->subgraph_type() == kernel::kNotSubGraph) {
@@ -488,29 +496,14 @@ void LiteSession::FreePackOpWeight(const std::vector<kernel::LiteKernel *> &kern
 }
 
 int LiteSession::CompileGraph(Model *model) {
-  bool expected = false;
-  if (!is_running_.compare_exchange_strong(expected, true)) {
-    MS_LOG(ERROR) << "Not support multi-threading";
-    return RET_ERROR;
-  }
-  // model.MetaGraph ==> kernels
-  if (model == nullptr) {
-    MS_LOG(ERROR) << "The input model is nullptr.";
+  auto ret = PreCheck(model);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "schedule check failed: " << ret;
     is_running_.store(false);
-    return RET_PARAM_INVALID;
-  }
-  if (model->buf == nullptr) {
-    MS_LOG(ERROR) << "The input model buf is nullptr.";
-    is_running_.store(false);
-    return RET_PARAM_INVALID;
-  }
-  if (!reinterpret_cast<LiteModel *>(model)->ModelVerify()) {
-    MS_LOG(ERROR) << "wrong model input, please check";
-    is_running_.store(false);
-    return RET_ERROR;
+    return ret;
   }
 
-  auto ret = ConvertTensors(model);
+  ret = ConvertTensors(model);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ConvertTensors failed: " << ret;
     is_running_.store(false);
@@ -518,14 +511,10 @@ int LiteSession::CompileGraph(Model *model) {
   }
   InitGraphInputTensors(model);
   InitGraphOutputTensors(model);
-#ifndef ENABLE_FP16
-  if (context_->GetCpuInfo().enable_float16_) {
-    MS_LOG(WARNING) << unsupport_fp16_log;
-  }
-#endif
+
   // scheduler kernels
-  Scheduler scheduler(context_, ms_context_, model, &tensors_, inputs_, outputs_, is_train_session_, execution_plan_,
-                      delegate_, delegate_device_type_);
+  Scheduler scheduler(context_, ms_context_, model, &tensors_, inputs_, outputs_, is_train_session_, &is_infershape_,
+                      &is_control_flow_, execution_plan_, delegate_, delegate_device_type_);
   scheduler.SetupSchedulerCb(std::move(sched_cb_));
   ret = scheduler.Schedule(&kernels_);
   if (ret != RET_OK) {
@@ -547,32 +536,21 @@ int LiteSession::CompileGraph(Model *model) {
     return RET_OK;
   }
 
-#ifdef ENABLE_MINDRT
-  ret = IsolateOutputTensor();
+  ret = InitExecutor();
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Isolate output tensor failed.";
-    is_running_.store(false);
-    return ret;
-  }
-  executor_ = new (std::nothrow) MindrtExecutor(&graph_output_map_);
-#else
-  executor_ = new (std::nothrow) Executor();
-#endif
-  if (executor_ == nullptr) {
-    MS_LOG(ERROR) << "New Executor failed";
-    is_running_.store(false);
-    return RET_ERROR;
-  }
-
-  ret = executor_->Prepare(this->kernels_, this->inputs_, this->outputs_, context_);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Prepare executor failed: " << ret;
+    MS_LOG(ERROR) << "InitExecutor failed: " << ret;
     is_running_.store(false);
     return ret;
   }
 
-  // For reducing runtime RAM, free packop weight because packop will pack weight and will not access to origin weight
   FreePackOpWeight(kernels_);
+
+  ret = RuntimeAllocatorInit();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Runtime allocator init failed.";
+    is_running_.store(false);
+    return ret;
+  }
 
   is_running_.store(false);
   return RET_OK;
@@ -714,6 +692,12 @@ int LiteSession::Init(InnerContext *context) {
     is_running_.store(false);
     return ret;
   }
+
+#ifdef MS_COMPILE_IOS
+  context_->thread_pool()->SetMaxSpinCount(kDefaulLiteIosSpinCount);
+  context_->thread_pool()->SetMinSpinCount(kDefaulLiteIosSpinCount);
+#endif
+
   if (context->delegate != nullptr) {
 #ifndef DELEGATE_CLIP
     delegate_ = context->delegate;
@@ -813,11 +797,17 @@ LiteSession::~LiteSession() {
     tensor = nullptr;
   }
 
-  for (auto item : graph_output_map_) {
+  for (auto item : isolate_graph_output_map_) {
     auto isolate_output_tensor = item.first;
     isolate_output_tensor->set_data(nullptr);
     delete isolate_output_tensor;
     isolate_output_tensor = nullptr;
+  }
+
+  for (auto map : isolate_input_map_) {
+    auto isolate_input_tensor = map.first;
+    isolate_input_tensor->set_data(nullptr);
+    delete isolate_input_tensor;
   }
 
   // Tensor * in input_map output_map are freed in tensors
@@ -825,7 +815,7 @@ LiteSession::~LiteSession() {
   output_node_map_.clear();
   output_tensor_map_.clear();
   input_vec_.clear();
-  graph_output_map_.clear();
+  isolate_graph_output_map_.clear();
 
   delete this->executor_;
   this->executor_ = nullptr;
@@ -894,8 +884,9 @@ int LiteSession::ResizeInputs(const std::vector<mindspore::tensor::MSTensor *> &
     inputs_[i]->FreeData();
     inputs_[i]->set_shape(dims[i]);
   }
-
-  executor_->Resize(inputs, dims);
+  if (!is_train_session_) {
+    executor_->Resize(inputs, dims);
+  }
   return RET_OK;
 }
 
@@ -918,7 +909,7 @@ int LiteSession::ReSizeKernels(const std::vector<kernel::LiteKernel *> &kernels)
       ret = kernel->ReSize();
     } else {
 #endif
-      if (kernel->subgraph_type() == kernel::kGpuSubGraph) {
+      if (kernel->subgraph_type() == kernel::kGpuFp16SubGraph || kernel->subgraph_type() == kernel::kGpuFp32SubGraph) {
 #if GPU_OPENCL
         auto sub_graph = reinterpret_cast<kernel::OpenCLSubGraph *>(kernel);
         ret = sub_graph->ReSize(false);
@@ -971,6 +962,186 @@ int LiteSession::Resize(const std::vector<mindspore::tensor::MSTensor *> &inputs
     return ret;
   }
   is_running_.store(false);
+  return RET_OK;
+}
+
+int LiteSession::PreCheck(Model *model) {
+  bool expected = false;
+  if (!is_running_.compare_exchange_strong(expected, true)) {
+    MS_LOG(ERROR) << "Not support multi-threading";
+    return RET_ERROR;
+  }
+  if (model == nullptr) {
+    MS_LOG(ERROR) << "The input model is nullptr.";
+    return RET_PARAM_INVALID;
+  }
+  if (model->buf == nullptr) {
+    MS_LOG(ERROR) << "The input model buf is nullptr.";
+    return RET_PARAM_INVALID;
+  }
+  if (!reinterpret_cast<LiteModel *>(model)->ModelVerify()) {
+    MS_LOG(ERROR) << "wrong model input, please check";
+    return RET_ERROR;
+  }
+
+#ifndef ENABLE_FP16
+  if (context_->GetCpuInfo().enable_float16_) {
+    MS_LOG(WARNING) << unsupport_fp16_log;
+  }
+#endif
+  return RET_OK;
+}
+
+int LiteSession::InitExecutor() {
+  int ret = RET_OK;
+#ifdef ENABLE_MINDRT
+  ret = IsolateOutputTensor();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Isolate output tensor failed.";
+    return ret;
+  }
+  executor_ = new (std::nothrow) MindrtExecutor(&isolate_graph_output_map_, &isolate_input_map_);
+#else
+  executor_ = new (std::nothrow) Executor();
+#endif
+  if (executor_ == nullptr) {
+    MS_LOG(ERROR) << "New Executor failed";
+    return RET_ERROR;
+  }
+
+  ret = executor_->Prepare(kernels_, inputs_, outputs_, context_);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Prepare executor failed: " << ret;
+    return ret;
+  }
+  return RET_OK;
+}
+
+int LiteSession::RuntimeAllocatorValid() {
+  if (is_infershape_ != RET_OK) {
+    MS_LOG(ERROR) << "Not support opt allocator in runtime-infershape.";
+    return RET_ERROR;
+  }
+  if (is_control_flow_ == true) {
+    MS_LOG(ERROR) << "Not support opt allocator in control flow model.";
+    return RET_ERROR;
+  }
+  return RET_ERROR;
+}
+
+void LiteSession::RuntimeAllocatorInitGraphOutput() {
+  AllocatorPtr default_allocator = context_->allocator;
+  for (auto graph_out : isolate_graph_output_map_) {
+    auto cal_t = graph_out.first;
+    auto out_t = graph_out.second;
+    if (cal_t->allocator() != runtime_allocator_ || out_t->allocator() != default_allocator) {
+      continue;
+    }
+    out_t->set_allocator(runtime_allocator_);
+    if (cal_t->data_type() != out_t->data_type()) {
+      runtime_allocator_->MallocTensorData(out_t);
+    }
+  }
+  return;
+}
+
+void LiteSession::RuntimeAllocatorInitSubgraph() {
+  AllocatorPtr default_allocator = context_->allocator;
+  std::unordered_map<lite::Tensor *, int> ref_count;
+
+  for (auto subgraph : kernels_) {
+    if (subgraph->desc().arch != kernel::KERNEL_ARCH::kCPU) {
+      continue;
+    }
+
+    for (auto in_tensor : subgraph->in_tensors()) {
+      auto iter = isolate_input_map_.find(in_tensor);
+      if (isolate_input_map_.end() == iter) break;
+      auto src_t = iter->second;
+
+      if (src_t->data_type() == in_tensor->data_type()) {
+        in_tensor->set_allocator(src_t->allocator());
+        ref_count[src_t] += in_tensor->init_ref_count();
+      } else {
+        if (in_tensor->allocator() == default_allocator) {
+          src_t->set_allocator(runtime_allocator_);
+          ref_count[src_t] = src_t->init_ref_count();
+          runtime_allocator_->MallocTensorData(src_t);
+        }
+      }
+
+      ref_count[src_t]--;
+
+      if (ref_count[src_t] <= 0 && src_t->allocator() == runtime_allocator_) {
+        runtime_allocator_->FreeTensorData(src_t);
+      }
+    }
+
+    auto kernel_list = reinterpret_cast<kernel::SubGraphKernel *>(subgraph)->nodes();
+    for (auto kernel : kernel_list) {
+      /* malloc for output */
+      for (auto tensor : kernel->out_tensors()) {
+        if (tensor->allocator() != default_allocator) {
+          continue;
+        }
+        tensor->set_allocator(runtime_allocator_);
+        ref_count[tensor] = tensor->init_ref_count();
+        runtime_allocator_->MallocTensorData(tensor);
+      }
+
+      /* free input after run */
+      for (auto tensor : kernel->in_tensors()) {
+        if (tensor->allocator() != runtime_allocator_) {
+          continue;
+        }
+        if (--ref_count[tensor] <= 0) {
+          runtime_allocator_->FreeTensorData(tensor);
+        }
+      }
+    }
+  }
+  return;
+}
+
+int LiteSession::RuntimeAllocatorInit() {
+  if (RuntimeAllocatorValid() != RET_OK) {
+    return RET_OK;
+  }
+
+  runtime_allocator_ = std::shared_ptr<RuntimeAllocator>(new (std::nothrow) RuntimeAllocator());
+  if (runtime_allocator_ == nullptr) {
+    MS_LOG(ERROR) << "RuntimeAllocator is null.";
+    return RET_ERROR;
+  }
+
+  RuntimeAllocatorInitSubgraph();
+
+  RuntimeAllocatorInitGraphOutput();
+
+  auto ret = RuntimeAllocatorSetData();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "using optimize allocator failed.";
+    return ret;
+  }
+  return RET_OK;
+}
+
+int LiteSession::RuntimeAllocatorSetData() {
+  void *data = runtime_allocator_->MallocOptData();
+  if (data == nullptr) {
+    MS_LOG(ERROR) << "malloc optimize data failed.";
+    return RET_ERROR;
+  }
+  int8_t *int8_data = reinterpret_cast<int8_t *>(data);
+  auto offset_map = runtime_allocator_->GetOffsetMap();
+
+  for (auto &iter : offset_map) {
+    auto tensor = iter.first;
+    if (tensor->allocator() != runtime_allocator_) {
+      return RET_ERROR;
+    }
+    tensor->set_data(int8_data + iter.second);
+  }
   return RET_OK;
 }
 

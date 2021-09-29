@@ -23,6 +23,8 @@ namespace lite {
 namespace {
 constexpr int kQuantBitNumInt16 = 16;
 constexpr int kQuantBitNumInt8 = 8;
+constexpr int kMinSize = 0;
+constexpr int kMaxSize = 65535;
 }  // namespace
 int QuantParamParser::ParseCommonQuant(const CommonQuantString &common_quant_string,
                                        quant::CommonQuantParam *common_quant) {
@@ -43,7 +45,7 @@ int QuantParamParser::ParseCommonQuant(const CommonQuantString &common_quant_str
       MS_LOG(ERROR) << "INPUT ILLEGAL: bit_num should be [0,16].";
       return RET_INPUT_PARAM_INVALID;
     }
-  } else if (common_quant->quant_type == schema::QuantType_PostTraining) {
+  } else if (common_quant->quant_type == schema::QuantType_QUANT_ALL) {
     if (common_quant->bit_num <= 0 || common_quant->bit_num > kQuantBitNumInt8) {
       MS_LOG(ERROR) << "INPUT ILLEGAL: bit_num should be [1,8].";
       return RET_INPUT_PARAM_INVALID;
@@ -59,12 +61,12 @@ int QuantParamParser::ParseCommonQuant(const CommonQuantString &common_quant_str
     MS_LOG(ERROR) << "INPUT ILLEGAL: min_quant_weight_channel should be a valid number.";
     return RET_INPUT_PARAM_INVALID;
   }
-  if (common_quant->min_quant_weight_size < 0 || common_quant->min_quant_weight_size > 65535) {
+  if (common_quant->min_quant_weight_size < kMinSize || common_quant->min_quant_weight_size > kMaxSize) {
     MS_LOG(ERROR) << "INPUT ILLEGAL: min_quant_weight_size should in [0,65535]." << std::endl;
     return RET_INPUT_PARAM_INVALID;
   }
 
-  if (common_quant->min_quant_weight_channel < 0 || common_quant->min_quant_weight_size > 65535) {
+  if (common_quant->min_quant_weight_channel < kMinSize || common_quant->min_quant_weight_channel > kMaxSize) {
     MS_LOG(ERROR) << "INPUT ILLEGAL: min_quant_weight_channel should in [0,65535]." << std::endl;
     return RET_INPUT_PARAM_INVALID;
   }
@@ -107,7 +109,7 @@ int QuantParamParser::ParseQuantType(const std::string &quant_type_str, schema::
     (*quant_type) = schema::QuantType_WeightQuant;
     return RET_OK;
   } else if (quant_type_str == "FULL_QUANT") {
-    (*quant_type) = schema::QuantType_PostTraining;
+    (*quant_type) = schema::QuantType_QUANT_ALL;
     return RET_OK;
   } else if (quant_type_str.empty()) {
     (*quant_type) = schema::QuantType_QUANT_NONE;

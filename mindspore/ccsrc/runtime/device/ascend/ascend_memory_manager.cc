@@ -123,9 +123,20 @@ void AscendMemoryManager::ResetDynamicMemory() {
 
 void AscendMemoryManager::ClearGlobalIdleMem() { AscendMemoryPool::GetInstance().ResetIdleMemBuf(); }
 
-void *AscendMemoryManager::MallocMemFromMemPool(size_t size) {
+void *AscendMemoryManager::MallocDevice(size_t size) {
   auto align_size = GetCommonAlignSize(size);
   return AscendMemoryPool::GetInstance().AllocTensorMem(align_size);
+}
+
+void *AscendMemoryManager::MallocMemFromMemPool(size_t size) {
+  auto align_size = GetCommonAlignSize(size);
+  const auto device_addr = AscendMemoryPool::GetInstance().AllocTensorMem(align_size);
+  MS_EXCEPTION_IF_NULL(device_addr);
+  return device_addr;
+}
+
+void AscendMemoryManager::FreeMemFromMemPool(void *device_ptr) {
+  AscendMemoryPool::GetInstance().FreeTensorMem(device_ptr);
 }
 
 uint8_t *AscendMemoryManager::MallocStaticMem(size_t size, bool communication_mem, uint32_t graph_id) {
@@ -155,9 +166,12 @@ uint8_t *AscendMemoryManager::MallocStaticMem(size_t size, bool communication_me
   if (communication_mem) {
     // create protect area [kMemAlignSize -- data -- kMemAlignSize]
     uint8_t *alloc_address = reinterpret_cast<uint8_t *>(AscendMemoryPool::GetInstance().AllocTensorMem(align_size));
+    MS_EXCEPTION_IF_NULL(alloc_address);
     return alloc_address + kMemAlignSize;
   } else {
-    return reinterpret_cast<uint8_t *>(AscendMemoryPool::GetInstance().AllocTensorMem(align_size));
+    uint8_t *alloc_address = reinterpret_cast<uint8_t *>(AscendMemoryPool::GetInstance().AllocTensorMem(align_size));
+    MS_EXCEPTION_IF_NULL(alloc_address);
+    return alloc_address;
   }
 }
 
@@ -176,11 +190,11 @@ uint8_t *AscendMemoryManager::MallocDynamicMem(size_t size, bool communication_m
   auto offset = dynamic_mem_offset_;
   auto new_offset = dynamic_mem_offset_ + align_size;
   if (new_offset >= device_mem_pool_offset) {
-    MS_LOG(EXCEPTION) << "Out of memory!!! total[" << device_mem_size_ << "] (dynamic[" << total_dynamic_size_
+    MS_LOG(EXCEPTION) << "Out of Memory!!! total[" << device_mem_size_ << "] (dynamic[" << total_dynamic_size_
                       << "] memory pool[" << device_mem_size_ - device_mem_pool_offset << "])"
                       << " malloc [" << align_size
                       << "] failed! Please try to reduce 'batch_size' or check whether exists extra large shape. More "
-                         "details can be found in mindspore's FAQ";
+                         "details can be found in MindSpore's FAQ with keyword 'Out of Memory'.";
   }
   total_dynamic_size_ += align_size;
   dynamic_mem_offset_ = new_offset;
@@ -193,11 +207,12 @@ uint8_t *AscendMemoryManager::MallocDynamicMem(size_t size, bool communication_m
   }
 }
 
-void AscendMemoryManager::MallocSomasDynamicMem(const session::KernelGraph *graph) {
+void AscendMemoryManager::MallocSomasDynamicMem(const session::KernelGraph &graph) {
   MemoryManager::MallocSomasDynamicMem(graph);
 #ifndef ENABLE_SECURITY
   if (MemoryProfiling::GetInstance().IsMemoryProfilingEnable()) {
-    somas_reuse_util_ptr_->ConvertToProfilingNode(graph->graph_id());
+    MS_EXCEPTION_IF_NULL(somas_reuse_util_ptr_);
+    somas_reuse_util_ptr_->ConvertToProfilingNode(graph.graph_id());
   }
 #endif
 }
@@ -207,7 +222,49 @@ void AscendMemoryManager::MallocSomasDynamicMem(const session::KernelGraph *grap
 uint8_t *AscendMemoryManager::MallocCommunicationMemFromMemPool(size_t size) {
   auto align_size = GetCommunicationAlignSize(size);
   uint8_t *base_ptr = reinterpret_cast<uint8_t *>(AscendMemoryPool::GetInstance().AllocTensorMem(align_size));
+  MS_EXCEPTION_IF_NULL(base_ptr);
   return base_ptr + kMemAlignSize;
+}
+
+size_t AscendMemoryManager::GetAvailableMemSize() {
+  auto available_mem_size = AscendMemoryPool::GetInstance().free_mem_size() +
+                            AscendMemoryPool::GetInstance().total_mem_statistics() -
+                            AscendMemoryPool::GetInstance().used_mem_statistics();
+  return available_mem_size;
+}
+
+void AscendMemoryManager::SwapIn(const void *host_ptr, void *device_ptr, size_t mem_size, void *stream) {
+  if (stream == nullptr) {
+    auto ret_rt_memcpy = rtMemcpy(device_ptr, mem_size, host_ptr, mem_size, RT_MEMCPY_HOST_TO_DEVICE);
+    if (ret_rt_memcpy != RT_ERROR_NONE) {
+      MS_EXCEPTION(DeviceProcessError) << "SwapIn rtMemcpy failed.";
+    }
+  } else {
+    auto ret_rt_memcpy = rtMemcpyAsync(device_ptr, mem_size, host_ptr, mem_size, RT_MEMCPY_HOST_TO_DEVICE, stream);
+    if (ret_rt_memcpy != RT_ERROR_NONE) {
+      MS_EXCEPTION(DeviceProcessError) << "SwapIn rtMemcpyAsync failed.";
+    }
+    if (rtStreamSynchronize(stream) != RT_ERROR_NONE) {
+      MS_LOG(ERROR) << "Call runtime rtStreamSynchronize error.";
+    }
+  }
+}
+
+void AscendMemoryManager::SwapOut(const void *device_ptr, void *host_ptr, size_t mem_size, void *stream) {
+  if (stream == nullptr) {
+    auto ret_rt_memcpy = rtMemcpy(host_ptr, mem_size, device_ptr, mem_size, RT_MEMCPY_DEVICE_TO_HOST);
+    if (ret_rt_memcpy != RT_ERROR_NONE) {
+      MS_EXCEPTION(DeviceProcessError) << "SwapOut rtMemcpy failed.";
+    }
+  } else {
+    auto ret_rt_memcpy = rtMemcpyAsync(host_ptr, mem_size, device_ptr, mem_size, RT_MEMCPY_DEVICE_TO_HOST, stream);
+    if (ret_rt_memcpy != RT_ERROR_NONE) {
+      MS_EXCEPTION(DeviceProcessError) << "SwapOut rtMemcpyAsync failed.";
+    }
+    if (rtStreamSynchronize(stream) != RT_ERROR_NONE) {
+      MS_LOG(ERROR) << "Call runtime rtStreamSynchronize error.";
+    }
+  }
 }
 }  // namespace ascend
 }  // namespace device

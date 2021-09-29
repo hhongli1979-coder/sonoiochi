@@ -130,7 +130,7 @@ STATUS DoTransposeData(const tensor::TensorPtr &tensor, schema::Format src_forma
   MS_CHECK_TRUE_RET(originWeightData != nullptr, RET_ERROR);
   T *weightData = static_cast<T *>(originWeightData);
   TransposeData<T>(origin_shape, new_shape, perm, weightData, &buf);
-  if (memcpy_s(tensor->data_c(), count * sizeof(T), buf.data(), count * sizeof(T)) != EOK) {
+  if (memcpy_s(tensor->data_c(), tensor->Size(), buf.data(), count * sizeof(T)) != EOK) {
     MS_LOG(ERROR) << "memcpy_s failed.";
     return RET_ERROR;
   }
@@ -158,12 +158,18 @@ bool IsRealKernel(const AnfNodePtr &node) {
     return false;
   }
   auto input = cnode->inputs()[0];
+#ifndef ENABLE_SECURITY
   bool is_virtual_node = IsPrimitive(input, prim::kPrimImageSummary) || IsPrimitive(input, prim::kPrimScalarSummary) ||
                          IsPrimitive(input, prim::kPrimTensorSummary) ||
                          IsPrimitive(input, prim::kPrimHistogramSummary) || IsPrimitive(input, prim::kPrimMakeTuple) ||
                          IsPrimitive(input, prim::kPrimStateSetItem) || IsPrimitive(input, prim::kPrimDepend) ||
                          IsPrimitive(input, prim::kPrimTupleGetItem) || IsPrimitive(input, prim::kPrimReturn) ||
                          IsPrimitive(input, prim::kPrimPartial);
+#else
+  bool is_virtual_node = IsPrimitive(input, prim::kPrimMakeTuple) || IsPrimitive(input, prim::kPrimStateSetItem) ||
+                         IsPrimitive(input, prim::kPrimDepend) || IsPrimitive(input, prim::kPrimTupleGetItem) ||
+                         IsPrimitive(input, prim::kPrimReturn) || IsPrimitive(input, prim::kPrimPartial);
+#endif
   return !is_virtual_node;
 }
 
@@ -1178,6 +1184,36 @@ bool IsMarkedTrainOp(const CNodePtr &cnode) {
     return true;
   }
   return false;
+}
+
+int GetDataTypeFromAnfNode(const AnfNodePtr &anf_node, TypeId *type_id) {
+  if (anf_node == nullptr || type_id == nullptr) {
+    MS_LOG(ERROR) << "anf_node or type_id is nullptr.";
+    return RET_ERROR;
+  }
+  auto abstract_base = anf_node->abstract();
+  // used for multi output e.g. split.
+  if (utils::isa<abstract::AbstractTuple>(abstract_base)) {
+    auto abstract_tuple = abstract_base->cast<abstract::AbstractTuplePtr>();
+    if (abstract_tuple->elements().empty()) {
+      MS_LOG(ERROR) << "abstract_tuple elements is empty.";
+      return RET_ERROR;
+    }
+    abstract_base = abstract_tuple->elements().front();
+  }
+  if (abstract_base == nullptr) {
+    MS_LOG(ERROR) << "Abstract of parameter is nullptr, " << anf_node->fullname_with_scope();
+    return RET_ERROR;
+  }
+  if (!utils::isa<abstract::AbstractTensorPtr>(abstract_base)) {
+    MS_LOG(ERROR) << "Abstract of parameter should be anstract tensor, " << anf_node->fullname_with_scope();
+    return RET_ERROR;
+  }
+  auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(abstract_base);
+  auto type_ptr = abstract_tensor->element()->GetTypeTrack();
+  MS_CHECK_TRUE_MSG(type_ptr != nullptr, RET_ERROR, "type_ptr is nullptr");
+  *type_id = type_ptr->type_id();
+  return RET_OK;
 }
 }  // namespace opt
 }  // namespace mindspore

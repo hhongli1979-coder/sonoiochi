@@ -15,9 +15,6 @@
  */
 
 #include "backend/optimizer/pass/adjust_depend_for_parallel_optimizer_recompute_all_gather.h"
-#include <memory>
-#include <unordered_map>
-#include <algorithm>
 #include "utils/utils.h"
 #include "backend/session/anf_runtime_algorithm.h"
 
@@ -120,7 +117,7 @@ bool AdjustDependForParallelOptimizerRecomputeAllGather::AdjustAllgatherDepend(
         auto new_depend = graph->NewCNode(inputs);
         new_depend->set_abstract(depend_node->abstract());
         manager->SetEdge(node, 1, AnfAlgo::GetInputNode(depend_cnode, 0));
-        manager->Replace(allgather_next_node, new_depend);
+        (void)manager->Replace(allgather_next_node, new_depend);
         changed = true;
       }
     } else if (IsPrimitiveCNode(depend_node, prim::kPrimCast) &&
@@ -140,7 +137,7 @@ bool AdjustDependForParallelOptimizerRecomputeAllGather::AdjustAllgatherDepend(
         auto new_depend = graph->NewCNode(inputs);
         new_depend->set_abstract(cast_depend_node->abstract());
         manager->SetEdge(depend_node, 1, AnfAlgo::GetInputNode(cast_depend_cnode, 0));
-        manager->Replace(allgather_next_node, new_depend);
+        (void)manager->Replace(allgather_next_node, new_depend);
         changed = true;
       }
     } else {
@@ -149,6 +146,5 @@ bool AdjustDependForParallelOptimizerRecomputeAllGather::AdjustAllgatherDepend(
   }
   return changed;
 }
-
 }  // namespace opt
 }  // namespace mindspore

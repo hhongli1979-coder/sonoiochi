@@ -113,7 +113,7 @@ bool IsSerializableBprop(const std::string &prim_name) {
 }
 
 std::string GetBpropHash() {
-  static std::string bprop_hash;
+  static std::string bprop_hash = std::string();
   if (bprop_hash.empty()) {
     auto bprop_dir = GetBpropDir();
     auto realpath = FileUtils::GetRealPath(common::SafeCStr(bprop_dir));
@@ -151,7 +151,7 @@ void ExportBpropToMindIR(const PrimitivePtr &prim, const FuncGraphPtr &func_grap
   func_graph->set_bprop_hash(GetBpropHash());
   auto bprop_mindir_path = bprop_dir + kBpropMindIRDir;
   std::optional<std::string> bprop_mindir_realpath =
-    Common::CreatePrefixPath(bprop_mindir_path + prim->name() + kBpropMindIRSuffix);
+    Common::CreatePrefixPath(bprop_mindir_path + prim->name() + kBpropMindIRSuffix, true);
   if (!bprop_mindir_realpath.has_value()) {
     MS_LOG(ERROR) << "Failed to get the realpath of bprop mindir: " << bprop_mindir_path << prim->name()
                   << kBpropMindIRSuffix;

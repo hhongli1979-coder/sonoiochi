@@ -21,7 +21,7 @@ from functools import wraps
 from mindspore.dataset.core.validator_helpers import check_float32, check_float32_not_zero, check_int32_not_zero, \
     check_list_same_size, check_non_negative_float32, check_non_negative_int32, check_pos_float32, check_pos_int32, \
     check_value, parse_user_args, type_check
-from .utils import FadeShape, ScaleType
+from .utils import FadeShape, GainType, ScaleType
 
 
 def check_amplitude_to_db(method):
@@ -292,6 +292,21 @@ def check_mu_law_decoding(method):
     return new_method
 
 
+def check_riaa_biquad(method):
+    """Wrapper method to check the parameters of RiaaBiquad."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [sample_rate], _ = parse_user_args(method, *args, **kwargs)
+        type_check(sample_rate, (int,), "sample_rate")
+        if sample_rate not in (44100, 48000, 88200, 96000):
+            raise ValueError("sample_rate should be one of [44100, 48000, 88200, 96000], but got {0}.".format(
+                sample_rate))
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
 def check_time_stretch(method):
     """Wrapper method to check the parameters of TimeStretch."""
 
@@ -309,6 +324,22 @@ def check_time_stretch(method):
         if fixed_rate is not None:
             type_check(fixed_rate, (int, float), "fixed_rate")
             check_pos_float32(fixed_rate, "fixed_rate")
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_treble_biquad(method):
+    """Wrapper method to check the parameters of TrebleBiquad."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [sample_rate, gain, central_freq, Q], _ = parse_user_args(
+            method, *args, **kwargs)
+        check_biquad_sample_rate(sample_rate)
+        check_biquad_gain(gain)
+        check_biquad_central_freq(central_freq)
+        check_biquad_Q(Q)
         return method(self, *args, **kwargs)
 
     return new_method
@@ -333,13 +364,30 @@ def check_masking(method):
     return new_method
 
 
+def check_power(power):
+    """Wrapper method to check the parameters of power."""
+    type_check(power, (int, float), "power")
+    check_non_negative_float32(power, "power")
+
+
 def check_complex_norm(method):
     """Wrapper method to check the parameters of ComplexNorm."""
     @wraps(method)
     def new_method(self, *args, **kwargs):
         [power], _ = parse_user_args(method, *args, **kwargs)
-        type_check(power, (int, float), "power")
-        check_non_negative_float32(power, "power")
+        check_power(power)
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_magphase(method):
+    """Wrapper method to check the parameters of Magphase."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [power], _ = parse_user_args(method, *args, **kwargs)
+        check_power(power)
         return method(self, *args, **kwargs)
 
     return new_method
@@ -381,6 +429,27 @@ def check_fade(method):
         type_check(fade_out_len, (int,), "fade_out_len")
         check_non_negative_int32(fade_out_len, "fade_out_len")
         type_check(fade_shape, (FadeShape,), "fade_shape")
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_vol(method):
+    """Wrapper method to check the parameters of Vol."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [gain, gain_type], _ = parse_user_args(method, *args, **kwargs)
+        # type check gain
+        type_check(gain, (int, float), "gain")
+        # type check gain_type and value check gain
+        type_check(gain_type, (GainType,), "gain_type")
+        if gain_type == GainType.AMPLITUDE:
+            check_non_negative_float32(gain, "gain")
+        elif gain_type == GainType.POWER:
+            check_pos_float32(gain, "gain")
+        else:
+            check_float32(gain, "gain")
         return method(self, *args, **kwargs)
 
     return new_method

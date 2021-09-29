@@ -27,8 +27,10 @@
 #include "pybind11/stl.h"
 #include "pybind11/stl_bind.h"
 
+#include "utils/ms_utils.h"
 #include "debug/debug_services.h"
 namespace py = pybind11;
+namespace common = mindspore::common;
 
 struct parameter_t {
   parameter_t(const std::string &name, bool disabled, double value, bool hit, double actual_value)
@@ -192,7 +194,8 @@ class DbgServices {
 
   ~DbgServices();
 
-  int32_t Initialize(std::string net_name, std::string dump_folder_path, bool is_sync_mode, uint64_t max_mem_usage);
+  int32_t Initialize(const std::string net_name, const std::string dump_folder_path, bool is_sync_mode,
+                     uint64_t max_mem_usage);
 
   int32_t AddWatchpoint(
     unsigned int id, unsigned int watch_condition,
@@ -205,13 +208,13 @@ class DbgServices {
 
   std::vector<std::shared_ptr<TensorData>> ReadTensorsUtil(std::vector<tensor_info_t> info);
 
-  std::vector<tensor_data_t> ReadTensors(std::vector<tensor_info_t> info);
+  std::vector<tensor_data_t> ReadTensors(const std::vector<tensor_info_t> info);
 
-  std::vector<TensorBaseData> ReadTensorsBase(std::vector<tensor_info_t> info);
+  std::vector<TensorBaseData> ReadTensorsBase(const std::vector<tensor_info_t> info);
 
-  std::vector<TensorStatData> ReadTensorsStat(std::vector<tensor_info_t> info);
+  std::vector<TensorStatData> ReadTensorsStat(const std::vector<tensor_info_t> info);
 
-  std::string GetVersion();
+  std::string GetVersion() const;
 };
 
 #endif  // DEBUG_DBG_SERVICES_H_

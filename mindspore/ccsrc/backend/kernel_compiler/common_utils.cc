@@ -150,7 +150,6 @@ FusionType GetFusionTypeByName(const std::string &name) {
       transform(name_upper.begin(), name_upper.end(), name_upper.begin(), ::toupper);
       return fusion_name_upper == name_upper;
     });
-
   if (iter == fusion_type_name_maps.end()) {
     MS_LOG(EXCEPTION) << "Illegal fusion name: " << name;
   }
@@ -923,7 +922,7 @@ bool GetShapeSize(const std::vector<size_t> &shape, const TypePtr &type_ptr, int
 
 void CastShapeSizeToLong(const std::vector<size_t> &shape, std::vector<int64_t> *long_shape) {
   MS_EXCEPTION_IF_NULL(long_shape);
-  std::transform(shape.begin(), shape.end(), std::back_inserter(*long_shape), SizeToLong);
+  (void)std::transform(shape.begin(), shape.end(), std::back_inserter(*long_shape), SizeToLong);
 }
 
 void CheckSliceValid(const std::vector<int64_t> &start, const std::vector<int64_t> &stop,
@@ -986,7 +985,7 @@ size_t CalOffset(const std::vector<int64_t> &start, const std::vector<int64_t> &
   size_t size = start.size();
   size_t offset = 0;
   for (size_t i = 0; i < size; ++i) {
-    offset += SizetMulWithOverflowCheck(LongToSize(dim_offset[i]), start[i]);
+    offset += SizetMulWithOverflowCheck(LongToSize(dim_offset[i]), LongToSize(start[i]));
     if (stop[i] - start[i] != 1) {
       break;
     }

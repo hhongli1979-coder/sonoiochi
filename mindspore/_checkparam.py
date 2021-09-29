@@ -28,6 +28,7 @@ from mindspore import log as logger
 from mindspore.common import dtype as mstype
 from mindspore._c_expression import Tensor as Tensor_
 
+
 class Rel(Enum):
 
     """Numerical relationship between variables, logical relationship enumeration definition of range."""
@@ -78,7 +79,7 @@ rel_fns = {
 
 rel_strs = {
     # scalar compare
-    Rel.EQ: "== {}",
+    Rel.EQ: "= {}",
     Rel.NE: "!= {}",
     Rel.LT: "< {}",
     Rel.LE: "<= {}",
@@ -222,8 +223,8 @@ class Validator:
         rel_fn = Rel.get_fns(rel)
         if not rel_fn(arg_value, value):
             rel_str = Rel.get_strs(rel).format(f'{value_name}: {value}')
-            msg_prefix = f'For \'{prim_name}\' the' if prim_name else "The"
-            raise excp_cls(f'{msg_prefix} `{arg_name}` should be {rel_str}, but got {arg_value}.')
+            msg_prefix = f'For \'{prim_name}\', the' if prim_name else "The"
+            raise excp_cls(f'{msg_prefix} \'{arg_name}\' should be {rel_str}, but got {arg_value}.')
         return arg_value
 
     @staticmethod
@@ -401,7 +402,7 @@ class Validator:
                 msg_prefix = f"For '{prim_name}', Parameter"
             else:
                 msg_prefix = "Parameter"
-            raise TypeError(f"{msg_prefix} should be isinstance of bool, but got {arg_value}.")
+            raise TypeError(f"{msg_prefix} should be a bool, but got {type(arg_value).__name__}.")
         return arg_value
 
     @staticmethod
@@ -438,8 +439,8 @@ class Validator:
             return arg_value
         arg_name = arg_name if arg_name else "Parameter"
         msg_prefix = f'For \'{prim_name}\' the' if prim_name else "The"
-        raise ValueError(f'{msg_prefix} `{arg_name}` should be str and must be in `{valid_values}`,'
-                         f' but got `{arg_value}`.')
+        raise ValueError(f"{msg_prefix} '{arg_name}' should be str and must be in '{valid_values}',"
+                         f" but got '{arg_value}'.")
 
     @staticmethod
     def check_str_by_regular(target, reg=None, flag=re.ASCII, prim_name=None):
@@ -521,8 +522,9 @@ class Validator:
             arg1_name, arg1_type = arg1
             arg2_name, arg2_type = arg2
             if arg1_type != arg2_type:
-                raise TypeError(f'For \'{prim_name}\', type of `{arg2_name}` should be same as `{arg1_name}`,'
-                                f' but `{arg1_name}` with type {arg1_type} and `{arg2_name}` with type {arg2_type}.')
+                raise TypeError(f"For '{prim_name}', type of '{arg2_name}' should be same as '{arg1_name}',"
+                                f" but got '{arg1_name}' with type {arg1_type}"
+                                f" and '{arg2_name}' with type {arg2_type}.")
             return arg1
 
         elem_types = map(_check_type_valid, args.items())
@@ -827,9 +829,12 @@ class Validator:
             return True
 
         type_str = ""
-        if type_int: type_str += "int, "
-        if type_tuple: type_str += "tuple, "
-        if type_list: type_str += "list, "
+        if type_int:
+            type_str += "int, "
+        if type_tuple:
+            type_str += "tuple, "
+        if type_list:
+            type_str += "list, "
         raise TypeError(f"Axis should be {type_str}but got {type(axis)}.")
 
     @staticmethod
@@ -968,6 +973,7 @@ def args_unreset_check(*unreset_args, **unreset_kwargs):
     def unreset_check(func):
         sig = inspect.signature(func)
         bound_unreset = sig.bind_partial(*unreset_args, **unreset_kwargs).arguments
+
         @wraps(func)
         def wrapper(*args, **kwargs):
             nonlocal bound_unreset

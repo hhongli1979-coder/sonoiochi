@@ -48,10 +48,11 @@ from PIL import Image
 import mindspore._c_dataengine as cde
 
 from .utils import Inter, Border, ImageBatchFormat, ConvertMode, SliceMode
-from .validators import check_prob, check_crop, check_center_crop, check_resize_interpolation, check_random_resize_crop, \
+from .validators import check_prob, check_crop, check_center_crop, check_resize_interpolation, \
     check_mix_up_batch_c, check_normalize_c, check_normalizepad_c, check_random_crop, check_random_color_adjust, \
     check_random_rotation, check_range, check_resize, check_rescale, check_pad, check_cutout, \
-    check_uniform_augment_cpp, check_convert_color, \
+    check_uniform_augment_cpp, check_convert_color, check_random_resize_crop, check_random_auto_contrast, \
+    check_random_adjust_sharpness, \
     check_bounding_box_augment_cpp, check_random_select_subpolicy_op, check_auto_contrast, check_random_affine, \
     check_random_solarize, check_soft_dvpp_decode_random_crop_resize_jpeg, check_positive_degrees, FLOAT_MAX_INTEGER, \
     check_cut_mix_batch_c, check_posterize, check_gaussian_blur, check_rotate, check_slice_patches, check_adjust_gamma
@@ -671,6 +672,32 @@ class Pad(ImageTensorOperation):
         return cde.PadOperation(self.padding, self.fill_value, DE_C_BORDER_TYPE[self.padding_mode])
 
 
+class RandomAdjustSharpness(ImageTensorOperation):
+    """
+    Randomly adjust the sharpness of the input image with a given probability.
+
+    Args:
+        degree (float): Sharpness adjustment degree, which must be non negative.
+            Degree of 0.0 gives a blurred image, degree of 1.0 gives the original image,
+            and degree of 2.0 increases the sharpness by a factor of 2.
+        prob (float, optional): Probability of the image being sharpness adjusted, which
+            must be in range of [0, 1] (default=0.5).
+
+    Examples:
+        >>> transforms_list = [c_vision.Decode(), c_vision.RandomAdjustSharpness(2.0, 0.5)]
+        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
+        ...                                                 input_columns=["image"])
+    """
+
+    @check_random_adjust_sharpness
+    def __init__(self, degree, prob=0.5):
+        self.prob = prob
+        self.degree = degree
+
+    def parse(self):
+        return cde.RandomAdjustSharpnessOperation(self.degree, self.prob)
+
+
 class RandomAffine(ImageTensorOperation):
     """
     Apply Random affine transformation to the input image.
@@ -776,6 +803,38 @@ class RandomAffine(ImageTensorOperation):
                                          self.fill_value)
 
 
+class RandomAutoContrast(ImageTensorOperation):
+    """
+    Automatically adjust the contrast of the image with a given probability.
+
+    Args:
+        cutoff (float, optional): Percent of the lightest and darkest pixels to be cut off from
+            the histogram of the input image. The value must be in range of [0.0, 50.0) (default=0.0).
+        ignore (Union[int, sequence], optional): The background pixel values to be ignored, each of
+            which must be in range of [0, 255] (default=None).
+        prob (float, optional): Probability of the image being automatically contrasted, which
+            must be in range of [0, 1] (default=0.5).
+
+    Examples:
+        >>> transforms_list = [c_vision.Decode(), c_vision.RandomAutoContrast(cutoff=0.0, ignore=None, prob=0.5)]
+        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
+        ...                                                 input_columns=["image"])
+    """
+
+    @check_random_auto_contrast
+    def __init__(self, cutoff=0.0, ignore=None, prob=0.5):
+        if ignore is None:
+            ignore = []
+        if isinstance(ignore, int):
+            ignore = [ignore]
+        self.cutoff = cutoff
+        self.ignore = ignore
+        self.prob = prob
+
+    def parse(self):
+        return cde.RandomAutoContrastOperation(self.cutoff, self.ignore, self.prob)
+
+
 class RandomColor(ImageTensorOperation):
     """
     Adjust the color of the input image by a fixed or random degree.
@@ -861,6 +920,9 @@ class RandomCrop(ImageTensorOperation):
     """
     Crop the input image at a random location. If input image size is smaller than output size,
     input image will be padded before cropping.
+
+    Note:
+        If the input image is more than one, then make sure that the image size is the same.
 
     Args:
         size (Union[int, sequence]): The output size of the cropped image.
@@ -1050,6 +1112,28 @@ class RandomCropWithBBox(ImageTensorOperation):
                                                border_type)
 
 
+class RandomEqualize(ImageTensorOperation):
+    """
+    Apply histogram equalization on the input image with a given probability.
+
+    Args:
+        prob (float, optional): Probability of the image being equalized, which
+            must be in range of [0, 1] (default=0.5).
+
+    Examples:
+        >>> transforms_list = [c_vision.Decode(), c_vision.RandomEqualize(0.5)]
+        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
+        ...                                                 input_columns=["image"])
+    """
+
+    @check_prob
+    def __init__(self, prob=0.5):
+        self.prob = prob
+
+    def parse(self):
+        return cde.RandomEqualizeOperation(self.prob)
+
+
 class RandomHorizontalFlip(ImageTensorOperation):
     """
     Randomly flip the input image horizontally with a given probability.
@@ -1092,6 +1176,27 @@ class RandomHorizontalFlipWithBBox(ImageTensorOperation):
         return cde.RandomHorizontalFlipWithBBoxOperation(self.prob)
 
 
+class RandomInvert(ImageTensorOperation):
+    """
+    Randomly invert the colors of image with a given probability.
+
+    Args:
+        prob (float, optional): Probability of the image being inverted, which must be in range of [0, 1] (default=0.5).
+
+    Examples:
+        >>> transforms_list = [c_vision.Decode(), c_vision.RandomInvert(0.5)]
+        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
+        ...                                                 input_columns=["image"])
+    """
+
+    @check_prob
+    def __init__(self, prob=0.5):
+        self.prob = prob
+
+    def parse(self):
+        return cde.RandomInvertOperation(self.prob)
+
+
 class RandomPosterize(ImageTensorOperation):
     """
     Reduce the number of bits for each color channel to posterize the input image randomly with a given probability.
@@ -1124,6 +1229,9 @@ class RandomResizedCrop(ImageTensorOperation):
     """
     Crop the input image to a random size and aspect ratio. This operator will crop the input image randomly, and
     resize the cropped image using a selected interpolation mode.
+
+    Note:
+        If the input image is more than one, then make sure that the image size is the same.
 
     Args:
         size (Union[int, sequence]): The output size of the resized image.

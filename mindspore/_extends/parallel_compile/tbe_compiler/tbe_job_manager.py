@@ -36,6 +36,7 @@ class TbeJobManager:
             JobType.SELECT_JOB: self.select_format_handler,
             JobType.PRECOMPILE_JOB: self.pre_compile_handler,
             JobType.COMPILE_JOB: self.compile_handler,
+            JobType.FUSION_COMPILE_JOB: self.compile_handler,
             JobType.TUNE_JOB: self.tune_handler,
             JobType.QUERY_JOB: self.query_handler
         }
@@ -126,6 +127,8 @@ class TbeJobManager:
             job.error("Error message:{}".format(traceback.format_exc()))
             job.error_manager(e)
             return self.add_to_finished_jobs(job, JobStatus.JOB_FAILED)
+        finally:
+            pass
 
     def initialize_handler(self, job: TbeJob):
         """ Initialize job handler """

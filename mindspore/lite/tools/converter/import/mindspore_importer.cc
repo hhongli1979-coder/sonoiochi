@@ -219,9 +219,6 @@ FuncGraphPtr MindsporeImporter::ImportMindIR(const converter::Flags &flag) {
     MS_LOG(ERROR) << "RemoveUnusedGraphInput failed.";
     return nullptr;
   }
-  for (auto input : func_graph->get_inputs()) {
-    ConverterContext::GetInstance()->AddGraphInputTensorNames(input->fullname_with_scope());
-  }
   status = GetFuncGraphOutputName(func_graph->get_return());
   if (status != RET_OK) {
     MS_LOG(ERROR) << "GetFuncGraphOutputName failed.";
@@ -231,11 +228,11 @@ FuncGraphPtr MindsporeImporter::ImportMindIR(const converter::Flags &flag) {
     MS_LOG(ERROR) << "Can not find output name.";
     return nullptr;
   }
-  ConverterContext::GetInstance()->SetGraphOutputTensorNames(output_tensor_name_);
-#ifdef ENABLE_LITE_ACL
-  MS_LOG(INFO) << "There is no need to adjust and pass graph when in Ascend310.";
-  return func_graph;
-#endif
+  ConverterInnerContext::GetInstance()->SetGraphOutputTensorNames(output_tensor_name_);
+  if (flag.device == "Ascend310") {
+    MS_LOG(INFO) << "There is no need to adjust and pass graph when in Ascend310.";
+    return func_graph;
+  }
   if ((status = Mindir2AnfAdjust(func_graph, flag)) != RET_OK) {
     MS_LOG(ERROR) << "Mindir2AnfAdjust failed.";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);

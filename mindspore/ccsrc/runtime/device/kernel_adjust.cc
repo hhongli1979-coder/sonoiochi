@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -35,10 +35,10 @@
 #include "utils/shape_utils.h"
 
 namespace {
-constexpr auto kProfilingGraphId = "PROFILING_GRAPH_ID";
 constexpr auto kGradients = "Gradients";
 constexpr auto kSpecifyParameter = "accu_status";
 size_t kNPUShape = 8;
+size_t kLastHandleDiff = 2;
 }  // namespace
 namespace mindspore {
 namespace device {
@@ -707,6 +707,12 @@ CNodePtr KernelAdjust::CreateStreamAssignAddnOP(const std::shared_ptr<session::K
 }
 
 bool KernelAdjust::StepLoadCtrlInputs(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) {
+  auto &dump_json_parser = DumpJsonParser::GetInstance();
+  bool sink_mode = (ConfigManager::GetInstance().dataset_mode() == DS_SINK_MODE || kernel_graph_ptr->IsDatasetGraph());
+  if (!sink_mode && dump_json_parser.async_dump_enabled()) {
+    InitCtrlInputs(kernel_graph_ptr);
+    return true;
+  }
   if (!NeedInsertSwitch()) {
     return true;
   }
@@ -792,7 +798,12 @@ void KernelAdjust::LoadSwitchInputs(std::vector<tensor::TensorPtr> *inputs) {
   MS_EXCEPTION_IF_NULL(iter_loop_tensor);
   val = static_cast<int32_t *>(iter_loop_tensor->data_c());
   MS_EXCEPTION_IF_NULL(val);
-  *val = SizeToInt(LongToSize(ConfigManager::GetInstance().iter_num()));
+  if (ConfigManager::GetInstance().dataset_mode() == DS_NORMAL_MODE) {
+    MS_LOG(INFO) << "iter_loop_tensor not used in dataset_mode DS_NORMAL_MODE";
+    *val = 0;
+  } else {
+    *val = SizeToInt(LongToSize(ConfigManager::GetInstance().iter_num()));
+  }
   MS_LOG(INFO) << "iter_loop_tensor = " << *val;
   inputs->push_back(iter_loop_tensor);
 
@@ -806,20 +817,41 @@ void KernelAdjust::LoadSwitchInputs(std::vector<tensor::TensorPtr> *inputs) {
   MS_LOG(INFO) << "---------------- LoadSwitchInputs End--";
 }
 
+void KernelAdjust::InitCtrlInputs(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) {
+  MS_LOG(INFO) << " -------------------------- InitCtrlInputs Start-- ";
+  std::vector<tensor::TensorPtr> inputs;
+  // prepare default values for CtrlInputs
+  LoadSwitchInputs(&inputs);
+  std::shared_ptr<std::vector<tensor::TensorPtr>> inputsPtr = std::make_shared<std::vector<tensor::TensorPtr>>(inputs);
+  kernel_graph_ptr->set_input_ctrl_tensors(inputsPtr);
+  for (size_t i = 0; i < inputs.size(); ++i) {
+    auto tensor = inputs[i];
+    MS_EXCEPTION_IF_NULL(tensor);
+    device::DeviceAddressPtr device_address = std::make_shared<device::ascend::AscendDeviceAddress>(
+      nullptr, LongToSize(tensor->data().nbytes()), tensor->device_info().host_format_, tensor->data_type());
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+    auto runtime_instance = KernelRuntimeManager::Instance().GetSingleKernelRuntime(kAscendDevice, device_id);
+    if (runtime_instance->MallocMem(kStaticMem, LongToSize(tensor->data().nbytes()), device_address) == nullptr) {
+      MS_LOG(EXCEPTION) << "Cannot alloc address when flag is : " << kStaticMem
+                        << " , tensor size is : " << tensor->data().nbytes();
+    }
+    MS_EXCEPTION_IF_NULL(device_address);
+    tensor->set_device_address(device_address);
+    if (!device_address->SyncHostToDevice(tensor->shape(), LongToSize(tensor->data().nbytes()), tensor->data_type(),
+                                          tensor->data_c(), tensor->device_info().host_format_)) {
+      MS_LOG(EXCEPTION) << "SyncHostToDevice failed for InitCtrlInputs.";
+    }
+  }
+  MS_LOG(INFO) << " ------------------------- InitCtrlInputs End--";
+}
+
 #ifndef ENABLE_SECURITY
 void KernelAdjust::Profiling(NotNull<session::KernelGraph *> kernel_graph_ptr) {
   if (!ascend::ProfilingManager::GetInstance().IsProfiling()) {
     MS_LOG(INFO) << "No need to profiling";
     return;
-  }
-  auto graph_id_env = std::getenv(kProfilingGraphId);
-  if (graph_id_env != nullptr) {
-    auto graph_id = std::stoul(graph_id_env);
-    if (graph_id != kernel_graph_ptr->graph_id()) {
-      MS_LOG(WARNING) << "Get PROFILING_GRAPH_ID " << graph_id
-                      << " Not Match Current Graph Id:" << kernel_graph_ptr->graph_id();
-      return;
-    }
   }
   ProfilingTraceInfo profiling_trace_info = ProfilingUtils::GenerateProfilingTrace(*kernel_graph_ptr);
   if (!profiling_trace_info.IsValid()) {
@@ -846,8 +878,6 @@ void KernelAdjust::InsertProfilingKernel(const ProfilingTraceInfo &profiling_tra
     ProfilingUtils::InsertProfilingTraceFp(cnode_ptr, profiling_trace_info, kernel_graph_ptr,
                                            NOT_NULL(&new_cnode_list));
     new_cnode_list.emplace_back(cnode_ptr);
-    ProfilingUtils::InsertProfilingCustomOp(cnode_ptr, profiling_trace_info, kernel_graph_ptr,
-                                            NOT_NULL(&new_cnode_list));
     ProfilingUtils::InsertProfilingTraceBpEnd(cnode_ptr, profiling_trace_info, kernel_graph_ptr,
                                               NOT_NULL(&new_cnode_list));
     ProfilingUtils::InsertProfilingTraceIterEnd(cnode_ptr, profiling_trace_info, kernel_graph_ptr,
@@ -1064,7 +1094,7 @@ void KernelAdjust::InsertOverflowCheckOperations(const std::shared_ptr<session::
       new_execution_order.push_back(npu_get_cnode);
       new_execution_order.push_back(assign_add_cnode);
     }
-    if (i == execution_order.size() - 2) {
+    if (i == execution_order.size() - kLastHandleDiff) {
       new_execution_order.push_back(execution_order[i + 1]);
       if (next_full_name.find(kGradients) != std::string::npos) {
         auto npu_get_cnode = CreateNPUGetFloatStatus(kernel_graph_ptr, npu_alloc_cnode);
@@ -1079,6 +1109,5 @@ void KernelAdjust::InsertOverflowCheckOperations(const std::shared_ptr<session::
 
   kernel_graph_ptr->set_execution_order(new_execution_order);
 }
-
 }  // namespace device
 }  // namespace mindspore

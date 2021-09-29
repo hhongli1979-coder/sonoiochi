@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -59,7 +59,7 @@ class L2NormalizeGpuKernel : public GpuKernel {
     }
     T *input_addr = GetDeviceAddress<T>(inputs, 0);
     T *output_addr = GetDeviceAddress<T>(outputs, 0);
-    T *reduce_workspace_addr = GetPossiblyNullDeviceAddress<T>(workspace, 0);
+    T *reduce_workspace_addr = GetDeviceAddress<T>(workspace, 0);
     T *workspace_addr = GetPossiblyNullDeviceAddress<T>(workspace, 1);
 
     const float alpha = 1;
@@ -94,12 +94,18 @@ class L2NormalizeGpuKernel : public GpuKernel {
     }
     int input_dim_length = SizeToInt(AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0).size());
 
-    int axis = static_cast<int>(GetAttr<int64_t>(kernel_node, "axis"));
+    int axis = LongToInt(GetAttr<int64_t>(kernel_node, "axis"));
     axis_ = axis < 0 ? (axis + input_dim_length) : axis;
     epsilon_ = GetAttr<float>(kernel_node, "epsilon");
 
     auto inputA_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     auto output_shape = AnfAlgo::GetOutputInferShape(kernel_node, 0);
+    is_null_input_ = CHECK_NULL_INPUT(inputA_shape) || CHECK_NULL_INPUT(output_shape);
+    if (is_null_input_) {
+      MS_LOG(WARNING) << "For 'L2NormalizeGpuKernel', input or output is null.";
+      InitSizeLists();
+      return true;
+    }
     output_size_ = sizeof(T);
     for (auto dim : output_shape) {
       output_size_ *= dim;
@@ -116,6 +122,10 @@ class L2NormalizeGpuKernel : public GpuKernel {
     }
 
     std::vector<size_t> outputC_shape = output_shape;
+    if ((size_t)axis_ >= output_shape.size()) {
+      MS_LOG(EXCEPTION) << "For 'L2NormalizeGpuKernel', axis_ should be less than the rank of output "
+                        << "but got axis_: " << axis_ << ", rank of output: " << output_shape.size();
+    }
     outputC_shape[axis_] = 1;
 
     if (inputA_shape.size() != output_shape.size() || inputA_shape.size() != outputC_shape.size()) {
@@ -170,8 +180,6 @@ class L2NormalizeGpuKernel : public GpuKernel {
                                      &workspace_size_),
       "cudnnGetReductionWorkspaceSize failed.");
     workspace_size_list_.push_back(workspace_size_);
-
-    return;
   }
 
  private:
@@ -202,7 +210,6 @@ class L2NormalizeGpuKernel : public GpuKernel {
       cudnnSetReduceTensorDescriptor(reduce_tensor_descriptor_, CUDNN_REDUCE_TENSOR_NORM2, CUDNN_DATA_FLOAT, nan_prop_,
                                      reduce_indices_, CUDNN_32BIT_INDICES),
       "cudnnSetReduceTensorDescriptor failed");
-    return;
   }
   void InferInAndOutDesc(const std::vector<size_t> &input_shape, const std::vector<size_t> &output_shape) {
     std::vector<size_t> inputA;
@@ -236,8 +243,6 @@ class L2NormalizeGpuKernel : public GpuKernel {
         outputC.emplace_back(dim);
       }
     }
-
-    return;
   }
 
   cudnnHandle_t cudnn_handle_;

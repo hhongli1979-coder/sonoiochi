@@ -197,6 +197,7 @@ class PynativeAdjoint {
                   FuncGraphType fg_type = kBackwardPropagate)
       : tape_(tape), op_args_(op_args), out_(out), fg_(fg), fg_type_(fg_type) {}
 
+  ~PynativeAdjoint() = default;
   AnfNodePtrList &users() { return users_; }
   const ValuePtrList &op_args() const { return op_args_; }
   const ValuePtr &out() const { return out_; }
@@ -696,6 +697,7 @@ bool KPynativeCellImpl::BackPropagate(const CNodePtr &cnode_primal, const CNodeP
       din = tape_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), bprop_app, NewValueNode(SizeToLong(i))});
       din->set_abstract(input_adjoint_iter->second->out()->ToAbstract()->Broaden());
     }
+    din = HandleRealToComplex(input, din->cast<CNodePtr>(), tape_);
     input_adjoint_iter->second->AccumulateDout(din);
   }
   return true;

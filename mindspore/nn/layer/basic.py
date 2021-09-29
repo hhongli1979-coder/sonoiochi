@@ -249,7 +249,7 @@ class Dense(Cell):
 
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(*, in\_channels)`. The `in_channels` in `Args` should be equal
-          to :math:`in\_channels` in `Inputs`
+          to :math:`in\_channels` in `Inputs`.
 
     Outputs:
         Tensor of shape :math:`(*, out\_channels)`.
@@ -284,9 +284,9 @@ class Dense(Cell):
                  activation=None):
         """Initialize Dense."""
         super(Dense, self).__init__()
-        self.in_channels = Validator.check_positive_int(in_channels)
-        self.out_channels = Validator.check_positive_int(out_channels)
-        self.has_bias = Validator.check_bool(has_bias)
+        self.in_channels = Validator.check_positive_int(in_channels, "in_channels", self.cls_name)
+        self.out_channels = Validator.check_positive_int(out_channels, "out_channels", self.cls_name)
+        self.has_bias = Validator.check_bool(has_bias, "has_bias", self.cls_name)
         self.reshape = P.Reshape()
         self.shape_op = P.Shape()
 
@@ -475,7 +475,7 @@ class Norm(Cell):
         otherwise a Tensor with dimensions in 'axis' removed is returned. The data type is the same with `x`
 
     Raises:
-        TypeError: If `axis` is neither an int nor tuple.
+        TypeError: If `axis` is neither an int nor a tuple.
         TypeError: If `keep_dims` is not a bool.
 
     Supported Platforms:
@@ -669,17 +669,18 @@ class Pad(Cell):
             paddings are int type. For `D` th dimension of the `x`, paddings[D, 0] indicates how many sizes to be
             extended ahead of the `D` th dimension of the input tensor, and paddings[D, 1] indicates how many sizes to
             be extended behind of the `D` th dimension of the input tensor. The padded size of each dimension D of the
-            output is: :math:`paddings[D, 0] + input\_x.dim\_size(D) + paddings[D, 1]`
-            eg:
+            output is: :math:`paddings[D, 0] + input\_x.dim\_size(D) + paddings[D, 1]`,
+            e.g.:
 
-            - mode = "CONSTANT".
-            - paddings = [[1,1], [2,2]].
-            - x = [[1,2,3], [4,5,6], [7,8,9]].
-            - The above can be seen: 1st dimension of `x` is 3, 2nd dimension of `x` is 3.
-            - Substitute into the formula to get:
-            - 1st dimension of output is paddings[0][0] + 3 + paddings[0][1] = 1 + 3 + 1 = 4.
-            - 2nd dimension of output is paddings[1][0] + 3 + paddings[1][1] = 2 + 3 + 2 = 7.
-            - so output.shape is (4, 7)
+            .. code-block::
+                mode = "CONSTANT".
+                paddings = [[1,1], [2,2]].
+                x = [[1,2,3], [4,5,6], [7,8,9]].
+                # The above can be seen: 1st dimension of `x` is 3, 2nd dimension of `x` is 3.
+                # Substitute into the formula to get:
+                # 1st dimension of output is paddings[0][0] + 3 + paddings[0][1] = 1 + 3 + 1 = 4.
+                # 2nd dimension of output is paddings[1][0] + 3 + paddings[1][1] = 2 + 3 + 2 = 7.
+                # So the shape of output is (4, 7).
 
         mode (str): Specifies padding mode. The optional values are "CONSTANT", "REFLECT", "SYMMETRIC".
             Default: "CONSTANT".
@@ -851,21 +852,23 @@ class ResizeBilinear(Cell):
     Samples the input tensor to the given size or scale_factor by using bilinear interpolate.
 
     Inputs:
-        - **x** (Tensor) - Tensor to be resized. Input tensor must be a 4-D tensor with shape:
-          math:`(batch, channels, height, width)`, with data type of float16 or float32.
-        - **size** (Union[tuple[int], list[int]]): A tuple or list of 2 int elements '(new_height, new_width)',
-          the new size of the tensor. One and only one of size and scale_factor can be set to None. Default: None.
+        - **x** (Tensor) - Tensor to be resized. Input tensor must be a 4-D tensor with shape
+          :math:`(batch, channels, height, width)`, with data type of float16 or float32.
+        - **size** (Union[tuple[int], list[int]]): A tuple or list of 2 int elements
+          :math:`(new_{height}, new_{width})`,the new size of the tensor.
+          One and only one of size and scale_factor can be set to None. Default: None.
         - **scale_factor** (int): The scale factor of new size of the tensor. The value should be positive integer.
           One and only one of size and scale_factor can be set to None. Default: None.
-        - **align_corners** (bool): If true, rescale input by '(new_height - 1) / (height - 1)', which exactly aligns
-          the 4 corners of images and resized images. If false, rescale by 'new_height / height'. Default: False.
+        - **align_corners** (bool): If true, rescale input by :math:`(new_{height} - 1) / (height - 1)`, which exactly
+          aligns the 4 corners of images and resized images. If false, rescale by :math:`new_{height} / height`.
+          Default: False.
 
     Outputs:
         Resized tensor.
-        If size is set, the result is 4-D tensor with shape:math:`(batch, channels, new_height, new_width)`
-        in float32.
-        If scale is set, the result is 4-D tensor with shape:math:`(batch, channels, scale_factor * height,
-        scale_factor * width)` in float32
+        If size is set, the result is 4-D tensor with shape :math:`(batch, channels, new_{height}, new_{width})`,
+        and the data type is the same as `x`.
+        If scale is set, the result is 4-D tensor with shape
+        :math:`(batch, channels, scale_{factor} * height, scale_{factor} * width)` and the data type is the same as `x`.
 
     Raises:
         TypeError: If `size` is not one of tuple, list, None.
@@ -874,11 +877,11 @@ class ResizeBilinear(Cell):
         TypeError: If dtype of `x` is neither float16 nor float32.
         ValueError: If `size` and `scale_factor` are both None or not None.
         ValueError: If length of shape of `x` is not equal to 4.
-        ValueError: If `scale_factor` is an int which is less than 1.
+        ValueError: If `scale_factor` is an int which is less than 0.
         ValueError: If `size` is a list or tuple whose length is not equal to 2.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
         >>> x = Tensor([[[[1, 2, 3, 4], [5, 6, 7, 8]]]], mindspore.float32)

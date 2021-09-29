@@ -1,3 +1,13 @@
+# find python library
+execute_process(
+        COMMAND "${PYTHON_EXECUTABLE}" -c "import distutils.sysconfig as sysconfig; import os; \
+                  print(os.path.join(sysconfig.get_config_var('LIBDIR'), sysconfig.get_config_var('PY3LIBRARY')))"
+        RESULT_VARIABLE result
+        OUTPUT_VARIABLE PY3_LIBG)
+string(STRIP "${PY3_LIBG}" PY3_LIBG)
+message("Python3 general library = " ${PY3_LIBG})
+string(STRIP "${PYTHON_LIBRARIES}" PY3_LIB)
+message("Python3 library = " ${PY3_LIB})
 # build mindspore_shared_lib
 include_directories(${CMAKE_SOURCE_DIR}/mindspore/ccsrc)
 include_directories(${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset)
@@ -19,7 +29,6 @@ if(ENABLE_D OR ENABLE_ACL)
     file(GLOB_RECURSE API_ACL_SRC ${CMAKE_CURRENT_SOURCE_DIR}
             "akg_kernel_register.cc"
             "model/acl/*.cc"
-            "model/acl/model_converter.cc"
             "model/model_converter_utils/*.cc"
             "graph/acl/*.cc"
             )
@@ -60,6 +69,7 @@ if(BUILD_LITE)
             "${CMAKE_CURRENT_SOURCE_DIR}/model/acl/acl_model_multi.cc"
             "${CMAKE_CURRENT_SOURCE_DIR}/model/acl/acl_model.cc"
             "${CMAKE_CURRENT_SOURCE_DIR}/serialization.cc"
+            "${CMAKE_CURRENT_SOURCE_DIR}/types.cc"
             "${CMAKE_CURRENT_SOURCE_DIR}/model/model.cc"
             "${CMAKE_CURRENT_SOURCE_DIR}/model/model_impl.cc"
             $<TARGET_OBJECTS:_mindspore_vm_obj>)
@@ -71,19 +81,19 @@ if(NOT BUILD_LITE)
 endif()
 
 if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
-    target_link_libraries(mindspore_shared_lib PRIVATE ${PYTHON_LIBRARIES} ${SECUREC_LIBRARY}
+    target_link_libraries(mindspore_shared_lib PRIVATE ${PY3_LIB} ${SECUREC_LIBRARY}
             -Wl,-force_load mindspore -Wl,-noall_load mindspore_core proto_input mindspore_gvar mindspore::protobuf)
 else()
     if(ENABLE_D OR ENABLE_GPU)
-        target_link_libraries(mindspore_shared_lib PRIVATE -Wl,--as-needed ${PYTHON_LIBRARIES} ${SECUREC_LIBRARY}
+        target_link_libraries(mindspore_shared_lib PRIVATE -Wl,--as-needed ${PY3_LIB} ${SECUREC_LIBRARY}
             -Wl,--whole-archive mindspore -Wl,--no-whole-archive mindspore_core proto_input mindspore_gvar
             mindspore::protobuf)
     else()
-        if(NOT BUILD_LITE)
-            target_link_libraries(mindspore_shared_lib PRIVATE ${PYTHON_LIBRARIES} ${SECUREC_LIBRARY}
-                mindspore mindspore_core proto_input mindspore_gvar mindspore::protobuf)
-        else()
+        if(BUILD_LITE)
             target_link_libraries(mindspore_shared_lib PRIVATE ${SECUREC_LIBRARY})
+        else()
+            target_link_libraries(mindspore_shared_lib PRIVATE ${PY3_LIB} ${SECUREC_LIBRARY}
+                    mindspore mindspore_core proto_input mindspore_gvar mindspore::protobuf)
         endif()
     endif()
 endif()

@@ -69,7 +69,7 @@ bool TbeOpParallelBuild(const std::vector<AnfNodePtr> &anf_nodes) {
     // get size
     std::vector<size_t> input_size_list;
     std::vector<size_t> output_size_list;
-    (void)TbeKernelBuild::GetIOSize(kernel_json, &input_size_list, &output_size_list, anf_node);
+    (void)TbeKernelBuild::GetIOSize(kernel_json, &input_size_list, &output_size_list);
     // search cache
     const std::string &json_name = creator.json_name();
     if (build_manger->SearchInCache(json_name, input_size_list, output_size_list, anf_node.get()) &&
@@ -119,6 +119,7 @@ void ParallelBuildManager::SavePreBuildTaskInfo(int32_t task_id, const AnfNodePt
   } else {
     task_info.processor = tbe::GetProcessor(anf_node);
   }
+  task_info.scope_id = 0;
   pre_build_task_map_[task_id] = task_info;
 }
 
@@ -252,6 +253,7 @@ bool ParallelBuildManager::GenSameOpKernelMod() const {
 }
 
 bool ParallelBuildManager::GenSameFusionOpKernelMod(std::map<int64_t, KernelModPtr> *kernel_mode_ret) const {
+  MS_EXCEPTION_IF_NULL(kernel_mode_ret);
   bool ret = true;
   for (const auto &task_info : same_op_list_) {
     auto kernel_pack = TbeUtils::SearchCache(task_info.json_name);

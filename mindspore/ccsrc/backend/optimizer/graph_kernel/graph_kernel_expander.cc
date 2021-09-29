@@ -38,8 +38,7 @@
 #include "vm/segment_runner.h"
 #include "backend/optimizer/graph_kernel/expanders/expander_factory.h"
 
-namespace mindspore {
-namespace opt {
+namespace mindspore::graphkernel {
 namespace {
 using context::OpLevel_0;
 using context::OpLevel_1;
@@ -251,8 +250,7 @@ bool GraphKernelComplexExpander::CanExpand(const CNodePtr &node) const {
   return has_complex;
 }
 
-// Just test for complex op, then will be deleted
-ExpanderPtr GraphKernelComplexExpander::GetExpander(const AnfNodePtr &node) {
+ExpanderPtr GraphKernelComplexExpander::GetExpander(const AnfNodePtr &) {
   return std::make_shared<ComplexOpExpander>();
 }
 bool ComplexOpExpander::ExpandJsonInfo(const AnfNodePtr &node, nlohmann::json *kernel_json) {
@@ -266,5 +264,4 @@ bool GraphKernelExpander::Run(const FuncGraphPtr &func_graph) {
   return DoExpand(func_graph);
 }
 bool GraphKernelComplexExpander::Run(const FuncGraphPtr &func_graph) { return DoExpand(func_graph); }
-}  // namespace opt
-}  // namespace mindspore
+}  // namespace mindspore::graphkernel

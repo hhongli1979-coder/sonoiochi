@@ -50,6 +50,7 @@ VOCOp::VOCOp(const TaskType &task_type, const std::string &task_mode, const std:
              std::unique_ptr<DataSchema> data_schema, std::shared_ptr<SamplerRT> sampler, bool extra_metadata)
     : MappableLeafOp(num_workers, queue_size, std::move(sampler)),
       decode_(decode),
+      row_cnt_(0),
       task_type_(task_type),
       usage_(task_mode),
       folder_path_(folder_path),
@@ -147,10 +148,10 @@ Status VOCOp::ParseImageIds() {
 Status VOCOp::ParseAnnotationIds() {
   std::vector<std::string> new_image_ids;
   for (auto id : image_ids_) {
-    const std::string kAnnotationName =
+    const std::string annotation_name =
       folder_path_ + std::string(kAnnotationsFolder) + id + std::string(kAnnotationExtension);
-    RETURN_IF_NOT_OK(ParseAnnotationBbox(kAnnotationName));
-    if (annotation_map_.find(kAnnotationName) != annotation_map_.end()) {
+    RETURN_IF_NOT_OK(ParseAnnotationBbox(annotation_name));
+    if (annotation_map_.find(annotation_name) != annotation_map_.end()) {
       new_image_ids.push_back(id);
     }
   }
@@ -178,7 +179,9 @@ void VOCOp::ParseNodeValue(XMLElement *bbox_node, const char *name, float *value
   *value = 0.0;
   if (bbox_node != nullptr) {
     XMLElement *node = bbox_node->FirstChildElement(name);
-    if (node != nullptr) *value = node->FloatText();
+    if (node != nullptr) {
+      *value = node->FloatText();
+    }
   }
 }
 
