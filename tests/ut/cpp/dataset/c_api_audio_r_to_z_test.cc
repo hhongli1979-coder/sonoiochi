@@ -210,24 +210,19 @@ TEST_F(MindDataTestPipeline, TestTimeMaskingPipeline) {
   ASSERT_OK(schema->add_column("inputData", mindspore::DataType::kNumberTypeFloat32, {2, 200}));
   std::shared_ptr<Dataset> ds = RandomData(50, schema);
   EXPECT_NE(ds, nullptr);
-
   ds = ds->SetNumWorkers(4);
   EXPECT_NE(ds, nullptr);
-
   auto timemasking = audio::TimeMasking(true, 6);
 
   ds = ds->Map({timemasking});
   EXPECT_NE(ds, nullptr);
-
-  // mask waveform
+  // Filtered waveform by bandbiquad
   std::shared_ptr<Iterator> iter = ds->CreateIterator();
   EXPECT_NE(ds, nullptr);
-
   std::unordered_map<std::string, mindspore::MSTensor> row;
   ASSERT_OK(iter->GetNextRow(&row));
 
   std::vector<int64_t> expected = {2, 200};
-
   int i = 0;
   while (row.size() != 0) {
     auto col = row["inputData"];
