@@ -44,6 +44,7 @@ constexpr char STRIDES[] = "strides";
 constexpr char DILATION[] = "dilation";
 constexpr char DILATIONS[] = "dilations";
 constexpr char FORMAT[] = "format";
+constexpr char PERIODIC[] = "periodic";
 constexpr char PAD[] = "pad";
 constexpr char PAD_LIST[] = "pad_list";
 constexpr char PAD_MODE[] = "pad_mode";

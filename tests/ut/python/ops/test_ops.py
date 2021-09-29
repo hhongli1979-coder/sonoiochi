@@ -2856,6 +2856,10 @@ test_case_other_ops = [
         'desc_inputs': [[256, 4], [256, 4]],
         'desc_bprop': [[256, 4]],
         'skip': ['backward']}),
+    ('BartlettWindow', {
+        'block': P.BartlettWindow(periodic=True, dtype=mstype.float32),
+        'desc_inputs': (Tensor(np.array([10], np.int32))),
+        'skip': ['backward']}),
     ('GatherNd', {
         'block': P.GatherNd(),
         'desc_inputs': (Tensor(np.ones((1, 3, 6, 6), np.float32)),
