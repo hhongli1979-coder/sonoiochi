@@ -488,14 +488,14 @@ TEST_F(MindDataTestTensorDE, PaSpeedCheck) {
   int tasks_num = MAXN / BLOCK_SIZE;
   
   #pragma omp parallel for schedule(dynamic) num_threads(numThreadsMax)
-    for (unsigned int i=0;i<tasks_num;i++){
-      for (int j=i*BLOCK_SIZE;j<i*BLOCK_SIZE + BLOCK_SIZE; j++)
-        payload[j] = rand() % 100;
-    }
+  for (unsigned int i=0;i<tasks_num;i++){
+    for ( int j=i*BLOCK_SIZE ; j<i*BLOCK_SIZE + BLOCK_SIZE ; j++ )
+      payload[j] = rand() % 100;
+  }
   int times = 2;
   std::chrono::steady_clock::time_point begin;
   std::chrono::steady_clock::time_point end;
-  for (unsigned int i=0;i<times;i++)
+  for ( unsigned int i=0 ; i<times ; i++ )
   {
     begin = std::chrono::steady_clock::now();
     rc = Tensor::CreateFromMemory(TensorShape({1,MAXN}), DataType(DataType::DE_INT64), (unsigned char *)payload, &t);
@@ -504,14 +504,14 @@ TEST_F(MindDataTestTensorDE, PaSpeedCheck) {
     ASSERT_EQ(t->type(), DataType::DE_INT64);
     end = std::chrono::steady_clock::now();
     int64_t x;
-    for (int j=0;j<MAXN;j++)
+    for ( int j=0 ; j<MAXN ; j++ )
     {
       t->GetItemAt<int64_t>(&x,{0,j});
       ASSERT_EQ(x, payload[j]);
     }
   }
 
-  for (unsigned int i=0;i<times;i++)
+  for ( unsigned int i=0 ; i<times ; i++ )
   {
     begin = std::chrono::steady_clock::now();
     rc = Tensor::CreateFromMemory(TensorShape({1024,MAXN/1024}), DataType(DataType::DE_INT64), (unsigned char *)payload, &t);
