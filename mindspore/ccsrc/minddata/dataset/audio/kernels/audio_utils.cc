@@ -650,5 +650,323 @@ Status Magphase(const TensorRow &input, TensorRow *output, float power) {
 
   return Status::OK();
 }
+
+template <typename T>
+std::vector<T> PadWithReflect(const std::vector<T> &input, int32_t pad_left, int32_t pad_right) {
+  int32_t wave_length = input.size();
+  std::vector<T> reverse_waveform = input;
+  std::reverse(reverse_waveform.begin(), reverse_waveform.end());
+
+  std::vector<T> right_waveform = input;
+  int32_t current_size = reverse_waveform.size() - 1;
+  // Pad the right of the input tensor.
+  while (pad_right >= current_size) {
+    // Insert the reflect of the input tensor.
+    right_waveform.insert(right_waveform.end(), reverse_waveform.begin() + 1, reverse_waveform.end());
+    pad_right -= (reverse_waveform.size() - 1);
+    // Reverse current padding tensor for the next insert.
+    reverse_waveform = right_waveform;
+    std::reverse(reverse_waveform.begin(), reverse_waveform.end());
+    current_size = reverse_waveform.size() - 1;
+  }
+  right_waveform.insert(right_waveform.end(), reverse_waveform.begin() + 1, reverse_waveform.begin() + 1 + pad_right);
+
+  reverse_waveform = input;
+  std::vector<T> left_waveform = input;
+  std::reverse(left_waveform.begin(), left_waveform.end());
+  current_size = reverse_waveform.size() - 1;
+  // Pad the left of the input tensor.
+  while (pad_left >= current_size) {
+    // Insert the reflect of the input tensor.
+    left_waveform.insert(left_waveform.end(), reverse_waveform.begin() + 1, reverse_waveform.end());
+    pad_left -= (reverse_waveform.size() - 1);
+    reverse_waveform = left_waveform;
+    std::reverse(reverse_waveform.begin(), reverse_waveform.end());
+    current_size = reverse_waveform.size() - 1;
+  }
+  left_waveform.insert(left_waveform.end(), reverse_waveform.begin() + 1, reverse_waveform.begin() + 1 + pad_left);
+  std::reverse(left_waveform.begin(), left_waveform.end());
+  // Concat the left padding waveform and the right padding waveform.
+  left_waveform.insert(left_waveform.end(), right_waveform.begin() + wave_length, right_waveform.end());
+  return left_waveform;
+}
+
+template <typename T>
+std::vector<T> PadWithSymmetric(const std::vector<T> &input, int32_t pad_left, int32_t pad_right) {
+  int32_t wave_length = input.size();
+  std::vector<T> reverse_waveform = input;
+  std::reverse(reverse_waveform.begin(), reverse_waveform.end());
+
+  // Padding the left of the input tensor.
+  std::vector<T> left_waveform;
+  // If the last waveform length elements are the positive order of the input tensor, positive is false, else true
+  bool positive = true;
+  while (pad_left >= wave_length) {
+    if (positive) {
+      left_waveform.insert(left_waveform.end(), input.begin(), input.end());
+    } else {
+      left_waveform.insert(left_waveform.end(), reverse_waveform.begin(), reverse_waveform.end());
+    }
+    positive = !positive;
+    pad_left -= wave_length;
+  }
+  if (positive) {
+    left_waveform.insert(left_waveform.end(), input.begin(), input.begin() + pad_left);
+  } else {
+    left_waveform.insert(left_waveform.end(), reverse_waveform.begin(), reverse_waveform.begin() + pad_left);
+  }
+  std::reverse(left_waveform.begin(), left_waveform.end());
+  // Padding the right of the input tensor.
+  std::vector<T> right_waveform;
+  positive = false;
+  while (pad_right >= wave_length) {
+    if (positive) {
+      right_waveform.insert(right_waveform.end(), input.begin(), input.end());
+    } else {
+      right_waveform.insert(right_waveform.end(), reverse_waveform.begin(), reverse_waveform.end());
+    }
+    positive = !positive;
+    pad_right -= wave_length;
+  }
+  if (positive) {
+    right_waveform.insert(right_waveform.end(), input.begin(), input.begin() + pad_right);
+  } else {
+    right_waveform.insert(right_waveform.end(), reverse_waveform.begin(), reverse_waveform.begin() + pad_right);
+  }
+  // Concat the left waveform, input waveform and the right waveform.
+  left_waveform.insert(left_waveform.end(), input.begin(), input.end());
+  left_waveform.insert(left_waveform.end(), right_waveform.begin(), right_waveform.end());
+  return left_waveform;
+}
+
+template <typename T>
+Status Pad(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t pad_left, int32_t pad_right,
+           BorderType padding_mode, T value = 0) {
+  CHECK_FAIL_RETURN_UNEXPECTED(input->shape().Size() >= 2, "Pad: input tensor is not in shape of <..., time>.");
+  CHECK_FAIL_RETURN_UNEXPECTED(
+    input->type().IsNumeric(),
+    "Pad: input tensor type should be int, float or double, but got: " + input->type().ToString());
+  CHECK_FAIL_RETURN_UNEXPECTED(pad_left >= 0 && pad_right >= 0,
+                               "Pad: left and right padding values must be non negative, but got pad_left: " +
+                                std::to_string(pad_left) + " and pad_right: " + std::to_string(pad_right));
+  const TensorShape input_shape = input->shape();
+  int32_t wave_length = input_shape[-1];
+  int32_t num_wavs = static_cast<int32_t>(input->Size() / wave_length);
+  TensorShape to_shape = TensorShape({num_wavs, wave_length});
+  RETURN_IF_NOT_OK((input)->Reshape(to_shape));
+  int32_t pad_length = wave_length + pad_left + pad_right;
+  TensorShape new_shape = TensorShape({num_wavs, pad_length});
+  RETURN_IF_NOT_OK(Tensor::CreateEmpty(new_shape, input->type(), output));
+  for (int32_t i = 0; i < num_wavs; i++) {
+    std::vector<T> input_waveform;
+    std::vector<T> output_waveform;
+    T item;
+    for (int32_t j = 0; j < wave_length; j++) {
+      input->GetItemAt<T>(&item, {i, j});
+      input_waveform.push_back(item);
+    }
+    if (padding_mode == BorderType::kConstant) {
+      // Padding tensor with constant value
+      output_waveform.insert(output_waveform.end(), pad_length, value);
+      for (int32_t j = 0; j < wave_length; j++) {
+        output_waveform[j + pad_left] = input_waveform[j];
+      }
+    } else if (padding_mode == BorderType::kEdge) {
+      // Padding tensor with edge item
+      output_waveform.insert(output_waveform.end(), pad_left, input_waveform[0]);
+      for (int32_t j = 0; j < wave_length; j++) {
+        output_waveform.emplace_back(input_waveform[j]);
+      }
+      output_waveform.insert(output_waveform.end(), pad_right, input_waveform.back());
+    } else if (padding_mode == BorderType::kReflect) {
+      // Padding tensor with reflect mode
+      output_waveform = PadWithReflect<T>(input_waveform, pad_left, pad_right);
+    } else if (padding_mode == BorderType::kSymmetric) {
+      // Padding tensor with symmetric mode
+      output_waveform = PadWithSymmetric<T>(input_waveform, pad_left, pad_right);
+    } else {
+      RETURN_STATUS_UNEXPECTED("Pad: unsupported border type.");
+    }
+    std::shared_ptr<Tensor> one_waveform;
+    Tensor::CreateFromVector(output_waveform, &one_waveform);
+    (*output)->InsertTensor({i}, one_waveform);
+  }
+  std::vector<dsize_t> shape_vec = input_shape.AsVector();
+  shape_vec[shape_vec.size() - 1] = static_cast<dsize_t>(pad_length);
+  TensorShape output_shape(shape_vec);
+  RETURN_IF_NOT_OK((*output)->Reshape(output_shape));
+  return Status::OK();
+}
+
+template <typename T>
+Status GetSincResampleKernel(int32_t orig_freq, int32_t new_freq, ResampleMethod resample_method,
+                             int32_t lowpass_filter_width, float rolloff, float beta, DataType datatype,
+                             std::shared_ptr<Tensor> *kernel, int32_t &width) {
+  float base_freq = static_cast<float>(std::min(orig_freq, new_freq));
+  // Removing the highest frequencies to perform antialiasing filtering. This is needed in both upsampling and
+  // downsampling
+  base_freq *= rolloff;
+  // The key idea of the algorithm is that x(t) can be exactly reconstructed from x[i] (tensor) using the sinc
+  // interpolation formula:
+  //  x(t) = sum_i x[i] sinc(pi * orig_freq * (i / orig_freq - t))
+  // We can then sample the function x(t) with a different sample rate:
+  //  y[j] = sum_i x[i] sinc(pi * orig_freq * (i / orig_freq - j / new_freq))
+
+  // We see here that y[j] is the convolution of x[i] with a specific filter, for which we take an FIR approximation,
+  // stopping when we see at least `lowpass_filter_width` zeros crossing.
+  // But y[j+1] is going to have a different set of weights and so on, until y[j + new_freq].
+  // Indeed:
+  // y[j + new_freq] = sum_i x[i] sinc(pi * orig_freq * ((i / orig_freq - (j + new_freq) / new_freq))
+  //                 = sum_i x[i] sinc(pi * orig_freq * ((i - orig_freq) / orig_freq - j / new_freq))
+  //                 = sum_i x[i + orig_freq] sinc(pi * orig_freq * (i / orig_freq - j / new_freq))
+  // so y[j+new_freq] uses the same filter as y[j], but on a shifted version of x by `orig_freq`.
+  width = static_cast<int32_t>(ceil(static_cast<float>(lowpass_filter_width * orig_freq) / base_freq));
+  int32_t kernel_length = 2 * width + orig_freq;
+  std::shared_ptr<Tensor> idx;
+  RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({1, kernel_length}), datatype, &idx));
+  auto idx_it = idx->begin<T>();
+  for (int32_t i = -width; i < (width + orig_freq); i++) {
+    *idx_it = static_cast<T>(i);
+    idx_it++;
+  }
+  std::vector<std::shared_ptr<Tensor> > kernels_vec;
+  std::shared_ptr<Tensor> t;
+  RETURN_IF_NOT_OK(Tensor::CreateFromTensor(idx, &t));
+  auto t_it = t->begin<T>();
+  auto t_end = t->end<T>();
+  std::shared_ptr<Tensor> window;
+  RETURN_IF_NOT_OK(Tensor::CreateEmpty(t->shape(), t->type(), &window));
+  auto window_it = window->begin<T>();
+  T beta_bessi0;
+  if (resample_method == ResampleMethod::kKaiserWindow) {
+    beta_bessi0 = static_cast<T>(std::cyl_bessel_i(3.0, static_cast<double>(beta)));
+  }
+  // Compute the filter for resample
+  for (int32_t i = 0; i < new_freq; i++) {
+    while (t_it != t_end) {
+      *t_it = (static_cast<T>(-i) / new_freq + *t_it / orig_freq) * base_freq;
+      if (*t_it < -lowpass_filter_width) {
+        *t_it = -lowpass_filter_width;
+      } else if (*t_it > lowpass_filter_width) {
+        *t_it = static_cast<T>(lowpass_filter_width);
+      }
+      if (resample_method == ResampleMethod::kSincInterpolation) {
+        *window_it = *t_it * PI / lowpass_filter_width / 2.0;
+        *window_it = pow(cos(*window_it), 2);
+      } else {
+        // kaiser_window
+        *window_it =
+          static_cast<T>(std::cyl_bessel_i(3.0, beta * sqrt(1 - pow((*t_it / lowpass_filter_width), 2)))) / beta_bessi0;
+      }
+      *t_it *= PI;
+      if (*t_it == 0) {
+        *t_it = 1.0;
+      } else {
+        *t_it = sin(*t_it) / *t_it;
+      }
+      *t_it *= (*window_it);
+      window_it++;
+      t_it++;
+    }
+
+    kernels_vec.push_back(t);
+    window_it = window->begin<T>();
+    t_it = t->begin<T>();
+  }
+  T scale = static_cast<T>(base_freq) / orig_freq;
+  RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({new_freq, kernel_length}), datatype, kernel));
+  T temp;
+  for (int32_t i = 0; i < new_freq; i++) {
+    for (int32_t j = 0; j < kernel_length; j++) {
+      RETURN_IF_NOT_OK(kernels_vec.at(i)->GetItemAt<T>(&temp, {0, j}));
+      temp *= scale;
+      RETURN_IF_NOT_OK((*kernel)->SetItemAt<T>({i, j}, temp));
+    }
+  }
+
+  return Status::OK();
+}
+
+template <typename T>
+Status Resample(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float orig_freq,
+                float new_freq, ResampleMethod resample_method, int32_t lowpass_filter_width, float rolloff,
+                float beta) {
+  const TensorShape input_shape = input->shape();
+  int32_t waveform_length = input_shape[-1];
+  int32_t num_waveform = input->Size() / waveform_length;
+  TensorShape to_shape = TensorShape({num_waveform, waveform_length});
+  RETURN_IF_NOT_OK((input)->Reshape(to_shape));
+
+  int32_t gcd = std::__gcd(static_cast<int32_t>(orig_freq), static_cast<int32_t>(new_freq));
+  int32_t orig_freq_prime = static_cast<int32_t>(floor(orig_freq / gcd));
+  int32_t new_freq_prime = static_cast<int32_t>(floor(new_freq / gcd));
+  std::shared_ptr<Tensor> kernel;
+  int32_t width = 0;
+  RETURN_IF_NOT_OK(GetSincResampleKernel<T>(orig_freq_prime, new_freq_prime, resample_method, lowpass_filter_width, rolloff, beta,
+                                            input->type(), &kernel, width));
+  // padding
+  int32_t pad_length = waveform_length + 2 * width + orig_freq_prime;
+  std::shared_ptr<Tensor> waveform_pad;
+  RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({1, pad_length}), input->type(), &waveform_pad));
+  RETURN_IF_NOT_OK(Pad<T>(input, &waveform_pad, width, width + orig_freq_prime, BorderType::kConstant));
+
+  int32_t kernel_x = kernel->shape()[0];
+  int32_t kernel_y = kernel->shape()[1];
+  int32_t target_length = static_cast<int32_t>(std::ceil(static_cast<double>(new_freq_prime * waveform_length) / orig_freq_prime));
+  RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({num_waveform, target_length}), input->type(), output));
+  RETURN_IF_NOT_OK((*output)->Fill<T>(0));
+
+  T res = 0;
+  T kernel_val = 0;
+  T waveform_pad_val = 0;
+  int32_t resample_num = 0;
+  auto output_iter = (*output)->begin<T>();
+  for (int32_t i = 0; i < num_waveform; i++) {
+    for (int32_t j = 0; j < pad_length; j += orig_freq_prime) {
+      for (int32_t t = 0; t < kernel_x; t++) {
+        for (int32_t h = 0; h < kernel_y; h++) {
+          RETURN_IF_NOT_OK(kernel->GetItemAt(&kernel_val, {t, h}));
+          RETURN_IF_NOT_OK(waveform_pad->GetItemAt(&waveform_pad_val, {i, j + h}));
+          res += (kernel_val * waveform_pad_val);
+        }
+        *output_iter = res;
+        ++output_iter;
+        res = 0;
+        resample_num += 1;
+        if (resample_num >= target_length) {
+          break;
+        }
+      }
+      if (resample_num >= target_length) {
+        break;
+      }
+    }
+    resample_num = 0;
+  }
+
+  std::vector<dsize_t> shape_vec = input_shape.AsVector();
+  shape_vec.at(shape_vec.size() - 1) = static_cast<dsize_t>(target_length);
+  TensorShape output_shape(shape_vec);
+  RETURN_IF_NOT_OK((*output)->Reshape(output_shape));
+  return Status::OK();
+}
+
+Status Resample(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float orig_freq,
+                float new_freq, ResampleMethod resample_method, int32_t lowpass_filter_width, float rolloff,
+                float beta) {
+  if (input->type().IsNumeric() && input->type().value() != DataType::DE_FLOAT64) {
+    std::shared_ptr<Tensor> waveform;
+    RETURN_IF_NOT_OK(TypeCast(input, &waveform, DataType(DataType::DE_FLOAT32)));
+    RETURN_IF_NOT_OK(
+      Resample<float>(waveform, output, orig_freq, new_freq, resample_method, lowpass_filter_width, rolloff, beta));
+  } else if (input->type().value() == DataType::DE_FLOAT64) {
+    RETURN_IF_NOT_OK(
+      Resample<double>(input, output, orig_freq, new_freq, resample_method, lowpass_filter_width, rolloff, beta));
+  } else {
+    RETURN_STATUS_UNEXPECTED("Resample: input tensor type should be int, float or double, but got: " +
+                             input->type().ToString());
+  }
+  return Status::OK();
+}
 }  // namespace dataset
 }  // namespace mindspore
