@@ -35,7 +35,7 @@ int FSEEncoder::FSECreateStatesForEncoding(uint16_t *frequency, int frequency_co
   MS_ASSERT(delta_state != nullptr);
   MS_ASSERT(symbol_table != nullptr);
   MS_ASSERT(coding_table != nullptr);
-  int tablesize = 1 << table_log;
+  const int tablesize = 1 << table_log;
   int tablemask = tablesize - 1;
   int step = ((tablesize >> 1) + (tablesize >> 3) + 3);
   int pos = 0;
@@ -195,7 +195,7 @@ void FSEEncoder::NormalizeFrequency(FSEQuant *q, int *table_log) {
   // The higher the number, the more accurate we'll be to the shannon entropy,
   // but also the larger the table, so `+3` is a good compromise.
   *table_log = std::min(MAX_TABLE_LOG, fse_count_bits((uint32_t)q->size) + 3);
-  int new_table_size = 1 << (*table_log);
+  const int new_table_size = 1 << (*table_log);
   int curr_table_size = 0;
   for (int i = 0; i < q->size; i++) {
     curr_table_size += q->frequency[i];
@@ -283,6 +283,7 @@ int FSEEncoder::SerializingToOut(schema::TensorT *tensor_input, BitStream *bs, c
   if (offset + sizeof(uint16_t) > max_size) {
     MS_LOG(ERROR) << "offset over max size"
                   << " offset:" << offset << " max_size:" << max_size;
+    return RET_ERROR;
   }
   *(reinterpret_cast<uint16_t *>(&out8[offset])) = (uint16_t)table_log;
   offset += sizeof(uint16_t);
@@ -297,6 +298,7 @@ int FSEEncoder::SerializingToOut(schema::TensorT *tensor_input, BitStream *bs, c
     if (offset + sizeof(uint16_t) > max_size) {
       MS_LOG(ERROR) << "offset over max size"
                     << " offset:" << offset << " max_size:" << max_size;
+      return RET_ERROR;
     }
     *(reinterpret_cast<uint16_t *>(&out8[offset])) = (uint16_t)fse_quant.frequency[j];
     offset += sizeof(uint16_t);
@@ -305,6 +307,7 @@ int FSEEncoder::SerializingToOut(schema::TensorT *tensor_input, BitStream *bs, c
     if (offset + sizeof(uint16_t) > max_size) {
       MS_LOG(ERROR) << "offset over max size"
                     << " offset:" << offset << " max_size:" << max_size;
+      return RET_ERROR;
     }
     *(reinterpret_cast<uint16_t *>(&out8[offset])) = (uint16_t)0;
     offset += sizeof(uint16_t);
@@ -313,6 +316,7 @@ int FSEEncoder::SerializingToOut(schema::TensorT *tensor_input, BitStream *bs, c
     if (offset + sizeof(float) > max_size) {
       MS_LOG(ERROR) << "offset over max size"
                     << " offset:" << offset << " max_size:" << max_size;
+      return RET_ERROR;
     }
     *(reinterpret_cast<float *>(&out8[offset])) = static_cast<float>(fse_quant.centroids[j]);
     offset += sizeof(float);
@@ -321,6 +325,7 @@ int FSEEncoder::SerializingToOut(schema::TensorT *tensor_input, BitStream *bs, c
     if (offset + sizeof(uint16_t) > max_size) {
       MS_LOG(ERROR) << "offset over max size"
                     << " offset:" << offset << " max_size:" << max_size;
+      return RET_ERROR;
     }
     *(reinterpret_cast<uint16_t *>(&out8[offset])) = (uint16_t)0;
     offset += sizeof(uint16_t);
@@ -329,6 +334,7 @@ int FSEEncoder::SerializingToOut(schema::TensorT *tensor_input, BitStream *bs, c
     if (offset + sizeof(uint64_t) > max_size) {
       MS_LOG(ERROR) << "offset over max size"
                     << " offset:" << offset << " max_size:" << max_size;
+      return RET_ERROR;
     }
     *(reinterpret_cast<uint64_t *>(&out8[offset])) = (uint64_t)bs->GetChunks()[j];
     offset += sizeof(uint64_t);
@@ -336,12 +342,14 @@ int FSEEncoder::SerializingToOut(schema::TensorT *tensor_input, BitStream *bs, c
   if (offset + sizeof(uint64_t) > max_size) {
     MS_LOG(ERROR) << "offset over max size"
                   << " offset:" << offset << " max_size:" << max_size;
+    return RET_ERROR;
   }
   *(reinterpret_cast<uint64_t *>(&out8[offset])) = (uint64_t)bs->GetCurrChunk();
   offset += sizeof(uint64_t);
   if (offset + sizeof(uint8_t) > max_size) {
     MS_LOG(ERROR) << "offset over max size"
                   << " offset:" << offset << " max_size:" << max_size;
+    return RET_ERROR;
   }
   *(reinterpret_cast<uint8_t *>(&out8[offset])) = (uint8_t)bs->GetCurrBitCount();
   offset += sizeof(uint8_t);
@@ -349,6 +357,7 @@ int FSEEncoder::SerializingToOut(schema::TensorT *tensor_input, BitStream *bs, c
     tensor_input->data.resize(offset);
     if (memcpy_s(tensor_input->data.data(), offset, out8, offset) != EOK) {
       MS_LOG(ERROR) << "memcpy failed.";
+      return RET_ERROR;
     }
   }
   tensor_input->quantParams.clear();
