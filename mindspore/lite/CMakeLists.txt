@@ -2,6 +2,7 @@ cmake_minimum_required(VERSION 3.12)
 project(Lite)
 
 set(BUILD_LITE "on")
+set(ENABLE_OPENSSL "on")
 
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/secure_option.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/compile_link_option.cmake)
@@ -338,6 +339,10 @@ if(MSLITE_ENABLE_CONVERTER)
     include_directories(${PYTHON_INCLUDE_DIRS})
     include(${TOP_DIR}/cmake/external_libs/eigen.cmake)
     include(${TOP_DIR}/cmake/external_libs/protobuf.cmake)
+    include(${TOP_DIR}/cmake/external_libs/glog.cmake)
+    if(ENABLE_OPENSSL)
+        include(${TOP_DIR}/cmake/external_libs/openssl.cmake)
+    endif()
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/tools/converter)
 endif()
 
