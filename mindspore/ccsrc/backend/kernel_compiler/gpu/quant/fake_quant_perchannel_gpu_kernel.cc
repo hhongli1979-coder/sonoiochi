@@ -77,7 +77,7 @@ bool FakeQuantPerChannelGpuKernel::Init(const CNodePtr &kernel_node) {
 
   // quant min and max value
   quant_min_ = 0;
-  quant_max_ = (1 << num_bits_) - 1;
+  quant_max_ = (1 << (unsigned int)num_bits_) - 1;
   if (narrow_range_) {
     quant_min_++;
   }
@@ -112,8 +112,9 @@ void FakeQuantPerChannelGpuKernel::InitSizeLists() {
   workspace_size_list_.push_back(sizeof(float) * num_channels_);  // max in channel
 }
 
-void FakeQuantPerChannelGpuKernel::CalFakeQuantize(float *input, float *output, float *input_min, float *input_max,
-                                                   float *nudge_min, float *nudge_max, float *scale, void *stream_ptr) {
+void FakeQuantPerChannelGpuKernel::CalFakeQuantize(const float *input, float *output, float *input_min,
+                                                   float *input_max, float *nudge_min, float *nudge_max, float *scale,
+                                                   void *stream_ptr) {
   CalNudgePerChannel(input_min, input_max, quant_min_, quant_max_, nudge_min, nudge_max, scale, num_channels_,
                      symmetric_, reinterpret_cast<cudaStream_t>(stream_ptr));
   CalFakeQuantPerChannel(input, output, input_size_ / sizeof(float), num_channels_, nudge_min, nudge_max, scale,
