@@ -377,11 +377,11 @@ class ModelCheckpoint(Callback):
         """Check whether save checkpoint files or not."""
         if self._config.save_checkpoint_steps and self._config.save_checkpoint_steps > 0:
             if cb_params.cur_step_num >= self._last_triggered_step + self._config.save_checkpoint_steps \
-                    or force_to_save is True:
+                    or force_to_save:
                 return True
         elif self._config.save_checkpoint_seconds and self._config.save_checkpoint_seconds > 0:
             self._cur_time = time.time()
-            if (self._cur_time - self._last_time) > self._config.save_checkpoint_seconds or force_to_save is True:
+            if (self._cur_time - self._last_time) > self._config.save_checkpoint_seconds or force_to_save:
                 self._last_time = self._cur_time
                 return True
 

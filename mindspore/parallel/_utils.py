@@ -248,7 +248,7 @@ def _parameter_broadcast_check(parallel_mode, parameter_broadcast):
         ValueError: If parameter is broadcasted
                     but the parallel mode is "stand_alone" or "semi_auto_parallel" or "auto_parallel").
     """
-    if parameter_broadcast is True and parallel_mode in ("stand_alone", "semi_auto_parallel", "auto_parallel"):
+    if parameter_broadcast  and parallel_mode in ("stand_alone", "semi_auto_parallel", "auto_parallel"):
         raise ValueError("stand_alone, semi_auto_parallel and auto_parallel "
                          "do not support parameter broadcast, parallel_mode: {0}, parameter_broadcast:{1}"
                          .format(parallel_mode, parameter_broadcast))

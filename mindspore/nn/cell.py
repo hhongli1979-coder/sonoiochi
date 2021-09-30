@@ -413,7 +413,7 @@ class Cell(Cell_):
         for item in inputs:
             if isinstance(item, numpy.ndarray):
                 raise TypeError("The cell inputs should not be numpy arrays.")
-        if self.requires_grad is True:
+        if self.requires_grad:
             _pynative_executor.set_grad_flag(True)
         _pynative_executor.new_graph(self, *inputs, **kwargs)
         cast_inputs = list()
@@ -1346,7 +1346,7 @@ class Cell(Cell_):
 
     def _set_recompute_scope(self, mode):
         prefix = 'recompute_'
-        if mode is True:
+        if mode:
             if self._scope is None:
                 self._scope = prefix
             elif not self._scope.startswith(prefix):
