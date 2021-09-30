@@ -51,6 +51,8 @@
 
 #### Federated Learning
 
+- [BETA] Change the FLClient deployment environment: for android users, requirements: Android Studio >= 4.0, Android SDK >= 29; for x86 users, requirements: Python >= 3.7.5, OpenJDK >= 1.9.
+
 #### Running Data Recorder
 
 - [STABLE] RDR saves collected data files within directories named by Rank ID on distributed training on Ascend, GPU and CPU.
