@@ -325,10 +325,11 @@ bool GraphScheduler::Run(const ActorSet *actor_set, const std::vector<std::vecto
 
   // Construct OpContext.
   OpContext<DeviceTensor> op_context;
-  uuids::uuid sequential_num;
-  std::vector<Promise<int>> result(1);
-  op_context.sequential_num_ = &sequential_num;
-  op_context.results_ = &result;
+  sequential_nums_.emplace_back(uuids::uuid());
+  results_.emplace_back(std::vector<Promise<int>>(1));
+  
+  op_context.sequential_num_ = &sequential_nums_.back();
+  op_context.results_ = &results_.back();
 
   if ((strategy == GraphExecutionStrategy::kStep) && IsSingleOpActorSet(actor_set)) {
     actor_set->data_prepare_actor_->PrepareData(input_tensors, &op_context);
@@ -341,7 +342,7 @@ bool GraphScheduler::Run(const ActorSet *actor_set, const std::vector<std::vecto
   Async(actor_set->data_prepare_actor_->GetAID(), &DataPrepareActor::PrepareData, input_tensors, &op_context);
 
   // Get the run result.
-  auto result_future = result[0].GetFuture();
+  auto result_future = results_.back()[0].GetFuture();
 
   run_futures_.emplace_back(result_future);
   return true;
@@ -356,9 +357,15 @@ bool GraphScheduler::WaitActorResult() {
     future.Wait();
     MsException::Instance().CheckException();
     if (!future.IsOK()) {
+      run_futures_.clear();
+      sequential_nums_.clear();
+      results_.clear();
       return false;
     }
   }
+  run_futures_.clear();
+  sequential_nums_.clear();
+  results_.clear();
   return true;
 }
 

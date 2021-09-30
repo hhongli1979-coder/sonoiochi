@@ -243,6 +243,8 @@ class GraphScheduler {
   std::vector<CopyActorPtr> copy_actors_;
 
   std::vector<Future<int>> run_futures_;
+  std::vector<uuids::uuid> sequential_nums_;
+  std::vector<std::vector<Promise<int>>> results_;
 
   // The id of global actor.
   AID memory_manager_aid_;
