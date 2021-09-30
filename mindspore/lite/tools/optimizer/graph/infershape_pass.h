@@ -36,7 +36,7 @@ class InferShapePass : public Pass {
   bool JudgeAllOpsCanInfer(const FuncGraphPtr &func_graph);
   STATUS InferProcess(const FuncGraphPtr &func_graph);
   STATUS SetSubGraphInput(const CNodePtr &cnode, const FuncGraphPtr &sub_graph);
-  void SetSubGraphOutput(const CNodePtr &cnode, const FuncGraphPtr &sub_graph);
+  STATUS SetSubGraphOutput(const CNodePtr &cnode, const FuncGraphPtr &sub_graph);
   STATUS SetSubGraphAbstract(const CNodePtr &cnode, const FuncGraphPtr &sub_graph);
   bool ResetSubGraphInput();
 

@@ -48,17 +48,17 @@ class SubGraph {
   std::set<CNodePtr> GetInputCNodes() const;
   std::set<CNodePtr> GetOutputCNodes() const;
   // init subgraph methods
-  void InitSubGraphNode(const std::set<CNodePtr> &head_nodes);
-  void InitSubGraphInNode();
-  void InitSubGraphOutNode();
+  int InitSubGraphNode(const std::set<CNodePtr> &head_nodes);
+  int InitSubGraphInNode();
+  int InitSubGraphOutNode();
   // merge subgraph methods
   std::set<CNodePtr> FindCommonOutputs(const SubGraphPtr &subgraph) const;
   bool IfDependOnSameNode(const SubGraphPtr &subgraph) const;
   // apply subgraph methods
   SubGraphPtr FindBeforeSubGraphInBelongAnf() const;
   SubGraphPtr FindAfterSubGraphInBelongAnf() const;
-  void CreateParameterForPartialSubGraph(const FuncGraphPtr &sub_graph, std::vector<AnfNodePtr> *partial_inputs,
-                                         std::map<AnfNodePtr, AnfNodePtr> *partial_inputs_and_subgraph_input_map);
+  int CreateParameterForPartialSubGraph(const FuncGraphPtr &sub_graph, std::vector<AnfNodePtr> *partial_inputs,
+                                        std::map<AnfNodePtr, AnfNodePtr> *partial_inputs_and_subgraph_input_map);
   void CreateCNodeForPartialSubGraph(const FuncGraphPtr &sub_graph,
                                      const std::map<AnfNodePtr, AnfNodePtr> &partial_inputs_and_subgraph_input_map);
   int CreatePartialInBelongAnf();
