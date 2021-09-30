@@ -27,6 +27,7 @@
 #include "mindspore/core/ops/switch.h"
 #include "mindspore/core/ops/call.h"
 #include "mindspore/core/ops/fusion/partial_fusion.h"
+#include "nnacl/op_base.h"
 
 namespace mindspore {
 namespace lite {
@@ -400,19 +401,25 @@ bool IsMakeTuple(const AnfNodePtr &node) {
 
 ValueNodePtr GetPartialFusionPrim() {
   auto partial_prim = std::make_shared<mindspore::ops::PartialFusion>();
+  MS_CHECK_TRUE_MSG(partial_prim != nullptr, nullptr, "partial_prim is nullptr");
   ValueNodePtr partial_anf_prim = NewValueNode(partial_prim);
+  MS_CHECK_TRUE_MSG(partial_anf_prim != nullptr, nullptr, "partial_anf_prim is nullptr");
   return partial_anf_prim;
 }
 
 ValueNodePtr GetSwitchAnfPrim() {
   auto switch_prim = std::make_shared<mindspore::ops::Switch>();
+  MS_CHECK_TRUE_MSG(switch_prim != nullptr, nullptr, "switch_prim is nullptr");
   ValueNodePtr switch_anf_prim = NewValueNode(switch_prim);
+  MS_CHECK_TRUE_MSG(switch_prim != nullptr, nullptr, "switch_prim is nullptr");
   return switch_anf_prim;
 }
 
 ValueNodePtr GetCallAnfPrim() {
   auto call_prim = std::make_shared<mindspore::ops::Call>();
+  MS_CHECK_TRUE_MSG(call_prim != nullptr, nullptr, "call_prim is nullptr");
   ValueNodePtr call_anf_prim = NewValueNode(call_prim);
+  MS_CHECK_TRUE_MSG(call_anf_prim != nullptr, nullptr, "call_anf_prim is nullptr");
   return call_anf_prim;
 }
 }  // namespace lite

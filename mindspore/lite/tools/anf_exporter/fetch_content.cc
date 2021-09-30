@@ -105,14 +105,17 @@ int FetchFromTensorValue(const ValueNodePtr &value_node, const PrimitivePtr &pri
                          bool train_flag, DataInfo *data_info) {
   MS_ASSERT(value_node != nullptr && primitive != nullptr && data_info != nullptr);
   auto valueAbstract = value_node->abstract();
+  MS_CHECK_TRUE_MSG(valueAbstract != nullptr, RET_ERROR, "valueAbstract is nullptr");
   auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(valueAbstract);
   if (abstract_tensor == nullptr || abstract_tensor->element() == nullptr) {
     MS_LOG(ERROR) << "abstract_tensor or abstract_tensor->element() is nullptr";
     return RET_ERROR;
   }
   auto typePtr = abstract_tensor->element()->GetTypeTrack();
+  MS_CHECK_TRUE_MSG(typePtr != nullptr, RET_ERROR, "typePtr is nullptr");
   data_info->data_type_ = typePtr->type_id();
   auto shape_vector = utils::cast<abstract::ShapePtr>(abstract_tensor->BuildShape())->shape();
+  MS_CHECK_TRUE_MSG(shape_vector != nullptr, RET_ERROR, "shape_vector is nullptr");
   std::vector<int32_t> dims(shape_vector.begin(), shape_vector.end());
   data_info->shape_ = dims;
   if (train_flag && dims.empty()) {
@@ -173,6 +176,7 @@ int FetchFromNumberValue(const ValueNodePtr &value_node, const PrimitivePtr &pri
   data_info->shape_ = {1};
   data_info->data_.resize(sizeof(int));
   auto data = value_node->value()->cast<NumberPtr>();
+  MS_CHECK_TRUE_MSG(data != nullptr, RET_NULL_PTR, "cast NumberPtr failed")
   int number_type = data->number_type();
   if (TypeToTypeMap.find(number_type) != TypeToTypeMap.end()) {
     number_type = TypeToTypeMap.at(number_type);
@@ -415,6 +419,7 @@ int RemoveIfDepend(const CNodePtr &cnode) {
       continue;
     }
     auto depend_node = utils::cast<CNodePtr>(inputNode);
+    MS_CHECK_TRUE_MSG(depend_node != nullptr, , "depend_node is nullptr");
     auto value_node = depend_node->input(0)->cast<ValueNodePtr>();
     if (value_node == nullptr) {
       MS_LOG(ERROR) << "value node is invalid.";
@@ -455,6 +460,7 @@ int RemoveIfMakeTuple(const CNodePtr &cnode) {
       continue;
     }
     auto make_tuple_node = utils::cast<CNodePtr>(input_node);
+    MS_CHECK_TRUE_MSG(make_tuple_node != nullptr, , "make_tuple_node is nullptr");
     auto value_node = make_tuple_node->input(0)->cast<ValueNodePtr>();
     if (value_node == nullptr) {
       MS_LOG(ERROR) << "value node is invalid.";

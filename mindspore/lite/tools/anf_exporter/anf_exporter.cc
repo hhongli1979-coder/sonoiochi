@@ -55,7 +55,7 @@ constexpr int kMaxDepth = 2048;
 std::list<CNodePtr> GetOrderedCNodes(const FuncGraphPtr fg) {
   auto BelongSameGraph = std::bind(IncludeBelongGraph, fg, std::placeholders::_1);
   auto succ_include_fv = [&fg](const AnfNodePtr &node) -> std::vector<AnfNodePtr> {
-    std::vector<AnfNodePtr> vecs;
+    std::vector<AnfNodePtr> vecs{};
     if (node == nullptr) {
       return vecs;
     }
@@ -65,6 +65,7 @@ std::list<CNodePtr> GetOrderedCNodes(const FuncGraphPtr fg) {
       // Check if free variables used.
       for (const auto &input : inputs) {
         auto input_fg = GetValueNode<FuncGraphPtr>(input);
+        MS_CHECK_TRUE_MSG(input_fg != nullptr, nullptr, "GetValueNode failed");
         if (input_fg) {
           for (auto &fv : input_fg->free_variables_nodes()) {
             if (fv->func_graph() == fg && fg->nodes().contains(fv)) {
@@ -78,7 +79,7 @@ std::list<CNodePtr> GetOrderedCNodes(const FuncGraphPtr fg) {
     return vecs;
   };
 
-  std::list<CNodePtr> cnodes;
+  std::list<CNodePtr> cnodes{};
   auto nodes = TopoSort(fg->get_return(), succ_include_fv, BelongSameGraph);
   for (const auto &node : nodes) {
     auto cnode = dyn_cast<mindspore::CNode>(node);
@@ -242,7 +243,7 @@ int AnfExporter::CreateNewTensorForParameter(const std::unique_ptr<schema::MetaG
 int AnfExporter::SetSubGraphInputIndex(const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
                                        const size_t &subgraph_index) {
   auto &subgraph = meta_graphT->subGraph.at(subgraph_index);
-  FuncGraphPtr fg;
+  FuncGraphPtr fg = nullptr;
   std::for_each(fg_subgraph_map_.begin(), fg_subgraph_map_.end(),
                 [&subgraph_index, &fg](const std::pair<const FuncGraphPtr, size_t> &it) {
                   if (it.second == subgraph_index) {
@@ -317,6 +318,7 @@ int AnfExporter::ExportPartialNode(const std::unique_ptr<schema::MetaGraphT> &me
                                    const bool &copy_primitive, const CNodePtr &partial_cnode,
                                    const std::unique_ptr<schema::CNodeT> &schema_cnode) {
   auto prim = GetValueNode<std::shared_ptr<mindspore::Primitive>>(partial_cnode->input(0));
+  MS_CHECK_TRUE_MSG(prim != nullptr, RET_NULL_PTR, "GetValueNode failed");
   if (prim->name() != mindspore::ops::kNamePartialFusion) {
     MS_LOG(INFO) << "not is partial";
     return RET_OK;
@@ -376,10 +378,7 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
   for (const auto &cnode : cnodes) {
     auto prim = GetValueNode<std::shared_ptr<mindspore::Primitive>>(cnode->input(kPrimIndex));
     std::unique_ptr<schema::PrimitiveT> primT;
-    if (prim == nullptr) {
-      MS_LOG(ERROR) << "prim is nullptr.";
-      return RET_ERROR;
-    }
+    MS_CHECK_TRUE_MSG(prim != nullptr, RET_ERROR, "prim is nullptr.");
 
     ret = RemoveIfDepend(cnode);
     if (ret != RET_OK) {
@@ -841,6 +840,7 @@ int AnfExporter::SetOpOutputNode(const CNodePtr &cnode, const std::unique_ptr<sc
         }
         auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(elements[i]);
         auto type_ptr = abstract_tensor->element()->GetTypeTrack();
+        MS_CHECK_TRUE_MSG(type_ptr != nullptr, RET_ERROR, "type_ptr is nullptr");
         ms_tensor->dataType = type_ptr->type_id();
         meta_graphT->allTensors.emplace_back(ms_tensor);
         if (opt::CheckPrimitiveType(cnode, prim::kPrimConv2DFusion) ||

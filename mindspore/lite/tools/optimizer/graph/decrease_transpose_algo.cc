@@ -152,7 +152,7 @@ void ConvertTensorToNCOrNH(const FuncGraphPtr &func_graph, const CNodePtr &cnode
     return;
   }
   lite::DataInfo data_info;
-  int status;
+  int status = 0;
   if (utils::isa<ParameterPtr>(cnode->input(index))) {
     auto input_node = cnode->input(index)->cast<ParameterPtr>();
     MS_ASSERT(input_node != nullptr);
@@ -618,7 +618,7 @@ bool DecreaseTransposeAlgo::DecreaseTransposeForSingleOp(const FuncGraphPtr &fun
     return false;
   }
   auto node_list = TopoSort(func_graph->get_return());
-  int status;
+  int status = 0;
   for (auto &node : node_list) {
     if (!utils::isa<CNodePtr>(node)) {
       continue;

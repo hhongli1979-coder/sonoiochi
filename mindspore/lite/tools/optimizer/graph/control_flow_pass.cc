@@ -191,6 +191,7 @@ int ControlFlowPass::SplitGraph(const FuncGraphPtr &fg, AnfNodePtr *control_flow
 int ControlFlowPass::CreateAfterGraph(const FuncGraphPtr &main_fg, const std::vector<AnfNodePtr> &remain_nodes,
                                       const CNodePtr &aim_cnode, FuncGraphPtr *after_fg) {
   *after_fg = std::make_shared<FuncGraph>();
+  MS_CHECK_TRUE_MSG(*after_fg != nullptr, RET_NULL_PTR, "*after_fg is nullptr");
   auto manager = main_fg->manager();
   manager->AddFuncGraph(*after_fg);
   (*after_fg)->set_attr("fmk", MakeValue(static_cast<int>(converter::kFmkTypeTf)));
@@ -274,6 +275,7 @@ int ControlFlowPass::CreateWhileCondCallNode(
   // insert call node
   std::vector<AnfNodePtr> call_node_inputs{cond_partial_cnode};
   *cond_call_cnode = fg->NewCNode(call_node_inputs);
+  MS_CHECK_TRUE_MSG(call_node_inputs != nullptr, RET_NULL_PTR, "NewCNode failed")
   (*cond_call_cnode)->set_fullname_with_scope("call_" + cond_partial_cnode->fullname_with_scope());
 
   return RET_SUCCESS;
