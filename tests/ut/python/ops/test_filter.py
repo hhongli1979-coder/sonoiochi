@@ -14,10 +14,8 @@
 # ============================================================================
 """ test_filter """
 
-from mindspore import Tensor
 from mindspore.nn import Cell
 from mindspore import context
-import numpy as np
 
 context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
 
