@@ -966,3 +966,33 @@ class PyFunc(PrimitiveWithInfer):
         logger.warning("The function output are empty tuple. Add a placeholder instead. "
                        "Do not use it as it could be any uninitialized data.")
         return (mstype.int32,)
+
+class BlackmanWindow(Primitive):
+    """
+    Detect two signals with similar frequency and different amplitude.
+
+    Args:
+        periodic (bool): Decide 
+        dtype (mindspore.dtype): The type of the outputs
+
+    Inputs:
+        - **window_length** (Tensor) - The input tensor. types: int32, int64.
+
+    Outputs:
+        - **y** (Tensor) - The output tensor. types: float, double.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU ``
+
+    Examples:
+        >>> window_length = Tensor(10, mindspore.int32)
+        >>> y = ops.BlackmanWindow(window_length)
+        >>> print(y)
+        [-2.9802e-08,  4.0213e-02,  2.0077e-01,  5.0979e-01,  8.4923e-01, 1.0000e+00,  8.4923e-01,  5.0979e-01,  2.0077e-01,  4.0213e-02]
+    """
+    @prim_attr_register
+    def __init__(self, periodic=True, dtype=0):
+        """Initialize BlackmanWindow"""
+        validator.check_value_type("periodic", periodic, [bool], self.name)
+        validator.check_value_type("dtype", dtype, [int], self.name)
+

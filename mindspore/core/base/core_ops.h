@@ -68,6 +68,7 @@ constexpr auto kTrunc = "Trunc";
 constexpr auto kSquare = "Square";
 constexpr auto kReal = "Real";
 constexpr auto kGer = "Ger";
+constexpr auto kBlackmanWindow = "BlackmanWindow";
 
 // Arrays
 constexpr auto kDynamicShape = "DynamicShape";
@@ -129,6 +130,7 @@ inline const PrimitivePtr kPrimScalarSin = std::make_shared<Primitive>("scalar_s
 inline const PrimitivePtr kPrimScalarCos = std::make_shared<Primitive>("scalar_cos");
 inline const PrimitivePtr kPrimScalarTan = std::make_shared<Primitive>("scalar_tan");
 inline const PrimitivePtr kPrimTrunc = std::make_shared<Primitive>(kTrunc);
+inline const PrimitivePtr kPrimBlackmanWindow = std::make_shared<Primitive>(kBlackmanWindow);
 
 // Comparisons
 inline const PrimitivePtr kPrimScalarEq = std::make_shared<Primitive>("scalar_eq");
