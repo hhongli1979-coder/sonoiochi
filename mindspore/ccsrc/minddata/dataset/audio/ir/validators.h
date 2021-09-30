@@ -27,7 +27,6 @@
 
 namespace mindspore {
 namespace dataset {
-
 // Helper function to positive int scalar
 Status ValidateIntScalarNonNegative(const std::string &op_name, const std::string &scalar_name, int32_t scalar);
 
@@ -91,4 +90,4 @@ Status ValidateVectorSameSize(const std::string &op_name, const std::string &vec
 
 }  // namespace dataset
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_ADUIO_IR_VALIDATORS_H_
+#endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_AUDIO_IR_VALIDATORS_H_

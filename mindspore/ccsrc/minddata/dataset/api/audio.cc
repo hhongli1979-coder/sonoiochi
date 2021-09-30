@@ -36,6 +36,7 @@
 #include "minddata/dataset/audio/ir/kernels/lowpass_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/magphase_ir.h"
 #include "minddata/dataset/audio/ir/kernels/mu_law_decoding_ir.h"
+#include "minddata/dataset/audio/ir/kernels/resample_ir.h"
 #include "minddata/dataset/audio/ir/kernels/riaa_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/time_masking_ir.h"
 #include "minddata/dataset/audio/ir/kernels/time_stretch_ir.h"
@@ -338,6 +339,33 @@ MuLawDecoding::MuLawDecoding(int32_t quantization_channels) : data_(std::make_sh
 
 std::shared_ptr<TensorOperation> MuLawDecoding::Parse() {
   return std::make_shared<MuLawDecodingOperation>(data_->quantization_channels_);
+}
+
+// Resample Transform Operation.
+struct Resample::Data {
+  Data(float orig_freq, float new_freq, ResampleMethod resample_method, int32_t lowpass_filter_width, float rolloff,
+       float beta)
+      : orig_freq_(orig_freq),
+        new_freq_(new_freq),
+        resample_method_(resample_method),
+        lowpass_filter_width_(lowpass_filter_width),
+        rolloff_(rolloff),
+        beta_(beta) {}
+  float orig_freq_;
+  float new_freq_;
+  ResampleMethod resample_method_;
+  int32_t lowpass_filter_width_;
+  float rolloff_;
+  float beta_;
+};
+
+Resample::Resample(float orig_freq, float new_freq, ResampleMethod resample_method, int32_t lowpass_filter_width,
+                   float rolloff, float beta)
+    : data_(std::make_shared<Data>(orig_freq, new_freq, resample_method, lowpass_filter_width, rolloff, beta)) {}
+
+std::shared_ptr<TensorOperation> Resample::Parse() {
+  return std::make_shared<ResampleOperation>(data_->orig_freq_, data_->new_freq_, data_->resample_method_,
+                                             data_->lowpass_filter_width_, data_->rolloff_, data_->beta_);
 }
 
 // RiaaBiquad Transform Operation.

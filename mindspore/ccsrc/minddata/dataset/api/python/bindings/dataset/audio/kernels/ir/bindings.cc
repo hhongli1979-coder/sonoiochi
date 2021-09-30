@@ -40,6 +40,7 @@
 #include "minddata/dataset/audio/ir/kernels/lowpass_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/magphase_ir.h"
 #include "minddata/dataset/audio/ir/kernels/mu_law_decoding_ir.h"
+#include "minddata/dataset/audio/ir/kernels/resample_ir.h"
 #include "minddata/dataset/audio/ir/kernels/riaa_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/time_masking_ir.h"
 #include "minddata/dataset/audio/ir/kernels/time_stretch_ir.h"
@@ -284,6 +285,26 @@ PYBIND_REGISTER(
       }));
   }));
 
+PYBIND_REGISTER(ResampleMethod, 0, ([](const py::module *m) {
+                  (void)py::enum_<ResampleMethod>(*m, "ResampleMethod", py::arithmetic())
+                    .value("DE_RESAMPLE_SINC_INTERPOLATION", ResampleMethod::kSincInterpolation)
+                    .value("DE_RESAMPLE_KAISER_WINDOW", ResampleMethod::kKaiserWindow)
+                    .export_values();
+                }));
+
+PYBIND_REGISTER(ResampleOperation, 1, ([](const py::module *m) {
+                  (void)
+                    py::class_<audio::ResampleOperation, TensorOperation, std::shared_ptr<audio::ResampleOperation>>(
+                      *m, "ResampleOperation")
+                      .def(py::init([](float orig_freq, float new_freq, ResampleMethod resample_method,
+                                       int32_t lowpass_filter_width, float rolloff, float beta) {
+                        auto resample = std::make_shared<audio::ResampleOperation>(orig_freq, new_freq, resample_method,
+                                                                                   lowpass_filter_width, rolloff, beta);
+                        THROW_IF_ERROR(resample->ValidateParams());
+                        return resample;
+                      }));
+                }));
+                
 PYBIND_REGISTER(
   RiaaBiquadOperation, 1, ([](const py::module *m) {
     (void)py::class_<audio::RiaaBiquadOperation, TensorOperation, std::shared_ptr<audio::RiaaBiquadOperation>>(
