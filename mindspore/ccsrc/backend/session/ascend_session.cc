@@ -488,7 +488,7 @@ GraphId AscendSession::CompileGraphImpl(NotNull<FuncGraphPtr> func_graph) {
 
   std::set<KernelGraphPtr> memo;
   // add all graphs to manager first, so that don't have to make new manager in following passes.
-  auto manager = Manage(root_graph, true);
+  auto manager = root_graph->manager();
   AddGraphToManager(NOT_NULL(root_graph), NOT_NULL(manager), NOT_NULL(&memo));
   memo.clear();
 
