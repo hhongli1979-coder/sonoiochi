@@ -14,14 +14,16 @@
 # ============================================================================
 
 import argparse
+import ast
 import numpy as np
 
 import mindspore.context as context
 import mindspore.nn as nn
 from mindspore import Tensor
+from mindspore.common import dtype as mstype
 from mindspore.nn import WithLossCell
 from src.cell_wrapper import TrainOneStepCellWithServerCommunicator
-from src.model import LeNet5
+from src.model import LeNet5, PushMetrics
 # from src.adam import AdamWeightDecayOp
 
 parser = argparse.ArgumentParser(description="test_hybrid_train_lenet")
@@ -54,6 +56,9 @@ parser.add_argument("--dp_norm_clip", type=float, default=1.0)
 parser.add_argument("--share_secrets_ratio", type=float, default=1.0)
 parser.add_argument("--cipher_time_window", type=int, default=300000)
 parser.add_argument("--reconstruct_secrets_threshold", type=int, default=3)
+parser.add_argument("--client_password", type=str, default="")
+parser.add_argument("--server_password", type=str, default="")
+parser.add_argument("--enable_ssl", type=ast.literal_eval, default=False)
 
 args, _ = parser.parse_known_args()
 device_target = args.device_target
@@ -83,6 +88,9 @@ reconstruct_secrets_threshold = args.reconstruct_secrets_threshold
 dp_eps = args.dp_eps
 dp_delta = args.dp_delta
 dp_norm_clip = args.dp_norm_clip
+client_password = args.client_password
+server_password = args.server_password
+enable_ssl = args.enable_ssl
 
 ctx = {
     "enable_fl": True,
@@ -111,7 +119,10 @@ ctx = {
     "dp_eps": dp_eps,
     "dp_delta": dp_delta,
     "dp_norm_clip": dp_norm_clip,
-    "encrypt_type": encrypt_type
+    "encrypt_type": encrypt_type,
+    "client_password": client_password,
+    "server_password": server_password,
+    "enable_ssl": enable_ssl
 }
 
 context.set_context(mode=context.GRAPH_MODE, device_target=device_target, save_graphs=False)
@@ -121,6 +132,7 @@ if __name__ == "__main__":
     epoch = 50000
     np.random.seed(0)
     network = LeNet5(62)
+    push_metrics = PushMetrics()
     if context.get_fl_context("ms_role") == "MS_WORKER":
         # Please do not freeze layers if you want to both get and overwrite these layers to servers, which is meaningless.
         network.conv1.weight.requires_grad = False
@@ -143,9 +155,12 @@ if __name__ == "__main__":
     train_network.set_train()
     losses = []
 
-    for _ in range(epoch):
+    for i in range(epoch):
         data = Tensor(np.random.rand(32, 3, 32, 32).astype(np.float32))
         label = Tensor(np.random.randint(0, 61, (32)).astype(np.int32))
         loss = train_network(data, label).asnumpy()
+        if context.get_fl_context("ms_role") == "MS_WORKER":
+            if (i + 1) % worker_step_num_per_iteration == 0:
+                push_metrics(Tensor(loss, mstype.float32), Tensor(loss, mstype.float32))
         losses.append(loss)
     print(losses)

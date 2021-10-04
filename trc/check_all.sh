@@ -3,7 +3,8 @@ export HWHIAI_DDK=/opt/tools/hwhiai-ddk-100.500.010.010
 export MSLITE_ENABLE_TOOLS=on
 export MSLITE_ENABLE_TESTCASES=on
 export MSLITE_ENABLE_NPU=on
-version=1.3.0
+export MSLIBS_SERVER=localHost
+version=1.5.0
 PATH=$PATH:/opt/tools/platform-tools
 while getopts "net:vm:" opt; do
     case ${opt} in
@@ -76,7 +77,7 @@ run_script_lock() {
 }
 
 backend=train
-run_script
+run_script_lock
 #backend=arm64_train
 #run_script_lock
 #backend=arm32_train

@@ -39,17 +39,23 @@ class AscendKernelRuntime : public KernelRuntime {
   AscendKernelRuntime() = default;
   ~AscendKernelRuntime() override;
   bool Init() override;
+  uint32_t GetRankId() override;
+  uint32_t GetRankSize() override;
   bool LoadData(session::KernelGraph *graph) override;
   bool GenTask(const session::KernelGraph *graph);
+  void GenKernelEvents(const session::KernelGraph *graph) override;
+  void SetKernelModStream(const std::vector<CNodePtr> &kernels, std::vector<size_t> *last_stream_nodes);
+  void ProcessBoundaryEvent(const std::vector<CNodePtr> &kernels,
+                            std::vector<std::vector<std::function<void()>>> *kernel_run_events,
+                            const std::vector<size_t> &last_stream_nodes);
+  bool LaunchKernel(const AnfNodePtr &kernel) override;
   bool GenDynamicKernel(const session::KernelGraph *graph) override;
   bool RunDynamicKernelAsync(const session::KernelGraph *graph) override;
   bool LoadTask(const session::KernelGraph *graph);
   bool RunTask(const session::KernelGraph *graph);
   bool Load(session::KernelGraph *graph, bool is_task_sink) override;
   bool Run(session::KernelGraph *graph, bool is_task_sink) override;
-  void ClearGraphRuntimeResource(uint32_t graph_id, const std::vector<AnfNodePtr> &inputs,
-                                 const std::unordered_set<ValueNodePtr> &value_nodes,
-                                 const std::vector<CNodePtr> &execution_order) override;
+  void ClearGraphRuntimeResource(uint32_t graph_id) override;
   void ClearGlobalIdleMem() override;
   bool SyncStream() override;
   bool MemcpyAsync(void *dst, const void *src, uint64_t size, int32_t kind) override;
@@ -60,6 +66,7 @@ class AscendKernelRuntime : public KernelRuntime {
   uint64_t GetAvailableMemMaxSize() const override;
   DeviceAddressType GetTargetDeviceAddressType() const override { return DeviceAddressType::kAscend; };
   std::shared_ptr<DeviceEvent> CreateDeviceEvent() override;
+  std::shared_ptr<DeviceEvent> CreateDeviceTimeEvent() override;
   void *compute_stream() const override { return stream_; }
   void *communication_stream() const override { return communication_stream_; }
 
@@ -88,12 +95,13 @@ class AscendKernelRuntime : public KernelRuntime {
                            const NotNull<std::function<void *()>> &model_handle);
   void LaunchDataDump(GraphId graph_id);
   static CNodePtr GetErrorNodeName(uint32_t streamid, uint32_t taskid);
+  static std::string GetDumpPath();
   static void DumpTaskExceptionInfo(const session::KernelGraph *graph);
   static void TaskFailCallback(rtExceptionInfo *task_fail_info);
   void ReportProfilingData();
-  static bool DeleteDumpDir(std::string path);
+  static bool DeleteDumpDir(const std::string &path);
   static int DeleteDumpFile(std::string path);
-  static std::string GetRealPath(std::string path);
+  static std::string GetRealPath(const std::string &path);
 
   rtContext_t rt_context_{nullptr};
   bool initialized_{false};
@@ -103,6 +111,8 @@ class AscendKernelRuntime : public KernelRuntime {
   std::map<std::pair<uint32_t, uint32_t>, std::string> stream_id_task_id_op_name_map_;
   static std::map<std::string, uint32_t> overflow_tasks_;
   static std::vector<rtExceptionInfo> task_fail_infoes_;
+  std::map<uint32_t, void *> stream_id_map_;
+  std::map<std::string, uint32_t> group_stream_id_map_;
 };
 
 MS_REG_KERNEL_RUNTIME(kAscendDevice, AscendKernelRuntime);

@@ -30,36 +30,52 @@ namespace mindspore::kernel {
 int FillOpenCLKernel::RunFill() {
   auto allocator_ = ocl_runtime_->GetAllocator();
   auto param = reinterpret_cast<FillParameter *>(this->op_parameter_);
+  CHECK_NULL_RETURN(param);
   default_ = param->num_dims_;
   ImageSize img_size;
   cl_int4 fill_value = {};
   fill_value.s[0] = fill_value.s[1] = fill_value.s[2] = fill_value.s[3] = default_;
   auto src_data = out_tensors_[0]->data_c();
-  allocator_->GetImageSize(src_data, &img_size);
+  CHECK_NULL_RETURN(src_data);
+  if (allocator_->GetImageSize(src_data, &img_size) != RET_OK) {
+    MS_LOG(ERROR) << "GetImageSize failed.";
+    return RET_ERROR;
+  }
   auto src_origin = cl::array<cl::size_type, 3U>{0, 0, 0};
   auto region = cl::array<cl::size_type, 3U>{img_size.width, img_size.height, 1};
   cl::Image2D *out_image = reinterpret_cast<cl::Image2D *>(allocator_->GetImage(src_data));
-  ocl_runtime_->GetDefaultCommandQueue()->enqueueFillImage(*out_image, fill_value, src_origin, region);
+  if (ocl_runtime_->GetDefaultCommandQueue()->enqueueFillImage(*out_image, fill_value, src_origin, region) !=
+      CL_SUCCESS) {
+    MS_LOG(ERROR) << "enqueueFillImage failed.";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
 int FillOpenCLKernel::RunShape() {
   auto allocator_ = ocl_runtime_->GetAllocator();
+  CHECK_NULL_RETURN(allocator_);
   auto src_data = out_tensors_[0]->data_c();
+  CHECK_NULL_RETURN(src_data);
   cl_int4 fill_value = {default_, default_, default_, default_};
   auto tensor_shape = in_tensors_[0]->shape();
   void *tensor_shape_data = tensor_shape.data();
+  CHECK_NULL_RETURN(tensor_shape_data);
   for (int i = 0; i < tensor_shape.size(); ++i) {
     fill_value.s[i] = reinterpret_cast<int *>(tensor_shape_data)[i];
   }
   auto src_origin = cl::array<cl::size_type, 3U>{0, 0, 0};
   auto region = cl::array<cl::size_type, 3U>{1, 1, 1};
   cl::Image2D *out_image = reinterpret_cast<cl::Image2D *>(allocator_->GetImage(src_data));
-  ocl_runtime_->GetDefaultCommandQueue()->enqueueFillImage(*out_image, fill_value, src_origin, region);
+  if (ocl_runtime_->GetDefaultCommandQueue()->enqueueFillImage(*out_image, fill_value, src_origin, region) !=
+      CL_SUCCESS) {
+    MS_LOG(ERROR) << "enqueueFillImage failed.";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
-void FillOpenCLKernel::SetConstArgs() {}
+int FillOpenCLKernel::SetConstArgs() { return RET_OK; }
 
 void FillOpenCLKernel::SetGlobalLocal() {}
 
@@ -70,12 +86,16 @@ int FillOpenCLKernel::CheckSpecs() {
   }
   auto param = this->op_parameter_;
 
-  if (out_tensors_[0]->shape().size() > OUTPUT_TENSOR_SIZE_4) {
-    MS_LOG(ERROR) << " only support dim <= 4";
+  auto input = in_tensors_.at(0);
+  CHECK_NULL_RETURN(input);
+  if (input->shape().size() > DIMENSION_1D && param->type_ == PrimitiveType_Fill) {
+    MS_LOG(ERROR) << " fill only support dim = 1";
     return RET_ERROR;
   }
-  if (in_tensors_[0]->shape().size() > DIMENSION_1D && param->type_ == PrimitiveType_Fill) {
-    MS_LOG(ERROR) << " fill only support dim = 1";
+  auto output = out_tensors_.at(0);
+  CHECK_NULL_RETURN(output);
+  if (output->shape().size() > OUTPUT_TENSOR_SIZE_4) {
+    MS_LOG(ERROR) << " only support dim <= 4";
     return RET_ERROR;
   }
   return RET_OK;
@@ -87,9 +107,9 @@ int FillOpenCLKernel::Run() {
   MS_LOG(DEBUG) << this->name() << " Running! ";
   auto param = this->op_parameter_;
   if (param->type_ == PrimitiveType_Fill) {
-    RunFill();
+    return RunFill();
   } else {
-    RunShape();
+    return RunShape();
   }
 
   return RET_OK;

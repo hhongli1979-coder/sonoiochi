@@ -52,7 +52,9 @@ int PoolingCPUKernel::ReSize() {
 
 int PoolingCPUKernel::RunImpl(int task_id) {
   auto input_ptr = reinterpret_cast<float *>(in_tensors_.at(kInputIndex)->MutableData());
+  CHECK_NULL_RETURN(input_ptr);
   auto output_ptr = reinterpret_cast<float *>(out_tensors_.at(kOutputIndex)->MutableData());
+  CHECK_NULL_RETURN(output_ptr);
   float minf = -FLT_MAX;
   float maxf = FLT_MAX;
   if (pooling_param_->act_type_ == ActType_Relu) {
@@ -61,14 +63,15 @@ int PoolingCPUKernel::RunImpl(int task_id) {
     minf = 0.f;
     maxf = 6.f;
   }
+  int ret = 0;
   if (pooling_param_->pool_mode_ == PoolMode_MaxPool) {
-    MaxPooling(input_ptr, output_ptr, pooling_param_, task_id, minf, maxf);
+    ret = MaxPooling(input_ptr, output_ptr, pooling_param_, task_id, minf, maxf);
   } else {
-    auto ret = AvgPooling(input_ptr, output_ptr, pooling_param_, task_id, minf, maxf);
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "AcgPooling run failed.";
-      return ret;
-    }
+    ret = AvgPooling(input_ptr, output_ptr, pooling_param_, task_id, minf, maxf);
+  }
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "AcgPooling run failed.";
+    return ret;
   }
   return RET_OK;
 }

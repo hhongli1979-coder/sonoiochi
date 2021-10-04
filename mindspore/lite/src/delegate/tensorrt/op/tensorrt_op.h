@@ -25,6 +25,10 @@
 #include "include/errorcode.h"
 
 namespace mindspore::lite {
+constexpr int INPUT_SIZE2 = 2;
+constexpr int INPUT_SIZE3 = 3;
+constexpr int INPUT_SIZE4 = 4;
+
 class TensorRTOp {
  public:
   explicit TensorRTOp(const schema::Primitive *primitive, std::vector<mindspore::MSTensor> in_tensors,
@@ -72,6 +76,8 @@ class TensorRTOp {
   const std::vector<TensorRTOp *> &out_ops() const;
 
  protected:
+  bool IsShapeKnown();
+
   std::vector<nvinfer1::ILayer *> layers_;
 
   const schema::Primitive *op_primitive_;

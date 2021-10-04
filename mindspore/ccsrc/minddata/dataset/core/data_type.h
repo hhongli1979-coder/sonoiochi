@@ -143,15 +143,15 @@ class DataType {
   constexpr bool operator!=(const Type a) const { return type_ != a; }
 
   // Disable this usage `if(d)` where d is of type DataType
-  /// \return
+  /// \return return nothing since we deiable this function.
   operator bool() = delete;
 
   // To be used in Switch/case
-  /// \return
+  /// \return data type internal.
   operator Type() const { return type_; }
 
   // The number of bytes needed to store one value of this type
-  /// \return
+  /// \return the number of bytes of the type.
   uint8_t SizeInBytes() const;
 
 #ifndef ENABLE_ANDROID
@@ -257,12 +257,10 @@ inline DataType DataType::FromCType<float>() {
   return DataType(DataType::DE_FLOAT32);
 }
 
-#ifndef ENABLE_MD_LITE_X86_64
 template <>
 inline DataType DataType::FromCType<float16>() {
   return DataType(DataType::DE_FLOAT16);
 }
-#endif
 
 template <>
 inline DataType DataType::FromCType<int64_t>() {
@@ -329,12 +327,10 @@ inline bool DataType::IsLooselyCompatible<float>() const {
   return type_ == DataType::DE_FLOAT32;
 }
 
-#ifndef ENABLE_MD_LITE_X86_64
 template <>
 inline bool DataType::IsLooselyCompatible<float16>() const {
   return type_ == DataType::DE_FLOAT16;
 }
-#endif
 
 template <>
 inline bool DataType::IsLooselyCompatible<int64_t>() const {

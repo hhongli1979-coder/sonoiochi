@@ -29,11 +29,11 @@ void TensorListStack::Init(const int64_t num_elements, const int64_t element_dty
 }
 
 void TensorListStack::set_num_elements(const int64_t num_elements) {
-  this->AddAttr(kNumElements, MakeValue(num_elements));
+  (void)this->AddAttr(kNumElements, MakeValue(num_elements));
 }
 
 void TensorListStack::set_element_dtype(const int64_t element_dtype) {
-  this->AddAttr(kElement_dtype, MakeValue(element_dtype));
+  (void)this->AddAttr(kElement_dtype, MakeValue(element_dtype));
 }
 
 int64_t TensorListStack::get_num_elements() const {
@@ -61,7 +61,7 @@ AbstractBasePtr TensorListStackInfer(const abstract::AnalysisEnginePtr &, const 
     MS_LOG(ERROR) << "ele_shape->data_c() is nullptr";
   }
   auto input1_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
-  input1_shape.insert(input1_shape.begin(), 1);
+  (void)input1_shape.insert(input1_shape.begin(), 1);
   return std::make_shared<abstract::AbstractTensor>(input_args[0]->BuildType(), input1_shape);
 }
 REGISTER_PRIMITIVE_C(kNameTensorListStack, TensorListStack);

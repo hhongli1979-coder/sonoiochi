@@ -14,6 +14,9 @@
         - [用法](#用法)
     - [评估过程](#评估过程)
         - [用法](#用法-1)
+    - [310推理](#310推理)
+        - [导出模型](#导出模型)
+        - [用法](#在ascend310执行推理)
 - [ModelZoo主页](#modelzoo主页)
 
 # 概述
@@ -141,13 +144,13 @@ ERNIE 是百度自研的基于海量数据和先验知识训练的通用文本�
 数据集下载使用如下命令：
 
 ```bash
-sh script/download_data.sh
+bash script/download_data.sh
 ```
 
 下载数据后，运行数据格式转换脚本, 将数据集转为MindRecord格式:
 
 ```bash
-sh scripts/convert_dataset.sh
+bash scripts/convert_dataset.sh
 # `convert_dataset.sh` depend on ERNIE vocabulary,
 # you should download ERNIE model first by:
 # sh script/download_model.sh
@@ -158,21 +161,21 @@ sh scripts/convert_dataset.sh
 EmoTect基于海量数据训练好的对话情绪识别模型（基于TextCNN、ERNIE等模型训练），可供用户直接使用，可通过以下方式下载。
 
 ```shell
-sh script/download_model.sh
+bash script/download_model.sh
 ```
 
 预训练模型ERNIE下载后，将其转换为MindSpore可加载权重
 
 ```shell
 #--input_dir ./pretrain_models/ernie
-sh script/paddle_to_midnspore.sh
+bash script/paddle_to_midnspore.sh
 # only support x86 platform since Paddle don't support ARM
 ```
 
 将ERNIE迁移至Mindspore后，执行训练脚本:
 
 ```bash
-sh scripts/run_classifier_finetune_{platform}.sh
+bash scripts/run_classifier_finetune_{platform}.sh
 # platform: gpu or ascend
 ```
 
@@ -187,9 +190,37 @@ sh scripts/run_classifier_finetune_{platform}.sh
 根据训练结果，可选择最优的step进行评估，修改```scripts/run_classifier_eval.sh``` 脚本中```load_finetune_checkpoint_path``` 参数，然后执行
 
 ```shell
-sh scripts/run_classifier_eval_{platform}.sh
+bash scripts/run_classifier_eval_{platform}.sh
 # platform: gpu or ascend
 ```
+
+## 310推理
+
+### 导出模型
+
+```shell
+bash scripts/export.sh
+# export finetune ckpt to mindir
+```
+
+参数`ckpt_file`，`file_format`已在`export.sh`中设置。
+
+### 在Ascend310执行推理
+
+以下展示了使用minir模型执行推理的示例。
+
+```shell
+# Ascend310推理
+bash scripts/run_infer_310.sh [MINDIR_PATH] [DATA_FILE_PATH] [NEED_PREPROCESS] [DEVICE_ID]
+```
+
+- `DATA_FILE_PATH` 为预处理为MindRecord格式的测试数据。
+- `NEED_PREPROCESS` 表示数据是否需要预处理，取值范围为：'y' 或者 'n'。
+- `DEVICE_ID` 可选，默认值为0。
+
+### 结果
+
+推理结果保存在脚本执行的当前路径，精度计算结果可以在acc.log中看到。
 
 # ModelZoo主页
 

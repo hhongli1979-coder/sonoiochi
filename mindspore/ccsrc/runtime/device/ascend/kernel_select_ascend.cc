@@ -214,7 +214,7 @@ std::shared_ptr<kernel::KernelBuildInfo> ChooseMatchedKernelInfo(
     UpdateCurMatchCounts(*kernel_info_ptr, kernel_node, &cur_kernel_info_match_counts);
     // Currently the selection policy is the match format count first, and then is datatype counts.
     if (PriorityChooseItem(cur_kernel_info_match_counts, &most_match_counts)) {
-      selected_index = SizeToInt(info_index);
+      selected_index = info_index;
     }
   }
   return kernel_info_list[selected_index];
@@ -281,7 +281,7 @@ bool TagRaiseReduce(const std::shared_ptr<kernel::KernelBuildInfo> &kernel_build
   }
   if (flag) {
     auto node_name = AnfAlgo::GetCNodeName(cnode);
-    MS_LOG(WARNING) << "node:[" << node_name << "]reduce precision from int64 to int32";
+    MS_LOG(WARNING) << "Node:[" << node_name << "] reduce precision from int64 to int32";
   }
   return true;
 }
@@ -409,6 +409,9 @@ bool RefreshCastAndParamWeightFormat(const AnfNodePtr &input_node, const string 
   if (AnfAlgo::IsFeatureMapOutput(cast_node)) {
     return true;
   }
+  if (format == kOpFormat_FRACTAL_ZN_RNN || format == kOpFormat_ND_RNN_BIAS) {
+    return true;
+  }
   auto info_builder =
     std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>(AnfAlgo::GetSelectKernelBuildInfo(input_node));
   info_builder->SetInputsFormat({format});
@@ -525,7 +528,7 @@ KernelSelectStatus SelectKernelInfo(const CNodePtr &kernel_node, KernelType kern
 }
 
 void SetKernelInfo(const CNodePtr &kernel_node, KernelType kernel_type) {
-  auto kernel_info = static_cast<device::KernelInfo *>(kernel_node->kernel_info());
+  auto kernel_info = dynamic_cast<device::KernelInfo *>(kernel_node->kernel_info());
   MS_EXCEPTION_IF_NULL(kernel_info);
   auto kernel_build_info = kernel_info->select_kernel_build_info();
   MS_EXCEPTION_IF_NULL(kernel_build_info);

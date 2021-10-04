@@ -34,6 +34,7 @@ namespace mindspore {
 namespace fl {
 namespace server {
 namespace kernel {
+constexpr size_t kFedAvgInputsNum = 4;
 // The implementation for the federated average. We do weighted average for the weights. The uploaded weights from
 // FL-clients is already multiplied by its data size so only sum and division are done in this kernel.
 
@@ -81,6 +82,10 @@ class FedAvgKernel : public AggregationKernel {
       }
     };
     last_cnt_handler_ = [&](std::shared_ptr<ps::core::MessageHandler>) {
+      MS_ERROR_IF_NULL_WO_RET_VAL(weight_addr_);
+      MS_ERROR_IF_NULL_WO_RET_VAL(data_size_addr_);
+      MS_ERROR_IF_NULL_WO_RET_VAL(weight_addr_->addr);
+      MS_ERROR_IF_NULL_WO_RET_VAL(data_size_addr_->addr);
       T *weight_addr = reinterpret_cast<T *>(weight_addr_->addr);
       size_t weight_size = weight_addr_->size;
       S *data_size_addr = reinterpret_cast<S *>(data_size_addr_->addr);
@@ -90,6 +95,10 @@ class FedAvgKernel : public AggregationKernel {
       }
       if (!CollectiveOpsImpl::GetInstance().AllReduce<S>(data_size_addr, data_size_addr, 1)) {
         MS_LOG(ERROR) << "Federated average allreduce failed.";
+        return;
+      }
+      if (data_size_addr[0] == 0) {
+        MS_LOG(ERROR) << "After AllReduce, the data size is 0.";
         return;
       }
       LocalMetaStore::GetInstance().put_value(kCtxFedAvgTotalDataSize, data_size_addr[0]);
@@ -106,6 +115,19 @@ class FedAvgKernel : public AggregationKernel {
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override {
+    if (inputs.size() != kFedAvgInputsNum) {
+      MS_LOG(ERROR) << "The inputs number of FedAvgKernel should be 4, but got " << inputs.size();
+      return false;
+    }
+    MS_ERROR_IF_NULL_W_RET_VAL(inputs[0], false);
+    MS_ERROR_IF_NULL_W_RET_VAL(inputs[1], false);
+    MS_ERROR_IF_NULL_W_RET_VAL(inputs[2], false);
+    MS_ERROR_IF_NULL_W_RET_VAL(inputs[3], false);
+    MS_ERROR_IF_NULL_W_RET_VAL(inputs[0]->addr, false);
+    MS_ERROR_IF_NULL_W_RET_VAL(inputs[1]->addr, false);
+    MS_ERROR_IF_NULL_W_RET_VAL(inputs[2]->addr, false);
+    MS_ERROR_IF_NULL_W_RET_VAL(inputs[3]->addr, false);
+
     std::unique_lock<std::mutex> lock(weight_mutex_);
     // The weight and new_weight values should be multiplied by clients already, so we don't need to do multiplication
     // again.
@@ -156,16 +178,29 @@ class FedAvgKernel : public AggregationKernel {
     return true;
   }
 
+  bool ReInitForUpdatingHyperParams(size_t aggr_threshold) override {
+    done_count_ = aggr_threshold;
+    if (!DistributedCountService::GetInstance().ReInitCounter(name_, done_count_)) {
+      MS_LOG(ERROR) << "Reinitializing counter for " << name_ << " failed.";
+      return false;
+    }
+    return true;
+  }
+
  private:
   void GenerateReuseKernelNodeInfo() override {
     MS_LOG(INFO) << "FedAvg reuse 'weight' of the kernel node.";
     // Only the trainable parameter is reused for federated average.
-    reuse_kernel_node_inputs_info_.insert(std::make_pair(kWeight, cnode_weight_idx_));
+    (void)reuse_kernel_node_inputs_info_.insert(std::make_pair(kWeight, cnode_weight_idx_));
     return;
   }
 
   // In some cases, the Launch method is not called and the weights involved in AllReduce should be set to 0.
   void ClearWeightAndDataSize() {
+    MS_ERROR_IF_NULL_WO_RET_VAL(weight_addr_);
+    MS_ERROR_IF_NULL_WO_RET_VAL(data_size_addr_);
+    MS_ERROR_IF_NULL_WO_RET_VAL(weight_addr_->addr);
+    MS_ERROR_IF_NULL_WO_RET_VAL(data_size_addr_->addr);
     int ret = memset_s(weight_addr_->addr, weight_addr_->size, 0x00, weight_addr_->size);
     if (ret != 0) {
       MS_LOG(ERROR) << "memset_s error, errorno(" << ret << ")";

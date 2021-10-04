@@ -23,9 +23,10 @@ from mindspore import context
 from ..._c_expression import EnvInstance_, GradOperation_, HyperMap_, Map_, MultitypeFuncGraph_, Tail_, \
     TupleAdd_, TupleSlice_, UnpackCall_, ZipOperation_, ListAppend_, TupleGetItemTensor_
 from ...common import dtype as mstype
-from ...common.api import ms_function, _pynative_exec, _wrap_func
-from .. import functional as F
-from ...common.tensor import Tensor
+from ...common.api import ms_function, _pynative_executor, _wrap_func
+from ..primitive import Primitive
+from ..operations import _grad_ops
+from .. import operations as P
 from .. import signature as sig
 
 __all__ = [EnvInstance_, TupleAdd_, TupleSlice_, UnpackCall_, TupleGetItemTensor_]
@@ -208,7 +209,7 @@ class GradOperation(GradOperation_):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore.common import ParameterTuple
+        >>> from mindspore import ParameterTuple
         >>> class Net(nn.Cell):
         ...     def __init__(self):
         ...         super(Net, self).__init__()
@@ -339,18 +340,15 @@ class GradOperation(GradOperation_):
             else:
                 new_kwargs = kwargs.copy()
                 new_kwargs.pop('sens')
-        for arg in args:
-            if not isinstance(arg, Tensor):
-                raise TypeError("grad inputs should be tensor in pynative mode")
         if isinstance(fn, FunctionType):
-            if not _pynative_exec.check_run(fn, *args, **new_kwargs):
-                _pynative_exec.set_grad_flag(True)
-                _pynative_exec.new_graph(fn, *args, **new_kwargs)
+            if not _pynative_executor.check_run(fn, *args, **new_kwargs):
+                _pynative_executor.set_grad_flag(True)
+                _pynative_executor.new_graph(fn, *args, **new_kwargs)
                 output = fn(*args, **new_kwargs)
-                _pynative_exec.end_graph(fn, output, *args, **new_kwargs)
+                _pynative_executor.end_graph(fn, output, *args, **new_kwargs)
         else:
             # Check if fn have run already
-            if not _pynative_exec.check_run(fn, *args, **new_kwargs):
+            if not _pynative_executor.check_run(fn, *args, **new_kwargs):
                 fn.set_grad()
                 fn(*args, **new_kwargs)
 
@@ -360,22 +358,22 @@ class GradOperation(GradOperation_):
         grad_ = GradOperation(self.get_all, self.get_by_list, self.sens_param)
         if context.get_context("mode") == context.GRAPH_MODE:
             if self.get_by_list:
-                @ms_function(obj=fn)
+                @ms_function
                 def after_grad(*args):
                     return grad_(fn, weights)(*args)
             else:
-                @ms_function(obj=fn)
+                @ms_function
                 def after_grad(*args):
                     return grad_(fn)(*args)
         else:
             @_wrap_func
             def after_grad(*args, **kwargs):
-                if _pynative_exec.check_graph(fn, *args, **kwargs):
+                if _pynative_executor.check_graph(fn, *args, **kwargs):
                     print("Another grad step is running")
                 self._pynative_forward_run(args, kwargs, fn)
-                _pynative_exec.grad(grad_, fn, weights, *args, **kwargs)
-                out = _pynative_exec(fn, *args, **kwargs)
-                _pynative_exec.clear_grad(fn, *args, **kwargs)
+                _pynative_executor.grad(grad_, fn, weights, *args, **kwargs)
+                out = _pynative_executor(fn, *args, **kwargs)
+                _pynative_executor.clear_grad(fn, *args, **kwargs)
                 return out
         self.grad_fn = after_grad
         self.fn = fn
@@ -482,8 +480,10 @@ class HyperMap(HyperMap_):
 
     Args:
         ops (Union[MultitypeFuncGraph, None]): `ops` is the operation to apply. If `ops` is `None`,
-            the operations should be put in the first input of the instance.
-        reverse (bool): `reverse` is the flag to decide if apply the operation reversely. Only supported in graph mode.
+            the operations should be put in the first input of the instance. Default is None.
+        reverse (bool): The optimizer needs to be inverted in some scenarios to improve parallel performance,
+          general users please ignore. `reverse` is the flag to decide if apply the operation reversely.
+          Only supported in graph mode. Default is False.
 
     Inputs:
         - **args** (Tuple[sequence]) - If `ops` is not `None`, all the inputs should be sequences with the same length.
@@ -505,13 +505,13 @@ class HyperMap(HyperMap_):
     Examples:
         >>> from mindspore import dtype as mstype
         >>> nest_tensor_list = ((Tensor(1, mstype.float32), Tensor(2, mstype.float32)),
-        ... (Tensor(3, mstype.float32), Tensor(4, mstype.float32)))
+        ...                     (Tensor(3, mstype.float32), Tensor(4, mstype.float32)))
         >>> # square all the tensor in the nested list
         >>>
         >>> square = MultitypeFuncGraph('square')
         >>> @square.register("Tensor")
         ... def square_tensor(x):
-        ...     return F.square(x)
+        ...     return ops.square(x)
         >>>
         >>> common_map = HyperMap()
         >>> output = common_map(square, nest_tensor_list)
@@ -556,7 +556,9 @@ class Map(Map_):
     Args:
         ops (Union[MultitypeFuncGraph, None]): `ops` is the operation to apply. If `ops` is `None`,
             the operations should be put in the first input of the instance. Default: None
-        reverse (bool): `reverse` is the flag to decide if apply the operation reversely. Only supported in graph mode.
+        reverse (bool): The optimizer needs to be inverted in some scenarios to improve parallel performance,
+          general users please ignore. `reverse` is the flag to decide if apply the operation reversely.
+          Only supported in graph mode. Default is False.
 
     Inputs:
         - **args** (Tuple[sequence]) - If `ops` is not `None`, all the inputs should be the same length sequences,
@@ -576,7 +578,7 @@ class Map(Map_):
         >>> square = MultitypeFuncGraph('square')
         >>> @square.register("Tensor")
         ... def square_tensor(x):
-        ...     return F.square(x)
+        ...     return ops.square(x)
         >>>
         >>> common_map = Map()
         >>> output = common_map(square, tensor_list)
@@ -663,7 +665,12 @@ zip_operation = _ZipOperation('zip_operation')
 env_get = MultitypeFuncGraph("env_get")
 
 
+env_getitem = Primitive('env_getitem')
+ref_to_embed = _grad_ops.RefToEmbed()
+zeros_like = P.ZerosLike()
+
+
 @env_get.register("EnvType", "Tensor")
 def _tensor_env_get(env, parameter):
     """Used to get env."""
-    return F.env_getitem(env, F.ref_to_embed(parameter), F.zeros_like(parameter))
+    return env_getitem(env, ref_to_embed(parameter), zeros_like(parameter))

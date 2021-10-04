@@ -37,7 +37,7 @@ constexpr char kCropOperation[] = "Crop";
 
 class CropOperation : public TensorOperation {
  public:
-  CropOperation(std::vector<int32_t> coordinates, std::vector<int32_t> size);
+  CropOperation(const std::vector<int32_t> &coordinates, const std::vector<int32_t> &size);
 
   ~CropOperation();
 
@@ -46,6 +46,10 @@ class CropOperation : public TensorOperation {
   Status ValidateParams() override;
 
   std::string Name() const override;
+
+  Status to_json(nlohmann::json *out_json) override;
+
+  static Status from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation);
 
  private:
   std::vector<int32_t> coordinates_;

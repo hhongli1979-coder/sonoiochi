@@ -36,7 +36,9 @@
 #include "debug/common.h"
 #include "pipeline/jit/static_analysis/evaluator.h"
 #include "pipeline/jit/static_analysis/async_eval_result.h"
+#include "pipeline/jit/base.h"
 #include "utils/log_adapter.h"
+#include "utils/comm_manager.h"
 #include "abstract/abstract_value.h"
 
 namespace mindspore {
@@ -64,7 +66,7 @@ std::string GetAbstractStr(const abstract::AbstractBasePtr &abs) {
   return oss.str();
 }
 
-std::string GetGraphParamString(const FuncGraphPtr &graph, abstract::AbstractBasePtrList args_spec_list) {
+std::string GetGraphParamString(const FuncGraphPtr &graph, const abstract::AbstractBasePtrList &args_spec_list) {
   MS_EXCEPTION_IF_NULL(graph);
   std::ostringstream oss;
   oss << "graph:" << graph->ToString() << " with args[";
@@ -89,9 +91,9 @@ void DumpInferStack(std::ostringstream &oss) {
   }
   std::vector<std::pair<abstract::AnalysisContextPtr, abstract::AnfNodeConfigPtr>> infer_vec;
   while (!graph_stack.empty()) {
-    auto top = graph_stack.top();
+    auto top = graph_stack.back();
     infer_vec.push_back(top);
-    graph_stack.pop();
+    graph_stack.pop_back();
   }
   std::reverse(infer_vec.begin(), infer_vec.end());
   int index = 0;
@@ -118,12 +120,12 @@ void TraceGraphEval() {
     MS_LOG(INFO) << "Length of analysis graph stack is empty.";
     return;
   }
-  MS_LOG(ERROR) << "\n*******************************graph evaluate stack**********************************";
   std::ostringstream oss;
+  oss << "\n*******************************graph evaluate stack**********************************";
   oss << std::endl;
   DumpInferStack(oss);
+  oss << "\n*************************************************************************************";
   MS_LOG(ERROR) << oss.str();
-  MS_LOG(ERROR) << "\n*************************************************************************************";
 }
 
 class AnalyzeFailExporter : public AnfExporter {
@@ -131,31 +133,51 @@ class AnalyzeFailExporter : public AnfExporter {
   AnalyzeFailExporter() : AnfExporter(true, false) {}
   ~AnalyzeFailExporter() override = default;
 
-  bool ExportFuncGraph(const std::string &filename, const std::vector<abstract::AnfNodeConfigPtr> &node_config_stack);
+  bool ExportFuncGraph(const std::string &filename, const TraceCNodeEvalStack &node_config_stack);
 
- private:
+ protected:
   void OutputCNode(std::ofstream &ofs, const CNodePtr &cnode, const FuncGraphPtr &func_graph, int *idx,
                    std::map<AnfNodePtr, int> *const apply_map) override;
+
+ private:
   std::string GetNodeType(const AnfNodePtr &nd) override;
   AbstractBasePtr GetNodeAbstract(const AnfNodePtr &nd);
-  AnfNodeConfigPtr GetFordwardConfig(const AnfNodeConfigPtr &cfg);
+  AnfNodeConfigPtr GetForwardConfig(const AnfNodeConfigPtr &cfg);
   void ProcessFuncGraphCall(const CNodePtr &node, std::string *const op_comment);
   void OutputStatementComment(std::ofstream &ofs, const CNodePtr &node);
+  std::unordered_map<FuncGraphPtr, TaggedNodeMap> CreateTaggedNodeMap(
+    const std::vector<abstract::AnfNodeConfigPtr> &node_config_stack);
 
   AnalysisContextPtr current_context_ = nullptr;
   AnalysisEnginePtr engine_ = nullptr;
 };
 
-std::unordered_map<FuncGraphPtr, TaggedNodeMap> CalcTaggedFuncGraphs(
+std::unordered_map<FuncGraphPtr, TaggedNodeMap> AnalyzeFailExporter::CreateTaggedNodeMap(
   const std::vector<abstract::AnfNodeConfigPtr> &node_config_stack) {
+  std::unordered_set<abstract::AnfNodeConfigPtr> forwarded_configs;  // Check if config. is forwarded.
   std::unordered_map<FuncGraphPtr, TaggedNodeMap> tagged_func_graphs;
-  for (size_t i = 0; i < node_config_stack.size(); ++i) {
-    auto node_config = node_config_stack[i];
+  size_t index = 0;
+  for (auto &node_config : node_config_stack) {
     MS_EXCEPTION_IF_NULL(node_config);
+
+    // Record new config in set.
+    auto new_config = GetForwardConfig(node_config);
+    if (new_config != node_config) {
+      MS_LOG(DEBUG) << "The node_config is forwarded, old config: " << node_config->ToString()
+                    << ", new_config: " << new_config->ToString();
+      forwarded_configs.emplace(new_config);
+    }
+
+    // Ignore the new config.
+    if (forwarded_configs.find(node_config) != forwarded_configs.end()) {
+      continue;
+    }
+
     auto fg = node_config->func_graph();
     MS_EXCEPTION_IF_NULL(fg);
     auto node = node_config->node();
-    tagged_func_graphs[fg][node] = i;
+    tagged_func_graphs[fg][node] = index;
+    index++;
   }
   return tagged_func_graphs;
 }
@@ -200,7 +222,9 @@ AbstractBasePtr AnalyzeFailExporter::GetNodeAbstract(const AnfNodePtr &node) {
   return nullptr;
 }
 
-AnfNodeConfigPtr AnalyzeFailExporter::GetFordwardConfig(const AnfNodeConfigPtr &cfg) {
+AnfNodeConfigPtr AnalyzeFailExporter::GetForwardConfig(const AnfNodeConfigPtr &cfg) {
+  MS_EXCEPTION_IF_NULL(cfg);
+  MS_EXCEPTION_IF_NULL(engine_);
   AnfNodeConfigPtr cur_cfg = cfg;
   auto iter = engine_->anfnode_config_map().find(cur_cfg);
   while (iter != engine_->anfnode_config_map().end()) {
@@ -222,7 +246,7 @@ void AnalyzeFailExporter::ProcessFuncGraphCall(const CNodePtr &node, std::string
   try {
     FuncGraphPtr dummy_call_func_graph = nullptr;
     auto cfg = engine_->MakeConfig(node, current_context_, dummy_call_func_graph);
-    cfg = GetFordwardConfig(cfg);
+    cfg = GetForwardConfig(cfg);
     cnode = dyn_cast<CNode>(cfg->node());
   } catch (const std::exception &e) {
     MS_LOG(INFO) << "Exception: " << e.what();
@@ -321,23 +345,37 @@ void AnalyzeFailExporter::OutputCNode(std::ofstream &ofs, const CNodePtr &cnode,
   ofs << "\n";
 }
 
-bool AnalyzeFailExporter::ExportFuncGraph(const std::string &filename,
-                                          const std::vector<abstract::AnfNodeConfigPtr> &node_config_stack) {
+bool AnalyzeFailExporter::ExportFuncGraph(const std::string &filename, const TraceCNodeEvalStack &node_config_stack) {
   if (node_config_stack.empty()) {
     MS_LOG(DEBUG) << "Node configs is empty";
     return false;
   }
-  std::ofstream ofs(filename);
+  auto real_filepath = Common::GetRealPath(filename);
+  if (!real_filepath.has_value()) {
+    MS_LOG(ERROR) << "The export ir path: " << filename << " is not illegal.";
+    return false;
+  }
+  ChangeFileMode(real_filepath.value(), S_IWUSR);
+  std::ofstream ofs(real_filepath.value());
   if (!ofs.is_open()) {
-    MS_LOG(ERROR) << "Open file '" << filename << "' failed!";
+    MS_LOG(ERROR) << "Open file '" << real_filepath.value() << "' failed!"
+                  << " Errno:" << errno << " ErrInfo:" << strerror(errno);
     return false;
   }
 
-  auto tagged_func_graphs = CalcTaggedFuncGraphs(node_config_stack);
+  if (engine_ == nullptr) {
+    engine_ = node_config_stack.front()->engine();
+  }
+
+  auto tagged_func_graphs = CreateTaggedNodeMap(node_config_stack);
   std::unordered_set<FuncGraphPtr> printed_func_graphs;  // Check if func graph has been printed.
   // Output graph on the analysis stack
   for (const auto &node_config : node_config_stack) {
     auto fg = node_config->func_graph();
+    MS_LOG(INFO) << "Node: " << node_config->node()->DebugString()
+                 << ", FV: " << (node_config->func_graph() != node_config->context()->func_graph())
+                 << ", calling func graph: " << node_config->func_graph()->ToString()
+                 << ", context func graph: " << node_config->context()->func_graph()->ToString();
     if (fg == nullptr) {
       MS_LOG(ERROR) << "FuncGraph is null, context: " << node_config->ToString();
       continue;
@@ -345,11 +383,7 @@ bool AnalyzeFailExporter::ExportFuncGraph(const std::string &filename,
     if (printed_func_graphs.find(fg) != printed_func_graphs.end()) {
       continue;
     }
-    printed_func_graphs.emplace(fg);
-
-    if (engine_ == nullptr) {
-      engine_ = node_config->engine();
-    }
+    (void)printed_func_graphs.emplace(fg);
 
     current_context_ = node_config->context();  // Set current context.
     ExportOneFuncGraph(ofs, fg, tagged_func_graphs[fg]);
@@ -357,9 +391,33 @@ bool AnalyzeFailExporter::ExportFuncGraph(const std::string &filename,
   }
 
   ofs << "#===============================================================================\n";
-  ofs << "# num of function graphs in stack: " << node_config_stack.size() << "\n";
+  ofs << "# num of function graphs in stack: ";
+  auto ignored_num = (node_config_stack.size() - printed_func_graphs.size());
+  if (ignored_num == 0) {
+    ofs << node_config_stack.size() << "\n";
+  } else {
+    ofs << printed_func_graphs.size() << "/" << node_config_stack.size() << " (Ignored " << ignored_num
+        << " internal frames).\n";
+  }
   ofs.close();
+  ChangeFileMode(real_filepath.value(), S_IRUSR);
   return true;
+}
+
+std::string GetEvalFailDatPath() {
+  std::string path;
+  auto ms_om_path = common::GetEnv("MS_OM_PATH");
+  if (!ms_om_path.empty()) {
+    path = ms_om_path;
+  } else {
+    path = ".";
+  }
+  path += "/rank_" + std::to_string(GetRank()) + "/om/analyze_fail.dat";
+  auto realpath = Common::GetRealPath(path);
+  if (!realpath.has_value()) {
+    MS_EXCEPTION(ValueError) << "Get real path failed. path=" << path;
+  }
+  return realpath.value();
 }
 
 void GetEvalStackInfo(std::ostringstream &oss) {
@@ -369,18 +427,7 @@ void GetEvalStackInfo(std::ostringstream &oss) {
     MS_LOG(INFO) << "Length of analysis information stack is empty.";
     return;
   }
-  static int fileNumber = 0;
-  string file_name = "analyze_fail_" + std::to_string(fileNumber++) + ".dat";
-  auto ms_om_path = common::GetEnv("MS_OM_PATH");
-  if (!ms_om_path.empty()) {
-    auto path = ms_om_path + "/" + file_name;
-    auto realpath = Common::GetRealPath(path);
-    if (!realpath.has_value()) {
-      MS_EXCEPTION(ValueError) << "Get real path failed. path=" << path;
-    }
-    file_name = realpath.value();
-  }
-
+  std::string file_name = GetEvalFailDatPath();
   auto ret = OutputAnalyzedGraphWithType(file_name);
   oss << "\nThe function call stack";
   if (ret) {
@@ -392,7 +439,7 @@ void GetEvalStackInfo(std::ostringstream &oss) {
   std::string last_location_info = "";
   for (size_t i = 0; i < stack.size(); ++i) {
     auto node_config = stack[i];
-
+    MS_EXCEPTION_IF_NULL(node_config);
     auto cnode = dyn_cast<CNode>(node_config->node());
     if (cnode == nullptr) {
       MS_LOG(DEBUG) << "CNode of elements[" << i << "] is nullptr.";
@@ -414,62 +461,68 @@ void GetEvalStackInfo(std::ostringstream &oss) {
 }
 
 // Trace the graph evaluator stack
-thread_local static std::stack<std::pair<abstract::AnalysisContextPtr, abstract::AnfNodeConfigPtr>> graph_infer_stack;
+thread_local TraceGraphEvalStack graph_infer_stack;
 // Trace the cnode infer debug info
-thread_local static std::vector<abstract::AnfNodeConfigPtr> cnode_debug_stack{};
+thread_local TraceCNodeEvalStack cnode_debug_stack{};
 
 void TraceGraphEvalEnter(const abstract::AnalysisContextPtr &context, const abstract::AnfNodeConfigPtr &node) {
   if (context == nullptr) {
     MS_LOG(EXCEPTION) << "GraphInferEnter got null context";
   }
-  (void)graph_infer_stack.emplace(std::pair<abstract::AnalysisContextPtr, abstract::AnfNodeConfigPtr>(context, node));
+  (void)graph_infer_stack.push_back(std::pair<abstract::AnalysisContextPtr, abstract::AnfNodeConfigPtr>(context, node));
 }
 
 void TraceGraphEvalLeave(const abstract::AnalysisContextPtr &context) {
   if (context == nullptr || graph_infer_stack.empty()) {
     MS_LOG(EXCEPTION) << "The context is null, or call stack is empty.";
   }
-  if (context != graph_infer_stack.top().first) {
+  if (context != graph_infer_stack.back().first) {
     MS_LOG(EXCEPTION) << "Different context: " << context->func_graph()->ToString() << ", "
-                      << graph_infer_stack.top().first->func_graph()->ToString();
+                      << graph_infer_stack.back().first->func_graph()->ToString();
   }
-  graph_infer_stack.pop();
+  graph_infer_stack.pop_back();
+}
+
+void TraceGraphEvalStackPrepare(const TraceGraphEvalStack &graphEvals) {
+  graph_infer_stack.insert(graph_infer_stack.end(), graphEvals.begin(), graphEvals.end());
+}
+
+void TraceEvalCNodeStackPrepare(const TraceCNodeEvalStack &cnodeEvals) {
+  cnode_debug_stack.insert(cnode_debug_stack.end(), cnodeEvals.begin(), cnodeEvals.end());
 }
 
 void TraceEvalCNodeEnter(const abstract::AnfNodeConfigPtr &node_config) { cnode_debug_stack.push_back(node_config); }
 
 void TraceEvalCNodeLeave() { cnode_debug_stack.pop_back(); }
 
-std::vector<abstract::AnfNodeConfigPtr> &GetCNodeDebugStack() { return cnode_debug_stack; }
+TraceCNodeEvalStack &GetCNodeDebugStack() { return cnode_debug_stack; }
 
-std::stack<std::pair<abstract::AnalysisContextPtr, abstract::AnfNodeConfigPtr>> &GetCurrenGraphEvalStack() {
-  return graph_infer_stack;
-}
+TraceGraphEvalStack &GetCurrenGraphEvalStack() { return graph_infer_stack; }
 
 void ClearTraceStack() {
   while (!graph_infer_stack.empty()) {
-    graph_infer_stack.pop();
+    graph_infer_stack.pop_back();
   }
   cnode_debug_stack.clear();
 }
 
+void GetTraceStackInfo(std::ostringstream &oss) {
+  TraceGraphEval();
+  std::ostringstream trace_info;
+  GetEvalStackInfo(trace_info);
+  if (trace_info.str().empty()) {
+    DebugInfoPtr debug_info = TraceManager::GetParseOrResolveDebugInfo();
+    if (debug_info != nullptr) {
+      oss << "\n\n# " << trace::GetDebugInfo(debug_info);
+    }
+  } else {
+    oss << trace_info.str();
+  }
+}
+
 // Register trace provider to LogWriter.
 struct TraceProviderRegister {
-  TraceProviderRegister() {
-    LogWriter::set_trace_provider([](std::ostringstream &oss) {
-      TraceGraphEval();
-      std::ostringstream trace_info;
-      GetEvalStackInfo(trace_info);
-      if (trace_info.str().empty()) {
-        DebugInfoPtr debug_info = TraceManager::GetParseOrResolveDebugInfo();
-        if (debug_info != nullptr) {
-          oss << "\n\n# " << trace::GetDebugInfo(debug_info);
-        }
-      } else {
-        oss << trace_info.str();
-      }
-    });
-  }
+  TraceProviderRegister() { LogWriter::set_trace_provider(GetTraceStackInfo); }
   ~TraceProviderRegister() = default;
 } trace_provider_regsiter;
 
@@ -480,7 +533,6 @@ struct TraceNodeProviderRegister {
       auto stack = GetCNodeDebugStack();
       if (!stack.empty()) {
         auto conf = stack.back();
-        MS_EXCEPTION_IF_NULL(conf);
         *node = conf->node();
       }
     });

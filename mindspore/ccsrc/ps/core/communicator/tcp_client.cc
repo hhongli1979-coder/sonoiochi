@@ -37,15 +37,16 @@ event_base *TcpClient::event_base_ = nullptr;
 std::mutex TcpClient::event_base_mutex_;
 bool TcpClient::is_started_ = false;
 
-TcpClient::TcpClient(const std::string &address, std::uint16_t port)
+TcpClient::TcpClient(const std::string &address, std::uint16_t port, Configuration *const config)
     : event_timeout_(nullptr),
       buffer_event_(nullptr),
       server_address_(std::move(address)),
       server_port_(port),
       is_stop_(true),
-      is_connected_(false) {
+      is_connected_(false),
+      config_(config) {
   message_handler_.SetCallback(
-    [this](std::shared_ptr<MessageMeta> meta, const Protos &protos, const void *data, size_t size) {
+    [this](const std::shared_ptr<MessageMeta> &meta, const Protos &protos, const void *data, size_t size) {
       if (message_callback_) {
         message_callback_(meta, protos, data, size);
       }
@@ -86,8 +87,6 @@ void TcpClient::Init() {
     MS_LOG(EXCEPTION) << "The tcp client ip:" << server_address_ << " is illegal!";
   }
 
-  event_enable_debug_logging(EVENT_DBG_ALL);
-  event_set_log_callback(CommUtil::LogCallback);
   int result = evthread_use_pthreads();
   if (result != 0) {
     MS_LOG(EXCEPTION) << "Use event pthread failed!";
@@ -107,37 +106,13 @@ void TcpClient::Init() {
   sin.sin_port = htons(server_port_);
 
   if (!PSContext::instance()->enable_ssl()) {
+    MS_LOG(INFO) << "SSL is disable.";
     buffer_event_ = bufferevent_socket_new(event_base_, -1, BEV_OPT_CLOSE_ON_FREE | BEV_OPT_THREADSAFE);
   } else {
-    MS_LOG(INFO) << "Enable ssl support.";
-
-    SSL *ssl = SSL_new(SSLWrapper::GetInstance().GetSSLCtx(false));
-
-    X509 *cert = SSLWrapper::GetInstance().ReadCertFromFile(kCertificateChain);
-    if (!SSLWrapper::GetInstance().VerifyCertTime(cert)) {
-      MS_LOG(EXCEPTION) << "Verify cert time failed.";
+    if (!EstablishSSL()) {
+      MS_LOG(WARNING) << "Establish SSL failed.";
+      return;
     }
-
-    if (!SSL_CTX_use_certificate_chain_file(SSLWrapper::GetInstance().GetSSLCtx(false), kCertificateChain)) {
-      MS_LOG(EXCEPTION) << "SSL use certificate chain file failed!";
-    }
-
-    if (!SSL_CTX_use_PrivateKey_file(SSLWrapper::GetInstance().GetSSLCtx(false), kPrivateKey, SSL_FILETYPE_PEM)) {
-      MS_LOG(EXCEPTION) << "SSL use private key file failed!";
-    }
-
-    if (!SSL_CTX_check_private_key(SSLWrapper::GetInstance().GetSSLCtx(false))) {
-      MS_LOG(EXCEPTION) << "SSL check private key file failed!";
-    }
-
-    if (!SSL_CTX_load_verify_locations(SSLWrapper::GetInstance().GetSSLCtx(false), kCAcrt, nullptr)) {
-      MS_LOG(EXCEPTION) << "SSL load ca location failed!";
-    }
-
-    SSL_CTX_set_options(SSLWrapper::GetInstance().GetSSLCtx(false), SSL_OP_NO_SSLv2);
-
-    buffer_event_ = bufferevent_openssl_socket_new(event_base_, -1, ssl, BUFFEREVENT_SSL_CONNECTING,
-                                                   BEV_OPT_CLOSE_ON_FREE | BEV_OPT_THREADSAFE);
   }
 
   MS_EXCEPTION_IF_NULL(buffer_event_);
@@ -160,18 +135,21 @@ void TcpClient::StartWithDelay(int seconds) {
   }
 
   event_base_ = event_base_new();
+  MS_EXCEPTION_IF_NULL(event_base_);
 
   timeval timeout_value{};
   timeout_value.tv_sec = seconds;
   timeout_value.tv_usec = 0;
 
   event_timeout_ = evtimer_new(event_base_, TimeoutCallback, this);
+  MS_EXCEPTION_IF_NULL(event_timeout_);
   if (evtimer_add(event_timeout_, &timeout_value) == -1) {
     MS_LOG(EXCEPTION) << "Event timeout failed!";
   }
 }
 
 void TcpClient::Stop() {
+  MS_EXCEPTION_IF_NULL(event_base_);
   std::lock_guard<std::mutex> lock(connection_mutex_);
   MS_LOG(INFO) << "Stop tcp client!";
   int ret = event_base_loopbreak(event_base_);
@@ -202,8 +180,8 @@ void TcpClient::ReadCallback(struct bufferevent *bev, void *ctx) {
   char read_buffer[kMessageChunkLength];
   int read = 0;
 
-  while ((read = bufferevent_read(bev, &read_buffer, sizeof(read_buffer))) > 0) {
-    tcp_client->OnReadHandler(read_buffer, read);
+  while ((read = bufferevent_read(bev, &read_buffer, SizeToInt(sizeof(read_buffer)))) > 0) {
+    tcp_client->OnReadHandler(read_buffer, IntToSize(read));
   }
 }
 
@@ -227,6 +205,18 @@ void TcpClient::NotifyConnected() {
   MS_LOG(INFO) << "Client connected to the server!";
   is_connected_ = true;
   connection_cond_.notify_all();
+}
+
+bool TcpClient::EstablishSSL() {
+  MS_LOG(INFO) << "Enable ssl support.";
+
+  SSL *ssl = SSL_new(SSLClient::GetInstance().GetSSLCtx());
+  MS_ERROR_IF_NULL_W_RET_VAL(ssl, false);
+  MS_ERROR_IF_NULL_W_RET_VAL(event_base_, false);
+
+  buffer_event_ = bufferevent_openssl_socket_new(event_base_, -1, ssl, BUFFEREVENT_SSL_CONNECTING,
+                                                 BEV_OPT_CLOSE_ON_FREE | BEV_OPT_THREADSAFE);
+  return true;
 }
 
 void TcpClient::EventCallback(struct bufferevent *bev, std::int16_t events, void *ptr) {
@@ -286,7 +276,7 @@ bool TcpClient::SendMessage(const CommMessage &message) const {
   MS_EXCEPTION_IF_NULL(buffer_event_);
   bufferevent_lock(buffer_event_);
   bool res = true;
-  size_t buf_size = IntToUint(message.ByteSizeLong());
+  size_t buf_size = message.ByteSizeLong();
   uint32_t meta_size = SizeToUint(message.pb_meta().ByteSizeLong());
   MessageHeader header;
   header.message_proto_ = Protos::PROTOBUF;
@@ -308,7 +298,8 @@ bool TcpClient::SendMessage(const CommMessage &message) const {
   return res;
 }
 
-bool TcpClient::SendMessage(std::shared_ptr<MessageMeta> meta, const Protos &protos, const void *data, size_t size) {
+bool TcpClient::SendMessage(const std::shared_ptr<MessageMeta> &meta, const Protos &protos, const void *data,
+                            size_t size) {
   MS_EXCEPTION_IF_NULL(buffer_event_);
   MS_EXCEPTION_IF_NULL(meta);
   MS_EXCEPTION_IF_NULL(data);
@@ -341,23 +332,9 @@ bool TcpClient::SendMessage(std::shared_ptr<MessageMeta> meta, const Protos &pro
   return res;
 }
 
-void TcpClient::StartTimer(const uint32_t &time) {
-  MS_EXCEPTION_IF_NULL(event_base_);
-  struct event *ev = nullptr;
-  if (time == 0) {
-    MS_LOG(EXCEPTION) << "The time should not be 0!";
-  }
-  struct timeval timeout {};
-  timeout.tv_sec = time;
-  timeout.tv_usec = 0;
-  ev = event_new(event_base_, -1, EV_PERSIST, TimerCallback, this);
-  MS_EXCEPTION_IF_NULL(ev);
-  evtimer_add(ev, &timeout);
-}
-
 void TcpClient::set_timer_callback(const OnTimer &timer) { on_timer_callback_ = timer; }
 
-const event_base &TcpClient::eventbase() { return *event_base_; }
+const event_base &TcpClient::eventbase() const { return *event_base_; }
 }  // namespace core
 }  // namespace ps
 }  // namespace mindspore

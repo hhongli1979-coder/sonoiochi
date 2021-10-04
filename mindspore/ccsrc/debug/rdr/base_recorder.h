@@ -52,16 +52,13 @@ class BaseRecorder {
       }
     }
   }
-  ~BaseRecorder() {}
+  virtual ~BaseRecorder() {}
 
   std::string GetModule() const { return module_; }
   std::string GetName() const { return name_; }
   std::string GetTimeStamp() const { return timestamp_; }
   std::optional<std::string> GetFileRealPath(const std::string &suffix = "") const;
 
-  void SetDirectory(const std::string &directory);
-  void SetFilename(const std::string &filename);
-  void SetModule(const std::string &module) { module_ = module; }
   virtual void Export() {}
   virtual void UpdateInfo(const BaseRecorder &recorder) {}
 

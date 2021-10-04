@@ -44,6 +44,8 @@ class CommManager {
   string backend_;
 };
 
-}  // namespace mindspore
+uint32_t GetRank();
 
+bool IsStandAlone();
+}  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_UTILS_COMMUNICATION_MANAGER_H

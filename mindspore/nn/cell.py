@@ -21,6 +21,7 @@ from collections import OrderedDict
 
 import numpy
 
+from mindspore._checkparam import args_type_check
 from mindspore import log as logger
 from mindspore.common.parameter import PARAMETER_NAME_DEFAULT
 from mindspore.common._decorator import deprecated
@@ -29,11 +30,10 @@ from .. import context
 from .._c_expression import init_pipeline, Cell_, FuncGraph
 from .._checkparam import Validator
 from ..common import dtype as mstype
-from ..common.api import _executor, _pynative_exec
+from ..common.api import _cell_graph_executor, _pynative_executor
 from ..common.parameter import Parameter, ParameterTuple
 from ..common.tensor import Tensor
-from ..ops.functional import cast
-from ..ops.operations import HookBackward
+from ..ops.operations import HookBackward, Cast
 from ..ops.primitive import Primitive
 from ..parallel._tensor import _load_tensor_by_layout
 
@@ -48,8 +48,8 @@ class Cell(Cell_):
     Note:
         In general, the autograd algorithm will automatically generate the implementation of the gradient function,
         but if back-propagation(bprop) method is implemented, the gradient function will be replaced by the bprop.
-        The bprop implementation will receive a Tensor `dout` containing the gradient of the loss w.r.t.
-        the output, and a Tensor `out` containing the forward result. The bprop needs to compute the
+        The bprop implementation will receive a tensor `dout` containing the gradient of the loss w.r.t.
+        the output, and a tensor `out` containing the forward result. The bprop needs to compute the
         gradient of the loss w.r.t. the inputs, gradient of the loss w.r.t. Parameter variables are not supported
         currently. The bprop method must contain the self parameter.
 
@@ -85,6 +85,7 @@ class Cell(Cell_):
         self._cells = OrderedDict()
         self._params_list = OrderedDict()
         self._tensor_list = OrderedDict()
+        self._primitives = OrderedDict()
         self.training = False
         self.requires_grad = False
         self.pynative = False
@@ -97,7 +98,7 @@ class Cell(Cell_):
         self._parallel_parameter_name_list = ()
         self._parallel_parameter_merge_net_dict = {}
         self._create_time = int(time.time() * 1e9)
-        self.phase_prefix = ""
+        self.arguments_key = ""
         self.parameter_broadcast_done = False
         init_pipeline()
 
@@ -116,6 +117,8 @@ class Cell(Cell_):
         self._bprop_debug = False
         self.cell_type = None
         self._auto_parallel_compile_and_run = False
+        self.cast = Cast()
+        self._has_config_recompute = False
 
     def __getstate__(self):
         base = Cell_.__getstate__(self)
@@ -168,7 +171,7 @@ class Cell(Cell_):
             value (bool): Specifies whether to enable bprop debug. Default: False.
         """
         if not isinstance(value, bool):
-            raise TypeError("'bprop debug' value must be bool type.")
+            raise TypeError("The 'bprop debug' value must be a bool type.")
         self._bprop_debug = value
 
     def update_cell_prefix(self):
@@ -193,7 +196,7 @@ class Cell(Cell_):
     @cell_init_args.setter
     def cell_init_args(self, value):
         if not isinstance(value, str):
-            raise TypeError("'cell_init_args' must be string type.")
+            raise TypeError("The 'cell_init_args' must be a string type.")
         self._cell_init_args = value
 
     @property
@@ -203,7 +206,7 @@ class Cell(Cell_):
     @phase.setter
     def phase(self, value):
         if not isinstance(value, str):
-            raise TypeError("'phase' must be string type.")
+            raise TypeError("The 'phase' must be a string type.")
         self._phase = value
 
     @property
@@ -221,7 +224,7 @@ class Cell(Cell_):
     @parameter_layout_dict.setter
     def parameter_layout_dict(self, value):
         if not isinstance(value, dict):
-            raise TypeError("'parameter_layout_dict' must be dict type.")
+            raise TypeError("The 'parameter_layout_dict' must be a dict type.")
         self._parameter_layout_dict = value
 
     @property
@@ -231,7 +234,7 @@ class Cell(Cell_):
     @parallel_parameter_name_list.setter
     def parallel_parameter_name_list(self, value):
         if not isinstance(value, list):
-            raise TypeError("'parallel_parameter_name_list' must be list type.")
+            raise TypeError("The 'parallel_parameter_name_list' must be a list type.")
         self._parallel_parameter_name_list = value
 
     @property
@@ -240,8 +243,12 @@ class Cell(Cell_):
 
     @pipeline_stage.setter
     def pipeline_stage(self, value):
+        if isinstance(value, bool):
+            raise TypeError("'pipeline_stage' must be int type, but got bool.")
         if not isinstance(value, int):
             raise TypeError("'pipeline_stage' must be int type.")
+        if value < 0:
+            raise TypeError("'pipeline_stage' can not less than 0.")
         self._pipeline_stage = value
         for item in self.trainable_params():
             item.add_pipeline_stage(value)
@@ -253,13 +260,13 @@ class Cell(Cell_):
     @parallel_parameter_merge_net_dict.setter
     def parallel_parameter_merge_net_dict(self, value):
         if not isinstance(value, dict):
-            raise TypeError("'parallel_parameter_merge_net_dict' must be dict type.")
+            raise TypeError("The 'parallel_parameter_merge_net_dict' must be a dict type.")
         self._parallel_parameter_merge_net_dict = value
 
     def get_func_graph_proto(self):
         """Return graph binary proto."""
-        return _executor._get_func_graph_proto(self, self.phase + "." + str(self.create_time) + '.' + str(id(self)),
-                                               "anf_ir", True)
+        exec_id = self.phase + "." + str(self.create_time) + '.' + str(id(self))
+        return _cell_graph_executor._get_func_graph_proto(self, exec_id, "anf_ir", True)
 
     def __getattr__(self, name):
         if '_params' in self.__dict__:
@@ -285,13 +292,13 @@ class Cell(Cell_):
                     cast_list.append(self.cast_param(para))
                 para_list = ParameterTuple(cast_list)
                 return para_list
-        raise AttributeError("'{}' object has no attribute '{}'.".format(type(self).__name__, name))
+        raise AttributeError("The '{}' object has no attribute '{}'.".format(type(self).__name__, name))
 
     def __del__(self):
         if context.get_context is not None and context.get_context("mode") == context.PYNATIVE_MODE:
-            _pynative_exec.del_cell(str(id(self)))
+            _pynative_executor.del_cell(str(id(self)))
         if hasattr(self, "_create_time"):
-            _executor.del_net_res(str(self._create_time))
+            _cell_graph_executor.del_net_res(str(self._create_time))
 
     def __delattr__(self, name):
         if name in self._params:
@@ -313,9 +320,9 @@ class Cell(Cell_):
             if isinstance(item, tuple):
                 res.append(self._cast_mixed_precision_inputs(item, dst_type))
             elif isinstance(item, float):
-                res.append(cast(item, dst_type))
+                res.append(self.cast(item, dst_type))
             elif hasattr(item, "dtype") and item.dtype in {mstype.float16, mstype.float32, mstype.float64}:
-                res.append(cast(item, dst_type))
+                res.append(self.cast(item, dst_type))
             else:
                 res.append(item)
         return tuple(res)
@@ -326,24 +333,20 @@ class Cell(Cell_):
             if isinstance(item, tuple):
                 res.append(self.cast_inputs(item, dst_type))
             else:
-                res.append(cast(item, dst_type))
+                res.append(self.cast(item, dst_type))
         return tuple(res)
 
     def do_parameter_broadcast(self):
         if context.get_auto_parallel_context("parallel_mode") == ParallelMode.DATA_PARALLEL:
             if not self.parameter_broadcast_done:
-                _pynative_exec.parameter_broadcast(self, self.phase, self._auto_parallel_mode)
+                _pynative_executor.parameter_broadcast(self, self.phase, self._auto_parallel_mode)
                 self.parameter_broadcast_done = True
 
     def run_construct(self, cast_inputs, kwargs):
         if self.enable_hook:
-            _pynative_exec.enter_construct(self)
-            output = self._hook_construct(*cast_inputs, **kwargs)
-            _pynative_exec.leave_construct(self)
+            output = self._hook_construct(*cast_inputs)
         else:
-            _pynative_exec.enter_construct(self)
             output = self.construct(*cast_inputs, **kwargs)
-            _pynative_exec.leave_construct(self)
         return output
 
     def _check_construct_args(self, *inputs, **kwargs):
@@ -364,11 +367,11 @@ class Cell(Cell_):
 
         if len(inputs) < positional_args:
             raise TypeError(
-                f"The function construct need {positional_args} positional argument, but only provided {len(inputs)}.")
+                f"The function construct needs {positional_args} positional argument, but only provided {len(inputs)}.")
 
         if len(inputs) > positional_args + default_args:
             raise TypeError(
-                f"The function construct need {positional_args} positional argument and {default_args} default "
+                f"The function construct needs {positional_args} positional argument and {default_args} default "
                 f"argument, but provided {len(inputs)}")
 
     def __call__(self, *inputs, **kwargs):
@@ -379,6 +382,8 @@ class Cell(Cell_):
             bound_args = inspect.signature(self.construct).bind(*inputs, **kwargs)
             inputs = bound_args.args
             kwargs = bound_args.kwargs
+
+        # Run in Graph mode.
         if context.get_context("mode") == context.GRAPH_MODE:
             self._check_construct_args(*inputs, **kwargs)
             if self.enable_hook:
@@ -386,13 +391,14 @@ class Cell(Cell_):
             out = self.compile_and_run(*inputs)
             return out
 
+        # Run in PyNative mode.
         self.do_parameter_broadcast()
         for item in inputs:
             if isinstance(item, numpy.ndarray):
-                raise TypeError("cell inputs should not be numpy array.")
+                raise TypeError("The cell inputs should not be numpy arrays.")
         if self.requires_grad is True:
-            _pynative_exec.set_grad_flag(True)
-        _pynative_exec.new_graph(self, *inputs, **kwargs)
+            _pynative_executor.set_grad_flag(True)
+        _pynative_executor.new_graph(self, *inputs, **kwargs)
         cast_inputs = list()
         if hasattr(self, "_mindspore_flags"):
             if self._mindspore_flags.get('fp16'):
@@ -404,7 +410,7 @@ class Cell(Cell_):
         output = self.run_construct(cast_inputs, kwargs)
         if isinstance(output, Parameter):
             output = output.data
-        _pynative_exec.end_graph(self, output, *inputs, **kwargs)
+        _pynative_executor.end_graph(self, output, *inputs, **kwargs)
         return output
 
     def _add_attr(self, name, value):
@@ -514,6 +520,7 @@ class Cell(Cell_):
         else:
             if isinstance(value, Primitive):
                 value.set_prim_instance_name(name)
+                self._primitives[name] = value
             object.__setattr__(self, name, value)
         if name not in Cell.IGNORE_LIST:
             self._attr_synced = False
@@ -548,7 +555,7 @@ class Cell(Cell_):
         """
         Replace parameters with sliced tensors by parallel strategies.
 
-        Please refer to the usage in source code of `mindspore.common._Executor.compile`.
+        Please refer to the usage in source code of `mindspore.common._CellGraphExecutor.compile`.
 
         Args:
             params (dict): The parameters dictionary used for initializing the data graph.
@@ -559,10 +566,10 @@ class Cell(Cell_):
             for key in params:
                 tensor = params[key].data
                 if key not in self.parameter_layout_dict:
-                    logger.info("layout dict does not contain the key %s.", key)
+                    logger.info("The layout dict does not contain the key %s.", key)
                     continue
                 if params[key].sliced:
-                    logger.debug("Param %s is already sliced.", key)
+                    logger.debug("The param %s is already sliced.", key)
                     continue
                 layout = self.parameter_layout_dict[key]
                 new_tensor = _load_tensor_by_layout(tensor, layout)
@@ -615,9 +622,13 @@ class Cell(Cell_):
         self._construct_inputs_num = fn.__code__.co_argcount
         self._construct_inputs_names = fn.__code__.co_varnames
 
-        assert self._construct_inputs_num > 0
-        assert self._construct_inputs_names[0] == 'self'
-        assert self._construct_inputs_num - 1 <= len(self._construct_inputs_names)
+        if self._construct_inputs_num <= 0:
+            raise ValueError(f"Num of inputs must be greater than 0, but got {self._construct_inputs_num}")
+        if self._construct_inputs_names[0] != 'self':
+            raise ValueError(f"First member of fn function must be self, but got {self._construct_inputs_names[0]}")
+        if self._construct_inputs_num - 1 > len(self._construct_inputs_names):
+            raise ValueError(f"Num of inputs must be greater than num of fn function members, num of inputs is \
+                {self._construct_inputs_names - 1}, num of fn function members is {len(self._construct_inputs_names)}")
         self._construct_inputs_names = self._construct_inputs_names[1:self._construct_inputs_num]
         self._construct_inputs_num = self._construct_inputs_num - 1
 
@@ -628,7 +639,7 @@ class Cell(Cell_):
         Args:
             inputs (tuple): Inputs of the Cell object.
         """
-        _executor.compile(self, *inputs, phase=self.phase, auto_parallel_mode=self._auto_parallel_mode)
+        _cell_graph_executor.compile(self, *inputs, phase=self.phase, auto_parallel_mode=self._auto_parallel_mode)
 
     def compile_and_run(self, *inputs):
         """
@@ -652,19 +663,19 @@ class Cell(Cell_):
 
         if self._auto_parallel_mode:
             if new_inputs and isinstance(new_inputs[0], Tensor) and inputs[0].virtual_flag:
-                # get parallel inputs in sink mode, parallel inputs set in _executor.compile
+                # get parallel inputs in sink mode, parallel inputs set in _cell_graph_executor.compile
                 parallel_inputs_run = self._parallel_inputs_run
             else:
                 parallel_inputs_run = new_inputs
-            return _executor(self, *parallel_inputs_run, phase=self.phase)
-        return _executor(self, *new_inputs, phase=self.phase)
+            return _cell_graph_executor(self, *parallel_inputs_run, phase=self.phase)
+        return _cell_graph_executor(self, *new_inputs, phase=self.phase)
 
     def auto_parallel_compile_and_run(self):
         return self._auto_parallel_compile_and_run
 
     def exec_checkpoint_graph(self):
         """Executes saving checkpoint graph operation."""
-        _executor(self, phase='save')
+        _cell_graph_executor(self, phase='save')
 
     def insert_param_to_cell(self, param_name, param, check_name=True):
         """
@@ -707,7 +718,7 @@ class Cell(Cell_):
             param (Parameter): Parameters, the type of which should be cast.
 
         Returns:
-            Parameter, the input parameter with type automatically casted.
+            Parameter, the input parameter with type automatically cast.
         """
         if hasattr(self, "_mindspore_flags"):
             if self._mindspore_flags.get('fp32'):
@@ -906,14 +917,14 @@ class Cell(Cell_):
         """
         Returns an iterator over cell parameters.
 
-        Yields parameters of this cell. If `expand` is True, yield parameters of this cell and all subcells.
+        Yields parameters of this cell. If `expand` is true, yield parameters of this cell and all subcells.
 
         Args:
             expand (bool): If true, yields parameters of this cell and all subcells. Otherwise, only yield parameters
                            that are direct members of this cell. Default: True.
 
         Returns:
-            Iteration, all parameters at the Cell.
+            Iteration, all parameters at the cell.
 
         Examples:
             >>> net = Net()
@@ -1103,17 +1114,17 @@ class Cell(Cell_):
             Multiple calls will overwrite.
 
         Args:
-            dst_type (:class:`mindspore.dtype`): Transfer Cell to Run with dst_type.
+            dst_type (:class:`mindspore.dtype`): Transfer cell to run with dst_type.
                 dst_type can be `mindspore.dtype.float16` or `mindspore.dtype.float32`.
 
         Returns:
             Cell, the cell itself.
 
         Raises:
-            ValueError: If dst_type is not float32 nor float16.
+            ValueError: If dst_type is not float32 or float16.
         """
         if dst_type not in (mstype.float16, mstype.float32):
-            raise ValueError("dst_type should inside float32 or float16.")
+            raise ValueError("The dst_type should inside float32 or float16.")
         flags = {'fp16': dst_type == mstype.float16, 'fp32': dst_type == mstype.float32}
         self.add_flags_recursive(**flags)
         self._add_init_args(**flags)
@@ -1140,7 +1151,7 @@ class Cell(Cell_):
             ValueError: If acc_type is not in the algorithm library.
         """
         if acc_type not in ("less_bn",):
-            raise ValueError("acc_type is not in the algorithm library.")
+            raise ValueError("The acc_type is not in the algorithm library.")
         flags = {"less_bn": acc_type == "less_bn"}
         self.add_flags_recursive(**flags)
         return self
@@ -1148,12 +1159,12 @@ class Cell(Cell_):
     def set_grad(self, requires_grad=True):
         """
         Sets the cell flag for gradient. In pynative mode, this parameter specifies whether the network require
-        gradients. If True, the backward network needed to compute the gradients will be generated when the forward
+        gradients. If true, the backward network needed to compute the gradients will be generated when the forward
         network is executed.
 
         Args:
             requires_grad (bool): Specifies if the net need to grad, if it is
-                True, cell will construct backward network in pynative mode. Default: True.
+                true, the cell will construct backward network in pynative mode. Default: True.
 
         Returns:
             Cell, the cell itself.
@@ -1167,7 +1178,7 @@ class Cell(Cell_):
 
         The cell itself and all children cells will be set to training mode. Layers that have different constructions
         for training and predicting, such as `BatchNorm`, will distinguish between the branches by this attribute. If
-        set to True, the training branch will be executed, otherwise another branch.
+        set to true, the training branch will be executed, otherwise another branch.
 
         Args:
             mode (bool): Specifies whether the model is training. Default: True.
@@ -1206,7 +1217,7 @@ class Cell(Cell_):
         self.add_flags(auto_parallel=True)
         self._get_construct_inputs_number_and_name()
 
-    def _hook_construct(self, *inputs, **kwargs):
+    def _hook_construct(self, *inputs):
         """Hook construct method to replace original construct method when hook function enabled."""
         inputs = self._backward_hook(*inputs)
         inputs = self.construct(inputs)
@@ -1215,7 +1226,7 @@ class Cell(Cell_):
 
     def register_backward_hook(self, fn):
         """
-        Set the cell backward hook function. Note that this function is only supported in Pynative Mode.
+        Set the cell backward hook function. Note that this function is only supported in pynative mode.
 
         Note:
             fn must be defined as the following code. `cell_name` is the name of registered cell.
@@ -1247,17 +1258,18 @@ class Cell(Cell_):
         for param in params:
             param.set_param_ps(init_in_server)
 
-    def set_param_fl(self, push_to_server=False, pull_from_server=False):
+    def set_param_fl(self, push_to_server=False, pull_from_server=False, requires_aggr=True):
         """
         Set the way of parameter and server interaction.
 
         Args:
             push_to_server (bool): Whether the parameter should be pushed to server. Default: False.
             pull_from_server (bool): Whether the parameter should be pulled from server. Default: False.
+            requires_aggr (bool): Whether the parameter should be aggregated in the server. Default: True.
         """
         params = self.parameters_and_names()
         for param in params:
-            param[1].set_param_fl(push_to_server, pull_from_server)
+            param[1].set_param_fl(push_to_server, pull_from_server, requires_aggr)
 
     def set_comm_fusion(self, fusion_type, recurse=True):
         """
@@ -1286,7 +1298,37 @@ class Cell(Cell_):
         elif not self._scope is None and self._scope.startswith(prefix):
             self._scope = self._scope[len(prefix):]
 
-    def recompute(self, mode=True, output_recompute=False):
+    def _mp_comm_recompute(self, mp_comm_recompute=True):
+        """
+        Set the model parallel communication in cell recomputed.
+        """
+        for _, value in self._primitives.items():
+            if value:
+                value.add_prim_attr("recompute_comm_op", mp_comm_recompute)
+        for cell in self.cells():
+            cell._mp_comm_recompute(mp_comm_recompute)
+
+    def _recompute(self, mode=True, output_recompute=False):
+        """
+        Set the cell recomputed.
+        """
+        if context.get_context("mode") == context.PYNATIVE_MODE:
+            raise TypeError("Recompute is not supported in pynative mode currently.")
+        Validator.check_bool(mode)
+        Validator.check_bool(output_recompute)
+        if not self._has_config_recompute:
+            self._has_config_recompute = True
+        else:
+            raise RuntimeError("The recompute interface can be configured only once."
+                               " When the parent cell is configured, the child cell should not be configured")
+        self._set_recompute_scope(mode)
+        if mode and not output_recompute:
+            self.add_flags(output_no_recompute=True)
+        for cell in self.cells():
+            cell._recompute(mode, True)
+
+    @args_type_check(mp_comm_recompute=bool, parallel_optimizer_comm_recompute=bool)
+    def recompute(self, **kwargs):
         """
         Set the cell recomputed. All the primitive in the cell will be set recomputed. If a primitive
         set recomputed feeds into some backward nodes for computing gradient, rather than storing the
@@ -1298,21 +1340,27 @@ class Cell(Cell_):
               is not guaranteed currently.
             - If the recompute api of a primitive in this cell is also called, the recompute mode of this
               primitive is subject to the recompute api of the primitive.
+            - The interface can be configured only once.
+              Therefore, when the parent cell is configured, the child cell should not be configured.
+            - When the memory remains after applying the recompute, configuring 'mp_comm_recompute=True'
+              to improve performance if necessary.
 
         Args:
-            mode (bool): Specifies whether the cell is recomputed. Default: True.
-            output_recompute (bool): Specifies whether the output of this cell is recomputed when
-                the mode is true. Note that when the mode is false, this arg is not working. Default: False.
+            mp_comm_recompute (bool): Specifies whether the model parallel communication operators
+        in the cell are recomputed in auto parallel or semi auto parallel mode. Default: True.
+            parallel_optimizer_comm_recompute (bool): Specifies whether the communication operator allgathers
+        introduced by optimizer shard are recomputed in auto parallel or semi auto parallel mode. Default: False.
         """
-        if context.get_context("mode") == context.PYNATIVE_MODE:
-            raise TypeError("Recompute is not supported in pynative mode currently.")
-        Validator.check_bool(mode)
-        Validator.check_bool(output_recompute)
-        self._set_recompute_scope(mode)
-        if mode and not output_recompute:
-            self.add_flags(output_no_recompute=True)
-        for cell in self.cells():
-            cell.recompute(mode, True)
+        self._recompute()
+        if 'mp_comm_recompute' in kwargs.keys():
+            self._mp_comm_recompute(kwargs['mp_comm_recompute'])
+        if 'parallel_optimizer_comm_recompute' in kwargs.keys():
+            raise ValueError("Currently, the communication operator allgathers introduced by optimizer shard "
+                             "are not support recomputation")
+        for key, _ in kwargs.items():
+            if key not in ('mp_comm_recompute', 'parallel_optimizer_comm_recompute'):
+                raise ValueError("Recompute keyword %s is not recognized!" % key)
+
 
     def infer_param_pipeline_stage(self):
         """
@@ -1403,8 +1451,7 @@ class GraphCell(Cell):
     Examples:
         >>> import numpy as np
         >>> import mindspore.nn as nn
-        >>> from mindspore import Tensor
-        >>> from mindspore.train import export, load
+        >>> from mindspore import Tensor, export, load
         >>>
         >>> net = nn.Conv2d(1, 1, kernel_size=3, weight_init="ones")
         >>> input = Tensor(np.ones([1, 1, 3, 3]).astype(np.float32))
@@ -1427,4 +1474,6 @@ class GraphCell(Cell):
         return self.graph(*inputs)
 
     def __call__(self, *inputs):
+        self.phase = "graph_load_from_mindir"
+        self._add_attr("graph_load_from_mindir", self.graph)
         return self.compile_and_run(*inputs)

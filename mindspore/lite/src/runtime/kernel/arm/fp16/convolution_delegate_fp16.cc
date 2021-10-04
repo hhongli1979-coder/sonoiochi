@@ -24,6 +24,7 @@
 #include "src/runtime/kernel/arm/fp16/convolution_depthwise_slidewindow_fp16.h"
 #include "src/runtime/kernel/arm/fp16/convolution_depthwise_3x3_fp16.h"
 #include "src/runtime/kernel/arm/base/group_convolution_creator.h"
+#include "nnacl/base/conv_common_base.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
@@ -48,7 +49,7 @@ void ConvolutionDelegateFP16CPUKernel::FreeCopiedData() {
   }
 }
 
-void *ConvolutionDelegateFP16CPUKernel::CopyData(lite::Tensor *tensor) {
+void *ConvolutionDelegateFP16CPUKernel::CopyData(const lite::Tensor *tensor) {
   auto data_type = tensor->data_type();
   if (data_type != kNumberTypeFloat32 && data_type != kNumberTypeFloat16) {
     MS_LOG(ERROR) << "Not supported data type: " << data_type;
@@ -65,8 +66,12 @@ void *ConvolutionDelegateFP16CPUKernel::CopyData(lite::Tensor *tensor) {
 }
 
 int ConvolutionDelegateFP16CPUKernel::Init() {
+  CHECK_LESS_RETURN(in_tensors_.size(), 2);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
   if (!InferShapeDone()) {
-    origin_weight_ = CopyData(in_tensors_.at(kWeightIndex));
+    auto weight_tensor = in_tensors_.at(kWeightIndex);
+    CHECK_NULL_RETURN(weight_tensor);
+    origin_weight_ = weight_tensor->data_c() != nullptr ? CopyData(weight_tensor) : nullptr;
     need_free_ = need_free_ | WEIGHT_NEED_FREE;
     if (in_tensors_.size() == 3) {
       origin_bias_ = CopyData(in_tensors_.at(kBiasIndex));
@@ -75,7 +80,6 @@ int ConvolutionDelegateFP16CPUKernel::Init() {
     return RET_OK;
   }
   origin_weight_ = in_tensors_.at(kWeightIndex)->data_c();
-  MS_ASSERT(origin_weight_ != nullptr);
   if (in_tensors_.size() == 3) {
     origin_bias_ = in_tensors_.at(kBiasIndex)->data_c();
     MS_ASSERT(origin_bias_ != nullptr);
@@ -83,7 +87,7 @@ int ConvolutionDelegateFP16CPUKernel::Init() {
   return ReSize();
 }
 
-static void SetInputOutputShapeInfo(ConvParameter *conv_param, lite::Tensor *input, lite::Tensor *output,
+static void SetInputOutputShapeInfo(ConvParameter *conv_param, const lite::Tensor *input, const lite::Tensor *output,
                                     const InnerContext *ctx) {
   conv_param->input_batch_ = input->Batch();
   conv_param->input_h_ = input->Height();
@@ -97,6 +101,8 @@ static void SetInputOutputShapeInfo(ConvParameter *conv_param, lite::Tensor *inp
 }
 
 int ConvolutionDelegateFP16CPUKernel::ReSize() {
+  CHECK_NULL_RETURN(in_tensors_.front());
+  CHECK_NULL_RETURN(out_tensors_.front());
   // Update shape info of input and output
   kernel::SetInputOutputShapeInfo(reinterpret_cast<ConvParameter *>(op_parameter_), in_tensors_.front(),
                                   out_tensors_.front(), static_cast<const lite::InnerContext *>(this->ms_context_));
@@ -111,7 +117,9 @@ int ConvolutionDelegateFP16CPUKernel::ReSize() {
   }
   // copied weight and bias are not be used anymore,free them.
   FreeCopiedData();
-  return fp16_conv_kernel_->ReSize();
+  auto ret = fp16_conv_kernel_->ReSize();
+  set_workspace_size(fp16_conv_kernel_->workspace_size());
+  return ret;
 }
 
 kernel::InnerKernel *CpuConvDwFp16KernelCreator(const std::vector<lite::Tensor *> &inputs,
@@ -144,9 +152,9 @@ kernel::InnerKernel *CpuConvDwFp16KernelCreator(const std::vector<lite::Tensor *
   return kernel;
 }
 
-kernel::InnerKernel *CpuConvFp16KernelSelect(const std::vector<lite::Tensor *> &inputs,
-                                             const std::vector<lite::Tensor *> &outputs, OpParameter *op_parameter,
-                                             const lite::InnerContext *ctx, void *origin_weight, void *origin_bias) {
+kernel::InnerKernel *ConvolutionDelegateFP16CPUKernel::CpuConvFp16KernelSelect(
+  const std::vector<lite::Tensor *> &inputs, const std::vector<lite::Tensor *> &outputs, OpParameter *op_parameter,
+  const lite::InnerContext *ctx, void *origin_weight, void *origin_bias) {
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter);
   bool use_winograd = false;
   int out_unit;
@@ -163,6 +171,13 @@ kernel::InnerKernel *CpuConvFp16KernelSelect(const std::vector<lite::Tensor *> &
     kernel = new (std::nothrow)
       kernel::ConvolutionFP16CPUKernel(op_parameter, inputs, outputs, ctx, origin_weight, origin_bias);
   }
+  if (kernel == nullptr) {
+    MS_LOG(ERROR) << "kernel is nullptr";
+    free(op_parameter);
+    return nullptr;
+  }
+  kernel->set_name(this->name());
+
   // Once kernel is selected, init func will invoke InitWeightAndBias
   auto ret = kernel->Init();
   if (ret != RET_OK) {
@@ -176,25 +191,20 @@ kernel::InnerKernel *CpuConvFp16KernelSelect(const std::vector<lite::Tensor *> &
 kernel::InnerKernel *CpuGroupConvFp16KernelCreator(const std::vector<lite::Tensor *> &inputs,
                                                    const std::vector<lite::Tensor *> &outputs,
                                                    OpParameter *op_parameter, const InnerContext *ctx) {
-  auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter);
-  GroupConvCreator group_conv_creator(inputs, outputs, op_parameter, ctx, false, kNumberTypeFloat16);
-  group_conv_creator.SetShapeOfTensors();
-
-  for (int i = 0; i < conv_param->group_; ++i) {
-    ConvParameter *new_conv_param = CreateNewConvParameter(conv_param);
-    std::vector<lite::Tensor *> new_inputs;
-    std::vector<lite::Tensor *> new_outputs;
-    auto ret = group_conv_creator.GetSingleConvParam(new_conv_param, &new_inputs, &new_outputs, i);
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "GetSingleConv for fp16 group conv failed.";
-      return nullptr;
-    }
-    group_conv_creator.get_group_conv()->emplace_back(new (std::nothrow) ConvolutionDelegateFP16CPUKernel(
-      reinterpret_cast<OpParameter *>(new_conv_param), new_inputs, new_outputs, ctx));
+  auto *group_conv_creator =
+    new (std::nothrow) GroupConvCreator(inputs, outputs, op_parameter, ctx, false, kNumberTypeFloat16);
+  if (group_conv_creator == nullptr) {
+    MS_LOG(ERROR) << "new GroupConvCreator fail";
+    free(op_parameter);
+    return nullptr;
   }
-  return new (std::nothrow)
-    GroupConvolutionFP16CPUKernel(op_parameter, inputs, outputs, ctx, *(group_conv_creator.get_group_conv()),
-                                  reinterpret_cast<ConvParameter *>(op_parameter)->group_);
+  auto kernel = new (std::nothrow) GroupConvolutionFP16CPUKernel(
+    op_parameter, inputs, outputs, ctx, group_conv_creator, reinterpret_cast<ConvParameter *>(op_parameter)->group_);
+  if (kernel == nullptr) {
+    MS_LOG(ERROR) << "new GroupConvolutionFP16CPUKernel fail";
+    free(op_parameter);
+  }
+  return kernel;
 }
 
 /* creator func */
@@ -203,16 +213,6 @@ kernel::InnerKernel *CpuConvFp16KernelCreator(const std::vector<lite::Tensor *> 
                                               const lite::Context *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Conv2DFusion);
-
-  auto weight_data_type = inputs.at(1)->data_type();
-  TypeId bias_data_type = weight_data_type;
-  if (inputs.size() == 3) {
-    bias_data_type = inputs.at(2)->data_type();
-  }
-  if (weight_data_type != kNumberTypeFloat16 || bias_data_type != kNumberTypeFloat16) {
-    MS_LOG(ERROR) << "Convfp16 only support fp16 weight and fp16 bias.";
-    return nullptr;
-  }
   auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);
   kernel::InnerKernel *kernel = nullptr;
   if (conv_param->group_ == 1) {
@@ -224,7 +224,7 @@ kernel::InnerKernel *CpuConvFp16KernelCreator(const std::vector<lite::Tensor *> 
     kernel = CpuGroupConvFp16KernelCreator(inputs, outputs, opParameter, static_cast<const lite::InnerContext *>(ctx));
   }
 
-  if (kernel == nullptr) {
+  if (conv_param->group_ == 1 && kernel == nullptr) {
     MS_LOG(DEBUG) << "Create conv fp16 kernel failed.";
     free(opParameter);
     return nullptr;

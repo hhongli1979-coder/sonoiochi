@@ -21,13 +21,16 @@ import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.common.tensor import Tensor
+from src.model_utils.config import config
 
 
-def _conv_variance_scaling_initializer(in_channel, out_channel, kernel_size):
+def conv_variance_scaling_initializer(in_channel, out_channel, kernel_size):
     fan_in = in_channel * kernel_size * kernel_size
     scale = 1.0
     scale /= max(1., fan_in)
     stddev = (scale ** 0.5) / .87962566103423978
+    if config.net_name == "resnet152":
+        stddev = (scale ** 0.5)
     mu, sigma = 0, stddev
     weight = truncnorm(-2, 2, loc=mu, scale=sigma).rvs(out_channel * in_channel * kernel_size * kernel_size)
     weight = np.reshape(weight, (out_channel, in_channel, kernel_size, kernel_size))
@@ -108,10 +111,12 @@ def kaiming_uniform(inputs_shape, a=0., mode='fan_in', nonlinearity='leaky_relu'
 
 def _conv3x3(in_channel, out_channel, stride=1, use_se=False, res_base=False):
     if use_se:
-        weight = _conv_variance_scaling_initializer(in_channel, out_channel, kernel_size=3)
+        weight = conv_variance_scaling_initializer(in_channel, out_channel, kernel_size=3)
     else:
         weight_shape = (out_channel, in_channel, 3, 3)
         weight = Tensor(kaiming_normal(weight_shape, mode="fan_out", nonlinearity='relu'))
+        if config.net_name == "resnet152":
+            weight = _weight_variable(weight_shape)
     if res_base:
         return nn.Conv2d(in_channel, out_channel, kernel_size=3, stride=stride,
                          padding=1, pad_mode='pad', weight_init=weight)
@@ -121,10 +126,12 @@ def _conv3x3(in_channel, out_channel, stride=1, use_se=False, res_base=False):
 
 def _conv1x1(in_channel, out_channel, stride=1, use_se=False, res_base=False):
     if use_se:
-        weight = _conv_variance_scaling_initializer(in_channel, out_channel, kernel_size=1)
+        weight = conv_variance_scaling_initializer(in_channel, out_channel, kernel_size=1)
     else:
         weight_shape = (out_channel, in_channel, 1, 1)
         weight = Tensor(kaiming_normal(weight_shape, mode="fan_out", nonlinearity='relu'))
+        if config.net_name == "resnet152":
+            weight = _weight_variable(weight_shape)
     if res_base:
         return nn.Conv2d(in_channel, out_channel, kernel_size=1, stride=stride,
                          padding=0, pad_mode='pad', weight_init=weight)
@@ -134,10 +141,12 @@ def _conv1x1(in_channel, out_channel, stride=1, use_se=False, res_base=False):
 
 def _conv7x7(in_channel, out_channel, stride=1, use_se=False, res_base=False):
     if use_se:
-        weight = _conv_variance_scaling_initializer(in_channel, out_channel, kernel_size=7)
+        weight = conv_variance_scaling_initializer(in_channel, out_channel, kernel_size=7)
     else:
         weight_shape = (out_channel, in_channel, 7, 7)
         weight = Tensor(kaiming_normal(weight_shape, mode="fan_out", nonlinearity='relu'))
+        if config.net_name == "resnet152":
+            weight = _weight_variable(weight_shape)
     if res_base:
         return nn.Conv2d(in_channel, out_channel,
                          kernel_size=7, stride=stride, padding=3, pad_mode='pad', weight_init=weight)
@@ -165,6 +174,8 @@ def _fc(in_channel, out_channel, use_se=False):
     else:
         weight_shape = (out_channel, in_channel)
         weight = Tensor(kaiming_uniform(weight_shape, a=math.sqrt(5)))
+        if config.net_name == "resnet152":
+            weight = _weight_variable(weight_shape)
     return nn.Dense(in_channel, out_channel, has_bias=True, weight_init=weight, bias_init=0)
 
 
@@ -207,7 +218,9 @@ class ResidualBlock(nn.Cell):
             self.bn2 = _bn(channel)
 
         self.conv3 = _conv1x1(channel, out_channel, stride=1, use_se=self.use_se)
-        self.bn3 = _bn_last(out_channel)
+        self.bn3 = _bn(out_channel)
+        if config.optimizer == "Thor" or config.net_name == "resnet152":
+            self.bn3 = _bn_last(out_channel)
         if self.se_block:
             self.se_global_pool = P.ReduceMean(keep_dims=False)
             self.se_dense_0 = _fc(out_channel, int(out_channel / 4), use_se=self.use_se)
@@ -587,6 +600,27 @@ def resnet101(class_num=1001):
     """
     return ResNet(ResidualBlock,
                   [3, 4, 23, 3],
+                  [64, 256, 512, 1024],
+                  [256, 512, 1024, 2048],
+                  [1, 2, 2, 2],
+                  class_num)
+
+
+def resnet152(class_num=1001):
+    """
+    Get ResNet152 neural network.
+
+    Args:
+        class_num (int): Class number.
+
+    Returns:
+        Cell, cell instance of ResNet152 neural network.
+
+    Examples:
+        # >>> net = resnet152(1001)
+    """
+    return ResNet(ResidualBlock,
+                  [3, 8, 36, 3],
                   [64, 256, 512, 1024],
                   [256, 512, 1024, 2048],
                   [1, 2, 2, 2],

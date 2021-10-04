@@ -19,13 +19,13 @@
 #include <memory>
 #include <algorithm>
 #include "ops/fusion/conv2d_transpose_fusion.h"
-#include "tools/converter/parser/onnx/onnx_conv_parser.h"
+#include "nnacl/op_base.h"
 
 namespace mindspore {
 namespace lite {
 ops::PrimitiveC *OnnxDeConvParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
   auto prim = std::make_unique<ops::Conv2dTransposeFusion>();
-
+  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
   prim->set_pad({0, 0, 0, 0});
   mindspore::PadMode pad_mode = mindspore::PadMode::PAD;
   std::vector<int64_t> kernel, dilate, stride, pads, output_paddings;
@@ -45,7 +45,7 @@ ops::PrimitiveC *OnnxDeConvParser::Parse(const onnx::GraphProto &onnx_graph, con
       prim->set_output_paddings(output_paddings);
     }
   }
-  prim->set_format(mindspore::Format::NCHW);
+  prim->AddAttr(mindspore::ops::kOriginalFormat, MakeValue<int64_t>(mindspore::Format::NCHW));
   prim->set_group(group);
   prim->set_pad_mode(pad_mode);
 
@@ -54,7 +54,7 @@ ops::PrimitiveC *OnnxDeConvParser::Parse(const onnx::GraphProto &onnx_graph, con
     return nullptr;
   }
   if (conv1d) {
-    prim->set_format(mindspore::Format::NCW);
+    prim->AddAttr(mindspore::ops::kOriginalFormat, MakeValue<int64_t>(NCW));
   }
   if (!dilate.empty()) {
     prim->set_dilation(dilate);
@@ -77,24 +77,28 @@ ops::PrimitiveC *OnnxDeConvParser::Parse(const onnx::GraphProto &onnx_graph, con
     std::find_if(onnx_graph.initializer().begin(), onnx_graph.initializer().end(),
                  [onnx_conv_weight](const onnx::TensorProto &proto) { return proto.name() == onnx_conv_weight; });
   if (node_iter == onnx_graph.initializer().end()) {
-    MS_LOG(ERROR) << "not find node: " << onnx_conv_weight.c_str();
-    return nullptr;
-  }
-  std::vector<int> weight_shape;
-  auto size = (*node_iter).dims_size();
-  weight_shape.reserve(size);
-  for (int i = 0; i < size; ++i) {
-    weight_shape.emplace_back((*node_iter).dims(i));
-  }
-  if (weight_shape.size() != 4) {
-    MS_LOG(ERROR) << "weight_shape.size() should be 4, but is " << weight_shape.size();
-    return nullptr;
-  }
-  prim->set_in_channel(weight_shape[0]);
-  prim->set_out_channel(weight_shape[1] * group);
+    MS_LOG(WARNING) << "parsing of channelIn/Out is delayed.";
+  } else {
+    std::vector<int> weight_shape;
+    auto size = (*node_iter).dims_size();
+    weight_shape.reserve(size);
+    for (int i = 0; i < size; ++i) {
+      weight_shape.emplace_back((*node_iter).dims(i));
+    }
+    if (weight_shape.size() != 4) {
+      MS_LOG(ERROR) << "weight_shape.size() should be 4, but is " << weight_shape.size();
+      return nullptr;
+    }
+    prim->set_in_channel(weight_shape[0]);
+    if (INT_MUL_OVERFLOW_THRESHOLD(weight_shape[1], group, INT64_MAX)) {
+      MS_LOG(ERROR) << "channel out overflow";
+      return nullptr;
+    }
+    prim->set_out_channel(weight_shape[1] * group);
 
-  if (group != 1 && weight_shape[1] == 1) {
-    prim->AddAttr(ops::kIsDepthWise, MakeValue<bool>(true));
+    if (group != 1 && weight_shape[1] == 1) {
+      prim->AddAttr(ops::kIsDepthWise, MakeValue<bool>(true));
+    }
   }
 
   return prim.release();

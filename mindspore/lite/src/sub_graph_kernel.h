@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_SUB_GRAPH_H
-#define MINDSPORE_LITE_SRC_SUB_GRAPH_H
+#ifndef MINDSPORE_LITE_SRC_SUB_GRAPH_KERNEL_H_
+#define MINDSPORE_LITE_SRC_SUB_GRAPH_KERNEL_H_
 
 #include <atomic>
 #include <utility>
@@ -26,6 +26,7 @@
 #include "src/lite_kernel.h"
 #include "src/executor.h"
 #include "src/common/log_adapter.h"
+#include "src/common/version_manager.h"
 #include "src/cpu_info.h"
 #ifdef ENABLE_ARM64
 #include "src/common/utils.h"
@@ -101,7 +102,7 @@ class SubGraphKernel : public LiteKernel {
   // called after Run
   int ReSize() override;
 
-  void InitOutTensorInitRefCount() override;
+  void InitOutTensorInitRefCount(const std::vector<LiteKernel *> *mask_kernels) override;
 
   void InitInputTensorInitRefCount();
 
@@ -109,13 +110,15 @@ class SubGraphKernel : public LiteKernel {
 
   std::string ToString() const override;
 
-  std::vector<LiteKernel *> nodes() { return this->nodes_; }
+  std::vector<LiteKernel *> &nodes() { return this->nodes_; }
 
   void DropNode(LiteKernel *node);
 
   std::vector<LiteKernel *> in_nodes() { return this->in_nodes_; }
 
   std::vector<LiteKernel *> out_nodes() { return this->out_nodes_; }
+
+  void SetSchemaVersion(int schema_version) { schema_version_ = schema_version; }
 
  protected:
   std::vector<LiteKernel *> nodes_{};
@@ -124,6 +127,7 @@ class SubGraphKernel : public LiteKernel {
   // exit nodes in nodes
   std::vector<LiteKernel *> out_nodes_{};
   mindspore::lite::Executor *executor_ = nullptr;
+  int schema_version_ = lite::SCHEMA_VERSION::SCHEMA_CUR;
 };
 
 class CpuSubGraph : public SubGraphKernel {
@@ -175,6 +179,36 @@ class CpuFp16SubGraph : public CpuSubGraph {
     return CpuSubGraph::Init();
   }
 
+  int Prepare() override {
+    auto ret = CpuSubGraph::Prepare();
+    if (ret != RET_OK) {
+      return ret;
+    }
+    for (auto &node : this->nodes_) {
+      if (node->type() == schema::PrimitiveType_Cast) {
+        auto inputs = node->in_tensors();
+        MS_ASSERT(inputs.size() >= 2);
+        auto dst_tensor = inputs[1];
+        MS_ASSERT(dst_tensor != nullptr);
+        MS_ASSERT(dst_tensor->data_type() == kNumberTypeInt32);
+        MS_ASSERT(dst_tensor->data() != nullptr);
+        MS_ASSERT(dst_tensor->ElementsNum() == 1);
+        auto *dst_data = reinterpret_cast<int32_t *>(dst_tensor->data());
+        if (dst_data[0] == kNumberTypeFloat32) {
+          dst_data[0] = kNumberTypeFloat16;
+        }
+        auto outputs = node->out_tensors();
+        MS_ASSERT(outputs.size() == 1);
+        auto output = outputs.front();
+        MS_ASSERT(output != nullptr);
+        if (output->data_type() == kNumberTypeFloat32) {
+          output->set_data_type(kNumberTypeFloat16);
+        }
+      }
+    }
+    return RET_OK;
+  }
+
  private:
   bool support_fp16_ = false;
 };
@@ -196,4 +230,4 @@ class CustomSubGraph : public SubGraphKernel {
   int Execute(const KernelCallBack &before, const KernelCallBack &after) override;
 };
 }  // namespace mindspore::kernel
-#endif  // MINDSPORE_LITE_SRC_SUB_GRAPH_H
+#endif  // MINDSPORE_LITE_SRC_SUB_GRAPH_KERNEL_H_

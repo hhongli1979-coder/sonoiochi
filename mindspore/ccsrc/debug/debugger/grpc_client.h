@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,8 +27,11 @@ using debugger::Chunk;
 using debugger::EventListener;
 using debugger::EventReply;
 using debugger::GraphProto;
+using debugger::Heartbeat;
 using debugger::Metadata;
+using debugger::TensorBase;
 using debugger::TensorProto;
+using debugger::TensorSummary;
 using debugger::WatchpointHit;
 
 namespace mindspore {
@@ -54,11 +57,17 @@ class GrpcClient {
 
   EventReply SendTensors(const std::list<TensorProto> &tensors);
 
+  EventReply SendTensorBase(const std::list<TensorBase> &tensor_base);
+
+  EventReply SendTensorStats(const std::list<TensorSummary> &tensor_summary);
+
   EventReply SendMultiGraphs(const std::list<Chunk> &chunks);
 
   EventReply SendWatchpointHits(const std::list<WatchpointHit> &watchpoints);
 
   std::vector<std::string> ChunkString(std::string str, int graph_size);
+
+  EventReply SendHeartbeat(const Heartbeat &heartbeat);
 
  private:
   std::unique_ptr<EventListener::Stub> stub_;

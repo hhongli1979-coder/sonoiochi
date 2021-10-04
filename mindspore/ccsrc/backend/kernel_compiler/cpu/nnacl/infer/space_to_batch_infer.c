@@ -26,7 +26,7 @@ int SpaceToBatchInferShape(const TensorC *const *inputs, size_t inputs_size, Ten
 
   const TensorC *input = inputs[0];
   if (input->format_ != Format_NHWC) {
-    return NNACL_ERR;
+    return NNACL_FORMAT_ERROR;
   }
   SetDataTypeFormat(outputs[0], input);
   SpaceToBatchParameter *param = (SpaceToBatchParameter *)parameter;
@@ -38,7 +38,7 @@ int SpaceToBatchInferShape(const TensorC *const *inputs, size_t inputs_size, Ten
   }
 
   int *block_shape = param->block_sizes_;
-  size_t block_shape_size = param->m_;
+  int block_shape_size = param->m_;
   int *paddings = param->paddings_;
   int padding_left = 0;
   int padding_right = 0;
@@ -49,12 +49,10 @@ int SpaceToBatchInferShape(const TensorC *const *inputs, size_t inputs_size, Ten
     block_w = block_shape[1];
   }
 
-  if (block_shape[0] == 0) {
-    return NNACL_ERR;
-  }
-  if (block_w == 0) {
-    return NNACL_ERR;
-  }
+  NNACL_CHECK_ZERO_RETURN_ERR(block_shape[0]);
+  NNACL_CHECK_ZERO_RETURN_ERR(block_w);
+  MS_CHECK_INT_MUL_NOT_OVERFLOW(block_shape[0], block_w, NNACL_ERR);
+  MS_CHECK_INT_MUL_NOT_OVERFLOW(input->shape_[kNHWC_N], block_shape[0] * block_w, NNACL_ERR);
   outputs[0]->shape_[kNHWC_N] = input->shape_[kNHWC_N] * (block_shape[0] * block_w);
   outputs[0]->shape_[kNHWC_H] = (input->shape_[kNHWC_H] + paddings[0] + paddings[1]) / block_shape[0];
   outputs[0]->shape_[kNHWC_W] = (input->shape_[kNHWC_W] + padding_left + padding_right) / block_w;

@@ -26,14 +26,16 @@
 
 namespace mindspore {
 namespace ops {
+
 AbstractBasePtr InferImplAssign(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                 const AbstractBasePtrList &args_spec_list) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  (void)CheckAndConvertUtils::CheckInteger("Assign infer", (CheckAndConvertUtils::GetRemoveMonadAbsNum(args_spec_list)),
-                                           kEqual, 2, prim_name);
+  const int64_t input_num = 2;
+  (void)CheckAndConvertUtils::CheckInteger(
+    "infer", SizeToLong(CheckAndConvertUtils::GetRemoveMonadAbsNum(args_spec_list)), kEqual, input_num, prim_name);
   auto check_types = common_valid_types;
-  check_types.emplace(kBool);
+  (void)check_types.emplace(kBool);
   auto variable_type = args_spec_list[0]->BuildType();
   auto value_type = args_spec_list[1]->BuildType();
   CheckAndConvertUtils::CheckScalarOrTensorTypesSame(std::map<std::string, TypePtr>{{"value", value_type}}, check_types,
@@ -41,7 +43,28 @@ AbstractBasePtr InferImplAssign(const abstract::AnalysisEnginePtr &, const Primi
   if (variable_type->isa<RefKeyType>()) {
     return args_spec_list[1]->Broaden();
   }
-  CheckAndConvertUtils::CheckTensorTypeValid("variable", variable_type, check_types, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("variable", variable_type, check_types, prim_name);
+
+  auto variable_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(args_spec_list[0]->BuildShape())[kShape];
+  auto value_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(args_spec_list[1]->BuildShape())[kShape];
+  if (variable_shape.size() != value_shape.size()) {
+    if (variable_shape.size() == 1 && variable_shape[0] == 1 && value_shape.empty()) {
+      return args_spec_list[0];
+    } else if (value_shape.size() == 1 && value_shape[0] == 1 && variable_shape.empty()) {
+      return args_spec_list[0];
+    } else {
+      MS_EXCEPTION(ValueError) << "For " << prim_name << ", the rank of value is " << value_shape.size()
+                               << ". It should be same with variable's rank " << variable_shape.size() << ".";
+    }
+  }
+  for (uint64_t i = 0; i < variable_shape.size(); i++) {
+    if (variable_shape[i] != value_shape[i]) {
+      MS_EXCEPTION(ValueError) << "For " << prim_name << ", the shape of value is "
+                               << args_spec_list[1]->BuildShape()->ToString()
+                               << ". It should be same with variable's shape "
+                               << args_spec_list[0]->BuildShape()->ToString() << ".";
+    }
+  }
   return args_spec_list[0];
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(Assign, prim::kPrimAssign, InferImplAssign, nullptr, true);

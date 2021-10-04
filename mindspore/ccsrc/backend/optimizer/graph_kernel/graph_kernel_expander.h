@@ -30,16 +30,21 @@ class Expander {
 };
 using ExpanderPtr = std::shared_ptr<Expander>;
 
-class DefaultExpander : public Expander {
+class PyExpander : public Expander {
  public:
   AnfNodePtr Run(const AnfNodePtr &node) override;
 
  protected:
   virtual bool ExpandJsonInfo(const AnfNodePtr &node, nlohmann::json *kernel_json);
-  virtual void EliminateRedundantParameters(const FuncGraphPtr &func_graph, AnfNodePtrList *inputs);
   virtual AnfNodePtr CreateExpandGraphKernel(const FuncGraphPtr &new_func_graph, const CNodePtr &old_node);
   virtual FuncGraphPtr CreateExpandFuncGraph(const CNodePtr &node);
 };
+
+class DefaultExpander : public PyExpander {
+ protected:
+  FuncGraphPtr CreateExpandFuncGraph(const CNodePtr &node) override;
+};
+
 class ComplexOpExpander : public DefaultExpander {
  protected:
   bool ExpandJsonInfo(const AnfNodePtr &node, nlohmann::json *kernel_json);

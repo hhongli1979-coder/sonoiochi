@@ -109,6 +109,7 @@ class ByAttrDataConverter : public DataConverter {
           return convert_func(obj, use_sig);
         }),
         attr_name_(attr_name) {}
+  ~ByAttrDataConverter() override = default;
   bool Matched(const py::object &obj) override { return py::hasattr(obj, attr_name_); }
 
  private:
@@ -226,7 +227,7 @@ ValuePtr ConvertDataClass(const py::object &obj) {
   MS_LOG(DEBUG) << "Converting dataclass";
   // Maybe the obj is dataclass define
   auto desc = py::cast<std::string>(python_adapter::CallPyObjMethod(obj, PYTHON_GET_OBJ_DESC, obj));
-  // desc has format "<class xxxx>", strip the '<' and '>' by offset 1;
+  // desc has format "<class xxxx>", strip the '<' and '>' by offset 1
   auto converted = std::make_shared<ClassObject>(obj, std::string(desc.begin() + 1, desc.end() - 1));
   return converted;
 }
@@ -325,17 +326,7 @@ ValuePtr ConvertCellObjToFuncGraph(const py::object &obj) {
     }
   }
   if (py::hasattr(obj, STAGE_NAME)) {
-    auto obj_stage = py::getattr(obj, STAGE_NAME);
-    if (py::isinstance<py::bool_>(obj_stage)) {
-      MS_LOG(EXCEPTION) << "The type of pipeline stage must be int, but got bool.";
-    }
-    if (!py::isinstance<py::int_>(obj_stage)) {
-      MS_LOG(EXCEPTION) << "The type of pipeline stage must be int.";
-    }
     auto stage = py::cast<int>(py::getattr(obj, STAGE_NAME));
-    if (stage < 0) {
-      MS_LOG(EXCEPTION) << "Pipeline stage can't be less than 0, but got: " << stage;
-    }
     func_graph->set_stage(stage);
   }
   return func_graph;
@@ -502,7 +493,7 @@ bool ConvertData(const py::object &obj, ValuePtr *const data, bool use_signature
   }
   ValuePtr converted = nullptr;
   bool matched = false;
-  auto &&converters = GetDataConverters();
+  auto converters = GetDataConverters();
   for (auto &converter : converters) {
     if (converter->Matched(obj)) {
       converted = converter->ConvertPyObject(obj, use_signature, dtype);

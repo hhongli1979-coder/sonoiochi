@@ -17,7 +17,7 @@
 #include <algorithm>
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
-#include "src/common/utils.h"
+#include "src/common/log_util.h"
 #ifdef SUPPORT_NPU
 #include "include/HiAiModelManagerType.h"
 #endif
@@ -26,11 +26,13 @@
 #endif
 
 namespace mindspore::lite {
-InnerContext::InnerContext(const Context *context) {
-  this->allocator = context->allocator;
-  this->thread_num_ = context->thread_num_;
-  this->enable_parallel_ = context->enable_parallel_;
-  SetContextDevice(context);
+namespace {
+constexpr int kDefaultParallelNum = 2;
+const constexpr int kMaxLiteContextDeviceNums = 2;
+const constexpr int kMaxInnerContextDeviceNums = 3;
+}  // namespace
+
+void InnerContext::InitDeviceFp16() {
 #if defined(ENABLE_ARM) && defined(ENABLE_FP16)
   CpuInfo cpu_info;
   device_and_pkg_support_fp16_ = cpu_info.ArmIsSupportFp16();
@@ -39,25 +41,61 @@ InnerContext::InnerContext(const Context *context) {
 #endif
 }
 
+InnerContext::InnerContext(const Context *context) {
+  if (context != nullptr) {
+    this->allocator = context->allocator;
+    this->thread_num_ = context->thread_num_;
+    this->enable_parallel_ = context->enable_parallel_;
+    this->affinity_core_list_ = context->affinity_core_list_;
+    SetContextDevice(context);
+  }
+  InitDeviceFp16();
+}
+
 void InnerContext::SetContextDevice(const Context *context) {
+  MS_ASSERT(context->device_list_.size() <= kMaxLiteContextDeviceNums);
+
+  this->device_list_.clear();
+
+  /* user set order for different device */
+  if (context->device_list_.size() < kMaxLiteContextDeviceNums) {
+    this->device_list_.push_back(context->device_list_.front());
+    return;
+  }
+
+  /* keep compatibility :
+   * if user set CPU & NPU/GPU
+   * NPU/GPU higher priority */
   bool isUserSetNPU = context->device_list_.end() !=
-                      std::find_if(context->device_list_.begin(), context->device_list_.end(),
+                      std::find_if(this->device_list_.begin(), this->device_list_.end(),
                                    [](const DeviceContext &device) { return device.device_type_ == DT_NPU; });
   bool isUserSetGPU = context->device_list_.end() !=
-                      std::find_if(context->device_list_.begin(), context->device_list_.end(),
+                      std::find_if(this->device_list_.begin(), this->device_list_.end(),
                                    [](const DeviceContext &device) { return device.device_type_ == DT_GPU; });
-  this->device_list_.clear();
+  if (isUserSetGPU == false && isUserSetNPU == false) {
+    return;
+  }
+
+  /* add GPU/NPU first */
   for (auto &device_ctx : context->device_list_) {
-    // npu/gpu server would use one core so we don't bind core to avoid competition.
-    // If user does not set npu/gpu device, we still bind core.
-    if (device_ctx.device_type_ == DT_CPU && (isUserSetNPU || (isUserSetGPU && !enable_parallel_))) {
-      auto cpu_ctx = device_ctx;
-      cpu_ctx.device_info_.cpu_device_info_.cpu_bind_mode_ = NO_BIND;
-      this->device_list_.push_back(cpu_ctx);
-    } else {
+    if (device_ctx.device_type_ != DT_CPU) {
       this->device_list_.push_back(device_ctx);
     }
   }
+
+  /* add CPU */
+  for (auto &device_ctx : context->device_list_) {
+    if (device_ctx.device_type_ == DT_CPU) {
+      if (isUserSetNPU || (isUserSetGPU && enable_parallel_ == false)) {
+        auto cpu_ctx = device_ctx;
+        cpu_ctx.device_info_.cpu_device_info_.cpu_bind_mode_ = NO_BIND;
+        this->device_list_.push_back(cpu_ctx);
+      } else {
+        this->device_list_.push_back(device_ctx);
+      }
+    }
+  }
+  return;
 }
 
 int InnerContext::Init() {
@@ -65,20 +103,29 @@ int InnerContext::Init() {
     MS_LOG(ERROR) << "Context is not valid";
     return RET_NOT_SUPPORT;
   }
-  if (this->thread_pool_ == nullptr && this->IsCpuEnabled()) {
-    int actor_parallel_thread = this->enable_parallel_ ? 2 : 1;
-    thread_pool_ = ActorThreadPool::CreateThreadPool(actor_parallel_thread, this->thread_num_);
-    if (thread_pool_ == nullptr) {
-      MS_LOG(ERROR) << "Create ThreadPool failed";
-      return RET_NULL_PTR;
+  if (this->thread_pool_ == nullptr) {
+    int actor_parallel_thread = this->enable_parallel_ ? kDefaultParallelNum : 1;
+    BindMode bind_mode = Power_NoBind;
+    if (this->IsCpuEnabled()) {
+      bind_mode = static_cast<BindMode>(this->GetCpuDeviceInfo()->cpu_bind_mode_);
     }
+
     if (this->affinity_core_list_.empty()) {
-      thread_pool_->SetCpuAffinity(
-        static_cast<BindMode>(this->device_list_.front().device_info_.cpu_device_info_.cpu_bind_mode_));
+      thread_pool_ = ActorThreadPool::CreateThreadPool(actor_parallel_thread, this->thread_num_, bind_mode);
+      if (thread_pool_ == nullptr) {
+        MS_LOG(ERROR) << "Create ThreadPool failed";
+        return RET_NULL_PTR;
+      }
     } else {
-      thread_pool_->SetCpuAffinity(this->affinity_core_list_);
+      thread_pool_ =
+        ActorThreadPool::CreateThreadPool(actor_parallel_thread, this->thread_num_, this->affinity_core_list_);
+      if (thread_pool_ == nullptr) {
+        MS_LOG(ERROR) << "Create ThreadPool failed";
+        return RET_NULL_PTR;
+      }
     }
   }
+
   if (this->allocator == nullptr) {
     this->allocator = mindspore::Allocator::Create();
     if (this->allocator == nullptr) {
@@ -110,7 +157,6 @@ int InnerContext::Init() {
 
 InnerContext::~InnerContext() {
   if (this->thread_pool_ != nullptr) {
-    thread_pool_->SetCpuAffinity(static_cast<BindMode>(NO_BIND));
     delete thread_pool_;
     this->thread_pool_ = nullptr;
   }
@@ -121,7 +167,7 @@ int InnerContext::IsValid() const {
     MS_LOG(ERROR) << "Device list is empty.";
     return RET_NOT_SUPPORT;
   }
-  if (this->device_list_.size() > 2) {
+  if (this->device_list_.size() > kMaxInnerContextDeviceNums) {
     MS_LOG(ERROR) << "Not support device list more than 2.";
     return RET_NOT_SUPPORT;
   }
@@ -131,11 +177,6 @@ int InnerContext::IsValid() const {
   }
   if (!IsAllDeviceTypeValid()) {
     MS_LOG(ERROR) << "Device type should be one of DT_CPU, DT_GPU or DT_NPU.";
-    return RET_NOT_SUPPORT;
-  }
-
-  if (!IsUserSetCpu()) {
-    MS_LOG(ERROR) << "CPU context should be set.";
     return RET_NOT_SUPPORT;
   }
 
@@ -186,6 +227,23 @@ bool InnerContext::IsGpuFloat16Enabled() const {
 
 bool InnerContext::IsCpuEnabled() const { return IsUserSetCpu(); }
 
+const CpuDeviceInfo *InnerContext::GetCpuDeviceInfo() const {
+  if (IsUserSetCpu() == false) {
+    return nullptr;
+  }
+  const DeviceInfo *device_info = nullptr;
+
+  (void)std::find_if(this->device_list_.begin(), this->device_list_.end(), [&](const DeviceContext &device) {
+    if (device.device_type_ == DeviceType::DT_CPU) {
+      device_info = &device.device_info_;
+      return true;
+    }
+    return false;
+  });
+
+  return reinterpret_cast<const CpuDeviceInfo *>(device_info);
+}
+
 bool InnerContext::IsGpuEnabled() const {
 #ifdef SUPPORT_GPU
   return IsUserSetGpu();
@@ -196,7 +254,6 @@ bool InnerContext::IsGpuEnabled() const {
 
 bool InnerContext::IsNpuEnabled() const {
 #ifdef SUPPORT_NPU
-  //  return IsUserSetNpu() && npu_manager_->IsSupportNPU();
   return IsUserSetNpu();
 #else
   return false;

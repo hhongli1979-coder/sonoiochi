@@ -31,7 +31,8 @@ AbstractBasePtr ExpandDimsInfer(const abstract::AnalysisEnginePtr &, const Primi
                                 const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  CheckAndConvertUtils::CheckInteger("input numbers", input_args.size(), kEqual, 2, prim_name);
+  const int64_t input_num = 2;
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num, prim_name);
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
@@ -41,16 +42,17 @@ AbstractBasePtr ExpandDimsInfer(const abstract::AnalysisEnginePtr &, const Primi
   auto rank = x_shape.size();
   CheckAndConvertUtils::CheckInRange<int64_t>("axis", dim_val, kIncludeBoth, {-rank - 1, rank}, prim_name);
   if (dim_val < 0) {
-    dim_val += x_shape.size() + 1;
+    dim_val += SizeToLong(x_shape.size()) + 1;
   }
   auto out_shape = x_shape;
-  out_shape.insert(out_shape.begin() + dim_val, 1, 1);
+  (void)out_shape.insert(out_shape.begin() + dim_val, 1, 1);
 
   // Infer type
-  auto x_type = input_args[0]->BuildType()->cast<TensorTypePtr>();
+  const int64_t x_index = 0;
+  auto x_type = CheckAndConvertUtils::GetInputTensorType(input_args, x_index, prim_name);
   std::set<TypePtr> valid_x_type = {kTensorType};
-  CheckAndConvertUtils::CheckSubClass("x_type", x_type, valid_x_type, prim_name);
-  return std::make_shared<abstract::AbstractTensor>(x_type->element(), out_shape);
+  (void)CheckAndConvertUtils::CheckSubClass("x_type", x_type, valid_x_type, prim_name);
+  return std::make_shared<abstract::AbstractTensor>(x_type, out_shape);
 }
 REGISTER_PRIMITIVE_C(kNameExpandDims, ExpandDims);
 }  // namespace ops

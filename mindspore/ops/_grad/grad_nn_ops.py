@@ -259,6 +259,7 @@ def get_bprop_max_pool3d_grad(self):
         kernel_size=self.kernel_size,
         strides=self.strides,
         pad_mode=self.pad_mode,
+        pad_list=self.pad_list,
         data_format=self.data_format)
 
     def bprop(x, out, dout):
@@ -316,6 +317,17 @@ def get_bprop_avg_pool_grad(self):
 
     return bprop
 
+
+@bprop_getters.register(P.AdaptiveAvgPool2D)
+def get_bprop_adaptive_avg_pool2d_grad(self):
+    """Grad definition for `AdaptiveAvgPool2D` operation."""
+    adaptive_avgpool_grad = G.AdaptiveAvgPool2DGrad()
+
+    def bprop(x, out, dout):
+        dx = adaptive_avgpool_grad(x, dout)
+        return (dx,)
+
+    return bprop
 
 @bprop_getters.register(P.AvgPool3D)
 def get_bprop_avg_pool_3d_grad(self):

@@ -16,7 +16,7 @@
 
 import copy
 import sys
-from functools import reduce
+from functools import reduce as prod_reduce
 from .model import GraphKernelUnsupportedException as GKException
 from .model import PrimLib, DataFormat as DF
 
@@ -102,57 +102,59 @@ class OpInfer:
 class _Elemwise(OpInfer):
     """Common infer for elementwise operators"""
 
-    def _broadcast_shape(self, shapes):
+    @staticmethod
+    def broadcast_shape(shapes):
         """deduce broadcast shape using same rules as numpy"""
         dim_size = max([len(shape) for shape in shapes])
         align_shapes = [[1] * (dim_size - len(shape)) + shape for shape in shapes]
         out_shape = [1] * dim_size
         for i in range(dim_size):
             for align_shape in align_shapes:
-                if align_shape[i] > 1:
-                    if out_shape[i] == 1:
-                        out_shape[i] = align_shape[i]
-                    if out_shape[i] != align_shape[i]:
-                        raise GKException("shape broadcast failed!")
+                if align_shape[i] == 1:
+                    continue
+                if out_shape[i] == 1:
+                    out_shape[i] = align_shape[i]
+                elif out_shape[i] != align_shape[i]:
+                    raise GKException("shape broadcast failed!")
         return out_shape
 
-    def _to_nz(self, default_shape):
+    @staticmethod
+    def defaultformat_to_nz(default_shape):
         """default format shape to fractal_Nz format shape"""
-        if len(default_shape) not in (1, 2):
-            raise GKException("shape is too long!")
+        more_two_d_shape, two_d_shape = default_shape[:-2], default_shape[-2:]
         # (32) or (1, 32) -> (2, 1, 1, 16)
-        if len(default_shape) == 1 or (len(default_shape) == 2 and default_shape[0] == 1):
-            shape = [default_shape[-1] // 16, 1, 1, 16]
-            if default_shape[-1] % 16 != 0:
+        if len(two_d_shape) == 1 or (len(two_d_shape) == 2 and two_d_shape[0] == 1):
+            shape = [two_d_shape[-1] // 16, 1, 1, 16]
+            if two_d_shape[-1] % 16 != 0:
                 raise GKException("should be multiplies of 16")
-            return shape
+            return more_two_d_shape + shape
         # (32, 1) -> (1, 2, 16, 1)
-        if len(default_shape) == 2 and default_shape[1] == 1:
-            shape = [1, default_shape[0] // 16, 16, 1]
-            if default_shape[0] % 16 != 0:
+        if len(two_d_shape) == 2 and two_d_shape[1] == 1:
+            shape = [1, two_d_shape[0] // 16, 16, 1]
+            if two_d_shape[0] % 16 != 0:
                 raise GKException("should be multiples of 16")
-            return shape
+            return more_two_d_shape + shape
         # (32, 48) -> (3, 2, 16, 16)
-        shape = [default_shape[1] // 16, default_shape[0] // 16, 16, 16]
-        if default_shape[0] % 16 != 0 or default_shape[1] % 16 != 0:
+        shape = [two_d_shape[1] // 16, two_d_shape[0] // 16, 16, 16]
+        if two_d_shape[0] % 16 != 0 or two_d_shape[1] % 16 != 0:
             raise GKException("should be multiples of 16")
-        return shape
+        return more_two_d_shape + shape
 
     def _infer_shape(self):
         """returns the output shape with broadcast"""
 
         # in case all inputs are default format/NHWC/NCHW
-        is_default = [input.data_format in (DF.DEFAULT, DF.NHWC, DF.NCHW) for input in self.inputs]
+        is_default = [op_input.data_format in (DF.DEFAULT, DF.NHWC, DF.NCHW) for op_input in self.inputs]
         if all(is_default):
-            return self._broadcast_shape([input.shape for input in self.inputs])
+            return self.broadcast_shape([op_input.shape for op_input in self.inputs])
 
         # in case formats are fractal_nz, default_fromat/NHWC/HCHW(optional)
-        is_default_frac_nz = [input.data_format in (DF.DEFAULT, DF.NHWC, DF.NCHW, DF.FRAC_NZ)
-                              for input in self.inputs]
+        is_default_frac_nz = [op_input.data_format in (DF.DEFAULT, DF.NHWC, DF.NCHW, DF.FRAC_NZ)
+                              for op_input in self.inputs]
         if all(is_default_frac_nz):
-            nz_shapes = [self._to_nz(input.shape) if input.data_format != DF.FRAC_NZ else input.shape
-                         for input in self.inputs]
-            return self._broadcast_shape(nz_shapes)
+            nz_shapes = [self.defaultformat_to_nz(op_input.shape) if op_input.data_format != DF.FRAC_NZ
+                         else op_input.shape for op_input in self.inputs]
+            return self.broadcast_shape(nz_shapes)
 
         raise GKException("Only support default and fractal_nz")
 
@@ -167,7 +169,7 @@ class _Reduce(OpInfer):
     """Common infer for reduction operators"""
 
     def _check(self):
-        super()._check()
+        super(_Reduce, self)._check()
         # check reduce axis in the range [-len, len)
         shape_len = len(self.inputs[0].shape)
         axis = self.attrs['reduce_axis']
@@ -214,9 +216,11 @@ class _Reshape(OpInfer):
 
 
 class Reshape(_Reshape):
+    """Reshape op infer"""
+
     def _check_shape(self):
-        size_before_reshape = reduce(lambda x, y: x * y, self.inputs[0].shape)
-        size_after_reshape = reduce(lambda x, y: x * y, self.attrs["shape"])
+        size_before_reshape = prod_reduce(lambda x, y: x * y, self.inputs[0].shape)
+        size_after_reshape = prod_reduce(lambda x, y: x * y, self.attrs["shape"])
         if size_before_reshape != size_after_reshape:
             raise GKException("The shape product before and after reshaping should be equal")
 
@@ -225,22 +229,28 @@ class Reshape(_Reshape):
 
 
 class Cast(_Elemwise):
+    """Cast op infer"""
+
     def _infer_type(self):
         return self.attrs["dst_type"]
 
 
 class InplaceAssign(_Elemwise):
+    """InplaceAssign op infer"""
+
     def _infer_shape(self):
-        return [1] if self.attrs["fake_output"] else self.inputs[2].shape
+        return self.inputs[2].shape
 
     def _infer_type(self):
         return self.inputs[2].dtype
 
     def _infer_format(self):
-        return DF.DEFAULT if self.attrs["fake_output"] else self.inputs[2].data_format
+        return self.inputs[2].data_format
 
 
 class BroadcastTo(OpInfer):
+    """BroadcastTo op infer"""
+
     def _infer_shape(self):
         return self.attrs["shape"]
 
@@ -256,6 +266,8 @@ class _CompareOp(_Elemwise):
 
 
 class CImag(OpInfer):
+    """CImag op infer"""
+
     def _check_type(self):
         if self.inputs[0].dtype != "complex64":
             raise GKException(
@@ -266,6 +278,8 @@ class CImag(OpInfer):
 
 
 class CReal(OpInfer):
+    """CReal op infer"""
+
     def _check_type(self):
         if self.inputs[0].dtype != "complex64":
             raise GKException(
@@ -276,6 +290,8 @@ class CReal(OpInfer):
 
 
 class Complex(OpInfer):
+    """Complex op infer"""
+
     def _check_type(self):
         if self.inputs[0].dtype != "float32":
             raise GKException(
@@ -288,26 +304,28 @@ class Complex(OpInfer):
 
 
 class Less(_CompareOp):
-    pass
+    """Less op infer"""
 
 
 class LessEqual(_CompareOp):
-    pass
+    """LessEqual op infer"""
 
 
 class Equal(_CompareOp):
-    pass
+    """Equal op infer"""
 
 
 class Greater(_CompareOp):
-    pass
+    """Greater op infer"""
 
 
 class GreaterEqual(_CompareOp):
-    pass
+    """GreaterEqual op infer"""
 
 
 class Select(_Elemwise):
+    """Select op infer"""
+
     def _check_type(self):
         if self.inputs[0].dtype != "bool":
             raise GKException("Select's input[0] should be a bool condition but got {}".format(self.inputs[0].dtype))
@@ -319,6 +337,7 @@ class Select(_Elemwise):
 
 
 def check_format_any(formats, checked_format):
+    """Check whether input format in formats list"""
     if not isinstance(formats, (list, tuple)):
         raise GKException("formats {} should be list or tuple, but got {}.".format(formats, type(formats)))
     if checked_format not in formats:
@@ -326,11 +345,13 @@ def check_format_any(formats, checked_format):
 
 
 def check_nd(data, nd):
+    """Check whether data are nd format"""
     if not isinstance(data, (list, tuple)) or len(data) != nd:
         raise GKException("input should be {}D list or tuple, but got {}.".format(nd, data))
 
 
 def conv_had_pad(pad_list, pad_mode):
+    """Check whether conv need to add pad"""
     if not isinstance(pad_list, (list, tuple)) or len(pad_list) != 4:
         raise GKException("pad_list should be 4D list or tuple, but got {}".format(pad_list))
     if pad_list[0] != pad_list[1] or pad_list[2] != pad_list[3]:
@@ -430,3 +451,28 @@ class UnPadAkg(OpInfer):
             raise GKException("Input dimension and pad mismatch: {}d vs {}d".format(n, len(unpad_after)))
         out_shape = [shape[i] - unpad_after[i] for i in range(n)]
         return out_shape
+
+
+class Gather(OpInfer):
+    """Gather infer"""
+
+    def _infer_shape(self):
+        input_shape = self.inputs[0].shape
+        indices_shape = self.inputs[1].shape
+        axis = self.attrs['axis']
+        output_shape = input_shape
+        indices_shape_one_dim = 1
+        for dim in indices_shape:
+            indices_shape_one_dim *= dim
+        output_shape[axis] = indices_shape_one_dim
+        return output_shape
+
+    def _infer_type(self):
+        return self.inputs[0].dtype
+
+    def _infer_format(self):
+        return self.inputs[0].data_format
+
+    def _check_type(self):
+        if self.inputs[1].dtype != "int32":
+            raise GKException("Indices dtype must be int32!")

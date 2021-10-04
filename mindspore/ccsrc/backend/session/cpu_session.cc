@@ -34,7 +34,7 @@
 #include "debug/anf_ir_dump.h"
 #include "debug/dump_proto.h"
 #include "debug/data_dump/dump_json_parser.h"
-#if (ENABLE_CPU && !_WIN32)
+#if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/util.h"
 #include "ps/ps_context.h"
 #endif
@@ -46,10 +46,12 @@
 namespace mindspore {
 namespace session {
 void CPUSession::Init(uint32_t device_id) {
+#ifndef ENABLE_SECURITY
   // Dump json config file if dump is enabled
   auto &json_parser = DumpJsonParser::GetInstance();
   json_parser.Parse();
   json_parser.CopyMSCfgJsonToDir(rank_id_);
+#endif
   InitExecutor(kCPUDevice, device_id);
 }
 
@@ -77,7 +79,7 @@ void CPUSession::Reorder(std::vector<CNodePtr> *node_list) { AnfAlgo::ReorderPos
 void CPUSession::Optimize(const std::shared_ptr<KernelGraph> &kernel_graph) {
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
-#if (ENABLE_CPU && !_WIN32)
+#if ((defined ENABLE_CPU) && (!defined _WIN32))
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode && ps::PSContext::instance()->is_ps_mode()) {
@@ -128,11 +130,11 @@ GraphId CPUSession::CompileGraphImpl(const AnfNodePtrList &lst, const AnfNodePtr
 #ifdef ENABLE_DUMP_IR
   std::string name = "graph_build." + std::to_string(graph->graph_id());
   DumpGraphParams dump_params = {true, static_cast<int>(kWholeStack)};
-  mindspore::RDR::RecordAnfGraph(SubModuleId::SM_SESSION, name, graph, dump_params, ".ir");
+  (void)mindspore::RDR::RecordAnfGraph(SubModuleId::SM_SESSION, name, graph, dump_params, ".ir");
 
   const std::vector<CNodePtr> &exec_order = graph->execution_order();
   std::string exec_order_name = "graph_exec_order." + std::to_string(graph->graph_id());
-  mindspore::RDR::RecordGraphExecOrder(SubModuleId::SM_SESSION, exec_order_name, exec_order);
+  (void)mindspore::RDR::RecordGraphExecOrder(SubModuleId::SM_SESSION, exec_order_name, exec_order);
 #endif
 
   // runtime init
@@ -161,7 +163,8 @@ void CPUSession::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_graph,
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto &input_nodes = kernel_graph->inputs();
   if (input_nodes.size() != inputs_const.size()) {
-    MS_LOG(EXCEPTION) << "Input size not equal to input node size!";
+    MS_LOG(EXCEPTION) << "Input size " << inputs_const.size() << " is not equal to input node size "
+                      << input_nodes.size();
   }
   for (size_t input_idx = 0; input_idx < input_nodes.size(); ++input_idx) {
     auto &input_node = input_nodes[input_idx];
@@ -193,13 +196,13 @@ void CPUSession::PreExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_grap
   MS_LOG(INFO) << "Bind input output address";
   runtime_.BindInputOutput(kernel_graph.get(), inputs, outputs);
 
-#if (ENABLE_CPU && !_WIN32)
+#if ((defined ENABLE_CPU) && (!defined _WIN32))
   InitPSParamAndOptim(kernel_graph, inputs);
 #endif
 }
 
 void CPUSession::PostExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_graph,
-                                  const std::vector<tensor::TensorPtr> &inputs, VectorRef *const outputs) {
+                                  const std::vector<tensor::TensorPtr> &, VectorRef *const) {
   Summary(kernel_graph.get());
 }
 
@@ -210,21 +213,27 @@ void CPUSession::ExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_graph) 
   }
 }
 
-void CPUSession::BuildOpImpl(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
-                             const std::vector<tensor::TensorPtr> &input_tensors,
-                             const std::vector<int64_t> &tensors_mask) {
+KernelGraphPtr CPUSession::BuildOpImpl(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
+                                       const std::vector<tensor::TensorPtr> &input_tensors,
+                                       const std::vector<int64_t> &tensors_mask) {
   // Check if the graph cache exists.
-  if (run_op_graphs_.find(graph_info) != run_op_graphs_.end()) {
-    return;
+  auto it = run_op_graphs_.find(graph_info);
+  if (it != run_op_graphs_.end()) {
+    return it->second;
   }
+
   // Prepare the graph
-  auto kernel_graph = ConstructSingleOpGraph(op_run_info, input_tensors, tensors_mask);
+  const auto &kernel_graph = ConstructSingleOpGraph(op_run_info, input_tensors, tensors_mask);
   MS_EXCEPTION_IF_NULL(kernel_graph);
   SetKernelInfo(kernel_graph.get());
   Optimize(kernel_graph);
   BuildKernel(kernel_graph.get());
   ProcessCast(kernel_graph);
-  run_op_graphs_[graph_info] = kernel_graph;
+  auto enable_op_graph_cache = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE);
+  if (enable_op_graph_cache) {
+    run_op_graphs_[graph_info] = kernel_graph;
+  }
+  return kernel_graph;
 }
 
 void CPUSession::SetOutputFlags(const VectorRef &base_ref) {
@@ -253,17 +262,19 @@ void CPUSession::UpdateDynamicOutputShape(const std::map<tensor::TensorPtr, Kern
   }
 }
 
+void CPUSession::RunOpImplOrigin(const GraphInfo &graph_info, OpRunInfo *op_run_info,
+                                 std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
+                                 const std::vector<int64_t> &tensors_mask) {
+  RunOpImpl(graph_info, op_run_info, input_tensors, outputs, tensors_mask);
+}
+
 void CPUSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info,
                            std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
                            const std::vector<int64_t> &tensors_mask) {
   MS_EXCEPTION_IF_NULL(input_tensors);
   MS_EXCEPTION_IF_NULL(op_run_info);
-  BuildOpImpl(*op_run_info, graph_info, *input_tensors, tensors_mask);
+  const auto &kernel_graph = BuildOpImpl(*op_run_info, graph_info, *input_tensors, tensors_mask);
   EraseValueNodeTensor(tensors_mask, input_tensors);
-
-  auto kernel_graph = run_op_graphs_[graph_info];
-  MS_EXCEPTION_IF_NULL(kernel_graph);
-
   // Remove reorder after PS feature finish adapting push/pull in auto_monad.
   auto execution_order = kernel_graph->execution_order();
   Reorder(&execution_order);

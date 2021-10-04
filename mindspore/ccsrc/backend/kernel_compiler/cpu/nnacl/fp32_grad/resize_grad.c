@@ -16,14 +16,16 @@
 #include "nnacl/fp32_grad/resize_grad.h"
 #include <math.h>
 #include "nnacl/infer/common_infer.h"
+#include "nnacl/errorcode.h"
 
-void ResizeNearestNeighborGrad(const float *in_addr, float *out_addr, int batch_size, int channel, int format,
-                               const ResizeGradParameter *param) {
+int ResizeNearestNeighborGrad(const float *in_addr, float *out_addr, int batch_size, int channel, int format,
+                              const ResizeGradParameter *param) {
   bool align_corners = param->align_corners_;
   size_t in_hw_size = param->in_width_ * param->in_height_;
   size_t out_hw_size = param->out_width_ * param->out_height_;
 
   if (format == Format_NHWC) {
+    NNACL_CHECK_ZERO_RETURN_ERR(param->in_width_);
     for (int32_t b = 0; b < batch_size; ++b) {
       for (size_t i = 0; i < in_hw_size; ++i) {
         size_t in_y = i / param->in_width_;
@@ -62,14 +64,16 @@ void ResizeNearestNeighborGrad(const float *in_addr, float *out_addr, int batch_
       }
     }
   }
+  return NNACL_OK;
 }
 
-void ResizeBiLinearGrad(const float *in_addr, float *out_addr, int batch_size, int channel, int format,
-                        const ResizeGradParameter *param) {
+int ResizeBiLinearGrad(const float *in_addr, float *out_addr, int batch_size, int channel, int format,
+                       const ResizeGradParameter *param) {
   size_t in_hw_size = param->in_width_ * param->in_height_;
   size_t out_hw_size = param->out_width_ * param->out_height_;
 
   if (format == Format_NHWC) {
+    NNACL_CHECK_ZERO_RETURN_ERR(param->in_width_);
     for (int32_t b = 0; b < batch_size; ++b) {
       for (size_t i = 0; i < in_hw_size; ++i) {
         size_t h = i / param->in_width_;
@@ -79,13 +83,13 @@ void ResizeBiLinearGrad(const float *in_addr, float *out_addr, int batch_size, i
           size_t top_y_index = MSMAX((size_t)(floorf(in_y)), (size_t)(0));
           size_t bottom_y_index = MSMIN((size_t)(ceilf(in_y)), param->out_height_ - 1);
           float y_lerp = in_y - floorf(in_y);
-          float inverse_y_lerp = 1.0 - y_lerp;
+          const float inverse_y_lerp = 1.0 - y_lerp;
 
           float in_x = (float)w * param->width_scale_;
           size_t left_x_index = MSMAX((size_t)(floorf(in_x)), (size_t)(0));
           size_t right_x_index = MSMIN((size_t)(ceilf(in_x)), param->out_width_ - 1);
           float x_lerp = in_x - floorf(in_x);
-          float inverse_x_lerp = 1.0 - x_lerp;
+          const float inverse_x_lerp = 1.0 - x_lerp;
 
           size_t in_offset = h * (param->in_width_ * channel) + (w * channel) + c;
           size_t out_offset_top_y_left_x = top_y_index * (param->out_width_ * channel) + (left_x_index * channel) + c;
@@ -141,4 +145,5 @@ void ResizeBiLinearGrad(const float *in_addr, float *out_addr, int batch_size, i
       }
     }
   }
+  return NNACL_OK;
 }

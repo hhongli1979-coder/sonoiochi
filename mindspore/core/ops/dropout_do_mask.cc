@@ -60,7 +60,7 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
     MS_EXCEPTION(ValueError) << "DropoutDoMask input mask do not match input,  input_x shape: " << x_shape->ToString()
                              << ", mask shape: " << mask_shape->ToString();
   }
-  auto keep_prop = input_args[2];
+  auto keep_prop = input_args[kInputIndex2];
   if (keep_prop->isa<abstract::AbstractTensor>()) {
     auto keep_prop_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(keep_prop->BuildShape())[kShape];
     if (!keep_prop_shape.empty()) {
@@ -72,14 +72,15 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
 
 TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto op_name = primitive->name();
-  auto keep_prop = input_args[2];
+  auto keep_prop = input_args[kInputIndex2];
   MS_EXCEPTION_IF_NULL(keep_prop);
   auto keep_prop_value = keep_prop->BuildValue();
   MS_EXCEPTION_IF_NULL(keep_prop_value);
 
   if (keep_prop->isa<abstract::AbstractTensor>()) {
     const std::set<TypePtr> keep_prop_valid_types = {kFloat16, kFloat32, kFloat64};
-    CheckAndConvertUtils::CheckTensorTypeValid("keep prop", keep_prop->BuildType(), keep_prop_valid_types, op_name);
+    (void)CheckAndConvertUtils::CheckTensorTypeValid("keep prop", keep_prop->BuildType(), keep_prop_valid_types,
+                                                     op_name);
     if (keep_prop_value->isa<tensor::Tensor>()) {
       auto keep_prop_tensor = keep_prop_value->cast<tensor::TensorPtr>();
       MS_EXCEPTION_IF_NULL(keep_prop_tensor);
@@ -106,7 +107,7 @@ TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBaseP
     MS_EXCEPTION(TypeError) << "The DropoutDoMask's keep_prop input must be a float number or tensor.";
   }
 
-  CheckAndConvertUtils::CheckTensorTypeValid("inputs", input_args[1]->BuildType(), {kUInt8}, op_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("inputs", input_args[1]->BuildType(), {kUInt8}, op_name);
   const std::set<TypePtr> input_valid_types = {kFloat16, kFloat32, kInt32};
   return CheckAndConvertUtils::CheckTensorTypeValid("inputs", input_args[0]->BuildType(), input_valid_types, op_name);
 }
@@ -115,7 +116,9 @@ TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBaseP
 AbstractBasePtr DropoutDoMaskInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                    const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  CheckAndConvertUtils::CheckInteger("infer shape", input_args.size(), kGreaterEqual, 3, primitive->name());
+  const int64_t input_num = 3;
+  (void)CheckAndConvertUtils::CheckInteger("infer shape", SizeToLong(input_args.size()), kGreaterEqual, input_num,
+                                           primitive->name());
   return abstract::MakeAbstract(InferShape(primitive, input_args), InferType(primitive, input_args));
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(DropoutDoMask, prim::kPrimDropoutDoMask, DropoutDoMaskInfer, nullptr, true);

@@ -15,7 +15,6 @@
  */
 
 #include <unistd.h>
-
 #include "minddata/dataset/text/ir/kernels/text_ir.h"
 
 #ifndef _WIN32
@@ -169,7 +168,7 @@ Status JiebaTokenizerOperation::AddWord(const std::string &word, int64_t freq) {
 // LookupOperation
 // DataType data_type - required for C++ API
 LookupOperation::LookupOperation(const std::shared_ptr<Vocab> &vocab, const std::optional<std::string> &unknown_token,
-                                 DataType data_type)
+                                 const DataType &data_type)
     : vocab_(vocab), unknown_token_(unknown_token), default_id_(Vocab::kNoTokenExists), data_type_(data_type) {}
 
 // std::string data_type - required for Pybind
@@ -316,7 +315,9 @@ Status SentencePieceTokenizerOperation::ValidateParams() {
       RETURN_STATUS_SYNTAX_ERROR(err_msg);
     }
   } else {
-    Path vocab_file(vocab_path_);
+    std::string real_vocab_path;
+    RETURN_IF_NOT_OK(Path::RealPath(vocab_path_, real_vocab_path));
+    Path vocab_file(real_vocab_path);
     if (!vocab_file.Exists() || vocab_file.IsDirectory()) {
       std::string err_msg = "SentencePieceTokenizer : vocab file: [" + vocab_path_ + "] is invalid or does not exist.";
       MS_LOG(ERROR) << err_msg;
@@ -364,10 +365,10 @@ std::shared_ptr<TensorOp> SlidingWindowOperation::Build() {
 
 // ToNumberOperation
 // DataType data_type - required for C++ API
-ToNumberOperation::ToNumberOperation(DataType data_type) : data_type_(data_type) {}
+ToNumberOperation::ToNumberOperation(const DataType &data_type) : data_type_(data_type) {}
 
 // std::string data_type - required for Pybind
-ToNumberOperation::ToNumberOperation(std::string data_type) {
+ToNumberOperation::ToNumberOperation(const std::string &data_type) {
   // Convert from string to DEType
   DataType temp_data_type(data_type);
   data_type_ = temp_data_type;
@@ -393,6 +394,13 @@ Status ToNumberOperation::to_json(nlohmann::json *out_json) {
   nlohmann::json args;
   args["data_type"] = data_type_.ToString();
   *out_json = args;
+  return Status::OK();
+}
+
+Status ToNumberOperation::from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation) {
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("data_type") != op_params.end(), "Failed to find data_type");
+  std::string data_type = op_params["data_type"];
+  *operation = std::make_shared<text::ToNumberOperation>(data_type);
   return Status::OK();
 }
 

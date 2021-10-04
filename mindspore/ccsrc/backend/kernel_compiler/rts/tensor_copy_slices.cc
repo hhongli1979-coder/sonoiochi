@@ -30,6 +30,7 @@
 using mindspore::ge::model_runner::MemcpyAsyncTaskInfo;
 namespace mindspore {
 namespace kernel {
+constexpr auto kTensorCopySlicesInputSize = 2;
 TensorCopySlices::TensorCopySlices() {}
 
 TensorCopySlices::~TensorCopySlices() {}
@@ -75,7 +76,7 @@ bool TensorCopySlices::Init(const mindspore::AnfNodePtr &anf_node) {
 
   CheckSliceValid(begin, end, strides, input_shape_);
   auto dim_offset = CalDimOffset(input_shape_);
-  offset_ = CalOffset(begin, end, strides, dim_offset) * abstract::TypeIdSize(input_type_id_);
+  offset_ = CalOffset(begin, end, dim_offset) * abstract::TypeIdSize(input_type_id_);
   copy_size_ = GetCopySize(dim_offset, begin, end) * abstract::TypeIdSize(input_type_id_);
   return true;
 }
@@ -84,7 +85,7 @@ void TensorCopySlices::GetInputOutputInfo(const AnfNodePtr &anf_node) {
   MS_EXCEPTION_IF_NULL(anf_node);
   size_t input_size = AnfAlgo::GetInputTensorNum(anf_node);
   if (input_size != 2) {
-    MS_LOG(EXCEPTION) << "TensorCopySlices input size is not 2";
+    MS_LOG(EXCEPTION) << "TensorCopySlices input size is not 2, got " << input_size;
   }
   input_type_id_ = AnfAlgo::GetPrevNodeOutputDeviceDataType(anf_node, 0);
   update_type_id_ = AnfAlgo::GetPrevNodeOutputDeviceDataType(anf_node, 0);
@@ -102,19 +103,19 @@ void TensorCopySlices::GetInputOutputInfo(const AnfNodePtr &anf_node) {
   CastShapeSizeToLong(output_shape, &output_shape_);
 }
 
-void *TensorCopySlices::VoidPointerOffset(void *ptr, size_t offset) {
+void *TensorCopySlices::VoidPointerOffset(void *ptr, size_t offset) const {
   return reinterpret_cast<uint8_t *>(ptr) + offset;
 }
 
 void TensorCopySlices::GetInputOutputTotalCount(const AnfNodePtr &anf_node) {
   MS_EXCEPTION_IF_NULL(anf_node);
   size_t input_size = AnfAlgo::GetInputTensorNum(anf_node);
-  if (input_size != 2) {
+  if (input_size != kTensorCopySlicesInputSize) {
     MS_LOG(EXCEPTION) << "TensorCopySlices input size is not 2";
   }
 
   auto input_shape = AnfAlgo::GetInputDeviceShape(anf_node, 0);
-  size_t total_size = std::accumulate(input_shape.begin(), input_shape.end(), 1, std::multiplies<>());
+  size_t total_size = std::accumulate(input_shape.begin(), input_shape.end(), (size_t)1, std::multiplies<>());
   total_size *= abstract::TypeIdSize(input_type_id_);
   MS_LOG(INFO) << "TensorCopySlices size[" << total_size << "]";
   // Shape and DType of input0 and output0 are same.
@@ -122,7 +123,7 @@ void TensorCopySlices::GetInputOutputTotalCount(const AnfNodePtr &anf_node) {
   output_size_list_.emplace_back(total_size);
 
   auto update_shape = AnfAlgo::GetInputDeviceShape(anf_node, 1);
-  size_t update_size = std::accumulate(update_shape.begin(), update_shape.end(), 1, std::multiplies<>());
+  size_t update_size = std::accumulate(update_shape.begin(), update_shape.end(), (size_t)1, std::multiplies<>());
   update_size *= abstract::TypeIdSize(update_type_id_);
   input_size_list_.emplace_back(update_size);
 }
@@ -137,7 +138,8 @@ std::vector<TaskInfoPtr> TensorCopySlices::GenTask(const std::vector<AddressPtr>
     MS_LOG(EXCEPTION) << "outputs size is not 1.";
   }
   if (outputs[0]->size != inputs[0]->size) {
-    MS_LOG(EXCEPTION) << "TensorCopySlices input size and output size not equal.";
+    MS_LOG(EXCEPTION) << "TensorCopySlices input size " << inputs[0]->size << " is not equal to output size "
+                      << outputs[0]->size;
   }
 
   stream_id_ = stream_id;

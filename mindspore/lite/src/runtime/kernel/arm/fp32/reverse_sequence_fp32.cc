@@ -19,31 +19,38 @@
 #include "include/errorcode.h"
 
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_ReverseSequence;
 
 namespace mindspore::kernel {
 int ReverseSequenceCPUKernel::Init() {
+  MS_CHECK_TRUE_RET(in_tensors_.size() == kInputSize1, RET_ERROR);
+  MS_CHECK_TRUE_RET(out_tensors_.size() == 1, RET_ERROR);
+  CHECK_NULL_RETURN(in_tensors_[0]);
+  CHECK_NULL_RETURN(in_tensors_[1]);
+  CHECK_NULL_RETURN(out_tensors_[0]);
+  CHECK_NULL_RETURN(op_parameter_);
   if (!InferShapeDone()) {
     return RET_OK;
   }
   return ReSize();
 }
 
-void ReverseSequenceCPUKernel::ConvertAxisToPositive(const std::vector<int> shape, int *axis) {
+void ReverseSequenceCPUKernel::ConvertAxisToPositive(const std::vector<int> shape, int *axis) const {
   if (axis != nullptr && *axis < 0) {
     *axis += static_cast<int>(shape.size());
   }
 }
 
-int ReverseSequenceCPUKernel::CalcCountPreAxis(const std::vector<int> shape, int axis) {
+int ReverseSequenceCPUKernel::CalcCountPreAxis(const std::vector<int> shape, int axis) const {
   int count = 1;
   for (int i = 0; i < axis; ++i) {
     count *= shape.at(i);
   }
   return count;
 }
-int ReverseSequenceCPUKernel::CalcCountAfterAxis(const std::vector<int> shape, int axis) {
+int ReverseSequenceCPUKernel::CalcCountAfterAxis(const std::vector<int> shape, int axis) const {
   int count = 1;
   for (size_t i = axis + 1; i < shape.size(); ++i) {
     count *= shape.at(i);
@@ -54,8 +61,6 @@ int ReverseSequenceCPUKernel::CalcCountAfterAxis(const std::vector<int> shape, i
 int ReverseSequenceCPUKernel::ReSize() {
   auto input0 = in_tensors_.at(0);
   auto output = out_tensors_.at(0);
-  MS_ASSERT(input0 != nullptr);
-  MS_ASSERT(output != nullptr);
 
   auto para = reinterpret_cast<ReverseSequenceParameter *>(op_parameter_);
 
@@ -91,11 +96,11 @@ int ReverseSequenceCPUKernel::Run() {
   void *input1 = in_tensors_.at(1)->MutableData();
   float *output = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
   ReverseSequenceParameter *param = reinterpret_cast<ReverseSequenceParameter *>(op_parameter_);
-  MS_ASSERT(param);
+  CHECK_NULL_RETURN(param);
   param->is_seq_length_int32_ = in_tensors_.at(1)->data_type() == kNumberTypeInt32;
-  MS_ASSERT(input0);
-  MS_ASSERT(input1);
-  MS_ASSERT(output);
+  CHECK_NULL_RETURN(input0);
+  CHECK_NULL_RETURN(input1);
+  CHECK_NULL_RETURN(output);
   ReverseSequence(input0, input1, output, param);
   return RET_OK;
 }

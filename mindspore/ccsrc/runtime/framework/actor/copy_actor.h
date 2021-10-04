@@ -32,62 +32,39 @@ namespace runtime {
 using mindspore::device::DeviceContext;
 
 // The copy actor is used to receive the device tensors and control info to copy data between input device tensor and
-// output device tensor. The processing flow is RunOpData/RunOpControl -> CheckCopyCondition -> SendMemoryAllocReq
+// output device tensor. The processing flow is RunOpData/RunOpControl -> CheckRunningCondition -> SendMemoryAllocReq
 // -> OnMemoryAllocFinish -> Copy -> SendMemoryFreeReq -> SendOutput.
 class CopyActor : public MemoryAwareActor {
  public:
   CopyActor(const std::string &name, const AID &memory_manager_aid)
-      : MemoryAwareActor(name),
-        memory_manager_aid_(memory_manager_aid),
-        input_datas_num_(0),
-        input_controls_num_(0),
-        output_(nullptr) {}
+      : MemoryAwareActor(name, KernelTransformType::kCopyActor, nullptr, memory_manager_aid), output_(nullptr) {}
   ~CopyActor() override = default;
 
   void Init() override;
 
   // The copy actor run when receive the input data.
-  void RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *context) override;
+  void RunOpData(OpData<DeviceTensor> *const input_data, OpContext<DeviceTensor> *const context) override;
   // The copy actor run when receive the input control.
-  void RunOpControl(AID *input_control, OpContext<DeviceTensor> *context) override;
+  void RunOpControl(AID *const input_control, OpContext<DeviceTensor> *const context) override;
 
   // The memory related operation interface.
-  void SendMemoryAllocReq(OpContext<DeviceTensor> *context) override;
-  void SendMemoryFreeReq(OpContext<DeviceTensor> *context) override;
+  void SendMemoryAllocReq(OpContext<DeviceTensor> *const context) override;
+  void SendMemoryFreeReq(OpContext<DeviceTensor> *const context) override;
   // The copy processing after memory alloc finished.
-  void OnMemoryAllocFinish(OpContext<DeviceTensor> *context) override;
+  void OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) override;
 
  private:
   friend class GraphScheduler;
 
-  // Check whether satisfy the condition for copy.
-  bool CheckCopyCondition(OpContext<DeviceTensor> *context) const;
   // Fetch the device tensor for copy.
-  void FetchDeviceTensor(OpContext<DeviceTensor> *context);
+  void FetchDeviceTensor(OpContext<DeviceTensor> *const context);
 
   // Send output data and output controls when finish copy.
-  void SendOutput(OpContext<DeviceTensor> *context) const;
-  // Erase input data and input controls when finish copy.
-  void EraseInput(OpContext<DeviceTensor> *context);
+  void SendOutput(OpContext<DeviceTensor> *const context) const;
 
-  // The id of memory manager actor. Send message to it for alloc and free memory during the copy.
-  const AID memory_manager_aid_;
-
-  // The dependent input data number.
-  size_t input_datas_num_;
-  // The dependent input controls number.
-  size_t input_controls_num_;
-
-  // Pair<index, anfNode> points to the dependent device tensor store, anfNode is the key of the device tensor store.
-  std::pair<size_t, AnfNode *> device_tensor_store_key_;
-
-  // The device interface for copy.
-  const DeviceContext *input_device_context_;
-  const DeviceContext *output_device_context_;
-
-  // The input device tensor is saved from the input data or fetched by device_tensor_store_key_.
+  // The input device tensor is saved from the input data or fetched by device_tensor_store_keys_.
   std::vector<DeviceTensor *> input_device_tensor_;
-  // The output device tensor is saved from the output or fetched by device_tensor_store_key_.
+  // The output device tensor is saved from the output or fetched by device_tensor_store_keys_.
   std::vector<DeviceTensor *> output_device_tensor_;
 
   //  The output_data_ corresponds to the output_data_arrows_ one by one.

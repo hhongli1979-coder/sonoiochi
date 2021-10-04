@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,22 +29,25 @@ void ExpFusion::Init(const float base, const float scale, const float shift) {
   this->set_shift(shift);
 }
 
-void ExpFusion::set_base(const float base) { this->AddAttr(kBase, MakeValue(base)); }
+void ExpFusion::set_base(const float base) { (void)this->AddAttr(kBase, MakeValue(base)); }
 
-void ExpFusion::set_scale(const float scale) { this->AddAttr(kScale, MakeValue(scale)); }
+void ExpFusion::set_scale(const float scale) { (void)this->AddAttr(kScale, MakeValue(scale)); }
 
-void ExpFusion::set_shift(const float shift) { this->AddAttr(kShift, MakeValue(shift)); }
+void ExpFusion::set_shift(const float shift) { (void)this->AddAttr(kShift, MakeValue(shift)); }
 
 float ExpFusion::get_base() const {
   auto value_ptr = GetAttr(kBase);
+  MS_EXCEPTION_IF_NULL(value_ptr);
   return GetValue<float>(value_ptr);
 }
 float ExpFusion::get_scale() const {
   auto value_ptr = GetAttr(kScale);
+  MS_EXCEPTION_IF_NULL(value_ptr);
   return GetValue<float>(value_ptr);
 }
 float ExpFusion::get_shift() const {
   auto value_ptr = GetAttr(kShift);
+  MS_EXCEPTION_IF_NULL(value_ptr);
   return GetValue<float>(value_ptr);
 }
 

@@ -37,7 +37,7 @@ constexpr char kUniformAugOperation[] = "UniformAug";
 
 class UniformAugOperation : public TensorOperation {
  public:
-  explicit UniformAugOperation(std::vector<std::shared_ptr<TensorOperation>> transforms, int32_t num_ops);
+  explicit UniformAugOperation(const std::vector<std::shared_ptr<TensorOperation>> &transforms, int32_t num_ops);
 
   ~UniformAugOperation();
 
@@ -48,6 +48,8 @@ class UniformAugOperation : public TensorOperation {
   std::string Name() const override;
 
   Status to_json(nlohmann::json *out_json) override;
+
+  static Status from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation);
 
  private:
   std::vector<std::shared_ptr<TensorOperation>> transforms_;

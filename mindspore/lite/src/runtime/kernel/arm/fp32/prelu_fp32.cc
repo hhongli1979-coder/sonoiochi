@@ -37,6 +37,8 @@ static int PReluRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) 
 }
 
 int PReluCPUKernel::Init() {
+  CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
   if (in_tensors_[1]->ElementsNum() == 1) {
     prelu_param_->channelShared = true;
   } else {
@@ -50,6 +52,10 @@ int PReluCPUKernel::Init() {
 
 int PReluCPUKernel::DoExcute(int task_id) {
   int thread_num = prelu_param_->op_parameter_.thread_num_;
+  if (thread_num == 0) {
+    MS_LOG(ERROR) << "thread_num is 0!";
+    return RET_ERROR;
+  }
   if (prelu_param_->channelShared) {
     int step = UP_DIV(prelu_param_->input_num_, thread_num);
     int start = task_id * step;
@@ -85,11 +91,12 @@ int PReluCPUKernel::Run() {
   auto input_tensor = in_tensors_[0];
   input_data_ = reinterpret_cast<float *>(input_tensor->data_c());
   output_data_ = reinterpret_cast<float *>(out_tensors_.at(kOutputIndex)->data_c());
-  MS_ASSERT(input_data_);
-  MS_ASSERT(output_data_);
+  CHECK_NULL_RETURN(input_data_);
+  CHECK_NULL_RETURN(output_data_);
 
   // negative slope tensor
   auto negative_slope_tensor = in_tensors_.at(1);
+  CHECK_NULL_RETURN(negative_slope_tensor->data_c());
   prelu_param_->slope_ = reinterpret_cast<float *>(negative_slope_tensor->data_c());
 
   auto ret = ParallelLaunch(this->ms_context_, PReluRun, this, prelu_param_->op_parameter_.thread_num_);

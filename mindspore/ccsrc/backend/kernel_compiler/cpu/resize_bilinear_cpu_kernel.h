@@ -41,14 +41,14 @@ class ResizeBilinearCPUKernel : public CPUKernel {
  private:
   void CheckParam(const CNodePtr &kernel_node);
   TypeId dtype_{kTypeUnknown};
-  bool align_corners_ = false;
-  float height_scale;
-  float width_scale;
+  bool align_corners_{false};
+  float height_scale{1.0};
+  float width_scale{1.0};
   std::vector<int64_t> size_;
   std::vector<size_t> shape_;
 };
 
-MS_REG_CPU_KERNEL(ResizeBilinear, KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat32),
+MS_REG_CPU_KERNEL(ResizeBilinear, KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
                   ResizeBilinearCPUKernel);
 
 MS_REG_CPU_KERNEL(ResizeBilinear, KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),

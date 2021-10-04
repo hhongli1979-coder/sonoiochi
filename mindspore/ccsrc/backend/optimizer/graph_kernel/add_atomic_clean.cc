@@ -52,10 +52,10 @@ std::set<int64_t> GetUniqReduceAxes(const AnfNodePtr &node, bool is_ascend = fal
   auto axis_vec = GetReduceAxis(node);
   if (axis_vec.empty()) {
     for (size_t i = 0; i < src_shape_vec.size(); ++i) {
-      axis_vec.push_back(i);
+      (void)axis_vec.emplace_back(i);
     }
   } else {
-    std::transform(axis_vec.begin(), axis_vec.end(), axis_vec.begin(), [&src_shape_vec](int64_t axis) -> int64_t {
+    (void)std::transform(axis_vec.begin(), axis_vec.end(), axis_vec.begin(), [&src_shape_vec](int64_t axis) -> int64_t {
       return axis < 0 ? axis + SizeToLong(src_shape_vec.size()) : axis;
     });
   }
@@ -81,7 +81,7 @@ bool HaveReduceInPredecessors(const AnfNodePtr &node) {
     }
 
     auto n_inputs = n->cast<CNodePtr>()->inputs();
-    std::for_each(n_inputs.cbegin() + 1, n_inputs.cend(), [&st](const AnfNodePtr &n) -> void { st.push(n); });
+    (void)std::for_each(n_inputs.cbegin() + 1, n_inputs.cend(), [&st](const AnfNodePtr &n) -> void { st.push(n); });
   }
 
   return false;
@@ -114,21 +114,21 @@ bool AtomicAddChecker::FindCandidate(const AnfNodePtr &anf_node) {
   // Rule: Only one ReduceSum inside sub-graph.
   auto real_return_node = sub_graph->get_return()->input(kFirstDataInputIndex);
   if (IsPrimitiveCNode(real_return_node, prim::kPrimMakeTuple)) {
-    size_t reduce_cnt = 0;
+    size_t target_cnt = 0;
     const auto &inputs = real_return_node->cast<CNodePtr>()->inputs();
     for (size_t i = 1; i < inputs.size(); ++i) {
-      if (IsPrimitiveCNode(inputs[i], prim::kPrimReduceSum)) {
+      if (IsPrimitiveCNode(inputs[i], target_type_)) {
         atomic_add_info_.atomic_add_node = inputs[i]->cast<CNodePtr>();
         atomic_add_info_.reduce_real_output_index = i - 1;
-        reduce_cnt++;
+        target_cnt++;
       }
     }
 
-    if (reduce_cnt != 1) {
+    if (target_cnt != 1) {
       return false;
     }
     atomic_add_info_.real_output_num = inputs.size() - 1;
-  } else if (IsPrimitiveCNode(real_return_node, prim::kPrimReduceSum)) {
+  } else if (IsPrimitiveCNode(real_return_node, target_type_)) {
     atomic_add_info_.atomic_add_node = real_return_node->cast<CNodePtr>();
     atomic_add_info_.real_output_num = 1;
   } else {
@@ -175,9 +175,9 @@ bool AtomicAddCheckerGPU::SuitableForAtomicAdd(const AnfNodePtr &node) {
   // For reduce whose last dim is reduced (including all-reduce),
   // it is suitable for atomic add only the reduce num is greater than or equal to 1024.
   if (axis_set.count(src_shape_vec.size() - 1) != 0) {
-    size_t reduce_size =
-      std::accumulate(axis_set.begin(), axis_set.end(), LongToSize(1),
-                      [&src_shape_vec](size_t size, int64_t axis) { return size * LongToSize(src_shape_vec[axis]); });
+    size_t reduce_size = std::accumulate(
+      axis_set.begin(), axis_set.end(), LongToSize(1),
+      [&src_shape_vec](size_t size, int64_t axis) { return size * LongToSize(src_shape_vec[LongToSize(axis)]); });
     return reduce_size >= 1024;
   }
 
@@ -212,8 +212,8 @@ bool AtomicAddCheckerAscend::SuitableForAtomicAdd(const AnfNodePtr &node) {
   }
 
   // If the non-reduce axis cannot make full use of multi-core, enable atomic addition
-  auto processor_core_num = 32;
-  auto start_non_reduce_dim = 1;
+  constexpr auto processor_core_num = 32LL;
+  auto start_non_reduce_dim = 1LL;
   for (size_t i = 0; i < src_shape_vec.size(); ++i) {
     auto dim = src_shape_vec[i];
     if (reduce_axis_set.count(i)) {
@@ -230,7 +230,7 @@ bool AtomicAddCheckerAscend::SuitableForAtomicAdd(const AnfNodePtr &node) {
 
 void AtomicCleanInsertter::CorrectKernelBuildInfo(const AnfNodePtr &composite_node, const AnfNodePtr &new_input) {
   // Change kernel build info.
-  auto kernel_info = static_cast<device::KernelInfo *>(composite_node->kernel_info());
+  auto kernel_info = dynamic_cast<device::KernelInfo *>(composite_node->kernel_info());
   MS_EXCEPTION_IF_NULL(kernel_info);
   const auto &origin_kernel_build_info = kernel_info->GetMutableSelectKernelBuildInfo();
   auto origin_inputs_format = origin_kernel_build_info->GetAllInputFormats();
@@ -385,6 +385,7 @@ CNodePtr AtomicCleanInsertter::InsertUpdateState(const KernelGraphPtr &main_grap
   u->set_abstract(kUMonad->ToAbstract());
   AnfNodePtrList update_state_inputs = {NewValueNode(prim::kPrimUpdateState), u, composite_node};
   auto update_state_cnode = main_graph->NewCNode(update_state_inputs);
+  update_state_cnode->set_abstract(kUMonad->ToAbstract());
   main_graph->AddNode(update_state_cnode);
   return update_state_cnode;
 }
@@ -448,8 +449,8 @@ std::vector<std::pair<AnfNodePtr, int> > AtomicCleanInsertter::FindOriginCNodeUs
   std::vector<std::pair<AnfNodePtr, int> > reduce_user_nodes;
   if (real_output_num_ <= 1) {
     auto users = mng->node_users()[composite_node];
-    std::transform(users.cbegin(), users.cend(), std::back_inserter(reduce_user_nodes),
-                   [](const std::pair<AnfNodePtr, int> &pair) { return pair; });
+    (void)std::transform(users.cbegin(), users.cend(), std::back_inserter(reduce_user_nodes),
+                         [](const std::pair<AnfNodePtr, int> &pair) { return pair; });
   } else {
     std::vector<std::pair<AnfNodePtr, int> > getitem_user_nodes;
     auto users = mng->node_users()[composite_node];
@@ -491,7 +492,7 @@ std::vector<std::pair<AnfNodePtr, int> > AtomicCleanInsertter::FindOriginCNodeUs
     for (auto &pair : getitem_user_nodes) {
       // Directory to find real user.
       auto real_users = mng->node_users()[pair.first];
-      reduce_user_nodes.insert(reduce_user_nodes.end(), real_users.begin(), real_users.end());
+      (void)reduce_user_nodes.insert(reduce_user_nodes.end(), real_users.begin(), real_users.end());
     }
   }
 
@@ -509,11 +510,11 @@ void AtomicCleanInsertter::ProcessOriginCNodeUser(const KernelGraphPtr &main_gra
     // update_state_node, broadcat_node and load_node to keep order.
     AnfNodePtrList load_inputs = {NewValueNode(prim::kPrimLoad), broadcast_to_node, update_state_node};
     auto load_node = main_graph->NewCNode(load_inputs);
+    load_node->set_abstract(broadcast_to_node->abstract());
     main_graph->AddNode(load_node);
     auto user_cnode = user_node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(user_cnode);
     user_cnode->set_input(IntToSize(index), load_node);
-    to_process_order_.emplace_back(composite_node, user_node);
   }
 }
 

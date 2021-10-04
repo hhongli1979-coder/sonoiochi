@@ -28,7 +28,6 @@ using mindspore::schema::CoordinateTransformMode_HALF_PIXEL;
 using mindspore::schema::PrimitiveType_Resize;
 
 namespace mindspore::lite::micro::nnacl {
-
 int ResizeFP32Coder::Prepare(CoderContext *const context) {
   MS_CHECK_RET_CODE(ResizeBaseCoder::Init(), "ResizeBaseCoder::Init failed");
   MS_CHECK_RET_CODE(SelectCalculatorFunc(), "SelectCalculatorFunc failed");
@@ -63,8 +62,8 @@ int ResizeFP32Coder::ReSize() {
   }
 
   if (!const_shape_) {
-    new_height_ = output_tensor_->shape()[1];
-    new_width_ = output_tensor_->shape()[2];
+    new_height_ = output_tensor_->shape().at(kNHWC_H);
+    new_width_ = output_tensor_->shape().at(kNHWC_W);
   }
 
   MS_CHECK_RET_CODE_WITH_EXE(MallocTmpBuffer(), "MallocTmpBuffer failed", FreeTmpBuffer());
@@ -73,13 +72,10 @@ int ResizeFP32Coder::ReSize() {
   return RET_OK;
 }
 
-// Bilinear interpolation :
 // Bilinear interpolation considers the closest 2x2 neighborhood of known pixel values surrounding the unknown pixel.
 // It takes a weighted average of these 4 pixels to arrive at its final interpolated value. Thus, we need to reserve
 // twice bigger space than coordinates arrays for weight arrays. It means x_weight_len is twice as much as x_len in
 // detail.
-//
-// Bicubic interpolation:
 // Bicubic goes one step beyond bilinear by considering the closest 4x4 neighborhood of known pixels --- for a total of
 // 16 pixels. Since these are at various distances from the unknown pixel, closer pixels are given a higher weighting in
 // the calculation.
@@ -111,29 +107,29 @@ int ResizeFP32Coder::MallocTmpBuffer() {
   // malloc memory for x, y coordinates
   {
     coordinate_.x_lefts_ = reinterpret_cast<int *>(malloc(sizeof(int) * x_len_));
-    CHECK_MALLOC_RES(coordinate_.x_lefts_, RET_NULL_PTR)
+    CHECK_MALLOC_RES(coordinate_.x_lefts_, RET_NULL_PTR);
     coordinate_.y_tops_ = reinterpret_cast<int *>(malloc(sizeof(int) * y_len_));
-    CHECK_MALLOC_RES(coordinate_.y_tops_, RET_NULL_PTR)
+    CHECK_MALLOC_RES(coordinate_.y_tops_, RET_NULL_PTR);
     if (method_ == static_cast<int>(schema::ResizeMethod_LINEAR)) {
       coordinate_.x_rights_ = reinterpret_cast<int *>(malloc(sizeof(int) * x_len_));
-      CHECK_MALLOC_RES(coordinate_.x_rights_, RET_NULL_PTR)
+      CHECK_MALLOC_RES(coordinate_.x_rights_, RET_NULL_PTR);
       coordinate_.y_bottoms_ = reinterpret_cast<int *>(malloc(sizeof(int) * y_len_));
-      CHECK_MALLOC_RES(coordinate_.y_bottoms_, RET_NULL_PTR)
+      CHECK_MALLOC_RES(coordinate_.y_bottoms_, RET_NULL_PTR);
     }
   }
 
   // malloc memory for weights of x, y axes
   {
     x_weights_ = reinterpret_cast<float *>(malloc(sizeof(float) * x_weight_len_));
-    CHECK_MALLOC_RES(x_weights_, RET_NULL_PTR)
+    CHECK_MALLOC_RES(x_weights_, RET_NULL_PTR);
     y_weights_ = reinterpret_cast<float *>(malloc(sizeof(float) * y_weight_len_));
-    CHECK_MALLOC_RES(y_weights_, RET_NULL_PTR)
+    CHECK_MALLOC_RES(y_weights_, RET_NULL_PTR);
   }
 
   {
     size_t line_buffer_size = sizeof(float) * x_len_ * input_tensor_->Channel() * 2 * kMaxThreadNumSupported;
     line_buffer_ = reinterpret_cast<float *>(allocator_->Malloc(kNumberTypeFloat32, line_buffer_size, kWorkspace));
-    CHECK_MALLOC_RES(line_buffer_, RET_NULL_PTR)
+    CHECK_MALLOC_RES(line_buffer_, RET_NULL_PTR);
   }
   return RET_OK;
 }
@@ -178,7 +174,7 @@ int ResizeFP32Coder::DoCode(CoderContext *const context) {
       code.CodeArray("y_weights", y_weights_, sizeof(float) * y_weight_len_, true);
       code.CodeArray("x_weights", x_weights_, sizeof(float) * x_weight_len_, true);
 
-      int c = input_tensor_->shape().at(3);
+      int c = input_tensor_->shape().at(kNHWC_C);
       code << "float *line0 = " << MemoryAllocator::GetInstance()->GetRuntimeAddr(line_buffer_) << ";\n";
       code << "float *line1 = line0 + " << new_width_ << " * " << c << ";\n";
       code.CodeFunction("ResizeBilinear", input_tensor_, output_tensor_, "input_shape", "output_shape", "y_bottoms",

@@ -47,8 +47,8 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
                              << " must be equal.";
   }
   for (auto i : p_value) {
-    CheckAndConvertUtils::CheckInteger("perm element", i, kGreaterEqual, 0, op_name);
-    CheckAndConvertUtils::CheckInteger("perm element", i, kLessThan, p_value.size(), op_name);
+    (void)CheckAndConvertUtils::CheckInteger("perm element", i, kGreaterEqual, 0, op_name);
+    (void)CheckAndConvertUtils::CheckInteger("perm element", i, kLessThan, SizeToLong(p_value.size()), op_name);
   }
   std::vector<int64_t> tmp(p_value);
   for (auto it = tmp.begin(); it != tmp.end();) {
@@ -61,7 +61,7 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
     }
   }
   std::vector<int64_t> in_shape(p_value);
-  std::transform(in_shape.begin(), in_shape.end(), in_shape.begin(), [x_shape](int i) { return x_shape[i]; });
+  (void)std::transform(in_shape.begin(), in_shape.end(), in_shape.begin(), [x_shape](int i) { return x_shape[i]; });
   if (!x_min_shape.empty() && !x_max_shape.empty()) {
     std::vector<int64_t> min_shape;
     std::vector<int64_t> max_shape;
@@ -84,7 +84,8 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
 AbstractBasePtr TransposeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  CheckAndConvertUtils::CheckInteger("Transpose infer", input_args.size(), kGreaterEqual, 1, primitive->name());
+  (void)CheckAndConvertUtils::CheckInteger("Transpose infer", SizeToLong(input_args.size()), kGreaterEqual, 1,
+                                           primitive->name());
   auto type = InferType(primitive, input_args);
   auto shape = InferShape(primitive, input_args);
   return abstract::MakeAbstract(shape, type);

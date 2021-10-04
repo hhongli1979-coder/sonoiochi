@@ -17,8 +17,8 @@
 #include <float.h>
 #include "nnacl/errorcode.h"
 
-int AvgPoolingFp16(const float16_t *input_ptr, float16_t *output_ptr, PoolingParameter *pooling_param, int task_id,
-                   float16_t min, float16_t max) {
+int AvgPoolingFp16(const float16_t *input_ptr, float16_t *output_ptr, const PoolingParameter *pooling_param,
+                   int task_id, float16_t min, float16_t max) {
   int win_w = pooling_param->window_w_;
   int win_h = pooling_param->window_h_;
   int channel = pooling_param->input_channel_;
@@ -35,6 +35,7 @@ int AvgPoolingFp16(const float16_t *input_ptr, float16_t *output_ptr, PoolingPar
   MS_FLOAT16X8 max_value = MS_MOVQ_F16(max);
 #endif
 
+  NNACL_CHECK_ZERO_RETURN_ERR(output_w);
   for (int batch = 0; batch < pooling_param->output_batch_; batch++) {
     const float16_t *src_b_ptr = input_ptr + batch * in_h * in_w * channel;
     float16_t *dst_b_ptr = output_ptr + batch * output_h * output_w * channel;
@@ -134,8 +135,8 @@ int AvgPoolingFp16(const float16_t *input_ptr, float16_t *output_ptr, PoolingPar
   return NNACL_OK;
 }
 
-void MaxPoolingC8Fp16(const float16_t *input_ptr, float16_t *output_ptr, PoolingParameter *pooling_param, float16_t min,
-                      float16_t max, int in_batch_offset, int out_plane_offset, int real_win_h_start,
+void MaxPoolingC8Fp16(const float16_t *input_ptr, float16_t *output_ptr, const PoolingParameter *pooling_param,
+                      float16_t min, float16_t max, int in_batch_offset, int out_plane_offset, int real_win_h_start,
                       int real_win_h_end, int real_win_w_start, int real_win_w_end, int in_h_index, int in_w_index) {
   int channel = pooling_param->input_channel_;
   int in_w = pooling_param->input_w_;
@@ -178,8 +179,8 @@ void MaxPoolingC8Fp16(const float16_t *input_ptr, float16_t *output_ptr, Pooling
   }  // c8 loop
 }
 
-void MaxPoolingC4Fp16(const float16_t *input_ptr, float16_t *output_ptr, PoolingParameter *pooling_param, float16_t min,
-                      float16_t max, int in_batch_offset, int out_plane_offset, int real_win_h_start,
+void MaxPoolingC4Fp16(const float16_t *input_ptr, float16_t *output_ptr, const PoolingParameter *pooling_param,
+                      float16_t min, float16_t max, int in_batch_offset, int out_plane_offset, int real_win_h_start,
                       int real_win_h_end, int real_win_w_start, int real_win_w_end, int in_h_index, int in_w_index) {
   int channel = pooling_param->input_channel_;
   int in_w = pooling_param->input_w_;
@@ -224,8 +225,8 @@ void MaxPoolingC4Fp16(const float16_t *input_ptr, float16_t *output_ptr, Pooling
 #endif
   }  // c4 loop
 }
-void MaxPoolingC1Fp16(const float16_t *input_ptr, float16_t *output_ptr, PoolingParameter *pooling_param, float16_t min,
-                      float16_t max, int in_batch_offset, int out_plane_offset, int real_win_h_start,
+void MaxPoolingC1Fp16(const float16_t *input_ptr, float16_t *output_ptr, const PoolingParameter *pooling_param,
+                      float16_t min, float16_t max, int in_batch_offset, int out_plane_offset, int real_win_h_start,
                       int real_win_h_end, int real_win_w_start, int real_win_w_end, int in_h_index, int in_w_index) {
   int channel = pooling_param->input_channel_;
   int in_w = pooling_param->input_w_;
@@ -249,8 +250,8 @@ void MaxPoolingC1Fp16(const float16_t *input_ptr, float16_t *output_ptr, Pooling
   }  // channel_res loop
 }
 
-void MaxPoolingFp16(const float16_t *input_ptr, float16_t *output_ptr, PoolingParameter *pooling_param, int task_id,
-                    float16_t min, float16_t max) {
+void MaxPoolingFp16(const float16_t *input_ptr, float16_t *output_ptr, const PoolingParameter *pooling_param,
+                    int task_id, float16_t min, float16_t max) {
   int stride_w = pooling_param->stride_w_;
   int stride_h = pooling_param->stride_h_;
   int pad_w = pooling_param->pad_l_;
@@ -268,6 +269,7 @@ void MaxPoolingFp16(const float16_t *input_ptr, float16_t *output_ptr, PoolingPa
   int thread_num = pooling_param->thread_num_;
 
   // input channel is equal to output channel
+  NNACL_CHECK_ZERO_RETURN(output_w);
   for (int batch = 0; batch < output_batch; batch++) {
     int in_batch_offset = batch * in_h * in_w * channel;
     int out_batch_offset = batch * output_h * output_w * channel;

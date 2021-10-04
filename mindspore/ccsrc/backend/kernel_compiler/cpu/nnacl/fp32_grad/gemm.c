@@ -21,7 +21,11 @@
 #endif
 #include "nnacl/fp32/matmul_fp32.h"
 
+#ifdef SUPPORT_MSVC
+void AddMatrix(const float *v1, float *v2, float beta, int row, int col, int stride) {
+#else
 void AddMatrix(const float *restrict v1, float *restrict v2, float beta, int row, int col, int stride) {
+#endif
   const float *src_ptr = v1;
   float *dst_ptr = v2;
   for (int r = 0; r < row; r++) {
@@ -86,8 +90,7 @@ static void RowMajor2Row12MajorStride(const float *src_ptr, float *dst_ptr, int 
   return;
 }
 
-static void RowMajor2Col12MajorStride(const float *restrict src_ptr, float *restrict dst_ptr, size_t row, size_t col,
-                                      int lead) {
+static void RowMajor2Col12MajorStride(const float *src_ptr, float *dst_ptr, size_t row, size_t col, int lead) {
   size_t row_up_12 = UP_ROUND(row, C12NUM);
   size_t row12 = row / C12NUM * C12NUM;
   size_t col4 = col / C4NUM * C4NUM;
@@ -228,7 +231,7 @@ static void RowMajor2Col12MajorStride(const float *restrict src_ptr, float *rest
     for (; ci < col; ci++) {
       const float *src_c = src_r + ci;
       float *dst_c = dst_r + ci * C12NUM;
-      for (size_t i = 0; i < C12NUM; i++) {
+      for (int i = 0; i < C12NUM; i++) {
         dst_c[i] = src_c[i * lead];
       }
     }
@@ -237,7 +240,7 @@ static void RowMajor2Col12MajorStride(const float *restrict src_ptr, float *rest
   }
 
   for (; ri < row; ri++) {
-    for (size_t i = 0; i < col; i++) {
+    for (int i = 0; i < col; i++) {
       dst_r[i * C12NUM] = src_r[i];
     }
     src_r += lead;
@@ -245,12 +248,11 @@ static void RowMajor2Col12MajorStride(const float *restrict src_ptr, float *rest
   }
 
   for (; ri < row_up_12; ri++) {
-    for (size_t i = 0; i < col; i++) {
+    for (int i = 0; i < col; i++) {
       dst_r[i * C12NUM] = 0;
     }
     dst_r += 1;
   }
-  return;
 }
 #endif
 
@@ -258,10 +260,10 @@ static void RowMajor2Col8MajorStride(const float *src_ptr, float *dst_ptr, size_
   size_t row8 = row / C8NUM * C8NUM;
 #ifdef ENABLE_ARM64
   size_t col_skip = col / C8NUM * C8NUM;
-  int skip_size = C8NUM;
+  size_t skip_size = C8NUM;
 #else
   size_t col_skip = col / C4NUM * C4NUM;
-  int skip_size = C4NUM;
+  size_t skip_size = C4NUM;
 #endif
   const float *src_r = src_ptr;
   float *dst_r = dst_ptr;
@@ -447,7 +449,7 @@ static void RowMajor2Col8MajorStride(const float *src_ptr, float *dst_ptr, size_
     for (; ci < col; ci++) {
       const float *src_c = src_r + ci;
       float *dst_c = dst_r + ci * C8NUM;
-      for (size_t i = 0; i < C8NUM; i++) {
+      for (int i = 0; i < C8NUM; i++) {
         dst_c[i] = src_c[i * lead];
       }
     }
@@ -455,7 +457,7 @@ static void RowMajor2Col8MajorStride(const float *src_ptr, float *dst_ptr, size_
     dst_r += C8NUM * col;
   }
   for (; ri < row; ri++) {
-    for (size_t i = 0; i < col; i++) {
+    for (int i = 0; i < col; i++) {
       dst_r[i * C8NUM] = src_r[i];
     }
     src_r += lead;

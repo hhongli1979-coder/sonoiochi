@@ -21,23 +21,27 @@
 #include "backend/optimizer/common/optimizer.h"
 #include "tools/converter/converter_flags.h"
 
-using mindspore::lite::converter::FmkType;
+using mindspore::converter::FmkType;
 namespace mindspore::opt {
 class ConvTransformFusion : public PatternProcessPass {
  public:
-  explicit ConvTransformFusion(bool multigraph = true, const std::string &name = "conv_transform_fusion")
+  explicit ConvTransformFusion(bool multigraph = true, const std::string &name = "ConvTransformFusion")
       : PatternProcessPass(name, multigraph) {}
   ~ConvTransformFusion() override = default;
+
+ protected:
+  virtual void InitTransParam(const CNodePtr &, int, float *, float *) const = 0;
+
+ private:
   const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
   void GenTransParam(const CNodePtr &, int, float *, float *) const;
-  virtual void InitTransParam(const CNodePtr &, int, float *, float *) const = 0;
   void GenNewConvTensor(const FuncGraphPtr &, const CNodePtr &, int, const float *, const float *) const;
   void CalNewWeightTensor(const CNodePtr &, const tensor::TensorPtr &, int, const float *) const;
   static void CalNewBiasTensor(float *, int, bool, const float *, const float *);
-  void SetFmkType(FmkType type) { this->fmk_type_ = type; }
+  bool IsVariableWeightConv(const CNodePtr &conv_node) const;
 
- private:
-  FmkType fmk_type_ = lite::converter::FmkType_TF;
+ protected:
+  FmkType fmk_type_ = converter::kFmkTypeTf;
 };
 }  // namespace mindspore::opt
 #endif  // MINDSPORE_LITE_SRC_PASS_FUSION_CONV_TRANSFORM_FUSION_H_

@@ -27,10 +27,9 @@ struct TYPE_FUNC_INFO {
   int primitive_type_ = 0;
   ArithmeticSelfFunc func_ = nullptr;
 };
-using TYPE_FUNC_INFO = TYPE_FUNC_INFO;
 }  // namespace
 
-ArithmeticSelfFunc ArithmeticSelfCPUKernel::GetArithmeticSelfFun(int primitive_type) {
+ArithmeticSelfFunc ArithmeticSelfCPUKernel::GetArithmeticSelfFun(int primitive_type) const {
   TYPE_FUNC_INFO type_func_table[] = {{mindspore::schema::PrimitiveType_Abs, ElementAbs},
                                       {mindspore::schema::PrimitiveType_Cos, ElementCos},
                                       {mindspore::schema::PrimitiveType_Log, ElementLog},
@@ -53,7 +52,7 @@ ArithmeticSelfFunc ArithmeticSelfCPUKernel::GetArithmeticSelfFun(int primitive_t
   return nullptr;
 }
 
-ArithmeticSelfBoolFunc ArithmeticSelfCPUKernel::GetArithmeticSelfBoolFun(int primitive_type) {
+ArithmeticSelfBoolFunc ArithmeticSelfCPUKernel::GetArithmeticSelfBoolFun(int primitive_type) const {
   if (primitive_type == mindspore::schema::PrimitiveType_LogicalNot) {
     return ElementLogicalNotBool;
   }
@@ -61,6 +60,8 @@ ArithmeticSelfBoolFunc ArithmeticSelfCPUKernel::GetArithmeticSelfBoolFun(int pri
 }
 
 int ArithmeticSelfCPUKernel::Init() {
+  CHECK_LESS_RETURN(in_tensors_.size(), 1);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
   if (!InferShapeDone()) {
     return RET_OK;
   }
@@ -71,7 +72,9 @@ int ArithmeticSelfCPUKernel::ReSize() { return RET_OK; }
 
 int ArithmeticSelfCPUKernel::DoExecute(int task_id) {
   int elements_num = in_tensors_.at(0)->ElementsNum();
+  MS_CHECK_TRUE_RET(op_parameter_->thread_num_ != 0, RET_ERROR);
   int stride = UP_DIV(elements_num, op_parameter_->thread_num_);
+  MS_CHECK_INT_MUL_NOT_OVERFLOW(task_id, stride, RET_ERROR);
   int offset = task_id * stride;
   int count = MSMIN(stride, elements_num - offset);
   if (count <= 0) {

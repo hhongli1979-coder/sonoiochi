@@ -27,7 +27,7 @@
 
 namespace mindspore {
 // TypeRefKey type
-class RefKeyType : public Object {
+class MS_CORE_API RefKeyType : public Object {
  public:
   RefKeyType() : Object(kObjectTypeRefKey) {}
   ~RefKeyType() override {}
@@ -40,7 +40,7 @@ class RefKeyType : public Object {
 };
 
 // TypeRef type
-class RefType : public TensorType {
+class MS_CORE_API RefType : public TensorType {
  public:
   RefType() : TensorType() {}
   explicit RefType(const TensorTypePtr &subtype) : TensorType(subtype->element()) {}
@@ -53,8 +53,8 @@ class RefType : public TensorType {
 };
 using RefTypePtr = std::shared_ptr<RefType>;
 
-extern const TypePtr kRefKeyType;
-extern const TypePtr kRefType;
+inline const TypePtr kRefKeyType = std::make_shared<RefKeyType>();
+inline const TypePtr kRefType = std::make_shared<RefType>();
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_IR_DTYPE_REF_H_

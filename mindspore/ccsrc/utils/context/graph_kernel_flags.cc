@@ -32,11 +32,11 @@ std::vector<std::string> GetTokens(const std::string &str, const std::string &de
   std::vector<std::string> tokens;
   std::vector<char> c_str(str.begin(), str.end());
   c_str.push_back('\0');
-  char *saveptr;
+  char *saveptr = nullptr;
   char *pch = strtok_r(&c_str[0], delim.c_str(), &saveptr);
-  while (pch != NULL) {
+  while (pch != nullptr) {
     tokens.emplace_back(pch);
-    pch = strtok_r(NULL, delim.c_str(), &saveptr);
+    pch = strtok_r(nullptr, delim.c_str(), &saveptr);
   }
   return tokens;
 }
@@ -46,16 +46,17 @@ std::vector<std::string> GetTokens(const std::string &str, const std::string &de
 std::pair<std::string, std::string> ParseFlag(const std::string &flag) {
   auto i = flag.find("--");
   // check the string starts with "--".
-  if (i != 0 || flag.size() == 2) {
+  constexpr size_t leading_size = 2;
+  if (flag.size() <= leading_size || i != 0) {
     return std::pair<std::string, std::string>();
   }
-  i += 2;
+  i += leading_size;
 
   auto j = flag.find('=', i + 1);  // the key should not be empty, "--=" is invalid
-  if (j == std::string::npos) {
+  if (j >= flag.size()) {
     // no value, treated as bool flag.
     return std::make_pair(flag.substr(i), "");
-  } else if (j + 1 != flag.size() && flag.find('=', j + 1) == std::string::npos) {
+  } else if (j + 1 < flag.size() && flag.find('=', j + 1) == std::string::npos) {
     // normal "--key=value" format
     return std::make_pair(flag.substr(i, j - i), flag.substr(j + 1));
   }
@@ -107,18 +108,18 @@ class FlagRegister {
   }
 
  private:
-  bool ParseValue(const std::string &s, std::vector<std::string> *result) {
+  bool ParseValue(const std::string &s, std::vector<std::string> *result) const {
     *result = GetTokens(s, ",");
     return !result->empty();
   }
 
-  bool ParseValue(const std::string &s, bool *result) {
+  bool ParseValue(const std::string &s, bool *result) const {
     *result = (s.empty() || s == "true" || s == "on" || s == "1");
     return *result || s == "false" || s == "off" || s == "0";
   }
 
   template <typename T>
-  bool ParseValue(const std::string &s, T *result) {
+  bool ParseValue(const std::string &s, T *result) const {
     if (s.empty()) {
       return false;
     }
@@ -128,7 +129,7 @@ class FlagRegister {
   }
 
   template <typename T>
-  bool ParseValue(const std::string &s, std::vector<T> *result) {
+  bool ParseValue(const std::string &s, std::vector<T> *result) const {
     result->clear();
     auto tokens = GetTokens(s, ",");
     if (tokens.empty()) {
@@ -164,11 +165,14 @@ void GraphKernelFlags::Refresh() {
     }
   }
   // Dump flags so that people can check the setting.
-  MS_LOG(INFO) << "GraphKernelFlags info: " << DumpAllFlags();
+  MS_LOG(INFO) << "graph_kernel_flags = \"" << flags_cache_ << "\", all flags: " << DumpAllFlags();
 }
 
 void GraphKernelFlags::RegisterFlags(std::map<std::string, std::string> *flag_map) {
   FlagRegister reg(flag_map);
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  bool is_gpu = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice);
 
   // Set opt_level first, some flags' default value depends on it.
   // Default optimization level is level 2 when enable graphkernel
@@ -183,10 +187,15 @@ void GraphKernelFlags::RegisterFlags(std::map<std::string, std::string> *flag_ma
   reg.AddFlag("enable_stitch_fusion", &enable_stitch_fusion, opt_level == OptLevel_3);
   reg.AddFlag("enable_recompute_fusion", &enable_recompute_fusion, opt_level >= OptLevel_2);
   reg.AddFlag("enable_parallel_fusion", &enable_parallel_fusion, opt_level == OptLevel_3);
+  reg.AddFlag("enable_low_precision", &enable_low_precision);
+  reg.AddFlag("enable_trans_op_optimize", &enable_trans_op_optimize);
 
   // Integer flags
-  reg.AddFlag("auto_tune", &auto_tune);
-  reg.AddFlag("cluster_limit", &cluster_limit);
+  reg.AddFlag("online_tuning", &online_tuning);
+  reg.AddFlag("fusion_ops_level", &fusion_ops_level, is_gpu ? OpLevel_MAX : OpLevel_0);
+
+  // String flags
+  reg.AddFlag("repository_path", &repository_path);
 
   // String list flags
   reg.AddFlag("enable_expand_ops", &enable_expand_ops);
@@ -195,6 +204,8 @@ void GraphKernelFlags::RegisterFlags(std::map<std::string, std::string> *flag_ma
   reg.AddFlag("enable_cluster_ops", &enable_cluster_ops);
   reg.AddFlag("enable_cluster_ops_only", &enable_cluster_ops_only);
   reg.AddFlag("disable_cluster_ops", &disable_cluster_ops);
+  reg.AddFlag("enable_simplify_exprs_only", &enable_simplify_exprs_only);
+  reg.AddFlag("disable_simplify_exprs", &disable_simplify_exprs);
   reg.AddFlag("enable_pass", &enable_pass);
   reg.AddFlag("disable_pass", &disable_pass);
 }
@@ -206,10 +217,14 @@ std::string GraphKernelFlags::DumpAllFlags() const {
   json["enable_stitch_fusion"] = enable_stitch_fusion;
   json["enable_recompute_fusion"] = enable_recompute_fusion;
   json["enable_parallel_fusion"] = enable_parallel_fusion;
+  json["enable_low_precision"] = enable_low_precision;
+  json["enable_trans_op_optimize"] = enable_trans_op_optimize;
 
   json["opt_level"] = opt_level;
-  json["auto_tune"] = auto_tune;
-  json["cluster_limit"] = cluster_limit;
+  json["fusion_ops_level"] = fusion_ops_level;
+  json["online_tuning"] = online_tuning;
+
+  json["repository_path"] = repository_path;
 
   json["enable_expand_ops"] = enable_expand_ops;
   json["enable_expand_ops_only"] = enable_expand_ops_only;
@@ -217,6 +232,8 @@ std::string GraphKernelFlags::DumpAllFlags() const {
   json["enable_cluster_ops"] = enable_cluster_ops;
   json["enable_cluster_ops_only"] = enable_cluster_ops_only;
   json["disable_cluster_ops"] = disable_cluster_ops;
+  json["enable_simplify_exprs_only"] = enable_simplify_exprs_only;
+  json["disable_simplify_exprs"] = disable_simplify_exprs;
   json["enable_pass"] = enable_pass;
   json["disable_pass"] = disable_pass;
 

@@ -26,7 +26,7 @@ using mindspore::lite::RET_OK;
 
 namespace mindspore::lite {
 class TensorRTLogger : public nvinfer1::ILogger {
-  void log(Severity severity, const char *msg) override {
+  void log(Severity severity, const char *msg) noexcept override {
     if (severity == Severity::kINTERNAL_ERROR || severity == Severity::kERROR) {
       MS_LOG(ERROR) << msg;
     } else if (severity == Severity::kWARNING) {
@@ -45,8 +45,6 @@ class TensorRTRuntime {
 
   ~TensorRTRuntime();
 
-  static TensorRTRuntime *GetInstance();
-
   int Init();
 
   nvinfer1::IBuilder *GetBuilder() { return this->builder_; }
@@ -58,12 +56,11 @@ class TensorRTRuntime {
   TensorRTAllocator *GetAllocator() { return this->allocator_; }
 
  private:
-  static TensorRTRuntime *cuda_runtime_instance_;
   bool is_init_ = false;
   nvinfer1::IBuilder *builder_{nullptr};
   TensorRTLogger logger_;
   TensorRTAllocator *allocator_{nullptr};
-  int batch_size_ = 1;
+  int batch_size_{0};
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_BUILDER_

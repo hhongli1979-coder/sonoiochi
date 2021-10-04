@@ -47,6 +47,9 @@ int GroupConvolutionBaseCPUKernel::ReSize() {
       return RET_ERROR;
     }
   }
+  if (group_num_ == 0) {
+    return RET_ERROR;
+  }
   conv_param_->input_channel_ /= group_num_;
   conv_param_->output_channel_ /= group_num_;
   return RET_OK;
@@ -71,6 +74,10 @@ void GroupConvolutionBaseCPUKernel::FreeSubKernel() {
     sub_conv = nullptr;
   }
   group_convs_.clear();
+  if (group_conv_creator_ != nullptr) {
+    delete group_conv_creator_;
+    group_conv_creator_ = nullptr;
+  }
 }
 
 int GroupConvolutionBaseCPUKernel::PreProcess() {
@@ -127,6 +134,7 @@ int GroupConvolutionBaseCPUKernel::PreProcess() {
       MS_LOG(ERROR) << "group conv out tensor malloc data failed.";
       return ret;
     }
+    output->ResetRefCount();
   }
   return RET_OK;
 }

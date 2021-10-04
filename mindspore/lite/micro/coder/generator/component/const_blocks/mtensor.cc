@@ -42,7 +42,7 @@ const char tensor_header[] = R"RAW(
 
 namespace mindspore {
 namespace lite {
-struct QuantArg {
+struct LiteQuantParam {
   double scale;
   int32_t zeroPoint;
   float var_corr{1};
@@ -76,13 +76,15 @@ class MTensor : public mindspore::tensor::MSTensor {
   void *MutableData() override;
   void *data() override { return data_; }
   void set_data(void *data) override { data_ = data; }
+  Vector<LiteQuantParam> quant_params() const override { return this->quant_params_; }
+  void set_quant_params(const Vector<LiteQuantParam> quant_params) override { this->quant_params_ = quant_params; }
 
  private:
   String tensor_name_;
   TypeId data_type_;
   Vector<int> shape_;
   void *data_ = nullptr;
-  Vector<QuantArg> quant_params_;
+  Vector<LiteQuantParam> quant_params_;
 };
 }  // namespace lite
 }  // namespace mindspore
@@ -176,4 +178,50 @@ void *MTensor::MutableData() {
 }  // namespace mindspore
 
 )RAW";
+
+const char custom_params_source[] = R"RAW(
+/**
+ * Copyright 2021 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#ifndef MINDSPORE_LITE_MICRO_LIBRARY_SOURCE_CUSTOM_PARAMS_H_
+#define MINDSPORE_LITE_MICRO_LIBRARY_SOURCE_CUSTOM_PARAMS_H_
+
+#define MAX_TENSOR_NAME_LEN 32
+#define MAX_SHAPE_SIZE 8
+#define MAX_STR_LEN 32
+#define MAX_ATTR_NUM 8
+
+typedef struct {
+  void *data;
+  int data_size;
+  int shape[MAX_SHAPE_SIZE];
+  int shape_size;
+  char name[MAX_TENSOR_NAME_LEN];
+  int data_type;
+  int format;
+} CustomTensor;
+
+typedef struct {
+  char type[MAX_STR_LEN];
+  char attr_name[MAX_ATTR_NUM][MAX_STR_LEN];
+  char attr_data[MAX_ATTR_NUM][MAX_STR_LEN];
+  int attr_num;
+} CustomParams;
+
+#endif  // MINDSPORE_LITE_MICRO_LIBRARY_SOURCE_CUSTOM_PARAMS_H_
+
+)RAW";
+
 }  // namespace mindspore::lite::micro

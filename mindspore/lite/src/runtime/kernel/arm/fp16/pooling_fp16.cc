@@ -60,6 +60,9 @@ int PoolingFp16CPUKernel::RunImpl(int task_id) {
     minf = 0.f;
     maxf = 6.f;
   }
+  CHECK_NULL_RETURN(fp16_input_);
+  CHECK_NULL_RETURN(fp16_output_);
+  CHECK_NULL_RETURN(pooling_param_);
   if (pooling_param_->pool_mode_ == PoolMode_MaxPool) {
     MaxPoolingFp16(fp16_input_, fp16_output_, pooling_param_, task_id, minf, maxf);
   } else {
@@ -88,7 +91,8 @@ int PoolingFp16CPUKernel::Run() {
 
   fp16_input_ = reinterpret_cast<float16_t *>(input_tensor->data_c());
   fp16_output_ = reinterpret_cast<float16_t *>(output_tensor->data_c());
-
+  CHECK_NULL_RETURN(fp16_input_);
+  CHECK_NULL_RETURN(fp16_output_);
   int error_code = ParallelLaunch(this->ms_context_, PoolingFp16Impl, this, thread_count_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "pooling error error_code[" << error_code << "]";

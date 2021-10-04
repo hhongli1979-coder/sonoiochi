@@ -19,7 +19,7 @@ import mindspore as ms
 import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore import context
-from mindspore.common.api import _executor
+from mindspore.common.api import _cell_graph_executor
 from mindspore.ops import operations as P
 from mindspore.common.parameter import Parameter
 
@@ -118,20 +118,22 @@ class ParallelMulNet(nn.Cell):
 def compile_graph(x, net):
     net.set_auto_parallel()
     net.set_train(False)
-    _executor.compile(net, x, auto_parallel_mode=True)
-    strategies = _executor._get_shard_strategy(net)
+    _cell_graph_executor.compile(net, x, auto_parallel_mode=True)
+    strategies = _cell_graph_executor._get_shard_strategy(net)
     return strategies
 
 def compile_graph_two_input(x, y, net):
     net.set_auto_parallel()
     net.set_train(False)
-    _executor.compile(net, x, y, auto_parallel_mode=True)
-    strategies = _executor._get_shard_strategy(net)
+    _cell_graph_executor.compile(net, x, y, auto_parallel_mode=True)
+    strategies = _cell_graph_executor._get_shard_strategy(net)
     return strategies
 
 
 def test_dense_relu_semi_auto():
-    context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel", full_batch=False)
+    context.reset_auto_parallel_context()
+    context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel",
+                                      dataset_strategy="data_parallel")
     net = DenseMutMulNet()
     x = Tensor(np.ones([32, 128]).astype(np.float32) * 0.01)
     strategies = compile_graph(x, net)
@@ -140,7 +142,9 @@ def test_dense_relu_semi_auto():
             assert v[0][0] == 8
 
 def test_dense_relu_semi_auto_full_batch():
-    context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel", full_batch=True)
+    context.reset_auto_parallel_context()
+    context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel",
+                                      dataset_strategy="full_batch")
     net = DenseMutMulNet()
     x = Tensor(np.ones([32, 128]).astype(np.float32) * 0.01)
     strategies = compile_graph(x, net)
@@ -149,7 +153,9 @@ def test_dense_relu_semi_auto_full_batch():
             assert v[0][0] == 1
 
 def test_dense_relu_auto():
-    context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="auto_parallel", full_batch=False)
+    context.reset_auto_parallel_context()
+    context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="auto_parallel",
+                                      dataset_strategy="data_parallel")
     net = DenseMutMulNet()
     x = Tensor(np.ones([32, 128]).astype(np.float32) * 0.01)
     strategies = compile_graph(x, net)
@@ -158,7 +164,9 @@ def test_dense_relu_auto():
             assert v[0][0] == 8
 
 def test_dense_relu_auto_full_batch():
-    context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="auto_parallel", full_batch=True)
+    context.reset_auto_parallel_context()
+    context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="auto_parallel",
+                                      dataset_strategy="full_batch")
     net = DenseMutMulNet()
     x = Tensor(np.ones([32, 128]).astype(np.float32) * 0.01)
     strategies = compile_graph(x, net)
@@ -167,7 +175,9 @@ def test_dense_relu_auto_full_batch():
             assert v[0][0] == 1
 
 def test_mul_neg_two_output_semi_auto():
-    context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel", full_batch=False)
+    context.reset_auto_parallel_context()
+    context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel",
+                                      dataset_strategy="data_parallel")
     net = MulNegTwoOutputNet()
     x = Tensor(np.ones([32, 128]).astype(np.float32) * 0.01)
     strategies = compile_graph(x, net)
@@ -179,7 +189,9 @@ def test_mul_neg_two_output_semi_auto():
     assert count == 2
 
 def test_mul_neg_two_output_semi_auto_full_batch():
-    context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel", full_batch=True)
+    context.reset_auto_parallel_context()
+    context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel",
+                                      dataset_strategy="full_batch")
     net = MulNegTwoOutputNet()
     x = Tensor(np.ones([32, 128]).astype(np.float32) * 0.01)
     strategies = compile_graph(x, net)
@@ -191,7 +203,9 @@ def test_mul_neg_two_output_semi_auto_full_batch():
     assert count == 2
 
 def test_mul_neg_two_output_auto():
-    context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="auto_parallel", full_batch=False)
+    context.reset_auto_parallel_context()
+    context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="auto_parallel",
+                                      dataset_strategy="data_parallel")
     net = MulNegTwoOutputNet()
     x = Tensor(np.ones([32, 128]).astype(np.float32) * 0.01)
     strategies = compile_graph(x, net)
@@ -203,7 +217,9 @@ def test_mul_neg_two_output_auto():
     assert count == 2
 
 def test_mul_neg_two_output_full_batch():
-    context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="auto_parallel", full_batch=True)
+    context.reset_auto_parallel_context()
+    context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="auto_parallel",
+                                      dataset_strategy="full_batch")
     net = MulNegTwoOutputNet()
     x = Tensor(np.ones([32, 128]).astype(np.float32) * 0.01)
     strategies = compile_graph(x, net)
@@ -215,7 +231,9 @@ def test_mul_neg_two_output_full_batch():
     assert count == 2
 
 def test_reshape_matmul_semi_auto():
-    context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel", full_batch=False)
+    context.reset_auto_parallel_context()
+    context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel",
+                                      dataset_strategy="data_parallel")
     strategy1 = None
     strategy2 = ((1, 1), (1, 8))
     net = ReshapeMatMulNet(strategy1, strategy2)
@@ -226,7 +244,9 @@ def test_reshape_matmul_semi_auto():
             assert v[0][0] == 8
 
 def test_reshape_matmul_auto():
-    context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="auto_parallel", full_batch=False)
+    context.reset_auto_parallel_context()
+    context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="auto_parallel",
+                                      dataset_strategy="data_parallel")
     strategy1 = None
     strategy2 = ((1, 1), (1, 8))
     net = ReshapeMatMulNet(strategy1, strategy2)
@@ -237,7 +257,9 @@ def test_reshape_matmul_auto():
             assert v[0][0] == 8
 
 def test_matmul_reshape_semi_auto():
-    context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel", full_batch=False)
+    context.reset_auto_parallel_context()
+    context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel",
+                                      dataset_strategy="data_parallel")
     strategy2 = None
     strategy1 = ((1, 1), (1, 8))
     net = MatMulReshapeNet(strategy1, strategy2)
@@ -248,7 +270,9 @@ def test_matmul_reshape_semi_auto():
             assert v[0][0] == 8
 
 def test_matmul_reshape_auto():
-    context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="auto_parallel", full_batch=False)
+    context.reset_auto_parallel_context()
+    context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="auto_parallel",
+                                      dataset_strategy="data_parallel")
     strategy2 = None
     strategy1 = ((1, 1), (1, 8))
     net = MatMulReshapeNet(strategy1, strategy2)
@@ -259,7 +283,9 @@ def test_matmul_reshape_auto():
             assert v[0][0] == 8
 
 def test_reshape_mul_semi_auto():
-    context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel", full_batch=True)
+    context.reset_auto_parallel_context()
+    context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel",
+                                      dataset_strategy="full_batch")
     net = ReshapeMulNet()
     x = Tensor(np.ones([64, 4]), ms.float32)
     strategies = compile_graph(x, net)
@@ -268,7 +294,9 @@ def test_reshape_mul_semi_auto():
             assert v[0][0] == 1
 
 def test_reshape_mul_auto():
-    context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="auto_parallel", full_batch=True)
+    context.reset_auto_parallel_context()
+    context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="auto_parallel",
+                                      dataset_strategy="full_batch")
     net = ReshapeMulNet()
     x = Tensor(np.ones([64, 4]), ms.float32)
     strategies = compile_graph(x, net)
@@ -277,7 +305,9 @@ def test_reshape_mul_auto():
             assert v[0][0] == 1
 
 def test_scalar_output_semi_auto():
-    context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel", full_batch=False)
+    context.reset_auto_parallel_context()
+    context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel",
+                                      dataset_strategy="data_parallel")
     net = ParallelMulNet()
     loss_fn = nn.SoftmaxCrossEntropyWithLogits(reduction='mean')
     eval_net = nn.WithEvalCell(net, loss_fn)
@@ -292,7 +322,9 @@ def test_scalar_output_semi_auto():
     assert count == 1
 
 def test_scalar_output_auto():
-    context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="auto_parallel", full_batch=False)
+    context.reset_auto_parallel_context()
+    context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="auto_parallel",
+                                      dataset_strategy="data_parallel")
     net = ParallelMulNet()
     loss_fn = nn.SoftmaxCrossEntropyWithLogits(reduction='mean')
     eval_net = nn.WithEvalCell(net, loss_fn)

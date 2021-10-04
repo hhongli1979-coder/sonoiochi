@@ -47,6 +47,12 @@ class LiteModel : public Model {
 
   ~LiteModel() override { Destroy(); }
 
+  bool keep_model_buf() const { return this->keep_model_buf_; }
+
+  void set_keep_model_buf(bool keep) { this->keep_model_buf_ = keep; }
+
+  int GetSchemaVersion() const { return schema_version_; }
+
  private:
 #ifdef ENABLE_V0
   int ConvertAttrs(Model::Node *node, std::vector<schema::Tensor *> *dst_tensor);
@@ -67,6 +73,10 @@ class LiteModel : public Model {
         return false;
       }
       auto c_node = meta_graph.nodes()->template GetAs<U>(i);
+      if (c_node == nullptr) {
+        MS_LOG(ERROR) << "get as cnode fail!";
+        return false;
+      }
 #ifdef ENABLE_MODEL_OBF
       auto src_prim = reinterpret_cast<const schema::Primitive *>(c_node->primitive());
       auto src_prim_type = src_prim->value_type();
@@ -92,12 +102,11 @@ class LiteModel : public Model {
       node->primitive_ = c_node->primitive();
 #endif
       node->quant_type_ = c_node->quantType();
-      auto schema_version = VersionManager::GetInstance()->GetSchemaVersion();
-      if (schema_version == SCHEMA_VERSION::SCHEMA_CUR) {
+      if (schema_version_ == SCHEMA_VERSION::SCHEMA_CUR) {
         SetNodeDeviceType(node, *c_node);
       }
 #ifdef ENABLE_V0
-      if (schema_version == SCHEMA_VERSION::SCHEMA_V0) {
+      if (schema_version_ == SCHEMA_VERSION::SCHEMA_V0) {
         SetNodeDeviceType(node, *c_node);
       }
 #endif
@@ -198,6 +207,12 @@ class LiteModel : public Model {
       return RET_ERROR;
     }
 
+    if (meta_graph.inputIndex() == nullptr || meta_graph.outputIndex() == nullptr ||
+        meta_graph.allTensors() == nullptr) {
+      MS_LOG(ERROR) << "meta_graph is invalid, please check your model file.";
+      return RET_ERROR;
+    }
+
     // converterInputOutput
     auto in_count = meta_graph.inputIndex()->size();
     for (uint32_t i = 0; i < in_count; ++i) {
@@ -256,10 +271,12 @@ class LiteModel : public Model {
 
  public:
   size_t buf_size_ = 0;
-  std::vector<char *> node_bufs_;
+  std::vector<void *> node_bufs_;
 
  protected:
   std::vector<char *> attr_tensor_bufs_;
+  bool keep_model_buf_ = false;
+  int schema_version_ = SCHEMA_VERSION::SCHEMA_CUR;
 };
 
 Model *ImportFromBuffer(const char *model_buf, size_t size, bool take_buf);

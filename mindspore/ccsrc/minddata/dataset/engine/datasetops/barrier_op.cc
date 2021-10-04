@@ -14,13 +14,12 @@
  * limitations under the License.
  */
 #include "minddata/dataset/engine/datasetops/barrier_op.h"
-#include <iomanip>
-#include <utility>
-#include "minddata/dataset/include/dataset/constants.h"
 
+#include <utility>
+
+#include "minddata/dataset/include/dataset/constants.h"
 #include "minddata/dataset/engine/db_connector.h"
 #include "minddata/dataset/core/config_manager.h"
-#include "minddata/dataset/core/global_context.h"
 
 namespace mindspore {
 namespace dataset {
@@ -30,7 +29,7 @@ BarrierOp::BarrierOp(int32_t op_connector_size, const std::string &condition_nam
       clean_up_(false),
       eof_(false),
       condition_name_(condition_name),
-      condition_function_(condition_func) {}
+      condition_function_(std::move(condition_func)) {}
 
 // destructor
 BarrierOp::~BarrierOp() {}
@@ -114,6 +113,7 @@ Status BarrierOp::blockCond() {
 
 // fetches next Barrier row
 Status BarrierOp::getNextTensorRow(TensorRow *new_row) {
+  RETURN_UNEXPECTED_IF_NULL(new_row);
   // iterate over all iterators and generate a row
   RETURN_IF_NOT_OK((child_iterator_)->FetchNextTensorRow(new_row));
   // add each new row to iterator, check if row is empty, if row from iterator is empty return empty row
@@ -123,7 +123,7 @@ Status BarrierOp::getNextTensorRow(TensorRow *new_row) {
     MS_LOG(INFO) << "Barrier operator child iterator produced empty row.";
     clean_up_ = true;
     // If we picked up an eof here, then we are completely done.
-    if ((child_iterator_)->eof_handled()) {
+    if ((child_iterator_)->EofHandled()) {
       MS_LOG(INFO) << "Barrier operator iterator got EOF.";
       eof_ = true;
     }

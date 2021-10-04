@@ -29,8 +29,11 @@
             - [evaluation on cluener dataset when running on Ascend](#evaluation-on-cluener-dataset-when-running-on-ascend)
             - [evaluation on msra dataset when running on Ascend](#evaluation-on-msra-dataset-when-running-on-ascend)
             - [evaluation on squad v1.1 dataset when running on Ascend](#evaluation-on-squad-v11-dataset-when-running-on-ascend)
-    - [Export MindIR](#export-mindir)
-    - [Inference Process](#inference-process)
+        - [Export MindIR](#export-mindir)
+        - [Inference Process](#inference-process)
+            - [Usage](#usage)
+            - [result](#result)
+        - [Export ONNX model and inference](#export-onnx-model-and-inference)
     - [Model Description](#model-description)
     - [Performance](#performance)
         - [Pretraining Performance](#pretraining-performance)
@@ -60,7 +63,7 @@ The backbone structure of BERT is transformer. For BERT_base, the transformer co
     - Convert the dataset to TFRecord format. Please refer to create_pretraining_data.py file in [BERT](https://github.com/google-research/bert) repository and download vocab.txt here, if AttributeError: module 'tokenization' has no attribute 'FullTokenizer' occur, please install bert-tensorflow.
 - Create fine-tune dataset
     - Download dataset for fine-tuning and evaluation such as [CLUENER](https://github.com/CLUEbenchmark/CLUENER2020), [TNEWS](https://github.com/CLUEbenchmark/CLUE), [SQuAD v1.1 train dataset](https://rajpurkar.github.io/SQuAD-explorer/dataset/train-v1.1.json), [SQuAD v1.1 eval dataset](https://rajpurkar.github.io/SQuAD-explorer/dataset/dev-v1.1.json), etc.
-    - Convert dataset files from JSON format to TFRECORD format, please refer to run_classifier.py file in [BERT](https://github.com/google-research/bert) repository.
+    - Convert dataset files from JSON format to TFRECORD format, please refer to run_classifier.py or run_squad.py file in [BERT](https://github.com/google-research/bert) repository.
 
 # [Environment Requirements](#contents)
 
@@ -90,17 +93,17 @@ bash scripts/run_distributed_pretrain_ascend.sh /path/cn-wiki-128 /path/hccl.jso
 - Set bert network config and optimizer hyperparameters in `finetune_eval_config.py`.
 
 - Classification task: Set task related hyperparameters in scripts/run_classifier.sh.
-- Run `bash scripts/run_classifier.py` for fine-tuning of BERT-base and BERT-NEZHA model.
+- Run `bash scripts/run_classifier.sh` for fine-tuning of BERT-base and BERT-NEZHA model.
 
   bash scripts/run_classifier.sh
 
 - NER task: Set task related hyperparameters in scripts/run_ner.sh.
-- Run `bash scripts/run_ner.py` for fine-tuning of BERT-base and BERT-NEZHA model.
+- Run `bash scripts/run_ner.sh` for fine-tuning of BERT-base and BERT-NEZHA model.
 
   bash scripts/run_ner.sh
 
 - SQuAD task: Set task related hyperparameters in scripts/run_squad.sh.
-- Run `bash scripts/run_squad.py` for fine-tuning of BERT-base and BERT-NEZHA model.
+- Run `bash scripts/run_squad.sh` for fine-tuning of BERT-base and BERT-NEZHA model.
 
   bash scripts/run_squad.sh
 ```
@@ -119,19 +122,19 @@ bash scripts/run_distributed_pretrain_for_gpu.sh 8 40 /path/cn-wiki-128
 - Set bert network config and optimizer hyperparameters in `finetune_eval_config.py`.
 
 - Classification task: Set task related hyperparameters in scripts/run_classifier.sh.
-- Run `bash scripts/run_classifier.py` for fine-tuning of BERT-base and BERT-NEZHA model.
+- Run `bash scripts/run_classifier.sh` for fine-tuning of BERT-base and BERT-NEZHA model.
 
   bash scripts/run_classifier.sh
 
 - NER task: Set task related hyperparameters in scripts/run_ner.sh.
-- Run `bash scripts/run_ner.py` for fine-tuning of BERT-base and BERT-NEZHA model.
+- Run `bash scripts/run_ner.sh` for fine-tuning of BERT-base and BERT-NEZHA model.
 
   bash scripts/run_ner.sh
 
-- SQuAD task: Set task related hyperparameters in scripts/run_squad.sh.
-- Run `bash scripts/run_squad.py` for fine-tuning of BERT-base and BERT-NEZHA model.
+- SQuAD task: Set task related hyperparameters in scripts/run_squad_gpu.sh.
+- Run `bash scripts/run_squad_gpu.py` for fine-tuning of BERT-base and BERT-NEZHA model.
 
-  bash scripts/run_squad.sh
+  bash scripts/run_squad_gpu.sh
 ```
 
 - running on ModelArts
@@ -193,7 +196,7 @@ For distributed training among multiple machines, training command should be exe
 Please follow the instructions in the link below to create an hccl.json file in need:
 [https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools).
 
-For dataset, if you want to set the format and parameters, a schema configuration file with JSON format needs to be created, please refer to [tfrecord](https://www.mindspore.cn/docs/programming_guide/zh-CN/master/dataset_loading.html#tfrecord) format.
+For dataset, if you want to set the format and parameters, a schema configuration file with JSON format needs to be created, please refer to [tfrecord](https://www.mindspore.cn/docs/programming_guide/en/master/dataset_loading.html#tfrecord) format.
 
 ```text
 For pretraining, schema file contains ["input_ids", "input_mask", "segment_ids", "next_sentence_labels", "masked_lm_positions", "masked_lm_ids", "masked_lm_weights"].
@@ -266,7 +269,8 @@ For example, the schema file of cn-wiki-128 dataset for pretraining shows as fol
         ├─README.md
     ├─run_classifier.sh                       # shell script for standalone classifier task on ascend or gpu
     ├─run_ner.sh                              # shell script for standalone NER task on ascend or gpu
-    ├─run_squad.sh                            # shell script for standalone SQUAD task on ascend or gpu
+    ├─run_squad.sh                            # shell script for standalone SQUAD task on ascend
+    ├─run_squad_gpu.sh                        # shell script for standalone SQUAD task on gpu
     ├─run_standalone_pretrain_ascend.sh       # shell script for standalone pretrain on ascend
     ├─run_distributed_pretrain_ascend.sh      # shell script for distributed pretrain on ascend
     ├─run_distributed_pretrain_gpu.sh         # shell script for distributed pretrain on gpu
@@ -652,8 +656,10 @@ The result will be as follows:
 
 - Export on local
 
+We only support export with fine-tuned downstream task model and yaml config file, because the pretrained model is useless in inferences task.
+
 ```shell
-python export.py --config_path [../../*.yaml] --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+python export.py --config_path [../../*.yaml] --export_ckpt_file [CKPT_PATH] --export_file_name [FILE_NAME] --file_format [FILE_FORMAT]
 ```
 
 - Export on ModelArts (If you want to run in modelarts, please check the official documentation of [modelarts](https://support.huaweicloud.com/modelarts/), and you can start as follows)
@@ -684,8 +690,7 @@ python export.py --config_path [../../*.yaml] --ckpt_file [CKPT_PATH] --file_nam
 # You will see bert_ner.mindir under {Output file path}.
 ```
 
-The ckpt_file parameter is required,
-`EXPORT_FORMAT` should be in ["AIR", "MINDIR"]
+The `export_ckpt_file` parameter is required, and `file_format` should be in ["AIR", "MINDIR"]
 
 ### [Inference Process](#contents)
 
@@ -710,6 +715,31 @@ Inference result is saved in current path, you can find result in acc.log file.
 F1 0.931243
 ```
 
+### [Export ONNX model and inference](#contents)
+
+Currently, the ONNX model of Bert classification task can be exported, and third-party tools such as ONNXRuntime can be used to load ONNX for inference.
+
+- export ONNX
+
+```shell
+python export.py --config_path [../../task_classifier_config.yaml] --file_format ["ONNX"] --export_ckpt_file [CKPT_PATH] --num_class [NUM_CLASS] --export_file_name [EXPORT_FILE_NAME]
+```
+
+'CKPT_PATH' is mandatory, it is the path of the CKPT file that has been trained for a certain classification task model.
+'NUM_CLASS' is mandatory, it is the number of categories in the classification task model.
+'EXPORT_FILE_NAME' is optional, it is the name of the exported ONNX model. If not set, the ONNX model will be saved in the current directory with the default name.
+
+After running, the ONNX model of Bert will be saved in the current file directory.
+
+- Load ONNX and inference
+
+```shell
+python run_eval_onnx.py --config_path [../../task_classifier_config.yaml] --eval_data_file_path [EVAL_DATA_FILE_PATH] -export_file_name [EXPORT_FILE_NAME]
+```
+
+'EVAL_DATA_FILE_PATH' is mandatory, it is the eval data of the dataset used by the classification task.
+'EXPORT_FILE_NAME' is optional, it is the model name of the ONNX in the step of export ONNX, which is used to load the specified ONNX model for inference.
+
 ## [Model Description](#contents)
 
 ## [Performance](#contents)
@@ -720,18 +750,18 @@ F1 0.931243
 | -------------------------- | ---------------------------------------------------------- | ------------------------- |
 | Model Version              | BERT_base                                                  | BERT_base                 |
 | Resource                   | Ascend 910; cpu 2.60GHz, 192cores; memory 755G; OS Euler2.8             | NV SMX2 V100-16G, cpu: Intel(R) Xeon(R) Platinum 8160 CPU @2.10GHz, memory: 256G         |
-| uploaded Date              | 08/22/2020                                                 | 05/06/2020                |
-| MindSpore Version          | 1.0.0                                                      | 1.0.0                     |
+| uploaded Date              | 07/05/2021                                                 | 07/05/2021                |
+| MindSpore Version          | 1.3.0                                                      | 1.3.0                     |
 | Dataset                    | cn-wiki-128(4000w)                                         | cn-wiki-128(4000w)        |
-| Training Parameters        | src/config.py                                              | src/config.py             |
+| Training Parameters        | pretrain_config.yaml                                       | pretrain_config.yaml      |
 | Optimizer                  | Lamb                                                       | AdamWeightDecay           |
 | Loss Function              | SoftmaxCrossEntropy                                        | SoftmaxCrossEntropy       |
 | outputs                    | probability                                                | probability               |
 | Epoch                      | 40                                                         | 40                        |
 | Batch_size                 | 256*8                                                      | 32*8                      |
 | Loss                       | 1.7                                                        | 1.7                       |
-| Speed                      | 340ms/step                                                 | 290ms/step                |
-| Total time                 | 73h                                                        | 610H                      |
+| Speed                      | 284ms/step                                                 | 180ms/step                |
+| Total time                 | 63H                                                        | 610H                      |
 | Params (M)                 | 110M                                                       | 110M                      |
 | Checkpoint for Fine tuning | 1.2G(.ckpt file)                                           | 1.2G(.ckpt file)          |
 | Scripts                    | [BERT_base](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/nlp/bert)  | [BERT_base](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/nlp/bert)     |
@@ -740,8 +770,8 @@ F1 0.931243
 | -------------------------- | ---------------------------------------------------------- |
 | Model Version              | BERT_NEZHA                                                 |
 | Resource                   | Ascend 910; cpu 2.60GHz, 192cores; memory 755G; OS Euler2.8              |
-| uploaded Date              | 08/20/2020                                                 |
-| MindSpore Version          | 1.0.0                                                      |
+| uploaded Date              | 07/05/2021                                                 |
+| MindSpore Version          | 1.3.0                                                      |
 | Dataset                    | cn-wiki-128(4000w)                                         |
 | Training Parameters        | src/config.py                                              |
 | Optimizer                  | Lamb                                                       |
@@ -750,8 +780,8 @@ F1 0.931243
 | Epoch                      | 40                                                         |
 | Batch_size                 | 96*8                                                       |
 | Loss                       | 1.7                                                        |
-| Speed                      | 360ms/step                                                 |
-| Total time                 | 200h                                                       |
+| Speed                      | 320ms/step                                                 |
+| Total time                 | 180h                                                       |
 | Params (M)                 | 340M                                                       |
 | Checkpoint for Fine tuning | 3.2G(.ckpt file)                                           |
 | Scripts                    | [BERT_NEZHA](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/nlp/bert)  |
@@ -762,8 +792,8 @@ F1 0.931243
 | -------------------------- | ----------------------------- |
 | Model Version              |                               |
 | Resource                   | Ascend 910; OS Euler2.8                     |
-| uploaded Date              | 08/22/2020                    |
-| MindSpore Version          | 1.0.0                         |
+| uploaded Date              | 07/05/2021                    |
+| MindSpore Version          | 1.3.0                         |
 | Dataset                    | cola, 1.2W                    |
 | batch_size                 | 32(1P)                        |
 | Accuracy                   | 0.588986                      |
@@ -784,3 +814,16 @@ In run_pretrain.py, we set a random seed to make sure that each node has the sam
 # [ModelZoo Homepage](#contents)
 
 Please check the official [homepage](https://gitee.com/mindspore/mindspore/tree/master/model_zoo).
+
+# FAQ
+
+Refer to the [ModelZoo FAQ](https://gitee.com/mindspore/mindspore/tree/master/model_zoo#FAQ) for some common question.
+
+- **Q: How to resolve the continually overflow?**
+
+  **A**: Continually overflow is usually caused by using too high learning rate.
+  You could try lower `learning_rate` to use lower base learning rate or higher `power` to make learning rate decrease faster in config yaml.
+
+- **Q: Why the training process failed with error for the shape can not match?**
+  **A**: This is usually caused by the config `seq_length` of model can't match the dataset. You could check and modified the `seq_length` in yaml config according to the dataset you used.
+  The parameter of model won't change with `seq_length`, the shapes of parameter only depends on model config `max_position_embeddings`.

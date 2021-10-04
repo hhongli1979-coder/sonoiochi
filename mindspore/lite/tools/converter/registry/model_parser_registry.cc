@@ -15,37 +15,30 @@
  */
 
 #include "include/registry/model_parser_registry.h"
-#include <string>
-#include <set>
-#include <unordered_map>
-#include "include/errorcode.h"
+#include <map>
 #include "src/common/log_adapter.h"
+#include "nnacl/op_base.h"
 
 namespace mindspore {
-namespace lite {
-ModelParserRegistry *ModelParserRegistry::GetInstance() {
-  static ModelParserRegistry instance;
-  return &instance;
-}
+namespace registry {
+namespace {
+std::map<FmkType, ModelParserCreator> model_parser_room;
+}  // namespace
 
-ModelParser *ModelParserRegistry::GetModelParser(const FmkType fmk) {
-  auto it = parsers_.find(fmk);
-  if (it != parsers_.end()) {
+ModelParserRegistry::ModelParserRegistry(FmkType fmk, ModelParserCreator creator) { model_parser_room[fmk] = creator; }
+
+converter::ModelParser *ModelParserRegistry::GetModelParser(FmkType fmk) {
+  if (fmk < converter::kFmkTypeTf || fmk > converter::kFmkTypeTflite) {
+    MS_LOG(ERROR) << "ILLEGAL FMK: fmk must be in FmkType.";
+    return nullptr;
+  }
+  auto it = model_parser_room.find(fmk);
+  if (it != model_parser_room.end()) {
     auto creator = it->second;
+    MS_CHECK_TRUE_RET(creator != nullptr, nullptr);
     return creator();
   }
   return nullptr;
 }
-
-int ModelParserRegistry::RegParser(const FmkType fmk, ModelParserCreator creator) {
-  if (fmk < converter::FmkType_TF || fmk > converter::FmkType_TFLITE) {
-    MS_LOG(ERROR) << "ILLEGAL FMK: fmk must be in FmkType.";
-    return RET_ERROR;
-  }
-  auto instance = ModelParserRegistry::GetInstance();
-  instance->parsers_[fmk] = creator;
-  return RET_OK;
-}
-
-}  // namespace lite
+}  // namespace registry
 }  // namespace mindspore

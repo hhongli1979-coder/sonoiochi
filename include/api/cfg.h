@@ -23,12 +23,6 @@
 #include "include/api/data_type.h"
 #include "include/api/dual_abi_helper.h"
 
-#ifdef _WIN32
-#define MS_API __declspec(dllexport)
-#else
-#define MS_API __attribute__((visibility("default")))
-#endif
-
 namespace mindspore {
 
 class MixPrecisionCfg {
@@ -42,6 +36,7 @@ class MixPrecisionCfg {
   bool dynamic_loss_scale_ = false; /**< Enable\disable dynamic loss scale during mix precision training */
   float loss_scale_;                /**< Initial loss scale factor  */
   uint32_t num_of_not_nan_iter_th_; /**< a threshold for modifying loss scale when dynamic loss scale is enabled */
+  bool is_raw_mix_precision_ = false; /**< Is mix precision model export from mindspore  */
 };
 
 class TrainCfg {
@@ -51,6 +46,7 @@ class TrainCfg {
   OptimizationLevel optimization_level_ = kO0;
   std::string loss_name_;             /**< Set part of the name that identify a loss kernel */
   MixPrecisionCfg mix_precision_cfg_; /**< Mix precision configuration */
+  bool accumulate_gradients_ = false;
 };
 
 }  // namespace mindspore

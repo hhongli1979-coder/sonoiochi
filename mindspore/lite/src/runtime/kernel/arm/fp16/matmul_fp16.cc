@@ -19,6 +19,7 @@
 #include "src/kernel_registry.h"
 
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_MatMul;
 
@@ -28,6 +29,7 @@ void MatmulFP16CPUKernel::InitAShape() {
   if (a_shape.empty()) {
     return;
   }
+  MS_CHECK_TRUE_RET_VOID(a_shape.size() >= 2);
   int batch = 1;
   for (size_t i = 0; i < a_shape.size() - 2; ++i) {
     batch *= a_shape[i];
@@ -43,6 +45,7 @@ void MatmulFP16CPUKernel::InitBShape() {
   if (b_shape.empty()) {
     return;
   }
+  MS_CHECK_TRUE_RET_VOID(b_shape.size() >= 2);
   int batch = 1;
   for (size_t i = 0; i < b_shape.size() - 2; ++i) {
     batch *= b_shape[i];
@@ -54,8 +57,10 @@ void MatmulFP16CPUKernel::InitBShape() {
 }
 
 int MatmulFP16CPUKernel::Init() {
+  CHECK_LESS_RETURN(in_tensors_.size(), 2);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
 #ifdef ENABLE_ARM64
-  row_tile_ = C16NUM;
+  row_tile_ = C4NUM;
 #else
   row_tile_ = C12NUM;
 #endif

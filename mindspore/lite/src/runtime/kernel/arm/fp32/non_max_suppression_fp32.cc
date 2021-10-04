@@ -39,6 +39,8 @@ constexpr size_t kScoreTensorIndex = 1;
 constexpr size_t kMaxOutputNumTensorIndex = 2;
 constexpr size_t kIoUThresholdTensorIndex = 3;
 constexpr size_t kScoreThresholdTensorIndex = 4;
+constexpr size_t kScoreDimsBoxNumIndex = 2;
+constexpr size_t kBoxDimsBoxNumIndex = 1;
 constexpr size_t kYIndexA = 0;
 constexpr size_t kYIndexB = 2;
 constexpr size_t kXIndexA = 1;
@@ -54,6 +56,7 @@ int NonMaxSuppressionCPUKernel::Init() {
                   << out_tensors_.size();
     return RET_ERROR;
   }
+  CHECK_NULL_RETURN(out_tensors_.front());
 
   param_ = reinterpret_cast<NMSParameter *>(op_parameter_);
   if (param_ == nullptr) {
@@ -164,7 +167,7 @@ int NonMaxSuppressionCPUKernel::Run_Selecte(bool simple_out, int box_num, int ba
   if (!simple_out) {
     const int output_last_dim = 3;
     output->set_shape({selected_num, output_last_dim});
-    MS_ASSERT(output_last_dim * sizeof(int32_t) == sizeof(NMSIndex));
+    MS_CHECK_TRUE_RET(output_last_dim * sizeof(int32_t) == sizeof(NMSIndex), RET_ERROR);
     auto *out_data = reinterpret_cast<int32_t *>(output->ReallocData());
     if (out_data == nullptr) {
       MS_LOG(ERROR) << "out_data is nullptr.";
@@ -189,9 +192,7 @@ int NonMaxSuppressionCPUKernel::Run_Selecte(bool simple_out, int box_num, int ba
 
 int NonMaxSuppressionCPUKernel::Run() {
   auto box_tensor = in_tensors_.at(kBoxTensorIndex);
-  if (box_tensor == nullptr) {
-    return RET_ERROR;
-  }
+  CHECK_NULL_RETURN(box_tensor);
   bool simple_out = false;
   auto box_dims = box_tensor->shape();  // batch, box_num, 4
   constexpr size_t kBoxTensorDims = 3;
@@ -205,9 +206,7 @@ int NonMaxSuppressionCPUKernel::Run() {
   }
 
   auto score_tensor = in_tensors_.at(kScoreTensorIndex);
-  if (score_tensor == nullptr) {
-    return RET_ERROR;
-  }
+  CHECK_NULL_RETURN(score_tensor);
   auto score_dims = score_tensor->shape();  // batch, class, box_num
   constexpr size_t kScoreTensorDims = 3;
   if (score_dims.size() != kScoreTensorDims) {
@@ -218,8 +217,7 @@ int NonMaxSuppressionCPUKernel::Run() {
     MS_LOG(ERROR) << "Boxes tensor batch num should be equal to scores tensor's batch num.";
     return RET_ERROR;
   }
-  constexpr size_t kScoreDimsBoxNumIndex = 2;
-  constexpr size_t kBoxDimsBoxNumIndex = 1;
+
   if (score_dims.at(kScoreDimsBoxNumIndex) != box_dims.at(kBoxDimsBoxNumIndex)) {
     MS_LOG(ERROR) << "Boxes tensor spatial dimension should be equal to scores tensor's spatial dimension.";
     return RET_ERROR;
@@ -245,7 +243,16 @@ int NonMaxSuppressionCPUKernel::Run() {
     return RET_ERROR;
   }
 
-  return Run_Selecte(simple_out, box_num, batch_num, class_num, scores_data, box_data);
+  auto ret = Run_Selecte(simple_out, box_num, batch_num, class_num, scores_data, box_data);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Run_Selecte failed";
+    return RET_ERROR;
+  }
+
+  for (auto *output : this->out_tensors()) {
+    output->ResetRefCount();
+  }
+  return ret;
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_NonMaxSuppression, LiteKernelCreator<NonMaxSuppressionCPUKernel>)

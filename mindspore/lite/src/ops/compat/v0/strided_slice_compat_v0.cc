@@ -20,7 +20,7 @@
 namespace mindspore {
 namespace lite {
 int TransferStridedSliceAttr(Model::Node *node, std::vector<schema::Tensor *> *dst_tensors,
-                             std::vector<char *> *tensor_bufs) {
+                             std::vector<char *> *const tensor_bufs) {
   if (node == nullptr || node->primitive_ == nullptr || dst_tensors == nullptr || tensor_bufs == nullptr) {
     MS_LOG(ERROR) << "the parameter of this function is nullptr.";
     return RET_ERROR;
@@ -28,7 +28,7 @@ int TransferStridedSliceAttr(Model::Node *node, std::vector<schema::Tensor *> *d
   dst_tensors->clear();
   auto prim = reinterpret_cast<const schema::v0::Primitive *>(node->primitive_);
   MS_ASSERT(prim != nullptr);
-  int inputs_size = node->input_indices_.size();
+  int inputs_size = static_cast<int>(node->input_indices_.size());
 
   auto param = prim->value_as_StridedSlice();
   if (param == nullptr) {

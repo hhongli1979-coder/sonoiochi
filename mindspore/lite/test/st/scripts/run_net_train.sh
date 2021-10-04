@@ -50,19 +50,17 @@ function Run_Converter() {
     # Convert mindspore train models:
     while read line; do
         LFS=" " read -r -a line_array <<< ${line}
+        local model_prefix=${line_array[0]}_train
         parse_line convert
         if [[ "$?" == "1" ]]; then continue; fi
         if [[ $model_name == \#* ]]; then
           continue
         fi
-        if [[ $enable_transfer == 1 ]]; then
-            model_prefix=${line_array[0]}'_head'
+        if [[ "${enable_transfer}" == "1" ]]; then
+            model_prefix="${line_array[0]}_head"
             model_name=${line_array[0]}'_head'
-        else
-            model_prefix=${line_array[0]}'_train'
-            model_name=${line_array[0]}'_train'
         fi
-        if [[ "${line_array[*]}" =~ "fp16" ]]; then
+        if [[ ${check_convert} == "1" ]]; then
             ms_file=$ms_models_path'/'$model_name'.ms'
             if [ -f "$ms_file" ]; then
                 echo $model_name'.ms already exist, continue without convert'
@@ -79,11 +77,11 @@ function Run_Converter() {
             fail=1
         fi
         # If Transfer sesstion convert backbone model
-        if [[ $enable_transfer == 1 ]]; then
+        if [[ "${enable_transfer}" == "1" ]]; then
             model_prefix=${line_array[0]}'_bb'
             model_name=${line_array[0]}'_bb'
             echo ${model_name} >> "${run_converter_log_file}"
-            echo './converter_lite  --fmk=MINDIR --modelFile='${models_path}'/'${model_prefix}'.mindir --outputFile='${ms_models_path}'/'${model_name} ${WEIGHT_QUANT} >> "${run_converter_log_file}"
+            echo './converter_lite  --fmk=MINDIR --modelFile='${models_path}'/'${model_name}'.mindir --outputFile='${ms_models_path}'/'${model_name} ${WEIGHT_QUANT} >> "${run_converter_log_file}"
             ./converter_lite --fmk=MINDIR --modelFile=${models_path}/${model_prefix}.mindir --outputFile=${ms_models_path}/${model_name} ${WEIGHT_QUANT}
             if [ $? = 0 ]; then
                 converter_result='converter mindspore '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
@@ -96,9 +94,38 @@ function Run_Converter() {
     return ${fail}
 }
 
+function should_run_example() {
+  ret=0
+  while read line; do
+    LFS=" " read -r -a line_array <<< ${line}
+    model_name=${line_array[0]}
+    if [[ $model_name == \#* ]]; then
+      continue
+    fi
+    if [[ $model_name == "$1" ]]; then
+      if [[ ${line_array[1]} == "code_example" ]]; then
+        ret=1
+      fi
+    fi
+  done < ${models_ms_train_config}
+  return $ret
+}
+
+function GenerateWeightQuantConfig() {
+  echo "[common_quant_param]" > $4
+  echo "quant_type=WEIGHT_QUANT" >> $4
+  echo "bit_num=$1" >> $4
+  echo "min_quant_weight_size=$2" >> $4
+  echo "min_quant_weight_channel=$3" >> $4
+}
+
 function parse_line() {
     i=1
+<<<<<<< HEAD
     loss_name=""
+=======
+    loss_name=
+>>>>>>> b32e9ffda56078156d30bde1a255700c6aff1105
     enable_fp16="false"
     virtual_batch="false"
     accuracy_limit=0.5
@@ -106,16 +133,20 @@ function parse_line() {
     WEIGHT_QUANT=""
     enable_transfer=0
     suffix_print=""
+    check_convert=0
     model_name=${line_array[0]}_train
     while [[ $i < ${#line_array[@]} ]] ; do
         case ${line_array[i]} in
            "weight_quant")
             model_name="${line_array[0]}_train_quant"
-            WEIGHT_QUANT="--quantType=WeightQuant --bitNum=8 --quantWeightSize=0 --quantWeightChannel=0"
+            weight_quant_config="${model_name}.cfg"
+            GenerateWeightQuantConfig 8 0 0 ${weight_quant_config}
+            WEIGHT_QUANT="--configFile=${weight_quant_config}"
             ;;
           "vb")
             virtual_batch="true"
             suffix_print="_virtual_batch"
+            check_convert=1
             ;;
           "loss_name")
             i=$(($i+1))
@@ -134,10 +165,14 @@ function parse_line() {
              if [[ "$1" == "arm64" ]]; then
                 enable_fp16="true"
                 suffix_print="_fp16"
-             else
+             elif [[ "$1" != "convert" ]]; then
                ret=1
-            fi
+             fi
+             check_convert=1
             ;;
+          "code_example")
+             ret=1
+             ;;
           *)
             check=`echo "${line_array[i]}" | grep -E '^\-?[0-9]*\.?[0-9]+$'`
             if [ "${check}" != "" ] ; then
@@ -208,36 +243,36 @@ function Run_x86() {
             --virtualBatch=${virtual_batch} \
             --lossName=${loss_name} >> "${run_x86_log_file}"
         if [ $? = 0 ]; then
-            run_result='x86_'${log_suffix}': '${model_name}''${suffix_print}' pass'; echo ${run_result} >> ${run_benchmark_train_result_file}
+            run_result='x86'${log_suffix}': '${model_name}''${suffix_print}' pass'; echo ${run_result} >> ${run_benchmark_train_result_file}
         else
-            run_result='x86_'${log_suffix}': '${model_name}''${suffix_print}' failed'; echo ${run_result} >> ${run_benchmark_train_result_file}
+            run_result='x86'${log_suffix}': '${model_name}''${suffix_print}' failed'; echo ${run_result} >> ${run_benchmark_train_result_file}
             fail=1
         fi
     done < ${models_ms_train_config}
     return ${fail}
 }
 
-# Run on arm platform: 
+# Run on arm platform:
 # Gets two parameters
 function Run_arm() {
     # $1:platform(arm64/arm32); $2:cfgFileList
     tmp_dir=/data/local/tmp/benchmark_train_test
     local arm_path process_unit version_arm run_arm_log_file adb_cmd_run_file adb_push_log_file adb_cmd_file adb_cmd
-    if [ "$1" == arm64 ]; then
+    if [ "$1" == "arm64" ]; then
         arm_path=${arm64_path}
         process_unit="aarch64"
         version_arm=${version_arm64}
-        run_arm_log_file=${run_arm64_log_file} 
-        adb_cmd_run_file=${adb_cmd_arm64_run_file} 
-        adb_push_log_file=${adb_push_arm64_log_file} 
+        run_arm_log_file=${run_arm64_log_file}
+        adb_cmd_run_file=${adb_cmd_arm64_run_file}
+        adb_push_log_file=${adb_push_arm64_log_file}
         adb_cmd_file=${adb_cmd_arm64_file}
-    elif [ "$1" == arm32 ]; then
+    elif [ "$1" == "arm32" ]; then
         arm_path=${arm32_path}
         process_unit="aarch32"
         version_arm=${version_arm32}
-        run_arm_log_file=${run_arm32_log_file} 
-        adb_cmd_run_file=${adb_cmd_arm32_run_file} 
-        adb_push_log_file=${adb_push_arm32_log_file} 
+        run_arm_log_file=${run_arm32_log_file}
+        adb_cmd_run_file=${adb_cmd_arm32_run_file}
+        adb_push_log_file=${adb_push_arm32_log_file}
         adb_cmd_file=${adb_cmd_arm32_file}
     else
         echo 'type ' $1 'is not supported'
@@ -350,6 +385,81 @@ ENDM
     return ${fail}
 }
 
+function Run_CodeExamples() {
+    fail=0
+    target="x86"
+    tarball_path=${x86_path}/mindspore-lite-${version}-linux-x64.tar.gz
+    if [[ $backend == "arm64_train" ]]; then
+      target="arm64"
+      tarball_path=${arm64_path}/mindspore-lite-${version_arm64}-android-aarch64.tar.gz
+      export ANDROID_SERIAL=${device_id}
+    fi
+    should_run_example "train_lenet_java"
+    should_run=$?
+
+    export PATH=${x86_path}/mindspore-lite-${version}-linux-x64/tools/converter/converter/:$PATH
+    export LD_LIBRARY_PATH=${LD_LIBRARY_PATH}:${x86_path}/mindspore-lite-${version}-linux-x64/tools/converter/lib/:${x86_path}/mindspore-lite-${version}-linux-x64/tools/converter/third_party/glog/lib
+
+    if [[ "$should_run" == "1" && ($backend == "all" || $backend == "x86-all" || $backend == "x86_train" || $backend == "x86-java") ]]; then
+      cd ${basepath}/../../examples/train_lenet_java || exit 1
+      chmod 777 ./prepare_and_run.sh
+      ./prepare_and_run.sh -D ${datasets_path}/mnist -r ${tarball_path} -m ${models_path}/code_example.mindir >> ${run_code_examples_log_file}
+      accurate=$(tail -10 ${run_code_examples_log_file} | awk -F= 'NF==2 && /accuracy/ { sum += $2} END { print (sum > 0.80) }')
+      if [ $accurate -eq 1 ]; then
+        echo "Lenet Java Trained  and reached accuracy" >> ${run_code_examples_log_file}
+      else
+        echo "train lenet java demo failure" >> ${run_code_examples_log_file}
+        fail=1
+      fi
+      cd -
+    fi
+
+    if [[ $backend == "all" || $backend == "train" || $backend == "x86_train" || $backend == "codegen_and_train" || $backend == "arm64_train" ]]; then
+
+      should_run_example "unified_api"
+      should_run=$?
+      if [[ "$should_run" == "1" ]]; then
+        cd ${basepath}/../../examples/unified_api || exit 1
+        chmod 777 ./prepare_and_run.sh
+        chmod 777 ./*/*.sh
+        ./prepare_and_run.sh -D ${datasets_path}/mnist -r ${tarball_path} -t ${target} -m ${models_path}/code_example.mindir -e 1 >> ${run_code_examples_log_file}
+        accurate=$(tail -20 ${run_code_examples_log_file} | awk 'NF==3 && /Accuracy is/ { sum += $3} END { print (sum > 1.6) }')
+        if [ $accurate -eq 1 ]; then
+          echo "Unified API Trained and reached accuracy" >> ${run_code_examples_log_file}
+          echo 'code_examples: unified_api pass' >> ${run_benchmark_train_result_file}
+        else
+          echo "Unified API demo failure" >> ${run_code_examples_log_file}
+          echo 'code_examples: unified_api failed' >> ${run_benchmark_train_result_file}
+          fail=1
+        fi
+        rm -rf package*/dataset
+        cd -
+      fi
+
+      should_run_example "train_lenet"
+      should_run=$?
+      if [[ "$should_run" == "1" ]]; then
+        cd ${basepath}/../../examples/train_lenet || exit 1
+        chmod 777 ./prepare_and_run.sh
+        chmod 777 ./*/*.sh
+        ./prepare_and_run.sh -D ${datasets_path}/mnist -r ${tarball_path} -t ${target} -m ${models_path}/code_example.mindir -e 1 >> ${run_code_examples_log_file}
+        accurate=$(tail -10 ${run_code_examples_log_file} | awk 'NF==3 && /Accuracy is/ { sum += $3} END { print (sum > 1.6) }')
+        if [ $accurate -eq 1 ]; then
+          echo "Lenet Trained and reached accuracy" >> ${run_code_examples_log_file}
+          echo 'code_examples: train_lenet pass' >> ${run_benchmark_train_result_file}
+        else
+          echo "Train Lenet demo failure" >> ${run_code_examples_log_file}
+          echo 'code_examples: train_lenet failed' >> ${run_benchmark_train_result_file}
+          fail=1
+        fi
+        rm -rf package*/dataset
+        cd -
+      fi
+    fi
+    return ${fail}
+}
+
+
 function Print_Result() {
     MS_PRINT_TESTCASE_END_MSG
     while read line; do
@@ -430,6 +540,8 @@ if [[ $train_io_path == "" ]]; then
 fi
 echo $train_io_path
 
+datasets_path=${models_path}/../datasets/
+
 arm64_path=${release_path}/android_aarch64/npu
 file=$(ls ${arm64_path}/*android-aarch64.tar.gz)
 file_name="${file##*/}"
@@ -466,7 +578,7 @@ if [[ $enable_export == 1 ]]; then
     # Run export
     Run_Export
     Print_Result ${export_result_file}
-fi 
+fi
 
 # Write converter result to temp file
 run_converter_log_file=${logs_path}/run_converter_log.txt
@@ -522,31 +634,40 @@ adb_push_arm32_log_file=${logs_path}/adb_push_arm32_log.txt
 adb_cmd_arm32_file=${logs_path}/adb_arm32_cmd.txt
 adb_cmd_arm32_run_file=${logs_path}/adb_arm32_cmd_run.txt
 
+run_code_examples_log_file=${logs_path}/run_code_examples_log.txt
+echo 'run code examlpe logs: ' > ${run_code_examples_log_file}
+
 # Copy the MindSpore models:
 echo "Push files to benchmark_train_test folder and run benchmark_train"
 benchmark_train_test_path=${basepath}/benchmark_train_test
 rm -rf ${benchmark_train_test_path}
 mkdir -p ${benchmark_train_test_path}
-cp -a ${ms_models_path}/*.ms ${benchmark_train_test_path} || exit 1
+cp -a ${ms_models_path}/*.ms ${benchmark_train_test_path}
 
 isFailed=0
-if [[ $backend == "all" || $backend == "train" || $backend == "x86_train" || $backend == "codegen&train" ]]; then
+if [[ $backend == "all" || $backend == "train" || $backend == "x86_train" || $backend == "codegen_and_train" ]]; then
     # Run on x86
     echo "Start Run x86 ..."
     Run_x86 &
-    Run_x86_status=$?
     Run_x86_PID=$!
     sleep 1
 fi
-if [[ $backend == "all" || $backend == "train" || $backend == "arm64_train" || $backend == "codegen&train" ]]; then
+if [[ $backend == "all" || $backend == "train" || $backend == "x86_train" || $backend == "x86-java" || $backend == "codegen_and_train" || $backend == "arm64_train" ]]; then
+    # Run Code Examples 
+    echo "Start Code Examples ..."
+    Run_CodeExamples &
+    Run_CodeExamples_PID=$!
+    sleep 1
+fi
+if [[ $backend == "all" || $backend == "train" || $backend == "arm64_train" || $backend == "codegen_and_train" ]]; then
     # Run on arm64
     echo "Start Run arm64 ..."
-    Run_arm arm64 
+    Run_arm arm64
     Run_arm64_status=$?
 #   Run_arm64_PID=$!
 #   sleep 1
 fi
-if [[ $backend == "all" || $backend == "train" || $backend == "arm32_train" || $backend == "codegen&train" ]]; then
+if [[ $backend == "all" || $backend == "train" || $backend == "arm32_train" || $backend == "codegen_and_train" ]]; then
     # Run on arm32
     echo "Start Run arm32 ..."
     Run_arm arm32
@@ -555,7 +676,7 @@ if [[ $backend == "all" || $backend == "train" || $backend == "arm32_train" || $
 #   sleep 1
 fi
 
-if [[ $backend == "all" || $backend == "train" || $backend == "x86_train" || $backend == "codegen&train" ]]; then
+if [[ $backend == "all" || $backend == "train" || $backend == "x86_train" || $backend == "codegen_and_train" ]]; then
     wait ${Run_x86_PID}
     Run_x86_status=$?
     if [[ ${Run_x86_status} != 0 ]];then
@@ -564,7 +685,18 @@ if [[ $backend == "all" || $backend == "train" || $backend == "x86_train" || $ba
         isFailed=1
     fi
 fi
-if [[ $backend == "all" || $backend == "train" || $backend == "arm64_train" || $backend == "codegen&train" ]]; then
+if [[ $backend == "all" || $backend == "train" || $backend == "x86_train" || $backend == "x86-java" || $backend == "codegen_and_train" || $backend == "arm64_train" ]]; then
+    wait ${Run_CodeExamples_PID}
+    Run_CodeExamples_status=$?
+    if [[ ${Run_CodeExamples_status} != 0 ]];then
+        echo "Run CodeExamples failed"
+        cat ${run_code_examples_log_file}
+        isFailed=1
+    fi
+fi
+
+
+if [[ $backend == "all" || $backend == "train" || $backend == "arm64_train" || $backend == "codegen_and_train" ]]; then
 #   wait ${Run_arm64_PID}
 #   Run_arm64_status=$?
     if [[ ${Run_arm64_status} != 0 ]];then
@@ -573,7 +705,7 @@ if [[ $backend == "all" || $backend == "train" || $backend == "arm64_train" || $
         isFailed=1
     fi
 fi
-if [[ $backend == "all" || $backend == "train" || $backend == "arm32_train" || $backend == "codegen&train" ]]; then
+if [[ $backend == "all" || $backend == "train" || $backend == "arm32_train" || $backend == "codegen_and_train" ]]; then
 #   wait ${Run_arm32_PID}
 #   Run_arm32_status=$?
     if [[ ${Run_arm32_status} != 0 ]];then

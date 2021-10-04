@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,17 +29,19 @@ AbstractBasePtr WhereInfer(const abstract::AnalysisEnginePtr &, const PrimitiveP
     MS_EXCEPTION_IF_NULL(input);
   }
   auto op_name = primitive->name();
-  CheckAndConvertUtils::CheckInteger("input numbers", input_args.size(), kGreaterEqual, 3, op_name);
-  auto input0_type_ = input_args[0]->BuildType()->cast<TensorTypePtr>();
+  const int64_t input_num = 3;
+  (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kGreaterEqual, input_num,
+                                           op_name);
+  auto input0_type_ = input_args[kInputIndex0]->BuildType()->cast<TensorTypePtr>();
   MS_EXCEPTION_IF_NULL(input0_type_);
   auto input0_type = input0_type_->element();
-  auto input0_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
-  auto num = input_args[0]->BuildValue()->cast<tensor::TensorPtr>()->ElementsNum();
-  auto input1_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
-  auto num1 = input_args[1]->BuildValue()->cast<tensor::TensorPtr>()->ElementsNum();
-  auto input2_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[2]->BuildShape())[kShape];
-  auto num2 = input_args[2]->BuildValue()->cast<tensor::TensorPtr>()->ElementsNum();
-  size_t nummax = num > num1 ? num : (num1 > num2 ? num1 : num2);
+  auto input0_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
+  auto num = input_args[kInputIndex0]->BuildValue()->cast<tensor::TensorPtr>()->ElementsNum();
+  auto input1_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
+  auto num1 = input_args[kInputIndex1]->BuildValue()->cast<tensor::TensorPtr>()->ElementsNum();
+  auto input2_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex2]->BuildShape())[kShape];
+  auto num2 = input_args[kInputIndex2]->BuildValue()->cast<tensor::TensorPtr>()->ElementsNum();
+  auto nummax = num > num1 ? num : (num1 > num2 ? num1 : num2);
   size_t axisout = 0;
   size_t temp = 0;
   for (size_t j = 0; j < input0_shape.size(); j++) {
@@ -60,7 +62,7 @@ AbstractBasePtr WhereInfer(const abstract::AnalysisEnginePtr &, const PrimitiveP
       return std::make_shared<abstract::AbstractTensor>(input0_type, input0_shape);
     }
   }
-  input0_shape[axisout] = nummax;
+  input0_shape[axisout] = (int64_t)nummax;
   return std::make_shared<abstract::AbstractTensor>(input0_type, input0_shape);
 }
 REGISTER_PRIMITIVE_C(kNameWhere, Where);

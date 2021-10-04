@@ -44,10 +44,15 @@ int BroadcastToCPUKernel::ReSize() {
     shape_info_->output_shape_[i] = output_shape[i];
   }
   shape_info_->output_shape_size_ = static_cast<int>(output_shape.size());
+
+  data_type_ = in_tensors_.at(0)->data_type();
+  MS_ASSERT(data_type_ == out_tensors_.at(0)->data_type());
   return RET_OK;
 }
 
 int BroadcastToCPUKernel::Init() {
+  CHECK_LESS_RETURN(in_tensors_.size(), 1);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
   shape_info_ = reinterpret_cast<BroadcastShapeInfo *>(malloc(sizeof(BroadcastShapeInfo)));
   if (shape_info_ == nullptr) {
     MS_LOG(ERROR) << "Malloc BroadcastShapeInfo failed!";
@@ -60,10 +65,28 @@ int BroadcastToCPUKernel::Init() {
 }
 
 int BroadcastToCPUKernel::Run() {
-  const auto input_data = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
-  auto output_data = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
-  return BroadcastTo(float, input_data, shape_info_, output_data);
+  switch (data_type_) {
+    case kNumberTypeFloat32: {
+      const auto input_data = reinterpret_cast<float *>(in_tensors_.at(0)->data_c());
+      auto output_data = reinterpret_cast<float *>(out_tensors_.at(0)->data_c());
+      CHECK_NULL_RETURN(input_data);
+      CHECK_NULL_RETURN(output_data);
+      return BroadcastTo(float, input_data, shape_info_, output_data);
+    }
+    case kNumberTypeInt32:
+    case kNumberTypeInt: {
+      const auto input_data = reinterpret_cast<int *>(in_tensors_.at(0)->data_c());
+      auto output_data = reinterpret_cast<int *>(out_tensors_.at(0)->data_c());
+      CHECK_NULL_RETURN(input_data);
+      CHECK_NULL_RETURN(output_data);
+      return BroadcastTo(int, input_data, shape_info_, output_data);
+    }
+    default:
+      MS_LOG(ERROR) << "UnSupported data type: " << data_type_;
+      return RET_ERROR;
+  }
 }
 
+REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_BroadcastTo, LiteKernelCreator<BroadcastToCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_BroadcastTo, LiteKernelCreator<BroadcastToCPUKernel>)
 }  // namespace mindspore::kernel

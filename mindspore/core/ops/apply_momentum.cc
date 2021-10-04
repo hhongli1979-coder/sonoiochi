@@ -31,12 +31,16 @@ void ApplyMomentum::Init(const bool use_nesterov, const bool use_locking, const 
   this->set_gradient_scale(gradient_scale);
 }
 
-void ApplyMomentum::set_use_nesterov(const bool use_nesterov) { this->AddAttr(kUseNesterov, MakeValue(use_nesterov)); }
+void ApplyMomentum::set_use_nesterov(const bool use_nesterov) {
+  (void)this->AddAttr(kUseNesterov, MakeValue(use_nesterov));
+}
 
-void ApplyMomentum::set_use_locking(const bool use_locking) { this->AddAttr(kUseLocking, MakeValue(use_locking)); }
+void ApplyMomentum::set_use_locking(const bool use_locking) {
+  (void)this->AddAttr(kUseLocking, MakeValue(use_locking));
+}
 
 void ApplyMomentum::set_gradient_scale(const float gradient_scale) {
-  this->AddAttr(kGradientScale, MakeValue(gradient_scale));
+  (void)this->AddAttr(kGradientScale, MakeValue(gradient_scale));
 }
 
 bool ApplyMomentum::get_use_nesterov() const {
@@ -57,20 +61,24 @@ AbstractBasePtr ApplyMomentumInfer(const abstract::AnalysisEnginePtr &, const Pr
                                    const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  CheckAndConvertUtils::CheckInteger("apply_momentum_infer", SizeToLong(input_args.size()), kEqual, 5, prim_name);
+  const int64_t input_num = 5;
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num, prim_name);
 
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
   // Infer shape
   auto v_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
 
   // Infer type
-  auto v_tensor_type = input_args[0]->BuildType();
-  auto a_tensor_type = input_args[1]->BuildType();
-  auto l_type = input_args[2]->BuildType();
-  auto g_type = input_args[3]->BuildType();
-  auto m_type = input_args[4]->BuildType();
+  auto v_tensor_type = input_args[kInputIndex0]->BuildType();
+  auto a_tensor_type = input_args[kInputIndex1]->BuildType();
+  auto l_type = input_args[kInputIndex2]->BuildType();
+  auto g_type = input_args[kInputIndex3]->BuildType();
+  auto m_type = input_args[kInputIndex4]->BuildType();
   const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64};
-  CheckAndConvertUtils::CheckTensorTypeValid("v_type", v_tensor_type, valid_types, prim_name);
-  CheckAndConvertUtils::CheckTensorTypeValid("a_type", a_tensor_type, valid_types, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("v_type", v_tensor_type, valid_types, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("a_type", a_tensor_type, valid_types, prim_name);
   std::map<std::string, TypePtr> args;
   args.insert({"l_type", l_type});
   args.insert({"g_type", g_type});

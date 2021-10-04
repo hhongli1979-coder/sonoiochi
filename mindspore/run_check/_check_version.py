@@ -207,7 +207,7 @@ class AscendEnvChecker(EnvChecker):
     """ascend environment check"""
 
     def __init__(self):
-        self.version = ["1.78.23.3.230"]
+        self.version = ["1.79"]
         atlas_nnae_version = "/usr/local/Ascend/nnae/latest/fwkacllib/version.info"
         atlas_toolkit_version = "/usr/local/Ascend/ascend-toolkit/latest/fwkacllib/version.info"
         hisi_fwk_version = "/usr/local/Ascend/fwkacllib/version.info"
@@ -380,7 +380,8 @@ class AscendEnvChecker(EnvChecker):
             all_info = f.readlines()
             for line in all_info:
                 if line.startswith("Version="):
-                    self.v = line.strip().split("=")[1]
+                    full_Version = line.strip().split("=")[1]
+                    self.v = '.'.join(full_Version.split('.')[0:2])
                     return self.v
         return self.v
 
@@ -399,7 +400,7 @@ def check_version_and_env_config():
         except OSError:
             logger.warning(
                 "Pre-Load Lirary libgomp.so.1 failed, this might cause cannot allocate TLS memory problem, "
-                "if so find solution in FAQ in https://www.mindspore.cn/doc/faq/en/master/index.html.")
+                "if so find solution in FAQ in https://www.mindspore.cn/docs/faq/en/master/index.html.")
     elif __package_name__.lower() == "mindspore-gpu":
         env_checker = GPUEnvChecker()
     else:

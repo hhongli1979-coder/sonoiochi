@@ -38,7 +38,7 @@ enum PrimType {
   kPrimTypePyCheck  // Primitive operator with input args checking method
 };
 
-class Primitive : public Named {
+class MS_CORE_API Primitive : public Named {
  public:
   explicit Primitive(const std::string &name, const bool is_base = true, const PrimType prim_type = kPrimTypeBuiltIn);
   Primitive(const std::string &name, const std::unordered_map<std::string, ValuePtr> &attrs);
@@ -112,7 +112,11 @@ class Primitive : public Named {
   void set_has_signature(bool has_signature) { has_signature_ = has_signature; }
   bool has_signature() const { return has_signature_; }
   bool is_base() const { return is_base_; }
-  virtual BaseRef RunHookFunction(const VectorRef &args) const { MS_LOG(EXCEPTION) << "call a empty function!"; }
+  virtual BaseRef RunHookFunction(const VectorRef &args) const {
+    MS_LOG(EXCEPTION) << "call a empty function!";
+    BaseRef result;
+    return result;
+  }
   virtual void CopyHookFunction(const PrimitivePtr &primitive) { MS_LOG(EXCEPTION) << "call a empty function!"; }
   void set_const_prim(bool is_const_prim) { is_const_prim_ = is_const_prim; }
   bool is_const_prim() const { return is_const_prim_; }
@@ -120,7 +124,7 @@ class Primitive : public Named {
     const_input_indexes_ = const_input_indexes;
   }
   const std::vector<size_t> &get_const_input_indexes() { return const_input_indexes_; }
-  std::string id() const { return id_; }
+  uint64_t id() const { return id_; }
 
  protected:
   std::unordered_map<std::string, ValuePtr> attrs_;
@@ -134,7 +138,7 @@ class Primitive : public Named {
   bool record_evaluate_add_attr_;
   bool is_const_prim_;
   std::vector<size_t> const_input_indexes_;
-  std::string id_{""};
+  uint64_t id_{0};
 };
 
 inline std::ostream &operator<<(std::ostream &os, const PrimitivePtr &p) {
@@ -142,7 +146,7 @@ inline std::ostream &operator<<(std::ostream &os, const PrimitivePtr &p) {
   return os;
 }
 
-struct PrimitiveEqual {
+struct MS_CORE_API PrimitiveEqual {
   bool operator()(PrimitivePtr const &t1, PrimitivePtr const &t2) const {
     MS_EXCEPTION_IF_NULL(t1);
     MS_EXCEPTION_IF_NULL(t2);
@@ -150,14 +154,14 @@ struct PrimitiveEqual {
   }
 };
 
-struct PrimitiveHasher {
+struct MS_CORE_API PrimitiveHasher {
   std::size_t operator()(PrimitivePtr const &prim) const {
     MS_EXCEPTION_IF_NULL(prim);
     return prim->Hash();
   }
 };
 
-struct PrimitiveTotalEqual {
+struct MS_CORE_API PrimitiveTotalEqual {
   bool operator()(PrimitivePtr const &t1, PrimitivePtr const &t2) const {
     MS_EXCEPTION_IF_NULL(t1);
     MS_EXCEPTION_IF_NULL(t2);

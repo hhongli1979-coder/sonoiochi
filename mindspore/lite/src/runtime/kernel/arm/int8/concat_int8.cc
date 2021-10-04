@@ -26,13 +26,20 @@ using mindspore::schema::PrimitiveType_Concat;
 
 namespace mindspore::kernel {
 int ConcatInt8CPUKernel::Init() {
+  CHECK_LESS_RETURN(in_tensors_.size(), 1);
+  CHECK_NULL_RETURN(in_tensors_.front());
+  MS_CHECK_TRUE_RET(out_tensors_.size() == 1, RET_ERROR);
+  CHECK_NULL_RETURN(out_tensors_.front());
   concat_param_->input_shapes_ = nullptr;
   auto input_num = in_tensors_.size();
+  MS_CHECK_FALSE_MSG(SIZE_MUL_OVERFLOW(sizeof(int8_t *), input_num), RET_ERROR, "mul overflow");
   input_data_ = reinterpret_cast<int8_t **>(malloc(sizeof(int8_t *) * input_num));
   if (input_data_ == nullptr) {
     MS_LOG(ERROR) << "Null pointer reference: inputs_array.";
     return RET_ERROR;
   }
+
+  MS_CHECK_FALSE_MSG(SIZE_MUL_OVERFLOW(sizeof(QuantArg), input_num), RET_ERROR, "mul overflow");
   concat_param_->quant_arg_.in_args_ = reinterpret_cast<QuantArg *>(malloc(sizeof(QuantArg) * input_num));
   if (concat_param_->quant_arg_.in_args_ == nullptr) {
     MS_LOG(ERROR) << "Null pointer reference: quant_concat_parm_->in_quant_args_.";
@@ -46,9 +53,9 @@ int ConcatInt8CPUKernel::Init() {
   }
 
   auto output_tensor = out_tensors_.at(kOutputIndex);
-  auto quant_args = output_tensor->quant_params();
-  concat_param_->quant_arg_.out_args_.scale_ = quant_args.front().scale;
-  concat_param_->quant_arg_.out_args_.zp_ = quant_args.front().zeroPoint;
+  auto quant_params = output_tensor->quant_params();
+  concat_param_->quant_arg_.out_args_.scale_ = quant_params.front().scale;
+  concat_param_->quant_arg_.out_args_.zp_ = quant_params.front().zeroPoint;
 
   concat_param_->quant_arg_.output_activation_min_ = std::numeric_limits<int8_t>::min();
   concat_param_->quant_arg_.output_activation_max_ = std::numeric_limits<int8_t>::max();
@@ -59,11 +66,13 @@ int ConcatInt8CPUKernel::Init() {
 }
 
 int ConcatInt8CPUKernel::ReSize() {
-  concat_param_->axis_ =
-    concat_param_->axis_ >= 0 ? concat_param_->axis_ : in_tensors_.front()->shape().size() + concat_param_->axis_;
+  concat_param_->axis_ = concat_param_->axis_ >= 0
+                           ? concat_param_->axis_
+                           : static_cast<int>(in_tensors_.front()->shape().size()) + concat_param_->axis_;
 
   auto input_num = in_tensors_.size();
-  concat_param_->input_num_ = input_num;
+  concat_param_->input_num_ = static_cast<int>(input_num);
+  MS_CHECK_FALSE_MSG(SIZE_MUL_OVERFLOW(sizeof(int *), input_num), RET_ERROR, "mul overflow");
   concat_param_->input_shapes_ = reinterpret_cast<int **>(malloc(sizeof(int *) * input_num));
   if (concat_param_->input_shapes_ == nullptr) {
     MS_LOG(ERROR) << "malloc concat_param_->input_shapes_ failed.";
@@ -71,6 +80,7 @@ int ConcatInt8CPUKernel::ReSize() {
   }
   for (size_t i = 0; i < input_num; i++) {
     auto in_shape = in_tensors_.at(i)->shape();
+    MS_CHECK_FALSE_MSG(SIZE_MUL_OVERFLOW(in_shape.size(), sizeof(int)), RET_ERROR, "mul overflow");
     concat_param_->input_shapes_[i] = reinterpret_cast<int *>(malloc(in_shape.size() * sizeof(int)));
     if (concat_param_->input_shapes_[i] == nullptr) {
       MS_LOG(ERROR) << "malloc concat_param_->input_shapes_[" << i << "]"
@@ -89,6 +99,7 @@ int ConcatInt8CPUKernel::ReSize() {
   auto output_tensor = out_tensors_.at(kOutputIndex);
   auto out_shape = output_tensor->shape();
   size_t output_dim = out_shape.size();
+  MS_CHECK_FALSE_MSG(SIZE_MUL_OVERFLOW(output_dim, sizeof(int)), RET_ERROR, "mul overflow");
   concat_param_->output_shapes_ = reinterpret_cast<int *>(malloc(output_dim * sizeof(int)));
   if (concat_param_->output_shapes_ == nullptr) {
     MS_LOG(ERROR) << "malloc concat_param_->output_shapes_ failed.";
@@ -97,7 +108,7 @@ int ConcatInt8CPUKernel::ReSize() {
   memcpy(reinterpret_cast<void *>(concat_param_->output_shapes_), output_tensor->shape().data(),
          sizeof(int) * output_dim);
 
-  for (size_t i = concat_param_->axis_ + 1; i < output_dim; i++) {
+  for (size_t i = static_cast<size_t>(concat_param_->axis_ + 1); i < output_dim; i++) {
     after_axis_size *= concat_param_->output_shapes_[i];
   }
   concat_param_->after_axis_size = after_axis_size;
@@ -106,15 +117,17 @@ int ConcatInt8CPUKernel::ReSize() {
 
 int ConcatInt8CPUKernel::Run() {
   auto input_num = concat_param_->input_num_;
+  MS_CHECK_FALSE_MSG(op_parameter_->thread_num_ == 0, RET_ERROR, "div zero");
   count_unit_ =
     op_parameter_->thread_num_ > 1 ? UP_DIV(before_axis_size, op_parameter_->thread_num_) : before_axis_size;
   concat_param_->count_unit_ = count_unit_;
 
   for (int i = 0; i < input_num; i++) {
     input_data_[i] = static_cast<int8_t *>(in_tensors_.at(i)->MutableData());
+    CHECK_NULL_RETURN(input_data_[i]);
   }
   output_data_ = reinterpret_cast<int8_t *>(out_tensors_.at(0)->MutableData());
-
+  CHECK_NULL_RETURN(output_data_);
   auto ret = ParallelLaunch(this->ms_context_, ConcatInt8Run, this, op_parameter_->thread_num_);
 
   return ret;
@@ -126,13 +139,13 @@ int ConcatInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   return lite::RET_OK;
 }
 
-int ConcatInt8CPUKernel::DoExecute(int task_id) {
+void ConcatInt8CPUKernel::DoExecute(int task_id) {
   int64_t real_dst_count = MSMIN(before_axis_size - task_id * count_unit_, count_unit_);
   if (real_dst_count <= 0) {
-    return lite::RET_OK;
+    return;
   }
   Int8Concat(input_data_, output_data_, concat_param_, concat_param_->axis_, real_dst_count, task_id);
-  return lite::RET_OK;
+  return;
 }
 
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_Concat, LiteKernelCreator<ConcatInt8CPUKernel>)

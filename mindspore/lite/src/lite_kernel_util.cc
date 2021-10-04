@@ -16,7 +16,6 @@
 
 #include "src/lite_kernel_util.h"
 #include <queue>
-#include <set>
 #include "src/sub_graph_kernel.h"
 
 namespace mindspore::kernel {
@@ -25,6 +24,7 @@ using mindspore::lite::RET_OK;
 std::vector<kernel::LiteKernel *> LiteKernelUtil::SubgraphInputNodes(const std::vector<kernel::LiteKernel *> &kernels) {
   std::vector<kernel::LiteKernel *> input_nodes;
   for (const auto &kernel : kernels) {
+    MS_ASSERT(kernel != nullptr);
     // if kernel has no pre-kernel, kernel is a graph input, it must be a subgraph input
     if (kernel->in_kernels().empty() && !kernel->in_tensors().empty()) {
       if (!lite::IsContain(input_nodes, kernel)) {
@@ -65,6 +65,7 @@ std::vector<kernel::LiteKernel *> LiteKernelUtil::SubgraphOutputNodes(
   std::vector<kernel::LiteKernel *> output_nodes;
   // if kernel has no post-kernel, kernel is a graph output, it must be a subgraph output
   for (const auto &kernel : kernels) {
+    MS_ASSERT(kernel != nullptr);
     if (kernel->is_model_output() || (kernel->out_kernels().empty() && !kernel->out_tensors().empty())) {
       if (!lite::IsContain(output_nodes, kernel)) {
         output_nodes.push_back(kernel);
@@ -190,16 +191,19 @@ int LiteKernelUtil::TopologicalSortKernels(std::vector<kernel::LiteKernel *> *ke
 
 void LiteKernelUtil::InitTensorInitRefCount(const std::vector<kernel::LiteKernel *> &kernels) {
   for (auto *kernel : kernels) {
-    kernel->InitOutTensorInitRefCount();
+    kernel->InitOutTensorInitRefCount(&kernels);
   }
 }
 
 int LiteKernelUtil::SetInput(const LiteKernel &kernelMod, const std::vector<lite::Tensor *> &inputs) { return -1; }
 
+#ifndef CONTROLFLOW_TENSORLIST_CLIP
 bool LiteKernelUtil::IsSwitchCall(kernel::LiteKernel *kernel) {
-  if (kernel->desc().delegate != nullptr) {
+#ifndef DELEGATE_CLIP
+  if (kernel->desc().arch == kernel::kDelegate) {
     return false;
   }
+#endif
   auto *subgraph_kernel = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
   if (subgraph_kernel == nullptr) {
     return false;
@@ -214,6 +218,7 @@ bool LiteKernelUtil::IsSwitchCall(kernel::LiteKernel *kernel) {
 
   return false;
 }
+#endif
 
 kernel::LiteKernel *LiteKernelUtil::GetInputsSpecificNode(const kernel::LiteKernel *kernel,
                                                           const schema::PrimitiveType &primitive_type) {
@@ -232,5 +237,4 @@ bool LiteKernelUtil::InputsContainsSpecificNode(const kernel::LiteKernel *kernel
   }
   return false;
 }
-
 }  // namespace mindspore::kernel

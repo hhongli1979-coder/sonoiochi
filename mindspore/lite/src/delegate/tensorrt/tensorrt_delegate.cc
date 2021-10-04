@@ -26,57 +26,97 @@
 #include "src/delegate/tensorrt/op/shuffle_tensorrt.h"
 #include "src/delegate/tensorrt/op/concate_tensorrt.h"
 #include "src/delegate/tensorrt/op/convolution_tensorrt.h"
+#include "src/delegate/tensorrt/op/deconvolution_tensorrt.h"
 #include "src/delegate/tensorrt/op/elementwise_tensorrt.h"
 #include "src/delegate/tensorrt/op/reduce_tensorrt.h"
 #include "src/delegate/tensorrt/op/softmax_tensorrt.h"
 #include "src/delegate/tensorrt/op/unary_tensorrt.h"
 #include "src/delegate/tensorrt/op/matmul_tensorrt.h"
 #include "src/delegate/tensorrt/op/scale_tensorrt.h"
+#include "src/delegate/tensorrt/op/slice_tensorrt.h"
+#include "src/delegate/tensorrt/op/pool_tensorrt.h"
+#include "src/delegate/tensorrt/op/pad_tensorrt.h"
 
 namespace mindspore::lite {
+TensorRTDelegate::~TensorRTDelegate() {
+  if (runtime_ != nullptr) {
+    delete runtime_;
+  }
+}
 bool IsHardwareSupport() {
   int driver_version = 0;
-  cudaDriverGetVersion(&driver_version);
-  if (driver_version == 0) {
+  int ret = cudaDriverGetVersion(&driver_version);
+  if (ret != cudaSuccess || driver_version == 0) {
     MS_LOG(WARNING) << "No nvidia GPU driver.";
     return false;
   }
   return true;
 }
 
-int TensorRTDelegate::Init() {
+Status TensorRTDelegate::Init() {
   if (!IsHardwareSupport()) {
-    return RET_NOT_SUPPORT;
+    return mindspore::kLiteNotSupport;
   }
+  std::vector<std::shared_ptr<DeviceInfoContext>> device_list = context_->MutableDeviceInfo();
+  auto iter = std::find_if(device_list.begin(), device_list.end(), [](std::shared_ptr<DeviceInfoContext> device) {
+    return device->GetDeviceType() == DeviceType::kGPU;
+  });
+  if (iter == device_list.end()) {
+    MS_LOG(ERROR) << "no gpu device info found for TensorRT.";
+    return mindspore::kLiteError;
+  }
+  auto gpu_info = (*iter)->Cast<GPUDeviceInfo>();
+  if (gpu_info == nullptr) {
+    MS_LOG(ERROR) << "no gpu device info found for TensorRT.";
+    return mindspore::kLiteError;
+  }
+  device_info_ = gpu_info;
   op_func_lists_.clear();
   op_func_lists_ = {
     {schema::PrimitiveType_Activation, GetTensorRTOp<ActivationTensorRT>},
-    {schema::PrimitiveType_Unsqueeze, GetTensorRTOp<ShuffleTensorRT>},
-    {schema::PrimitiveType_Squeeze, GetTensorRTOp<ShuffleTensorRT>},
-    {schema::PrimitiveType_Reshape, GetTensorRTOp<ShuffleTensorRT>},
     {schema::PrimitiveType_Concat, GetTensorRTOp<ConcateTensorRT>},
     {schema::PrimitiveType_Conv2DFusion, GetTensorRTOp<ConvolutionTensorRT>},
+    {schema::PrimitiveType_Conv2dTransposeFusion, GetTensorRTOp<DeconvolutionTensorRT>},
     {schema::PrimitiveType_SubFusion, GetTensorRTOp<ElementWiseTensorRT>},
     {schema::PrimitiveType_DivFusion, GetTensorRTOp<ElementWiseTensorRT>},
     {schema::PrimitiveType_PowFusion, GetTensorRTOp<ElementWiseTensorRT>},
     {schema::PrimitiveType_AddFusion, GetTensorRTOp<ElementWiseTensorRT>},
-    {schema::PrimitiveType_Transpose, GetTensorRTOp<ShuffleTensorRT>},
-    {schema::PrimitiveType_ReduceFusion, GetTensorRTOp<ReduceTensorRT>},
-    {schema::PrimitiveType_Sqrt, GetTensorRTOp<UnaryTensorRT>},
+    {schema::PrimitiveType_MulFusion, GetTensorRTOp<ElementWiseTensorRT>},
+    {schema::PrimitiveType_Eltwise, GetTensorRTOp<ElementWiseTensorRT>},
+    {schema::PrimitiveType_Gather, GetTensorRTOp<GatherTensorRT>},
     {schema::PrimitiveType_MatMul, GetTensorRTOp<MatMulTensorRT>},
+    {schema::PrimitiveType_AvgPoolFusion, GetTensorRTOp<PoolTensorRT>},
+    {schema::PrimitiveType_PadFusion, GetTensorRTOp<PadTensorRT>},
+    {schema::PrimitiveType_ReduceFusion, GetTensorRTOp<ReduceTensorRT>},
     {schema::PrimitiveType_ScaleFusion, GetTensorRTOp<ScaleTensorRT>},
+    {schema::PrimitiveType_StridedSlice, GetTensorRTOp<SliceTensorRT>},
+    {schema::PrimitiveType_Shape, GetTensorRTOp<ShapeTensorRT>},
+    {schema::PrimitiveType_Unsqueeze, GetTensorRTOp<ShuffleTensorRT>},
+    {schema::PrimitiveType_Squeeze, GetTensorRTOp<ShuffleTensorRT>},
+    {schema::PrimitiveType_Reshape, GetTensorRTOp<ShuffleTensorRT>},
+    {schema::PrimitiveType_Transpose, GetTensorRTOp<ShuffleTensorRT>},
+    {schema::PrimitiveType_Flatten, GetTensorRTOp<ShuffleTensorRT>},
+    {schema::PrimitiveType_Sqrt, GetTensorRTOp<UnaryTensorRT>},
   };
-  return RET_OK;
+  lite::SetCudaDevice(device_info_);
+  if (runtime_ == nullptr) {
+    runtime_ = new (std::nothrow) TensorRTRuntime();
+  }
+  if (runtime_->Init() != RET_OK) {
+    MS_LOG(ERROR) << "TensorRTRuntime init failed.";
+    return mindspore::kLiteError;
+  }
+  return mindspore::kSuccess;
 }
 
-int TensorRTDelegate::Build(DelegateModel *model) {
+Status TensorRTDelegate::Build(DelegateModel *model) {
+  lite::SetCudaDevice(device_info_);
   KernelIter from, end;
   std::vector<TensorRTOp *> tensorrt_ops;
   int graph_index = 0;
   for (KernelIter iter = model->BeginKernelIterator(); iter != model->EndKernelIterator(); iter++) {
     kernel::Kernel *kernel = *iter;
     auto tensorrt_op = FindTensorRTOp(kernel, model->GetPrimitive(kernel));
-
     if (tensorrt_op != nullptr) {
       // If tensorrt_ops does not equal nullptr, this kernel can be supported by delegate
       if (tensorrt_ops.size() == 0) {
@@ -89,7 +129,7 @@ int TensorRTDelegate::Build(DelegateModel *model) {
         auto tensorrt_subgraph = CreateTensorRTGraph(tensorrt_ops, model, from, end);
         if (tensorrt_subgraph == nullptr) {
           MS_LOG(ERROR) << "Create TensorRT Graph failed.";
-          return RET_ERROR;
+          return mindspore::kLiteNullptr;
         }
         tensorrt_subgraph->set_name("TensorRtGraph" + std::to_string(graph_index++));
         iter = model->Replace(from, end + 1, tensorrt_subgraph);
@@ -101,13 +141,13 @@ int TensorRTDelegate::Build(DelegateModel *model) {
     auto tensorrt_subgraph = CreateTensorRTGraph(tensorrt_ops, model, from, end);
     if (tensorrt_subgraph == nullptr) {
       MS_LOG(DEBUG) << "Create TensorRT Graph failed.";
-      return RET_ERROR;
+      return mindspore::kLiteNullptr;
     }
     tensorrt_subgraph->set_name("TensorRtGraph" + std::to_string(graph_index++));
     model->Replace(from, end + 1, tensorrt_subgraph);
     tensorrt_ops.clear();
   }
-  return RET_OK;
+  return mindspore::kSuccess;
 }
 
 TensorRTOp *TensorRTDelegate::FindTensorRTOp(kernel::Kernel *kernel, const schema::Primitive *primitive) {
@@ -115,7 +155,6 @@ TensorRTOp *TensorRTDelegate::FindTensorRTOp(kernel::Kernel *kernel, const schem
   auto out_tensors = kernel->outputs();
   auto name = kernel->name();
   auto node_type = primitive->value_type();
-
   if (op_func_lists_.find(node_type) != op_func_lists_.end()) {
     return op_func_lists_[node_type](primitive, in_tensors, out_tensors, name);
   } else {
@@ -129,7 +168,8 @@ TensorRTSubGraph *TensorRTDelegate::CreateTensorRTGraph(const std::vector<Tensor
                                                         KernelIter from, KernelIter end) {
   auto in_tensors = GraphInTensors<TensorRTOp>(ops, model, from, end);
   auto out_tensors = GraphOutTensors<TensorRTOp>(ops, model, from, end);
-  auto *tensorrt_graph = new (std::nothrow) TensorRTSubGraph(ops, in_tensors, out_tensors);
+  auto *tensorrt_graph =
+    new (std::nothrow) TensorRTSubGraph(ops, in_tensors, out_tensors, context_, device_info_, runtime_);
   if (tensorrt_graph == nullptr) {
     MS_LOG(ERROR) << "new tensorrt_graph failed.";
     return nullptr;

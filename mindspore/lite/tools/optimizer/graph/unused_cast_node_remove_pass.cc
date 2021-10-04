@@ -22,7 +22,7 @@ constexpr size_t kCastInputNum = 3;
 void RemoveUnusedCastOpPass::SetFmkType(FmkType type) { this->fmk_type = type; }
 
 bool RemoveUnusedCastOpPass::Run(const FuncGraphPtr &func_graph) {
-  if (this->fmk_type != lite::converter::FmkType_MS) {
+  if (this->fmk_type != converter::kFmkTypeMs) {
     MS_LOG(ERROR) << "The framework type of model should be mindspore.";
     return RET_ERROR;
   }
@@ -38,6 +38,7 @@ bool RemoveUnusedCastOpPass::Run(const FuncGraphPtr &func_graph) {
       continue;
     }
     auto cast_cnode = node->cast<CNodePtr>();
+    MS_ASSERT(cast_node != nullptr);
     auto abstract_base = cast_cnode->input(1)->abstract();
     if (abstract_base == nullptr) {
       MS_LOG(ERROR) << "Abstract of parameter is nullptr, " << cast_cnode->input(1)->fullname_with_scope();

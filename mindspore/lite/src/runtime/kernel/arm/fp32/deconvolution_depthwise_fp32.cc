@@ -26,13 +26,12 @@ DeconvolutionDepthwiseCPUKernel::~DeconvolutionDepthwiseCPUKernel() {
     delete sliding_;
     sliding_ = nullptr;
   }
-  if (packed_weight_ != nullptr) {
-    free(packed_weight_);
-    packed_weight_ = nullptr;
-  }
 }
 
 int DeconvolutionDepthwiseCPUKernel::InitSlideParam() {
+  MS_CHECK_TRUE_RET(in_tensors_.front()->shape().size() == DIMENSION_4D, RET_ERROR);
+  MS_CHECK_TRUE_RET(out_tensors_.front()->shape().size() == DIMENSION_4D, RET_ERROR);
+
   conv_param_->input_batch_ = out_tensors_.front()->shape().at(kNHWC_N);
   conv_param_->input_h_ = out_tensors_.front()->shape().at(kNHWC_H);
   conv_param_->input_w_ = out_tensors_.front()->shape().at(kNHWC_W);
@@ -42,37 +41,6 @@ int DeconvolutionDepthwiseCPUKernel::InitSlideParam() {
   conv_param_->output_w_ = in_tensors_.front()->shape().at(kNHWC_W);
   conv_param_->output_channel_ = in_tensors_.front()->shape().at(kNHWC_C);
   InitSlidingParamConvDw(sliding_, conv_param_, C4NUM);
-  return RET_OK;
-}
-
-int DeconvolutionDepthwiseCPUKernel::InitWeightBias() {
-  // init weight: o, h, w, i; o == group, i == 1
-  auto weight_tensor = in_tensors_.at(kWeightIndex);
-  auto origin_weight = reinterpret_cast<float *>(weight_tensor->data_c());
-  MS_ASSERT(origin_weight != nullptr);
-  int OC4 = UP_DIV(weight_tensor->Batch(), C4NUM);
-  int pack_weight_size = C4NUM * OC4 * weight_tensor->Height() * weight_tensor->Width();
-
-  packed_weight_ = reinterpret_cast<float *>(malloc(pack_weight_size * sizeof(float)));
-  if (packed_weight_ == nullptr) {
-    MS_LOG(ERROR) << "Malloc buffer failed.";
-    return RET_ERROR;
-  }
-  PackNCHWToNC4HW4Fp32(origin_weight, packed_weight_, 1, weight_tensor->Height() * weight_tensor->Width(),
-                       weight_tensor->Batch());
-
-  bias_data_ = reinterpret_cast<float *>(malloc(C4NUM * OC4 * sizeof(float)));
-  if (bias_data_ == nullptr) {
-    MS_LOG(ERROR) << "Malloc buffer failed.";
-    return RET_ERROR;
-  }
-  memset(bias_data_, 0, C4NUM * OC4 * sizeof(float));
-  if (in_tensors_.size() == kInputSize2) {
-    auto ori_bias = reinterpret_cast<float *>(in_tensors_.at(kBiasIndex)->data_c());
-    memcpy(bias_data_, ori_bias, in_tensors_.at(kBiasIndex)->ElementsNum() * sizeof(float));
-  }
-
-  conv_param_->thread_num_ = MSMIN(thread_count_, OC4);
   return RET_OK;
 }
 
@@ -100,15 +68,24 @@ int DeconvolutionDepthwiseCPUKernel::InitPackedInputOutput() {
 }
 
 int DeconvolutionDepthwiseCPUKernel::Init() {
+  CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  CHECK_NULL_RETURN(conv_param_);
+
   sliding_ = new (std::nothrow) SlidingWindowParam;
   if (sliding_ == nullptr) {
     MS_LOG(ERROR) << "new sliding window param failed.";
     return RET_ERROR;
   }
-
-  auto ret = InitWeightBias();
+  if (op_parameter_->is_train_session_) {
+    auto weight_tensor = in_tensors_.at(kWeightIndex);
+    int OC4 = UP_DIV(weight_tensor->Batch(), C4NUM);
+    int pack_weight_size = C4NUM * OC4 * weight_tensor->Height() * weight_tensor->Width();
+    set_workspace_size(pack_weight_size * sizeof(float));
+  }
+  auto ret = InitConvWeightBias();
   if (ret != 0) {
-    MS_LOG(ERROR) << "Deconvolution depthwise fp32 InitWeightBias failed.ret: " << ret;
+    MS_LOG(ERROR) << "Deconvolution depthwise fp32 InitConvWeightBias failed.ret: " << ret;
     return ret;
   }
   if (!InferShapeDone()) {
@@ -118,6 +95,13 @@ int DeconvolutionDepthwiseCPUKernel::Init() {
 }
 
 int DeconvolutionDepthwiseCPUKernel::ReSize() {
+  CHECK_LESS_RETURN(in_tensors_.size(), 1);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  CHECK_NULL_RETURN(in_tensors_.front());
+  CHECK_NULL_RETURN(out_tensors_.front());
+  CHECK_NULL_RETURN(conv_param_);
+  CHECK_NULL_RETURN(sliding_);
+
   auto ret = InitSlideParam();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "InitSlideParam is failed!";
@@ -132,8 +116,8 @@ int DeconvolutionDepthwiseCPUKernel::ReSize() {
 }
 
 int DeconvolutionDepthwiseCPUKernel::Execute(int task_id) {
-  DeconvDwSWFp32(packed_output_, packed_input_, packed_weight_, reinterpret_cast<float *>(bias_data_), conv_param_,
-                 sliding_, task_id);
+  DeconvDwSWFp32(packed_output_, packed_input_, reinterpret_cast<float *>(packed_weight_),
+                 reinterpret_cast<float *>(bias_data_), conv_param_, sliding_, task_id);
   return RET_OK;
 }
 
@@ -148,10 +132,17 @@ int DeconvDwRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
 }
 
 int DeconvolutionDepthwiseCPUKernel::Run() {
+  if (RepackWeight() != RET_OK) {
+    MS_LOG(ERROR) << "Repack weight failed.";
+    return RET_ERROR;
+  }
   if (conv_param_->input_channel_ != conv_param_->output_channel_) {
     MS_LOG(ERROR) << "Only support input channel equals output channel.";
     return RET_ERROR;
   }
+
+  CHECK_NULL_RETURN(packed_weight_);
+  CHECK_NULL_RETURN(bias_data_);
 
   auto ret = InitPackedInputOutput();
   if (ret != 0) {
@@ -161,8 +152,15 @@ int DeconvolutionDepthwiseCPUKernel::Run() {
   }
 
   auto input_tensor = in_tensors_.at(kInputIndex);
+  auto output_tensor = out_tensors_.at(kOutputIndex);
+  CHECK_NULL_RETURN(input_tensor);
+  CHECK_NULL_RETURN(output_tensor);
+
   auto input_addr = reinterpret_cast<float *>(input_tensor->data_c());
-  MS_ASSERT(input_addr != nullptr);
+  auto output_addr = reinterpret_cast<float *>(output_tensor->data_c());
+  CHECK_NULL_RETURN(input_addr);
+  CHECK_NULL_RETURN(output_addr);
+
   if (need_align_) {
     PackNHWCToNHWC4Fp32(input_addr, packed_input_, conv_param_->input_batch_,
                         conv_param_->input_h_ * conv_param_->input_w_, conv_param_->input_channel_);
@@ -170,10 +168,8 @@ int DeconvolutionDepthwiseCPUKernel::Run() {
     packed_input_ = input_addr;
   }
 
-  auto output_addr = reinterpret_cast<float *>(out_tensors_.at(kOutputIndex)->data_c());
-  MS_ASSERT(output_addr != nullptr);
   if (!need_align_) {
-    memset(output_addr, 0, out_tensors_.at(kOutputIndex)->ElementsNum() * sizeof(float));
+    memset(output_addr, 0, output_tensor->ElementsNum() * sizeof(float));
     packed_output_ = output_addr;
   }
 
@@ -188,6 +184,36 @@ int DeconvolutionDepthwiseCPUKernel::Run() {
   }
   FreePackedInputOutput();
   return ret;
+}
+
+int DeconvolutionDepthwiseCPUKernel::MallocWeightBiasData() {
+  auto weight_tensor = in_tensors_.at(kWeightIndex);
+  int OC4 = UP_DIV(weight_tensor->Batch(), C4NUM);
+  int pack_weight_size = C4NUM * OC4 * weight_tensor->Height() * weight_tensor->Width();
+  if (!op_parameter_->is_train_session_) {
+    packed_weight_ = malloc(pack_weight_size * sizeof(float));
+    if (packed_weight_ == nullptr) {
+      MS_LOG(ERROR) << "Malloc buffer failed.";
+      return RET_ERROR;
+    }
+  }
+
+  bias_data_ = malloc(C4NUM * OC4 * sizeof(float));
+  if (bias_data_ == nullptr) {
+    MS_LOG(ERROR) << "Malloc buffer failed.";
+    return RET_ERROR;
+  }
+  memset(bias_data_, 0, C4NUM * OC4 * sizeof(float));
+  conv_param_->thread_num_ = MSMIN(thread_count_, OC4);
+  return RET_OK;
+}
+
+void DeconvolutionDepthwiseCPUKernel::PackWeight() {
+  auto weight_tensor = in_tensors_.at(kWeightIndex);
+  void *origin_weight = IsTrainable() ? weight_tensor->data_c() : origin_weight_;
+  MS_ASSERT(origin_weight != nullptr);
+  PackNCHWToNC4HW4Fp32(reinterpret_cast<float *>(origin_weight), reinterpret_cast<float *>(packed_weight_), 1,
+                       weight_tensor->Height() * weight_tensor->Width(), weight_tensor->Batch());
 }
 
 void DeconvolutionDepthwiseCPUKernel::FreePackedInputOutput() {

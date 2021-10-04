@@ -36,25 +36,41 @@ namespace mindspore {
 namespace kernel {
 constexpr char kAxis[] = "axis";
 constexpr char kTypeInt32[] = "Int32";
-const std::unordered_map<std::string, TypeId> type_id_maps = {
-  {"float", TypeId::kNumberTypeFloat32},   {"float16", TypeId::kNumberTypeFloat16},
-  {"float32", TypeId::kNumberTypeFloat32}, {"float64", TypeId::kNumberTypeFloat64},
-  {"int", TypeId::kNumberTypeInt},         {"int8", TypeId::kNumberTypeInt8},
-  {"int16", TypeId::kNumberTypeInt16},     {"int32", TypeId::kNumberTypeInt32},
-  {"int64", TypeId::kNumberTypeInt64},     {"uint", TypeId::kNumberTypeUInt},
-  {"uint8", TypeId::kNumberTypeUInt8},     {"uint16", TypeId::kNumberTypeUInt16},
-  {"uint32", TypeId::kNumberTypeUInt32},   {"uint64", TypeId::kNumberTypeUInt64},
-  {"bool", TypeId::kNumberTypeBool},       {"complex64", TypeId::kNumberTypeComplex64}};
+const std::unordered_map<std::string, TypeId> type_id_maps = {{"float", TypeId::kNumberTypeFloat32},
+                                                              {"float16", TypeId::kNumberTypeFloat16},
+                                                              {"float32", TypeId::kNumberTypeFloat32},
+                                                              {"float64", TypeId::kNumberTypeFloat64},
+                                                              {"int", TypeId::kNumberTypeInt},
+                                                              {"int8", TypeId::kNumberTypeInt8},
+                                                              {"int16", TypeId::kNumberTypeInt16},
+                                                              {"int32", TypeId::kNumberTypeInt32},
+                                                              {"int64", TypeId::kNumberTypeInt64},
+                                                              {"uint", TypeId::kNumberTypeUInt},
+                                                              {"uint8", TypeId::kNumberTypeUInt8},
+                                                              {"uint16", TypeId::kNumberTypeUInt16},
+                                                              {"uint32", TypeId::kNumberTypeUInt32},
+                                                              {"uint64", TypeId::kNumberTypeUInt64},
+                                                              {"bool", TypeId::kNumberTypeBool},
+                                                              {"complex64", TypeId::kNumberTypeComplex64},
+                                                              {"complex128", TypeId::kNumberTypeComplex128}};
 
-const std::map<TypeId, std::string> type_id_str_map = {
-  {TypeId::kNumberTypeFloat32, "float32"}, {TypeId::kNumberTypeFloat16, "float16"},
-  {TypeId::kNumberTypeFloat, "float"},     {TypeId::kNumberTypeFloat64, "float64"},
-  {TypeId::kNumberTypeInt, "int"},         {TypeId::kNumberTypeInt8, "int8"},
-  {TypeId::kNumberTypeInt16, "int16"},     {TypeId::kNumberTypeInt32, "int32"},
-  {TypeId::kNumberTypeInt64, "int64"},     {TypeId::kNumberTypeUInt, "uint"},
-  {TypeId::kNumberTypeUInt8, "uint8"},     {TypeId::kNumberTypeUInt16, "uint16"},
-  {TypeId::kNumberTypeUInt32, "uint32"},   {TypeId::kNumberTypeUInt64, "uint64"},
-  {TypeId::kNumberTypeBool, "bool"},       {TypeId::kNumberTypeComplex64, "complex64"}};
+const std::map<TypeId, std::string> type_id_str_map = {{TypeId::kNumberTypeFloat32, "float32"},
+                                                       {TypeId::kNumberTypeFloat16, "float16"},
+                                                       {TypeId::kNumberTypeFloat, "float"},
+                                                       {TypeId::kNumberTypeFloat64, "float64"},
+                                                       {TypeId::kNumberTypeInt, "int"},
+                                                       {TypeId::kNumberTypeInt8, "int8"},
+                                                       {TypeId::kNumberTypeInt16, "int16"},
+                                                       {TypeId::kNumberTypeInt32, "int32"},
+                                                       {TypeId::kNumberTypeInt64, "int64"},
+                                                       {TypeId::kNumberTypeUInt, "uint"},
+                                                       {TypeId::kNumberTypeUInt8, "uint8"},
+                                                       {TypeId::kNumberTypeUInt16, "uint16"},
+                                                       {TypeId::kNumberTypeUInt32, "uint32"},
+                                                       {TypeId::kNumberTypeUInt64, "uint64"},
+                                                       {TypeId::kNumberTypeBool, "bool"},
+                                                       {TypeId::kNumberTypeComplex64, "complex64"},
+                                                       {TypeId::kNumberTypeComplex128, "complex128"}};
 
 const std::unordered_map<std::string, std::string> dtype_shortdtype_map_ = {
   {"float16", "f16"}, {"float32", "f32"}, {"float64", "f64"}, {"int8", "i8"},    {"int16", "i16"},  {"int32", "i32"},
@@ -141,14 +157,8 @@ FusionType GetFusionTypeByName(const std::string &name) {
   return iter->first;
 }
 
-void KernelMeta::Initialize(int pid) {
-  if (pid == -1) {
-    kernel_meta_path_ = std::string(kGpuKernelMeta) + "_" + std::to_string(getpid()) + "/";
-  } else {
-    kernel_meta_path_ = std::string(kGpuKernelMeta) + "_" + std::to_string(pid) + "/";
-  }
-  // remove old kernel cache
-  RemoveKernelCache();
+void KernelMeta::Initialize() {
+  kernel_meta_path_ = std::string(kGpuKernelMeta) + "/";
 
 #if defined(_WIN32) || defined(_WIN64)
   auto ret = mkdir(kernel_meta_path_.c_str());
@@ -159,21 +169,6 @@ void KernelMeta::Initialize(int pid) {
     MS_LOG(INFO) << "kernel dir [" << kernel_meta_path_ << "], will be created later";
   }
   initialized_ = true;
-}
-
-void KernelMeta::RemoveKernelCache() {
-  DIR *dir = opendir(kernel_meta_path_.c_str());
-  if (dir == nullptr) {
-    return;
-  }
-  struct dirent *entry;
-  while ((entry = readdir(dir)) != nullptr) {
-    std::string kernel_file = entry->d_name;
-    std::string kernel_file_realpath = kernel_meta_path_ + kernel_file;
-    (void)remove(kernel_file_realpath.c_str());
-  }
-  (void)closedir(dir);
-  (void)rmdir(kernel_meta_path_.c_str());
 }
 
 std::string KernelMeta::Search(const std::string &kernel_name) const {
@@ -201,7 +196,7 @@ bool CheckCache(const std::string &kernel_name) {
   // check cache.
   KernelMeta *bin_map = KernelMeta::GetInstance();
   if (bin_map == nullptr) {
-    MS_LOG(DEBUG) << "kernel cache is invalid.";
+    MS_LOG(DEBUG) << "Kernel cache is invalid, kernel_name: " << kernel_name;
     return false;
   }
   std::string kernel_json = bin_map->Search(kernel_name);
@@ -218,7 +213,7 @@ KernelPackPtr SearchCache(const std::string &kernel_name, const std::string &pro
   // search cache.
   KernelMeta *bin_map = KernelMeta::GetInstance();
   if (bin_map == nullptr) {
-    MS_LOG(DEBUG) << "kernel cache is invalid.";
+    MS_LOG(DEBUG) << "kernel cache is invalid, kernel_name: " << kernel_name;
     return nullptr;
   }
 
@@ -227,19 +222,19 @@ KernelPackPtr SearchCache(const std::string &kernel_name, const std::string &pro
     KernelPackPtr kernel_pack = std::make_shared<KernelPack>();
     // just a tmp solution.
     if (!kernel_pack->ReadFromJsonFile(kernel_json, processor)) {
-      MS_LOG(DEBUG) << "Read cache json and bin file failed[" << kernel_json << "].";
+      MS_LOG(ERROR) << "Read cache json and bin file failed[" << kernel_json << "].";
       return nullptr;
     } else {
       return kernel_pack;
     }
   } else {
-    MS_LOG(INFO) << "cache kernel not found[" << kernel_name << "].";
+    MS_LOG(INFO) << "The cache kernel not found[" << kernel_name << "].";
     return nullptr;
   }
 }
 
 KernelPackPtr InsertCache(const std::string &kernel_name, const std::string &processor) {
-  MS_LOG(INFO) << "kernel name:" << kernel_name << ", processr:" << processor;
+  MS_LOG(INFO) << "Insert cache for kernel:" << kernel_name << ", processr:" << processor;
   KernelMeta *bin_map = KernelMeta::GetInstance();
   std::string kernel_json;
   if (processor == kProcessorAiCore || processor == kProcessorAiCpu) {
@@ -250,16 +245,16 @@ KernelPackPtr InsertCache(const std::string &kernel_name, const std::string &pro
   (void)kernel_json.append(kernel_name).append(kJsonSuffix);
   KernelPackPtr kernel_pack = std::make_shared<KernelPack>();
   if (!kernel_pack->ReadFromJsonFile(kernel_json, processor)) {
-    MS_LOG(DEBUG) << "Read json and bin file failed[" << kernel_json << "].";
+    MS_LOG(ERROR) << "Read json and bin file failed[" << kernel_json << "].";
     return nullptr;
   }
 
   if (bin_map == nullptr) {
-    MS_LOG(DEBUG) << "kernel cache is invalid.";
+    MS_LOG(DEBUG) << "Kernel cache is invalid, kernel name :" << kernel_name;
     return nullptr;
   }
   if (bin_map->Insert(kernel_name, kernel_json)) {
-    MS_LOG(INFO) << "Insert to cache success[" << kernel_json << "], kernelname[" << kernel_name << "].";
+    MS_LOG(INFO) << "Kernel insert cache success[" << kernel_json << "], kernel name[" << kernel_name << "].";
   }
   return kernel_pack;
 }
@@ -279,26 +274,27 @@ std::string TypeId2String(TypeId type_id, bool unknown_as_default) {
     if (!unknown_as_default) {
       MS_EXCEPTION(ArgumentError) << "Illegal input dtype." << TypeIdLabel(type_id);
     }
+    MS_LOG(INFO) << "Using default dtype: float32";
     return "float32";
   }
   return iter->second;
 }
 
-std::string Dtype2ShortType(const std::string &dtypes) {
-  auto iter = dtype_shortdtype_map_.find(dtypes);
+std::string Dtype2ShortType(const std::string &dtype) {
+  auto iter = dtype_shortdtype_map_.find(dtype);
   if (iter != dtype_shortdtype_map_.end()) {
     return iter->second;
   } else {
-    MS_EXCEPTION(ArgumentError) << "Illegal input dtype:" << dtypes;
+    MS_EXCEPTION(ArgumentError) << "Illegal input dtype:" << dtype;
   }
 }
 
-size_t GetDtypeNbyte(const std::string &dtypes) {
-  auto iter = dtype_nbyte_map.find(dtypes);
+size_t GetDtypeNbyte(const std::string &dtype) {
+  auto iter = dtype_nbyte_map.find(dtype);
   if (iter != dtype_nbyte_map.end()) {
     return iter->second;
   } else {
-    MS_EXCEPTION(ArgumentError) << "Illegal input dtype:" << dtypes;
+    MS_EXCEPTION(ArgumentError) << "Illegal input dtype:" << dtype;
   }
 }
 
@@ -320,13 +316,14 @@ bool SetInputKernelBuilderInfo(const std::vector<std::shared_ptr<OpIOInfo>> &inp
     std::vector<std::string> dtypes = input->dtypes();
     std::vector<std::string> formats = input->formats();
     if (dtypes.size() != kernel_info_cnt || formats.size() != kernel_info_cnt) {
-      MS_LOG(DEBUG) << "Set input kernel builder info, dtyps size != formats size.";
+      MS_LOG(DEBUG) << "Set input kernel builder info failed, dtyps size != formats size. dtypes size: "
+                    << dtypes.size() << ", formats size : " << formats.size();
       return false;
     }
 
     if (param_type == "dynamic") {
       if (dyn_input_sizes.empty()) {
-        MS_LOG(DEBUG) << "Set input kernel builder info, dyn_input_sizes's size is 0 when param_type is dynamic";
+        MS_LOG(DEBUG) << "Set input kernel builder info failed, dyn_input_sizes's size is 0 when param_type is dynamic";
         return false;
       }
 
@@ -441,11 +438,14 @@ bool ParseMetadata(const CNodePtr &kernel_node, const std::shared_ptr<const OpIn
   std::vector<int64_t> dyn_input_sizes;
   auto primitive = AnfAlgo::GetCNodePrimitive(kernel_node);
   MS_EXCEPTION_IF_NULL(primitive);
+  auto op_name = AnfAlgo::GetCNodeName(kernel_node);
   if (primitive->GetAttr("dyn_input_sizes") != nullptr) {
     dyn_input_sizes = GetValue<std::vector<int64_t>>(primitive->GetAttr("dyn_input_sizes"));
   }
   if (inputs.size() > 0) {
-    MS_EXCEPTION_IF_NULL(inputs[0]);
+    if (inputs[0] == nullptr) {
+      MS_LOG(EXCEPTION) << "Inputs[0] is nullptr. Op name: " << op_name;
+    }
     size_t kernel_info_cnt = inputs[0]->dtypes().size();
     for (size_t j = 0; j < kernel_info_cnt; j++) {
       auto builder = std::make_shared<KernelBuildInfo::KernelBuildInfoBuilder>();
@@ -453,13 +453,13 @@ bool ParseMetadata(const CNodePtr &kernel_node, const std::shared_ptr<const OpIn
       SetKernelBuildInfo(builder, processor, op_info_ptr);
 
       if (!SetInputKernelBuilderInfo(inputs, real_input_num, j, dyn_input_sizes, builder)) {
-        MS_LOG(DEBUG) << "Parse kernel metadata, set inputs kernel builder info failed.";
+        MS_LOG(DEBUG) << "Parse kernel metadata, set inputs kernel builder info failed. Op name: " << op_name;
         return false;
       }
 
       if (outputs.size() > 0) {
         if (!SetOutputKernelBuilderInfo(outputs, j, real_output_num, builder)) {
-          MS_LOG(DEBUG) << "Parse kernel metadata, set outputs kernel builder info failed.";
+          MS_LOG(DEBUG) << "Parse kernel metadata, set outputs kernel builder info failed. Op name: " << op_name;
           return false;
         }
       }
@@ -467,7 +467,9 @@ bool ParseMetadata(const CNodePtr &kernel_node, const std::shared_ptr<const OpIn
       kernel_info_list->push_back(builder->Build());
     }
   } else if (outputs.size() > 0) {
-    MS_EXCEPTION_IF_NULL(outputs[0]);
+    if (outputs[0] == nullptr) {
+      MS_LOG(EXCEPTION) << "Outputs[0] is nullptr. Op name: " << op_name;
+    }
     size_t kernel_info_cnt = outputs[0]->dtypes().size();
     for (size_t j = 0; j < kernel_info_cnt; j++) {
       auto builder = std::make_shared<KernelBuildInfo::KernelBuildInfoBuilder>();
@@ -475,7 +477,7 @@ bool ParseMetadata(const CNodePtr &kernel_node, const std::shared_ptr<const OpIn
       SetKernelBuildInfo(builder, processor, op_info_ptr);
 
       if (!SetOutputKernelBuilderInfo(outputs, j, real_output_num, builder)) {
-        MS_LOG(DEBUG) << "Parse kernel metadata, set outputs kernel builder info failed.";
+        MS_LOG(DEBUG) << "Parse kernel metadata, set outputs kernel builder info failed. Op name: " << op_name;
         return false;
       }
 
@@ -567,7 +569,8 @@ std::pair<AnfNodePtr, size_t> GetKernelInput(const AnfNodePtr &anf_node, size_t 
   MS_EXCEPTION_IF_NULL(anf_node);
 
   if (index >= AnfAlgo::GetInputTensorNum(anf_node)) {
-    MS_EXCEPTION(ArgumentError) << "Index is out of the size of anf_node inputs.";
+    MS_EXCEPTION(ArgumentError) << "Index is out of the size of anf_node inputs. Node info : ["
+                                << anf_node->DebugString() << "]";
   }
 
   auto cnode = anf_node->cast<CNodePtr>();
@@ -585,7 +588,6 @@ std::vector<std::pair<AnfNodePtr, std::pair<size_t, size_t>>> GetInputIndex(cons
     auto const &input = input_list[i];
     MS_EXCEPTION_IF_NULL(input);
     bool found = false;
-    // using NodeUsersMap = std::unordered_map<AnfNodePtr, std::set<std::pair<AnfNodePtr, int>>>;
     auto mng = input->func_graph()->manager();
     MS_EXCEPTION_IF_NULL(mng);
     const NodeUsersMap &users = mng->node_users();
@@ -617,7 +619,7 @@ std::vector<std::pair<AnfNodePtr, std::pair<size_t, size_t>>> GetInputIndex(cons
           int accum_idx = 0;
           size_t dyn_i = 0;
           for (; dyn_i < dyn_input_sizes.size(); ++dyn_i) {
-            accum_idx += dyn_input_sizes[dyn_i];
+            accum_idx += LongToInt(dyn_input_sizes[dyn_i]);
             if (used_as_idx < accum_idx) {
               input_index.push_back(std::make_pair(
                 anf_node, std::make_pair(dyn_i, IntToSize(used_as_idx - (accum_idx - dyn_input_sizes[dyn_i])))));
@@ -715,6 +717,9 @@ void GetFuncGraphOutputNodes(const FuncGraphPtr &func_graph, std::vector<AnfNode
       for (size_t input_idx = 1; input_idx < cnode->inputs().size(); ++input_idx) {
         auto input_node = cnode->input(input_idx);
         MS_EXCEPTION_IF_NULL(input_node);
+        if (input_node->isa<CNode>() && AnfAlgo::GetInputTensorNum(input_node) == 0) {
+          continue;
+        }
         output_list->push_back(AnfAlgo::VisitKernel(input_node, 0).first);
       }
     } else {
@@ -744,6 +749,7 @@ bool GetInputTensorValue(const AnfNodePtr &anf_node, size_t input_idx, nlohmann:
 
   auto tensor = GetValueNode<tensor::TensorPtr>(input_node);
   if (tensor == nullptr) {
+    MS_LOG(DEBUG) << "Value of input node is nullptr, op: [" << input_node->DebugString() << "]";
     return false;
   }
 
@@ -798,10 +804,8 @@ bool IsWeightBoundary(const AnfNodePtr &node) {
 }
 
 std::vector<int64_t> GetReduceAttrAxis(const CNodePtr &cnode) {
-  if (AnfAlgo::GetInputTensorNum(cnode) != AnfAlgo::GetOutputTensorNum(cnode) &&
-      AnfAlgo::GetInputTensorNum(cnode) != 1) {
-    MS_LOG(EXCEPTION) << "the kind of reduce node [" << cnode->DebugString()
-                      << "] is not single input or single output ";
+  if (AnfAlgo::GetInputTensorNum(cnode) != 1 || AnfAlgo::GetOutputTensorNum(cnode) != 1) {
+    MS_LOG(EXCEPTION) << "The reduce node [" << cnode->DebugString() << "] is not single input or single output.";
   }
   std::vector<int64_t> axis;
   auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(cnode, 0);
@@ -809,7 +813,7 @@ std::vector<int64_t> GetReduceAttrAxis(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto axis_attr = primitive->GetAttr(kAxis);
   if (axis_attr == nullptr) {
-    MS_LOG(ERROR) << "This node doesn't have axie attr.";
+    MS_LOG(ERROR) << "This node doesn't have axis attr. Node info [" << cnode->DebugString() << "]";
     return std::vector<int64_t>();
   }
   std::vector<int64_t> axis_list;
@@ -960,10 +964,10 @@ size_t GetCopySize(const std::vector<int64_t> &dim_offset, const std::vector<int
                    const std::vector<int64_t> &stop) {
   for (size_t i = 0; i < start.size(); ++i) {
     if (stop[i] - start[i] != 1) {
-      return (stop[i] - start[i]) * dim_offset[i];
+      return SizetMulWithOverflowCheck(LongToSize(stop[i] - start[i]), LongToSize(dim_offset[i]));
     }
   }
-  return dim_offset[start.size() - 1];
+  return LongToSize(dim_offset[start.size() - 1]);
 }
 
 std::vector<int64_t> CalDimOffset(const std::vector<int64_t> &input_shape) {
@@ -977,17 +981,51 @@ std::vector<int64_t> CalDimOffset(const std::vector<int64_t> &input_shape) {
   return dim_offset;
 }
 
-size_t CalOffset(const std::vector<int64_t> &start, const std::vector<int64_t> &stop, const std::vector<int64_t> &step,
+size_t CalOffset(const std::vector<int64_t> &start, const std::vector<int64_t> &stop,
                  const std::vector<int64_t> &dim_offset) {
   size_t size = start.size();
   size_t offset = 0;
   for (size_t i = 0; i < size; ++i) {
-    offset += dim_offset[i] * start[i];
+    offset += SizetMulWithOverflowCheck(LongToSize(dim_offset[i]), start[i]);
     if (stop[i] - start[i] != 1) {
       break;
     }
   }
   return offset;
+}
+
+size_t UnitSizeInBytes(const mindspore::TypeId &t) {
+  size_t bytes = 0;
+  switch (t) {
+    case kNumberTypeBool:
+    case kNumberTypeInt8:
+    case kNumberTypeUInt8:
+      bytes = sizeof(int8_t);
+      break;
+    case kNumberTypeInt16:
+    case kNumberTypeUInt16:
+    case kNumberTypeFloat16:
+      bytes = sizeof(int16_t);
+      break;
+    case kNumberTypeInt:
+    case kNumberTypeUInt:
+    case kNumberTypeInt32:
+    case kNumberTypeUInt32:
+    case kNumberTypeFloat:
+    case kNumberTypeFloat32:
+      bytes = sizeof(int32_t);
+      break;
+    case kNumberTypeUInt64:
+    case kNumberTypeInt64:
+    case kNumberTypeFloat64:
+      bytes = sizeof(int64_t);
+      break;
+    default:
+      MS_LOG(EXCEPTION) << "Invalid types " << t;
+      break;
+  }
+
+  return bytes;
 }
 }  // namespace kernel
 }  // namespace mindspore

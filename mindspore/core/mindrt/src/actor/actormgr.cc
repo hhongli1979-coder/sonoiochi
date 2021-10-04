@@ -25,7 +25,7 @@
 
 namespace mindspore {
 
-std::shared_ptr<ActorMgr> ActorMgr::actorMgr = std::make_shared<ActorMgr>();
+ActorMgr ActorMgr::actorMgr;
 std::map<std::string, std::shared_ptr<IOMgr>> ActorMgr::ioMgrs;
 
 std::shared_ptr<IOMgr> &ActorMgr::GetIOMgrRef(const std::string &protocol) {
@@ -44,7 +44,44 @@ ActorMgr::ActorMgr() : actors(), procotols(), urls() {
   urls.clear();
 }
 
-ActorMgr::~ActorMgr() {}
+ActorMgr::~ActorMgr() {
+  if (inner_pool_ != nullptr) {
+    delete inner_pool_;
+    inner_pool_ = nullptr;
+  }
+}
+
+void ActorMgr::Initialize(bool use_inner_pool, size_t actor_thread_num, size_t max_thread_num) {
+  bool expected = false;
+  if (!initialized_.compare_exchange_strong(expected, true)) {
+    MS_LOG(DEBUG) << "Actor Manager has been initialized before";
+    return;
+  }
+  // create inner thread pool only when specified use_inner_pool
+  if (use_inner_pool) {
+    if (max_thread_num <= actor_thread_num) {
+      inner_pool_ = ActorThreadPool::CreateThreadPool(actor_thread_num);
+    } else {
+      inner_pool_ = ActorThreadPool::CreateThreadPool(actor_thread_num, max_thread_num, {});
+      inner_pool_->SetActorThreadNum(actor_thread_num);
+      inner_pool_->DisableOccupiedActorThread();
+      inner_pool_->SetKernelThreadNum(max_thread_num - actor_thread_num);
+    }
+  }
+}
+
+void ActorMgr::SetActorReady(const ActorReference &actor) const {
+  // use inner thread pool or actor thread pool created externally
+  // priority to use actor thread pool
+  MINDRT_OOM_EXIT(actor);
+  ActorThreadPool *pool = actor->pool_ ? actor->pool_ : inner_pool_;
+  if (pool == nullptr) {
+    MS_LOG(ERROR) << "ThreadPool is nullptr, " << actor->pool_ << ", " << inner_pool_
+                  << ", actor: " << actor->GetAID().Name();
+    return;
+  }
+  pool->PushActorToQueue(actor.get());
+}
 
 const std::string ActorMgr::GetUrl(const std::string &protocol) {
   auto it = procotols.find(protocol);
@@ -69,7 +106,6 @@ void ActorMgr::AddUrl(const std::string &protocol, const std::string &url) {
 void ActorMgr::AddIOMgr(const std::string &protocol, const std::shared_ptr<IOMgr> &ioMgr) { ioMgrs[protocol] = ioMgr; }
 
 void ActorMgr::RemoveActor(const std::string &name) {
-  MS_LOG(DEBUG) << "ACTOR was terminated with aid= " << name.c_str();
   actorsMutex.lock();
   (void)actors.erase(name);
   actorsMutex.unlock();
@@ -86,10 +122,10 @@ void ActorMgr::TerminateAll() {
 
   // send terminal msg to all actors.
   for (auto actorIt = actorsWaiting.begin(); actorIt != actorsWaiting.end(); ++actorIt) {
+    (*actorIt)->SetRunningStatus(true);
     std::unique_ptr<MessageBase> msg(new (std::nothrow) MessageBase("Terminate", MessageBase::Type::KTERMINATE));
     MINDRT_OOM_EXIT(msg);
     (void)(*actorIt)->EnqueMessage(std::move(msg));
-    (*actorIt)->SetRunningStatus(true);
   }
 
   // wait actor's thread to finish.
@@ -110,6 +146,10 @@ void ActorMgr::Finalize() {
     MS_LOG(INFO) << "finalize IOMgr=" << mgrIt->first.c_str();
     mgrIt->second->Finish();
   }
+
+  // delete actor thread pool if use_inner_pool
+  delete inner_pool_;
+  inner_pool_ = nullptr;
   MS_LOG(INFO) << "mindrt IOMGRS finish exiting.";
 }
 
@@ -172,7 +212,7 @@ int ActorMgr::Send(const AID &to, std::unique_ptr<MessageBase> &&msg, bool remot
   }
 }
 
-AID ActorMgr::Spawn(ActorReference &actor, bool shareThread, bool start) {
+AID ActorMgr::Spawn(const ActorReference &actor, bool shareThread, bool start) {
   actorsMutex.lock();
   if (actors.find(actor->GetAID().Name()) != actors.end()) {
     actorsMutex.unlock();
@@ -214,6 +254,9 @@ void ActorMgr::Terminate(const AID &id) {
     MINDRT_OOM_EXIT(msg);
     (void)actor->EnqueMessage(std::move(msg));
     actor->SetRunningStatus(true);
+
+    // Wait actor's thread to finish.
+    actor->Await();
   }
 }
 

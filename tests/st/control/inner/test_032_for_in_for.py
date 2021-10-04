@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 import numpy as np
+import pytest
 from mindspore import context
 from mindspore import Tensor, nn
 from mindspore.common.parameter import Parameter
@@ -21,8 +22,13 @@ from mindspore.ops import operations as P
 from mindspore.common import dtype as mstype
 
 grad_all = C.GradOperation(get_all=True)
-context.set_context(device_target="Ascend")
 
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_for_in_for_01():
     class ForInForNet(nn.Cell):
         def __init__(self):
@@ -62,20 +68,20 @@ def test_for_in_for_01():
     context.set_context(mode=context.GRAPH_MODE)
     for_in_for_net = ForInForNet()
     net = GradNet(for_in_for_net)
-    graph_forward_res = for_in_for_net(x)
+
+    forward_net = ForInForNet()
+    graph_forward_res = forward_net(x)
     graph_backward_res = net(x)
 
-    # pynative mode
-    context.set_context(mode=context.PYNATIVE_MODE)
-    for_in_for_net = ForInForNet()
-    net = GradNet(for_in_for_net)
-    pynative_forward_res = for_in_for_net(x)
-    pynative_backward_res = net(x)
-
-    assert graph_forward_res == pynative_forward_res
-    assert graph_backward_res == pynative_backward_res
+    assert graph_forward_res == Tensor([0], mstype.float32)
+    assert graph_backward_res == (Tensor([0], mstype.int32),)
 
 
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_for_in_for_02():
     class ForInForNet(nn.Cell):
         def __init__(self):
@@ -87,10 +93,10 @@ def test_for_in_for_02():
             self.param_b = Parameter(Tensor(11, mstype.int32), name='b')
 
         def construct(self, x):
-            for _ in range(0, 10):
+            for _ in range(0, 3):
                 x = x * 2
                 self.assign(self.param_a, x + self.param_a)
-                for _ in range(0, 5):
+                for _ in range(0, 2):
                     x = self.add(x, x)
                     self.param_b += 1
             y = self.sub(x, self.param_b + self.param_a)
@@ -110,15 +116,10 @@ def test_for_in_for_02():
     context.set_context(mode=context.GRAPH_MODE)
     for_in_for_net = ForInForNet()
     net = GradNet(for_in_for_net)
-    graph_forward_res = for_in_for_net(x)
+
+    forward_net = ForInForNet()
+    graph_forward_res = forward_net(x)
     graph_backward_res = net(x)
 
-    # pynative mode
-    context.set_context(mode=context.PYNATIVE_MODE)
-    for_in_for_net = ForInForNet()
-    net = GradNet(for_in_for_net)
-    pynative_forward_res = for_in_for_net(x)
-    pynative_backward_res = net(x)
-
-    assert graph_forward_res == pynative_forward_res
-    assert graph_backward_res == pynative_backward_res
+    assert graph_forward_res == Tensor([710], mstype.int32)
+    assert graph_backward_res == (Tensor([512], mstype.int32),)

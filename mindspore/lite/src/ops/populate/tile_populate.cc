@@ -20,8 +20,8 @@ using mindspore::schema::PrimitiveType_TileFusion;
 namespace mindspore {
 namespace lite {
 OpParameter *PopulateTileParameter(const void *prim) {
+  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
   auto primitive = static_cast<const schema::Primitive *>(prim);
-  MS_ASSERT(primitive != nullptr);
   auto value = primitive->value_as_TileFusion();
   if (value == nullptr) {
     MS_LOG(ERROR) << "value is nullptr";
@@ -38,6 +38,11 @@ OpParameter *PopulateTileParameter(const void *prim) {
   param->op_parameter_.type_ = primitive->value_type();
   auto dims = value->dims();
   if (dims != nullptr) {
+    if (dims->size() > MAX_SHAPE_SIZE) {
+      MS_LOG(ERROR) << "Invalid dims size " << dims->size();
+      free(param);
+      return nullptr;
+    }
     for (size_t i = 0; i < dims->size(); ++i) {
       param->dims_[i] = static_cast<int>(dims->Get(i));
     }

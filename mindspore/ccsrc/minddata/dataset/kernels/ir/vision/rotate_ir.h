@@ -37,7 +37,7 @@ constexpr char kRotateOperation[] = "Rotate";
 
 class RotateOperation : public TensorOperation {
  public:
-  RotateOperation();
+  explicit RotateOperation(FixRotationAngle angle);
 
   RotateOperation(float degrees, InterpolationMode resample, bool expand, std::vector<float> center,
                   std::vector<uint8_t> fill_value);
@@ -51,6 +51,8 @@ class RotateOperation : public TensorOperation {
   std::string Name() const override;
 
   Status to_json(nlohmann::json *out_json) override;
+
+  static Status from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation);
 
   void setAngle(uint64_t angle_id);
 

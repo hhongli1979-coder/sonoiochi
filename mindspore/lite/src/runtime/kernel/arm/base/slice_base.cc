@@ -20,6 +20,7 @@
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_NULL_PTR;
 using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_SliceFusion;
 
@@ -37,13 +38,13 @@ int SliceCPUKernel::ReSize() {
   auto in_tensor = in_tensors_[0];
   auto begin_tensor = in_tensors_[1];
   auto size_tensor = in_tensors_[2];
-
-  MS_ASSERT(in_tensor->shape().size() == begin_tensor->ElementsNum());
-  MS_ASSERT(in_tensor->shape().size() == size_tensor->ElementsNum());
+  MS_ASSERT(in_tensor->shape().size() == static_cast<size_t>(begin_tensor->ElementsNum()));
+  MS_ASSERT(in_tensor->shape().size() == static_cast<size_t>(size_tensor->ElementsNum()));
   MS_ASSERT(in_tensor->shape().size() <= DIMENSION_8D);
-
   auto begin = reinterpret_cast<int32_t *>(begin_tensor->data_c());
+  CHECK_NULL_RETURN(begin);
   auto size = reinterpret_cast<int32_t *>(size_tensor->data_c());
+  CHECK_NULL_RETURN(size);
 
   param_->param_length_ = in_tensor->shape().size();
   if (param_->param_length_ > DIMENSION_8D) {
@@ -63,6 +64,13 @@ int SliceCPUKernel::ReSize() {
 }
 
 int SliceCPUKernel::Init() {
+  CHECK_LESS_RETURN(in_tensors_.size(), 3);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  CHECK_NULL_RETURN(in_tensors_[0]);
+  CHECK_NULL_RETURN(in_tensors_[1]);
+  CHECK_NULL_RETURN(in_tensors_[2]);
+  CHECK_NULL_RETURN(out_tensors_[0]);
+  CHECK_NULL_RETURN(op_parameter_);
   if (!InferShapeDone()) {
     return RET_OK;
   }
@@ -76,10 +84,15 @@ int SliceCPUKernel::SliceParallelRun(int thread_id) {
 }
 
 int SliceCPUKernel::Run() {
+  auto input_data = reinterpret_cast<float *>(in_tensors_.at(0)->data_c());
+  auto output_data = reinterpret_cast<float *>(out_tensors_.at(0)->data_c());
+  if (input_data == nullptr || output_data == nullptr) {
+    return RET_NULL_PTR;
+  }
   // param_ shape info has already been extended to 8d
-  if (param_->size_[5] < op_parameter_->thread_num_) {
-    DoSliceNoParallel(in_tensors_.at(0)->data_c(), out_tensors_.at(0)->data_c(), param_,
-                      lite::DataTypeSize(in_tensors_.at(0)->data_type()));
+  constexpr size_t kDimHUnder8D = 5;
+  if (param_->size_[kDimHUnder8D] < op_parameter_->thread_num_) {
+    DoSliceNoParallel(input_data, output_data, param_, lite::DataTypeSize(in_tensors_.at(0)->data_type()));
     return RET_OK;
   }
   auto ret = ParallelLaunch(this->ms_context_, SliceLaunch, this, op_parameter_->thread_num_);

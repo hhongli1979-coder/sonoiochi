@@ -70,7 +70,7 @@ Status ComposeOperation::ValidateParams() {
 std::shared_ptr<TensorOp> ComposeOperation::Build() {
   std::vector<std::shared_ptr<TensorOp>> tensor_ops;
   (void)std::transform(transforms_.begin(), transforms_.end(), std::back_inserter(tensor_ops),
-                       [](std::shared_ptr<TensorOperation> op) -> std::shared_ptr<TensorOp> { return op->Build(); });
+                       [](const auto &op) -> std::shared_ptr<TensorOp> { return op->Build(); });
   return std::make_shared<ComposeOp>(tensor_ops);
 }
 
@@ -116,7 +116,7 @@ std::shared_ptr<TensorOp> DuplicateOperation::Build() { return std::make_shared<
 #ifndef ENABLE_ANDROID
 
 // FillOperation
-FillOperation::FillOperation(std::shared_ptr<Tensor> fill_value) : fill_value_(fill_value) {}
+FillOperation::FillOperation(const std::shared_ptr<Tensor> &fill_value) : fill_value_(fill_value) {}
 
 Status FillOperation::ValidateParams() {
   if (fill_value_->shape() != TensorShape::CreateScalar()) {
@@ -132,6 +132,13 @@ std::shared_ptr<TensorOp> FillOperation::Build() { return std::make_shared<FillO
 
 Status FillOperation::to_json(nlohmann::json *out_json) {
   RETURN_IF_NOT_OK(fill_value_->to_json(out_json));
+  return Status::OK();
+}
+
+Status FillOperation::from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation) {
+  std::shared_ptr<Tensor> fill_value;
+  RETURN_IF_NOT_OK(Tensor::from_json(op_params, &fill_value));
+  *operation = std::make_shared<transforms::FillOperation>(fill_value);
   return Status::OK();
 }
 
@@ -173,6 +180,13 @@ Status OneHotOperation::to_json(nlohmann::json *out_json) {
   return Status::OK();
 }
 
+Status OneHotOperation::from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation) {
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("num_classes") != op_params.end(), "Failed tofind num_classes");
+  int32_t num_classes = op_params["num_classes"];
+  *operation = std::make_shared<transforms::OneHotOperation>(num_classes);
+  return Status::OK();
+}
+
 #ifndef ENABLE_ANDROID
 // PadEndOperation
 PadEndOperation::PadEndOperation(const TensorShape &pad_shape, const std::shared_ptr<Tensor> &pad_value)
@@ -184,7 +198,7 @@ std::shared_ptr<TensorOp> PadEndOperation::Build() { return std::make_shared<Pad
 #endif
 
 // PreBuiltOperation
-PreBuiltOperation::PreBuiltOperation(std::shared_ptr<TensorOp> tensor_op) : op_(tensor_op) {
+PreBuiltOperation::PreBuiltOperation(std::shared_ptr<TensorOp> tensor_op) : op_(std::move(tensor_op)) {
 #ifdef ENABLE_PYTHON
   auto pyfunc_tensor_op = std::dynamic_pointer_cast<PyFuncOp>(tensor_op);
   if (pyfunc_tensor_op && pyfunc_tensor_op->IsRandom()) random_op_ = true;
@@ -231,7 +245,7 @@ Status RandomChoiceOperation::ValidateParams() {
 std::shared_ptr<TensorOp> RandomChoiceOperation::Build() {
   std::vector<std::shared_ptr<TensorOp>> tensor_ops;
   (void)std::transform(transforms_.begin(), transforms_.end(), std::back_inserter(tensor_ops),
-                       [](std::shared_ptr<TensorOperation> op) -> std::shared_ptr<TensorOp> { return op->Build(); });
+                       [](const auto &op) -> std::shared_ptr<TensorOp> { return op->Build(); });
   return std::make_shared<RandomChoiceOp>(tensor_ops);
 }
 
@@ -246,10 +260,10 @@ std::shared_ptr<TensorOp> SliceOperation::Build() { return std::make_shared<Slic
 
 // TypeCastOperation
 // DataType data_type - required for C++ API
-TypeCastOperation::TypeCastOperation(DataType data_type) : data_type_(data_type) {}
+TypeCastOperation::TypeCastOperation(const DataType &data_type) : data_type_(data_type) {}
 
 // std::string data_type - required for Pybind
-TypeCastOperation::TypeCastOperation(std::string data_type) {
+TypeCastOperation::TypeCastOperation(const std::string &data_type) {
   // Convert from string to DEType
   DataType temp_data_type(data_type);
   data_type_ = temp_data_type;
@@ -270,6 +284,13 @@ Status TypeCastOperation::to_json(nlohmann::json *out_json) {
   nlohmann::json args;
   args["data_type"] = data_type_.ToString();
   *out_json = args;
+  return Status::OK();
+}
+
+Status TypeCastOperation::from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation) {
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("data_type") != op_params.end(), "Failed tofind data_type");
+  std::string data_type = op_params["data_type"];
+  *operation = std::make_shared<transforms::TypeCastOperation>(data_type);
   return Status::OK();
 }
 

@@ -39,6 +39,8 @@
 #include "ops/fusion/max_pool_fusion.h"
 #include "ops/fusion/mul_fusion.h"
 #include "ops/fusion/pad_fusion.h"
+#include "ops/partial.h"
+#include "ops/fusion/partial_fusion.h"
 #include "ops/fusion/pow_fusion.h"
 #include "ops/fusion/prelu_fusion.h"
 #include "ops/fusion/reduce_fusion.h"
@@ -73,6 +75,7 @@
 #include "ops/sparse_softmax_cross_entropy_with_logits.h"
 #include "ops/grad/resize_grad.h"
 #include "tools/converter/parser/parser_utils.h"
+#include "nnacl/op_base.h"
 using mindspore::ops::kNameAdd;
 using mindspore::ops::kNameAdder;
 using mindspore::ops::kNameArgMax;
@@ -95,6 +98,8 @@ using mindspore::ops::kNameMaxPool;
 using mindspore::ops::kNameMaxPoolGrad;
 using mindspore::ops::kNameMul;
 using mindspore::ops::kNamePad;
+using mindspore::ops::kNamePartial;
+using mindspore::ops::kNamePartialFusion;
 using mindspore::ops::kNamePow;
 using mindspore::ops::kNamePReLU;
 using mindspore::ops::kNameReduceAll;
@@ -167,6 +172,7 @@ std::map<std::string, mindspore::ReduceMode> reduce_map = {
   {ops::kNameReduceSum, mindspore::Reduce_Sum}, {ops::kNameReduceSumSquare, mindspore::Reduce_Sum_Square}};
 
 int AttrAdjust(const PrimitivePtr &prim, const std::string &name, const std::vector<int> &position) {
+  MS_ASSERT(prim != nullptr);
   if (prim->GetAttr(name) == nullptr) {
     return lite::RET_OK;
   }
@@ -209,7 +215,7 @@ int MoveAttrMapCommon(const CNodePtr &cnode) {
     return lite::RET_ERROR;
   }
   auto dst_prim = std::make_shared<T>();
-  MS_ASSERT(dst_prim != nullptr);
+  MS_CHECK_TRUE_MSG(dst_prim != nullptr, RET_NULL_PTR, "dst_prim is nullptr.");
   dst_prim->SetAttrs(src_prim->attrs());
   value_node->set_value(dst_prim);
   return lite::RET_OK;
@@ -225,7 +231,7 @@ int MoveAttrMapActivation(const CNodePtr &cnode) {
     return lite::RET_ERROR;
   }
   auto dst_prim = std::make_shared<ops::Activation>();
-  MS_ASSERT(dst_prim != nullptr);
+  MS_CHECK_TRUE_MSG(dst_prim != nullptr, RET_NULL_PTR, "dst_prim is nullptr.");
   dst_prim->SetAttrs(src_prim->attrs());
   auto iter = activation_map.find(src_prim->name());
   if (iter == activation_map.end()) {
@@ -247,7 +253,7 @@ int MoveAttrMapActivationGrad(const CNodePtr &cnode) {
     return lite::RET_ERROR;
   }
   auto dst_prim = std::make_shared<ops::ActivationGrad>();
-  MS_ASSERT(dst_prim != nullptr);
+  MS_CHECK_TRUE_MSG(dst_prim != nullptr, RET_NULL_PTR, "dst_prim is nullptr.");
   dst_prim->SetAttrs(src_prim->attrs());
   auto iter = activation_map.find(src_prim->name());
   if (iter == activation_map.end()) {
@@ -269,7 +275,7 @@ int MoveAttrMapReduce(const CNodePtr &cnode) {
     return lite::RET_ERROR;
   }
   auto dst_prim = std::make_shared<ops::ReduceFusion>();
-  MS_ASSERT(dst_prim != nullptr);
+  MS_CHECK_TRUE_MSG(dst_prim != nullptr, RET_NULL_PTR, "dst_prim is nullptr.");
   dst_prim->SetAttrs(src_prim->attrs());
   auto iter = reduce_map.find(src_prim->name());
   if (iter == reduce_map.end()) {
@@ -292,7 +298,7 @@ int MoveAttrMapConv2D(const CNodePtr &cnode) {
     return lite::RET_ERROR;
   }
   auto dst_prim = std::make_shared<ops::Conv2DFusion>();
-  MS_ASSERT(dst_prim != nullptr);
+  MS_CHECK_TRUE_MSG(dst_prim != nullptr, RET_NULL_PTR, "dst_prim is nullptr.");
   dst_prim->SetAttrs(src_prim->attrs());
   auto status = AttrAdjust(dst_prim, ops::kStride, {2, 3});
   if (status != lite::RET_OK) {
@@ -333,13 +339,15 @@ int MoveAttrPool(const CNodePtr &cnode) {
   PrimitivePtr dst_prim;
   if (src_prim->name() == kNameAvgPool) {
     dst_prim = std::make_shared<ops::AvgPoolFusion>();
+    MS_CHECK_TRUE_MSG(dst_prim != nullptr, RET_NULL_PTR, "dst_prim is nullptr.");
   } else if (src_prim->name() == kNameMaxPool) {
     dst_prim = std::make_shared<ops::MaxPoolFusion>();
+    MS_CHECK_TRUE_MSG(dst_prim != nullptr, RET_NULL_PTR, "dst_prim is nullptr.");
   } else {
     MS_LOG(ERROR) << "unsupported pooling type.";
     return lite::RET_ERROR;
   }
-  MS_ASSERT(dst_prim != nullptr);
+
   dst_prim->SetAttrs(src_prim->attrs());
   auto status = AttrAdjust(dst_prim, ops::kKernelSize, {2, 3});
   if (status != lite::RET_OK) {
@@ -368,13 +376,14 @@ int MoveAttrPoolGrad(const CNodePtr &cnode) {
   if (src_prim->name() == kNameAvgPoolGrad || src_prim->name() == kNameAvgPoolGradGpu ||
       src_prim->name() == kNameAvgPoolGradCpu) {
     dst_prim = std::make_shared<ops::AvgPoolGrad>();
+    MS_CHECK_TRUE_MSG(dst_prim != nullptr, RET_NULL_PTR, "dst_prim is nullptr.");
   } else if (src_prim->name() == kNameMaxPoolGrad) {
     dst_prim = std::make_shared<ops::MaxPoolGrad>();
+    MS_CHECK_TRUE_MSG(dst_prim != nullptr, RET_NULL_PTR, "dst_prim is nullptr.");
   } else {
     MS_LOG(ERROR) << "unsupported pooling type.";
     return lite::RET_ERROR;
   }
-  MS_ASSERT(dst_prim != nullptr);
   dst_prim->SetAttrs(src_prim->attrs());
   auto status = AttrAdjust(dst_prim, ops::kKernelSize, {2, 3});
   if (status != lite::RET_OK) {
@@ -400,7 +409,7 @@ int MoveAttrMapAdder(const CNodePtr &cnode) {
     return lite::RET_ERROR;
   }
   auto dst_prim = std::make_shared<ops::AdderFusion>();
-  MS_ASSERT(dst_prim != nullptr);
+  MS_CHECK_TRUE_MSG(dst_prim != nullptr, RET_NULL_PTR, "dst_prim is nullptr.");
   dst_prim->SetAttrs(src_prim->attrs());
   auto status = AttrAdjust(dst_prim, ops::kStride, {2, 3});
   if (status != lite::RET_OK) {
@@ -431,7 +440,7 @@ int MoveAttrMapLayerNorm(const CNodePtr &cnode) {
     return lite::RET_ERROR;
   }
   auto dst_prim = std::make_shared<ops::LayerNormFusion>();
-  MS_ASSERT(dst_prim != nullptr);
+  MS_CHECK_TRUE_MSG(dst_prim != nullptr, RET_NULL_PTR, "dst_prim is nullptr.");
   dst_prim->SetAttrs(src_prim->attrs());
   dst_prim->set_elementwise_affine(true);
   if (dst_prim->GetAttr(ops::kEpsilon) == nullptr) {
@@ -451,7 +460,7 @@ int MoveAttrMapResize(const CNodePtr &cnode) {
     return lite::RET_ERROR;
   }
   auto dst_prim = std::make_shared<ops::Resize>();
-  MS_ASSERT(dst_prim != nullptr);
+  MS_CHECK_TRUE_MSG(dst_prim != nullptr, RET_NULL_PTR, "dst_prim is nullptr.");
   auto size = GetValue<std::vector<int64_t>>(src_prim->GetAttr(ops::kSize));
   dst_prim->set_new_height(size[0]);
   dst_prim->set_new_width(size[1]);
@@ -477,8 +486,8 @@ int MoveAttrSlice(const CNodePtr &cnode) {
     return lite::RET_ERROR;
   }
   auto dst_prim = std::make_shared<ops::SliceFusion>();
-  MS_ASSERT(dst_prim != nullptr);
-  auto begin = GetValueNode<ValuePtr>(cnode->input(2));
+  MS_CHECK_TRUE_MSG(dst_prim != nullptr, RET_NULL_PTR, "dst_prim is nullptr.");
+  auto begin = GetValueNode<ValuePtr>(cnode->input(opt::kInputIndexTwo));
   auto begin_value = GetValue<std::vector<int64_t>>(begin);
 
   std::vector<int64_t> axes(begin_value.size());
@@ -501,7 +510,7 @@ int MoveAttrMapResizeGrad(const CNodePtr &cnode) {
     return lite::RET_ERROR;
   }
   auto dst_prim = std::make_shared<ops::ResizeGrad>();
-  MS_ASSERT(dst_prim != nullptr);
+  MS_CHECK_TRUE_MSG(dst_prim != nullptr, RET_NULL_PTR, "dst_prim is nullptr.");
 
   if (src_prim->name() == kNameResizeBilinearGrad) {
     dst_prim->set_method(ResizeMethod::LINEAR);
@@ -519,14 +528,24 @@ int MoveAttrMapResizeGrad(const CNodePtr &cnode) {
 }  // namespace
 
 bool PrimitiveAdjust::Run(const FuncGraphPtr &func_graphs) {
-  if (this->fmk_type_ != lite::converter::FmkType_MS) {
+  if (this->fmk_type_ != converter::kFmkTypeMs) {
     MS_LOG(INFO) << "The framework type of model should be mindir.";
     return lite::RET_OK;
   }
   MS_ASSERT(graph != nullptr);
+  static auto root_func_manager = Manage(func_graphs);
   std::set<FuncGraphPtr> all_func_graphs = {};
   lite::GetAllFuncGraph(func_graphs, &all_func_graphs);
+  int i = 0;
   for (auto func_graph : all_func_graphs) {
+    func_graph->set_manager(root_func_manager);
+    func_graph->set_attr("fmk", MakeValue(static_cast<int>(FmkType::kFmkTypeMs)));
+    if (i == 0) {
+      func_graph->set_attr("graph_name", MakeValue("main_graph"));
+    } else {
+      func_graph->set_attr("graph_name", MakeValue("subgraph" + std::to_string(i)));
+    }
+    i++;
     auto node_list = TopoSort(func_graph->get_return());
     int status = lite::RET_OK;
     for (auto &node : node_list) {
@@ -535,13 +554,14 @@ bool PrimitiveAdjust::Run(const FuncGraphPtr &func_graphs) {
       }
       auto cnode = node->cast<CNodePtr>();
       MS_ASSERT(cnode->size() > 0);
-      auto value_node = cnode->input(0)->cast<ValueNodePtr>();
-      if (value_node == nullptr) {
-        MS_LOG(ERROR) << "cnode first input is invalid.";
-        return false;
+      if (cnode->input(0)->cast<CNodePtr>() != nullptr) {
+        continue;
       }
       auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-      MS_ASSERT(prim != nullptr);
+      if (prim == nullptr) {
+        MS_LOG(DEBUG) << "this is a call cnode, which input[0] is fg.";
+        continue;
+      }
       auto name = prim->name();
       auto adjust_func = PrimitiveAdjustRegistry::GetInstance()->GetPrimitiveCreator(name);
       if (adjust_func == nullptr) {
@@ -594,6 +614,7 @@ REGIST_PRIMITIVE_ADJUST(kNameMaxPool, MoveAttrPool)
 REGIST_PRIMITIVE_ADJUST(kNameMaxPoolGrad, MoveAttrPoolGrad)
 REGIST_PRIMITIVE_ADJUST(kNameMul, MoveAttrMapCommon<ops::MulFusion>)
 REGIST_PRIMITIVE_ADJUST(kNamePad, MoveAttrMapCommon<ops::PadFusion>)
+REGIST_PRIMITIVE_ADJUST(kNamePartial, MoveAttrMapCommon<ops::PartialFusion>)
 REGIST_PRIMITIVE_ADJUST(kNamePow, MoveAttrMapCommon<ops::PowFusion>)
 REGIST_PRIMITIVE_ADJUST(kNamePReLU, MoveAttrMapCommon<ops::PReLUFusion>)
 REGIST_PRIMITIVE_ADJUST(kNameReduceAll, MoveAttrMapReduce)

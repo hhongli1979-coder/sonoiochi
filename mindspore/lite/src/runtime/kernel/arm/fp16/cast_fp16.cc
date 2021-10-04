@@ -21,6 +21,7 @@
 using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_NULL_PTR;
 using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Cast;
 
@@ -37,6 +38,8 @@ int CastFp16Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
 }  // namespace
 
 int CastFp16CPUKernel::Init() {
+  CHECK_LESS_RETURN(in_tensors_.size(), 1);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
   if (!InferShapeDone()) {
     return RET_OK;
   }
@@ -44,45 +47,56 @@ int CastFp16CPUKernel::Init() {
 }
 
 int CastFp16CPUKernel::ReSize() {
-  data_num_ = in_tensors_.at(0)->ElementsNum();
+  CHECK_LESS_RETURN(in_tensors_.size(), 1);
+  auto in_tensor = in_tensors_.at(0);
+  CHECK_NULL_RETURN(in_tensor);
+  data_num_ = in_tensor->ElementsNum();
   if (data_num_ == 0) {
     return RET_OK;
   }
-  op_parameter_->thread_num_ = MSMIN(op_parameter_->thread_num_, static_cast<int>(data_num_));
+  op_parameter_->thread_num_ = MSMIN(op_parameter_->thread_num_, data_num_);
   stride_ = UP_DIV(data_num_, op_parameter_->thread_num_);
   return RET_OK;
 }
 
 int CastFp16CPUKernel::DoCast(int thread_id) {
+  CHECK_LESS_RETURN(in_tensors_.size(), 1);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
   auto input = in_tensors_.at(0);
+  auto output = out_tensors_.at(0);
+  CHECK_NULL_RETURN(input);
+  CHECK_NULL_RETURN(output);
+  auto input_data = input->data_c();
+  auto output_data = output->data_c();
+  CHECK_NULL_RETURN(input_data);
+  CHECK_NULL_RETURN(output_data);
+
   int data_num = MSMIN(stride_, data_num_ - thread_id * stride_);
   if (data_num <= 0) {
     return RET_OK;
   }
 
   auto offset = thread_id * stride_;
-  auto output = out_tensors_.at(0);
-  auto output_data = output->data_c();
   auto input_data_type = input->data_type();
   auto output_data_type = output->data_type();
 
   if (input_data_type == kNumberTypeFloat16) {
     switch (output_data_type) {
       case kNumberTypeInt64:
-        Float16ToInt64(reinterpret_cast<float16_t *>(input->data_c()) + offset,
+        Float16ToInt64(reinterpret_cast<float16_t *>(input_data) + offset,
                        reinterpret_cast<int64_t *>(output_data) + offset, data_num);
         break;
       case kNumberTypeInt32:
-        Float16ToInt32(reinterpret_cast<float16_t *>(input->data_c()) + offset,
+        Float16ToInt32(reinterpret_cast<float16_t *>(input_data) + offset,
                        reinterpret_cast<int32_t *>(output_data) + offset, data_num);
         break;
       case kNumberTypeFloat32:
-        Float16ToFloat32(reinterpret_cast<float16_t *>(input->MutableData()) + offset,
+        Float16ToFloat32(reinterpret_cast<float16_t *>(input_data) + offset,
                          reinterpret_cast<float *>(output_data) + offset, data_num);
         break;
       case kNumberTypeFloat16:
-        memcpy(reinterpret_cast<float16_t *>(output_data) + offset,
-               reinterpret_cast<float16_t *>(input->data_c()) + offset, data_num * sizeof(float16_t));
+        memcpy(reinterpret_cast<float16_t *>(output_data) + offset, reinterpret_cast<float16_t *>(input_data) + offset,
+               data_num * sizeof(float16_t));
         break;
       default:
         MS_LOG(ERROR) << "Unsupported output data type " << output_data_type;
@@ -91,19 +105,19 @@ int CastFp16CPUKernel::DoCast(int thread_id) {
   } else if (input_data_type == kNumberTypeFloat32) {
     switch (output_data_type) {
       case kNumberTypeInt64:
-        Float32ToInt64(reinterpret_cast<float *>(input->data_c()) + offset,
+        Float32ToInt64(reinterpret_cast<float *>(input_data) + offset,
                        reinterpret_cast<int64_t *>(output_data) + offset, data_num);
         break;
       case kNumberTypeInt32:
-        Float32ToInt32(reinterpret_cast<float *>(input->data_c()) + offset,
+        Float32ToInt32(reinterpret_cast<float *>(input_data) + offset,
                        reinterpret_cast<int32_t *>(output_data) + offset, data_num);
         break;
       case kNumberTypeFloat32:
-        memcpy(reinterpret_cast<float *>(output_data) + offset, reinterpret_cast<float *>(input->data_c()) + offset,
+        memcpy(reinterpret_cast<float *>(output_data) + offset, reinterpret_cast<float *>(input_data) + offset,
                data_num * sizeof(float));
         break;
       case kNumberTypeFloat16:
-        Float32ToFloat16(reinterpret_cast<float *>(input->MutableData()) + offset,
+        Float32ToFloat16(reinterpret_cast<float *>(input_data) + offset,
                          reinterpret_cast<float16_t *>(output_data) + offset, data_num);
         break;
       default:
@@ -113,7 +127,7 @@ int CastFp16CPUKernel::DoCast(int thread_id) {
   } else if (input_data_type == kNumberTypeInt32) {
     switch (output_data_type) {
       case kNumberTypeFloat32:
-        Int32ToFloat32(static_cast<int32_t *>(input->data_c()) + offset, static_cast<float *>(output_data) + offset,
+        Int32ToFloat32(static_cast<int32_t *>(input_data) + offset, static_cast<float *>(output_data) + offset,
                        data_num);
         break;
       default:

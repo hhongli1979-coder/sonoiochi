@@ -28,17 +28,10 @@ extern "C" {
 
 int8_t MinInt8(int8_t a, int8_t b);
 int8_t MaxInt8(int8_t a, int8_t b);
-void ReluFp32(float *data, float *dst, int ele_num);
-void Relu6Fp32(float *data, float *dst, int ele_num);
-#ifdef ENABLE_AVX
-#ifdef WIN32
-void ReluFp32C8(float *data, float *dst, int ele_num);
-void Relu6Fp32C8(float *data, float *dst, int ele_num);
-#endif
-#endif
-int offset(const int *shape, const int dim0, const int dim1, const int dim2, const int dim3);
-int offsetComm(const int *shape, const int dim0, const int dim1, const int dim2);
-int offset4d(const int *shape, const int *dims);
+int Offset(const int *shape, const int dim0, const int dim1, const int dim2, const int dim3);
+int OffsetComm(const int *shape, const int dim0, const int dim1, const int dim2);
+int Offset4d(const int *shape, const int *dims);
+int Offset6d(const int *shape, const int *dims);
 
 static inline bool isAddOverflow(int32_t x, int32_t y) {
   int32_t sum = x + y;
@@ -61,15 +54,6 @@ static inline int GetStride(int *strides, const int *shape, int length) {
   }
   return stride;
 }
-
-#ifdef ENABLE_ARM64
-void BiasAdd(const float *bias, float *data, size_t oc4, size_t plan_size);
-void BiasAddRelu6(const float *bias, float *data, size_t oc4, size_t plan_size);
-void BiasAddRelu(const float *bias, float *data, size_t oc4, size_t plan_size);
-void Relu6(float *data, size_t element4);
-void Relu(float *data, size_t element4);
-#endif
-
 #ifdef __cplusplus
 }
 #endif

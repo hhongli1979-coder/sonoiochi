@@ -53,11 +53,13 @@ namespace dataset {
 constexpr char kTensorOp[] = "TensorOp";
 
 // image
+constexpr char kAdjustGammaOp[] = "AdjustGammaOp";
 constexpr char kAffineOp[] = "AffineOp";
 constexpr char kAutoContrastOp[] = "AutoContrastOp";
 constexpr char kBoundingBoxAugmentOp[] = "BoundingBoxAugmentOp";
 constexpr char kDecodeOp[] = "DecodeOp";
 constexpr char kCenterCropOp[] = "CenterCropOp";
+constexpr char kConvertColorOp[] = "ConvertColorOp";
 constexpr char kCutMixBatchOp[] = "CutMixBatchOp";
 constexpr char kCutOutOp[] = "CutOutOp";
 constexpr char kCropOp[] = "CropOp";
@@ -135,6 +137,21 @@ constexpr char kRandomApplyOp[] = "RandomApplyOp";
 constexpr char kComposeOp[] = "Compose";
 constexpr char kRandomSelectSubpolicyOp[] = "RandomSelectSubpolicyOp";
 constexpr char kSentencepieceTokenizerOp[] = "SentencepieceTokenizerOp";
+
+// audio
+constexpr char kAllpassBiquadOp[] = "AllpassBiquadOp";
+constexpr char kAmplitudeToDBOp[] = "AmplitudeToDBOp";
+constexpr char kAngleOp[] = "AngleOp";
+constexpr char kBandBiquadOp[] = "BandBiquadOp";
+constexpr char kBandpassBiquadOp[] = "BandpassBiquadOp";
+constexpr char kBandrejectBiquadOp[] = "BandrejectBiquadOp";
+constexpr char kBassBiquadOp[] = "BassBiquadOp";
+constexpr char kComplexNormOp[] = "ComplexNormOp";
+constexpr char kContrastOp[] = "ContrastOp";
+constexpr char kFrequencyMaskingOp[] = "FrequencyMaskingOp";
+constexpr char kLowpassBiquadOp[] = "LowpassBiquadOp";
+constexpr char kTimeMaskingOp[] = "TimeMaskingOp";
+constexpr char kTimeStretchOp[] = "TimeStretchOp";
 
 // data
 constexpr char kConcatenateOp[] = "ConcatenateOp";

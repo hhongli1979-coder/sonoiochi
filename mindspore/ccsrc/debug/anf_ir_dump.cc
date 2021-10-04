@@ -28,7 +28,6 @@
 #include "backend/session/anf_runtime_algorithm.h"
 #include "frontend/parallel/ops_info/operator_info.h"
 #include "pipeline/jit/base.h"
-#include "debug/common.h"
 #include "debug/trace.h"
 #include "utils/trace_base.h"
 
@@ -65,12 +64,25 @@ void PrintNodeOutputType(std::ostringstream &buffer, const AnfNodePtr &nd) {
     return;
   }
 
+  ValuePtr tensor_value = nullptr;
+  auto abstract = nd->abstract();
+  if (abstract != nullptr && abstract->isa<abstract::AbstractTensor>()) {
+    tensor_value = abstract->BuildValue();
+  }
   abstract::ShapePtr shape = dyn_cast<abstract::Shape>(nd->Shape());
   TypePtr type = dyn_cast<Type>(nd->Type());
   if ((shape != nullptr) && (type != nullptr)) {
-    buffer << "<" << type << "x" << shape->shape() << ">";
+    buffer << "<" << type << ", " << shape->ToString();
+    if (tensor_value != nullptr && tensor_value != kAnyValue) {
+      buffer << ", value=...";
+    }
+    buffer << ">";
   } else if (type != nullptr) {
-    buffer << "<" << type << ">";
+    buffer << "<" << type;
+    if (tensor_value != nullptr && tensor_value != kAnyValue) {
+      buffer << ", value=...";
+    }
+    buffer << ">";
   } else {
     buffer << "<null>";
   }
@@ -582,7 +594,7 @@ void DumpIR(const std::string &filename, const FuncGraphPtr &graph, bool dump_fu
   if (graph == nullptr) {
     return;
   }
-  auto path = pipeline::GetSaveGraphsPathName(Common::AddId(filename, ".ir"));
+  auto path = GetSaveGraphsPathName(Common::AddId(filename, ".ir"));
   if (!target_file.empty()) {
     path = target_file;
   }
@@ -596,7 +608,8 @@ void DumpIR(const std::string &filename, const FuncGraphPtr &graph, bool dump_fu
   std::ofstream fout(realpath.value());
   std::ostringstream buffer;
   if (!fout.is_open()) {
-    MS_LOG(ERROR) << "Open dump file '" << realpath.value() << "' failed!";
+    MS_LOG(ERROR) << "Open dump file '" << realpath.value() << "' failed!"
+                  << " Errno:" << errno << " ErrInfo:" << strerror(errno);
     return;
   }
 
@@ -638,7 +651,8 @@ void DumpIRForRDR(const std::string &filename, const FuncGraphPtr &graph, bool d
   std::ofstream fout(realpath.value());
   std::ostringstream buffer;
   if (!fout.is_open()) {
-    MS_LOG(ERROR) << "Open dump file '" << realpath.value() << "' failed!";
+    MS_LOG(ERROR) << "Open dump file '" << realpath.value() << "' failed!"
+                  << " Errno:" << errno << " ErrInfo:" << strerror(errno);
     return;
   }
 

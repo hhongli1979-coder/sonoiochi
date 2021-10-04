@@ -47,14 +47,14 @@ import numpy as np
 from PIL import Image
 import mindspore._c_dataengine as cde
 
-from .utils import Inter, Border, ImageBatchFormat, SliceMode
+from .utils import Inter, Border, ImageBatchFormat, ConvertMode, SliceMode
 from .validators import check_prob, check_crop, check_center_crop, check_resize_interpolation, check_random_resize_crop, \
     check_mix_up_batch_c, check_normalize_c, check_normalizepad_c, check_random_crop, check_random_color_adjust, \
     check_random_rotation, check_range, check_resize, check_rescale, check_pad, check_cutout, \
-    check_uniform_augment_cpp, \
+    check_uniform_augment_cpp, check_convert_color, \
     check_bounding_box_augment_cpp, check_random_select_subpolicy_op, check_auto_contrast, check_random_affine, \
     check_random_solarize, check_soft_dvpp_decode_random_crop_resize_jpeg, check_positive_degrees, FLOAT_MAX_INTEGER, \
-    check_cut_mix_batch_c, check_posterize, check_gaussian_blur, check_rotate, check_slice_patches
+    check_cut_mix_batch_c, check_posterize, check_gaussian_blur, check_rotate, check_slice_patches, check_adjust_gamma
 from ..transforms.c_transforms import TensorOperation
 
 
@@ -66,11 +66,13 @@ class ImageTensorOperation(TensorOperation):
     def __call__(self, *input_tensor_list):
         for tensor in input_tensor_list:
             if not isinstance(tensor, (np.ndarray, Image.Image)):
-                raise TypeError("Input should be NumPy or PIL image, got {}.".format(type(tensor)))
+                raise TypeError(
+                    "Input should be NumPy or PIL image, got {}.".format(type(tensor)))
         return super().__call__(*input_tensor_list)
 
     def parse(self):
-        raise NotImplementedError("ImageTensorOperation has to implement parse() method.")
+        raise NotImplementedError(
+            "ImageTensorOperation has to implement parse() method.")
 
 
 DE_C_BORDER_TYPE = {Border.CONSTANT: cde.BorderType.DE_BORDER_CONSTANT,
@@ -90,9 +92,32 @@ DE_C_INTER_MODE = {Inter.NEAREST: cde.InterpolationMode.DE_INTER_NEAREST_NEIGHBO
 DE_C_SLICE_MODE = {SliceMode.PAD: cde.SliceMode.DE_SLICE_PAD,
                    SliceMode.DROP: cde.SliceMode.DE_SLICE_DROP}
 
+DE_C_CONVERTCOLOR_MODE = {ConvertMode.COLOR_BGR2BGRA: cde.ConvertMode.DE_COLOR_BGR2BGRA,
+                          ConvertMode.COLOR_RGB2RGBA: cde.ConvertMode.DE_COLOR_RGB2RGBA,
+                          ConvertMode.COLOR_BGRA2BGR: cde.ConvertMode.DE_COLOR_BGRA2BGR,
+                          ConvertMode.COLOR_RGBA2RGB: cde.ConvertMode.DE_COLOR_RGBA2RGB,
+                          ConvertMode.COLOR_BGR2RGBA: cde.ConvertMode.DE_COLOR_BGR2RGBA,
+                          ConvertMode.COLOR_RGB2BGRA: cde.ConvertMode.DE_COLOR_RGB2BGRA,
+                          ConvertMode.COLOR_RGBA2BGR: cde.ConvertMode.DE_COLOR_RGBA2BGR,
+                          ConvertMode.COLOR_BGRA2RGB: cde.ConvertMode.DE_COLOR_BGRA2RGB,
+                          ConvertMode.COLOR_BGR2RGB: cde.ConvertMode.DE_COLOR_BGR2RGB,
+                          ConvertMode.COLOR_RGB2BGR: cde.ConvertMode.DE_COLOR_RGB2BGR,
+                          ConvertMode.COLOR_BGRA2RGBA: cde.ConvertMode.DE_COLOR_BGRA2RGBA,
+                          ConvertMode.COLOR_RGBA2BGRA: cde.ConvertMode.DE_COLOR_RGBA2BGRA,
+                          ConvertMode.COLOR_BGR2GRAY: cde.ConvertMode.DE_COLOR_BGR2GRAY,
+                          ConvertMode.COLOR_RGB2GRAY: cde.ConvertMode.DE_COLOR_RGB2GRAY,
+                          ConvertMode.COLOR_GRAY2BGR: cde.ConvertMode.DE_COLOR_GRAY2BGR,
+                          ConvertMode.COLOR_GRAY2RGB: cde.ConvertMode.DE_COLOR_GRAY2RGB,
+                          ConvertMode.COLOR_GRAY2BGRA: cde.ConvertMode.DE_COLOR_GRAY2BGRA,
+                          ConvertMode.COLOR_GRAY2RGBA: cde.ConvertMode.DE_COLOR_GRAY2RGBA,
+                          ConvertMode.COLOR_BGRA2GRAY: cde.ConvertMode.DE_COLOR_BGRA2GRAY,
+                          ConvertMode.COLOR_RGBA2GRAY: cde.ConvertMode.DE_COLOR_RGBA2GRAY,
+                          }
+
 
 def parse_padding(padding):
     """ Parses and prepares the padding tuple"""
+
     if isinstance(padding, numbers.Number):
         padding = [padding] * 4
     if len(padding) == 2:
@@ -102,6 +127,37 @@ def parse_padding(padding):
     if isinstance(padding, list):
         padding = tuple(padding)
     return padding
+
+
+class AdjustGamma(ImageTensorOperation):
+    r"""
+    Apply gamma correction on input image. Input image is expected to be in [..., H, W, C] or [H, W] format.
+    .. math::
+        I_{\text{out}} = 255 \times \text{gain} \times \left(\frac{I_{\text{in}}}{255}\right)^{\gamma}
+
+    See `Gamma Correction`_ for more details.
+
+    .. _Gamma Correction: https://en.wikipedia.org/wiki/Gamma_correction
+
+    Args:
+        gamma (float): Non negative real number.
+            The output image pixel value is exponentially related to the input image pixel value.
+            gamma larger than 1 make the shadows darker,
+            while gamma smaller than 1 make dark regions lighter.
+        gain (float, optional): The constant multiplier (default=1).
+
+    Examples:
+        >>> transforms_list = [c_vision.Decode(), c_vision.AdjustGamma(gamma=10.0, gain=1.0)]
+        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
+        ...                                                 input_columns=["image"])
+    """
+    @check_adjust_gamma
+    def __init__(self, gamma, gain=1):
+        self.gamma = gamma
+        self.gain = gain
+
+    def parse(self):
+        return cde.AdjustGammaOperation(self.gamma, self.gain)
 
 
 class AutoContrast(ImageTensorOperation):
@@ -195,6 +251,31 @@ class CenterCrop(ImageTensorOperation):
 
     def parse(self):
         return cde.CenterCropOperation(self.size)
+
+
+class ConvertColor(ImageTensorOperation):
+    """
+    Change the color space of the image.
+
+    Args:
+        convert_mode (ConvertMode): The mode of image channel conversion.
+
+    Examples:
+        >>> # Convert RGB images to GRAY images
+        >>> convert_op = c_vision.ConvertColor(ConvertMode.COLOR_RGB2GRAY)
+        >>> image_folder_dataset = image_folder_dataset.map(operations=convert_op,
+        ...                                                 input_columns=["image"])
+        >>> # Convert RGB images to BGR images
+        >>> convert_op = c_vision.ConvertColor(ConvertMode.COLOR_RGB2BGR)
+        >>> image_folder_dataset_1 = image_folder_dataset_1.map(operations=convert_op,
+        ...                                                     input_columns=["image"])
+    """
+    @check_convert_color
+    def __init__(self, convert_mode):
+        self.convert_mode = convert_mode
+
+    def parse(self):
+        return cde.ConvertColorOperation(DE_C_CONVERTCOLOR_MODE[self.convert_mode])
 
 
 class Crop(ImageTensorOperation):
@@ -310,7 +391,8 @@ class Decode(ImageTensorOperation):
             img (NumPy), Decoded image.
         """
         if not isinstance(img, np.ndarray) or img.ndim != 1 or img.dtype.type is np.str_:
-            raise TypeError("Input should be an encoded image in 1-D NumPy format, got {}.".format(type(img)))
+            raise TypeError(
+                "Input should be an encoded image in 1-D NumPy format, got {}.".format(type(img)))
         return super().__call__(img)
 
     def parse(self):
@@ -713,7 +795,8 @@ class RandomColorAdjust(ImageTensorOperation):
         brightness = self.expand_values(brightness)
         contrast = self.expand_values(contrast)
         saturation = self.expand_values(saturation)
-        hue = self.expand_values(hue, center=0, bound=(-0.5, 0.5), non_negative=False)
+        hue = self.expand_values(
+            hue, center=0, bound=(-0.5, 0.5), non_negative=False)
 
         self.brightness = brightness
         self.contrast = contrast
@@ -853,7 +936,8 @@ class RandomCropDecodeResize(ImageTensorOperation):
 
     def __call__(self, img):
         if not isinstance(img, np.ndarray):
-            raise TypeError("Input should be an encoded image in 1-D NumPy format, got {}.".format(type(img)))
+            raise TypeError(
+                "Input should be an encoded image in 1-D NumPy format, got {}.".format(type(img)))
         if img.ndim != 1 or img.dtype.type is not np.uint8:
             raise TypeError("Input should be an encoded image with uint8 type in 1-D NumPy format, " +
                             "got format:{}, dtype:{}.".format(type(img), img.dtype.type))
@@ -1474,6 +1558,7 @@ class RgbToBgr(ImageTensorOperation):
 
     Examples:
         >>> from mindspore.dataset.vision import Inter
+        >>>
         >>> decode_op = c_vision.Decode()
         >>> rgb2bgr_op = c_vision.RgbToBgr()
         >>> transforms_list = [decode_op, rgb2bgr_op]
@@ -1551,7 +1636,7 @@ class SlicePatches(ImageTensorOperation):
 
     Args:
         num_height (int, optional): The number of patches in vertical direction (default=1).
-        num_height (int, optional): The number of patches in horizontal direction (default=1).
+        num_width (int, optional): The number of patches in horizontal direction (default=1).
         slice_mode (Inter mode, optional): An mode represents pad or drop (default=SliceMode.PAD).
             It can be any of [SliceMode.PAD, SliceMode.DROP].
         fill_value (int, optional): The border width in number of pixels in

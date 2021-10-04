@@ -30,11 +30,17 @@ using mindspore::schema::PrimitiveType_SparseToDense;
 
 namespace mindspore::kernel {
 int SparseToDenseCPUKernel::Init() {
+  MS_CHECK_TRUE_RET(in_tensors_.size() == kInputSize2, RET_ERROR);
+  CHECK_NULL_RETURN(in_tensors_[0]);
+  CHECK_NULL_RETURN(in_tensors_[1]);
+  CHECK_NULL_RETURN(in_tensors_[2]);
+  MS_CHECK_TRUE_RET(out_tensors_.size() == 1, RET_ERROR);
+  CHECK_NULL_RETURN(out_tensors_.front());
   auto input2 = in_tensors_.at(2);
-  MS_ASSERT(input2);
   auto input3 = in_tensors_.at(3);
-  MS_ASSERT(input3);
   sparse_values = reinterpret_cast<float *>(input2->MutableData());
+  CHECK_NULL_RETURN(sparse_values);
+  CHECK_NULL_RETURN(input3->MutableData());
   default_value = reinterpret_cast<float *>(input3->MutableData())[0];
   if (input2->ElementsNum() == 1) {
     isScalar = true;
@@ -49,7 +55,8 @@ int SparseToDenseCPUKernel::ReSize() {
   auto output0 = out_tensors_.at(0);
   std::vector<int> out_shape_tensor = output0->shape();
   auto output_shape_tmp = reinterpret_cast<int *>(out_shape_tensor.data());
-  int output_dim = output0->shape().size();
+  int output_dim = static_cast<int>(output0->shape().size());
+  MS_CHECK_TRUE_MSG(output_dim <= DIMENSION_4D, RET_ERROR, "output_dim should <= 4");
   for (int i = 0; i < DIMENSION_4D - output_dim; i++) {
     output_shape[i] = 1;
   }
@@ -67,11 +74,11 @@ int SparseToDenseCPUKernel::DoExcute(int task_id) {
   }
   int index_start = task_id * count_unit_;
   int index_end = index_start + real_dst_count;
+  MS_CHECK_FALSE_MSG(index_num == 0, RET_ERROR, "div zero");
   int out_width = output_num / index_num;
-  MS_ASSERT(sparse_indices_vect);
-  MS_ASSERT(output_shape);
-  MS_ASSERT(sparse_values);
-  MS_ASSERT(output_data);
+  CHECK_NULL_RETURN(sparse_indices_vect);
+  CHECK_NULL_RETURN(sparse_values);
+  CHECK_NULL_RETURN(output_data);
   SparseToDense(sparse_indices_vect, output_shape, sparse_values, default_value, output_data, isScalar, index_start,
                 index_end, out_width);
   return RET_OK;
@@ -94,13 +101,15 @@ int SparseToDenseCPUKernel::GenerateIndices() {
     MS_LOG(ERROR) << "Input dim is invalid, dim: " << index_num;
     return RET_ERROR;
   }
-  sparse_indices_vect = reinterpret_cast<int **>(ctx_->allocator->Malloc(sizeof(int *) * index_num));
+  sparse_indices_vect =
+    reinterpret_cast<int **>(ctx_->allocator->Malloc(sizeof(int *) * static_cast<size_t>(index_num)));
   if (sparse_indices_vect == nullptr) {
     MS_LOG(ERROR) << "Null pointer reference: sparse_indices_vect.";
     return RET_ERROR;
   }
-  index_dim = input0->shape().size();
+  index_dim = static_cast<int>(input0->shape().size());
   int *sparse_indices = reinterpret_cast<int *>(input0->MutableData());
+  CHECK_NULL_RETURN(sparse_indices);
   switch (index_dim) {
     case 0:
     case 1: {
@@ -143,7 +152,7 @@ int SparseToDenseCPUKernel::GenerateIndices() {
   return RET_OK;
 }
 
-int SparseToDenseCPUKernel::IndicesValidCheck() {
+int SparseToDenseCPUKernel::IndicesValidCheck() const {
   int d1 = output_shape[1] * output_shape[2] * output_shape[3];
   int d2 = output_shape[2] * output_shape[3];
   int d3 = output_shape[3];
@@ -173,6 +182,8 @@ int SparseToDenseCPUKernel::Run() {
     }
   }
   output_data = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
+  CHECK_NULL_RETURN(output_data);
+  MS_CHECK_FALSE_MSG(thread_count_ == 0, RET_ERROR, "div zero");
   count_unit_ = thread_count_ > 1 ? UP_DIV(index_num, thread_count_) : index_num;
   ret = ParallelLaunch(this->ms_context_, SparseToDenseRun, this, s2d_param->thread_num_);
   if (ret != RET_OK) {
@@ -183,7 +194,7 @@ int SparseToDenseCPUKernel::Run() {
   if (sparse_indices_vect != nullptr) {
     for (int i = 0; i < index_num; i++) {
       if (sparse_indices_vect[i] != nullptr) {
-        delete sparse_indices_vect[i];
+        delete[] sparse_indices_vect[i];
       }
     }
     ctx_->allocator->Free(sparse_indices_vect);

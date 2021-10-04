@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,7 +26,8 @@
 namespace mindspore {
 namespace ops {
 std::vector<int64_t> CalBroadCastShape(std::vector<int64_t> x_shape, std::vector<int64_t> y_shape,
-                                       const std::string &op_name) {
+                                       const std::string &op_name, const std::string &op_x_name,
+                                       const std::string &op_y_name) {
   if (x_shape == y_shape) {
     return x_shape;
   }
@@ -35,11 +36,11 @@ std::vector<int64_t> CalBroadCastShape(std::vector<int64_t> x_shape, std::vector
   auto length = x_length < y_length ? x_length : y_length;
   std::vector<int64_t> broadcast_shape;
   if (x_length == length) {
-    std::copy(y_shape.begin(), y_shape.end() - SizeToLong(length), std::back_inserter(broadcast_shape));
+    (void)std::copy(y_shape.begin(), y_shape.end() - SizeToLong(length), std::back_inserter(broadcast_shape));
   } else {
-    std::copy(x_shape.begin(), x_shape.end() - SizeToLong(length), std::back_inserter(broadcast_shape));
+    (void)std::copy(x_shape.begin(), x_shape.end() - SizeToLong(length), std::back_inserter(broadcast_shape));
   }
-  for (int64_t i = -length; i < 0; i++) {
+  for (int64_t i = -SizeToLong(length); i < 0; i++) {
     if (x_shape[x_length + i] == 1) {
       broadcast_shape.push_back(y_shape[y_length + i]);
     } else if (y_shape[y_length + i] == 1) {
@@ -47,17 +48,16 @@ std::vector<int64_t> CalBroadCastShape(std::vector<int64_t> x_shape, std::vector
     } else if (x_shape[x_length + i] == y_shape[y_length + i]) {
       broadcast_shape.push_back(x_shape[x_length + i]);
     } else {
-      MS_EXCEPTION(ValueError) << "For op " << op_name << ", the two input can not broadcast";
+      MS_EXCEPTION(ValueError) << "For op " << op_name << ", the two input '" << op_x_name << "' and '" << op_y_name
+                               << "' can not broadcast";
     }
   }
   return broadcast_shape;
 }
 abstract::ShapePtr BroadCastInferShape(const std::string &op_name, const std::vector<AbstractBasePtr> &input_args) {
   MS_LOG(INFO) << "Do infer shape for op " << op_name;
-  CheckAndConvertUtils::CheckInteger("input numbers", input_args.size(), kGreaterEqual, 2, op_name);
-  for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
+  const int64_t input_num = 2;
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, op_name);
   auto x_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack());
   auto y_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->GetShapeTrack());
   auto x_shape = x_shape_map[kShape];

@@ -23,19 +23,27 @@
 #include "mindrt/include/async/async.h"
 #include "common/trans.h"
 #include "utils/log_adapter.h"
+#ifdef ENABLE_DUMP_IR
+#include "debug/rdr/running_data_recorder.h"
+#endif
 
 namespace mindspore {
 namespace runtime {
 void DataSourceActor::Init() {
+  // Check device contexts number.
+  if (device_contexts_.size() < device::kDeviceContextsNumOne) {
+    MS_LOG(EXCEPTION) << "The device contexts number is wrong.";
+  }
+
   // Init output data.
   for (auto &data_arrow : output_data_arrows_) {
     MS_EXCEPTION_IF_NULL(data_arrow);
     auto data = std::make_unique<OpData<DeviceTensor>>(data_arrow->to_op_id_, nullptr, data_arrow->to_input_index_);
-    output_data_.emplace_back(std::move(data));
+    (void)output_data_.emplace_back(std::move(data));
   }
 }
 
-void DataSourceActor::FetchData(OpContext<DeviceTensor> *context) {
+void DataSourceActor::FetchData(OpContext<DeviceTensor> *const context) {
   MS_LOG(INFO) << "Data source actor(" << GetAID().Name() << ") fetches data.";
   MS_EXCEPTION_IF_NULL(context);
   // Pop the data of last time.
@@ -53,7 +61,7 @@ void DataSourceActor::FetchData(OpContext<DeviceTensor> *context) {
   SendMemoryAllocReq(context);
 }
 
-void DataSourceActor::SendOutput(OpContext<DeviceTensor> *context) {
+void DataSourceActor::SendOutput(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   // No output.
   if ((output_data_arrows_.size() == 0) && (output_control_arrows_.size() == 0) &&
@@ -98,17 +106,22 @@ void DataSourceActor::SendOutput(OpContext<DeviceTensor> *context) {
 }
 
 void DeviceQueueDataSourceActor::Init() {
+  // Check device contexts number.
+  if (device_contexts_.size() != device::kDeviceContextsNumOne) {
+    MS_LOG(EXCEPTION) << "The device contexts number is wrong.";
+  }
+
   // Init output data.
   for (auto &data_arrow : output_data_arrows_) {
     MS_EXCEPTION_IF_NULL(data_arrow);
     auto data = std::make_unique<OpData<DeviceTensor>>(data_arrow->to_op_id_, nullptr, data_arrow->to_input_index_);
-    output_data_.emplace_back(std::move(data));
+    (void)output_data_.emplace_back(std::move(data));
   }
 
   // Init kernel launch info.
   MS_EXCEPTION_IF_NULL(kernel_info_);
   for (size_t i = 0; i < kernel_info_->output_address_list().size(); ++i) {
-    launch_info_.outputs_.emplace_back(std::make_shared<Address>());
+    (void)launch_info_.outputs_.emplace_back(std::make_shared<Address>());
   }
 }
 
@@ -118,25 +131,26 @@ void DeviceQueueDataSourceActor::FillDataBuffer() {
   std::vector<DeviceTensor *> device_tensors;
   for (auto &device_tensor : kernel_info_->output_address_list()) {
     MS_EXCEPTION_IF_NULL(device_tensor);
-    device_tensors.emplace_back(device_tensor.get());
+    (void)device_tensors.emplace_back(device_tensor.get());
   }
 
   buffers_.push(device_tensors);
 }
 
-void DeviceQueueDataSourceActor::SendMemoryAllocReq(OpContext<DeviceTensor> *context) {
+void DeviceQueueDataSourceActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context) {
   auto &device_tensors = buffers_.back();
-  Async(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, &device_tensors, device_context_, context, GetAID());
+  Async(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, &device_tensors, device_contexts_[0], context,
+        GetAID());
 }
 
-void DeviceQueueDataSourceActor::SendMemoryFreeReq(OpContext<DeviceTensor> *context) {
+void DeviceQueueDataSourceActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
   auto &device_tensors = buffers_.front();
-  Async(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &device_tensors, device_context_, context);
+  Async(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &device_tensors, device_contexts_[0], context);
 }
 
-void DeviceQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *context) {
+void DeviceQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
-  MS_EXCEPTION_IF_NULL(device_context_);
+  MS_EXCEPTION_IF_NULL(device_contexts_[0]);
   if (buffers_.size() == 0) {
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "The data queue is empty.");
   }
@@ -151,13 +165,19 @@ void DeviceQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *co
 
   // Copy data from device queue by data kernel launching.
   try {
-    auto ret = device_context_->LaunchKernel(data_kernel_, launch_info_.inputs_, launch_info_.workspaces_,
-                                             launch_info_.outputs_);
+    auto ret = device_contexts_[0]->LaunchKernel(data_kernel_, launch_info_.inputs_, launch_info_.workspaces_,
+                                                 launch_info_.outputs_);
     if (!ret) {
+#ifdef ENABLE_DUMP_IR
+      mindspore::RDR::TriggerAll();
+#endif
       std::string error_info = "Launch kernel failed: " + data_kernel_->fullname_with_scope();
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
   } catch (const std::exception &e) {
+#ifdef ENABLE_DUMP_IR
+    mindspore::RDR::TriggerAll();
+#endif
     MsException::Instance().SetException();
     std::string error_info = "Launch kernel exception: " + data_kernel_->fullname_with_scope();
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
@@ -177,16 +197,16 @@ void DeviceQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *co
   SendOutput(context);
 }
 
-void DeviceQueueDataSourceActor::SendDebugReq(OpContext<DeviceTensor> *context) {
-  Async(*debug_aid_, &DebugActor::Debug, data_kernel_, &launch_info_, device_context_, context, &GetAID());
+void DeviceQueueDataSourceActor::SendDebugReq(OpContext<DeviceTensor> *const context) {
+  Async(*debug_aid_, &DebugActor::Debug, data_kernel_, &launch_info_, device_contexts_[0], context, &GetAID());
 }
 
-void DeviceQueueDataSourceActor::OnDebugFinish(OpContext<DeviceTensor> *context) {
+void DeviceQueueDataSourceActor::OnDebugFinish(OpContext<DeviceTensor> *const context) {
   SendMemoryFreeReq(context);
   SendOutput(context);
 }
 
-void DeviceQueueDataSourceActor::SendResult(OpContext<DeviceTensor> *context) {
+void DeviceQueueDataSourceActor::SendResult(OpContext<DeviceTensor> *const context) {
   for (const auto &result_arrow : output_result_arrows_) {
     MS_EXCEPTION_IF_NULL(result_arrow);
     Async(result_arrow->to_op_id_, &OutputActor::CollectOutput, data_kernel_, result_arrow->from_output_index_,
@@ -194,10 +214,10 @@ void DeviceQueueDataSourceActor::SendResult(OpContext<DeviceTensor> *context) {
   }
 }
 
-void DeviceQueueDataSourceActor::SendRecorderInfo(OpContext<DeviceTensor> *context) {
+void DeviceQueueDataSourceActor::SendRecorderInfo(OpContext<DeviceTensor> *const context) {
   if (recorder_aid_ != nullptr) {
     Async(*recorder_aid_, &RecorderActor::RecordInfo, data_kernel_->fullname_with_scope(), &launch_info_,
-          device_context_, context);
+          device_contexts_[0], context);
   }
 }
 
@@ -207,13 +227,13 @@ void HostQueueDataSourceActor::FillDataBuffer() {
   for (auto &data_node : data_nodes_) {
     auto device_address = AnfAlgo::GetMutableOutputAddr(data_node, 0, false);
     MS_EXCEPTION_IF_NULL(device_address);
-    device_tensors.emplace_back(device_address.get());
+    (void)device_tensors.emplace_back(device_address.get());
   }
 
   buffers_.push(device_tensors);
 }
 
-void HostQueueDataSourceActor::SendMemoryAllocReq(OpContext<DeviceTensor> *context) {
+void HostQueueDataSourceActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context) {
   auto &device_tensors = buffers_.back();
   if (IsSameDeviceType()) {
     Async(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, &device_tensors, device_contexts_[0], context,
@@ -224,7 +244,7 @@ void HostQueueDataSourceActor::SendMemoryAllocReq(OpContext<DeviceTensor> *conte
   }
 }
 
-void HostQueueDataSourceActor::SendMemoryFreeReq(OpContext<DeviceTensor> *context) {
+void HostQueueDataSourceActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
   auto &device_tensors = buffers_.front();
   if (IsSameDeviceType()) {
     Async(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &device_tensors, device_contexts_[0], context);
@@ -233,7 +253,7 @@ void HostQueueDataSourceActor::SendMemoryFreeReq(OpContext<DeviceTensor> *contex
   }
 }
 
-void HostQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *context) {
+void HostQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   if (buffers_.size() == 0) {
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "The data queue is empty.");
@@ -283,7 +303,7 @@ void HostQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *cont
   SendOutput(context);
 }
 
-void HostQueueDataSourceActor::SendResult(OpContext<DeviceTensor> *context) {
+void HostQueueDataSourceActor::SendResult(OpContext<DeviceTensor> *const context) {
   for (const auto &result_arrow : output_result_arrows_) {
     MS_EXCEPTION_IF_NULL(result_arrow);
     if (IntToSize(result_arrow->from_output_index_) >= data_nodes_.size()) {
@@ -294,7 +314,7 @@ void HostQueueDataSourceActor::SendResult(OpContext<DeviceTensor> *context) {
   }
 }
 
-size_t HostQueueDataSourceActor::FetchDataNodePosition(const AnfNodePtr &data_node) const {
+size_t HostQueueDataSourceActor::FetchNodePosition(const AnfNodePtr &data_node) const {
   const auto &iter = data_node_position_map_.find(data_node);
   if (iter == data_node_position_map_.end()) {
     MS_LOG(EXCEPTION) << "Data node: " << data_node->fullname_with_scope() << " is not exist.";
@@ -310,6 +330,5 @@ bool HostQueueDataSourceActor::IsSameDeviceType() const {
   }
   return true;
 }
-
 }  // namespace runtime
 }  // namespace mindspore

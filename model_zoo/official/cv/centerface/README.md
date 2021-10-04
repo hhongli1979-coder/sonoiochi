@@ -17,7 +17,7 @@
         - [Testing](#testing)
     - [Evaluation Process](#evaluation-process)
         - [Evaluation](#evaluation)
-    - [Inference Process](#inference-process)
+    - [Inference process](#inference-process)
         - [Export MindIR](#export-mindir)
         - [Infer on Ascend310](#infer-on-ascend310)
         - [result](#result)
@@ -141,7 +141,7 @@ ls ./dataset/centerface/images/train/images # img_dir
 
     ```python
     # enter script dir, train CenterFace
-    sh train_distribute.sh
+    bash train_distribute.sh
     # after training
     mkdir ./model
     cp device0/output/*/*.ckpt ./model # cp model to [MODEL_PATH]
@@ -151,10 +151,7 @@ ls ./dataset/centerface/images/train/images # img_dir
 
     ```python
     # enter script dir, train CenterFace
-    sh train_distribute_gpu.sh
-    # after training
-    mkdir ./model
-    cp train_distribute_gpu/output/*/*.ckpt ./model # cp model to [MODEL_PATH]
+    bash train_distribute_gpu.sh [DEVICE_NUM] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [PRETRAINED_BACKBONE] [ANNOTATIONS] [DATASET]
     ```
 
 step5: test
@@ -179,14 +176,14 @@ ls ./dataset/centerface/ground_truth/val.mat # annot_path
 
     ```python
     # test CenterFace
-    sh test_distribute.sh
+    bash test_distribute.sh
     ```
 
 - Test on GPU
 
     ```bash
     # test CenterFace
-    bash test_distribute GPU
+    bash test_distribute_gpu.sh [DEVICE_NUM] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [CKPT_PATH] [DATASET] [GROUND_TRUTH_MAT]
     ```
 
 step6: eval
@@ -196,7 +193,8 @@ step6: eval
 # cd ../dependency/evaluate;
 # python setup.py install;
 # cd -; #cd ../../scripts;
-sh eval_all.sh [ground_truth_path]
+
+bash eval_all.sh [ground_truth_path]
 ```
 
 - Running on [ModelArts](https://support.huaweicloud.com/modelarts/)
@@ -320,10 +318,14 @@ sh eval_all.sh [ground_truth_path]
         ├── scripts
         │   ├──run_infer_310.sh          // shell script for infer on ascend310
         │   ├──eval.sh                   // evaluate a single testing result
+        │   ├──eval.sh                   // evaluate a single testing result
         │   ├──eval_all.sh               // choose a range of testing results to evaluate
         │   ├──test.sh                   // testing a single model
+        │   ├──test_gpu.sh               // testing a single model on GPU
         │   ├──test_distribute.sh        // testing a range of models
+        │   ├──test_distribute_gpu.sh    // testing a range of models on GPU
         │   ├──test_and_eval.sh          // test then evaluate a single model
+        │   ├──test_and_eval_gpu.sh      // test then evaluate a single model on GPU
         │   ├──train_standalone.sh       // train in ascend with single npu
         │   ├──train_standalone_gpu.sh   // train on GPU with single npu
         │   ├──train_distribute.sh       // train in ascend with multi npu
@@ -464,7 +466,7 @@ Major parameters eval.py as follows:
 
     - Single device
 
-    ```python
+    ```bash
     # enter script dir, train CenterFace
     cd scripts
     # you need to change the parameter in train_standalone.sh
@@ -475,9 +477,9 @@ Major parameters eval.py as follows:
     #   DATASET: dataset path
     #   ANNOTATIONS: annotation path
     #   images: img_dir in dataset path
-    sh train_standalone.sh [USE_DEVICE_ID] [PRETRAINED_BACKBONE] [DATASET] [ANNOTATIONS] [IMAGES]
+    bash train_standalone.sh [USE_DEVICE_ID] [PRETRAINED_BACKBONE] [DATASET] [ANNOTATIONS] [IMAGES]
     # after training
-    cp device0/output/*/*.ckpt [MODEL_PATH]
+    cp device0/outputs/*/*.ckpt [MODEL_PATH]
     ```
 
     - Multi-device (recommended)
@@ -489,35 +491,10 @@ Major parameters eval.py as follows:
     # or use symbolic link as quick start
     # or use the command as follow, most are the same as train_standalone.sh, the different is RANK_TABLE
     #   RANK_TABLE: for multi-device only, from generate_rank_table.py or user writing
-    sh train_distribute.sh [RANK_TABLE] [PRETRAINED_BACKBONE] [DATASET] [ANNOTATIONS] [IMAGES]
+    bash train_distribute.sh [RANK_TABLE] [PRETRAINED_BACKBONE] [DATASET] [ANNOTATIONS] [IMAGES]
     # after training
-    cp device0/output/*/*.ckpt [MODEL_PATH]
+    cp device0/outputs/*/*.ckpt [MODEL_PATH]
     ```
-
-    After training with 8 device, the loss value will be achieved as follows:
-
-    ```python
-    # grep "loss:" device0/xxx.log
-    #
-    # epoch: 1 step: 1, loss is greater than 500 and less than 5000
-    2020-09-24 19:00:53,550:INFO:epoch:1, iter:0, average_loss:loss:1148.415649, loss:1148.4156494140625, overflow:False, loss_scale:1024.0
-    [WARNING] DEBUG(51499,python):2020-09-24-19:00:53.590.008 [mindspore/ccsrc/debug/dump_proto.cc:218] SetValueToProto] Unsupported type UInt
-    2020-09-24 19:00:53,784:INFO:epoch:1, iter:1, average_loss:loss:798.286713, loss:448.15777587890625, overflow:False, loss_scale:1024.0
-    ...
-    2020-09-24 19:01:58,095:INFO:epoch:2, iter:197, average_loss:loss:1.942609, loss:1.5492267608642578, overflow:False, loss_scale:1024.0
-    2020-09-24 19:01:58,501:INFO:epoch[2], loss:1.942609, 477.97 imgs/sec, lr:0.004000000189989805
-    2020-09-24 19:01:58,502:INFO:==========end epoch===============
-    2020-09-24 19:02:00,780:INFO:epoch:3, iter:0, average_loss:loss:2.107658, loss:2.1076583862304688, overflow:False, loss_scale:1024.0
-    ...
-    # epoch: 140 average loss is greater than 0.3 and less than 1.5:
-    2020-09-24 20:19:16,255:INFO:epoch:140, iter:196, average_loss:loss:0.906300, loss:1.1071504354476929, overflow:False, loss_scale:1024.0
-    2020-09-24 20:19:16,347:INFO:epoch:140, iter:197, average_loss:loss:0.904684, loss:0.586264967918396, overflow:False, loss_scale:1024.0
-    2020-09-24 20:19:16,747:INFO:epoch[140], loss:0.904684, 480.10 imgs/sec, lr:3.9999998989515007e-05
-    2020-09-24 20:19:16,748:INFO:==========end epoch===============
-    2020-09-24 20:19:16,748:INFO:==========end training===============
-    ```
-
-    The model checkpoint will be saved in scripts/device0/output/xxx/xxx.ckpt
 
 - Running on GPU
 
@@ -543,12 +520,9 @@ Major parameters eval.py as follows:
     # or use the command as follow:
     #   USE_DEVICE_ID: your device
     #   PRETRAINED_BACKBONE: your pretrained model path
-    #   DATASET: dataset path
     #   ANNOTATIONS: annotation path
-    #   images: img_dir in dataset path
-    sh train_standalone_gpu.sh [USE_DEVICE_ID] [PRETRAINED_BACKBONE] [DATASET] [ANNOTATIONS] [IMAGES]
-    # after training
-    cp train_standalone_gpu/output/*/*.ckpt [MODEL_PATH]
+    #   DATASET: image dataset path
+    bash train_standalone_gpu.sh [USE_DEVICE_ID] [PRETRAINED_BACKBONE] [ANNOTATIONS] [DATASET]
     ```
 
     - Multi-device (recommended)
@@ -560,9 +534,7 @@ Major parameters eval.py as follows:
     # or use symbolic link as quick start
     # or use the command as follow, most are the same as train_standalone_gpu.sh, the different is DEVICE_NUM
     #   DEVICE_NUM: for multi-device only, number of devices
-    sh train_distribute_gpu.sh [DEVICE_NUM] [PRETRAINED_BACKBONE] [DATASET] [ANNOTATIONS] [IMAGES]
-    # after training
-    cp train_distribute_gpu/output/*/*.ckpt [MODEL_PATH]
+    bash train_distribute_gpu.sh [DEVICE_NUM] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [PRETRAINED_BACKBONE] [ANNOTATIONS] [DATASET]
     ```
 
     After training with 8 device, the loss value will be achieved as follows:
@@ -605,15 +577,21 @@ mkdir [SAVE_PATH]
     ```python
     # you need to change the parameter in test.sh
     # or use symbolic link as quick start
+    - On Ascend
     # or use the command as follow:
-    #   DEVICE_TARGET: device where the code will be implemented. Either Ascend or GPU (default: Ascend)
     #   MODEL_PATH: ckpt path saved during training
     #   DATASET: img dir
     #   GROUND_TRUTH_MAT: ground_truth file, mat type
     #   SAVE_PATH: save_path for evaluate
     #   DEVICE_ID: use device id
     #   CKPT: test model name
-    sh test.sh [DEVICE_TARGET] [MODEL_PATH] [DATASET] [GROUND_TRUTH_MAT] [SAVE_PATH] [DEVICE_ID] [CKPT]
+    bash test.sh [MODEL_PATH] [DATASET] [GROUND_TRUTH_MAT] [SAVE_PATH] [DEVICE_ID] [CKPT]
+    - On GPU
+    # or use the command as follow:
+    #   CKPT: test model name
+    #   DATASET: img dir
+    #   GROUND_TRUTH_MAT: ground_truth file, mat type
+    bash test_gpu.sh [DEVICE_ID] [CKPT] [DATASET] [GROUND_TRUTH_MAT]
     ```
 
 2. test many out ckpt for user to choose the best one
@@ -621,15 +599,23 @@ mkdir [SAVE_PATH]
     ```python
     # you need to change the parameter in test.sh
     # or use symbolic link as quick start
+    - On Ascend
     # or use the command as follow, most are the same as test.sh, the different are:
-    #   DEVICE_TARGET: device where the code will be implemented. Either Ascend or GPU (default: Ascend)
     #   DEVICE_NUM: training device number
     #   STEPS_PER_EPOCH: steps for each epoch
     #   START: start loop number, used to calculate first epoch number
     #   END: end loop number, used to calculate last epoch number
-    sh test_distribute.sh [DEVICE_TARGET] [MODEL_PATH] [DATASET] [GROUND_TRUTH_MAT] [SAVE_PATH] [DEVICE_NUM] [STEPS_PER_EPOCH] [START] [END]
+    bash test_distribute.sh [MODEL_PATH] [DATASET][GROUND_TRUTH_MAT] [SAVE_PATH][DEVICE_NUM] [STEPS_PER_EPOCH][START] [END]
+    - On GPU
+    # or use the command as follow, most are the same as test.sh, the different are:
+    #   DEVICE_NUM: training device number
+    #   CKPT_PATH: test model path
+    #   DATASET: img dir
+    #   GROUND_TRUTH_MAT: ground_truth file, mat type
+    bash test_distribute_gpu.sh [DEVICE_NUM] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [CKPT_PATH] [DATASET] [GROUND_TRUTH_MAT]
     ```
 
+=======
 After testing, you can find many txt file save the box information and scores,
 open it you can see:
 
@@ -656,7 +642,8 @@ cd ../../../scripts;
     ```python
     # you need to change the parameter in eval.sh
     # default eval the ckpt saved in ./scripts/output/centerface/999
-    sh eval.sh [ground_truth_path]
+
+    bash eval.sh [ground_truth_path]
     ```
 
 2. eval many testing output for user to choose the best one
@@ -664,17 +651,20 @@ cd ../../../scripts;
     ```python
     # you need to change the parameter in eval_all.sh
     # default eval the ckpt saved in ./scripts/output/centerface/[89-140]
-    sh eval_all.sh [ground_truth_path]
+    bash eval_all.sh [ground_truth_path]
     ```
 
 3. test+eval
 
     ```python
+    - On Ascend
     # you need to change the parameter in test_and_eval.sh
     # or use symbolic link as quick start, default eval the ckpt saved in ./scripts/output/centerface/999
     # or use the command as follow, most are the same as test.sh, the different are:
     #   GROUND_TRUTH_PATH: ground truth path
-    sh test_and_eval.sh [DEVICE_TARGET] [MODEL_PATH] [DATASET] [GROUND_TRUTH_MAT] [SAVE_PATH] [CKPT] [GROUND_TRUTH_PATH]
+    bash test_and_eval.sh [MODEL_PATH] [DATASET][GROUND_TRUTH_MAT] [SAVE_PATH][CKPT] [GROUND_TRUTH_PATH]
+    - On GPU
+    bash test_and_eval_gpu.sh [DEVICE_ID] [CKPT] [DATASET] [GROUND_TRUTH_MAT]
     ```
 
 - Running on Ascend
@@ -728,7 +718,7 @@ cd ../../../scripts;
     you can see the MAP below from eval.sh
 
     ```log
-    (markus) rescue@distrubuteddata13: ./scripts$ bash eval.sh
+    rescue@distrubuteddata13: ./scripts$ bash eval.sh
     start eval
     ==================== Results = ==================== ./scripts/output/centerface/140
     Easy   Val AP: 0.9240708943779239
@@ -741,7 +731,7 @@ cd ../../../scripts;
     you can see the MAP below from eval_all.sh
 
     ```log
-    (markus) rescue@distrubuteddata13: ./scripts$ bash eval_all.sh
+    rescue@distrubuteddata13: ./scripts$ bash eval_all.sh
     ==================== Results = ==================== ./scripts/output/centerface/89
     Easy   Val AP: 0.9138417914429035
     Medium Val AP: 0.9052437122819539
@@ -753,18 +743,18 @@ cd ../../../scripts;
     Hard   Val AP: 0.7655257898032033
     =================================================
     ...
-    ==================== Results = ==================== /home/rescue/markus/markus_repo/mindspore/model_zoo/official/cv/centerface/scripts/output/centerface/125
+    ==================== Results = ==================== ./scripts/output/centerface/125
     Easy   Val AP: 0.9240525949727452
     Medium Val AP: 0.9180645371016661
     Hard   Val AP: 0.782047346778918
     =================================================
-    ==================== Results = ==================== /home/rescue/markus/markus_repo/mindspore/model_zoo/official/cv/centerface/scripts/output/centerface/126
+    ==================== Results = ==================== ./scripts/output/centerface/126
     Easy   Val AP: 0.9199560196120761
     Medium Val AP: 0.9157462777329638
     Hard   Val AP: 0.7814679399942209
     =================================================
     ...
-    ==================== Results = ==================== /home/rescue/markus/markus_repo/mindspore/model_zoo/official/cv/centerface/scripts/output/centerface/140
+    ==================== Results = ==================== ./scripts/output/centerface/140
     Easy   Val AP: 0.9240708943779239
     Medium Val AP: 0.9193106635436091
     Hard   Val AP: 0.7777030480280428

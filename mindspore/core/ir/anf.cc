@@ -347,7 +347,7 @@ bool IsStateEquivalent(const AnfNodePtr &outer, const AnfNodePtr &inner) {
   outer_loads.merge(inner_loads);
   auto &monad = (*outer_loads.begin())->inputs().at(kMonadInput);
   return std::all_of(++outer_loads.begin(), outer_loads.end(),
-                     [&monad](const CNodePtr &load) { return load->inputs().at(kMonadInput) == monad; });
+                     [&monad, kMonadInput](const CNodePtr &load) { return load->inputs().at(kMonadInput) == monad; });
 }
 
 size_t NewSeenGeneration() {
@@ -411,13 +411,15 @@ std::string GetVirtualNodeTargetFromInputs(const AnfNodePtr &node) {
     const size_t update_state_valid_input_index = 2;
     const size_t make_tuple_valid_input_index = 1;
     if (IsPrimitiveCNode(node, prim::kPrimUpdateState) && inputs.size() > update_state_valid_input_index) {
-      std::copy(inputs.begin() + update_state_valid_input_index, inputs.end(), std::back_inserter(real_inputs));
+      (void)std::copy(inputs.begin() + SizeToLong(update_state_valid_input_index), inputs.end(),
+                      std::back_inserter(real_inputs));
     } else if (IsPrimitiveCNode(node, prim::kPrimMakeTuple) && inputs.size() > make_tuple_valid_input_index) {
-      std::copy(inputs.begin() + make_tuple_valid_input_index, inputs.end(), std::back_inserter(real_inputs));
+      (void)std::copy(inputs.begin() + SizeToLong(make_tuple_valid_input_index), inputs.end(),
+                      std::back_inserter(real_inputs));
     }
     std::string first_input_target = kTargetUnDefined;
     bool has_diff_target =
-      std::any_of(std::begin(real_inputs), std::end(real_inputs), [&first_input_target](const AnfNodePtr &n) {
+      std::any_of(std::rbegin(real_inputs), std::rend(real_inputs), [&first_input_target](const AnfNodePtr &n) {
         auto target = GetOriginNodeTarget(n);
         if (target == kTargetUnDefined) {
           return false;

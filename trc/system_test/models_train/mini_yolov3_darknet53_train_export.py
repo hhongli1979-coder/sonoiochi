@@ -93,8 +93,8 @@ print("y2[3]\n", y2[3].shape, y2[3].size)
 # save inputs\outputs files
 name = "../train_io/mini_yolov3_darknet53"
 if image_from_dataset:
-    saveT(batch_y_true_0, name + "_input1.bin")
-    saveT(M.Tensor(image.asnumpy().transpose(0, 2, 3, 1)), name + "_input2.bin")
+    saveT(batch_y_true_0, name + "_input2.bin")
+    saveT(M.Tensor(image.asnumpy().transpose(0, 2, 3, 1)), name + "_input1.bin")
     saveT(batch_gt_box0, name + "_input3.bin")
 
 saveT(y2[1], name + "_output1.bin")

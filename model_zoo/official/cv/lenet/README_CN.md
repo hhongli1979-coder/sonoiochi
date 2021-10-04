@@ -3,13 +3,13 @@
 <!-- TOC -->
 
 - [目录](#目录)
-- [LeNet描述](#lenet描述)
-- [模型架构](#模型架构)
-- [数据集](#数据集)
-- [环境要求](#环境要求)
-- [快速入门](#快速入门)
-- [脚本说明](#脚本说明)
-    - [脚本及样例代码](#脚本及样例代码)
+    - [LeNet描述](#lenet描述)
+    - [模型架构](#模型架构)
+    - [数据集](#数据集)
+    - [环境要求](#环境要求)
+    - [快速入门](#快速入门)
+    - [脚本说明](#脚本说明)
+        - [脚本及样例代码](#脚本及样例代码)
     - [脚本参数](#脚本参数)
     - [训练过程](#训练过程)
         - [训练](#训练)
@@ -19,12 +19,12 @@
         - [导出MindIR](#导出mindir)
         - [在Ascend310执行推理](#在ascend310执行推理)
         - [结果](#结果)
-- [模型描述](#模型描述)
+    - [模型描述](#模型描述)
     - [性能](#性能)
         - [评估性能](#评估性能)
         - [推理性能](#推理性能)
-- [随机情况说明](#随机情况说明)
-- [ModelZoo主页](#modelzoo主页)
+    - [随机情况说明](#随机情况说明)
+    - [ModelZoo主页](#modelzoo主页)
 
 <!-- /TOC -->
 
@@ -77,9 +77,9 @@ LeNet非常简单，包含5层，由2个卷积层和3个全连接层组成。
 
 ```python
 # 进入脚本目录，训练LeNet
-sh run_standalone_train_ascend.sh [DATA_PATH] [CKPT_SAVE_PATH]  
+bash run_standalone_train_ascend.sh [DATA_PATH] [CKPT_SAVE_PATH]  
 # 进入脚本目录，评估LeNet
-sh run_standalone_eval_ascend.sh [DATA_PATH] [CKPT_NAME]
+bash run_standalone_eval_ascend.sh [DATA_PATH] [CKPT_NAME]
 ```
 
 - 在 ModelArts 进行训练 (如果你想在modelarts上运行，可以参考以下文档 [modelarts](https://support.huaweicloud.com/modelarts/))
@@ -226,7 +226,7 @@ train.py和default_config.yaml中主要参数如下：
 ```bash
 python train.py --data_path Data --ckpt_path ckpt > log.txt 2>&1 &  
 # or enter script dir, and run the script
-sh run_standalone_train_ascend.sh Data ckpt
+bash run_standalone_train_ascend.sh Data ckpt
 ```
 
 训练结束，损失值如下：
@@ -252,7 +252,7 @@ epoch:1 step:1538, loss is 1.0221305
 ```bash
 python eval.py --data_path Data --ckpt_path ckpt/checkpoint_lenet-1_1875.ckpt > log.txt 2>&1 &  
 # or enter script dir, and run the script
-sh run_standalone_eval_ascend.sh Data ckpt/checkpoint_lenet-1_1875.ckpt
+bash run_standalone_eval_ascend.sh Data ckpt/checkpoint_lenet-1_1875.ckpt
 ```
 
 您可以通过log.txt文件查看结果。测试数据集的准确性如下：
@@ -303,16 +303,16 @@ bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DVPP] [DEVICE_ID]
 | 参数                 | LeNet                                                   |
 | -------------------- | ------------------------------------------------------- |
 | 资源                 | Ascend 910；CPU 2.60GHz，192核；内存 755G；系统 Euler2.8|
-| 上传日期             | 2020-06-09                                              |
-| MindSpore版本        | 0.5.0-beta                                              |
+| 上传日期             | 2021-07-05                                              |
+| MindSpore版本        | 1.3.0                                                   |
 | 数据集               | MNIST                                                   |
 | 训练参数             | epoch=10, steps=1875, batch_size = 32, lr=0.01          |
 | 优化器               | Momentum                                                |
 | 损失函数             | Softmax交叉熵                                           |
 | 输出                 | 概率                                                    |
 | 损失                 | 0.002                                                   |
-| 速度                 | 1.70毫秒/步                                             |
-| 总时长               | 43.1秒                                                  |
+| 速度                 | 1.0毫秒/步                                             |
+| 总时长               | 32.1秒                                                  |
 | 微调检查点 | 482k (.ckpt文件)                                                  |
 | 脚本                 | [LeNet脚本](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/lenet) |
 

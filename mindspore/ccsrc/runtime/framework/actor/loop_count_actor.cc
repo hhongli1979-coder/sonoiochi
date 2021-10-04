@@ -27,8 +27,8 @@
 namespace mindspore {
 namespace runtime {
 namespace {
-void FetchContinuousMemoryInfo(const CNodePtr &node, std::vector<DeviceTensorPtr> *addr_list,
-                               std::vector<size_t> *size_list, size_t *total_size, bool is_input) {
+void FetchContinuousMemoryInfo(const CNodePtr &node, std::vector<DeviceTensorPtr> *const addr_list,
+                               std::vector<size_t> *const size_list, size_t *const total_size, bool is_input) {
   MS_EXCEPTION_IF_NULL(node);
   const auto &kernel_mod = AnfAlgo::GetKernelMod(node);
   MS_EXCEPTION_IF_NULL(kernel_mod);
@@ -42,8 +42,8 @@ void FetchContinuousMemoryInfo(const CNodePtr &node, std::vector<DeviceTensorPtr
       const auto &device_tensor = AnfAlgo::GetPrevNodeMutableOutputAddr(node, i, false);
       MS_EXCEPTION_IF_NULL(device_tensor);
       *total_size += intput_sizes[i];
-      size_list->emplace_back(intput_sizes[i]);
-      addr_list->emplace_back(device_tensor);
+      (void)size_list->emplace_back(intput_sizes[i]);
+      (void)addr_list->emplace_back(device_tensor);
     }
   } else {
     const auto &output_sizes = kernel_mod->GetOutputSizeList();
@@ -51,8 +51,8 @@ void FetchContinuousMemoryInfo(const CNodePtr &node, std::vector<DeviceTensorPtr
       const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(node, i, false);
       MS_EXCEPTION_IF_NULL(device_tensor);
       *total_size += output_sizes[i];
-      size_list->emplace_back(output_sizes[i]);
-      addr_list->emplace_back(device_tensor);
+      (void)size_list->emplace_back(output_sizes[i]);
+      (void)addr_list->emplace_back(device_tensor);
     }
   }
 }
@@ -65,49 +65,44 @@ void LoopCountActor::Init() {
     // Inputs need continuous memory.
     if (iter.second.first == true) {
       FetchContinuousMemoryInfo(iter.first.first, &addr_list, &size_list, &total_size, true);
-      continuous_memory_alloc_list_list_.emplace_back(addr_list);
-      size_list_list_.emplace_back(size_list);
-      total_size_list_.emplace_back(total_size);
-      device_contexts_.emplace_back(iter.first.second);
+      (void)continuous_memory_alloc_list_list_.emplace_back(addr_list);
+      (void)size_list_list_.emplace_back(size_list);
+      (void)total_size_list_.emplace_back(total_size);
+      (void)device_contexts_.emplace_back(iter.first.second);
     }
 
     // Outputs need continuous memory.
     if (iter.second.second == true) {
       FetchContinuousMemoryInfo(iter.first.first, &addr_list, &size_list, &total_size, false);
-      continuous_memory_alloc_list_list_.emplace_back(addr_list);
-      size_list_list_.emplace_back(size_list);
-      total_size_list_.emplace_back(total_size);
-      device_contexts_.emplace_back(iter.first.second);
+      (void)continuous_memory_alloc_list_list_.emplace_back(addr_list);
+      (void)size_list_list_.emplace_back(size_list);
+      (void)total_size_list_.emplace_back(total_size);
+      (void)device_contexts_.emplace_back(iter.first.second);
     }
   }
 }
 
-void LoopCountActor::RunOpControl(AID *input_control, OpContext<DeviceTensor> *context) {
+void LoopCountActor::RunOpControl(AID *const input_control, OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   auto sequential_num = context->sequential_num_;
-  input_op_controls_[sequential_num].emplace_back(input_control);
-  if (CheckLoopCountIncreaseCondition(context)) {
+  (void)input_op_controls_[sequential_num].emplace_back(input_control);
+  if (CheckRunningCondition(context)) {
     IncreaseLoopCount(context);
   }
 }
 
-void LoopCountActor::SendDebugReq(OpContext<DeviceTensor> *context) {
+void LoopCountActor::SendDebugReq(OpContext<DeviceTensor> *const context) {
   Async(*debug_aid_, &DebugActor::DebugOnStepEnd, context, &GetAID());
 }
 
-void LoopCountActor::OnDebugFinish(OpContext<DeviceTensor> *context) {
+void LoopCountActor::OnDebugFinish(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   SendOutput(context);
 }
 
-void LoopCountActor::IncreaseLoopCount(OpContext<DeviceTensor> *context) {
+void LoopCountActor::IncreaseLoopCount(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
-  auto sequential_num = context->sequential_num_;
-  auto ret = input_op_controls_.erase(sequential_num);
-  if (ret == 0) {
-    std::string error_info = "Erase input controls failed: " + GetAID().Name();
-    SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
-  }
+  EraseInput(context);
 
   total_running_count_++;
   current_count_++;
@@ -123,7 +118,7 @@ void LoopCountActor::IncreaseLoopCount(OpContext<DeviceTensor> *context) {
   SendOutput(context);
 }
 
-void LoopCountActor::SendOutput(OpContext<DeviceTensor> *context) {
+void LoopCountActor::SendOutput(OpContext<DeviceTensor> *const context) {
   // Send recorder info.
   if (recorder_aid_ != nullptr) {
     Async(*recorder_aid_, &RecorderActor::RecordOnStepEnd, context);
@@ -131,7 +126,7 @@ void LoopCountActor::SendOutput(OpContext<DeviceTensor> *context) {
   SendMemoryAllocReq(context);
 }
 
-void LoopCountActor::SendMemoryAllocReq(OpContext<DeviceTensor> *context) {
+void LoopCountActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context) {
   if (current_count_ == loop_count_) {
     // Need wait MemoryManagerActor running finished to avoid the illegal memory timing problem before
     // LoopCountActor exits, because other processors which are not in actor also will allocate or free memory.
@@ -145,7 +140,7 @@ void LoopCountActor::SendMemoryAllocReq(OpContext<DeviceTensor> *context) {
   }
 }
 
-void LoopCountActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *context) {
+void LoopCountActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   // Send loop count to output actor.
   Async(output_aid_, &OutputActor::CollectLoopCount, current_count_, context);
@@ -164,13 +159,6 @@ void LoopCountActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *context) {
   for (auto &kernel_aid : no_input_kernel_aids_) {
     Async(kernel_aid, &KernelActor::RunOpControl, source_aid, context);
   }
-}
-
-bool LoopCountActor::CheckLoopCountIncreaseCondition(OpContext<DeviceTensor> *context) {
-  MS_EXCEPTION_IF_NULL(context);
-  auto sequential_num = context->sequential_num_;
-
-  return input_op_controls_[sequential_num].size() == input_controls_num_;
 }
 }  // namespace runtime
 }  // namespace mindspore

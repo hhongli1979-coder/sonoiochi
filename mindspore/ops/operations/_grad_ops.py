@@ -22,7 +22,6 @@ from ..primitive import Primitive, PrimitiveWithInfer, prim_attr_register
 from ..._checkparam import Validator as validator, Rel
 from .._utils import get_concat_offset
 from ...common import dtype as mstype
-from .. import functional as F
 from ... import context
 
 
@@ -844,6 +843,20 @@ class AvgPoolGrad(_PoolGrad):
         return x1_dtype
 
 
+class AdaptiveAvgPool2DGrad(PrimitiveWithInfer):
+    """Gradients of the adaptive avg pool 2D operation."""
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize AdaptiveAvgPool2DGrad"""
+
+    def infer_shape(self, x1_shape, grad_shape):
+        return x1_shape
+
+    def infer_dtype(self, x1_dtype, grad_dtype):
+        return x1_dtype
+
+
 class AvgPool3DGrad(Primitive):
     """Gradients of the avg pool3d operation."""
 
@@ -956,17 +969,35 @@ class MaxPool3DGrad(PrimitiveWithInfer):
     """Gradients of the max pool3d operation."""
 
     @prim_attr_register
-    def __init__(self, kernel_size=(1, 1, 1, 1, 1), strides=(1, 1, 1, 1, 1), pad_mode='VALID', data_format="NCDHW"):
+    def __init__(self, kernel_size=(1, 1, 1, 1, 1), strides=(1, 1, 1, 1, 1),
+                 pad_mode='VALID', pad_list=0, data_format="NCDHW"):
         validator.check_value_type('kernel_size', kernel_size, [int, tuple], self.name)
         validator.check_value_type('strides', strides, [int, tuple], self.name)
         validator.check_value_type('pad_mode', pad_mode, [str], self.name)
         self.format = validator.check_string(data_format, ['NCDHW'], 'format', self.name)
-        self.pad_mode = validator.check_string(pad_mode.upper(), ['VALID', 'SAME'], 'pad_mode', self.name)
+        if pad_mode.upper() == 'PAD':
+            pad_mode = 'CALCULATED'
+        self.pad_mode = validator.check_string(pad_mode.upper(), ['VALID', 'SAME', 'CALCULATED'], 'pad_mode', self.name)
         self.kernel_size = _check_3d_int_or_tuple("kernel_size", kernel_size, self.name,
                                                   allow_five=True, ret_five=True)
         self.add_prim_attr("kernel_size", self.kernel_size)
         self.strides = _check_3d_int_or_tuple("strides", strides, self.name, allow_five=True, ret_five=True)
         self.add_prim_attr("strides", self.strides)
+        validator.check_value_type('pad_list', pad_list, (int, tuple), self.name)
+        self.pad_list = pad_list
+        if isinstance(self.pad_list, int):
+            self.pad_list = (self.pad_list,) * 6
+        if len(self.pad_list) == 3:
+            self.pad_list = (pad_list[0], pad_list[0], pad_list[1], pad_list[1], pad_list[2], pad_list[3])
+        if len(self.pad_list) != 3 and len(self.pad_list) != 6:
+            raise ValueError(f"For `maxpool3d` attr 'pad_list' should be an positive int number or a tuple of "
+                             f"three or six positive int numbers, but got `{len(self.pad_list)}` numbers.")
+        if self.pad_mode != 'CALCULATED' and self.pad_list != (0, 0, 0, 0, 0, 0):
+            raise ValueError(f"For '{self.name}', when pad_list is not 0, pad_mode should be set as 'pad'.")
+        if self.pad_mode == 'CALCULATED':
+            for item in self.pad_list:
+                validator.check_non_negative_int(item, 'pad_list item', self.name)
+        self.add_prim_attr("pad_list", self.pad_list)
 
     def infer_shape(self, x_shape, y_shape, grad_shape):
         validator.check_equal_int(len(x_shape), 5, "x rank", self.name)
@@ -1832,6 +1863,15 @@ class SmoothL1LossGrad(PrimitiveWithInfer):
         return dloss
 
 
+class SoftMarginLossGrad(Primitive):
+    """Computes gradient for prediction on SoftMarginLoss."""
+
+    @prim_attr_register
+    def __init__(self, reduction="mean"):
+        self.init_prim_io_names(inputs=['predict', 'label', "dout"], outputs=['gradient'])
+        self.reduction = validator.check_string(reduction, ['none', 'sum', 'mean'], 'reduction', self.name)
+
+
 class StridedSliceGrad(PrimitiveWithInfer):
     """
     Performs grad of StridedSlice operation.
@@ -1951,6 +1991,7 @@ class EmbeddingLookupCommGrad(PrimitiveWithInfer):
     def __init__(self):
         self.init_prim_io_names(inputs=['dy', 'split_num'], outputs=['output'])
         self.add_prim_attr('primitive_target', 'CPU')
+        self.tuple_setitem = Primitive('tuple_setitem')
 
     def __infer__(self, dy, split_num):
         """
@@ -1965,7 +2006,7 @@ class EmbeddingLookupCommGrad(PrimitiveWithInfer):
         dy_shape = tuple(dy['shape'])
         split_num_value = split_num['value']
         validator.check_value_type("split_num_value", split_num_value, [int], self.name)
-        dy_shape_all = F.tuple_setitem(dy_shape, 0, dy_shape[0] * 8)
+        dy_shape_all = self.tuple_setitem(dy_shape, 0, dy_shape[0] * 8)
         return {'shape': dy_shape_all,
                 'dtype': dy['dtype'],
                 'value': None}
@@ -2181,3 +2222,68 @@ class MaskedSelectGrad(PrimitiveWithInfer):
 
     def infer_dtype(self, x, mask, grad):
         return x
+
+
+class SoftShrinkGrad(Primitive):
+    r"""
+          Gradients for SoftShrink operation.
+
+          Args:
+              lambd – The \lambdaλ (must be no less than zero) value for the Softshrink formulation. Default: 0.5.
+
+          Inputs:
+              - **input_grad** (Tensor) - The input gradient.
+              - **input_x** (Tensor) - The input of SoftShrink with data type of float16 or float32.
+                Any number of additional dimensions.
+
+          Outputs:
+              output - Tensor, has the same shape and data type as input_x.
+
+          Raises:
+              TypeError: If lambd is not a float.
+              TypeError: If dtype of input_x is neither float16 nor float32.
+              ValueError: If lambd is less than to 0.
+
+          Supported Platforms:
+              ``Ascend``
+      """
+
+    @prim_attr_register
+    def __init__(self, lambd=0.5):
+        self.init_prim_io_names(inputs=['input_grad', 'input_x'], outputs=['output'])
+        validator.check_value_type("lambd", lambd, [float], self.name)
+        validator.check_number("lambd", lambd, 0, Rel.GE, self.name)
+
+
+class HShrinkGrad(Primitive):
+    """
+    Computes gradients for HShrinkGrad operation.
+
+    Args:
+        Lambd (float): the λ value for the Hardshrink formulation. Default: 0.5
+
+    Inputs:
+        - **Gradients** (Tensor) - the gradients of loss to output of HShrink function.
+          Currently gradients data type only support float16 and float32.
+        - **Features** (Tensor) - Must be the input `input_x` of the forward operator HSHrink.
+          Currently features data type only support float16 and float32.
+
+    Outputs:
+        backprops - Tensor, with the same shape and data type as `features`.
+
+    Rasise:
+        ValueError: If `lambd` is not a float.
+        ValueError: If shape of `gradients` is not the same as `features`.
+        TypeError: If dtype of `gradients` is not the same as `features`.
+        TypeError: If dtype of `gradients` or `features` is neither float16 nor float32.
+
+    Supported Platforms:
+        ``Ascend``
+    """
+
+    @prim_attr_register
+    def __init__(self, lambd=0.5):
+        validator.check_value_type("lambd", lambd, [float], self.name)
+        if lambd < 0.0:
+            lambd = 0.0
+            self.add_prim_attr('lambd', lambd)

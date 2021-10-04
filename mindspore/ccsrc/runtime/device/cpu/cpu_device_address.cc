@@ -23,8 +23,9 @@
 namespace mindspore {
 namespace device {
 namespace cpu {
+CPUDeviceAddress::~CPUDeviceAddress() { ClearDeviceMemory(); }
 
-CPUDeviceAddress::~CPUDeviceAddress() {
+void CPUDeviceAddress::ClearDeviceMemory() {
   if (ptr_ == nullptr) {
     return;
   }
@@ -37,6 +38,7 @@ CPUDeviceAddress::~CPUDeviceAddress() {
 bool CPUDeviceAddress::DumpMemToFile(const std::string &filepath, const std::string &, const ShapeVector &host_shape,
                                      TypeId host_type, bool) const {
   bool ret = false;
+#ifndef ENABLE_SECURITY
   if (filepath.empty()) {
     MS_LOG(ERROR) << "Dump file path is null!";
     return ret;
@@ -44,6 +46,7 @@ bool CPUDeviceAddress::DumpMemToFile(const std::string &filepath, const std::str
   std::string path = filepath + '.' + format_;
   MS_LOG(DEBUG) << "E2E Dump path is " << path;
   ret = DumpJsonParser::DumpToFile(path, ptr_, size_, host_shape, host_type);
+#endif
   return ret;
 }
 
@@ -74,6 +77,8 @@ bool CPUDeviceAddress::SyncDeviceToHost(const ShapeVector &, size_t size, TypeId
     } else if (ret_code != EOK) {
       MS_LOG(ERROR) << "Failed to copy tensor!";
       return false;
+    } else {
+      return true;
     }
   } else if (type == kNumberTypeFloat16 && type_id_ == kNumberTypeFloat32) {
     FloatToHalf(host_ptr, ptr_, size >> 1);
@@ -91,8 +96,8 @@ bool CPUDeviceAddress::SyncDeviceToHost(const ShapeVector &, size_t size, TypeId
   return true;
 }
 
-bool CPUDeviceAddress::SyncHostToDevice(const ShapeVector & /* shape */, size_t size, TypeId type, const void *host_ptr,
-                                        const std::string &format) const {
+bool CPUDeviceAddress::SyncHostToDevice(const ShapeVector &, size_t size, TypeId type, const void *host_ptr,
+                                        const std::string &) const {
   // The input or output may be empty.
   if ((size == 0) || (size_ == 0)) {
     MS_LOG(INFO) << "No need sync, host size: " << size << ", device size: " << size_;

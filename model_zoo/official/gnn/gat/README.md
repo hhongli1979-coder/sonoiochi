@@ -2,28 +2,27 @@
 
 <!--TOC -->
 
-- [Graph Attention Networks Description](#graph-attention-networks-description)
-- [Model architecture](#model-architecture)
-- [Dataset](#dataset)
-- [Features](#features)
-    - [Mixed Precision](#mixed-precision)
-- [Environment Requirements](#environment-requirements)
-- [Quick Start](#quick-start)
-- [Script Description](#script-description)
+- [Contents](#contents)
+    - [Graph Attention Networks Description](#graph-attention-networks-description)
+    - [Model architecture](#model-architecture)
+    - [Dataset](#dataset)
+    - [Features](#features)
+        - [Mixed Precision](#mixed-precision)
+    - [Environment Requirements](#environment-requirements)
+    - [Quick Start](#quick-start)
+    - [Script Description](#script-description)
     - [Script and Sample Code](#script-and-sample-code)
     - [Script Parameters](#script-parameters)
     - [Training Process](#training-process)
-    - [Training](#training)
+        - [Training](#training)
     - [Inference Process](#inference-process)
         - [Export MindIR](#export-mindir)
         - [Infer on Ascend310](#infer-on-ascend310)
         - [result](#result)
-- [Model Description](#model-description)
-    - [Performance](#performance)
-        - [Evaluation Performance](#evaluation-performance)
-        - [Inference Performance](#evaluation-performance)
-- [Description of random situation](#description-of-random-situation)
-- [ModelZoo Homepage](#modelzoo-homepage)
+    - [Model Description](#model-description)
+        - [Performance](#performance)
+    - [Description of random situation](#description-of-random-situation)
+    - [ModelZoo Homepage](#modelzoo-homepage)
 
 <!--TOC -->
 
@@ -76,7 +75,7 @@ Note that you can run the scripts based on the dataset mentioned in original pap
     ```buildoutcfg
     cd ./scripts
     # SRC_PATH is the dataset file path you downloaded, DATASET_NAME is cora or citeseer
-    sh run_process_data_ascend.sh [SRC_PATH] [DATASET_NAME]
+    bash run_process_data_ascend.sh [SRC_PATH] [DATASET_NAME]
     ```
 
 - Launch
@@ -111,7 +110,7 @@ After installing MindSpore via the official website and Dataset is correctly gen
 
   ```bash
   # run training example with cora dataset, DATASET_NAME is cora
-  sh run_train_ascend.sh [DATASET_NAME]
+  bash run_train_ascend.sh [DATASET_NAME]
   ```
 
 - Running on [ModelArts](https://support.huaweicloud.com/modelarts/)
@@ -212,7 +211,7 @@ Parameters for both training and evaluation can be set in default_config.yaml.
 - running on Ascend
 
   ```python
-  sh run_train_ascend.sh [DATASET_NAME]
+  bash run_train_ascend.sh [DATASET_NAME]
   ```
 
   Training result will be stored in the scripts path, whose folder name begins with "train". You can find the result like the
@@ -273,8 +272,8 @@ test acc=0.84199995
 | Parameter                            | GAT                                       |
 | ------------------------------------ | ----------------------------------------- |
 | Resource                             | Ascend 910; OS Euler2.8                                 |
-| uploaded Date                        | 06/16/2020(month/day/year)                |
-| MindSpore Version                    | 1.0.0                              |
+| uploaded Date                        | 07/05/2021(month/day/year)                |
+| MindSpore Version                    | 1.3.0                              |
 | Dataset                              | Cora/Citeseer                             |
 | Training Parameter                   | epoch=200                                 |
 | Optimizer                            | Adam                                      |

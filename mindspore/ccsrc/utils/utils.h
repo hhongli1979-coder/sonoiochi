@@ -63,6 +63,7 @@ constexpr auto kAtomicAddrCleanOpName = "AtomicAddrClean";
 constexpr auto kGetNextOpName = "GetNext";
 constexpr auto kInitDatasetQueueOpName = "InitDataSetQueue";
 constexpr auto kEndOfSequence = "EndOfSequence";
+constexpr auto kAllToAllVOpName = "AllToAllv";
 constexpr auto kAllReduceOpName = "AllReduce";
 constexpr auto kAllGatherOpName = "AllGather";
 constexpr auto kHostAllGatherOpName = "HostAllGather";
@@ -118,6 +119,7 @@ constexpr auto kApplyProximalAdagradOpName = "ApplyProximalAdagrad ";
 constexpr auto kApplyProximalGradientDescentOpName = "ApplyProximalGradientDescent";
 constexpr auto kApplyRMSPropOpName = "ApplyRMSProp";
 constexpr auto kTransDataOpName = "TransData";
+constexpr auto kTransDataRNNOpName = "TransDataRNN";
 constexpr auto kStackInitOpName = "StackInit";
 constexpr auto kStackPushOpName = "StackPush";
 constexpr auto kStackPopOpName = "StackPop";
@@ -128,6 +130,7 @@ constexpr auto kBNTrainingReduceGradOpName = "BNTrainingReduceGrad";
 constexpr auto kSquareSumV1OpName = "SquareSumV1";
 constexpr auto kSquareSumV2OpName = "SquareSumV2";
 constexpr auto kClipByNormNoDivSumOpName = "ClipByNormNoDivSum";
+constexpr auto kPReluOpName = "PReLU";
 constexpr auto kGreaterOpName = "Greater";
 constexpr auto kSqrtOpName = "Sqrt";
 constexpr auto kRsqrtOpName = "Rsqrt";
@@ -141,7 +144,9 @@ constexpr auto kLambNextRightOpName = "LambNextRight";
 constexpr auto kConfusionSoftmaxGradOpName = "ConfusionSoftmaxGrad";
 constexpr auto kLambUpdateWithLrV2OpName = "LambUpdateWithLrV2";
 constexpr auto kLayerNormXBackpropOpName = "LayerNormXBackprop";
+constexpr auto kLayerNormXBackpropV2OpName = "LayerNormXBackpropV2";
 constexpr auto kLayerNormBetaGammaBackpropOpName = "LayerNormBetaGammaBackprop";
+constexpr auto kLayerNormBetaGammaBackpropV2OpName = "LayerNormBetaGammaBackpropV2";
 constexpr auto kLambNextMVOpName = "LambNextMV";
 constexpr auto kConfusionTransposeDOpName = "ConfusionTransposeD";
 constexpr auto kAdamApplyOneWithDecayOpName = "AdamApplyOneWithDecay";
@@ -202,6 +207,8 @@ constexpr auto kSoftmaxGradExtOpName = "SoftmaxGradExt";
 constexpr auto kStridedReadOpName = "StridedRead";
 constexpr auto kStridedWriteOpName = "StridedWrite";
 constexpr auto kFusedAdamWeightDecayName = "FusedAdamWeightDecay";
+constexpr auto kAdamWeightDecayName = "AdamWeightDecay";
+constexpr auto kFusedCastAdamWeightDecayName = "FusedCastAdamWeightDecay";
 constexpr auto kFusedAdamName = "FusedAdam";
 constexpr auto kFusedSparseAdamName = "FusedSparseAdam";
 constexpr auto kFusedMatMulBiasAddName = "FusedMatMulBiasAdd";
@@ -272,6 +279,7 @@ constexpr auto kDynamicRNNOpName = "DynamicRNN";
 constexpr auto kLSTMInputGradOpName = "LSTMInputGrad";
 constexpr auto kDynamicGRUV2OpName = "DynamicGRUV2";
 constexpr auto kGRUV2HiddenGradOpName = "GRUV2HiddenGrad";
+constexpr auto kGRUV2HiddenGradCellOpName = "GRUV2HiddenGradCell";
 constexpr auto kFusedSparseFtrlName = "FusedSparseFtrl";
 constexpr auto kFusedSparseProximalAdagradName = "FusedSparseProximalAdagrad";
 constexpr auto kFusedSparseLazyAdamName = "FusedSparseLazyAdam";
@@ -297,6 +305,15 @@ constexpr auto kSparseSoftmaxCrossEntropyWithLogitsOpName = "SparseSoftmaxCrossE
 constexpr auto kOneHotOpName = "OneHot";
 constexpr auto kSoftmaxCrossEntropyWithLogitsOpName = "SoftmaxCrossEntropyWithLogits";
 constexpr auto kUniformCandidateSamplerOpName = "UniformCandidateSampler";
+constexpr auto kLogSoftmaxGradOpName = "LogSoftmaxGrad";
+constexpr auto kLayerNormGradOpName = "LayerNormGrad";
+constexpr auto kMinimumGradOpName = "MinimumGrad";
+constexpr auto kMaximumGradOpName = "MaximumGrad";
+constexpr auto kFusedDbnDwOpName = "FusedDbnDw";
+constexpr auto kNPUAllocFloatStatusOpName = "NPUAllocFloatStatus";
+constexpr auto kNPUGetFloatStatusOpName = "NPUGetFloatStatus";
+constexpr auto kNPUClearFloatStatusOpName = "NPUClearFloatStatus";
+constexpr auto kAssignOpName = "Assign";
 
 // Communication world group
 constexpr auto kNcclWorldGroup = "nccl_world_group";
@@ -316,6 +333,7 @@ constexpr auto kAttrInputNames = "input_names";
 constexpr auto kAttrIsAICPUKernel = "is_AICPU_kernel";
 constexpr auto kIsBackendCast = "is_backed_cast";
 constexpr auto kAttrOutputNames = "output_names";
+constexpr auto kAttrAsync = "async";
 constexpr auto kAttrVisited = "visited";
 constexpr auto kAttrShape = "shape";
 constexpr auto kAttrMomentum = "momentum";
@@ -327,6 +345,7 @@ constexpr auto kAttrDataShape = "data_shape";
 constexpr auto kAttrFormat = "format";
 constexpr auto kAttrReshapeType = "reshape_type";
 constexpr auto kAttrAxis = "axis";
+constexpr auto kAttrAxes = "axes";
 constexpr auto kAttrKeepDims = "keep_dims";
 constexpr auto kAttrShapeGamma = "shape_gamma";
 constexpr auto kAttrPerm = "perm";
@@ -336,6 +355,7 @@ constexpr auto kAttrAtomicOutputIndexs = "atomic_output_clean_indexs";
 constexpr auto kAttrAtomicWorkspaceIndexs = "atomic_workspace_clean_indexs";
 constexpr auto kAttrSwitchCondition = "switch_condition";
 constexpr auto kAttrDataType = "data_type";
+constexpr auto kAttrDType = "dtype";
 constexpr auto kAttrActiveTarget = "active_target";
 constexpr auto kAttrActiveStreamId = "active_stream_id";
 constexpr auto kAttrActiveStreamList = "active_stream_list";
@@ -361,6 +381,7 @@ constexpr auto kAttrFpBpEnd = "fpbp_end";
 constexpr auto kAttrFusion = "fusion";
 constexpr auto kAttrGroup = "group";
 constexpr auto kAttrGroups = "groups";
+constexpr auto kAttrGroupBack = "group_back";
 constexpr auto kAttrFracZGroup = "fracz_group";
 constexpr auto kAttrFracZGroupIdx = "fracz_group_idx";
 constexpr auto kAttrOp = "op";
@@ -402,6 +423,11 @@ constexpr auto kAttrChildGraph = "child_graph";
 constexpr auto kAttrInputNums = "inputNums";
 constexpr auto kAttrT = "T";
 constexpr auto kAttrNum = "num";
+constexpr auto kAttrRecvType = "recv_type";
+constexpr auto kAttrConcatDim = "concat_dim";
+constexpr auto kAttrSplitCount = "split_count";
+constexpr auto kAttrSendRankIds = "send_rank_ids";
+constexpr auto kAttrRecvRankIds = "recv_rank_ids";
 constexpr auto kAttrRankSize = "rank_size";
 constexpr auto kAttrPadDimSize = "pad_dim_size";
 constexpr auto kAttrPaddings = "paddings";
@@ -442,6 +468,9 @@ constexpr auto kAttrRecursiveEnd = "recursive_end";
 constexpr auto kAttrRecursive = "recursive";
 constexpr auto kAttrMultiCallEnd = "multicall_end";
 constexpr auto kAttrProfilingIterEnd = "PROFILING_ITER_END";
+constexpr auto kAttrHiddenSize = "hidden_size";
+constexpr auto kAttrInputSize = "input_size";
+constexpr auto kAttrGraphOpRun = "GRAPH_OP_RUN";
 
 // primal attr key name
 constexpr auto kPrimalAttrForwardNodeName = "forward_node_name";
@@ -452,6 +481,7 @@ constexpr auto kValueTargetOther = "target_other";
 
 // some size
 const size_t kShape4dDims = 4;
+const size_t kShape3dDims = 3;
 const size_t kShape2dDims = 2;
 const size_t kShape5dDims = 5;
 const size_t kShape1dDims = 1;
@@ -462,6 +492,7 @@ const size_t kBNChannelMultipleFactor = 4;
 const int kParameterDataTensorMask = 0;
 const int kParameterWeightTensorMask = 1;
 const int kValueNodeTensorMask = 2;
+constexpr auto kNCHWShapeSize = 4;
 
 // define special index in special node
 constexpr auto kAnfPrimitiveIndex = 0;
@@ -491,6 +522,8 @@ constexpr auto kUpdateStateRealInput = 2;
 // index define of Load
 constexpr auto kLoadRealInput = 1;
 constexpr auto kLoadStateInput = 2;
+// time transfer unit
+constexpr int kBasicTimeTransferUnit = 1000;
 // index of input or output
 enum Index : size_t {
   kIndex0 = 0,
@@ -532,6 +565,7 @@ constexpr auto kOpFormat_NHWC = "NHWC";
 constexpr auto kOpFormat_HWCN = "HWCN";
 constexpr auto kOpFormat_NC1HWC0 = "NC1HWC0";
 constexpr auto kOpFormat_FRAC_Z = "FracZ";
+constexpr auto kOpFormat_FRACTAL_Z = "FRACTAL_Z";
 constexpr auto kOpFormat_FRAC_NZ = "FRACTAL_NZ";
 constexpr auto kOpFormat_C1HWNCoC0 = "C1HWNCoC0";
 constexpr auto kOpFormat_NC1HWC0_C04 = "NC1HWC0_C04";
@@ -543,19 +577,34 @@ constexpr auto kOpFormat_DHWCN = "DHWCN";
 constexpr auto kOpFormat_NDC1HWC0 = "NDC1HWC0";
 constexpr auto kOpFormat_FRACTAL_Z_3D = "FRACTAL_Z_3D";
 constexpr auto kOpFormat_FRACTAL_ZN_LSTM = "FRACTAL_ZN_LSTM";
+constexpr auto kOpFormat_FRACTAL_ZN_RNN = "FRACTAL_ZN_RNN";
+constexpr auto kOpFormat_ND_RNN_BIAS = "ND_RNN_BIAS";
 
-const std::set<std::string> kOpFormatList = {kOpFormat_DEFAULT,      kOpFormat_NC1KHKWHWC0,
-                                             kOpFormat_ND,           kOpFormat_NCHW,
-                                             kOpFormat_NHWC,         kOpFormat_HWCN,
-                                             kOpFormat_NC1HWC0,      kOpFormat_FRAC_Z,
-                                             kOpFormat_C1HWNCoC0,    kOpFormat_FRAC_NZ,
-                                             kOpFormat_NC1HWC0_C04,  kOpFormat_FRACTAL_Z_C04,
-                                             kOpFormat_NDHWC,        kOpFormat_FRACTAL_ZN_LSTM,
-                                             kOpFormat_NDC1HWC0,     kOpFormat_NCDHW,
-                                             kOpFormat_FRACTAL_Z_3D, kOpFormat_DHWNC,
+const std::set<std::string> kOpFormatList = {kOpFormat_DEFAULT,
+                                             kOpFormat_NC1KHKWHWC0,
+                                             kOpFormat_ND,
+                                             kOpFormat_NCHW,
+                                             kOpFormat_NHWC,
+                                             kOpFormat_HWCN,
+                                             kOpFormat_NC1HWC0,
+                                             kOpFormat_FRAC_Z,
+                                             kOpFormat_C1HWNCoC0,
+                                             kOpFormat_FRAC_NZ,
+                                             kOpFormat_NC1HWC0_C04,
+                                             kOpFormat_FRACTAL_Z_C04,
+                                             kOpFormat_NDHWC,
+                                             kOpFormat_FRACTAL_ZN_LSTM,
+                                             kOpFormat_FRACTAL_ZN_RNN,
+                                             kOpFormat_ND_RNN_BIAS,
+                                             kOpFormat_NDC1HWC0,
+                                             kOpFormat_NCDHW,
+                                             kOpFormat_FRACTAL_Z_3D,
+                                             kOpFormat_DHWNC,
                                              kOpFormat_DHWCN};
+
 const std::set<std::string> kDefaultCompatibleFormat = {kOpFormat_ND, kOpFormat_NCHW, kOpFormat_NHWC, kOpFormat_HWCN,
                                                         kOpFormat_NCDHW};
+
 const std::set<std::string> kOptOperatorSet = {kMomentumOpName,
                                                kApplyMomentumOpName,
                                                kApplyAdadeltaOpName,
@@ -575,6 +624,8 @@ const std::set<std::string> kOptOperatorSet = {kMomentumOpName,
                                                kAdamApplyOneWithDecayOpName,
                                                kAdamApplyOneWithDecayAssignOpName,
                                                kFusedAdamWeightDecayName,
+                                               kAdamWeightDecayName,
+                                               kFusedCastAdamWeightDecayName,
                                                kFusedAdamName,
                                                kFusedSparseAdamName,
                                                kFusedMulApplyMomentumOpName,
@@ -601,8 +652,9 @@ const std::set<std::string> kOpNotSupportMultiThreadExecList = {kAvgPoolOpName, 
                                                                 kBatchNorm, kBatchNormGradOpName};
 
 const std::set<std::string> kHWSpecialFormatSet = {
-  kOpFormat_FRACTAL_Z_3D, kOpFormat_NC1KHKWHWC0,   kOpFormat_NC1HWC0,         kOpFormat_FRAC_NZ,  kOpFormat_C1HWNCoC0,
-  kOpFormat_NC1HWC0_C04,  kOpFormat_FRACTAL_Z_C04, kOpFormat_FRACTAL_ZN_LSTM, kOpFormat_NDC1HWC0, kOpFormat_FRAC_Z};
+  kOpFormat_FRACTAL_Z_3D,   kOpFormat_NC1KHKWHWC0, kOpFormat_NC1HWC0,       kOpFormat_FRAC_NZ,
+  kOpFormat_C1HWNCoC0,      kOpFormat_NC1HWC0_C04, kOpFormat_FRACTAL_Z_C04, kOpFormat_FRACTAL_ZN_LSTM,
+  kOpFormat_FRACTAL_ZN_RNN, kOpFormat_NDC1HWC0,    kOpFormat_FRAC_Z};
 
 const std::set<TypeId> kFloatDataTypeSet = {kNumberTypeFloat16, kNumberTypeFloat32};
 
@@ -613,7 +665,14 @@ const std::set<std::string> kComputeDepend = {kUniqueOpName,       kComputeAccid
 const std::set<std::string> k3DFormatSet = {kOpFormat_NCDHW, kOpFormat_NDC1HWC0, kOpFormat_FRACTAL_Z_3D,
                                             kOpFormat_NDHWC, kOpFormat_DHWCN,    kOpFormat_DHWNC};
 
+const std::set<std::string> kNoPaddingFormatSet = {kOpFormat_ChannelLast, kOpFormat_FRAC_NZ, kOpFormat_FRACTAL_ZN_RNN,
+                                                   kOpFormat_ND_RNN_BIAS};
+
 const std::set<std::string> DynamicShapeConstInputToAttr = {
+  kCastOpName,       kExpandDimsOpName, kReshapeOpName,   kEmbeddingLookupOpName, kTransposeOpName, kReduceMinOpName,
+  kReduceMeanOpName, kReduceMaxOpName,  kReduceAllOpName, kReduceAnyOpName,       kConcatOpName};
+
+const std::set<std::string> DynamicShapeConstInputToAttrGPU = {
   kCastOpName,      kExpandDimsOpName, kReshapeOpName,   kEmbeddingLookupOpName, kTransposeOpName, kReduceSumOpName,
   kReduceMinOpName, kReduceMeanOpName, kReduceMaxOpName, kReduceAllOpName,       kReduceAnyOpName, kConcatOpName};
 

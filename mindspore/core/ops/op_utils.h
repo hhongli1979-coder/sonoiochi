@@ -76,6 +76,7 @@ constexpr auto kFftLength = "fft_length";
 constexpr auto kFilterBankChannelNum = "filter_bank_channel_num";
 constexpr auto kFlip = "flip";
 constexpr auto kFormat = "format";
+constexpr auto kOriginalFormat = "OriginalFormat";
 constexpr auto kFreqLowerLimit = "freq_lower_limit";
 constexpr auto kFreqUpperLimit = "freq_upper_limit";
 constexpr auto kFreezeBn = "freeze_bn";
@@ -176,6 +177,7 @@ constexpr auto kSeed2 = "seed2";
 constexpr auto kSeqDim = "seq_dim";
 constexpr auto kSetattrFlag = "setattr_flag";
 constexpr auto kShape = "shape";
+constexpr auto kShapeGamma = "shape_gamma";
 constexpr auto kShapeSize = "shape_size";
 constexpr auto kShift = "shift";
 constexpr auto kShrinkAxisMask = "shrink_axis_mask";
@@ -251,6 +253,31 @@ constexpr auto kNumberSplit = "number_split";
 constexpr auto kSplitDim = "split_dim";
 constexpr auto kPadTop = "pad_top";
 constexpr auto kTransFormat = "trans_format";
+constexpr auto kApproximate = "approximate";
+constexpr auto kNumOutput = "num_output";
+constexpr auto kUseGlobalStats = "use_global_stats";
+constexpr auto kFmkType = "fmk_type";
+
+enum Index : size_t {
+  kInputIndex0 = 0,
+  kInputIndex1,
+  kInputIndex2,
+  kInputIndex3,
+  kInputIndex4,
+  kInputIndex5,
+  kInputIndex6,
+  kInputIndex7,
+  kInputIndex8,
+  kInputIndex9,
+  kInputIndex10,
+  kInputIndex11,
+  kInputIndex12,
+  kInputIndex13,
+  kInputIndex14,
+  kInputIndex15,
+  kInputIndex16,
+};
+
 const std::set<TypePtr> common_valid_types = {kInt8,   kInt16,  kInt32,   kInt64,   kUInt8,  kUInt16,
                                               kUInt32, kUInt64, kFloat16, kFloat32, kFloat64};
 
@@ -259,6 +286,9 @@ const std::set<TypePtr> all_types = {
   kUInt16, kUInt32, kUInt64, kFloat, kFloat16, kFloat32, kFloat64, kComplex64,
 };
 
+std::vector<int64_t> CalBroadCastShape(std::vector<int64_t> x_shape, std::vector<int64_t> y_shape,
+                                       const std::string &op_name, const std::string &op_x_name = "input1",
+                                       const std::string &op_y_name = "input2");
 abstract::ShapePtr BroadCastInferShape(const std::string &op_name, const std::vector<AbstractBasePtr> &input_args);
 }  // namespace mindspore::ops
 #endif  // MINDSPORE_CORE_OPS_OP_UTILS_H

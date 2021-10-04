@@ -27,9 +27,10 @@ using mindspore::schema::PrimitiveType_PowFusion;
 
 namespace mindspore::kernel {
 int PowerFp16CPUKernel::Init() {
-  MS_ASSERT(in_tensors_.size() == 2);
+  CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
   exp_tensor_ = in_tensors_[1];
-  MS_ASSERT(exp_tensor_ != nullptr);
+  MSLITE_CHECK_PTR(exp_tensor_);
   if (exp_tensor_->IsConst()) {
     auto ret = GetExpData();
     if (ret != RET_OK) {
@@ -50,7 +51,7 @@ int PowerFp16CPUKernel::GetExpData() {
       MS_LOG(ERROR) << "exp_data_ is nullptr";
       return RET_NULL_PTR;
     }
-    auto exp = reinterpret_cast<float *>(exp_tensor_->MutableData());
+    auto exp = reinterpret_cast<float *>(exp_tensor_->data_c());
     if (exp == nullptr) {
       MS_LOG(ERROR) << "exp is nullptr!";
       return RET_NULL_PTR;
@@ -59,7 +60,7 @@ int PowerFp16CPUKernel::GetExpData() {
       exp_data_[i] = (float16_t)(exp[i]);
     }
   } else {
-    exp_data_ = reinterpret_cast<float16_t *>(exp_tensor_->MutableData());
+    exp_data_ = reinterpret_cast<float16_t *>(exp_tensor_->data_c());
     if (exp_data_ == nullptr) {
       MS_LOG(ERROR) << "exp_data_ is nullptr";
       return RET_NULL_PTR;
@@ -70,6 +71,7 @@ int PowerFp16CPUKernel::GetExpData() {
 
 int PowerImplFp16(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto kernel = reinterpret_cast<PowerFp16CPUKernel *>(cdata);
+  CHECK_NULL_RETURN(kernel);
   auto ret = kernel->RunImpl(task_id);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "PowerFp16Impl error: " << ret;
@@ -95,11 +97,14 @@ int PowerFp16CPUKernel::Run() {
 }
 
 int PowerFp16CPUKernel::RunImpl(int task_id) {
-  auto x_addr = reinterpret_cast<float16_t *>(in_tensors_.at(0)->MutableData());
-  MS_ASSERT(x_addr);
-  auto output_addr = reinterpret_cast<float16_t *>(out_tensors_.at(0)->MutableData());
-  MS_ASSERT(output_addr);
+  auto x_addr = reinterpret_cast<float16_t *>(in_tensors_.at(0)->data_c());
+  MSLITE_CHECK_PTR(x_addr);
+  auto output_addr = reinterpret_cast<float16_t *>(out_tensors_.at(0)->data_c());
+  MSLITE_CHECK_PTR(output_addr);
   auto size = in_tensors_.at(0)->ElementsNum();
+  CHECK_NULL_RETURN(x_addr);
+  CHECK_NULL_RETURN(output_addr);
+
   int stride = UP_DIV(size, thread_count_);
   int len = MSMIN(stride, size - stride * task_id);
   if (len <= 0) {
@@ -113,6 +118,7 @@ int PowerFp16CPUKernel::RunImpl(int task_id) {
   } else {
     cur_exp = exp_data_ + stride * task_id;
   }
+  CHECK_NULL_RETURN(cur_exp);
   auto error_code =
     PowerFp16(x_addr + stride * task_id, cur_exp, output_addr + stride * task_id, len, scale_, shift_, broadcast);
   if (error_code != RET_OK) {

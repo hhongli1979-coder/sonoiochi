@@ -23,13 +23,14 @@ _ps_context = None
 _check_positive_int_keys = ["server_num", "scheduler_port", "fl_server_port",
                             "start_fl_job_threshold", "start_fl_job_time_window", "update_model_time_window",
                             "fl_iteration_num", "client_epoch_num", "client_batch_size", "scheduler_manage_port",
-                            "cipher_time_window"]
+                            "cipher_time_window", "reconstruct_secrets_threshold"]
 
 _check_non_negative_int_keys = ["worker_num"]
 
 _check_positive_float_keys = ["update_model_ratio", "client_learning_rate"]
 
 _check_port_keys = ["scheduler_port", "fl_server_port", "scheduler_manage_port"]
+
 
 def ps_context():
     """
@@ -68,6 +69,8 @@ _set_ps_context_func_map = {
     "client_learning_rate": ps_context().set_client_learning_rate,
     "worker_step_num_per_iteration": ps_context().set_worker_step_num_per_iteration,
     "enable_ps_ssl": ps_context().set_enable_ssl,
+    "client_password": ps_context().set_client_password,
+    "server_password": ps_context().set_server_password,
     "scheduler_manage_port": ps_context().set_scheduler_manage_port,
     "config_file_path": ps_context().set_config_file_path,
     "dp_eps": ps_context().set_dp_eps,
@@ -101,6 +104,8 @@ _get_ps_context_func_map = {
     "client_learning_rate": ps_context().client_learning_rate,
     "worker_step_num_per_iteration": ps_context().worker_step_num_per_iteration,
     "enable_ps_ssl": ps_context().enable_ssl,
+    "client_password": ps_context().client_password,
+    "server_password": ps_context().server_password,
     "scheduler_manage_port": ps_context().scheduler_manage_port,
     "config_file_path": ps_context().config_file_path
 }
@@ -225,6 +230,7 @@ def _set_cache_enable(cache_enable):
 
 def _set_rank_id(rank_id):
     ps_context().set_rank_id(rank_id)
+
 
 def _check_value(key, value):
     """

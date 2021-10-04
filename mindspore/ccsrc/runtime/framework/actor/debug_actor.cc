@@ -27,12 +27,11 @@
 #include "debug/debugger/debugger_utils.h"
 #endif
 
-using KernelGraph = mindspore::session::KernelGraph;
 namespace mindspore {
 namespace runtime {
-
 void DebugActor::Debug(const AnfNodePtr &node, const KernelLaunchInfo *launch_info_,
-                       const DeviceContext *device_context, OpContext<DeviceTensor> *op_context, const AID *from_aid) {
+                       const DeviceContext *device_context, OpContext<DeviceTensor> *const op_context,
+                       const AID *from_aid) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(op_context);
@@ -53,14 +52,6 @@ void DebugActor::Debug(const AnfNodePtr &node, const KernelLaunchInfo *launch_in
     }
   } else if (device_context->GetDeviceAddressType() == device::DeviceAddressType::kGPU) {
 #ifdef ENABLE_DEBUGGER
-    auto kernel_graph = std::dynamic_pointer_cast<KernelGraph>(cnode->func_graph());
-    MS_EXCEPTION_IF_NULL(kernel_graph);
-    // Debugger is not enabled for dataset graphs.
-    if (Debugger::GetInstance()->CheckDatasetGraph(kernel_graph)) {
-      // Call back to the from actor to process after debug finished.
-      Async(*from_aid, &DebugAwareActor::OnDebugFinish, op_context);
-      return;
-    }
     auto debugger = Debugger::GetInstance();
     if (debugger) {
       std::string kernel_name = cnode->fullname_with_scope();
@@ -78,7 +69,7 @@ void DebugActor::Debug(const AnfNodePtr &node, const KernelLaunchInfo *launch_in
   Async(*from_aid, &DebugAwareActor::OnDebugFinish, op_context);
 }
 
-void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *op_context, const AID *from_aid) {
+void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *const op_context, const AID *from_aid) {
   MS_EXCEPTION_IF_NULL(op_context);
   MS_EXCEPTION_IF_NULL(from_aid);
 
@@ -101,6 +92,5 @@ void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *op_context, const AID *
   // Call back to the from actor to process after debug finished.
   Async(*from_aid, &DebugAwareActor::OnDebugFinish, op_context);
 }
-
 }  // namespace runtime
 }  // namespace mindspore

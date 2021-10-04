@@ -22,7 +22,7 @@ from mindspore.common import dtype as mstype
 from mindspore.common.initializer import initializer
 
 
-__all__ = ["LessBN"]
+__all__ = ["CommonHeadLastFN", "LessBN"]
 
 
 class CommonHeadLastFN(Cell):
@@ -80,6 +80,7 @@ class CommonHeadLastFN(Cell):
             x = self.bias_add(x, self.bias)
         x = self.multiplier * x
         return x
+
 
 class LessBN(Cell):
     """

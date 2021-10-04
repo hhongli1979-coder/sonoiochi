@@ -18,7 +18,9 @@
 #include <random>
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
+#ifndef CONTROLFLOW_TENSORLIST_CLIP
 #include "src/tensorlist.h"
+#endif
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -45,9 +47,8 @@ int RandomStandardNormalCPUKernel::Run() {
   auto out_data = out_tensors_[0]->data_c();
   MS_ASSERT(out_data != nullptr);
   auto output = reinterpret_cast<float *>(out_data);
-  for (int i = 0; i < all_data_nums; ++i) {
-    output[i] = nums(engine);
-  }
+
+  std::generate_n(output, all_data_nums, [&]() { return nums(engine); });
   return RET_OK;
 }
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_RandomStandardNormal, LiteKernelCreator<RandomStandardNormalCPUKernel>)

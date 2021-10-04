@@ -45,7 +45,7 @@ std::string HighLightLine(const std::string &line, int col_begin, int col_end, S
 }
 // Generate debug information for the location node .
 // print the file name, line no and column no, and part of the content
-std::string Location::ToString(SourceLineTip tip) {
+std::string Location::ToString(SourceLineTip tip) const {
   std::stringstream debug_info_ss;
   debug_info_ss << "In file " << file_name_ << "(" << line_ << ")" << std::endl;
   if (line_ <= 0) {
@@ -88,9 +88,9 @@ void TraceContext::ProcessAttributeFromContext() {
   // if there is trace context, get info from previous context
   if (!TraceManager::trace_context_stack_.empty()) {
     TraceContextPtr top = TraceManager::trace_context_stack_.top();
-    trace_info_ = top->trace_info_;
-    location_ = top->location_;
-    func_name_ = top->func_name_;
+    trace_info_ = top->trace_info();
+    location_ = top->location();
+    func_name_ = top->func_name();
   }
 }
 

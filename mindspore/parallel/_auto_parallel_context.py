@@ -14,6 +14,7 @@
 # ============================================================================
 """Context of auto parallel"""
 import threading
+
 import mindspore.context as context
 import mindspore.log as logger
 from mindspore.parallel._dp_allreduce_fusion import _set_fusion_strategy_by_idx, _set_fusion_strategy_by_size
@@ -39,6 +40,7 @@ class _AutoParallelContext:
 
     def __init__(self):
         self._context_handle = AutoParallelContext.get_instance()
+        self._dataset_strategy_using_str = True
 
     def __new__(cls):
         if cls._instance is None:
@@ -105,6 +107,9 @@ class _AutoParallelContext:
             raise TypeError("The type of pipeline_stage_num must be int.")
         if stages < 1:
             raise ValueError("pipeline_stage_num can't be less than 1.")
+        backend = context.get_context("device_target")
+        if backend == "GPU" and stages > 1:
+            raise RuntimeError("Now GPU don't support pipeline parallel.")
         self.check_context_handle()
         self._context_handle.set_pipeline_stage_split_num(stages)
 
@@ -162,6 +167,8 @@ class _AutoParallelContext:
         Args:
             loss_repeated_mean (bool): The loss_repeated_mean flag.
         """
+        if not isinstance(loss_repeated_mean, bool):
+            raise TypeError(f"The type of loss_repeated_mean must be bool, but got {type(loss_repeated_mean)}.")
         self.check_context_handle()
         self._context_handle.set_loss_repeated_mean(loss_repeated_mean)
 
@@ -229,7 +236,7 @@ class _AutoParallelContext:
         Set strategy checkpoint load path.
 
         Args:
-            strategy_ckpt_load_file (bool): Path to load parallel strategy checkpoint.
+            strategy_ckpt_load_file (str): Path to load parallel strategy checkpoint.
         """
         self.check_context_handle()
         self._context_handle.set_strategy_ckpt_load_file(strategy_ckpt_load_file)
@@ -255,6 +262,41 @@ class _AutoParallelContext:
         if _is_role_pserver():
             return False
         return self._context_handle.get_full_batch()
+
+    def set_dataset_strategy(self, dataset_strategy):
+        """
+        Set dataset sharding strategy.
+
+        Args:
+            dataset_strategy (str or tuple(tuple)): The dataset sharding strategy.
+        """
+        self.check_context_handle()
+        if isinstance(dataset_strategy, str):
+            if dataset_strategy not in ("full_batch", "data_parallel"):
+                raise ValueError("The dataset_strategy string should be 'full_batch' or 'data_parallel', "
+                                 "otherwise, incoming tuple(tuple) type strategy")
+            self._context_handle.set_full_batch(dataset_strategy == "full_batch")
+            self._dataset_strategy_using_str = True
+            return
+        if not isinstance(dataset_strategy, tuple):
+            raise TypeError(f'strategy must be str or tuple type, but got:{type(dataset_strategy)}')
+        for ele in dataset_strategy:
+            if not isinstance(ele, tuple):
+                raise TypeError(f'The element of strategy must be tuple type, but got:{type(ele)}')
+            for dim in ele:
+                if not isinstance(dim, int):
+                    raise TypeError(f'The dim of each strategy value must be int type, but got:{type(dim)}')
+        self._dataset_strategy_using_str = False
+        self._context_handle.set_dataset_strategy(dataset_strategy)
+
+    def get_dataset_strategy(self):
+        """Get dataset sharding strategy."""
+        self.check_context_handle()
+        if self._dataset_strategy_using_str:
+            if self._context_handle.get_full_batch():
+                return "full_batch"
+            return "data_parallel"
+        return self._context_handle.get_dataset_strategy()
 
     def set_grad_accumulation_step(self, grad_accumulation_step):
         """
@@ -323,8 +365,8 @@ class _AutoParallelContext:
 
         if isinstance(indices, (list)):
             for index in indices:
-                if not isinstance(index, int):
-                    raise TypeError('indices has invalid value')
+                if not isinstance(index, int) or isinstance(index, bool):
+                    raise TypeError(f"The type of index must be int, but got {type(index)}.")
         else:
             raise TypeError('indices must be a python list')
 
@@ -372,8 +414,8 @@ class _AutoParallelContext:
         self.check_context_handle()
         if isinstance(sizes, (list)):
             for size in sizes:
-                if not isinstance(size, int):
-                    raise TypeError('sizes has invalid value')
+                if not isinstance(size, int) or isinstance(size, bool):
+                    raise TypeError(f"The type of size must be int, but got {type(size)}.")
         else:
             raise TypeError('sizes must be a python list')
 
@@ -463,6 +505,24 @@ class _AutoParallelContext:
         self.check_context_handle()
         return self._context_handle.get_sharding_propagation()
 
+    def set_enable_alltoall(self, enable_a2a):
+        """
+        Set the value of enabling AllToAll. If False, AllGather and Split are used to circumvent AllToAll.
+        Default: False.
+
+        Args:
+            enable_a2a (bool): Enable/disable AllToAll.
+        """
+        self.check_context_handle()
+        if not isinstance(enable_a2a, bool):
+            raise TypeError("'enable_a2a' is an invalid type.")
+        self._context_handle.set_enable_alltoall(enable_a2a)
+
+    def get_enable_alltoall(self):
+        """Get the value of enabling AllToAll."""
+        self.check_context_handle()
+        return self._context_handle.get_enable_alltoall()
+
     def set_communi_parallel_mode(self, communi_parallel_mode):
         """
         Set communication parallel mode.
@@ -473,6 +533,9 @@ class _AutoParallelContext:
         Raises:
             ValueError: If parallel mode is not supported.
         """
+        if not isinstance(communi_parallel_mode, str):
+            raise TypeError(f"The type of communi_parallel_mode must be str, \
+                but got {type(communi_parallel_mode)}.")
         self.check_context_handle()
         ret = self._context_handle.set_communi_parallel_mode(communi_parallel_mode)
         if ret is False:
@@ -492,8 +555,9 @@ class _AutoParallelContext:
                                                optimizer across devices.
         """
         self.check_context_handle()
-        if not isinstance(optimizer_weight_shard_size, int):
-            raise TypeError('optimizer_weight_shard_size is invalid type')
+        if not isinstance(optimizer_weight_shard_size, int) or isinstance(optimizer_weight_shard_size, bool):
+            raise TypeError(f"The type of optimizer_weight_shard_size must be int, \
+                but got {type(optimizer_weight_shard_size)}.")
         if optimizer_weight_shard_size <= 1:
             logger.warning("The setting 'optimizer_weight_shard_size' is invalid. "
                            "Please use the integer larger than 1.")
@@ -578,13 +642,15 @@ _set_auto_parallel_context_func_map = {
     "strategy_ckpt_save_file": auto_parallel_context().set_strategy_ckpt_save_file,
     "group_ckpt_save_file": auto_parallel_context().set_group_ckpt_save_file,
     "full_batch": auto_parallel_context().set_full_batch,
+    "dataset_strategy": auto_parallel_context().set_dataset_strategy,
     "enable_parallel_optimizer": auto_parallel_context().set_enable_parallel_optimizer,
     "grad_accumulation_step": auto_parallel_context().set_grad_accumulation_step,
     "all_reduce_fusion_config": auto_parallel_context().set_all_reduce_fusion_split_indices,
     "communi_parallel_mode": auto_parallel_context().set_communi_parallel_mode,
     "optimizer_weight_shard_size": auto_parallel_context().set_optimizer_weight_shard_size,
     "optimizer_weight_shard_aggregated_save": auto_parallel_context().set_optimizer_weight_shard_aggregated_save,
-    "sharding_propagation": auto_parallel_context().set_sharding_propagation}
+    "sharding_propagation": auto_parallel_context().set_sharding_propagation,
+    "enable_alltoall": auto_parallel_context().set_enable_alltoall}
 
 
 _get_auto_parallel_context_func_map = {
@@ -600,13 +666,15 @@ _get_auto_parallel_context_func_map = {
     "strategy_ckpt_load_file": auto_parallel_context().get_strategy_ckpt_load_file,
     "strategy_ckpt_save_file": auto_parallel_context().get_strategy_ckpt_save_file,
     "full_batch": auto_parallel_context().get_full_batch,
+    "dataset_strategy": auto_parallel_context().get_dataset_strategy,
     "enable_parallel_optimizer": auto_parallel_context().get_enable_parallel_optimizer,
     "grad_accumulation_step": auto_parallel_context().get_grad_accumulation_step,
     "all_reduce_fusion_config": auto_parallel_context().get_all_reduce_fusion_split_indices,
     "communi_parallel_mode": auto_parallel_context().get_communi_parallel_mode,
     "optimizer_weight_shard_size": auto_parallel_context().get_optimizer_weight_shard_size,
     "optimizer_weight_shard_aggregated_save": auto_parallel_context().get_optimizer_weight_shard_aggregated_save,
-    "sharding_propagation": auto_parallel_context().get_sharding_propagation}
+    "sharding_propagation": auto_parallel_context().get_sharding_propagation,
+    "enable_alltoall": auto_parallel_context().get_enable_alltoall}
 
 
 @args_type_check(device_num=int, global_rank=int, gradients_mean=bool, gradient_fp32_sync=bool,
@@ -616,7 +684,7 @@ _get_auto_parallel_context_func_map = {
                  grad_accumulation_step=int, all_reduce_fusion_config=list, group_ckpt_save_file=str,
                  communi_parallel_mode=str, optimizer_weight_shard_size=int,
                  optimizer_weight_shard_aggregated_save=bool,
-                 sharding_propagation=bool)
+                 sharding_propagation=bool, enable_alltoall=bool)
 
 def _set_auto_parallel_context(**kwargs):
     """
@@ -659,6 +727,7 @@ def _set_auto_parallel_context(**kwargs):
         strategy_ckpt_save_file (str): The path to save parallel strategy checkpoint. Default: ''
         group_ckpt_save_file (str): The path to save parallel group checkpoint. Default: ''
         full_batch (bool): Whether to load the whole batch on each device. Default: False.
+        dataset_strategy Union[str, tuple]: Dataset sharding strategy. Default: "data_parallel".
         enable_parallel_optimizer (bool): Enable using optimizer segmentation or not. Default: False.
         all_reduce_fusion_config (list): Set allreduce fusion strategy by parameters indices.
         pipeline_stages (int): Set the stage information for pipeline parallel. This indicates how
@@ -682,6 +751,8 @@ def _set_auto_parallel_context(**kwargs):
                                     the strategy-configured operators will propagate the strategies to other
                                     operators with minimum redistribution cost; otherwise, the algorithm will
                                     search the desired strategies. Default: False.
+        enable_alltoall (bool): Set the value of enabling AllToAll. If False, AllGather and Split are used to
+                                circumvent AllToAll. Default: False.
 
     Raises:
         ValueError: If input key is not attribute in auto parallel context.

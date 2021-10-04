@@ -19,6 +19,7 @@
 #include <algorithm>
 #include "schema/model_generated.h"
 #include "src/common/log_adapter.h"
+#include "src/common/log_util.h"
 #include "tools/converter/converter_flags.h"
 #include "tools/converter/legacy_optimizer/graph/dtype_trans_pass.h"
 #include "tools/converter/legacy_optimizer/fusion/quant_cast_fusion_pass.h"
@@ -32,11 +33,9 @@
 #include "tools/converter/legacy_optimizer/graph/tensor_name_pass.h"
 #include "tools/converter/legacy_optimizer/graph/infer_quant_param_pass.h"
 #include "tools/converter/legacy_optimizer/graph/set_unused_quant_param_to_default_pass.h"
-#include "tools/converter/legacy_optimizer/graph/switch_pass.h"
 #include "tools/converter/legacy_optimizer/graph/convert_fp32_to_fp16_pass.h"
 #include "tools/converter/legacy_optimizer/graph/subgraph_node_pass.h"
 #include "tools/converter/legacy_optimizer/graph/subgraph_tensor_pass.h"
-#include "tools/converter/legacy_optimizer/graph/nested_loop_expand_pass.h"
 
 using std::string;
 namespace mindspore::lite {
@@ -76,7 +75,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     // init old node indices
     auto old_nodes = GetGraphNodes();
     Optimizer format_trans_optimizer;
-    if (!ctx.trainModel && ctx.fmk != converter::FmkType_ONNX) {
+    if (!ctx.trainModel && ctx.fmk != converter::kFmkTypeOnnx) {
       format_trans_optimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
       format_trans_optimizer.AddPass(new (std::nothrow) SubgraphNodePass(old_nodes));
     }
@@ -119,7 +118,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
   }
 
   // quantization
-  if (ctx.fmk != converter::FmkType_TF) {
+  if (ctx.fmk != converter::kFmkTypeTf) {
     // init old node indices
     auto old_nodes = GetGraphNodes();
     Optimizer tensor_quant_optimizer;
@@ -136,7 +135,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
   }
 
   // quantization
-  if (ctx.fmk != converter::FmkType_TF) {
+  if (ctx.fmk != converter::kFmkTypeTf) {
     // init old node indices
     Optimizer quant_node_optimizer;
     quant_node_optimizer.AddPass(new (std::nothrow) TopologicalSortPass());

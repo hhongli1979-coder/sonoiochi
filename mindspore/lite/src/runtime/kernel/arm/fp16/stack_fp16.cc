@@ -22,6 +22,7 @@
 #include "src/runtime/kernel/arm/fp16/common_fp16.h"
 #include "nnacl/fp16/cast_fp16.h"
 #include "nnacl/base/stack_base.h"
+#include "nnacl/errorcode.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -29,6 +30,10 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Stack;
 
 namespace mindspore::kernel {
+namespace {
+constexpr int kStackStep = 64;
+}  // namespace
+
 void StackFp16CPUKernel::InitMallocFlags() {
   malloc_buffers_.resize(in_tensors_.size());
   for (size_t i = 0; i < in_tensors_.size(); ++i) {
@@ -40,7 +45,7 @@ void StackFp16CPUKernel::InitMallocFlags() {
 int StackFp16CPUKernel::MallocAssignBuffer() {
   buffers_.resize(in_tensors_.size(), nullptr);
   for (size_t i = 0; i < in_tensors_.size(); ++i) {
-    buffers_.at(i) = reinterpret_cast<char *>(
+    buffers_.at(i) = reinterpret_cast<void *>(
       ConvertInputFp32toFp16(in_tensors_.at(i), static_cast<const lite::InnerContext *>(ms_context_)));
     if (buffers_.at(i) == nullptr) {
       return RET_ERROR;
@@ -69,6 +74,8 @@ void StackFp16CPUKernel::FreeBuffer() {
 }
 
 int StackFp16CPUKernel::Init() {
+  CHECK_LESS_RETURN(in_tensors_.size(), 1);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
   data_type_size_ = sizeof(float16_t);
   if (!InferShapeDone()) {
     return RET_OK;
@@ -76,19 +83,25 @@ int StackFp16CPUKernel::Init() {
   return ReSize();
 }
 
-void StackFp16CPUKernel::Execute(int task_id) {
+int StackFp16CPUKernel::Execute(int task_id) {
   auto inputs = buffers_.data();
-  char *output = reinterpret_cast<char *>(out_buffer_);
+  void *output_data = reinterpret_cast<void *>(out_buffer_);
   auto step = UP_DIV(outer_size_, num_threads_);
+  MS_CHECK_FALSE(INT_MUL_OVERFLOW(task_id, step), RET_ERROR);
   auto start = task_id * step;
   auto end = MSMIN(start + step, outer_size_);
   auto input_num = in_tensors_.size();
-  Stack(inputs, output + input_num * start * copy_size_, input_num, copy_size_, start, end);
+  MS_CHECK_FALSE(INT_MUL_OVERFLOW(input_num * start, copy_size_), RET_ERROR);
+  void *output = reinterpret_cast<char *>(output_data) + input_num * start * copy_size_;
+  Stack(inputs, reinterpret_cast<void *>(output), input_num, copy_size_, start, end);
+  return RET_OK;
 }
 
 static int StackRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto stack = reinterpret_cast<StackFp16CPUKernel *>(cdata);
-  stack->Execute(task_id);
+  if (stack->Execute(task_id) != RET_OK) {
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
@@ -100,7 +113,7 @@ int StackFp16CPUKernel::Run() {
     return ret;
   }
   // run stack
-  num_threads_ = MSMIN(UP_DIV(outer_size_, 64), this->op_parameter_->thread_num_);
+  num_threads_ = MSMIN(UP_DIV(outer_size_, kStackStep), this->op_parameter_->thread_num_);
   ret = ParallelLaunch(this->ms_context_, StackRun, this, num_threads_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "StackBaseCPUKernel Run error: error_code[" << ret << "]";
@@ -109,7 +122,9 @@ int StackFp16CPUKernel::Run() {
   // if output tensor is fp32, we need to transform
   if (malloc_out_) {
     auto out_tensor = out_tensors_.at(0);
-    Float16ToFloat32(out_buffer_, reinterpret_cast<float *>(out_tensor->MutableData()), out_tensor->ElementsNum());
+    MS_ASSERT(out_tensor != nullptr);
+    MS_ASSERT(out_tensor->data_c() != nullptr);
+    Float16ToFloat32(out_buffer_, reinterpret_cast<float *>(out_tensor->data_c()), out_tensor->ElementsNum());
   }
   FreeBuffer();
   return RET_OK;

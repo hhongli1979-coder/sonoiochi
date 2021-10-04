@@ -21,6 +21,7 @@
         - [导出MindIR](#导出mindir)
         - [在Ascend310执行推理](#在ascend310执行推理)
         - [结果](#结果)
+        - [训练后量化推理](#训练后量化推理)
 - [模型描述](#模型描述)
     - [性能](#性能)
         - [评估性能](#评估性能)
@@ -107,7 +108,7 @@ SSD方法基于前向卷积网络，该网络产生固定大小的边界框集�
 
 ```shell script
 # Ascend分布式训练
-sh run_distribute_train.sh [DEVICE_NUM] [EPOCH_SIZE] [LR] [DATASET] [RANK_TABLE_FILE] [CONFIG_PATH]
+bash run_distribute_train.sh [DEVICE_NUM] [EPOCH_SIZE] [LR] [DATASET] [RANK_TABLE_FILE] [CONFIG_PATH]
 ```
 
 ```shell script
@@ -117,19 +118,19 @@ bash run_standalone_train.sh [DEVICE_ID] [EPOCH_SIZE] [LR] [DATASET] [CONFIG_PAT
 
 ```shell script
 # Ascend处理器环境运行eval
-sh run_eval.sh [DATASET] [CHECKPOINT_PATH] [DEVICE_ID] [CONFIG_PATH]
+bash run_eval.sh [DATASET] [CHECKPOINT_PATH] [DEVICE_ID] [CONFIG_PATH]
 ```
 
 - GPU处理器环境运行
 
 ```shell script
 # GPU分布式训练
-sh run_distribute_train_gpu.sh [DEVICE_NUM] [EPOCH_SIZE] [LR] [DATASET] [CONFIG_PATH]
+bash run_distribute_train_gpu.sh [DEVICE_NUM] [EPOCH_SIZE] [LR] [DATASET] [CONFIG_PATH]
 ```
 
 ```shell script
 # GPU处理器环境运行eval
-sh run_eval_gpu.sh [DATASET] [CHECKPOINT_PATH] [DEVICE_ID] [CONFIG_PATH]
+bash run_eval_gpu.sh [DATASET] [CHECKPOINT_PATH] [DEVICE_ID] [CONFIG_PATH]
 ```
 
 如果要在modelarts上进行模型的训练，可以参考modelarts的官方指导文档(https://support.huaweicloud.com/modelarts/)
@@ -207,10 +208,15 @@ sh run_eval_gpu.sh [DATASET] [CHECKPOINT_PATH] [DEVICE_ID] [CONFIG_PATH]
       │   ├──device_adapter.py            ## 设备配置
       │   ├──local_adapter.py             ## 本地设备配置
       │   ├──moxing_adapter.py            ## modelarts设备配置
-    ├─ ssd_mobilenet_v1_fpn_config.yaml ## 参数配置
-    ├─ ssd_resnet50_fpn_config.yaml ## 参数配置
-    ├─ ssd_vgg16_config.yaml ## 参数配置
-    ├─ ssd300_config.yaml ## 参数配置
+    ├─ config
+        ├─ ssd_mobilenet_v1_fpn_config.yaml ## 参数配置
+        ├─ ssd_resnet50_fpn_config.yaml ## 参数配置
+        ├─ ssd_vgg16_config.yaml ## 参数配置
+        ├─ ssd300_config.yaml ## 参数配置
+        ├─ ssd_mobilenet_v1_fpn_config_gpu.yaml ## GPU参数配置
+        ├─ ssd_resnet50_fpn_config_gpu.yaml ## GPU参数配置
+        ├─ ssd_vgg16_config_gpu.yaml ## GPU参数配置
+        ├─ ssd300_config_gpu.yaml ## GPU参数配置
     ├─ Dockerfile                         ## docker文件
     ├─ eval.py                            ## 评估脚本
     ├─ export.py                          ## 导出 AIR,MINDIR模型的脚本
@@ -246,14 +252,14 @@ sh run_eval_gpu.sh [DATASET] [CHECKPOINT_PATH] [DEVICE_ID] [CONFIG_PATH]
 
 ## 训练过程
 
-运行`train.py`训练模型。如果`mindrecord_dir`为空，则会通过`coco_root`（coco数据集）或`image_dir`和`anno_path`（自己的数据集）生成[MindRecord](https://www.mindspore.cn/tutorial/training/zh-CN/master/advanced_use/convert_dataset.html)文件。**注意，如果mindrecord_dir不为空，将使用mindrecord_dir代替原始图像。**
+运行`train.py`训练模型。如果`mindrecord_dir`为空，则会通过`coco_root`（coco数据集）或`image_dir`和`anno_path`（自己的数据集）生成[MindRecord](https://www.mindspore.cn/docs/programming_guide/zh-CN/master/convert_dataset.html)文件。**注意，如果mindrecord_dir不为空，将使用mindrecord_dir代替原始图像。**
 
 ### Ascend上训练
 
 - 分布式
 
 ```shell script
-    sh run_distribute_train.sh [DEVICE_NUM] [EPOCH_SIZE] [LR] [DATASET] [RANK_TABLE_FILE] [CONFIG_PATH] [PRE_TRAINED](optional) [PRE_TRAINED_EPOCH_SIZE](optional)
+    bash run_distribute_train.sh [DEVICE_NUM] [EPOCH_SIZE] [LR] [DATASET] [RANK_TABLE_FILE] [CONFIG_PATH] [PRE_TRAINED](optional) [PRE_TRAINED_EPOCH_SIZE](optional)
 ```
 
 此脚本需要五或七个参数。
@@ -291,10 +297,10 @@ epoch time: 39064.8467540741, per step time: 85.29442522723602
 - 分布式
 
 ```shell script
-    sh run_distribute_train_gpu.sh [DEVICE_NUM] [EPOCH_SIZE] [LR] [DATASET] [CONFIG_PATH] [PRE_TRAINED](optional) [PRE_TRAINED_EPOCH_SIZE](optional)
+    bash run_distribute_train_gpu.sh [DEVICE_NUM] [EPOCH_SIZE] [LR] [DATASET] [CONFIG_PATH] [PRE_TRAINED](optional) [PRE_TRAINED_EPOCH_SIZE](optional)
 ```
 
-此脚本需要四或六个参数。
+此脚本需要五或七个参数。
 
 - `DEVICE_NUM`：分布式训练的设备数。
 - `EPOCH_NUM`：分布式训练的轮次数。
@@ -322,10 +328,10 @@ epoch time: 150753.701, per step time: 329.157
 ### Ascend处理器环境评估
 
 ```shell script
-sh run_eval.sh [DATASET] [CHECKPOINT_PATH] [DEVICE_ID] [CONFIG_PATH]
+bash run_eval.sh [DATASET] [CHECKPOINT_PATH] [DEVICE_ID] [CONFIG_PATH]
 ```
 
-此脚本需要两个参数。
+此脚本需要四个参数。
 
 - `DATASET`：评估数据集的模式。
 - `CHECKPOINT_PATH`：检查点文件的绝对路径。
@@ -358,10 +364,10 @@ mAP: 0.23808886505483504
 ### GPU处理器环境评估
 
 ```shell script
-sh run_eval_gpu.sh [DATASET] [CHECKPOINT_PATH] [DEVICE_ID] [CONFIG_PATH]
+bash run_eval_gpu.sh [DATASET] [CHECKPOINT_PATH] [DEVICE_ID] [CONFIG_PATH]
 ```
 
-此脚本需要两个参数。
+此脚本需要四个参数。
 
 - `DATASET`：评估数据集的模式。
 - `CHECKPOINT_PATH`：检查点文件的绝对路径。
@@ -458,6 +464,51 @@ Average Recall    (AR) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.659
 mAP: 0.33880018942412393
 ```
 
+### [训练后量化推理](#contents)
+
+训练后量化推理的相关执行脚本文件在"ascend310_quant_infer"目录下，依次执行以下步骤实现训练后量化推理。本训练后量化工程基于COCO2017数据集。
+
+1、生成Ascend310平台AIR模型推理需要的.bin格式数据。
+
+```shell
+python export_bin.py --config_path [YMAL CONFIG PATH] --coco_root [COCO DATA DIR] --mindrecord_dir [MINDRECORD PATH]
+```
+
+2、导出训练后量化的AIR格式模型。
+
+导出训练后量化模型需要配套的量化工具包，参考[官方地址](https://www.hiascend.com/software/cann/community)
+
+```shell
+python post_quant.py --config_path [YMAL CONFIG PATH] --checkpoint_path [CKPT_PATH] --coco_root [COCO DATA DIR] --mindrecord_dir [MINDRECORD PATH]
+```
+
+导出的模型会存储在./result/ssd_quant.air。
+
+3、在Ascend310执行推理量化模型。
+
+```shell
+# Ascend310 quant inference
+bash run_quant_infer.sh [AIR_PATH] [IMAGE_DATA] [IMAGE_ID] [IMAGE_SHAPE] [ANN_FILE]
+```
+
+推理结果保存在脚本执行的当前路径，可以在acc.log中看到精度计算结果。
+
+```bash
+Average Precision (AP) @[ IoU=0.50:0.95 | area= all   | maxDets=100 ] = 0.237
+Average Precision (AP) @[ IoU=0.50      | area= all   | maxDets=100 ] = 0.386
+Average Precision (AP) @[ IoU=0.75      | area= all   | maxDets=100 ] = 0.240
+Average Precision (AP) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.042
+Average Precision (AP) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.200
+Average Precision (AP) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.425
+Average Recall    (AR) @[ IoU=0.50:0.95 | area= all   | maxDets=  1 ] = 0.255
+Average Recall    (AR) @[ IoU=0.50:0.95 | area= all   | maxDets= 10 ] = 0.404
+Average Recall    (AR) @[ IoU=0.50:0.95 | area= all   | maxDets=100 ] = 0.441
+Average Recall    (AR) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.136
+Average Recall    (AR) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.455
+Average Recall    (AR) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.707
+mAP: 0.23657619676441116
+```
+
 # 模型描述
 
 ## 性能
@@ -468,8 +519,8 @@ mAP: 0.33880018942412393
 | -------------------------- | -------------------------------------------------------------| -------------------------------------------------------------|
 | 模型版本 | SSD V1 | SSD V1 |
 | 资源 | Ascend 910；CPU 2.60GHz，192核；内存 755GB；系统 Euler2.8 | NV SMX2 V100-16G |
-| 上传日期 | 2020-06-01  | 2020-09-24 |
-| MindSpore版本          | 0.3.0-alpha                                                  | 1.0.0                                                        |
+| 上传日期 | 2021-07-05  | 2020-09-24 |
+| MindSpore版本          | 1.3.0                                                  | 1.0.0                                                        |
 | 数据集                   | COCO2017                                                     | COCO2017                                                     |
 | 训练参数    | epoch = 500,  batch_size = 32                                | epoch = 800,  batch_size = 32                                |
 | 优化器               | Momentum                                                     | Momentum                                                     |
@@ -485,8 +536,8 @@ mAP: 0.33880018942412393
 | ------------------- | ----------------------------| ----------------------------|
 | 模型版本       | SSD V1                      | SSD V1                      |
 | 资源           | Ascend 910；系统 Euler2.8                   | GPU                         |
-| 上传日期  | 2020-06-01  | 2020-09-24 |
-| MindSpore版本    | 0.3.0-alpha                 | 1.0.0                       |
+| 上传日期  | 2021-07-05  | 2020-09-24 |
+| MindSpore版本    | 1.3.0                 | 1.0.0                       |
 | 数据集         | COCO2017                    | COCO2017                    |
 | batch_size          | 1                           | 1                           |
 | 输出 | mAP | mAP |

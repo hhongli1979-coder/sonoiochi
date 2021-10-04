@@ -16,7 +16,7 @@
 
 #include "src/custom_common.h"
 #include "include/errorcode.h"
-#include "include/registry/kernel_interface.h"
+#include "include/registry/register_kernel_interface.h"
 
 namespace mindspore {
 /**
@@ -28,17 +28,19 @@ class CustomAddInfer : public kernel::KernelInterface {
   CustomAddInfer() = default;
   ~CustomAddInfer() = default;
 
-  int Infer(const std::vector<tensor::MSTensor *> &inputs, const std::vector<tensor::MSTensor *> &outputs,
-            const schema::Primitive *primitive) override {
-    outputs[0]->set_format(inputs[0]->format());
-    outputs[0]->set_data_type(inputs[0]->data_type());
-    auto ret = common::CheckInputs(inputs);
-    if (ret != lite::RET_OK) {
-      outputs[0]->set_shape({-1});  // shape{-1} shows that shape need to be inferred when running.
-      return ret;
+  Status Infer(std::vector<mindspore::MSTensor> *inputs, std::vector<mindspore::MSTensor> *outputs,
+               const schema::Primitive *primitive) override {
+    (*outputs)[0].SetFormat((*inputs)[0].format());
+    (*outputs)[0].SetDataType((*inputs)[0].DataType());
+    auto ret = common::CheckInputs(*inputs);
+    if (ret == lite::RET_INFER_INVALID) {
+      (*outputs)[0].SetShape({-1});  // shape{-1} shows that shape need to be inferred when running.
+      return kLiteInferInvalid;
+    } else if (ret != lite::RET_OK) {
+      return kLiteError;
     }
-    outputs[0]->set_shape(inputs[0]->shape());
-    return lite::RET_OK;
+    (*outputs)[0].SetShape((*inputs)[0].Shape());
+    return kSuccess;
   }
 };
 std::shared_ptr<kernel::KernelInterface> CustomAddInferCreator() { return std::make_shared<CustomAddInfer>(); }

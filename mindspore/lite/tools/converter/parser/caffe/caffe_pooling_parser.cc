@@ -18,10 +18,15 @@
 #include <memory>
 #include "ops/fusion/avg_pool_fusion.h"
 #include "ops/fusion/max_pool_fusion.h"
+#include "ops/op_utils.h"
+#include "include/registry/parser_context.h"
+#include "nnacl/op_base.h"
+#include "src/common/log_util.h"
 
 namespace mindspore {
 namespace lite {
 STATUS CaffePoolingParser::ParsePads(const caffe::PoolingParameter &poolingParam, std::vector<int64_t> *pad) {
+  MSLITE_CHECK_PTR(pad);
   if (poolingParam.has_pad_h() && poolingParam.has_pad_w()) {
     if (poolingParam.has_pad()) {
       MS_LOG(ERROR) << "Either pad or pad_h/w should be specified; not both";
@@ -41,6 +46,7 @@ STATUS CaffePoolingParser::ParsePads(const caffe::PoolingParameter &poolingParam
 }
 
 STATUS CaffePoolingParser::ParseStrides(const caffe::PoolingParameter &poolingParam, std::vector<int64_t> *strides) {
+  MSLITE_CHECK_PTR(strides);
   if (poolingParam.has_stride_h() && poolingParam.has_stride_w()) {
     if (poolingParam.has_stride()) {
       MS_LOG(ERROR) << "Either stride or stride_h/w should be specified; not both";
@@ -56,6 +62,7 @@ STATUS CaffePoolingParser::ParseStrides(const caffe::PoolingParameter &poolingPa
 }
 
 STATUS CaffePoolingParser::ParseWindows(const caffe::PoolingParameter &poolingParam, std::vector<int64_t> *windows) {
+  MSLITE_CHECK_PTR(windows);
   if (poolingParam.has_global_pooling() && poolingParam.global_pooling()) {
     if (poolingParam.has_kernel_size() || poolingParam.has_kernel_h() || poolingParam.has_kernel_w()) {
       MS_LOG(ERROR) << "With Global_pooling: true Filter size cannot specified";
@@ -92,6 +99,8 @@ mindspore::RoundMode CaffePoolingParser::ParseRoundMode(const caffe::PoolingPara
     } else if (poolingParam.round_mode() == caffe::PoolingParameter_RoundMode_CEIL) {
       roundMode = mindspore::RoundMode::CEIL;
     }
+  } else if (poolingParam.has_ceil_mode()) {
+    roundMode = poolingParam.ceil_mode() ? mindspore::RoundMode::CEIL : mindspore::RoundMode::FLOOR;
   }
   return roundMode;
 }
@@ -122,26 +131,31 @@ ops::PrimitiveC *CaffePoolingParser::Parse(const caffe::LayerParameter &proto, c
 
   // parse round mode
   auto roundMode = ParseRoundMode(poolingParam);
-
   if (poolingParam.pool() == caffe::PoolingParameter::MAX) {
     auto prim = std::make_unique<ops::MaxPoolFusion>();
-    prim->set_format(mindspore::Format::NCHW);
+    MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+    prim->AddAttr(mindspore::ops::kOriginalFormat, MakeValue<int64_t>(mindspore::Format::NCHW));
     prim->set_pad_mode(mindspore::PadMode::PAD);
     prim->set_kernel_size(windows);
     prim->set_strides(strides);
     prim->set_pad(pad);
     prim->set_round_mode(roundMode);
     prim->set_global(poolingParam.global_pooling());
+    int fmk_type = converter::FmkType::kFmkTypeCaffe;
+    prim->AddAttr(ops::kFmkType, MakeValue(fmk_type));
     return prim.release();
   } else if (poolingParam.pool() == caffe::PoolingParameter::AVE) {
     auto prim = std::make_unique<ops::AvgPoolFusion>();
-    prim->set_format(mindspore::Format::NCHW);
+    MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+    prim->AddAttr(mindspore::ops::kOriginalFormat, MakeValue<int64_t>(mindspore::Format::NCHW));
     prim->set_pad_mode(mindspore::PadMode::PAD);
     prim->set_kernel_size(windows);
     prim->set_strides(strides);
     prim->set_pad(pad);
     prim->set_round_mode(roundMode);
     prim->set_global(poolingParam.global_pooling());
+    int fmk_type = converter::kFmkTypeCaffe;
+    prim->AddAttr(ops::kFmkType, MakeValue(fmk_type));
     return prim.release();
   } else {
     MS_LOG(ERROR) << "poolingParam.pool() is not MAX or AVE";

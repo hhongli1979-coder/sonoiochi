@@ -16,6 +16,7 @@
 
 #include "tools/converter/optimizer.h"
 #include "src/common/log_adapter.h"
+#include "src/common/log_util.h"
 
 namespace mindspore {
 namespace lite {
@@ -52,7 +53,13 @@ STATUS Optimizer::Run(schema::MetaGraphT *graphDefT) {
   // each node should go through all node pass not each node pass go through all node
   for (auto &opDef : graphDefT->nodes) {
     for (auto pass : this->node_passes_) {
-      status = pass->Run(new (std::nothrow) GraphNode(graphDefT, opDef.get()));
+      auto graph_node = new (std::nothrow) GraphNode(graphDefT, opDef.get());
+      if (graph_node == nullptr) {
+        return RET_ERROR;
+      }
+      CHECK_NULL_RETURN(pass);
+      status = pass->Run(graph_node);
+      delete graph_node;
       if (status != RET_OK && status != RET_NO_CHANGE && status != RET_INFER_INVALID) {
         MS_LOG(ERROR) << "Run NodePass failed";
         return status;
@@ -65,6 +72,7 @@ STATUS Optimizer::Run(schema::MetaGraphT *graphDefT) {
   }
 
   for (auto pass : this->graph_passes_) {
+    CHECK_NULL_RETURN(pass);
     status = pass->Run(graphDefT);
     if (status != RET_OK && status != RET_NO_CHANGE && status != RET_INFER_INVALID) {
       MS_LOG(ERROR) << "Run GraphPass failed";

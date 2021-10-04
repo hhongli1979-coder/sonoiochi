@@ -24,6 +24,7 @@ using mindspore::schema::PrimitiveType_BiasAdd;
 namespace mindspore::lite::micro::nnacl {
 int BiasAddFP32Coder::Prepare(CoderContext *context) {
   arithmetic_parameter_ = reinterpret_cast<ArithmeticParameter *>(parameter_);
+  MS_CHECK_TRUE_RET(input_tensors_.size() >= kBiasIndex, RET_ERROR);
   size_t data_size = input_tensors_.at(0)->ElementsNum();
   tile_in_ = reinterpret_cast<float *>(allocator_->Malloc(kNumberTypeFloat32, data_size * sizeof(float), kWorkspace));
   tile_bias_ = reinterpret_cast<float *>(allocator_->Malloc(kNumberTypeFloat32, data_size * sizeof(float), kWorkspace));
@@ -31,9 +32,6 @@ int BiasAddFP32Coder::Prepare(CoderContext *context) {
 }
 
 int BiasAddFP32Coder::DoCode(CoderContext *ctx) {
-  if (input_tensors_.size() < kBiasIndex) {
-    return RET_ERROR;
-  }
   size_t data_size = input_tensor_->ElementsNum();
   std::string bias_str = allocator_->GetRuntimeAddr(input_tensors_.at(kWeightIndex), true);
   Collect(ctx,
@@ -55,6 +53,7 @@ int BiasAddFP32Coder::DoCode(CoderContext *ctx) {
   arithmetic_parameter_->broadcasting_ = false;
   arithmetic_parameter_->ndim_ = dims.size();
   arithmetic_parameter_->activation_type_ = 0;
+  MS_CHECK_TRUE(dims.size() <= DIMENSION_10D, "dims.size() must not be greater than 10!");
   for (size_t i = 0; i < dims.size(); i++) {
     arithmetic_parameter_->in_shape0_[i] = dims[i];
   }

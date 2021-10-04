@@ -18,7 +18,6 @@
 #include <cfloat>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "include/errorcode.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -47,7 +46,17 @@ void ConvolutionBaseCPUKernel::FreeAlignedData(void **ptr) {
 }
 
 ConvolutionBaseCPUKernel::~ConvolutionBaseCPUKernel() {
-  if (bias_data_ != nullptr) {
+  if (addr_map.find(reinterpret_cast<uintptr_t>(packed_weight_)) != addr_map.end()) {
+    FreeAlignedData(reinterpret_cast<void **>(&packed_weight_));
+  } else if (!op_parameter_->is_train_session_) {
+    if (packed_weight_ != nullptr) {
+      free(packed_weight_);
+      packed_weight_ = nullptr;
+    }
+  }
+  if (addr_map.find(reinterpret_cast<uintptr_t>(bias_data_)) != addr_map.end()) {
+    FreeAlignedData(reinterpret_cast<void **>(&bias_data_));
+  } else if (bias_data_ != nullptr) {
     free(bias_data_);
     bias_data_ = nullptr;
   }
@@ -98,6 +107,9 @@ void ConvolutionBaseCPUKernel::FreeQuantParam() {
 int ConvolutionBaseCPUKernel::Init() {
   auto input = this->in_tensors_.front();
   auto output = this->out_tensors_.front();
+  CHECK_NULL_RETURN(input);
+  CHECK_NULL_RETURN(output);
+  CHECK_NULL_RETURN(conv_param_);
   conv_param_->input_batch_ = input->Batch();
   conv_param_->input_h_ = input->Height();
   conv_param_->input_w_ = input->Width();
@@ -110,9 +122,57 @@ int ConvolutionBaseCPUKernel::Init() {
   return RET_OK;
 }
 
+int ConvolutionBaseCPUKernel::InitConvWeightBias() {
+  auto weight_tensor = in_tensors_.at(kWeightIndex);
+  CHECK_NULL_RETURN(weight_tensor);
+  auto shape = weight_tensor->shape();
+  if (std::find(shape.begin(), shape.end(), -1) != shape.end()) {
+    MS_LOG(WARNING) << "The shape of weight tensor is not ready, the weight and bias would be inited in runtime.";
+    return lite::RET_OK;
+  }
+  if (MallocWeightBiasData() != RET_OK) {
+    MS_LOG(ERROR) << "Malloc data for bias and weight failed.";
+    return lite::RET_ERROR;
+  }
+
+  if (in_tensors_.size() == kInputSize2) {
+    memcpy(bias_data_, origin_bias_, in_tensors_.at(kBiasIndex)->Size());
+  } else {
+    MS_ASSERT(in_tensors_.size() == kInputSize1);
+  }
+  if (!op_parameter_->is_train_session_) {
+    if (origin_weight_ != nullptr) {
+      PackWeight();
+    } else {
+      is_repack_ = true;
+      MS_LOG(WARNING) << "The weight is nullptr, will pack in runtime.";
+    }
+  }
+  return lite::RET_OK;
+}
+
+int ConvolutionBaseCPUKernel::RepackWeight() {
+  origin_weight_ = origin_weight_ != nullptr ? origin_weight_ : in_tensors_.at(kWeightIndex)->MutableData();
+  if (packed_weight_ == nullptr && InitConvWeightBias() != RET_OK) {
+    MS_LOG(ERROR) << "Malloc data for bias and weight failed.";
+    return lite::RET_ERROR;
+  }
+  if (IsRepack() || (op_parameter_->is_train_session_)) {
+    if (op_parameter_->is_train_session_) {
+      packed_weight_ = reinterpret_cast<float *>(workspace());
+      memset(packed_weight_, 0, workspace_size());
+    } else {
+      is_repack_ = false;
+    }
+    PackWeight();
+  }
+  return RET_OK;
+}
+
 int ConvolutionBaseCPUKernel::CheckResizeValid() {
   // ===============check in channel================= //
   auto filter_tensor = in_tensors_.at(kWeightIndex);
+  CHECK_NULL_RETURN(filter_tensor);
   auto filter_in_channel = filter_tensor->Channel();
   int resize_in_channel = in_tensors_.at(kInputIndex)->Channel();
   if (filter_in_channel != resize_in_channel) {
@@ -124,6 +184,7 @@ int ConvolutionBaseCPUKernel::CheckResizeValid() {
 
 int ConvolutionBaseCPUKernel::SetIfPerChannel() {
   auto filter_tensor = in_tensors_.at(kWeightIndex);
+  CHECK_NULL_RETURN(filter_tensor);
   auto input_channel = filter_tensor->Channel();
   auto output_channel = filter_tensor->Batch();
 
@@ -157,6 +218,7 @@ int ConvolutionBaseCPUKernel::SetIfPerChannel() {
 
 int ConvolutionBaseCPUKernel::MallocQuantParam() {
   conv_quant_arg_ = &conv_param_->conv_quant_arg_;
+  CHECK_NULL_RETURN(conv_quant_arg_);
   auto input_tensor = in_tensors_.at(kInputIndex);
   auto weight_tensor = in_tensors_.at(kWeightIndex);
   auto output_tensor = out_tensors_.at(kOutputIndex);
@@ -349,5 +411,14 @@ int ConvolutionBaseCPUKernel::SetQuantParam() {
                                     &conv_param_->conv_quant_arg_.out_act_min_[0],
                                     &conv_param_->conv_quant_arg_.out_act_max_[0]);
   return RET_OK;
+}
+
+void ConvolutionBaseCPUKernel::UpdateOriginWeightAndBias() {
+  if (in_tensors_.at(kWeightIndex)->data() != nullptr) {
+    origin_weight_ = in_tensors_.at(kWeightIndex)->data();
+  }
+  if (in_tensors_.size() == kInputSize2 && in_tensors_.at(kBiasIndex)->data() != nullptr) {
+    origin_bias_ = in_tensors_.at(kBiasIndex)->data();
+  }
 }
 }  // namespace mindspore::kernel

@@ -17,13 +17,14 @@
 #include "schema/model_v0_generated.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/split_parameter.h"
+#include "nnacl/op_base.h"
 
 namespace mindspore {
 namespace lite {
 namespace {
 OpParameter *PopulateSplitParameter(const void *prim) {
+  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
   auto *primitive = static_cast<const schema::v0::Primitive *>(prim);
-  MS_ASSERT(primitive != nullptr);
   auto split_prim = primitive->value_as_Split();
   if (split_prim == nullptr) {
     MS_LOG(ERROR) << "split_prim is nullptr";
@@ -37,23 +38,28 @@ OpParameter *PopulateSplitParameter(const void *prim) {
   memset(split_param, 0, sizeof(SplitParameter));
   split_param->op_parameter_.type_ = schema::PrimitiveType_Split;
   split_param->num_split_ = split_prim->numberSplit();
-  if (split_param->num_split_ > std::numeric_limits<int>::max() / static_cast<int>(sizeof(int))) {
-    MS_LOG(ERROR) << "The value of split_param->num_split_ is too big";
+  if (split_param->num_split_ > std::numeric_limits<int>::max() / static_cast<int>(sizeof(int)) ||
+      split_param->num_split_ <= 0) {
+    MS_LOG(ERROR) << "The value of split_param->num_split_ is out of range.";
     free(split_param);
     return nullptr;
   }
-  int *split_sizes = reinterpret_cast<int *>(malloc(split_param->num_split_ * sizeof(int)));
+  if (INT_MUL_OVERFLOW(static_cast<size_t>(split_param->num_split_), sizeof(int))) {
+    free(split_param);
+    return nullptr;
+  }
+  int *split_sizes = reinterpret_cast<int *>(malloc(static_cast<size_t>(split_param->num_split_) * sizeof(int)));
   if (split_sizes == nullptr) {
     MS_LOG(ERROR) << "malloc split size of SplitParameter failed.";
     free(split_param);
     return nullptr;
   }
-  memset(split_sizes, 0, split_param->num_split_ * sizeof(int));
+  memset(split_sizes, 0, static_cast<size_t>(split_param->num_split_) * sizeof(int));
   split_param->split_sizes_ = split_sizes;
   auto split_sizes_vector_ = split_prim->sizeSplits();
   if (split_sizes_vector_ != nullptr) {
     int i = 0;
-    for (auto iter = split_sizes_vector_->begin(); iter != split_sizes_vector_->end(); iter++) {
+    for (auto iter = split_sizes_vector_->begin(); iter != split_sizes_vector_->end(); ++iter) {
       split_param->split_sizes_[i++] = *iter;
     }
     split_param->split_count_ = split_param->num_split_;

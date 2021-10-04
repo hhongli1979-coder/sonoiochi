@@ -29,7 +29,7 @@ class StackFp16CPUKernel : public StackBaseCPUKernel {
   ~StackFp16CPUKernel() override = default;
   int Init() override;
   int Run() override;
-  void Execute(int task_id);
+  int Execute(int task_id);
 
  private:
   void InitMallocFlags();
@@ -38,9 +38,9 @@ class StackFp16CPUKernel : public StackBaseCPUKernel {
 
  private:
   std::vector<bool> malloc_buffers_;
-  std::vector<char *> buffers_;
+  std::vector<void *> buffers_;
   float16_t *out_buffer_ = nullptr;
-  bool malloc_out_;
+  bool malloc_out_ = false;
 };
 }  // namespace mindspore::kernel
 

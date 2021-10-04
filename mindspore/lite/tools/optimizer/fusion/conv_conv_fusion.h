@@ -18,14 +18,17 @@
 #define MINDSPORE_LITE_SRC_PASS_FUSION_CONV_CONV_FUSION_H_
 
 #include <string>
+#include "schema/inner/model_generated.h"
 #include "backend/optimizer/common/optimizer.h"
 
 namespace mindspore {
 namespace opt {
 class ConvConvFusion : public PatternProcessPass {
  public:
-  explicit ConvConvFusion(bool multigraph = true) : PatternProcessPass("conv_conv_fusion", multigraph) {}
+  explicit ConvConvFusion(bool multigraph = true) : PatternProcessPass("ConvConvFusion", multigraph) {}
   ~ConvConvFusion() override = default;
+
+ private:
   const BaseRef DefinePattern() const override;
   const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
 };

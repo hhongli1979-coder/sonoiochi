@@ -43,6 +43,7 @@ int ResizeOpenCLKernel::CheckSpecs() {
     return RET_PARAM_INVALID;
   }
   auto resize_param = reinterpret_cast<ResizeParameter *>(op_parameter_);
+  CHECK_NULL_RETURN(resize_param);
   if (resize_param->method_ != schema::ResizeMethod_LINEAR && resize_param->method_ != schema::ResizeMethod_NEAREST) {
     MS_LOG(ERROR) << "unsupported resize method:" << resize_param->method_;
     return RET_PARAM_INVALID;
@@ -52,6 +53,7 @@ int ResizeOpenCLKernel::CheckSpecs() {
 
 int ResizeOpenCLKernel::Prepare() {
   auto resize_param = reinterpret_cast<ResizeParameter *>(op_parameter_);
+  CHECK_NULL_RETURN(resize_param);
   alignCorner = resize_param->coordinate_transform_mode_ == 1;
   preserveAspectRatio = resize_param->preserve_aspect_ratio_;
   auto in_shape = in_tensors_[0]->shape();
@@ -64,7 +66,7 @@ int ResizeOpenCLKernel::Prepare() {
   }
   kernel_name += "_NHWC4";
   std::string source = resize_source;
-  std::string program_name = "Resize";
+  const std::string program_name = "Resize";
   if (!ocl_runtime_->LoadSource(program_name, source)) {
     MS_LOG(ERROR) << "Load source failed.";
     return RET_ERROR;
@@ -75,7 +77,10 @@ int ResizeOpenCLKernel::Prepare() {
     MS_LOG(ERROR) << "Build kernel failed.";
     return ret;
   }
-  SetConstArgs();
+  if (SetConstArgs() != RET_OK) {
+    MS_LOG(ERROR) << "SeConstArgs failed.";
+    return RET_ERROR;
+  }
   SetGlobalLocal();
   MS_LOG(DEBUG) << kernel_name << " Init Done!";
   return RET_OK;
@@ -87,9 +92,11 @@ float ResizeOpenCLKernel::getResizeScaleFactor(int input_size, int output_size) 
            : static_cast<float>(input_size) / static_cast<float>(output_size);
 }
 
-void ResizeOpenCLKernel::SetConstArgs() {
+int ResizeOpenCLKernel::SetConstArgs() {
   auto in_shape = in_tensors_[0]->shape();
   auto out_shape = out_tensors_[0]->shape();
+  MS_CHECK_GE(in_shape.size(), DIMENSION_4D, RET_ERROR);
+  MS_CHECK_GE(out_shape.size(), DIMENSION_4D, RET_ERROR);
   int n = out_shape[0];
   int h = out_shape[1];
   int w = out_shape[2];
@@ -101,9 +108,19 @@ void ResizeOpenCLKernel::SetConstArgs() {
   cl_int4 out_size = {n, h, w, c4};
   cl_float2 scale = {scale_h, scale_w};
   int arg_idx = 2;
-  ocl_runtime_->SetKernelArg(kernel_, arg_idx++, in_size);
-  ocl_runtime_->SetKernelArg(kernel_, arg_idx++, out_size);
-  ocl_runtime_->SetKernelArg(kernel_, arg_idx++, scale);
+  if (ocl_runtime_->SetKernelArg(kernel_, arg_idx++, in_size) != CL_SUCCESS) {
+    MS_LOG(ERROR) << "SetKernelArg failed.";
+    return RET_ERROR;
+  }
+  if (ocl_runtime_->SetKernelArg(kernel_, arg_idx++, out_size) != CL_SUCCESS) {
+    MS_LOG(ERROR) << "SetKernelArg failed.";
+    return RET_ERROR;
+  }
+  if (ocl_runtime_->SetKernelArg(kernel_, arg_idx++, scale) != CL_SUCCESS) {
+    MS_LOG(ERROR) << "SetKernelArg failed.";
+    return RET_ERROR;
+  }
+  return RET_OK;
 }
 
 void ResizeOpenCLKernel::SetGlobalLocal() {
@@ -116,9 +133,18 @@ void ResizeOpenCLKernel::SetGlobalLocal() {
 int ResizeOpenCLKernel::Run() {
   MS_LOG(DEBUG) << this->name() << " Running!";
   int arg_idx = 0;
-  ocl_runtime_->SetKernelArg(kernel_, arg_idx++, in_tensors_[0]->data_c());
-  ocl_runtime_->SetKernelArg(kernel_, arg_idx++, out_tensors_[0]->data_c());
-  ocl_runtime_->RunKernel(kernel_, global_range_, local_range_, nullptr, &event_);
+  if (ocl_runtime_->SetKernelArg(kernel_, arg_idx++, in_tensors_[0]->data_c()) != CL_SUCCESS) {
+    MS_LOG(ERROR) << "SetKernelArg failed.";
+    return RET_ERROR;
+  }
+  if (ocl_runtime_->SetKernelArg(kernel_, arg_idx++, out_tensors_[0]->data_c()) != CL_SUCCESS) {
+    MS_LOG(ERROR) << "SetKernelArg failed.";
+    return RET_ERROR;
+  }
+  if (ocl_runtime_->RunKernel(kernel_, global_range_, local_range_, nullptr, &event_) != RET_OK) {
+    MS_LOG(ERROR) << "RunKernel failed.";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
@@ -126,7 +152,10 @@ int ResizeOpenCLKernel::PreProcess() {
   if (type() == PrimitiveType_Resize && !InferShapeDone() && in_tensors_.size() == INPUT_TENSOR_SIZE_2) {
     auto shape_tensor = in_tensors_[1];
     if (!shape_tensor->IsConst()) {
-      ocl_runtime_->SyncCommandQueue();
+      if (!ocl_runtime_->SyncCommandQueue()) {
+        MS_LOG(ERROR) << "SyncCommandQueue failed.";
+        return RET_ERROR;
+      }
       shape_tensor->MutableData();
     }
   }

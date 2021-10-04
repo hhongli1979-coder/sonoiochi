@@ -21,14 +21,13 @@
 #endif
 
 #ifdef OFFLINE_DBG_MODE
-#include "Eigen/Core"
-#include "Eigen/src/Core/arch/CUDA/Half.h"
-using float16 = Eigen::half;
+#include "base/float16.h"
 #include "debugger/offline_debug/offline_logger.h"
 #endif
 
 #include <math.h>
 #include <vector>
+#include <future>
 #include <string>
 #include <memory>
 #include <tuple>
@@ -134,7 +133,7 @@ class DebugServices {
         bool w_type = std::get<1>(check_node);
         auto found = w_name.find_last_of('/');
         if (found != std::string::npos && w_name.substr(found + 1) == tensor_name) return w_name;
-        if ((w_type && (tensor_name.find(w_name) == location || w_name == "*")) || (!w_type && node_name == w_name)) {
+        if ((w_type && (node_name == w_name || w_name == "*")) || (!w_type && node_name == w_name)) {
           return w_name;
         }
       }
@@ -188,6 +187,54 @@ class DebugServices {
     }
   };
 
+  struct TensorBase {
+    TensorBase(uint64_t data_size, int dtype, const std::vector<int64_t> &shape)
+        : data_size(data_size), dtype(dtype), shape(shape) {}
+    TensorBase() = default;
+    uint64_t data_size = 0;
+    int dtype = 0;
+    std::vector<int64_t> shape;
+  };
+
+  struct TensorStat {
+    TensorStat(uint64_t data_size, int dtype, const std::vector<int64_t> &shape, bool is_bool, double max_value,
+               double min_value, double avg_value, int count, int neg_zero_count, int pos_zero_count, int nan_count,
+               int neg_inf_count, int pos_inf_count, int zero_count)
+        : data_size(data_size),
+          dtype(dtype),
+          shape(shape),
+          is_bool(is_bool),
+          max_value(max_value),
+          min_value(min_value),
+          avg_value(avg_value),
+          count(count),
+          neg_zero_count(neg_zero_count),
+          pos_zero_count(pos_zero_count),
+          nan_count(nan_count),
+          neg_inf_count(neg_inf_count),
+          pos_inf_count(pos_inf_count),
+          zero_count(zero_count) {}
+
+    TensorStat() = default;
+
+    uint64_t data_size = 0;
+    int dtype = 0;
+    std::vector<int64_t> shape;
+    bool is_bool = false;
+    double max_value = std::numeric_limits<double>::lowest();
+    double min_value = std::numeric_limits<double>::max();
+    double avg_value = 0.0;
+    int count = 0;
+    int neg_zero_count = 0;
+    int pos_zero_count = 0;
+    int nan_count = 0;
+    int neg_inf_count = 0;
+    int pos_inf_count = 0;
+    int zero_count = 0;
+  };
+
+  TensorStat GetTensorStatistics(const std::shared_ptr<TensorData> &tensor);
+
   void AddWatchpoint(
     unsigned int id, unsigned int watch_condition, float parameter,
     const std::vector<std::tuple<std::string, bool>> &check_node_list, const std::vector<parameter_t> &parameter_list,
@@ -205,8 +252,8 @@ class DebugServices {
                                  std::vector<std::shared_ptr<TensorData>> *tensor_list, int begin, int end,
                                  int chunk_id, const bool init_dbg_suspend, const bool step_end, const bool recheck,
                                  partitioned_id *chunk_device_id, partitioned_id *chunk_root_graph_id,
-                                 std::vector<uint64_t> *chunk_tensor_byte_size, std::vector<unsigned int> *device_id,
-                                 std::vector<unsigned int> *root_graph_id);
+                                 std::vector<uint64_t> *chunk_tensor_byte_size, partitioned_names *chunk_time_stamp,
+                                 std::vector<unsigned int> *device_id, std::vector<unsigned int> *root_graph_id);
 
   void CheckWatchpoints(std::vector<std::string> *name, std::vector<std::string> *slot, std::vector<int> *condition,
                         std::vector<unsigned int> *const watchpoint_id,
@@ -216,15 +263,40 @@ class DebugServices {
                         const bool step_end, const bool recheck, std::vector<unsigned int> *device_id = nullptr,
                         std::vector<unsigned int> *root_graph_id = nullptr);
 
+  void SortWatchpointsInfo(std::vector<std::future<void>> *tensor_future_vec, std::vector<int> *exec_order,
+                           std::vector<std::string> *time_stamps, uint64_t *tensor_list_byte_size,
+                           std::vector<std::string> *name, std::vector<std::string> *slot, std::vector<int> *condition,
+                           std::vector<unsigned int> *const watchpoint_id,
+                           std::vector<std::vector<parameter_t>> *parameters, std::vector<int32_t> *error_codes,
+                           partitioned_names *chunk_names, partitioned_names *chunk_slots,
+                           partitioned_numbers *chunk_conditions, partitioned_id *chunk_watchpoint_id,
+                           partitioned_parameters *chunk_parameters, partitioned_error_code *chunk_error_codes,
+                           partitioned_numbers *chunk_exec_orders, partitioned_names *chunk_time_stamp,
+                           std::vector<uint64_t> *chunk_tensor_byte_size, partitioned_id *chunk_device_id,
+                           partitioned_id *chunk_root_graph_id, std::vector<unsigned int> *device_id,
+                           std::vector<unsigned int> *root_graph_id);
+
   void AddWatchPointsToCheck(bool init_dbg_suspend, bool step_end, bool recheck, const std::string &tensor_name,
                              const std::string &tensor_name_no_slot, bool *previous_iter_tensor_needed,
                              std::string *qualified_tensor_name, std::vector<watchpoint_t> *watchpoints_to_check);
 
+  void SetCheckWatchpointsResult(const int chunk_id, partitioned_names *chunk_names, partitioned_names *chunk_slots,
+                                 partitioned_numbers *chunk_conditions, partitioned_id *chunk_watchpoint_id,
+                                 partitioned_parameters *chunk_parameters, partitioned_error_code *chunk_error_codes,
+                                 partitioned_numbers *chunk_exec_orders, partitioned_names *chunk_time_stamp,
+                                 partitioned_id *chunk_device_id, partitioned_id *chunk_root_graph_id,
+                                 std::vector<unsigned int> *device_id, std::vector<unsigned int> *root_graph_id,
+                                 const int exec_order, const std::string time_stamp,
+                                 const std::string &qualified_tensor_name, const std::string &tensor_slot,
+                                 const watchpoint_t &wp, const unsigned int device_id_val,
+                                 const unsigned int root_graph_id_val, const std::vector<parameter_t> &parameter_list,
+                                 const int32_t error_code);
 #ifdef OFFLINE_DBG_MODE
-  void AddToTensorData(const std::string &backend_name, const std::size_t slot, const unsigned int iteration,
-                       const unsigned int device_id, const unsigned int root_graph_id, const bool is_output,
-                       const std::size_t data_size, const std::string &type_name, const std::vector<int64_t> &shape,
-                       std::vector<char> *buffer, std::vector<std::shared_ptr<TensorData>> *result_list);
+  void AddToTensorData(const std::string &backend_name, const std::string &time_stamp, const std::size_t slot,
+                       const unsigned int iteration, const unsigned int device_id, const unsigned int root_graph_id,
+                       const bool is_output, const std::size_t data_size, const std::string &type_name,
+                       const std::vector<int64_t> &shape, std::vector<char> *buffer,
+                       std::vector<std::shared_ptr<TensorData>> *result_list);
 
   void SetPrefixToCheck(std::string *prefix_dump_file_name, std::string *slot_string_to_check,
                         std::string *dump_style_kernel_name, size_t slot, bool is_output);
@@ -233,15 +305,28 @@ class DebugServices {
                         std::vector<unsigned int> device_id, std::vector<unsigned int> iteration,
                         std::vector<unsigned int> root_graph_id, const std::vector<bool> &is_output,
                         const std::vector<std::string> &async_file_pool,
-                        std::vector<std::shared_ptr<TensorData>> *result_list);
+                        std::vector<std::shared_ptr<TensorData>> *result_list, bool *no_mem_to_read = nullptr);
+
+  void ReadDumpedTensorSync(const std::string &prefix_dump_file_name, const std::string &specific_dump_dir,
+                            const std::string &backend_name, size_t slot, unsigned int device_id,
+                            unsigned int iteration, unsigned int root_graph_id, const bool &is_output,
+                            std::vector<std::shared_ptr<TensorData>> *result_list, bool *no_mem_to_read);
+
+  void ReadDumpedTensorAsync(const std::string &specific_dump_dir, const std::string &prefix_dump_to_check,
+                             const std::string &slot_string_to_check, const std::string &backend_name, size_t slot,
+                             unsigned int device_id, unsigned int iteration, unsigned int root_graph_id,
+                             const bool &is_output, const std::vector<std::string> &async_file_pool,
+                             std::vector<std::shared_ptr<TensorData>> *result_list, bool *no_mem_to_read);
 
   std::vector<std::shared_ptr<TensorData>> ReadNeededDumpedTensors(unsigned int iteration,
                                                                    std::vector<std::string> *async_file_pool);
 
-  void *GetPrevTensor(const std::shared_ptr<TensorData> &tensor, bool previous_iter_tensor_needed);
+  void *GetPrevTensor(const std::shared_ptr<TensorData> &tensor, bool previous_iter_tensor_needed,
+                      uint32_t *prev_num_elements);
 
-  void ReadTensorFromNpy(const std::string &file_name, std::string *tensor_type, std::size_t *size,
-                         std::vector<int64_t> *shape, std::vector<char> **data_buffer);
+  void ReadTensorFromNpy(const std::string &tensor_name, const std::string &file_name, std::string *tensor_type,
+                         std::size_t *size, std::vector<int64_t> *shape, std::vector<char> **data_buffer,
+                         bool *no_mem_to_read);
 
   void ConvertToHostFormat(const std::map<std::string, std::vector<std::string>> &dir_to_files_map,
                            std::vector<std::string> *result_list);
@@ -265,6 +350,9 @@ class DebugServices {
   void ReadNodesTensors(const std::vector<std::string> &name, std::vector<std::string> *ret_name,
                         std::vector<char *> *data_ptr, std::vector<ssize_t> *data_size,
                         std::vector<unsigned int> *dtype, std::vector<std::vector<int64_t>> *const shape);
+
+  void SearchNodesTensors(const std::vector<std::string> &name,
+                          std::vector<std::tuple<std::string, std::shared_ptr<TensorData>>> *result_list);
 #ifdef ONLINE_DBG_MODE
   bool IsWatchPoint(const std::string &kernel_name, const CNodePtr &kernel = nullptr) const;
 
@@ -276,13 +364,9 @@ class DebugServices {
 
   void AddAnalyzedTensorToCache(const bool recheck, const unsigned int id, const std::string &tensor_name);
 
-  std::vector<std::shared_ptr<TensorData>> GetNodeTensorMap(const std::string &node_name) const;
-
   uint32_t GetTensorLoaderIterNum() const;
 
   void SetTensorLoaderIterNum(uint32_t iter_num);
-
-  void EmptyPrevTensor();
 
   void EmptyCurrentTensor();
 
@@ -301,9 +385,22 @@ class DebugServices {
   std::vector<std::shared_ptr<TensorData>> GetNodeTensor(const CNodePtr &kernel);
 #endif
 
+  // Find if any operation overflow happened on a particular node name
+  bool CheckOpOverflow(std::string node_name_to_find, unsigned int device_id = 0, unsigned int root_graph_id = 0,
+                       unsigned int iteration = 0);
+
+  bool GetAttrsFromAsyncFilename(const std::string &file_name, std::string *node_name, uint64_t *task_id,
+                                 uint64_t *stream_id);
+
+  std::string RealPath(const std::string &input_path);
+
+  uint64_t BytestoUInt64(const std::vector<char> &buffer);
+
   bool TensorExistsInCurrent(const std::string &tensor_name);
 
   void MoveTensorCurrentToPrev(const std::string &tensor_name);
+
+  void ReleaseInUsedStatus(const std::string &tensor_name);
 
   void SetNetName(std::string net_name);
 
@@ -317,16 +414,21 @@ class DebugServices {
 
   bool GetSyncMode();
 
+  void SetMemLimit(uint64_t max_mem_size);
+
  private:
   std::mutex lock_;
   std::mutex wp_lock_;
+  std::mutex overflow_wp_lock_;
 
   // to keep track of watchpoints that have been checked already for a tensor in current step
-  std::unordered_map<std::string, std::set<int32_t>> wp_id_cache;
-  std::unordered_map<unsigned int, watchpoint_t> watchpoint_table;
-  std::string net_name;
-  std::string dump_dir;
-  bool is_sync_mode;
+  std::unordered_map<std::string, std::set<int32_t>> wp_id_cache_;
+  std::unordered_map<unsigned int, watchpoint_t> watchpoint_table_;
+  // key is the iteration path, value is vector of op_names which have overflowed
+  std::unordered_map<std::string, std::vector<std::string>> overflow_ops_;
+  std::string net_name_;
+  std::string dump_dir_;
+  bool is_sync_mode_;
 
   std::shared_ptr<TensorLoader> tensor_loader_;
 };

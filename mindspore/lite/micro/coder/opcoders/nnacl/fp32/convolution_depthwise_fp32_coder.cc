@@ -23,7 +23,7 @@
 
 namespace mindspore::lite::micro::nnacl {
 int ConvolutionDepthwiseFP32Coder::Prepare(CoderContext *const context) {
-  Conv2DBaseCoder::Init();
+  MS_CHECK_RET_CODE(Conv2DBaseCoder::Init(), "Conv2DBaseCoder::Init() failed!");
   MS_CHECK_RET_CODE(InitWeightBias(), "dwconvolution do init weightbais failed");
   conv_param_->thread_num_ = MSMIN(thread_num_, conv_param_->output_h_);
   return RET_OK;
@@ -31,6 +31,7 @@ int ConvolutionDepthwiseFP32Coder::Prepare(CoderContext *const context) {
 
 int ConvolutionDepthwiseFP32Coder::InitWeightBias() {
   auto *origin_weight = reinterpret_cast<float *>(filter_tensor_->data_c());
+  MS_CHECK_PTR(origin_weight);
   int channel = filter_tensor_->Batch();
   size_t pack_weight_size = filter_tensor_->Batch() * filter_tensor_->Height() * filter_tensor_->Width();
   size_t packed_weight_data_size = pack_weight_size * sizeof(float);
@@ -74,6 +75,7 @@ int ConvolutionDepthwiseFP32Coder::DoCode(CoderContext *const context) {
           },
           {
             "conv_depthwise_fp32.c",
+            "activation_fp32.c",
           },
           {});
   nnacl::NNaclFp32Serializer code;
@@ -83,5 +85,4 @@ int ConvolutionDepthwiseFP32Coder::DoCode(CoderContext *const context) {
   context->AppendCode(code.str());
   return RET_OK;
 }
-
 }  // namespace mindspore::lite::micro::nnacl

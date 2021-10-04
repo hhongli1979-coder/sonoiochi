@@ -63,10 +63,15 @@ bool PullWeightKernel::Reset() {
   return true;
 }
 
-void PullWeightKernel::PullWeight(std::shared_ptr<FBBuilder> fbb, const schema::RequestPullWeight *pull_weight_req) {
+void PullWeightKernel::PullWeight(const std::shared_ptr<FBBuilder> &fbb,
+                                  const schema::RequestPullWeight *pull_weight_req) {
+  if (fbb == nullptr || pull_weight_req == nullptr) {
+    MS_LOG(ERROR) << "fbb or pull_weight_req is nullptr.";
+    return;
+  }
   std::map<std::string, AddressPtr> feature_maps = {};
   size_t current_iter = LocalMetaStore::GetInstance().curr_iter_num();
-  size_t pull_weight_iter = static_cast<size_t>(pull_weight_req->iteration());
+  size_t pull_weight_iter = IntToSize(pull_weight_req->iteration());
   // The iteration from worker should be the same as server's, otherwise return SucNotReady so that worker could retry.
   if (pull_weight_iter != current_iter) {
     std::string reason = "PullWeight iteration " + std::to_string(pull_weight_iter) +
@@ -85,7 +90,7 @@ void PullWeightKernel::PullWeight(std::shared_ptr<FBBuilder> fbb, const schema::
   for (size_t i = 0; i < weights_names_fbs->size(); i++) {
     weight_names.push_back(weights_names_fbs->Get(i)->str());
   }
-  if (!executor_->IsWeightAggrDone(weight_names)) {
+  if (!executor_->IsWeightAggrDone(weight_names) || !executor_->unmasked()) {
     ++retry_count_;
     std::string reason = "The aggregation for the weights is not done yet.";
     BuildPullWeightRsp(fbb, schema::ResponseCode_SucNotReady, reason, current_iter, feature_maps);
@@ -110,9 +115,13 @@ void PullWeightKernel::PullWeight(std::shared_ptr<FBBuilder> fbb, const schema::
   return;
 }
 
-void PullWeightKernel::BuildPullWeightRsp(std::shared_ptr<FBBuilder> fbb, const schema::ResponseCode retcode,
+void PullWeightKernel::BuildPullWeightRsp(const std::shared_ptr<FBBuilder> &fbb, const schema::ResponseCode retcode,
                                           const std::string &reason, size_t iteration,
                                           const std::map<std::string, AddressPtr> &feature_maps) {
+  if (fbb == nullptr) {
+    MS_LOG(ERROR) << "fbb is nullptr.";
+    return;
+  }
   auto fbs_reason = fbb->CreateString(reason);
   std::vector<flatbuffers::Offset<schema::FeatureMap>> fbs_feature_maps;
   for (auto feature_map : feature_maps) {
@@ -127,7 +136,7 @@ void PullWeightKernel::BuildPullWeightRsp(std::shared_ptr<FBBuilder> fbb, const 
   schema::ResponsePullWeightBuilder rsp_pull_weight_builder(*(fbb.get()));
   rsp_pull_weight_builder.add_retcode(retcode);
   rsp_pull_weight_builder.add_reason(fbs_reason);
-  rsp_pull_weight_builder.add_iteration(iteration);
+  rsp_pull_weight_builder.add_iteration(SizeToInt(iteration));
   rsp_pull_weight_builder.add_feature_map(fbs_feature_maps_vector);
   auto rsp_pull_weight = rsp_pull_weight_builder.Finish();
   fbb->Finish(rsp_pull_weight);

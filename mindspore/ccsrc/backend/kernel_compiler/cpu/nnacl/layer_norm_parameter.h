@@ -18,7 +18,6 @@
 
 #include "nnacl/op_base.h"
 #include "nnacl/int8/quantize.h"
-
 enum ElementwiseMode { ELEMENTWISE_NOT = 0, ELEMENTWISE_PER_CHANNEL = 1, ELEMENTWISE_PER_NUM = 2 };
 typedef struct LayerNormParameter {
   // Primitive parameter

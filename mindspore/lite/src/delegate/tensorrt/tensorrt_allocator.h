@@ -23,13 +23,20 @@
 #include "include/ms_tensor.h"
 
 namespace mindspore::lite {
+struct CudaTensorParam {
+  void *data = nullptr;
+  bool is_valid_mem = false;
+  size_t size = 0;
+};
 class TensorRTAllocator {
  public:
   TensorRTAllocator() = default;
 
   ~TensorRTAllocator() = default;
 
-  void *MallocDeviceMem(mindspore::MSTensor host_tensor, size_t size);
+  void *MallocDeviceMem(const mindspore::MSTensor &host_tensor, size_t size);
+
+  void *MallocDeviceMem(const std::string &name, size_t size, DataType data_type);
 
   void *GetDevicePtr(const std::string &tensor_name);
 
@@ -38,8 +45,10 @@ class TensorRTAllocator {
 
   int ClearDeviceMem();
 
+  void MarkMemValid(const std::string &name, bool isValid);
+
  private:
-  std::map<std::string, void *> cuda_tensor_map_;
+  std::map<std::string, CudaTensorParam> cuda_tensor_map_;
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_TENSORRT_ALLOCATOR_H

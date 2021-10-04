@@ -13,13 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #ifndef MINDSPORE_NNACL_ADD_INT8_H_
 #define MINDSPORE_NNACL_ADD_INT8_H_
 
-#ifdef ENABLE_AVX
-#include <x86intrin.h>
-#endif
 #include "nnacl/op_base.h"
 #include "nnacl/errorcode.h"
 #include "nnacl/arithmetic.h"
@@ -50,7 +46,7 @@ typedef struct AddQuantParameter {
 extern "C" {
 #endif
 
-void AddInt8(const int8_t *input0, const int8_t *input1, int8_t *output, int size, AddQuantParameter *params);
+void AddInt8(const int8_t *input0, const int8_t *input1, int8_t *output, int size, const AddQuantParameter *params);
 
 void AddOptInt8(const int8_t *ptr_in, const int8_t element_in, int8_t *output, int size,
                 const AddQuantParameter *params, const AddQuantQrgs *ptr_args, const AddQuantQrgs *ele_args);

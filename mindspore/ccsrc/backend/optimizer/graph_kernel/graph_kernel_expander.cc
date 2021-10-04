@@ -20,6 +20,7 @@
 #include <set>
 #include <utility>
 #include <vector>
+#include <tuple>
 #include <algorithm>
 
 #include "utils/context/graph_kernel_flags.h"
@@ -35,72 +36,79 @@
 #include "pybind_api/ir/primitive_py.h"
 #include "runtime/device/kernel_info.h"
 #include "vm/segment_runner.h"
+#include "backend/optimizer/graph_kernel/expanders/expander_factory.h"
 
 namespace mindspore {
 namespace opt {
 namespace {
+using context::OpLevel_0;
+using context::OpLevel_1;
 constexpr size_t kAssignInputIdx = 1;
 constexpr size_t kLambOptimizerInputIdx = 12;
 constexpr size_t kLambWeightInputIdx = 4;
 
 std::vector<PrimitivePtr> GetExpandOps() {
-  std::vector<PrimitivePtr> expand_ops = {
-    prim::kPrimAddN,
-    prim::kPrimSquare,
-    prim::kPrimGeLUGrad,
-    prim::kPrimAssignAdd,
-    prim::kPrimLayerNorm,
-    prim::kPrimLayerNormGrad,
-    prim::kPrimExpandDims,
-    prim::kPrimBiasAddGrad,
-    prim::kPrimGeLU,
-    prim::kPrimSoftmax,
-    prim::kPrimLogSoftmax,
-    prim::kPrimLogSoftmaxGrad,
-    prim::kPrimTile,
-    prim::kPrimMatMul,
-    prim::kPrimBatchMatMul,
-#if ENABLE_D
-    prim::kPrimSqrtGrad,
-    prim::kPrimClipByNormNoDivSum,
-    prim::kLambApplyOptimizerAssign,
-    prim::kLambApplyWeightAssign,
-    prim::kSoftmaxGradExt,
-    prim::kSquareSumV1,
-    prim::kFusedMulAdd,
-#elif ENABLE_GPU
-    prim::kPrimBiasAdd,
-    prim::kPrimFusedAdam,
-    prim::kPrimFusedAdamWeightDecay,
-    prim::kPrimReduceMean,
-    prim::kPrimMaximumGrad,
-    prim::kPrimMinimumGrad,
-    prim::kPrimDropout,
-    prim::kPrimDropoutGrad,
-    prim::kPrimRelu,
-    prim::kPrimReluGrad,
-    prim::kPrimSigmoid,
-    prim::kPrimSigmoidGrad,
-    prim::kPrimSigmoidCrossEntropyWithLogits,
-    prim::kPrimSigmoidCrossEntropyWithLogitsGrad,
-    prim::kPrimSoftmaxCrossEntropyWithLogits,
-    prim::kPrimSqueeze,
-#endif
+  std::vector<std::tuple<std::string, unsigned int, PrimitivePtr>> expand_ops_with_level = {
+    {kAllTarget, OpLevel_0, prim::kPrimAddN},
+    {kAllTarget, OpLevel_0, prim::kPrimAssignAdd},
+    {kAllTarget, OpLevel_0, prim::kPrimErfc},
+    {kAllTarget, OpLevel_1, prim::kPrimExpandDims},
+    {kAllTarget, OpLevel_0, prim::kPrimGeLU},
+    {kAllTarget, OpLevel_0, prim::kPrimGeLUGrad},
+    {kAllTarget, OpLevel_0, prim::kPrimSquare},
+    {kAllTarget, OpLevel_0, prim::kPrimTile},
+    {kAscendDevice, OpLevel_0, prim::kLambApplyOptimizerAssign},
+    {kAscendDevice, OpLevel_0, prim::kLambApplyWeightAssign},
+    {kAscendDevice, OpLevel_0, prim::kPrimClipByNormNoDivSum},
+    {kAscendDevice, OpLevel_0, prim::kPrimSqrtGrad},
+    {kAscendDevice, OpLevel_1, prim::kSoftmaxGradExt},
+    {kAscendDevice, OpLevel_0, prim::kFusedMulAdd},
+    {kGPUDevice, OpLevel_1, prim::kPrimBatchMatMul},
+    {kGPUDevice, OpLevel_0, prim::kPrimBiasAdd},
+    {kGPUDevice, OpLevel_1, prim::kPrimBiasAddGrad},
+    {kGPUDevice, OpLevel_0, prim::kPrimDropout},
+    {kGPUDevice, OpLevel_0, prim::kPrimDropoutGrad},
+    {kGPUDevice, OpLevel_0, prim::kPrimFusedAdam},
+    {kGPUDevice, OpLevel_0, prim::kPrimFusedAdamWeightDecay},
+    {kGPUDevice, OpLevel_1, prim::kPrimMaximumGrad},
+    {kGPUDevice, OpLevel_1, prim::kPrimMinimumGrad},
+    {kGPUDevice, OpLevel_1, prim::kPrimLayerNorm},
+    {kGPUDevice, OpLevel_1, prim::kPrimLayerNormGrad},
+    {kGPUDevice, OpLevel_0, prim::kPrimLogSoftmax},
+    {kGPUDevice, OpLevel_0, prim::kPrimLogSoftmaxGrad},
+    {kGPUDevice, OpLevel_1, prim::kPrimMatMul},
+    {kGPUDevice, OpLevel_1, prim::kPrimReduceMean},
+    {kGPUDevice, OpLevel_0, prim::kPrimRelu},
+    {kGPUDevice, OpLevel_0, prim::kPrimReluGrad},
+    {kGPUDevice, OpLevel_0, prim::kPrimSigmoid},
+    {kGPUDevice, OpLevel_0, prim::kPrimSigmoidGrad},
+    {kGPUDevice, OpLevel_0, prim::kPrimSigmoidCrossEntropyWithLogits},
+    {kGPUDevice, OpLevel_0, prim::kPrimSigmoidCrossEntropyWithLogitsGrad},
+    {kGPUDevice, OpLevel_0, prim::kPrimSlice},
+    {kGPUDevice, OpLevel_1, prim::kPrimSoftmax},
+    {kGPUDevice, OpLevel_1, prim::kPrimSoftmaxCrossEntropyWithLogits},
+    {kGPUDevice, OpLevel_0, prim::kPrimSquaredDifference},
+    {kGPUDevice, OpLevel_0, prim::kPrimSqueeze},
+    {kGPUDevice, OpLevel_0, prim::kPrimEqualCount},
+    {kGPUDevice, OpLevel_0, prim::kPrimSquareSumAll},
+    {kGPUDevice, OpLevel_0, prim::kPrimIdentityMath},
+    {kGPUDevice, OpLevel_0, prim::kPrimOnesLike},
   };
   const auto &flags = context::GraphKernelFlags::GetInstance();
+  std::vector<PrimitivePtr> expand_ops = GetValidOps(expand_ops_with_level, flags.fusion_ops_level);
   OpListFilter(&expand_ops, flags.enable_expand_ops_only, flags.enable_expand_ops, flags.disable_expand_ops);
   return expand_ops;
 }
 }  // namespace
 
-bool DefaultExpander::ExpandJsonInfo(const AnfNodePtr &node, nlohmann::json *kernel_json) {
+bool PyExpander::ExpandJsonInfo(const AnfNodePtr &node, nlohmann::json *kernel_json) {
   DumpOption dump_option;
   dump_option.extract_opinfo_from_anfnode = true;
   kernel::AkgKernelJsonGenerator json_generator(dump_option);
   return json_generator.CollectJson(node, kernel_json);
 }
 
-FuncGraphPtr DefaultExpander::CreateExpandFuncGraph(const CNodePtr &node) {
+FuncGraphPtr PyExpander::CreateExpandFuncGraph(const CNodePtr &node) {
   nlohmann::json kernel_json;
   if (!ExpandJsonInfo(node, &kernel_json)) {
     MS_LOG(ERROR) << "Expand json info to: " << node->DebugString(2) << " failed, ori_json:\n" << kernel_json.dump();
@@ -125,30 +133,36 @@ FuncGraphPtr DefaultExpander::CreateExpandFuncGraph(const CNodePtr &node) {
   return JsonDescToAnf(kernel_desc_str);
 }
 
-void DefaultExpander::EliminateRedundantParameters(const FuncGraphPtr &func_graph, AnfNodePtrList *inputs) {
-  const auto &ori_parameter = func_graph->parameters();
-  auto todos = TopoSort(func_graph->get_return());
-  std::set<AnfNodePtr> used_param;
-  for (auto node : todos) {
-    if (node->isa<Parameter>()) {
-      used_param.insert(node);
-    }
+FuncGraphPtr DefaultExpander::CreateExpandFuncGraph(const CNodePtr &node) {
+  auto expander_ptr = expanders::OpExpanderFactory::Instance().GetExpander(AnfAlgo::GetCNodeName(node));
+  if (expander_ptr == nullptr) {
+    return PyExpander::CreateExpandFuncGraph(node);
   }
-  if (used_param.size() == ori_parameter.size()) {
-    return;
+  expanders::BaseInfoList inputs(node->size() - 1);
+  expanders::BaseInfoList outputs(AnfAlgo::GetOutputTensorNum(node));
+  for (size_t i = 0; i < inputs.size(); i++) {
+    auto shape = AnfAlgo::GetInputDeviceShape(node, i);
+    (void)std::transform(shape.begin(), shape.end(), std::back_inserter(inputs[i].shape), SizeToLong);
+    inputs[i].type = AnfAlgo::GetInputDeviceDataType(node, i);
+    inputs[i].format = AnfAlgo::GetInputFormat(node, i);
   }
-  AnfNodePtrList new_parameter, new_inputs;
-  for (size_t i = 0; i < ori_parameter.size(); ++i) {
-    if (used_param.count(ori_parameter[i])) {
-      new_parameter.push_back(ori_parameter[i]);
-      new_inputs.push_back((*inputs)[i]);
-    }
+  for (size_t i = 0; i < outputs.size(); i++) {
+    auto shape = AnfAlgo::GetOutputDeviceShape(node, i);
+    (void)std::transform(shape.begin(), shape.end(), std::back_inserter(outputs[i].shape), SizeToLong);
+    outputs[i].type = AnfAlgo::GetOutputDeviceDataType(node, i);
+    outputs[i].format = AnfAlgo::GetOutputFormat(node, i);
   }
-  func_graph->set_parameters(new_parameter);
-  *inputs = std::move(new_inputs);
+  auto &attrs = AnfAlgo::GetCNodePrimitive(node)->attrs();
+  try {
+    auto litegraph = expander_ptr->Run(inputs, outputs, attrs, kernel::GetStrProcessorFromContext());
+    return LiteGraph2AnfGraph(litegraph);
+  } catch (const graphkernel::GKException &e) {
+    MS_LOG(INFO) << e.what() << ", undo expanding this op";
+    return nullptr;
+  }
 }
 
-AnfNodePtr DefaultExpander::CreateExpandGraphKernel(const FuncGraphPtr &new_func_graph, const CNodePtr &old_node) {
+AnfNodePtr PyExpander::CreateExpandGraphKernel(const FuncGraphPtr &new_func_graph, const CNodePtr &old_node) {
   auto func_graph = old_node->func_graph();
   std::vector<AnfNodePtr> inputs(old_node->inputs().begin() + 1, old_node->inputs().end());
   AnfNodePtrList kernel_nodes;
@@ -163,7 +177,7 @@ AnfNodePtr DefaultExpander::CreateExpandGraphKernel(const FuncGraphPtr &new_func
   return graph_kernel_node;
 }
 
-AnfNodePtr DefaultExpander::Run(const AnfNodePtr &node) {
+AnfNodePtr PyExpander::Run(const AnfNodePtr &node) {
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   auto new_func_graph = CreateExpandFuncGraph(cnode);
@@ -211,10 +225,10 @@ bool GraphKernelExpander::DoExpand(const FuncGraphPtr &func_graph) {
       continue;
     }
 
-    MS_LOG(INFO) << "Expanding node: " << node->fullname_with_scope();
+    MS_LOG(DEBUG) << "Expanding node: " << node->fullname_with_scope();
     auto new_node = GetExpander(node)->Run(node);
     if (new_node == nullptr) {
-      MS_LOG(INFO) << "Skipped node: " << node->fullname_with_scope();
+      MS_LOG(DEBUG) << "Skipped node: " << node->fullname_with_scope();
       continue;
     }
     (void)mng->Replace(node, new_node);
@@ -222,6 +236,7 @@ bool GraphKernelExpander::DoExpand(const FuncGraphPtr &func_graph) {
   }
   return changed;
 }
+
 bool GraphKernelComplexExpander::CanExpand(const CNodePtr &node) const {
   bool has_complex = false;
   auto all_inputs_type = AnfAlgo::GetAllInputDeviceTypes(node);
@@ -260,7 +275,7 @@ bool ComplexOpExpander::ExpandJsonInfo(const AnfNodePtr &node, nlohmann::json *k
   AnfAlgo::SetSelectKernelBuildInfo(graph_sel_info, cnode.get());
   std::vector<size_t> original_shape = AnfAlgo::GetOutputInferShape(cnode, 0);
   ShapeVector real_shape;
-  std::copy(original_shape.begin(), original_shape.end(), std::back_inserter(real_shape));
+  (void)std::copy(original_shape.begin(), original_shape.end(), std::back_inserter(real_shape));
   auto complex_shape_ptr = std::make_shared<abstract::Shape>(abstract::Shape(real_shape));
   TypeId complex_type = kNumberTypeComplex64;
   auto abstract = std::make_shared<abstract::AbstractTensor>(TypeIdToType(complex_type), complex_shape_ptr);

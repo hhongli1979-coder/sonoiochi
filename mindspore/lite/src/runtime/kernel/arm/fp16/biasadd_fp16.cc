@@ -58,10 +58,13 @@ int BiasAddCPUFp16Kernel::Run() {
       is_repack_ = false;
     }
   }
-  auto in = reinterpret_cast<float16_t *>(in_tensors_.at(0)->MutableData());
-  auto out = reinterpret_cast<float16_t *>(out_tensors_.at(0)->MutableData());
+  auto in = reinterpret_cast<float16_t *>(in_tensors_.at(0)->data_c());
+  auto out = reinterpret_cast<float16_t *>(out_tensors_.at(0)->data_c());
+  CHECK_NULL_RETURN(in);
+  CHECK_NULL_RETURN(out);
   size_t data_size = in_tensors_.at(0)->ElementsNum();
-  MS_ASSERT(ms_context_->allocator != nullptr);
+  CHECK_NULL_RETURN(ms_context_->allocator);
+  MS_CHECK_INT_MUL_NOT_OVERFLOW(data_size, sizeof(float16_t), RET_ERROR);
   auto tile_in = reinterpret_cast<float16_t *>(ms_context_->allocator->Malloc(data_size * sizeof(float16_t)));
   auto tile_bias = reinterpret_cast<float16_t *>(ms_context_->allocator->Malloc(data_size * sizeof(float16_t)));
   if (tile_in == nullptr || tile_bias == nullptr) {
@@ -70,10 +73,10 @@ int BiasAddCPUFp16Kernel::Run() {
     ms_context_->allocator->Free(tile_bias);
     return RET_NULL_PTR;
   }
-  BroadcastAddFp16(in, bias_data_, tile_in, tile_bias, out, data_size, bias_param_);
+  auto ret = BroadcastAddFp16(in, bias_data_, tile_in, tile_bias, out, data_size, bias_param_);
   ms_context_->allocator->Free(tile_in);
   ms_context_->allocator->Free(tile_bias);
-  return RET_OK;
+  return ret;
 }
 
 BiasAddCPUFp16Kernel::~BiasAddCPUFp16Kernel() {
@@ -87,13 +90,14 @@ int BiasAddCPUFp16Kernel::GetBiasData() {
   bias_data_type_ = bias_tensor_->data_type();
   if (bias_data_type_ == kNumberTypeFloat || bias_data_type_ == kNumberTypeFloat32) {
     if (bias_data_ == nullptr) {
+      MS_CHECK_INT_MUL_NOT_OVERFLOW(bias_tensor_->ElementsNum(), sizeof(float16_t), RET_ERROR);
       bias_data_ = reinterpret_cast<float16_t *>(malloc(bias_tensor_->ElementsNum() * sizeof(float16_t)));
       if (bias_data_ == nullptr) {
         MS_LOG(ERROR) << "bias_data_ is nullptr";
         return RET_NULL_PTR;
       }
     }
-    auto bias = reinterpret_cast<float *>(bias_tensor_->MutableData());
+    auto bias = reinterpret_cast<float *>(bias_tensor_->data_c());
     if (bias == nullptr) {
       MS_LOG(ERROR) << "bias is nullptr!";
       return RET_NULL_PTR;
@@ -102,7 +106,7 @@ int BiasAddCPUFp16Kernel::GetBiasData() {
       bias_data_[i] = static_cast<float16_t>(bias[i]);
     }
   } else {
-    bias_data_ = reinterpret_cast<float16_t *>(bias_tensor_->MutableData());
+    bias_data_ = reinterpret_cast<float16_t *>(bias_tensor_->data_c());
     if (bias_data_ == nullptr) {
       MS_LOG(ERROR) << "bias_data_ is nullptr";
       return RET_NULL_PTR;
@@ -112,8 +116,10 @@ int BiasAddCPUFp16Kernel::GetBiasData() {
 }
 
 int BiasAddCPUFp16Kernel::Init() {
+  CHECK_LESS_RETURN(in_tensors_.size(), 2);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
   bias_tensor_ = in_tensors_.at(1);
-  MS_ASSERT(bias_tensor_ != nullptr);
+  CHECK_NULL_RETURN(bias_tensor_);
   if (!InferShapeDone()) {
     return RET_OK;
   }

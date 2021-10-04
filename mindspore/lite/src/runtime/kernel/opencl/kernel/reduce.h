@@ -32,7 +32,7 @@ class ReduceOpenCLKernel : public OpenCLKernel {
   int Run() override;
   int Prepare() override;
   int CheckSpecs() override;
-  void SetConstArgs() override;
+  int SetConstArgs() override;
   void SetGlobalLocal() override;
   int Tune() override;
 
@@ -40,6 +40,7 @@ class ReduceOpenCLKernel : public OpenCLKernel {
   int SetAxes();
   cl_float4 GenC4Mask();
   static std::string GetReduceTypeStr(int type);
+
   GpuTensorInfo inShape;
   bool use_local_{false};
   bool wc_reduce_{false};

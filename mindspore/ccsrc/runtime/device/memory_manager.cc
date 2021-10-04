@@ -17,6 +17,7 @@
 #include "runtime/device/memory_manager.h"
 #include <string>
 #include "backend/session/anf_runtime_algorithm.h"
+#include "debug/common.h"
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/running_data_recorder.h"
 #endif
@@ -30,7 +31,7 @@ size_t MemoryManager::GetCommonAlignSize(size_t input_size) {
   return (input_size + kMemAlignSize + kAlignBytes - 1) / kMemAlignSize * kMemAlignSize;
 }
 
-size_t MemoryManager::GetCommunicationAlignSize(size_t input_size) const {
+size_t MemoryManager::GetCommunicationAlignSize(size_t input_size) {
   return (input_size + kMemAlignSize - 1) / kMemAlignSize * kMemAlignSize + 2 * kMemAlignSize;
 }
 
@@ -59,21 +60,17 @@ void MemoryManager::MallocSomasDynamicMem(const session::KernelGraph *graph) {
   SubModuleId module = SubModuleId::SM_OPTIMIZER;
 
   std::string name = "somas_allocate_info." + std::to_string(graph->graph_id());
-  mindspore::RDR::RecordString(module, name, somas_reuse_util_ptr_->SomasInfo());
+  (void)mindspore::RDR::RecordString(module, name, somas_reuse_util_ptr_->SomasInfo());
 
   name = "somas_mem_info." + std::to_string(graph->graph_id());
-  mindspore::RDR::RecordString(module, name, somas_reuse_util_ptr_->SomasMemory());
+  (void)mindspore::RDR::RecordString(module, name, somas_reuse_util_ptr_->SomasMemory());
 #endif
   bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
-  auto save_graphs_path = context_ptr->get_param<std::string>(MS_CTX_SAVE_GRAPHS_PATH);
-  if (save_graphs_path.empty()) {
-    save_graphs_path = ".";
-  }
   if (save_graphs) {
-    std::string file_path = save_graphs_path + "/" + "somas_allocate_info_" + std::to_string(graph->graph_id()) + ".ir";
+    std::string file_path = GetSaveGraphsPathName("somas_allocate_info_" + std::to_string(graph->graph_id()) + ".ir");
     somas_reuse_util_ptr_->DumpSomasInfoIR(file_path);
 
-    std::string mem_file_path = save_graphs_path + "/" + "somas_mem_info_" + std::to_string(graph->graph_id()) + ".ir";
+    std::string mem_file_path = GetSaveGraphsPathName("somas_mem_info_" + std::to_string(graph->graph_id()) + ".ir");
     somas_reuse_util_ptr_->DumpSomasMemoryIR(mem_file_path);
   }
 }
@@ -143,6 +140,7 @@ uint8_t *MemoryManager::MallocMem(MemType type, size_t size, const DeviceAddress
 uint8_t *MemoryManager::MallocDynamicMem(size_t size, bool communication_mem) { return nullptr; }
 
 bool MemoryManager::MallocMemFromMemPool(const DeviceAddressPtr address, size_t size) {
+  MS_EXCEPTION_IF_NULL(address);
   auto device_ptr = MallocMemFromMemPool(size);
   if (!device_ptr) {
     return false;
@@ -176,11 +174,12 @@ void MemoryManager::FreeMemFromMemPool(void *device_ptr) {
 bool MemoryManager::MallocContinuousMemFromMemPool(const DeviceAddressPtrList addr_list, size_t total_size,
                                                    std::vector<size_t> size_list) {
   auto device_ptr_list = MallocContinuousMemFromMemPool(total_size, size_list);
-  if (device_ptr_list.size() == 0) {
+  if (device_ptr_list.empty()) {
     return false;
   }
   if (addr_list.size() != device_ptr_list.size()) {
-    MS_LOG(EXCEPTION) << "The size of device list is not equal to the size of address list.";
+    MS_LOG(EXCEPTION) << "The size of device list " << addr_list.size() << " is not equal to the size of address list "
+                      << device_ptr_list.size();
   }
   for (size_t i = 0; i < addr_list.size(); i++) {
     MS_EXCEPTION_IF_NULL(device_ptr_list[i]);
@@ -197,7 +196,9 @@ std::vector<void *> MemoryManager::MallocContinuousMemFromMemPool(size_t total_s
     MS_LOG(ERROR) << "MallocContinuousMemFromMemPool total_size is 0.";
   }
   std::vector<void *> device_ptr_list;
-  device_ptr_list.emplace_back(nullptr);
+  for (size_t i = 0; i < size_list.size(); ++i) {
+    device_ptr_list.emplace_back(nullptr);
+  }
   return device_ptr_list;
 }
 }  // namespace device

@@ -15,6 +15,7 @@
         - [Evaluation](#evaluation)
     - [Convert Process](#convert-process)
         - [Convert](#convert)
+    - [Post Training Quantization](#post-training-quantization)
 - [Model Description](#model-description)
     - [Performance](#performance)
         - [Evaluation Performance](#evaluation-performance)
@@ -123,10 +124,10 @@ other datasets need to use the same format as MS COCO.
       --lr_scheduler=cosine_annealing > log.txt 2>&1 &
 
   # standalone training example(1p) by shell script (Training with a single scale)
-  sh run_standalone_train.sh dataset/xxx cspdarknet53_backbone.ckpt
+  bash run_standalone_train.sh dataset/xxx cspdarknet53_backbone.ckpt
 
   # For Ascend device, distributed training example(8p) by shell script (Training with multi scale)
-  sh run_distribute_train.sh dataset/xxx cspdarknet53_backbone.ckpt rank_table_8p.json
+  bash run_distribute_train.sh dataset/xxx cspdarknet53_backbone.ckpt rank_table_8p.json
 
   # run evaluation by python command
   python eval.py \
@@ -135,7 +136,7 @@ other datasets need to use the same format as MS COCO.
       --testing_shape=608 > log.txt 2>&1 &
 
   # run evaluation by shell script
-  sh run_eval.sh dataset/xxx checkpoint/xxx.ckpt
+  bash run_eval.sh dataset/xxx checkpoint/xxx.ckpt
   ```
 
 - Train on [ModelArts](https://support.huaweicloud.com/modelarts/)
@@ -344,7 +345,7 @@ Resnet50 is easy to get in mindspore model zoo.
 For Ascend device, standalone training example(1p) by shell script
 
 ```bash
-sh run_standalone_train.sh dataset/coco2017 cspdarknet53_backbone.ckpt
+bash run_standalone_train.sh dataset/coco2017 cspdarknet53_backbone.ckpt
 ```
 
 ```text
@@ -384,7 +385,7 @@ After training, you'll get some checkpoint files under the outputs folder by def
 For Ascend device, distributed training example(8p) by shell script
 
 ```bash
-sh run_distribute_train.sh dataset/coco2017 cspdarknet53_backbone.ckpt rank_table_8p.json
+bash run_distribute_train.sh dataset/coco2017 cspdarknet53_backbone.ckpt rank_table_8p.json
 ```
 
 The above shell script will run distribute training in the background. You can view the results through the file train_parallel[X]/log.txt. The loss value will be achieved as follows:
@@ -427,7 +428,7 @@ python eval.py \
     --pretrained=yolov4.ckpt \
     --testing_shape=608 > log.txt 2>&1 &
 OR
-sh run_eval.sh dataset/coco2017 checkpoint/yolov4.ckpt
+bash run_eval.sh dataset/coco2017 checkpoint/yolov4.ckpt
 ```
 
 The above python command will run in the background. You can view the results through the file "log.txt". The mAP of the test dataset will be as follows:
@@ -457,7 +458,7 @@ python test.py \
     --pretrained=yolov4.ckpt \
     --testing_shape=608 > log.txt 2>&1 &
 OR
-sh run_test.sh dataset/coco2017 checkpoint/yolov4.ckpt
+bash run_test.sh dataset/coco2017 checkpoint/yolov4.ckpt
 ```
 
 The predict_xxx.json will be found in test/outputs/%Y-%m-%d_time_%H_%M_%S/.
@@ -504,7 +505,7 @@ Current batch_Size can only be set to 1. The precision calculation process needs
 
 ```shell
 # Ascend310 inference
-sh run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DEVICE_ID] [ANN_FILE]
+bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DEVICE_ID] [ANN_FILE]
 ```
 
 `DEVICE_ID` is optional, default value is 0.
@@ -527,6 +528,52 @@ Average Recall    (AR) @[ IoU=0.50:0.95 | area= all   | maxDets=100 ] = 0.588
 Average Recall    (AR) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.410
 Average Recall    (AR) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.636
 Average Recall    (AR) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.716
+```
+
+## [Post Training Quantization](#contents)
+
+Relative executing script files reside in the directory "ascend310_quant_infer". Please implement following steps sequentially to complete post quantization.
+Current quantization project bases on COCO2017 dataset.
+
+1. Generate data of .bin format required for AIR model inference at Ascend310 platform.
+
+```shell
+python export_bin.py --config_path [YMAL CONFIG PATH] --data_dir [DATA DIR] --annFile [ANNOTATION FILE PATH]
+```
+
+2. Export quantized AIR model.
+
+Post quantization of model requires special toolkits for exporting quantized AIR model. Please refer to [official website](https://www.hiascend.com/software/cann/community).
+
+```shell
+python post_quant.py --config_path [YMAL CONFIG PATH] --ckpt_file [CKPT_PATH] --data_dir [DATASET PATH] --annFile [ANNOTATION FILE PATH]
+```
+
+The quantized AIR file will be stored as "./results/yolov4_quant.air".
+
+3. Implement inference at Ascend310 platform.
+
+```shell
+# Ascend310 quant inference
+bash run_quant_infer.sh [AIR_PATH] [DATA_PATH] [IMAGE_ID] [IMAGE_SHAPE] [ANN_FILE]
+```
+
+Inference result is saved in current path, you can find result like this in acc.log file.
+
+```bash
+=============coco eval result=========
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.433
+ Average Precision  (AP) @[ IoU=0.50      | area=   all | maxDets=100 ] = 0.633
+ Average Precision  (AP) @[ IoU=0.75      | area=   all | maxDets=100 ] = 0.467
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.273
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.475
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.555
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets=  1 ] = 0.329
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets= 10 ] = 0.532
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.568
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.395
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.611
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.690
 ```
 
 # [Model Description](#contents)

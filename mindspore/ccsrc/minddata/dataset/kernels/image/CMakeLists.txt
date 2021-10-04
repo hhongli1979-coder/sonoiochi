@@ -6,10 +6,12 @@ if(ENABLE_ACL)
     add_subdirectory(dvpp)
 endif()
 add_library(kernels-image OBJECT
+    adjust_gamma_op.cc
     affine_op.cc
     auto_contrast_op.cc
     bounding_box.cc
     center_crop_op.cc
+    convert_color_op.cc
     crop_op.cc
     cut_out_op.cc
     cutmix_batch_op.cc

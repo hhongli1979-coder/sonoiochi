@@ -5,6 +5,7 @@ in_folder=${base}/trc/system_test/train_io
 model=tinybert
 image=mindspore/mindspore-gpu:1.2.0
 models_path=${base}/trc/system_test/models_train
+version=1.3.0
 
 if [ "$1" = "export" ]; then
    docker run --user "$(id -u):$(id -g)" \
@@ -18,10 +19,10 @@ if [ "$1" = "export" ]; then
    fi
 fi
 
-lib_base=${base}/trc/system_test/release/ubuntu_x86/mindspore-lite-1.2.0-linux-x64
+lib_base=${base}/trc/system_test/release/ubuntu_x86/mindspore-lite-${version}-linux-x64
 model_name=${models_path}/${model}_train.mindir
 LD_LIBRARY_PATH=${lib_base}/tools/converter/lib:${lib_base}/tools/converter/third_party/glog/lib \
-    ${base}/trc/system_test/release/ubuntu_x86/mindspore-lite-1.2.0-linux-x64/tools/converter/converter/converter_lite \
+    ${base}/trc/system_test/release/ubuntu_x86/mindspore-lite-${version}-linux-x64/tools/converter/converter/converter_lite \
     --fmk=MINDIR --trainModel=true --modelFile=${model_name} --outputFile=${model_name}
     #trc/run_converter.sh ${models_path}/$1_train.mindir
 if [ "$?" != "0" ]; then
@@ -30,8 +31,8 @@ if [ "$?" != "0" ]; then
 fi
 
 echo "copy file"
-rm -f ${base}/mindspore/lite/test/st/benchmark_train_test/${model}_train.ms
-cp ${models_path}/${model}_train.mindir.ms ${base}/mindspore/lite/test/st/benchmark_train_test/${model}_train.ms
+chmod u+w ${base}/mindspore/lite/test/st/benchmark_train_test/${model}_train.ms
+cp ${models_path}/${model}_train.mindir.ms ${base}/mindspore/lite/test/st/benchmark_train_test/${model}_train.ms || exit 1
 
 inputs="${in_folder}/${model}_input"
 epoch_num=1

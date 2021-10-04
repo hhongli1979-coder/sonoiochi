@@ -34,12 +34,27 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Conv2DFusion;
 
 namespace mindspore::kernel {
+namespace {
+constexpr int kWinogradConvHW = 3;
+}  // namespace
+
 kernel::InnerKernel *CpuConvDwInt8KernelCreator(const std::vector<lite::Tensor *> &inputs,
                                                 const std::vector<lite::Tensor *> &outputs, OpParameter *op_parameter,
                                                 const InnerContext *ctx, const kernel::KernelKey &desc) {
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter);
+  if (conv_param == nullptr) {
+    MS_LOG(ERROR) << "conv_param is null";
+    return nullptr;
+  }
   kernel::InnerKernel *kernel = nullptr;
-
+  if (inputs.at(kInputIndex) == nullptr) {
+    MS_LOG(ERROR) << "inputs.at(kInputIndex) is null";
+    return nullptr;
+  }
+  if (outputs.at(kOutputIndex) == nullptr) {
+    MS_LOG(ERROR) << "outputs.at(kOutputIndex) is null";
+    return nullptr;
+  }
   auto act_quant_size =
     MSMAX(inputs.at(kInputIndex)->quant_params().size(), outputs.at(kOutputIndex)->quant_params().size());
   if (act_quant_size == 1) {  // per tensor
@@ -63,8 +78,9 @@ kernel::InnerKernel *CpuConvInt8KernelSelect(const std::vector<lite::Tensor *> &
                                              const InnerContext *ctx) {
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter);
   kernel::InnerKernel *kernel = nullptr;
-  if (conv_param->kernel_h_ == 3 && conv_param->kernel_w_ == 3 && conv_param->stride_h_ == 1 &&
-      conv_param->stride_w_ == 1 && conv_param->dilation_h_ == 1 && conv_param->dilation_w_ == 1) {
+  if (conv_param->kernel_h_ == kWinogradConvHW && conv_param->kernel_w_ == kWinogradConvHW &&
+      conv_param->stride_h_ == 1 && conv_param->stride_w_ == 1 && conv_param->dilation_h_ == 1 &&
+      conv_param->dilation_w_ == 1) {
 #ifdef ENABLE_ARM64
     if (mindspore::lite::IsSupportSDot()) {
       kernel = new (std::nothrow) ConvolutionInt8CPUKernel(op_parameter, inputs, outputs, ctx);
@@ -92,23 +108,9 @@ kernel::InnerKernel *CpuGroupConvInt8KernelCreator(const std::vector<lite::Tenso
                   << conv_param->input_channel_;
     return nullptr;
   }
-  GroupConvCreator group_conv_creator(inputs, outputs, op_parameter, ctx, true, kNumberTypeInt8);
-  group_conv_creator.SetShapeOfTensors();
-  for (int i = 0; i < conv_param->group_; ++i) {
-    ConvParameter *new_conv_param = CreateNewConvParameter(conv_param);
-    std::vector<lite::Tensor *> new_inputs;
-    std::vector<lite::Tensor *> new_outputs;
-    auto ret = group_conv_creator.GetSingleConvParam(new_conv_param, &new_inputs, &new_outputs, i);
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "GetSingleConv for int8 group conv failed.";
-      return nullptr;
-    }
-    group_conv_creator.CopyQuantParam(&new_inputs);
-    group_conv_creator.get_group_conv()->emplace_back(
-      CpuConvInt8KernelSelect(new_inputs, new_outputs, reinterpret_cast<OpParameter *>(new_conv_param), ctx));
-  }
+  auto *group_conv_creator = new GroupConvCreator(inputs, outputs, op_parameter, ctx, true, kNumberTypeInt8);
   return new (std::nothrow)
-    GroupConvolutionInt8CPUKernel(op_parameter, inputs, outputs, ctx, *(group_conv_creator.get_group_conv()), group);
+    GroupConvolutionInt8CPUKernel(op_parameter, inputs, outputs, ctx, group_conv_creator, group);
 }
 
 kernel::InnerKernel *CpuConvInt8KernelCreator(const std::vector<lite::Tensor *> &inputs,

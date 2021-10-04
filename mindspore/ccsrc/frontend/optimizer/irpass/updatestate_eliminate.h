@@ -21,17 +21,38 @@
 #include "frontend/optimizer/anf_visitor.h"
 
 namespace mindspore::opt::irpass {
-//
-// UpdatestateEliminater eliminates redundant UpdateState related nodes.
-//
-class UpdatestateEliminater : public AnfVisitor {
+// Eliminate useless node that only used by associated update_state.
+class UpdatestateUselessNodeEliminater : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
 };
 
-//
+// Eliminate UpdateStates that attaches a no-side-effect node.
+class UpdatestatePureNodeEliminater : public AnfVisitor {
+ public:
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
+};
+
+// Eliminate redundant UpdateState/Depend pair nodes caused by inline.
+class UpdatestateDependEliminater {
+ public:
+  bool operator()(const FuncGraphPtr &func_graph, const OptimizerPtr &optimizer);
+};
+
+// Eliminate UpdateStates between Assign nodes.
+// Eliminate UpdateStates between Assign and MakeTuple.
+class UpdatestateAssignEliminater {
+ public:
+  bool operator()(const FuncGraphPtr &func_graph, const OptimizerPtr &optimizer);
+};
+
+// Eliminate UpdateStates for consecutive Loads.
+class UpdatestateLoadsEliminater {
+ public:
+  bool operator()(const FuncGraphPtr &func_graph, const OptimizerPtr &optimizer);
+};
+
 // SwitchCallMonadParameterEliminater eliminates Monad parameter in switch call.
-//
 class SwitchCallMonadParameterEliminater : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;

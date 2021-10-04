@@ -38,14 +38,13 @@
 #include "pipeline/jit/resource.h"
 #include "frontend/optimizer/ad/kpynative.h"
 #include "frontend/operator/composite/composite.h"
-#include "pipeline/pynative/pynative_abs_cache.h"
+#include "pipeline/pynative/pynative_cache.h"
 
 namespace mindspore::pynative {
 namespace py = pybind11;
-using CellId = std::string;
-using MsFunctionGradCache = std::unordered_map<std::string, std::pair<FuncGraphPtr, FuncGraphPtr>>;
 using OpInfoWithTensorId = std::unordered_map<std::string, std::vector<std::string>>;
 using TensorIdWithTensorObject = std::unordered_map<std::string, std::vector<tensor::TensorPtr>>;
+using OpInfoWithMsFuncForwardTensors = std::unordered_map<std::string, std::vector<tensor::TensorPtr>>;
 
 py::object RealRunOp(const py::args &args);
 
@@ -68,7 +67,8 @@ class TopCellInfo {
         grad_order_(grad_order),
         resource_(std::move(r)),
         df_builder_(std::move(df)),
-        cell_id_(std::move(cellid)) {}
+        cell_id_(std::move(cellid)),
+        alread_run_cell_id_(cell_id_ + std::to_string(is_topest_)) {}
 
   bool is_init_kpynative() const { return is_init_kpynative_; }
   void set_init_kpynative(bool init) { is_init_kpynative_ = init; }
@@ -90,9 +90,10 @@ class TopCellInfo {
   size_t op_num() const { return op_num_; }
   void set_op_num(size_t op_num) { op_num_ = op_num; }
   std::string &cell_id() { return cell_id_; }
+  std::string &already_run_cell_id() { return alread_run_cell_id_; }
   std::string &input_args_id() { return input_args_id_; }
   std::string &all_op_info() { return all_op_info_; }
-  void set_input_args_id(const std::string &input_args_id) { input_args_id_ = std::move(input_args_id); }
+  void set_input_args_id(const std::string &input_args_id) { input_args_id_ = input_args_id; }
   std::unordered_set<std::string> &sub_cell_list() { return sub_cell_list_; }
   bool IsSubCell(const std::string &cell_id) const;
   OrderedMap<FuncGraphPtr, GraphInfoPtr> &graph_info_map() { return graph_info_map_; }
@@ -102,10 +103,12 @@ class TopCellInfo {
   void set_k_pynative_cell_ptr(const ad::KPynativeCellPtr &k_pynative_cell_ptr) {
     k_pynative_cell_ptr_ = k_pynative_cell_ptr;
   }
-  const MsFunctionGradCache &ms_function_grad_cache() const { return ms_function_grad_cache_; }
-  void set_ms_function_grad_cache(const std::string &graph_phase, const FuncGraphPtr &func_graph,
-                                  const FuncGraphPtr &grad_graph) {
-    ms_function_grad_cache_[graph_phase] = std::make_pair(func_graph, grad_graph);
+  const OpInfoWithMsFuncForwardTensors &op_info_with_ms_func_forward_tensors() const {
+    return op_info_with_ms_func_forward_tensors_;
+  }
+  void set_op_info_with_ms_func_forward_tensors(const std::string &op_info,
+                                                const std::vector<tensor::TensorPtr> &forward_tensors) {
+    op_info_with_ms_func_forward_tensors_[op_info] = forward_tensors;
   }
   void ClearDeviceMemory();
   void Clear();
@@ -124,13 +127,14 @@ class TopCellInfo {
   FuncGraphPtr df_builder_{nullptr};
   ad::KPynativeCellPtr k_pynative_cell_ptr_{nullptr};
   std::string cell_id_;
+  std::string alread_run_cell_id_;
   std::string input_args_id_;
   std::string all_op_info_;
   OrderedMap<FuncGraphPtr, GraphInfoPtr> graph_info_map_;
   std::unordered_set<std::string> sub_cell_list_;
   OpInfoWithTensorId op_info_with_tensor_id_;
   TensorIdWithTensorObject tensor_id_with_tensor_object_;
-  MsFunctionGradCache ms_function_grad_cache_;
+  OpInfoWithMsFuncForwardTensors op_info_with_ms_func_forward_tensors_;
 };
 using TopCellInfoPtr = std::shared_ptr<TopCellInfo>;
 
@@ -172,8 +176,12 @@ class GradExecutor {
   FuncGraphPtr curr_g() const;
   TopCellInfoPtr top_cell() const;
   void CheckNeedCompileGraph();
+  void PushHighOrderGraphStack(const TopCellInfoPtr &top_cell);
+  size_t GetHighOrderStackSize() const { return high_order_stack_.size(); }
   TopCellInfoPtr GetTopCell(const string &cell_id) const;
+  void EnableOpGraphCache(bool is_enable);
   bool need_renormalize() const { return need_renormalize_; }
+  bool enable_op_cache() const { return enable_op_cache_; }
   void set_top_cell(TopCellInfoPtr top_cell) { top_cell_ = std::move(top_cell); }
   bool grad_flag() const { return grad_flag_; }
   void set_grad_flag(bool flag) { grad_flag_ = flag; }
@@ -181,88 +189,97 @@ class GradExecutor {
   bool in_cell_with_custom_bprop_() const { return custom_bprop_cell_count_ > 0; }
   AnfNodePtr GetInput(const py::object &obj, bool op_mask);
   std::string GetCellId(const py::object &obj, const py::args &args);
-  void RecordGradOpInfo(const OpExecInfoPtr &op_exec_info, const py::object &ret);
+  void RecordGradOpInfo(const OpExecInfoPtr &op_exec_info, const ValuePtr &op_out);
   bool need_construct_graph() const { return !cell_stack_.empty() && grad_flag_; }
-  void SaveOutputNodeMap(const std::string &obj_id, const py::object &out_real, const AnfNodePtr &cnode);
-  void DoOpGrad(const OpExecInfoPtr &op_exec_info, const AnfNodePtr &node, const py::object &op_out);
-  void MakeAdjointForMsFunction(const FuncGraphPtr &ms_func_graph, const FuncGraphPtr &fprop_g, const py::object &out,
-                                const py::args &args, const std::string &graph_phase);
-  void MakeCNodeForMsFunction(const FuncGraphPtr &ms_func_graph, const py::args &args,
-                              const OpExecInfoPtr &op_exec_info, ValuePtrList *input_values,
+  // Construct grad graph for ms_function
+  bool eliminate_forward() const { return eliminate_forward_; }
+  void set_eliminate_forward(bool eliminate_forward) { eliminate_forward_ = eliminate_forward; }
+  void GradMsFunction(const py::object &out, const py::args &args);
+  void GradMsFunctionInner(const std::string &phase, const py::object &out, const py::args &args,
+                           const FuncGraphPtr &ms_func_graph, const FuncGraphPtr &grad_graph);
+  void UpdateMsFunctionForwardTensors(const OpExecInfoPtr &op_exec_info, const ValuePtr &new_forward_value);
+  void MakeAdjointForMsFunction(const FuncGraphPtr &ms_func_graph, const FuncGraphPtr &grad_graph,
+                                const py::object &actual_out, const py::args &args, const ValuePtr &actual_out_v);
+  void MakeCNodeForMsFunction(const FuncGraphPtr &ms_func_graph, const py::args &args, ValuePtrList *input_values,
                               CNodePtr *ms_function_cnode);
-  void UpdateForwardTensorInfoInBpropGraph(const OpExecInfoPtr &op_exec_info, const py::object &out_real);
+  void SaveOutputNodeMap(const std::string &obj_id, const py::object &out_real, const CNodePtr &cnode);
+  void DoOpGrad(const OpExecInfoPtr &op_exec_info, const CNodePtr &cnode, const ValuePtr &op_out);
+  // Update forward tensors info
+  void UpdateForwardTensorInfoInBpropGraph(const OpExecInfoPtr &op_exec_info, const ValuePtr &op_out);
   void SaveForwardTensorInfoInBpropGraph(const pipeline::ResourcePtr &resource) const;
   py::object CheckGraph(const py::object &cell, const py::args &args);
   void RunGradGraph(py::object *ret, const py::object &cell, const py::tuple &args);
   void EraseTopCellFromTopCellList(const TopCellInfoPtr &top_cell);
-  void GradMsFunction(const py::object &out, const py::args &args);
   void ClearGrad(const py::object &cell, const py::args &args);
   void ClearRes();
   void ClearCellRes(const std::string &cell_id = "");
 
  private:
   ForwardExecutorPtr forward() const;
-
   // Higher derivative
   bool IsNestedGrad() const;
   void SwitchTopcell();
-  size_t GetHighOrderStackSize() const { return high_order_stack_.size(); }
-  void MakeNestedCnode(const py::object &cell, const std::string &cell_id, const py::args &forward_args,
+  void MakeNestedCnode(const py::object &cell, const std::string &cell_id, const py::tuple &forward_args,
                        const pipeline::ResourcePtr &resource, const py::object &out);
   void PushCellStack(const std::string &cell_id);
   void PopCellStack();
-  void PushHighOrderGraphStack(const TopCellInfoPtr &top_cell);
   TopCellInfoPtr PopHighOrderGraphStack();
-
+  // Manage information of top cell.
   FuncGraphPtr GetDfbuilder(const std::string &cell_id = "");
   pipeline::ResourcePtr GetResource(const std::string &cell_id = "");
-  bool IsCellObjIdEq(const std::string &l_cell_id, const std::string &r_cell_id);
-  bool IsBpropGraph(const std::string &cell_id);
-  void UpdateTopCellInfo(bool forward_already_run, bool need_compile_graph, bool vm_compiled);
-  void DumpGraphIR(const std::string &filename, const FuncGraphPtr &graph);
+  void HandleInputArgsForTopCell(const py::args &args, bool is_bprop_top);
   void InitResourceAndDfBuilder(const std::string &cell_id, const py::args &args);
-  void NewGraphInner(py::object *ret, const py::object &cell, const py::args &args);
   void MakeNewTopGraph(const string &cell_id, const py::args &args, bool is_topest);
+  void UpdateTopCellInfo(bool forward_already_run, bool need_compile_graph, bool vm_compiled);
+  // Manage resource when run grad process.
+  bool IsBpropGraph(const std::string &cell_id);
+  bool IsCellObjIdEq(const std::string &l_cell_id, const std::string &r_cell_id) const;
+  void DumpGraphIR(const std::string &filename, const FuncGraphPtr &graph);
+  void NewGraphInner(py::object *ret, const py::object &cell, const py::args &args);
   void EndGraphInner(py::object *ret, const py::object &cell, const py::object &out, const py::args &args);
-  std::string GetGradCellId(bool has_sens, const py::object &cell, const py::args &args,
-                            py::args *forward_args = nullptr);
+  void DoGradForCustomBprop(const py::object &cell, const py::object &out, const py::args &args);
+  std::string GetGradCellId(bool has_sens, const py::object &cell, const py::args &args);
   void GradNetInner(py::object *ret, const prim::GradOperationPtr &grad, const py::object &cell,
                     const py::object &weights, const py::args &args);
   FuncGraphPtr GetBpropGraph(const prim::GradOperationPtr &grad, const py::object &cell,
                              const std::vector<AnfNodePtr> &weights, size_t arg_size, const py::args &args);
   std::vector<AnfNodePtr> GetWeightsArgs(const py::object &weights, const FuncGraphPtr &df_builder);
-  abstract::AbstractBasePtrList GetArgsSpec(const py::args &args, const FuncGraphPtr &bprop_graph);
-  void SetTupleItemArgsToGraphInfoMap(const FuncGraphPtr &g, const py::object &id, const AnfNodePtr &node,
-                                      const std::vector<int64_t> &index_sequence, bool is_param = false);
+  abstract::AbstractBasePtrList GetArgsSpec(const py::list &args, const FuncGraphPtr &bprop_graph);
+  // Manage resource for construct forward graph.
+  const std::string &graph_phase() const { return graph_phase_; }
   AnfNodePtr GetObjNode(const py::object &obj, const std::string &obj_id);
   AnfNodePtr MakeValueNode(const py::object &obj, const std::string &obj_id);
-  std::string &graph_phase() { return graph_phase_; }
+  void SetTupleItemArgsToGraphInfoMap(const FuncGraphPtr &g, const py::object &id, const AnfNodePtr &node,
+                                      const std::vector<int64_t> &index_sequence, bool is_param = false);
   void SetTupleArgsToGraphInfoMap(const FuncGraphPtr &g, const py::object &args, const AnfNodePtr &node,
                                   bool is_param = false);
-  void SetParamNodeMapInGraphInfoMap(const FuncGraphPtr &g, const std::string &id, const ParameterPtr &param) {
+  void SetParamNodeMapInGraphInfoMap(const FuncGraphPtr &g, const std::string &id, const ParameterPtr &param) const {
     top_cell()->graph_info_map()[g]->params[id] = param;
   }
   void SetNodeMapInGraphInfoMap(const FuncGraphPtr &g, const std::string &id, const AnfNodePtr &node,
-                                int64_t index = -1) {
+                                int64_t index = -1) const {
     top_cell()->graph_info_map()[g]->node_map[id] = std::make_pair(node, std::vector<int64_t>{index});
   }
   void SetNodeMapInGraphInfoMap(const FuncGraphPtr &g, const std::string &id, const AnfNodePtr &node,
-                                const std::vector<int64_t> &index) {
+                                const std::vector<int64_t> &index) const {
     top_cell()->graph_info_map()[g]->node_map[id] = std::make_pair(node, index);
   }
-  void CreateMakeTupleNodeForMultiOut(const std::string &cell_id, const FuncGraphPtr &curr_g, const py::object &out,
-                                      const std::string &out_id);
-  void DoGradForCustomBprop(const py::object &cell, const py::object &out, const py::args &args);
+  void CreateMakeTupleNodeForMultiOut(const FuncGraphPtr &curr_g, const py::object &out, const std::string &out_id);
 
  private:
   bool grad_flag_{false};
-  bool need_renormalize_{false};
+  bool enable_op_cache_{true};
   bool grad_is_running_{false};
+  bool need_renormalize_{false};
+  bool eliminate_forward_{true};
   int custom_bprop_cell_count_{0};
   size_t grad_order_{0};
+  size_t top_cell_switch_counts_{0};
 
   // The graph phase is used to obtain backend graph that is complied by ms_function
   std::string graph_phase_;
+  // The cell run check graph which will be top cell
+  std::string check_graph_cell_id_;
   // Only set in high grad
   FuncGraphPtr curr_g_{nullptr};
   // For clear pre top res
@@ -277,7 +294,7 @@ class GradExecutor {
   // Use vector for keep order
   std::vector<TopCellInfoPtr> top_cell_list_;
   // Record all top cell which has been ran
-  std::map<CellId, TopCellInfoPtr> already_run_top_cell_;
+  std::unordered_map<std::string, TopCellInfoPtr> already_run_top_cell_;
   // Use vector for keep order
   ForwardExecutorWeakPtr forward_executor_;
 };
@@ -296,7 +313,7 @@ class ForwardExecutor {
   void set_grad_executor(const GradExecutorPtr &grad_executor) { grad_executor_ = GradExecutorWeakPtr(grad_executor); }
   std::unordered_map<std::string, abstract::AbstractBasePtr> &node_abs_map() { return node_abs_map_; }
   void ClearRes();
-  AnfNodePtr ConstructForwardGraph(const OpExecInfoPtr &op_exec_info);
+  CNodePtr ConstructForwardGraph(const OpExecInfoPtr &op_exec_info);
 
  private:
   GradExecutorPtr grad() const;
@@ -311,21 +328,23 @@ class ForwardExecutor {
   void GetOpOutputAbstract(const OpExecInfoPtr &op_exec_info, const abstract::AbstractBasePtrList &args_spec_list,
                            bool *prim_cache_hit);
   void GetOpOutput(const OpExecInfoPtr &op_exec_info, const abstract::AbstractBasePtrList &args_spec_list,
-                   const AnfNodePtr &CNode, bool prim_cache_hit, py::object *ret);
+                   const CNodePtr &cnode, bool prim_cache_hit, py::object *ret);
   // Mix precision and Implicit transform
   void SetCastForInputs(const OpExecInfoPtr &op_exec_info);
-  void SetParameterMixPrecisionCast(const OpExecInfoPtr &op_exec_info);
+  void SetTensorMixPrecisionCast(const OpExecInfoPtr &op_exec_info);
   void SetImplicitCast(const OpExecInfoPtr &op_exec_info);
   py::object DoParamMixPrecisionCast(bool *is_cast, const py::object &obj, const std::string &op_name, size_t index);
   py::object DoParamMixPrecisionCastTuple(bool *is_cast, const py::tuple &tuple, const std::string &op_name,
                                           size_t index);
+  py::object DoAutoCastTuple(const py::tuple &tuple, const TypeId &type_id, const std::string &op_name, size_t index);
   py::object DoAutoCast(const py::object &arg, const TypeId &type_id, const std::string &op_name, size_t index);
-  void DoSignatrueCast(const PrimitivePyPtr &prim, const std::map<SignatureEnumDType, TypeId> &dst_type,
+  void DoSignatrueCast(const PrimitivePyPtr &prim, const std::unordered_map<SignatureEnumDType, TypeId> &dst_type,
                        const std::vector<SignatureEnumDType> &dtypes, const OpExecInfoPtr &op_exec_info);
 
  private:
   GradExecutorWeakPtr grad_executor_;
   PrimAbsCache prim_abs_list_;
+  ImplicitCastCache implicit_cast_map_;
   std::unordered_map<std::string, abstract::AbstractBasePtr> node_abs_map_;
 };
 
@@ -344,14 +363,13 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   ~PynativeExecutor() = default;
   PynativeExecutor(const PynativeExecutor &) = delete;
   PynativeExecutor &operator=(const PynativeExecutor &) = delete;
-
-  void EnterConstruct(const py::object &cell);
-  void LeaveConstruct(const py::object &cell);
   GradExecutorPtr grad_executor() const;
   ForwardExecutorPtr forward_executor() const;
 
   void set_grad_flag(bool flag);
   void set_graph_phase(const std::string &graph_phase);
+  void set_py_exe_path(const py::object &py_exe_path);
+  void set_kernel_build_server_dir(const py::object &kernel_build_server_dir);
   void GradMsFunction(const py::object &out, const py::args &args);
   void NewGraph(const py::object &cell, const py::args &args);
   void EndGraph(const py::object &cell, const py::object &out, const py::args &args);
@@ -369,6 +387,7 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   void ClearRes();
   // Sync stream
   void Sync();
+  void ExecuteAllTask();
 
  private:
   PynativeExecutor() = default;
@@ -377,12 +396,6 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   static std::mutex instance_lock_;
   static ForwardExecutorPtr forward_executor_;
   static GradExecutorPtr grad_executor_;
-  // The pointer of top python Cell object, which is always the network(inherit class Cell) ran in python test script,
-  // such as Resnet50(Cell),LeNet(Cell).This pointer is used to distinguish temporary primitives from global
-  // primitives to control memory release. Global primitives are always created in top cell's '__init__' function and
-  // temporary primitives are always created in other place.Temporary primitives will be released after executing top
-  // cell's 'construct' function but global primitives will not.
-  PyObject *py_top_cell_{nullptr};
 };
 
 using PynativeExecutorPtr = std::shared_ptr<PynativeExecutor>;

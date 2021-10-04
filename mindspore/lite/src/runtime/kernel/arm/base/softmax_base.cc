@@ -29,6 +29,8 @@ using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
 int SoftmaxBaseCPUKernel::Init() {
+  CHECK_LESS_RETURN(in_tensors_.size(), 1);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
   if (softmax_param_ == nullptr) {
     MS_LOG(ERROR) << "SoftmaxParameter nullptr";
     return RET_NULL_PTR;
@@ -38,6 +40,7 @@ int SoftmaxBaseCPUKernel::Init() {
 
 int SoftmaxBaseCPUKernel::ReSize() {
   auto input_tensor = in_tensors_.front();
+  CHECK_NULL_RETURN(input_tensor);
   auto in_shape = input_tensor->shape();
   auto in_dims = in_shape.size();
   int ele_size = 1;

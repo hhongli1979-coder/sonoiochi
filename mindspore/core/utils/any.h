@@ -137,12 +137,16 @@ class Any {
       buffer << "<int> " << cast<int>();
     } else if (m_tpIndex == typeid(bool)) {
       buffer << "<bool> " << cast<bool>();
-    } else {
+    } else if (m_ptr != nullptr) {
       buffer << "<" << demangle(m_tpIndex.name()) << "> " << m_ptr->GetString();
     }
     return buffer.str();
   }
+#ifdef _MSC_VER
+  void dump() const { std::cout << ToString() << std::endl; }
+#else
   __attribute__((used)) void dump() const { std::cout << ToString() << std::endl; }
+#endif
 
  private:
   struct Base;

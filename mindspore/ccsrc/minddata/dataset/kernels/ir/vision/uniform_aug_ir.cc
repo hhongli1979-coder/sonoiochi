@@ -18,6 +18,7 @@
 #include "minddata/dataset/kernels/ir/vision/uniform_aug_ir.h"
 
 #ifndef ENABLE_ANDROID
+#include "minddata/dataset/engine/serdes.h"
 #include "minddata/dataset/kernels/image/uniform_aug_op.h"
 #endif
 
@@ -25,12 +26,11 @@
 
 namespace mindspore {
 namespace dataset {
-
 namespace vision {
-
 #ifndef ENABLE_ANDROID
 // UniformAugOperation
-UniformAugOperation::UniformAugOperation(std::vector<std::shared_ptr<TensorOperation>> transforms, int32_t num_ops)
+UniformAugOperation::UniformAugOperation(const std::vector<std::shared_ptr<TensorOperation>> &transforms,
+                                         int32_t num_ops)
     : transforms_(transforms), num_ops_(num_ops) {}
 
 UniformAugOperation::~UniformAugOperation() = default;
@@ -53,8 +53,9 @@ Status UniformAugOperation::ValidateParams() {
 
 std::shared_ptr<TensorOp> UniformAugOperation::Build() {
   std::vector<std::shared_ptr<TensorOp>> tensor_ops;
-  (void)std::transform(transforms_.begin(), transforms_.end(), std::back_inserter(tensor_ops),
-                       [](std::shared_ptr<TensorOperation> op) -> std::shared_ptr<TensorOp> { return op->Build(); });
+  (void)std::transform(
+    transforms_.begin(), transforms_.end(), std::back_inserter(tensor_ops),
+    [](const std::shared_ptr<TensorOperation> &op) -> std::shared_ptr<TensorOp> { return op->Build(); });
   std::shared_ptr<UniformAugOp> tensor_op = std::make_shared<UniformAugOp>(tensor_ops, num_ops_);
   return tensor_op;
 }
@@ -74,8 +75,17 @@ Status UniformAugOperation::to_json(nlohmann::json *out_json) {
   *out_json = args;
   return Status::OK();
 }
-#endif
 
+Status UniformAugOperation::from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation) {
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("transforms") != op_params.end(), "Failed to find transforms");
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("num_ops") != op_params.end(), "Failed to find num_ops");
+  std::vector<std::shared_ptr<TensorOperation>> transforms = {};
+  RETURN_IF_NOT_OK(Serdes::ConstructTensorOps(op_params["transforms"], &transforms));
+  int32_t num_ops = op_params["num_ops"];
+  *operation = std::make_shared<vision::UniformAugOperation>(transforms, num_ops);
+  return Status::OK();
+}
+#endif
 }  // namespace vision
 }  // namespace dataset
 }  // namespace mindspore

@@ -528,6 +528,8 @@ class SchemaObj {
   /// \return JSON string of the schema
   std::string to_json() { return CharToString(to_json_char()); }
 
+  Status schema_to_json(nlohmann::json *out_json);
+
   /// \brief Get a JSON string of the schema
   std::string to_string() { return to_json(); }
 
@@ -539,6 +541,11 @@ class SchemaObj {
 
   /// \brief Get the current num_rows
   int32_t get_num_rows() const;
+
+  /// \brief Get schema file from JSON file
+  /// \param[in] json_obj parsed JSON object
+  /// \return Status code
+  Status from_json(nlohmann::json json_obj);
 
   /// \brief Get schema file from JSON file
   /// \param[in] json_string Name of JSON file to be parsed.
@@ -558,11 +565,6 @@ class SchemaObj {
   ///    Support both nlohmann::json::value_t::array and nlohmann::json::value_t::onject.
   /// \return Status code
   Status parse_column(nlohmann::json columns);
-
-  /// \brief Get schema file from JSON file
-  /// \param[in] json_obj parsed JSON object
-  /// \return Status code
-  Status from_json(nlohmann::json json_obj);
 
   // Char constructor of SchemaObj
   explicit SchemaObj(const std::vector<char> &schema_file);
@@ -1089,6 +1091,64 @@ inline std::shared_ptr<CSVDataset> CSV(const std::vector<std::string> &dataset_f
   return std::make_shared<CSVDataset>(VectorStringToChar(dataset_files), field_delim, column_defaults,
                                       VectorStringToChar(column_names), num_samples, shuffle, num_shards, shard_id,
                                       cache);
+}
+
+class FlickrDataset : public Dataset {
+ public:
+  explicit FlickrDataset(const std::vector<char> &dataset_dir, const std::vector<char> &annotation_file, bool decode,
+                         const std::shared_ptr<Sampler> &sampler, const std::shared_ptr<DatasetCache> &cache);
+  explicit FlickrDataset(const std::vector<char> &dataset_dir, const std::vector<char> &annotation_file, bool decode,
+                         const Sampler *sampler, const std::shared_ptr<DatasetCache> &cache);
+  explicit FlickrDataset(const std::vector<char> &dataset_dir, const std::vector<char> &annotation_file, bool decode,
+                         const std::reference_wrapper<Sampler> sampler, const std::shared_ptr<DatasetCache> &cache);
+  ~FlickrDataset() = default;
+};
+
+/// \brief Function to create a FlickrDataset
+/// \notes The generated dataset has two columns ["image", "annotation"]
+/// \param[in] dataset_dir The dataset dir to be read
+/// \param[in] annotation_file The annotation file to be read
+/// \param[in] decode Decode the images after reading (default=false).
+/// \param[in] sampler Shared pointer to a sampler object used to choose samples from the dataset. If sampler is not
+///     given, a `RandomSampler` will be used to randomly iterate the entire dataset (default = RandomSampler()).
+/// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
+/// \return Shared pointer to the current FlickrDataset
+inline std::shared_ptr<FlickrDataset> Flickr(
+  const std::string &dataset_dir, const std::string &annotation_file, bool decode = false,
+  const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
+  const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<FlickrDataset>(StringToChar(dataset_dir), StringToChar(annotation_file), decode, sampler,
+                                         cache);
+}
+
+/// \brief Function to create a FlickrDataset
+/// \notes The generated dataset has two columns ["image", "annotation"]
+/// \param[in] dataset_dir The dataset dir to be read
+/// \param[in] annotation_file The annotation file to be read
+/// \param[in] decode Decode the images after reading.
+/// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
+/// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
+/// \return Shared pointer to the current FlickrDataset
+inline std::shared_ptr<FlickrDataset> Flickr(const std::string &dataset_dir, const std::string &annotation_file,
+                                             bool decode, const Sampler *sampler,
+                                             const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<FlickrDataset>(StringToChar(dataset_dir), StringToChar(annotation_file), decode, sampler,
+                                         cache);
+}
+
+/// \brief Function to create a FlickrDataset
+/// \notes The generated dataset has two columns ["image", "annotation"]
+/// \param[in] dataset_dir The dataset dir to be read
+/// \param[in] annotation_file The annotation file to be read
+/// \param[in] decode Decode the images after reading.
+/// \param[in] sampler Sampler object used to choose samples from the dataset.
+/// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
+/// \return Shared pointer to the current FlickrDataset
+inline std::shared_ptr<FlickrDataset> Flickr(const std::string &dataset_dir, const std::string &annotation_file,
+                                             bool decode, const std::reference_wrapper<Sampler> sampler,
+                                             const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<FlickrDataset>(StringToChar(dataset_dir), StringToChar(annotation_file), decode, sampler,
+                                         cache);
 }
 
 class ImageFolderDataset : public Dataset {

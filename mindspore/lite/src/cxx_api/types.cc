@@ -22,38 +22,49 @@
 #include "include/api/dual_abi_helper.h"
 #include "src/cxx_api/tensor/tensor_impl.h"
 #include "src/common/log_adapter.h"
+#include "include/version.h"
 
 namespace mindspore {
-namespace {
-constexpr int64_t MAX_MALLOC_SIZE = static_cast<size_t>(2000) * 1024 * 1024;
-}
 class Buffer::Impl {
  public:
-  Impl() : data_() { MS_LOG(ERROR) << "Unsupported feature."; }
+  Impl() : data_() {}
   ~Impl() = default;
-  Impl(const void *data, size_t data_len) { MS_LOG(ERROR) << "Unsupported feature."; }
+  Impl(const void *data, size_t data_len) {
+    if (data != nullptr) {
+      (void)SetData(data, data_len);
+    } else {
+      ResizeData(data_len);
+    }
+  }
 
-  const void *Data() const {
-    MS_LOG(ERROR) << "Unsupported feature.";
-    return nullptr;
-  }
-  void *MutableData() {
-    MS_LOG(ERROR) << "Unsupported feature.";
-    return nullptr;
-  }
-  size_t DataSize() const {
-    MS_LOG(ERROR) << "Unsupported feature.";
-    return 0;
-  }
+  const void *Data() const { return data_.data(); }
+  void *MutableData() { return data_.data(); }
+  size_t DataSize() const { return data_.size(); }
 
   bool ResizeData(size_t data_len) {
-    MS_LOG(ERROR) << "Unsupported feature.";
-    return false;
+    data_.resize(data_len);
+    return true;
   }
 
   bool SetData(const void *data, size_t data_len) {
-    MS_LOG(ERROR) << "Unsupported feature.";
-    return false;
+    ResizeData(data_len);
+    if (DataSize() != data_len) {
+      MS_LOG(ERROR) << "Set data failed, tensor current data size " << DataSize() << " not match data len " << data_len;
+      return false;
+    }
+
+    if (data == nullptr) {
+      return data_len == 0;
+    }
+
+    if (MutableData() == nullptr) {
+      MS_LOG(ERROR) << "Set data failed, data len " << data_len;
+      return false;
+    }
+
+    memcpy(MutableData(), data, data_len);
+
+    return true;
   }
 
  protected:
@@ -72,7 +83,9 @@ bool MSTensor::operator==(std::nullptr_t) const { return impl_ == nullptr; }
 
 bool MSTensor::operator!=(std::nullptr_t) const { return impl_ != nullptr; }
 
-bool MSTensor::operator==(const MSTensor &tensor) const { return impl_->lite_tensor() == tensor.impl_->lite_tensor(); }
+bool MSTensor::operator==(const MSTensor &tensor) const {
+  return impl_ == nullptr ? false : impl_->lite_tensor() == tensor.impl_->lite_tensor();
+}
 
 MSTensor *MSTensor::CreateTensor(const std::vector<char> &name, enum DataType type, const std::vector<int64_t> &shape,
                                  const void *data, size_t data_len) noexcept {
@@ -80,32 +93,31 @@ MSTensor *MSTensor::CreateTensor(const std::vector<char> &name, enum DataType ty
     MS_LOG(ERROR) << "data_len is error.";
     return nullptr;
   }
-  void *new_data = nullptr;
-  if (data != nullptr) {
-    new_data = malloc(data_len);
-    if (new_data == nullptr) {
-      MS_LOG(ERROR) << "Allocate data failed.";
-      return nullptr;
-    }
-    ::memcpy(new_data, data, data_len);
-  }
-  auto impl = Impl::CreateTensorImpl(CharToString(name), type, shape, new_data, data_len);
-  if (impl == nullptr) {
-    MS_LOG(ERROR) << "Allocate tensor impl failed.";
-    if (new_data != nullptr) {
-      free(new_data);
-    }
+  if (data_len > 0 && data == nullptr) {
+    MS_LOG(ERROR) << "Mull data ptr of tensor.";
     return nullptr;
   }
-  auto ms_tensor = new (std::nothrow) MSTensor(impl);
-  if (ms_tensor == nullptr) {
+  auto impl = Impl::CreateTensorImpl(CharToString(name), type, shape, nullptr, data_len);
+  if (impl == nullptr) {
     MS_LOG(ERROR) << "Allocate tensor impl failed.";
-    if (new_data != nullptr) {
-      free(new_data);
-    }
     return nullptr;
   }
   impl->set_own_data(true);
+
+  auto ms_tensor = new (std::nothrow) MSTensor(impl);
+  if (ms_tensor == nullptr) {
+    MS_LOG(ERROR) << "Allocate tensor impl failed.";
+    return nullptr;
+  }
+
+  if (data != nullptr) {
+    if (ms_tensor->MutableData() == nullptr) {
+      MS_LOG(ERROR) << "Allocate data failed.";
+      delete ms_tensor;
+      return nullptr;
+    }
+    ::memcpy(ms_tensor->MutableData(), data, data_len);
+  }
   return ms_tensor;
 }
 
@@ -124,7 +136,14 @@ MSTensor *MSTensor::CreateRefTensor(const std::vector<char> &name, enum DataType
   return ms_tensor;
 }
 
+MSTensor *MSTensor::CreateDevTensor(const std::vector<char> &name, enum DataType type,
+                                    const std::vector<int64_t> &shape, const void *data, size_t data_len) noexcept {
+  MS_LOG(ERROR) << "Unsupported Feature.";
+  return nullptr;
+}
+
 MSTensor *MSTensor::CharStringsToTensor(const std::vector<char> &name, const std::vector<std::vector<char>> &inputs) {
+#ifndef STRING_KERNEL_CLIP
   auto impl = Impl::StringsToTensorImpl(CharToString(name), VectorCharToString(inputs));
   if (impl == nullptr) {
     MS_LOG(ERROR) << "Allocate tensor impl failed.";
@@ -136,15 +155,25 @@ MSTensor *MSTensor::CharStringsToTensor(const std::vector<char> &name, const std
     return nullptr;
   }
   return ms_tensor;
+#else
+  MS_LOG(ERROR) << unsupport_string_tensor_log;
+  return nullptr;
+#endif
 }
 
 std::vector<std::vector<char>> MSTensor::TensorToStringChars(const MSTensor &tensor) {
+#ifndef STRING_KERNEL_CLIP
   if (tensor.impl_ == nullptr) {
     MS_LOG(ERROR) << "Invalid tensor.";
     std::vector<std::vector<char>> empty;
     return empty;
   }
   return VectorStringToChar(Impl::TensorImplToStrings(tensor.impl_));
+#else
+  std::vector<std::vector<char>> empty;
+  MS_LOG(ERROR) << unsupport_string_tensor_log;
+  return empty;
+#endif
 }
 
 MSTensor *MSTensor::Clone() const {
@@ -157,26 +186,27 @@ MSTensor *MSTensor::Clone() const {
     MS_LOG(ERROR) << "Illegal data size of tensor.";
     return nullptr;
   }
-  auto new_data = malloc(data_len);
-  if (new_data == nullptr) {
-    MS_LOG(ERROR) << "Allocate data failed.";
-    return nullptr;
-  }
-  memset(new_data, 0, data_len);
-  auto impl = Impl::CreateTensorImpl(this->Name(), this->DataType(), this->Shape(), new_data, data_len);
+  auto impl = Impl::CreateTensorImpl(this->Name(), this->DataType(), this->Shape(), nullptr, data_len);
   if (impl == nullptr) {
     MS_LOG(ERROR) << "Allocate tensor impl failed.";
-    free(new_data);
     return nullptr;
   }
+  impl->set_own_data(true);
+
   auto ms_tensor = new (std::nothrow) MSTensor(impl);
   if (ms_tensor == nullptr) {
     MS_LOG(ERROR) << "Allocate tensor impl failed.";
-    free(new_data);
     return nullptr;
   }
-  ::memcpy(new_data, impl_->MutableData(), data_len);
-  impl->set_own_data(true);
+
+  if (impl_->Data() != nullptr) {
+    if (ms_tensor->MutableData() == nullptr) {
+      MS_LOG(ERROR) << "Allocate data failed.";
+      delete ms_tensor;
+      return nullptr;
+    }
+    ::memcpy(ms_tensor->MutableData(), impl_->MutableData(), data_len);
+  }
   return ms_tensor;
 }
 
@@ -312,37 +342,75 @@ void MSTensor::SetData(void *data) {
   return impl_->SetData(data);
 }
 
-Buffer::Buffer() : impl_(nullptr) { MS_LOG(ERROR) << "Unsupported feature."; }
-Buffer::Buffer(const void *data, size_t data_len) : impl_(nullptr) { MS_LOG(ERROR) << "Unsupported feature."; }
+std::vector<QuantParam> MSTensor::QuantParams() const {
+  if (impl_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid tensor implement.";
+    return std::vector<QuantParam>{};
+  }
+  return impl_->QuantParams();
+}
+
+void MSTensor::SetQuantParams(std::vector<QuantParam> quant_params) {
+  if (impl_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid tensor implement.";
+    return;
+  }
+  return impl_->SetQuantParams(quant_params);
+}
+
+Buffer::Buffer() : impl_(std::make_shared<Impl>()) {}
+Buffer::Buffer(const void *data, size_t data_len) : impl_(std::make_shared<Impl>(data, data_len)) {}
 Buffer::~Buffer() = default;
 
 Buffer Buffer::Clone() const {
-  MS_LOG(ERROR) << "Unsupported feature.";
-  return Buffer();
+  Buffer ret;
+  if (impl_ == nullptr) {
+    MS_LOG(ERROR) << "impl is nullptr.";
+    return ret;
+  }
+  ret.impl_ = std::make_shared<Impl>(*impl_);
+  return ret;
 }
 
 const void *Buffer::Data() const {
-  MS_LOG(ERROR) << "Unsupported feature.";
-  return nullptr;
+  if (impl_ == nullptr) {
+    MS_LOG(ERROR) << "impl is nullptr.";
+    return nullptr;
+  }
+  return impl_->Data();
 }
 
 void *Buffer::MutableData() {
-  MS_LOG(ERROR) << "Unsupported feature.";
-  return nullptr;
+  if (impl_ == nullptr) {
+    MS_LOG(ERROR) << "impl is nullptr.";
+    return nullptr;
+  }
+  return impl_->MutableData();
 }
 
 size_t Buffer::DataSize() const {
-  MS_LOG(ERROR) << "Unsupported feature.";
-  return 0;
+  if (impl_ == nullptr) {
+    MS_LOG(ERROR) << "impl is nullptr.";
+    return 0;
+  }
+  return impl_->DataSize();
 }
 
 bool Buffer::ResizeData(size_t data_len) {
-  MS_LOG(ERROR) << "Unsupported feature.";
-  return false;
+  if (impl_ == nullptr) {
+    MS_LOG(ERROR) << "impl is nullptr.";
+    return false;
+  }
+  return impl_->ResizeData(data_len);
 }
 
 bool Buffer::SetData(const void *data, size_t data_len) {
-  MS_LOG(ERROR) << "Unsupported feature.";
-  return false;
+  if (impl_ == nullptr) {
+    MS_LOG(ERROR) << "impl is nullptr.";
+    return false;
+  }
+  return impl_->SetData(data, data_len);
 }
+
+std::vector<char> CharVersion() { return StringToChar(lite::Version()); }
 }  // namespace mindspore

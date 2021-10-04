@@ -13,16 +13,18 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 #include "backend/session/executor.h"
 #include "backend/session/executor_manager.h"
 #include <algorithm>
 #include <exception>
 #include <set>
 #include "runtime/device/kernel_runtime_manager.h"
+#include "pipeline/pynative/pynative_profiling.h"
 #include "utils/comm_manager.h"
 #include "utils/scoped_long_running.h"
 #include "pybind_api/ir/tensor_py.h"
-#if (ENABLE_CPU && !_WIN32)
+#if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/ps_cache/ps_cache_manager.h"
 #endif
 
@@ -132,7 +134,8 @@ void RunGraphTask::Run() {
   try {
     session_->LoadInputs(graph_id_, input_tensors_);
     session_->RunGraphImpl(graph_id_, input_tensors_, &outputs_);
-    session_->UpdateOutputTensors(&outputs_, tensor_to_node_);
+    std::map<DeviceAddressPtr, DeviceAddressPtr> new_to_old_device_address;
+    session_->UpdateOutputTensors(&outputs_, tensor_to_node_, &new_to_old_device_address);
   } catch (const std::exception &e) {
     ExecutorManager::Instance().OnEvent(ExecutorEvent::kException);
     MsException::Instance().SetException();
@@ -150,13 +153,17 @@ void RunGraphTask::Run() {
 }
 
 void RunOpTask::Run() {
+  PynativeProfiler::SetForwardTimePoint("ForwardRunOpImpl", "Start");
   MS_EXCEPTION_IF_NULL(session_);
   session_->RunOpImpl(graph_info_, op_run_info_, input_tensors_, &outputs_, tensors_mask_);
+  PynativeProfiler::SetForwardTimePoint("ForwardRunOpImpl", "End");
 }
 
 void RunOpsInGraphTask::Run() {
+  PynativeProfiler::SetBackwardTimePoint("BackwardRunOpsInGraphImpl", "Start");
   MS_EXCEPTION_IF_NULL(session_);
   session_->RunOpsInGraphImpl(graph_id_, input_tensors_, &outputs_);
+  PynativeProfiler::SetBackwardTimePoint("BackwardRunOpsInGraphImpl", "End");
 }
 
 void CreateCommGroupTask::Run() { result_ = CommManager::GetInstance().CreateGroupSync(group_name_, ranks_); }
@@ -207,7 +214,13 @@ void Executor::WorkerLoop() {
     }
     try {
       task->Run();
+      if (task->session_ != nullptr) {
+        task->session_->ReportWarningMessage();
+      }
     } catch (const std::exception &e) {
+      if (task->session_ != nullptr) {
+        task->session_->ReportErrorMessage();
+      }
       ExecutorManager::Instance().OnEvent(ExecutorEvent::kException);
       MsException::Instance().SetException();
     }
@@ -308,7 +321,7 @@ void Executor::RunTask(const std::shared_ptr<Task> &task, bool sync, bool long_r
     if (sync && long_run) {
       mindspore::ScopedLongRunning long_running;
       sync_cond_var_.wait(lock, [this] { return sync_run_task_finished_; });
-    } else if (sync) {
+    } else {
       sync_cond_var_.wait(lock, [this] { return sync_run_task_finished_; });
     }
   }
@@ -374,8 +387,19 @@ void Executor::RunGraphAsync(const SessionPtr &session, const GraphId &graph_id,
   session->CreateOutputTensors(graph_id, inputs, outputs, &task->tensor_to_node_);
   // maintain a copy of output vector
   task->outputs_ = *outputs;
+
+  // Run graph synchronously when the graph require gil.
+  if (graph != nullptr && graph->is_need_gil()) {
+    std::unique_lock<std::mutex> lock(reenter_mutex_);
+    reenter_cond_var_.wait(lock, [&graph] { return graph->IsPreGraphFinished(); });
+    MsException::Instance().CheckException();
+    task->sync_run_ = true;
+    RunTask(task, true, true);
+    return;
+  }
+
   // sync run graph without output tensor(int dataset graph)
-  if (!TensorInVector(outputs) && !graph->HasPostGraph()) {
+  if ((!TensorInVector(outputs) && !graph->HasPostGraph())) {
     task->sync_run_ = true;
     RunTask(task, true, true);
     return;

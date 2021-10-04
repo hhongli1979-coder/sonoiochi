@@ -52,12 +52,13 @@ int Conv2DOpenCLKernel::CheckSpecs() {
     MS_LOG(ERROR) << "Conv2D only supports 1 output Tensor but get " << outputs_num;
     return RET_ERROR;
   }
-
+  CHECK_NULL_RETURN(in_tensors_.at(kInputIndex));
   int input_ndim = in_tensors_.at(kInputIndex)->shape().size();
   if (input_ndim != DIMENSION_4D) {
     MS_LOG(ERROR) << "Conv2D only supports 4D input Tensor but get " << input_ndim << "D.";
     return RET_ERROR;
   }
+  CHECK_NULL_RETURN(out_tensors_.at(kInputIndex));
   int output_ndim = out_tensors_.at(kOutputIndex)->shape().size();
   if (output_ndim != DIMENSION_4D) {
     MS_LOG(ERROR) << "Conv2D only supports 4D output Tensor but get " << output_ndim << "D.";
@@ -65,6 +66,7 @@ int Conv2DOpenCLKernel::CheckSpecs() {
   }
 
   auto *filter_tensor = in_tensors_.at(kWeightIndex);
+  CHECK_NULL_RETURN(filter_tensor);
   int filter_ndim = filter_tensor->shape().size();
   if (filter_ndim != DIMENSION_4D) {
     MS_LOG(ERROR) << "Conv2D only supports 4D filter Tensor but get " << filter_ndim << "D.";
@@ -98,8 +100,11 @@ int Conv2DOpenCLKernel::CheckSpecs() {
 }
 
 int Conv2DOpenCLKernel::Prepare() {
-  InitAttrs();
-  auto ret = BuildKernel();
+  auto ret = InitAttrs();
+  if (ret != RET_OK) {
+    return ret;
+  }
+  ret = BuildKernel();
   if (ret != RET_OK) {
     return ret;
   }
@@ -108,15 +113,22 @@ int Conv2DOpenCLKernel::Prepare() {
     return ret;
   }
   SetGlobalLocal();
-  SetConstArgs();
+  if (SetConstArgs() != RET_OK) {
+    MS_LOG(ERROR) << "SeConstArgs failed.";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
-void Conv2DOpenCLKernel::InitAttrs() {
+int Conv2DOpenCLKernel::InitAttrs() {
+  CHECK_NULL_RETURN(ocl_runtime_);
   use_fp16_ = ocl_runtime_->GetFp16Enable();
   sizeof_FLT_ = use_fp16_ ? sizeof(float16_t) : sizeof(float);
+  CHECK_NULL_RETURN(in_tensors_.front());
+  CHECK_NULL_RETURN(out_tensors_.front());
   auto input_shape = in_tensors_.front()->shape();
   auto output_shape = out_tensors_.front()->shape();
+  CHECK_LESS_RETURN(input_shape.size(), C4NUM);
   batch_size_ = input_shape[0];
   IH_ = input_shape[1];
   IW_ = input_shape[2];
@@ -133,16 +145,17 @@ void Conv2DOpenCLKernel::InitAttrs() {
   }
   CI_SLICES_ = UP_DIV(CI_, CI_TILE);
   CO_SLICES_ = UP_DIV(CO_, CO_TILE);
+  CHECK_NULL_RETURN(param_);
   KH_ = param_->kernel_h_;
   KW_ = param_->kernel_w_;
-  has_bias_ = in_tensors_.size() == INPUT_TENSOR_SIZE_3;
   // note: TILE_HW_ is only used when use_winograd_=true
   TILE_HW_ = UP_DIV(OW_, 4) * UP_DIV(OH_, 4);
+  return RET_OK;
 }
 
 int Conv2DOpenCLKernel::BuildKernel() {
   SetBlockSize();
-  std::string program_name = "conv2d";
+  const std::string program_name = "conv2d";
   std::stringstream kernel_name;
   kernel_name << "Conv2D_H" << block_size_.H << "W" << block_size_.W << "C" << block_size_.C;
   if (filter_type_ == MemType::IMG) {
@@ -245,9 +258,13 @@ void Conv2DOpenCLKernel::SetMaliFp16BlockSize(int task_size_per_cu, bool w_kerne
 }
 
 int Conv2DOpenCLKernel::InitWeights() {
-  InitFilter();
-  if (has_bias_) {
-    InitBias();
+  if (InitFilter() != RET_OK) {
+    MS_LOG(ERROR) << "init filter failed.";
+    return RET_ERROR;
+  }
+  if (InitBias() != RET_OK) {
+    MS_LOG(ERROR) << "init bias failed.";
+    return RET_ERROR;
   }
   return RET_OK;
 }
@@ -300,7 +317,7 @@ void ConvertFilter(void *src, void *dst, TypeId src_dtype, TypeId dst_dtype, Fil
   }
 }
 
-void Conv2DOpenCLKernel::InitFilter() {
+int Conv2DOpenCLKernel::InitFilter() {
   auto allocator = ocl_runtime_->GetAllocator();
 
   // allocate opencl memory: buffer or image2d
@@ -312,14 +329,24 @@ void Conv2DOpenCLKernel::InitFilter() {
     size_t dtype = use_fp16_ ? CL_HALF_FLOAT : CL_FLOAT;
     size = width * height * CO_TILE * sizeof_FLT_;
     packed_filter_ = allocator->Malloc({width, height, dtype});
+    if (packed_filter_ == nullptr) {
+      MS_LOG(ERROR) << "Malloc failed.";
+      return RET_ERROR;
+    }
   } else {
     size = UP_DIV(CO_SLICES_, Ogroup) * KH_ * KW_ * CI_SLICES_ * Ogroup * CI_TILE * CO_TILE * sizeof_FLT_;
     packed_filter_ = allocator->Malloc(size, lite::opencl::MemType::BUF);
+    if (packed_filter_ == nullptr) {
+      MS_LOG(ERROR) << "Malloc failed.";
+      return RET_ERROR;
+    }
   }
 
   // rearrange filter
   auto filter_tensor = in_tensors_.at(1);
+  CHECK_NULL_RETURN(filter_tensor);
   void *src_data = stored_filter_ == nullptr ? filter_tensor->data_c() : stored_filter_;
+  CHECK_NULL_RETURN(src_data);
   auto src_dtype = filter_tensor->data_type();
   auto dst_dtype = use_fp16_ ? kNumberTypeFloat16 : kNumberTypeFloat32;
   std::vector<char> tmp(size, 0);
@@ -333,53 +360,74 @@ void Conv2DOpenCLKernel::InitFilter() {
   if (filter_type_ == MemType::IMG) {
     ocl_runtime_->WriteImage(packed_filter_, tmp.data());
   } else {
-    allocator->MapBuffer(packed_filter_, CL_MAP_WRITE, nullptr, true);
+    if (allocator->MapBuffer(packed_filter_, CL_MAP_WRITE, nullptr, true) == nullptr) {
+      MS_LOG(ERROR) << "Map Buffer failed.";
+      return RET_ERROR;
+    }
     memcpy(packed_filter_, tmp.data(), size);
-    allocator->UnmapBuffer(packed_filter_);
+    if (allocator->UnmapBuffer(packed_filter_) != RET_OK) {
+      MS_LOG(ERROR) << "UnmapBuffer failed.";
+      return RET_ERROR;
+    }
   }
 
   FreeStoredData(stored_filter_);
+  return RET_OK;
 }
 
-void Conv2DOpenCLKernel::InitBias() {
-  auto allocator = ocl_runtime_->GetAllocator();
-
+int Conv2DOpenCLKernel::InitBias() {
   // align bias from C to C4
-  auto bias_tensor = in_tensors_.at(2);
-  void *src_data = stored_bias_ == nullptr ? bias_tensor->data_c() : stored_bias_;
+  auto allocator = ocl_runtime_->GetAllocator();
   size_t packed_bias_size = UP_ROUND(CO_SLICES_, block_size_.C) * CO_TILE * sizeof_FLT_;
   packed_bias_ = allocator->Malloc(packed_bias_size, lite::opencl::MemType::BUF);
+  if (packed_bias_ == nullptr) {
+    MS_LOG(ERROR) << "Malloc failed.";
+    return RET_ERROR;
+  }
 
-  allocator->MapBuffer(packed_bias_, CL_MAP_WRITE, nullptr, true);
+  if (allocator->MapBuffer(packed_bias_, CL_MAP_WRITE, nullptr, true) == nullptr) {
+    MS_LOG(ERROR) << "Map Buffer failed.";
+    return RET_ERROR;
+  }
   memset(packed_bias_, 0x00, packed_bias_size);
-  if (bias_tensor->data_type() == kNumberTypeFloat16) {
-    if (use_fp16_) {
-      memcpy(packed_bias_, src_data, CO_ * sizeof_FLT_);
-    } else {
-      auto packed_bias_fp32 = reinterpret_cast<float *>(packed_bias_);
-      auto origin_bias_fp16 = reinterpret_cast<float16_t *>(src_data);
-      MS_ASSERT(origin_bias_fp16);
-      for (int i = 0; i < CO_; ++i) {
-        packed_bias_fp32[i] = static_cast<float>(origin_bias_fp16[i]);
-      }
-    }
-  } else {
-    if (use_fp16_) {
-      auto packed_bias_fp16 = reinterpret_cast<float16_t *>(packed_bias_);
-      auto origin_bias_fp32 = reinterpret_cast<float *>(src_data);
-      MS_ASSERT(origin_bias_fp32);
-      for (int i = 0; i < CO_; ++i) {
-        packed_bias_fp16[i] = static_cast<float16_t>(origin_bias_fp32[i]);
+  if (in_tensors_.size() == INPUT_TENSOR_SIZE_3) {
+    auto bias_tensor = in_tensors_.at(2);
+    void *src_data = stored_bias_ == nullptr ? bias_tensor->data_c() : stored_bias_;
+    MS_ASSERT(src_data);
+
+    if (bias_tensor->data_type() == kNumberTypeFloat16) {
+      if (use_fp16_) {
+        memcpy(packed_bias_, src_data, CO_ * sizeof_FLT_);
+      } else {
+        auto packed_bias_fp32 = reinterpret_cast<float *>(packed_bias_);
+        auto origin_bias_fp16 = reinterpret_cast<float16_t *>(src_data);
+        MS_ASSERT(origin_bias_fp16);
+        for (int i = 0; i < CO_; ++i) {
+          packed_bias_fp32[i] = static_cast<float>(origin_bias_fp16[i]);
+        }
       }
     } else {
-      memcpy(packed_bias_, src_data, CO_ * sizeof_FLT_);
+      if (use_fp16_) {
+        auto packed_bias_fp16 = reinterpret_cast<float16_t *>(packed_bias_);
+        auto origin_bias_fp32 = reinterpret_cast<float *>(src_data);
+        MS_ASSERT(origin_bias_fp32);
+        for (int i = 0; i < CO_; ++i) {
+          packed_bias_fp16[i] = static_cast<float16_t>(origin_bias_fp32[i]);
+        }
+      } else {
+        memcpy(packed_bias_, src_data, CO_ * sizeof_FLT_);
+      }
     }
   }
-  allocator->UnmapBuffer(packed_bias_);
+  if (allocator->UnmapBuffer(packed_bias_) != RET_OK) {
+    MS_LOG(ERROR) << "UnmapBuffer failed.";
+    return RET_ERROR;
+  }
   FreeStoredData(stored_bias_);
+  return RET_OK;
 }
 
-void Conv2DOpenCLKernel::SetConstArgs() {
+int Conv2DOpenCLKernel::SetConstArgs() {
   cl_int4 input_shape = {batch_size_, IH_, IW_, CI_SLICES_};
   cl_int4 output_shape = {batch_size_, OH_, OW_, CO_SLICES_};
   cl_int4 kernel_stride = {KH_, KW_, param_->stride_h_, param_->stride_w_};
@@ -387,15 +435,43 @@ void Conv2DOpenCLKernel::SetConstArgs() {
   cl_int2 dilation = {param_->dilation_h_, param_->dilation_w_};
 
   int arg_cn = 2;
-  ocl_runtime_->SetKernelArg(kernel_, arg_cn++, packed_filter_, filter_type_);
-  ocl_runtime_->SetKernelArg(kernel_, arg_cn++, packed_bias_, MemType::BUF);
-  ocl_runtime_->SetKernelArg(kernel_, arg_cn++, input_shape);
-  ocl_runtime_->SetKernelArg(kernel_, arg_cn++, output_shape);
-  ocl_runtime_->SetKernelArg(kernel_, arg_cn++, kernel_stride);
-  ocl_runtime_->SetKernelArg(kernel_, arg_cn++, pad);
-  ocl_runtime_->SetKernelArg(kernel_, arg_cn++, dilation);
-  ocl_runtime_->SetKernelArg(kernel_, arg_cn++, param_->act_type_);
-  ocl_runtime_->SetKernelArg(kernel_, arg_cn, alpha_);
+  if (ocl_runtime_->SetKernelArg(kernel_, arg_cn++, packed_filter_, filter_type_) != CL_SUCCESS) {
+    MS_LOG(ERROR) << "SetKernelArg failed.";
+    return RET_ERROR;
+  }
+  if (ocl_runtime_->SetKernelArg(kernel_, arg_cn++, packed_bias_, MemType::BUF) != CL_SUCCESS) {
+    MS_LOG(ERROR) << "SetKernelArg failed.";
+    return RET_ERROR;
+  }
+  if (ocl_runtime_->SetKernelArg(kernel_, arg_cn++, input_shape) != CL_SUCCESS) {
+    MS_LOG(ERROR) << "SetKernelArg failed.";
+    return RET_ERROR;
+  }
+  if (ocl_runtime_->SetKernelArg(kernel_, arg_cn++, output_shape) != CL_SUCCESS) {
+    MS_LOG(ERROR) << "SetKernelArg failed.";
+    return RET_ERROR;
+  }
+  if (ocl_runtime_->SetKernelArg(kernel_, arg_cn++, kernel_stride) != CL_SUCCESS) {
+    MS_LOG(ERROR) << "SetKernelArg failed.";
+    return RET_ERROR;
+  }
+  if (ocl_runtime_->SetKernelArg(kernel_, arg_cn++, pad) != CL_SUCCESS) {
+    MS_LOG(ERROR) << "SetKernelArg failed.";
+    return RET_ERROR;
+  }
+  if (ocl_runtime_->SetKernelArg(kernel_, arg_cn++, dilation) != CL_SUCCESS) {
+    MS_LOG(ERROR) << "SetKernelArg failed.";
+    return RET_ERROR;
+  }
+  if (ocl_runtime_->SetKernelArg(kernel_, arg_cn++, param_->act_type_) != CL_SUCCESS) {
+    MS_LOG(ERROR) << "SetKernelArg failed.";
+    return RET_ERROR;
+  }
+  if (ocl_runtime_->SetKernelArg(kernel_, arg_cn, alpha_) != CL_SUCCESS) {
+    MS_LOG(ERROR) << "SetKernelArg failed.";
+    return RET_ERROR;
+  }
+  return RET_OK;
 }
 
 void Conv2DOpenCLKernel::SetGlobalLocal() {
@@ -429,9 +505,18 @@ void Conv2DOpenCLKernel::SetGlobalLocal() {
 
 int Conv2DOpenCLKernel::Run() {
   MS_LOG(DEBUG) << this->name() << " Running!";
-  ocl_runtime_->SetKernelArg(kernel_, 0, in_tensors_.front()->data_c());
-  ocl_runtime_->SetKernelArg(kernel_, 1, out_tensors_.front()->data_c());
-  ocl_runtime_->RunKernel(kernel_, global_range_, local_range_, nullptr, &event_);
+  if (ocl_runtime_->SetKernelArg(kernel_, 0, in_tensors_.front()->data_c()) != CL_SUCCESS) {
+    MS_LOG(ERROR) << "SetKernelArg failed.";
+    return RET_ERROR;
+  }
+  if (ocl_runtime_->SetKernelArg(kernel_, 1, out_tensors_.front()->data_c()) != CL_SUCCESS) {
+    MS_LOG(ERROR) << "SetKernelArg failed.";
+    return RET_ERROR;
+  }
+  if (ocl_runtime_->RunKernel(kernel_, global_range_, local_range_, nullptr, &event_) != RET_OK) {
+    MS_LOG(ERROR) << "RunKernel failed.";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
@@ -577,33 +662,18 @@ kernel::InnerKernel *OpenCLConv2DCreator(const std::vector<lite::Tensor *> &inpu
   kernel::OpenCLKernel *kernel = nullptr;
   auto shape = outputs.front()->shape();
   bool infer_shape_done = std::find(shape.begin(), shape.end(), -1) == shape.end();
-  if (infer_shape_done && UseFcReplaceConv(inputs, outputs, conv_param)) {
-    auto *fc_param = CreateFcParam(conv_param, inputs);
-    kernel = new (std::nothrow)
-      FullConnectionOpenCLKernel(fc_param, inputs, outputs, static_cast<const lite::InnerContext *>(ctx));
-    if (kernel == nullptr) {
-      MS_LOG(ERROR) << "Create FullConnection kernel failed.";
-      free(fc_param);
-      free(conv_param);
-      return nullptr;
-    } else {
-      free(conv_param);
-      MS_LOG(INFO) << "use FullConnection to replace Convolution.";
-    }
-  } else {
-    if (infer_shape_done && UseWinograd4x4To6x6(conv_param, inputs, outputs)) {
-      MS_LOG(DEBUG) << "use Winograd algorithm.";
-      kernel = new (std::nothrow) WinogradOpenCLKernel(reinterpret_cast<OpParameter *>(conv_param), inputs, outputs,
-                                                       static_cast<const lite::InnerContext *>(ctx));
-    } else {
-      kernel = new (std::nothrow) Conv2DOpenCLKernel(reinterpret_cast<OpParameter *>(conv_param), inputs, outputs,
+  if (infer_shape_done && UseWinograd4x4To6x6(conv_param, inputs, outputs)) {
+    MS_LOG(DEBUG) << "use Winograd algorithm.";
+    kernel = new (std::nothrow) WinogradOpenCLKernel(reinterpret_cast<OpParameter *>(conv_param), inputs, outputs,
                                                      static_cast<const lite::InnerContext *>(ctx));
-    }
-    if (kernel == nullptr) {
-      MS_LOG(ERROR) << "Create Convolution kernel failed.";
-      free(conv_param);
-      return nullptr;
-    }
+  } else {
+    kernel = new (std::nothrow) Conv2DOpenCLKernel(reinterpret_cast<OpParameter *>(conv_param), inputs, outputs,
+                                                   static_cast<const lite::InnerContext *>(ctx));
+  }
+  if (kernel == nullptr) {
+    MS_LOG(ERROR) << "Create Convolution kernel failed.";
+    free(conv_param);
+    return nullptr;
   }
   if (!infer_shape_done) {
     auto ret = reinterpret_cast<Conv2DOpenCLKernel *>(kernel)->StoreConstData();

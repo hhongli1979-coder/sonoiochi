@@ -26,6 +26,7 @@
 #include "acl/acl_tdt.h"
 #include "runtime/dev.h"
 #include "toolchain/plog.h"
+#include "common/util/error_manager/error_manager.h"
 #endif
 #ifdef ENABLE_GE
 #include "transform/graph_ir/df_graph_manager.h"
@@ -37,6 +38,8 @@ namespace context {
 #ifdef ENABLE_GE
 using mindspore::transform::DfGraphManager;
 #endif
+
+constexpr auto kUnknowErrorString = "Unknown error occurred";
 
 #ifndef NO_DLIB
 // Open tdt dataset
@@ -81,13 +84,17 @@ bool OpenTsd(const std::shared_ptr<MsContext> &ms_context_ptr) {
   }
 
   MS_LOG(INFO) << "Device id = " << device_id << ", rank size = " << rank_size << ".";
-  auto ret = rtSetDevice(device_id);
+  auto ret = rtSetDevice(static_cast<int32_t>(device_id));
   if (ret != RT_ERROR_NONE) {
+    const std::string &error_message = ErrorManager::GetInstance().GetErrorMessage();
+    if (!error_message.empty() && error_message.find(kUnknowErrorString) == std::string::npos) {
+      MS_LOG(ERROR) << "Ascend error occurred, error message:\n" << error_message;
+    }
     MS_LOG(EXCEPTION) << "Device " << device_id << " call rtSetDevice failed, ret[" << static_cast<int>(ret) << "]";
   }
   ms_context_ptr->increase_param<uint32_t>(MS_CTX_TSD_REF);
 #ifdef ENABLE_TDTQUE
-  auto thread_crt = [](std::string &path, acltdtChannelHandle *acl_handle) {
+  auto thread_crt = [](const std::string &path, const acltdtChannelHandle *acl_handle) {
     return std::thread(TensorPrint(path, acl_handle));
   };
   ms_context_ptr->CreateTensorPrintThread(thread_crt);
@@ -111,8 +118,12 @@ bool CloseTsd(const std::shared_ptr<MsContext> &ms_context_ptr, bool force) {
     ms_context_ptr->DestroyTensorPrintThread();
 #endif
     uint32_t device_id = ms_context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-    auto ret = rtDeviceReset(device_id);
+    auto ret = rtDeviceReset(static_cast<int32_t>(device_id));
     if (ret != RT_ERROR_NONE) {
+      const std::string &error_message = ErrorManager::GetInstance().GetErrorMessage();
+      if (!error_message.empty() && error_message.find(kUnknowErrorString) == std::string::npos) {
+        MS_LOG(ERROR) << "Ascend error occurred, error message:\n" << error_message;
+      }
       MS_LOG(EXCEPTION) << "Device " << device_id << " call rtDeviceReset failed, ret[" << static_cast<int>(ret) << "]";
       return false;
     }
@@ -212,9 +223,9 @@ void GetGeOptions(const std::shared_ptr<MsContext> &ms_context_ptr, std::map<std
 
   // Enable auto mixed precision according to the context options
   if (ms_context_ptr->get_param<bool>(MS_CTX_ENABLE_AUTO_MIXED_PRECISION)) {
-    (*ge_options)["ge.exec.precision_mode"] = "allow_mix_precision";
-  } else {
     (*ge_options)["ge.exec.precision_mode"] = "allow_fp32_to_fp16";
+  } else {
+    (*ge_options)["ge.exec.precision_mode"] = "force_fp16";
   }
   // Disable the global variable acc, only enable it while adding training graph in pipeline
   (*ge_options)["ge.exec.variable_acc"] = "0";
@@ -362,6 +373,8 @@ struct DeviceTypeSetRegister {
 #endif
     });
   }
+  DeviceTypeSetRegister(DeviceTypeSetRegister &) = delete;
+  DeviceTypeSetRegister &operator=(const DeviceTypeSetRegister &) = delete;
   ~DeviceTypeSetRegister() = default;
 } device_type_set_regsiter;
 }  // namespace context

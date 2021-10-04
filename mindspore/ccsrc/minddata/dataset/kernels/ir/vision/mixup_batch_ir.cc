@@ -25,11 +25,8 @@
 
 namespace mindspore {
 namespace dataset {
-
 namespace vision {
-
 #ifndef ENABLE_ANDROID
-
 // MixUpOperation
 MixUpBatchOperation::MixUpBatchOperation(float alpha) : alpha_(alpha) {}
 
@@ -49,8 +46,14 @@ Status MixUpBatchOperation::to_json(nlohmann::json *out_json) {
   return Status::OK();
 }
 
-#endif
+Status MixUpBatchOperation::from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation) {
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("alpha") != op_params.end(), "Failed to find alpha");
+  float alpha = op_params["alpha"];
+  *operation = std::make_shared<vision::MixUpBatchOperation>(alpha);
+  return Status::OK();
+}
 
+#endif
 }  // namespace vision
 }  // namespace dataset
 }  // namespace mindspore

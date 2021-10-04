@@ -34,6 +34,17 @@ ConvolutionBaseNPUOp::~ConvolutionBaseNPUOp() {
   }
 }
 
+void ConvolutionBaseNPUOp::FreeTmpWeight() {
+  if (fp32_weight_ != nullptr) {
+    free(fp32_weight_);
+    fp32_weight_ = nullptr;
+  }
+  if (nchw_weight_ != nullptr) {
+    free(nchw_weight_);
+    nchw_weight_ = nullptr;
+  }
+}
+
 int ConvolutionBaseNPUOp::InitWeightConst(const std::vector<mindspore::MSTensor> &inputs) {
   weight_ = new (std::nothrow) hiai::op::Const(name_ + "_w");
   if (weight_ == nullptr) {
@@ -41,45 +52,54 @@ int ConvolutionBaseNPUOp::InitWeightConst(const std::vector<mindspore::MSTensor>
     return RET_ERROR;
   }
   auto w_shape = inputs[1].Shape();
-  auto origin_data = inputs[1].Data().get();
-  float *fp32_data = nullptr;
-  if (inputs[1].DataType() == DataType::kNumberTypeFloat16) {
-#ifdef ENABLE_ARM64
-    fp32_data = reinterpret_cast<float *>(malloc(inputs[1].ElementNum() * sizeof(float)));
-    // fp16->fp32
-    Float16ToFloat32(reinterpret_cast<const float16_t *>(origin_data), reinterpret_cast<float *>(fp32_data),
-                     inputs[1].ElementNum());
-#else
-    MS_LOG(ERROR) << "This platform does not support fp16.";
-    return RET_ERROR;
-#endif
-  }
-  auto nchw_data = reinterpret_cast<float *>(malloc(inputs[1].ElementNum() * sizeof(float)));
-  if (nchw_data == nullptr) {
+  auto origin_weight = inputs[1].Data().get();
+  MS_ASSERT(origin_weight);
+
+  nchw_weight_ = reinterpret_cast<float *>(malloc(inputs[1].ElementNum() * sizeof(float)));
+  if (nchw_weight_ == nullptr) {
     MS_LOG(ERROR) << "Malloc buffer failed.";
     return RET_ERROR;
   }
+
   if (inputs[1].DataType() == DataType::kNumberTypeFloat16) {
-    PackNHWCToNCHWFp32(fp32_data, nchw_data, w_shape[0], w_shape[1] * w_shape[2], w_shape[3]);
+#ifdef ENABLE_ARM64
+    fp32_weight_ = reinterpret_cast<float *>(malloc(inputs[1].ElementNum() * sizeof(float)));
+    if (fp32_weight_ == nullptr) {
+      MS_LOG(ERROR) << "Malloc buffer failed.";
+      FreeTmpWeight();
+      return RET_ERROR;
+    }
+    // weight fp16->fp32
+    Float16ToFloat32(reinterpret_cast<const float16_t *>(origin_weight), reinterpret_cast<float *>(fp32_weight_),
+                     inputs[1].ElementNum());
+    PackNHWCToNCHWFp32(fp32_weight_, nchw_weight_, w_shape[NHWC_N], w_shape[NHWC_H] * w_shape[NHWC_W], w_shape[NHWC_C]);
+#else
+    MS_LOG(ERROR) << "This platform does not support fp16.";
+    FreeTmpWeight();
+    return RET_ERROR;
+#endif
   } else if (inputs[1].DataType() == DataType::kNumberTypeFloat32) {
-    PackNHWCToNCHWFp32(origin_data, nchw_data, w_shape[0], w_shape[1] * w_shape[2], w_shape[3]);
+    PackNHWCToNCHWFp32(origin_weight, nchw_weight_, w_shape[NHWC_N], w_shape[NHWC_H] * w_shape[NHWC_W],
+                       w_shape[NHWC_C]);
   } else {
     MS_LOG(ERROR) << "Unsupported data type of weight tensor for npu convolution.";
+    FreeTmpWeight();
     return RET_ERROR;
   }
 
-  std::shared_ptr<ge::Tensor> weight_tensor = std::shared_ptr<ge::Tensor>(new (std::nothrow) ge::Tensor());
+  auto weight_tensor = std::make_shared<ge::Tensor>();
   if (weight_tensor == nullptr) {
     MS_LOG(ERROR) << "new weight_tensor failed.";
+    FreeTmpWeight();
     return RET_ERROR;
   }
-  ge::TensorDesc tensor_desc(ConverterToNPUShape({w_shape[0], w_shape[3], w_shape[1], w_shape[2]}), ge::FORMAT_NCHW,
-                             ConverterToNPUDataType(inputs[1].DataType()));
+  ge::TensorDesc tensor_desc(ConverterToNPUShape({w_shape[NHWC_N], w_shape[NHWC_C], w_shape[NHWC_H], w_shape[NHWC_W]}),
+                             ge::FORMAT_NCHW, ConverterToNPUDataType(inputs[1].DataType()));
   weight_tensor->SetTensorDesc(tensor_desc);
-  weight_tensor->SetData(reinterpret_cast<const uint8_t *>(nchw_data), inputs[1].ElementNum() * sizeof(float));
+  weight_tensor->SetData(reinterpret_cast<const uint8_t *>(nchw_weight_), inputs[1].ElementNum() * sizeof(float));
 
   weight_->set_attr_value(weight_tensor);
-  free(nchw_data);
+  FreeTmpWeight();
   return RET_OK;
 }
 
@@ -90,7 +110,7 @@ int ConvolutionBaseNPUOp::InitBiasConst(const std::vector<mindspore::MSTensor> &
       MS_LOG(ERROR) << "New bias const failed.";
       return RET_ERROR;
     }
-    std::shared_ptr<ge::Tensor> bias_tensor = ConverterToNPUTensor(inputs[2]);
+    std::shared_ptr<ge::Tensor> bias_tensor = ConverterToNPUTensor(inputs[BIAS_INDEX]);
     if (bias_tensor == nullptr) {
       MS_LOG(ERROR) << "Get bias_tensor failed.";
       return RET_ERROR;
@@ -107,14 +127,12 @@ int ConvolutionBaseNPUOp::SetActivation(const ge::Operator *input, schema::Activ
     return RET_ERROR;
   }
   act_->set_input_x(*input);
-  if (act_type == schema::ActivationType_RELU) {
-    act_->set_attr_mode(1);
-  } else if (act_type == schema::ActivationType_RELU6) {
-    act_->set_attr_mode(14);
-  } else {
-    MS_LOG(ERROR) << "Unsupported activation type for convolution.";
+  auto act_mode = ConverterToNPUActivationMode(act_type);
+  if (act_mode == ACTIVATION_INVALID) {
+    MS_LOG(ERROR) << "Unsupported activation type for convolution op " << name_;
     return RET_ERROR;
   }
+  act_->set_attr_mode(act_mode);
   return RET_OK;
 }
 }  // namespace mindspore

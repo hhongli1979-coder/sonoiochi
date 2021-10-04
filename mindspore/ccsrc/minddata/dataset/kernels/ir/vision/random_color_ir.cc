@@ -26,9 +26,7 @@
 
 namespace mindspore {
 namespace dataset {
-
 namespace vision {
-
 #ifndef ENABLE_ANDROID
 // RandomColorOperation.
 RandomColorOperation::RandomColorOperation(float t_lb, float t_ub) : t_lb_(t_lb), t_ub_(t_ub) { random_op_ = true; }
@@ -65,8 +63,17 @@ Status RandomColorOperation::to_json(nlohmann::json *out_json) {
   return Status::OK();
 }
 
-#endif
+Status RandomColorOperation::from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation) {
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("degrees") != op_params.end(), "Failed to find degrees");
+  std::vector<float> degrees = op_params["degrees"];
+  CHECK_FAIL_RETURN_UNEXPECTED(degrees.size() == 2, "The number of degrees should be 2");
+  float t_lb = degrees[0];
+  float t_ub = degrees[1];
+  *operation = std::make_shared<vision::RandomColorOperation>(t_lb, t_ub);
+  return Status::OK();
+}
 
+#endif
 }  // namespace vision
 }  // namespace dataset
 }  // namespace mindspore

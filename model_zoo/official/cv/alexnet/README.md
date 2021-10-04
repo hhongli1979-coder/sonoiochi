@@ -1,25 +1,27 @@
 # Contents
 
-- [AlexNet Description](#alexnet-description)
-- [Model Architecture](#model-architecture)
-- [Dataset](#dataset)
-- [Environment Requirements](#environment-requirements)
-- [Quick Start](#quick-start)
-- [Script Description](#script-description)
-    - [Script and Sample Code](#script-and-sample-code)
-    - [Script Parameters](#script-parameters)
-    - [Training Process](#training-process)
-        - [Training](#training)
-    - [Evaluation Process](#evaluation-process)
-        - [Evaluation](#evaluation)
+- [Contents](#contents)
+    - [AlexNet Description](#alexnet-description)
+    - [Model Architecture](#model-architecture)
+    - [Dataset](#dataset)
+    - [Environment Requirements](#environment-requirements)
+    - [Quick Start](#quick-start)
+    - [Script Description](#script-description)
+        - [Script and Sample Code](#script-and-sample-code)
+        - [Script Parameters](#script-parameters)
+        - [Training Process](#training-process)
+            - [Training](#training)
+        - [Evaluation Process](#evaluation-process)
+            - [Evaluation](#evaluation)
     - [Inference Process](#inference-process)
         - [Export MindIR](#export-mindir)
         - [Infer on Ascend310](#infer-on-ascend310)
         - [Result](#result)
-- [Model Description](#model-description)
-    - [Performance](#performance)
-        - [Evaluation Performance](#evaluation-performance)
-- [ModelZoo Homepage](#modelzoo-homepage)
+    - [Model Description](#model-description)
+        - [Performance](#performance)
+            - [Evaluation Performance](#evaluation-performance)
+    - [Description of Random Situation](#description-of-random-situation)
+    - [ModelZoo Homepage](#modelzoo-homepage)
 
 ## [AlexNet Description](#contents)
 
@@ -66,9 +68,12 @@ After installing MindSpore via the official website, you can start training and 
 
 ```python
 # enter script dir, train AlexNet
-sh run_standalone_train_ascend.sh [DATA_PATH] [CKPT_SAVE_PATH]
+bash run_standalone_train_ascend.sh [DATA_PATH] [CKPT_SAVE_PATH]
+# example: bash run_standalone_train_ascend.sh /home/DataSet/Cifar10/cifar-10-batches-bin/ /home/model/alexnet/ckpt/
+
 # enter script dir, evaluate AlexNet
-sh run_standalone_eval_ascend.sh [DATA_PATH] [CKPT_NAME]
+bash run_standalone_eval_ascend.sh [DATA_PATH] [CKPT_NAME]
+# example: bash run_standalone_eval_ascend.sh /home/DataSet/cifar10/cifar-10-verify-bin /home/model/cv/alxnet/ckpt/checkpoint_alexnet-1_1562.ckpt
 ```
 
 - Running on [ModelArts](https://support.huaweicloud.com/modelarts/)
@@ -226,7 +231,7 @@ Major parameters in train.py and config.py as follows:
   ```bash
   python train.py --config_path default_config.yaml --data_path cifar-10-batches-bin --ckpt_path ckpt > log 2>&1 &
   # or enter script dir, and run the script
-  sh run_standalone_train_ascend.sh cifar-10-batches-bin ckpt
+  bash run_standalone_train_ascend.sh /home/DataSet/Cifar10/cifar-10-batches-bin/ /home/model/alexnet/ckpt/
   ```
 
   After training, the loss value will be achieved as follows:
@@ -248,7 +253,7 @@ Major parameters in train.py and config.py as follows:
   ```bash
   python train.py --config_path default_config.yaml --device_target "GPU" --data_path cifar-10-batches-bin --ckpt_path ckpt > log 2>&1 &
   # or enter script dir, and run the script
-  sh run_standalone_train_for_gpu.sh cifar-10-batches-bin ckpt
+  bash run_standalone_train_for_gpu.sh cifar-10-batches-bin ckpt
   ```
 
   After training, the loss value will be achieved as follows:
@@ -273,7 +278,7 @@ Before running the command below, please check the checkpoint path used for eval
   ```bash
   python eval.py --config_path default_config.yaml --data_path cifar-10-verify-bin --ckpt_path ckpt/checkpoint_alexnet-1_1562.ckpt > eval_log.txt 2>&1 &
   # or enter script dir, and run the script
-  sh run_standalone_eval_ascend.sh cifar-10-verify-bin ckpt/checkpoint_alexnet-1_1562.ckpt
+  bash run_standalone_eval_ascend.sh cifar-10-verify-bin ckpt/checkpoint_alexnet-1_1562.ckpt
   ```
 
   You can view the results through the file "eval_log". The accuracy of the test dataset will be as follows:
@@ -288,7 +293,7 @@ Before running the command below, please check the checkpoint path used for eval
   ```bash
   python eval.py --config_path default_config.yaml --device_target "GPU" --data_path cifar-10-verify-bin --ckpt_path ckpt/checkpoint_alexnet-30_1562.ckpt > eval_log 2>&1 &
   # or enter script dir, and run the script
-  sh run_standalone_eval_for_gpu.sh cifar-10-verify-bin ckpt/checkpoint_alexnet-30_1562.ckpt
+  bash run_standalone_eval_for_gpu.sh cifar-10-verify-bin ckpt/checkpoint_alexnet-30_1562.ckpt
   ```
 
   You can view the results through the file "eval_log". The accuracy of the test dataset will be as follows:
@@ -406,8 +411,8 @@ Inference result is saved in current path, you can find result like this in acc.
 | Parameters                 | Ascend                                                      | GPU                                              |
 | -------------------------- | ------------------------------------------------------------| -------------------------------------------------|
 | Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8             | NV SMX2 V100-32G                                 |
-| uploaded Date              | 06/09/2020 (month/day/year)                                 | 17/09/2020 (month/day/year)                      |
-| MindSpore Version          | 1.0.0                                                  | 0.7.0-beta                                       |
+| uploaded Date              | 07/05/2021 (month/day/year)                                 | 17/09/2020 (month/day/year)                      |
+| MindSpore Version          | 1.2.1                                                       | 1.2.1                                              |
 | Dataset                    | CIFAR-10                                                    | CIFAR-10                                         |
 | Training Parameters        | epoch=30, steps=1562, batch_size = 32, lr=0.002             | epoch=30, steps=1562, batch_size = 32, lr=0.002  |
 | Optimizer                  | Momentum                                                    | Momentum                                         |

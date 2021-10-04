@@ -37,6 +37,7 @@
 #include "debug/debugger/debugger.h"
 #endif
 #include "runtime/hardware/device_context.h"
+#include "backend/session/pynative_task_manager.h"
 
 namespace mindspore {
 namespace runtime {
@@ -86,7 +87,6 @@ struct GraphOutputInfo {
   std::vector<tensor::TensorPtr> graph_output_tensors;
 };
 
-using OpRunInfoPtr = std::shared_ptr<OpRunInfo>;
 using KernelMapTensor = std::map<session::KernelWithIndex, BaseRef, session::KernelWithIndexCmp>;
 class Executor;
 
@@ -147,9 +147,12 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
   std::shared_ptr<KernelGraph> ConstructSingleOpGraph(const OpRunInfo &op_run_info,
                                                       const std::vector<tensor::TensorPtr> &input_tensors,
                                                       const std::vector<int64_t> &tensors_mask, bool is_ascend = false);
-  void EraseValueNodeTensor(const std::vector<int64_t> &tensors_mask, std::vector<tensor::TensorPtr> *input_tensors);
+  void EraseValueNodeTensor(const std::vector<int64_t> &tensors_mask,
+                            std::vector<tensor::TensorPtr> *input_tensors) const;
   void RunOpRemoveNopNode(const KernelGraphPtr &kernel_graph) const;
-  void RunOpHideNopNode(const KernelGraphPtr &kernel_graph) const;
+  static void RunOpHideNopNode(const KernelGraphPtr &kernel_graph);
+  virtual void ReportWarningMessage() {}
+  virtual void ReportErrorMessage() {}
 #ifdef ENABLE_DEBUGGER
   // set debugger
   void SetDebugger() {
@@ -174,12 +177,11 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
   void HandleInternalOutput(const AnfNodePtr &input_front_node, const AnfNodePtr &backend_node,
                             const FuncGraphManagerPtr &front_func_graph_manager,
                             const std::shared_ptr<KernelGraph> &backend_graph);
-  std::string AddPartialParametersMap(const FuncGraphManagerPtr &front_func_graph_manager,
-                                      const AnfNodePtr &partial_node);
+  std::string AddPartialParametersMap(const AnfNodePtr &partial_node);
   void GetParameterIndex(const KernelGraph *graph, const std::vector<tensor::TensorPtr> &inputs,
                          std::map<AnfNodePtr, size_t> *parameter_index);
   void CreateOutputPlaceholder(const KernelGraphPtr &kernel_graph, const std::vector<tensor::TensorPtr> &input_tensors,
-                               VectorRef *outputs,
+                               VectorRef *const outputs,
                                std::map<KernelWithIndex, std::vector<std::vector<size_t>>> *output_indexes);
   void GetRefCount(const KernelGraph *graph, std::map<KernelWithIndex, size_t> *ref_count);
   void HandleOpInputs(const std::set<KernelWithIndex> &input_kernel, std::map<KernelWithIndex, size_t> *ref_count,
@@ -187,7 +189,8 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
 
   void HandleOpOutputs(const AnfNodePtr &kernel, const VectorRef &op_outputs,
                        const std::map<KernelWithIndex, size_t> &ref_count,
-                       std::map<KernelWithIndex, tensor::TensorPtr> *op_output_map, GraphOutputInfo *graph_output_info);
+                       std::map<KernelWithIndex, tensor::TensorPtr> *op_output_map,
+                       GraphOutputInfo *const graph_output_info);
 
  protected:
   friend class Executor;
@@ -202,8 +205,12 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
   virtual void CreateOutputTensors(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &input_tensors,
                                    VectorRef *outputs,
                                    std::map<tensor::TensorPtr, session::KernelWithIndex> *tensor_to_node);
+  // When the device address of the node is used as the output of the graph, the device address will be passed
+  // to the output tensor, and the output node will recreate a new device address. This third parameter records
+  // the relationship between the new and old device address.
   virtual void UpdateOutputTensors(const VectorRef *outputs,
-                                   const std::map<tensor::TensorPtr, session::KernelWithIndex> &tensor_to_node);
+                                   const std::map<tensor::TensorPtr, session::KernelWithIndex> &tensor_to_node,
+                                   std::map<DeviceAddressPtr, DeviceAddressPtr> *);
   virtual void UnifyMindIR(const KernelGraphPtr &graph);
   virtual void FinalOptimize(const KernelGraphPtr &graph) const;
   virtual GraphId CompileGraphImpl(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) { return 0; }
@@ -215,12 +222,17 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
                                 const std::vector<tensor::TensorPtr> &inputs, VectorRef *const outputs) {}
   virtual void ExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_graph) {}
   void RunGraphImpl(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs);
-  virtual void BuildOpImpl(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
-                           const std::vector<tensor::TensorPtr> &input_tensors,
-                           const std::vector<int64_t> &tensors_mask) {}
+  virtual KernelGraphPtr BuildOpImpl(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
+                                     const std::vector<tensor::TensorPtr> &input_tensors,
+                                     const std::vector<int64_t> &tensors_mask) {
+    return nullptr;
+  }
   virtual void RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info,
                          std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
                          const std::vector<int64_t> &tensors_mask) {}
+  virtual void RunOpImplOrigin(const GraphInfo &graph_info, OpRunInfo *op_run_info,
+                               std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
+                               const std::vector<int64_t> &tensors_mask) {}
   void RunOpsInGraphImpl(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs);
   virtual void BuildOpsInGraph(const GraphId &graph_id, const std::map<AnfNodePtr, size_t> &parameter_index,
                                const std::vector<tensor::TensorPtr> &graph_inputs,
@@ -237,10 +249,13 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
     LoadInputData(kernel_graph, inputs_const);
   }
 
+  virtual void ExecuteAllTaskInQueue() {}
+
   virtual void LoadInputData(const std::shared_ptr<KernelGraph> &kernel_graph,
                              const std::vector<tensor::TensorPtr> &inputs_const) const {}
   void UpdateOutputs(const std::shared_ptr<KernelGraph> &kernel_graph, VectorRef *const outputs,
-                     const std::vector<tensor::TensorPtr> &input_tensors) const;
+                     const std::vector<tensor::TensorPtr> &input_tensors,
+                     std::map<tensor::TensorPtr, session::KernelWithIndex> *tensor_to_node) const;
   void UpdateOutputAbstract(const std::shared_ptr<KernelGraph> &kernel_graph, OpRunInfo *op_run_info) const;
   void Summary(KernelGraph *graph);
   // create graph output for RunOp
@@ -262,7 +277,7 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
                                             const std::map<KernelWithIndex, tensor::TensorPtr> &op_output,
                                             const std::map<AnfNodePtr, size_t> &parameter_index,
                                             const std::vector<tensor::TensorPtr> &graph_inputs,
-                                            InputTensorInfo *input_tensor_info, size_t input_index);
+                                            InputTensorInfo *const input_tensor_info, size_t input_index);
 
   // create a new kernel graph and update the graph sum
   KernelGraphPtr NewKernelGraph();

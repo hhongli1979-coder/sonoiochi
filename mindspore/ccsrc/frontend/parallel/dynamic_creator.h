@@ -202,6 +202,10 @@ REGISTER(Conv2DTransposeInfo);
 REGISTER(BatchNormInfo);
 REGISTER(MaxPoolInfo);
 REGISTER(AvgPoolInfo);
+REGISTER(GatherDInfo);
+REGISTER(ReduceAnyInfo);
+REGISTER(MatmulDDSInfo);
+REGISTER(DSDMatmulInfo);
 }  // namespace parallel
 }  // namespace mindspore
 

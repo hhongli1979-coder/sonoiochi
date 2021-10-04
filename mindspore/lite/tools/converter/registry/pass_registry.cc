@@ -15,31 +15,51 @@
  */
 
 #include "include/registry/pass_registry.h"
-#include <unordered_map>
+#include <map>
+#include <mutex>
+#include <string>
+#include <vector>
 #include "src/common/log_adapter.h"
+#include "nnacl/op_base.h"
 
 namespace mindspore {
-namespace opt {
-PassRegistry *PassRegistry::GetInstance() {
-  static PassRegistry instance;
-  return &instance;
-}
-
-void PassRegistry::RegPass(int position, const PassPtr &pass) {
+namespace registry {
+namespace {
+std::map<std::string, opt::PassPtr> pass_store_room;
+std::map<registry::PassPosition, std::vector<std::string>> external_assigned_passes;
+std::mutex pass_mutex;
+void RegPass(const std::string &pass_name, const opt::PassPtr &pass) {
   if (pass == nullptr) {
     MS_LOG(ERROR) << "pass is nullptr.";
     return;
   }
-  auto instance = PassRegistry::GetInstance();
-  std::unique_lock<std::mutex> lock(instance->mutex_);
-  instance->passes_[position] = pass;
+  std::unique_lock<std::mutex> lock(pass_mutex);
+  pass_store_room[pass_name] = pass;
+}
+}  // namespace
+
+PassRegistry::PassRegistry(const std::string &pass_name, const opt::PassPtr &pass) { RegPass(pass_name, pass); }
+
+PassRegistry::PassRegistry(PassPosition position, const std::vector<std::string> &names) {
+  std::unique_lock<std::mutex> lock(pass_mutex);
+  external_assigned_passes[position] = names;
 }
 
-const std::unordered_map<int, PassPtr> &PassRegistry::GetPasses() const {
-  auto instance = PassRegistry::GetInstance();
-  std::unique_lock<std::mutex> lock(instance->mutex_);
-  return instance->passes_;
+std::vector<std::string> PassRegistry::GetOuterScheduleTask(PassPosition position) {
+  return external_assigned_passes[position];
 }
 
-}  // namespace opt
+std::vector<opt::PassPtr> PassRegistry::GetPassFromStoreRoom(const std::vector<std::string> &pass_names) {
+  std::vector<opt::PassPtr> schedule_passes;
+  for (auto &name : pass_names) {
+    auto iter = pass_store_room.find(name);
+    if (iter == pass_store_room.end()) {
+      continue;
+    }
+    MS_CHECK_TRUE_RET(iter->second != nullptr, std::vector<opt::PassPtr>{});
+    schedule_passes.push_back(iter->second);
+  }
+  return schedule_passes;
+}
+}  // namespace registry
 }  // namespace mindspore

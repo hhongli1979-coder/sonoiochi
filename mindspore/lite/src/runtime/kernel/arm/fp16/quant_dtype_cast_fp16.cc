@@ -30,17 +30,14 @@ using mindspore::schema::PrimitiveType_QuantDTypeCast;
 
 namespace mindspore::kernel {
 int QuantDTypeCastFp16CPUKernel::Init() {
-  if (in_tensors_.size() != 1) {
-    MS_LOG(ERROR) << "inputs number should be 1, but " << in_tensors_.size() << " is given.";
-    return RET_PARAM_INVALID;
-  }
-  if (out_tensors_.size() != 1) {
-    MS_LOG(ERROR) << "outputs number should be 1, but " << out_tensors_.size() << " is given.";
-    return RET_PARAM_INVALID;
-  }
+  CHECK_LESS_RETURN(in_tensors_.size(), 1);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
   auto in_tensor = in_tensors_.front();
   auto out_tensor = out_tensors_.front();
+  CHECK_NULL_RETURN(in_tensor);
+  CHECK_NULL_RETURN(out_tensor);
   auto param = reinterpret_cast<QuantDTypeCastParameter *>(op_parameter_);
+  CHECK_NULL_RETURN(param);
   if (param->dstT == kNumberTypeInt8) {
     if (in_tensor->data_type() != kNumberTypeFloat16 || out_tensor->data_type() != kNumberTypeInt8) {
       MS_LOG(ERROR) << "param data type and tensor data type do not match.";
@@ -84,7 +81,7 @@ int QuantDTypeCastFp16CPUKernel::Init() {
 int QuantDTypeCastFp16CPUKernel::ReSize() {
   auto in_tensor = in_tensors_.front();
   num_unit_ = static_cast<int>(in_tensor->ElementsNum());
-  thread_n_num_ = MSMIN(thread_num_, num_unit_);
+  thread_n_num_ = MSMIN(ms_context_->thread_num_, num_unit_);
   thread_n_stride_ = UP_DIV(num_unit_, thread_n_num_);
   return RET_OK;
 }
@@ -102,9 +99,9 @@ int QuantDTypeCastFp16CPUKernel::QuantDTypeCast(int task_id) {
   auto quant_arg = !out_tensors_.front()->quant_params().empty() ? out_tensors_.front()->quant_params().front()
                                                                  : in_tensors_.front()->quant_params().front();
   int ret;
-  MS_ASSERT(float16_ptr_);
+  MS_ASSERT(float16_ptr_ != nullptr);
   if (!is_uint8_) {
-    MS_ASSERT(int8_ptr_);
+    MS_ASSERT(int8_ptr_ != nullptr);
     if (int_to_float_) {
       ret = DoDequantizeInt8ToFp16(int8_ptr_ + thread_offset, float16_ptr_ + thread_offset, quant_arg.scale,
                                    quant_arg.zeroPoint, num_unit_thread);
@@ -114,7 +111,7 @@ int QuantDTypeCastFp16CPUKernel::QuantDTypeCast(int task_id) {
     }
   } else {
     // uint8
-    MS_ASSERT(uint8_ptr_);
+    MS_ASSERT(uint8_ptr_ != nullptr);
     if (int_to_float_) {
       ret = DoDequantizeUInt8ToFp16(uint8_ptr_ + thread_offset, float16_ptr_ + thread_offset, quant_arg.scale,
                                     quant_arg.zeroPoint, num_unit_thread);
@@ -132,6 +129,7 @@ int QuantDTypeCastFp16CPUKernel::QuantDTypeCast(int task_id) {
 }
 
 int QuantDTypeCastFP16Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
+  CHECK_NULL_RETURN(cdata);
   auto g_kernel = reinterpret_cast<QuantDTypeCastFp16CPUKernel *>(cdata);
   auto ret = g_kernel->QuantDTypeCast(task_id);
   if (ret != RET_OK) {
@@ -146,18 +144,26 @@ int QuantDTypeCastFp16CPUKernel::Run() {
       out_tensors_.at(0)->data_type() == TypeId::kNumberTypeFloat16) {
     int8_ptr_ = reinterpret_cast<int8_t *>(in_tensors_.at(0)->data_c());
     float16_ptr_ = reinterpret_cast<float16_t *>(out_tensors_.at(0)->data_c());
+    CHECK_NULL_RETURN(int8_ptr_);
+    CHECK_NULL_RETURN(float16_ptr_);
   } else if (in_tensors_.at(0)->data_type() == TypeId::kNumberTypeFloat16 &&
              out_tensors_.at(0)->data_type() == TypeId::kNumberTypeInt8) {
     float16_ptr_ = reinterpret_cast<float16_t *>(in_tensors_.at(0)->data_c());
     int8_ptr_ = reinterpret_cast<int8_t *>(out_tensors_.at(0)->data_c());
+    CHECK_NULL_RETURN(float16_ptr_);
+    CHECK_NULL_RETURN(int8_ptr_);
   } else if (in_tensors_.at(0)->data_type() == TypeId::kNumberTypeUInt8 &&
              out_tensors_.at(0)->data_type() == TypeId::kNumberTypeFloat16) {
     uint8_ptr_ = reinterpret_cast<uint8_t *>(in_tensors_.at(0)->data_c());
     float16_ptr_ = reinterpret_cast<float16_t *>(out_tensors_.at(0)->data_c());
+    CHECK_NULL_RETURN(uint8_ptr_);
+    CHECK_NULL_RETURN(float16_ptr_);
   } else if (in_tensors_.at(0)->data_type() == TypeId::kNumberTypeFloat16 &&
              out_tensors_.at(0)->data_type() == TypeId::kNumberTypeUInt8) {
     float16_ptr_ = reinterpret_cast<float16_t *>(in_tensors_.at(0)->data_c());
     uint8_ptr_ = reinterpret_cast<uint8_t *>(out_tensors_.at(0)->data_c());
+    CHECK_NULL_RETURN(float16_ptr_);
+    CHECK_NULL_RETURN(uint8_ptr_);
   } else {
     MS_LOG(ERROR) << "QuantDTypeCastFp16 not support input or output type";
     return RET_ERROR;

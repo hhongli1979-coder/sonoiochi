@@ -19,8 +19,8 @@
 #include <algorithm>
 #include "include/ms_tensor.h"
 #include "src/common/log_adapter.h"
-#include "schema/model_generated.h"
 #include "src/tensor.h"
+#include "nnacl/op_base.h"
 
 namespace mindspore::lite {
 TensorList::TensorList(std::vector<int> shape, std::vector<int> element_shape, Category category)
@@ -171,7 +171,8 @@ int TensorList::FreeTensorListData() {
   return RET_OK;
 }
 
-int TensorList::SetTensor(int index, Tensor *src_tensor) {
+int TensorList::SetTensor(int index, const Tensor *src_tensor) {
+  MS_CHECK_TRUE_MSG(src_tensor != nullptr, RET_ERROR, "src tensor cannot null");
   // your can use this fun to modify tensor[index] value
   if (src_tensor->data_type() != this->tensors_data_type_) {
     MS_LOG(ERROR) << "src_tensor->data_type()：" << src_tensor->data_type()
@@ -209,31 +210,8 @@ int TensorList::CheckTensorListParam() {
   return RET_OK;
 }
 
-void TensorList::set_root_tensor(Tensor *tensor) {
-  Tensor::set_root_tensor(tensor);
-  if (this->data_type_ != kObjectTypeTensorType || tensor == nullptr) {
-    return;
-  }
-  auto root_tensorlist = reinterpret_cast<TensorList *>(this->root_tensor_);
-  this->element_shape_ = root_tensorlist->element_shape_;
-  this->max_elements_num_ = root_tensorlist->max_elements_num_;
-  this->tensors_data_type_ = root_tensorlist->tensors_data_type_;
-}
-
 Tensor *TensorList::GetTensor(int index) {
   // return tensor[index] ptr. With this function, you can modify tensors_[index] at will.
-  if (this->root_tensor_ != nullptr) {
-    if (this->data_type_ != kObjectTypeTensorType) {
-      MS_LOG(ERROR) << "root_tensor of tensorlist should be a tensorlist";
-      return nullptr;
-    }
-    auto root_tensorlist = reinterpret_cast<TensorList *>(this->root_tensor_);
-    if (index < 0 || index >= static_cast<int>(root_tensorlist->tensors_.size())) {
-      MS_LOG(ERROR) << "index:" << index << " must in [0, " << this->ElementsNum() - 1 << "]!";
-      return nullptr;
-    }
-    return root_tensorlist->tensors_[index];
-  }
   if (index < 0 || index >= static_cast<int>(this->tensors_.size())) {
     MS_LOG(ERROR) << "index:" << index << " must in [0, " << this->ElementsNum() - 1 << "]!";
     return nullptr;
@@ -257,6 +235,7 @@ bool TensorList::IsCompatibleShape(const std::vector<int> &shape) {
 }
 
 bool TensorList::IsCompatibleShape(const Tensor *src) {
+  MS_CHECK_TRUE_MSG(src != nullptr, RET_ERROR, "src tensor cannot null");
   // shape is store in Tensor.
   if (static_cast<size_t>(src->ElementsNum()) != this->element_shape_.size()) {
     return false;

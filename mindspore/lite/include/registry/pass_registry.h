@@ -20,73 +20,68 @@
 #include <vector>
 #include <string>
 #include <utility>
-#include <mutex>
 #include <memory>
-#include <unordered_map>
 #include "include/lite_utils.h"
 
 namespace mindspore {
 namespace opt {
-/// \brief PassPosition defined where to plae user's pass.
-enum MS_API PassPosition { POSITION_BEGIN = 0, POSITION_END = 1 };
-
 /// \brief P defined a basic interface.
 ///
 /// \note List public class and interface for reference.
 class MS_API Pass;
 using PassPtr = std::shared_ptr<Pass>;
+}  // namespace opt
+
+namespace registry {
+/// \brief PassPosition defined where to place user's pass.
+enum MS_API PassPosition { POSITION_BEGIN = 0, POSITION_END = 1 };
 
 /// \brief PassRegistry defined registration of Pass.
 class MS_API PassRegistry {
  public:
-  /// \brief Destructor of PassRegistry.
-  virtual ~PassRegistry() = default;
-
-  /// \brief Static method to get a single instance of PassRegistry.
+  /// \brief Constructor of PassRegistry to register pass.
   ///
-  /// \return Pointer of PassRegistry.
-  static PassRegistry *GetInstance();
+  /// \param[in] pass_name Define the name of the pass, a string which should guarantee uniqueness.
+  /// \param[in] pass Define pass instance.
+  PassRegistry(const std::string &pass_name, const opt::PassPtr &pass);
 
-  /// \brief Method to register Pass.
+  /// \brief Constructor of PassRegistry to assign which passes are required for external extension.
   ///
-  /// \param[in] position Define where to replace the pass.
-  /// \param[in] pass Define user's defined pass.
-  void RegPass(int position, const PassPtr &pass);
-
-  /// \brief Method to get all passes user write.
-  ///
-  /// \return A map include all pass.
-  const std::unordered_map<int, PassPtr> &GetPasses() const;
-
- private:
-  /// \brief Constructor of PassRegistry.
-  PassRegistry() = default;
-
- private:
-  std::unordered_map<int, PassPtr> passes_;
-  std::mutex mutex_;
-};
-
-/// \brief PassRegistrar defined registration class of Pass.
-class MS_API PassRegistrar {
- public:
-  /// \brief Constructor of PassRegistrar to register pass.
-  ///
-  /// \param[in] pos Define where to replace the pass.
-  /// \param[in] pass Define user's defined pass.
-  PassRegistrar(int pos, const PassPtr &pass) { PassRegistry::GetInstance()->RegPass(pos, pass); }
+  /// \param[in] position Define the place where assigned passes will run.
+  /// \param[in] names Define the names of the passes.
+  PassRegistry(PassPosition position, const std::vector<std::string> &names);
 
   /// \brief Destructor of PassRegistrar.
-  ~PassRegistrar() = default;
+  ~PassRegistry() = default;
+
+  /// \brief Static method to obtain external scheduling task assigned by user.
+  ///
+  /// \param[in] position Define the place where assigned passes will run.
+  ///
+  /// \return Passes' Name Vector.
+  static std::vector<std::string> GetOuterScheduleTask(PassPosition position);
+
+  /// \brief Static method to obtain pass instance according to passes' name.
+  ///
+  /// \param[in] pass_names Define the name of passes.
+  ///
+  /// \return Pass Instance Vector.
+  static std::vector<opt::PassPtr> GetPassFromStoreRoom(const std::vector<std::string> &pass_names);
 };
 
 /// \brief Defined registering macro to register Pass, which called by user directly.
 ///
-/// \param[in] position Define where to replace the pass.
-/// \param[in] pass Define user's defined pass.
-#define REG_PASS(position, pass) static PassRegistrar g_##position##PassReg(position, std::make_shared<pass>());
+/// \param[in] name Define the name of the pass, a string which should guarantee uniqueness.
+/// \param[in] pass Define pass instance.
+#define REG_PASS(name, pass) \
+  static mindspore::registry::PassRegistry g_##name##PassReg(#name, std::make_shared<pass>());
 
-}  // namespace opt
+/// \brief Defined assigning macro to assign Passes, which called by user directly.
+///
+/// \param[in] position Define the place where assigned passes will run.
+/// \param[in] names Define the names of the passes.
+#define REG_SCHEDULED_PASS(position, names) static mindspore::registry::PassRegistry g_##position(position, names);
+}  // namespace registry
 }  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_INCLUDE_REGISTRY_PASS_REGISTRY_H_

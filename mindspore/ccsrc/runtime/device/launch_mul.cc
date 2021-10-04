@@ -52,7 +52,8 @@ kernel::KernelMod *LaunchMul::ObtainLaunchMulKernelMod() {
   }
   // obtain kernel_mod
   if (mul_graph_->execution_order().size() != 1) {
-    MS_LOG(ERROR) << "the execution order of the mul graph should have only one node";
+    MS_LOG(ERROR) << "the execution order of the mul graph should have only one node, however, it has "
+                  << mul_graph_->execution_order().size() << " nodes.";
   }
   return AnfAlgo::GetKernelMod(mul_graph_->execution_order()[0]);
 }
@@ -66,7 +67,7 @@ void LaunchMul::ObtainMulInputsAddr() {
   if (device_num == 0) {
     MS_LOG(ERROR) << "device num can't be zero";
   }
-  input2_value_ = 1.0 / device_num;
+  input2_value_ = 1.0f / device_num;
   auto size = abstract::TypeIdSize(dtype_);
   auto input_size = AlignSizeForLaunchKernel(size * 1);
   // alloc memory

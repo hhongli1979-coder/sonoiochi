@@ -25,16 +25,21 @@ using mindspore::schema::PrimitiveType_FullConnection;
 
 namespace mindspore::kernel {
 int FullconnectionCPUKernel::Init() {
+  CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
+
   MatmulFp32BaseCPUKernel::InitParameter();
 
   if (params_->a_const_) {
     auto a_shape = in_tensors_.at(0)->shape();
+    CHECK_LESS_RETURN(a_shape.size(), C2NUM);
     params_->row_ = a_shape[0];
     params_->deep_ = a_shape[1];
   }
 
   if (params_->b_const_) {
     auto b_shape = in_tensors_.at(1)->shape();
+    CHECK_LESS_RETURN(b_shape.size(), C2NUM);
     params_->col_ = b_shape[0];
     params_->deep_ = b_shape[1];
   }

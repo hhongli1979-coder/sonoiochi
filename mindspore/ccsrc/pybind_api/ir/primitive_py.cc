@@ -64,7 +64,7 @@ PrimitivePy::PrimitivePy(const py::object &python_obj, const PrimitivePyAdapterP
     : Primitive(adapter->name_, false), python_obj_(python_obj), adapter_(adapter) {
   MS_LOG(DEBUG) << "New primitive:" << adapter->name_;
   set_signatures(adapter->signatures_);
-  Primitive::SetAttrs(adapter->attrs_);
+  (void)Primitive::SetAttrs(adapter->attrs_);
   Primitive::set_prim_type(adapter->prim_type_);
   Primitive::set_const_prim(adapter->is_const_prim_);
   Primitive::set_const_input_indexes(adapter->const_input_indexes_);
@@ -271,18 +271,18 @@ py::function PrimitivePy::GetComputeFunction() const {
   static const char *const compute_func_name = "vm_impl";
 
   if (py::hasattr(python_obj_, compute_func_name)) {
-    MS_LOG(INFO) << name() << " compute_func_name";
+    MS_LOG(DEBUG) << name() << " compute_func_name";
     py::function fn = python_obj_.attr(compute_func_name).cast<py::function>();
     return fn;
   }
 
   static const std::string vm_module = "mindspore.ops.vm_impl_registry";
   static const std::string get_vm_impl_fn = "get_vm_impl_fn";
-  MS_LOG(INFO) << name() << ": get_vm_impl_fn";
+  MS_LOG(DEBUG) << name() << ": get_vm_impl_fn";
   py::function get_fn = parse::python_adapter::GetPyFn(vm_module, get_vm_impl_fn);
   py::function vm_fn = get_fn(python_obj_);
   if (py::isinstance<py::none>(vm_fn)) {
-    MS_LOG(INFO) << "Cannot find " << python_obj_.attr("__class__").attr("__name__").cast<std::string>();
+    MS_LOG(DEBUG) << "Cannot find " << python_obj_.attr("__class__").attr("__name__").cast<std::string>();
     vm_fn = mindspore::GetComputeFunction(Primitive::name());
   }
   return vm_fn;
@@ -305,7 +305,7 @@ void PrimitivePy::CopyHookFunction(const PrimitivePtr &primitive) {
   MS_EXCEPTION_IF_NULL(primitive_py);
   this->set_hook(primitive_py->hook());
   if (primitive_py->HasAttr(kBpropAttrName)) {
-    this->AddAttr(kBpropAttrName, primitive_py->GetAttr(kBpropAttrName));
+    (void)this->AddAttr(kBpropAttrName, primitive_py->GetAttr(kBpropAttrName));
   }
 }
 
@@ -392,11 +392,11 @@ void PrimitivePyAdapter::AddPyAttr(const py::str &name, const py::object &obj) {
   if (kOpAttrNameReplaceMap.find(attr_name) != kOpAttrNameReplaceMap.end()) {
     attr_name = kOpAttrNameReplaceMap[attr_name];
   }
-  CheckAndConvertUtils::ConvertAttrValueToInt(name_, name, &converted_ret);
+  (void)CheckAndConvertUtils::ConvertAttrValueToInt(name_, name, &converted_ret);
   attrs_[attr_name] = converted_ret;
   auto prim = attached_primitive_.lock();
   if (prim != nullptr) {
-    prim->AddAttr(attr_name, converted_ret);
+    (void)prim->AddAttr(attr_name, converted_ret);
   }
 
   if (attr_name == "primitive_target") {
@@ -415,10 +415,10 @@ void PrimitivePyAdapter::AddPyAttr(const py::str &name, const py::object &obj) {
 }
 
 void PrimitivePyAdapter::DelPyAttr(const py::str &name) {
-  attrs_.erase(name);
+  (void)attrs_.erase(name);
   auto prim = attached_primitive_.lock();
   if (prim != nullptr) {
-    prim->DelAttr(name);
+    (void)prim->DelAttr(name);
   }
 }
 

@@ -20,10 +20,17 @@
 
 #ifdef ENABLE_ARM
 #include <arm_neon.h>
+#define MS_F32X4_GETI(src, i) src[i]
 #endif
 
 #if defined(ENABLE_SSE) || defined(ENABLE_AVX)
+#ifdef _MSC_VER
+#include <immintrin.h>
+#define MS_F32X4_GETI(src, i) src.m128_f32[i]
+#else
 #include <x86intrin.h>
+#define MS_F32X4_GETI(src, i) src[i]
+#endif
 #endif
 
 #ifdef ENABLE_ARM
@@ -137,25 +144,15 @@ static inline float32x4_t vrecp(float32x4_t v) {
 #define MS_CAST_F32_S32(src) _mm_castsi128_ps(src)
 #endif
 
-#define LOAD256X8_F32(src, input_ptr, num)                 \
-  MS_FLOAT32X8 src##1 = MS_LD256_F32(input_ptr + 0 * num); \
-  MS_FLOAT32X8 src##2 = MS_LD256_F32(input_ptr + 1 * num); \
-  MS_FLOAT32X8 src##3 = MS_LD256_F32(input_ptr + 2 * num); \
-  MS_FLOAT32X8 src##4 = MS_LD256_F32(input_ptr + 3 * num); \
-  MS_FLOAT32X8 src##5 = MS_LD256_F32(input_ptr + 4 * num); \
-  MS_FLOAT32X8 src##6 = MS_LD256_F32(input_ptr + 5 * num); \
-  MS_FLOAT32X8 src##7 = MS_LD256_F32(input_ptr + 6 * num); \
-  MS_FLOAT32X8 src##8 = MS_LD256_F32(input_ptr + 7 * num);
-
-#define STORE256X8_F32(output_ptr, num, dst)  \
-  MS_ST256_F32(output_ptr + 0 * num, dst##1); \
-  MS_ST256_F32(output_ptr + 1 * num, dst##2); \
-  MS_ST256_F32(output_ptr + 2 * num, dst##3); \
-  MS_ST256_F32(output_ptr + 3 * num, dst##4); \
-  MS_ST256_F32(output_ptr + 4 * num, dst##5); \
-  MS_ST256_F32(output_ptr + 5 * num, dst##6); \
-  MS_ST256_F32(output_ptr + 6 * num, dst##7); \
-  MS_ST256_F32(output_ptr + 7 * num, dst##8);
+#if defined(ENABLE_ARM) || defined(ENABLE_SSE)
+static inline MS_FLOAT32X4 MS_SQRTFX4_F32(MS_FLOAT32X4 src) {
+  MS_FLOAT32X4 dst;
+  MS_F32X4_GETI(dst, 0) = sqrtf(MS_F32X4_GETI(src, 0));
+  MS_F32X4_GETI(dst, 1) = sqrtf(MS_F32X4_GETI(src, 1));
+  MS_F32X4_GETI(dst, 2) = sqrtf(MS_F32X4_GETI(src, 2));
+  MS_F32X4_GETI(dst, 3) = sqrtf(MS_F32X4_GETI(src, 3));
+  return dst;
+}
 
 #define LOAD128X8_F32(src, input_ptr, num)               \
   MS_FLOAT32X4 src##1 = MS_LDQ_F32(input_ptr + 0 * num); \
@@ -195,25 +192,58 @@ static inline MS_FLOAT32X4 MS_TANHX4_F32(MS_FLOAT32X4 src) {
   return MS_MINQ_F32(MS_MAXQ_F32(MS_DIVQ_F32(a, b), neg), pos);
 }
 
-#ifdef ENABLE_AVX
-static inline MS_FLOAT32X8 MS_TANHX8_F32(MS_FLOAT32X8 src) {
-  static const float data[] = {378.0f, 17325.0f, 135135.0f, 28.0f, 3150.0f, 62370.0f};
-  static const MS_FLOAT32X8 neg = {-1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f};
-  static const MS_FLOAT32X8 pos = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
-  MS_FLOAT32X8 square = src * src;
-  MS_FLOAT32X8 a = (((square + data[0]) * square + data[1]) * square + data[2]) * src;
-  MS_FLOAT32X8 b = ((data[3] * square + data[4]) * square + data[5]) * square + data[2];
-  return MS_MIN256_F32(MS_MAX256_F32(a / b, neg), pos);
+static inline MS_FLOAT32X4 MS_ERFX4_F32(MS_FLOAT32X4 src) {
+  MS_FLOAT32X4 dst;
+  MS_F32X4_GETI(dst, 0) = erff(MS_F32X4_GETI(src, 0));
+  MS_F32X4_GETI(dst, 1) = erff(MS_F32X4_GETI(src, 1));
+  MS_F32X4_GETI(dst, 2) = erff(MS_F32X4_GETI(src, 2));
+  MS_F32X4_GETI(dst, 3) = erff(MS_F32X4_GETI(src, 3));
+  return dst;
 }
 #endif
 
-static inline MS_FLOAT32X4 MS_ERFX4_F32(MS_FLOAT32X4 src) {
-  MS_FLOAT32X4 dst;
-  dst[0] = erff(src[0]);
-  dst[1] = erff(src[1]);
-  dst[2] = erff(src[2]);
-  dst[3] = erff(src[3]);
-  return dst;
+#ifdef ENABLE_AVX
+#define LOAD256X8_F32(src, input_ptr, num)                 \
+  MS_FLOAT32X8 src##1 = MS_LD256_F32(input_ptr + 0 * num); \
+  MS_FLOAT32X8 src##2 = MS_LD256_F32(input_ptr + 1 * num); \
+  MS_FLOAT32X8 src##3 = MS_LD256_F32(input_ptr + 2 * num); \
+  MS_FLOAT32X8 src##4 = MS_LD256_F32(input_ptr + 3 * num); \
+  MS_FLOAT32X8 src##5 = MS_LD256_F32(input_ptr + 4 * num); \
+  MS_FLOAT32X8 src##6 = MS_LD256_F32(input_ptr + 5 * num); \
+  MS_FLOAT32X8 src##7 = MS_LD256_F32(input_ptr + 6 * num); \
+  MS_FLOAT32X8 src##8 = MS_LD256_F32(input_ptr + 7 * num);
+
+#define STORE256X8_F32(output_ptr, num, dst)  \
+  MS_ST256_F32(output_ptr + 0 * num, dst##1); \
+  MS_ST256_F32(output_ptr + 1 * num, dst##2); \
+  MS_ST256_F32(output_ptr + 2 * num, dst##3); \
+  MS_ST256_F32(output_ptr + 3 * num, dst##4); \
+  MS_ST256_F32(output_ptr + 4 * num, dst##5); \
+  MS_ST256_F32(output_ptr + 5 * num, dst##6); \
+  MS_ST256_F32(output_ptr + 6 * num, dst##7); \
+  MS_ST256_F32(output_ptr + 7 * num, dst##8);
+
+static inline MS_FLOAT32X8 MS_TANHX8_F32(MS_FLOAT32X8 src) {
+  static const MS_FLOAT32X8 data0 = {378.0f, 378.0f, 378.0f, 378.0f, 378.0f, 378.0f, 378.0f, 378.0f};
+  static const MS_FLOAT32X8 data1 = {17325.0f, 17325.0f, 17325.0f, 17325.0f, 17325.0f, 17325.0f, 17325.0f, 17325.0f};
+  static const MS_FLOAT32X8 data2 = {135135.0f, 135135.0f, 135135.0f, 135135.0f,
+                                     135135.0f, 135135.0f, 135135.0f, 135135.0f};
+  static const MS_FLOAT32X8 data3 = {28.0f, 28.0f, 28.0f, 28.0f, 28.0f, 28.0f, 28.0f, 28.0f};
+  static const MS_FLOAT32X8 data4 = {3150.0f, 3150.0f, 3150.0f, 3150.0f, 3150.0f, 3150.0f, 3150.0f, 3150.0f};
+  static const MS_FLOAT32X8 data5 = {62370.0f, 62370.0f, 62370.0f, 62370.0f, 62370.0f, 62370.0f, 62370.0f, 62370.0f};
+  static const MS_FLOAT32X8 neg = {-1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f};
+  static const MS_FLOAT32X8 pos = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
+  MS_FLOAT32X8 square = MS_MUL256_F32(src, src);
+  MS_FLOAT32X8 a = MS_MUL256_F32(
+    MS_ADD256_F32(MS_MUL256_F32(MS_ADD256_F32(MS_MUL256_F32(MS_ADD256_F32(square, data0), square), data1), square),
+                  data2),
+    src);
+  MS_FLOAT32X8 b = MS_ADD256_F32(
+    MS_MUL256_F32(MS_ADD256_F32(MS_MUL256_F32(MS_ADD256_F32(MS_MUL256_F32(data3, square), data4), square), data5),
+                  square),
+    data2);
+  return MS_MIN256_F32(MS_MAX256_F32(MS_DIV256_F32(a, b), neg), pos);
 }
+#endif
 
 #endif  // MINDSPORE_NNACL_INTRINSICS_MS_SIMD_INSTRUCTIONS_H_

@@ -21,7 +21,7 @@ import mindspore as ms
 import mindspore.ops.operations as P
 import mindspore.nn as nn
 from mindspore.nn import Cell
-from mindspore.nn import ReLU, BatchNorm2d, Conv2d, Dense, PReLU, ParameterUpdate
+from mindspore.nn import ReLU, BatchNorm2d, Conv2d, ParameterUpdate
 from mindspore.nn import Momentum, SoftmaxCrossEntropyWithLogits
 from mindspore import context, Tensor
 from mindspore.common.parameter import Parameter
@@ -320,7 +320,7 @@ def test_assign():
     np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -341,7 +341,7 @@ def test_assign_implicit():
     assert out.dtype == ms.float32
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -370,7 +370,7 @@ def test_assign_write_after_read():
     np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -424,7 +424,7 @@ def test_assign_if():
     np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -450,7 +450,7 @@ def test_if():
     np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -471,7 +471,7 @@ def test_while():
     np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -497,7 +497,7 @@ def test_assign_while():
     np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -597,7 +597,7 @@ def test_print_assign_for():
     check_output(cap.output, patterns)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -684,7 +684,7 @@ def test_if_lambda():
     np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -712,7 +712,7 @@ def test_multi_assign():
     np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -771,7 +771,7 @@ def test_multi_assign_print():
         net.para2.data.asnumpy(), expect_para2.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -808,7 +808,7 @@ def test_matmul_assign_biasadd():
         context.set_context(mode=context.GRAPH_MODE)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -874,7 +874,7 @@ def test_isolate_call():
     np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -1042,7 +1042,7 @@ def test_variable_from_outer_graph():
     np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -1079,7 +1079,7 @@ def test_ctrl_while_by_while_and_if_in_first_while():
     net(input_me_a)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -1220,27 +1220,6 @@ def read_file():
     return content
 
 
-# Net contain Prelu,BN,Conv,Dense which have weight value
-class NetRrelu(Cell):
-    def __init__(self, in_channel, out_channel):
-        super().__init__()
-        self.relu = PReLU(channel=in_channel, w=0.25)
-        self.bn = BatchNorm2d(num_features=in_channel)
-        self.conv = Conv2d(in_channels=in_channel, out_channels=out_channel, kernel_size=2, stride=1, has_bias=False,
-                           weight_init='ones', pad_mode='same')
-        self.mean = P.ReduceMean(keep_dims=False)
-        self.fc = Dense(in_channels=out_channel, out_channels=out_channel,
-                        weight_init='ones', bias_init='zeros', has_bias=True)
-
-    def construct(self, x):
-        x = self.relu(x)
-        x = self.bn(x)
-        x = self.conv(x)
-        x = self.mean(x, (2, 3))
-        x = self.fc(x)
-        return x
-
-
 def check_keep_batchnorm_fp32_false(kwargs, level):
     if ms.context.get_context("device_target") == "GPU":
         if level == "O2":
@@ -1272,13 +1251,6 @@ def use_build_train_network_check_cast_num(network, level, inputs, label, cast_n
         castnum = re.findall('Cast', content)
         assert len(castnum) == max(cast_num - diff_cast, 0)
     return out_me
-
-
-def test_auto_mixed_precision_train_prelunet(with_save_graphs):
-    net2 = NetRrelu(3, 12)
-    input32 = Tensor(np.ones([1, 3, 2, 2]).astype(np.float32))
-    label32 = Tensor(np.zeros([1, 12]).astype(np.float32))
-    use_build_train_network_check_cast_num(net2, "O2", input32, label32, 16)
 
 
 class AssignNet(Cell):
@@ -1398,7 +1370,7 @@ def test_auto_mixed_precision_controlflow_auto(pynative_save_graphs):
 
 # op_cast should be located in order_list after abstract_specialize.
 # Besides Ascend, it can work on CPU.
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard

@@ -32,6 +32,10 @@ constexpr unsigned int OptLevel_2 = 2;  // Default functions
 constexpr unsigned int OptLevel_3 = 3;  // Experimental functions
 constexpr unsigned int OptLevel_MAX = 4;
 
+constexpr unsigned int OpLevel_0 = 0;
+constexpr unsigned int OpLevel_1 = 1;
+constexpr unsigned int OpLevel_MAX = 2;
+
 class GraphKernelFlags {
  public:
   static const GraphKernelFlags &GetInstance() {
@@ -65,19 +69,38 @@ class GraphKernelFlags {
    *
    * Experimental feature, enabled by default when opt_level=3
    */
-  bool enable_stitch_fusion;
+  bool enable_stitch_fusion{false};
 
   /**
    * Enable recompute fusion in graph kernel fusion strategy, enabled when op_level>=2.
    */
-  bool enable_recompute_fusion;
+  bool enable_recompute_fusion{false};
 
   /**
    * Enable parallel fusion in graph kernel fusion strategy.
    *
    * Experimental feature, enabled by default when opt_level=3
    */
-  bool enable_parallel_fusion;
+  bool enable_parallel_fusion{false};
+
+  /**
+   * Enable low precision in data transferring between graph kernel and computing in graph kernel
+   * in graph kernel.
+   * Experimental feature, enabled by the enable_low_precision flag
+   */
+  bool enable_low_precision{false};
+
+  /**
+   * Expand and cluster AKG's operators by level.
+   */
+  unsigned int fusion_ops_level{OpLevel_0};
+
+  /**
+   * Enable optimization for transform operators (Transpose/TransData)
+   *
+   * Experimental feature, enabled by default when opt_level=3.
+   */
+  bool enable_trans_op_optimize{false};
 
   /**
    * Optimization level, value from 0 to 3.
@@ -88,17 +111,19 @@ class GraphKernelFlags {
    * The default value is OptLevel_2 when the context "enable_graph_kernel" is set,
    * but if it's also changed in "graph_kernel_flags", then the "graph_kernel_flags" will prevail.
    */
-  unsigned int opt_level;  // defaults 0 or 2
+  unsigned int opt_level{0};  // defaults 0 or 2
 
   /**
-   * auto_tune, unsupported now.
+   * Online tuning level, value from 0 to 3.
+   * 0: Disable online tuning
+   * 1-3: The higher level, the larger tuning space, and the more time it takes.
    */
-  unsigned int auto_tune{0};
+  unsigned int online_tuning{0};
 
   /**
-   * cluster_limit, unsupported now.
+   * AKG's operator repository file path.
    */
-  unsigned int cluster_limit{0};
+  std::string repository_path;
 
   /**
    * Additional expanding operators (case sensitive).
@@ -137,6 +162,18 @@ class GraphKernelFlags {
    * The behavior is undefined when this list overlaps with "enable_cluster_ops".
    */
   std::vector<std::string> disable_cluster_ops;
+
+  /**
+   * Arithmetic simplify expressions to be enabled (case sensitive).
+   * The default list will be overwritten by this list.
+   * Note that "disable_simplify_exprs" will be ignored if this flag is set.
+   */
+  std::vector<std::string> enable_simplify_exprs_only;
+
+  /**
+   * Arithmetic simplify expressions to be disabled (case sensitive).
+   */
+  std::vector<std::string> disable_simplify_exprs;
 
   /**
    * Passes to be enabled.

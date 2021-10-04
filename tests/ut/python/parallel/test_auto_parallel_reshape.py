@@ -18,7 +18,7 @@ import mindspore as ms
 import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore import context
-from mindspore.common.api import _executor
+from mindspore.common.api import _cell_graph_executor
 from mindspore.common.parameter import Parameter
 from mindspore.ops import composite as C
 from mindspore.ops import operations as P
@@ -69,7 +69,7 @@ def test_reshape_matmul():
     context.set_auto_parallel_context(parallel_mode="auto_parallel")
     net.set_auto_parallel()
     net.set_train()
-    _executor.compile(net, x)
+    _cell_graph_executor.compile(net, x)
 
 def test_reshape_reshape():
     class Net(nn.Cell):
@@ -92,7 +92,7 @@ def test_reshape_reshape():
     context.set_auto_parallel_context(parallel_mode="auto_parallel")
     net.set_auto_parallel()
     net.set_train()
-    _executor.compile(net, x)
+    _cell_graph_executor.compile(net, x)
 
 
 def test_reshape_auto_1():
@@ -118,7 +118,7 @@ def test_reshape_auto_1():
     context.set_auto_parallel_context(parallel_mode="auto_parallel")
     net.set_auto_parallel()
     net.set_train()
-    _executor.compile(net, x)
+    _cell_graph_executor.compile(net, x)
 
 
 def test_reshape_auto_2():
@@ -147,7 +147,7 @@ def test_reshape_auto_2():
     context.set_auto_parallel_context(parallel_mode="auto_parallel")
     net.set_auto_parallel()
     net.set_train()
-    _executor.compile(net, x)
+    _cell_graph_executor.compile(net, x)
 
 
 def test_reshape_auto_3():
@@ -173,7 +173,7 @@ def test_reshape_auto_3():
     context.set_auto_parallel_context(parallel_mode="auto_parallel")
     net.set_auto_parallel()
     net.set_train()
-    _executor.compile(net, x)
+    _cell_graph_executor.compile(net, x)
 
 
 def test_reshape_auto_4():
@@ -200,7 +200,7 @@ def test_reshape_auto_4():
     context.set_auto_parallel_context(parallel_mode="auto_parallel")
     net.set_auto_parallel()
     net.set_train()
-    _executor.compile(net, x)
+    _cell_graph_executor.compile(net, x)
 
 
 def test_reshape_auto_5():
@@ -251,7 +251,7 @@ def test_reshape_auto_5():
     context.set_auto_parallel_context(parallel_mode="auto_parallel")
     net.set_auto_parallel()
     net.set_train()
-    _executor.compile(net, x, y)
+    _cell_graph_executor.compile(net, x, y)
 
 def test_reshape_auto_6():
     class NetWithLoss6(nn.Cell):
@@ -299,7 +299,7 @@ def test_reshape_auto_6():
     context.set_auto_parallel_context(parallel_mode="auto_parallel")
     net.set_auto_parallel()
     net.set_train()
-    _executor.compile(net, x, y)
+    _cell_graph_executor.compile(net, x, y)
 
 def test_reshape_auto_7():
     class Net(nn.Cell):
@@ -322,4 +322,58 @@ def test_reshape_auto_7():
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
     net.set_auto_parallel()
     net.set_train()
-    _executor.compile(net, x)
+    _cell_graph_executor.compile(net, x)
+
+def test_reshape_depend_reshape():
+    class Net(nn.Cell):
+        def __init__(self):
+            super().__init__()
+            self.reshape1 = P.Reshape()
+            self.reshape2 = P.Reshape()
+            self.relu = P.ReLU()
+            self.depend = P.Depend()
+            self.mul = P.Mul().shard(((2, 4), (2, 4)))
+            self.mul_weight = Parameter(Tensor(np.ones([128, 96]), dtype=ms.float32), name="weight")
+            self.add = P.Add().shard(((4, 2), (4, 2)))
+
+        def construct(self, x, y):
+            out1 = self.mul(x, self.mul_weight)
+            y = self.relu(y)
+            out2 = self.reshape1(y, (96, 32, 4))
+            out3 = self.depend(out2, out1)
+            out3 = self.reshape2(out3, (128, 96))
+            out = out1 + out3
+            return out
+
+    class NetWithLoss1(nn.Cell):
+        def __init__(self, network):
+            super(NetWithLoss1, self).__init__()
+            self.mean = P.ReduceMean(keep_dims=False)
+            self.network = network
+
+        def construct(self, x, y):
+            predict = self.network(x, y)
+            return self.mean(predict, ())
+
+    class GradWrap1(nn.Cell):
+        def __init__(self, network):
+            super(GradWrap1, self).__init__()
+            self.network = network
+
+        def construct(self, x, y):
+            return grad_all(self.network)(x, y)
+
+    size = 8
+    context.set_auto_parallel_context(device_num=size, global_rank=0)
+    x = Tensor(np.ones([128, 96]), dtype=ms.float32)
+    y = Tensor(np.ones([256, 48]), dtype=ms.float32)
+    net = GradWrap1(NetWithLoss1(Net()))
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
+    net.set_auto_parallel()
+    net.set_train()
+    _cell_graph_executor.compile(net, x, y)
+    net_auto = GradWrap1(NetWithLoss1(Net()))
+    context.set_auto_parallel_context(parallel_mode="auto_parallel")
+    net_auto.set_auto_parallel()
+    net_auto.set_train()
+    _cell_graph_executor.compile(net_auto, x, y)

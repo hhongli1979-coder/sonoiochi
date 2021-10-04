@@ -27,11 +27,15 @@
 #include "schema/inner/model_generated.h"
 #include "securec/include/securec.h"
 #include "src/common/prim_util.h"
+#include "src/lite_model.h"
 
 namespace mindspore::lite::micro {
 CoderGraph::~CoderGraph() {
-  model_->Free();
-  delete model_;
+  if (model_ != nullptr) {
+    model_->Free();
+    delete model_;
+    model_ = nullptr;
+  }
   for (auto &tensor : all_tensors_) {
     delete tensor;
   }
@@ -96,7 +100,7 @@ int CoderGraph::ConvertTensors() {
     auto quant_params = origin_tensor->quantParams();
     if (quant_params != nullptr) {
       for (int j = 0; j < static_cast<int>(quant_params->size()); j++) {
-        QuantArg quant_arg{};
+        LiteQuantParam quant_arg{};
         quant_arg.bitNum = quant_params->Get(j)->numBits();
         quant_arg.scale = quant_params->Get(j)->scale();
         quant_arg.zeroPoint = quant_params->Get(j)->zeroPoint();
@@ -246,7 +250,7 @@ void CoderGraph::DumpUnSupportLayer(Target target) {
     uint32_t input_idx = node->input_indices_.at(0);
     Tensor *t = all_tensors_.at(input_idx);
     TypeId dtype = t->data_type();
-    int pt = GetPrimitiveType(node->primitive_);
+    int pt = GetPrimitiveType(node->primitive_, reinterpret_cast<lite::LiteModel *>(model_)->GetSchemaVersion());
     CoderKey key(target, dtype, pt);
     // search from the opcoder registry
     if (OpCoderFactory::GetInstance()->FindOpCoder(key) == nullptr) {
@@ -256,5 +260,4 @@ void CoderGraph::DumpUnSupportLayer(Target target) {
     }
   });
 }
-
 }  // namespace mindspore::lite::micro

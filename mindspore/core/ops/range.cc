@@ -25,25 +25,25 @@
 
 namespace mindspore {
 namespace ops {
-void Range::set_d_type(const int64_t d_type) { this->AddAttr(kDType, MakeValue(d_type)); }
+void Range::set_d_type(const int64_t d_type) { (void)this->AddAttr(kDType, MakeValue(d_type)); }
 
 int64_t Range::get_d_type() const {
   auto value_ptr = GetAttr(kDType);
   return GetValue<int64_t>(value_ptr);
 }
 
-void Range::set_start(const int64_t start) { this->AddAttr(kStart, MakeValue(start)); }
+void Range::set_start(const int64_t start) { (void)this->AddAttr(kStart, MakeValue(start)); }
 
 int64_t Range::get_start() const { return GetValue<int64_t>(GetAttr(kStart)); }
 
-void Range::set_limit(const int64_t limit) { this->AddAttr(kLimit, MakeValue(limit)); }
+void Range::set_limit(const int64_t limit) { (void)this->AddAttr(kLimit, MakeValue(limit)); }
 
 int64_t Range::get_limit() const {
   auto value_ptr = GetAttr(kLimit);
   return GetValue<int64_t>(value_ptr);
 }
 
-void Range::set_delta(const int64_t delta) { this->AddAttr(kDelta, MakeValue(delta)); }
+void Range::set_delta(const int64_t delta) { (void)this->AddAttr(kDelta, MakeValue(delta)); }
 
 int64_t Range::get_delta() const {
   auto value_ptr = GetAttr(kDelta);
@@ -61,13 +61,14 @@ AbstractBasePtr RangeInfer(const abstract::AnalysisEnginePtr &, const PrimitiveP
                            const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   int64_t shape_size = 0;
-  if (input_args.size() == 3) {
-    MS_EXCEPTION_IF_NULL(input_args[0]->BuildValue());
-    MS_EXCEPTION_IF_NULL(input_args[1]->BuildValue());
-    MS_EXCEPTION_IF_NULL(input_args[2]->BuildValue());
-    auto start_tensor = input_args[0]->BuildValue()->cast<tensor::TensorPtr>();
-    auto limit_tensor = input_args[1]->BuildValue()->cast<tensor::TensorPtr>();
-    auto delta_tensor = input_args[2]->BuildValue()->cast<tensor::TensorPtr>();
+  const size_t max_input_num = 3;
+  if (input_args.size() == max_input_num) {
+    MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]->BuildValue());
+    MS_EXCEPTION_IF_NULL(input_args[kInputIndex1]->BuildValue());
+    MS_EXCEPTION_IF_NULL(input_args[kInputIndex2]->BuildValue());
+    auto start_tensor = input_args[kInputIndex0]->BuildValue()->cast<tensor::TensorPtr>();
+    auto limit_tensor = input_args[kInputIndex1]->BuildValue()->cast<tensor::TensorPtr>();
+    auto delta_tensor = input_args[kInputIndex2]->BuildValue()->cast<tensor::TensorPtr>();
     auto dtype = start_tensor->data_type();
     switch (dtype) {
       case kNumberTypeInt:

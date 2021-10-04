@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <algorithm>
 #include "src/runtime/kernel/arm/fp32/deconvolution_winograd_fp32.h"
 
 using mindspore::lite::RET_ERROR;
@@ -132,6 +133,10 @@ int DeConvolutionWinogradCPUKernel::InitParameter() {
   for (int i = 0; i < deconv_param_->compute_size_; i++) {
     DeConvComputeUnit &unit = deconv_param_->compute_units_[i];
     if (unit.use_winograd_) {
+      if (unit.winograd_.kh_ >= DECONV_WINOGRAD_BUFFER_COUNT) {
+        MS_LOG(ERROR) << "unit.winograd_.kh_ is larger than DECONV_WINOGRAD_BUFFER_COUNT, " << unit.winograd_.kh_;
+        return RET_ERROR;
+      }
       if (deconv_param_->a_buffer_[unit.winograd_.kh_].buf_init_ == false) {
         deconv_param_->a_buffer_[unit.winograd_.kh_].buf_init_ = true;
 
@@ -187,8 +192,18 @@ int DeConvWgPostFp32Run(void *cdata, int task_id, float lhs_scale, float rhs_sca
 }
 
 int DeConvolutionWinogradCPUKernel::InitComputeParam() {
-  auto weight_tensor = in_tensors_[1];
+  MS_CHECK_TRUE_RET(conv_param_->stride_h_ != 0, RET_ERROR);
+  MS_CHECK_TRUE_RET(conv_param_->stride_w_ != 0, RET_ERROR);
+  CHECK_NULL_RETURN(in_tensors_[1]);
 
+  auto weight_tensor = in_tensors_[1];
+  auto shape = weight_tensor->shape();
+  if (std::find(shape.begin(), shape.end(), -1) != shape.end()) {
+    MS_LOG(WARNING) << "The shape of weight tensor is invalid.";
+    valid_weight_shape_ = false;
+    return RET_OK;
+  }
+  valid_weight_shape_ = true;
   conv_param_->input_channel_ = weight_tensor->Batch();
   conv_param_->output_channel_ = weight_tensor->Channel();
   conv_param_->kernel_w_ = weight_tensor->Width();
@@ -215,6 +230,10 @@ int DeConvolutionWinogradCPUKernel::InitComputeParam() {
     return RET_NULL_PTR;
   }
   int cur_count = 0;
+  if (conv_param_->stride_h_ == 0 || conv_param_->stride_w_ == 0) {
+    MS_LOG(ERROR) << "conv_param_->stride_w_ or conv_param_->stride_h_ is 0";
+    return RET_ERROR;
+  }
   for (int si_h = 0; si_h < conv_param_->stride_h_; si_h++) {
     if (si_h >= conv_param_->kernel_h_) {
       continue;
@@ -268,8 +287,13 @@ int DeConvolutionWinogradCPUKernel::InitComputeParam() {
 
 int DeConvolutionWinogradCPUKernel::InitDataParam() {
   auto weight_tensor = in_tensors_.at(kWeightIndex);
+  CHECK_NULL_RETURN(weight_tensor);
   auto nhwc_weight = reinterpret_cast<float *>(weight_tensor->data_c());
-  MS_ASSERT(nhwc_weight != nullptr);
+  if (nhwc_weight == nullptr) {
+    MS_LOG(WARNING) << "The weight data is nullptr, will init data parameter in runtime.";
+    is_repack_ = true;
+    return RET_OK;
+  }
 
   /* unit data : weight & winograd data */
   for (int i = 0; i < deconv_param_->compute_size_; i++) {
@@ -287,23 +311,57 @@ int DeConvolutionWinogradCPUKernel::InitDataParam() {
     return RET_NULL_PTR;
   }
   memset(bias_data_, 0, deconv_param_->oc_up4_ * sizeof(float));
-  if (in_tensors_.size() == 3 && in_tensors_.at(kBiasIndex)->shape().size() == 1 &&
-      in_tensors_.at(kBiasIndex)->DimensionSize(0) == conv_param_->output_channel_) {
+
+  if (in_tensors_.size() == 3) {
     auto bias_tensor = in_tensors_.at(kBiasIndex);
-    MS_ASSERT(bias_tensor->data_c() != nullptr);
-    memcpy(bias_data_, bias_tensor->data_c(), conv_param_->output_channel_ * sizeof(float));
+    CHECK_NULL_RETURN(bias_tensor);
+    CHECK_NULL_RETURN(bias_tensor->data_c());
+    if (bias_tensor->shape().size() == 1 && bias_tensor->DimensionSize(0) == conv_param_->output_channel_) {
+      memcpy(bias_data_, bias_tensor->data_c(), conv_param_->output_channel_ * sizeof(float));
+    }
   }
   return RET_OK;
 }
 
 int DeConvolutionWinogradCPUKernel::ReSize() {
+  CHECK_LESS_RETURN(in_tensors_.size(), 1);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  CHECK_NULL_RETURN(in_tensors_.at(kInputIndex));
+  CHECK_NULL_RETURN(out_tensors_.at(kOutputIndex));
+  CHECK_NULL_RETURN(conv_param_);
+  CHECK_NULL_RETURN(deconv_param_);
+
   FreeResizeBuf();
   ConvolutionBaseCPUKernel::Init();
-  InitParameter();
+  if (!valid_weight_shape_) {
+    if (InitComputeParam() != RET_OK) {
+      MS_LOG(ERROR) << "InitComputeParam error!";
+      return RET_ERROR;
+    } else if (!valid_weight_shape_) {
+      return RET_OK;
+    }
+    if (InitDataParam() != RET_OK) {
+      MS_LOG(ERROR) << "InitDataParam error!";
+      return RET_ERROR;
+    }
+  }
+
+  int error_code = InitParameter();
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "InitParameter error! ret: " << error_code;
+    return error_code;
+  }
   return RET_OK;
 }
 
 int DeConvolutionWinogradCPUKernel::Init() {
+  CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  CHECK_NULL_RETURN(in_tensors_.at(kInputIndex));
+  CHECK_NULL_RETURN(in_tensors_.at(kWeightIndex));
+  CHECK_NULL_RETURN(out_tensors_.at(kOutputIndex));
+  CHECK_NULL_RETURN(conv_param_);
+
   deconv_param_ = new (std::nothrow) DeConvParam();
   if (deconv_param_ == nullptr) {
     MS_LOG(ERROR) << "Memory allocation failed";
@@ -312,16 +370,14 @@ int DeConvolutionWinogradCPUKernel::Init() {
   for (auto &wg : deconv_param_->a_buffer_) {
     wg.buf_init_ = false;
   }
-  int error_code = InitComputeParam();
-  if (error_code != RET_OK) {
-    MS_LOG(ERROR) << "InitComputeParam error! ret: " << error_code;
-    return error_code;
-  }
 
-  error_code = InitDataParam();
-  if (error_code != RET_OK) {
-    MS_LOG(ERROR) << "InitWeightBias error! ret: " << error_code;
-    return error_code;
+  if (InitComputeParam() != RET_OK) {
+    MS_LOG(ERROR) << "InitDataParam error!";
+    return RET_ERROR;
+  }
+  if (valid_weight_shape_ && InitDataParam() != RET_OK) {
+    MS_LOG(ERROR) << "InitDataParam error!";
+    return RET_ERROR;
   }
 
   if (!InferShapeDone()) {
@@ -344,10 +400,18 @@ int DeConvolutionWinogradCPUKernel::DoDeconv(int task_id) {
     int calculate_count = MSMIN(DECONV_WINOGRAD_DEFAULT_TILE,
                                 deconv_param_->in_tile_w_count_ * deconv_param_->in_tile_h_count_ - start_index);
 
-    DeconvWg(nhwc_input_, tile_in, tile_out, start_index, calculate_count, conv_param_, deconv_param_, task_id);
-
+    auto ret =
+      DeconvWg(nhwc_input_, tile_in, tile_out, start_index, calculate_count, conv_param_, deconv_param_, task_id);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "DeconvWg is error";
+      return ret;
+    }
     std::unique_lock<std::mutex> merge_lock(lock_);
-    DeconvWgPost(tile_out, nc4hw4_output_, conv_param_, deconv_param_, calculate_count, tile_index);
+    ret = DeconvWgPost(tile_out, nc4hw4_output_, conv_param_, deconv_param_, calculate_count, tile_index);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "DeconvWgPost is error";
+      return ret;
+    }
   }
   return RET_OK;
 }
@@ -405,10 +469,28 @@ int DeConvolutionWinogradCPUKernel::Run() {
     return ret;
   }
 
-  float *src_in = reinterpret_cast<float *>(in_tensors_[0]->data_c());
-  float *src_out = reinterpret_cast<float *>(out_tensors_[0]->data_c());
-  MS_ASSERT(src_in != nullptr);
-  MS_ASSERT(src_out != nullptr);
+  if (!valid_weight_shape_) {
+    if (InitComputeParam() != RET_OK) {
+      MS_LOG(ERROR) << "InitDataParam error!";
+      return RET_ERROR;
+    }
+    if (!valid_weight_shape_ || InitParameter() != RET_OK) {
+      MS_LOG(ERROR) << "InitDataParam error!";
+      return RET_ERROR;
+    }
+  }
+  if (IsRepack() && InitDataParam() != RET_OK) {
+    MS_LOG(ERROR) << "InitDataParam error!";
+    return RET_ERROR;
+  }
+
+  auto input_tensor = in_tensors_.at(kInputIndex);
+  auto output_tensor = out_tensors_.at(kOutputIndex);
+  float *src_in = reinterpret_cast<float *>(input_tensor->data_c());
+  float *src_out = reinterpret_cast<float *>(output_tensor->data_c());
+  CHECK_NULL_RETURN(src_in);
+  CHECK_NULL_RETURN(src_out);
+
   for (int batch_index = 0; batch_index < conv_param_->input_batch_; batch_index++) {
     nhwc_input_ = src_in + batch_index * deconv_param_->input_plane_ * conv_param_->input_channel_;
     nhwc_output_ = src_out + batch_index * deconv_param_->output_plane_ * conv_param_->output_channel_;

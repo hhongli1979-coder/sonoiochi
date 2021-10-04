@@ -43,7 +43,10 @@ void InstanceNormFp16CPUKernel::FreeTmpBuffer() {
 }
 
 int InstanceNormFp16CPUKernel::Init() {
-  auto gamma = in_tensors_[1];
+  CHECK_LESS_RETURN(in_tensors_.size(), 3);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  auto gamma = in_tensors_.at(1);
+  CHECK_NULL_RETURN(gamma->data_c());
   if (gamma->data_type() == kNumberTypeFloat32) {
     gamma_data_ = reinterpret_cast<float16_t *>(malloc(gamma->ElementsNum() * sizeof(float16_t)));
     if (gamma_data_ == nullptr) {
@@ -58,7 +61,8 @@ int InstanceNormFp16CPUKernel::Init() {
     return RET_ERROR;
   }
 
-  auto beta = in_tensors_[2];
+  auto beta = in_tensors_.at(2);
+  CHECK_NULL_RETURN(beta->data_c());
   if (beta->data_type() == kNumberTypeFloat32) {
     beta_data_ = reinterpret_cast<float16_t *>(malloc(beta->ElementsNum() * sizeof(float16_t)));
     if (beta_data_ == nullptr) {
@@ -79,15 +83,21 @@ int InstanceNormFp16CPUKernel::Init() {
 }
 
 int InstanceNormFp16CPUKernel::ReSize() {
-  auto shape = in_tensors_.front()->shape();
-  param_->batch_ = shape[0];
-  param_->inner_size_ = shape[2] * shape[3];
-  param_->channel_ = shape[1];
+  param_->op_parameter_.thread_num_ = op_parameter_->thread_num_;
+  auto in_tensor = in_tensors_.front();
+  param_->batch_ = in_tensor->Batch();
+  param_->inner_size_ = in_tensor->Height() * in_tensor->Width();
+  param_->channel_ = in_tensor->Channel();
   return RET_OK;
 }
 
 int InstanceNormFp16CPUKernel::DoInstanceNorm(int task_id) {
-  int ret = InstanceNormFp16(src_data_, dst_data_, gamma_data_, beta_data_, param_, task_id);
+  int ret = RET_OK;
+  if (in_tensors_.at(0)->format() == NC4HW4) {
+    ret = InstanceNormNC8HW8Fp16(src_data_, dst_data_, gamma_data_, beta_data_, param_, task_id);
+  } else {
+    ret = InstanceNormFp16(src_data_, dst_data_, gamma_data_, beta_data_, param_, task_id);
+  }
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "DoInstanceNorm error error_code[" << ret << "]";
     return ret;
@@ -106,8 +116,10 @@ int InstanceNormFp16Run(void *cdata, int task_id, float lhs_scale, float rhs_sca
 }
 
 int InstanceNormFp16CPUKernel::Run() {
-  src_data_ = reinterpret_cast<float16_t *>(in_tensors_[0]->data_c());
-  dst_data_ = reinterpret_cast<float16_t *>(out_tensors_[0]->data_c());
+  src_data_ = reinterpret_cast<float16_t *>(in_tensors_.at(0)->data_c());
+  dst_data_ = reinterpret_cast<float16_t *>(out_tensors_.at(0)->data_c());
+  CHECK_NULL_RETURN(src_data_);
+  CHECK_NULL_RETURN(dst_data_);
   auto ret = ParallelLaunch(this->ms_context_, InstanceNormFp16Run, this, op_parameter_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "InstanceNormFp16Run error error_code[" << ret << "]";

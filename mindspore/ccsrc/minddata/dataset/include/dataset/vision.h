@@ -36,6 +36,30 @@ class TensorOperation;
 
 // Transform operations for performing computer vision.
 namespace vision {
+
+/// \brief AdjustGamma TensorTransform.
+/// \notes Apply gamma correction on input image.
+class AdjustGamma final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] gamma Non negative real number, which makes the output image pixel value
+  ///     exponential in relation to the input image pixel value.
+  /// \param[in] gain The constant multiplier.
+  explicit AdjustGamma(float gamma, float gain = 1);
+
+  /// \brief Destructor.
+  ~AdjustGamma() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
 /// \brief Apply automatic contrast on the input image.
 class AutoContrast final : public TensorTransform {
  public:
@@ -57,7 +81,8 @@ class AutoContrast final : public TensorTransform {
   std::shared_ptr<Data> data_;
 };
 
-/// \brief Apply a given image transform on a random selection of bounding box regions of a given image.
+/// \brief BoundingBoxAugment TensorTransform.
+/// \note  Apply a given image transform on a random selection of bounding box regions of a given image.
 class BoundingBoxAugment final : public TensorTransform {
  public:
   /// \brief Constructor.
@@ -77,6 +102,26 @@ class BoundingBoxAugment final : public TensorTransform {
 
   /// \brief Destructor.
   ~BoundingBoxAugment() = default;
+
+ protected:
+  /// \brief The function to convert a TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
+/// \brief Change the color space of the image.
+class ConvertColor final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] convert_mode The mode of image channel conversion.
+  explicit ConvertColor(ConvertMode convert_mode);
+
+  /// \brief Destructor.
+  ~ConvertColor() = default;
 
  protected:
   /// \brief The function to convert a TensorTransform object into a TensorOperation object.
@@ -384,7 +429,7 @@ class RandomCropDecodeResize final : public TensorTransform {
   /// \param[in] ratio Range [min, max) of aspect ratio to be
   ///               cropped (default=(3. / 4., 4. / 3.)).
   /// \param[in] interpolation An enum for the mode of interpolation.
-  ///   - InterpolationMode::kLinear, Interpolation method is linear interpolation.
+  ///   - InterpolationMode::kLinear, Interpolation method is blinear interpolation.
   ///   - InterpolationMode::kNearestNeighbour, Interpolation method is nearest-neighbor interpolation.
   ///   - InterpolationMode::kCubic, Interpolation method is bicubic interpolation.
   ///   - InterpolationMode::kArea, Interpolation method is pixel area interpolation.
@@ -569,7 +614,7 @@ class RandomResizedCrop final : public TensorTransform {
   /// \param[in] ratio Range [min, max) of aspect ratio to be cropped
   ///     (default=(3. / 4., 4. / 3.)).
   /// \param[in] interpolation Image interpolation mode (default=InterpolationMode::kLinear).
-  ///   - InterpolationMode::kLinear, Interpolation method is linear interpolation.
+  ///   - InterpolationMode::kLinear, Interpolation method is blinear interpolation.
   ///   - InterpolationMode::kNearestNeighbour, Interpolation method is nearest-neighbor interpolation.
   ///   - InterpolationMode::kCubic, Interpolation method is bicubic interpolation.
   ///   - InterpolationMode::kArea, Interpolation method is pixel area interpolation.
@@ -606,7 +651,7 @@ class RandomResizedCropWithBBox final : public TensorTransform {
   /// \param[in] ratio Range [min, max) of aspect ratio to be cropped
   ///     (default=(3. / 4., 4. / 3.)).
   /// \param[in] interpolation Image interpolation mode (default=InterpolationMode::kLinear).
-  ///   - InterpolationMode::kLinear, Interpolation method is linear interpolation.
+  ///   - InterpolationMode::kLinear, Interpolation method is blinear interpolation.
   ///   - InterpolationMode::kNearestNeighbour, Interpolation method is nearest-neighbor interpolation.
   ///   - InterpolationMode::kCubic, Interpolation method is bicubic interpolation.
   ///   - InterpolationMode::kArea, Interpolation method is pixel area interpolation.
@@ -636,7 +681,7 @@ class RandomRotation final : public TensorTransform {
   /// \brief Constructor.
   /// \param[in] degrees A float vector of size 2, representing the starting and ending degrees.
   /// \param[in] resample An enum for the mode of interpolation.
-  ///   - InterpolationMode::kLinear, Interpolation method is linear interpolation.
+  ///   - InterpolationMode::kLinear, Interpolation method is blinear interpolation.
   ///   - InterpolationMode::kNearestNeighbour, Interpolation method is nearest-neighbor interpolation.
   ///   - InterpolationMode::kCubic, Interpolation method is bicubic interpolation.
   ///   - InterpolationMode::kArea, Interpolation method is pixel area interpolation.
@@ -809,7 +854,7 @@ class ResizeWithBBox final : public TensorTransform {
   ///     If the size is an integer, smaller edge of the image will be resized to this value with the same image aspect
   ///     ratio. If the size is a sequence of length 2, it should be (height, width).
   /// \param[in] interpolation An enum for the mode of interpolation (default=InterpolationMode::kLinear).
-  ///   - InterpolationMode::kLinear, Interpolation method is linear interpolation.
+  ///   - InterpolationMode::kLinear, Interpolation method is blinear interpolation.
   ///   - InterpolationMode::kNearestNeighbour, Interpolation method is nearest-neighbor interpolation.
   ///   - InterpolationMode::kCubic, Interpolation method is bicubic interpolation.
   ///   - InterpolationMode::kArea, Interpolation method is pixel area interpolation.

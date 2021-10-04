@@ -17,6 +17,7 @@
 #include "src/delegate/npu/pass/npu_fusion_pass.h"
 #include <vector>
 #include "src/delegate/npu/pass/npu_pass_utils.h"
+#include "src/delegate/npu/npu_converter_utils.h"
 #include "src/delegate/npu/op/concat_npu.h"
 #include "src/delegate/npu/op/split_npu.h"
 #include "src/delegate/npu/op/pad_npu.h"
@@ -187,7 +188,7 @@ int UpdatePostTensors(NPUOp *cur_op) {
     MS_LOG(ERROR) << "nhwc_shape < " << kNumDims;
     return RET_ERROR;
   }
-  tensor.SetShape({nhwc_shape[0], nhwc_shape[3], nhwc_shape[1], nhwc_shape[2]});
+  tensor.SetShape({nhwc_shape[NHWC_N], nhwc_shape[NHWC_C], nhwc_shape[NHWC_H], nhwc_shape[NHWC_W]});
   for (auto out_op : cur_op->out_ops()) {
     auto out_tensor = out_op->outputs()[0];
     if (out_op->out_ops().empty()) {
@@ -250,16 +251,20 @@ int NPUFusionPass::ConcatFusion(NPUOp *cur_op) {
   if (cur_op == nullptr) {
     return RET_ERROR;
   }
-  auto ret = UpdateOp(cur_op);
+  int ret = UpdateOp(cur_op);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "UpdateOp failed.";
-    return RET_ERROR;
+    return ret;
   }
   if (cur_op->type() != schema::PrimitiveType_Concat) {
     return RET_ERROR;
   }
   auto concat_op = static_cast<ConcatNPUOp *>(cur_op);
-  concat_op->HandleAxis();
+  ret = concat_op->HandleAxis();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "HandleAxis failed.";
+    return ret;
+  }
   return RET_OK;
 }
 
@@ -267,7 +272,7 @@ int NPUFusionPass::SplitFusion(NPUOp *cur_op) {
   if (cur_op == nullptr) {
     return RET_ERROR;
   }
-  auto ret = UpdateOp(cur_op);
+  int ret = UpdateOp(cur_op);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "UpdateOp failed.";
     return RET_ERROR;
@@ -276,7 +281,11 @@ int NPUFusionPass::SplitFusion(NPUOp *cur_op) {
     return RET_ERROR;
   }
   auto split_op = static_cast<SplitNPUOp *>(cur_op);
-  split_op->HandleAxis();
+  ret = split_op->HandleAxis();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "HandleAxis failed.";
+    return ret;
+  }
   return RET_OK;
 }
 
@@ -284,16 +293,20 @@ int NPUFusionPass::PadFusion(NPUOp *cur_op) {
   if (cur_op == nullptr) {
     return RET_ERROR;
   }
-  auto ret = UpdateOp(cur_op);
+  int ret = UpdateOp(cur_op);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "UpdateOp failed.";
-    return RET_ERROR;
+    return ret;
   }
   if (cur_op->type() != schema::PrimitiveType_PadFusion) {
     return RET_ERROR;
   }
   auto pad_op = static_cast<PadNPUOp *>(cur_op);
-  pad_op->HandleAxis();
+  ret = pad_op->HandleAxis();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "HandleAxis failed.";
+    return ret;
+  }
   return RET_OK;
 }
 
@@ -302,10 +315,10 @@ int NPUFusionPass::StridedSliceFusion(NPUOp *cur_op) {
   if (cur_op == nullptr) {
     return RET_ERROR;
   }
-  auto ret = UpdateOp(cur_op);
+  int ret = UpdateOp(cur_op);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "UpdateOp failed.";
-    return RET_ERROR;
+    return ret;
   }
   if (cur_op->inputs().size() < kNumInputSize) {
     MS_LOG(ERROR) << "in tensors size < " << kNumInputSize;
@@ -314,21 +327,28 @@ int NPUFusionPass::StridedSliceFusion(NPUOp *cur_op) {
   if (cur_op->type() != schema::PrimitiveType_StridedSlice) {
     return RET_ERROR;
   }
-  auto begin_tensor = cur_op->inputs().at(1);
+  auto begin_tensor = cur_op->inputs().at(BEGIN_INDEX);
   int *begin = reinterpret_cast<int *>(begin_tensor.MutableData());
+  MS_ASSERT(begin);
   (void)NPUPassUtils::AssistDataNHWC2NCHW(begin, 1);
-  auto end_tensor = cur_op->inputs().at(2);
+  auto end_tensor = cur_op->inputs().at(END_INDEX);
   int *end = reinterpret_cast<int *>(end_tensor.MutableData());
+  MS_ASSERT(end);
   NPUPassUtils::AssistDataNHWC2NCHW(end, 1);
-  auto stride_tensor = cur_op->inputs().at(3);
-  if (cur_op->inputs().size() == 5) {
-    stride_tensor = cur_op->inputs().at(4);
+  auto stride_tensor = cur_op->inputs().at(STRIDE_INDEX);
+  if (cur_op->inputs().size() == ONNX_INPUT_SIZE) {
+    stride_tensor = cur_op->inputs().at(ONNX_STRIDE_INDEX);
   }
   int *stride = reinterpret_cast<int *>(stride_tensor.MutableData());
+  MS_ASSERT(stride);
   NPUPassUtils::AssistDataNHWC2NCHW(stride, 1);
 
   auto stride_slice_op = static_cast<StridedSliceNPUOp *>(cur_op);
-  stride_slice_op->HandleAxis();
+  ret = stride_slice_op->HandleAxis();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "HandleAxis failed.";
+    return ret;
+  }
   return RET_OK;
 }
 
@@ -430,6 +450,7 @@ int NPUFusionPass::Run(NPUGraph *subgraph) {
           ret = StridedSliceFusion(cur_op);
           continue;
         case schema::PrimitiveType_AddFusion:
+        case schema::PrimitiveType_MulFusion:
         case schema::PrimitiveType_Activation:
         case schema::PrimitiveType_Eltwise:
           i -= cur_op->in_ops().size();

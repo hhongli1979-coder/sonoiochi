@@ -14,14 +14,13 @@
 # ============================================================================
 """Profiling api file."""
 import os
-import re
 import stat
 import time
 import json
 from enum import Enum
 
 from mindspore import log as logger, context
-from mindspore.communication.management import GlobalComm, release, get_rank
+from mindspore.communication.management import GlobalComm, release, get_rank, get_group_size
 import mindspore._c_expression as c_expression
 from mindspore.dataset.core.config import _stop_dataset_profiler
 from mindspore.profiler.common.exceptions.exceptions import ProfilerFileNotFoundException, \
@@ -47,11 +46,13 @@ from mindspore.nn.cell import Cell
 
 INIT_OP_NAME = 'Default/InitDataSetQueue'
 
+
 class ProfileOption(Enum):
     """
     Profile Option Enum which be used in Profiler.profile.
     """
     trainable_parameters = 0
+
 
 class Profiler:
     """
@@ -64,17 +65,17 @@ class Profiler:
     Args:
         output_path (str): Output data path.
         optypes_not_deal (str): (Ascend only) Op type names, determine the data of which optype should be collected
-            and analysed,will deal with all op if null; Different op types should be separated by comma.
-        ascend_job_id (str): (Ascend only) The directory where the profiling files to be parsed are located;
+            and analysed, will deal with all op if null. Different op types should be separated by comma.
+        ascend_job_id (str): (Ascend only) The directory where the profiling files to be parsed are located.
             This parameter is used to support offline parsing.
-        profile_communication(bool): Whether to collect communication performance data, collect when True.
-            Default is False.
-        profile_memory(bool): Whether to collect tensor memory data, collect when True.Default is False.
+        profile_communication (bool): Whether to collect communication performance data in a multi devices training,
+            collect when True. Default is False. Setting this parameter has no effect during single device training.
+        profile_memory (bool): Whether to collect tensor memory data, collect when True. Default is False.
 
     Examples:
         >>> import numpy as np
         >>> from mindspore import nn, context
-        >>> from mindspore.train import Model
+        >>> from mindspore import Model
         >>> import mindspore.dataset as ds
         >>> from mindspore.profiler import Profiler
         >>>
@@ -121,7 +122,7 @@ class Profiler:
 
     def __init__(self, **kwargs):
         # get device_id and device_target
-        self._get_devid_and_devtarget()
+        self._get_devid_rankid_and_devtarget()
         self._get_output_path(kwargs)
         self._profile_communication = False
 
@@ -129,8 +130,8 @@ class Profiler:
         os.environ['MINDDATA_PROFILING_DIR'] = self._output_path
 
         if self._device_target:
-            CPUProfiler = c_expression.CPUProfiler
-            self._cpu_profiler = CPUProfiler.get_instance()
+            cpu_profiler = c_expression.CPUProfiler
+            self._cpu_profiler = cpu_profiler.get_instance()
             self._cpu_profiler.init(self._output_path)
             self._cpu_profiler.step_profiling_enable(True)
         if self._device_target and self._device_target == "GPU":
@@ -145,29 +146,7 @@ class Profiler:
             if kwargs:
                 logger.warning("Params not be supported yet on GPU.")
         elif self._device_target and self._device_target == "Ascend":
-            optypes_not_deal = kwargs.pop("optypes_not_deal", "Variable")
-            if not isinstance(optypes_not_deal, str):
-                raise TypeError("The parameter optypes_not_deal must be str.")
-            job_dir = kwargs.pop("ascend_job_id", "")
-            if job_dir:
-                job_dir = validate_and_normalize_path(job_dir)
-                if not os.path.exists(job_dir):
-                    msg = f"Invalid ascend_job_id: {job_dir}, Please pass the absolute path of the JOB dir"
-                    logger.error(msg)
-                    raise ValueError(msg)
-                self._output_path, _ = os.path.split(job_dir)
-            self._profile_communication = kwargs.pop("profile_communication", False)
-            if not isinstance(self._profile_communication, bool):
-                raise TypeError("The parameter profile_communication must be bool.")
-            if self._profile_communication:
-                hccl_option = {"output": self._output_path, "task_trace": "on"}
-                os.environ['PROFILING_OPTIONS'] = json.dumps(hccl_option)
-            self._profile_memory = kwargs.pop("profile_memory", False)
-            if not isinstance(self._profile_memory, bool):
-                raise TypeError("The parameter profile_memory must be bool")
-            if kwargs:
-                logger.warning("There are invalid params which don't work.")
-
+            self._parse_parameter_for_ascend(**kwargs)
             os.environ['DEVICE_ID'] = self._dev_id
 
             profiling_options = json.dumps(self._construct_profiling_options())
@@ -185,7 +164,6 @@ class Profiler:
             if not os.path.exists(data_path):
                 os.makedirs(data_path, exist_ok=True)
 
-            self._filt_optype_names = optypes_not_deal.split(",") if optypes_not_deal else []
             # add job id env through user input later
             self._job_id_env = 0
             self._start_time = int(time.time() * 10000000)
@@ -208,12 +186,48 @@ class Profiler:
             "bp_point": bp_point,
             "training_trace": "on",
             "task_trace": "on",
-            "aic_metrics": "PipeUtilization",
+            "aic_metrics": "ArithmeticUtilization",
             "aicpu": "on",
             "profile_memory": profile_memory
-            }
+        }
 
         return profiling_options
+
+    def _parse_parameter_for_ascend(self, **kwargs):
+        """Parse parameter in Proflier when the device target is Ascend."""
+        optypes_not_deal = kwargs.pop("optypes_not_deal", "Variable")
+        if not isinstance(optypes_not_deal, str):
+            raise TypeError("The parameter optypes_not_deal must be str.")
+        self._filt_optype_names = optypes_not_deal.split(",") if optypes_not_deal else []
+        job_dir = kwargs.pop("ascend_job_id", "")
+        if job_dir:
+            job_dir = validate_and_normalize_path(job_dir)
+            if not os.path.exists(job_dir):
+                msg = f"Invalid ascend_job_id: {job_dir}, Please pass the absolute path of the JOB dir"
+                logger.error(msg)
+                raise ValueError(msg)
+            self._output_path, _ = os.path.split(job_dir)
+
+        env_rank_id = os.getenv("RANK_ID")
+        env_table_file = os.getenv("RANK_TABLE_FILE")
+        env_hccl_path = os.getenv("MINDSPORE_HCCL_CONFIG_PATH")
+        # Determine whether it is multi card training.
+        if env_rank_id and (env_table_file or env_hccl_path):
+            self._profile_communication = kwargs.pop("profile_communication", False)
+        if "profile_communication" in kwargs:
+            kwargs.pop("profile_communication")
+            logger.warning("The profile_communication parameter is invalid in single device training "
+                           " which doesn't work.")
+        if not isinstance(self._profile_communication, bool):
+            raise TypeError("The parameter profile_communication must be bool.")
+        if self._profile_communication:
+            hccl_option = {"output": self._output_path, "task_trace": "on"}
+            os.environ['PROFILING_OPTIONS'] = json.dumps(hccl_option)
+        self._profile_memory = kwargs.pop("profile_memory", False)
+        if not isinstance(self._profile_memory, bool):
+            raise TypeError("The parameter profile_memory must be bool")
+        if kwargs:
+            logger.warning("There are invalid params which don't work.")
 
     def analyse(self):
         """
@@ -229,6 +243,9 @@ class Profiler:
 
     def _ascend_analyse(self):
         """Collect and analyse ascend performance data"""
+        self._rank_size = 1
+        if GlobalComm.INITED:
+            self._rank_size = get_group_size()
         release()
 
         job_id = self._get_profiling_job_id()
@@ -236,7 +253,7 @@ class Profiler:
 
         source_path = os.path.join(self._output_path, job_id)
         # parse hwts.log.data.45.dev file, and get task profiling data
-        hwts_output_filename = self._hwts_output_filename_target + self._dev_id + ".txt"
+        hwts_output_filename = self._hwts_output_filename_target + self._rank_id + ".txt"
         hwts_output_filename = os.path.join(self._output_path, hwts_output_filename)
         source_path = validate_and_normalize_path(source_path)
         hwts_output_filename = validate_and_normalize_path(hwts_output_filename)
@@ -244,7 +261,7 @@ class Profiler:
         hwtslog_parser.execute()
 
         # parse Framework file, and get the relation of op and tasks
-        framework_parser = FrameworkParser(job_id, self._dev_id, self._output_path)
+        framework_parser = FrameworkParser(job_id, self._dev_id, self._rank_id, self._output_path)
         framework_parser.parse()
         op_task_dict = framework_parser.to_task_id_full_op_name_dict()
         if not op_task_dict:
@@ -252,40 +269,39 @@ class Profiler:
             return
 
         # get op compute time from hwts data and framework data, write output_op_compute_time.txt
-        opcompute_output_filename = self._opcompute_output_filename_target + self._dev_id + ".txt"
+        opcompute_output_filename = self._opcompute_output_filename_target + self._rank_id + ".txt"
         opcompute_output_filename = os.path.join(self._output_path, opcompute_output_filename)
         opcompute_output_filename = validate_and_normalize_path(opcompute_output_filename)
         optime_parser = OPComputeTimeParser(
             hwts_output_filename, opcompute_output_filename,
-            op_task_dict, self._output_path, self._dev_id
+            op_task_dict, self._output_path, self._rank_id
         )
         optime_parser.execute()
 
         # parse DATA_PREPROCESS.dev.AICPU file, write output_data_preprocess_aicpu_x.txt
-        output_data_preprocess_aicpu = self._aicpu_op_output_filename_target + self._dev_id + ".txt"
+        output_data_preprocess_aicpu = self._aicpu_op_output_filename_target + self._rank_id + ".txt"
         output_data_preprocess_aicpu = os.path.join(self._output_path, output_data_preprocess_aicpu)
         output_data_preprocess_aicpu = validate_and_normalize_path(output_data_preprocess_aicpu)
         aicpu_data_parser = DataPreProcessParser(source_path, output_data_preprocess_aicpu)
         aicpu_data_parser.execute()
 
         # get op FLOPs from aicore.data.x.slice.0 file, and compute FLOPS, write output_op_flops_x.txt
-        flops_parser = FlopsParser(source_path, self._output_path, op_task_dict, self._dev_id)
+        flops_parser = FlopsParser(source_path, self._output_path, op_task_dict, self._dev_id, self._rank_id)
         flops_parser.execute()
 
         # Parsing minddata AICPU profiling
-        MinddataParser.execute(source_path, self._output_path, self._dev_id)
+        MinddataParser.execute(source_path, self._output_path, self._rank_id)
 
         # parse minddata pipeline operator and queue
         try:
-            pipeline_parser = MinddataPipelineParser(self._output_path, self._dev_id, self._output_path)
+            pipeline_parser = MinddataPipelineParser(self._output_path, self._rank_id, self._output_path)
             pipeline_parser.parse()
         except ProfilerException as err:
             logger.warning(err.message)
 
         # Analyze minddata information
         try:
-            md_analyzer = MinddataProfilingAnalyzer(self._output_path, self._device_target, self._dev_id,
-                                                    self._output_path)
+            md_analyzer = MinddataProfilingAnalyzer(self._output_path, self._rank_id, self._output_path)
             md_analyzer.analyze()
         except ProfilerException as err:
             logger.warning(err.message)
@@ -343,8 +359,7 @@ class Profiler:
 
         # Analyze minddata information
         try:
-            md_analyzer = MinddataProfilingAnalyzer(self._output_path, self._device_target, self._dev_id,
-                                                    self._output_path)
+            md_analyzer = MinddataProfilingAnalyzer(self._output_path, self._dev_id, self._output_path)
             md_analyzer.analyze()
         except ProfilerException as err:
             logger.warning(err.message)
@@ -378,13 +393,14 @@ class Profiler:
         """
         logger.info("Begin to parse step trace.")
         # construct output path
+        dev_id = self._rank_id if self._device_target == "Ascend" else self._dev_id
         step_trace_intermediate_file_path = os.path.join(
             self._output_path,
-            f'step_trace_raw_{self._dev_id}_detail_time.csv'
+            f'step_trace_raw_{dev_id}_detail_time.csv'
         )
         point_info_file_path = os.path.join(
             self._output_path,
-            f'step_trace_point_info_{self._dev_id}.json'
+            f'step_trace_point_info_{dev_id}.json'
         )
         step_trace_intermediate_file_path = validate_and_normalize_path(step_trace_intermediate_file_path)
         point_info_file_path = validate_and_normalize_path(point_info_file_path)
@@ -433,9 +449,9 @@ class Profiler:
             optime_parser (OPComputeTimeParserParser): The parser instance for AI Core
                 operator execution time calculation.
         """
-        timeline_analyser = AscendTimelineGenerator(self._output_path, self._dev_id)
+        timeline_analyser = AscendTimelineGenerator(self._output_path, self._rank_id, self._rank_size)
         # Get framework info
-        integrator = Integrator(self._output_path, self._dev_id)
+        integrator = Integrator(self._output_path, self._rank_id)
         aicore_detail_data = integrator.get_aicore_detail_data()
         aicore_detail_data_size = len(aicore_detail_data)
         col_names = ['op_name', 'op_type', 'avg_execution_time', 'subgraph',
@@ -476,9 +492,9 @@ class Profiler:
 
     def _analyse_memory_usage(self, points):
         """Analyse memory usage data."""
-        integrator = Integrator(self._output_path, self._dev_id)
+        integrator = Integrator(self._output_path, self._rank_id)
         aicore_detail_data = integrator.get_aicore_detail_data()
-        memory_parser = MemoryUsageParser(self._output_path, self._dev_id)
+        memory_parser = MemoryUsageParser(self._output_path, self._rank_id)
         memory_parser.init_memory_usage_info(aicore_detail_data, points)
         memory_parser.write_memory_files()
 
@@ -523,7 +539,8 @@ class Profiler:
 
         return job_id
 
-    def _parse_host_start_log(self, input_file):
+    @staticmethod
+    def _parse_host_start_log(input_file):
         """
         Parse host start log file, get the start time of the job.
 
@@ -539,19 +556,19 @@ class Profiler:
             for line in f.readlines():
                 if "clock_realtime" in line:
                     # 16 means the first digit of the timestamp, len(line)-3 means the last.
-                    job_start_time = line[16:len(line)-3]
+                    job_start_time = line[16:len(line) - 3]
 
         return job_start_time
 
     def _analyser_op_info(self):
         """Analyse the operator information."""
-        integrator = Integrator(self._output_path, self._dev_id)
+        integrator = Integrator(self._output_path, self._rank_id)
         integrator.integrate()
 
         aicore_type_result = self._query_op_type_info()
         detail_file_path = os.path.join(
             self._output_path,
-            'output_op_compute_time_detail_{}.txt'.format(self._dev_id)
+            'output_op_compute_time_detail_{}.txt'.format(self._rank_id)
         )
         fwrite_format(detail_file_path, data_source='title:op compute time')
         display_names = [
@@ -577,7 +594,7 @@ class Profiler:
         Returns:
             list[list], the AICORE operator type and execution time information.
         """
-        integrator = Integrator(self._output_path, self._dev_id)
+        integrator = Integrator(self._output_path, self._rank_id)
         return integrator.get_aicore_data()
 
     def _query_op_detail_info(self, op_type_order):
@@ -599,14 +616,15 @@ class Profiler:
             'op_type': op_type_condition,
             'is_display_detail': False,
         }
-        integrator = Integrator(self._output_path, self._dev_id)
+        integrator = Integrator(self._output_path, self._rank_id)
         return integrator.query_and_sort_by_op_type(filter_condition, op_type_order)
 
-    def _get_devid_and_devtarget(self):
-        """Get device id and target of this training."""
+    def _get_devid_rankid_and_devtarget(self):
+        """Get device id and rank id and target of this training."""
 
         device_target = ""
         dev_id = ""
+        rank_id = ""
         try:
             dev_id = str(context.get_context("device_id"))
             device_target = context.get_context("device_target")
@@ -617,51 +635,41 @@ class Profiler:
             dev_id = os.getenv('DEVICE_ID')
         if not dev_id or not dev_id.isdigit():
             dev_id = "0"
-            logger.error("Fail to get DEVICE_ID, use 0 instead.")
+            logger.warning("Fail to get DEVICE_ID, use 0 instead.")
 
         if device_target and device_target not in ["Ascend", "GPU"]:
             msg = "Profiling: unsupported backend: %s" % device_target
             raise RuntimeError(msg)
 
+        rank_id = os.getenv("RANK_ID")
+        if not rank_id or not rank_id.isdigit():
+            rank_id = "0"
+            logger.info("Fail to get RANK_ID, use 0 instead.")
+
         self._dev_id = dev_id
         self._device_target = device_target
+        self._rank_id = rank_id
 
     def _get_output_path(self, kwargs):
         """Get output path of profiling data."""
-        current_time = int(time.time())
-
-        # to avoid getting different timestamp from different process in multi-card training,
-        # set the timestamp as exist timestamp if it's difference is less than 6 seconds.
-        def _select_timestamp(dir_name, re_pattern, input_time):
-            """select the timestamp from current_time and exist timestamp."""
-            timestamp_diff_threshold = 6
-            exist_timestamp_list = []
-            select_time = input_time
-            if not os.path.exists(dir_name):
-                os.makedirs(dir_name, exist_ok=True)
-            for file_name in os.listdir(dir_name):
-                match_res = re_pattern.match(file_name)
-                if match_res:
-                    exist_timestamp_list.append(int(match_res.group(1)))
-            if exist_timestamp_list:
-                time_diff_list = [input_time - timestamp for timestamp in exist_timestamp_list]
-                min_time_diff = min(time_diff_list)
-                if min_time_diff <= timestamp_diff_threshold:
-                    select_time = exist_timestamp_list[time_diff_list.index(min_time_diff)]
-
-            return select_time
-
-        if "output_path" not in kwargs:
-            selected_timestamp = _select_timestamp(os.getcwd(), re.compile(r'data-(\d+)'), current_time)
-            output_path = f"data-{selected_timestamp}"
-            self._output_path = validate_and_normalize_path(output_path)
+        if os.getenv("MS_DIAGNOSTIC_DATA_PATH") and kwargs.get("output_path") is not None:
+            logger.warning("Both parameter output_path and environment variable MS_DIAGNOSTIC_DATA_PATH"
+                           " have values set, and the profiling data saving path is the value set "
+                           "in parameter output_path")
+        if kwargs.get("output_path") is None:
+            if "output_path" in kwargs:
+                kwargs.pop("output_path")
+            # Environment variables are mainly set for the convenience of cloud profiler.
+            output_path = os.getenv("MS_DIAGNOSTIC_DATA_PATH")
+            if output_path:
+                self._output_path = validate_and_normalize_path(output_path)
+            else:
+                output_path = "data"
+                self._output_path = validate_and_normalize_path(output_path)
         else:
             output_path = kwargs.pop("output_path")
             self._output_path = validate_and_normalize_path(output_path)
-            selected_timestamp = _select_timestamp(self._output_path,
-                                                   re.compile(r'profiler-(\d+)'), current_time)
-
-        self._output_path = os.path.join(self._output_path, f"profiler-{selected_timestamp}")
+        self._output_path = os.path.join(self._output_path, "profiler")
         if not os.path.exists(self._output_path):
             os.makedirs(self._output_path, exist_ok=True)
             os.chmod(self._output_path, stat.S_IRUSR | stat.S_IWUSR | stat.S_IXUSR)
@@ -671,10 +679,13 @@ class Profiler:
 
     def _analyse_hccl_info(self):
         """Analyse hccl info."""
-        hccl_path = os.path.join(self._output_path, "hccl_info")
+        hccl_path = os.path.join(self._output_path, "hccl_info_{}".format(self._rank_id))
         if not os.path.exists(hccl_path):
             os.makedirs(hccl_path, exist_ok=True)
             os.chmod(hccl_path, stat.S_IRUSR | stat.S_IWUSR | stat.S_IXUSR)
+        logger.info("Start call the interface HCCLParseOP parsing hccl info...")
+        logger.info('Warm Prompt: It could take a few minutes if you are training '
+                    'with a complex network or more than 10 steps.')
         # Call the interface HCCLParseOP parsing hccl info.
         try:
             from hccl_parser.entry import hccl_parse_op
@@ -684,11 +695,14 @@ class Profiler:
                          "The hccl_parser-{version}-py3-none-any.whl package is usually located "
                          "in the /usr/local/Ascend/tools Directory", err)
             raise ImportError(err)
-        hccl_parse = HcclParser(hccl_path, self._dev_id, self._output_path)
+        logger.info("Parse hccl info successfully.")
+        logger.info("Start analyse hccl info.")
+        hccl_parse = HcclParser(hccl_path, self._dev_id, self._rank_id, self._output_path)
         hccl_parse.parse()
+        logger.info("Analyse hccl info successfully.")
 
     @staticmethod
-    def profile(network=None, profile_option=None):
+    def profile(network, profile_option):
         """
         Get the number of trainable parameters in the training network.
 

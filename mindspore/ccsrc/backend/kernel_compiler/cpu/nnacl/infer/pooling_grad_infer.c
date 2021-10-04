@@ -26,6 +26,9 @@ int PoolingGradInferShape(const TensorC *const *inputs, size_t inputs_size, Tens
   }
 
   const TensorC *input = inputs[0];
+  if (input->format_ != Format_NHWC) {
+    return NNACL_FORMAT_ERROR;
+  }
   int input_h = input->shape_[1];
   int input_w = input->shape_[2];
   if (input->shape_size_ != 4) {
@@ -43,6 +46,8 @@ int PoolingGradInferShape(const TensorC *const *inputs, size_t inputs_size, Tens
     return NNACL_PARAM_INVALID;
   }
   if (param->pad_mode_ == Pad_same) {
+    NNACL_CHECK_ZERO_RETURN_ERR(param->stride_w_);
+    NNACL_CHECK_ZERO_RETURN_ERR(param->stride_h_);
     int output_w = ceil((float)(input_w) / (float)(param->stride_w_));
     int output_h = ceil((float)(input_h) / (float)(param->stride_h_));
     int pad_h_all = ((output_h - 1) * param->stride_h_ + (window_h - 1) + 1 - input_h);

@@ -65,6 +65,20 @@ struct CipherConfig {
   size_t reconstruct_secrets_threshold = 0;
 };
 
+// Every instance is one training loop that runs fl_iteration_num iterations of federated learning.
+// During every instance, server's training process could be controlled by scheduler, which will change the state of
+// this instance.
+enum class InstanceState {
+  // If this instance is in kRunning state, server could communicate with client/worker and the traning process moves
+  // on.
+  kRunning = 0,
+  // The server is not available for client/worker if in kDisable state.
+  kDisable,
+  // The server is not available for client/worker if in kDisable state. And this state means one instance has finished.
+  // In other words, fl_iteration_num iterations are completed.
+  kFinish
+};
+
 using mindspore::kernel::Address;
 using mindspore::kernel::AddressPtr;
 using mindspore::kernel::CPUKernel;
@@ -111,6 +125,7 @@ constexpr auto kAdamEps = "eps";
 constexpr auto kFtrlLinear = "linear";
 constexpr auto kDataSize = "data_size";
 constexpr auto kNewDataSize = "new_data_size";
+constexpr auto kStat = "stat";
 
 // OptimParamNameToIndex represents every inputs/workspace/outputs parameter's offset when an optimizer kernel is
 // launched.
@@ -155,11 +170,14 @@ const OptimParamNameToIndex kAdamWeightDecayNameToIdx = {{"inputs",
                                                            {"weight_decay", 7},
                                                            {"grad", 8}}},
                                                          {"outputs", {}}};
-const std::map<std::string, OptimParamNameToIndex> kNameToIdxMap = {{kApplyMomentumOpName, kMomentumNameToIdx},
-                                                                    {kFusedSparseAdamName, kSparseAdamNameToIdx},
-                                                                    {kSparseApplyFtrlOpName, kSparseFtrlNameToIdx},
-                                                                    {kApplyAdamOpName, kAdamNameToIdx},
-                                                                    {"AdamWeightDecay", kAdamWeightDecayNameToIdx}};
+const OptimParamNameToIndex kSGDNameToIdx = {
+  {"inputs", {{kWeight, 0}, {kGradient, 1}, {kLearningRate, 2}, {kAccumulation, 3}, {kMomentum, 4}, {kStat, 5}}},
+  {"outputs", {}}};
+
+const std::map<std::string, OptimParamNameToIndex> kNameToIdxMap = {
+  {kApplyMomentumOpName, kMomentumNameToIdx},     {kFusedSparseAdamName, kSparseAdamNameToIdx},
+  {kSparseApplyFtrlOpName, kSparseFtrlNameToIdx}, {kApplyAdamOpName, kAdamNameToIdx},
+  {"AdamWeightDecay", kAdamWeightDecayNameToIdx}, {kSGDName, kSGDNameToIdx}};
 
 constexpr uint32_t kLeaderServerRank = 0;
 constexpr size_t kWorkerMgrThreadPoolSize = 32;
@@ -169,6 +187,7 @@ constexpr size_t kCipherMgrMaxTaskNum = 64;
 constexpr size_t kExecutorThreadPoolSize = 32;
 constexpr size_t kExecutorMaxTaskNum = 32;
 constexpr int kHttpSuccess = 200;
+constexpr uint32_t kThreadSleepTime = 50;
 constexpr auto kPBProtocol = "PB";
 constexpr auto kFBSProtocol = "FBS";
 constexpr auto kSuccess = "Success";
@@ -197,12 +216,6 @@ constexpr auto kCtxCipherPrimer = "cipher_primer";
 #define CURRENT_TIME_MILLI \
   std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch())
 
-#define RETURN_IF_NULL(expr, ret)             \
-  if (expr == nullptr) {                      \
-    MS_LOG(ERROR) << #expr << " is nullptr."; \
-    return ret;                               \
-  }
-
 // This method returns the size in bytes of the given TypeId.
 inline size_t GetTypeIdByte(const TypeId &type) {
   switch (type) {
@@ -220,12 +233,12 @@ inline size_t GetTypeIdByte(const TypeId &type) {
 }
 
 inline AddressPtr GenerateParameterNodeAddrPtr(const CNodePtr &kernel_node, size_t param_idx) {
-  RETURN_IF_NULL(kernel_node, nullptr);
+  MS_ERROR_IF_NULL_W_RET_VAL(kernel_node, nullptr);
   auto param_node =
     AnfAlgo::VisitKernelWithReturnType(AnfAlgo::GetInputNode(kernel_node, param_idx), 0).first->cast<ParameterPtr>();
-  RETURN_IF_NULL(param_node, nullptr);
+  MS_ERROR_IF_NULL_W_RET_VAL(param_node, nullptr);
   auto param_tensor = param_node->default_param()->cast<tensor::TensorPtr>();
-  RETURN_IF_NULL(param_tensor, nullptr);
+  MS_ERROR_IF_NULL_W_RET_VAL(param_tensor, nullptr);
   AddressPtr addr = std::make_shared<kernel::Address>();
   addr->addr = param_tensor->data_c();
   addr->size = param_tensor->data().nbytes();

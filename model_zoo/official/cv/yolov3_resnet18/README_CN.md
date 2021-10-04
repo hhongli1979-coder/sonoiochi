@@ -17,8 +17,9 @@
         - [Ascend评估](#ascend评估)
     - [导出mindir模型](#导出mindir模型)
     - [推理过程](#推理过程)
-        - [用法](#用法-2)
-        - [结果](#结果-2)
+        - [用法](#用法)
+        - [结果](#结果)
+    - [训练后量化推理](#训练后量化推理)
 - [模型描述](#模型描述)
     - [性能](#性能)
         - [评估性能](#评估性能)
@@ -88,11 +89,11 @@ YOLOv3整体网络架构如下：
 
     ```shell script
     # 运行单机训练示例
-    sh run_standalone_train.sh [DEVICE_ID] [EPOCH_SIZE] [MINDRECORD_DIR] [IMAGE_DIR] [ANNO_PATH]
+    bash run_standalone_train.sh [DEVICE_ID] [EPOCH_SIZE] [MINDRECORD_DIR] [IMAGE_DIR] [ANNO_PATH]
     # 运行分布式训练示例
-    sh run_distribute_train.sh [DEVICE_NUM] [EPOCH_SIZE] [MINDRECORD_DIR] [IMAGE_DIR] [ANNO_PATH] [RANK_TABLE_FILE]
+    bash run_distribute_train.sh [DEVICE_NUM] [EPOCH_SIZE] [MINDRECORD_DIR] [IMAGE_DIR] [ANNO_PATH] [RANK_TABLE_FILE]
     # 运行评估示例
-    sh run_eval.sh [DEVICE_ID] [CKPT_PATH] [MINDRECORD_DIR] [IMAGE_DIR] [ANNO_PATH]
+    bash run_eval.sh [DEVICE_ID] [CKPT_PATH] [MINDRECORD_DIR] [IMAGE_DIR] [ANNO_PATH]
     ```
 
 - 在 ModelArts 进行训练 (如果你想在modelarts上运行，可以参考以下文档 [modelarts](https://support.huaweicloud.com/modelarts/))
@@ -266,12 +267,12 @@ YOLOv3整体网络架构如下：
 
 ### Ascend上训练
 
-训练模型运行`train.py`，使用数据集`image_dir`、`anno_path`和`mindrecord_dir`。如果`mindrecord_dir`为空，则通过`image_dir`和`anno_path`（图像绝对路径由`image_dir`和`anno_path`中的相对路径连接）生成[MindRecord](https://www.mindspore.cn/tutorial/training/zh-CN/master/advanced_use/convert_dataset.html)文件。**注意，如果`mindrecord_dir`不为空，将使用`mindrecord_dir`而不是`image_dir`和`anno_path`。**
+训练模型运行`train.py`，使用数据集`image_dir`、`anno_path`和`mindrecord_dir`。如果`mindrecord_dir`为空，则通过`image_dir`和`anno_path`（图像绝对路径由`image_dir`和`anno_path`中的相对路径连接）生成[MindRecord](https://www.mindspore.cn/docs/programming_guide/zh-CN/master/convert_dataset.html)文件。**注意，如果`mindrecord_dir`不为空，将使用`mindrecord_dir`而不是`image_dir`和`anno_path`。**
 
 - 单机模式
 
     ```shell script
-    sh run_standalone_train.sh 0 50 ./Mindrecord_train ./dataset ./dataset/train.txt
+    bash run_standalone_train.sh 0 50 ./Mindrecord_train ./dataset ./dataset/train.txt
     ```
 
     输入变量为设备编号、轮次大小、MindRecord目录路径、数据集目录路径、训练TXT文件路径。
@@ -279,7 +280,7 @@ YOLOv3整体网络架构如下：
 - 分布式模式
 
     ```shell script
-    sh run_distribute_train.sh 8 150 /data/Mindrecord_train /data /data/train.txt /data/hccl.json
+    bash run_distribute_train.sh 8 150 /data/Mindrecord_train /data /data/train.txt /data/hccl.json
     ```
 
     输入变量为设备编号、轮次大小、MindRecord目录路径、数据集目录路径、训练TXT文件路径和[hccl_tools配置文件](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools)。**最好使用绝对路径。**
@@ -307,10 +308,10 @@ YOLOv3整体网络架构如下：
 
 ### Ascend评估
 
-运行`eval.py`，数据集为`image_dir`、`anno_path`(评估TXT)、`mindrecord_dir`和`ckpt_path`。`ckpt_path`是[检查点](https://www.mindspore.cn/tutorial/training/zh-CN/master/use/save_model.html)文件的路径。
+运行`eval.py`，数据集为`image_dir`、`anno_path`(评估TXT)、`mindrecord_dir`和`ckpt_path`。`ckpt_path`是[检查点](https://www.mindspore.cn/docs/programming_guide/zh-CN/master/save_model.html)文件的路径。
 
   ```shell script
-  sh run_eval.sh 0 yolo.ckpt ./Mindrecord_eval ./dataset ./dataset/eval.txt
+  bash run_eval.sh 0 yolo.ckpt ./Mindrecord_eval ./dataset ./dataset/eval.txt
   ```
 
 输入变量为设备编号、检查点路径、MindRecord目录路径、数据集目录路径、训练TXT文件路径。
@@ -355,6 +356,44 @@ bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [ANNO_PATH] [DEVICE_ID]
   class 1 precision is 85.34%, recall is 79.13%
   ```
 
+## [训练后量化推理](#contents)
+
+训练后量化推理的相关执行脚本文件在"ascend310_quant_infer"目录下，依次执行以下步骤实现训练后量化推理。
+注意精度和召回值是使用我们自己的标注和COCO2017的两种分类（人与脸）的结果。
+注意训练后量化端测推理有关的文件utils.py位于ascend310_quant_infer目录下。
+
+1、生成Ascend310平台AIR模型推理需要的.bin格式数据。
+
+```shell
+python export_bin.py --image_dir [COCO DATA PATH] --eval_mindrecord_dir [MINDRECORD PATH] --ann_file [ANNOTATION PATH]
+```
+
+注意image_dir设置成COCO数据集的上级目录。
+
+2、导出训练后量化的AIR格式模型。
+
+导出训练后量化模型需要配套的量化工具包，参考[官方地址](https://www.hiascend.com/software/cann/community)
+
+```shell
+python post_quant.py --image_dir [COCO DATA PATH] --eval_mindrecord_dir [MINDRECORD PATH] --ckpt_file [CKPT_PATH]
+```
+
+导出的模型会存储在./result/yolov3_resnet_quant.air。
+
+3、在Ascend310执行推理量化模型。
+
+```shell
+# Ascend310 inference
+bash run_quant_infer.sh [AIR_PATH] [DATA_PATH] [SHAPE_PATH] [ANNOTATION_PATH]
+```
+
+推理结果保存在脚本执行的当前路径，可以在acc.log中看到精度计算结果。
+
+```bash
+class 0 precision is 91.34%, recall is 64.92%
+class 1 precision is 94.61%, recall is 64.07%
+```
+
 # 模型描述
 
 ## 性能
@@ -365,8 +404,8 @@ bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [ANNO_PATH] [DEVICE_ID]
 | -------------------------- | ----------------------------------------------------------- |
 | 模型版本              | YOLOv3_Resnet18 V1                                          |
 | 资源                   | Ascend 910；CPU 2.60GHz，192核；内存 755G；系统 Euler2.8             |
-| 上传日期              | 2020-06-01                                 |
-| MindSpore版本          | 0.2.0-alpha                                                 |
+| 上传日期              | 2021-07-05                                 |
+| MindSpore版本          | 1.3.0                                                 |
 | 数据集                    | COCO2017                                                    |
 | 训练参数        | epoch = 150, batch_size = 32, lr = 0.001                    |
 | 优化器                  | Adam                                                        |
@@ -383,8 +422,8 @@ bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [ANNO_PATH] [DEVICE_ID]
 | ------------------- | ----------------------------------------------- |
 | 模型版本       | YOLOv3_Resnet18 V1                              |
 | 资源            | Ascend 910；系统 Euler2.8                                      |
-| 上传日期       | 2020-06-01              |
-| MindSpore版本   | 0.2.0-alpha                                     |
+| 上传日期       | 2021-07-05              |
+| MindSpore版本   | 1.3.0                                     |
 | 数据集             | COCO2017                                        |
 | batch_size          | 1                                               |
 | 输出             | 精度和召回                              |

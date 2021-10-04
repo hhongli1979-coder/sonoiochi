@@ -19,6 +19,7 @@
 
 #include "src/common/log_adapter.h"
 #include "include/errorcode.h"
+#include "nnacl/op_base.h"
 
 #define MS_CHECK_PTR(ptr)                                        \
   do {                                                           \
@@ -42,14 +43,6 @@
     if ((ptr) == nullptr) {                                      \
       MS_LOG(ERROR) << ": The pointer[" << #ptr << "] is null."; \
       return nullptr;                                            \
-    }                                                            \
-  } while (0)
-
-#define MS_CHECK_PTR_IF_NULL(ptr)                                \
-  do {                                                           \
-    if ((ptr) == nullptr) {                                      \
-      MS_LOG(ERROR) << ": The pointer[" << #ptr << "] is null."; \
-      return;                                                    \
     }                                                            \
   } while (0)
 

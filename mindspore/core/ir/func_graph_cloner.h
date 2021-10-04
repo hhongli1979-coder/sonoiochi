@@ -99,8 +99,8 @@ class Cloner {
   void SetEdges(const FuncGraphPtr &func_graph);
   void LiftParameters(const FuncGraphPtr &func_graph_user, const FuncGraphPtr &func_graph,
                       const AnfNodePtrList &params);
-  void Lift();
-  void LiftParameters();
+  void Lift(const std::vector<FuncGraphPtr> &sorted);
+  void LiftParameters(const FuncGraphPtr &lift_top_func_graph);
 
   bool clone_all_valuenodes_;
   bool clone_all_child_graphs_;
@@ -129,7 +129,7 @@ ClonerPtr SpecializerClone(const FuncGraphPtr &func_graph, const TraceInfoPtr &r
 
 FuncGraphPtr TransformableClone(const FuncGraphPtr &func_graph,
                                 const TraceInfoPtr &relation = std::make_shared<TraceTransform>());
-FuncGraphPtr BasicClone(const FuncGraphPtr &func_graph);
+FuncGraphPtr BasicClone(const FuncGraphPtr &func_graph, bool clone_value_nodes = false);
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_IR_FUNC_GRAPH_CLONER_H_

@@ -17,6 +17,7 @@
 #include <set>
 #include <string>
 #include <map>
+#include <algorithm>
 #include "include/errorcode.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/kernel/opencl/kernel/reduce.h"
@@ -93,6 +94,7 @@ int ReduceOpenCLKernel::SetAxes() {
     return RET_ERROR;
   }
   // copy axes from tensor to private var
+  CHECK_NULL_RETURN(axes_tensor->data_c());
   for (int i = 0; i < std::min(num_axes, MAX_SHAPE_SIZE); ++i) {
     axes_[i] = reinterpret_cast<int *>(axes_tensor->data_c())[i];
   }
@@ -127,18 +129,23 @@ int ReduceOpenCLKernel::CheckSpecs() {
     MS_LOG(ERROR) << "in size: " << in_tensors_.size() << ", out size: " << out_tensors_.size();
     return RET_ERROR;
   }
-  if (in_tensors_[0]->shape()[0] > DIMENSION_1D) {
+  auto input = in_tensors_.at(0);
+  CHECK_NULL_RETURN(input);
+  if (input->shape()[0] > DIMENSION_1D) {
     MS_LOG(ERROR) << "reduce op only support n = 1";
     return RET_PARAM_INVALID;
   }
   inShape = GpuTensorInfo(in_tensors_[0]);
   auto reduce_param = reinterpret_cast<ReduceParameter *>(op_parameter_);
+  CHECK_NULL_RETURN(reduce_param);
   if (GetReduceTypeStr(reduce_param->mode_).empty()) {
     MS_LOG(ERROR) << "not supported reduce type:" << reduce_param->mode_;
     return RET_PARAM_INVALID;
   }
   auto ret = SetAxes();
-  if (ret != RET_OK) return ret;
+  if (ret != RET_OK) {
+    return ret;
+  }
   hw_reduce_ = IsHWReduce(reduce_axes_);
   wc_reduce_ = IsWCReduce(reduce_axes_);
   c_reduce_ = IsCReduce(reduce_axes_);
@@ -179,7 +186,7 @@ int ReduceOpenCLKernel::Prepare() {
   }
   kernel_name += GetReduceTypeStr(reduce_param->mode_);
   std::string source = reduce_source;
-  std::string program_name = "Reduce";
+  const std::string program_name = "Reduce";
   if (!ocl_runtime_->LoadSource(program_name, source)) {
     MS_LOG(ERROR) << "Load source failed.";
     return RET_ERROR;
@@ -190,23 +197,35 @@ int ReduceOpenCLKernel::Prepare() {
     MS_LOG(ERROR) << "Build kernel failed.";
     return ret;
   }
-  SetConstArgs();
+  if (SetConstArgs() != RET_OK) {
+    MS_LOG(ERROR) << "SeConstArgs failed.";
+    return RET_ERROR;
+  }
   SetGlobalLocal();
   MS_LOG(DEBUG) << kernel_name << " Init Done!";
   return RET_OK;
 }
-void ReduceOpenCLKernel::SetConstArgs() {
+
+int ReduceOpenCLKernel::SetConstArgs() {
   int h = inShape.H;
   int w = inShape.W;
   int c = inShape.C;
   int c4 = UP_DIV(c, C4NUM);
   cl_int4 size = {h, w, c4, c};
   int arg_idx = 2;
-  ocl_runtime_->SetKernelArg(kernel_, arg_idx++, size);
-  if (wc_reduce_ || c_reduce_) {
-    ocl_runtime_->SetKernelArg(kernel_, arg_idx++, GenC4Mask());
+  if (ocl_runtime_->SetKernelArg(kernel_, arg_idx++, size) != CL_SUCCESS) {
+    MS_LOG(ERROR) << "SetKernelArg failed.";
+    return RET_ERROR;
   }
+  if (wc_reduce_ || c_reduce_) {
+    if (ocl_runtime_->SetKernelArg(kernel_, arg_idx++, GenC4Mask()) != CL_SUCCESS) {
+      MS_LOG(ERROR) << "SetKernelArg failed.";
+      return RET_ERROR;
+    }
+  }
+  return RET_OK;
 }
+
 void ReduceOpenCLKernel::SetGlobalLocal() {
   int h = inShape.H;
   int w = inShape.W;
@@ -235,9 +254,18 @@ int ReduceOpenCLKernel::Tune() {
 int ReduceOpenCLKernel::Run() {
   MS_LOG(DEBUG) << this->name() << " Running!";
   int arg_idx = 0;
-  ocl_runtime_->SetKernelArg(kernel_, arg_idx++, in_tensors_[0]->data_c());
-  ocl_runtime_->SetKernelArg(kernel_, arg_idx++, out_tensors_[0]->data_c());
-  ocl_runtime_->RunKernel(kernel_, global_range_, local_range_, nullptr, &event_);
+  if (ocl_runtime_->SetKernelArg(kernel_, arg_idx++, in_tensors_[0]->data_c()) != CL_SUCCESS) {
+    MS_LOG(ERROR) << "SetKernelArg failed.";
+    return RET_ERROR;
+  }
+  if (ocl_runtime_->SetKernelArg(kernel_, arg_idx++, out_tensors_[0]->data_c()) != CL_SUCCESS) {
+    MS_LOG(ERROR) << "SetKernelArg failed.";
+    return RET_ERROR;
+  }
+  if (ocl_runtime_->RunKernel(kernel_, global_range_, local_range_, nullptr, &event_) != RET_OK) {
+    MS_LOG(ERROR) << "RunKernel failed.";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 

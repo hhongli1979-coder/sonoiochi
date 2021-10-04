@@ -21,27 +21,52 @@
 #include "src/delegate/tensorrt/tensorrt_utils.h"
 
 namespace mindspore::lite {
-void *TensorRTAllocator::MallocDeviceMem(mindspore::MSTensor host_tensor, size_t size) {
-  if (host_tensor == nullptr) {
+void *TensorRTAllocator::MallocDeviceMem(const mindspore::MSTensor &host_tensor, size_t size) {
+  if (host_tensor == NULL) {
     return nullptr;
   }
-  if (cuda_tensor_map_.find(host_tensor.Name()) != cuda_tensor_map_.end()) {
-    return nullptr;
+  return MallocDeviceMem(host_tensor.Name(), size, host_tensor.DataType());
+}
+
+void *TensorRTAllocator::MallocDeviceMem(const std::string &name, size_t size, DataType data_type) {
+  if (cuda_tensor_map_.find(name) != cuda_tensor_map_.end() && size <= cuda_tensor_map_[name].size) {
+    MS_LOG(INFO) << "tensor :" << name << " has already in cuda Allocator pool.";
+    return cuda_tensor_map_[name].data;
   }
 
-  auto cuda_type = ConvertDataType(host_tensor.DataType());
+  auto cuda_type = ConvertDataType(data_type);
   if (static_cast<int>(cuda_type) == -1) {
-    MS_LOG(ERROR) << "Unsupported Tensor Type:" << static_cast<int>(host_tensor.DataType());
+    MS_LOG(ERROR) << "Unsupported Tensor Type:" << static_cast<int>(data_type);
     return nullptr;
   }
-  void *device_ptr;
+  void *device_ptr = nullptr;
   auto cuda_ret = cudaMalloc(&device_ptr, size);
   if (cuda_ret != cudaSuccess) {
     MS_LOG(ERROR) << "Cuda Malloc failed for size:" << size;
     return nullptr;
   }
-  cuda_tensor_map_[host_tensor.Name()] = device_ptr;
+  MS_LOG(INFO) << "cudaMalloc size: " << size << " for " << name;
+  if (cuda_tensor_map_[name].data != nullptr) {
+    cuda_ret = cudaFree(cuda_tensor_map_[name].data);
+    if (cuda_ret != cudaSuccess && cuda_ret != cudaErrorCudartUnloading) {
+      MS_LOG(ERROR) << "free old cuda device_ptr failed for " << cudaGetErrorName(cuda_ret);
+      cuda_ret = cudaFree(device_ptr);
+      if (cuda_ret != cudaSuccess) {
+        MS_LOG(ERROR) << "free new cuda device_ptr failed for " << cudaGetErrorName(cuda_ret);
+        return nullptr;
+      }
+      return nullptr;
+    }
+  }
+  cuda_tensor_map_[name].data = device_ptr;
+  cuda_tensor_map_[name].is_valid_mem = false;
+  cuda_tensor_map_[name].size = size;
   return device_ptr;
+}
+
+void TensorRTAllocator::MarkMemValid(const std::string &name, bool isValid) {
+  cuda_tensor_map_[name].is_valid_mem = isValid;
+  return;
 }
 
 void *TensorRTAllocator::GetDevicePtr(const std::string &tensor_name) {
@@ -51,17 +76,24 @@ void *TensorRTAllocator::GetDevicePtr(const std::string &tensor_name) {
   if (cuda_tensor_map_.find(tensor_name) == cuda_tensor_map_.end()) {
     return nullptr;
   }
-  return this->cuda_tensor_map_.find(tensor_name)->second;
+  return this->cuda_tensor_map_.find(tensor_name)->second.data;
 }
 
 int TensorRTAllocator::SyncMemInHostAndDevice(mindspore::MSTensor host_tensor, const std::string &device_tensor_name,
                                               bool is_host2device, bool sync) {
-  if (host_tensor == nullptr || host_tensor.Data() == nullptr ||
+  if (host_tensor == NULL || host_tensor.Data() == nullptr ||
       cuda_tensor_map_.find(device_tensor_name) == cuda_tensor_map_.end()) {
     MS_LOG(ERROR) << " host or device ptr is null.";
     return RET_ERROR;
   }
-  auto device_ptr = cuda_tensor_map_.find(device_tensor_name)->second;
+  CudaTensorParam &current_cuda_tensor = cuda_tensor_map_.find(device_tensor_name)->second;
+  // is memcpy from device to host, the host mem is valid, change tag for mem pool.
+  current_cuda_tensor.is_valid_mem = is_host2device ? current_cuda_tensor.is_valid_mem : true;
+  if (is_host2device && current_cuda_tensor.is_valid_mem) {
+    MS_LOG(INFO) << "no need memcpy for: " << device_tensor_name;
+    return RET_OK;
+  }
+  auto device_ptr = current_cuda_tensor.data;
 
   void *src_ptr = is_host2device ? host_tensor.MutableData() : device_ptr;
   void *dst_ptr = is_host2device ? device_ptr : host_tensor.MutableData();
@@ -75,11 +107,13 @@ int TensorRTAllocator::SyncMemInHostAndDevice(mindspore::MSTensor host_tensor, c
 }
 
 int TensorRTAllocator::ClearDeviceMem() {
-  for (const auto &iter : cuda_tensor_map_) {
-    auto cuda_ret = cudaFree(iter.second);
+  for (auto &iter : cuda_tensor_map_) {
+    auto cuda_ret = cudaFree(iter.second.data);
     if (cuda_ret != cudaSuccess && cuda_ret != cudaErrorCudartUnloading) {
       MS_LOG(WARNING) << "free cuda failed for " << cudaGetErrorName(cuda_ret);
     }
+    iter.second.data = nullptr;
+    iter.second.is_valid_mem = false;
   }
   return RET_OK;
 }

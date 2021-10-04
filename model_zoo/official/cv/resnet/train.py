@@ -14,9 +14,10 @@
 # ============================================================================
 """train resnet."""
 import os
+import numpy as np
 from mindspore import context
 from mindspore import Tensor
-from mindspore.nn.optim import Momentum, thor
+from mindspore.nn.optim import Momentum, thor, LARS
 from mindspore.train.model import Model
 from mindspore.context import ParallelMode
 from mindspore.train.train_thor import ConvertModelUtils
@@ -37,16 +38,20 @@ from src.metric import DistAccuracy, ClassifyCorrectCell
 from src.model_utils.config import config
 from src.model_utils.moxing_adapter import moxing_wrapper
 from src.model_utils.device_adapter import get_rank_id, get_device_num
+from src.resnet import conv_variance_scaling_initializer
+
 
 set_seed(1)
 
-if config.net_name in ("resnet18", "resnet34", "resnet50"):
+if config.net_name in ("resnet18", "resnet34", "resnet50", "resnet152"):
     if config.net_name == "resnet18":
         from src.resnet import resnet18 as resnet
-    if config.net_name == "resnet34":
+    elif config.net_name == "resnet34":
         from src.resnet import resnet34 as resnet
-    if config.net_name == "resnet50":
+    elif config.net_name == "resnet50":
         from src.resnet import resnet50 as resnet
+    else:
+        from src.resnet import resnet152 as resnet
     if config.dataset == "cifar10":
         from src.dataset import create_dataset1 as create_dataset
     else:
@@ -107,7 +112,7 @@ def set_parameter():
             if config.net_name == "resnet50" or config.net_name == "se-resnet50":
                 if config.acc_mode not in ["O1", "O2"]:
                     context.set_auto_parallel_context(all_reduce_fusion_config=config.all_reduce_fusion_config)
-            elif config.net_name == "resnet101":
+            elif config.net_name in ["resnet101", "resnet152"]:
                 context.set_auto_parallel_context(all_reduce_fusion_config=config.all_reduce_fusion_config)
             init()
         # GPU target
@@ -130,13 +135,26 @@ def init_weight(net):
     else:
         for _, cell in net.cells_and_names():
             if isinstance(cell, nn.Conv2d):
-                cell.weight.set_data(weight_init.initializer(weight_init.XavierUniform(),
-                                                             cell.weight.shape,
-                                                             cell.weight.dtype))
+                if config.conv_init == "XavierUniform":
+                    cell.weight.set_data(weight_init.initializer(weight_init.XavierUniform(),
+                                                                 cell.weight.shape,
+                                                                 cell.weight.dtype))
+                elif config.conv_init == "TruncatedNormal":
+                    weight = conv_variance_scaling_initializer(cell.in_channels,
+                                                               cell.out_channels,
+                                                               cell.kernel_size[0])
+                    cell.weight.set_data(weight)
             if isinstance(cell, nn.Dense):
-                cell.weight.set_data(weight_init.initializer(weight_init.TruncatedNormal(),
-                                                             cell.weight.shape,
-                                                             cell.weight.dtype))
+                if config.dense_init == "TruncatedNormal":
+                    cell.weight.set_data(weight_init.initializer(weight_init.TruncatedNormal(),
+                                                                 cell.weight.shape,
+                                                                 cell.weight.dtype))
+                elif config.dense_init == "RandomNormal":
+                    in_channel = cell.in_channels
+                    out_channel = cell.out_channels
+                    weight = np.random.normal(loc=0, scale=0.01, size=out_channel * in_channel)
+                    weight = Tensor(np.reshape(weight, (out_channel, in_channel)), dtype=cell.weight.dtype)
+                    cell.weight.set_data(weight)
 
 def init_lr(step_size):
     """init lr"""
@@ -144,7 +162,7 @@ def init_lr(step_size):
         from src.lr_generator import get_thor_lr
         lr = get_thor_lr(0, config.lr_init, config.lr_decay, config.lr_end_epoch, step_size, decay_epochs=39)
     else:
-        if config.net_name in ("resnet18", "resnet34", "resnet50", "se-resnet50"):
+        if config.net_name in ("resnet18", "resnet34", "resnet50", "resnet152", "se-resnet50"):
             lr = get_lr(lr_init=config.lr_init, lr_end=config.lr_end, lr_max=config.lr_max,
                         warmup_epochs=config.warmup_epochs, total_epochs=config.epoch_size, steps_per_epoch=step_size,
                         lr_decay_mode=config.lr_decay_mode)
@@ -163,13 +181,30 @@ def init_loss_scale():
         loss = SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
     return loss
 
+
+def init_group_params(net):
+    decayed_params = []
+    no_decayed_params = []
+    for param in net.trainable_params():
+        if 'beta' not in param.name and 'gamma' not in param.name and 'bias' not in param.name:
+            decayed_params.append(param)
+        else:
+            no_decayed_params.append(param)
+
+    group_params = [{'params': decayed_params, 'weight_decay': config.weight_decay},
+                    {'params': no_decayed_params},
+                    {'order_params': net.trainable_params()}]
+    return group_params
+
 def run_eval(target, model, ckpt_save_dir, cb):
     """run_eval"""
     if config.run_eval:
         if config.eval_dataset_path is None or (not os.path.isdir(config.eval_dataset_path)):
             raise ValueError("{} is not a existing path.".format(config.eval_dataset_path))
         eval_dataset = create_dataset(dataset_path=config.eval_dataset_path, do_train=False,
-                                      batch_size=config.batch_size, target=target, enable_cache=config.enable_cache,
+                                      batch_size=config.batch_size, train_image_size=config.train_image_size,
+                                      eval_image_size=config.eval_image_size,
+                                      target=target, enable_cache=config.enable_cache,
                                       cache_session_id=config.cache_session_id)
         eval_param_dict = {"model": model, "dataset": eval_dataset, "metrics_name": "acc"}
         eval_cb = EvalCallBack(apply_eval, eval_param_dict, interval=config.eval_interval,
@@ -196,7 +231,8 @@ def train_net():
     target = config.device_target
     set_parameter()
     dataset = create_dataset(dataset_path=config.data_path, do_train=True, repeat_num=1,
-                             batch_size=config.batch_size, target=target,
+                             batch_size=config.batch_size, train_image_size=config.train_image_size,
+                             eval_image_size=config.eval_image_size, target=target,
                              distribute=config.run_distribute)
     step_size = dataset.get_dataset_size()
     net = resnet(class_num=config.class_num)
@@ -205,25 +241,18 @@ def train_net():
     init_weight(net=net)
     lr = Tensor(init_lr(step_size=step_size))
     # define opt
-    decayed_params = []
-    no_decayed_params = []
-    for param in net.trainable_params():
-        if 'beta' not in param.name and 'gamma' not in param.name and 'bias' not in param.name:
-            decayed_params.append(param)
-        else:
-            no_decayed_params.append(param)
-
-    group_params = [{'params': decayed_params, 'weight_decay': config.weight_decay},
-                    {'params': no_decayed_params},
-                    {'order_params': net.trainable_params()}]
+    group_params = init_group_params(net)
     opt = Momentum(group_params, lr, config.momentum, loss_scale=config.loss_scale)
+    if config.optimizer == "LARS":
+        opt = LARS(opt, epsilon=config.lars_epsilon, coefficient=config.lars_coefficient,
+                   lars_filter=lambda x: 'beta' not in x.name and 'gamma' not in x.name and 'bias' not in x.name)
     loss = init_loss_scale()
     loss_scale = FixedLossScaleManager(config.loss_scale, drop_overflow_update=False)
     dist_eval_network = ClassifyCorrectCell(net) if config.run_distribute else None
     metrics = {"acc"}
     if config.run_distribute:
         metrics = {'acc': DistAccuracy(batch_size=config.batch_size, device_num=config.device_num)}
-    if (config.net_name not in ("resnet18", "resnet34", "resnet50", "resnet101", "se-resnet50")) or \
+    if (config.net_name not in ("resnet18", "resnet34", "resnet50", "resnet101", "resnet152", "se-resnet50")) or \
         config.parameter_server or target == "CPU":
         ## fp32 training
         model = Model(net, loss_fn=loss, optimizer=opt, metrics=metrics, eval_network=dist_eval_network)

@@ -4,10 +4,26 @@ file(GLOB KERNEL_SRC
     ${CMAKE_CURRENT_SOURCE_DIR}/base/*.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/fp32/*.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/int8/*.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/string/*.cc
     )
+if(MSLITE_STRING_KERNEL)
+    file(GLOB KERNEL_STRING_SRC
+        ${CMAKE_CURRENT_SOURCE_DIR}/string/*.cc
+        )
+    set(KERNEL_SRC
+        ${KERNEL_SRC}
+        ${KERNEL_STRING_SRC}
+        )
+endif()
+if(MSLITE_CONTROLFLOW_TENSORLIST)
+    file(GLOB KERNEL_CONTROL_TENSORLIST
+            ${CMAKE_CURRENT_SOURCE_DIR}/control/*.cc
+            )
+    set(KERNEL_SRC
+            ${KERNEL_SRC}
+            ${KERNEL_CONTROL_TENSORLIST}
+            )
+endif()
 list(REMOVE_ITEM KERNEL_SRC ${CMAKE_CURRENT_SOURCE_DIR}/int8/opt_op_handler.cc)
-list(REMOVE_ITEM KERNEL_SRC ${CMAKE_CURRENT_SOURCE_DIR}/base/random_standard_normal.cc)
 
 if(SUPPORT_TRAIN)
     file(GLOB TRAIN_KERNEL_SRC ${CMAKE_CURRENT_SOURCE_DIR}/fp16_grad/*.cc)
@@ -18,7 +34,7 @@ endif()
 add_library(cpu_kernel_mid OBJECT ${KERNEL_SRC})
 add_dependencies(cpu_kernel_mid fbs_src)
 if(PLATFORM_ARM)
-    if(ENABLE_FP16)
+    if(MSLITE_ENABLE_FP16)
         file(GLOB FP16_KERNEL_SRC ${CMAKE_CURRENT_SOURCE_DIR}/fp16/*.cc)
         if(SUPPORT_TRAIN)
             file(GLOB FP16_KERNEL_TRAIN_SRC ${CMAKE_CURRENT_SOURCE_DIR}/fp16_grad/*.cc)
@@ -30,11 +46,4 @@ if(PLATFORM_ARM)
     file(GLOB OPT_KERNEL_SRC ${CMAKE_CURRENT_SOURCE_DIR}/int8/opt_op_handler.cc)
     add_library(cpu_opt_kernel_mid OBJECT ${OPT_KERNEL_SRC})
     add_dependencies(cpu_kernel_mid fbs_src)
-endif()
-
-add_library(cpu_kernel_random_standard_normal OBJECT ${CMAKE_CURRENT_SOURCE_DIR}/base/random_standard_normal.cc)
-add_dependencies(cpu_kernel_random_standard_normal fbs_src)
-
-if((NOT PLATFORM_ARM AND "${CMAKE_BUILD_TYPE}" STREQUAL "Release") OR TARGET_HIMIX200)
-    target_compile_options(cpu_kernel_random_standard_normal PRIVATE -Wno-error=maybe-uninitialized)
 endif()

@@ -32,12 +32,14 @@ class ArgMinMaxOpenCLKernel : public OpenCLKernel {
   int Prepare() override;
 
   int CheckSpecs() override;
-  void SetConstArgs() override;
+  int SetConstArgs() override;
   void SetGlobalLocal() override;
   int InitWeights() override;
   int Tune() override { return lite::RET_OK; }
 
  private:
+  int SetGlobalLocalPre();
+
   void *buff_{nullptr};
   void *ids_{nullptr};
   GpuTensorInfo im_in_;

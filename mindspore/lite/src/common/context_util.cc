@@ -15,9 +15,9 @@
  */
 
 #include "src/common/context_util.h"
-#include <set>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include "src/common/log_adapter.h"
 
@@ -26,6 +26,7 @@ namespace lite {
 namespace {
 template <class T>
 void PassBasicProperties(std::shared_ptr<T> device_info, const lite::DeviceContext &device_context) {
+  MS_ASSERT(device_info != nullptr);
   device_info->SetProvider(device_context.provider_);
   device_info->SetProviderDevice(device_context.provider_device_);
   device_info->SetAllocator(device_context.allocator_);
@@ -37,6 +38,7 @@ std::shared_ptr<mindspore::CPUDeviceInfo> CPUDeviceInfoFromCPUDeviceContext(cons
     return nullptr;
   }
   auto cpu_info = std::make_shared<mindspore::CPUDeviceInfo>();
+  MS_CHECK_TRUE_RET(cpu_info != nullptr, nullptr);
   cpu_info->SetEnableFP16(cpu_context.device_info_.cpu_device_info_.enable_float16_);
   PassBasicProperties(cpu_info, cpu_context);
   return cpu_info;
@@ -48,7 +50,9 @@ std::shared_ptr<mindspore::GPUDeviceInfo> GPUDeviceInfoFromGPUDeviceContext(cons
     return nullptr;
   }
   auto gpu_info = std::make_shared<mindspore::GPUDeviceInfo>();
+  MS_CHECK_TRUE_RET(gpu_info != nullptr, nullptr);
   gpu_info->SetEnableFP16(gpu_context.device_info_.gpu_device_info_.enable_float16_);
+  gpu_info->SetDeviceID(gpu_context.device_info_.gpu_device_info_.gpu_device_id_);
   PassBasicProperties(gpu_info, gpu_context);
   return gpu_info;
 }
@@ -60,6 +64,7 @@ std::shared_ptr<mindspore::KirinNPUDeviceInfo> NPUDeviceInfoFromNPUDeviceContext
     return nullptr;
   }
   auto npu_info = std::make_shared<mindspore::KirinNPUDeviceInfo>();
+  MS_CHECK_TRUE_RET(npu_info != nullptr, nullptr);
   npu_info->SetFrequency(npu_context.device_info_.npu_device_info_.frequency_);
   PassBasicProperties(npu_info, npu_context);
   return npu_info;
@@ -104,16 +109,36 @@ mindspore::Context *MSContextFromContext(const lite::Context *context) {
   return ms_context;
 }
 
-std::set<std::string> ProvidersFromMSContext(const mindspore::Context *context) {
-  std::set<std::string> providers;
+bool DeviceTypePriority(const lite::Context *context, DeviceType dt1, DeviceType dt2) {
+  /* dt1 > dt2    true
+   * dt1 < dt2    false    */
+
   if (context == nullptr) {
-    return providers;
+    return false;
   }
-  auto &device_infos = const_cast<mindspore::Context *>(context)->MutableDeviceInfo();
-  for (auto &device_info : device_infos) {
-    providers.emplace(device_info->GetProvider());
+  DeviceContextVector device_infos = context->device_list_;
+  for (DeviceContext device_info : device_infos) {
+    if (device_info.device_type_ == dt1) {
+      return true;
+    }
+    if (device_info.device_type_ == dt2) {
+      return false;
+    }
   }
-  return providers;
+  return false;
+}
+
+DeviceType KernelArchToDeviceType(kernel::KERNEL_ARCH kernel_arch) {
+  switch (kernel_arch) {
+    case kernel::KERNEL_ARCH::kCPU:
+      return DT_CPU;
+    case kernel::KERNEL_ARCH::kGPU:
+      return DT_GPU;
+    case kernel::KERNEL_ARCH::kNPU:
+      return DT_NPU;
+    default:
+      return DT_CPU;
+  }
 }
 }  // namespace lite
 }  // namespace mindspore

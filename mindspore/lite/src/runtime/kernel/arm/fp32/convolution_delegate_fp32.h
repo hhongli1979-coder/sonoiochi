@@ -38,9 +38,13 @@ class ConvolutionDelegateCPUKernel : public InnerKernel {
   };
   int Init() override;
   int ReSize() override;
-  int Run() override { return conv_kernel_->Run(); }
+  int Run() override {
+    conv_kernel_->set_name(name_);
+    conv_kernel_->set_workspace(workspace());
+    return conv_kernel_->Run();
+  }
 
-  void set_in_tensor(lite::Tensor *in_tensor, int index) override {
+  void set_in_tensor(lite::Tensor *in_tensor, size_t index) override {
     MS_ASSERT(index < in_tensors_.size());
     this->in_tensors_[index] = in_tensor;
     if (conv_kernel_ != nullptr) {
@@ -48,7 +52,7 @@ class ConvolutionDelegateCPUKernel : public InnerKernel {
     }
   }
 
-  void set_out_tensor(lite::Tensor *out_tensor, int index) override {
+  void set_out_tensor(lite::Tensor *out_tensor, size_t index) override {
     MS_ASSERT(index < out_tensors_.size());
     this->out_tensors_[index] = out_tensor;
     if (conv_kernel_ != nullptr) {
@@ -61,13 +65,13 @@ class ConvolutionDelegateCPUKernel : public InnerKernel {
   int GetWeightData();
   int GetBiasData();
 
-  void SetInputOutputShapeInfo();
+  int SetInputOutputShapeInfo();
   kernel::InnerKernel *CpuConvFp32KernelSelect();
-
+  bool CheckAvxUseSWConv(const ConvParameter *conv_param);
   // If inferShape process can't complete in Init part, initialization of weight and bis will be implemented in runtime
   // via Resize() API. However,data of const tensor(weight and bias) doesn't exist anymore in runtime stage.Thus,
   // copying data of const tensor is necessary. Otherwise, just pass origin raw pointer of data.
-  static float *CopyData(lite::Tensor *tensor);
+  static float *CopyData(const lite::Tensor *tensor);
   void FreeCopiedData() {
     if (origin_weight_ != nullptr && need_free_weight_) {
       free(origin_weight_);
@@ -81,10 +85,6 @@ class ConvolutionDelegateCPUKernel : public InnerKernel {
     }
   }
   // Train API
-  int Eval() override {
-    InnerKernel::Eval();
-    return conv_kernel_->Eval();
-  }
   int Train() override {
     InnerKernel::Train();
     return conv_kernel_->Train();
@@ -92,6 +92,10 @@ class ConvolutionDelegateCPUKernel : public InnerKernel {
   void SetTrainable(bool trainable) override {
     InnerKernel::SetTrainable(trainable);
     return conv_kernel_->SetTrainable(trainable);
+  }
+  size_t workspace_size() override {
+    InnerKernel::workspace_size();
+    return conv_kernel_->workspace_size();
   }
 
  protected:

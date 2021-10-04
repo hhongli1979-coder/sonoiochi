@@ -22,8 +22,10 @@ from .div import _div_cpu
 from .concat import _concat_cpu
 from .split import _split_cpu
 from .adam import _adam_cpu
+from .adam_weight_decay import _adam_weight_decay_cpu
 from .arg_max import _arg_max_cpu
 from .arg_min_with_value import _arg_min_with_value_cpu
+from .arg_max_with_value import _arg_max_with_value_cpu
 from .bias_add import _bias_add_cpu
 from .bias_add_grad import _bias_add_grad_cpu
 from .dropout import _dropout_cpu
@@ -63,3 +65,8 @@ from .one_hot import _one_hot_cpu
 from .pad import _pad_cpu
 from .range import _range_cpu
 from .tensor_copy_slices import _tensor_copy_slices_cpu
+from .l2loss import _l2loss_cpu
+from .pyfunc import _pyfunc_cpu
+from .buffer_append import _buffer_append_cpu
+from .buffer_get import _buffer_get_cpu
+from .buffer_sample import _buffer_sample_cpu

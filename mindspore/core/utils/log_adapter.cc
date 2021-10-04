@@ -16,8 +16,10 @@
 
 #include "utils/log_adapter.h"
 
+#ifndef _MSC_VER
 #include <unistd.h>
 #include <sys/time.h>
+#endif
 #include <map>
 #include <iomanip>
 #include <thread>
@@ -34,7 +36,7 @@ static std::string GetProcName() {
 #else
   const std::string appname = "?";
 #endif
-  // some times, the appname is an absolute path, its too long
+  // sometimes, the app name is an absolute path, it is too long
   std::string app_name(appname);
   std::size_t pos = app_name.rfind("/");
   if (pos == std::string::npos) {
@@ -119,7 +121,12 @@ void LogWriter::OutputLog(const std::ostringstream &msg) const {
 #define google mindspore_private
   auto submodule_name = GetSubModuleName(submodule_);
   google::LogMessage("", 0, GetGlogLevel(log_level_)).stream()
+#ifdef _MSC_VER
+    << "[" << GetLogLevel(log_level_) << "] " << submodule_name << "("
+    << "," << std::hex
+#else
     << "[" << GetLogLevel(log_level_) << "] " << submodule_name << "(" << getpid() << "," << std::hex
+#endif
     << std::this_thread::get_id() << std::dec << "," << GetProcName() << "):" << GetTimeString() << " "
     << "[" << location_.file_ << ":" << location_.line_ << "] " << location_.func_ << "] " << msg.str() << std::endl;
 #undef google
@@ -415,32 +422,58 @@ void InitSubModulesLogLevel() {
 
 extern "C" {
 #if defined(_WIN32) || defined(_WIN64)
+#ifdef _MSC_VER
+void common_log_init(void) {
+#else
 __attribute__((constructor)) void common_log_init(void) {
+#endif
 #else
 void common_log_init(void) {
 #endif
 #ifdef USE_GLOG
-  // do not use glog predefined log prefix
+  // Do not use glog predefined log prefix
   FLAGS_log_prefix = false;
+  // Write log to files real-time
   FLAGS_logbufsecs = 0;
-  // set default log level to WARNING
+  // Set default log level to WARNING
   if (mindspore::GetEnv("GLOG_v").empty()) {
     FLAGS_v = mindspore::WARNING;
   }
 
-  // set default log file mode to 0640
+  // Set default log file mode to 0640
   if (mindspore::GetEnv("GLOG_logfile_mode").empty()) {
     FLAGS_logfile_mode = 0640;
   }
+  // Set default log file max size to 50 MB
+  FLAGS_max_log_size = 50;
+  std::string max_log_size = mindspore::GetEnv("GLOG_max_log_size");
+  if (!max_log_size.empty()) {
+    FLAGS_max_log_size = std::stoi(max_log_size);
+  }
   std::string logtostderr = mindspore::GetEnv("GLOG_logtostderr");
-  // default print log to screen
+  // Default print log to screen
   if (logtostderr.empty()) {
     FLAGS_logtostderr = true;
-  } else if (logtostderr == "0" && mindspore::GetEnv("GLOG_log_dir").empty()) {
-    MS_LOG(EXCEPTION) << "`GLOG_log_dir` is empty, it must be set while 'logtostderr' equals to 0.";
+  } else if (logtostderr == "0") {
+    if (mindspore::GetEnv("GLOG_log_dir").empty()) {
+      MS_LOG(ERROR) << "`GLOG_log_dir` is empty, it must be set while 'logtostderr' equals to 0.";
+      // Here can not throw exception and use python to catch, because the PYBIND11_MODULE is not yet been initialed.
+      exit(EXIT_FAILURE);
+    } else {
+      // Set log dir from GLOG_log_dir with RANK_ID or OMPI_COMM_WORLD_RANK.
+      std::string rank_id = mindspore::GetEnv("RANK_ID");
+      std::string gpu_rank_id = mindspore::GetEnv("OMPI_COMM_WORLD_RANK");
+      std::string rank = "0";
+      if ((!rank_id.empty() && gpu_rank_id.empty()) || (!rank_id.empty() && !gpu_rank_id.empty())) {
+        rank = rank_id;
+      } else if (rank_id.empty() && !gpu_rank_id.empty()) {
+        rank = gpu_rank_id;
+      }
+      FLAGS_log_dir = mindspore::GetEnv("GLOG_log_dir") + "/rank_" + rank + "/logs";
+    }
   }
 
-  // default GLOG_stderrthreshold level to WARNING
+  // Default GLOG_stderrthreshold level to WARNING
   auto threshold = mindspore::GetEnv("GLOG_stderrthreshold");
   FLAGS_stderrthreshold = mindspore::GetThresholdLevel(threshold);
 
@@ -450,7 +483,11 @@ void common_log_init(void) {
 
 // shared lib init hook
 #if defined(_WIN32) || defined(_WIN64)
+#ifdef _MSC_VER
+void mindspore_log_init(void) {
+#else
 __attribute__((constructor)) void mindspore_log_init(void) {
+#endif
 #else
 void mindspore_log_init(void) {
 #endif

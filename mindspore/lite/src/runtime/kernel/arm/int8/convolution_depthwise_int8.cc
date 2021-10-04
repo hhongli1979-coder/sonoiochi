@@ -33,9 +33,15 @@ ConvolutionDepthwiseInt8CPUKernel::~ConvolutionDepthwiseInt8CPUKernel() {
 int ConvolutionDepthwiseInt8CPUKernel::InitWeightBias() {
   // init weight, int8 -> int16
   auto weight_tensor = in_tensors_.at(kWeightIndex);
+  CHECK_NULL_RETURN(weight_tensor);
   auto origin_weight = reinterpret_cast<int8_t *>(weight_tensor->MutableData());
+  CHECK_NULL_RETURN(origin_weight);
   int channel = weight_tensor->Batch();
   int pack_weight_size = channel * weight_tensor->Height() * weight_tensor->Width();
+  if (pack_weight_size < 0) {
+    MS_LOG(ERROR) << "get pack_weight_size from weight_tensor failed.";
+    return RET_ERROR;
+  }
   auto tmp_weight = reinterpret_cast<int8_t *>(malloc(pack_weight_size * sizeof(int8_t)));
   if (tmp_weight == nullptr) {
     MS_LOG(ERROR) << "Malloc buffer failed.";
@@ -51,7 +57,7 @@ int ConvolutionDepthwiseInt8CPUKernel::InitWeightBias() {
     return RET_ERROR;
   }
 
-  bool filter_per_channel = conv_param_->conv_quant_arg_.per_channel_ & FILTER_PER_CHANNEL;
+  bool filter_per_channel = static_cast<bool>(conv_param_->conv_quant_arg_.per_channel_ & FILTER_PER_CHANNEL);
   if (filter_per_channel) {
     for (int i = 0; i < weight_tensor->Height() * weight_tensor->Width(); i++) {
       for (int c = 0; c < channel; c++) {
@@ -61,6 +67,11 @@ int ConvolutionDepthwiseInt8CPUKernel::InitWeightBias() {
     }
   } else {
     int weight_zp = conv_param_->conv_quant_arg_.filter_quant_args_[0].zp_;
+    if (weight_tensor->ElementsNum() > pack_weight_size) {
+      MS_LOG(ERROR) << "weight_tensor->ElementsNum() is larger than pack_weight_size.";
+      free(tmp_weight);
+      return RET_ERROR;
+    }
     for (int i = 0; i < weight_tensor->ElementsNum(); i++) {
       packed_weight_[i] = (int16_t)(tmp_weight[i] - weight_zp);
     }
@@ -75,7 +86,9 @@ int ConvolutionDepthwiseInt8CPUKernel::InitWeightBias() {
   memset(bias_data_, 0, channel * sizeof(int32_t));
   if (in_tensors_.size() == kInputSize2) {
     auto bias_tensor = in_tensors_.at(kBiasIndex);
+    CHECK_NULL_RETURN(bias_tensor);
     auto ori_bias = reinterpret_cast<int32_t *>(bias_tensor->MutableData());
+    CHECK_NULL_RETURN(ori_bias);
     memcpy(bias_data_, ori_bias, bias_tensor->ElementsNum() * sizeof(int32_t));
   }
 
@@ -83,6 +96,8 @@ int ConvolutionDepthwiseInt8CPUKernel::InitWeightBias() {
 }
 
 int ConvolutionDepthwiseInt8CPUKernel::Init() {
+  CHECK_LESS_RETURN(in_tensors_.size(), 2);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
   auto ret = ConvolutionBaseCPUKernel::SetQuantParam();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Set quant param failed.";
@@ -100,10 +115,7 @@ int ConvolutionDepthwiseInt8CPUKernel::Init() {
   return ReSize();
 }
 
-int ConvolutionDepthwiseInt8CPUKernel::ReSize() {
-  ConvolutionBaseCPUKernel::Init();
-  return RET_OK;
-}
+int ConvolutionDepthwiseInt8CPUKernel::ReSize() { return ConvolutionBaseCPUKernel::Init(); }
 
 int ConvolutionDepthwiseInt8CPUKernel::Execute(int task_id) {
   auto buffer = row_buffer_ + conv_param_->output_w_ * conv_param_->output_channel_ * task_id;
@@ -142,10 +154,14 @@ int ConvolutionDepthwiseInt8CPUKernel::Run() {
   }
 
   auto input_tensor = in_tensors_.at(kInputIndex);
+  CHECK_NULL_RETURN(input_tensor);
   input_ptr_ = reinterpret_cast<int8_t *>(input_tensor->MutableData());
+  CHECK_NULL_RETURN(input_ptr_);
 
   auto output_tensor = out_tensors_.at(kOutputIndex);
+  CHECK_NULL_RETURN(output_tensor);
   output_ptr_ = reinterpret_cast<int8_t *>(output_tensor->MutableData());
+  CHECK_NULL_RETURN(output_ptr_);
 
   ret = ParallelLaunch(this->ms_context_, ConvDwInt8Run, this, conv_param_->thread_num_);
   if (ret != RET_OK) {

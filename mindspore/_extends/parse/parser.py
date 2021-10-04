@@ -30,7 +30,7 @@ from mindspore import context
 from mindspore import log as logger
 from mindspore import nn
 from mindspore import ops
-from mindspore.common.api import _MindSporeFunction
+from mindspore.common.api import _MindsporeFunctionExecutor
 from mindspore.common.dtype import pytype_to_dtype
 from .namespace import CellNamespace, ClosureNamespace, ClassMemberNamespace
 from .resources import parse_object_map, convert_object_map, trope_ns, SYMBOL_UNDEFINE, NO_IMPLEMENT
@@ -159,12 +159,17 @@ def resolve_symbol(namespace, symbol):
         if getattr(resolve_, "__hash__") is None:
             return resolve_
 
+        # Raise NotImplementedError when parsing the numpy methods, but not the numpy constant.
+        if namespace.name == "numpy" and isinstance(resolve_, (types.FunctionType, types.MethodType, types.ModuleType)):
+            raise NotImplementedError(
+                f"MindSpore does not support to use the numpy methods in the function construct with the graph mode.")
+
         # If need trope the obj
         if resolve_ in convert_object_map:
             resolve_ = convert_object_map.get(resolve_)
             logger.debug("convert resolve = %r", resolve_)
             if resolve_ == NO_IMPLEMENT:
-                raise NotImplementedError(f"Not support for `{symbol}`")
+                raise NotImplementedError(f"Not support for `{symbol}`.")
     except Exception as e:
         if isinstance(e, NotImplementedError):
             raise e
@@ -172,8 +177,8 @@ def resolve_symbol(namespace, symbol):
         logger.debug("resolve exception occurred, value = %r", e)
         logger.debug("resolve type is invalid, namespace = %s, symbol = %s",
                      namespace.__str__(), symbol)
-    if isinstance(resolve_, _MindSporeFunction):
-        logger.debug("resolve class _MindSporeFunction, resolve fn instead.")
+    if isinstance(resolve_, _MindsporeFunctionExecutor):
+        logger.debug("resolve class _MindsporeFunctionExecutor, resolve fn instead.")
         resolve_ = resolve_.fn
     return resolve_
 

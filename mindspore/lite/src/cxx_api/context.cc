@@ -30,16 +30,30 @@
 namespace mindspore {
 constexpr auto kModelOptionCpuEnableFP16 = "mindspore.option.cpu.enable_fp16";
 constexpr auto kModelOptionGPUEnableFP16 = "mindspore.option.gpu.enable_fp16";
+constexpr auto kModelOptionGPUDeviceID = "mindspore.option.gpu.device_id";
 constexpr auto kModelOptionKirinNpuFrequency = "mindspore.option.kirin_npu.frequency";
 constexpr auto kModelOptionProvider = "mindspore.option.provider";
 constexpr auto kModelOptionProviderDevice = "mindspore.option.provider.device";
+constexpr auto kModelOptionDeviceID = "mindspore.option.device_id";
+constexpr auto kModelOptionAscend310DeviceID = kModelOptionDeviceID;
+constexpr auto kModelOptionAscend310DumpCfgPath = "mindspore.option.ascend310.dump_config_file_path";
+constexpr auto kModelOptionAscend310InsertOpCfgPath = "mindspore.option.ascend310.insert_op_config_file_path";
+constexpr auto kModelOptionAscend310InputFormat = "mindspore.option.ascend310.input_format";
+constexpr auto kModelOptionAscend310InputShapeMap = "mindspore.option.ascend310.input_shape_map";
+constexpr auto kModelOptionAscend310InputShape = "mindspore.option.ascend310.input_shape";
+constexpr auto kModelOptionAscend310OutputType = "mindspore.option.ascend310.output_type";
+constexpr auto kModelOptionAscend310PrecisionMode = "mindspore.option.ascend310.precision_mode";
+constexpr auto kModelOptionAscend310OpSelectImplMode = "mindspore.option.ascend310.op_select_impl_mode";
+constexpr auto KModelOptionAscend310FusionSwitchCfgPath = "mindspore.option.ascend310.fusion_switch_config_file_path";
+constexpr auto kModelOptionAscend310DynamicBatchSize = "mindspore.option.ascend310.dynamic_batch_size";
+constexpr auto kModelOptionAscend310BufferOptimize = "mindspore.option.ascend310.buffer_optimize";
 
 struct Context::Data {
   std::vector<std::shared_ptr<DeviceInfoContext>> device_info_list;
   int32_t thread_num = 2;
   bool enable_parallel_ = false;
   std::vector<int32_t> affinity_core_list_;
-  int affinity_mode_ = 2;
+  int affinity_mode_ = 0;
   std::shared_ptr<Delegate> delegate = nullptr;
 };
 
@@ -80,6 +94,7 @@ void Context::SetThreadNum(int32_t thread_num) {
   }
   data_->thread_num = thread_num;
 }
+
 int32_t Context::GetThreadNum() const {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
@@ -111,9 +126,9 @@ void Context::SetThreadAffinity(int mode) {
     return;
   }
   data_->affinity_mode_ = mode;
-
   return;
 }
+
 int Context::GetThreadAffinityMode() const {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
@@ -131,6 +146,7 @@ void Context::SetThreadAffinity(const std::vector<int> &core_list) {
 
   return;
 }
+
 std::vector<int32_t> Context::GetThreadAffinityCoreList() const {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
@@ -164,7 +180,7 @@ std::vector<std::shared_ptr<DeviceInfoContext>> &Context::MutableDeviceInfo() {
   return data_->device_info_list;
 }
 
-DeviceInfoContext::DeviceInfoContext() : data_(std::shared_ptr<Data>(new (std::nothrow) Data())) {}
+DeviceInfoContext::DeviceInfoContext() : data_(std::make_shared<Data>()) {}
 
 std::string DeviceInfoContext::GetProvider() const {
   if (data_ == nullptr) {
@@ -221,6 +237,7 @@ void CPUDeviceInfo::SetEnableFP16(bool is_fp16) {
   }
   data_->params[kModelOptionCpuEnableFP16] = is_fp16;
 }
+
 bool CPUDeviceInfo::GetEnableFP16() const {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
@@ -251,6 +268,7 @@ void KirinNPUDeviceInfo::SetFrequency(int frequency) {
   }
   data_->params[kModelOptionKirinNpuFrequency] = frequency;
 }
+
 int KirinNPUDeviceInfo::GetFrequency() const {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
@@ -259,10 +277,20 @@ int KirinNPUDeviceInfo::GetFrequency() const {
   return GetValue<int>(data_, kModelOptionKirinNpuFrequency);
 }
 
-void GPUDeviceInfo::SetDeviceID(uint32_t device_id) { MS_LOG(ERROR) << "Unsupported Feature."; }
+void GPUDeviceInfo::SetDeviceID(uint32_t device_id) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionGPUDeviceID] = device_id;
+}
+
 uint32_t GPUDeviceInfo::GetDeviceID() const {
-  MS_LOG(ERROR) << "Unsupported Feature.";
-  return 0;
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return 0;
+  }
+  return GetValue<uint32_t>(data_, kModelOptionGPUDeviceID);
 }
 
 void GPUDeviceInfo::SetGpuTrtInferMode(bool gpu_trt_infer_mode) { MS_LOG(ERROR) << "Unsupported Feature."; }
@@ -271,99 +299,223 @@ bool GPUDeviceInfo::GetGpuTrtInferMode() const {
   return false;
 }
 
+void GPUDeviceInfo::SetPrecisionMode(const std::vector<char> &precision_mode) {
+  MS_LOG(ERROR) << "Unsupported Feature.";
+}
+std::vector<char> GPUDeviceInfo::GetPrecisionModeChar() const {
+  MS_LOG(ERROR) << "Unsupported Feature.";
+  std::vector<char> ret;
+  return ret;
+}
+
 void Ascend910DeviceInfo::SetDeviceID(uint32_t device_id) { MS_LOG(ERROR) << "Unsupported Feature."; }
 uint32_t Ascend910DeviceInfo::GetDeviceID() const {
   MS_LOG(ERROR) << "Unsupported Feature.";
   return 0;
 }
 
-void Ascend310DeviceInfo::SetDeviceID(uint32_t device_id) { MS_LOG(ERROR) << "Unsupported Feature."; }
+void Ascend310DeviceInfo::SetDeviceID(uint32_t device_id) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionAscend310DeviceID] = device_id;
+}
+
 uint32_t Ascend310DeviceInfo::GetDeviceID() const {
-  MS_LOG(ERROR) << "Unsupported Feature.";
-  return 0;
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return 0;
+  }
+  return GetValue<uint32_t>(data_, kModelOptionAscend310DeviceID);
 }
 
 void Ascend310DeviceInfo::SetDumpConfigPath(const std::vector<char> &cfg_path) {
-  MS_LOG(ERROR) << "Unsupported Feature.";
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionAscend310DumpCfgPath] = CharToString(cfg_path);
 }
+
 std::vector<char> Ascend310DeviceInfo::GetDumpConfigPathChar() const {
-  std::vector<char> empty;
-  MS_LOG(ERROR) << "Unsupported Feature.";
-  return empty;
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return std::vector<char>();
+  }
+  const std::string &ref = GetValue<std::string>(data_, kModelOptionAscend310DumpCfgPath);
+  return StringToChar(ref);
 }
 
 void Ascend310DeviceInfo::SetInsertOpConfigPath(const std::vector<char> &cfg_path) {
-  MS_LOG(ERROR) << "Unsupported Feature.";
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionAscend310InsertOpCfgPath] = CharToString(cfg_path);
 }
 std::vector<char> Ascend310DeviceInfo::GetInsertOpConfigPathChar() const {
-  std::vector<char> empty;
-  MS_LOG(ERROR) << "Unsupported Feature.";
-  return empty;
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return std::vector<char>();
+  }
+  const std::string &ref = GetValue<std::string>(data_, kModelOptionAscend310InsertOpCfgPath);
+  return StringToChar(ref);
 }
 
-void Ascend310DeviceInfo::SetInputFormat(const std::vector<char> &format) { MS_LOG(ERROR) << "Unsupported Feature."; }
+void Ascend310DeviceInfo::SetInputFormat(const std::vector<char> &format) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionAscend310InputFormat] = CharToString(format);
+}
+
 std::vector<char> Ascend310DeviceInfo::GetInputFormatChar() const {
-  std::vector<char> empty;
-  MS_LOG(ERROR) << "Unsupported Feature.";
-  return empty;
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return std::vector<char>();
+  }
+  const std::string &ref = GetValue<std::string>(data_, kModelOptionAscend310InputFormat);
+  return StringToChar(ref);
 }
 
-void Ascend310DeviceInfo::SetInputShape(const std::vector<char> &shape) { MS_LOG(ERROR) << "Unsupported Feature."; }
+void Ascend310DeviceInfo::SetInputShape(const std::vector<char> &shape) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionAscend310InputShape] = CharToString(shape);
+}
 std::vector<char> Ascend310DeviceInfo::GetInputShapeChar() const {
-  std::vector<char> empty;
-  MS_LOG(ERROR) << "Unsupported Feature.";
-  return empty;
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return std::vector<char>();
+  }
+  const std::string &ref = GetValue<std::string>(data_, kModelOptionAscend310InputShape);
+  return StringToChar(ref);
 }
 
 void Ascend310DeviceInfo::SetDynamicBatchSize(const std::vector<size_t> &dynamic_batch_size) {
-  MS_LOG(ERROR) << "Unsupported Feature.";
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  std::string batchs;
+  for (size_t i = 0; i < dynamic_batch_size.size(); ++i) {
+    if (i != 0) {
+      batchs.push_back(',');
+    }
+    batchs += std::to_string(dynamic_batch_size[i]);
+  }
+  data_->params[kModelOptionAscend310DynamicBatchSize] = batchs;
 }
+
 std::vector<char> Ascend310DeviceInfo::GetDynamicBatchSizeChar() const {
-  std::vector<char> empty;
-  MS_LOG(ERROR) << "Unsupported Feature.";
-  return empty;
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return std::vector<char>();
+  }
+  const std::string &ref = GetValue<std::string>(data_, kModelOptionAscend310DynamicBatchSize);
+  return StringToChar(ref);
 }
 
 void Ascend310DeviceInfo::SetPrecisionMode(const std::vector<char> &precision_mode) {
-  MS_LOG(ERROR) << "Unsupported Feature.";
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionAscend310PrecisionMode] = CharToString(precision_mode);
 }
+
 std::vector<char> Ascend310DeviceInfo::GetPrecisionModeChar() const {
-  std::vector<char> empty;
-  MS_LOG(ERROR) << "Unsupported Feature.";
-  return empty;
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return std::vector<char>();
+  }
+  const std::string &ref = GetValue<std::string>(data_, kModelOptionAscend310PrecisionMode);
+  return StringToChar(ref);
 }
 
 void Ascend310DeviceInfo::SetOpSelectImplMode(const std::vector<char> &op_select_impl_mode) {
-  MS_LOG(ERROR) << "Unsupported Feature.";
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionAscend310OpSelectImplMode] = CharToString(op_select_impl_mode);
 }
+
 std::vector<char> Ascend310DeviceInfo::GetOpSelectImplModeChar() const {
-  std::vector<char> empty;
-  MS_LOG(ERROR) << "Unsupported Feature.";
-  return empty;
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return std::vector<char>();
+  }
+  const std::string &ref = GetValue<std::string>(data_, kModelOptionAscend310OpSelectImplMode);
+  return StringToChar(ref);
 }
 
 void Ascend310DeviceInfo::SetFusionSwitchConfigPath(const std::vector<char> &cfg_path) {
-  MS_LOG(ERROR) << "Unsupported Feature.";
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[KModelOptionAscend310FusionSwitchCfgPath] = CharToString(cfg_path);
 }
 std::vector<char> Ascend310DeviceInfo::GetFusionSwitchConfigPathChar() const {
-  std::vector<char> empty;
-  MS_LOG(ERROR) << "Unsupported Feature.";
-  return empty;
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return std::vector<char>();
+  }
+  const std::string &ref = GetValue<std::string>(data_, KModelOptionAscend310FusionSwitchCfgPath);
+  return StringToChar(ref);
 }
 
 void Ascend310DeviceInfo::SetInputShapeMap(const std::map<int, std::vector<int>> &shape) {
-  MS_LOG(ERROR) << "Unsupported Feature.";
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionAscend310InputShapeMap] = shape;
 }
+
 std::map<int, std::vector<int>> Ascend310DeviceInfo::GetInputShapeMap() const {
-  std::map<int, std::vector<int>> empty;
-  MS_LOG(ERROR) << "Unsupported Feature.";
-  return empty;
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return std::map<int, std::vector<int>>();
+  }
+  return GetValue<std::map<int, std::vector<int>>>(data_, kModelOptionAscend310InputShapeMap);
 }
 
-void Ascend310DeviceInfo::SetOutputType(enum DataType output_type) { MS_LOG(ERROR) << "Unsupported Feature."; }
+void Ascend310DeviceInfo::SetOutputType(enum DataType output_type) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionAscend310OutputType] = output_type;
+}
+
 enum DataType Ascend310DeviceInfo::GetOutputType() const {
-  MS_LOG(ERROR) << "Unsupported Feature.";
-  return DataType::kTypeUnknown;
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return DataType::kTypeUnknown;
+  }
+  return GetValue<enum DataType>(data_, kModelOptionAscend310OutputType);
 }
 
+void Ascend310DeviceInfo::SetBufferOptimizeMode(const std::vector<char> &buffer_optimize_mode) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionAscend310BufferOptimize] = CharToString(buffer_optimize_mode);
+}
+
+std::vector<char> Ascend310DeviceInfo::GetBufferOptimizeModeChar() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return std::vector<char>();
+  }
+  const std::string &ref = GetValue<std::string>(data_, kModelOptionAscend310BufferOptimize);
+  return StringToChar(ref);
+}
 }  // namespace mindspore

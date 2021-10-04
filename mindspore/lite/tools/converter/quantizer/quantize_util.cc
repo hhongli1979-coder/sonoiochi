@@ -55,11 +55,21 @@ using std::vector;
 namespace mindspore::lite::quant {
 const std::vector<std::string> QuantStrategy::conv_types_ = {ops::kNameConv2DFusion, ops::kNameConv2dTransposeFusion};
 const std::vector<std::string> QuantStrategy::mul_types_ = {ops::kNameMatMul, ops::kNameFullConnection};
+constexpr int kDim2 = 2;
+constexpr int kDim4 = 4;
+
+const int kLstmInputWeightIndex = 1;
+const int kLstmStateWeightIndex = 2;
+const int kLstmWeightShapeSize = 3;
+const int kSingleDirBiasTensorSize = 4;
+const int kLstmBiasShapeSize = 2;
+const int kLstmBiasIndex = 3;
+
 QuantStrategy::QuantStrategy(size_t weight_size, size_t conv_weight_quant_channel_threshold)
     : m_weight_size_(weight_size), m_conv_weight_quant_channel_threshold_(conv_weight_quant_channel_threshold) {}
 
 bool QuantStrategy::CanConvOpQuantized(const CNodePtr &node) const {
-  MS_ASSERT(node != nullptr);
+  MS_CHECK_TRUE_RET(node != nullptr, false);
   auto primitive_c = GetValueNode<std::shared_ptr<ops::PrimitiveC>>(node->input(0));
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "primitive_c is nullptr";
@@ -76,6 +86,7 @@ bool QuantStrategy::CanConvOpQuantized(const CNodePtr &node) const {
     return false;
   }
   auto paramNode = inputNode->cast<ParameterPtr>();
+  MS_ASSERT(paramNode != nullptr);
   auto abstract_base = paramNode->abstract();
   if (abstract_base == nullptr) {
     return false;
@@ -101,11 +112,12 @@ bool QuantStrategy::CanConvOpQuantized(const CNodePtr &node) const {
 }
 
 bool QuantStrategy::CanOpPostQuantized(const AnfNodePtr &node) {
-  MS_ASSERT(node != nullptr);
+  MS_CHECK_TRUE_RET(node != nullptr, false);
   if (!node->isa<mindspore::CNode>()) {
     return false;
   }
   const auto cnode = std::dynamic_pointer_cast<mindspore::CNode>(node);
+  MS_ASSERT(cnode != nullptr);
   auto type = NodePrimitiveType(cnode);
   static const std::vector<std::string> int8OpList = {
     ops::kNameAddFusion,     ops::kNameActivation,      ops::kNameAvgPoolFusion,
@@ -123,7 +135,7 @@ bool QuantStrategy::CanOpPostQuantized(const AnfNodePtr &node) {
 }
 
 bool QuantStrategy::CanMulOpQuantized(const CNodePtr &node) const {
-  MS_ASSERT(node != nullptr);
+  MS_CHECK_TRUE_RET(node != nullptr, false);
   auto primitive_c = GetValueNode<std::shared_ptr<ops::PrimitiveC>>(node->input(0));
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "primitive_c is nullptr";
@@ -152,7 +164,6 @@ bool QuantStrategy::CanMulOpQuantized(const CNodePtr &node) const {
   } else if (inputNode2->isa<Parameter>()) {
     paramNode = inputNode2->cast<ParameterPtr>();
   }
-
   if (paramNode == nullptr) {
     MS_LOG(INFO) << node->fullname_with_scope() << " invalid paramNode!";
     return false;
@@ -177,7 +188,6 @@ bool QuantStrategy::CanMulOpQuantized(const CNodePtr &node) const {
     MS_LOG(INFO) << "shapeSize Invalid!" << shapeSize;
     return false;
   }
-
   return true;
 }
 
@@ -187,32 +197,27 @@ bool QuantStrategy::CanTensorQuantized(const AnfNodePtr &inputNode) const {
     return false;
   }
   ParameterPtr paramNode = nullptr;
-
   if (inputNode->isa<Parameter>()) {
     paramNode = inputNode->cast<ParameterPtr>();
   }
-
   if (paramNode == nullptr) {
     MS_LOG(INFO) << "CanTensorQuantized invalid paramNode!";
     return false;
   }
-
   auto abstract_base = paramNode->abstract();
   if (abstract_base == nullptr) {
     MS_LOG(INFO) << "abstract is nullptr";
     return false;
   }
-
   if (!utils::isa<abstract::ShapePtr>(abstract_base->GetShapeTrack())) {
     MS_LOG(INFO) << "Shape of Abstract of parameter should be ShapePtr " << paramNode->name();
     return false;
   }
-
   auto weight_shape = utils::cast<abstract::ShapePtr>(abstract_base->GetShapeTrack())->shape();
-  if (weight_shape.size() < 2) {  // do not quant single dim tensors
+  MS_ASSERT(weight_shape != nullptr);
+  if (weight_shape.size() < kDim2) {  // do not quant single dim tensors
     return false;
   }
-
   size_t shapeSize = 1;
   for (auto dim : weight_shape) {
     shapeSize = shapeSize * dim;
@@ -221,8 +226,7 @@ bool QuantStrategy::CanTensorQuantized(const AnfNodePtr &inputNode) const {
     MS_LOG(INFO) << "shapeSize Invalid!" << shapeSize;
     return false;
   }
-
-  if (weight_shape.size() == 4) {  // assume Convolution
+  if (weight_shape.size() == kDim4) {  // assume Convolution
     if (weight_shape[0] <= static_cast<int>(m_conv_weight_quant_channel_threshold_)) {
       MS_LOG(INFO) << "channel less m_conv_weight_quant_channel_threshold_!" << weight_shape[0];
       return false;
@@ -233,16 +237,18 @@ bool QuantStrategy::CanTensorQuantized(const AnfNodePtr &inputNode) const {
 }
 
 QuantParamHolderPtr GetCNodeQuantHolder(const PrimitivePtr &primitive) {
-  MS_ASSERT(primitive != nullptr);
+  MS_CHECK_TRUE_RET(primitive != nullptr, nullptr);
   QuantParamHolderPtr quant_params_holder = nullptr;
   auto quant_params_valueptr = primitive->GetAttr("quant_params");
   if (quant_params_valueptr == nullptr) {
     quant_params_holder = std::make_shared<QuantParamHolder>(0, 0);
+    MS_CHECK_TRUE_MSG(quant_params_holder != nullptr, nullptr, "quant_params_holder is nullptr.");
     primitive->AddAttr("quant_params", quant_params_holder);
   } else {
     quant_params_holder = quant_params_valueptr->cast<QuantParamHolderPtr>();
     if (quant_params_holder == nullptr) {
       quant_params_holder = std::make_shared<QuantParamHolder>(0, 0);
+      MS_CHECK_TRUE_MSG(quant_params_holder != nullptr, nullptr, "quant_params_holder is nullptr.");
       primitive->AddAttr("quant_params", quant_params_holder);
     }
   }
@@ -420,6 +426,7 @@ std::pair<float, float> OutlierMethod(std::vector<float> min_datas, std::vector<
 }
 
 static std::vector<float> InitClusters(float *data, size_t elem_count, size_t k) {
+  MS_ASSERT(data != nullptr);
   std::set<float> set_unique{};
   for (size_t i = 0; i < elem_count; i++) {
     set_unique.emplace(data[i]);
@@ -432,11 +439,11 @@ static std::vector<float> InitClusters(float *data, size_t elem_count, size_t k)
   }
   // init cluster
   MS_ASSERT(k != 1);
-  float ratio = static_cast<float>(data_unique.size()) / (k - 1);
+  float cluster_ratio = static_cast<float>(data_unique.size()) / (k - 1);
   std::sort(data_unique.begin(), data_unique.end());
   for (size_t i = 0; i < k; i++) {
-    size_t index = std::floor(i * ratio);
-    if (i * ratio - index > 0) {
+    size_t index = std::floor(i * cluster_ratio);
+    if (i * cluster_ratio - index > 0) {
       clusters.emplace_back((data_unique[index] + data_unique[index + 1]) / 2);
     } else {
       clusters.emplace_back(data_unique[index]);
@@ -447,7 +454,6 @@ static std::vector<float> InitClusters(float *data, size_t elem_count, size_t k)
 
 std::vector<int8_t> KMeans(float *data, size_t elem_count, size_t k, size_t epochs, schema::QuantParamT *quantParam) {
   MS_ASSERT(data != nullptr);
-  MS_ASSERT(quantParam != nullptr);
   std::vector<float> clusters = InitClusters(data, elem_count, k);
   std::vector<int8_t> clusters_index{};
   double error{0};
@@ -503,202 +509,6 @@ std::string NodePrimitiveType(const CNodePtr &cnode) {
   return primitive_c->name();
 }
 
-std::vector<int> DataToVector(const string &str) {
-  std::vector<int> result;
-  auto raw_datas = str;
-  auto ind = raw_datas.find(',');
-  while (ind != std::string::npos) {
-    auto data = raw_datas.substr(0, ind);
-    Trim(&data);
-    result.push_back(std::stoul(data));
-    raw_datas = raw_datas.substr(ind + 1);
-    Trim(&raw_datas);
-    ind = raw_datas.find(',');
-  }
-  if (!raw_datas.empty()) {
-    result.push_back(std::stoul(raw_datas));
-  }
-  if (result.empty()) {
-    MS_LOG(ERROR) << "result is empty";
-  }
-  return result;
-}
-
-std::vector<std::vector<int>> DataToVectors(const string &str) {
-  std::vector<std::vector<int>> result;
-  auto raw_datas = str;
-  auto ind = raw_datas.find(';');
-  while (ind != std::string::npos) {
-    auto data = raw_datas.substr(0, ind);
-    Trim(&data);
-    result.push_back(DataToVector(data));
-    raw_datas = raw_datas.substr(ind + 1);
-    Trim(&raw_datas);
-    ind = raw_datas.find(';');
-  }
-  if (!raw_datas.empty()) {
-    result.push_back(DataToVector(raw_datas));
-  }
-  if (result.empty()) {
-    MS_LOG(ERROR) << "result is empty";
-  }
-  return result;
-}
-
-void ParseInputShape(PostQuantConfig *post_quant_config, std::string raw_shape) {
-  MS_ASSERT(post_quant_config != nullptr);
-  auto ind = raw_shape.find('/');
-  while (ind != std::string::npos) {
-    auto shape = raw_shape.substr(0, ind);
-    Trim(&shape);
-    post_quant_config->input_shapes.push_back(DataToVectors(shape));
-    raw_shape = raw_shape.substr(ind + 1);
-    Trim(&raw_shape);
-    ind = raw_shape.find('/');
-  }
-  if (!raw_shape.empty()) {
-    post_quant_config->input_shapes.push_back(DataToVectors(raw_shape));
-  }
-}
-
-void ParseImagePath(PostQuantConfig *post_quant_config, std::string raw_image_paths) {
-  MS_ASSERT(post_quant_config != nullptr);
-  auto ind = raw_image_paths.find(',');
-  while (ind != std::string::npos) {
-    auto image_path = raw_image_paths.substr(0, ind);
-    Trim(&image_path);
-    post_quant_config->image_paths.push_back(image_path);
-    raw_image_paths = raw_image_paths.substr(ind + 1);
-    Trim(&raw_image_paths);
-    ind = raw_image_paths.find(',');
-  }
-  post_quant_config->image_paths.push_back(raw_image_paths);
-}
-
-void ParseBatchCount(PostQuantConfig *post_quant_config, const std::string &value) {
-  MS_ASSERT(post_quant_config != nullptr);
-  post_quant_config->batch_count = std::stoul(value);
-}
-
-void ParseThreadNum(PostQuantConfig *post_quant_config, const std::string &value) {
-  MS_ASSERT(post_quant_config != nullptr);
-  post_quant_config->thread_num = std::stoul(value);
-}
-
-void ParseMethodX(PostQuantConfig *post_quant_config, const std::string &value) {
-  MS_ASSERT(post_quant_config != nullptr);
-  if (value != kMethodKL && value != kMethodMaxMin && value != kMethodOutlier) {
-    MS_LOG(WARNING) << "unsupported method_x: " << value << ". Use default value.";
-  } else {
-    post_quant_config->method_x = value;
-  }
-}
-
-void ParseMixed(PostQuantConfig *post_quant_config, std::string value) {
-  MS_ASSERT(post_quant_config != nullptr);
-  std::for_each(value.begin(), value.end(), ::tolower);
-  if (value == "true") {
-    post_quant_config->mixed = true;
-  }
-}
-
-void ParseMeanErrorThreshold(PostQuantConfig *post_quant_config, const std::string &value) {
-  MS_ASSERT(post_quant_config != nullptr);
-  post_quant_config->mean_error_threshold = std::stof(value);
-}
-
-void ParseBiasCorrection(PostQuantConfig *post_quant_config, std::string value) {
-  MS_ASSERT(post_quant_config != nullptr);
-  std::for_each(value.begin(), value.end(), ::tolower);
-  if (value == "true") {
-    post_quant_config->bias_correction = true;
-  }
-}
-
-STATUS ParseConfigFile(std::string config_file, PostQuantConfig *post_quant_config) {
-  MS_ASSERT(post_quant_config != nullptr);
-
-  if (config_file.empty() || config_file.length() >= PATH_MAX) {
-    MS_LOG(ERROR) << "invalid config path!";
-    return RET_PARAM_INVALID;
-  }
-  // check whether config file path is valid
-  auto resolved_path = std::make_unique<char[]>(PATH_MAX);
-  if (resolved_path == nullptr) {
-    MS_LOG(ERROR) << "New an object failed.";
-    return RET_ERROR;
-  }
-#ifdef _WIN32
-  if (_fullpath(resolved_path.get(), config_file.c_str(), kMaxNum1024) != nullptr) {
-    config_file = string(resolved_path.get());
-  }
-#else
-  if (realpath(config_file.c_str(), resolved_path.get()) != nullptr) {
-    config_file = string(resolved_path.get());
-  }
-#endif
-  std::ifstream fs(config_file.c_str(), std::ifstream::in);
-  if (!fs.is_open()) {
-    MS_LOG(ERROR) << "config file open failed: " << config_file;
-    return RET_PARAM_INVALID;
-  }
-
-  std::string INPUT_SHAPES = "input_shapes";
-  std::string IMAGE_PATH = "image_path";
-  std::string BATCH_COUNT = "batch_count";
-  std::string THREAD_NUM = "thread_num";
-  std::string METHOD_X = "method_x";
-  std::string MIXED = "mixed";
-  std::string MEAN_ERROR_THRESHOLD = "mean_error_threshold";
-  std::string BIAS_CORRECTION = "bias_correction";
-
-  std::map<std::string, std::function<void(PostQuantConfig *, std::string)>> value_parser;
-  value_parser[INPUT_SHAPES] = ParseInputShape;
-  value_parser[IMAGE_PATH] = ParseImagePath;
-  value_parser[BATCH_COUNT] = ParseBatchCount;
-  value_parser[THREAD_NUM] = ParseThreadNum;
-  value_parser[METHOD_X] = ParseMethodX;
-  value_parser[MIXED] = ParseMixed;
-  value_parser[MEAN_ERROR_THRESHOLD] = ParseMeanErrorThreshold;
-  value_parser[BIAS_CORRECTION] = ParseBiasCorrection;
-
-  std::string line;
-  while (std::getline(fs, line)) {
-    Trim(&line);
-    if (line.empty()) {
-      continue;
-    }
-    auto index = line.find('=');
-    if (index == std::string::npos) {
-      MS_LOG(ERROR) << "the config file is invalid, can not find '=', please check";
-      return RET_PARAM_INVALID;
-    }
-    auto key = line.substr(0, index);
-    auto value = line.substr(index + 1);
-    Trim(&key);
-    Trim(&value);
-    auto it = value_parser.find(key);
-    if (it != value_parser.end()) {
-      it->second(post_quant_config, value);
-    } else {
-      MS_LOG(WARNING) << "unsupported parameter: " << key;
-    }
-  }
-
-  for (const auto &path : post_quant_config->image_paths) {
-    MS_LOG(DEBUG) << "calibration data_path: " << path;
-  }
-  MS_LOG(DEBUG) << "batch_count: " << post_quant_config->batch_count << "\n"
-                << "method_x: " << post_quant_config->method_x << "\n"
-                << "thread_num: " << post_quant_config->thread_num << "\n"
-                << "bias_correction: " << post_quant_config->bias_correction << "\n"
-                << "mixed: " << post_quant_config->mixed << "\n"
-                << "mean_error_threshold: " << post_quant_config->mean_error_threshold;
-  post_quant_config->inited = true;
-  fs.close();
-  return RET_OK;
-}
-
 SessionModel CreateSessionByFuncGraph(const FuncGraphPtr &func_graph, const converter::Flags &flags, int thread_num) {
   SessionModel sm;
   auto meta_graph = Export(func_graph, true, true);
@@ -732,19 +542,22 @@ SessionModel CreateSessionByFuncGraph(const FuncGraphPtr &func_graph, const conv
     MS_LOG(ERROR) << "Import model failed";
     return sm;
   }
-
   Context ctx;
   ctx.thread_num_ = thread_num;
-
   auto session = session::LiteSession::CreateSession(&ctx);
   if (session == nullptr) {
     MS_LOG(ERROR) << "create session failed.";
+    model->Free();
+    delete meta_graph;
     return sm;
   }
 
   status = session->CompileGraph(model);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "CompileGraph error";
+    model->Free();
+    delete meta_graph;
+    delete session;
     return sm;
   }
   model->Free();
@@ -754,98 +567,8 @@ SessionModel CreateSessionByFuncGraph(const FuncGraphPtr &func_graph, const conv
   return sm;
 }
 
-STATUS CollectCalibInputs(const std::vector<std::string> &input_dirs, size_t count_limited,
-                          std::vector<std::vector<std::string>> *inputs) {
-  if (inputs == nullptr) {
-    MS_LOG(ERROR) << "inputs is null";
-    return RET_ERROR;
-  }
-  auto AddImage = [&inputs](const std::string &file, size_t index) {
-    if (index >= inputs->size()) {
-      MS_LOG(ERROR) << "images_ size: " << inputs->size() << " but input index: " << index;
-      return;
-    }
-    struct stat buf {};
-    if (stat(file.c_str(), &buf) == 0) {
-      inputs->at(index).push_back(file);
-    } else {
-      MS_LOG(WARNING) << "invalid image file path: " << file;
-    }
-  };
-
-  inputs->resize(input_dirs.size());
-  auto input_i = 0;
-  bool multi_input = input_dirs.size() > 1;
-  for (const auto &image_path : input_dirs) {
-    DIR *root = opendir(image_path.c_str());
-    if (root == nullptr) {
-      MS_LOG(ERROR) << "invalid image path: " << image_path;
-      return RET_PARAM_INVALID;
-    }
-    struct dirent *image_dir = readdir(root);
-    size_t count = 0;
-    while (image_dir != nullptr) {
-      string file_name(image_dir->d_name);
-      if (file_name != "." && file_name != "..") {
-        const std::string file_path = image_path + "/" + file_name;
-        if (multi_input || count == 0 || count < count_limited) {
-          AddImage(file_path, input_i);
-          count++;
-        } else {
-          break;
-        }
-      }
-      image_dir = readdir(root);
-    }
-    std::sort(inputs->at(input_i).begin(), inputs->at(input_i).end());
-    if (count_limited != 0 && count_limited < inputs->at(input_i).size()) {
-      inputs->at(input_i).resize(count_limited);
-    }
-    closedir(root);
-    input_i++;
-  }
-  return RET_OK;
-}
-
-STATUS CopyInputDataToTensor(size_t input_index, size_t image_index,
-                             const std::vector<std::vector<std::string>> &images, mindspore::tensor::MSTensor *tensor) {
-  MS_ASSERT(tensor != nullptr);
-  if (input_index >= images.size()) {
-    MS_LOG(ERROR) << "images_ size: " << images.size() << " but input_index: " << input_index;
-    return RET_ERROR;
-  }
-  if (image_index >= images[input_index].size()) {
-    MS_LOG(ERROR) << "images_[input_index] size: " << images[input_index].size() << " but image_index: " << image_index;
-    return RET_ERROR;
-  }
-  string path = images[input_index][image_index];
-  MS_LOG(INFO) << "read image: " << path;
-  size_t size;
-  char *bin_buf = ReadFile(path.c_str(), &size);
-  if (bin_buf == nullptr) {
-    MS_LOG(ERROR) << "ReadFile return nullptr";
-    return RET_NULL_PTR;
-  }
-  auto data = tensor->MutableData();
-  if (data == nullptr) {
-    MS_LOG(ERROR) << "Get tensor MutableData return nullptr";
-    return RET_NULL_PTR;
-  }
-  if (size != tensor->Size()) {
-    MS_LOG(ERROR) << "the input data is not consistent with model input, file_size: " << size
-                  << " input tensor size: " << tensor->Size();
-    return RET_ERROR;
-  }
-  if (memcpy_s(data, tensor->Size(), bin_buf, size) != EOK) {
-    MS_LOG(ERROR) << "memcpy data failed.";
-    delete[] bin_buf;
-    return RET_ERROR;
-  }
-  delete[] bin_buf;
-  return RET_OK;
-}
-
 FuncGraphPtr CopyFuncGraph(const FuncGraphPtr &func_graph) {
+  MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
   Cloner cloner({func_graph}, true, true, true, std::make_shared<TraceCopy>(), nullptr);
   auto new_func_graph = cloner[func_graph];
 
@@ -893,10 +616,10 @@ FuncGraphPtr CopyFuncGraph(const FuncGraphPtr &func_graph) {
 }
 
 void GetLiteParameter(const AnfNodePtr &node, ParameterPtr *param_node, tensor::TensorPtr *tensor_info) {
-  MS_ASSERT(node != nullptr);
-  MS_ASSERT(param_node != nullptr);
-  MS_ASSERT(tensor_info != nullptr);
-
+  if (node == nullptr) {
+    MS_LOG(ERROR) << "node is nullptr";
+    return;
+  }
   auto op_name = node->fullname_with_scope();
 
   *param_node = node->cast<ParameterPtr>();
@@ -917,8 +640,8 @@ void GetLiteParameter(const AnfNodePtr &node, ParameterPtr *param_node, tensor::
 }
 
 STATUS UpdateTensorDataAndSize(const tensor::TensorPtr &weight, void *quant_datas, int new_size, TypeId new_data_type) {
-  MS_ASSERT(weight != nullptr);
-  MS_ASSERT(new_size > 0);
+  MS_CHECK_TRUE_RET(weight != nullptr, RET_NULL_PTR);
+  MS_CHECK_TRUE_RET(new_size > 0, RET_NULL_PTR);
   weight->set_data_type(new_data_type);
   if (new_size != weight->data().nbytes()) {
     MS_LOG(ERROR) << "Data size of tensor info is error.";
@@ -954,19 +677,19 @@ void CalQuantAssitInfo(const PrimitivePtr &primitive, const ShapeVector &shapes,
     *channel_at_first =
       index != 1 || (matmul_prim->GetAttr(ops::kTransposeB) != nullptr && matmul_prim->get_transpose_b());
   } else if (primitive->name() == ops::kNameLSTM) {
-    if (index == 1 || index == 2) {
-      if (shapes.size() != 3) {
+    if (index == kLstmInputWeightIndex || index == kLstmStateWeightIndex) {
+      if (shapes.size() != kLstmWeightShapeSize) {
         MS_LOG(WARNING) << "unexpected lstm shape size: " << shapes.size();
       } else {
         *channel_cnt = shapes[0] * shapes[1];
       }
-    } else if (index == 3) {
-      if (shapes.size() != 2) {
+    } else if (index == kLstmBiasIndex) {
+      if (shapes.size() != kLstmBiasShapeSize) {
         MS_LOG(WARNING) << "unexpected lstm shape size: " << shapes.size();
       } else {
         auto tensor_elem_cnt = shapes[0] * shapes[1];
-        if (tensor_elem_cnt / 4 * 4 == tensor_elem_cnt) {
-          *channel_cnt = 4;
+        if (tensor_elem_cnt % kSingleDirBiasTensorSize == 0) {
+          *channel_cnt = kSingleDirBiasTensorSize;
         }
       }
     } else {
@@ -982,24 +705,71 @@ void CalQuantAssitInfo(const schema::PrimitiveT &primitive, const std::vector<in
     MS_ASSERT(matmul_prim != nullptr);
     *channel_at_first = index != 1 || matmul_prim->transpose_b;
   } else if (primitive.value.type == schema::PrimitiveType_LSTM) {
-    if (index == 1 || index == 2) {
-      if (shapes.size() != 3) {
+    if (index == kLstmInputWeightIndex || index == kLstmStateWeightIndex) {
+      if (shapes.size() != kLstmWeightShapeSize) {
         MS_LOG(WARNING) << "unexpected lstm shape size: " << shapes.size();
       } else {
         *channel_cnt = shapes[0] * shapes[1];
       }
-    } else if (index == 3) {
-      if (shapes.size() != 2) {
+    } else if (index == kLstmBiasIndex) {
+      if (shapes.size() != kLstmBiasShapeSize) {
         MS_LOG(WARNING) << "unexpected lstm shape size: " << shapes.size();
       } else {
         auto tensor_elem_cnt = shapes[0] * shapes[1];
-        if (tensor_elem_cnt / 4 * 4 == tensor_elem_cnt) {
-          *channel_cnt = 4;
+        if (tensor_elem_cnt % kSingleDirBiasTensorSize == 0) {
+          *channel_cnt = kSingleDirBiasTensorSize;
         }
       }
     } else {
       MS_LOG(WARNING) << "unexpected index of lstm: " << index;
     }
   }
+}
+
+STATUS QuantFilter(const tensor::TensorPtr &weight, const PrimitivePtr &primitive, QuantType quant_type,
+                   WeightQuantType weight_quant_type, TypeId quant_data_type, int index) {
+  MS_CHECK_TRUE_RET(primitive != nullptr, RET_NULL_PTR);
+  MS_CHECK_TRUE_RET(weight != nullptr, RET_NULL_PTR);
+  auto dims = weight->shape();
+  if (weight_quant_type == FIXED_BIT_PER_CHANNEL) {
+    if (dims.size() <= 1) {
+      MS_LOG(WARNING) << "dims is " << dims.size() << " can not per_channel";
+      weight_quant_type = FIXED_BIT_PER_LAYER;
+    }
+  }
+  std::vector<schema::QuantParamT> quant_params;
+  size_t elem_count = weight->DataSize();
+  auto *raw_data = static_cast<float *>(weight->data_c());
+  if (raw_data == nullptr) {
+    MS_LOG(ERROR) << "rawDatas is nullptr";
+    return RET_ERROR;
+  }
+
+  std::vector<int16_t> quant_data(elem_count);
+  int ret = RET_OK;
+  if (weight_quant_type == MIXED_BIT_PER_LAYER) {
+    FixBitWeightQuantizer quantizer(0.02);
+    quantizer.DoQuantization(static_cast<float *>(weight->data_c()), weight->shape_c(), 0, &quant_params, &quant_data);
+  } else {
+    MS_LOG(ERROR) << "Unsupported weight quant type:" << weight_quant_type;
+  }
+  auto status =
+    UpdateTensorDataAndSize(weight, quant_data.data(), quant_data.size() * sizeof(int16_t), TypeId::kNumberTypeInt16);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "UpdateTensorDataAndSize error";
+    return RET_ERROR;
+  }
+
+  if (quant_params.empty()) {
+    MS_LOG(ERROR) << "quant_params empty";
+    return RET_ERROR;
+  }
+  auto quant_param_holder = GetCNodeQuantHolder(primitive);
+  if (quant_type == QuantType_PostTraining) {
+    quant_param_holder->AddInputQuantParam(quant_params);
+  } else {
+    quant_param_holder->set_input_quant_param(index, quant_params);
+  }
+  return ret;
 }
 }  // namespace mindspore::lite::quant

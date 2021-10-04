@@ -30,6 +30,8 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_LSTM;
 
 namespace mindspore::kernel {
+constexpr static int kWorkspaceOutIdx = 4;
+
 void LstmCPUKernel::FreeTmpBuffer() {
   if (weight_i_ptr_ != nullptr) {
     free(weight_i_ptr_);
@@ -39,12 +41,19 @@ void LstmCPUKernel::FreeTmpBuffer() {
     free(input_bias_);
     input_bias_ = nullptr;
   }
+#ifdef ENABLE_AVX
+  if (weight_h_ptr_ != nullptr) {
+    free(weight_h_ptr_);
+    weight_h_ptr_ = nullptr;
+  }
+#else
   if (!state_is_vec_) {
     if (weight_h_ptr_ != nullptr) {
       free(weight_h_ptr_);
       weight_h_ptr_ = nullptr;
     }
   }
+#endif
   if (state_bias_ != nullptr) {
     free(state_bias_);
     state_bias_ = nullptr;
@@ -52,20 +61,20 @@ void LstmCPUKernel::FreeTmpBuffer() {
 }
 
 void LstmCPUKernel::FreeRunBuffer() {
-  ms_context_->allocator->Free(buffer_[0]);
-  ms_context_->allocator->Free(buffer_[1]);
+  ms_context_->allocator->Free(buffer_[packed_input_index]);
+  ms_context_->allocator->Free(buffer_[input_gate_index]);
   if (!state_is_vec_) {
-    ms_context_->allocator->Free(buffer_[2]);
+    ms_context_->allocator->Free(buffer_[packed_state_index]);
   }
-  ms_context_->allocator->Free(buffer_[3]);
+  ms_context_->allocator->Free(buffer_[state_gate_index]);
   if (!(lstm_param_->zoneout_cell_ >= -FLT_EPSILON && lstm_param_->zoneout_cell_ <= FLT_EPSILON)) {
-    ms_context_->allocator->Free(buffer_[4]);
+    ms_context_->allocator->Free(buffer_[cell_state_index]);
   }
   if (!(lstm_param_->zoneout_hidden_ >= -FLT_EPSILON && lstm_param_->zoneout_hidden_ <= FLT_EPSILON)) {
-    ms_context_->allocator->Free(buffer_[5]);
+    ms_context_->allocator->Free(buffer_[hidden_state_index]);
   }
   if (output_need_packed_) {
-    ms_context_->allocator->Free(buffer_[6]);
+    ms_context_->allocator->Free(buffer_[avx_state_output_index]);
   }
 }
 
@@ -74,8 +83,7 @@ int LstmCPUKernel::InitInputWeightBias() {
   // input -- row: seq_len * batch; col: input_size
   // weight -- row: hidden_size; col: input_size, need transpose
   // result -- row: seq_len * batch; col: hidden_size
-  auto weight_i = in_tensors_.at(1);
-  MS_ASSERT(weight_i != nullptr);
+  auto weight_i = in_tensors_.at(weight_i_index);
   weight_i_ptr_ = reinterpret_cast<float *>(
     malloc(weight_batch_ * lstm_param_->input_col_align_ * lstm_param_->input_size_ * sizeof(float)));
   if (weight_i_ptr_ == nullptr) {
@@ -83,6 +91,7 @@ int LstmCPUKernel::InitInputWeightBias() {
     return RET_ERROR;
   }
   auto weight_i_data = reinterpret_cast<float *>(weight_i->data_c());
+  CHECK_NULL_RETURN(weight_i_data);
   PackLstmWeight(weight_i_ptr_, weight_i_data, weight_batch_, lstm_param_->input_size_, lstm_param_->hidden_size_,
                  lstm_param_->input_col_align_);
 
@@ -93,8 +102,10 @@ int LstmCPUKernel::InitInputWeightBias() {
     return RET_ERROR;
   }
   memset(input_bias_, 0, weight_batch_ * lstm_param_->input_col_align_ * sizeof(float));
-  PackLstmBias(input_bias_, reinterpret_cast<float *>(in_tensors_.at(3)->data_c()), weight_batch_,
-               lstm_param_->hidden_size_, lstm_param_->input_col_align_, lstm_param_->bidirectional_);
+  auto bias_data = reinterpret_cast<float *>(in_tensors_.at(bias_index)->data_c());
+  CHECK_NULL_RETURN(bias_data);
+  PackLstmBias(input_bias_, bias_data, weight_batch_, lstm_param_->hidden_size_, lstm_param_->input_col_align_,
+               lstm_param_->bidirectional_);
   return RET_OK;
 }
 
@@ -103,9 +114,9 @@ int LstmCPUKernel::InitStateWeightBias() {
   // state -- row: batch; col: hidden_size
   // weight -- row: hidden_size; col: hidden_size, need transpose
   // result -- row: batch; col: hidden_size
-  auto weight_h = in_tensors_.at(2);
-  MS_ASSERT(weight_h != nullptr);
+  auto weight_h = in_tensors_.at(weight_h_index);
   auto weight_h_data = reinterpret_cast<float *>(weight_h->data_c());
+  CHECK_NULL_RETURN(weight_h_data);
   if (!state_is_vec_) {
     weight_h_ptr_ = reinterpret_cast<float *>(
       malloc(weight_batch_ * lstm_param_->state_col_align_ * lstm_param_->hidden_size_ * sizeof(float)));
@@ -119,6 +130,10 @@ int LstmCPUKernel::InitStateWeightBias() {
 #ifdef ENABLE_AVX
     weight_h_ptr_ = reinterpret_cast<float *>(
       malloc(weight_batch_ * lstm_param_->state_col_align_ * lstm_param_->hidden_size_ * sizeof(float)));
+    if (weight_h_ptr_ == nullptr) {
+      MS_LOG(ERROR) << "LstmCPUKernel malloc weight_h_ptr_ error.";
+      return RET_ERROR;
+    }
     for (int i = 0; i < weight_batch_; i++) {
       const float *src_batch = weight_h_data + i * lstm_param_->hidden_size_ * lstm_param_->hidden_size_;
       float *dst_batch = weight_h_ptr_ + i * lstm_param_->state_col_align_ * lstm_param_->hidden_size_;
@@ -136,7 +151,9 @@ int LstmCPUKernel::InitStateWeightBias() {
     return RET_ERROR;
   }
   memset(state_bias_, 0, weight_batch_ * lstm_param_->state_col_align_ * sizeof(float));
-  auto state_bias = reinterpret_cast<float *>(in_tensors_.at(3)->data_c()) + 4 * lstm_param_->hidden_size_;
+  auto state_bias =
+    reinterpret_cast<float *>(in_tensors_.at(bias_index)->data_c()) + gate_num * lstm_param_->hidden_size_;
+  CHECK_NULL_RETURN(state_bias);
   PackLstmBias(state_bias_, state_bias, weight_batch_, lstm_param_->hidden_size_, lstm_param_->state_col_align_,
                lstm_param_->bidirectional_);
   return RET_OK;
@@ -144,20 +161,18 @@ int LstmCPUKernel::InitStateWeightBias() {
 
 int LstmCPUKernel::InitParam() {
   auto input = in_tensors_.front();
-  MS_ASSERT(input != nullptr);
   std::vector<int> in_shape = input->shape();
   lstm_param_->seq_len_ = in_shape.at(0);
   lstm_param_->batch_ = in_shape.at(1);
   lstm_param_->input_size_ = in_shape.at(2);
 
-  auto weight_i = in_tensors_.at(1);
-  MS_ASSERT(weight_i != nullptr);
+  auto weight_i = in_tensors_.at(weight_i_index);
   std::vector<int> w_shape = weight_i->shape();
-  lstm_param_->hidden_size_ = w_shape.at(1) / 4;
+  lstm_param_->hidden_size_ = w_shape.at(1) / gate_num;
 
   lstm_param_->output_step_ = lstm_param_->bidirectional_ ? 2 * lstm_param_->batch_ * lstm_param_->hidden_size_
                                                           : lstm_param_->batch_ * lstm_param_->hidden_size_;
-  weight_batch_ = lstm_param_->bidirectional_ ? 8 : 4;
+  weight_batch_ = lstm_param_->bidirectional_ ? 2 * gate_num : gate_num;
   state_is_vec_ = lstm_param_->batch_ == 1;
 
 #ifdef ENABLE_AVX
@@ -176,6 +191,7 @@ int LstmCPUKernel::InitParam() {
   lstm_param_->input_row_align_ = UP_ROUND(lstm_param_->seq_len_ * lstm_param_->batch_, row_tile_);
   lstm_param_->input_col_align_ = UP_ROUND(lstm_param_->hidden_size_, col_tile_);
   input_thread_count_ = MSMIN(op_parameter_->thread_num_, UP_DIV(lstm_param_->input_col_align_, col_tile_));
+  MS_CHECK_FALSE(input_thread_count_ == 0, RET_ERROR);
   input_thread_stride_ = UP_DIV(UP_DIV(lstm_param_->input_col_align_, col_tile_), input_thread_count_);
 
   state_row_tile_ = row_tile_;
@@ -198,6 +214,15 @@ int LstmCPUKernel::InitParam() {
 }
 
 int LstmCPUKernel::Init() {
+  CHECK_LESS_RETURN(in_tensors_.size(), 6);
+  for (size_t i = 0; i < in_tensors_.size(); i++) {
+    CHECK_NULL_RETURN(in_tensors_.at(i));
+  }
+  CHECK_LESS_RETURN(out_tensors_.size(), 3);
+  for (size_t i = 0; i < out_tensors_.size(); i++) {
+    CHECK_NULL_RETURN(out_tensors_.at(i));
+  }
+  CHECK_NULL_RETURN(lstm_param_);
   if (!InferShapeDone()) {
     return RET_OK;
   }
@@ -229,51 +254,51 @@ int LstmCPUKernel::ReSize() {
 }
 
 int LstmCPUKernel::MallocRunBuffer() {
-  for (int i = 0; i < 6; i++) {
+  for (int i = 0; i < 7; i++) {
     buffer_[i] = nullptr;
   }
-  buffer_[0] = reinterpret_cast<float *>(
+  buffer_[packed_input_index] = reinterpret_cast<float *>(
     ms_context_->allocator->Malloc(lstm_param_->input_row_align_ * lstm_param_->input_size_ * sizeof(float)));
-  if (buffer_[0] == nullptr) {
+  if (buffer_[packed_input_index] == nullptr) {
     MS_LOG(ERROR) << "LstmCPUKernel malloc input * weight left matirx error.";
     return RET_ERROR;
   }
 
-  buffer_[1] = reinterpret_cast<float *>(ms_context_->allocator->Malloc(
-    4 * lstm_param_->seq_len_ * lstm_param_->batch_ * lstm_param_->hidden_size_ * sizeof(float)));
-  if (buffer_[1] == nullptr) {
+  buffer_[input_gate_index] = reinterpret_cast<float *>(ms_context_->allocator->Malloc(
+    gate_num * lstm_param_->seq_len_ * lstm_param_->batch_ * lstm_param_->hidden_size_ * sizeof(float)));
+  if (buffer_[input_gate_index] == nullptr) {
     MS_LOG(ERROR) << "LstmCPUKernel malloc input * weight result matirx error.";
     return RET_ERROR;
   }
 
   if (!state_is_vec_) {
-    buffer_[2] = reinterpret_cast<float *>(
+    buffer_[packed_state_index] = reinterpret_cast<float *>(
       ms_context_->allocator->Malloc(lstm_param_->state_row_align_ * lstm_param_->hidden_size_ * sizeof(float)));
-    if (buffer_[2] == nullptr) {
+    if (buffer_[packed_state_index] == nullptr) {
       MS_LOG(ERROR) << "LstmCPUKernel malloc state * weight left matirx error.";
       return RET_ERROR;
     }
   }
 
-  buffer_[3] = reinterpret_cast<float *>(
-    ms_context_->allocator->Malloc(4 * lstm_param_->batch_ * lstm_param_->hidden_size_ * sizeof(float)));
-  if (buffer_[3] == nullptr) {
+  buffer_[state_gate_index] = reinterpret_cast<float *>(
+    ms_context_->allocator->Malloc(gate_num * lstm_param_->batch_ * lstm_param_->hidden_size_ * sizeof(float)));
+  if (buffer_[state_gate_index] == nullptr) {
     MS_LOG(ERROR) << "LstmCPUKernel malloc state gate buffer error.";
     return RET_ERROR;
   }
 
   if (!(lstm_param_->zoneout_cell_ >= -FLT_EPSILON && lstm_param_->zoneout_cell_ <= FLT_EPSILON)) {
     auto buffer_size = lstm_param_->batch_ * lstm_param_->hidden_size_ * sizeof(float);
-    buffer_[4] = reinterpret_cast<float *>(ms_context_->allocator->Malloc(buffer_size));
-    if (buffer_[4] == nullptr) {
+    buffer_[cell_state_index] = reinterpret_cast<float *>(ms_context_->allocator->Malloc(buffer_size));
+    if (buffer_[cell_state_index] == nullptr) {
       MS_LOG(ERROR) << "LstmCPUKernel malloc state_buffer for cell error.";
       return RET_ERROR;
     }
   }
   if (!(lstm_param_->zoneout_hidden_ >= -FLT_EPSILON && lstm_param_->zoneout_hidden_ <= FLT_EPSILON)) {
     auto buffer_size = lstm_param_->batch_ * lstm_param_->hidden_size_ * sizeof(float);
-    buffer_[5] = reinterpret_cast<float *>(ms_context_->allocator->Malloc(buffer_size));
-    if (buffer_[5] == nullptr) {
+    buffer_[hidden_state_index] = reinterpret_cast<float *>(ms_context_->allocator->Malloc(buffer_size));
+    if (buffer_[hidden_state_index] == nullptr) {
       MS_LOG(ERROR) << "LstmCPUKernel malloc state_buffer for hidden error.";
       return RET_ERROR;
     }
@@ -285,9 +310,9 @@ int LstmCPUKernel::MallocRunBuffer() {
       int out_channel = lstm_param_->hidden_size_;
       int oc_block_num = UP_DIV(out_channel, state_col_tile_);
       MS_ASSERT(ms_context_->allocator != nullptr);
-      buffer_[6] = reinterpret_cast<float *>(
+      buffer_[avx_state_output_index] = reinterpret_cast<float *>(
         ms_context_->allocator->Malloc(lstm_param_->batch_ * oc_block_num * state_col_tile_ * sizeof(float)));
-      if (buffer_[6] == nullptr) {
+      if (buffer_[avx_state_output_index] == nullptr) {
         MS_LOG(ERROR) << "LstmCPUKernel malloc tmp output data failed.";
         return RET_ERROR;
       }
@@ -297,43 +322,42 @@ int LstmCPUKernel::MallocRunBuffer() {
   return RET_OK;
 }
 
-int LstmCPUKernel::InputWeightMatMul(int task_id) {
+void LstmCPUKernel::InputWeightMatMul(int task_id) {
   int current_start_oc = task_id * input_thread_stride_ * col_tile_;
   int current_rest_oc = 0;
   current_rest_oc = lstm_param_->hidden_size_ - current_start_oc;
   int cur_oc = MSMIN(input_thread_stride_ * col_tile_, current_rest_oc);
   if (cur_oc <= 0) {
-    return RET_OK;
+    return;
   }
 
-  auto input = buffer_[0];
+  auto input = buffer_[packed_input_index];
   auto b = weight_loop_ + current_start_oc * lstm_param_->input_size_;
   auto c = gate_loop_ + current_start_oc;
   auto bias = (bias_loop_ == nullptr) ? nullptr : bias_loop_ + current_start_oc;
   MatMulOpt(input, b, c, bias, ActType_No, lstm_param_->input_size_, lstm_param_->seq_len_ * lstm_param_->batch_,
             cur_oc, lstm_param_->hidden_size_, OutType_Nhwc);
-  return RET_OK;
 }
 
 int LstmInputMulWeightRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto kernel = reinterpret_cast<LstmCPUKernel *>(cdata);
-  auto ret = kernel->InputWeightMatMul(task_id);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "InputWeightMatMul error task_id[" << task_id << "] error_code[" << ret << "]";
-    return RET_ERROR;
-  }
+  CHECK_NULL_RETURN(kernel);
+  kernel->InputWeightMatMul(task_id);
   return RET_OK;
 }
 
 int LstmCPUKernel::LstmUnidirectional(float *output, const float *weight_i, const float *weight_h,
                                       const float *input_bias, const float *state_bias, float *hidden_state,
                                       float *cell_state, bool is_backward) {
-  float *gate = buffer_[1];
-  for (int i = 0; i < 4; i++) {
+  float *gate = buffer_[input_gate_index];
+  for (int i = 0; i < gate_num; i++) {
     weight_loop_ = weight_i + lstm_param_->input_size_ * lstm_param_->input_col_align_ * i;
     bias_loop_ = input_bias + lstm_param_->input_col_align_ * i;
     gate_loop_ = gate + lstm_param_->seq_len_ * lstm_param_->batch_ * lstm_param_->hidden_size_ * i;
-    ParallelLaunch(this->ms_context_, LstmInputMulWeightRun, this, input_thread_count_);
+    auto ret = ParallelLaunch(this->ms_context_, LstmInputMulWeightRun, this, input_thread_count_);
+    if (ret != RET_OK) {
+      return RET_ERROR;
+    }
   }
 
   float *input_gate = gate;
@@ -349,65 +373,87 @@ int LstmCPUKernel::LstmUnidirectional(float *output, const float *weight_i, cons
     float *output_ptr = output + real_t * lstm_param_->output_step_;
     LstmStepUnit(output_ptr, input_gate_t, forget_gate_t, cell_gate_t, output_gate_t, weight_h, state_bias,
                  hidden_state, cell_state, buffer_, lstm_param_);
+    if (IsTrain() && IsTrainable()) {
+      RecordStates(cell_state, real_t);
+    }
   }
   return RET_OK;
 }
 
+void LstmCPUKernel::RecordStates(float *cell_state, int step) {
+  float *workspace = reinterpret_cast<float *>(out_tensors_[kWorkspaceOutIdx]->MutableData());
+  workspace[step] = *cell_state;
+}
+
 int LstmCPUKernel::InnerExecute(float *output, const float *input, float *hidden_state, float *cell_state) {
   // forward
-  // buffer_[0] : store packed input
-  PackLstmInput(input, buffer_[0], lstm_param_->seq_len_ * lstm_param_->batch_, lstm_param_->input_size_);
-  LstmUnidirectional(output, weight_i_ptr_, weight_h_ptr_, input_bias_, state_bias_, hidden_state, cell_state, false);
+  // buffer_[packed_input_index] : store packed input
+  PackLstmInput(input, buffer_[packed_input_index], lstm_param_->seq_len_ * lstm_param_->batch_,
+                lstm_param_->input_size_);
+  auto ret =
+    LstmUnidirectional(output, weight_i_ptr_, weight_h_ptr_, input_bias_, state_bias_, hidden_state, cell_state, false);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Lstm unidirectional calculation error.";
+    return RET_ERROR;
+  }
 
   // backward
   if (lstm_param_->bidirectional_) {
-    const float *backward_weight_i = weight_i_ptr_ + 4 * lstm_param_->input_col_align_ * lstm_param_->input_size_;
-    const float *backward_weight_h = weight_h_ptr_ + 4 * lstm_param_->state_col_align_ * lstm_param_->hidden_size_;
-    const float *backward_input_bias = input_bias_ + 4 * lstm_param_->input_col_align_;
-    const float *backward_state_bias = state_bias_ + 4 * lstm_param_->state_col_align_;
+    const float *backward_weight_i =
+      weight_i_ptr_ + gate_num * lstm_param_->input_col_align_ * lstm_param_->input_size_;
+    const float *backward_weight_h =
+      weight_h_ptr_ + gate_num * lstm_param_->state_col_align_ * lstm_param_->hidden_size_;
+    const float *backward_input_bias = input_bias_ + gate_num * lstm_param_->input_col_align_;
+    const float *backward_state_bias = state_bias_ + gate_num * lstm_param_->state_col_align_;
     float *backward_output = output + lstm_param_->batch_ * lstm_param_->hidden_size_;
     float *backward_cell_state = cell_state + lstm_param_->batch_ * lstm_param_->hidden_size_;
     float *backward_hidden_state = hidden_state + lstm_param_->batch_ * lstm_param_->hidden_size_;
 
-    LstmUnidirectional(backward_output, backward_weight_i, backward_weight_h, backward_input_bias, backward_state_bias,
-                       backward_hidden_state, backward_cell_state, true);
+    ret = LstmUnidirectional(backward_output, backward_weight_i, backward_weight_h, backward_input_bias,
+                             backward_state_bias, backward_hidden_state, backward_cell_state, true);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Lstm bidirectional calculation error.";
+      return RET_ERROR;
+    }
   }
   return RET_OK;
 }
 
 int LstmCPUKernel::Run() {
-  auto input = in_tensors_.at(kInputIndex);
-  MS_ASSERT(input != nullptr);
-  auto hidden_state = in_tensors_.at(4);
-  MS_ASSERT(hidden_state != nullptr);
-  auto cell_state = in_tensors_.at(5);
-  MS_ASSERT(cell_state != nullptr);
+  auto input = in_tensors_.at(0);
   auto output = out_tensors_.at(0);
-  MS_ASSERT(output != nullptr);
-
   auto input_ptr = reinterpret_cast<float *>(input->data_c());
-  MS_ASSERT(input_ptr);
+  CHECK_NULL_RETURN(input_ptr);
   auto output_ptr = reinterpret_cast<float *>(output->data_c());
-  MS_ASSERT(output_ptr);
+  CHECK_NULL_RETURN(output_ptr);
+
+  auto hidden_state = in_tensors_.at(4);
+  CHECK_NULL_RETURN(hidden_state->data_c());
+  auto cell_state = in_tensors_.at(5);
+  CHECK_NULL_RETURN(cell_state->data_c());
+
   auto output_hidden_state = out_tensors_[1];
+  CHECK_NULL_RETURN(output_hidden_state->data_c());
   memcpy(output_hidden_state->data_c(), hidden_state->data_c(), hidden_state->ElementsNum() * sizeof(float));
   auto output_cell_state = out_tensors_[2];
+  CHECK_NULL_RETURN(output_cell_state->data_c());
   memcpy(output_cell_state->data_c(), cell_state->data_c(), cell_state->ElementsNum() * sizeof(float));
 
   auto ret = MallocRunBuffer();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "LstmCPUKernel MallocRunBuffer error.";
+    FreeRunBuffer();
     return RET_ERROR;
   }
 
-  MS_ASSERT(weight_h_ptr_);
-  MS_ASSERT(weight_i_ptr_);
-  MS_ASSERT(input_bias_);
-  MS_ASSERT(state_bias_);
-  InnerExecute(output_ptr, input_ptr, reinterpret_cast<float *>(output_hidden_state->data_c()),
-               reinterpret_cast<float *>(output_cell_state->data_c()));
+  CHECK_NULL_RETURN(weight_h_ptr_);
+  CHECK_NULL_RETURN(weight_i_ptr_);
+  CHECK_NULL_RETURN(input_bias_);
+  CHECK_NULL_RETURN(state_bias_);
+  ret = InnerExecute(output_ptr, input_ptr, reinterpret_cast<float *>(output_hidden_state->data_c()),
+                     reinterpret_cast<float *>(output_cell_state->data_c()));
   FreeRunBuffer();
-  return RET_OK;
+  return ret;
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_LSTM, LiteKernelCreator<LstmCPUKernel>)

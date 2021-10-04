@@ -17,17 +17,16 @@
 
 #include <algorithm>
 #include <cstdint>
-#include <iomanip>
 #include <utility>
 
 #include "utils/ms_utils.h"
 #include "minddata/dataset/core/config_manager.h"
-#include "minddata/dataset/include/dataset/constants.h"
 #include "minddata/dataset/core/global_context.h"
-
 #include "minddata/dataset/engine/datasetops/source/sampler/mind_record_sampler.h"
+#include "minddata/mindrecord/include/shard_column.h"
 #include "minddata/dataset/engine/db_connector.h"
 #include "minddata/dataset/engine/execution_tree.h"
+#include "minddata/dataset/include/dataset/constants.h"
 #include "minddata/dataset/util/log_adapter.h"
 
 namespace mindspore {
@@ -47,7 +46,7 @@ MindRecordOp::MindRecordOp(int32_t num_mind_record_workers, std::vector<std::str
                            const ShuffleMode shuffle_mode, std::unique_ptr<ShardReader> shard_reader,
                            std::shared_ptr<SamplerRT> sampler)
     : MappableLeafOp(num_mind_record_workers, op_connector_queue_size, std::move(sampler)),
-      dataset_file_(dataset_file),
+      dataset_file_(std::move(dataset_file)),
       load_dataset_(load_dataset),
       columns_to_load_(columns_to_load),
       operators_(operators),
@@ -65,10 +64,8 @@ MindRecordOp::MindRecordOp(int32_t num_mind_record_workers, std::vector<std::str
 
 // Private helper method to encapsulate some common construction/reset tasks
 Status MindRecordOp::Init() {
-  auto rc = shard_reader_->Open(dataset_file_, load_dataset_, num_mind_record_workers_, columns_to_load_, operators_,
-                                num_padded_);
-
-  CHECK_FAIL_RETURN_UNEXPECTED(rc == MSRStatus::SUCCESS, "MindRecordOp init failed, " + ErrnoToMessage(rc));
+  RETURN_IF_NOT_OK(shard_reader_->Open(dataset_file_, load_dataset_, num_mind_record_workers_, columns_to_load_,
+                                       operators_, num_padded_));
 
   data_schema_ = std::make_unique<DataSchema>();
 
@@ -115,7 +112,7 @@ Status MindRecordOp::Init() {
       CHECK_FAIL_RETURN_UNEXPECTED(
         colname_to_ind.find(colname) != colname_to_ind.end(),
         "Invalid data, specified loading column name: " + colname + " does not exist in data file.");
-      RETURN_IF_NOT_OK(tmp_schema->AddColumn(data_schema_->column(colname_to_ind[colname])));
+      RETURN_IF_NOT_OK(tmp_schema->AddColumn(data_schema_->Column(colname_to_ind[colname])));
     }
     data_schema_ = std::move(tmp_schema);
   }
@@ -197,7 +194,7 @@ Status MindRecordOp::WorkerEntry(int32_t worker_id) {
   RETURN_STATUS_UNEXPECTED("Unexpected nullptr received in worker.");
 }
 
-Status MindRecordOp::GetRowFromReader(TensorRow *fetched_row, int64_t row_id, int32_t worker_id) {
+Status MindRecordOp::GetRowFromReader(TensorRow *fetched_row, uint64_t row_id, int32_t worker_id) {
   *fetched_row = {};
   auto rc = shard_reader_->GetNextById(row_id, worker_id);
   auto task_type = rc.first;
@@ -208,7 +205,9 @@ Status MindRecordOp::GetRowFromReader(TensorRow *fetched_row, int64_t row_id, in
     fetched_row->setPath(file_path);
     fetched_row->setId(row_id);
   }
-  if (tupled_buffer.empty()) return Status::OK();
+  if (tupled_buffer.empty()) {
+    return Status::OK();
+  }
   if (task_type == mindrecord::TaskType::kCommonTask) {
     for (const auto &tupled_row : tupled_buffer) {
       std::vector<uint8_t> columns_blob = std::get<0>(tupled_row);
@@ -225,7 +224,7 @@ Status MindRecordOp::GetRowFromReader(TensorRow *fetched_row, int64_t row_id, in
 
 Status MindRecordOp::LoadTensorRow(TensorRow *tensor_row, const std::vector<uint8_t> &columns_blob,
                                    const mindrecord::json &columns_json, const mindrecord::TaskType task_type) {
-  for (uint32_t i_col = 0; i_col < columns_to_load_.size(); i_col++) {
+  for (int32_t i_col = 0; i_col < columns_to_load_.size(); i_col++) {
     auto column_name = columns_to_load_[i_col];
 
     // Initialize column parameters
@@ -239,20 +238,15 @@ Status MindRecordOp::LoadTensorRow(TensorRow *tensor_row, const std::vector<uint
     // Get column data
     auto shard_column = shard_reader_->GetShardColumn();
     if (num_padded_ > 0 && task_type == mindrecord::TaskType::kPaddedTask) {
-      auto rc =
-        shard_column->GetColumnTypeByName(column_name, &column_data_type, &column_data_type_size, &column_shape);
-      if (rc.first != MSRStatus::SUCCESS) {
-        RETURN_STATUS_UNEXPECTED("Invalid parameter, column_name: " + column_name + "does not exist in dataset.");
-      }
-      if (rc.second == mindrecord::ColumnInRaw) {
-        auto column_in_raw = shard_column->GetColumnFromJson(column_name, sample_json_, &data_ptr, &n_bytes);
-        if (column_in_raw == MSRStatus::FAILED) {
-          RETURN_STATUS_UNEXPECTED("Invalid data, failed to retrieve raw data from padding sample.");
-        }
-      } else if (rc.second == mindrecord::ColumnInBlob) {
-        if (sample_bytes_.find(column_name) == sample_bytes_.end()) {
-          RETURN_STATUS_UNEXPECTED("Invalid data, failed to retrieve blob data from padding sample.");
-        }
+      mindrecord::ColumnCategory category;
+      RETURN_IF_NOT_OK(shard_column->GetColumnTypeByName(column_name, &column_data_type, &column_data_type_size,
+                                                         &column_shape, &category));
+      if (category == mindrecord::ColumnInRaw) {
+        RETURN_IF_NOT_OK(shard_column->GetColumnFromJson(column_name, sample_json_, &data_ptr, &n_bytes));
+      } else if (category == mindrecord::ColumnInBlob) {
+        CHECK_FAIL_RETURN_UNEXPECTED(sample_bytes_.find(column_name) != sample_bytes_.end(),
+                                     "Invalid data, failed to retrieve blob data from padding sample.");
+
         std::string ss(sample_bytes_[column_name]);
         n_bytes = ss.size();
         data_ptr = std::make_unique<unsigned char[]>(n_bytes);
@@ -264,17 +258,14 @@ Status MindRecordOp::LoadTensorRow(TensorRow *tensor_row, const std::vector<uint
         data = reinterpret_cast<const unsigned char *>(data_ptr.get());
       }
     } else {
-      auto has_column =
-        shard_column->GetColumnValueByName(column_name, columns_blob, columns_json, &data, &data_ptr, &n_bytes,
-                                           &column_data_type, &column_data_type_size, &column_shape);
-      if (has_column == MSRStatus::FAILED) {
-        RETURN_STATUS_UNEXPECTED("Invalid data, failed to retrieve data from mindrecord reader.");
-      }
+      RETURN_IF_NOT_OK(shard_column->GetColumnValueByName(column_name, columns_blob, columns_json, &data, &data_ptr,
+                                                          &n_bytes, &column_data_type, &column_data_type_size,
+                                                          &column_shape));
     }
 
     std::shared_ptr<Tensor> tensor;
-    const ColDescriptor &column = data_schema_->column(i_col);
-    DataType type = column.type();
+    const ColDescriptor &column = data_schema_->Column(i_col);
+    DataType type = column.Type();
 
     // Set shape
     CHECK_FAIL_RETURN_UNEXPECTED(column_data_type_size != 0, "Found memory size of column data type is 0.");
@@ -282,9 +273,14 @@ Status MindRecordOp::LoadTensorRow(TensorRow *tensor_row, const std::vector<uint
     if (type == DataType::DE_STRING) {
       std::string s{data, data + n_bytes};
       RETURN_IF_NOT_OK(Tensor::CreateScalar(s, &tensor));
-    } else if (column.hasShape()) {
-      auto new_shape = TensorShape(column.shape());
-      RETURN_IF_NOT_OK(column.MaterializeTensorShape(static_cast<int32_t>(num_elements), &new_shape));
+    } else if (column.HasShape()) {
+      auto new_shape = TensorShape(column.Shape());
+      // if the numpy is null, create empty tensor shape
+      if (num_elements == 0) {
+        new_shape = TensorShape({});
+      } else {
+        RETURN_IF_NOT_OK(column.MaterializeTensorShape(static_cast<int32_t>(num_elements), &new_shape));
+      }
       RETURN_IF_NOT_OK(Tensor::CreateFromMemory(new_shape, type, data, &tensor));
     } else {
       std::vector<dsize_t> shapeDetails = {static_cast<dsize_t>(num_elements)};
@@ -306,15 +302,10 @@ Status MindRecordOp::Reset() {
 }
 
 Status MindRecordOp::LaunchThreadsAndInitOp() {
-  if (tree_ == nullptr) {
-    RETURN_STATUS_UNEXPECTED("Pipeline init failed, Execution tree not set.");
-  }
-
+  RETURN_UNEXPECTED_IF_NULL(tree_);
   RETURN_IF_NOT_OK(io_block_queues_.Register(tree_->AllTasks()));
   RETURN_IF_NOT_OK(wait_for_workers_post_.Register(tree_->AllTasks()));
-  if (shard_reader_->Launch(true) == MSRStatus::FAILED) {
-    RETURN_STATUS_UNEXPECTED("MindRecordOp launch failed.");
-  }
+  RETURN_IF_NOT_OK(shard_reader_->Launch(true));
   // Launch main workers that load TensorRows by reading all images
   RETURN_IF_NOT_OK(
     tree_->LaunchWorkers(num_workers_, std::bind(&MindRecordOp::WorkerEntry, this, std::placeholders::_1), "", id()));
@@ -327,12 +318,7 @@ Status MindRecordOp::LaunchThreadsAndInitOp() {
 Status MindRecordOp::CountTotalRows(const std::vector<std::string> dataset_path, bool load_dataset,
                                     const std::shared_ptr<ShardOperator> &op, int64_t *count, int64_t num_padded) {
   std::unique_ptr<ShardReader> shard_reader = std::make_unique<ShardReader>();
-  MSRStatus rc = shard_reader->CountTotalRows(dataset_path, load_dataset, op, count, num_padded);
-  if (rc == MSRStatus::FAILED) {
-    RETURN_STATUS_UNEXPECTED(
-      "Invalid data, MindRecordOp failed to count total rows. Check whether there are corresponding .db files "
-      "and the value of dataset_file parameter is given correctly.");
-  }
+  RETURN_IF_NOT_OK(shard_reader->CountTotalRows(dataset_path, load_dataset, op, count, num_padded));
   return Status::OK();
 }
 

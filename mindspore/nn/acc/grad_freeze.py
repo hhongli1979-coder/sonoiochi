@@ -24,9 +24,11 @@ from mindspore.nn.optim import LARS
 from mindspore.nn.wrap.grad_reducer import DistributedGradReducer
 from mindspore.ops import functional as F
 
-from .base import GradientAccumulation, ParameterProcess
+from .base import ParameterProcess
+from .grad_accumulation import GradientAccumulation
 
 __all__ = ['GradientFreeze', 'FreezeOpt', 'freeze_cell']
+
 
 CONTINUOUS_STRATEGY = 0
 INTERVAL_STRATEGY = 1
@@ -57,10 +59,12 @@ class FreezeOpt(Cell):
             self.opt_class = type(opt.opt)
             self.opt_init_args = opt.opt.init_args
             self.lars_init_args = opt.init_args
+            self.parameters = opt.opt.parameters
         else:
             self.is_lars = False
             self.opt_class = type(opt)
             self.opt_init_args = opt.init_args
+            self.parameters = opt.parameters
         self.opts = []
 
         if train_parameter_groups is None:
@@ -242,6 +246,7 @@ class GradientFreeze:
         optimizer = FreezeOpt(optimizer, train_para_groups, train_strategy)
 
         return network, optimizer
+
 
 def freeze_cell(reducer_flag, network, optimizer, sens, grad, use_grad_accumulation, mean=None, degree=None,
                 max_accumulation_step=1):

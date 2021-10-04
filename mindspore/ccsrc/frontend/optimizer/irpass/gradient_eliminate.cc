@@ -15,6 +15,7 @@
  */
 
 #include "frontend/optimizer/irpass/gradient_eliminate.h"
+#include "pipeline/pynative/pynative_execute.h"
 
 namespace mindspore {
 namespace opt {
@@ -67,31 +68,39 @@ AnfNodePtr ExpandJ(const ValueNodePtr &vnode, const pipeline::ResourceBasePtr &r
 
 bool ExpandJPrim::operator()(const FuncGraphPtr &func_graph, const OptimizerPtr &optimizer) {
   // Search all j nodes.
-  GetJPrim(optimizer->resource()->manager());
+  GetJPrim(func_graph);
   // Get j nodes that don't have embed j nodes.
   std::vector<CNodePtr> todo;
   // If graph also contains J(FuncGraph) or J(Primitive), then ignore this graph.
   // ExpandJ innermost graph or primitive first.
   std::copy_if(j_nodes_.begin(), j_nodes_.end(), std::back_inserter(todo),
                [](const CNodePtr &j_node) { return !internal::CheckIfEmbedJ(j_node); });
+  // Check whether need to eliminate forward cnodes in pynative mode.
+  if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
+    auto pynative_exec = pynative::PynativeExecutor::GetInstance();
+    auto grad_exec = pynative_exec->grad_executor();
+    bool eliminate_forward = grad_exec->eliminate_forward();
+    grad_exec->set_eliminate_forward(eliminate_forward && todo.empty());
+  }
   // Expand j nodes that don't have embed j nodes.
   bool change = false;
+  auto manager = optimizer->manager();
   for (auto &j_node : todo) {
     auto expanded_j = internal::ExpandJ(j_node->input(1)->cast<ValueNodePtr>(), optimizer->resource());
-    optimizer->resource()->manager()->Replace(j_node, expanded_j);
+    manager->Replace(j_node, expanded_j);
     change = true;
   }
   return change;
 }
 
-void ExpandJPrim::GetJPrim(const FuncGraphManagerPtr &manager) {
+void ExpandJPrim::GetJPrim(const FuncGraphPtr &func_graph) {
   j_nodes_.clear();
-  for (auto &fg : manager->func_graphs()) {
-    std::vector<AnfNodePtr> toposet = TopoSort(fg->get_return());
-    for (const auto &node : toposet) {
-      if (IsPrimitiveCNode(node, prim::kPrimJ)) {
-        j_nodes_.push_back(node->cast<CNodePtr>());
-      }
+  AnfNodePtr ret = func_graph->get_return();
+  MS_EXCEPTION_IF_NULL(ret);
+  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
+  for (auto &node : all_nodes) {
+    if (IsPrimitiveCNode(node, prim::kPrimJ)) {
+      j_nodes_.push_back(node->cast<CNodePtr>());
     }
   }
 }

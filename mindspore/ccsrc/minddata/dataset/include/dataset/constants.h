@@ -26,6 +26,30 @@ namespace dataset {
 using uchar = unsigned char;
 using dsize_t = int64_t;
 
+/// \brief The color conversion code
+enum class ConvertMode {
+  COLOR_BGR2BGRA = 0,                 ///< Add alpha channel to BGR image.
+  COLOR_RGB2RGBA = COLOR_BGR2BGRA,    ///< Add alpha channel to RGB image.
+  COLOR_BGRA2BGR = 1,                 ///< Remove alpha channel to BGR image.
+  COLOR_RGBA2RGB = COLOR_BGRA2BGR,    ///< Remove alpha channel to RGB image.
+  COLOR_BGR2RGBA = 2,                 ///< Convert BGR image to RGBA image.
+  COLOR_RGB2BGRA = COLOR_BGR2RGBA,    ///< Convert RGB image to BGRA image.
+  COLOR_RGBA2BGR = 3,                 ///< Convert RGBA image to BGR image.
+  COLOR_BGRA2RGB = COLOR_RGBA2BGR,    ///< Convert BGRA image to RGB image.
+  COLOR_BGR2RGB = 4,                  ///< Convert BGR image to RGB image.
+  COLOR_RGB2BGR = COLOR_BGR2RGB,      ///< Convert RGB image to BGR image.
+  COLOR_BGRA2RGBA = 5,                ///< Convert BGRA image to RGBA image.
+  COLOR_RGBA2BGRA = COLOR_BGRA2RGBA,  ///< Convert RGBA image to BGRA image.
+  COLOR_BGR2GRAY = 6,                 ///< Convert BGR image to GRAY image.
+  COLOR_RGB2GRAY = 7,                 ///< Convert RGB image to GRAY image.
+  COLOR_GRAY2BGR = 8,                 ///< Convert GRAY image to BGR image.
+  COLOR_GRAY2RGB = COLOR_GRAY2BGR,    ///< Convert GRAY image to RGB image.
+  COLOR_GRAY2BGRA = 9,                ///< Convert GRAY image to BGRA image.
+  COLOR_GRAY2RGBA = COLOR_GRAY2BGRA,  ///< Convert GRAY image to RGBA image.
+  COLOR_BGRA2GRAY = 10,               ///< Convert BGRA image to GRAY image.
+  COLOR_RGBA2GRAY = 11                ///< Convert RGBA image to GRAY image.
+};
+
 /// \brief Target devices to perform map operation.
 enum class MapTargetDevice {
   kCpu,       ///< CPU Device.
@@ -49,12 +73,30 @@ enum class ShuffleMode {
   kInfile = 3   ///< Shuffle data within each file.
 };
 
+/// \brief Possible scale for input audio.
+enum class ScaleType {
+  kMagnitude = 0,  ///< Audio scale is magnitude.
+  kPower = 1,      ///< Audio scale is power.
+};
+
 /// \brief The method of padding.
 enum class BorderType {
   kConstant = 0,  ///< Fill the border with constant values.
   kEdge = 1,      ///< Fill the border with the last value on the edge.
   kReflect = 2,   ///< Reflect the values on the edge omitting the last value of edge.
   kSymmetric = 3  ///< Reflect the values on the edge repeating the last value of edge.
+};
+
+/// \brief Possible fix rotation angle for Rotate Op.
+enum class FixRotationAngle {
+  k0Degree = 1,             ///< Rotate 0 degree.
+  k0DegreeAndMirror = 2,    ///< Rotate 0 degree and apply horizontal flip.
+  k180Degree = 3,           ///< Rotate 180 degree.
+  k180DegreeAndMirror = 4,  ///< Rotate 180 degree and apply horizontal flip.
+  k90DegreeAndMirror = 5,   ///< Rotate 90 degree and apply horizontal flip.
+  k90Degree = 6,            ///< Rotate 90 degree.
+  k270DegreeAndMirror = 7,  ///< Rotate 270 degree and apply horizontal flip.
+  k270Degree = 8,           ///< Rotate 270 degree.
 };
 
 /// \brief Possible options for Image format types in a batch.
@@ -147,9 +189,19 @@ enum class OutputFormat {
 // convenience functions for 32bit int bitmask
 inline bool BitTest(uint32_t bits, uint32_t bitMask) { return (bits & bitMask) == bitMask; }
 
-inline void BitSet(uint32_t *bits, uint32_t bitMask) { *bits |= bitMask; }
+inline void BitSet(uint32_t *bits, uint32_t bitMask) {
+  if (bits == nullptr) {
+    return;
+  }
+  *bits |= bitMask;
+}
 
-inline void BitClear(uint32_t *bits, uint32_t bitMask) { *bits &= (~bitMask); }
+inline void BitClear(uint32_t *bits, uint32_t bitMask) {
+  if (bits == nullptr) {
+    return;
+  }
+  *bits &= (~bitMask);
+}
 
 constexpr int64_t kDeMaxDim = std::numeric_limits<int64_t>::max();
 constexpr int32_t kDeMaxRank = std::numeric_limits<int32_t>::max();

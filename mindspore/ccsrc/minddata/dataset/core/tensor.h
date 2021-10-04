@@ -68,7 +68,7 @@ class Tensor {
   Tensor(const Tensor &other) = delete;
   Tensor &operator=(const Tensor &other) = delete;
 
-  /// Create a tensor using shape and type. This constructor should not be used directly, use CreateFromTensor instead
+  /// Create a tensor using shape and type. This constructor should not be used directly, use CreateFromTensor instead.
   /// \note The shape and type information should be known and valid
   /// \note The constructor does not allocate data
   /// \param shape TensorShape
@@ -159,7 +159,7 @@ class Tensor {
   template <typename T>
   static Status CreateFromVector(const std::vector<T> &items, const TensorShape &shape, TensorPtr *out) {
     CHECK_FAIL_RETURN_UNEXPECTED(
-      items.size() == shape.NumOfElements(),
+      static_cast<dsize_t>(items.size()) == shape.NumOfElements(),
       "Number of elements in the vector does not match the number of elements of the shape required");
     DataType type = DataType::FromCType<T>();
     // if items is empty, items_ptr would be nullptr. CreateFromMemory will handle this case.
@@ -219,6 +219,14 @@ class Tensor {
 
   Status to_json(nlohmann::json *out_json);
 
+  template <typename T>
+  Status to_json_convert(nlohmann::json *args);
+
+  static Status from_json(nlohmann::json op_params, std::shared_ptr<Tensor> *tensor);
+
+  template <typename T>
+  static Status from_json_convert(nlohmann::json json_data, TensorShape shape, std::shared_ptr<Tensor> *tensor);
+
   /// Get item located at `index`, caller needs to provide the type.
   /// \tparam T
   /// \param[in] index vector<dsize_t>
@@ -263,7 +271,8 @@ class Tensor {
     if (value.length() != length) {
       RETURN_STATUS_UNEXPECTED("Length of the new string does not match the item.");
     }
-    memcpy_s(reinterpret_cast<char *>(ptr), length, value.c_str(), length);
+    int ret_code = memcpy_s(reinterpret_cast<char *>(ptr), length, value.c_str(), length);
+    CHECK_FAIL_RETURN_UNEXPECTED(ret_code == 0, "Failed to set data into tensor.");
 
     return Status::OK();
   }
@@ -304,6 +313,13 @@ class Tensor {
   /// Check if tensor has data
   /// \return bool - true if tensor is not empty
   bool HasData() const { return data_ != nullptr; }
+
+  /// Check if tensor is complex
+  /// \return bool - true if tensor is complex
+  bool IsComplex() const {
+    // check the last dim all be 2
+    return shape_[-1] == 2;
+  }
 
   /// Reshape the tensor. The given shape should have the same number of elements in the Tensor
   /// \param shape
@@ -398,8 +414,12 @@ class Tensor {
   /// \param[in] index_vector vector of indices
   /// \return std::vector<dsize_t> modified vector of indices
   static inline std::vector<dsize_t> HandleNegIndices(std::vector<dsize_t> index_vector, std::vector<dsize_t> length) {
+    if (length.size() < index_vector.size()) {
+      MS_LOG(ERROR) << "The size of length should be greater than the shape of index_vector";
+      return {};
+    }
     std::vector<dsize_t> indices(index_vector.size(), 0);
-    for (int i = 0; i < index_vector.size(); i++) {
+    for (size_t i = 0; i < index_vector.size(); i++) {
       indices[i] = HandleNeg(index_vector[i], length[i]);
     }
     return indices;
@@ -764,12 +784,14 @@ inline Tensor::TensorIterator<std::string_view> Tensor::end<std::string_view>() 
 template <>
 inline Status Tensor::CreateFromVector<std::string>(const std::vector<std::string> &items, const TensorShape &shape,
                                                     TensorPtr *out) {
+  RETURN_UNEXPECTED_IF_NULL(out);
   CHECK_FAIL_RETURN_UNEXPECTED(
-    items.size() == shape.NumOfElements(),
+    static_cast<dsize_t>(items.size()) == shape.NumOfElements(),
     "Number of elements in the vector does not match the number of elements of the shape required");
   const TensorAlloc *alloc = GlobalContext::Instance()->tensor_allocator();
   *out = std::allocate_shared<Tensor>(*alloc, TensorShape({static_cast<dsize_t>(items.size())}),
                                       DataType(DataType::DE_STRING));
+  CHECK_FAIL_RETURN_UNEXPECTED(out != nullptr, "Allocate memory failed.");
   if (items.size() == 0) {
     if (shape.known()) {
       return (*out)->Reshape(shape);
@@ -819,6 +841,7 @@ inline Status Tensor::CreateFromVector<std::string>(const std::vector<std::strin
 /// \return Status code
 template <>
 inline Status Tensor::CreateScalar<std::string>(const std::string &item, TensorPtr *out) {
+  RETURN_UNEXPECTED_IF_NULL(out);
   return CreateFromVector<std::string>({item}, TensorShape::CreateScalar(), out);
 }
 }  // namespace dataset

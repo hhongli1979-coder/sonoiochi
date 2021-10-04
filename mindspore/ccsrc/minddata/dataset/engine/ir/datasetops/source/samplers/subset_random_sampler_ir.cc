@@ -30,7 +30,6 @@
 
 namespace mindspore {
 namespace dataset {
-
 // Constructor
 SubsetRandomSamplerObj::SubsetRandomSamplerObj(std::vector<int64_t> indices, int64_t num_samples)
     : SubsetSamplerObj(std::move(indices), num_samples) {}
@@ -64,6 +63,19 @@ Status SubsetRandomSamplerObj::to_json(nlohmann::json *const out_json) {
   *out_json = args;
   return Status::OK();
 }
+
+#ifndef ENABLE_ANDROID
+Status SubsetRandomSamplerObj::from_json(nlohmann::json json_obj, int64_t num_samples,
+                                         std::shared_ptr<SamplerObj> *sampler) {
+  CHECK_FAIL_RETURN_UNEXPECTED(json_obj.find("indices") != json_obj.end(), "Failed to find indices");
+  std::vector<int64_t> indices = json_obj["indices"];
+  *sampler = std::make_shared<SubsetRandomSamplerObj>(indices, num_samples);
+  // Run common code in super class to add children samplers
+  RETURN_IF_NOT_OK(SamplerObj::from_json(json_obj, sampler));
+  return Status::OK();
+}
+#endif
+
 std::shared_ptr<SamplerObj> SubsetRandomSamplerObj::SamplerCopy() {
   auto sampler = std::make_shared<SubsetRandomSamplerObj>(indices_, num_samples_);
   for (const auto &child : children_) {
@@ -72,6 +84,5 @@ std::shared_ptr<SamplerObj> SubsetRandomSamplerObj::SamplerCopy() {
   }
   return sampler;
 }
-
 }  // namespace dataset
 }  // namespace mindspore

@@ -38,7 +38,7 @@ constexpr char kRandomSelectSubpolicyOperation[] = "RandomSelectSubpolicy";
 class RandomSelectSubpolicyOperation : public TensorOperation {
  public:
   explicit RandomSelectSubpolicyOperation(
-    std::vector<std::vector<std::pair<std::shared_ptr<TensorOperation>, double>>> policy);
+    const std::vector<std::vector<std::pair<std::shared_ptr<TensorOperation>, double>>> &policy);
 
   ~RandomSelectSubpolicyOperation();
 
@@ -49,6 +49,8 @@ class RandomSelectSubpolicyOperation : public TensorOperation {
   std::string Name() const override;
 
   Status to_json(nlohmann::json *out_json) override;
+
+  static Status from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation);
 
  private:
   std::vector<std::vector<std::pair<std::shared_ptr<TensorOperation>, double>>> policy_;

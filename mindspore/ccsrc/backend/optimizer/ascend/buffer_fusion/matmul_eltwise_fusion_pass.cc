@@ -21,18 +21,17 @@
 #include "debug/anf_ir_dump.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "base/core_ops.h"
+#include "utils/context/graph_kernel_flags.h"
 #include "utils/ms_context.h"
 #include "backend/optimizer/common/fusion_id_allocator.h"
 
 namespace mindspore {
 namespace opt {
 void MatmulEltwiseFusionPass::MatchMatmulEltwise(const CNodePtr &cnode, const AnfNodePtr &relu_input,
-                                                 const session::KernelGraph &kernel_graph,
+                                                 const session::KernelGraph & /*kernel_graph*/,
                                                  FusedNodeRecord *candidate_fusion) {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(candidate_fusion);
-  auto manager = kernel_graph.manager();
-  MS_EXCEPTION_IF_NULL(manager);
   if (fusion_id_allocator->HasFusionIdAttr(relu_input)) {
     return;
   }
@@ -56,6 +55,14 @@ void MatmulEltwiseFusionPass::MatchSingleFusionPattern(const session::KernelGrap
       continue;
     }
     auto cnode = node->cast<CNodePtr>();
+    if (context::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
+      if (AnfAlgo::GetKernelType(cnode) == KernelType::TBE_KERNEL &&
+          AnfAlgo::GetFusionType(cnode) == kernel::FusionType::ELEMWISE &&
+          AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimAddN)) {
+        continue;
+      }
+    }
+
     MS_EXCEPTION_IF_NULL(cnode);
     if (AnfAlgo::GetKernelType(cnode) == KernelType::TBE_KERNEL &&
         AnfAlgo::GetFusionType(cnode) == kernel::FusionType::ELEMWISE &&

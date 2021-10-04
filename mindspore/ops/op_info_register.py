@@ -377,11 +377,29 @@ class AiCPURegOp(CpuRegOp):
 
 
 class TBERegOp(RegOp):
-    """
+    r"""
     Class for TBE operator information register.
 
     Args:
-        op_name (string):kernel name.
+        op_name (str):kernel name.
+
+    Examples:
+        >>> from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
+        >>> abs_op_info = TBERegOp("Abs") \
+        ...    .fusion_type("ELEMWISE") \
+        ...    .async_flag(False) \
+        ...    .binfile_name("abs.so") \
+        ...    .compute_cost(10) \
+        ...    .kernel_name("abs") \
+        ...    .partial_flag(True) \
+        ...    .op_pattern("formatAgnostic") \
+        ...    .input(0, "x", None, "required", None) \
+        ...    .output(0, "y", True, "required", "all") \
+        ...    .dtype_format(DataType.F16_None, DataType.F16_None) \
+        ...    .dtype_format(DataType.F32_None, DataType.F32_None) \
+        ...    .dtype_format(DataType.I32_None, DataType.I32_None) \
+        ...    .get_op_info()
+        >>>
     """
 
     def __init__(self, op_name):
@@ -394,6 +412,7 @@ class TBERegOp(RegOp):
         self.partial_flag_ = False
         self.reshape_type_ = ''
         self.dynamic_shape_ = False
+        self.dynamic_compile_static_ = False
         self.need_check_supported_ = False
         self.is_dynamic_format_ = False
         self.op_pattern_ = ""
@@ -474,6 +493,17 @@ class TBERegOp(RegOp):
         """
         self._is_bool(dynamic_shape)
         self.dynamic_shape_ = dynamic_shape
+        return self
+
+    def dynamic_compile_static(self, dynamic_compile_static=False):
+        """
+        Whether the operator supports dynamic compile static.
+
+        Args:
+            dynamic_compile_static (bool): Value of dynamic compile static. Default: false.
+        """
+        self._is_bool(dynamic_compile_static)
+        self.dynamic_compile_static_ = dynamic_compile_static
         return self
 
     def need_check_supported(self, need_check_supported=False):
@@ -703,6 +733,8 @@ class DataType:
         F16_NDC1HWC0 = ("float16", "NDC1HWC0")
         F16_FRACTAL_Z_3D = ("float16", "FRACTAL_Z_3D")
         F16_FracZNLSTM = ("float16", "FRACTAL_ZN_LSTM")
+        F16_FracZNRNN = ("float16", "FRACTAL_ZN_RNN")
+        F16_ND_RNNBIAS = ("float16", "ND_RNN_BIAS")
         F16_ChannelLast = ("float16", "ChannelLast")
 
         F32_None = ("float32", "")
@@ -720,6 +752,8 @@ class DataType:
         F32_NDC1HWC0 = ("float32", "NDC1HWC0")
         F32_FRACTAL_Z_3D = ("float32", "FRACTAL_Z_3D")
         F32_FracZNLSTM = ("float32", "FRACTAL_ZN_LSTM")
+        F32_FracZNRNN = ("float32", "FRACTAL_ZN_RNN")
+        F32_ND_RNNBIAS = ("float32", "ND_RNN_BIAS")
         F32_ChannelLast = ("float32", "ChannelLast")
 
         F64_None = ("float64", "")
@@ -860,6 +894,8 @@ class DataType:
     F16_NDC1HWC0 = ("float16", "NDC1HWC0")
     F16_FRACTAL_Z_3D = ("float16", "FRACTAL_Z_3D")
     F16_FracZNLSTM = ("float16", "FRACTAL_ZN_LSTM")
+    F16_FracZNRNN = ("float16", "FRACTAL_ZN_RNN")
+    F16_ND_RNNBIAS = ("float16", "ND_RNN_BIAS")
     F16_ChannelLast = ("float16", "ChannelLast")
 
     F32_None = ("float32", "")
@@ -877,6 +913,8 @@ class DataType:
     F32_NDC1HWC0 = ("float32", "NDC1HWC0")
     F32_FRACTAL_Z_3D = ("float32", "FRACTAL_Z_3D")
     F32_FracZNLSTM = ("float32", "FRACTAL_ZN_LSTM")
+    F32_FracZNRNN = ("float32", "FRACTAL_ZN_RNN")
+    F32_ND_RNNBIAS = ("float32", "ND_RNN_BIAS")
     F32_ChannelLast = ("float32", "ChannelLast")
 
     F64_None = ("float64", "")
@@ -890,3 +928,6 @@ class DataType:
     F64_HWCN = ("float64", "HWCN")
     F64_NDHWC = ("float64", "NDHWC")
     F64_ChannelLast = ("float64", "ChannelLast")
+
+    C64_Default = ("complex64", "DefaultFormat")
+    C128_Default = ("complex128", "DefaultFormat")

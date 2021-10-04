@@ -15,6 +15,8 @@
  */
 
 #include "nnacl/infer/resize_infer.h"
+#include <math.h>
+#include <limits.h>
 #include "nnacl/infer/infer_register.h"
 
 int HandleTwoInputs(const TensorC *const *inputs, ResizeParameter *param) {
@@ -23,7 +25,7 @@ int HandleTwoInputs(const TensorC *const *inputs, ResizeParameter *param) {
   if (shape_tensor->data_ == NULL) {
     return NNACL_INFER_INVALID;
   }
-  size_t shape_size = GetElementNum(shape_tensor);
+  int shape_size = GetElementNum(shape_tensor);
   switch (shape_size) {
     case 4: {
       if (shape_tensor->data_type_ == kNumberTypeInt32) {
@@ -31,35 +33,21 @@ int HandleTwoInputs(const TensorC *const *inputs, ResizeParameter *param) {
         if (data == NULL) {
           return NNACL_INFER_INVALID;
         }
-        switch (shape_tensor->format_) {
-          case Format_NCHW:
-            param->new_height_ = data[2];
-            param->new_width_ = data[3];
-            break;
-          case Format_NHWC:
-            param->new_height_ = data[1];
-            param->new_width_ = data[2];
-            break;
-          default:
-            return NNACL_INFER_INVALID;
+        if (GetElementNum(shape_tensor) < 4) {
+          return NNACL_ERR;
         }
+        param->new_height_ = data[1];
+        param->new_width_ = data[2];
       } else if (shape_tensor->data_type_ == kNumberTypeFloat32) {
         float *data = (float *)(shape_tensor->data_);
         if (data == NULL) {
           return NNACL_INFER_INVALID;
         }
-        switch (shape_tensor->format_) {
-          case Format_NCHW:
-            param->new_height_ = data[2] * GetHeight(input);
-            param->new_width_ = data[3] * GetWidth(input);
-            break;
-          case Format_NHWC:
-            param->new_height_ = data[1] * GetHeight(input);
-            param->new_width_ = data[2] * GetWidth(input);
-            break;
-          default:
-            return NNACL_INFER_INVALID;
-        }
+
+        MS_CHECK_INT_MUL_NOT_OVERFLOW(data[1], GetHeight(input), NNACL_ERRCODE_MUL_OVERFLOW);
+        MS_CHECK_INT_MUL_NOT_OVERFLOW(data[2], GetWidth(input), NNACL_ERRCODE_MUL_OVERFLOW);
+        param->new_height_ = round(data[1] * GetHeight(input));
+        param->new_width_ = round(data[2] * GetWidth(input));
       }
       break;
     }
@@ -84,6 +72,8 @@ int HandleTwoInputs(const TensorC *const *inputs, ResizeParameter *param) {
       } else {
         return NNACL_ERR;
       }
+      MS_CHECK_INT_MUL_NOT_OVERFLOW(GetHeight(input) - 1, scale - 1, NNACL_ERRCODE_MUL_OVERFLOW);
+      MS_CHECK_INT_MUL_NOT_OVERFLOW(GetWidth(input) - 1, scale - 1, NNACL_ERRCODE_MUL_OVERFLOW);
       param->new_height_ = GetHeight(input) + (GetHeight(input) - 1) * (scale - 1);
       param->new_width_ = GetWidth(input) + (GetWidth(input) - 1) * (scale - 1);
       break;
@@ -99,15 +89,6 @@ int CalculateNewHeightAndWidth(const TensorC *const *inputs, size_t inputs_size,
   if (inputs_size == 2) {
     return HandleTwoInputs(inputs, param);
   } else if (inputs_size == 1) {
-  } else if (inputs_size == 4) {
-    if (inputs[3]->data_ == NULL) {
-      return NNACL_INFER_INVALID;
-    }
-    if (GetElementNum(inputs[3]) < 2) {
-      return NNACL_ERR;
-    }
-    param->new_height_ = ((int *)(inputs[3]->data_))[0];
-    param->new_width_ = ((int *)(inputs[3]->data_))[1];
   } else {
     return NNACL_ERR;
   }
@@ -122,6 +103,9 @@ int ResizeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
   }
 
   const TensorC *input = inputs[0];
+  if (input->format_ != Format_NHWC) {
+    return NNACL_FORMAT_ERROR;
+  }
   TensorC *output = outputs[0];
   SetDataTypeFormat(output, input);
   if (!InferFlag(inputs, inputs_size)) {
@@ -131,6 +115,7 @@ int ResizeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
     return NNACL_ERR;
   }
   ResizeParameter *param = (ResizeParameter *)parameter;
+  NNACL_CHECK_NULL_RETURN_ERR(param);
   int output_shape[MAX_SHAPE_SIZE] = {0};
   size_t output_shape_size = 0;
   ShapePush(output_shape, &output_shape_size, GetBatch(input));

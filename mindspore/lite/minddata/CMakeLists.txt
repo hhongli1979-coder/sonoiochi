@@ -114,6 +114,7 @@ if(BUILD_MINDDATA STREQUAL "full")
         ${TOP_DIR}/mindspore/lite/src/tensor.cc
         ${TOP_DIR}/mindspore/lite/src/ms_tensor.cc
         ${TOP_DIR}/mindspore/lite/src/common/string_util.cc
+        ${TOP_DIR}/mindspore/lite/src/common/lite_utils.cc
         ${CORE_DIR}/utils/status.cc
         ${MINDDATA_DIR}/api/datasets.cc
         ${MINDDATA_DIR}/kernels/data/data_utils.cc
@@ -289,14 +290,14 @@ if(BUILD_MINDDATA STREQUAL "full")
 
     add_library(minddata-lite SHARED
             ${MINDDATA_KERNELS_IMAGE_LITE_CV_FILES}
-            ${CMAKE_CURRENT_SOURCE_DIR}/../src/common/log_adapter.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../src/common/log.cc
             ${CORE_DIR}/utils/ms_utils.cc
             ${MINDDATA_FULL_SRC}
             )
 
     add_library(minddata-lite_static STATIC
             ${MINDDATA_KERNELS_IMAGE_LITE_CV_FILES}
-            ${CMAKE_CURRENT_SOURCE_DIR}/../src/common/log_adapter.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../src/common/log.cc
             ${CORE_DIR}/utils/ms_utils.cc
             ${MINDDATA_FULL_SRC}
             )
@@ -435,7 +436,7 @@ elseif(BUILD_MINDDATA STREQUAL "wrapper")
 
     add_library(minddata-lite SHARED
             ${MINDDATA_KERNELS_IMAGE_LITE_CV_FILES}
-            ${CMAKE_CURRENT_SOURCE_DIR}/../src/common/log_adapter.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../src/common/log.cc
             ${CORE_DIR}/utils/ms_utils.cc
             ${MINDDATA_TODAPI_SRC}
             ${MINDSPORE_LITE_CXXAPI_SRC}
@@ -532,7 +533,7 @@ elseif(BUILD_MINDDATA STREQUAL "lite")
         ${MINDDATA_DIR}/util/memory_pool.cc
         ${MINDDATA_DIR}/util/path.cc
         ${MINDDATA_DIR}/api/transforms.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../src/common/log_adapter.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src/common/log.cc
         ${CORE_DIR}/utils/ms_utils.cc
         ${MINDDATA_DIR}/kernels/ir/validators.cc
         ${MINDDATA_DIR}/kernels/ir/data/transforms_ir.cc

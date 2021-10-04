@@ -18,12 +18,13 @@ Layer.
 The high-level components(Cells) used to construct the neural network.
 """
 from . import activation, normalization, container, conv, lstm, basic, embedding, pooling, image, quant, math, \
-    combined, timedistributed, thor_layer
+    combined, timedistributed, thor_layer, rnns
 from .activation import *
 from .normalization import *
 from .container import *
 from .conv import *
 from .lstm import *
+from .rnns import *
 from .basic import *
 from .embedding import *
 from .pooling import *
@@ -32,7 +33,7 @@ from .quant import *
 from .math import *
 from .combined import *
 from .timedistributed import *
-from .thor_layer import DenseThor, Conv2dThor, EmbeddingThor
+from .thor_layer import DenseThor, Conv2dThor, EmbeddingThor, EmbeddingLookupThor
 
 __all__ = []
 __all__.extend(activation.__all__)
@@ -40,6 +41,7 @@ __all__.extend(normalization.__all__)
 __all__.extend(container.__all__)
 __all__.extend(conv.__all__)
 __all__.extend(lstm.__all__)
+__all__.extend(rnns.__all__)
 __all__.extend(basic.__all__)
 __all__.extend(embedding.__all__)
 __all__.extend(pooling.__all__)

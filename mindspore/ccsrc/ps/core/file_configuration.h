@@ -47,22 +47,30 @@ namespace core {
 //}
 class FileConfiguration : public Configuration {
  public:
-  explicit FileConfiguration(const std::string &path) : file_path_(path) {}
+  explicit FileConfiguration(const std::string &path) : file_path_(path), is_initialized_(false) {}
   ~FileConfiguration() = default;
 
   bool Initialize() override;
 
+  bool IsInitialized() const override;
+
   std::string Get(const std::string &key, const std::string &defaultvalue) const override;
+
+  std::string GetString(const std::string &key, const std::string &defaultvalue) const override;
+
+  int64_t GetInt(const std::string &key, int64_t default_value) const override;
 
   void Put(const std::string &key, const std::string &value) override;
 
-  bool Exists(const std::string &key) override;
+  bool Exists(const std::string &key) const override;
 
  private:
   // The path of the configuration file.
   std::string file_path_;
 
   nlohmann::json js;
+
+  std::atomic<bool> is_initialized_;
 };
 }  // namespace core
 }  // namespace ps

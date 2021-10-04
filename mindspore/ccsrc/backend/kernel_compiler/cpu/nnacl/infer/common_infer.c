@@ -17,7 +17,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include "nnacl/infer/infer_register.h"
+#include "backend/kernel_compiler/cpu/nnacl/op_base.h"
 
+#ifndef CONTROLFLOW_TENSORLIST_CLIP
 int MallocTensorListData(TensorListC *tensor_list, TypeIdC dtype, const vvector *tensor_shape) {
   // This function will create a new tensors_
   // Your must to set shape(param2: tensor_shape) and data_type_(tensors_data_type_ = param1: dtype) of each tensor in
@@ -35,7 +37,7 @@ int MallocTensorListData(TensorListC *tensor_list, TypeIdC dtype, const vvector 
     return NNACL_NULL_PTR;
   }
   memset(tensor_list->tensors_, 0, tensor_list->element_num_ * sizeof(TensorC));
-  for (int i = 0; i < tensor_list->element_num_; ++i) {
+  for (size_t i = 0; i < tensor_list->element_num_; ++i) {
     tensor_list->tensors_[i].format_ = Format_NHWC;
     tensor_list->tensors_[i].data_type_ = dtype;
     ShapeSet(tensor_list->tensors_[i].shape_, &(tensor_list->tensors_[i].shape_size_), tensor_shape->shape_[i],
@@ -69,9 +71,12 @@ bool TensorListIsFullyDefined(const int *shape, size_t shape_size) {
   }
   return true;
 }
+#endif
 
 int CheckAugmentNull(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                      const OpParameter *parameter) {
+  NNACL_CHECK_NULL_RETURN_ERR(inputs);
+  NNACL_CHECK_NULL_RETURN_ERR(outputs);
   for (size_t i = 0; i < inputs_size; i++) {
     if (inputs[i] == NULL) {
       return NNACL_NULL_PTR;
@@ -149,20 +154,18 @@ int CheckAugmentWithMinSize(const TensorC *const *inputs, size_t inputs_size, Te
   return NNACL_OK;
 }
 
-int SetShapeTensor(TensorC *dst, const TensorC *src) {
+void SetShapeTensor(TensorC *dst, const TensorC *src) {
   for (size_t i = 0; i < src->shape_size_; i++) {
     dst->shape_[i] = src->shape_[i];
   }
   dst->shape_size_ = src->shape_size_;
-  return NNACL_OK;
 }
 
-int SetShapeArray(TensorC *dst, const int *src, size_t src_size) {
-  for (size_t i = 0; i < src_size; i++) {
+void SetShapeArray(TensorC *dst, const int *src, size_t src_size) {
+  for (size_t i = 0; i < src_size && i < MAX_SHAPE_SIZE; i++) {
     dst->shape_[i] = src[i];
   }
   dst->shape_size_ = src_size;
-  return NNACL_OK;
 }
 
 void SetDataTypeFormat(TensorC *dst, const TensorC *src) {
@@ -275,6 +278,7 @@ int GetElementNum(const TensorC *tensor) {
   }
   int res = 1;
   for (size_t i = 0; i < tensor->shape_size_; i++) {
+    MS_CHECK_INT_MUL_NOT_OVERFLOW(res, tensor->shape_[i], NNACL_ERRCODE_MUL_OVERFLOW);
     res = res * tensor->shape_[i];
   }
   return res;
@@ -287,22 +291,27 @@ int GetDimensionSize(const TensorC *tensor, const size_t index) {
   return dim_size;
 }
 
-int ShapeSet(int *dst_shape, size_t *dst_shape_size, const int *src_shape, size_t src_shape_size) {
-  for (size_t i = 0; i < src_shape_size; i++) {
+void ShapeSet(int *dst_shape, size_t *dst_shape_size, const int *src_shape, size_t src_shape_size) {
+  size_t i = 0;
+  for (; i < src_shape_size && i < MAX_SHAPE_SIZE; i++) {
     dst_shape[i] = src_shape[i];
   }
-  *dst_shape_size = src_shape_size;
-  return NNACL_OK;
+  *dst_shape_size = i;
 }
 
-int ShapePush(int *shape, size_t *shape_size, int value) {
+void ShapePush(int *shape, size_t *shape_size, int value) {
+  if (*shape_size >= MAX_SHAPE_SIZE) {
+    return;
+  }
   shape[*shape_size] = value;
   *shape_size = *shape_size + 1;
-  return NNACL_OK;
 }
 
 int ShapeInsert(int *shape, size_t *shape_size, int index, int value) {
   if (index < 0 || index > *shape_size) {
+    return NNACL_ERR;
+  }
+  if (*shape_size >= MAX_SHAPE_SIZE) {
     return NNACL_ERR;
   }
   for (int i = *shape_size; i > index; i--) {
@@ -329,7 +338,7 @@ bool ShapeEqual(const int *shape0, size_t shape0_size, const int *shape1, size_t
   if (shape0_size != shape1_size) {
     return false;
   }
-  for (int i = 0; i < shape0_size; i++) {
+  for (size_t i = 0; i < shape0_size; i++) {
     if (shape0[i] != shape1[i]) {
       return false;
     }
@@ -353,6 +362,22 @@ int CommonInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
                      OpParameter *parameter) {
   if (parameter == NULL || inputs[0] == NULL || outputs[0] == NULL) {
     return NNACL_NULL_PTR;
+  }
+  SetDataTypeFormat(outputs[0], inputs[0]);
+  if (!InferFlag(inputs, inputs_size)) {
+    return NNACL_INFER_INVALID;
+  }
+  SetShapeTensor(outputs[0], inputs[0]);
+  return NNACL_OK;
+}
+
+int CommonInferShapeWithNHWC(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
+                             OpParameter *parameter) {
+  if (parameter == NULL || inputs[0] == NULL || outputs[0] == NULL) {
+    return NNACL_NULL_PTR;
+  }
+  if (inputs[0]->format_ != Format_NHWC) {
+    return NNACL_FORMAT_ERROR;
   }
   SetDataTypeFormat(outputs[0], inputs[0]);
   if (!InferFlag(inputs, inputs_size)) {
@@ -389,93 +414,6 @@ int FftInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **ou
   return NNACL_OK;
 }
 
-int VectorCInit(VectorC *vc, size_t per_malloc_size) {
-  if (per_malloc_size == 0) {
-    return NNACL_ERR;
-  }
-  vc->data_ = (int *)malloc(per_malloc_size * sizeof(int));
-  if (vc->data_ == NULL) {
-    return NNACL_ERR;
-  }
-  vc->size_ = 0;
-  vc->max_size_ = per_malloc_size;
-  vc->per_malloc_size_ = per_malloc_size;
-  return NNACL_OK;
-}
-
-int VectorCSet(VectorC *vc, const int *src_shape, size_t src_shape_size) {
-  if (src_shape_size == 0) {
-    vc->size_ = 0;
-  } else {
-    free(vc->data_);
-    vc->max_size_ = (src_shape_size / vc->per_malloc_size_ + 1) * vc->per_malloc_size_;
-    vc->data_ = (int *)malloc(sizeof(int) * vc->max_size_);
-    if (vc->data_ == NULL) {
-      return NNACL_ERR;
-    }
-    for (size_t i = 0; i < src_shape_size; i++) {
-      vc->data_[i] = src_shape[i];
-    }
-    vc->size_ = src_shape_size;
-  }
-  return NNACL_OK;
-}
-
-int VectorCPush(VectorC *vc, int value) {
-  if (vc->size_ + 1 > vc->max_size_) {
-    int *tmp = (int *)malloc(vc->per_malloc_size_ * sizeof(int) + vc->max_size_ * sizeof(int));
-    if (tmp == NULL) {
-      return NNACL_ERR;
-    }
-    memcpy(tmp, vc->data_, vc->size_ * sizeof(int));
-    free(vc->data_);
-    vc->data_ = tmp;
-    vc->max_size_ = vc->max_size_ + vc->per_malloc_size_;
-  }
-  vc->data_[vc->size_] = value;
-  vc->size_++;
-  return NNACL_OK;
-}
-
-int VectorCInsert(VectorC *vc, int index, int value) {
-  if (vc->size_ + 1 > vc->max_size_) {
-    int *tmp = (int *)malloc(vc->per_malloc_size_ * sizeof(int) + vc->max_size_ * sizeof(int));
-    if (tmp == NULL) {
-      return NNACL_ERR;
-    }
-    memcpy(tmp, vc->data_, vc->size_ * sizeof(int));
-    free(vc->data_);
-    vc->data_ = tmp;
-    vc->max_size_ = vc->max_size_ + vc->per_malloc_size_;
-  }
-  memmove(vc->data_ + index + 1, vc->data_ + index, (vc->size_ - index) * sizeof(int));
-  vc->data_[index] = value;
-  vc->size_++;
-  return NNACL_OK;
-}
-
-void VectorCErase(VectorC *vc, int index) {
-  memmove(vc->data_ + index, vc->data_ + index + 1, (vc->size_ - index - 1) * sizeof(int));
-  vc->size_--;
-}
-
-bool VectorCEqual(const VectorC *vc1, const VectorC *vc2) {
-  if (vc1->size_ != vc2->size_) {
-    return false;
-  }
-  for (size_t i = 0; i < vc1->size_; i++) {
-    if (vc1->data_[i] != vc2->data_[i]) {
-      return false;
-    }
-  }
-  return true;
-}
-
-void VectorCFree(VectorC *vc) {
-  free(vc->data_);
-  vc->data_ = NULL;
-}
-
 bool InferFlag(const TensorC *const *inputs, size_t inputs_size) {
   if (inputs == NULL) {
     return false;
@@ -484,18 +422,22 @@ bool InferFlag(const TensorC *const *inputs, size_t inputs_size) {
     if (inputs[i] == NULL) {
       return false;
     }
+#ifndef CONTROLFLOW_TENSORLIST_CLIP
     if (inputs[i]->data_type_ == kObjectTypeTensorType) {
       TensorListC *input_tensor_list = (TensorListC *)inputs[i];
       if (input_tensor_list->shape_value_ == -1) {
         return false;
       }
     } else {
+#endif
       for (size_t j = 0; j < inputs[i]->shape_size_; ++j) {
         if (inputs[i]->shape_[j] == -1) {
           return false;
         }
       }
+#ifndef CONTROLFLOW_TENSORLIST_CLIP
     }
+#endif
   }
   return true;
 }
@@ -509,7 +451,6 @@ REG_INFER(BinaryCrossEntropyGrad, PrimType_BinaryCrossEntropyGrad, CommonInferSh
 REG_INFER(BiasAdd, PrimType_BiasAdd, CommonInferShape)
 REG_INFER(Ceil, PrimType_Ceil, CommonInferShape)
 REG_INFER(Clip, PrimType_Clip, CommonInferShape)
-REG_INFER(ControlDepend, PrimType_ControlDepend, CommonInferShape)
 REG_INFER(Cos, PrimType_Cos, CommonInferShape)
 REG_INFER(Depend, PrimType_Depend, CommonInferShape)
 REG_INFER(Elu, PrimType_Elu, CommonInferShape)
@@ -517,14 +458,13 @@ REG_INFER(Erf, PrimType_Erf, CommonInferShape)
 REG_INFER(Exp, PrimType_ExpFusion, CommonInferShape)
 REG_INFER(FakeQuantWithMinMaxVars, PrimType_FakeQuantWithMinMaxVars, CommonInferShape)
 REG_INFER(Floor, PrimType_Floor, CommonInferShape)
-REG_INFER(If, PrimType_If, CommonInferShape)
 REG_INFER(InstanceNorm, PrimType_InstanceNorm, CommonInferShape)
 REG_INFER(IsFinite, PrimType_IsFinite, CommonInferShape)
 REG_INFER(LeakyRelu, PrimType_LeakyRelu, CommonInferShape)
 REG_INFER(Log, PrimType_Log, CommonInferShape)
 REG_INFER(LogGrad, PrimType_LogGrad, CommonInferShape)
 REG_INFER(LogicalNot, PrimType_LogicalNot, CommonInferShape)
-REG_INFER(LRN, PrimType_LRN, CommonInferShape)
+REG_INFER(LRN, PrimType_LRN, CommonInferShapeWithNHWC)
 REG_INFER(L2Normalize, PrimType_L2NormalizeFusion, CommonInferShape)
 REG_INFER(Neg, PrimType_Neg, CommonInferShape)
 REG_INFER(NegGrad, PrimType_NegGrad, CommonInferShape)

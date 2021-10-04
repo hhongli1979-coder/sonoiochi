@@ -15,13 +15,14 @@
  */
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/split_parameter.h"
+#include "nnacl/op_base.h"
 using mindspore::schema::PrimitiveType_Split;
 
 namespace mindspore {
 namespace lite {
 OpParameter *PopulateSplitParameter(const void *prim) {
+  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
   auto primitive = static_cast<const schema::Primitive *>(prim);
-  MS_ASSERT(primitive != nullptr);
   auto value = primitive->value_as_Split();
   if (value == nullptr) {
     MS_LOG(ERROR) << "value is nullptr";
@@ -37,22 +38,26 @@ OpParameter *PopulateSplitParameter(const void *prim) {
 
   param->op_parameter_.type_ = primitive->value_type();
   param->num_split_ = value->output_num();
-  if (param->num_split_ > std::numeric_limits<int>::max() / static_cast<int>(sizeof(int))) {
-    MS_LOG(ERROR) << "The value of param->num_split_ is too big";
+  if (param->num_split_ > std::numeric_limits<int>::max() / static_cast<int>(sizeof(int)) || param->num_split_ <= 0) {
+    MS_LOG(ERROR) << "The value of param->num_split_ is not correct";
     free(param);
     return nullptr;
   }
 
   /* free split_sizes_ in split op base */
-  param->split_sizes_ = reinterpret_cast<int *>(malloc(param->num_split_ * sizeof(int)));
+  if (INT_MUL_OVERFLOW(static_cast<size_t>(param->num_split_), sizeof(int))) {
+    free(param);
+    return nullptr;
+  }
+  param->split_sizes_ = reinterpret_cast<int *>(malloc(static_cast<size_t>(param->num_split_) * sizeof(int)));
   if (param->split_sizes_ == nullptr) {
     MS_LOG(ERROR) << "malloc param split_sizes_ error";
     free(param);
     return nullptr;
   }
-  memset(param->split_sizes_, 0, param->num_split_ * sizeof(int));
+  memset(param->split_sizes_, 0, static_cast<size_t>(param->num_split_) * sizeof(int));
   auto split_sizes_vector_ = value->size_splits();
-  if (split_sizes_vector_ != nullptr) {
+  if (split_sizes_vector_ != nullptr && split_sizes_vector_->size() <= static_cast<uint32_t>(param->num_split_)) {
     int i = 0;
     for (auto iter : *split_sizes_vector_) {
       param->split_sizes_[i++] = iter;

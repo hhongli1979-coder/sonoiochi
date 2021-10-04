@@ -93,11 +93,14 @@ static inline float16x4_t ms_vcvt_f16_f32(float32x4_t in) {
 #endif
 
 #define MS_FLOAT16X8 float16x8_t
+#define MS_FLOAT16X4 float16x4_t
 #define MS_MOVQ_F16 vmovq_n_f16
 #define MS_STQ_F16 vst1q_f16
+#define MS_ST_F16 vst1_f16
 #define MS_MINQ_F16 vminq_f16
 #define MS_MAXQ_F16 vmaxq_f16
 #define MS_LDQ_F16 vld1q_f16
+#define MS_LD_F16 vld1_f16
 #define MS_ADDQ_F16 vaddq_f16
 #define MS_SUBQ_F16 vsubq_f16
 #define MS_MULQ_F16 vmulq_f16
@@ -119,6 +122,28 @@ static inline float16x8_t MS_ERFX8_F16(float16x8_t src) {
   dst[5] = erff(src[5]);
   dst[6] = erff(src[6]);
   dst[7] = erff(src[7]);
+  return dst;
+}
+
+static inline float16x8_t MS_SQRTFX8_F16(float16x8_t src) {
+  float16x8_t dst;
+  dst[0] = sqrtf(src[0]);
+  dst[1] = sqrtf(src[1]);
+  dst[2] = sqrtf(src[2]);
+  dst[3] = sqrtf(src[3]);
+  dst[4] = sqrtf(src[4]);
+  dst[5] = sqrtf(src[5]);
+  dst[6] = sqrtf(src[6]);
+  dst[7] = sqrtf(src[7]);
+  return dst;
+}
+
+static inline float16x4_t MS_SQRTFX4_F16(float16x4_t src) {
+  float16x4_t dst;
+  dst[0] = sqrtf(src[0]);
+  dst[1] = sqrtf(src[1]);
+  dst[2] = sqrtf(src[2]);
+  dst[3] = sqrtf(src[3]);
   return dst;
 }
 

@@ -68,7 +68,7 @@ int ScaleCPUKernel::InitScaleOffset() {
   } else if (in_tensors_.size() == 3 && reinterpret_cast<float *>(in_tensors_.at(2)->data_c()) != nullptr) {
     scale_param_->const_offset_ = true;
     auto offset_tensor = in_tensors_.at(2);
-    MS_ASSERT(scale_tensor->ElementsNum() == offset_tensor->ElementsNum());
+    MS_CHECK_TRUE_RET(scale_tensor->ElementsNum() == offset_tensor->ElementsNum(), RET_ERROR);
     offset_ = reinterpret_cast<float *>(malloc(offset_tensor->ElementsNum() * sizeof(float)));
     if (offset_ == nullptr) {
       MS_LOG(ERROR) << "Malloc data failed";
@@ -117,10 +117,8 @@ int ScaleCPUKernel::CalculateParameter() {
 }
 
 int ScaleCPUKernel::Init() {
-  if (in_tensors_.size() < 2 || in_tensors_.size() > 3) {
-    MS_LOG(ERROR) << "inputs to Scale operator should be 2 or 3, but " << in_tensors_.size() << " is given.";
-    return RET_ERROR;
-  }
+  CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
   auto ret = InitScaleOffset();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Scale fp32 InitScaleOffset failed.";
@@ -182,11 +180,12 @@ int ScaleCPUKernel::Run() {
   if (!scale_param_->const_scale_) {
     auto scale_tensor = in_tensors_.at(1);
     scale_ = reinterpret_cast<float *>(scale_tensor->data_c());
+    CHECK_NULL_RETURN(scale_);
   }
   if (!scale_param_->const_offset_) {
-    MS_ASSERT(in_tensors_.size() == 3);
     auto offset_tensor = in_tensors_.at(2);
     offset_ = reinterpret_cast<float *>(offset_tensor->data_c());
+    CHECK_NULL_RETURN(offset_);
   }
   auto out_tensor = out_tensors_.front();
   output_ptr_ = reinterpret_cast<float *>(out_tensor->MutableData());

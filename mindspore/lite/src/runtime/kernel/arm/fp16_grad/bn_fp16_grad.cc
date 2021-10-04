@@ -34,7 +34,28 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_BatchNormGrad;
 
 namespace mindspore::kernel {
+namespace {
+constexpr int kNumInputDim_0 = 0;
+constexpr int kNumInputDim_1 = 1;
+constexpr int kNumInputDim_2 = 2;
+constexpr int kNumInputDim_3 = 3;
+constexpr int kNumInputDim_4 = 4;
+constexpr int kNumInputDim_5 = 4;
+constexpr int kNumOutputDim_2 = 2;
+constexpr int kNumJobs = 4;
+}  // namespace
 int BNGradCPUKernelFp16::ReSize() {
+  CHECK_NULL_RETURN(op_parameter_);
+  CHECK_LESS_RETURN(in_tensors_.size(), 5);
+  CHECK_LESS_RETURN(out_tensors_.size(), 3);
+  CHECK_NULL_RETURN(in_tensors_.at(kNumInputDim_0));
+  CHECK_NULL_RETURN(in_tensors_.at(kNumInputDim_1));
+  CHECK_NULL_RETURN(in_tensors_.at(kNumInputDim_2));
+  CHECK_NULL_RETURN(in_tensors_.at(kNumInputDim_3));
+  CHECK_NULL_RETURN(in_tensors_.at(kNumInputDim_4));
+  CHECK_NULL_RETURN(out_tensors_.at(0));
+  CHECK_NULL_RETURN(out_tensors_.at(1));
+  CHECK_NULL_RETURN(out_tensors_.at(kNumOutputDim_2));
   auto *input_x = in_tensors_.at(1);
   int channels = input_x->shape().at(kNHWC_C);
   ws_size_ = 2 * channels;
@@ -52,31 +73,34 @@ int BNGradCPUKernelFp16::Init() {
 }
 
 int BNGradCPUKernelFp16::Execute(int task_id) {
-  auto *input_yt = in_tensors_.at(0);
-  auto *input_x = in_tensors_.at(1);
-  auto *input_scale = in_tensors_.at(2);
-  auto *input_mean = in_tensors_.at(3);
-  auto *input_var = in_tensors_.at(4);
+  auto *input_yt = in_tensors_.at(kNumInputDim_0);
+  auto *input_x = in_tensors_.at(kNumInputDim_1);
+  auto *input_scale = in_tensors_.at(kNumInputDim_2);
+  auto *input_mean = in_tensors_.at(kNumInputDim_3);
+  auto *input_var = in_tensors_.at(kNumInputDim_4);
 
   auto kernel_name = this->name();
   if (kernel_name.find("FusedBatchNormGradCPU") != std::string::npos) {
-    input_mean = in_tensors_.at(4);
-    input_var = in_tensors_.at(5);
+    input_mean = in_tensors_.at(kNumInputDim_4);
+    input_var = in_tensors_.at(kNumInputDim_5);
   }
   auto bn_param = reinterpret_cast<BNGradParameter *>(op_parameter_);
   int stage = stage_;
   int thread_num = thread_num_;
   float16_t *save_mean = reinterpret_cast<float16_t *>(input_mean->data_c());
+  CHECK_NULL_RETURN(save_mean);
   float16_t *save_var = reinterpret_cast<float16_t *>(input_var->data_c());
+  CHECK_NULL_RETURN(save_var);
 
   auto *output_dx = out_tensors_.at(0);
   auto *output_scale = out_tensors_.at(1);
-  auto *output_bias = out_tensors_.at(2);
+  auto *output_bias = out_tensors_.at(kNumOutputDim_2);
   int32_t batch = input_x->Batch();
   int32_t channels = input_x->Channel();
   int32_t spatial = input_x->Height() * input_x->Width();
 
   float *workspace_temp = static_cast<float *>(workspace());
+  CHECK_NULL_RETURN(workspace_temp);
   float *dxhat_sum = workspace_temp;
   float *dxhathat_sum = dxhat_sum + channels;
   float16_t *x = reinterpret_cast<float16_t *>(input_x->data_c());
@@ -91,7 +115,7 @@ int BNGradCPUKernelFp16::Execute(int task_id) {
   count = (count < 0) ? 0 : count;
   switch (stage) {
     case 0: {
-      for (int job = task_id; job < 4; job += thread_num) {
+      for (int job = task_id; job < kNumJobs; job += thread_num) {
         switch (job) {
           case 0:
             var2InvarFp16(save_var, input_var->ElementsNum(), bn_param->epsilon_);
@@ -127,7 +151,7 @@ int BNGradCPUKernelFp16::Execute(int task_id) {
 }
 
 int BNGradFp16Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
-  MS_ASSERT(cdata != nullptr);
+  CHECK_NULL_RETURN(cdata);
   auto bn_kernel = reinterpret_cast<BNGradCPUKernelFp16 *>(cdata);
   auto error_code = bn_kernel->Execute(task_id);
   if (error_code != RET_OK) {

@@ -25,7 +25,7 @@ namespace ops {
 void EmbeddingLookup::Init(const bool setattr_flag) { this->set_setattr_flag(setattr_flag); }
 
 void EmbeddingLookup::set_setattr_flag(const bool setattr_flag) {
-  this->AddAttr(kSetattrFlag, MakeValue(setattr_flag));
+  (void)this->AddAttr(kSetattrFlag, MakeValue(setattr_flag));
 }
 
 bool EmbeddingLookup::get_setattr_flag() const {
@@ -37,7 +37,8 @@ AbstractBasePtr EmbeddingLookupInfer(const abstract::AnalysisEnginePtr &, const 
                                      const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, 3, prim_name);
+  const int64_t input_num = 3;
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num, prim_name);
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
@@ -47,27 +48,28 @@ AbstractBasePtr EmbeddingLookupInfer(const abstract::AnalysisEnginePtr &, const 
   MS_EXCEPTION_IF_NULL(indices);
   const std::set<TypePtr> int_valid_types = {kInt8, kInt16, kInt32, kInt64};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("indices type", indices->BuildType(), int_valid_types, prim_name);
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("offset", input_args[2]->BuildType(), int_valid_types, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("offset", input_args[kInputIndex2]->BuildType(), int_valid_types,
+                                                   prim_name);
   MS_EXCEPTION_IF_NULL(params->shape());
   auto params_shp = params->shape()->shape();
   MS_EXCEPTION_IF_NULL(indices->shape());
   auto indices_shp = indices->shape()->shape();
   ShapeVector shape;
-  shape.insert(shape.end(), indices_shp.begin(), indices_shp.end());
-  shape.insert(shape.end(), params_shp.begin() + 1, params_shp.end());
+  (void)shape.insert(shape.end(), indices_shp.begin(), indices_shp.end());
+  (void)shape.insert(shape.end(), params_shp.begin() + 1, params_shp.end());
   auto indices_max_shape = indices->shape()->max_shape();
   ShapeVector max_shape;
   if (!indices_max_shape.empty()) {
-    max_shape.insert(max_shape.end(), indices_max_shape.begin(), indices_max_shape.end());
-    max_shape.insert(max_shape.end(), params_shp.begin() + 1, params_shp.end());
+    (void)max_shape.insert(max_shape.end(), indices_max_shape.begin(), indices_max_shape.end());
+    (void)max_shape.insert(max_shape.end(), params_shp.begin() + 1, params_shp.end());
   } else {
     max_shape = shape;
   }
   auto indices_min_shape = indices->shape()->min_shape();
   ShapeVector min_shape;
   if (!indices_min_shape.empty()) {
-    min_shape.insert(min_shape.end(), indices_min_shape.begin(), indices_min_shape.end());
-    min_shape.insert(min_shape.end(), params_shp.begin() + 1, params_shp.end());
+    (void)min_shape.insert(min_shape.end(), indices_min_shape.begin(), indices_min_shape.end());
+    (void)min_shape.insert(min_shape.end(), params_shp.begin() + 1, params_shp.end());
   } else {
     min_shape = shape;
   }

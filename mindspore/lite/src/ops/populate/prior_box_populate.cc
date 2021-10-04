@@ -20,13 +20,10 @@ using mindspore::schema::PrimitiveType_PriorBox;
 namespace mindspore {
 namespace lite {
 OpParameter *PopulatePriorBoxParameter(const void *prim) {
+  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
   auto primitive = static_cast<const schema::Primitive *>(prim);
-  MS_ASSERT(primitive != nullptr);
   auto value = primitive->value_as_PriorBox();
-  if (value == nullptr) {
-    MS_LOG(ERROR) << "value is nullptr";
-    return nullptr;
-  }
+  MS_CHECK_TRUE_MSG(value != nullptr, nullptr, "value is nullptr");
 
   auto *param = reinterpret_cast<PriorBoxParameter *>(malloc(sizeof(PriorBoxParameter)));
   if (param == nullptr) {
@@ -47,7 +44,7 @@ OpParameter *PopulatePriorBoxParameter(const void *prim) {
     free(param);
     return nullptr;
   }
-  param->min_sizes_size = min_sizes->size();
+  param->min_sizes_size = static_cast<int32_t>(min_sizes->size());
   memcpy(param->min_sizes, min_sizes->data(), min_sizes->size() * sizeof(int32_t));
 
   auto max_sizes = value->max_sizes();
@@ -61,7 +58,7 @@ OpParameter *PopulatePriorBoxParameter(const void *prim) {
     free(param);
     return nullptr;
   }
-  param->max_sizes_size = max_sizes->size();
+  param->max_sizes_size = static_cast<int32_t>(max_sizes->size());
   memcpy(param->max_sizes, max_sizes->data(), max_sizes->size() * sizeof(int32_t));
 
   auto aspect_ratios = value->aspect_ratios();
@@ -76,7 +73,7 @@ OpParameter *PopulatePriorBoxParameter(const void *prim) {
     free(param);
     return nullptr;
   }
-  param->aspect_ratios_size = aspect_ratios->size();
+  param->aspect_ratios_size = static_cast<int32_t>(aspect_ratios->size());
   memcpy(param->aspect_ratios, aspect_ratios->data(), aspect_ratios->size() * sizeof(float));
 
   auto variances = value->variances();

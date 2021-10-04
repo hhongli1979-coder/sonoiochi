@@ -19,11 +19,16 @@
 #include "include/errorcode.h"
 
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Unique;
 
 namespace mindspore::kernel {
-int UniqueCPUKernel::Init() { return RET_OK; }
+int UniqueCPUKernel::Init() {
+  CHECK_LESS_RETURN(in_tensors_.size(), 1);
+  CHECK_LESS_RETURN(out_tensors_.size(), 2);
+  return RET_OK;
+}
 
 int UniqueCPUKernel::ReSize() { return RET_OK; }
 

@@ -13,11 +13,17 @@ if(PLATFORM_ARM32 OR PLATFORM_ARM64)
         -ffunction-sections -fdata-sections -ffast-math")
     endif()
 endif()
-if("${X86_64_SIMD}" STREQUAL "avx")
-    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -msse4.1 -mavx -mavx2 -mfma")
-endif()
-if("${X86_64_SIMD}" STREQUAL "sse")
-    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -msse4.1")
+
+if(NOT MSVC)
+    if("${X86_64_SIMD}" STREQUAL "avx")
+        set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -msse4.1 -mavx -mavx2 -mfma")
+    endif()
+    if("${X86_64_SIMD}" STREQUAL "avx512")
+        set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -msse4.1 -mavx -mavx2 -mfma")
+    endif()
+    if("${X86_64_SIMD}" STREQUAL "sse")
+        set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -msse4.1")
+    endif()
 endif()
 
 ########################### files ###########################
@@ -30,6 +36,24 @@ file(GLOB KERNEL_SRC
     ${NNACL_DIR}/fp32_grad/*.c
 )
 
+if(MSLITE_STRING_KERNEL)
+    file(GLOB KERNEL_SRC_INFER_STRING
+            ${NNACL_DIR}/infer/string/*.c
+            )
+    set(KERNEL_SRC
+            ${KERNEL_SRC}
+            ${KERNEL_SRC_INFER_STRING}
+            )
+endif()
+if(MSLITE_CONTROLFLOW_TENSORLIST)
+    file(GLOB KERNEL_SRC_INFER_CONTROL_TENSORLIST
+            ${NNACL_DIR}/infer/control/*.c
+            )
+    set(KERNEL_SRC
+            ${KERNEL_SRC}
+            ${KERNEL_SRC_INFER_CONTROL_TENSORLIST}
+            )
+endif()
 if(PLATFORM_ARM64)
     file(GLOB ASSEMBLY_SRC ${NNACL_DIR}/assembly/arm64/*.S)
     set_property(SOURCE ${ASSEMBLY_SRC} PROPERTY LANGUAGE C)
@@ -46,6 +70,13 @@ if("${X86_64_SIMD}" STREQUAL "sse")
 endif()
 
 if("${X86_64_SIMD}" STREQUAL "avx")
+    file(GLOB ASSEMBLY_SRC ${NNACL_DIR}/intrinsics/sse/*.c
+            ${NNACL_DIR}/intrinsics/avx/*.c
+            ${NNACL_DIR}/assembly/avx/*.S)
+    set_property(SOURCE ${ASSEMBLY_SRC} PROPERTY LANGUAGE C)
+endif()
+
+if("${X86_64_SIMD}" STREQUAL "avx512")
     file(GLOB ASSEMBLY_SRC ${NNACL_DIR}/intrinsics/sse/*.c
             ${NNACL_DIR}/intrinsics/avx/*.c
             ${NNACL_DIR}/assembly/avx/*.S)
@@ -78,13 +109,16 @@ if(ENABLE_CPU)
         target_compile_options(nnacl_mid PRIVATE -mavx512f)
     endif()
     target_compile_options(nnacl_mid PRIVATE -fPIC)
-    if(NOT CMAKE_SYSTEM_NAME MATCHES "Windows")
-        target_link_options(nnacl_mid PRIVATE -Wl,-z,relro,-z,now)
-    endif()
     add_library(nnacl SHARED $<TARGET_OBJECTS:nnacl_mid>)
+    if(NOT CMAKE_SYSTEM_NAME MATCHES "Windows")
+        target_link_options(nnacl PRIVATE -Wl,-z,relro,-z,now,-z,noexecstack)
+        if("${CMAKE_BUILD_TYPE}" STREQUAL "Release")
+            target_link_options(nnacl PRIVATE -s)
+        endif()
+    endif()
 endif()
 
 ########################### arm fp16 build optimize library ########################
-if(ENABLE_FP16)
+if(PLATFORM_ARM)
     add_subdirectory(${NNACL_DIR}/optimize)
 endif()

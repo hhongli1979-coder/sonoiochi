@@ -140,7 +140,7 @@ bool SyncDeviceToHostAndFloatToFloat64(void *dst, size_t dst_size, const void *s
 }
 
 void AscendDeviceAddress::SyncStream() const {
-  MS_LOG(DEBUG) << "Start!";
+  MS_LOG(DEBUG) << "SyncStream Start!";
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode &&
@@ -155,10 +155,10 @@ void AscendDeviceAddress::SyncStream() const {
   if (!ret) {
     MS_LOG(EXCEPTION) << "Sync stream error!";
   }
-  MS_LOG(DEBUG) << "Finish!";
+  MS_LOG(DEBUG) << "SyncStream Finish!";
 }
 
-bool AscendDeviceAddress::SyncDeviceToHost(size_t size, void *host_ptr) const {
+bool AscendDeviceAddress::SyncDeviceToHost(size_t size, void *const host_ptr) const {
   MS_EXCEPTION_IF_NULL(host_ptr);
   SyncStream();
   SyncMemory(host_ptr, ptr_, size, RT_MEMCPY_DEVICE_TO_HOST);
@@ -175,6 +175,9 @@ bool AscendDeviceAddress::SyncDeviceToHost(const ShapeVector &shape, size_t size
                                            void *host_ptr) const {
   MS_LOG(INFO) << "SyncDeviceToHost, Device(format:" << format_ << ", type_id:" << TypeIdLabel(type_id_)
                << ", size:" << size_ << "), Host(type_id:" << TypeIdLabel(type) << ", size:" << size << ")";
+  if (type_id_ > kMonadTypeBegin && type_id_ < kMonadTypeEnd) {
+    return true;
+  }
   SyncStream();
   bool sync_ok = false;
   std::vector<size_t> host_shape;
@@ -195,7 +198,7 @@ bool AscendDeviceAddress::SyncDeviceToHost(const ShapeVector &shape, size_t size
       const trans::TypeIdArgs type_args{host.data(), shape_size, type_id_, type, size_};
       sync_ok = trans::TransDataType(type_args, host_ptr);
       if (!sync_ok) {
-        MS_LOG(ERROR) << "trans data type failed.";
+        MS_LOG(ERROR) << "Trans data type failed.";
         return false;
       }
     }
@@ -204,11 +207,11 @@ bool AscendDeviceAddress::SyncDeviceToHost(const ShapeVector &shape, size_t size
     if (iter != kOpNeedTransFormat.end()) {
       sync_ok = SyncDeviceToHostAndConvertFormat(shape, size, type, host_ptr);
     } else {
-      MS_LOG(INFO) << "Can not find format transfer for :" << format_;
+      MS_LOG(INFO) << "Can not find format transfer function for :" << format_;
     }
   }
   if (!sync_ok) {
-    MS_LOG(ERROR) << "Not support to trans, dev_format:" << format_ << ", dev_type:" << TypeIdLabel(type_id_)
+    MS_LOG(ERROR) << "Unsupported to trans, dev_format:" << format_ << ", dev_type:" << TypeIdLabel(type_id_)
                   << ", host_type:" << TypeIdLabel(type);
     return false;
   }
@@ -233,26 +236,24 @@ std::vector<size_t> AscendDeviceAddress::GetDeviceShape(std::vector<size_t> *hos
 }
 
 std::shared_ptr<LaunchKernel> AscendDeviceAddress::CreateLaunchTransData(const std::vector<size_t> &host_shape,
-                                                                         const std::vector<size_t> &device_shape,
                                                                          const std::string &ori_format,
                                                                          const std::string &dst_format) const {
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetCurrentKernelRuntime();
   MS_EXCEPTION_IF_NULL(runtime_instance);
   auto stream = runtime_instance->compute_stream();
   auto launch_trans_data =
-    std::make_shared<AscendLaunchTransData>(stream, type_id_, size_, ori_format, dst_format, device_shape, host_shape);
+    std::make_shared<AscendLaunchTransData>(stream, type_id_, size_, ori_format, dst_format, host_shape);
   MS_EXCEPTION_IF_NULL(launch_trans_data);
   return launch_trans_data;
 }
 
 bool AscendDeviceAddress::SyncDeviceToHostAndConvertFormatBasedOnTransData(const std::vector<size_t> &host_shape,
-                                                                           const std::vector<size_t> &device_shape,
                                                                            size_t size, mindspore::TypeId type,
                                                                            void *host_ptr) const {
   bool sync_ok = true;
-  std::string dst_format = kOpFormat_NCHW;
+  const std::string dst_format = kOpFormat_NCHW;
   if (launch_transdata_ == nullptr) {
-    launch_transdata_ = CreateLaunchTransData(host_shape, device_shape, format_, dst_format);
+    launch_transdata_ = CreateLaunchTransData(host_shape, format_, dst_format);
     MS_EXCEPTION_IF_NULL(launch_transdata_);
   }
   // launch transdata
@@ -261,7 +262,7 @@ bool AscendDeviceAddress::SyncDeviceToHostAndConvertFormatBasedOnTransData(const
   SyncStream();
   auto output_addr_vec = launch_transdata_->GetKernelOutputAddr();
   if (output_addr_vec.size() != 1) {
-    MS_LOG(EXCEPTION) << "launch transdata outputs should have only one output";
+    MS_LOG(EXCEPTION) << "Launch transdata outputs should have only one output";
     return false;
   }
   if (type_id_ == type) {
@@ -273,7 +274,7 @@ bool AscendDeviceAddress::SyncDeviceToHostAndConvertFormatBasedOnTransData(const
     const trans::TypeIdArgs type_args{host.data(), shape_size, type_id_, type, size};
     sync_ok = trans::TransDataType(type_args, host_ptr);
     if (!sync_ok) {
-      MS_LOG(ERROR) << "Trans format failed.";
+      MS_LOG(ERROR) << "Trans data type failed.";
       return false;
     }
   }
@@ -297,7 +298,7 @@ bool AscendDeviceAddress::SyncDeviceToHostAndConvertFormat(const ShapeVector &sh
       type_id_name_map.find(type_id_) != type_id_name_map.end()) {
     std::pair<std::string, std::string> type_format = std::make_pair(type_id_name_map.at(type_id_), format_);
     if (use_trans_data.find(type_format) != use_trans_data.end()) {
-      sync_ok = SyncDeviceToHostAndConvertFormatBasedOnTransData(host_shape, device_shape, size, type, host_ptr);
+      sync_ok = SyncDeviceToHostAndConvertFormatBasedOnTransData(host_shape, size, type, host_ptr);
       return sync_ok;
     }
   }
@@ -317,7 +318,7 @@ bool AscendDeviceAddress::SyncDeviceToHostAndConvertFormat(const ShapeVector &sh
     const trans::TypeIdArgs type_args{host.data(), shape_size, type_id_, type, size};
     sync_ok = trans::TransDataType(type_args, host_ptr);
     if (!sync_ok) {
-      MS_LOG(ERROR) << "Trans format failed.";
+      MS_LOG(ERROR) << "Trans data type failed.";
       return false;
     }
   } else {
@@ -369,11 +370,11 @@ bool AscendDeviceAddress::SyncHostToDevice(const ShapeVector &shape, size_t size
     if (iter != kOpNeedTransFormat.end()) {
       sync_ok = ConvertFormatAndSyncHostToDevice(shape, size, type, host_ptr);
     } else {
-      MS_LOG(INFO) << "Can not find format transfer for :" << format_;
+      MS_LOG(INFO) << "Can not find format transfer function for :" << format_;
     }
   }
   if (!sync_ok) {
-    MS_LOG(ERROR) << "Not support to trans, dev_format:" << format_ << ", dev_type:" << TypeIdLabel(type_id_)
+    MS_LOG(ERROR) << "Unsupported trans, dev_format:" << format_ << ", dev_type:" << TypeIdLabel(type_id_)
                   << ", host_type:" << TypeIdLabel(type);
     return false;
   }
@@ -404,7 +405,7 @@ bool AscendDeviceAddress::ConvertFormatAndSyncHostToDevice(const ShapeVector &sh
     auto host_tmp = std::vector<uint8_t>(size_);
     sync_ok = trans::TransDataType(type_args, host_tmp.data());
     if (!sync_ok) {
-      MS_LOG(ERROR) << "Trans datatype failed.";
+      MS_LOG(ERROR) << "Trans data type failed.";
       return false;
     }
     const trans::FormatArgs format_args{host_tmp.data(), size_,        kOpFormat_NCHW, format_,

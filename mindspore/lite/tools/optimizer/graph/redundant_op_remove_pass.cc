@@ -24,15 +24,22 @@
 #include "ops/depend.h"
 #include "ops/fusion/pad_fusion.h"
 #include "ops/op_utils.h"
+#include "nnacl/op_base.h"
 
 namespace mindspore::opt {
 namespace {
-constexpr size_t kInputDoubleNum = 2;
-constexpr size_t kInputTripleNum = 3;
 int ProcessInputIsMonad(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
   MS_ASSERT(func_graph != nullptr && cnode != nullptr);
   auto first_input = cnode->input(1);
-  auto second_input = cnode->input(2);
+  MS_ASSERT(first_input != nullptr);
+  if (CheckPrimitiveType(first_input, prim::kPrimTranspose)) {
+    first_input = cnode->input(1)->cast<CNodePtr>()->input(1);
+  }
+  auto second_input = cnode->input(kInputIndexTwo);
+  MS_ASSERT(seconde_input != nullptr);
+  if (CheckPrimitiveType(second_input, prim::kPrimTranspose)) {
+    second_input = cnode->input(kInputIndexTwo)->cast<CNodePtr>()->input(1);
+  }
   AnfNodePtr must_monad = nullptr;
   AnfNodePtr not_must_monad = nullptr;
   if (utils::isa<ValueNode>(first_input)) {
@@ -67,10 +74,18 @@ int ProcessInputIsMonad(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
 int ProcessDependencyWithTwoNodes(const FuncGraphPtr &func_graph, const CNodePtr &cnode, bool pre_node_is_first) {
   MS_ASSERT(func_graph != nullptr && cnode != nullptr);
   AnfNodePtr pre_node = cnode->input(1);
-  AnfNodePtr post_node = cnode->input(2);
+  AnfNodePtr post_node = cnode->input(kInputIndexTwo);
+  MS_ASSERT(pre_node != nullptr);
+  MS_ASSERT(post_node != nullptr);
   if (!pre_node_is_first) {
-    pre_node = cnode->input(2);
+    pre_node = cnode->input(kInputIndexTwo);
     post_node = cnode->input(1);
+  }
+  if (CheckPrimitiveType(pre_node, prim::kPrimTranspose)) {
+    pre_node = cnode->input(1)->cast<CNodePtr>()->input(1);
+  }
+  if (CheckPrimitiveType(post_node, prim::kPrimTranspose)) {
+    post_node = cnode->input(kInputIndexTwo)->cast<CNodePtr>()->input(1);
   }
   auto manager = func_graph->manager();
   MS_ASSERT(manager != nullptr);
@@ -86,6 +101,8 @@ int ProcessDependencyWithTwoNodes(const FuncGraphPtr &func_graph, const CNodePtr
   tr.Commit();
   auto depend_prim = std::make_shared<ops::Depend>();
   auto depend_node = func_graph->NewCNode(depend_prim, {post_node, pre_node});
+  MS_CHECK_TRUE_MSG(depend_prim != nullptr, lite::RET_NULL_PTR, "NewCNode Failed");
+  MS_CHECK_TRUE_MSG(depend_node != nullptr, lite::RET_NULL_PTR, "NewCNode Failed");
   depend_node->set_fullname_with_scope(cnode->fullname_with_scope());
   manager->Replace(cnode, depend_node);
   return lite::RET_OK;
@@ -101,7 +118,12 @@ int ProcessInputHaveDependency(const FuncGraphPtr &func_graph, const CNodePtr &c
   }
   auto make_tuple_prim = NewValueNode(std::make_shared<lite::MakeTuple>());
   auto manager = func_graph->manager();
+  MS_CHECK_TRUE_MSG(make_tuple_prim != nullptr, lite::RET_NULL_PTR, "NewCNode Failed");
   MS_ASSERT(manager != nullptr);
+  if (CheckPrimitiveType(cnode->input(0), prim::kPrimTranspose)) {
+    manager->Replace(cnode->input(0)->cast<CNodePtr>()->input(0), make_tuple_prim);
+    return RET_OK;
+  }
   manager->Replace(cnode->input(0), make_tuple_prim);
   return lite::RET_OK;
 }
@@ -113,22 +135,23 @@ int RemoveRedundantOpPass::ReplaceOp(const AnfNodePtr &anf_node, const FuncGraph
     return lite::RET_NO_CHANGE;
   }
   auto cnode = anf_node->cast<CNodePtr>();
+  MS_ASSERT(cnode != nullptr);
   if (CheckPrimitiveType(anf_node, kPrimIdentity)) {
-    if (cnode->size() != kInputDoubleNum) {
+    if (cnode->size() != kInputSizeTwo) {
       MS_LOG(DEBUG) << "The node inputs size is bigger than 1";
       remove_cnode_.insert(anf_node);
       return lite::RET_NO_CHANGE;
     }
   }
   if (CheckPrimitiveType(anf_node, prim::kPrimDepend)) {
-    if (cnode->size() != kInputDoubleNum) {
+    if (cnode->size() != kInputSizeTwo) {
       MS_LOG(DEBUG) << "The node inputs size is bigger than 1";
       remove_cnode_.insert(anf_node);
       return lite::RET_NO_CHANGE;
     }
   }
   if (CheckPrimitiveType(anf_node, prim::kPrimTranspose)) {
-    if (cnode->size() != kInputTripleNum) {
+    if (cnode->size() != kInputSizeThree) {
       MS_LOG(DEBUG) << "The node inputs size is bigger than 2";
       remove_cnode_.insert(anf_node);
       return lite::RET_NO_CHANGE;
@@ -149,6 +172,7 @@ int RemoveRedundantOpPass::ReplaceUpdateStateOp(const FuncGraphPtr &func_graph, 
     return lite::RET_NO_CHANGE;
   }
   auto cnode = anf_node->cast<CNodePtr>();
+  MS_ASSERT(cnode != nullptr);
   if (ProcessInputIsMonad(func_graph, cnode) == lite::RET_OK) {
     return lite::RET_OK;
   }
@@ -165,7 +189,8 @@ int RemoveRedundantOpPass::ReplaceTupleGetItem(const AnfNodePtr &anf_node, const
     return lite::RET_NO_CHANGE;
   }
   auto cnode = anf_node->cast<CNodePtr>();
-  if (cnode->inputs().size() != kInputTripleNum) {
+  MS_ASSERT(cnode != nullptr);
+  if (cnode->inputs().size() != kInputSizeThree) {
     MS_LOG(ERROR) << "TupleGetItem should have 3 inputs, got " << cnode->inputs().size();
     return RET_ERROR;
   }
@@ -173,7 +198,7 @@ int RemoveRedundantOpPass::ReplaceTupleGetItem(const AnfNodePtr &anf_node, const
     return lite::RET_NO_CHANGE;
   }
   auto get_item_input_cnode = cnode->input(1)->cast<CNodePtr>();
-  auto index_vnode = cnode->input(2);
+  auto index_vnode = cnode->input(kInputIndexTwo);
   if (!utils::isa<ValueNode>(index_vnode)) {
     MS_LOG(ERROR) << "TupleGetItem's input 2 is not valuenode";
     return lite::RET_ERROR;
@@ -200,7 +225,8 @@ int RemoveRedundantOpPass::RemoveDropoutOp(const AnfNodePtr &anf_node, const Fun
     return lite::RET_NO_CHANGE;
   }
   auto cnode = anf_node->cast<CNodePtr>();
-  if (cnode->size() > kInputDoubleNum) {
+  MS_ASSERT(cnode != nullptr);
+  if (cnode->size() > kInputSizeTwo) {
     MS_LOG(ERROR) << "dropout input invalid.";
     return lite::RET_ERROR;
   }
@@ -215,7 +241,7 @@ int RemoveRedundantOpPass::RemoveDropoutOp(const AnfNodePtr &anf_node, const Fun
         MS_LOG(ERROR) << "dropout out node is invalid.";
         return lite::RET_ERROR;
       }
-      auto get_index_node = node->cast<CNodePtr>()->input(kInputDoubleNum)->cast<ValueNodePtr>();
+      auto get_index_node = node->cast<CNodePtr>()->input(kInputIndexTwo)->cast<ValueNodePtr>();
       if (get_index_node == nullptr) {
         MS_LOG(ERROR) << "tuple get item node is invalid.";
         return lite::RET_ERROR;
@@ -237,23 +263,24 @@ int RemoveRedundantOpPass::RemoveInvalidPadOp(const AnfNodePtr &anf_node, const 
     return lite::RET_NO_CHANGE;
   }
   auto cnode = anf_node->cast<CNodePtr>();
+  MS_ASSERT(cnode != nullptr);
   auto primitive = GetValueNode<mindspore::PrimitivePtr>(cnode->input(0));
   if (primitive == nullptr) {
     MS_LOG(ERROR) << "primitive is nullptr:" << cnode->fullname_with_scope();
     return lite::RET_NO_CHANGE;
   }
   auto is_invalid = true;
-  if (cnode->size() > kInputDoubleNum) {
-    auto padding_node = cnode->input(2);
+  if (cnode->size() > kInputSizeTwo) {
+    auto padding_node = cnode->input(kInputIndexTwo);
     lite::DataInfo data_info;
     if (utils::isa<Parameter>(padding_node)) {
-      auto status = lite::FetchDataFromParameterNode(cnode, 2, lite::converter::FmkType_MS, false, &data_info);
+      auto status = lite::FetchDataFromParameterNode(cnode, 2, converter::kFmkTypeMs, false, &data_info);
       if (status != lite::RET_OK && status != lite::RET_NO_CHANGE) {
         MS_LOG(ERROR) << "fetch data from parameter node failed.";
         return lite::RET_ERROR;
       }
     } else if (utils::isa<ValueNode>(padding_node)) {
-      auto status = lite::FetchDataFromValueNode(cnode, 2, lite::converter::FmkType_MS, false, &data_info);
+      auto status = lite::FetchDataFromValueNode(cnode, 2, converter::kFmkTypeMs, false, &data_info);
       if (status != lite::RET_OK && status != lite::RET_NO_CHANGE) {
         MS_LOG(ERROR) << "fetch data from value node failed.";
         return lite::RET_ERROR;
@@ -273,6 +300,7 @@ int RemoveRedundantOpPass::RemoveInvalidPadOp(const AnfNodePtr &anf_node, const 
     }
   } else {
     auto pad_prim = utils::cast<std::shared_ptr<mindspore::ops::PadFusion>>(primitive);
+    MS_ASSERT(pad_prim != nullptr);
     if (pad_prim->GetAttr(ops::kPadding) != nullptr) {
       auto pad_data = pad_prim->get_paddings();
       for (size_t i = 0; i < pad_data.size(); i++) {
@@ -296,15 +324,17 @@ int RemoveRedundantOpPass::RemoveInvalidPadOp(const AnfNodePtr &anf_node, const 
 
 int RemoveRedundantOpPass::RemoveInvalidTransposeOp(const AnfNodePtr &anf_node, const FuncGraphManagerPtr &manager) {
   auto cnode = anf_node->cast<CNodePtr>();
-  if (cnode->size() != kInputTripleNum) {
+  MS_ASSERT(cnode != nullptr);
+  if (cnode->size() != kInputSizeThree) {
     MS_LOG(DEBUG) << "The node inputs size is bigger than 2";
     return lite::RET_NO_CHANGE;
   }
-  auto index_node = cnode->inputs()[2]->cast<ParameterPtr>();
+  auto index_node = cnode->inputs()[kInputIndexTwo]->cast<ParameterPtr>();
   if (index_node == nullptr) {
     return RET_OK;
   }
   auto tensor_info = std::dynamic_pointer_cast<tensor::Tensor>(index_node->default_param());
+  MS_ASSERT(tensor_info != nullptr);
   if (tensor_info->Size() != 0) {
     return RET_OK;
   }
@@ -333,7 +363,7 @@ bool RemoveRedundantOpPass::Run(const FuncGraphPtr &func_graph) {
     if (CheckPrimitiveType(node, prim::kPrimTupleGetItem)) {
       status = ReplaceTupleGetItem(node, manager);
     }
-    if (CheckPrimitiveType(node, prim::kPrimDropout)) {
+    if (!is_train_model_ && CheckPrimitiveType(node, prim::kPrimDropout)) {
       status = RemoveDropoutOp(node, manager);
     }
     if (CheckPrimitiveType(node, prim::kPrimPadFusion)) {

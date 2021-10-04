@@ -29,6 +29,7 @@
 #include "include/api/cell.h"
 #include "include/lite_session.h"
 #include "src/cxx_api/graph/graph_data.h"
+#include "src/inner_context.h"
 
 template <class T>
 void clearVectorOfPointers(std::vector<T> *v) {
@@ -44,7 +45,7 @@ namespace mindspore {
 
 typedef std::shared_ptr<session::LiteSession>(CreateTrainSessionProto)(std::shared_ptr<Graph::GraphData> graph_data,
                                                                        std::shared_ptr<TrainCfg> cfg,
-                                                                       lite::Context *context);
+                                                                       lite::InnerContext *context);
 CreateTrainSessionProto *CreateTrainSessionCallbackHolder(CreateTrainSessionProto *proto = nullptr);
 
 namespace session {
@@ -60,13 +61,21 @@ class ModelImpl {
   Status Build();
   Status Build(const void *model_data, size_t data_size, ModelType model_type,
                const std::shared_ptr<Context> &model_context);
+  Status Build(const std::string &model_path, ModelType model_type, const std::shared_ptr<Context> &model_context);
   Status Resize(const std::vector<MSTensor> &inputs, const std::vector<std::vector<int64_t>> &dims);
 
   Status Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs, const MSKernelCallBack &before,
                  const MSKernelCallBack &after);
 
+  session::LiteSession *CreateLiteSession(lite::InnerContext *context);
+
+  Status LoadConfig(const std::string &config_path);
   std::vector<MSTensor> GetInputs();
   std::vector<MSTensor> GetOutputs();
+  std::vector<MSTensor> GetGradients() const;
+  Status ApplyGradients(const std::vector<MSTensor> &gradients);
+  std::vector<MSTensor> GetOptimizerParams() const;
+  Status SetOptimizerParams(const std::vector<MSTensor> &params);
   MSTensor GetInputByTensorName(const std::string &name);
   std::vector<std::string> GetOutputTensorNames();
   MSTensor GetOutputByTensorName(const std::string &name);
@@ -80,6 +89,7 @@ class ModelImpl {
     return kSuccess;
   }
   std::vector<Metrics *> GetMetrics() { return metrics_; }
+  const session::LiteSession *GetSession() const { return session_.get(); }
 
  protected:
   // Utility methods
@@ -101,6 +111,7 @@ class ModelImpl {
   void SetContext(const std::shared_ptr<Context> &context) { context_ = context; }
   void SetConfig(const std::shared_ptr<TrainCfg> cfg) { cfg_ = cfg; }
   Status RunGraph(const MSKernelCallBack &before, const MSKernelCallBack &after);
+  std::map<std::string, TypeId> execution_plan_;
 };
 }  // namespace mindspore
 

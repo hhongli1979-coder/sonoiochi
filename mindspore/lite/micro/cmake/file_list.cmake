@@ -35,10 +35,6 @@ set(CODER_GENERATOR_SRC
         ${MICRO_DIR}/coder/generator/component/const_blocks/benchmark.cc
         )
 
-set(MINDSPORE_CORE
-        ${TOP_DIR}/mindspore/core/gvar/logging_level.cc
-        )
-
 set(CODER_OPCODERS_SRC
         ${MICRO_DIR}/coder/opcoders/file_collector.cc
         ${MICRO_DIR}/coder/opcoders/op_coder.cc
@@ -122,8 +118,11 @@ set(CODER_OPCODERS_SRC
         ${MICRO_DIR}/coder/opcoders/nnacl/int8/sigmoid_int8_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/int8/relux_int8_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/int8/div_int8_coder.cc
+        ${MICRO_DIR}/coder/opcoders/nnacl/int8/transpose_int8_coder.cc
         #### nnacl dequant coder
         ${MICRO_DIR}/coder/opcoders/nnacl/dequant/de_quant.cc
+        #### custom
+        ${MICRO_DIR}/coder/opcoders/custom/custom_coder.cc
         )
 
 set(LITE_SRC
@@ -134,9 +133,10 @@ set(LITE_SRC
         ${LITE_DIR}/src/common/graph_util.cc
         ${LITE_DIR}/src/common/prim_util.cc
         ${LITE_DIR}/src/common/string_util.cc
+        ${LITE_DIR}/src/common/lite_utils.cc
         ${LITE_DIR}/src/common/tensor_util.cc
         ${LITE_DIR}/src/runtime/infer_manager.cc
-        ${LITE_DIR}/src/registry/kernel_interface.cc
+        ${LITE_DIR}/src/registry/register_kernel_interface.cc
         ${LITE_DIR}/src/registry/kernel_interface_registry.cc
         ${LITE_DIR}/src/registry/register_kernel.cc
         ${LITE_DIR}/src/registry/register_kernel_impl.cc
@@ -146,13 +146,18 @@ set(LITE_SRC
         ${LITE_DIR}/src/tensor.cc
         ${LITE_DIR}/src/weight_decoder.cc
         ${LITE_DIR}/src/huffman_decode.cc
-        ${LITE_DIR}/src/common/log_adapter.cc
+        ${LITE_DIR}/src/common/log.cc
         ${LITE_DIR}/src/common/utils.cc
         ${LITE_DIR}/../core/utils/status.cc
         ### tools
         ${LITE_DIR}/tools/common/flag_parser.cc
         )
 
+set(REGISTRY_SRC
+        ${MICRO_DIR}/coder/user_registry/user_kernel_register.cc
+        ${MICRO_DIR}/coder/user_registry/nnie_kernel_reg.cc
+        ${MICRO_DIR}/coder/user_registry/nnie_infer.cc
+        )
 
 list(APPEND FILE_SET ${CODER_SRC} ${CODER_OPCODERS_SRC} ${CODER_GENERATOR_SRC}
-        ${CODER_ALLOCATOR_SRC} ${LITE_SRC} ${MINDSPORE_CORE})
+        ${CODER_ALLOCATOR_SRC} ${LITE_SRC} ${REGISTRY_SRC})

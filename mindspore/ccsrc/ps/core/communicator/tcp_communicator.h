@@ -36,24 +36,6 @@
 namespace mindspore {
 namespace ps {
 namespace core {
-enum class TcpUserCommand {
-  kPush,
-  kPull,
-  kCount,
-  kReachThreshold,
-  kResetCount,
-  kGetMetadata,
-  kUpdateMetadata,
-  kCounterEvent,
-  kPullWeight,
-  kPushWeight,
-  kSyncIteration,
-  kNotifyLeaderToNextIter,
-  kPrepareForNextIter,
-  kProceedToNextIter,
-  kEndLastIter
-};
-
 const std::unordered_map<TcpUserCommand, std::string> kUserCommandToMsgType = {
   {TcpUserCommand::kPush, "push"},
   {TcpUserCommand::kPull, "pull"},
@@ -69,17 +51,25 @@ const std::unordered_map<TcpUserCommand, std::string> kUserCommandToMsgType = {
   {TcpUserCommand::kNotifyLeaderToNextIter, "notifyLeaderToNextIter"},
   {TcpUserCommand::kPrepareForNextIter, "prepareForNextIter"},
   {TcpUserCommand::kProceedToNextIter, "proceedToNextIter"},
-  {TcpUserCommand::kEndLastIter, "endLastIter"}};
+  {TcpUserCommand::kEndLastIter, "endLastIter"},
+  {TcpUserCommand::kStartFLJob, "startFLJob"},
+  {TcpUserCommand::kUpdateModel, "updateModel"},
+  {TcpUserCommand::kGetModel, "getModel"},
+  {TcpUserCommand::kPushMetrics, "pushMetrics"},
+  {TcpUserCommand::kNewInstance, "newInstance"},
+  {TcpUserCommand::kQueryInstance, "queryInstance"},
+  {TcpUserCommand::kEnableFLS, "enableFLS"},
+  {TcpUserCommand::kDisableFLS, "disableFLS"}};
 
 class TcpCommunicator : public CommunicatorBase {
  public:
-  explicit TcpCommunicator(const std::shared_ptr<TaskExecutor> &task_executor, ServerNode *node)
+  explicit TcpCommunicator(const std::shared_ptr<TaskExecutor> &task_executor, AbstractNode *node)
       : task_executor_(task_executor),
         server_num_(0),
         worker_num_(0),
         scheduler_ip_(""),
         scheduler_port_(0),
-        server_node_(node) {}
+        abstrace_node_(node) {}
   ~TcpCommunicator() = default;
 
   bool Start() override;
@@ -88,27 +78,25 @@ class TcpCommunicator : public CommunicatorBase {
   void RegisterMsgCallBack(const std::string &msg_type, const MessageCallback &cb) override;
   void RegisterEventCallback(const core::ClusterEvent &event, const EventCallback &event_cb);
 
-  ServerNode *server_node();
-
   template <class T>
   bool SendPbRequest(const T &pb_msg, const uint32_t &rank_id, TcpUserCommand command,
                      std::shared_ptr<std::vector<unsigned char>> *output = nullptr) {
     const std::string &msg_str = pb_msg.SerializeAsString();
     std::shared_ptr<unsigned char[]> msg(new unsigned char[msg_str.size()]);
+    MS_ERROR_IF_NULL_W_RET_VAL(msg, false);
     size_t dest_size = msg_str.size();
     size_t src_size = msg_str.size();
-    auto ret = memcpy_s(msg.get(), dest_size, msg_str.c_str(), src_size);
-    if (ret != EOK) {
-      MS_LOG(EXCEPTION) << "memcpy_s error, error no " << ret;
+    if (memcpy_s(msg.get(), dest_size, msg_str.c_str(), src_size) != EOK) {
+      MS_LOG(EXCEPTION) << "Memcpy_s error";
     }
 
     if (output != nullptr) {
-      if (!server_node_->Send(NodeRole::SERVER, rank_id, msg, msg_str.size(), static_cast<int>(command), output)) {
+      if (!abstrace_node_->Send(NodeRole::SERVER, rank_id, msg, msg_str.size(), static_cast<int>(command), output)) {
         MS_LOG(ERROR) << "Sending protobuffer message to server " << rank_id << " failed.";
         return false;
       }
     } else {
-      if (!server_node_->Send(NodeRole::SERVER, rank_id, msg, msg_str.size(), static_cast<int>(command))) {
+      if (!abstrace_node_->Send(NodeRole::SERVER, rank_id, msg, msg_str.size(), static_cast<int>(command))) {
         MS_LOG(ERROR) << "Sending protobuffer message to server " << rank_id << " failed.";
         return false;
       }
@@ -128,7 +116,7 @@ class TcpCommunicator : public CommunicatorBase {
   std::string scheduler_ip_;
   uint16_t scheduler_port_;
 
-  ServerNode *server_node_;
+  AbstractNode *abstrace_node_;
 };
 }  // namespace core
 }  // namespace ps

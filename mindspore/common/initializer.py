@@ -34,9 +34,6 @@ class Initializer:
 
     Args:
         kwargs (dict): Keyword arguments for Initializer.
-
-    Returns:
-        Array, an array after being initialized.
     """
     def __init__(self, **kwargs):
         self._kwargs = kwargs
@@ -94,13 +91,17 @@ def _assignment(arr, num):
 @_register('zeros')
 class Zero(Initializer):
     """
-    Initialize the array to zero.
+    Fills the input array with the values zero.
 
     Args:
         arr (Array): The array to be assigned.
 
-    Returns:
-        Array, an array after being assigned.
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore.common.initializer import initializer, Zero
+        >>> tensor1 = initializer(Zero(), [1, 2, 3], mindspore.float32)
+        >>> tensor2 = initializer('zeros', [1, 2, 3], mindspore.float32)
     """
     def _initialize(self, arr):
         _assignment(arr, 0)
@@ -109,13 +110,17 @@ class Zero(Initializer):
 @_register('ones')
 class One(Initializer):
     """
-    Initialize the array to one.
+    Fills the input array with the values one.
 
     Args:
         arr (Array): The array to be assigned.
 
-    Returns:
-        Array, assigned array.
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore.common.initializer import initializer, One
+        >>> tensor1 = initializer(One(), [1, 2, 3], mindspore.float32)
+        >>> tensor2 = initializer('ones', [1, 2, 3], mindspore.float32)
     """
     def _initialize(self, arr):
         _assignment(arr, 1)
@@ -142,7 +147,8 @@ def _calculate_fan_in_and_fan_out(shape):
         num_output_fmaps = shape[0]
         receptive_field_size = 1
         if dimensions > 2:
-            receptive_field_size = shape[2] * shape[3]
+            for i in range(2, dimensions):
+                receptive_field_size *= shape[i]
         fan_in = num_input_fmaps * receptive_field_size
         fan_out = num_output_fmaps * receptive_field_size
     return fan_in, fan_out
@@ -227,19 +233,27 @@ def _calculate_in_and_out(arr):
 class XavierUniform(Initializer):
     r"""
     Initialize the array with xavier uniform algorithm, and from a uniform distribution collect samples within
-    U[-boundary, boundary] The boundary is defined as:
+    :math:`{U}(-\text{boundary}, \text{boundary})`where:
 
     .. math::
         boundary = gain * \sqrt{\frac{6}{n_{in} + n_{out}}}
 
+    - where :math:`gain` is an optional scaling factor.
     - where :math:`n_{in}` is the number of input units in the weight tensor.
     - where :math:`n_{out}` is the number of output units in the weight tensor.
+
+    For details of XavierUniform algorithm, please check
+    `<http://proceedings.mlr.press/v9/glorot10a.html>`_.
 
     Args:
         gain (float): An optional scaling factor. Default: 1.
 
-    Returns:
-        Array, assigned array.
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore.common.initializer import initializer, XavierUniform
+        >>> tensor1 = initializer(XavierUniform(), [1, 2, 3], mindspore.float32)
+        >>> tensor2 = initializer('xavier_uniform', [1, 2, 3], mindspore.float32)
     """
     def __init__(self, gain=1):
         super(XavierUniform, self).__init__(gain=gain)
@@ -257,14 +271,20 @@ class XavierUniform(Initializer):
 @_register('he_uniform')
 class HeUniform(Initializer):
     r"""
-    Initialize the array with He kaiming uniform algorithm, and from a uniform distribution collect samples within
-    U[-boundary, boundary] The boundary is defined as:
+    Initialize the array with HeKaiming Uniform algorithm, and from a uniform distribution collect samples within
+    :math:`{U}(-\text{boundary}, \text{boundary})`where
 
     .. math::
         boundary = \sqrt{\frac{6}{(1 + a^2) \times \text{fan_in}}}
 
+    - where :math:`-boundary` the lower bound of the HeUniform distribution.
+    - where :math:`boundary` the upper bound of the HeUniform distribution.
+
+    For details of HeUniform algorithm, please check
+    `<https://arxiv.org/abs/1502.01852>`_.
+
     Args:
-        negative_slope (int, float, bool): The negativa slope of the rectifier used after this layer
+        negative_slope (int, float, bool): The negative slope of the rectifier used after this layer
             (only used when `nonlinearity` is 'leaky_relu'). Default: 0.
         mode (str): Either 'fan_in' or 'fan_out'. Choosing 'fan_in' preserves the magnitude of the
             variance of the weights in the forward pass. Choosing 'fan_out' preserves the magnitudes
@@ -272,8 +292,12 @@ class HeUniform(Initializer):
         nonlinearity (str): The non-linear function, recommended to use only with 'relu' or 'leaky_relu'.
             Default: leaky_relu.
 
-    Returns:
-        Array, assigned array.
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore.common.initializer import initializer, HeUniform
+        >>> tensor1 = initializer(HeUniform(), [1, 2, 3], mindspore.float32)
+        >>> tensor2 = initializer('he_uniform', [1, 2, 3], mindspore.float32)
     """
     def __init__(self, negative_slope=0, mode='fan_in', nonlinearity='leaky_relu'):
         super(HeUniform, self).__init__(negative_slope=negative_slope, mode=mode, nonlinearity=nonlinearity)
@@ -294,11 +318,20 @@ class HeUniform(Initializer):
 @_register('he_normal')
 class HeNormal(Initializer):
     r"""
-    Initialize the array with He kaiming Normal algorithm, and from a normal distribution collect samples within
-    N(0, sigma).
+    Initialize the array with HeKaiming Normal algorithm, and from a normal distribution collect samples within
+    :math:`{N}(0, \text{sigma}^2)`where
+
+    .. math::
+        sigma = \frac{gain} {\sqrt{mode}}
+
+    - where :math:`gain` is an optional scaling factor.
+    - where :math:`mode` is the number of input units or output units in the weight tensor.
+
+    For details of HeUniform algorithm, please check
+    `<https://arxiv.org/abs/1502.01852>`_.
 
     Args:
-        negative_slope (int, float, bool): The negativa slope of the rectifier used after this layer
+        negative_slope (int, float, bool): The negative slope of the rectifier used after this layer
             (only used when `nonlinearity` is 'leaky_relu'). Default: 0.
         mode (str): Either 'fan_in' or 'fan_out'. Choosing 'fan_in' preserves the magnitude of the
             variance of the weights in the forward pass. Choosing 'fan_out' preserves the magnitudes
@@ -306,8 +339,12 @@ class HeNormal(Initializer):
         nonlinearity (str): The non-linear function, recommended to use only with 'relu' or 'leaky_relu'.
             Default: leaky_relu.
 
-    Returns:
-        Array, assigned array.
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore.common.initializer import initializer, HeNormal
+        >>> tensor1 = initializer(HeNormal(), [1, 2, 3], mindspore.float32)
+        >>> tensor2 = initializer('he_normal', [1, 2, 3], mindspore.float32)
     """
     def __init__(self, negative_slope=0, mode='fan_in', nonlinearity='leaky_relu'):
         super(HeNormal, self).__init__(negative_slope=negative_slope, mode=mode, nonlinearity=nonlinearity)
@@ -331,8 +368,12 @@ class Constant(Initializer):
     Args:
         value (Union[int, numpy.ndarray]): The value to initialize.
 
-    Returns:
-        Array, an array after being assigned.
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore.common.initializer import initializer
+        >>> tensor1 = initializer(0, [1, 2, 3], mindspore.float32)
+        >>> tensor2 = initializer(5, [1, 2, 3], mindspore.float32)
     """
     def __init__(self, value):
         super(Constant, self).__init__(value=value)
@@ -345,14 +386,18 @@ class Constant(Initializer):
 @_register()
 class Uniform(Initializer):
     """
-    Initialize a uniform array, and obtain values U(-scale, scale) from the uniform distribution
+    Initialize a uniform array, and obtain values :math:`{U}(-\text{scale}, \text{scale})`from the uniform distribution
     to fill the input tensor.
 
     Args:
         scale (float): The scale of the array. Default: 0.07.
 
-    Returns:
-        Array, uniform array.
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore.common.initializer import initializer, Uniform
+        >>> tensor1 = initializer(Uniform(), [1, 2, 3], mindspore.float32)
+        >>> tensor2 = initializer('uniform', [1, 2, 3], mindspore.float32)
     """
     def __init__(self, scale=0.07):
         super(Uniform, self).__init__(scale=scale)
@@ -366,15 +411,19 @@ class Uniform(Initializer):
 @_register()
 class Normal(Initializer):
     """
-    Initialize a normal array, and obtain values N(sigma, mean) from the normal distribution
+    Initialize a normal array, and obtain values :math:`{N}(\text{sigma}, \text{mean})` from the normal distribution
     to fill the input tensor.
 
     Args:
         sigma (float): The sigma of the array. Default: 0.01.
         mean (float): The mean of the array. Default: 0.0.
 
-    Returns:
-        Array, normal array.
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore.common.initializer import initializer, Normal
+        >>> tensor1 = initializer(Normal(), [1, 2, 3], mindspore.float32)
+        >>> tensor2 = initializer('normal', [1, 2, 3], mindspore.float32)
     """
     def __init__(self, sigma=0.01, mean=0.0):
         super(Normal, self).__init__(sigma=sigma, mean=mean)
@@ -392,13 +441,18 @@ class Normal(Initializer):
 @_register()
 class TruncatedNormal(Initializer):
     """
-    Initialize a truncated normal distribution which is a bounded normal distribution within N(low, high).
+    Initialize a truncated normal distribution which is a bounded normal distribution
+    within :math:`{N}(\text{low}, \text{high})`.
 
     Args:
         sigma (float): The sigma of the array. Default: 0.01.
 
-    Returns:
-        Array, truncated normal array.
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore.common.initializer import initializer, TruncatedNormal
+        >>> tensor1 = initializer(TruncatedNormal(), [1, 2, 3], mindspore.float32)
+        >>> tensor2 = initializer('truncatedNormal', [1, 2, 3], mindspore.float32)
     """
     def __init__(self, sigma=0.01):
         super(TruncatedNormal, self).__init__(sigma=sigma)
@@ -417,7 +471,7 @@ def initializer(init, shape=None, dtype=mstype.float32):
         init (Union[Tensor, str, Initializer, numbers.Number]): Initialize value.
 
             - `str`: The `init` should be the alias of the class inheriting from `Initializer` and the corresponding
-              class will be called.
+              class will be called. The value of 'init' can be "normal", "ones" or "zeros", etc.
 
             - `Initializer`: The `init` should be the class inheriting from `Initializer` to initialize tensor.
 
@@ -434,9 +488,9 @@ def initializer(init, shape=None, dtype=mstype.float32):
     Examples:
         >>> import mindspore
         >>> from mindspore.common.initializer import initializer, One
-        >>> tensor = initializer('ones', [1, 2, 3], mindspore.float32)
-        >>> tensor = initializer(One(), [1, 2, 3], mindspore.float32)
-        >>> tensor = initializer(0, [1, 2, 3], mindspore.float32)
+        >>> tensor1 = initializer('ones', [1, 2, 3], mindspore.float32)
+        >>> tensor2 = initializer(One(), [1, 2, 3], mindspore.float32)
+        >>> tensor3 = initializer(0, [1, 2, 3], mindspore.float32)
     """
     if not isinstance(init, (Tensor, numbers.Number, str, Initializer)):
         raise TypeError("Unsupported init type '{}'.".format(type(init)))

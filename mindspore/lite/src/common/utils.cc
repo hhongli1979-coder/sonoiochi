@@ -19,30 +19,23 @@
 #include <asm/hwcap.h>
 #endif
 #include "src/common/utils.h"
+#ifdef _MSC_VER
+#include <windows.h>
+#undef ERROR
+#endif
 
 namespace mindspore {
 namespace lite {
-std::vector<std::string> StringSplit(std::string str, const std::string &pattern) {
-  std::vector<std::string> result;
-  if (str.empty()) {
-    return result;
-  }
-  std::string::size_type pos;
-  str += pattern;
-  auto size = str.size();
-
-  for (size_t i = 0; i < size; i++) {
-    pos = str.find(pattern, i);
-    if (pos < size) {
-      std::string s = str.substr(i, pos - i);
-      result.push_back(s);
-      i = pos + pattern.size() - 1;
-    }
-  }
-  return result;
-}
-
 uint64_t GetTimeUs() {
+#ifdef SUPPORT_MSVC
+  const int sec_to_us = 1000000;
+  LARGE_INTEGER cur_time, frequency;
+  QueryPerformanceCounter(&cur_time);
+  QueryPerformanceFrequency(&frequency);
+  uint64_t sec = cur_time.QuadPart / frequency.QuadPart;
+  uint64_t usec = (cur_time.QuadPart % frequency.QuadPart) * sec_to_us / frequency.QuadPart;
+  return sec * sec_to_us + usec;
+#else
   struct timespec ts = {0, 0};
   if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) {
     return 0;
@@ -50,6 +43,7 @@ uint64_t GetTimeUs() {
   // USECS_IN_SEC *NSECS_IN_USEC;
   auto ret_val = static_cast<uint64_t>((ts.tv_sec * USEC) + (ts.tv_nsec / MSEC));
   return ret_val;
+#endif
 }
 
 std::string RemoveSubStr(const std::string &from, const std::string &sub_str, RemoveSubStrMode mode) {
@@ -58,18 +52,22 @@ std::string RemoveSubStr(const std::string &from, const std::string &sub_str, Re
     MS_LOG(ERROR) << "string is empty";
     return "";
   }
+  if (sub_str.length() > from.length()) {
+    MS_LOG(ERROR) << "sub_str is longer than from";
+    return "";
+  }
   if (mode == PREFIX) {
     if (from.substr(0, sub_str.length()) == sub_str) {
-      result = from.substr(sub_str.size());
+      result = from.substr(sub_str.length());
     }
   } else if (mode == SUFFIX) {
-    if (from.rfind(sub_str) == from.size() - sub_str.size()) {
-      result = from.substr(0, from.size() - sub_str.size());
+    if (from.rfind(sub_str) == from.length() - sub_str.length()) {
+      result = from.substr(0, from.length() - sub_str.length());
     }
   } else {
     size_t index;
     while ((index = result.find(sub_str)) != std::string::npos) {
-      result = result.erase(index, sub_str.size());
+      result = result.erase(index, sub_str.length());
     }
   }
 
@@ -152,6 +150,5 @@ bool IsSupportSDot() {
 #endif
   return status;
 }
-
 }  // namespace lite
 }  // namespace mindspore

@@ -30,10 +30,9 @@
 #include "src/delegate/npu/npu_graph_utils.h"
 namespace mindspore {
 static std::set<mindspore::schema::PrimitiveType> npu_specific_weight_nodes = {
-  schema::PrimitiveType_Conv2DFusion,   schema::PrimitiveType_Conv2dTransposeFusion,
-  schema::PrimitiveType_ScaleFusion,    schema::PrimitiveType_BatchNorm,
-  schema::PrimitiveType_FullConnection, schema::PrimitiveType_InstanceNorm,
-  schema::PrimitiveType_TileFusion,     schema::PrimitiveType_PadFusion};
+  schema::PrimitiveType_Conv2DFusion, schema::PrimitiveType_Conv2dTransposeFusion, schema::PrimitiveType_PadFusion,
+  schema::PrimitiveType_BatchNorm,    schema::PrimitiveType_FullConnection,        schema::PrimitiveType_InstanceNorm,
+  schema::PrimitiveType_TileFusion};
 
 NPUSubGraph::~NPUSubGraph() {
   subgraph_input_ops_.clear();
@@ -160,7 +159,7 @@ int NPUSubGraph::BuildNPUInputOp() {
     for (int i = 0; i < op->inputs().size(); ++i) {
       auto in_tensor = op->inputs()[i];
       if (IsSubGraphInputTensor(in_tensor)) {
-        auto tensor_name = op->name() + "_" + std::to_string(count++);
+        auto tensor_name = "Input_" + std::to_string(count++) + '_' + op->name();
         hiai::op::Data *data;
         data = ConverterToNPUData(in_tensor, tensor_name);
         subgraph_input_ops_.push_back(*data);
@@ -278,7 +277,6 @@ int NPUSubGraph::Init() {
   npu_manager_->AddModel(model_buffer_data, GetOMModelName(), npu_manager_->GetFrequency());
 
   executor_ = new (std::nothrow) NPUExecutor(GetOMModelName(), npu_manager_);
-
   if (executor_ == nullptr) {
     MS_LOG(ERROR) << "Create NPUExecutor failed.";
     return RET_ERROR;

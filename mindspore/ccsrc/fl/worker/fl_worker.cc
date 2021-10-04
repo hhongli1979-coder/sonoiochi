@@ -25,6 +25,10 @@ namespace mindspore {
 namespace fl {
 namespace worker {
 void FLWorker::Run() {
+  if (running_.load()) {
+    return;
+  }
+  running_ = true;
   worker_num_ = ps::PSContext::instance()->worker_num();
   server_num_ = ps::PSContext::instance()->server_num();
   scheduler_ip_ = ps::PSContext::instance()->scheduler_ip();
@@ -44,6 +48,7 @@ void FLWorker::Run() {
 
   worker_node_->RegisterEventCallback(ps::core::ClusterEvent::SCHEDULER_TIMEOUT, [this]() {
     Finalize();
+    running_ = false;
     try {
       MS_LOG(EXCEPTION)
         << "Event SCHEDULER_TIMEOUT is captured. This is because scheduler node is finalized or crashed.";
@@ -53,6 +58,7 @@ void FLWorker::Run() {
   });
   worker_node_->RegisterEventCallback(ps::core::ClusterEvent::NODE_TIMEOUT, [this]() {
     Finalize();
+    running_ = false;
     try {
       MS_LOG(EXCEPTION)
         << "Event NODE_TIMEOUT is captured. This is because some server nodes are finalized or crashed after the "
@@ -63,19 +69,31 @@ void FLWorker::Run() {
   });
 
   InitializeFollowerScaler();
-  worker_node_->Start();
+  if (!worker_node_->Start()) {
+    MS_LOG(EXCEPTION) << "Starting worker node failed.";
+    return;
+  }
+  rank_id_ = worker_node_->rank_id();
+
   std::this_thread::sleep_for(std::chrono::milliseconds(kWorkerSleepTimeForNetworking));
   return;
 }
 
 void FLWorker::Finalize() {
   MS_EXCEPTION_IF_NULL(worker_node_);
-  worker_node_->Finish();
-  worker_node_->Stop();
+  if (!worker_node_->Finish()) {
+    MS_LOG(ERROR) << "Worker node finishing failed.";
+    return;
+  }
+  if (!worker_node_->Stop()) {
+    MS_LOG(ERROR) << "Worker node stopping failed.";
+    return;
+  }
 }
 
 bool FLWorker::SendToServer(uint32_t server_rank, const void *data, size_t size, ps::core::TcpUserCommand command,
                             std::shared_ptr<std::vector<unsigned char>> *output) {
+  MS_EXCEPTION_IF_NULL(data);
   // If the worker is in safemode, do not communicate with server.
   while (safemode_.load()) {
     std::this_thread::yield();
@@ -97,8 +115,8 @@ bool FLWorker::SendToServer(uint32_t server_rank, const void *data, size_t size,
 
   if (output != nullptr) {
     while (true) {
-      if (!worker_node_->Send(ps::core::NodeRole::SERVER, server_rank, message, size, static_cast<int>(command),
-                              output)) {
+      if (!worker_node_->Send(ps::core::NodeRole::SERVER, server_rank, message, size, static_cast<int>(command), output,
+                              kWorkerTimeout)) {
         MS_LOG(ERROR) << "Sending message to server " << server_rank << " failed.";
         return false;
       }
@@ -107,15 +125,17 @@ bool FLWorker::SendToServer(uint32_t server_rank, const void *data, size_t size,
         return false;
       }
 
-      if (std::string(reinterpret_cast<char *>((*output)->data()), (*output)->size()) == ps::kClusterSafeMode) {
-        MS_LOG(INFO) << "The server " << server_rank << " is in safemode.";
+      std::string response_str = std::string(reinterpret_cast<char *>((*output)->data()), (*output)->size());
+      if (response_str == ps::kClusterSafeMode || response_str == ps::kJobNotAvailable) {
+        MS_LOG(INFO) << "The server " << server_rank << " is in safemode or finished.";
         std::this_thread::sleep_for(std::chrono::milliseconds(kWorkerRetryDurationForSafeMode));
       } else {
         break;
       }
     }
   } else {
-    if (!worker_node_->Send(ps::core::NodeRole::SERVER, server_rank, message, size, static_cast<int>(command))) {
+    if (!worker_node_->Send(ps::core::NodeRole::SERVER, server_rank, message, size, static_cast<int>(command),
+                            kWorkerTimeout)) {
       MS_LOG(ERROR) << "Sending message to server " << server_rank << " failed.";
       return false;
     }
@@ -127,7 +147,11 @@ uint32_t FLWorker::server_num() const { return server_num_; }
 
 uint32_t FLWorker::worker_num() const { return worker_num_; }
 
+uint32_t FLWorker::rank_id() const { return rank_id_; }
+
 uint64_t FLWorker::worker_step_num_per_iteration() const { return worker_step_num_per_iteration_; }
+
+bool FLWorker::running() const { return running_.load(); }
 
 void FLWorker::SetIterationRunning() {
   MS_LOG(INFO) << "Worker iteration starts.";
@@ -139,7 +163,20 @@ void FLWorker::SetIterationCompleted() {
   worker_iteration_state_ = IterationState::kCompleted;
 }
 
+void FLWorker::set_fl_iteration_num(uint64_t iteration_num) { iteration_num_ = iteration_num; }
+
+uint64_t FLWorker::fl_iteration_num() const { return iteration_num_.load(); }
+
+void FLWorker::set_data_size(int data_size) { data_size_ = data_size; }
+
+int FLWorker::data_size() const { return data_size_; }
+
+std::string FLWorker::fl_name() const { return ps::kServerModeFL; }
+
+std::string FLWorker::fl_id() const { return std::to_string(rank_id_); }
+
 void FLWorker::InitializeFollowerScaler() {
+  MS_EXCEPTION_IF_NULL(worker_node_);
   if (!worker_node_->InitFollowerScaler()) {
     MS_LOG(EXCEPTION) << "Initializing follower elastic scaler failed.";
     return;
@@ -196,13 +233,10 @@ void FLWorker::ProcessBeforeScalingIn() {
 }
 
 void FLWorker::ProcessAfterScalingOut() {
-  if (worker_node_ == nullptr) {
-    return;
-  }
-
+  MS_ERROR_IF_NULL_WO_RET_VAL(worker_node_);
   MS_LOG(INFO) << "Cluster scaling out completed. Reinitialize for worker.";
-  server_num_ = worker_node_->server_num();
-  worker_num_ = worker_node_->worker_num();
+  server_num_ = IntToUint(worker_node_->server_num());
+  worker_num_ = IntToUint(worker_node_->worker_num());
   MS_LOG(INFO) << "After scheduler scaling out, worker number is " << worker_num_ << ", server number is "
                << server_num_ << ". Exit safemode.";
   std::this_thread::sleep_for(std::chrono::milliseconds(kWorkerSleepTimeForNetworking));
@@ -210,13 +244,10 @@ void FLWorker::ProcessAfterScalingOut() {
 }
 
 void FLWorker::ProcessAfterScalingIn() {
-  if (worker_node_ == nullptr) {
-    return;
-  }
-
+  MS_ERROR_IF_NULL_WO_RET_VAL(worker_node_);
   MS_LOG(INFO) << "Cluster scaling in completed. Reinitialize for worker.";
-  server_num_ = worker_node_->server_num();
-  worker_num_ = worker_node_->worker_num();
+  server_num_ = IntToUint(worker_node_->server_num());
+  worker_num_ = IntToUint(worker_node_->worker_num());
   MS_LOG(INFO) << "After scheduler scaling in, worker number is " << worker_num_ << ", server number is " << server_num_
                << ". Exit safemode.";
   std::this_thread::sleep_for(std::chrono::milliseconds(kWorkerSleepTimeForNetworking));

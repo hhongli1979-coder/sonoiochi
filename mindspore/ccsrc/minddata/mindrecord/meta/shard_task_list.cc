@@ -79,20 +79,15 @@ uint32_t ShardTaskList::SizeOfRows() const {
   if (task_list_.size() == 0) return static_cast<uint32_t>(0);
 
   // 1 task is 1 page
-  auto sum_num_rows = [](int x, ShardTask y) { return x + std::get<2>(y)[0]; };
+  const size_t kBlobInfoIndex = 2;
+  auto sum_num_rows = [](int x, ShardTask y) { return x + std::get<kBlobInfoIndex>(y)[0]; };
   uint32_t nRows = std::accumulate(task_list_.begin(), task_list_.end(), 0, sum_num_rows);
   return nRows;
 }
 
-ShardTask &ShardTaskList::GetTaskByID(size_t id) {
-  MS_ASSERT(id < task_list_.size());
-  return task_list_[id];
-}
+ShardTask &ShardTaskList::GetTaskByID(size_t id) { return task_list_[id]; }
 
-int ShardTaskList::GetTaskSampleByID(size_t id) {
-  MS_ASSERT(id < sample_ids_.size());
-  return sample_ids_[id];
-}
+int ShardTaskList::GetTaskSampleByID(size_t id) { return sample_ids_[id]; }
 
 int ShardTaskList::GetRandomTaskID() {
   std::mt19937 gen = mindspore::dataset::GetRandomDevice();

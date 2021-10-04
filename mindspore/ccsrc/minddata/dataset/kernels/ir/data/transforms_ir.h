@@ -27,6 +27,10 @@
 
 namespace mindspore {
 namespace dataset {
+
+// Transform operations for performing data transformation.
+namespace transforms {
+
 // Char arrays storing name of corresponding classes (in alphabetical order)
 constexpr char kComposeOperation[] = "Compose";
 constexpr char kConcatenateOperation[] = "Concatenate";
@@ -42,9 +46,6 @@ constexpr char kRandomChoiceOperation[] = "RandomChoice";
 constexpr char kTypeCastOperation[] = "TypeCast";
 constexpr char kUniqueOperation[] = "Unique";
 constexpr char kPluginOperation[] = "Plugin";
-
-// Transform operations for performing data transformation.
-namespace transforms {
 /* ####################################### Derived TensorOperation classes ################################# */
 
 class ComposeOperation : public TensorOperation {
@@ -97,7 +98,7 @@ class DuplicateOperation : public TensorOperation {
 
 class FillOperation : public TensorOperation {
  public:
-  explicit FillOperation(std::shared_ptr<Tensor> fill_value);
+  explicit FillOperation(const std::shared_ptr<Tensor> &fill_value);
 
   ~FillOperation() = default;
 
@@ -108,6 +109,8 @@ class FillOperation : public TensorOperation {
   std::string Name() const override { return kFillOperation; }
 
   Status to_json(nlohmann::json *out_json) override;
+
+  static Status from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation);
 
  private:
   std::shared_ptr<Tensor> fill_value_;
@@ -144,6 +147,8 @@ class OneHotOperation : public TensorOperation {
   std::string Name() const override { return kOneHotOperation; }
 
   Status to_json(nlohmann::json *out_json) override;
+
+  static Status from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation);
 
  private:
   int32_t num_classes_;
@@ -235,8 +240,8 @@ class SliceOperation : public TensorOperation {
 
 class TypeCastOperation : public TensorOperation {
  public:
-  explicit TypeCastOperation(DataType data_type);     // Used for C++ API
-  explicit TypeCastOperation(std::string data_type);  // Used for Pybind
+  explicit TypeCastOperation(const DataType &data_type);     // Used for C++ API
+  explicit TypeCastOperation(const std::string &data_type);  // Used for Pybind
 
   ~TypeCastOperation() = default;
 
@@ -247,6 +252,8 @@ class TypeCastOperation : public TensorOperation {
   std::string Name() const override { return kTypeCastOperation; }
 
   Status to_json(nlohmann::json *out_json) override;
+
+  static Status from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation);
 
  private:
   DataType data_type_;

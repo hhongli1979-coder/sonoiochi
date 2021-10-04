@@ -5,30 +5,30 @@
 <!-- TOC -->
 
 - [目录](#目录)
-- [Transformer 概述](#transfomer-概述)
-- [模型架构](#模型架构)
-- [数据集](#数据集)
-- [环境要求](#环境要求)
-- [快速入门](#快速入门)
-- [脚本说明](#脚本说明)
-    - [脚本和样例代码](#脚本和样例代码)
-    - [脚本参数](#脚本参数)
-        - [训练脚本参数](#训练脚本参数)
-        - [运行选项](#运行选项)
-        - [网络参数](#网络参数)
-    - [准备数据集](#准备数据集)
-    - [训练过程](#训练过程)
-    - [评估过程](#评估过程)
+    - [Transformer 概述](#transformer-概述)
+    - [模型架构](#模型架构)
+    - [数据集](#数据集)
+    - [环境要求](#环境要求)
+    - [快速入门](#快速入门)
+    - [脚本说明](#脚本说明)
+        - [脚本和样例代码](#脚本和样例代码)
+        - [脚本参数](#脚本参数)
+            - [训练脚本参数](#训练脚本参数)
+            - [运行选项](#运行选项)
+            - [网络参数](#网络参数)
+        - [准备数据集](#准备数据集)
+        - [训练过程](#训练过程)
+        - [评估过程](#评估过程)
     - [推理过程](#推理过程)
         - [导出MindIR](#导出mindir)
         - [在Ascend310执行推理](#在ascend310执行推理)
         - [结果](#结果)
-- [模型描述](#模型描述)
-    - [性能](#性能)
-        - [训练性能](#训练性能)
-        - [评估性能](#评估性能)
-- [随机情况说明](#随机情况说明)
-- [ModelZoo主页](#modelzoo主页)
+    - [模型描述](#模型描述)
+        - [性能](#性能)
+            - [训练性能](#训练性能)
+            - [评估性能](#评估性能)
+    - [随机情况说明](#随机情况说明)
+    - [ModelZoo主页](#modelzoo主页)
 
 <!-- /TOC -->
 
@@ -63,10 +63,10 @@ Transformer具体包括六个编码模块和六个解码模块。每个编码模
 
 ```bash
 # 运行训练示例
-sh scripts/run_standalone_train_ascend.sh 0 52 /path/ende-l128-mindrecord
+bash scripts/run_standalone_train_ascend.sh 0 52 /path/ende-l128-mindrecord
 
 # 运行分布式训练示例
-sh scripts/run_distribute_train_ascend.sh 8 52 /path/ende-l128-mindrecord rank_table.json ./default_config.yaml
+bash scripts/run_distribute_train_ascend.sh 8 52 /path/ende-l128-mindrecord rank_table.json ./default_config.yaml
 
 # 运行评估示例
 python eval.py > eval.log 2>&1 &
@@ -316,18 +316,18 @@ Parameters for learning rate:
 
 ### 训练过程
 
-- 在`default_config.yaml`中设置选项，包括loss_scale、学习率和网络超参数。点击[这里](https://www.mindspore.cn/tutorial/training/zh-CN/master/use/data_preparation.html)查看更多数据集信息。
+- 在`default_config.yaml`中设置选项，包括loss_scale、学习率和网络超参数。点击[这里](https://www.mindspore.cn/docs/programming_guide/zh-CN/master/dataset_sample.html)查看更多数据集信息。
 
 - 运行`run_standalone_train.sh`，进行Transformer模型的非分布式训练。
 
     ``` bash
-    sh scripts/run_standalone_train.sh DEVICE_TARGET DEVICE_ID EPOCH_SIZE GRADIENT_ACCUMULATE_STEP DATA_PATH
+    bash scripts/run_standalone_train.sh DEVICE_TARGET DEVICE_ID EPOCH_SIZE GRADIENT_ACCUMULATE_STEP DATA_PATH
     ```
 
 - 运行`run_distribute_train_ascend.sh`，进行Transformer模型的非分布式训练。
 
     ``` bash
-    sh scripts/run_distribute_train_ascend.sh DEVICE_NUM EPOCH_SIZE DATA_PATH RANK_TABLE_FILE CONFIG_PATH
+    bash scripts/run_distribute_train_ascend.sh DEVICE_NUM EPOCH_SIZE DATA_PATH RANK_TABLE_FILE CONFIG_PATH
     ```
 
 **注意**：由于网络输入中有不同句长的数据，所以数据下沉模式不可使用。
@@ -345,7 +345,7 @@ Parameters for learning rate:
 - 运行`process_output.sh`，处理输出标记ids，获得真实翻译结果。
 
     ```bash
-    sh scripts/process_output.sh REF_DATA EVAL_OUTPUT VOCAB_FILE
+    bash scripts/process_output.sh REF_DATA EVAL_OUTPUT VOCAB_FILE
     ```
 
     您将会获得REF_DATA.forbleu和EVAL_OUTPUT.forbleu两个文件来进行BLEU分数计算。
@@ -392,8 +392,8 @@ bash run_infer_310.sh [MINDIR_PATH] [NEED_PREPROCESS] [DEVICE_ID]
 | 参数                | Ascend                                                    |
 | -------------------------- | -------------------------------------------------------------- |
 | 资源                  | Ascend 910；系统 Euler2.8                                                   |
-| 上传日期              | 2020-06-09                                    |
-| MindSpore版本          | 0.5.0-beta                                                     |
+| 上传日期              | 2021-07-05                                    |
+| MindSpore版本          | 1.3.0                                                     |
 | 数据集                    | WMT英-德翻译数据集                                              |
 | 训练参数        | epoch=52, batch_size=96                                        |
 | 优化器                 | Adam                                                           |
@@ -410,8 +410,8 @@ bash run_infer_310.sh [MINDIR_PATH] [NEED_PREPROCESS] [DEVICE_ID]
 | 参数          | Ascend                   |
 | ------------------- | --------------------------- |
 |资源| Ascend 910；系统 Euler2.8  |
-| 上传日期       | 2020-06-09 |
-| MindSpore版本   | 0.5.0-beta                  |
+| 上传日期       | 2021-07-05 |
+| MindSpore版本   | 1.3.0                  |
 | 数据集             | WMT newstest2014            |
 | batch_size          | 1                           |
 | 输出             | BLEU score                  |

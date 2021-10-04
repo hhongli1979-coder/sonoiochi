@@ -27,7 +27,9 @@
 #include "src/cxx_api/tensor/tensor_impl.h"
 #include "src/cxx_api/tensor_utils.h"
 #include "src/common/log_adapter.h"
-#include "src/train/train_session.h"
+#include "src/lite_session.h"
+#include "src/common/file_utils.h"
+#include "src/common/config_file.h"
 
 namespace mindspore {
 using mindspore::lite::RET_ERROR;
@@ -43,17 +45,51 @@ CreateTrainSessionProto *CreateTrainSessionCallbackHolder(CreateTrainSessionProt
 
 Status ModelImpl::Build(const void *model_data, size_t data_size, ModelType model_type,
                         const std::shared_ptr<Context> &ms_context) {
-  lite::Context lite_context;
-  auto status = A2L_ConvertContext(ms_context.get(), &lite_context);
+  context_ = ms_context;
+
+  auto *lite_context = new (std::nothrow) lite::InnerContext();
+  MS_CHECK_TRUE_MSG(lite_context != nullptr, kLiteNullptr, "inner context failed");
+  auto status = A2L_ConvertContext(ms_context.get(), lite_context);
   if (status != kSuccess) {
     return status;
   }
 
-  auto session = std::shared_ptr<session::LiteSession>(
-    session::LiteSession::CreateSession(static_cast<const char *>(model_data), data_size, &lite_context));
+  auto session = std::shared_ptr<session::LiteSession>(CreateLiteSession(lite_context));
   if (session == nullptr) {
     MS_LOG(ERROR) << "Allocate session failed.";
     return kLiteNullptr;
+  }
+
+  auto ret = lite::LiteSession::CreateSessionByBuf(static_cast<const char *>(model_data), data_size, session.get());
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Init session failed";
+    return kLiteError;
+  }
+
+  session_.swap(session);
+  MS_LOG(DEBUG) << "Build model success.";
+  return kSuccess;
+}
+
+Status ModelImpl::Build(const std::string &model_path, ModelType model_type,
+                        const std::shared_ptr<Context> &ms_context) {
+  auto *lite_context = new (std::nothrow) lite::InnerContext();
+  MS_CHECK_TRUE_MSG(lite_context != nullptr, kLiteNullptr, "inner context failed");
+  auto status = A2L_ConvertContext(ms_context.get(), lite_context);
+  if (status != kSuccess) {
+    return status;
+  }
+
+  auto session = std::shared_ptr<session::LiteSession>(CreateLiteSession(lite_context));
+  if (session == nullptr) {
+    MS_LOG(ERROR) << "Allocate session failed.";
+    return kLiteNullptr;
+  }
+
+  auto ret = lite::LiteSession::CreateSessionByPath(model_path, session.get());
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Init session failed";
+    return kLiteError;
   }
 
   session_.swap(session);
@@ -73,8 +109,9 @@ Status ModelImpl::Build() {
     return kLiteNullptr;
   }
 
-  lite::Context model_context;
-  auto status = A2L_ConvertContext(context_.get(), &model_context);
+  auto *lite_context = new (std::nothrow) lite::InnerContext();
+  MS_CHECK_TRUE_MSG(lite_context != nullptr, kLiteNullptr, "inner context failed");
+  auto status = A2L_ConvertContext(context_.get(), lite_context);
   if (status != kSuccess) {
     MS_LOG(ERROR) << "Failed to convert Context to Lite Context";
     return status;
@@ -82,7 +119,7 @@ Status ModelImpl::Build() {
 
   auto create_callback = CreateTrainSessionCallbackHolder();
   if (create_callback != nullptr) {
-    auto session = create_callback(graph_->graph_data_, cfg_, &model_context);
+    auto session = create_callback(graph_->graph_data_, cfg_, lite_context);
     if (session != nullptr) {
       session_ = session;
       MS_LOG(DEBUG) << "Build model success.";
@@ -95,7 +132,8 @@ Status ModelImpl::Build() {
     MS_LOG(ERROR) << "Lite model has been freed.";
     return kLiteError;
   }
-  auto session = std::shared_ptr<session::LiteSession>(session::LiteSession::CreateSession(&model_context));
+
+  auto session = std::shared_ptr<session::LiteSession>(CreateLiteSession(lite_context));
   if (session == nullptr) {
     MS_LOG(ERROR) << "Allocate session failed.";
     return kLiteNullptr;
@@ -128,8 +166,8 @@ Status ModelImpl::RunGraph(const MSKernelCallBack &before, const MSKernelCallBac
     std::vector<MSTensor> inputs = LiteTensorsToMSTensors(before_inputs);
     std::vector<MSTensor> outputs = LiteTensorsToMSTensors(before_outputs);
     MSCallBackParam mscall_param;
-    mscall_param.node_name_ = call_param.node_name;
-    mscall_param.node_type_ = call_param.node_type;
+    mscall_param.node_name = call_param.node_name;
+    mscall_param.node_type = call_param.node_type;
     return before(inputs, outputs, mscall_param);
   };
 
@@ -139,8 +177,8 @@ Status ModelImpl::RunGraph(const MSKernelCallBack &before, const MSKernelCallBac
     std::vector<MSTensor> inputs = LiteTensorsToMSTensors(before_inputs);
     std::vector<MSTensor> outputs = LiteTensorsToMSTensors(before_outputs);
     MSCallBackParam mscall_param;
-    mscall_param.node_name_ = call_param.node_name;
-    mscall_param.node_type_ = call_param.node_type;
+    mscall_param.node_name = call_param.node_name;
+    mscall_param.node_type = call_param.node_type;
     return after(inputs, outputs, mscall_param);
   };
   auto ret = session_->RunGraph(before_call_back, after_call_back);
@@ -148,6 +186,23 @@ Status ModelImpl::RunGraph(const MSKernelCallBack &before, const MSKernelCallBac
 }
 
 bool ModelImpl::IsTrainModel() { return (graph_ && graph_->graph_data_ && graph_->graph_data_->IsTrainModel()); }
+
+Status ModelImpl::LoadConfig(const std::string &config_path) {
+  std::map<std::string, std::string> config_info;
+  int ret = lite::GetSectionInfoFromConfigFile(config_path, CONFIG_FILE_EXECUTION_PLAN, &config_info);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "GetSectionInfoFromConfigFile failed.";
+    return kLiteFileError;
+  }
+
+  if (config_info.empty()) {
+    MS_LOG(WARNING) << "No valid info in config file.";
+    return kSuccess;
+  }
+
+  lite::ParserExecutionPlan(&config_info, &execution_plan_);
+  return kSuccess;
+}
 
 Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs,
                           const MSKernelCallBack &before, const MSKernelCallBack &after) {
@@ -189,6 +244,7 @@ Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
     }
     old_data.push_back(input->data());
     if (input->data_type() == kObjectTypeString) {
+#ifndef STRING_KERNEL_CLIP
       std::vector<int32_t> shape = TruncateShape(user_input.Shape(), input->data_type(), user_input.DataSize(), false);
       if (shape.empty() && !(user_input.Shape().empty())) {
         ResetTensorData(old_data, input_tensors);
@@ -197,6 +253,10 @@ Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
       }
       input->set_shape(shape);
       input->set_data(user_input.MutableData());
+#else
+      MS_LOG(ERROR) << unsupport_string_tensor_log;
+      return kLiteError;
+#endif
     } else {
       if (user_input.MutableData() != input->data()) {
         if (input->Size() != user_input.DataSize()) {
@@ -239,7 +299,6 @@ std::vector<MSTensor> ModelImpl::GetInputs() {
   }
   res.resize(inputs.size());
   for (size_t i = 0; i < inputs.size(); i++) {
-    inputs[i]->MutableData();  // prepare data
     auto impl = std::shared_ptr<MSTensor::Impl>(new (std::nothrow) MSTensor::Impl(inputs[i]));
     if (impl == nullptr || impl->lite_tensor() == nullptr) {
       MS_LOG(ERROR) << "Create tensor failed.";
@@ -291,6 +350,82 @@ std::vector<MSTensor> ModelImpl::GetOutputs() {
     res[i] = tensor;
   }
   return res;
+}
+
+std::vector<MSTensor> ModelImpl::GetGradients() const {
+  std::vector<MSTensor> empty;
+  if (session_ == nullptr) {
+    MS_LOG(ERROR) << "Session is null.";
+    return empty;
+  }
+  auto params = session_->GetGradients();
+  if (params.empty()) {
+    MS_LOG(ERROR) << "No optimizer parameters avelibale.";
+    return empty;
+  }
+  std::vector<MSTensor> res = LiteTensorsToMSTensors(params);
+  return res;
+}
+
+Status ModelImpl::ApplyGradients(const std::vector<MSTensor> &gradients) {
+  if (session_ == nullptr) {
+    MS_LOG(ERROR) << "Session is null.";
+    return kLiteNullptr;
+  }
+  if (gradients.empty()) {
+    MS_LOG(ERROR) << "gradients is null.";
+    return kLiteInputParamInvalid;
+  }
+  std::vector<tensor::MSTensor *> inner_gradients;
+  inner_gradients.resize(gradients.size());
+  for (size_t i = 0; i < gradients.size(); i++) {
+    auto gradient = gradients[i];
+    if (gradient.impl_ == nullptr || gradient.impl_->lite_tensor() == nullptr) {
+      MS_LOG(ERROR) << "gradient tensor " << gradient.Name() << " is null.";
+      return kLiteInputTensorError;
+    }
+    inner_gradients[i] = gradient.impl_->lite_tensor();
+  }
+  auto ret = session_->ApplyGradients(inner_gradients);
+  return static_cast<StatusCode>(ret);
+}
+
+std::vector<MSTensor> ModelImpl::GetOptimizerParams() const {
+  std::vector<MSTensor> empty;
+  if (session_ == nullptr) {
+    MS_LOG(ERROR) << "Session is null.";
+    return empty;
+  }
+  auto params = session_->GetOptimizerParams();
+  if (params.empty()) {
+    MS_LOG(ERROR) << "No optimizer parameters avelibale.";
+    return empty;
+  }
+  std::vector<MSTensor> res = LiteTensorsToMSTensors(params);
+  return res;
+}
+
+Status ModelImpl::SetOptimizerParams(const std::vector<MSTensor> &params) {
+  if (session_ == nullptr) {
+    MS_LOG(ERROR) << "Session is null.";
+    return kLiteNullptr;
+  }
+  if (params.empty()) {
+    MS_LOG(ERROR) << "params is null.";
+    return kLiteInputParamInvalid;
+  }
+  std::vector<tensor::MSTensor *> inner_params;
+  inner_params.resize(params.size());
+  for (size_t i = 0; i < params.size(); i++) {
+    auto param = params[i];
+    if (param.impl_ == nullptr || param.impl_->lite_tensor() == nullptr) {
+      MS_LOG(ERROR) << "Param tensor " << param.Name() << " is null.";
+      return kLiteInputTensorError;
+    }
+    inner_params[i] = param.impl_->lite_tensor();
+  }
+  auto ret = session_->SetOptimizerParams(inner_params);
+  return static_cast<StatusCode>(ret);
 }
 
 MSTensor ModelImpl::GetInputByTensorName(const std::string &name) {
@@ -415,6 +550,24 @@ Status ModelImpl::Resize(const std::vector<MSTensor> &inputs, const std::vector<
   }
   auto ret = session_->Resize(inner_input, truncated_shape);
   return static_cast<StatusCode>(ret);
+}
+
+session::LiteSession *ModelImpl::CreateLiteSession(lite::InnerContext *context) {
+  auto session = new (std::nothrow) lite::LiteSession();
+  if (session == nullptr) {
+    MS_LOG(ERROR) << "create session failed";
+    return nullptr;
+  }
+
+  session->InitExecutionConfig(&execution_plan_);
+
+  auto ret = session->Init(context);
+  if (ret != mindspore::lite::RET_OK) {
+    MS_LOG(ERROR) << "init session failed";
+    delete session;
+    return nullptr;
+  }
+  return session;
 }
 
 }  // namespace mindspore

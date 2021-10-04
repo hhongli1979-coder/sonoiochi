@@ -18,6 +18,7 @@
 #define MINDSPORE_NNACL_FP32_CONV_DEPTHWISE_H_
 
 #include "nnacl/conv_parameter.h"
+#include "nnacl/base/conv_common_base.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -29,8 +30,8 @@ void DepthwiseCenter(float *dst, const float *src, const float *weight, const fl
                      int in_kh_step, int in_kw_step, bool is_relu, bool is_relu6);
 #endif
 
-void ConvDw(float *output_data, const float *input_data, const float *weight_data, const float *bias_data,
-            const ConvParameter *conv_param, int task_id);
+int ConvDw(float *output_data, const float *input_data, const float *weight_data, const float *bias_data,
+           const ConvParameter *conv_param, int task_id);
 
 void InitSlidingParam(SlidingWindowParam *sliding, const ConvParameter *conv_param, int block);
 
@@ -104,7 +105,7 @@ void DepthwiseSWAvxFp32(float *output_data, const float *input_data, const float
 
 void DepthwiseBorderAvxFp32(float *dst, const float *src, const float *weight, const float *bias, int top, int left,
                             int right, const ConvParameter *conv_param, const SlidingWindowParam *sw_param,
-                            DepthwiseSWKernel kernel, int act_type, int ow_bock, int oc_block);
+                            const DepthwiseSWKernel kernel, int act_type, int ow_bock, int oc_block);
 
 void ConvDwFp32Avx3x3(float *output, float **input, const float *weights, const float *bias, size_t channels,
                       size_t output_width, size_t input_stride, size_t relu, size_t relu6);
@@ -123,8 +124,6 @@ void ConvDw3x3Line(float *dst, float **lines, const float *weight, const float *
                    bool relu, bool relu6);
 void ConvDw3x3(float *output_data, float *buffer, const float *input_data, const float *weight_data,
                const float *bias_data, const ConvParameter *conv_param, int start_oh, int end_oh);
-
-bool CheckConvDw1DWinograd(const ConvParameter *conv_param, int thread_num);
 #endif
 
 void ConvDwFp32IndirectRow(float *output, float **input, const float *weights, const float *bias, int channels,

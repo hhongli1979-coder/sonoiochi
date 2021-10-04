@@ -15,22 +15,28 @@
  */
 #include "tools/converter/parser/onnx/onnx_inputs_adjust.h"
 #include <vector>
-#include <algorithm>
 #include <string>
 #include <functional>
+#include <algorithm>
 #include <memory>
 #include "ops/resize.h"
 #include "include/errorcode.h"
+#include "nnacl/op_base.h"
 
 namespace mindspore::lite {
-STATUS OnnxInputAdjust::AddAttrToInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode, int input_num,
-                                       const std::string &attr_name) {
+namespace {
+const std::vector<int> kNH2NCPerm = {0, 3, 1, 2};
+
+STATUS AddAttrToInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode, int input_num,
+                      const std::string &attr_name) {
+  MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(cnode != nullptr);
   if (!opt::CheckInputs(cnode)) {
     MS_LOG(ERROR) << "input is invalid.";
     return lite::RET_INPUT_TENSOR_ERROR;
   }
   auto primitive_c = GetValueNode<PrimitiveCPtr>(cnode->input(0));
+  MS_ASSERT(primitive_c != nullptr);
   MS_LOG(INFO) << "supplement " << attr_name << " attr to input";
   auto value_ptr = primitive_c->GetAttr(attr_name);
   auto inputs = cnode->inputs();
@@ -63,7 +69,7 @@ STATUS OnnxInputAdjust::AddAttrToInput(const FuncGraphPtr &func_graph, const CNo
   return lite::RET_OK;
 }
 
-STATUS OnnxInputAdjust::ReplaceInt64ParameterNode(const FuncGraphPtr &func_graph, const ParameterPtr &param_node) {
+STATUS ReplaceInt64ParameterNode(const FuncGraphPtr &func_graph, const ParameterPtr &param_node) {
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(param_node != nullptr);
   if (param_node->abstract() == nullptr) {
@@ -87,17 +93,19 @@ STATUS OnnxInputAdjust::ReplaceInt64ParameterNode(const FuncGraphPtr &func_graph
   MS_ASSERT(manager != nullptr);
   if (param_node->has_default()) {
     auto default_value = param_node->default_param();
-    if (default_value == nullptr) {
-      MS_LOG(ERROR) << "default data is nullptr.";
-      return lite::RET_NULL_PTR;
-    }
+    MS_ASSERT(default_value != nullptr);
     auto tensor_info = default_value->cast<tensor::TensorPtr>();
     if (tensor_info == nullptr) {
       MS_LOG(ERROR) << "default data is not tensor::Tensor.";
       return lite::RET_NULL_PTR;
     }
     auto param_node_new = opt::BuildParameterNode(func_graph, param_node, tensor_info);
+    if (param_node_new == nullptr) {
+      MS_LOG(ERROR) << "BuildParameterNode failed.";
+      return lite::RET_NULL_PTR;
+    }
     manager->Replace(param_node, param_node_new);
+    func_graph->DropNode(param_node);
   } else {
     // set graph input
     param_node->abstract()->set_type(TypeIdToType(kNumberTypeInt32));
@@ -105,33 +113,17 @@ STATUS OnnxInputAdjust::ReplaceInt64ParameterNode(const FuncGraphPtr &func_graph
   return lite::RET_OK;
 }
 
-STATUS OnnxInputAdjust::AdjustResize(const CNodePtr &cnode) {
-  MS_ASSERT(cnode != nullptr);
-  auto node = cnode->input(0);
-  MS_ASSERT(node != nullptr);
-  auto resize_prim = GetValueNode<std::shared_ptr<ops::Resize>>(node);
-  if (resize_prim == nullptr) {
-    MS_LOG(ERROR) << "cnode is invalid.";
-    return lite::RET_ERROR;
+bool ValidParameterNode(const ParameterPtr &param_node) {
+  MS_ASSERT(param_node != nullptr);
+  if (!param_node->has_default()) {
+    return true;
   }
-  if (resize_prim->GetAttr(ops::kCoordinateTransformMode) == nullptr) {
-    return lite::RET_OK;
-  }
-  if (cnode->inputs().size() > 4 && resize_prim->get_coordinate_transform_mode() == mindspore::HALF_PIXEL) {
-    std::vector<AnfNodePtr> new_resize_inputs;
-    new_resize_inputs.push_back(cnode->inputs()[0]);
-    new_resize_inputs.push_back(cnode->inputs()[1]);
-    new_resize_inputs.push_back(cnode->inputs()[4]);
-    cnode->set_inputs(new_resize_inputs);
-  } else if (cnode->inputs().size() == 4) {
-    auto new_input = cnode->inputs();
-    new_input.erase(new_input.begin() + 2);
-    cnode->set_inputs(new_input);
-  }
-  return lite::RET_OK;
+  auto tensor_info = std::dynamic_pointer_cast<tensor::Tensor>(param_node->default_param());
+  MS_ASSERT(tensor_info != nullptr);
+  return tensor_info->Size() != 0;
 }
 
-STATUS OnnxInputAdjust::ReplaceConstant(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
+STATUS ReplaceConstant(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(cnode != nullptr);
   if (cnode->inputs().empty() || cnode->input(0) == nullptr) {
@@ -174,11 +166,11 @@ STATUS OnnxInputAdjust::ReplaceConstant(const FuncGraphPtr &func_graph, const CN
   return lite::RET_OK;
 }
 
-STATUS OnnxInputAdjust::ReplaceTransposeWithGraphInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
+STATUS ReplaceTransposeWithGraphInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(cnode != nullptr);
-  if (cnode->inputs().size() != 3) {
-    MS_LOG(ERROR) << "onnx transpose input size is 2, now is " << cnode->inputs().size() - 1;
+  if (cnode->inputs().size() != opt::kInputSizeThree) {
+    MS_LOG(ERROR) << "onnx transpose input size is 2, now is " << (cnode->inputs().size() - 1);
     return lite::RET_ERROR;
   }
   auto anf_node = cnode->input(1);
@@ -188,17 +180,22 @@ STATUS OnnxInputAdjust::ReplaceTransposeWithGraphInput(const FuncGraphPtr &func_
     MS_LOG(DEBUG) << "input is not graph input";
     return lite::RET_OK;
   }
-  MS_ASSERT(param_node->abstract() != nullptr && param_node->abstract()->GetShapeTrack() != nullptr);
+  MS_ASSERT(param_node->abstract() != nullptr);
+  if (param_node->abstract()->GetShapeTrack() == nullptr) {
+    MS_LOG(ERROR) << "shape is nullptr.";
+    return lite::RET_ERROR;
+  }
   auto shape_ptr = param_node->abstract()->GetShapeTrack()->cast<abstract::ShapePtr>();
   if (shape_ptr == nullptr) {
     MS_LOG(ERROR) << "shape is nullptr.";
+    return lite::RET_ERROR;
   }
   auto shape_vector = shape_ptr->shape();
-  if (shape_vector.size() != 4) {
+  if (shape_vector.size() != opt::kInputSizeFour) {
     MS_LOG(DEBUG) << "only adjust 4 dims graph input.";
     return lite::RET_OK;
   }
-  auto perm_anf = cnode->input(2);
+  auto perm_anf = cnode->input(opt::kInputIndexTwo);
   auto perm_param = perm_anf->cast<ParameterPtr>();
   if (perm_param == nullptr || !perm_param->has_default() ||
       !utils::isa<tensor::TensorPtr>(perm_param->default_param())) {
@@ -211,15 +208,15 @@ STATUS OnnxInputAdjust::ReplaceTransposeWithGraphInput(const FuncGraphPtr &func_
     return lite::RET_ERROR;
   }
   std::vector<int> perm(perm_value->shape()[0]);
-  if (memcpy_s(perm.data(), perm_value->Size(), perm_value->data_c(), perm_value->Size()) != EOK) {
+  if (memcpy_s(perm.data(), perm_value->shape()[0] * sizeof(int), perm_value->data_c(), perm_value->Size()) != EOK) {
     MS_LOG(ERROR) << "memcpy data failed.";
     return lite::RET_ERROR;
   }
   std::vector<int> transpose_perm;
   std::transform(perm.begin(), perm.end(), std::back_inserter(transpose_perm),
                  [](const int &val) { return val < 0 ? val + 4 : val; });
-  if (transpose_perm[0] == 0 && transpose_perm[1] == 3 && transpose_perm[2] == 1) {
-    auto channel = shape_vector[3];
+  if (transpose_perm == kNH2NCPerm) {
+    auto channel = shape_vector[opt::kInputIndexThree];
     shape_vector.pop_back();
     shape_vector.insert(shape_vector.begin() + 1, channel);
     param_node->abstract()->set_shape(std::make_shared<abstract::Shape>(shape_vector));
@@ -230,27 +227,28 @@ STATUS OnnxInputAdjust::ReplaceTransposeWithGraphInput(const FuncGraphPtr &func_
   return lite::RET_OK;
 }
 
-STATUS OnnxInputAdjust::AdjustStridedSlice(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
+STATUS AdjustStridedSlice(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
+  MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(cnode != nullptr);
   if (!opt::CheckInputs(cnode)) {
     MS_LOG(ERROR) << "input is invalid.";
     return lite::RET_INPUT_TENSOR_ERROR;
   }
-  if (cnode->inputs().size() == 2) {
-    if (AddAttrToInput(func_graph, cnode, 2, "starts") != lite::RET_OK ||
-        AddAttrToInput(func_graph, cnode, 3, "ends") != lite::RET_OK ||
-        AddAttrToInput(func_graph, cnode, 4, "axes") != lite::RET_OK ||
-        AddAttrToInput(func_graph, cnode, 5, "steps") != lite::RET_OK) {
+  if (cnode->inputs().size() == opt::kInputSizeTwo) {
+    if (AddAttrToInput(func_graph, cnode, opt::kInputIndexTwo, "starts") != lite::RET_OK ||
+        AddAttrToInput(func_graph, cnode, opt::kInputIndexThree, "ends") != lite::RET_OK ||
+        AddAttrToInput(func_graph, cnode, opt::kInputIndexFour, "axes") != lite::RET_OK ||
+        AddAttrToInput(func_graph, cnode, opt::kInputIndexFive, "steps") != lite::RET_OK) {
       MS_LOG(ERROR) << "attr to input failed.";
       return lite::RET_ERROR;
     }
-  } else if (cnode->inputs().size() <= 3) {
-    MS_LOG(ERROR) << "onnx slice's input size need to be >2, now is " << cnode->inputs().size() - 1;
+  } else if (cnode->inputs().size() <= opt::kInputSizeThree) {
+    MS_LOG(ERROR) << "onnx slice's input size need to be >2, now is " << (cnode->inputs().size() - 1);
     return lite::RET_INPUT_TENSOR_ERROR;
   }
   int size = 0;
   for (size_t i = 2; i < cnode->inputs().size(); ++i) {
-    const auto &param_node = cnode->input(2)->cast<ParameterPtr>();
+    const auto &param_node = cnode->input(opt::kInputIndexTwo)->cast<ParameterPtr>();
     if (param_node == nullptr || !param_node->has_default()) {
       continue;
     }
@@ -260,12 +258,12 @@ STATUS OnnxInputAdjust::AdjustStridedSlice(const FuncGraphPtr &func_graph, const
       return lite::RET_ERROR;
     }
     auto shape = default_data->shape();
-    size = std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<int>());
+    size = std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<>());
     break;
   }
   auto inputs = cnode->inputs();
   switch (cnode->inputs().size()) {
-    case 4: {
+    case opt::kInputSizeFour: {
       std::vector<int32_t> axes;
       for (int i = 0; i < size; ++i) {
         axes.push_back(i);
@@ -276,7 +274,7 @@ STATUS OnnxInputAdjust::AdjustStridedSlice(const FuncGraphPtr &func_graph, const
       }
       inputs.push_back(new_param_node);
     }
-    case 5: {
+    case opt::kInputSizeFive: {
       std::vector<int32_t> steps;
       for (int i = 0; i < size; ++i) {
         steps.push_back(1);
@@ -296,7 +294,67 @@ STATUS OnnxInputAdjust::AdjustStridedSlice(const FuncGraphPtr &func_graph, const
   return lite::RET_OK;
 }
 
-bool OnnxInputAdjust::Run(const FuncGraphPtr &func_graph) {
+STATUS AdjustResize(const CNodePtr &cnode) {
+  MS_ASSERT(cnode != nullptr);
+  auto node = cnode->input(0);
+  MS_ASSERT(node != nullptr);
+  auto resize_prim = GetValueNode<std::shared_ptr<ops::Resize>>(node);
+  if (resize_prim == nullptr) {
+    MS_LOG(ERROR) << "cnode is invalid.";
+    return lite::RET_ERROR;
+  }
+  if (resize_prim->GetAttr(ops::kCoordinateTransformMode) == nullptr) {
+    return lite::RET_OK;
+  }
+  if (cnode->inputs().size() == opt::kInputSizeFour) {
+    auto new_input = cnode->inputs();
+    new_input.erase(new_input.begin() + opt::kInputIndexTwo);
+    cnode->set_inputs(new_input);
+  } else if (cnode->inputs().size() > opt::kInputSizeFour) {
+    std::vector<AnfNodePtr> new_resize_inputs;
+    new_resize_inputs.push_back(cnode->inputs()[0]);
+    new_resize_inputs.push_back(cnode->inputs()[1]);
+
+    // remove roi and checkout the scale or size as the third input.
+    int shape_index = opt::kInputIndexFour;
+    auto scale_node = cnode->inputs()[opt::kInputIndexThree];
+    auto size_node = cnode->inputs()[opt::kInputIndexFour];
+    MS_ASSERT(scale_node != nullptr);
+    MS_ASSERT(size_node != nullptr);
+    if (scale_node->isa<CNode>() && size_node->isa<CNode>()) {
+      MS_LOG(ERROR) << "One of scale and size should be specified.";
+      return lite::RET_ERROR;
+    } else if ((scale_node->isa<CNode>() && size_node->isa<Parameter>()) ||
+               (scale_node->isa<Parameter>() && size_node->isa<CNode>())) {
+      auto param_node =
+        scale_node->isa<Parameter>() ? scale_node->cast<ParameterPtr>() : size_node->cast<ParameterPtr>();
+      MS_ASSERT(param_node != nullptr);
+      if (ValidParameterNode(param_node)) {
+        MS_LOG(ERROR) << "One of scale and size should be specified.";
+        return lite::RET_ERROR;
+      }
+      shape_index = scale_node->isa<CNode>() ? opt::kInputIndexThree : opt::kInputIndexFour;
+    } else if (scale_node->isa<Parameter>() && size_node->isa<Parameter>()) {
+      auto scale_param = scale_node->cast<ParameterPtr>();
+      auto size_param = size_node->cast<ParameterPtr>();
+      MS_ASSERT(scale_param != nullptr);
+      MS_ASSERT(size_param != nullptr);
+      bool is_scale_valid = ValidParameterNode(scale_param);
+      bool is_size_valid = ValidParameterNode(size_param);
+      if (!(is_scale_valid ^ is_size_valid)) {
+        MS_LOG(ERROR) << "One of scale and size should be specified.";
+        return lite::RET_ERROR;
+      }
+      shape_index = is_scale_valid ? opt::kInputIndexThree : opt::kInputIndexFour;
+    }
+    new_resize_inputs.push_back(cnode->inputs()[shape_index]);
+    cnode->set_inputs(new_resize_inputs);
+  }
+  return lite::RET_OK;
+}
+}  // namespace
+
+bool OnnxInputAdjust::Adjust(const FuncGraphPtr &func_graph) {
   MS_ASSERT(func_graph != nullptr);
   auto manager = Manage(func_graph, true);
   if (manager == nullptr) {

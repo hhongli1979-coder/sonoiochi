@@ -33,7 +33,8 @@
     - [导出mindir模型](#导出mindir模型)
     - [推理过程](#推理过程)
         - [用法](#用法-2)
-        - [结果](#结果-2)
+        - [结果](#结果)
+    - [导出onnx模型与推理](#导出onnx模型与推理)
     - [模型描述](#模型描述)
     - [性能](#性能)
         - [预训练性能](#预训练性能)
@@ -65,7 +66,7 @@ BERT的主干结构为Transformer。对于BERT_base，Transformer包含12个编�
     - 将数据集转换为TFRecord格式。详见[BERT](https://github.com/google-research/bert)代码仓中的create_pretraining_data.py文件，同时下载对应的vocab.txt文件, 如果出现AttributeError: module 'tokenization' has no attribute 'FullTokenizer’，请安装bert-tensorflow。
 - 生成下游任务数据集
     - 下载数据集进行微调和评估，如[CLUENER](https://github.com/CLUEbenchmark/CLUENER2020)、[TNEWS](https://github.com/CLUEbenchmark/CLUE)、[SQuAD v1.1训练集](https://rajpurkar.github.io/SQuAD-explorer/dataset/train-v1.1.json)、[SQuAD v1.1验证集](https://rajpurkar.github.io/SQuAD-explorer/dataset/dev-v1.1.json)等。
-    - 将数据集文件从JSON格式转换为TFRecord格式。详见[BERT](https://github.com/google-research/bert)代码仓中的run_classifier.py文件。
+    - 将数据集文件从JSON格式转换为TFRecord格式。详见[BERT](https://github.com/google-research/bert)代码仓中的run_classifier.py或run_squad.py文件。
 
 # 环境要求
 
@@ -95,17 +96,17 @@ bash scripts/run_distributed_pretrain_ascend.sh /path/cn-wiki-128 /path/hccl.jso
 - 在`finetune_eval_config.py`中设置BERT网络配置和优化器超参。
 
 - 分类任务：在scripts/run_classifier.sh中设置任务相关的超参。
-- 运行`bash scripts/run_classifier.py`，对BERT-base和BERT-NEZHA模型进行微调。
+- 运行`bash scripts/run_classifier.sh`，对BERT-base和BERT-NEZHA模型进行微调。
 
   bash scripts/run_classifier.sh
 
 - NER任务：在scripts/run_ner.sh中设置任务相关的超参。
-- 运行`bash scripts/run_ner.py`，对BERT-base和BERT-NEZHA模型进行微调。
+- 运行`bash scripts/run_ner.sh`，对BERT-base和BERT-NEZHA模型进行微调。
 
   bash scripts/run_ner.sh
 
 - SQUAD任务：在scripts/run_squad.sh中设置任务相关的超参。
--运行`bash scripts/run_squad.py`，对BERT-base和BERT-NEZHA模型进行微调。
+-运行`bash scripts/run_squad.sh`，对BERT-base和BERT-NEZHA模型进行微调。
 
   bash scripts/run_squad.sh
 ```
@@ -124,19 +125,19 @@ bash scripts/run_distributed_pretrain_for_gpu.sh 8 40 /path/cn-wiki-128
 - 在`finetune_eval_config.py`中设置BERT网络配置和优化器超参。
 
 - 分类任务：在scripts/run_classifier.sh中设置任务相关的超参。
-- 运行`bash scripts/run_classifier.py`，对BERT-base和BERT-NEZHA模型进行微调。
+- 运行`bash scripts/run_classifier.sh`，对BERT-base和BERT-NEZHA模型进行微调。
 
   bash scripts/run_classifier.sh
 
 - NER任务：在scripts/run_ner.sh中设置任务相关的超参。
-- 运行`bash scripts/run_ner.py`，对BERT-base和BERT-NEZHA模型进行微调。
+- 运行`bash scripts/run_ner.sh`，对BERT-base和BERT-NEZHA模型进行微调。
 
   bash scripts/run_ner.sh
 
-- SQUAD任务：在scripts/run_squad.sh中设置任务相关的超参。
--运行`bash scripts/run_squad.py`，对BERT-base和BERT-NEZHA模型进行微调。
+- SQUAD任务：在scripts/run_squad_gpu.sh中设置任务相关的超参。
+-运行`bash scripts/run_squad_gpu.sh`，对BERT-base和BERT-NEZHA模型进行微调。
 
-  bash scripts/run_squad.sh
+  bash scripts/run_squad_gpu.sh
 ```
 
 - 在ModelArts上运行(如果你想在modelarts上运行，可以参考以下文档 [modelarts](https://support.huaweicloud.com/modelarts/))
@@ -266,7 +267,8 @@ For example, the schema file of cn-wiki-128 dataset for pretraining shows as fol
         --README.md
     ├─run_classifier.sh                       # Ascend或GPU设备上单机分类器任务shell脚本
     ├─run_ner.sh                              # Ascend或GPU设备上单机NER任务shell脚本
-    ├─run_squad.sh                            # Ascend或GPU设备上单机SQUAD任务shell脚本
+    ├─run_squad.sh                            # Ascend设备上单机SQUAD任务shell脚本
+    ├─run_squad_gpu.sh                        # GPU设备上单机SQUAD任务shell脚本
     ├─run_standalone_pretrain_ascend.sh       # Ascend设备上单机预训练shell脚本
     ├─run_distributed_pretrain_ascend.sh      # Ascend设备上分布式预训练shell脚本
     ├─run_distributed_pretrain_gpu.sh         # GPU设备上分布式预训练shell脚本
@@ -613,10 +615,12 @@ bash scripts/squad.sh
 
 ## 导出mindir模型
 
+由于预训练模型通常没有应用场景，需要经过下游任务的finetune之后才能使用，所以当前仅支持使用下游任务模型和yaml配置文件进行export操作。
+
 - 在本地导出
 
 ```shell
-python export.py --config_path [../../*.yaml] --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+python export.py --config_path [../../*.yaml] --export_ckpt_file [CKPT_PATH] --export_file_name [FILE_NAME] --file_format [FILE_FORMAT]
 ```
 
 - 在ModelArts上导出
@@ -647,7 +651,7 @@ python export.py --config_path [../../*.yaml] --ckpt_file [CKPT_PATH] --file_nam
 # 你将在{Output file path}下看到 'bert_ner.mindir'文件
 ```
 
-参数`ckpt_file` 是必需的，`EXPORT_FORMAT` 必须在 ["AIR", "MINDIR"]中进行选择。
+参数`export_ckpt_file` 是必需的，`file_format` 必须在 ["AIR", "MINDIR"]中进行选择。
 
 ## 推理过程
 
@@ -672,6 +676,31 @@ bash run_infer_310.sh [MINDIR_PATH] [LABEL_PATH] [DATA_FILE_PATH] [DATASET_FORMA
 F1 0.931243
 ```
 
+## 导出onnx模型与推理
+
+当前已支持导出bert分类任务的ONNX模型, 并可通过ONNXRuntime等第三方工具加载ONNX进行推理。
+
+- 导出ONNX
+
+```shell
+python export.py --config_path [../../task_classifier_config.yaml] --file_format ["ONNX"] --export_ckpt_file [CKPT_PATH] --num_class [NUM_CLASS] --export_file_name [EXPORT_FILE_NAME]
+```
+
+`CKPT_PATH`为必选项, 是某个分类任务模型训练完毕的ckpt文件路径。
+`NUM_CLASS`为必选项, 是该分类任务模型的类别数。
+`EXPORT_FILE_NAME`为可选项, 是导出ONNX模型的名字, 如果未设置则ONNX模型会以默认名保存在当前目录下。
+
+运行结束后, 当前文件目录下会保存bert该分类任务模型的ONNX模型。
+
+- 加载ONNX并推理
+
+```shell
+python run_eval_onnx.py --config_path [../../task_classifier_config.yaml] --eval_data_file_path [EVAL_DATA_FILE_PATH] --export_file_name [EXPORT_FILE_NAME]
+```
+
+`EVAL_DATA_FILE_PATH`为必选项, 是该分类任务所用数据集的eval数据。
+`EXPORT_FILE_NAME`为可选项, 是导出ONNX步骤中ONNX的模型名, 此处用于加载指定ONNX模型进行推理。
+
 ## 模型描述
 
 ## 性能
@@ -682,54 +711,54 @@ F1 0.931243
 | -------------------------- | ---------------------------------------------------------- | ------------------------- |
 | 模型版本              | BERT_base                                                      | BERT_base                  |
 | 资源                   |Ascend 910；CPU 2.60GHz，192核；内存 755GB；系统 Euler2.8              || NV SMX2 V100-32G          |
-| 上传日期              | 2020-08-22                                           | 2020-05-06      |
-| MindSpore版本          | 0.6.0                                                      | 0.3.0                     |
-| 数据集                    | cn-wiki-128(4000w)                                                | ImageNet               |
-| 训练参数        | src/gd_config.py                                           | src/gd_config.py          |
-| 优化器                  | Lamb                                                       | Momentum                  |
+| 上传日期              | 2021-07-05                                           | 2021-07-05      |
+| MindSpore版本          | 1.3.0                                                      | 1.3.0                     |
+| 数据集                    | cn-wiki-128(4000w)                                                | cn-wiki-128               |
+| 训练参数        | pretrain_config.yaml                                           | pretrain_config.yaml          |
+| 优化器                  | Lamb                                                       | Lamb                  |
 | 损失函数             | SoftmaxCrossEntropy                                        | SoftmaxCrossEntropy       |
 | 输出              | 概率                                                |                   |
 | 轮次                      | 40                                                         |                           |                      |
-| Batch_size | 256*8 | 130（8卡） | |
+| Batch_size | 256*8 | 32*8 |
 | 损失                       | 1.7                                                        | 1.913                 |
-| 速度                      | 340毫秒/步                                               | 1.913            |
-| 总时长                 | 73小时                              |                             |
+| 速度                      | 284毫秒/步                                               |180毫秒/步             |
+| 总时长                 | 63小时                              |                             |
 | 参数（M）                 | 110                                                        |                        |
 | 微调检查点 | 1.2G（.ckpt文件）                                           |                   |
 
-| 参数                  | Ascend                                                     | GPU                       |
-| -------------------------- | ---------------------------------------------------------- | ------------------------- |
-| 模型版本              | BERT_NEZHA                                                      | BERT_NEZHA                  |
-| 资源                   | Ascend 910；CPU 2.60GHz，192核；内存 755GB；系统 Euler2.8               || NV SMX2 V100-32G          |
-| 上传日期              | 2020-08-20                                           | 2020-05-06      |
-| MindSpore版本          | 0.6.0                                                      | 0.3.0                     |
-| 数据集                    | cn-wiki-128(4000w)                                                | ImageNet               |
-| 训练参数        | src/config.py                                           | src/config.py          |
-| 优化器                  | Lamb                                                        | Momentum                 |
-| 损失函数             | SoftmaxCrossEntropy                                        | SoftmaxCrossEntropy       |
-| 输出              | 概率                                                |                  |
-| 轮次                      | 40                                                         |                           |                      |
-| Batch_size | 96*8 | 130（8卡） |
-| 损失                       | 1.7                                                        | 1.913                 |
-| 速度                      | 360毫秒/步                                               | 1.913            |
-| 总时长                 | 200小时                              |
-| 参数（M）                 | 340                                                        |                            |
-| 微调检查点 | 3.2G（.ckpt文件）                                           |                     |
+| 参数                  | Ascend                                                     |
+| -------------------------- | ---------------------------------------------------------- |
+| 模型版本              | BERT_NEZHA                                                      |
+| 资源                   | Ascend 910；CPU 2.60GHz，192核；内存 755GB；系统 Euler2.8               |
+| 上传日期              | 2021-07-05                                           |
+| MindSpore版本          | 1.3.0                                                      |
+| 数据集                    | cn-wiki-128(4000w)                                                |
+| 训练参数        | pretrain_config.yaml                                           |
+| 优化器                  | Lamb                                                        |
+| 损失函数             | SoftmaxCrossEntropy                                        |
+| 输出              | 概率                                                |
+| 轮次                      | 40                                                         |
+| Batch_size | 96*8 |
+| 损失                       | 1.7                                                        |
+| 速度                      | 320毫秒/步                                               |
+| 总时长                 | 180小时                              |
+| 参数（M）                 | 340                                                        |
+| 微调检查点 | 3.2G（.ckpt文件）                                           |
 
 #### 推理性能
 
-| 参数                 | Ascend                        | GPU                       |
-| -------------------------- | ----------------------------- | ------------------------- |
-| 模型版本              |                               |                           |
-| 资源                   | Ascend 910；系统 Euler2.8                    | NV SMX2 V100-32G          |
-| 上传日期              | 2020-08-22                    | 2020-05-22                |
-| MindSpore版本         | 0.6.0                         | 0.2.0                     |
-| 数据集 | cola，1.2W | ImageNet, 1.2W |
-| batch_size          | 32（单卡）                        | 130（8卡）                   |
-| 准确率 | 0.588986 | ACC1[72.07%] ACC5[90.90%] |
-| 速度                      | 59.25毫秒/步                              |                           |
-| 总时长                 | 15分钟                              |                           |
-| 推理模型 | 1.2G（.ckpt文件）              |                           |
+| 参数                 | Ascend                        |
+| -------------------------- | ----------------------------- |
+| 模型版本              |                               |
+| 资源                   | Ascend 910；系统 Euler2.8                    |
+| 上传日期              | 2021-07-05                    |
+| MindSpore版本         | 1.3.0                         |
+| 数据集 | cola，1.2W |
+| batch_size          | 32（单卡）                        |
+| 准确率 | 0.588986 |
+| 速度                      | 59.25毫秒/步                              |
+| 总时长                 | 15分钟                              |
+| 推理模型 | 1.2G（.ckpt文件）              |
 
 # 随机情况说明
 
@@ -744,3 +773,13 @@ run_pretrain.py中设置了随机种子，确保分布式训练中每个节点�
 # ModelZoo主页
 
 请浏览官网[主页](https://gitee.com/mindspore/mindspore/tree/master/model_zoo)。
+
+# FAQ
+
+优先参考[ModelZoo FAQ](https://gitee.com/mindspore/mindspore/tree/master/model_zoo#FAQ)来查找一些常见的公共问题。
+
+- **Q: 运行过程中发生持续溢出怎么办？**
+  **A**： 持续溢出通常是因为使用了较高的学习率导致训练不收敛。可以考虑修改yaml配置文件中的参数，调低`learning_rate`来降低初始学习率或提高`power`加速学习率衰减。
+
+- **Q: 运行报错shape不匹配是什么问题？**
+  **A**： Bert模型中的shape不匹配通常是因为模型参数配置和使用的数据集规格不匹配，主要是句长问题，可以考虑修改`seq_length`参数来匹配所使用的具体数据集。改变该参数不影响权重的规格，权重的规格仅与`max_position_embeddings`参数有关。

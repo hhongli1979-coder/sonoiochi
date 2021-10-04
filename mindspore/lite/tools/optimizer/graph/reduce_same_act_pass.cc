@@ -23,6 +23,9 @@
 
 namespace mindspore {
 namespace opt {
+namespace {
+constexpr size_t kMinUsersSize = 2;
+}
 bool ReduceSameActPass::Run(const FuncGraphPtr &func_graph) {
   auto node_list = TopoSort(func_graph->get_return());
   auto manager = Manage(func_graph, true);
@@ -37,14 +40,14 @@ bool ReduceSameActPass::Run(const FuncGraphPtr &func_graph) {
       continue;
     }
     auto cur_node_users = func_graph->manager()->node_users()[node];
-    if (cur_node_users.size() < 2) {
+    if (cur_node_users.size() < kMinUsersSize) {
       continue;
     }
 
     // OrderedMap<AnfNodePtr, AnfNodeIndexSet>
     // OrderedSet<std::pair<AnfNodePtr, int>
     int relu_count = 0;
-    AnfNodePtr relu_anf_node_ptr;
+    AnfNodePtr relu_anf_node_ptr = nullptr;
     for (const auto &node_user : cur_node_users) {
       if (!CheckPrimitiveType(node_user.first, prim::kPrimActivation)) {
         continue;

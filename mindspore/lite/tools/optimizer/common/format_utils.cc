@@ -39,6 +39,7 @@
 #include "ops/fusion/div_fusion.h"
 #include "ops/fusion/max_pool_fusion.h"
 #include "ops/fusion/mul_fusion.h"
+#include "ops/fusion/pad_fusion.h"
 #include "ops/fusion/pow_fusion.h"
 #include "ops/fusion/prelu_fusion.h"
 #include "ops/fusion/slice_fusion.h"
@@ -64,6 +65,7 @@
 #include "ops/split.h"
 #include "ops/strided_slice.h"
 #include "tools/anf_exporter/fetch_content.h"
+#include "nnacl/op_base.h"
 
 namespace mindspore {
 namespace opt {
@@ -98,47 +100,41 @@ static const std::unordered_map<std::string, std::vector<size_t>> NHWCOpMap = {
 
 static const std::unordered_map<std::string, std::vector<size_t>> NCHWOpMap = {{ops::kNameInstanceNorm, {1}}};
 
-// a certain op whose input's format is not fixed.
-static const std::vector<std::string> DynamicFormatOpList = {
-  ops::kNameEltwise,      ops::kNameActivation, ops::kNameConcat,  ops::kNameDivFusion,      ops::kNamePowFusion,
-  ops::kNameStridedSlice, ops::kNameAddFusion,  ops::kNameAddN,    ops::kNameSplit,          ops::kNameSliceFusion,
-  ops::kNameCrop,         ops::kNameMulFusion,  ops::kNameMaximum, ops::kNameActivationGrad, ops::kNameQuantDTypeCast};
-
-static const std::unordered_map<int, int> NC2NHAxisMap = {{0, 0}, {1, 3}, {2, 1}, {3, 2}};
+// a certain op whose input's format is not fixed, bool value determines whether the op has axis attribute or not.
+static const std::unordered_map<std::string, bool> DynamicFormatOpList = {
+  {ops::kNameAddN, false},          {ops::kNameCrop, true},         {ops::kNameSplit, true},
+  {ops::kNameConcat, true},         {ops::kNameEltwise, false},     {ops::kNameMaximum, false},
+  {ops::kNameAddFusion, false},     {ops::kNameDivFusion, false},   {ops::kNameMulFusion, false},
+  {ops::kNamePadFusion, false},     {ops::kNamePowFusion, false},   {ops::kNameActivation, false},
+  {ops::kNameSliceFusion, true},    {ops::kNameStridedSlice, true}, {ops::kNameActivationGrad, false},
+  {ops::kNameQuantDTypeCast, false}};
 
 const std::unordered_map<std::string, std::vector<size_t>> &GetNHWCOpMap() { return NHWCOpMap; }
 const std::unordered_map<std::string, std::vector<size_t>> &GetNCHWOpMap() { return NCHWOpMap; }
-const std::unordered_map<int, int> &GetNC2NHAxisMap() { return NC2NHAxisMap; }
-const std::vector<std::string> &GetDynamicFormatOpList() { return DynamicFormatOpList; }
-
-Format GetFormat(const CNodePtr &cnode) {
-  MS_ASSERT(cnode != nullptr);
-  auto prim_node = cnode->input(0);
-  MS_ASSERT(prim_node != nullptr);
-  auto prim = GetValueNode<PrimitivePtr>(prim_node);
-  MS_ASSERT(prim != nullptr);
-  Format format = NHWC;
-  if (prim->GetAttr(ops::kFormat) != nullptr) {
-    format = static_cast<Format>(GetValue<int64_t>(prim->GetAttr(ops::kFormat)));
-  }
-  return format;
+bool IsDynamicFormatOp(const std::string &op_type) {
+  return DynamicFormatOpList.find(op_type) != DynamicFormatOpList.end();
+}
+bool IsDynamicFormatOpWithAxis(const std::string &op_type) {
+  auto iter = DynamicFormatOpList.find(op_type);
+  return iter != DynamicFormatOpList.end() && iter->second;
 }
 
 STATUS GetTransposePerm(const CNodePtr &cnode, std::vector<int> *perm) {
-  MS_ASSERT(perm_node != nullptr);
-  if (cnode->size() != 3) {
+  MS_CHECK_TRUE_RET(cnode != nullptr, lite::RET_NULL_PTR);
+  MS_CHECK_TRUE_RET(perm != nullptr, lite::RET_NULL_PTR);
+  if (cnode->size() != kInputSizeThree) {
     MS_LOG(ERROR) << "transpose op input size must be three.";
     return lite::RET_ERROR;
   }
-  if (utils::isa<CNodePtr>(cnode->input(2))) {
+  if (utils::isa<CNodePtr>(cnode->input(kInputIndexTwo))) {
     return lite::RET_OK;
   }
   lite::DataInfo data_info;
   int status;
-  if (utils::isa<ParameterPtr>(cnode->input(2))) {
-    status = lite::FetchDataFromParameterNode(cnode, 2, lite::converter::FmkType_MS, false, &data_info);
+  if (utils::isa<ParameterPtr>(cnode->input(kInputIndexTwo))) {
+    status = lite::FetchDataFromParameterNode(cnode, kInputIndexTwo, converter::kFmkTypeMs, false, &data_info);
   } else {
-    status = lite::FetchDataFromValueNode(cnode, 2, lite::converter::FmkType_MS, false, &data_info);
+    status = lite::FetchDataFromValueNode(cnode, kInputIndexTwo, converter::kFmkTypeMs, false, &data_info);
   }
   if (status != lite::RET_OK) {
     MS_LOG(ERROR) << "fetch transpose perm data failed.";
@@ -175,6 +171,10 @@ void RemoveIfMonad(const CNodePtr &cnode) {
 }
 
 bool IsMonadNode(const AnfNodePtr &node) {
+  if (node == nullptr) {
+    MS_LOG(ERROR) << "input parameter is nullptr.";
+    return false;
+  }
   if (!utils::isa<ValueNodePtr>(node)) {
     return false;
   }
@@ -184,6 +184,12 @@ bool IsMonadNode(const AnfNodePtr &node) {
     return true;
   }
   return false;
+}
+
+bool IsSpecialType(const CNodePtr &cnode) {
+  return CheckPrimitiveType(cnode, prim::kPrimTupleGetItem) || CheckPrimitiveType(cnode, prim::kPrimDepend) ||
+         CheckPrimitiveType(cnode, prim::kPrimMakeTuple) || CheckPrimitiveType(cnode, kPrimMakeTupleV2) ||
+         CheckPrimitiveType(cnode, prim::kPrimReturn);
 }
 }  // namespace opt
 }  // namespace mindspore

@@ -54,7 +54,7 @@ class TrainSession : virtual public lite::LiteSession {
   int CompileGraph(lite::Model *model) override;
   virtual int CompileTrainGraph(std::shared_ptr<Model> model);
 
-  virtual int Init(const Context *context, const TrainCfg *train_cfg);
+  virtual int Init(InnerContext *context, const TrainCfg *train_cfg);
 
   int Train() override;
   int Eval() override;
@@ -62,6 +62,10 @@ class TrainSession : virtual public lite::LiteSession {
   bool IsEval() override { return !train_mode_; }
   int SetLearningRate(float learning_rate) override;
   float GetLearningRate() override;
+  std::vector<tensor::MSTensor *> GetGradients() const override;
+  std::vector<tensor::MSTensor *> GetOptimizerParams() const override;
+  int SetOptimizerParams(const std::vector<tensor::MSTensor *> &params) override;
+  int ApplyGradients(const std::vector<tensor::MSTensor *> &gradients) override;
   int SetupVirtualBatch(int virtual_batch_multiplier, float lr = -1.0f, float momentum = -1.0f) override;
 
   void BindThread(bool if_bind) override { return lite::LiteSession::BindThread(if_bind); }
@@ -80,9 +84,7 @@ class TrainSession : virtual public lite::LiteSession {
   mindspore::tensor::MSTensor *GetOutputByTensorName(const std::string &tensor_name) const override {
     return lite::LiteSession::GetOutputByTensorName(tensor_name);
   }
-  int Resize(const std::vector<tensor::MSTensor *> &inputs, const std::vector<std::vector<int>> &dims) override {
-    return lite::RET_ERROR;
-  }
+  int Resize(const std::vector<tensor::MSTensor *> &inputs, const std::vector<std::vector<int>> &dims) override;
 
   std::vector<tensor::MSTensor *> GetPredictions() const override {
     std::vector<tensor::MSTensor *> outputs;
@@ -91,11 +93,18 @@ class TrainSession : virtual public lite::LiteSession {
     }
     return outputs;
   }
-  int Export(const std::string &fb_name, ModelType model_type, QuantizationType quant_type, FormatType) override;
+  int Export(const std::string &fb_name, ModelType model_type, QuantizationType quant_type, FormatType,
+             std::vector<std::string> out_put_tensor_name = {}) override;
 
   std::vector<tensor::MSTensor *> GetFeatureMaps() const override;
 
   int UpdateFeatureMaps(const std::vector<tensor::MSTensor *> &features_map) override;
+  int FindUseInTensorKernel(std::vector<kernel::LiteKernel *> *use_in_tensor_kernels,
+                            const std::vector<lite::Tensor *> &kernel_in_tensors,
+                            const std::vector<kernel::LiteKernel *> &inference_kernels);
+  int FindExportKernels(std::vector<kernel::LiteKernel *> *export_kernels,
+                        const std::vector<std::string> &export_output_tensor_names,
+                        const std::vector<kernel::LiteKernel *> &inference_kernels);
 
  protected:
   int AllocWorkSpace();
@@ -108,7 +117,7 @@ class TrainSession : virtual public lite::LiteSession {
   virtual std::vector<CreatorOp> ReplaceOps();
   virtual void RestoreOps(const std::vector<CreatorOp> &restore);
   virtual void CompileTrainKernels();
-  virtual void CompileInferenceKernels();
+  virtual int CompileInferenceKernels();
   virtual void CompileOptimizedKernels();
   virtual void CompileTrainOutputs();
   virtual void CompileEvalOutputs();
@@ -147,6 +156,7 @@ class TrainSession : virtual public lite::LiteSession {
   void FreeRestoreTensors();
   bool AllInputsNeedScale(kernel::LiteKernel *kernel);
   void FreeWorkSpace();
+  int AllocTensors(const std::vector<kernel::LiteKernel *> &kernels);
 
   std::map<Tensor *, Tensor *> restored_origin_tensors_;
   int virtual_batch_idx_ = 0;
@@ -155,6 +165,8 @@ class TrainSession : virtual public lite::LiteSession {
   void *workspace_ = nullptr;
   SchedCallBack sched_mix_precision_callback_;
   bool train_mode_ = false;
+  void *tensors_data_ = nullptr;
+  std::shared_ptr<Allocator> allocator_;
 };
 
 }  // namespace lite

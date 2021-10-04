@@ -73,7 +73,7 @@ In both datasets, the timestamp is represented in seconds since midnight Coordin
 
 ## Mixed Precision
 
-The [mixed precision](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/enable_mixed_precision.html) training method accelerates the deep learning neural network training process by using both the single-precision and half-precision data formats, and maintains the network precision achieved by the single-precision training at the same time. Mixed precision training can accelerate the computation process, reduce memory usage, and enable a larger model or batch size to be trained on specific hardware.
+The [mixed precision](https://www.mindspore.cn/docs/programming_guide/en/master/enable_mixed_precision.html) training method accelerates the deep learning neural network training process by using both the single-precision and half-precision data formats, and maintains the network precision achieved by the single-precision training at the same time. Mixed precision training can accelerate the computation process, reduce memory usage, and enable a larger model or batch size to be trained on specific hardware.
 For FP16 operators, if the input data type is FP32, the backend of MindSpore will automatically handle it with reduced precision. Users could check the reduced-precision operators by enabling INFO log and then searching ‘reduce precision’.
 
 # [Environment Requirements](#contents)
@@ -94,14 +94,20 @@ After installing MindSpore via the official website, you can start training and 
 #run data process
 bash scripts/run_download_dataset.sh
 
-# run training example
+# run training example on Ascend
 bash scripts/run_train.sh
 
-# run distributed training example
-sh scripts/run_train.sh rank_table.json
+# run training example on GPU
+bash scripts/run_train_gpu.sh
 
-# run evaluation example
-sh run_eval.sh
+# run distributed training example
+bash scripts/run_train.sh rank_table.json
+
+# run evaluation example on Ascend
+bash run_eval.sh
+
+# run evaluation example on GPU
+bash run_eval_gpu.sh
 ```
 
 If you want to run in modelarts, please check the official documentation of [modelarts](https://support.huaweicloud.com/modelarts/), and you can start training and evaluation as follows:
@@ -158,9 +164,11 @@ If you want to run in modelarts, please check the official documentation of [mod
     │   ├──ascend_distributed_launcher
     │       ├──__init__.py                      // init file
     │       ├──get_distribute_pretrain_cmd.py   // create distribute shell script
-    │   ├──run_train.sh                    // shell script for train
+    │   ├──run_train.sh                    // shell script for train on Ascend
     │   ├──run_distribute_train.sh         // shell script for distribute train
-    │   ├──run_eval.sh                     // shell script for evaluation
+    │   ├──run_eval.sh                     // shell script for evaluation on Ascend
+    │   ├──run_train_gpu.sh                // shell script for train on GPU
+    │   ├──run_eval_gpu.sh                 // shell script for evaluation on GPU
     │   ├──run_download_dataset.sh         // shell script for dataget and process
     │   ├──run_transfer_ckpt_to_air.sh     // shell script for transfer model style
     ├── src
@@ -204,8 +212,16 @@ Parameters for both training and evaluation can be set in config.py.
 
 ### Training
 
+- on Ascend
+
   ```python
   bash scripts/run_train.sh
+  ```
+
+- on GPU
+
+  ```python
+  bash scripts/run_train_gpu.sh
   ```
 
   The python command above will run in the background, you can view the results through the file `train.log`. After training, you'll get some checkpoint files under the script folder by default. The loss value will be achieved as follows:
@@ -230,7 +246,7 @@ Parameters for both training and evaluation can be set in config.py.
   Before running the command below, please check the checkpoint path used for evaluation. Please set the checkpoint path to be the absolute full path, e.g., "checkpoint/ncf-125_390.ckpt".
 
   ```python
-  sh scripts/run_eval.sh
+  bash scripts/run_eval.sh
   ```
 
   The above python command will run in the background. You can view the results through the file "eval.log". The accuracy of the test dataset will be as follows:
@@ -238,6 +254,14 @@ Parameters for both training and evaluation can be set in config.py.
   ```python
   # grep "accuracy: " eval.log
   HR:0.6846,NDCG:0.410
+  ```
+
+- evaluation on ml-1m dataset when running on GPU
+
+  For details, see the above contents `evaluation on ml-1m dataset when running on Ascend`.
+
+  ```python
+  bash scripts/run_eval_gpu.sh
   ```
 
 ## Inference Process
@@ -277,19 +301,19 @@ Inference result is saved in current path, you can find result like this in acc.
 
 ### Evaluation Performance
 
-| Parameters                 | Ascend                                                       |
-| -------------------------- | ------------------------------------------------------------ |
-| Model Version              | NCF                                                 |
-| Resource                   | Ascend 910; CPU 2.60GHz, 56cores; Memory 314G; OS Euler2.8             |
-| uploaded Date              | 10/23/2020 (month/day/year)                                  |
-| MindSpore Version          | 1.0.0                                                |
-| Dataset                    | ml-1m                                                        |
-| Training Parameters        | epoch=25, steps=19418, batch_size = 256, lr=0.00382059       |
-| Optimizer                  | GradOperation                                                |
-| Loss Function              | Softmax Cross Entropy                                        |
-| outputs                    | probability                                                  |
-| Speed                      | 1pc: 0.575 ms/step                                          |
-| Total time                 | 1pc: 5 mins                       |
+| Parameters                 | Ascend                                                       | GPU                                                       |
+| -------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------ |
+| Model Version              | NCF                                                 | NCF                                                 |
+| Resource                   | Ascend 910; CPU 2.60GHz, 56cores; Memory 314G; OS Euler2.8             | NV SMX2 V100-32G             |
+| uploaded Date              | 10/23/2020 (month/day/year)                                  | 08/28/2021 (month/day/year)                                  |
+| MindSpore Version          | 1.0.0                                                | 1.4.0                                                |
+| Dataset                    | ml-1m                                                        | ml-1m                                                        |
+| Training Parameters        | epoch=25, steps=19418, batch_size = 256, lr=0.00382059       | epoch=25, steps=19418, batch_size = 256, lr=0.00382059       |
+| Optimizer                  | GradOperation                                                | GradOperation                                                |
+| Loss Function              | Softmax Cross Entropy                                        | Softmax Cross Entropy                                        |
+| outputs                    | probability                                                  | probability                                                  |
+| Speed                      | 1pc: 0.575 ms/step                                          | 1pc: 2.5 ms/step                                          |
+| Total time                 | 1pc: 5 mins                       | 1pc: 25 mins                       |
 
 ### Inference Performance
 
@@ -310,7 +334,7 @@ Inference result is saved in current path, you can find result like this in acc.
 
 If you need to use the trained model to perform inference on multiple hardware platforms, such as Ascend 910 or Ascend 310, you can refer to this [Link](https://www.mindspore.cn/docs/programming_guide/en/master/multi_platform_inference.html). Following the steps below, this is a simple example:
 
-<https://www.mindspore.cn/tutorial/inference/en/master/multi_platform_inference.html>
+<https://www.mindspore.cn/docs/programming_guide/en/master/multi_platform_inference.html>
 
   ```python
   # Load unseen dataset for inference

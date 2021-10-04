@@ -27,6 +27,10 @@
 #include "utils/log_adapter.h"
 #include "runtime/device/executor/dynamic_kernel.h"
 
+#ifdef _MSC_VER
+#undef OPAQUE
+#endif
+
 namespace mindspore {
 enum KernelType : int {
   UNKNOWN_KERNEL_TYPE = 0,
@@ -128,24 +132,23 @@ class KernelPack {
   KernelPack() : json_(nullptr), kernel_(nullptr) {}
   KernelPack(const KernelPack &) = default;
   KernelJsonInfo kernel_json_info() const;
-  bool LoadKernelMeta(const std::string &json_f, const std::string &processor);
+  bool LoadKernelMeta(const std::string &json_f);
   bool ReadFromJsonFile(const std::string &json_f, const std::string &processor);
-  const std::string Serialize() const;
   const FlexArray *GetJson() const { return json_; }
   const FlexArray *GetKernel() const { return kernel_; }
   ~KernelPack() {
-    if (json_) {
+    if (json_ != nullptr) {
       delete[] json_;
       json_ = nullptr;
     }
-    if (kernel_) {
+    if (kernel_ != nullptr) {
       delete[] kernel_;
       kernel_ = nullptr;
     }
   }
 
  private:
-  bool ReadFromJsonFileHelper(std::ifstream &kernelbin);
+  bool ReadFromJsonFileHelper(std::ifstream &kernel_bin);
   void ParseKernelJson(const nlohmann::json &js);
   KernelJsonInfo kernel_json_info_;
   FlexArray *json_;
@@ -186,11 +189,22 @@ class KernelMod {
   void set_unique_name(const std::string &unique_name) { unique_name_ = unique_name; }
   void set_fullname(const std::string &fullname) { fullname_ = fullname; }
   void set_is_monad(bool is_monad) { is_monad_ = is_monad; }
+  void set_inputs_addr(const std::vector<AddressPtr> &addr) { inputs_addr_ = addr; }
+  void set_workspaces_addr(const std::vector<AddressPtr> &addr) { workspaces_addr_ = addr; }
+  void set_outputs_addr(const std::vector<AddressPtr> &addr) { outputs_addr_ = addr; }
+  const std::vector<AddressPtr> &GetInputsAddr() { return inputs_addr_; }
+  const std::vector<AddressPtr> &GetWorkSpacesAddr() { return workspaces_addr_; }
+  const std::vector<AddressPtr> &GetOutputsAddr() { return outputs_addr_; }
 
  protected:
   std::string unique_name_;
   std::string fullname_;
   bool is_monad_{false};
+
+ private:
+  std::vector<AddressPtr> inputs_addr_;
+  std::vector<AddressPtr> workspaces_addr_;
+  std::vector<AddressPtr> outputs_addr_;
 };
 using KernelModPtr = std::shared_ptr<KernelMod>;
 }  // namespace kernel

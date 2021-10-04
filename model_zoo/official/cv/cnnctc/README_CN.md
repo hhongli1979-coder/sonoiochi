@@ -95,7 +95,7 @@ python src/preprocess_dataset.py
 
 ## 混合精度
 
-采用[混合精度](https://www.mindspore.cn/tutorial/training/zh-CN/master/advanced_use/enable_mixed_precision.html)的训练方法使用支持单精度和半精度数据来提高深度学习神经网络的训练速度，同时保持单精度训练所能达到的网络精度。混合精度训练提高计算速度、减少内存使用的同时，支持在特定硬件上训练更大的模型或实现更大批次的训练。
+采用[混合精度](https://www.mindspore.cn/docs/programming_guide/zh-CN/master/enable_mixed_precision.html)的训练方法使用支持单精度和半精度数据来提高深度学习神经网络的训练速度，同时保持单精度训练所能达到的网络精度。混合精度训练提高计算速度、减少内存使用的同时，支持在特定硬件上训练更大的模型或实现更大批次的训练。
 以FP16算子为例，如果输入数据类型为FP32，MindSpore后台会自动降低精度来处理数据。用户可打开INFO日志，搜索“reduce precision”查看精度降低的算子。
 
 # 环境要求
@@ -124,22 +124,34 @@ pip install tqdm
 pip install six
 ```
 
+```default_config.yaml
+
+TRAIN_DATASET_PATH: /home/DataSet/MJ-ST-IIIT/ST-MJ/
+TRAIN_DATASET_INDEX_PATH: /home/DataSet/MJ-ST-IIIT/st_mj_fixed_length_index_list.pkl
+TEST_DATASET_PATH: /home/DataSet/MJ-ST-IIIT/IIIT5K_3000
+
+根据实际路径修改参数
+```
+
 - 单机训练：
 
 ```shell
 bash scripts/run_standalone_train_ascend.sh [DEVICE_ID] [PRETRAINED_CKPT(options)]
+# example: bash scripts/run_standalone_train_ascend.sh 0
 ```
 
 - 分布式训练：
 
 ```shell
 bash scripts/run_distribute_train_ascend.sh [RANK_TABLE_FILE] [PRETRAINED_CKPT(options)]
+# example: bash scripts/run_distribute_train_ascend.sh /home/hccl_8p_01234567_10.155.170.71.json
 ```
 
 - 评估：
 
 ```shell
 bash scripts/run_eval_ascend.sh DEVICE_ID TRAINED_CKPT
+# example: scripts/run_eval_ascend.sh 0 /home/model/cnnctc/ckpt/CNNCTC-1_8000.ckpt
 ```
 
 # 脚本说明
@@ -216,6 +228,7 @@ bash scripts/run_eval_ascend.sh DEVICE_ID TRAINED_CKPT
 
 ```shell
 bash scripts/run_standalone_train_ascend.sh [DEVICE_ID] [PRETRAINED_CKPT(options)]
+# example: bash scripts/run_standalone_train_ascend.sh 0
 ```
 
 结果和检查点被写入`./train`文件夹。日志可以在`./train/log`中找到，损失值记录在`./train/loss.log`中。
@@ -226,6 +239,7 @@ bash scripts/run_standalone_train_ascend.sh [DEVICE_ID] [PRETRAINED_CKPT(options
 
 ```shell
 bash scripts/run_distribute_train_ascend.sh [RANK_TABLE_FILE] [PRETRAINED_CKPT(options)]
+# example: bash scripts/run_distribute_train_ascend.sh /home/hccl_8p_01234567_10.155.170.71.json
 ```
 
 结果和检查点分别写入设备`i`的`./train_parallel_{i}`文件夹。  
@@ -236,7 +250,7 @@ bash scripts/run_distribute_train_ascend.sh [RANK_TABLE_FILE] [PRETRAINED_CKPT(o
 
 > 注意:
 
-  RANK_TABLE_FILE相关参考资料见[链接](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/distributed_training_ascend.html), 获取device_ip方法详见[链接](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools).
+  RANK_TABLE_FILE相关参考资料见[链接](https://www.mindspore.cn/docs/programming_guide/zh-CN/master/distributed_training_ascend.html), 获取device_ip方法详见[链接](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools).
 
 ### 训练结果
 
@@ -271,6 +285,7 @@ epoch: 1 step: 8698 , loss is 9.708542263610315, average time per step is 0.3184
 
 ```shell
 bash scripts/run_eval_ascend.sh [DEVICE_ID] [TRAINED_CKPT]
+# example: scripts/run_eval_ascend.sh 0 /home/model/cnnctc/ckpt/CNNCTC-1_8000.ckpt
 ```
 
 在IIIT数据集上评估模型，并打印样本结果和总准确率。

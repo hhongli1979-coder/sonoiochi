@@ -20,7 +20,6 @@
 #include <vector>
 #include <string>
 #include "src/runtime/kernel/opencl/opencl_kernel.h"
-#include "nnacl/cast_parameter.h"
 
 namespace mindspore::kernel {
 class CastOpenCLKernel : public OpenCLKernel {
@@ -31,7 +30,7 @@ class CastOpenCLKernel : public OpenCLKernel {
   int Prepare() override;
 
   int CheckSpecs() override;
-  void SetConstArgs() override;
+  int SetConstArgs() override;
   void SetGlobalLocal() override;
 
   int Run() override;

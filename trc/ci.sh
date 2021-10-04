@@ -31,6 +31,12 @@ echo "======TABTEST======"
 git grep -I -n $'\t' -- ${list}
 echo "=======CODESPELL===="
 codespell ${list}
+echo "=======PYLINT====="
+pylist=$(ls ${list} | grep '**/*\.py$') 
+pylint --rcfile=trc/pylintrc -j 4 --output-format=parseable ${pylist}
+
+
+
 echo "===== GIT ====="
 grep "<<< HEAD" ${list}
 

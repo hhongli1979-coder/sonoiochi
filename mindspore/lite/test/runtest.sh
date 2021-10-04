@@ -4,12 +4,18 @@ set -e
 CUR_DIR=$(cd "$(dirname $0)"; pwd)
 BUILD_DIR=${CUR_DIR}/../build
 
+export GLOG_v=2
+
 # prepare run directory for ut
 mkdir -pv ${CUR_DIR}/do_test
 
 # prepare data for ut
 cd ${CUR_DIR}/do_test
 cp ${BUILD_DIR}/test/lite-test ./
+cp ${BUILD_DIR}/googletest/googlemock/gtest/libgtest.so ./
+ls -l *.so*
+export LD_LIBRARY_PATH=./:${TENSORRT_PATH}/lib:${CUDA_HOME}/lib64:${LD_LIBRARY_PATH}
+
 cp -r ${CUR_DIR}/ut/src/runtime/kernel/arm/test_data/* ./
 cp -r ${CUR_DIR}/ut/tools/converter/parser/tflite/test_data/* ./
 # prepare data for dataset
@@ -29,11 +35,11 @@ echo 'run common ut tests'
 # test cases of FP32 OP
 ./lite-test --gtest_filter=TestFcFp32*
 ./lite-test --gtest_filter=TestConv1x1Fp32*
-## ./lite-test --gtest_filter=TestDeConvolutionFp32*
+./lite-test --gtest_filter=TestDeConvolutionFp32*
 
 # test cases of INT8 OP
 ## ./lite-test --gtest_filter=TestPadInt8.*
-## ./lite-test --gtest_filter=TestDeconvInt8.*
+./lite-test --gtest_filter=TestDeconvInt8.*
 
 # test cases of GPU OpenCL
 ./lite-test --gtest_filter="TestConvolutionOpenCL.simple_test*"
@@ -56,6 +62,8 @@ echo 'run common ut tests'
 ./lite-test --gtest_filter="TestSwishOpenCLCI.Fp32CI"
 ./lite-test --gtest_filter="ModelParserRegistryTest.TestRegistry"
 ./lite-test --gtest_filter="PassRegistryTest.TestRegistry"
+./lite-test --gtest_filter="TestRegistry.TestAdd"
+./lite-test --gtest_filter="TestRegistryCustomOp.TestCustomAdd"
 
 if [ -f "$BUILD_DIR/src/libmindspore-lite-train.so" ]; then
   echo 'run cxx_api ut tests'
@@ -80,3 +88,9 @@ echo 'run mindrt parallel ut test'
 
 echo 'user set output tensors st test'
 ./lite-test --gtest_filter="GraphTest.UserSetGraphOutput*"
+
+echo 'runtime pass'
+./lite-test --gtest_filter="RuntimePass.*"
+
+echo 'Runtime config file test'
+./lite-test --gtest_filter="MixDataTypeTest.Config1"

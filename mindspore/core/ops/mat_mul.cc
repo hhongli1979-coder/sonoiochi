@@ -56,15 +56,15 @@ abstract::ShapePtr MatMulInferShape(const PrimitivePtr &primitive, const std::ve
                                << ", x2 shape " << y_shp << "(transpose_b=" << transpose_b << "})";
     }
   }
-  primitive->AddAttr("transpose_x1", transpose_a_ptr);
-  primitive->AddAttr("transpose_x2", transpose_b_ptr);
+  (void)primitive->AddAttr("transpose_x1", transpose_a_ptr);
+  (void)primitive->AddAttr("transpose_x2", transpose_b_ptr);
 
   ShapeVector x_min_shape = x_shape_map[kMinShape];
   ShapeVector x_max_shape = x_shape_map[kMaxShape];
   ShapeVector y_min_shape = y_shape_map[kMinShape];
   ShapeVector y_max_shape = y_shape_map[kMaxShape];
-  (void)CheckAndConvertUtils::CheckMinMaxShape(x_shp, &x_min_shape, &x_max_shape);
-  (void)CheckAndConvertUtils::CheckMinMaxShape(y_shp, &y_min_shape, &y_max_shape);
+  CheckAndConvertUtils::CheckMinMaxShape(x_shp, &x_min_shape, &x_max_shape);
+  CheckAndConvertUtils::CheckMinMaxShape(y_shp, &y_min_shape, &y_max_shape);
   // Additional check for dynamic shape
   // Last infer will be real shape values
   bool x_not_dyn =
@@ -109,9 +109,9 @@ void MatMul::Init(bool transpose_a, bool transpose_b) {
   set_transpose_b(transpose_b);
 }
 
-void MatMul::set_transpose_a(bool transpose_a) { AddAttr(kTransposeA, MakeValue(transpose_a)); }
+void MatMul::set_transpose_a(bool transpose_a) { (void)AddAttr(kTransposeA, MakeValue(transpose_a)); }
 
-void MatMul::set_transpose_b(bool transpose_b) { AddAttr(kTransposeB, MakeValue(transpose_b)); }
+void MatMul::set_transpose_b(bool transpose_b) { (void)AddAttr(kTransposeB, MakeValue(transpose_b)); }
 
 bool MatMul::get_transpose_a() const {
   auto value_ptr = GetAttr(kTransposeA);
@@ -125,7 +125,9 @@ bool MatMul::get_transpose_b() const {
 
 AbstractBasePtr MatMulInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                             const std::vector<AbstractBasePtr> &input_args) {
-  CheckAndConvertUtils::CheckInteger("MatMul infer", input_args.size(), kGreaterEqual, 2, primitive->name());
+  const int64_t input_num = 2;
+  (void)CheckAndConvertUtils::CheckInteger("MatMul infer", SizeToLong(input_args.size()), kGreaterEqual, input_num,
+                                           primitive->name());
   return abstract::MakeAbstract(MatMulInferShape(primitive, input_args), MatMulInferType(primitive, input_args));
 }
 // Add

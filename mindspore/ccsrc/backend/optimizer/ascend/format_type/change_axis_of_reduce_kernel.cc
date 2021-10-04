@@ -41,16 +41,24 @@ void SafeCheckFunction(const CNodePtr &cnode, const std::vector<int64_t> &reduce
   if (reduce_axis.empty()) {
     MS_LOG(EXCEPTION) << "The node " << cnode->DebugString() << "'s reduce axis got a empty vector";
   }
-  if (AnfAlgo::GetInputTensorNum(cnode) != AnfAlgo::GetOutputTensorNum(cnode) &&
-      AnfAlgo::GetInputTensorNum(cnode) != 1) {
+  if (AnfAlgo::GetInputTensorNum(cnode) != 1 || AnfAlgo::GetOutputTensorNum(cnode) != 1) {
     MS_LOG(EXCEPTION) << "the kind of reduce node [" << cnode->DebugString()
-                      << "] is not single input or single output ";
+                      << "] is not single input or single output.";
   }
   for (auto elem : reduce_axis) {
     if (elem > kAxisDim) {
       MS_LOG(INFO) << "reduce axis is larger than 4 dims reduce axis : [" << elem << "]";
     }
   }
+}
+
+void DynamicAttrUpdate(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto primitive = AnfAlgo::GetCNodePrimitive(node);
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto axis_attr = primitive->GetAttr(kAttrAxis);
+  AnfAlgo::SetNodeAttr(kAttrAxes, axis_attr, node);
+  AnfAlgo::EraseNodeAttr(kAttrAxis, node);
 }
 
 void ConvertReduceAttrFraczAnd6HD(const CNodePtr &cnode) {
@@ -65,10 +73,10 @@ void ConvertReduceAttrFraczAnd6HD(const CNodePtr &cnode) {
   for (auto elem : axis) {
     switch (elem) {
       case kAxis_H:
-        convert_axis.emplace_back(kAxis_6HD_H);
+        (void)convert_axis.emplace_back(kAxis_6HD_H);
         break;
       case kAxis_W:
-        convert_axis.emplace_back(kAxis_6HD_W);
+        (void)convert_axis.emplace_back(kAxis_6HD_W);
         break;
       default:
         MS_LOG(INFO) << "reduce axis is axis : [" << elem << "]"
@@ -95,9 +103,15 @@ const AnfNodePtr ChangeAxisOfReduceKernel::Process(const FuncGraphPtr &, const A
   }
   auto convert_map = kReduceConvertMap.find(AnfAlgo::GetInputFormat(node, 0));
   if (convert_map == kReduceConvertMap.end()) {
+    if (AnfAlgo::IsDynamicShape(node)) {
+      DynamicAttrUpdate(node);
+    }
     return nullptr;
   }
   convert_map->second(node->cast<CNodePtr>());
+  if (AnfAlgo::IsDynamicShape(node)) {
+    DynamicAttrUpdate(node);
+  }
   return nullptr;
 }
 }  // namespace opt

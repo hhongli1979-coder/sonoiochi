@@ -28,12 +28,14 @@ int FullConnectionFP32Coder::ReSize() {
   }
   params_->row_ = row;
   params_->col_ = output_tensor_->shape().back();
+  MS_CHECK_TRUE(filter_tensor_->shape().size() >= DIMENSION_2D, "filter_tensor_->shape().size() < DIMENSION_2D");
   params_->deep_ = filter_tensor_->shape().at(1);
   return MatMulFP32BaseCoder::ReSize();
 }
 
 int FullConnectionFP32Coder::Init() {
   this->params_ = reinterpret_cast<MatMulParameter *>(parameter_);
+  MS_CHECK_TRUE_RET(input_tensors_.size() >= kBiasIndex, RET_ERROR);
   filter_tensor_ = input_tensors_.at(kWeightIndex);
   MS_CHECK_PTR(filter_tensor_);
   if (input_tensors_.size() == kInputSize2) {

@@ -60,6 +60,7 @@ namespace mindspore {
 namespace device {
 namespace ascend {
 DataDumper::~DataDumper() {
+  kernel_graph_ = nullptr;
   ReleaseDevMem(&dev_load_mem_);
   ReleaseDevMem(&dev_unload_mem_);
   ReleaseDevMem(&op_debug_buffer_addr_);
@@ -113,21 +114,6 @@ void DataDumper::LoadDumpInfo() {
   load_flag_ = true;
   // graph id may changed in Unload
   graph_id_ = kernel_graph_->graph_id();
-#ifdef ENABLE_DEBUGGER
-  auto debugger = mindspore::Debugger::GetInstance();
-  MS_EXCEPTION_IF_NULL(debugger);
-  if (debugger->DebuggerBackendEnabled()) {
-    std::map<std::pair<uint32_t, uint32_t>, std::string> stream_task_to_opname;
-    // extract stream id, task id and opname from runtime_info_map for overflow detection
-    std::transform(runtime_info_map_.begin(), runtime_info_map_.end(),
-                   std::inserter(stream_task_to_opname, stream_task_to_opname.end()),
-                   [](const std::pair<std::string, std::shared_ptr<RuntimeInfo>> &p)
-                     -> std::pair<std::pair<uint32_t, uint32_t>, std::string> {
-                     return {{std::get<1>(*p.second), std::get<0>(*p.second)}, StripUniqueId(p.first)};
-                   });
-    debugger->SetStreamTaskToOpnameMap(stream_task_to_opname);
-  }
-#endif
   MS_LOG(INFO) << "[DataDump] LoadDumpInfo end";
 }
 
@@ -147,9 +133,11 @@ void DataDumper::SetOpMappingInfo(NotNull<aicpu::dump::OpMappingInfo *> dump_inf
   }
   uint32_t graph_id = kernel_graph_->graph_id();
   uint32_t rank_id = 0;
-  auto env_table_file = common::GetEnv("RANK_TABLE_FILE");
+
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
   auto env_rank_id = common::GetEnv("RANK_ID");
-  if (!(env_table_file.empty() || env_rank_id.empty())) {
+  if (ms_context->get_param<bool>(MS_CTX_ENABLE_HCCL) && !env_rank_id.empty()) {
     // get actual rank id if it's distribution training case.
     if (!CommManager::GetInstance().GetRankID(kHcclWorldGroup, &rank_id)) {
       MS_LOG(INFO) << "Failed to get rank id.";
@@ -236,7 +224,7 @@ void DataDumper::UnloadDumpInfo() {
   RtLoadDumpData(op_mapping_info, &dev_unload_mem_);
 }
 
-void DataDumper::ReleaseDevMem(void **ptr) const {
+void DataDumper::ReleaseDevMem(void **ptr) const noexcept {
   if (ptr == nullptr) {
     return;
   }
@@ -372,7 +360,7 @@ void DataDumper::RtLoadDumpData(const aicpu::dump::OpMappingInfo &dump_info, voi
   }
 
   MS_LOG(INFO) << "[DataDump] rtDatadumpInfoLoad start";
-  rt_ret = rtDatadumpInfoLoad(*ptr, proto_size);
+  rt_ret = rtDatadumpInfoLoad(*ptr, SizeToUint(proto_size));
   if (rt_ret != RT_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "[DataDump] Call rtDatadumpInfoLoad failed";
   }

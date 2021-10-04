@@ -34,7 +34,7 @@ RoundKernel::RoundKernel() : name_(""), current_count_(0), required_count_(0), e
       // Detect whether there's any data needs to be released every 100 milliseconds.
       if (heap_data_to_release_.empty()) {
         release_lock.unlock();
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        std::this_thread::sleep_for(std::chrono::milliseconds(kReleaseDuration));
         continue;
       }
 
@@ -49,7 +49,7 @@ RoundKernel::RoundKernel() : name_(""), current_count_(0), required_count_(0), e
       }
       // Manually release unique_ptr data.
       heap_data_[addr_ptr].reset(nullptr);
-      heap_data_.erase(heap_data_.find(addr_ptr));
+      (void)heap_data_.erase(heap_data_.find(addr_ptr));
     }
   });
 }
@@ -61,9 +61,9 @@ RoundKernel::~RoundKernel() {
   }
 }
 
-void RoundKernel::OnFirstCountEvent(const std::shared_ptr<ps::core::MessageHandler> &message) { return; }
+void RoundKernel::OnFirstCountEvent(const std::shared_ptr<ps::core::MessageHandler> &) { return; }
 
-void RoundKernel::OnLastCountEvent(const std::shared_ptr<ps::core::MessageHandler> &message) { return; }
+void RoundKernel::OnLastCountEvent(const std::shared_ptr<ps::core::MessageHandler> &) { return; }
 
 void RoundKernel::StopTimer() const {
   if (stop_timer_cb_) {
@@ -124,7 +124,7 @@ void RoundKernel::GenerateOutput(const std::vector<AddressPtr> &outputs, const v
   outputs[0]->size = len;
 
   std::unique_lock<std::mutex> lock(heap_data_mtx_);
-  heap_data_.insert(std::make_pair(outputs[0], std::move(output_data)));
+  (void)heap_data_.insert(std::make_pair(outputs[0], std::move(output_data)));
   return;
 }
 }  // namespace kernel

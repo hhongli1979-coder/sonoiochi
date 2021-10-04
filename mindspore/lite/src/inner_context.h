@@ -28,7 +28,7 @@
 namespace mindspore::lite {
 struct InnerContext : public Context {
  public:
-  InnerContext() = default;
+  InnerContext() { InitDeviceFp16(); }
 
   explicit InnerContext(const Context *context);
 
@@ -39,6 +39,8 @@ struct InnerContext : public Context {
   bool IsGpuFloat16Enabled() const;
 
   bool IsCpuEnabled() const;
+
+  const CpuDeviceInfo *GetCpuDeviceInfo() const;
 
   bool IsGpuEnabled() const;
 
@@ -75,13 +77,14 @@ struct InnerContext : public Context {
 
   void SetContextDevice(const Context *context);
 
+  void InitDeviceFp16();
+
   bool device_and_pkg_support_fp16_ = false;
 
   ActorThreadPool *thread_pool_{nullptr};
 };
 
 int ParallelLaunch(const Context *context, const Func &func, Content content, int task_num);
-
 }  // namespace mindspore::lite
 
 #endif  // MINDSPORE_LITE_SRC_INNER_CONTEXT_H
