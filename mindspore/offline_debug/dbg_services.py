@@ -40,7 +40,7 @@ def get_version():
     if security.enable_security():
         raise ValueError("Offline debugger is not supported in security mode. "
                          "Please recompile mindspore without `-s on`.")
-    return cds.DbgServices(False).GetVersion()
+    return cds.DbgServices().GetVersion()
 
 
 class DbgLogger:
@@ -87,9 +87,8 @@ class DbgServices:
         log.verbose = verbose
         log("in Python __init__, file path is ", dump_file_path)
         self.dump_file_path = dump_file_path
-        self.dbg_instance = cds.DbgServices(verbose)
+        self.dbg_instance = cds.DbgServices()
         self.version = self.dbg_instance.GetVersion()
-        self.verbose = verbose
         self.initialized = False
 
     @check_initialize
