@@ -116,8 +116,8 @@ WDSR网络主要由几个基本模块（包括卷积层和池化层）组成。�
 - 框架
     - [MindSpore](https://www.mindspore.cn/install/en)
 - 如需查看详情，请参见如下资源：
-    - [MindSpore教程](https://www.mindspore.cn/tutorial/training/zh-CN/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+    - [MindSpore教程](https://www.mindspore.cn/tutorials/zh-CN/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/zh-CN/master/index.html)
 
 # 快速入门
 
@@ -246,6 +246,21 @@ TEST_DATA_DIR = "~DATA/"。
 
 您可以通过eval.log文件查看结果。
 
+### Ascend310评估
+
+- 评估过程如下，需要指定数据集类型为“Set5”或“B100”。
+
+```bash
+sh run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DATASET_TYPE] [SCALE] [DEVICE_ID]
+```
+
+- MINDIR_PATH mindir模型文件路径
+- DATA_PATH 数据集路径
+- DATASET_TYPE 数据集名称(Set5, B100)
+- SCALE 超分辨率比例(2, 3, 4)
+- DEVICE_ID 设备ID， 默认为：0
+- 上述python命令在后台运行，可通过`run_infer.log`文件查看结果。
+
 # 模型导出
 
 ```bash
@@ -274,7 +289,7 @@ FILE_FORMAT 可选 ['MINDIR', 'AIR', 'ONNX'], 默认['MINDIR']。
 | 速度          | 8卡：约130毫秒/步                                            |
 | 总时长        | 8卡：0.5小时                                                   |
 | 微调检查点    | 35 MB(.ckpt文件)                                        |
-| 脚本          | [WDSR](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/cv/wdsr) |
+| 脚本          | [WDSR](https://gitee.com/mindspore/models/tree/master/research/cv/wdsr) |
 
 ### 评估性能
 
@@ -288,10 +303,22 @@ FILE_FORMAT 可选 ['MINDIR', 'AIR', 'ONNX'], 默认['MINDIR']。
 | 输出          | 超分辨率图片                                                |
 | PSNR          | DIV2K 34.7780                                               |
 
+### 310评估性能
+
+| 参数          | Ascend                                                      |
+| ------------- | ----------------------------------------------------------- |
+| 资源          | Ascend 310                                                  |
+| 上传日期      | 2021-10-4                                                    |
+| MindSpore版本 | 1.3.0                                                       |
+| 数据集        | DIV2K                                                       |
+| batch_size    | 1                                                           |
+| 输出          | 超分辨率图片                                                |
+| PSNR          | DIV2K 33.5745                                               |
+
 # 随机情况说明
 
 在train.py中，我们设置了“train_net”函数内的种子。
 
 # ModelZoo主页  
 
- 请浏览官网[主页](https://gitee.com/mindspore/mindspore/tree/master/model_zoo)。
+ 请浏览官网[主页](https://gitee.com/mindspore/models)。
