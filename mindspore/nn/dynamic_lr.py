@@ -17,6 +17,15 @@ import math
 
 from mindspore._checkparam import Validator as validator
 
+__all__ = [
+    'piecewise_constant_lr',
+    'exponential_decay_lr',
+    'natural_exp_decay_lr',
+    'inverse_decay_lr',
+    'cosine_decay_lr',
+    'polynomial_decay_lr',
+    'warmup_lr'
+]
 
 def piecewise_constant_lr(milestone, learning_rates):
     r"""
@@ -375,13 +384,3 @@ def warmup_lr(learning_rate, total_step, step_per_epoch, warmup_epoch):
         lr.append(learning_rate * tmp_epoch / warmup_epoch)
     return lr
 
-
-__all__ = [
-    'piecewise_constant_lr',
-    'exponential_decay_lr',
-    'natural_exp_decay_lr',
-    'inverse_decay_lr',
-    'cosine_decay_lr',
-    'polynomial_decay_lr',
-    'warmup_lr'
-]
