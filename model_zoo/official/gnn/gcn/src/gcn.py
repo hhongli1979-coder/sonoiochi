@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -75,7 +75,6 @@ class GraphConvolution(nn.Cell):
 
         fc = self.fc(dropout)
         output_feature = self.matmul(adj, fc)
-
         if self.activation_flag:
             output_feature = self.activation(output_feature)
         return output_feature
@@ -91,13 +90,16 @@ class GCN(nn.Cell):
         feature (numpy.ndarray): Input channel in each layer.
         output_dim (int): The number of output channels, equal to classes num.
     """
-
-    def __init__(self, config, input_dim, output_dim):
+    def __init__(self, config, input_dim, output_dim, node_nums):
         super(GCN, self).__init__()
+        self.input_dim = input_dim
+        self.node_nums = node_nums
         self.layer0 = GraphConvolution(input_dim, config.hidden1, activation="relu", dropout_ratio=config.dropout)
         self.layer1 = GraphConvolution(config.hidden1, output_dim, dropout_ratio=None)
 
     def construct(self, adj, feature):
+        adj = adj.view((self.node_nums, self.node_nums))
+        feature = feature.view((self.node_nums, self.input_dim))
         output0 = self.layer0(adj, feature)
         output1 = self.layer1(adj, output0)
         return output1

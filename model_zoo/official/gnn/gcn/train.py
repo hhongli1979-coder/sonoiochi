@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -26,42 +26,58 @@ from matplotlib import pyplot as plt
 from matplotlib import animation
 from sklearn import manifold
 from mindspore import context
-from mindspore import Tensor
+from mindspore import Tensor, export
 from mindspore.train.serialization import save_checkpoint, load_checkpoint
 
+from src.writer import writer_data
 from src.gcn import GCN
 from src.metrics import LossAccuracyWrapper, TrainNetWrapper
 from src.config import ConfigGCN
 from src.dataset import get_adj_features_labels, get_mask
 
-
 def t_SNE(out_feature, dim):
     t_sne = manifold.TSNE(n_components=dim, init='pca', random_state=0)
     return t_sne.fit_transform(out_feature)
-
 
 def update_graph(i, data, scat, plot):
     scat.set_offsets(data[i])
     plt.title('t-SNE visualization of Epoch:{0}'.format(i))
     return scat, plot
 
+def w2txt(file, data):
+    s = ""
+    for i in range(len(data)):
+        s = s + str(data[i])
+        s = s + " "
+    with open(file, "w") as f:
+        f.write(s)
 
 def train():
     """Train model."""
     parser = argparse.ArgumentParser(description='GCN')
-    parser.add_argument('--data_dir', type=str, default='./data/cora/cora_mr', help='Dataset directory')
+    parser.add_argument('--dataset', type=str, default='cora', help='Dataset name')
+    parser.add_argument('--data_dir', type=str, default='obs://hw2czq/path/gcn/data_mr/', help='Dataset directory')
+    parser.add_argument('--output_dir', type=str, default='obs://hw2czq/path/gcn/output', help='The path model saved')
     parser.add_argument('--train_nodes_num', type=int, default=140, help='Nodes numbers for training')
     parser.add_argument('--eval_nodes_num', type=int, default=500, help='Nodes numbers for evaluation')
     parser.add_argument('--test_nodes_num', type=int, default=1000, help='Nodes numbers for test')
     parser.add_argument('--save_TSNE', type=ast.literal_eval, default=False, help='Whether to save t-SNE graph')
-    args_opt = parser.parse_args()
-    if not os.path.exists("ckpts"):
-        os.mkdir("ckpts")
+    args_opt, unkown = parser.parse_known_args()
+
+    # 训练数据预处理
+    if not os.path.exists(os.path.join(args_opt.output_dir, "data_mr")):
+        os.mkdir(os.path.join(args_opt.output_dir, "data_mr"))
+    writer_data(mindrecord_script=args_opt.dataset,
+                mindrecord_file=os.path.join(args_opt.output_dir, "data_mr"),
+                mindrecord_partitions=1,
+                mindrecord_header_size_by_bit=18,
+                mindrecord_page_size_by_bit=20,
+                graph_api_args=args_opt.data_dir)
 
     context.set_context(mode=context.GRAPH_MODE,
                         device_target="Ascend", save_graphs=False)
     config = ConfigGCN()
-    adj, feature, label_onehot, label = get_adj_features_labels(args_opt.data_dir)
+    adj, feature, label_onehot, label = get_adj_features_labels(os.path.join(args_opt.output_dir, "data_mr", args_opt.dataset))
 
     nodes_num = label_onehot.shape[0]
     train_mask = get_mask(nodes_num, 0, args_opt.train_nodes_num)
@@ -69,8 +85,9 @@ def train():
     test_mask = get_mask(nodes_num, nodes_num - args_opt.test_nodes_num, nodes_num)
 
     class_num = label_onehot.shape[1]
+    node_nums = feature.shape[0]
     input_dim = feature.shape[1]
-    gcn_net = GCN(config, input_dim, class_num)
+    gcn_net = GCN(config, input_dim, class_num, node_nums)
     gcn_net.add_flags_recursive(fp16=True)
 
     adj = Tensor(adj)
@@ -116,11 +133,25 @@ def train():
         if epoch > config.early_stopping and loss_list[-1] > np.mean(loss_list[-(config.early_stopping+1):-1]):
             print("Early stopping...")
             break
-    save_checkpoint(gcn_net, "ckpts/gcn.ckpt")
-    gcn_net_test = GCN(config, input_dim, class_num)
-    load_checkpoint("ckpts/gcn.ckpt", net=gcn_net_test)
+
+    # 保存模型
+    if not os.path.exists(os.path.join(args_opt.output_dir, "model")):
+        os.makedirs(os.path.join(args_opt.output_dir, "model"))
+    save_checkpoint(gcn_net, os.path.join(args_opt.output_dir, "model", (args_opt.dataset + '.ckpt')))
+    gcn_net_test = GCN(config, input_dim, class_num, node_nums)
+    load_checkpoint(os.path.join(args_opt.output_dir, "model", (args_opt.dataset + '.ckpt')), net=gcn_net_test)
     gcn_net_test.add_flags_recursive(fp16=True)
 
+    # 模型冻结
+    adj_tensor = Tensor(np.zeros((1, node_nums*node_nums), np.float32))
+    feature_tensor = Tensor(np.zeros((1, node_nums*input_dim), np.float32))
+    gcn_net_test.set_train(False)
+    load_checkpoint(os.path.join(args_opt.output_dir, "model", (args_opt.dataset + '.ckpt')), net=gcn_net_test)
+    export(gcn_net_test, adj_tensor, feature_tensor, file_name=os.path.join(args_opt.output_dir, "model", args_opt.dataset), file_format="AIR")
+    export(gcn_net_test, adj_tensor, feature_tensor, file_name=os.path.join(args_opt.output_dir, "model", args_opt.dataset), file_format="ONNX")
+    export(gcn_net_test, adj_tensor, feature_tensor, file_name=os.path.join(args_opt.output_dir, "model", args_opt.dataset), file_format="MINDIR")
+
+    # 精度测试
     test_net = LossAccuracyWrapper(gcn_net_test, label_onehot, test_mask, config.weight_decay)
     t_test = time.time()
     test_net.set_train(False)
@@ -130,10 +161,21 @@ def train():
     print("Test set results:", "loss=", "{:.5f}".format(test_loss),
           "accuracy=", "{:.5f}".format(test_accuracy), "time=", "{:.5f}".format(time.time() - t_test))
 
+    # # 生成推理数据, 用于 SDK 、MxBase 推理
+    # if not os.path.exists(os.path.join(args_opt.output_dir, "data", args_opt.dataset)):
+    #     os.makedirs(os.path.join(args_opt.output_dir, "data", args_opt.dataset))
+    # adj, feature, label_onehot, label = get_adj_features_labels(os.path.join(args_opt.output_dir, "data_mr", args_opt.dataset))
+    # adj = (adj.reshape(-1)).astype(np.float32)
+    # feature = (feature.reshape(-1)).astype(np.float32)
+    # label_onehot = (label_onehot.reshape(-1)).astype(np.int32)
+    # w2txt(os.path.join(os.path.join(args_opt.output_dir, "data", args_opt.dataset), "adjacency.txt"), adj)
+    # w2txt(os.path.join(os.path.join(args_opt.output_dir, "data", args_opt.dataset), "feature.txt"), feature)
+    # w2txt(os.path.join(os.path.join(args_opt.output_dir, "data", args_opt.dataset), "label_onehot.txt"), label_onehot)
+
     if args_opt.save_TSNE:
         ani = animation.FuncAnimation(fig, update_graph, frames=range(config.epochs + 1), fargs=(graph_data, scat, plt))
         ani.save('t-SNE_visualization.gif', writer='imagemagick')
 
-
 if __name__ == '__main__':
     train()
+
