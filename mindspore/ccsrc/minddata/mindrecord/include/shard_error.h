@@ -36,7 +36,7 @@ namespace mindrecord {
     Status __rc = (_s);                            \
     if (__rc.IsError()) {                          \
       if ((_db) != nullptr) {                      \
-        sqlite3_close(_db);                        \
+        (void)sqlite3_close(_db);                  \
       }                                            \
       (_in).close();                               \
       return __rc;                                 \

@@ -36,10 +36,10 @@ SBUOp::SBUOp(const std::string &folder_path, bool decode, std::unique_ptr<DataSc
     : MappableLeafOp(num_workers, queue_size, std::move(sampler)),
       folder_path_(folder_path),
       decode_(decode),
+      data_schema_(std::move(data_schema)),
       url_path_(""),
       caption_path_(""),
-      image_folder_(""),
-      data_schema_(std::move(data_schema)) {
+      image_folder_("") {
   io_block_queues_.Init(num_workers, queue_size);
 }
 
@@ -118,7 +118,7 @@ Status SBUOp::CountTotalRows(const std::string &dir, int64_t *count) {
 
   // the logic of counting the number of samples
   RETURN_IF_NOT_OK(op->ParseSBUData());
-  *count = op->image_caption_pairs_.size();
+  *count = static_cast<int64_t>(op->image_caption_pairs_.size());
 
   return Status::OK();
 }
@@ -203,7 +203,7 @@ Status SBUOp::GetAvailablePairs(std::ifstream &url_file_reader, std::ifstream &c
   CHECK_FAIL_RETURN_UNEXPECTED(image_caption_pairs_.size() > 0, "No valid images in " + image_folder_.ToString());
 
   // base field of RandomAccessOp
-  num_rows_ = image_caption_pairs_.size();
+  num_rows_ = static_cast<int64_t>(image_caption_pairs_.size());
 
   return Status::OK();
 }
@@ -216,7 +216,8 @@ Status SBUOp::ParsePair(const std::string &url, const std::string &caption) {
   Path image_path = image_folder_ / Path(image_name);
   if (image_path.Exists() && !image_path.IsDirectory()) {
     // rstrip caption
-    image_caption_pairs_.emplace_back(std::make_pair(image_path, caption.substr(0, caption.find_last_not_of(" ") + 1)));
+    (void)image_caption_pairs_.emplace_back(
+      std::make_pair(image_path, caption.substr(0, caption.find_last_not_of(" ") + 1)));
   }
 
   return Status::OK();

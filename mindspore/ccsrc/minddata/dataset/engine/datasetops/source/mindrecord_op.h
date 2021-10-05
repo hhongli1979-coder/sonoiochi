@@ -149,11 +149,10 @@ class MindRecordOp : public MappableLeafOp {
   std::vector<std::string> columns_blob_;    // Blob Columns to load from dataset
   std::vector<int32_t> columns_blob_index_;  // Blob Columns to load from dataset
 
+  ShuffleMode shuffle_mode_;
   std::unique_ptr<ShardReader> shard_reader_;
 
   std::mutex ended_worker_mutex_;
-
-  ShuffleMode shuffle_mode_;
 };
 }  // namespace dataset
 }  // namespace mindspore

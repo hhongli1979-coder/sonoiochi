@@ -102,8 +102,8 @@ std::string ShardIndexGenerator::TakeFieldType(const string &field_path, json sc
           return field_type.substr(1, field_type.length() - 2);
         }
       }
-    } catch (...) {
-      MS_LOG(WARNING) << "Exception occurred while get field type.";
+    } catch (const std::exception &e) {
+      MS_LOG(WARNING) << "Exception occurred while get field type, " << e.what();
       return "";
     }
   }
@@ -136,11 +136,11 @@ Status ShardIndexGenerator::ExecuteSQL(const std::string &sql, sqlite3 *db, cons
     oss << "Failed to exec sqlite3_exec, msg is: " << z_err_msg;
     MS_LOG(DEBUG) << oss.str();
     sqlite3_free(z_err_msg);
-    sqlite3_close(db);
+    (void)sqlite3_close(db);
     RETURN_STATUS_UNEXPECTED(oss.str());
   } else {
     if (!success_msg.empty()) {
-      MS_LOG(DEBUG) << "Suceess to exec sqlite3_exec, msg is: " << success_msg;
+      MS_LOG(DEBUG) << "Succeed to execute sqlite3_exec, " << success_msg;
     }
     sqlite3_free(z_err_msg);
     return Status::OK();
@@ -189,30 +189,30 @@ Status ShardIndexGenerator::CheckDatabase(const std::string &shard_address, sqli
     RETURN_STATUS_UNEXPECTED("Invalid file, failed to open database: " + shard_address + ", error" +
                              std::string(sqlite3_errmsg(*db)));
   }
-  MS_LOG(DEBUG) << "Opened database successfully";
+  MS_LOG(DEBUG) << "Succeed to open database.";
   return Status::OK();
 }
 
 Status ShardIndexGenerator::CreateShardNameTable(sqlite3 *db, const std::string &shard_name) {
   // create shard_name table
   std::string sql = "DROP TABLE IF EXISTS SHARD_NAME;";
-  RETURN_IF_NOT_OK(ExecuteSQL(sql, db, "drop table successfully."));
+  RETURN_IF_NOT_OK(ExecuteSQL(sql, db, "Succeed to drop table."));
   sql = "CREATE TABLE SHARD_NAME(NAME TEXT NOT NULL);";
-  RETURN_IF_NOT_OK(ExecuteSQL(sql, db, "create table successfully."));
+  RETURN_IF_NOT_OK(ExecuteSQL(sql, db, "Succeed to create table."));
   sql = "INSERT INTO SHARD_NAME (NAME) VALUES (:SHARD_NAME);";
   sqlite3_stmt *stmt = nullptr;
   if (sqlite3_prepare_v2(db, common::SafeCStr(sql), -1, &stmt, 0) != SQLITE_OK) {
     if (stmt != nullptr) {
       (void)sqlite3_finalize(stmt);
     }
-    sqlite3_close(db);
+    (void)sqlite3_close(db);
     RETURN_STATUS_UNEXPECTED("SQL error: could not prepare statement, sql: " + sql);
   }
 
   int index = sqlite3_bind_parameter_index(stmt, ":SHARD_NAME");
   if (sqlite3_bind_text(stmt, index, shard_name.data(), -1, SQLITE_STATIC) != SQLITE_OK) {
     (void)sqlite3_finalize(stmt);
-    sqlite3_close(db);
+    (void)sqlite3_close(db);
     RETURN_STATUS_UNEXPECTED("SQL error: could not bind parameter, index: " + std::to_string(index) +
                              ", field value: " + std::string(shard_name));
   }
@@ -233,7 +233,7 @@ Status ShardIndexGenerator::CreateDatabase(int shard_no, sqlite3 **db) {
   shard_address += ".db";
   RETURN_IF_NOT_OK(CheckDatabase(shard_address, db));
   std::string sql = "DROP TABLE IF EXISTS INDEXES;";
-  RETURN_IF_NOT_OK(ExecuteSQL(sql, *db, "drop table successfully."));
+  RETURN_IF_NOT_OK(ExecuteSQL(sql, *db, "Succeed to drop table."));
   sql =
     "CREATE TABLE INDEXES("
     "  ROW_ID               INT  NOT NULL, PAGE_ID_RAW          INT  NOT NULL"
@@ -244,7 +244,7 @@ Status ShardIndexGenerator::CreateDatabase(int shard_no, sqlite3 **db) {
   int field_no = 0;
   std::shared_ptr<std::string> field_ptr;
   for (const auto &field : fields_) {
-    uint64_t schema_id = field.first;
+    auto schema_id = field.first;
     std::shared_ptr<Schema> schema_ptr;
     RETURN_IF_NOT_OK(shard_header_.GetSchemaByID(schema_id, &schema_ptr));
     json json_schema = (schema_ptr->GetSchema())["schema"];
@@ -257,7 +257,7 @@ Status ShardIndexGenerator::CreateDatabase(int shard_no, sqlite3 **db) {
     sql += ",INC_" + std::to_string(i);
   }
   sql += "));";
-  RETURN_IF_NOT_OK(ExecuteSQL(sql, *db, "create table successfully."));
+  RETURN_IF_NOT_OK(ExecuteSQL(sql, *db, "Succeed to create table."));
   RETURN_IF_NOT_OK(CreateShardNameTable(*db, *fn_ptr));
   return Status::OK();
 }
@@ -274,7 +274,7 @@ Status ShardIndexGenerator::GetSchemaDetails(const std::vector<uint64_t> &schema
         RETURN_STATUS_UNEXPECTED("Failed to read file.");
       }
       auto j = json::from_msgpack(std::string(schema_detail.begin(), schema_detail.end()));
-      (*detail_ptr)->emplace_back(j);
+      (void)(*detail_ptr)->emplace_back(j);
     }
   }
   return Status::OK();
@@ -313,7 +313,7 @@ Status ShardIndexGenerator::BindParameterExecuteSQL(sqlite3 *db, const std::stri
     if (stmt != nullptr) {
       (void)sqlite3_finalize(stmt);
     }
-    sqlite3_close(db);
+    (void)sqlite3_close(db);
     RETURN_STATUS_UNEXPECTED("SQL error: could not prepare statement, sql: " + sql);
   }
   for (auto &row : data) {
@@ -326,14 +326,14 @@ Status ShardIndexGenerator::BindParameterExecuteSQL(sqlite3 *db, const std::stri
       if (field_type == "INTEGER") {
         if (sqlite3_bind_int64(stmt, index, std::stoll(field_value)) != SQLITE_OK) {
           (void)sqlite3_finalize(stmt);
-          sqlite3_close(db);
+          (void)sqlite3_close(db);
           RETURN_STATUS_UNEXPECTED("SQL error: could not bind parameter, index: " + std::to_string(index) +
                                    ", field value: " + std::string(field_value));
         }
       } else if (field_type == "NUMERIC") {
         if (sqlite3_bind_double(stmt, index, std::stold(field_value)) != SQLITE_OK) {
           (void)sqlite3_finalize(stmt);
-          sqlite3_close(db);
+          (void)sqlite3_close(db);
           RETURN_STATUS_UNEXPECTED("SQL error: could not bind parameter, index: " + std::to_string(index) +
                                    ", field value: " + std::string(field_value));
         }
@@ -341,14 +341,14 @@ Status ShardIndexGenerator::BindParameterExecuteSQL(sqlite3 *db, const std::stri
         if (sqlite3_bind_null(stmt, index) != SQLITE_OK) {
           (void)sqlite3_finalize(stmt);
 
-          sqlite3_close(db);
+          (void)sqlite3_close(db);
           RETURN_STATUS_UNEXPECTED("SQL error: could not bind parameter, index: " + std::to_string(index) +
                                    ", field value: NULL");
         }
       } else {
         if (sqlite3_bind_text(stmt, index, common::SafeCStr(field_value), -1, SQLITE_STATIC) != SQLITE_OK) {
           (void)sqlite3_finalize(stmt);
-          sqlite3_close(db);
+          (void)sqlite3_close(db);
           RETURN_STATUS_UNEXPECTED("SQL error: could not bind parameter, index: " + std::to_string(index) +
                                    ", field value: " + std::string(field_value));
         }
@@ -423,14 +423,14 @@ Status ShardIndexGenerator::GenerateRowData(int shard_no, const std::map<int, in
     // offset in current raw data page
     auto cur_raw_page_offset = static_cast<uint64_t>(blob_ids.second);
     uint64_t cur_blob_page_offset = 0;
-    for (unsigned int i = blob_page_ptr->GetStartRowID(); i < blob_page_ptr->GetEndRowID(); ++i) {
+    for (auto i = blob_page_ptr->GetStartRowID(); i < blob_page_ptr->GetEndRowID(); ++i) {
       std::vector<std::tuple<std::string, std::string, std::string>> row_data;
-      row_data.emplace_back(":ROW_ID", "INTEGER", std::to_string(i));
-      row_data.emplace_back(":ROW_GROUP_ID", "INTEGER", std::to_string(blob_page_ptr->GetPageTypeID()));
-      row_data.emplace_back(":PAGE_ID_RAW", "INTEGER", std::to_string(page_ptr->GetPageID()));
+      (void)row_data.emplace_back(":ROW_ID", "INTEGER", std::to_string(i));
+      (void)row_data.emplace_back(":ROW_GROUP_ID", "INTEGER", std::to_string(blob_page_ptr->GetPageTypeID()));
+      (void)row_data.emplace_back(":PAGE_ID_RAW", "INTEGER", std::to_string(page_ptr->GetPageID()));
 
       // raw data start
-      row_data.emplace_back(":PAGE_OFFSET_RAW", "INTEGER", std::to_string(cur_raw_page_offset));
+      (void)row_data.emplace_back(":PAGE_OFFSET_RAW", "INTEGER", std::to_string(cur_raw_page_offset));
 
       // calculate raw data end
       auto &io_seekg =
@@ -463,7 +463,7 @@ Status ShardIndexGenerator::GenerateRowData(int shard_no, const std::map<int, in
       RETURN_IF_NOT_OK(AddBlobPageInfo(row_data, blob_page_ptr, cur_blob_page_offset, in));
 
       // start index field
-      AddIndexFieldByRawData(*detail_ptr, row_data);
+      RETURN_IF_NOT_OK(AddIndexFieldByRawData(*detail_ptr, row_data));
       (*row_data_ptr)->push_back(std::move(row_data));
     }
   }
@@ -484,7 +484,7 @@ Status ShardIndexGenerator::GenerateIndexFields(const std::vector<json> &schema_
     std::string field_type = ConvertJsonToSQL(TakeFieldType(field.second, schema_ptr->GetSchema()["schema"]));
     std::shared_ptr<std::string> fn_ptr;
     RETURN_IF_NOT_OK(GenerateFieldName(field, &fn_ptr));
-    (*index_fields_ptr)->emplace_back(*fn_ptr, field_type, *field_val_ptr);
+    (void)(*index_fields_ptr)->emplace_back(*fn_ptr, field_type, *field_val_ptr);
   }
   return Status::OK();
 }
@@ -516,8 +516,7 @@ Status ShardIndexGenerator::ExecuteTransaction(const int &shard_no, sqlite3 *db,
   in.close();
 
   // Close database
-  sqlite3_close(db);
-  db = nullptr;
+  (void)sqlite3_close(db);
   return Status::OK();
 }
 
@@ -560,7 +559,7 @@ void ShardIndexGenerator::DatabaseWriter() {
       write_success_ = false;
       return;
     }
-    MS_LOG(INFO) << "Init index db for shard: " << shard_no << " successfully.";
+    MS_LOG(INFO) << "Succeed to init index db for shard: " << shard_no << ".";
     // Pre-processing page information
     auto total_pages = shard_header_.GetLastPageId(shard_no) + 1;
 
@@ -576,7 +575,7 @@ void ShardIndexGenerator::DatabaseWriter() {
       if (page_ptr->GetPageType() == "RAW_DATA") {
         raw_page_ids.push_back(i);
       } else if (page_ptr->GetPageType() == "BLOB_DATA") {
-        blob_id_to_page_id[page_ptr->GetPageTypeID()] = i;
+        blob_id_to_page_id[page_ptr->GetPageTypeID()] = static_cast<int>(i);
       }
     }
 
@@ -585,7 +584,7 @@ void ShardIndexGenerator::DatabaseWriter() {
       write_success_ = false;
       return;
     }
-    MS_LOG(INFO) << "Generate index db for shard: " << shard_no << " successfully.";
+    MS_LOG(INFO) << "Succeed to generate index db for shard: " << shard_no << ".";
     shard_no = task_++;
   }
 }
