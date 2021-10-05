@@ -121,11 +121,7 @@ function GenerateWeightQuantConfig() {
 
 function parse_line() {
     i=1
-<<<<<<< HEAD
-    loss_name=""
-=======
     loss_name=
->>>>>>> b32e9ffda56078156d30bde1a255700c6aff1105
     enable_fp16="false"
     virtual_batch="false"
     accuracy_limit=0.5
