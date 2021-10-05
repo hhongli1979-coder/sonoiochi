@@ -142,3 +142,6 @@ from .right_shift import _right_shift_aicpu
 from .tril import _tril_aicpu
 from .bucketize import _bucketize_aicpu
 from .triu import _triu_aicpu
+from .segment_max import _segment_max_aicpu
+from .segment_min import _segment_min_aicpu
+from .segment_sum import _segment_sum_aicpu
