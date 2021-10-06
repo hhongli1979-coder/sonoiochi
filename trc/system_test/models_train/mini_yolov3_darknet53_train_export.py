@@ -60,7 +60,7 @@ else:
 
 net = YoloWithLossCell(n)
 optimizer = M.nn.Momentum(net.trainable_params(),
-                          0.001, 0.9, weight_decay=0.0, use_nesterov=False)
+                          0, 0.9, weight_decay=0.0, use_nesterov=False)
 
 loss_scale_value = 1.0
 loss_scale = M.train.loss_scale_manager.FixedLossScaleManager(

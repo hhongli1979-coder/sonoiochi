@@ -176,10 +176,10 @@ bool DeleteRedundantTranspose::Run(const FuncGraphPtr &func_graph) {
     MS_LOG(ERROR) << "ranspose and transpose fusion failed.";
     return false;
   }
-  // if (DeleteNot4DTranspose(func_graph) != lite::RET_OK) {
-  //  MS_LOG(ERROR) << "delete not 4D transpose failed.";
-  //  return false;
-  // }
+  if (DeleteNot4DTranspose(func_graph) != lite::RET_OK) {
+    MS_LOG(ERROR) << "delete not 4D transpose failed.";
+    return false;
+  }
   return true;
 }
 }  // namespace opt
