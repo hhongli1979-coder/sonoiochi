@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -32,14 +32,14 @@ constexpr auto kNameAtan = "Atan";
 class MS_CORE_API Atan : public PrimitiveC {
  public:
   /// \brief Constructor.
-  Atan() : PrimitiveC(kNameAtan) {}
+  Atan() : PrimitiveC(kNameAtan) { InitIOName({"x"}, {"output"}); }
   /// \brief Destructor.
   ~Atan() = default;
   MS_DECLARE_PARENT(Atan, PrimitiveC);
   /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.Atan for the inputs.
   void Init() {}
 };
-AbstractBasePtr ATanInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+AbstractBasePtr AtanInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
