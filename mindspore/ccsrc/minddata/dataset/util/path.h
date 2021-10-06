@@ -39,9 +39,9 @@ class Path {
    private:
     explicit DirIterator(Path *f);
 
-    Path *dir_;
-    DIR *dp_;
-    struct dirent *entry_;
+    Path *dir_ = nullptr;
+    DIR *dp_ = nullptr;
+    struct dirent *entry_ = nullptr;
   };
 
   explicit Path(const std::string &);
@@ -58,7 +58,7 @@ class Path {
 
   Path &operator=(Path &&) noexcept;
 
-  std::string toString() const { return path_; }
+  std::string ToString() const { return path_; }
 
   Path operator+(const Path &);
 

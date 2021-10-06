@@ -90,7 +90,7 @@ int ConvolutionWinogradCPUKernel::ConfigInputOutput() {
   return RET_OK;
 }
 
-int ConvolutionWinogradCPUKernel::Init() {
+int ConvolutionWinogradCPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
   tile_num_ = C12NUM;
@@ -126,7 +126,7 @@ int ConvolutionWinogradCPUKernel::ReSize() {
     MS_LOG(ERROR) << "Resize is invalid.";
     return ret;
   }
-  ret = ConvolutionBaseCPUKernel::Init();
+  ret = ConvolutionBaseCPUKernel::Prepare();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "conv base init failed.";
     return ret;
@@ -143,10 +143,10 @@ int ConvolutionWinogradCPUKernel::ReSize() {
 int ConvolutionWinogradCPUKernel::RunImpl(int task_id) {
   auto input_tensor = in_tensors_.at(kInputIndex);
   CHECK_NULL_RETURN(input_tensor);
-  auto ori_input_data = reinterpret_cast<float *>(input_tensor->data_c());
+  auto ori_input_data = reinterpret_cast<float *>(input_tensor->data());
   CHECK_NULL_RETURN(ori_input_data);
   CHECK_NULL_RETURN(out_tensors_.front());
-  auto output_data = reinterpret_cast<float *>(out_tensors_.front()->data_c());
+  auto output_data = reinterpret_cast<float *>(out_tensors_.front()->data());
   CHECK_NULL_RETURN(output_data);
   ConvWinogardFp32(ori_input_data, reinterpret_cast<float *>(packed_weight_),
                    reinterpret_cast<const float *>(bias_data_), output_data, tmp_buffer_address_list_, task_id,
@@ -244,7 +244,7 @@ int ConvolutionWinogradCPUKernel::MallocWeightBiasData() {
 
 void ConvolutionWinogradCPUKernel::PackWeight() {
   auto weight_tensor = in_tensors_.at(kWeightIndex);
-  void *origin_weight = (op_parameter_->is_train_session_) ? weight_tensor->data_c() : origin_weight_;
+  void *origin_weight = (op_parameter_->is_train_session_) ? weight_tensor->data() : origin_weight_;
   MS_ASSERT(origin_weight != nullptr);
   WinogradFilterTransform(reinterpret_cast<float *>(origin_weight), matrix_g_, matrix_gt_, oc_block_);
 }

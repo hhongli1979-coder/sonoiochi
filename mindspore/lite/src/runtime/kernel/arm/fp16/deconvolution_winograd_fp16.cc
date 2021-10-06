@@ -330,7 +330,7 @@ int DeConvWinogradFp16CPUKernel::InitComputeParam() {
 int DeConvWinogradFp16CPUKernel::InitDataParam() {
   /* unit data : weight & winograd data */
   auto weight_tensor = in_tensors_.at(kWeightIndex);
-  auto origin_weight = reinterpret_cast<float16_t *>(weight_tensor->data_c());
+  auto origin_weight = reinterpret_cast<float16_t *>(weight_tensor->data());
   if (origin_weight == nullptr) {
     MS_LOG(WARNING) << "The weight data is nullptr, will init data parameter in runtime.";
     is_repack_ = true;
@@ -351,12 +351,12 @@ int DeConvWinogradFp16CPUKernel::InitDataParam() {
     return RET_ERROR;
   }
   memset(bias_data_, 0, deconv_param_->oc_up4_ * sizeof(float16_t));
-  if (in_tensors_.size() == 3) {
+  if (in_tensors_.size() == kInputSize2) {
     auto bias_tensor = in_tensors_.at(kBiasIndex);
     CHECK_NULL_RETURN(bias_tensor);
-    CHECK_NULL_RETURN(bias_tensor->data_c());
+    CHECK_NULL_RETURN(bias_tensor->data());
     if (bias_tensor->shape().size() == 1 && bias_tensor->DimensionSize(0) == conv_param_->output_channel_) {
-      memcpy(bias_data_, bias_tensor->data_c(), bias_tensor->Size());
+      memcpy(bias_data_, bias_tensor->data(), bias_tensor->Size());
     }
   }
 
@@ -372,7 +372,7 @@ int DeConvWinogradFp16CPUKernel::ReSize() {
   CHECK_NULL_RETURN(deconv_param_);
 
   FreeResizeBuf();
-  auto ret = ConvolutionBaseCPUKernel::Init();
+  auto ret = ConvolutionBaseCPUKernel::Prepare();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ConvolutionBaseCPUKernel init failed!";
     return ret;
@@ -398,7 +398,7 @@ int DeConvWinogradFp16CPUKernel::ReSize() {
   return RET_OK;
 }
 
-int DeConvWinogradFp16CPUKernel::Init() {
+int DeConvWinogradFp16CPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), 2);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
   CHECK_NULL_RETURN(in_tensors_.at(kInputIndex));
@@ -436,8 +436,8 @@ int DeConvWinogradFp16CPUKernel::Init() {
 int DeConvWinogradFp16CPUKernel::Run() {
   auto input_tensor = in_tensors_.at(kInputIndex);
   auto output_tensor = out_tensors_.at(kOutputIndex);
-  auto input_ptr = reinterpret_cast<float16_t *>(input_tensor->data_c());
-  auto output_ptr = reinterpret_cast<float16_t *>(output_tensor->data_c());
+  auto input_ptr = reinterpret_cast<float16_t *>(input_tensor->data());
+  auto output_ptr = reinterpret_cast<float16_t *>(output_tensor->data());
   CHECK_NULL_RETURN(input_ptr);
   CHECK_NULL_RETURN(output_ptr);
 

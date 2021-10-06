@@ -36,6 +36,9 @@ class E2eDump {
   E2eDump() = default;
   ~E2eDump() = default;
   static void DumpSetup(const session::KernelGraph *graph, uint32_t rank_id);
+
+  static void UpdateIterGPUDump();
+
   static void DumpData(const session::KernelGraph *graph, uint32_t rank_id, const Debugger *debugger = nullptr);
 
   static bool DumpParametersAndConstData(const session::KernelGraph *graph, uint32_t rank_id, const Debugger *debugger);
@@ -77,6 +80,9 @@ class E2eDump {
   static bool IsDeviceTargetGPU();
   static void DumpSingleAnfNode(const AnfNodePtr &anf_node, const size_t output_index, const std::string &dump_path,
                                 bool trans_flag, std::map<std::string, size_t> *const_map, const Debugger *debugger);
+
+  static void UpdateIterDumpSetup(const session::KernelGraph *graph, bool sink_mode);
+
   inline static unsigned int starting_graph_id = INT32_MAX;
 };
 }  // namespace mindspore

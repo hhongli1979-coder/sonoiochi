@@ -15,7 +15,6 @@
  */
 
 #include "tools/optimizer/fusion/affine_activation_fusion.h"
-#include <memory>
 #include "tools/optimizer/common/gllo_utils.h"
 #include "ops/fusion/activation.h"
 #include "ops/affine.h"
@@ -43,6 +42,9 @@ const AnfNodePtr AffineActivationFusion::Process(const FuncGraphPtr &func_graph,
     return nullptr;
   }
   auto activation_node = node->cast<CNodePtr>();
+  if (IsMarkedTrainOp(activation_node)) {
+    return nullptr;
+  }
   if (activation_node == nullptr) {
     MS_LOG(ERROR) << "the matmul_node is null.";
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
@@ -57,6 +59,9 @@ const AnfNodePtr AffineActivationFusion::Process(const FuncGraphPtr &func_graph,
     return nullptr;
   }
   auto affine_node = pre_node->cast<CNodePtr>();
+  if (IsMarkedTrainOp(affine_node)) {
+    return nullptr;
+  }
   if (pre_node == nullptr) {
     MS_LOG(ERROR) << "the splice_node is null.";
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);

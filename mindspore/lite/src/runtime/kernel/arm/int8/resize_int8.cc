@@ -81,8 +81,8 @@ ResizeInt8CPUKernel::~ResizeInt8CPUKernel() {
   multiplier_ = nullptr;
 }
 
-int ResizeInt8CPUKernel::Init() {
-  auto ret = ResizeBaseCPUKernel::Init();
+int ResizeInt8CPUKernel::Prepare() {
+  auto ret = ResizeBaseCPUKernel::Prepare();
   if (ret != RET_OK) {
     return ret;
   }
@@ -94,9 +94,11 @@ int ResizeInt8CPUKernel::Init() {
     return RET_ERROR;
   }
   auto input = in_tensors_.at(0);
+  CHECK_LESS_RETURN(input->quant_params().size(), 1);
   quant_in_->zp_ = input->quant_params().front().zeroPoint;
   quant_in_->scale_ = input->quant_params().front().scale;
   auto output = out_tensors_.at(0);
+  CHECK_LESS_RETURN(output->quant_params().size(), 1);
   quant_out_->zp_ = output->quant_params().front().zeroPoint;
   quant_out_->scale_ = output->quant_params().front().scale;
 
@@ -313,11 +315,11 @@ int ResizeInt8Impl(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
 
 int ResizeInt8CPUKernel::RunImpl(int task_id) {
   auto input = in_tensors_.at(0);
-  auto input_data = reinterpret_cast<const int8_t *>(input->data_c());
+  auto input_data = reinterpret_cast<const int8_t *>(input->data());
   if (input_data == nullptr) {
     return RET_NULL_PTR;
   }
-  auto output_data = reinterpret_cast<int8_t *>(out_tensors_.at(0)->data_c());
+  auto output_data = reinterpret_cast<int8_t *>(out_tensors_.at(0)->data());
   if (output_data == nullptr) {
     return RET_NULL_PTR;
   }

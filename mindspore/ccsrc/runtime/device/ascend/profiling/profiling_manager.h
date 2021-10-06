@@ -27,10 +27,11 @@
 #include "toolchain/prof_acl_api.h"
 #include "toolchain/slog.h"
 #include "runtime/base.h"
-#include "runtime/device/ascend/profiling/profiling_callback_register.h"
+#include "profiler/device/profiling.h"
 
 using std::map;
 using std::string;
+
 namespace mindspore {
 namespace device {
 namespace ascend {
@@ -40,19 +41,27 @@ struct MsprofCallback {
   MsprofReporterCallback msprofReporterCallback;
 };
 
+enum ProfCommandHandleType {
+  kProfCommandhandleInit = 0,
+  kProfCommandhandleStart,
+  kProfCommandhandleStop,
+  kProfCommandhandleFinalize,
+  kProfCommandhandleModelSubscribe,
+  kProfCommandhandleModelUnsubscribe
+};
+
 class ProfilingManager {
  public:
   static ProfilingManager &GetInstance();
   uint64_t GetJobId() const;
-  bool ReportProfilingData(const map<uint32_t, string> &op_taskId_map) const;
   bool ProfRegisterCtrlCallback() const;
   bool StartupProfiling(uint32_t device_id);
-  bool StopProfiling();
+  bool StopProfiling() const;
 
   inline bool IsProfiling() const {
-    auto context = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(context);
-    return context->get_param<bool>(MS_CTX_ENABLE_PROFILING);
+    auto profiler_manager = profiler::ProfilerManager::GetInstance();
+    MS_EXCEPTION_IF_NULL(profiler_manager);
+    return profiler_manager->GetProfilingEnableFlag();
   }
   Status PluginInit() const;
   void PluginUnInit() const;
@@ -75,11 +84,8 @@ class ProfilingManager {
   bool hccl_enabled_bef_profiling_enabled_;
 };
 
-Status RegProfCtrlCallback(MsprofCtrlCallback func);
-Status RegProfSetDeviceCallback(MsprofSetDeviceCallback func);
-Status RegProfReporterCallback(MsprofReporterCallback func);
 Status ProfCommandHandle(ProfCommandHandleType type);
-rtError_t CtrlCallbackHandle(uint32_t rt_type, void *data, uint32_t len);
+rtError_t CtrlCallbackHandle(uint32_t rt_type, void *data, uint32_t /*len*/);
 Status ProfCtrlSwitchHandle(void *data);
 }  // namespace ascend
 }  // namespace device

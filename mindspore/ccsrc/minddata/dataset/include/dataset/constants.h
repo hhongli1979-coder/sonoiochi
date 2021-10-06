@@ -79,6 +79,13 @@ enum class ScaleType {
   kPower = 1,      ///< Audio scale is power.
 };
 
+/// \brief The scale for gain type.
+enum class GainType {
+  kAmplitude = 0,  ///< Audio gain type is amplitude.
+  kPower = 1,      ///< Audio gain type is power.
+  kDb = 2,         ///< Audio gain type is db.
+};
+
 /// \brief The method of padding.
 enum class BorderType {
   kConstant = 0,  ///< Fill the border with constant values.
@@ -181,14 +188,29 @@ enum class SamplingStrategy {
 
 /// \brief Possible values for output format in get all neighbors function of gnn dataset
 enum class OutputFormat {
-  kNormal = 0,  ///< Normal format>
-  kCoo = 1,     ///< COO format>
-  kCsr = 2      ///< CSR format>
+  kNormal = 0,  ///< Normal format.
+  kCoo = 1,     ///< COO format.
+  kCsr = 2      ///< CSR format.
 };
 
-// convenience functions for 32bit int bitmask
+/// \brief Possible options for fade shape.
+enum class FadeShape {
+  kLinear = 0,       ///< Fade shape is linear mode.
+  kExponential = 1,  ///< Fade shape is exponential mode.
+  kLogarithmic = 2,  ///< Fade shape is logarithmic mode.
+  kQuarterSine = 3,  ///< Fade shape is quarter_sine mode.
+  kHalfSine = 4,     ///< Fade shape is half_sine mode.
+};
+
+/// \brief Convenience function to check bitmask for a 32bit int
+/// \param[in] bits a 32bit int to be tested
+/// \param[in] bitMask a 32bit int representing bit mask
+/// \return bool Result for the check
 inline bool BitTest(uint32_t bits, uint32_t bitMask) { return (bits & bitMask) == bitMask; }
 
+/// \brief Convenience function to set bitmask for a 32bit int
+/// \param[in] bits a 32bit int to deal with
+/// \param[in] bitMask a 32bit int representing bit mask
 inline void BitSet(uint32_t *bits, uint32_t bitMask) {
   if (bits == nullptr) {
     return;
@@ -196,6 +218,9 @@ inline void BitSet(uint32_t *bits, uint32_t bitMask) {
   *bits |= bitMask;
 }
 
+/// \brief Convenience function to clear bitmask from a 32bit int
+/// \param[in] bits a 32bit int to deal with
+/// \param[in] bitMask a 32bit int representing bit mask
 inline void BitClear(uint32_t *bits, uint32_t bitMask) {
   if (bits == nullptr) {
     return;

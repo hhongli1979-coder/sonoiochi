@@ -23,6 +23,7 @@
 #include "backend/optimizer/common/common_backend_optimization.h"
 #include "backend/optimizer/gpu/adam_weight_decay_fusion.h"
 #include "backend/optimizer/gpu/adam_fusion.h"
+#include "backend/optimizer/gpu/alltoall_fusion.h"
 #include "backend/optimizer/gpu/apply_momentum_weight_scale_fusion.h"
 #include "backend/optimizer/gpu/apply_momentum_scale_fusion.h"
 #include "backend/optimizer/gpu/apply_momentum_weight_fusion.h"
@@ -57,16 +58,16 @@
 #include "backend/optimizer/pass/optimize_updatestate.h"
 #include "common/trans.h"
 #include "debug/anf_ir_dump.h"
-#include "debug/data_dump/e2e_dump.h"
+#include "debug/dump_proto.h"
 #ifdef ENABLE_DEBUGGER
+#include "debug/data_dump/e2e_dump.h"
+#include "debug/data_dump/dump_json_parser.h"
 #include "debug/debugger/proto_exporter.h"
+#include "debug/data_dump/dump_utils.h"
+#include "debug/tensor_load.h"
 #else
 #include "debug/debugger/proto_exporter_stub.h"
 #endif
-#include "debug/data_dump/dump_json_parser.h"
-#include "debug/data_dump/dump_utils.h"
-#include "debug/tensor_load.h"
-#include "debug/dump_proto.h"
 #include "runtime/device/gpu/gpu_kernel_build.h"
 #include "runtime/device/gpu/gpu_kernel_runtime.h"
 #include "runtime/device/gpu/gpu_stream_assign.h"
@@ -123,11 +124,12 @@ void GPUSession::Init(uint32_t device_id) {
       rank_id_ = GetRankId();
     }
   }
-
+#ifndef ENABLE_SECURITY
   auto &json_parser = DumpJsonParser::GetInstance();
   // Dump json config file if dump is enabled
   json_parser.CopyJsonToDir(rank_id_);
   json_parser.CopyMSCfgJsonToDir(rank_id_);
+#endif
   MS_LOG(INFO) << "Set device id " << device_id << " for gpu session.";
   InitExecutor(kGPUDevice, device_id);
 }
@@ -159,6 +161,7 @@ void GPUSession::Optimize(const std::shared_ptr<KernelGraph> &kernel_graph) {
   pm->AddPass(std::make_shared<opt::MatMulBiasAddFusion>());
   pm->AddPass(std::make_shared<opt::AdamWeightDecayFusion>());
   pm->AddPass(std::make_shared<opt::AdamFusion>());
+  pm->AddPass(std::make_shared<opt::AllToAllFusion>());
   pm->AddPass(std::make_shared<opt::ApplyMomentumWeightDecayScaleFusion>());
   pm->AddPass(std::make_shared<opt::ApplyMomentumScaleFusion>());
   pm->AddPass(std::make_shared<opt::ApplyMomentumWeightDecayFusion>());
@@ -229,7 +232,7 @@ void GPUSession::GraphKernelOptimize(const std::shared_ptr<KernelGraph> &kernel_
   if (!context::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
     return;
   }
-  opt::GraphKernelOptimize(kernel_graph);
+  graphkernel::GraphKernelOptimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();
 }
 
@@ -247,7 +250,7 @@ void GPUSession::AllocateMemory(KernelGraph *kernel_graph) const {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetSingleKernelRuntime(kGPUDevice, device_id_);
   MS_EXCEPTION_IF_NULL(runtime_instance);
-  runtime_instance->AssignMemory(kernel_graph);
+  runtime_instance->AssignMemory(*kernel_graph);
 }
 
 void GPUSession::RunOpAllocateMemory(const std::vector<tensor::TensorPtr> &input_tensors,
@@ -255,21 +258,21 @@ void GPUSession::RunOpAllocateMemory(const std::vector<tensor::TensorPtr> &input
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetSingleKernelRuntime(kGPUDevice, device_id_);
   MS_EXCEPTION_IF_NULL(runtime_instance);
-  runtime_instance->RunOpAssignMemory(input_tensors, kernel_graph);
+  runtime_instance->RunOpAssignMemory(input_tensors, *kernel_graph);
 }
 
 void GPUSession::RunOpGenKernelEvent(const KernelGraph *graph) const {
   MS_EXCEPTION_IF_NULL(graph);
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetSingleKernelRuntime(kGPUDevice, device_id_);
   MS_EXCEPTION_IF_NULL(runtime_instance);
-  runtime_instance->GenKernelEvents(graph);
+  runtime_instance->GenKernelEvents(*graph);
 }
 
 void GPUSession::RunOpClearMemory(KernelGraph *kernel_graph) const {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetSingleKernelRuntime(kGPUDevice, device_id_);
   MS_EXCEPTION_IF_NULL(runtime_instance);
-  runtime_instance->RunOpClearMemory(kernel_graph);
+  runtime_instance->RunOpClearMemory(*kernel_graph);
 }
 
 namespace {
@@ -400,15 +403,19 @@ GraphId GPUSession::CompileGraphImpl(KernelGraphPtr graph) {
   // Prepare ms context info for dump .pb graph
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetSingleKernelRuntime(kGPUDevice, device_id_);
   MS_EXCEPTION_IF_NULL(runtime_instance);
+#ifndef ENABLE_SECURITY
   auto &json_parser = DumpJsonParser::GetInstance();
   json_parser.Parse();
+#endif
+#ifdef ENABLE_DUMP_IR
+  bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
   // Dump .pb graph before graph optimization
   if (save_graphs) {
     DumpIRProto(graph, "before_opt_" + std::to_string(graph->graph_id()));
   }
+#endif
   // Graph optimization irrelevant to device data format
   Optimize(graph);
   // Select kernel build info
@@ -426,13 +433,13 @@ GraphId GPUSession::CompileGraphImpl(KernelGraphPtr graph) {
 #endif
   // Assign CUDA streams
   AssignStream(graph);
+#ifdef ENABLE_DUMP_IR
   // Dump .pb graph before remove nop nodes
   if (save_graphs) {
     DumpIRProto(graph, "before_removeNop_" + std::to_string(graph->graph_id()));
   }
-  // Update Graph Dynamic Shape Attr.
-  UpdateGraphDynamicShapeAttr(NOT_NULL(graph));
-  graph->UpdateGraphDynamicAttr();
+#endif
+  opt::AddDynamicShapeAttrPass(graph);
   const bool pynative_mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode;
   // Hide NopOp from execution graph in graph mode
   if (!pynative_mode) {
@@ -448,12 +455,17 @@ GraphId GPUSession::CompileGraphImpl(KernelGraphPtr graph) {
   std::string exec_order_name = "graph_exec_order." + std::to_string(graph->graph_id());
   (void)mindspore::RDR::RecordGraphExecOrder(SubModuleId::SM_SESSION, exec_order_name, kernels);
 #endif
+#ifndef ENABLE_SECURITY
   // Get summary nodes.
   SetSummaryNodes(graph.get());
+#endif
   // Dump .pb graph after graph optimization
+#ifdef ENABLE_DUMP_IR
   if (save_graphs) {
     DumpIRProto(graph, "after_opt_" + std::to_string(graph->graph_id()));
   }
+#endif
+#ifndef ENABLE_SECURITY
   if (json_parser.e2e_dump_enabled()) {
     graph->set_root_graph_id(graph->graph_id());
     std::string final_graph = "trace_code_graph_" + std::to_string(graph->graph_id());
@@ -465,6 +477,7 @@ GraphId GPUSession::CompileGraphImpl(KernelGraphPtr graph) {
     DumpGraphExeOrder("ms_execution_order_graph_" + std::to_string(graph->graph_id()) + ".csv", root_dir,
                       graph->execution_order());
   }
+#endif
   // Set graph manager.
   MS_EXCEPTION_IF_NULL(context_);
   FuncGraphManagerPtr manager = MakeManager({graph});
@@ -493,11 +506,13 @@ GraphId GPUSession::CompileGraphImpl(KernelGraphPtr graph) {
 
 void GPUSession::PreExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_graph,
                                  const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs) {
+#ifdef ENABLE_DEBUGGER
   if (debugger_) {
     debugger_->PreExecute(kernel_graph);
   }
 
   DumpSetup(kernel_graph);
+#endif
 
 #if ENABLE_CPU && ENABLE_GPU
   // Initialize parameter server
@@ -510,10 +525,12 @@ void GPUSession::PostExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_gra
   // Summary
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
+#ifndef ENABLE_SECURITY
   if (context_ptr->get_param<bool>(MS_CTX_ENABLE_GPU_SUMMARY)) {
     Summary(kernel_graph.get());
   }
-
+#endif
+#ifdef ENABLE_DEBUGGER
   if (debugger_ && debugger_->DebuggerBackendEnabled()) {
     debugger_->LoadParametersAndConst(kernel_graph);
   }
@@ -526,6 +543,7 @@ void GPUSession::PostExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_gra
   if (debugger_) {
     debugger_->PostExecute();
   }
+#endif
 }
 
 void GPUSession::ExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_graph) {
@@ -558,6 +576,11 @@ void GPUSession::UpdateOutputTensors(const VectorRef *outputs,
         const auto &node = iter->second.first;
         const auto &output_index = iter->second.second;
         MS_EXCEPTION_IF_NULL(node);
+        // When the parameter does not have a user in the graph and is used as an output, the device address is null,
+        // and there is no need to set the device address for tensor.
+        if (!AnfAlgo::OutputAddrExist(node, output_index, false)) {
+          continue;
+        }
         auto address = AnfAlgo::GetMutableOutputAddr(node, output_index);
         // The outputs may have the same tensor, so need skip when the tensor has been set to device address.
         if ((address == nullptr) || (address->GetPtr() == nullptr)) {
@@ -577,7 +600,7 @@ void GPUSession::UpdateOutputTensors(const VectorRef *outputs,
         // But one time memory application scenarios need to be skipped, because the memory is not allocated next step:
         // 1. Non cnode 2. Communication kernel.
         bool ps_mode = false;
-#if (ENABLE_CPU && !_WIN32)
+#if ((defined ENABLE_CPU) && (!defined _WIN32))
         ps_mode = ps::PSContext::instance()->is_ps_mode();
 #endif
         if (node->isa<CNode>() && !AnfAlgo::IsCommunicationOp(node) && !ps_mode) {
@@ -612,7 +635,7 @@ void GPUSession::UpdateOutputTensors(const VectorRef *outputs,
 void GPUSession::Execute(const std::shared_ptr<KernelGraph> &kernel_graph) const {
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetSingleKernelRuntime(kGPUDevice, device_id_);
   MS_EXCEPTION_IF_NULL(runtime_instance);
-  if (!runtime_instance->Run(kernel_graph.get(), false)) {
+  if (!runtime_instance->Run(*kernel_graph, false)) {
     MS_LOG(EXCEPTION) << "GPU execute graph failed!";
   }
 }
@@ -683,6 +706,7 @@ void GPUSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info,
   }
 }
 
+#ifdef ENABLE_DEBUGGER
 void GPUSession::DumpSetup(const std::shared_ptr<KernelGraph> &kernel_graph) const {
   MS_LOG(INFO) << "Start!";
   MS_EXCEPTION_IF_NULL(kernel_graph);
@@ -704,8 +728,9 @@ bool GPUSession::DumpDataEnabledIteration() const {
   MS_EXCEPTION_IF_NULL(runtime_instance);
   return runtime_instance->DumpDataEnabledIteration();
 }
+#endif
 
-void GPUSession::SyncStream() {
+void GPUSession::SyncStream() const {
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetSingleKernelRuntime(kGPUDevice, device_id_);
   MS_EXCEPTION_IF_NULL(runtime_instance);
   auto ret = runtime_instance->SyncStream();

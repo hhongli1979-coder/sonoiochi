@@ -141,7 +141,7 @@ class KernelBuildClient {
   std::shared_ptr<DuplexPipe> dp_;
 };
 
-static std::string GetScriptFilePath(const std::string cmd_env, const std::string &cmd_script,
+static std::string GetScriptFilePath(const std::string &cmd_env, const std::string &cmd_script,
                                      const std::string &server_script) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -239,7 +239,7 @@ class AscendKernelBuildClient : public KernelBuildClient {
   bool CheckSupported(const std::string &json);
 
   // Run TBE building.
-  std::string TbeSendJob(const std::string &json);
+  std::string TbeSendJob(const std::string &job_json_str);
   int TbeStart(const std::string &json, const std::string &mode);
   bool TbeWait(int *task_id, std::string *task_result, std::string *pre_build_result);
   void TbeReset();
@@ -256,7 +256,7 @@ class AscendKernelBuildClient : public KernelBuildClient {
   ~AscendKernelBuildClient() override { Close(); }
 };
 
-class GpuKernelBuildClient : public KernelBuildClient {
+class AkgKernelBuildClient : public KernelBuildClient {
  public:
   // Server configure
   constexpr inline static auto kGetPathScript =
@@ -264,15 +264,15 @@ class GpuKernelBuildClient : public KernelBuildClient {
     "\""
     "import pkgutil;"
     "path = pkgutil"
-    ".get_loader(\\\"mindspore._extends.remote.kernel_build_server_gpu\\\")"  // Server module name
+    ".get_loader(\\\"mindspore._extends.remote.kernel_build_server_akg\\\")"  // Server module name
     ".get_filename();"
     "print('[~]' + path)"
     "\"";
 
-  constexpr inline static auto kServerScript = "kernel_build_server_gpu.py";
+  constexpr inline static auto kServerScript = "kernel_build_server_akg.py";
 
-  static GpuKernelBuildClient &Instance() {
-    static GpuKernelBuildClient instance;
+  static AkgKernelBuildClient &Instance() {
+    static AkgKernelBuildClient instance;
     return instance;
   }
 
@@ -283,15 +283,15 @@ class GpuKernelBuildClient : public KernelBuildClient {
     return GetScriptFilePath(env, kGetPathScript, kServerScript);
   }
 
-  GpuKernelBuildClient(const GpuKernelBuildClient &) = delete;
-  GpuKernelBuildClient &operator=(const GpuKernelBuildClient &) = delete;
+  AkgKernelBuildClient(const AkgKernelBuildClient &) = delete;
+  AkgKernelBuildClient &operator=(const AkgKernelBuildClient &) = delete;
 
-  GpuKernelBuildClient(GpuKernelBuildClient &&) = delete;
-  GpuKernelBuildClient &operator=(GpuKernelBuildClient &&) = delete;
+  AkgKernelBuildClient(AkgKernelBuildClient &&) = delete;
+  AkgKernelBuildClient &operator=(AkgKernelBuildClient &&) = delete;
 
  private:
-  GpuKernelBuildClient() { Open(); }
-  ~GpuKernelBuildClient() override { Close(); }
+  AkgKernelBuildClient() { Open(); }
+  ~AkgKernelBuildClient() override { Close(); }
 };
 }  // namespace kernel
 }  // namespace mindspore

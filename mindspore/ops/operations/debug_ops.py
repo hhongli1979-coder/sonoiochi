@@ -12,11 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-
 """debug_ops"""
 from types import FunctionType, MethodType
 
 from mindspore import context
+from mindspore._c_expression import security
 from ..._checkparam import Validator as validator
 from ..._checkparam import Rel
 from ...common import dtype as mstype
@@ -27,7 +27,7 @@ def _check_mode(class_name):
     """Check for PyNative mode."""
     mode = context.get_context('mode')
     if mode == context.PYNATIVE_MODE:
-        raise RuntimeError(f'{class_name} operator does not support PyNative mode.')
+        raise RuntimeError(f"For '{class_name}', the operator does not support PyNative mode.")
 
 
 def _check_summary_param(name, value, class_name):
@@ -37,7 +37,7 @@ def _check_summary_param(name, value, class_name):
     n_value = name['value']
     validator.check_value_type('name', n_type, [type(mstype.string)], class_name)
     if not n_value:
-        raise ValueError(f"For 'name' the value should by valid string in {class_name}, but got an empty string.")
+        raise ValueError(f"For '{class_name}', the name should be valid string, but got '{n_value}'.")
 
     v_type = value['dtype']
     validator.check_value_type('value', v_type, [type(mstype.tensor)], class_name)
@@ -87,6 +87,10 @@ class ScalarSummary(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize ScalarSummary."""
+
+        if security.enable_security():
+            raise ValueError('The Summary is not supported, please without `-s on` and recompile source.')
+
         self.add_prim_attr("side_effect_io", True)
 
 
@@ -126,6 +130,10 @@ class ImageSummary(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize ImageSummary."""
+
+        if security.enable_security():
+            raise ValueError('The Summary is not supported, please without `-s on` and recompile source.')
+
         self.add_prim_attr("side_effect_io", True)
 
     def __infer__(self, name, value):
@@ -135,7 +143,7 @@ class ImageSummary(PrimitiveWithInfer):
         v_shape = value['shape']
         image_dim = 4
         if len(v_shape) != image_dim:
-            raise ValueError(f"For 'value' the dim should be {image_dim} in {self.__class__.__name__},"
+            raise ValueError(f"For '{self.name}', the dimension of 'value' should be {image_dim},"
                              f" but got {len(v_shape)}.")
 
         return SUMMARY_RETURN_VALUE
@@ -178,6 +186,10 @@ class TensorSummary(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize TensorSummary."""
+
+        if security.enable_security():
+            raise ValueError('The Summary is not supported, please without `-s on` and recompile source.')
+
         self.add_prim_attr("side_effect_io", True)
 
 
@@ -218,6 +230,10 @@ class HistogramSummary(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize HistogramSummary."""
+
+        if security.enable_security():
+            raise ValueError('The Summary is not supported, please without `-s on` and recompile source.')
+
         self.add_prim_attr("side_effect_io", True)
 
     def __infer__(self, name, value):
@@ -226,8 +242,8 @@ class HistogramSummary(PrimitiveWithInfer):
         v_shape = value['shape']
         # In the summary, the histogram value should be a tensor whose shape is not [].
         if not v_shape:
-            raise ValueError(f"For 'value' the type should be tensor in {self.__class__.__name__}, "
-                             f"shape should not be [].")
+            raise ValueError(f"For '{self.name}', the type of 'value' should be tensor, "
+                             f"its shape should not be [], but got {v_shape}.")
 
         return SUMMARY_RETURN_VALUE
 
@@ -343,7 +359,8 @@ class HookBackward(PrimitiveWithInfer):
         self.add_prim_attr("cell_id", cell_id)
         self.init_attrs["cell_id"] = cell_id
         if not isinstance(hook_fn, (FunctionType, MethodType)):
-            raise TypeError("Hook function should be python function type.")
+            raise TypeError(f"For '{self.name}', the type of 'hook_fn' should be python function, "
+                            f"but got {type(hook_fn)}.")
         self.register_hook(hook_fn)
         self.cell_id = cell_id
 
@@ -360,7 +377,11 @@ class HookBackward(PrimitiveWithInfer):
 
 class Print(PrimitiveWithInfer):
     """
-    Outputs the tensor or string to stdout.
+    Outputs the tensor or string to stdout. The outputs are printed to screen by default.
+    It can also be saved in a file by setting the parameter  `print_file_path` in `context`.
+    Once set, the output will be saved in the file specified by print_file_path.
+    parse_print can be employed to reload the data.
+    For more information, please refer to :func:`mindspore.context.set_context` and :func:`mindspore.parse_print`.
 
     Note:
         In pynative mode, please use python print function.
@@ -406,6 +427,9 @@ class Print(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize Print."""
+        if security.enable_security():
+            raise ValueError(
+                'The Print is not supported, please without `-s on` and recompile source.')
         self.add_prim_attr("side_effect_io", True)
 
     def __call__(self, *args):

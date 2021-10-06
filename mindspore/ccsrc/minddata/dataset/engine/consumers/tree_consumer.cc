@@ -209,34 +209,34 @@ Status ToDevice::Terminate() {
 // SaveToDisk
 Status SaveToDisk::ValidateParams() {
   if (dataset_path_.empty()) {
-    std::string err = "CreateSaver failed, dataset_path must not be empty";
+    std::string err = "SaveToDisk failed, dataset_path must not be empty";
     MS_LOG(ERROR) << err;
     RETURN_STATUS_SYNTAX_ERROR(err);
   }
   Path dir(dataset_path_);
   if (dir.IsDirectory()) {
-    std::string err = "CreateSaver failed, dataset_path must not be a directory";
+    std::string err = "SaveToDisk failed, dataset_path must not be a directory";
     MS_LOG(ERROR) << err;
     RETURN_STATUS_SYNTAX_ERROR(err);
   }
   std::string real_path;
   if (Path::RealPath(dir.ParentPath(), real_path).IsError()) {
-    std::string err_msg = "CreateSaver failed, can not get real dataset path: " + dir.ParentPath();
+    std::string err_msg = "SaveToDisk failed, can not get real dataset path: " + dir.ParentPath();
     MS_LOG(ERROR) << err_msg;
     RETURN_STATUS_SYNTAX_ERROR(err_msg);
   }
   if (access(dir.ParentPath().c_str(), R_OK) == -1) {
-    std::string err_msg = "CreateSaver failed, no access to specified dataset path: " + dataset_path_;
+    std::string err_msg = "SaveToDisk failed, no access to specified dataset path: " + dataset_path_;
     MS_LOG(ERROR) << err_msg;
     RETURN_STATUS_SYNTAX_ERROR(err_msg);
   }
   if (num_files_ <= 0 || num_files_ > 1000) {
-    std::string err = "CreateSaver failed, num_files must between 1 and 1000, but got " + std::to_string(num_files_);
+    std::string err = "SaveToDisk failed, num_files must between 1 and 1000, but got " + std::to_string(num_files_);
     MS_LOG(ERROR) << err;
     RETURN_STATUS_SYNTAX_ERROR(err);
   }
   if (dataset_type_ != "mindrecord") {
-    std::string err = "CreateSaver failed, only \"mindrecord\" dataset format is supported, but got " + dataset_type_;
+    std::string err = "SaveToDisk failed, only \"mindrecord\" dataset format is supported, but got " + dataset_type_;
     MS_LOG(ERROR) << err;
     RETURN_STATUS_SYNTAX_ERROR(err);
   }
@@ -333,7 +333,7 @@ Status SaveToDisk::CheckTensorRowShapes(const std::unordered_map<std::string, in
     std::string mr_type;
     std::string el = column_type.ToString();
     if (mindrecord::kTypesMap.find(el) == mindrecord::kTypesMap.end()) {
-      std::string err_msg("Error: can not support data type: " + el);
+      std::string err_msg("Invalid type, unsupported data type: " + el);
       RETURN_STATUS_UNEXPECTED(err_msg);
     } else {
       mr_type = mindrecord::kTypesMap.at(el);
@@ -356,13 +356,13 @@ Status SaveToDisk::FetchMetaFromTensorRow(const std::unordered_map<std::string, 
                                           const TensorRow &row, nlohmann::json *schema,
                                           std::vector<std::string> *index_fields) {
   if (schema == nullptr) {
-    RETURN_STATUS_UNEXPECTED("Error: schema is NULL.");
+    RETURN_STATUS_UNEXPECTED("schema can not be nullptr.");
   }
   if (index_fields == nullptr) {
-    RETURN_STATUS_UNEXPECTED("Error: index fields is NULL.");
+    RETURN_STATUS_UNEXPECTED("index_fields can not be nullptr.");
   }
   if (column_name_id_map.empty()) {
-    RETURN_STATUS_UNEXPECTED("Error: column not found.");
+    RETURN_STATUS_UNEXPECTED("column_name_id_map can not be nullptr..");
   }
   nlohmann::json dataset_schema;
   for (auto &col : column_name_id_map) {
@@ -378,7 +378,7 @@ Status SaveToDisk::FetchMetaFromTensorRow(const std::unordered_map<std::string, 
     std::string el = column_type.ToString();
     dataset_schema[column_name] = el;
     if (mindrecord::kTypesMap.find(el) == mindrecord::kTypesMap.end()) {
-      std::string err_msg("Error: can not support data type: " + el);
+      std::string err_msg("Invalid type, unsupported data type: " + el);
       RETURN_STATUS_UNEXPECTED(err_msg);
     } else {
       mr_type = mindrecord::kTypesMap.at(el);
@@ -390,7 +390,7 @@ Status SaveToDisk::FetchMetaFromTensorRow(const std::unordered_map<std::string, 
       (*schema)[column_name] = {{"type", mr_type}};
     } else {
       if (mr_type == "string") {  // mindrecord can not support string with shape.
-        std::string err_msg("Error: mindrecord can not support multi-dimensional string tensor.");
+        std::string err_msg("Invalid data, mindrecord can not support multi-dimensional string tensor.");
         RETURN_STATUS_UNEXPECTED(err_msg);
       }
       if (mr_type == "bytes") {  // ignore shape of bytes in minrecord
@@ -411,13 +411,13 @@ inline Status ValidateInputParams(nlohmann::json *row_raw_data,
                                   std::map<std::string, std::unique_ptr<std::vector<uint8_t>>> *row_bin_data,
                                   const std::unordered_map<std::string, int32_t> &column_name_id_map) {
   if (row_raw_data == nullptr) {
-    RETURN_STATUS_UNEXPECTED("Error: row raw data is NULL.");
+    RETURN_STATUS_UNEXPECTED("row_raw_data can not be nullptr.");
   }
   if (row_bin_data == nullptr) {
-    RETURN_STATUS_UNEXPECTED("Error: row bin data is NULL.");
+    RETURN_STATUS_UNEXPECTED("row_bin_data can not be nullptr.");
   }
   if (column_name_id_map.empty()) {
-    RETURN_STATUS_UNEXPECTED("Error: column not found");
+    RETURN_STATUS_UNEXPECTED("column_name_id_map can not be nullptr.");
   }
   return Status::OK();
 }
@@ -432,12 +432,16 @@ Status SaveToDisk::FetchFloatData(std::shared_ptr<Tensor> tensor, std::string co
     std::unique_ptr<float> data, dummy;
     s = TransformTensor(tensor->GetBuffer(), tensor->shape(), tensor->Size(), &data, data_ptr, &dummy);
     RETURN_IF_NOT_OK(s);
-    if (data != nullptr) (*row_raw_data)[column_name] = std::move(*data);
+    if (data != nullptr) {
+      (*row_raw_data)[column_name] = std::move(*data);
+    }
   } else if (column_type == DataType::DE_FLOAT64) {
     std::unique_ptr<double> data, dummy;
     s = TransformTensor(tensor->GetBuffer(), tensor->shape(), tensor->Size(), &data, data_ptr, &dummy);
     RETURN_IF_NOT_OK(s);
-    if (data != nullptr) (*row_raw_data)[column_name] = std::move(*data);
+    if (data != nullptr) {
+      (*row_raw_data)[column_name] = std::move(*data);
+    }
   }
   return Status::OK();
 }
@@ -455,40 +459,54 @@ Status SaveToDisk::FetchItemData(std::shared_ptr<Tensor> tensor, std::string col
     std::unique_ptr<int8_t> dummy;
     s = TransformTensor(tensor->GetBuffer(), tensor->shape(), tensor->Size(), &data, &data_ptr, &dummy, true);
     RETURN_IF_NOT_OK(s);
-    if (data != nullptr) (*row_raw_data)[column_name] = std::move(*data);
+    if (data != nullptr) {
+      (*row_raw_data)[column_name] = std::move(*data);
+    }
   } else if (column_type == DataType::DE_INT16) {
     std::unique_ptr<int32_t> data;
     std::unique_ptr<int16_t> dummy;
     s = TransformTensor(tensor->GetBuffer(), tensor->shape(), tensor->Size(), &data, &data_ptr, &dummy, true);
     RETURN_IF_NOT_OK(s);
-    if (data != nullptr) (*row_raw_data)[column_name] = std::move(*data);
+    if (data != nullptr) {
+      (*row_raw_data)[column_name] = std::move(*data);
+    }
   } else if (column_type == DataType::DE_UINT16) {
     std::unique_ptr<int32_t> data;
     std::unique_ptr<uint16_t> dummy;
     s = TransformTensor(tensor->GetBuffer(), tensor->shape(), tensor->Size(), &data, &data_ptr, &dummy, true);
     RETURN_IF_NOT_OK(s);
-    if (data != nullptr) (*row_raw_data)[column_name] = std::move(*data);
+    if (data != nullptr) {
+      (*row_raw_data)[column_name] = std::move(*data);
+    }
   } else if (column_type == DataType::DE_UINT8) {
     std::unique_ptr<uint8_t> data, dummy;
     s = TransformTensor(tensor->GetBuffer(), tensor->shape(), tensor->Size(), &data, &data_ptr, &dummy);
     RETURN_IF_NOT_OK(s);
-    if (data != nullptr) (*row_raw_data)[column_name] = std::move(*data);
+    if (data != nullptr) {
+      (*row_raw_data)[column_name] = std::move(*data);
+    }
   } else if (column_type == DataType::DE_INT32) {
     std::unique_ptr<int32_t> data, dummy;
     s = TransformTensor(tensor->GetBuffer(), tensor->shape(), tensor->Size(), &data, &data_ptr, &dummy);
     RETURN_IF_NOT_OK(s);
-    if (data != nullptr) (*row_raw_data)[column_name] = std::move(*data);
+    if (data != nullptr) {
+      (*row_raw_data)[column_name] = std::move(*data);
+    }
   } else if (column_type == DataType::DE_UINT32) {
     std::unique_ptr<int64_t> data;
     std::unique_ptr<uint32_t> dummy;
     s = TransformTensor(tensor->GetBuffer(), tensor->shape(), tensor->Size(), &data, &data_ptr, &dummy, true);
     RETURN_IF_NOT_OK(s);
-    if (data != nullptr) (*row_raw_data)[column_name] = std::move(*data);
+    if (data != nullptr) {
+      (*row_raw_data)[column_name] = std::move(*data);
+    }
   } else if (column_type == DataType::DE_INT64) {
     std::unique_ptr<int64_t> data, dummy;
     s = TransformTensor(tensor->GetBuffer(), tensor->shape(), tensor->Size(), &data, &data_ptr, &dummy);
     RETURN_IF_NOT_OK(s);
-    if (data != nullptr) (*row_raw_data)[column_name] = std::move(*data);
+    if (data != nullptr) {
+      (*row_raw_data)[column_name] = std::move(*data);
+    }
   } else if (column_type == DataType::DE_FLOAT32 || column_type == DataType::DE_FLOAT64) {
     s = FetchFloatData(tensor, column_name, row_raw_data, &data_ptr);
     RETURN_IF_NOT_OK(s);
@@ -498,7 +516,7 @@ Status SaveToDisk::FetchItemData(std::shared_ptr<Tensor> tensor, std::string col
     std::string ss(sv);
     (*row_raw_data)[column_name] = std::move(ss);
   } else {
-    RETURN_STATUS_UNEXPECTED("Got unexpected type when casting data.");
+    RETURN_STATUS_UNEXPECTED("Invalid dtype, got unexpected type when casting data: " + column_type.ToString());
   }
   if (data_ptr != nullptr) {
     (*row_bin_data)[column_name] = std::move(data_ptr);
@@ -531,7 +549,7 @@ template <typename T, typename S>
 Status SaveToDisk::TransformTensor(const unsigned char *src, const TensorShape &shape, const int64_t num_of_elements,
                                    std::unique_ptr<T> *data, std::unique_ptr<std::vector<uint8_t>> *data_ptr,
                                    std::unique_ptr<S> *s, bool need_convert) {
-  RETURN_UNEXPECTED_IF_NULL(src);
+  // No need to check src since we support some scenarios that src is nullptr and num_of_elements is 0.
   RETURN_UNEXPECTED_IF_NULL(data);
   RETURN_UNEXPECTED_IF_NULL(data_ptr);
   RETURN_UNEXPECTED_IF_NULL(s);
@@ -598,7 +616,7 @@ Status TreeGetters::GetBatchSize(int64_t *batch_size) {
   std::shared_ptr<DatasetOp> root = std::shared_ptr<DatasetOp>(tree_adapter_->GetRoot());
   RETURN_UNEXPECTED_IF_NULL(root);
   *batch_size = root->GetTreeBatchSize();
-  CHECK_FAIL_RETURN_UNEXPECTED(*batch_size != -1, "Error in finding the batch size.");
+  CHECK_FAIL_RETURN_UNEXPECTED(*batch_size != -1, "GetBatchSize: Failed to find the batch size in Dataset pipeline.");
   return Status::OK();
 }
 
@@ -626,7 +644,7 @@ Status TreeGetters::GetColumnNames(std::vector<std::string> *output) {
   std::shared_ptr<DatasetOp> root = std::shared_ptr<DatasetOp>(tree_adapter_->GetRoot());
   RETURN_UNEXPECTED_IF_NULL(root);
   std::unordered_map<std::string, int32_t> column_name_id_map = root->column_name_id_map();
-  CHECK_FAIL_RETURN_UNEXPECTED(!column_name_id_map.empty(), "GetColumnNames: column_name_id map is empty.");
+  CHECK_FAIL_RETURN_UNEXPECTED(!column_name_id_map.empty(), "GetColumnNames: column_name_id map can not be empty.");
   std::vector<std::pair<std::string, int32_t>> col_name_id_vec(column_name_id_map.begin(), column_name_id_map.end());
   std::sort(col_name_id_vec.begin(), col_name_id_vec.end(),
             [](const std::pair<std::string, int32_t> &a, const std::pair<std::string, int32_t> &b) {
@@ -647,9 +665,14 @@ Status TreeGetters::GetClassIndexing(std::vector<std::pair<std::string, std::vec
 }
 
 Status TreeGetters::InternalInit() {
-  if (init_flag_) return Status::OK();
+  if (init_flag_) {
+    return Status::OK();
+  }
+
   Status s = tree_adapter_->Compile(std::move(root_), 1);
-  if (s.IsOk()) init_flag_ = true;
+  if (s.IsOk()) {
+    init_flag_ = true;
+  }
   return s;
 }
 
@@ -673,7 +696,7 @@ Status BuildVocabConsumer::Start() {
   TensorRow row;
   RETURN_IF_NOT_OK(tree_adapter_->GetNext(&row));
   // The returned row would EOE which is an empty row
-  CHECK_FAIL_RETURN_UNEXPECTED(row.empty(), "The fetched row from BuildVocab should be an EOE.");
+  CHECK_FAIL_RETURN_UNEXPECTED(row.empty(), "BuildVocab: The fetched row from BuildVocab should be an EOE.");
   return Status::OK();
 }
 Status DatasetSizeGetter::GetDatasetSize(int64_t *size, bool estimate) {

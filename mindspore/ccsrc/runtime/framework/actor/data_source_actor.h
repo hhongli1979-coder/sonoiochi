@@ -51,20 +51,11 @@ class DataSourceActor : public DebugAwareActor {
   // The process entry of data processing.
   void FetchData(OpContext<DeviceTensor> *const context);
 
-  // The memory related operation interface.
-  void SendMemoryAllocReq(OpContext<DeviceTensor> *const context) override{};
-  void SendMemoryFreeReq(OpContext<DeviceTensor> *const context) override{};
-  // Copy data from data source to the device tensor buffer of actor after memory alloc finished.
-  void OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) override{};
-
  protected:
   friend class GraphScheduler;
 
   // Construct the device tensors and fill to device tensor buffer from the member nodes during the data fetching.
   virtual void FillDataBuffer() = 0;
-
-  // Send output result of graph output to output actor.
-  virtual void SendResult(OpContext<DeviceTensor> *const context) = 0;
 
   // Send recorder info to recorder actor, only the device queue data source actor need.
   virtual void SendRecorderInfo(OpContext<DeviceTensor> *const context) {}
@@ -93,8 +84,10 @@ class DeviceQueueDataSourceActor : public DataSourceActor {
 
   void Init() override;
 
+  // The memory related operation interface.
   void SendMemoryAllocReq(OpContext<DeviceTensor> *const context) override;
   void SendMemoryFreeReq(OpContext<DeviceTensor> *const context) override;
+  // Copy data from data source to the device tensor buffer of actor after memory alloc finished.
   void OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) override;
 
   void SendDebugReq(OpContext<DeviceTensor> *const context) override;
@@ -102,7 +95,6 @@ class DeviceQueueDataSourceActor : public DataSourceActor {
 
  protected:
   void FillDataBuffer() override;
-  void SendResult(OpContext<DeviceTensor> *const context) override;
   void SendRecorderInfo(OpContext<DeviceTensor> *const context) override;
 
  private:
@@ -126,15 +118,18 @@ class HostQueueDataSourceActor : public DataSourceActor {
         host_queue_(host_queue) {}
   ~HostQueueDataSourceActor() override = default;
 
+  // The memory related operation interface.
   void SendMemoryAllocReq(OpContext<DeviceTensor> *const context) override;
   void SendMemoryFreeReq(OpContext<DeviceTensor> *const context) override;
+  // Copy data from data source to the device tensor buffer of actor after memory alloc finished.
   void OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) override;
 
   size_t FetchNodePosition(const AnfNodePtr &node) const override;
+  AnfNodePtr FetchNode(size_t node_position) const;
+  const std::vector<AnfNodePtr> &data_nodes() const { return data_nodes_; }
 
  protected:
   void FillDataBuffer() override;
-  void SendResult(OpContext<DeviceTensor> *const context) override;
 
  private:
   friend class GraphScheduler;

@@ -40,7 +40,7 @@ int ArithmeticSelfGradRun(void *cdata, int thread_id, float lhs_scale, float rhs
 }
 }  // namespace
 
-int ArithmeticSelfGradCPUKernel::Init() {
+int ArithmeticSelfGradCPUKernel::Prepare() {
   auto type = this->type();
   switch (type) {
     case PrimitiveType_LogGrad:
@@ -63,7 +63,7 @@ int ArithmeticSelfGradCPUKernel::Init() {
 }
 
 int ArithmeticSelfGradCPUKernel::DoArithmeticSelfGrad(int task_id) {
-  CHECK_LESS_RETURN(in_tensors_.size(), 2);
+  CHECK_LESS_RETURN(in_tensors_.size(), THIRD_INPUT);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
   CHECK_NULL_RETURN(in_tensors_.at(0));
   CHECK_NULL_RETURN(in_tensors_.at(1));

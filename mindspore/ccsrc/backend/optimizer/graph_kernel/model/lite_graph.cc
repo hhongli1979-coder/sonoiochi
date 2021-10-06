@@ -29,9 +29,7 @@
 #include "backend/optimizer/graph_kernel/model/op_node.h"
 #include "backend/optimizer/graph_kernel/model/op_register.h"
 
-namespace mindspore {
-namespace opt {
-namespace graphkernel {
+namespace mindspore::graphkernel::inner {
 std::string LiteGraph::Dump() const {
   std::ostringstream os;
   os << name_ << "(";
@@ -58,7 +56,7 @@ const NodePtrList &LiteGraph::GetOrderedNodes() {
   std::function<void(NodePtr)> dfs;
   std::set<NodePtr> visited;
   dfs = [&dfs, &outdegrees, &visited](const NodePtr &node) {
-    visited.insert(node);
+    (void)visited.insert(node);
     for (auto &input : node->inputs()) {
       if (input->NodeType() == NType::Primitive) {
         ++outdegrees[input];
@@ -81,7 +79,7 @@ const NodePtrList &LiteGraph::GetOrderedNodes() {
       --outdegrees[input];
       if (outdegrees[input] == 0) {
         stack.push_back(input);
-        outdegrees.erase(input);
+        (void)outdegrees.erase(input);
       }
     }
   }
@@ -122,6 +120,4 @@ NodePtr LiteGraph::GraphBuilder::Op(const std::string &op, const NodeBase &basei
 PrimOpPtr LiteGraph::GraphBuilder::CreateOp(const std::string &op, const std::string &node_name) {
   return OpRegistry::Instance().NewOp(op, node_name);
 }
-}  // namespace graphkernel
-}  // namespace opt
-}  // namespace mindspore
+}  // namespace mindspore::graphkernel::inner

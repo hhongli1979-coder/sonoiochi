@@ -19,7 +19,7 @@
 #include <fstream>
 #include <iomanip>
 
-#include "debug/common.h"
+#include "utils/file_utils.h"
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/core/tensor_shape.h"
 #include "minddata/dataset/engine/datasetops/source/sampler/sequential_sampler.h"
@@ -50,6 +50,7 @@ VOCOp::VOCOp(const TaskType &task_type, const std::string &task_mode, const std:
              std::unique_ptr<DataSchema> data_schema, std::shared_ptr<SamplerRT> sampler, bool extra_metadata)
     : MappableLeafOp(num_workers, queue_size, std::move(sampler)),
       decode_(decode),
+      row_cnt_(0),
       task_type_(task_type),
       usage_(task_mode),
       folder_path_(folder_path),
@@ -119,10 +120,10 @@ Status VOCOp::ParseImageIds() {
     image_sets_file = folder_path_ + std::string(kImageSetsMain) + usage_ + std::string(kImageSetsExtension);
   }
 
-  auto realpath = Common::GetRealPath(image_sets_file);
+  auto realpath = FileUtils::GetRealPath(image_sets_file.data());
   if (!realpath.has_value()) {
-    MS_LOG(ERROR) << "Get real path failed, path=" << image_sets_file;
-    RETURN_STATUS_UNEXPECTED("Get real path failed, path=" + image_sets_file);
+    MS_LOG(ERROR) << "Invalid file, get real path failed, path=" << image_sets_file;
+    RETURN_STATUS_UNEXPECTED("Invalid file, get real path failed, path=" + image_sets_file);
   }
 
   std::ifstream in_file;
@@ -147,10 +148,10 @@ Status VOCOp::ParseImageIds() {
 Status VOCOp::ParseAnnotationIds() {
   std::vector<std::string> new_image_ids;
   for (auto id : image_ids_) {
-    const std::string kAnnotationName =
+    const std::string annotation_name =
       folder_path_ + std::string(kAnnotationsFolder) + id + std::string(kAnnotationExtension);
-    RETURN_IF_NOT_OK(ParseAnnotationBbox(kAnnotationName));
-    if (annotation_map_.find(kAnnotationName) != annotation_map_.end()) {
+    RETURN_IF_NOT_OK(ParseAnnotationBbox(annotation_name));
+    if (annotation_map_.find(annotation_name) != annotation_map_.end()) {
       new_image_ids.push_back(id);
     }
   }
@@ -167,7 +168,8 @@ Status VOCOp::ParseAnnotationIds() {
   num_rows_ = image_ids_.size();
   if (num_rows_ == 0) {
     RETURN_STATUS_UNEXPECTED(
-      "Invalid data, data file may not be suitable to read with VOCDataset API. Check file in directory:" +
+      "Invalid data, VOCDataset API can't read the data file (interface mismatch or no data found). "
+      "Check file in directory:" +
       folder_path_);
   }
   return Status::OK();
@@ -177,7 +179,9 @@ void VOCOp::ParseNodeValue(XMLElement *bbox_node, const char *name, float *value
   *value = 0.0;
   if (bbox_node != nullptr) {
     XMLElement *node = bbox_node->FirstChildElement(name);
-    if (node != nullptr) *value = node->FloatText();
+    if (node != nullptr) {
+      *value = node->FloatText();
+    }
   }
 }
 
@@ -337,8 +341,8 @@ Status VOCOp::ComputeColMap() {
 Status VOCOp::GetClassIndexing(std::vector<std::pair<std::string, std::vector<int32_t>>> *output_class_indexing) {
   if ((*output_class_indexing).empty()) {
     if (task_type_ != TaskType::Detection) {
-      MS_LOG(ERROR) << "Class index only valid in \"Detection\" task.";
-      RETURN_STATUS_UNEXPECTED("GetClassIndexing: Get Class Index failed in VOCOp.");
+      MS_LOG(ERROR) << "Invalid parameter, GetClassIndexing only valid in \"Detection\" task.";
+      RETURN_STATUS_UNEXPECTED("Invalid parameter, GetClassIndexing only valid in \"Detection\" task.");
     }
     RETURN_IF_NOT_OK(ParseImageIds());
     RETURN_IF_NOT_OK(ParseAnnotationIds());

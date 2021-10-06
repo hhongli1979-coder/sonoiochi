@@ -24,7 +24,7 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Assert;
 
 namespace mindspore::kernel {
-int AssertCPUKernel::Init() {
+int AssertCPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), 1);
   return RET_OK;
 }
@@ -32,7 +32,7 @@ int AssertCPUKernel::Init() {
 int AssertCPUKernel::ReSize() { return RET_OK; }
 
 int AssertCPUKernel::Run() {
-  auto cond = reinterpret_cast<bool *>(in_tensors_.front()->data_c());
+  auto cond = reinterpret_cast<bool *>(in_tensors_.front()->data());
   if (*cond) {
     return RET_OK;
   } else {
@@ -44,5 +44,6 @@ int AssertCPUKernel::Run() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Assert, LiteKernelCreator<AssertCPUKernel>)
+REG_KERNEL(kCPU, kNumberTypeFloat16, PrimitiveType_Assert, LiteKernelCreator<AssertCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeBool, PrimitiveType_Assert, LiteKernelCreator<AssertCPUKernel>)
 }  // namespace mindspore::kernel

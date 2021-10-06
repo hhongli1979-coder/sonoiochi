@@ -10,13 +10,18 @@ set(DATASET_ENGINE_DATASETOPS_SOURCE_SRC_FILES
     cifar_op.cc
     random_data_op.cc
     celeba_op.cc
+    sbu_op.cc
     text_file_op.cc
     clue_op.cc
     csv_op.cc
     album_op.cc
+    usps_op.cc
     mappable_leaf_op.cc
     nonmappable_leaf_op.cc
+    cityscapes_op.cc
+    div2k_op.cc
     flickr_op.cc
+    qmnist_op.cc
     )
 
 set(DATASET_ENGINE_DATASETOPS_SOURCE_SRC_FILES

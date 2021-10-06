@@ -15,6 +15,7 @@
 """
 log module
 """
+import warnings
 import sys
 import os
 import stat
@@ -49,18 +50,20 @@ _logger_def_level = '2'
 
 # Log level name and level mapping
 _name_to_level = {
-    'ERROR': 40,
-    'WARNING': 30,
-    'INFO': 20,
     'DEBUG': 10,
+    'INFO': 20,
+    'WARNING': 30,
+    'ERROR': 40,
+    'EXCEPTION': 50,
 }
 
 # GLog level and level name
 _gloglevel_to_name = {
-    '3': 'ERROR',
-    '2': 'WARNING',
-    '1': 'INFO',
     '0': 'DEBUG',
+    '1': 'INFO',
+    '2': 'WARNING',
+    '3': 'ERROR',
+    '4': 'EXCEPTION',
 }
 
 # The mapping of logger configurations to glog configurations
@@ -215,18 +218,25 @@ def warning(msg, *args, **kwargs):
     _get_logger().warning(msg, *args, **kwargs)
 
 
+def exception(msg, *args, **kwargs):
+    """Use logging.critical to log a message with severity 'EXCEPTION' on the MindSpore logger."""
+    _get_logger().critical(msg, *args, **kwargs)
+
+
 def get_level():
     """
     Get the logger level.
 
     Returns:
-        str, the Log level includes 3(ERROR), 2(WARNING), 1(INFO), 0(DEBUG).
+        str, the Log level includes 4(EXCEPTION), 3(ERROR), 2(WARNING), 1(INFO), 0(DEBUG).
 
     Examples:
         >>> import os
         >>> os.environ['GLOG_v'] = '0'
         >>> from mindspore import log as logger
-        >>> logger.get_level()
+        >>> level = logger.get_level()
+        >>> print(level)
+        '0'
     """
     # level and glog level mapping dictionary
     level_to_glog_level = dict(zip(_name_to_level.values(), _gloglevel_to_name.keys()))
@@ -260,6 +270,7 @@ def _get_env_config():
         if value:
             config_dict[key] = value.strip()
     return config_dict
+
 
 def _verify_config(kwargs):
 
@@ -302,9 +313,7 @@ def _verify_config(kwargs):
         if console == _std_off and file_path is not None:
             file_real_path = os.path.realpath(file_path)
             if not os.path.exists(file_real_path):
-                raise ValueError(f'The file path does not exist.'
-                                 f'{_confmap_dict["filepath"]}:{file_path}')
-
+                os.makedirs(file_real_path, exist_ok=True)
         # Check the input value of maxBytes
         max_bytes = kwargs.get('maxBytes', None)
         if console == _std_off and max_bytes is not None:
@@ -332,7 +341,8 @@ def _verify_level(level):
     # Check the value of input level
     if level_name not in _name_to_level:
         raise ValueError(f'Incorrect log level:{level}, Please check the configuration of GLOG_v or '
-                         f'GLOG_stderrthreshold, desired log level :{_gloglevel_to_name}')
+                         'GLOG_stderrthreshold, desired log level: 4-EXCEPTION, 3-ERROR, 2-WARNING, '
+                         '1-INFO, 0-DEBUG')
 
 
 def get_log_config():
@@ -351,7 +361,10 @@ def get_log_config():
         >>> os.environ['logger_backupCount'] = '10'
         >>> os.environ['GLOG_stderrthreshold'] = '2'
         >>> from mindspore import log as logger
-        >>> logger.get_log_config()
+        >>> config= logger.get_log_config()
+        >>> print(config)
+        {'GLOG_v': '1', 'GLOG_logtostderr': '0', 'GLOG_log_dir': '/var/log',
+         'logger_maxBytes': '5242880', 'logger_backupCount': '10', 'GLOG_stderrthreshold': '2'}
     """
     logger = _get_logger()
     handler = logger.handlers[0]
@@ -440,8 +453,8 @@ def _get_rank_id():
     gpu_rank_id = os.getenv('OMPI_COMM_WORLD_RANK')
     rank = '0'
     if rank_id and gpu_rank_id:
-        logger.warning("Environment variables RANK_ID and OMPI_COMM_WORLD_RANK both exist,"
-                       "RANK_ID will be used.")
+        warnings.warn("Environment variables RANK_ID and OMPI_COMM_WORLD_RANK both exist,"
+                      "we will use RANK_ID to get rank id by default.")
     if rank_id:
         rank = rank_id
     elif gpu_rank_id:
@@ -498,6 +511,8 @@ def _setup_logger(kwargs):
         if _global_logger:
             return _global_logger
 
+        # Set the level name of logging.CRITICAL to EXCEPTION
+        logging.addLevelName(logging.CRITICAL, 'EXCEPTION')
         logger = logging.getLogger(name=f'{sub_module}.{log_name}')
         # Override findCaller on the logger, Support for getting log record
         logger.findCaller = _find_caller

@@ -25,6 +25,7 @@ using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_NULL_PTR;
 using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_SplitWithOverlap;
+#define MIN_NUM_SPLIT 2
 
 namespace mindspore::kernel {
 
@@ -59,10 +60,10 @@ int SplitWithOverlapBaseCPUKernel::CalculateSplitedShapes(const std::vector<int>
   return RET_OK;
 }
 
-int SplitWithOverlapBaseCPUKernel::Init() {
+int SplitWithOverlapBaseCPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), 1);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
-  CHECK_LESS_RETURN(param_->num_split_, 2);
+  CHECK_LESS_RETURN(param_->num_split_, MIN_NUM_SPLIT);
   return ReSize();
 }
 
@@ -122,14 +123,14 @@ int SplitWithOverlapRun(void *cdata, int task_id, float lhs_scale, float rhs_sca
 }
 
 int SplitWithOverlapBaseCPUKernel::Run() {
-  input_ptr_ = reinterpret_cast<char *>(in_tensors_.front()->data_c());
+  input_ptr_ = reinterpret_cast<char *>(in_tensors_.front()->data());
   if (input_ptr_ == nullptr) {
     return RET_NULL_PTR;
   }
   output_ptr_.clear();
   CHECK_LESS_RETURN(static_cast<int>(out_tensors_.size()), param_->num_split_);
   for (int i = 0; i < param_->num_split_; i++) {
-    output_ptr_.push_back(reinterpret_cast<char *>(out_tensors_.at(i)->data_c()));
+    output_ptr_.push_back(reinterpret_cast<char *>(out_tensors_.at(i)->data()));
     if (output_ptr_.at(i) == nullptr) {
       return RET_NULL_PTR;
     }

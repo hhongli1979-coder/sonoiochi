@@ -622,7 +622,7 @@ class DepthwiseConv2dNativeBackpropInput(PrimitiveWithInfer):
         return out
 
 
-class DropoutGrad(PrimitiveWithInfer):
+class DropoutGrad(Primitive):
     """
     The gradient of Dropout. During training, randomly zeroes some of the elements
     of the input tensor with probability.
@@ -646,15 +646,6 @@ class DropoutGrad(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, keep_prob=0.5):
         self.keep_prob = validator.check_float_range(keep_prob, 0, 1, Rel.INC_RIGHT, "keep_prob", self.name)
-
-    def infer_shape(self, dy_shape, mask_shape):
-        return dy_shape
-
-    def infer_dtype(self, dy_dtype, mask_dtype):
-        valid_dtypes = (mstype.float16, mstype.float32)
-        validator.check_subclass("mask", mask_dtype, mstype.tensor, self.name)
-        validator.check_tensor_dtype_valid("dy", dy_dtype, valid_dtypes, self.name)
-        return dy_dtype
 
 
 class FlattenGrad(PrimitiveWithInfer):
@@ -1027,6 +1018,7 @@ class MaxPool3DGradGrad(PrimitiveWithInfer):
 
     def infer_shape(self, x_shape, y_shape, grad_shape):
         validator.check_equal_int(len(x_shape), 5, "x rank", self.name)
+        validator.check('x_shape', x_shape, 'grad_shape', grad_shape, prim_name=self.name)
         pad_list = _get_max_pool3d_grad_pads_by_pad_mode(x_shape, self.kernel_size, self.strides, self.pad_mode)
         for pad in pad_list:
             validator.check_non_negative_int(pad, 'element of pad_list', self.name)
@@ -1872,7 +1864,7 @@ class SoftMarginLossGrad(Primitive):
         self.reduction = validator.check_string(reduction, ['none', 'sum', 'mean'], 'reduction', self.name)
 
 
-class StridedSliceGrad(PrimitiveWithInfer):
+class StridedSliceGrad(Primitive):
     """
     Performs grad of StridedSlice operation.
 
@@ -1901,22 +1893,6 @@ class StridedSliceGrad(PrimitiveWithInfer):
         validator.check_value_type('new_axis_mask', new_axis_mask, [int], self.name)
         validator.check_value_type('shrink_axis_mask', shrink_axis_mask, [int], self.name)
         self.init_prim_io_names(inputs=['dy', 'shapex', 'begin', 'end', 'strides'], outputs=['output'])
-
-    def __infer__(self, dy, shapex, begin, end, strides):
-        validator.check_tensor_dtype_valid("dy", dy['dtype'], mstype.number_type + (mstype.bool_,), self.name)
-
-        for idx, item in enumerate(shapex['value']):
-            validator.check_value_type("shapex[%d]" % idx, item, [int], self.name)
-        for idx, item in enumerate(begin['value']):
-            validator.check_value_type("begin[%d]" % idx, item, [int], self.name)
-        for idx, item in enumerate(end['value']):
-            validator.check_value_type("end[%d]" % idx, item, [int], self.name)
-        for idx, item in enumerate(strides['value']):
-            validator.check_value_type("strides[%d]" % idx, item, [int], self.name)
-
-        return {'shape': shapex['value'],
-                'dtype': dy['dtype'],
-                'value': None}
 
 
 class SoftplusGrad(PrimitiveWithInfer):
@@ -2253,6 +2229,15 @@ class SoftShrinkGrad(Primitive):
         self.init_prim_io_names(inputs=['input_grad', 'input_x'], outputs=['output'])
         validator.check_value_type("lambd", lambd, [float], self.name)
         validator.check_number("lambd", lambd, 0, Rel.GE, self.name)
+
+
+class CdistGrad(Primitive):
+    """Computes gradient for Cdist."""
+
+    @prim_attr_register
+    def __init__(self, p=2.0):
+        validator.check_value_type("p", p, [float], self.name)
+        self.init_prim_io_names(inputs=['grad', 'input_x', 'input_y', 'cdist'], outputs=['output'])
 
 
 class HShrinkGrad(Primitive):

@@ -28,6 +28,7 @@ from mindspore._checkparam import Validator as validator
 
 __all__ = ['GRU', 'RNN', 'GRUCell', 'RNNCell']
 
+
 @constexpr
 def _init_state(shape, dtype, is_lstm):
     hx = Tensor(np.zeros(shape), dtype)
@@ -36,9 +37,11 @@ def _init_state(shape, dtype, is_lstm):
         return (hx, cx)
     return hx
 
+
 @constexpr
 def _check_input_dtype(input_dtype, param_name, allow_dtypes, cls_name):
     validator.check_type_name(param_name, input_dtype, allow_dtypes, cls_name)
+
 
 def _rnn_tanh_cell(inputs, hidden, w_ih, w_hh, b_ih, b_hh):
     '''RNN cell function with tanh activation'''
@@ -50,6 +53,7 @@ def _rnn_tanh_cell(inputs, hidden, w_ih, w_hh, b_ih, b_hh):
         hgates = P.MatMul(False, True)(hidden, w_hh) + b_hh
     return P.Tanh()(igates + hgates)
 
+
 def _rnn_relu_cell(inputs, hidden, w_ih, w_hh, b_ih, b_hh):
     '''RNN cell function with relu activation'''
     if b_ih is None:
@@ -59,6 +63,7 @@ def _rnn_relu_cell(inputs, hidden, w_ih, w_hh, b_ih, b_hh):
         igates = P.MatMul(False, True)(inputs, w_ih) + b_ih
         hgates = P.MatMul(False, True)(hidden, w_hh) + b_hh
     return P.ReLU()(igates + hgates)
+
 
 def _lstm_cell(inputs, hidden, w_ih, w_hh, b_ih, b_hh):
     '''LSTM cell function'''
@@ -79,6 +84,7 @@ def _lstm_cell(inputs, hidden, w_ih, w_hh, b_ih, b_hh):
 
     return hy, cy
 
+
 def _gru_cell(inputs, hidden, w_ih, w_hh, b_ih, b_hh):
     '''GRU cell function'''
     if b_ih is None:
@@ -97,6 +103,7 @@ def _gru_cell(inputs, hidden, w_ih, w_hh, b_ih, b_hh):
 
     return hy
 
+
 class _DynamicRNN(Cell):
     '''Dynamic RNN module to compute RNN cell by timesteps'''
     def __init__(self, mode):
@@ -110,7 +117,8 @@ class _DynamicRNN(Cell):
         elif mode == "GRU":
             cell = _gru_cell
         else:
-            raise ValueError("Unrecognized RNN mode: " + mode)
+            raise ValueError(f"For '{self.cls_name}', the 'mode' should be in ['RNN_RELU', 'RNN_TANH', 'LSTM', 'GRU'], "
+                             f"but got {mode}.")
         self.cell = cell
         self.is_lstm = mode == "LSTM"
 
@@ -173,6 +181,7 @@ class _DynamicRNN(Cell):
             return self.recurrent(x, h, w_ih, w_hh, b_ih, b_hh)
         return self.variable_recurrent(x, h, seq_length, w_ih, w_hh, b_ih, b_hh)
 
+
 class _RNNBase(Cell):
     '''Basic class for RNN operators'''
     def __init__(self, mode, input_size, hidden_size, num_layers=1, has_bias=True,
@@ -187,10 +196,8 @@ class _RNNBase(Cell):
         validator.check_value_type("bidirectional", bidirectional, [bool], self.cls_name)
 
         if not 0 <= dropout < 1:
-            raise ValueError(f"For '{self.cls_name}', "
-                             "dropout should be a number in range [0, 1) "
-                             "representing the probability of an element being "
-                             "zeroed")
+            raise ValueError(f"For '{self.cls_name}', the 'dropout' should be a number in range [0, 1) "
+                             f"representing the probability of an element being zeroed, but got {dropout}.")
 
         if dropout > 0 and num_layers == 1:
             logger.warning("dropout option adds dropout after all but last "
@@ -206,7 +213,8 @@ class _RNNBase(Cell):
         elif mode == "RNN_RELU":
             gate_size = hidden_size
         else:
-            raise ValueError("Unrecognized RNN mode: " + mode)
+            raise ValueError(f"For '{self.cls_name}', the 'mode' should be in ['RNN_RELU', 'RNN_TANH', 'LSTM', 'GRU'], "
+                             f"but got {mode}.")
 
         self.reverse = P.ReverseV2([0])
         self.reverse_sequence = P.ReverseSequence(0, 1)
@@ -357,6 +365,7 @@ class _RNNBase(Cell):
             x = P.Transpose()(x, (1, 0, 2))
         return x, h
 
+
 class RNN(_RNNBase):
     r"""
     Stacked Elman RNN layers.
@@ -380,8 +389,8 @@ class RNN(_RNNBase):
         nonlinearity (str): The non-linearity to use. Can be either ``'tanh'`` or ``'relu'``. Default: ``'tanh'``
         has_bias (bool): Whether the cell has bias `b_ih` and `b_hh`. Default: True.
         batch_first (bool): Specifies whether the first dimension of input `x` is batch_size. Default: False.
-        dropout (float, int): If not 0, append `Dropout` layer on the outputs of each
-            RNN layer except the last layer. Default 0. The range of dropout is [0.0, 1.0).
+        dropout (float): If not 0.0, append `Dropout` layer on the outputs of each
+            RNN layer except the last layer. Default 0.0. The range of dropout is [0.0, 1.0).
         bidirectional (bool): Specifies whether it is a bidirectional RNN,
             num_directions=2 if bidirectional=True otherwise 1. Default: False.
 
@@ -390,13 +399,17 @@ class RNN(_RNNBase):
           shape (seq_len, batch_size, `input_size`) or (batch_size, seq_len, `input_size`).
         - **hx** (Tensor) - Tensor of data type mindspore.float32 and
           shape (num_directions * `num_layers`, batch_size, `hidden_size`). Data type of `hx` must be the same as `x`.
-        - **seq_length** (Tensor) - The length of each batch.
+        - **seq_length** (Tensor) - The length of each sequence in a input batch.
           Tensor of shape :math:`(\text{batch_size})`. Default: None.
+          This input indicates the real sequence length before padding to avoid padded elements
+          have been used to compute hidden state and affect the final output. It is recommend to
+          use this input when **x** has padding elements.
 
     Outputs:
         Tuple, a tuple contains (`output`, `h_n`).
 
-        - **output** (Tensor) - Tensor of shape (seq_len, batch_size, num_directions * `hidden_size`).
+        - **output** (Tensor) - Tensor of shape (seq_len, batch_size, num_directions * `hidden_size`) or
+          (batch_size, seq_len, num_directions * `hidden_size`).
         - **hx_n** (Tensor) - Tensor of shape (num_directions * `num_layers`, batch_size, `hidden_size`).
 
     Raises:
@@ -424,13 +437,14 @@ class RNN(_RNNBase):
             elif kwargs['nonlinearity'] == 'relu':
                 mode = 'RNN_RELU'
             else:
-                raise ValueError("Unknown nonlinearity '{}'".format(
-                    kwargs['nonlinearity']))
+                raise ValueError(f"For '{self.cls_name}', the 'nonlinearity' should be in ['tanh', 'relu'], "
+                                 f"but got {kwargs['nonlinearity']}.")
             del kwargs['nonlinearity']
         else:
             mode = 'RNN_TANH'
 
         super(RNN, self).__init__(mode, *args, **kwargs)
+
 
 class GRU(_RNNBase):
     r"""
@@ -469,8 +483,8 @@ class GRU(_RNNBase):
         num_layers (int): Number of layers of stacked GRU. Default: 1.
         has_bias (bool): Whether the cell has bias `b_ih` and `b_hh`. Default: True.
         batch_first (bool): Specifies whether the first dimension of input `x` is batch_size. Default: False.
-        dropout (float, int): If not 0, append `Dropout` layer on the outputs of each
-            GRU layer except the last layer. Default 0. The range of dropout is [0.0, 1.0).
+        dropout (float): If not 0.0, append `Dropout` layer on the outputs of each
+            GRU layer except the last layer. Default 0.0. The range of dropout is [0.0, 1.0).
         bidirectional (bool): Specifies whether it is a bidirectional GRU,
             num_directions=2 if bidirectional=True otherwise 1. Default: False.
 
@@ -479,13 +493,17 @@ class GRU(_RNNBase):
           shape (seq_len, batch_size, `input_size`) or (batch_size, seq_len, `input_size`).
         - **hx** (Tensor) - Tensor of data type mindspore.float32 and
           shape (num_directions * `num_layers`, batch_size, `hidden_size`). Data type of `hx` must be the same as `x`.
-        - **seq_length** (Tensor) - The length of each batch.
+        - **seq_length** (Tensor) - The length of each sequence in a input batch.
           Tensor of shape :math:`(\text{batch_size})`. Default: None.
+          This input indicates the real sequence length before padding to avoid padded elements
+          have been used to compute hidden state and affect the final output. It is recommend to
+          use this input when **x** has padding elements.
 
     Outputs:
         Tuple, a tuple contains (`output`, `h_n`).
 
-        - **output** (Tensor) - Tensor of shape (seq_len, batch_size, num_directions * `hidden_size`).
+        - **output** (Tensor) - Tensor of shape (seq_len, batch_size, num_directions * `hidden_size`) or
+          (batch_size, seq_len, num_directions * `hidden_size`).
         - **hx_n** (Tensor) - Tensor of shape (num_directions * `num_layers`, batch_size, `hidden_size`).
 
     Raises:
@@ -508,6 +526,7 @@ class GRU(_RNNBase):
     def __init__(self, *args, **kwargs):
         mode = 'GRU'
         super(GRU, self).__init__(mode, *args, **kwargs)
+
 
 class _RNNCellBase(Cell):
     '''Basic class for RNN Cells'''
@@ -534,6 +553,7 @@ class _RNNCellBase(Cell):
         for weight in self.get_parameters():
             weight.set_data(initializer(Uniform(stdv), weight.shape))
 
+
 class RNNCell(_RNNCellBase):
     r"""
     An Elman RNN cell with tanh or ReLU non-linearity.
@@ -550,7 +570,7 @@ class RNNCell(_RNNCellBase):
         input_size (int): Number of features of input.
         hidden_size (int):  Number of features of hidden layer.
         has_bias (bool): Whether the cell has bias `b_ih` and `b_hh`. Default: True.
-        nonlinearity (str): The non-linearity to use. Can be either ``'tanh'`` or ``'relu'``. Default: ``'tanh'``
+        nonlinearity (str): The non-linearity to use. Can be either `tanh` or `relu`. Default: `tanh`.
 
     Inputs:
         - **x** (Tensor) - Tensor of shape (batch_size, `input_size`).
@@ -561,7 +581,7 @@ class RNNCell(_RNNCellBase):
         - **h'** (Tensor) - Tensor of shape (batch_size, `hidden_size`).
 
     Raises:
-        TypeError: If `input_size`, `hidden_size` or `num_layers` is not an int.
+        TypeError: If `input_size` or `hidden_size` is not an int or not great than 0.
         TypeError: If `has_bias` is not a bool.
         ValueError: If `nonlinearity` is not in ['tanh', 'relu'].
 
@@ -580,18 +600,26 @@ class RNNCell(_RNNCellBase):
         (3, 16)
     """
     _non_linearity = ['tanh', 'relu']
+
     def __init__(self, input_size: int, hidden_size: int, has_bias: bool = True, nonlinearity: str = "tanh"):
         super().__init__(input_size, hidden_size, has_bias, num_chunks=1)
         if nonlinearity not in self._non_linearity:
-            raise ValueError("Unknown nonlinearity: {}".format(nonlinearity))
+            raise ValueError(f"For '{self.cls_name}', the 'nonlinearity' should be in ['tanh', 'relu'], "
+                             f"but got {nonlinearity}.")
         self.nonlinearity = nonlinearity
 
-    def construct(self, inputs, hx):
+    def construct(self, x, hx):
+        x_dtype = P.dtype(x)
+        hx_dtype = P.dtype(hx)
+        _check_input_dtype(x_dtype, "x", [mstype.float32], self.cls_name)
+        _check_input_dtype(hx_dtype, "hx", [mstype.float32], self.cls_name)
+
         if self.nonlinearity == "tanh":
-            ret = _rnn_tanh_cell(inputs, hx, self.weight_ih, self.weight_hh, self.bias_ih, self.bias_hh)
+            ret = _rnn_tanh_cell(x, hx, self.weight_ih, self.weight_hh, self.bias_ih, self.bias_hh)
         else:
-            ret = _rnn_relu_cell(inputs, hx, self.weight_ih, self.weight_hh, self.bias_ih, self.bias_hh)
+            ret = _rnn_relu_cell(x, hx, self.weight_ih, self.weight_hh, self.bias_ih, self.bias_hh)
         return ret
+
 
 class GRUCell(_RNNCellBase):
     r"""
@@ -647,5 +675,10 @@ class GRUCell(_RNNCellBase):
     def __init__(self, input_size: int, hidden_size: int, has_bias: bool = True):
         super().__init__(input_size, hidden_size, has_bias, num_chunks=3)
 
-    def construct(self, inputs, hx):
-        return _gru_cell(inputs, hx, self.weight_ih, self.weight_hh, self.bias_ih, self.bias_hh)
+    def construct(self, x, hx):
+        x_dtype = P.dtype(x)
+        hx_dtype = P.dtype(hx)
+        _check_input_dtype(x_dtype, "x", [mstype.float32], self.cls_name)
+        _check_input_dtype(hx_dtype, "hx", [mstype.float32], self.cls_name)
+
+        return _gru_cell(x, hx, self.weight_ih, self.weight_hh, self.bias_ih, self.bias_hh)

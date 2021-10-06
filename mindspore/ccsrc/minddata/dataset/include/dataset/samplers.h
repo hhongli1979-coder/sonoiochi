@@ -34,17 +34,22 @@ class Sampler : std::enable_shared_from_this<Sampler> {
   friend class CelebADataset;
   friend class Cifar10Dataset;
   friend class Cifar100Dataset;
+  friend class CityscapesDataset;
   friend class CLUEDataset;
   friend class CocoDataset;
   friend class CSVDataset;
+  friend class DIV2KDataset;
   friend class FlickrDataset;
   friend class ImageFolderDataset;
   friend class ManifestDataset;
   friend class MindDataDataset;
   friend class MnistDataset;
+  friend class QMnistDataset;
   friend class RandomDataDataset;
+  friend class SBUDataset;
   friend class TextFileDataset;
   friend class TFRecordDataset;
+  friend class USPSDataset;
   friend class VOCDataset;
   friend std::shared_ptr<SamplerObj> SelectSampler(int64_t, bool, int32_t, int32_t);
 

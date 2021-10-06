@@ -186,6 +186,8 @@ using OnesLikeCost = CastCost;
 using RangeCost = CastCost;
 using SplitCost = CastCost;
 using ScatterUpdateCost = CastCost;
+using UniformRealCost = CastCost;
+using ResizeBilinearCost = CastCost;
 
 class SqrtCost : public CastCost {
  public:
@@ -251,6 +253,7 @@ class GeLUCost : public SqrtCost {
   // Taking account of input and output
   void CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) override;
 };
+using FastGeLUCost = GeLUCost;
 using BesselI0eCost = GeLUCost;
 using BesselI1eCost = GeLUCost;
 using L2NormalizeCost = GeLUCost;

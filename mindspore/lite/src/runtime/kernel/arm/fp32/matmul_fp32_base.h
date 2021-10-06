@@ -37,7 +37,7 @@ class MatmulFp32BaseCPUKernel : public InnerKernel {
     vec_matmul_ = false;
   }
   ~MatmulFp32BaseCPUKernel() override;
-  int Init() override;
+  int Prepare() override;
   int ReSize() override;
   int Run() override;
 
@@ -52,6 +52,7 @@ class MatmulFp32BaseCPUKernel : public InnerKernel {
   void FreeBiasBuf();
   int InitBiasData();
   void InitParameter();
+  void init_global_variable();
 
  private:
   void ResizeParameter();

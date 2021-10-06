@@ -15,6 +15,7 @@
  */
 
 #include "src/sub_graph_kernel.h"
+#include <algorithm>
 #include "src/tensor.h"
 #ifndef CONTROLFLOW_TENSORLIST_CLIP
 #include "src/tensorlist.h"
@@ -32,21 +33,6 @@ using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_INFER_ERR;
 using mindspore::lite::RET_INFER_INVALID;
 using mindspore::lite::RET_OK;
-
-int SubGraphKernel::Prepare() {
-  for (auto node : this->nodes_) {
-    if (node == nullptr) {
-      MS_LOG(ERROR) << "node in Subgraph is nullptr";
-      return mindspore::lite::RET_NULL_PTR;
-    }
-    auto ret = node->Prepare();
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "prepare node " << node->name() << " failed";
-      return ret;
-    }
-  }
-  return RET_OK;
-}
 
 std::string SubGraphKernel::ToString() const {
   std::ostringstream oss;
@@ -141,9 +127,8 @@ void SubGraphKernel::InitInputTensorInitRefCount() {
   for (auto &input : this->in_tensors()) {
     int input_init_ref_count = input->init_ref_count();
     for (auto *node : nodes_) {
-      if (lite::IsContain(node->in_tensors(), input)) {
-        input_init_ref_count++;
-      }
+      input_init_ref_count += std::count_if(node->in_tensors().begin(), node->in_tensors().end(),
+                                            [&input](lite::Tensor *item) { return item == input; });
     }
     input->set_init_ref_count(input_init_ref_count);
   }

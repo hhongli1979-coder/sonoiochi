@@ -37,7 +37,7 @@ int CastFp16Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
 }
 }  // namespace
 
-int CastFp16CPUKernel::Init() {
+int CastFp16CPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), 1);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
   if (!InferShapeDone()) {
@@ -66,8 +66,8 @@ int CastFp16CPUKernel::DoCast(int thread_id) {
   auto output = out_tensors_.at(0);
   CHECK_NULL_RETURN(input);
   CHECK_NULL_RETURN(output);
-  auto input_data = input->data_c();
-  auto output_data = output->data_c();
+  auto input_data = input->data();
+  auto output_data = output->data();
   CHECK_NULL_RETURN(input_data);
   CHECK_NULL_RETURN(output_data);
 

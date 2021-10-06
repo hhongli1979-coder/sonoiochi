@@ -23,7 +23,7 @@ from collections import defaultdict
 from mindspore import log as logger
 from mindspore.nn import Cell
 
-from ..._c_expression import Tensor
+from ..._c_expression import Tensor, security
 from ..._checkparam import Validator
 from .._utils import _check_lineage_value, _check_to_numpy, _make_directory, check_value_type
 from ._summary_adapter import get_event_file_name, package_graph_event
@@ -111,7 +111,8 @@ class SummaryRecord:
         file_suffix (str): The suffix of file. Default: "_MS".
         network (Cell): Obtain a pipeline through network for saving graph summary. Default: None.
         max_file_size (int, optional): The maximum size of each file that can be written to disk (in bytes).
-            Unlimited by default. For example, to write not larger than 4GB, specify `max_file_size=4 * 1024 ** 3`.
+            For example, to write not larger than 4GB, specify `max_file_size=4*1024**3`.
+            Default: None, which means no limit.
         raise_exception (bool, optional): Sets whether to throw an exception when a RuntimeError or OSError exception
             occurs in recording data. Default: False, this means that error logs are printed and no exception is thrown.
         export_options (Union[None, dict]): Perform custom operations on the export data.
@@ -145,6 +146,9 @@ class SummaryRecord:
     def __init__(self, log_dir, file_prefix="events", file_suffix="_MS",
                  network=None, max_file_size=None, raise_exception=False, export_options=None):
 
+        if security.enable_security():
+            raise ValueError('The Summary is not supported, please without `-s on` and recompile source.')
+
         self._event_writer = None
         self._mode, self._data_pool = 'train', defaultdict(list)
         self._status = {
@@ -158,7 +162,7 @@ class SummaryRecord:
         Validator.check_str_by_regular(file_prefix)
         Validator.check_str_by_regular(file_suffix)
 
-        log_path = _make_directory(log_dir)
+        log_path = _make_directory(log_dir, "log_dir")
 
         if not isinstance(max_file_size, (int, type(None))):
             raise TypeError("The 'max_file_size' should be int type.")
@@ -295,9 +299,10 @@ class SummaryRecord:
 
         Args:
             step (int): Represents training step number.
-            train_network (Cell): The network to call the callback.
+            train_network (Cell): The spare network for saving graph.
+                Default: None, it means just do not saving the graph summary when the original network graph is None.
             plugin_filter (Optional[Callable[[str], bool]]): The filter function, \
-                which is used to filter out plugins from being written by returning False.
+                which is used to filter out plugins from being written by returning False. Default: None.
 
         Returns:
             bool, whether the record process is successful or not.

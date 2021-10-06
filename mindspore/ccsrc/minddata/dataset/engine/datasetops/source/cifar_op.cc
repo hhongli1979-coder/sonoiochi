@@ -201,18 +201,18 @@ Status CifarOp::ReadCifar100BlockData() {
 }
 
 Status CifarOp::GetCifarFiles() {
-  const std::string kExtension = ".bin";
+  const std::string extension = ".bin";
   Path dir_path(folder_path_);
   auto dirIt = Path::DirIterator::OpenDirectory(&dir_path);
   if (dirIt) {
     while (dirIt->HasNext()) {
       Path file = dirIt->Next();
-      if (file.Extension() == kExtension) {
-        cifar_files_.push_back(file.toString());
+      if (file.Extension() == extension) {
+        cifar_files_.push_back(file.ToString());
       }
     }
   } else {
-    RETURN_STATUS_UNEXPECTED("Invalid file, failed to open directory: " + dir_path.toString() +
+    RETURN_STATUS_UNEXPECTED("Invalid file, failed to open directory: " + dir_path.ToString() +
                              ", make sure file not damaged or permission denied.");
   }
   CHECK_FAIL_RETURN_UNEXPECTED(!cifar_files_.empty(), "Invalid file, no .bin files found under " + folder_path_);
@@ -255,8 +255,10 @@ Status CifarOp::ParseCifarData() {
   num_rows_ = cifar_image_label_pairs_.size();
   if (num_rows_ == 0) {
     std::string api = cifar_type_ == kCifar10 ? "Cifar10Dataset" : "Cifar100Dataset";
-    RETURN_STATUS_UNEXPECTED("Invalid data, data file may not suitable to read with " + api +
-                             " API. Check file in directory:" + folder_path_);
+    RETURN_STATUS_UNEXPECTED("Invalid data, " + api +
+                             " API can't read the data file (interface mismatch or no data found). "
+                             "Check file in directory:" +
+                             folder_path_);
   }
   cifar_raw_data_block_->Reset();
   return Status::OK();

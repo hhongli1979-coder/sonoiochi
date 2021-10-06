@@ -43,7 +43,7 @@ class AscendSession : public SessionBasic {
   void Init(uint32_t device_id) override;
   // get graph id of final graph
   GraphId GetFinalRunGraph() const override { return final_graph_id_; }
-  void SyncStream() override;
+  void SyncStream() const override;
 
   static void BatchBuildKernel(const std::vector<std::shared_ptr<SessionTask>> &build_tasks);
 
@@ -78,13 +78,21 @@ class AscendSession : public SessionBasic {
   std::string GetCommWorldGroup() override { return kHcclWorldGroup; }
   void ReportWarningMessage() override;
   void ReportErrorMessage() override;
+  void SetThreadContext() override;
   void ExecuteAllTaskInQueue() override;
+  void UpdateOutputTensors(const VectorRef *outputs,
+                           const std::map<tensor::TensorPtr, session::KernelWithIndex> &tensor_to_node,
+                           std::map<DeviceAddressPtr, DeviceAddressPtr> *) override;
+  DeviceAddressPtr AssignExtraMemForGraphOutput(const tensor::TensorPtr &tensor, const AnfNodePtr &node,
+                                                size_t index) const;
 
  private:
   // compile child graph when session have multiple child graphs
   void CompileChildGraph(const KernelGraphPtr &child_graph);
+#ifndef ENABLE_SECURITY
   void RecurseSetSummaryNodes(KernelGraph *graph, std::map<std::string, std::pair<AnfNodePtr, int>> *summary);
   void SetSummaryNodes(KernelGraph *graph) override;
+#endif
   void InitRuntimeResource();
   void SelectKernel(const KernelGraph &kernel_graph) const;
   void HardwareOptimize(const std::shared_ptr<KernelGraph> &kernel_graph) const;
@@ -99,19 +107,21 @@ class AscendSession : public SessionBasic {
   void RunOpMemoryAlloc(const std::vector<tensor::TensorPtr> &input_tensors, KernelGraph *kernel_graph) const;
   void RunOpMemoryAllocNew(const std::vector<tensor::TensorPtr> &input_tensors,
                            const std::map<tensor::TensorPtr, session::KernelWithIndex> &tensor_to_node,
-                           KernelGraph *kernel_graph) const;
+                           const KernelGraph &kernel_graph) const;
   void RunOpMemoryClear(const KernelGraph *kernel_graph) const;
   void RunOpGenKernelEvent(const KernelGraph *graph) const;
   void Load(const std::shared_ptr<KernelGraph> &kernel_graph) const;
   void Execute(const std::shared_ptr<KernelGraph> &kernel_graph, bool is_task) const;
+#ifndef ENABLE_SECURITY
   void Dump(const std::shared_ptr<KernelGraph> &kernel_graph) const;
   void DumpSetup(const std::shared_ptr<KernelGraph> &kernel_graph) const;
+#endif
   void DumpAllGraphs(const std::vector<KernelGraphPtr> &all_graphs);
   void LoadTensor(const std::shared_ptr<KernelGraph> &kernel_graph) const;
   // below functions are used for run op
   void RunOpHardwareOptimize(const std::shared_ptr<session::KernelGraph> &kernel_graph) const;
 
-  void RootGraphExecutorValidate(NotNull<KernelGraphPtr> graph);
+  void RootGraphExecutorValidate(NotNull<KernelGraphPtr> graph, const std::vector<KernelGraphPtr> &all_graphs);
   // merge execution order list of child graphs
   void MergeGraphExecOrder();
   // get graph order vector by graph id
@@ -120,7 +130,9 @@ class AscendSession : public SessionBasic {
   const std::vector<GraphType> &GetGraphOrderType(GraphId final_graph_id) const;
   // sync initial tensors' data to device
   void SyncInitialTenosrToDevice();
+#ifndef ENABLE_SECURITY
   void SetFinalGraphSummaryFlag(const std::shared_ptr<KernelGraph> &kernel_graph);
+#endif
   // create parameter to receive data from multiple branch output
   void CreateMultiBranchOutput(NotNull<KernelGraphPtr> graph, NotNull<std::set<KernelGraphPtr> *> memo);
   void SelectKernel(NotNull<KernelGraphPtr> root_graph);
@@ -128,9 +140,12 @@ class AscendSession : public SessionBasic {
                                size_t *const raise_precision_count, size_t *const reduce_precision_count) const;
   void IrFusionPass(const NotNull<KernelGraphPtr> graph, NotNull<std::set<KernelGraphPtr> *> memo);
   void HardwareOptimize(const NotNull<KernelGraphPtr> graph, NotNull<std::set<KernelGraphPtr> *> memo) const;
+#ifdef ENABLE_DEBUGGER
   void LoadGraphsToDbg(const NotNull<KernelGraphPtr> graph, NotNull<std::set<KernelGraphPtr> *> memo) const;
+#endif
   void AssignStaticMemory(const NotNull<KernelGraphPtr> graph, NotNull<std::set<KernelGraphPtr> *> memo) const;
   void UpdateRefOutputMap(const NotNull<KernelGraphPtr> graph, NotNull<std::set<KernelGraphPtr> *> memo) const;
+  void CacheCNodeOutputInfo(const KernelGraph &graph) const;
   KernelGraphPtr PreBuildOp(const OpRunInfo &op_run_info, const std::vector<tensor::TensorPtr> &input_tensors,
                             const std::vector<int64_t> &tensors_mask);
   void GetOpInputStubTensors(const CNodePtr &cnode, const std::map<AnfNodePtr, size_t> &parameter_index,
@@ -142,12 +157,13 @@ class AscendSession : public SessionBasic {
                               VectorRef *outputs) const;
   std::shared_ptr<device::Bucket> CreateBucket(uint32_t bucket_id, uint32_t bucket_size) override;
 
-  void LaunchFunc(const KernelGraphPtr &graph, const std::vector<int64_t> &tensors_mask,
+  void LaunchFunc(const KernelGraphPtr &graph,
                   const std::map<tensor::TensorPtr, session::KernelWithIndex> &tensor_to_node, bool is_dynamic_shape,
                   const std::vector<tensor::TensorPtr> &input_tensors);
   KernelGraphPtr CreateKernelGraph(const GraphInfo &graph_info, OpRunInfo *op_run_info,
                                    std::vector<tensor::TensorPtr> *input_tensors,
                                    const std::vector<int64_t> &tensors_mask, bool cache_miss);
+  static bool DisableLazyBuild(const OpRunInfo &op_run_info);
   // key is final_graph_id,value is child graph execute order of final graph
   std::unordered_map<GraphId, std::vector<GraphId>> graph_execute_orders_;
   // key is final_graph_id,value is the graph types of child graphs
@@ -158,6 +174,8 @@ class AscendSession : public SessionBasic {
   GraphId final_graph_id_;
   // record graph ids of bp graphs that has been built in PyNative mode
   std::set<GraphId> built_graph_id_;
+  // tensor with new device addr map
+  std::map<tensor::TensorPtr, DeviceAddressPtr> tensor_device_addr_map_;
 };
 MS_REG_SESSION(kAscendDevice, AscendSession);
 }  // namespace session

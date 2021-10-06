@@ -69,6 +69,17 @@ class Conv3dGpuKernel : public GpuKernel {
 
     return true;
   }
+  bool CheckNull(const std::vector<size_t> in_shape, const std::vector<size_t> filter_shape,
+                 const std::vector<size_t> output_shape) {
+    is_null_input_ = CHECK_NULL_INPUT(in_shape) || CHECK_NULL_INPUT(filter_shape) || CHECK_NULL_INPUT(output_shape);
+    if (is_null_input_) {
+      MS_LOG(WARNING) << "For 'Conv3dGpuKernel', input or output is null.";
+      InitSizeLists();
+      return true;
+    }
+    return false;
+  }
+
   bool Init(const CNodePtr &kernel_node) override {
     kernel_node_ = kernel_node;
     InitResource();
@@ -80,10 +91,7 @@ class Conv3dGpuKernel : public GpuKernel {
     auto in_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
     auto filter_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
     auto output_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
-    is_null_input_ = CHECK_NULL_INPUT(in_shape);
-    if (is_null_input_) {
-      MS_LOG(WARNING) << "Conv3dGpuKernel input is null.";
-      InitSizeLists();
+    if (CheckNull(in_shape, filter_shape, output_shape)) {
       return true;
     }
     CheckTensorSize({in_shape});
@@ -104,10 +112,13 @@ class Conv3dGpuKernel : public GpuKernel {
     std::vector<int64_t> pad_list_me = GetAttr<std::vector<int64_t>>(kernel_node, "pad_list");
     (void)std::transform(pad_list_me.begin(), pad_list_me.end(), std::back_inserter(pad_list),
                          [](const int64_t &value) { return static_cast<int>(value); });
+    if (pad_list.size() != 6) {
+      MS_LOG(EXCEPTION) << "For 'Conv3dGpuBkwKernel', the length of pad_list must be 6, but got " << pad_list.size();
+    }
     pad_depth_ = pad_list[0];
     pad_height_ = pad_list[2];
     pad_width_ = pad_list[4];
-    use_pad_ = !((pad_depth_ == pad_list[1]) && (pad_height_ == pad_list[3]) && (pad_width_ == pad_list[5]));
+    use_pad_ = (pad_depth_ != pad_list[1]) || (pad_height_ != pad_list[3]) || (pad_width_ != pad_list[5]);
     pad_mode_ = GetAttr<std::string>(kernel_node, "pad_mode");
     SetStrideAndDilation(kernel_node);
     cudnnTensorDescriptor_t input_descriptor_real = nullptr;
@@ -125,14 +136,13 @@ class Conv3dGpuKernel : public GpuKernel {
       pad_left_ = pad_list[4];
       int dimA[kNumDims];
       int strideApadded[kNumDims];
-      if (data_format_ == kOpFormat_NCDHW) {
-        auto padded_shape = {IntToSize(n_), IntToSize(c_), IntToSize(old_depth_ + pad_depth_),
-                             IntToSize(old_height_ + pad_height_), IntToSize(old_width_ + pad_width_)};
-        SetDimA(padded_shape, dimA, kNumDims, data_format_);
-        SetStrideA(padded_shape, strideApadded, kNumDims, data_format_);
-      } else {
+      if (data_format_ != kOpFormat_NCDHW) {
         MS_LOG(EXCEPTION) << "Conv3d only support NCDHW format right now.";
       }
+      auto padded_shape = {IntToSize(n_), IntToSize(c_), IntToSize(old_depth_ + pad_depth_),
+                           IntToSize(old_height_ + pad_height_), IntToSize(old_width_ + pad_width_)};
+      SetDimA(padded_shape, dimA, kNumDims, data_format_);
+      SetStrideA(padded_shape, strideApadded, kNumDims, data_format_);
       CHECK_CUDNN_RET_WITH_EXCEPT(
         kernel_node_, cudnnSetTensorNdDescriptor(padded_desc_, cudnn_data_type_, kNumDims, dimA, strideApadded),
         "cudnnSetTensor4dDescriptor failed");

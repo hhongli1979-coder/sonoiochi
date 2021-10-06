@@ -43,6 +43,7 @@ constexpr const char kNameSquare[] = "Square";
 constexpr const char kNameSquaredDifference[] = "SquaredDifference";
 constexpr const char kNamePow[] = "Pow";
 constexpr const char kNameBatchMatMul[] = "BatchMatMul";
+constexpr const char kNameBatchMatMulV2[] = "BatchMatMulV2";
 constexpr const char kNameStridedSlice[] = "StridedSlice";
 constexpr const char kNameStridedSliceGrad[] = "StridedSliceGrad";
 constexpr const char kNameExpandDims[] = "ExpandDims";
@@ -97,6 +98,8 @@ constexpr const char kNameSoftplusGrad[] = "SoftplusGrad";
 constexpr const char kNameElu[] = "Elu";
 constexpr const char kNameEluGrad[] = "EluGrad";
 constexpr const char kNameTensorScatterUpdate[] = "TensorScatterUpdate";
+constexpr const char kNameScatterElements[] = "ScatterElements";
+constexpr const char kNameNonZero[] = "NonZero";
 constexpr const char kNameScatterUpdate[] = "ScatterUpdate";
 constexpr const char kNameScatterNdUpdate[] = "ScatterNdUpdate";
 constexpr const char kNameScatterMax[] = "ScatterMax";
@@ -328,6 +331,7 @@ constexpr const char kNameGlobalAvgPool[] = "GlobalAveragePool";
 constexpr const char kNameStridedSliceV2[] = "StridedSliceV2";
 constexpr const char kNameBNInference[] = "BNInference";
 constexpr const char kNameDeconvolution[] = "Deconvolution";
+constexpr const char kNameUpsample[] = "Upsample";
 
 class OpAdapterMap {
  public:

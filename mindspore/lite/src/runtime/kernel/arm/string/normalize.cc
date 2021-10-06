@@ -36,7 +36,7 @@ const std::map<std::string, std::string> kRegexTransforms = {
 const int32_t kMaxStringLength = 300;
 }  // namespace
 
-int NormalizeCPUKernel::Init() {
+int NormalizeCPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), 1);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
   CHECK_NULL_RETURN(in_tensors_[0]);
@@ -109,7 +109,7 @@ int NormalizeCPUKernel::Run() {
 
   std::vector<lite::StringPack> out_string_pack;
   normalized_strs.resize(string_num, nullptr);
-
+  CHECK_LESS_RETURN(all_string_pack.size(), static_cast<uint32_t>(string_num));
   for (int i = 0; i < string_num; ++i) {
     auto chars = all_string_pack[i];
     std::string str(chars.data, chars.len);

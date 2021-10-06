@@ -19,6 +19,7 @@
 #include "include/errorcode.h"
 #include "nnacl/fp16/cast_fp16.h"
 #include "nnacl/fp16/instance_norm_fp16.h"
+#include "nnacl/fp16/pack_fp16.h"
 
 using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
@@ -42,36 +43,36 @@ void InstanceNormFp16CPUKernel::FreeTmpBuffer() {
   }
 }
 
-int InstanceNormFp16CPUKernel::Init() {
+int InstanceNormFp16CPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), 3);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
   auto gamma = in_tensors_.at(1);
-  CHECK_NULL_RETURN(gamma->data_c());
+  CHECK_NULL_RETURN(gamma->data());
   if (gamma->data_type() == kNumberTypeFloat32) {
     gamma_data_ = reinterpret_cast<float16_t *>(malloc(gamma->ElementsNum() * sizeof(float16_t)));
     if (gamma_data_ == nullptr) {
       MS_LOG(ERROR) << "InstanceNorm fp16 kernel malloc gamma_data_ error.";
       return RET_ERROR;
     }
-    Float32ToFloat16(reinterpret_cast<float *>(gamma->data_c()), gamma_data_, gamma->ElementsNum());
+    Float32ToFloat16(reinterpret_cast<float *>(gamma->data()), gamma_data_, gamma->ElementsNum());
   } else if (gamma->data_type() == kNumberTypeFloat16) {
-    gamma_data_ = reinterpret_cast<float16_t *>(gamma->data_c());
+    gamma_data_ = reinterpret_cast<float16_t *>(gamma->data());
   } else {
     MS_LOG(ERROR) << "Unsupported data type of gamma tensor for instance norm.";
     return RET_ERROR;
   }
 
   auto beta = in_tensors_.at(2);
-  CHECK_NULL_RETURN(beta->data_c());
+  CHECK_NULL_RETURN(beta->data());
   if (beta->data_type() == kNumberTypeFloat32) {
     beta_data_ = reinterpret_cast<float16_t *>(malloc(beta->ElementsNum() * sizeof(float16_t)));
     if (beta_data_ == nullptr) {
       MS_LOG(ERROR) << "InstanceNorm fp16 kernel malloc beta_data_ error.";
       return RET_ERROR;
     }
-    Float32ToFloat16(reinterpret_cast<float *>(beta->data_c()), beta_data_, beta->ElementsNum());
+    Float32ToFloat16(reinterpret_cast<float *>(beta->data()), beta_data_, beta->ElementsNum());
   } else if (beta->data_type() == kNumberTypeFloat16) {
-    beta_data_ = reinterpret_cast<float16_t *>(beta->data_c());
+    beta_data_ = reinterpret_cast<float16_t *>(beta->data());
   } else {
     MS_LOG(ERROR) << "Unsupported data type of beta tensor for instance norm.";
     return RET_ERROR;
@@ -116,14 +117,25 @@ int InstanceNormFp16Run(void *cdata, int task_id, float lhs_scale, float rhs_sca
 }
 
 int InstanceNormFp16CPUKernel::Run() {
-  src_data_ = reinterpret_cast<float16_t *>(in_tensors_.at(0)->data_c());
-  dst_data_ = reinterpret_cast<float16_t *>(out_tensors_.at(0)->data_c());
+  src_data_ = reinterpret_cast<float16_t *>(in_tensors_.at(0)->data());
+  dst_data_ = reinterpret_cast<float16_t *>(out_tensors_.at(0)->data());
   CHECK_NULL_RETURN(src_data_);
   CHECK_NULL_RETURN(dst_data_);
+  if (in_tensors_[0]->format() == NHWC) {
+    tmp_src_data_ = reinterpret_cast<float16_t *>(ms_context_->allocator->Malloc(in_tensors_[0]->Size()));
+    CHECK_NULL_RETURN(tmp_src_data_);
+    PackNHWCToNC8HW8NotAlignedFp16(src_data_, tmp_src_data_, param_->batch_, param_->inner_size_, param_->channel_);
+    in_tensors_[0]->set_format(NC4HW4);
+  } else {
+    tmp_src_data_ = src_data_;
+  }
   auto ret = ParallelLaunch(this->ms_context_, InstanceNormFp16Run, this, op_parameter_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "InstanceNormFp16Run error error_code[" << ret << "]";
     return ret;
+  }
+  if (tmp_src_data_ != src_data_) {
+    FreeTmpSrcData();
   }
   return RET_OK;
 }

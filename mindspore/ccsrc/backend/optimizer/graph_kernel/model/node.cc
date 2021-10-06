@@ -31,9 +31,7 @@
 #include "utils/utils.h"
 #include "backend/kernel_compiler/common_utils.h"
 
-namespace mindspore {
-namespace opt {
-namespace graphkernel {
+namespace mindspore::graphkernel::inner {
 void Node::DumpTensor(std::ostringstream &os) const {
   os << name_ << "[";
   for (size_t i = 0; i < shape.size(); i++) {
@@ -46,7 +44,7 @@ void Node::DumpTensor(std::ostringstream &os) const {
 void Node::AddInput(const NodePtr &new_input) {
   MS_EXCEPTION_IF_NULL(new_input);
   new_input->AddUser(this, inputs_.size());
-  inputs_.emplace_back(new_input);
+  (void)inputs_.emplace_back(new_input);
 }
 
 void Node::SetInput(size_t i, const NodePtr &new_input) {
@@ -84,6 +82,4 @@ void Node::ReplaceWith(const NodePtr &other_node) {
     }
   }
 }
-}  // namespace graphkernel
-}  // namespace opt
-}  // namespace mindspore
+}  // namespace mindspore::graphkernel::inner

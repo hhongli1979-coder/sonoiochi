@@ -27,9 +27,7 @@
 #include "backend/kernel_compiler/common_utils.h"
 #include "ir/dtype/type.h"
 
-namespace mindspore {
-namespace opt {
-namespace graphkernel {
+namespace mindspore::graphkernel::inner {
 #define CHECK_ATTR(attrs, attr_name)                                                              \
   do {                                                                                            \
     if (attrs.count(attr_name) == 0) {                                                            \
@@ -251,7 +249,7 @@ class CImagOp : public ElemwiseOp {
  protected:
   void CheckType(const NodePtrList &inputs, const DAttrs &attrs) override {
     if (inputs[0]->type != TypeId::kNumberTypeComplex64) {
-      throw GKException("CImag's input[0] should be complex64");
+      MS_LOG(EXCEPTION) << "CImag's input[0] should be complex64";
     }
   };
 
@@ -266,7 +264,7 @@ class CRealOp : public ElemwiseOp {
  protected:
   void CheckType(const NodePtrList &inputs, const DAttrs &attrs) override {
     if (inputs[0]->type != TypeId::kNumberTypeComplex64) {
-      throw GKException("CReal's input[0] should be complex64");
+      MS_LOG(EXCEPTION) << "CReal's input[0] should be complex64";
     }
   };
 
@@ -282,7 +280,16 @@ class ComplexOp : public ElemwiseOp {
   void CheckType(const NodePtrList &inputs, const DAttrs &attrs) override;
   TypeId InferType(const NodePtrList &inputs, const DAttrs &attrs) override { return TypeId::kNumberTypeComplex64; }
 };
-}  // namespace graphkernel
-}  // namespace opt
-}  // namespace mindspore
+
+class StandardNormalOp : public OpaqueOp {
+ public:
+  StandardNormalOp(const std::string &op, const std::string &node_name) : OpaqueOp("StandardNormal", node_name) {}
+  ~StandardNormalOp() = default;
+
+ protected:
+  DShape InferShape(const NodePtrList &inputs, const DAttrs &attrs) override;
+  TypeId InferType(const NodePtrList &inputs, const DAttrs &attrs) override { return TypeId::kNumberTypeFloat32; }
+  DFormat InferFormat(const NodePtrList &inputs, const DAttrs &attrs) override { return kOpFormat_DEFAULT; }
+};
+}  // namespace mindspore::graphkernel::inner
 #endif

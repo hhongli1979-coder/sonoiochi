@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2020 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,35 +26,37 @@
 #include <algorithm>
 #include <iomanip>
 
+#include "pybind_api/pybind_patch.h"
 #include "ir/param_info.h"
 #include "pipeline/jit/pass.h"
 #include "pipeline/jit/parse/data_converter.h"
-#include "frontend/optimizer/ad/dfunctor.h"
 #include "pipeline/jit/static_analysis/async_eval_result.h"
-#include "debug/anf_ir_dump.h"
-#include "debug/dump_proto.h"
-#include "debug/anf_ir_utils.h"
+#include "pipeline/pynative/pynative_execute.h"
+#include "frontend/optimizer/py_pass_manager.h"
+#include "frontend/optimizer/ad/dfunctor.h"
+#include "frontend/optimizer/ad/prim_bprop_optimizer.h"
+#include "frontend/parallel/context.h"
+#include "frontend/parallel/graph_util/get_parallel_info.h"
 #include "utils/config_manager.h"
 #include "utils/convert_utils.h"
 #include "utils/convert_utils_py.h"
 #include "utils/context/context_extends.h"
-#include "vm/segment_runner.h"
-#include "frontend/parallel/context.h"
-#include "frontend/parallel/graph_util/get_parallel_info.h"
-#include "runtime/device/kernel_runtime_manager.h"
-#include "backend/session/executor_manager.h"
+#include "utils/shape_utils.h"
+#include "utils/info.h"
+#include "utils/crypto.h"
+#include "utils/comm_manager.h"
+#include "utils/interpret_node_recorder.h"
+#include "debug/anf_ir_dump.h"
+#include "debug/dump_proto.h"
+#include "debug/anf_ir_utils.h"
 #include "debug/trace.h"
 #include "debug/draw.h"
 #include "debug/common.h"
-#include "pipeline/pynative/pynative_execute.h"
-#include "frontend/optimizer/py_pass_manager.h"
-#include "pybind_api/pybind_patch.h"
-#include "utils/shape_utils.h"
-#include "utils/info.h"
 #include "load_mindir/load_model.h"
-#include "frontend/optimizer/ad/prim_bprop_optimizer.h"
+#include "vm/segment_runner.h"
+#include "backend/session/executor_manager.h"
 #include "runtime/hardware/device_context_manager.h"
-#include "utils/crypto.h"
+#include "runtime/device/kernel_runtime_manager.h"
 
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/constants.h"
@@ -91,7 +93,9 @@ using mindspore::abstract::AbstractTuple;
 using mindspore::abstract::AbstractTuplePtr;
 
 #ifdef ENABLE_D
+#ifndef ENABLE_SECURITY
 using mindspore::device::ascend::ProfilingManager;
+#endif
 using HcclCollectiveGroup = mindspore::device::ascend::collective::HcclCollectiveGroup;
 #endif
 
@@ -101,7 +105,10 @@ const char IR_TYPE_MINDIR[] = "mind_ir";
 
 GraphExecutorPyPtr GraphExecutorPy::executor_ = nullptr;
 std::mutex GraphExecutorPy::instance_lock_;
+#ifdef ENABLE_DEBUGGER
 bool GraphExecutorPy::debugger_terminate_ = false;
+bool GraphExecutorPy::exit_success_ = false;
+#endif
 
 std::unordered_map<abstract::AbstractBasePtrList, uint64_t, abstract::AbstractBasePtrListHasher,
                    abstract::AbstractBasePtrListEqual>
@@ -109,13 +116,14 @@ std::unordered_map<abstract::AbstractBasePtrList, uint64_t, abstract::AbstractBa
 
 namespace {
 constexpr char kCompileCacheFilePath[] = "compile_cache.mindir";
-
+#ifdef ENABLE_DUMP_IR
 std::string GetBaseNameForIR(int64_t stage_idx, const std::string &action_name) {
   std::ostringstream oss;
   int spaces = 2;
   oss << std::setfill('0') << std::setw(spaces) << stage_idx << "_" << action_name;
   return oss.str();
 }
+#endif
 
 AbstractBasePtr ArgsToAbstract(const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(value);
@@ -166,7 +174,7 @@ void SetLoopCount(const ResourcePtr &resource) {
 
 void GetCachedFuncGraph(const ResourcePtr &resource, const std::string &queue_name) {
   MS_EXCEPTION_IF_NULL(resource);
-  auto realpath = Common::GetRealPath(kCompileCacheFilePath);
+  auto realpath = Common::CreatePrefixPath(kCompileCacheFilePath);
   if (!realpath.has_value()) {
     MS_LOG(EXCEPTION) << "Get real path failed. filename=" << kCompileCacheFilePath;
   }
@@ -203,7 +211,7 @@ void GetCachedFuncGraph(const ResourcePtr &resource, const std::string &queue_na
 
 void CacheFuncGraph(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
-  auto realpath = Common::GetRealPath(kCompileCacheFilePath);
+  auto realpath = Common::CreatePrefixPath(kCompileCacheFilePath);
   if (!realpath.has_value()) {
     MS_LOG(EXCEPTION) << "Get real path failed. filename=" << kCompileCacheFilePath;
   }
@@ -211,8 +219,7 @@ void CacheFuncGraph(const ResourcePtr &resource) {
   ChangeFileMode(realpath.value(), S_IRWXU);
   std::ofstream fout(realpath.value());
   if (!fout.is_open()) {
-    MS_LOG(EXCEPTION) << "Open cache file '" << realpath.value() << "' failed!"
-                      << " Errno:" << errno << " ErrInfo:" << strerror(errno);
+    MS_LOG(EXCEPTION) << "Open cache file '" << realpath.value() << "' failed!" << ErrnoToString(errno);
   }
   FuncGraphPtr fg = resource->func_graph();
   mind_ir::ModelProto fg_model = GetBinaryProto(fg, true);
@@ -230,8 +237,8 @@ void CheckArgsValid(const py::tuple &args) {
       MS_EXCEPTION(TypeError)
         << "The inputs types of the outermost network support bool, int, float, tensor, "
            "mstype.Number(mstype.bool, mstype.int, mstype.float, mstype.uint), "
-           "and tuple or list containing only these types, and dict whose values are these types, but got "
-        << i << "th arg is " << py::str(args[i]);
+           "and tuple or list containing only these types, and dict whose values are these types, but the "
+        << i << "th arg type is " << args[i].get_type() << ", value is '" << py::str(args[i]) << "'.";
     }
   }
 }
@@ -536,7 +543,8 @@ void GraphExecutorPy::GetWeightInfo(
     return;
   }
   cnode = x->cast<CNodePtr>();
-  if (cnode == nullptr || IsPrimitiveCNode(cnode, prim::kPrimLoad) || cnode->size() != 4) {
+  constexpr size_t expect_input_size = 4;
+  if (cnode == nullptr || IsPrimitiveCNode(cnode, prim::kPrimLoad) || cnode->size() != expect_input_size) {
     return;
   }
   const size_t fakequant_index = 2;
@@ -681,8 +689,10 @@ std::vector<ActionItem> GetPipeline(const ResourcePtr &resource, const std::stri
     compile::SetMindRTEnable();
     // Create backend.
     auto backend_ptr = compile::CreateBackend();
+#ifdef ENABLE_DEBUGGER
     // Connect session to debugger
     backend_ptr->SetDebugger();
+#endif
     resource->results()[kBackend] = backend_ptr;
     // If the 'use_frontend_compile_cache' context has been set true and the cache is read successfully,
     // do the backend actions only.
@@ -714,8 +724,8 @@ bool GraphExecutorPy::CompileInner(const py::object &source_obj, const py::tuple
   CheckArgsValid(args);
 
   auto phase = py::cast<std::string>(phase_obj);
-  MS_LOG(INFO) << "Start compiling, phase: " << phase << ", source: {" << py::str(source_obj) << "}";
-  MS_LOG(DEBUG) << "args: " << py::str(const_cast<py::tuple &>(args));
+  MS_LOG(INFO) << "Start compiling, phase: " << phase;
+  MS_LOG(DEBUG) << "source: {" << py::str(source_obj) << "}\nargs: " << py::str(const_cast<py::tuple &>(args));
 
 #ifdef ENABLE_GE
   GetGeBackendPolicy();
@@ -902,7 +912,6 @@ void Pipeline::Run(const std::string &phase) {
         }
         MS_LOG(INFO) << "Recording FuncGraph in pipeline end.";
       }
-#endif
 
       if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG) && graph != nullptr) {
         user_graph = graph;
@@ -919,6 +928,7 @@ void Pipeline::Run(const std::string &phase) {
         // generate IR file in a heavily commented format, which can also be reloaded
         ExportIR(base_name + ".dat", graph);
       }
+#endif
       i++;
 #ifdef ENABLE_TIMELINE
       dump_time.Record(action.first, GetTime(), false);
@@ -930,9 +940,11 @@ void Pipeline::Run(const std::string &phase) {
   MsProfile::Reset();
 #endif
 
+#ifdef ENABLE_DUMP_IR
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG) && (user_graph != nullptr)) {
     draw::DrawUserFuncGraph("ModelDigraph.dot", user_graph);
   }
+#endif
   MS_LOG(INFO) << "End";
 }
 
@@ -988,17 +1000,25 @@ void GraphExecutorPy::ProcessVmArg(const py::tuple &args, const std::string &pha
   ProcessVmArgInner(args, GetResource(phase), arg_list);
 }
 
+#ifdef ENABLE_DEBUGGER
 void GraphExecutorPy::TerminateDebugger() {
   if (debugger_terminate_) {
     MS_LOG(INFO) << "Terminate debugger and clear resources!";
     ClearResAtexit();
-    exit(1);
+    if (exit_success_) {
+      exit(0);
+    } else {
+      exit(1);
+    }
   }
 }
+#endif
 
 py::object GraphExecutorPy::Run(const py::tuple &args, const py::object &phase_obj) {
   // Mindspore debugger notify main thread to exit after one step, and will not run next step
+#ifdef ENABLE_DEBUGGER
   TerminateDebugger();
+#endif
   std::size_t size = args.size();
   if (!py::isinstance<py::str>(phase_obj)) {
     MS_LOG(EXCEPTION) << "Run failed, phase input is not a str";
@@ -1158,6 +1178,7 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
   }
 #endif
   MS_LOG(INFO) << "Start InitDataSet Entry";
+  mindspore::parse::python_adapter::set_python_env_flag(true);
   ShapeVector int_input_indexes;
   (void)std::transform(input_indexes.begin(), input_indexes.end(), std::back_inserter(int_input_indexes),
                        [](int64_t item) { return static_cast<int64_t>(item); });
@@ -1254,8 +1275,9 @@ void InitHccl() {
   uint32_t device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
 #if ENABLE_D
   bool task_sink = true;
-  auto single_op = std::getenv(kAttrGraphOpRun);
-  if (single_op && std::string(single_op) == "1") {
+  auto single_op = common::GetEnv(kGraphOpRun);
+  auto enable_mem_scheduler = common::GetEnv(kEnableMemScheduler);
+  if (single_op == "1" || enable_mem_scheduler == "1") {
     task_sink = false;
   }
   auto mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
@@ -1275,7 +1297,9 @@ void InitHccl() {
       ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
     auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(device_name, device_id);
     MS_EXCEPTION_IF_NULL(runtime_instance);
+#ifndef ENABLE_SECURITY
     runtime_instance->PreInit();
+#endif
     (void)context::OpenTsd(ms_context);
     if (!runtime_instance->Init()) {
       MS_LOG(EXCEPTION) << "Runtime init failed.";
@@ -1285,9 +1309,11 @@ void InitHccl() {
   }
 #endif
 #if (defined ENABLE_D)
+#ifndef ENABLE_SECURITY
   if (!ProfilingManager::GetInstance().IsProfiling()) {
     ProfilingManager::GetInstance().SetHcclEnabledBefProfilingEnabled();
   }
+#endif
 #endif
 }
 
@@ -1300,30 +1326,22 @@ void FinalizeHccl() {
 #endif
 }
 
-auto GetAscendRuntimeInstance() {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  auto runtime_instance = device::KernelRuntimeManager::Instance().GetCurrentKernelRuntime();
-  MS_EXCEPTION_IF_NULL(runtime_instance);
-  auto backend = ms_context->backend_policy();
-  auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (backend == "ms" && device_target == kAscendDevice) {
-    return runtime_instance;
-  } else {
-    MS_LOG(EXCEPTION) << "Get MindSpore ascend runtime instance failed";
-  }
-}
-
 uint32_t GetHcclRankId() {
-  auto runtime_instance = GetAscendRuntimeInstance();
-  MS_EXCEPTION_IF_NULL(runtime_instance);
-  return runtime_instance->GetRankId();
+  uint32_t rank_id = 0;
+  bool ret = CommManager::GetInstance().GetRankID("", &rank_id);
+  if (!ret) {
+    MS_LOG(ERROR) << "Get rank id failed, return rank id " << rank_id << " as default.";
+  }
+  return rank_id;
 }
 
 uint32_t GetHcclRankSize() {
-  auto runtime_instance = GetAscendRuntimeInstance();
-  MS_EXCEPTION_IF_NULL(runtime_instance);
-  return runtime_instance->GetRankSize();
+  uint32_t rank_size = 0;
+  bool ret = CommManager::GetInstance().GetRankSize("", &rank_size);
+  if (!ret) {
+    MS_LOG(ERROR) << "Get rank size failed, return rank size " << rank_size << " as default.";
+  }
+  return rank_size;
 }
 
 void ExportGraph(const std::string &file_name, const std::string &, const std::string &phase) {
@@ -1338,12 +1356,14 @@ FuncGraphPtr LoadMindIR(const std::string &file_name, char *dec_key, const size_
                         const std::string &dec_mode) {
   auto func_graph =
     mindspore::LoadMindIR(file_name, false, reinterpret_cast<unsigned char *>(dec_key), key_len, dec_mode);
+#ifdef ENABLE_DUMP_IR
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
   if (save_graphs) {
     DumpIR("load.ir", func_graph);
   }
+#endif
   return func_graph;
 }
 
@@ -1355,12 +1375,16 @@ void ReleaseGeTsd() {
   }
 }
 
+#ifndef ENABLE_SECURITY
 void StartUpProfiling() {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  if (!ms_context->get_param<bool>(MS_CTX_ENABLE_PROFILING)) {
+#ifdef ENABLE_D
+  if (!ProfilingManager::GetInstance().IsProfiling()) {
     return;
   }
+
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+
   MS_LOG(INFO) << "Startup profiling";
   // Start up profiling before OpenTsd
   uint32_t device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
@@ -1371,13 +1395,17 @@ void StartUpProfiling() {
     MS_EXCEPTION_IF_NULL(runtime_instance);
     runtime_instance->PreInit();
   }
+#endif
 }
+#endif
 
 void InitPipeline() {
   // set python env flag
   mindspore::parse::python_adapter::set_python_env_flag(true);
+#ifndef ENABLE_SECURITY
   // Startup profiling before open tsd
   StartUpProfiling();
+#endif
   // open tsd before ge initialize
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -1438,6 +1466,7 @@ void ClearResAtexit() {
   parse::python_adapter::ResetPythonScope();
   abstract::AnalysisResultCacheMgr::GetInstance().Clear();
   abstract::AnalysisContext::ClearContext();
+  abstract::AnalysisSchedule::GetInstance().Stop();
 #ifdef ENABLE_DEBUGGER
   Debugger::GetInstance()->Reset();
 #endif
@@ -1448,6 +1477,7 @@ void ClearResAtexit() {
   parse::Parser::CleanParserResource();
   parse::CleanDataClassToClassMap();
   trace::ClearTraceStack();
+  InterpretNodeRecorder::GetInstance().Clear();
 }
 
 py::bytes PyEncrypt(char *plain_data, size_t plain_len, char *key, size_t key_len, const std::string &enc_mode) {

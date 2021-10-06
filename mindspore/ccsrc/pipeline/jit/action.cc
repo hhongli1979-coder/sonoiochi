@@ -35,7 +35,6 @@
 #include "pipeline/jit/parse/data_converter.h"
 #include "pipeline/jit/static_analysis/auto_monad.h"
 #include "pipeline/jit/static_analysis/order_enforce.h"
-#include "pipeline/jit/static_analysis/remove_monad.h"
 #include "pipeline/jit/static_analysis/static_analysis.h"
 #include "pipeline/jit/static_analysis/async_eval_result.h"
 #include "pipeline/jit/static_analysis/program_specialize.h"
@@ -58,6 +57,27 @@
 namespace mindspore {
 namespace pipeline {
 namespace {
+void UpdateFuncGraphParameter(const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  std::vector<AnfNodePtr> new_paras;
+  for (const auto &param : func_graph->parameters()) {
+    auto param_node = param->cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(param_node);
+    if (param_node->has_default()) {
+      new_paras.push_back(param_node);
+      continue;
+    }
+    AbstractBasePtr par_abs = param_node->abstract();
+    MS_EXCEPTION_IF_NULL(par_abs);
+    if (par_abs->isa<abstract::AbstractUndetermined>() ||
+        (MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) && par_abs->BuildType() != nullptr &&
+         par_abs->BuildType()->isa<Number>())) {
+      new_paras.push_back(param_node);
+    }
+  }
+  func_graph->set_parameters(new_paras);
+}
+
 // Disable mindRT in the control flow scenario.
 void ResetMindRTEnable(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res);
@@ -157,10 +177,11 @@ void ModifyOutputNode(const FuncGraphPtr &func_graph) {
   auto merge_node = func_graph->NewCNode(new_output_nodes);
   abstract::AbstractBasePtrList new_output_abs{original_output_abs, added_output_abs};
   merge_node->set_abstract(std::make_shared<abstract::AbstractTuple>(new_output_abs));
-  MS_LOG(DEBUG) << "Merge node info: " << merge_node->DebugString(2);
+  MS_LOG(DEBUG) << "Merge node info: " << merge_node->DebugString();
   func_graph->set_output(merge_node);
 
   // Clear
+  func_graph->set_modify_output(true);
   func_graph->ClearUsedForwardNodes();
 }
 }  // namespace
@@ -464,19 +485,6 @@ bool OrderEnforceAction(const ResourcePtr &res) {
   return true;
 }
 
-bool RemoveRandomOpMonadAction(const ResourcePtr &res) {
-  MS_EXCEPTION_IF_NULL(res);
-  if (res->manager() == nullptr) {
-    MS_LOG(EXCEPTION) << "Remove-Random-Op-Monad error, manager is null";
-  }
-  auto func_graph = res->func_graph();
-  if (func_graph == nullptr) {
-    MS_LOG(EXCEPTION) << "Remove-Random-Op-Monad error, graph is null";
-  }
-  pipeline::RemoveRandomOpMonad(func_graph);
-  return true;
-}
-
 bool InferenceOptPrepareAction(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res);
   if (res->manager() == nullptr) {
@@ -541,6 +549,8 @@ bool AbstractSpecializeAction(const ResourcePtr &res) {
   if (loaded_graph_ptr != nullptr) {
     CheckRootInputShapeAndType(res, loaded_graph_ptr);
   }
+
+  UpdateFuncGraphParameter(new_fg);
   MS_LOG(DEBUG) << "End graph: " << new_fg->ToString() << ", return: " << new_fg->get_return()->DebugString(true);
   return true;
 }
@@ -555,6 +565,7 @@ bool OptimizeAction(const ResourcePtr &res, const std::vector<PassItem> &passes)
       if (!result) {
         MS_LOG(EXCEPTION) << "Pass running to end, failed in pass:" << pass.first;
       }
+#ifdef ENABLE_DUMP_IR
       if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG) && res->func_graph() != nullptr) {
         auto fg_name = "opt_pass_" + std::to_string(counter) + "_" + pass.first;
         auto func_graph = res->func_graph();
@@ -564,6 +575,7 @@ bool OptimizeAction(const ResourcePtr &res, const std::vector<PassItem> &passes)
         ExportIR(fg_name + ".dat", func_graph);
         MS_LOG(DEBUG) << "Dump " << fg_name << " func graph.";
       }
+#endif
       counter++;
       MS_LOG(DEBUG) << "Pass " << pass.first << " end.";
     };
@@ -646,9 +658,10 @@ bool EliminateForwardCNode(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(graph_executor);
   auto phase = graph_executor->phase();
   MS_LOG(DEBUG) << "The phase of current pipeline graph is: " << phase;
-  // Export graph run in pynative mode no need to do this action.
-  if (phase.find("export") != std::string::npos) {
-    auto pynative_exec = pynative::PynativeExecutor::GetInstance();
+  // Exporting graph in PyNative mode or only running forward process no need to do this action.
+  auto pynative_exec = pynative::PynativeExecutor::GetInstance();
+  if (phase.find("export") == 0 || !pynative_exec->grad_flag()) {
+    MS_LOG(DEBUG) << "When exporting graph or only running forward process, no need to eliminate forward cnode.";
     auto grad_exec = pynative_exec->grad_executor();
     grad_exec->set_eliminate_forward(true);
     return true;
@@ -659,7 +672,6 @@ bool EliminateForwardCNode(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res);
   auto ms_func_graph = res->func_graph();
   MS_EXCEPTION_IF_NULL(ms_func_graph);
-  auto pynative_exec = pynative::PynativeExecutor::GetInstance();
   auto grad_exec = pynative_exec->grad_executor();
   bool eliminate_forward = grad_exec->eliminate_forward();
   grad_exec->set_eliminate_forward(eliminate_forward && ms_func_graph->func_graphs_used().empty());
@@ -747,7 +759,6 @@ bool ExecuteAction(const ResourcePtr &res) {
     MS_LOG(EXCEPTION) << "Execute args error";
   }
   std::string backend = MsContext::GetInstance()->backend_policy();
-
   // The graph running of mindRT.
   if ((backend == kMsConvert) && MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
     ExecuteActionForMindRT(res);
@@ -812,7 +823,7 @@ bool StartServerAction(const ResourcePtr &res) {
   const std::string &server_mode_ = ps::PSContext::instance()->server_mode();
   uint32_t worker_num = ps::PSContext::instance()->initial_worker_num();
   uint32_t server_num = ps::PSContext::instance()->initial_server_num();
-  uint64_t fl_server_port = ps::PSContext::instance()->fl_server_port();
+  uint16_t fl_server_port = ps::PSContext::instance()->fl_server_port();
 
   // Update model threshold is a certain ratio of start_fl_job threshold.
   // update_model_threshold = start_fl_job_threshold * update_model_ratio.
@@ -832,9 +843,33 @@ bool StartServerAction(const ResourcePtr &res) {
 
   float share_secrets_ratio = ps::PSContext::instance()->share_secrets_ratio();
   uint64_t cipher_time_window = ps::PSContext::instance()->cipher_time_window();
-  size_t reconstruct_secrets_threshold = ps::PSContext::instance()->reconstruct_secrets_threshold();
+  size_t reconstruct_secrets_threshold = ps::PSContext::instance()->reconstruct_secrets_threshold() + 1;
 
-  fl::server::CipherConfig cipher_config = {share_secrets_ratio, cipher_time_window, reconstruct_secrets_threshold};
+  size_t exchange_keys_threshold =
+    std::max(static_cast<size_t>(std::ceil(start_fl_job_threshold * share_secrets_ratio)), update_model_threshold);
+  size_t get_keys_threshold =
+    std::max(static_cast<size_t>(std::ceil(exchange_keys_threshold * share_secrets_ratio)), update_model_threshold);
+  size_t share_secrets_threshold =
+    std::max(static_cast<size_t>(std::ceil(get_keys_threshold * share_secrets_ratio)), update_model_threshold);
+  size_t get_secrets_threshold =
+    std::max(static_cast<size_t>(std::ceil(share_secrets_threshold * share_secrets_ratio)), update_model_threshold);
+  size_t client_list_threshold = std::max(static_cast<size_t>(std::ceil(update_model_threshold * share_secrets_ratio)),
+                                          reconstruct_secrets_threshold);
+#ifdef ENABLE_ARMOUR
+  std::string encrypt_type = ps::PSContext::instance()->encrypt_type();
+  if (encrypt_type == ps::kPWEncryptType) {
+    MS_LOG(INFO) << "Add secure aggregation rounds.";
+    rounds_config.push_back({"exchangeKeys", true, cipher_time_window, true, exchange_keys_threshold});
+    rounds_config.push_back({"getKeys", true, cipher_time_window, true, get_keys_threshold});
+    rounds_config.push_back({"shareSecrets", true, cipher_time_window, true, share_secrets_threshold});
+    rounds_config.push_back({"getSecrets", true, cipher_time_window, true, get_secrets_threshold});
+    rounds_config.push_back({"getClientList", true, cipher_time_window, true, client_list_threshold});
+    rounds_config.push_back({"reconstructSecrets", true, cipher_time_window, true, reconstruct_secrets_threshold});
+  }
+#endif
+  fl::server::CipherConfig cipher_config = {
+    share_secrets_ratio,     cipher_time_window,    exchange_keys_threshold, get_keys_threshold,
+    share_secrets_threshold, get_secrets_threshold, client_list_threshold,   reconstruct_secrets_threshold};
 
   size_t executor_threshold = 0;
   if (server_mode_ == ps::kServerModeFL || server_mode_ == ps::kServerModeHybrid) {
@@ -945,6 +980,20 @@ bool SetMindIRGraphAction(const ResourcePtr &res) {
                          return arg;
                        });
 
+  abstract::AbstractBasePtrList func_args;
+  const auto inputs = fg->get_inputs();
+  (void)std::transform(inputs.begin(), inputs.end(), std::back_inserter(func_args),
+                       [](const AnfNodePtr &arg) -> AbstractBasePtr {
+                         MS_EXCEPTION_IF_NULL(arg);
+                         return arg->abstract()->Broaden();
+                       });
+  if (!AbstractBasePtrListDeepEqual(func_args, broaded_args)) {
+    MS_LOG(EXCEPTION) << "The input arguments is not compatible with the function graph which has been exported before."
+                      << " Please check the args is same with export.\n"
+                      << "Export input args info:" << abstract::ArgsToString(func_args) << "\n"
+                      << "The input args info:" << abstract::ArgsToString(broaded_args);
+  }
+
   // suppose that there is not KeywordArgument for the top graph
   // get the hyper parameter
   for (const auto &param : fg->parameters()) {
@@ -960,7 +1009,7 @@ bool SetMindIRGraphAction(const ResourcePtr &res) {
       broaded_args.push_back(abs_ref);
     }
   }
-  auto result = AbstractAnalyze(res, res->func_graph(), broaded_args, true);
+  (void)AbstractAnalyze(res, res->func_graph(), broaded_args, true);
   auto it = abstract::AnalysisResultCacheMgr::GetInstance().begin();
   auto it_end = abstract::AnalysisResultCacheMgr::GetInstance().end();
   for (; it != it_end; ++it) {
@@ -1064,7 +1113,6 @@ std::vector<ActionItem> GePipeline() {
   (void)actions.emplace_back(std::make_pair("py_opt", OptActionGePyStub));
   (void)actions.emplace_back(std::make_pair("remove_value_node_duplications", RemoveValueNodeDuplicationsAction));
   (void)actions.emplace_back(std::make_pair("auto_monad_reorder", OrderEnforceAction));
-  (void)actions.emplace_back(std::make_pair("remove_monad_from_random_op", RemoveRandomOpMonadAction));
   (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
   return actions;
 }
@@ -1079,8 +1127,6 @@ std::vector<ActionItem> VmPipeline() {
   (void)actions.emplace_back(std::make_pair("py_opt", OptActionVmPyStub));
 
   (void)actions.emplace_back(std::make_pair("auto_monad_reorder", OrderEnforceAction));
-
-  (void)actions.emplace_back(std::make_pair("remove_monad_from_random_op", RemoveRandomOpMonadAction));
 
   // eliminate forward cnode for grad graph
   (void)actions.emplace_back(std::make_pair("eliminate_forward_cnode", EliminateForwardCNode));
@@ -1137,7 +1183,6 @@ std::vector<ActionItem> PServerPipeline() {
   auto actions = CommonPipeline();
   (void)actions.emplace_back(std::make_pair("optimize", VmOptimizeAction));
   (void)actions.emplace_back(std::make_pair("auto_monad_reorder", OrderEnforceAction));
-  (void)actions.emplace_back(std::make_pair("remove_monad_from_random_op", RemoveRandomOpMonadAction));
   (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
   (void)actions.emplace_back(std::make_pair("pserver", StartPSServerAction));
   return actions;

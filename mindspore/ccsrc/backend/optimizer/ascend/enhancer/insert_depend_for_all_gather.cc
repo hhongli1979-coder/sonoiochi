@@ -15,10 +15,7 @@
  */
 
 #include "backend/optimizer/ascend/enhancer/insert_depend_for_all_gather.h"
-#include <memory>
-#include <map>
 #include "utils/utils.h"
-#include "backend/optimizer/ascend/ascend_helper.h"
 #include "backend/session/anf_runtime_algorithm.h"
 
 namespace mindspore {
@@ -34,8 +31,9 @@ bool InsertDependForAllGather::Run(const FuncGraphPtr &graph) {
       continue;
     }
     auto cnode = node->cast<CNodePtr>();
+    bool is_recompute = cnode->GetAttr(kAttrDuplicated) != nullptr && GetValue<bool>(cnode->GetAttr(kAttrDuplicated));
     if (AnfAlgo::GetCNodeName(cnode) == kAllGatherOpName && AnfAlgo::HasNodeAttr(kAttrFusion, cnode) &&
-        AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrFusion) > 0) {
+        AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrFusion) > 0 && !is_recompute) {
       all_gather_node[AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrFusion)] = node;
     }
   }
@@ -43,6 +41,7 @@ bool InsertDependForAllGather::Run(const FuncGraphPtr &graph) {
   for (int64_t i = 0; i < SizeToInt(all_gather_node.size()) - 1; ++i) {
     auto current_node = iter->second;
     auto next_node = (++iter)->second;
+    MS_EXCEPTION_IF_NULL(next_node);
     auto next_cnode = next_node->cast<CNodePtr>();
     std::vector<AnfNodePtr> inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimDepend->name())),
                                       AnfAlgo::GetInputNode(next_cnode, 0), current_node};

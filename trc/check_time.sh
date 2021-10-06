@@ -84,8 +84,8 @@ function run_pc() {
    --modelFile=${model_path} \
    --inDataFile="${in_folder}/${model_name}_input" \
    --expectedDataFile="${in_folder}/${model_name}_output" \
-   --layerCheckSum=false \
-   --timeProfiling=false \
+   --layerCheckSum=true \
+   --timeProfiling=true \
    --numThreads=${threads} \
    --inferenceFile=${inference} \
    --lossName=${loss_name}

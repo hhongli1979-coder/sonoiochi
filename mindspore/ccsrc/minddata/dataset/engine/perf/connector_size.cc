@@ -42,7 +42,7 @@ json ConnectorSize::ParseOpInfo(const DatasetOp &node, const std::vector<int32_t
   json json_node;
   json_node["op_id"] = node.id();
   json_node["op_type"] = node.Name();
-  json_node["num_workers"] = node.num_workers();
+  json_node["num_workers"] = node.NumWorkers();
   json metrics;
   // DeviceQueueOp is a special op,it is not inlined but its output queue is invalid.
   // So we should not output its queue size.
@@ -92,11 +92,15 @@ Status ConnectorSize::SaveToFile() {
   // Discard the content of the file when opening.
   std::ofstream os(file_path_, std::ios::trunc);
   os << output;
+  os.close();
   return Status::OK();
 }
 
 Status ConnectorSize::Init(const std::string &dir_path, const std::string &device_id) {
-  file_path_ = (Path(dir_path) / Path("pipeline_profiling_" + device_id + ".json")).toString();
+  file_path_ = (Path(dir_path) / Path("pipeline_profiling_" + device_id + ".json")).ToString();
+  Path path = Path(file_path_);
+  // Remove the file if it exists (from prior profiling usage)
+  RETURN_IF_NOT_OK(path.Remove());
   return Status::OK();
 }
 

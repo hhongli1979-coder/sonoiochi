@@ -14,6 +14,9 @@
 # ==============================================================================
 """
 This module is to support audio augmentations.
+It includes two parts: transforms and utils.
+transforms is a high performance processing module with common audio operations.
+utils provides some general methods for audio processing.
 """
 from . import transforms
 from . import utils

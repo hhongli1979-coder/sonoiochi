@@ -11,7 +11,7 @@ import mindspore.common.dtype as mstype
 model_zoo_path=os.environ['CLOUD_MODEL_ZOO']
 sys.path.append(model_zoo_path + '/official/cv/yolov3_darknet53/')
 
-from mini_yolo import YOLOV3DarkNet53, TrainingWrapper, YoloWithLossCell
+from mini_yolo import YOLOV3DarkNet53, YoloWithLossCell
 
 image_from_dataset = True
 
@@ -60,7 +60,7 @@ else:
 
 net = YoloWithLossCell(n)
 optimizer = M.nn.Momentum(net.trainable_params(),
-                          0, 0.9, weight_decay=0.0, use_nesterov=False)
+                          0.01, 0.9, weight_decay=0.0, use_nesterov=False)
 
 loss_scale_value = 1.0
 loss_scale = M.train.loss_scale_manager.FixedLossScaleManager(

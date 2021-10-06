@@ -211,21 +211,21 @@ GraphDebugInfoPtr FuncGraph::debug_info() {
 
 const AnfNodeSet &FuncGraph::nodes() const { return nodes_; }
 
-void FuncGraph::CopyNodes(const FuncGraphPtr &source) { nodes_ = source->nodes(); }
+void FuncGraph::CopyNodes(const FuncGraphPtr &source) { nodes_.update(source->nodes()); }
 
 void FuncGraph::ClearNodes() { nodes_.clear(); }
 
 void FuncGraph::AddNode(const AnfNodePtr &node) { nodes_.add(node); }
 
 void FuncGraph::DropNode(const AnfNodePtr &node) {
-  nodes_.erase(node);
   if (node == nullptr) {
     MS_LOG(ERROR) << "Node is nullptr";
     return;
   }
+  nodes_.erase(node);
   auto graph = node->func_graph();
   if (node->isa<Parameter>()) {
-    parameters_.erase(std::remove(parameters_.begin(), parameters_.end(), node), parameters_.end());
+    (void)parameters_.erase(std::remove(parameters_.begin(), parameters_.end(), node), parameters_.end());
   }
   // Remove the node from order list.
   if (graph) {
@@ -237,7 +237,7 @@ const AnfNodeCounterMap &FuncGraph::value_nodes() const { return value_nodes_; }
 
 void FuncGraph::CopyValueNodes(const FuncGraphPtr &source) {
   auto &others = source->value_nodes();
-  for (auto it = others.begin(); it != others.end(); it++) {
+  for (auto it = others.begin(); it != others.end(); ++it) {
     AddValueNode(it->first, it->second);
   }
 }
@@ -270,7 +270,7 @@ const AnfNodeCounterMap &FuncGraph::free_variables() const { return free_variabl
 
 void FuncGraph::CopyFreeVariables(const FuncGraphPtr &source) {
   auto &others = source->free_variables();
-  for (auto it = others.begin(); it != others.end(); it++) {
+  for (auto it = others.begin(); it != others.end(); ++it) {
     const auto &free_var = it->first;
     MS_EXCEPTION_IF_NULL(free_var);
     if (free_var->func_graph().get() != this) {
@@ -343,7 +343,7 @@ const FuncGraphCounterMap &FuncGraph::func_graphs_used() const { return func_gra
 
 void FuncGraph::CopyFuncGraphsUsed(const FuncGraphPtr &source) {
   auto &others = source->func_graphs_used();
-  for (auto it = others.begin(); it != others.end(); it++) {
+  for (auto it = others.begin(); it != others.end(); ++it) {
     (void)AddFuncGraphUsed(it->first, it->second);
   }
   func_graphs_used_.erase(source);
@@ -388,7 +388,7 @@ const CNodeIndexCounterMap &FuncGraph::func_graph_cnodes_index() const { return 
 
 void FuncGraph::CopyFuncGraphCNodesIndex(const FuncGraphPtr &source) {
   auto &others = source->func_graph_cnodes_index();
-  for (auto it = others.begin(); it != others.end(); it++) {
+  for (auto it = others.begin(); it != others.end(); ++it) {
     // Ignore the user graph who may own itself.
     auto fg = it->first->first->func_graph();
     MS_EXCEPTION_IF_NULL(fg);
@@ -639,11 +639,11 @@ std::list<CNodePtr> FuncGraph::GetOrderedCnodes() {
   auto SuccDepends = std::bind(SuccIncludeFV, this_ptr, std::placeholders::_1);
 
   std::list<CNodePtr> cnodes;
-  auto nodes = mindspore::TopoSort(get_return(), SuccDepends, BelongSameGraph);
+  auto nodes = mindspore::TopoSort(return_node(), SuccDepends, BelongSameGraph);
   for (const auto &node : nodes) {
     auto cnode = dyn_cast<CNode>(node);
-    if (cnode) {
-      cnodes.push_back(cnode);
+    if (cnode != nullptr) {
+      cnodes.emplace_back(std::move(cnode));
     }
   }
   return cnodes;
@@ -743,9 +743,9 @@ bool FuncGraph::ContainMultiTarget() const {
 }
 
 void FuncGraph::set_used_forward_nodes(const std::vector<AnfNodePtr> &used_forward_nodes) {
-  std::for_each(used_forward_nodes.begin(), used_forward_nodes.end(), [this](const AnfNodePtr &node) {
+  (void)std::for_each(used_forward_nodes.begin(), used_forward_nodes.end(), [this](const AnfNodePtr &node) {
     MS_EXCEPTION_IF_NULL(node);
-    used_forward_nodes_.emplace(node);
+    (void)used_forward_nodes_.emplace(node);
   });
 }
 
@@ -759,6 +759,16 @@ std::vector<AnfNodePtr> api::FuncGraph::TopoSort(const AnfNodePtr &node) { retur
 
 // Create an api::FuncGraph instance.
 api::FuncGraphPtr api::FuncGraph::Create() { return std::make_shared<mindspore::FuncGraph>(); }
+
+AnfNodePtr api::FuncGraph::MakeValueNode(const api::FuncGraphPtr &func_graph) {
+  auto fg = std::dynamic_pointer_cast<mindspore::FuncGraph>(func_graph);
+  return NewValueNode(fg);
+}
+
+api::FuncGraphPtr api::FuncGraph::GetFuncGraphFromAnfNode(const AnfNodePtr &input) {
+  auto fg = GetValueNode<mindspore::FuncGraphPtr>(input);
+  return fg;
+}
 
 const PrimitivePtr FuncGraphTransform::func_graph_prim_ = std::make_shared<Primitive>("FuncGraph");
 }  // namespace mindspore

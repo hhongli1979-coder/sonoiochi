@@ -42,6 +42,7 @@ void CloneGraphInputs(const FuncGraphPtr &origin, const FuncGraphPtr &mirror, No
   auto origin_inputs = origin->get_inputs();
   for (auto &input : origin_inputs) {
     auto mirror_input = mirror->add_parameter();
+    MS_CHECK_TRUE_RET_VOID(mirror_input != nullptr);
     if (input->abstract() != nullptr) {
       mirror_input->set_abstract(input->abstract()->Clone());
     }
@@ -201,8 +202,7 @@ STATUS ExportModel(const FuncGraphPtr &graph, const converter::Flags *flags) {
     return RET_ERROR;
   }
   (void)Manage(mirror_graph, true);
-  if (!RunOptimizerPass(mirror_graph,
-                        {"ToNHWCFormat", "InferShapePass", "DeleteRedundantTranspose", "DecreaseTransposeAlgo"})) {
+  if (!RunOptimizerPass(mirror_graph, {"ToNHWCFormat", "InferShapePass", "SpecialNodePostProcess"})) {
     MS_LOG(ERROR) << "Run transpose opt pass failed.";
     return RET_ERROR;
   }

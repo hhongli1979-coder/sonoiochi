@@ -7,17 +7,22 @@ set(DATASET_ENGINE_IR_DATASETOPS_SOURCE_SRC_FILES
         celeba_node.cc
         cifar100_node.cc
         cifar10_node.cc
+        cityscapes_node.cc
         clue_node.cc
         coco_node.cc
         csv_node.cc
+        div2k_node.cc
         flickr_node.cc
         image_folder_node.cc
         manifest_node.cc
         minddata_node.cc
         mnist_node.cc
+        qmnist_node.cc
         random_node.cc
+        sbu_node.cc
         text_file_node.cc
         tf_record_node.cc
+        usps_node.cc
         voc_node.cc
         )
 

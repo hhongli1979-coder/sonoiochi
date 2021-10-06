@@ -17,19 +17,24 @@ SET(DE_UT_SRCS
         c_api_cache_test.cc
         c_api_dataset_album_test.cc
         c_api_dataset_cifar_test.cc
+        c_api_dataset_cityscapes_test.cc
         c_api_dataset_clue_test.cc
         c_api_dataset_coco_test.cc
         c_api_dataset_config_test.cc
         c_api_dataset_csv_test.cc
+        c_api_dataset_div2k_test.cc
         c_api_dataset_flickr_test.cc
         c_api_dataset_iterator_test.cc
         c_api_dataset_manifest_test.cc
         c_api_dataset_minddata_test.cc
         c_api_dataset_ops_test.cc
+        c_api_dataset_qmnist_test.cc
         c_api_dataset_randomdata_test.cc
         c_api_dataset_save.cc
+        c_api_dataset_sbu_test.cc
         c_api_dataset_textfile_test.cc
         c_api_dataset_tfrecord_test.cc
+        c_api_dataset_usps_test.cc
         c_api_dataset_voc_test.cc
         c_api_datasets_test.cc
         c_api_epoch_ctrl_test.cc

@@ -16,19 +16,22 @@
 
 #include "tools/converter/acl/acl_pass.h"
 #include <set>
+#include <map>
 #include "tools/converter/ops/ops_def.h"
 #include "tools/common/graph_util.h"
 #include "tools/common/tensor_util.h"
-#include "tools/converter/acl/deparser/primitive_deparser_register.h"
-#include "tools/converter/acl/deparser/spatial_node_adapter.h"
+#include "tools/converter/acl/mapper/primitive_mapper_register.h"
+#include "tools/converter/acl/mapper/spatial_node_adapter.h"
 #include "tools/converter/parser/parser_utils.h"
 #include "tools/converter/optimizer_manager.h"
+#include "tools/common/string_util.h"
 #include "include/registry/pass_registry.h"
 #include "common/utils.h"
 #include "ops/custom.h"
 #include "base/core_ops.h"
 #include "cxx_api/model/acl/model_converter.h"
 #include "backend/kernel_compiler/cpu/nnacl/op_base.h"
+#include "src/common/log_util.h"
 
 namespace mindspore {
 namespace opt {
@@ -36,7 +39,15 @@ namespace {
 constexpr auto kMakeTuple = "MakeTuple";
 constexpr auto kOutputNames = "outputs_names";
 constexpr auto kCustomPrimTypeACL = "ACL";
-constexpr auto kCustomNodeName = "Custom";
+constexpr auto kCustomNodeName = "custom_0";
+constexpr auto kNCHWFormat = "NCHW";
+constexpr auto kToNHWCFormatPass = "ToNHWCFormat";
+constexpr auto kToNCHWFormatPass = "ToNCHWFormat";
+constexpr auto kInferShapePass = "InferShapePass";
+constexpr auto kDelRedundantTranspose = "DeleteRedundantTranspose";
+constexpr size_t kDependInputNum = 3;
+constexpr size_t kDependFirstInputIdx = 1;
+constexpr size_t kTupleGetItemFirstInputIdx = 1;
 }  // namespace
 
 ParameterPtr AclPass::CreateOmParameter(const FuncGraphPtr &func_graph, const Buffer &om_data) {
@@ -80,10 +91,11 @@ STATUS AclPass::BuildGraph(const FuncGraphPtr &func_graph) {
     MS_LOG(ERROR) << "Convert graph  to om failed.";
     return lite::RET_ERROR;
   }
+  MS_LOG(DEBUG) << "Build graph success.";
   return lite::RET_OK;
 }
 
-STATUS AclPass::RunPrimitiveDeparser(const FuncGraphPtr &func_graph) {
+STATUS AclPass::RunPrimitiveMapper(const FuncGraphPtr &func_graph) {
   MS_LOG(INFO) << "Deparser graph start.";
   MS_ASSERT(func_graph != nullptr);
   std::set<FuncGraphPtr> all_func_graphs = {};
@@ -101,13 +113,13 @@ STATUS AclPass::RunPrimitiveDeparser(const FuncGraphPtr &func_graph) {
         return lite::RET_ERROR;
       }
       auto name = prim->name();
-      auto deparser = lite::PrimitiveDeparserRegister::GetInstance().GetPrimitiveDeparser(name);
-      if (deparser == nullptr) {
-        MS_LOG(DEBUG) << "Name: " << name << " not need to deparser.";
+      auto mapper = lite::PrimitiveMapperRegister::GetInstance().GetPrimitiveMapper(name);
+      if (mapper == nullptr) {
+        MS_LOG(DEBUG) << "Name: " << name << " not need to mapper.";
         continue;
       }
       MS_LOG(INFO) << "Deparser cnode: " << name;
-      auto status = deparser->Deparser(cnode);
+      auto status = mapper->Mapper(cnode);
       if (status != lite::RET_OK) {
         MS_LOG(ERROR) << "Deparser primitive failed.";
         return lite::RET_ERROR;
@@ -119,11 +131,11 @@ STATUS AclPass::RunPrimitiveDeparser(const FuncGraphPtr &func_graph) {
 
 STATUS AclPass::DeparseGraph(const FuncGraphPtr &func_graph, const FuncGraphManagerPtr &manager) {
   if (fmk_type_ == converter::kFmkTypeMs) {
-    MS_LOG(INFO) << "MindIr no need to deparser graph";
+    MS_LOG(INFO) << "MindIr no need to mapper graph";
     return lite::RET_OK;
   }
-  if (RunPrimitiveDeparser(func_graph) != lite::RET_OK) {
-    MS_LOG(ERROR) << "Run deparser primitive failed.";
+  if (RunPrimitiveMapper(func_graph) != lite::RET_OK) {
+    MS_LOG(ERROR) << "Run mapper primitive failed.";
     return lite::RET_ERROR;
   }
 
@@ -136,23 +148,28 @@ STATUS AclPass::DeparseGraph(const FuncGraphPtr &func_graph, const FuncGraphMana
 
 STATUS AclPass::PreProcGraph(const FuncGraphPtr &func_graph) {
   if (fmk_type_ == converter::kFmkTypeMs) {
-    MS_LOG(INFO) << "MindIr no need to pre proc graph";
+    MS_LOG(INFO) << "MindIr no need to pre proc graph.";
     return lite::RET_OK;
   }
   // The format of nodes (cnode, parameter, val) must be nchw due to interface of convert om
-  if (!lite::RunOptimizerPass(func_graph, {"ToNCHWFormat", "DeleteRedundantTranspose"})) {
+  if (!lite::RunOptimizerPass(func_graph, {kInferShapePass, kToNCHWFormatPass, kDelRedundantTranspose})) {
     MS_LOG(ERROR) << "To nchw format success.";
     return lite::RET_ERROR;
   }
+  MS_LOG(DEBUG) << "Pre proc graph success.";
   return lite::RET_OK;
 }
 
 STATUS AclPass::PostProcGraph(const FuncGraphPtr &func_graph) {
-  // The format must be nhwc due to ms model
-  if (!lite::RunOptimizerPass(func_graph, {"ToNHWCFormat"})) {
+  if (graph_input_format_ == kNCHWFormat) {
+    MS_LOG(INFO) << "No need to transpose format to nhwc.";
+    return lite::RET_OK;
+  }
+  if (!lite::RunOptimizerPass(func_graph, {kToNHWCFormatPass})) {
     MS_LOG(ERROR) << "To NHWC Format failed.";
     return lite::RET_ERROR;
   }
+  MS_LOG(DEBUG) << "Post pro graph success.";
   return lite::RET_OK;
 }
 
@@ -210,7 +227,7 @@ STATUS AclPass::ConvertGraphToOm(const FuncGraphPtr &func_graph, Buffer *om_data
   SetAclModelOptions(func_graph);
   // call interface of cloud
   ModelConverter model_converter;
-  model_converter.set_options(options_.get());
+  model_converter.set_options(options_);
   *om_data = model_converter.LoadMindIR(func_graph);
   if (om_data->Data() == nullptr || om_data->DataSize() == 0) {
     MS_LOG(ERROR) << "Model converter load mindir failed.";
@@ -219,94 +236,154 @@ STATUS AclPass::ConvertGraphToOm(const FuncGraphPtr &func_graph, Buffer *om_data
   return lite::RET_OK;
 }
 
-void AclPass::SetAclModelOptions(const FuncGraphPtr &func_graph) {
-  MS_LOG(INFO) << "Set acl model options start.";
-  auto model_context = std::make_shared<mindspore::Context>();
-  auto ascend310_info = std::make_shared<Ascend310DeviceInfo>();
-  ascend310_info->SetDeviceID(0);
-  model_context->MutableDeviceInfo().emplace_back(ascend310_info);
-  // set options
-  options_ = std::make_unique<AclModelOptions>(model_context);
-  if (options_ == nullptr) {
-    MS_LOG(ERROR) << "Acl option make shared failed.";
-    return;
+void AclPass::SetAclModelInitOptions(const std::shared_ptr<Ascend310DeviceInfo> &ascend310_info) {
+  if (!acl_model_option_cfg_.fusion_switch_config_file_path.empty()) {
+    ascend310_info->SetFusionSwitchConfigPath(acl_model_option_cfg_.fusion_switch_config_file_path);
   }
+  if (!acl_model_option_cfg_.op_select_impl_mode.empty()) {
+    ascend310_info->SetOpSelectImplMode(acl_model_option_cfg_.op_select_impl_mode);
+  }
+  if (!acl_model_option_cfg_.buffer_optimize.empty()) {
+    ascend310_info->SetBufferOptimizeMode(acl_model_option_cfg_.buffer_optimize);
+  }
+}
+
+void AclPass::SetAclModelBuildOptions(const std::shared_ptr<Ascend310DeviceInfo> &ascend310_info) {
+  if (acl_model_option_cfg_.output_type != DataType::kInvalidType) {
+    ascend310_info->SetOutputType(acl_model_option_cfg_.output_type);
+  }
+  if (acl_model_option_cfg_.input_shape_map.size() > 0) {
+    ascend310_info->SetInputShapeMap(acl_model_option_cfg_.input_shape_map);
+  }
+  if (acl_model_option_cfg_.dynamic_batch_size.size() > 0) {
+    ascend310_info->SetDynamicBatchSize(acl_model_option_cfg_.dynamic_batch_size);
+  }
+  if (!acl_model_option_cfg_.input_format.empty()) {
+    ascend310_info->SetInputFormat(acl_model_option_cfg_.input_format);
+  }
+  if (!acl_model_option_cfg_.input_shape.empty()) {
+    ascend310_info->SetInputShape(acl_model_option_cfg_.input_shape);
+  }
+  if (!acl_model_option_cfg_.precision_mode.empty()) {
+    ascend310_info->SetPrecisionMode(acl_model_option_cfg_.precision_mode);
+  }
+  if (!acl_model_option_cfg_.insert_op_config_file_path.empty()) {
+    ascend310_info->SetInsertOpConfigPath(acl_model_option_cfg_.insert_op_config_file_path);
+  }
+}
+
+std::shared_ptr<mindspore::Context> AclPass::CreateModelContext() {
+  auto model_context = std::make_shared<mindspore::Context>();
+  if (model_context == nullptr) {
+    return nullptr;
+  }
+  auto ascend310_info = std::make_shared<Ascend310DeviceInfo>();
+  if (ascend310_info == nullptr) {
+    return nullptr;
+  }
+  ascend310_info->SetDeviceID(acl_model_option_cfg_.device_id);
+  SetAclModelInitOptions(ascend310_info);
+  SetAclModelBuildOptions(ascend310_info);
+
+  model_context->MutableDeviceInfo().emplace_back(ascend310_info);
+  return model_context;
+}
+
+STATUS AclPass::SetAclModelOptions(const FuncGraphPtr &func_graph) {
+  MS_LOG(INFO) << "Set acl model options start.";
+  auto model_context = CreateModelContext();
+  CHECK_NULL_RETURN(model_context);
+  options_ = std::make_shared<AclModelOptions>(model_context);
+  CHECK_NULL_RETURN(options_);
   auto inputs = func_graph->get_inputs();
   std::vector<std::string> input_names;
   for (auto node : inputs) {
-    if (node == nullptr) {
-      MS_LOG(ERROR) << "Node is nullptr.";
-      return;
-    }
+    CHECK_NULL_RETURN(node);
     auto para = node->cast<ParameterPtr>();
-    if (para == nullptr) {
-      MS_LOG(ERROR) << "Parameter is nullptr.";
-      return;
-    }
+    CHECK_NULL_RETURN(para);
     std::string name = para->name();
     for (auto pos = name.find(':'); pos != std::string::npos; pos = name.find(':')) {
       name = name.substr(0, pos) + "_" + name.substr(pos + 1);
-      MS_LOG(INFO) << name;
+      MS_LOG(INFO) << "Input name: " << name;
     }
     para->set_name(name);
     input_names.push_back(name);
   }
   options_->RenameInput(input_names);
-  MS_LOG(INFO) << "Set acl model options end.";
+  MS_LOG(INFO) << "Set acl model options success.";
+  return lite::RET_OK;
 }
 
-STATUS AclPass::GetFuncGraphOutputInfo(const FuncGraphPtr &func_graph, AnfNodePtrList *graph_outputs,
-                                       std::vector<std::string> *graph_output_names,
-                                       std::vector<std::vector<int64_t>> *graph_output_dims) {
-  CHECK_NULL_RETURN(graph_outputs);
-  CHECK_NULL_RETURN(graph_output_names);
-  CHECK_NULL_RETURN(graph_output_dims);
-  AnfNodePtr return_input = func_graph->output();
-  CHECK_NULL_RETURN(return_input);
-  auto input_cnode = return_input->cast<CNodePtr>();
-  CHECK_NULL_RETURN(input_cnode);
-  auto primitive = mindspore::GetValueNode<PrimitivePtr>(input_cnode->input(0));
-  if (primitive == nullptr) {
-    MS_LOG(ERROR) << "Primitive is nullptr, node: " << input_cnode->fullname_with_scope();
-    return lite::RET_ERROR;
+STATUS AclPass::TraceOutput(const AnfNodePtr &node) {
+  static size_t iter = 0;
+  CHECK_NULL_RETURN(node);
+  AnfNodePtr cur_node = node;
+  AnfNodePtr pre_node = nullptr;
+  while (cur_node->isa<CNode>() && IsPrimitiveCNode(cur_node, prim::kPrimTupleGetItem)) {
+    pre_node = cur_node;
+    auto tmp = cur_node->cast<CNodePtr>();
+    CHECK_NULL_RETURN(tmp);
+    cur_node = tmp->input(kTupleGetItemFirstInputIdx);
   }
-  // not consider custom op
-  std::string primitive_type = primitive->name();
-  if (primitive_type == kMakeTuple) {
-    for (size_t j = 1; j < input_cnode->inputs().size(); j++) {
-      auto item = input_cnode->input(j);
-      MS_ASSERT(item != nullptr);
-      graph_outputs->emplace_back(item);
-      graph_output_names->emplace_back(item->fullname_with_scope());
-      auto item_cnode = item->cast<CNodePtr>();
-      if (item_cnode == nullptr) {
-        MS_LOG(ERROR) << "Input of MakeTuple is not a cnode for input_id: " << j;
+  auto cnode = cur_node->cast<CNodePtr>();
+  CHECK_NULL_RETURN(cnode);
+  std::string name = lite::acl::GetCNodeTargetFuncName(cnode);
+  iter++;
+  MS_LOG(INFO) << "Func name of cnode " << name << " ,trace iter: " << iter;
+  if (name == kMakeTuple) {
+    for (size_t i = 1; i < cnode->inputs().size(); ++i) {
+      if (TraceOutput(cnode->input(i)) != lite::RET_OK) {
+        MS_LOG(ERROR) << "The input[ " << i << "]"
+                      << " trace output failed, name: " << name;
         return lite::RET_ERROR;
       }
-      std::vector<int64_t> dims;
-      if (lite::acl::GetShapeVectorFromCNode(item_cnode, &dims) != lite::RET_OK) {
-        MS_LOG(ERROR) << "Get node shape failed.";
-        return lite::RET_ERROR;
-      }
-      graph_output_dims->emplace_back(dims);
+    }
+  } else if (name == prim::kPrimDepend->name()) {
+    if (cnode->inputs().size() < kDependInputNum) {
+      MS_LOG(ERROR) << "Length of inputs is " << cnode->inputs().size() << ", which is less than three.";
+      return lite::RET_ERROR;
+    }
+    if (TraceOutput(cnode->input(kDependFirstInputIdx)) != lite::RET_OK) {
+      MS_LOG(ERROR) << "Depend node trace output failed.";
+      return lite::RET_ERROR;
     }
   } else {
-    graph_outputs->emplace_back(input_cnode);
-    graph_output_names->emplace_back(input_cnode->fullname_with_scope());
+    MS_LOG(INFO) << "Graph out name: " << cnode->fullname_with_scope();
+    graph_output_names_.emplace_back(cnode->fullname_with_scope());
+    if (pre_node != nullptr && IsPrimitiveCNode(pre_node, prim::kPrimTupleGetItem)) {
+      cnode = pre_node->cast<CNodePtr>();
+    }
     std::vector<int64_t> dims;
-    if (lite::acl::GetShapeVectorFromCNode(input_cnode, &dims) != lite::RET_OK) {
+    if (lite::acl::GetShapeVectorFromCNode(cnode, &dims) != lite::RET_OK) {
       MS_LOG(ERROR) << "Get node shape failed.";
       return lite::RET_ERROR;
     }
-    graph_output_dims->emplace_back(dims);
+    graph_output_dims_.emplace_back(dims);
+    graph_outputs_.emplace_back(cnode);
   }
+  return lite::RET_OK;
+}
+
+STATUS AclPass::GetFuncGraphOutputInfo(const FuncGraphPtr &func_graph) {
+  AnfNodePtr return_input = func_graph->output();
+  CHECK_NULL_RETURN(return_input);
+  if (TraceOutput(return_input) != lite::RET_OK) {
+    MS_LOG(ERROR) << "Trace output failed.";
+    return lite::RET_ERROR;
+  }
+  if (graph_outputs_.empty() || graph_outputs_.size() != graph_output_dims_.size()) {
+    MS_LOG(ERROR) << "Graph output size is error, num size: " << graph_outputs_.size()
+                  << " dim size: " << graph_output_dims_.size();
+    return lite::RET_ERROR;
+  }
+
   return lite::RET_OK;
 }
 
 STATUS AclPass::SetMultiOutputs(const CNodePtr &new_cnode, TypeId data_type) {
   AbstractBasePtrList abstract_list;
   for (size_t j = 0; j < graph_outputs_.size(); j++) {
-    auto abstract_tensor = lite::CreateTensorAbstract(graph_outputs_dims_[j], data_type);
+    auto abstract_tensor = lite::CreateTensorAbstract(graph_output_dims_[j], data_type);
     if (abstract_tensor == nullptr) {
       MS_LOG(ERROR) << "Abstract tensor is nullptr for output " << j;
       return lite::RET_ERROR;
@@ -318,21 +395,15 @@ STATUS AclPass::SetMultiOutputs(const CNodePtr &new_cnode, TypeId data_type) {
 }
 
 STATUS AclPass::SetCustomOutputs(const FuncGraphPtr &func_graph, const CNodePtr &custom_node) {
-  STATUS ret = GetFuncGraphOutputInfo(func_graph, &graph_outputs_, &graph_output_names_, &graph_outputs_dims_);
+  STATUS ret = GetFuncGraphOutputInfo(func_graph);
   if (ret != lite::RET_OK) {
     MS_LOG(ERROR) << "Get output info of graph failed.";
     return lite::RET_ERROR;
   }
-  if (graph_outputs_.empty() || graph_outputs_.size() != graph_outputs_dims_.size()) {
-    MS_LOG(ERROR) << "Graph output size is error, num size: " << graph_outputs_.size()
-                  << " dim size: " << graph_outputs_dims_.size();
-    return lite::RET_ERROR;
-  }
   custom_node->AddAttr(kOutputNames, MakeValue(graph_output_names_));
-
   TypeId type = lite::acl::GetTypeFromNode(graph_outputs_[0]);
   if (graph_outputs_.size() == 1) {
-    auto abstract_tensor = lite::CreateTensorAbstract(graph_outputs_dims_[0], type);
+    auto abstract_tensor = lite::CreateTensorAbstract(graph_output_dims_[0], type);
     if (abstract_tensor == nullptr) {
       MS_LOG(ERROR) << "Abstract_tensor is nullptr.";
       return lite::RET_ERROR;
@@ -347,15 +418,29 @@ STATUS AclPass::SetCustomOutputs(const FuncGraphPtr &func_graph, const CNodePtr 
   return lite::RET_OK;
 }
 
+void AclPass::SetCustomAttrs(const std::shared_ptr<ops::Custom> &prim) {
+  // add output_shape attr
+  std::string output_dim_str;
+  for (const auto &item : graph_output_dims_) {
+    output_dim_str += std::to_string(item.size()) + ",";
+    for (const auto &val : item) {
+      output_dim_str += std::to_string(val) + ",";
+    }
+  }
+  std::vector<uint8_t> output_dim_char(output_dim_str.begin(), output_dim_str.end());
+  std::map<std::string, std::vector<uint8_t>> attrs = {{lite::acl::kOutputShapes, output_dim_char}};
+  prim->set_attr(attrs);
+}
+
 CNodePtr AclPass::CreateCustomNode(const FuncGraphPtr &func_graph) {
-  auto prim = std::make_unique<mindspore::ops::Custom>();
+  auto prim = std::make_shared<mindspore::ops::Custom>();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "New custom op failed.";
     return nullptr;
   }
   prim->set_type(kCustomPrimTypeACL);
   auto graph_input = func_graph->get_inputs();
-  CNodePtr custom_node = func_graph->NewCNode(std::shared_ptr<ops::PrimitiveC>(prim.release()), graph_input);
+  CNodePtr custom_node = func_graph->NewCNode(prim, graph_input);
   if (custom_node == nullptr) {
     MS_LOG(ERROR) << "Custom cnode failed.";
     return nullptr;
@@ -367,6 +452,7 @@ CNodePtr AclPass::CreateCustomNode(const FuncGraphPtr &func_graph) {
     MS_LOG(ERROR) << "Set custom outputs failed.";
     return nullptr;
   }
+  SetCustomAttrs(prim);
   return custom_node;
 }
 
@@ -399,6 +485,7 @@ STATUS AclPass::ModifyGraphByCustomNode(const FuncGraphPtr &func_graph, const Fu
       }
     }
   }
+  MS_LOG(DEBUG) << "Modify graph by custom node success.";
   return lite::RET_OK;
 }
 }  //  namespace opt

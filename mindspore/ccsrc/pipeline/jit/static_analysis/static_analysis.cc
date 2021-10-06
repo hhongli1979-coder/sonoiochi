@@ -120,7 +120,6 @@ bool AnfNodeConfigEqual::operator()(const AnfNodeConfigPtr lhs, const AnfNodeCon
 
 AnalysisResult AnalysisEngine::Run(const FuncGraphPtr &func_graph, const AbstractBasePtrList &args_spec_list) {
   StaticAnalysisException::Instance().ClearException();
-  AnalysisSchedule::GetInstance().Reset();
   AnalysisResult result;
   try {
     MS_EXCEPTION_IF_NULL(func_graph);
@@ -286,8 +285,9 @@ EvalResultPtr AnalysisEngine::EvalCNode(const CNodePtr &cnode, const AnfNodeConf
 
   AbstractFunctionPtr func = dyn_cast<AbstractFunction>(possible_func);
   if (func == nullptr) {
-    MS_LOG(ERROR) << "Can not cast to a AbstractFunction: " << possible_func->ToString() << ".";
-    MS_EXCEPTION(ValueError) << "This may be not defined, and it can't be a operator. Please check code.";
+    MS_LOG(ERROR) << "Can not cast to a AbstractFunction from " << possible_func->ToString() << ".";
+    MS_LOG(ERROR) << "It's called at: " << cnode->DebugString();
+    MS_EXCEPTION(ValueError) << "This may be not defined, or it can't be a operator. Please check code.";
   }
 
   ConfigPtrList args_conf_list;
@@ -573,9 +573,9 @@ EvalResultPtr AnalysisEngine::ForwardConfig(const AnfNodeConfigPtr &orig_conf, c
       }
     }
   }
-  forward_count_++;
+  (void)forward_count_++;
   auto res = ObtainEvalResultWithCache(new_conf);
-  forward_count_--;
+  (void)forward_count_--;
   return res;
 }
 
@@ -678,11 +678,11 @@ EvaluatorPtr AnalysisEngine::HandleNestedRecursion(const std::vector<EvaluatorPt
 std::string JoinBranchesFailedInfo(const AbstractBasePtr &spec, const AbstractBasePtr &last_spec,
                                    const AnfNodePtr &node, const std::string &error_info) {
   std::ostringstream buffer;
-  buffer << "The return values of different branches do not match. " << error_info
-         << ". For more details, please refer to the FAQ at https://www.mindspore.cn."
-         << " The abstract type of the return value of the current branch is " << spec->ToString()
-         << ", and that of the previous branch is " << last_spec->ToString() << ". Please check the node "
-         << node->DebugString();
+  buffer << "The return values of different branches do not join. \n"
+         << error_info << "\nFor more details, please refer to the FAQ at https://www.mindspore.cn.\n"
+         << "The abstract type of the return value of the current branch is " << spec->ToString()
+         << ", and that of the previous branch is " << last_spec->ToString() << ".\n"
+         << "The node " << node->DebugString();
   if (node->isa<CNode>()) {
     auto cnode = node->cast<CNodePtr>()->input(0);
     if (IsPrimitiveCNode(cnode, prim::kPrimSwitch)) {
@@ -760,13 +760,11 @@ bool NeedWaitForBranches(const AbstractBasePtr &abstract) {
 }
 
 void ExecEvaluator(EvaluatorPtr eval, AnalysisEnginePtr engine, ConfigPtrList args_conf_list, AnfNodeConfigPtr out_conf,
-                   std::string caller, AsyncAbstractPtr async_result_branch, AsyncAbstractPtr async_result_main,
-                   AsyncAbstractPtr async_run_flag, const trace::TraceGraphEvalStack &graph_evals,
+                   const std::string &threadID, AsyncAbstractPtr async_result_branch,
+                   AsyncAbstractPtr async_result_main, AsyncInferTaskPtr async_run_flag,
+                   const trace::TraceGraphEvalStack &graph_evals,
                    const trace::TraceCNodeEvalStack &trace_c_node_evals) {
-  // Set threadID xxx.yyy.zzz for debug info.
-  if (IS_OUTPUT_ON(DEBUG)) {
-    AnalysisSchedule::SetThreadID(caller);
-  }
+  AnalysisSchedule::SetThreadID(threadID);
   // Restore trace stack for dump stack when there is exception.
   trace::TraceEvalCNodeStackPrepare(trace_c_node_evals);
   trace::TraceGraphEvalStackPrepare(graph_evals);
@@ -788,8 +786,7 @@ void ExecEvaluator(EvaluatorPtr eval, AnalysisEnginePtr engine, ConfigPtrList ar
 
     // Broaden the result of switch(c,t,f)()
     auto broadAbstract = result->abstract()->Broaden();
-    // Notify the thread of waiting for switch node and the main thread to continue.
-    AnalysisResultCacheMgr::GetInstance().SetSwitchValue(out_conf, broadAbstract);
+    // Notify the thread of waiting for branch value and the main thread to continue.
     async_result_branch->SetResult(broadAbstract);
     async_result_main->SetResult(broadAbstract);
     // Thread number will be drop when thread exits.
@@ -828,37 +825,42 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::ve
   } else {
     return std::make_shared<EvalResult>(eval_result, nullptr);
   }
-
   auto possible_parent_fg = out_conf->node()->func_graph();
-  std::string threadId = AnalysisSchedule::GetThreadID();
+
   // Eval result of the main.
   AsyncAbstractPtr asyncResult_main = std::make_shared<AsyncAbstract>();
   // Eval result of the branches
   std::vector<AsyncAbstractPtr> branchAsyncResults;
 
   for (auto &evaluator : evaluators) {
+    static std::atomic<int> idCount{0};
+    std::string threadId = AnalysisSchedule::GetThreadID() + "." + std::to_string(idCount.fetch_add(1));
     MS_EXCEPTION_IF_NULL(evaluator);
     SetUndeterminedFlag(evaluator, possible_parent_fg);
     AsyncAbstractPtr branchAsyncResult = std::make_shared<AsyncAbstract>();
     // Control the order to run.
     AsyncAbstractPtr asyncRunOrder = std::make_shared<AsyncAbstract>();
+    AsyncInferTaskPtr asyncTask = AsyncInferTask::MakeShared(asyncRunOrder, threadId);
     // Add point to the async thread.
     AnalysisSchedule::GetInstance().IncreaseThreadCount();
     MS_LOG(DEBUG) << GetInferThread() << "async : " << evaluator->ToString();
     auto thread =
       std::thread(ExecEvaluator, evaluator, shared_from_this(), args_conf_list, out_conf, threadId, branchAsyncResult,
-                  asyncResult_main, asyncRunOrder, trace::GetCurrenGraphEvalStack(), trace::GetCNodeDebugStack());
+                  asyncResult_main, asyncTask, trace::GetCurrentGraphEvalStack(), trace::GetCNodeDebugStack());
     thread.detach();
     // Push to list of running loop
     asyncRunOrder->SetResult(std::make_shared<AbstractScalar>(1));
-    AnalysisSchedule::GetInstance().Add2Schedule(asyncRunOrder);  // Activate order
+    MS_LOG(DEBUG) << " add to schedule: " << asyncTask.get();
+    AnalysisSchedule::GetInstance().Add2Schedule(asyncTask);  // Activate order witch child thread.
     (void)branchAsyncResults.emplace_back(std::move(branchAsyncResult));
   }
 
   MS_LOG(DEBUG) << GetInferThread() << "async : wait for one of async to finish.  " << evaluators[0]->ToString()
                 << " or  " << evaluators[1]->ToString() << "...";
-  AnalysisSchedule::GetInstance().Add2Schedule(asyncResult_main);  // Third order
-  auto firstResult = asyncResult_main->GetResult();
+  auto async_main = AsyncInferTask::MakeShared(asyncResult_main);
+  MS_LOG(DEBUG) << " add to schedule: " << async_main.get();
+  AnalysisSchedule::GetInstance().Add2Schedule(async_main);  // Third order
+  auto firstResult = async_main->GetResult();
   MS_EXCEPTION_IF_NULL(firstResult);
   MS_LOG(DEBUG) << GetInferThread() << "async main thread result of " << out_conf->node()->ToString() << " = "
                 << firstResult->ToString();
@@ -867,16 +869,32 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::ve
   size_t len = evaluators.size();
   if (NeedWaitForBranches(firstResult)) {
     for (size_t i = 0; i < len; ++i) {
+      // shortcircuit begin;
+      if (firstResult->isa<AbstractTuple>() && branchAsyncResults[i]->TryGetResult() == nullptr) {
+        MS_LOG(DEBUG) << "Try to run shortcircuit abstract for evalator: " << evaluators[i]->ToString();
+        const auto &result = evaluators[i]->RunShortCircuit(shared_from_this(), args_conf_list, out_conf);
+        if (result != nullptr) {
+          out_specs.push_back(result->abstract());
+          MS_LOG(DEBUG) << "i: " << i << ", result: " << result->abstract()->ToString();
+          continue;
+        }
+      }
+      // shortcircuit end;
+
       MS_LOG(DEBUG) << GetInferThread() << "async waiting for " << evaluators[i]->ToString();
-      AnalysisSchedule::GetInstance().Add2Schedule(branchAsyncResults[i]);
-      auto result = branchAsyncResults[i]->GetResult();
+      auto async_branch = AsyncInferTask::MakeShared(branchAsyncResults[i]);
+      MS_LOG(DEBUG) << " add to schedule: " << async_branch.get();
+      AnalysisSchedule::GetInstance().Add2Schedule(async_branch);
+      auto result = async_branch->GetResult();
       MS_EXCEPTION_IF_NULL(result);
       out_specs.push_back(result);
     }
   } else {
     // Give one more chance to wait for the result of the branches.
-    AnalysisSchedule::GetInstance().Add2Schedule(asyncResult_main);
-    (void)asyncResult_main->GetResult();
+    auto async_tmp = AsyncInferTask::MakeShared(asyncResult_main);
+    MS_LOG(DEBUG) << " add to schedule: " << async_tmp.get();
+    AnalysisSchedule::GetInstance().Add2Schedule(async_tmp);
+    (void)async_tmp->GetResult();
     for (size_t i = 0; i < len; ++i) {
       // Not wait to get the result of branch.
       auto result = branchAsyncResults[i]->TryGetResult();
@@ -888,7 +906,12 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::ve
     }
   }
 
-  return ProcessEvalResults(out_specs, out_conf->node());
+  const auto &processed_result = ProcessEvalResults(out_specs, out_conf->node());
+  if (processed_result != nullptr) {
+    // This is the final switch()() value.
+    AnalysisResultCacheMgr::GetInstance().SetSwitchValue(out_conf, processed_result->abstract());
+  }
+  return processed_result;
 }
 
 EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluators(const std::vector<EvaluatorPtr> &evaluators,

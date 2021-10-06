@@ -49,8 +49,8 @@ class _Conv(Cell):
                  transposed=False):
         """Initialize _Conv."""
         super(_Conv, self).__init__()
-        self.in_channels = Validator.check_positive_int(in_channels)
-        self.out_channels = Validator.check_positive_int(out_channels)
+        self.in_channels = Validator.check_positive_int(in_channels, 'in_channels', self.cls_name)
+        self.out_channels = Validator.check_positive_int(out_channels, 'out_channels', self.cls_name)
         self.kernel_size = kernel_size
         self.stride = stride
         self.pad_mode = pad_mode
@@ -58,9 +58,13 @@ class _Conv(Cell):
         self.bias_init = bias_init
         self.format = Validator.check_string(data_format, ['NCHW', 'NHWC', 'NCDHW'], 'format', self.cls_name)
         if context.get_context("device_target") != "GPU" and self.format == "NHWC":
-            raise ValueError("NHWC format only support in GPU target.")
+            raise ValueError(f"For '{self.cls_name}', the \"NHWC\" format only support in GPU target, "
+                             f"but got the format is {self.format} and "
+                             f"the platform is {context.get_context('device_target')}.")
         if context.get_context("device_target") == "CPU" and self.format == "NCDHW":
-            raise ValueError("NCDHW format only support in Ascend and GPU targets.")
+            raise ValueError(f"For '{self.cls_name}', the \"NCDHW\" format only support in Ascend and GPU target, "
+                             f"but got the format is {self.format} and "
+                             f"the platform is {context.get_context('device_target')}.")
         if isinstance(padding, int):
             Validator.check_non_negative_int(padding, 'padding', self.cls_name)
             self.padding = padding
@@ -69,7 +73,8 @@ class _Conv(Cell):
                 Validator.check_non_negative_int(pad, 'padding item', self.cls_name)
             self.padding = padding
         else:
-            raise TypeError("padding type must be int/tuple(int) cannot be {}!".format(type(padding)))
+            raise TypeError(f"For '{self.cls_name}', the type of 'padding' must be int or tuple(int), "
+                            f"but got {type(padding).__name__}.")
 
         self.dilation = dilation
         self.group = Validator.check_positive_int(group)
@@ -81,11 +86,11 @@ class _Conv(Cell):
         for dilation_elem in dilation:
             Validator.check_positive_int(dilation_elem, 'dilation item', self.cls_name)
         if in_channels % group != 0:
-            raise ValueError(f"Attr 'in_channels' of {self.cls_name} Op must be divisible by "
-                             f"attr 'group' of {self.cls_name} Op.")
+            raise ValueError(f"For '{self.cls_name}', the attr 'in_channels' must be divisible by attr 'group', "
+                             f"but got 'in_channels': {in_channels} and 'group': {group}.")
         if out_channels % group != 0:
-            raise ValueError(f"Attr 'out_channels' {self.cls_name} Op must be divisible by "
-                             f"attr 'group' of {self.cls_name} Op.")
+            raise ValueError(f"For '{self.cls_name}', the 'out_channels' must be divisible by attr 'group', "
+                             f"but got 'out_channels': {out_channels} and 'group': {group}.")
         if transposed:
             shape = [in_channels, out_channels // group, *kernel_size]
         else:
@@ -93,7 +98,7 @@ class _Conv(Cell):
                 [out_channels, in_channels // group, *kernel_size]
         self.weight = Parameter(initializer(self.weight_init, shape), name='weight')
 
-        if Validator.check_bool(has_bias):
+        if Validator.check_bool(has_bias, "has_bias", self.cls_name):
             self.bias = Parameter(initializer(self.bias_init, [out_channels]), name='bias')
         else:
             if self.bias_init != 'zeros':
@@ -284,9 +289,9 @@ class Conv2d(_Conv):
 
 
 @constexpr
-def _check_input_3d(input_shape):
+def _check_input_3d(input_shape, op_name):
     if len(input_shape) != 3:
-        raise ValueError(f"Input should be 3d, but got shape {input_shape}")
+        raise ValueError(f"For '{op_name}', the dimension of input should be 3d, but got {len(input_shape)}.")
 
 
 class Conv1d(_Conv):
@@ -437,16 +442,14 @@ class Conv1d(_Conv):
                                dilation=self.dilation,
                                group=self.group)
         self.bias_add = P.BiasAdd()
-        if pad_mode not in ('valid', 'same', 'pad'):
-            raise ValueError('Attr \'pad_mode\' of \'Conv1d\' Op passed '
-                             + str(pad_mode) + ', should be one of values in \'valid\', \'same\', \'pad\'.')
+        Validator.check_string(pad_mode, ['valid', 'same', 'pad'], 'pad_mode', self.cls_name)
         self.expand_dims = P.ExpandDims()
         self.squeeze = P.Squeeze(2)
         self.shape = P.Shape()
 
     def construct(self, x):
         x_shape = self.shape(x)
-        _check_input_3d(x_shape)
+        _check_input_3d(x_shape, self.cls_name)
         x = self.expand_dims(x, 2)
         output = self.conv2d(x, self.weight)
         if self.has_bias:
@@ -477,7 +480,7 @@ class Conv1d(_Conv):
 @constexpr
 def _check_input_5dims(input_shape, op_name):
     if len(input_shape) != 5:
-        raise ValueError(f"For {op_name}, input should be 5 dims, but got shape {input_shape}.")
+        raise ValueError(f"For '{op_name}', the dimension of input should be 5d, but got {len(input_shape)}.")
 
 
 class Conv3d(_Conv):
@@ -662,10 +665,24 @@ class Conv3dTranspose(_Conv):
     r"""
     Compute a 3D transposed convolution, which is also known as a deconvolution
     (although it is not an actual deconvolution).
+    The transposed convolution operator multiplies each input value element-wise by a learnable kernel,
+    and sums over the outputs from all input feature planes.
+    This module can be seen as the gradient of Conv3d with respect to its input.
 
-    `x` is typically of shape :math:`(N, C, D, H, W)`, where :math:`N` is batch size and :math:`C` is channel number.
+    `x` is typically of shape :math:`(N, C, D, H, W)`, where :math:`N` is batch size, :math:`C` is channel number,
+    :math:`D` is the characteristic depth, :math:`H` is the height of the characteristic layer,
+    and :math:`W` is the width of the characteristic layer.
+    The calculation process of transposed convolution is equivalent to the reverse calculation of convolution.
 
-    If the 'pad_mode' is set to be "pad", the height and width of output are defined as:
+    The pad_mode argument effectively adds :math:`dilation * (kernel_size - 1) - padding` amount of zero padding
+    to both sizes of the input. So that when a Conv3d and a ConvTranspose3d are initialized with same parameters,
+    they are inverses of each other in regard to the input and output shapes.
+    However, when stride > 1, Conv3d maps multiple input shapes to the same output shape.
+    ConvTranspose3d provide padding argument to  increase the calculated output shape on one or more side.
+
+    The height and width of output are defined as:
+
+    if the 'pad_mode' is set to be "pad",
 
     .. math::
         D_{out} = (D_{in} - 1) \times \text{stride_d} - 2 \times \text{padding_d} + \text{dilation_d} \times
@@ -676,6 +693,25 @@ class Conv3dTranspose(_Conv):
 
         W_{out} = (W_{in} - 1) \times \text{stride_w} - 2 \times \text{padding_w} + \text{dilation_w} \times
         (\text{kernel_size_w} - 1) + \text{output_padding_w} + 1
+
+    if the 'pad_mode' is set to be "SAME",
+
+    .. math::
+
+        D_{out} = (D_{in} + \text{stride_d} - 1)/\text{stride_d} \\
+        H_{out} = (H_{in} + \text{stride_h} - 1)/\text{stride_h} \\
+        W_{out} = (W_{in} + \text{stride_w} - 1)/\text{stride_w}
+
+    if the 'pad_mode' is set to be "VALID",
+
+    .. math::
+
+        D_{out} = (D_{in} - 1) \times \text{stride_d} + \text{dilation_d} \times
+        (\text{kernel_size_d} - 1) + 1 \\
+        H_{out} = (H_{in} - 1) \times \text{stride_h} + \text{dilation_h} \times
+        (\text{kernel_size_h} - 1) + 1 \\
+        W_{out} = (W_{in} - 1) \times \text{stride_w} + \text{dilation_w} \times
+        (\text{kernel_size_w} - 1) + 1
 
     Args:
         in_channels (int): The number of input channel :math:`C_{in}`.
@@ -734,7 +770,7 @@ class Conv3dTranspose(_Conv):
         Tensor, the shape is :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU``
 
     Raises:
         TypeError: If `in_channels`, `out_channels` or `group` is not an int.
@@ -856,10 +892,20 @@ class Conv2dTranspose(_Conv):
 
     Compute a 2D transposed convolution, which is also known as a deconvolution
     (although it is not an actual deconvolution).
+    This module can be seen as the gradient of Conv2d with respect to its input.
 
-    `x` is typically of shape :math:`(N, C, H, W)`, where :math:`N` is batch size and :math:`C` is channel number.
+    `x` is typically of shape :math:`(N, C, H, W)`, where :math:`N` is batch size, :math:`C` is channel number,
+    :math:`H` is the height of the characteristic layer and :math:`W` is the width of the characteristic layer.
 
-    If the 'pad_mode' is set to be "pad", the height and width of output are defined as:
+    The pad_mode argument effectively adds :math:`dilation * (kernel_size - 1) - padding` amount of zero padding
+    to both sizes of the input. So that when a Conv2d and a ConvTranspose2d are initialized with same parameters,
+    they are inverses of each other in regard to the input and output shapes.
+    However, when stride > 1, Conv2d maps multiple input shapes to the same output shape.
+    ConvTranspose2d provide padding argument to  increase the calculated output shape on one or more side.
+
+    The height and width of output are defined as:
+
+    if the 'pad_mode' is set to be "pad",
 
     .. math::
 
@@ -868,6 +914,22 @@ class Conv2dTranspose(_Conv):
 
         W_{out} = (W_{in} - 1) \times \text{stride[1]} - \left (\text{padding[2]} + \text{padding[3]}\right ) +
         \text{dilation[1]} \times (\text{kernel_size[1]} - 1) + 1
+
+    if the 'pad_mode' is set to be "SAME",
+
+    .. math::
+
+        H_{out} = (H_{in} + \text{stride[0]} - 1)/\text{stride[0]} \\
+        W_{out} = (W_{in} + \text{stride[1]} - 1)/\text{stride[1]}
+
+    if the 'pad_mode' is set to be "VALID",
+
+    .. math::
+
+        H_{out} = (H_{in} - 1) \times \text{stride[0]} + \text{dilation[0]} \times
+        (\text{ks_w[0]} - 1) + 1 \\
+        W_{out} = (W_{in} - 1) \times \text{stride[1]} + \text{dilation[1]} \times
+        (\text{ks_w[1]} - 1) + 1
 
     where :math:`\text{kernel_size[0]}` is the height of the convolution kernel and :math:`\text{kernel_size[1]}`
     is the width of the convolution kernel.
@@ -978,13 +1040,11 @@ class Conv2dTranspose(_Conv):
         self.in_channels = in_channels
         self.out_channels = out_channels
         self.shape = P.Shape()
-        if pad_mode not in ('valid', 'same', 'pad'):
-            raise ValueError('Attr \'pad_mode\' of \'Conv2dTranspose\' Op passed '
-                             + str(pad_mode) + ', should be one of values in \'valid\', \'same\', \'pad\'.')
+        Validator.check_string(pad_mode, ['valid', 'same', 'pad'], 'pad_mode', self.cls_name)
         self.is_valid = self.pad_mode == 'valid'
         self.is_same = self.pad_mode == 'same'
         self.is_pad = self.pad_mode == 'pad'
-        if Validator.check_bool(has_bias):
+        if Validator.check_bool(has_bias, "has_bias", self.cls_name):
             self.bias = Parameter(initializer(bias_init, [out_channels]), name='bias')
 
         # cause Conv2DTranspose's out_channel refers to Conv2D's out_channel.
@@ -1041,15 +1101,27 @@ class Conv1dTranspose(_Conv):
 
     Compute a 1D transposed convolution, which is also known as a deconvolution
     (although it is not an actual deconvolution).
+    This module can be seen as the gradient of Conv1d with respect to its input.
 
-    `x` is typically of shape :math:`(N, C, W)`, where :math:`N` is batch size and :math:`C` is channel number.
+    `x` is typically of shape :math:`(N, C, W)`, where :math:`N` is batch size, :math:`C` is channel number and
+    :math:`W` is the characteristic length.
 
-    If the 'pad_mode' is set to be "pad", the width of output is defined as:
+    The padding argument effectively adds :math:`dilation * (kernel_size - 1) - padding` amount of zero padding to
+    both sizes of the input. So that when a Conv1d and a ConvTranspose1d are initialized with same parameters,
+    they are inverses of each other in regard to the input and output shapes. However, when stride > 1,
+    Conv1d maps multiple input shapes to the same output shape.
+
+    The width of output is defined as:
 
     .. math::
 
-        W_{out} = (W_{in} - 1) \times \text{stride} - 2 \times \text{padding} + \text{dilation} \times
-        (\text{ks_w} - 1) + 1
+        W_{out} = \begin{cases}
+        (W_{in} - 1) \times \text{stride} - 2 \times \text{padding} + \text{dilation} \times
+        (\text{ks_w} - 1) + 1, & \text{if pad_mode='pad'}\\
+        (W_{in} + \text{stride} - 1)/\text{stride}, & \text{if pad_mode='SAME'}\\
+        (W_{in} - 1) \times \text{stride} + \text{dilation} \times
+        (\text{ks_w} - 1) + 1, & \text{if pad_mode='VALID'}
+        \end{cases}
 
     where :math:`\text{ks_w}` is the width of the convolution kernel.
 
@@ -1162,13 +1234,11 @@ class Conv1dTranspose(_Conv):
         self.in_channels = in_channels
         self.out_channels = out_channels
         self.shape = P.Shape()
-        if pad_mode not in ('valid', 'same', 'pad'):
-            raise ValueError('Attr \'pad_mode\' of \'Conv1dTranspose\' Op passed '
-                             + str(pad_mode) + ', should be one of values in \'valid\', \'same\', \'pad\'.')
+        Validator.check_string(pad_mode, ['valid', 'same', 'pad'], 'pad_mode', self.cls_name)
         self.is_valid = self.pad_mode == 'valid'
         self.is_same = self.pad_mode == 'same'
         self.is_pad = self.pad_mode == 'pad'
-        if Validator.check_bool(has_bias):
+        if Validator.check_bool(has_bias, "has_bias", self.cls_name):
             self.bias = Parameter(initializer(bias_init, [out_channels]), name='bias')
 
         # cause Conv2DBackpropInput's out_channel refers to Conv2D's out_channel.
@@ -1190,7 +1260,7 @@ class Conv1dTranspose(_Conv):
 
     def construct(self, x):
         x_shape = self.shape(x)
-        _check_input_3d(x_shape)
+        _check_input_3d(x_shape, self.cls_name)
         x = self.expand_dims(x, 2)
 
         n, _, h, w = self.shape(x)

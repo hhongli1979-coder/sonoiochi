@@ -19,6 +19,7 @@
 #include <memory>
 #include <vector>
 #include "tools/common/tensor_util.h"
+#include "nnacl/op_base.h"
 
 namespace mindspore {
 namespace lite {
@@ -229,6 +230,7 @@ STATUS UnifyFormatToNHWC::ConvertOnnxResizeForConstShape(const FuncGraphPtr &fun
   }
   auto shape_data = static_cast<float *>(shape_tensor->data_c());
   std::vector<float> new_shape;
+  MS_CHECK_TRUE_MSG(!shape_tensor->shape().empty(), RET_NULL_PTR, "out of range.");
   if (shape_tensor->shape().at(0) == kNumGatherIndiceSize_4) {
     new_shape = {shape_data[kNumIndex_0], shape_data[kNumIndex_2], shape_data[kNumIndex_3], shape_data[kNumIndex_1]};
   } else if (shape_tensor->shape().at(0) == kNumGatherIndiceSize_2) {
@@ -237,6 +239,7 @@ STATUS UnifyFormatToNHWC::ConvertOnnxResizeForConstShape(const FuncGraphPtr &fun
     return RET_ERROR;
   }
   auto new_shape_node = func_graph->add_parameter();
+  MS_CHECK_TRUE_MSG(new_shape_node != nullptr, RET_NULL_PTR, "new_shape_node is nullptr.");
   auto tensor_info = CreateTensorInfo(nullptr, 0, shape_tensor->shape(), shape_tensor->data_type());
   if (tensor_info == nullptr) {
     MS_LOG(ERROR) << "create tensor info failed.";
@@ -247,8 +250,7 @@ STATUS UnifyFormatToNHWC::ConvertOnnxResizeForConstShape(const FuncGraphPtr &fun
     MS_LOG(ERROR) << "data is nullptr";
     return RET_ERROR;
   }
-  auto status = memcpy_s(new_shape_data, sizeof(float) * kNumGatherIndiceSize_4, new_shape.data(),
-                         sizeof(float) * kNumGatherIndiceSize_4);
+  auto status = memcpy_s(new_shape_data, tensor_info->Size(), new_shape.data(), tensor_info->Size());
   if (status != RET_OK) {
     MS_LOG(ERROR) << "init parameter from tensor info failed";
     return RET_ERROR;
@@ -274,10 +276,14 @@ STATUS UnifyFormatToNHWC::ConvertOnnxResizeForVariableShape(const FuncGraphPtr &
   }
   ShapeVector indices_shape = {kNumGatherIndiceSize_4};
   auto gather_prim = GetValueNode<PrimitivePtr>(gather_cnode->input(0));
-  MS_ASSERT(gather_prim != nullptr);
-  gather_prim->AddAttr(ops::kFormat, MakeValue<int64_t>(NHWC));
+  MS_CHECK_TRUE_MSG(gather_prim != nullptr, RET_NULL_PTR, "gather_prim is nullptr.");
+  auto value_ptr = MakeValue<int64_t>(NHWC);
+  MS_CHECK_TRUE_MSG(value_ptr != nullptr, RET_NULL_PTR, "value_ptr is nullptr.");
+  gather_prim->AddAttr(ops::kFormat, value_ptr);
   gather_cnode->set_abstract(abstract->Clone());
-  abstract->set_shape(std::make_shared<abstract::Shape>(indices_shape));
+  auto shape_ptr = std::make_shared<abstract::Shape>(indices_shape);
+  MS_CHECK_TRUE_MSG(shape_ptr != nullptr, RET_NULL_PTR, "shape_ptr is nullptr.");
+  abstract->set_shape(shape_ptr);
   auto tr = func_graph->manager()->Transact();
   tr.SetEdge(cnode, kNumIndex_2, gather_cnode);
   tr.Commit();
@@ -370,6 +376,5 @@ bool UnifyFormatToNHWC::Run(const FuncGraphPtr &func_graph) {
   }
   return true;
 }
-
 }  // namespace lite
 }  // namespace mindspore

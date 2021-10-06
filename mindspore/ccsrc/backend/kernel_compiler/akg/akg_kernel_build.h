@@ -17,8 +17,6 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_AKG_AKG_KERNEL_BUILD_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_AKG_AKG_KERNEL_BUILD_H_
 
-#include <sys/shm.h>
-
 #include <string>
 #include <utility>
 #include <vector>
@@ -83,9 +81,10 @@ class AkgKernelPool {
 
  public:
   AkgKernelPool() = default;
-  virtual ~AkgKernelPool();
+  virtual ~AkgKernelPool() = default;
 
   int32_t Init(const std::vector<JsonNodePair> &build_args);
+  int32_t Release();
   int32_t FetchKernels(std::set<size_t> *out);
   int32_t UpdateAndWait(const std::set<size_t> &ids);
 

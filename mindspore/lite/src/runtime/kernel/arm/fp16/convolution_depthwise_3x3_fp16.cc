@@ -29,7 +29,7 @@ namespace mindspore::kernel {
 void ConvolutionDepthwise3x3Fp16CPUKernel::PackWeight() {
   auto weight_tensor = in_tensors_.at(kWeightIndex);
   int channel = weight_tensor->Batch();
-  void *origin_weight = (op_parameter_->is_train_session_) ? weight_tensor->data_c() : origin_weight_;
+  void *origin_weight = (op_parameter_->is_train_session_) ? weight_tensor->data() : origin_weight_;
   MS_ASSERT(origin_weight != nullptr);
   PackWeightConvDw3x3Fp16(reinterpret_cast<float16_t *>(origin_weight), reinterpret_cast<float16_t *>(packed_weight_),
                           channel);
@@ -63,7 +63,7 @@ int ConvolutionDepthwise3x3Fp16CPUKernel::MallocWeightBiasData() {
   return RET_OK;
 }
 
-int ConvolutionDepthwise3x3Fp16CPUKernel::Init() {
+int ConvolutionDepthwise3x3Fp16CPUKernel::Prepare() {
   UpdateOriginWeightAndBias();
   if (op_parameter_->is_train_session_) {
     auto weight_tensor = in_tensors_.at(kWeightIndex);
@@ -85,9 +85,9 @@ int ConvolutionDepthwise3x3Fp16CPUKernel::Init() {
 }
 
 int ConvolutionDepthwise3x3Fp16CPUKernel::ReSize() {
-  auto ret = ConvolutionBaseCPUKernel::Init();
+  auto ret = ConvolutionBaseCPUKernel::Prepare();
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "ConvolutionBaseCPUKernel::Init() failed!";
+    MS_LOG(ERROR) << "ConvolutionBaseCPUKernel::Prepare() failed!";
     return ret;
   }
   conv_param_->thread_num_ = MSMIN(thread_count_, conv_param_->output_h_);
@@ -133,11 +133,11 @@ int ConvolutionDepthwise3x3Fp16CPUKernel::Run() {
 
   auto input_tensor = in_tensors_.at(kInputIndex);
   CHECK_NULL_RETURN(input_tensor);
-  input_ptr_ = reinterpret_cast<float16_t *>(input_tensor->data_c());
+  input_ptr_ = reinterpret_cast<float16_t *>(input_tensor->data());
   CHECK_NULL_RETURN(input_ptr_);
   auto output_tensor = out_tensors_.at(kOutputIndex);
   CHECK_NULL_RETURN(output_tensor);
-  output_ptr_ = reinterpret_cast<float16_t *>(output_tensor->data_c());
+  output_ptr_ = reinterpret_cast<float16_t *>(output_tensor->data());
   CHECK_NULL_RETURN(output_ptr_);
   auto ret = ParallelLaunch(this->ms_context_, ConvDw3x3Fp16Run, this, conv_param_->thread_num_);
   ctx_->allocator->Free(buffer_);
@@ -147,6 +147,5 @@ int ConvolutionDepthwise3x3Fp16CPUKernel::Run() {
   }
   return RET_OK;
 }
-
 }  // namespace mindspore::kernel
 #endif

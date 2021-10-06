@@ -40,6 +40,11 @@
 namespace mindspore {
 namespace abstract {
 std::vector<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
+  const auto kOneHot = prim::kPrimOneHot->name();
+  const auto kDropoutGenMask = prim::kPrimDropoutGenMask->name();
+  const auto kTranspose = prim::kPrimTranspose->name();
+  const auto kStridedSlice = prim::kPrimStridedSlice->name();
+  const auto kStridedSliceGrad = prim::kPrimStridedSliceGrad->name();
   const auto kReduceSum = prim::kPrimReduceSum->name();
   const auto kUnsortedSegmentSum = prim::kPrimUnsortedSegmentSum->name();
   const auto kUnsortedSegmentMin = prim::kPrimUnsortedSegmentMin->name();
@@ -48,15 +53,30 @@ std::vector<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
   const auto kGatherV2 = prim::kPrimGatherV2->name();
   const auto kDynamicShape = prim::kPrimDynamicShape->name();
   const auto kRange = prim::kPrimRange->name();
-  static std::map<std::string, std::vector<int64_t>> dynamic_shape_depends = {
-    {kUnsortedSegmentSum, {2}}, {kUnsortedSegmentMin, {2}}, {kUnsortedSegmentMax, {2}}, {kGather, {2}},
-    {kGatherV2, {2}},           {kDynamicShape, {0}},       {kRange, {0, 1, 2}},
-  };
+  const auto kConv2DBackpropFilter = prim::kPrimConv2DBackpropFilter->name();
+  const auto kConv2DBackpropInput = prim::kPrimConv2DBackpropInput->name();
+
+  // common dynamic shape depends
+  static std::map<std::string, std::vector<int64_t>> dynamic_shape_depends = {{kUnsortedSegmentSum, {2}},
+                                                                              {kUnsortedSegmentMin, {2}},
+                                                                              {kUnsortedSegmentMax, {2}},
+                                                                              {kGather, {2}},
+                                                                              {kGatherV2, {2}},
+                                                                              {kDynamicShape, {0}},
+                                                                              {kRange, {0, 1, 2}},
+                                                                              {kConv2DBackpropFilter, {2}},
+                                                                              {kConv2DBackpropInput, {2}},
+                                                                              {kOneHot, {1, 3}},
+                                                                              {kDropoutGenMask, {0}},
+                                                                              {kStridedSlice, {1, 2, 3}},
+                                                                              {kStridedSliceGrad, {1, 2, 3, 4}}};
+
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   if (device == kAscendDevice) {
-    dynamic_shape_depends.insert({kReduceSum, {1}});
+    (void)dynamic_shape_depends.insert({kReduceSum, {1}});
+    (void)dynamic_shape_depends.insert({kTranspose, {1}});
   }
 
   MS_EXCEPTION_IF_NULL(cnode);
@@ -84,12 +104,12 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimNotInDict, {InferImplNotInDict, nullptr, true}},
     {prim::kPrimIsConsant, {InferImplIsConstant, nullptr, true}},
     // Maths
-    {prim::kPrimSquare, {InferImplSquare, nullptr, true}},
     {prim::kPrimMatMul, {InferImplMatMul, nullptr, true}},
     {prim::kPrimBatchMatMul, {InferImplBatchMatMul, nullptr, true}},
     {prim::kPrimMaximumGrad, {InferImplMinOrMaxGrad, nullptr, true}},
     {prim::kPrimMinimumGrad, {InferImplMinOrMaxGrad, nullptr, true}},
     {prim::kPrimSqrt, {InferImplSqrt, nullptr, true}},
+    {prim::kPrimReal, {InferImplReal, nullptr, true}},
     // Array
     {prim::kPrimRange, {InferImplRange, nullptr, true}},
     {prim::kPrimScalarToArray, {InferImplScalarToArray, nullptr, true}},
@@ -103,6 +123,7 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimUnsortedSegmentMin, {InferImplUnsortedSegmentMin, nullptr, true}},
     {prim::kPrimScatterAdd, {InferImplScatterAdd, nullptr, true}},
     {prim::kPrimScatterSub, {InferImplScatterSub, nullptr, true}},
+    {prim::kPrimScatterElements, {InferImplScatterElements, nullptr, true}},
     {prim::kPrimSubAndFilter, {InferImplSubAndFilter, nullptr, true}},
     {prim::kPrimScatterUpdate, {InferImplScatterUpdate, nullptr, true}},
     {prim::kPrimMapCacheIdx, {InferImplMapCacheIdx, nullptr, true}},
@@ -119,6 +140,7 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimSort, {InferImplSort, nullptr, true}},
     {prim::kPrimMaskedSelect, {InferImplMaskedSelect, nullptr, true}},
     {prim::kPrimTensorCopySlices, {InferImplTensorCopySlices, nullptr, true}},
+    {prim::kPrimNonZero, {InferImplNonZero, nullptr, true}},
     // Structure
     {prim::kPrimMakeTuple, {InferImplMakeTuple, nullptr, true}},
     {prim::kPrimMakeList, {InferImplMakeList, nullptr, true}},
@@ -143,7 +165,6 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimPoolingGrad, {InferImplPoolingGrad, nullptr, true}},
     {prim::kPrimBatchNorm, {InferImplBatchNorm, nullptr, true}},
     {prim::kPrimConv2D, {InferImplConv2D, nullptr, true}},
-    {prim::kPrimBiasAdd, {InferImplBiasAdd, nullptr, true}},
     {prim::kPrimBpropCut, {InferImplBpropCut, nullptr, true}},
     {prim::kPrimDropout, {InferImplDropout, nullptr, true}},
     {prim::kPrimSparseApplyFtrl, {InferImplSparseApplyFtrl, nullptr, true}},

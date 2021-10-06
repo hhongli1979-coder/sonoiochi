@@ -48,10 +48,11 @@ from PIL import Image
 import mindspore._c_dataengine as cde
 
 from .utils import Inter, Border, ImageBatchFormat, ConvertMode, SliceMode
-from .validators import check_prob, check_crop, check_center_crop, check_resize_interpolation, check_random_resize_crop, \
+from .validators import check_prob, check_crop, check_center_crop, check_resize_interpolation, \
     check_mix_up_batch_c, check_normalize_c, check_normalizepad_c, check_random_crop, check_random_color_adjust, \
     check_random_rotation, check_range, check_resize, check_rescale, check_pad, check_cutout, \
-    check_uniform_augment_cpp, check_convert_color, \
+    check_uniform_augment_cpp, check_convert_color, check_random_resize_crop, check_random_auto_contrast, \
+    check_random_adjust_sharpness, \
     check_bounding_box_augment_cpp, check_random_select_subpolicy_op, check_auto_contrast, check_random_affine, \
     check_random_solarize, check_soft_dvpp_decode_random_crop_resize_jpeg, check_positive_degrees, FLOAT_MAX_INTEGER, \
     check_cut_mix_batch_c, check_posterize, check_gaussian_blur, check_rotate, check_slice_patches, check_adjust_gamma
@@ -260,13 +261,54 @@ class ConvertColor(ImageTensorOperation):
     Args:
         convert_mode (ConvertMode): The mode of image channel conversion.
 
+            - ConvertMode.COLOR_BGR2BGRA, Add alpha channel to BGR image.
+
+            - ConvertMode.COLOR_RGB2RGBA, Add alpha channel to RGB image.
+
+            - ConvertMode.COLOR_BGRA2BGR, Remove alpha channel to BGR image.
+
+            - ConvertMode.COLOR_RGBA2RGB, Remove alpha channel to RGB image.
+
+            - ConvertMode.COLOR_BGR2RGBA, Convert BGR image to RGBA image.
+
+            - ConvertMode.COLOR_RGB2BGRA, Convert RGB image to BGRA image.
+
+            - ConvertMode.COLOR_RGBA2BGR, Convert RGBA image to BGR image.
+
+            - ConvertMode.COLOR_BGRA2RGB, Convert BGRA image to RGB image.
+
+            - ConvertMode.COLOR_BGR2RGB, Convert BGR image to RGB image.
+
+            - ConvertMode.COLOR_RGB2BGR, Convert RGB image to BGR image.
+
+            - ConvertMode.COLOR_BGRA2RGBA, Convert BGRA image to RGBA image.
+
+            - ConvertMode.COLOR_RGBA2BGRA, Convert RGBA image to BGRA image.
+
+            - ConvertMode.COLOR_BGR2GRAY, Convert BGR image to GRAY image.
+
+            - ConvertMode.COLOR_RGB2GRAY, Convert RGB image to GRAY image.
+
+            - ConvertMode.COLOR_GRAY2BGR, Convert GRAY image to BGR image.
+
+            - ConvertMode.COLOR_GRAY2RGB, Convert GRAY image to RGB image.
+
+            - ConvertMode.COLOR_GRAY2BGRA, Convert GRAY image to BGRA image.
+
+            - ConvertMode.COLOR_GRAY2RGBA, Convert GRAY image to RGBA image.
+
+            - ConvertMode.COLOR_BGRA2GRAY, Convert BGRA image to GRAY image.
+
+            - ConvertMode.COLOR_RGBA2GRAY, Convert RGBA image to GRAY image.
+
     Examples:
+        >>> import mindspore.dataset.vision.utils as mode
         >>> # Convert RGB images to GRAY images
-        >>> convert_op = c_vision.ConvertColor(ConvertMode.COLOR_RGB2GRAY)
+        >>> convert_op = c_vision.ConvertColor(mode.ConvertMode.COLOR_RGB2GRAY)
         >>> image_folder_dataset = image_folder_dataset.map(operations=convert_op,
         ...                                                 input_columns=["image"])
         >>> # Convert RGB images to BGR images
-        >>> convert_op = c_vision.ConvertColor(ConvertMode.COLOR_RGB2BGR)
+        >>> convert_op = c_vision.ConvertColor(mode.ConvertMode.COLOR_RGB2BGR)
         >>> image_folder_dataset_1 = image_folder_dataset_1.map(operations=convert_op,
         ...                                                     input_columns=["image"])
     """
@@ -630,6 +672,32 @@ class Pad(ImageTensorOperation):
         return cde.PadOperation(self.padding, self.fill_value, DE_C_BORDER_TYPE[self.padding_mode])
 
 
+class RandomAdjustSharpness(ImageTensorOperation):
+    """
+    Randomly adjust the sharpness of the input image with a given probability.
+
+    Args:
+        degree (float): Sharpness adjustment degree, which must be non negative.
+            Degree of 0.0 gives a blurred image, degree of 1.0 gives the original image,
+            and degree of 2.0 increases the sharpness by a factor of 2.
+        prob (float, optional): Probability of the image being sharpness adjusted, which
+            must be in range of [0, 1] (default=0.5).
+
+    Examples:
+        >>> transforms_list = [c_vision.Decode(), c_vision.RandomAdjustSharpness(2.0, 0.5)]
+        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
+        ...                                                 input_columns=["image"])
+    """
+
+    @check_random_adjust_sharpness
+    def __init__(self, degree, prob=0.5):
+        self.prob = prob
+        self.degree = degree
+
+    def parse(self):
+        return cde.RandomAdjustSharpnessOperation(self.degree, self.prob)
+
+
 class RandomAffine(ImageTensorOperation):
     """
     Apply Random affine transformation to the input image.
@@ -735,6 +803,38 @@ class RandomAffine(ImageTensorOperation):
                                          self.fill_value)
 
 
+class RandomAutoContrast(ImageTensorOperation):
+    """
+    Automatically adjust the contrast of the image with a given probability.
+
+    Args:
+        cutoff (float, optional): Percent of the lightest and darkest pixels to be cut off from
+            the histogram of the input image. The value must be in range of [0.0, 50.0) (default=0.0).
+        ignore (Union[int, sequence], optional): The background pixel values to be ignored, each of
+            which must be in range of [0, 255] (default=None).
+        prob (float, optional): Probability of the image being automatically contrasted, which
+            must be in range of [0, 1] (default=0.5).
+
+    Examples:
+        >>> transforms_list = [c_vision.Decode(), c_vision.RandomAutoContrast(cutoff=0.0, ignore=None, prob=0.5)]
+        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
+        ...                                                 input_columns=["image"])
+    """
+
+    @check_random_auto_contrast
+    def __init__(self, cutoff=0.0, ignore=None, prob=0.5):
+        if ignore is None:
+            ignore = []
+        if isinstance(ignore, int):
+            ignore = [ignore]
+        self.cutoff = cutoff
+        self.ignore = ignore
+        self.prob = prob
+
+    def parse(self):
+        return cde.RandomAutoContrastOperation(self.cutoff, self.ignore, self.prob)
+
+
 class RandomColor(ImageTensorOperation):
     """
     Adjust the color of the input image by a fixed or random degree.
@@ -820,6 +920,9 @@ class RandomCrop(ImageTensorOperation):
     """
     Crop the input image at a random location. If input image size is smaller than output size,
     input image will be padded before cropping.
+
+    Note:
+        If the input image is more than one, then make sure that the image size is the same.
 
     Args:
         size (Union[int, sequence]): The output size of the cropped image.
@@ -1009,6 +1112,28 @@ class RandomCropWithBBox(ImageTensorOperation):
                                                border_type)
 
 
+class RandomEqualize(ImageTensorOperation):
+    """
+    Apply histogram equalization on the input image with a given probability.
+
+    Args:
+        prob (float, optional): Probability of the image being equalized, which
+            must be in range of [0, 1] (default=0.5).
+
+    Examples:
+        >>> transforms_list = [c_vision.Decode(), c_vision.RandomEqualize(0.5)]
+        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
+        ...                                                 input_columns=["image"])
+    """
+
+    @check_prob
+    def __init__(self, prob=0.5):
+        self.prob = prob
+
+    def parse(self):
+        return cde.RandomEqualizeOperation(self.prob)
+
+
 class RandomHorizontalFlip(ImageTensorOperation):
     """
     Randomly flip the input image horizontally with a given probability.
@@ -1051,6 +1176,27 @@ class RandomHorizontalFlipWithBBox(ImageTensorOperation):
         return cde.RandomHorizontalFlipWithBBoxOperation(self.prob)
 
 
+class RandomInvert(ImageTensorOperation):
+    """
+    Randomly invert the colors of image with a given probability.
+
+    Args:
+        prob (float, optional): Probability of the image being inverted, which must be in range of [0, 1] (default=0.5).
+
+    Examples:
+        >>> transforms_list = [c_vision.Decode(), c_vision.RandomInvert(0.5)]
+        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
+        ...                                                 input_columns=["image"])
+    """
+
+    @check_prob
+    def __init__(self, prob=0.5):
+        self.prob = prob
+
+    def parse(self):
+        return cde.RandomInvertOperation(self.prob)
+
+
 class RandomPosterize(ImageTensorOperation):
     """
     Reduce the number of bits for each color channel to posterize the input image randomly with a given probability.
@@ -1083,6 +1229,9 @@ class RandomResizedCrop(ImageTensorOperation):
     """
     Crop the input image to a random size and aspect ratio. This operator will crop the input image randomly, and
     resize the cropped image using a selected interpolation mode.
+
+    Note:
+        If the input image is more than one, then make sure that the image size is the same.
 
     Args:
         size (Union[int, sequence]): The output size of the resized image.
@@ -1644,12 +1793,14 @@ class SlicePatches(ImageTensorOperation):
 
     Examples:
         >>> # default padding mode
+        >>> decode_op = c_vision.Decode()
+        >>> num_h, num_w = (1, 4)
         >>> slice_patches_op = c_vision.SlicePatches(num_h, num_w)
+        >>> transforms_list = [decode_op, slice_patches_op]
         >>> cols = ['img' + str(x) for x in range(num_h*num_w)]
-        >>> dataset1 = dataset1.map(operations=decode_op, input_columns=["image"])
-        >>> dataset1 = dataset1.map(operations=resize_op, input_columns=["image"])
-        >>> dataset1 = dataset1.map(operations=slice_patches_op, input_columns=[
-        ...                         "image"], output_columns=cols, column_order=cols)
+        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
+        ...                                                 input_columns=["image"],
+        ...                                                 output_columns=cols, column_order=cols)
     """
 
     @check_slice_patches

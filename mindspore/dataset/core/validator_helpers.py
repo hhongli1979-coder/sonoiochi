@@ -18,7 +18,6 @@ General Validators.
 import inspect
 from multiprocessing import cpu_count
 import os
-from pickle import dumps
 import numpy as np
 
 import mindspore._c_dataengine as cde
@@ -58,23 +57,6 @@ def is_iterable(obj):
     """
     try:
         iter(obj)
-    except TypeError:
-        return False
-    return True
-
-
-def is_serializable(obj):
-    """
-    Helper function to check if object is serializable.
-
-    Args:
-        obj (any): object to check if serializable.
-
-    Returns:
-        bool, true if object is serializable.
-    """
-    try:
-        dumps(obj)
     except TypeError:
         return False
     return True
@@ -302,6 +284,17 @@ def check_pos_int64(value, arg_name=""):
     check_value(value, [POS_INT_MIN, INT64_MAX])
 
 
+def check_non_negative_int32(value, arg_name=""):
+    """
+    Validates the value of a variable is within the range of non negative int32.
+
+    :param value: the value of the variable.
+    :param arg_name: name of the variable to be validated.
+    :return: Exception: when the validation fails, nothing otherwise.
+    """
+    check_value(value, [UINT32_MIN, INT32_MAX], arg_name)
+
+
 def check_float32(value, arg_name=""):
     """
     Validates the value of a variable is within the range of float32.
@@ -366,6 +359,14 @@ def check_non_negative_float64(value, arg_name=""):
     :return: Exception: when the validation fails, nothing otherwise.
     """
     check_value(value, [UINT32_MIN, DOUBLE_MAX_INTEGER], arg_name)
+
+
+def check_float32_not_zero(value, arg_name=""):
+    arg_name = pad_arg_name(arg_name)
+    type_check(value, (int,), arg_name)
+    if value < FLOAT_MIN_INTEGER or value > FLOAT_MAX_INTEGER or value == 0:
+        raise ValueError(
+            "Input {0}is not within the required interval of [-16777216, 0) and (0, 16777216].".format(arg_name))
 
 
 def check_valid_detype(type_):
@@ -506,11 +507,7 @@ def check_filename(path):
     """
     if not isinstance(path, str):
         raise TypeError("path: {} is not string".format(path))
-    filename = os.path.basename(path)
-
-    # '#', ':', '|', ' ', '}', '"', '+', '!', ']', '[', '\\', '`',
-    # '&', '.', '/', '@', "'", '^', ',', '_', '<', ';', '~', '>',
-    # '*', '(', '%', ')', '-', '=', '{', '?', '$'
+    filename = os.path.basename(os.path.realpath(path))
     forbidden_symbols = set(r'\/:*?"<>|`&\';')
 
     if set(filename) & forbidden_symbols:
@@ -523,7 +520,7 @@ def check_filename(path):
 def check_dir(dataset_dir):
     """
     Validates if the argument is a directory.
-.
+
     :param dataset_dir: string containing directory path
     :return: Exception: when the validation fails, nothing otherwise.
     """
@@ -532,14 +529,29 @@ def check_dir(dataset_dir):
         raise ValueError("The folder {} does not exist or is not a directory or permission denied!".format(dataset_dir))
 
 
+def check_list_same_size(list1, list2, list1_name="", list2_name=""):
+    """
+    Validates the two lists as the same size.
+
+    :param list1: the first list to be validated
+    :param list2: the secend list to be validated
+    :param list1_name: name of the list1
+    :param list2_name: name of the list2
+    :return: Exception: when the two list no same size, nothing otherwise.
+    """
+    if len(list1) != len(list2):
+        raise ValueError("The size of {0} should be the same as that of {1}.".format(list1_name, list2_name))
+
+
 def check_file(dataset_file):
     """
     Validates if the argument is a valid file name.
-.
+
     :param dataset_file: string containing file path
     :return: Exception: when the validation fails, nothing otherwise.
     """
     check_filename(dataset_file)
+    dataset_file = os.path.realpath(dataset_file)
     if not os.path.isfile(dataset_file) or not os.access(dataset_file, os.R_OK):
         raise ValueError("The file {} does not exist or permission denied!".format(dataset_file))
 

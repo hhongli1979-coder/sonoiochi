@@ -37,6 +37,17 @@ using mindspore::session::KernelWithIndex;
 constexpr int kInvalidBranchID = -1;
 constexpr int kMainBranchID = 0;
 constexpr int kSubBranchStartID = 1;
+constexpr size_t kSwitchInputNum = 4;
+constexpr size_t kSwitchPartialNum = 2;
+constexpr size_t kSwitchLayerCondPos = 1;
+constexpr size_t kSwitchLayerBranchPos = 2;
+constexpr size_t kSwitchLayerInputNum = 3;
+constexpr size_t kSwitchTrueBranchPos = 2;
+constexpr size_t kSwitchFalseBranchPos = 3;
+constexpr size_t kPartialFuncGraphPos = 1;
+constexpr size_t kPartialInputStartPos = 2;
+constexpr size_t kCallInputStartPos = 1;
+constexpr size_t kMakeTupleInputStartPos = 1;
 
 using FrontToBackendNodeWithContext = std::unordered_map<AnfNodePtr, std::pair<AnfNodePtr, DeviceContext *>>;
 using FrontToBackendKernelWithContext = std::map<KernelWithIndex, std::pair<KernelWithIndex, DeviceContext *>>;
@@ -90,7 +101,10 @@ class ControlNodeParser {
   void Parse(const std::vector<AnfNodePtr> &control_nodes, const std::vector<KernelGraphPtr> &graphs,
              const std::vector<DeviceContext *> &device_contexts, const FuncGraphPtr &root_graph);
 
-  std::vector<AnfNodePtr> GetControlNodeParameter() { return control_node_parameters_; }
+  const std::vector<AnfNodePtr> &control_node_parameters() const { return control_node_parameters_; }
+  const FrontToBackendNodeWithContext &front_to_backend_parameters() const { return front_to_backend_parameters_; }
+  const HostParameterToWeight &host_parameter_to_weights() const { return host_parameter_to_weights_; }
+  const NodeWithDeviceContext &front_value_nodes() const { return front_value_nodes_; }
 
   // Get the output of funcgraph, usually there is only one output node, In the control flow, there are
   // multiple branch outputs, there will be multiple output nodes.

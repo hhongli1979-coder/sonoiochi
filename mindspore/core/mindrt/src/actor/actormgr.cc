@@ -24,7 +24,6 @@
 #include "actor/iomgr.h"
 
 namespace mindspore {
-
 ActorMgr ActorMgr::actorMgr;
 std::map<std::string, std::shared_ptr<IOMgr>> ActorMgr::ioMgrs;
 
@@ -51,23 +50,36 @@ ActorMgr::~ActorMgr() {
   }
 }
 
-void ActorMgr::Initialize(bool use_inner_pool, size_t actor_thread_num, size_t max_thread_num) {
+int ActorMgr::Initialize(bool use_inner_pool, size_t actor_thread_num, size_t max_thread_num) {
   bool expected = false;
   if (!initialized_.compare_exchange_strong(expected, true)) {
     MS_LOG(DEBUG) << "Actor Manager has been initialized before";
-    return;
+    return MINDRT_OK;
   }
   // create inner thread pool only when specified use_inner_pool
   if (use_inner_pool) {
     if (max_thread_num <= actor_thread_num) {
       inner_pool_ = ActorThreadPool::CreateThreadPool(actor_thread_num);
+      if (inner_pool_ == nullptr) {
+        MS_LOG(ERROR) << "ActorMgr CreateThreadPool failed";
+        return MINDRT_ERROR;
+      }
     } else {
       inner_pool_ = ActorThreadPool::CreateThreadPool(actor_thread_num, max_thread_num, {});
+      if (inner_pool_ == nullptr) {
+        MS_LOG(ERROR) << "ActorMgr CreateThreadPool failed";
+        return MINDRT_ERROR;
+      }
       inner_pool_->SetActorThreadNum(actor_thread_num);
       inner_pool_->DisableOccupiedActorThread();
       inner_pool_->SetKernelThreadNum(max_thread_num - actor_thread_num);
     }
+    if (inner_pool_ != nullptr) {
+      inner_pool_->SetMaxSpinCount(kDefaultSpinCount);
+      inner_pool_->SetSpinCountMaxValue();
+    }
   }
+  return MINDRT_OK;
 }
 
 void ActorMgr::SetActorReady(const ActorReference &actor) const {
@@ -219,9 +231,7 @@ AID ActorMgr::Spawn(const ActorReference &actor, bool shareThread, bool start) {
     MS_LOG(ERROR) << "The actor's name conflicts,name:" << actor->GetAID().Name().c_str();
     MINDRT_EXIT("Actor name conflicts.");
   }
-
   MS_LOG(DEBUG) << "ACTOR was spawned,a=" << actor->GetAID().Name().c_str();
-
   std::unique_ptr<ActorPolicy> threadPolicy;
 
   if (shareThread) {
@@ -253,7 +263,6 @@ void ActorMgr::Terminate(const AID &id) {
     std::unique_ptr<MessageBase> msg(new (std::nothrow) MessageBase("Terminate", MessageBase::Type::KTERMINATE));
     MINDRT_OOM_EXIT(msg);
     (void)actor->EnqueMessage(std::move(msg));
-    actor->SetRunningStatus(true);
 
     // Wait actor's thread to finish.
     actor->Await();
@@ -273,5 +282,4 @@ void ActorMgr::Wait(const AID &id) {
     actor->Await();
   }
 }
-
 };  // end of namespace mindspore

@@ -390,30 +390,17 @@ class GraphSplitByPattern:
 
     def hfuse(self, selector):
         """Fuse horizontal areas with same input tensor"""
-
         def _do_fuse(areas):
             for i in range(len(areas) - 1):
-                sibling = []
+                dom = areas[i]
                 for a in areas[i + 1:]:
-                    if areas[i].unique_id < a.unique_id:
-                        id1, id2 = areas[i].unique_id, a.unique_id
-                    else:
-                        id1, id2 = a.unique_id, areas[i].unique_id
-                    if not self.reach_tab.reachable(id1, id2):
-                        sibling.append(a)
-                if sibling:
-                    result = selector(areas[i], sibling)
-                    if result:
-                        fuse_areas = self.limit_area_size(areas[i], result, 64)
-                        if not fuse_areas:
-                            continue
-                        for area in fuse_areas:
-                            areas[i].fuse(area)
-                            self.set_area_map(area.ops, areas[i])
-                            self.areas.remove(area)
+                    if dom.check_acyclic(a) and a.check_acyclic(dom) and \
+                            selector(dom, a) and self.limit_area_size(dom, [a], 64):
+                        dom.fuse(a)
+                        self.set_area_map(a.ops, dom)
+                        self.areas.remove(a)
                         return True
             return False
-
         changed = False
         while True:
             for dom in self.areas:
@@ -922,40 +909,6 @@ class GraphSplitGpu(GraphSplitByPattern):
                     return [a], True
             return None
 
-        def _h_broadcast(dom, sibling):
-            if dom.pattern > PrimLib.BROADCAST:
-                return None
-            fused = []
-            for a in sibling:
-                if a.pattern <= PrimLib.BROADCAST and dom.ops[0].output.shape == a.ops[0].output.shape:
-                    fused.append(a)
-            return fused
-
-        def _h_reduce(dom, sibling):
-            if dom.pattern != PrimLib.REDUCE or dom.stitch_info.stitch_ops:
-                return None
-            dom_op = dom.ops[0]
-            if not PrimLib.is_reduce(dom_op) or _is_atomic_add_available(dom):
-                return None
-            fused = []
-            for a in sibling:
-                op = a.ops[0]
-                if a.pattern == PrimLib.REDUCE and not a.stitch_info.stitch_ops and \
-                        PrimLib.is_reduce(op) and dom_op.inputs[0].shape == op.inputs[0].shape and \
-                        dom_op.attrs.get("reduce_axis") == op.attrs.get("reduce_axis"):
-                    fused.append(a)
-            return fused
-
-        def _h_opaque(dom, sibling):
-            if dom.ops[0].prim not in {"StridedSlice"}:
-                return None
-            fused = []
-            for a in sibling:
-                if a.ops[0].prim == dom.ops[0].prim and dom.ops[0].output.shape == a.ops[0].output.shape and \
-                        dom.ops[0].inputs[0].shape == a.ops[0].inputs[0].shape:
-                    fused.append(a)
-            return fused
-
         def _fuse_loop():
             changed = True
             while changed:
@@ -973,9 +926,6 @@ class GraphSplitGpu(GraphSplitByPattern):
                 if self.enable_stitch_fusion:
                     changed = self.fuse(_reduce_stitch) or changed
             self.fuse(_transpose)
-            self.hfuse(_h_broadcast)
-            self.hfuse(_h_reduce)
-            self.hfuse(_h_opaque)
 
         def _fuse_once(fuse_func):
             if fuse_func(_reshape) or fuse_func(_elemwise_depth) or fuse_func(_elemwise_width) or \
@@ -1230,11 +1180,131 @@ class GraphSplitAscend(GraphSplitByPattern):
             _fuse_once(fuse_func)
 
 
+class GraphSplitCpu(GraphSplitByPattern):
+    """Graph splitter"""
+    BORADCAST_FUSE_DEPTH = 20
+    REDUCE_FUSE_DEPTH = 20
+
+    def get_default_mode(self, op):
+        """Get default mode in CPU"""
+        pattern = PrimLib.iter_type(op)
+        return self.Area.MODE_BASIC if pattern == PrimLib.RESHAPE else self.Area.MODE_COMPOSITE
+
+    def pattern_fuse(self, fuse_func=None):
+        """fuse Areas by pattern"""
+        def _reshape(dom):
+            if dom.pattern != PrimLib.RESHAPE:
+                return None
+            min_area, forward_fuse = None, False
+            for a, _ in dom.out_relations.items():
+                if a.pattern <= PrimLib.BROADCAST and dom.check_acyclic(a) and \
+                        (min_area is None or a.pattern < min_area.pattern):
+                    min_area = a
+            for a, _ in dom.in_relations.items():
+                if a.pattern <= PrimLib.BROADCAST and a.check_acyclic(dom) and \
+                        len(dom.ops[0].inputs[0].to_ops) == 1 and not a.is_output and \
+                        (min_area is None or a.pattern < min_area.pattern):
+                    min_area, forward_fuse = a, True
+            return ([min_area], forward_fuse) if min_area else None
+
+        def _elemwise_depth(dom):
+            if dom.pattern not in (PrimLib.ELEMWISE, PrimLib.BROADCAST) or len(dom.in_relations) != 1:
+                return None
+            a, r = list(dom.in_relations.items())[0]
+            if a.pattern > PrimLib.BROADCAST or len(a.out_relations) != 1 or r != PrimLib.ELEMWISE or \
+                    a.dom_op().output.shape != dom.dom_op().output.shape:
+                return None
+            return [a], True
+
+        def _elemwise_width(dom):
+            if dom.pattern not in (PrimLib.ELEMWISE, PrimLib.BROADCAST):
+                return None
+            fused = []
+            for a, r in dom.in_relations.items():
+                if a.pattern <= PrimLib.BROADCAST and r == PrimLib.ELEMWISE and a.check_acyclic(dom) and \
+                        a.dom_op().output.shape == dom.dom_op().output.shape:
+                    fused.append(a)
+            return fused, True
+
+        def _broadcast_pat_exclude(dom, a, r):
+            if a.pattern == PrimLib.REDUCE:
+                return dom.pattern > PrimLib.ELEMWISE or r > PrimLib.ELEMWISE
+            return a.pattern > PrimLib.REDUCE or r > PrimLib.BROADCAST
+
+        def _broadcast_depth(dom):
+            if dom.pattern not in (PrimLib.ELEMWISE, PrimLib.BROADCAST) or len(dom.out_relations) != 1 or \
+                    dom.is_output or len(dom.ops) > self.BORADCAST_FUSE_DEPTH:
+                return None
+            a, r = list(dom.out_relations.items())[0]
+            if _broadcast_pat_exclude(dom, a, r) or len(a.in_relations) != 1:
+                return None
+            return [a], False
+
+        def _broadcast_width(dom):
+            if dom.pattern not in (PrimLib.ELEMWISE, PrimLib.BROADCAST) or \
+                    dom.is_output or len(dom.ops) > self.BORADCAST_FUSE_DEPTH:
+                return None
+            fused = []
+            for a, r in dom.out_relations.items():
+                if _broadcast_pat_exclude(dom, a, r) or not dom.check_acyclic(a) or \
+                        (fused and fused[0].dom_op().output.shape != a.dom_op().output.shape):
+                    return None
+                fused.append(a)
+            return fused, False
+
+        def _reduce_pat_exclude(_, a, r):
+            if len(a.ops) > self.REDUCE_FUSE_DEPTH:
+                return True
+            return a.pattern > PrimLib.ELEMWISE or r > PrimLib.REDUCE or r == PrimLib.BROADCAST
+
+        def _reduce_depth(dom):
+            if dom.pattern != PrimLib.REDUCE or len(dom.in_relations) != 1:
+                return None
+            a, r = list(dom.in_relations.items())[0]
+            if _reduce_pat_exclude(dom, a, r) or len(a.out_relations) != 1:
+                return None
+            return [a], True
+
+        def _reduce_width(dom):
+            if dom.pattern != PrimLib.REDUCE:
+                return None
+            fused = []
+            for a, r in dom.in_relations.items():
+                if not _reduce_pat_exclude(dom, a, r) and a.check_acyclic(dom):
+                    fused.append(a)
+            return fused, True
+
+        def _fuse_loop():
+            changed = True
+            while changed:
+                changed = False
+                changed = self.fuse(_reshape) or changed
+                changed = self.fuse(_elemwise_depth) or changed
+                changed = self.fuse(_elemwise_width) or changed
+                changed = self.fuse(_reduce_depth) or changed
+                changed = self.fuse(_reduce_width) or changed
+                changed = self.fuse(_broadcast_depth) or changed
+                changed = self.fuse(_broadcast_width) or changed
+
+        def _fuse_once(fuse_func):
+            if fuse_func(_reshape) or fuse_func(_elemwise_depth) or fuse_func(_elemwise_width) or \
+                    fuse_func(_reduce_depth) or fuse_func(_reduce_width) or fuse_func(_broadcast_depth) or \
+                    fuse_func(_broadcast_width):
+                return
+
+        if fuse_func is None:
+            _fuse_loop()
+        else:
+            _fuse_once(fuse_func)
+
+
 def split(graph, target, flags):
     """Split graph"""
     result = None
     if target == "cuda":
         result = GraphSplitGpu(graph, flags).split()
-    else:
+    elif target == "aicore":
         result = GraphSplitAscend(graph, flags).split()
+    else:
+        result = GraphSplitCpu(graph, flags).split()
     return result

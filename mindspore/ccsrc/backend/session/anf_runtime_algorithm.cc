@@ -58,10 +58,17 @@ bool IsOneOfPrimitive(const AnfNodePtr &node, const PrimitiveSet &prim_set) {
 }
 
 bool IsRealKernelCNode(const CNodePtr &cnode) {
+#ifndef ENABLE_SECURITY
   static const PrimitiveSet virtual_prims = {
     prim::kPrimImageSummary, prim::kPrimScalarSummary, prim::kPrimTensorSummary, prim::kPrimHistogramSummary,
     prim::kPrimMakeTuple,    prim::kPrimStateSetItem,  prim::kPrimTupleGetItem,  prim::kPrimReturn,
     prim::kPrimPartial,      prim::kPrimDepend,        prim::kPrimUpdateState,   prim::kPrimLoad};
+#else
+  static const PrimitiveSet virtual_prims = {prim::kPrimMakeTuple,   prim::kPrimStateSetItem, prim::kPrimTupleGetItem,
+                                             prim::kPrimReturn,      prim::kPrimPartial,      prim::kPrimDepend,
+                                             prim::kPrimUpdateState, prim::kPrimLoad};
+#endif
+  MS_EXCEPTION_IF_NULL(cnode);
   if (cnode->inputs().empty()) {
     MS_LOG(EXCEPTION) << "Illegal null input of cnode(%s)" << cnode->DebugString();
   }
@@ -134,6 +141,35 @@ void GetRealOutputRecursively(const AnfNodePtr &node, size_t output_index,
 
   return inputs->push_back(std::make_pair(node, output_index));
 }
+
+// ops pair that dynamic input order is differ from the fixed shape ops
+// pair: <real_input->ori_input, ori_input->real_input>
+static std::map<std::string, std::pair<std::map<size_t, size_t>, std::map<size_t, size_t>>> spec_dynamic_node_list = {
+  {prim::kPrimStridedSliceGrad->name(),
+   {{{0, 1}, {1, 2}, {2, 3}, {3, 4}, {4, 0}}, {{1, 0}, {2, 1}, {3, 2}, {4, 3}, {0, 4}}}},
+  {prim::kPrimConv2DBackpropInput->name(), {{{0, 2}, {1, 1}, {2, 0}}, {{0, 2}, {1, 1}, {2, 0}}}},
+  {prim::kPrimConv2DBackpropFilter->name(), {{{0, 1}, {1, 2}, {2, 0}}, {{1, 0}, {2, 1}, {0, 2}}}}};
+
+// pair: <real_input->ori_input, ori_input->real_input>
+static std::map<std::string, std::pair<std::map<size_t, size_t>, std::map<size_t, size_t>>> spec_node_list = {
+  {prim::kPrimConv2DBackpropInput->name(), {{{0, 1}, {1, 0}}, {{0, 1}, {1, 0}}}},
+  {kFusionOpConv2DBackpropInputReluGradV2Name, {{{0, 1}, {1, 0}, {2, 2}}, {{0, 1}, {1, 0}, {2, 2}}}},
+  {kFusionOpConv2DBackpropInputAddNReluGradV2Name,
+   {{{0, 1}, {1, 0}, {2, 2}, {3, 3}}, {{0, 1}, {1, 0}, {2, 2}, {3, 3}}}},
+  {prim::kPrimConv2DBackpropFilter->name(), {{{0, 1}, {1, 0}}, {{0, 1}, {1, 0}}}},
+  {prim::kPrimLogSoftmaxGrad->name(), {{{0, 1}, {1, 0}}, {{0, 1}, {1, 0}}}},
+  {prim::kPrimLayerNormGrad->name(),
+   {{{0, 1}, {1, 0}, {2, 2}, {3, 3}, {4, 4}}, {{0, 1}, {1, 0}, {2, 2}, {3, 3}, {4, 4}}}},
+  {prim::kPrimLayerNormBetaGammaBackprop->name(), {{{0, 1}, {1, 0}, {2, 2}, {3, 3}}, {{0, 1}, {1, 0}, {2, 2}, {3, 3}}}},
+  {prim::kPrimLayerNormXBackprop->name(),
+   {{{0, 1}, {1, 0}, {2, 2}, {3, 3}, {4, 4}}, {{0, 1}, {1, 0}, {2, 2}, {3, 3}, {4, 4}}}},
+  {prim::kPrimLayerNormXBackpropV2->name(),
+   {{{0, 1}, {1, 0}, {2, 2}, {3, 3}, {4, 4}}, {{0, 1}, {1, 0}, {2, 2}, {3, 3}, {4, 4}}}},
+  {prim::kPrimMinimumGrad->name(), {{{0, 2}, {1, 0}, {2, 1}}, {{2, 0}, {0, 1}, {1, 2}}}},
+  {prim::kPrimMaximumGrad->name(), {{{0, 2}, {1, 0}, {2, 1}}, {{2, 0}, {0, 1}, {1, 2}}}},
+  {prim::kPrimApplyCenteredRMSProp->name(),
+   {{{0, 0}, {1, 1}, {2, 2}, {3, 3}, {4, 5}, {5, 6}, {6, 7}, {7, 8}, {8, 4}},
+    {{0, 0}, {1, 1}, {2, 2}, {3, 3}, {5, 4}, {6, 5}, {7, 6}, {8, 7}, {4, 8}}}}};
 }  // namespace
 
 AnfNodePtr AnfRuntimeAlgorithm::MakeMonadValueNode(const KernelGraphPtr &kg) {
@@ -148,8 +184,11 @@ AnfNodePtr AnfRuntimeAlgorithm::MakeMonadValueNode(const KernelGraphPtr &kg) {
 //          ...
 //          out = Depend(out, latter)
 void AnfRuntimeAlgorithm::KeepOrder(const KernelGraphPtr &kg, const AnfNodePtr &former, const AnfNodePtr &latter) {
+  MS_EXCEPTION_IF_NULL(kg);
+  MS_EXCEPTION_IF_NULL(latter);
   if (latter->isa<CNode>()) {
     auto latter_cnode = latter->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(latter_cnode);
     constexpr size_t inputsize = 2;
     constexpr size_t kFirstDataInputIndex = 1;
     if (latter_cnode->inputs().size() < inputsize) {
@@ -157,6 +196,7 @@ void AnfRuntimeAlgorithm::KeepOrder(const KernelGraphPtr &kg, const AnfNodePtr &
     }
     auto latter_input = latter_cnode->input(kFirstDataInputIndex);
     auto depend1 = kg->NewCNode({NewValueNode(prim::kPrimDepend), latter_input, former});
+    MS_EXCEPTION_IF_NULL(depend1);
     depend1->set_abstract(latter_input->abstract());
     latter_cnode->set_input(kFirstDataInputIndex, depend1);
 
@@ -164,6 +204,7 @@ void AnfRuntimeAlgorithm::KeepOrder(const KernelGraphPtr &kg, const AnfNodePtr &
     MS_EXCEPTION_IF_NULL(return_node);
     auto depend2 = kg->NewCNode(
       {NewValueNode(prim::kPrimDepend), return_node->cast<CNodePtr>()->input(kFirstDataInputIndex), latter});
+    MS_EXCEPTION_IF_NULL(depend2);
     depend2->set_abstract(return_node->cast<CNodePtr>()->input(kFirstDataInputIndex)->abstract());
     kg->set_output(depend2);
     MS_LOG(DEBUG) << "former: " << former->DebugString() << ", latter: " << latter->DebugString()
@@ -246,8 +287,8 @@ KernelWithIndex AnfRuntimeAlgorithm::VisitKernelWithReturnType(const AnfNodePtr 
   auto cnode = anf_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   if (CheckPrimitiveType(cnode, prim::kPrimTupleGetItem)) {
-    auto item_with_index_tmp = VisitKernelWithReturnType(
-      GetTupleGetItemRealInput(cnode), SizeToInt(GetTupleGetItemOutIndex(cnode)), visit_nop_node, return_types);
+    auto item_with_index_tmp = VisitKernelWithReturnType(GetTupleGetItemRealInput(cnode),
+                                                         GetTupleGetItemOutIndex(cnode), visit_nop_node, return_types);
     if (CheckPrimitiveType(item_with_index_tmp.first, prim::kPrimMakeTuple)) {
       MS_EXCEPTION_IF_NULL(item_with_index_tmp.first);
       auto make_tuple = item_with_index_tmp.first->cast<CNodePtr>();
@@ -361,6 +402,7 @@ std::vector<KernelWithIndex> AnfRuntimeAlgorithm::GetAllOutputWithIndex(const An
     // Ignore the output of front call node.
     if (output_with_index.first->isa<CNode>()) {
       auto cnode = output_with_index.first->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
       auto inputs = cnode->inputs();
       if (inputs[0]->isa<CNode>()) {
         MS_LOG(INFO) << "The output is call node: " << output_with_index.first->DebugString();
@@ -1125,6 +1167,7 @@ DeviceAddressPtr AnfRuntimeAlgorithm::GetMutableWorkspaceAddr(const AnfNodePtr &
 abstract::BaseShapePtr AnfRuntimeAlgorithm::GetOutputDetailShape(const AnfNodePtr &node, size_t output_idx) {
   MS_EXCEPTION_IF_NULL(node);
   auto base_shape = node->Shape();
+  MS_EXCEPTION_IF_NULL(base_shape);
   if (base_shape->isa<abstract::Shape>()) {
     if (output_idx == 0) {
       return base_shape;
@@ -1250,6 +1293,8 @@ void AnfRuntimeAlgorithm::SetOutputInferTypeAndShape(const std::vector<TypeId> &
 }
 // copy an abstract of a node to another node
 void AnfRuntimeAlgorithm::CopyAbstract(const AnfNodePtr &from_node, AnfNode *to_node) {
+  MS_EXCEPTION_IF_NULL(from_node);
+  MS_EXCEPTION_IF_NULL(to_node);
   to_node->set_abstract(from_node->abstract());
 }
 
@@ -1523,6 +1568,7 @@ bool AnfRuntimeAlgorithm::IsFeatureMapOutput(const AnfNodePtr &node) {
 }
 
 bool AnfRuntimeAlgorithm::IsFeatureMapInput(const AnfNodePtr &node, size_t input_index) {
+  MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
     MS_LOG(EXCEPTION) << "Cannot input a parameter or a valuenode to charge it's input if is a feature map"
                       << " trace: " << trace::DumpSourceLines(node);
@@ -1535,27 +1581,47 @@ bool AnfRuntimeAlgorithm::IsFeatureMapInput(const AnfNodePtr &node, size_t input
 
 size_t AnfRuntimeAlgorithm::GetRealInputIndex(const mindspore::AnfNodePtr &anf_node, const size_t cur_index) {
   MS_EXCEPTION_IF_NULL(anf_node);
-  static std::map<std::string, std::map<size_t, size_t>> spec_node_list = {
-    {prim::kPrimConv2DBackpropInput->name(), {{0, 1}, {1, 0}}},
-    {kFusionOpConv2DBackpropInputReluGradV2Name, {{0, 1}, {1, 0}, {2, 2}}},
-    {kFusionOpConv2DBackpropInputAddNReluGradV2Name, {{0, 1}, {1, 0}, {2, 2}, {3, 3}}},
-    {prim::kPrimConv2DBackpropFilter->name(), {{0, 1}, {1, 0}}},
-    {prim::kPrimLogSoftmaxGrad->name(), {{0, 1}, {1, 0}}},
-    {prim::kPrimLayerNormGrad->name(), {{0, 1}, {1, 0}, {2, 2}, {3, 3}, {4, 4}}},
-    {prim::kPrimLayerNormBetaGammaBackprop->name(), {{0, 1}, {1, 0}, {2, 2}, {3, 3}}},
-    {prim::kPrimLayerNormXBackprop->name(), {{0, 1}, {1, 0}, {2, 2}, {3, 3}, {4, 4}}},
-    {prim::kPrimLayerNormXBackpropV2->name(), {{0, 1}, {1, 0}, {2, 2}, {3, 3}, {4, 4}}},
-    {prim::kPrimMinimumGrad->name(), {{0, 2}, {1, 0}, {2, 1}}},
-    {prim::kPrimMaximumGrad->name(), {{0, 2}, {1, 0}, {2, 1}}},
-    {prim::kPrimApplyCenteredRMSProp->name(),
-     {{0, 0}, {1, 1}, {2, 2}, {3, 3}, {4, 5}, {5, 6}, {6, 7}, {7, 8}, {8, 4}}}};
   size_t ret = cur_index;
   auto node_name = AnfAlgo::GetCNodeName(anf_node);
   if (AnfAlgo::GetKernelType(anf_node) == TBE_KERNEL) {
+    if (AnfAlgo::IsNodeDynamicShape(anf_node) || AnfAlgo::IsDynamicShape(anf_node)) {
+      auto find_dynamic = spec_dynamic_node_list.find(node_name);
+      if (find_dynamic != spec_dynamic_node_list.end()) {
+        auto dyn_index_converter = find_dynamic->second;
+        ret = dyn_index_converter.first[cur_index];
+        MS_LOG(DEBUG) << "Real input index change to " << ret << ", node name:" << node_name;
+        return ret;
+      }
+    }
     auto find = spec_node_list.find(node_name);
     if (find != spec_node_list.end()) {
-      ret = find->second[cur_index];
-      MS_LOG(DEBUG) << "Real input index change to" << ret << ", node name:" << node_name;
+      auto index_converter = find->second;
+      ret = index_converter.first[cur_index];
+      MS_LOG(DEBUG) << "Real input index change to " << ret << ", node name:" << node_name;
+    }
+  }
+  return ret;
+}
+
+size_t AnfRuntimeAlgorithm::GetOriginalInputIndex(const mindspore::AnfNodePtr &anf_node, const size_t cur_index) {
+  MS_EXCEPTION_IF_NULL(anf_node);
+  size_t ret = cur_index;
+  auto node_name = AnfAlgo::GetCNodeName(anf_node);
+  if (AnfAlgo::GetKernelType(anf_node) == TBE_KERNEL) {
+    if (AnfAlgo::IsNodeDynamicShape(anf_node) || AnfAlgo::IsDynamicShape(anf_node)) {
+      auto find_dynamic = spec_dynamic_node_list.find(node_name);
+      if (find_dynamic != spec_dynamic_node_list.end()) {
+        auto dyn_index_converter = find_dynamic->second;
+        ret = dyn_index_converter.second[cur_index];
+        MS_LOG(DEBUG) << "Get original input index " << ret << ", node name:" << node_name;
+        return ret;
+      }
+    }
+    auto find = spec_node_list.find(node_name);
+    if (find != spec_node_list.end()) {
+      auto index_converter = find->second;
+      ret = index_converter.second[cur_index];
+      MS_LOG(DEBUG) << "Get original input index " << ret << ", node name:" << node_name;
     }
   }
   return ret;
@@ -1683,6 +1749,7 @@ bool AnfRuntimeAlgorithm::IsSwitchCall(const CNodePtr &call_node) {
                       << " trace: " << trace::DumpSourceLines(call_node);
   }
   auto input1 = call_node->input(1);
+  MS_EXCEPTION_IF_NULL(input1);
   if (input1->isa<ValueNode>()) {
     return false;
   } else if (input1->isa<CNode>() && AnfAlgo::CheckPrimitiveType(input1, prim::kPrimSwitch)) {
@@ -1708,79 +1775,86 @@ bool AnfRuntimeAlgorithm::IsScalarOutput(const CNodePtr &cnode, size_t index) {
   return shape.size() == kShape1dDims && shape[0] == 1;
 }
 
-void AnfRuntimeAlgorithm::ReorderOptimizerExecList(NotNull<std::vector<CNodePtr> *> node_list) {
-  std::vector<CNodePtr> all_opt_list;
-  std::vector<CNodePtr> non_opt_list;
-  std::vector<CNodePtr> trans_list;
-  std::vector<CNodePtr> transpose_list;
-  std::vector<CNodePtr> cast_list;
-  for (const auto &node : *node_list) {
-    MS_EXCEPTION_IF_NULL(node);
-    auto trans_pose_func = [&](const CNodePtr &node) -> bool {
-      MS_EXCEPTION_IF_NULL(node);
-      if (AnfAlgo::GetCNodeName(node) == prim::kPrimTranspose->name()) {
-        auto kernel_index = AnfAlgo::VisitKernelWithReturnType(AnfAlgo::GetInputNode(node, 0), 0);
-        MS_EXCEPTION_IF_NULL(kernel_index.first);
-        if (kernel_index.first->isa<CNode>() && kOptOperatorSet.find(AnfAlgo::GetCNodeName(
-                                                  kernel_index.first->cast<CNodePtr>())) != kOptOperatorSet.end()) {
-          return true;
-        }
+namespace {
+void FindDelayExecPosition(const std::vector<CNodePtr> &nodes, size_t current_index, std::set<size_t> *invalid_position,
+                           std::map<size_t, std::vector<CNodePtr>> *insert_nodes) {
+  MS_EXCEPTION_IF_NULL(invalid_position);
+  MS_EXCEPTION_IF_NULL(insert_nodes);
+  if (current_index >= nodes.size()) {
+    return;
+  }
+  auto &node = nodes[current_index];
+  for (size_t j = current_index + 1; j < nodes.size(); ++j) {
+    auto &child = nodes[j];
+    auto input_size = child->inputs().size() - 1;
+    for (size_t k = 0; k < input_size; ++k) {
+      auto kernel_index = AnfAlgo::VisitKernelWithReturnType(AnfAlgo::GetInputNode(child, k), 0, true);
+      if (kernel_index.first != node) {
+        continue;
       }
-      return false;
-    };
-
-    auto trans_data_func = [&](const CNodePtr &node) -> bool {
-      MS_EXCEPTION_IF_NULL(node);
-      if (AnfAlgo::GetCNodeName(node) == prim::kPrimTransData->name()) {
-        auto kernel_index = AnfAlgo::VisitKernelWithReturnType(AnfAlgo::GetInputNode(node, 0), 0);
-        MS_EXCEPTION_IF_NULL(kernel_index.first);
-        if (kernel_index.first->isa<CNode>() && kOptOperatorSet.find(AnfAlgo::GetCNodeName(
-                                                  kernel_index.first->cast<CNodePtr>())) != kOptOperatorSet.end()) {
-          return true;
-        }
-        if (!kernel_index.first->isa<CNode>()) {
-          return false;
-        }
-        return trans_pose_func(kernel_index.first->cast<CNodePtr>());
+      if (AnfAlgo::GetCNodeName(child) == kApplyMomentumOpName) {
+        return;
       }
-      return false;
-    };
-
-    auto cast_func = [&](const CNodePtr &node) -> bool {
-      MS_EXCEPTION_IF_NULL(node);
-      if (AnfAlgo::GetCNodeName(node) == prim::kPrimCast->name()) {
-        auto kernel_index = AnfAlgo::VisitKernelWithReturnType(AnfAlgo::GetInputNode(node, 0), 0);
-        MS_EXCEPTION_IF_NULL(kernel_index.first);
-        if (kernel_index.first->isa<CNode>() && kOptOperatorSet.find(AnfAlgo::GetCNodeName(
-                                                  kernel_index.first->cast<CNodePtr>())) != kOptOperatorSet.end()) {
-          return true;
-        }
-        if (!kernel_index.first->isa<CNode>()) {
-          return false;
-        }
-        return trans_data_func(kernel_index.first->cast<CNodePtr>());
+      (void)invalid_position->insert(current_index);
+      auto iter = insert_nodes->find(j);
+      if (iter != insert_nodes->end()) {
+        iter->second.emplace_back(node);
+      } else {
+        (*insert_nodes)[j] = {node};
       }
-      return false;
-    };
-
-    if (trans_pose_func(node)) {
-      (void)transpose_list.emplace_back(node);
-    } else if (trans_data_func(node)) {
-      (void)trans_list.emplace_back(node);
-    } else if (cast_func(node)) {
-      (void)cast_list.emplace_back(node);
-    } else if (kOptOperatorSet.find(AnfAlgo::GetCNodeName(node)) != kOptOperatorSet.end()) {
-      (void)all_opt_list.emplace_back(node);
-    } else {
-      (void)non_opt_list.emplace_back(node);
+      return;
     }
   }
+}
+
+std::vector<CNodePtr> DelayExecNode(const std::vector<CNodePtr> &nodes, const std::string &node_name, bool only_seed) {
+  std::map<size_t, std::vector<CNodePtr>> insert_nodes;
+  std::set<size_t> invalid_position;
+  for (size_t i = 0; i < nodes.size(); ++i) {
+    auto &node = nodes[i];
+    if (AnfAlgo::GetCNodeName(node) != node_name) {
+      continue;
+    }
+    if (only_seed) {
+      bool is_seed = true;
+      auto input_size = node->inputs().size() - 1;
+      for (size_t k = 0; k < input_size; ++k) {
+        auto input = AnfAlgo::VisitKernelWithReturnType(AnfAlgo::GetInputNode(node, k), 0, true).first;
+        if (input != nullptr && input->isa<CNode>()) {
+          is_seed = false;
+          break;
+        }
+      }
+      if (!is_seed) {
+        continue;
+      }
+    }
+    FindDelayExecPosition(nodes, i, &invalid_position, &insert_nodes);
+  }
+  std::vector<CNodePtr> result;
+  for (size_t i = 0; i < nodes.size(); ++i) {
+    auto iter = insert_nodes.find(i);
+    if (iter != insert_nodes.end()) {
+      (void)result.insert(result.end(), iter->second.rbegin(), iter->second.rend());
+    }
+    if (invalid_position.find(i) != invalid_position.end()) {
+      continue;
+    }
+    result.emplace_back(nodes[i]);
+  }
+  return result;
+}
+}  // namespace
+
+void AnfRuntimeAlgorithm::ReorderExecList(NotNull<std::vector<CNodePtr> *> node_list) {
+  std::vector<CNodePtr> result;
+  std::copy(node_list->begin(), node_list->end(), std::back_inserter(result));
+  result = DelayExecNode(result, "TransData", true);
+  result = DelayExecNode(result, "Cast", true);
+  result = DelayExecNode(result, "AdamApplyOneWithDecay", false);
+  result = DelayExecNode(result, "AdamApplyOne", false);
   node_list->clear();
-  (void)std::copy(non_opt_list.begin(), non_opt_list.end(), std::back_inserter(*node_list));
-  (void)std::copy(all_opt_list.begin(), all_opt_list.end(), std::back_inserter(*node_list));
-  (void)std::copy(transpose_list.begin(), transpose_list.end(), std::back_inserter(*node_list));
-  (void)std::copy(trans_list.begin(), trans_list.end(), std::back_inserter(*node_list));
-  (void)std::copy(cast_list.begin(), cast_list.end(), std::back_inserter(*node_list));
+  std::copy(result.begin(), result.end(), std::back_inserter(*node_list));
 }
 
 void AnfRuntimeAlgorithm::ReorderPosteriorExecList(NotNull<std::vector<CNodePtr> *> node_list) {
@@ -1824,6 +1898,7 @@ TypeId AnfRuntimeAlgorithm::GetCNodeOutputPrecision(const AnfNodePtr &node) {
 }
 
 TypeId AnfRuntimeAlgorithm::GetPrevNodeOutputPrecision(const AnfNodePtr &node, size_t input_idx) {
+  MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
     MS_LOG(EXCEPTION) << node->DebugString() << ", input node is not CNode."
                       << " trace: " << trace::DumpSourceLines(node);
@@ -2060,7 +2135,7 @@ std::vector<size_t> AnfRuntimeAlgorithm::GetInputRealDeviceShapeIfExist(const An
     auto max_shape = GetInputMaxShape(anf_node, index);
     std::transform(max_shape.begin(), max_shape.end(), device_shape.begin(), IntToSize);
     auto format = GetInputFormat(anf_node, index);
-    trans::TransShapeToDevice(device_shape, format, anf_node, index, false);
+    (void)trans::TransShapeToDevice(device_shape, format, anf_node, index, false);
   }
   return device_shape;
 }
@@ -2072,14 +2147,21 @@ std::vector<size_t> AnfRuntimeAlgorithm::GetOutputRealDeviceShapeIfExist(const A
     auto max_shape = GetOutputMaxShape(anf_node, index);
     std::transform(max_shape.begin(), max_shape.end(), device_shape.begin(), IntToSize);
     auto format = GetOutputFormat(anf_node, index);
-    trans::TransShapeToDevice(device_shape, format, anf_node, index);
+    (void)trans::TransShapeToDevice(device_shape, format, anf_node, index);
   }
   return device_shape;
 }
 
-void AnfRuntimeAlgorithm::GetAllVisitedCNode(const CNodePtr &anf_node, std::vector<AnfNodePtr> *used_kernels) {
+void AnfRuntimeAlgorithm::GetAllVisitedCNode(const CNodePtr &anf_node, std::vector<AnfNodePtr> *used_kernels,
+                                             std::set<AnfNodePtr> *visited) {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(used_kernels);
+  MS_EXCEPTION_IF_NULL(visited);
+  if (visited->find(anf_node) != visited->end()) {
+    MS_LOG(INFO) << "Node:" << anf_node->fullname_with_scope() << " has already been visited";
+    return;
+  }
+  visited->insert(anf_node);
   auto input_size = anf_node->inputs().size() - 1;
   for (size_t i = 0; i < input_size; ++i) {
     auto input = AnfAlgo::GetInputNode(anf_node, i);
@@ -2088,7 +2170,7 @@ void AnfRuntimeAlgorithm::GetAllVisitedCNode(const CNodePtr &anf_node, std::vect
     }
     auto input_cnode = input->cast<CNodePtr>();
     if (!IsRealKernelCNode(input_cnode) || opt::IsNopNode(input_cnode)) {
-      GetAllVisitedCNode(input_cnode, used_kernels);
+      GetAllVisitedCNode(input_cnode, used_kernels, visited);
     } else {
       used_kernels->push_back(input);
     }
@@ -2181,18 +2263,18 @@ void AnfRuntimeAlgorithm::InferShape(const CNodePtr &node, std::map<uint32_t, te
       MS_EXCEPTION_IF_NULL(abs);
       auto tuple_get_item_indexk = AnfAlgo::GetTupleGetItemOutIndex(cnode_input->cast<CNodePtr>());
       auto abs_i = abs->elements()[tuple_get_item_indexk];
-      args_spec_list.emplace_back(abs_i);
+      (void)args_spec_list.emplace_back(abs_i);
     } else if (cnode_input->isa<CNode>() && AnfAlgo::GetCNodeName(cnode_input) == prim::kPrimReshape->name()) {
-      args_spec_list.emplace_back(cnode_input->abstract());
+      (void)args_spec_list.emplace_back(cnode_input->abstract());
     } else {
-      args_spec_list.emplace_back(real_input->abstract());
+      (void)args_spec_list.emplace_back(real_input->abstract());
     }
   }
   auto eval_result = opt::CppInferShape(primitive, args_spec_list);
   node->set_abstract(eval_result);
 }
 
-void AnfRuntimeAlgorithm::InsertMakeTupleForOutput(NotNull<KernelGraphPtr> root_graph) {
+void AnfRuntimeAlgorithm::InsertMakeTupleForOutput(const NotNull<KernelGraphPtr> &root_graph) {
   auto return_node = root_graph->get_return();
   MS_EXCEPTION_IF_NULL(return_node);
   if (return_node->size() <= kReturnDataIndex) {
@@ -2265,6 +2347,12 @@ bool AnfRuntimeAlgorithm::IsNodeInputContainMonad(const AnfNodePtr &node) {
 
 void AnfRuntimeAlgorithm::CacheAddrForGraph(const KernelGraphPtr &kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode &&
+      ms_context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK) == true) {
+    return;
+  }
   auto nodes = kernel_graph->execution_order();
   for (auto &kernel : nodes) {
     // Skip transpose kernel with "nop_op" attr which is not hidden or removed in PyNative infer scenario. Transpose
@@ -2352,7 +2440,7 @@ void AnfRuntimeAlgorithm::CacheAddrForAtomicClean(const AnfNodePtr &node, kernel
   std::vector<AddressPtr> kernel_inputs;
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
-  if (cnode->inputs().size() != 2) {
+  if (cnode->inputs().size() != kIndex2) {
     MS_LOG(EXCEPTION) << "Atomic Addr clean Node Input nodes not equal 2.";
   }
   MS_EXCEPTION_IF_NULL(cnode->inputs()[1]);
@@ -2393,6 +2481,27 @@ void AnfRuntimeAlgorithm::CacheAddrForAtomicClean(const AnfNodePtr &node, kernel
     }
   }
   kernel_mod->set_inputs_addr(kernel_inputs);
+}
+
+std::string OpRuntimeInfo::output_format(size_t index) const {
+  if (index >= output_format_.size()) {
+    MS_LOG(EXCEPTION) << "Invalid index:" << index << " total output_format:" << output_format_.size();
+  }
+  return output_format_[index];
+}
+
+TypeId OpRuntimeInfo::output_type(size_t index) const {
+  if (index >= output_type_.size()) {
+    MS_LOG(EXCEPTION) << "Invalid index:" << index << " total output_type:" << output_type_.size();
+  }
+  return output_type_[index];
+}
+
+size_t OpRuntimeInfo::output_tensor_size(size_t index) const {
+  if (index >= output_tensor_size_.size()) {
+    MS_LOG(EXCEPTION) << "Invalid index::" << index << " total output_tensor_size:" << output_tensor_size_.size();
+  }
+  return output_tensor_size_[index];
 }
 }  // namespace session
 }  // namespace mindspore

@@ -119,6 +119,8 @@ FusionEltwiseParameter *CreateParam(LiteKernel *node,
     MS_LOG(ERROR) << "Parameter is nullptr.";
     return nullptr;
   }
+
+  param->op_parameter_.is_zero_shape_ = false;
   return param;
 }
 
@@ -145,9 +147,9 @@ bool IsEltwiseAndOperatorSupported(LiteKernel *node) {
     MS_ASSERT(in_tensor);
     auto shape = in_tensor->shape();
     bool is_scalar = shape.empty() || (shape.size() == DIMENSION_1D && shape.front() == 1);
-    bool is_vector = shape.size() == DIMENSION_1D && shape.front() == output_info.C;
-    bool _111C =
-      shape.size() == DIMENSION_4D && shape[0] == 1 && shape[1] == 1 && shape[2] == 1 && shape[3] == output_info.C;
+    bool is_vector = shape.size() == DIMENSION_1D && shape.front() == static_cast<int>(output_info.C);
+    bool _111C = shape.size() == DIMENSION_4D && shape[0] == 1 && shape[1] == 1 && shape[2] == 1 &&
+                 shape[3] == static_cast<int>(output_info.C);
     bool same_with_out = shape == output_shape;
     if (!(is_scalar || is_vector || _111C || same_with_out)) {
       return false;
@@ -209,6 +211,7 @@ void CopyNumber(void *dst, void *src, size_t n) {
   }
 }
 
+#ifdef ENABLE_FP16
 int FusionEltwiseOpenCLKernel::InitWeights() {
   auto allocator = ocl_runtime_->GetAllocator();
   bool use_fp16 = ocl_runtime_->GetFp16Enable();
@@ -216,8 +219,8 @@ int FusionEltwiseOpenCLKernel::InitWeights() {
     MS_ASSERT(tensor);
     if (tensor->IsConst()) {
       if (IsScalar(tensor->shape())) {
-        float value = (tensor->data_type() == kNumberTypeFloat16) ? *(reinterpret_cast<float16_t *>(tensor->data_c()))
-                                                                  : *(reinterpret_cast<float32_t *>(tensor->data_c()));
+        float value = (tensor->data_type() == kNumberTypeFloat16) ? *(reinterpret_cast<float16_t *>(tensor->data()))
+                                                                  : *(reinterpret_cast<float32_t *>(tensor->data()));
         scalar_weights_.push_back(value);
       } else {
         auto tensor_info = GpuTensorInfo(tensor);
@@ -235,15 +238,15 @@ int FusionEltwiseOpenCLKernel::InitWeights() {
         memset(buffer, 0x00, size);
         if (tensor->data_type() == kNumberTypeFloat16) {
           if (use_fp16) {
-            CopyNumber<float16_t, float16_t>(buffer, tensor->data_c(), num);
+            CopyNumber<float16_t, float16_t>(buffer, tensor->data(), num);
           } else {
-            CopyNumber<float32_t, float16_t>(buffer, tensor->data_c(), num);
+            CopyNumber<float32_t, float16_t>(buffer, tensor->data(), num);
           }
         } else {
           if (use_fp16) {
-            CopyNumber<float16_t, float32_t>(buffer, tensor->data_c(), num);
+            CopyNumber<float16_t, float32_t>(buffer, tensor->data(), num);
           } else {
-            CopyNumber<float32_t, float32_t>(buffer, tensor->data_c(), num);
+            CopyNumber<float32_t, float32_t>(buffer, tensor->data(), num);
           }
         }
         if (allocator->UnmapBuffer(buffer) != RET_OK) {
@@ -256,6 +259,41 @@ int FusionEltwiseOpenCLKernel::InitWeights() {
   }
   return RET_OK;
 }
+#else
+int FusionEltwiseOpenCLKernel::InitWeights() {
+  auto allocator = ocl_runtime_->GetAllocator();
+  for (auto *tensor : in_tensors_) {
+    MS_ASSERT(tensor);
+    if (tensor->IsConst()) {
+      if (IsScalar(tensor->shape())) {
+        float value = *reinterpret_cast<float *>(tensor->data());
+        scalar_weights_.push_back(value);
+      } else {
+        auto tensor_info = GpuTensorInfo(tensor);
+        size_t num = tensor_info.ElementsNum;
+        size_t size = tensor_info.Image2DSize;
+        void *buffer = allocator->Malloc(size, lite::opencl::MemType::BUF);
+        if (buffer == nullptr) {
+          MS_LOG(ERROR) << "Malloc failed.";
+          return RET_ERROR;
+        }
+        if (allocator->MapBuffer(buffer, CL_MAP_WRITE, nullptr, true) == nullptr) {
+          MS_LOG(ERROR) << "Map Buffer failed.";
+          return RET_ERROR;
+        }
+        memset(buffer, 0x00, size);
+        CopyNumber<float, float>(buffer, tensor->data(), num);
+        if (allocator->UnmapBuffer(buffer) != RET_OK) {
+          MS_LOG(ERROR) << "UnmapBuffer failed.";
+          return RET_ERROR;
+        }
+        buffer_weights_.push_back(buffer);
+      }
+    }
+  }
+  return RET_OK;
+}
+#endif
 
 void FusionEltwiseOpenCLKernel::SetGlobalLocal() {
   auto output = GpuTensorInfo(out_tensors_.front());
@@ -275,6 +313,7 @@ int FusionEltwiseOpenCLKernel::SetConstArgs() {
     MS_ASSERT(in_tensor);
     if (in_tensor->IsConst()) {
       if (IsScalar(in_tensor->shape())) {
+#ifdef ENABLE_FP16
         if (ocl_runtime_->GetFp16Enable()) {
           auto value = static_cast<float16_t>(scalar_weights_[scalar_idx++]);
           if (ocl_runtime_->SetKernelArg(kernel_, arg_idx, *(reinterpret_cast<cl_half *>(&value))) != CL_SUCCESS) {
@@ -287,9 +326,14 @@ int FusionEltwiseOpenCLKernel::SetConstArgs() {
             return RET_ERROR;
           }
         }
+#else
+        if (ocl_runtime_->SetKernelArg(kernel_, arg_idx, scalar_weights_[scalar_idx++]) != CL_SUCCESS) {
+          MS_LOG(ERROR) << "SetKernelArg failed.";
+          return RET_ERROR;
+        }
+#endif
       } else {
-        if (ocl_runtime_->SetKernelArg(kernel_, arg_idx, buffer_weights_[buffer_idx++], lite::opencl::MemType::BUF) !=
-            CL_SUCCESS) {
+        if (ocl_runtime_->SetKernelArg(kernel_, arg_idx, buffer_weights_[buffer_idx++], true) != CL_SUCCESS) {
           MS_LOG(ERROR) << "SetKernelArg failed.";
           return RET_ERROR;
         }
@@ -310,14 +354,14 @@ int FusionEltwiseOpenCLKernel::Run() {
   int arg_idx = 0;
   for (auto *in_tensor : in_tensors_) {
     if (!in_tensor->IsConst()) {
-      if (ocl_runtime_->SetKernelArg(kernel_, arg_idx, in_tensor->data_c()) != CL_SUCCESS) {
+      if (ocl_runtime_->SetKernelArg(kernel_, arg_idx, in_tensor->data()) != CL_SUCCESS) {
         MS_LOG(ERROR) << "SetKernelArg failed.";
         return RET_ERROR;
       }
     }
     arg_idx++;
   }
-  if (ocl_runtime_->SetKernelArg(kernel_, arg_idx, out_tensors_.front()->data_c()) != CL_SUCCESS) {
+  if (ocl_runtime_->SetKernelArg(kernel_, arg_idx, out_tensors_.front()->data()) != CL_SUCCESS) {
     MS_LOG(ERROR) << "SetKernelArg failed.";
     return RET_ERROR;
   }
@@ -334,7 +378,7 @@ std::string FusionEltwiseOpenCLKernel::Codegen() {
           "__constant sampler_t smp_zero = CLK_NORMALIZED_COORDS_FALSE | CLK_ADDRESS_CLAMP | CLK_FILTER_NEAREST;\n"
           "__kernel void FusionEltwise(";
 
-  for (int i = 0; i < in_tensors_.size(); ++i) {
+  for (size_t i = 0; i < in_tensors_.size(); ++i) {
     MS_ASSERT(in_tensors_[i]);
     if (in_tensors_[i]->IsConst()) {
       if (IsScalar(in_tensors_[i]->shape())) {
@@ -360,14 +404,14 @@ std::string FusionEltwiseOpenCLKernel::Codegen() {
           "  }\n";
 
   auto output = GpuTensorInfo(out_tensors_.front());
-  for (int i = 0; i < in_tensors_.size(); ++i) {
+  for (size_t i = 0; i < in_tensors_.size(); ++i) {
     auto *tensor = in_tensors_[i];
     MS_ASSERT(tensor);
     auto shape = in_tensors_[i]->shape();
     bool is_scalar = IsScalar(shape);
-    bool is_vector = shape.size() == DIMENSION_1D && shape.front() == output.C;
-    bool _111C =
-      shape.size() == DIMENSION_4D && shape[0] == 1 && shape[1] == 1 && shape[2] == 1 && shape[3] == output.C;
+    bool is_vector = shape.size() == DIMENSION_1D && shape.front() == static_cast<int>(output.C);
+    bool _111C = shape.size() == DIMENSION_4D && shape[0] == 1 && shape[1] == 1 && shape[2] == 1 &&
+                 shape[3] == static_cast<int>(output.C);
     if (tensor->IsConst()) {
       if (!is_scalar) {
         code << "  FLT4 in" << i << " = input" << i << "[";
@@ -491,7 +535,8 @@ int FusionEltwiseOpenCLKernel::GetTensorIdx(lite::Tensor *in_tensor) {
       MS_ASSERT(in_kernel);
       MS_ASSERT(in_kernel->in_tensors().size());
       MS_ASSERT(in_kernel->out_tensors().size());
-      if (static_cast<int>(in_kernel->type()) == lite::PRIM_TO_FORMAT) {
+      int type = in_kernel->op_parameter() == nullptr ? in_kernel->type() : in_kernel->op_parameter()->type_;
+      if (type == lite::PRIM_TO_FORMAT) {
         if (in_tensor == in_kernel->in_tensors().front()) {
           return std::find(in_tensors_.begin(), in_tensors_.end(), in_kernel->out_tensors().front()) -
                  in_tensors_.begin();

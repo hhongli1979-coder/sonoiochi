@@ -642,6 +642,54 @@ TEST_F(MindDataTestExecute, TestRGB2BGREager) {
   EXPECT_EQ(rc, Status::OK());
 }
 
+TEST_F(MindDataTestExecute, TestEqualizerBiquadEager) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestEqualizerBiquadEager.";
+  int sample_rate = 44100;
+  float center_freq = 3.5;
+  float gain = 5.5;
+  float Q = 0.707;
+  std::vector<mindspore::MSTensor> output;
+  std::shared_ptr<Tensor> test;
+  std::vector<double> test_vector = {0.8236, 0.2049, 0.3335, 0.5933, 0.9911, 0.2482, 0.3007, 0.9054,
+                                     0.7598, 0.5394, 0.2842, 0.5634, 0.6363, 0.2226, 0.2288};
+  Tensor::CreateFromVector(test_vector, TensorShape({5, 3}), &test);
+  auto input = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(test));
+  std::shared_ptr<TensorTransform> equalizer_biquad(new audio::EqualizerBiquad({sample_rate, center_freq, gain, Q}));
+  auto transform = Execute({equalizer_biquad});
+  Status rc = transform({input}, &output);
+  ASSERT_TRUE(rc.IsOk());
+}
+
+TEST_F(MindDataTestExecute, TestEqualizerBiquadParamCheckQ) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestEqualizerBiquadParamCheckQ.";
+  std::vector<mindspore::MSTensor> output;
+  std::shared_ptr<Tensor> test;
+  std::vector<double> test_vector = {0.1129, 0.3899, 0.7762, 0.2437, 0.9911, 0.8764, 0.4524, 0.9034,
+                                     0.3277, 0.8904, 0.1852, 0.6721, 0.1325, 0.2345, 0.5538};
+  Tensor::CreateFromVector(test_vector, TensorShape({3, 5}), &test);
+  auto input = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(test));
+  // Check Q
+  std::shared_ptr<TensorTransform> equalizer_biquad_op = std::make_shared<audio::EqualizerBiquad>(44100, 3.5, 5.5, 0);
+  mindspore::dataset::Execute transform({equalizer_biquad_op});
+  Status rc = transform({input}, &output);
+  ASSERT_FALSE(rc.IsOk());
+}
+
+TEST_F(MindDataTestExecute, TestEqualizerBiquadParamCheckSampleRate) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestEqualizerBiquadParamCheckSampleRate.";
+  std::vector<mindspore::MSTensor> output;
+  std::shared_ptr<Tensor> test;
+  std::vector<double> test_vector = {0.5236, 0.7049, 0.4335, 0.4533, 0.0911, 0.3482, 0.3407, 0.9054,
+                                     0.7598, 0.5394, 0.2842, 0.5634, 0.6363, 0.2226, 0.2288, 0.6743};
+  Tensor::CreateFromVector(test_vector, TensorShape({4, 4}), &test);
+  auto input = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(test));
+  // Check sample_rate
+  std::shared_ptr<TensorTransform> equalizer_biquad_op = std::make_shared<audio::EqualizerBiquad>(0, 3.5, 5.5, 0.7);
+  mindspore::dataset::Execute transform({equalizer_biquad_op});
+  Status rc = transform({input}, &output);
+  ASSERT_FALSE(rc.IsOk());
+}
+
 TEST_F(MindDataTestExecute, TestLowpassBiquadEager) {
   MS_LOG(INFO) << "Doing MindDataTestExecute-TestLowpassBiquadEager.";
   int sample_rate = 44100;
@@ -651,7 +699,7 @@ TEST_F(MindDataTestExecute, TestLowpassBiquadEager) {
   std::shared_ptr<Tensor> test;
   std::vector<double> test_vector = {23.5, 13.2, 62.5, 27.1, 15.5, 30.3, 44.9, 25.0,
                                      11.3, 37.4, 67.1, 33.8, 73.4, 53.3, 93.7, 31.1};
-  Tensor::CreateFromVector(test_vector, TensorShape({4,4}), &test);
+  Tensor::CreateFromVector(test_vector, TensorShape({4, 4}), &test);
   auto input = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(test));
   std::shared_ptr<TensorTransform> lowpass_biquad(new audio::LowpassBiquad({sample_rate, cutoff_freq, Q}));
   auto transform = Execute({lowpass_biquad});
@@ -664,9 +712,9 @@ TEST_F(MindDataTestExecute, TestLowpassBiuqadParamCheckQ) {
 
   std::vector<mindspore::MSTensor> output;
   std::shared_ptr<Tensor> test;
-  std::vector<double> test_vector = {0.8236, 0.2049, 0.3335, 0.5933, 0.9911, 0.2482,
-                                     0.3007, 0.9054, 0.7598, 0.5394, 0.2842, 0.5634, 0.6363, 0.2226, 0.2288};
-  Tensor::CreateFromVector(test_vector, TensorShape({5,3}), &test);
+  std::vector<double> test_vector = {0.8236, 0.2049, 0.3335, 0.5933, 0.9911, 0.2482, 0.3007, 0.9054,
+                                     0.7598, 0.5394, 0.2842, 0.5634, 0.6363, 0.2226, 0.2288};
+  Tensor::CreateFromVector(test_vector, TensorShape({5, 3}), &test);
   auto input = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(test));
   // Check Q
   std::shared_ptr<TensorTransform> lowpass_biquad_op = std::make_shared<audio::LowpassBiquad>(44100, 3000.5, 0);
@@ -680,9 +728,8 @@ TEST_F(MindDataTestExecute, TestLowpassBiuqadParamCheckSampleRate) {
 
   std::vector<mindspore::MSTensor> output;
   std::shared_ptr<Tensor> test;
-  std::vector<double> test_vector = {0.5, 4.6, 2.2, 0.6, 1.9, 4.7,
-                                     2.3, 4.9, 4.7, 0.5, 0.8, 0.9};
-  Tensor::CreateFromVector(test_vector, TensorShape({6,2}), &test);
+  std::vector<double> test_vector = {0.5, 4.6, 2.2, 0.6, 1.9, 4.7, 2.3, 4.9, 4.7, 0.5, 0.8, 0.9};
+  Tensor::CreateFromVector(test_vector, TensorShape({6, 2}), &test);
   auto input = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(test));
   // Check sample_rate
   std::shared_ptr<TensorTransform> lowpass_biquad_op = std::make_shared<audio::LowpassBiquad>(0, 2000.5, 0.7);
@@ -732,4 +779,458 @@ TEST_F(MindDataTestExecute, TestContrastWithWrongArg) {
   mindspore::dataset::Execute Transform01({contrast_op});
   Status s01 = Transform01(input_02, &input_02);
   EXPECT_FALSE(s01.IsOk());
+}
+
+TEST_F(MindDataTestExecute, TestDeemphBiquadWithEager) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestDeemphBiquadWithEager";
+  // Original waveform
+  std::vector<float> labels = {
+    2.716064453125000000e-03, 6.347656250000000000e-03, 9.246826171875000000e-03, 1.089477539062500000e-02,
+    1.138305664062500000e-02, 1.156616210937500000e-02, 1.394653320312500000e-02, 1.550292968750000000e-02,
+    1.614379882812500000e-02, 1.840209960937500000e-02, 1.718139648437500000e-02, 1.599121093750000000e-02,
+    1.647949218750000000e-02, 1.510620117187500000e-02, 1.385498046875000000e-02, 1.345825195312500000e-02,
+    1.419067382812500000e-02, 1.284790039062500000e-02, 1.052856445312500000e-02, 9.368896484375000000e-03};
+  std::shared_ptr<Tensor> input;
+  ASSERT_OK(Tensor::CreateFromVector(labels, TensorShape({2, 10}), &input));
+  auto input_02 = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  std::shared_ptr<TensorTransform> deemph_biquad_01 = std::make_shared<audio::DeemphBiquad>(44100);
+  mindspore::dataset::Execute Transform01({deemph_biquad_01});
+  // Filtered waveform by deemphbiquad
+  Status s01 = Transform01(input_02, &input_02);
+  EXPECT_TRUE(s01.IsOk());
+}
+
+TEST_F(MindDataTestExecute, TestDeemphBiquadWithWrongArg) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestDeemphBiquadWithWrongArg.";
+  std::vector<double> labels = {0.1, 0.2, 0.3, 0.4, 0.5, 0.6};
+  std::shared_ptr<Tensor> input;
+  ASSERT_OK(Tensor::CreateFromVector(labels, TensorShape({1, 6}), &input));
+  auto input_02 = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  // Check sample_rate
+  MS_LOG(INFO) << "sample_rate is zero.";
+  std::shared_ptr<TensorTransform> deemph_biquad_op = std::make_shared<audio::DeemphBiquad>(0);
+  mindspore::dataset::Execute Transform01({deemph_biquad_op});
+  Status s01 = Transform01(input_02, &input_02);
+  EXPECT_FALSE(s01.IsOk());
+}
+
+TEST_F(MindDataTestExecute, TestHighpassBiquadEager) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestHighpassBiquadEager.";
+  int sample_rate = 44100;
+  float cutoff_freq = 3000.5;
+  float Q = 0.707;
+  std::vector<mindspore::MSTensor> output;
+  std::shared_ptr<Tensor> test;
+  std::vector<double> test_vector = {0.8236, 0.2049, 0.3335, 0.5933, 0.9911, 0.2482, 0.3007, 0.9054,
+                                     0.7598, 0.5394, 0.2842, 0.5634, 0.6363, 0.2226, 0.2288};
+  Tensor::CreateFromVector(test_vector, TensorShape({5, 3}), &test);
+  auto input = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(test));
+  std::shared_ptr<TensorTransform> highpass_biquad(new audio::HighpassBiquad({sample_rate, cutoff_freq, Q}));
+  auto transform = Execute({highpass_biquad});
+  Status rc = transform({input}, &output);
+  ASSERT_TRUE(rc.IsOk());
+}
+
+TEST_F(MindDataTestExecute, TestHighpassBiquadParamCheckQ) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestHighpassBiquadParamCheckQ.";
+  std::vector<mindspore::MSTensor> output;
+  std::shared_ptr<Tensor> test;
+  std::vector<float> test_vector = {0.6013, 0.8081, 0.6600, 0.4278, 0.4049, 0.0541, 0.8800, 0.7143, 0.0926, 0.3502,
+                                    0.6148, 0.8738, 0.1869, 0.9023, 0.4293, 0.2175, 0.5132, 0.2622, 0.6490, 0.0741,
+                                    0.7903, 0.3428, 0.1598, 0.4841, 0.8128, 0.7409, 0.7226, 0.4951, 0.5589, 0.9210};
+  Tensor::CreateFromVector(test_vector, TensorShape({5, 3, 2}), &test);
+  auto input = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(test));
+  // Check Q
+  std::shared_ptr<TensorTransform> highpass_biquad_op = std::make_shared<audio::HighpassBiquad>(44100, 3000.5, 0);
+  mindspore::dataset::Execute transform({highpass_biquad_op});
+  Status rc = transform({input}, &output);
+  ASSERT_FALSE(rc.IsOk());
+}
+
+TEST_F(MindDataTestExecute, TestHighpassBiquadParamCheckSampleRate) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestHighpassBiquadParamCheckSampleRate.";
+  std::vector<mindspore::MSTensor> output;
+  std::shared_ptr<Tensor> test;
+  std::vector<double> test_vector = {0.0237, 0.6026, 0.3801, 0.1978, 0.8672, 0.0095, 0.5166, 0.2641, 0.5485, 0.5144};
+  Tensor::CreateFromVector(test_vector, TensorShape({1, 10}), &test);
+  auto input = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(test));
+  // Check sample_rate
+  std::shared_ptr<TensorTransform> highpass_biquad_op = std::make_shared<audio::HighpassBiquad>(0, 3000.5, 0.7);
+  mindspore::dataset::Execute transform({highpass_biquad_op});
+  Status rc = transform({input}, &output);
+  ASSERT_FALSE(rc.IsOk());
+}
+
+TEST_F(MindDataTestExecute, TestMuLawDecodingEager) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestMuLawDecodingEager.";
+  // testing
+  std::shared_ptr<Tensor> input_tensor_;
+  Tensor::CreateFromVector(std::vector<float>({1, 254, 231, 155, 101, 77}), TensorShape({1, 6}), &input_tensor_);
+
+  auto input_02 = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input_tensor_));
+  std::shared_ptr<TensorTransform> mu_law_encoding_01 = std::make_shared<audio::MuLawDecoding>(255);
+
+  // Filtered waveform by mulawencoding
+  mindspore::dataset::Execute Transform01({mu_law_encoding_01});
+  Status s01 = Transform01(input_02, &input_02);
+  EXPECT_TRUE(s01.IsOk());
+}
+
+TEST_F(MindDataTestExecute, TestRiaaBiquadWithEager) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestRiaaBiquadWithEager.";
+  // Original waveform
+  std::vector<float> labels = {
+    2.716064453125000000e-03, 6.347656250000000000e-03, 9.246826171875000000e-03, 1.089477539062500000e-02,
+    1.138305664062500000e-02, 1.156616210937500000e-02, 1.394653320312500000e-02, 1.550292968750000000e-02,
+    1.614379882812500000e-02, 1.840209960937500000e-02, 1.718139648437500000e-02, 1.599121093750000000e-02,
+    1.647949218750000000e-02, 1.510620117187500000e-02, 1.385498046875000000e-02, 1.345825195312500000e-02,
+    1.419067382812500000e-02, 1.284790039062500000e-02, 1.052856445312500000e-02, 9.368896484375000000e-03};
+  std::shared_ptr<Tensor> input;
+  ASSERT_OK(Tensor::CreateFromVector(labels, TensorShape({2, 10}), &input));
+  auto input_02 = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  std::shared_ptr<TensorTransform> riaa_biquad_01 = std::make_shared<audio::RiaaBiquad>(44100);
+  mindspore::dataset::Execute Transform01({riaa_biquad_01});
+  // Filtered waveform by riaabiquad
+  Status s01 = Transform01(input_02, &input_02);
+  EXPECT_TRUE(s01.IsOk());
+}
+
+TEST_F(MindDataTestExecute, TestRiaaBiquadWithWrongArg) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestRiaaBiquadWithWrongArg.";
+  std::vector<float> labels = {
+    3.156, 5.690, 1.362, 1.093,
+    5.782, 6.381, 5.982, 3.098,
+    1.222, 6.027, 3.909, 7.993,
+    4.324, 1.092, 5.093, 0.991,
+    1.099, 4.092, 8.111, 6.666};
+  std::shared_ptr<Tensor> input;
+  ASSERT_OK(Tensor::CreateFromVector(labels, TensorShape({4, 5}), &input));
+  auto input01 = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  // Check sample_rate
+  MS_LOG(INFO) << "sample_rate is zero.";
+  std::shared_ptr<TensorTransform> riaa_biquad_op01 = std::make_shared<audio::RiaaBiquad>(0);
+  mindspore::dataset::Execute Transform01({riaa_biquad_op01});
+  Status s01 = Transform01(input01, &input01);
+  EXPECT_FALSE(s01.IsOk());
+}
+
+TEST_F(MindDataTestExecute, TestTrebleBiquadWithEager) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestTrebleBiquadWithEager.";
+  // Original waveform
+  std::vector<float> labels = {
+    3.156, 5.690, 1.362, 1.093,
+    5.782, 6.381, 5.982, 3.098,
+    1.222, 6.027, 3.909, 7.993,
+    4.324, 1.092, 5.093, 0.991,
+    1.099, 4.092, 8.111, 6.666};
+  std::shared_ptr<Tensor> input;
+  ASSERT_OK(Tensor::CreateFromVector(labels, TensorShape({2, 10}), &input));
+  auto input_01 = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  std::shared_ptr<TensorTransform> treble_biquad_01 = std::make_shared<audio::TrebleBiquad>(44100, 200);
+  mindspore::dataset::Execute Transform01({treble_biquad_01});
+  // Filtered waveform by treblebiquad
+  EXPECT_OK(Transform01(input_01, &input_01));
+}
+
+TEST_F(MindDataTestExecute, TestTrebleBiquadWithWrongArg) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestTrebleBiquadWithWrongArg.";
+  std::vector<double> labels = {
+    2.716064453125000000e-03, 6.347656250000000000e-03, 9.246826171875000000e-03, 1.089477539062500000e-02,
+    1.138305664062500000e-02, 1.156616210937500000e-02, 1.394653320312500000e-02, 1.550292968750000000e-02,
+    1.614379882812500000e-02, 1.840209960937500000e-02, 1.718139648437500000e-02, 1.599121093750000000e-02,
+    1.647949218750000000e-02, 1.510620117187500000e-02, 1.385498046875000000e-02, 1.345825195312500000e-02,
+    1.419067382812500000e-02, 1.284790039062500000e-02, 1.052856445312500000e-02, 9.368896484375000000e-03};
+  std::shared_ptr<Tensor> input;
+  ASSERT_OK(Tensor::CreateFromVector(labels, TensorShape({2, 10}), &input));
+  auto input01 = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  auto input02 = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  // Check sample_rate
+  MS_LOG(INFO) << "sample_rate is zero.";
+  std::shared_ptr<TensorTransform> treble_biquad_op01 = std::make_shared<audio::TrebleBiquad>(0.0, 200.0);
+  mindspore::dataset::Execute Transform01({treble_biquad_op01});
+  EXPECT_ERROR(Transform01(input01, &input01));
+  //Check Q
+  MS_LOG(INFO) << "Q is zero.";
+  std::shared_ptr<TensorTransform> treble_biquad_op02 = std::make_shared<audio::TrebleBiquad>(44100, 200.0, 3000.0, 0.0);
+  mindspore::dataset::Execute Transform02({treble_biquad_op02});
+  EXPECT_ERROR(Transform02(input02, &input02));
+}
+
+TEST_F(MindDataTestExecute, TestLFilterWithEager) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestLFilterWithEager.";
+  // Original waveform
+  std::vector<float> labels = {
+    2.716064453125000000e-03, 6.347656250000000000e-03, 9.246826171875000000e-03, 1.089477539062500000e-02,
+    1.138305664062500000e-02, 1.156616210937500000e-02, 1.394653320312500000e-02, 1.550292968750000000e-02,
+    1.614379882812500000e-02, 1.840209960937500000e-02, 1.718139648437500000e-02, 1.599121093750000000e-02,
+    1.647949218750000000e-02, 1.510620117187500000e-02, 1.385498046875000000e-02, 1.345825195312500000e-02,
+    1.419067382812500000e-02, 1.284790039062500000e-02, 1.052856445312500000e-02, 9.368896484375000000e-03};
+  std::shared_ptr<Tensor> input;
+  ASSERT_OK(Tensor::CreateFromVector(labels, TensorShape({2, 10}), &input));
+  auto input_02 = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  std::vector<float> a_coeffs = {0.1, 0.2, 0.3};
+  std::vector<float> b_coeffs = {0.1, 0.2, 0.3};
+  std::shared_ptr<TensorTransform> lfilter_01 = std::make_shared<audio::LFilter>(a_coeffs, b_coeffs);
+  mindspore::dataset::Execute Transform01({lfilter_01});
+  // Filtered waveform by lfilter
+  Status s01 = Transform01(input_02, &input_02);
+  EXPECT_TRUE(s01.IsOk());
+}
+
+TEST_F(MindDataTestExecute, TestLFilterWithWrongArg) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestLFilterWithWrongArg.";
+  std::vector<double> labels = {0.1, 0.2, 0.3, 0.4, 0.5, 0.6};
+  std::shared_ptr<Tensor> input;
+  ASSERT_OK(Tensor::CreateFromVector(labels, TensorShape({1, 6}), &input));
+  auto input_02 = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+
+  // Check a_coeffs size equal to b_coeffs
+  MS_LOG(INFO) << "a_coeffs size not equal to b_coeffs";
+  std::vector<float> a_coeffs = {0.1, 0.2, 0.3};
+  std::vector<float> b_coeffs = {0.1, 0.2};
+  std::shared_ptr<TensorTransform> lfilter_op = std::make_shared<audio::LFilter>(a_coeffs, b_coeffs);
+  mindspore::dataset::Execute Transform01({lfilter_op});
+  Status s01 = Transform01(input_02, &input_02);
+  EXPECT_FALSE(s01.IsOk());
+}
+
+TEST_F(MindDataTestExecute, TestDCShiftEager) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestDCShiftEager.";
+
+  std::vector<float> origin = {0.67443, 1.87523, 0.73465, -0.74553, -1.54346, 1.54093, -1.23453};
+  std::shared_ptr<Tensor> de_tensor;
+  Tensor::CreateFromVector(origin, &de_tensor);
+
+  std::shared_ptr<TensorTransform> dc_shift = std::make_shared<audio::DCShift>(0.5, 0.02);
+  auto input = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_tensor));
+  mindspore::dataset::Execute Transform({dc_shift});
+  Status s = Transform(input, &input);
+  ASSERT_TRUE(s.IsOk());
+}
+
+TEST_F(MindDataTestExecute, TestBiquadWithEager) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestBiquadWithEager.";
+  // Original waveform
+  std::vector<float> labels = {3.716064453125,  12.34765625,     5.246826171875,  1.0894775390625,
+                               1.1383056640625, 2.1566162109375, 1.3946533203125, 3.55029296875};
+  std::shared_ptr<Tensor> input;
+  ASSERT_OK(Tensor::CreateFromVector(labels, TensorShape({2, 4}), &input));
+  auto input_01 = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  std::shared_ptr<TensorTransform> biquad_01 = std::make_shared<audio::Biquad>(1, 0.02, 0.13, 1, 0.12, 0.3);
+  mindspore::dataset::Execute Transform01({biquad_01});
+  // Filtered waveform by biquad
+  Status s01 = Transform01(input_01, &input_01);
+  EXPECT_TRUE(s01.IsOk());
+}
+
+TEST_F(MindDataTestExecute, TestBiquadWithWrongArg) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestBiquadWithWrongArg.";
+  std::vector<double> labels = {
+    2.716064453125000000e-03,
+    6.347656250000000000e-03,
+    9.246826171875000000e-03,
+    1.089477539062500000e-02,
+  };
+  std::shared_ptr<Tensor> input;
+  ASSERT_OK(Tensor::CreateFromVector(labels, TensorShape({1, 4}), &input));
+  auto input_02 = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  // Check a0
+  MS_LOG(INFO) << "a0 is zero.";
+  std::shared_ptr<TensorTransform> biquad_op = std::make_shared<audio::Biquad>(1, 0.02, 0.13, 0, 0.12, 0.3);
+  mindspore::dataset::Execute Transform01({biquad_op});
+  Status s01 = Transform01(input_02, &input_02);
+  EXPECT_FALSE(s01.IsOk());
+}
+
+TEST_F(MindDataTestExecute, TestFade) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestFade.";
+  std::vector<float> waveform = {
+    2.716064453125000000e-03, 6.347656250000000000e-03, 9.246826171875000000e-03, 1.089477539062500000e-02,
+    1.138305664062500000e-02, 1.156616210937500000e-02, 1.394653320312500000e-02, 1.550292968750000000e-02,
+    1.614379882812500000e-02, 1.840209960937500000e-02, 1.718139648437500000e-02, 1.599121093750000000e-02,
+    1.647949218750000000e-02, 1.510620117187500000e-02, 1.385498046875000000e-02, 1.345825195312500000e-02,
+    1.419067382812500000e-02, 1.284790039062500000e-02, 1.052856445312500000e-02, 9.368896484375000000e-03};
+  std::shared_ptr<Tensor> input;
+  ASSERT_OK(Tensor::CreateFromVector(waveform, TensorShape({1, 20}), &input));
+  auto input_01 = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  std::shared_ptr<TensorTransform> fade01 = std::make_shared<audio::Fade>(5, 6, FadeShape::kLinear);
+  mindspore::dataset::Execute Transform01({fade01});
+  Status s01 = Transform01(input_01, &input_01);
+  EXPECT_TRUE(s01.IsOk());
+  auto input_02 = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  std::shared_ptr<TensorTransform> fade02 = std::make_shared<audio::Fade>(5, 6, FadeShape::kQuarterSine);
+  mindspore::dataset::Execute Transform02({fade02});
+  Status s02 = Transform02(input_02, &input_02);
+  EXPECT_TRUE(s02.IsOk());
+  auto input_03 = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  std::shared_ptr<TensorTransform> fade03 = std::make_shared<audio::Fade>(5, 6, FadeShape::kExponential);
+  mindspore::dataset::Execute Transform03({fade03});
+  Status s03 = Transform03(input_03, &input_03);
+  EXPECT_TRUE(s03.IsOk());
+  auto input_04 = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  std::shared_ptr<TensorTransform> fade04 = std::make_shared<audio::Fade>(5, 6, FadeShape::kHalfSine);
+  mindspore::dataset::Execute Transform04({fade04});
+  Status s04 = Transform01(input_04, &input_04);
+  EXPECT_TRUE(s04.IsOk());
+  auto input_05 = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  std::shared_ptr<TensorTransform> fade05 = std::make_shared<audio::Fade>(5, 6, FadeShape::kLogarithmic);
+  mindspore::dataset::Execute Transform05({fade05});
+  Status s05 = Transform01(input_05, &input_05);
+  EXPECT_TRUE(s05.IsOk());
+}
+
+TEST_F(MindDataTestExecute, TestFadeDefaultArg) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestFadeDefaultArg.";
+  std::vector<double> waveform = {
+    1.573897564868000000e-03, 5.462374385400000000e-03, 3.584989689205400000e-03, 2.035667767462500000e-02,
+    2.353543454062500000e-02, 1.256616210937500000e-02, 2.394653320312500000e-02, 5.243553968750000000e-02,
+    2.434554533002500000e-02, 3.454566960937500000e-02, 2.343545454437500000e-02, 2.534343093750000000e-02,
+    2.354465654550000000e-02, 1.453545517187500000e-02, 1.454645535875000000e-02, 1.433243195312500000e-02,
+    1.434354554812500000e-02, 3.343435276865400000e-02, 1.234257687312500000e-02, 5.368896484375000000e-03};
+  std::shared_ptr<Tensor> input;
+  ASSERT_OK(Tensor::CreateFromVector(waveform, TensorShape({2, 10}), &input));
+  auto input_01 = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  std::shared_ptr<TensorTransform> fade01 = std::make_shared<audio::Fade>();
+  mindspore::dataset::Execute Transform01({fade01});
+  Status s01 = Transform01(input_01, &input_01);
+  EXPECT_TRUE(s01.IsOk());
+  auto input_02 = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  std::shared_ptr<TensorTransform> fade02 = std::make_shared<audio::Fade>(5);
+  mindspore::dataset::Execute Transform02({fade02});
+  Status s02 = Transform02(input_02, &input_02);
+  EXPECT_TRUE(s02.IsOk());
+  auto input_03 = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  std::shared_ptr<TensorTransform> fade03 = std::make_shared<audio::Fade>(5, 6);
+  mindspore::dataset::Execute Transform03({fade03});
+  Status s03 = Transform03(input_03, &input_03);
+  EXPECT_TRUE(s03.IsOk());
+}
+
+TEST_F(MindDataTestExecute, TestFadeWithInvalidArg) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestFadeWithInvalidArg.";
+  std::vector<float> waveform = {
+    2.716064453125000000e-03, 6.347656250000000000e-03, 9.246826171875000000e-03, 1.089477539062500000e-02,
+    1.138305664062500000e-02, 1.156616210937500000e-02, 1.394653320312500000e-02, 1.550292968750000000e-02,
+    1.614379882812500000e-02, 1.840209960937500000e-02, 1.718139648437500000e-02, 1.599121093750000000e-02,
+    1.647949218750000000e-02, 1.510620117187500000e-02, 1.385498046875000000e-02, 1.345825195312500000e-02,
+    1.419067382812500000e-02, 1.284790039062500000e-02, 1.052856445312500000e-02, 9.368896484375000000e-03};
+  std::shared_ptr<Tensor> input;
+  ASSERT_OK(Tensor::CreateFromVector(waveform, TensorShape({1, 20}), &input));
+  auto input_01 = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  std::shared_ptr<TensorTransform> fade1 = std::make_shared<audio::Fade>(-5, 6);
+  mindspore::dataset::Execute Transform01({fade1});
+  Status s01 = Transform01(input_01, &input_01);
+  EXPECT_FALSE(s01.IsOk());
+  auto input_02 = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  std::shared_ptr<TensorTransform> fade2 = std::make_shared<audio::Fade>(0, -1);
+  mindspore::dataset::Execute Transform02({fade2});
+  Status s02 = Transform02(input_02, &input_02);
+  EXPECT_FALSE(s02.IsOk());
+  auto input_03 = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  std::shared_ptr<TensorTransform> fade3 = std::make_shared<audio::Fade>(30, 10);
+  mindspore::dataset::Execute Transform03({fade3});
+  Status s03 = Transform03(input_03, &input_03);
+  EXPECT_FALSE(s03.IsOk());
+  auto input_04 = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  std::shared_ptr<TensorTransform> fade4 = std::make_shared<audio::Fade>(10, 30);
+  mindspore::dataset::Execute Transform04({fade4});
+  Status s04 = Transform04(input_04, &input_04);
+  EXPECT_FALSE(s04.IsOk());
+}
+
+TEST_F(MindDataTestExecute, TestVolDefalutValue) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestVolDefalutValue.";
+  std::shared_ptr<Tensor> input_tensor_;
+  TensorShape s = TensorShape({2, 6});
+  ASSERT_OK(Tensor::CreateFromVector(
+    std::vector<float>({1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 6.0f, 5.0f, 4.0f, 3.0f, 2.0f, 1.0f}), s, &input_tensor_));
+  auto input_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input_tensor_));
+  std::shared_ptr<TensorTransform> vol_op = std::make_shared<audio::Vol>(0.333);
+  mindspore::dataset::Execute transform({vol_op});
+  Status status = transform(input_tensor, &input_tensor);
+  EXPECT_TRUE(status.IsOk());
+}
+
+TEST_F(MindDataTestExecute, TestVolGainTypePower) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestVolGainTypePower.";
+  std::shared_ptr<Tensor> input_tensor_;
+  TensorShape s = TensorShape({4, 3});
+  ASSERT_OK(Tensor::CreateFromVector(
+    std::vector<double>({4.0f, 5.0f, 3.0f, 5.0f, 4.0f, 6.0f, 6.0f, 1.0f, 2.0f, 3.0f, 2.0f, 1.0f}), s, &input_tensor_));
+  auto input_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input_tensor_));
+  std::shared_ptr<TensorTransform> vol_op = std::make_shared<audio::Vol>(0.2, GainType::kPower);
+  mindspore::dataset::Execute transform({vol_op});
+  Status status = transform(input_tensor, &input_tensor);
+  EXPECT_TRUE(status.IsOk());
+}
+
+TEST_F(MindDataTestExecute, TestMagphaseEager) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestMagphaseEager.";
+  float power = 1.0;
+  std::vector<mindspore::MSTensor> output_tensor;
+  std::shared_ptr<Tensor> test;
+  std::vector<float> test_vector = {3, 4, -3, 4, 3, -4, -3, -4,
+                                    5, 12, -5, 12, 5, -12, -5, -12};
+  Tensor::CreateFromVector(test_vector, TensorShape({2, 4, 2}), &test);
+  auto input_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(test));
+  std::shared_ptr<TensorTransform> magphase(new audio::Magphase({power}));
+  auto transform = Execute({magphase});
+  Status rc = transform({input_tensor}, &output_tensor);
+  ASSERT_TRUE(rc.IsOk());
+}
+
+TEST_F(MindDataTestExecute, TestRandomInvertEager) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestRandomInvertEager.";
+  // Read images
+  auto image = ReadFileToTensor("data/dataset/apple.jpg");
+
+  // Transform params
+  auto decode = vision::Decode();
+  auto random_invert_op = vision::RandomInvert(0.6);
+
+  auto transform = Execute({decode, random_invert_op});
+  Status rc = transform(image, &image);
+  EXPECT_EQ(rc, Status::OK());
+}
+
+TEST_F(MindDataTestExecute, TestRandomAutoContrastEager) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestRandomAutoContrastEager.";
+  // Read images
+  auto image = ReadFileToTensor("data/dataset/apple.jpg");
+
+  // Transform params
+  auto decode = vision::Decode();
+  auto random_auto_contrast_op = vision::RandomAutoContrast(0.6);
+
+  auto transform = Execute({decode, random_auto_contrast_op});
+  Status rc = transform(image, &image);
+  EXPECT_EQ(rc, Status::OK());
+}
+
+TEST_F(MindDataTestExecute, TestRandomEqualizeEager) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestRandomEqualizeEager.";
+  // Read images
+  auto image = ReadFileToTensor("data/dataset/apple.jpg");
+
+  // Transform params
+  auto decode = vision::Decode();
+  auto random_equalize_op = vision::RandomEqualize(0.6);
+
+  auto transform = Execute({decode, random_equalize_op});
+  Status rc = transform(image, &image);
+  EXPECT_EQ(rc, Status::OK());
+}
+
+TEST_F(MindDataTestExecute, TestRandomAdjustSharpnessEager) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestRandomAdjustSharpnessEager.";
+  // Read images
+  auto image = ReadFileToTensor("data/dataset/apple.jpg");
+
+  // Transform params
+  auto decode = vision::Decode();
+  auto random_adjust_sharpness_op = vision::RandomAdjustSharpness(2.0, 0.6);
+
+  auto transform = Execute({decode, random_adjust_sharpness_op});
+  Status rc = transform(image, &image);
+  EXPECT_EQ(rc, Status::OK());
 }

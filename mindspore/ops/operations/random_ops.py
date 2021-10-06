@@ -62,14 +62,14 @@ class StandardNormal(PrimitiveWithInfer):
     def __init__(self, seed=0, seed2=0):
         """Initialize StandardNormal"""
         self.init_prim_io_names(inputs=['shape'], outputs=['output'])
-        self.add_prim_attr('side_effect_mem', True)
+        self.add_prim_attr("_random_effect", True)
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
 
     def __infer__(self, shape):
         shape_v = shape["value"]
         if shape_v is None:
-            raise ValueError(f"For {self.name}, shape must be const.")
+            raise ValueError(f"For '{self.name}', the 'shape' cannot be None.")
         Validator.check_value_type("shape", shape_v, [tuple], self.name)
         for i, shape_i in enumerate(shape_v):
             Validator.check_positive_int(shape_i, f'shape[{i}]', self.name)
@@ -119,14 +119,14 @@ class StandardLaplace(PrimitiveWithInfer):
     def __init__(self, seed=0, seed2=0):
         """Initialize StandardLaplace"""
         self.init_prim_io_names(inputs=['shape'], outputs=['output'])
-        self.add_prim_attr('side_effect_mem', True)
+        self.add_prim_attr("_random_effect", True)
         Validator.check_value_type('seed', seed, [int], self.name)
         Validator.check_value_type('seed2', seed2, [int], self.name)
 
     def __infer__(self, shape):
         shape_v = shape["value"]
         if shape_v is None:
-            raise ValueError(f"For {self.name}, shape must be const.")
+            raise ValueError(f"For '{self.name}', the 'shape' cannot be None.")
         Validator.check_value_type("shape", shape_v, [tuple], self.name)
         for i, shape_i in enumerate(shape_v):
             Validator.check_positive_int(shape_i, f'shape[{i}]', self.name)
@@ -142,7 +142,7 @@ class Gamma(PrimitiveWithInfer):
     Produces random positive floating-point values x, distributed according to probability density function:
 
     .. math::
-        \text{P}(x|α,β) = \frac{\exp(-x/β)}{{β^α}\cdot{\Gamma(α)}}\cdot{x^{α-1}},
+        \text{P}(x|α,β) = \frac{\exp(-x/β)}{{β^α}\cdot{\Gamma(α)}}\cdot{x^{α-1}}
 
     Args:
         seed (int): Random seed, must be non-negative. Default: 0.
@@ -182,14 +182,14 @@ class Gamma(PrimitiveWithInfer):
     def __init__(self, seed=0, seed2=0):
         """Initialize Gamma"""
         self.init_prim_io_names(inputs=['shape', 'alpha', 'beta'], outputs=['output'])
-        self.add_prim_attr('side_effect_mem', True)
+        self.add_prim_attr("_random_effect", True)
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
 
     def __infer__(self, shape, alpha, beta):
         shape_v = shape["value"]
         if shape_v is None:
-            raise ValueError(f"For {self.name}, shape must be const.")
+            raise ValueError(f"For '{self.name}', the 'shape' cannot be None.")
         Validator.check_value_type("shape", shape_v, [tuple], self.name)
         for i, shape_i in enumerate(shape_v):
             Validator.check_positive_int(shape_i, f'shape[{i}]', self.name)
@@ -246,14 +246,14 @@ class Poisson(PrimitiveWithInfer):
     def __init__(self, seed=0, seed2=0):
         """Initialize Poisson"""
         self.init_prim_io_names(inputs=['shape', 'mean'], outputs=['output'])
-        self.add_prim_attr('side_effect_mem', True)
+        self.add_prim_attr("_random_effect", True)
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
 
     def __infer__(self, shape, mean):
         shape_v = shape["value"]
         if shape_v is None:
-            raise ValueError(f"For {self.name}, shape must be const.")
+            raise ValueError(f"For '{self.name}', the 'shape' cannot be None.")
         Validator.check_value_type("shape", shape_v, [tuple], self.name)
         for i, shape_i in enumerate(shape_v):
             Validator.check_positive_int(shape_i, f'shape[{i}]', self.name)
@@ -301,7 +301,7 @@ class UniformInt(PrimitiveWithInfer):
         Tensor. The shape is the same as the input 'shape', and the data type is int32.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> shape = (2, 4)
@@ -318,14 +318,14 @@ class UniformInt(PrimitiveWithInfer):
     def __init__(self, seed=0, seed2=0):
         """Initialize UniformInt"""
         self.init_prim_io_names(inputs=['shape', 'minval', 'maxval'], outputs=['output'])
-        self.add_prim_attr('side_effect_mem', True)
+        self.add_prim_attr("_random_effect", True)
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
 
     def __infer__(self, shape, minval, maxval):
         shape_v = shape["value"]
         if shape_v is None:
-            raise ValueError(f"For {self.name}, shape must be const.")
+            raise ValueError(f"For '{self.name}', the 'shape' cannot be None.")
         Validator.check_value_type("shape", shape_v, [tuple], self.name)
         for i, shape_i in enumerate(shape_v):
             Validator.check_positive_int(shape_i, f'shape[{i}]', self.name)
@@ -362,7 +362,7 @@ class UniformReal(StandardNormal):
         ValueError: If `shape` is not a constant value.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> shape = (2, 2)
@@ -425,7 +425,7 @@ class RandomChoiceWithMask(PrimitiveWithInfer):
         Validator.check_positive_int(count, "count", self.name)
         Validator.check_value_type('seed', seed, [int], self.name)
         Validator.check_value_type('seed2', seed2, [int], self.name)
-        self.add_prim_attr('side_effect_mem', True)
+        self.add_prim_attr("_random_effect", True)
 
     def infer_shape(self, x_shape):
         Validator.check_int(len(x_shape), 1, Rel.GE, "input_x rank", self.name)
@@ -487,7 +487,7 @@ class RandomCategorical(PrimitiveWithInfer):
         Validator.check_type_name("dtype", dtype, valid_values, self.name)
         self.init_prim_io_names(inputs=['logits', 'num_samples', 'seed'],
                                 outputs=['output'])
-        self.add_prim_attr('side_effect_mem', True)
+        self.add_prim_attr("_random_effect", True)
 
     def __infer__(self, logits, num_samples, seed):
         logits_dtype = logits['dtype']
@@ -500,7 +500,8 @@ class RandomCategorical(PrimitiveWithInfer):
         Validator.check_positive_int(num_samples_v, "num_samples", self.name)
         x_shape = list(logits['shape'])
         if len(x_shape) != 2:
-            raise ValueError("RandomCategorical shape should be 2-dimension.")
+            raise ValueError(f"For '{self.name}', the shape of 'logits' should be 2-dimension, "
+                             f"but got {len(x_shape)}.")
         ndim = len(x_shape) - 1
         x_shape[ndim] = num_samples_v
         self.add_prim_attr('num_samples', num_samples_v)
@@ -553,16 +554,17 @@ class Multinomial(PrimitiveWithInfer):
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
         self.init_prim_io_names(inputs=['input', 'num_sample'], outputs=['output'])
-        self.add_prim_attr('side_effect_mem', True)
+        self.add_prim_attr("_random_effect", True)
 
     def __infer__(self, inputs, num_samples):
         input_shape = inputs["shape"]
         if len(input_shape) != 1 and len(input_shape) != 2:
-            raise ValueError("input dim must be 1 or 2")
+            raise ValueError(f"For '{self.name}', the dimension of 'inputs' must be 1 or 2, "
+                             f"but got {len(input_shape)}.")
         Validator.check_tensor_dtype_valid('inputs', inputs['dtype'], [mstype.float32], self.name)
         num_samples_value = num_samples["value"]
         if num_samples_value is None:
-            raise ValueError(f"For {self.name}, shape nust be const")
+            raise ValueError(f"For '{self.name}', the 'num_samples' cannot be None.")
         Validator.check_value_type("num_samples", num_samples_value, (int,), self.name)
         Validator.check_positive_int(num_samples_value, "num_samples")
         y_shape = (num_samples_value,)

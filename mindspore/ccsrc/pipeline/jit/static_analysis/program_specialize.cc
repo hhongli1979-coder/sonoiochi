@@ -24,6 +24,7 @@
 #include "frontend/operator/composite/do_signature.h"
 #include "abstract/abstract_function.h"
 #include "abstract/utils.h"
+#include "utils/utils.h"
 #include "ir/graph_utils.h"
 #include "utils/log_adapter.h"
 #include "debug/trace.h"
@@ -53,20 +54,6 @@ bool IsVisible(FuncGraphPtr fg, const FuncGraphPtr &parent) {
     fg = fg->parent();
   }
   return fg == parent;
-}
-
-bool CheckAbstractTensor(const AbstractBasePtr &abs_base) {
-  MS_EXCEPTION_IF_NULL(abs_base);
-  if (abs_base->isa<AbstractTensor>()) {
-    return true;
-  } else if (abs_base->isa<AbstractSequeue>()) {
-    const auto &abs_seq = abs_base->cast<AbstractSequeuePtr>();
-    MS_EXCEPTION_IF_NULL(abs_seq);
-    const auto &elements = abs_seq->elements();
-    return std::all_of(elements.cbegin(), elements.cend(), [](const auto &v) { return CheckAbstractTensor(v); });
-  } else {
-    return false;
-  }
 }
 }  // namespace
 
@@ -292,10 +279,8 @@ void FuncGraphSpecializer::FirstPass() {
 
 // Specialize CNode in func graphs
 void FuncGraphSpecializer::SecondPass() {
-  for (auto &node : BroadFirstSearchGraphCNodes({specialized_func_graph_->get_return()})) {
-    if (node->isa<CNode>()) {
-      ProcessCNode(node->cast<CNodePtr>());
-    }
+  for (auto &cnode : BroadFirstSearchGraphCNodes(specialized_func_graph_->return_node())) {
+    ProcessCNode(cnode);
   }
 }
 
@@ -410,8 +395,8 @@ AnfNodePtr FuncGraphSpecializer::BuildReplacedNode(const AnfNodeConfigPtr &conf)
 }
 
 namespace {
-const StringImmPtr kDeadNode = std::make_shared<StringImm>("Dead Node");
-const StringImmPtr kPolyNode = std::make_shared<StringImm>("Poly Node");
+const StringImmPtr kDeadNode = std::make_shared<StringImm>(kDeadNodeName);
+const StringImmPtr kPolyNode = std::make_shared<StringImm>(kPolyNodeName);
 
 inline bool CanSpecializeNode(const AnfNodePtr &node) {
   if (IsValueNode<FuncGraph>(node) || IsValueNode<MetaFuncGraph>(node) || IsValueNode<Primitive>(node)) {
@@ -520,7 +505,6 @@ AnalysisContextPtr FuncGraphSpecializer::MakeContext(const AnalysisEnginePtr &en
                                                      const BaseFuncGraphEvaluatorPtr &evaluator,
                                                      const AbstractBasePtrList &args_spec_list) {
   AbstractBasePtrList normalized_args_spec_list = evaluator->NormalizeArgs(args_spec_list);
-  normalized_args_spec_list = evaluator->BroadenUndeterminedArgs(normalized_args_spec_list);
   FuncGraphPtr fg = evaluator->GetFuncGraph(engine, normalized_args_spec_list);
   MS_EXCEPTION_IF_NULL(evaluator->parent_context());
   AnalysisContextPtr new_context = evaluator->parent_context()->NewContext(fg, normalized_args_spec_list);
@@ -633,20 +617,16 @@ std::pair<AbstractBasePtrList, AbstractBasePtr> FuncGraphSpecializer::BuildFromB
       evalcaches_[eval] = real;
       return std::make_pair(joined_argvals, joined_eval_result->abstract());
     } else {
-      bool all_args_tensor = std::all_of(broaded_argvals.cbegin(), broaded_argvals.cend(),
-                                         [](const AbstractBasePtr &v) { return CheckAbstractTensor(v); });
-      if (all_args_tensor) {
-        ConfigPtrList args_conf_list;
-        (void)std::transform(broaded_argvals.cbegin(), broaded_argvals.cend(), std ::back_inserter(args_conf_list),
-                             [](const AbstractBasePtr &v) -> ConfigPtr { return std::make_shared<VirtualConfig>(v); });
-        MS_LOG(WARNING) << "Cannot find joined argvals in cache, run with broaded argsvals: " << broaded_argvals.size()
-                        << ", " << ::mindspore::ToString(broaded_argvals);
-        ret = eval->SingleRun(engine_, args_conf_list, nullptr);
-        MS_EXCEPTION_IF_NULL(ret);
-        real->SetValue(broaded_argvals, ret);
-        evalcaches_[eval] = real;
-        return std::make_pair(broaded_argvals, ret->abstract());
-      }
+      ConfigPtrList args_conf_list;
+      (void)std::transform(broaded_argvals.cbegin(), broaded_argvals.cend(), std ::back_inserter(args_conf_list),
+                           [](const AbstractBasePtr &v) -> ConfigPtr { return std::make_shared<VirtualConfig>(v); });
+      MS_LOG(WARNING) << "Cannot find joined argvals in cache, run with broaded argsvals: " << broaded_argvals.size()
+                      << ", " << ::mindspore::ToString(broaded_argvals);
+      ret = eval->SingleRun(engine_, args_conf_list, nullptr);
+      MS_EXCEPTION_IF_NULL(ret);
+      real->SetValue(broaded_argvals, ret);
+      evalcaches_[eval] = real;
+      return std::make_pair(broaded_argvals, ret->abstract());
     }
   }
   MS_LOG(DEBUG) << "Choices.size: " << choices.size();
@@ -673,7 +653,7 @@ void FuncGraphSpecializer::ProcessCNode(const CNodePtr &new_node) {
   while (IsPrimitiveCNode(func, prim::kPrimPartial)) {
     std::vector<AnfNodePtr> inputs = func->cast<CNodePtr>()->inputs();
     // First element is partial, second is func so arg is start from 2
-    (void)args.insert(args.begin(), inputs.begin() + arg_start_index, inputs.end());
+    (void)args.insert(args.begin(), inputs.begin() + SizeToInt(arg_start_index), inputs.end());
     func = inputs[1];
   }
   new_inputs = args;

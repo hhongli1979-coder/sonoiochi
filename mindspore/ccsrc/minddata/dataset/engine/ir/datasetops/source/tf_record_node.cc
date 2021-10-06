@@ -22,7 +22,7 @@
 #include <utility>
 #include <vector>
 
-#include "debug/common.h"
+#include "utils/file_utils.h"
 #include "minddata/dataset/engine/datasetops/source/tf_reader_op.h"
 #include "minddata/dataset/engine/jagged_connector.h"
 #include "minddata/dataset/engine/opt/pass.h"
@@ -52,6 +52,13 @@ void TFRecordNode::Print(std::ostream &out) const {
 // Validator for TFRecordNode
 Status TFRecordNode::ValidateParams() {
   RETURN_IF_NOT_OK(DatasetNode::ValidateParams());
+
+  if (shuffle_ != ShuffleMode::kFalse && shuffle_ != ShuffleMode::kFiles && shuffle_ != ShuffleMode::kGlobal) {
+    std::string err_msg = "TFRecordNode: Invalid ShuffleMode, check input value of enum.";
+    MS_LOG(ERROR) << err_msg;
+    RETURN_STATUS_SYNTAX_ERROR(err_msg);
+  }
+
   if (dataset_files_.empty()) {
     std::string err_msg = "TFRecordNode: dataset_files is not specified.";
     MS_LOG(ERROR) << err_msg;
@@ -59,7 +66,7 @@ Status TFRecordNode::ValidateParams() {
   }
 
   for (const auto &f : dataset_files_) {
-    auto realpath = Common::GetRealPath(f);
+    auto realpath = FileUtils::GetRealPath(f.data());
     CHECK_FAIL_RETURN_UNEXPECTED(realpath.has_value(),
                                  "TFRecordNode: dataset file: [" + f + "] is invalid or does not exist.");
   }
@@ -142,12 +149,12 @@ Status TFRecordNode::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_o
 
     // Add the shuffle op after this op
     RETURN_IF_NOT_OK(AddShuffleOp(sorted_dir_files.size(), num_shards_, num_rows, 0, connector_que_size_, &shuffle_op));
-    shuffle_op->set_total_repeats(GetTotalRepeats());
-    shuffle_op->set_num_repeats_per_epoch(GetNumRepeatsPerEpoch());
+    shuffle_op->SetTotalRepeats(GetTotalRepeats());
+    shuffle_op->SetNumRepeatsPerEpoch(GetNumRepeatsPerEpoch());
     node_ops->push_back(shuffle_op);
   }
-  tf_reader_op->set_total_repeats(GetTotalRepeats());
-  tf_reader_op->set_num_repeats_per_epoch(GetNumRepeatsPerEpoch());
+  tf_reader_op->SetTotalRepeats(GetTotalRepeats());
+  tf_reader_op->SetNumRepeatsPerEpoch(GetNumRepeatsPerEpoch());
   // Add TFReaderOp
   node_ops->push_back(tf_reader_op);
   return Status::OK();

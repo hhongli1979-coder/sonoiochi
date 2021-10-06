@@ -35,21 +35,22 @@ namespace mindspore::kernel {
 int Conv2dTransposeOpenCLKernel::CheckSpecs() {
   if ((in_tensors_.size() != INPUT_TENSOR_SIZE_2 && in_tensors_.size() != INPUT_TENSOR_SIZE_3) ||
       out_tensors_.size() != OUTPUT_TENSOR_SIZE_1) {
-    MS_LOG(ERROR) << "in size: " << in_tensors_.size() << ", out size: " << out_tensors_.size();
+    MS_LOG(WARNING) << "in size: " << in_tensors_.size() << ", out size: " << out_tensors_.size();
     return RET_ERROR;
   }
 
   auto *param = reinterpret_cast<ConvParameter *>(op_parameter_);
   if (param->act_type_ != ActType_No && param->act_type_ != ActType_Relu && param->act_type_ != ActType_Relu6) {
-    MS_LOG(ERROR) << "Unsupported activation type " << param->act_type_;
+    MS_LOG(WARNING) << "Unsupported activation type " << param->act_type_;
     return RET_ERROR;
   }
   if (!in_tensors_.at(1)->IsConst()) {
-    MS_LOG(ERROR) << "Conv2dTranspose doesn't support non-constant filter yet.";
+    MS_LOG(WARNING) << "Conv2dTranspose doesn't support non-constant filter yet.";
     return RET_ERROR;
   }
-  if (in_tensors_.size() == INPUT_TENSOR_SIZE_3 && in_tensors_.at(2) != nullptr && !in_tensors_.at(2)->IsConst()) {
-    MS_LOG(ERROR) << "Conv2dTranspose doesn't support non-constant bias yet.";
+  if (in_tensors_.size() == INPUT_TENSOR_SIZE_3 && in_tensors_.at(C2NUM) != nullptr &&
+      !in_tensors_.at(C2NUM)->IsConst()) {
+    MS_LOG(WARNING) << "Conv2dTranspose doesn't support non-constant bias yet.";
     return RET_ERROR;
   }
   return RET_OK;
@@ -119,7 +120,7 @@ int Conv2dTransposeOpenCLKernel::SetConstArgs() {
   cl_int2 padding = {pad_h, pad_w};
   cl_int4 src_size = {h, w, UP_DIV(ci, C4NUM), n};
   cl_int4 dst_size = {oh, ow, UP_DIV(co, C4NUM), n};
-  if (ocl_runtime_->SetKernelArg(kernel_, arg_cnt++, padWeight_, lite::opencl::MemType::BUF) != CL_SUCCESS) {
+  if (ocl_runtime_->SetKernelArg(kernel_, arg_cnt++, padWeight_, true) != CL_SUCCESS) {
     MS_LOG(ERROR) << "SetKernelArg failed.";
     return RET_ERROR;
   }
@@ -186,8 +187,7 @@ int Conv2dTransposeOpenCLKernel::InitFilter() {
     return RET_ERROR;
   }
   memset(padWeight_, 0x00, div_ci * div_co * C4NUM * C4NUM * kh * kw * data_size);
-  auto origin_weight = stored_weight_ == nullptr ? in_tensors_.at(kWeightIndex)->data_c() : stored_weight_;
-  auto weight_dtype = in_tensors_.at(kWeightIndex)->data_type();
+  auto origin_weight = stored_weight_ == nullptr ? in_tensors_.at(kWeightIndex)->data() : stored_weight_;
   int index = 0;
   for (int co_i = 0; co_i < div_co; co_i++) {
     for (int kh_i = 0; kh_i < kh; kh_i++) {
@@ -199,6 +199,8 @@ int Conv2dTransposeOpenCLKernel::InitFilter() {
               int ci_offset = ci_i * C4NUM + ci4_i;
               if (co_offset < co && ci_offset < ci) {
                 int ori_index = ((ci_offset * kh + kh_i) * kw + kw_i) * co + co_offset;
+#ifdef ENABLE_FP16
+                auto weight_dtype = in_tensors_.at(kWeightIndex)->data_type();
                 if (enable_fp16_) {
                   if (weight_dtype == kNumberTypeFloat32) {
                     reinterpret_cast<float16_t *>(padWeight_)[index++] =
@@ -216,6 +218,9 @@ int Conv2dTransposeOpenCLKernel::InitFilter() {
                       reinterpret_cast<float16_t *>(origin_weight)[ori_index];
                   }
                 }
+#else
+                reinterpret_cast<float *>(padWeight_)[index++] = reinterpret_cast<float *>(origin_weight)[ori_index];
+#endif
               } else {
                 index++;
               }
@@ -259,8 +264,9 @@ int Conv2dTransposeOpenCLKernel::InitBias() {
   }
   memset(bias_, 0x00, div_co * C4NUM * data_size);
   if (in_tensors_.size() == INPUT_TENSOR_SIZE_3) {
-    void *src_data = stored_bias_ == nullptr ? in_tensors_.at(kBiasIndex)->data_c() : stored_bias_;
+    void *src_data = stored_bias_ == nullptr ? in_tensors_.at(kBiasIndex)->data() : stored_bias_;
     MS_ASSERT(src_data);
+#ifdef ENABLE_FP16
     auto bias_dtype = in_tensors_[2]->data_type();
     if (bias_dtype == kNumberTypeFloat32 && enable_fp16_) {
       for (int i = 0; i < co; i++) {
@@ -273,6 +279,9 @@ int Conv2dTransposeOpenCLKernel::InitBias() {
     } else {
       memcpy(bias_, src_data, co * data_size);
     }
+#else
+    memcpy(bias_, src_data, co * data_size);
+#endif
   }
   if (allocator->UnmapBuffer(bias_) != RET_OK) {
     MS_LOG(ERROR) << "UnmapBuffer failed.";
@@ -285,11 +294,11 @@ int Conv2dTransposeOpenCLKernel::InitBias() {
 int Conv2dTransposeOpenCLKernel::Run() {
   MS_LOG(DEBUG) << this->name() << " Running!";
   int arg_cnt = 0;
-  if (ocl_runtime_->SetKernelArg(kernel_, arg_cnt++, in_tensors_[0]->data_c()) != CL_SUCCESS) {
+  if (ocl_runtime_->SetKernelArg(kernel_, arg_cnt++, in_tensors_[0]->data()) != CL_SUCCESS) {
     MS_LOG(ERROR) << "SetKernelArg failed.";
     return RET_ERROR;
   }
-  if (ocl_runtime_->SetKernelArg(kernel_, arg_cnt++, out_tensors_[0]->data_c()) != CL_SUCCESS) {
+  if (ocl_runtime_->SetKernelArg(kernel_, arg_cnt++, out_tensors_[0]->data()) != CL_SUCCESS) {
     MS_LOG(ERROR) << "SetKernelArg failed.";
     return RET_ERROR;
   }

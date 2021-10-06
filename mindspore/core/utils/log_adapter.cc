@@ -51,27 +51,25 @@ static std::string GetProcName() {
 static std::string GetLogLevel(MsLogLevel level) {
 #define _TO_STRING(x) #x
   static const char *const level_names[] = {
-    _TO_STRING(DEBUG),
-    _TO_STRING(INFO),
-    _TO_STRING(WARNING),
-    _TO_STRING(ERROR),
+    _TO_STRING(DEBUG), _TO_STRING(INFO), _TO_STRING(WARNING), _TO_STRING(ERROR), _TO_STRING(EXCEPTION),
   };
 #undef _TO_STRING
-  if (level > ERROR) {
-    level = ERROR;
+  if (level > this_thread_max_log_level) {
+    level = this_thread_max_log_level;
   }
   return std::string(level_names[level]);
 }
 
 // convert MsLogLevel to corresponding glog level
 static int GetGlogLevel(MsLogLevel level) {
-  switch (level) {
+  switch (level >= this_thread_max_log_level ? this_thread_max_log_level : level) {
     case DEBUG:
     case INFO:
       return google::GLOG_INFO;
     case WARNING:
       return google::GLOG_WARNING;
     case ERROR:
+    case EXCEPTION:
     default:
       return google::GLOG_ERROR;
   }
@@ -85,7 +83,7 @@ static int GetThresholdLevel(const std::string &threshold) {
     return google::GLOG_INFO;
   } else if (threshold == std::to_string(WARNING)) {
     return google::GLOG_WARNING;
-  } else if (threshold == std::to_string(ERROR)) {
+  } else if (threshold == std::to_string(ERROR) || threshold == std::to_string(EXCEPTION)) {
     return google::GLOG_ERROR;
   } else {
     return google::GLOG_WARNING;
@@ -110,6 +108,7 @@ static int GetSlogLevel(MsLogLevel level) {
     case WARNING:
       return DLOG_WARN;
     case ERROR:
+    case EXCEPTION:
     default:
       return DLOG_ERROR;
   }
@@ -154,7 +153,9 @@ void LogWriter::operator^(const LogStream &stream) const {
   thread_local bool running = false;
   if (!running) {
     running = true;
-    OutputLog(msg);
+    if (this_thread_max_log_level >= EXCEPTION) {
+      OutputLog(msg);
+    }
     if (trace_provider_ != nullptr) {
       trace_provider_(oss);
     }
@@ -298,7 +299,7 @@ class LogConfigParser {
   }
 
   // The text of config MS_SUBMODULE_LOG_v is in the form {submodule1:log_level1,submodule2:log_level2,...}.
-  // Valid values of log levels are: 0 - debug, 1 - info, 2 - warning, 3 - error
+  // Valid values of log levels are: 0 - debug, 1 - info, 2 - warning, 3 - error, 4 - exception
   // e.g. MS_SUBMODULE_LOG_v={PARSER:0, ANALYZER:2, PIPELINE:1}
   std::map<std::string, std::string> Parse() {
     std::map<std::string, std::string> log_levels;
@@ -358,7 +359,7 @@ bool ParseLogLevel(const std::string &str_level, MsLogLevel *ptr_level) {
   if (str_level.size() == 1) {
     int ch = str_level.c_str()[0];
     ch = ch - number_start;  // subtract ASCII code of '0', which is 48
-    if (ch >= DEBUG && ch <= ERROR) {
+    if (ch >= DEBUG && ch <= EXCEPTION) {
       if (ptr_level != nullptr) {
         *ptr_level = static_cast<MsLogLevel>(ch);
       }
@@ -378,7 +379,7 @@ static MsLogLevel GetGlobalLogLevel() {
   if (str_level.size() == 1) {
     int ch = str_level.c_str()[0];
     ch = ch - number_start;  // subtract ASCII code of '0', which is 48
-    if (ch >= DEBUG && ch <= ERROR) {
+    if (ch >= DEBUG && ch <= EXCEPTION) {
       log_level = ch;
     }
   }
@@ -428,7 +429,7 @@ void common_log_init(void) {
 __attribute__((constructor)) void common_log_init(void) {
 #endif
 #else
-void common_log_init(void) {
+MS_CORE_API void common_log_init(void) {
 #endif
 #ifdef USE_GLOG
   // Do not use glog predefined log prefix

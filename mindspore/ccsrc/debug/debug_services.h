@@ -22,7 +22,6 @@
 
 #ifdef OFFLINE_DBG_MODE
 #include "base/float16.h"
-#include "debugger/offline_debug/offline_logger.h"
 #endif
 
 #include <math.h>
@@ -90,7 +89,9 @@ class DebugServices {
     bool hit;
     double_t actual_value;
     void Evaluate(double_t actualValue, std::string inequality_type) {
-      if (std::isnan(actualValue)) return;
+      if (std::isnan(actualValue)) {
+        return;
+      }
 
       actual_value = actualValue;
       // if cannot extract inequality type from watchpoint
@@ -126,16 +127,30 @@ class DebugServices {
     std::vector<parameter_t> parameter_list;
     size_t location = 0;
 
-    std::string FindQualifiedTensorName(const std::string &tensor_name) const {
-      std::string node_name = tensor_name.substr(0, tensor_name.find_first_of(':'));
+    std::string FindQualifiedTensorName(const std::string &tensor_name, unsigned const int &tensor_device_id,
+                                        unsigned const int &tensor_root_graph_id) const {
+      int indx = 0;
       for (auto check_node : check_node_list) {
         std::string w_name = std::get<0>(check_node);
         bool w_type = std::get<1>(check_node);
         auto found = w_name.find_last_of('/');
-        if (found != std::string::npos && w_name.substr(found + 1) == tensor_name) return w_name;
-        if ((w_type && (node_name == w_name || w_name == "*")) || (!w_type && node_name == w_name)) {
-          return w_name;
+        bool check_tensor_name = found != std::string::npos && w_name.substr(found + 1) == tensor_name;
+        bool check_node_name =
+          (w_type && (tensor_name == w_name || w_name == "*")) || (!w_type && tensor_name == w_name);
+        if (check_tensor_name || check_node_name) {
+          // online debugger only support single card
+          if (check_node_device_list.empty()) {
+            return w_name;
+          }
+          auto device_vec = std::get<1>(check_node_device_list[indx]);
+          auto root_graph_vec = std::get<1>(check_node_graph_list[indx]);
+          auto iter1 = std::find(device_vec.begin(), device_vec.end(), tensor_device_id);
+          auto iter2 = std::find(root_graph_vec.begin(), root_graph_vec.end(), tensor_root_graph_id);
+          if (iter1 != device_vec.end() && iter2 != root_graph_vec.end()) {
+            return w_name;
+          }
         }
+        indx++;
       }
       return {};
     }
@@ -150,17 +165,6 @@ class DebugServices {
              condition.type == SD_LT || condition.type == MAX_MIN_LT;
     }
 
-    bool min_max_enabled() const {
-      return condition.type == MAX_LT || condition.type == MAX_GT || condition.type == MIN_LT ||
-             condition.type == MIN_GT || condition.type == MAX_MIN_LT || condition.type == MAX_MIN_GT ||
-             (condition.type == INIT && (!parameter_list[1].disabled || !parameter_list[2].disabled)) ||
-             (condition.type == TOO_LARGE && (!parameter_list[1].disabled || !parameter_list[2].disabled)) ||
-             (condition.type == TOO_SMALL && (!parameter_list[1].disabled || !parameter_list[2].disabled));
-    }
-    // inf or nan related condition set
-    bool inf_nan_enabled() const {
-      return condition.type == HAS_INF || condition.type == HAS_NAN || condition.type == GENERAL_OVERFLOW;
-    }
     // mean or sd related condition set
     bool mean_sd_enabled() const {
       return condition.type == MEAN_LT || condition.type == MEAN_GT || condition.type == SD_LT ||
@@ -171,7 +175,6 @@ class DebugServices {
       return (condition.type == TOO_LARGE && !parameter_list[0].disabled) ||
              (condition.type == TOO_SMALL && !parameter_list[0].disabled);
     }
-    bool zero_percentage_enabled() const { return condition.type == ALL_ZERO || condition.type == INIT; }
 
     bool tensor_update_ratio_mean_enabled() const {
       return condition.type == CHANGE_TOO_LARGE || condition.type == CHANGE_TOO_SMALL;
@@ -276,8 +279,8 @@ class DebugServices {
                            partitioned_id *chunk_root_graph_id, std::vector<unsigned int> *device_id,
                            std::vector<unsigned int> *root_graph_id);
 
-  void AddWatchPointsToCheck(bool init_dbg_suspend, bool step_end, bool recheck, const std::string &tensor_name,
-                             const std::string &tensor_name_no_slot, bool *previous_iter_tensor_needed,
+  void AddWatchPointsToCheck(bool init_dbg_suspend, bool step_end, bool recheck,
+                             const std::shared_ptr<TensorData> &tensor, bool *previous_iter_tensor_needed,
                              std::string *qualified_tensor_name, std::vector<watchpoint_t> *watchpoints_to_check);
 
   void SetCheckWatchpointsResult(const int chunk_id, partitioned_names *chunk_names, partitioned_names *chunk_slots,
@@ -358,15 +361,10 @@ class DebugServices {
 
   bool IsWatchPointNodeInput(const std::string &w_name, const CNodePtr &kernel) const;
 #endif
-  void EmptyTensor();
 
   std::vector<std::shared_ptr<TensorData>> GetTensor() const;
 
   void AddAnalyzedTensorToCache(const bool recheck, const unsigned int id, const std::string &tensor_name);
-
-  uint32_t GetTensorLoaderIterNum() const;
-
-  void SetTensorLoaderIterNum(uint32_t iter_num);
 
   void EmptyCurrentTensor();
 
@@ -377,8 +375,6 @@ class DebugServices {
 #endif
 
   bool LoadNewTensor(const std::shared_ptr<TensorData> &tensor, bool keep_prev);
-
-  std::unordered_map<unsigned int, watchpoint_t> GetWatchpointTable();
 
   void ResetLoadedTensors();
 #ifdef ONLINE_DBG_MODE
@@ -400,7 +396,7 @@ class DebugServices {
 
   void MoveTensorCurrentToPrev(const std::string &tensor_name);
 
-  void ReleaseInUsedStatus(const std::string &tensor_name);
+  void AppendToCacheEvictQueue(const std::string &tensor_name);
 
   void SetNetName(std::string net_name);
 
@@ -428,7 +424,7 @@ class DebugServices {
   std::unordered_map<std::string, std::vector<std::string>> overflow_ops_;
   std::string net_name_;
   std::string dump_dir_;
-  bool is_sync_mode_;
+  bool is_sync_mode_{false};
 
   std::shared_ptr<TensorLoader> tensor_loader_;
 };

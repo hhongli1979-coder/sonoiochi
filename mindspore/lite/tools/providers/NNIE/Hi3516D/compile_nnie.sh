@@ -33,14 +33,12 @@ function Run_Build_x86() {
     cp ${nnie_code_path}/mindspore/mindspore/lite/tools/providers/NNIE/Hi3516D/libnnie_mapper.so ${hi3516d_release_path}/
     cp ${nnie_code_path}/mindspore/mindspore/lite/build/tools/converter/nnie/libmslite_nnie_converter.so ${hi3516d_release_path}/ || exit 1
     cp ${nnie_code_path}/mindspore/mindspore/lite/build/tools/converter/nnie/data_process/libmslite_nnie_data_process.so ${hi3516d_release_path}/ || exit 1
+    ms_config_file=${hi3516d_release_path}/../../converter/converter.cfg
+    echo "[registry]" > ${ms_config_file}
+    echo 'plugin_path=../providers/Hi3516D/libmslite_nnie_converter.so' >> ${ms_config_file}
 
     cd ${open_source_ms_path}/output/ || exit 1
     # remove unused static library
-    rm ./mindspore-lite-${version}-linux-x64/tools/converter/lib/libcrypto.a
-    rm ./mindspore-lite-${version}-linux-x64/tools/converter/lib/libmindspore_core.a
-    rm ./mindspore-lite-${version}-linux-x64/tools/converter/lib/libmindspore_gvar.a
-    rm ./mindspore-lite-${version}-linux-x64/tools/converter/lib/libprotobuf.a
-    rm ./mindspore-lite-${version}-linux-x64/tools/converter/lib/libsecurec.a
     echo "cp new nnie so to release pkg success"
     rm ${open_source_ms_path}/output/mindspore-lite-${version}-linux-x64.tar.gz
     tar -zcf ./mindspore-lite-${version}-linux-x64.tar.gz ./mindspore-lite-${version}-linux-x64/
@@ -87,6 +85,7 @@ function Run_Build_arm32() {
     cp ${nnie_code_path}/mindspore/mindspore/lite/build/tools/benchmark/benchmark ${open_source_ms_path}/output/mindspore-lite-${version}-linux-aarch32/tools/benchmark/ || exit 1
     cp ${nnie_code_path}/mindspore/mindspore/lite/build/tools/benchmark/nnie/libmslite_nnie.so ${hi3516d_release_path}/ || exit 1
     cp ${nnie_code_path}/mindspore/mindspore/lite/build/tools/benchmark/nnie_proposal/libmslite_proposal.so ${hi3516d_release_path}/ || exit 1
+    cp ${nnie_code_path}/mindspore/mindspore/lite/micro/example/hi3516d/libmicro_nnie.so ${hi3516d_release_path}/ || exit 1
     echo "cp new nnie so to release pkg success"
     cd ${open_source_ms_path}/output/ || exit 1
     rm ${open_source_ms_path}/output/mindspore-lite-${version}-linux-aarch32.tar.gz
@@ -138,7 +137,7 @@ else
   exit 1
 fi
 
-git clone https://${gitee_user_name}:${gitee_user_pass}@gitee.com/ms-incubator/mindspore.git -b ${branch_name}
+git clone https://${gitee_user_name}:${gitee_user_pass}@gitee.com/ms-incubator/mindspore.git -b ${branch_name} --single-branch
 if [[ $? -ne 0 ]]; then
   echo "git clone https://gitee.com/ms-incubator/mindspore.git -b ${branch_name} failed."
   exit 1

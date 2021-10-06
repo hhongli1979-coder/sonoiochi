@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -328,6 +328,9 @@ class Cell(Cell_):
         return tuple(res)
 
     def cast_inputs(self, inputs, dst_type):
+        """
+        Cast inputs to specified type.
+        """
         res = list()
         for item in inputs:
             if isinstance(item, tuple):
@@ -336,7 +339,7 @@ class Cell(Cell_):
                 res.append(self.cast(item, dst_type))
         return tuple(res)
 
-    def do_parameter_broadcast(self):
+    def _do_parameter_broadcast(self):
         if context.get_auto_parallel_context("parallel_mode") == ParallelMode.DATA_PARALLEL:
             if not self.parameter_broadcast_done:
                 _pynative_executor.parameter_broadcast(self, self.phase, self._auto_parallel_mode)
@@ -374,6 +377,16 @@ class Cell(Cell_):
                 f"The function construct needs {positional_args} positional argument and {default_args} default "
                 f"argument, but provided {len(inputs)}")
 
+    class CellGuard:
+        def __enter__(self):
+            _pynative_executor.set_lazy_build(True)
+            _pynative_executor.enter_cell()
+
+        def __exit__(self, exc_type, exc_val, exc_tb):
+            _pynative_executor.exit_cell()
+            if _pynative_executor.is_top_cell():
+                _pynative_executor.set_lazy_build(False)
+
     def __call__(self, *inputs, **kwargs):
         if self.__class__.construct is Cell.construct:
             logger.warning(f"The '{self.__class__}' does not override the method 'construct', "
@@ -392,7 +405,11 @@ class Cell(Cell_):
             return out
 
         # Run in PyNative mode.
-        self.do_parameter_broadcast()
+        if _pynative_executor.is_top_cell():
+            _pynative_executor.set_lazy_build(True)
+            # There many Casts in parameter_broadcast. Enable lazy_build and build faster.
+            self._do_parameter_broadcast()
+
         for item in inputs:
             if isinstance(item, numpy.ndarray):
                 raise TypeError("The cell inputs should not be numpy arrays.")
@@ -407,7 +424,17 @@ class Cell(Cell_):
                 cast_inputs = self._cast_mixed_precision_inputs(inputs, mstype.float32)
         if not cast_inputs:
             cast_inputs = inputs
-        output = self.run_construct(cast_inputs, kwargs)
+
+        with self.CellGuard():
+            try:
+                output = self.run_construct(cast_inputs, kwargs)
+            except Exception as err:
+                _pynative_executor.clear_res()
+                raise err
+
+        if _pynative_executor.is_top_cell():
+            _pynative_executor.execute_all_task()
+
         if isinstance(output, Parameter):
             output = output.data
         _pynative_executor.end_graph(self, output, *inputs, **kwargs)
@@ -671,6 +698,12 @@ class Cell(Cell_):
         return _cell_graph_executor(self, *new_inputs, phase=self.phase)
 
     def auto_parallel_compile_and_run(self):
+        """
+        Whether or not to execute compile and run.
+
+        Returns:
+            bool, `_auto_parallel_compile_and_run` value.
+        """
         return self._auto_parallel_compile_and_run
 
     def exec_checkpoint_graph(self):
@@ -860,6 +893,15 @@ class Cell(Cell_):
         return param_dict
 
     def parameters_broadcast_dict(self, recurse=True):
+        """
+        Gets the parameters broadcast dictionary of this cell.
+
+        Args:
+            recurse (bool): Whether contains the parameters of subcells. Default: True.
+
+        Returns:
+            OrderedDict, return parameters broadcast dictionary.
+        """
         param_dict = OrderedDict()
         for param in self.get_parameters(expand=recurse):
             if param.layerwise_parallel is False:
@@ -936,6 +978,9 @@ class Cell(Cell_):
             yield param
 
     def check_names(self):
+        """
+        Check the names of cell parameters.
+        """
         names = set("")
         for value, param in self.parameters_and_names():
             if param.name in names:
@@ -1081,6 +1126,11 @@ class Cell(Cell_):
         return cells
 
     def add_flags(self, **flags):
+        """
+        Add customized attributes for cell.
+
+        This method is also called when the cell class is instantiated and the class parameter 'flag' is set to True.
+        """
         if not hasattr(self, "_mindspore_flags"):
             self._mindspore_flags = {}
         self._mindspore_flags.update({**flags})
@@ -1088,6 +1138,9 @@ class Cell(Cell_):
         return self
 
     def add_flags_recursive(self, **flags):
+        """
+        If a cell contains child cells, this method can recursively customize attributes of all cells.
+        """
         self.add_flags(**flags)
         for cell in self.cells():
             cell.add_flags_recursive(**flags)
@@ -1098,6 +1151,9 @@ class Cell(Cell_):
             self._cell_init_args += str({**args})
 
     def get_flags(self):
+        """
+        Get the attributes of cell's flags.
+        """
         if not hasattr(self, "_mindspore_flags"):
             self._mindspore_flags = {}
         return self._mindspore_flags
@@ -1130,29 +1186,29 @@ class Cell(Cell_):
         self._add_init_args(**flags)
         return self
 
-    def set_acc(self, acc_type):
+    def set_boost(self, boost_type):
         """
         In order to improve the network performance, configure the network auto enable to
         accelerate the algorithm in the algorithm library.
 
-        If `acc_type is not in the algorithm library`, Please view the algorithm in the algorithm library
+        If `boost_type is not in the algorithm library`, Please view the algorithm in the algorithm library
         through `algorithm library`.
 
         Note:
             Some acceleration algorithms may affect the accuracy of the network, please choose carefully.
 
         Args:
-            acc_type (str): accelerate algorithm.
+            boost_type (str): accelerate algorithm.
 
         Returns:
             Cell, the cell itself.
 
         Raises:
-            ValueError: If acc_type is not in the algorithm library.
+            ValueError: If boost_type is not in the algorithm library.
         """
-        if acc_type not in ("less_bn",):
-            raise ValueError("The acc_type is not in the algorithm library.")
-        flags = {"less_bn": acc_type == "less_bn"}
+        if boost_type not in ("less_bn",):
+            raise ValueError("The boost_type is not in the algorithm library.")
+        flags = {"less_bn": boost_type == "less_bn"}
         self.add_flags_recursive(**flags)
         return self
 
@@ -1295,7 +1351,7 @@ class Cell(Cell_):
                 self._scope = prefix
             elif not self._scope.startswith(prefix):
                 self._scope = prefix + self._scope
-        elif not self._scope is None and self._scope.startswith(prefix):
+        elif self._scope is not None and self._scope.startswith(prefix):
             self._scope = self._scope[len(prefix):]
 
     def _mp_comm_recompute(self, mp_comm_recompute=True):
@@ -1307,6 +1363,13 @@ class Cell(Cell_):
                 value.add_prim_attr("recompute_comm_op", mp_comm_recompute)
         for cell in self.cells():
             cell._mp_comm_recompute(mp_comm_recompute)
+
+    def _parallel_optimizer_comm_recompute(self, parallel_optimizer_comm_recompute=False):
+        """
+        Set the parallel optimizer communication in cell recomputed.
+        """
+        for param in self.trainable_params():
+            param.parallel_optimizer_comm_recompute = parallel_optimizer_comm_recompute
 
     def _recompute(self, mode=True, output_recompute=False):
         """
@@ -1342,25 +1405,31 @@ class Cell(Cell_):
               primitive is subject to the recompute api of the primitive.
             - The interface can be configured only once.
               Therefore, when the parent cell is configured, the child cell should not be configured.
-            - When the memory remains after applying the recompute, configuring 'mp_comm_recompute=True'
+            - When the memory remains after applying the recompute, configuring 'mp_comm_recompute=False'
               to improve performance if necessary.
+            - When the memory still not enough after applying the recompute, configuring
+              'parallel_optimizer_comm_recompute=True' to save more memory if necessary.
+              Cells in the same fusion group should has the same parallel_optimizer_comm_recompute configures.
 
         Args:
             mp_comm_recompute (bool): Specifies whether the model parallel communication operators
-        in the cell are recomputed in auto parallel or semi auto parallel mode. Default: True.
+                in the cell are recomputed in auto parallel or semi auto parallel mode. Default: True.
             parallel_optimizer_comm_recompute (bool): Specifies whether the communication operator allgathers
-        introduced by optimizer shard are recomputed in auto parallel or semi auto parallel mode. Default: False.
+                introduced by optimizer shard are recomputed in auto parallel or semi auto parallel mode.
+                Default: False.
         """
         self._recompute()
         if 'mp_comm_recompute' in kwargs.keys():
             self._mp_comm_recompute(kwargs['mp_comm_recompute'])
         if 'parallel_optimizer_comm_recompute' in kwargs.keys():
-            raise ValueError("Currently, the communication operator allgathers introduced by optimizer shard "
-                             "are not support recomputation")
+            if kwargs['parallel_optimizer_comm_recompute'] and context.get_auto_parallel_context("pipeline_stages") > 1:
+                raise ValueError("Currently, the communication operator allgathers introduced by optimizer shard "
+                                 "are not support recomputation in pipeline parallel.")
+            self._parallel_optimizer_comm_recompute(kwargs['parallel_optimizer_comm_recompute'])
+
         for key, _ in kwargs.items():
             if key not in ('mp_comm_recompute', 'parallel_optimizer_comm_recompute'):
                 raise ValueError("Recompute keyword %s is not recognized!" % key)
-
 
     def infer_param_pipeline_stage(self):
         """

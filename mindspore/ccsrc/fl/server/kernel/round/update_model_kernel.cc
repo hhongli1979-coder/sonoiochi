@@ -157,14 +157,31 @@ ResultCode UpdateModelKernel::UpdateModel(const schema::RequestUpdateModel *upda
   PBMetadata device_metas = DistributedMetadataStore::GetInstance().GetMetadata(kCtxDeviceMetas);
   FLIdToDeviceMeta fl_id_to_meta = device_metas.device_metas();
   std::string update_model_fl_id = update_model_req->fl_id()->str();
-  MS_LOG(INFO) << "Update model for fl id " << update_model_fl_id;
-  if (fl_id_to_meta.fl_id_to_meta().count(update_model_fl_id) == 0) {
-    std::string reason = "devices_meta for " + update_model_fl_id + " is not set. Please retry later.";
-    BuildUpdateModelRsp(
-      fbb, schema::ResponseCode_OutOfTime, reason,
-      std::to_string(LocalMetaStore::GetInstance().value<uint64_t>(kCtxIterationNextRequestTimestamp)));
-    MS_LOG(ERROR) << reason;
-    return ResultCode::kSuccessAndReturn;
+  MS_LOG(INFO) << "UpdateModel for fl id " << update_model_fl_id;
+  if (ps::PSContext::instance()->encrypt_type() != ps::kPWEncryptType) {
+    if (fl_id_to_meta.fl_id_to_meta().count(update_model_fl_id) == 0) {
+      std::string reason = "devices_meta for " + update_model_fl_id + " is not set. Please retry later.";
+      BuildUpdateModelRsp(
+        fbb, schema::ResponseCode_OutOfTime, reason,
+        std::to_string(LocalMetaStore::GetInstance().value<uint64_t>(kCtxIterationNextRequestTimestamp)));
+      MS_LOG(ERROR) << reason;
+      return ResultCode::kSuccessAndReturn;
+    }
+  } else {
+    std::vector<std::string> get_secrets_clients;
+#ifdef ENABLE_ARMOUR
+    mindspore::armour::CipherMetaStorage cipher_meta_storage;
+    cipher_meta_storage.GetClientListFromServer(fl::server::kCtxGetSecretsClientList, &get_secrets_clients);
+#endif
+    if (find(get_secrets_clients.begin(), get_secrets_clients.end(), update_model_fl_id) ==
+        get_secrets_clients.end()) {  // the client not in get_secrets_clients
+      std::string reason = "fl_id: " + update_model_fl_id + " is not in get_secrets_clients. Please retry later.";
+      BuildUpdateModelRsp(
+        fbb, schema::ResponseCode_OutOfTime, reason,
+        std::to_string(LocalMetaStore::GetInstance().value<uint64_t>(kCtxIterationNextRequestTimestamp)));
+      MS_LOG(ERROR) << reason;
+      return ResultCode::kSuccessAndReturn;
+    }
   }
 
   size_t data_size = fl_id_to_meta.fl_id_to_meta().at(update_model_fl_id).data_size();
@@ -214,7 +231,7 @@ std::map<std::string, UploadData> UpdateModelKernel::ParseFeatureMap(
   std::map<std::string, UploadData> feature_map;
   auto fbs_feature_map = update_model_req->feature_map();
   MS_ERROR_IF_NULL_W_RET_VAL(fbs_feature_map, feature_map);
-  for (size_t i = 0; i < fbs_feature_map->size(); i++) {
+  for (uint32_t i = 0; i < fbs_feature_map->size(); i++) {
     std::string weight_full_name = fbs_feature_map->Get(i)->weight_fullname()->str();
     float *weight_data = const_cast<float *>(fbs_feature_map->Get(i)->data()->data());
     size_t weight_size = fbs_feature_map->Get(i)->data()->size() * sizeof(float);

@@ -61,13 +61,26 @@ def delete_profiling_files():
 
 def confirm_cpuutil(num_pipeline_ops):
     """
-    Confirm CPU utilization JSON file when <num_pipeline_ops> are in the pipeline
+    Confirm CPU utilization JSON file with <num_pipeline_ops> in the pipeline
     """
     with open(CPU_UTIL_FILE) as file1:
         data = json.load(file1)
         op_info = data["op_info"]
         # Confirm <num_pipeline_ops>+1 ops in CPU util file (including op_id=-1 for monitor thread)
         assert len(op_info) == num_pipeline_ops + 1
+
+
+def confirm_ops_in_pipeline(num_ops, op_list):
+    """
+    Confirm pipeline JSON file with <num_ops> are in the pipeline and the given list of ops
+    """
+    with open(PIPELINE_FILE) as file1:
+        data = json.load(file1)
+        op_info = data["op_info"]
+        # Confirm ops in pipeline file
+        assert len(op_info) == num_ops
+        for i in range(num_ops):
+            assert op_info[i]["op_type"] in op_list
 
 
 def test_profiling_simple_pipeline():
@@ -178,9 +191,9 @@ def test_profiling_inline_ops_pipeline1():
 
     try:
         num_iter = 0
-        # Note: Do not explicitly set num_epochs argument in create_tuple_iterator() call
+        # Note: set num_epochs=2 in create_tuple_iterator(), so that EpochCtrl op is added to the pipeline
         # Here i refers to index, d refers to data element
-        for i, d in enumerate(data3.create_tuple_iterator(output_numpy=True)):
+        for i, d in enumerate(data3.create_tuple_iterator(num_epochs=2, output_numpy=True)):
             num_iter += 1
             t = d
             assert i == t[0][0]
@@ -313,7 +326,7 @@ def test_profiling_basic_pipeline():
 
     try:
         num_iter = 0
-        # Note: If create_tuple_iterator() is called with num_epochs>1, then EpochCtrlOp is added to the pipeline
+        # Note: If create_dict_iterator() is called with num_epochs>1, then EpochCtrlOp is added to the pipeline
         for _ in data1.create_dict_iterator(num_epochs=2):
             num_iter += 1
 
@@ -366,7 +379,7 @@ def test_profiling_cifar10_pipeline():
 
     try:
         num_iter = 0
-        # Note: If create_tuple_iterator() is called with num_epochs=1, then EpochCtrlOp is NOT added to the pipeline
+        # Note: If create_dict_iterator() is called with num_epochs=1, then EpochCtrlOp is NOT added to the pipeline
         for _ in data1.create_dict_iterator(num_epochs=1):
             num_iter += 1
 
@@ -397,26 +410,6 @@ def test_profiling_cifar10_pipeline():
         delete_profiling_files()
 
 
-def confirm_3ops_in_pipeline():
-    with open(PIPELINE_FILE) as file1:
-        data = json.load(file1)
-        op_info = data["op_info"]
-        # Confirm 3 ops in pipeline file
-        assert len(op_info) == 3
-        for i in range(3):
-            assert op_info[i]["op_type"] in ("GeneratorOp", "BatchOp", "EpochCtrlOp")
-
-
-def confirm_2ops_in_pipeline():
-    with open(PIPELINE_FILE) as file1:
-        data = json.load(file1)
-        op_info = data["op_info"]
-        # Confirm 2 ops in pipeline file
-        assert len(op_info) == 2
-        for i in range(2):
-            assert op_info[i]["op_type"] in ("GeneratorOp", "BatchOp")
-
-
 def test_profiling_seq_pipelines_epochctrl3():
     """
     Test with these 2 sequential pipelines:
@@ -433,26 +426,25 @@ def test_profiling_seq_pipelines_epochctrl3():
     try:
         # Test A - Call create_dict_iterator with num_epochs>1
         num_iter = 0
-        # Note: If create_tuple_iterator() is called with num_epochs>1, then EpochCtrlOp is added to the pipeline
+        # Note: If create_dict_iterator() is called with num_epochs>1, then EpochCtrlOp is added to the pipeline
         for _ in data1.create_dict_iterator(num_epochs=2):
             num_iter += 1
         assert num_iter == 2
 
-        confirm_3ops_in_pipeline()
+        # Confirm pipeline file and CPU util file each have 3 ops
+        confirm_ops_in_pipeline(3, ["GeneratorOp", "BatchOp", "EpochCtrlOp"])
         confirm_cpuutil(3)
 
         # Test B - Call create_dict_iterator with num_epochs=1
         num_iter = 0
-        # Note: If create_tuple_iterator() is called with num_epochs=1,
+        # Note: If create_dict_iterator() is called with num_epochs=1,
         # then EpochCtrlOp should not be NOT added to the pipeline
         for _ in data1.create_dict_iterator(num_epochs=1):
             num_iter += 1
         assert num_iter == 2
 
-        # confirm_2ops_in_pipeline()
-        # MD BUG: Confirm pipeline file is not changed and wrongly still has 3 ops
-        confirm_3ops_in_pipeline()
-        # Confirm CPU util file has correct number of ops
+        # Confirm pipeline file and CPU util file each have 2 ops
+        confirm_ops_in_pipeline(2, ["GeneratorOp", "BatchOp"])
         confirm_cpuutil(2)
 
     except Exception as error:
@@ -478,26 +470,25 @@ def test_profiling_seq_pipelines_epochctrl2():
     try:
         # Test A - Call create_dict_iterator with num_epochs=1
         num_iter = 0
-        # Note: If create_tuple_iterator() is called with num_epochs=1, then EpochCtrlOp is NOT added to the pipeline
+        # Note: If create_dict_iterator() is called with num_epochs=1, then EpochCtrlOp is NOT added to the pipeline
         for _ in data2.create_dict_iterator(num_epochs=1):
             num_iter += 1
         assert num_iter == 4
 
-        confirm_2ops_in_pipeline()
+        # Confirm pipeline file and CPU util file each have 2 ops
+        confirm_ops_in_pipeline(2, ["GeneratorOp", "BatchOp"])
         confirm_cpuutil(2)
 
         # Test B - Call create_dict_iterator with num_epochs>1
         num_iter = 0
-        # Note: If create_tuple_iterator() is called with num_epochs>1,
+        # Note: If create_dict_iterator() is called with num_epochs>1,
         # then EpochCtrlOp should be added to the pipeline
         for _ in data2.create_dict_iterator(num_epochs=2):
             num_iter += 1
         assert num_iter == 4
 
-        # confirm_3ops_in_pipeline()
-        # MD BUG: Confirm pipeline file is not changed and wrongly still has 2 ops
-        confirm_2ops_in_pipeline()
-        # Confirm CPU util file has correct number of ops
+        # Confirm pipeline file and CPU util file each have 3 ops
+        confirm_ops_in_pipeline(3, ["GeneratorOp", "BatchOp", "EpochCtrlOp"])
         confirm_cpuutil(3)
 
     except Exception as error:
@@ -527,7 +518,8 @@ def test_profiling_seq_pipelines_repeat():
             num_iter += 1
         assert num_iter == 4
 
-        confirm_2ops_in_pipeline()
+        # Confirm pipeline file and CPU util file each have 2 ops
+        confirm_ops_in_pipeline(2, ["GeneratorOp", "BatchOp"])
         confirm_cpuutil(2)
 
         # Test B - Add repeat op to pipeline.  Call create_dict_iterator with 3 ops in pipeline
@@ -537,10 +529,8 @@ def test_profiling_seq_pipelines_repeat():
             num_iter += 1
         assert num_iter == 20
 
-        # confirm_3ops_in_pipeline()
-        # MD BUG: Confirm pipeline file is not changed and wrongly still has 2 ops
-        confirm_2ops_in_pipeline()
-        # Confirm CPU util file has correct number of ops
+        # Confirm pipeline file and CPU util file each have 3 ops
+        confirm_ops_in_pipeline(3, ["GeneratorOp", "BatchOp", "RepeatOp"])
         confirm_cpuutil(3)
 
     except Exception as error:

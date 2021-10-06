@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -31,6 +31,7 @@
 #include "ir/func_graph_cloner.h"
 #include "pipeline/jit/resource.h"
 #include "frontend/optimizer/ad/adjoint.h"
+#include "frontend/optimizer/ad/pynative_dfunctor.h"
 #include "frontend/operator/ops.h"
 #include "debug/trace.h"
 #include "utils/utils.h"
@@ -65,6 +66,8 @@ class DFunctor : public std::enable_shared_from_this<DFunctor> {
 
   // Clear resources.
   static void Clear();
+
+  friend class PynativeDFunctor;
 
  private:
   // Map one morphism.
@@ -186,8 +189,6 @@ FuncGraphPtr KPrim::BpropToK(const T &primal, const FuncGraphPtr &bprop_fg, cons
   MS_EXCEPTION_IF_NULL(bprop_fg);
   CheckBprop(bprop_fg, primal->ToString());
 
-  auto debug_info = std::make_shared<GraphDebugInfo>();
-  debug_info->set_name(primal->ToString());
   FuncGraphPtr cloned_bprop_fg;
   {
     PrimalAttrGuard primal_attr_guard(primal_attrs);
@@ -196,21 +197,32 @@ FuncGraphPtr KPrim::BpropToK(const T &primal, const FuncGraphPtr &bprop_fg, cons
   }
   MS_EXCEPTION_IF_NULL(cloned_bprop_fg);
 
+  GraphDebugInfoPtr debug_info = nullptr;
+  {
+    TraceGuard guard(std::make_shared<TraceCopy>(bprop_fg->debug_info()));
+    debug_info = std::make_shared<GraphDebugInfo>();
+  }
+  if (debug_info->trace_info() != nullptr && debug_info->trace_info()->debug_info() != nullptr) {
+    debug_info->trace_info()->debug_info()->set_name(primal->ToString());
+  }
   cloned_bprop_fg->debug_info()->set_name("");
   cloned_bprop_fg->debug_info()->set_trace_info(std::make_shared<TraceGradBprop>(debug_info));
 
   // Make sure (out, dout) provided.
   if (cloned_bprop_fg->parameters().size() < 2) {
-    MS_LOG(EXCEPTION) << "Primitive or Cell " << primal->ToString()
-                      << " bprop requires out and dout at least, but only got " << cloned_bprop_fg->parameters().size()
-                      << " params. NodeInfo: " << trace::GetDebugInfo(cloned_bprop_fg->debug_info());
+    MS_LOG(EXCEPTION)
+      << "The function 'bprop' of Primitive or Cell requires at least 2 params 'out' and 'dout', but got only "
+      << cloned_bprop_fg->parameters().size() << ".\n"
+      << trace::GetDebugInfo(cloned_bprop_fg->debug_info());
   }
   AnfNodePtr bout = BuildOutput(cloned_bprop_fg, current_primal_fg);
   cloned_bprop_fg->set_output(bout);
 
   FuncGraphPtr outer = nullptr;
   {
-    TraceGuard guard(std::make_shared<TraceGradFprop>(debug_info));
+    auto outer_debug_info = std::make_shared<GraphDebugInfo>();
+    outer_debug_info->set_name(primal->ToString());
+    TraceGuard guard(std::make_shared<TraceGradFprop>(outer_debug_info));
     outer = std::make_shared<FuncGraph>();
     (void)outer->transforms().emplace("primal", FuncGraphTransform(primal));
     outer->set_output(NewValueNode(kNone));
@@ -256,6 +268,16 @@ FuncGraphPtr KPrim::BpropToK(const T &primal, const FuncGraphPtr &bprop_fg, cons
   outer->set_output(outer->NewCNode({NewValueNode(prim::kPrimMakeTuple), out_value, NewValueNode(cloned_bprop_fg)}));
   return BasicClone(outer);
 }
+
+// Handle bprob of op which input dtype is real number and output dtype is complex number.
+// If the dtype of a gradient(din) is complex number and the input of that is real number,
+// only the real part of the gradient make sense in back propagate. So we handle it by
+// insert a Real() ops after the gradient.
+// input: AnfNode with input of op which input dtype is real number and output dtype is complex number.
+// din: CNodePtr with gradient of input.
+// fg: Funcgraph witch input and din belong to.
+// return: New din with inserted real op if necessarily.
+AnfNodePtr HandleRealToComplex(const AnfNodePtr &input, const CNodePtr &din, FuncGraphPtr fg);
 }  // namespace ad
 }  // namespace mindspore
 

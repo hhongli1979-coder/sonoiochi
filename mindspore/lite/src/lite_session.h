@@ -28,6 +28,7 @@
 #include "include/lite_session.h"
 #include "include/model.h"
 #include "src/inner_context.h"
+#include "src/runtime/runtime_allocator.h"
 #include "schema/model_generated.h"
 #include "src/executor.h"
 #include "src/tensor.h"
@@ -98,8 +99,6 @@ class LiteSession : public session::LiteSession {
 
   void InitGraphInOutTensorsMap(const lite::Model *model);
 
-  int IsolateOutputTensor();
-
   void InitGraphInputTensors(const lite::Model *model);
 
   void InitGraphInputMSTensors();
@@ -116,20 +115,36 @@ class LiteSession : public session::LiteSession {
 
   int ResizeInputs(const std::vector<mindspore::tensor::MSTensor *> &inputs, const std::vector<std::vector<int>> &dims);
 
-  int PrepareKernels(Model *model, bool use_mindrt_run);
+  int SetAllocatorForDelegateKernels(const kernel::LiteKernel *kernel);
+
+  int PrepareKernels(Model *model);
 
   static int ReSizeKernels(const std::vector<kernel::LiteKernel *> &kernels);
 
   static void FreePackOpWeight(const std::vector<kernel::LiteKernel *> &kernels);
 
  private:
+  int PreCheck(Model *model);
+
+  int InitExecutor();
+
   void ResetInputsShape(const std::vector<std::vector<int>> &dims);
 
   int InitGPURuntime();
 
-  bool IfUseMindrtExecutor();
-
+ private:
+  int IsolateOutputTensor();
   bool IsIsolatedSubGraph(kernel::LiteKernel *kernel);
+  std::unordered_map<Tensor *, Tensor *> isolate_graph_output_map_; /* <calculate-tensor,  graph-output-tensor> */
+  std::unordered_map<Tensor *, Tensor *> isolate_input_map_;        /* <calculate-tensor,  src-subgraph-input-tensor> */
+
+ private:
+  int RuntimeAllocatorInit();
+  int RuntimeAllocatorSetData();
+  void RuntimeAllocatorInitGraphOutput();
+  void RuntimeAllocatorInitSubgraph();
+  virtual int RuntimeAllocatorValid();
+  RuntimeAllocatorPtr runtime_allocator_ = nullptr;
 
  protected:
   InnerContext *context_ = nullptr;
@@ -150,18 +165,20 @@ class LiteSession : public session::LiteSession {
   std::vector<std::string> output_tensor_names_;
   // graph output tensor name -- output tensor
   std::unordered_map<std::string, mindspore::tensor::MSTensor *> output_tensor_map_;
-  std::unordered_map<Tensor *, Tensor *> graph_output_map_; /* <calculate-tensor,  graph-output-tensor> */
+
   Executor *executor_ = nullptr;
   Model *model_ = nullptr;
   std::atomic<bool> is_running_ = {false};
   bool is_train_session_ = false;
   friend class TransferSession;
 #if GPU_OPENCL
-  opencl::OpenCLRuntimeWrapper *opencl_runtime_wrapper_{nullptr};
+  opencl::OpenCLRuntimeInnerWrapper *opencl_runtime_wrapper_{nullptr};
 #endif
+  int is_infershape_{RET_ERROR};
+  bool is_control_flow_ = false;
   std::unique_ptr<SchedulerCb> sched_cb_;
   std::shared_ptr<Delegate> delegate_ = nullptr;
-  DeviceType delegate_device_type_;  // only valid when delegate_ is not null
+  int delegate_device_type_ = -1;  // -1: not specified; 0: CPU; 1: GPU; 2: NPU
   std::map<std::string, TypeId> *execution_plan_ = nullptr;
 };
 }  // namespace lite
