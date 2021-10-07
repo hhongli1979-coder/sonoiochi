@@ -15,7 +15,7 @@ function Run_Converter() {
     mkdir -p ${ms_models_path}
 
     # Prepare the config file list
-    local npu_cfg_file_list=("$models_npu_config" "$models_npu_weightquant_config")
+    local npu_cfg_file_list=("$models_caffe_config" "$models_onnx_config" "$models_mindspore_config" "$models_tflite_awaretraining_config")
     # Convert models:
     # $1:cfgFileList; $2:inModelPath; $3:outModelPath; $4:logFile; $5:resultFile;
     Convert "${npu_cfg_file_list[*]}" $models_path $ms_models_path $run_converter_log_file $run_converter_result_file $npu_fail_not_return
@@ -24,7 +24,7 @@ function Run_Converter() {
 # Run on npu platform:
 function Run_npu() {
     # Prepare the config file list
-    local npu_cfg_file_list=("$models_npu_config" "$models_npu_fp16_config" "$models_npu_weightquant_config")
+    local npu_cfg_file_list=("$models_caffe_config" "$models_onnx_config" "$models_mindspore_config" "$models_tflite_awaretraining_config")
     # Run converted models:
     # $1:cfgFileList; $2:modelPath; $3:dataPath; $4:logFile; $5:resultFile; $6:platform; $7:processor; $8:phoneId;
     Run_Benchmark "${npu_cfg_file_list[*]}" . '/data/local/tmp' $run_npu_log_file $run_benchmark_result_file 'arm64' 'NPU' $device_id $npu_fail_not_return
@@ -70,9 +70,15 @@ IFS="-" read -r -a file_name_array <<< "$file_name"
 version=${file_name_array[2]}
 
 # Set models config filepath
-models_npu_config=${basepath}/../config/models_npu.cfg
-models_npu_fp16_config=${basepath}/../config/models_npu_fp16.cfg
-models_npu_weightquant_config=${basepath}/../config/models_npu_weightquant_8bit.cfg
+# models_npu_config=${basepath}/../config/models_npu.cfg
+# models_npu_fp16_config=${basepath}/../config/models_npu_fp16.cfg
+# models_npu_weightquant_config=${basepath}/../config/models_npu_weightquant_8bit.cfg
+models_tflite_config=${basepath}/../config/models_tflite.cfg
+models_tf_config=${basepath}/../config/models_tf.cfg
+models_caffe_config=${basepath}/../config/models_caffe.cfg
+models_tflite_awaretraining_config=${basepath}/../config/models_tflite_awaretraining.cfg
+models_onnx_config=${basepath}/../config/models_onnx.cfg
+models_mindspore_config=${basepath}/../config/models_mindspore.cfg
 
 ms_models_path=${basepath}/ms_models
 
@@ -121,7 +127,7 @@ if [[ $backend == "all" || $backend == "npu" || $backend == "npu_fp32" ]]; then
     # Run on npu
     echo "start Run npu ..."
     Run_npu
-    Run_npu_status=$?
+    #Run_npu_status=$?
     # Run_npu_PID=$!
     # sleep 1
 fi
@@ -129,11 +135,11 @@ fi
 if [[ $backend == "all" || $backend == "npu" || $backend == "npu_fp32" ]]; then
     # wait ${Run_npu_PID}
     # Run_npu_status=$?
-    if [[ ${Run_npu_status} != 0 ]];then
-        echo "Run_npu failed"
+    # if [[ ${Run_npu_status} != 0 ]];then
+        # echo "Run_npu failed"
         cat ${run_npu_log_file}
-        isFailed=1
-    fi
+        # isFailed=1
+    # fi
 fi
 
 echo "Run_npu ended"

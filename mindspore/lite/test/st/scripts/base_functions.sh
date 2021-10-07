@@ -151,6 +151,10 @@ function Run_Benchmark() {
       echo "Benchmarking ${model_name} $6 $7 ......"
       # adjust benchmark mode
       benchmark_mode="calib"
+      if [[ $6 == "arm64" && $7 == "NPU" && $input_shapes != "" ]]; then
+        run_result="$6_$7_${mode}: ${model_file##*/} need reshape"; echo ${run_result} >> $5
+        continue;
+      fi
       # adjust precision mode
       mode="fp32"
       if [[ ${cfg_file_name} =~ "fp16" ]]; then
@@ -263,9 +267,9 @@ function Run_Benchmark() {
 # Print start msg before run testcase
 function MS_PRINT_TESTCASE_START_MSG() {
     echo ""
-    echo -e "----------------------------------------------------------------------------------------------------------------------------------------"
-    echo -e "env                    Testcase                                                                                                Result   "
-    echo -e "---                    --------                                                                                                ------   "
+    echo -e "-----------------------------------------------------------------------------------------------------------------------------------"
+    echo -e "env                        Testcase                                                                                           Result   "
+    echo -e "---                             --------                                                                                                ------   "
 }
 
 # Print start msg after run testcase
