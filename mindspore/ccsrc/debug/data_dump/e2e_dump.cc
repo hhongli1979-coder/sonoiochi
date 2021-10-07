@@ -125,6 +125,25 @@ void E2eDump::DumpOutputImpl(const CNodePtr &node, bool trans_flag, const std::s
   }
 }
 
+void E2eDump::DumpMsVersion(const std::string &dump_path) {
+  auto dir_path = Common::CreatePrefixPath(dump_path);
+  if (!dir_path.has_value()) {
+    MS_LOG(EXCEPTION) << "Failed at GetRealPath for " << dump_path;
+  }
+  MS_LOG(INFO) << "Created dump version.txt in " << dir_path.value();
+
+  ChangeFileMode(dir_path.value(), S_IWUSR);
+
+  std::ofstream ofs(dir_path.value());
+  if (!ofs.is_open()) {
+    MS_LOG(ERROR) << "Open file '" << dir_path.value() << "' failed!" << ErrnoToString(errno);
+    return;
+  }
+  ofs << MSVERSION;
+  ofs.close();
+  ChangeFileMode(dir_path.value(), S_IRUSR);
+}
+
 void E2eDump::DumpInput(const session::KernelGraph *graph, const std::string &dump_path, const Debugger *debugger) {
   MS_EXCEPTION_IF_NULL(graph);
   auto &dump_json_parser = DumpJsonParser::GetInstance();
@@ -321,13 +340,19 @@ void E2eDump::DumpData(const session::KernelGraph *graph, uint32_t rank_id, cons
   MS_EXCEPTION_IF_NULL(graph);
   bool success = false;
   auto &dump_json_parser = DumpJsonParser::GetInstance();
+  std::string path = dump_json_parser.path();
+  if (path.back() != '/') {
+    path += "/";
+  }
   uint32_t graph_id = graph->graph_id();
 
   if (dump_json_parser.GetIterDumpFlag()) {
     MS_LOG(INFO) << "Start e2e dump. Current iteration is " << dump_json_parser.cur_dump_iter();
     MS_LOG(INFO) << "Current graph id is " << graph_id;
     std::string dump_path = GenerateDumpPath(graph_id, rank_id);
+    std::string dump_version_file = path + "version.txt";
 
+    DumpMsVersion(dump_version_file);
     DumpInput(graph, dump_path, debugger);
     DumpOutput(graph, dump_path, debugger);
     DumpParametersAndConst(graph, dump_path, debugger);

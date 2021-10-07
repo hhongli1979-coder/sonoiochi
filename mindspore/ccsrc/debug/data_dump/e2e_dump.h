@@ -48,6 +48,8 @@ class E2eDump {
 
   static bool isDatasetGraph(const session::KernelGraph *graph);
 
+  static void DumpMsVersion(const std::string &dump_path);
+
   // Dump data when task error.
   static void DumpInputImpl(const CNodePtr &node, bool trans_flag, const std::string &dump_path,
                             std::string *kernel_name, const Debugger *debugger);
