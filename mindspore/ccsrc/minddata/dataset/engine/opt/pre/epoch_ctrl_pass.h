@@ -68,6 +68,12 @@ class EpochCtrlPass : public IRTreePass {
     /// \return Status The status code returned
     Status VisitAfter(std::shared_ptr<TransferNode> node, bool *const modified) override;
 
+    /// \brief Register the MultiDeviceTransferNode for further action.
+    /// \param[in] node The node being visited
+    /// \param[in, out] modified Indicator if the node was changed at all
+    /// \return Status The status code returned
+    Status VisitAfter(std::shared_ptr<MultiTransferNode> node, bool *const modified) override;
+
     /// \brief Getter
     std::shared_ptr<DatasetNode> injection_point() { return injection_point_; }
 

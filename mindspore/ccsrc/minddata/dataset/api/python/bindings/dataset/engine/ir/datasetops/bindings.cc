@@ -28,6 +28,7 @@
 #include "minddata/dataset/engine/ir/datasetops/dataset_node.h"
 #include "minddata/dataset/engine/ir/datasetops/filter_node.h"
 #include "minddata/dataset/engine/ir/datasetops/map_node.h"
+#include "minddata/dataset/engine/ir/datasetops/multi_transfer_node.h"
 #include "minddata/dataset/engine/ir/datasetops/project_node.h"
 #include "minddata/dataset/engine/ir/datasetops/rename_node.h"
 #include "minddata/dataset/engine/ir/datasetops/repeat_node.h"
@@ -200,6 +201,19 @@ PYBIND_REGISTER(MapNode, 2, ([](const py::module *m) {
                         std::vector<std::shared_ptr<DSCallback>>(py_callbacks.begin(), py_callbacks.end()));
                       THROW_IF_ERROR(map->ValidateParams());
                       return map;
+                    }));
+                }));
+
+PYBIND_REGISTER(MultiTransferNode, 2, ([](const py::module *m) {
+                  (void)py::class_<MultiTransferNode, DatasetNode, std::shared_ptr<MultiTransferNode>>(
+                    *m, "MultiTransferNode", "to create a MultiTransferNode")
+                    .def(py::init([](std::shared_ptr<DatasetNode> self, std::vector<std::string> queue_names,
+                                     std::vector<std::string> device_types, std::vector<int32_t> device_ids,
+                                     bool send_epoch_end, int32_t total_batch) {
+                      auto transfer = std::make_shared<MultiTransferNode>(self, queue_names, device_types, device_ids,
+                                                                          send_epoch_end, total_batch);
+                      THROW_IF_ERROR(transfer->ValidateParams());
+                      return transfer;
                     }));
                 }));
 

@@ -10,6 +10,10 @@ endif()
 
 add_subdirectory(cache)
 
+if(ENABLE_MDQ)
+    add_subdirectory(multi_device_queue)
+endif()
+
 if(ENABLE_TDTQUE)
     add_subdirectory(tdt)
 endif()
@@ -49,6 +53,9 @@ add_dependencies(engine engine-datasetops
                     engine-cache-client
                     engine-datasetops-mapop
                     )
+if(ENABLE_MDQ)
+    add_dependencies(engine engine-multi-device-queue-server)
+endif()
 
 if(NOT ENABLE_SECURITY)
     add_dependencies(engine engine-perf)

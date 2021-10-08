@@ -20,6 +20,7 @@
 #include <ostream>
 #include <sstream>
 #include <string>
+#include <vector>
 
 #include <nlohmann/json.hpp>
 
@@ -111,6 +112,14 @@ class ConfigManager {
   /// getter function
   /// \return auto_num_workers_
   bool auto_num_workers() const { return auto_num_workers_; }
+
+  /// getter function
+  /// \return dataset_strategy_
+  std::vector<std::vector<int32_t>> dataset_strategy() const { return dataset_strategy_; }
+
+  // setter function
+  // @param dataset_strategy - The setting to apply to the config
+  void set_dataset_strategy(std::vector<std::vector<int32_t>> dataset_strategy);
 
   // setter function
   // @param num_parallel_workers - The setting to apply to the config
@@ -254,6 +263,7 @@ class ConfigManager {
   uint32_t callback_timout_;
   std::string cache_host_;
   int32_t cache_port_;
+  std::vector<std::vector<int32_t>> dataset_strategy_;
   int32_t num_connections_;
   bool numa_enable_;
   int32_t prefetch_size_;

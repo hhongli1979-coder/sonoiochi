@@ -22,11 +22,13 @@
 #include <sys/msg.h>
 #include <string>
 #include <utility>
-#include "minddata/dataset/engine/cache/cache_common.h"
 #include "minddata/dataset/util/status.h"
 
 namespace mindspore {
 namespace dataset {
+/// \brief Size of each message used in message queue.
+constexpr static int32_t kSharedMessageSize = 2048;
+
 /// A message queue structure between the parent and the child process
 struct CacheMsgBuf {
   int64_t mtype;
@@ -196,15 +198,6 @@ class SharedMemory : public BaseIPC {
   shm_key_t shm_key_;
   void *shmat_addr_;
 };
-
-/// \brief Generate a shared memory key using the tcp/ip port.
-/// \note It must be called after the cache server generates the unix socket or ftok will fail.
-/// \note Caller must check the return value. -1 means ftok failed.
-/// \param[in] port
-/// \param[out] err. If not null and ftok fails, this will contain the value of errno
-/// \return key
-Status PortToFtok(int port, SharedMemory::shm_key_t *);
-
 }  // namespace dataset
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_ENGINE_CACHE_IPC_H_

@@ -17,6 +17,7 @@
 #include <algorithm>
 #include "minddata/dataset/engine/opt/pre/epoch_ctrl_pass.h"
 #include "minddata/dataset/engine/ir/datasetops/epoch_ctrl_node.h"
+#include "minddata/dataset/engine/ir/datasetops/multi_transfer_node.h"
 #include "minddata/dataset/engine/ir/datasetops/root_node.h"
 #include "minddata/dataset/engine/ir/datasetops/transfer_node.h"
 
@@ -63,6 +64,13 @@ Status EpochCtrlPass::InjectionFinder::VisitAfter(std::shared_ptr<TransferNode> 
   CHECK_FAIL_RETURN_UNEXPECTED(node->Children().size() > 0,
                                "Invalid data, the node of child should greater than zero.");
   // Assumption: There is only one TransferNode in a pipeline. This assumption is not validated here.
+  // Move the injection point to the child of this node.
+  injection_point_ = node->Children()[0];
+  return Status::OK();
+}
+
+Status EpochCtrlPass::InjectionFinder::VisitAfter(std::shared_ptr<MultiTransferNode> node, bool *const modified) {
+  // Assumption: There is only one MultiDeviceTransferNode in a pipeline. This assumption is not validated here.
   // Move the injection point to the child of this node.
   injection_point_ = node->Children()[0];
   return Status::OK();

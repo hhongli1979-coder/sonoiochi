@@ -101,6 +101,12 @@ class RepeatPass : public IRNodePass {
   /// \return Status The status code returned
   Status VisitAfter(std::shared_ptr<TransferNode> node, bool *const modified) override;
 
+  /// \brief Sets the epoch count for MultiDeviceTransferNode
+  /// \param[in] node The node being visited
+  /// \param[in,out] modified Indicator if the node was changed at all
+  /// \return Status The status code returned
+  Status VisitAfter(std::shared_ptr<MultiTransferNode> node, bool *const modified) override;
+
   /// \brief All operators have a flag that might be set related to the repeat and any leaf nodes need to be set up
   ///     for use with a controlling repeat above it.
   /// \param[in] node The node being visited

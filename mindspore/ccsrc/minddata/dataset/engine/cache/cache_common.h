@@ -29,6 +29,9 @@
 #include "proto/cache_grpc.grpc.pb.h"
 #endif
 #include "proto/cache_grpc.pb.h"
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
+#include "minddata/dataset/engine/cache/cache_ipc.h"
+#endif
 #include "minddata/dataset/engine/cache/cache_request.h"
 #include "minddata/dataset/engine/cache/de_tensor_generated.h"
 namespace mindspore {
@@ -53,8 +56,6 @@ constexpr static uint32_t kLocalClientSupport = 1;
 /// \brief A flag used by CacheRow request (client side) and BatchFetch (server side) reply to indicate if the data is
 /// inline in the protobuf. This also implies kLocalClientSupport is also true.
 constexpr static uint32_t kDataIsInSharedMemory = 2;
-/// \brief Size of each message used in message queue.
-constexpr static int32_t kSharedMessageSize = 2048;
 /// \brief The default common path for all users
 const char kDefaultCommonPath[] = "/tmp/mindspore";
 
@@ -98,6 +99,27 @@ inline std::string DefaultUserDir() {
 inline std::string PortToUnixSocketPath(int port) {
   return DefaultUserDir() + std::string("/cache_server_p") + std::to_string(port);
 }
+
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
+/// \brief Generate a shared memory key using the tcp/ip port.
+/// \note It must be called after the cache server generates the unix socket or ftok will fail.
+/// \note Caller must check the return value. -1 means ftok failed.
+/// \param[in] port
+/// \param[out] err. If not null and ftok fails, this will contain the value of errno
+/// \return key
+inline Status PortToFtok(int port, SharedMemory::shm_key_t *out) {
+  RETURN_UNEXPECTED_IF_NULL(out);
+  key_t shmkey = -1;
+  const std::string unix_path = PortToUnixSocketPath(port);
+  shmkey = ftok(unix_path.data(), 'a');
+  if (shmkey == (key_t)-1) {
+    std::string errMsg = "Unable to create a ftok token. Errno = " + std::to_string(errno);
+    return Status(errno == ENOENT ? StatusCode::kMDFileNotExist : StatusCode::kMDUnexpectedError, errMsg);
+  }
+  *out = shmkey;
+  return Status::OK();
+}
+#endif
 
 /// \brief Round up to the next 4k
 inline int64_t round_up_4K(int64_t sz) {

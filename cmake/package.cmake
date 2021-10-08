@@ -105,6 +105,15 @@ if(ENABLE_MINDDATA)
             COMPONENT mindspore
         )
     endif()
+    if(ENABLE_MDQ)
+        install(
+            TARGETS mdq_client
+            OPTIONAL
+            DESTINATION ${INSTALL_BIN_DIR}
+            COMPONENT mindspore
+        )
+    endif()
+
     if(PYTHON_VERSION MATCHES "3.8" OR PYTHON_VERSION MATCHES "3.7")
       install(FILES ${opencv_LIBPATH}/libopencv_core.so.4.2.0
         DESTINATION ${INSTALL_LIB_DIR} RENAME libopencv_core.so.4.2 COMPONENT mindspore)

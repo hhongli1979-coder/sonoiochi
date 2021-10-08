@@ -22,6 +22,7 @@
 #include "minddata/dataset/engine/ir/datasetops/cache_merge_node.h"
 #include "minddata/dataset/engine/ir/datasetops/cache_node.h"
 #include "minddata/dataset/engine/ir/datasetops/epoch_ctrl_node.h"
+#include "minddata/dataset/engine/ir/datasetops/multi_transfer_node.h"
 #include "minddata/dataset/engine/ir/datasetops/repeat_node.h"
 #include "minddata/dataset/engine/ir/datasetops/transfer_node.h"
 
@@ -210,6 +211,13 @@ Status RepeatPass::VisitAfter(std::shared_ptr<TransferNode> node, bool *const mo
   RETURN_UNEXPECTED_IF_NULL(node);
   RETURN_UNEXPECTED_IF_NULL(modified);
   // Set total repeats and total epochs for the TransferNode
+  node->SetTotalRepeats(num_epochs_);
+  node->SetNumEpochs(num_epochs_);
+  return Status::OK();
+}
+
+Status RepeatPass::VisitAfter(std::shared_ptr<MultiTransferNode> node, bool *const modified) {
+  // Set total repeats and total epochs for the MultiDeviceTransferNode
   node->SetTotalRepeats(num_epochs_);
   node->SetNumEpochs(num_epochs_);
   return Status::OK();

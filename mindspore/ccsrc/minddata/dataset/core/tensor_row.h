@@ -189,7 +189,7 @@ class TensorRow {
 
   void resize(size_type size) { row_.resize(size); }
 
-  bool empty() { return row_.empty(); }
+  bool empty() const { return row_.empty(); }
 
   void insert(iterator position, iterator first, iterator last) { row_.insert(position, first, last); }
 
@@ -230,9 +230,27 @@ class TensorRow {
 
   bool skip() const { return (static_cast<uint32_t>(tensor_row_flag_) & static_cast<uint32_t>(kFlagSkip)); }
 
-  TensorRowFlags Flags() { return tensor_row_flag_; }
+  TensorRowFlags Flags() const { return tensor_row_flag_; }
+
+  void setFlags(TensorRowFlags flag) { tensor_row_flag_ = flag; }
 
   explicit TensorRow(TensorRowFlags);
+
+  /// Provide stream operator for displaying it
+  /// \param output stream
+  /// \param so the Tensor object to be printed
+  /// \return output stream
+  friend std::ostream &operator<<(std::ostream &out, const TensorRow &so) {
+    so.Print(out);
+    return out;
+  }
+  void Print(std::ostream &out) const {
+    out << "Row ID: " << id_ << " Size: " << size() << " isEoE: " << eoe() << " isEoF: " << eof()
+        << " Tensors:" << std::endl;
+    for (auto ts : row_) {
+      out << (*ts) << ", ";
+    }
+  }
 
  protected:
   row_id_type id_;

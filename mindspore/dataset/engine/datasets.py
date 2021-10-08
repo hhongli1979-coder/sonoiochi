@@ -1325,6 +1325,25 @@ class Dataset:
         """
         return TransferDataset(self, send_epoch_end, create_data_info_queue)
 
+    def to_multiple_devices(self, device_ids, queue_names=None, send_epoch_end=True):
+        """
+        Transfer data from CPU to multiple Ascend devices.
+
+        Args:
+            send_epoch_end (bool, optional): Whether to send the end of sequence to device or not (default=True).
+
+        Note:
+            Since the device is Ascend, features of data will be transferred one by one. The limitation
+            of data transmission per second is 256M.
+
+        Returns:
+            MultiTransferDataset, dataset for transferring to multiple Ascend devices.
+
+        Raises:
+            RuntimeError: If distribution file path is given but failed to read.
+        """
+        return MultiTransferDataset(self, device_ids, queue_names, send_epoch_end)
+
     @check_save
     def save(self, file_name, num_files=1, file_type='mindrecord'):
         """
@@ -1336,6 +1355,7 @@ class Dataset:
         .. list-table:: Implicit Type Casting when Saving as 'mindrecord'
            :widths: 25 25 50
            :header-rows: 1
+
 
            * - Type in 'dataset'
              - Type in 'mindrecord'
@@ -1699,7 +1719,8 @@ class Dataset:
             for col in data.keys():
                 if col in dynamic_columns:
                     shape_mismatch = "dynamic column [" + col + "] with shape " + str(dynamic_columns[col]) + \
-                    " does not match dataset column [" + col + "] with shape " + str(list(data[col].shape))
+                                     " does not match dataset column [" + col + "] with shape " + str(
+                                         list(data[col].shape))
                     if data[col].ndim != len(dynamic_columns[col]):
                         raise RuntimeError(shape_mismatch)
                     for dim in range(len(dynamic_columns[col])):
@@ -3247,6 +3268,311 @@ class TransferDataset(Dataset):
             self._to_device.release()
 
 
+class MPTransferDataset(Dataset):
+    """
+    The result of applying TDT operator to the input Dataset.
+
+    Args:
+        input_dataset (Dataset): Input Dataset to be transferred.
+        send_epoch_end (bool, optional): Whether to send end of sequence to device or not (default=True).
+        create_data_info_queue (bool, optional): Whether to create queue which stores
+            types and shapes of data or not (default=False).
+
+    Raises:
+        TypeError: If device_type is empty.
+        ValueError: If device_type is not 'Ascend', 'GPU' or 'CPU'.
+        RuntimeError: If dataset is unknown.
+    """
+
+    def __init__(self, input_dataset, mp_queue, num_devices, device_id, index, send_epoch_end=True,
+                 create_data_info_queue=False):
+        super().__init__(children=input_dataset)
+        self.mp_queue = mp_queue
+        self.index = index
+        self.device_id = device_id
+        self.num_devices = num_devices
+        self.queue_name = str(uuid.uuid1())
+        self.device_type = context.get_context("device_target") if context else "CPU"
+
+        self._send_epoch_end = replace_none(send_epoch_end, True)
+        self._create_data_info_queue = create_data_info_queue
+        self._to_device = None
+
+    def parse(self, children=None):
+        pass
+
+    def create_dict_iterator(self, num_epochs=-1, output_numpy=False):
+        raise RuntimeError("MPTransferDataset is not iterable.")
+
+    def create_tuple_iterator(self, columns=None, num_epochs=-1, output_numpy=False, do_copy=True):
+        raise RuntimeError("MPTransferDataset is not iterable.")
+
+    def __iter__(self):
+        raise RuntimeError("MPTransferDataset is not iterable.")
+
+    def output_shapes(self):
+        out = self.children[0].output_shapes()
+        return out
+
+    def output_types(self):
+        out = self.children[0].output_types()
+        return out
+
+    @check_to_device_send
+    def send(self, num_epochs=-1):
+        """
+        Send to device
+        """
+        if Dataset._noop_mode():
+            return
+        if self._to_device is not None:
+            del self._to_device
+        logger.info(f"Device {self.device_id} sending queue_name: {self.queue_name}.")
+        self.mp_queue.put(("SEND", self.queue_name, num_epochs))
+
+    def stop_send(self):
+        logger.info(f"Device {self.device_id} sending STOP.")
+        self.mp_queue.put(("STOP", None))
+
+    def continue_send(self):
+        logger.info(f"Device {self.device_id} sending CONTINUE.")
+        self.mp_queue.put(("CONTINUE", None))
+
+    def get_data_info(self):
+        """
+        Get type and shape of current batch
+        """
+
+    def release(self):
+        """
+        Manually terminate Device Queue instead of relying on out of scope destruction.
+        """
+        logger.info(f"Device {self.device_id} sending RELEASE.")
+        self.mp_queue.put(("RELEASE", None))
+
+    def __deepcopy__(self, memodict):
+        return self.__safe_deepcopy__(memodict,
+                                      exclude=("per_batch_map", "batch_size_func", "__transfer_dataset__", "mp_queue"))
+
+
+def _train(num_devices, device_id, index, mp_q, model, epoch, train_dataset, callbacks, sink_size):
+    """
+    An internal function used in multi-device-queue to start training on an ascend device
+    (specified by device_id)
+    """
+    context.set_context(device_target="Ascend", device_id=device_id)
+    logger.info("Training on " + str(device_id) + " has started")
+    data2 = MPTransferDataset(train_dataset, mp_q, num_devices, device_id, index)
+    train_dataset.__transfer_dataset__ = data2
+
+    model.train(epoch, train_dataset, callbacks=callbacks, dataset_sink_mode=True, sink_size=sink_size)
+    logger.info("Training on " + str(device_id) + " has finished. Waiting for all signals to be pushed.")
+
+    while not mp_q.empty():
+        pass
+    logger.info("Training on " + str(device_id) + " has ended.")
+
+
+def train_on_multiple_devices(model, devices, epoch, train_dataset, callbacks=None, sink_size=-1):
+    """
+        Training API where we preprocess data on one device, but send it to multiple Ascend devices.
+
+        Note:
+            Data will be sent to devices synchronously (ie, the next split row will be sent to devices only after
+            all devices have consumed the previous row)
+            Since the devices are Ascend, for each device, features of data will be transferred one by one.
+            The limitation of data transmission per time is 256M.
+            As dataset_sink_mode is True, step_end method of the Callback class will be executed when
+            the epoch_end method is called.
+            If sink_size > 0, each epoch the dataset can be traversed unlimited times until you get sink_size
+            elements of the dataset. Next epoch continues to traverse from the end position of the previous traversal.
+            The interface builds the computational graphs and then executes the computational graphs.
+            However, when the 'model.build' is executed first, it only performs the graphs execution.
+
+        Args:
+            model: the model (should be an instance of mindspore.train.Model).
+            devices (list): a list of integers representing device ids.
+            epoch (int): Generally, total number of iterations on the data per epoch.
+                         When dataset_sink_mode is set to true and sink_size>0, each epoch sink sink_size
+                         steps on the data instead of total number of iterations.
+            train_dataset (Dataset): A training dataset iterator. If there is no
+                                     loss_fn, a tuple with multiple data (data1, data2, data3, ...) should be
+                                     returned and passed to the network. Otherwise, a tuple (data, label) should
+                                     be returned. The data and label would be passed to the network and loss
+                                     function respectively.
+            callbacks (Optional[list[Callback], Callback]): List of callback objects or callback object,
+                                                            which should be executed while training.
+                                                            Default: None.
+            sink_size (int): Control the amount of data in each sink.
+                             If sink_size = -1, sink the complete dataset for each epoch.
+                             If sink_size > 0, sink sink_size data for each epoch.
+                             If dataset_sink_mode is False, set sink_size as invalid.
+                             Default: -1.
+    """
+    num_devices = len(devices)
+    q_list = []
+    p_list = []
+    for i in range(num_devices):
+        mp_q = multiprocessing.Queue()
+        p = multiprocessing.Process(target=_train,
+                                    args=(num_devices, devices[i], i, mp_q, model, epoch, train_dataset, callbacks,
+                                          sink_size))
+        p.start()
+        logger.info("Process started " + str(p.pid))
+        q_list.append(mp_q)
+        p_list.append(p)
+    try:
+        queue_names = []
+        epoch_num = -2
+        for i, q in enumerate(q_list):
+            res = q.get()
+            p_signal = res[0]
+            queue_name = res[1]
+            if epoch_num == -2:
+                epoch_num = res[2]
+            elif epoch_num != res[2]:
+                raise RuntimeError(f"Received wrong epoch_num {res[2]}. Supposed to receive {epoch_num}")
+            if p_signal == "SEND":
+                logger.info(f"Received SEND signal from device[{i}], queue_name={queue_name}")
+                queue_names.append(queue_name)
+            else:
+                raise RuntimeError("Expecting SEND signal. Received " + p_signal + " signal")
+
+        logger.info("Received all send signals, Start sending in MD")
+        if sink_size == -1:
+            sink_size = train_dataset.get_dataset_size()
+        send_epoch_end = bool(sink_size == -1)
+        train_dataset.__total_batch__ = epoch * sink_size
+        train_dataset = train_dataset.to_multiple_devices(devices, queue_names, send_epoch_end)
+
+        train_dataset.send(num_epochs=epoch_num)
+
+        release = False
+        stop_send = 0
+        continue_send = 0
+        while not release:
+
+            for i, q in enumerate(q_list):
+                res = q.get()
+                p_signal = res[0]
+
+                if p_signal == "RELEASE":
+                    logger.info(
+                        f"Received a RELEASE signal from device[{i}]. Release MDQ and terminate other processes.")
+                    release = True
+                    break
+
+                if p_signal == "STOP":
+                    stop_send += 1
+                    logger.info(f"Received a STOP signal from device[{i}]. Total STOP signals={stop_send}.")
+
+                if p_signal == "CONTINUE":
+                    continue_send += 1
+                    logger.info(
+                        f"Received a CONTINUE signal from device[{i}]. Total CONTINUE signals={continue_send}.")
+
+            if stop_send == num_devices:
+                logger.info(f"Sending STOP to MD")
+                train_dataset.stop_send()
+            elif stop_send > 0:
+                raise RuntimeError(
+                    f"Something is wrong. Received {stop_send} STOP signals only. Num_devices ={num_devices}")
+
+            if continue_send == num_devices:
+                logger.info(f"Sending CONTINUE to MD")
+                train_dataset.continue_send()
+            elif continue_send > 0:
+                raise RuntimeError(
+                    f"Something is wrong. Received {continue_send} CONTINUE signals only. Num_dices ={num_devices}")
+
+            stop_send = 0
+            continue_send = 0
+    except Exception as e:
+        raise e
+    finally:
+        logger.info("Done. Terminate any alive processes.")
+        for p in p_list:
+            p.terminate()
+        logger.info("Done. Bye bye!!")
+
+
+class MultiTransferDataset(Dataset):
+    """
+    The result of applying multiple TDT operators to the input Dataset.
+
+    Args:
+        input_dataset (Dataset): Input Dataset to be transferred.
+        send_epoch_end (bool, optional): Whether to send end of sequence to device or not (default=True).
+
+    Raises:
+        TypeError: If device_type is empty.
+        ValueError: If device_type is not 'Ascend', 'GPU' or 'CPU'.
+        RuntimeError: If dataset is unknown.
+    """
+
+    def __init__(self, input_dataset, device_ids, queue_names, send_epoch_end=True):
+        super().__init__(children=input_dataset)
+        self.device_ids = device_ids
+        self.queue_names = queue_names
+        self.device_types = ["Ascend"] * len(device_ids)  # context.get_context("device_target") if context else "CPU"
+        self._send_epoch_end = replace_none(send_epoch_end, True)
+        self._to_device = None
+
+    def parse(self, children=None):
+        total_batch = 0
+        if hasattr(self.children[0], "__total_batch__"):
+            total_batch = self.children[0].__total_batch__
+        return cde.MultiTransferNode(children[0], self.queue_names, self.device_types,
+                                     self.device_ids,
+                                     self._send_epoch_end,
+                                     total_batch)
+
+    def create_dict_iterator(self, num_epochs=-1, output_numpy=False):
+        raise RuntimeError("MultiTransferDataset is not iterable.")
+
+    def create_tuple_iterator(self, columns=None, num_epochs=-1, output_numpy=False, do_copy=True):
+        raise RuntimeError("MultiTransferDataset is not iterable.")
+
+    def __iter__(self):
+        raise RuntimeError("MultiTransferDataset is not iterable.")
+
+    def output_shapes(self):
+        raise RuntimeError("MultiTransferDataset does not support obtaining output_shapes.")
+
+    def output_types(self):
+        raise RuntimeError("MultiTransferDataset does not support obtaining output_types.")
+
+    @check_to_device_send
+    def send(self, num_epochs=-1):
+        """
+        Send to device
+        """
+        if Dataset._noop_mode():
+            return
+        if self._to_device is not None:
+            del self._to_device
+        self._to_device = _ToDevice(self, num_epochs)
+        self._to_device.send()
+
+    def stop_send(self):
+        if self._to_device is not None:
+            self._to_device.stop_send()
+
+    def continue_send(self):
+        if self._to_device is not None:
+            self._to_device.continue_send()
+
+    def get_data_info(self):
+        raise RuntimeError("MultiTransferDataset does not support data info.")
+
+    def release(self):
+        """
+        Manually terminate Multi Device Queue instead of relying on out of scope destruction.
+        """
+        if self._to_device is not None:
+            self._to_device.release()
+
+
 class RangeDataset(MappableDataset):
     """
     A source dataset that reads and parses datasets stored on disk in a range.
@@ -4005,7 +4331,7 @@ def _check_shm_usage(num_worker, queue_size, max_rowsize, num_queues=1):
     threshold_ratio = 0.8
     if platform.system() != "Windows":
         shm_estimate_usage = _get_device_num() * num_worker * num_queues * \
-            (queue_size + 2) * max_rowsize * 1024 * 1024
+                             (queue_size + 2) * max_rowsize * 1024 * 1024
         try:
             shm_available = psutil.disk_usage('/dev/shm').free
             if shm_estimate_usage >= threshold_ratio * shm_available:
@@ -4025,9 +4351,9 @@ def _convert_row(row):
     value = []
     # convert each column in row into numpy array
     for x in row:
-        if isinstance(x, bytes):         # got image bytes from a file
+        if isinstance(x, bytes):  # got image bytes from a file
             value.append(np.frombuffer(x, np.uint8))
-        elif isinstance(x, Tensor):      # got mindspore.Tensor
+        elif isinstance(x, Tensor):  # got mindspore.Tensor
             value.append(x.asnumpy())
         else:
             value.append(np.array(x, copy=False))
@@ -6147,6 +6473,7 @@ class _Flowers102Dataset:
     """
     Mainly for loading Flowers102 Dataset, and return one row each time.
     """
+
     def __init__(self, dataset_dir, task, usage, decode):
         self.dataset_dir = os.path.realpath(dataset_dir)
         self.task = task

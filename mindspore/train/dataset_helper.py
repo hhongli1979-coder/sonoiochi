@@ -353,15 +353,23 @@ class _DatasetIter:
 
             if not hasattr(dataset, '__no_send__'):
                 _send_data(dataset, epoch_num)
+            self.dataset_types, self.dataset_shapes = _get_types_and_shapes(dataset)
+        elif hasattr(dataset, 'mp_queue'):
+            create_data_info_queue = (sink_size == 1 and self.sink_count == 1 and context.get_context(
+                "device_target") == "Ascend")
+            dataset.__transfer_dataset__ = _exec_datagraph(dataset, self.sink_size,
+                                                           create_data_info_queue=create_data_info_queue)
+            _send_data_no_flag(dataset, epoch_num)
+            self.dataset_types, self.dataset_shapes = _get_types_and_shapes(dataset.__transfer_dataset__)
         else:
             _send_data_no_flag(dataset, epoch_num)
+            self.dataset_types, self.dataset_shapes = _get_types_and_shapes(dataset)
 
         self.stop_send = dataset.__transfer_dataset__.stop_send
         self.release = dataset.__transfer_dataset__.release
         self.continue_send = dataset.__transfer_dataset__.continue_send
         self.get_data_info = dataset.__transfer_dataset__.get_data_info
         self.dynamic_min_max_shapes = dataset.dynamic_min_max_shapes
-        self.dataset_types, self.dataset_shapes = _get_types_and_shapes(dataset)
 
     def __iter__(self):
         self.index = 0

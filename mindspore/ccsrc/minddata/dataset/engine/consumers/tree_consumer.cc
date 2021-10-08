@@ -27,6 +27,9 @@
 #include "minddata/dataset/engine/perf/monitor.h"
 #include "minddata/dataset/engine/perf/profiling.h"
 #endif
+#ifdef ENABLE_MDQ
+#include "minddata/dataset/engine/datasetops/multi_device_queue_op.h"
+#endif
 #include "minddata/dataset/engine/tree_adapter.h"
 
 #ifndef ENABLE_ANDROID
@@ -172,8 +175,17 @@ Status ToDevice::Continue() {
   std::shared_ptr<DatasetOp> root = std::shared_ptr<DatasetOp>(tree_adapter_->GetRoot());
   CHECK_FAIL_RETURN_UNEXPECTED(root != nullptr, "Root is a nullptr.");
   DeviceQueueOp *op = dynamic_cast<DeviceQueueOp *>(root.get());
-  CHECK_FAIL_RETURN_UNEXPECTED(op != nullptr, "ContinueSend only supported by DeviceQueueOp");
-  op->ContinueSend();
+  if (op == nullptr) {
+#ifdef ENABLE_MDQ
+    MultiDeviceQueueOp *op2 = dynamic_cast<MultiDeviceQueueOp *>(root.get());
+    CHECK_FAIL_RETURN_UNEXPECTED(op2 != nullptr, "ContinueSend only supported by DeviceQueueOp and MultiDeviceQueueOp");
+    op2->ContinueSend();
+#else
+    RETURN_STATUS_UNEXPECTED("ContinueSend only supported by DeviceQueueOp and MultiDeviceQueueOp");
+#endif
+  } else {
+    op->ContinueSend();
+  }
   return Status::OK();
 }
 
@@ -181,8 +193,17 @@ Status ToDevice::Stop() {
   std::shared_ptr<DatasetOp> root = std::shared_ptr<DatasetOp>(tree_adapter_->GetRoot());
   CHECK_FAIL_RETURN_UNEXPECTED(root != nullptr, "Root is a nullptr.");
   DeviceQueueOp *op = dynamic_cast<DeviceQueueOp *>(root.get());
-  CHECK_FAIL_RETURN_UNEXPECTED(op != nullptr, "StopSend only supported by DeviceQueueOp");
-  op->StopSend();
+  if (op == nullptr) {
+#ifdef ENABLE_MDQ
+    MultiDeviceQueueOp *op2 = dynamic_cast<MultiDeviceQueueOp *>(root.get());
+    CHECK_FAIL_RETURN_UNEXPECTED(op2 != nullptr, "StopSend only supported by DeviceQueueOp and MultiDeviceQueueOp");
+    op2->StopSend();
+#else
+    RETURN_STATUS_UNEXPECTED("StopSend only supported by DeviceQueueOp and MultiDeviceQueueOp");
+#endif
+  } else {
+    op->StopSend();
+  }
 
   return Status::OK();
 }
@@ -209,8 +230,17 @@ Status ToDevice::Terminate() {
   std::shared_ptr<DatasetOp> root = std::shared_ptr<DatasetOp>(tree_adapter_->GetRoot());
   CHECK_FAIL_RETURN_UNEXPECTED(root != nullptr, "Root is a nullptr.");
   DeviceQueueOp *op = dynamic_cast<DeviceQueueOp *>(root.get());
-  CHECK_FAIL_RETURN_UNEXPECTED(op != nullptr, "StopSend only supported by DeviceQueueOp");
-  op->StopWaiting();
+  if (op == nullptr) {
+#ifdef ENABLE_MDQ
+    MultiDeviceQueueOp *op2 = dynamic_cast<MultiDeviceQueueOp *>(root.get());
+    CHECK_FAIL_RETURN_UNEXPECTED(op2 != nullptr, "Terminate only supported by DeviceQueueOp and MultiDeviceQueueOp");
+    op2->StopWaiting();
+#else
+    RETURN_STATUS_UNEXPECTED("Terminate only supported by DeviceQueueOp and MultiDeviceQueueOp");
+#endif
+  } else {
+    op->StopWaiting();
+  }
 #endif
   return TreeConsumer::Terminate();
 }

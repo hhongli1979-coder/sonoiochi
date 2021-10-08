@@ -87,6 +87,7 @@ class Dataset : public std::enable_shared_from_this<Dataset> {
  public:
   // need friend class so they can access the children_ field
   friend class Iterator;
+  friend class MultiTransferNode;
   friend class TransferNode;
 
   /// \brief Constructor
