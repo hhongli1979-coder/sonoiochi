@@ -509,8 +509,6 @@ GraphId AscendSession::CompileGraphImpl(NotNull<FuncGraphPtr> func_graph) {
   }
 #endif
   memo.clear();
-  UpdateRefOutputMap(NOT_NULL(root_graph), NOT_NULL(&memo));
-  memo.clear();
   // add make_tuple to the output graph
   AnfAlgo::InsertMakeTupleForOutput(NOT_NULL(root_graph));
   // root root_graph valiate,include genearte execute order and so on
@@ -530,13 +528,18 @@ GraphId AscendSession::CompileGraphImpl(NotNull<FuncGraphPtr> func_graph) {
 #if ENABLE_CPU && ENABLE_D
   InitPsWorker(root_graph);
 #endif
-  // assign stream
-  AssignStream(NOT_NULL(root_graph));
 #ifndef ENABLE_SECURITY
   // insert profiling point
   device::KernelAdjust::GetInstance().Profiling(NOT_NULL(root_graph.get()));
 #endif
   device::KernelAdjust::GetInstance().InsertOverflowCheckOperations(NOT_NULL(root_graph));
+  memo.clear();
+  UpdateRefOutputMap(NOT_NULL(root_graph), NOT_NULL(&memo));
+  root_graph->SetInputNodes();
+  root_graph->SetOptimizerFlag();
+  // assign stream
+  AssignStream(NOT_NULL(root_graph));
+
   // build kernel
   BuildKernel(root_graph);
 #ifndef ENABLE_SECURITY
@@ -549,8 +552,6 @@ GraphId AscendSession::CompileGraphImpl(NotNull<FuncGraphPtr> func_graph) {
   MemoryAlloc(root_graph.get());
   // generate and load task into device
   Load(root_graph);
-  root_graph->SetInputNodes();
-  root_graph->SetOptimizerFlag();
   DumpAllGraphs(all_graphs);
   // Save memory profiling data to proto file
 #ifndef ENABLE_SECURITY
