@@ -16,6 +16,7 @@
 #include <string>
 #include "prof_mgr_core.h"
 #include "prof_callback.h"
+#include "acl/acl_prof.h"
 
 namespace Msprof {
 namespace Engine {
@@ -29,7 +30,7 @@ class EngineIntf;
  * @return: PROFILING_SUCCESS 0 (success)
  *          PROFILING_FAILED -1 (failed)
  */
-int RegisterEngine(const std::string& module, const EngineIntf* engine) { return 0; }
+int RegisterEngine(const std::string &module, const EngineIntf *engine) { return 0; }
 
 }  // namespace Engine
 }  // namespace Msprof
@@ -41,7 +42,7 @@ int RegisterEngine(const std::string& module, const EngineIntf* engine) { return
  * @return: NO_NULL (success)
  *        NULL (failed)
  */
-void* ProfMgrStartUp(const ProfMgrCfg* cfg) { return const_cast<void*>(reinterpret_cast<const void*>(cfg)); }
+void *ProfMgrStartUp(const ProfMgrCfg *cfg) { return const_cast<void *>(reinterpret_cast<const void *>(cfg)); }
 
 /**
  * @name  : ProfMgrStop
@@ -50,11 +51,11 @@ void* ProfMgrStartUp(const ProfMgrCfg* cfg) { return const_cast<void*>(reinterpr
  * @return: PROFILING_SUCCESS 0 (success)
  *        PROFILING_FAILED -1 (failed)
  */
-int ProfMgrStop(void* handle) { return 0; }
+int ProfMgrStop(void *handle) { return 0; }
 
 namespace Analysis::Dvvp::ProfilerSpecial {
 uint32_t MsprofilerInit() { return 0; }
-}
+}  // namespace Analysis::Dvvp::ProfilerSpecial
 
 /*
  * @name  MsprofInit
@@ -73,3 +74,19 @@ int32_t MsprofInit(uint32_t dataType, void *data, uint32_t dataLen) { return 0; 
  * @return 0:SUCCESS, >0:FAILED
  */
 int32_t MsprofFinalize() { return 0; }
+
+ACL_FUNC_VISIBILITY aclError aclprofInit(const char *profilerResultPath, size_t length) { return ACL_SCCESS; }
+
+ACL_FUNC_VISIBILITY aclError aclprofStart(const aclprofConfig *profilerConfig) { return ACL_SCCESS; }
+
+ACL_FUNC_VISIBILITY aclError aclprofStop(const aclprofConfig *profilerConfig) { return ACL_SCCESS; }
+
+ACL_FUNC_VISIBILITY aclError aclprofFinalize() { return ACL_SCCESS; };
+
+ACL_FUNC_VISIBILITY aclprofConfig *aclprofCreateConfig(uint32_t *deviceIdList, uint32_t deviceNums,
+                                                       aclprofAicoreMetrics aicoreMetrics,
+                                                       aclprofAicoreEvents *aicoreEvents, uint64_t dataTypeConfig) {
+  return nullptr;
+}
+
+ACL_FUNC_VISIBILITY aclError aclprofDestroyConfig(const aclprofConfig *profilerConfig) { return ACL_SCCESS; }
