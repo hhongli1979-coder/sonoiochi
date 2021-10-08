@@ -331,15 +331,17 @@ bool GraphScheduler::Run(const ActorSet *actor_set, const std::vector<std::vecto
   op_context.sequential_num_ = &sequential_nums_.back();
   op_context.results_ = &results_.back();
 
+  op_contexts_.emplace_back(op_context);
+
   if ((strategy == GraphExecutionStrategy::kStep) && IsSingleOpActorSet(actor_set)) {
-    actor_set->data_prepare_actor_->PrepareData(input_tensors, &op_context);
+    actor_set->data_prepare_actor_->PrepareData(input_tensors, &op_contexts_.back());
     MS_EXCEPTION_IF_NULL(actor_set->kernel_actors_[0]);
-    actor_set->kernel_actors_[0]->RunOpControlWithInputTensor(nullptr, &op_context, &input_tensors_with_value_node);
+    actor_set->kernel_actors_[0]->RunOpControlWithInputTensor(nullptr, &op_contexts_.back(), &input_tensors_with_value_node);
     return true;
   }
 
   // Trigger data prepare actor running.
-  Async(actor_set->data_prepare_actor_->GetAID(), &DataPrepareActor::PrepareData, input_tensors, &op_context);
+  Async(actor_set->data_prepare_actor_->GetAID(), &DataPrepareActor::PrepareData, input_tensors, &op_contexts_.back());
 
   // Get the run result.
   auto result_future = results_.back()[0].GetFuture();
@@ -360,12 +362,14 @@ bool GraphScheduler::WaitActorResult() {
       run_futures_.clear();
       sequential_nums_.clear();
       results_.clear();
+      op_contexts_.clear();
       return false;
     }
   }
   run_futures_.clear();
   sequential_nums_.clear();
   results_.clear();
+  op_contexts_.clear();
   return true;
 }
 

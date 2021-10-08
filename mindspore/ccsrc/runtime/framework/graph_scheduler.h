@@ -245,6 +245,7 @@ class GraphScheduler {
   std::vector<Future<int>> run_futures_;
   std::vector<uuids::uuid> sequential_nums_;
   std::vector<std::vector<Promise<int>>> results_;
+  std::vector<OpContext<DeviceTensor>> op_contexts_;
 
   // The id of global actor.
   AID memory_manager_aid_;
