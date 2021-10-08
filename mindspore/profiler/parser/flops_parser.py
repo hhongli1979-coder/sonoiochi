@@ -49,12 +49,15 @@ class FlopsParser:
         self._op_task_dict = op_task_dict
         self._device_id = device_id
         self._rank_id = rank_id
+        # output files.
         self._flops_filename = f'flops_{self._rank_id}.txt'
         self._flops_summary_filename = f'flops_summary_{self._rank_id}.json'
         self._flops_scope_filename = f'flops_scope_{self._rank_id}.json'
+        # input files.
         self._aicore_filename = f'aicore.data.{self._device_id}.slice_0'
         self._optime_filename = f'output_op_compute_time_{self._rank_id}.txt'
         self._info_json = f'info.json.{self._device_id}'
+        self._step_trace_filename = f'step_trace_raw_{self._rank_id}_detail_time.csv'
         self._flops_summary = {
             'FLOPs': 0,
             'FLOPS': 0,
@@ -95,7 +98,6 @@ class FlopsParser:
             flops_utilization = (gflop_per_second * 1e9 / peak_flops) * 100
             self._flops_summary['FLOPs'] += task_fops
             self._flops_summary['FLOPS'] += gflop_per_second
-            self._flops_summary['FLOPS_Utilization'] += flops_utilization
             op_flops = [op_name, str(task_fops), str(gflop_per_second), str(flops_utilization)]
             op_flops_list.append(op_flops)
             op_name_set.add(op_name)
@@ -104,7 +106,8 @@ class FlopsParser:
         if not op_name_set:
             raise ProfilerRawFileException("No aicore operator found.")
         self._flops_summary['FLOPS'] /= len(op_name_set)
-        self._flops_summary['FLOPS_Utilization'] /= len(op_name_set)
+        time_sum = self._get_avg_step_time()
+        self._flops_summary['FLOPS_Utilization'] = self._flops_summary['FLOPs'] / time_sum * 1e9 / peak_flops * 100
         self._format_scope_flops()
         self._write_file(op_flops_list)
 
@@ -220,6 +223,24 @@ class FlopsParser:
             raise ProfilerIOException()
 
         return op_avg_time_dict
+
+    def _get_avg_step_time(self):
+        """Get the average step time."""
+        optime_file_path = os.path.join(self._output_dir, self._step_trace_filename)
+        if not os.path.exists(optime_file_path):
+            logger.error(f'The {optime_file_path} file does not exist.')
+            raise ProfilerFileNotFoundException(optime_file_path)
+
+        try:
+            with open(optime_file_path, 'r') as f:
+                lines = f.readlines()
+                op_avg_time_lines = lines[-1]  # the last lines are the average info.
+                op_avg_step_time = float(op_avg_time_lines.split(',')[7]) / 100000.0
+        except (IOError, OSError) as err:
+            logger.error(f'Error occurred when read {optime_file_path} file: {err}')
+            raise ProfilerIOException()
+
+        return op_avg_step_time
 
     def _add_flops_to_each_scope(self, op_name, task_fops):
         """

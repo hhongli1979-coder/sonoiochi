@@ -294,10 +294,6 @@ class Profiler:
         aicpu_data_parser = DataPreProcessParser(source_path, output_data_preprocess_aicpu)
         aicpu_data_parser.execute()
 
-        # get op FLOPs from aicore.data.x.slice.0 file, and compute FLOPS, write output_op_flops_x.txt
-        flops_parser = FlopsParser(source_path, self._output_path, op_task_dict, self._dev_id, self._rank_id)
-        flops_parser.execute()
-
         # Parsing minddata AICPU profiling
         MinddataParser.execute(source_path, self._output_path, self._rank_id)
 
@@ -347,6 +343,10 @@ class Profiler:
                 self._analyse_hccl_info()
             except (ProfilerIOException, ProfilerFileNotFoundException, ProfilerRawFileException) as err:
                 logger.warning(err.message)
+
+        # get op FLOPs from aicore.data.x.slice.0 file, and compute FLOPS, write output_op_flops_x.txt
+        flops_parser = FlopsParser(source_path, self._output_path, op_task_dict, self._dev_id, self._rank_id)
+        flops_parser.execute()
 
         os.environ['PROFILING_MODE'] = str("false")
         self._ascend_profiler.stop()
