@@ -67,7 +67,7 @@ bool FakeQuantPerLayerGradGpuKernel::Init(const CNodePtr &kernel_node) {
 
   // quant min and max value
   quant_min_ = 0;
-  quant_max_ = (1 << num_bits_) - 1;
+  quant_max_ = (1 << (unsigned int)num_bits_) - 1;
   if (narrow_range_) {
     quant_min_++;
   }
