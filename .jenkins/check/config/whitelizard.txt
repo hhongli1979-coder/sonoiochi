@@ -19,6 +19,7 @@ mindspore/mindspore/ccsrc/pipeline/jit/resource.cc:mindspore::pipeline::GetMetho
 mindspore/mindspore/ops/operations/array_ops.py:_compute_slicing_shape
 mindspore/mindspore/common/tensor.py:__init__
 mindspore/mindspore/common/parameter.py:set_data
+mindspore/mindspore/context.py:set_auto_parallel_context
 mindspore/mindspore/ccsrc/pybind_api/ir/tensor_py.cc:mindspore::tensor::GetDataType
 mindspore/mindspore/lite/nnacl/fp32/avg_pooling_fp32.c:AvgPooling
 mindspore/mindspore/lite/src/runtime/thread_pool.c:GetArch
