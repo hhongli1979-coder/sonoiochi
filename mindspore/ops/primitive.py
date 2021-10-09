@@ -42,7 +42,7 @@ class Primitive(Primitive_):
         ...         '''init for add'''
         ...     # check attr1 and attr2 or do some initializations
         ...     # init a Primitive obj with attr1=1 and attr2=2
-        >>> add = Add(attr1=1, attr2=2)
+        >>> add = Add(attr1=1, attr2=2) 
     """
     _repr_ignore_list = ['input_names', 'output_names']
 
