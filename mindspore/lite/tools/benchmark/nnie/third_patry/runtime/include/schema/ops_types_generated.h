@@ -10,12 +10,15 @@ namespace mindspore {
 namespace schema {
 
 struct Vec;
+struct VecBuilder;
 
 struct Vec2D;
+struct Vec2DBuilder;
 
 struct Attribute;
+struct AttributeBuilder;
 
-enum ResizeMethod {
+enum ResizeMethod : int8_t {
   ResizeMethod_UNKNOWN = -1,
   ResizeMethod_LINEAR = 0,
   ResizeMethod_NEAREST = 1,
@@ -35,7 +38,7 @@ inline const ResizeMethod (&EnumValuesResizeMethod())[4] {
 }
 
 inline const char * const *EnumNamesResizeMethod() {
-  static const char * const names[] = {
+  static const char * const names[5] = {
     "UNKNOWN",
     "LINEAR",
     "NEAREST",
@@ -46,12 +49,12 @@ inline const char * const *EnumNamesResizeMethod() {
 }
 
 inline const char *EnumNameResizeMethod(ResizeMethod e) {
-  if (e < ResizeMethod_UNKNOWN || e > ResizeMethod_CUBIC) return "";
+  if (flatbuffers::IsOutRange(e, ResizeMethod_UNKNOWN, ResizeMethod_CUBIC)) return "";
   const size_t index = static_cast<size_t>(e) - static_cast<size_t>(ResizeMethod_UNKNOWN);
   return EnumNamesResizeMethod()[index];
 }
 
-enum CoordinateTransformMode {
+enum CoordinateTransformMode : int8_t {
   CoordinateTransformMode_ASYMMETRIC = 0,
   CoordinateTransformMode_ALIGN_CORNERS = 1,
   CoordinateTransformMode_HALF_PIXEL = 2,
@@ -69,7 +72,7 @@ inline const CoordinateTransformMode (&EnumValuesCoordinateTransformMode())[3] {
 }
 
 inline const char * const *EnumNamesCoordinateTransformMode() {
-  static const char * const names[] = {
+  static const char * const names[4] = {
     "ASYMMETRIC",
     "ALIGN_CORNERS",
     "HALF_PIXEL",
@@ -79,12 +82,12 @@ inline const char * const *EnumNamesCoordinateTransformMode() {
 }
 
 inline const char *EnumNameCoordinateTransformMode(CoordinateTransformMode e) {
-  if (e < CoordinateTransformMode_ASYMMETRIC || e > CoordinateTransformMode_HALF_PIXEL) return "";
+  if (flatbuffers::IsOutRange(e, CoordinateTransformMode_ASYMMETRIC, CoordinateTransformMode_HALF_PIXEL)) return "";
   const size_t index = static_cast<size_t>(e);
   return EnumNamesCoordinateTransformMode()[index];
 }
 
-enum NearestMode {
+enum NearestMode : int8_t {
   NearestMode_NORMAL = 0,
   NearestMode_ROUND_HALF_DOWN = 1,
   NearestMode_ROUND_HALF_UP = 2,
@@ -106,7 +109,7 @@ inline const NearestMode (&EnumValuesNearestMode())[5] {
 }
 
 inline const char * const *EnumNamesNearestMode() {
-  static const char * const names[] = {
+  static const char * const names[6] = {
     "NORMAL",
     "ROUND_HALF_DOWN",
     "ROUND_HALF_UP",
@@ -118,12 +121,12 @@ inline const char * const *EnumNamesNearestMode() {
 }
 
 inline const char *EnumNameNearestMode(NearestMode e) {
-  if (e < NearestMode_NORMAL || e > NearestMode_CEIL) return "";
+  if (flatbuffers::IsOutRange(e, NearestMode_NORMAL, NearestMode_CEIL)) return "";
   const size_t index = static_cast<size_t>(e);
   return EnumNamesNearestMode()[index];
 }
 
-enum Format {
+enum Format : int32_t {
   Format_NCHW = 0,
   Format_NHWC = 1,
   Format_NHWC4 = 2,
@@ -171,7 +174,7 @@ inline const Format (&EnumValuesFormat())[18] {
 }
 
 inline const char * const *EnumNamesFormat() {
-  static const char * const names[] = {
+  static const char * const names[19] = {
     "NCHW",
     "NHWC",
     "NHWC4",
@@ -196,12 +199,12 @@ inline const char * const *EnumNamesFormat() {
 }
 
 inline const char *EnumNameFormat(Format e) {
-  if (e < Format_NCHW || e > Format_NCW) return "";
+  if (flatbuffers::IsOutRange(e, Format_NCHW, Format_NCW)) return "";
   const size_t index = static_cast<size_t>(e);
   return EnumNamesFormat()[index];
 }
 
-enum ActivationType {
+enum ActivationType : int8_t {
   ActivationType_NO_ACTIVATION = 0,
   ActivationType_RELU = 1,
   ActivationType_SIGMOID = 2,
@@ -255,7 +258,7 @@ inline const ActivationType (&EnumValuesActivationType())[21] {
 }
 
 inline const char * const *EnumNamesActivationType() {
-  static const char * const names[] = {
+  static const char * const names[22] = {
     "NO_ACTIVATION",
     "RELU",
     "SIGMOID",
@@ -283,12 +286,12 @@ inline const char * const *EnumNamesActivationType() {
 }
 
 inline const char *EnumNameActivationType(ActivationType e) {
-  if (e < ActivationType_NO_ACTIVATION || e > ActivationType_UNKNOWN) return "";
+  if (flatbuffers::IsOutRange(e, ActivationType_NO_ACTIVATION, ActivationType_UNKNOWN)) return "";
   const size_t index = static_cast<size_t>(e);
   return EnumNamesActivationType()[index];
 }
 
-enum ReduceMode {
+enum ReduceMode : int8_t {
   ReduceMode_ReduceMean = 0,
   ReduceMode_ReduceMax = 1,
   ReduceMode_ReduceMin = 2,
@@ -316,7 +319,7 @@ inline const ReduceMode (&EnumValuesReduceMode())[8] {
 }
 
 inline const char * const *EnumNamesReduceMode() {
-  static const char * const names[] = {
+  static const char * const names[9] = {
     "ReduceMean",
     "ReduceMax",
     "ReduceMin",
@@ -331,12 +334,12 @@ inline const char * const *EnumNamesReduceMode() {
 }
 
 inline const char *EnumNameReduceMode(ReduceMode e) {
-  if (e < ReduceMode_ReduceMean || e > ReduceMode_ReduceAll) return "";
+  if (flatbuffers::IsOutRange(e, ReduceMode_ReduceMean, ReduceMode_ReduceAll)) return "";
   const size_t index = static_cast<size_t>(e);
   return EnumNamesReduceMode()[index];
 }
 
-enum PoolMode {
+enum PoolMode : int8_t {
   PoolMode_MAX_POOLING = 0,
   PoolMode_MEAN_POOLING = 1,
   PoolMode_MIN = PoolMode_MAX_POOLING,
@@ -352,7 +355,7 @@ inline const PoolMode (&EnumValuesPoolMode())[2] {
 }
 
 inline const char * const *EnumNamesPoolMode() {
-  static const char * const names[] = {
+  static const char * const names[3] = {
     "MAX_POOLING",
     "MEAN_POOLING",
     nullptr
@@ -361,12 +364,12 @@ inline const char * const *EnumNamesPoolMode() {
 }
 
 inline const char *EnumNamePoolMode(PoolMode e) {
-  if (e < PoolMode_MAX_POOLING || e > PoolMode_MEAN_POOLING) return "";
+  if (flatbuffers::IsOutRange(e, PoolMode_MAX_POOLING, PoolMode_MEAN_POOLING)) return "";
   const size_t index = static_cast<size_t>(e);
   return EnumNamesPoolMode()[index];
 }
 
-enum EltwiseMode {
+enum EltwiseMode : int8_t {
   EltwiseMode_PROD = 0,
   EltwiseMode_SUM = 1,
   EltwiseMode_MAXIMUM = 2,
@@ -386,7 +389,7 @@ inline const EltwiseMode (&EnumValuesEltwiseMode())[4] {
 }
 
 inline const char * const *EnumNamesEltwiseMode() {
-  static const char * const names[] = {
+  static const char * const names[5] = {
     "PROD",
     "SUM",
     "MAXIMUM",
@@ -397,12 +400,12 @@ inline const char * const *EnumNamesEltwiseMode() {
 }
 
 inline const char *EnumNameEltwiseMode(EltwiseMode e) {
-  if (e < EltwiseMode_PROD || e > EltwiseMode_UNKNOWN) return "";
+  if (flatbuffers::IsOutRange(e, EltwiseMode_PROD, EltwiseMode_UNKNOWN)) return "";
   const size_t index = static_cast<size_t>(e);
   return EnumNamesEltwiseMode()[index];
 }
 
-enum PadMode {
+enum PadMode : int8_t {
   PadMode_PAD = 0,
   PadMode_SAME = 1,
   PadMode_VALID = 2,
@@ -420,7 +423,7 @@ inline const PadMode (&EnumValuesPadMode())[3] {
 }
 
 inline const char * const *EnumNamesPadMode() {
-  static const char * const names[] = {
+  static const char * const names[4] = {
     "PAD",
     "SAME",
     "VALID",
@@ -430,12 +433,12 @@ inline const char * const *EnumNamesPadMode() {
 }
 
 inline const char *EnumNamePadMode(PadMode e) {
-  if (e < PadMode_PAD || e > PadMode_VALID) return "";
+  if (flatbuffers::IsOutRange(e, PadMode_PAD, PadMode_VALID)) return "";
   const size_t index = static_cast<size_t>(e);
   return EnumNamesPadMode()[index];
 }
 
-enum RoundMode {
+enum RoundMode : int8_t {
   RoundMode_FLOOR = 0,
   RoundMode_CEIL = 1,
   RoundMode_MIN = RoundMode_FLOOR,
@@ -451,7 +454,7 @@ inline const RoundMode (&EnumValuesRoundMode())[2] {
 }
 
 inline const char * const *EnumNamesRoundMode() {
-  static const char * const names[] = {
+  static const char * const names[3] = {
     "FLOOR",
     "CEIL",
     nullptr
@@ -460,12 +463,12 @@ inline const char * const *EnumNamesRoundMode() {
 }
 
 inline const char *EnumNameRoundMode(RoundMode e) {
-  if (e < RoundMode_FLOOR || e > RoundMode_CEIL) return "";
+  if (flatbuffers::IsOutRange(e, RoundMode_FLOOR, RoundMode_CEIL)) return "";
   const size_t index = static_cast<size_t>(e);
   return EnumNamesRoundMode()[index];
 }
 
-enum PaddingMode {
+enum PaddingMode : int8_t {
   PaddingMode_CONSTANT = 0,
   PaddingMode_REFLECT = 1,
   PaddingMode_SYMMETRIC = 2,
@@ -485,7 +488,7 @@ inline const PaddingMode (&EnumValuesPaddingMode())[4] {
 }
 
 inline const char * const *EnumNamesPaddingMode() {
-  static const char * const names[] = {
+  static const char * const names[5] = {
     "CONSTANT",
     "REFLECT",
     "SYMMETRIC",
@@ -496,12 +499,12 @@ inline const char * const *EnumNamesPaddingMode() {
 }
 
 inline const char *EnumNamePaddingMode(PaddingMode e) {
-  if (e < PaddingMode_CONSTANT || e > PaddingMode_MODE_RESERVED) return "";
+  if (flatbuffers::IsOutRange(e, PaddingMode_CONSTANT, PaddingMode_MODE_RESERVED)) return "";
   const size_t index = static_cast<size_t>(e);
   return EnumNamesPaddingMode()[index];
 }
 
-enum LshProjectionType {
+enum LshProjectionType : int8_t {
   LshProjectionType_UNKNOWN = 0,
   LshProjectionType_SPARSE = 1,
   LshProjectionType_DENSE = 2,
@@ -519,7 +522,7 @@ inline const LshProjectionType (&EnumValuesLshProjectionType())[3] {
 }
 
 inline const char * const *EnumNamesLshProjectionType() {
-  static const char * const names[] = {
+  static const char * const names[4] = {
     "UNKNOWN",
     "SPARSE",
     "DENSE",
@@ -529,12 +532,12 @@ inline const char * const *EnumNamesLshProjectionType() {
 }
 
 inline const char *EnumNameLshProjectionType(LshProjectionType e) {
-  if (e < LshProjectionType_UNKNOWN || e > LshProjectionType_DENSE) return "";
+  if (flatbuffers::IsOutRange(e, LshProjectionType_UNKNOWN, LshProjectionType_DENSE)) return "";
   const size_t index = static_cast<size_t>(e);
   return EnumNamesLshProjectionType()[index];
 }
 
-enum Reduction {
+enum Reduction : int8_t {
   Reduction_REDUCTION_SUM = 0,
   Reduction_MEAN = 1,
   Reduction_NONE = 2,
@@ -552,7 +555,7 @@ inline const Reduction (&EnumValuesReduction())[3] {
 }
 
 inline const char * const *EnumNamesReduction() {
-  static const char * const names[] = {
+  static const char * const names[4] = {
     "REDUCTION_SUM",
     "MEAN",
     "NONE",
@@ -562,12 +565,13 @@ inline const char * const *EnumNamesReduction() {
 }
 
 inline const char *EnumNameReduction(Reduction e) {
-  if (e < Reduction_REDUCTION_SUM || e > Reduction_NONE) return "";
+  if (flatbuffers::IsOutRange(e, Reduction_REDUCTION_SUM, Reduction_NONE)) return "";
   const size_t index = static_cast<size_t>(e);
   return EnumNamesReduction()[index];
 }
 
 struct Vec FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef VecBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_DATA = 4
   };
@@ -583,6 +587,7 @@ struct Vec FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct VecBuilder {
+  typedef Vec Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_data(flatbuffers::Offset<flatbuffers::Vector<int64_t>> data) {
@@ -592,7 +597,6 @@ struct VecBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  VecBuilder &operator=(const VecBuilder &);
   flatbuffers::Offset<Vec> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Vec>(end);
@@ -618,11 +622,12 @@ inline flatbuffers::Offset<Vec> CreateVecDirect(
 }
 
 struct Vec2D FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef Vec2DBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_DATA = 4
   };
-  const flatbuffers::Vector<flatbuffers::Offset<Vec>> *data() const {
-    return GetPointer<const flatbuffers::Vector<flatbuffers::Offset<Vec>> *>(VT_DATA);
+  const flatbuffers::Vector<flatbuffers::Offset<mindspore::schema::Vec>> *data() const {
+    return GetPointer<const flatbuffers::Vector<flatbuffers::Offset<mindspore::schema::Vec>> *>(VT_DATA);
   }
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
@@ -634,16 +639,16 @@ struct Vec2D FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct Vec2DBuilder {
+  typedef Vec2D Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
-  void add_data(flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<Vec>>> data) {
+  void add_data(flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<mindspore::schema::Vec>>> data) {
     fbb_.AddOffset(Vec2D::VT_DATA, data);
   }
   explicit Vec2DBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  Vec2DBuilder &operator=(const Vec2DBuilder &);
   flatbuffers::Offset<Vec2D> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Vec2D>(end);
@@ -653,7 +658,7 @@ struct Vec2DBuilder {
 
 inline flatbuffers::Offset<Vec2D> CreateVec2D(
     flatbuffers::FlatBufferBuilder &_fbb,
-    flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<Vec>>> data = 0) {
+    flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<mindspore::schema::Vec>>> data = 0) {
   Vec2DBuilder builder_(_fbb);
   builder_.add_data(data);
   return builder_.Finish();
@@ -661,14 +666,15 @@ inline flatbuffers::Offset<Vec2D> CreateVec2D(
 
 inline flatbuffers::Offset<Vec2D> CreateVec2DDirect(
     flatbuffers::FlatBufferBuilder &_fbb,
-    const std::vector<flatbuffers::Offset<Vec>> *data = nullptr) {
-  auto data__ = data ? _fbb.CreateVector<flatbuffers::Offset<Vec>>(*data) : 0;
+    const std::vector<flatbuffers::Offset<mindspore::schema::Vec>> *data = nullptr) {
+  auto data__ = data ? _fbb.CreateVector<flatbuffers::Offset<mindspore::schema::Vec>>(*data) : 0;
   return mindspore::schema::CreateVec2D(
       _fbb,
       data__);
 }
 
 struct Attribute FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef AttributeBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_NAME = 4,
     VT_DATA = 6
@@ -690,6 +696,7 @@ struct Attribute FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct AttributeBuilder {
+  typedef Attribute Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_name(flatbuffers::Offset<flatbuffers::String> name) {
@@ -702,7 +709,6 @@ struct AttributeBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  AttributeBuilder &operator=(const AttributeBuilder &);
   flatbuffers::Offset<Attribute> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Attribute>(end);

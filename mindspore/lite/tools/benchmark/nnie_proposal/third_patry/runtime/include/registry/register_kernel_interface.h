@@ -21,51 +21,13 @@
 #include <string>
 #include <vector>
 #include <memory>
-#include "include/model.h"
-#include "include/api/types.h"
+#include "include/kernel_interface.h"
 #include "schema/model_generated.h"
 
 namespace mindspore {
-namespace kernel {
-/// \brief CapabilityParam defined performance of op when running.
-struct MS_API CapabilityParam {
-  float exec_time_;   /**< op running time argument */
-  float power_usage_; /**< op power waste argument */
-};
-
-/// \brief KernelInterface defined customized op's interface, such as infershape, and so on.
-class MS_API KernelInterface {
- public:
-  /// \brief Destructor of KernelInterface.
-  virtual ~KernelInterface() = default;
-
-  /// \brief Method to infer customized op's output shape.
-  ///
-  /// \param[in] inputs Define the input tensors of op.
-  /// \param[in] outputs Define the output tensors of op.
-  /// \param[in] primitive Define the attributes of op.
-  ///
-  /// \return  STATUS as an error code of inferring, STATUS is defined in errorcode.h..
-  virtual int Infer(std::vector<mindspore::MSTensor> *inputs, std::vector<mindspore::MSTensor> *outputs,
-                    const schema::Primitive *primitive) {
-    return 0;
-  }
-
-  /// \brief Method to get performance of an op when running.
-  ///
-  /// \param[in] tensor_in Define the input tensors of op.
-  /// \param[in] primitive Define the attributes of op.
-  /// \param[in] param Define the contr of performance.
-  ///
-  /// \return STATUS as an error code of inferring, STATUS is defined in errorcode.h.
-  virtual int GetCapability(const std::vector<mindspore::MSTensor> &tensor_in, const schema::Primitive *primitive,
-                            CapabilityParam *param) {
-    return 0;
-  }
-};
-
+namespace registry {
 /// \brief KernelInterfaceCreator defined a functor to create KernelInterface.
-using KernelInterfaceCreator = std::function<std::shared_ptr<KernelInterface>()>;
+using KernelInterfaceCreator = std::function<std::shared_ptr<kernel::KernelInterface>()>;
 
 /// \brief RegisterKernelInterface defined registration and acquisition of KernelInterface.
 class MS_API RegisterKernelInterface {
@@ -76,8 +38,8 @@ class MS_API RegisterKernelInterface {
   /// \param[in] op_type Define the concrete type of a custom op.
   /// \param[in] creator Define the KernelInterface create function.
   ///
-  /// \return STATUS as an error code of registering, STATUS is defined in errorcode.h.
-  static int CustomReg(const std::string &provider, const std::string &op_type, KernelInterfaceCreator creator);
+  /// \return Status as a status identification of registering.
+  static Status CustomReg(const std::string &provider, const std::string &op_type, KernelInterfaceCreator creator);
 
   /// \brief Static method to register op whose primitive type is ordinary.
   ///
@@ -85,8 +47,8 @@ class MS_API RegisterKernelInterface {
   /// \param[in] op_type Define the ordinary op type.
   /// \param[in] creator Define the KernelInterface create function.
   ///
-  /// \return STATUS as an error code of registering, STATUS is defined in errorcode.h.
-  static int Reg(const std::string &provider, int op_type, KernelInterfaceCreator creator);
+  /// \return Status as a status identification of registering.
+  static Status Reg(const std::string &provider, int op_type, KernelInterfaceCreator creator);
 
   /// \brief Static method to get registration of a certain op.
   ///
@@ -125,9 +87,9 @@ class MS_API KernelInterfaceReg {
 /// \param[in] provider Define the identification of user.
 /// \param[in] op_type Define the ordinary op type.
 /// \param[in] creator Define the KernelInterface create function.
-#define REGISTER_KERNEL_INTERFACE(provider, op_type, creator)                                                  \
-  namespace {                                                                                                  \
-  static mindspore::kernel::KernelInterfaceReg g_##provider##op_type##_inter_reg(#provider, op_type, creator); \
+#define REGISTER_KERNEL_INTERFACE(provider, op_type, creator)                                                    \
+  namespace {                                                                                                    \
+  static mindspore::registry::KernelInterfaceReg g_##provider##op_type##_inter_reg(#provider, op_type, creator); \
   }  // namespace
 
 /// \brief Defined registering macro to register custom op, which called by user directly.
@@ -135,11 +97,12 @@ class MS_API KernelInterfaceReg {
 /// \param[in] provider Define the identification of user.
 /// \param[in] op_type Define the concrete type of a custom op.
 /// \param[in] creator Define the KernelInterface create function.
-#define REGISTER_CUSTOM_KERNEL_INTERFACE(provider, op_type, creator)                                                   \
-  namespace {                                                                                                          \
-  static mindspore::kernel::KernelInterfaceReg g_##provider##op_type##_custom_inter_reg(#provider, #op_type, creator); \
+#define REGISTER_CUSTOM_KERNEL_INTERFACE(provider, op_type, creator)                                           \
+  namespace {                                                                                                  \
+  static mindspore::registry::KernelInterfaceReg g_##provider##op_type##_custom_inter_reg(#provider, #op_type, \
+                                                                                          creator);            \
   }  // namespace
-}  // namespace kernel
+}  // namespace registry
 }  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_INCLUDE_REGISTRY_KERNEL_INTERFACE_H_

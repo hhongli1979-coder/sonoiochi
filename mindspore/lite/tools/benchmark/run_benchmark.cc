@@ -23,7 +23,10 @@ int RunBenchmark(int argc, const char **argv) {
   BenchmarkFlags flags;
   Option<std::string> err = flags.ParseFlags(argc, argv);
 #ifdef SUPPORT_NNIE
-  SvpSysInit();
+  if(SvpSysInit() != RET_OK){
+    std::cerr << "SVP Init failed" << std::endl;
+    return RET_ERROR;
+  }
 #endif
   if (err.IsSome()) {
     std::cerr << err.Get() << std::endl;

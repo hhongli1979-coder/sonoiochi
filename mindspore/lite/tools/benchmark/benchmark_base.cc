@@ -542,9 +542,22 @@ int BenchmarkBase::PrintPerfResult(const std::vector<std::string> &title,
 int SvpSysInit() {
   HI_S32 ret = HI_SUCCESS;
   VB_CONFIG_S struVbConf;
+  ret = HI_MPI_SYS_Exit();
+  if (HI_SUCCESS != ret) {
+    MS_LOG(ERROR) << "HI_MPI_SYS_Exit failed!";
+    return RET_ERROR;
+  }
 
-  HI_MPI_SYS_Exit();
-  HI_MPI_VB_Exit();
+  ret = HI_MPI_VB_Exit();
+  if (HI_SUCCESS != ret) {
+    MS_LOG(WARNING) << "HI_MPI_VB_Exit failed!";
+    ret = HI_MPI_SYS_Init();
+    if (HI_SUCCESS != ret) {
+      MS_LOG(ERROR) << "Error:HI_MPI_SYS_Init failed!";
+      return RET_ERROR;
+    }
+    return RET_OK;
+  }
 
   memset(&struVbConf, 0, sizeof(VB_CONFIG_S));
   struVbConf.u32MaxPoolCnt = 2;
@@ -577,14 +590,14 @@ int SvpSysExit() {
 
   ret = HI_MPI_SYS_Exit();
   if (HI_SUCCESS != ret) {
-    MS_LOG(ERROR) << "Error:HI_MPI_SYS_Exit failed!";
+    MS_LOG(ERROR) << "HI_MPI_SYS_Exit failed!";
     return RET_ERROR;
   }
 
   ret = HI_MPI_VB_Exit();
   if (HI_SUCCESS != ret) {
-    MS_LOG(ERROR) << "Error:HI_MPI_VB_Exit failed!";
-    return RET_ERROR;
+    MS_LOG(WARNING) << "HI_MPI_VB_Exit failed!";
+    return RET_OK;
   }
 
   return RET_OK;
