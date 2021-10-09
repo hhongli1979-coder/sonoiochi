@@ -63,36 +63,44 @@ def minimize(func, x0, args=(), *, method, tol=None, options) -> OptimizeResults
       search implementation.
 
     It does not yet support differentiation or arguments in the form of
-    multi-dimensional arrays, but support for both is planned.
+    multi-dimensional Tensor, but support for both is planned.
+
+    Note:
+        On CPU, the supported dtypes is float32.
+        On GPU, the supported dtypes is float32.
 
     Args:
-        fun (Callable): the objective function to be minimized, ``fun(x, *args) -> float``,
-            where ``x`` is a 1-D array with shape ``(n,)`` and ``args`` is a tuple
-            of the fixed parameters needed to completely specify the function.
-            ``fun`` must support differentiation.
-        x0 (Tensor): initial guess. Array of real elements of size ``(n,)``, where ``n`` is
-            the number of independent variables.
-        args (Tuple): extra arguments passed to the objective function.
-        method (str): solver type. Currently only ``"BFGS"`` is supported.
-        tol (float, optional): tolerance for termination. For detailed control, use solver-specific
-            options.
-        options (Mapping[str, Any], optional): a dictionary of solver options. All methods accept the following
-            generic options:
+      fun (Callable): the objective function to be minimized, ``fun(x, *args) -> float``,
+        where ``x`` is a 1-D array with shape ``(n,)`` and ``args`` is a tuple
+        of the fixed parameters needed to completely specify the function.
+        ``fun`` must support differentiation.
+      x0 (Tensor): initial guess. Array of real elements of size ``(n,)``, where ``n`` is
+        the number of independent variables.
+      args (Tuple): extra arguments passed to the objective function.
+      method (str): solver type. Currently only ``"BFGS"`` is supported.
+      tol (float, optional): tolerance for termination. For detailed control, use solver-specific
+        options.
+      options (Mapping[str, Any], optional): a dictionary of solver options. All methods accept the following
+        generic options:
 
-            - maxiter (int): Maximum number of iterations to perform. Depending on the
-                method each iteration may use several function evaluations.
+        - maxiter (int): Maximum number of iterations to perform. Depending on the
+          method each iteration may use several function evaluations.
 
     Returns:
         An (OptimizeResults): class:`OptimizeResults` object.
 
+    Supported Platforms:
+        ``CPU`` ``GPU``
+
     Examples:
         >>> import numpy as onp
         >>> from mindspore.scipy.optimize import minimize
-        >>> from mindspore.numpy as mnp
         >>> from mindspore.common import Tensor
-        >>> x0 = Tensor(onp.ones(2).astype(onp.float))
-        >>> func = lambda x: (x[0] ** 2 + x[1] - 11.) ** 2 + (x[0] + x[1] ** 2 - 7.) ** 2
-        >>> res = minimize(func, x0, method='BFGS', maxiter=10, gtol=1e-6)
+        >>> x0 = Tensor(onp.zeros(2).astype(onp.float32))
+        >>> def func(p):
+        >>>     x, y = p
+        >>>     return (x ** 2 + y - 11.) ** 2 + (x + y ** 2 - 7.) ** 2
+        >>> res = minimize(func, x0, method='BFGS', options=dict(maxiter=None, gtol=1e-6))
         >>> res.x
         [3. 2.]
     """
@@ -103,8 +111,13 @@ def minimize(func, x0, args=(), *, method, tol=None, options) -> OptimizeResults
         msg = "args argument to mindspore.scipy.optimize.minimize must be a tuple, got {}"
         raise TypeError(msg.format(args))
 
+    def fun_with_args(args):
+        def inner_func(x):
+            return func(x, *args)
+        return inner_func
+
     if method.lower() == 'bfgs':
-        results = minimize_bfgs(func, x0, **options)
+        results = minimize_bfgs(fun_with_args(args), x0, **options)
         success = results.converged and mnp.logical_not(results.failed)
         return OptimizeResults(x=results.x_k,
                                success=success,
