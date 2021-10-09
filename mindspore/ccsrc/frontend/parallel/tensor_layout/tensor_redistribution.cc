@@ -243,7 +243,7 @@ Status TensorRedistribution::ComputePermuteCost(double input_size, const Shape &
   // Since AlltoAll is a virtual operator, the expanded operators are used here to compute cost.
   // communication cost = all_gather + reduce_scatter = before_slice_shape + after_slice_shape
   if (attrs.size() < TRANSFER_PERMUTE_ARGS_SIZE) {
-    MS_LOG(ERROR) << "attrs size should not be less than 5!";
+    MS_LOG(ERROR) << "attrs size should not be less than 5, but got the size of attrs : " << attrs.size();
     return Status::FAILED;
   }
   forward_comm_cost_ += input_size * ALLTOALL_SCALE_FACTOR;
@@ -267,7 +267,7 @@ Status TensorRedistribution::ComputeConcatCost(double input_size, const Shape &a
   // communication cost = all_gather + reduce_scatter = before_slice_shape + after_slice_shape
   // computation cost = before_slice_shape
   if (attrs.size() < TRANSFER_CONCAT_ARGS_SIZE) {
-    MS_LOG(ERROR) << "op.second size should not be less than 3!";
+    MS_LOG(ERROR) << "op.second size should not be less than 3, but got the size of op.second : " << attrs.size();
     return Status::FAILED;
   }
   double dev_num = attrs[TRANSFER_CONCAT_SPLIT_COUNT_INDEX];

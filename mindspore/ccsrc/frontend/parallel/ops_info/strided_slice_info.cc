@@ -38,7 +38,8 @@ Status StridedSliceInfo::GetMask(const std::string &mask_name, int64_t *mask_val
     if (mask_iter->second->isa<Int64Imm>()) {
       *mask_value = mask_iter->second->cast<Int64ImmPtr>()->value();
     } else {
-      MS_LOG(ERROR) << name_ << ": The value of " << mask_name << " is not int64_t";
+      MS_LOG(ERROR) << name_ << ": The value of " << mask_name << " must be int64_t"
+                    << ", but got the type : " << mask_iter->second->type_name();
       return FAILED;
     }
   }
@@ -49,7 +50,7 @@ Status GetInput(const ValuePtr &input_value, std::vector<int64_t> *input) {
   MS_EXCEPTION_IF_NULL(input_value);
   ValueTuplePtr value_tuple = input_value->cast<ValueTuplePtr>();
   if (value_tuple == nullptr) {
-    MS_LOG(ERROR) << "Input value must be ValueTuplePtr.";
+    MS_LOG(ERROR) << "Input value must be ValueTuplePtr, but got the nullptr.";
     return FAILED;
   }
 
@@ -59,7 +60,7 @@ Status GetInput(const ValuePtr &input_value, std::vector<int64_t> *input) {
       int64_t value = element->cast<Int64ImmPtr>()->value();
       input->push_back(value);
     } else {
-      MS_LOG(ERROR) << "The value must be int64";
+      MS_LOG(ERROR) << "The value must be int64, but got the type : " << element->type_name();
       return FAILED;
     }
   }
@@ -69,7 +70,8 @@ Status GetInput(const ValuePtr &input_value, std::vector<int64_t> *input) {
 
 Status StridedSliceInfo::GetAttrs() {
   if (attrs_.size() < STRIDED_SLICE_ATTRS_SIZE) {
-    MS_LOG(ERROR) << name_ << ": The size of attrs small than " << STRIDED_SLICE_ATTRS_SIZE;
+    MS_LOG(ERROR) << name_ << ": The size of attrs small than " << STRIDED_SLICE_ATTRS_SIZE
+                  << ", but got the size of attrs : " << attrs_.size();
     return FAILED;
   }
 
@@ -117,7 +119,10 @@ Status StridedSliceInfo::CheckStrategy(const StrategyPtr &strategy) {
   }
 
   if (strategy_value.size() < strides_.size()) {
-    MS_LOG(ERROR) << name_ << ": The size of strategy must be larger or equal to the size of strides";
+    MS_LOG(ERROR) << name_
+                  << ": The size of strategy must be larger or equal to the size of strides"
+                     ", but got the size of strategy : "
+                  << strategy_value.size() << ", but got the size of strides : " << strides_.size();
     return FAILED;
   }
   for (size_t i = 0; i < strides_.size(); ++i) {

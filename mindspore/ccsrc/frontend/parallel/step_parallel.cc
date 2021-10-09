@@ -1260,7 +1260,7 @@ std::string GetDisOpName(const std::string &prim_name) {
 OperatorInfoPtr OperatorInstanceByName(const std::string &name, const PrimitiveAttrs &attrs,
                                        const std::vector<Shapes> &shape_list) {
   if (shape_list.size() != 2) {
-    MS_LOG(ERROR) << "The size of shape list is not 2";
+    MS_LOG(ERROR) << "The size of shape list must be 2,  but got the size of shape_list :" << shape_list.size();
     return nullptr;
   }
   if (name.length() == 0) {

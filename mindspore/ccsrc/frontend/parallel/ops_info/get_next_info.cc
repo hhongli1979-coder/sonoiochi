@@ -161,7 +161,7 @@ Status GetNextInfo::GetAttrTypes() {
         types_.push_back(ele->ToString());
       }
     } else {
-      MS_LOG(ERROR) << name_ << " : The value of types is not list.";
+      MS_LOG(ERROR) << name_ << " : The value of types must be list, but got the type : " << iter->second->type_name();
       return FAILED;
     }
   }
@@ -184,7 +184,8 @@ Status GetNextInfo::GetAttrOutPutNum() {
     if (iter->second->isa<Int64Imm>()) {
       output_num_ = iter->second->cast<Int64ImmPtr>()->value();
     } else {
-      MS_LOG(ERROR) << name_ << " : The value of output_num is not int64_t.";
+      MS_LOG(ERROR) << name_
+                    << " : The value of output_num must be int64_t, but got the type : " << iter->second->type_name();
       return FAILED;
     }
   }
@@ -196,7 +197,9 @@ Status GetNextInfo::GetAttrs() {
     return FAILED;
   }
   if (types_.size() != LongToSize(output_num_) || shapes_.size() != LongToSize(output_num_) || output_num_ == 0) {
-    MS_LOG(ERROR) << name_ << " : The output_num is not equal to shapes size.";
+    MS_LOG(ERROR) << name_ << " : The output_num is not equal to shapes size"
+                  << ", the value of output_num: " << LongToSize(output_num_)
+                  << " and the shapes size: " << shapes_.size();
     return FAILED;
   }
   return SUCCESS;

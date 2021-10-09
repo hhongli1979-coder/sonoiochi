@@ -200,7 +200,8 @@ std::vector<CNodePtr> FindMirror(const AnfNodePtr &para, uint64_t recursive_time
         continue;
       }
       if (mirror_cnodes.size() > 1) {
-        MS_LOG(EXCEPTION) << "mirror node after cast number is not 1";
+        MS_LOG(EXCEPTION) << "mirror node after cast number must be 1, but got the size of mirror_cnodes:"
+                          << mirror_cnodes.size();
       }
       cnode_list.emplace_back(mirror_cnodes[0]);
     }

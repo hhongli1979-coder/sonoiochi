@@ -38,7 +38,8 @@ Status SplitInfo::GetAttrs() {
     if (axis_iter->second->isa<Int64Imm>()) {
       axis = axis_iter->second->cast<Int64ImmPtr>()->value();
     } else {
-      MS_LOG(ERROR) << name_ << ": The value of axis is not int";
+      MS_LOG(ERROR) << name_
+                    << ": The value of axis must be int, but got the type : " << axis_iter->second->type_name();
       return FAILED;
     }
   } else {
@@ -88,7 +89,8 @@ Status SplitInfo::CheckStrategy(const StrategyPtr &strategy) {
   }
 
   if (axis_ >= stra[0].size()) {
-    MS_LOG(ERROR) << name_ << ": The axis is out of range, the axis is " << axis_;
+    MS_LOG(ERROR) << name_ << ": The axis is out of range, the axis is " << axis_
+                  << ", and the size of stra[0] : " << stra[0].size();
     return FAILED;
   }
 

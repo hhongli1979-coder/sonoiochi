@@ -167,7 +167,10 @@ Status OperatorInfo::InferMirrorOps() {
   }
 
   if (inputs_tensor_map_.size() != inputs_shape_.size()) {
-    MS_LOG(ERROR) << name_ << ": The size of inputs tensor map is not equal to the size of inputs shape";
+    MS_LOG(ERROR) << name_
+                  << ": The size of inputs tensor map is not equal to the size of inputs shape, "
+                     "the size of inputs tensor map : "
+                  << inputs_tensor_map_.size() << ", the size of inputs shape : " << inputs_shape_.size();
     return FAILED;
   }
 
@@ -965,8 +968,9 @@ void OperatorInfo::ReplaceSuccEdges(const std::shared_ptr<OperatorInfo> &op,
 std::shared_ptr<Strategys> GenerateBatchStrategiesBySplitFlag(const Shapes &shapes,
                                                               const std::vector<bool> &split_flag_list) {
   if (shapes.size() != split_flag_list.size()) {
-    MS_LOG(ERROR) << "Split_flag_list do not have the same size as inputs shape, " << split_flag_list.size() << " : "
-                  << shapes.size();
+    MS_LOG(ERROR) << "Split_flag_list do not have the same size as inputs shape"
+                  << ", the size of Split_flag_list : " << split_flag_list.size()
+                  << ", the size of inputs shape: " << shapes.size();
     return nullptr;
   }
   CheckGlobalDeviceManager();
@@ -1066,13 +1070,16 @@ Status GenerateStrategiesForTwoEqualInputs(int64_t stage_id, const Shapes &input
   }
 
   if ((inputs_shape.size() != 2) || (splittable_inputs.size() != 2)) {
-    MS_LOG(ERROR) << "The inputs size is wrong.";
+    MS_LOG(ERROR) << "The inputs size is wrong, got the size of inputs_shape : " << inputs_shape.size()
+                  << " and the size of splittable_inputs : " << splittable_inputs.size();
     return FAILED;
   }
 
   if ((inputs_shape[0].size() != inputs_shape[1].size()) ||
       (splittable_inputs[0].size() != splittable_inputs[1].size())) {
-    MS_LOG(ERROR) << "The size of two inputs are not equal.";
+    MS_LOG(ERROR) << "The size of two inputs are not equal, but the size of splittable_inputs[0] : "
+                  << splittable_inputs[0].size()
+                  << " and the size of splittable_inputs[1] : " << splittable_inputs[1].size();
     return FAILED;
   }
 
@@ -1099,7 +1106,9 @@ Status GenerateStrategiesForBroadcastLeft(int64_t stage_id, const Shapes &inputs
   }
 
   if (inputs_shape[0].size() >= inputs_shape[1].size()) {
-    MS_LOG(ERROR) << "Invalid inputs shape.";
+    MS_LOG(ERROR) << "Invalid inputs shape, the size of inputs_shape[0] is greater or equal to the inputs_shape[1], "
+                     "the size of inputs_shape[0] : "
+                  << inputs_shape[0].size() << ", the size of inputs_shape[1] : " << inputs_shape[1].size();
     return FAILED;
   }
 
@@ -1148,7 +1157,9 @@ Status GenerateStrategiesForBroadcastRight(int64_t stage_id, const Shapes &input
   }
 
   if (inputs_shape[0].size() <= inputs_shape[1].size()) {
-    MS_LOG(ERROR) << "Invalid inputs shape.";
+    MS_LOG(ERROR) << "Invalid inputs shape, the size of inputs_shape[0] is smaller or equal to the inputs_shape[1], "
+                     "the size of inputs_shape[0] : "
+                  << inputs_shape[0].size() << ", the size of inputs_shape[1] : " << inputs_shape[1].size();
     return FAILED;
   }
 
@@ -1198,7 +1209,9 @@ Status GenerateStrategiesForBroadcastBoth(int64_t stage_id, const Shapes &inputs
   }
 
   if (inputs_shape[0].size() != inputs_shape[1].size()) {
-    MS_LOG(ERROR) << "Invalid inputs shape.";
+    MS_LOG(ERROR) << "Invalid inputs shape, the size of inputs_shape[0] is not equal to the inputs_shape[1], "
+                     "the size of inputs_shape[0] : "
+                  << inputs_shape[0].size() << ", the size of inputs_shape[1] : " << inputs_shape[1].size();
     return FAILED;
   }
 
@@ -1324,7 +1337,8 @@ Status GenerateStrategiesWithBroadcast(int64_t stage_id, const Shapes &inputs_sh
   }
 
   if ((inputs_shape.size() != 2) || (splittable_inputs.size() != 2)) {
-    MS_LOG(ERROR) << "The inputs' size is wrong.";
+    MS_LOG(ERROR) << "The inputs' size is wrong, the size of inputs shape : " << inputs_shape.size()
+                  << ", the size of splittable inputs : " << splittable_inputs.size();
     return FAILED;
   }
 
@@ -1521,7 +1535,9 @@ Status OperatorInfo::set_is_parameter(const std::vector<bool> &is_parameter) {
 
 Status OperatorInfo::CalculateMemoryCost() {
   if (is_parameter_involve_.size() != is_parameter_.size()) {
-    MS_LOG(ERROR) << "'is_parameter_' does not have the same number of input size of 'is_parameter_involve_'.";
+    MS_LOG(ERROR) << "'is_parameter_' does not have the same number of input size of 'is_parameter_involve_'"
+                     ", the size of is_parameter_involve_ : "
+                  << is_parameter_involve_.size() << ", the size of is_parameter_ : " << is_parameter_.size();
     return FAILED;
   }
   // Set the memory cost in the 'strategy_cost_'
@@ -1772,7 +1788,8 @@ int64_t OperatorInfo::GetIntAttr(const std::string &attr_name) {
 
   MS_EXCEPTION_IF_NULL(attr_iter->second);
   if (!attr_iter->second->isa<Int64Imm>()) {
-    MS_LOG(EXCEPTION) << name_ << ": The value of " << attr_name << " is not int";
+    MS_LOG(EXCEPTION) << name_ << ": The value of " << attr_name
+                      << " must be int, but got the type : " << attr_iter->second->type_name();
   }
 
   return attr_iter->second->cast<Int64ImmPtr>()->value();
@@ -1786,7 +1803,8 @@ bool OperatorInfo::GetBoolAttr(const std::string &attr_name) {
 
   MS_EXCEPTION_IF_NULL(attr_iter->second);
   if (!attr_iter->second->isa<BoolImm>()) {
-    MS_LOG(EXCEPTION) << name_ << ": The value of " << attr_name << " is not int";
+    MS_LOG(EXCEPTION) << name_ << ": The value of " << attr_name
+                      << " must be int, but got the type : " << attr_iter->second->type_name();
   }
 
   return attr_iter->second->cast<BoolImmPtr>()->value();
@@ -1801,7 +1819,8 @@ std::string OperatorInfo::GetStringAttr(const std::string &attr_name) {
 
   MS_EXCEPTION_IF_NULL(attr_iter->second);
   if (!attr_iter->second->isa<StringImm>()) {
-    MS_LOG(EXCEPTION) << name_ << ": The value of " << attr_name << " is not string";
+    MS_LOG(EXCEPTION) << name_ << ": The value of " << attr_name
+                      << " must be string, but got the type : " << attr_iter->second->type_name();
   }
 
   string_attr = attr_iter->second->cast<StringImmPtr>()->value();
@@ -1829,7 +1848,8 @@ float OperatorInfo::GetFloatAttr(const std::string &attr_name) {
 
   MS_EXCEPTION_IF_NULL(attr_iter->second);
   if (!attr_iter->second->isa<FP32Imm>()) {
-    MS_LOG(EXCEPTION) << name_ << ": The value of " << attr_name << " is not float";
+    MS_LOG(EXCEPTION) << name_ << ": The value of " << attr_name
+                      << " must be float, but got the type : " << attr_iter->second->type_name();
   }
 
   return attr_iter->second->cast<FP32ImmPtr>()->value();
@@ -1839,7 +1859,7 @@ std::vector<ValuePtr> GetValueSequeue(const ValuePtr &sequeue) {
   MS_EXCEPTION_IF_NULL(sequeue);
   std::vector<ValuePtr> ret;
   if (!sequeue->isa<ValueTuple>() && !sequeue->isa<ValueList>()) {
-    MS_LOG(ERROR) << "The arg is not value tuple or value list";
+    MS_LOG(ERROR) << "The arg must be value tuple or value list, but got the type : " << sequeue->type_name();
     return ret;
   }
 

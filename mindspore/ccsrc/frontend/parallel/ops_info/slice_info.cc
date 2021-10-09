@@ -33,7 +33,7 @@ Status SliceInfo::GetInput(const ValuePtr &input_value, std::vector<int64_t> *in
   MS_EXCEPTION_IF_NULL(input_value);
   ValueTuplePtr value_tuple = input_value->cast<ValueTuplePtr>();
   if (value_tuple == nullptr) {
-    MS_LOG(ERROR) << name_ << ": Input value must be ValueTuplePtr.";
+    MS_LOG(ERROR) << name_ << ": Input value must be ValueTuplePtr, but got nullptr.";
     return FAILED;
   }
 
@@ -43,7 +43,7 @@ Status SliceInfo::GetInput(const ValuePtr &input_value, std::vector<int64_t> *in
       int64_t value = element->cast<Int64ImmPtr>()->value();
       input->push_back(value);
     } else {
-      MS_LOG(ERROR) << name_ << ": The value must be int64";
+      MS_LOG(ERROR) << name_ << ": The value must be int64, but got the type : " << element->type_name();
       return FAILED;
     }
   }

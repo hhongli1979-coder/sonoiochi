@@ -128,7 +128,8 @@ Status UnifyAccumulateProduct(const Shape &in1_accum, const Shape &in2_accum, Sh
   auto in2_iter = in2_accum.begin();
   while ((in1_iter < in1_accum.end()) || (in2_iter < in2_accum.end())) {
     if ((*in1_iter <= 0) || (*in2_iter <= 0)) {
-      MS_LOG(ERROR) << "element of in1 and in2 must be larger than zero";
+      MS_LOG(ERROR) << "element of in1 and in2 must be larger than zero, the in1_iter : " << *in1_iter
+                    << ", the in2_iter : " << *in2_iter;
       return Status::FAILED;
     }
     if (*in1_iter < *in2_iter) {

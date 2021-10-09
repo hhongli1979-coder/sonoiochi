@@ -37,7 +37,9 @@ Status SoftmaxCrossEntropyWithLogitsInfo::CheckStrategy(const mindspore::paralle
   Dimensions input_strategy = stra.at(0);
   Dimensions label_strategy = stra.at(1);
   if (input_strategy != label_strategy) {
-    MS_LOG(ERROR) << name_ << " : Strategies of relevant dimensions are not equal.";
+    MS_LOG(ERROR) << name_ << " : Strategies of relevant dimensions are not equal"
+                  << ", the value of input strategy: " << input_strategy
+                  << ", the value of label strategy: " << label_strategy;
     return FAILED;
   }
 
@@ -62,7 +64,9 @@ Status SoftmaxCrossEntropyWithLogitsInfo::CheckStrategy(const mindspore::paralle
 Status SoftmaxCrossEntropyWithLogitsInfo::GetAttrs() {
   if ((inputs_shape_.size() != SoftmaxCrossEntropyWithLogitsInputsSize) ||
       (outputs_shape_.size() != SoftmaxCrossEntropyWithLogitsOutputsSize)) {
-    MS_LOG(ERROR) << name_ << " : Inputs shape size or outputs shape size is wrong.";
+    MS_LOG(ERROR) << name_ << " : Inputs shape size or outputs shape size is wrong"
+                  << ", the inputs shape size : " << inputs_shape_.size()
+                  << ", the outputs shape size : " << outputs_shape_.size();
     return FAILED;
   }
 

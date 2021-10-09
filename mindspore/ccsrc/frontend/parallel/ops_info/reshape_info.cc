@@ -95,7 +95,9 @@ Status ReshapeInfo::GetParameterInput() {
   }
   elements = dim_tuple->value();
   if (elements.size() != outputs_shape_[0].size()) {
-    MS_LOG(ERROR) << name_ << ": Elements size must be equal to outputs shape[0] size.";
+    MS_LOG(ERROR) << name_ << ": Elements size must equal to outputs shape[0] size"
+                  << ", the size of elements : " << elements.size()
+                  << ", the size of outputs shape[0] : " << outputs_shape_[0].size();
     return FAILED;
   }
 
@@ -483,7 +485,9 @@ Status ReshapeInfo::GenetateStrategyCosts(const std::vector<std::shared_ptr<Stra
     for (auto next_stra_cost : next_stra_costs) {
       std::vector<TensorInfo> next_in_tensor_infos = next_stra_cost->inputs_ptr;
       if (next_in_tensor_infos.size() <= LongToSize(in_index)) {
-        MS_LOG(ERROR) << "in_index is out of range of the tensor_infos in setting reshape's output_layout";
+        MS_LOG(ERROR) << "in_index is out of range of the tensor_infos in setting reshape's output_layout"
+                      << ", the in_index : " << LongToSize(in_index)
+                      << " and the size of tensor_infos : " << next_in_tensor_infos.size();
         return FAILED;
       }
       TensorInfo next_in_tensor_info = next_in_tensor_infos[LongToSize(in_index)];

@@ -190,7 +190,8 @@ Strategys PrepareOneHot(const std::shared_ptr<Graph> &graph, const std::vector<s
     if (iter->second->isa<Int64Imm>()) {
       axis = iter->second->cast<Int64ImmPtr>()->value();
     } else {
-      MS_LOG(EXCEPTION) << ops[iter_ops]->name() << ": The value of axis is not int64_t.";
+      MS_LOG(EXCEPTION) << ops[iter_ops]->name()
+                        << ": The value of axis must be int64_t, but got the type : " << iter->second->type_name();
     }
   }
   if (axis == -1) {
@@ -328,7 +329,8 @@ Strategys PrepareL2Normalize(const std::vector<std::shared_ptr<OperatorInfo>> &o
     if (iter->second->isa<ValueSequeue>()) {
       axis = GetValue<std::vector<int64_t>>(iter->second)[0];
     } else {
-      MS_LOG(EXCEPTION) << ops[iter_ops]->name() << " : The value of axis is not int64_t.";
+      MS_LOG(EXCEPTION) << ops[iter_ops]->name()
+                        << " : The value of axis must be int64_t, but got the type : " << iter->second->type_name();
     }
   }
 
@@ -768,7 +770,8 @@ Dimensions GetAxisList(const std::vector<std::shared_ptr<OperatorInfo>> &ops, co
 
   for (auto &element : elements) {
     if (!element->isa<Int64Imm>()) {
-      MS_LOG(EXCEPTION) << "Failure: Dimension indexes is not Int32." << std::endl;
+      MS_LOG(EXCEPTION) << "Failure: Dimension indexes must be Int32, but got the type : " << element->type_name()
+                        << std::endl;
     }
     auto axis = element->cast<Int64ImmPtr>()->value();
     axis_list.push_back(axis);

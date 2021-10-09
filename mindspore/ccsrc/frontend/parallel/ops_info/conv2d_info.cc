@@ -78,7 +78,8 @@ Status Conv2DInfo::GetAttrsBase() {
       return FAILED;
     }
   } else {
-    MS_LOG(ERROR) << name_ << ": The kernel_size must be int or tuple";
+    MS_LOG(ERROR) << name_ << ": The kernel_size must be int or tuple, but got the type : "
+                  << kernel_size_iter->second->type_name();
     return FAILED;
   }
 
@@ -259,7 +260,7 @@ Status Conv2DInfo::CheckStrategyBase(const StrategyPtr &strategy) {
 
   std::vector<Dimensions> stra = strategy->GetInputDim();
   if (stra.size() != 2) {
-    MS_LOG(ERROR) << name_ << ": The size of strategy must be 2, but got " << stra.size();
+    MS_LOG(ERROR) << name_ << ": The size of strategy must be 2, but got the size of strategy: " << stra.size();
     return FAILED;
   }
 
@@ -341,7 +342,7 @@ Status Conv2DInfo::InferDevMatrixShape() {
   MS_EXCEPTION_IF_NULL(strategy_);
   std::vector<Dimensions> stra = strategy_->GetInputDim();
   if (stra.size() != 2) {
-    MS_LOG(ERROR) << name_ << ": The size of strategy must be 2, but got " << stra.size();
+    MS_LOG(ERROR) << name_ << ": The size of strategy must be 2, but got the size of strategy : " << stra.size();
     return FAILED;
   }
 
@@ -870,12 +871,12 @@ Status Conv2DBackpropInputInfo::GetOutShape() {
   std::vector<ValuePtr> elements;
   auto value_tuple = input_value_[2]->cast<ValueTuplePtr>();
   if (value_tuple == nullptr) {
-    MS_LOG(ERROR) << name_ << ": Input_value_[2] must be ValueTuplePtr.";
+    MS_LOG(ERROR) << name_ << ": Input_value_[2] must be ValueTuplePtr, but got the nullptr.";
     return FAILED;
   }
   elements = value_tuple->value();
   if (elements.size() != 4) {
-    MS_LOG(ERROR) << name_ << ": Elements size must be 4, but got " << elements.size();
+    MS_LOG(ERROR) << name_ << ": Elements size must be 4, but got the size of elements : " << elements.size();
     return FAILED;
   }
 
@@ -885,7 +886,7 @@ Status Conv2DBackpropInputInfo::GetOutShape() {
       int64_t ele_value = element->cast<Int64ImmPtr>()->value();
       out_shape_.push_back(ele_value);
     } else {
-      MS_LOG(ERROR) << name_ << ": The value of shape must be int";
+      MS_LOG(ERROR) << name_ << ": The value of shape must be int, but got the type : " << element->type_name();
       return FAILED;
     }
   }
@@ -958,7 +959,7 @@ Status Conv2DBackpropInputInfo::InferDevMatrixShape() {
   MS_EXCEPTION_IF_NULL(strategy_);
   std::vector<Dimensions> stra = strategy_->GetInputDim();
   if (stra.size() != 2) {
-    MS_LOG(ERROR) << name_ << ": The size of strategy must be 2, but got " << stra.size();
+    MS_LOG(ERROR) << name_ << ": The size of strategy must be 2, but got the size of strategy : " << stra.size();
     return FAILED;
   }
 
@@ -1012,7 +1013,10 @@ Status Conv2DBackpropInputInfo::InferMirrorOps() {
   }
 
   if (inputs_tensor_map_.size() != inputs_shape_.size()) {
-    MS_LOG(ERROR) << name_ << ": The size of inputs tensor map is not equal to the size of inputs shape";
+    MS_LOG(ERROR) << name_
+                  << ": The size of inputs tensor map is not equal to the size of inputs shape, "
+                     "the size of inputs tensor map : "
+                  << inputs_tensor_map_.size() << ", the size of inputs shape : " << inputs_shape_.size();
     return FAILED;
   }
 

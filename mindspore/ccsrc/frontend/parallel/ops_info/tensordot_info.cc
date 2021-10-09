@@ -64,7 +64,8 @@ Status TensorDotInfo::GetAttrs() {
     axes_int_ = axes_iter->second->cast<Int32ImmPtr>()->value();
     if ((axes_int_ < 0) || (IntToSize(axes_int_) > inputs_shape_[0].size()) ||
         (IntToSize(axes_int_) > inputs_shape_[1].size())) {
-      MS_LOG(ERROR) << name_ << ": The value of axes int (" << axes_int_ << ") is out of range";
+      MS_LOG(ERROR) << name_ << ": The value of axes int (" << axes_int_ << ") is out of range"
+                    << ", the size of inputs_shape_[1] : " << inputs_shape_[1].size();
       return FAILED;
     }
     axes_type_ = INT_TYPE;
@@ -128,7 +129,12 @@ Status TensorDotInfo::CheckStrategy(const StrategyPtr &strategy) {
   if (axes_type_ == INT_TYPE) {  // for example: axes = 3, [a, b, c, d] and [b, c, d, e]
     for (size_t i = 0; i < IntToSize(axes_int_); ++i) {
       if (input_a_strategy[input_a_strategy.size() - IntToSize(axes_int_) + i] != input_b_strategy[i]) {
-        MS_LOG(ERROR) << name_ << ": The strategies of relevant dimensions are no equal";
+        MS_LOG(ERROR) << name_
+                      << ": The strategies of relevant dimensions are no equal, "
+                         "the dimensions of input_a_strategy["
+                      << input_a_strategy.size() - IntToSize(axes_int_) + i
+                      << "] : " << input_a_strategy[input_a_strategy.size() - IntToSize(axes_int_) + i]
+                      << ", the dimensions of input_b_strategy[" << i << "] :" << input_b_strategy[i];
         return FAILED;
       }
     }
@@ -136,7 +142,13 @@ Status TensorDotInfo::CheckStrategy(const StrategyPtr &strategy) {
     for (size_t i = 0; i < axes_tuple_tuple_[0].size(); ++i) {
       if (input_a_strategy[IntToSize(axes_tuple_tuple_[0][i])] !=
           input_b_strategy[IntToSize(axes_tuple_tuple_[1][i])]) {
-        MS_LOG(ERROR) << name_ << ": The strategies of relevant dimensions are no equal";
+        MS_LOG(ERROR) << name_
+                      << ": The strategies of relevant dimensions are no equal, "
+                         "the dimensions of input_a_strategy["
+                      << IntToSize(axes_tuple_tuple_[0][i])
+                      << "] : " << input_a_strategy[IntToSize(axes_tuple_tuple_[0][i])]
+                      << ", the dimensions of input_b_strategy[" << IntToSize(axes_tuple_tuple_[1][i])
+                      << "] :" << input_b_strategy[IntToSize(axes_tuple_tuple_[1][i])];
         return FAILED;
       }
     }

@@ -36,7 +36,7 @@ Status LayerNormInfo::GetAttrs() {
     return FAILED;
   }
   if ((iter->second == nullptr) || !iter->second->isa<Int64Imm>()) {
-    MS_LOG(ERROR) << name_ << ": The axis type is not int64_t";
+    MS_LOG(ERROR) << name_ << ": The axis type must be int64_t, but got the type : " << iter->second->type_name();
     return FAILED;
   }
 
@@ -84,7 +84,10 @@ Status LayerNormInfo::CheckStrategy(const StrategyPtr &strategy) {
 
   // check gamma and beta strategy
   if ((gamma_strategy.size() > input_strategy.size()) || (beta_strategy.size() > input_strategy.size())) {
-    MS_LOG(ERROR) << name_ << " : The strategy size of gamma or beta is lager than input strategy";
+    MS_LOG(ERROR) << name_ << " : The strategy size of gamma or beta is lager than input strategy"
+                  << ", the strategy size of gamma: " << gamma_strategy.size()
+                  << ", the strategy size of beta: " << beta_strategy.size()
+                  << ", the value of input strategy: " << input_strategy.size();
     return FAILED;
   }
 
@@ -171,7 +174,10 @@ Status LayerNormInfo::SetCostUnderStrategy(const StrategyPtr &strategy) { return
 
 Status LayerNormInfo::GenerateGammaAndBetaStrategies(const std::vector<StrategyPtr> &sp_vector) {
   if ((gamma_shape_.size() > input_shape_.size()) || (beta_shape_.size() > input_shape_.size())) {
-    MS_LOG(ERROR) << name_ << ": The dimension of gamma or beta is lager than input";
+    MS_LOG(ERROR) << name_ << ": The dimension of gamma or beta is lager than input"
+                  << ", the dimension of gamma : " << gamma_shape_.size()
+                  << ", the dimension of beta : " << beta_shape_.size()
+                  << ", the size of input shape : " << input_shape_.size();
     return FAILED;
   }
 

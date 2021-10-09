@@ -36,23 +36,30 @@ Status SelectInfo::CheckStrategy(const StrategyPtr &strategy) {
   }
 
   if (inputs_shape_.size() != 3) {
-    MS_LOG(ERROR) << name_ << ": The size of inputs shape must be 3";
+    MS_LOG(ERROR) << name_ << ": The size of inputs shape must be 3"
+                  << ", but got the size of inpouts shape : " << inputs_shape_.size();
     return FAILED;
   }
 
   if ((inputs_shape_[0] != inputs_shape_[1]) || (inputs_shape_[1] != inputs_shape_[2])) {
-    MS_LOG(ERROR) << name_ << ": Now we only support the case that all three input shapes are equal";
+    MS_LOG(ERROR) << name_ << ": Now we only support the case that all three input shapes are equal"
+                  << ", the value of inputs_shape_[0] : " << inputs_shape_[0]
+                  << ", the value of inputs_shape_[1] : " << inputs_shape_[1]
+                  << ", the value of inputs_shape_[2] : " << inputs_shape_[2];
     return FAILED;
   }
 
   std::vector<Dimensions> stra = strategy->GetInputDim();
   if (stra.size() != 3) {
-    MS_LOG(ERROR) << name_ << ": The size of strategy must be 3";
+    MS_LOG(ERROR) << name_ << ": The size of strategy must be 3"
+                  << ", but got the size of strategy : " << stra.size();
     return FAILED;
   }
 
   if ((stra[0] != stra[1]) || (stra[1] != stra[2])) {
-    MS_LOG(ERROR) << name_ << ": Now we only support the case that all three strategies are equal";
+    MS_LOG(ERROR) << name_ << ": Now we only support the case that all three strategies are equal"
+                  << ", the value of stra[0] : " << stra[0] << ", the value of stra[1] : " << stra[1]
+                  << ", the value of stra[2] : " << stra[2];
     return FAILED;
   }
 

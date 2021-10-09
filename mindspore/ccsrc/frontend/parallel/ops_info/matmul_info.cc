@@ -69,7 +69,8 @@ void SetDevMatrixShape(const Dimensions &mat_a_strategy, const Dimensions &mat_b
 
 Status MatMulBase::GetAttrs() {
   if (attrs_.size() < MATMUL_ATTRS_SIZE) {
-    MS_LOG(ERROR) << name_ << " : The size of attrs small than 2.";
+    MS_LOG(ERROR) << name_ << " : The size of attrs small than 2"
+                  << ", the value of attrs size: " << attrs_.size();
     return FAILED;
   }
 
@@ -79,7 +80,8 @@ Status MatMulBase::GetAttrs() {
     if (transpose_a_iter->second->isa<BoolImm>()) {
       transpose_a_ = transpose_a_iter->second->cast<BoolImmPtr>()->value();
     } else {
-      MS_LOG(ERROR) << name_ << " : The value of transpose_a is not bool.";
+      MS_LOG(ERROR) << name_ << " : The type of transpose_a must be bool, but got the type : "
+                    << transpose_a_iter->second->type_name();
       return FAILED;
     }
   }
@@ -90,7 +92,8 @@ Status MatMulBase::GetAttrs() {
     if (transpose_b_iter->second->isa<BoolImm>()) {
       transpose_b_ = transpose_b_iter->second->cast<BoolImmPtr>()->value();
     } else {
-      MS_LOG(ERROR) << name_ << " : The value of transpose_a is not bool.";
+      MS_LOG(ERROR) << name_ << " : The type of transpose_b must be bool, but got the type : "
+                    << transpose_b_iter->second->type_name();
       return FAILED;
     }
   }
@@ -101,7 +104,8 @@ Status MatMulBase::GetAttrs() {
     if (forward_reduce_scatter_iter->second->isa<BoolImm>()) {
       forward_reduce_scatter_ = forward_reduce_scatter_iter->second->cast<BoolImmPtr>()->value();
     } else {
-      MS_LOG(ERROR) << name_ << " : The value of forward reduce scatter is not bool.";
+      MS_LOG(ERROR) << name_ << " : The type of forward reduce scatter must be bool, but got the type : "
+                    << forward_reduce_scatter_iter->second->type_name();
       return FAILED;
     }
   }
@@ -112,14 +116,17 @@ Status MatMulBase::GetAttrs() {
     if (field_size_iter->second->isa<Int64Imm>()) {
       field_size_ = field_size_iter->second->cast<Int64ImmPtr>()->value();
     } else {
-      MS_LOG(ERROR) << name_ << " : The value of field_size is not int64_t.";
+      MS_LOG(ERROR) << name_ << " : The type of field_size must be int64_t, but got the type : "
+                    << field_size_iter->second->type_name();
       return FAILED;
     }
   }
 
   // infer inputs dimension size
   if ((inputs_shape_.size() != MATMUL_INPUTS_SIZE) || (outputs_shape_.size() != MATMUL_OUTPUTS_SIZE)) {
-    MS_LOG(ERROR) << name_ << " : Inputs shape size or outputs shape size is wrong.";
+    MS_LOG(ERROR) << name_ << " : Inputs shape size or outputs shape size is wrong"
+                  << ", the size of inputs shape :" << inputs_shape_.size()
+                  << ", the size of outputs shape :" << outputs_shape_.size();
     return FAILED;
   }
   mat_a_dimension_ = inputs_shape_.at(0).size();
@@ -162,7 +169,8 @@ Status MatMul::CheckStrategy(const StrategyPtr &strategy) {
   size_t mat_a_size = mat_a_strategy.size();
   size_t mat_b_size = mat_b_strategy.size();
   if ((mat_a_size != mat_a_dimension_) || (mat_b_size != mat_b_dimension_)) {
-    MS_LOG(ERROR) << name_ << " : The dimensions of mat_a or mat_b's strategy is wrong.";
+    MS_LOG(ERROR) << name_ << " : The dimensions of mat_a or mat_b's strategy is wrong"
+                  << ", the dimensions of mat_a :" << mat_a_size << ", the dimensions of mat_b :" << mat_b_size;
     return FAILED;
   }
 
@@ -183,12 +191,16 @@ Status MatMul::CheckStrategy(const StrategyPtr &strategy) {
 
   if (mat_a_size >= mat_b_size) {
     if (CheckRelevantDimension(mat_a_strategy, mat_b_strategy) != SUCCESS) {
-      MS_LOG(ERROR) << name_ << " : Strategies of relevant dimensions are not equal.";
+      MS_LOG(ERROR) << name_ << " : Strategies of relevant dimensions are not equal"
+                    << ", the dimensions of mat_a_size :" << mat_a_strategy
+                    << ", the dimensions of mat_b_size :" << mat_b_strategy;
       return FAILED;
     }
   } else {
     if (CheckRelevantDimension(mat_b_strategy, mat_a_strategy) != SUCCESS) {
-      MS_LOG(ERROR) << name_ << " : Strategies of relevant dimensions are not equal.";
+      MS_LOG(ERROR) << name_ << " : Strategies of relevant dimensions are not equal"
+                    << ", the dimensions of mat_a_size :" << mat_a_strategy
+                    << ", the dimensions of mat_b_size :" << mat_b_strategy;
       return FAILED;
     }
   }
@@ -196,7 +208,8 @@ Status MatMul::CheckStrategy(const StrategyPtr &strategy) {
   if ((mat_a_dimension_ != 2 || mat_b_dimension_ != 2) && forward_reduce_scatter_) {
     MS_LOG(WARNING) << name_
                     << ": The dimension of mat a and mat b must be 2 in forward reduce scatter mode, "
-                       "setting the forward reduce scatter mode to false here";
+                       "setting the forward reduce scatter mode to false here, but got the value of mat_a_dimension_ : "
+                    << mat_a_dimension_ << ", the value of mat_b_dimension_ : " << mat_b_dimension_;
     forward_reduce_scatter_ = false;
   }
 
@@ -292,7 +305,9 @@ Status MatMulBase::InferTensorMap() {
     if (dev_matrix_shape_.size() != 3) {
       MS_LOG(WARNING) << name_
                       << ": The dimension of dev matrix shape must be 3 in forward reduce scatter mode, "
-                         "setting the forward reduce scatter mode to false here";
+                         "setting the forward reduce scatter mode to false here, "
+                         "but got the  dimension of dev matrix shape : "
+                      << dev_matrix_shape_.size();
       forward_reduce_scatter_ = false;
     } else if (outputs_shape_[0][0] % (dev_matrix_shape_[0] * dev_matrix_shape_[1]) != 0) {
       MS_LOG(WARNING) << name_
@@ -315,7 +330,8 @@ Status MatMulBase::InferTensorLayout(TensorLayouts *inputs_layout, TensorLayouts
   Shape output_dev_matrix_shape;
   if (forward_reduce_scatter_) {
     if (dev_matrix_shape_.size() != 3) {
-      MS_LOG(ERROR) << "The size of origin dev matrix shape must be 3 in forward reduce scatter mode";
+      MS_LOG(ERROR) << "The size of origin dev matrix shape must be 3 in forward reduce scatter mode, "
+                    << "but got the size of origin dev matrix shape : " << dev_matrix_shape_.size();
       return FAILED;
     }
     output_dev_matrix_shape = {dev_matrix_shape_[0] * dev_matrix_shape_[1], dev_matrix_shape_[2]};
@@ -387,7 +403,8 @@ Status MatMulBase::InitForCostModel(const StrategyPtr &strategy) {
 
 Status MatMulBase::SwapLastTwoElements(mindspore::parallel::Shape *const input) {
   if (input->size() < 2) {
-    MS_LOG(ERROR) << name_ << " : The size of inputs small than 2.";
+    MS_LOG(ERROR) << name_ << " : The size of inputs small than 2"
+                  << ", but got the size of inputs : " << input->size();
     return FAILED;
   }
   auto last_1st_value = input->at(input->size() - 1);

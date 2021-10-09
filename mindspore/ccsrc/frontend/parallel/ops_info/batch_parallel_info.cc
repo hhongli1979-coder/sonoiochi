@@ -184,7 +184,8 @@ void BatchParallelInfo::ReplaceNodeInputOrAttrs() {
   auto cnode = cnode_;
   MS_EXCEPTION_IF_NULL(cnode);
   if (cnode->size() != 2) {
-    MS_LOG(EXCEPTION) << name_ << ": The size of tile cnode's inputs must be 2";
+    MS_LOG(EXCEPTION) << name_ << ": The size of tile cnode's inputs must be 2, but got the size of cnode's inputs : "
+                      << cnode->size();
   }
 
   if (!IsValueNode<ValueTuple>(cnode->input(1))) {

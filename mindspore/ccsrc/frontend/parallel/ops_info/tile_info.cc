@@ -31,7 +31,8 @@ namespace parallel {
 // get the multiples
 Status TileInfo::GetAttrs() {
   if (input_value_.size() < 2) {
-    MS_LOG(ERROR) << name_ << ": The size of input value is smaller than 2.";
+    MS_LOG(ERROR) << name_
+                  << ": The size of input value is smaller than 2, but got the value : " << input_value_.size();
     return FAILED;
   }
   if (input_value_[1] == nullptr) {
@@ -47,7 +48,8 @@ Status TileInfo::GetAttrs() {
   }
   elements = multiples->value();
   if (elements.size() != outputs_shape_[0].size()) {
-    MS_LOG(ERROR) << name_ << ": Elements size must be equal to outputs shape[0] size.";
+    MS_LOG(ERROR) << name_ << ": Elements size must equal to outputs shape[0] size, but got the size of elements : "
+                  << elements.size() << ", the size of outputs shape[0] : " << outputs_shape_[0].size();
     return FAILED;
   }
 
@@ -57,7 +59,7 @@ Status TileInfo::GetAttrs() {
       int64_t axis = static_cast<int64_t>(element->cast<Int64ImmPtr>()->value());
       full_multiples_.push_back(axis);
     } else {
-      MS_LOG(ERROR) << name_ << ": The value of axis must be int32.";
+      MS_LOG(ERROR) << name_ << ": The value of axis must be int32, but got the type : " << element->type_name();
       return FAILED;
     }
   }
@@ -109,7 +111,9 @@ Status TileInfo::InferTensorMap() {
   TensorMap input_tensor_map;
   TensorMap output_tensor_map;
   if (inputs_shape_.empty() || outputs_shape_.empty()) {
-    MS_LOG(ERROR) << name_ << ": The inputs or outputs' shape is empty";
+    MS_LOG(ERROR) << name_
+                  << ": The inputs or outputs' shape is empty, the size of inputs shape : " << inputs_shape_.size()
+                  << ", the size of outputs shape : " << outputs_shape_.size();
     return FAILED;
   }
 
@@ -159,7 +163,10 @@ void TileInfo::UpdateMultiples() {
   auto cnode = cnode_;
   MS_EXCEPTION_IF_NULL(cnode);
   if (cnode->size() != 3) {
-    MS_LOG(EXCEPTION) << name_ << ": The size of tile cnode's inputs must be 3";
+    MS_LOG(EXCEPTION) << name_
+                      << ": The size of tile cnode's inputs must be 3, "
+                         "but got the size of tile cnode's inputs : "
+                      << cnode->size();
   }
 
   if (!IsValueNode<ValueTuple>(cnode->input(2))) {

@@ -62,7 +62,8 @@ Status TransposeInfo::ComputeAxis() {
   }
   elements = dim_tuple->value();
   if (elements.size() != inputs_shape_[0].size()) {
-    MS_LOG(ERROR) << name_ << ": elements size must be equal to inputs shape[0] size.";
+    MS_LOG(ERROR) << name_ << ": elements size must equal to inputs shape 0 size, but got the size of elements : "
+                  << elements.size() << ", the size of inputs shape 0 : " << inputs_shape_[0].size();
     return FAILED;
   }
   axis_v_.clear();
@@ -72,7 +73,7 @@ Status TransposeInfo::ComputeAxis() {
       int64_t axis = element->cast<Int64ImmPtr>()->value();
       axis_v_.push_back(axis);
     } else {
-      MS_LOG(ERROR) << name_ << ": The value of axis must be int32.";
+      MS_LOG(ERROR) << name_ << ": The type of axis must be int32, but got the type : " << element->type_name();
       return FAILED;
     }
   }
