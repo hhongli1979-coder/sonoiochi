@@ -18,8 +18,8 @@
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_KERNEL_BUILD_ASCEND_H_
 
 #include <vector>
-
 #include "backend/session/kernel_graph.h"
+#include "backend/kernel_compiler/tbe/tbe_kernel_compile.h"
 
 namespace mindspore {
 namespace device {

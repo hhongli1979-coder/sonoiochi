@@ -48,5 +48,7 @@ void AscendLaunchKernel::KernelBuild(const std::shared_ptr<session::KernelGraph>
   if (!ret) {
     MS_LOG(ERROR) << "kernel build failed";
   }
+  auto &build_manager = kernel::ascend::TbeKernelCompileManager::GetInstance();
+  build_manager.GenKernelMod(kernel_graph->execution_order());
 }
 }  // namespace mindspore::device::ascend
