@@ -709,6 +709,42 @@ class AlltoAll(PrimitiveWithInfer):
     def __call__(self, tensor):
         raise NotImplementedError
 
+class NeighborExchangeV2(Primitive):
+    """
+    NeighborExchange is a collective operation.
+
+    NeighborExchange sends data from the local rank to ranks in the send_rank_ids,
+    as while receive data from recv_rank_ids.
+
+    Args:
+        send_rank_ids (list(int)): Ranks which the data is sent to.
+        recv_rank_ids (list(int)): Ranks which the data is received from.
+        recv_shapes (tuple(list(int))): Data shape which received from recv_rank_ids.
+        send_shapes (tuple(list(int))): Data shape which send to the send_rank_ids.
+        recv_type (type): Data type which received from recv_rank_ids
+        group (str):
+    """
+
+    @prim_attr_register
+    def __init__(self, send_rank_ids, send_lens, recv_rank_ids, recv_lens, data_format,
+                 group=GlobalComm.WORLD_COMM_GROUP):
+        self.init_prim_io_names(inputs=['x'], outputs=['output'])
+        self.send_rank_ids = send_rank_ids
+        self.recv_rank_ids = recv_rank_ids
+        self.send_lens = send_lens
+        self.recv_lens = recv_lens
+        self.data_format = data_format
+        #self.add_prim_attr('group', _get_group(group))
+        #self.add_prim_attr('no_elimilate', True)
+
+    def infer_shape(self, x_shape):
+        #todo: attr shape & dtype check
+        x_shape[2] = x_shape[2] + self.recv_lens[0] + self.recv_lens[1]
+        x_shape[3] = x_shape[3] + self.recv_lens[2] + self.recv_lens[3]
+        return x_shape
+
+    def __call__(self, tensor):
+        raise NotImplementedError
 
 class _MirrorOperator(PrimitiveWithInfer):
     """
