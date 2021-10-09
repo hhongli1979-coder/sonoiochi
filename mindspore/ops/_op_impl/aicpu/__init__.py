@@ -19,6 +19,7 @@ from .init_data_set_queue import _init_data_set_queue_aicpu
 from .embedding_lookup import _embedding_lookup_aicpu
 from .padding import _padding_aicpu
 from .gather import _gather_aicpu
+from .neg import _neg_aicpu
 from .gather_grad import _gather_grad_aicpu
 from .scatter import _scatter_aicpu
 from .identity import _identity_aicpu
