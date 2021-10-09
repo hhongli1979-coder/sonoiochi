@@ -19,6 +19,7 @@
 #include "utils/convert_utils.h"
 #include "backend/optimizer/common/optimizer.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace opt {
@@ -33,6 +34,12 @@ const AnfNodePtr AddDynamicShapeAttr::Process(const FuncGraphPtr &func_graph, co
     auto kernel_graph = func_graph->cast<KernelGraphPtr>();
     MS_EXCEPTION_IF_NULL(kernel_graph);
     kernel_graph->SetGraphDynamicAttr(true);
+
+    // Dynamic shape do not support sink mode.
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    ms_context->set_param<bool>(MS_CTX_ENABLE_LOOP_SINK, false);
+    ms_context->set_param<bool>(MS_CTX_ENABLE_TASK_SINK, false);
   }
   return node;
 }
