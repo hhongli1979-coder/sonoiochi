@@ -6,58 +6,67 @@
 
 #include "flatbuffers/flatbuffers.h"
 
-#include "ops_generated.h"
 #include "ops_types_generated.h"
+#include "ops_generated.h"
 
 namespace mindspore {
 namespace schema {
 
 struct QuantParam;
+struct QuantParamBuilder;
 
 struct Tensor;
+struct TensorBuilder;
 
 struct Primitive;
+struct PrimitiveBuilder;
 
 struct CNode;
+struct CNodeBuilder;
 
 struct SubGraph;
+struct SubGraphBuilder;
 
 struct MetaGraph;
+struct MetaGraphBuilder;
 
-enum WeightQunatCompressType {
+enum WeightQunatCompressType : int32_t {
   WeightQunatCompressType_NONE = 0,
   WeightQunatCompressType_INDEXING = 1,
   WeightQunatCompressType_SPARSE = 2,
+  WeightQunatCompressType_FSE = 3,
   WeightQunatCompressType_MIN = WeightQunatCompressType_NONE,
-  WeightQunatCompressType_MAX = WeightQunatCompressType_SPARSE
+  WeightQunatCompressType_MAX = WeightQunatCompressType_FSE
 };
 
-inline const WeightQunatCompressType (&EnumValuesWeightQunatCompressType())[3] {
+inline const WeightQunatCompressType (&EnumValuesWeightQunatCompressType())[4] {
   static const WeightQunatCompressType values[] = {
     WeightQunatCompressType_NONE,
     WeightQunatCompressType_INDEXING,
-    WeightQunatCompressType_SPARSE
+    WeightQunatCompressType_SPARSE,
+    WeightQunatCompressType_FSE
   };
   return values;
 }
 
 inline const char * const *EnumNamesWeightQunatCompressType() {
-  static const char * const names[] = {
+  static const char * const names[5] = {
     "NONE",
     "INDEXING",
     "SPARSE",
+    "FSE",
     nullptr
   };
   return names;
 }
 
 inline const char *EnumNameWeightQunatCompressType(WeightQunatCompressType e) {
-  if (e < WeightQunatCompressType_NONE || e > WeightQunatCompressType_SPARSE) return "";
+  if (flatbuffers::IsOutRange(e, WeightQunatCompressType_NONE, WeightQunatCompressType_FSE)) return "";
   const size_t index = static_cast<size_t>(e);
   return EnumNamesWeightQunatCompressType()[index];
 }
 
-enum QuantType {
+enum QuantType : int32_t {
   QuantType_QUANT_NONE = 0,
   QuantType_AwareTraining = 1,
   QuantType_WeightQuant = 2,
@@ -81,7 +90,7 @@ inline const QuantType (&EnumValuesQuantType())[6] {
 }
 
 inline const char * const *EnumNamesQuantType() {
-  static const char * const names[] = {
+  static const char * const names[7] = {
     "QUANT_NONE",
     "AwareTraining",
     "WeightQuant",
@@ -94,12 +103,13 @@ inline const char * const *EnumNamesQuantType() {
 }
 
 inline const char *EnumNameQuantType(QuantType e) {
-  if (e < QuantType_QUANT_NONE || e > QuantType_QUANT_ALL) return "";
+  if (flatbuffers::IsOutRange(e, QuantType_QUANT_NONE, QuantType_QUANT_ALL)) return "";
   const size_t index = static_cast<size_t>(e);
   return EnumNamesQuantType()[index];
 }
 
 struct QuantParam FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef QuantParamBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_SCALE = 4,
     VT_ZEROPOINT = 6,
@@ -169,6 +179,7 @@ struct QuantParam FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct QuantParamBuilder {
+  typedef QuantParam Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_scale(double scale) {
@@ -211,7 +222,6 @@ struct QuantParamBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  QuantParamBuilder &operator=(const QuantParamBuilder &);
   flatbuffers::Offset<QuantParam> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<QuantParam>(end);
@@ -250,6 +260,7 @@ inline flatbuffers::Offset<QuantParam> CreateQuantParam(
 }
 
 struct Tensor FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef TensorBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_NODETYPE = 4,
     VT_DATATYPE = 6,
@@ -273,8 +284,8 @@ struct Tensor FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   const flatbuffers::Vector<int32_t> *dims() const {
     return GetPointer<const flatbuffers::Vector<int32_t> *>(VT_DIMS);
   }
-  Format format() const {
-    return static_cast<Format>(GetField<int32_t>(VT_FORMAT, 0));
+  mindspore::schema::Format format() const {
+    return static_cast<mindspore::schema::Format>(GetField<int32_t>(VT_FORMAT, 0));
   }
   int32_t refCount() const {
     return GetField<int32_t>(VT_REFCOUNT, 0);
@@ -285,8 +296,8 @@ struct Tensor FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   const flatbuffers::Vector<uint8_t> *data() const {
     return GetPointer<const flatbuffers::Vector<uint8_t> *>(VT_DATA);
   }
-  const flatbuffers::Vector<flatbuffers::Offset<QuantParam>> *quantParams() const {
-    return GetPointer<const flatbuffers::Vector<flatbuffers::Offset<QuantParam>> *>(VT_QUANTPARAMS);
+  const flatbuffers::Vector<flatbuffers::Offset<mindspore::schema::QuantParam>> *quantParams() const {
+    return GetPointer<const flatbuffers::Vector<flatbuffers::Offset<mindspore::schema::QuantParam>> *>(VT_QUANTPARAMS);
   }
   const flatbuffers::Vector<float> *quantClusters() const {
     return GetPointer<const flatbuffers::Vector<float> *>(VT_QUANTCLUSTERS);
@@ -297,8 +308,8 @@ struct Tensor FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   bool enableHuffmanCode() const {
     return GetField<uint8_t>(VT_ENABLEHUFFMANCODE, 0) != 0;
   }
-  WeightQunatCompressType weightQunatCompressType() const {
-    return static_cast<WeightQunatCompressType>(GetField<int32_t>(VT_WEIGHTQUNATCOMPRESSTYPE, 0));
+  mindspore::schema::WeightQunatCompressType weightQunatCompressType() const {
+    return static_cast<mindspore::schema::WeightQunatCompressType>(GetField<int32_t>(VT_WEIGHTQUNATCOMPRESSTYPE, 0));
   }
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
@@ -325,6 +336,7 @@ struct Tensor FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct TensorBuilder {
+  typedef Tensor Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_nodeType(int32_t nodeType) {
@@ -336,7 +348,7 @@ struct TensorBuilder {
   void add_dims(flatbuffers::Offset<flatbuffers::Vector<int32_t>> dims) {
     fbb_.AddOffset(Tensor::VT_DIMS, dims);
   }
-  void add_format(Format format) {
+  void add_format(mindspore::schema::Format format) {
     fbb_.AddElement<int32_t>(Tensor::VT_FORMAT, static_cast<int32_t>(format), 0);
   }
   void add_refCount(int32_t refCount) {
@@ -348,7 +360,7 @@ struct TensorBuilder {
   void add_data(flatbuffers::Offset<flatbuffers::Vector<uint8_t>> data) {
     fbb_.AddOffset(Tensor::VT_DATA, data);
   }
-  void add_quantParams(flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<QuantParam>>> quantParams) {
+  void add_quantParams(flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<mindspore::schema::QuantParam>>> quantParams) {
     fbb_.AddOffset(Tensor::VT_QUANTPARAMS, quantParams);
   }
   void add_quantClusters(flatbuffers::Offset<flatbuffers::Vector<float>> quantClusters) {
@@ -360,14 +372,13 @@ struct TensorBuilder {
   void add_enableHuffmanCode(bool enableHuffmanCode) {
     fbb_.AddElement<uint8_t>(Tensor::VT_ENABLEHUFFMANCODE, static_cast<uint8_t>(enableHuffmanCode), 0);
   }
-  void add_weightQunatCompressType(WeightQunatCompressType weightQunatCompressType) {
+  void add_weightQunatCompressType(mindspore::schema::WeightQunatCompressType weightQunatCompressType) {
     fbb_.AddElement<int32_t>(Tensor::VT_WEIGHTQUNATCOMPRESSTYPE, static_cast<int32_t>(weightQunatCompressType), 0);
   }
   explicit TensorBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  TensorBuilder &operator=(const TensorBuilder &);
   flatbuffers::Offset<Tensor> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Tensor>(end);
@@ -380,15 +391,15 @@ inline flatbuffers::Offset<Tensor> CreateTensor(
     int32_t nodeType = 0,
     int32_t dataType = 0,
     flatbuffers::Offset<flatbuffers::Vector<int32_t>> dims = 0,
-    Format format = Format_NCHW,
+    mindspore::schema::Format format = mindspore::schema::Format_NCHW,
     int32_t refCount = 0,
     int32_t offset = 0,
     flatbuffers::Offset<flatbuffers::Vector<uint8_t>> data = 0,
-    flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<QuantParam>>> quantParams = 0,
+    flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<mindspore::schema::QuantParam>>> quantParams = 0,
     flatbuffers::Offset<flatbuffers::Vector<float>> quantClusters = 0,
     flatbuffers::Offset<flatbuffers::String> name = 0,
     bool enableHuffmanCode = false,
-    WeightQunatCompressType weightQunatCompressType = WeightQunatCompressType_NONE) {
+    mindspore::schema::WeightQunatCompressType weightQunatCompressType = mindspore::schema::WeightQunatCompressType_NONE) {
   TensorBuilder builder_(_fbb);
   builder_.add_weightQunatCompressType(weightQunatCompressType);
   builder_.add_name(name);
@@ -410,18 +421,18 @@ inline flatbuffers::Offset<Tensor> CreateTensorDirect(
     int32_t nodeType = 0,
     int32_t dataType = 0,
     const std::vector<int32_t> *dims = nullptr,
-    Format format = Format_NCHW,
+    mindspore::schema::Format format = mindspore::schema::Format_NCHW,
     int32_t refCount = 0,
     int32_t offset = 0,
     const std::vector<uint8_t> *data = nullptr,
-    const std::vector<flatbuffers::Offset<QuantParam>> *quantParams = nullptr,
+    const std::vector<flatbuffers::Offset<mindspore::schema::QuantParam>> *quantParams = nullptr,
     const std::vector<float> *quantClusters = nullptr,
     const char *name = nullptr,
     bool enableHuffmanCode = false,
-    WeightQunatCompressType weightQunatCompressType = WeightQunatCompressType_NONE) {
+    mindspore::schema::WeightQunatCompressType weightQunatCompressType = mindspore::schema::WeightQunatCompressType_NONE) {
   auto dims__ = dims ? _fbb.CreateVector<int32_t>(*dims) : 0;
   auto data__ = data ? _fbb.CreateVector<uint8_t>(*data) : 0;
-  auto quantParams__ = quantParams ? _fbb.CreateVector<flatbuffers::Offset<QuantParam>>(*quantParams) : 0;
+  auto quantParams__ = quantParams ? _fbb.CreateVector<flatbuffers::Offset<mindspore::schema::QuantParam>>(*quantParams) : 0;
   auto quantClusters__ = quantClusters ? _fbb.CreateVector<float>(*quantClusters) : 0;
   auto name__ = name ? _fbb.CreateString(name) : 0;
   return mindspore::schema::CreateTensor(
@@ -441,619 +452,617 @@ inline flatbuffers::Offset<Tensor> CreateTensorDirect(
 }
 
 struct Primitive FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef PrimitiveBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_VALUE_TYPE = 4,
     VT_VALUE = 6
   };
-  PrimitiveType value_type() const {
-    return static_cast<PrimitiveType>(GetField<uint8_t>(VT_VALUE_TYPE, 0));
+  mindspore::schema::PrimitiveType value_type() const {
+    return static_cast<mindspore::schema::PrimitiveType>(GetField<uint8_t>(VT_VALUE_TYPE, 0));
   }
   const void *value() const {
     return GetPointer<const void *>(VT_VALUE);
   }
   template<typename T> const T *value_as() const;
-  const Abs *value_as_Abs() const {
-    return value_type() == PrimitiveType_Abs ? static_cast<const Abs *>(value()) : nullptr;
+  const mindspore::schema::Abs *value_as_Abs() const {
+    return value_type() == mindspore::schema::PrimitiveType_Abs ? static_cast<const mindspore::schema::Abs *>(value()) : nullptr;
   }
-  const Activation *value_as_Activation() const {
-    return value_type() == PrimitiveType_Activation ? static_cast<const Activation *>(value()) : nullptr;
+  const mindspore::schema::Activation *value_as_Activation() const {
+    return value_type() == mindspore::schema::PrimitiveType_Activation ? static_cast<const mindspore::schema::Activation *>(value()) : nullptr;
   }
-  const ActivationGrad *value_as_ActivationGrad() const {
-    return value_type() == PrimitiveType_ActivationGrad ? static_cast<const ActivationGrad *>(value()) : nullptr;
+  const mindspore::schema::ActivationGrad *value_as_ActivationGrad() const {
+    return value_type() == mindspore::schema::PrimitiveType_ActivationGrad ? static_cast<const mindspore::schema::ActivationGrad *>(value()) : nullptr;
   }
-  const Adam *value_as_Adam() const {
-    return value_type() == PrimitiveType_Adam ? static_cast<const Adam *>(value()) : nullptr;
+  const mindspore::schema::Adam *value_as_Adam() const {
+    return value_type() == mindspore::schema::PrimitiveType_Adam ? static_cast<const mindspore::schema::Adam *>(value()) : nullptr;
   }
-  const AddFusion *value_as_AddFusion() const {
-    return value_type() == PrimitiveType_AddFusion ? static_cast<const AddFusion *>(value()) : nullptr;
+  const mindspore::schema::AddFusion *value_as_AddFusion() const {
+    return value_type() == mindspore::schema::PrimitiveType_AddFusion ? static_cast<const mindspore::schema::AddFusion *>(value()) : nullptr;
   }
-  const AdderFusion *value_as_AdderFusion() const {
-    return value_type() == PrimitiveType_AdderFusion ? static_cast<const AdderFusion *>(value()) : nullptr;
+  const mindspore::schema::AdderFusion *value_as_AdderFusion() const {
+    return value_type() == mindspore::schema::PrimitiveType_AdderFusion ? static_cast<const mindspore::schema::AdderFusion *>(value()) : nullptr;
   }
-  const AddGrad *value_as_AddGrad() const {
-    return value_type() == PrimitiveType_AddGrad ? static_cast<const AddGrad *>(value()) : nullptr;
+  const mindspore::schema::AddGrad *value_as_AddGrad() const {
+    return value_type() == mindspore::schema::PrimitiveType_AddGrad ? static_cast<const mindspore::schema::AddGrad *>(value()) : nullptr;
   }
-  const AddN *value_as_AddN() const {
-    return value_type() == PrimitiveType_AddN ? static_cast<const AddN *>(value()) : nullptr;
+  const mindspore::schema::AddN *value_as_AddN() const {
+    return value_type() == mindspore::schema::PrimitiveType_AddN ? static_cast<const mindspore::schema::AddN *>(value()) : nullptr;
   }
-  const All *value_as_All() const {
-    return value_type() == PrimitiveType_All ? static_cast<const All *>(value()) : nullptr;
+  const mindspore::schema::All *value_as_All() const {
+    return value_type() == mindspore::schema::PrimitiveType_All ? static_cast<const mindspore::schema::All *>(value()) : nullptr;
   }
-  const ApplyMomentum *value_as_ApplyMomentum() const {
-    return value_type() == PrimitiveType_ApplyMomentum ? static_cast<const ApplyMomentum *>(value()) : nullptr;
+  const mindspore::schema::ApplyMomentum *value_as_ApplyMomentum() const {
+    return value_type() == mindspore::schema::PrimitiveType_ApplyMomentum ? static_cast<const mindspore::schema::ApplyMomentum *>(value()) : nullptr;
   }
-  const ArgMaxFusion *value_as_ArgMaxFusion() const {
-    return value_type() == PrimitiveType_ArgMaxFusion ? static_cast<const ArgMaxFusion *>(value()) : nullptr;
+  const mindspore::schema::ArgMaxFusion *value_as_ArgMaxFusion() const {
+    return value_type() == mindspore::schema::PrimitiveType_ArgMaxFusion ? static_cast<const mindspore::schema::ArgMaxFusion *>(value()) : nullptr;
   }
-  const ArgMinFusion *value_as_ArgMinFusion() const {
-    return value_type() == PrimitiveType_ArgMinFusion ? static_cast<const ArgMinFusion *>(value()) : nullptr;
+  const mindspore::schema::ArgMinFusion *value_as_ArgMinFusion() const {
+    return value_type() == mindspore::schema::PrimitiveType_ArgMinFusion ? static_cast<const mindspore::schema::ArgMinFusion *>(value()) : nullptr;
   }
-  const Assert *value_as_Assert() const {
-    return value_type() == PrimitiveType_Assert ? static_cast<const Assert *>(value()) : nullptr;
+  const mindspore::schema::Assert *value_as_Assert() const {
+    return value_type() == mindspore::schema::PrimitiveType_Assert ? static_cast<const mindspore::schema::Assert *>(value()) : nullptr;
   }
-  const Assign *value_as_Assign() const {
-    return value_type() == PrimitiveType_Assign ? static_cast<const Assign *>(value()) : nullptr;
+  const mindspore::schema::Assign *value_as_Assign() const {
+    return value_type() == mindspore::schema::PrimitiveType_Assign ? static_cast<const mindspore::schema::Assign *>(value()) : nullptr;
   }
-  const AssignAdd *value_as_AssignAdd() const {
-    return value_type() == PrimitiveType_AssignAdd ? static_cast<const AssignAdd *>(value()) : nullptr;
+  const mindspore::schema::AssignAdd *value_as_AssignAdd() const {
+    return value_type() == mindspore::schema::PrimitiveType_AssignAdd ? static_cast<const mindspore::schema::AssignAdd *>(value()) : nullptr;
   }
-  const AudioSpectrogram *value_as_AudioSpectrogram() const {
-    return value_type() == PrimitiveType_AudioSpectrogram ? static_cast<const AudioSpectrogram *>(value()) : nullptr;
+  const mindspore::schema::AudioSpectrogram *value_as_AudioSpectrogram() const {
+    return value_type() == mindspore::schema::PrimitiveType_AudioSpectrogram ? static_cast<const mindspore::schema::AudioSpectrogram *>(value()) : nullptr;
   }
-  const AvgPoolFusion *value_as_AvgPoolFusion() const {
-    return value_type() == PrimitiveType_AvgPoolFusion ? static_cast<const AvgPoolFusion *>(value()) : nullptr;
+  const mindspore::schema::AvgPoolFusion *value_as_AvgPoolFusion() const {
+    return value_type() == mindspore::schema::PrimitiveType_AvgPoolFusion ? static_cast<const mindspore::schema::AvgPoolFusion *>(value()) : nullptr;
   }
-  const AvgPoolGrad *value_as_AvgPoolGrad() const {
-    return value_type() == PrimitiveType_AvgPoolGrad ? static_cast<const AvgPoolGrad *>(value()) : nullptr;
+  const mindspore::schema::AvgPoolGrad *value_as_AvgPoolGrad() const {
+    return value_type() == mindspore::schema::PrimitiveType_AvgPoolGrad ? static_cast<const mindspore::schema::AvgPoolGrad *>(value()) : nullptr;
   }
-  const BatchNorm *value_as_BatchNorm() const {
-    return value_type() == PrimitiveType_BatchNorm ? static_cast<const BatchNorm *>(value()) : nullptr;
+  const mindspore::schema::BatchNorm *value_as_BatchNorm() const {
+    return value_type() == mindspore::schema::PrimitiveType_BatchNorm ? static_cast<const mindspore::schema::BatchNorm *>(value()) : nullptr;
   }
-  const BatchNormGrad *value_as_BatchNormGrad() const {
-    return value_type() == PrimitiveType_BatchNormGrad ? static_cast<const BatchNormGrad *>(value()) : nullptr;
+  const mindspore::schema::BatchNormGrad *value_as_BatchNormGrad() const {
+    return value_type() == mindspore::schema::PrimitiveType_BatchNormGrad ? static_cast<const mindspore::schema::BatchNormGrad *>(value()) : nullptr;
   }
-  const BatchToSpace *value_as_BatchToSpace() const {
-    return value_type() == PrimitiveType_BatchToSpace ? static_cast<const BatchToSpace *>(value()) : nullptr;
+  const mindspore::schema::BatchToSpace *value_as_BatchToSpace() const {
+    return value_type() == mindspore::schema::PrimitiveType_BatchToSpace ? static_cast<const mindspore::schema::BatchToSpace *>(value()) : nullptr;
   }
-  const BatchToSpaceND *value_as_BatchToSpaceND() const {
-    return value_type() == PrimitiveType_BatchToSpaceND ? static_cast<const BatchToSpaceND *>(value()) : nullptr;
+  const mindspore::schema::BatchToSpaceND *value_as_BatchToSpaceND() const {
+    return value_type() == mindspore::schema::PrimitiveType_BatchToSpaceND ? static_cast<const mindspore::schema::BatchToSpaceND *>(value()) : nullptr;
   }
-  const BiasAdd *value_as_BiasAdd() const {
-    return value_type() == PrimitiveType_BiasAdd ? static_cast<const BiasAdd *>(value()) : nullptr;
+  const mindspore::schema::BiasAdd *value_as_BiasAdd() const {
+    return value_type() == mindspore::schema::PrimitiveType_BiasAdd ? static_cast<const mindspore::schema::BiasAdd *>(value()) : nullptr;
   }
-  const BinaryCrossEntropy *value_as_BinaryCrossEntropy() const {
-    return value_type() == PrimitiveType_BinaryCrossEntropy ? static_cast<const BinaryCrossEntropy *>(value()) : nullptr;
+  const mindspore::schema::BinaryCrossEntropy *value_as_BinaryCrossEntropy() const {
+    return value_type() == mindspore::schema::PrimitiveType_BinaryCrossEntropy ? static_cast<const mindspore::schema::BinaryCrossEntropy *>(value()) : nullptr;
   }
-  const BinaryCrossEntropyGrad *value_as_BinaryCrossEntropyGrad() const {
-    return value_type() == PrimitiveType_BinaryCrossEntropyGrad ? static_cast<const BinaryCrossEntropyGrad *>(value()) : nullptr;
+  const mindspore::schema::BinaryCrossEntropyGrad *value_as_BinaryCrossEntropyGrad() const {
+    return value_type() == mindspore::schema::PrimitiveType_BinaryCrossEntropyGrad ? static_cast<const mindspore::schema::BinaryCrossEntropyGrad *>(value()) : nullptr;
   }
-  const BiasAddGrad *value_as_BiasAddGrad() const {
-    return value_type() == PrimitiveType_BiasAddGrad ? static_cast<const BiasAddGrad *>(value()) : nullptr;
+  const mindspore::schema::BiasAddGrad *value_as_BiasAddGrad() const {
+    return value_type() == mindspore::schema::PrimitiveType_BiasAddGrad ? static_cast<const mindspore::schema::BiasAddGrad *>(value()) : nullptr;
   }
-  const BroadcastTo *value_as_BroadcastTo() const {
-    return value_type() == PrimitiveType_BroadcastTo ? static_cast<const BroadcastTo *>(value()) : nullptr;
+  const mindspore::schema::BroadcastTo *value_as_BroadcastTo() const {
+    return value_type() == mindspore::schema::PrimitiveType_BroadcastTo ? static_cast<const mindspore::schema::BroadcastTo *>(value()) : nullptr;
   }
-  const Cast *value_as_Cast() const {
-    return value_type() == PrimitiveType_Cast ? static_cast<const Cast *>(value()) : nullptr;
+  const mindspore::schema::Cast *value_as_Cast() const {
+    return value_type() == mindspore::schema::PrimitiveType_Cast ? static_cast<const mindspore::schema::Cast *>(value()) : nullptr;
   }
-  const Ceil *value_as_Ceil() const {
-    return value_type() == PrimitiveType_Ceil ? static_cast<const Ceil *>(value()) : nullptr;
+  const mindspore::schema::Ceil *value_as_Ceil() const {
+    return value_type() == mindspore::schema::PrimitiveType_Ceil ? static_cast<const mindspore::schema::Ceil *>(value()) : nullptr;
   }
-  const Clip *value_as_Clip() const {
-    return value_type() == PrimitiveType_Clip ? static_cast<const Clip *>(value()) : nullptr;
+  const mindspore::schema::Clip *value_as_Clip() const {
+    return value_type() == mindspore::schema::PrimitiveType_Clip ? static_cast<const mindspore::schema::Clip *>(value()) : nullptr;
   }
-  const Concat *value_as_Concat() const {
-    return value_type() == PrimitiveType_Concat ? static_cast<const Concat *>(value()) : nullptr;
+  const mindspore::schema::Concat *value_as_Concat() const {
+    return value_type() == mindspore::schema::PrimitiveType_Concat ? static_cast<const mindspore::schema::Concat *>(value()) : nullptr;
   }
-  const ControlDepend *value_as_ControlDepend() const {
-    return value_type() == PrimitiveType_ControlDepend ? static_cast<const ControlDepend *>(value()) : nullptr;
+  const mindspore::schema::Attention *value_as_Attention() const {
+    return value_type() == mindspore::schema::PrimitiveType_Attention ? static_cast<const mindspore::schema::Attention *>(value()) : nullptr;
   }
-  const Conv2DBackpropFilterFusion *value_as_Conv2DBackpropFilterFusion() const {
-    return value_type() == PrimitiveType_Conv2DBackpropFilterFusion ? static_cast<const Conv2DBackpropFilterFusion *>(value()) : nullptr;
+  const mindspore::schema::Conv2DBackpropFilterFusion *value_as_Conv2DBackpropFilterFusion() const {
+    return value_type() == mindspore::schema::PrimitiveType_Conv2DBackpropFilterFusion ? static_cast<const mindspore::schema::Conv2DBackpropFilterFusion *>(value()) : nullptr;
   }
-  const Conv2DBackpropInputFusion *value_as_Conv2DBackpropInputFusion() const {
-    return value_type() == PrimitiveType_Conv2DBackpropInputFusion ? static_cast<const Conv2DBackpropInputFusion *>(value()) : nullptr;
+  const mindspore::schema::Conv2DBackpropInputFusion *value_as_Conv2DBackpropInputFusion() const {
+    return value_type() == mindspore::schema::PrimitiveType_Conv2DBackpropInputFusion ? static_cast<const mindspore::schema::Conv2DBackpropInputFusion *>(value()) : nullptr;
   }
-  const Conv2DFusion *value_as_Conv2DFusion() const {
-    return value_type() == PrimitiveType_Conv2DFusion ? static_cast<const Conv2DFusion *>(value()) : nullptr;
+  const mindspore::schema::Conv2DFusion *value_as_Conv2DFusion() const {
+    return value_type() == mindspore::schema::PrimitiveType_Conv2DFusion ? static_cast<const mindspore::schema::Conv2DFusion *>(value()) : nullptr;
   }
-  const Conv2dTransposeFusion *value_as_Conv2dTransposeFusion() const {
-    return value_type() == PrimitiveType_Conv2dTransposeFusion ? static_cast<const Conv2dTransposeFusion *>(value()) : nullptr;
+  const mindspore::schema::Conv2dTransposeFusion *value_as_Conv2dTransposeFusion() const {
+    return value_type() == mindspore::schema::PrimitiveType_Conv2dTransposeFusion ? static_cast<const mindspore::schema::Conv2dTransposeFusion *>(value()) : nullptr;
   }
-  const Cos *value_as_Cos() const {
-    return value_type() == PrimitiveType_Cos ? static_cast<const Cos *>(value()) : nullptr;
+  const mindspore::schema::Cos *value_as_Cos() const {
+    return value_type() == mindspore::schema::PrimitiveType_Cos ? static_cast<const mindspore::schema::Cos *>(value()) : nullptr;
   }
-  const ConstantOfShape *value_as_ConstantOfShape() const {
-    return value_type() == PrimitiveType_ConstantOfShape ? static_cast<const ConstantOfShape *>(value()) : nullptr;
+  const mindspore::schema::ConstantOfShape *value_as_ConstantOfShape() const {
+    return value_type() == mindspore::schema::PrimitiveType_ConstantOfShape ? static_cast<const mindspore::schema::ConstantOfShape *>(value()) : nullptr;
   }
-  const Crop *value_as_Crop() const {
-    return value_type() == PrimitiveType_Crop ? static_cast<const Crop *>(value()) : nullptr;
+  const mindspore::schema::Crop *value_as_Crop() const {
+    return value_type() == mindspore::schema::PrimitiveType_Crop ? static_cast<const mindspore::schema::Crop *>(value()) : nullptr;
   }
-  const CustomExtractFeatures *value_as_CustomExtractFeatures() const {
-    return value_type() == PrimitiveType_CustomExtractFeatures ? static_cast<const CustomExtractFeatures *>(value()) : nullptr;
+  const mindspore::schema::CustomExtractFeatures *value_as_CustomExtractFeatures() const {
+    return value_type() == mindspore::schema::PrimitiveType_CustomExtractFeatures ? static_cast<const mindspore::schema::CustomExtractFeatures *>(value()) : nullptr;
   }
-  const CustomNormalize *value_as_CustomNormalize() const {
-    return value_type() == PrimitiveType_CustomNormalize ? static_cast<const CustomNormalize *>(value()) : nullptr;
+  const mindspore::schema::CustomNormalize *value_as_CustomNormalize() const {
+    return value_type() == mindspore::schema::PrimitiveType_CustomNormalize ? static_cast<const mindspore::schema::CustomNormalize *>(value()) : nullptr;
   }
-  const CustomPredict *value_as_CustomPredict() const {
-    return value_type() == PrimitiveType_CustomPredict ? static_cast<const CustomPredict *>(value()) : nullptr;
+  const mindspore::schema::CustomPredict *value_as_CustomPredict() const {
+    return value_type() == mindspore::schema::PrimitiveType_CustomPredict ? static_cast<const mindspore::schema::CustomPredict *>(value()) : nullptr;
   }
-  const DeConv2DGradFilter *value_as_DeConv2DGradFilter() const {
-    return value_type() == PrimitiveType_DeConv2DGradFilter ? static_cast<const DeConv2DGradFilter *>(value()) : nullptr;
+  const mindspore::schema::DeConv2DGradFilter *value_as_DeConv2DGradFilter() const {
+    return value_type() == mindspore::schema::PrimitiveType_DeConv2DGradFilter ? static_cast<const mindspore::schema::DeConv2DGradFilter *>(value()) : nullptr;
   }
-  const Depend *value_as_Depend() const {
-    return value_type() == PrimitiveType_Depend ? static_cast<const Depend *>(value()) : nullptr;
+  const mindspore::schema::Depend *value_as_Depend() const {
+    return value_type() == mindspore::schema::PrimitiveType_Depend ? static_cast<const mindspore::schema::Depend *>(value()) : nullptr;
   }
-  const DepthToSpace *value_as_DepthToSpace() const {
-    return value_type() == PrimitiveType_DepthToSpace ? static_cast<const DepthToSpace *>(value()) : nullptr;
+  const mindspore::schema::DepthToSpace *value_as_DepthToSpace() const {
+    return value_type() == mindspore::schema::PrimitiveType_DepthToSpace ? static_cast<const mindspore::schema::DepthToSpace *>(value()) : nullptr;
   }
-  const DetectionPostProcess *value_as_DetectionPostProcess() const {
-    return value_type() == PrimitiveType_DetectionPostProcess ? static_cast<const DetectionPostProcess *>(value()) : nullptr;
+  const mindspore::schema::DetectionPostProcess *value_as_DetectionPostProcess() const {
+    return value_type() == mindspore::schema::PrimitiveType_DetectionPostProcess ? static_cast<const mindspore::schema::DetectionPostProcess *>(value()) : nullptr;
   }
-  const DivFusion *value_as_DivFusion() const {
-    return value_type() == PrimitiveType_DivFusion ? static_cast<const DivFusion *>(value()) : nullptr;
+  const mindspore::schema::DivFusion *value_as_DivFusion() const {
+    return value_type() == mindspore::schema::PrimitiveType_DivFusion ? static_cast<const mindspore::schema::DivFusion *>(value()) : nullptr;
   }
-  const DivGrad *value_as_DivGrad() const {
-    return value_type() == PrimitiveType_DivGrad ? static_cast<const DivGrad *>(value()) : nullptr;
+  const mindspore::schema::DivGrad *value_as_DivGrad() const {
+    return value_type() == mindspore::schema::PrimitiveType_DivGrad ? static_cast<const mindspore::schema::DivGrad *>(value()) : nullptr;
   }
-  const Dropout *value_as_Dropout() const {
-    return value_type() == PrimitiveType_Dropout ? static_cast<const Dropout *>(value()) : nullptr;
+  const mindspore::schema::Dropout *value_as_Dropout() const {
+    return value_type() == mindspore::schema::PrimitiveType_Dropout ? static_cast<const mindspore::schema::Dropout *>(value()) : nullptr;
   }
-  const DropoutGrad *value_as_DropoutGrad() const {
-    return value_type() == PrimitiveType_DropoutGrad ? static_cast<const DropoutGrad *>(value()) : nullptr;
+  const mindspore::schema::DropoutGrad *value_as_DropoutGrad() const {
+    return value_type() == mindspore::schema::PrimitiveType_DropoutGrad ? static_cast<const mindspore::schema::DropoutGrad *>(value()) : nullptr;
   }
-  const Elu *value_as_Elu() const {
-    return value_type() == PrimitiveType_Elu ? static_cast<const Elu *>(value()) : nullptr;
+  const mindspore::schema::Elu *value_as_Elu() const {
+    return value_type() == mindspore::schema::PrimitiveType_Elu ? static_cast<const mindspore::schema::Elu *>(value()) : nullptr;
   }
-  const Eltwise *value_as_Eltwise() const {
-    return value_type() == PrimitiveType_Eltwise ? static_cast<const Eltwise *>(value()) : nullptr;
+  const mindspore::schema::Eltwise *value_as_Eltwise() const {
+    return value_type() == mindspore::schema::PrimitiveType_Eltwise ? static_cast<const mindspore::schema::Eltwise *>(value()) : nullptr;
   }
-  const Equal *value_as_Equal() const {
-    return value_type() == PrimitiveType_Equal ? static_cast<const Equal *>(value()) : nullptr;
+  const mindspore::schema::Equal *value_as_Equal() const {
+    return value_type() == mindspore::schema::PrimitiveType_Equal ? static_cast<const mindspore::schema::Equal *>(value()) : nullptr;
   }
-  const EmbeddingLookupFusion *value_as_EmbeddingLookupFusion() const {
-    return value_type() == PrimitiveType_EmbeddingLookupFusion ? static_cast<const EmbeddingLookupFusion *>(value()) : nullptr;
+  const mindspore::schema::EmbeddingLookupFusion *value_as_EmbeddingLookupFusion() const {
+    return value_type() == mindspore::schema::PrimitiveType_EmbeddingLookupFusion ? static_cast<const mindspore::schema::EmbeddingLookupFusion *>(value()) : nullptr;
   }
-  const ExpFusion *value_as_ExpFusion() const {
-    return value_type() == PrimitiveType_ExpFusion ? static_cast<const ExpFusion *>(value()) : nullptr;
+  const mindspore::schema::ExpFusion *value_as_ExpFusion() const {
+    return value_type() == mindspore::schema::PrimitiveType_ExpFusion ? static_cast<const mindspore::schema::ExpFusion *>(value()) : nullptr;
   }
-  const ExpandDims *value_as_ExpandDims() const {
-    return value_type() == PrimitiveType_ExpandDims ? static_cast<const ExpandDims *>(value()) : nullptr;
+  const mindspore::schema::ExpandDims *value_as_ExpandDims() const {
+    return value_type() == mindspore::schema::PrimitiveType_ExpandDims ? static_cast<const mindspore::schema::ExpandDims *>(value()) : nullptr;
   }
-  const FakeQuantWithMinMaxVars *value_as_FakeQuantWithMinMaxVars() const {
-    return value_type() == PrimitiveType_FakeQuantWithMinMaxVars ? static_cast<const FakeQuantWithMinMaxVars *>(value()) : nullptr;
+  const mindspore::schema::FakeQuantWithMinMaxVars *value_as_FakeQuantWithMinMaxVars() const {
+    return value_type() == mindspore::schema::PrimitiveType_FakeQuantWithMinMaxVars ? static_cast<const mindspore::schema::FakeQuantWithMinMaxVars *>(value()) : nullptr;
   }
-  const FakeQuantWithMinMaxVarsPerChannel *value_as_FakeQuantWithMinMaxVarsPerChannel() const {
-    return value_type() == PrimitiveType_FakeQuantWithMinMaxVarsPerChannel ? static_cast<const FakeQuantWithMinMaxVarsPerChannel *>(value()) : nullptr;
+  const mindspore::schema::FakeQuantWithMinMaxVarsPerChannel *value_as_FakeQuantWithMinMaxVarsPerChannel() const {
+    return value_type() == mindspore::schema::PrimitiveType_FakeQuantWithMinMaxVarsPerChannel ? static_cast<const mindspore::schema::FakeQuantWithMinMaxVarsPerChannel *>(value()) : nullptr;
   }
-  const FftReal *value_as_FftReal() const {
-    return value_type() == PrimitiveType_FftReal ? static_cast<const FftReal *>(value()) : nullptr;
+  const mindspore::schema::FftReal *value_as_FftReal() const {
+    return value_type() == mindspore::schema::PrimitiveType_FftReal ? static_cast<const mindspore::schema::FftReal *>(value()) : nullptr;
   }
-  const FftImag *value_as_FftImag() const {
-    return value_type() == PrimitiveType_FftImag ? static_cast<const FftImag *>(value()) : nullptr;
+  const mindspore::schema::FftImag *value_as_FftImag() const {
+    return value_type() == mindspore::schema::PrimitiveType_FftImag ? static_cast<const mindspore::schema::FftImag *>(value()) : nullptr;
   }
-  const Flatten *value_as_Flatten() const {
-    return value_type() == PrimitiveType_Flatten ? static_cast<const Flatten *>(value()) : nullptr;
+  const mindspore::schema::Flatten *value_as_Flatten() const {
+    return value_type() == mindspore::schema::PrimitiveType_Flatten ? static_cast<const mindspore::schema::Flatten *>(value()) : nullptr;
   }
-  const FlattenGrad *value_as_FlattenGrad() const {
-    return value_type() == PrimitiveType_FlattenGrad ? static_cast<const FlattenGrad *>(value()) : nullptr;
+  const mindspore::schema::FlattenGrad *value_as_FlattenGrad() const {
+    return value_type() == mindspore::schema::PrimitiveType_FlattenGrad ? static_cast<const mindspore::schema::FlattenGrad *>(value()) : nullptr;
   }
-  const Floor *value_as_Floor() const {
-    return value_type() == PrimitiveType_Floor ? static_cast<const Floor *>(value()) : nullptr;
+  const mindspore::schema::Floor *value_as_Floor() const {
+    return value_type() == mindspore::schema::PrimitiveType_Floor ? static_cast<const mindspore::schema::Floor *>(value()) : nullptr;
   }
-  const FloorDiv *value_as_FloorDiv() const {
-    return value_type() == PrimitiveType_FloorDiv ? static_cast<const FloorDiv *>(value()) : nullptr;
+  const mindspore::schema::FloorDiv *value_as_FloorDiv() const {
+    return value_type() == mindspore::schema::PrimitiveType_FloorDiv ? static_cast<const mindspore::schema::FloorDiv *>(value()) : nullptr;
   }
-  const FloorMod *value_as_FloorMod() const {
-    return value_type() == PrimitiveType_FloorMod ? static_cast<const FloorMod *>(value()) : nullptr;
+  const mindspore::schema::FloorMod *value_as_FloorMod() const {
+    return value_type() == mindspore::schema::PrimitiveType_FloorMod ? static_cast<const mindspore::schema::FloorMod *>(value()) : nullptr;
   }
-  const Fill *value_as_Fill() const {
-    return value_type() == PrimitiveType_Fill ? static_cast<const Fill *>(value()) : nullptr;
+  const mindspore::schema::Fill *value_as_Fill() const {
+    return value_type() == mindspore::schema::PrimitiveType_Fill ? static_cast<const mindspore::schema::Fill *>(value()) : nullptr;
   }
-  const FullConnection *value_as_FullConnection() const {
-    return value_type() == PrimitiveType_FullConnection ? static_cast<const FullConnection *>(value()) : nullptr;
+  const mindspore::schema::FullConnection *value_as_FullConnection() const {
+    return value_type() == mindspore::schema::PrimitiveType_FullConnection ? static_cast<const mindspore::schema::FullConnection *>(value()) : nullptr;
   }
-  const FusedBatchNorm *value_as_FusedBatchNorm() const {
-    return value_type() == PrimitiveType_FusedBatchNorm ? static_cast<const FusedBatchNorm *>(value()) : nullptr;
+  const mindspore::schema::FusedBatchNorm *value_as_FusedBatchNorm() const {
+    return value_type() == mindspore::schema::PrimitiveType_FusedBatchNorm ? static_cast<const mindspore::schema::FusedBatchNorm *>(value()) : nullptr;
   }
-  const Gather *value_as_Gather() const {
-    return value_type() == PrimitiveType_Gather ? static_cast<const Gather *>(value()) : nullptr;
+  const mindspore::schema::Gather *value_as_Gather() const {
+    return value_type() == mindspore::schema::PrimitiveType_Gather ? static_cast<const mindspore::schema::Gather *>(value()) : nullptr;
   }
-  const GatherNd *value_as_GatherNd() const {
-    return value_type() == PrimitiveType_GatherNd ? static_cast<const GatherNd *>(value()) : nullptr;
+  const mindspore::schema::GatherNd *value_as_GatherNd() const {
+    return value_type() == mindspore::schema::PrimitiveType_GatherNd ? static_cast<const mindspore::schema::GatherNd *>(value()) : nullptr;
   }
-  const Greater *value_as_Greater() const {
-    return value_type() == PrimitiveType_Greater ? static_cast<const Greater *>(value()) : nullptr;
+  const mindspore::schema::Greater *value_as_Greater() const {
+    return value_type() == mindspore::schema::PrimitiveType_Greater ? static_cast<const mindspore::schema::Greater *>(value()) : nullptr;
   }
-  const GreaterEqual *value_as_GreaterEqual() const {
-    return value_type() == PrimitiveType_GreaterEqual ? static_cast<const GreaterEqual *>(value()) : nullptr;
+  const mindspore::schema::GreaterEqual *value_as_GreaterEqual() const {
+    return value_type() == mindspore::schema::PrimitiveType_GreaterEqual ? static_cast<const mindspore::schema::GreaterEqual *>(value()) : nullptr;
   }
-  const HashtableLookup *value_as_HashtableLookup() const {
-    return value_type() == PrimitiveType_HashtableLookup ? static_cast<const HashtableLookup *>(value()) : nullptr;
+  const mindspore::schema::HashtableLookup *value_as_HashtableLookup() const {
+    return value_type() == mindspore::schema::PrimitiveType_HashtableLookup ? static_cast<const mindspore::schema::HashtableLookup *>(value()) : nullptr;
   }
-  const InstanceNorm *value_as_InstanceNorm() const {
-    return value_type() == PrimitiveType_InstanceNorm ? static_cast<const InstanceNorm *>(value()) : nullptr;
+  const mindspore::schema::InstanceNorm *value_as_InstanceNorm() const {
+    return value_type() == mindspore::schema::PrimitiveType_InstanceNorm ? static_cast<const mindspore::schema::InstanceNorm *>(value()) : nullptr;
   }
-  const LayerNormFusion *value_as_LayerNormFusion() const {
-    return value_type() == PrimitiveType_LayerNormFusion ? static_cast<const LayerNormFusion *>(value()) : nullptr;
+  const mindspore::schema::LayerNormFusion *value_as_LayerNormFusion() const {
+    return value_type() == mindspore::schema::PrimitiveType_LayerNormFusion ? static_cast<const mindspore::schema::LayerNormFusion *>(value()) : nullptr;
   }
-  const LeakyRelu *value_as_LeakyRelu() const {
-    return value_type() == PrimitiveType_LeakyRelu ? static_cast<const LeakyRelu *>(value()) : nullptr;
+  const mindspore::schema::LeakyRelu *value_as_LeakyRelu() const {
+    return value_type() == mindspore::schema::PrimitiveType_LeakyRelu ? static_cast<const mindspore::schema::LeakyRelu *>(value()) : nullptr;
   }
-  const Less *value_as_Less() const {
-    return value_type() == PrimitiveType_Less ? static_cast<const Less *>(value()) : nullptr;
+  const mindspore::schema::Less *value_as_Less() const {
+    return value_type() == mindspore::schema::PrimitiveType_Less ? static_cast<const mindspore::schema::Less *>(value()) : nullptr;
   }
-  const LessEqual *value_as_LessEqual() const {
-    return value_type() == PrimitiveType_LessEqual ? static_cast<const LessEqual *>(value()) : nullptr;
+  const mindspore::schema::LessEqual *value_as_LessEqual() const {
+    return value_type() == mindspore::schema::PrimitiveType_LessEqual ? static_cast<const mindspore::schema::LessEqual *>(value()) : nullptr;
   }
-  const Log *value_as_Log() const {
-    return value_type() == PrimitiveType_Log ? static_cast<const Log *>(value()) : nullptr;
+  const mindspore::schema::Log *value_as_Log() const {
+    return value_type() == mindspore::schema::PrimitiveType_Log ? static_cast<const mindspore::schema::Log *>(value()) : nullptr;
   }
-  const LogGrad *value_as_LogGrad() const {
-    return value_type() == PrimitiveType_LogGrad ? static_cast<const LogGrad *>(value()) : nullptr;
+  const mindspore::schema::LogGrad *value_as_LogGrad() const {
+    return value_type() == mindspore::schema::PrimitiveType_LogGrad ? static_cast<const mindspore::schema::LogGrad *>(value()) : nullptr;
   }
-  const LogicalAnd *value_as_LogicalAnd() const {
-    return value_type() == PrimitiveType_LogicalAnd ? static_cast<const LogicalAnd *>(value()) : nullptr;
+  const mindspore::schema::LogicalAnd *value_as_LogicalAnd() const {
+    return value_type() == mindspore::schema::PrimitiveType_LogicalAnd ? static_cast<const mindspore::schema::LogicalAnd *>(value()) : nullptr;
   }
-  const LogicalNot *value_as_LogicalNot() const {
-    return value_type() == PrimitiveType_LogicalNot ? static_cast<const LogicalNot *>(value()) : nullptr;
+  const mindspore::schema::LogicalNot *value_as_LogicalNot() const {
+    return value_type() == mindspore::schema::PrimitiveType_LogicalNot ? static_cast<const mindspore::schema::LogicalNot *>(value()) : nullptr;
   }
-  const LogicalOr *value_as_LogicalOr() const {
-    return value_type() == PrimitiveType_LogicalOr ? static_cast<const LogicalOr *>(value()) : nullptr;
+  const mindspore::schema::LogicalOr *value_as_LogicalOr() const {
+    return value_type() == mindspore::schema::PrimitiveType_LogicalOr ? static_cast<const mindspore::schema::LogicalOr *>(value()) : nullptr;
   }
-  const LpNormalization *value_as_LpNormalization() const {
-    return value_type() == PrimitiveType_LpNormalization ? static_cast<const LpNormalization *>(value()) : nullptr;
+  const mindspore::schema::LpNormalization *value_as_LpNormalization() const {
+    return value_type() == mindspore::schema::PrimitiveType_LpNormalization ? static_cast<const mindspore::schema::LpNormalization *>(value()) : nullptr;
   }
-  const LRN *value_as_LRN() const {
-    return value_type() == PrimitiveType_LRN ? static_cast<const LRN *>(value()) : nullptr;
+  const mindspore::schema::LRN *value_as_LRN() const {
+    return value_type() == mindspore::schema::PrimitiveType_LRN ? static_cast<const mindspore::schema::LRN *>(value()) : nullptr;
   }
-  const LshProjection *value_as_LshProjection() const {
-    return value_type() == PrimitiveType_LshProjection ? static_cast<const LshProjection *>(value()) : nullptr;
+  const mindspore::schema::LshProjection *value_as_LshProjection() const {
+    return value_type() == mindspore::schema::PrimitiveType_LshProjection ? static_cast<const mindspore::schema::LshProjection *>(value()) : nullptr;
   }
-  const LSTM *value_as_LSTM() const {
-    return value_type() == PrimitiveType_LSTM ? static_cast<const LSTM *>(value()) : nullptr;
+  const mindspore::schema::LSTM *value_as_LSTM() const {
+    return value_type() == mindspore::schema::PrimitiveType_LSTM ? static_cast<const mindspore::schema::LSTM *>(value()) : nullptr;
   }
-  const L2NormalizeFusion *value_as_L2NormalizeFusion() const {
-    return value_type() == PrimitiveType_L2NormalizeFusion ? static_cast<const L2NormalizeFusion *>(value()) : nullptr;
+  const mindspore::schema::L2NormalizeFusion *value_as_L2NormalizeFusion() const {
+    return value_type() == mindspore::schema::PrimitiveType_L2NormalizeFusion ? static_cast<const mindspore::schema::L2NormalizeFusion *>(value()) : nullptr;
   }
-  const MatMul *value_as_MatMul() const {
-    return value_type() == PrimitiveType_MatMul ? static_cast<const MatMul *>(value()) : nullptr;
+  const mindspore::schema::MatMul *value_as_MatMul() const {
+    return value_type() == mindspore::schema::PrimitiveType_MatMul ? static_cast<const mindspore::schema::MatMul *>(value()) : nullptr;
   }
-  const Maximum *value_as_Maximum() const {
-    return value_type() == PrimitiveType_Maximum ? static_cast<const Maximum *>(value()) : nullptr;
+  const mindspore::schema::Maximum *value_as_Maximum() const {
+    return value_type() == mindspore::schema::PrimitiveType_Maximum ? static_cast<const mindspore::schema::Maximum *>(value()) : nullptr;
   }
-  const MaximumGrad *value_as_MaximumGrad() const {
-    return value_type() == PrimitiveType_MaximumGrad ? static_cast<const MaximumGrad *>(value()) : nullptr;
+  const mindspore::schema::MaximumGrad *value_as_MaximumGrad() const {
+    return value_type() == mindspore::schema::PrimitiveType_MaximumGrad ? static_cast<const mindspore::schema::MaximumGrad *>(value()) : nullptr;
   }
-  const MaxPoolFusion *value_as_MaxPoolFusion() const {
-    return value_type() == PrimitiveType_MaxPoolFusion ? static_cast<const MaxPoolFusion *>(value()) : nullptr;
+  const mindspore::schema::MaxPoolFusion *value_as_MaxPoolFusion() const {
+    return value_type() == mindspore::schema::PrimitiveType_MaxPoolFusion ? static_cast<const mindspore::schema::MaxPoolFusion *>(value()) : nullptr;
   }
-  const MaxPoolGrad *value_as_MaxPoolGrad() const {
-    return value_type() == PrimitiveType_MaxPoolGrad ? static_cast<const MaxPoolGrad *>(value()) : nullptr;
+  const mindspore::schema::MaxPoolGrad *value_as_MaxPoolGrad() const {
+    return value_type() == mindspore::schema::PrimitiveType_MaxPoolGrad ? static_cast<const mindspore::schema::MaxPoolGrad *>(value()) : nullptr;
   }
-  const Merge *value_as_Merge() const {
-    return value_type() == PrimitiveType_Merge ? static_cast<const Merge *>(value()) : nullptr;
+  const mindspore::schema::Merge *value_as_Merge() const {
+    return value_type() == mindspore::schema::PrimitiveType_Merge ? static_cast<const mindspore::schema::Merge *>(value()) : nullptr;
   }
-  const Mfcc *value_as_Mfcc() const {
-    return value_type() == PrimitiveType_Mfcc ? static_cast<const Mfcc *>(value()) : nullptr;
+  const mindspore::schema::Mfcc *value_as_Mfcc() const {
+    return value_type() == mindspore::schema::PrimitiveType_Mfcc ? static_cast<const mindspore::schema::Mfcc *>(value()) : nullptr;
   }
-  const Minimum *value_as_Minimum() const {
-    return value_type() == PrimitiveType_Minimum ? static_cast<const Minimum *>(value()) : nullptr;
+  const mindspore::schema::Minimum *value_as_Minimum() const {
+    return value_type() == mindspore::schema::PrimitiveType_Minimum ? static_cast<const mindspore::schema::Minimum *>(value()) : nullptr;
   }
-  const MinimumGrad *value_as_MinimumGrad() const {
-    return value_type() == PrimitiveType_MinimumGrad ? static_cast<const MinimumGrad *>(value()) : nullptr;
+  const mindspore::schema::MinimumGrad *value_as_MinimumGrad() const {
+    return value_type() == mindspore::schema::PrimitiveType_MinimumGrad ? static_cast<const mindspore::schema::MinimumGrad *>(value()) : nullptr;
   }
-  const Mod *value_as_Mod() const {
-    return value_type() == PrimitiveType_Mod ? static_cast<const Mod *>(value()) : nullptr;
+  const mindspore::schema::Mod *value_as_Mod() const {
+    return value_type() == mindspore::schema::PrimitiveType_Mod ? static_cast<const mindspore::schema::Mod *>(value()) : nullptr;
   }
-  const MulFusion *value_as_MulFusion() const {
-    return value_type() == PrimitiveType_MulFusion ? static_cast<const MulFusion *>(value()) : nullptr;
+  const mindspore::schema::MulFusion *value_as_MulFusion() const {
+    return value_type() == mindspore::schema::PrimitiveType_MulFusion ? static_cast<const mindspore::schema::MulFusion *>(value()) : nullptr;
   }
-  const MulGrad *value_as_MulGrad() const {
-    return value_type() == PrimitiveType_MulGrad ? static_cast<const MulGrad *>(value()) : nullptr;
+  const mindspore::schema::MulGrad *value_as_MulGrad() const {
+    return value_type() == mindspore::schema::PrimitiveType_MulGrad ? static_cast<const mindspore::schema::MulGrad *>(value()) : nullptr;
   }
-  const Neg *value_as_Neg() const {
-    return value_type() == PrimitiveType_Neg ? static_cast<const Neg *>(value()) : nullptr;
+  const mindspore::schema::Neg *value_as_Neg() const {
+    return value_type() == mindspore::schema::PrimitiveType_Neg ? static_cast<const mindspore::schema::Neg *>(value()) : nullptr;
   }
-  const NegGrad *value_as_NegGrad() const {
-    return value_type() == PrimitiveType_NegGrad ? static_cast<const NegGrad *>(value()) : nullptr;
+  const mindspore::schema::NegGrad *value_as_NegGrad() const {
+    return value_type() == mindspore::schema::PrimitiveType_NegGrad ? static_cast<const mindspore::schema::NegGrad *>(value()) : nullptr;
   }
-  const NotEqual *value_as_NotEqual() const {
-    return value_type() == PrimitiveType_NotEqual ? static_cast<const NotEqual *>(value()) : nullptr;
+  const mindspore::schema::NotEqual *value_as_NotEqual() const {
+    return value_type() == mindspore::schema::PrimitiveType_NotEqual ? static_cast<const mindspore::schema::NotEqual *>(value()) : nullptr;
   }
-  const NonMaxSuppression *value_as_NonMaxSuppression() const {
-    return value_type() == PrimitiveType_NonMaxSuppression ? static_cast<const NonMaxSuppression *>(value()) : nullptr;
+  const mindspore::schema::NonMaxSuppression *value_as_NonMaxSuppression() const {
+    return value_type() == mindspore::schema::PrimitiveType_NonMaxSuppression ? static_cast<const mindspore::schema::NonMaxSuppression *>(value()) : nullptr;
   }
-  const OneHot *value_as_OneHot() const {
-    return value_type() == PrimitiveType_OneHot ? static_cast<const OneHot *>(value()) : nullptr;
+  const mindspore::schema::OneHot *value_as_OneHot() const {
+    return value_type() == mindspore::schema::PrimitiveType_OneHot ? static_cast<const mindspore::schema::OneHot *>(value()) : nullptr;
   }
-  const OnesLike *value_as_OnesLike() const {
-    return value_type() == PrimitiveType_OnesLike ? static_cast<const OnesLike *>(value()) : nullptr;
+  const mindspore::schema::OnesLike *value_as_OnesLike() const {
+    return value_type() == mindspore::schema::PrimitiveType_OnesLike ? static_cast<const mindspore::schema::OnesLike *>(value()) : nullptr;
   }
-  const PadFusion *value_as_PadFusion() const {
-    return value_type() == PrimitiveType_PadFusion ? static_cast<const PadFusion *>(value()) : nullptr;
+  const mindspore::schema::PadFusion *value_as_PadFusion() const {
+    return value_type() == mindspore::schema::PrimitiveType_PadFusion ? static_cast<const mindspore::schema::PadFusion *>(value()) : nullptr;
   }
-  const PartialFusion *value_as_PartialFusion() const {
-    return value_type() == PrimitiveType_PartialFusion ? static_cast<const PartialFusion *>(value()) : nullptr;
+  const mindspore::schema::PartialFusion *value_as_PartialFusion() const {
+    return value_type() == mindspore::schema::PrimitiveType_PartialFusion ? static_cast<const mindspore::schema::PartialFusion *>(value()) : nullptr;
   }
-  const PowerGrad *value_as_PowerGrad() const {
-    return value_type() == PrimitiveType_PowerGrad ? static_cast<const PowerGrad *>(value()) : nullptr;
+  const mindspore::schema::PowerGrad *value_as_PowerGrad() const {
+    return value_type() == mindspore::schema::PrimitiveType_PowerGrad ? static_cast<const mindspore::schema::PowerGrad *>(value()) : nullptr;
   }
-  const PowFusion *value_as_PowFusion() const {
-    return value_type() == PrimitiveType_PowFusion ? static_cast<const PowFusion *>(value()) : nullptr;
+  const mindspore::schema::PowFusion *value_as_PowFusion() const {
+    return value_type() == mindspore::schema::PrimitiveType_PowFusion ? static_cast<const mindspore::schema::PowFusion *>(value()) : nullptr;
   }
-  const PriorBox *value_as_PriorBox() const {
-    return value_type() == PrimitiveType_PriorBox ? static_cast<const PriorBox *>(value()) : nullptr;
+  const mindspore::schema::PriorBox *value_as_PriorBox() const {
+    return value_type() == mindspore::schema::PrimitiveType_PriorBox ? static_cast<const mindspore::schema::PriorBox *>(value()) : nullptr;
   }
-  const PReLUFusion *value_as_PReLUFusion() const {
-    return value_type() == PrimitiveType_PReLUFusion ? static_cast<const PReLUFusion *>(value()) : nullptr;
+  const mindspore::schema::PReLUFusion *value_as_PReLUFusion() const {
+    return value_type() == mindspore::schema::PrimitiveType_PReLUFusion ? static_cast<const mindspore::schema::PReLUFusion *>(value()) : nullptr;
   }
-  const QuantDTypeCast *value_as_QuantDTypeCast() const {
-    return value_type() == PrimitiveType_QuantDTypeCast ? static_cast<const QuantDTypeCast *>(value()) : nullptr;
+  const mindspore::schema::QuantDTypeCast *value_as_QuantDTypeCast() const {
+    return value_type() == mindspore::schema::PrimitiveType_QuantDTypeCast ? static_cast<const mindspore::schema::QuantDTypeCast *>(value()) : nullptr;
   }
-  const Rank *value_as_Rank() const {
-    return value_type() == PrimitiveType_Rank ? static_cast<const Rank *>(value()) : nullptr;
+  const mindspore::schema::Rank *value_as_Rank() const {
+    return value_type() == mindspore::schema::PrimitiveType_Rank ? static_cast<const mindspore::schema::Rank *>(value()) : nullptr;
   }
-  const Range *value_as_Range() const {
-    return value_type() == PrimitiveType_Range ? static_cast<const Range *>(value()) : nullptr;
+  const mindspore::schema::Range *value_as_Range() const {
+    return value_type() == mindspore::schema::PrimitiveType_Range ? static_cast<const mindspore::schema::Range *>(value()) : nullptr;
   }
-  const Reciprocal *value_as_Reciprocal() const {
-    return value_type() == PrimitiveType_Reciprocal ? static_cast<const Reciprocal *>(value()) : nullptr;
+  const mindspore::schema::Reciprocal *value_as_Reciprocal() const {
+    return value_type() == mindspore::schema::PrimitiveType_Reciprocal ? static_cast<const mindspore::schema::Reciprocal *>(value()) : nullptr;
   }
-  const RealDiv *value_as_RealDiv() const {
-    return value_type() == PrimitiveType_RealDiv ? static_cast<const RealDiv *>(value()) : nullptr;
+  const mindspore::schema::RealDiv *value_as_RealDiv() const {
+    return value_type() == mindspore::schema::PrimitiveType_RealDiv ? static_cast<const mindspore::schema::RealDiv *>(value()) : nullptr;
   }
-  const ReduceFusion *value_as_ReduceFusion() const {
-    return value_type() == PrimitiveType_ReduceFusion ? static_cast<const ReduceFusion *>(value()) : nullptr;
+  const mindspore::schema::ReduceFusion *value_as_ReduceFusion() const {
+    return value_type() == mindspore::schema::PrimitiveType_ReduceFusion ? static_cast<const mindspore::schema::ReduceFusion *>(value()) : nullptr;
   }
-  const Reshape *value_as_Reshape() const {
-    return value_type() == PrimitiveType_Reshape ? static_cast<const Reshape *>(value()) : nullptr;
+  const mindspore::schema::Reshape *value_as_Reshape() const {
+    return value_type() == mindspore::schema::PrimitiveType_Reshape ? static_cast<const mindspore::schema::Reshape *>(value()) : nullptr;
   }
-  const Resize *value_as_Resize() const {
-    return value_type() == PrimitiveType_Resize ? static_cast<const Resize *>(value()) : nullptr;
+  const mindspore::schema::Resize *value_as_Resize() const {
+    return value_type() == mindspore::schema::PrimitiveType_Resize ? static_cast<const mindspore::schema::Resize *>(value()) : nullptr;
   }
-  const ReverseSequence *value_as_ReverseSequence() const {
-    return value_type() == PrimitiveType_ReverseSequence ? static_cast<const ReverseSequence *>(value()) : nullptr;
+  const mindspore::schema::ReverseSequence *value_as_ReverseSequence() const {
+    return value_type() == mindspore::schema::PrimitiveType_ReverseSequence ? static_cast<const mindspore::schema::ReverseSequence *>(value()) : nullptr;
   }
-  const ReverseV2 *value_as_ReverseV2() const {
-    return value_type() == PrimitiveType_ReverseV2 ? static_cast<const ReverseV2 *>(value()) : nullptr;
+  const mindspore::schema::ReverseV2 *value_as_ReverseV2() const {
+    return value_type() == mindspore::schema::PrimitiveType_ReverseV2 ? static_cast<const mindspore::schema::ReverseV2 *>(value()) : nullptr;
   }
-  const Rfft *value_as_Rfft() const {
-    return value_type() == PrimitiveType_Rfft ? static_cast<const Rfft *>(value()) : nullptr;
+  const mindspore::schema::Rfft *value_as_Rfft() const {
+    return value_type() == mindspore::schema::PrimitiveType_Rfft ? static_cast<const mindspore::schema::Rfft *>(value()) : nullptr;
   }
-  const ROIPooling *value_as_ROIPooling() const {
-    return value_type() == PrimitiveType_ROIPooling ? static_cast<const ROIPooling *>(value()) : nullptr;
+  const mindspore::schema::ROIPooling *value_as_ROIPooling() const {
+    return value_type() == mindspore::schema::PrimitiveType_ROIPooling ? static_cast<const mindspore::schema::ROIPooling *>(value()) : nullptr;
   }
-  const Round *value_as_Round() const {
-    return value_type() == PrimitiveType_Round ? static_cast<const Round *>(value()) : nullptr;
+  const mindspore::schema::Round *value_as_Round() const {
+    return value_type() == mindspore::schema::PrimitiveType_Round ? static_cast<const mindspore::schema::Round *>(value()) : nullptr;
   }
-  const Rsqrt *value_as_Rsqrt() const {
-    return value_type() == PrimitiveType_Rsqrt ? static_cast<const Rsqrt *>(value()) : nullptr;
+  const mindspore::schema::Rsqrt *value_as_Rsqrt() const {
+    return value_type() == mindspore::schema::PrimitiveType_Rsqrt ? static_cast<const mindspore::schema::Rsqrt *>(value()) : nullptr;
   }
-  const ScaleFusion *value_as_ScaleFusion() const {
-    return value_type() == PrimitiveType_ScaleFusion ? static_cast<const ScaleFusion *>(value()) : nullptr;
+  const mindspore::schema::ScaleFusion *value_as_ScaleFusion() const {
+    return value_type() == mindspore::schema::PrimitiveType_ScaleFusion ? static_cast<const mindspore::schema::ScaleFusion *>(value()) : nullptr;
   }
-  const ScatterNd *value_as_ScatterNd() const {
-    return value_type() == PrimitiveType_ScatterNd ? static_cast<const ScatterNd *>(value()) : nullptr;
+  const mindspore::schema::ScatterNd *value_as_ScatterNd() const {
+    return value_type() == mindspore::schema::PrimitiveType_ScatterNd ? static_cast<const mindspore::schema::ScatterNd *>(value()) : nullptr;
   }
-  const SGD *value_as_SGD() const {
-    return value_type() == PrimitiveType_SGD ? static_cast<const SGD *>(value()) : nullptr;
+  const mindspore::schema::SGD *value_as_SGD() const {
+    return value_type() == mindspore::schema::PrimitiveType_SGD ? static_cast<const mindspore::schema::SGD *>(value()) : nullptr;
   }
-  const Shape *value_as_Shape() const {
-    return value_type() == PrimitiveType_Shape ? static_cast<const Shape *>(value()) : nullptr;
+  const mindspore::schema::Shape *value_as_Shape() const {
+    return value_type() == mindspore::schema::PrimitiveType_Shape ? static_cast<const mindspore::schema::Shape *>(value()) : nullptr;
   }
-  const SigmoidCrossEntropyWithLogits *value_as_SigmoidCrossEntropyWithLogits() const {
-    return value_type() == PrimitiveType_SigmoidCrossEntropyWithLogits ? static_cast<const SigmoidCrossEntropyWithLogits *>(value()) : nullptr;
+  const mindspore::schema::SigmoidCrossEntropyWithLogits *value_as_SigmoidCrossEntropyWithLogits() const {
+    return value_type() == mindspore::schema::PrimitiveType_SigmoidCrossEntropyWithLogits ? static_cast<const mindspore::schema::SigmoidCrossEntropyWithLogits *>(value()) : nullptr;
   }
-  const SigmoidCrossEntropyWithLogitsGrad *value_as_SigmoidCrossEntropyWithLogitsGrad() const {
-    return value_type() == PrimitiveType_SigmoidCrossEntropyWithLogitsGrad ? static_cast<const SigmoidCrossEntropyWithLogitsGrad *>(value()) : nullptr;
+  const mindspore::schema::SigmoidCrossEntropyWithLogitsGrad *value_as_SigmoidCrossEntropyWithLogitsGrad() const {
+    return value_type() == mindspore::schema::PrimitiveType_SigmoidCrossEntropyWithLogitsGrad ? static_cast<const mindspore::schema::SigmoidCrossEntropyWithLogitsGrad *>(value()) : nullptr;
   }
-  const Sin *value_as_Sin() const {
-    return value_type() == PrimitiveType_Sin ? static_cast<const Sin *>(value()) : nullptr;
+  const mindspore::schema::Sin *value_as_Sin() const {
+    return value_type() == mindspore::schema::PrimitiveType_Sin ? static_cast<const mindspore::schema::Sin *>(value()) : nullptr;
   }
-  const SkipGram *value_as_SkipGram() const {
-    return value_type() == PrimitiveType_SkipGram ? static_cast<const SkipGram *>(value()) : nullptr;
+  const mindspore::schema::SkipGram *value_as_SkipGram() const {
+    return value_type() == mindspore::schema::PrimitiveType_SkipGram ? static_cast<const mindspore::schema::SkipGram *>(value()) : nullptr;
   }
-  const SliceFusion *value_as_SliceFusion() const {
-    return value_type() == PrimitiveType_SliceFusion ? static_cast<const SliceFusion *>(value()) : nullptr;
+  const mindspore::schema::SliceFusion *value_as_SliceFusion() const {
+    return value_type() == mindspore::schema::PrimitiveType_SliceFusion ? static_cast<const mindspore::schema::SliceFusion *>(value()) : nullptr;
   }
-  const SmoothL1Loss *value_as_SmoothL1Loss() const {
-    return value_type() == PrimitiveType_SmoothL1Loss ? static_cast<const SmoothL1Loss *>(value()) : nullptr;
+  const mindspore::schema::SmoothL1Loss *value_as_SmoothL1Loss() const {
+    return value_type() == mindspore::schema::PrimitiveType_SmoothL1Loss ? static_cast<const mindspore::schema::SmoothL1Loss *>(value()) : nullptr;
   }
-  const SmoothL1LossGrad *value_as_SmoothL1LossGrad() const {
-    return value_type() == PrimitiveType_SmoothL1LossGrad ? static_cast<const SmoothL1LossGrad *>(value()) : nullptr;
+  const mindspore::schema::SmoothL1LossGrad *value_as_SmoothL1LossGrad() const {
+    return value_type() == mindspore::schema::PrimitiveType_SmoothL1LossGrad ? static_cast<const mindspore::schema::SmoothL1LossGrad *>(value()) : nullptr;
   }
-  const Softmax *value_as_Softmax() const {
-    return value_type() == PrimitiveType_Softmax ? static_cast<const Softmax *>(value()) : nullptr;
+  const mindspore::schema::Softmax *value_as_Softmax() const {
+    return value_type() == mindspore::schema::PrimitiveType_Softmax ? static_cast<const mindspore::schema::Softmax *>(value()) : nullptr;
   }
-  const SoftmaxCrossEntropyWithLogits *value_as_SoftmaxCrossEntropyWithLogits() const {
-    return value_type() == PrimitiveType_SoftmaxCrossEntropyWithLogits ? static_cast<const SoftmaxCrossEntropyWithLogits *>(value()) : nullptr;
+  const mindspore::schema::SoftmaxCrossEntropyWithLogits *value_as_SoftmaxCrossEntropyWithLogits() const {
+    return value_type() == mindspore::schema::PrimitiveType_SoftmaxCrossEntropyWithLogits ? static_cast<const mindspore::schema::SoftmaxCrossEntropyWithLogits *>(value()) : nullptr;
   }
-  const SpaceToBatch *value_as_SpaceToBatch() const {
-    return value_type() == PrimitiveType_SpaceToBatch ? static_cast<const SpaceToBatch *>(value()) : nullptr;
+  const mindspore::schema::SpaceToBatch *value_as_SpaceToBatch() const {
+    return value_type() == mindspore::schema::PrimitiveType_SpaceToBatch ? static_cast<const mindspore::schema::SpaceToBatch *>(value()) : nullptr;
   }
-  const SpaceToBatchND *value_as_SpaceToBatchND() const {
-    return value_type() == PrimitiveType_SpaceToBatchND ? static_cast<const SpaceToBatchND *>(value()) : nullptr;
+  const mindspore::schema::SpaceToBatchND *value_as_SpaceToBatchND() const {
+    return value_type() == mindspore::schema::PrimitiveType_SpaceToBatchND ? static_cast<const mindspore::schema::SpaceToBatchND *>(value()) : nullptr;
   }
-  const SpaceToDepth *value_as_SpaceToDepth() const {
-    return value_type() == PrimitiveType_SpaceToDepth ? static_cast<const SpaceToDepth *>(value()) : nullptr;
+  const mindspore::schema::SpaceToDepth *value_as_SpaceToDepth() const {
+    return value_type() == mindspore::schema::PrimitiveType_SpaceToDepth ? static_cast<const mindspore::schema::SpaceToDepth *>(value()) : nullptr;
   }
-  const SparseSoftmaxCrossEntropyWithLogits *value_as_SparseSoftmaxCrossEntropyWithLogits() const {
-    return value_type() == PrimitiveType_SparseSoftmaxCrossEntropyWithLogits ? static_cast<const SparseSoftmaxCrossEntropyWithLogits *>(value()) : nullptr;
+  const mindspore::schema::SparseSoftmaxCrossEntropyWithLogits *value_as_SparseSoftmaxCrossEntropyWithLogits() const {
+    return value_type() == mindspore::schema::PrimitiveType_SparseSoftmaxCrossEntropyWithLogits ? static_cast<const mindspore::schema::SparseSoftmaxCrossEntropyWithLogits *>(value()) : nullptr;
   }
-  const SparseToDense *value_as_SparseToDense() const {
-    return value_type() == PrimitiveType_SparseToDense ? static_cast<const SparseToDense *>(value()) : nullptr;
+  const mindspore::schema::SparseToDense *value_as_SparseToDense() const {
+    return value_type() == mindspore::schema::PrimitiveType_SparseToDense ? static_cast<const mindspore::schema::SparseToDense *>(value()) : nullptr;
   }
-  const Split *value_as_Split() const {
-    return value_type() == PrimitiveType_Split ? static_cast<const Split *>(value()) : nullptr;
+  const mindspore::schema::Split *value_as_Split() const {
+    return value_type() == mindspore::schema::PrimitiveType_Split ? static_cast<const mindspore::schema::Split *>(value()) : nullptr;
   }
-  const Sqrt *value_as_Sqrt() const {
-    return value_type() == PrimitiveType_Sqrt ? static_cast<const Sqrt *>(value()) : nullptr;
+  const mindspore::schema::Sqrt *value_as_Sqrt() const {
+    return value_type() == mindspore::schema::PrimitiveType_Sqrt ? static_cast<const mindspore::schema::Sqrt *>(value()) : nullptr;
   }
-  const Squeeze *value_as_Squeeze() const {
-    return value_type() == PrimitiveType_Squeeze ? static_cast<const Squeeze *>(value()) : nullptr;
+  const mindspore::schema::Squeeze *value_as_Squeeze() const {
+    return value_type() == mindspore::schema::PrimitiveType_Squeeze ? static_cast<const mindspore::schema::Squeeze *>(value()) : nullptr;
   }
-  const Square *value_as_Square() const {
-    return value_type() == PrimitiveType_Square ? static_cast<const Square *>(value()) : nullptr;
+  const mindspore::schema::Square *value_as_Square() const {
+    return value_type() == mindspore::schema::PrimitiveType_Square ? static_cast<const mindspore::schema::Square *>(value()) : nullptr;
   }
-  const SquaredDifference *value_as_SquaredDifference() const {
-    return value_type() == PrimitiveType_SquaredDifference ? static_cast<const SquaredDifference *>(value()) : nullptr;
+  const mindspore::schema::SquaredDifference *value_as_SquaredDifference() const {
+    return value_type() == mindspore::schema::PrimitiveType_SquaredDifference ? static_cast<const mindspore::schema::SquaredDifference *>(value()) : nullptr;
   }
-  const Stack *value_as_Stack() const {
-    return value_type() == PrimitiveType_Stack ? static_cast<const Stack *>(value()) : nullptr;
+  const mindspore::schema::Stack *value_as_Stack() const {
+    return value_type() == mindspore::schema::PrimitiveType_Stack ? static_cast<const mindspore::schema::Stack *>(value()) : nullptr;
   }
-  const StridedSlice *value_as_StridedSlice() const {
-    return value_type() == PrimitiveType_StridedSlice ? static_cast<const StridedSlice *>(value()) : nullptr;
+  const mindspore::schema::StridedSlice *value_as_StridedSlice() const {
+    return value_type() == mindspore::schema::PrimitiveType_StridedSlice ? static_cast<const mindspore::schema::StridedSlice *>(value()) : nullptr;
   }
-  const SubFusion *value_as_SubFusion() const {
-    return value_type() == PrimitiveType_SubFusion ? static_cast<const SubFusion *>(value()) : nullptr;
+  const mindspore::schema::SubFusion *value_as_SubFusion() const {
+    return value_type() == mindspore::schema::PrimitiveType_SubFusion ? static_cast<const mindspore::schema::SubFusion *>(value()) : nullptr;
   }
-  const SubGrad *value_as_SubGrad() const {
-    return value_type() == PrimitiveType_SubGrad ? static_cast<const SubGrad *>(value()) : nullptr;
+  const mindspore::schema::SubGrad *value_as_SubGrad() const {
+    return value_type() == mindspore::schema::PrimitiveType_SubGrad ? static_cast<const mindspore::schema::SubGrad *>(value()) : nullptr;
   }
-  const Switch *value_as_Switch() const {
-    return value_type() == PrimitiveType_Switch ? static_cast<const Switch *>(value()) : nullptr;
+  const mindspore::schema::Switch *value_as_Switch() const {
+    return value_type() == mindspore::schema::PrimitiveType_Switch ? static_cast<const mindspore::schema::Switch *>(value()) : nullptr;
   }
-  const TensorListFromTensor *value_as_TensorListFromTensor() const {
-    return value_type() == PrimitiveType_TensorListFromTensor ? static_cast<const TensorListFromTensor *>(value()) : nullptr;
+  const mindspore::schema::TensorListFromTensor *value_as_TensorListFromTensor() const {
+    return value_type() == mindspore::schema::PrimitiveType_TensorListFromTensor ? static_cast<const mindspore::schema::TensorListFromTensor *>(value()) : nullptr;
   }
-  const TensorListGetItem *value_as_TensorListGetItem() const {
-    return value_type() == PrimitiveType_TensorListGetItem ? static_cast<const TensorListGetItem *>(value()) : nullptr;
+  const mindspore::schema::TensorListGetItem *value_as_TensorListGetItem() const {
+    return value_type() == mindspore::schema::PrimitiveType_TensorListGetItem ? static_cast<const mindspore::schema::TensorListGetItem *>(value()) : nullptr;
   }
-  const TensorListReserve *value_as_TensorListReserve() const {
-    return value_type() == PrimitiveType_TensorListReserve ? static_cast<const TensorListReserve *>(value()) : nullptr;
+  const mindspore::schema::TensorListReserve *value_as_TensorListReserve() const {
+    return value_type() == mindspore::schema::PrimitiveType_TensorListReserve ? static_cast<const mindspore::schema::TensorListReserve *>(value()) : nullptr;
   }
-  const TensorListSetItem *value_as_TensorListSetItem() const {
-    return value_type() == PrimitiveType_TensorListSetItem ? static_cast<const TensorListSetItem *>(value()) : nullptr;
+  const mindspore::schema::TensorListSetItem *value_as_TensorListSetItem() const {
+    return value_type() == mindspore::schema::PrimitiveType_TensorListSetItem ? static_cast<const mindspore::schema::TensorListSetItem *>(value()) : nullptr;
   }
-  const TensorListStack *value_as_TensorListStack() const {
-    return value_type() == PrimitiveType_TensorListStack ? static_cast<const TensorListStack *>(value()) : nullptr;
+  const mindspore::schema::TensorListStack *value_as_TensorListStack() const {
+    return value_type() == mindspore::schema::PrimitiveType_TensorListStack ? static_cast<const mindspore::schema::TensorListStack *>(value()) : nullptr;
   }
-  const TileFusion *value_as_TileFusion() const {
-    return value_type() == PrimitiveType_TileFusion ? static_cast<const TileFusion *>(value()) : nullptr;
+  const mindspore::schema::TileFusion *value_as_TileFusion() const {
+    return value_type() == mindspore::schema::PrimitiveType_TileFusion ? static_cast<const mindspore::schema::TileFusion *>(value()) : nullptr;
   }
-  const TopKFusion *value_as_TopKFusion() const {
-    return value_type() == PrimitiveType_TopKFusion ? static_cast<const TopKFusion *>(value()) : nullptr;
+  const mindspore::schema::TopKFusion *value_as_TopKFusion() const {
+    return value_type() == mindspore::schema::PrimitiveType_TopKFusion ? static_cast<const mindspore::schema::TopKFusion *>(value()) : nullptr;
   }
-  const Transpose *value_as_Transpose() const {
-    return value_type() == PrimitiveType_Transpose ? static_cast<const Transpose *>(value()) : nullptr;
+  const mindspore::schema::Transpose *value_as_Transpose() const {
+    return value_type() == mindspore::schema::PrimitiveType_Transpose ? static_cast<const mindspore::schema::Transpose *>(value()) : nullptr;
   }
-  const Unique *value_as_Unique() const {
-    return value_type() == PrimitiveType_Unique ? static_cast<const Unique *>(value()) : nullptr;
+  const mindspore::schema::Unique *value_as_Unique() const {
+    return value_type() == mindspore::schema::PrimitiveType_Unique ? static_cast<const mindspore::schema::Unique *>(value()) : nullptr;
   }
-  const UnsortedSegmentSum *value_as_UnsortedSegmentSum() const {
-    return value_type() == PrimitiveType_UnsortedSegmentSum ? static_cast<const UnsortedSegmentSum *>(value()) : nullptr;
+  const mindspore::schema::UnsortedSegmentSum *value_as_UnsortedSegmentSum() const {
+    return value_type() == mindspore::schema::PrimitiveType_UnsortedSegmentSum ? static_cast<const mindspore::schema::UnsortedSegmentSum *>(value()) : nullptr;
   }
-  const Unsqueeze *value_as_Unsqueeze() const {
-    return value_type() == PrimitiveType_Unsqueeze ? static_cast<const Unsqueeze *>(value()) : nullptr;
+  const mindspore::schema::Unsqueeze *value_as_Unsqueeze() const {
+    return value_type() == mindspore::schema::PrimitiveType_Unsqueeze ? static_cast<const mindspore::schema::Unsqueeze *>(value()) : nullptr;
   }
-  const Unstack *value_as_Unstack() const {
-    return value_type() == PrimitiveType_Unstack ? static_cast<const Unstack *>(value()) : nullptr;
+  const mindspore::schema::Unstack *value_as_Unstack() const {
+    return value_type() == mindspore::schema::PrimitiveType_Unstack ? static_cast<const mindspore::schema::Unstack *>(value()) : nullptr;
   }
-  const While *value_as_While() const {
-    return value_type() == PrimitiveType_While ? static_cast<const While *>(value()) : nullptr;
+  const mindspore::schema::LSTMGrad *value_as_LSTMGrad() const {
+    return value_type() == mindspore::schema::PrimitiveType_LSTMGrad ? static_cast<const mindspore::schema::LSTMGrad *>(value()) : nullptr;
   }
-  const Where *value_as_Where() const {
-    return value_type() == PrimitiveType_Where ? static_cast<const Where *>(value()) : nullptr;
+  const mindspore::schema::Where *value_as_Where() const {
+    return value_type() == mindspore::schema::PrimitiveType_Where ? static_cast<const mindspore::schema::Where *>(value()) : nullptr;
   }
-  const ZerosLike *value_as_ZerosLike() const {
-    return value_type() == PrimitiveType_ZerosLike ? static_cast<const ZerosLike *>(value()) : nullptr;
+  const mindspore::schema::ZerosLike *value_as_ZerosLike() const {
+    return value_type() == mindspore::schema::PrimitiveType_ZerosLike ? static_cast<const mindspore::schema::ZerosLike *>(value()) : nullptr;
   }
-  const Select *value_as_Select() const {
-    return value_type() == PrimitiveType_Select ? static_cast<const Select *>(value()) : nullptr;
+  const mindspore::schema::Select *value_as_Select() const {
+    return value_type() == mindspore::schema::PrimitiveType_Select ? static_cast<const mindspore::schema::Select *>(value()) : nullptr;
   }
-  const If *value_as_If() const {
-    return value_type() == PrimitiveType_If ? static_cast<const If *>(value()) : nullptr;
+  const mindspore::schema::ScatterNdUpdate *value_as_ScatterNdUpdate() const {
+    return value_type() == mindspore::schema::PrimitiveType_ScatterNdUpdate ? static_cast<const mindspore::schema::ScatterNdUpdate *>(value()) : nullptr;
   }
-  const GRU *value_as_GRU() const {
-    return value_type() == PrimitiveType_GRU ? static_cast<const GRU *>(value()) : nullptr;
+  const mindspore::schema::GRU *value_as_GRU() const {
+    return value_type() == mindspore::schema::PrimitiveType_GRU ? static_cast<const mindspore::schema::GRU *>(value()) : nullptr;
   }
-  const NonZero *value_as_NonZero() const {
-    return value_type() == PrimitiveType_NonZero ? static_cast<const NonZero *>(value()) : nullptr;
+  const mindspore::schema::NonZero *value_as_NonZero() const {
+    return value_type() == mindspore::schema::PrimitiveType_NonZero ? static_cast<const mindspore::schema::NonZero *>(value()) : nullptr;
   }
-  const InvertPermutation *value_as_InvertPermutation() const {
-    return value_type() == PrimitiveType_InvertPermutation ? static_cast<const InvertPermutation *>(value()) : nullptr;
+  const mindspore::schema::InvertPermutation *value_as_InvertPermutation() const {
+    return value_type() == mindspore::schema::PrimitiveType_InvertPermutation ? static_cast<const mindspore::schema::InvertPermutation *>(value()) : nullptr;
   }
-  const Size *value_as_Size() const {
-    return value_type() == PrimitiveType_Size ? static_cast<const Size *>(value()) : nullptr;
+  const mindspore::schema::Size *value_as_Size() const {
+    return value_type() == mindspore::schema::PrimitiveType_Size ? static_cast<const mindspore::schema::Size *>(value()) : nullptr;
   }
-  const RandomStandardNormal *value_as_RandomStandardNormal() const {
-    return value_type() == PrimitiveType_RandomStandardNormal ? static_cast<const RandomStandardNormal *>(value()) : nullptr;
+  const mindspore::schema::RandomStandardNormal *value_as_RandomStandardNormal() const {
+    return value_type() == mindspore::schema::PrimitiveType_RandomStandardNormal ? static_cast<const mindspore::schema::RandomStandardNormal *>(value()) : nullptr;
   }
-  const CropAndResize *value_as_CropAndResize() const {
-    return value_type() == PrimitiveType_CropAndResize ? static_cast<const CropAndResize *>(value()) : nullptr;
+  const mindspore::schema::CropAndResize *value_as_CropAndResize() const {
+    return value_type() == mindspore::schema::PrimitiveType_CropAndResize ? static_cast<const mindspore::schema::CropAndResize *>(value()) : nullptr;
   }
-  const Erf *value_as_Erf() const {
-    return value_type() == PrimitiveType_Erf ? static_cast<const Erf *>(value()) : nullptr;
+  const mindspore::schema::Erf *value_as_Erf() const {
+    return value_type() == mindspore::schema::PrimitiveType_Erf ? static_cast<const mindspore::schema::Erf *>(value()) : nullptr;
   }
-  const StridedSliceGrad *value_as_StridedSliceGrad() const {
-    return value_type() == PrimitiveType_StridedSliceGrad ? static_cast<const StridedSliceGrad *>(value()) : nullptr;
+  const mindspore::schema::StridedSliceGrad *value_as_StridedSliceGrad() const {
+    return value_type() == mindspore::schema::PrimitiveType_StridedSliceGrad ? static_cast<const mindspore::schema::StridedSliceGrad *>(value()) : nullptr;
   }
-  const IsFinite *value_as_IsFinite() const {
-    return value_type() == PrimitiveType_IsFinite ? static_cast<const IsFinite *>(value()) : nullptr;
+  const mindspore::schema::IsFinite *value_as_IsFinite() const {
+    return value_type() == mindspore::schema::PrimitiveType_IsFinite ? static_cast<const mindspore::schema::IsFinite *>(value()) : nullptr;
   }
-  const LinSpace *value_as_LinSpace() const {
-    return value_type() == PrimitiveType_LinSpace ? static_cast<const LinSpace *>(value()) : nullptr;
+  const mindspore::schema::LinSpace *value_as_LinSpace() const {
+    return value_type() == mindspore::schema::PrimitiveType_LinSpace ? static_cast<const mindspore::schema::LinSpace *>(value()) : nullptr;
   }
-  const UniformReal *value_as_UniformReal() const {
-    return value_type() == PrimitiveType_UniformReal ? static_cast<const UniformReal *>(value()) : nullptr;
+  const mindspore::schema::UniformReal *value_as_UniformReal() const {
+    return value_type() == mindspore::schema::PrimitiveType_UniformReal ? static_cast<const mindspore::schema::UniformReal *>(value()) : nullptr;
   }
-  const AbsGrad *value_as_AbsGrad() const {
-    return value_type() == PrimitiveType_AbsGrad ? static_cast<const AbsGrad *>(value()) : nullptr;
+  const mindspore::schema::AbsGrad *value_as_AbsGrad() const {
+    return value_type() == mindspore::schema::PrimitiveType_AbsGrad ? static_cast<const mindspore::schema::AbsGrad *>(value()) : nullptr;
   }
-  const RsqrtGrad *value_as_RsqrtGrad() const {
-    return value_type() == PrimitiveType_RsqrtGrad ? static_cast<const RsqrtGrad *>(value()) : nullptr;
+  const mindspore::schema::RsqrtGrad *value_as_RsqrtGrad() const {
+    return value_type() == mindspore::schema::PrimitiveType_RsqrtGrad ? static_cast<const mindspore::schema::RsqrtGrad *>(value()) : nullptr;
   }
-  const SqrtGrad *value_as_SqrtGrad() const {
-    return value_type() == PrimitiveType_SqrtGrad ? static_cast<const SqrtGrad *>(value()) : nullptr;
+  const mindspore::schema::SqrtGrad *value_as_SqrtGrad() const {
+    return value_type() == mindspore::schema::PrimitiveType_SqrtGrad ? static_cast<const mindspore::schema::SqrtGrad *>(value()) : nullptr;
   }
-  const LayerNormGrad *value_as_LayerNormGrad() const {
-    return value_type() == PrimitiveType_LayerNormGrad ? static_cast<const LayerNormGrad *>(value()) : nullptr;
+  const mindspore::schema::LayerNormGrad *value_as_LayerNormGrad() const {
+    return value_type() == mindspore::schema::PrimitiveType_LayerNormGrad ? static_cast<const mindspore::schema::LayerNormGrad *>(value()) : nullptr;
   }
-  const ResizeGrad *value_as_ResizeGrad() const {
-    return value_type() == PrimitiveType_ResizeGrad ? static_cast<const ResizeGrad *>(value()) : nullptr;
+  const mindspore::schema::ResizeGrad *value_as_ResizeGrad() const {
+    return value_type() == mindspore::schema::PrimitiveType_ResizeGrad ? static_cast<const mindspore::schema::ResizeGrad *>(value()) : nullptr;
   }
-  const Splice *value_as_Splice() const {
-    return value_type() == PrimitiveType_Splice ? static_cast<const Splice *>(value()) : nullptr;
+  const mindspore::schema::Splice *value_as_Splice() const {
+    return value_type() == mindspore::schema::PrimitiveType_Splice ? static_cast<const mindspore::schema::Splice *>(value()) : nullptr;
   }
-  const LogSoftmax *value_as_LogSoftmax() const {
-    return value_type() == PrimitiveType_LogSoftmax ? static_cast<const LogSoftmax *>(value()) : nullptr;
+  const mindspore::schema::LogSoftmax *value_as_LogSoftmax() const {
+    return value_type() == mindspore::schema::PrimitiveType_LogSoftmax ? static_cast<const mindspore::schema::LogSoftmax *>(value()) : nullptr;
   }
-  const Call *value_as_Call() const {
-    return value_type() == PrimitiveType_Call ? static_cast<const Call *>(value()) : nullptr;
+  const mindspore::schema::Call *value_as_Call() const {
+    return value_type() == mindspore::schema::PrimitiveType_Call ? static_cast<const mindspore::schema::Call *>(value()) : nullptr;
   }
-  const Custom *value_as_Custom() const {
-    return value_type() == PrimitiveType_Custom ? static_cast<const Custom *>(value()) : nullptr;
+  const mindspore::schema::Custom *value_as_Custom() const {
+    return value_type() == mindspore::schema::PrimitiveType_Custom ? static_cast<const mindspore::schema::Custom *>(value()) : nullptr;
   }
-  const CumSum *value_as_CumSum() const {
-    return value_type() == PrimitiveType_CumSum ? static_cast<const CumSum *>(value()) : nullptr;
+  const mindspore::schema::CumSum *value_as_CumSum() const {
+    return value_type() == mindspore::schema::PrimitiveType_CumSum ? static_cast<const mindspore::schema::CumSum *>(value()) : nullptr;
   }
-  const SplitWithOverlap *value_as_SplitWithOverlap() const {
-    return value_type() == PrimitiveType_SplitWithOverlap ? static_cast<const SplitWithOverlap *>(value()) : nullptr;
+  const mindspore::schema::SplitWithOverlap *value_as_SplitWithOverlap() const {
+    return value_type() == mindspore::schema::PrimitiveType_SplitWithOverlap ? static_cast<const mindspore::schema::SplitWithOverlap *>(value()) : nullptr;
   }
-  const GenOP *value_as_GenOP() const {
-    return value_type() == PrimitiveType_GenOP ? static_cast<const GenOP *>(value()) : nullptr;
+  const mindspore::schema::GenOP *value_as_GenOP() const {
+    return value_type() == mindspore::schema::PrimitiveType_GenOP ? static_cast<const mindspore::schema::GenOP *>(value()) : nullptr;
   }
-  const RaggedRange *value_as_RaggedRange() const {
-    return value_type() == PrimitiveType_RaggedRange ? static_cast<const RaggedRange *>(value()) : nullptr;
+  const mindspore::schema::RaggedRange *value_as_RaggedRange() const {
+    return value_type() == mindspore::schema::PrimitiveType_RaggedRange ? static_cast<const mindspore::schema::RaggedRange *>(value()) : nullptr;
   }
-  const GLU *value_as_GLU() const {
-    return value_type() == PrimitiveType_GLU ? static_cast<const GLU *>(value()) : nullptr;
+  const mindspore::schema::GLU *value_as_GLU() const {
+    return value_type() == mindspore::schema::PrimitiveType_GLU ? static_cast<const mindspore::schema::GLU *>(value()) : nullptr;
   }
-  const TensorArray *value_as_TensorArray() const {
-    return value_type() == PrimitiveType_TensorArray ? static_cast<const TensorArray *>(value()) : nullptr;
+  const mindspore::schema::TensorArray *value_as_TensorArray() const {
+    return value_type() == mindspore::schema::PrimitiveType_TensorArray ? static_cast<const mindspore::schema::TensorArray *>(value()) : nullptr;
   }
-  const TensorArrayRead *value_as_TensorArrayRead() const {
-    return value_type() == PrimitiveType_TensorArrayRead ? static_cast<const TensorArrayRead *>(value()) : nullptr;
+  const mindspore::schema::TensorArrayRead *value_as_TensorArrayRead() const {
+    return value_type() == mindspore::schema::PrimitiveType_TensorArrayRead ? static_cast<const mindspore::schema::TensorArrayRead *>(value()) : nullptr;
   }
-  const TensorArrayWrite *value_as_TensorArrayWrite() const {
-    return value_type() == PrimitiveType_TensorArrayWrite ? static_cast<const TensorArrayWrite *>(value()) : nullptr;
+  const mindspore::schema::TensorArrayWrite *value_as_TensorArrayWrite() const {
+    return value_type() == mindspore::schema::PrimitiveType_TensorArrayWrite ? static_cast<const mindspore::schema::TensorArrayWrite *>(value()) : nullptr;
   }
-  const Affine *value_as_Affine() const {
-    return value_type() == PrimitiveType_Affine ? static_cast<const Affine *>(value()) : nullptr;
-  }
-  const Attention *value_as_Attention() const {
-    return value_type() == PrimitiveType_Attention ? static_cast<const Attention *>(value()) : nullptr;
+  const mindspore::schema::Affine *value_as_Affine() const {
+    return value_type() == mindspore::schema::PrimitiveType_Affine ? static_cast<const mindspore::schema::Affine *>(value()) : nullptr;
   }
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
@@ -1064,814 +1073,811 @@ struct Primitive FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   }
 };
 
-template<> inline const Abs *Primitive::value_as<Abs>() const {
+template<> inline const mindspore::schema::Abs *Primitive::value_as<mindspore::schema::Abs>() const {
   return value_as_Abs();
 }
 
-template<> inline const Activation *Primitive::value_as<Activation>() const {
+template<> inline const mindspore::schema::Activation *Primitive::value_as<mindspore::schema::Activation>() const {
   return value_as_Activation();
 }
 
-template<> inline const ActivationGrad *Primitive::value_as<ActivationGrad>() const {
+template<> inline const mindspore::schema::ActivationGrad *Primitive::value_as<mindspore::schema::ActivationGrad>() const {
   return value_as_ActivationGrad();
 }
 
-template<> inline const Adam *Primitive::value_as<Adam>() const {
+template<> inline const mindspore::schema::Adam *Primitive::value_as<mindspore::schema::Adam>() const {
   return value_as_Adam();
 }
 
-template<> inline const AddFusion *Primitive::value_as<AddFusion>() const {
+template<> inline const mindspore::schema::AddFusion *Primitive::value_as<mindspore::schema::AddFusion>() const {
   return value_as_AddFusion();
 }
 
-template<> inline const AdderFusion *Primitive::value_as<AdderFusion>() const {
+template<> inline const mindspore::schema::AdderFusion *Primitive::value_as<mindspore::schema::AdderFusion>() const {
   return value_as_AdderFusion();
 }
 
-template<> inline const AddGrad *Primitive::value_as<AddGrad>() const {
+template<> inline const mindspore::schema::AddGrad *Primitive::value_as<mindspore::schema::AddGrad>() const {
   return value_as_AddGrad();
 }
 
-template<> inline const AddN *Primitive::value_as<AddN>() const {
+template<> inline const mindspore::schema::AddN *Primitive::value_as<mindspore::schema::AddN>() const {
   return value_as_AddN();
 }
 
-template<> inline const All *Primitive::value_as<All>() const {
+template<> inline const mindspore::schema::All *Primitive::value_as<mindspore::schema::All>() const {
   return value_as_All();
 }
 
-template<> inline const ApplyMomentum *Primitive::value_as<ApplyMomentum>() const {
+template<> inline const mindspore::schema::ApplyMomentum *Primitive::value_as<mindspore::schema::ApplyMomentum>() const {
   return value_as_ApplyMomentum();
 }
 
-template<> inline const ArgMaxFusion *Primitive::value_as<ArgMaxFusion>() const {
+template<> inline const mindspore::schema::ArgMaxFusion *Primitive::value_as<mindspore::schema::ArgMaxFusion>() const {
   return value_as_ArgMaxFusion();
 }
 
-template<> inline const ArgMinFusion *Primitive::value_as<ArgMinFusion>() const {
+template<> inline const mindspore::schema::ArgMinFusion *Primitive::value_as<mindspore::schema::ArgMinFusion>() const {
   return value_as_ArgMinFusion();
 }
 
-template<> inline const Assert *Primitive::value_as<Assert>() const {
+template<> inline const mindspore::schema::Assert *Primitive::value_as<mindspore::schema::Assert>() const {
   return value_as_Assert();
 }
 
-template<> inline const Assign *Primitive::value_as<Assign>() const {
+template<> inline const mindspore::schema::Assign *Primitive::value_as<mindspore::schema::Assign>() const {
   return value_as_Assign();
 }
 
-template<> inline const AssignAdd *Primitive::value_as<AssignAdd>() const {
+template<> inline const mindspore::schema::AssignAdd *Primitive::value_as<mindspore::schema::AssignAdd>() const {
   return value_as_AssignAdd();
 }
 
-template<> inline const AudioSpectrogram *Primitive::value_as<AudioSpectrogram>() const {
+template<> inline const mindspore::schema::AudioSpectrogram *Primitive::value_as<mindspore::schema::AudioSpectrogram>() const {
   return value_as_AudioSpectrogram();
 }
 
-template<> inline const AvgPoolFusion *Primitive::value_as<AvgPoolFusion>() const {
+template<> inline const mindspore::schema::AvgPoolFusion *Primitive::value_as<mindspore::schema::AvgPoolFusion>() const {
   return value_as_AvgPoolFusion();
 }
 
-template<> inline const AvgPoolGrad *Primitive::value_as<AvgPoolGrad>() const {
+template<> inline const mindspore::schema::AvgPoolGrad *Primitive::value_as<mindspore::schema::AvgPoolGrad>() const {
   return value_as_AvgPoolGrad();
 }
 
-template<> inline const BatchNorm *Primitive::value_as<BatchNorm>() const {
+template<> inline const mindspore::schema::BatchNorm *Primitive::value_as<mindspore::schema::BatchNorm>() const {
   return value_as_BatchNorm();
 }
 
-template<> inline const BatchNormGrad *Primitive::value_as<BatchNormGrad>() const {
+template<> inline const mindspore::schema::BatchNormGrad *Primitive::value_as<mindspore::schema::BatchNormGrad>() const {
   return value_as_BatchNormGrad();
 }
 
-template<> inline const BatchToSpace *Primitive::value_as<BatchToSpace>() const {
+template<> inline const mindspore::schema::BatchToSpace *Primitive::value_as<mindspore::schema::BatchToSpace>() const {
   return value_as_BatchToSpace();
 }
 
-template<> inline const BatchToSpaceND *Primitive::value_as<BatchToSpaceND>() const {
+template<> inline const mindspore::schema::BatchToSpaceND *Primitive::value_as<mindspore::schema::BatchToSpaceND>() const {
   return value_as_BatchToSpaceND();
 }
 
-template<> inline const BiasAdd *Primitive::value_as<BiasAdd>() const {
+template<> inline const mindspore::schema::BiasAdd *Primitive::value_as<mindspore::schema::BiasAdd>() const {
   return value_as_BiasAdd();
 }
 
-template<> inline const BinaryCrossEntropy *Primitive::value_as<BinaryCrossEntropy>() const {
+template<> inline const mindspore::schema::BinaryCrossEntropy *Primitive::value_as<mindspore::schema::BinaryCrossEntropy>() const {
   return value_as_BinaryCrossEntropy();
 }
 
-template<> inline const BinaryCrossEntropyGrad *Primitive::value_as<BinaryCrossEntropyGrad>() const {
+template<> inline const mindspore::schema::BinaryCrossEntropyGrad *Primitive::value_as<mindspore::schema::BinaryCrossEntropyGrad>() const {
   return value_as_BinaryCrossEntropyGrad();
 }
 
-template<> inline const BiasAddGrad *Primitive::value_as<BiasAddGrad>() const {
+template<> inline const mindspore::schema::BiasAddGrad *Primitive::value_as<mindspore::schema::BiasAddGrad>() const {
   return value_as_BiasAddGrad();
 }
 
-template<> inline const BroadcastTo *Primitive::value_as<BroadcastTo>() const {
+template<> inline const mindspore::schema::BroadcastTo *Primitive::value_as<mindspore::schema::BroadcastTo>() const {
   return value_as_BroadcastTo();
 }
 
-template<> inline const Cast *Primitive::value_as<Cast>() const {
+template<> inline const mindspore::schema::Cast *Primitive::value_as<mindspore::schema::Cast>() const {
   return value_as_Cast();
 }
 
-template<> inline const Ceil *Primitive::value_as<Ceil>() const {
+template<> inline const mindspore::schema::Ceil *Primitive::value_as<mindspore::schema::Ceil>() const {
   return value_as_Ceil();
 }
 
-template<> inline const Clip *Primitive::value_as<Clip>() const {
+template<> inline const mindspore::schema::Clip *Primitive::value_as<mindspore::schema::Clip>() const {
   return value_as_Clip();
 }
 
-template<> inline const Concat *Primitive::value_as<Concat>() const {
+template<> inline const mindspore::schema::Concat *Primitive::value_as<mindspore::schema::Concat>() const {
   return value_as_Concat();
 }
 
-template<> inline const ControlDepend *Primitive::value_as<ControlDepend>() const {
-  return value_as_ControlDepend();
-}
-
-template<> inline const Conv2DBackpropFilterFusion *Primitive::value_as<Conv2DBackpropFilterFusion>() const {
-  return value_as_Conv2DBackpropFilterFusion();
-}
-
-template<> inline const Conv2DBackpropInputFusion *Primitive::value_as<Conv2DBackpropInputFusion>() const {
-  return value_as_Conv2DBackpropInputFusion();
-}
-
-template<> inline const Conv2DFusion *Primitive::value_as<Conv2DFusion>() const {
-  return value_as_Conv2DFusion();
-}
-
-template<> inline const Conv2dTransposeFusion *Primitive::value_as<Conv2dTransposeFusion>() const {
-  return value_as_Conv2dTransposeFusion();
-}
-
-template<> inline const Cos *Primitive::value_as<Cos>() const {
-  return value_as_Cos();
-}
-
-template<> inline const ConstantOfShape *Primitive::value_as<ConstantOfShape>() const {
-  return value_as_ConstantOfShape();
-}
-
-template<> inline const Crop *Primitive::value_as<Crop>() const {
-  return value_as_Crop();
-}
-
-template<> inline const CustomExtractFeatures *Primitive::value_as<CustomExtractFeatures>() const {
-  return value_as_CustomExtractFeatures();
-}
-
-template<> inline const CustomNormalize *Primitive::value_as<CustomNormalize>() const {
-  return value_as_CustomNormalize();
-}
-
-template<> inline const CustomPredict *Primitive::value_as<CustomPredict>() const {
-  return value_as_CustomPredict();
-}
-
-template<> inline const DeConv2DGradFilter *Primitive::value_as<DeConv2DGradFilter>() const {
-  return value_as_DeConv2DGradFilter();
-}
-
-template<> inline const Depend *Primitive::value_as<Depend>() const {
-  return value_as_Depend();
-}
-
-template<> inline const DepthToSpace *Primitive::value_as<DepthToSpace>() const {
-  return value_as_DepthToSpace();
-}
-
-template<> inline const DetectionPostProcess *Primitive::value_as<DetectionPostProcess>() const {
-  return value_as_DetectionPostProcess();
-}
-
-template<> inline const DivFusion *Primitive::value_as<DivFusion>() const {
-  return value_as_DivFusion();
-}
-
-template<> inline const DivGrad *Primitive::value_as<DivGrad>() const {
-  return value_as_DivGrad();
-}
-
-template<> inline const Dropout *Primitive::value_as<Dropout>() const {
-  return value_as_Dropout();
-}
-
-template<> inline const DropoutGrad *Primitive::value_as<DropoutGrad>() const {
-  return value_as_DropoutGrad();
-}
-
-template<> inline const Elu *Primitive::value_as<Elu>() const {
-  return value_as_Elu();
-}
-
-template<> inline const Eltwise *Primitive::value_as<Eltwise>() const {
-  return value_as_Eltwise();
-}
-
-template<> inline const Equal *Primitive::value_as<Equal>() const {
-  return value_as_Equal();
-}
-
-template<> inline const EmbeddingLookupFusion *Primitive::value_as<EmbeddingLookupFusion>() const {
-  return value_as_EmbeddingLookupFusion();
-}
-
-template<> inline const ExpFusion *Primitive::value_as<ExpFusion>() const {
-  return value_as_ExpFusion();
-}
-
-template<> inline const ExpandDims *Primitive::value_as<ExpandDims>() const {
-  return value_as_ExpandDims();
-}
-
-template<> inline const FakeQuantWithMinMaxVars *Primitive::value_as<FakeQuantWithMinMaxVars>() const {
-  return value_as_FakeQuantWithMinMaxVars();
-}
-
-template<> inline const FakeQuantWithMinMaxVarsPerChannel *Primitive::value_as<FakeQuantWithMinMaxVarsPerChannel>() const {
-  return value_as_FakeQuantWithMinMaxVarsPerChannel();
-}
-
-template<> inline const FftReal *Primitive::value_as<FftReal>() const {
-  return value_as_FftReal();
-}
-
-template<> inline const FftImag *Primitive::value_as<FftImag>() const {
-  return value_as_FftImag();
-}
-
-template<> inline const Flatten *Primitive::value_as<Flatten>() const {
-  return value_as_Flatten();
-}
-
-template<> inline const FlattenGrad *Primitive::value_as<FlattenGrad>() const {
-  return value_as_FlattenGrad();
-}
-
-template<> inline const Floor *Primitive::value_as<Floor>() const {
-  return value_as_Floor();
-}
-
-template<> inline const FloorDiv *Primitive::value_as<FloorDiv>() const {
-  return value_as_FloorDiv();
-}
-
-template<> inline const FloorMod *Primitive::value_as<FloorMod>() const {
-  return value_as_FloorMod();
-}
-
-template<> inline const Fill *Primitive::value_as<Fill>() const {
-  return value_as_Fill();
-}
-
-template<> inline const FullConnection *Primitive::value_as<FullConnection>() const {
-  return value_as_FullConnection();
-}
-
-template<> inline const FusedBatchNorm *Primitive::value_as<FusedBatchNorm>() const {
-  return value_as_FusedBatchNorm();
-}
-
-template<> inline const Gather *Primitive::value_as<Gather>() const {
-  return value_as_Gather();
-}
-
-template<> inline const GatherNd *Primitive::value_as<GatherNd>() const {
-  return value_as_GatherNd();
-}
-
-template<> inline const Greater *Primitive::value_as<Greater>() const {
-  return value_as_Greater();
-}
-
-template<> inline const GreaterEqual *Primitive::value_as<GreaterEqual>() const {
-  return value_as_GreaterEqual();
-}
-
-template<> inline const HashtableLookup *Primitive::value_as<HashtableLookup>() const {
-  return value_as_HashtableLookup();
-}
-
-template<> inline const InstanceNorm *Primitive::value_as<InstanceNorm>() const {
-  return value_as_InstanceNorm();
-}
-
-template<> inline const LayerNormFusion *Primitive::value_as<LayerNormFusion>() const {
-  return value_as_LayerNormFusion();
-}
-
-template<> inline const LeakyRelu *Primitive::value_as<LeakyRelu>() const {
-  return value_as_LeakyRelu();
-}
-
-template<> inline const Less *Primitive::value_as<Less>() const {
-  return value_as_Less();
-}
-
-template<> inline const LessEqual *Primitive::value_as<LessEqual>() const {
-  return value_as_LessEqual();
-}
-
-template<> inline const Log *Primitive::value_as<Log>() const {
-  return value_as_Log();
-}
-
-template<> inline const LogGrad *Primitive::value_as<LogGrad>() const {
-  return value_as_LogGrad();
-}
-
-template<> inline const LogicalAnd *Primitive::value_as<LogicalAnd>() const {
-  return value_as_LogicalAnd();
-}
-
-template<> inline const LogicalNot *Primitive::value_as<LogicalNot>() const {
-  return value_as_LogicalNot();
-}
-
-template<> inline const LogicalOr *Primitive::value_as<LogicalOr>() const {
-  return value_as_LogicalOr();
-}
-
-template<> inline const LpNormalization *Primitive::value_as<LpNormalization>() const {
-  return value_as_LpNormalization();
-}
-
-template<> inline const LRN *Primitive::value_as<LRN>() const {
-  return value_as_LRN();
-}
-
-template<> inline const LshProjection *Primitive::value_as<LshProjection>() const {
-  return value_as_LshProjection();
-}
-
-template<> inline const LSTM *Primitive::value_as<LSTM>() const {
-  return value_as_LSTM();
-}
-
-template<> inline const L2NormalizeFusion *Primitive::value_as<L2NormalizeFusion>() const {
-  return value_as_L2NormalizeFusion();
-}
-
-template<> inline const MatMul *Primitive::value_as<MatMul>() const {
-  return value_as_MatMul();
-}
-
-template<> inline const Maximum *Primitive::value_as<Maximum>() const {
-  return value_as_Maximum();
-}
-
-template<> inline const MaximumGrad *Primitive::value_as<MaximumGrad>() const {
-  return value_as_MaximumGrad();
-}
-
-template<> inline const MaxPoolFusion *Primitive::value_as<MaxPoolFusion>() const {
-  return value_as_MaxPoolFusion();
-}
-
-template<> inline const MaxPoolGrad *Primitive::value_as<MaxPoolGrad>() const {
-  return value_as_MaxPoolGrad();
-}
-
-template<> inline const Merge *Primitive::value_as<Merge>() const {
-  return value_as_Merge();
-}
-
-template<> inline const Mfcc *Primitive::value_as<Mfcc>() const {
-  return value_as_Mfcc();
-}
-
-template<> inline const Minimum *Primitive::value_as<Minimum>() const {
-  return value_as_Minimum();
-}
-
-template<> inline const MinimumGrad *Primitive::value_as<MinimumGrad>() const {
-  return value_as_MinimumGrad();
-}
-
-template<> inline const Mod *Primitive::value_as<Mod>() const {
-  return value_as_Mod();
-}
-
-template<> inline const MulFusion *Primitive::value_as<MulFusion>() const {
-  return value_as_MulFusion();
-}
-
-template<> inline const MulGrad *Primitive::value_as<MulGrad>() const {
-  return value_as_MulGrad();
-}
-
-template<> inline const Neg *Primitive::value_as<Neg>() const {
-  return value_as_Neg();
-}
-
-template<> inline const NegGrad *Primitive::value_as<NegGrad>() const {
-  return value_as_NegGrad();
-}
-
-template<> inline const NotEqual *Primitive::value_as<NotEqual>() const {
-  return value_as_NotEqual();
-}
-
-template<> inline const NonMaxSuppression *Primitive::value_as<NonMaxSuppression>() const {
-  return value_as_NonMaxSuppression();
-}
-
-template<> inline const OneHot *Primitive::value_as<OneHot>() const {
-  return value_as_OneHot();
-}
-
-template<> inline const OnesLike *Primitive::value_as<OnesLike>() const {
-  return value_as_OnesLike();
-}
-
-template<> inline const PadFusion *Primitive::value_as<PadFusion>() const {
-  return value_as_PadFusion();
-}
-
-template<> inline const PartialFusion *Primitive::value_as<PartialFusion>() const {
-  return value_as_PartialFusion();
-}
-
-template<> inline const PowerGrad *Primitive::value_as<PowerGrad>() const {
-  return value_as_PowerGrad();
-}
-
-template<> inline const PowFusion *Primitive::value_as<PowFusion>() const {
-  return value_as_PowFusion();
-}
-
-template<> inline const PriorBox *Primitive::value_as<PriorBox>() const {
-  return value_as_PriorBox();
-}
-
-template<> inline const PReLUFusion *Primitive::value_as<PReLUFusion>() const {
-  return value_as_PReLUFusion();
-}
-
-template<> inline const QuantDTypeCast *Primitive::value_as<QuantDTypeCast>() const {
-  return value_as_QuantDTypeCast();
-}
-
-template<> inline const Rank *Primitive::value_as<Rank>() const {
-  return value_as_Rank();
-}
-
-template<> inline const Range *Primitive::value_as<Range>() const {
-  return value_as_Range();
-}
-
-template<> inline const Reciprocal *Primitive::value_as<Reciprocal>() const {
-  return value_as_Reciprocal();
-}
-
-template<> inline const RealDiv *Primitive::value_as<RealDiv>() const {
-  return value_as_RealDiv();
-}
-
-template<> inline const ReduceFusion *Primitive::value_as<ReduceFusion>() const {
-  return value_as_ReduceFusion();
-}
-
-template<> inline const Reshape *Primitive::value_as<Reshape>() const {
-  return value_as_Reshape();
-}
-
-template<> inline const Resize *Primitive::value_as<Resize>() const {
-  return value_as_Resize();
-}
-
-template<> inline const ReverseSequence *Primitive::value_as<ReverseSequence>() const {
-  return value_as_ReverseSequence();
-}
-
-template<> inline const ReverseV2 *Primitive::value_as<ReverseV2>() const {
-  return value_as_ReverseV2();
-}
-
-template<> inline const Rfft *Primitive::value_as<Rfft>() const {
-  return value_as_Rfft();
-}
-
-template<> inline const ROIPooling *Primitive::value_as<ROIPooling>() const {
-  return value_as_ROIPooling();
-}
-
-template<> inline const Round *Primitive::value_as<Round>() const {
-  return value_as_Round();
-}
-
-template<> inline const Rsqrt *Primitive::value_as<Rsqrt>() const {
-  return value_as_Rsqrt();
-}
-
-template<> inline const ScaleFusion *Primitive::value_as<ScaleFusion>() const {
-  return value_as_ScaleFusion();
-}
-
-template<> inline const ScatterNd *Primitive::value_as<ScatterNd>() const {
-  return value_as_ScatterNd();
-}
-
-template<> inline const SGD *Primitive::value_as<SGD>() const {
-  return value_as_SGD();
-}
-
-template<> inline const Shape *Primitive::value_as<Shape>() const {
-  return value_as_Shape();
-}
-
-template<> inline const SigmoidCrossEntropyWithLogits *Primitive::value_as<SigmoidCrossEntropyWithLogits>() const {
-  return value_as_SigmoidCrossEntropyWithLogits();
-}
-
-template<> inline const SigmoidCrossEntropyWithLogitsGrad *Primitive::value_as<SigmoidCrossEntropyWithLogitsGrad>() const {
-  return value_as_SigmoidCrossEntropyWithLogitsGrad();
-}
-
-template<> inline const Sin *Primitive::value_as<Sin>() const {
-  return value_as_Sin();
-}
-
-template<> inline const SkipGram *Primitive::value_as<SkipGram>() const {
-  return value_as_SkipGram();
-}
-
-template<> inline const SliceFusion *Primitive::value_as<SliceFusion>() const {
-  return value_as_SliceFusion();
-}
-
-template<> inline const SmoothL1Loss *Primitive::value_as<SmoothL1Loss>() const {
-  return value_as_SmoothL1Loss();
-}
-
-template<> inline const SmoothL1LossGrad *Primitive::value_as<SmoothL1LossGrad>() const {
-  return value_as_SmoothL1LossGrad();
-}
-
-template<> inline const Softmax *Primitive::value_as<Softmax>() const {
-  return value_as_Softmax();
-}
-
-template<> inline const SoftmaxCrossEntropyWithLogits *Primitive::value_as<SoftmaxCrossEntropyWithLogits>() const {
-  return value_as_SoftmaxCrossEntropyWithLogits();
-}
-
-template<> inline const SpaceToBatch *Primitive::value_as<SpaceToBatch>() const {
-  return value_as_SpaceToBatch();
-}
-
-template<> inline const SpaceToBatchND *Primitive::value_as<SpaceToBatchND>() const {
-  return value_as_SpaceToBatchND();
-}
-
-template<> inline const SpaceToDepth *Primitive::value_as<SpaceToDepth>() const {
-  return value_as_SpaceToDepth();
-}
-
-template<> inline const SparseSoftmaxCrossEntropyWithLogits *Primitive::value_as<SparseSoftmaxCrossEntropyWithLogits>() const {
-  return value_as_SparseSoftmaxCrossEntropyWithLogits();
-}
-
-template<> inline const SparseToDense *Primitive::value_as<SparseToDense>() const {
-  return value_as_SparseToDense();
-}
-
-template<> inline const Split *Primitive::value_as<Split>() const {
-  return value_as_Split();
-}
-
-template<> inline const Sqrt *Primitive::value_as<Sqrt>() const {
-  return value_as_Sqrt();
-}
-
-template<> inline const Squeeze *Primitive::value_as<Squeeze>() const {
-  return value_as_Squeeze();
-}
-
-template<> inline const Square *Primitive::value_as<Square>() const {
-  return value_as_Square();
-}
-
-template<> inline const SquaredDifference *Primitive::value_as<SquaredDifference>() const {
-  return value_as_SquaredDifference();
-}
-
-template<> inline const Stack *Primitive::value_as<Stack>() const {
-  return value_as_Stack();
-}
-
-template<> inline const StridedSlice *Primitive::value_as<StridedSlice>() const {
-  return value_as_StridedSlice();
-}
-
-template<> inline const SubFusion *Primitive::value_as<SubFusion>() const {
-  return value_as_SubFusion();
-}
-
-template<> inline const SubGrad *Primitive::value_as<SubGrad>() const {
-  return value_as_SubGrad();
-}
-
-template<> inline const Switch *Primitive::value_as<Switch>() const {
-  return value_as_Switch();
-}
-
-template<> inline const TensorListFromTensor *Primitive::value_as<TensorListFromTensor>() const {
-  return value_as_TensorListFromTensor();
-}
-
-template<> inline const TensorListGetItem *Primitive::value_as<TensorListGetItem>() const {
-  return value_as_TensorListGetItem();
-}
-
-template<> inline const TensorListReserve *Primitive::value_as<TensorListReserve>() const {
-  return value_as_TensorListReserve();
-}
-
-template<> inline const TensorListSetItem *Primitive::value_as<TensorListSetItem>() const {
-  return value_as_TensorListSetItem();
-}
-
-template<> inline const TensorListStack *Primitive::value_as<TensorListStack>() const {
-  return value_as_TensorListStack();
-}
-
-template<> inline const TileFusion *Primitive::value_as<TileFusion>() const {
-  return value_as_TileFusion();
-}
-
-template<> inline const TopKFusion *Primitive::value_as<TopKFusion>() const {
-  return value_as_TopKFusion();
-}
-
-template<> inline const Transpose *Primitive::value_as<Transpose>() const {
-  return value_as_Transpose();
-}
-
-template<> inline const Unique *Primitive::value_as<Unique>() const {
-  return value_as_Unique();
-}
-
-template<> inline const UnsortedSegmentSum *Primitive::value_as<UnsortedSegmentSum>() const {
-  return value_as_UnsortedSegmentSum();
-}
-
-template<> inline const Unsqueeze *Primitive::value_as<Unsqueeze>() const {
-  return value_as_Unsqueeze();
-}
-
-template<> inline const Unstack *Primitive::value_as<Unstack>() const {
-  return value_as_Unstack();
-}
-
-template<> inline const While *Primitive::value_as<While>() const {
-  return value_as_While();
-}
-
-template<> inline const Where *Primitive::value_as<Where>() const {
-  return value_as_Where();
-}
-
-template<> inline const ZerosLike *Primitive::value_as<ZerosLike>() const {
-  return value_as_ZerosLike();
-}
-
-template<> inline const Select *Primitive::value_as<Select>() const {
-  return value_as_Select();
-}
-
-template<> inline const If *Primitive::value_as<If>() const {
-  return value_as_If();
-}
-
-template<> inline const GRU *Primitive::value_as<GRU>() const {
-  return value_as_GRU();
-}
-
-template<> inline const NonZero *Primitive::value_as<NonZero>() const {
-  return value_as_NonZero();
-}
-
-template<> inline const InvertPermutation *Primitive::value_as<InvertPermutation>() const {
-  return value_as_InvertPermutation();
-}
-
-template<> inline const Size *Primitive::value_as<Size>() const {
-  return value_as_Size();
-}
-
-template<> inline const RandomStandardNormal *Primitive::value_as<RandomStandardNormal>() const {
-  return value_as_RandomStandardNormal();
-}
-
-template<> inline const CropAndResize *Primitive::value_as<CropAndResize>() const {
-  return value_as_CropAndResize();
-}
-
-template<> inline const Erf *Primitive::value_as<Erf>() const {
-  return value_as_Erf();
-}
-
-template<> inline const StridedSliceGrad *Primitive::value_as<StridedSliceGrad>() const {
-  return value_as_StridedSliceGrad();
-}
-
-template<> inline const IsFinite *Primitive::value_as<IsFinite>() const {
-  return value_as_IsFinite();
-}
-
-template<> inline const LinSpace *Primitive::value_as<LinSpace>() const {
-  return value_as_LinSpace();
-}
-
-template<> inline const UniformReal *Primitive::value_as<UniformReal>() const {
-  return value_as_UniformReal();
-}
-
-template<> inline const AbsGrad *Primitive::value_as<AbsGrad>() const {
-  return value_as_AbsGrad();
-}
-
-template<> inline const RsqrtGrad *Primitive::value_as<RsqrtGrad>() const {
-  return value_as_RsqrtGrad();
-}
-
-template<> inline const SqrtGrad *Primitive::value_as<SqrtGrad>() const {
-  return value_as_SqrtGrad();
-}
-
-template<> inline const LayerNormGrad *Primitive::value_as<LayerNormGrad>() const {
-  return value_as_LayerNormGrad();
-}
-
-template<> inline const ResizeGrad *Primitive::value_as<ResizeGrad>() const {
-  return value_as_ResizeGrad();
-}
-
-template<> inline const Splice *Primitive::value_as<Splice>() const {
-  return value_as_Splice();
-}
-
-template<> inline const LogSoftmax *Primitive::value_as<LogSoftmax>() const {
-  return value_as_LogSoftmax();
-}
-
-template<> inline const Call *Primitive::value_as<Call>() const {
-  return value_as_Call();
-}
-
-template<> inline const Custom *Primitive::value_as<Custom>() const {
-  return value_as_Custom();
-}
-
-template<> inline const CumSum *Primitive::value_as<CumSum>() const {
-  return value_as_CumSum();
-}
-
-template<> inline const SplitWithOverlap *Primitive::value_as<SplitWithOverlap>() const {
-  return value_as_SplitWithOverlap();
-}
-
-template<> inline const GenOP *Primitive::value_as<GenOP>() const {
-  return value_as_GenOP();
-}
-
-template<> inline const RaggedRange *Primitive::value_as<RaggedRange>() const {
-  return value_as_RaggedRange();
-}
-
-template<> inline const GLU *Primitive::value_as<GLU>() const {
-  return value_as_GLU();
-}
-
-template<> inline const TensorArray *Primitive::value_as<TensorArray>() const {
-  return value_as_TensorArray();
-}
-
-template<> inline const TensorArrayRead *Primitive::value_as<TensorArrayRead>() const {
-  return value_as_TensorArrayRead();
-}
-
-template<> inline const TensorArrayWrite *Primitive::value_as<TensorArrayWrite>() const {
-  return value_as_TensorArrayWrite();
-}
-
-template<> inline const Affine *Primitive::value_as<Affine>() const {
-  return value_as_Affine();
-}
-
-template<> inline const Attention *Primitive::value_as<Attention>() const {
+template<> inline const mindspore::schema::Attention *Primitive::value_as<mindspore::schema::Attention>() const {
   return value_as_Attention();
 }
 
+template<> inline const mindspore::schema::Conv2DBackpropFilterFusion *Primitive::value_as<mindspore::schema::Conv2DBackpropFilterFusion>() const {
+  return value_as_Conv2DBackpropFilterFusion();
+}
+
+template<> inline const mindspore::schema::Conv2DBackpropInputFusion *Primitive::value_as<mindspore::schema::Conv2DBackpropInputFusion>() const {
+  return value_as_Conv2DBackpropInputFusion();
+}
+
+template<> inline const mindspore::schema::Conv2DFusion *Primitive::value_as<mindspore::schema::Conv2DFusion>() const {
+  return value_as_Conv2DFusion();
+}
+
+template<> inline const mindspore::schema::Conv2dTransposeFusion *Primitive::value_as<mindspore::schema::Conv2dTransposeFusion>() const {
+  return value_as_Conv2dTransposeFusion();
+}
+
+template<> inline const mindspore::schema::Cos *Primitive::value_as<mindspore::schema::Cos>() const {
+  return value_as_Cos();
+}
+
+template<> inline const mindspore::schema::ConstantOfShape *Primitive::value_as<mindspore::schema::ConstantOfShape>() const {
+  return value_as_ConstantOfShape();
+}
+
+template<> inline const mindspore::schema::Crop *Primitive::value_as<mindspore::schema::Crop>() const {
+  return value_as_Crop();
+}
+
+template<> inline const mindspore::schema::CustomExtractFeatures *Primitive::value_as<mindspore::schema::CustomExtractFeatures>() const {
+  return value_as_CustomExtractFeatures();
+}
+
+template<> inline const mindspore::schema::CustomNormalize *Primitive::value_as<mindspore::schema::CustomNormalize>() const {
+  return value_as_CustomNormalize();
+}
+
+template<> inline const mindspore::schema::CustomPredict *Primitive::value_as<mindspore::schema::CustomPredict>() const {
+  return value_as_CustomPredict();
+}
+
+template<> inline const mindspore::schema::DeConv2DGradFilter *Primitive::value_as<mindspore::schema::DeConv2DGradFilter>() const {
+  return value_as_DeConv2DGradFilter();
+}
+
+template<> inline const mindspore::schema::Depend *Primitive::value_as<mindspore::schema::Depend>() const {
+  return value_as_Depend();
+}
+
+template<> inline const mindspore::schema::DepthToSpace *Primitive::value_as<mindspore::schema::DepthToSpace>() const {
+  return value_as_DepthToSpace();
+}
+
+template<> inline const mindspore::schema::DetectionPostProcess *Primitive::value_as<mindspore::schema::DetectionPostProcess>() const {
+  return value_as_DetectionPostProcess();
+}
+
+template<> inline const mindspore::schema::DivFusion *Primitive::value_as<mindspore::schema::DivFusion>() const {
+  return value_as_DivFusion();
+}
+
+template<> inline const mindspore::schema::DivGrad *Primitive::value_as<mindspore::schema::DivGrad>() const {
+  return value_as_DivGrad();
+}
+
+template<> inline const mindspore::schema::Dropout *Primitive::value_as<mindspore::schema::Dropout>() const {
+  return value_as_Dropout();
+}
+
+template<> inline const mindspore::schema::DropoutGrad *Primitive::value_as<mindspore::schema::DropoutGrad>() const {
+  return value_as_DropoutGrad();
+}
+
+template<> inline const mindspore::schema::Elu *Primitive::value_as<mindspore::schema::Elu>() const {
+  return value_as_Elu();
+}
+
+template<> inline const mindspore::schema::Eltwise *Primitive::value_as<mindspore::schema::Eltwise>() const {
+  return value_as_Eltwise();
+}
+
+template<> inline const mindspore::schema::Equal *Primitive::value_as<mindspore::schema::Equal>() const {
+  return value_as_Equal();
+}
+
+template<> inline const mindspore::schema::EmbeddingLookupFusion *Primitive::value_as<mindspore::schema::EmbeddingLookupFusion>() const {
+  return value_as_EmbeddingLookupFusion();
+}
+
+template<> inline const mindspore::schema::ExpFusion *Primitive::value_as<mindspore::schema::ExpFusion>() const {
+  return value_as_ExpFusion();
+}
+
+template<> inline const mindspore::schema::ExpandDims *Primitive::value_as<mindspore::schema::ExpandDims>() const {
+  return value_as_ExpandDims();
+}
+
+template<> inline const mindspore::schema::FakeQuantWithMinMaxVars *Primitive::value_as<mindspore::schema::FakeQuantWithMinMaxVars>() const {
+  return value_as_FakeQuantWithMinMaxVars();
+}
+
+template<> inline const mindspore::schema::FakeQuantWithMinMaxVarsPerChannel *Primitive::value_as<mindspore::schema::FakeQuantWithMinMaxVarsPerChannel>() const {
+  return value_as_FakeQuantWithMinMaxVarsPerChannel();
+}
+
+template<> inline const mindspore::schema::FftReal *Primitive::value_as<mindspore::schema::FftReal>() const {
+  return value_as_FftReal();
+}
+
+template<> inline const mindspore::schema::FftImag *Primitive::value_as<mindspore::schema::FftImag>() const {
+  return value_as_FftImag();
+}
+
+template<> inline const mindspore::schema::Flatten *Primitive::value_as<mindspore::schema::Flatten>() const {
+  return value_as_Flatten();
+}
+
+template<> inline const mindspore::schema::FlattenGrad *Primitive::value_as<mindspore::schema::FlattenGrad>() const {
+  return value_as_FlattenGrad();
+}
+
+template<> inline const mindspore::schema::Floor *Primitive::value_as<mindspore::schema::Floor>() const {
+  return value_as_Floor();
+}
+
+template<> inline const mindspore::schema::FloorDiv *Primitive::value_as<mindspore::schema::FloorDiv>() const {
+  return value_as_FloorDiv();
+}
+
+template<> inline const mindspore::schema::FloorMod *Primitive::value_as<mindspore::schema::FloorMod>() const {
+  return value_as_FloorMod();
+}
+
+template<> inline const mindspore::schema::Fill *Primitive::value_as<mindspore::schema::Fill>() const {
+  return value_as_Fill();
+}
+
+template<> inline const mindspore::schema::FullConnection *Primitive::value_as<mindspore::schema::FullConnection>() const {
+  return value_as_FullConnection();
+}
+
+template<> inline const mindspore::schema::FusedBatchNorm *Primitive::value_as<mindspore::schema::FusedBatchNorm>() const {
+  return value_as_FusedBatchNorm();
+}
+
+template<> inline const mindspore::schema::Gather *Primitive::value_as<mindspore::schema::Gather>() const {
+  return value_as_Gather();
+}
+
+template<> inline const mindspore::schema::GatherNd *Primitive::value_as<mindspore::schema::GatherNd>() const {
+  return value_as_GatherNd();
+}
+
+template<> inline const mindspore::schema::Greater *Primitive::value_as<mindspore::schema::Greater>() const {
+  return value_as_Greater();
+}
+
+template<> inline const mindspore::schema::GreaterEqual *Primitive::value_as<mindspore::schema::GreaterEqual>() const {
+  return value_as_GreaterEqual();
+}
+
+template<> inline const mindspore::schema::HashtableLookup *Primitive::value_as<mindspore::schema::HashtableLookup>() const {
+  return value_as_HashtableLookup();
+}
+
+template<> inline const mindspore::schema::InstanceNorm *Primitive::value_as<mindspore::schema::InstanceNorm>() const {
+  return value_as_InstanceNorm();
+}
+
+template<> inline const mindspore::schema::LayerNormFusion *Primitive::value_as<mindspore::schema::LayerNormFusion>() const {
+  return value_as_LayerNormFusion();
+}
+
+template<> inline const mindspore::schema::LeakyRelu *Primitive::value_as<mindspore::schema::LeakyRelu>() const {
+  return value_as_LeakyRelu();
+}
+
+template<> inline const mindspore::schema::Less *Primitive::value_as<mindspore::schema::Less>() const {
+  return value_as_Less();
+}
+
+template<> inline const mindspore::schema::LessEqual *Primitive::value_as<mindspore::schema::LessEqual>() const {
+  return value_as_LessEqual();
+}
+
+template<> inline const mindspore::schema::Log *Primitive::value_as<mindspore::schema::Log>() const {
+  return value_as_Log();
+}
+
+template<> inline const mindspore::schema::LogGrad *Primitive::value_as<mindspore::schema::LogGrad>() const {
+  return value_as_LogGrad();
+}
+
+template<> inline const mindspore::schema::LogicalAnd *Primitive::value_as<mindspore::schema::LogicalAnd>() const {
+  return value_as_LogicalAnd();
+}
+
+template<> inline const mindspore::schema::LogicalNot *Primitive::value_as<mindspore::schema::LogicalNot>() const {
+  return value_as_LogicalNot();
+}
+
+template<> inline const mindspore::schema::LogicalOr *Primitive::value_as<mindspore::schema::LogicalOr>() const {
+  return value_as_LogicalOr();
+}
+
+template<> inline const mindspore::schema::LpNormalization *Primitive::value_as<mindspore::schema::LpNormalization>() const {
+  return value_as_LpNormalization();
+}
+
+template<> inline const mindspore::schema::LRN *Primitive::value_as<mindspore::schema::LRN>() const {
+  return value_as_LRN();
+}
+
+template<> inline const mindspore::schema::LshProjection *Primitive::value_as<mindspore::schema::LshProjection>() const {
+  return value_as_LshProjection();
+}
+
+template<> inline const mindspore::schema::LSTM *Primitive::value_as<mindspore::schema::LSTM>() const {
+  return value_as_LSTM();
+}
+
+template<> inline const mindspore::schema::L2NormalizeFusion *Primitive::value_as<mindspore::schema::L2NormalizeFusion>() const {
+  return value_as_L2NormalizeFusion();
+}
+
+template<> inline const mindspore::schema::MatMul *Primitive::value_as<mindspore::schema::MatMul>() const {
+  return value_as_MatMul();
+}
+
+template<> inline const mindspore::schema::Maximum *Primitive::value_as<mindspore::schema::Maximum>() const {
+  return value_as_Maximum();
+}
+
+template<> inline const mindspore::schema::MaximumGrad *Primitive::value_as<mindspore::schema::MaximumGrad>() const {
+  return value_as_MaximumGrad();
+}
+
+template<> inline const mindspore::schema::MaxPoolFusion *Primitive::value_as<mindspore::schema::MaxPoolFusion>() const {
+  return value_as_MaxPoolFusion();
+}
+
+template<> inline const mindspore::schema::MaxPoolGrad *Primitive::value_as<mindspore::schema::MaxPoolGrad>() const {
+  return value_as_MaxPoolGrad();
+}
+
+template<> inline const mindspore::schema::Merge *Primitive::value_as<mindspore::schema::Merge>() const {
+  return value_as_Merge();
+}
+
+template<> inline const mindspore::schema::Mfcc *Primitive::value_as<mindspore::schema::Mfcc>() const {
+  return value_as_Mfcc();
+}
+
+template<> inline const mindspore::schema::Minimum *Primitive::value_as<mindspore::schema::Minimum>() const {
+  return value_as_Minimum();
+}
+
+template<> inline const mindspore::schema::MinimumGrad *Primitive::value_as<mindspore::schema::MinimumGrad>() const {
+  return value_as_MinimumGrad();
+}
+
+template<> inline const mindspore::schema::Mod *Primitive::value_as<mindspore::schema::Mod>() const {
+  return value_as_Mod();
+}
+
+template<> inline const mindspore::schema::MulFusion *Primitive::value_as<mindspore::schema::MulFusion>() const {
+  return value_as_MulFusion();
+}
+
+template<> inline const mindspore::schema::MulGrad *Primitive::value_as<mindspore::schema::MulGrad>() const {
+  return value_as_MulGrad();
+}
+
+template<> inline const mindspore::schema::Neg *Primitive::value_as<mindspore::schema::Neg>() const {
+  return value_as_Neg();
+}
+
+template<> inline const mindspore::schema::NegGrad *Primitive::value_as<mindspore::schema::NegGrad>() const {
+  return value_as_NegGrad();
+}
+
+template<> inline const mindspore::schema::NotEqual *Primitive::value_as<mindspore::schema::NotEqual>() const {
+  return value_as_NotEqual();
+}
+
+template<> inline const mindspore::schema::NonMaxSuppression *Primitive::value_as<mindspore::schema::NonMaxSuppression>() const {
+  return value_as_NonMaxSuppression();
+}
+
+template<> inline const mindspore::schema::OneHot *Primitive::value_as<mindspore::schema::OneHot>() const {
+  return value_as_OneHot();
+}
+
+template<> inline const mindspore::schema::OnesLike *Primitive::value_as<mindspore::schema::OnesLike>() const {
+  return value_as_OnesLike();
+}
+
+template<> inline const mindspore::schema::PadFusion *Primitive::value_as<mindspore::schema::PadFusion>() const {
+  return value_as_PadFusion();
+}
+
+template<> inline const mindspore::schema::PartialFusion *Primitive::value_as<mindspore::schema::PartialFusion>() const {
+  return value_as_PartialFusion();
+}
+
+template<> inline const mindspore::schema::PowerGrad *Primitive::value_as<mindspore::schema::PowerGrad>() const {
+  return value_as_PowerGrad();
+}
+
+template<> inline const mindspore::schema::PowFusion *Primitive::value_as<mindspore::schema::PowFusion>() const {
+  return value_as_PowFusion();
+}
+
+template<> inline const mindspore::schema::PriorBox *Primitive::value_as<mindspore::schema::PriorBox>() const {
+  return value_as_PriorBox();
+}
+
+template<> inline const mindspore::schema::PReLUFusion *Primitive::value_as<mindspore::schema::PReLUFusion>() const {
+  return value_as_PReLUFusion();
+}
+
+template<> inline const mindspore::schema::QuantDTypeCast *Primitive::value_as<mindspore::schema::QuantDTypeCast>() const {
+  return value_as_QuantDTypeCast();
+}
+
+template<> inline const mindspore::schema::Rank *Primitive::value_as<mindspore::schema::Rank>() const {
+  return value_as_Rank();
+}
+
+template<> inline const mindspore::schema::Range *Primitive::value_as<mindspore::schema::Range>() const {
+  return value_as_Range();
+}
+
+template<> inline const mindspore::schema::Reciprocal *Primitive::value_as<mindspore::schema::Reciprocal>() const {
+  return value_as_Reciprocal();
+}
+
+template<> inline const mindspore::schema::RealDiv *Primitive::value_as<mindspore::schema::RealDiv>() const {
+  return value_as_RealDiv();
+}
+
+template<> inline const mindspore::schema::ReduceFusion *Primitive::value_as<mindspore::schema::ReduceFusion>() const {
+  return value_as_ReduceFusion();
+}
+
+template<> inline const mindspore::schema::Reshape *Primitive::value_as<mindspore::schema::Reshape>() const {
+  return value_as_Reshape();
+}
+
+template<> inline const mindspore::schema::Resize *Primitive::value_as<mindspore::schema::Resize>() const {
+  return value_as_Resize();
+}
+
+template<> inline const mindspore::schema::ReverseSequence *Primitive::value_as<mindspore::schema::ReverseSequence>() const {
+  return value_as_ReverseSequence();
+}
+
+template<> inline const mindspore::schema::ReverseV2 *Primitive::value_as<mindspore::schema::ReverseV2>() const {
+  return value_as_ReverseV2();
+}
+
+template<> inline const mindspore::schema::Rfft *Primitive::value_as<mindspore::schema::Rfft>() const {
+  return value_as_Rfft();
+}
+
+template<> inline const mindspore::schema::ROIPooling *Primitive::value_as<mindspore::schema::ROIPooling>() const {
+  return value_as_ROIPooling();
+}
+
+template<> inline const mindspore::schema::Round *Primitive::value_as<mindspore::schema::Round>() const {
+  return value_as_Round();
+}
+
+template<> inline const mindspore::schema::Rsqrt *Primitive::value_as<mindspore::schema::Rsqrt>() const {
+  return value_as_Rsqrt();
+}
+
+template<> inline const mindspore::schema::ScaleFusion *Primitive::value_as<mindspore::schema::ScaleFusion>() const {
+  return value_as_ScaleFusion();
+}
+
+template<> inline const mindspore::schema::ScatterNd *Primitive::value_as<mindspore::schema::ScatterNd>() const {
+  return value_as_ScatterNd();
+}
+
+template<> inline const mindspore::schema::SGD *Primitive::value_as<mindspore::schema::SGD>() const {
+  return value_as_SGD();
+}
+
+template<> inline const mindspore::schema::Shape *Primitive::value_as<mindspore::schema::Shape>() const {
+  return value_as_Shape();
+}
+
+template<> inline const mindspore::schema::SigmoidCrossEntropyWithLogits *Primitive::value_as<mindspore::schema::SigmoidCrossEntropyWithLogits>() const {
+  return value_as_SigmoidCrossEntropyWithLogits();
+}
+
+template<> inline const mindspore::schema::SigmoidCrossEntropyWithLogitsGrad *Primitive::value_as<mindspore::schema::SigmoidCrossEntropyWithLogitsGrad>() const {
+  return value_as_SigmoidCrossEntropyWithLogitsGrad();
+}
+
+template<> inline const mindspore::schema::Sin *Primitive::value_as<mindspore::schema::Sin>() const {
+  return value_as_Sin();
+}
+
+template<> inline const mindspore::schema::SkipGram *Primitive::value_as<mindspore::schema::SkipGram>() const {
+  return value_as_SkipGram();
+}
+
+template<> inline const mindspore::schema::SliceFusion *Primitive::value_as<mindspore::schema::SliceFusion>() const {
+  return value_as_SliceFusion();
+}
+
+template<> inline const mindspore::schema::SmoothL1Loss *Primitive::value_as<mindspore::schema::SmoothL1Loss>() const {
+  return value_as_SmoothL1Loss();
+}
+
+template<> inline const mindspore::schema::SmoothL1LossGrad *Primitive::value_as<mindspore::schema::SmoothL1LossGrad>() const {
+  return value_as_SmoothL1LossGrad();
+}
+
+template<> inline const mindspore::schema::Softmax *Primitive::value_as<mindspore::schema::Softmax>() const {
+  return value_as_Softmax();
+}
+
+template<> inline const mindspore::schema::SoftmaxCrossEntropyWithLogits *Primitive::value_as<mindspore::schema::SoftmaxCrossEntropyWithLogits>() const {
+  return value_as_SoftmaxCrossEntropyWithLogits();
+}
+
+template<> inline const mindspore::schema::SpaceToBatch *Primitive::value_as<mindspore::schema::SpaceToBatch>() const {
+  return value_as_SpaceToBatch();
+}
+
+template<> inline const mindspore::schema::SpaceToBatchND *Primitive::value_as<mindspore::schema::SpaceToBatchND>() const {
+  return value_as_SpaceToBatchND();
+}
+
+template<> inline const mindspore::schema::SpaceToDepth *Primitive::value_as<mindspore::schema::SpaceToDepth>() const {
+  return value_as_SpaceToDepth();
+}
+
+template<> inline const mindspore::schema::SparseSoftmaxCrossEntropyWithLogits *Primitive::value_as<mindspore::schema::SparseSoftmaxCrossEntropyWithLogits>() const {
+  return value_as_SparseSoftmaxCrossEntropyWithLogits();
+}
+
+template<> inline const mindspore::schema::SparseToDense *Primitive::value_as<mindspore::schema::SparseToDense>() const {
+  return value_as_SparseToDense();
+}
+
+template<> inline const mindspore::schema::Split *Primitive::value_as<mindspore::schema::Split>() const {
+  return value_as_Split();
+}
+
+template<> inline const mindspore::schema::Sqrt *Primitive::value_as<mindspore::schema::Sqrt>() const {
+  return value_as_Sqrt();
+}
+
+template<> inline const mindspore::schema::Squeeze *Primitive::value_as<mindspore::schema::Squeeze>() const {
+  return value_as_Squeeze();
+}
+
+template<> inline const mindspore::schema::Square *Primitive::value_as<mindspore::schema::Square>() const {
+  return value_as_Square();
+}
+
+template<> inline const mindspore::schema::SquaredDifference *Primitive::value_as<mindspore::schema::SquaredDifference>() const {
+  return value_as_SquaredDifference();
+}
+
+template<> inline const mindspore::schema::Stack *Primitive::value_as<mindspore::schema::Stack>() const {
+  return value_as_Stack();
+}
+
+template<> inline const mindspore::schema::StridedSlice *Primitive::value_as<mindspore::schema::StridedSlice>() const {
+  return value_as_StridedSlice();
+}
+
+template<> inline const mindspore::schema::SubFusion *Primitive::value_as<mindspore::schema::SubFusion>() const {
+  return value_as_SubFusion();
+}
+
+template<> inline const mindspore::schema::SubGrad *Primitive::value_as<mindspore::schema::SubGrad>() const {
+  return value_as_SubGrad();
+}
+
+template<> inline const mindspore::schema::Switch *Primitive::value_as<mindspore::schema::Switch>() const {
+  return value_as_Switch();
+}
+
+template<> inline const mindspore::schema::TensorListFromTensor *Primitive::value_as<mindspore::schema::TensorListFromTensor>() const {
+  return value_as_TensorListFromTensor();
+}
+
+template<> inline const mindspore::schema::TensorListGetItem *Primitive::value_as<mindspore::schema::TensorListGetItem>() const {
+  return value_as_TensorListGetItem();
+}
+
+template<> inline const mindspore::schema::TensorListReserve *Primitive::value_as<mindspore::schema::TensorListReserve>() const {
+  return value_as_TensorListReserve();
+}
+
+template<> inline const mindspore::schema::TensorListSetItem *Primitive::value_as<mindspore::schema::TensorListSetItem>() const {
+  return value_as_TensorListSetItem();
+}
+
+template<> inline const mindspore::schema::TensorListStack *Primitive::value_as<mindspore::schema::TensorListStack>() const {
+  return value_as_TensorListStack();
+}
+
+template<> inline const mindspore::schema::TileFusion *Primitive::value_as<mindspore::schema::TileFusion>() const {
+  return value_as_TileFusion();
+}
+
+template<> inline const mindspore::schema::TopKFusion *Primitive::value_as<mindspore::schema::TopKFusion>() const {
+  return value_as_TopKFusion();
+}
+
+template<> inline const mindspore::schema::Transpose *Primitive::value_as<mindspore::schema::Transpose>() const {
+  return value_as_Transpose();
+}
+
+template<> inline const mindspore::schema::Unique *Primitive::value_as<mindspore::schema::Unique>() const {
+  return value_as_Unique();
+}
+
+template<> inline const mindspore::schema::UnsortedSegmentSum *Primitive::value_as<mindspore::schema::UnsortedSegmentSum>() const {
+  return value_as_UnsortedSegmentSum();
+}
+
+template<> inline const mindspore::schema::Unsqueeze *Primitive::value_as<mindspore::schema::Unsqueeze>() const {
+  return value_as_Unsqueeze();
+}
+
+template<> inline const mindspore::schema::Unstack *Primitive::value_as<mindspore::schema::Unstack>() const {
+  return value_as_Unstack();
+}
+
+template<> inline const mindspore::schema::LSTMGrad *Primitive::value_as<mindspore::schema::LSTMGrad>() const {
+  return value_as_LSTMGrad();
+}
+
+template<> inline const mindspore::schema::Where *Primitive::value_as<mindspore::schema::Where>() const {
+  return value_as_Where();
+}
+
+template<> inline const mindspore::schema::ZerosLike *Primitive::value_as<mindspore::schema::ZerosLike>() const {
+  return value_as_ZerosLike();
+}
+
+template<> inline const mindspore::schema::Select *Primitive::value_as<mindspore::schema::Select>() const {
+  return value_as_Select();
+}
+
+template<> inline const mindspore::schema::ScatterNdUpdate *Primitive::value_as<mindspore::schema::ScatterNdUpdate>() const {
+  return value_as_ScatterNdUpdate();
+}
+
+template<> inline const mindspore::schema::GRU *Primitive::value_as<mindspore::schema::GRU>() const {
+  return value_as_GRU();
+}
+
+template<> inline const mindspore::schema::NonZero *Primitive::value_as<mindspore::schema::NonZero>() const {
+  return value_as_NonZero();
+}
+
+template<> inline const mindspore::schema::InvertPermutation *Primitive::value_as<mindspore::schema::InvertPermutation>() const {
+  return value_as_InvertPermutation();
+}
+
+template<> inline const mindspore::schema::Size *Primitive::value_as<mindspore::schema::Size>() const {
+  return value_as_Size();
+}
+
+template<> inline const mindspore::schema::RandomStandardNormal *Primitive::value_as<mindspore::schema::RandomStandardNormal>() const {
+  return value_as_RandomStandardNormal();
+}
+
+template<> inline const mindspore::schema::CropAndResize *Primitive::value_as<mindspore::schema::CropAndResize>() const {
+  return value_as_CropAndResize();
+}
+
+template<> inline const mindspore::schema::Erf *Primitive::value_as<mindspore::schema::Erf>() const {
+  return value_as_Erf();
+}
+
+template<> inline const mindspore::schema::StridedSliceGrad *Primitive::value_as<mindspore::schema::StridedSliceGrad>() const {
+  return value_as_StridedSliceGrad();
+}
+
+template<> inline const mindspore::schema::IsFinite *Primitive::value_as<mindspore::schema::IsFinite>() const {
+  return value_as_IsFinite();
+}
+
+template<> inline const mindspore::schema::LinSpace *Primitive::value_as<mindspore::schema::LinSpace>() const {
+  return value_as_LinSpace();
+}
+
+template<> inline const mindspore::schema::UniformReal *Primitive::value_as<mindspore::schema::UniformReal>() const {
+  return value_as_UniformReal();
+}
+
+template<> inline const mindspore::schema::AbsGrad *Primitive::value_as<mindspore::schema::AbsGrad>() const {
+  return value_as_AbsGrad();
+}
+
+template<> inline const mindspore::schema::RsqrtGrad *Primitive::value_as<mindspore::schema::RsqrtGrad>() const {
+  return value_as_RsqrtGrad();
+}
+
+template<> inline const mindspore::schema::SqrtGrad *Primitive::value_as<mindspore::schema::SqrtGrad>() const {
+  return value_as_SqrtGrad();
+}
+
+template<> inline const mindspore::schema::LayerNormGrad *Primitive::value_as<mindspore::schema::LayerNormGrad>() const {
+  return value_as_LayerNormGrad();
+}
+
+template<> inline const mindspore::schema::ResizeGrad *Primitive::value_as<mindspore::schema::ResizeGrad>() const {
+  return value_as_ResizeGrad();
+}
+
+template<> inline const mindspore::schema::Splice *Primitive::value_as<mindspore::schema::Splice>() const {
+  return value_as_Splice();
+}
+
+template<> inline const mindspore::schema::LogSoftmax *Primitive::value_as<mindspore::schema::LogSoftmax>() const {
+  return value_as_LogSoftmax();
+}
+
+template<> inline const mindspore::schema::Call *Primitive::value_as<mindspore::schema::Call>() const {
+  return value_as_Call();
+}
+
+template<> inline const mindspore::schema::Custom *Primitive::value_as<mindspore::schema::Custom>() const {
+  return value_as_Custom();
+}
+
+template<> inline const mindspore::schema::CumSum *Primitive::value_as<mindspore::schema::CumSum>() const {
+  return value_as_CumSum();
+}
+
+template<> inline const mindspore::schema::SplitWithOverlap *Primitive::value_as<mindspore::schema::SplitWithOverlap>() const {
+  return value_as_SplitWithOverlap();
+}
+
+template<> inline const mindspore::schema::GenOP *Primitive::value_as<mindspore::schema::GenOP>() const {
+  return value_as_GenOP();
+}
+
+template<> inline const mindspore::schema::RaggedRange *Primitive::value_as<mindspore::schema::RaggedRange>() const {
+  return value_as_RaggedRange();
+}
+
+template<> inline const mindspore::schema::GLU *Primitive::value_as<mindspore::schema::GLU>() const {
+  return value_as_GLU();
+}
+
+template<> inline const mindspore::schema::TensorArray *Primitive::value_as<mindspore::schema::TensorArray>() const {
+  return value_as_TensorArray();
+}
+
+template<> inline const mindspore::schema::TensorArrayRead *Primitive::value_as<mindspore::schema::TensorArrayRead>() const {
+  return value_as_TensorArrayRead();
+}
+
+template<> inline const mindspore::schema::TensorArrayWrite *Primitive::value_as<mindspore::schema::TensorArrayWrite>() const {
+  return value_as_TensorArrayWrite();
+}
+
+template<> inline const mindspore::schema::Affine *Primitive::value_as<mindspore::schema::Affine>() const {
+  return value_as_Affine();
+}
+
 struct PrimitiveBuilder {
+  typedef Primitive Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
-  void add_value_type(PrimitiveType value_type) {
+  void add_value_type(mindspore::schema::PrimitiveType value_type) {
     fbb_.AddElement<uint8_t>(Primitive::VT_VALUE_TYPE, static_cast<uint8_t>(value_type), 0);
   }
   void add_value(flatbuffers::Offset<void> value) {
@@ -1881,7 +1887,6 @@ struct PrimitiveBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  PrimitiveBuilder &operator=(const PrimitiveBuilder &);
   flatbuffers::Offset<Primitive> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Primitive>(end);
@@ -1891,7 +1896,7 @@ struct PrimitiveBuilder {
 
 inline flatbuffers::Offset<Primitive> CreatePrimitive(
     flatbuffers::FlatBufferBuilder &_fbb,
-    PrimitiveType value_type = PrimitiveType_NONE,
+    mindspore::schema::PrimitiveType value_type = mindspore::schema::PrimitiveType_NONE,
     flatbuffers::Offset<void> value = 0) {
   PrimitiveBuilder builder_(_fbb);
   builder_.add_value(value);
@@ -1900,6 +1905,7 @@ inline flatbuffers::Offset<Primitive> CreatePrimitive(
 }
 
 struct CNode FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef CNodeBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_NAME = 4,
     VT_PRIMITIVE = 8,
@@ -1911,8 +1917,8 @@ struct CNode FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   const flatbuffers::String *name() const {
     return GetPointer<const flatbuffers::String *>(VT_NAME);
   }
-  const Primitive *primitive() const {
-    return GetPointer<const Primitive *>(VT_PRIMITIVE);
+  const mindspore::schema::Primitive *primitive() const {
+    return GetPointer<const mindspore::schema::Primitive *>(VT_PRIMITIVE);
   }
   const flatbuffers::Vector<uint32_t> *inputIndex() const {
     return GetPointer<const flatbuffers::Vector<uint32_t> *>(VT_INPUTINDEX);
@@ -1920,8 +1926,8 @@ struct CNode FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   const flatbuffers::Vector<uint32_t> *outputIndex() const {
     return GetPointer<const flatbuffers::Vector<uint32_t> *>(VT_OUTPUTINDEX);
   }
-  QuantType quantType() const {
-    return static_cast<QuantType>(GetField<int32_t>(VT_QUANTTYPE, 0));
+  mindspore::schema::QuantType quantType() const {
+    return static_cast<mindspore::schema::QuantType>(GetField<int32_t>(VT_QUANTTYPE, 0));
   }
   int32_t deviceType() const {
     return GetField<int32_t>(VT_DEVICETYPE, -1);
@@ -1943,12 +1949,13 @@ struct CNode FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct CNodeBuilder {
+  typedef CNode Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_name(flatbuffers::Offset<flatbuffers::String> name) {
     fbb_.AddOffset(CNode::VT_NAME, name);
   }
-  void add_primitive(flatbuffers::Offset<Primitive> primitive) {
+  void add_primitive(flatbuffers::Offset<mindspore::schema::Primitive> primitive) {
     fbb_.AddOffset(CNode::VT_PRIMITIVE, primitive);
   }
   void add_inputIndex(flatbuffers::Offset<flatbuffers::Vector<uint32_t>> inputIndex) {
@@ -1957,7 +1964,7 @@ struct CNodeBuilder {
   void add_outputIndex(flatbuffers::Offset<flatbuffers::Vector<uint32_t>> outputIndex) {
     fbb_.AddOffset(CNode::VT_OUTPUTINDEX, outputIndex);
   }
-  void add_quantType(QuantType quantType) {
+  void add_quantType(mindspore::schema::QuantType quantType) {
     fbb_.AddElement<int32_t>(CNode::VT_QUANTTYPE, static_cast<int32_t>(quantType), 0);
   }
   void add_deviceType(int32_t deviceType) {
@@ -1967,7 +1974,6 @@ struct CNodeBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  CNodeBuilder &operator=(const CNodeBuilder &);
   flatbuffers::Offset<CNode> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<CNode>(end);
@@ -1978,10 +1984,10 @@ struct CNodeBuilder {
 inline flatbuffers::Offset<CNode> CreateCNode(
     flatbuffers::FlatBufferBuilder &_fbb,
     flatbuffers::Offset<flatbuffers::String> name = 0,
-    flatbuffers::Offset<Primitive> primitive = 0,
+    flatbuffers::Offset<mindspore::schema::Primitive> primitive = 0,
     flatbuffers::Offset<flatbuffers::Vector<uint32_t>> inputIndex = 0,
     flatbuffers::Offset<flatbuffers::Vector<uint32_t>> outputIndex = 0,
-    QuantType quantType = QuantType_QUANT_NONE,
+    mindspore::schema::QuantType quantType = mindspore::schema::QuantType_QUANT_NONE,
     int32_t deviceType = -1) {
   CNodeBuilder builder_(_fbb);
   builder_.add_deviceType(deviceType);
@@ -1996,10 +2002,10 @@ inline flatbuffers::Offset<CNode> CreateCNode(
 inline flatbuffers::Offset<CNode> CreateCNodeDirect(
     flatbuffers::FlatBufferBuilder &_fbb,
     const char *name = nullptr,
-    flatbuffers::Offset<Primitive> primitive = 0,
+    flatbuffers::Offset<mindspore::schema::Primitive> primitive = 0,
     const std::vector<uint32_t> *inputIndex = nullptr,
     const std::vector<uint32_t> *outputIndex = nullptr,
-    QuantType quantType = QuantType_QUANT_NONE,
+    mindspore::schema::QuantType quantType = mindspore::schema::QuantType_QUANT_NONE,
     int32_t deviceType = -1) {
   auto name__ = name ? _fbb.CreateString(name) : 0;
   auto inputIndex__ = inputIndex ? _fbb.CreateVector<uint32_t>(*inputIndex) : 0;
@@ -2015,6 +2021,7 @@ inline flatbuffers::Offset<CNode> CreateCNodeDirect(
 }
 
 struct SubGraph FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef SubGraphBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_NAME = 4,
     VT_INPUTINDICES = 6,
@@ -2054,6 +2061,7 @@ struct SubGraph FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct SubGraphBuilder {
+  typedef SubGraph Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_name(flatbuffers::Offset<flatbuffers::String> name) {
@@ -2075,7 +2083,6 @@ struct SubGraphBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  SubGraphBuilder &operator=(const SubGraphBuilder &);
   flatbuffers::Offset<SubGraph> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<SubGraph>(end);
@@ -2121,6 +2128,7 @@ inline flatbuffers::Offset<SubGraph> CreateSubGraphDirect(
 }
 
 struct MetaGraph FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef MetaGraphBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_NAME = 4,
     VT_VERSION = 6,
@@ -2152,14 +2160,14 @@ struct MetaGraph FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   uint32_t mempoolSize() const {
     return GetField<uint32_t>(VT_MEMPOOLSIZE, 0);
   }
-  const flatbuffers::Vector<flatbuffers::Offset<CNode>> *nodes() const {
-    return GetPointer<const flatbuffers::Vector<flatbuffers::Offset<CNode>> *>(VT_NODES);
+  const flatbuffers::Vector<flatbuffers::Offset<mindspore::schema::CNode>> *nodes() const {
+    return GetPointer<const flatbuffers::Vector<flatbuffers::Offset<mindspore::schema::CNode>> *>(VT_NODES);
   }
-  const flatbuffers::Vector<flatbuffers::Offset<Tensor>> *allTensors() const {
-    return GetPointer<const flatbuffers::Vector<flatbuffers::Offset<Tensor>> *>(VT_ALLTENSORS);
+  const flatbuffers::Vector<flatbuffers::Offset<mindspore::schema::Tensor>> *allTensors() const {
+    return GetPointer<const flatbuffers::Vector<flatbuffers::Offset<mindspore::schema::Tensor>> *>(VT_ALLTENSORS);
   }
-  const flatbuffers::Vector<flatbuffers::Offset<SubGraph>> *subGraph() const {
-    return GetPointer<const flatbuffers::Vector<flatbuffers::Offset<SubGraph>> *>(VT_SUBGRAPH);
+  const flatbuffers::Vector<flatbuffers::Offset<mindspore::schema::SubGraph>> *subGraph() const {
+    return GetPointer<const flatbuffers::Vector<flatbuffers::Offset<mindspore::schema::SubGraph>> *>(VT_SUBGRAPH);
   }
   bool obfuscate() const {
     return GetField<uint8_t>(VT_OBFUSCATE, 0) != 0;
@@ -2196,6 +2204,7 @@ struct MetaGraph FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct MetaGraphBuilder {
+  typedef MetaGraph Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_name(flatbuffers::Offset<flatbuffers::String> name) {
@@ -2216,13 +2225,13 @@ struct MetaGraphBuilder {
   void add_mempoolSize(uint32_t mempoolSize) {
     fbb_.AddElement<uint32_t>(MetaGraph::VT_MEMPOOLSIZE, mempoolSize, 0);
   }
-  void add_nodes(flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<CNode>>> nodes) {
+  void add_nodes(flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<mindspore::schema::CNode>>> nodes) {
     fbb_.AddOffset(MetaGraph::VT_NODES, nodes);
   }
-  void add_allTensors(flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<Tensor>>> allTensors) {
+  void add_allTensors(flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<mindspore::schema::Tensor>>> allTensors) {
     fbb_.AddOffset(MetaGraph::VT_ALLTENSORS, allTensors);
   }
-  void add_subGraph(flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<SubGraph>>> subGraph) {
+  void add_subGraph(flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<mindspore::schema::SubGraph>>> subGraph) {
     fbb_.AddOffset(MetaGraph::VT_SUBGRAPH, subGraph);
   }
   void add_obfuscate(bool obfuscate) {
@@ -2235,7 +2244,6 @@ struct MetaGraphBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  MetaGraphBuilder &operator=(const MetaGraphBuilder &);
   flatbuffers::Offset<MetaGraph> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<MetaGraph>(end);
@@ -2251,9 +2259,9 @@ inline flatbuffers::Offset<MetaGraph> CreateMetaGraph(
     flatbuffers::Offset<flatbuffers::Vector<uint32_t>> inputIndex = 0,
     flatbuffers::Offset<flatbuffers::Vector<uint32_t>> outputIndex = 0,
     uint32_t mempoolSize = 0,
-    flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<CNode>>> nodes = 0,
-    flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<Tensor>>> allTensors = 0,
-    flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<SubGraph>>> subGraph = 0,
+    flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<mindspore::schema::CNode>>> nodes = 0,
+    flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<mindspore::schema::Tensor>>> allTensors = 0,
+    flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<mindspore::schema::SubGraph>>> subGraph = 0,
     bool obfuscate = false,
     flatbuffers::Offset<flatbuffers::Vector<uint8_t>> obfMetaData = 0) {
   MetaGraphBuilder builder_(_fbb);
@@ -2279,18 +2287,18 @@ inline flatbuffers::Offset<MetaGraph> CreateMetaGraphDirect(
     const std::vector<uint32_t> *inputIndex = nullptr,
     const std::vector<uint32_t> *outputIndex = nullptr,
     uint32_t mempoolSize = 0,
-    const std::vector<flatbuffers::Offset<CNode>> *nodes = nullptr,
-    const std::vector<flatbuffers::Offset<Tensor>> *allTensors = nullptr,
-    const std::vector<flatbuffers::Offset<SubGraph>> *subGraph = nullptr,
+    const std::vector<flatbuffers::Offset<mindspore::schema::CNode>> *nodes = nullptr,
+    const std::vector<flatbuffers::Offset<mindspore::schema::Tensor>> *allTensors = nullptr,
+    const std::vector<flatbuffers::Offset<mindspore::schema::SubGraph>> *subGraph = nullptr,
     bool obfuscate = false,
     const std::vector<uint8_t> *obfMetaData = nullptr) {
   auto name__ = name ? _fbb.CreateString(name) : 0;
   auto version__ = version ? _fbb.CreateString(version) : 0;
   auto inputIndex__ = inputIndex ? _fbb.CreateVector<uint32_t>(*inputIndex) : 0;
   auto outputIndex__ = outputIndex ? _fbb.CreateVector<uint32_t>(*outputIndex) : 0;
-  auto nodes__ = nodes ? _fbb.CreateVector<flatbuffers::Offset<CNode>>(*nodes) : 0;
-  auto allTensors__ = allTensors ? _fbb.CreateVector<flatbuffers::Offset<Tensor>>(*allTensors) : 0;
-  auto subGraph__ = subGraph ? _fbb.CreateVector<flatbuffers::Offset<SubGraph>>(*subGraph) : 0;
+  auto nodes__ = nodes ? _fbb.CreateVector<flatbuffers::Offset<mindspore::schema::CNode>>(*nodes) : 0;
+  auto allTensors__ = allTensors ? _fbb.CreateVector<flatbuffers::Offset<mindspore::schema::Tensor>>(*allTensors) : 0;
+  auto subGraph__ = subGraph ? _fbb.CreateVector<flatbuffers::Offset<mindspore::schema::SubGraph>>(*subGraph) : 0;
   auto obfMetaData__ = obfMetaData ? _fbb.CreateVector<uint8_t>(*obfMetaData) : 0;
   return mindspore::schema::CreateMetaGraph(
       _fbb,

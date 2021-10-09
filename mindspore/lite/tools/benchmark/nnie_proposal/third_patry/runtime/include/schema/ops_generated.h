@@ -12,408 +12,606 @@ namespace mindspore {
 namespace schema {
 
 struct Abs;
+struct AbsBuilder;
 
 struct Activation;
+struct ActivationBuilder;
 
 struct ActivationGrad;
+struct ActivationGradBuilder;
 
 struct Adam;
+struct AdamBuilder;
 
 struct AddFusion;
+struct AddFusionBuilder;
 
 struct AdderFusion;
+struct AdderFusionBuilder;
 
 struct AddGrad;
+struct AddGradBuilder;
 
 struct AddN;
+struct AddNBuilder;
 
 struct All;
+struct AllBuilder;
 
 struct ApplyMomentum;
+struct ApplyMomentumBuilder;
 
 struct ArgMaxFusion;
+struct ArgMaxFusionBuilder;
 
 struct ArgMinFusion;
+struct ArgMinFusionBuilder;
 
 struct Assert;
+struct AssertBuilder;
 
 struct Assign;
+struct AssignBuilder;
 
 struct AssignAdd;
+struct AssignAddBuilder;
 
 struct AudioSpectrogram;
+struct AudioSpectrogramBuilder;
 
 struct AvgPoolFusion;
+struct AvgPoolFusionBuilder;
 
 struct AvgPoolGrad;
+struct AvgPoolGradBuilder;
 
 struct BatchNorm;
+struct BatchNormBuilder;
 
 struct BatchNormGrad;
+struct BatchNormGradBuilder;
 
 struct BatchToSpace;
+struct BatchToSpaceBuilder;
 
 struct BatchToSpaceND;
+struct BatchToSpaceNDBuilder;
 
 struct BiasAdd;
+struct BiasAddBuilder;
 
 struct BinaryCrossEntropy;
+struct BinaryCrossEntropyBuilder;
 
 struct BinaryCrossEntropyGrad;
+struct BinaryCrossEntropyGradBuilder;
 
 struct BiasAddGrad;
+struct BiasAddGradBuilder;
 
 struct BroadcastTo;
+struct BroadcastToBuilder;
 
 struct Cast;
+struct CastBuilder;
 
 struct Ceil;
+struct CeilBuilder;
 
 struct Clip;
+struct ClipBuilder;
 
 struct Concat;
-
-struct ControlDepend;
-
-struct Conv2DBackpropFilterFusion;
-
-struct Conv2DBackpropInputFusion;
-
-struct Conv2DFusion;
-
-struct Conv2dTransposeFusion;
-
-struct Cos;
-
-struct ConstantOfShape;
-
-struct Crop;
-
-struct CustomExtractFeatures;
-
-struct CustomNormalize;
-
-struct CustomPredict;
-
-struct DeConv2DGradFilter;
-
-struct Depend;
-
-struct DepthToSpace;
-
-struct DetectionPostProcess;
-
-struct DivFusion;
-
-struct DivGrad;
-
-struct Dropout;
-
-struct DropoutGrad;
-
-struct Elu;
-
-struct Eltwise;
-
-struct Equal;
-
-struct EmbeddingLookupFusion;
-
-struct ExpFusion;
-
-struct ExpandDims;
-
-struct FakeQuantWithMinMaxVars;
-
-struct FakeQuantWithMinMaxVarsPerChannel;
-
-struct FftReal;
-
-struct FftImag;
-
-struct Flatten;
-
-struct FlattenGrad;
-
-struct Floor;
-
-struct FloorDiv;
-
-struct FloorMod;
-
-struct Fill;
-
-struct FullConnection;
-
-struct FusedBatchNorm;
-
-struct Gather;
-
-struct GatherNd;
-
-struct Greater;
-
-struct GreaterEqual;
-
-struct HashtableLookup;
-
-struct InstanceNorm;
-
-struct LayerNormFusion;
-
-struct LeakyRelu;
-
-struct Less;
-
-struct LessEqual;
-
-struct Log;
-
-struct LogGrad;
-
-struct LogicalAnd;
-
-struct LogicalNot;
-
-struct LogicalOr;
-
-struct LpNormalization;
-
-struct LRN;
-
-struct LshProjection;
-
-struct LSTM;
-
-struct L2NormalizeFusion;
-
-struct MatMul;
-
-struct Maximum;
-
-struct MaximumGrad;
-
-struct MaxPoolFusion;
-
-struct MaxPoolGrad;
-
-struct Merge;
-
-struct Mfcc;
-
-struct Minimum;
-
-struct MinimumGrad;
-
-struct Mod;
-
-struct MulFusion;
-
-struct MulGrad;
-
-struct Neg;
-
-struct NegGrad;
-
-struct NotEqual;
-
-struct NonMaxSuppression;
-
-struct OneHot;
-
-struct OnesLike;
-
-struct PadFusion;
-
-struct PartialFusion;
-
-struct PowerGrad;
-
-struct PowFusion;
-
-struct PriorBox;
-
-struct PReLUFusion;
-
-struct Rank;
-
-struct Range;
-
-struct Reciprocal;
-
-struct RealDiv;
-
-struct ReduceFusion;
-
-struct Reshape;
-
-struct Resize;
-
-struct ReverseSequence;
-
-struct ReverseV2;
-
-struct Rfft;
-
-struct ROIPooling;
-
-struct Round;
-
-struct Rsqrt;
-
-struct QuantDTypeCast;
-
-struct ScaleFusion;
-
-struct ScatterNd;
-
-struct SGD;
-
-struct Shape;
-
-struct SigmoidCrossEntropyWithLogits;
-
-struct SigmoidCrossEntropyWithLogitsGrad;
-
-struct Sin;
-
-struct SkipGram;
-
-struct SliceFusion;
-
-struct SmoothL1Loss;
-
-struct SmoothL1LossGrad;
-
-struct Softmax;
-
-struct SoftmaxCrossEntropyWithLogits;
-
-struct SpaceToBatch;
-
-struct SpaceToBatchND;
-
-struct SpaceToDepth;
-
-struct SparseSoftmaxCrossEntropyWithLogits;
-
-struct SparseToDense;
-
-struct Split;
-
-struct Sqrt;
-
-struct Squeeze;
-
-struct Square;
-
-struct SquaredDifference;
-
-struct Stack;
-
-struct StridedSlice;
-
-struct SubFusion;
-
-struct SubGrad;
-
-struct Switch;
-
-struct TensorListFromTensor;
-
-struct TensorListGetItem;
-
-struct TensorListReserve;
-
-struct TensorListSetItem;
-
-struct TensorListStack;
-
-struct TileFusion;
-
-struct TopKFusion;
-
-struct Transpose;
-
-struct Unique;
-
-struct UnsortedSegmentSum;
-
-struct Unsqueeze;
-
-struct Unstack;
-
-struct While;
-
-struct Where;
-
-struct ZerosLike;
-
-struct Select;
-
-struct If;
-
-struct GRU;
-
-struct NonZero;
-
-struct InvertPermutation;
-
-struct Size;
-
-struct RandomStandardNormal;
-
-struct CropAndResize;
-
-struct Erf;
-
-struct StridedSliceGrad;
-
-struct IsFinite;
-
-struct LinSpace;
-
-struct UniformReal;
-
-struct AbsGrad;
-
-struct RsqrtGrad;
-
-struct SqrtGrad;
-
-struct LayerNormGrad;
-
-struct ResizeGrad;
-
-struct Splice;
-
-struct LogSoftmax;
-
-struct Call;
-
-struct CumSum;
-
-struct Custom;
-
-struct SplitWithOverlap;
-
-struct GenOP;
-
-struct RaggedRange;
-
-struct GLU;
-
-struct TensorArray;
-
-struct TensorArrayRead;
-
-struct TensorArrayWrite;
-
-struct Affine;
+struct ConcatBuilder;
 
 struct Attention;
+struct AttentionBuilder;
 
-enum PrimitiveType {
+struct Conv2DBackpropFilterFusion;
+struct Conv2DBackpropFilterFusionBuilder;
+
+struct Conv2DBackpropInputFusion;
+struct Conv2DBackpropInputFusionBuilder;
+
+struct Conv2DFusion;
+struct Conv2DFusionBuilder;
+
+struct Conv2dTransposeFusion;
+struct Conv2dTransposeFusionBuilder;
+
+struct Cos;
+struct CosBuilder;
+
+struct ConstantOfShape;
+struct ConstantOfShapeBuilder;
+
+struct Crop;
+struct CropBuilder;
+
+struct CustomExtractFeatures;
+struct CustomExtractFeaturesBuilder;
+
+struct CustomNormalize;
+struct CustomNormalizeBuilder;
+
+struct CustomPredict;
+struct CustomPredictBuilder;
+
+struct DeConv2DGradFilter;
+struct DeConv2DGradFilterBuilder;
+
+struct Depend;
+struct DependBuilder;
+
+struct DepthToSpace;
+struct DepthToSpaceBuilder;
+
+struct DetectionPostProcess;
+struct DetectionPostProcessBuilder;
+
+struct DivFusion;
+struct DivFusionBuilder;
+
+struct DivGrad;
+struct DivGradBuilder;
+
+struct Dropout;
+struct DropoutBuilder;
+
+struct DropoutGrad;
+struct DropoutGradBuilder;
+
+struct Elu;
+struct EluBuilder;
+
+struct Eltwise;
+struct EltwiseBuilder;
+
+struct Equal;
+struct EqualBuilder;
+
+struct EmbeddingLookupFusion;
+struct EmbeddingLookupFusionBuilder;
+
+struct ExpFusion;
+struct ExpFusionBuilder;
+
+struct ExpandDims;
+struct ExpandDimsBuilder;
+
+struct FakeQuantWithMinMaxVars;
+struct FakeQuantWithMinMaxVarsBuilder;
+
+struct FakeQuantWithMinMaxVarsPerChannel;
+struct FakeQuantWithMinMaxVarsPerChannelBuilder;
+
+struct FftReal;
+struct FftRealBuilder;
+
+struct FftImag;
+struct FftImagBuilder;
+
+struct Flatten;
+struct FlattenBuilder;
+
+struct FlattenGrad;
+struct FlattenGradBuilder;
+
+struct Floor;
+struct FloorBuilder;
+
+struct FloorDiv;
+struct FloorDivBuilder;
+
+struct FloorMod;
+struct FloorModBuilder;
+
+struct Fill;
+struct FillBuilder;
+
+struct FullConnection;
+struct FullConnectionBuilder;
+
+struct FusedBatchNorm;
+struct FusedBatchNormBuilder;
+
+struct Gather;
+struct GatherBuilder;
+
+struct GatherNd;
+struct GatherNdBuilder;
+
+struct Greater;
+struct GreaterBuilder;
+
+struct GreaterEqual;
+struct GreaterEqualBuilder;
+
+struct HashtableLookup;
+struct HashtableLookupBuilder;
+
+struct InstanceNorm;
+struct InstanceNormBuilder;
+
+struct LayerNormFusion;
+struct LayerNormFusionBuilder;
+
+struct LeakyRelu;
+struct LeakyReluBuilder;
+
+struct Less;
+struct LessBuilder;
+
+struct LessEqual;
+struct LessEqualBuilder;
+
+struct Log;
+struct LogBuilder;
+
+struct LogGrad;
+struct LogGradBuilder;
+
+struct LogicalAnd;
+struct LogicalAndBuilder;
+
+struct LogicalNot;
+struct LogicalNotBuilder;
+
+struct LogicalOr;
+struct LogicalOrBuilder;
+
+struct LpNormalization;
+struct LpNormalizationBuilder;
+
+struct LRN;
+struct LRNBuilder;
+
+struct LshProjection;
+struct LshProjectionBuilder;
+
+struct LSTM;
+struct LSTMBuilder;
+
+struct LSTMGrad;
+struct LSTMGradBuilder;
+
+struct L2NormalizeFusion;
+struct L2NormalizeFusionBuilder;
+
+struct MatMul;
+struct MatMulBuilder;
+
+struct Maximum;
+struct MaximumBuilder;
+
+struct MaximumGrad;
+struct MaximumGradBuilder;
+
+struct MaxPoolFusion;
+struct MaxPoolFusionBuilder;
+
+struct MaxPoolGrad;
+struct MaxPoolGradBuilder;
+
+struct Merge;
+struct MergeBuilder;
+
+struct Mfcc;
+struct MfccBuilder;
+
+struct Minimum;
+struct MinimumBuilder;
+
+struct MinimumGrad;
+struct MinimumGradBuilder;
+
+struct Mod;
+struct ModBuilder;
+
+struct MulFusion;
+struct MulFusionBuilder;
+
+struct MulGrad;
+struct MulGradBuilder;
+
+struct Neg;
+struct NegBuilder;
+
+struct NegGrad;
+struct NegGradBuilder;
+
+struct NotEqual;
+struct NotEqualBuilder;
+
+struct NonMaxSuppression;
+struct NonMaxSuppressionBuilder;
+
+struct OneHot;
+struct OneHotBuilder;
+
+struct OnesLike;
+struct OnesLikeBuilder;
+
+struct PadFusion;
+struct PadFusionBuilder;
+
+struct PartialFusion;
+struct PartialFusionBuilder;
+
+struct PowerGrad;
+struct PowerGradBuilder;
+
+struct PowFusion;
+struct PowFusionBuilder;
+
+struct PriorBox;
+struct PriorBoxBuilder;
+
+struct PReLUFusion;
+struct PReLUFusionBuilder;
+
+struct Rank;
+struct RankBuilder;
+
+struct Range;
+struct RangeBuilder;
+
+struct Reciprocal;
+struct ReciprocalBuilder;
+
+struct RealDiv;
+struct RealDivBuilder;
+
+struct ReduceFusion;
+struct ReduceFusionBuilder;
+
+struct Reshape;
+struct ReshapeBuilder;
+
+struct Resize;
+struct ResizeBuilder;
+
+struct ReverseSequence;
+struct ReverseSequenceBuilder;
+
+struct ReverseV2;
+struct ReverseV2Builder;
+
+struct Rfft;
+struct RfftBuilder;
+
+struct ROIPooling;
+struct ROIPoolingBuilder;
+
+struct Round;
+struct RoundBuilder;
+
+struct Rsqrt;
+struct RsqrtBuilder;
+
+struct QuantDTypeCast;
+struct QuantDTypeCastBuilder;
+
+struct ScaleFusion;
+struct ScaleFusionBuilder;
+
+struct ScatterNd;
+struct ScatterNdBuilder;
+
+struct SGD;
+struct SGDBuilder;
+
+struct Shape;
+struct ShapeBuilder;
+
+struct SigmoidCrossEntropyWithLogits;
+struct SigmoidCrossEntropyWithLogitsBuilder;
+
+struct SigmoidCrossEntropyWithLogitsGrad;
+struct SigmoidCrossEntropyWithLogitsGradBuilder;
+
+struct Sin;
+struct SinBuilder;
+
+struct SkipGram;
+struct SkipGramBuilder;
+
+struct SliceFusion;
+struct SliceFusionBuilder;
+
+struct SmoothL1Loss;
+struct SmoothL1LossBuilder;
+
+struct SmoothL1LossGrad;
+struct SmoothL1LossGradBuilder;
+
+struct Softmax;
+struct SoftmaxBuilder;
+
+struct SoftmaxCrossEntropyWithLogits;
+struct SoftmaxCrossEntropyWithLogitsBuilder;
+
+struct SpaceToBatch;
+struct SpaceToBatchBuilder;
+
+struct SpaceToBatchND;
+struct SpaceToBatchNDBuilder;
+
+struct SpaceToDepth;
+struct SpaceToDepthBuilder;
+
+struct SparseSoftmaxCrossEntropyWithLogits;
+struct SparseSoftmaxCrossEntropyWithLogitsBuilder;
+
+struct SparseToDense;
+struct SparseToDenseBuilder;
+
+struct Split;
+struct SplitBuilder;
+
+struct Sqrt;
+struct SqrtBuilder;
+
+struct Squeeze;
+struct SqueezeBuilder;
+
+struct Square;
+struct SquareBuilder;
+
+struct SquaredDifference;
+struct SquaredDifferenceBuilder;
+
+struct Stack;
+struct StackBuilder;
+
+struct StridedSlice;
+struct StridedSliceBuilder;
+
+struct SubFusion;
+struct SubFusionBuilder;
+
+struct SubGrad;
+struct SubGradBuilder;
+
+struct Switch;
+struct SwitchBuilder;
+
+struct TensorListFromTensor;
+struct TensorListFromTensorBuilder;
+
+struct TensorListGetItem;
+struct TensorListGetItemBuilder;
+
+struct TensorListReserve;
+struct TensorListReserveBuilder;
+
+struct TensorListSetItem;
+struct TensorListSetItemBuilder;
+
+struct TensorListStack;
+struct TensorListStackBuilder;
+
+struct TileFusion;
+struct TileFusionBuilder;
+
+struct TopKFusion;
+struct TopKFusionBuilder;
+
+struct Transpose;
+struct TransposeBuilder;
+
+struct Unique;
+struct UniqueBuilder;
+
+struct UnsortedSegmentSum;
+struct UnsortedSegmentSumBuilder;
+
+struct Unsqueeze;
+struct UnsqueezeBuilder;
+
+struct Unstack;
+struct UnstackBuilder;
+
+struct Where;
+struct WhereBuilder;
+
+struct ZerosLike;
+struct ZerosLikeBuilder;
+
+struct Select;
+struct SelectBuilder;
+
+struct GRU;
+struct GRUBuilder;
+
+struct NonZero;
+struct NonZeroBuilder;
+
+struct InvertPermutation;
+struct InvertPermutationBuilder;
+
+struct Size;
+struct SizeBuilder;
+
+struct RandomStandardNormal;
+struct RandomStandardNormalBuilder;
+
+struct CropAndResize;
+struct CropAndResizeBuilder;
+
+struct Erf;
+struct ErfBuilder;
+
+struct StridedSliceGrad;
+struct StridedSliceGradBuilder;
+
+struct IsFinite;
+struct IsFiniteBuilder;
+
+struct LinSpace;
+struct LinSpaceBuilder;
+
+struct UniformReal;
+struct UniformRealBuilder;
+
+struct AbsGrad;
+struct AbsGradBuilder;
+
+struct RsqrtGrad;
+struct RsqrtGradBuilder;
+
+struct SqrtGrad;
+struct SqrtGradBuilder;
+
+struct LayerNormGrad;
+struct LayerNormGradBuilder;
+
+struct ResizeGrad;
+struct ResizeGradBuilder;
+
+struct Splice;
+struct SpliceBuilder;
+
+struct LogSoftmax;
+struct LogSoftmaxBuilder;
+
+struct Call;
+struct CallBuilder;
+
+struct CumSum;
+struct CumSumBuilder;
+
+struct Custom;
+struct CustomBuilder;
+
+struct SplitWithOverlap;
+struct SplitWithOverlapBuilder;
+
+struct GenOP;
+struct GenOPBuilder;
+
+struct RaggedRange;
+struct RaggedRangeBuilder;
+
+struct GLU;
+struct GLUBuilder;
+
+struct TensorArray;
+struct TensorArrayBuilder;
+
+struct TensorArrayRead;
+struct TensorArrayReadBuilder;
+
+struct TensorArrayWrite;
+struct TensorArrayWriteBuilder;
+
+struct Affine;
+struct AffineBuilder;
+
+struct ScatterNdUpdate;
+struct ScatterNdUpdateBuilder;
+
+enum PrimitiveType : uint8_t {
   PrimitiveType_NONE = 0,
   PrimitiveType_Abs = 1,
   PrimitiveType_Activation = 2,
@@ -446,7 +644,7 @@ enum PrimitiveType {
   PrimitiveType_Ceil = 29,
   PrimitiveType_Clip = 30,
   PrimitiveType_Concat = 31,
-  PrimitiveType_ControlDepend = 32,
+  PrimitiveType_Attention = 32,
   PrimitiveType_Conv2DBackpropFilterFusion = 33,
   PrimitiveType_Conv2DBackpropInputFusion = 34,
   PrimitiveType_Conv2DFusion = 35,
@@ -581,11 +779,11 @@ enum PrimitiveType {
   PrimitiveType_UnsortedSegmentSum = 164,
   PrimitiveType_Unsqueeze = 165,
   PrimitiveType_Unstack = 166,
-  PrimitiveType_While = 167,
+  PrimitiveType_LSTMGrad = 167,
   PrimitiveType_Where = 168,
   PrimitiveType_ZerosLike = 169,
   PrimitiveType_Select = 170,
-  PrimitiveType_If = 171,
+  PrimitiveType_ScatterNdUpdate = 171,
   PrimitiveType_GRU = 172,
   PrimitiveType_NonZero = 173,
   PrimitiveType_InvertPermutation = 174,
@@ -615,12 +813,11 @@ enum PrimitiveType {
   PrimitiveType_TensorArrayRead = 198,
   PrimitiveType_TensorArrayWrite = 199,
   PrimitiveType_Affine = 200,
-  PrimitiveType_Attention = 201,
   PrimitiveType_MIN = PrimitiveType_NONE,
-  PrimitiveType_MAX = PrimitiveType_Attention
+  PrimitiveType_MAX = PrimitiveType_Affine
 };
 
-inline const PrimitiveType (&EnumValuesPrimitiveType())[202] {
+inline const PrimitiveType (&EnumValuesPrimitiveType())[201] {
   static const PrimitiveType values[] = {
     PrimitiveType_NONE,
     PrimitiveType_Abs,
@@ -654,7 +851,7 @@ inline const PrimitiveType (&EnumValuesPrimitiveType())[202] {
     PrimitiveType_Ceil,
     PrimitiveType_Clip,
     PrimitiveType_Concat,
-    PrimitiveType_ControlDepend,
+    PrimitiveType_Attention,
     PrimitiveType_Conv2DBackpropFilterFusion,
     PrimitiveType_Conv2DBackpropInputFusion,
     PrimitiveType_Conv2DFusion,
@@ -789,11 +986,11 @@ inline const PrimitiveType (&EnumValuesPrimitiveType())[202] {
     PrimitiveType_UnsortedSegmentSum,
     PrimitiveType_Unsqueeze,
     PrimitiveType_Unstack,
-    PrimitiveType_While,
+    PrimitiveType_LSTMGrad,
     PrimitiveType_Where,
     PrimitiveType_ZerosLike,
     PrimitiveType_Select,
-    PrimitiveType_If,
+    PrimitiveType_ScatterNdUpdate,
     PrimitiveType_GRU,
     PrimitiveType_NonZero,
     PrimitiveType_InvertPermutation,
@@ -822,14 +1019,13 @@ inline const PrimitiveType (&EnumValuesPrimitiveType())[202] {
     PrimitiveType_TensorArray,
     PrimitiveType_TensorArrayRead,
     PrimitiveType_TensorArrayWrite,
-    PrimitiveType_Affine,
-    PrimitiveType_Attention
+    PrimitiveType_Affine
   };
   return values;
 }
 
 inline const char * const *EnumNamesPrimitiveType() {
-  static const char * const names[] = {
+  static const char * const names[202] = {
     "NONE",
     "Abs",
     "Activation",
@@ -862,7 +1058,7 @@ inline const char * const *EnumNamesPrimitiveType() {
     "Ceil",
     "Clip",
     "Concat",
-    "ControlDepend",
+    "Attention",
     "Conv2DBackpropFilterFusion",
     "Conv2DBackpropInputFusion",
     "Conv2DFusion",
@@ -997,11 +1193,11 @@ inline const char * const *EnumNamesPrimitiveType() {
     "UnsortedSegmentSum",
     "Unsqueeze",
     "Unstack",
-    "While",
+    "LSTMGrad",
     "Where",
     "ZerosLike",
     "Select",
-    "If",
+    "ScatterNdUpdate",
     "GRU",
     "NonZero",
     "InvertPermutation",
@@ -1031,14 +1227,13 @@ inline const char * const *EnumNamesPrimitiveType() {
     "TensorArrayRead",
     "TensorArrayWrite",
     "Affine",
-    "Attention",
     nullptr
   };
   return names;
 }
 
 inline const char *EnumNamePrimitiveType(PrimitiveType e) {
-  if (e < PrimitiveType_NONE || e > PrimitiveType_Attention) return "";
+  if (flatbuffers::IsOutRange(e, PrimitiveType_NONE, PrimitiveType_Affine)) return "";
   const size_t index = static_cast<size_t>(e);
   return EnumNamesPrimitiveType()[index];
 }
@@ -1047,814 +1242,811 @@ template<typename T> struct PrimitiveTypeTraits {
   static const PrimitiveType enum_value = PrimitiveType_NONE;
 };
 
-template<> struct PrimitiveTypeTraits<Abs> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Abs> {
   static const PrimitiveType enum_value = PrimitiveType_Abs;
 };
 
-template<> struct PrimitiveTypeTraits<Activation> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Activation> {
   static const PrimitiveType enum_value = PrimitiveType_Activation;
 };
 
-template<> struct PrimitiveTypeTraits<ActivationGrad> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::ActivationGrad> {
   static const PrimitiveType enum_value = PrimitiveType_ActivationGrad;
 };
 
-template<> struct PrimitiveTypeTraits<Adam> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Adam> {
   static const PrimitiveType enum_value = PrimitiveType_Adam;
 };
 
-template<> struct PrimitiveTypeTraits<AddFusion> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::AddFusion> {
   static const PrimitiveType enum_value = PrimitiveType_AddFusion;
 };
 
-template<> struct PrimitiveTypeTraits<AdderFusion> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::AdderFusion> {
   static const PrimitiveType enum_value = PrimitiveType_AdderFusion;
 };
 
-template<> struct PrimitiveTypeTraits<AddGrad> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::AddGrad> {
   static const PrimitiveType enum_value = PrimitiveType_AddGrad;
 };
 
-template<> struct PrimitiveTypeTraits<AddN> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::AddN> {
   static const PrimitiveType enum_value = PrimitiveType_AddN;
 };
 
-template<> struct PrimitiveTypeTraits<All> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::All> {
   static const PrimitiveType enum_value = PrimitiveType_All;
 };
 
-template<> struct PrimitiveTypeTraits<ApplyMomentum> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::ApplyMomentum> {
   static const PrimitiveType enum_value = PrimitiveType_ApplyMomentum;
 };
 
-template<> struct PrimitiveTypeTraits<ArgMaxFusion> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::ArgMaxFusion> {
   static const PrimitiveType enum_value = PrimitiveType_ArgMaxFusion;
 };
 
-template<> struct PrimitiveTypeTraits<ArgMinFusion> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::ArgMinFusion> {
   static const PrimitiveType enum_value = PrimitiveType_ArgMinFusion;
 };
 
-template<> struct PrimitiveTypeTraits<Assert> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Assert> {
   static const PrimitiveType enum_value = PrimitiveType_Assert;
 };
 
-template<> struct PrimitiveTypeTraits<Assign> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Assign> {
   static const PrimitiveType enum_value = PrimitiveType_Assign;
 };
 
-template<> struct PrimitiveTypeTraits<AssignAdd> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::AssignAdd> {
   static const PrimitiveType enum_value = PrimitiveType_AssignAdd;
 };
 
-template<> struct PrimitiveTypeTraits<AudioSpectrogram> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::AudioSpectrogram> {
   static const PrimitiveType enum_value = PrimitiveType_AudioSpectrogram;
 };
 
-template<> struct PrimitiveTypeTraits<AvgPoolFusion> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::AvgPoolFusion> {
   static const PrimitiveType enum_value = PrimitiveType_AvgPoolFusion;
 };
 
-template<> struct PrimitiveTypeTraits<AvgPoolGrad> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::AvgPoolGrad> {
   static const PrimitiveType enum_value = PrimitiveType_AvgPoolGrad;
 };
 
-template<> struct PrimitiveTypeTraits<BatchNorm> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::BatchNorm> {
   static const PrimitiveType enum_value = PrimitiveType_BatchNorm;
 };
 
-template<> struct PrimitiveTypeTraits<BatchNormGrad> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::BatchNormGrad> {
   static const PrimitiveType enum_value = PrimitiveType_BatchNormGrad;
 };
 
-template<> struct PrimitiveTypeTraits<BatchToSpace> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::BatchToSpace> {
   static const PrimitiveType enum_value = PrimitiveType_BatchToSpace;
 };
 
-template<> struct PrimitiveTypeTraits<BatchToSpaceND> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::BatchToSpaceND> {
   static const PrimitiveType enum_value = PrimitiveType_BatchToSpaceND;
 };
 
-template<> struct PrimitiveTypeTraits<BiasAdd> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::BiasAdd> {
   static const PrimitiveType enum_value = PrimitiveType_BiasAdd;
 };
 
-template<> struct PrimitiveTypeTraits<BinaryCrossEntropy> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::BinaryCrossEntropy> {
   static const PrimitiveType enum_value = PrimitiveType_BinaryCrossEntropy;
 };
 
-template<> struct PrimitiveTypeTraits<BinaryCrossEntropyGrad> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::BinaryCrossEntropyGrad> {
   static const PrimitiveType enum_value = PrimitiveType_BinaryCrossEntropyGrad;
 };
 
-template<> struct PrimitiveTypeTraits<BiasAddGrad> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::BiasAddGrad> {
   static const PrimitiveType enum_value = PrimitiveType_BiasAddGrad;
 };
 
-template<> struct PrimitiveTypeTraits<BroadcastTo> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::BroadcastTo> {
   static const PrimitiveType enum_value = PrimitiveType_BroadcastTo;
 };
 
-template<> struct PrimitiveTypeTraits<Cast> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Cast> {
   static const PrimitiveType enum_value = PrimitiveType_Cast;
 };
 
-template<> struct PrimitiveTypeTraits<Ceil> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Ceil> {
   static const PrimitiveType enum_value = PrimitiveType_Ceil;
 };
 
-template<> struct PrimitiveTypeTraits<Clip> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Clip> {
   static const PrimitiveType enum_value = PrimitiveType_Clip;
 };
 
-template<> struct PrimitiveTypeTraits<Concat> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Concat> {
   static const PrimitiveType enum_value = PrimitiveType_Concat;
 };
 
-template<> struct PrimitiveTypeTraits<ControlDepend> {
-  static const PrimitiveType enum_value = PrimitiveType_ControlDepend;
+template<> struct PrimitiveTypeTraits<mindspore::schema::Attention> {
+  static const PrimitiveType enum_value = PrimitiveType_Attention;
 };
 
-template<> struct PrimitiveTypeTraits<Conv2DBackpropFilterFusion> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Conv2DBackpropFilterFusion> {
   static const PrimitiveType enum_value = PrimitiveType_Conv2DBackpropFilterFusion;
 };
 
-template<> struct PrimitiveTypeTraits<Conv2DBackpropInputFusion> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Conv2DBackpropInputFusion> {
   static const PrimitiveType enum_value = PrimitiveType_Conv2DBackpropInputFusion;
 };
 
-template<> struct PrimitiveTypeTraits<Conv2DFusion> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Conv2DFusion> {
   static const PrimitiveType enum_value = PrimitiveType_Conv2DFusion;
 };
 
-template<> struct PrimitiveTypeTraits<Conv2dTransposeFusion> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Conv2dTransposeFusion> {
   static const PrimitiveType enum_value = PrimitiveType_Conv2dTransposeFusion;
 };
 
-template<> struct PrimitiveTypeTraits<Cos> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Cos> {
   static const PrimitiveType enum_value = PrimitiveType_Cos;
 };
 
-template<> struct PrimitiveTypeTraits<ConstantOfShape> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::ConstantOfShape> {
   static const PrimitiveType enum_value = PrimitiveType_ConstantOfShape;
 };
 
-template<> struct PrimitiveTypeTraits<Crop> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Crop> {
   static const PrimitiveType enum_value = PrimitiveType_Crop;
 };
 
-template<> struct PrimitiveTypeTraits<CustomExtractFeatures> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::CustomExtractFeatures> {
   static const PrimitiveType enum_value = PrimitiveType_CustomExtractFeatures;
 };
 
-template<> struct PrimitiveTypeTraits<CustomNormalize> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::CustomNormalize> {
   static const PrimitiveType enum_value = PrimitiveType_CustomNormalize;
 };
 
-template<> struct PrimitiveTypeTraits<CustomPredict> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::CustomPredict> {
   static const PrimitiveType enum_value = PrimitiveType_CustomPredict;
 };
 
-template<> struct PrimitiveTypeTraits<DeConv2DGradFilter> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::DeConv2DGradFilter> {
   static const PrimitiveType enum_value = PrimitiveType_DeConv2DGradFilter;
 };
 
-template<> struct PrimitiveTypeTraits<Depend> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Depend> {
   static const PrimitiveType enum_value = PrimitiveType_Depend;
 };
 
-template<> struct PrimitiveTypeTraits<DepthToSpace> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::DepthToSpace> {
   static const PrimitiveType enum_value = PrimitiveType_DepthToSpace;
 };
 
-template<> struct PrimitiveTypeTraits<DetectionPostProcess> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::DetectionPostProcess> {
   static const PrimitiveType enum_value = PrimitiveType_DetectionPostProcess;
 };
 
-template<> struct PrimitiveTypeTraits<DivFusion> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::DivFusion> {
   static const PrimitiveType enum_value = PrimitiveType_DivFusion;
 };
 
-template<> struct PrimitiveTypeTraits<DivGrad> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::DivGrad> {
   static const PrimitiveType enum_value = PrimitiveType_DivGrad;
 };
 
-template<> struct PrimitiveTypeTraits<Dropout> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Dropout> {
   static const PrimitiveType enum_value = PrimitiveType_Dropout;
 };
 
-template<> struct PrimitiveTypeTraits<DropoutGrad> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::DropoutGrad> {
   static const PrimitiveType enum_value = PrimitiveType_DropoutGrad;
 };
 
-template<> struct PrimitiveTypeTraits<Elu> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Elu> {
   static const PrimitiveType enum_value = PrimitiveType_Elu;
 };
 
-template<> struct PrimitiveTypeTraits<Eltwise> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Eltwise> {
   static const PrimitiveType enum_value = PrimitiveType_Eltwise;
 };
 
-template<> struct PrimitiveTypeTraits<Equal> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Equal> {
   static const PrimitiveType enum_value = PrimitiveType_Equal;
 };
 
-template<> struct PrimitiveTypeTraits<EmbeddingLookupFusion> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::EmbeddingLookupFusion> {
   static const PrimitiveType enum_value = PrimitiveType_EmbeddingLookupFusion;
 };
 
-template<> struct PrimitiveTypeTraits<ExpFusion> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::ExpFusion> {
   static const PrimitiveType enum_value = PrimitiveType_ExpFusion;
 };
 
-template<> struct PrimitiveTypeTraits<ExpandDims> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::ExpandDims> {
   static const PrimitiveType enum_value = PrimitiveType_ExpandDims;
 };
 
-template<> struct PrimitiveTypeTraits<FakeQuantWithMinMaxVars> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::FakeQuantWithMinMaxVars> {
   static const PrimitiveType enum_value = PrimitiveType_FakeQuantWithMinMaxVars;
 };
 
-template<> struct PrimitiveTypeTraits<FakeQuantWithMinMaxVarsPerChannel> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::FakeQuantWithMinMaxVarsPerChannel> {
   static const PrimitiveType enum_value = PrimitiveType_FakeQuantWithMinMaxVarsPerChannel;
 };
 
-template<> struct PrimitiveTypeTraits<FftReal> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::FftReal> {
   static const PrimitiveType enum_value = PrimitiveType_FftReal;
 };
 
-template<> struct PrimitiveTypeTraits<FftImag> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::FftImag> {
   static const PrimitiveType enum_value = PrimitiveType_FftImag;
 };
 
-template<> struct PrimitiveTypeTraits<Flatten> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Flatten> {
   static const PrimitiveType enum_value = PrimitiveType_Flatten;
 };
 
-template<> struct PrimitiveTypeTraits<FlattenGrad> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::FlattenGrad> {
   static const PrimitiveType enum_value = PrimitiveType_FlattenGrad;
 };
 
-template<> struct PrimitiveTypeTraits<Floor> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Floor> {
   static const PrimitiveType enum_value = PrimitiveType_Floor;
 };
 
-template<> struct PrimitiveTypeTraits<FloorDiv> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::FloorDiv> {
   static const PrimitiveType enum_value = PrimitiveType_FloorDiv;
 };
 
-template<> struct PrimitiveTypeTraits<FloorMod> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::FloorMod> {
   static const PrimitiveType enum_value = PrimitiveType_FloorMod;
 };
 
-template<> struct PrimitiveTypeTraits<Fill> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Fill> {
   static const PrimitiveType enum_value = PrimitiveType_Fill;
 };
 
-template<> struct PrimitiveTypeTraits<FullConnection> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::FullConnection> {
   static const PrimitiveType enum_value = PrimitiveType_FullConnection;
 };
 
-template<> struct PrimitiveTypeTraits<FusedBatchNorm> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::FusedBatchNorm> {
   static const PrimitiveType enum_value = PrimitiveType_FusedBatchNorm;
 };
 
-template<> struct PrimitiveTypeTraits<Gather> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Gather> {
   static const PrimitiveType enum_value = PrimitiveType_Gather;
 };
 
-template<> struct PrimitiveTypeTraits<GatherNd> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::GatherNd> {
   static const PrimitiveType enum_value = PrimitiveType_GatherNd;
 };
 
-template<> struct PrimitiveTypeTraits<Greater> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Greater> {
   static const PrimitiveType enum_value = PrimitiveType_Greater;
 };
 
-template<> struct PrimitiveTypeTraits<GreaterEqual> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::GreaterEqual> {
   static const PrimitiveType enum_value = PrimitiveType_GreaterEqual;
 };
 
-template<> struct PrimitiveTypeTraits<HashtableLookup> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::HashtableLookup> {
   static const PrimitiveType enum_value = PrimitiveType_HashtableLookup;
 };
 
-template<> struct PrimitiveTypeTraits<InstanceNorm> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::InstanceNorm> {
   static const PrimitiveType enum_value = PrimitiveType_InstanceNorm;
 };
 
-template<> struct PrimitiveTypeTraits<LayerNormFusion> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::LayerNormFusion> {
   static const PrimitiveType enum_value = PrimitiveType_LayerNormFusion;
 };
 
-template<> struct PrimitiveTypeTraits<LeakyRelu> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::LeakyRelu> {
   static const PrimitiveType enum_value = PrimitiveType_LeakyRelu;
 };
 
-template<> struct PrimitiveTypeTraits<Less> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Less> {
   static const PrimitiveType enum_value = PrimitiveType_Less;
 };
 
-template<> struct PrimitiveTypeTraits<LessEqual> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::LessEqual> {
   static const PrimitiveType enum_value = PrimitiveType_LessEqual;
 };
 
-template<> struct PrimitiveTypeTraits<Log> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Log> {
   static const PrimitiveType enum_value = PrimitiveType_Log;
 };
 
-template<> struct PrimitiveTypeTraits<LogGrad> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::LogGrad> {
   static const PrimitiveType enum_value = PrimitiveType_LogGrad;
 };
 
-template<> struct PrimitiveTypeTraits<LogicalAnd> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::LogicalAnd> {
   static const PrimitiveType enum_value = PrimitiveType_LogicalAnd;
 };
 
-template<> struct PrimitiveTypeTraits<LogicalNot> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::LogicalNot> {
   static const PrimitiveType enum_value = PrimitiveType_LogicalNot;
 };
 
-template<> struct PrimitiveTypeTraits<LogicalOr> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::LogicalOr> {
   static const PrimitiveType enum_value = PrimitiveType_LogicalOr;
 };
 
-template<> struct PrimitiveTypeTraits<LpNormalization> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::LpNormalization> {
   static const PrimitiveType enum_value = PrimitiveType_LpNormalization;
 };
 
-template<> struct PrimitiveTypeTraits<LRN> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::LRN> {
   static const PrimitiveType enum_value = PrimitiveType_LRN;
 };
 
-template<> struct PrimitiveTypeTraits<LshProjection> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::LshProjection> {
   static const PrimitiveType enum_value = PrimitiveType_LshProjection;
 };
 
-template<> struct PrimitiveTypeTraits<LSTM> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::LSTM> {
   static const PrimitiveType enum_value = PrimitiveType_LSTM;
 };
 
-template<> struct PrimitiveTypeTraits<L2NormalizeFusion> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::L2NormalizeFusion> {
   static const PrimitiveType enum_value = PrimitiveType_L2NormalizeFusion;
 };
 
-template<> struct PrimitiveTypeTraits<MatMul> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::MatMul> {
   static const PrimitiveType enum_value = PrimitiveType_MatMul;
 };
 
-template<> struct PrimitiveTypeTraits<Maximum> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Maximum> {
   static const PrimitiveType enum_value = PrimitiveType_Maximum;
 };
 
-template<> struct PrimitiveTypeTraits<MaximumGrad> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::MaximumGrad> {
   static const PrimitiveType enum_value = PrimitiveType_MaximumGrad;
 };
 
-template<> struct PrimitiveTypeTraits<MaxPoolFusion> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::MaxPoolFusion> {
   static const PrimitiveType enum_value = PrimitiveType_MaxPoolFusion;
 };
 
-template<> struct PrimitiveTypeTraits<MaxPoolGrad> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::MaxPoolGrad> {
   static const PrimitiveType enum_value = PrimitiveType_MaxPoolGrad;
 };
 
-template<> struct PrimitiveTypeTraits<Merge> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Merge> {
   static const PrimitiveType enum_value = PrimitiveType_Merge;
 };
 
-template<> struct PrimitiveTypeTraits<Mfcc> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Mfcc> {
   static const PrimitiveType enum_value = PrimitiveType_Mfcc;
 };
 
-template<> struct PrimitiveTypeTraits<Minimum> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Minimum> {
   static const PrimitiveType enum_value = PrimitiveType_Minimum;
 };
 
-template<> struct PrimitiveTypeTraits<MinimumGrad> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::MinimumGrad> {
   static const PrimitiveType enum_value = PrimitiveType_MinimumGrad;
 };
 
-template<> struct PrimitiveTypeTraits<Mod> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Mod> {
   static const PrimitiveType enum_value = PrimitiveType_Mod;
 };
 
-template<> struct PrimitiveTypeTraits<MulFusion> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::MulFusion> {
   static const PrimitiveType enum_value = PrimitiveType_MulFusion;
 };
 
-template<> struct PrimitiveTypeTraits<MulGrad> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::MulGrad> {
   static const PrimitiveType enum_value = PrimitiveType_MulGrad;
 };
 
-template<> struct PrimitiveTypeTraits<Neg> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Neg> {
   static const PrimitiveType enum_value = PrimitiveType_Neg;
 };
 
-template<> struct PrimitiveTypeTraits<NegGrad> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::NegGrad> {
   static const PrimitiveType enum_value = PrimitiveType_NegGrad;
 };
 
-template<> struct PrimitiveTypeTraits<NotEqual> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::NotEqual> {
   static const PrimitiveType enum_value = PrimitiveType_NotEqual;
 };
 
-template<> struct PrimitiveTypeTraits<NonMaxSuppression> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::NonMaxSuppression> {
   static const PrimitiveType enum_value = PrimitiveType_NonMaxSuppression;
 };
 
-template<> struct PrimitiveTypeTraits<OneHot> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::OneHot> {
   static const PrimitiveType enum_value = PrimitiveType_OneHot;
 };
 
-template<> struct PrimitiveTypeTraits<OnesLike> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::OnesLike> {
   static const PrimitiveType enum_value = PrimitiveType_OnesLike;
 };
 
-template<> struct PrimitiveTypeTraits<PadFusion> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::PadFusion> {
   static const PrimitiveType enum_value = PrimitiveType_PadFusion;
 };
 
-template<> struct PrimitiveTypeTraits<PartialFusion> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::PartialFusion> {
   static const PrimitiveType enum_value = PrimitiveType_PartialFusion;
 };
 
-template<> struct PrimitiveTypeTraits<PowerGrad> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::PowerGrad> {
   static const PrimitiveType enum_value = PrimitiveType_PowerGrad;
 };
 
-template<> struct PrimitiveTypeTraits<PowFusion> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::PowFusion> {
   static const PrimitiveType enum_value = PrimitiveType_PowFusion;
 };
 
-template<> struct PrimitiveTypeTraits<PriorBox> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::PriorBox> {
   static const PrimitiveType enum_value = PrimitiveType_PriorBox;
 };
 
-template<> struct PrimitiveTypeTraits<PReLUFusion> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::PReLUFusion> {
   static const PrimitiveType enum_value = PrimitiveType_PReLUFusion;
 };
 
-template<> struct PrimitiveTypeTraits<QuantDTypeCast> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::QuantDTypeCast> {
   static const PrimitiveType enum_value = PrimitiveType_QuantDTypeCast;
 };
 
-template<> struct PrimitiveTypeTraits<Rank> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Rank> {
   static const PrimitiveType enum_value = PrimitiveType_Rank;
 };
 
-template<> struct PrimitiveTypeTraits<Range> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Range> {
   static const PrimitiveType enum_value = PrimitiveType_Range;
 };
 
-template<> struct PrimitiveTypeTraits<Reciprocal> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Reciprocal> {
   static const PrimitiveType enum_value = PrimitiveType_Reciprocal;
 };
 
-template<> struct PrimitiveTypeTraits<RealDiv> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::RealDiv> {
   static const PrimitiveType enum_value = PrimitiveType_RealDiv;
 };
 
-template<> struct PrimitiveTypeTraits<ReduceFusion> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::ReduceFusion> {
   static const PrimitiveType enum_value = PrimitiveType_ReduceFusion;
 };
 
-template<> struct PrimitiveTypeTraits<Reshape> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Reshape> {
   static const PrimitiveType enum_value = PrimitiveType_Reshape;
 };
 
-template<> struct PrimitiveTypeTraits<Resize> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Resize> {
   static const PrimitiveType enum_value = PrimitiveType_Resize;
 };
 
-template<> struct PrimitiveTypeTraits<ReverseSequence> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::ReverseSequence> {
   static const PrimitiveType enum_value = PrimitiveType_ReverseSequence;
 };
 
-template<> struct PrimitiveTypeTraits<ReverseV2> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::ReverseV2> {
   static const PrimitiveType enum_value = PrimitiveType_ReverseV2;
 };
 
-template<> struct PrimitiveTypeTraits<Rfft> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Rfft> {
   static const PrimitiveType enum_value = PrimitiveType_Rfft;
 };
 
-template<> struct PrimitiveTypeTraits<ROIPooling> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::ROIPooling> {
   static const PrimitiveType enum_value = PrimitiveType_ROIPooling;
 };
 
-template<> struct PrimitiveTypeTraits<Round> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Round> {
   static const PrimitiveType enum_value = PrimitiveType_Round;
 };
 
-template<> struct PrimitiveTypeTraits<Rsqrt> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Rsqrt> {
   static const PrimitiveType enum_value = PrimitiveType_Rsqrt;
 };
 
-template<> struct PrimitiveTypeTraits<ScaleFusion> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::ScaleFusion> {
   static const PrimitiveType enum_value = PrimitiveType_ScaleFusion;
 };
 
-template<> struct PrimitiveTypeTraits<ScatterNd> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::ScatterNd> {
   static const PrimitiveType enum_value = PrimitiveType_ScatterNd;
 };
 
-template<> struct PrimitiveTypeTraits<SGD> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::SGD> {
   static const PrimitiveType enum_value = PrimitiveType_SGD;
 };
 
-template<> struct PrimitiveTypeTraits<Shape> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Shape> {
   static const PrimitiveType enum_value = PrimitiveType_Shape;
 };
 
-template<> struct PrimitiveTypeTraits<SigmoidCrossEntropyWithLogits> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::SigmoidCrossEntropyWithLogits> {
   static const PrimitiveType enum_value = PrimitiveType_SigmoidCrossEntropyWithLogits;
 };
 
-template<> struct PrimitiveTypeTraits<SigmoidCrossEntropyWithLogitsGrad> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::SigmoidCrossEntropyWithLogitsGrad> {
   static const PrimitiveType enum_value = PrimitiveType_SigmoidCrossEntropyWithLogitsGrad;
 };
 
-template<> struct PrimitiveTypeTraits<Sin> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Sin> {
   static const PrimitiveType enum_value = PrimitiveType_Sin;
 };
 
-template<> struct PrimitiveTypeTraits<SkipGram> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::SkipGram> {
   static const PrimitiveType enum_value = PrimitiveType_SkipGram;
 };
 
-template<> struct PrimitiveTypeTraits<SliceFusion> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::SliceFusion> {
   static const PrimitiveType enum_value = PrimitiveType_SliceFusion;
 };
 
-template<> struct PrimitiveTypeTraits<SmoothL1Loss> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::SmoothL1Loss> {
   static const PrimitiveType enum_value = PrimitiveType_SmoothL1Loss;
 };
 
-template<> struct PrimitiveTypeTraits<SmoothL1LossGrad> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::SmoothL1LossGrad> {
   static const PrimitiveType enum_value = PrimitiveType_SmoothL1LossGrad;
 };
 
-template<> struct PrimitiveTypeTraits<Softmax> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Softmax> {
   static const PrimitiveType enum_value = PrimitiveType_Softmax;
 };
 
-template<> struct PrimitiveTypeTraits<SoftmaxCrossEntropyWithLogits> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::SoftmaxCrossEntropyWithLogits> {
   static const PrimitiveType enum_value = PrimitiveType_SoftmaxCrossEntropyWithLogits;
 };
 
-template<> struct PrimitiveTypeTraits<SpaceToBatch> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::SpaceToBatch> {
   static const PrimitiveType enum_value = PrimitiveType_SpaceToBatch;
 };
 
-template<> struct PrimitiveTypeTraits<SpaceToBatchND> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::SpaceToBatchND> {
   static const PrimitiveType enum_value = PrimitiveType_SpaceToBatchND;
 };
 
-template<> struct PrimitiveTypeTraits<SpaceToDepth> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::SpaceToDepth> {
   static const PrimitiveType enum_value = PrimitiveType_SpaceToDepth;
 };
 
-template<> struct PrimitiveTypeTraits<SparseSoftmaxCrossEntropyWithLogits> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::SparseSoftmaxCrossEntropyWithLogits> {
   static const PrimitiveType enum_value = PrimitiveType_SparseSoftmaxCrossEntropyWithLogits;
 };
 
-template<> struct PrimitiveTypeTraits<SparseToDense> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::SparseToDense> {
   static const PrimitiveType enum_value = PrimitiveType_SparseToDense;
 };
 
-template<> struct PrimitiveTypeTraits<Split> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Split> {
   static const PrimitiveType enum_value = PrimitiveType_Split;
 };
 
-template<> struct PrimitiveTypeTraits<Sqrt> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Sqrt> {
   static const PrimitiveType enum_value = PrimitiveType_Sqrt;
 };
 
-template<> struct PrimitiveTypeTraits<Squeeze> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Squeeze> {
   static const PrimitiveType enum_value = PrimitiveType_Squeeze;
 };
 
-template<> struct PrimitiveTypeTraits<Square> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Square> {
   static const PrimitiveType enum_value = PrimitiveType_Square;
 };
 
-template<> struct PrimitiveTypeTraits<SquaredDifference> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::SquaredDifference> {
   static const PrimitiveType enum_value = PrimitiveType_SquaredDifference;
 };
 
-template<> struct PrimitiveTypeTraits<Stack> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Stack> {
   static const PrimitiveType enum_value = PrimitiveType_Stack;
 };
 
-template<> struct PrimitiveTypeTraits<StridedSlice> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::StridedSlice> {
   static const PrimitiveType enum_value = PrimitiveType_StridedSlice;
 };
 
-template<> struct PrimitiveTypeTraits<SubFusion> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::SubFusion> {
   static const PrimitiveType enum_value = PrimitiveType_SubFusion;
 };
 
-template<> struct PrimitiveTypeTraits<SubGrad> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::SubGrad> {
   static const PrimitiveType enum_value = PrimitiveType_SubGrad;
 };
 
-template<> struct PrimitiveTypeTraits<Switch> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Switch> {
   static const PrimitiveType enum_value = PrimitiveType_Switch;
 };
 
-template<> struct PrimitiveTypeTraits<TensorListFromTensor> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::TensorListFromTensor> {
   static const PrimitiveType enum_value = PrimitiveType_TensorListFromTensor;
 };
 
-template<> struct PrimitiveTypeTraits<TensorListGetItem> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::TensorListGetItem> {
   static const PrimitiveType enum_value = PrimitiveType_TensorListGetItem;
 };
 
-template<> struct PrimitiveTypeTraits<TensorListReserve> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::TensorListReserve> {
   static const PrimitiveType enum_value = PrimitiveType_TensorListReserve;
 };
 
-template<> struct PrimitiveTypeTraits<TensorListSetItem> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::TensorListSetItem> {
   static const PrimitiveType enum_value = PrimitiveType_TensorListSetItem;
 };
 
-template<> struct PrimitiveTypeTraits<TensorListStack> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::TensorListStack> {
   static const PrimitiveType enum_value = PrimitiveType_TensorListStack;
 };
 
-template<> struct PrimitiveTypeTraits<TileFusion> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::TileFusion> {
   static const PrimitiveType enum_value = PrimitiveType_TileFusion;
 };
 
-template<> struct PrimitiveTypeTraits<TopKFusion> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::TopKFusion> {
   static const PrimitiveType enum_value = PrimitiveType_TopKFusion;
 };
 
-template<> struct PrimitiveTypeTraits<Transpose> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Transpose> {
   static const PrimitiveType enum_value = PrimitiveType_Transpose;
 };
 
-template<> struct PrimitiveTypeTraits<Unique> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Unique> {
   static const PrimitiveType enum_value = PrimitiveType_Unique;
 };
 
-template<> struct PrimitiveTypeTraits<UnsortedSegmentSum> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::UnsortedSegmentSum> {
   static const PrimitiveType enum_value = PrimitiveType_UnsortedSegmentSum;
 };
 
-template<> struct PrimitiveTypeTraits<Unsqueeze> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Unsqueeze> {
   static const PrimitiveType enum_value = PrimitiveType_Unsqueeze;
 };
 
-template<> struct PrimitiveTypeTraits<Unstack> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Unstack> {
   static const PrimitiveType enum_value = PrimitiveType_Unstack;
 };
 
-template<> struct PrimitiveTypeTraits<While> {
-  static const PrimitiveType enum_value = PrimitiveType_While;
+template<> struct PrimitiveTypeTraits<mindspore::schema::LSTMGrad> {
+  static const PrimitiveType enum_value = PrimitiveType_LSTMGrad;
 };
 
-template<> struct PrimitiveTypeTraits<Where> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Where> {
   static const PrimitiveType enum_value = PrimitiveType_Where;
 };
 
-template<> struct PrimitiveTypeTraits<ZerosLike> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::ZerosLike> {
   static const PrimitiveType enum_value = PrimitiveType_ZerosLike;
 };
 
-template<> struct PrimitiveTypeTraits<Select> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Select> {
   static const PrimitiveType enum_value = PrimitiveType_Select;
 };
 
-template<> struct PrimitiveTypeTraits<If> {
-  static const PrimitiveType enum_value = PrimitiveType_If;
+template<> struct PrimitiveTypeTraits<mindspore::schema::ScatterNdUpdate> {
+  static const PrimitiveType enum_value = PrimitiveType_ScatterNdUpdate;
 };
 
-template<> struct PrimitiveTypeTraits<GRU> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::GRU> {
   static const PrimitiveType enum_value = PrimitiveType_GRU;
 };
 
-template<> struct PrimitiveTypeTraits<NonZero> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::NonZero> {
   static const PrimitiveType enum_value = PrimitiveType_NonZero;
 };
 
-template<> struct PrimitiveTypeTraits<InvertPermutation> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::InvertPermutation> {
   static const PrimitiveType enum_value = PrimitiveType_InvertPermutation;
 };
 
-template<> struct PrimitiveTypeTraits<Size> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Size> {
   static const PrimitiveType enum_value = PrimitiveType_Size;
 };
 
-template<> struct PrimitiveTypeTraits<RandomStandardNormal> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::RandomStandardNormal> {
   static const PrimitiveType enum_value = PrimitiveType_RandomStandardNormal;
 };
 
-template<> struct PrimitiveTypeTraits<CropAndResize> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::CropAndResize> {
   static const PrimitiveType enum_value = PrimitiveType_CropAndResize;
 };
 
-template<> struct PrimitiveTypeTraits<Erf> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Erf> {
   static const PrimitiveType enum_value = PrimitiveType_Erf;
 };
 
-template<> struct PrimitiveTypeTraits<StridedSliceGrad> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::StridedSliceGrad> {
   static const PrimitiveType enum_value = PrimitiveType_StridedSliceGrad;
 };
 
-template<> struct PrimitiveTypeTraits<IsFinite> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::IsFinite> {
   static const PrimitiveType enum_value = PrimitiveType_IsFinite;
 };
 
-template<> struct PrimitiveTypeTraits<LinSpace> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::LinSpace> {
   static const PrimitiveType enum_value = PrimitiveType_LinSpace;
 };
 
-template<> struct PrimitiveTypeTraits<UniformReal> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::UniformReal> {
   static const PrimitiveType enum_value = PrimitiveType_UniformReal;
 };
 
-template<> struct PrimitiveTypeTraits<AbsGrad> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::AbsGrad> {
   static const PrimitiveType enum_value = PrimitiveType_AbsGrad;
 };
 
-template<> struct PrimitiveTypeTraits<RsqrtGrad> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::RsqrtGrad> {
   static const PrimitiveType enum_value = PrimitiveType_RsqrtGrad;
 };
 
-template<> struct PrimitiveTypeTraits<SqrtGrad> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::SqrtGrad> {
   static const PrimitiveType enum_value = PrimitiveType_SqrtGrad;
 };
 
-template<> struct PrimitiveTypeTraits<LayerNormGrad> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::LayerNormGrad> {
   static const PrimitiveType enum_value = PrimitiveType_LayerNormGrad;
 };
 
-template<> struct PrimitiveTypeTraits<ResizeGrad> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::ResizeGrad> {
   static const PrimitiveType enum_value = PrimitiveType_ResizeGrad;
 };
 
-template<> struct PrimitiveTypeTraits<Splice> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Splice> {
   static const PrimitiveType enum_value = PrimitiveType_Splice;
 };
 
-template<> struct PrimitiveTypeTraits<LogSoftmax> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::LogSoftmax> {
   static const PrimitiveType enum_value = PrimitiveType_LogSoftmax;
 };
 
-template<> struct PrimitiveTypeTraits<Call> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Call> {
   static const PrimitiveType enum_value = PrimitiveType_Call;
 };
 
-template<> struct PrimitiveTypeTraits<Custom> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Custom> {
   static const PrimitiveType enum_value = PrimitiveType_Custom;
 };
 
-template<> struct PrimitiveTypeTraits<CumSum> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::CumSum> {
   static const PrimitiveType enum_value = PrimitiveType_CumSum;
 };
 
-template<> struct PrimitiveTypeTraits<SplitWithOverlap> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::SplitWithOverlap> {
   static const PrimitiveType enum_value = PrimitiveType_SplitWithOverlap;
 };
 
-template<> struct PrimitiveTypeTraits<GenOP> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::GenOP> {
   static const PrimitiveType enum_value = PrimitiveType_GenOP;
 };
 
-template<> struct PrimitiveTypeTraits<RaggedRange> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::RaggedRange> {
   static const PrimitiveType enum_value = PrimitiveType_RaggedRange;
 };
 
-template<> struct PrimitiveTypeTraits<GLU> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::GLU> {
   static const PrimitiveType enum_value = PrimitiveType_GLU;
 };
 
-template<> struct PrimitiveTypeTraits<TensorArray> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::TensorArray> {
   static const PrimitiveType enum_value = PrimitiveType_TensorArray;
 };
 
-template<> struct PrimitiveTypeTraits<TensorArrayRead> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::TensorArrayRead> {
   static const PrimitiveType enum_value = PrimitiveType_TensorArrayRead;
 };
 
-template<> struct PrimitiveTypeTraits<TensorArrayWrite> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::TensorArrayWrite> {
   static const PrimitiveType enum_value = PrimitiveType_TensorArrayWrite;
 };
 
-template<> struct PrimitiveTypeTraits<Affine> {
+template<> struct PrimitiveTypeTraits<mindspore::schema::Affine> {
   static const PrimitiveType enum_value = PrimitiveType_Affine;
-};
-
-template<> struct PrimitiveTypeTraits<Attention> {
-  static const PrimitiveType enum_value = PrimitiveType_Attention;
 };
 
 bool VerifyPrimitiveType(flatbuffers::Verifier &verifier, const void *obj, PrimitiveType type);
 bool VerifyPrimitiveTypeVector(flatbuffers::Verifier &verifier, const flatbuffers::Vector<flatbuffers::Offset<void>> *values, const flatbuffers::Vector<uint8_t> *types);
 
 struct Abs FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef AbsBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -1862,13 +2054,13 @@ struct Abs FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct AbsBuilder {
+  typedef Abs Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit AbsBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  AbsBuilder &operator=(const AbsBuilder &);
   flatbuffers::Offset<Abs> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Abs>(end);
@@ -1883,14 +2075,16 @@ inline flatbuffers::Offset<Abs> CreateAbs(
 }
 
 struct Activation FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef ActivationBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_ACTIVATION_TYPE = 4,
     VT_ALPHA = 6,
     VT_MIN_VAL = 8,
-    VT_MAX_VAL = 10
+    VT_MAX_VAL = 10,
+    VT_APPROXIMATE = 12
   };
-  ActivationType activation_type() const {
-    return static_cast<ActivationType>(GetField<int8_t>(VT_ACTIVATION_TYPE, 0));
+  mindspore::schema::ActivationType activation_type() const {
+    return static_cast<mindspore::schema::ActivationType>(GetField<int8_t>(VT_ACTIVATION_TYPE, 0));
   }
   float alpha() const {
     return GetField<float>(VT_ALPHA, 0.0f);
@@ -1901,20 +2095,25 @@ struct Activation FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   float max_val() const {
     return GetField<float>(VT_MAX_VAL, 0.0f);
   }
+  bool approximate() const {
+    return GetField<uint8_t>(VT_APPROXIMATE, 0) != 0;
+  }
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            VerifyField<int8_t>(verifier, VT_ACTIVATION_TYPE) &&
            VerifyField<float>(verifier, VT_ALPHA) &&
            VerifyField<float>(verifier, VT_MIN_VAL) &&
            VerifyField<float>(verifier, VT_MAX_VAL) &&
+           VerifyField<uint8_t>(verifier, VT_APPROXIMATE) &&
            verifier.EndTable();
   }
 };
 
 struct ActivationBuilder {
+  typedef Activation Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
-  void add_activation_type(ActivationType activation_type) {
+  void add_activation_type(mindspore::schema::ActivationType activation_type) {
     fbb_.AddElement<int8_t>(Activation::VT_ACTIVATION_TYPE, static_cast<int8_t>(activation_type), 0);
   }
   void add_alpha(float alpha) {
@@ -1926,11 +2125,13 @@ struct ActivationBuilder {
   void add_max_val(float max_val) {
     fbb_.AddElement<float>(Activation::VT_MAX_VAL, max_val, 0.0f);
   }
+  void add_approximate(bool approximate) {
+    fbb_.AddElement<uint8_t>(Activation::VT_APPROXIMATE, static_cast<uint8_t>(approximate), 0);
+  }
   explicit ActivationBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  ActivationBuilder &operator=(const ActivationBuilder &);
   flatbuffers::Offset<Activation> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Activation>(end);
@@ -1940,25 +2141,28 @@ struct ActivationBuilder {
 
 inline flatbuffers::Offset<Activation> CreateActivation(
     flatbuffers::FlatBufferBuilder &_fbb,
-    ActivationType activation_type = ActivationType_NO_ACTIVATION,
+    mindspore::schema::ActivationType activation_type = mindspore::schema::ActivationType_NO_ACTIVATION,
     float alpha = 0.0f,
     float min_val = 0.0f,
-    float max_val = 0.0f) {
+    float max_val = 0.0f,
+    bool approximate = false) {
   ActivationBuilder builder_(_fbb);
   builder_.add_max_val(max_val);
   builder_.add_min_val(min_val);
   builder_.add_alpha(alpha);
+  builder_.add_approximate(approximate);
   builder_.add_activation_type(activation_type);
   return builder_.Finish();
 }
 
 struct ActivationGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef ActivationGradBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_ACTIVATION_TYPE = 4,
     VT_ALPHA = 6
   };
-  ActivationType activation_type() const {
-    return static_cast<ActivationType>(GetField<int8_t>(VT_ACTIVATION_TYPE, 0));
+  mindspore::schema::ActivationType activation_type() const {
+    return static_cast<mindspore::schema::ActivationType>(GetField<int8_t>(VT_ACTIVATION_TYPE, 0));
   }
   float alpha() const {
     return GetField<float>(VT_ALPHA, 0.0f);
@@ -1972,9 +2176,10 @@ struct ActivationGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct ActivationGradBuilder {
+  typedef ActivationGrad Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
-  void add_activation_type(ActivationType activation_type) {
+  void add_activation_type(mindspore::schema::ActivationType activation_type) {
     fbb_.AddElement<int8_t>(ActivationGrad::VT_ACTIVATION_TYPE, static_cast<int8_t>(activation_type), 0);
   }
   void add_alpha(float alpha) {
@@ -1984,7 +2189,6 @@ struct ActivationGradBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  ActivationGradBuilder &operator=(const ActivationGradBuilder &);
   flatbuffers::Offset<ActivationGrad> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<ActivationGrad>(end);
@@ -1994,7 +2198,7 @@ struct ActivationGradBuilder {
 
 inline flatbuffers::Offset<ActivationGrad> CreateActivationGrad(
     flatbuffers::FlatBufferBuilder &_fbb,
-    ActivationType activation_type = ActivationType_NO_ACTIVATION,
+    mindspore::schema::ActivationType activation_type = mindspore::schema::ActivationType_NO_ACTIVATION,
     float alpha = 0.0f) {
   ActivationGradBuilder builder_(_fbb);
   builder_.add_alpha(alpha);
@@ -2003,6 +2207,7 @@ inline flatbuffers::Offset<ActivationGrad> CreateActivationGrad(
 }
 
 struct Adam FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef AdamBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_USE_LOCKING = 4,
     VT_USE_NESTEROV = 6
@@ -2022,6 +2227,7 @@ struct Adam FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct AdamBuilder {
+  typedef Adam Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_use_locking(bool use_locking) {
@@ -2034,7 +2240,6 @@ struct AdamBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  AdamBuilder &operator=(const AdamBuilder &);
   flatbuffers::Offset<Adam> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Adam>(end);
@@ -2053,11 +2258,12 @@ inline flatbuffers::Offset<Adam> CreateAdam(
 }
 
 struct AddFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef AddFusionBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_ACTIVATION_TYPE = 4
   };
-  ActivationType activation_type() const {
-    return static_cast<ActivationType>(GetField<int8_t>(VT_ACTIVATION_TYPE, 0));
+  mindspore::schema::ActivationType activation_type() const {
+    return static_cast<mindspore::schema::ActivationType>(GetField<int8_t>(VT_ACTIVATION_TYPE, 0));
   }
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
@@ -2067,16 +2273,16 @@ struct AddFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct AddFusionBuilder {
+  typedef AddFusion Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
-  void add_activation_type(ActivationType activation_type) {
+  void add_activation_type(mindspore::schema::ActivationType activation_type) {
     fbb_.AddElement<int8_t>(AddFusion::VT_ACTIVATION_TYPE, static_cast<int8_t>(activation_type), 0);
   }
   explicit AddFusionBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  AddFusionBuilder &operator=(const AddFusionBuilder &);
   flatbuffers::Offset<AddFusion> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<AddFusion>(end);
@@ -2086,13 +2292,14 @@ struct AddFusionBuilder {
 
 inline flatbuffers::Offset<AddFusion> CreateAddFusion(
     flatbuffers::FlatBufferBuilder &_fbb,
-    ActivationType activation_type = ActivationType_NO_ACTIVATION) {
+    mindspore::schema::ActivationType activation_type = mindspore::schema::ActivationType_NO_ACTIVATION) {
   AddFusionBuilder builder_(_fbb);
   builder_.add_activation_type(activation_type);
   return builder_.Finish();
 }
 
 struct AdderFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef AdderFusionBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_FORMAT = 4,
     VT_KERNEL_SIZE = 6,
@@ -2105,8 +2312,8 @@ struct AdderFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
     VT_OUT_CHANNEL = 20,
     VT_ACTIVATION_TYPE = 22
   };
-  Format format() const {
-    return static_cast<Format>(GetField<int32_t>(VT_FORMAT, 0));
+  mindspore::schema::Format format() const {
+    return static_cast<mindspore::schema::Format>(GetField<int32_t>(VT_FORMAT, 0));
   }
   const flatbuffers::Vector<int64_t> *kernel_size() const {
     return GetPointer<const flatbuffers::Vector<int64_t> *>(VT_KERNEL_SIZE);
@@ -2117,8 +2324,8 @@ struct AdderFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   const flatbuffers::Vector<int64_t> *dilation() const {
     return GetPointer<const flatbuffers::Vector<int64_t> *>(VT_DILATION);
   }
-  PadMode pad_mode() const {
-    return static_cast<PadMode>(GetField<int8_t>(VT_PAD_MODE, 0));
+  mindspore::schema::PadMode pad_mode() const {
+    return static_cast<mindspore::schema::PadMode>(GetField<int8_t>(VT_PAD_MODE, 0));
   }
   const flatbuffers::Vector<int64_t> *pad_list() const {
     return GetPointer<const flatbuffers::Vector<int64_t> *>(VT_PAD_LIST);
@@ -2132,8 +2339,8 @@ struct AdderFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   int64_t out_channel() const {
     return GetField<int64_t>(VT_OUT_CHANNEL, 0);
   }
-  ActivationType activation_type() const {
-    return static_cast<ActivationType>(GetField<int8_t>(VT_ACTIVATION_TYPE, 0));
+  mindspore::schema::ActivationType activation_type() const {
+    return static_cast<mindspore::schema::ActivationType>(GetField<int8_t>(VT_ACTIVATION_TYPE, 0));
   }
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
@@ -2156,9 +2363,10 @@ struct AdderFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct AdderFusionBuilder {
+  typedef AdderFusion Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
-  void add_format(Format format) {
+  void add_format(mindspore::schema::Format format) {
     fbb_.AddElement<int32_t>(AdderFusion::VT_FORMAT, static_cast<int32_t>(format), 0);
   }
   void add_kernel_size(flatbuffers::Offset<flatbuffers::Vector<int64_t>> kernel_size) {
@@ -2170,7 +2378,7 @@ struct AdderFusionBuilder {
   void add_dilation(flatbuffers::Offset<flatbuffers::Vector<int64_t>> dilation) {
     fbb_.AddOffset(AdderFusion::VT_DILATION, dilation);
   }
-  void add_pad_mode(PadMode pad_mode) {
+  void add_pad_mode(mindspore::schema::PadMode pad_mode) {
     fbb_.AddElement<int8_t>(AdderFusion::VT_PAD_MODE, static_cast<int8_t>(pad_mode), 0);
   }
   void add_pad_list(flatbuffers::Offset<flatbuffers::Vector<int64_t>> pad_list) {
@@ -2185,14 +2393,13 @@ struct AdderFusionBuilder {
   void add_out_channel(int64_t out_channel) {
     fbb_.AddElement<int64_t>(AdderFusion::VT_OUT_CHANNEL, out_channel, 0);
   }
-  void add_activation_type(ActivationType activation_type) {
+  void add_activation_type(mindspore::schema::ActivationType activation_type) {
     fbb_.AddElement<int8_t>(AdderFusion::VT_ACTIVATION_TYPE, static_cast<int8_t>(activation_type), 0);
   }
   explicit AdderFusionBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  AdderFusionBuilder &operator=(const AdderFusionBuilder &);
   flatbuffers::Offset<AdderFusion> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<AdderFusion>(end);
@@ -2202,16 +2409,16 @@ struct AdderFusionBuilder {
 
 inline flatbuffers::Offset<AdderFusion> CreateAdderFusion(
     flatbuffers::FlatBufferBuilder &_fbb,
-    Format format = Format_NCHW,
+    mindspore::schema::Format format = mindspore::schema::Format_NCHW,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> kernel_size = 0,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> stride = 0,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> dilation = 0,
-    PadMode pad_mode = PadMode_PAD,
+    mindspore::schema::PadMode pad_mode = mindspore::schema::PadMode_PAD,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> pad_list = 0,
     int64_t group = 0,
     int64_t in_channel = 0,
     int64_t out_channel = 0,
-    ActivationType activation_type = ActivationType_NO_ACTIVATION) {
+    mindspore::schema::ActivationType activation_type = mindspore::schema::ActivationType_NO_ACTIVATION) {
   AdderFusionBuilder builder_(_fbb);
   builder_.add_out_channel(out_channel);
   builder_.add_in_channel(in_channel);
@@ -2228,16 +2435,16 @@ inline flatbuffers::Offset<AdderFusion> CreateAdderFusion(
 
 inline flatbuffers::Offset<AdderFusion> CreateAdderFusionDirect(
     flatbuffers::FlatBufferBuilder &_fbb,
-    Format format = Format_NCHW,
+    mindspore::schema::Format format = mindspore::schema::Format_NCHW,
     const std::vector<int64_t> *kernel_size = nullptr,
     const std::vector<int64_t> *stride = nullptr,
     const std::vector<int64_t> *dilation = nullptr,
-    PadMode pad_mode = PadMode_PAD,
+    mindspore::schema::PadMode pad_mode = mindspore::schema::PadMode_PAD,
     const std::vector<int64_t> *pad_list = nullptr,
     int64_t group = 0,
     int64_t in_channel = 0,
     int64_t out_channel = 0,
-    ActivationType activation_type = ActivationType_NO_ACTIVATION) {
+    mindspore::schema::ActivationType activation_type = mindspore::schema::ActivationType_NO_ACTIVATION) {
   auto kernel_size__ = kernel_size ? _fbb.CreateVector<int64_t>(*kernel_size) : 0;
   auto stride__ = stride ? _fbb.CreateVector<int64_t>(*stride) : 0;
   auto dilation__ = dilation ? _fbb.CreateVector<int64_t>(*dilation) : 0;
@@ -2257,6 +2464,7 @@ inline flatbuffers::Offset<AdderFusion> CreateAdderFusionDirect(
 }
 
 struct AddGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef AddGradBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -2264,13 +2472,13 @@ struct AddGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct AddGradBuilder {
+  typedef AddGrad Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit AddGradBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  AddGradBuilder &operator=(const AddGradBuilder &);
   flatbuffers::Offset<AddGrad> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<AddGrad>(end);
@@ -2285,6 +2493,7 @@ inline flatbuffers::Offset<AddGrad> CreateAddGrad(
 }
 
 struct AddN FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef AddNBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -2292,13 +2501,13 @@ struct AddN FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct AddNBuilder {
+  typedef AddN Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit AddNBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  AddNBuilder &operator=(const AddNBuilder &);
   flatbuffers::Offset<AddN> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<AddN>(end);
@@ -2313,6 +2522,7 @@ inline flatbuffers::Offset<AddN> CreateAddN(
 }
 
 struct All FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef AllBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_KEEP_DIMS = 4
   };
@@ -2327,6 +2537,7 @@ struct All FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct AllBuilder {
+  typedef All Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_keep_dims(int64_t keep_dims) {
@@ -2336,7 +2547,6 @@ struct AllBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  AllBuilder &operator=(const AllBuilder &);
   flatbuffers::Offset<All> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<All>(end);
@@ -2353,6 +2563,7 @@ inline flatbuffers::Offset<All> CreateAll(
 }
 
 struct ApplyMomentum FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef ApplyMomentumBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_USE_NESTEROV = 4,
     VT_USE_LOCKING = 6,
@@ -2377,6 +2588,7 @@ struct ApplyMomentum FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct ApplyMomentumBuilder {
+  typedef ApplyMomentum Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_use_nesterov(bool use_nesterov) {
@@ -2392,7 +2604,6 @@ struct ApplyMomentumBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  ApplyMomentumBuilder &operator=(const ApplyMomentumBuilder &);
   flatbuffers::Offset<ApplyMomentum> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<ApplyMomentum>(end);
@@ -2413,6 +2624,7 @@ inline flatbuffers::Offset<ApplyMomentum> CreateApplyMomentum(
 }
 
 struct ArgMaxFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef ArgMaxFusionBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_AXIS = 4,
     VT_TOP_K = 6,
@@ -2423,7 +2635,7 @@ struct ArgMaxFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
     return GetField<int64_t>(VT_AXIS, 0);
   }
   int64_t top_k() const {
-    return GetField<int64_t>(VT_TOP_K, 1);
+    return GetField<int64_t>(VT_TOP_K, 1LL);
   }
   bool keep_dims() const {
     return GetField<uint8_t>(VT_KEEP_DIMS, 0) != 0;
@@ -2442,13 +2654,14 @@ struct ArgMaxFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct ArgMaxFusionBuilder {
+  typedef ArgMaxFusion Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_axis(int64_t axis) {
     fbb_.AddElement<int64_t>(ArgMaxFusion::VT_AXIS, axis, 0);
   }
   void add_top_k(int64_t top_k) {
-    fbb_.AddElement<int64_t>(ArgMaxFusion::VT_TOP_K, top_k, 1);
+    fbb_.AddElement<int64_t>(ArgMaxFusion::VT_TOP_K, top_k, 1LL);
   }
   void add_keep_dims(bool keep_dims) {
     fbb_.AddElement<uint8_t>(ArgMaxFusion::VT_KEEP_DIMS, static_cast<uint8_t>(keep_dims), 0);
@@ -2460,7 +2673,6 @@ struct ArgMaxFusionBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  ArgMaxFusionBuilder &operator=(const ArgMaxFusionBuilder &);
   flatbuffers::Offset<ArgMaxFusion> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<ArgMaxFusion>(end);
@@ -2471,7 +2683,7 @@ struct ArgMaxFusionBuilder {
 inline flatbuffers::Offset<ArgMaxFusion> CreateArgMaxFusion(
     flatbuffers::FlatBufferBuilder &_fbb,
     int64_t axis = 0,
-    int64_t top_k = 1,
+    int64_t top_k = 1LL,
     bool keep_dims = false,
     bool out_max_value = false) {
   ArgMaxFusionBuilder builder_(_fbb);
@@ -2483,6 +2695,7 @@ inline flatbuffers::Offset<ArgMaxFusion> CreateArgMaxFusion(
 }
 
 struct ArgMinFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef ArgMinFusionBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_AXIS = 4,
     VT_TOP_K = 6,
@@ -2512,6 +2725,7 @@ struct ArgMinFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct ArgMinFusionBuilder {
+  typedef ArgMinFusion Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_axis(int64_t axis) {
@@ -2530,7 +2744,6 @@ struct ArgMinFusionBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  ArgMinFusionBuilder &operator=(const ArgMinFusionBuilder &);
   flatbuffers::Offset<ArgMinFusion> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<ArgMinFusion>(end);
@@ -2553,6 +2766,7 @@ inline flatbuffers::Offset<ArgMinFusion> CreateArgMinFusion(
 }
 
 struct Assert FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef AssertBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_SUMMARIZE = 4
   };
@@ -2567,6 +2781,7 @@ struct Assert FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct AssertBuilder {
+  typedef Assert Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_summarize(int64_t summarize) {
@@ -2576,7 +2791,6 @@ struct AssertBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  AssertBuilder &operator=(const AssertBuilder &);
   flatbuffers::Offset<Assert> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Assert>(end);
@@ -2593,6 +2807,7 @@ inline flatbuffers::Offset<Assert> CreateAssert(
 }
 
 struct Assign FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef AssignBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -2600,13 +2815,13 @@ struct Assign FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct AssignBuilder {
+  typedef Assign Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit AssignBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  AssignBuilder &operator=(const AssignBuilder &);
   flatbuffers::Offset<Assign> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Assign>(end);
@@ -2621,6 +2836,7 @@ inline flatbuffers::Offset<Assign> CreateAssign(
 }
 
 struct AssignAdd FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef AssignAddBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -2628,13 +2844,13 @@ struct AssignAdd FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct AssignAddBuilder {
+  typedef AssignAdd Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit AssignAddBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  AssignAddBuilder &operator=(const AssignAddBuilder &);
   flatbuffers::Offset<AssignAdd> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<AssignAdd>(end);
@@ -2649,6 +2865,7 @@ inline flatbuffers::Offset<AssignAdd> CreateAssignAdd(
 }
 
 struct AudioSpectrogram FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef AudioSpectrogramBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_WINDOW_SIZE = 4,
     VT_STRIDE = 6,
@@ -2673,6 +2890,7 @@ struct AudioSpectrogram FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct AudioSpectrogramBuilder {
+  typedef AudioSpectrogram Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_window_size(int64_t window_size) {
@@ -2688,7 +2906,6 @@ struct AudioSpectrogramBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  AudioSpectrogramBuilder &operator=(const AudioSpectrogramBuilder &);
   flatbuffers::Offset<AudioSpectrogram> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<AudioSpectrogram>(end);
@@ -2709,6 +2926,7 @@ inline flatbuffers::Offset<AudioSpectrogram> CreateAudioSpectrogram(
 }
 
 struct AvgPoolFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef AvgPoolFusionBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_KERNEL_SIZE = 4,
     VT_STRIDES = 6,
@@ -2728,20 +2946,20 @@ struct AvgPoolFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   const flatbuffers::Vector<int64_t> *pad() const {
     return GetPointer<const flatbuffers::Vector<int64_t> *>(VT_PAD);
   }
-  PadMode pad_mode() const {
-    return static_cast<PadMode>(GetField<int8_t>(VT_PAD_MODE, 0));
+  mindspore::schema::PadMode pad_mode() const {
+    return static_cast<mindspore::schema::PadMode>(GetField<int8_t>(VT_PAD_MODE, 0));
   }
-  RoundMode round_mode() const {
-    return static_cast<RoundMode>(GetField<int8_t>(VT_ROUND_MODE, 0));
+  mindspore::schema::RoundMode round_mode() const {
+    return static_cast<mindspore::schema::RoundMode>(GetField<int8_t>(VT_ROUND_MODE, 0));
   }
-  Format format() const {
-    return static_cast<Format>(GetField<int32_t>(VT_FORMAT, 0));
+  mindspore::schema::Format format() const {
+    return static_cast<mindspore::schema::Format>(GetField<int32_t>(VT_FORMAT, 0));
   }
   bool global() const {
     return GetField<uint8_t>(VT_GLOBAL, 0) != 0;
   }
-  ActivationType activation_type() const {
-    return static_cast<ActivationType>(GetField<int8_t>(VT_ACTIVATION_TYPE, 0));
+  mindspore::schema::ActivationType activation_type() const {
+    return static_cast<mindspore::schema::ActivationType>(GetField<int8_t>(VT_ACTIVATION_TYPE, 0));
   }
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
@@ -2761,6 +2979,7 @@ struct AvgPoolFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct AvgPoolFusionBuilder {
+  typedef AvgPoolFusion Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_kernel_size(flatbuffers::Offset<flatbuffers::Vector<int64_t>> kernel_size) {
@@ -2772,26 +2991,25 @@ struct AvgPoolFusionBuilder {
   void add_pad(flatbuffers::Offset<flatbuffers::Vector<int64_t>> pad) {
     fbb_.AddOffset(AvgPoolFusion::VT_PAD, pad);
   }
-  void add_pad_mode(PadMode pad_mode) {
+  void add_pad_mode(mindspore::schema::PadMode pad_mode) {
     fbb_.AddElement<int8_t>(AvgPoolFusion::VT_PAD_MODE, static_cast<int8_t>(pad_mode), 0);
   }
-  void add_round_mode(RoundMode round_mode) {
+  void add_round_mode(mindspore::schema::RoundMode round_mode) {
     fbb_.AddElement<int8_t>(AvgPoolFusion::VT_ROUND_MODE, static_cast<int8_t>(round_mode), 0);
   }
-  void add_format(Format format) {
+  void add_format(mindspore::schema::Format format) {
     fbb_.AddElement<int32_t>(AvgPoolFusion::VT_FORMAT, static_cast<int32_t>(format), 0);
   }
   void add_global(bool global) {
     fbb_.AddElement<uint8_t>(AvgPoolFusion::VT_GLOBAL, static_cast<uint8_t>(global), 0);
   }
-  void add_activation_type(ActivationType activation_type) {
+  void add_activation_type(mindspore::schema::ActivationType activation_type) {
     fbb_.AddElement<int8_t>(AvgPoolFusion::VT_ACTIVATION_TYPE, static_cast<int8_t>(activation_type), 0);
   }
   explicit AvgPoolFusionBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  AvgPoolFusionBuilder &operator=(const AvgPoolFusionBuilder &);
   flatbuffers::Offset<AvgPoolFusion> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<AvgPoolFusion>(end);
@@ -2804,11 +3022,11 @@ inline flatbuffers::Offset<AvgPoolFusion> CreateAvgPoolFusion(
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> kernel_size = 0,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> strides = 0,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> pad = 0,
-    PadMode pad_mode = PadMode_PAD,
-    RoundMode round_mode = RoundMode_FLOOR,
-    Format format = Format_NCHW,
+    mindspore::schema::PadMode pad_mode = mindspore::schema::PadMode_PAD,
+    mindspore::schema::RoundMode round_mode = mindspore::schema::RoundMode_FLOOR,
+    mindspore::schema::Format format = mindspore::schema::Format_NCHW,
     bool global = false,
-    ActivationType activation_type = ActivationType_NO_ACTIVATION) {
+    mindspore::schema::ActivationType activation_type = mindspore::schema::ActivationType_NO_ACTIVATION) {
   AvgPoolFusionBuilder builder_(_fbb);
   builder_.add_format(format);
   builder_.add_pad(pad);
@@ -2826,11 +3044,11 @@ inline flatbuffers::Offset<AvgPoolFusion> CreateAvgPoolFusionDirect(
     const std::vector<int64_t> *kernel_size = nullptr,
     const std::vector<int64_t> *strides = nullptr,
     const std::vector<int64_t> *pad = nullptr,
-    PadMode pad_mode = PadMode_PAD,
-    RoundMode round_mode = RoundMode_FLOOR,
-    Format format = Format_NCHW,
+    mindspore::schema::PadMode pad_mode = mindspore::schema::PadMode_PAD,
+    mindspore::schema::RoundMode round_mode = mindspore::schema::RoundMode_FLOOR,
+    mindspore::schema::Format format = mindspore::schema::Format_NCHW,
     bool global = false,
-    ActivationType activation_type = ActivationType_NO_ACTIVATION) {
+    mindspore::schema::ActivationType activation_type = mindspore::schema::ActivationType_NO_ACTIVATION) {
   auto kernel_size__ = kernel_size ? _fbb.CreateVector<int64_t>(*kernel_size) : 0;
   auto strides__ = strides ? _fbb.CreateVector<int64_t>(*strides) : 0;
   auto pad__ = pad ? _fbb.CreateVector<int64_t>(*pad) : 0;
@@ -2847,6 +3065,7 @@ inline flatbuffers::Offset<AvgPoolFusion> CreateAvgPoolFusionDirect(
 }
 
 struct AvgPoolGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef AvgPoolGradBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_KERNEL_SIZE = 4,
     VT_STRIDES = 6,
@@ -2859,11 +3078,11 @@ struct AvgPoolGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   const flatbuffers::Vector<int64_t> *strides() const {
     return GetPointer<const flatbuffers::Vector<int64_t> *>(VT_STRIDES);
   }
-  PadMode pad_mode() const {
-    return static_cast<PadMode>(GetField<int8_t>(VT_PAD_MODE, 0));
+  mindspore::schema::PadMode pad_mode() const {
+    return static_cast<mindspore::schema::PadMode>(GetField<int8_t>(VT_PAD_MODE, 0));
   }
-  Format format() const {
-    return static_cast<Format>(GetField<int32_t>(VT_FORMAT, 0));
+  mindspore::schema::Format format() const {
+    return static_cast<mindspore::schema::Format>(GetField<int32_t>(VT_FORMAT, 0));
   }
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
@@ -2878,6 +3097,7 @@ struct AvgPoolGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct AvgPoolGradBuilder {
+  typedef AvgPoolGrad Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_kernel_size(flatbuffers::Offset<flatbuffers::Vector<int64_t>> kernel_size) {
@@ -2886,17 +3106,16 @@ struct AvgPoolGradBuilder {
   void add_strides(flatbuffers::Offset<flatbuffers::Vector<int64_t>> strides) {
     fbb_.AddOffset(AvgPoolGrad::VT_STRIDES, strides);
   }
-  void add_pad_mode(PadMode pad_mode) {
+  void add_pad_mode(mindspore::schema::PadMode pad_mode) {
     fbb_.AddElement<int8_t>(AvgPoolGrad::VT_PAD_MODE, static_cast<int8_t>(pad_mode), 0);
   }
-  void add_format(Format format) {
+  void add_format(mindspore::schema::Format format) {
     fbb_.AddElement<int32_t>(AvgPoolGrad::VT_FORMAT, static_cast<int32_t>(format), 0);
   }
   explicit AvgPoolGradBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  AvgPoolGradBuilder &operator=(const AvgPoolGradBuilder &);
   flatbuffers::Offset<AvgPoolGrad> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<AvgPoolGrad>(end);
@@ -2908,8 +3127,8 @@ inline flatbuffers::Offset<AvgPoolGrad> CreateAvgPoolGrad(
     flatbuffers::FlatBufferBuilder &_fbb,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> kernel_size = 0,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> strides = 0,
-    PadMode pad_mode = PadMode_PAD,
-    Format format = Format_NCHW) {
+    mindspore::schema::PadMode pad_mode = mindspore::schema::PadMode_PAD,
+    mindspore::schema::Format format = mindspore::schema::Format_NCHW) {
   AvgPoolGradBuilder builder_(_fbb);
   builder_.add_format(format);
   builder_.add_strides(strides);
@@ -2922,8 +3141,8 @@ inline flatbuffers::Offset<AvgPoolGrad> CreateAvgPoolGradDirect(
     flatbuffers::FlatBufferBuilder &_fbb,
     const std::vector<int64_t> *kernel_size = nullptr,
     const std::vector<int64_t> *strides = nullptr,
-    PadMode pad_mode = PadMode_PAD,
-    Format format = Format_NCHW) {
+    mindspore::schema::PadMode pad_mode = mindspore::schema::PadMode_PAD,
+    mindspore::schema::Format format = mindspore::schema::Format_NCHW) {
   auto kernel_size__ = kernel_size ? _fbb.CreateVector<int64_t>(*kernel_size) : 0;
   auto strides__ = strides ? _fbb.CreateVector<int64_t>(*strides) : 0;
   return mindspore::schema::CreateAvgPoolGrad(
@@ -2935,6 +3154,7 @@ inline flatbuffers::Offset<AvgPoolGrad> CreateAvgPoolGradDirect(
 }
 
 struct BatchNorm FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef BatchNormBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_EPSILON = 4,
     VT_FORMAT = 6,
@@ -2943,8 +3163,8 @@ struct BatchNorm FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   float epsilon() const {
     return GetField<float>(VT_EPSILON, 0.0f);
   }
-  Format format() const {
-    return static_cast<Format>(GetField<int32_t>(VT_FORMAT, 0));
+  mindspore::schema::Format format() const {
+    return static_cast<mindspore::schema::Format>(GetField<int32_t>(VT_FORMAT, 0));
   }
   bool is_training() const {
     return GetField<uint8_t>(VT_IS_TRAINING, 0) != 0;
@@ -2959,12 +3179,13 @@ struct BatchNorm FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct BatchNormBuilder {
+  typedef BatchNorm Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_epsilon(float epsilon) {
     fbb_.AddElement<float>(BatchNorm::VT_EPSILON, epsilon, 0.0f);
   }
-  void add_format(Format format) {
+  void add_format(mindspore::schema::Format format) {
     fbb_.AddElement<int32_t>(BatchNorm::VT_FORMAT, static_cast<int32_t>(format), 0);
   }
   void add_is_training(bool is_training) {
@@ -2974,7 +3195,6 @@ struct BatchNormBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  BatchNormBuilder &operator=(const BatchNormBuilder &);
   flatbuffers::Offset<BatchNorm> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<BatchNorm>(end);
@@ -2985,7 +3205,7 @@ struct BatchNormBuilder {
 inline flatbuffers::Offset<BatchNorm> CreateBatchNorm(
     flatbuffers::FlatBufferBuilder &_fbb,
     float epsilon = 0.0f,
-    Format format = Format_NCHW,
+    mindspore::schema::Format format = mindspore::schema::Format_NCHW,
     bool is_training = false) {
   BatchNormBuilder builder_(_fbb);
   builder_.add_format(format);
@@ -2995,6 +3215,7 @@ inline flatbuffers::Offset<BatchNorm> CreateBatchNorm(
 }
 
 struct BatchNormGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef BatchNormGradBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_EPSILON = 4
   };
@@ -3009,6 +3230,7 @@ struct BatchNormGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct BatchNormGradBuilder {
+  typedef BatchNormGrad Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_epsilon(float epsilon) {
@@ -3018,7 +3240,6 @@ struct BatchNormGradBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  BatchNormGradBuilder &operator=(const BatchNormGradBuilder &);
   flatbuffers::Offset<BatchNormGrad> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<BatchNormGrad>(end);
@@ -3035,6 +3256,7 @@ inline flatbuffers::Offset<BatchNormGrad> CreateBatchNormGrad(
 }
 
 struct BatchToSpace FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef BatchToSpaceBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_BLOCK_SIZE = 4,
     VT_CROPS = 6
@@ -3042,8 +3264,8 @@ struct BatchToSpace FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   const flatbuffers::Vector<int64_t> *block_size() const {
     return GetPointer<const flatbuffers::Vector<int64_t> *>(VT_BLOCK_SIZE);
   }
-  const Vec2D *crops() const {
-    return GetPointer<const Vec2D *>(VT_CROPS);
+  const mindspore::schema::Vec2D *crops() const {
+    return GetPointer<const mindspore::schema::Vec2D *>(VT_CROPS);
   }
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
@@ -3056,19 +3278,19 @@ struct BatchToSpace FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct BatchToSpaceBuilder {
+  typedef BatchToSpace Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_block_size(flatbuffers::Offset<flatbuffers::Vector<int64_t>> block_size) {
     fbb_.AddOffset(BatchToSpace::VT_BLOCK_SIZE, block_size);
   }
-  void add_crops(flatbuffers::Offset<Vec2D> crops) {
+  void add_crops(flatbuffers::Offset<mindspore::schema::Vec2D> crops) {
     fbb_.AddOffset(BatchToSpace::VT_CROPS, crops);
   }
   explicit BatchToSpaceBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  BatchToSpaceBuilder &operator=(const BatchToSpaceBuilder &);
   flatbuffers::Offset<BatchToSpace> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<BatchToSpace>(end);
@@ -3079,7 +3301,7 @@ struct BatchToSpaceBuilder {
 inline flatbuffers::Offset<BatchToSpace> CreateBatchToSpace(
     flatbuffers::FlatBufferBuilder &_fbb,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> block_size = 0,
-    flatbuffers::Offset<Vec2D> crops = 0) {
+    flatbuffers::Offset<mindspore::schema::Vec2D> crops = 0) {
   BatchToSpaceBuilder builder_(_fbb);
   builder_.add_crops(crops);
   builder_.add_block_size(block_size);
@@ -3089,7 +3311,7 @@ inline flatbuffers::Offset<BatchToSpace> CreateBatchToSpace(
 inline flatbuffers::Offset<BatchToSpace> CreateBatchToSpaceDirect(
     flatbuffers::FlatBufferBuilder &_fbb,
     const std::vector<int64_t> *block_size = nullptr,
-    flatbuffers::Offset<Vec2D> crops = 0) {
+    flatbuffers::Offset<mindspore::schema::Vec2D> crops = 0) {
   auto block_size__ = block_size ? _fbb.CreateVector<int64_t>(*block_size) : 0;
   return mindspore::schema::CreateBatchToSpace(
       _fbb,
@@ -3098,6 +3320,7 @@ inline flatbuffers::Offset<BatchToSpace> CreateBatchToSpaceDirect(
 }
 
 struct BatchToSpaceND FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef BatchToSpaceNDBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_BLOCK_SHAPE = 4,
     VT_CROPS = 6
@@ -3105,8 +3328,8 @@ struct BatchToSpaceND FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   const flatbuffers::Vector<int64_t> *block_shape() const {
     return GetPointer<const flatbuffers::Vector<int64_t> *>(VT_BLOCK_SHAPE);
   }
-  const Vec2D *crops() const {
-    return GetPointer<const Vec2D *>(VT_CROPS);
+  const mindspore::schema::Vec2D *crops() const {
+    return GetPointer<const mindspore::schema::Vec2D *>(VT_CROPS);
   }
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
@@ -3119,19 +3342,19 @@ struct BatchToSpaceND FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct BatchToSpaceNDBuilder {
+  typedef BatchToSpaceND Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_block_shape(flatbuffers::Offset<flatbuffers::Vector<int64_t>> block_shape) {
     fbb_.AddOffset(BatchToSpaceND::VT_BLOCK_SHAPE, block_shape);
   }
-  void add_crops(flatbuffers::Offset<Vec2D> crops) {
+  void add_crops(flatbuffers::Offset<mindspore::schema::Vec2D> crops) {
     fbb_.AddOffset(BatchToSpaceND::VT_CROPS, crops);
   }
   explicit BatchToSpaceNDBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  BatchToSpaceNDBuilder &operator=(const BatchToSpaceNDBuilder &);
   flatbuffers::Offset<BatchToSpaceND> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<BatchToSpaceND>(end);
@@ -3142,7 +3365,7 @@ struct BatchToSpaceNDBuilder {
 inline flatbuffers::Offset<BatchToSpaceND> CreateBatchToSpaceND(
     flatbuffers::FlatBufferBuilder &_fbb,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> block_shape = 0,
-    flatbuffers::Offset<Vec2D> crops = 0) {
+    flatbuffers::Offset<mindspore::schema::Vec2D> crops = 0) {
   BatchToSpaceNDBuilder builder_(_fbb);
   builder_.add_crops(crops);
   builder_.add_block_shape(block_shape);
@@ -3152,7 +3375,7 @@ inline flatbuffers::Offset<BatchToSpaceND> CreateBatchToSpaceND(
 inline flatbuffers::Offset<BatchToSpaceND> CreateBatchToSpaceNDDirect(
     flatbuffers::FlatBufferBuilder &_fbb,
     const std::vector<int64_t> *block_shape = nullptr,
-    flatbuffers::Offset<Vec2D> crops = 0) {
+    flatbuffers::Offset<mindspore::schema::Vec2D> crops = 0) {
   auto block_shape__ = block_shape ? _fbb.CreateVector<int64_t>(*block_shape) : 0;
   return mindspore::schema::CreateBatchToSpaceND(
       _fbb,
@@ -3161,11 +3384,12 @@ inline flatbuffers::Offset<BatchToSpaceND> CreateBatchToSpaceNDDirect(
 }
 
 struct BiasAdd FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef BiasAddBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_FORMAT = 4
   };
-  Format format() const {
-    return static_cast<Format>(GetField<int32_t>(VT_FORMAT, 0));
+  mindspore::schema::Format format() const {
+    return static_cast<mindspore::schema::Format>(GetField<int32_t>(VT_FORMAT, 0));
   }
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
@@ -3175,16 +3399,16 @@ struct BiasAdd FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct BiasAddBuilder {
+  typedef BiasAdd Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
-  void add_format(Format format) {
+  void add_format(mindspore::schema::Format format) {
     fbb_.AddElement<int32_t>(BiasAdd::VT_FORMAT, static_cast<int32_t>(format), 0);
   }
   explicit BiasAddBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  BiasAddBuilder &operator=(const BiasAddBuilder &);
   flatbuffers::Offset<BiasAdd> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<BiasAdd>(end);
@@ -3194,18 +3418,19 @@ struct BiasAddBuilder {
 
 inline flatbuffers::Offset<BiasAdd> CreateBiasAdd(
     flatbuffers::FlatBufferBuilder &_fbb,
-    Format format = Format_NCHW) {
+    mindspore::schema::Format format = mindspore::schema::Format_NCHW) {
   BiasAddBuilder builder_(_fbb);
   builder_.add_format(format);
   return builder_.Finish();
 }
 
 struct BinaryCrossEntropy FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef BinaryCrossEntropyBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_REDUCTION = 4
   };
-  Reduction reduction() const {
-    return static_cast<Reduction>(GetField<int8_t>(VT_REDUCTION, 0));
+  mindspore::schema::Reduction reduction() const {
+    return static_cast<mindspore::schema::Reduction>(GetField<int8_t>(VT_REDUCTION, 0));
   }
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
@@ -3215,16 +3440,16 @@ struct BinaryCrossEntropy FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct BinaryCrossEntropyBuilder {
+  typedef BinaryCrossEntropy Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
-  void add_reduction(Reduction reduction) {
+  void add_reduction(mindspore::schema::Reduction reduction) {
     fbb_.AddElement<int8_t>(BinaryCrossEntropy::VT_REDUCTION, static_cast<int8_t>(reduction), 0);
   }
   explicit BinaryCrossEntropyBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  BinaryCrossEntropyBuilder &operator=(const BinaryCrossEntropyBuilder &);
   flatbuffers::Offset<BinaryCrossEntropy> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<BinaryCrossEntropy>(end);
@@ -3234,18 +3459,19 @@ struct BinaryCrossEntropyBuilder {
 
 inline flatbuffers::Offset<BinaryCrossEntropy> CreateBinaryCrossEntropy(
     flatbuffers::FlatBufferBuilder &_fbb,
-    Reduction reduction = Reduction_REDUCTION_SUM) {
+    mindspore::schema::Reduction reduction = mindspore::schema::Reduction_REDUCTION_SUM) {
   BinaryCrossEntropyBuilder builder_(_fbb);
   builder_.add_reduction(reduction);
   return builder_.Finish();
 }
 
 struct BinaryCrossEntropyGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef BinaryCrossEntropyGradBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_REDUCTION = 4
   };
-  Reduction reduction() const {
-    return static_cast<Reduction>(GetField<int8_t>(VT_REDUCTION, 1));
+  mindspore::schema::Reduction reduction() const {
+    return static_cast<mindspore::schema::Reduction>(GetField<int8_t>(VT_REDUCTION, 1));
   }
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
@@ -3255,16 +3481,16 @@ struct BinaryCrossEntropyGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Tab
 };
 
 struct BinaryCrossEntropyGradBuilder {
+  typedef BinaryCrossEntropyGrad Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
-  void add_reduction(Reduction reduction) {
+  void add_reduction(mindspore::schema::Reduction reduction) {
     fbb_.AddElement<int8_t>(BinaryCrossEntropyGrad::VT_REDUCTION, static_cast<int8_t>(reduction), 1);
   }
   explicit BinaryCrossEntropyGradBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  BinaryCrossEntropyGradBuilder &operator=(const BinaryCrossEntropyGradBuilder &);
   flatbuffers::Offset<BinaryCrossEntropyGrad> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<BinaryCrossEntropyGrad>(end);
@@ -3274,13 +3500,14 @@ struct BinaryCrossEntropyGradBuilder {
 
 inline flatbuffers::Offset<BinaryCrossEntropyGrad> CreateBinaryCrossEntropyGrad(
     flatbuffers::FlatBufferBuilder &_fbb,
-    Reduction reduction = Reduction_MEAN) {
+    mindspore::schema::Reduction reduction = mindspore::schema::Reduction_MEAN) {
   BinaryCrossEntropyGradBuilder builder_(_fbb);
   builder_.add_reduction(reduction);
   return builder_.Finish();
 }
 
 struct BiasAddGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef BiasAddGradBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -3288,13 +3515,13 @@ struct BiasAddGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct BiasAddGradBuilder {
+  typedef BiasAddGrad Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit BiasAddGradBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  BiasAddGradBuilder &operator=(const BiasAddGradBuilder &);
   flatbuffers::Offset<BiasAddGrad> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<BiasAddGrad>(end);
@@ -3309,6 +3536,7 @@ inline flatbuffers::Offset<BiasAddGrad> CreateBiasAddGrad(
 }
 
 struct BroadcastTo FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef BroadcastToBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_SHAPE = 4
   };
@@ -3324,6 +3552,7 @@ struct BroadcastTo FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct BroadcastToBuilder {
+  typedef BroadcastTo Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_shape(flatbuffers::Offset<flatbuffers::Vector<int64_t>> shape) {
@@ -3333,7 +3562,6 @@ struct BroadcastToBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  BroadcastToBuilder &operator=(const BroadcastToBuilder &);
   flatbuffers::Offset<BroadcastTo> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<BroadcastTo>(end);
@@ -3359,6 +3587,7 @@ inline flatbuffers::Offset<BroadcastTo> CreateBroadcastToDirect(
 }
 
 struct Cast FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef CastBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -3366,13 +3595,13 @@ struct Cast FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct CastBuilder {
+  typedef Cast Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit CastBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  CastBuilder &operator=(const CastBuilder &);
   flatbuffers::Offset<Cast> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Cast>(end);
@@ -3387,6 +3616,7 @@ inline flatbuffers::Offset<Cast> CreateCast(
 }
 
 struct Ceil FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef CeilBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -3394,13 +3624,13 @@ struct Ceil FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct CeilBuilder {
+  typedef Ceil Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit CeilBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  CeilBuilder &operator=(const CeilBuilder &);
   flatbuffers::Offset<Ceil> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Ceil>(end);
@@ -3415,6 +3645,7 @@ inline flatbuffers::Offset<Ceil> CreateCeil(
 }
 
 struct Clip FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef ClipBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_MAX = 4,
     VT_MIN = 6
@@ -3434,6 +3665,7 @@ struct Clip FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct ClipBuilder {
+  typedef Clip Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_max(float max) {
@@ -3446,7 +3678,6 @@ struct ClipBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  ClipBuilder &operator=(const ClipBuilder &);
   flatbuffers::Offset<Clip> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Clip>(end);
@@ -3465,6 +3696,7 @@ inline flatbuffers::Offset<Clip> CreateClip(
 }
 
 struct Concat FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef ConcatBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_AXIS = 4
   };
@@ -3479,6 +3711,7 @@ struct Concat FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct ConcatBuilder {
+  typedef Concat Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_axis(int64_t axis) {
@@ -3488,7 +3721,6 @@ struct ConcatBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  ConcatBuilder &operator=(const ConcatBuilder &);
   flatbuffers::Offset<Concat> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Concat>(end);
@@ -3504,47 +3736,37 @@ inline flatbuffers::Offset<Concat> CreateConcat(
   return builder_.Finish();
 }
 
-struct ControlDepend FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
-  enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
-    VT_DEPEND_MODE = 4
-  };
-  int64_t depend_mode() const {
-    return GetField<int64_t>(VT_DEPEND_MODE, 0);
-  }
+struct Attention FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef AttentionBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
-           VerifyField<int64_t>(verifier, VT_DEPEND_MODE) &&
            verifier.EndTable();
   }
 };
 
-struct ControlDependBuilder {
+struct AttentionBuilder {
+  typedef Attention Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
-  void add_depend_mode(int64_t depend_mode) {
-    fbb_.AddElement<int64_t>(ControlDepend::VT_DEPEND_MODE, depend_mode, 0);
-  }
-  explicit ControlDependBuilder(flatbuffers::FlatBufferBuilder &_fbb)
+  explicit AttentionBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  ControlDependBuilder &operator=(const ControlDependBuilder &);
-  flatbuffers::Offset<ControlDepend> Finish() {
+  flatbuffers::Offset<Attention> Finish() {
     const auto end = fbb_.EndTable(start_);
-    auto o = flatbuffers::Offset<ControlDepend>(end);
+    auto o = flatbuffers::Offset<Attention>(end);
     return o;
   }
 };
 
-inline flatbuffers::Offset<ControlDepend> CreateControlDepend(
-    flatbuffers::FlatBufferBuilder &_fbb,
-    int64_t depend_mode = 0) {
-  ControlDependBuilder builder_(_fbb);
-  builder_.add_depend_mode(depend_mode);
+inline flatbuffers::Offset<Attention> CreateAttention(
+    flatbuffers::FlatBufferBuilder &_fbb) {
+  AttentionBuilder builder_(_fbb);
   return builder_.Finish();
 }
 
 struct Conv2DBackpropFilterFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef Conv2DBackpropFilterFusionBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_FORMAT = 4,
     VT_KERNEL_SIZE = 6,
@@ -3558,8 +3780,8 @@ struct Conv2DBackpropFilterFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers:
     VT_OUT_CHANNEL = 22,
     VT_ACTIVATION_TYPE = 24
   };
-  Format format() const {
-    return static_cast<Format>(GetField<int32_t>(VT_FORMAT, 0));
+  mindspore::schema::Format format() const {
+    return static_cast<mindspore::schema::Format>(GetField<int32_t>(VT_FORMAT, 0));
   }
   const flatbuffers::Vector<int64_t> *kernel_size() const {
     return GetPointer<const flatbuffers::Vector<int64_t> *>(VT_KERNEL_SIZE);
@@ -3570,8 +3792,8 @@ struct Conv2DBackpropFilterFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers:
   const flatbuffers::Vector<int64_t> *dilation() const {
     return GetPointer<const flatbuffers::Vector<int64_t> *>(VT_DILATION);
   }
-  PadMode pad_mode() const {
-    return static_cast<PadMode>(GetField<int8_t>(VT_PAD_MODE, 0));
+  mindspore::schema::PadMode pad_mode() const {
+    return static_cast<mindspore::schema::PadMode>(GetField<int8_t>(VT_PAD_MODE, 0));
   }
   const flatbuffers::Vector<int64_t> *pad_list() const {
     return GetPointer<const flatbuffers::Vector<int64_t> *>(VT_PAD_LIST);
@@ -3588,8 +3810,8 @@ struct Conv2DBackpropFilterFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers:
   int64_t out_channel() const {
     return GetField<int64_t>(VT_OUT_CHANNEL, 0);
   }
-  ActivationType activation_type() const {
-    return static_cast<ActivationType>(GetField<int8_t>(VT_ACTIVATION_TYPE, 0));
+  mindspore::schema::ActivationType activation_type() const {
+    return static_cast<mindspore::schema::ActivationType>(GetField<int8_t>(VT_ACTIVATION_TYPE, 0));
   }
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
@@ -3613,9 +3835,10 @@ struct Conv2DBackpropFilterFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers:
 };
 
 struct Conv2DBackpropFilterFusionBuilder {
+  typedef Conv2DBackpropFilterFusion Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
-  void add_format(Format format) {
+  void add_format(mindspore::schema::Format format) {
     fbb_.AddElement<int32_t>(Conv2DBackpropFilterFusion::VT_FORMAT, static_cast<int32_t>(format), 0);
   }
   void add_kernel_size(flatbuffers::Offset<flatbuffers::Vector<int64_t>> kernel_size) {
@@ -3627,7 +3850,7 @@ struct Conv2DBackpropFilterFusionBuilder {
   void add_dilation(flatbuffers::Offset<flatbuffers::Vector<int64_t>> dilation) {
     fbb_.AddOffset(Conv2DBackpropFilterFusion::VT_DILATION, dilation);
   }
-  void add_pad_mode(PadMode pad_mode) {
+  void add_pad_mode(mindspore::schema::PadMode pad_mode) {
     fbb_.AddElement<int8_t>(Conv2DBackpropFilterFusion::VT_PAD_MODE, static_cast<int8_t>(pad_mode), 0);
   }
   void add_pad_list(flatbuffers::Offset<flatbuffers::Vector<int64_t>> pad_list) {
@@ -3645,14 +3868,13 @@ struct Conv2DBackpropFilterFusionBuilder {
   void add_out_channel(int64_t out_channel) {
     fbb_.AddElement<int64_t>(Conv2DBackpropFilterFusion::VT_OUT_CHANNEL, out_channel, 0);
   }
-  void add_activation_type(ActivationType activation_type) {
+  void add_activation_type(mindspore::schema::ActivationType activation_type) {
     fbb_.AddElement<int8_t>(Conv2DBackpropFilterFusion::VT_ACTIVATION_TYPE, static_cast<int8_t>(activation_type), 0);
   }
   explicit Conv2DBackpropFilterFusionBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  Conv2DBackpropFilterFusionBuilder &operator=(const Conv2DBackpropFilterFusionBuilder &);
   flatbuffers::Offset<Conv2DBackpropFilterFusion> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Conv2DBackpropFilterFusion>(end);
@@ -3662,17 +3884,17 @@ struct Conv2DBackpropFilterFusionBuilder {
 
 inline flatbuffers::Offset<Conv2DBackpropFilterFusion> CreateConv2DBackpropFilterFusion(
     flatbuffers::FlatBufferBuilder &_fbb,
-    Format format = Format_NCHW,
+    mindspore::schema::Format format = mindspore::schema::Format_NCHW,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> kernel_size = 0,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> stride = 0,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> dilation = 0,
-    PadMode pad_mode = PadMode_PAD,
+    mindspore::schema::PadMode pad_mode = mindspore::schema::PadMode_PAD,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> pad_list = 0,
     int64_t mode = 0,
     int64_t group = 0,
     int64_t in_channel = 0,
     int64_t out_channel = 0,
-    ActivationType activation_type = ActivationType_NO_ACTIVATION) {
+    mindspore::schema::ActivationType activation_type = mindspore::schema::ActivationType_NO_ACTIVATION) {
   Conv2DBackpropFilterFusionBuilder builder_(_fbb);
   builder_.add_out_channel(out_channel);
   builder_.add_in_channel(in_channel);
@@ -3690,17 +3912,17 @@ inline flatbuffers::Offset<Conv2DBackpropFilterFusion> CreateConv2DBackpropFilte
 
 inline flatbuffers::Offset<Conv2DBackpropFilterFusion> CreateConv2DBackpropFilterFusionDirect(
     flatbuffers::FlatBufferBuilder &_fbb,
-    Format format = Format_NCHW,
+    mindspore::schema::Format format = mindspore::schema::Format_NCHW,
     const std::vector<int64_t> *kernel_size = nullptr,
     const std::vector<int64_t> *stride = nullptr,
     const std::vector<int64_t> *dilation = nullptr,
-    PadMode pad_mode = PadMode_PAD,
+    mindspore::schema::PadMode pad_mode = mindspore::schema::PadMode_PAD,
     const std::vector<int64_t> *pad_list = nullptr,
     int64_t mode = 0,
     int64_t group = 0,
     int64_t in_channel = 0,
     int64_t out_channel = 0,
-    ActivationType activation_type = ActivationType_NO_ACTIVATION) {
+    mindspore::schema::ActivationType activation_type = mindspore::schema::ActivationType_NO_ACTIVATION) {
   auto kernel_size__ = kernel_size ? _fbb.CreateVector<int64_t>(*kernel_size) : 0;
   auto stride__ = stride ? _fbb.CreateVector<int64_t>(*stride) : 0;
   auto dilation__ = dilation ? _fbb.CreateVector<int64_t>(*dilation) : 0;
@@ -3721,6 +3943,7 @@ inline flatbuffers::Offset<Conv2DBackpropFilterFusion> CreateConv2DBackpropFilte
 }
 
 struct Conv2DBackpropInputFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef Conv2DBackpropInputFusionBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_FORMAT = 4,
     VT_KERNEL_SIZE = 6,
@@ -3735,8 +3958,8 @@ struct Conv2DBackpropInputFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::
     VT_OUT_CHANNEL = 24,
     VT_ACTIVATION_TYPE = 26
   };
-  Format format() const {
-    return static_cast<Format>(GetField<int32_t>(VT_FORMAT, 0));
+  mindspore::schema::Format format() const {
+    return static_cast<mindspore::schema::Format>(GetField<int32_t>(VT_FORMAT, 0));
   }
   const flatbuffers::Vector<int64_t> *kernel_size() const {
     return GetPointer<const flatbuffers::Vector<int64_t> *>(VT_KERNEL_SIZE);
@@ -3747,8 +3970,8 @@ struct Conv2DBackpropInputFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::
   const flatbuffers::Vector<int64_t> *dilation() const {
     return GetPointer<const flatbuffers::Vector<int64_t> *>(VT_DILATION);
   }
-  PadMode pad_mode() const {
-    return static_cast<PadMode>(GetField<int8_t>(VT_PAD_MODE, 0));
+  mindspore::schema::PadMode pad_mode() const {
+    return static_cast<mindspore::schema::PadMode>(GetField<int8_t>(VT_PAD_MODE, 0));
   }
   const flatbuffers::Vector<int64_t> *pad() const {
     return GetPointer<const flatbuffers::Vector<int64_t> *>(VT_PAD);
@@ -3768,8 +3991,8 @@ struct Conv2DBackpropInputFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::
   int64_t out_channel() const {
     return GetField<int64_t>(VT_OUT_CHANNEL, 0);
   }
-  ActivationType activation_type() const {
-    return static_cast<ActivationType>(GetField<int8_t>(VT_ACTIVATION_TYPE, 0));
+  mindspore::schema::ActivationType activation_type() const {
+    return static_cast<mindspore::schema::ActivationType>(GetField<int8_t>(VT_ACTIVATION_TYPE, 0));
   }
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
@@ -3795,9 +4018,10 @@ struct Conv2DBackpropInputFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::
 };
 
 struct Conv2DBackpropInputFusionBuilder {
+  typedef Conv2DBackpropInputFusion Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
-  void add_format(Format format) {
+  void add_format(mindspore::schema::Format format) {
     fbb_.AddElement<int32_t>(Conv2DBackpropInputFusion::VT_FORMAT, static_cast<int32_t>(format), 0);
   }
   void add_kernel_size(flatbuffers::Offset<flatbuffers::Vector<int64_t>> kernel_size) {
@@ -3809,7 +4033,7 @@ struct Conv2DBackpropInputFusionBuilder {
   void add_dilation(flatbuffers::Offset<flatbuffers::Vector<int64_t>> dilation) {
     fbb_.AddOffset(Conv2DBackpropInputFusion::VT_DILATION, dilation);
   }
-  void add_pad_mode(PadMode pad_mode) {
+  void add_pad_mode(mindspore::schema::PadMode pad_mode) {
     fbb_.AddElement<int8_t>(Conv2DBackpropInputFusion::VT_PAD_MODE, static_cast<int8_t>(pad_mode), 0);
   }
   void add_pad(flatbuffers::Offset<flatbuffers::Vector<int64_t>> pad) {
@@ -3830,14 +4054,13 @@ struct Conv2DBackpropInputFusionBuilder {
   void add_out_channel(int64_t out_channel) {
     fbb_.AddElement<int64_t>(Conv2DBackpropInputFusion::VT_OUT_CHANNEL, out_channel, 0);
   }
-  void add_activation_type(ActivationType activation_type) {
+  void add_activation_type(mindspore::schema::ActivationType activation_type) {
     fbb_.AddElement<int8_t>(Conv2DBackpropInputFusion::VT_ACTIVATION_TYPE, static_cast<int8_t>(activation_type), 0);
   }
   explicit Conv2DBackpropInputFusionBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  Conv2DBackpropInputFusionBuilder &operator=(const Conv2DBackpropInputFusionBuilder &);
   flatbuffers::Offset<Conv2DBackpropInputFusion> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Conv2DBackpropInputFusion>(end);
@@ -3847,18 +4070,18 @@ struct Conv2DBackpropInputFusionBuilder {
 
 inline flatbuffers::Offset<Conv2DBackpropInputFusion> CreateConv2DBackpropInputFusion(
     flatbuffers::FlatBufferBuilder &_fbb,
-    Format format = Format_NCHW,
+    mindspore::schema::Format format = mindspore::schema::Format_NCHW,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> kernel_size = 0,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> stride = 0,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> dilation = 0,
-    PadMode pad_mode = PadMode_PAD,
+    mindspore::schema::PadMode pad_mode = mindspore::schema::PadMode_PAD,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> pad = 0,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> pad_list = 0,
     int64_t mode = 0,
     int64_t group = 0,
     int64_t in_channel = 0,
     int64_t out_channel = 0,
-    ActivationType activation_type = ActivationType_NO_ACTIVATION) {
+    mindspore::schema::ActivationType activation_type = mindspore::schema::ActivationType_NO_ACTIVATION) {
   Conv2DBackpropInputFusionBuilder builder_(_fbb);
   builder_.add_out_channel(out_channel);
   builder_.add_in_channel(in_channel);
@@ -3877,18 +4100,18 @@ inline flatbuffers::Offset<Conv2DBackpropInputFusion> CreateConv2DBackpropInputF
 
 inline flatbuffers::Offset<Conv2DBackpropInputFusion> CreateConv2DBackpropInputFusionDirect(
     flatbuffers::FlatBufferBuilder &_fbb,
-    Format format = Format_NCHW,
+    mindspore::schema::Format format = mindspore::schema::Format_NCHW,
     const std::vector<int64_t> *kernel_size = nullptr,
     const std::vector<int64_t> *stride = nullptr,
     const std::vector<int64_t> *dilation = nullptr,
-    PadMode pad_mode = PadMode_PAD,
+    mindspore::schema::PadMode pad_mode = mindspore::schema::PadMode_PAD,
     const std::vector<int64_t> *pad = nullptr,
     const std::vector<int64_t> *pad_list = nullptr,
     int64_t mode = 0,
     int64_t group = 0,
     int64_t in_channel = 0,
     int64_t out_channel = 0,
-    ActivationType activation_type = ActivationType_NO_ACTIVATION) {
+    mindspore::schema::ActivationType activation_type = mindspore::schema::ActivationType_NO_ACTIVATION) {
   auto kernel_size__ = kernel_size ? _fbb.CreateVector<int64_t>(*kernel_size) : 0;
   auto stride__ = stride ? _fbb.CreateVector<int64_t>(*stride) : 0;
   auto dilation__ = dilation ? _fbb.CreateVector<int64_t>(*dilation) : 0;
@@ -3911,6 +4134,7 @@ inline flatbuffers::Offset<Conv2DBackpropInputFusion> CreateConv2DBackpropInputF
 }
 
 struct Conv2DFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef Conv2DFusionBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_FORMAT = 4,
     VT_KERNEL_SIZE = 6,
@@ -3924,8 +4148,8 @@ struct Conv2DFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
     VT_OUT_CHANNEL = 22,
     VT_ACTIVATION_TYPE = 24
   };
-  Format format() const {
-    return static_cast<Format>(GetField<int32_t>(VT_FORMAT, 0));
+  mindspore::schema::Format format() const {
+    return static_cast<mindspore::schema::Format>(GetField<int32_t>(VT_FORMAT, 0));
   }
   const flatbuffers::Vector<int64_t> *kernel_size() const {
     return GetPointer<const flatbuffers::Vector<int64_t> *>(VT_KERNEL_SIZE);
@@ -3936,8 +4160,8 @@ struct Conv2DFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   const flatbuffers::Vector<int64_t> *dilation() const {
     return GetPointer<const flatbuffers::Vector<int64_t> *>(VT_DILATION);
   }
-  PadMode pad_mode() const {
-    return static_cast<PadMode>(GetField<int8_t>(VT_PAD_MODE, 0));
+  mindspore::schema::PadMode pad_mode() const {
+    return static_cast<mindspore::schema::PadMode>(GetField<int8_t>(VT_PAD_MODE, 0));
   }
   const flatbuffers::Vector<int64_t> *pad_list() const {
     return GetPointer<const flatbuffers::Vector<int64_t> *>(VT_PAD_LIST);
@@ -3954,8 +4178,8 @@ struct Conv2DFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   int64_t out_channel() const {
     return GetField<int64_t>(VT_OUT_CHANNEL, 0);
   }
-  ActivationType activation_type() const {
-    return static_cast<ActivationType>(GetField<int8_t>(VT_ACTIVATION_TYPE, 0));
+  mindspore::schema::ActivationType activation_type() const {
+    return static_cast<mindspore::schema::ActivationType>(GetField<int8_t>(VT_ACTIVATION_TYPE, 0));
   }
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
@@ -3979,9 +4203,10 @@ struct Conv2DFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct Conv2DFusionBuilder {
+  typedef Conv2DFusion Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
-  void add_format(Format format) {
+  void add_format(mindspore::schema::Format format) {
     fbb_.AddElement<int32_t>(Conv2DFusion::VT_FORMAT, static_cast<int32_t>(format), 0);
   }
   void add_kernel_size(flatbuffers::Offset<flatbuffers::Vector<int64_t>> kernel_size) {
@@ -3993,7 +4218,7 @@ struct Conv2DFusionBuilder {
   void add_dilation(flatbuffers::Offset<flatbuffers::Vector<int64_t>> dilation) {
     fbb_.AddOffset(Conv2DFusion::VT_DILATION, dilation);
   }
-  void add_pad_mode(PadMode pad_mode) {
+  void add_pad_mode(mindspore::schema::PadMode pad_mode) {
     fbb_.AddElement<int8_t>(Conv2DFusion::VT_PAD_MODE, static_cast<int8_t>(pad_mode), 0);
   }
   void add_pad_list(flatbuffers::Offset<flatbuffers::Vector<int64_t>> pad_list) {
@@ -4011,14 +4236,13 @@ struct Conv2DFusionBuilder {
   void add_out_channel(int64_t out_channel) {
     fbb_.AddElement<int64_t>(Conv2DFusion::VT_OUT_CHANNEL, out_channel, 0);
   }
-  void add_activation_type(ActivationType activation_type) {
+  void add_activation_type(mindspore::schema::ActivationType activation_type) {
     fbb_.AddElement<int8_t>(Conv2DFusion::VT_ACTIVATION_TYPE, static_cast<int8_t>(activation_type), 0);
   }
   explicit Conv2DFusionBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  Conv2DFusionBuilder &operator=(const Conv2DFusionBuilder &);
   flatbuffers::Offset<Conv2DFusion> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Conv2DFusion>(end);
@@ -4028,17 +4252,17 @@ struct Conv2DFusionBuilder {
 
 inline flatbuffers::Offset<Conv2DFusion> CreateConv2DFusion(
     flatbuffers::FlatBufferBuilder &_fbb,
-    Format format = Format_NCHW,
+    mindspore::schema::Format format = mindspore::schema::Format_NCHW,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> kernel_size = 0,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> stride = 0,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> dilation = 0,
-    PadMode pad_mode = PadMode_PAD,
+    mindspore::schema::PadMode pad_mode = mindspore::schema::PadMode_PAD,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> pad_list = 0,
     int64_t mode = 0,
     int64_t group = 0,
     int64_t in_channel = 0,
     int64_t out_channel = 0,
-    ActivationType activation_type = ActivationType_NO_ACTIVATION) {
+    mindspore::schema::ActivationType activation_type = mindspore::schema::ActivationType_NO_ACTIVATION) {
   Conv2DFusionBuilder builder_(_fbb);
   builder_.add_out_channel(out_channel);
   builder_.add_in_channel(in_channel);
@@ -4056,17 +4280,17 @@ inline flatbuffers::Offset<Conv2DFusion> CreateConv2DFusion(
 
 inline flatbuffers::Offset<Conv2DFusion> CreateConv2DFusionDirect(
     flatbuffers::FlatBufferBuilder &_fbb,
-    Format format = Format_NCHW,
+    mindspore::schema::Format format = mindspore::schema::Format_NCHW,
     const std::vector<int64_t> *kernel_size = nullptr,
     const std::vector<int64_t> *stride = nullptr,
     const std::vector<int64_t> *dilation = nullptr,
-    PadMode pad_mode = PadMode_PAD,
+    mindspore::schema::PadMode pad_mode = mindspore::schema::PadMode_PAD,
     const std::vector<int64_t> *pad_list = nullptr,
     int64_t mode = 0,
     int64_t group = 0,
     int64_t in_channel = 0,
     int64_t out_channel = 0,
-    ActivationType activation_type = ActivationType_NO_ACTIVATION) {
+    mindspore::schema::ActivationType activation_type = mindspore::schema::ActivationType_NO_ACTIVATION) {
   auto kernel_size__ = kernel_size ? _fbb.CreateVector<int64_t>(*kernel_size) : 0;
   auto stride__ = stride ? _fbb.CreateVector<int64_t>(*stride) : 0;
   auto dilation__ = dilation ? _fbb.CreateVector<int64_t>(*dilation) : 0;
@@ -4087,6 +4311,7 @@ inline flatbuffers::Offset<Conv2DFusion> CreateConv2DFusionDirect(
 }
 
 struct Conv2dTransposeFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef Conv2dTransposeFusionBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_FORMAT = 4,
     VT_KERNEL_SIZE = 6,
@@ -4102,8 +4327,8 @@ struct Conv2dTransposeFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Tabl
     VT_ACTIVATION_TYPE = 26,
     VT_OUTPUT_PADDINGS = 28
   };
-  Format format() const {
-    return static_cast<Format>(GetField<int32_t>(VT_FORMAT, 0));
+  mindspore::schema::Format format() const {
+    return static_cast<mindspore::schema::Format>(GetField<int32_t>(VT_FORMAT, 0));
   }
   const flatbuffers::Vector<int64_t> *kernel_size() const {
     return GetPointer<const flatbuffers::Vector<int64_t> *>(VT_KERNEL_SIZE);
@@ -4114,8 +4339,8 @@ struct Conv2dTransposeFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Tabl
   const flatbuffers::Vector<int64_t> *dilation() const {
     return GetPointer<const flatbuffers::Vector<int64_t> *>(VT_DILATION);
   }
-  PadMode pad_mode() const {
-    return static_cast<PadMode>(GetField<int8_t>(VT_PAD_MODE, 0));
+  mindspore::schema::PadMode pad_mode() const {
+    return static_cast<mindspore::schema::PadMode>(GetField<int8_t>(VT_PAD_MODE, 0));
   }
   const flatbuffers::Vector<int64_t> *pad() const {
     return GetPointer<const flatbuffers::Vector<int64_t> *>(VT_PAD);
@@ -4135,8 +4360,8 @@ struct Conv2dTransposeFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Tabl
   int64_t out_channel() const {
     return GetField<int64_t>(VT_OUT_CHANNEL, 0);
   }
-  ActivationType activation_type() const {
-    return static_cast<ActivationType>(GetField<int8_t>(VT_ACTIVATION_TYPE, 0));
+  mindspore::schema::ActivationType activation_type() const {
+    return static_cast<mindspore::schema::ActivationType>(GetField<int8_t>(VT_ACTIVATION_TYPE, 0));
   }
   const flatbuffers::Vector<int64_t> *output_paddings() const {
     return GetPointer<const flatbuffers::Vector<int64_t> *>(VT_OUTPUT_PADDINGS);
@@ -4167,9 +4392,10 @@ struct Conv2dTransposeFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Tabl
 };
 
 struct Conv2dTransposeFusionBuilder {
+  typedef Conv2dTransposeFusion Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
-  void add_format(Format format) {
+  void add_format(mindspore::schema::Format format) {
     fbb_.AddElement<int32_t>(Conv2dTransposeFusion::VT_FORMAT, static_cast<int32_t>(format), 0);
   }
   void add_kernel_size(flatbuffers::Offset<flatbuffers::Vector<int64_t>> kernel_size) {
@@ -4181,7 +4407,7 @@ struct Conv2dTransposeFusionBuilder {
   void add_dilation(flatbuffers::Offset<flatbuffers::Vector<int64_t>> dilation) {
     fbb_.AddOffset(Conv2dTransposeFusion::VT_DILATION, dilation);
   }
-  void add_pad_mode(PadMode pad_mode) {
+  void add_pad_mode(mindspore::schema::PadMode pad_mode) {
     fbb_.AddElement<int8_t>(Conv2dTransposeFusion::VT_PAD_MODE, static_cast<int8_t>(pad_mode), 0);
   }
   void add_pad(flatbuffers::Offset<flatbuffers::Vector<int64_t>> pad) {
@@ -4202,7 +4428,7 @@ struct Conv2dTransposeFusionBuilder {
   void add_out_channel(int64_t out_channel) {
     fbb_.AddElement<int64_t>(Conv2dTransposeFusion::VT_OUT_CHANNEL, out_channel, 0);
   }
-  void add_activation_type(ActivationType activation_type) {
+  void add_activation_type(mindspore::schema::ActivationType activation_type) {
     fbb_.AddElement<int8_t>(Conv2dTransposeFusion::VT_ACTIVATION_TYPE, static_cast<int8_t>(activation_type), 0);
   }
   void add_output_paddings(flatbuffers::Offset<flatbuffers::Vector<int64_t>> output_paddings) {
@@ -4212,7 +4438,6 @@ struct Conv2dTransposeFusionBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  Conv2dTransposeFusionBuilder &operator=(const Conv2dTransposeFusionBuilder &);
   flatbuffers::Offset<Conv2dTransposeFusion> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Conv2dTransposeFusion>(end);
@@ -4222,18 +4447,18 @@ struct Conv2dTransposeFusionBuilder {
 
 inline flatbuffers::Offset<Conv2dTransposeFusion> CreateConv2dTransposeFusion(
     flatbuffers::FlatBufferBuilder &_fbb,
-    Format format = Format_NCHW,
+    mindspore::schema::Format format = mindspore::schema::Format_NCHW,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> kernel_size = 0,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> stride = 0,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> dilation = 0,
-    PadMode pad_mode = PadMode_PAD,
+    mindspore::schema::PadMode pad_mode = mindspore::schema::PadMode_PAD,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> pad = 0,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> pad_list = 0,
     int64_t mode = 0,
     int64_t group = 0,
     int64_t in_channel = 0,
     int64_t out_channel = 0,
-    ActivationType activation_type = ActivationType_NO_ACTIVATION,
+    mindspore::schema::ActivationType activation_type = mindspore::schema::ActivationType_NO_ACTIVATION,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> output_paddings = 0) {
   Conv2dTransposeFusionBuilder builder_(_fbb);
   builder_.add_out_channel(out_channel);
@@ -4254,18 +4479,18 @@ inline flatbuffers::Offset<Conv2dTransposeFusion> CreateConv2dTransposeFusion(
 
 inline flatbuffers::Offset<Conv2dTransposeFusion> CreateConv2dTransposeFusionDirect(
     flatbuffers::FlatBufferBuilder &_fbb,
-    Format format = Format_NCHW,
+    mindspore::schema::Format format = mindspore::schema::Format_NCHW,
     const std::vector<int64_t> *kernel_size = nullptr,
     const std::vector<int64_t> *stride = nullptr,
     const std::vector<int64_t> *dilation = nullptr,
-    PadMode pad_mode = PadMode_PAD,
+    mindspore::schema::PadMode pad_mode = mindspore::schema::PadMode_PAD,
     const std::vector<int64_t> *pad = nullptr,
     const std::vector<int64_t> *pad_list = nullptr,
     int64_t mode = 0,
     int64_t group = 0,
     int64_t in_channel = 0,
     int64_t out_channel = 0,
-    ActivationType activation_type = ActivationType_NO_ACTIVATION,
+    mindspore::schema::ActivationType activation_type = mindspore::schema::ActivationType_NO_ACTIVATION,
     const std::vector<int64_t> *output_paddings = nullptr) {
   auto kernel_size__ = kernel_size ? _fbb.CreateVector<int64_t>(*kernel_size) : 0;
   auto stride__ = stride ? _fbb.CreateVector<int64_t>(*stride) : 0;
@@ -4291,6 +4516,7 @@ inline flatbuffers::Offset<Conv2dTransposeFusion> CreateConv2dTransposeFusionDir
 }
 
 struct Cos FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef CosBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -4298,13 +4524,13 @@ struct Cos FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct CosBuilder {
+  typedef Cos Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit CosBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  CosBuilder &operator=(const CosBuilder &);
   flatbuffers::Offset<Cos> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Cos>(end);
@@ -4319,6 +4545,7 @@ inline flatbuffers::Offset<Cos> CreateCos(
 }
 
 struct ConstantOfShape FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef ConstantOfShapeBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_DATA_TYPE = 4,
     VT_VALUE = 6
@@ -4339,6 +4566,7 @@ struct ConstantOfShape FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct ConstantOfShapeBuilder {
+  typedef ConstantOfShape Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_data_type(int64_t data_type) {
@@ -4351,7 +4579,6 @@ struct ConstantOfShapeBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  ConstantOfShapeBuilder &operator=(const ConstantOfShapeBuilder &);
   flatbuffers::Offset<ConstantOfShape> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<ConstantOfShape>(end);
@@ -4381,6 +4608,7 @@ inline flatbuffers::Offset<ConstantOfShape> CreateConstantOfShapeDirect(
 }
 
 struct Crop FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef CropBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_AXIS = 4,
     VT_OFFSETS = 6
@@ -4401,6 +4629,7 @@ struct Crop FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct CropBuilder {
+  typedef Crop Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_axis(int64_t axis) {
@@ -4413,7 +4642,6 @@ struct CropBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  CropBuilder &operator=(const CropBuilder &);
   flatbuffers::Offset<Crop> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Crop>(end);
@@ -4443,6 +4671,7 @@ inline flatbuffers::Offset<Crop> CreateCropDirect(
 }
 
 struct CustomExtractFeatures FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef CustomExtractFeaturesBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -4450,13 +4679,13 @@ struct CustomExtractFeatures FLATBUFFERS_FINAL_CLASS : private flatbuffers::Tabl
 };
 
 struct CustomExtractFeaturesBuilder {
+  typedef CustomExtractFeatures Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit CustomExtractFeaturesBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  CustomExtractFeaturesBuilder &operator=(const CustomExtractFeaturesBuilder &);
   flatbuffers::Offset<CustomExtractFeatures> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<CustomExtractFeatures>(end);
@@ -4471,6 +4700,7 @@ inline flatbuffers::Offset<CustomExtractFeatures> CreateCustomExtractFeatures(
 }
 
 struct CustomNormalize FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef CustomNormalizeBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -4478,13 +4708,13 @@ struct CustomNormalize FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct CustomNormalizeBuilder {
+  typedef CustomNormalize Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit CustomNormalizeBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  CustomNormalizeBuilder &operator=(const CustomNormalizeBuilder &);
   flatbuffers::Offset<CustomNormalize> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<CustomNormalize>(end);
@@ -4499,6 +4729,7 @@ inline flatbuffers::Offset<CustomNormalize> CreateCustomNormalize(
 }
 
 struct CustomPredict FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef CustomPredictBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_OUTPUT_NUM = 4,
     VT_WEIGHT_THRESHOLD = 6
@@ -4518,6 +4749,7 @@ struct CustomPredict FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct CustomPredictBuilder {
+  typedef CustomPredict Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_output_num(int64_t output_num) {
@@ -4530,7 +4762,6 @@ struct CustomPredictBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  CustomPredictBuilder &operator=(const CustomPredictBuilder &);
   flatbuffers::Offset<CustomPredict> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<CustomPredict>(end);
@@ -4549,6 +4780,7 @@ inline flatbuffers::Offset<CustomPredict> CreateCustomPredict(
 }
 
 struct DeConv2DGradFilter FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef DeConv2DGradFilterBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_IN_CHANNEL = 4,
     VT_OUT_CHANNEL = 6,
@@ -4570,8 +4802,8 @@ struct DeConv2DGradFilter FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   const flatbuffers::Vector<int64_t> *kernel_size() const {
     return GetPointer<const flatbuffers::Vector<int64_t> *>(VT_KERNEL_SIZE);
   }
-  PadMode pad_mode() const {
-    return static_cast<PadMode>(GetField<int8_t>(VT_PAD_MODE, 0));
+  mindspore::schema::PadMode pad_mode() const {
+    return static_cast<mindspore::schema::PadMode>(GetField<int8_t>(VT_PAD_MODE, 0));
   }
   const flatbuffers::Vector<int64_t> *pad_list() const {
     return GetPointer<const flatbuffers::Vector<int64_t> *>(VT_PAD_LIST);
@@ -4585,11 +4817,11 @@ struct DeConv2DGradFilter FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   int64_t group() const {
     return GetField<int64_t>(VT_GROUP, 0);
   }
-  Format format() const {
-    return static_cast<Format>(GetField<int32_t>(VT_FORMAT, 0));
+  mindspore::schema::Format format() const {
+    return static_cast<mindspore::schema::Format>(GetField<int32_t>(VT_FORMAT, 0));
   }
-  ActivationType activation_type() const {
-    return static_cast<ActivationType>(GetField<int8_t>(VT_ACTIVATION_TYPE, 0));
+  mindspore::schema::ActivationType activation_type() const {
+    return static_cast<mindspore::schema::ActivationType>(GetField<int8_t>(VT_ACTIVATION_TYPE, 0));
   }
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
@@ -4612,6 +4844,7 @@ struct DeConv2DGradFilter FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct DeConv2DGradFilterBuilder {
+  typedef DeConv2DGradFilter Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_in_channel(int64_t in_channel) {
@@ -4623,7 +4856,7 @@ struct DeConv2DGradFilterBuilder {
   void add_kernel_size(flatbuffers::Offset<flatbuffers::Vector<int64_t>> kernel_size) {
     fbb_.AddOffset(DeConv2DGradFilter::VT_KERNEL_SIZE, kernel_size);
   }
-  void add_pad_mode(PadMode pad_mode) {
+  void add_pad_mode(mindspore::schema::PadMode pad_mode) {
     fbb_.AddElement<int8_t>(DeConv2DGradFilter::VT_PAD_MODE, static_cast<int8_t>(pad_mode), 0);
   }
   void add_pad_list(flatbuffers::Offset<flatbuffers::Vector<int64_t>> pad_list) {
@@ -4638,17 +4871,16 @@ struct DeConv2DGradFilterBuilder {
   void add_group(int64_t group) {
     fbb_.AddElement<int64_t>(DeConv2DGradFilter::VT_GROUP, group, 0);
   }
-  void add_format(Format format) {
+  void add_format(mindspore::schema::Format format) {
     fbb_.AddElement<int32_t>(DeConv2DGradFilter::VT_FORMAT, static_cast<int32_t>(format), 0);
   }
-  void add_activation_type(ActivationType activation_type) {
+  void add_activation_type(mindspore::schema::ActivationType activation_type) {
     fbb_.AddElement<int8_t>(DeConv2DGradFilter::VT_ACTIVATION_TYPE, static_cast<int8_t>(activation_type), 0);
   }
   explicit DeConv2DGradFilterBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  DeConv2DGradFilterBuilder &operator=(const DeConv2DGradFilterBuilder &);
   flatbuffers::Offset<DeConv2DGradFilter> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<DeConv2DGradFilter>(end);
@@ -4661,13 +4893,13 @@ inline flatbuffers::Offset<DeConv2DGradFilter> CreateDeConv2DGradFilter(
     int64_t in_channel = 0,
     int64_t out_channel = 0,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> kernel_size = 0,
-    PadMode pad_mode = PadMode_PAD,
+    mindspore::schema::PadMode pad_mode = mindspore::schema::PadMode_PAD,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> pad_list = 0,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> stride = 0,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> dilation = 0,
     int64_t group = 0,
-    Format format = Format_NCHW,
-    ActivationType activation_type = ActivationType_NO_ACTIVATION) {
+    mindspore::schema::Format format = mindspore::schema::Format_NCHW,
+    mindspore::schema::ActivationType activation_type = mindspore::schema::ActivationType_NO_ACTIVATION) {
   DeConv2DGradFilterBuilder builder_(_fbb);
   builder_.add_group(group);
   builder_.add_out_channel(out_channel);
@@ -4687,13 +4919,13 @@ inline flatbuffers::Offset<DeConv2DGradFilter> CreateDeConv2DGradFilterDirect(
     int64_t in_channel = 0,
     int64_t out_channel = 0,
     const std::vector<int64_t> *kernel_size = nullptr,
-    PadMode pad_mode = PadMode_PAD,
+    mindspore::schema::PadMode pad_mode = mindspore::schema::PadMode_PAD,
     const std::vector<int64_t> *pad_list = nullptr,
     const std::vector<int64_t> *stride = nullptr,
     const std::vector<int64_t> *dilation = nullptr,
     int64_t group = 0,
-    Format format = Format_NCHW,
-    ActivationType activation_type = ActivationType_NO_ACTIVATION) {
+    mindspore::schema::Format format = mindspore::schema::Format_NCHW,
+    mindspore::schema::ActivationType activation_type = mindspore::schema::ActivationType_NO_ACTIVATION) {
   auto kernel_size__ = kernel_size ? _fbb.CreateVector<int64_t>(*kernel_size) : 0;
   auto pad_list__ = pad_list ? _fbb.CreateVector<int64_t>(*pad_list) : 0;
   auto stride__ = stride ? _fbb.CreateVector<int64_t>(*stride) : 0;
@@ -4713,6 +4945,7 @@ inline flatbuffers::Offset<DeConv2DGradFilter> CreateDeConv2DGradFilterDirect(
 }
 
 struct Depend FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef DependBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -4720,13 +4953,13 @@ struct Depend FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct DependBuilder {
+  typedef Depend Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit DependBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  DependBuilder &operator=(const DependBuilder &);
   flatbuffers::Offset<Depend> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Depend>(end);
@@ -4741,6 +4974,7 @@ inline flatbuffers::Offset<Depend> CreateDepend(
 }
 
 struct DepthToSpace FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef DepthToSpaceBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_BLOCK_SIZE = 4,
     VT_FORMAT = 6
@@ -4748,8 +4982,8 @@ struct DepthToSpace FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   int64_t block_size() const {
     return GetField<int64_t>(VT_BLOCK_SIZE, 0);
   }
-  Format format() const {
-    return static_cast<Format>(GetField<int32_t>(VT_FORMAT, 0));
+  mindspore::schema::Format format() const {
+    return static_cast<mindspore::schema::Format>(GetField<int32_t>(VT_FORMAT, 0));
   }
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
@@ -4760,19 +4994,19 @@ struct DepthToSpace FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct DepthToSpaceBuilder {
+  typedef DepthToSpace Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_block_size(int64_t block_size) {
     fbb_.AddElement<int64_t>(DepthToSpace::VT_BLOCK_SIZE, block_size, 0);
   }
-  void add_format(Format format) {
+  void add_format(mindspore::schema::Format format) {
     fbb_.AddElement<int32_t>(DepthToSpace::VT_FORMAT, static_cast<int32_t>(format), 0);
   }
   explicit DepthToSpaceBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  DepthToSpaceBuilder &operator=(const DepthToSpaceBuilder &);
   flatbuffers::Offset<DepthToSpace> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<DepthToSpace>(end);
@@ -4783,7 +5017,7 @@ struct DepthToSpaceBuilder {
 inline flatbuffers::Offset<DepthToSpace> CreateDepthToSpace(
     flatbuffers::FlatBufferBuilder &_fbb,
     int64_t block_size = 0,
-    Format format = Format_NCHW) {
+    mindspore::schema::Format format = mindspore::schema::Format_NCHW) {
   DepthToSpaceBuilder builder_(_fbb);
   builder_.add_block_size(block_size);
   builder_.add_format(format);
@@ -4791,6 +5025,7 @@ inline flatbuffers::Offset<DepthToSpace> CreateDepthToSpace(
 }
 
 struct DetectionPostProcess FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef DetectionPostProcessBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_FORMAT = 4,
     VT_INPUT_SIZE = 6,
@@ -4804,8 +5039,8 @@ struct DetectionPostProcess FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table
     VT_USE_REGULAR_NMS = 22,
     VT_OUT_QUANTIZED = 24
   };
-  Format format() const {
-    return static_cast<Format>(GetField<int32_t>(VT_FORMAT, 0));
+  mindspore::schema::Format format() const {
+    return static_cast<mindspore::schema::Format>(GetField<int32_t>(VT_FORMAT, 0));
   }
   int64_t input_size() const {
     return GetField<int64_t>(VT_INPUT_SIZE, 0);
@@ -4856,9 +5091,10 @@ struct DetectionPostProcess FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table
 };
 
 struct DetectionPostProcessBuilder {
+  typedef DetectionPostProcess Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
-  void add_format(Format format) {
+  void add_format(mindspore::schema::Format format) {
     fbb_.AddElement<int32_t>(DetectionPostProcess::VT_FORMAT, static_cast<int32_t>(format), 0);
   }
   void add_input_size(int64_t input_size) {
@@ -4895,7 +5131,6 @@ struct DetectionPostProcessBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  DetectionPostProcessBuilder &operator=(const DetectionPostProcessBuilder &);
   flatbuffers::Offset<DetectionPostProcess> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<DetectionPostProcess>(end);
@@ -4905,7 +5140,7 @@ struct DetectionPostProcessBuilder {
 
 inline flatbuffers::Offset<DetectionPostProcess> CreateDetectionPostProcess(
     flatbuffers::FlatBufferBuilder &_fbb,
-    Format format = Format_NCHW,
+    mindspore::schema::Format format = mindspore::schema::Format_NCHW,
     int64_t input_size = 0,
     flatbuffers::Offset<flatbuffers::Vector<float>> scale = 0,
     float nms_iou_threshold = 0.0f,
@@ -4933,7 +5168,7 @@ inline flatbuffers::Offset<DetectionPostProcess> CreateDetectionPostProcess(
 
 inline flatbuffers::Offset<DetectionPostProcess> CreateDetectionPostProcessDirect(
     flatbuffers::FlatBufferBuilder &_fbb,
-    Format format = Format_NCHW,
+    mindspore::schema::Format format = mindspore::schema::Format_NCHW,
     int64_t input_size = 0,
     const std::vector<float> *scale = nullptr,
     float nms_iou_threshold = 0.0f,
@@ -4961,11 +5196,12 @@ inline flatbuffers::Offset<DetectionPostProcess> CreateDetectionPostProcessDirec
 }
 
 struct DivFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef DivFusionBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_ACTIVATION_TYPE = 4
   };
-  ActivationType activation_type() const {
-    return static_cast<ActivationType>(GetField<int8_t>(VT_ACTIVATION_TYPE, 0));
+  mindspore::schema::ActivationType activation_type() const {
+    return static_cast<mindspore::schema::ActivationType>(GetField<int8_t>(VT_ACTIVATION_TYPE, 0));
   }
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
@@ -4975,16 +5211,16 @@ struct DivFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct DivFusionBuilder {
+  typedef DivFusion Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
-  void add_activation_type(ActivationType activation_type) {
+  void add_activation_type(mindspore::schema::ActivationType activation_type) {
     fbb_.AddElement<int8_t>(DivFusion::VT_ACTIVATION_TYPE, static_cast<int8_t>(activation_type), 0);
   }
   explicit DivFusionBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  DivFusionBuilder &operator=(const DivFusionBuilder &);
   flatbuffers::Offset<DivFusion> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<DivFusion>(end);
@@ -4994,13 +5230,14 @@ struct DivFusionBuilder {
 
 inline flatbuffers::Offset<DivFusion> CreateDivFusion(
     flatbuffers::FlatBufferBuilder &_fbb,
-    ActivationType activation_type = ActivationType_NO_ACTIVATION) {
+    mindspore::schema::ActivationType activation_type = mindspore::schema::ActivationType_NO_ACTIVATION) {
   DivFusionBuilder builder_(_fbb);
   builder_.add_activation_type(activation_type);
   return builder_.Finish();
 }
 
 struct DivGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef DivGradBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -5008,13 +5245,13 @@ struct DivGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct DivGradBuilder {
+  typedef DivGrad Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit DivGradBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  DivGradBuilder &operator=(const DivGradBuilder &);
   flatbuffers::Offset<DivGrad> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<DivGrad>(end);
@@ -5029,6 +5266,7 @@ inline flatbuffers::Offset<DivGrad> CreateDivGrad(
 }
 
 struct Dropout FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef DropoutBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_KEEP_PROB = 4
   };
@@ -5043,6 +5281,7 @@ struct Dropout FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct DropoutBuilder {
+  typedef Dropout Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_keep_prob(float keep_prob) {
@@ -5052,7 +5291,6 @@ struct DropoutBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  DropoutBuilder &operator=(const DropoutBuilder &);
   flatbuffers::Offset<Dropout> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Dropout>(end);
@@ -5069,6 +5307,7 @@ inline flatbuffers::Offset<Dropout> CreateDropout(
 }
 
 struct DropoutGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef DropoutGradBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_KEEP_PROB = 4
   };
@@ -5083,6 +5322,7 @@ struct DropoutGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct DropoutGradBuilder {
+  typedef DropoutGrad Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_keep_prob(float keep_prob) {
@@ -5092,7 +5332,6 @@ struct DropoutGradBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  DropoutGradBuilder &operator=(const DropoutGradBuilder &);
   flatbuffers::Offset<DropoutGrad> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<DropoutGrad>(end);
@@ -5109,6 +5348,7 @@ inline flatbuffers::Offset<DropoutGrad> CreateDropoutGrad(
 }
 
 struct Elu FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef EluBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_ALPHA = 4
   };
@@ -5123,6 +5363,7 @@ struct Elu FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct EluBuilder {
+  typedef Elu Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_alpha(float alpha) {
@@ -5132,7 +5373,6 @@ struct EluBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  EluBuilder &operator=(const EluBuilder &);
   flatbuffers::Offset<Elu> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Elu>(end);
@@ -5149,11 +5389,12 @@ inline flatbuffers::Offset<Elu> CreateElu(
 }
 
 struct Eltwise FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef EltwiseBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_MODE = 4
   };
-  EltwiseMode mode() const {
-    return static_cast<EltwiseMode>(GetField<int8_t>(VT_MODE, 0));
+  mindspore::schema::EltwiseMode mode() const {
+    return static_cast<mindspore::schema::EltwiseMode>(GetField<int8_t>(VT_MODE, 0));
   }
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
@@ -5163,16 +5404,16 @@ struct Eltwise FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct EltwiseBuilder {
+  typedef Eltwise Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
-  void add_mode(EltwiseMode mode) {
+  void add_mode(mindspore::schema::EltwiseMode mode) {
     fbb_.AddElement<int8_t>(Eltwise::VT_MODE, static_cast<int8_t>(mode), 0);
   }
   explicit EltwiseBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  EltwiseBuilder &operator=(const EltwiseBuilder &);
   flatbuffers::Offset<Eltwise> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Eltwise>(end);
@@ -5182,13 +5423,14 @@ struct EltwiseBuilder {
 
 inline flatbuffers::Offset<Eltwise> CreateEltwise(
     flatbuffers::FlatBufferBuilder &_fbb,
-    EltwiseMode mode = EltwiseMode_PROD) {
+    mindspore::schema::EltwiseMode mode = mindspore::schema::EltwiseMode_PROD) {
   EltwiseBuilder builder_(_fbb);
   builder_.add_mode(mode);
   return builder_.Finish();
 }
 
 struct Equal FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef EqualBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -5196,13 +5438,13 @@ struct Equal FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct EqualBuilder {
+  typedef Equal Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit EqualBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  EqualBuilder &operator=(const EqualBuilder &);
   flatbuffers::Offset<Equal> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Equal>(end);
@@ -5217,6 +5459,7 @@ inline flatbuffers::Offset<Equal> CreateEqual(
 }
 
 struct EmbeddingLookupFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef EmbeddingLookupFusionBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_MAX_NORM = 4
   };
@@ -5231,6 +5474,7 @@ struct EmbeddingLookupFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Tabl
 };
 
 struct EmbeddingLookupFusionBuilder {
+  typedef EmbeddingLookupFusion Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_max_norm(float max_norm) {
@@ -5240,7 +5484,6 @@ struct EmbeddingLookupFusionBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  EmbeddingLookupFusionBuilder &operator=(const EmbeddingLookupFusionBuilder &);
   flatbuffers::Offset<EmbeddingLookupFusion> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<EmbeddingLookupFusion>(end);
@@ -5257,6 +5500,7 @@ inline flatbuffers::Offset<EmbeddingLookupFusion> CreateEmbeddingLookupFusion(
 }
 
 struct ExpFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef ExpFusionBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_BASE = 4,
     VT_SCALE = 6,
@@ -5281,6 +5525,7 @@ struct ExpFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct ExpFusionBuilder {
+  typedef ExpFusion Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_base(float base) {
@@ -5296,7 +5541,6 @@ struct ExpFusionBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  ExpFusionBuilder &operator=(const ExpFusionBuilder &);
   flatbuffers::Offset<ExpFusion> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<ExpFusion>(end);
@@ -5317,6 +5561,7 @@ inline flatbuffers::Offset<ExpFusion> CreateExpFusion(
 }
 
 struct ExpandDims FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef ExpandDimsBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -5324,13 +5569,13 @@ struct ExpandDims FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct ExpandDimsBuilder {
+  typedef ExpandDims Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit ExpandDimsBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  ExpandDimsBuilder &operator=(const ExpandDimsBuilder &);
   flatbuffers::Offset<ExpandDims> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<ExpandDims>(end);
@@ -5345,6 +5590,7 @@ inline flatbuffers::Offset<ExpandDims> CreateExpandDims(
 }
 
 struct FakeQuantWithMinMaxVars FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef FakeQuantWithMinMaxVarsBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_NUM_BITS = 4,
     VT_NARROW_RANGE = 6
@@ -5364,6 +5610,7 @@ struct FakeQuantWithMinMaxVars FLATBUFFERS_FINAL_CLASS : private flatbuffers::Ta
 };
 
 struct FakeQuantWithMinMaxVarsBuilder {
+  typedef FakeQuantWithMinMaxVars Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_num_bits(int64_t num_bits) {
@@ -5376,7 +5623,6 @@ struct FakeQuantWithMinMaxVarsBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  FakeQuantWithMinMaxVarsBuilder &operator=(const FakeQuantWithMinMaxVarsBuilder &);
   flatbuffers::Offset<FakeQuantWithMinMaxVars> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<FakeQuantWithMinMaxVars>(end);
@@ -5395,6 +5641,7 @@ inline flatbuffers::Offset<FakeQuantWithMinMaxVars> CreateFakeQuantWithMinMaxVar
 }
 
 struct FakeQuantWithMinMaxVarsPerChannel FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef FakeQuantWithMinMaxVarsPerChannelBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_NUM_BITS = 4,
     VT_NARROW_RANGE = 6
@@ -5414,6 +5661,7 @@ struct FakeQuantWithMinMaxVarsPerChannel FLATBUFFERS_FINAL_CLASS : private flatb
 };
 
 struct FakeQuantWithMinMaxVarsPerChannelBuilder {
+  typedef FakeQuantWithMinMaxVarsPerChannel Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_num_bits(int64_t num_bits) {
@@ -5426,7 +5674,6 @@ struct FakeQuantWithMinMaxVarsPerChannelBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  FakeQuantWithMinMaxVarsPerChannelBuilder &operator=(const FakeQuantWithMinMaxVarsPerChannelBuilder &);
   flatbuffers::Offset<FakeQuantWithMinMaxVarsPerChannel> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<FakeQuantWithMinMaxVarsPerChannel>(end);
@@ -5445,6 +5692,7 @@ inline flatbuffers::Offset<FakeQuantWithMinMaxVarsPerChannel> CreateFakeQuantWit
 }
 
 struct FftReal FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef FftRealBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -5452,13 +5700,13 @@ struct FftReal FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct FftRealBuilder {
+  typedef FftReal Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit FftRealBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  FftRealBuilder &operator=(const FftRealBuilder &);
   flatbuffers::Offset<FftReal> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<FftReal>(end);
@@ -5473,6 +5721,7 @@ inline flatbuffers::Offset<FftReal> CreateFftReal(
 }
 
 struct FftImag FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef FftImagBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -5480,13 +5729,13 @@ struct FftImag FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct FftImagBuilder {
+  typedef FftImag Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit FftImagBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  FftImagBuilder &operator=(const FftImagBuilder &);
   flatbuffers::Offset<FftImag> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<FftImag>(end);
@@ -5501,6 +5750,7 @@ inline flatbuffers::Offset<FftImag> CreateFftImag(
 }
 
 struct Flatten FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef FlattenBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -5508,13 +5758,13 @@ struct Flatten FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct FlattenBuilder {
+  typedef Flatten Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit FlattenBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  FlattenBuilder &operator=(const FlattenBuilder &);
   flatbuffers::Offset<Flatten> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Flatten>(end);
@@ -5529,6 +5779,7 @@ inline flatbuffers::Offset<Flatten> CreateFlatten(
 }
 
 struct FlattenGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef FlattenGradBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -5536,13 +5787,13 @@ struct FlattenGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct FlattenGradBuilder {
+  typedef FlattenGrad Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit FlattenGradBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  FlattenGradBuilder &operator=(const FlattenGradBuilder &);
   flatbuffers::Offset<FlattenGrad> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<FlattenGrad>(end);
@@ -5557,6 +5808,7 @@ inline flatbuffers::Offset<FlattenGrad> CreateFlattenGrad(
 }
 
 struct Floor FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef FloorBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -5564,13 +5816,13 @@ struct Floor FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct FloorBuilder {
+  typedef Floor Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit FloorBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  FloorBuilder &operator=(const FloorBuilder &);
   flatbuffers::Offset<Floor> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Floor>(end);
@@ -5585,6 +5837,7 @@ inline flatbuffers::Offset<Floor> CreateFloor(
 }
 
 struct FloorDiv FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef FloorDivBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -5592,13 +5845,13 @@ struct FloorDiv FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct FloorDivBuilder {
+  typedef FloorDiv Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit FloorDivBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  FloorDivBuilder &operator=(const FloorDivBuilder &);
   flatbuffers::Offset<FloorDiv> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<FloorDiv>(end);
@@ -5613,6 +5866,7 @@ inline flatbuffers::Offset<FloorDiv> CreateFloorDiv(
 }
 
 struct FloorMod FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef FloorModBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -5620,13 +5874,13 @@ struct FloorMod FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct FloorModBuilder {
+  typedef FloorMod Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit FloorModBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  FloorModBuilder &operator=(const FloorModBuilder &);
   flatbuffers::Offset<FloorMod> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<FloorMod>(end);
@@ -5641,6 +5895,7 @@ inline flatbuffers::Offset<FloorMod> CreateFloorMod(
 }
 
 struct Fill FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef FillBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -5648,13 +5903,13 @@ struct Fill FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct FillBuilder {
+  typedef Fill Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit FillBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  FillBuilder &operator=(const FillBuilder &);
   flatbuffers::Offset<Fill> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Fill>(end);
@@ -5669,6 +5924,7 @@ inline flatbuffers::Offset<Fill> CreateFill(
 }
 
 struct FullConnection FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef FullConnectionBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_HAS_BIAS = 4,
     VT_USE_AXIS = 6,
@@ -5684,8 +5940,8 @@ struct FullConnection FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   int64_t axis() const {
     return GetField<int64_t>(VT_AXIS, 0);
   }
-  ActivationType activation_type() const {
-    return static_cast<ActivationType>(GetField<int8_t>(VT_ACTIVATION_TYPE, 0));
+  mindspore::schema::ActivationType activation_type() const {
+    return static_cast<mindspore::schema::ActivationType>(GetField<int8_t>(VT_ACTIVATION_TYPE, 0));
   }
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
@@ -5698,6 +5954,7 @@ struct FullConnection FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct FullConnectionBuilder {
+  typedef FullConnection Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_has_bias(bool has_bias) {
@@ -5709,14 +5966,13 @@ struct FullConnectionBuilder {
   void add_axis(int64_t axis) {
     fbb_.AddElement<int64_t>(FullConnection::VT_AXIS, axis, 0);
   }
-  void add_activation_type(ActivationType activation_type) {
+  void add_activation_type(mindspore::schema::ActivationType activation_type) {
     fbb_.AddElement<int8_t>(FullConnection::VT_ACTIVATION_TYPE, static_cast<int8_t>(activation_type), 0);
   }
   explicit FullConnectionBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  FullConnectionBuilder &operator=(const FullConnectionBuilder &);
   flatbuffers::Offset<FullConnection> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<FullConnection>(end);
@@ -5729,7 +5985,7 @@ inline flatbuffers::Offset<FullConnection> CreateFullConnection(
     bool has_bias = false,
     bool use_axis = false,
     int64_t axis = 0,
-    ActivationType activation_type = ActivationType_NO_ACTIVATION) {
+    mindspore::schema::ActivationType activation_type = mindspore::schema::ActivationType_NO_ACTIVATION) {
   FullConnectionBuilder builder_(_fbb);
   builder_.add_axis(axis);
   builder_.add_activation_type(activation_type);
@@ -5739,6 +5995,7 @@ inline flatbuffers::Offset<FullConnection> CreateFullConnection(
 }
 
 struct FusedBatchNorm FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef FusedBatchNormBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_EPSILON = 4,
     VT_MOMENTUM = 6,
@@ -5763,6 +6020,7 @@ struct FusedBatchNorm FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct FusedBatchNormBuilder {
+  typedef FusedBatchNorm Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_epsilon(float epsilon) {
@@ -5778,7 +6036,6 @@ struct FusedBatchNormBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  FusedBatchNormBuilder &operator=(const FusedBatchNormBuilder &);
   flatbuffers::Offset<FusedBatchNorm> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<FusedBatchNorm>(end);
@@ -5799,6 +6056,7 @@ inline flatbuffers::Offset<FusedBatchNorm> CreateFusedBatchNorm(
 }
 
 struct Gather FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef GatherBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -5806,13 +6064,13 @@ struct Gather FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct GatherBuilder {
+  typedef Gather Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit GatherBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  GatherBuilder &operator=(const GatherBuilder &);
   flatbuffers::Offset<Gather> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Gather>(end);
@@ -5827,6 +6085,7 @@ inline flatbuffers::Offset<Gather> CreateGather(
 }
 
 struct GatherNd FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef GatherNdBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -5834,13 +6093,13 @@ struct GatherNd FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct GatherNdBuilder {
+  typedef GatherNd Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit GatherNdBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  GatherNdBuilder &operator=(const GatherNdBuilder &);
   flatbuffers::Offset<GatherNd> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<GatherNd>(end);
@@ -5855,6 +6114,7 @@ inline flatbuffers::Offset<GatherNd> CreateGatherNd(
 }
 
 struct Greater FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef GreaterBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -5862,13 +6122,13 @@ struct Greater FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct GreaterBuilder {
+  typedef Greater Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit GreaterBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  GreaterBuilder &operator=(const GreaterBuilder &);
   flatbuffers::Offset<Greater> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Greater>(end);
@@ -5883,6 +6143,7 @@ inline flatbuffers::Offset<Greater> CreateGreater(
 }
 
 struct GreaterEqual FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef GreaterEqualBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -5890,13 +6151,13 @@ struct GreaterEqual FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct GreaterEqualBuilder {
+  typedef GreaterEqual Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit GreaterEqualBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  GreaterEqualBuilder &operator=(const GreaterEqualBuilder &);
   flatbuffers::Offset<GreaterEqual> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<GreaterEqual>(end);
@@ -5911,6 +6172,7 @@ inline flatbuffers::Offset<GreaterEqual> CreateGreaterEqual(
 }
 
 struct HashtableLookup FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef HashtableLookupBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -5918,13 +6180,13 @@ struct HashtableLookup FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct HashtableLookupBuilder {
+  typedef HashtableLookup Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit HashtableLookupBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  HashtableLookupBuilder &operator=(const HashtableLookupBuilder &);
   flatbuffers::Offset<HashtableLookup> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<HashtableLookup>(end);
@@ -5939,6 +6201,7 @@ inline flatbuffers::Offset<HashtableLookup> CreateHashtableLookup(
 }
 
 struct InstanceNorm FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef InstanceNormBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_EPSILON = 4
   };
@@ -5953,6 +6216,7 @@ struct InstanceNorm FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct InstanceNormBuilder {
+  typedef InstanceNorm Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_epsilon(float epsilon) {
@@ -5962,7 +6226,6 @@ struct InstanceNormBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  InstanceNormBuilder &operator=(const InstanceNormBuilder &);
   flatbuffers::Offset<InstanceNorm> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<InstanceNorm>(end);
@@ -5979,6 +6242,7 @@ inline flatbuffers::Offset<InstanceNorm> CreateInstanceNorm(
 }
 
 struct LayerNormFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef LayerNormFusionBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_BEGIN_NORM_AXIS = 4,
     VT_EPSILON = 6,
@@ -6008,6 +6272,7 @@ struct LayerNormFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct LayerNormFusionBuilder {
+  typedef LayerNormFusion Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_begin_norm_axis(int64_t begin_norm_axis) {
@@ -6026,7 +6291,6 @@ struct LayerNormFusionBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  LayerNormFusionBuilder &operator=(const LayerNormFusionBuilder &);
   flatbuffers::Offset<LayerNormFusion> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<LayerNormFusion>(end);
@@ -6049,6 +6313,7 @@ inline flatbuffers::Offset<LayerNormFusion> CreateLayerNormFusion(
 }
 
 struct LeakyRelu FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef LeakyReluBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_NEGATIVE_SLOPE = 4
   };
@@ -6063,6 +6328,7 @@ struct LeakyRelu FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct LeakyReluBuilder {
+  typedef LeakyRelu Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_negative_slope(float negative_slope) {
@@ -6072,7 +6338,6 @@ struct LeakyReluBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  LeakyReluBuilder &operator=(const LeakyReluBuilder &);
   flatbuffers::Offset<LeakyRelu> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<LeakyRelu>(end);
@@ -6089,6 +6354,7 @@ inline flatbuffers::Offset<LeakyRelu> CreateLeakyRelu(
 }
 
 struct Less FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef LessBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -6096,13 +6362,13 @@ struct Less FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct LessBuilder {
+  typedef Less Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit LessBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  LessBuilder &operator=(const LessBuilder &);
   flatbuffers::Offset<Less> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Less>(end);
@@ -6117,6 +6383,7 @@ inline flatbuffers::Offset<Less> CreateLess(
 }
 
 struct LessEqual FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef LessEqualBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -6124,13 +6391,13 @@ struct LessEqual FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct LessEqualBuilder {
+  typedef LessEqual Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit LessEqualBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  LessEqualBuilder &operator=(const LessEqualBuilder &);
   flatbuffers::Offset<LessEqual> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<LessEqual>(end);
@@ -6145,6 +6412,7 @@ inline flatbuffers::Offset<LessEqual> CreateLessEqual(
 }
 
 struct Log FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef LogBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -6152,13 +6420,13 @@ struct Log FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct LogBuilder {
+  typedef Log Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit LogBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  LogBuilder &operator=(const LogBuilder &);
   flatbuffers::Offset<Log> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Log>(end);
@@ -6173,6 +6441,7 @@ inline flatbuffers::Offset<Log> CreateLog(
 }
 
 struct LogGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef LogGradBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -6180,13 +6449,13 @@ struct LogGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct LogGradBuilder {
+  typedef LogGrad Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit LogGradBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  LogGradBuilder &operator=(const LogGradBuilder &);
   flatbuffers::Offset<LogGrad> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<LogGrad>(end);
@@ -6201,6 +6470,7 @@ inline flatbuffers::Offset<LogGrad> CreateLogGrad(
 }
 
 struct LogicalAnd FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef LogicalAndBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -6208,13 +6478,13 @@ struct LogicalAnd FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct LogicalAndBuilder {
+  typedef LogicalAnd Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit LogicalAndBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  LogicalAndBuilder &operator=(const LogicalAndBuilder &);
   flatbuffers::Offset<LogicalAnd> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<LogicalAnd>(end);
@@ -6229,6 +6499,7 @@ inline flatbuffers::Offset<LogicalAnd> CreateLogicalAnd(
 }
 
 struct LogicalNot FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef LogicalNotBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -6236,13 +6507,13 @@ struct LogicalNot FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct LogicalNotBuilder {
+  typedef LogicalNot Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit LogicalNotBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  LogicalNotBuilder &operator=(const LogicalNotBuilder &);
   flatbuffers::Offset<LogicalNot> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<LogicalNot>(end);
@@ -6257,6 +6528,7 @@ inline flatbuffers::Offset<LogicalNot> CreateLogicalNot(
 }
 
 struct LogicalOr FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef LogicalOrBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -6264,13 +6536,13 @@ struct LogicalOr FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct LogicalOrBuilder {
+  typedef LogicalOr Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit LogicalOrBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  LogicalOrBuilder &operator=(const LogicalOrBuilder &);
   flatbuffers::Offset<LogicalOr> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<LogicalOr>(end);
@@ -6285,6 +6557,7 @@ inline flatbuffers::Offset<LogicalOr> CreateLogicalOr(
 }
 
 struct LpNormalization FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef LpNormalizationBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_AXIS = 4,
     VT_P = 6
@@ -6304,6 +6577,7 @@ struct LpNormalization FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct LpNormalizationBuilder {
+  typedef LpNormalization Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_axis(int64_t axis) {
@@ -6316,7 +6590,6 @@ struct LpNormalizationBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  LpNormalizationBuilder &operator=(const LpNormalizationBuilder &);
   flatbuffers::Offset<LpNormalization> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<LpNormalization>(end);
@@ -6335,6 +6608,7 @@ inline flatbuffers::Offset<LpNormalization> CreateLpNormalization(
 }
 
 struct LRN FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef LRNBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_DEPTH_RADIUS = 4,
     VT_BIAS = 6,
@@ -6370,6 +6644,7 @@ struct LRN FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct LRNBuilder {
+  typedef LRN Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_depth_radius(int64_t depth_radius) {
@@ -6391,7 +6666,6 @@ struct LRNBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  LRNBuilder &operator=(const LRNBuilder &);
   flatbuffers::Offset<LRN> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<LRN>(end);
@@ -6433,11 +6707,12 @@ inline flatbuffers::Offset<LRN> CreateLRNDirect(
 }
 
 struct LshProjection FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef LshProjectionBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_TYPE = 4
   };
-  LshProjectionType type() const {
-    return static_cast<LshProjectionType>(GetField<int8_t>(VT_TYPE, 0));
+  mindspore::schema::LshProjectionType type() const {
+    return static_cast<mindspore::schema::LshProjectionType>(GetField<int8_t>(VT_TYPE, 0));
   }
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
@@ -6447,16 +6722,16 @@ struct LshProjection FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct LshProjectionBuilder {
+  typedef LshProjection Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
-  void add_type(LshProjectionType type) {
+  void add_type(mindspore::schema::LshProjectionType type) {
     fbb_.AddElement<int8_t>(LshProjection::VT_TYPE, static_cast<int8_t>(type), 0);
   }
   explicit LshProjectionBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  LshProjectionBuilder &operator=(const LshProjectionBuilder &);
   flatbuffers::Offset<LshProjection> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<LshProjection>(end);
@@ -6466,13 +6741,14 @@ struct LshProjectionBuilder {
 
 inline flatbuffers::Offset<LshProjection> CreateLshProjection(
     flatbuffers::FlatBufferBuilder &_fbb,
-    LshProjectionType type = LshProjectionType_UNKNOWN) {
+    mindspore::schema::LshProjectionType type = mindspore::schema::LshProjectionType_UNKNOWN) {
   LshProjectionBuilder builder_(_fbb);
   builder_.add_type(type);
   return builder_.Finish();
 }
 
 struct LSTM FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef LSTMBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_BIDIRECTIONAL = 4,
     VT_HAS_BIAS = 6,
@@ -6527,6 +6803,7 @@ struct LSTM FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct LSTMBuilder {
+  typedef LSTM Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_bidirectional(bool bidirectional) {
@@ -6560,7 +6837,6 @@ struct LSTMBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  LSTMBuilder &operator=(const LSTMBuilder &);
   flatbuffers::Offset<LSTM> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<LSTM>(end);
@@ -6592,7 +6868,129 @@ inline flatbuffers::Offset<LSTM> CreateLSTM(
   return builder_.Finish();
 }
 
+struct LSTMGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef LSTMGradBuilder Builder;
+  enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
+    VT_BIDIRECTIONAL = 4,
+    VT_HAS_BIAS = 6,
+    VT_INPUT_SIZE = 8,
+    VT_HIDDEN_SIZE = 10,
+    VT_NUM_LAYERS = 12,
+    VT_NUM_DIRECTIONS = 14,
+    VT_DROPOUT = 16,
+    VT_ZONEOUT_CELL = 18,
+    VT_ZONEOUT_HIDDEN = 20
+  };
+  bool bidirectional() const {
+    return GetField<uint8_t>(VT_BIDIRECTIONAL, 0) != 0;
+  }
+  bool has_bias() const {
+    return GetField<uint8_t>(VT_HAS_BIAS, 0) != 0;
+  }
+  int64_t input_size() const {
+    return GetField<int64_t>(VT_INPUT_SIZE, 0);
+  }
+  int64_t hidden_size() const {
+    return GetField<int64_t>(VT_HIDDEN_SIZE, 0);
+  }
+  int64_t num_layers() const {
+    return GetField<int64_t>(VT_NUM_LAYERS, 0);
+  }
+  int64_t num_directions() const {
+    return GetField<int64_t>(VT_NUM_DIRECTIONS, 0);
+  }
+  float dropout() const {
+    return GetField<float>(VT_DROPOUT, 0.0f);
+  }
+  float zoneout_cell() const {
+    return GetField<float>(VT_ZONEOUT_CELL, 0.0f);
+  }
+  float zoneout_hidden() const {
+    return GetField<float>(VT_ZONEOUT_HIDDEN, 0.0f);
+  }
+  bool Verify(flatbuffers::Verifier &verifier) const {
+    return VerifyTableStart(verifier) &&
+           VerifyField<uint8_t>(verifier, VT_BIDIRECTIONAL) &&
+           VerifyField<uint8_t>(verifier, VT_HAS_BIAS) &&
+           VerifyField<int64_t>(verifier, VT_INPUT_SIZE) &&
+           VerifyField<int64_t>(verifier, VT_HIDDEN_SIZE) &&
+           VerifyField<int64_t>(verifier, VT_NUM_LAYERS) &&
+           VerifyField<int64_t>(verifier, VT_NUM_DIRECTIONS) &&
+           VerifyField<float>(verifier, VT_DROPOUT) &&
+           VerifyField<float>(verifier, VT_ZONEOUT_CELL) &&
+           VerifyField<float>(verifier, VT_ZONEOUT_HIDDEN) &&
+           verifier.EndTable();
+  }
+};
+
+struct LSTMGradBuilder {
+  typedef LSTMGrad Table;
+  flatbuffers::FlatBufferBuilder &fbb_;
+  flatbuffers::uoffset_t start_;
+  void add_bidirectional(bool bidirectional) {
+    fbb_.AddElement<uint8_t>(LSTMGrad::VT_BIDIRECTIONAL, static_cast<uint8_t>(bidirectional), 0);
+  }
+  void add_has_bias(bool has_bias) {
+    fbb_.AddElement<uint8_t>(LSTMGrad::VT_HAS_BIAS, static_cast<uint8_t>(has_bias), 0);
+  }
+  void add_input_size(int64_t input_size) {
+    fbb_.AddElement<int64_t>(LSTMGrad::VT_INPUT_SIZE, input_size, 0);
+  }
+  void add_hidden_size(int64_t hidden_size) {
+    fbb_.AddElement<int64_t>(LSTMGrad::VT_HIDDEN_SIZE, hidden_size, 0);
+  }
+  void add_num_layers(int64_t num_layers) {
+    fbb_.AddElement<int64_t>(LSTMGrad::VT_NUM_LAYERS, num_layers, 0);
+  }
+  void add_num_directions(int64_t num_directions) {
+    fbb_.AddElement<int64_t>(LSTMGrad::VT_NUM_DIRECTIONS, num_directions, 0);
+  }
+  void add_dropout(float dropout) {
+    fbb_.AddElement<float>(LSTMGrad::VT_DROPOUT, dropout, 0.0f);
+  }
+  void add_zoneout_cell(float zoneout_cell) {
+    fbb_.AddElement<float>(LSTMGrad::VT_ZONEOUT_CELL, zoneout_cell, 0.0f);
+  }
+  void add_zoneout_hidden(float zoneout_hidden) {
+    fbb_.AddElement<float>(LSTMGrad::VT_ZONEOUT_HIDDEN, zoneout_hidden, 0.0f);
+  }
+  explicit LSTMGradBuilder(flatbuffers::FlatBufferBuilder &_fbb)
+        : fbb_(_fbb) {
+    start_ = fbb_.StartTable();
+  }
+  flatbuffers::Offset<LSTMGrad> Finish() {
+    const auto end = fbb_.EndTable(start_);
+    auto o = flatbuffers::Offset<LSTMGrad>(end);
+    return o;
+  }
+};
+
+inline flatbuffers::Offset<LSTMGrad> CreateLSTMGrad(
+    flatbuffers::FlatBufferBuilder &_fbb,
+    bool bidirectional = false,
+    bool has_bias = false,
+    int64_t input_size = 0,
+    int64_t hidden_size = 0,
+    int64_t num_layers = 0,
+    int64_t num_directions = 0,
+    float dropout = 0.0f,
+    float zoneout_cell = 0.0f,
+    float zoneout_hidden = 0.0f) {
+  LSTMGradBuilder builder_(_fbb);
+  builder_.add_num_directions(num_directions);
+  builder_.add_num_layers(num_layers);
+  builder_.add_hidden_size(hidden_size);
+  builder_.add_input_size(input_size);
+  builder_.add_zoneout_hidden(zoneout_hidden);
+  builder_.add_zoneout_cell(zoneout_cell);
+  builder_.add_dropout(dropout);
+  builder_.add_has_bias(has_bias);
+  builder_.add_bidirectional(bidirectional);
+  return builder_.Finish();
+}
+
 struct L2NormalizeFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef L2NormalizeFusionBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_AXIS = 4,
     VT_EPSILON = 6,
@@ -6604,8 +7002,8 @@ struct L2NormalizeFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   float epsilon() const {
     return GetField<float>(VT_EPSILON, 0.0f);
   }
-  ActivationType activation_type() const {
-    return static_cast<ActivationType>(GetField<int8_t>(VT_ACTIVATION_TYPE, 0));
+  mindspore::schema::ActivationType activation_type() const {
+    return static_cast<mindspore::schema::ActivationType>(GetField<int8_t>(VT_ACTIVATION_TYPE, 0));
   }
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
@@ -6618,6 +7016,7 @@ struct L2NormalizeFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct L2NormalizeFusionBuilder {
+  typedef L2NormalizeFusion Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_axis(flatbuffers::Offset<flatbuffers::Vector<int64_t>> axis) {
@@ -6626,14 +7025,13 @@ struct L2NormalizeFusionBuilder {
   void add_epsilon(float epsilon) {
     fbb_.AddElement<float>(L2NormalizeFusion::VT_EPSILON, epsilon, 0.0f);
   }
-  void add_activation_type(ActivationType activation_type) {
+  void add_activation_type(mindspore::schema::ActivationType activation_type) {
     fbb_.AddElement<int8_t>(L2NormalizeFusion::VT_ACTIVATION_TYPE, static_cast<int8_t>(activation_type), 0);
   }
   explicit L2NormalizeFusionBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  L2NormalizeFusionBuilder &operator=(const L2NormalizeFusionBuilder &);
   flatbuffers::Offset<L2NormalizeFusion> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<L2NormalizeFusion>(end);
@@ -6645,7 +7043,7 @@ inline flatbuffers::Offset<L2NormalizeFusion> CreateL2NormalizeFusion(
     flatbuffers::FlatBufferBuilder &_fbb,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> axis = 0,
     float epsilon = 0.0f,
-    ActivationType activation_type = ActivationType_NO_ACTIVATION) {
+    mindspore::schema::ActivationType activation_type = mindspore::schema::ActivationType_NO_ACTIVATION) {
   L2NormalizeFusionBuilder builder_(_fbb);
   builder_.add_epsilon(epsilon);
   builder_.add_axis(axis);
@@ -6657,7 +7055,7 @@ inline flatbuffers::Offset<L2NormalizeFusion> CreateL2NormalizeFusionDirect(
     flatbuffers::FlatBufferBuilder &_fbb,
     const std::vector<int64_t> *axis = nullptr,
     float epsilon = 0.0f,
-    ActivationType activation_type = ActivationType_NO_ACTIVATION) {
+    mindspore::schema::ActivationType activation_type = mindspore::schema::ActivationType_NO_ACTIVATION) {
   auto axis__ = axis ? _fbb.CreateVector<int64_t>(*axis) : 0;
   return mindspore::schema::CreateL2NormalizeFusion(
       _fbb,
@@ -6667,6 +7065,7 @@ inline flatbuffers::Offset<L2NormalizeFusion> CreateL2NormalizeFusionDirect(
 }
 
 struct MatMul FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef MatMulBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_TRANSPOSE_A = 4,
     VT_TRANSPOSE_B = 6
@@ -6686,6 +7085,7 @@ struct MatMul FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct MatMulBuilder {
+  typedef MatMul Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_transpose_a(bool transpose_a) {
@@ -6698,7 +7098,6 @@ struct MatMulBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  MatMulBuilder &operator=(const MatMulBuilder &);
   flatbuffers::Offset<MatMul> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<MatMul>(end);
@@ -6717,6 +7116,7 @@ inline flatbuffers::Offset<MatMul> CreateMatMul(
 }
 
 struct Maximum FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef MaximumBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -6724,13 +7124,13 @@ struct Maximum FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct MaximumBuilder {
+  typedef Maximum Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit MaximumBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  MaximumBuilder &operator=(const MaximumBuilder &);
   flatbuffers::Offset<Maximum> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Maximum>(end);
@@ -6745,6 +7145,7 @@ inline flatbuffers::Offset<Maximum> CreateMaximum(
 }
 
 struct MaximumGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef MaximumGradBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_GRAD_X = 4,
     VT_GRAD_Y = 6
@@ -6764,6 +7165,7 @@ struct MaximumGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct MaximumGradBuilder {
+  typedef MaximumGrad Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_grad_x(bool grad_x) {
@@ -6776,7 +7178,6 @@ struct MaximumGradBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  MaximumGradBuilder &operator=(const MaximumGradBuilder &);
   flatbuffers::Offset<MaximumGrad> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<MaximumGrad>(end);
@@ -6795,6 +7196,7 @@ inline flatbuffers::Offset<MaximumGrad> CreateMaximumGrad(
 }
 
 struct MaxPoolFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef MaxPoolFusionBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_KERNEL_SIZE = 4,
     VT_STRIDES = 6,
@@ -6814,20 +7216,20 @@ struct MaxPoolFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   const flatbuffers::Vector<int64_t> *pad() const {
     return GetPointer<const flatbuffers::Vector<int64_t> *>(VT_PAD);
   }
-  PadMode pad_mode() const {
-    return static_cast<PadMode>(GetField<int8_t>(VT_PAD_MODE, 0));
+  mindspore::schema::PadMode pad_mode() const {
+    return static_cast<mindspore::schema::PadMode>(GetField<int8_t>(VT_PAD_MODE, 0));
   }
-  RoundMode round_mode() const {
-    return static_cast<RoundMode>(GetField<int8_t>(VT_ROUND_MODE, 0));
+  mindspore::schema::RoundMode round_mode() const {
+    return static_cast<mindspore::schema::RoundMode>(GetField<int8_t>(VT_ROUND_MODE, 0));
   }
-  Format format() const {
-    return static_cast<Format>(GetField<int32_t>(VT_FORMAT, 0));
+  mindspore::schema::Format format() const {
+    return static_cast<mindspore::schema::Format>(GetField<int32_t>(VT_FORMAT, 0));
   }
   bool global() const {
     return GetField<uint8_t>(VT_GLOBAL, 0) != 0;
   }
-  ActivationType activation_type() const {
-    return static_cast<ActivationType>(GetField<int8_t>(VT_ACTIVATION_TYPE, 0));
+  mindspore::schema::ActivationType activation_type() const {
+    return static_cast<mindspore::schema::ActivationType>(GetField<int8_t>(VT_ACTIVATION_TYPE, 0));
   }
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
@@ -6847,6 +7249,7 @@ struct MaxPoolFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct MaxPoolFusionBuilder {
+  typedef MaxPoolFusion Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_kernel_size(flatbuffers::Offset<flatbuffers::Vector<int64_t>> kernel_size) {
@@ -6858,26 +7261,25 @@ struct MaxPoolFusionBuilder {
   void add_pad(flatbuffers::Offset<flatbuffers::Vector<int64_t>> pad) {
     fbb_.AddOffset(MaxPoolFusion::VT_PAD, pad);
   }
-  void add_pad_mode(PadMode pad_mode) {
+  void add_pad_mode(mindspore::schema::PadMode pad_mode) {
     fbb_.AddElement<int8_t>(MaxPoolFusion::VT_PAD_MODE, static_cast<int8_t>(pad_mode), 0);
   }
-  void add_round_mode(RoundMode round_mode) {
+  void add_round_mode(mindspore::schema::RoundMode round_mode) {
     fbb_.AddElement<int8_t>(MaxPoolFusion::VT_ROUND_MODE, static_cast<int8_t>(round_mode), 0);
   }
-  void add_format(Format format) {
+  void add_format(mindspore::schema::Format format) {
     fbb_.AddElement<int32_t>(MaxPoolFusion::VT_FORMAT, static_cast<int32_t>(format), 0);
   }
   void add_global(bool global) {
     fbb_.AddElement<uint8_t>(MaxPoolFusion::VT_GLOBAL, static_cast<uint8_t>(global), 0);
   }
-  void add_activation_type(ActivationType activation_type) {
+  void add_activation_type(mindspore::schema::ActivationType activation_type) {
     fbb_.AddElement<int8_t>(MaxPoolFusion::VT_ACTIVATION_TYPE, static_cast<int8_t>(activation_type), 0);
   }
   explicit MaxPoolFusionBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  MaxPoolFusionBuilder &operator=(const MaxPoolFusionBuilder &);
   flatbuffers::Offset<MaxPoolFusion> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<MaxPoolFusion>(end);
@@ -6890,11 +7292,11 @@ inline flatbuffers::Offset<MaxPoolFusion> CreateMaxPoolFusion(
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> kernel_size = 0,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> strides = 0,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> pad = 0,
-    PadMode pad_mode = PadMode_PAD,
-    RoundMode round_mode = RoundMode_FLOOR,
-    Format format = Format_NCHW,
+    mindspore::schema::PadMode pad_mode = mindspore::schema::PadMode_PAD,
+    mindspore::schema::RoundMode round_mode = mindspore::schema::RoundMode_FLOOR,
+    mindspore::schema::Format format = mindspore::schema::Format_NCHW,
     bool global = false,
-    ActivationType activation_type = ActivationType_NO_ACTIVATION) {
+    mindspore::schema::ActivationType activation_type = mindspore::schema::ActivationType_NO_ACTIVATION) {
   MaxPoolFusionBuilder builder_(_fbb);
   builder_.add_format(format);
   builder_.add_pad(pad);
@@ -6912,11 +7314,11 @@ inline flatbuffers::Offset<MaxPoolFusion> CreateMaxPoolFusionDirect(
     const std::vector<int64_t> *kernel_size = nullptr,
     const std::vector<int64_t> *strides = nullptr,
     const std::vector<int64_t> *pad = nullptr,
-    PadMode pad_mode = PadMode_PAD,
-    RoundMode round_mode = RoundMode_FLOOR,
-    Format format = Format_NCHW,
+    mindspore::schema::PadMode pad_mode = mindspore::schema::PadMode_PAD,
+    mindspore::schema::RoundMode round_mode = mindspore::schema::RoundMode_FLOOR,
+    mindspore::schema::Format format = mindspore::schema::Format_NCHW,
     bool global = false,
-    ActivationType activation_type = ActivationType_NO_ACTIVATION) {
+    mindspore::schema::ActivationType activation_type = mindspore::schema::ActivationType_NO_ACTIVATION) {
   auto kernel_size__ = kernel_size ? _fbb.CreateVector<int64_t>(*kernel_size) : 0;
   auto strides__ = strides ? _fbb.CreateVector<int64_t>(*strides) : 0;
   auto pad__ = pad ? _fbb.CreateVector<int64_t>(*pad) : 0;
@@ -6933,6 +7335,7 @@ inline flatbuffers::Offset<MaxPoolFusion> CreateMaxPoolFusionDirect(
 }
 
 struct MaxPoolGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef MaxPoolGradBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_KERNEL_SIZE = 4,
     VT_STRIDES = 6,
@@ -6945,11 +7348,11 @@ struct MaxPoolGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   const flatbuffers::Vector<int64_t> *strides() const {
     return GetPointer<const flatbuffers::Vector<int64_t> *>(VT_STRIDES);
   }
-  PadMode pad_mode() const {
-    return static_cast<PadMode>(GetField<int8_t>(VT_PAD_MODE, 0));
+  mindspore::schema::PadMode pad_mode() const {
+    return static_cast<mindspore::schema::PadMode>(GetField<int8_t>(VT_PAD_MODE, 0));
   }
-  Format format() const {
-    return static_cast<Format>(GetField<int32_t>(VT_FORMAT, 0));
+  mindspore::schema::Format format() const {
+    return static_cast<mindspore::schema::Format>(GetField<int32_t>(VT_FORMAT, 0));
   }
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
@@ -6964,6 +7367,7 @@ struct MaxPoolGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct MaxPoolGradBuilder {
+  typedef MaxPoolGrad Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_kernel_size(flatbuffers::Offset<flatbuffers::Vector<int64_t>> kernel_size) {
@@ -6972,17 +7376,16 @@ struct MaxPoolGradBuilder {
   void add_strides(flatbuffers::Offset<flatbuffers::Vector<int64_t>> strides) {
     fbb_.AddOffset(MaxPoolGrad::VT_STRIDES, strides);
   }
-  void add_pad_mode(PadMode pad_mode) {
+  void add_pad_mode(mindspore::schema::PadMode pad_mode) {
     fbb_.AddElement<int8_t>(MaxPoolGrad::VT_PAD_MODE, static_cast<int8_t>(pad_mode), 0);
   }
-  void add_format(Format format) {
+  void add_format(mindspore::schema::Format format) {
     fbb_.AddElement<int32_t>(MaxPoolGrad::VT_FORMAT, static_cast<int32_t>(format), 0);
   }
   explicit MaxPoolGradBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  MaxPoolGradBuilder &operator=(const MaxPoolGradBuilder &);
   flatbuffers::Offset<MaxPoolGrad> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<MaxPoolGrad>(end);
@@ -6994,8 +7397,8 @@ inline flatbuffers::Offset<MaxPoolGrad> CreateMaxPoolGrad(
     flatbuffers::FlatBufferBuilder &_fbb,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> kernel_size = 0,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> strides = 0,
-    PadMode pad_mode = PadMode_PAD,
-    Format format = Format_NCHW) {
+    mindspore::schema::PadMode pad_mode = mindspore::schema::PadMode_PAD,
+    mindspore::schema::Format format = mindspore::schema::Format_NCHW) {
   MaxPoolGradBuilder builder_(_fbb);
   builder_.add_format(format);
   builder_.add_strides(strides);
@@ -7008,8 +7411,8 @@ inline flatbuffers::Offset<MaxPoolGrad> CreateMaxPoolGradDirect(
     flatbuffers::FlatBufferBuilder &_fbb,
     const std::vector<int64_t> *kernel_size = nullptr,
     const std::vector<int64_t> *strides = nullptr,
-    PadMode pad_mode = PadMode_PAD,
-    Format format = Format_NCHW) {
+    mindspore::schema::PadMode pad_mode = mindspore::schema::PadMode_PAD,
+    mindspore::schema::Format format = mindspore::schema::Format_NCHW) {
   auto kernel_size__ = kernel_size ? _fbb.CreateVector<int64_t>(*kernel_size) : 0;
   auto strides__ = strides ? _fbb.CreateVector<int64_t>(*strides) : 0;
   return mindspore::schema::CreateMaxPoolGrad(
@@ -7021,6 +7424,7 @@ inline flatbuffers::Offset<MaxPoolGrad> CreateMaxPoolGradDirect(
 }
 
 struct Merge FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef MergeBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -7028,13 +7432,13 @@ struct Merge FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct MergeBuilder {
+  typedef Merge Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit MergeBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  MergeBuilder &operator=(const MergeBuilder &);
   flatbuffers::Offset<Merge> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Merge>(end);
@@ -7049,6 +7453,7 @@ inline flatbuffers::Offset<Merge> CreateMerge(
 }
 
 struct Mfcc FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef MfccBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_FREQ_UPPER_LIMIT = 4,
     VT_FREQ_LOWER_LIMIT = 6,
@@ -7078,6 +7483,7 @@ struct Mfcc FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct MfccBuilder {
+  typedef Mfcc Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_freq_upper_limit(float freq_upper_limit) {
@@ -7096,7 +7502,6 @@ struct MfccBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  MfccBuilder &operator=(const MfccBuilder &);
   flatbuffers::Offset<Mfcc> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Mfcc>(end);
@@ -7119,6 +7524,7 @@ inline flatbuffers::Offset<Mfcc> CreateMfcc(
 }
 
 struct Minimum FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef MinimumBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -7126,13 +7532,13 @@ struct Minimum FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct MinimumBuilder {
+  typedef Minimum Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit MinimumBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  MinimumBuilder &operator=(const MinimumBuilder &);
   flatbuffers::Offset<Minimum> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Minimum>(end);
@@ -7147,6 +7553,7 @@ inline flatbuffers::Offset<Minimum> CreateMinimum(
 }
 
 struct MinimumGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef MinimumGradBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_GRAD_X = 4,
     VT_GRAD_Y = 6
@@ -7166,6 +7573,7 @@ struct MinimumGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct MinimumGradBuilder {
+  typedef MinimumGrad Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_grad_x(bool grad_x) {
@@ -7178,7 +7586,6 @@ struct MinimumGradBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  MinimumGradBuilder &operator=(const MinimumGradBuilder &);
   flatbuffers::Offset<MinimumGrad> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<MinimumGrad>(end);
@@ -7197,6 +7604,7 @@ inline flatbuffers::Offset<MinimumGrad> CreateMinimumGrad(
 }
 
 struct Mod FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef ModBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -7204,13 +7612,13 @@ struct Mod FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct ModBuilder {
+  typedef Mod Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit ModBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  ModBuilder &operator=(const ModBuilder &);
   flatbuffers::Offset<Mod> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Mod>(end);
@@ -7225,11 +7633,12 @@ inline flatbuffers::Offset<Mod> CreateMod(
 }
 
 struct MulFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef MulFusionBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_ACTIVATION_TYPE = 4
   };
-  ActivationType activation_type() const {
-    return static_cast<ActivationType>(GetField<int8_t>(VT_ACTIVATION_TYPE, 0));
+  mindspore::schema::ActivationType activation_type() const {
+    return static_cast<mindspore::schema::ActivationType>(GetField<int8_t>(VT_ACTIVATION_TYPE, 0));
   }
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
@@ -7239,16 +7648,16 @@ struct MulFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct MulFusionBuilder {
+  typedef MulFusion Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
-  void add_activation_type(ActivationType activation_type) {
+  void add_activation_type(mindspore::schema::ActivationType activation_type) {
     fbb_.AddElement<int8_t>(MulFusion::VT_ACTIVATION_TYPE, static_cast<int8_t>(activation_type), 0);
   }
   explicit MulFusionBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  MulFusionBuilder &operator=(const MulFusionBuilder &);
   flatbuffers::Offset<MulFusion> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<MulFusion>(end);
@@ -7258,13 +7667,14 @@ struct MulFusionBuilder {
 
 inline flatbuffers::Offset<MulFusion> CreateMulFusion(
     flatbuffers::FlatBufferBuilder &_fbb,
-    ActivationType activation_type = ActivationType_NO_ACTIVATION) {
+    mindspore::schema::ActivationType activation_type = mindspore::schema::ActivationType_NO_ACTIVATION) {
   MulFusionBuilder builder_(_fbb);
   builder_.add_activation_type(activation_type);
   return builder_.Finish();
 }
 
 struct MulGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef MulGradBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -7272,13 +7682,13 @@ struct MulGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct MulGradBuilder {
+  typedef MulGrad Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit MulGradBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  MulGradBuilder &operator=(const MulGradBuilder &);
   flatbuffers::Offset<MulGrad> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<MulGrad>(end);
@@ -7293,6 +7703,7 @@ inline flatbuffers::Offset<MulGrad> CreateMulGrad(
 }
 
 struct Neg FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef NegBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -7300,13 +7711,13 @@ struct Neg FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct NegBuilder {
+  typedef Neg Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit NegBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  NegBuilder &operator=(const NegBuilder &);
   flatbuffers::Offset<Neg> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Neg>(end);
@@ -7321,6 +7732,7 @@ inline flatbuffers::Offset<Neg> CreateNeg(
 }
 
 struct NegGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef NegGradBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -7328,13 +7740,13 @@ struct NegGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct NegGradBuilder {
+  typedef NegGrad Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit NegGradBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  NegGradBuilder &operator=(const NegGradBuilder &);
   flatbuffers::Offset<NegGrad> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<NegGrad>(end);
@@ -7349,6 +7761,7 @@ inline flatbuffers::Offset<NegGrad> CreateNegGrad(
 }
 
 struct NotEqual FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef NotEqualBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -7356,13 +7769,13 @@ struct NotEqual FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct NotEqualBuilder {
+  typedef NotEqual Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit NotEqualBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  NotEqualBuilder &operator=(const NotEqualBuilder &);
   flatbuffers::Offset<NotEqual> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<NotEqual>(end);
@@ -7377,6 +7790,7 @@ inline flatbuffers::Offset<NotEqual> CreateNotEqual(
 }
 
 struct NonMaxSuppression FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef NonMaxSuppressionBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_CENTER_POINT_BOX = 4
   };
@@ -7391,6 +7805,7 @@ struct NonMaxSuppression FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct NonMaxSuppressionBuilder {
+  typedef NonMaxSuppression Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_center_point_box(int64_t center_point_box) {
@@ -7400,7 +7815,6 @@ struct NonMaxSuppressionBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  NonMaxSuppressionBuilder &operator=(const NonMaxSuppressionBuilder &);
   flatbuffers::Offset<NonMaxSuppression> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<NonMaxSuppression>(end);
@@ -7417,6 +7831,7 @@ inline flatbuffers::Offset<NonMaxSuppression> CreateNonMaxSuppression(
 }
 
 struct OneHot FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef OneHotBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_AXIS = 4
   };
@@ -7431,6 +7846,7 @@ struct OneHot FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct OneHotBuilder {
+  typedef OneHot Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_axis(int64_t axis) {
@@ -7440,7 +7856,6 @@ struct OneHotBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  OneHotBuilder &operator=(const OneHotBuilder &);
   flatbuffers::Offset<OneHot> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<OneHot>(end);
@@ -7457,6 +7872,7 @@ inline flatbuffers::Offset<OneHot> CreateOneHot(
 }
 
 struct OnesLike FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef OnesLikeBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -7464,13 +7880,13 @@ struct OnesLike FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct OnesLikeBuilder {
+  typedef OnesLike Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit OnesLikeBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  OnesLikeBuilder &operator=(const OnesLikeBuilder &);
   flatbuffers::Offset<OnesLike> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<OnesLike>(end);
@@ -7485,16 +7901,17 @@ inline flatbuffers::Offset<OnesLike> CreateOnesLike(
 }
 
 struct PadFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef PadFusionBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_PADDINGS = 4,
     VT_PADDING_MODE = 6,
     VT_CONSTANT_VALUE = 8
   };
-  const Vec2D *paddings() const {
-    return GetPointer<const Vec2D *>(VT_PADDINGS);
+  const mindspore::schema::Vec2D *paddings() const {
+    return GetPointer<const mindspore::schema::Vec2D *>(VT_PADDINGS);
   }
-  PaddingMode padding_mode() const {
-    return static_cast<PaddingMode>(GetField<int8_t>(VT_PADDING_MODE, 0));
+  mindspore::schema::PaddingMode padding_mode() const {
+    return static_cast<mindspore::schema::PaddingMode>(GetField<int8_t>(VT_PADDING_MODE, 0));
   }
   float constant_value() const {
     return GetField<float>(VT_CONSTANT_VALUE, 0.0f);
@@ -7510,12 +7927,13 @@ struct PadFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct PadFusionBuilder {
+  typedef PadFusion Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
-  void add_paddings(flatbuffers::Offset<Vec2D> paddings) {
+  void add_paddings(flatbuffers::Offset<mindspore::schema::Vec2D> paddings) {
     fbb_.AddOffset(PadFusion::VT_PADDINGS, paddings);
   }
-  void add_padding_mode(PaddingMode padding_mode) {
+  void add_padding_mode(mindspore::schema::PaddingMode padding_mode) {
     fbb_.AddElement<int8_t>(PadFusion::VT_PADDING_MODE, static_cast<int8_t>(padding_mode), 0);
   }
   void add_constant_value(float constant_value) {
@@ -7525,7 +7943,6 @@ struct PadFusionBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  PadFusionBuilder &operator=(const PadFusionBuilder &);
   flatbuffers::Offset<PadFusion> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<PadFusion>(end);
@@ -7535,8 +7952,8 @@ struct PadFusionBuilder {
 
 inline flatbuffers::Offset<PadFusion> CreatePadFusion(
     flatbuffers::FlatBufferBuilder &_fbb,
-    flatbuffers::Offset<Vec2D> paddings = 0,
-    PaddingMode padding_mode = PaddingMode_CONSTANT,
+    flatbuffers::Offset<mindspore::schema::Vec2D> paddings = 0,
+    mindspore::schema::PaddingMode padding_mode = mindspore::schema::PaddingMode_CONSTANT,
     float constant_value = 0.0f) {
   PadFusionBuilder builder_(_fbb);
   builder_.add_constant_value(constant_value);
@@ -7546,6 +7963,7 @@ inline flatbuffers::Offset<PadFusion> CreatePadFusion(
 }
 
 struct PartialFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef PartialFusionBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_SUB_GRAPH_INDEX = 4
   };
@@ -7560,6 +7978,7 @@ struct PartialFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct PartialFusionBuilder {
+  typedef PartialFusion Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_sub_graph_index(int64_t sub_graph_index) {
@@ -7569,7 +7988,6 @@ struct PartialFusionBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  PartialFusionBuilder &operator=(const PartialFusionBuilder &);
   flatbuffers::Offset<PartialFusion> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<PartialFusion>(end);
@@ -7586,6 +8004,7 @@ inline flatbuffers::Offset<PartialFusion> CreatePartialFusion(
 }
 
 struct PowerGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef PowerGradBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_POWER = 4,
     VT_SCALE = 6,
@@ -7610,6 +8029,7 @@ struct PowerGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct PowerGradBuilder {
+  typedef PowerGrad Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_power(float power) {
@@ -7625,7 +8045,6 @@ struct PowerGradBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  PowerGradBuilder &operator=(const PowerGradBuilder &);
   flatbuffers::Offset<PowerGrad> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<PowerGrad>(end);
@@ -7646,6 +8065,7 @@ inline flatbuffers::Offset<PowerGrad> CreatePowerGrad(
 }
 
 struct PowFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef PowFusionBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_SCALE = 4,
     VT_SHIFT = 6
@@ -7665,6 +8085,7 @@ struct PowFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct PowFusionBuilder {
+  typedef PowFusion Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_scale(float scale) {
@@ -7677,7 +8098,6 @@ struct PowFusionBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  PowFusionBuilder &operator=(const PowFusionBuilder &);
   flatbuffers::Offset<PowFusion> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<PowFusion>(end);
@@ -7696,6 +8116,7 @@ inline flatbuffers::Offset<PowFusion> CreatePowFusion(
 }
 
 struct PriorBox FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef PriorBoxBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_MIN_SIZES = 4,
     VT_MAX_SIZES = 6,
@@ -7764,6 +8185,7 @@ struct PriorBox FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct PriorBoxBuilder {
+  typedef PriorBox Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_min_sizes(flatbuffers::Offset<flatbuffers::Vector<int64_t>> min_sizes) {
@@ -7803,7 +8225,6 @@ struct PriorBoxBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  PriorBoxBuilder &operator=(const PriorBoxBuilder &);
   flatbuffers::Offset<PriorBox> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<PriorBox>(end);
@@ -7872,6 +8293,7 @@ inline flatbuffers::Offset<PriorBox> CreatePriorBoxDirect(
 }
 
 struct PReLUFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef PReLUFusionBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_CHANNEL_SHARED = 4
   };
@@ -7886,6 +8308,7 @@ struct PReLUFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct PReLUFusionBuilder {
+  typedef PReLUFusion Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_channel_shared(bool channel_shared) {
@@ -7895,7 +8318,6 @@ struct PReLUFusionBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  PReLUFusionBuilder &operator=(const PReLUFusionBuilder &);
   flatbuffers::Offset<PReLUFusion> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<PReLUFusion>(end);
@@ -7912,6 +8334,7 @@ inline flatbuffers::Offset<PReLUFusion> CreatePReLUFusion(
 }
 
 struct Rank FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef RankBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -7919,13 +8342,13 @@ struct Rank FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct RankBuilder {
+  typedef Rank Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit RankBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  RankBuilder &operator=(const RankBuilder &);
   flatbuffers::Offset<Rank> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Rank>(end);
@@ -7940,6 +8363,7 @@ inline flatbuffers::Offset<Rank> CreateRank(
 }
 
 struct Range FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef RangeBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_D_TYPE = 4,
     VT_START = 6,
@@ -7956,7 +8380,7 @@ struct Range FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
     return GetField<int64_t>(VT_LIMIT, 0);
   }
   int64_t delta() const {
-    return GetField<int64_t>(VT_DELTA, 1);
+    return GetField<int64_t>(VT_DELTA, 1LL);
   }
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
@@ -7969,6 +8393,7 @@ struct Range FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct RangeBuilder {
+  typedef Range Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_d_type(int64_t d_type) {
@@ -7981,13 +8406,12 @@ struct RangeBuilder {
     fbb_.AddElement<int64_t>(Range::VT_LIMIT, limit, 0);
   }
   void add_delta(int64_t delta) {
-    fbb_.AddElement<int64_t>(Range::VT_DELTA, delta, 1);
+    fbb_.AddElement<int64_t>(Range::VT_DELTA, delta, 1LL);
   }
   explicit RangeBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  RangeBuilder &operator=(const RangeBuilder &);
   flatbuffers::Offset<Range> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Range>(end);
@@ -8000,7 +8424,7 @@ inline flatbuffers::Offset<Range> CreateRange(
     int64_t d_type = 0,
     int64_t start = 0,
     int64_t limit = 0,
-    int64_t delta = 1) {
+    int64_t delta = 1LL) {
   RangeBuilder builder_(_fbb);
   builder_.add_delta(delta);
   builder_.add_limit(limit);
@@ -8010,6 +8434,7 @@ inline flatbuffers::Offset<Range> CreateRange(
 }
 
 struct Reciprocal FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef ReciprocalBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -8017,13 +8442,13 @@ struct Reciprocal FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct ReciprocalBuilder {
+  typedef Reciprocal Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit ReciprocalBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  ReciprocalBuilder &operator=(const ReciprocalBuilder &);
   flatbuffers::Offset<Reciprocal> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Reciprocal>(end);
@@ -8038,6 +8463,7 @@ inline flatbuffers::Offset<Reciprocal> CreateReciprocal(
 }
 
 struct RealDiv FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef RealDivBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -8045,13 +8471,13 @@ struct RealDiv FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct RealDivBuilder {
+  typedef RealDiv Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit RealDivBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  RealDivBuilder &operator=(const RealDivBuilder &);
   flatbuffers::Offset<RealDiv> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<RealDiv>(end);
@@ -8066,6 +8492,7 @@ inline flatbuffers::Offset<RealDiv> CreateRealDiv(
 }
 
 struct ReduceFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef ReduceFusionBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_KEEP_DIMS = 4,
     VT_MODE = 6,
@@ -8075,8 +8502,8 @@ struct ReduceFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   bool keep_dims() const {
     return GetField<uint8_t>(VT_KEEP_DIMS, 0) != 0;
   }
-  ReduceMode mode() const {
-    return static_cast<ReduceMode>(GetField<int8_t>(VT_MODE, 0));
+  mindspore::schema::ReduceMode mode() const {
+    return static_cast<mindspore::schema::ReduceMode>(GetField<int8_t>(VT_MODE, 0));
   }
   bool reduce_to_end() const {
     return GetField<uint8_t>(VT_REDUCE_TO_END, 0) != 0;
@@ -8095,12 +8522,13 @@ struct ReduceFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct ReduceFusionBuilder {
+  typedef ReduceFusion Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_keep_dims(bool keep_dims) {
     fbb_.AddElement<uint8_t>(ReduceFusion::VT_KEEP_DIMS, static_cast<uint8_t>(keep_dims), 0);
   }
-  void add_mode(ReduceMode mode) {
+  void add_mode(mindspore::schema::ReduceMode mode) {
     fbb_.AddElement<int8_t>(ReduceFusion::VT_MODE, static_cast<int8_t>(mode), 0);
   }
   void add_reduce_to_end(bool reduce_to_end) {
@@ -8113,7 +8541,6 @@ struct ReduceFusionBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  ReduceFusionBuilder &operator=(const ReduceFusionBuilder &);
   flatbuffers::Offset<ReduceFusion> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<ReduceFusion>(end);
@@ -8124,7 +8551,7 @@ struct ReduceFusionBuilder {
 inline flatbuffers::Offset<ReduceFusion> CreateReduceFusion(
     flatbuffers::FlatBufferBuilder &_fbb,
     bool keep_dims = false,
-    ReduceMode mode = ReduceMode_ReduceMean,
+    mindspore::schema::ReduceMode mode = mindspore::schema::ReduceMode_ReduceMean,
     bool reduce_to_end = false,
     float coeff = 0.0f) {
   ReduceFusionBuilder builder_(_fbb);
@@ -8136,6 +8563,7 @@ inline flatbuffers::Offset<ReduceFusion> CreateReduceFusion(
 }
 
 struct Reshape FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef ReshapeBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -8143,13 +8571,13 @@ struct Reshape FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct ReshapeBuilder {
+  typedef Reshape Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit ReshapeBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  ReshapeBuilder &operator=(const ReshapeBuilder &);
   flatbuffers::Offset<Reshape> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Reshape>(end);
@@ -8164,6 +8592,7 @@ inline flatbuffers::Offset<Reshape> CreateReshape(
 }
 
 struct Resize FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef ResizeBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_FORMAT = 4,
     VT_METHOD = 6,
@@ -8176,11 +8605,11 @@ struct Resize FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
     VT_EXTRAPOLATION_VALUE = 20,
     VT_NEAREST_MODE = 22
   };
-  Format format() const {
-    return static_cast<Format>(GetField<int32_t>(VT_FORMAT, 0));
+  mindspore::schema::Format format() const {
+    return static_cast<mindspore::schema::Format>(GetField<int32_t>(VT_FORMAT, 0));
   }
-  ResizeMethod method() const {
-    return static_cast<ResizeMethod>(GetField<int8_t>(VT_METHOD, 0));
+  mindspore::schema::ResizeMethod method() const {
+    return static_cast<mindspore::schema::ResizeMethod>(GetField<int8_t>(VT_METHOD, 0));
   }
   int64_t new_height() const {
     return GetField<int64_t>(VT_NEW_HEIGHT, 0);
@@ -8191,8 +8620,8 @@ struct Resize FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   bool preserve_aspect_ratio() const {
     return GetField<uint8_t>(VT_PRESERVE_ASPECT_RATIO, 0) != 0;
   }
-  CoordinateTransformMode coordinate_transform_mode() const {
-    return static_cast<CoordinateTransformMode>(GetField<int8_t>(VT_COORDINATE_TRANSFORM_MODE, 0));
+  mindspore::schema::CoordinateTransformMode coordinate_transform_mode() const {
+    return static_cast<mindspore::schema::CoordinateTransformMode>(GetField<int8_t>(VT_COORDINATE_TRANSFORM_MODE, 0));
   }
   float cubic_coeff() const {
     return GetField<float>(VT_CUBIC_COEFF, 0.0f);
@@ -8203,8 +8632,8 @@ struct Resize FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   float extrapolation_value() const {
     return GetField<float>(VT_EXTRAPOLATION_VALUE, 0.0f);
   }
-  NearestMode nearest_mode() const {
-    return static_cast<NearestMode>(GetField<int8_t>(VT_NEAREST_MODE, 0));
+  mindspore::schema::NearestMode nearest_mode() const {
+    return static_cast<mindspore::schema::NearestMode>(GetField<int8_t>(VT_NEAREST_MODE, 0));
   }
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
@@ -8223,12 +8652,13 @@ struct Resize FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct ResizeBuilder {
+  typedef Resize Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
-  void add_format(Format format) {
+  void add_format(mindspore::schema::Format format) {
     fbb_.AddElement<int32_t>(Resize::VT_FORMAT, static_cast<int32_t>(format), 0);
   }
-  void add_method(ResizeMethod method) {
+  void add_method(mindspore::schema::ResizeMethod method) {
     fbb_.AddElement<int8_t>(Resize::VT_METHOD, static_cast<int8_t>(method), 0);
   }
   void add_new_height(int64_t new_height) {
@@ -8240,7 +8670,7 @@ struct ResizeBuilder {
   void add_preserve_aspect_ratio(bool preserve_aspect_ratio) {
     fbb_.AddElement<uint8_t>(Resize::VT_PRESERVE_ASPECT_RATIO, static_cast<uint8_t>(preserve_aspect_ratio), 0);
   }
-  void add_coordinate_transform_mode(CoordinateTransformMode coordinate_transform_mode) {
+  void add_coordinate_transform_mode(mindspore::schema::CoordinateTransformMode coordinate_transform_mode) {
     fbb_.AddElement<int8_t>(Resize::VT_COORDINATE_TRANSFORM_MODE, static_cast<int8_t>(coordinate_transform_mode), 0);
   }
   void add_cubic_coeff(float cubic_coeff) {
@@ -8252,14 +8682,13 @@ struct ResizeBuilder {
   void add_extrapolation_value(float extrapolation_value) {
     fbb_.AddElement<float>(Resize::VT_EXTRAPOLATION_VALUE, extrapolation_value, 0.0f);
   }
-  void add_nearest_mode(NearestMode nearest_mode) {
+  void add_nearest_mode(mindspore::schema::NearestMode nearest_mode) {
     fbb_.AddElement<int8_t>(Resize::VT_NEAREST_MODE, static_cast<int8_t>(nearest_mode), 0);
   }
   explicit ResizeBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  ResizeBuilder &operator=(const ResizeBuilder &);
   flatbuffers::Offset<Resize> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Resize>(end);
@@ -8269,16 +8698,16 @@ struct ResizeBuilder {
 
 inline flatbuffers::Offset<Resize> CreateResize(
     flatbuffers::FlatBufferBuilder &_fbb,
-    Format format = Format_NCHW,
-    ResizeMethod method = ResizeMethod_LINEAR,
+    mindspore::schema::Format format = mindspore::schema::Format_NCHW,
+    mindspore::schema::ResizeMethod method = mindspore::schema::ResizeMethod_LINEAR,
     int64_t new_height = 0,
     int64_t new_width = 0,
     bool preserve_aspect_ratio = false,
-    CoordinateTransformMode coordinate_transform_mode = CoordinateTransformMode_ASYMMETRIC,
+    mindspore::schema::CoordinateTransformMode coordinate_transform_mode = mindspore::schema::CoordinateTransformMode_ASYMMETRIC,
     float cubic_coeff = 0.0f,
     int64_t exclude_outside = 0,
     float extrapolation_value = 0.0f,
-    NearestMode nearest_mode = NearestMode_NORMAL) {
+    mindspore::schema::NearestMode nearest_mode = mindspore::schema::NearestMode_NORMAL) {
   ResizeBuilder builder_(_fbb);
   builder_.add_exclude_outside(exclude_outside);
   builder_.add_new_width(new_width);
@@ -8294,6 +8723,7 @@ inline flatbuffers::Offset<Resize> CreateResize(
 }
 
 struct ReverseSequence FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef ReverseSequenceBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_SEQ_DIM = 4,
     VT_BATCH_DIM = 6
@@ -8313,6 +8743,7 @@ struct ReverseSequence FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct ReverseSequenceBuilder {
+  typedef ReverseSequence Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_seq_dim(int64_t seq_dim) {
@@ -8325,7 +8756,6 @@ struct ReverseSequenceBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  ReverseSequenceBuilder &operator=(const ReverseSequenceBuilder &);
   flatbuffers::Offset<ReverseSequence> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<ReverseSequence>(end);
@@ -8344,6 +8774,7 @@ inline flatbuffers::Offset<ReverseSequence> CreateReverseSequence(
 }
 
 struct ReverseV2 FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef ReverseV2Builder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_AXIS = 4
   };
@@ -8359,6 +8790,7 @@ struct ReverseV2 FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct ReverseV2Builder {
+  typedef ReverseV2 Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_axis(flatbuffers::Offset<flatbuffers::Vector<int64_t>> axis) {
@@ -8368,7 +8800,6 @@ struct ReverseV2Builder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  ReverseV2Builder &operator=(const ReverseV2Builder &);
   flatbuffers::Offset<ReverseV2> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<ReverseV2>(end);
@@ -8394,6 +8825,7 @@ inline flatbuffers::Offset<ReverseV2> CreateReverseV2Direct(
 }
 
 struct Rfft FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef RfftBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_FFT_LENGTH = 4
   };
@@ -8408,6 +8840,7 @@ struct Rfft FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct RfftBuilder {
+  typedef Rfft Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_fft_length(int64_t fft_length) {
@@ -8417,7 +8850,6 @@ struct RfftBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  RfftBuilder &operator=(const RfftBuilder &);
   flatbuffers::Offset<Rfft> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Rfft>(end);
@@ -8434,6 +8866,7 @@ inline flatbuffers::Offset<Rfft> CreateRfft(
 }
 
 struct ROIPooling FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef ROIPoolingBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_POOLED_H = 4,
     VT_POOLED_W = 6,
@@ -8458,6 +8891,7 @@ struct ROIPooling FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct ROIPoolingBuilder {
+  typedef ROIPooling Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_pooled_h(int64_t pooled_h) {
@@ -8473,7 +8907,6 @@ struct ROIPoolingBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  ROIPoolingBuilder &operator=(const ROIPoolingBuilder &);
   flatbuffers::Offset<ROIPooling> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<ROIPooling>(end);
@@ -8494,6 +8927,7 @@ inline flatbuffers::Offset<ROIPooling> CreateROIPooling(
 }
 
 struct Round FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef RoundBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -8501,13 +8935,13 @@ struct Round FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct RoundBuilder {
+  typedef Round Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit RoundBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  RoundBuilder &operator=(const RoundBuilder &);
   flatbuffers::Offset<Round> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Round>(end);
@@ -8522,6 +8956,7 @@ inline flatbuffers::Offset<Round> CreateRound(
 }
 
 struct Rsqrt FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef RsqrtBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -8529,13 +8964,13 @@ struct Rsqrt FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct RsqrtBuilder {
+  typedef Rsqrt Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit RsqrtBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  RsqrtBuilder &operator=(const RsqrtBuilder &);
   flatbuffers::Offset<Rsqrt> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Rsqrt>(end);
@@ -8550,6 +8985,7 @@ inline flatbuffers::Offset<Rsqrt> CreateRsqrt(
 }
 
 struct QuantDTypeCast FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef QuantDTypeCastBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_SRC_T = 4,
     VT_DST_T = 6
@@ -8569,6 +9005,7 @@ struct QuantDTypeCast FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct QuantDTypeCastBuilder {
+  typedef QuantDTypeCast Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_src_t(int64_t src_t) {
@@ -8581,7 +9018,6 @@ struct QuantDTypeCastBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  QuantDTypeCastBuilder &operator=(const QuantDTypeCastBuilder &);
   flatbuffers::Offset<QuantDTypeCast> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<QuantDTypeCast>(end);
@@ -8600,6 +9036,7 @@ inline flatbuffers::Offset<QuantDTypeCast> CreateQuantDTypeCast(
 }
 
 struct ScaleFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef ScaleFusionBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_AXIS = 4,
     VT_ACTIVATION_TYPE = 6
@@ -8607,8 +9044,8 @@ struct ScaleFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   int64_t axis() const {
     return GetField<int64_t>(VT_AXIS, 0);
   }
-  ActivationType activation_type() const {
-    return static_cast<ActivationType>(GetField<int8_t>(VT_ACTIVATION_TYPE, 0));
+  mindspore::schema::ActivationType activation_type() const {
+    return static_cast<mindspore::schema::ActivationType>(GetField<int8_t>(VT_ACTIVATION_TYPE, 0));
   }
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
@@ -8619,19 +9056,19 @@ struct ScaleFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct ScaleFusionBuilder {
+  typedef ScaleFusion Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_axis(int64_t axis) {
     fbb_.AddElement<int64_t>(ScaleFusion::VT_AXIS, axis, 0);
   }
-  void add_activation_type(ActivationType activation_type) {
+  void add_activation_type(mindspore::schema::ActivationType activation_type) {
     fbb_.AddElement<int8_t>(ScaleFusion::VT_ACTIVATION_TYPE, static_cast<int8_t>(activation_type), 0);
   }
   explicit ScaleFusionBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  ScaleFusionBuilder &operator=(const ScaleFusionBuilder &);
   flatbuffers::Offset<ScaleFusion> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<ScaleFusion>(end);
@@ -8642,7 +9079,7 @@ struct ScaleFusionBuilder {
 inline flatbuffers::Offset<ScaleFusion> CreateScaleFusion(
     flatbuffers::FlatBufferBuilder &_fbb,
     int64_t axis = 0,
-    ActivationType activation_type = ActivationType_NO_ACTIVATION) {
+    mindspore::schema::ActivationType activation_type = mindspore::schema::ActivationType_NO_ACTIVATION) {
   ScaleFusionBuilder builder_(_fbb);
   builder_.add_axis(axis);
   builder_.add_activation_type(activation_type);
@@ -8650,6 +9087,7 @@ inline flatbuffers::Offset<ScaleFusion> CreateScaleFusion(
 }
 
 struct ScatterNd FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef ScatterNdBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -8657,13 +9095,13 @@ struct ScatterNd FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct ScatterNdBuilder {
+  typedef ScatterNd Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit ScatterNdBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  ScatterNdBuilder &operator=(const ScatterNdBuilder &);
   flatbuffers::Offset<ScatterNd> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<ScatterNd>(end);
@@ -8678,6 +9116,7 @@ inline flatbuffers::Offset<ScatterNd> CreateScatterNd(
 }
 
 struct SGD FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef SGDBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_NESTEROV = 4,
     VT_DAMPENING = 6,
@@ -8702,6 +9141,7 @@ struct SGD FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct SGDBuilder {
+  typedef SGD Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_nesterov(bool nesterov) {
@@ -8717,7 +9157,6 @@ struct SGDBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  SGDBuilder &operator=(const SGDBuilder &);
   flatbuffers::Offset<SGD> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<SGD>(end);
@@ -8738,6 +9177,7 @@ inline flatbuffers::Offset<SGD> CreateSGD(
 }
 
 struct Shape FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef ShapeBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -8745,13 +9185,13 @@ struct Shape FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct ShapeBuilder {
+  typedef Shape Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit ShapeBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  ShapeBuilder &operator=(const ShapeBuilder &);
   flatbuffers::Offset<Shape> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Shape>(end);
@@ -8766,6 +9206,7 @@ inline flatbuffers::Offset<Shape> CreateShape(
 }
 
 struct SigmoidCrossEntropyWithLogits FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef SigmoidCrossEntropyWithLogitsBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -8773,13 +9214,13 @@ struct SigmoidCrossEntropyWithLogits FLATBUFFERS_FINAL_CLASS : private flatbuffe
 };
 
 struct SigmoidCrossEntropyWithLogitsBuilder {
+  typedef SigmoidCrossEntropyWithLogits Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit SigmoidCrossEntropyWithLogitsBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  SigmoidCrossEntropyWithLogitsBuilder &operator=(const SigmoidCrossEntropyWithLogitsBuilder &);
   flatbuffers::Offset<SigmoidCrossEntropyWithLogits> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<SigmoidCrossEntropyWithLogits>(end);
@@ -8794,6 +9235,7 @@ inline flatbuffers::Offset<SigmoidCrossEntropyWithLogits> CreateSigmoidCrossEntr
 }
 
 struct SigmoidCrossEntropyWithLogitsGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef SigmoidCrossEntropyWithLogitsGradBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -8801,13 +9243,13 @@ struct SigmoidCrossEntropyWithLogitsGrad FLATBUFFERS_FINAL_CLASS : private flatb
 };
 
 struct SigmoidCrossEntropyWithLogitsGradBuilder {
+  typedef SigmoidCrossEntropyWithLogitsGrad Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit SigmoidCrossEntropyWithLogitsGradBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  SigmoidCrossEntropyWithLogitsGradBuilder &operator=(const SigmoidCrossEntropyWithLogitsGradBuilder &);
   flatbuffers::Offset<SigmoidCrossEntropyWithLogitsGrad> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<SigmoidCrossEntropyWithLogitsGrad>(end);
@@ -8822,6 +9264,7 @@ inline flatbuffers::Offset<SigmoidCrossEntropyWithLogitsGrad> CreateSigmoidCross
 }
 
 struct Sin FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef SinBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -8829,13 +9272,13 @@ struct Sin FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct SinBuilder {
+  typedef Sin Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit SinBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  SinBuilder &operator=(const SinBuilder &);
   flatbuffers::Offset<Sin> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Sin>(end);
@@ -8850,6 +9293,7 @@ inline flatbuffers::Offset<Sin> CreateSin(
 }
 
 struct SkipGram FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef SkipGramBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_INCLUDE_ALL_GRAMS = 4,
     VT_MAX_SKIP_SIZE = 6,
@@ -8874,6 +9318,7 @@ struct SkipGram FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct SkipGramBuilder {
+  typedef SkipGram Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_include_all_grams(bool include_all_grams) {
@@ -8889,7 +9334,6 @@ struct SkipGramBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  SkipGramBuilder &operator=(const SkipGramBuilder &);
   flatbuffers::Offset<SkipGram> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<SkipGram>(end);
@@ -8910,6 +9354,7 @@ inline flatbuffers::Offset<SkipGram> CreateSkipGram(
 }
 
 struct SliceFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef SliceFusionBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_AXES = 4
   };
@@ -8925,6 +9370,7 @@ struct SliceFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct SliceFusionBuilder {
+  typedef SliceFusion Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_axes(flatbuffers::Offset<flatbuffers::Vector<int64_t>> axes) {
@@ -8934,7 +9380,6 @@ struct SliceFusionBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  SliceFusionBuilder &operator=(const SliceFusionBuilder &);
   flatbuffers::Offset<SliceFusion> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<SliceFusion>(end);
@@ -8960,6 +9405,7 @@ inline flatbuffers::Offset<SliceFusion> CreateSliceFusionDirect(
 }
 
 struct SmoothL1Loss FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef SmoothL1LossBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_BETA = 4
   };
@@ -8974,6 +9420,7 @@ struct SmoothL1Loss FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct SmoothL1LossBuilder {
+  typedef SmoothL1Loss Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_beta(float beta) {
@@ -8983,7 +9430,6 @@ struct SmoothL1LossBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  SmoothL1LossBuilder &operator=(const SmoothL1LossBuilder &);
   flatbuffers::Offset<SmoothL1Loss> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<SmoothL1Loss>(end);
@@ -9000,6 +9446,7 @@ inline flatbuffers::Offset<SmoothL1Loss> CreateSmoothL1Loss(
 }
 
 struct SmoothL1LossGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef SmoothL1LossGradBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_BETA = 4
   };
@@ -9014,6 +9461,7 @@ struct SmoothL1LossGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct SmoothL1LossGradBuilder {
+  typedef SmoothL1LossGrad Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_beta(float beta) {
@@ -9023,7 +9471,6 @@ struct SmoothL1LossGradBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  SmoothL1LossGradBuilder &operator=(const SmoothL1LossGradBuilder &);
   flatbuffers::Offset<SmoothL1LossGrad> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<SmoothL1LossGrad>(end);
@@ -9040,6 +9487,7 @@ inline flatbuffers::Offset<SmoothL1LossGrad> CreateSmoothL1LossGrad(
 }
 
 struct Softmax FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef SoftmaxBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_AXIS = 4
   };
@@ -9055,6 +9503,7 @@ struct Softmax FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct SoftmaxBuilder {
+  typedef Softmax Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_axis(flatbuffers::Offset<flatbuffers::Vector<int64_t>> axis) {
@@ -9064,7 +9513,6 @@ struct SoftmaxBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  SoftmaxBuilder &operator=(const SoftmaxBuilder &);
   flatbuffers::Offset<Softmax> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Softmax>(end);
@@ -9090,6 +9538,7 @@ inline flatbuffers::Offset<Softmax> CreateSoftmaxDirect(
 }
 
 struct SoftmaxCrossEntropyWithLogits FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef SoftmaxCrossEntropyWithLogitsBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -9097,13 +9546,13 @@ struct SoftmaxCrossEntropyWithLogits FLATBUFFERS_FINAL_CLASS : private flatbuffe
 };
 
 struct SoftmaxCrossEntropyWithLogitsBuilder {
+  typedef SoftmaxCrossEntropyWithLogits Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit SoftmaxCrossEntropyWithLogitsBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  SoftmaxCrossEntropyWithLogitsBuilder &operator=(const SoftmaxCrossEntropyWithLogitsBuilder &);
   flatbuffers::Offset<SoftmaxCrossEntropyWithLogits> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<SoftmaxCrossEntropyWithLogits>(end);
@@ -9118,6 +9567,7 @@ inline flatbuffers::Offset<SoftmaxCrossEntropyWithLogits> CreateSoftmaxCrossEntr
 }
 
 struct SpaceToBatch FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef SpaceToBatchBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_BLOCK_SIZE = 4,
     VT_PADDINGS = 6
@@ -9125,8 +9575,8 @@ struct SpaceToBatch FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   const flatbuffers::Vector<int64_t> *block_size() const {
     return GetPointer<const flatbuffers::Vector<int64_t> *>(VT_BLOCK_SIZE);
   }
-  const Vec2D *paddings() const {
-    return GetPointer<const Vec2D *>(VT_PADDINGS);
+  const mindspore::schema::Vec2D *paddings() const {
+    return GetPointer<const mindspore::schema::Vec2D *>(VT_PADDINGS);
   }
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
@@ -9139,19 +9589,19 @@ struct SpaceToBatch FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct SpaceToBatchBuilder {
+  typedef SpaceToBatch Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_block_size(flatbuffers::Offset<flatbuffers::Vector<int64_t>> block_size) {
     fbb_.AddOffset(SpaceToBatch::VT_BLOCK_SIZE, block_size);
   }
-  void add_paddings(flatbuffers::Offset<Vec2D> paddings) {
+  void add_paddings(flatbuffers::Offset<mindspore::schema::Vec2D> paddings) {
     fbb_.AddOffset(SpaceToBatch::VT_PADDINGS, paddings);
   }
   explicit SpaceToBatchBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  SpaceToBatchBuilder &operator=(const SpaceToBatchBuilder &);
   flatbuffers::Offset<SpaceToBatch> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<SpaceToBatch>(end);
@@ -9162,7 +9612,7 @@ struct SpaceToBatchBuilder {
 inline flatbuffers::Offset<SpaceToBatch> CreateSpaceToBatch(
     flatbuffers::FlatBufferBuilder &_fbb,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> block_size = 0,
-    flatbuffers::Offset<Vec2D> paddings = 0) {
+    flatbuffers::Offset<mindspore::schema::Vec2D> paddings = 0) {
   SpaceToBatchBuilder builder_(_fbb);
   builder_.add_paddings(paddings);
   builder_.add_block_size(block_size);
@@ -9172,7 +9622,7 @@ inline flatbuffers::Offset<SpaceToBatch> CreateSpaceToBatch(
 inline flatbuffers::Offset<SpaceToBatch> CreateSpaceToBatchDirect(
     flatbuffers::FlatBufferBuilder &_fbb,
     const std::vector<int64_t> *block_size = nullptr,
-    flatbuffers::Offset<Vec2D> paddings = 0) {
+    flatbuffers::Offset<mindspore::schema::Vec2D> paddings = 0) {
   auto block_size__ = block_size ? _fbb.CreateVector<int64_t>(*block_size) : 0;
   return mindspore::schema::CreateSpaceToBatch(
       _fbb,
@@ -9181,6 +9631,7 @@ inline flatbuffers::Offset<SpaceToBatch> CreateSpaceToBatchDirect(
 }
 
 struct SpaceToBatchND FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef SpaceToBatchNDBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_BLOCK_SHAPE = 4,
     VT_PADDINGS = 6
@@ -9188,8 +9639,8 @@ struct SpaceToBatchND FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   const flatbuffers::Vector<int64_t> *block_shape() const {
     return GetPointer<const flatbuffers::Vector<int64_t> *>(VT_BLOCK_SHAPE);
   }
-  const Vec2D *paddings() const {
-    return GetPointer<const Vec2D *>(VT_PADDINGS);
+  const mindspore::schema::Vec2D *paddings() const {
+    return GetPointer<const mindspore::schema::Vec2D *>(VT_PADDINGS);
   }
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
@@ -9202,19 +9653,19 @@ struct SpaceToBatchND FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct SpaceToBatchNDBuilder {
+  typedef SpaceToBatchND Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_block_shape(flatbuffers::Offset<flatbuffers::Vector<int64_t>> block_shape) {
     fbb_.AddOffset(SpaceToBatchND::VT_BLOCK_SHAPE, block_shape);
   }
-  void add_paddings(flatbuffers::Offset<Vec2D> paddings) {
+  void add_paddings(flatbuffers::Offset<mindspore::schema::Vec2D> paddings) {
     fbb_.AddOffset(SpaceToBatchND::VT_PADDINGS, paddings);
   }
   explicit SpaceToBatchNDBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  SpaceToBatchNDBuilder &operator=(const SpaceToBatchNDBuilder &);
   flatbuffers::Offset<SpaceToBatchND> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<SpaceToBatchND>(end);
@@ -9225,7 +9676,7 @@ struct SpaceToBatchNDBuilder {
 inline flatbuffers::Offset<SpaceToBatchND> CreateSpaceToBatchND(
     flatbuffers::FlatBufferBuilder &_fbb,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> block_shape = 0,
-    flatbuffers::Offset<Vec2D> paddings = 0) {
+    flatbuffers::Offset<mindspore::schema::Vec2D> paddings = 0) {
   SpaceToBatchNDBuilder builder_(_fbb);
   builder_.add_paddings(paddings);
   builder_.add_block_shape(block_shape);
@@ -9235,7 +9686,7 @@ inline flatbuffers::Offset<SpaceToBatchND> CreateSpaceToBatchND(
 inline flatbuffers::Offset<SpaceToBatchND> CreateSpaceToBatchNDDirect(
     flatbuffers::FlatBufferBuilder &_fbb,
     const std::vector<int64_t> *block_shape = nullptr,
-    flatbuffers::Offset<Vec2D> paddings = 0) {
+    flatbuffers::Offset<mindspore::schema::Vec2D> paddings = 0) {
   auto block_shape__ = block_shape ? _fbb.CreateVector<int64_t>(*block_shape) : 0;
   return mindspore::schema::CreateSpaceToBatchND(
       _fbb,
@@ -9244,6 +9695,7 @@ inline flatbuffers::Offset<SpaceToBatchND> CreateSpaceToBatchNDDirect(
 }
 
 struct SpaceToDepth FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef SpaceToDepthBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_BLOCK_SIZE = 4,
     VT_FORMAT = 6
@@ -9251,8 +9703,8 @@ struct SpaceToDepth FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   int64_t block_size() const {
     return GetField<int64_t>(VT_BLOCK_SIZE, 0);
   }
-  Format format() const {
-    return static_cast<Format>(GetField<int32_t>(VT_FORMAT, 0));
+  mindspore::schema::Format format() const {
+    return static_cast<mindspore::schema::Format>(GetField<int32_t>(VT_FORMAT, 0));
   }
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
@@ -9263,19 +9715,19 @@ struct SpaceToDepth FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct SpaceToDepthBuilder {
+  typedef SpaceToDepth Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_block_size(int64_t block_size) {
     fbb_.AddElement<int64_t>(SpaceToDepth::VT_BLOCK_SIZE, block_size, 0);
   }
-  void add_format(Format format) {
+  void add_format(mindspore::schema::Format format) {
     fbb_.AddElement<int32_t>(SpaceToDepth::VT_FORMAT, static_cast<int32_t>(format), 0);
   }
   explicit SpaceToDepthBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  SpaceToDepthBuilder &operator=(const SpaceToDepthBuilder &);
   flatbuffers::Offset<SpaceToDepth> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<SpaceToDepth>(end);
@@ -9286,7 +9738,7 @@ struct SpaceToDepthBuilder {
 inline flatbuffers::Offset<SpaceToDepth> CreateSpaceToDepth(
     flatbuffers::FlatBufferBuilder &_fbb,
     int64_t block_size = 0,
-    Format format = Format_NCHW) {
+    mindspore::schema::Format format = mindspore::schema::Format_NCHW) {
   SpaceToDepthBuilder builder_(_fbb);
   builder_.add_block_size(block_size);
   builder_.add_format(format);
@@ -9294,6 +9746,7 @@ inline flatbuffers::Offset<SpaceToDepth> CreateSpaceToDepth(
 }
 
 struct SparseSoftmaxCrossEntropyWithLogits FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef SparseSoftmaxCrossEntropyWithLogitsBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_IS_GRAD = 4
   };
@@ -9308,6 +9761,7 @@ struct SparseSoftmaxCrossEntropyWithLogits FLATBUFFERS_FINAL_CLASS : private fla
 };
 
 struct SparseSoftmaxCrossEntropyWithLogitsBuilder {
+  typedef SparseSoftmaxCrossEntropyWithLogits Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_is_grad(bool is_grad) {
@@ -9317,7 +9771,6 @@ struct SparseSoftmaxCrossEntropyWithLogitsBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  SparseSoftmaxCrossEntropyWithLogitsBuilder &operator=(const SparseSoftmaxCrossEntropyWithLogitsBuilder &);
   flatbuffers::Offset<SparseSoftmaxCrossEntropyWithLogits> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<SparseSoftmaxCrossEntropyWithLogits>(end);
@@ -9334,6 +9787,7 @@ inline flatbuffers::Offset<SparseSoftmaxCrossEntropyWithLogits> CreateSparseSoft
 }
 
 struct SparseToDense FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef SparseToDenseBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -9341,13 +9795,13 @@ struct SparseToDense FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct SparseToDenseBuilder {
+  typedef SparseToDense Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit SparseToDenseBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  SparseToDenseBuilder &operator=(const SparseToDenseBuilder &);
   flatbuffers::Offset<SparseToDense> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<SparseToDense>(end);
@@ -9362,6 +9816,7 @@ inline flatbuffers::Offset<SparseToDense> CreateSparseToDense(
 }
 
 struct Split FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef SplitBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_OUTPUT_NUM = 4,
     VT_SIZE_SPLITS = 6,
@@ -9387,6 +9842,7 @@ struct Split FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct SplitBuilder {
+  typedef Split Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_output_num(int64_t output_num) {
@@ -9402,7 +9858,6 @@ struct SplitBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  SplitBuilder &operator=(const SplitBuilder &);
   flatbuffers::Offset<Split> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Split>(end);
@@ -9436,6 +9891,7 @@ inline flatbuffers::Offset<Split> CreateSplitDirect(
 }
 
 struct Sqrt FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef SqrtBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -9443,13 +9899,13 @@ struct Sqrt FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct SqrtBuilder {
+  typedef Sqrt Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit SqrtBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  SqrtBuilder &operator=(const SqrtBuilder &);
   flatbuffers::Offset<Sqrt> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Sqrt>(end);
@@ -9464,6 +9920,7 @@ inline flatbuffers::Offset<Sqrt> CreateSqrt(
 }
 
 struct Squeeze FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef SqueezeBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_AXIS = 4
   };
@@ -9479,6 +9936,7 @@ struct Squeeze FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct SqueezeBuilder {
+  typedef Squeeze Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_axis(flatbuffers::Offset<flatbuffers::Vector<int64_t>> axis) {
@@ -9488,7 +9946,6 @@ struct SqueezeBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  SqueezeBuilder &operator=(const SqueezeBuilder &);
   flatbuffers::Offset<Squeeze> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Squeeze>(end);
@@ -9514,6 +9971,7 @@ inline flatbuffers::Offset<Squeeze> CreateSqueezeDirect(
 }
 
 struct Square FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef SquareBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -9521,13 +9979,13 @@ struct Square FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct SquareBuilder {
+  typedef Square Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit SquareBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  SquareBuilder &operator=(const SquareBuilder &);
   flatbuffers::Offset<Square> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Square>(end);
@@ -9542,6 +10000,7 @@ inline flatbuffers::Offset<Square> CreateSquare(
 }
 
 struct SquaredDifference FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef SquaredDifferenceBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -9549,13 +10008,13 @@ struct SquaredDifference FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct SquaredDifferenceBuilder {
+  typedef SquaredDifference Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit SquaredDifferenceBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  SquaredDifferenceBuilder &operator=(const SquaredDifferenceBuilder &);
   flatbuffers::Offset<SquaredDifference> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<SquaredDifference>(end);
@@ -9570,6 +10029,7 @@ inline flatbuffers::Offset<SquaredDifference> CreateSquaredDifference(
 }
 
 struct Stack FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef StackBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_AXIS = 4
   };
@@ -9584,6 +10044,7 @@ struct Stack FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct StackBuilder {
+  typedef Stack Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_axis(int64_t axis) {
@@ -9593,7 +10054,6 @@ struct StackBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  StackBuilder &operator=(const StackBuilder &);
   flatbuffers::Offset<Stack> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Stack>(end);
@@ -9610,6 +10070,7 @@ inline flatbuffers::Offset<Stack> CreateStack(
 }
 
 struct StridedSlice FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef StridedSliceBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_BEGIN_MASK = 4,
     VT_END_MASK = 6,
@@ -9644,6 +10105,7 @@ struct StridedSlice FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct StridedSliceBuilder {
+  typedef StridedSlice Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_begin_mask(int64_t begin_mask) {
@@ -9665,7 +10127,6 @@ struct StridedSliceBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  StridedSliceBuilder &operator=(const StridedSliceBuilder &);
   flatbuffers::Offset<StridedSlice> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<StridedSlice>(end);
@@ -9690,11 +10151,12 @@ inline flatbuffers::Offset<StridedSlice> CreateStridedSlice(
 }
 
 struct SubFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef SubFusionBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_ACTIVATION_TYPE = 4
   };
-  ActivationType activation_type() const {
-    return static_cast<ActivationType>(GetField<int8_t>(VT_ACTIVATION_TYPE, 0));
+  mindspore::schema::ActivationType activation_type() const {
+    return static_cast<mindspore::schema::ActivationType>(GetField<int8_t>(VT_ACTIVATION_TYPE, 0));
   }
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
@@ -9704,16 +10166,16 @@ struct SubFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct SubFusionBuilder {
+  typedef SubFusion Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
-  void add_activation_type(ActivationType activation_type) {
+  void add_activation_type(mindspore::schema::ActivationType activation_type) {
     fbb_.AddElement<int8_t>(SubFusion::VT_ACTIVATION_TYPE, static_cast<int8_t>(activation_type), 0);
   }
   explicit SubFusionBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  SubFusionBuilder &operator=(const SubFusionBuilder &);
   flatbuffers::Offset<SubFusion> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<SubFusion>(end);
@@ -9723,13 +10185,14 @@ struct SubFusionBuilder {
 
 inline flatbuffers::Offset<SubFusion> CreateSubFusion(
     flatbuffers::FlatBufferBuilder &_fbb,
-    ActivationType activation_type = ActivationType_NO_ACTIVATION) {
+    mindspore::schema::ActivationType activation_type = mindspore::schema::ActivationType_NO_ACTIVATION) {
   SubFusionBuilder builder_(_fbb);
   builder_.add_activation_type(activation_type);
   return builder_.Finish();
 }
 
 struct SubGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef SubGradBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -9737,13 +10200,13 @@ struct SubGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct SubGradBuilder {
+  typedef SubGrad Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit SubGradBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  SubGradBuilder &operator=(const SubGradBuilder &);
   flatbuffers::Offset<SubGrad> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<SubGrad>(end);
@@ -9758,6 +10221,7 @@ inline flatbuffers::Offset<SubGrad> CreateSubGrad(
 }
 
 struct Switch FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef SwitchBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -9765,13 +10229,13 @@ struct Switch FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct SwitchBuilder {
+  typedef Switch Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit SwitchBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  SwitchBuilder &operator=(const SwitchBuilder &);
   flatbuffers::Offset<Switch> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Switch>(end);
@@ -9786,6 +10250,7 @@ inline flatbuffers::Offset<Switch> CreateSwitch(
 }
 
 struct TensorListFromTensor FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef TensorListFromTensorBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_ELEMENT_DTYPE = 4,
     VT_SHAPE_TYPE = 6
@@ -9805,6 +10270,7 @@ struct TensorListFromTensor FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table
 };
 
 struct TensorListFromTensorBuilder {
+  typedef TensorListFromTensor Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_element_dtype(int64_t element_dtype) {
@@ -9817,7 +10283,6 @@ struct TensorListFromTensorBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  TensorListFromTensorBuilder &operator=(const TensorListFromTensorBuilder &);
   flatbuffers::Offset<TensorListFromTensor> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<TensorListFromTensor>(end);
@@ -9836,6 +10301,7 @@ inline flatbuffers::Offset<TensorListFromTensor> CreateTensorListFromTensor(
 }
 
 struct TensorListGetItem FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef TensorListGetItemBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_ELEMENT_DTYPE = 4
   };
@@ -9850,6 +10316,7 @@ struct TensorListGetItem FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct TensorListGetItemBuilder {
+  typedef TensorListGetItem Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_element_dtype(int64_t element_dtype) {
@@ -9859,7 +10326,6 @@ struct TensorListGetItemBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  TensorListGetItemBuilder &operator=(const TensorListGetItemBuilder &);
   flatbuffers::Offset<TensorListGetItem> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<TensorListGetItem>(end);
@@ -9876,6 +10342,7 @@ inline flatbuffers::Offset<TensorListGetItem> CreateTensorListGetItem(
 }
 
 struct TensorListReserve FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef TensorListReserveBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_ELEMENT_DTYPE = 4,
     VT_SHAPE_TYPE = 6
@@ -9895,6 +10362,7 @@ struct TensorListReserve FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct TensorListReserveBuilder {
+  typedef TensorListReserve Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_element_dtype(int64_t element_dtype) {
@@ -9907,7 +10375,6 @@ struct TensorListReserveBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  TensorListReserveBuilder &operator=(const TensorListReserveBuilder &);
   flatbuffers::Offset<TensorListReserve> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<TensorListReserve>(end);
@@ -9926,6 +10393,7 @@ inline flatbuffers::Offset<TensorListReserve> CreateTensorListReserve(
 }
 
 struct TensorListSetItem FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef TensorListSetItemBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_ELEMENT_DTYPE = 4
   };
@@ -9940,6 +10408,7 @@ struct TensorListSetItem FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct TensorListSetItemBuilder {
+  typedef TensorListSetItem Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_element_dtype(int64_t element_dtype) {
@@ -9949,7 +10418,6 @@ struct TensorListSetItemBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  TensorListSetItemBuilder &operator=(const TensorListSetItemBuilder &);
   flatbuffers::Offset<TensorListSetItem> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<TensorListSetItem>(end);
@@ -9966,6 +10434,7 @@ inline flatbuffers::Offset<TensorListSetItem> CreateTensorListSetItem(
 }
 
 struct TensorListStack FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef TensorListStackBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_NUM_ELEMENTS = 4,
     VT_ELEMENT_DTYPE = 6
@@ -9985,6 +10454,7 @@ struct TensorListStack FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct TensorListStackBuilder {
+  typedef TensorListStack Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_num_elements(int64_t num_elements) {
@@ -9997,7 +10467,6 @@ struct TensorListStackBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  TensorListStackBuilder &operator=(const TensorListStackBuilder &);
   flatbuffers::Offset<TensorListStack> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<TensorListStack>(end);
@@ -10016,6 +10485,7 @@ inline flatbuffers::Offset<TensorListStack> CreateTensorListStack(
 }
 
 struct TileFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef TileFusionBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_DIMS = 4
   };
@@ -10031,6 +10501,7 @@ struct TileFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct TileFusionBuilder {
+  typedef TileFusion Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_dims(flatbuffers::Offset<flatbuffers::Vector<int64_t>> dims) {
@@ -10040,7 +10511,6 @@ struct TileFusionBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  TileFusionBuilder &operator=(const TileFusionBuilder &);
   flatbuffers::Offset<TileFusion> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<TileFusion>(end);
@@ -10066,6 +10536,7 @@ inline flatbuffers::Offset<TileFusion> CreateTileFusionDirect(
 }
 
 struct TopKFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef TopKFusionBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_SORTED = 4,
     VT_AXIS = 6,
@@ -10090,6 +10561,7 @@ struct TopKFusion FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct TopKFusionBuilder {
+  typedef TopKFusion Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_sorted(bool sorted) {
@@ -10105,7 +10577,6 @@ struct TopKFusionBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  TopKFusionBuilder &operator=(const TopKFusionBuilder &);
   flatbuffers::Offset<TopKFusion> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<TopKFusion>(end);
@@ -10126,6 +10597,7 @@ inline flatbuffers::Offset<TopKFusion> CreateTopKFusion(
 }
 
 struct Transpose FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef TransposeBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -10133,13 +10605,13 @@ struct Transpose FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct TransposeBuilder {
+  typedef Transpose Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit TransposeBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  TransposeBuilder &operator=(const TransposeBuilder &);
   flatbuffers::Offset<Transpose> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Transpose>(end);
@@ -10154,6 +10626,7 @@ inline flatbuffers::Offset<Transpose> CreateTranspose(
 }
 
 struct Unique FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef UniqueBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -10161,13 +10634,13 @@ struct Unique FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct UniqueBuilder {
+  typedef Unique Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit UniqueBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  UniqueBuilder &operator=(const UniqueBuilder &);
   flatbuffers::Offset<Unique> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Unique>(end);
@@ -10182,6 +10655,7 @@ inline flatbuffers::Offset<Unique> CreateUnique(
 }
 
 struct UnsortedSegmentSum FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef UnsortedSegmentSumBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -10189,13 +10663,13 @@ struct UnsortedSegmentSum FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct UnsortedSegmentSumBuilder {
+  typedef UnsortedSegmentSum Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit UnsortedSegmentSumBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  UnsortedSegmentSumBuilder &operator=(const UnsortedSegmentSumBuilder &);
   flatbuffers::Offset<UnsortedSegmentSum> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<UnsortedSegmentSum>(end);
@@ -10210,6 +10684,7 @@ inline flatbuffers::Offset<UnsortedSegmentSum> CreateUnsortedSegmentSum(
 }
 
 struct Unsqueeze FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef UnsqueezeBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_AXIS = 4
   };
@@ -10225,6 +10700,7 @@ struct Unsqueeze FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct UnsqueezeBuilder {
+  typedef Unsqueeze Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_axis(flatbuffers::Offset<flatbuffers::Vector<int64_t>> axis) {
@@ -10234,7 +10710,6 @@ struct UnsqueezeBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  UnsqueezeBuilder &operator=(const UnsqueezeBuilder &);
   flatbuffers::Offset<Unsqueeze> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Unsqueeze>(end);
@@ -10260,6 +10735,7 @@ inline flatbuffers::Offset<Unsqueeze> CreateUnsqueezeDirect(
 }
 
 struct Unstack FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef UnstackBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_AXIS = 4
   };
@@ -10274,6 +10750,7 @@ struct Unstack FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct UnstackBuilder {
+  typedef Unstack Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_axis(int64_t axis) {
@@ -10283,7 +10760,6 @@ struct UnstackBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  UnstackBuilder &operator=(const UnstackBuilder &);
   flatbuffers::Offset<Unstack> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Unstack>(end);
@@ -10299,57 +10775,8 @@ inline flatbuffers::Offset<Unstack> CreateUnstack(
   return builder_.Finish();
 }
 
-struct While FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
-  enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
-    VT_COND_SUBGRAPH_INDEX = 4,
-    VT_BODY_SUBGRAPH_INDEX = 6
-  };
-  int64_t cond_subgraph_index() const {
-    return GetField<int64_t>(VT_COND_SUBGRAPH_INDEX, 0);
-  }
-  int64_t body_subgraph_index() const {
-    return GetField<int64_t>(VT_BODY_SUBGRAPH_INDEX, 0);
-  }
-  bool Verify(flatbuffers::Verifier &verifier) const {
-    return VerifyTableStart(verifier) &&
-           VerifyField<int64_t>(verifier, VT_COND_SUBGRAPH_INDEX) &&
-           VerifyField<int64_t>(verifier, VT_BODY_SUBGRAPH_INDEX) &&
-           verifier.EndTable();
-  }
-};
-
-struct WhileBuilder {
-  flatbuffers::FlatBufferBuilder &fbb_;
-  flatbuffers::uoffset_t start_;
-  void add_cond_subgraph_index(int64_t cond_subgraph_index) {
-    fbb_.AddElement<int64_t>(While::VT_COND_SUBGRAPH_INDEX, cond_subgraph_index, 0);
-  }
-  void add_body_subgraph_index(int64_t body_subgraph_index) {
-    fbb_.AddElement<int64_t>(While::VT_BODY_SUBGRAPH_INDEX, body_subgraph_index, 0);
-  }
-  explicit WhileBuilder(flatbuffers::FlatBufferBuilder &_fbb)
-        : fbb_(_fbb) {
-    start_ = fbb_.StartTable();
-  }
-  WhileBuilder &operator=(const WhileBuilder &);
-  flatbuffers::Offset<While> Finish() {
-    const auto end = fbb_.EndTable(start_);
-    auto o = flatbuffers::Offset<While>(end);
-    return o;
-  }
-};
-
-inline flatbuffers::Offset<While> CreateWhile(
-    flatbuffers::FlatBufferBuilder &_fbb,
-    int64_t cond_subgraph_index = 0,
-    int64_t body_subgraph_index = 0) {
-  WhileBuilder builder_(_fbb);
-  builder_.add_body_subgraph_index(body_subgraph_index);
-  builder_.add_cond_subgraph_index(cond_subgraph_index);
-  return builder_.Finish();
-}
-
 struct Where FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef WhereBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -10357,13 +10784,13 @@ struct Where FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct WhereBuilder {
+  typedef Where Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit WhereBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  WhereBuilder &operator=(const WhereBuilder &);
   flatbuffers::Offset<Where> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Where>(end);
@@ -10378,6 +10805,7 @@ inline flatbuffers::Offset<Where> CreateWhere(
 }
 
 struct ZerosLike FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef ZerosLikeBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -10385,13 +10813,13 @@ struct ZerosLike FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct ZerosLikeBuilder {
+  typedef ZerosLike Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit ZerosLikeBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  ZerosLikeBuilder &operator=(const ZerosLikeBuilder &);
   flatbuffers::Offset<ZerosLike> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<ZerosLike>(end);
@@ -10406,6 +10834,7 @@ inline flatbuffers::Offset<ZerosLike> CreateZerosLike(
 }
 
 struct Select FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef SelectBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -10413,13 +10842,13 @@ struct Select FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct SelectBuilder {
+  typedef Select Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit SelectBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  SelectBuilder &operator=(const SelectBuilder &);
   flatbuffers::Offset<Select> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Select>(end);
@@ -10433,35 +10862,8 @@ inline flatbuffers::Offset<Select> CreateSelect(
   return builder_.Finish();
 }
 
-struct If FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
-  bool Verify(flatbuffers::Verifier &verifier) const {
-    return VerifyTableStart(verifier) &&
-           verifier.EndTable();
-  }
-};
-
-struct IfBuilder {
-  flatbuffers::FlatBufferBuilder &fbb_;
-  flatbuffers::uoffset_t start_;
-  explicit IfBuilder(flatbuffers::FlatBufferBuilder &_fbb)
-        : fbb_(_fbb) {
-    start_ = fbb_.StartTable();
-  }
-  IfBuilder &operator=(const IfBuilder &);
-  flatbuffers::Offset<If> Finish() {
-    const auto end = fbb_.EndTable(start_);
-    auto o = flatbuffers::Offset<If>(end);
-    return o;
-  }
-};
-
-inline flatbuffers::Offset<If> CreateIf(
-    flatbuffers::FlatBufferBuilder &_fbb) {
-  IfBuilder builder_(_fbb);
-  return builder_.Finish();
-}
-
 struct GRU FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef GRUBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_BIDIRECTIONAL = 4
   };
@@ -10476,6 +10878,7 @@ struct GRU FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct GRUBuilder {
+  typedef GRU Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_bidirectional(bool bidirectional) {
@@ -10485,7 +10888,6 @@ struct GRUBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  GRUBuilder &operator=(const GRUBuilder &);
   flatbuffers::Offset<GRU> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<GRU>(end);
@@ -10502,6 +10904,7 @@ inline flatbuffers::Offset<GRU> CreateGRU(
 }
 
 struct NonZero FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef NonZeroBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -10509,13 +10912,13 @@ struct NonZero FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct NonZeroBuilder {
+  typedef NonZero Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit NonZeroBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  NonZeroBuilder &operator=(const NonZeroBuilder &);
   flatbuffers::Offset<NonZero> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<NonZero>(end);
@@ -10530,6 +10933,7 @@ inline flatbuffers::Offset<NonZero> CreateNonZero(
 }
 
 struct InvertPermutation FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef InvertPermutationBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -10537,13 +10941,13 @@ struct InvertPermutation FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct InvertPermutationBuilder {
+  typedef InvertPermutation Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit InvertPermutationBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  InvertPermutationBuilder &operator=(const InvertPermutationBuilder &);
   flatbuffers::Offset<InvertPermutation> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<InvertPermutation>(end);
@@ -10558,6 +10962,7 @@ inline flatbuffers::Offset<InvertPermutation> CreateInvertPermutation(
 }
 
 struct Size FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef SizeBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -10565,13 +10970,13 @@ struct Size FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct SizeBuilder {
+  typedef Size Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit SizeBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  SizeBuilder &operator=(const SizeBuilder &);
   flatbuffers::Offset<Size> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Size>(end);
@@ -10586,6 +10991,7 @@ inline flatbuffers::Offset<Size> CreateSize(
 }
 
 struct RandomStandardNormal FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef RandomStandardNormalBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_SEED = 4,
     VT_SEED2 = 6
@@ -10605,6 +11011,7 @@ struct RandomStandardNormal FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table
 };
 
 struct RandomStandardNormalBuilder {
+  typedef RandomStandardNormal Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_seed(int64_t seed) {
@@ -10617,7 +11024,6 @@ struct RandomStandardNormalBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  RandomStandardNormalBuilder &operator=(const RandomStandardNormalBuilder &);
   flatbuffers::Offset<RandomStandardNormal> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<RandomStandardNormal>(end);
@@ -10636,12 +11042,13 @@ inline flatbuffers::Offset<RandomStandardNormal> CreateRandomStandardNormal(
 }
 
 struct CropAndResize FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef CropAndResizeBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_METHOD = 4,
     VT_EXTRAPOLATION_VALUE = 6
   };
-  ResizeMethod method() const {
-    return static_cast<ResizeMethod>(GetField<int8_t>(VT_METHOD, 0));
+  mindspore::schema::ResizeMethod method() const {
+    return static_cast<mindspore::schema::ResizeMethod>(GetField<int8_t>(VT_METHOD, 0));
   }
   float extrapolation_value() const {
     return GetField<float>(VT_EXTRAPOLATION_VALUE, 0.0f);
@@ -10655,9 +11062,10 @@ struct CropAndResize FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct CropAndResizeBuilder {
+  typedef CropAndResize Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
-  void add_method(ResizeMethod method) {
+  void add_method(mindspore::schema::ResizeMethod method) {
     fbb_.AddElement<int8_t>(CropAndResize::VT_METHOD, static_cast<int8_t>(method), 0);
   }
   void add_extrapolation_value(float extrapolation_value) {
@@ -10667,7 +11075,6 @@ struct CropAndResizeBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  CropAndResizeBuilder &operator=(const CropAndResizeBuilder &);
   flatbuffers::Offset<CropAndResize> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<CropAndResize>(end);
@@ -10677,7 +11084,7 @@ struct CropAndResizeBuilder {
 
 inline flatbuffers::Offset<CropAndResize> CreateCropAndResize(
     flatbuffers::FlatBufferBuilder &_fbb,
-    ResizeMethod method = ResizeMethod_LINEAR,
+    mindspore::schema::ResizeMethod method = mindspore::schema::ResizeMethod_LINEAR,
     float extrapolation_value = 0.0f) {
   CropAndResizeBuilder builder_(_fbb);
   builder_.add_extrapolation_value(extrapolation_value);
@@ -10686,6 +11093,7 @@ inline flatbuffers::Offset<CropAndResize> CreateCropAndResize(
 }
 
 struct Erf FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef ErfBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -10693,13 +11101,13 @@ struct Erf FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct ErfBuilder {
+  typedef Erf Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit ErfBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  ErfBuilder &operator=(const ErfBuilder &);
   flatbuffers::Offset<Erf> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Erf>(end);
@@ -10714,6 +11122,7 @@ inline flatbuffers::Offset<Erf> CreateErf(
 }
 
 struct StridedSliceGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef StridedSliceGradBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_BEGIN_MASK = 4,
     VT_END_MASK = 6,
@@ -10748,6 +11157,7 @@ struct StridedSliceGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct StridedSliceGradBuilder {
+  typedef StridedSliceGrad Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_begin_mask(int64_t begin_mask) {
@@ -10769,7 +11179,6 @@ struct StridedSliceGradBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  StridedSliceGradBuilder &operator=(const StridedSliceGradBuilder &);
   flatbuffers::Offset<StridedSliceGrad> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<StridedSliceGrad>(end);
@@ -10794,6 +11203,7 @@ inline flatbuffers::Offset<StridedSliceGrad> CreateStridedSliceGrad(
 }
 
 struct IsFinite FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef IsFiniteBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -10801,13 +11211,13 @@ struct IsFinite FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct IsFiniteBuilder {
+  typedef IsFinite Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit IsFiniteBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  IsFiniteBuilder &operator=(const IsFiniteBuilder &);
   flatbuffers::Offset<IsFinite> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<IsFinite>(end);
@@ -10822,6 +11232,7 @@ inline flatbuffers::Offset<IsFinite> CreateIsFinite(
 }
 
 struct LinSpace FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef LinSpaceBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -10829,13 +11240,13 @@ struct LinSpace FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct LinSpaceBuilder {
+  typedef LinSpace Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit LinSpaceBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  LinSpaceBuilder &operator=(const LinSpaceBuilder &);
   flatbuffers::Offset<LinSpace> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<LinSpace>(end);
@@ -10850,6 +11261,7 @@ inline flatbuffers::Offset<LinSpace> CreateLinSpace(
 }
 
 struct UniformReal FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef UniformRealBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_SEED = 4,
     VT_SEED2 = 6
@@ -10869,6 +11281,7 @@ struct UniformReal FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct UniformRealBuilder {
+  typedef UniformReal Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_seed(int64_t seed) {
@@ -10881,7 +11294,6 @@ struct UniformRealBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  UniformRealBuilder &operator=(const UniformRealBuilder &);
   flatbuffers::Offset<UniformReal> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<UniformReal>(end);
@@ -10900,6 +11312,7 @@ inline flatbuffers::Offset<UniformReal> CreateUniformReal(
 }
 
 struct AbsGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef AbsGradBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -10907,13 +11320,13 @@ struct AbsGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct AbsGradBuilder {
+  typedef AbsGrad Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit AbsGradBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  AbsGradBuilder &operator=(const AbsGradBuilder &);
   flatbuffers::Offset<AbsGrad> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<AbsGrad>(end);
@@ -10928,6 +11341,7 @@ inline flatbuffers::Offset<AbsGrad> CreateAbsGrad(
 }
 
 struct RsqrtGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef RsqrtGradBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -10935,13 +11349,13 @@ struct RsqrtGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct RsqrtGradBuilder {
+  typedef RsqrtGrad Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit RsqrtGradBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  RsqrtGradBuilder &operator=(const RsqrtGradBuilder &);
   flatbuffers::Offset<RsqrtGrad> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<RsqrtGrad>(end);
@@ -10956,6 +11370,7 @@ inline flatbuffers::Offset<RsqrtGrad> CreateRsqrtGrad(
 }
 
 struct SqrtGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef SqrtGradBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -10963,13 +11378,13 @@ struct SqrtGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct SqrtGradBuilder {
+  typedef SqrtGrad Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit SqrtGradBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  SqrtGradBuilder &operator=(const SqrtGradBuilder &);
   flatbuffers::Offset<SqrtGrad> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<SqrtGrad>(end);
@@ -10984,6 +11399,7 @@ inline flatbuffers::Offset<SqrtGrad> CreateSqrtGrad(
 }
 
 struct LayerNormGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef LayerNormGradBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_BEGIN_NORM_AXIS = 4,
     VT_BEGIN_PARAMS_AXIS = 6
@@ -11003,6 +11419,7 @@ struct LayerNormGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct LayerNormGradBuilder {
+  typedef LayerNormGrad Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_begin_norm_axis(int64_t begin_norm_axis) {
@@ -11015,7 +11432,6 @@ struct LayerNormGradBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  LayerNormGradBuilder &operator=(const LayerNormGradBuilder &);
   flatbuffers::Offset<LayerNormGrad> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<LayerNormGrad>(end);
@@ -11034,12 +11450,13 @@ inline flatbuffers::Offset<LayerNormGrad> CreateLayerNormGrad(
 }
 
 struct ResizeGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef ResizeGradBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_METHOD = 4,
     VT_ALIGN_CORNERS = 6
   };
-  ResizeMethod method() const {
-    return static_cast<ResizeMethod>(GetField<int8_t>(VT_METHOD, 0));
+  mindspore::schema::ResizeMethod method() const {
+    return static_cast<mindspore::schema::ResizeMethod>(GetField<int8_t>(VT_METHOD, 0));
   }
   bool align_corners() const {
     return GetField<uint8_t>(VT_ALIGN_CORNERS, 0) != 0;
@@ -11053,9 +11470,10 @@ struct ResizeGrad FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct ResizeGradBuilder {
+  typedef ResizeGrad Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
-  void add_method(ResizeMethod method) {
+  void add_method(mindspore::schema::ResizeMethod method) {
     fbb_.AddElement<int8_t>(ResizeGrad::VT_METHOD, static_cast<int8_t>(method), 0);
   }
   void add_align_corners(bool align_corners) {
@@ -11065,7 +11483,6 @@ struct ResizeGradBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  ResizeGradBuilder &operator=(const ResizeGradBuilder &);
   flatbuffers::Offset<ResizeGrad> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<ResizeGrad>(end);
@@ -11075,7 +11492,7 @@ struct ResizeGradBuilder {
 
 inline flatbuffers::Offset<ResizeGrad> CreateResizeGrad(
     flatbuffers::FlatBufferBuilder &_fbb,
-    ResizeMethod method = ResizeMethod_LINEAR,
+    mindspore::schema::ResizeMethod method = mindspore::schema::ResizeMethod_LINEAR,
     bool align_corners = false) {
   ResizeGradBuilder builder_(_fbb);
   builder_.add_align_corners(align_corners);
@@ -11084,6 +11501,7 @@ inline flatbuffers::Offset<ResizeGrad> CreateResizeGrad(
 }
 
 struct Splice FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef SpliceBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_CONTEXT = 4,
     VT_FORWARD_INDEXES = 6,
@@ -11110,6 +11528,7 @@ struct Splice FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct SpliceBuilder {
+  typedef Splice Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_context(flatbuffers::Offset<flatbuffers::Vector<int64_t>> context) {
@@ -11125,7 +11544,6 @@ struct SpliceBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  SpliceBuilder &operator=(const SpliceBuilder &);
   flatbuffers::Offset<Splice> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Splice>(end);
@@ -11160,6 +11578,7 @@ inline flatbuffers::Offset<Splice> CreateSpliceDirect(
 }
 
 struct LogSoftmax FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef LogSoftmaxBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_AXIS = 4
   };
@@ -11174,6 +11593,7 @@ struct LogSoftmax FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct LogSoftmaxBuilder {
+  typedef LogSoftmax Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_axis(int64_t axis) {
@@ -11183,7 +11603,6 @@ struct LogSoftmaxBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  LogSoftmaxBuilder &operator=(const LogSoftmaxBuilder &);
   flatbuffers::Offset<LogSoftmax> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<LogSoftmax>(end);
@@ -11200,6 +11619,7 @@ inline flatbuffers::Offset<LogSoftmax> CreateLogSoftmax(
 }
 
 struct Call FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef CallBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -11207,13 +11627,13 @@ struct Call FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct CallBuilder {
+  typedef Call Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit CallBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  CallBuilder &operator=(const CallBuilder &);
   flatbuffers::Offset<Call> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Call>(end);
@@ -11228,6 +11648,7 @@ inline flatbuffers::Offset<Call> CreateCall(
 }
 
 struct CumSum FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef CumSumBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_EXCLUSIVE = 4,
     VT_REVERSE = 6
@@ -11247,6 +11668,7 @@ struct CumSum FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct CumSumBuilder {
+  typedef CumSum Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_exclusive(bool exclusive) {
@@ -11259,7 +11681,6 @@ struct CumSumBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  CumSumBuilder &operator=(const CumSumBuilder &);
   flatbuffers::Offset<CumSum> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<CumSum>(end);
@@ -11278,6 +11699,7 @@ inline flatbuffers::Offset<CumSum> CreateCumSum(
 }
 
 struct Custom FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef CustomBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_TYPE = 4,
     VT_ATTR = 6
@@ -11285,8 +11707,8 @@ struct Custom FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   const flatbuffers::String *type() const {
     return GetPointer<const flatbuffers::String *>(VT_TYPE);
   }
-  const flatbuffers::Vector<flatbuffers::Offset<Attribute>> *attr() const {
-    return GetPointer<const flatbuffers::Vector<flatbuffers::Offset<Attribute>> *>(VT_ATTR);
+  const flatbuffers::Vector<flatbuffers::Offset<mindspore::schema::Attribute>> *attr() const {
+    return GetPointer<const flatbuffers::Vector<flatbuffers::Offset<mindspore::schema::Attribute>> *>(VT_ATTR);
   }
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
@@ -11300,19 +11722,19 @@ struct Custom FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct CustomBuilder {
+  typedef Custom Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_type(flatbuffers::Offset<flatbuffers::String> type) {
     fbb_.AddOffset(Custom::VT_TYPE, type);
   }
-  void add_attr(flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<Attribute>>> attr) {
+  void add_attr(flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<mindspore::schema::Attribute>>> attr) {
     fbb_.AddOffset(Custom::VT_ATTR, attr);
   }
   explicit CustomBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  CustomBuilder &operator=(const CustomBuilder &);
   flatbuffers::Offset<Custom> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Custom>(end);
@@ -11323,7 +11745,7 @@ struct CustomBuilder {
 inline flatbuffers::Offset<Custom> CreateCustom(
     flatbuffers::FlatBufferBuilder &_fbb,
     flatbuffers::Offset<flatbuffers::String> type = 0,
-    flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<Attribute>>> attr = 0) {
+    flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<mindspore::schema::Attribute>>> attr = 0) {
   CustomBuilder builder_(_fbb);
   builder_.add_attr(attr);
   builder_.add_type(type);
@@ -11333,9 +11755,9 @@ inline flatbuffers::Offset<Custom> CreateCustom(
 inline flatbuffers::Offset<Custom> CreateCustomDirect(
     flatbuffers::FlatBufferBuilder &_fbb,
     const char *type = nullptr,
-    const std::vector<flatbuffers::Offset<Attribute>> *attr = nullptr) {
+    const std::vector<flatbuffers::Offset<mindspore::schema::Attribute>> *attr = nullptr) {
   auto type__ = type ? _fbb.CreateString(type) : 0;
-  auto attr__ = attr ? _fbb.CreateVector<flatbuffers::Offset<Attribute>>(*attr) : 0;
+  auto attr__ = attr ? _fbb.CreateVector<flatbuffers::Offset<mindspore::schema::Attribute>>(*attr) : 0;
   return mindspore::schema::CreateCustom(
       _fbb,
       type__,
@@ -11343,6 +11765,7 @@ inline flatbuffers::Offset<Custom> CreateCustomDirect(
 }
 
 struct SplitWithOverlap FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef SplitWithOverlapBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_SPLIT_DIM = 4,
     VT_NUMBER_SPLIT = 6,
@@ -11380,6 +11803,7 @@ struct SplitWithOverlap FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct SplitWithOverlapBuilder {
+  typedef SplitWithOverlap Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_split_dim(int64_t split_dim) {
@@ -11401,7 +11825,6 @@ struct SplitWithOverlapBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  SplitWithOverlapBuilder &operator=(const SplitWithOverlapBuilder &);
   flatbuffers::Offset<SplitWithOverlap> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<SplitWithOverlap>(end);
@@ -11445,6 +11868,7 @@ inline flatbuffers::Offset<SplitWithOverlap> CreateSplitWithOverlapDirect(
 }
 
 struct GenOP FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef GenOPBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_ACTIVATION_TYPE = 4,
     VT_ALPHA = 6,
@@ -11479,8 +11903,8 @@ struct GenOP FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
     VT_REDUCE_TO_END = 64,
     VT_COEFF = 66
   };
-  ActivationType activation_type() const {
-    return static_cast<ActivationType>(GetField<int8_t>(VT_ACTIVATION_TYPE, 0));
+  mindspore::schema::ActivationType activation_type() const {
+    return static_cast<mindspore::schema::ActivationType>(GetField<int8_t>(VT_ACTIVATION_TYPE, 0));
   }
   float alpha() const {
     return GetField<float>(VT_ALPHA, 0.0f);
@@ -11494,8 +11918,8 @@ struct GenOP FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   bool is_training() const {
     return GetField<uint8_t>(VT_IS_TRAINING, 0) != 0;
   }
-  Format format() const {
-    return static_cast<Format>(GetField<int32_t>(VT_FORMAT, 0));
+  mindspore::schema::Format format() const {
+    return static_cast<mindspore::schema::Format>(GetField<int32_t>(VT_FORMAT, 0));
   }
   const flatbuffers::Vector<int64_t> *kernel_size() const {
     return GetPointer<const flatbuffers::Vector<int64_t> *>(VT_KERNEL_SIZE);
@@ -11506,8 +11930,8 @@ struct GenOP FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   const flatbuffers::Vector<int64_t> *dilation() const {
     return GetPointer<const flatbuffers::Vector<int64_t> *>(VT_DILATION);
   }
-  PadMode pad_mode() const {
-    return static_cast<PadMode>(GetField<int8_t>(VT_PAD_MODE, 0));
+  mindspore::schema::PadMode pad_mode() const {
+    return static_cast<mindspore::schema::PadMode>(GetField<int8_t>(VT_PAD_MODE, 0));
   }
   const flatbuffers::Vector<int64_t> *pad_list() const {
     return GetPointer<const flatbuffers::Vector<int64_t> *>(VT_PAD_LIST);
@@ -11524,8 +11948,8 @@ struct GenOP FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   int64_t out_channel() const {
     return GetField<int64_t>(VT_OUT_CHANNEL, 0);
   }
-  EltwiseMode eltwise_mode() const {
-    return static_cast<EltwiseMode>(GetField<int8_t>(VT_ELTWISE_MODE, 0));
+  mindspore::schema::EltwiseMode eltwise_mode() const {
+    return static_cast<mindspore::schema::EltwiseMode>(GetField<int8_t>(VT_ELTWISE_MODE, 0));
   }
   bool has_bias() const {
     return GetField<uint8_t>(VT_HAS_BIAS, 0) != 0;
@@ -11551,8 +11975,8 @@ struct GenOP FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   const flatbuffers::Vector<int64_t> *pad() const {
     return GetPointer<const flatbuffers::Vector<int64_t> *>(VT_PAD);
   }
-  RoundMode round_mode() const {
-    return static_cast<RoundMode>(GetField<int8_t>(VT_ROUND_MODE, 0));
+  mindspore::schema::RoundMode round_mode() const {
+    return static_cast<mindspore::schema::RoundMode>(GetField<int8_t>(VT_ROUND_MODE, 0));
   }
   bool global() const {
     return GetField<uint8_t>(VT_GLOBAL, 0) != 0;
@@ -11566,8 +11990,8 @@ struct GenOP FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   bool keep_dims() const {
     return GetField<uint8_t>(VT_KEEP_DIMS, 0) != 0;
   }
-  ReduceMode reduce_mode() const {
-    return static_cast<ReduceMode>(GetField<int8_t>(VT_REDUCE_MODE, 0));
+  mindspore::schema::ReduceMode reduce_mode() const {
+    return static_cast<mindspore::schema::ReduceMode>(GetField<int8_t>(VT_REDUCE_MODE, 0));
   }
   bool reduce_to_end() const {
     return GetField<uint8_t>(VT_REDUCE_TO_END, 0) != 0;
@@ -11620,9 +12044,10 @@ struct GenOP FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct GenOPBuilder {
+  typedef GenOP Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
-  void add_activation_type(ActivationType activation_type) {
+  void add_activation_type(mindspore::schema::ActivationType activation_type) {
     fbb_.AddElement<int8_t>(GenOP::VT_ACTIVATION_TYPE, static_cast<int8_t>(activation_type), 0);
   }
   void add_alpha(float alpha) {
@@ -11637,7 +12062,7 @@ struct GenOPBuilder {
   void add_is_training(bool is_training) {
     fbb_.AddElement<uint8_t>(GenOP::VT_IS_TRAINING, static_cast<uint8_t>(is_training), 0);
   }
-  void add_format(Format format) {
+  void add_format(mindspore::schema::Format format) {
     fbb_.AddElement<int32_t>(GenOP::VT_FORMAT, static_cast<int32_t>(format), 0);
   }
   void add_kernel_size(flatbuffers::Offset<flatbuffers::Vector<int64_t>> kernel_size) {
@@ -11649,7 +12074,7 @@ struct GenOPBuilder {
   void add_dilation(flatbuffers::Offset<flatbuffers::Vector<int64_t>> dilation) {
     fbb_.AddOffset(GenOP::VT_DILATION, dilation);
   }
-  void add_pad_mode(PadMode pad_mode) {
+  void add_pad_mode(mindspore::schema::PadMode pad_mode) {
     fbb_.AddElement<int8_t>(GenOP::VT_PAD_MODE, static_cast<int8_t>(pad_mode), 0);
   }
   void add_pad_list(flatbuffers::Offset<flatbuffers::Vector<int64_t>> pad_list) {
@@ -11667,7 +12092,7 @@ struct GenOPBuilder {
   void add_out_channel(int64_t out_channel) {
     fbb_.AddElement<int64_t>(GenOP::VT_OUT_CHANNEL, out_channel, 0);
   }
-  void add_eltwise_mode(EltwiseMode eltwise_mode) {
+  void add_eltwise_mode(mindspore::schema::EltwiseMode eltwise_mode) {
     fbb_.AddElement<int8_t>(GenOP::VT_ELTWISE_MODE, static_cast<int8_t>(eltwise_mode), 0);
   }
   void add_has_bias(bool has_bias) {
@@ -11694,7 +12119,7 @@ struct GenOPBuilder {
   void add_pad(flatbuffers::Offset<flatbuffers::Vector<int64_t>> pad) {
     fbb_.AddOffset(GenOP::VT_PAD, pad);
   }
-  void add_round_mode(RoundMode round_mode) {
+  void add_round_mode(mindspore::schema::RoundMode round_mode) {
     fbb_.AddElement<int8_t>(GenOP::VT_ROUND_MODE, static_cast<int8_t>(round_mode), 0);
   }
   void add_global(bool global) {
@@ -11709,7 +12134,7 @@ struct GenOPBuilder {
   void add_keep_dims(bool keep_dims) {
     fbb_.AddElement<uint8_t>(GenOP::VT_KEEP_DIMS, static_cast<uint8_t>(keep_dims), 0);
   }
-  void add_reduce_mode(ReduceMode reduce_mode) {
+  void add_reduce_mode(mindspore::schema::ReduceMode reduce_mode) {
     fbb_.AddElement<int8_t>(GenOP::VT_REDUCE_MODE, static_cast<int8_t>(reduce_mode), 0);
   }
   void add_reduce_to_end(bool reduce_to_end) {
@@ -11722,7 +12147,6 @@ struct GenOPBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  GenOPBuilder &operator=(const GenOPBuilder &);
   flatbuffers::Offset<GenOP> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<GenOP>(end);
@@ -11732,22 +12156,22 @@ struct GenOPBuilder {
 
 inline flatbuffers::Offset<GenOP> CreateGenOP(
     flatbuffers::FlatBufferBuilder &_fbb,
-    ActivationType activation_type = ActivationType_NO_ACTIVATION,
+    mindspore::schema::ActivationType activation_type = mindspore::schema::ActivationType_NO_ACTIVATION,
     float alpha = 0.0f,
     float min_val = 0.0f,
     float max_val = 0.0f,
     bool is_training = false,
-    Format format = Format_NCHW,
+    mindspore::schema::Format format = mindspore::schema::Format_NCHW,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> kernel_size = 0,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> stride = 0,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> dilation = 0,
-    PadMode pad_mode = PadMode_PAD,
+    mindspore::schema::PadMode pad_mode = mindspore::schema::PadMode_PAD,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> pad_list = 0,
     int64_t mode = 0,
     int64_t group = 0,
     int64_t in_channel = 0,
     int64_t out_channel = 0,
-    EltwiseMode eltwise_mode = EltwiseMode_PROD,
+    mindspore::schema::EltwiseMode eltwise_mode = mindspore::schema::EltwiseMode_PROD,
     bool has_bias = false,
     bool use_axis = false,
     int64_t axis = 0,
@@ -11756,12 +12180,12 @@ inline flatbuffers::Offset<GenOP> CreateGenOP(
     bool transpose_a = false,
     bool transpose_b = false,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> pad = 0,
-    RoundMode round_mode = RoundMode_FLOOR,
+    mindspore::schema::RoundMode round_mode = mindspore::schema::RoundMode_FLOOR,
     bool global = false,
     bool channel_shared = false,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> axes = 0,
     bool keep_dims = false,
-    ReduceMode reduce_mode = ReduceMode_ReduceMean,
+    mindspore::schema::ReduceMode reduce_mode = mindspore::schema::ReduceMode_ReduceMean,
     bool reduce_to_end = false,
     float coeff = 0.0f) {
   GenOPBuilder builder_(_fbb);
@@ -11802,22 +12226,22 @@ inline flatbuffers::Offset<GenOP> CreateGenOP(
 
 inline flatbuffers::Offset<GenOP> CreateGenOPDirect(
     flatbuffers::FlatBufferBuilder &_fbb,
-    ActivationType activation_type = ActivationType_NO_ACTIVATION,
+    mindspore::schema::ActivationType activation_type = mindspore::schema::ActivationType_NO_ACTIVATION,
     float alpha = 0.0f,
     float min_val = 0.0f,
     float max_val = 0.0f,
     bool is_training = false,
-    Format format = Format_NCHW,
+    mindspore::schema::Format format = mindspore::schema::Format_NCHW,
     const std::vector<int64_t> *kernel_size = nullptr,
     const std::vector<int64_t> *stride = nullptr,
     const std::vector<int64_t> *dilation = nullptr,
-    PadMode pad_mode = PadMode_PAD,
+    mindspore::schema::PadMode pad_mode = mindspore::schema::PadMode_PAD,
     const std::vector<int64_t> *pad_list = nullptr,
     int64_t mode = 0,
     int64_t group = 0,
     int64_t in_channel = 0,
     int64_t out_channel = 0,
-    EltwiseMode eltwise_mode = EltwiseMode_PROD,
+    mindspore::schema::EltwiseMode eltwise_mode = mindspore::schema::EltwiseMode_PROD,
     bool has_bias = false,
     bool use_axis = false,
     int64_t axis = 0,
@@ -11826,12 +12250,12 @@ inline flatbuffers::Offset<GenOP> CreateGenOPDirect(
     bool transpose_a = false,
     bool transpose_b = false,
     const std::vector<int64_t> *pad = nullptr,
-    RoundMode round_mode = RoundMode_FLOOR,
+    mindspore::schema::RoundMode round_mode = mindspore::schema::RoundMode_FLOOR,
     bool global = false,
     bool channel_shared = false,
     const std::vector<int64_t> *axes = nullptr,
     bool keep_dims = false,
-    ReduceMode reduce_mode = ReduceMode_ReduceMean,
+    mindspore::schema::ReduceMode reduce_mode = mindspore::schema::ReduceMode_ReduceMean,
     bool reduce_to_end = false,
     float coeff = 0.0f) {
   auto kernel_size__ = kernel_size ? _fbb.CreateVector<int64_t>(*kernel_size) : 0;
@@ -11877,6 +12301,7 @@ inline flatbuffers::Offset<GenOP> CreateGenOPDirect(
 }
 
 struct RaggedRange FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef RaggedRangeBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -11884,13 +12309,13 @@ struct RaggedRange FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct RaggedRangeBuilder {
+  typedef RaggedRange Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit RaggedRangeBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  RaggedRangeBuilder &operator=(const RaggedRangeBuilder &);
   flatbuffers::Offset<RaggedRange> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<RaggedRange>(end);
@@ -11905,11 +12330,12 @@ inline flatbuffers::Offset<RaggedRange> CreateRaggedRange(
 }
 
 struct GLU FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef GLUBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_AXIS = 4
   };
   int64_t axis() const {
-    return GetField<int64_t>(VT_AXIS, -1);
+    return GetField<int64_t>(VT_AXIS, -1LL);
   }
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
@@ -11919,16 +12345,16 @@ struct GLU FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct GLUBuilder {
+  typedef GLU Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_axis(int64_t axis) {
-    fbb_.AddElement<int64_t>(GLU::VT_AXIS, axis, -1);
+    fbb_.AddElement<int64_t>(GLU::VT_AXIS, axis, -1LL);
   }
   explicit GLUBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  GLUBuilder &operator=(const GLUBuilder &);
   flatbuffers::Offset<GLU> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<GLU>(end);
@@ -11938,13 +12364,14 @@ struct GLUBuilder {
 
 inline flatbuffers::Offset<GLU> CreateGLU(
     flatbuffers::FlatBufferBuilder &_fbb,
-    int64_t axis = -1) {
+    int64_t axis = -1LL) {
   GLUBuilder builder_(_fbb);
   builder_.add_axis(axis);
   return builder_.Finish();
 }
 
 struct TensorArray FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef TensorArrayBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_DYNAMIC_SIZE = 4,
     VT_IDENTICAL_ELEMENT_SHAPES = 6,
@@ -11975,6 +12402,7 @@ struct TensorArray FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct TensorArrayBuilder {
+  typedef TensorArray Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_dynamic_size(bool dynamic_size) {
@@ -11993,7 +12421,6 @@ struct TensorArrayBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  TensorArrayBuilder &operator=(const TensorArrayBuilder &);
   flatbuffers::Offset<TensorArray> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<TensorArray>(end);
@@ -12031,6 +12458,7 @@ inline flatbuffers::Offset<TensorArray> CreateTensorArrayDirect(
 }
 
 struct TensorArrayRead FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef TensorArrayReadBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -12038,13 +12466,13 @@ struct TensorArrayRead FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct TensorArrayReadBuilder {
+  typedef TensorArrayRead Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit TensorArrayReadBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  TensorArrayReadBuilder &operator=(const TensorArrayReadBuilder &);
   flatbuffers::Offset<TensorArrayRead> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<TensorArrayRead>(end);
@@ -12059,6 +12487,7 @@ inline flatbuffers::Offset<TensorArrayRead> CreateTensorArrayRead(
 }
 
 struct TensorArrayWrite FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef TensorArrayWriteBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
@@ -12066,13 +12495,13 @@ struct TensorArrayWrite FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct TensorArrayWriteBuilder {
+  typedef TensorArrayWrite Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   explicit TensorArrayWriteBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  TensorArrayWriteBuilder &operator=(const TensorArrayWriteBuilder &);
   flatbuffers::Offset<TensorArrayWrite> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<TensorArrayWrite>(end);
@@ -12087,6 +12516,7 @@ inline flatbuffers::Offset<TensorArrayWrite> CreateTensorArrayWrite(
 }
 
 struct Affine FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef AffineBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_CONTEXT = 4,
     VT_OUTPUT_DIM = 6,
@@ -12100,8 +12530,8 @@ struct Affine FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   int64_t output_dim() const {
     return GetField<int64_t>(VT_OUTPUT_DIM, 0);
   }
-  ActivationType activation_type() const {
-    return static_cast<ActivationType>(GetField<int8_t>(VT_ACTIVATION_TYPE, 0));
+  mindspore::schema::ActivationType activation_type() const {
+    return static_cast<mindspore::schema::ActivationType>(GetField<int8_t>(VT_ACTIVATION_TYPE, 0));
   }
   bool transpose_a() const {
     return GetField<uint8_t>(VT_TRANSPOSE_A, 0) != 0;
@@ -12122,6 +12552,7 @@ struct Affine FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
 };
 
 struct AffineBuilder {
+  typedef Affine Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
   void add_context(flatbuffers::Offset<flatbuffers::Vector<int64_t>> context) {
@@ -12130,7 +12561,7 @@ struct AffineBuilder {
   void add_output_dim(int64_t output_dim) {
     fbb_.AddElement<int64_t>(Affine::VT_OUTPUT_DIM, output_dim, 0);
   }
-  void add_activation_type(ActivationType activation_type) {
+  void add_activation_type(mindspore::schema::ActivationType activation_type) {
     fbb_.AddElement<int8_t>(Affine::VT_ACTIVATION_TYPE, static_cast<int8_t>(activation_type), 0);
   }
   void add_transpose_a(bool transpose_a) {
@@ -12143,7 +12574,6 @@ struct AffineBuilder {
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  AffineBuilder &operator=(const AffineBuilder &);
   flatbuffers::Offset<Affine> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = flatbuffers::Offset<Affine>(end);
@@ -12155,7 +12585,7 @@ inline flatbuffers::Offset<Affine> CreateAffine(
     flatbuffers::FlatBufferBuilder &_fbb,
     flatbuffers::Offset<flatbuffers::Vector<int64_t>> context = 0,
     int64_t output_dim = 0,
-    ActivationType activation_type = ActivationType_NO_ACTIVATION,
+    mindspore::schema::ActivationType activation_type = mindspore::schema::ActivationType_NO_ACTIVATION,
     bool transpose_a = false,
     bool transpose_b = false) {
   AffineBuilder builder_(_fbb);
@@ -12171,7 +12601,7 @@ inline flatbuffers::Offset<Affine> CreateAffineDirect(
     flatbuffers::FlatBufferBuilder &_fbb,
     const std::vector<int64_t> *context = nullptr,
     int64_t output_dim = 0,
-    ActivationType activation_type = ActivationType_NO_ACTIVATION,
+    mindspore::schema::ActivationType activation_type = mindspore::schema::ActivationType_NO_ACTIVATION,
     bool transpose_a = false,
     bool transpose_b = false) {
   auto context__ = context ? _fbb.CreateVector<int64_t>(*context) : 0;
@@ -12184,31 +12614,32 @@ inline flatbuffers::Offset<Affine> CreateAffineDirect(
       transpose_b);
 }
 
-struct Attention FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+struct ScatterNdUpdate FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
+  typedef ScatterNdUpdateBuilder Builder;
   bool Verify(flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
   }
 };
 
-struct AttentionBuilder {
+struct ScatterNdUpdateBuilder {
+  typedef ScatterNdUpdate Table;
   flatbuffers::FlatBufferBuilder &fbb_;
   flatbuffers::uoffset_t start_;
-  explicit AttentionBuilder(flatbuffers::FlatBufferBuilder &_fbb)
+  explicit ScatterNdUpdateBuilder(flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  AttentionBuilder &operator=(const AttentionBuilder &);
-  flatbuffers::Offset<Attention> Finish() {
+  flatbuffers::Offset<ScatterNdUpdate> Finish() {
     const auto end = fbb_.EndTable(start_);
-    auto o = flatbuffers::Offset<Attention>(end);
+    auto o = flatbuffers::Offset<ScatterNdUpdate>(end);
     return o;
   }
 };
 
-inline flatbuffers::Offset<Attention> CreateAttention(
+inline flatbuffers::Offset<ScatterNdUpdate> CreateScatterNdUpdate(
     flatbuffers::FlatBufferBuilder &_fbb) {
-  AttentionBuilder builder_(_fbb);
+  ScatterNdUpdateBuilder builder_(_fbb);
   return builder_.Finish();
 }
 
@@ -12218,810 +12649,806 @@ inline bool VerifyPrimitiveType(flatbuffers::Verifier &verifier, const void *obj
       return true;
     }
     case PrimitiveType_Abs: {
-      auto ptr = reinterpret_cast<const Abs *>(obj);
+      auto ptr = reinterpret_cast<const mindspore::schema::Abs *>(obj);
       return verifier.VerifyTable(ptr);
     }
     case PrimitiveType_Activation: {
-      auto ptr = reinterpret_cast<const Activation *>(obj);
+      auto ptr = reinterpret_cast<const mindspore::schema::Activation *>(obj);
       return verifier.VerifyTable(ptr);
     }
     case PrimitiveType_ActivationGrad: {
-      auto ptr = reinterpret_cast<const ActivationGrad *>(obj);
+      auto ptr = reinterpret_cast<const mindspore::schema::ActivationGrad *>(obj);
       return verifier.VerifyTable(ptr);
     }
     case PrimitiveType_Adam: {
-      auto ptr = reinterpret_cast<const Adam *>(obj);
+      auto ptr = reinterpret_cast<const mindspore::schema::Adam *>(obj);
       return verifier.VerifyTable(ptr);
     }
     case PrimitiveType_AddFusion: {
-      auto ptr = reinterpret_cast<const AddFusion *>(obj);
+      auto ptr = reinterpret_cast<const mindspore::schema::AddFusion *>(obj);
       return verifier.VerifyTable(ptr);
     }
     case PrimitiveType_AdderFusion: {
-      auto ptr = reinterpret_cast<const AdderFusion *>(obj);
+      auto ptr = reinterpret_cast<const mindspore::schema::AdderFusion *>(obj);
       return verifier.VerifyTable(ptr);
     }
     case PrimitiveType_AddGrad: {
-      auto ptr = reinterpret_cast<const AddGrad *>(obj);
+      auto ptr = reinterpret_cast<const mindspore::schema::AddGrad *>(obj);
       return verifier.VerifyTable(ptr);
     }
     case PrimitiveType_AddN: {
-      auto ptr = reinterpret_cast<const AddN *>(obj);
+      auto ptr = reinterpret_cast<const mindspore::schema::AddN *>(obj);
       return verifier.VerifyTable(ptr);
     }
     case PrimitiveType_All: {
-      auto ptr = reinterpret_cast<const All *>(obj);
+      auto ptr = reinterpret_cast<const mindspore::schema::All *>(obj);
       return verifier.VerifyTable(ptr);
     }
     case PrimitiveType_ApplyMomentum: {
-      auto ptr = reinterpret_cast<const ApplyMomentum *>(obj);
+      auto ptr = reinterpret_cast<const mindspore::schema::ApplyMomentum *>(obj);
       return verifier.VerifyTable(ptr);
     }
     case PrimitiveType_ArgMaxFusion: {
-      auto ptr = reinterpret_cast<const ArgMaxFusion *>(obj);
+      auto ptr = reinterpret_cast<const mindspore::schema::ArgMaxFusion *>(obj);
       return verifier.VerifyTable(ptr);
     }
     case PrimitiveType_ArgMinFusion: {
-      auto ptr = reinterpret_cast<const ArgMinFusion *>(obj);
+      auto ptr = reinterpret_cast<const mindspore::schema::ArgMinFusion *>(obj);
       return verifier.VerifyTable(ptr);
     }
     case PrimitiveType_Assert: {
-      auto ptr = reinterpret_cast<const Assert *>(obj);
+      auto ptr = reinterpret_cast<const mindspore::schema::Assert *>(obj);
       return verifier.VerifyTable(ptr);
     }
     case PrimitiveType_Assign: {
-      auto ptr = reinterpret_cast<const Assign *>(obj);
+      auto ptr = reinterpret_cast<const mindspore::schema::Assign *>(obj);
       return verifier.VerifyTable(ptr);
     }
     case PrimitiveType_AssignAdd: {
-      auto ptr = reinterpret_cast<const AssignAdd *>(obj);
+      auto ptr = reinterpret_cast<const mindspore::schema::AssignAdd *>(obj);
       return verifier.VerifyTable(ptr);
     }
     case PrimitiveType_AudioSpectrogram: {
-      auto ptr = reinterpret_cast<const AudioSpectrogram *>(obj);
+      auto ptr = reinterpret_cast<const mindspore::schema::AudioSpectrogram *>(obj);
       return verifier.VerifyTable(ptr);
     }
     case PrimitiveType_AvgPoolFusion: {
-      auto ptr = reinterpret_cast<const AvgPoolFusion *>(obj);
+      auto ptr = reinterpret_cast<const mindspore::schema::AvgPoolFusion *>(obj);
       return verifier.VerifyTable(ptr);
     }
     case PrimitiveType_AvgPoolGrad: {
-      auto ptr = reinterpret_cast<const AvgPoolGrad *>(obj);
+      auto ptr = reinterpret_cast<const mindspore::schema::AvgPoolGrad *>(obj);
       return verifier.VerifyTable(ptr);
     }
     case PrimitiveType_BatchNorm: {
-      auto ptr = reinterpret_cast<const BatchNorm *>(obj);
+      auto ptr = reinterpret_cast<const mindspore::schema::BatchNorm *>(obj);
       return verifier.VerifyTable(ptr);
     }
     case PrimitiveType_BatchNormGrad: {
-      auto ptr = reinterpret_cast<const BatchNormGrad *>(obj);
+      auto ptr = reinterpret_cast<const mindspore::schema::BatchNormGrad *>(obj);
       return verifier.VerifyTable(ptr);
     }
     case PrimitiveType_BatchToSpace: {
-      auto ptr = reinterpret_cast<const BatchToSpace *>(obj);
+      auto ptr = reinterpret_cast<const mindspore::schema::BatchToSpace *>(obj);
       return verifier.VerifyTable(ptr);
     }
     case PrimitiveType_BatchToSpaceND: {
-      auto ptr = reinterpret_cast<const BatchToSpaceND *>(obj);
+      auto ptr = reinterpret_cast<const mindspore::schema::BatchToSpaceND *>(obj);
       return verifier.VerifyTable(ptr);
     }
     case PrimitiveType_BiasAdd: {
-      auto ptr = reinterpret_cast<const BiasAdd *>(obj);
+      auto ptr = reinterpret_cast<const mindspore::schema::BiasAdd *>(obj);
       return verifier.VerifyTable(ptr);
     }
     case PrimitiveType_BinaryCrossEntropy: {
-      auto ptr = reinterpret_cast<const BinaryCrossEntropy *>(obj);
+      auto ptr = reinterpret_cast<const mindspore::schema::BinaryCrossEntropy *>(obj);
       return verifier.VerifyTable(ptr);
     }
     case PrimitiveType_BinaryCrossEntropyGrad: {
-      auto ptr = reinterpret_cast<const BinaryCrossEntropyGrad *>(obj);
+      auto ptr = reinterpret_cast<const mindspore::schema::BinaryCrossEntropyGrad *>(obj);
       return verifier.VerifyTable(ptr);
     }
     case PrimitiveType_BiasAddGrad: {
-      auto ptr = reinterpret_cast<const BiasAddGrad *>(obj);
+      auto ptr = reinterpret_cast<const mindspore::schema::BiasAddGrad *>(obj);
       return verifier.VerifyTable(ptr);
     }
     case PrimitiveType_BroadcastTo: {
-      auto ptr = reinterpret_cast<const BroadcastTo *>(obj);
+      auto ptr = reinterpret_cast<const mindspore::schema::BroadcastTo *>(obj);
       return verifier.VerifyTable(ptr);
     }
     case PrimitiveType_Cast: {
-      auto ptr = reinterpret_cast<const Cast *>(obj);
+      auto ptr = reinterpret_cast<const mindspore::schema::Cast *>(obj);
       return verifier.VerifyTable(ptr);
     }
     case PrimitiveType_Ceil: {
-      auto ptr = reinterpret_cast<const Ceil *>(obj);
+      auto ptr = reinterpret_cast<const mindspore::schema::Ceil *>(obj);
       return verifier.VerifyTable(ptr);
     }
     case PrimitiveType_Clip: {
-      auto ptr = reinterpret_cast<const Clip *>(obj);
+      auto ptr = reinterpret_cast<const mindspore::schema::Clip *>(obj);
       return verifier.VerifyTable(ptr);
     }
     case PrimitiveType_Concat: {
-      auto ptr = reinterpret_cast<const Concat *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_ControlDepend: {
-      auto ptr = reinterpret_cast<const ControlDepend *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Conv2DBackpropFilterFusion: {
-      auto ptr = reinterpret_cast<const Conv2DBackpropFilterFusion *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Conv2DBackpropInputFusion: {
-      auto ptr = reinterpret_cast<const Conv2DBackpropInputFusion *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Conv2DFusion: {
-      auto ptr = reinterpret_cast<const Conv2DFusion *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Conv2dTransposeFusion: {
-      auto ptr = reinterpret_cast<const Conv2dTransposeFusion *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Cos: {
-      auto ptr = reinterpret_cast<const Cos *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_ConstantOfShape: {
-      auto ptr = reinterpret_cast<const ConstantOfShape *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Crop: {
-      auto ptr = reinterpret_cast<const Crop *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_CustomExtractFeatures: {
-      auto ptr = reinterpret_cast<const CustomExtractFeatures *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_CustomNormalize: {
-      auto ptr = reinterpret_cast<const CustomNormalize *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_CustomPredict: {
-      auto ptr = reinterpret_cast<const CustomPredict *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_DeConv2DGradFilter: {
-      auto ptr = reinterpret_cast<const DeConv2DGradFilter *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Depend: {
-      auto ptr = reinterpret_cast<const Depend *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_DepthToSpace: {
-      auto ptr = reinterpret_cast<const DepthToSpace *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_DetectionPostProcess: {
-      auto ptr = reinterpret_cast<const DetectionPostProcess *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_DivFusion: {
-      auto ptr = reinterpret_cast<const DivFusion *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_DivGrad: {
-      auto ptr = reinterpret_cast<const DivGrad *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Dropout: {
-      auto ptr = reinterpret_cast<const Dropout *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_DropoutGrad: {
-      auto ptr = reinterpret_cast<const DropoutGrad *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Elu: {
-      auto ptr = reinterpret_cast<const Elu *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Eltwise: {
-      auto ptr = reinterpret_cast<const Eltwise *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Equal: {
-      auto ptr = reinterpret_cast<const Equal *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_EmbeddingLookupFusion: {
-      auto ptr = reinterpret_cast<const EmbeddingLookupFusion *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_ExpFusion: {
-      auto ptr = reinterpret_cast<const ExpFusion *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_ExpandDims: {
-      auto ptr = reinterpret_cast<const ExpandDims *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_FakeQuantWithMinMaxVars: {
-      auto ptr = reinterpret_cast<const FakeQuantWithMinMaxVars *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_FakeQuantWithMinMaxVarsPerChannel: {
-      auto ptr = reinterpret_cast<const FakeQuantWithMinMaxVarsPerChannel *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_FftReal: {
-      auto ptr = reinterpret_cast<const FftReal *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_FftImag: {
-      auto ptr = reinterpret_cast<const FftImag *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Flatten: {
-      auto ptr = reinterpret_cast<const Flatten *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_FlattenGrad: {
-      auto ptr = reinterpret_cast<const FlattenGrad *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Floor: {
-      auto ptr = reinterpret_cast<const Floor *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_FloorDiv: {
-      auto ptr = reinterpret_cast<const FloorDiv *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_FloorMod: {
-      auto ptr = reinterpret_cast<const FloorMod *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Fill: {
-      auto ptr = reinterpret_cast<const Fill *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_FullConnection: {
-      auto ptr = reinterpret_cast<const FullConnection *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_FusedBatchNorm: {
-      auto ptr = reinterpret_cast<const FusedBatchNorm *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Gather: {
-      auto ptr = reinterpret_cast<const Gather *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_GatherNd: {
-      auto ptr = reinterpret_cast<const GatherNd *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Greater: {
-      auto ptr = reinterpret_cast<const Greater *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_GreaterEqual: {
-      auto ptr = reinterpret_cast<const GreaterEqual *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_HashtableLookup: {
-      auto ptr = reinterpret_cast<const HashtableLookup *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_InstanceNorm: {
-      auto ptr = reinterpret_cast<const InstanceNorm *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_LayerNormFusion: {
-      auto ptr = reinterpret_cast<const LayerNormFusion *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_LeakyRelu: {
-      auto ptr = reinterpret_cast<const LeakyRelu *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Less: {
-      auto ptr = reinterpret_cast<const Less *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_LessEqual: {
-      auto ptr = reinterpret_cast<const LessEqual *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Log: {
-      auto ptr = reinterpret_cast<const Log *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_LogGrad: {
-      auto ptr = reinterpret_cast<const LogGrad *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_LogicalAnd: {
-      auto ptr = reinterpret_cast<const LogicalAnd *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_LogicalNot: {
-      auto ptr = reinterpret_cast<const LogicalNot *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_LogicalOr: {
-      auto ptr = reinterpret_cast<const LogicalOr *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_LpNormalization: {
-      auto ptr = reinterpret_cast<const LpNormalization *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_LRN: {
-      auto ptr = reinterpret_cast<const LRN *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_LshProjection: {
-      auto ptr = reinterpret_cast<const LshProjection *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_LSTM: {
-      auto ptr = reinterpret_cast<const LSTM *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_L2NormalizeFusion: {
-      auto ptr = reinterpret_cast<const L2NormalizeFusion *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_MatMul: {
-      auto ptr = reinterpret_cast<const MatMul *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Maximum: {
-      auto ptr = reinterpret_cast<const Maximum *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_MaximumGrad: {
-      auto ptr = reinterpret_cast<const MaximumGrad *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_MaxPoolFusion: {
-      auto ptr = reinterpret_cast<const MaxPoolFusion *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_MaxPoolGrad: {
-      auto ptr = reinterpret_cast<const MaxPoolGrad *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Merge: {
-      auto ptr = reinterpret_cast<const Merge *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Mfcc: {
-      auto ptr = reinterpret_cast<const Mfcc *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Minimum: {
-      auto ptr = reinterpret_cast<const Minimum *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_MinimumGrad: {
-      auto ptr = reinterpret_cast<const MinimumGrad *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Mod: {
-      auto ptr = reinterpret_cast<const Mod *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_MulFusion: {
-      auto ptr = reinterpret_cast<const MulFusion *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_MulGrad: {
-      auto ptr = reinterpret_cast<const MulGrad *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Neg: {
-      auto ptr = reinterpret_cast<const Neg *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_NegGrad: {
-      auto ptr = reinterpret_cast<const NegGrad *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_NotEqual: {
-      auto ptr = reinterpret_cast<const NotEqual *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_NonMaxSuppression: {
-      auto ptr = reinterpret_cast<const NonMaxSuppression *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_OneHot: {
-      auto ptr = reinterpret_cast<const OneHot *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_OnesLike: {
-      auto ptr = reinterpret_cast<const OnesLike *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_PadFusion: {
-      auto ptr = reinterpret_cast<const PadFusion *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_PartialFusion: {
-      auto ptr = reinterpret_cast<const PartialFusion *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_PowerGrad: {
-      auto ptr = reinterpret_cast<const PowerGrad *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_PowFusion: {
-      auto ptr = reinterpret_cast<const PowFusion *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_PriorBox: {
-      auto ptr = reinterpret_cast<const PriorBox *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_PReLUFusion: {
-      auto ptr = reinterpret_cast<const PReLUFusion *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_QuantDTypeCast: {
-      auto ptr = reinterpret_cast<const QuantDTypeCast *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Rank: {
-      auto ptr = reinterpret_cast<const Rank *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Range: {
-      auto ptr = reinterpret_cast<const Range *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Reciprocal: {
-      auto ptr = reinterpret_cast<const Reciprocal *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_RealDiv: {
-      auto ptr = reinterpret_cast<const RealDiv *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_ReduceFusion: {
-      auto ptr = reinterpret_cast<const ReduceFusion *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Reshape: {
-      auto ptr = reinterpret_cast<const Reshape *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Resize: {
-      auto ptr = reinterpret_cast<const Resize *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_ReverseSequence: {
-      auto ptr = reinterpret_cast<const ReverseSequence *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_ReverseV2: {
-      auto ptr = reinterpret_cast<const ReverseV2 *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Rfft: {
-      auto ptr = reinterpret_cast<const Rfft *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_ROIPooling: {
-      auto ptr = reinterpret_cast<const ROIPooling *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Round: {
-      auto ptr = reinterpret_cast<const Round *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Rsqrt: {
-      auto ptr = reinterpret_cast<const Rsqrt *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_ScaleFusion: {
-      auto ptr = reinterpret_cast<const ScaleFusion *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_ScatterNd: {
-      auto ptr = reinterpret_cast<const ScatterNd *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_SGD: {
-      auto ptr = reinterpret_cast<const SGD *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Shape: {
-      auto ptr = reinterpret_cast<const Shape *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_SigmoidCrossEntropyWithLogits: {
-      auto ptr = reinterpret_cast<const SigmoidCrossEntropyWithLogits *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_SigmoidCrossEntropyWithLogitsGrad: {
-      auto ptr = reinterpret_cast<const SigmoidCrossEntropyWithLogitsGrad *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Sin: {
-      auto ptr = reinterpret_cast<const Sin *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_SkipGram: {
-      auto ptr = reinterpret_cast<const SkipGram *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_SliceFusion: {
-      auto ptr = reinterpret_cast<const SliceFusion *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_SmoothL1Loss: {
-      auto ptr = reinterpret_cast<const SmoothL1Loss *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_SmoothL1LossGrad: {
-      auto ptr = reinterpret_cast<const SmoothL1LossGrad *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Softmax: {
-      auto ptr = reinterpret_cast<const Softmax *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_SoftmaxCrossEntropyWithLogits: {
-      auto ptr = reinterpret_cast<const SoftmaxCrossEntropyWithLogits *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_SpaceToBatch: {
-      auto ptr = reinterpret_cast<const SpaceToBatch *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_SpaceToBatchND: {
-      auto ptr = reinterpret_cast<const SpaceToBatchND *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_SpaceToDepth: {
-      auto ptr = reinterpret_cast<const SpaceToDepth *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_SparseSoftmaxCrossEntropyWithLogits: {
-      auto ptr = reinterpret_cast<const SparseSoftmaxCrossEntropyWithLogits *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_SparseToDense: {
-      auto ptr = reinterpret_cast<const SparseToDense *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Split: {
-      auto ptr = reinterpret_cast<const Split *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Sqrt: {
-      auto ptr = reinterpret_cast<const Sqrt *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Squeeze: {
-      auto ptr = reinterpret_cast<const Squeeze *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Square: {
-      auto ptr = reinterpret_cast<const Square *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_SquaredDifference: {
-      auto ptr = reinterpret_cast<const SquaredDifference *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Stack: {
-      auto ptr = reinterpret_cast<const Stack *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_StridedSlice: {
-      auto ptr = reinterpret_cast<const StridedSlice *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_SubFusion: {
-      auto ptr = reinterpret_cast<const SubFusion *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_SubGrad: {
-      auto ptr = reinterpret_cast<const SubGrad *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Switch: {
-      auto ptr = reinterpret_cast<const Switch *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_TensorListFromTensor: {
-      auto ptr = reinterpret_cast<const TensorListFromTensor *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_TensorListGetItem: {
-      auto ptr = reinterpret_cast<const TensorListGetItem *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_TensorListReserve: {
-      auto ptr = reinterpret_cast<const TensorListReserve *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_TensorListSetItem: {
-      auto ptr = reinterpret_cast<const TensorListSetItem *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_TensorListStack: {
-      auto ptr = reinterpret_cast<const TensorListStack *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_TileFusion: {
-      auto ptr = reinterpret_cast<const TileFusion *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_TopKFusion: {
-      auto ptr = reinterpret_cast<const TopKFusion *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Transpose: {
-      auto ptr = reinterpret_cast<const Transpose *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Unique: {
-      auto ptr = reinterpret_cast<const Unique *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_UnsortedSegmentSum: {
-      auto ptr = reinterpret_cast<const UnsortedSegmentSum *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Unsqueeze: {
-      auto ptr = reinterpret_cast<const Unsqueeze *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Unstack: {
-      auto ptr = reinterpret_cast<const Unstack *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_While: {
-      auto ptr = reinterpret_cast<const While *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Where: {
-      auto ptr = reinterpret_cast<const Where *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_ZerosLike: {
-      auto ptr = reinterpret_cast<const ZerosLike *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Select: {
-      auto ptr = reinterpret_cast<const Select *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_If: {
-      auto ptr = reinterpret_cast<const If *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_GRU: {
-      auto ptr = reinterpret_cast<const GRU *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_NonZero: {
-      auto ptr = reinterpret_cast<const NonZero *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_InvertPermutation: {
-      auto ptr = reinterpret_cast<const InvertPermutation *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Size: {
-      auto ptr = reinterpret_cast<const Size *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_RandomStandardNormal: {
-      auto ptr = reinterpret_cast<const RandomStandardNormal *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_CropAndResize: {
-      auto ptr = reinterpret_cast<const CropAndResize *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Erf: {
-      auto ptr = reinterpret_cast<const Erf *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_StridedSliceGrad: {
-      auto ptr = reinterpret_cast<const StridedSliceGrad *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_IsFinite: {
-      auto ptr = reinterpret_cast<const IsFinite *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_LinSpace: {
-      auto ptr = reinterpret_cast<const LinSpace *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_UniformReal: {
-      auto ptr = reinterpret_cast<const UniformReal *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_AbsGrad: {
-      auto ptr = reinterpret_cast<const AbsGrad *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_RsqrtGrad: {
-      auto ptr = reinterpret_cast<const RsqrtGrad *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_SqrtGrad: {
-      auto ptr = reinterpret_cast<const SqrtGrad *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_LayerNormGrad: {
-      auto ptr = reinterpret_cast<const LayerNormGrad *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_ResizeGrad: {
-      auto ptr = reinterpret_cast<const ResizeGrad *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Splice: {
-      auto ptr = reinterpret_cast<const Splice *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_LogSoftmax: {
-      auto ptr = reinterpret_cast<const LogSoftmax *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Call: {
-      auto ptr = reinterpret_cast<const Call *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Custom: {
-      auto ptr = reinterpret_cast<const Custom *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_CumSum: {
-      auto ptr = reinterpret_cast<const CumSum *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_SplitWithOverlap: {
-      auto ptr = reinterpret_cast<const SplitWithOverlap *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_GenOP: {
-      auto ptr = reinterpret_cast<const GenOP *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_RaggedRange: {
-      auto ptr = reinterpret_cast<const RaggedRange *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_GLU: {
-      auto ptr = reinterpret_cast<const GLU *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_TensorArray: {
-      auto ptr = reinterpret_cast<const TensorArray *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_TensorArrayRead: {
-      auto ptr = reinterpret_cast<const TensorArrayRead *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_TensorArrayWrite: {
-      auto ptr = reinterpret_cast<const TensorArrayWrite *>(obj);
-      return verifier.VerifyTable(ptr);
-    }
-    case PrimitiveType_Affine: {
-      auto ptr = reinterpret_cast<const Affine *>(obj);
+      auto ptr = reinterpret_cast<const mindspore::schema::Concat *>(obj);
       return verifier.VerifyTable(ptr);
     }
     case PrimitiveType_Attention: {
-      auto ptr = reinterpret_cast<const Attention *>(obj);
+      auto ptr = reinterpret_cast<const mindspore::schema::Attention *>(obj);
       return verifier.VerifyTable(ptr);
     }
-    default: return false;
+    case PrimitiveType_Conv2DBackpropFilterFusion: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Conv2DBackpropFilterFusion *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Conv2DBackpropInputFusion: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Conv2DBackpropInputFusion *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Conv2DFusion: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Conv2DFusion *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Conv2dTransposeFusion: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Conv2dTransposeFusion *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Cos: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Cos *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_ConstantOfShape: {
+      auto ptr = reinterpret_cast<const mindspore::schema::ConstantOfShape *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Crop: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Crop *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_CustomExtractFeatures: {
+      auto ptr = reinterpret_cast<const mindspore::schema::CustomExtractFeatures *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_CustomNormalize: {
+      auto ptr = reinterpret_cast<const mindspore::schema::CustomNormalize *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_CustomPredict: {
+      auto ptr = reinterpret_cast<const mindspore::schema::CustomPredict *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_DeConv2DGradFilter: {
+      auto ptr = reinterpret_cast<const mindspore::schema::DeConv2DGradFilter *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Depend: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Depend *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_DepthToSpace: {
+      auto ptr = reinterpret_cast<const mindspore::schema::DepthToSpace *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_DetectionPostProcess: {
+      auto ptr = reinterpret_cast<const mindspore::schema::DetectionPostProcess *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_DivFusion: {
+      auto ptr = reinterpret_cast<const mindspore::schema::DivFusion *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_DivGrad: {
+      auto ptr = reinterpret_cast<const mindspore::schema::DivGrad *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Dropout: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Dropout *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_DropoutGrad: {
+      auto ptr = reinterpret_cast<const mindspore::schema::DropoutGrad *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Elu: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Elu *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Eltwise: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Eltwise *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Equal: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Equal *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_EmbeddingLookupFusion: {
+      auto ptr = reinterpret_cast<const mindspore::schema::EmbeddingLookupFusion *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_ExpFusion: {
+      auto ptr = reinterpret_cast<const mindspore::schema::ExpFusion *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_ExpandDims: {
+      auto ptr = reinterpret_cast<const mindspore::schema::ExpandDims *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_FakeQuantWithMinMaxVars: {
+      auto ptr = reinterpret_cast<const mindspore::schema::FakeQuantWithMinMaxVars *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_FakeQuantWithMinMaxVarsPerChannel: {
+      auto ptr = reinterpret_cast<const mindspore::schema::FakeQuantWithMinMaxVarsPerChannel *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_FftReal: {
+      auto ptr = reinterpret_cast<const mindspore::schema::FftReal *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_FftImag: {
+      auto ptr = reinterpret_cast<const mindspore::schema::FftImag *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Flatten: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Flatten *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_FlattenGrad: {
+      auto ptr = reinterpret_cast<const mindspore::schema::FlattenGrad *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Floor: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Floor *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_FloorDiv: {
+      auto ptr = reinterpret_cast<const mindspore::schema::FloorDiv *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_FloorMod: {
+      auto ptr = reinterpret_cast<const mindspore::schema::FloorMod *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Fill: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Fill *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_FullConnection: {
+      auto ptr = reinterpret_cast<const mindspore::schema::FullConnection *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_FusedBatchNorm: {
+      auto ptr = reinterpret_cast<const mindspore::schema::FusedBatchNorm *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Gather: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Gather *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_GatherNd: {
+      auto ptr = reinterpret_cast<const mindspore::schema::GatherNd *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Greater: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Greater *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_GreaterEqual: {
+      auto ptr = reinterpret_cast<const mindspore::schema::GreaterEqual *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_HashtableLookup: {
+      auto ptr = reinterpret_cast<const mindspore::schema::HashtableLookup *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_InstanceNorm: {
+      auto ptr = reinterpret_cast<const mindspore::schema::InstanceNorm *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_LayerNormFusion: {
+      auto ptr = reinterpret_cast<const mindspore::schema::LayerNormFusion *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_LeakyRelu: {
+      auto ptr = reinterpret_cast<const mindspore::schema::LeakyRelu *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Less: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Less *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_LessEqual: {
+      auto ptr = reinterpret_cast<const mindspore::schema::LessEqual *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Log: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Log *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_LogGrad: {
+      auto ptr = reinterpret_cast<const mindspore::schema::LogGrad *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_LogicalAnd: {
+      auto ptr = reinterpret_cast<const mindspore::schema::LogicalAnd *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_LogicalNot: {
+      auto ptr = reinterpret_cast<const mindspore::schema::LogicalNot *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_LogicalOr: {
+      auto ptr = reinterpret_cast<const mindspore::schema::LogicalOr *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_LpNormalization: {
+      auto ptr = reinterpret_cast<const mindspore::schema::LpNormalization *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_LRN: {
+      auto ptr = reinterpret_cast<const mindspore::schema::LRN *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_LshProjection: {
+      auto ptr = reinterpret_cast<const mindspore::schema::LshProjection *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_LSTM: {
+      auto ptr = reinterpret_cast<const mindspore::schema::LSTM *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_L2NormalizeFusion: {
+      auto ptr = reinterpret_cast<const mindspore::schema::L2NormalizeFusion *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_MatMul: {
+      auto ptr = reinterpret_cast<const mindspore::schema::MatMul *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Maximum: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Maximum *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_MaximumGrad: {
+      auto ptr = reinterpret_cast<const mindspore::schema::MaximumGrad *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_MaxPoolFusion: {
+      auto ptr = reinterpret_cast<const mindspore::schema::MaxPoolFusion *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_MaxPoolGrad: {
+      auto ptr = reinterpret_cast<const mindspore::schema::MaxPoolGrad *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Merge: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Merge *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Mfcc: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Mfcc *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Minimum: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Minimum *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_MinimumGrad: {
+      auto ptr = reinterpret_cast<const mindspore::schema::MinimumGrad *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Mod: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Mod *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_MulFusion: {
+      auto ptr = reinterpret_cast<const mindspore::schema::MulFusion *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_MulGrad: {
+      auto ptr = reinterpret_cast<const mindspore::schema::MulGrad *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Neg: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Neg *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_NegGrad: {
+      auto ptr = reinterpret_cast<const mindspore::schema::NegGrad *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_NotEqual: {
+      auto ptr = reinterpret_cast<const mindspore::schema::NotEqual *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_NonMaxSuppression: {
+      auto ptr = reinterpret_cast<const mindspore::schema::NonMaxSuppression *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_OneHot: {
+      auto ptr = reinterpret_cast<const mindspore::schema::OneHot *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_OnesLike: {
+      auto ptr = reinterpret_cast<const mindspore::schema::OnesLike *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_PadFusion: {
+      auto ptr = reinterpret_cast<const mindspore::schema::PadFusion *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_PartialFusion: {
+      auto ptr = reinterpret_cast<const mindspore::schema::PartialFusion *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_PowerGrad: {
+      auto ptr = reinterpret_cast<const mindspore::schema::PowerGrad *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_PowFusion: {
+      auto ptr = reinterpret_cast<const mindspore::schema::PowFusion *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_PriorBox: {
+      auto ptr = reinterpret_cast<const mindspore::schema::PriorBox *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_PReLUFusion: {
+      auto ptr = reinterpret_cast<const mindspore::schema::PReLUFusion *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_QuantDTypeCast: {
+      auto ptr = reinterpret_cast<const mindspore::schema::QuantDTypeCast *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Rank: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Rank *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Range: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Range *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Reciprocal: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Reciprocal *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_RealDiv: {
+      auto ptr = reinterpret_cast<const mindspore::schema::RealDiv *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_ReduceFusion: {
+      auto ptr = reinterpret_cast<const mindspore::schema::ReduceFusion *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Reshape: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Reshape *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Resize: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Resize *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_ReverseSequence: {
+      auto ptr = reinterpret_cast<const mindspore::schema::ReverseSequence *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_ReverseV2: {
+      auto ptr = reinterpret_cast<const mindspore::schema::ReverseV2 *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Rfft: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Rfft *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_ROIPooling: {
+      auto ptr = reinterpret_cast<const mindspore::schema::ROIPooling *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Round: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Round *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Rsqrt: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Rsqrt *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_ScaleFusion: {
+      auto ptr = reinterpret_cast<const mindspore::schema::ScaleFusion *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_ScatterNd: {
+      auto ptr = reinterpret_cast<const mindspore::schema::ScatterNd *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_SGD: {
+      auto ptr = reinterpret_cast<const mindspore::schema::SGD *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Shape: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Shape *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_SigmoidCrossEntropyWithLogits: {
+      auto ptr = reinterpret_cast<const mindspore::schema::SigmoidCrossEntropyWithLogits *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_SigmoidCrossEntropyWithLogitsGrad: {
+      auto ptr = reinterpret_cast<const mindspore::schema::SigmoidCrossEntropyWithLogitsGrad *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Sin: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Sin *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_SkipGram: {
+      auto ptr = reinterpret_cast<const mindspore::schema::SkipGram *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_SliceFusion: {
+      auto ptr = reinterpret_cast<const mindspore::schema::SliceFusion *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_SmoothL1Loss: {
+      auto ptr = reinterpret_cast<const mindspore::schema::SmoothL1Loss *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_SmoothL1LossGrad: {
+      auto ptr = reinterpret_cast<const mindspore::schema::SmoothL1LossGrad *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Softmax: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Softmax *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_SoftmaxCrossEntropyWithLogits: {
+      auto ptr = reinterpret_cast<const mindspore::schema::SoftmaxCrossEntropyWithLogits *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_SpaceToBatch: {
+      auto ptr = reinterpret_cast<const mindspore::schema::SpaceToBatch *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_SpaceToBatchND: {
+      auto ptr = reinterpret_cast<const mindspore::schema::SpaceToBatchND *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_SpaceToDepth: {
+      auto ptr = reinterpret_cast<const mindspore::schema::SpaceToDepth *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_SparseSoftmaxCrossEntropyWithLogits: {
+      auto ptr = reinterpret_cast<const mindspore::schema::SparseSoftmaxCrossEntropyWithLogits *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_SparseToDense: {
+      auto ptr = reinterpret_cast<const mindspore::schema::SparseToDense *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Split: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Split *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Sqrt: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Sqrt *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Squeeze: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Squeeze *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Square: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Square *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_SquaredDifference: {
+      auto ptr = reinterpret_cast<const mindspore::schema::SquaredDifference *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Stack: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Stack *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_StridedSlice: {
+      auto ptr = reinterpret_cast<const mindspore::schema::StridedSlice *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_SubFusion: {
+      auto ptr = reinterpret_cast<const mindspore::schema::SubFusion *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_SubGrad: {
+      auto ptr = reinterpret_cast<const mindspore::schema::SubGrad *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Switch: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Switch *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_TensorListFromTensor: {
+      auto ptr = reinterpret_cast<const mindspore::schema::TensorListFromTensor *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_TensorListGetItem: {
+      auto ptr = reinterpret_cast<const mindspore::schema::TensorListGetItem *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_TensorListReserve: {
+      auto ptr = reinterpret_cast<const mindspore::schema::TensorListReserve *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_TensorListSetItem: {
+      auto ptr = reinterpret_cast<const mindspore::schema::TensorListSetItem *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_TensorListStack: {
+      auto ptr = reinterpret_cast<const mindspore::schema::TensorListStack *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_TileFusion: {
+      auto ptr = reinterpret_cast<const mindspore::schema::TileFusion *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_TopKFusion: {
+      auto ptr = reinterpret_cast<const mindspore::schema::TopKFusion *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Transpose: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Transpose *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Unique: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Unique *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_UnsortedSegmentSum: {
+      auto ptr = reinterpret_cast<const mindspore::schema::UnsortedSegmentSum *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Unsqueeze: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Unsqueeze *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Unstack: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Unstack *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_LSTMGrad: {
+      auto ptr = reinterpret_cast<const mindspore::schema::LSTMGrad *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Where: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Where *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_ZerosLike: {
+      auto ptr = reinterpret_cast<const mindspore::schema::ZerosLike *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Select: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Select *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_ScatterNdUpdate: {
+      auto ptr = reinterpret_cast<const mindspore::schema::ScatterNdUpdate *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_GRU: {
+      auto ptr = reinterpret_cast<const mindspore::schema::GRU *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_NonZero: {
+      auto ptr = reinterpret_cast<const mindspore::schema::NonZero *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_InvertPermutation: {
+      auto ptr = reinterpret_cast<const mindspore::schema::InvertPermutation *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Size: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Size *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_RandomStandardNormal: {
+      auto ptr = reinterpret_cast<const mindspore::schema::RandomStandardNormal *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_CropAndResize: {
+      auto ptr = reinterpret_cast<const mindspore::schema::CropAndResize *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Erf: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Erf *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_StridedSliceGrad: {
+      auto ptr = reinterpret_cast<const mindspore::schema::StridedSliceGrad *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_IsFinite: {
+      auto ptr = reinterpret_cast<const mindspore::schema::IsFinite *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_LinSpace: {
+      auto ptr = reinterpret_cast<const mindspore::schema::LinSpace *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_UniformReal: {
+      auto ptr = reinterpret_cast<const mindspore::schema::UniformReal *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_AbsGrad: {
+      auto ptr = reinterpret_cast<const mindspore::schema::AbsGrad *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_RsqrtGrad: {
+      auto ptr = reinterpret_cast<const mindspore::schema::RsqrtGrad *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_SqrtGrad: {
+      auto ptr = reinterpret_cast<const mindspore::schema::SqrtGrad *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_LayerNormGrad: {
+      auto ptr = reinterpret_cast<const mindspore::schema::LayerNormGrad *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_ResizeGrad: {
+      auto ptr = reinterpret_cast<const mindspore::schema::ResizeGrad *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Splice: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Splice *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_LogSoftmax: {
+      auto ptr = reinterpret_cast<const mindspore::schema::LogSoftmax *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Call: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Call *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Custom: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Custom *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_CumSum: {
+      auto ptr = reinterpret_cast<const mindspore::schema::CumSum *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_SplitWithOverlap: {
+      auto ptr = reinterpret_cast<const mindspore::schema::SplitWithOverlap *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_GenOP: {
+      auto ptr = reinterpret_cast<const mindspore::schema::GenOP *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_RaggedRange: {
+      auto ptr = reinterpret_cast<const mindspore::schema::RaggedRange *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_GLU: {
+      auto ptr = reinterpret_cast<const mindspore::schema::GLU *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_TensorArray: {
+      auto ptr = reinterpret_cast<const mindspore::schema::TensorArray *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_TensorArrayRead: {
+      auto ptr = reinterpret_cast<const mindspore::schema::TensorArrayRead *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_TensorArrayWrite: {
+      auto ptr = reinterpret_cast<const mindspore::schema::TensorArrayWrite *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case PrimitiveType_Affine: {
+      auto ptr = reinterpret_cast<const mindspore::schema::Affine *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    default: return true;
   }
 }
 

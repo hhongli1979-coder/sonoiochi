@@ -2,12 +2,17 @@ cmake_minimum_required(VERSION 3.14)
 project(NNIE_Custom)
 
 include_directories(${CMAKE_CURRENT_SOURCE_DIR})
-include_directories(${CMAKE_CURRENT_SOURCE_DIR}/third_patry/hi3516_sdk/)
+if(${MSLITE_COMPILE_NNIE_DEV}  STREQUAL "hi3516")
+    include_directories(${CMAKE_CURRENT_SOURCE_DIR}/third_patry/hi3516_sdk/)
+    link_directories(${CMAKE_CURRENT_SOURCE_DIR}/third_patry/hi3516_sdk/lib)
+elseif(${MSLITE_COMPILE_NNIE_DEV}  STREQUAL "hi3519")
+    include_directories(${CMAKE_CURRENT_SOURCE_DIR}/third_patry/hi3519_sdk/)
+    link_directories(${CMAKE_CURRENT_SOURCE_DIR}/third_patry/hi3519_sdk/lib)
+endif()
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/third_patry/runtime)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/third_patry/runtime/include)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/third_patry/runtime/include/third_party)
 
-link_directories(${CMAKE_CURRENT_SOURCE_DIR}/third_patry/hi3516_sdk/lib)
 
 aux_source_directory(${CMAKE_CURRENT_SOURCE_DIR}/src COMMON_SRC3)
 
