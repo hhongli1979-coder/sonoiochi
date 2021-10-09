@@ -109,4 +109,3 @@ def test_dynamic_shape_accumulatenv2_4d_float32():
     y = np.random.randn(2, 3, 1, 5).astype(np.float32)
     fact = AccumulateNV2DynamicShapeFactory(x, y)
     fact.forward_cmp()
-
