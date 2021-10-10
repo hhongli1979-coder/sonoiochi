@@ -24,3 +24,29 @@
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
 #include "ops/op_utils.h"
+
+namespace mindspore {
+namespace ops {
+constexpr auto kNameSoftsign = "Softsign";
+class MS_CORE_API Softsign : public PrimitiveC {
+ public:
+  Softsign() : PrimitiveC(kNameSoftsign) { InitIOName({"x"}, {"output"}); }
+  ~Softsign() = default;
+  MS_DECLARE_PARENT(Softsign, PrimitiveC);
+  void Init() {}
+};
+
+AbstractBasePtr SoftsignInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                             const std::vector<AbstractBasePtr> &input_args);
+}  // namespace ops
+}  // namespace mindspore
+
+#endif  // MINDSPORE_CORE_OPS_SOFTSIGN_H_
+
+
+
+
+
+
+
+
