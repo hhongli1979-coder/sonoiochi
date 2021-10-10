@@ -13,4 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
- fsfs
+
+#ifndef MINDSPORE_CORE_OPS_SOFTSIGN_H_
+#define MINDSPORE_CORE_OPS_SOFTSIGN_H_
+#include <map>
+#include <vector>
+#include <string>
+#include <memory>
+#include "ops/primitive_c.h"
+#include "abstract/abstract_value.h"
+#include "utils/check_convert_utils.h"
+#include "ops/op_utils.h"
