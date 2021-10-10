@@ -51,6 +51,7 @@ class FlopsParser:
         self._op_task_dict = op_task_dict
         self._device_id = device_id
         self._rank_id = rank_id
+        self.is_training_mode_flag = is_training_mode_flag
         # output files.
         self._flops_filename = f'flops_{self._rank_id}.txt'
         self._flops_summary_filename = f'flops_summary_{self._rank_id}.json'
