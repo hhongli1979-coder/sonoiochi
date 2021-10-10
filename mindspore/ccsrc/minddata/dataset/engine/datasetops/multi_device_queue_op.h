@@ -105,7 +105,7 @@ class MultiDeviceQueueOp : public PipelineOp {
   //  Description: Check whether the TensorRow meets the condition for performing MultiDeviceQueueOp
   Status CheckExceptions(const TensorRow &row) const;
 
-  // Computing the assignment of the column names to devices map.
+  // Compute the assignment of the column names to devices map.
   // @return - Status
   Status ComputeDeviceColIdMap(std::map<int32_t, std::vector<int32_t>> *output_map);
 
