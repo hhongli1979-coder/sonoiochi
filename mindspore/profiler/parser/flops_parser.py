@@ -409,8 +409,8 @@ class FlopsParser:
                 )
             )
             if len(aicore_files) >= 1:
-                logger.warning("The aicore file structure is changed, please upgrade "
-                            "mindspore and regenerate profiling data")
+                logger.warning("The aicore file structure is changed, please upgrade " \
+                    "mindspore and regenerate profiling data")
 
         file_paths = [os.path.join(input_dir, file) for file in aicore_files]
         logger.info("Find %d aicore files.", len(file_paths))
@@ -475,8 +475,9 @@ class FlopsParser:
             raise ProfilerIOException()
         return op_start_time
 
-    def _add_step_flops_time(self, op_name, task_fops, op_idx, step_idx, op_start_time, op_all_step_time, op_all_step_comp):
-        # get the op_start_time of current op.
+    def _add_step_flops_time(self, op_name, task_fops, op_idx, step_idx, op_start_time,
+                             op_all_step_time, op_all_step_comp):
+        """get the op_start_time of current op."""
         while((op_idx < len(op_start_time)) and (op_name != op_start_time[op_idx][0])):
             op_idx += 1
         if op_idx >= len(op_start_time):
@@ -484,7 +485,7 @@ class FlopsParser:
 
         # do not add the op FLOPS that not in fp_and_bp time.
         while((step_idx < len(op_all_step_time)) and
-            (op_start_time[op_idx][1] >= op_all_step_time[step_idx][1])) :
+            (op_start_time[op_idx][1] >= op_all_step_time[step_idx][1])):
             step_idx += 1
         if step_idx >= len(op_all_step_time):
             logger.warning(f"Op name {op_name} is not exist in timeline dict.")
@@ -492,7 +493,7 @@ class FlopsParser:
         # add the op FLOPS that in fp_and_bp time.
         if((step_idx < len(op_all_step_time)) and
             (op_start_time[op_idx][1] >= op_all_step_time[step_idx][0]) and
-            (op_start_time[op_idx][1] <= op_all_step_time[step_idx][1])) :
+            (op_start_time[op_idx][1] <= op_all_step_time[step_idx][1])):
             op_all_step_comp[step_idx][0] += task_fops
         # next op.
         op_idx += 1
