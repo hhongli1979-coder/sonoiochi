@@ -261,7 +261,6 @@ class FlopsParser:
 
         return op_avg_time_dict
 
-
     def _add_flops_to_each_scope(self, op_name, task_fops):
         """
         Add task_fops to each scope of the op_name.
@@ -370,7 +369,6 @@ class FlopsParser:
             logger.error(f'Error occurred when write {output_flops_scope_file_path} file: {err}')
             raise ProfilerIOException()
 
-
     def _get_aicore_files(self, profiler_dir):
         """Get aicore files."""
         aicore_files = self._search_file(profiler_dir)
@@ -417,7 +415,6 @@ class FlopsParser:
         file_paths = [os.path.join(input_dir, file) for file in aicore_files]
         logger.info("Find %d aicore files.", len(file_paths))
         return file_paths
-
 
     def _get_all_step_time(self):
         """Get the op average execution time."""
