@@ -3345,7 +3345,7 @@ class MPTransferDataset(Dataset):
 
     def release(self):
         """
-        Manually terminate Device Queue instead of relying on out of scope destruction.
+        Manually terminate Multi Device Queue instead of relying on out of scope destruction.
         """
         logger.info(f"Device {self.device_id} sending RELEASE.")
         self.mp_queue.put(("RELEASE", None))
