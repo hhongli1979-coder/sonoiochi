@@ -1,6 +1,6 @@
 #!/bin/bash
 base=`git rev-parse --show-toplevel`
-image=mindspore/mindspore-gpu:1.3.0
+image=mindspore/mindspore-gpu:1.2.0
 models_path=${base}/trc/ops_test/models_train
 mindir_path=${base}/trc/ops_test/mindir
 version=1.5.0

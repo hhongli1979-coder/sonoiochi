@@ -36,7 +36,7 @@ def _conv_bn_relu(in_channel,
                   dilation=1,
                   alpha=0.05,
                   momentum=0.9,
-                  eps=1e-3,
+                  eps=1e-4,
                   pad_mode="same"):
     """Get a conv2d batchnorm and relu layer"""
     return nn.SequentialCell(
@@ -51,27 +51,6 @@ def _conv_bn_relu(in_channel,
          nn.LeakyReLU(alpha)]
     )
 
-def _conv_relu(in_channel,
-                  out_channel,
-                  ksize,
-                  stride=1,
-                  padding=0,
-                  dilation=1,
-                  alpha=0.1,
-                  momentum=0.9,
-                  eps=1e-3,
-                  pad_mode="same"):
-    """Get a conv2d batchnorm and relu layer"""
-    return nn.SequentialCell(
-        [nn.Conv2d(in_channel,
-                   out_channel,
-                   kernel_size=ksize,
-                   stride=stride,
-                   padding=padding,
-                   dilation=dilation,
-                   pad_mode=pad_mode),
-         nn.LeakyReLU(alpha)]
-    )
 class YoloBlock(nn.Cell):
     """
     YoloBlock for YOLOv3.

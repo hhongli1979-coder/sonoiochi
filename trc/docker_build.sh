@@ -1,6 +1,7 @@
 #!/bin/bash
 base=`git rev-parse --show-toplevel`
-docker_image=mindspore_build:210712
+#docker_image=mindspore_build:210712
+docker_image=mindspore/mindspore-gpu:1.2.0.cv2
 user="$(id -u):$(id -g)"
 if [ "$1" == "root" ]; then
   user="root:root"

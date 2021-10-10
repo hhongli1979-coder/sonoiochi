@@ -24,9 +24,6 @@ M.context.set_context(mode=M.context.PYNATIVE_MODE,device_target="GPU", save_gra
 
 # get epoch number
 epoch_num = 1
-if (len(sys.argv) > 1):
-    epoch_num = int(sys.argv[1])
-
 check_inf = False
 n = YOLOV3DarkNet53(is_training=True)
 
