@@ -27,7 +27,7 @@ namespace dataset {
 
 class DatasetOp;
 
-/// \class SplitPolicyInjectionPass split_policy_pass.h
+/// \class SplitPolicyInjectionPass
 /// \brief This is a pre pass that drives the injection of any nodes that could not be directly injected from the api
 ///     parsing.
 class SplitPolicyInjectionPass : public IRTreePass {
