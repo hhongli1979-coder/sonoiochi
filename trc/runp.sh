@@ -7,7 +7,7 @@ models_path=${base}/trc/system_test/models_train
 rm -f ${base}/trc/system_test/models_train/$1_fwd.mindir
 rm -f ${base}/trc/system_test/models_train/$1_train.mindir
 docker run --user "$(id -u):$(id -g)" \
---env CLOUD_MODEL_ZOO=${base}/model_zoo/ -w ${models_path} --runtime=nvidia -v /home/$USER:/home/$USER \
+--env CLOUD_MODEL_ZOO=$CLOUD_MODEL_ZOO -w ${models_path} --runtime=nvidia -v /home/$USER:/home/$USER \
 -v /opt/share:/opt/share \
 --privileged=true \
 ${image}  python ${models_path}/$1_train_export.py
