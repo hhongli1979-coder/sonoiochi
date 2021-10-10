@@ -99,7 +99,7 @@ int LiteModel::ConvertAttrToTensors() {
 
 void LiteModel::Free() {
   if (this->buf != nullptr) {
-    free(this->buf);
+    delete[] (this->buf);
     this->buf = nullptr;
   }
   auto nodes_size = this->all_nodes_.size();

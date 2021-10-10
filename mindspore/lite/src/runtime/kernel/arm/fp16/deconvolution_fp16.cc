@@ -196,7 +196,9 @@ int DeConvolutionFp16CPUKernel::Init() {
     size_t weight_pack_size = input_channel * kernel_w * kernel_h * UP_ROUND(output_channel, C8NUM) * sizeof(float16_t);
     set_workspace_size(weight_pack_size);
   }
-  matmul_param_ = new (std::nothrow) MatMulParameter();
+  if (matmul_param_ == nullptr) {
+    matmul_param_ = new (std::nothrow) MatMulParameter();
+  }
   if (matmul_param_ == nullptr) {
     MS_LOG(ERROR) << "Memory allocation failed";
     return RET_ERROR;

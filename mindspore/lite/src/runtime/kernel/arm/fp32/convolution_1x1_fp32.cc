@@ -21,7 +21,14 @@ using mindspore::lite::RET_MEMORY_FAILED;
 using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
-Convolution1x1CPUKernel::~Convolution1x1CPUKernel() { FreeTmpBuffer(); }
+Convolution1x1CPUKernel::~Convolution1x1CPUKernel() { 
+  FreeTmpBuffer(); 
+  if (matmul_param_ != nullptr) {
+    delete matmul_param_;
+    matmul_param_ = nullptr;
+  }
+  return;
+}
 
 void Convolution1x1CPUKernel::FreeTmpBuffer() {
   if (pre_trans_input_ && input_ptr_ != nullptr) {
@@ -105,7 +112,9 @@ int Convolution1x1CPUKernel::Init() {
   row_tile_ = C12NUM;
   col_tile_ = C8NUM;
 #endif
-  matmul_param_ = new (std::nothrow) MatMulParameter;
+  if (matmul_param_ == nullptr) {
+    matmul_param_ = new (std::nothrow) MatMulParameter;
+  }
   if (matmul_param_ == nullptr) {
     MS_LOG(ERROR) << "Memory allocation failed";
     return RET_ERROR;
