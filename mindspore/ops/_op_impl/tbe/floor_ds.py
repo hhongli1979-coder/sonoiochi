@@ -19,9 +19,9 @@ from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
 floor_op_info = TBERegOp("Floor") \
     .fusion_type("ELEMWISE") \
     .async_flag(False) \
-    .binfile_name("floor_d.so") \
+    .binfile_name("floor.so") \
     .compute_cost(10) \
-    .kernel_name("floor_d") \
+    .kernel_name("floor") \
     .partial_flag(True) \
     .dynamic_shape(True) \
     .input(0, "x", False, "required", "all") \
