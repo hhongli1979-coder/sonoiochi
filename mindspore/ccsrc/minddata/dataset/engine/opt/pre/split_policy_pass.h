@@ -71,8 +71,8 @@ class SplitPolicyInjectionPass : public IRTreePass {
 
  private:
   // Find and returns the name columns provided by user
-  /// \param[in] input_ir_node  the root node of the subtree we want to process
-  /// \param[out] col_names a vector containing column names
+  /// \param[in] input_ir_node The root node of the subtree we want to process
+  /// \param[out] col_names A vector containing column names
   /// \return Status The status code returned
   Status FindColumnNames(const std::shared_ptr<DatasetNode> &input_ir_node, std::vector<std::string> *col_names);
 };
