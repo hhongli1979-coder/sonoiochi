@@ -345,8 +345,8 @@ class Profiler:
                 logger.warning(err.message)
 
         # get op FLOPs from aicore.data.x.slice.0 file, and compute FLOPS, write output_op_flops_x.txt
-        flops_parser = FlopsParser(source_path, self._output_path, op_task_dict, 
-            self._dev_id, self._rank_id, is_training_mode_flag)
+        flops_parser = FlopsParser(source_path, self._output_path, op_task_dict,
+                                   self._dev_id, self._rank_id, is_training_mode_flag)
         flops_parser.execute()
 
         os.environ['PROFILING_MODE'] = str("false")
