@@ -64,8 +64,8 @@ class SplitPolicyInjectionPass : public IRTreePass {
   ~SplitPolicyInjectionPass() = default;
 
   /// \brief Runs an injection pass to inject in operators needed at the pre pass stage
-  /// \param[in, out] tree The tree to operate on.
-  /// \param[in, out] Indicate of the tree was modified.
+  /// \param[in, out] root_ir Root node for tree to operate on.
+  /// \param[in, out] modified Indicate if the tree was modified.
   /// \return Status The status code returned
   Status RunOnTree(std::shared_ptr<DatasetNode> root_ir, bool *const modified) override;
 
