@@ -2991,13 +2991,6 @@ class Floor(PrimitiveWithInfer):
         """Initialize Floor."""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
 
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid("x", x_dtype, mstype.float_type, self.name)
-        return x_dtype
-
 
 class FloorMod(_MathBinaryOp):
     r"""

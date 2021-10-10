@@ -34,14 +34,14 @@ y = np.random.randn(1, 3, 3, 4).astype(np.float32)
 
 
 def test_net():
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
     add = Net()
     output = add(Tensor(x), Tensor(y))
     print(x)
     print(y)
     print(output.asnumpy())
 
-    context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="CPU")
     add = Net()
     output = add(Tensor(x), Tensor(y))
     print(x)
