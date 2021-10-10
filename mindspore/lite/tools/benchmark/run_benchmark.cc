@@ -16,6 +16,8 @@
 
 #include "tools/benchmark/run_benchmark.h"
 #include <string>
+#include "tools/benchmark/benchmark_c_api.h"
+
 namespace mindspore {
 namespace lite {
 int RunBenchmark(int argc, const char **argv) {
@@ -34,11 +36,18 @@ int RunBenchmark(int argc, const char **argv) {
 
   BenchmarkBase *benchmark = nullptr;
   // get dump data output path
-  auto new_api = std::getenv("ENABLE_NEW_API");
-  if (new_api == nullptr || std::string(new_api) != "true") {
+  auto api_type = std::getenv("MSLITE_ENABLE_API_TYPE");
+  BENCHMARK_LOG_INFO("MSLITE_ENABLE_API_TYPE = " << api_type);
+  if (api_type == nullptr || std::string(api_type) == "old") {
     benchmark = new Benchmark(&flags);
-  } else {
+  } else if (std::string(api_type) == "new") {
     benchmark = new BenchmarkUnifiedApi(&flags);
+  } else if (std::string(api_type) == "c") {
+    benchmark = new tools::BenchmarkCApi(&flags);
+  } else {
+    MS_LOG(ERROR) << "Invalid ENABLE_API_TYPE, (old/new/c, default:old)";
+    std::cerr << "Invalid ENABLE_API_TYPE, (old/new/c, default:old)" << std::endl;
+    return RET_ERROR;
   }
   if (benchmark == nullptr) {
     MS_LOG(ERROR) << "new benchmark failed ";
