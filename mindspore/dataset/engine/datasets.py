@@ -3403,7 +3403,7 @@ def train_on_multiple_devices(model, devices, epoch, train_dataset, callbacks=No
             callbacks (Optional[list[Callback], Callback]): List of callback objects or callback object,
                                                             which should be executed while training.
                                                             (Default=None).
-            sink_size (int): Control the amount of data in each sink.
+            sink_size (int, optional): Control the amount of data in each sink.
                              If sink_size = -1, sink the complete dataset for each epoch.
                              If sink_size > 0, sink sink_size data for each epoch.
                              If dataset_sink_mode is False, set sink_size as invalid.
