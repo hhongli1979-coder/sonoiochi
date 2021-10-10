@@ -484,16 +484,16 @@ class FlopsParser:
             logger.warning(f"Op name {op_name} is not exist in timeline dict.")
 
         # do not add the op FLOPS that not in fp_and_bp time.
-        while((step_idx < len(op_all_step_time)) and 
-            (op_start_time[op_idx][1] >= op_all_step_time[step_idx][1])):
+        while((step_idx < len(op_all_step_time)) and
+              (op_start_time[op_idx][1] >= op_all_step_time[step_idx][1])):
             step_idx += 1
         if step_idx >= len(op_all_step_time):
             logger.warning(f"Op name {op_name} is not exist in timeline dict.")
 
         # add the op FLOPS that in fp_and_bp time.
-        if((step_idx < len(op_all_step_time)) and 
-            (op_start_time[op_idx][1] >= op_all_step_time[step_idx][0]) and 
-            (op_start_time[op_idx][1] <= op_all_step_time[step_idx][1])):
+        if ((step_idx < len(op_all_step_time)) and
+                (op_start_time[op_idx][1] >= op_all_step_time[step_idx][0]) and
+                (op_start_time[op_idx][1] <= op_all_step_time[step_idx][1])):
             op_all_step_comp[step_idx][0] += task_fops
         # next op.
         op_idx += 1
