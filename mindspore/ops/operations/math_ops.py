@@ -5587,6 +5587,7 @@ class Trunc(Primitive):
     def __init__(self):
         """Initialize Trunc"""
 
+
 class Addcdiv(Primitive):
     """
     Performs the element-wise division of tensor1 by tensor2, multiply the result by the scalar value and add it to input.
@@ -5615,10 +5616,10 @@ class Addcdiv(Primitive):
         >>> t = torch.randn(1, 3)
         >>> t1 = torch.randn(3, 1)
         >>> t2 = torch.randn(1, 3)
-        >>> torch.addcdiv(t, t1, t2, value=0.1)
+        >>> torch.addcdiv(t, t1, t2, value)
         tensor([[-0.2312, -3.6496,  0.1312],
                 [-1.0428,  3.4292, -0.1030],
-                [-0.5369, -0.9829,  0.0430]])
+                [-0.5369, -0.9829,  0.0430], 0.1])
     """
 
     @prim_attr_register
