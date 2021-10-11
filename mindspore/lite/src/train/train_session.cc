@@ -157,7 +157,7 @@ int TrainSession::InitCallBack() {
       }
       // loss function runs in fp32
       auto v = get_loss_name();
-      for (auto &s: v) {
+      for (auto &s : v) {
         if (node_name.find(s) != std::string::npos) {
           is_fp16 = false;
           break;
@@ -327,7 +327,7 @@ bool TrainSession::IsLossTensor(Tensor *tensor) {
   bool isLoss = false;
   auto t_n = tensor->tensor_name();
   auto v = get_loss_name();
-  for (auto &s: v) {
+  for (auto &s : v) {
     if (t_n.find(s) != std::string::npos) {
       isLoss = true;
       break;
@@ -894,7 +894,7 @@ int TrainSession::OptimizerStep() {
 
 bool TrainSession::IsLossKernel(const kernel::LiteKernel *kernel) const {
   bool isLoss = false;
-  for (auto &s: cfg_.loss_name_) {
+  for (auto &s : cfg_.loss_name_) {
     if (kernel->name().find(s) != std::string::npos) {
       isLoss = true;
       break;

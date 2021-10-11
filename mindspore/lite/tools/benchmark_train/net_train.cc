@@ -417,7 +417,7 @@ int NetTrain::CreateAndRunNetwork(const std::string &filename, const std::string
     std::string token;
     while ((pos = flags_->loss_name_.find(delimiter)) != std::string::npos) {
       token = flags_->loss_name_.substr(0, pos);
-      flags_->loss_name_.erase(0, pos + delimiter.length());    // change to delim without deletion
+      flags_->loss_name_.erase(0, pos + delimiter.length());  // change to delim without deletion
       train_cfg.loss_name_.emplace_back(token);
     }
     if (!(flags_->loss_name_.empty())) train_cfg.loss_name_.emplace_back(flags_->loss_name_);
@@ -576,14 +576,16 @@ int NetTrain::CheckExecutionOfSavedModels() {
 void NetTrain::CheckSum(mindspore::tensor::MSTensor *tensor, std::string node_type, int id, std::string in_out) {
   int tensor_size = tensor->ElementsNum();
   void *data = tensor->MutableData();
-  float* fdata = reinterpret_cast<float *>(tensor->MutableData());
+  float *fdata = reinterpret_cast<float *>(tensor->MutableData());
   TypeId type = tensor->data_type();
   std::cout << node_type << " " << in_out << id << " shape=" << tensor->shape() << " sum=";
   switch (type) {
     case kNumberTypeFloat32:
       TensorNan(reinterpret_cast<float *>(data), tensor_size);
       std::cout << TensorSum<float>(data, tensor_size) << std::endl;
-      std::cout << "data: " << static_cast<float>(fdata[0]) << ", " << static_cast<float>(fdata[1]) << ", " << static_cast<float>(fdata[2]) << ", " << static_cast<float>(fdata[3]) << ", " << static_cast<float>(fdata[4])<< std::endl;
+      std::cout << "data: " << static_cast<float>(fdata[0]) << ", " << static_cast<float>(fdata[1]) << ", "
+                << static_cast<float>(fdata[2]) << ", " << static_cast<float>(fdata[3]) << ", "
+                << static_cast<float>(fdata[4]) << std::endl;
       break;
     case kNumberTypeInt32:
       std::cout << TensorSum<int>(data, tensor_size) << std::endl;

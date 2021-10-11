@@ -41,9 +41,7 @@ constexpr int kNumInputDim2 = 2;
 constexpr int kNumInputDim4 = 4;
 }  // namespace
 
-int BNGradCPUKernel::ReSize() {
-  return RET_OK;
-}
+int BNGradCPUKernel::ReSize() { return RET_OK; }
 
 int BNGradCPUKernel::Prepare() {
   CHECK_NULL_RETURN(op_parameter_);
@@ -135,8 +133,8 @@ int BNGradCPUKernel::Execute(int task_id) {
       break;
     }
     case 2: {
-      backwardP2(x + task_id * stride * channels, yt + task_id * stride * channels, save_mean, save_var, dbias,dscale, scale, count,
-                 total, channels, dx + task_id * stride * channels);
+      backwardP2(x + task_id * stride * channels, yt + task_id * stride * channels, save_mean, save_var, dbias, dscale,
+                 scale, count, total, channels, dx + task_id * stride * channels);
       break;
     }
   }
