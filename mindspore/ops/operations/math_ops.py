@@ -2817,7 +2817,10 @@ class FloorDiv(_MathBinaryOp):
         >>> print(output)
         [ 0  1 -1]
     """
-
+    @prim_attr_register
+    def __init__(self):
+        """Initialize FloorDiv."""
+        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
 class TruncateDiv(_MathBinaryOp):
     """
