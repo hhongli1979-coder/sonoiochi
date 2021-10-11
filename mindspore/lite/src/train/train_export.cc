@@ -27,6 +27,8 @@
 #include "src/train/train_utils.h"
 #include "src/common/quant_utils.h"
 #include "tools/common/storage.h"
+#include "src/train/fusion/train_optimizer.h"
+#include "src/train/fusion/mul_add_fusion.h"
 
 namespace mindspore {
 namespace lite {
@@ -531,5 +533,17 @@ int TrainExport::IsInputTensor(const schema::TensorT &t) {
 }
 
 TrainExport::~TrainExport() { delete meta_graph_; }
+
+STATUS TrainExport::TrainFusionOptimizer() {
+  TrainOptimizer train_optimizer;
+  train_optimizer.AddPass(new (std::nothrow) MulAddFusion());
+  auto status = train_optimizer.Run(meta_graph_);
+  if (status != RET_OK && status != RET_NO_CHANGE) {
+    MS_LOG(ERROR) << "run training fusion failed.";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
 }  // namespace lite
 }  // namespace mindspore

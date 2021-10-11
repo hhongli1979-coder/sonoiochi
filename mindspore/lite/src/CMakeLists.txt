@@ -190,6 +190,8 @@ set(TRAIN_SRC
         ${API_TRAIN_SRC}
         ${CMAKE_CURRENT_SOURCE_DIR}/common/quant_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/train/train_populate_parameter.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/train/fusion/train_optimizer.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/train/fusion/mul_add_fusion.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/train/train_session.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/train/transfer_session.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/train/train_loop.cc

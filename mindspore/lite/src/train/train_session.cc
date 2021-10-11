@@ -1031,10 +1031,14 @@ int TrainSession::Export(const std::string &file_name, ModelType model_type, Qua
                                (model_type == MT_TRAIN) ? train_output_tensor_names_ : eval_output_tensor_names_,
                                model_.get(), quant_type);
   }
-
   if (status != RET_OK) {
     MS_LOG(ERROR) << "cannot export Network";
     return status;
+  }
+  status = texport.TrainFusionOptimizer();
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "train fusion failed.";
+    return RET_ERROR;
   }
   status = texport.SaveToFile();
   if (status != RET_OK) {
