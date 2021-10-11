@@ -168,7 +168,7 @@ bool ProfilingManager::ProfRegisterCtrlCallback() const {
   return true;
 }
 
-rtError_t CtrlCallbackHandle(uint32_t rt_type, void *data, uint32_t /*len*/) {
+rtError_t CtrlCallbackHandle(uint32_t rt_type, const void *data, uint32_t /*len*/) {
   if (rt_type == RT_PROF_CTRL_REPORTER) {
     ProfilingManager::GetInstance().SetMsprofReporterCallback(reinterpret_cast<MsprofReporterCallback>(data));
     MS_LOG(INFO) << "Set MsprofReporterCallback success.";
@@ -211,7 +211,7 @@ Status ProfilingManager::CallMsprofReport(const NotNull<ReporterData *> reporter
                                          static_cast<void *>(reporter_data.get()), sizeof(ReporterData));
 }
 
-Status ProfCtrlSwitchHandle(void *data) {
+Status ProfCtrlSwitchHandle(const void *data) {
   if (data == nullptr) {
     MS_LOG(ERROR) << "Ctrl switch handl data is nullptr.";
     return PROF_FAILED;
