@@ -15,6 +15,11 @@
 """
 The configuration module provides various functions to set and get the supported
 configuration parameters, and read a configuration file.
+
+Common imported module in corresponding API examples are as follows:
+```
+import mindspore.dataset as ds
+```
 """
 import os
 import platform
