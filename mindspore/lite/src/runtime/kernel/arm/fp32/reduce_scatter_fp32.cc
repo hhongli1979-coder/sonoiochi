@@ -80,16 +80,17 @@ int ReduceScatterCPUKernel::Run() {
   }
 
   size_t in_data_size = in_tensors().front()->Size();
+  size_t in_ele_size = in_tensors().front()->ElementsNum();
   size_t out_data_size = out_tensors().front()->Size();
   data_type_ = in_tensors().front()->data_type();
 
   void *reduce_data = ms_context_->allocator->Malloc(in_data_size);
-  InitReduceData(reduce_data, in_tensors().front()->ElementsNum());
+  InitReduceData(reduce_data, in_ele_size);
 
   for (int i = 0; i < rank; i++) {
     /* update in_tensor by rank id */
     auto in_tensor = in_tensors().front();
-    DoReduceScatter(in_tensor->data(), reduce_data, in_data_size);
+    DoReduceScatter(in_tensor->data(), reduce_data, in_ele_size);
   }
 
   for (int i = 0; i < rank; i++) {
