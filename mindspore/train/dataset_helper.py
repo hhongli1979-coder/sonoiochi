@@ -51,6 +51,11 @@ def _dynamic_sink_scenario(dataset, dataset_iter):
        context.get_context("mode") == context.GRAPH_MODE and \
        ms_role != "MS_WORKER":
         flag = True
+
+    _, dataset_shapes = dataset_iter.types_shapes()
+    if has_dynamic_shape(dataset_shapes):
+        flag = False
+
     return flag
 
 
@@ -148,13 +153,18 @@ def connect_network_with_dataset(network, dataset_helper):
     if ms_role in ("MS_PSERVER", "MS_SCHED"):
         return network
 
+    dataset_types = None
+    dataset_shapes = None
+    if dataset_iter.sink_size == 1 and dataset_iter.sink_count == 1 and \
+        context.get_context("device_target") == "Ascend":
+        dataset_types, dataset_shapes = dataset_helper.get_data_info()
+
     queue_name = dataset.__transfer_dataset__.queue_name
     if _dynamic_sink_scenario(dataset, dataset_iter):
         if not hasattr(dataset_iter, '__network__'):
             dataset_iter.__network__ = network
         network = dataset_iter.__network__
 
-        dataset_types, dataset_shapes = dataset_helper.get_data_info()
         dataset_types = [pytype_to_dtype(x) for x in dataset_types]
 
         key = str(dataset_types) + str(dataset_shapes)

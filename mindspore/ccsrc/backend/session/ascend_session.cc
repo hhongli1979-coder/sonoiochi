@@ -1843,6 +1843,7 @@ void AscendSession::UpdateOutputTensors(const VectorRef *outputs,
           ShapeVector int_shape;
           (void)std::transform(updated_shape.begin(), updated_shape.end(), std::back_inserter(int_shape), SizeToInt);
           (void)tensor->set_shape(int_shape);
+          tensor->data()->update_info(int_shape);
         }
       }
       if (tensor->NeedSyncDeviceToHostImmediately()) {

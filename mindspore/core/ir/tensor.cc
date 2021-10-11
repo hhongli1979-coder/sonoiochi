@@ -207,6 +207,15 @@ class TensorDataImpl : public TensorData {
 
   ssize_t ndim() const override { return static_cast<ssize_t>(ndim_); }
 
+  void update_info(const ShapeVector &new_shape) {
+    if (ndim_ == new_shape.size()) {
+      return;
+    }
+    ndim_ = new_shape.size();
+    data_size_ = SizeOf(new_shape);
+    return;
+  };
+
   void *data() override {
     if (data_ == nullptr) {
       // Lazy allocation.
@@ -340,13 +349,14 @@ class TensorDataImpl : public TensorData {
 
   void SummaryStringRecursive(std::ostringstream &ss, const ShapeVector &shape, ssize_t *cursor, ssize_t depth,
                               bool use_comma, int *max_width) const {
-    if (depth >= static_cast<ssize_t>(ndim_)) {
+    auto ndim = shape.size();
+    if (depth >= static_cast<ssize_t>(ndim)) {
       return;
     }
     ss << '[';
-    if (depth == static_cast<ssize_t>(ndim_) - 1) {  // Bottom dimension
+    if (depth == static_cast<ssize_t>(ndim) - 1) {  // Bottom dimension
       ssize_t num = shape[depth];
-      if (num > kThreshold && ndim_ > 1) {
+      if (num > kThreshold && ndim > 1) {
         OutputDataString(ss, *cursor, 0, kThreshold >> 1, use_comma, max_width);
         ss << ' ' << kEllipsis << ' ';
         OutputDataString(ss, *cursor, num - (kThreshold >> 1), num, use_comma, max_width);
@@ -378,7 +388,7 @@ class TensorDataImpl : public TensorData {
         // Ignored at this layer.
         ssize_t ignored = shape[depth + 1];
         const size_t offset = 2;
-        for (ssize_t i = depth + offset; i < static_cast<ssize_t>(ndim_); i++) {
+        for (ssize_t i = depth + offset; i < static_cast<ssize_t>(ndim); i++) {
           ignored *= shape[i];
         }
         // Multiple with ignored layers number.
