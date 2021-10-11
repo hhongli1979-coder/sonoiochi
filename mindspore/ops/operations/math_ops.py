@@ -2957,7 +2957,7 @@ class Mod(_MathBinaryOp):
         return None
 
 
-class Floor(PrimitiveWithInfer):
+class Floor(Primitive):
     r"""
     Rounds a tensor down to the closest integer element-wise.
 
