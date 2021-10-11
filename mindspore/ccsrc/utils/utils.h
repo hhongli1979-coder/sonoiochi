@@ -435,6 +435,7 @@ constexpr auto kAttrSplitCount = "split_count";
 constexpr auto kAttrSendRankIds = "send_rank_ids";
 constexpr auto kAttrRecvRankIds = "recv_rank_ids";
 constexpr auto kAttrSendLens = "send_lens";
+constexpr auto kAttrRecvLens = "send_lens";
 constexpr auto kAttrRankSize = "rank_size";
 constexpr auto kAttrPadDimSize = "pad_dim_size";
 constexpr auto kAttrPaddings = "paddings";
