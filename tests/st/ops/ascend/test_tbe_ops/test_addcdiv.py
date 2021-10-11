@@ -4,9 +4,9 @@ import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore.ops import operations as P
 from mindspore.ops.composite import GradOperation
-class NetAddcdiv(nn.Cell):
+class Net(nn.Cell):
     def __init__(self):
-        super(NetAddcdiv, self).__init__()
+        super(Net, self).__init__()
         self.addcdiv = P.Addcdiv()
 
 
@@ -23,6 +23,8 @@ class NetAddcdiv(nn.Cell):
                     [1.1529, 0.6431, 0.7467]]
 
         context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
-        addcdiv = NetAddcdiv()
+        addcdiv = Net()
         output = addcdiv(Tensor(input_data_), Tensor(input_x_), Tensor(input_y_), value_)
+        print(output)
+        print(expect)
         assert (output.asnumpy() == expect).all()
