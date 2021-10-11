@@ -107,6 +107,8 @@ def init(backend_name=None):
     mpi_init = False
     if not task_sink and mode == context.GRAPH_MODE:
         mpi_init = True
+    if mode == context.PYNATIVE_MODE:
+        mpi_init = True
 
     if backend_name is None:
         if device_target == "Ascend":

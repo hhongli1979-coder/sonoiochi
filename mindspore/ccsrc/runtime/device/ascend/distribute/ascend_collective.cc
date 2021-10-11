@@ -40,6 +40,7 @@ void HcclCollectiveGroup::FinalizeCollective() {
 
 bool HcclCollectiveGroup::InitCollective() {
   MS_LOG(INFO) << "InitCollective";
+  MS_LOG(ERROR) << "++caifubi++ InitCollective";
   if (inited_) {
     return true;
   }

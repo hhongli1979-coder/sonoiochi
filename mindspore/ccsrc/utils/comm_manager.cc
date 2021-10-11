@@ -68,6 +68,7 @@ CommManager &CommManager::GetInstance() noexcept {
   } while (0)
 
 bool CommManager::CreateGroupSync(const string &group, const vector<unsigned int> &rank_id_list) const {
+  MS_LOG(ERROR) << "++caifubi++ CreateGroupSync enter";
   auto rank_size = rank_id_list.size();
   HCCL_GROUP_CHECK_EMPTY(group);
   HCCL_GROUP_CHECK_IS_WORLD(group);
@@ -75,7 +76,8 @@ bool CommManager::CreateGroupSync(const string &group, const vector<unsigned int
   MS_EXCEPTION_IF_NULL(context_ptr);
   bool is_task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
   auto mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
-  if (!is_task_sink && mode == kGraphMode) {
+  if ((!is_task_sink && mode == kGraphMode) || mode == kPynativeMode) {
+    MS_LOG(ERROR) << "++caifubi++ CreateCommGroup enter";
     HcclCollectiveGroup::instance().CreateCommGroup(group, rank_id_list);
   } else {
     HCCL_RUN_CHECK(string("create communicate group"), group,
@@ -96,7 +98,12 @@ bool CommManager::GetRankID(const string &group, unsigned int *rank_id) const {
       HCCL_RUN_CHECK(string("get rank_id"), group, hccl::HcclAdapter::GetInstance().HcclGetRankId(group, rank_id));
     }
   } else {
-    HCCL_RUN_CHECK(string("get rank_id"), group, hccl::HcclAdapter::GetInstance().HcclGetRankId(rank_id));
+    MS_LOG(ERROR) << "++caifubi++ GetRankID enter";
+    if (!context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK)) {
+      *rank_id = static_cast<unsigned int>(HcclCollectiveGroup::instance().GetRankId(group));
+    } else {
+      HCCL_RUN_CHECK(string("get rank_id"), group, hccl::HcclAdapter::GetInstance().HcclGetRankId(rank_id));
+    }
   }
   return true;
 }
@@ -113,7 +120,14 @@ bool CommManager::GetRankSize(const string &group, unsigned int *rank_size) cons
                      hccl::HcclAdapter::GetInstance().HcclGetRankSize(group, rank_size));
     }
   } else {
-    HCCL_RUN_CHECK(string("get rank size"), group, hccl::HcclAdapter::GetInstance().HcclGetRankSize(rank_size));
+    MS_LOG(ERROR) << "++caifubi++ GetRankSize enter //need fix";
+    HCCL_GROUP_CHECK_EMPTY(group);
+    if (!context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK)) {
+      MS_LOG(ERROR) << "++caifubi++ GetRankSize with no task sink";
+      *rank_size = static_cast<unsigned int>(HcclCollectiveGroup::instance().GetRankSize(group));
+    } else {
+      HCCL_RUN_CHECK(string("get rank size"), group, hccl::HcclAdapter::GetInstance().HcclGetRankSize(rank_size));
+    }
   }
   return true;
 }

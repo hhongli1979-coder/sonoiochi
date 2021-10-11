@@ -94,6 +94,7 @@ namespace {
 std::string GetRankIdStr() {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
+  MS_LOG(ERROR) << "++caifubi++ MS_CTX_ENABLE_TASK_SINK IS : " << MS_CTX_ENABLE_TASK_SINK;
   if (!context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK)) {
     MS_LOG(INFO) << "Get hccl rankid from mpi";
     auto rank = HcclCollectiveGroup::instance().GetRankId();
@@ -282,6 +283,7 @@ void AscendKernelRuntime::ReleaseDeviceRes() {
   uint32_t device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
 
   // DestroyHccl must be called before FreeDeviceMemory
+  MS_LOG(ERROR) << "++caifubi+ DestroyHccl enter";
   (void)DestroyHccl();
   if (mem_manager_ != nullptr) {
     mem_manager_->FreeDeviceMemory();
@@ -297,8 +299,10 @@ void AscendKernelRuntime::ReleaseDeviceRes() {
   (void)ProfilingManager::GetInstance().StopProfiling();
 #endif
   current_graph_ = nullptr;
-  if (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode &&
-      !context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK)) {
+  if ((context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode &&
+       !context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK)) ||
+      context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
+    MS_LOG(ERROR) << "++caifubi++ ReleaseDeviceRes FinalizeCollective enter";
     HcclCollectiveGroup::instance().FinalizeCollective();
   }
   MS_LOG(INFO) << "Ascend finalize end";
@@ -1081,7 +1085,8 @@ bool AscendKernelRuntime::HcclInit() {
   MS_LOG(INFO) << "Do hcom init";
   bool is_task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
   auto mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
-  if (!is_task_sink && mode == kGraphMode) {
+  if ((!is_task_sink && mode == kGraphMode) || mode == kPynativeMode) {
+    MS_LOG(ERROR) << "++caifubi++ HcclInit enter mpi_run";
     (void)hccl::HcclAdapter::GetInstance().InitHccl();
     auto rank_size = HcclCollectiveGroup::instance().GetRankSize();
     std::vector<unsigned int> ranks(rank_size);
@@ -1124,6 +1129,7 @@ bool AscendKernelRuntime::DestroyHccl() {
     MS_LOG(INFO) << "Hccl is not enable, no need to close.";
     return true;
   }
+  MS_LOG(ERROR) << "++caifubi++ DestroyHccl enter";
   bool res = hccl::HcclAdapter::GetInstance().FinalizeHccl();
   if (!res) {
     MS_LOG(ERROR) << "Hccl destroy failed";

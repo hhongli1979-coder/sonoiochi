@@ -87,6 +87,7 @@ class HcclAdapter {
   void FinalizePlugin();
 
   HcclComm GetHcomm(const std::string &group) const {
+    MS_LOG(ERROR) << "++caifubi++ GetHcomm enter";
     if (hccl_comm_ != nullptr) {
       return hccl_comm_;
     } else {
