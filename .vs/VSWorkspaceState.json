@@ -1,0 +1,10 @@
+{
+  "ExpandedNodes": [
+    "",
+    "\\mindspore",
+    "\\mindspore\\core",
+    "\\mindspore\\core\\ops"
+  ],
+  "SelectedNode": "\\mindspore\\core\\ops\\abs.h",
+  "PreviewInSolutionExplorer": false
+}

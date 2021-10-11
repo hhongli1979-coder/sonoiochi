@@ -1,0 +1,58 @@
+/**
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "ops/addcdiv.h"
+#include <algorithm>
+#include <set>
+#include <map>
+#include <string>
+#include <memory>
+#include <vector>
+#include "ops/op_utils.h"
+#include "utils/check_convert_utils.h"
+#include "abstract/primitive_infer_map.h"
+
+namespace mindspore {
+    namespace ops {
+        namespace {
+            abstract::ShapePtr AddcdivInferShapeAndInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+                MS_EXCEPTION_IF_NULL(primitive);
+                auto prim_name = primitive->name();
+                (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, 4, prim_name);
+                for (const auto &item : input_args) {
+                    MS_EXCEPTION_IF_NULL(item);
+                }
+                auto output_shape = BroadCastInferShape(prim_name, input_args);
+
+                std::map<std::string, TypePtr> types;
+                (void)types.emplace("input_data", input_args[0]->BuildType());
+                (void)types.emplace("input_x", input_args[1]->BuildType());
+                (void)types.emplace("input_y", input_args[2]->BuildType());
+                (void)types.emplace("value", input_args[3]->BuildType());
+                auto output_type = CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types, prim_name);
+                return abstract::MakeAbstract(output_shape, output_type);
+            }
+        }  // namespace
+        AbstractBasePtr AddcdivInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+            MS_EXCEPTION_IF_NULL(primitive);
+            const int64_t input_num = 4;
+            (void)CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
+            auto infer_shape_and_infer_type = AddcdivInferShapeAndInferType(primitive, input_args);
+            return infer_shape_and_infer_type;
+        }
+        REGISTER_PRIMITIVE_EVAL_IMPL(Addcdiv, prim::kPrimAddcdiv, AddcdivInfer, nullptr, true);
+    }  // namespace ops
+}  // namespace mindspore
