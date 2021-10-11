@@ -33,6 +33,7 @@ class MS_CORE_API Floor : public PrimitiveC {
   Floor() : PrimitiveC(kNameFloor) { InitIOName({"x"}, {"y"}); }
   ~Floor() = default;
   MS_DECLARE_PARENT(Floor, PrimitiveC);
+  void init() {}
 };
 AbstractBasePtr FloorInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                            const std::vector<AbstractBasePtr> &input_args);
