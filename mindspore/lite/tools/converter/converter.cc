@@ -153,6 +153,7 @@ int RunConverter(int argc, const char **argv) {
     return RET_MEMORY_FAILED;
   }
   auto status = flags->Init(argc, argv);
+  MS_LOG(ERROR) << flags->modelFile << " is model name.";
   if (status != RET_OK) {
     if (status != RET_SUCCESS_EXIT) {
       oss.clear();

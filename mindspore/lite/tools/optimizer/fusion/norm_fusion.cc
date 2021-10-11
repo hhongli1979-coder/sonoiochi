@@ -455,6 +455,7 @@ const AnfNodePtr NormFusion::Process(const FuncGraphPtr &func_graph, const AnfNo
     MS_LOG(ERROR) << "input param is nullptr, do norm fusion failed.";
     return nullptr;
   }
+  MS_LOG(ERROR) << this->name() << ">>>>>>>";
   if (!utils::isa<CNodePtr>(node)) {
     return nullptr;
   }
