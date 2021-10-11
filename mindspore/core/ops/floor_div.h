@@ -14,19 +14,6 @@
  * limitations under the License.
  */
 
-#include <map>
-#include <string>
-#include <vector>
-#include <memory>
-#include "ops/floor_div.h"
-#include "ops/op_utils.h"
-#include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
-
-namespace mindspore {
-namespace ops {
-namespace {
-
 #ifndef MINDSPORE_CORE_OPS_FLOOR_DIV_H_
 #define MINDSPORE_CORE_OPS_FLOOR_DIV_H_
 #include "ops/primitive_c.h"
