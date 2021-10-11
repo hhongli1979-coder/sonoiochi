@@ -28,3 +28,7 @@ class Net(nn.Cell):
         print(output)
         print(expect)
         assert (output.asnumpy() == expect).all()
+
+if __name__ == '__main__':
+    net = Net()
+    net.test_addcdiv()
