@@ -76,7 +76,7 @@
 #include "tools/optimizer/fusion/transpose_fusion.h"
 #include "tools/optimizer/format/to_nchw_format.h"
 #include "tools/optimizer/format/to_nhwc_format.h"
-#include "tools/converter/acl/acl_pass.h"
+#include "tools/converter/adapter/acl_pass.h"
 
 using std::string;
 namespace mindspore::lite {
@@ -190,7 +190,7 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const converter::
   fusion_pm->AddPass(std::make_shared<opt::OnnxGeLUFusion>());
   fusion_pm->AddPass(std::make_shared<opt::TfliteRelPosMultiHeadAttentionFusion>());
   fusion_pm->AddPass(std::make_shared<opt::GLUFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::ConstFoldPass>(config->fmk));
+  fusion_pm->AddPass(std::make_shared<opt::ConstFoldPass>(config->fmk, config->trainModel));
   fusion_pm->AddPass(std::make_shared<opt::AffineFusion>());
   fusion_pm->AddPass(std::make_shared<opt::AffineActivationFusion>());
   if (config->fmk == converter::kFmkTypeMs && !config->trainModel) {
@@ -288,7 +288,6 @@ int AnfTransform::RunGraphPass(const FuncGraphPtr &old_graph, const converter::F
   CHECK_NULL_RETURN(slice_prepose_pass);
   slice_prepose_pass->SetFmkType(config->fmk);
   graph_pm->AddPass(slice_prepose_pass);
-  graph_pm->AddPass(std::make_shared<opt::AddTensorArray>());
   optimizer->AddPassManager(graph_pm);
   if (optimizer->Optimize(old_graph) == nullptr) {
     MS_LOG(ERROR) << "run  graph pass failed.";
@@ -298,14 +297,12 @@ int AnfTransform::RunGraphPass(const FuncGraphPtr &old_graph, const converter::F
 }
 
 int AnfTransform::RunConvertPass(const FuncGraphPtr &old_graph, const converter::Flags *config) {
-  if (config->device == "Ascend310") {
-    auto acl_pass =
-      std::make_shared<opt::AclPass>(config->fmk, config->graphInputFormatStr, config->aclModelOptionCfgParam);
-    if (!acl_pass->Run(old_graph)) {
-      MS_LOG(ERROR) << "Acl pass failed.";
-      return RET_ERROR;
-    }
+  auto acl_pass = std::make_shared<opt::AclPass>(*config);
+  if (!acl_pass->Run(old_graph)) {
+    MS_LOG(ERROR) << "Acl pass failed.";
+    return RET_ERROR;
   }
+
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   CHECK_NULL_RETURN(optimizer);
   auto convert_pm = std::make_shared<opt::PassManager>("anf graph convert pass manager", true);
@@ -332,7 +329,7 @@ int AnfTransform::RunConstFoldPass(const FuncGraphPtr &old_graph, const converte
   CHECK_NULL_RETURN(const_fold_pm);
   const_fold_pm->AddPass(std::make_shared<opt::InferShapePass>(config->fmk, config->trainModel));
   if (!config->trainModel) {
-    const_fold_pm->AddPass(std::make_shared<opt::ConstFoldPass>(config->fmk));
+    const_fold_pm->AddPass(std::make_shared<opt::ConstFoldPass>(config->fmk, config->trainModel));
   }
   const_fold_pm->AddPass(std::make_shared<opt::UpdateConv2DParamPass>());
   const_fold_pm->AddPass(std::make_shared<opt::ClipConvertActivationPass>());
@@ -514,9 +511,9 @@ bool AnfTransform::StoreBuiltinPass(const converter::Flags *config) {
   auto is_train = config->trainModel;
   std::unordered_map<std::string, opt::PassPtr> passes = {
     {"DumpGraph", std::make_shared<opt::DumpGraph>(config)},
-    {"ConstFoldPass", std::make_shared<opt::ConstFoldPass>(config->fmk)},
     {"ToNCHWFormat", std::make_shared<opt::ToNCHWFormat>(fmk, is_train)},
     {"ToNHWCFormat", std::make_shared<opt::ToNHWCFormat>(fmk, is_train)},
+    {"ConstFoldPass", std::make_shared<opt::ConstFoldPass>(fmk, is_train)},
     {"InferShapePass", std::make_shared<opt::InferShapePass>(fmk, is_train)},
     {"DeleteRedundantTranspose", std::make_shared<opt::DeleteRedundantTranspose>()},
     {"SpecialNodePostProcess", std::make_shared<opt::SpecialNodePostProcess>()},

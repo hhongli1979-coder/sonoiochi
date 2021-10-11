@@ -85,11 +85,13 @@ def _generate_dataset_sink_mode_net(network, dataset_shapes, dataset_types, queu
         network = _DataWrapper(network, dataset_types, dataset_shapes, queue_name, min_shapes, max_shapes)
     return network
 
+
 def has_dynamic_shape(dataset_shapes):
     for shape in dataset_shapes:
         if -1 in shape:
             return True
     return False
+
 
 def _generate_network_with_dataset(network, dataset_helper, queue_name):
     dataset_types, dataset_shapes = dataset_helper.types_shapes()
@@ -121,6 +123,8 @@ def connect_network_with_dataset(network, dataset_helper):
         Cell, a new network wrapped with 'GetNext' in the case of running the task on Ascend in graph mode, otherwise
         it is the input network.
 
+    Raises:
+        RuntimeError: If the API was not called in dataset sink mode.
     Supported Platforms:
         ``Ascend`` ``GPU``
 
@@ -276,11 +280,13 @@ class DatasetHelper:
         self.iter.continue_send()
 
     def get_data_info(self):
-        """In sink mode, it returns the types and shapes of the current data. Generally, it works in dynamic shape scenarios."""
+        """In sink mode, it returns the types and shapes of the current data.
+        Generally, it works in dynamic shape scenarios."""
         return self.iter.get_data_info()
 
     def dynamic_min_max_shapes(self):
-        """Get shape range(min shape, max shape) of dynamic data."""
+        """Return the types and shapes of the dataset.
+        The type and shape of each data in the dataset should be consistent"""
         return self.iter.dynamic_min_max_shapes()
 
 
@@ -334,8 +340,8 @@ class _DatasetIter:
         if hasattr(dataset, '__loop_size__'):
             loop_size = dataset.__loop_size__
             if loop_size <= dataset.get_dataset_size() and dataset.get_dataset_size() % loop_size != 0:
-                raise ValueError(f"Dataset size {dataset.get_dataset_size()} and sink_size {loop_size} "
-                                 f"are not matched, sink_size should be divisible by dataset size.")
+                raise ValueError(f"Dataset size {dataset.get_dataset_size()} and 'sink_size' {loop_size} "
+                                 f"are not matched, dataset size should be divisible by 'sink_size'.")
             sink_count = math.ceil(dataset.get_dataset_size() / loop_size)
         return sink_count
 

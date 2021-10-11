@@ -26,7 +26,7 @@
 #include "minddata/dataset/engine/datasetops/device_queue_op.h"
 #include "minddata/dataset/engine/datasetops/source/sampler/sampler.h"
 
-#include "minddata/dataset/engine/db_connector.h"
+#include "minddata/dataset/engine/operator_connector.h"
 #ifndef ENABLE_ANDROID
 #include "utils/system/crc32c.h"
 #include "utils/log_adapter.h"
@@ -209,13 +209,10 @@ void DatasetOp::Parent(DatasetOp **parent, int32_t parent_index) const {
 std::vector<DatasetOp *> DatasetOp::parents() const { return parent_; }
 
 // Creates the connector within this operator
-void DatasetOp::CreateConnector(int32_t num_producers, int32_t num_consumers) {
-  MS_LOG(DEBUG) << "Creating connector in tree operator: " << operator_id_ << ". Producer: " << num_producers
-                << ". Consumer: " << num_consumers << ".";
+void DatasetOp::CreateConnector() {
+  MS_LOG(DEBUG) << "Creating connector in tree operator: " << operator_id_ << ".";
   if (oc_queue_size_ > 0) {
-    out_connector_ = std::make_unique<DbConnector>(num_producers,  // The number of producers
-                                                   num_consumers,  // Only one consumer (the training App)
-                                                   oc_queue_size_);
+    out_connector_ = std::make_unique<OperatorConnector>(oc_queue_size_);
   } else {
     // Some op's may choose not to have an output connector
     MS_LOG(DEBUG) << "Bypassed connector creation for tree operator: " << operator_id_ << ".";
@@ -259,9 +256,9 @@ Status DatasetOp::GetNextRowPullMode(TensorRow *const row) {
 }
 
 // Gets the next row from the given child
-Status DatasetOp::GetNextRow(TensorRow *row, int32_t worker_id, bool retry_if_eoe) {
+Status DatasetOp::GetNextRow(TensorRow *row) {
   // pop is a blocked call and will throw an interruption if the whole group shuts down.
-  RETURN_IF_NOT_OK(out_connector_->PopWithRetry(static_cast<int>(worker_id), row, retry_if_eoe));
+  RETURN_IF_NOT_OK(out_connector_->PopFront(row));
   return Status::OK();
 }
 
@@ -299,23 +296,17 @@ Status DatasetOp::GetClassIndexing(std::vector<std::pair<std::string, std::vecto
 // Performs handling for when an eoe message is received.
 // The base class implementation simply flows the eoe message to output. Derived classes
 // may override if they need to perform special eoe handling.
-Status DatasetOp::EoeReceived(int32_t worker_id) { return out_connector_->SendEOE(worker_id); }
+Status DatasetOp::EoeReceived(int32_t worker_id) { return out_connector_->SendEOE(); }
 
 // Performs handling for when an eof message is received.
 // The base class implementation simply flows the eof message to output. Derived classes
 // may override if they need to perform special eof handling.
-Status DatasetOp::EofReceived(int32_t worker_id) { return out_connector_->SendEOF(worker_id); }
+Status DatasetOp::EofReceived(int32_t worker_id) { return out_connector_->SendEOF(); }
 
 // During tree prepare phase, operators may have specific post-operations to perform depending on their role.
 Status DatasetOp::PrepareOperator() {
   // Creating Connector object for each op.
-  // The consumer of the root node is assumed to be one thread.
-  // If multiple threads are consuming from the root node, they will get the ordered data in round robin fashion.
-  if (parent_.empty()) {
-    this->CreateConnector(NumProducers(), 1);
-  } else {
-    this->CreateConnector(NumProducers(), parent_[0]->NumConsumers());
-  }
+  this->CreateConnector();
   if (out_connector_) {
     RETURN_IF_NOT_OK(out_connector_->Register(tree_->AllTasks()));
   }

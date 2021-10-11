@@ -351,10 +351,10 @@ void InsertRedistribution(const RedistributionOpListPtr &redistribution_oplist_p
     if (prim_out != nullptr && prim_in != nullptr) {
       auto prim_out_attr = prim_out->attrs();
       auto prim_in_attr = prim_in->attrs();
-      if (prim_out_attr.find(RECOMPUTE_COMM_OP) != prim_out_attr.end() &&
-          !GetValue<bool>(prim_out_attr[RECOMPUTE_COMM_OP]) &&
-          prim_in_attr.find(RECOMPUTE_COMM_OP) != prim_in_attr.end() &&
-          !GetValue<bool>(prim_in_attr[RECOMPUTE_COMM_OP]) &&
+      if (((prim_out_attr.find(RECOMPUTE_COMM_OP) != prim_out_attr.end() &&
+            !GetValue<bool>(prim_out_attr[RECOMPUTE_COMM_OP])) ||
+           (prim_in_attr.find(RECOMPUTE_COMM_OP) != prim_in_attr.end() &&
+            !GetValue<bool>(prim_in_attr[RECOMPUTE_COMM_OP]))) &&
           COMMUNICATION_OPS.find(op_name) != COMMUNICATION_OPS.end()) {
         MS_LOG(INFO) << "The redistribution node would not be recomputed.";
         instance_name = instance_name + "_" + NOT_RECOMPUTE;
@@ -1716,6 +1716,29 @@ void CoverSliceShape(const FuncGraphPtr &root) {
   g_RefMap.clear();
 }
 
+void LableBatchSizeSplit(const CNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  FuncGraphPtr func_graph = node->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  FuncGraphManagerPtr manager = func_graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  auto node_user_map = manager->node_users();
+  auto node_users = node_user_map[node];
+  for (auto &node_user : node_users) {
+    if (IsPrimitiveCNode(node_user.first, prim::kPrimTupleGetItem)) {
+      auto data_users = manager->node_users()[node_user.first];
+      auto node_first = data_users.front().first;
+      if (!IsPrimitiveCNode(node_first, prim::kPrimStridedSlice)) {
+        data_users.clear();
+        data_users = node_user_map[node_first];
+      }
+      for (auto &data_user : data_users) {
+        SetStridedSliceStrategy(data_user.first);
+      }
+    }
+  }
+}
+
 void SetVirtualDatasetStrategy(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
@@ -1858,6 +1881,15 @@ static bool CheckExtractInfomation(const CNodePtr &cnode) {
   return true;
 }
 
+void SetStridedSliceSplitStrategy(const std::vector<AnfNodePtr> &all_nodes) {
+  for (auto &node : all_nodes) {
+    auto cnode = node->cast<CNodePtr>();
+    if (IsPrimitiveCNode(cnode, prim::kPrimVirtualDataset)) {
+      LableBatchSizeSplit(cnode);
+    }
+  }
+}
+
 void ExtractInformation(const std::vector<AnfNodePtr> &all_nodes) {
   // load strategy map from checkpoint
   StrategyMap stra_map;
@@ -1866,6 +1898,7 @@ void ExtractInformation(const std::vector<AnfNodePtr> &all_nodes) {
     MS_LOG(EXCEPTION) << "Load strategy checkpoint failed";
   }
 
+  SetStridedSliceSplitStrategy(all_nodes);
   for (auto &node : all_nodes) {
     auto cnode = node->cast<CNodePtr>();
     if (!CheckExtractInfomation(cnode) || IsPrimitiveCNode(node, prim::kPrimSend)) {

@@ -22,13 +22,14 @@
 #include "backend/kernel_compiler/gpu/gpu_kernel.h"
 #include "backend/kernel_compiler/gpu/gpu_kernel_factory.h"
 #include "backend/kernel_compiler/gpu/cuda_impl/loss_with_reduction_impl.cuh"
+#include "backend/kernel_compiler/common_utils.h"
 
 namespace mindspore {
 namespace kernel {
 template <typename T>
 class KLDivLossGpuKernel : public GpuKernel {
  public:
-  KLDivLossGpuKernel() : input_size_(1), reduction_(1) {}
+  KLDivLossGpuKernel() : input_size_(1), reduction_(1), is_null_input_(false), workspace_size_(0) {}
   ~KLDivLossGpuKernel() override = default;
 
   const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
@@ -60,11 +61,7 @@ class KLDivLossGpuKernel : public GpuKernel {
       input_size_ *= input_shape[i];
     }
     string reduction = GetAttr<string>(kernel_node, "reduction");
-    if (reduction == "none") {
-      reduction_ = 0;
-    } else if (reduction == "sum") {
-      reduction_ = 2;
-    }
+    reduction_ = GetReductionInt(reduction);
     workspace_size_ = sizeof(T);
     if (reduction_ == 0) {
       workspace_size_ *= input_size_;
