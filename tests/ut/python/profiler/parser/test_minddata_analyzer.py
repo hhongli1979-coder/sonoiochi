@@ -65,6 +65,7 @@ class TestMinddataProfilingAnalyzer():
         os.environ['PROFILING_MODE'] = 'true'
         os.environ['MINDDATA_PROFILING_DIR'] = '.'
         os.environ['RANK_ID'] = '7'
+        os.environ['DEVICE_ID'] = '7'
 
 
     def teardown_method(self):
@@ -84,6 +85,7 @@ class TestMinddataProfilingAnalyzer():
         del os.environ['PROFILING_MODE']
         del os.environ['MINDDATA_PROFILING_DIR']
         del os.environ['RANK_ID']
+        del os.environ['DEVICE_ID']
 
 
     def get_csv_result(self, file_pathname):
