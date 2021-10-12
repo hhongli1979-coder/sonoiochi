@@ -68,6 +68,7 @@ constexpr auto kTrunc = "Trunc";
 constexpr auto kSquare = "Square";
 constexpr auto kReal = "Real";
 constexpr auto kGer = "Ger";
+constexpr auto kAsinGrad = "AsinGrad"
 
 // Arrays
 constexpr auto kDynamicShape = "DynamicShape";
@@ -527,7 +528,7 @@ inline const PrimitivePtr kPrimLinSpace = std::make_shared<Primitive>("LinSpace"
 inline const PrimitivePtr kPrimNonMaxSuppression = std::make_shared<Primitive>("NonMaxSuppression");
 inline const PrimitivePtr kPrimSign = std::make_shared<Primitive>("Sign");
 inline const PrimitivePtr kPrimACos = std::make_shared<Primitive>("ACos");
-inline const PrimitivePtr kPrimAsinGrad = std::make_shared<Primitive>("AsinGrad");
+inline const PrimitivePtr kPrimAsinGrad = std::make_shared<Primitive>(kAsinGrad);
 inline const PrimitivePtr kPrimACosGrad = std::make_shared<Primitive>("ACosGrad");
 inline const PrimitivePtr kPrimAtanGrad = std::make_shared<Primitive>("AtanGrad");
 inline const PrimitivePtr kPrimAsinhGrad = std::make_shared<Primitive>("AsinhGrad");
