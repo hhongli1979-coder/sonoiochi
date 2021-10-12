@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,14 +15,14 @@
 
 """AcoshGrad op"""
 from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
-
 acosh_grad_op_info = TBERegOp("AcoshGrad") \
     .fusion_type("ELEMWISE") \
     .async_flag(False) \
-    .binfile_name("acosh_grad.so") \
+    .binfile_name("acosh_grad_d.so") \
     .compute_cost(10) \
-    .kernel_name("acosh_grad") \
+    .kernel_name("acosh_grad_d") \
     .partial_flag(True) \
+    .dynamic_shape(True) \
     .input(0, "x", False, "required", "all") \
     .input(1, "dy", False, "required", "all") \
     .output(0, "z", False, "required", "all") \
