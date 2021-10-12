@@ -16,8 +16,10 @@
 
 #ifndef MINDSPORE_CORE_OPS_BINARY_CROSS_ENTROPY_GRAD_H_
 #define MINDSPORE_CORE_OPS_BINARY_CROSS_ENTROPY_GRAD_H_
+#include <map>
 #include <vector>
 #include <memory>
+#include <string>
 
 #include "ops/primitive_c.h"
 #include "ops/op_utils.h"
@@ -27,7 +29,7 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameBinaryCrossEntropyGrad = "BinaryCrossEntropyGrad";
-class MS_CORE_API BinaryCrossEntropyGrad : public PrimitiveC {
+class BinaryCrossEntropyGrad : public PrimitiveC {
  public:
   BinaryCrossEntropyGrad() : PrimitiveC(kNameBinaryCrossEntropyGrad) {}
   ~BinaryCrossEntropyGrad() = default;
@@ -38,6 +40,7 @@ class MS_CORE_API BinaryCrossEntropyGrad : public PrimitiveC {
 };
 AbstractBasePtr BinaryCrossEntropyGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                             const std::vector<AbstractBasePtr> &input_args);
+using PrimBinaryCrossEntropyGradPtr=std::shared_ptr<BinaryCrossEntropyGrad>;
 }  // namespace ops
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_OPS_BINARY_CROSS_ENTROPY_GRAD_H_
