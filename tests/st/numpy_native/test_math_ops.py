@@ -853,7 +853,7 @@ def test_log2():
     run_unary_test(mnp_log2, onp_log2, test_case, error=1e-5)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_gpu_training
