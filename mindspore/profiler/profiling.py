@@ -45,6 +45,7 @@ from mindspore.profiler.parser.hccl_parser import HcclParser
 from mindspore.nn.cell import Cell
 
 INIT_OP_NAME = 'Default/InitDataSetQueue'
+analyse_nums = 1
 
 
 def _environment_check():
@@ -251,6 +252,13 @@ class Profiler:
         self._rank_size = 1
         if self._profile_communication and not GlobalComm.INITED:
             self._profile_communication = False
+
+        global analyse_nums
+        if analyse_nums > 1:
+            msg = "Fail to get profiling job, " \
+                  "please check whether job has been analysed."
+            raise RuntimeError(msg)
+        analyse_nums += 1
 
         if GlobalComm.INITED:
             self._rank_size = get_group_size()
