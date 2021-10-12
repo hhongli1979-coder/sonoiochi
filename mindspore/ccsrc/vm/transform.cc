@@ -610,7 +610,7 @@ void SetMindRTEnable() {
   }
 
   std::string target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if ((target != kGPUDevice) && (target != kCPUDevice)) {
+  if ((target != kGPUDevice)) {
     return;
   }
 
