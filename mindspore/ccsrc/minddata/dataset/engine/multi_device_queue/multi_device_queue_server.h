@@ -85,7 +85,7 @@ class MultiDeviceQueueServer : public Service {
 
     Status CreateUnixSocketDirectory() {
       // Create the common path for all users
-      Path unix_socket_path = Path(kDefaultUnixSocketFilePath);
+      Path unix_socket_path = Path(kMDQDefaultUnixSocketFilePath);
       RETURN_IF_NOT_OK(unix_socket_path.CreateCommonDirectories());
       return Status::OK();
     }

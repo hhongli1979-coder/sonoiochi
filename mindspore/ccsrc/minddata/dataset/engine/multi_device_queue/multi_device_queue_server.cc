@@ -170,8 +170,8 @@ Status MultiDeviceQueueServer::FetchRow(RequestData *rq, ReplyData *reply) {
 
   // For large amount data to be sent back, we will use shared memory provided it is a local
   // client that has local bypass support
-  bool local_bypass = (mem_sz >= kLocalByPassThreshold);
-  reply->set_flag(local_bypass ? kDataIsInSharedMemory : 0);
+  bool local_bypass = (mem_sz >= kMDQLocalByPassThreshold);
+  reply->set_flag(local_bypass ? kMDQDataIsInSharedMemory : 0);
   if (local_bypass) {
     // We will use shared memory
     auto *base = SharedMemoryBaseAddr();

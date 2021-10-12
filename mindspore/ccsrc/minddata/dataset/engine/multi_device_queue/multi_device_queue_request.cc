@@ -35,7 +35,7 @@ Status MultiDeviceQueueFetchRowRequest::RestoreRow(TensorRow *out, const void *b
   // Tap into the reply flag to see where we can find the data. Server may decide the amount is
   // so small that it doesn't use shared memory method.
   auto flag = reply_.flag();
-  bool dataOnSharedMemory = BitTest(flag, kDataIsInSharedMemory);
+  bool dataOnSharedMemory = BitTest(flag, kMDQDataIsInSharedMemory);
   if (dataOnSharedMemory) {
     CHECK_FAIL_RETURN_UNEXPECTED(baseAddr != nullptr, "Fail to connect to shared memory!");
     auto addr = strtoll(reply_.result().data(), nullptr, kDecimal);

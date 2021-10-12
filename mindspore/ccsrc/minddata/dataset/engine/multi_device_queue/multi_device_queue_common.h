@@ -32,17 +32,17 @@ namespace dataset {
 /// on the platform) when the amount of bytes sent is greater than the following number.
 /// For too small amount, we won't get any benefit using shared memory method because we need
 /// two rpc requests to use shared memory method.
-constexpr static int32_t kLocalByPassThreshold = 64 * 1024;
+constexpr static int32_t kMDQLocalByPassThreshold = 64 * 1024;
 /// \brief A flag used by FetchRow request (server side) reply to indicate if the data is
 /// inline in the protobuf.
-constexpr static uint32_t kDataIsInSharedMemory = 1;
+constexpr static uint32_t kMDQDataIsInSharedMemory = 1;
 /// \brief The default unix socket file path
-const char kDefaultUnixSocketFilePath[] = "/tmp/mindspore";
+const char kMDQDefaultUnixSocketFilePath[] = "/tmp/mindspore";
 /// \brief Generate the unix socket file we use on both client/server side given a tcp/ip port number
 /// \param port
 /// \return unix socket url
 inline std::string PortToMultiDeviceQueueUnixSocketPath(int port) {
-  return kDefaultUnixSocketFilePath + std::string("/multi_device_queue_server_p") + std::to_string(port);
+  return kMDQDefaultUnixSocketFilePath + std::string("/multi_device_queue_server_p") + std::to_string(port);
 }
 
 }  // namespace dataset
