@@ -87,7 +87,6 @@ class _MathBinaryOp(_BinaryOp):
     """
     Define math binary operators.
     """
-
     @staticmethod
     def do_infer_dtype(x_dtype, y_dtype, valid_dtype=mstype.number_type, prim_name=None):
         """Staticmethod of infer dtype for _MathBinaryOp."""
@@ -3128,9 +3127,10 @@ class Xdivy(_MathBinaryOp):
         [ 1.   2.  -0.5]
     """
 
-    def infer_dtype(self, x_dtype, y_dtype):
-        return _MathBinaryOp.do_infer_dtype(x_dtype, y_dtype, [mstype.float16, mstype.float32], self.name)
-
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(input=['x','y'], output=['output'])
+        super(_MathBinaryOp,self).__init__(self)
 
 class Xlogy(_MathBinaryOp):
     r"""
@@ -3173,9 +3173,9 @@ class Xlogy(_MathBinaryOp):
         >>> print(output)
         [-3.465736   0.        2.7725887]
     """
-
-    def infer_dtype(self, x_dtype, y_dtype):
-        return _MathBinaryOp.do_infer_dtype(x_dtype, y_dtype, [mstype.float16, mstype.float32], self.name)
+    def __init__(self):
+        self.init_prim_io_names(input=['x','y'], output=['output'])
+        super(_MathBinaryOp, self).__init__(self)
 
 
 class Acosh(PrimitiveWithInfer):
