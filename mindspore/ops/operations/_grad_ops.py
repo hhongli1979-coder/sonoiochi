@@ -32,12 +32,6 @@ class AbsGrad(PrimitiveWithInfer):
     def __init__(self):
         """Initialize AbsGrad"""
 
-    def infer_shape(self, y, dy):
-        return y
-
-    def infer_dtype(self, y, dy):
-        return y
-
 
 class ACosGrad(PrimitiveWithInfer):
     """
@@ -62,20 +56,31 @@ class ACosGrad(PrimitiveWithInfer):
 
 
 class AcoshGrad(PrimitiveWithInfer):
-    """Performs grad of Acosh operation."""
+    """Performs grad of Acosh operation.
+
+    ..math::
+
+        grad = dy / sqrt(square(x) - 1)
+
+    Inputs:
+        - **x** (Tensor) - The input tensor. y = acosh(x)
+        - **dy** (Tensor) - The corresponding input gradient.
+
+    Outputs:
+        Tensor, has the same type as input.
+
+    Raises:
+        TypeError: If 'x,dy' is not a Tensor.
+        ValueError: If 'x<1'.
+
+    Supported Platforms:
+        ''Ascend'' ''CPU''
+    """
 
     @prim_attr_register
     def __init__(self):
         """Initialize AcoshGrad"""
-
-    def infer_shape(self, x, dout):
-        validator.check("x shape", x, "dout shape", dout, Rel.EQ, self.name)
-        return x
-
-    def infer_dtype(self, x, dout):
-        args = {"x": x, "dout": dout}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
-        return x
+        self.init_prim_io_names(inputs=['x', 'dy'], outputs=['output'])
 
 
 class AsinGrad(PrimitiveWithInfer):
@@ -273,8 +278,18 @@ class ConcatOffset(PrimitiveWithInfer):
         axis = self.axis
         x_shp = input_x['shape']
         x_type = input_x['dtype']
-        offset, _, axis = get_concat_offset(x_shp, x_type, axis, self.name)
         self.add_prim_attr('T', x_type[0].element_type())
+
+        # if input_x is dynamic shape
+        for each in x_shp:
+            if -1 in each:
+                return {
+                    'shape': [len(x_shp), len(x_shp[0])],
+                    'dtype': mstype.int64,
+                    'value': None
+                }
+
+        offset, _, axis = get_concat_offset(x_shp, x_type, axis, self.name)
         offset_values = []
         for i in range(len(x_shp)):
             values = []
@@ -1797,12 +1812,22 @@ class SliceGrad(PrimitiveWithInfer):
     def __infer__(self, dy, x, begin, size):
         dy_shape, x_shape, size_value = dy['shape'], x['shape'], size['value']
         dy_shape_len = len(dy_shape)
-        for i in range(dy_shape_len):
-            validator.check(f'dy_shape[{i}]', dy_shape[i], f'x_shape[{i}]', x_shape[i], Rel.LE, self.name)
-            validator.check(f'dy_shape[{i}]', dy_shape[i], f'size_shape[{i}]', size_value[i], Rel.EQ, self.name)
+        if (size_value is not None) and (-1 not in x_shape):
+            for i in range(dy_shape_len):
+                validator.check(f'dy_shape[{i}]', dy_shape[i], f'x_shape[{i}]', x_shape[i], Rel.LE, self.name)
+                validator.check(f'dy_shape[{i}]', dy_shape[i], f'size_shape[{i}]', size_value[i], Rel.EQ, self.name)
+
+        if 'max_shape' in x:
+            max_shape = x['max_shape']
+            min_shape = x['min_shape']
+        else:
+            max_shape = [1] * dy_shape_len
+            min_shape = [1] * dy_shape_len
         return {'shape': x_shape,
                 'dtype': x['dtype'],
-                'value': None}
+                'value': None,
+                'max_shape': max_shape,
+                'min_shape': min_shape}
 
 
 class NLLLossGrad(PrimitiveWithInfer):
