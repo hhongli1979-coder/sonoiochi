@@ -2336,6 +2336,11 @@ test_case_nn_ops = [
                         Tensor(np.array([[0.3, 0.2], [0.4, 0.1]]).astype(np.float32)),
                         Tensor(0.99, mstype.float32)],
         'skip': ['backward']}),
+    ('GridSampler2D', {
+        'block': P.GridSampler2D(interpolation_mode='bilinear', padding_mode='zeros', align_corners=False),
+        'desc_inputs': [Tensor(np.arange(16).reshape((2, 2, 2, 2)).astype(np.float16)),
+                        Tensor(np.arange(-9, 9, 0.5).reshape((2, 3, 3, 2)).astype(np.float16))],
+        'skip': ['backward']}),
 ]
 
 test_case_array_ops = [
