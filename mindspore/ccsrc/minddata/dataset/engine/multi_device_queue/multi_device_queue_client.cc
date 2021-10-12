@@ -39,9 +39,9 @@ Status MultiDeviceQueueClient::Builder::SanityCheck() {
   CHECK_FAIL_RETURN_SYNTAX_ERROR(port_ <= kMaxLegalPort,
                                  "Port " + std::to_string(port_) + " must be in range (1025..65535).");
   CHECK_FAIL_RETURN_SYNTAX_ERROR(hostname_ == "127.0.0.1", "client has to be on the same host with server.");
-  CHECK_FAIL_RETURN_UNEXPECTED(device_id_ >= 0, "Device id " + std::to_string(device_id_) + "must be in range (0..8).");
-  CHECK_FAIL_RETURN_UNEXPECTED(device_id_ <= 8, "Device id " + std::to_string(device_id_) + "must be in range (0..8).");
-  CHECK_FAIL_RETURN_SYNTAX_ERROR(!queue_name_.empty(), "queuename must not be empty.");
+  CHECK_FAIL_RETURN_UNEXPECTED(device_id_ >= 0, "Device id " + std::to_string(device_id_) + "must be in range [0..7].");
+  CHECK_FAIL_RETURN_UNEXPECTED(device_id_ <= 7, "Device id " + std::to_string(device_id_) + "must be in range [0..7].");
+  CHECK_FAIL_RETURN_SYNTAX_ERROR(!queue_name_.empty(), "queue name must not be empty.");
 
   return Status::OK();
 }

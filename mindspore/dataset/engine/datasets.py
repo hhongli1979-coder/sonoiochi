@@ -3196,7 +3196,7 @@ class TransferDataset(Dataset):
 
     Raises:
         TypeError: If device_type is empty.
-        ValueError: If device_type is not 'Ascend', 'GPU' or 'CPU'.
+        ValueError: If device_type is not 'Ascend'.
         RuntimeError: If dataset is unknown.
     """
 
@@ -3292,7 +3292,7 @@ class MPTransferDataset(Dataset):
         self.device_id = device_id
         self.num_devices = num_devices
         self.queue_name = str(uuid.uuid1())
-        self.device_type = context.get_context("device_target") if context else "CPU"
+        self.device_type = context.get_context("device_target") if context else "Ascend"
 
         self._send_epoch_end = replace_none(send_epoch_end, True)
         self._create_data_info_queue = create_data_info_queue
@@ -3392,22 +3392,18 @@ def train_on_multiple_devices(model, devices, epoch, train_dataset, callbacks=No
         Args:
             model: the model (should be an instance of mindspore.train.Model).
             devices (list): a list of integers representing device ids.
-            epoch (int): Generally, total number of iterations on the data per epoch.
-                         When dataset_sink_mode is set to true and sink_size>0, each epoch sink sink_size
-                         steps on the data instead of total number of iterations.
-            train_dataset (Dataset): A training dataset iterator. If there is no
-                                     loss_fn, a tuple with multiple data (data1, data2, data3, ...) should be
-                                     returned and passed to the network. Otherwise, a tuple (data, label) should
-                                     be returned. The data and label would be passed to the network and loss
-                                     function respectively.
-            callbacks (Optional[list[Callback], Callback]): List of callback objects or callback object,
-                                                            which should be executed while training.
-                                                            (Default=None).
-            sink_size (int, optional): Control the amount of data in each sink.
-                             If sink_size = -1, sink the complete dataset for each epoch.
-                             If sink_size > 0, sink sink_size data for each epoch.
-                             If dataset_sink_mode is False, set sink_size as invalid.
-                             (Default=-1).
+            epoch (int): Generally, total number of iterations on the data per epoch. When dataset_sink_mode is set
+                to true and sink_size>0, each epoch sink sink_size steps on the data instead of total number of
+                iterations.
+            train_dataset (Dataset): A training dataset iterator. If there is no loss_fn, a tuple with multiple data
+                (data1, data2, data3, ...) should be returned and passed to the network. Otherwise, a tuple (data,
+                label) should be returned. The data and label would be passed to the network and loss function
+                respectively.
+            callbacks (Optional[list[Callback], Callback]): List of callback objects or callback object, which should
+                be executed while training. (Default=None).
+            sink_size (int, optional): Control the amount of data in each sink. If sink_size = -1, sink the complete
+                dataset for each epoch. If sink_size > 0, sink sink_size data for each epoch. If dataset_sink_mode is
+                False, set sink_size as invalid. (Default=-1).
     """
     num_devices = len(devices)
     q_list = []
@@ -3514,7 +3510,7 @@ class MultiTransferDataset(Dataset):
         super().__init__(children=input_dataset)
         self.device_ids = device_ids
         self.queue_names = queue_names
-        self.device_types = ["Ascend"] * len(device_ids)  # context.get_context("device_target") if context else "CPU"
+        self.device_types = [context.get_context("device_target") if context else "Ascend"] * len(device_ids)
         self._send_epoch_end = replace_none(send_epoch_end, True)
         self._to_device = None
 
@@ -3690,7 +3686,8 @@ class ImageFolderDataset(MappableDataset):
         >>> dataset = ds.ImageFolderDataset(dataset_dir=image_folder_dataset_dir,
         ...                                 class_indexing={"cat":0, "dog":1})
         >>>
-        >>> # 3) Read all samples (image files) in image_folder_dataset_dir with extensions .JPEG and .png (case sensitive)
+        >>> # 3) Read all samples (image files) in image_folder_dataset_dir with extensions .JPEG and .png (case
+        sensitive)
         >>> dataset = ds.ImageFolderDataset(dataset_dir=image_folder_dataset_dir,
         ...                                 extensions=[".JPEG", ".png"])
 

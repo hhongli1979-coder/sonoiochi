@@ -41,8 +41,7 @@ MultiDeviceQueueOp::MultiDeviceQueueOp(std::vector<std::string> channel_names, s
       total_batch_(total_batch),
       stop_send_(false),
       send_finished_(false),
-      first_push_flag_(false),
-      workers_info_queue_(nullptr) {
+      first_push_flag_(false) {
   ascend_keep_waiting_ = true;
 
   // Set executable's permission.

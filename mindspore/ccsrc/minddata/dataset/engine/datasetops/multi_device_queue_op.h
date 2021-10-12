@@ -45,9 +45,6 @@ namespace dataset {
 
 class MultiDeviceQueueOp : public PipelineOp {
  public:
-  static const uint32_t INVALID_HANDLE = 0xffffffffUL;
-  static const uint32_t WAIT_TIME = 5;
-
   enum class DeviceType { Ascend = 0, GPU = 1, CPU = 2 };
 
   //  Name: constructor
@@ -114,23 +111,20 @@ class MultiDeviceQueueOp : public PipelineOp {
   Status WorkerSendRowToTdt();
   bool ascend_keep_waiting_;
   std::vector<std::shared_ptr<MDQClientHandle>> client_handles_;
-  std::unique_ptr<ChildIterator> child_iterator_;  //
-  std::vector<std::string> channel_names_;         //
-  std::vector<DeviceType> device_types_;           // all will be 'ascend for now
-  const std::vector<int32_t> device_ids_;          //
-  const int32_t prefetch_size_;                    // needed once
-  const bool send_epoch_end_;                      // same among all
-  bool stop_send_;                                 // stop sending stuff to queue
-  int32_t total_batch_;                            // will remain same in all ops
-  bool send_finished_;                             // a flag to show if we have sent everything to the queue
+  std::unique_ptr<ChildIterator> child_iterator_;
+  std::vector<std::string> channel_names_;
+  std::vector<DeviceType> device_types_;  // all will be 'ascend' for now
+  const int32_t prefetch_size_;
+  const bool send_epoch_end_;
+  bool stop_send_;  // stop sending stuff to queue
+  int32_t total_batch_;
+  bool send_finished_;  // a flag to show if we have sent everything to the queue
 #ifdef ENABLE_DUMP_IR
   std::shared_ptr<MDChannelInfo> md_channel_info_;
 #endif
 
-  std::unique_ptr<Queue<std::tuple<size_t, std::shared_ptr<TensorRow>>>>
-    workers_info_queue_;  // queue containing data for worker threads (device_index, tensorRow)
 #ifdef ENABLE_TDTQUE
-  std::vector<std::shared_ptr<TdtPlugin>> tdtInstancePtrs_;  //
+  std::vector<std::shared_ptr<TdtPlugin>> tdtInstancePtrs_;
 #endif
   bool first_push_flag_;  // default: false, when first push, it will be true
 };
