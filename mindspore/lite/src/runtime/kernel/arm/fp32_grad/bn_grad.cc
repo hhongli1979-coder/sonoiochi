@@ -132,7 +132,7 @@ int BNGradCPUKernel::Execute(int task_id) {
       break;
     }
     case 2: {
-      backwardP2(x + task_id * stride * channels, yt + task_id * stride * channels, save_mean, save_var, dbias, dscale,
+      backwardP2(x + task_id * stride * channels, yt + task_id * stride * channels, save_mean, save_var, dscale, dbias,
                  scale, count, total, channels, dx + task_id * stride * channels);
       break;
     }
