@@ -20,7 +20,7 @@ import mindspore.context as context
 from ..._checkparam import Validator as validator
 from ..._checkparam import Rel
 from ...common import dtype as mstype
-from ..primitive import prim_attr_register, PrimitiveWithInfer
+from ..primitive import prim_attr_register, PrimitiveWithInfer, Primitive
 
 
 class BufferSample(PrimitiveWithInfer):
@@ -315,3 +315,236 @@ class BufferGetItem(PrimitiveWithInfer):
         validator.check_type_name("head type", head_type, (mstype.int32), self.name)
         validator.check_type_name("index type", index_type, (mstype.int64, mstype.int32), self.name)
         return tuple(self._buffer_dtype)
+
+
+
+class TensorArrayCreate(PrimitiveWithInfer):
+    r"""
+    TensorArrayCreate used to create a TensorArray and return an unique handle.
+
+    Args:
+        dtype (mindspore.dtype): the data type in the TensorArray.
+        element_shape (List[int]): the shape of each tensor in a TensorArray.
+
+    Inputs:
+        None.
+
+    Outputs:
+        - **output** (Tensor) - an unique handle binded to the TensorArray.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import mindspore.ops as ops
+        >>> create_op = ops.TensorArrayCreate(mindspore.int32, ())
+        >>> handle = create_op()
+        >>> print(handle)
+        0
+    """
+    @prim_attr_register
+    def __init__(self, dtype, element_shape):
+        self.add_prim_attr('dtype', dtype)
+        self.add_prim_attr('element_shape', element_shape)
+        self.add_prim_attr('side_effect_mem', True)
+
+    def infer_shape(self):
+        return [1]
+
+    def infer_dtype(self):
+        return mstype.int64
+
+class TensorArrayWrite(PrimitiveWithInfer):
+    r"""
+    TensorArrayWrite used to write tensor into a created TensorArray.
+
+    Args:
+        handle (mindspore.int64): The handle pointed to the TensorArray.
+
+    Inputs:
+        - **index** (Tensor[int64]) - The position to write.
+        - **value** (Tensor) - The value to add into the TensorArray.
+
+    Outputs:
+        None.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import mindspore.ops as ops
+        >>> create_op = ops.TensorArrayCreate(mindspore.int32, ())
+        >>> handle = create_op()
+        >>> write_op = ops.TensorArrayWrite(handle)
+        >>> write_op.write(0, 1)
+    """
+    @prim_attr_register
+    def __init__(self, handle):
+        self.add_prim_attr('handle', handle)
+        self.add_prim_attr('side_effect_mem', True)
+
+    def infer_shape(self, index_shape, value_shape):
+        return [1]
+
+    def infer_dtype(self, index_type, value_type):
+        return mstype.int64
+
+class TensorArrayRead(PrimitiveWithInfer):
+    r"""
+    TensorArrayRead used to read tensor from a created TensorArray by the given index.
+
+    Args:
+        dtype (mindspore.dtype): the data type in the TensorArray.
+        element_shape (List[int]): the shape of each tensor in a TensorArray.
+        handle (mindspore.int64): The handle pointed to the TensorArray.
+
+    Inputs:
+        - **index** (Tensor[int64]) - The position to read.
+
+    Outputs:
+        - **output** (Tensor) - the value in position index.
+  
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import mindspore.ops as ops
+        >>> create_op = ops.TensorArrayCreate(mindspore.int32, ())
+        >>> handle = create_op()
+        >>> write_op = ops.TensorArrayWrite(handle)
+        >>> write_op.write(0, 1)
+        >>> read_op = ops.TensorArrayRead(mindspore.int32, (), handle)
+        >>> ans = read_op(0)
+        >>> print(ans)
+        1
+    """
+    @prim_attr_register
+    def __init__(self, dtype, element_shape, handle):
+        self.add_prim_attr('dtype', dtype)
+        self.add_prim_attr('element_shape', element_shape)
+        self.add_prim_attr('handle', handle)
+        self.add_prim_attr('side_effect_mem', True)
+        self.dtype = dtype
+        self.shape = element_shape
+
+    def infer_shape(self, index_shape):
+        return self.shape
+
+    def infer_dtype(self, index_type):
+        return self.dtype
+
+class TensorArrayClose(PrimitiveWithInfer):
+    r"""
+    TensorArrayClose used to close the created TensorArray. The resources in TensorArray will be deleted.
+
+    Args:
+        handle (mindspore.int64): The handle pointed to the TensorArray.
+
+    Inputs:
+        None.
+
+    Outputs:
+        None.
+  
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import mindspore.ops as ops
+        >>> create_op = ops.TensorArrayCreate(mindspore.int32, ())
+        >>> handle = create_op()
+        >>> close_op = ops.TensorArrayClose(handle)
+        >>> close_op()
+    """
+    @prim_attr_register
+    def __init__(self, handle):
+        self.add_prim_attr('handle', handle)
+        self.add_prim_attr('side_effect_mem', True)
+
+    def infer_shape(self):
+        return [1]
+
+    def infer_dtype(self):
+        return mstype.int64
+
+class TensorArrayClear(PrimitiveWithInfer):
+    r"""
+    TensorArrayClear used to reset the created TensorArray. The instance of TensorArray is still aviliable.
+
+    Args:
+        handle (mindspore.int64): The handle pointed to the TensorArray.
+
+    Inputs:
+        None.
+
+    Outputs:
+        None.
+  
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import mindspore.ops as ops
+        >>> create_op = ops.TensorArrayCreate(mindspore.int32, ())
+        >>> handle = create_op()
+        >>> clear_op = ops.TensorArrayClear(handle)
+        >>> clear_op()
+    """
+    @prim_attr_register
+    def __init__(self, handle):
+        self.add_prim_attr('handle', handle)
+        self.add_prim_attr('side_effect_mem', True)
+
+    def infer_shape(self):
+        return [1]
+
+    def infer_dtype(self):
+        return mstype.int64
+
+class TensorArrayStack(Primitive):
+    r"""
+    TensorArrayStack used to stack the tensors in a created TensorArray into one tensor.
+
+    Args:
+        dtype (mindspore.dtype): the data type in the TensorArray.
+        element_shape (List[int]): the shape of each tensor in a TensorArray.
+        handle (mindspore.int64): The handle pointed to the TensorArray.
+
+    Inputs:
+        None.
+
+    Outputs:
+        - **output** (Tensor) - the stacked value from the TensorArray.
+  
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import mindspore.ops as ops
+        >>> create_op = ops.TensorArrayCreate(mindspore.int32, ())
+        >>> handle = create_op()
+        >>> write_op = ops.TensorArrayWrite(handle)
+        >>> write_op.write(0, 1)
+        >>> write_op.write(1, 2)
+        >>> stack_op = ops.TensorArrayStack(mindspore.int32, (), handle)
+        >>> ans = stack_op(0)
+        >>> print(ans)
+        [1 2]
+    """
+    @prim_attr_register
+    def __init__(self, dtype, element_shape, handle):
+        """Initialize TensorArrayStack"""
+        self.init_prim_io_names(inputs=[''], outputs=['output'])
+        self.add_prim_attr('dtype', dtype)
+        self.add_prim_attr('element_shape', element_shape)
+        self.add_prim_attr('max_element', 10000)
+        self.add_prim_attr('handle', handle)
+        self.add_prim_attr('is_dynamic_shape', True)
+        self.add_prim_attr('side_effect_mem', True)
+

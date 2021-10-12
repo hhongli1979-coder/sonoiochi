@@ -119,7 +119,8 @@ from .sponge_update_ops import (ConstrainForceCycleWithVirial, RefreshUintCrd, L
                                 PMEExcludedForceUpdate, LJForceWithVirialEnergyUpdate,
                                 Dihedral14ForceWithAtomEnergyVirial, PMEEnergyUpdate,
                                 ConstrainForceVirial, ConstrainForce, Constrain)
-from .rl_ops import (BufferAppend, BufferGetItem, BufferSample)
+from .rl_ops import (BufferAppend, BufferGetItem, BufferSample, TensorArrayCreate, TensorArrayWrite,
+                     TensorArrayRead, TensorArrayClose, TensorArrayStack, TensorArrayClear)
 from ._inner_ops import (MatmulDDS, DSDMatmul, NonZero)
 
 __all__ = [
@@ -478,9 +479,6 @@ __all__ = [
     "IFFT3D",
     "HShrink",
     "PyFunc",
-    "BufferAppend",
-    "BufferGetItem",
-    "BufferSample",
     "Erfinv",
     "Conj",
     "Real",
@@ -552,6 +550,18 @@ __sponge__ = [
     "ConstrainForceVirial",
     "ConstrainForce",
     "Constrain",
+]
+
+__rl__ = [
+    "BufferAppend",
+    "BufferGetItem",
+    "BufferSample",
+    "TensorArrayCreate",
+    "TensorArrayWrite",
+    "TensorArrayRead",
+    "TensorArrayClose",
+    "TensorArrayStack",
+    "TensorArrayClear"
 ]
 
 __all__.extend(__sponge__)
