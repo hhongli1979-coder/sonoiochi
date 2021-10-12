@@ -21,11 +21,9 @@
 #include <string>
 #include <cstring>
 #include <iostream>
-#ifdef OFFLINE_DBG_MODE
-#include "debugger/offline_debug/offline_logger.h"
-#else
-#include "ir/tensor.h"
 #include "mindspore/core/utils/log_adapter.h"
+#ifdef ONLINE_DBG_MODE
+#include "ir/tensor.h"
 #endif
 
 #ifdef ONLINE_DBG_MODE
@@ -213,39 +211,39 @@ class TensorData {
 
   void SetSlot(size_t slot) { this->slot_ = slot; }
 
-  char *GetDataPtr() const { return this->data_ptr_; }
+  const char *GetDataPtr() const { return this->data_ptr_; }
 
   void SetDataPtr(char *data_ptr) { this->data_ptr_ = data_ptr; }
 
   uint32_t GetNumElements() { return size_ / data_type_size_; }
 
-  uint64_t GetByteSize() const { return this->size_; }
+  const uint64_t GetByteSize() const { return this->size_; }
 
   void SetByteSize(uint64_t size) { this->size_ = size; }
 
-  std::vector<int64_t> GetShape() const { return this->shape_; }
+  const std::vector<int64_t> GetShape() const { return this->shape_; }
 
   void SetShape(std::vector<int64_t> shape) { this->shape_ = shape; }
 
-  unsigned int GetIteration() const { return this->iteration_; }
+  const unsigned int GetIteration() const { return this->iteration_; }
 
   void SetIteration(unsigned int iteration) { this->iteration_ = iteration; }
 
-  unsigned int GetDeviceId() const { return this->device_id_; }
+  const unsigned int GetDeviceId() const { return this->device_id_; }
 
   void SetDeviceId(unsigned int device_id) { this->device_id_ = device_id; }
 
-  unsigned int GetRootGraphId() const { return this->root_graph_id_; }
+  const unsigned int GetRootGraphId() const { return this->root_graph_id_; }
 
   void SetRootGraphId(unsigned int root_graph_id) { this->root_graph_id_ = root_graph_id; }
 
-  DbgDataType GetType() const { return this->data_type_; }
+  const DbgDataType GetType() const { return this->data_type_; }
 
   void SetType(unsigned int type) { ConvertMsToDbgType(type); }
 
   void SetType(std::string type_name) { ConvertStringToDbgType(type_name); }
 
-  bool GetIsOutput() const { return this->is_output_; }
+  const bool GetIsOutput() const { return this->is_output_; }
 
   void SetIsOutput(bool is_output) { this->is_output_ = is_output; }
 
