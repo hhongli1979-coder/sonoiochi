@@ -35,7 +35,6 @@ using mindspore::schema::PrimitiveType_BatchNormGrad;
 
 namespace mindspore::kernel {
 namespace {
-constexpr int kWsMultiplier = 2;
 constexpr int kMaxTaskNum = 3;
 constexpr int kNumInputDim2 = 2;
 constexpr int kNumInputDim4 = 4;

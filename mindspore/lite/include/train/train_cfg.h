@@ -16,6 +16,7 @@
 #ifndef MINDSPORE_LITE_INCLUDE_TRAIN_TRAIN_CFG_H_
 #define MINDSPORE_LITE_INCLUDE_TRAIN_TRAIN_CFG_H_
 #include <string>
+#include <vector>
 
 namespace mindspore {
 namespace lite {
