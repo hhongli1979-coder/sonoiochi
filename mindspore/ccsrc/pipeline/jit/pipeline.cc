@@ -730,8 +730,6 @@ bool GraphExecutorPy::CompileInner(const py::object &source_obj, const py::tuple
     MS_LOG(ERROR) << "The source object to compile should not be None.";
     return false;
   }
-  // Check if the args of function or net is valid.
-  CheckArgsValid(args);
 
   auto phase = py::cast<std::string>(phase_obj);
   MS_LOG(INFO) << "Start compiling, phase: " << phase;
