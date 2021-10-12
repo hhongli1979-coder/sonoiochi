@@ -2329,7 +2329,7 @@ class Log1p(Primitive):
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
 
 
-class Erf(PrimitiveWithInfer):
+class Erf(Primitive):
     r"""
     Computes the Gauss error function of `x` element-wise.
 
@@ -2361,17 +2361,11 @@ class Erf(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize Erf"""
-        self.init_prim_io_names(inputs=['x'], outputs=['y'])
-
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid("x", x_dtype, [mstype.float16, mstype.float32], self.name)
-        return x_dtype
+        self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
 
-class Erfc(PrimitiveWithInfer):
+
+class Erfc(Primitive):
     r"""
     Computes the complementary error function of `x` element-wise.
 
@@ -2403,14 +2397,7 @@ class Erfc(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize Erfc"""
-        self.init_prim_io_names(inputs=['x'], outputs=['y'])
-
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_type):
-        validator.check_tensor_dtype_valid("x", x_type, [mstype.float16, mstype.float32], self.name)
-        return x_type
+        self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
 
 class Minimum(_MathBinaryOp):
