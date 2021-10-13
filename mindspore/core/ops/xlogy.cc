@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,7 +22,7 @@
 
 
 #include "ops/xlogy.h"
-#include "./utils/check_convert_utils.h"
+#include "../utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
 #include "ops/op_utils.h"
 
@@ -59,7 +59,7 @@ namespace{
         (void)CheckAndConverUtils::CheckInteger("input number",SizeToLong(input_args.size()), kEqual, input_num, prim_name);
         MS_EXCEPTION_IF_NULL(input_args[0]);
         auto x = CheckAndConverUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
-        auto y = CheckAndConverUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 1)
+        auto y = CheckAndConverUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 1);
         (void)abstract::CheckDtypeSame(prim_name, x, y);
         auto z_type = input_args[0]->BuildType();
         MS_EXCEPTION_IF_NULL(z_type);
