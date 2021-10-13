@@ -171,12 +171,14 @@ int OpenCLKernel::PreProcess() {
       ret = GetImageSize(i, &img_size);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "GetImageSize failed";
+        std::cout << "GetImageSize failed" << std::endl;
         return ret;
       }
       auto data_ptr =
         output->allocator()->Malloc(img_size.width, img_size.height, static_cast<enum DataType>(output->data_type()));
       if (data_ptr == nullptr) {
         MS_LOG(ERROR) << "Malloc data failed";
+        std::cout << "Malloc data failed" << std::endl;
         return RET_ERROR;
       }
       output->set_data(data_ptr);

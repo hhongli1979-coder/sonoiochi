@@ -51,6 +51,10 @@ class MS_API Benchmark : public BenchmarkBase {
   // call GenerateRandomData to fill inputTensors
   int GenerateInputData() override;
 
+  int GenerateInputGLTexture();
+
+  int LoadInputGLTexture();
+
   int ReadInputFile() override;
 
   int ReadTensorData(std::ifstream &in_file_stream, const std::string &tensor_name,

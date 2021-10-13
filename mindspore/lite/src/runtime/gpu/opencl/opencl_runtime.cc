@@ -16,7 +16,7 @@
 
 #include "src/runtime/gpu/opencl/opencl_runtime.h"
 #include <dlfcn.h>
-#ifdef SHARING_MEM_WITH_OPENGL
+#ifdef ENABLE_OPENGL_TEXTURE
 #include <EGL/egl.h>
 #endif
 #include <vector>
@@ -174,17 +174,22 @@ int OpenCLRuntime::InitGPUDevice(std::vector<cl::Platform> *platforms) {
 int OpenCLRuntime::InitQueue(std::vector<cl::Platform> *platforms) {
   MS_ASSERT(platforms);
   cl_int ret = 0;
-#if defined(SHARING_MEM_WITH_OPENGL) && defined(CL_HPP_TARGET_OPENCL_VERSION) && (CL_HPP_TARGET_OPENCL_VERSION >= 120)
-  // create context from glcontext
-  MS_LOG(INFO) << "Create special opencl context to share with OpenGL";
-  cl_context_properties context_prop[] = {CL_GL_CONTEXT_KHR, (cl_context_properties)eglGetCurrentContext(),
-                                          CL_EGL_DISPLAY_KHR, (cl_context_properties)eglGetCurrentDisplay(), 0};
-  context_ = new (std::nothrow) cl::Context(std::vector<cl::Device>{*device_}, context_prop, nullptr, nullptr, &ret);
-  if (context_ == nullptr || ret != CL_SUCCESS) {
-    MS_LOG(ERROR) << "Create special OpenCL context failed, Create common OpenCL context then.";
-    if (context_ != nullptr) {
-      delete context_;
+#if defined(ENABLE_OPENGL_TEXTURE) && defined(CL_HPP_TARGET_OPENCL_VERSION) && (CL_HPP_TARGET_OPENCL_VERSION >= 120)
+  if (this->GetGLMemEnable()) {
+    // create context from glcontext
+    MS_LOG(INFO) << "Create special opencl context to share with OpenGL";
+    cl_context_properties context_prop[] = {CL_GL_CONTEXT_KHR, (cl_context_properties)eglGetCurrentContext(),
+                                            CL_EGL_DISPLAY_KHR, (cl_context_properties)eglGetCurrentDisplay(), 0};
+    context_ = new (std::nothrow) cl::Context(std::vector<cl::Device>{*device_}, context_prop, nullptr, nullptr, &ret);
+    if (context_ == nullptr || ret != CL_SUCCESS) {
+      MS_LOG(ERROR) << "Create special OpenCL context failed, The device unspport Sharing";
+      this->sharing_mem_with_gl_ = false;
+      if (context_ != nullptr) {
+        delete context_;
+      }
+      return RET_ERROR;
     }
+  } else {
     context_ = new (std::nothrow) cl::Context(std::vector<cl::Device>{*device_}, nullptr, nullptr, nullptr, &ret);
     if (context_ == nullptr) {
       delete device_;
@@ -193,22 +198,23 @@ int OpenCLRuntime::InitQueue(std::vector<cl::Platform> *platforms) {
     }
   }
 #else
-  MS_LOG(INFO) << "Create common opencl context";
+
+    MS_LOG(INFO) << "Create common opencl context";
 #ifdef Debug
-  std::vector<cl_context_properties> ctx_properties = {CL_CONTEXT_PLATFORM,
-                                                       (cl_context_properties)(*platforms)[0](),
-                                                       CL_PRINTF_CALLBACK_ARM,
-                                                       (cl_context_properties)printf_callback,
-                                                       CL_PRINTF_BUFFERSIZE_ARM,
-                                                       0x1000000,
-                                                       0};
-  context_ =
-    new (std::nothrow) cl::Context(std::vector<cl::Device>{*device_}, ctx_properties.data(), nullptr, nullptr, &ret);
-  if (context_ == nullptr || ret != CL_SUCCESS) {
-    context_ = new (std::nothrow) cl::Context(std::vector<cl::Device>{*device_}, nullptr, nullptr, nullptr, &ret);
-  }
+    std::vector<cl_context_properties> ctx_properties = {CL_CONTEXT_PLATFORM,
+                                                         (cl_context_properties)(*platforms)[0](),
+                                                         CL_PRINTF_CALLBACK_ARM,
+                                                         (cl_context_properties)printf_callback,
+                                                         CL_PRINTF_BUFFERSIZE_ARM,
+                                                         0x1000000,
+                                                         0};
+    context_ =
+      new (std::nothrow) cl::Context(std::vector<cl::Device>{*device_}, ctx_properties.data(), nullptr, nullptr, &ret);
+    if (context_ == nullptr || ret != CL_SUCCESS) {
+      context_ = new (std::nothrow) cl::Context(std::vector<cl::Device>{*device_}, nullptr, nullptr, nullptr, &ret);
+    }
 #else
-  context_ = new (std::nothrow) cl::Context(std::vector<cl::Device>{*device_}, nullptr, nullptr, nullptr, &ret);
+    context_ = new (std::nothrow) cl::Context(std::vector<cl::Device>{*device_}, nullptr, nullptr, nullptr, &ret);
 #endif
 #endif
   if (context_ == nullptr || ret != CL_SUCCESS) {
@@ -378,10 +384,17 @@ GpuInfo OpenCLRuntime::GetGpuInfo() { return gpu_info_; }
 
 bool OpenCLRuntime::GetFp16Enable() const { return fp16_enable_; }
 
+bool OpenCLRuntime::GetGLMemEnable() const { return sharing_mem_with_gl_; }
+
 // if support fp16, set fp16 will success.
 bool OpenCLRuntime::SetFp16Enable(bool enable) {
   fp16_enable_ = enable && support_fp16_;
   return fp16_enable_ == enable;
+}
+
+bool OpenCLRuntime::SetGLMemEnable(bool enable){
+  sharing_mem_with_gl_ = enable;
+  return sharing_mem_with_gl_ == enable;
 }
 
 int OpenCLRuntime::BuildKernel(const cl::Kernel &kernel, const std::string &program_name,

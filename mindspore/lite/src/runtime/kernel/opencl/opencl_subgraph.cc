@@ -20,9 +20,11 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <utility>
 #include "src/runtime/gpu/opencl/opencl_executor.h"
 #include "src/runtime/kernel/opencl/utils.h"
 #include "src/runtime/kernel/opencl/kernel/to_format.h"
+#include "src/runtime/kernel/opencl/kernel/gl_to_cl.h"
 #include "include/errorcode.h"
 #include "src/common/utils.h"
 #include "src/common/prim_inner.h"
@@ -164,13 +166,122 @@ int OpenCLSubGraph::GenToFormatOp(const std::vector<lite::Tensor *> &in_tensors,
   return RET_OK;
 }
 
+#ifdef ENABLE_OPENGL_TEXTURE
+int OpenCLSubGraph::GenGLToCLOp(const std::vector<lite::Tensor *> &in_tensors,
+                                  const std::vector<std::vector<kernel::LiteKernel *>> &in_kernels,
+                                  std::vector<lite::Tensor *> *out_tensors,
+                                  std::vector<OpenGLTexture2DToOpenCLParameter *> *out_parameters,
+                                  std::vector<LiteKernel *> *out_convert_ops, MemType mem_type) {
+  std::cout << "--------------- start GenGLToCLOp ----------" << std::endl;
+  MS_ASSERT(out_tensors);
+  MS_ASSERT(out_parameters);
+  MS_ASSERT(out_convert_ops);
+  out_tensors->clear();
+  out_parameters->clear();
+  out_convert_ops->clear();
+  std::vector<std::vector<kernel::LiteKernel *>> loop_kernels;
+  if (mem_type == MemType::BUF) {
+    GetKernelFromToTensor(in_tensors, nodes_, &loop_kernels, true);
+  }
+
+  for (size_t i = 0; i < in_tensors.size(); ++i) {
+    auto *in_tensor = in_tensors.at(i);
+    auto *new_tensor = new (std::nothrow)
+      lite::Tensor(in_tensor->data_type(), in_tensor->shape(), in_tensor->format(), lite::Tensor::GL_TEXTURE);
+    MS_ASSERT(new_tensor);
+    if (new_tensor == nullptr) {
+      MS_LOG(ERROR) << "OpenCLSubGraph new tensor failed!";
+      return RET_ERROR;
+    }
+    for (const auto &param : in_tensor->quant_params()) {
+      new_tensor->AddQuantParam(param);
+    }
+
+    out_tensors->emplace_back(new_tensor);
+    KernelKey desc{kGPU, kNumberTypeGLInt, lite::PRIM_GLTEXTURE_OPENCL};
+    auto *parameter = static_cast<OpenGLTexture2DToOpenCLParameter *>(malloc(sizeof(OpenGLTexture2DToOpenCLParameter)));
+    MS_ASSERT(parameter);
+    if (parameter == nullptr) {
+      MS_LOG(ERROR) << "OpenCLSubGraph new parameter failed!";
+      delete new_tensor;
+      new_tensor = nullptr;
+      return RET_ERROR;
+    }
+
+    parameter->op_parameter.is_zero_shape_ = false;
+    parameter->op_parameter.type_ = lite::PRIM_GLTEXTURE_OPENCL;
+    parameter->out_mem_type = mem_type;
+    out_parameters->emplace_back(parameter);
+    InnerKernel *in_convert_op_inner = nullptr;
+    if (mem_type == MemType::IMG) {
+      in_convert_op_inner = OpenCLKernelCreator<GLToCLOpenCLKernel>(
+        {in_tensor}, {new_tensor}, reinterpret_cast<OpParameter *>(parameter), this->Context(), desc);
+    } else {
+      in_convert_op_inner = OpenCLKernelCreator<GLToCLOpenCLKernel>(
+        {new_tensor}, {in_tensor}, reinterpret_cast<OpParameter *>(parameter), this->Context(), desc);
+    }
+    MS_ASSERT(in_convert_op_inner);
+    if (in_convert_op_inner == nullptr ||
+        reinterpret_cast<GLToCLOpenCLKernel *>(in_convert_op_inner)->CheckSpecs() != RET_OK) {
+      MS_LOG(ERROR) << "OpenCLSubGraph create op failed!";
+      delete new_tensor;
+      new_tensor = nullptr;
+      free(parameter);
+      parameter = nullptr;
+      return RET_ERROR;
+    }
+    std::shared_ptr<kernel::Kernel> inner_convert_op(in_convert_op_inner);
+    auto *in_convert_op = new (std::nothrow) kernel::LiteKernel(inner_convert_op);
+    if (in_convert_op == nullptr) {
+      MS_LOG(ERROR) << "OpenCLSubGraph create op failed!";
+      delete new_tensor;
+      new_tensor = nullptr;
+      free(parameter);
+      parameter = nullptr;
+      return RET_ERROR;
+    }
+    static int index = 0;
+    in_convert_op->set_name("GLToCL_" + std::to_string(index++));
+
+    ReplaceOutTensorAndKernelToConvert(in_tensor, in_kernels.at(i), new_tensor, in_convert_op, mem_type);
+
+    // replace in_tensor of inner kernel which use out tensor
+    if (mem_type == MemType::BUF) {
+      for (auto &iv : loop_kernels[i]) {
+        MS_ASSERT(iv);
+        auto tensors = iv->in_tensors();
+        auto jv = std::find(tensors.begin(), tensors.end(), in_tensors.at(i));
+        if (jv != tensors.end()) {
+          *jv = new_tensor;
+          iv->set_in_tensors(tensors);
+        }
+      }
+    }
+
+    out_convert_ops->emplace_back(in_convert_op);
+  }
+  return RET_OK;
+}
+#endif
+
 int OpenCLSubGraph::InsertOpsPass() {
   GetInOutNodes();
 
   std::vector<std::vector<kernel::LiteKernel *>> from_kernels_;
   GetKernelFromToTensor(in_tensors(), in_nodes_, &from_kernels_, true);
-  int ret =
+  int ret = 0;
+#ifdef ENABLE_OPENGL_TEXTURE
+  if(this->GetOpenGLSharingMem() == true){
+    std::cout << "opencl subgraph GetOpenGLSharingMem: " << this->GetOpenGLSharingMem() << std::endl;
+    ret = GenGLToCLOp(in_tensors(), from_kernels_, &in_convert_tensors_, &gl_in_parameters_, &in_convert_ops_, MemType::IMG);
+  } else{
+    ret =
+      GenToFormatOp(in_tensors(), from_kernels_, &in_convert_tensors_, &in_parameters_, &in_convert_ops_, MemType::IMG);
+  }
+#else
+  ret =
     GenToFormatOp(in_tensors(), from_kernels_, &in_convert_tensors_, &in_parameters_, &in_convert_ops_, MemType::IMG);
+#endif
   if (ret != RET_OK) {
     return ret;
   }
@@ -178,8 +289,20 @@ int OpenCLSubGraph::InsertOpsPass() {
 
   std::vector<std::vector<kernel::LiteKernel *>> to_kernels_;
   GetKernelFromToTensor(out_tensors(), out_nodes_, &to_kernels_, false);
+
+#if defined(ENABLE_OPENGL_TEXTURE)
+  if(this->GetOpenGLSharingMem()){
+    std::cout << "opencl subgraph GetOpenGLSharingMem: " << this->GetOpenGLSharingMem() << std::endl;
+    ret =
+      GenGLToCLOp(out_tensors(), from_kernels_, &in_convert_tensors_, &gl_out_parameters_, &out_convert_ops_, MemType::GLTexture);
+  } else{
+    ret =
+      GenToFormatOp(out_tensors(), from_kernels_, &in_convert_tensors_, &out_parameters_, &out_convert_ops_, MemType::BUF);
+  }
+#else
   ret =
     GenToFormatOp(out_tensors(), to_kernels_, &out_convert_tensors_, &out_parameters_, &out_convert_ops_, MemType::BUF);
+#endif
   if (ret != RET_OK) {
     return ret;
   }
@@ -301,6 +424,7 @@ void OpenCLSubGraph::GetInOutNodes() {
 }
 
 int OpenCLSubGraph::Prepare() {
+  std::cout << "------- start prepare opencl subgraph ----------" << std::endl;
   ocl_runtime_->SetFp16Enable(subgraph_type() == kGpuFp16SubGraph);
 
   for (const auto tensor : in_tensors()) {
@@ -314,11 +438,14 @@ int OpenCLSubGraph::Prepare() {
   executor_ = new (std::nothrow) lite::opencl::OpenCLExecutor();
   if (executor_ == nullptr) {
     MS_LOG(ERROR) << "Create OpenCLExecutor fail";
+    std::cout << "Create OpenCLExecutor fail" << std::endl;
     return RET_ERROR;
   }
+  std::cout << "Create OpenCLExecutor success" << std::endl;
   for (auto node : this->nodes_) {
     if (node == nullptr) {
       MS_LOG(ERROR) << "node in Subgraph is nullptr";
+      std::cout << "node in Subgraph is nullptr" << std::endl;
       return mindspore::lite::RET_NULL_PTR;
     }
     for (const auto tensor : node->out_tensors()) {
@@ -341,6 +468,7 @@ int OpenCLSubGraph::Prepare() {
       auto ret = node->Prepare();
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "prepare node " << node->name() << " failed";
+        std::cout << "prepare node " << node->name() << " failed" << std::endl;
         return ret;
       }
     }
@@ -351,6 +479,7 @@ int OpenCLSubGraph::Prepare() {
     auto ret = opencl_exec->RunOrTune(in_tensors(), out_tensors(), nodes_, nullptr, nullptr, true);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "Run opencl Tuning failed: " << ret;
+      std::cout << "Run opencl Tuning failed: " << ret << std::endl;
       return ret;
     }
   }
@@ -408,8 +537,10 @@ int OpenCLSubGraph::ReSize(bool interrupt) {
 }
 
 int OpenCLSubGraph::Execute() {
+  std::cout << "-------- start opencl subgraph executor ---------" << std::endl;
   if (executor_ == nullptr) {
     MS_LOG(ERROR) << "executor is nullptr";
+    std::cout << "executor is nullptr" << std::endl;
     return RET_ERROR;
   }
   int ret;
@@ -417,10 +548,12 @@ int OpenCLSubGraph::Execute() {
     MS_ASSERT(tensor);
     if (tensor->data() == nullptr) {
       MS_LOG(ERROR) << "OpenCL subgraph input tensor data is null";
+      std::cout << "OpenCL subgraph input tensor data is null" << std::endl;
       return RET_ERROR;
     }
     ret = allocator_->UnmapBuffer(tensor->data());
     if (ret != RET_OK) {
+      std::cout << "allocator UnmapBuffer failed" << std::endl;
       return ret;
     }
   }
@@ -428,18 +561,22 @@ int OpenCLSubGraph::Execute() {
   ret = executor_->Run(in_tensors(), out_tensors(), nodes_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Run opencl executor failed: " << ret;
+    std::cout << "Run opencl executor failed: " << ret << std::endl;
     return ret;
   }
   if (!ocl_runtime_->SyncCommandQueue()) {
     MS_LOG(ERROR) << "SyncCommandQueue failed.";
+    std::cout << "SyncCommandQueue failed." << std::endl;
     return RET_ERROR;
   }
   return RET_OK;
 }
 
 int OpenCLSubGraph::Execute(const KernelCallBack &before, const KernelCallBack &after) {
+  std::cout << "-------- start opencl subgraph executor KernelCallBack ---------" << std::endl;
   if (executor_ == nullptr) {
     MS_LOG(ERROR) << "executor is nullptr";
+    std::cout << "executor is nullptr" << std::endl;
     return RET_ERROR;
   }
   int ret;
@@ -447,21 +584,30 @@ int OpenCLSubGraph::Execute(const KernelCallBack &before, const KernelCallBack &
     MS_ASSERT(tensor);
     if (tensor->data() == nullptr) {
       MS_LOG(ERROR) << "OpenCL subgraph input tensor data is null";
+      std::cout << "OpenCL subgraph input tensor data is null" << std::endl;
       return RET_ERROR;
+    }
+    if(this->enable_sharing_mem_with_opengl_) {
+      break;
     }
     ret = allocator_->UnmapBuffer(tensor->data());
     if (ret != RET_OK) {
+      MS_LOG(ERROR) << "allocator UnmapBuffer failed" ;
+      std::cout << "allocator UnmapBuffer failed" << std::endl;
       return ret;
     }
   }
 
+  std::cout << "----- start opencl executor_-------" << std::endl;
   ret = executor_->Run(in_tensors(), out_tensors(), nodes_, before, after);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Run opencl executor failed: " << ret;
+    std::cout << "Run opencl executor failed: " << ret << std::endl;
     return ret;
   }
   if (!ocl_runtime_->SyncCommandQueue()) {
     MS_LOG(ERROR) << "SyncCommandQueue failed.";
+    std::cout << "SyncCommandQueue failed." << std::endl;
     return RET_ERROR;
   }
   return RET_OK;
