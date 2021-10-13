@@ -84,6 +84,7 @@ function run_pc() {
    --modelFile=${model_path} \
    --inDataFile="${in_folder}/${model_name}_input" \
    --expectedDataFile="${in_folder}/${model_name}_output" \
+   --exportFile=${export_file} \
    --layerCheckSum=false \
    --timeProfiling=false \
    --numThreads=${threads} \
@@ -96,9 +97,10 @@ enableFp16="false"
 save_inference=0
 inference=""
 loss_name=""
+export_file=""
 model_name_suffix="train"
 arch=arm64
-while getopts "fhi:t:pdve:m:Fol:wa" opt; do
+while getopts "fhi:t:pdve:m:Fol:waE" opt; do
     case ${opt} in
         e)
            epoch_num=${OPTARG}
@@ -159,6 +161,10 @@ while getopts "fhi:t:pdve:m:Fol:wa" opt; do
           device_id=MUN0218929013491
           echo "Run inference model"
           ;;  
+
+        E)
+          export_file=${base}/mindspore/lite/test/st/benchmark_train_test/${model_name}_tod
+          ;;
 
         ?)
             echo "unknown para"
