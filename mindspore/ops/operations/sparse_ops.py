@@ -21,7 +21,7 @@
 from ..._checkparam import Validator as validator
 from ...common import dtype as mstype
 from ..primitive import PrimitiveWithInfer, prim_attr_register
-
+from ...common import Tensor, SparseTensor
 
 class SparseToDense(PrimitiveWithInfer):
     """
@@ -150,7 +150,35 @@ class SparseTensorDenseMatmul(PrimitiveWithInfer):
         validator.check_value_type("adjoint_st", adjoint_st, [bool], self.name)
         validator.check_value_type("adjoint_dt", adjoint_dt, [bool], self.name)
 
-    def __infer__(self, indices, values, sparse_shape, dense):
+    def __infer__(self, p1, p2, p3=None, p4=None):
+        """
+        SparseTensorDenseMatmul accepts 2 different formats:
+        1. SparseTensorDenseMatmul()(sparse_tensor, dense_tensor)
+        2. SparseTensorDenseMatmul()(indices, values, sparse_shape, dense_tensor)
+        In case 1., sparse_tensor is built via SparseTensor() constructor, which
+        accepts indices, values, sparse_shape as input.
+
+        Therefore, SparseTensorDenseMatmul needs to accept 2 args, or 4 args, so
+        last 2 args are keyword args.
+        """
+        indices = None
+        values = None
+        sparse_shape = None
+        dense = None
+        # format 1: SparseTensorDenseMatmul()(sparse_tensor, dense_tensor)
+        if p3 is None and p4 is None:
+            assert isinstance(p1, SparseTensor), "If only 2 inputs are provided,\
+            the first must be SparseTensor"
+            indices = p1.indices
+            values = p1.values
+            sparse_shape = p1.sparse_shape
+        # format 2: SparseTensorDenseMatmul()(indices, values, sparse_shape, dense_tensor)
+        else:
+            assert (p3 is not None) and (p4 is not None), "Number of inputs not accepted."
+            indices = p1
+            values = p2
+            sparse_shape = p3
+            dense = p4
         validator.check_tensor_dtype_valid('indices', indices['dtype'], [mstype.int32, mstype.int64], self.name)
         valid_types = (mstype.float16, mstype.float32, mstype.float64, mstype.int32, mstype.int64)
         args = {'values': values['dtype'], 'dense': dense['dtype']}

@@ -91,6 +91,8 @@ class AnfRuntimeAlgorithm {
   static PrimitivePtr GetCNodePrimitive(const AnfNodePtr &node);
   // check whether anf node is a node of 'primitive_type',such as make_tuple is a cnode of kPrimMakeTuple
   static bool CheckPrimitiveType(const AnfNodePtr &node, const PrimitivePtr &primitive_type);
+  // check whether anf node in one of 'primitive_types'
+  static bool CheckPrimitiveType(const AnfNodePtr &node, const std::vector<PrimitivePtr> &primitive_types);
   // get cnode primitive
   static FuncGraphPtr GetCNodeFuncGraphPtr(const AnfNodePtr &node);
   // get kernel_name of anf node

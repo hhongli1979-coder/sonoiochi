@@ -49,6 +49,7 @@ enum TypeId : int {
   kObjectTypeTensorType,
   kObjectTypeRowTensorType,
   kObjectTypeSparseTensorType,
+  kObjectTypeCSRTensorType,
   kObjectTypeUndeterminedType,
   kObjectTypeClass,
   kObjectTypeDictionary,

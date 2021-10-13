@@ -57,6 +57,7 @@ typedef enum MsTypeId : unsigned int {
   kObjectTypeTensorType,
   kObjectTypeRowTensorType,
   kObjectTypeSparseTensorType,
+  kObjectTypeCSRTensorType,
   kObjectTypeUndeterminedType,
   kObjectTypeClass,
   kObjectTypeDictionary,

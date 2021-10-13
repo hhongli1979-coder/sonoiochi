@@ -29,6 +29,15 @@ class ConvertConstInputToTensorInput : public PatternProcessPass {
       : PatternProcessPass("convert_const_input_to_tensor_input", multigraph) {}
   ~ConvertConstInputToTensorInput() override = default;
   const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
+ 
+ private:
+  // This keeps track of nodes that will skip this pass.
+  const std::unordered_set<std::string> no_need_to_convert_nodes_ = {
+    kStackOpName,
+    prim::kPrimTupleGetItem->name(),
+    prim::kPrimMakeTuple->name(),
+    prim::kPrimSparseTensorDenseMatmul->name(),
+  };
 };
 }  // namespace opt
 }  // namespace mindspore

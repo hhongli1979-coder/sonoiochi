@@ -17,13 +17,13 @@ from . import dtype
 from .api import ms_function
 from .dtype import *
 from .parameter import Parameter, ParameterTuple
-from .tensor import Tensor, RowTensor, SparseTensor
+from .tensor import Tensor, RowTensor, SparseTensor, CSRTensor
 from .seed import set_seed, get_seed
 
 
 __all__ = dtype.__all__
 __all__.extend([
-    "Tensor", "RowTensor", "SparseTensor",  # tensor
+    "Tensor", "RowTensor", "SparseTensor", "CSRTensor", # tensor
     'ms_function',  # api
     'Parameter', 'ParameterTuple',  # parameter
     "dtype",

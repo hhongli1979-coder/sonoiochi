@@ -21,10 +21,11 @@ from mindspore.communication.management import get_rank, get_group_size
 from . import dtype as mstype
 from ._register_for_tensor import tensor_operator_registry
 from .._c_expression import Tensor as Tensor_
+from .._c_expression import CSRTensor as CSRTensor_
 from .._c_expression import PynativeExecutor_
 from .._checkparam import Validator as validator
 
-__all__ = ['Tensor', 'RowTensor', 'SparseTensor']
+__all__ = ['Tensor', 'RowTensor', 'SparseTensor', 'CSRTensor']
 np_types = (np.int8, np.int16, np.int32, np.int64,
             np.uint8, np.uint16, np.uint32, np.uint64, np.float16,
             np.float32, np.float64, np.bool_, np.complex64, np.complex128)
@@ -2068,6 +2069,29 @@ class SparseTensor:
     def dense_shape(self):
         return self.__dense_shape
 
+class CSRTensor(CSRTensor_):
+
+    def __init__(self, indptr, indices, values, shape):
+        CSRTensor_.__init__(self, indptr, indices, values, shape)
+    
+    @property
+    def indptr(self):
+        return Tensor(self._indptr)
+
+    @property
+    def indices(self):
+        return Tensor(self._indices)
+
+    @property
+    def values(self):
+        return Tensor(self._values)
+
+    @property
+    def shape(self):
+        return self._shape
+    
+    def to_tuple(self):
+        return self.indptr, self.indices, self.values, self.shape
 
 def _vm_compare(*args):
     """Implement `vm_compare` for tensor."""

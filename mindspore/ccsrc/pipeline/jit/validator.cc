@@ -38,6 +38,7 @@ using mindspore::abstract::AbstractRef;
 using mindspore::abstract::AbstractRowTensor;
 using mindspore::abstract::AbstractScalar;
 using mindspore::abstract::AbstractSparseTensor;
+using mindspore::abstract::AbstractCSRTensor;
 using mindspore::abstract::AbstractTensor;
 using mindspore::abstract::AbstractTuple;
 using mindspore::abstract::AbstractType;
@@ -117,7 +118,7 @@ void ValidateAbstract(const AnfNodePtr &node) {
   bool is_legal_abstract =
     abstract->isa<AbstractType>() || abstract->isa<AbstractFunction>() || abstract->isa<AbstractTuple>() ||
     abstract->isa<AbstractList>() || abstract->isa<AbstractTensor>() || abstract->isa<AbstractRowTensor>() ||
-    abstract->isa<AbstractSparseTensor>() || abstract->isa<abstract::AbstractRefKey>() ||
+    abstract->isa<AbstractSparseTensor>() || abstract->isa<AbstractCSRTensor>() || abstract->isa<abstract::AbstractRefKey>() ||
     abstract->isa<AbstractRef>() || abstract->isa<abstract::AbstractNone>() || abstract->isa<abstract::AbstractMonad>();
   if (is_legal_abstract) {
     return;
