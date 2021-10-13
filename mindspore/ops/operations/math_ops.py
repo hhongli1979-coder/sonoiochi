@@ -2361,11 +2361,10 @@ class Erf(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize Erf"""
-        self.init_prim_io_names(inputs=['x'], outputs=['output'])
+        self.init_prim_io_names(inputs=['x'], outputs=['y'])
 
 
-
-class Erfc(Primitive):
+class Erfc(PrimitiveWithInfer):
     r"""
     Computes the complementary error function of `x` element-wise.
 
@@ -2397,7 +2396,14 @@ class Erfc(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize Erfc"""
-        self.init_prim_io_names(inputs=['x'], outputs=['output'])
+        self.init_prim_io_names(inputs=['x'], outputs=['y'])
+
+    def infer_shape(self, x_shape):
+        return x_shape
+
+    def infer_dtype(self, x_type):
+        validator.check_tensor_dtype_valid("x", x_type, [mstype.float16, mstype.float32], self.name)
+        return x_type
 
 
 class Minimum(_MathBinaryOp):
