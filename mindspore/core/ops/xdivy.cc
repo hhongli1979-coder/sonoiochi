@@ -69,7 +69,7 @@ namespace{
             MS_EXCEPTION_IF_NULL<< "The "<< prim_name << "'s"<< " input must be tensor type but got "<< z_type->ToString();
         }
          const std::set<TypePtr> valid_types = {kFloat32, kFloat64, kComplex64, kComplex128};
-        (void)CheckAndConvertUtils::CheckTensorTypeValid("x", z_type, valid_types, op_name);
+        (void)CheckAndConvertUtils::CheckTensorTypeValid("x", z_type, valid_types, prim_name);
         return z_type;
     }
 }
