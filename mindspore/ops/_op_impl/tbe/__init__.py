@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 
-"""tbe ops""""
+"""tbe ops"""
 from .celu import _celu_tbe
 from .abs import _abs_tbe
 from .abs_ds import _abs_ds_tbe
