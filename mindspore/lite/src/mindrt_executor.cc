@@ -176,12 +176,14 @@ int MindrtExecutor::Run(const std::vector<Tensor *> &in_tensors, const std::vect
   CHECK_NULL_RETURN(ctx_);
   auto thread_pool = ctx_->thread_pool();
   CHECK_NULL_RETURN(thread_pool);
+  std::cout <<"-------- MindrtExecutor::Run -------" << std::endl;
   if (ctx_->delegate == nullptr) {
     thread_pool->SetSpinCountMaxValue();
   }
 
   FreeOutputTensor();
-
+  auto tensor1 = reinterpret_cast<uint *>(in_tensors.front()->data());
+  std::cout << "Mindrt tensor1 " << *tensor1 << "||" << tensor1 << std::endl;
   auto ret = MindrtRun<Tensor>(input_data_, &output_data_, &before, &after);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "MindrtRun failed";

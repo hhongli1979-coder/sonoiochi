@@ -241,6 +241,10 @@ bool InnerContext::IsGpuFloat16Enabled() const {
 #endif
 }
 
+bool InnerContext::IsSharingMemoryWithGLEnabled() const{
+  return GetGpuInfo().enable_sharing_mem_with_opengl_;
+}
+
 bool InnerContext::IsCpuEnabled() const { return IsUserSetCpu(); }
 
 const CpuDeviceInfo *InnerContext::GetCpuDeviceInfo() const {

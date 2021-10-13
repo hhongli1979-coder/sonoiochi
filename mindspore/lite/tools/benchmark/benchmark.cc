@@ -18,6 +18,7 @@
 #define __STDC_FORMAT_MACROS
 #include <cinttypes>
 #undef __STDC_FORMAT_MACROS
+#include "string.h"
 #include <utility>
 #include <functional>
 #include <algorithm>
@@ -28,6 +29,11 @@
 #include "src/common/common.h"
 #include "src/tensor.h"
 #include "nnacl/nnacl_common.h"
+#include "gl_define.h"
+#include "gl_memory_pool.h"
+#include "glcs_glsl_code.h"
+
+#include <thread>
 #ifdef ENABLE_ARM64
 #include <linux/perf_event.h>
 #include <sys/ioctl.h>
@@ -50,11 +56,24 @@ int Benchmark::GenerateInputData() {
       MS_LOG(ERROR) << "MallocData for inTensor failed";
       return RET_ERROR;
     }
-    int status;
+    int status = RET_OK;
     if (tensor->data_type() == kObjectTypeString) {
       status = StringsToMSTensor({"you're the best."}, tensor);
     } else {
-      status = GenerateRandomData(tensor->Size(), input_data, static_cast<float>(tensor->data_type()));
+      auto size = tensor->Size();
+      std::cout << "tensor size: " << size << std::endl;
+      float Input1[224*224*3];
+      for (int i = 0; i < 224*224*3; i++) {
+        Input1[i] = 123.0;
+      }
+
+      memcpy(input_data, Input1, sizeof(float) * 224 * 224 * 3);
+      std::cerr << "----- print cpu data------" << std::endl;
+      auto* testdata = reinterpret_cast<float *>(tensor->data());
+      for(int i = 0; i < 20; i++){
+        std::cerr << " " << testdata[i];
+      }
+      //status = GenerateRandomData(tensor->Size(), input_data, static_cast<float>(tensor->data_type()));
     }
     if (status != RET_OK) {
       std::cerr << "GenerateRandomData for inTensor failed: " << status << std::endl;
@@ -62,7 +81,95 @@ int Benchmark::GenerateInputData() {
       return status;
     }
   }
+
   return RET_OK;
+}
+
+void PrintImage2DData(float *data, int w, int h, int c = 4) {
+  for (int i = 0; i < h; i++) {
+    for (int j = 0; j < w; j++) {
+      for (int k = 0; k < c; k++) {
+        std::cout << data[w * c * i + c * j + k] << " ";
+      }
+      std::cout << "    ";
+    }
+    std::cout << std::endl;
+  }
+  std::cout << "data print finish!" << std::endl;
+}
+
+int Benchmark::GenerateGLTexture() {
+  std::cout << "**************** OpenGL Program Start ****************" << std::endl;
+  std::cout << "------- creat input GLTexture" << std::endl;
+  for (auto tensor : ms_inputs_) {
+    MS_ASSERT(tensor != nullptr);
+    auto input_data = tensor->MutableData();
+    if (input_data == nullptr) {
+      std::cout << "MallocData for inTensor failed" << std::endl;
+      return RET_ERROR;
+    }
+    float glInput1[224*224*3];
+    for (int i = 0; i < 224*224*3; i++) {
+      glInput1[i] = 123;
+    }
+
+    auto imageID1 = glMemPool.CopyHostToDeviceTexture(glInput1, 224, 224, 3);
+    std::cout << "imageID1: " << imageID1 << std::endl;
+    if(imageID1 != 0){
+      memcpy(input_data, &imageID1, sizeof(GLuint));
+      std::cout << "tensor->data_type()" << tensor->data_type() << std::endl;
+      tensor->set_data_type(kNumberTypeGLUInt);
+      std::cout << "tensor->data_type()" << tensor->data_type() << std::endl;
+      auto img_id = reinterpret_cast<int *>(tensor->data());
+      std::cout << "img_id: " << *img_id << "||" << img_id << std::endl;
+    }
+    else{
+      std::cout << "glMemPool CopyHostToDeviceTexture failed" << std::endl;
+    }
+    float *hostptr = (float *)glMemPool.CopyDeviceTextureToHost(imageID1);
+    PrintImage2DData(hostptr, 224, 224, 3);
+  }
+  std::cout << "------- creat output GLTexture" << std::endl;
+  for (const auto & [name, tensor] : ms_outputs_) {
+    MS_ASSERT(tensor != nullptr);
+    auto output_data = tensor->MutableData();
+    if (output_data == nullptr) {
+      MS_LOG(ERROR) << "MallocData for outTensor failed";
+      return RET_ERROR;
+    }
+    float glInput1[1001];
+    for (int i = 0; i < 1001; i++) {
+      glInput1[i] = 0;
+    }
+//    mindspore::OpenGL::GLMemeoryPool glMemPool;
+    auto imageID1 = glMemPool.CopyHostToDeviceTexture(glInput1, 1, 251, 4);
+    std::cout << "imageID1: " << imageID1 << std::endl;
+    if(imageID1 != 0){
+      memcpy(output_data, &imageID1, sizeof(GLuint));
+      std::cout << "tensor->data_type()" << tensor->data_type() << std::endl;
+      tensor->set_data_type(kNumberTypeGLUInt);
+      std::cout << "tensor->data_type()" << tensor->data_type() << std::endl;
+      auto img_id = reinterpret_cast<int *>(tensor->data());
+      std::cout << "img_id: " << *img_id << "||" << img_id << std::endl;
+    }
+    else{
+      std::cout << "glMemPool CopyHostToDeviceTexture failed" << std::endl;
+    }
+    //float *hostptr = (float *)glMemPool.CopyDeviceTextureToHost(imageID1);
+    //PrintImage2DData(hostptr, 251, 1, 4);
+  }
+  return RET_OK;
+}
+
+int Benchmark::LoadGLTexture() {
+    auto status = Benchmark::GenerateGLTexture();
+    if (status != 0) {
+      std::cerr << "Generate input GLTexture error " << status << std::endl;
+      MS_LOG(ERROR) << "Generate input GLTexture error " << status;
+      return status;
+    }
+    std::cout << "Generate input GLTexture successfully" << std::endl;
+    return status;
 }
 
 int Benchmark::ReadInputFile() {
@@ -164,6 +271,10 @@ void Benchmark::InitContext(const std::shared_ptr<Context> &context) {
   if (flags_->device_ == "GPU") {
     DeviceContext gpu_device_ctx{DT_GPU, {false}};
     gpu_device_ctx.device_info_.gpu_device_info_.enable_float16_ = flags_->enable_fp16_;
+    if(flags_->enable_gl_texture_){
+      gpu_device_ctx.device_info_.gpu_device_info_.enable_sharing_mem_with_opengl_ = true;
+      std::cout << "gpu_device_ctx.device_info_.gpu_device_info_.enable_sharing_mem_with_opengl_: " << gpu_device_ctx.device_info_.gpu_device_info_.enable_sharing_mem_with_opengl_ << std::endl;
+    }
     context->device_list_.push_back(gpu_device_ctx);
   }
 
@@ -282,7 +393,9 @@ int Benchmark::MarkPerformance() {
       std::cerr << "Inference error " << status << std::endl;
       return status;
     }
+    std::cout << "---------- Run Graph successfully ------------" << std::endl;
   }
+  std::cout << "Running warm up loops successfully" << std::endl;
 
   MS_LOG(INFO) << "Running benchmark loops...";
   std::cout << "Running benchmark loops..." << std::endl;
@@ -349,6 +462,13 @@ int Benchmark::MarkPerformance() {
            flags_->model_file_.substr(flags_->model_file_.find_last_of(DELIM_SLASH) + 1).c_str(), flags_->num_threads_,
            time_min / 1000.0f, time_max / 1000.0f, time_avg / 1000.0f);
   }
+  if(flags_->enable_gl_texture_){
+//    mindspore::OpenGL::GLMemeoryPool glMemPool;
+    float *hostptr = (float *)glMemPool.CopyDeviceTextureToHost(2);
+    PrintImage2DData(hostptr, 1, 1, 1001);
+  }
+
+
   return RET_OK;
 }
 
@@ -431,6 +551,16 @@ int Benchmark::PrintInputData() {
 int Benchmark::RunBenchmark() {
   auto start_prepare_time = GetTimeUs();
   // Load graph
+  MS_LOG(ERROR) << "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^threadID : " << std::this_thread::get_id();
+  MS_LOG(ERROR) << "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ opengl eglGetCurrentContext begin: " << eglGetCurrentContext();
+  auto status = glRuntime.Init();
+  if(status == false)
+    std::cout << "glRuntime Init failed" << std::endl;
+  else
+    std::cout << "glRuntime Init successfully" << std::endl;
+  MS_LOG(ERROR) << "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ opencl eglGetCurrentContext end: " << glRuntime.m_context;
+
+
   std::string model_name = flags_->model_file_.substr(flags_->model_file_.find_last_of(DELIM_SLASH) + 1);
 
   MS_LOG(INFO) << "start reading model file";
@@ -483,6 +613,7 @@ int Benchmark::RunBenchmark() {
   }
 
   ms_inputs_ = session_->GetInputs();
+  ms_outputs_ = session_->GetOutputs();
   auto end_prepare_time = GetTimeUs();
   MS_LOG(INFO) << "PrepareTime = " << static_cast<float>(end_prepare_time - start_prepare_time) / kNumUsPerMs << " ms";
   std::cout << "PrepareTime = " << static_cast<float>(end_prepare_time - start_prepare_time) / kNumUsPerMs << " ms"
@@ -496,13 +627,24 @@ int Benchmark::RunBenchmark() {
 
   // Load input
   MS_LOG(INFO) << "start generate input data";
-  auto status = LoadInput();
-  if (status != 0) {
-    MS_LOG(ERROR) << "Generate input data error";
-    return status;
+  if(flags_->enable_gl_texture_ == true) {
+    std::cout << "---------------------- start LoadInputGLTexture -------------------------------" << std::endl;
+    if (LoadGLTexture() != RET_OK) {
+      MS_LOG(ERROR) << "Generate input GLTexture error";
+      return status;
+    }
+    std::cout << "--------------- load GLTexture successfully -----------------------" << std::endl;
+  } else{
+    if (LoadInput() != 0) {
+      MS_LOG(ERROR) << "Generate input data error";
+      return status;
+    }
   }
+
+
+
   if (!flags_->benchmark_data_file_.empty()) {
-    status = MarkAccuracy();
+    auto status = MarkAccuracy();
     for (auto &data : benchmark_data_) {
       data.second->shape.clear();
       data.second->data.clear();
@@ -516,7 +658,7 @@ int Benchmark::RunBenchmark() {
       return status;
     }
   } else {
-    status = MarkPerformance();
+    auto status = MarkPerformance();
     if (status != 0) {
       MS_LOG(ERROR) << "Run MarkPerformance error: " << status;
       std::cout << "Run MarkPerformance error: " << status << std::endl;

@@ -141,14 +141,16 @@ void OpenCLKernel::PrintOutput(int print_num, const std::string &out_file) {
     } else if (tensor->data_type() == kNumberTypeFloat16) {
       printf("%d %7.3f | ", i, reinterpret_cast<float16_t *>(data.data())[i]);
     } else if (tensor->data_type() == kNumberTypeFloat32) {
-      printf("%d %7.3f | ", i, reinterpret_cast<float *>(data.data())[i]);
+      printf("%d %.10f | ", i, reinterpret_cast<float *>(data.data())[i]);
     } else if (tensor->data_type() == kNumberTypeInt8) {
       printf("%d %7d | ", i, static_cast<int>(reinterpret_cast<int8_t *>(data.data())[i]));
     }
 #else
-    printf("%d %7.3f | ", i, reinterpret_cast<float *>(data.data())[i]);
+//    printf("%d %.10f | ", i, reinterpret_cast<float *>(data.data())[i]);
+  std::cerr << i << " " << reinterpret_cast<float *>(data.data())[i] << " & ";
 #endif
   }
+  std::cerr << std::endl;
   printf("\n");
 
   if (!out_file.empty()) {
@@ -157,6 +159,7 @@ void OpenCLKernel::PrintOutput(int print_num, const std::string &out_file) {
 }
 
 int OpenCLKernel::PreProcess() {
+  //std::cout << "preprocess for kernel" << this->name() << std::endl;
   int ret = RET_OK;
   ret = ReSize();
   if (ret != RET_OK) {
@@ -171,12 +174,14 @@ int OpenCLKernel::PreProcess() {
       ret = GetImageSize(i, &img_size);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "GetImageSize failed";
+        std::cout << "GetImageSize failed" << std::endl;
         return ret;
       }
       auto data_ptr =
         output->allocator()->Malloc(img_size.width, img_size.height, static_cast<enum DataType>(output->data_type()));
       if (data_ptr == nullptr) {
         MS_LOG(ERROR) << "Malloc data failed";
+        std::cout << "Malloc data failed" << std::endl;
         return RET_ERROR;
       }
       output->set_data(data_ptr);
@@ -189,6 +194,11 @@ int OpenCLKernel::PreProcess() {
     }
     output->ResetRefCount();
   }
+
+//  for (auto tensor : out_tensors_) {
+//    std::cerr << "kernel name :" << name()  << ", outTensor Name " << tensor->tensor_name();
+//    std::cerr << "kernel name :" << name()  << ", outTensor " << tensor;
+//  }
   return RET_OK;
 }
 

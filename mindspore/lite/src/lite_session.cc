@@ -268,8 +268,10 @@ int LiteSession::ConvertTensors(const lite::Model *model) {
 void LiteSession::InitGraphInputTensors(const lite::Model *model) {
   MS_ASSERT(model != nullptr);
   auto graph_in_size = model->input_indices_.size();
+  std::cout <<  "graph_in_size" << graph_in_size << std::endl;
   for (size_t i = 0; i < graph_in_size; ++i) {
     auto in_tensor_idx = model->input_indices_[i];
+    std::cout << "in_tensor_idx" << in_tensor_idx << std::endl;
     MS_ASSERT(in_tensor_idx < this->tensors_.size());
     auto *in_tensor = this->tensors_.at(in_tensor_idx);
     MS_ASSERT(in_tensor != nullptr);
@@ -505,6 +507,7 @@ int LiteSession::CompileGraph(Model *model) {
     is_running_.store(false);
     return ret;
   }
+  std::cout << "schedule check success: " << ret << std::endl;
 
   ret = ConvertTensors(model);
   if (ret != RET_OK) {
@@ -512,19 +515,24 @@ int LiteSession::CompileGraph(Model *model) {
     is_running_.store(false);
     return ret;
   }
+  std::cout << "ConvertTensors successful" << std::endl;
+
   InitGraphInputTensors(model);
   InitGraphOutputTensors(model);
 
   // scheduler kernels
   Scheduler scheduler(context_, ms_context_, model, &tensors_, inputs_, outputs_, is_train_session_, &is_infershape_,
-                      &is_control_flow_, execution_plan_, delegate_, delegate_device_type_);
+                      &is_control_flow_, execution_plan_, delegate_, delegate_device_type_, context_->IsSharingMemoryWithGLEnabled());
   scheduler.SetupSchedulerCb(std::move(sched_cb_));
+  std::cout << "------- start schedule kernel -------" << std::endl;
   ret = scheduler.Schedule(&kernels_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Schedule kernels failed: " << ret;
     is_running_.store(false);
     return ret;
   }
+  std::cout << "Schedule kernels success: " << ret << std::endl;
+
   InitGraphInOutTensorsMap(model);
 
   ret = PrepareKernels(model);
@@ -533,6 +541,7 @@ int LiteSession::CompileGraph(Model *model) {
     is_running_.store(false);
     return ret;
   }
+  std::cout << "PrepareKernels success: " << ret << std::endl;
 
   if (is_train_session_) {
     is_running_.store(false);
@@ -545,6 +554,7 @@ int LiteSession::CompileGraph(Model *model) {
     is_running_.store(false);
     return ret;
   }
+  std::cout << "InitExecutor success: " << ret << std::endl;
 
   FreePackOpWeight(kernels_);
 
@@ -554,6 +564,7 @@ int LiteSession::CompileGraph(Model *model) {
     is_running_.store(false);
     return ret;
   }
+  std::cout << "Runtime allocator success: " << ret << std::endl;
 
   is_running_.store(false);
   return RET_OK;
@@ -651,6 +662,7 @@ int LiteSession::PrepareKernels(const Model *model) {
     auto ret = kernel->Prepare();
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "Prepare kernel " << kernel->name() << " failed: " << ret;
+      std::cout << "Prepare kernel " << kernel->name() << " failed: " << ret << std::endl;
       return ret;
     }
   }
@@ -668,16 +680,32 @@ int LiteSession::RunGraph(const KernelCallBack &before, const KernelCallBack &af
   STATUS ret = CheckTensorsInvalid(inputs_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "CheckInputs failed.";
+    std::cout << "CheckInputs failed." << std::endl;
     return ret;
   }
+  std::cout << "CheckTensors successful" << std::endl;
   MS_ASSERT(this->context_ != nullptr);
+  auto in_tensor = reinterpret_cast<uint *>(this->inputs_.front()->data());
+  std::cout << "tensor front " << *in_tensor << "||" << in_tensor << std::endl;
+  if(this->context_->IsSharingMemoryWithGLEnabled()) {
+    auto outdata =  reinterpret_cast<uint *>(outputs_.front()->data());
+    std::cout << "outdata: " << *outdata << "||" << outdata << std::endl;
+  }
+  if(this->context_->GetGpuInfo().enable_sharing_mem_with_opengl_) {
+    for(auto i = 0;i < outputs_.size();i++) {
+      (this->kernels_.front())->set_out_tensor(outputs_[i], i);
+    }
+  }
   if (before == nullptr && after == nullptr) {
+    std::cout << "before == nullptr && after == nullptr" << std::endl;
     ret = executor_->Run(this->inputs_, this->outputs_, this->kernels_);
   } else {
+    std::cout << "before != nullptr || after != nullptr" << std::endl;
     ret = executor_->Run(this->inputs_, this->outputs_, this->kernels_, before, after);
   }
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "RunGraph failed : " << ret;
+    std::cout << "RunGraph failed : " << ret << std::endl;
   }
   is_running_.store(false);
   return ret;
@@ -1010,9 +1038,17 @@ int LiteSession::InitExecutor() {
     MS_LOG(ERROR) << "Isolate output tensor failed.";
     return ret;
   }
-  executor_ = new (std::nothrow) MindrtExecutor(&isolate_graph_output_map_, &isolate_input_map_);
+  if(this->context_->IsSharingMemoryWithGLEnabled()) {
+    executor_ = new (std::nothrow) Executor();
+    std::cout << "-------  init normal Executor" << std::endl;
+  }
+  else {
+    executor_ = new (std::nothrow) MindrtExecutor(&isolate_graph_output_map_, &isolate_input_map_);
+    std::cout << "-------  init MindrtExecutor as Executor" << std::endl;
+  }
 #else
   executor_ = new (std::nothrow) Executor();
+  std::cout << "-------  init normal Executor" << std::endl;
 #endif
   if (executor_ == nullptr) {
     MS_LOG(ERROR) << "New Executor failed";
@@ -1176,6 +1212,7 @@ int LiteSession::RuntimeAllocatorInit() {
   auto ret = RuntimeAllocatorSetData();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "using optimize allocator failed.";
+    std::cout << "using optimize allocator failed." << std::endl;
     return ret;
   }
   return RET_OK;
@@ -1221,11 +1258,19 @@ int LiteSession::InitGPURuntime() {
     auto gpu_device_info = this->context_->GetGpuInfo();
     auto opencl_runtime = opencl_runtime_wrapper_->GetInstance();
     opencl_runtime->SetFp16Enable(gpu_device_info.enable_float16_);
+#ifdef ENABLE_OPENGL_TEXTURE
+    opencl_runtime->SetGLMemEnable(gpu_device_info.enable_sharing_mem_with_opengl_);
+    std::cout << "opencl run time GLMemEnable" << opencl_runtime->GetGLMemEnable() << std::endl;
+#endif
+    std::cout << "---------Init GPU runtime -----------" << std::endl;
     if (opencl_runtime->Init() != RET_OK) {
       this->context_->device_list_ = {{DT_CPU, {gpu_device_info.enable_float16_, MID_CPU}}};
       MS_LOG(WARNING) << "Init OpenCL runtime failed, change to CPU mode.";
     } else {
       MS_LOG(INFO) << "Init OpenCL runtime success.";
+    }
+    if (this->context_->IsSharingMemoryWithGLEnabled()) {
+      MS_LOG(INFO) << "Sharing Memory with OpenGL is enabled";
     }
 
     /* check chip support shared memory */

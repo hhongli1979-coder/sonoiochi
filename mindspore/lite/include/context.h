@@ -32,6 +32,7 @@ typedef struct CpuDeviceInfo {
 typedef struct GpuDeviceInfo {
   bool enable_float16_ = false; /**< prior enable float16 inference */
   uint32_t gpu_device_id_ = 0;
+  bool enable_sharing_mem_with_opengl_ = false;/**< prior enable sharing memory with OpenGL inference */
 } GpuDeviceInfo;
 
 /// \brief NpuDeviceInfo defined for NPU's configuration information.

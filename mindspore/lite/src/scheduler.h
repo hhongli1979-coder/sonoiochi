@@ -43,7 +43,7 @@ class Scheduler {
             std::vector<Tensor *> *src_tensors, const std::vector<Tensor *> &input_tensors,
             const std::vector<Tensor *> &output_tensors, bool is_train_session, int *is_infershape,
             bool *is_control_flow, std::map<std::string, TypeId> *executions,
-            std::shared_ptr<Delegate> delegate = nullptr, int delegate_device_type = -1)
+            std::shared_ptr<Delegate> delegate = nullptr, int delegate_device_type = -1, bool enable_sharing_mem_with_opengl = false)
       : context_(ctx),
         ms_context_(ms_ctx),
         src_model_(src_model),
@@ -55,7 +55,8 @@ class Scheduler {
         is_infershape_(is_infershape),
         delegate_(delegate),
         delegate_device_type_(delegate_device_type),
-        execution_plan_(executions) {}
+        execution_plan_(executions),
+        enable_sharing_mem_with_opengl_(enable_sharing_mem_with_opengl) {}
   ~Scheduler() = default;
   int Schedule(std::vector<kernel::LiteKernel *> *dst_kernels);
   void SetupSchedulerCb(std::unique_ptr<SchedulerCb> cb) { sched_cb_ = std::move(cb); }
@@ -137,6 +138,7 @@ class Scheduler {
   int ReplaceDelegateKernels(std::vector<kernel::LiteKernel *> *dst_kernels);
   int InitDelegateKernels(std::vector<kernel::LiteKernel *> *dst_kernels);
 #endif
+  bool GetEnableGLSharingMem(){ return enable_sharing_mem_with_opengl_; };
 
  protected:
   const InnerContext *context_ = nullptr;
@@ -165,6 +167,7 @@ class Scheduler {
 #endif
   int schema_version_ = SCHEMA_VERSION::SCHEMA_CUR;
   std::map<std::string, TypeId> *execution_plan_ = nullptr;
+  bool enable_sharing_mem_with_opengl_ = false;
 };
 }  // namespace mindspore::lite
 

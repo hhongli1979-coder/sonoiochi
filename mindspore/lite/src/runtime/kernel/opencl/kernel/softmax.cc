@@ -179,6 +179,8 @@ int SoftmaxOpenCLKernel::Run() {
     MS_LOG(ERROR) << "RunKernel failed.";
     return RET_ERROR;
   }
+  std::cout << "printf softmax data" << std::endl;
+  this->PrintOutput(1001);
   return lite::RET_OK;
 }
 

@@ -38,6 +38,8 @@ struct InnerContext : public Context {
 
   bool IsGpuFloat16Enabled() const;
 
+  bool IsSharingMemoryWithGLEnabled() const;
+
   bool IsCpuEnabled() const;
 
   const CpuDeviceInfo *GetCpuDeviceInfo() const;

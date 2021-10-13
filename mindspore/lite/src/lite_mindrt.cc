@@ -372,7 +372,9 @@ int LiteOpActor::CastTensorInputData(Tensor *dst, Tensor *src) {
     Float16ToFloat32_fp16_handler(src_data, dst_data, src_nums_size, support_fp16_);
   } else if (dst_data_type == kNumberTypeFloat16 && src_data_type == kNumberTypeFloat32) {
     Float32ToFloat16_fp16_handler(src_data, dst_data, src_nums_size, support_fp16_);
-  } else {
+  } else if(src_data_type == kNumberTypeGLUInt){
+    return RET_OK;
+  }else {
     MS_LOG(ERROR) << "not support dst_data_type: " << dst_data_type << " src_data_type: " << src_data_type;
     return RET_NOT_SUPPORT;
   }

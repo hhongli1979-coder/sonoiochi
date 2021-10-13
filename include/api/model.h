@@ -29,6 +29,9 @@
 #include "include/api/cell.h"
 #include "include/api/cfg.h"
 #include "include/api/dual_abi_helper.h"
+#include <EGL/egl.h>
+#include <GLES3/gl3.h>
+#include <GLES3/gl32.h>
 
 namespace mindspore {
 class ModelImpl;
@@ -84,6 +87,7 @@ class MS_API Model {
   /// \param[in] after CallBack after predict.
   ///
   /// \return Status.
+
   Status PredictWithPreprocess(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs,
                                const MSKernelCallBack &before = nullptr, const MSKernelCallBack &after = nullptr);
 
@@ -164,6 +168,14 @@ class MS_API Model {
   ///
   /// \return The vector of output MSTensor.
   inline std::vector<MSTensor> GetOutputsByNodeName(const std::string &node_name);
+
+  /// \brief Bind GLTexture2D object to cl Memory.
+  ///
+  /// \param[in] inputGlTexture The input GLTexture id for Model.
+  /// \param[in] outputGLTexture The output GLTexture id for Model.
+  ///
+  /// \return Status of operation.
+  Status BindGLTexture2DMemory(std::map<std::string, GLuint> &inputGlTexture, std::map<std::string, GLuint> *outputGLTexture);
 
   /// \brief Inference model.
   ///

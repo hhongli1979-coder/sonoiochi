@@ -154,6 +154,15 @@ std::vector<MSTensor> Model::GetOutputs() {
   return impl_->GetOutputs();
 }
 
+Status Model::BindGLTexture2DMemory(std::map<std::string, GLuint> &inputGlTexture, std::map<std::string, GLuint> *outputGLTexture) {
+  std::vector<MSTensor> empty;
+  if (impl_ == nullptr) {
+    MS_LOG(ERROR) << "Model implement is null.";
+    return kLiteError;
+  }
+  return impl_->BindGLTexture2DMemory(inputGlTexture, outputGLTexture);
+}
+
 MSTensor Model::GetInputByTensorName(const std::vector<char> &name) {
   if (impl_ == nullptr) {
     MS_LOG(ERROR) << "Model implement is null.";

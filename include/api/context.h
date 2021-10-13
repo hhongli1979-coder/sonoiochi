@@ -245,7 +245,15 @@ class MS_API GPUDeviceInfo : public DeviceInfoContext {
   /// \brief Get enables to perform the float16 inference
   ///
   /// \return Whether enable float16 inference.
+
+  void SetEnableGLMem(bool is_enable_sharing_mem_with_gl);
+  /// \brief Get enables to sharing mem with OpenGL
+  ///
+  /// \return Whether enable sharing mem with OpenGL.
+
   bool GetEnableFP16() const;
+
+  bool GetEnableGLMem() const;
 
  private:
   void SetPrecisionMode(const std::vector<char> &precision_mode);

@@ -68,6 +68,8 @@ class OpenCLRuntime {
   GpuInfo GetGpuInfo();
   bool GetFp16Enable() const;
   bool SetFp16Enable(bool enable);
+  bool GetGLMemEnable() const;
+  bool SetGLMemEnable(bool enable);
   bool GetSVMEnable() const { return svm_enable_; }
   void SetSVMEnable(bool enable) { svm_enable_ = enable; }
   const std::vector<size_t> &GetWorkItemSize() const { return max_work_item_sizes_; }
@@ -96,6 +98,9 @@ class OpenCLRuntime {
     MS_LOG(DEBUG) << "Set kernel arg[" << index << "] OpenCL "
                   << (mem_type == lite::opencl::MemType::IMG ? "Image " : "Buffer ") << buffer
                   << ", host_ptr: " << value;
+    //std::cout << "Set kernel arg[" << index << "] OpenCL "
+                  //<< (mem_type == lite::opencl::MemType::IMG ? "Image " : "Buffer ") << buffer
+                  //<< ", host_ptr: " << value << std::endl;
     if (mem_type == lite::opencl::MemType::IMG) {
       return const_cast<cl::Kernel &>(kernel).setArg(index, *reinterpret_cast<cl::Image2D *>(buffer));
     } else {
@@ -186,6 +191,9 @@ class OpenCLRuntime {
   bool support_fp16_{false};
   bool fp16_enable_{false};
   bool svm_enable_{false};
+  bool sharing_mem_with_gl_{false};
+
+
   cl_device_svm_capabilities svm_capabilities_{0};
   cl_uint image_pitch_align_{0};
   std::vector<size_t> max_work_item_sizes_;

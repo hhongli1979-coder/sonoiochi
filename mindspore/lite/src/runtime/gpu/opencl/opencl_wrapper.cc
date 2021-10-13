@@ -146,6 +146,8 @@ bool LoadLibraryFromPath(const std::string &library_path, void **handle_ptr) {
   LOAD_OPENCL_FUNCTION_PTR(clReleaseDevice);
   LOAD_OPENCL_FUNCTION_PTR(clCreateImage);
   LOAD_OPENCL_FUNCTION_PTR(clEnqueueFillImage);
+  LOAD_OPENCL_FUNCTION_PTR(clCreateFromGLTexture);
+  LOAD_OPENCL_FUNCTION_PTR(clCreateFromGLTexture2D);
 #endif
 #if CL_TARGET_OPENCL_VERSION >= 200
   LOAD_OPENCL_FUNCTION_PTR(clCreateCommandQueueWithProperties);
@@ -155,6 +157,9 @@ bool LoadLibraryFromPath(const std::string &library_path, void **handle_ptr) {
   LOAD_OPENCL_FUNCTION_PTR(clEnqueueSVMMap);
   LOAD_OPENCL_FUNCTION_PTR(clEnqueueSVMUnmap);
   LOAD_OPENCL_FUNCTION_PTR(clSetKernelArgSVMPointer);
+  LOAD_OPENCL_FUNCTION_PTR(clCreateSampler);
+  LOAD_OPENCL_FUNCTION_PTR(clRetainSampler);
+  LOAD_OPENCL_FUNCTION_PTR(clReleaseSampler);
 #endif
 
   return true;
@@ -234,6 +239,8 @@ CL_DEFINE_FUNC_PTR(clRetainDevice);
 CL_DEFINE_FUNC_PTR(clReleaseDevice);
 CL_DEFINE_FUNC_PTR(clCreateImage);
 CL_DEFINE_FUNC_PTR(clEnqueueFillImage);
+CL_DEFINE_FUNC_PTR(clCreateFromGLTexture);
+CL_DEFINE_FUNC_PTR(clCreateFromGLTexture2D);
 #endif
 #if CL_TARGET_OPENCL_VERSION >= 200
 CL_DEFINE_FUNC_PTR(clGetKernelSubGroupInfoKHR);
@@ -245,6 +252,9 @@ CL_DEFINE_FUNC_PTR(clSVMFree);
 CL_DEFINE_FUNC_PTR(clEnqueueSVMMap);
 CL_DEFINE_FUNC_PTR(clEnqueueSVMUnmap);
 CL_DEFINE_FUNC_PTR(clSetKernelArgSVMPointer);
+CL_DEFINE_FUNC_PTR(clCreateSampler);
+CL_DEFINE_FUNC_PTR(clRetainSampler);
+CL_DEFINE_FUNC_PTR(clReleaseSampler);
 #endif
 #undef LOAD_OPENCL_FUNCTION_PTR
 }  // namespace mindspore::lite::opencl
@@ -680,6 +690,17 @@ cl_int clEnqueueFillImage(cl_command_queue command_queue, cl_mem image, const vo
   return func(command_queue, image, fill_color, origin, region, num_events_in_wait_list, event_wait_list, event);
 }
 
+cl_mem clCreateFromGLTexture(cl_context context, cl_mem_flags flags, cl_GLenum target, cl_GLint miplevel, cl_GLuint texture, cl_int * errcode_ret) {
+  auto func = mindspore::lite::opencl::clCreateFromGLTexture;
+  MS_ASSERT(func != nullptr);
+  return func(context, flags, target, miplevel, texture, errcode_ret);
+}
+
+cl_mem clCreateFromGLTexture2D(cl_context context, cl_mem_flags flags, cl_GLenum target, cl_GLint miplevel, cl_GLuint texture, cl_int * errcode_ret) {
+  auto func = mindspore::lite::opencl::clCreateFromGLTexture2D;
+  MS_ASSERT(func != nullptr);
+  return func(context, flags, target, miplevel, texture, errcode_ret);
+}
 #endif
 
 #if CL_TARGET_OPENCL_VERSION >= 200
@@ -740,6 +761,24 @@ cl_int clSetKernelArgSVMPointer(cl_kernel kernel, cl_uint index, const void *hos
   auto func = mindspore::lite::opencl::clSetKernelArgSVMPointer;
   MS_ASSERT(func != nullptr);
   return func(kernel, index, host_ptr);
+}
+
+cl_sampler clCreateSampler(cl_context context, cl_bool normalized_coords, cl_addressing_mode addressing_mode, cl_filter_mode filter_mode, cl_int* errcode_ret){
+  auto func = mindspore::lite::opencl::clCreateSampler;
+  MS_ASSERT(func != nullptr);
+  return func(context, normalized_coords, addressing_mode, filter_mode, errcode_ret);
+}
+
+cl_int clRetainSampler(cl_sampler sampler){
+  auto func = mindspore::lite::opencl::clRetainSampler;
+  MS_ASSERT(func != nullptr);
+  return func(sampler);
+}
+
+cl_int clReleaseSampler(cl_sampler sampler){
+  auto func = mindspore::lite::opencl::clReleaseSampler;
+  MS_ASSERT(func != nullptr);
+  return func(sampler);
 }
 #endif
 

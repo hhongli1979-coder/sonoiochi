@@ -113,11 +113,11 @@ int BenchmarkBase::GenerateRandomData(size_t size, void *data, int data_type) {
 
 int BenchmarkBase::LoadInput() {
   if (flags_->in_data_file_.empty()) {
-    auto status = GenerateInputData();
-    if (status != 0) {
-      std::cerr << "Generate input data error " << status << std::endl;
-      MS_LOG(ERROR) << "Generate input data error " << status;
-      return status;
+      auto status = GenerateInputData();
+      if (status != 0) {
+        std::cerr << "Generate input data error " << status << std::endl;
+        MS_LOG(ERROR) << "Generate input data error " << status;
+        return status;
     }
   } else {
     auto status = ReadInputFile();
@@ -344,6 +344,7 @@ int BenchmarkBase::Init() {
   MS_LOG(INFO) << "Fp16Priority = " << this->flags_->enable_fp16_;
   MS_LOG(INFO) << "EnableParallel = " << this->flags_->enable_parallel_;
   MS_LOG(INFO) << "calibDataPath = " << this->flags_->benchmark_data_file_;
+  MS_LOG(INFO) << "EnableGLTexture" << this->flags_->enable_gl_texture_;
   std::cout << "ModelPath = " << this->flags_->model_file_ << std::endl;
   std::cout << "InDataPath = " << this->flags_->in_data_file_ << std::endl;
   std::cout << "ConfigFilePath = " << this->flags_->config_file_ << std::endl;
@@ -356,9 +357,15 @@ int BenchmarkBase::Init() {
   std::cout << "Fp16Priority = " << this->flags_->enable_fp16_ << std::endl;
   std::cout << "EnableParallel = " << this->flags_->enable_parallel_ << std::endl;
   std::cout << "calibDataPath = " << this->flags_->benchmark_data_file_ << std::endl;
+  std::cout << "enableGLTexture = " << this->flags_->enable_gl_texture_ << std::endl;
   if (this->flags_->loop_count_ < 1) {
     MS_LOG(ERROR) << "LoopCount:" << this->flags_->loop_count_ << " must be greater than 0";
     std::cerr << "LoopCount:" << this->flags_->loop_count_ << " must be greater than 0" << std::endl;
+    return RET_ERROR;
+  }
+  if(this->flags_->enable_gl_texture_ == true && this->flags_->device_ != "GPU") {
+    MS_LOG(ERROR) << "device must be GPU if you want to enable GLTexture";
+    std::cerr << "ERROR: device must be GPU if you want to enable GLTexture" << std::endl;
     return RET_ERROR;
   }
 

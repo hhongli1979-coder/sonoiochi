@@ -28,14 +28,20 @@ int Executor::Run(const std::vector<Tensor *> &in_tensors, const std::vector<Ten
   auto thread_pool = ctx_->thread_pool();
   CHECK_NULL_RETURN(thread_pool);
   thread_pool->SetSpinCountMaxValue();
-
+  auto tensor1 = reinterpret_cast<uint *>(in_tensors.front()->data());
+  std::cout << "tensor1 front " << *tensor1 << "||" << tensor1 << std::endl;
   // clear ref_count
   for (auto *kernel : kernels) {
     for (auto *tensor : kernel->in_tensors()) {
       tensor->set_ref_count(0);
     }
   }
-
+  auto tensor2 = reinterpret_cast<uint *>(in_tensors.front()->data());
+  std::cout << "tensor2 front " << *tensor2 << "||" << tensor2 << std::endl;
+  if(this->ctx_->IsSharingMemoryWithGLEnabled()){
+    auto out_tensor2 = reinterpret_cast<uint *>(out_tensors.front()->data());
+    std::cout << "out_tensor2 front " << *out_tensor2 << "||" << out_tensor2 << std::endl;
+  }
   for (auto kernel : kernels) {
     int ret = kernel->Execute(before, after);
     if (ret != RET_OK) {

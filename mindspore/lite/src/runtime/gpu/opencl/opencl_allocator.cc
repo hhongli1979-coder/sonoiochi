@@ -514,6 +514,7 @@ int OpenCLAllocator::UnmapBuffer(void *host_ptr, void *command_queue) {
   auto it = allocated_list_.find(host_ptr);
   if (it == allocated_list_.end()) {
     MS_LOG(ERROR) << "Map buffer failed, can not found buffer :" << host_ptr;
+    std::cout << "Map buffer failed, can not found buffer :" << host_ptr << std::endl;
     return RET_ERROR;
   }
   if (it->second->map_flags_) {
@@ -523,6 +524,7 @@ int OpenCLAllocator::UnmapBuffer(void *host_ptr, void *command_queue) {
     return ocl_runtime_->UnmapBuffer(*mem, it->second->host_ptr_, static_cast<cl::CommandQueue *>(command_queue));
   } else {
     MS_LOG(WARNING) << "Host ptr do not mapped";
+    std::cout << "Host ptr do not mapped" << std::endl;
     return RET_OK;
   }
 }

@@ -21,6 +21,7 @@
 #include <string>
 #include <algorithm>
 #include "CL/cl2.hpp"
+#include "EGL/egl.h"
 
 #ifdef USE_OPENCL_WRAPPER
 
@@ -116,6 +117,8 @@ using clCreateImageFunc = cl_mem (*)(cl_context, cl_mem_flags, const cl_image_fo
                                      cl_int *);
 using clEnqueueFillImageFunc = cl_int (*)(cl_command_queue, cl_mem, const void *, const size_t *, const size_t *,
                                           cl_uint, const cl_event *, cl_event *);
+using clCreateFromGLTextureFunc = cl_mem (*)(cl_context context, cl_mem_flags flags, cl_GLenum target, cl_GLint miplevel, cl_GLuint texture, cl_int * errcode_ret);
+using clCreateFromGLTexture2DFunc = cl_mem (*)(cl_context context, cl_mem_flags flags, cl_GLenum target, cl_GLint miplevel, cl_GLuint texture, cl_int * errcode_ret);
 #endif
 #if CL_TARGET_OPENCL_VERSION >= 200
 using clCreateProgramWithILFunc = cl_program (*)(cl_context, const void *, size_t, cl_int *);
@@ -131,6 +134,9 @@ using clGetKernelSubGroupInfoKHRFunc = cl_int (*)(cl_kernel, cl_device_id, cl_ke
 using clCreateCommandQueueWithPropertiesFunc = cl_command_queue (*)(cl_context, cl_device_id,
                                                                     const cl_queue_properties *, cl_int *);
 using clGetExtensionFunctionAddressFunc = void *(*)(const char *);
+using clCreateSamplerFunc = cl_sampler (*)(cl_context, cl_bool, cl_addressing_mode, cl_filter_mode, cl_int *);
+using clRetainSamplerFunc = cl_int (*)(cl_sampler);
+using clReleaseSamplerFunc = cl_int (*)(cl_sampler);
 #endif
 
 #define CL_DECLARE_FUNC_PTR(func) extern func##Func func
@@ -190,6 +196,8 @@ CL_DECLARE_FUNC_PTR(clRetainDevice);
 CL_DECLARE_FUNC_PTR(clReleaseDevice);
 CL_DECLARE_FUNC_PTR(clCreateImage);
 CL_DECLARE_FUNC_PTR(clEnqueueFillImage);
+CL_DECLARE_FUNC_PTR(clCreateFromGLTexture);
+CL_DECLARE_FUNC_PTR(clCreateFromGLTexture2D);
 #endif
 #if CL_TARGET_OPENCL_VERSION >= 200
 CL_DECLARE_FUNC_PTR(clGetKernelSubGroupInfoKHR);
@@ -201,6 +209,10 @@ CL_DECLARE_FUNC_PTR(clSVMFree);
 CL_DECLARE_FUNC_PTR(clEnqueueSVMMap);
 CL_DECLARE_FUNC_PTR(clEnqueueSVMUnmap);
 CL_DECLARE_FUNC_PTR(clSetKernelArgSVMPointer);
+CL_DECLARE_FUNC_PTR(clSetKernelArgSVMPointer);
+CL_DECLARE_FUNC_PTR(clCreateSampler);
+CL_DECLARE_FUNC_PTR(clRetainSampler);
+CL_DECLARE_FUNC_PTR(clReleaseSampler);
 #endif
 
 #undef CL_DECLARE_FUNC_PTR

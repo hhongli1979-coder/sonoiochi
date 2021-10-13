@@ -32,6 +32,7 @@ option(MSLITE_ENABLE_MODEL_ENCRYPTION "enable model encryption, only converter s
 option(MSLITE_ENABLE_SPARSE_COMPUTE "enable sparse kernel" off)
 option(MSLITE_ENABLE_RUNTIME_CONVERT "enable runtime convert" off)
 option(MSLITE_ENABLE_RUNTIME_GLOG "enable runtime glog" off)
+option(MSLITE_ENABLE_SHARING_MEM_WITH_OPENGL "enable sharing memory with OpenGL" on)
 
 #Option that can be configured through manually
 option(ENABLE_VERBOSE "" off)
@@ -110,6 +111,9 @@ endif()
 if(DEFINED ENV{MSLITE_ENABLE_RUNTIME_GLOG})
     set(MSLITE_ENABLE_RUNTIME_GLOG $ENV{MSLITE_ENABLE_RUNTIME_GLOG})
 endif()
+if(DEFINED ENV{MSLITE_ENABLE_SHARING_MEM_WITH_OPENGL})
+    set(MSLITE_ENABLE_SHARING_MEM_WITH_OPENGL $ENV{MSLITE_ENABLE_SHARING_MEM_WITH_OPENGL})
+endif()
 
 if(TOOLCHAIN_NAME STREQUAL "himix200")
     set(TARGET_HIMIX on)
@@ -132,6 +136,7 @@ if(NOT MSLITE_ENABLE_ACL)
     set(ENABLE_GLIBCXX ON)
 endif()
 
+set(MSLITE_GPU_BACKEND "opencl")
 if(PLATFORM_ARM64)
     if(MSLITE_GPU_BACKEND STREQUAL "")
         set(MSLITE_GPU_BACKEND "opencl")
@@ -234,6 +239,8 @@ message(STATUS "\tMSLITE_ENABLE_MODEL_ENCRYPTION    = \t${MSLITE_ENABLE_MODEL_EN
 message(STATUS "\tMSLITE_ENABLE_SPARSE_COMPUTE      = \t${MSLITE_ENABLE_SPARSE_COMPUTE}")
 message(STATUS "\tMSLITE_ENABLE_RUNTIME_CONVERT     = \t${MSLITE_ENABLE_RUNTIME_CONVERT}")
 message(STATUS "\tMSLITE_ENABLE_RUNTIME_GLOG        = \t${MSLITE_ENABLE_RUNTIME_GLOG}")
+message(STATUS "\tMSLITE_ENABLE_SHARING_MEM_WITH_OPENGL      = \t${MSLITE_ENABLE_SHARING_MEM_WITH_OPENGL}")
+
 
 if((MSLITE_ENABLE_CONVERTER OR MSLITE_ENABLE_TESTCASES) AND (
         NOT MSLITE_ENABLE_MINDRT
@@ -391,6 +398,9 @@ if(MSLITE_GPU_BACKEND STREQUAL opencl)
     add_compile_definitions(SUPPORT_GPU)
     include_directories(${CMAKE_BINARY_DIR}/_deps/opencl-headers-src/)
     include_directories(${CMAKE_BINARY_DIR}/_deps/opencl-clhpp-src/include)
+    if(MSLITE_ENABLE_SHARING_MEM_WITH_OPENGL)
+        add_definitions(-DENABLE_OPENGL_TEXTURE)
+    endif()
 endif()
 
 if(MSLITE_GPU_BACKEND STREQUAL cuda)

@@ -30,6 +30,7 @@
 namespace mindspore {
 constexpr auto kModelOptionCpuEnableFP16 = "mindspore.option.cpu.enable_fp16";
 constexpr auto kModelOptionGPUEnableFP16 = "mindspore.option.gpu.enable_fp16";
+constexpr auto kModelOptionGPUEnableSharingMemWithOpenGL = "mindspore.option.gpu.enable_sharing_mem_with_opengl";
 constexpr auto kModelOptionGPUDeviceID = "mindspore.option.gpu.device_id";
 constexpr auto kModelOptionKirinNpuFrequency = "mindspore.option.kirin_npu.frequency";
 constexpr auto kModelOptionProvider = "mindspore.option.provider";
@@ -252,12 +253,29 @@ void GPUDeviceInfo::SetEnableFP16(bool is_fp16) {
   }
   data_->params[kModelOptionGPUEnableFP16] = is_fp16;
 }
+
+void GPUDeviceInfo::SetEnableGLMem(bool is_enable_sharing_mem_with_gl) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionGPUEnableSharingMemWithOpenGL] = is_enable_sharing_mem_with_gl;
+}
+
 bool GPUDeviceInfo::GetEnableFP16() const {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return false;
   }
   return GetValue<bool>(data_, kModelOptionGPUEnableFP16);
+}
+
+bool GPUDeviceInfo::GetEnableGLMem() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return false;
+  }
+  return GetValue<bool>(data_, kModelOptionGPUEnableSharingMemWithOpenGL);
 }
 
 void KirinNPUDeviceInfo::SetFrequency(int frequency) {

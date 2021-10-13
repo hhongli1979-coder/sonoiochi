@@ -359,6 +359,11 @@ std::vector<MSTensor> ModelImpl::GetOutputs() {
   return res;
 }
 
+Status ModelImpl::BindGLTexture2DMemory(std::map<std::string, GLuint> &inputGlTexture, std::map<std::string, GLuint> *outputGLTexture) {
+
+  return kSuccess;
+}
+
 std::vector<MSTensor> ModelImpl::GetGradients() const {
   std::vector<MSTensor> empty;
   if (session_ == nullptr) {

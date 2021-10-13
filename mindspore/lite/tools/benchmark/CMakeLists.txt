@@ -14,9 +14,15 @@ add_executable(benchmark
         ${CMAKE_CURRENT_SOURCE_DIR}/benchmark_base.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/benchmark.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/benchmark_unified_api.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/gl_memory_pool.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/glcs_glsl_code.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/opengl_runtime.cpp
         ${COMMON_SRC})
 
 add_dependencies(benchmark fbs_src)
+
+list(APPEND opengl_lib GLESv3 EGL)
+target_link_libraries(benchmark ${opengl_lib})
 
 if((PLATFORM_ARM32 OR PLATFORM_ARM64) AND NOT TARGET_HIMIX AND NOT TARGET_OHOS_LITE)
     if(SUPPORT_NPU AND ANDROID_STL STREQUAL "c++_static")
@@ -29,3 +35,5 @@ elseif(MSVC)
 else()
     target_link_libraries(benchmark mindspore-lite mindspore::json pthread)
 endif()
+
+

@@ -338,6 +338,12 @@ elseif(MSLITE_GPU_BACKEND STREQUAL cuda)
     target_link_libraries(mindspore-lite_static cuda_kernel_mid)
 endif()
 
+if(MSLITE_ENABLE_SHARING_MEM_WITH_OPENGL)
+    list(APPEND opengl_lib GLESv3 EGL)
+    target_link_libraries(mindspore-lite ${opengl_lib})
+    target_link_libraries(mindspore-lite_static ${opengl_lib})
+endif ()
+
 if(SUPPORT_NPU)
     add_subdirectory(delegate/npu)
     target_link_libraries(mindspore-lite npu_kernel_mid)

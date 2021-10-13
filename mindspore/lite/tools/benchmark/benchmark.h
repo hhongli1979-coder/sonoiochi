@@ -36,6 +36,10 @@
 #include "src/common/file_utils.h"
 #include "src/common/utils.h"
 #include "include/lite_session.h"
+#include "opengl_runtime.h"
+#include "gl_define.h"
+#include "gl_memory_pool.h"
+#include "glcs_glsl_code.h"
 
 namespace mindspore::lite {
 
@@ -50,6 +54,10 @@ class MS_API Benchmark : public BenchmarkBase {
  protected:
   // call GenerateRandomData to fill inputTensors
   int GenerateInputData() override;
+
+  int GenerateGLTexture();
+
+  int LoadGLTexture();
 
   int ReadInputFile() override;
 
@@ -80,9 +88,11 @@ class MS_API Benchmark : public BenchmarkBase {
   int CheckInputNames();
 
  private:
+  mindspore::OpenGL::OpenGLRuntime glRuntime;
+  mindspore::OpenGL::GLMemeoryPool glMemPool;
   session::LiteSession *session_{nullptr};
   std::vector<mindspore::tensor::MSTensor *> ms_inputs_;
-  std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> ms_outputs_;
+  std::unordered_map<std::string, mindspore::tensor::MSTensor *> ms_outputs_;
 
   KernelCallBack before_call_back_ = nullptr;
   KernelCallBack after_call_back_ = nullptr;
