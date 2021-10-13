@@ -1441,6 +1441,7 @@ void ClearResAtexit() {
 #ifdef ENABLE_DUMP_IR
   mindspore::RDR::ResetRecorder();
 #endif
+  distributed::cluster::ClusterContext::instance()->Finalize();
   session::ExecutorManager::Instance().Clear();
   device::KernelRuntimeManager::Instance().ClearRuntimeResource();
   runtime::GraphScheduler::GetInstance().Clear();

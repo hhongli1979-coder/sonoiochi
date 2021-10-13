@@ -39,15 +39,33 @@ class CollectiveInitializer {
   static CollectiveInitializer &instance();
   bool collective_inited() const;
   const void *collective_handle() const;
+
+  // Initialize and finalize collective handler.
   static void InitCollective();
   static void FinalizeCollective();
 
+  // Dynamically load shared library of libgpu_collective.so.
+  void DynamicLoadCollectiveLib();
+
+  // The methods below are the capsulation for APIs of collective operations for MPI and MindSpore Cluster.
+  // Return local rank id of this process. Used as device id.
+  uint32_t local_rank_id();
+  // Create communication group. This will call MPI or MindSpore Cluster and NCCL APIs.
+  bool CreateCommGroup(const std::string &group_name, const std::vector<unsigned int> &ranks);
+  // Get this process's rank id in the specified group.
+  uint32_t GetRankIDByGroup(const std::string &group_name);
+  // Get the group size for the specified group.
+  uint32_t GetGroupSize(const std::string &group_name);
+  // Destroy the specified group.
+  bool DestroyGroup(const std::string &group_name);
+
  private:
-  CollectiveInitializer() : collective_inited_(false) {}
+  CollectiveInitializer() : use_mpi_(false), collective_inited_(false), collective_handle_(nullptr) {}
   ~CollectiveInitializer() = default;
 
+  bool use_mpi_;
   bool collective_inited_;
-  void *collective_handle_{nullptr};
+  void *collective_handle_;
 };
 }  // namespace gpu
 }  // namespace device
