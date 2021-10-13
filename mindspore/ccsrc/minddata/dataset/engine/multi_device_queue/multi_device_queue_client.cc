@@ -153,9 +153,9 @@ Status MultiDeviceQueueClient::PushRow(const TensorRow &row) {
     rc = tdtInstancePtr_->hostPush(row, true, queue_name_, is_profiling_enabled_, tdt_cost);
   }
   if (rc.IsOk()) {
-    MS_LOG(INFO) << "hotsPush (device_id: " << device_id_ << ") was successful.";
+    MS_LOG(INFO) << "hostPush (device_id: " << device_id_ << ") was successful.";
   } else {
-    MS_LOG(ERROR) << "hotsPush (device_id: " << device_id_ << ") returned error status: " << rc;
+    MS_LOG(ERROR) << "hostPush (device_id: " << device_id_ << ") returned error status: " << rc;
   }
   return rc;
 }
