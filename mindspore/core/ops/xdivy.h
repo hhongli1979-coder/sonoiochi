@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,24 +27,17 @@
 
 namespace mindspore {
 namespace ops {
-//算子名称字符串常量表达式
-constexpr auto kNameXdivy = prim::KXdivy;
-//类定义
+constexpr auto kNameXdivy = "Xdivy";
 class MS_CORE_API Xdivy: public PrimitiveC {
  public:
- //构造函数，输入名称为‘x’,‘y’,输出名称为'output'
   Xdivy() : PrimitiveC(prim::kPrimXdivy->name()) { InitIOName({"x","y"}, {"output"}); }
-//析构函数使用默认函数
   ~Xdivy() = default;
-//宏定义
   MS_DECLARE_PARENT(Xdivy, PrimitiveC);
 };
-//算子推理函数
+
+using PrimXdivyPtr = std::shared_ptr<Xdivy>;
 AbstractBasePtr XdivyInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                            const std::vector<AbstractBasePtr> &input_args);
-
-//类指针别名定义
-using PrimXdivyPtr = std::shared_ptr<Xdivy>;
 }  // namespace ops
 }  // namespace mindspore
 

@@ -26,28 +26,18 @@
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
 
-
-
-
 namespace mindspore {
 namespace ops {
-//算子名称字符串常量表达式
-constexpr auto kNameXlogy = prim::KXlogy;
-//类定义
+constexpr auto kNameXlogy = "Xlogy";
 class MS_CORE_API Xlogy: public PrimitiveC {
  public:
- //构造函数，输入名称为‘x’,‘y’,输出名称为'output'
   Xlogy() : PrimitiveC(kNameXlogy) { InitIOName({"x","y"}, {"output"}); }
-//析构函数使用默认函数
   ~Xlogy() = default;
-//宏定义
   MS_DECLARE_PARENT(Xlogy, PrimitiveC);
 };
-//算子推理函数
 AbstractBasePtr XlogyInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                            const std::vector<AbstractBasePtr> &input_args);
 
-//类指针别名定义
 using PrimXlogyPtr = std::shared_ptr<Xlogy>;
 }  // namespace ops
 }  // namespace mindspore

@@ -15,6 +15,12 @@
  */
 
 #include <functional>
+#include <algorithm>
+#include <memory>
+#include <string>
+#include <vector>
+
+
 #include "ops/xlogy.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
@@ -24,9 +30,7 @@
 namespace mindspore {
 namespace ops {
 
-//匿名空间内定义算子推理需调用的函数
 namespace{
-    //匿名空间内定义算子输出Shape推理函数
     abstract::ShapePtr XlogyInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args)
     {
         MS_EXCEPTION_IF_NULL(primitive);
@@ -47,7 +51,6 @@ namespace{
         return shape_element;
     }
 
-    //匿名空间内定义算子输出Type推理函数
     TypePtr XlogyInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args)
     {
          MS_EXCEPTION_IF_NULL(prim);
@@ -64,7 +67,7 @@ namespace{
         {
             MS_EXCEPTION_IF_NULL<< "The "<< prim_name << "'s"<< " input must be tensor type but got "<< z_type->ToString();
         }
-        const std::set<TypePtr> valid_types = {kHalf, kFloat32, kFloat64, kComplex64, kComplex128};
+        const std::set<TypePtr> valid_types = {kFloat32, kFloat64, kComplex64, kComplex128};
         (void)CheckAndConverUtils::CheckTensorTypeValid("x", z_type, valid_types, op_name);
         return z_type;
     }

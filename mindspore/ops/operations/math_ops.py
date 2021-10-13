@@ -61,7 +61,7 @@ def _infer_shape_reduce(x, axis, keep_dims, prim_name):
     return out_shape
 
 
-class _BinaryOp(PrimitiveWithInfer):
+class _BinaryOp(Primitive):
     """
     Define binary operators.
     """
@@ -3127,11 +3127,6 @@ class Xdivy(_MathBinaryOp):
         [ 1.   2.  -0.5]
     """
 
-    @prim_attr_register
-    def __init__(self):
-        self.init_prim_io_names(input=['x','y'], output=['output'])
-        super(_MathBinaryOp,self).__init__(self)
-
 class Xlogy(_MathBinaryOp):
     r"""
     Computes the first input tensor multiplied by the logarithm of second input tensor element-wise.
@@ -3173,10 +3168,6 @@ class Xlogy(_MathBinaryOp):
         >>> print(output)
         [-3.465736   0.        2.7725887]
     """
-    def __init__(self):
-        self.init_prim_io_names(input=['x','y'], output=['output'])
-        super(_MathBinaryOp, self).__init__(self)
-
 
 class Acosh(PrimitiveWithInfer):
     r"""
