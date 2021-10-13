@@ -153,7 +153,8 @@ class Optimizer : public std::enable_shared_from_this<Optimizer> {
     // Set the initial value to true, so the renormalization can be executed once if it's the
     // only pass.
     bool changes_since_last_renorm = true;
-
+    trace::ClearTraceStack();
+    
     while (changes) {
       changes = false;
       auto run_runc = [&counter, &func_graph, &changes, &changes_since_last_renorm, use_profile, this]() {
