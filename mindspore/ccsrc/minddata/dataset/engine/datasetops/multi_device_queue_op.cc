@@ -93,7 +93,7 @@ Status MultiDeviceQueueOp::FilterMetadata(TensorRow *row) {
   }
   if (to_keep_indices.size() == 0) {
     std::string err_msg = "No effective column found, maybe all columns are meta columns and will be filtered. ";
-    err_msg += "If you want to output meta column please rename column name to a new one which is not start with ";
+    err_msg += "If you want to output meta column, then rename column name to a new one which does not start with ";
     err_msg += "\"" + std::string(kDftMetaColumnPrefix) + "\"";
     RETURN_STATUS_UNEXPECTED(err_msg);
   }
