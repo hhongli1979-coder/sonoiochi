@@ -999,7 +999,7 @@ kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
   // why we need this
   TypeId data_type;
   if (node->quant_type_ == schema::QuantType_QUANT_WEIGHT) {
-    if (in_tensors.front()->data_type() ==  kNumberTypeBool) {
+    if (in_tensors.front()->data_type() == kNumberTypeBool) {
       data_type = kNumberTypeBool;
     } else {
       data_type = kNumberTypeFloat32;
