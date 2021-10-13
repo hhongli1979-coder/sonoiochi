@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 
-"""tbe ops"""
+"""tbe ops""""
 from .celu import _celu_tbe
 from .abs import _abs_tbe
 from .abs_ds import _abs_ds_tbe
@@ -344,6 +344,7 @@ from .gru_v2_hidden_grad_cell import _gru_v2_hidden_grad_cell_tbe
 from .lstm_input_grad import _lstm_input_grad_tbe
 from .confusion_matrix import _confusion_matrix_tbe
 from .broadcast_to import _broadcast_to_tbe
+from .broadcast_to_ds import _broadcast_to_ds_tbe
 from .strided_read import _strided_read_tbe
 from .strided_write import _strided_write_tbe
 from .range import _range_tbe
