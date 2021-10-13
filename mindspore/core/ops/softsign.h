@@ -27,7 +27,7 @@
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameSoftsign = "Softsign";
+constexpr auto kNameSoftsign = prim::kSoftsign;
 class MS_CORE_API Softsign : public PrimitiveC {
  public:
   Softsign() : PrimitiveC(kNameSoftsign) { InitIOName({"x"}, {"output"}); }
@@ -35,9 +35,6 @@ class MS_CORE_API Softsign : public PrimitiveC {
   MS_DECLARE_PARENT(Softsign, PrimitiveC);
   void Init() {}
 };
-
-AbstractBasePtr SoftsignInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                             const std::vector<AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 
