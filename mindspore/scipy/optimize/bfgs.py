@@ -20,6 +20,8 @@ from mindspore.common import Tensor
 from mindspore import numpy as mnp
 from mindspore.ops import functional as F
 
+from ..utils import _to_tensor
+
 
 class _BFGSResults(NamedTuple):
     """Results from BFGS optimization.
@@ -71,12 +73,12 @@ class MinimizeBfgs(nn.Cell):
 
     def construct(self, x0, maxiter=None, norm=mnp.inf, gtol=1e-5, line_search_maxiter=10):
         def _calc_alpha_by_armijo(func, x_k, p_k, g_k, maxiter=None, c=1.e-4, v=0.5):
-            i = 0
-            c = c ** 1
+            i = _to_tensor(0)
+            v = _to_tensor(v)
             alpha = v ** i
-            f_k = func(x_k[0], x_k[0])
+            f_k = func(x_k)
             x_next = x_k + alpha * p_k
-            f_next = func(x_next[0], x_next[1])
+            f_next = func(x_next)
 
             while i < maxiter:
                 if f_next <= f_k + c * alpha * mnp.dot(p_k, g_k):
@@ -84,9 +86,8 @@ class MinimizeBfgs(nn.Cell):
                 i += 1
                 alpha = v ** i
                 x_next = x_k + alpha * p_k
-                f_next = func(x_next[0], x_next[1])
-            g_next = F.grad(func)(x_next[0], x_next[1])
-            g_next = mnp.stack(g_next)
+                f_next = func(x_next)
+            g_next = F.grad(func, grad_first_param=True)(x_next)
             return {"x_next": x_next, "f_k": f_next, "g_k": g_next}
 
         def _my_norm(x, ord_=None):
@@ -100,14 +101,13 @@ class MinimizeBfgs(nn.Cell):
             maxiter = mnp.size(x0) * 200
 
         d = x0.shape[0]
-        initial_H = mnp.eye(d)
-        f_0 = self.func(x0[0], x0[1])
-        g_0 = F.grad(self.func)(x0[0], x0[1])
-        g_0 = mnp.stack(g_0)
+        initial_H = mnp.eye(d, dtype=x0.dtype)
+        f_0 = self.func(x0)
+        g_0 = F.grad(self.func, grad_first_param=True)(x0)
 
         state = {"converged": _my_norm(g_0, ord_=mnp.inf) < gtol,
                  "failed": False,
-                 "k": 0,
+                 "k": _to_tensor(0),
                  "nfev": 1,
                  "ngev": 1,
                  "nhev": 0,
@@ -123,6 +123,7 @@ class MinimizeBfgs(nn.Cell):
             p_k = -1 * mnp.dot(state["H_k"], state["g_k"])
             line_search_results = _calc_alpha_by_armijo(self.func, state["x_k"], p_k, state["g_k"], maxiter)
             s_k = line_search_results["x_next"] - state["x_k"]
+            s_k = F.depend(s_k, line_search_results["g_k"])
             x_kp1 = state["x_k"] + s_k
             f_kp1 = line_search_results["f_k"]
             g_kp1 = line_search_results["g_k"]
@@ -187,6 +188,10 @@ def minimize_bfgs(func, x0, maxiter=None, norm=mnp.inf, gtol=1e-5, line_search_m
     Returns:
         Optimization result.
     """
+
+    if maxiter is None:
+        maxiter = mnp.size(x0) * 200
+
     state = MinimizeBfgs(func)(x0, maxiter, norm, gtol)
     # If running in graph mode, the state is a tuple.
     if isinstance(state, tuple):
