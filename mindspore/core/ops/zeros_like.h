@@ -25,11 +25,15 @@
 
 namespace mindspore {
 namespace ops {
+/// \brief Creates a new tensor. Refer to python API @ref mindspore.ops.ZerosLike for more detail.
 class MS_CORE_API ZerosLike : public PrimitiveC {
  public:
+  /// \brief Constructor.
   ZerosLike() : PrimitiveC(prim::kPrimZerosLike->name()) { InitIOName({"x"}, {"y"}); }
+  /// \brief Destructor.
   ~ZerosLike() = default;
   MS_DECLARE_PARENT(ZerosLike, PrimitiveC);
+  /// \brief Init.
   void Init() {}
 };
 AbstractBasePtr ZerosLikeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

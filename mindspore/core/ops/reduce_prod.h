@@ -27,9 +27,13 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameReduceProd = "ReduceProd";
+/// \brief Reduces a dimension of a tensor by multiplying all elements in the dimension, by Default.
+/// Refer to python API @ref mindspore.ops.ReduceProd for more detail.
 class MS_CORE_API ReduceProd : public Reduce {
  public:
+  /// \brief Constructor.
   ReduceProd() : Reduce(kNameReduceProd) { InitIOName({"input_x", "axis"}, {"y"}); }
+  /// \brief Destructor.
   ~ReduceProd() = default;
   MS_DECLARE_PARENT(ReduceProd, Reduce);
 };
