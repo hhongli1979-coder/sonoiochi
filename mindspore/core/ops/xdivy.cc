@@ -20,7 +20,7 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include "../utils/check_convert_utils.h"
+#include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
 #include "ops/op_utils.h"
 
