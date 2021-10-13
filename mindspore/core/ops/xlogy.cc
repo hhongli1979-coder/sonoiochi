@@ -25,7 +25,23 @@
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
 #include "ops/op_utils.h"
-
+#include "utils/compact_set.h"
+#include "utils/convert_utils_base.h"
+#include "utils/counter.h"
+#include "utils/crypto.h"
+#include "utils/flags.h"
+#include "utils/hashing.h"
+#include "utils/info.h"
+#include "utils/interpret_node_recorder.h"
+#include "utils/label.h"
+#include "utils/log_adapter.h"
+#include "utils/misc.h"
+#include "utils/ms_context.h"
+#include "utils/ms_exception.h"
+#include "utils/ms_utils.h"
+#include "utils/ordered_map.h"
+#include "utils/ordered_set.h"
+#include "utils/overload.h"
 
 namespace mindspore {
 namespace ops {
