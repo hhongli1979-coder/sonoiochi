@@ -18,7 +18,7 @@
 #define MINDSPORE_CORE_OPS_XLOGY_H_
 #include <map>
 #include <vector>
-##include <string>
+#include <string>
 #include <memory>
 
 #include "ops/op_utils.h"

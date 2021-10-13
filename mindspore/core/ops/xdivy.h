@@ -18,7 +18,7 @@
 #define MINDSPORE_CORE_OPS_XDIVY_H_
 #include <map>
 #include <vector>
-##include <string>
+#include <string>
 #include <memory>
 #include "ops/primitive_c.h"
 #include "ops/op_utils.h"
