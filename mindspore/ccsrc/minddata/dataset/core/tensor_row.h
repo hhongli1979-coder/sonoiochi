@@ -237,8 +237,8 @@ class TensorRow {
   explicit TensorRow(TensorRowFlags);
 
   /// Provide stream operator for displaying it
-  /// \param output stream
-  /// \param so the Tensor object to be printed
+  /// \param out Output stream
+  /// \param so The tensor object to be printed
   /// \return output stream
   friend std::ostream &operator<<(std::ostream &out, const TensorRow &so) {
     so.Print(out);
