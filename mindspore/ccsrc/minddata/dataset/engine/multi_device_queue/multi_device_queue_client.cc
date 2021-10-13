@@ -143,7 +143,7 @@ Status MultiDeviceQueueClient::PushRow(const TensorRow &row) {
   //  if eoe and stop_send -> special host push
   Status rc;
   int32_t tdt_cost = 0;
-  MS_LOG(INFO) << "hotsPush (device_id: " << device_id_ << ") Row:" << row;
+  MS_LOG(INFO) << "hostPush (device_id: " << device_id_ << ") Row:" << row;
 
   // eoe signal
   if (row.eoe() && send_epoch_end_) {
