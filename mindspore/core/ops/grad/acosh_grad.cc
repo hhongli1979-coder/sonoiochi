@@ -18,6 +18,7 @@
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
+#include "float.h"
 
 namespace mindspore {
 namespace ops {
@@ -62,6 +63,9 @@ TypePtr AcoshGradInferShape(const PrimitivePtr &prim, const std::vector<Abstract
 }  // namespace
 
 AbstractBasePtr AcoshGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  auto x =CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0)
+  CheckAndConvertUtils::CheckInRange("x", x, kIncludeLeft, { 1.0, DBL_MAX }, "AcoshGrad");
+
   auto type = AcoshGradInferType(primitive, input_args);
   auto shape = AcoshGradInferShape(primitive, input_args);
   return abstract::MakeAbstract(shape, type);

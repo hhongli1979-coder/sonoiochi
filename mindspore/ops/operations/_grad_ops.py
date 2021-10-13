@@ -80,7 +80,7 @@ class AcoshGrad(PrimitiveWithInfer):
         ValueError: If 'x<1'.
 
     Supported Platforms:
-        ''Ascend'' ''GPU'' ''CPU''
+        ''Ascend'' ''CPU''
 
     """
 
@@ -110,7 +110,7 @@ class AsinGrad(PrimitiveWithInfer):
         ValueError: If 'x<-1' or 'x>1'.
 
     Supported Platforms:
-        ''Ascend'' ''GPU'' ''CPU''
+        ''Ascend'' ''CPU''
 
     """
 
