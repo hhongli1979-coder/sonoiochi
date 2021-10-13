@@ -36,13 +36,13 @@ namespace{
         MS_EXCEPTION_IF_NULL(primitive);
         auto prim_name = primitive->name();
         const int64_t input_num = 2;
-        (void)CheckAndConverUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num, prim_name);
+        (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num, prim_name);
         for(const auto &item : input_args)
         {
             MS_EXCEPTION_IF_NULL(item);
         }
-        auto x = CheckAndConverUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
-        auto y = CheckAndConverUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 1);
+        auto x = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
+        auto y = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 1);
         (void)abstract::CheckShapeSame(prim_name, x, y);
         auto z = input_args[0]->BuildShape();
         MS_EXCEPTION_IF_NULL(z);
@@ -56,10 +56,10 @@ namespace{
          MS_EXCEPTION_IF_NULL(prim);
         auto prim_name = prim->name();
         const int64_t input_num = 2;
-        (void)CheckAndConverUtils::CheckInteger("input number",SizeToLong(input_args.size()), kEqual, input_num, prim_name);
+        (void)CheckAndConvertUtils::CheckInteger("input number",SizeToLong(input_args.size()), kEqual, input_num, prim_name);
         MS_EXCEPTION_IF_NULL(input_args[0]);
-        auto x = CheckAndConverUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
-        auto y = CheckAndConverUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 1);
+        auto x = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
+        auto y = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 1);
         (void)abstract::CheckDtypeSame(prim_name, x, y);
         auto z_type = input_args[0]->BuildType();
         MS_EXCEPTION_IF_NULL(z_type);
@@ -68,7 +68,7 @@ namespace{
             MS_EXCEPTION_IF_NULL<< "The "<< prim_name << "'s"<< " input must be tensor type but got "<< z_type->ToString();
         }
         const std::set<TypePtr> valid_types = {kFloat32, kFloat64, kComplex64, kComplex128};
-        (void)CheckAndConverUtils::CheckTensorTypeValid("x", z_type, valid_types, op_name);
+        (void)CheckAndConvertUtils::CheckTensorTypeValid("x", z_type, valid_types, op_name);
         return z_type;
     }
 }
