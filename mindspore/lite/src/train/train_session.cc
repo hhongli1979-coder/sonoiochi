@@ -561,7 +561,6 @@ void TrainSession::CompileEvalOutputs() {
         // insert if not already in
         if (eval_output_node_map_.find(in_kernel->name()) == eval_output_node_map_.end()) {
           auto *ms_tensor = in_kernel->out_tensors().at(0);
-          std::cout << "Add in->kernel: " << in_kernel->name() << std::endl;
           if (ms_tensor != nullptr) {
             ms_tensor->set_init_ref_count(ms_tensor->init_ref_count() + 1);
             eval_output_node_map_[in_kernel->name()].emplace_back(ms_tensor);

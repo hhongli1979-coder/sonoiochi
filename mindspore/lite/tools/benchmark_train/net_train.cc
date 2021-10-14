@@ -483,7 +483,7 @@ int NetTrain::CreateAndRunNetwork(const std::string &filename, const std::string
 }
 
 int NetTrain::RunNetTrain() {
-  bool isTrain = (flags_->model_file_.find("train") != std::string::npos);
+  bool isTrain = (flags_->model_file_.find("train") != std::string::npos) || !flags_->bb_model_file_.empty();
   auto status = CreateAndRunNetwork(flags_->model_file_, flags_->bb_model_file_, isTrain, flags_->epochs_);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "CreateAndRunNetwork failed for model " << flags_->model_file_ << ". Status is " << status;
