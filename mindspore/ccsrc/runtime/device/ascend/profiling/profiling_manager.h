@@ -85,8 +85,8 @@ class ProfilingManager {
 };
 
 Status ProfCommandHandle(ProfCommandHandleType type);
-rtError_t CtrlCallbackHandle(uint32_t rt_type, void *data, uint32_t /*len*/);
-Status ProfCtrlSwitchHandle(void *data);
+rtError_t CtrlCallbackHandle(uint32_t rt_type, const void *data, uint32_t /*len*/);
+Status ProfCtrlSwitchHandle(const void *data);
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore
