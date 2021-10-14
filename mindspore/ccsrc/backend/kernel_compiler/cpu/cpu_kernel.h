@@ -46,6 +46,7 @@ constexpr char DILATION[] = "dilation";
 constexpr char DILATIONS[] = "dilations";
 constexpr char FORMAT[] = "format";
 constexpr char PAD[] = "pad";
+constexpr char PERIODIC[] = "periodic";
 constexpr char PAD_LIST[] = "pad_list";
 constexpr char PAD_MODE[] = "pad_mode";
 constexpr char PAD_MODE_LOWER_SAME[] = "same";
