@@ -2936,9 +2936,8 @@ test_case_other_ops = [
                        Tensor(np.random.rand(2, 8, 16).astype(np.float16)),
                        Tensor(np.random.rand(2, 8, 16).astype(np.float16))]}),
     ('BlackmanWindow', {
-        'block': P.BlackmanWindow(),
-        'desc_inputs': [Tensor(np.array(5).astype(np.int32)),
-                        Tensor(np.array(10).astype(np.int64))],
+        'block': P.BlackmanWindow(periodic=True, dtype=mstype.float32),
+        'desc_inputs': [Tensor(np.array(5).astype(np.int32))],
         'skip': ['backward']}),
 ]
 

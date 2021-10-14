@@ -968,31 +968,55 @@ class PyFunc(PrimitiveWithInfer):
         return (mstype.int32,)
 
 class BlackmanWindow(Primitive):
-    """
-    Detect two signals with similar frequency and different amplitude.
+    r"""
+    Blackman window function.
+
+    The input "window_length" is a tensor that datatype must be a integer, which
+    controlling the returned window size. In particular, If "window_length" =1,
+    the returned window contains a single value 1.
+    Attr "periodic" determines whether the returned window
+    trims off the last duplicate value from the symmetric window and is
+    ready to be used as a periodic window with functions.
+    Therefore, if attr "periodic" is true, the "N" in
+    formula is in fact "window_length" + 1.
+
+
+    .. math::
+    
+        w[n] = 0.42 - 0.5 cos(\frac{2\pi n}{N - 1}) + 0.08 cos(\frac{4\pi n}{N - 1})
+
+        \text{where : N is the full window size.}
 
     Args:
-        periodic (bool): Decide 
-        dtype (mindspore.dtype): The type of the outputs
+        periodic(bool): If True, returns a window to be used as periodic function.
+            If False, return a symmetric window. Default: True
+        dtype(mindspore.dtype): the desired data type of returned tensor. Default:mindspore.float32
 
     Inputs:
-        - **window_length** (Tensor) - The input tensor. types: int32, int64.
+        - **window_length** (Tensor) - the size of returned window.
 
     Outputs:
-        - **y** (Tensor) - The output tensor. types: float, double.
+        A 1-D tensor of size "window_length" containing the window.
+
+    Raises:
+        TypeError: If "window_length" is not a Tensor.
+        TypeError: If "periodic" is not a bool.
+        TypeError: If "dtype" is not a mindspore.dtype.
 
     Supported Platforms:
-        ``Ascend`` ``CPU ``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> window_length = Tensor(10, mindspore.int32)
-        >>> y = ops.BlackmanWindow(window_length)
-        >>> print(y)
+        >>> blackman_window = ops.BlackmanWindow(periodic = True, dype = mindspore.float32)
+        >>> output = blackman_window(window_length)
+        >>> print(output)
         [-2.9802e-08,  4.0213e-02,  2.0077e-01,  5.0979e-01,  8.4923e-01, 1.0000e+00,  8.4923e-01,  5.0979e-01,  2.0077e-01,  4.0213e-02]
     """
     @prim_attr_register
-    def __init__(self, periodic=True, dtype=0):
+    def __init__(self, periodic=True, dtype=mstype.float32):
         """Initialize BlackmanWindow"""
         validator.check_value_type("periodic", periodic, [bool], self.name)
-        validator.check_value_type("dtype", dtype, [int], self.name)
-
+        validator.check_value_type("dtype", dtype, [mstype.Type], self.name)
+        valid_values = (mstype.float16, mstype.float32, mstype.float64)
+        validator.check_type_name("dtype", dtype, valid_values, self.name)

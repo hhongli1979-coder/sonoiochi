@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,30 +26,18 @@
 
 namespace mindspore {
 namespace ops {
-
-// 1. 算子名称字符串常量表达式。
 constexpr auto kNameBlackmanWindow = "BlackmanWindow";
 
-// 2. 类定义。
 class MS_CORE_API BlackmanWindow: public PrimitiveC {
  public:
-
-// 3. 构造函数，输入名称为’window_length’，输出名称为’y’。
   BlackmanWindow() : PrimitiveC(kNameBlackmanWindow) { InitIOName({"window_length"}, {"y"}); }
-
-// 4. 析构函数使用默认函数。
   ~BlackmanWindow() = default;
-
-// 5. 宏定义。
   MS_DECLARE_PARENT(BlackmanWindow, PrimitiveC);
 };
 
-// 6. 算子推理函数。
-AbstractBasePtr BlackmanWindowInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args);
-
-// 7. 类指针别名定义。
+AbstractBasePtr BlackmanWindowInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive, 
+                                    const std::vector<AbstractBasePtr> &input_args);
 using PrimBlackmanWindowPtr = std::shared_ptr<BlackmanWindow>;
-
 }  // namespace ops
 }  // namespace mindspore
 

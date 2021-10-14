@@ -170,6 +170,7 @@ __all__ = [
     'MaxPool',
     'TopK',
     'LinSpace',
+    'BlackmanWindow',
     'Adam',
     'AdamWeightDecay',
     'FusedCastAdamWeightDecay',

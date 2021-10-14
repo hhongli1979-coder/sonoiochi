@@ -17,16 +17,16 @@
 from mindspore.ops.op_info_register import op_info_register, AiCPURegOp, DataType
 
 blackman_window_op_info = AiCPURegOp("BlackmanWindow") \
+    .fusion_type("OPAQUE") \
     .attr("periodic", "bool") \
-    .attr("dtype", "int") \
-    .input(0, "window_length", "required") \
-    .output(0, "y", "required") \
-    .dtype_format(DataType.I32_Default,DataType.F32_Default) \
-    .dtype_format(DataType.I64_Default,DataType.F32_Default) \
-    .dtype_format(DataType.I32_Default,DataType.F64_Default) \
-    .dtype_format(DataType.I64_Default,DataType.F64_Default) \
+    .input(0, "window_length") \
+    .output(0, "y") \
     .dtype_format(DataType.I32_Default,DataType.F16_Default) \
+    .dtype_format(DataType.I32_Default,DataType.F32_Default) \
+    .dtype_format(DataType.I32_Default,DataType.F64_Default) \
     .dtype_format(DataType.I64_Default,DataType.F16_Default) \
+    .dtype_format(DataType.I64_Default,DataType.F32_Default) \
+    .dtype_format(DataType.I64_Default,DataType.F64_Default) \
     .get_op_info()
 
 @op_info_register(blackman_window_op_info)

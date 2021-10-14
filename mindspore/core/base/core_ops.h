@@ -130,7 +130,6 @@ inline const PrimitivePtr kPrimScalarSin = std::make_shared<Primitive>("scalar_s
 inline const PrimitivePtr kPrimScalarCos = std::make_shared<Primitive>("scalar_cos");
 inline const PrimitivePtr kPrimScalarTan = std::make_shared<Primitive>("scalar_tan");
 inline const PrimitivePtr kPrimTrunc = std::make_shared<Primitive>(kTrunc);
-inline const PrimitivePtr kPrimBlackmanWindow = std::make_shared<Primitive>(kBlackmanWindow);
 
 // Comparisons
 inline const PrimitivePtr kPrimScalarEq = std::make_shared<Primitive>("scalar_eq");
@@ -614,6 +613,7 @@ inline const PrimitivePtr kPrimPull = std::make_shared<Primitive>("Pull");
 inline const PrimitivePtr kPrimPush = std::make_shared<Primitive>("Push");
 inline const PrimitivePtr kPrimNPUAllocFloatStatus = std::make_shared<Primitive>("NPUAllocFloatStatus");
 inline const PrimitivePtr kPyFunc = std::make_shared<Primitive>("PyFunc");
+inline const PrimitivePtr kPrimBlackmanWindow = std::make_shared<Primitive>(kBlackmanWindow);
 
 // Structures
 inline const PrimitivePtr kPrimMakeList = std::make_shared<Primitive>("make_list");
