@@ -25,7 +25,7 @@ if(ENABLE_MDQ)
             multi_device_queue_grpc_client.cc)
     add_dependencies(engine-multi-device-queue-client mindspore::protobuf engine-cache-server)
 
-    add_executable(mdq_client client_test.cc)
+    add_executable(mdq_client multi_device_queue_client_main.cc)
     set_target_properties(mdq_client PROPERTIES INSTALL_RPATH ${MINDSPORE_RPATH})
 
     if(ENABLE_GPU)

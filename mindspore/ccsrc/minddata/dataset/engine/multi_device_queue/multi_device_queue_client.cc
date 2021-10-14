@@ -38,7 +38,7 @@ Status MultiDeviceQueueClient::Builder::SanityCheck() {
                                  "Port " + std::to_string(port_) + " must be in range (1025..65535).");
   CHECK_FAIL_RETURN_SYNTAX_ERROR(port_ <= kMaxLegalPort,
                                  "Port " + std::to_string(port_) + " must be in range (1025..65535).");
-  CHECK_FAIL_RETURN_SYNTAX_ERROR(hostname_ == "127.0.0.1", "client has to be on the same host with server.");
+  CHECK_FAIL_RETURN_SYNTAX_ERROR(hostname_ == "127.0.0.1", "client has to be on the same host as the server.");
   CHECK_FAIL_RETURN_UNEXPECTED(device_id_ >= 0, "Device id " + std::to_string(device_id_) + "must be in range [0..7].");
   CHECK_FAIL_RETURN_UNEXPECTED(device_id_ <= 7, "Device id " + std::to_string(device_id_) + "must be in range [0..7].");
   CHECK_FAIL_RETURN_SYNTAX_ERROR(!queue_name_.empty(), "queue name must not be empty.");
@@ -68,7 +68,7 @@ MultiDeviceQueueClient::~MultiDeviceQueueClient() {
       MultiDeviceQueueConnectResetRequest rq(device_id_);
       Status rc = comm_->HandleRequest(&rq);
       if (rc.IsOk()) {
-        MS_LOG(INFO) << "Client " << device_id_ << " disconnects from server successful";
+        MS_LOG(INFO) << "Client " << device_id_ << " disconnected from server successfully";
         connected_ = false;
       }
     } catch (const std::exception &e) {
@@ -87,7 +87,7 @@ Status MultiDeviceQueueClient::Init() {
   // Say hello to the server
   MultiDeviceQueueConnectRequest rq(device_id_);
   RETURN_IF_NOT_OK(comm_->HandleRequest(&rq));
-  MS_LOG(INFO) << "Client " << device_id_ << " connects to server successful";
+  MS_LOG(INFO) << "Client " << device_id_ << " connected to server successfully";
   connected_ = true;
   // Attach to the shared memory for future communication
   RETURN_IF_NOT_OK(comm_->AttachToSharedMemory(&local_bypass_));
@@ -110,17 +110,13 @@ Status MultiDeviceQueueClient::Run() {
     // Fetch one tensor row from the server
     RETURN_IF_NOT_OK(GetRow(&row));
     if (row.eof()) {
-      MS_LOG(INFO) << "EOF is received. End this process";
+      MS_LOG(INFO) << "EOF is received. Ending this process...";
       break;
     }
     // Push this tensor row to the device on Ascend, or log this tensor row on CPU
     RETURN_IF_NOT_OK(PushRow(row));
   } while (true);
 
-  // The listener thread is blocked on a shared message queue. It will be waken up by
-  // the parent process which will send an interrupt message to it, and this program
-  // will exit.
-  // RETURN_IF_NOT_OK(vg_.join_all());
   return Status::OK();
 }
 
@@ -165,7 +161,7 @@ Status MultiDeviceQueueClient::PushRow(const TensorRow &row) {
 }
 #else
 Status MultiDeviceQueueClient::PushRow(const TensorRow &row) {
-  MS_LOG(INFO) << "Client " << device_id_ << " fetched row from the server";
+  MS_LOG(INFO) << "Client " << device_id_ << " fetched a row from the server";
   MS_LOG(INFO) << row << std::endl;
   return Status::OK();
 }

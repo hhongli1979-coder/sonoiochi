@@ -54,7 +54,7 @@ class MultiDeviceQueueOp : public PipelineOp {
 
   //  Name: destructor
   //  Description
-  ~MultiDeviceQueueOp() = default;
+  ~MultiDeviceQueueOp();
 
   /// \brief Getter function
   /// \return connector size of current op
@@ -120,12 +120,9 @@ class MultiDeviceQueueOp : public PipelineOp {
   int32_t total_batch_;
   bool send_finished_;  // a flag to show if we have sent everything to the queue
 #ifdef ENABLE_DUMP_IR
-  std::shared_ptr<MDChannelInfo> md_channel_info_;
+  std::vector<std::shared_ptr<MDChannelInfo>> md_channels_info_;
 #endif
 
-#ifdef ENABLE_TDTQUE
-  std::vector<std::shared_ptr<TdtPlugin>> tdtInstancePtrs_;
-#endif
   bool first_push_flag_;  // default: false, when first push, it will be true
 };
 }  // namespace dataset

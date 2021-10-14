@@ -41,7 +41,7 @@ table TensorMetaMsg {
 }
 
 /// This is the first buffer that is sent to a Cache server when a TensorRow is serialized.
-/// \param flag Some TensorRow contains special control flag in it
+/// \param flag Some TensorRows contain a special control flag in them
 /// \param row_id is the row id of the TensorRow.
 /// \param column The meta information of each Tensor in the row
 /// \param size of this serialized buffer

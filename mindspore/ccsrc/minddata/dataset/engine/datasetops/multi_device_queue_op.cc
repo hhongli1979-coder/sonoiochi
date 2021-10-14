@@ -58,6 +58,23 @@ MultiDeviceQueueOp::MultiDeviceQueueOp(std::vector<std::string> channel_names, s
       std::make_shared<MDQClientHandle>(device_ids[i], channel_names[i], "127.0.0.1", 50053, send_epoch_end_);
     client_handles_.push_back(handle);
   }
+#ifdef ENABLE_DUMP_IR
+  std::transform(channel_names_.begin(), channel_names_.end(), std::back_inserter(md_channels_info_),
+                 [](const auto &channel_name) { return std::make_shared<MDChannelInfo>(channel_name); });
+#endif
+}
+
+MultiDeviceQueueOp::~MultiDeviceQueueOp() {
+#ifdef ENABLE_DUMP_IR
+  if (!send_finished_) {
+    for (auto const &md_channel_info : md_channels_info_) {
+      std::string rdr_msg = md_channel_info->ToString();
+      if (!rdr_msg.empty()) {
+        MS_LOG(WARNING) << rdr_msg;
+      }
+    }
+  }
+#endif
 }
 
 Status MultiDeviceQueueOp::FilterMetadata(TensorRow *row) {
@@ -99,6 +116,13 @@ Status MultiDeviceQueueOp::CheckExceptions(const TensorRow &row) const {
 Status MultiDeviceQueueOp::operator()() {
   TaskManager::FindMe()->Post();
   child_iterator_ = std::make_unique<ChildIterator>(this, 0, 0);
+#ifdef ENABLE_DUMP_IR
+  const auto &null_info_it = std::find_if(md_channels_info_.begin(), md_channels_info_.end(),
+                                          [](const auto &md_channel_info_) { return md_channel_info_ == nullptr; });
+  if (null_info_it != md_channels_info_.end()) {
+    return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, "[Internal ERROR] RDR module init failed.");
+  }
+#endif
 
   // Build the server
   MultiDeviceQueueServer::Builder builder;
@@ -139,6 +163,13 @@ Status MultiDeviceQueueOp::SendDataToServer() {
   std::map<int32_t, std::vector<int32_t>> device_id_columns_ids_map;
   RETURN_IF_NOT_OK(ComputeDeviceColIdMap(&device_id_columns_ids_map));
 
+#ifdef ENABLE_DUMP_IR
+  for (auto const &md_channel_info : md_channels_info_) {
+    md_channel_info->RecordBatchQueue(ChildOpConnectorSize());
+    md_channel_info->RecordPreprocessBatch(0);
+  }
+#endif
+
   TensorRow curr_row;
   RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&curr_row));
 
@@ -150,6 +181,13 @@ Status MultiDeviceQueueOp::SendDataToServer() {
       RETURN_IF_NOT_OK(FilterMetadata(&curr_row));
       RETURN_IF_NOT_OK(CheckExceptions(curr_row));
       WaitContinueSignal();
+#ifdef ENABLE_DUMP_IR
+      for (auto const &md_channel_info : md_channels_info_) {
+        md_channel_info->RecordBatchQueue(ChildOpConnectorSize());
+        md_channel_info->RecordPreprocessBatch(send_batch);
+        md_channel_info->RecordPushStartTime();
+      }
+#endif
 
       // idx helps us find the right channel_name, device_id, and column_names
       for (size_t idx = 0; idx < channel_names_.size(); idx++) {
@@ -166,6 +204,13 @@ Status MultiDeviceQueueOp::SendDataToServer() {
         RETURN_IF_NOT_OK(server.PushRowToDevice(split_row, device_id));
       }
       send_batch++;
+#ifdef ENABLE_DUMP_IR
+      for (auto const &md_channel_info : md_channels_info_) {
+        md_channel_info->RecordBatchQueue(ChildOpConnectorSize());
+        md_channel_info->RecordPreprocessBatch(send_batch);
+        md_channel_info->RecordPushEndTime();
+      }
+#endif
       if (total_batch_ > 0 && send_batch >= total_batch_) {
         is_break_loop = true;
         break;
