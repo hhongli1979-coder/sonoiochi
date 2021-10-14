@@ -28,7 +28,7 @@ namespace ops {
 constexpr auto kNameElu = "Elu";
 class MS_CORE_API Elu : public PrimitiveC {
  public:
-  Elu() : PrimitiveC(kNameElu) { InitIOName({"x"}, {"output"} }
+  Elu() : PrimitiveC(kNameElu) { InitIOName({"x"}, {"output"}); }
   ~Elu() = default;
   MS_DECLARE_PARENT(Elu, PrimitiveC);
   void Init(const float alpha = 0.0);
