@@ -27,33 +27,40 @@ namespace mindspore {
 namespace ops {
 class MS_CORE_API PrimitiveC : public Primitive {
  public:
+  /// \brief Constructor.
   explicit PrimitiveC(const std::string &name) : Primitive(name) {}
   MS_DECLARE_PARENT(PrimitiveC, Primitive);
+  /// \brief Destructor.
   ~PrimitiveC() = default;
   AbstractBasePtr Infer(const AbstractBasePtrList &abstract_list);
 
  protected:
+  /// \brief Init.
   void InitIOName(const std::vector<std::string> &inputs_name, const std::vector<std::string> &outputs_name);
 };
 
 using OpPrimCDefineFunc = std::function<std::shared_ptr<PrimitiveC>()>;
 class MS_CORE_API OpPrimCRegister {
  public:
+  /// \brief Destructor.
   ~OpPrimCRegister() {}
   static OpPrimCRegister &GetInstance();
   std::map<std::string, OpPrimCDefineFunc> GetPrimCMap();
   void SetPrimCMap(const std::string &kname, const OpPrimCDefineFunc &fn);
 
  private:
+  /// \brief Constructor.
   OpPrimCRegister() {}
   std::map<std::string, OpPrimCDefineFunc> op_primc_fns_;
 };
 
 class MS_CORE_API OpPrimCRegisterHelper {
  public:
+  /// \brief Constructor.
   OpPrimCRegisterHelper(const std::string &kname, const OpPrimCDefineFunc &fn) {
     OpPrimCRegister::GetInstance().SetPrimCMap(kname, fn);
   }
+  /// \brief Destructor.
   ~OpPrimCRegisterHelper() = default;
 
  private:

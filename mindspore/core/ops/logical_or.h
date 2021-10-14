@@ -25,11 +25,16 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameLogicalOr = "LogicalOr";
+/// \brief Computes the “logical OR” of two tensors element-wise.
+/// Refer to python API @ref mindspore.ops.LogicalOr for more details.
 class MS_CORE_API LogicalOr : public PrimitiveC {
  public:
+  /// \brief Constructor.
   LogicalOr() : PrimitiveC(kNameLogicalOr) { InitIOName({"x", "y"}, {"output"}); }
+  /// \brief Destructor.
   ~LogicalOr() = default;
   MS_DECLARE_PARENT(LogicalOr, PrimitiveC);
+  /// \brief Init. Refer to the args of python API @ref mindspore.ops.LogicalOr for more details about the inputs.
   void Init() {}
 };
 AbstractBasePtr LogicalOrInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

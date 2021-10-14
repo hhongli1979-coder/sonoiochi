@@ -27,11 +27,16 @@
 
 namespace mindspore {
 namespace ops {
+/// \brief Gathers values along an axis specified by dim.
+/// Refer to python API @ref mindspore.ops.GatherD for more details.
 class MS_CORE_API GatherD : public PrimitiveC {
  public:
+  /// \brief Constructor.
   GatherD() : PrimitiveC(prim::kPrimGatherD->name()) { InitIOName({"x", "dim", "index"}, {"output"}); }
+  /// \brief Destructor.
   ~GatherD() = default;
   MS_DECLARE_PARENT(GatherD, PrimitiveC);
+  /// \brief Init. Refer to the args of python API @ref mindspore.ops.GatherD for more details about the inputs.
   void Init() {}
 };
 }  // namespace ops

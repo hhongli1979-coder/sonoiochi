@@ -26,13 +26,21 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameGLU = prim::kGLU;
+/// \brief The gated linear unit.
 class MS_CORE_API GLU : public PrimitiveC {
  public:
+  /// \brief Constructor.
   GLU() : PrimitiveC(kNameGLU) { InitIOName({"x"}, {"output"}); }
+  /// \brief Destructor.
   ~GLU() = default;
   MS_DECLARE_PARENT(GLU, PrimitiveC);
+  /// \brief Init.
   void Init(int64_t axis);
+  /// \brief Set axis.
   void set_axis(int64_t axis);
+  /// \brief Get axis.
+  ///
+  /// \return axis.
   int64_t get_axis() const;
 };
 

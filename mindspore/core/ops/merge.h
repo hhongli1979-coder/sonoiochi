@@ -27,9 +27,12 @@ namespace ops {
 constexpr auto kNameMerge = "Merge";
 class MS_CORE_API Merge : public PrimitiveC {
  public:
+  /// \brief Constructor.
   Merge() : PrimitiveC(kNameMerge) {}
+  /// \brief Destructor.
   ~Merge() = default;
   MS_DECLARE_PARENT(Merge, PrimitiveC);
+  /// \brief Init.
   void Init() {}
 };
 
