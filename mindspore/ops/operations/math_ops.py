@@ -61,7 +61,7 @@ def _infer_shape_reduce(x, axis, keep_dims, prim_name):
     return out_shape
 
 
-class _BinaryOp(PrimitiveWithInfer):
+class _BinaryOp(Primitive):
     """
     Define binary operators.
     """
