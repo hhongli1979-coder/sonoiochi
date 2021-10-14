@@ -23,18 +23,18 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
-namespace ops {
-constexpr auto kNameAddN = "AddN";
-class MS_CORE_API AddN : public PrimitiveC {
- public:
-  AddN() : PrimitiveC(kNameAddN) { InitIOName({"inputs"}, {"sum"}); }
-  ~AddN() = default;
-  MS_DECLARE_PARENT(AddN, PrimitiveC);
-  void Init() {}
-};
-AbstractBasePtr AddNInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                          const std::vector<AbstractBasePtr> &input_args);
-}  // namespace ops
+    namespace ops {
+        constexpr auto kNameAddN = "AddN";
+        class MS_CORE_API AddN : public PrimitiveC {
+             public:
+                  AddN() : PrimitiveC(kNameAddN) { InitIOName({"inputs"}, {"sum"}); }
+                  ~AddN() = default;
+                  MS_DECLARE_PARENT(AddN, PrimitiveC);
+                  void Init() {}
+        };
+        AbstractBasePtr AddNInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                  const std::vector<AbstractBasePtr> &input_args);
+    }  // namespace ops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_OPS_ADDN_H_
