@@ -1199,14 +1199,14 @@ class MatMul(PrimitiveWithCheck):
         validator.check_value_type("transpose_a", transpose_a, [bool], cls_name)
         validator.check_value_type("transpose_b", transpose_b, [bool], cls_name)
 
-    def check_shape_size(self, x1, x2):
+    def _check_shape_size(self, x1, x2):
         """Check the shape size of inputs for MatMul."""
         if len(x1) != 2 or len(x2) != 2:
             raise ValueError(f"For '{self.name}', inputs 'x', 'y' should have the same dimension size and "
                              f"be equal to 2, but got the size of 'x': ({len(x1)}) and the size of 'y': ({len(x2)}).")
 
     def check_shape(self, x1, x2):
-        self.check_shape_size(x1, x2)
+        self._check_shape_size(x1, x2)
         cls_name = self.name
 
         # validate whether last two dims satisfying matrix multiply
