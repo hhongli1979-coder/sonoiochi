@@ -98,6 +98,11 @@ class FlopsParser:
                 result = [hex(i) for i in struct.unpack(self.RUNTIME_COMMON, log_struct)]
                 op_name = self._get_op_name(result)
 
+                if op_name == "":
+                    continue
+                if op_name not in op_avg_time_dict:
+                    logger.warning("Op name {op_name} is not exist in op average time dict.")
+                    continue
                 # Convert the unit of task_fops to MFLOPs(1e6).
                 if op_name in op_compute_dict:
                     task_fops = op_compute_dict[op_name]
@@ -111,11 +116,9 @@ class FlopsParser:
                 logger.debug("calculate FLOPS: step_idx= %d, op_idx=%d.", step_idx, op_idx)
 
                 # calculate averge op FLOPS.
-                if op_name in op_name_set or op_name == "":
+                if op_name in op_name_set:
                     continue
-                if op_name not in op_avg_time_dict:
-                    logger.warning("Op name {op_name} is not exist in op average time dict.")
-                    continue
+
                 op_avg_time = op_avg_time_dict[op_name]
                 # Time unit of op_avg_time is ms.
                 # The unit of gflop_per_second is GFLOPS(1e9).
