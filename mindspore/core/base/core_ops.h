@@ -68,6 +68,7 @@ constexpr auto kTrunc = "Trunc";
 constexpr auto kSquare = "Square";
 constexpr auto kReal = "Real";
 constexpr auto kGer = "Ger";
+constexpr auto kBlackmanWindow = "BlackmanWindow";
 
 // Arrays
 constexpr auto kDynamicShape = "DynamicShape";
@@ -612,6 +613,7 @@ inline const PrimitivePtr kPrimPull = std::make_shared<Primitive>("Pull");
 inline const PrimitivePtr kPrimPush = std::make_shared<Primitive>("Push");
 inline const PrimitivePtr kPrimNPUAllocFloatStatus = std::make_shared<Primitive>("NPUAllocFloatStatus");
 inline const PrimitivePtr kPyFunc = std::make_shared<Primitive>("PyFunc");
+inline const PrimitivePtr kPrimBlackmanWindow = std::make_shared<Primitive>(kBlackmanWindow);
 
 // Structures
 inline const PrimitivePtr kPrimMakeList = std::make_shared<Primitive>("make_list");
