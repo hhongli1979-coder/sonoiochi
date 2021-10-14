@@ -285,7 +285,7 @@ inline const PrimitivePtr kPrimAtan = std::make_shared<Primitive>("Atan");
 inline const PrimitivePtr kPrimAsin = std::make_shared<Primitive>("Asin");
 inline const PrimitivePtr kPrimSinh = std::make_shared<Primitive>("Sinh");
 inline const PrimitivePtr kPrimCosh = std::make_shared<Primitive>("Cosh");
-inline const PrimitivePtr kPrimTanh = std::make_shared<Primitive>(kTanh);
+inline const PrimitivePtr kPrimTanh = std::make_shared<Primitive>("Tanh");
 inline const PrimitivePtr kPrimAsinh = std::make_shared<Primitive>("Asinh");
 inline const PrimitivePtr kPrimAcosh = std::make_shared<Primitive>("Acosh");
 inline const PrimitivePtr kPrimAtanh = std::make_shared<Primitive>("Atanh");
@@ -417,7 +417,6 @@ inline const PrimitivePtr kPrimHShrink = std::make_shared<Primitive>("HShrink");
 inline const PrimitivePtr kPrimHShrinkGrad = std::make_shared<Primitive>("HShrinkGrad");
 inline const PrimitivePtr kPrimApplyAdagradDA = std::make_shared<Primitive>("ApplyAdagradDA");
 inline const PrimitivePtr kPrimSparseApplyRMSProp = std::make_shared<Primitive>("SparseApplyRMSProp");
-inline const PrimitivePtr kPrimApplyKerasMomentum = std::make_shared<Primitive>("ApplyKerasMomentum");
 
 // Comm ops
 inline const PrimitivePtr kPrimMirror = std::make_shared<Primitive>("_MirrorOperator");
