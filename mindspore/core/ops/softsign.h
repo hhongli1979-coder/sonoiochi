@@ -27,7 +27,7 @@
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameSoftsign = prim::kSoftsign;
+constexpr auto kNameSoftsign = "Softsign";
 class MS_CORE_API Softsign : public PrimitiveC {
  public:
   Softsign() : PrimitiveC(kNameSoftsign) { InitIOName({"x"}, {"output"}); }
