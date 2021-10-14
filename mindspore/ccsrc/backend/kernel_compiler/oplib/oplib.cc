@@ -18,20 +18,19 @@
 #include <memory>
 #include <map>
 #include <fstream>
+#include <unordered_set>
 #include "utils/log_adapter.h"
-#include "utils/overload.h"
 #include "utils/ms_context.h"
+#include "mindspore/ccsrc/utils/file_utils.h"
+#include "backend/kernel_compiler/oplib/op_transform.h"
+#include "backend/kernel_compiler/common_utils.h"
 
 namespace mindspore {
 namespace kernel {
 constexpr auto kImplyType = "imply_type";
 constexpr auto kOpName = "op_name";
 constexpr auto kFusionType = "fusion_type";
-constexpr auto kAsyncFlag = "async_flag";
-constexpr auto kBinfileName = "binfile_name";
-constexpr auto kComputeCost = "compute_cost";
 constexpr auto kKernelName = "kernel_name";
-constexpr auto kPartialFlag = "partial_flag";
 constexpr auto kReshapeType = "reshape_type";
 constexpr auto kValueDepend = "value_depend";
 constexpr auto kOpPattern = "op_pattern";
@@ -64,7 +63,55 @@ constexpr auto kFormat = "format";
 constexpr auto kNeedCompile = "need_compile";
 constexpr auto kShape = "shape";
 constexpr auto kProcessor = "processor";
+
+constexpr auto kTBE_IMPL_PATH = "TBE_IMPL_PATH";
+constexpr auto kJsonOp = "op";
+constexpr auto kJsonName = "name";
+constexpr auto kJsonNeedCheckSupport = "needCheckSupport";
+constexpr auto kJsonDynamicShapeSupport = "dynamicShapeSupport";
+constexpr auto kJsonDynamicFormat = "dynamicFormat";
+constexpr auto kJsonUnKnlownShapeFormat = "unknownshape_fomat";
+constexpr auto kJsonAttr = "attr";
+constexpr auto kJsonParamType = "paramType";
+constexpr auto kJsonValue = "value";
+constexpr auto kJsonDefaultValue = "defaultValue";
+constexpr auto kJsonInput = "input";
+constexpr auto kJsonOutput = "output";
+constexpr auto kJsonDtype = "dtype";
+constexpr auto kJsonType = "type";
+constexpr auto kJsonFormat = "format";
+constexpr auto kJsonShape = "shape";
+constexpr auto kJsonReshapeType = "reshapeType";
+constexpr auto kJsonNeedCompile = "needCompile";
+constexpr auto kJsonAttrPrefix = "attr_";
+constexpr auto kJsonAttrPrefixLen = 5;
+constexpr auto kJsonSplitChar = ",";
+constexpr auto kJsonFormatFRACTALZ = "FRACTAL_Z";
+constexpr auto kJsonFormatFracZ = "FracZ";
+constexpr auto kJsonFormatNCHW = "NCHW";
+constexpr auto kJsonFormatND = "ND";
+constexpr auto kJsonFormatDefaultFormat = "DefaultFormat";
+constexpr auto kJsonListUInt64 = "listUInt64";
+constexpr auto kTBEConv2DBackpropInput = "Conv2DBackpropInputD";
+constexpr auto kTBEConv2DBackpropFilter = "Conv2DBackpropFilterD";
+constexpr auto kTBEApplyCenteredRMSProp = "ApplyCenteredRMSPropD";
+
 std::multimap<std::string, std::shared_ptr<OpInfo>> OpLib::op_info_;
+const std::map<std::string, std::string> soc_version_map = {
+  {"Ascend910A", "ascend910"},
+  {"Ascend920A", "ascend920"},
+  {"Ascend610A", "ascend610"},
+  {"Ascend310A", "ascend310"},
+};
+const std::unordered_set<std::string> InvalidTBEOp = {kReshapeOpName};
+const std::unordered_set<std::string> input_order_adjusted_ops = {kTBEConv2DBackpropInput,
+                                                                  kTBEConv2DBackpropFilter,
+                                                                  kLogSoftmaxGradOpName,
+                                                                  kLayerNormGradOpName,
+                                                                  kLayerNormXBackpropOpName,
+                                                                  kLayerNormXBackpropV2OpName,
+                                                                  kLayerNormBetaGammaBackpropOpName,
+                                                                  kTBEApplyCenteredRMSProp};
 
 static std::string ImplTypeToStr(OpImplyType impl_type) {
   switch (impl_type) {
@@ -78,6 +125,368 @@ static std::string ImplTypeToStr(OpImplyType impl_type) {
       return "unknown";
   }
 }
+
+static bool ToBool(const std::string &bool_str) {
+  if (bool_str == "true") {
+    return true;
+  } else {
+    return false;
+  }
+}
+
+static std::string SplitName(const std::string &op_name) {
+  std::string kernel_name;
+  for (size_t i = 0; i < op_name.size(); i++) {
+    if (isupper(op_name[i]) != 0) {
+      if (i == 0) {
+        kernel_name += std::tolower(op_name[i]);
+      } else {
+        kernel_name += "_";
+        kernel_name += std::tolower(op_name[i]);
+      }
+    } else {
+      kernel_name += op_name[i];
+    }
+  }
+  return kernel_name;
+}
+
+std::string OpLib::GetOpInfo(const nlohmann::json &op, const std::string &key, const char *default_value) {
+  if (op.find(key) != op.end()) {
+    std::string str_return = op.at(key).begin().value();
+    return str_return;
+  } else {
+    std::string default_str(default_value);
+    return default_str;
+  }
+}
+
+void OpLib::SetTBESpecificInfo(const std::shared_ptr<OpInfo> &op_info, const nlohmann::json &op_value,
+                               const std::string &op_name) {
+  MS_EXCEPTION_IF_NULL(op_info);
+  OpImplyType imply_type = kTBE;
+  std::string impl_path;
+  op_info->set_op_name(op_name);
+  op_info->set_impl_path(impl_path);
+  op_info->set_imply_type(imply_type);
+  op_info->set_dynamic_shape(ToBool(GetOpInfo(op_value, kJsonDynamicShapeSupport, "false")));
+  op_info->set_is_dynamic_format(ToBool(GetOpInfo(op_value, kJsonDynamicFormat, "false")));
+  op_info->set_need_check_supported(ToBool(GetOpInfo(op_value, kJsonNeedCheckSupport, "false")));
+  if (tbe_kernel_name_map.find(op_name) != tbe_kernel_name_map.end()) {
+    op_info->set_kernel_name(tbe_kernel_name_map.at(op_name));
+  } else {
+    op_info->set_kernel_name(SplitName(op_name));
+  }
+  const std::map<std::string, kernel::OpPattern> kOpPatternMap = {
+    {kFormatAgnostic, kFormatAgnosticPattern}, {kBroadcast, kBroadcastPattern}, {kReduce, kReducePattern}};
+  if (op_value.find(kJsonOp) != op_value.end()) {
+    std::string op_pattern = op_value.at(kJsonOp).begin().value();
+    auto find_iter = kOpPatternMap.find(op_pattern);
+    if (find_iter == kOpPatternMap.end()) {
+      if (!op_pattern.empty()) {
+        MS_LOG(WARNING) << "Op pattern set value error: " << op_pattern;
+      }
+      op_info->set_op_pattern(kCommonPattern);
+    } else {
+      op_info->set_op_pattern(find_iter->second);
+    }
+  }
+}
+
+void OpLib::SplitString(const std::string &str, const std::shared_ptr<std::vector<std::string>> &str_list_ptr,
+                        const char *split_string, const char *str_prefix) {
+  auto str_s = str + split_string;
+  size_t pos = str_s.find(split_string);
+  while (pos != std::string::npos) {
+    std::string str_temp = str_s.substr(0, pos);
+    int s = str_temp.find_first_not_of(" ");
+    int e = str_temp.find_last_not_of(" ");
+    str_temp = str_temp.substr(s, e - s + 1);
+    str_list_ptr->push_back(str_prefix + str_temp);
+    str_s = str_s.substr(pos + 1, str_s.size());
+    pos = str_s.find(split_string);
+  }
+}
+
+void OpLib::SetTBEAttrSingle(const std::string &attr_name, const nlohmann::json &attr_map,
+                             const std::shared_ptr<OpAttr> &op_attr) {
+  op_attr->set_name(attr_name);
+  SetValue<OpAttr>(attr_map, kJsonParamType, op_attr, &OpAttr::set_param_type);
+  SetValue<OpAttr>(attr_map, kJsonType, op_attr, &OpAttr::set_type);
+  SetValue<OpAttr>(attr_map, kJsonValue, op_attr, &OpAttr::set_value);
+  SetValue<OpAttr>(attr_map, kJsonDefaultValue, op_attr, &OpAttr::set_default_value);
+}
+
+void OpLib::SetTBEAttrDefaultValue(const std::string &op_name, const std::shared_ptr<OpAttr> &op_attr,
+                                   const std::string &attr_name) {
+  if (tbe_op_default_value.find(op_name) != tbe_op_default_value.end()) {
+    for (auto &attr_str : tbe_op_default_value.at(op_name)) {
+      if (attr_str[0] == attr_name) {
+        op_attr->set_default_value(attr_str[1]);
+      }
+    }
+  }
+  if (op_name == kAtomicAddrCleanOpName) {
+    op_attr->set_type(kJsonListUInt64);
+  }
+}
+
+bool OpLib::SetTBEAttr(const std::shared_ptr<OpInfo> &op_info, const nlohmann::json &op_value) {
+  MS_EXCEPTION_IF_NULL(op_info);
+  bool ret = true;
+  try {
+    if (op_attr_map.find(op_info->op_name()) != op_attr_map.end()) {
+      std::string front_attr = op_attr_map.at(op_info->op_name()).at(0);
+      std::string tbe_attr = op_attr_map.at(op_info->op_name()).at(1);
+      std::shared_ptr<std::vector<std::string>> front_attr_list_ptr = std::make_shared<std::vector<std::string>>();
+      std::shared_ptr<std::vector<std::string>> tbe_attr_list_ptr = std::make_shared<std::vector<std::string>>();
+      SplitString(front_attr, front_attr_list_ptr, kJsonSplitChar, "");
+      SplitString(tbe_attr, tbe_attr_list_ptr, kJsonSplitChar, kJsonAttrPrefix);
+      if (front_attr_list_ptr->size() != tbe_attr_list_ptr->size()) {
+        MS_LOG(ERROR) << "op " << op_info->op_name() << " front attributes list size: " << front_attr_list_ptr->size()
+                      << " is not equal to tbe attributes list size: " << tbe_attr_list_ptr->size();
+        return false;
+      }
+      for (size_t index = 0; index < front_attr_list_ptr->size(); index++) {
+        std::shared_ptr<OpAttr> op_attr = std::make_shared<OpAttr>();
+        nlohmann::json attr_map = op_value.at(tbe_attr_list_ptr->at(index));
+        SetTBEAttrSingle(front_attr_list_ptr->at(index), attr_map, op_attr);
+        SetTBEAttrDefaultValue(op_info->op_name(), op_attr, front_attr_list_ptr->at(index));
+        op_info->add_attrs_ptr(op_attr);
+      }
+    } else {
+      if (op_value.find(kJsonAttr) != op_value.end()) {
+        std::string attr_str = op_value.at(kJsonAttr).begin().value();
+        std::shared_ptr<std::vector<std::string>> attr_list_ptr = std::make_shared<std::vector<std::string>>();
+        SplitString(attr_str, attr_list_ptr, kJsonSplitChar, kJsonAttrPrefix);
+        for (const auto &attr : *attr_list_ptr) {
+          std::shared_ptr<OpAttr> op_attr = std::make_shared<OpAttr>();
+          auto attr_name = attr.substr(kJsonAttrPrefixLen, attr.size());
+          nlohmann::json attr_map = op_value.at(attr);
+          SetTBEAttrSingle(attr_name, attr_map, op_attr);
+          SetTBEAttrDefaultValue(op_info->op_name(), op_attr, attr_name);
+          op_info->add_attrs_ptr(op_attr);
+        }
+      }
+    }
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "Set TBEOp Attr failed:" << e.what();
+    ret = false;
+  }
+  return ret;
+}
+
+void OpLib::GetInputOutputList(const nlohmann::json &op_value,
+                               const std::shared_ptr<std::vector<std::string>> &io_list_ptr, const char *json_key) {
+  int index = 0;
+  while (op_value.find(json_key + std::to_string(index)) != op_value.end()) {
+    io_list_ptr->emplace_back(json_key + std::to_string(index));
+    ++index;
+  }
+}
+
+void OpLib::FormatNameAdjust(const std::shared_ptr<std::vector<std::string>> &format_ptr) {
+  for (size_t i = 0; i < format_ptr->size(); i++) {
+    if (format_ptr->at(i) == kJsonFormatFRACTALZ) {
+      format_ptr->at(i) = kJsonFormatFracZ;
+    }
+    if (format_ptr->at(i) == kJsonFormatNCHW || format_ptr->at(i) == kJsonFormatND) {
+      format_ptr->at(i) = kJsonFormatDefaultFormat;
+    }
+  }
+}
+
+void OpLib::FilterUselessDtype(const std::shared_ptr<std::vector<std::string>> &dtype_ptr,
+                               const std::shared_ptr<std::vector<std::string>> &format_ptr) {
+  auto length = dtype_ptr->size();
+  size_t i = 0;
+  while (i < length) {
+    if (type_id_maps.find(dtype_ptr->at(i)) == type_id_maps.end()) {
+      dtype_ptr->erase(dtype_ptr->begin() + i);
+      format_ptr->erase(format_ptr->begin() + i);
+    } else {
+      i++;
+    }
+  }
+}
+
+bool OpLib::SetTBEInputOutput(const std::shared_ptr<OpInfo> &op_info, const nlohmann::json &op_value, OpIOType io_type,
+                              const std::vector<std::string> &io_list) {
+  MS_EXCEPTION_IF_NULL(op_info);
+  bool ret = true;
+  try {
+    int index = 0;
+    for (const auto &io_name : io_list) {
+      nlohmann::json op_io_value = op_value.at(io_name);
+      std::shared_ptr<OpIOInfo> op_io = std::make_shared<OpIOInfo>();
+      MS_EXCEPTION_IF_NULL(op_io);
+      op_io->set_index(index);
+      SetValue<OpIOInfo>(op_io_value, kJsonName, op_io, &OpIOInfo::set_name);
+      SetValue<OpIOInfo>(op_io_value, kJsonParamType, op_io, &OpIOInfo::set_param_type);
+      SetValue<OpIOInfo>(op_io_value, kJsonShape, op_io, &OpIOInfo::set_shape);
+      SetValue<OpIOInfo>(op_io_value, kJsonReshapeType, op_io, &OpIOInfo::set_reshape_type);
+      if (op_io_value.find(kJsonNeedCompile) != op_io_value.end()) {
+        op_io->set_need_compile(ToBool(op_io_value.at(kJsonNeedCompile)));
+      }
+      std::shared_ptr<std::vector<std::string>> dtype_ptr = std::make_shared<std::vector<std::string>>();
+      std::shared_ptr<std::vector<std::string>> format_ptr = std::make_shared<std::vector<std::string>>();
+      std::shared_ptr<std::vector<std::string>> dynamic_format_ptr = std::make_shared<std::vector<std::string>>();
+      if (op_io_value.find(kJsonDtype) != op_io_value.end()) {
+        std::string format_str = op_io_value.at(kJsonDtype);
+        SplitString(format_str, dtype_ptr, kJsonSplitChar, "");
+      }
+      if (op_io_value.find(kJsonFormat) != op_io_value.end()) {
+        std::string format_str = op_io_value.at(kJsonFormat);
+        SplitString(format_str, format_ptr, kJsonSplitChar, "");
+      } else {
+        for (size_t i = 0; i < dtype_ptr->size(); i++) {
+          format_ptr->emplace_back("");
+        }
+      }
+      FormatNameAdjust(format_ptr);
+      FilterUselessDtype(dtype_ptr, format_ptr);
+      if (op_value.find(kJsonDynamicShapeSupport) != op_value.end()) {
+        if (op_io_value.find(kJsonUnKnlownShapeFormat) != op_io_value.end()) {
+          std::string dynamic_format_str = op_io_value.at(kJsonUnKnlownShapeFormat);
+          SplitString(dynamic_format_str, dynamic_format_ptr, kJsonSplitChar, "");
+        } else {
+          *dynamic_format_ptr = *format_ptr;
+        }
+      }
+      op_io->set_dtypes(*dtype_ptr);
+      op_io->set_formats(*format_ptr);
+      op_io->set_dynamic_formats(*dynamic_format_ptr);
+
+      if (io_type == kInput) {
+        op_info->add_inputs_ptr(op_io);
+      } else if (io_type == kOutput) {
+        op_info->add_outputs_ptr(op_io);
+      }
+    }
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "Set TBEOp input and output failed:" << e.what();
+    ret = false;
+  }
+  return ret;
+}
+
+void OpLib::InputOrderAdjust(const std::string &op_name,
+                             const std::shared_ptr<std::vector<std::string>> &input_list_ptr) {
+  if (input_order_adjusted_ops.find(op_name) != input_order_adjusted_ops.end()) {
+    std::vector<std::string> inputs_json_adjust;
+    if (op_name == kApplyCenteredRMSPropOpName) {
+      inputs_json_adjust.push_back(input_list_ptr->at(kIndex0));
+      inputs_json_adjust.push_back(input_list_ptr->at(kIndex1));
+      inputs_json_adjust.push_back(input_list_ptr->at(kIndex2));
+      inputs_json_adjust.push_back(input_list_ptr->at(kIndex3));
+      inputs_json_adjust.push_back(input_list_ptr->at(kIndex8));
+      inputs_json_adjust.push_back(input_list_ptr->at(kIndex4));
+      inputs_json_adjust.push_back(input_list_ptr->at(kIndex5));
+      inputs_json_adjust.push_back(input_list_ptr->at(kIndex6));
+      inputs_json_adjust.push_back(input_list_ptr->at(kIndex7));
+    } else {
+      inputs_json_adjust.push_back(input_list_ptr->at(kIndex1));
+      inputs_json_adjust.push_back(input_list_ptr->at(kIndex0));
+      for (size_t i = 2; i < input_list_ptr->size(); ++i) {
+        inputs_json_adjust.push_back(input_list_ptr->at(i));
+      }
+    }
+    *input_list_ptr = inputs_json_adjust;
+  }
+}
+
+bool OpLib::SetTBEOp(nlohmann::json op_json) {
+  for (auto it = op_json.begin(); it != op_json.end(); ++it) {
+    std::shared_ptr<OpInfo> op_info = std::make_shared<OpInfo>();
+    MS_EXCEPTION_IF_NULL(op_info);
+    std::string op_name = it.key();
+    MS_LOG(DEBUG) << "Start register tbe operator: " << op_name;
+    nlohmann::json op_value = it.value();
+    if (InvalidTBEOp.find(op_name) != InvalidTBEOp.end()) {
+      continue;
+    }
+    SetTBESpecificInfo(op_info, op_value, op_name);
+    if (!SetTBEAttr(op_info, op_value)) {
+      MS_LOG(ERROR) << "Set TBEOp Attr failed";
+      return false;
+    }
+    std::shared_ptr<std::vector<std::string>> input_list_ptr = std::make_shared<std::vector<std::string>>();
+    std::shared_ptr<std::vector<std::string>> output_list_ptr = std::make_shared<std::vector<std::string>>();
+    GetInputOutputList(op_value, input_list_ptr, kJsonInput);
+    GetInputOutputList(op_value, output_list_ptr, kJsonOutput);
+    InputOrderAdjust(op_name, input_list_ptr);
+    if (!SetTBEInputOutput(op_info, op_value, kInput, *input_list_ptr)) {
+      MS_LOG(ERROR) << "Set TBEOp Input failed";
+      return false;
+    }
+    if (!SetTBEInputOutput(op_info, op_value, kOutput, *output_list_ptr)) {
+      MS_LOG(ERROR) << "Set TBEOp Output failed";
+      return false;
+    }
+    if (CheckRepetition(op_info)) {
+      MS_LOG(WARNING) << "This op info has been already registered. op name: " << op_info->op_name()
+                      << ", impl type: " << ImplTypeToStr(op_info->imply_type())
+                      << ", impl path: " << op_info->impl_path();
+      continue;
+    }
+    if (!GetRefInfo(op_info)) {
+      MS_LOG(ERROR) << "GetRefInfo Failed";
+      return false;
+    }
+    if (op_info->dynamic_shape()) {
+      MS_LOG(INFO) << "register dynamic tbe operator: " << op_info->op_name();
+      op_info_.emplace(op_info->op_name(), op_info);
+      op_info->set_dynamic_shape(false);
+      op_info_.emplace(op_info->op_name(), op_info);
+    } else {
+      MS_LOG(INFO) << "register tbe operator: " << op_info->op_name();
+      op_info_.emplace(op_info->op_name(), op_info);
+    }
+  }
+  return true;
+}
+
+bool OpLib::RegTbeOp(const std::string &soc_version) {
+  bool ret = false;
+  MS_LOG(INFO) << "The sec version is:" << soc_version << ".";
+  if (soc_version_map.find(soc_version) == soc_version_map.end()) {
+    MS_LOG(ERROR) << "The soc version error";
+    return false;
+  }
+  auto ktbe_impl_path = common::GetEnv(kTBE_IMPL_PATH);
+  auto tbe_impl_path = FileUtils::GetRealPath(ktbe_impl_path.data());
+  if (!tbe_impl_path.has_value()) {
+    MS_LOG(ERROR) << "Get environment variable 'TBE_IMPL_PATH' failed, path=" << ktbe_impl_path;
+    return false;
+  }
+  std::string local_ascend_path;
+  if (tbe_impl_path.value().find("/opp") == std::string::npos) {
+    MS_LOG(ERROR) << "get the directory of run package failed.";
+    return false;
+  } else {
+    local_ascend_path = tbe_impl_path.value().substr(0, tbe_impl_path.value().find("/opp"));
+  }
+  auto json_path = local_ascend_path + "/opp/op_impl/built-in/ai_core/tbe/config/" + soc_version_map.at(soc_version) +
+                   "/aic-" + soc_version_map.at(soc_version) + "-ops-info.json";
+  auto real_json_path = FileUtils::GetRealPath(json_path.data());
+  if (!real_json_path.has_value()) {
+    MS_LOG(ERROR) << "Get aic-ascendxxx-ops-info.json failed, path=" << json_path;
+    return false;
+  }
+  std::ifstream json_file(real_json_path.value());
+  if (!json_file.is_open()) {
+    MS_LOG(ERROR) << "Json file " << json_path << "open failed!";
+    return false;
+  }
+  try {
+    auto op_json = nlohmann::json::parse(json_file);
+    ret = SetTBEOp(op_json);
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "register tbe operators failed: " << e.what();
+  }
+  return ret;
+}
+
 bool OpLib::RegOp(const std::string &json_string, const std::string &impl_path) {
   bool ret = false;
   try {
@@ -112,11 +521,7 @@ void OpLib::DecodeTBESpecificInfo(const nlohmann::json &obj, const std::shared_p
   const std::map<std::string, kernel::OpPattern> kOpPatternMap = {
     {kFormatAgnostic, kFormatAgnosticPattern}, {kBroadcast, kBroadcastPattern}, {kReduce, kReducePattern}};
   MS_EXCEPTION_IF_NULL(op_info);
-  op_info->set_async_flag(obj.at(kAsyncFlag));
-  op_info->set_binfile_name(obj.at(kBinfileName));
-  op_info->set_compute_cost(obj.at(kComputeCost));
   op_info->set_kernel_name(obj.at(kKernelName));
-  op_info->set_partial_flag(obj.at(kPartialFlag));
   op_info->set_need_check_supported(obj.at(kNeedCheckSupported));
 
   if (obj.find(kDynamicShape) != obj.end()) {
@@ -363,7 +768,17 @@ std::shared_ptr<OpInfo> OpLib::FindOp(const std::string &op_name, OpImplyType im
     return nullptr;
   }
   std::string target_processor = is_gpu ? kCUDA : kAiCore;
-  for (auto [iter, end] = op_info_.equal_range(op_name); iter != end; ++iter) {
+  std::string op_name_transform(op_name);
+  if (imply_type == kTBE && front_tbe_transform.find(op_name) != front_tbe_transform.end()) {
+    op_name_transform = front_tbe_transform.at(op_name);
+  } else if (imply_type == kTBE && front_tbe_transform_dynamic.find(op_name) != front_tbe_transform_dynamic.end()) {
+    if (is_dynamic_shape) {
+      op_name_transform = front_tbe_transform_dynamic.at(op_name).at(1);
+    } else {
+      op_name_transform = front_tbe_transform_dynamic.at(op_name).at(0);
+    }
+  }
+  for (auto [iter, end] = op_info_.equal_range(op_name_transform); iter != end; ++iter) {
     auto &op_info = (*iter).second;
     MS_EXCEPTION_IF_NULL(op_info);
     if (op_info->imply_type() != imply_type) {
@@ -377,7 +792,7 @@ std::shared_ptr<OpInfo> OpLib::FindOp(const std::string &op_name, OpImplyType im
     }
     return op_info;
   }
-  MS_LOG(INFO) << "FindOp failed: opname: " << op_name << ", imply_type: " << ImplTypeToStr(imply_type)
+  MS_LOG(INFO) << "FindOp failed: opname: " << op_name_transform << ", imply_type: " << ImplTypeToStr(imply_type)
                << ", current op num: " << op_info_.size() << " is_dynamic_shape:" << is_dynamic_shape;
   return nullptr;
 }
