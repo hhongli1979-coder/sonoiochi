@@ -28,18 +28,19 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  auto prim_name = primitive->name();
-  (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kGreaterEqual, 1, prim_name);
-  (void)CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
+abstract::ShapePtr EluInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  auto primitive_name = primitive->name();
+  (void)CheckAndConvertUtils::CheckInteger("input name", SizeToLong(input_args.size()), kEqual, 1, primitive_name);
+  MS_EXCEPTION_IF_NULL(input_args[0]);
+  (void)CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(primitive_name, input_args, 0);
   auto x = input_args[0]->BuildShape();
   MS_EXCEPTION_IF_NULL(x);
   auto shape_element = x->cast<abstract::ShapePtr>();
   MS_EXCEPTION_IF_NULL(shape_element);
   return shape_element;
 }
-TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+
+TypePtr EluInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
   auto prim_name = prim->name();
   (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, 1, prim_name);
@@ -49,23 +50,14 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
   return x_type;
 }
 }  // namespace
-void Elu::Init(const float alpha) { this->set_alpha(alpha); }
+AbstractBasePtr EluInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                         const std::vector<AbstractBasePtr> &input_args) {
 
-void Elu::set_alpha(const float alpha) {
-  (void)AddAttr(kAlpha, MakeValue(CheckAndConvertUtils::CheckValue<float>(kAlpha, alpha, kEqual, 1.0, name())));
+  auto infer_type = EluInferType(primitive, input_args);
+  auto infer_shape = EluInferShape(primitive, input_args);
+  return abstract::MakeAbstract(infer_shape, infer_type);
 }
-
-float Elu::get_alpha() const {
-  auto value_ptr = this->GetAttr(kAlpha);
-  return GetValue<float>(value_ptr);
-}
-
-AbstractBasePtr ELUInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                          const std::vector<AbstractBasePtr> &input_args) {
-  auto type = InferType(primitive, input_args);
-  auto shape = InferShape(primitive, input_args);
-  return abstract::MakeAbstract(shape, type);
-}
-REGISTER_PRIMITIVE_EVAL_IMPL(ELU, prim::kPrimElu, ELUInfer, nullptr, true);
+REGISTER_PRIMITIVE_EVAL_IMPL(Elu, prim::kPrimElu, EluInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
+
