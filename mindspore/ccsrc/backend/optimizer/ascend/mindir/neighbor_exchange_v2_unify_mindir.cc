@@ -597,6 +597,7 @@ CNodePtr CreateConcatNode(const FuncGraphPtr &graph, const CNodePtr &neighbor_ex
     AnfAlgo::SetNodeAttr(kAttrInputNums, MakeValue(input_num_all), concat_all);
     std::vector<int64_t> dyn_input_size_all{input_num_all};
     AnfAlgo::SetNodeAttr(kAttrDynInputSizes, MakeValue(dyn_input_size_all), concat_all);
+    return concat_all;
   }
 }
 
