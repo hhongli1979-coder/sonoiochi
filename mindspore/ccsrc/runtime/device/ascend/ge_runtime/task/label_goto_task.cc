@@ -50,6 +50,8 @@ LabelGotoTask::~LabelGotoTask() {
     }
     index_value_ = nullptr;
   }
+  DestroyStream(stream_);
+  DestroyModel(rt_model_handle_);
 }
 
 void LabelGotoTask::Distribute() {
