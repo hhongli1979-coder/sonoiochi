@@ -37,10 +37,26 @@ struct is_shared_ptr : public std::false_type {};
 template <typename T>
 struct is_shared_ptr<std::shared_ptr<T>> : public std::true_type {};
 
+/// \brief Base is a base class of many derived classes, which provides basic interfaces such as hash, and so on.
 class MS_CORE_API Base : public std::enable_shared_from_this<Base> {
  public:
+  /// \brief The constructor of Base.
+  ///
+  /// \return Instance of Base.
   constexpr Base() = default;
+
+  /// \brief The copy constructor of Base.
+  ///
+  /// \param[in] other Define an other instance of Base.
+  ///
+  /// \return Instance of Base.
   Base(const Base &other) : std::enable_shared_from_this<Base>(other) {}
+
+  /// \brief The operator overloading for "==".
+  ///
+  /// \param[in] rhs Define the right operand of "==".
+  ///
+  /// \return The comparison result.
   virtual bool operator==(const Base &rhs) {
     if (this == &rhs) {
       return true;
@@ -48,22 +64,64 @@ class MS_CORE_API Base : public std::enable_shared_from_this<Base> {
     return false;
   }
 
+  /// \brief The copy assignment operator of Base.
+  ///
+  /// \param[in] Define an other instance of Base.
+  ///
+  /// \return Instance of Base.
   virtual Base &operator=(const Base &) { return *this; }
+
+  /// \brief The destructor of Base.
   virtual ~Base() = default;
+
+  /// \brief Method to get the hash value of Base.
+  ///
+  /// \return The hash value of Base.
   virtual std::size_t hash() const { return tid(); }
+
+  /// \brief Method to get the string representation of Base.
+  ///
+  /// \return The string representation of Base.
   virtual std::string ToString() const { return type_name(); }
+
+  /// \brief Method to export the string representation of Base to standard output stream.
   virtual void dump() const { std::cout << ToString() << std::endl; }
 
+  /// \brief Method to get the text representation of Base.
+  ///
+  /// \return The text representation of Base.
   virtual std::string DumpText() const { return ToString(); }
 
+  /// \brief Method to judge whether a type id is the same as the type id of Base.
+  ///
+  /// \param[in] tid Define a type id.
+  ///
+  /// \return The result of the judgment.
   virtual const bool IsFromTypeId(uint32_t tid) const;
+
+  /// \brief Method to get the type name of Base.
+  ///
+  /// \return The type name of Base.
   virtual std::string type_name() const { return "Base"; }
+
+  /// \brief Static method to get a type id which is a hash value from a type name.
+  ///
+  /// \param[in] type_key Define a string for the type name.
+  ///
+  /// \return The type id.
   static uint32_t GetTypeId(const char *const type_key);
+
+  /// \brief Method to get the type id of Base.
+  ///
+  /// \return The type id of Base.
   virtual uint32_t tid() const {
     static const uint32_t tid = GetTypeId(typeid(Base).name());
     return tid;
   }
 
+  /// \brief Method to judge whether this object is an instance of a given class which is derived from Base.
+  ///
+  /// \return The result of the judgment.
   template <typename T,
             typename std::enable_if<!is_shared_ptr<T>::value && std::is_base_of<Base, T>::value, T>::type * = nullptr>
   inline bool isa() const {
@@ -71,6 +129,9 @@ class MS_CORE_API Base : public std::enable_shared_from_this<Base> {
     return this->IsFromTypeId(tid);
   }
 
+  /// \brief Method to cast a shared_ptr of this object to a given class.
+  ///
+  /// \return A shared_ptr of the given class.
   template <typename T, typename U = typename std::enable_if<is_shared_ptr<T>::value, typename T::element_type>::type>
   inline T cast() {
     if (isa<U>()) {
@@ -81,6 +142,9 @@ class MS_CORE_API Base : public std::enable_shared_from_this<Base> {
   }
 
  protected:
+  /// \brief Method to get the shared_ptr of Base.
+  ///
+  /// \return The shared_ptr of Base.
   template <typename Derived>
   std::shared_ptr<Derived> shared_from_base() {
     return std::static_pointer_cast<Derived>(shared_from_this());
@@ -145,11 +209,19 @@ class AnalysisContext;
 using AnalysisContextPtr = std::shared_ptr<AnalysisContext>;
 }  // namespace abstract
 
+/// \brief TypeIdManager is a manager for saving and reading the type id.
 struct MS_EXPORT TypeIdManager {
   std::mutex mutex;
   std::atomic<uint32_t> type_counter{0};
   std::unordered_map<std::string, uint32_t> map;
+  /// \brief Static method to get the singleton pointer of TypeIdManager.
+  ///
+  /// \return The singleton pointer of TypeIdManager.
   static TypeIdManager *Get();
+
+  /// \brief The constructor of TypeIdManager.
+  ///
+  /// \return Instance of TypeIdManager.
   TypeIdManager() : mutex(), type_counter(0), map() {}
 };
 }  // namespace mindspore
