@@ -123,6 +123,17 @@ void DumpJsonParser::Parse() {
   JudgeDumpEnabled();
 }
 
+void WriteJsonFile(const std::string &file_path, const std::ifstream &json_file) {
+  ChangeFileMode(file_path, S_IWUSR);
+  std::ofstream json_copy(file_path);
+  if (!json_copy.is_open()) {
+    MS_LOG(EXCEPTION) << "Json file " << file_path << "open failed!";
+  }
+  json_copy << json_file.rdbuf();
+  json_copy.close();
+  ChangeFileMode(file_path, S_IRUSR);
+}
+
 void DumpJsonParser::CopyJsonToDir(uint32_t rank_id) {
   this->Parse();
   if (!IsDumpEnabled()) {
@@ -139,15 +150,7 @@ void DumpJsonParser::CopyJsonToDir(uint32_t rank_id) {
     if (!realpath.has_value()) {
       MS_LOG(ERROR) << "Get real path failed in CopyJsonDir.";
     } else {
-      const std::string file_path = realpath.value();
-      ChangeFileMode(file_path, S_IWUSR);
-      std::ofstream json_copy(file_path);
-      if (!json_copy.is_open()) {
-        MS_LOG(EXCEPTION) << "Json file " << file_path << "open failed!";
-      }
-      json_copy << json_file.rdbuf();
-      json_copy.close();
-      ChangeFileMode(file_path, S_IRUSR);
+      WriteJsonFile(realpath.value(), json_file);
     }
   }
 }
@@ -169,15 +172,7 @@ void DumpJsonParser::CopyHcclJsonToDir(uint32_t rank_id) {
   if (!realpath.has_value()) {
     MS_LOG(ERROR) << "Get real path failed in CopyHcclJsonToDir.";
   } else {
-    const std::string file_path = realpath.value();
-    ChangeFileMode(file_path, S_IWUSR);
-    std::ofstream json_copy(file_path);
-    if (!json_copy.is_open()) {
-      MS_LOG(EXCEPTION) << "Json file " << file_path << "open failed!";
-    }
-    json_copy << json_file.rdbuf();
-    json_copy.close();
-    ChangeFileMode(file_path, S_IRUSR);
+    WriteJsonFile(realpath.value(), json_file);
   }
 }
 
@@ -364,6 +359,7 @@ void DumpJsonParser::ParseNetName(const nlohmann::json &content) {
 void DumpJsonParser::ParseIteration(const nlohmann::json &content) {
   CheckJsonStringType(content, kIteration);
   auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
   if (e2e_dump_enabled_ || async_dump_enabled_) {
     iteration_ = content;
     if (iteration_.empty() || (!std::all_of(iteration_.begin(), iteration_.end(), [](char c) {
@@ -383,11 +379,13 @@ bool DumpJsonParser::IsDumpIter(uint32_t iteration) const {
   if (iteration_ == "all") {
     return true;
   }
+  const std::string vertical_bar = "|";
+  const std::string dash = "-";
   int start = 0;
-  int end = iteration_.find("|");
+  int end = iteration_.find(vertical_bar);
   while (end != -1) {
     std::string temp = iteration_.substr(IntToSize(start), IntToSize(end - start));
-    int range_idx = temp.find("-");
+    int range_idx = temp.find(dash);
     if (range_idx != -1) {
       uint32_t low_range = static_cast<uint32_t>(std::stoul(temp.substr(0, IntToSize(range_idx))));
       uint32_t high_range = static_cast<uint32_t>(std::stoul(temp.substr(IntToSize(range_idx + 1), -1)));
@@ -398,10 +396,10 @@ bool DumpJsonParser::IsDumpIter(uint32_t iteration) const {
       return true;
     }
     start = end + 1;
-    end = iteration_.find("|", start);
+    end = static_cast<int>(iteration_.find(vertical_bar, start));
   }
   std::string temp = iteration_.substr(IntToSize(start), IntToSize(end - start));
-  int range_idx = temp.find("-");
+  int range_idx = temp.find(dash);
   if (range_idx != -1) {
     uint32_t low_range = static_cast<uint32_t>(std::stoul(temp.substr(0, IntToSize(range_idx))));
     uint32_t high_range = static_cast<uint32_t>(std::stoul(temp.substr(IntToSize(range_idx + 1), -1)));

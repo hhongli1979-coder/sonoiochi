@@ -27,15 +27,26 @@
 #include "frontend/parallel/device_manager.h"
 #include "frontend/parallel/context.h"
 #include "frontend/parallel/step_parallel.h"
+#include "frontend/parallel/graph_util/node_info.h"
+#include "utils/parallel_node_check.h"
 
 namespace mindspore {
 namespace parallel {
-const std::set<PrimitivePtr> END_NODE_BLACK_LIST = {prim::kPrimDepend, prim::kPrimTupleGetItem, prim::kPrimAdd,
-                                                    prim::kPrimSoftmaxCrossEntropyWithLogits};
+const std::set<PrimitivePtr> END_NODE_BLACK_LIST = {
+  prim::kPrimDepend,    prim::kPrimTupleGetItem, prim::kPrimAdd,    prim::kPrimSoftmaxCrossEntropyWithLogits,
+  prim::kPrimMakeTuple, prim::kPrimUpdateState,  prim::kPrimReshape};
 
 static bool IsInEndNodeBlackList(const CNodePtr &cnode) {
-  for (auto &prim : END_NODE_BLACK_LIST) {
-    if (IsPrimitiveCNode(cnode, prim)) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  if (!IsValueNode<Primitive>(cnode->input(0))) {
+    return true;
+  }
+  auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+  if (IsInParallelBlackList(prim)) {
+    return true;
+  }
+  for (auto &prim_node : END_NODE_BLACK_LIST) {
+    if (IsPrimitiveCNode(cnode, prim_node)) {
       return true;
     }
   }
@@ -299,23 +310,23 @@ void ReorderForBackward(const PipelinePair &forward_start_pair, const PipelinePa
   auto stage_id = g_device_manager->stage_id();
   for (size_t i = LongToSize(stage_num - stage_id); i < (forward_start_pair.first.size()); ++i) {
     auto prior_node1 = forward_end_before_pair.second[i];
-    auto post_node1 = backward_start_pair.first[LongToSize(i - stage_num + stage_id + 1)];
+    auto post_node1 = backward_start_pair.first[LongToSize(SizeToLong(i) - stage_num + stage_id + 1)];
     InsertDepend(prior_node1, post_node1, manager, root);
-    auto prior_node2 = backward_end_pair.second[LongToSize(i - stage_num + stage_id)];
+    auto prior_node2 = backward_end_pair.second[LongToSize(SizeToLong(i) - stage_num + stage_id)];
     auto post_node2 = forward_start_pair.first[i];
     InsertDepend(prior_node2, post_node2, manager, root);
   }
   for (size_t i = LongToSize(stage_num - stage_id); i < (forward_start_pair.first.size() + 1); ++i) {
     if (!IsLastStage()) {
-      auto prior_node3 = backward_start_pair.second[LongToSize(i - stage_num + stage_id)];
+      auto prior_node3 = backward_start_pair.second[LongToSize(SizeToLong(i) - stage_num + stage_id)];
       auto post_node3 = forward_end_pair.first[i - 1];
       InsertDepend(prior_node3, post_node3, manager, root);
       auto prior_node4 = forward_end_pair.second[i - 1];
-      auto post_node4 = backward_end_pair.first[LongToSize(i - stage_num + stage_id)];
+      auto post_node4 = backward_end_pair.first[LongToSize(SizeToLong(i) - stage_num + stage_id)];
       InsertDepend(prior_node4, post_node4, manager, root);
     }
   }
-  for (size_t j = LongToSize(backward_start_pair.first.size() - stage_num + stage_id + 1);
+  for (size_t j = LongToSize(SizeToLong(backward_start_pair.first.size()) - stage_num + stage_id + 1);
        j < backward_start_pair.first.size(); ++j) {
     auto prior_node5 = backward_end_pair.second[j - 1];
     auto post_node5 = backward_start_pair.first[j];
@@ -414,22 +425,54 @@ void BroadCastMicroBatch(const CNodePtr &node, NodeUsersMap *node_users_map, con
   }
 }
 
-AnfNodePtr GetPreNode(const AnfNodePtr &node, size_t max_depth) {
-  auto cnode = node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
-  if (max_depth > MAX_RECURSIVE_DEPTH) {
-    MS_LOG(EXCEPTION) << "Recursive call is larger than 100000.";
+void BroadCastNeedGrad(const AnfNodePtr &node, NodeUsersMap *node_user_map) {
+  auto node_users = (*node_user_map)[node];
+  for (auto &node_user : node_users) {
+    auto cnode = node_user.first->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    cnode->AddPrimalAttr(NEED_GRAD, MakeValue(1));
+    BroadCastNeedGrad(cnode, node_user_map);
   }
-  if (IsInEndNodeBlackList(cnode)) {
-    return GetPreNode(cnode->input(1), max_depth + 1);
-  }
-  return cnode;
 }
 
-void LastStageEndNode(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphManagerPtr &manager) {
+// Label node that need backpropagation
+void LabelNeedGrad(const FuncGraphManagerPtr &manager, const FuncGraphPtr &root) {
+  auto parameters = root->parameters();
+  auto node_user_map = manager->node_users();
+  for (auto &parameter : parameters) {
+    if (!ParameterRequireGrad(parameter)) {
+      continue;
+    }
+    BroadCastNeedGrad(parameter, &node_user_map);
+  }
+}
+
+AnfNodePtr GetPreNode(const AnfNodePtr &node) {
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  std::vector<AnfNodePtr> node_queue = {node};
+  while (!node_queue.empty()) {
+    auto cur_node = (*node_queue.begin())->cast<CNodePtr>();
+    if (!cur_node) {
+      node_queue.erase(node_queue.begin());
+      continue;
+    }
+    node_queue.erase(node_queue.begin());
+    if (!IsInEndNodeBlackList(cur_node) && cur_node->HasPrimalAttr(NEED_GRAD)) {
+      MS_LOG(INFO) << "Pipeline End node: " << cur_node->DebugString();
+      return cur_node;
+    }
+    node_queue.insert(node_queue.end(), cur_node->inputs().begin() + 1, cur_node->inputs().end());
+  }
+  MS_LOG(EXCEPTION) << "Get Pipeline End node failed.";
+}
+
+void LastStageEndNode(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphManagerPtr &manager,
+                      const FuncGraphPtr &root) {
   if (!IsLastStage()) {
     return;
   }
+  LabelNeedGrad(manager, root);
   for (auto &node : all_nodes) {
     if (!node->isa<CNode>()) {
       continue;
@@ -448,7 +491,8 @@ void LastStageEndNode(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphM
         if (!temp_prim || temp_prim->HasAttr(PIPELINE_END)) {
           continue;
         }
-        auto end_node = GetPreNode(temp_node, 0);
+        auto end_node = GetPreNode(temp_node);
+        MS_EXCEPTION_IF_NULL(end_node);
         auto end_cnode = end_node->cast<CNodePtr>();
         MS_EXCEPTION_IF_NULL(end_cnode);
         auto end_prim = GetCNodePrimitive(end_node);

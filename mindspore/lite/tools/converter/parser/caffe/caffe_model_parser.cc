@@ -47,6 +47,42 @@ constexpr size_t kFcWeightSecondShapeIndex = 1;
 constexpr size_t kFcBiasFirstShapeIndex = 0;
 constexpr size_t kFcBiasSecondShapeIndex = 1;
 constexpr size_t kFcBiasThirdShapeIndex = 2;
+
+STATUS CheckCaffeModel(const caffe::NetParameter &caffe_model, const caffe::NetParameter &caffe_weight) {
+  std::set<std::string> providers;
+  std::set<std::string> consumers;
+  for (int i = 0; i < caffe_model.input_size(); i++) {
+    const auto &input = caffe_model.input(i);
+    if (providers.count(input) != 0) {
+      MS_LOG(ERROR) << "Top repeated";
+      return RET_ERROR;
+    }
+    providers.insert(input);
+  }
+  for (const auto &layer : caffe_model.layers()) {
+    for (const auto &top : layer.top()) {
+      if (providers.count(top) != 0) {
+        MS_LOG(ERROR) << "Top repeated";
+        return RET_ERROR;
+      }
+      providers.insert(top);
+    }
+    for (const auto &bottom : layer.bottom()) {
+      if (consumers.count(bottom) != 0) {
+        MS_LOG(ERROR) << "Bottom repeated";
+        return RET_ERROR;
+      }
+      consumers.insert(bottom);
+    }
+  }
+  for (const auto &consumer : consumers) {
+    if (providers.count(consumer) == 0) {
+      MS_LOG(ERROR) << "Bottom and top mismatch";
+      return RET_ERROR;
+    }
+  }
+  return RET_OK;
+}
 }  // namespace
 bool IsSkipedLayer(const caffe::LayerParameter &layer) {
   if (layer.type() == "Input" || layer.type() == "Dropout" || layer.type() == "Split") {
@@ -87,6 +123,12 @@ api::FuncGraphPtr CaffeModelParser::Parse(const converter::ConverterParameters &
   auto weight_file = flag.weight_file;
   STATUS status = InitOriginModel(model_file, weight_file);
   if (status != RET_OK) {
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
+    return nullptr;
+  }
+  status = CheckCaffeModel(caffe_model_, caffe_weight_);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "Input caffe model error: " << status;
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
     return nullptr;
   }
@@ -450,12 +492,21 @@ STATUS CaffeModelParser::ConvertBlobs(const caffe::LayerParameter &layer, std::v
   }
   for (int i = 0; i < layer.blobs_size(); i++) {
     std::vector<int32_t> shape;
-    ConvertShape(layer.blobs(i), &shape);
+    auto ret = ConvertShape(layer.blobs(i), &shape);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "ConvertShape failed.";
+      return ret;
+    }
 
-    FcSqueezeWeightBias(layer, i, &shape);
+    ret = FcSqueezeWeightBias(layer, i, &shape);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "FcSqueezeWeightBias failed.";
+      return ret;
+    }
 
     // cal Weight num
     auto parameter = res_graph_->add_parameter();
+    MSLITE_CHECK_PTR(parameter);
     auto type_ptr = TypeIdToType(TypeId::kNumberTypeFloat32);
     std::vector<int64_t> shape_vector;
     (void)std::transform(shape.begin(), shape.end(), std::back_inserter(shape_vector),

@@ -66,7 +66,7 @@ from .validators import check_batch, check_shuffle, check_map, check_filter, che
     check_bucket_batch_by_length, check_cluedataset, check_save, check_csvdataset, check_paddeddataset, \
     check_tuple_iterator, check_dict_iterator, check_schema, check_to_device_send, check_flickr_dataset, \
     check_sb_dataset, check_flowers102dataset, check_cityscapes_dataset, check_usps_dataset, check_div2k_dataset, \
-    check_sbu_dataset, check_qmnist_dataset
+    check_sbu_dataset, check_qmnist_dataset, check_emnist_dataset, check_fake_image_dataset
 from ..core.config import get_callback_timeout, _init_device_info, get_enable_shared_mem, get_num_parallel_workers, \
     get_prefetch_size
 from ..core.datatypes import mstype_to_detype, mstypelist_to_detypelist
@@ -92,7 +92,15 @@ ShuffleToShuffleMode = {Shuffle.FILES: cde.ShuffleMode.FILES,
 
 
 def shuffle_to_shuffle_mode(shuffle):
-    """class Shuffle Enum to int"""
+    """
+    Shuffle Enum to Shuffle Mode
+
+    Args:
+        shuffle (Shuffle): shuffle flag to shuffle mode in C layer
+
+    Returns:
+        ShuffleMode, shuffle mode
+    """
     shuffle_mode = cde.ShuffleMode.GLOBAL  # Global shuffle
     if not isinstance(shuffle, Shuffle):
         if shuffle is None or shuffle:
@@ -105,7 +113,15 @@ def shuffle_to_shuffle_mode(shuffle):
 
 
 def shuffle_to_bool(shuffle):
-    """class Shuffle Enum to bool"""
+    """
+    Shuffle Enum to bool
+
+    Args:
+        shuffle (Shuffle): shuffle flag to bool
+
+    Returns:
+        bool, True / False
+    """
     shuffle_bool = True
     if not isinstance(shuffle, Shuffle):
         if shuffle is None:
@@ -248,7 +264,7 @@ class Dataset:
     def close_pool(self):
         """
         Close multiprocessing pool in dataset. If you are familiar with multiprocessing library, you can regard this
-        as a deconstructor for a processingPool object.
+        as a destructor for a processingPool object.
         """
         if hasattr(self, 'process_pool') and self.process_pool is not None:
             self.process_pool.close()
@@ -571,7 +587,7 @@ class Dataset:
             RuntimeError: If exist sync operators before shuffle.
 
         Examples:
-            >>> # dataset is an instance of Dataset object.
+            >>> # dataset is an instance object of Dataset
             >>> # Optionally set the seed for the first epoch
             >>> ds.config.set_seed(58)
             >>> # Create a shuffled dataset using a shuffle buffer of size 4
@@ -807,7 +823,7 @@ class Dataset:
             RepeatDataset, dataset repeated.
 
         Examples:
-            >>> # dataset is an instance of Dataset object.
+            >>> # dataset is an instance object of Dataset
             >>>
             >>> # Create a dataset where the dataset is repeated for 50 epochs
             >>> dataset = dataset.repeat(50)
@@ -836,7 +852,7 @@ class Dataset:
             SkipDataset, dataset that containing rows like origin rows subtract skipped rows.
 
         Examples:
-            >>> # dataset is an instance of Dataset object.
+            >>> # dataset is an instance object of Dataset
             >>> # Create a dataset which skips first 3 elements from data
             >>> dataset = dataset.skip(3)
         """
@@ -860,7 +876,7 @@ class Dataset:
             TakeDataset, dataset taken.
 
         Examples:
-            >>> # dataset is an instance of Dataset object.
+            >>> # dataset is an instance object of Dataset
             >>> # Create a dataset where the dataset includes 50 elements.
             >>> dataset = dataset.take(50)
         """
@@ -1069,7 +1085,7 @@ class Dataset:
             RenameDataset, dataset renamed.
 
         Examples:
-            >>> # dataset is an instance of Dataset object.
+            >>> # dataset is an instance object of Dataset
             >>> input_columns = ["input_col1", "input_col2", "input_col3"]
             >>> output_columns = ["output_col1", "output_col2", "output_col3"]
             >>>
@@ -1096,7 +1112,7 @@ class Dataset:
             ProjectDataset, dataset projected.
 
         Examples:
-            >>> # dataset is an instance of Dataset object
+            >>> # dataset is an instance object of Dataset
             >>> columns_to_project = ["column3", "column1", "column2"]
             >>>
             >>> # Create a dataset that consists of column3, column1, column2
@@ -1119,28 +1135,30 @@ class Dataset:
             freq_range(tuple[int]): A tuple of integers (min_frequency, max_frequency). Words within the frequency
                 range will be stored.
                 Naturally 0 <= min_frequency <= max_frequency <= total_words. min_frequency/max_frequency
-                an be set to default, which corresponds to 0/total_words separately
+                can be set to default, which corresponds to 0/total_words separately.
             top_k(int): Number of words to be built into vocab. top_k most frequent words are
                 taken. The top_k is taken after freq_range. If not enough top_k, all words will be taken
-            special_tokens(list[str]): A list of strings, each one is a special token
+            special_tokens(list[str]): A list of strings, each one is a special token.
             special_first(bool): Whether special_tokens will be prepended/appended to vocab, If special_tokens
-                is specified and special_first is set to default, special_tokens will be prepended
+                is specified and special_first is set to default, special_tokens will be prepended.
 
         Returns:
             Vocab, vocab built from the dataset.
 
         Example:
+            >>> import numpy as np
+            >>>
             >>> def gen_corpus():
             ...     # key: word, value: number of occurrences, reason for using letters is so their order is apparent
             ...     corpus = {"Z": 4, "Y": 4, "X": 4, "W": 3, "U": 3, "V": 2, "T": 1}
             ...     for k, v in corpus.items():
             ...         yield (np.array([k] * v, dtype='S'),)
-            >>> column_names = ["column1", "column2", "column3"]
+            >>> column_names = ["column1"]
             >>> dataset = ds.GeneratorDataset(gen_corpus, column_names)
-            >>> dataset = dataset.build_vocab(columns=["column3", "column1", "column2"],
+            >>> dataset = dataset.build_vocab(columns=["column1"],
             ...                               freq_range=(1, 10), top_k=5,
             ...                               special_tokens=["<pad>", "<unk>"],
-            ...                               special_first=True,vocab='vocab')
+            ...                               special_first=True)
 
         """
         vocab = cde.Vocab()
@@ -1197,6 +1215,7 @@ class Dataset:
 
         Example:
             >>> from mindspore.dataset.text import SentencePieceModel
+            >>>
             >>> def gen_corpus():
             ...     # key: word, value: number of occurrences, reason for using letters is so their order is apparent
             ...     corpus = {"Z": 4, "Y": 4, "X": 4, "W": 3, "U": 3, "V": 2, "T": 1}
@@ -1207,8 +1226,8 @@ class Dataset:
             >>> dataset = dataset.build_sentencepiece_vocab(columns=["column3", "column1", "column2"],
             ...                                             vocab_size=5000,
             ...                                             character_coverage=0.9995,
-            ...                                             model_type=SentencePieceModel.Unigram,
-            ...                                             params={},vocab='vocab')
+            ...                                             model_type=SentencePieceModel.UNIGRAM,
+            ...                                             params={})
         """
         vocab = cde.SentencePieceVocab()
 
@@ -1237,13 +1256,13 @@ class Dataset:
 
         Args:
             apply_func (function): A function that must take one 'Dataset' as an argument and
-                                   return a preprogressing 'Dataset'.
+                                   return a preprocessed 'Dataset'.
 
         Returns:
             Dataset, dataset applied by the function.
 
         Examples:
-            >>> # dataset is an instance of Dataset object
+            >>> # dataset is an instance object of Dataset
             >>>
             >>> # Declare an apply_func function which returns a Dataset object
             >>> def apply_func(data):
@@ -1411,7 +1430,7 @@ class Dataset:
             TupleIterator, tuple iterator over the dataset.
 
         Examples:
-            >>> # dataset is an instance of Dataset object
+            >>> # dataset is an instance object of Dataset
             >>> iterator = dataset.create_tuple_iterator()
             >>> for item in iterator:
             ...     # item is a list
@@ -1443,7 +1462,7 @@ class Dataset:
             DictIterator, dictionary iterator over the dataset.
 
         Examples:
-            >>> # dataset is an instance of Dataset object
+            >>> # dataset is an instance object of Dataset
             >>> iterator = dataset.create_dict_iterator()
             >>> for item in iterator:
             ...     # item is a dict
@@ -1471,7 +1490,7 @@ class Dataset:
             tuple, tuple of the input index information.
 
         Examples:
-            >>> # dataset is an instance of Dataset object
+            >>> # dataset is an instance object of Dataset
             >>> # set input_indexs
             >>> dataset.input_indexs = 10
             >>> print(dataset.input_indexs)
@@ -1923,6 +1942,7 @@ class MappableDataset(SourceDataset):
             new_sampler (Sampler): The sampler to use for the current dataset.
 
         Examples:
+            >>> # dataset is an instance object of Dataset
             >>> # use a DistributedSampler instead
             >>> new_sampler = ds.DistributedSampler(10, 2)
             >>> dataset.use_sampler(new_sampler)
@@ -1971,8 +1991,8 @@ class MappableDataset(SourceDataset):
             1. There is an optimized split function, which will be called automatically when the dataset
                that calls this function is a MappableDataset.
             2. Dataset should not be sharded if split is going to be called. Instead, create a
-               DistributedSampler and specify a split to shard after splitting. If dataset is
-               sharded after a split, it is strongly recommended to set the same seed in each instance
+               DistributedSampler and specify a split to shard after splitting. If the dataset is
+               sharded after a split, it is strongly recommended setting the same seed in each instance
                of execution, otherwise each shard may not be part of the same split (see Examples).
             3. It is strongly recommended to not shuffle the dataset, but use randomize=True instead.
                Shuffling the dataset may not be deterministic, which means the data in each split
@@ -2648,8 +2668,8 @@ class MapDataset(Dataset):
         max_rowsize(int, optional): Maximum size of row in MB that is used for shared memory allocation to copy
             data between processes.  This is only used if python_multiprocessing is set to True (default=16).
 
-        Raises:
-            ValueError: If len(input_columns) != len(output_columns) and column_order is not specified.
+    Raises:
+        ValueError: If len(input_columns) != len(output_columns) and column_order is not specified.
     """
 
     def __init__(self, input_dataset, operations=None, input_columns=None, output_columns=None, column_order=None,
@@ -4243,6 +4263,35 @@ class GeneratorDataset(MappableDataset):
                 raise RuntimeError("Attempt to construct a random access dataset, '__len__' method is required!")
             try:
                 if new_op.num_parallel_workers > 1:
+                    # if use num_parallel_workers is to large when python_multiprocessing=True which would cause OOM error
+                    # get the num_shards
+                    valid_num_shards = 1
+                    if isinstance(self.sampler, samplers.DistributedSampler):
+                        valid_num_shards = self.sampler.num_shards
+                    elif self.num_shards is not None:
+                        valid_num_shards = self.num_shards
+
+                    # get process memory usage
+                    process = psutil.Process(os.getpid())
+                    process_memory = process.memory_info().rss
+                    sys_memory = psutil.virtual_memory().total
+
+                    total_memory_maybe_used = process_memory * (new_op.num_parallel_workers + 1) * valid_num_shards
+                    if total_memory_maybe_used / sys_memory > 0.85:
+                        valid_num_worker = math.floor(sys_memory * 0.85 / valid_num_shards / process_memory - 1)
+                        valid_num_worker = 1 if valid_num_worker <= 0 else valid_num_worker
+                        if total_memory_maybe_used / sys_memory > 1.0:
+                            info = "GeneratorDataset num_parallel_workers: " + str(new_op.num_parallel_workers) + \
+                                   " is too large which maybe cause a lot of memory occupation (>100%) during multi " \
+                                   "process running. Therefore, it is recommended to reduce num_parallel_workers to " \
+                                   + str(valid_num_worker) + " or smaller."
+                            raise RuntimeError(info)
+                        info = "GeneratorDataset num_parallel_workers: " + str(new_op.num_parallel_workers) + \
+                               " is too large which maybe cause a lot of memory occupation (>85%) during multi " \
+                               "process running. Therefore, it is recommended to reduce num_parallel_workers to " \
+                               + str(valid_num_worker) + " or smaller."
+                        logger.warning(info)
+
                     sample_fn = SamplerFn(self.source, new_op.num_parallel_workers, self.python_multiprocessing,
                                           self.max_rowsize)
                     new_op.prepared_source = (lambda sample_ids: _cpp_sampler_fn_mp(sample_ids, sample_fn))
@@ -4277,11 +4326,12 @@ class GeneratorDataset(MappableDataset):
     def parse(self, children=None):
         if self.schema is None:
             return cde.GeneratorNode(self.prepared_source, self.column_names, self.column_types, self.source_len,
-                                     self.sampler)
+                                     self.sampler, self.num_parallel_workers)
         schema = self.schema
         if isinstance(schema, Schema):
             schema = self.schema.cpp_schema
-        return cde.GeneratorNode(self.prepared_source, schema, self.source_len, self.sampler)
+        return cde.GeneratorNode(self.prepared_source, schema, self.source_len, self.sampler,
+                                 self.num_parallel_workers)
 
 
 class TFRecordDataset(SourceDataset):
@@ -6348,6 +6398,227 @@ class PaddedDataset(GeneratorDataset):
         super().__init__(dataset, column_names=dataset.column_names, num_shards=None, shard_id=None, shuffle=False)
         self._dataset_size = len(dataset.padded_samples)
         self.padded_samples = padded_samples
+
+
+class EMnistDataset(MappableDataset):
+    """
+    A source dataset for reading and parsing the EMNIST dataset.
+
+    The generated dataset has two columns :py:obj:`[image, label]`.
+    The tensor of column :py:obj:`image` is of the uint8 type.
+    The tensor of column :py:obj:`label` is a scalar of the uint32 type.
+
+    Args:
+        dataset_dir (str): Path to the root directory that contains the dataset.
+        name (str): Name of splits for this dataset, can be "byclass", "bymerge", "balanced", "letters", "digits"
+            or "mnist".
+        usage (str, optional): Usage of this dataset, can be "train", "test" or "all".
+            (default=None, will read all samples).
+        num_samples (int, optional): The number of images to be included in the dataset
+            (default=None, will read all images).
+        num_parallel_workers (int, optional): Number of workers to read the data
+            (default=None, will use value set in the config).
+        shuffle (bool, optional): Whether or not to perform shuffle on the dataset
+            (default=None, expected order behavior shown in the table).
+        sampler (Sampler, optional): Object used to choose samples from the
+            dataset (default=None, expected order behavior shown in the table).
+        num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).
+            When this argument is specified, `num_samples` reflects the max sample number of per shard.
+        shard_id (int, optional): The shard ID within `num_shards` (default=None). This
+            argument can only be specified when `num_shards` is also specified.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+            (default=None, which means no cache is used).
+
+    Raises:
+        RuntimeError: If sampler and shuffle are specified at the same time.
+        RuntimeError: If sampler and sharding are specified at the same time.
+        RuntimeError: If num_shards is specified but shard_id is None.
+        RuntimeError: If shard_id is specified but num_shards is None.
+        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+
+    Note:
+        - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
+          The table below shows what input arguments are allowed and their expected behavior.
+
+    .. list-table:: Expected Order Behavior of Using `sampler` and `shuffle`
+       :widths: 25 25 50
+       :header-rows: 1
+
+       * - Parameter `sampler`
+         - Parameter `shuffle`
+         - Expected Order Behavior
+       * - None
+         - None
+         - random order
+       * - None
+         - True
+         - random order
+       * - None
+         - False
+         - sequential order
+       * - Sampler object
+         - None
+         - order defined by sampler
+       * - Sampler object
+         - True
+         - not allowed
+       * - Sampler object
+         - False
+         - not allowed
+
+    Examples:
+        >>> emnist_dataset_dir = "/path/to/emnist_dataset_directory"
+        >>>
+        >>> # Read 3 samples from EMNIST dataset
+        >>> dataset = ds.EMnistDataset(dataset_dir=emnist_dataset_dir, name="mnist", num_samples=3)
+        >>>
+        >>> # Note: In emnist_dataset dataset, each dictionary has keys "image" and "label"
+
+    About EMNIST dataset:
+
+    The EMNIST dataset is a set of handwritten character digits derived from the NIST Special
+    Database 19 and converted to a 28x28 pixel image format and dataset structure that directly
+    matches the MNIST dataset. Further information on the dataset contents and conversion process
+    can be found in the paper available at https://arxiv.org/abs/1702.05373v1.
+
+    The numbers of characters and classes of each split of EMNIST are as follows:
+
+    By Class: 814,255 characters and 62 unbalanced classes.
+    By Merge: 814,255 characters and 47 unbalanced classes.
+    Balanced: 131,600 characters and 47 balanced classes.
+    Letters: 145,600 characters and 26 balanced classes.
+    Digits: 280,000 characters and 10 balanced classes.
+    MNIST: 70,000 characters and 10 balanced classes.
+
+    Here is the original EMNIST dataset structure.
+    You can unzip the dataset files into this directory structure and read by MindSpore's API.
+
+    .. code-block::
+
+        .
+        └── mnist_dataset_dir
+             ├── emnist-mnist-train-images-idx3-ubyte
+             ├── emnist-mnist-train-labels-idx1-ubyte
+             ├── emnist-mnist-test-images-idx3-ubyte
+             ├── emnist-mnist-test-labels-idx1-ubyte
+             ├── ...
+
+    Citation:
+
+    .. code-block::
+
+        @article{cohen_afshar_tapson_schaik_2017,
+        title        = {EMNIST: Extending MNIST to handwritten letters},
+        DOI          = {10.1109/ijcnn.2017.7966217},
+        journal      = {2017 International Joint Conference on Neural Networks (IJCNN)},
+        author       = {Cohen, Gregory and Afshar, Saeed and Tapson, Jonathan and Schaik, Andre Van},
+        year         = {2017},
+        howpublished = {https://www.westernsydney.edu.au/icns/reproducible_research/
+                        publication_support_materials/emnist}
+        }
+    """
+
+    @check_emnist_dataset
+    def __init__(self, dataset_dir, name, usage=None, num_samples=None, num_parallel_workers=None,
+                 shuffle=None, sampler=None, num_shards=None, shard_id=None, cache=None):
+        super().__init__(num_parallel_workers=num_parallel_workers, sampler=sampler, num_samples=num_samples,
+                         shuffle=shuffle, num_shards=num_shards, shard_id=shard_id, cache=cache)
+
+        self.dataset_dir = dataset_dir
+        self.name = name
+        self.usage = replace_none(usage, "all")
+
+    def parse(self, children=None):
+        return cde.EMnistNode(self.dataset_dir, self.name, self.usage, self.sampler)
+
+
+class FakeImageDataset(MappableDataset):
+    """
+    A source dataset for generating fake images.
+
+    The generated dataset has two columns :py:obj:`[image, label]`.
+    The tensor of column :py:obj:`image` is of the uint8 type.
+    The tensor of column :py:obj:`label` is a scalar of the uint32 type.
+
+    Args:
+        num_images (int, optional): Number of images to generate in the dataset (default=1000).
+        image_size (tuple, optional):  Size of the fake image (default=(224, 224, 3)).
+        num_classes (int, optional): Number of classes in the dataset (default=10).
+        base_seed (int, optional): Offsets the index-based random seed used to generate each image (default=0).
+        num_samples (int, optional): The number of images to be included in the dataset
+            (default=None, will read all images).
+        num_parallel_workers (int, optional): Number of workers to read the data
+            (default=None, will use value set in the config).
+        shuffle (bool, optional): Whether or not to perform shuffle on the dataset
+            (default=None, expected order behavior shown in the table).
+        sampler (Sampler, optional): Object used to choose samples from the
+            dataset (default=None, expected order behavior shown in the table).
+        num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).
+            When this argument is specified, `num_samples` reflects the max sample number of per shard.
+        shard_id (int, optional): The shard ID within `num_shards` (default=None). This
+            argument can only be specified when `num_shards` is also specified.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+            (default=None, which means no cache is used).
+
+    Raises:
+        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
+        RuntimeError: If sampler and shuffle are specified at the same time.
+        RuntimeError: If sampler and sharding are specified at the same time.
+        RuntimeError: If num_shards is specified but shard_id is None.
+        RuntimeError: If shard_id is specified but num_shards is None.
+        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+
+    Note:
+        - This dataset can take in a sampler. 'sampler' and 'shuffle' are mutually exclusive.
+          The table below shows what input arguments are allowed and their expected behavior.
+
+    .. list-table:: Expected Order Behavior of Using 'sampler' and 'shuffle'
+       :widths: 25 25 50
+       :header-rows: 1
+
+       * - Parameter 'sampler'
+         - Parameter 'shuffle'
+         - Expected Order Behavior
+       * - None
+         - None
+         - random order
+       * - None
+         - True
+         - random order
+       * - None
+         - False
+         - sequential order
+       * - Sampler object
+         - None
+         - order defined by sampler
+       * - Sampler object
+         - True
+         - not allowed
+       * - Sampler object
+         - False
+         - not allowed
+
+    Examples:
+        >>> # Read 3 samples from FakeImage dataset
+        >>> dataset = ds.FakeImageDataset(num_images=1000, image_size=(224,224,3),
+        ...                               num_classes=10, base_seed=0, num_samples=3)
+        >>>
+        >>> # Note: In FakeImage dataset, each dictionary has keys "image" and "label"
+    """
+
+    @check_fake_image_dataset
+    def __init__(self, num_images=1000, image_size=(224, 224, 3), num_classes=10, base_seed=0, num_samples=None,
+                 num_parallel_workers=None, shuffle=None, sampler=None, num_shards=None, shard_id=None, cache=None):
+        super().__init__(num_parallel_workers=num_parallel_workers, sampler=sampler, num_samples=num_samples,
+                         shuffle=shuffle, num_shards=num_shards, shard_id=shard_id, cache=cache)
+
+        self.num_images = num_images
+        self.image_size = image_size
+        self.num_classes = num_classes
+        self.base_seed = base_seed
+
+    def parse(self, children=None):
+        return cde.FakeImageNode(self.num_images, self.image_size, self.num_classes, self.base_seed, self.sampler)
 
 
 class FlickrDataset(MappableDataset):

@@ -18,12 +18,15 @@ add_library(audio-kernels OBJECT
         detect_pitch_frequency_op.cc
         equalizer_biquad_op.cc
         fade_op.cc
+        flanger_op.cc
         frequency_masking_op.cc
         highpass_biquad_op.cc
         lfilter_op.cc
         lowpass_biquad_op.cc
         magphase_op.cc
         mu_law_decoding_op.cc
+        mu_law_encoding_op.cc
+        overdrive_op.cc
         riaa_biquad_op.cc
         time_masking_op.cc
         time_stretch_op.cc
