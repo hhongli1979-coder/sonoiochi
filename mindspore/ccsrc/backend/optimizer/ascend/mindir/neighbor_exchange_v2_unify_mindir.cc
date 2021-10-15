@@ -27,6 +27,8 @@ namespace opt {
 namespace {
 constexpr size_t kCNodePrimitiveIdx = 0;
 constexpr size_t kNeighborExchangeV2InputIdx = 1;
+constexpr int64_t kHDim = 2;  // dim of H in NCHW
+constexpr int64_t kWDim = 3;  // dim of W in NCHW
 
 std::vector<CNodePtr> CreateSplitNodes(const FuncGraphPtr &graph, const CNodePtr &neighbor_exchange_v2,
                                   std::vector<int64_t> &split_num) {
@@ -41,7 +43,7 @@ std::vector<CNodePtr> CreateSplitNodes(const FuncGraphPtr &graph, const CNodePtr
     MS_LOG(EXCEPTION) << "Invalid cnode " << neighbor_exchange_v2->DebugString() << " input size "
                       << neighbor_exchange_v2->size();
   }
-  vector<CNodePtr> split_nodes = {};
+  std::vector<CNodePtr> split_nodes = {};
 
   auto neighbor_exchange_v2_input = neighbor_exchange_v2->input(kNeighborExchangeV2InputIdx);
   std::vector<AnfNodePtr> split_input = {NewValueNode(std::make_shared<Primitive>(prim::kPrimSplitV->name())),
@@ -59,109 +61,117 @@ std::vector<CNodePtr> CreateSplitNodes(const FuncGraphPtr &graph, const CNodePtr
   }
 
   // splitv for top & bottom
-  if (!is_top && !is_bottom) {
-    split_nodes.push_back(nullptr);
-    split_num.push_back(0);
-  } else {
+  std::vector<std::vector<size_t>> shapes_h = {};
+  if (is_top || is_bottom) {
     auto split_v_top_bottom = graph->NewCNode(split_input);
     MS_EXCEPTION_IF_NULL(split_v_top_bottom);
 
-    int64_t num_split_h = 1;
-    int64_t split_dim_h = 2;  // H in NCHW
-    int64_t split_middle_size_h = shape[split_dim_h];
+    int64_t num_split_h = 0;
+    int64_t split_middle_size_h = shape[kHDim];
     std::vector<int64_t> size_splits_h = {};
     auto shape_tmp_h(shape);
-    std::vector<std::vector<size_t>> shapes_h = {};
+    // std::vector<std::vector<size_t>> shapes_h = {};
     if (is_top) {
       ++num_split_h;
       size_splits_h.push_back(send_lens[0]);
       split_middle_size_h -= send_lens[0];
-      shape_tmp_h[split_dim_h] = send_lens[0];
+      shape_tmp_h[kHDim] = send_lens[0];
       shapes_h.push_back(shape_tmp_h);
     }
     if (is_bottom) {
+      // middle
       ++num_split_h;
       split_middle_size_h -= send_lens[1];
       size_splits_h.push_back(split_middle_size_h);
-      shape_tmp_h[split_dim_h] = split_middle_size_h;
+      shape_tmp_h[kHDim] = split_middle_size_h;
       shapes_h.push_back(shape_tmp_h);
+      // bottom
+      ++num_split_h;
       size_splits_h.push_back(send_lens[1]);
-      shape_tmp_h[split_dim_h] = send_lens[1];
+      shape_tmp_h[kHDim] = send_lens[1];
       shapes_h.push_back(shape_tmp_h);
     } else {
+      // middle
+      ++num_split_h;
       size_splits_h.push_back(split_middle_size_h);
-      shape_tmp_h[split_dim_h] = split_middle_size_h;
+      shape_tmp_h[kHDim] = split_middle_size_h;
       shapes_h.push_back(shape_tmp_h);
     }
 
     std::vector<TypeId> dtypes_h(num_split_h, dtype);
     AnfAlgo::SetOutputInferTypeAndShape(dtypes_h, shapes_h, split_v_top_bottom.get());
-    AnfAlgo::SetNodeAttr(kAttrSplitDim, MakeValue<int64_t>(split_dim_h), split_v_top_bottom);
+    AnfAlgo::SetNodeAttr(kAttrSplitDim, MakeValue<int64_t>(kHDim), split_v_top_bottom);
     AnfAlgo::SetNodeAttr(kAttrNumSplit, MakeValue<int64_t>(num_split_h), split_v_top_bottom);
     AnfAlgo::SetNodeAttr(kAttrSizeSplits, MakeValue<std::vector<int64_t>>(size_splits_h), split_v_top_bottom);
     AnfAlgo::SetNodeAttr("is_backend_insert", MakeValue(true), split_v_top_bottom);
     split_nodes.emplace_back(split_v_top_bottom);
     split_num.push_back(num_split_h);
+  } else {
+    split_nodes.push_back(nullptr);
+    split_num.push_back(0);
   }
 
   // splitv for left & right
-  if (!is_left && !is_right) {
-    split_nodes.push_back(nullptr);
-    split_num.push_back(0);
-  } else {
+  int64_t num_split_w = 0;
+  std::vector<int64_t> size_splits_w = {};
+  std::vector<std::vector<size_t>> shapes_w = {};
+  if (is_left || is_right) {
     auto split_v_left_right = graph->NewCNode(split_input);
     MS_EXCEPTION_IF_NULL(split_v_left_right);
 
-    int64_t num_split_w = 1;
-    int64_t split_dim_w = 3;  // w in NCHW
-    int64_t split_middle_size_w = shape[split_dim_w];
-    std::vector<int64_t> size_splits_w = {};
+    // int64_t num_split_w = 0;
+    int64_t split_middle_size_w = shape[kWDim];
+    // std::vector<int64_t> size_splits_w = {};
     auto shape_tmp_w(shape);
-    std::vector<std::vector<size_t>> shapes_w = {};
+    // std::vector<std::vector<size_t>> shapes_w = {};
     if (is_left) {
       ++num_split_w;
       size_splits_w.push_back(send_lens[2]);
       split_middle_size_w -= send_lens[2];
-      shape_tmp_w[split_dim_w] = send_lens[2];
+      shape_tmp_w[kWDim] = send_lens[2];
       shapes_w.push_back(shape_tmp_w);
     }
     if (is_right) {
+      // middle
       ++num_split_w;
       split_middle_size_w -= send_lens[3];
       size_splits_w.push_back(split_middle_size_w);
-      shape_tmp_w[split_dim_w] = split_middle_size_w;
+      shape_tmp_w[kWDim] = split_middle_size_w;
       shapes_w.push_back(shape_tmp_w);
+      // right
+      ++num_split_w;
       size_splits_w.push_back(send_lens[3]);
-      shape_tmp_w[split_dim_w] = send_lens[3];
+      shape_tmp_w[kWDim] = send_lens[3];
       shapes_w.push_back(shape_tmp_w);
     } else {
+      // middle
+      ++num_split_w;
       size_splits_w.push_back(split_middle_size_w);
-      shape_tmp_w[split_dim_w] = split_middle_size_w;
+      shape_tmp_w[kWDim] = split_middle_size_w;
       shapes_w.push_back(shape_tmp_w);
     }
 
     std::vector<TypeId> dtypes_w(num_split_w, dtype);
     AnfAlgo::SetOutputInferTypeAndShape(dtypes_w, shapes_w, split_v_left_right.get());
-    AnfAlgo::SetNodeAttr(kAttrSplitDim, MakeValue<int64_t>(split_dim_w), split_v_left_right);
+    AnfAlgo::SetNodeAttr(kAttrSplitDim, MakeValue<int64_t>(kWDim), split_v_left_right);
     AnfAlgo::SetNodeAttr(kAttrNumSplit, MakeValue<int64_t>(num_split_w), split_v_left_right);
     AnfAlgo::SetNodeAttr(kAttrSizeSplits, MakeValue<std::vector<int64_t>>(size_splits_w), split_v_left_right);
     AnfAlgo::SetNodeAttr("is_backend_insert", MakeValue(true), split_v_left_right);
     split_nodes.emplace_back(split_v_left_right);
     split_num.push_back(num_split_w);
+  } else {
+    split_nodes.push_back(nullptr);
+    split_num.push_back(0);
   }
 
   // splitv for corner
-  if (!is_top && !is_bottom) {
-    split_nodes.emplace_back(nullptr);
-    split_num.push_back(0);
-    split_nodes.emplace_back(nullptr);
-    split_num.push_back(0);
-  } else {
+  if ((is_top || is_bottom) && (is_left || is_right)) {
+    // top_bottom split outputs
     std::vector<AnfNodePtr> split_outputs_top_bottom;
-    CreateMultipleOutputsOfAnfNode(graph, split_nodes[0], static_cast<size_t>(num_split_h),
+    CreateMultipleOutputsOfAnfNode(graph, split_nodes[0], static_cast<size_t>(split_num[0]),
                                   &split_outputs_top_bottom);
     if (split_outputs_top_bottom.empty()) {
-      MS_LOG(EXCEPTION) << "The node " << split_v_top_bottom->DebugString()
+      MS_LOG(EXCEPTION) << "The node " << split_nodes[0]->DebugString()
                         << " should have at least one output, but got 0.";
     }
 
@@ -177,10 +187,11 @@ std::vector<CNodePtr> CreateSplitNodes(const FuncGraphPtr &graph, const CNodePtr
 
       auto shape_top_corner(shapes_w);
       for (size_t i = 0; i < shape_top_corner.size(); ++i) {
-        shape_top_corner[i][split_dim_h] = shapes_h[i][split_dim_h];
+        shape_top_corner[i][kHDim] = shapes_h[i][kHDim];
       }
+      std::vector<TypeId> dtypes_w(num_split_w, dtype);
       AnfAlgo::SetOutputInferTypeAndShape(dtypes_w, shape_top_corner, split_v_corner_top.get());
-      AnfAlgo::SetNodeAttr(kAttrSplitDim, MakeValue<int64_t>(split_dim_w), split_v_corner_top);
+      AnfAlgo::SetNodeAttr(kAttrSplitDim, MakeValue<int64_t>(kWDim), split_v_corner_top);
       AnfAlgo::SetNodeAttr(kAttrNumSplit, MakeValue<int64_t>(num_split_w), split_v_corner_top);
       AnfAlgo::SetNodeAttr(kAttrSizeSplits, MakeValue<std::vector<int64_t>>(size_splits_w), split_v_corner_top);
       AnfAlgo::SetNodeAttr("is_backend_insert", MakeValue(true), split_v_corner_top);
@@ -201,10 +212,11 @@ std::vector<CNodePtr> CreateSplitNodes(const FuncGraphPtr &graph, const CNodePtr
 
       auto shape_bottom_corner(shapes_w);
       for (size_t i = 0; i < shape_top_corner.size(); ++i) {
-        shape_top_corner[i][split_dim_h] = shapes_h[i][split_dim_h];
+        shape_top_corner[i][kHDim] = shapes_h[i][kHDim];
       }
+      std::vector<TypeId> dtypes_w(num_split_w, dtype);
       AnfAlgo::SetOutputInferTypeAndShape(dtypes_w, shape_bottom_corner, split_v_corner_bottom.get());
-      AnfAlgo::SetNodeAttr(kAttrSplitDim, MakeValue<int64_t>(split_dim_w), split_v_corner_bottom);
+      AnfAlgo::SetNodeAttr(kAttrSplitDim, MakeValue<int64_t>(kWDim), split_v_corner_bottom);
       AnfAlgo::SetNodeAttr(kAttrNumSplit, MakeValue<int64_t>(num_split_w), split_v_corner_bottom);
       AnfAlgo::SetNodeAttr(kAttrSizeSplits, MakeValue<std::vector<int64_t>>(size_splits_w), split_v_corner_bottom);
       AnfAlgo::SetNodeAttr("is_backend_insert", MakeValue(true), split_v_corner_bottom);
@@ -212,6 +224,11 @@ std::vector<CNodePtr> CreateSplitNodes(const FuncGraphPtr &graph, const CNodePtr
     } else {
       split_nodes.emplace_back(nullptr);
     }
+  } else {
+    split_nodes.emplace_back(nullptr);
+    split_num.push_back(0);
+    split_nodes.emplace_back(nullptr);
+    split_num.push_back(0);
   }
 
   return split_nodes;  // {top_bottom, left_right, top_corner, bottom_corner}, if no split, its nullptr
