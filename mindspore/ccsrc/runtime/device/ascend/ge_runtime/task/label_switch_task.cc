@@ -41,7 +41,10 @@ LabelSwitchTask::LabelSwitchTask(const ModelContext &model_context,
   MS_EXCEPTION_IF_NULL(label_info_);
 }
 
-LabelSwitchTask::~LabelSwitchTask() {}
+LabelSwitchTask::~LabelSwitchTask() {
+  DestroyStream(stream_);
+  DestroyModel(rt_model_handle_);
+}
 
 void LabelSwitchTask::Distribute() {
   MS_LOG(INFO) << "LabelSwitchTask Distribute start.";

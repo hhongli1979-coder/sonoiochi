@@ -37,7 +37,10 @@ EventWaitTask::EventWaitTask(const ModelContext &model_context, const std::share
   event_ = event_list[event_id];
 }
 
-EventWaitTask::~EventWaitTask() {}
+EventWaitTask::~EventWaitTask() {
+  DestroyStream(stream_);
+  DestroyEvent(event_);
+}
 
 void EventWaitTask::Distribute() {
   MS_LOG(INFO) << "EventWaitTask Distribute start, stream: " << stream_ << ", event: " << event_

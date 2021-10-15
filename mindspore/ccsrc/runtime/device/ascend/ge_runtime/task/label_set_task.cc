@@ -37,7 +37,10 @@ LabelSetTask::LabelSetTask(const ModelContext &model_context, const std::shared_
   label_ = label_list[label_id];
 }
 
-LabelSetTask::~LabelSetTask() {}
+LabelSetTask::~LabelSetTask() {
+  DestroyStream(stream_);
+  DestroyLabel(label_);
+}
 
 void LabelSetTask::Distribute() {
   MS_LOG(INFO) << "LabelSetTask Distribute start.";

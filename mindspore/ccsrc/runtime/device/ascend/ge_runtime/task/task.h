@@ -23,7 +23,48 @@
 #include <string>
 #include "runtime/device/ascend/ge_runtime/model_context.h"
 #include "runtime/device/ascend/ge_runtime/task_info.h"
+#include "mindspore/core/utils/convert_utils_base.h"
+#include "common/opskernel/ops_kernel_info_store.h"
 
+inline void DestroyStream(void *stream) {
+  if (stream != nullptr) {
+    auto ret = rtStreamDestroy(stream);
+    if (ret != RT_ERROR_NONE) {
+      MS_LOG(ERROR) << "rtStreamDestroy failed, ret:" << ret;
+    }
+    stream = nullptr;
+  }
+}
+
+inline void DestroyLabel(void *label) {
+  if (label != nullptr) {
+    auto ret = rtLabelDestroy(label);
+    if (ret != RT_ERROR_NONE) {
+      MS_LOG(ERROR) << "rtLabelDestroy failed, ret:" << ret;
+    }
+    label = nullptr;
+  }
+}
+
+inline void DestroyModel(void *model_handle) {
+  if (model_handle != nullptr) {
+    auto ret = rtModelDestroy(model_handle);
+    if (ret != RT_ERROR_NONE) {
+      MS_LOG(ERROR) << "rtModelDestroy failed, ret:" << ret;
+    }
+    model_handle = nullptr;
+  }
+}
+
+inline void DestroyEvent(void *event) {
+  if (event != nullptr) {
+    auto ret = rtEventDestroy(event);
+    if (ret != RT_ERROR_NONE) {
+      MS_LOG(ERROR) << "rtEventDestory failed, ret:" << ret;
+    }
+    event = nullptr;
+  }
+}
 namespace mindspore::ge::model_runner {
 class Task {
  public:
