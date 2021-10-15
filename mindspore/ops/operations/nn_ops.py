@@ -770,8 +770,9 @@ class Elu(Primitive):
     @prim_attr_register
     def __init__(self, alpha=1.0):
         """Initialize Elu"""
-        validator.check_value_type("alpha", alpha, [float], self.name)
-        validator.check_number("alpha", alpha, 1.0, Rel.EQ, self.name)
+        # validator.check_value_type("alpha", alpha, [float], self.name)
+        # validator.check_number("alpha", alpha, 1.0, Rel.EQ, self.name)
+        self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
 
 
