@@ -29,7 +29,7 @@ skip_flag = context.get_context("device_target") == "CPU"
 
 def test_lognormal_shape_errpr():
     """
-    Invalid shapes.
+    test invalid shapes.
     """
     with pytest.raises(ValueError):
         msd.LogNormal([[2.], [1.]], [[2.], [3.], [4.]], dtype=dtype.float32)
