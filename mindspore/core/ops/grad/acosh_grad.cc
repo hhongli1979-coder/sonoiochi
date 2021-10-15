@@ -15,10 +15,15 @@
  */
 
 #include "ops/grad/acosh_grad.h"
+#include <string>
+#include <algorithm>
+#include <map>
+#include <set>
+#include <vector>
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
-#include "float.h"
+
 
 namespace mindspore {
 namespace ops {
@@ -27,30 +32,30 @@ namespace {
 abstract::ShapePtr AcoshGradInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive -> name();
-  const int64_t input_num = 2
-  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size())), kEqual, input_num, prim_name);
+  const int64_t input_num = 2;
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num, prim_name);
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  auto x =CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0)
-  auto dy =CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0)
+  auto x =CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
+  auto dy =CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 1);
   (void)abstract::CheckShapeSame(prim_name, x, dy);
-  auto x = input_args[0]->BuildShape();
-  MS_EXCEPTION_IF_NULL(x);
-  auto shape_element = x->cast<abstract::ShapePtr>;
+  auto z = input_args[0]->BuildShape();
+  MS_EXCEPTION_IF_NULL(z);
+  auto shape_element = z->cast<abstract::ShapePtr>();
   MS_EXCEPTION_IF_NULL(shape_element);
   return shape_element;
 }
 
 
-TypePtr AcoshGradInferShape(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+TypePtr AcoshGradInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
   auto prim_name = prim->name();
-  const int64_t input_num = 2
-  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size())), kEqual, input_num, prim_name);
+  const int64_t input_num = 2;
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num, prim_name);
   MS_EXCEPTION_IF_NULL(input_args[0]);
-  auto x =CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0)
-  auto dy =CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0)
+  auto x =CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
+  auto dy =CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 1);
   (void)abstract::CheckDtypeSame(prim_name, x, dy);
   auto x_type = input_args[0] -> BuildType();
   MS_EXCEPTION_IF_NULL(x_type);
@@ -63,8 +68,9 @@ TypePtr AcoshGradInferShape(const PrimitivePtr &prim, const std::vector<Abstract
 }  // namespace
 
 AbstractBasePtr AcoshGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  auto x =CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0)
-  CheckAndConvertUtils::CheckInRange("x", x, kIncludeLeft, { 1.0, DBL_MAX }, "AcoshGrad");
+//  auto prim_name = primitive -> name();
+//  auto x =CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
+//  CheckAndConvertUtils::CheckInRange("x", x, kIncludeLeft, {1.0,DBL_MAX}, "AcoshGrad");
 
   auto type = AcoshGradInferType(primitive, input_args);
   auto shape = AcoshGradInferShape(primitive, input_args);

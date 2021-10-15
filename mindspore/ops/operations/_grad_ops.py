@@ -87,8 +87,7 @@ class AcoshGrad(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize AcoshGrad"""
-        self.init.prim_io_names(inputs=['x', 'dy'], outputs=['output'])
-
+        self.init_prim_io_names(inputs=['x', 'dy'], outputs=['output'])
 
 class AsinGrad(PrimitiveWithInfer):
     """

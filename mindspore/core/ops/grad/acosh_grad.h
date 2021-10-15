@@ -33,8 +33,7 @@ class MS_CORE_API AcoshGrad : public PrimitiveC {
   ~AcoshGrad() = default;
   MS_DECLARE_PARENT(AcoshGrad, PrimitiveC);
 };
-AbstarctBasePtr AcoshGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                               const std::vector<AbstarctBasePtr> &input_args);
+AbstractBasePtr AcoshGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args);
 using PrimAcoshGradPtr = std::shared_ptr<AcoshGrad>;
 }  // namespace ops
 }  // namespace mindspore
