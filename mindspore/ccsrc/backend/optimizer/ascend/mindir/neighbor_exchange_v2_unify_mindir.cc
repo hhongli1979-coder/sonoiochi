@@ -28,7 +28,7 @@ namespace {
 constexpr size_t kCNodePrimitiveIdx = 0;
 constexpr size_t kNeighborExchangeV2InputIdx = 1;
 
-vector<CNodePtr> CreateSplitNodes(const FuncGraphPtr &graph, const CNodePtr &neighbor_exchange_v2,
+std::vector<CNodePtr> CreateSplitNodes(const FuncGraphPtr &graph, const CNodePtr &neighbor_exchange_v2,
                                   std::vector<int64_t> &split_num) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(neighbor_exchange_v2);
@@ -221,7 +221,6 @@ CNodePtr CreateAllToAllvNode(const FuncGraphPtr &graph, const CNodePtr &neighbor
                              const std::vector<CNodePtr> &split_nodes, const std::vector<int64_t> &split_num) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(neighbor_exchange_v2);
-  MS_EXCEPTION_IF_NULL(split_nodes);
   std::vector<int64_t> send_rank_ids =
     AnfAlgo::GetNodeAttr<std::vector<int64_t>>(neighbor_exchange_v2, kAttrSendRankIds);
   std::vector<int64_t> recv_rank_ids =
@@ -231,7 +230,7 @@ CNodePtr CreateAllToAllvNode(const FuncGraphPtr &graph, const CNodePtr &neighbor
   CNodePtr top_bottom_split = split_nodes[0];
   CNodePtr left_right_split = split_nodes[1];
   CNodePtr top_corner_split = split_nodes[2];
-  CnodePtr bottom_corner_split = split_nodes[3];
+  CNodePtr bottom_corner_split = split_nodes[3];
 
   // to do: same null check
 
@@ -350,7 +349,7 @@ CNodePtr CreateAllToAllvNode(const FuncGraphPtr &graph, const CNodePtr &neighbor
   MS_EXCEPTION_IF_NULL(all_to_all_v);
   AnfAlgo::SetOutputInferTypeAndShape(dtypes, shapes, all_to_all_v.get());
   // erase -1 in send_rank_ids
-  for (it = send_rank_ids.begin(); it != send_rank_ids.end();) {
+  for (auto it = send_rank_ids.begin(); it != send_rank_ids.end();) {
     if (*it == -1) {
       it = send_rank_ids.erase(it);
     } else {
@@ -415,7 +414,7 @@ CNodePtr CreateConcatNode(const FuncGraphPtr &graph, const CNodePtr &neighbor_ex
     // middle concat
     std::vector<AnfNodePtr> concat_input_middle = {NewValueNode(std::make_shared<Primitive>(kConcatOpName))};
     int64_t input_num_middle = 0;
-    auto neighbor_exchange_v2_input = neighbor_exchange_v2->input(kAllToAllInputIdx);
+    auto neighbor_exchange_v2_input = neighbor_exchange_v2->input(kNeighborExchangeV2InputIdx);
     auto single_shape = AnfAlgo::GetOutputInferShape(neighbor_exchange_v2_input, 0);
     if (recv_rank_ids[0] != -1) {
       concat_input_middle.insert(concat_input_middle.end(), all_to_all_v_outputs.begin(),
@@ -441,8 +440,8 @@ CNodePtr CreateConcatNode(const FuncGraphPtr &graph, const CNodePtr &neighbor_ex
                                         concat_middle.get());
     AnfAlgo::SetNodeAttr(kAttrAxis, MakeValue<int64_t>(2), concat_middle);
     AnfAlgo::SetNodeAttr(kAttrInputNums, MakeValue(input_num_middle), concat_middle);
-    std::vector<int64_t> dyn_input_size{input_num_middle};
-    AnfAlgo::SetNodeAttr(kAttrDynInputSizes, MakeValue(dyn_input_size), concat_middle);
+    std::vector<int64_t> dyn_input_size_middle{input_num_middle};
+    AnfAlgo::SetNodeAttr(kAttrDynInputSizes, MakeValue(dyn_input_size_middle), concat_middle);
 
     bool is_left = recv_rank_ids[6] != -1 && recv_rank_ids[5] != -1 && recv_rank_ids[7] != -1;
     bool is_right = recv_rank_ids[1] != -1 && recv_rank_ids[2] != -1 && recv_rank_ids[3] != -1;
@@ -478,8 +477,8 @@ CNodePtr CreateConcatNode(const FuncGraphPtr &graph, const CNodePtr &neighbor_ex
         concat_left.get());
       AnfAlgo::SetNodeAttr(kAttrAxis, MakeValue<int64_t>(2), concat_left);
       AnfAlgo::SetNodeAttr(kAttrInputNums, MakeValue(input_num_left), concat_left);
-      std::vector<int64_t> dyn_input_size{input_num_left};
-      AnfAlgo::SetNodeAttr(kAttrDynInputSizes, MakeValue(dyn_input_size), concat_left);
+      std::vector<int64_t> dyn_input_size_left{input_num_left};
+      AnfAlgo::SetNodeAttr(kAttrDynInputSizes, MakeValue(dyn_input_size_left), concat_left);
       // connect to concat_all
       std::vector<AnfNodePtr> concat_left_outputs;
       CreateMultipleOutputsOfAnfNode(graph, concat_left, 1, &concat_left_outputs);
@@ -526,8 +525,8 @@ CNodePtr CreateConcatNode(const FuncGraphPtr &graph, const CNodePtr &neighbor_ex
         concat_right.get());
       AnfAlgo::SetNodeAttr(kAttrAxis, MakeValue<int64_t>(2), concat_right);
       AnfAlgo::SetNodeAttr(kAttrInputNums, MakeValue(input_num_right), concat_right);
-      std::vector<int64_t> dyn_input_size{input_num_right};
-      AnfAlgo::SetNodeAttr(kAttrDynInputSizes, MakeValue(dyn_input_size), concat_right);
+      std::vector<int64_t> dyn_input_size_right{input_num_right};
+      AnfAlgo::SetNodeAttr(kAttrDynInputSizes, MakeValue(dyn_input_size_right), concat_right);
 
       // connect to concat_all
       std::vector<AnfNodePtr> concat_right_outputs;
@@ -548,15 +547,15 @@ CNodePtr CreateConcatNode(const FuncGraphPtr &graph, const CNodePtr &neighbor_ex
                                         concat_all.get());
     AnfAlgo::SetNodeAttr(kAttrAxis, MakeValue<int64_t>(3), concat_all);
     AnfAlgo::SetNodeAttr(kAttrInputNums, MakeValue(input_nums_all), concat_all);
-    std::vector<int64_t> dyn_input_size{input_nums_all};
-    AnfAlgo::SetNodeAttr(kAttrDynInputSizes, MakeValue(dyn_input_size), concat_all);
+    std::vector<int64_t> dyn_input_size_all{input_nums_all};
+    AnfAlgo::SetNodeAttr(kAttrDynInputSizes, MakeValue(dyn_input_size_all), concat_all);
     return concat_all;
 
   } else {
     // no top or bottom concat
     std::vector<AnfNodePtr> concat_input_all = {NewValueNode(std::make_shared<Primitive>(kConcatOpName))};
     int64_t input_num_all = 0;
-    auto neighbor_exchange_v2_input = neighbor_exchange_v2->input(kAllToAllInputIdx);
+    auto neighbor_exchange_v2_input = neighbor_exchange_v2->input(kNeighborExchangeV2InputIdx);
     auto single_shape = AnfAlgo::GetOutputInferShape(neighbor_exchange_v2_input, 0);
     // left
     if (recv_rank_ids[6] != -1) {
@@ -581,8 +580,8 @@ CNodePtr CreateConcatNode(const FuncGraphPtr &graph, const CNodePtr &neighbor_ex
                                         concat_all.get());
     AnfAlgo::SetNodeAttr(kAttrAxis, MakeValue<int64_t>(3), concat_all);
     AnfAlgo::SetNodeAttr(kAttrInputNums, MakeValue(input_num_all), concat_all);
-    std::vector<int64_t> dyn_input_size{input_num_all};
-    AnfAlgo::SetNodeAttr(kAttrDynInputSizes, MakeValue(dyn_input_size), concat_all);
+    std::vector<int64_t> dyn_input_size_all{input_num_all};
+    AnfAlgo::SetNodeAttr(kAttrDynInputSizes, MakeValue(dyn_input_size_all), concat_all);
   }
 }
 
