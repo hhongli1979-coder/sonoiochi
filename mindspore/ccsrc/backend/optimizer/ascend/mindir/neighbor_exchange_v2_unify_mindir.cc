@@ -211,8 +211,8 @@ std::vector<CNodePtr> CreateSplitNodes(const FuncGraphPtr &graph, const CNodePtr
       MS_EXCEPTION_IF_NULL(split_v_corner_bottom);
 
       auto shape_bottom_corner(shapes_w);
-      for (size_t i = 0; i < shape_top_corner.size(); ++i) {
-        shape_top_corner[i][kHDim] = shapes_h[i][kHDim];
+      for (size_t i = 0; i < shape_bottom_corner.size(); ++i) {
+        shape_bottom_corner[i][kHDim] = shapes_h[i][kHDim];
       }
       std::vector<TypeId> dtypes_w(num_split_w, dtype);
       AnfAlgo::SetOutputInferTypeAndShape(dtypes_w, shape_bottom_corner, split_v_corner_bottom.get());
@@ -373,7 +373,7 @@ CNodePtr CreateAllToAllvNode(const FuncGraphPtr &graph, const CNodePtr &neighbor
       ++it;
     }
   }
-  for (it = recv_rank_ids.begin(); it != recv_rank_ids.end();) {
+  for (auto it = recv_rank_ids.begin(); it != recv_rank_ids.end();) {
     if (*it == -1) {
       it = recv_rank_ids.erase(it);
     } else {
@@ -440,8 +440,7 @@ CNodePtr CreateConcatNode(const FuncGraphPtr &graph, const CNodePtr &neighbor_ex
       single_shape[2] += static_cast<size_t>(recv_lens[0]);  // H in NCHW
     }
     // auto neighbor_exchange_v2_input = neighbor_exchange_v2->input(kAllToAllInputIdx);
-    concat_input_middle.insert(concat_input_middle.end(), neighbor_exchange_v2_input.begin(),
-                               neighbor_exchange_v2_input.end());
+    concat_input_middle.push_back(neighbor_exchange_v2_input);
     ++input_num_middle;
     if (recv_rank_ids[4] != -1) {
       int64_t bottom_num = AllToAllRealIds(4, recv_rank_ids);
@@ -581,8 +580,7 @@ CNodePtr CreateConcatNode(const FuncGraphPtr &graph, const CNodePtr &neighbor_ex
       single_shape[2] += static_cast<size_t>(recv_lens[2]);  // H in NCHW
     }
     // auto neighbor_exchange_v2_input = neighbor_exchange_v2->input(kAllToAllInputIdx);
-    concat_input_all.insert(concat_input_all.end(), neighbor_exchange_v2_input.begin(),
-                            neighbor_exchange_v2_input.end());
+    concat_input_all.push_back(neighbor_exchange_v2_input);
     ++input_num_all;
     // right
     if (recv_rank_ids[2] != -1) {
