@@ -3947,7 +3947,7 @@ class PReLU(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self):
-        pass
+        self.init_prim_io_names(inputs=['predict', 'target'], outputs=['loss'])
 
     def infer_shape(self, input_x_shape, weight_shape):
         input_x_dim = len(input_x_shape)
