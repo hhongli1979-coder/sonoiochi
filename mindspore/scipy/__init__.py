@@ -13,3 +13,11 @@
 # limitations under the License.
 # ============================================================================
 """Scipy-like interfaces in mindspore."""
+
+from . import optimize
+from .optimize import *
+
+__all__ = []
+__all__.extend(optimize.__all__)
+
+__all__.sort()
