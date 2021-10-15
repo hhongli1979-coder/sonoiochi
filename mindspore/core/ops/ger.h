@@ -28,9 +28,12 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameGer = "Ger";
+/// \brief Outer product of the inputs.
 class MS_CORE_API Ger : public PrimitiveC {
  public:
+  /// \brief Constructor.
   Ger() : PrimitiveC(kNameGer) { InitIOName({"x", "y"}, {"output"}); }
+  /// \brief Destructor.
   ~Ger() = default;
   MS_DECLARE_PARENT(Ger, PrimitiveC);
 };

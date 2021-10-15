@@ -27,9 +27,12 @@ namespace ops {
 constexpr auto kNameNeighborExchange = "NeighborExchange";
 class MS_CORE_API NeighborExchange : public PrimitiveC {
  public:
+  /// \brief Constructor.
   NeighborExchange() : PrimitiveC(kNameNeighborExchange) {}
+  /// \brief Destructor.
   ~NeighborExchange() = default;
   MS_DECLARE_PARENT(NeighborExchange, PrimitiveC);
+  /// \brief Init.
   void Init() {}
 };
 AbstractBasePtr NeighborExchangeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

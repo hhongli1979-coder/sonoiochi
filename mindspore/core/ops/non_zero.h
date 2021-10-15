@@ -26,7 +26,9 @@ namespace ops {
 constexpr auto kNameNonZero = "NonZero";
 class MS_CORE_API NonZero : public PrimitiveC {
  public:
+  /// \brief Constructor.
   NonZero() : PrimitiveC(kNameNonZero) {}
+  /// \brief Destructor.
   ~NonZero() = default;
   MS_DECLARE_PARENT(NonZero, PrimitiveC);
 };

@@ -33,11 +33,18 @@ namespace ops {
 constexpr auto kNamePack = "Pack";
 class MS_CORE_API Pack : public PrimitiveC {
  public:
+  /// \brief Constructor.
   Pack() : PrimitiveC(kNamePack) {}
+  /// \brief Destructor.
   ~Pack() = default;
   MS_DECLARE_PARENT(Pack, PrimitiveC);
+  /// \brief Init.
   void Init(const int64_t &axis = 0);
+  /// \brief Set axis.
   void set_axis(const int64_t &axis);
+  /// \brief Get axis.
+  ///
+  /// \return axis.
   int64_t get_axis() const;
 };
 AbstractBasePtr PackInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

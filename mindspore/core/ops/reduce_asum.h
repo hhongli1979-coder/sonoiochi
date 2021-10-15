@@ -29,9 +29,12 @@ namespace ops {
 constexpr auto kNameReduceASum = "ReduceASum";
 class MS_CORE_API ReduceASum : public Reduce {
  public:
+  /// \brief Constructor.
   ReduceASum() : Reduce(kNameReduceASum) { InitIOName({"input_x", "axis"}, {"y"}); }
+  /// \brief Destructor.
   ~ReduceASum() = default;
   MS_DECLARE_PARENT(ReduceASum, Reduce);
+  /// \brief Init.
   void Init() {}
 };
 }  // namespace ops

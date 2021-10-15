@@ -27,13 +27,21 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameInstanceNorm = "InstanceNorm";
+/// \brief Instance Normalization layer.
 class MS_CORE_API InstanceNorm : public PrimitiveC {
  public:
+  /// \brief Constructor.
   InstanceNorm() : PrimitiveC(kNameInstanceNorm) {}
+  /// \brief Destructor.
   ~InstanceNorm() = default;
   MS_DECLARE_PARENT(InstanceNorm, PrimitiveC);
+  /// \brief Init.
   void Init(const float epsilon = 0.00001);
+  /// \brief Set epsilon.
   void set_epsilon(const float epsilon);
+  /// \brief Get epsilon.
+  ///
+  /// \return epsilon.
   float get_epsilon() const;
 };
 }  // namespace ops

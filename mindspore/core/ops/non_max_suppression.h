@@ -33,11 +33,18 @@ namespace ops {
 constexpr auto kNameNonMaxSuppression = "NonMaxSuppression";
 class MS_CORE_API NonMaxSuppression : public PrimitiveC {
  public:
+  /// \brief Constructor.
   NonMaxSuppression() : PrimitiveC(kNameNonMaxSuppression) {}
+  /// \brief Destructor.
   ~NonMaxSuppression() = default;
   MS_DECLARE_PARENT(NonMaxSuppression, PrimitiveC);
+  /// \brief Init.
   void Init(const int64_t center_point_box = 0);
+  /// \brief Set center_point_box.
   void set_center_point_box(const int64_t center_point_box);
+  /// \brief Get center_point_box.
+  ///
+  /// \return center_point_box.
   int64_t get_center_point_box() const;
 };
 AbstractBasePtr NonMaxSuppressionInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

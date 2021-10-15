@@ -25,11 +25,15 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameGatherNd = "GatherNd";
+/// \brief Gathers slices from a tensor by indices. Refer to python API @ref mindspore.ops.GatherNd for more details.
 class MS_CORE_API GatherNd : public PrimitiveC {
  public:
+  /// \brief Constructor.
   GatherNd() : PrimitiveC(kNameGatherNd) { InitIOName({"input_x", "indices"}, {"y"}); }
+  /// \brief Destructor.
   ~GatherNd() = default;
   MS_DECLARE_PARENT(GatherNd, PrimitiveC);
+  /// \brief Init. Refer to the args of python API @ref mindspore.ops.GatherNd for more details about the inputs.
   void Init() {}
 };
 AbstractBasePtr GatherNdInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

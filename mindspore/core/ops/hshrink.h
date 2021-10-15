@@ -28,7 +28,9 @@ namespace ops {
 constexpr auto kNameHShrink = "HShrink";
 class MS_CORE_API HShrink : public PrimitiveC {
  public:
+  /// \brief Constructor.
   HShrink() : PrimitiveC(kNameHShrink) { InitIOName({"input_x"}, {"output"}); }
+  /// \brief Destructor.
   ~HShrink() = default;
   MS_DECLARE_PARENT(HShrink, PrimitiveC);
 };
