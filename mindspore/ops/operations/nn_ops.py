@@ -1852,6 +1852,8 @@ class MaxPoolWithArgmax(_Pool):
 
             - valid: Adopts the way of discarding. The possible largest height and width of output
               will be returned without padding. Extra pixels will be discarded.
+        data_format (str) : The optional value for data format, is 'NHWC' or 'NCHW'.
+            Default: 'NCHW'.
 
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
@@ -2007,7 +2009,7 @@ class MaxPool3D(PrimitiveWithInfer):
             raise ValueError(f"For '{self.name}', attr 'pad_list' should be an positive int number or a tuple of "
                              f"three or six positive int numbers, but got {len(self.pad_list)} numbers.")
         if self.pad_mode != 'CALCULATED' and self.pad_list != (0, 0, 0, 0, 0, 0):
-            raise ValueError(f"For '{self.name}', the 'pad_list' must be zero when 'pad_mode' is not \"CALCULATED\", "
+            raise ValueError(f"For '{self.name}', the 'pad_list' must be zero when 'pad_mode' is not \"pad\", "
                              f"but got 'pad_list' is {self.pad_list} and 'pad_mode' is {pad_mode}.")
         if self.pad_mode == 'CALCULATED':
             for item in self.pad_list:
@@ -2696,8 +2698,7 @@ class ApplyMomentum(PrimitiveWithInfer):
     Inputs of `variable`, `accumulation` and `gradient` comply with the implicit type conversion rules
     to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively highest priority data type.
-    Data type conversion of Parameter is not supported. RuntimeError exception will be thrown.
+    the relatively highest priority data type.
 
     Refer to :class:`mindspore.nn.Momentum` for more details about the formula and usage.
 
@@ -2733,6 +2734,7 @@ class ApplyMomentum(PrimitiveWithInfer):
 
     Raises:
         TypeError: If the `use_locking` or `use_nesterov` is not a bool or `gradient_scale` is not a float.
+        RuntimeError: If the data type of `var`, `accum` and `grad` conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -3270,8 +3272,8 @@ class ApplyCenteredRMSProp(PrimitiveWithInfer):
     Note:
         The difference between `ApplyCenteredRMSProp` and `ApplyRMSProp` is that the fromer
         uses the centered RMSProp algorithm, and the centered RRMSProp algorithm uses an estimate of the centered second
-        moment(i.e., the variance) for normalization, as opposed to regular RMSProp, which uses the (uncentered)
-        second moment. This often helps with training, but is slightly more exapnsive interms of computation and memory.
+        moment(i.e., the variance) for normalization, as opposed to regular RMSProp, which uses the (uncertained)
+        second moment. This often helps with training, but is slightly more expensive interms of computation and memory.
 
     .. warning::
         In dense implementation of this algorithm, `mean_gradient`, `mean_square`, and `moment` will update
@@ -3279,7 +3281,7 @@ class ApplyCenteredRMSProp(PrimitiveWithInfer):
         will not update in iterations during which the `grad` is zero.
 
     Args:
-        use_locking (bool): Whether to enable a lock to protect the variable and accumlation tensors
+        use_locking (bool): Whether to enable a lock to protect the variable and accumulation tensors
                             from being updated. Default: False.
 
     Inputs:
@@ -4184,8 +4186,8 @@ class BCEWithLogitsLoss(PrimitiveWithInfer):
         \end{array}
 
     where c is the class number (c>1 for multi-label binary classification, c=1 for single-label binary classification),
-    n is the number of the sample in the batch and p_c is the weight of the positive answer for the class c.
-    p_c>1 increases the recall, p_c<1 increases the precision.
+    n is the number of the sample in the batch and :math:`p_c` is the weight of the positive answer for the class c.
+    :math:`p_c>1` increases the recall, :math:`p_c<1` increases the precision.
 
     Args:
         reduction (str): Type of reduction to be applied to loss. The optional values are 'mean', 'sum', and 'none',
@@ -4271,13 +4273,15 @@ class Pad(PrimitiveWithInfer):
     (padding_left,padding_right, padding_top,padding_bottom padding_front,padding_back).
 
     .. math::
-        \text{ input_x_shape} = (N_{1},N_{2},...,N_{n})\\
         \begin{aligned}
-            \text{output_shape = }(&N_{1}+paddings[0,0]+paddings[0,1], \\
-                             & N_{2}+paddings[1,0]+paddings[1,1], \\
-                             &... , \\
-                             & N_{n}+paddings[n-1,0]+paddings[n-1,1])
+            &\text{ input_x_shape} = (N_{1},N_{2},...,N_{n}) \\
+            &\begin{aligned}
+                \text{output_shape = }(&N_{1}+paddings[0,0]+paddings[0,1], \\
+                                 & N_{2}+paddings[1,0]+paddings[1,1], \\
+                                 &... , \\
+                                 & N_{n}+paddings[n-1,0]+paddings[n-1,1])
             \end{aligned}
+        \end{aligned}
 
     Args:
         paddings (tuple): The shape of parameter `paddings` is (N, 2). N is the rank of input data. All elements of
@@ -4429,9 +4433,10 @@ class MirrorPad(PrimitiveWithInfer):
         for i in range(0, int(paddings_size / 2)):
             if (paddings_value[i, 0] >= x_shape[i] + adjust) or (paddings_value[i, 1] >= x_shape[i] + adjust):
                 msg = "x_shape[D] + 1" if adjust == 1 else "x_shape[D]"
+                paddings_info_value = paddings['value']
                 raise ValueError(f"For '{self.name}', both paddings[D, 0] and paddings[D, 1] must be less than {msg}, "
-                                 f"but got paddings[{i}, 0]: {paddings[i, 0]}, "
-                                 f"paddings[{i}, 1]: {paddings[i, 1]}, x_shape[{i}]: {x_shape[i]}.")
+                                 f"but got paddings[{i}, 0]: {paddings_info_value[i, 0]}, "
+                                 f"paddings[{i}, 1]: {paddings_info_value[i, 1]}, x_shape[{i}]: {x_shape[i]}.")
         y_shape = ()
         for i in range(0, int(paddings_size / 2)):
             y_shape += ((x_shape[i] + paddings_value[i, 0] + paddings_value[i, 1]),)
@@ -4782,6 +4787,8 @@ class AdamWeightDecay(PrimitiveWithInfer):
         >>> gradient = Tensor(np.ones([2, 2]).astype(np.float32))
         >>> output = net(0.001, 0.9, 0.999, 1e-8, 0.0, gradient)
         >>> print(net.var.asnumpy())
+        [[0.999 0.999]
+         [0.999 0.999]]
     """
 
     @prim_attr_register
@@ -4943,8 +4950,7 @@ class FusedSparseAdam(PrimitiveWithInfer):
 
     All of inputs except `indices` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively highest priority data type.
-    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+    the relatively highest priority data type.
 
     Args:
         use_locking (bool): Whether to enable a lock to protect variable tensors from being updated.
@@ -4987,6 +4993,7 @@ class FusedSparseAdam(PrimitiveWithInfer):
         TypeError: If neither `use_locking` nor `use_neserov` is a bool.
         TypeError: If dtype of `var`, `m`, `v`, `beta1_power`, `beta2_power`, `lr`, `beta1`, `beta2`, `epsilon`,
                    `gradient` or `indices` is not float32.
+       RuntimeError: If the data type of all inputs except `indices` conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
@@ -5093,8 +5100,7 @@ class FusedSparseLazyAdam(PrimitiveWithInfer):
 
     All of inputs except `indices` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively highest priority data type.
-    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+    the relatively highest priority data type.
 
     Args:
         use_locking (bool): Whether to enable a lock to protect variable tensors from being updated.
@@ -5138,6 +5144,7 @@ class FusedSparseLazyAdam(PrimitiveWithInfer):
         TypeError: If dtype of `var`, `m`, `v`, `beta1_power`, `beta2_power`, `lr`, `beta1`, `beta2`, `epsilon` or
                    gradient is not float32.
         TypeError: If dtype of `indices` is not int32.
+        RuntimeError: If the data type of all inputs except `indices` conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
@@ -5223,10 +5230,9 @@ class FusedSparseFtrl(PrimitiveWithInfer):
     """
     Merges the duplicate value of the gradient and then updates relevant entries according to the FTRL-proximal scheme.
 
-    All of inputs except `indices` comply with the implicit type conversion rules to make the data types consistent.
+    All inputs except `indices` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively highest priority data type.
-    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+    the relatively highest priority data type.
 
     Args:
         lr (float): The learning rate value, must be positive.
@@ -5260,6 +5266,7 @@ class FusedSparseFtrl(PrimitiveWithInfer):
         TypeError: If dtype of `indices` is not int32.
         TypeError: If shape of `accum`, `linear` or `grad` is not same as `var`.
         TypeError: If shape of `indices` is not same as shape of first dimension of `grad`.
+        RuntimeError: If the data type of all of inputs except `indices` conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
@@ -5342,8 +5349,7 @@ class FusedSparseProximalAdagrad(PrimitiveWithInfer):
 
     All of inputs except `indices` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively highest priority data type.
-    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+    the relatively highest priority data type.
 
     Args:
         use_locking (bool): If true, the variable and accumulation tensors will be protected from being updated.
@@ -5371,6 +5377,7 @@ class FusedSparseProximalAdagrad(PrimitiveWithInfer):
         TypeError: If `use_locking` is not a bool.
         TypeError: If dtype of `var`, `accum`, `lr`, `l1`, `l2` or `grad` is not float32.
         TypeError: If dtype of `indices` is not int32.
+        RuntimeError: If the data type of all of inputs except `indices` conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
@@ -5630,8 +5637,7 @@ class ApplyAdaMax(PrimitiveWithInfer):
     Inputs of `var`, `m`, `v` and `grad` comply with the implicit type conversion rules
     to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively highest priority data type.
-    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+    the relatively highest priority data type.
 
     Inputs:
         - **var** (Parameter) - Variable to be updated. With float32 or float16 data type.
@@ -5665,6 +5671,7 @@ class ApplyAdaMax(PrimitiveWithInfer):
                    float16 nor float32.
         TypeError: If `beta_power`, `lr`, `beta1`, `beta2` or `epsilon` is neither a Number nor a Tensor.
         TypeError: If `grad` is not a Tensor.
+        RuntimeError: If the data type of `var`, `m`, `v` and `grad` conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend``
@@ -5776,8 +5783,7 @@ class ApplyAdadelta(PrimitiveWithInfer):
     Inputs of `var`, `accum`, `accum_update` and `grad` comply with the implicit type conversion rules
     to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively highest priority data type.
-    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+    the relatively highest priority data type.
 
     Inputs:
         - **var** (Parameter) - Weights to be updated. With float32 or float16 data type.
@@ -5801,6 +5807,8 @@ class ApplyAdadelta(PrimitiveWithInfer):
         TypeError: If dtype of `var`, `accum`, `accum_update`, `lr`, `rho`, `epsilon` or `grad` is neither float16 nor
                    float32.
         TypeError: If `accum_update`, `lr`, `rho` or `epsilon` is neither a Number nor a Tensor.
+        RuntimeError: If the data type of `var`, `accum`, `accum_update` and `grad` conversion of Parameter
+                      is not supported.
 
     Supported Platforms:
         ``Ascend``
@@ -5898,8 +5906,7 @@ class ApplyAdagrad(PrimitiveWithInfer):
     Inputs of `var`, `accum` and `grad`  comply with the implicit type conversion rules
     to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively highest priority data type.
-    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+    the relatively highest priority data type.
 
     Args:
         update_slots (bool): If `True`, `accum` will be updated. Default: True.
@@ -5920,6 +5927,7 @@ class ApplyAdagrad(PrimitiveWithInfer):
     Raises:
         TypeError: If dtype of `var`, `accum`, `lr` or `grad` is neither float16 nor float32.
         TypeError: If `lr` is neither a Number nor a Tensor.
+        RuntimeError: If the data type of `var`, `accum` and `grad` conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend`` ``CPU`` ``GPU``
@@ -5994,8 +6002,7 @@ class ApplyAdagradV2(PrimitiveWithInfer):
     Inputs of `var`, `accum` and `grad` comply with the implicit type conversion rules
     to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively highest priority data type.
-    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+    the relatively highest priority data type.
 
     Note:
         The difference is that `ApplyAdagradV2` has one more small constant value than `ApplyAdagrad`.
@@ -6021,6 +6028,7 @@ class ApplyAdagradV2(PrimitiveWithInfer):
     Raises:
         TypeError: If dtype of `var`, `accum`, `lr` or `grad` is neither float16 nor float32.
         TypeError: If `lr` is neither a Number nor a Tensor.
+        RuntimeError: If the data type of `var`, `accum` and `grad` conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend``
@@ -6093,8 +6101,7 @@ class SparseApplyAdagrad(PrimitiveWithInfer):
     Inputs of `var`, `accum` and `grad` comply with the implicit type conversion rules
     to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively highest priority data type.
-    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+    the relatively highest priority data type.
 
     Args:
         lr (float): Learning rate.
@@ -6122,6 +6129,7 @@ class SparseApplyAdagrad(PrimitiveWithInfer):
         TypeError: If neither `update_slots` nor `use_locking` is a bool.
         TypeError: If dtype of `var`, `accum` or `grad` is neither float16 nor float32.
         TypeError: If dtype of `indices` is not int32.
+        RuntimeError: If the data type of `var`, `accum` and `grad` conversion of Parameter is not supported.
 
 
     Supported Platforms:
@@ -6194,8 +6202,7 @@ class SparseApplyAdagradV2(PrimitiveWithInfer):
     Inputs of `var`, `accum` and `grad` comply with the implicit type conversion rules
     to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively highest priority data type.
-    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+    the relatively highest priority data type.
 
     Args:
         lr (float): Learning rate.
@@ -6224,6 +6231,7 @@ class SparseApplyAdagradV2(PrimitiveWithInfer):
         TypeError: If neither `update_slots` nor `use_locking` is a bool.
         TypeError: If dtype of `var`, `accum` or `grad` is neither float16 nor float32.
         TypeError: If dtype of `indices` is not int32.
+        RuntimeError: If the data type of `var`, `accum` and `grad` conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend``
@@ -6296,8 +6304,7 @@ class ApplyProximalAdagrad(PrimitiveWithInfer):
     Inputs of `var`, `accum` and `grad` comply with the implicit type conversion rules
     to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively highest priority data type.
-    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+    the relatively highest priority data type.
 
     Args:
         use_locking (bool): If true, the var and accumulation tensors will be protected from being updated.
@@ -6326,6 +6333,7 @@ class ApplyProximalAdagrad(PrimitiveWithInfer):
         TypeError: If dtype of `var`, `lr`, `l1` or `l2` is neither float16 nor float32.
         TypeError: If `lr`, `l1` or `l2` is neither a Number nor a Tensor.
         TypeError: If `grad` is not a Tensor.
+        RuntimeError: If the data type of `var`, `accum` and `grad` conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend``
@@ -6416,8 +6424,7 @@ class SparseApplyProximalAdagrad(PrimitiveWithCheck):
     Inputs of `var`, `accum` and `grad` comply with the implicit type conversion rules
     to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively highest priority data type.
-    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+    the relatively highest priority data type.
 
     Args:
         use_locking (bool): If true, the `var` and `accum` tensors will be protected from being updated.
@@ -6449,6 +6456,7 @@ class SparseApplyProximalAdagrad(PrimitiveWithCheck):
         TypeError: If `use_locking` is not a bool.
         TypeError: If dtype of `var`, `accum`, `lr`, `l1`, `l2`, `scalar` or `grad` is neither float16 nor float32.
         TypeError: If dtype of `indices` is neither int32 nor int64.
+        RuntimeError: If the data type of `var`, `accum` and `grad` conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -6531,8 +6539,7 @@ class ApplyAddSign(PrimitiveWithInfer):
     Inputs of `var`, `accum` and `grad`  comply with the implicit type conversion rules
     to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively highest priority data type.
-    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+    the relatively highest priority data type.
 
     Inputs:
         - **var** (Parameter) - Variable tensor to be updated. With float32 or float16 data type.
@@ -6556,6 +6563,7 @@ class ApplyAddSign(PrimitiveWithInfer):
         TypeError: If dtype of `var`, `lr`, `alpha`, `sign_decay` or `beta` is neither float16 nor float32.
         TypeError: If `lr`, `alpha` or `sign_decay` is neither a Number nor a Tensor.
         TypeError: If `grad` is not a Tensor.
+        RuntimeError: If the data type of `var`, `accum` and `grad` conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend``
@@ -6656,8 +6664,7 @@ class ApplyPowerSign(PrimitiveWithInfer):
     If `lr`, `logbase`, `sign_decay` or `beta` is a number, the number is automatically converted to Tensor,
     and the data type is consistent with the Tensor data type involved in the operation.
     If inputs are tensors and have different data types, lower priority data type will be converted to
-    relatively highest priority data type.
-    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+    the relatively highest priority data type.
 
     Inputs:
         - **var** (Parameter) - Variable tensor to be updated. With float32 or float16 data type.
@@ -6682,6 +6689,8 @@ class ApplyPowerSign(PrimitiveWithInfer):
         TypeError: If dtype of `var`, `lr`, `logbase`, `sign_decay`, `beta` or `grad` is neither float16 nor float32.
         TypeError: If `lr`, `logbase`, `sign_decay` or `beta` is neither a Number nor a Tensor.
         TypeError: If `grad` is not a Tensor.
+        RuntimeError: If the data type of `lr`, `logbase`, `sign_decay` and `grad` conversion of Parameter
+                      is not supported.
 
     Supported Platforms:
         ``Ascend``
@@ -6775,8 +6784,7 @@ class ApplyGradientDescent(PrimitiveWithInfer):
 
     Inputs of `var` and `delta` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively highest priority data type.
-    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+    the relatively highest priority data type.
 
     Inputs:
         - **var** (Parameter) - Variable tensor to be updated. With float32 or float16 data type.
@@ -6791,6 +6799,7 @@ class ApplyGradientDescent(PrimitiveWithInfer):
         TypeError: If dtype of `var` or `alpha` is neither float16 nor float32.
         TypeError: If `delta` is not a Tensor.
         TypeError: If `alpha` is neither a Number nor a Tensor.
+        RuntimeError: If the data type of `var` and `delta` conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend``  ``GPU``
@@ -6855,8 +6864,7 @@ class ApplyProximalGradientDescent(PrimitiveWithInfer):
 
     Inputs of `var` and `delta` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively highest priority data type.
-    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+    the relatively highest priority data type.
 
     Inputs:
         - **var** (Parameter) - Variable tensor to be updated. With float32 or float16 data type.
@@ -6875,6 +6883,7 @@ class ApplyProximalGradientDescent(PrimitiveWithInfer):
         TypeError: If dtype of `var`, `alpha`, `l1` or `l2` is neither float16 nor float32.
         TypeError: If `alpha`, `l1` or `l2` is neither a Number nor a Tensor.
         TypeError: If `delta` is not a Tensor.
+        RuntimeError: If the data type of `var`, and `delta` conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend``
@@ -7001,34 +7010,6 @@ class LARSUpdate(PrimitiveWithInfer):
         validator.check_value_type("hyperpara", hyperpara, [float], self.name)
         validator.check_value_type("use_clip", use_clip, [bool], self.name)
 
-    def infer_shape(self, weight_shape, gradient_shape, norm_weight_shape, norm_gradient_shape, weight_decay_shape,
-                    learning_rate_shape):
-        validator.check("weight shape", weight_shape, "gradient shape", gradient_shape, Rel.EQ, self.name)
-        validator.check("norm weight shape", norm_weight_shape, "norm gradient shape", norm_gradient_shape, Rel.EQ,
-                        self.name)
-        shp_len = len(weight_decay_shape)
-        validator.check_int(shp_len, 1, Rel.LE, "weight decay's rank", self.name)
-        if shp_len == 1:
-            validator.check_int(weight_decay_shape[0], 1, Rel.EQ, "weight_decay_shape[0]", self.name)
-        shp_len = len(learning_rate_shape)
-        validator.check_int(shp_len, 1, Rel.LE, "learning rate's rank", self.name)
-        if shp_len == 1:
-            validator.check_int(learning_rate_shape[0], 1, Rel.EQ, "learning_rate_shape[0]", self.name)
-        return weight_shape
-
-    def infer_dtype(self, weight_dtype, gradient_dtype, norm_weight_dtype, norm_gradient_dtype,
-                    weight_decay_dtype, learning_rate_dtype):
-        args = {"Weight dtype": weight_dtype, "gradient dtype": gradient_dtype, "norm weight dtype": norm_weight_dtype,
-                "norm gradient dtype": norm_gradient_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args,
-                                                      [mstype.float16, mstype.float32, mstype.int16, mstype.int32],
-                                                      self.name)
-        validator.check_scalar_or_tensor_types_same({"weight_decay": weight_decay_dtype},
-                                                    [mstype.float16, mstype.float32, mstype.float64], self.name)
-        validator.check_scalar_or_tensor_types_same({"learning_rate": learning_rate_dtype},
-                                                    [mstype.float16, mstype.float32, mstype.float64], self.name)
-        return weight_dtype
-
 
 class ApplyFtrl(PrimitiveWithInfer):
     """
@@ -7132,8 +7113,7 @@ class SparseApplyFtrl(PrimitiveWithCheck):
 
     All of inputs except `indices` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively highest priority data type.
-    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+    the relatively highest priority data type.
 
     Args:
         lr (float): The learning rate value, must be positive.
@@ -7163,6 +7143,7 @@ class SparseApplyFtrl(PrimitiveWithCheck):
         TypeError: If `use_locking` is not a bool.
         TypeError: If dtype of `var`, `accum`, `linear` or `grad` is neither float16 nor float32.
         TypeError: If dtype of `indices` is neither int32 nor int64.
+        RuntimeError: If the data type of all of inputs except `indices` conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -7237,8 +7218,8 @@ class SparseApplyFtrlV2(PrimitiveWithInfer):
 
     All of inputs except `indices` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively highest priority data type.
-    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+    the relatively highest priority data type.
+
 
     Args:
         lr (float): The learning rate value, must be positive.
@@ -7271,6 +7252,7 @@ class SparseApplyFtrlV2(PrimitiveWithInfer):
         TypeError: If `use_locking` is not a bool.
         TypeError: If dtype of `var`, `accum`, `linear` or `grad` is neither float16 nor float32.
         TypeError: If dtype of `indices` is not int32.
+        RuntimeError: If the data type of all of inputs except `indices` conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend``
@@ -7397,7 +7379,7 @@ class Dropout2D(PrimitiveWithInfer):
     from a Bernoulli distribution(For a 4-dimensional tensor with a shape of NCHW, the channel feature map refers
     to a 2-dimensional feature map with the shape of HW).
 
-    For example, the j_th channel of the i_th sample in the batched input is a 2D tensor input[i,j].
+    For example, the :math:`j_th` channel of the :math:`i_th` sample in the batched input is a 2D tensor input[i,j].
     Each channel will be zeroed out independently on every forward call with probability 1-`keep_prob` using samples
     from a Bernoulli distribution.
 
@@ -7455,7 +7437,7 @@ class Dropout3D(PrimitiveWithInfer):
     with probability 1-`keep_prob` from a Bernoulli distribution(For a 5-dimensional tensor with a shape of NCDHW,
     the channel feature map refers to a 3-dimensional feature map with a shape of DHW).
 
-    For example, the j_th channel of the i_th sample in the batched input is a 3D tensor input[i,j,k].
+    For example, the :math:`j_th` channel of the :math:`i_th` sample in the batched input is a 3D tensor input[i,j,k].
     Each channel will be zeroed out independently on every forward call with probability 1-`keep_prob`
     using samples from a Bernoulli distribution.
 
@@ -8757,7 +8739,7 @@ class CTCLossV2Grad(Primitive):
     Args:
         blank (int): The blank label. Default: 0.
         reduction (string): Apply specific reduction method to the output. Currently only support 'none'.
-          Default: "none".
+        Default(None): "none".
         zero_infinity (bool): Whether to set infinite loss and correlation gradient to zero. Default: False.
 
     Inputs:
@@ -9040,7 +9022,7 @@ class SoftShrink(Primitive):
         \end{cases}
 
     Args:
-        lambd: the :math:`\lambda` must be no less than zero value for the Softshrink formulation. Default: 0.5.
+        lambd(Float): the :math:`\lambda` must be no less than zero value for the Softshrink formulation. Default: 0.5.
 
     Inputs:
         - **input_x** (Tensor) - The input of SoftShrink with data type of float16 or float32.
@@ -9138,8 +9120,7 @@ class ApplyAdagradDA(Primitive):
     Inputs of `var`, `gradient_accumulator`, `gradient_squared_accumulator` and `grad`
     comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively highest priority data type.
-    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+    the relatively highest priority data type.
 
     Args:
         use_locking (bool): If `True`, updating of the `var` and `accum` tensors will be protected by a lock.
@@ -9176,6 +9157,8 @@ class ApplyAdagradDA(Primitive):
                      is not same as `var`.
         TypeError: If dtype of `global_step` is not int32 or int64.
         ValueError: If the shape size of `lr`, `l1`, `l2` and `global_step` is not 0.
+        RuntimeError: If the data type of `var`, `gradient_accumulator`, `gradient_squared_accumulator` and `grad`
+                      conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend``
@@ -9248,8 +9231,7 @@ class SparseApplyRMSProp(Primitive):
     Inputs of `var`, `ms`, `mom` and `grad` comply with the implicit type conversion rules
     to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively highest priority data type.
-    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+    the relatively highest priority data type.
 
     Args:
         rho (float): Decay rate. The value should between 0 and 1, otherwise the behavior is undefined.
@@ -9292,6 +9274,7 @@ class SparseApplyRMSProp(Primitive):
         ValueError: If `momentum` is less than 0.
         ValueError: If `rho` is less than 0 or greater than 1.
         ValueError: If dimension of `var` is less than 1.
+        RuntimeError: If the data type of `var`, `ms`, `mom` and `grad` conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend``
@@ -9345,3 +9328,98 @@ class SparseApplyRMSProp(Primitive):
         self.epsilon = validator.check_number("epsilon", epsilon, 0.0, Rel.GT, self.name)
         self.momentum = validator.check_number("momentum", momentum, 0.0, Rel.GE, self.name)
         self.rho = validator.check_float_range(rho, 0.0, 1.0, Rel.INC_BOTH, "rho", self.name)
+
+
+class ApplyKerasMomentum(Primitive):
+    r"""
+    Update `var` according to the momentum scheme.
+
+    .. math::
+        \begin{array}{ll} \\
+            accum = accum * momentum - grad * lr \\
+            var =
+            \begin{cases}
+                var + accum * momentum - grad * lr, &\text{if use_nesterov} \\
+                var + accum, &\text{else}
+            \end{cases}
+        \end{array}
+
+    Refer to the paper `On the importance of initialization and momentum in deep
+    learning <https://dl.acm.org/doi/10.5555/3042817.3043064>`_  for more details.
+
+    Inputs of `var`, `accum` and `grad` comply with the implicit type conversion rules
+    to make the data types consistent.
+    If they have different data types, lower priority data type will be converted to
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+
+    Args:
+        use_locking (bool): If `True`, updating of the `var` and `accum` tensors will be protected by a lock;
+                            Otherwise the behavior is undefined, but may exhibit less contention. Default: False.
+        use_nesterov (bool): If `True`, the tensor passed to compute grad will be var + momentum * accum,
+                            so in the end, the var you get is actually var + momentum * accum. Default: False.
+
+    Inputs:
+        - **var** (Parameter) - Variable to be updated. With float16 or float32 data type.
+        - **accum** (Parameter) - Must have the same shape and type as `var`. With float16 or float32 data type.
+        - **lr** (Union[Number, Tensor]) - Scaling factor. Must be a scalar. With float16 or float32 data type.
+        - **grad** (Tensor) - The gradient. Must have the same shape and type as `var`.
+          With float16 or float32 data type.
+        - **momentum** (Union[Number, Tensor]) - Momentum. Must be a scalar. With float16 or float32 data type.
+
+    Outputs:
+        Tuple of 2 Tensors, the updated parameters.
+
+        - **var** (Tensor) - The same shape and data type as `var`.
+        - **accum** (Tensor) - The same shape and data type as `accum`.
+
+    Raises:
+        TypeError: If the use_locking or use_nesterov is not a bool.
+        TypeError: If `var` or `accum` is not a Parameter.
+        TypeError: If `lr` is neither a Number nor a Tensor.
+        TypeError: If `grad` is not a Tensor.
+        TypeError: If `momentum` is neither a Number nor a Tensor.
+        TypeError: If dtype of `var`, `accum`, `lr`, `grad`, `momentum` is neither float16 nor float32.
+        ValueError: If `accum` or `grad` doesn't have the same shape as `var`.
+        ValueError: If the shape size of `lr`, `momentum` is not 0.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> class ApplyKerasMomentumNet(nn.Cell):
+        ...     def __init__(self, use_locking=False, use_nesterov=False):
+        ...         super(ApplyKerasMomentumNet, self).__init__()
+        ...         self.apply_keras_momentum = P.ApplyKerasMomentum(use_locking, use_nesterov)
+        ...         self.var = Parameter(Tensor(np.array([[0.2, 0.3], [0.1, 0.4]]).astype(np.float32)), name="var")
+        ...         self.accum = Parameter(Tensor(np.array([[0.2, 0.3], [0.1, 0.4]]).astype(np.float32)), name="accum")
+        ...     def construct(self, lr, grad, momentum):
+        ...         out = self.apply_keras_momentum(self.var, self.accum, lr, grad, momentum)
+        ...         return out
+        ...
+        >>> net = ApplyKerasMomentumNet()
+        >>> lr = Tensor(0.001, mstype.float32)
+        >>> grad = Tensor(np.array([[0.3, 0.2], [0.4, 0.1]]).astype(np.float32))
+        >>> momentum = Tensor(0.99, mstype.float32)
+        >>> output = net(lr, grad, momentum)
+        >>> print(output)
+        (Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 3.97700012e-01,  5.96800029e-01],
+        [ 1.98599994e-01,  7.95899987e-01]]), Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 1.97699994e-01,  2.96800017e-01],
+        [ 9.86000001e-02,  3.95900011e-01]]))
+    """
+
+    __mindspore_signature__ = (
+        sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('accum', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('lr', dtype=sig.sig_dtype.T1),
+        sig.make_sig('grad', dtype=sig.sig_dtype.T),
+        sig.make_sig('momentum', dtype=sig.sig_dtype.T2)
+    )
+
+    @prim_attr_register
+    def __init__(self, use_locking=False, use_nesterov=False):
+        """Initialize ApplyKerasMomentum"""
+        validator.check_value_type("use_locking", use_locking, [bool], self.name)
+        validator.check_value_type("use_nesterov", use_nesterov, [bool], self.name)

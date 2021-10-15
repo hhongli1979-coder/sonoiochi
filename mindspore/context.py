@@ -409,7 +409,7 @@ def set_auto_parallel_context(**kwargs):
         strategy_ckpt_load_file (str): The path to load parallel strategy checkpoint. Default: ''
         strategy_ckpt_save_file (str): The path to save parallel strategy checkpoint. Default: ''
         full_batch (bool): If you load whole batch datasets in auto_parallel mode, this parameter
-                       should be set as True. Default: False. The interface is not be recommended currently,
+                       should be set as True. Default: False. The interface is not to be recommended currently,
                        it is better using 'dataset_strategy' to replace it.
         dataset_strategy (Union[str, tuple]): Dataset sharding strategy. Default: "data_parallel".
                        dataset_strategy="data_parallel" is equal to full_batch=False, dataset_strategy="full_batch" is
@@ -422,8 +422,9 @@ def set_auto_parallel_context(**kwargs):
         all_reduce_fusion_config (list): Set allreduce fusion strategy by parameters indices. Only support ReduceOp.SUM
                        and HCCL_WORLD_GROUP/NCCL_WORLD_GROUP. No Default, if it is not set, the fusion is closed.
         pipeline_stages (int): Set the stage information for pipeline parallel. This indicates how the devices are
-                        distributed alone the pipeline. The total devices will be divided into 'pipeline_stags' stages.
-                        Currently this could only be used when parallel mode semi_auto_parallel is enabled. Default: 1.
+                        distributed alone in the pipeline. The total devices will be divided into 'pipeline_stags'
+                        stages. Currently, this could only be used when parallel mode semi_auto_parallel is enabled.
+                        Default: 1.
         grad_accumulation_step (int): Set the accumulation steps of gradients in auto and semi auto parallel mode.
                         This should be a positive int. Default: 1.
 
@@ -431,6 +432,7 @@ def set_auto_parallel_context(**kwargs):
         ValueError: If input key is not attribute in auto parallel context.
 
     Examples:
+        >>> from mindspore import context
         >>> context.set_auto_parallel_context(device_num=8)
         >>> context.set_auto_parallel_context(global_rank=0)
         >>> context.set_auto_parallel_context(gradients_mean=True)
@@ -460,6 +462,11 @@ def get_auto_parallel_context(attr_key):
 
     Raises:
         ValueError: If input key is not attribute in auto parallel context.
+
+    Examples:
+        >>> from mindspore import context
+        >>> parallel_mode = context.get_auto_parallel_context("parallel_mode")
+        >>> dataset_strategy = context.get_auto_parallel_context("dataset_strategy")
     """
     return _get_auto_parallel_context(attr_key)
 
@@ -656,8 +663,8 @@ def set_context(**kwargs):
             Default: False.
             Indicates whether to enable image-computing convergence to optimize network execution performance.
             If enable_graph_kernel is set to True, acceleration can be enabled.
-            For details of sparsity and sparse tensor, please check
-            `Enabling Graph-Accounting Convergence <https://www.mindspore.cn/docs/programming_guide
+            For details of graph kernel fusion, please check
+            `Enabling Graph Kernel Fusion <https://www.mindspore.cn/docs/programming_guide
             /en/master/enable_graph_kernel_fusion.html>`_.
         graph_kernel_flags (str) –
             Optimization options of graph kernel fusion, and the priority is higher when it conflicts
@@ -792,6 +799,9 @@ def get_context(attr_key):
 
     Raises:
         ValueError: If input key is not an attribute in context.
+    Examples:
+        >>> context.get_context("device_target")
+        >>> context.get_context("device_id")
     """
     ctx = _context()
     device = ctx.get_param(ms_ctx_param.device_target)
@@ -837,14 +847,14 @@ def set_ps_context(**kwargs):
         Some other environment variables should also be set for parameter server training mode.
         These environment variables are listed below:
 
-    - MS_SERVER_NUM: Server number
-    - MS_WORKER_NUM: Worker number
-    - MS_SCHED_HOST: Scheduler IP address
-    - MS_SCHED_PORT: Scheduler port
-    - MS_ROLE: The role of this process:
-    - MS_SCHED: represents the scheduler,
-    - MS_WORKER: represents the worker,
-    - MS_PSERVER: represents the Server
+        MS_SERVER_NUM: Server number
+        MS_WORKER_NUM: Worker number
+        MS_SCHED_HOST: Scheduler IP address
+        MS_SCHED_PORT: Scheduler port
+        MS_ROLE: The role of this process:
+        MS_SCHED: represents the scheduler,
+        MS_WORKER: represents the worker,
+        MS_PSERVER: represents the Server
 
     Args:
         enable_ps (bool): Whether to enable parameter server training mode.
@@ -866,6 +876,7 @@ def get_ps_context(attr_key):
 
     Args:
         attr_key (str): The key of the attribute:
+
             - enable_ps (bool): Whether to enable parameter server training mode.
 
     Returns:
@@ -873,6 +884,9 @@ def get_ps_context(attr_key):
 
     Raises:
         ValueError: If input key is not attribute in auto parallel context.
+
+    Examples:
+        >>> context.get_ps_context(enable_ps)
     """
     return _get_ps_context(attr_key)
 

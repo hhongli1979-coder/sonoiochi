@@ -398,7 +398,7 @@ class MultitypeFuncGraph(MultitypeFuncGraph_):
             and all inputs will pass by value, set `read_value` to True. Default: False.
 
     Raises:
-        ValueError: If failed to find find a matching function for the given arguments.
+        ValueError: If failed to find a matching function for the given arguments.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -446,7 +446,8 @@ class MultitypeFuncGraph(MultitypeFuncGraph_):
                 continue
             output = fn(*args)
             return output
-        raise ValueError(f"For 'MultitypeFuncGraph', cannot find fn match given args.")
+        raise ValueError(f"For 'MultitypeFuncGraph', cannot find fn match given args. Got (sigs, fn): {self.entries}, "
+                         f"and (dtype, args): {types}.")
 
     def register(self, *type_names):
         """

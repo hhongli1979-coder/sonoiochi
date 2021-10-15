@@ -853,6 +853,7 @@ def take(x, indices, axis=None, mode='clip'):
         axis (int, optional): The axis over which to select values. By default,
             the flattened input array is used.
         mode (‘raise’, ‘wrap’, ‘clip’, optional):
+
             - edge: Pads with the edge values of `arr`.
             - raise: Raises an error;
             - wrap: Wraps around;
@@ -1793,3 +1794,11 @@ def list_append(self_, item):
 def to_array(x):
     """Implementation of `to_array`."""
     return x.__ms_to_array__()
+
+def filter_(fun, iter_):
+    """Support the use of built-in function filter."""
+    result = []
+    for elem in iter_:
+        if fun(elem):
+            result.append(elem)
+    return result

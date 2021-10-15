@@ -955,6 +955,77 @@ TEST_F(MindDataTestPipeline, TestMuLawDecodingWrongArgs) {
   EXPECT_EQ(iter1, nullptr);
 }
 
+/// Feature: Overdrive
+/// Description: test basic usage of Overdrive
+/// Expectation: get correct number of data
+TEST_F(MindDataTestPipeline, TestOverdriveBasic) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestOverdriveBasic.";
+  // Original waveform
+  std::shared_ptr<SchemaObj> schema = Schema();
+  ASSERT_OK(schema->add_column("waveform", mindspore::DataType::kNumberTypeFloat32, {2, 200}));
+  std::shared_ptr<Dataset> ds = RandomData(50, schema);
+  EXPECT_NE(ds, nullptr);
+
+  ds = ds->SetNumWorkers(4);
+  EXPECT_NE(ds, nullptr);
+
+  auto OverdriveOp = audio::Overdrive();
+
+  ds = ds->Map({OverdriveOp});
+  EXPECT_NE(ds, nullptr);
+
+  // Apply a phasing effect to the audio
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(ds, nullptr);
+
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  std::vector<int64_t> expected = {2, 200};
+
+  int i = 0;
+  while (row.size() != 0) {
+  auto col = row["waveform"];
+  ASSERT_EQ(col.Shape(), expected);
+  ASSERT_EQ(col.Shape().size(), 2);
+  ASSERT_EQ(col.DataType(), mindspore::DataType::kNumberTypeFloat32);
+  ASSERT_OK(iter->GetNextRow(&row));
+  i++;
+  }
+  EXPECT_EQ(i, 50);
+  iter->Stop();
+}
+
+/// Feature: Overdrive
+/// Description: test invalid parameter of Overdrive
+/// Expectation: throw exception correctly
+TEST_F(MindDataTestPipeline, TestOverdriveWrongArg) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestOverdriveWrongArg.";
+  std::shared_ptr<SchemaObj> schema = Schema();
+  // Original waveform
+  ASSERT_OK(schema->add_column("waveform", mindspore::DataType::kNumberTypeFloat32, {2, 2}));
+  std::shared_ptr<Dataset> ds = RandomData(50, schema);
+  std::shared_ptr<Dataset> ds01;
+  std::shared_ptr<Dataset> ds02;
+  EXPECT_NE(ds, nullptr);
+
+  // Check gain out of range [0,100]
+  MS_LOG(INFO) << "gain is less than 0.";
+  auto overdrive_op_01 = audio::Overdrive(-0.2, 20.0);
+  ds01 = ds->Map({overdrive_op_01});
+  EXPECT_NE(ds01, nullptr);
+  std::shared_ptr<Iterator> iter01 = ds01->CreateIterator();
+  EXPECT_EQ(iter01, nullptr);
+
+  // Check color out of range [0,100]
+  MS_LOG(INFO) << "color is greater than 100.";
+  auto overdrive_op_02 = audio::Overdrive(20.0, 102.3);
+  ds02 = ds->Map({overdrive_op_02});
+  EXPECT_NE(ds02, nullptr);
+  std::shared_ptr<Iterator> iter02 = ds02->CreateIterator();
+  EXPECT_EQ(iter02, nullptr);
+}
+
 TEST_F(MindDataTestPipeline, TestLfilterPipeline) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestLfilterPipeline.";
   // Original waveform
@@ -1375,7 +1446,7 @@ TEST_F(MindDataTestPipeline, TestMagphaseWrongArgs) {
   std::shared_ptr<TensorTransform> magphase(new audio::Magphase(power_wrong));
   std::unordered_map<std::string, mindspore::MSTensor> row;
 
-  //Magphase: power must be greater than or equal to 0.
+  // Magphase: power must be greater than or equal to 0.
   std::shared_ptr<SchemaObj> schema = Schema();
   ASSERT_OK(schema->add_column("col1", mindspore::DataType::kNumberTypeFloat32, {2, 2}));
   std::shared_ptr<Dataset> ds = RandomData(8, schema);
@@ -1384,4 +1455,210 @@ TEST_F(MindDataTestPipeline, TestMagphaseWrongArgs) {
   EXPECT_NE(ds, nullptr);
   std::shared_ptr<Iterator> iter = ds->CreateIterator();
   EXPECT_EQ(iter, nullptr);
+}
+
+TEST_F(MindDataTestPipeline, TestDetectPitchFrequencyBasic) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestDetectPitchFrequencyBasic.";
+  // Original waveform
+  std::shared_ptr<SchemaObj> schema = Schema();
+  ASSERT_OK(schema->add_column("waveform", mindspore::DataType::kNumberTypeFloat32, {2, 10000}));
+  std::shared_ptr<Dataset> ds = RandomData(50, schema);
+  EXPECT_NE(ds, nullptr);
+
+  ds = ds->SetNumWorkers(4);
+  EXPECT_NE(ds, nullptr);
+
+  auto DetectPitchFrequencyOp = audio::DetectPitchFrequency(44100);
+
+  ds = ds->Map({DetectPitchFrequencyOp});
+  EXPECT_NE(ds, nullptr);
+
+  // Detect pitch frequency
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(ds, nullptr);
+
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  std::vector<int64_t> expected = {2, 8};
+
+  int i = 0;
+  while (row.size() != 0) {
+    auto col = row["waveform"];
+    ASSERT_EQ(col.Shape(), expected);
+    ASSERT_EQ(col.Shape().size(), 2);
+    ASSERT_EQ(col.DataType(), mindspore::DataType::kNumberTypeFloat32);
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+  EXPECT_EQ(i, 50);
+  iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestDetectPitchFrequencyParamCheck) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestDetectPitchFrequencyParamCheck.";
+  std::shared_ptr<SchemaObj> schema = Schema();
+  // Original waveform
+  ASSERT_OK(schema->add_column("waveform", mindspore::DataType::kNumberTypeFloat32, {2, 2}));
+  std::shared_ptr<Dataset> ds = RandomData(50, schema);
+  std::shared_ptr<Dataset> ds01;
+  std::shared_ptr<Dataset> ds02;
+  std::shared_ptr<Dataset> ds03;
+  std::shared_ptr<Dataset> ds04;
+  std::shared_ptr<Dataset> ds05;
+  EXPECT_NE(ds, nullptr);
+
+  // Check sample_rate
+  MS_LOG(INFO) << "sample_rate is zero.";
+  auto detect_pitch_frequency_op_01 = audio::DetectPitchFrequency(0);
+  ds01 = ds->Map({detect_pitch_frequency_op_01});
+  EXPECT_NE(ds01, nullptr);
+
+  std::shared_ptr<Iterator> iter01 = ds01->CreateIterator();
+  EXPECT_EQ(iter01, nullptr);
+
+  // Check frame_time
+  MS_LOG(INFO) << "frame_time is zero.";
+  auto detect_pitch_frequency_op_02 = audio::DetectPitchFrequency(30, 0);
+  ds02 = ds->Map({detect_pitch_frequency_op_02});
+  EXPECT_NE(ds02, nullptr);
+
+  std::shared_ptr<Iterator> iter02 = ds02->CreateIterator();
+  EXPECT_EQ(iter02, nullptr);
+
+  // Check win_length
+  MS_LOG(INFO) << "win_length is zero.";
+  auto detect_pitch_frequency_op_03 = audio::DetectPitchFrequency(30, 0.1, 0);
+  ds03 = ds->Map({detect_pitch_frequency_op_03});
+  EXPECT_NE(ds03, nullptr);
+
+  std::shared_ptr<Iterator> iter03 = ds03->CreateIterator();
+  EXPECT_EQ(iter03, nullptr);
+
+  // Check freq_low
+  MS_LOG(INFO) << "freq_low is zero.";
+  auto detect_pitch_frequency_op_04 = audio::DetectPitchFrequency(30, 0.1, 3, 0);
+  ds04 = ds->Map({detect_pitch_frequency_op_04});
+  EXPECT_NE(ds04, nullptr);
+
+  std::shared_ptr<Iterator> iter04 = ds04->CreateIterator();
+  EXPECT_EQ(iter04, nullptr);
+
+  // Check freq_high
+  MS_LOG(INFO) << "freq_high is zero.";
+  auto detect_pitch_frequency_op_05 = audio::DetectPitchFrequency(30, 0.1, 3, 5, 0);
+  ds05 = ds->Map({detect_pitch_frequency_op_05});
+  EXPECT_NE(ds05, nullptr);
+
+  std::shared_ptr<Iterator> iter05 = ds05->CreateIterator();
+  EXPECT_EQ(iter05, nullptr);
+}
+
+TEST_F(MindDataTestPipeline, TestFlangerBasic) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestFlangerBasic.";
+  // Original waveform
+  std::shared_ptr<SchemaObj> schema = Schema();
+  ASSERT_OK(schema->add_column("waveform", mindspore::DataType::kNumberTypeFloat32, {2, 200}));
+  std::shared_ptr<Dataset> ds = RandomData(50, schema);
+  EXPECT_NE(ds, nullptr);
+
+  ds = ds->SetNumWorkers(4);
+  EXPECT_NE(ds, nullptr);
+
+  auto FlangerOp = audio::Flanger(44100);
+
+  ds = ds->Map({FlangerOp});
+  EXPECT_NE(ds, nullptr);
+
+  // Filtered waveform by flanger
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(ds, nullptr);
+
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  std::vector<int64_t> expected = {2, 200};
+
+  int i = 0;
+  while (row.size() != 0) {
+    auto col = row["waveform"];
+    ASSERT_EQ(col.Shape(), expected);
+    ASSERT_EQ(col.Shape().size(), 2);
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+  EXPECT_EQ(i, 50);
+  iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestFlangerParamCheck) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestFlangerParamCheck.";
+  std::shared_ptr<SchemaObj> schema = Schema();
+  // Original waveform
+  ASSERT_OK(schema->add_column("waveform", mindspore::DataType::kNumberTypeFloat32, {2, 2}));
+  std::shared_ptr<Dataset> ds = RandomData(50, schema);
+  EXPECT_NE(ds, nullptr);
+
+  // Check sample_rate
+  MS_LOG(INFO) << "sample_rate is zero.";
+  auto flanger_op_sample_rate =
+    audio::Flanger(0, 0.0, 2.0, 0.0, 71.0, 0.5, 25.0, Modulation::kSinusoidal, Interpolation::kLinear);
+  std::shared_ptr<Dataset> dsSample_rate = ds->Map({flanger_op_sample_rate});
+  EXPECT_NE(dsSample_rate, nullptr);
+  std::shared_ptr<Iterator> iterSample_rate = dsSample_rate->CreateIterator();
+  EXPECT_EQ(iterSample_rate, nullptr);
+
+  // Check delay
+  MS_LOG(INFO) << "delay is out of range.";
+  auto flanger_op_delay =
+    audio::Flanger(44100, 50.0, 2.0, 0.0, 71.0, 0.5, 25.0, Modulation::kSinusoidal, Interpolation::kLinear);
+  std::shared_ptr<Dataset> dsDelay = ds->Map({flanger_op_delay});
+  EXPECT_NE(dsDelay, nullptr);
+  std::shared_ptr<Iterator> iterDelay = dsDelay->CreateIterator();
+  EXPECT_EQ(iterDelay, nullptr);
+
+  // Check depth
+  MS_LOG(INFO) << "depth is out of range.";
+  auto flanger_op_depth =
+    audio::Flanger(44100, 0.0, 20.0, 0.0, 71.0, 0.5, 25.0, Modulation::kSinusoidal, Interpolation::kLinear);
+  std::shared_ptr<Dataset> dsDepth = ds->Map({flanger_op_depth});
+  EXPECT_NE(dsDepth, nullptr);
+  std::shared_ptr<Iterator> iterDepth = dsDepth->CreateIterator();
+  EXPECT_EQ(iterDepth, nullptr);
+
+  // Check regen
+  MS_LOG(INFO) << "regen is out of range.";
+  auto flanger_op_regen =
+    audio::Flanger(44100, 0.0, 2.0, 100.0, 71.0, 0.5, 25.0, Modulation::kSinusoidal, Interpolation::kLinear);
+  std::shared_ptr<Dataset> dsRegen = ds->Map({flanger_op_regen});
+  EXPECT_NE(dsRegen, nullptr);
+  std::shared_ptr<Iterator> iterRegen = dsRegen->CreateIterator();
+  EXPECT_EQ(iterRegen, nullptr);
+
+  // Check width
+  MS_LOG(INFO) << "width is out of range.";
+  auto flanger_op_width =
+    audio::Flanger(44100, 0.0, 2.0, 0.0, 200.0, 0.5, 25.0, Modulation::kSinusoidal, Interpolation::kLinear);
+  std::shared_ptr<Dataset> dsWidth = ds->Map({flanger_op_width});
+  EXPECT_NE(dsWidth, nullptr);
+  std::shared_ptr<Iterator> iterWidth = dsWidth->CreateIterator();
+  EXPECT_EQ(iterWidth, nullptr);
+
+  // Check speed
+  MS_LOG(INFO) << "speed is out of range.";
+  auto flanger_op_speed =
+    audio::Flanger(44100, 0.0, 2.0, 0.0, 71.0, 20, 25.0, Modulation::kSinusoidal, Interpolation::kLinear);
+  std::shared_ptr<Dataset> dsSpeed = ds->Map({flanger_op_speed});
+  EXPECT_NE(dsSpeed, nullptr);
+  std::shared_ptr<Iterator> iterSpeed = dsSpeed->CreateIterator();
+  EXPECT_EQ(iterSpeed, nullptr);
+
+  // Check phase
+  MS_LOG(INFO) << "phase is out of range.";
+  auto flanger_op_phase =
+    audio::Flanger(44100, 0.0, 2.0, 0.0, 71.0, 20, 25.0, Modulation::kSinusoidal, Interpolation::kLinear);
+  std::shared_ptr<Dataset> dsPhase = ds->Map({flanger_op_phase});
+  EXPECT_NE(dsPhase, nullptr);
+  std::shared_ptr<Iterator> iterPhase = dsPhase->CreateIterator();
+  EXPECT_EQ(iterPhase, nullptr);
 }

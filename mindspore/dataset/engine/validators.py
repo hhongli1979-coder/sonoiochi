@@ -1,4 +1,4 @@
-# Copyright 2019 Huawei Technologies Co., Ltd
+# Copyright 2019-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -1463,6 +1463,39 @@ def check_to_device_send(method):
     return new_method
 
 
+def check_emnist_dataset(method):
+    """A wrapper that wraps a parameter checker emnist dataset"""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        _, param_dict = parse_user_args(method, *args, **kwargs)
+
+        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
+        nreq_param_bool = ['shuffle']
+
+        validate_dataset_param_value(nreq_param_int, param_dict, int)
+        validate_dataset_param_value(nreq_param_bool, param_dict, bool)
+
+        dataset_dir = param_dict.get('dataset_dir')
+        check_dir(dataset_dir)
+
+        name = param_dict.get('name')
+        check_valid_str(name, ["byclass", "bymerge", "balanced", "letters", "digits", "mnist"], "name")
+
+        usage = param_dict.get('usage')
+        if usage is not None:
+            check_valid_str(usage, ["train", "test", "all"], "usage")
+
+        check_sampler_shuffle_shard_options(param_dict)
+
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
 def check_flickr_dataset(method):
     """A wrapper that wraps a parameter checker around the original Dataset(Flickr8k, Flickr30k)."""
 
@@ -1594,6 +1627,43 @@ def check_div2k_dataset(method):
         validate_dataset_param_value(nreq_param_bool, param_dict, bool)
 
         check_sampler_shuffle_shard_options(param_dict)
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_fake_image_dataset(method):
+    """A wrapper that wraps a parameter checker around the original Dataset(FakeImageDataset)."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        _, param_dict = parse_user_args(method, *args, **kwargs)
+
+        nreq_param_int = ['num_images', 'num_classes', 'base_seed', 'num_samples',
+                          'num_parallel_workers', 'num_shards', 'shard_id']
+        nreq_param_bool = ['shuffle']
+
+        validate_dataset_param_value(nreq_param_int, param_dict, int)
+        validate_dataset_param_value(nreq_param_bool, param_dict, bool)
+
+        num_images = param_dict.get("num_images")
+        check_pos_int32(num_images, "num_images")
+
+        image_size = param_dict.get("image_size")
+        type_check(image_size, (list, tuple), "image_size")
+        if len(image_size) != 3:
+            raise ValueError("image_size should be a list or tuple of length 3, but got {0}".format(len(image_size)))
+        for i, value in enumerate(image_size):
+            check_pos_int32(value, "image_size[{0}]".format(i))
+
+        num_classes = param_dict.get("num_classes")
+        check_pos_int32(num_classes, "num_classes")
+
+        check_sampler_shuffle_shard_options(param_dict)
+
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
 
         return method(self, *args, **kwargs)
 
