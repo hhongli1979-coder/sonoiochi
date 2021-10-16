@@ -22,18 +22,11 @@
 #include <map>
 #include "include/api/types.h"
 #include "include/api/dual_abi_helper.h"
+namespace mindspore {
+#include "include/c_api/types_c.h"
+}
 
 namespace mindspore {
-enum DeviceType {
-  kCPU = 0,
-  kGPU,
-  kKirinNPU,
-  kAscend910,
-  kAscend310,
-  // add new type here
-  kInvalidDeviceType = 100,
-};
-
 class Allocator;
 class Delegate;
 class DeviceInfoContext;

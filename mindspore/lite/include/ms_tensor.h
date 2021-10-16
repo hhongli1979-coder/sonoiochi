@@ -18,12 +18,11 @@
 #define MINDSPORE_LITE_INCLUDE_MS_TENSOR_H_
 
 #include <vector>
+#include "include/api/format.h"
 #include "include/lite_utils.h"
 #include "ir/dtype/type_id.h"
 
 namespace mindspore {
-enum Format : int64_t;
-
 namespace tensor {
 /// \brief MSTensor defined tensor in MindSpore Lite.
 class MS_API MSTensor {
