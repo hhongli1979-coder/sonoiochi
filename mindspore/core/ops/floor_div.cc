@@ -36,14 +36,7 @@ abstract::ShapePtr FloorDivInferShape(const PrimitivePtr &primitive, const std::
   for (const auto &item : input_args){
     MS_EXCEPTION_IF_NULL(item);
   }
-  auto x = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
-  auto y = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 1);
-  (void)abstract::CheckShapeSame(prim_name, x, y);
-  auto z = input_args[0]->BuildShape();
-  MS_EXCEPTION_IF_NULL(z);
-  auto shape_element = z->cast<abstract::ShapePtr>();
-  MS_EXCEPTION_IF_NULL(shape_element);
-  return shape_element;
+  return BroadCastInferShape(prim_name, input_args);
 }
 
 TypePtr FloorDivInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
