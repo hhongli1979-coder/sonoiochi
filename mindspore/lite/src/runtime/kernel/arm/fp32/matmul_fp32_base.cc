@@ -347,6 +347,9 @@ int MatmulFp32BaseCPUKernel::ReSize() {
   ResizeParameter();
   matrix_a_pack_size_ = a_batch_ * params_->row_align_ * params_->deep_;
   matrix_b_pack_size_ = b_batch_ * params_->col_align_ * params_->deep_;
+  std::cout<<"kernel name:"<<this->name()<<std::endl;
+  std::cout<<"matrix_a_pack_size_:"<<matrix_a_pack_size_<<std::endl;
+  std::cout<<"matrix_b_pack_size_:"<<matrix_b_pack_size_<<std::endl;
   if (matrix_a_pack_size_ < 0 || matrix_b_pack_size_ < 0) {
     MS_LOG(ERROR) << "Matrix pack size is negative "
                   << "matrix_a_pack_size=" << matrix_a_pack_size_ << "matrix_b_pack_size=" << matrix_b_pack_size_;
