@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_MINDIR_NEIGHBOR_EXCHANGE_UNIFY_MINDIR_H_
-#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_MINDIR_NEIGHBOR_EXCHANGE_UNIFY_MINDIR_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_MINDIR_NEIGHBOR_V2_EXCHANGE_UNIFY_MINDIR_H_
+#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_MINDIR_NEIGHBOR_V2_EXCHANGE_UNIFY_MINDIR_H_
 
 #include <memory>
 #include "backend/optimizer/common/optimizer.h"
@@ -24,7 +24,7 @@ namespace opt {
 class NeighborExchangeV2UnifyMindIR : public PatternProcessPass {
  public:
   explicit NeighborExchangeV2UnifyMindIR(bool multigraph = true)
-      : PatternProcessPass("neighbor_exchange_unify_mindir_v2", multigraph) {}
+      : PatternProcessPass("neighbor_exchange_v2_unify_mindir", multigraph) {}
   ~NeighborExchangeV2UnifyMindIR() override = default;
   const BaseRef DefinePattern() const override;
   const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
@@ -32,4 +32,4 @@ class NeighborExchangeV2UnifyMindIR : public PatternProcessPass {
 
 }  // namespace opt
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_MINDIR_NEIGHBOR_EXCHANGE_UNIFY_MINDIR_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_MINDIR_NEIGHBOR_V2_EXCHANGE_UNIFY_MINDIR_H_
