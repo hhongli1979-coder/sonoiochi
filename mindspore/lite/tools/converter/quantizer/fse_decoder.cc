@@ -19,6 +19,7 @@
 #include "tools/converter/quantizer/fse_decoder.h"
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
+#include "src/common/log_util.h"
 
 namespace mindspore::lite::quant {
 int FSEDecoder::FSECreateStatesForDecoding(const uint16_t *symbol_frequency, int symbol_frequency_count, int table_log,
@@ -111,6 +112,7 @@ int FSEDecoder::DeCompress(const schema::Tensor &src_tensor, Tensor *dst_tensor)
     MS_LOG(ERROR) << "tensor data is nullptr.";
     return RET_ERROR;
   }
+  CHECK_NULL_RETURN(src_tensor.data());
   auto total_size = src_tensor.data()->size();
   float *output = static_cast<float *>(dst_tensor->data());
   int out_sz = dst_tensor->ElementsNum();

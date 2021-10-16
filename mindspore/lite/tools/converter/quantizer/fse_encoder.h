@@ -47,9 +47,12 @@ class FSEEncoder {
   int FSEEncode(BitStream *bs, const uint16_t *data, int data_count, uint16_t *frequency, int frequency_count,
                 int table_log);
 
-  void NormalizeFrequency(FSEQuant *q, int *table_log);
+  int NormalizeFrequency(FSEQuant *q, int *table_log);
 
   int SerializingToOut(schema::TensorT *tensor_input, BitStream *bs, const FSEQuant &fse_quant, int table_log);
+
+  int SerializingToTensor(schema::TensorT *tensor_input, BitStream *bs, const FSEQuant &fse_quant, int table_log, uint8_t *out8,
+                          size_t max_size,size_t * offset);
 };
 }  // namespace mindspore::lite::quant
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_FSE_ENCODER_H
