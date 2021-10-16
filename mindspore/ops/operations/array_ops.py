@@ -5450,6 +5450,7 @@ class BroadcastTo(Primitive):
             validator.check_value_type('target shape index -> ' + str(ix), i, [int], self.name)
             validator.check("shape element", i, "shape element min limit", -1, Rel.GE, self.name)
         self.shape = shape
+        self.init_prim_io_names(inputs=['input_x'],outputs=['output'])
 
 
 class Meshgrid(PrimitiveWithInfer):
