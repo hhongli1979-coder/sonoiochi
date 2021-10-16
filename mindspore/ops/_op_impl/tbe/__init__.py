@@ -141,7 +141,9 @@ from .div import _div_tbe
 from .div_ds import _div_ds_tbe
 from .log import _log_tbe
 from .xdivy import _xdivy_tbe
+from .xdivy_ds import _xdivy_ds_tbe
 from .xlogy import _xlogy_tbe
+from .xlogy_ds import _xlogy_ds_tbe
 from .floor_div import _floor_div_tbe
 from .zeros_like import _zeros_like_tbe
 from .zeros_like_ds import _zeros_like_ds_tbe
@@ -428,3 +430,4 @@ from .new_im2col import _new_im2col_tbe
 from .non_zero_ds import _non_zero_ds_tbe
 from .trunc import _trunc_tbe
 from .extract_volume_patches import _extract_volume_patches_tbe
+

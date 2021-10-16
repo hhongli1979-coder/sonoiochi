@@ -61,7 +61,7 @@ def _infer_shape_reduce(x, axis, keep_dims, prim_name):
     return out_shape
 
 
-class _BinaryOp(PrimitiveWithInfer):
+class _BinaryOp(Primitive):
     """
     Define binary operators.
     """
@@ -87,7 +87,6 @@ class _MathBinaryOp(_BinaryOp):
     """
     Define math binary operators.
     """
-
     @staticmethod
     def do_infer_dtype(x_dtype, y_dtype, valid_dtype=mstype.number_type, prim_name=None):
         """Staticmethod of infer dtype for _MathBinaryOp."""
@@ -3129,10 +3128,6 @@ class Xdivy(_MathBinaryOp):
         [ 1.   2.  -0.5]
     """
 
-    def infer_dtype(self, x_dtype, y_dtype):
-        return _MathBinaryOp.do_infer_dtype(x_dtype, y_dtype, [mstype.float16, mstype.float32], self.name)
-
-
 class Xlogy(_MathBinaryOp):
     r"""
     Computes the first input tensor multiplied by the logarithm of second input tensor element-wise.
@@ -3174,10 +3169,6 @@ class Xlogy(_MathBinaryOp):
         >>> print(output)
         [-3.465736   0.        2.7725887]
     """
-
-    def infer_dtype(self, x_dtype, y_dtype):
-        return _MathBinaryOp.do_infer_dtype(x_dtype, y_dtype, [mstype.float16, mstype.float32], self.name)
-
 
 class Acosh(PrimitiveWithInfer):
     r"""
