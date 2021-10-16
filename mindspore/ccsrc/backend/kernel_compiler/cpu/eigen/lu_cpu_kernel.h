@@ -23,6 +23,7 @@
 
 namespace mindspore {
 namespace kernel {
+template <typename T>
 class LUCPUKernel : public CPUKernel {
  public:
   LUCPUKernel() = default;
@@ -32,34 +33,32 @@ class LUCPUKernel : public CPUKernel {
               const std::vector<AddressPtr> &outputs) override;
 
  private:
-  template <typename T>
-  void LaunchLu(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs);
-
+  void InitMatrixInfo(const std::vector<size_t> &shape, size_t *row, size_t *col);
   size_t a_row_{1};
   size_t a_col_{1};
-  size_t b_row_{1};
-  size_t b_col_{1};
-  size_t out_row_{1};
-  size_t out_col_{1};
+  size_t lu_row_{1};
+  size_t lu_col_{1};
+  size_t pivots_row_{1};
+  size_t pivots_col_{1};
+  size_t permutation_row_{1};
+  size_t permutation_col_{1};
   TypeId dtype_{kNumberTypeFloat32};
 };
 
-MS_REG_CPU_KERNEL(LU,
-                  KernelAttr()
-                    .AddInputAttr(kNumberTypeFloat32)
-                    .AddInputAttr(kNumberTypeFloat32)
-                    .AddOutputAttr(kNumberTypeFloat32)
-                    .AddOutputAttr(kNumberTypeInt32)
-                    .AddOutputAttr(kNumberTypeInt32),
-                  LUCPUKernel);
-MS_REG_CPU_KERNEL(LU,
-                  KernelAttr()
-                    .AddInputAttr(kNumberTypeFloat64)
-                    .AddInputAttr(kNumberTypeFloat64)
-                    .AddOutputAttr(kNumberTypeFloat64)
-                    .AddOutputAttr(kNumberTypeInt32)
-                    .AddOutputAttr(kNumberTypeInt32),
-                  LUCPUKernel);
+MS_REG_CPU_KERNEL_T(LU,
+                    KernelAttr()
+                      .AddInputAttr(kNumberTypeFloat32)
+                      .AddOutputAttr(kNumberTypeFloat32)
+                      .AddOutputAttr(kNumberTypeInt32)
+                      .AddOutputAttr(kNumberTypeInt32),
+                    LUCPUKernel, float);
+MS_REG_CPU_KERNEL_T(LU,
+                    KernelAttr()
+                      .AddInputAttr(kNumberTypeFloat64)
+                      .AddOutputAttr(kNumberTypeFloat64)
+                      .AddOutputAttr(kNumberTypeInt32)
+                      .AddOutputAttr(kNumberTypeInt32),
+                    LUCPUKernel, double);
 }  // namespace kernel
 }  // namespace mindspore
 
