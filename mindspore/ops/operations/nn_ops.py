@@ -2675,31 +2675,31 @@ class SparseSoftmaxCrossEntropyWithLogits(PrimitiveWithInfer):
 
 
 class ApplyMomentum(PrimitiveWithInfer):
-    """
+    r"""
     Optimizer that implements the Momentum algorithm.
 
     Refer to the paper `On the importance of initialization and momentum in deep
     learning <https://dl.acm.org/doi/10.5555/3042817.3043064>`_  for more details.
 
     .. math::
-            v_{t+1} = v_{t} \ast u + gradients
+            v_{t+1} = v_{t} \times u + gradients
 
     If use_nesterov is True:
 
     .. math::
-            p_{t+1} =  p_{t} - (grad \ast lr + v_{t+1} \ast u \ast lr)
+            p_{t+1} =  p_{t} - (grad \times lr + v_{t+1} \times u \times lr)
 
     If use_nesterov is False:
 
     .. math::
-            p_{t+1} = p_{t} - lr \ast v_{t+1}
+            p_{t+1} = p_{t} - lr \times v_{t+1}
 
     Here: where grad, lr, p, v and u denote the gradients, learning_rate, params, moments, and momentum respectively.
 
     Inputs of `variable`, `accumulation` and `gradient` comply with the implicit type conversion rules
     to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively the highest priority data type.
+    the relatively highest priority data type.
 
     Refer to :class:`mindspore.nn.Momentum` for more details about the formula and usage.
 
@@ -4951,7 +4951,7 @@ class FusedSparseAdam(PrimitiveWithInfer):
 
     All of inputs except `indices` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively the highest priority data type.
+    the relatively highest priority data type.
 
     Args:
         use_locking (bool): Whether to enable a lock to protect variable tensors from being updated.
@@ -5101,7 +5101,7 @@ class FusedSparseLazyAdam(PrimitiveWithInfer):
 
     All of inputs except `indices` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively the highest priority data type.
+    the relatively highest priority data type.
 
     Args:
         use_locking (bool): Whether to enable a lock to protect variable tensors from being updated.
@@ -5231,9 +5231,9 @@ class FusedSparseFtrl(PrimitiveWithInfer):
     """
     Merges the duplicate value of the gradient and then updates relevant entries according to the FTRL-proximal scheme.
 
-    All of inputs except `indices` comply with the implicit type conversion rules to make the data types consistent.
+    All inputs except `indices` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively highest priority data type.
+    the relatively highest priority data type.
 
     Args:
         lr (float): The learning rate value, must be positive.
@@ -5350,7 +5350,7 @@ class FusedSparseProximalAdagrad(PrimitiveWithInfer):
 
     All of inputs except `indices` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively the highest priority data type.
+    the relatively highest priority data type.
 
     Args:
         use_locking (bool): If true, the variable and accumulation tensors will be protected from being updated.
@@ -5638,7 +5638,7 @@ class ApplyAdaMax(PrimitiveWithInfer):
     Inputs of `var`, `m`, `v` and `grad` comply with the implicit type conversion rules
     to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively the highest priority data type.
+    the relatively highest priority data type.
 
     Inputs:
         - **var** (Parameter) - Variable to be updated. With float32 or float16 data type.
@@ -5784,7 +5784,7 @@ class ApplyAdadelta(PrimitiveWithInfer):
     Inputs of `var`, `accum`, `accum_update` and `grad` comply with the implicit type conversion rules
     to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively to the highest priority data type.
+    the relatively highest priority data type.
 
     Inputs:
         - **var** (Parameter) - Weights to be updated. With float32 or float16 data type.
@@ -5907,7 +5907,7 @@ class ApplyAdagrad(PrimitiveWithInfer):
     Inputs of `var`, `accum` and `grad`  comply with the implicit type conversion rules
     to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively the highest priority data type.
+    the relatively highest priority data type.
 
     Args:
         update_slots (bool): If `True`, `accum` will be updated. Default: True.
@@ -6003,7 +6003,7 @@ class ApplyAdagradV2(PrimitiveWithInfer):
     Inputs of `var`, `accum` and `grad` comply with the implicit type conversion rules
     to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively the highest priority data type.
+    the relatively highest priority data type.
 
     Note:
         The difference is that `ApplyAdagradV2` has one more small constant value than `ApplyAdagrad`.
@@ -6102,7 +6102,7 @@ class SparseApplyAdagrad(PrimitiveWithInfer):
     Inputs of `var`, `accum` and `grad` comply with the implicit type conversion rules
     to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively the highest priority data type.
+    the relatively highest priority data type.
 
     Args:
         lr (float): Learning rate.
@@ -6203,7 +6203,7 @@ class SparseApplyAdagradV2(PrimitiveWithInfer):
     Inputs of `var`, `accum` and `grad` comply with the implicit type conversion rules
     to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively the highest priority data type.
+    the relatively highest priority data type.
 
     Args:
         lr (float): Learning rate.
@@ -6305,7 +6305,7 @@ class ApplyProximalAdagrad(PrimitiveWithInfer):
     Inputs of `var`, `accum` and `grad` comply with the implicit type conversion rules
     to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively the highest priority data type.
+    the relatively highest priority data type.
 
     Args:
         use_locking (bool): If true, the var and accumulation tensors will be protected from being updated.
@@ -6425,7 +6425,7 @@ class SparseApplyProximalAdagrad(PrimitiveWithCheck):
     Inputs of `var`, `accum` and `grad` comply with the implicit type conversion rules
     to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively the highest priority data type.
+    the relatively highest priority data type.
 
     Args:
         use_locking (bool): If true, the `var` and `accum` tensors will be protected from being updated.
@@ -6540,7 +6540,7 @@ class ApplyAddSign(PrimitiveWithInfer):
     Inputs of `var`, `accum` and `grad`  comply with the implicit type conversion rules
     to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively the highest priority data type.
+    the relatively highest priority data type.
 
     Inputs:
         - **var** (Parameter) - Variable tensor to be updated. With float32 or float16 data type.
@@ -6665,7 +6665,7 @@ class ApplyPowerSign(PrimitiveWithInfer):
     If `lr`, `logbase`, `sign_decay` or `beta` is a number, the number is automatically converted to Tensor,
     and the data type is consistent with the Tensor data type involved in the operation.
     If inputs are tensors and have different data types, lower priority data type will be converted to
-    relatively the highest priority data type.
+    the relatively highest priority data type.
 
     Inputs:
         - **var** (Parameter) - Variable tensor to be updated. With float32 or float16 data type.
@@ -6785,7 +6785,7 @@ class ApplyGradientDescent(PrimitiveWithInfer):
 
     Inputs of `var` and `delta` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively the highest priority data type.
+    the relatively highest priority data type.
 
     Inputs:
         - **var** (Parameter) - Variable tensor to be updated. With float32 or float16 data type.
@@ -6865,7 +6865,7 @@ class ApplyProximalGradientDescent(PrimitiveWithInfer):
 
     Inputs of `var` and `delta` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively the highest priority data type.
+    the relatively highest priority data type.
 
     Inputs:
         - **var** (Parameter) - Variable tensor to be updated. With float32 or float16 data type.
@@ -7011,34 +7011,6 @@ class LARSUpdate(PrimitiveWithInfer):
         validator.check_value_type("hyperpara", hyperpara, [float], self.name)
         validator.check_value_type("use_clip", use_clip, [bool], self.name)
 
-    def infer_shape(self, weight_shape, gradient_shape, norm_weight_shape, norm_gradient_shape, weight_decay_shape,
-                    learning_rate_shape):
-        validator.check("weight shape", weight_shape, "gradient shape", gradient_shape, Rel.EQ, self.name)
-        validator.check("norm weight shape", norm_weight_shape, "norm gradient shape", norm_gradient_shape, Rel.EQ,
-                        self.name)
-        shp_len = len(weight_decay_shape)
-        validator.check_int(shp_len, 1, Rel.LE, "weight decay's rank", self.name)
-        if shp_len == 1:
-            validator.check_int(weight_decay_shape[0], 1, Rel.EQ, "weight_decay_shape[0]", self.name)
-        shp_len = len(learning_rate_shape)
-        validator.check_int(shp_len, 1, Rel.LE, "learning rate's rank", self.name)
-        if shp_len == 1:
-            validator.check_int(learning_rate_shape[0], 1, Rel.EQ, "learning_rate_shape[0]", self.name)
-        return weight_shape
-
-    def infer_dtype(self, weight_dtype, gradient_dtype, norm_weight_dtype, norm_gradient_dtype,
-                    weight_decay_dtype, learning_rate_dtype):
-        args = {"Weight dtype": weight_dtype, "gradient dtype": gradient_dtype, "norm weight dtype": norm_weight_dtype,
-                "norm gradient dtype": norm_gradient_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args,
-                                                      [mstype.float16, mstype.float32, mstype.int16, mstype.int32],
-                                                      self.name)
-        validator.check_scalar_or_tensor_types_same({"weight_decay": weight_decay_dtype},
-                                                    [mstype.float16, mstype.float32, mstype.float64], self.name)
-        validator.check_scalar_or_tensor_types_same({"learning_rate": learning_rate_dtype},
-                                                    [mstype.float16, mstype.float32, mstype.float64], self.name)
-        return weight_dtype
-
 
 class ApplyFtrl(PrimitiveWithInfer):
     """
@@ -7142,7 +7114,7 @@ class SparseApplyFtrl(PrimitiveWithCheck):
 
     All of inputs except `indices` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively the highest priority data type.
+    the relatively highest priority data type.
 
     Args:
         lr (float): The learning rate value, must be positive.
@@ -7247,7 +7219,7 @@ class SparseApplyFtrlV2(PrimitiveWithInfer):
 
     All of inputs except `indices` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively the highest priority data type.
+    the relatively highest priority data type.
 
 
     Args:
@@ -8768,7 +8740,7 @@ class CTCLossV2Grad(Primitive):
     Args:
         blank (int): The blank label. Default: 0.
         reduction (string): Apply specific reduction method to the output. Currently only support 'none'.
-          Default: "none".
+        Default(None): "none".
         zero_infinity (bool): Whether to set infinite loss and correlation gradient to zero. Default: False.
 
     Inputs:
@@ -9051,7 +9023,7 @@ class SoftShrink(Primitive):
         \end{cases}
 
     Args:
-        lambd: the :math:`\lambda` must be no less than zero value for the Softshrink formulation. Default: 0.5.
+        lambd(Float): the :math:`\lambda` must be no less than zero value for the Softshrink formulation. Default: 0.5.
 
     Inputs:
         - **input_x** (Tensor) - The input of SoftShrink with data type of float16 or float32.
@@ -9149,7 +9121,7 @@ class ApplyAdagradDA(Primitive):
     Inputs of `var`, `gradient_accumulator`, `gradient_squared_accumulator` and `grad`
     comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively the highest priority data type.
+    the relatively highest priority data type.
 
     Args:
         use_locking (bool): If `True`, updating of the `var` and `accum` tensors will be protected by a lock.
@@ -9260,7 +9232,7 @@ class SparseApplyRMSProp(Primitive):
     Inputs of `var`, `ms`, `mom` and `grad` comply with the implicit type conversion rules
     to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively the highest priority data type.
+    the relatively highest priority data type.
 
     Args:
         rho (float): Decay rate. The value should between 0 and 1, otherwise the behavior is undefined.

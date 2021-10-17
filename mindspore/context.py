@@ -141,7 +141,7 @@ class _Context:
 
     Note:
         Create a context through instantiating Context object is not recommended.
-        should use context() to get the context since Context is singleton.
+        should use context() to get the context since Context is a singleton.
     """
     _instance = None
     _instance_lock = threading.Lock()
@@ -535,7 +535,7 @@ def set_context(**kwargs):
 
     Note:
         Attribute name is required for setting attributes.
-        The mode is not recommended being changed after net was initialized because the implementations of some
+        The mode is not recommended to be changed after net was initialized because the implementations of some
         operations are different in graph mode and pynative mode. Default: GRAPH_MODE.
 
     Some configurations are device specific, see the below table for details:
@@ -663,8 +663,8 @@ def set_context(**kwargs):
             Default: False.
             Indicates whether to enable image-computing convergence to optimize network execution performance.
             If enable_graph_kernel is set to True, acceleration can be enabled.
-            For details of sparsity and sparse tensor, please check
-            `Enabling Graph-Accounting Convergence <https://www.mindspore.cn/docs/programming_guide
+            For details of graph kernel fusion, please check
+            `Enabling Graph Kernel Fusion <https://www.mindspore.cn/docs/programming_guide
             /en/master/enable_graph_kernel_fusion.html>`_.
         graph_kernel_flags (str) –
             Optimization options of graph kernel fusion, and the priority is higher when it conflicts
@@ -678,7 +678,7 @@ def set_context(**kwargs):
               - 0: Disable graph kernel fusion;
               - 1: enable the basic fusion of operators;
               - 2: includes all optimizations of level 1,
-                and turns on more optimizations such as CSE, arithmetic simplication and so on;
+                and turns on more optimizations such as CSE, arithmetic simplification and so on;
               - 3: includes all optimizations of level 2, and turns on more optimizations such as SitchingFusion,
                 ParallelFusion and so on. Optimizations of this level are radical and unstable in some scenarios.
                 Be caution when using this level.
@@ -847,14 +847,14 @@ def set_ps_context(**kwargs):
         Some other environment variables should also be set for parameter server training mode.
         These environment variables are listed below:
 
-    - MS_SERVER_NUM: Server number
-    - MS_WORKER_NUM: Worker number
-    - MS_SCHED_HOST: Scheduler IP address
-    - MS_SCHED_PORT: Scheduler port
-    - MS_ROLE: The role of this process:
-    - MS_SCHED: represents the scheduler,
-    - MS_WORKER: represents the worker,
-    - MS_PSERVER: represents the Server
+        MS_SERVER_NUM: Server number
+        MS_WORKER_NUM: Worker number
+        MS_SCHED_HOST: Scheduler IP address
+        MS_SCHED_PORT: Scheduler port
+        MS_ROLE: The role of this process:
+        MS_SCHED: represents the scheduler,
+        MS_WORKER: represents the worker,
+        MS_PSERVER: represents the Server
 
     Args:
         enable_ps (bool): Whether to enable parameter server training mode.
@@ -884,6 +884,9 @@ def get_ps_context(attr_key):
 
     Raises:
         ValueError: If input key is not attribute in auto parallel context.
+
+    Examples:
+        >>> context.get_ps_context(enable_ps)
     """
     return _get_ps_context(attr_key)
 

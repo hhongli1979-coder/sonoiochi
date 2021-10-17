@@ -72,6 +72,30 @@ class LossBase(Cell):
 
         Args:
             x (Tensor): Tensor of any shape.
+
+        Examples:
+            >>> class Net(nn.LossBase):
+            >>>     def __init__(self, reduction='mean'):
+            >>>         super(Net, self).__init__(reduction)
+            >>>         self.abs = ops.Abs()
+            >>>
+            >>>     def construct(self, logits, labels):
+            >>>         x = self.abs(logits - labels)
+            >>>         axis = self.get_axis(x)
+            >>>         return axis
+            >>> net = Net()
+            >>> # Case 1: logits.shape = labels.shape = (3,)
+            >>> logits = Tensor(np.array([1, 2, 3]), mindspore.float32)
+            >>> labels = Tensor(np.array([1, 2, 3]), mindspore.float32)
+            >>> output = net(logits, labels)
+            >>> print(output)
+            (0,)
+            >>> # Case 2: logits.shape = labels.shape = (3, 3)
+            >>> logits = Tensor(np.array([[1, 2, 3],[1, 2, 3],[1, 2, 3]]), mindspore.float32)
+            >>> labels = Tensor(np.array([[1, 2, 3],[1, 2, 3],[1, 2, 3]]), mindspore.float32)
+            >>> output = net(logits, labels)
+            >>> print(output)
+            (0, 1)
         """
         shape = F.shape(x)
         length = F.tuple_len(shape)
@@ -88,6 +112,30 @@ class LossBase(Cell):
             weights (Union[float, Tensor]): Optional `Tensor` whose rank is either 0, or the same rank as inputs,
                 and must be broadcastable to inputs (i.e., all dimensions must be either `1`,
                 or the same as the corresponding inputs dimension).
+
+        Examples:
+            >>> class Net(nn.LossBase):
+            >>>     def __init__(self, reduction='mean'):
+            >>>         super(Net, self).__init__(reduction)
+            >>>         self.abs = ops.Abs()
+            >>>
+            >>>     def construct(self, logits, labels):
+            >>>         x = self.abs(logits - labels)
+            >>>         output = self.get_loss(x)
+            >>>         return output
+            >>> net = Net()
+            >>> # Case 1: logits.shape = labels.shape = (3,)
+            >>> logits = Tensor(np.array([1, 2, 3]), mindspore.float32)
+            >>> labels = Tensor(np.array([1, 2, 2]), mindspore.float32)
+            >>> output = net(logits, labels)
+            >>> print(output)
+            0.33333334
+            >>> # Case 2: logits.shape = labels.shape = (3, 3)
+            >>> logits = Tensor(np.array([[1, 2, 3],[1, 2, 3],[1, 2, 3]]), mindspore.float32)
+            >>> labels = Tensor(np.array([[1, 2, 2],[1, 2, 3],[1, 2, 3]]), mindspore.float32)
+            >>> output = net(logits, labels)
+            >>> print(output)
+            0.11111111
         """
         input_dtype = x.dtype
         x = self.cast(x, mstype.float32)
@@ -661,7 +709,6 @@ def _check_ndim_multi(logits_dim, label_dim, prim_name=None):
         raise ValueError(f"{msg_prefix} Logits dimension should be greater than 1, but got {logits_dim}.")
     if label_dim < 2:
         raise ValueError(f"{msg_prefix} Label dimension should be greater than 1, but got {label_dim}.")
-
 
 @constexpr
 def _check_weights(weight_shape, label_shape, prim_name=None):
@@ -1244,7 +1291,6 @@ def _check_ndim(logits_nidm, labels_ndim, prime_name=None):
     if logits_nidm != labels_ndim:
         raise ValueError(f"{msg_prefix} dimensions of 'logits' and 'labels' must be equal, but got"
                          f"dimension of 'logits' {logits_nidm} and dimension of 'labels' {labels_ndim}.")
-
 
 @constexpr
 def _check_channel_and_shape(logits, labels, prime_name=None):
