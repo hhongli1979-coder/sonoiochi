@@ -30,7 +30,7 @@ abstract::ShapePtr BroadcastToInferShape(const PrimitivePtr &primitive,
   CheckAndConvertUtils::Check("x shape", SizeToLong(x_shape.size()), kLessEqual, "input_x", SizeToLong(input_x.size()),
                               prim_name);
   auto outer_dim_offset = input_x.size() - x_shape.size();
-  cout<<"outer_dim_offset的值是："<<outer_dim_offset<<endl;
+  std::cout<<"outer_dim_offset的值是："<<outer_dim_offset<<std::endl;
   bool flag = true;
   if (input_x.end() == find(input_x.begin(), input_x.end(), -1)) {
     flag = false;
@@ -51,11 +51,11 @@ abstract::ShapePtr BroadcastToInferShape(const PrimitivePtr &primitive,
       }
     }
   }
-  cout<<"input_x的值是："
+  std::cout<<"input_x的值是："
   for(int i=0;i<input_x.size();i++)
-    cout<<input_x[i]<<"---"
-  cout<<endl;
-  cout<<"shape_x的值是："
+    std::cout<<input_x[i]<<"---"
+  std::cout<<std::endl;
+  std::cout<<"shape_x的值是："
   for(int i=0;i<x_shape.size();i++)
     cout<<x_shape[i]<<"---"
   cout<<endl;
