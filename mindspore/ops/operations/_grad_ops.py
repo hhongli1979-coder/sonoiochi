@@ -1726,20 +1726,35 @@ class ROIAlignGrad(PrimitiveWithInfer):
         return ydiff_type
 
 
-class SigmoidGrad(PrimitiveWithInfer):
-    """Gets the gradient of Sigmoid operation."""
+class SigmoidGrad(Primitive):
+    """
+    Gets the gradient of Sigmoid operation.
+
+    .. math::
+
+        grad =  grad = dy * y * (1 - y)
+
+    Inputs:
+        - **y** (Tensor) - The input tensor. y = sigmoid(x)
+        - **dy** (Tensor) - The corresponding input gradient
+
+    Outputs:
+        A Tensor, has the same shape as the `y`.
+
+    Raises:
+        TypeError: If `y` is not a Tensor.
+        TypeError: If `dy` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    """
 
     @prim_attr_register
     def __init__(self):
-        pass
+        """Initialize SigmoidGrad"""
+        self.init_prim_io_names(inputs=['y', 'dy'], outputs=['output'])
 
-    def infer_shape(self, out, dout):
-        return out
-
-    def infer_dtype(self, out, dout):
-        args = {'out': out, 'dout': dout}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
-        return out
 
 
 class _ActivationGrad(PrimitiveWithInfer):
