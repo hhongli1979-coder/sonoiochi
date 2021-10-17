@@ -36,6 +36,8 @@ abstract::ShapePtr FloorDivInferShape(const PrimitivePtr &primitive, const std::
   for (const auto &item : input_args){
     MS_EXCEPTION_IF_NULL(item);
   }
+  MS_LOG(INFO) << "11111" << prim_name;
+  MS_LOG(INFO) << "22222" << input_args;
   return BroadCastInferShape(prim_name, input_args);
 }
 

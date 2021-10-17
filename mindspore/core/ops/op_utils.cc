@@ -42,6 +42,8 @@ std::vector<int64_t> CalBroadCastShape(std::vector<int64_t> x_shape, std::vector
   }
   for (int64_t i = -length; i < 0; i++) {
     if (x_shape[x_length + i] == 1) {
+    MS_LOG(INFO) << "33333" << x_length;
+    MS_LOG(INFO) << "44444" << x_shape[x_length + i];
       broadcast_shape.push_back(y_shape[y_length + i]);
     } else if (y_shape[y_length + i] == 1) {
       broadcast_shape.push_back(x_shape[x_length + i]);
