@@ -51,13 +51,13 @@ abstract::ShapePtr BroadcastToInferShape(const PrimitivePtr &primitive,
       }
     }
   }
-  std::cout<<"input_x的值是："
+  std::cout<<"input_x的值是：";
   for(int i=0;i<input_x.size();i++)
-    std::cout<<input_x[i]<<"---"
+    std::cout<<input_x[i]<<"---";
   std::cout<<std::endl;
   std::cout<<"shape_x的值是："
   for(int i=0;i<x_shape.size();i++)
-    cout<<x_shape[i]<<"---"
+    cout<<x_shape[i]<<"---";
   cout<<endl;
   auto x_shape_ptr = std::make_shared<abstract::Shape>(input_x);
   (void)primitive->AddAttr("shape", MakeValue(input_x));
