@@ -68,7 +68,7 @@ class Conv3dTransposeGpuFwdKernel : public GpuKernel {
                      old_width_ + (1 + stride_[4]) * pad_width_, pad_head_, pad_top_, pad_left_, output_addr,
                      reinterpret_cast<cudaStream_t>(stream_ptr));
       } else {
-        MS_LOG(EXCEPTION) << "ConvTranspose3d only support NCDHW format right now.";
+        MS_LOG(EXCEPTION) << "Conv3dTranspose only support NCDHW format right now.";
       }
     } else {
       if (greater_stride_) {
@@ -115,11 +115,7 @@ class Conv3dTransposeGpuFwdKernel : public GpuKernel {
     InitResource();
     if (!CheckParam(kernel_node)) return false;
     cudnn_data_type_ = GetCudnnDataType(TypeIdLabel(AnfAlgo::GetInputDeviceDataType(kernel_node, 0)));
-    data_format_ = AnfAlgo::GetInputFormat(kernel_node, 0);
-    auto format_attr = GetAttr<std::string>(kernel_node, "format");
-    if (format_attr == kOpFormat_NDHWC) {
-      data_format_ = kOpFormat_NDHWC;
-    }
+    data_format_ = kOpFormat_NCDHW;
     auto filter_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
     auto input_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
     if (CheckNull(filter_shape, input_shape)) {
@@ -127,12 +123,6 @@ class Conv3dTransposeGpuFwdKernel : public GpuKernel {
     }
     std::vector<size_t> output_shape;
     GetInputShape(kernel_node, &output_shape);
-    if (data_format_ == kOpFormat_NDHWC) {
-      compute_format_ = CUDNN_TENSOR_NHWC;
-      if (format_attr == kOpFormat_NCDHW) {
-        ShapeNCDHW2NDHWC(&output_shape);
-      }
-    }
     SetNCDHW(output_shape, &n_, &c_, &old_depth_, &old_height_, &old_width_, data_format_);
     SetNCDHW(input_shape, &input_n_, &input_c_, &input_old_depth_, &input_old_height_, &input_old_width_, data_format_);
     Set5DDesc(input_shape, output_shape, filter_shape);
@@ -192,6 +182,8 @@ class Conv3dTransposeGpuFwdKernel : public GpuKernel {
                                IntToSize(stride_pad_height_), IntToSize(stride_pad_width_)};
           SetDimA(padded_shape, dim_a, 5, data_format_);
           SetStrideA(padded_shape, strideApadded, 5, data_format_);
+        } else {
+          MS_LOG(EXCEPTION) << "Conv3dTranspose only support NCDHW format right now.";
         }
         CHECK_CUDNN_RET_WITH_EXCEPT(
           kernel_node_,
@@ -387,7 +379,7 @@ class Conv3dTransposeGpuFwdKernel : public GpuKernel {
                                 "cudnnGetConvolutionBackwardDataAlgorithm_v7 failed");
     algo_ = perf_results.algo;
     if (compute_format_ == CUDNN_TENSOR_NHWC && cudnn_data_type_ == CUDNN_DATA_HALF && CUDNN_MAJOR < 8) {
-      MS_LOG(ERROR) << "Conv3dTransposeGpuFwdKernel does not support float16 data with NDHWC format.";
+      MS_LOG(ERROR) << "Conv3dTranspose does not support float16 data with NDHWC format.";
     }
   }
 
@@ -495,11 +487,8 @@ class Conv3dTransposeGpuFwdKernel : public GpuKernel {
         IntToSize(input_old_height_ + padding_diff[1]), IntToSize(input_old_width_ + padding_diff[2])};
       SetDimA(input_padded_shape, input_dim_a, 5, data_format_);
       SetStrideA(input_padded_shape, input_strideApadded, 5, data_format_);
-    } else if (data_format_ == kOpFormat_NDHWC) {
-      auto padded_shape = {IntToSize(n_), IntToSize(old_depth_ + pad_depth_), IntToSize(old_height_ + pad_height_),
-                           IntToSize(old_width_ + pad_width_), IntToSize(c_)};
-      SetDimA(padded_shape, dim_a, 5, data_format_);
-      SetStrideA(padded_shape, strideApadded, 5, data_format_);
+    } else {
+      MS_LOG(EXCEPTION) << "Conv3dTranspose only support NCDHW format right now.";
     }
     CHECK_CUDNN_RET_WITH_EXCEPT(
       kernel_node_, cudnnSetTensorNdDescriptor(padded_descriptor_, cudnn_data_type_, 5, dim_a, strideApadded),
