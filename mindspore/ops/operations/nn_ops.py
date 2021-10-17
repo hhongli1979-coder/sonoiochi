@@ -437,7 +437,7 @@ class Softplus(Primitive):
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
 
-class Softsign(PrimitiveWithInfer):
+class Softsign(Primitive):
     r"""
     Softsign activation function.
 
