@@ -189,6 +189,31 @@ class BassBiquad final : public TensorTransform {
   std::shared_ptr<Data> data_;
 };
 
+/// \brief Perform a biquad filter of input tensor.
+class Biquad final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] b0 Numerator coefficient of current input, x[n].
+  /// \param[in] b1 Numerator coefficient of input one time step ago x[n-1].
+  /// \param[in] b2 Numerator coefficient of input two time steps ago x[n-2].
+  /// \param[in] a0 Denominator coefficient of current output y[n], the value can't be zero, typically 1.
+  /// \param[in] a1 Denominator coefficient of current output y[n-1].
+  /// \param[in] a2 Denominator coefficient of current output y[n-2].
+  explicit Biquad(float b0, float b1, float b2, float a0, float a1, float a2);
+
+  /// \brief Destructor.
+  ~Biquad() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
 /// \brief ComplexNorm TensorTransform.
 /// \notes Compute the norm of complex tensor input.
 class ComplexNorm final : public TensorTransform {
@@ -230,6 +255,157 @@ class Contrast final : public TensorTransform {
   std::shared_ptr<Data> data_;
 };
 
+/// \brief Apply a DC shift to the audio.
+class DCShift : public TensorTransform {
+ public:
+  /// \brief Constructor
+  /// \param[in] shift Indicates the amount to shift the audio, the value must be in the range [-2.0, 2.0].
+  /// \param[in] limiter_gain Used only on peaks to prevent clipping.
+  DCShift(float shift, float limiter_gain);
+
+  /// \brief Constructor
+  /// \param[in] shift Indicates the amount to shift the audio.
+  /// \note This constructor will use `shift` as `limiter_gain`.
+  explicit DCShift(float shift);
+
+  /// \brief Destructor.
+  ~DCShift() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
+/// \brief Design two-pole deemph filter. Similar to SoX implementation.
+class DeemphBiquad final : public TensorTransform {
+ public:
+  /// \param[in] sample_rate Sampling rate of the waveform, the value can only be 44100 (Hz) or 48000(hz).
+  explicit DeemphBiquad(int32_t sample_rate);
+
+  /// \brief Destructor.
+  ~DeemphBiquad() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
+/// \brief Detect pitch frequency.
+class DetectPitchFrequency final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] sample_rate Sampling rate of the waveform, e.g. 44100 (Hz), the value can't be zero.
+  /// \param[in] frame_time Duration of a frame, the value must be greater than zero (default=0.02).
+  /// \param[in] win_length The window length for median smoothing (in number of frames), the value must
+  ///     be greater than zero (default=30).
+  /// \param[in] freq_low Lowest frequency that can be detected (Hz), the value must be greater than zero (default=85).
+  /// \param[in] freq_high Highest frequency that can be detected (Hz), the value must be greater than
+  ///     zero (default=3400).
+  explicit DetectPitchFrequency(int32_t sample_rate, float frame_time = 0.01, int32_t win_length = 30,
+                                int32_t freq_low = 85, int32_t freq_high = 3400);
+
+  /// \brief Destructor.
+  ~DetectPitchFrequency() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
+/// \brief EqualizerBiquad TensorTransform. Apply highpass biquad filter on audio.
+class EqualizerBiquad final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] sample_rate Sampling rate of the waveform, e.g. 44100 (Hz), the value can't be zero.
+  /// \param[in] center_freq Filter's central frequency (in Hz).
+  /// \param[in] gain Desired gain at the boost (or attenuation) in dB.
+  /// \param[in] Q Quality factor, https://en.wikipedia.org/wiki/Q_factor, range: (0, 1] (Default: 0.707).
+  EqualizerBiquad(int32_t sample_rate, float center_freq, float gain, float Q = 0.707);
+
+  /// \brief Destructor.
+  ~EqualizerBiquad() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
+/// \brief Add fade in or/and fade out on the input audio.
+class Fade final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] fade_in_len Length of fade-in (time frames), which must be non-negative
+  ///     and no more than the length of waveform (Default: 0).
+  /// \param[in] fade_out_len Length of fade-out (time frames), which must be non-negative
+  ///     and no more than the length of waveform (Default: 0).
+  /// \param[in] fade_shape An enum for the fade shape (Default: FadeShape::kLinear).
+  explicit Fade(int32_t fade_in_len = 0, int32_t fade_out_len = 0, FadeShape fade_shape = FadeShape::kLinear);
+
+  /// \brief Destructor.
+  ~Fade() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
+/// \brief Apply a flanger effect to the audio.
+class Flanger final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] sample_rate Sampling rate of the waveform, e.g. 44100 (Hz).
+  /// \param[in] delay Desired delay in milliseconds (ms), range: [0, 30] (Default: 0.0).
+  /// \param[in] depth Desired delay depth in milliseconds (ms), range: [0, 10] (Default: 2.0).
+  /// \param[in] regen Desired regen (feedback gain) in dB., range: [-95, 95] (Default: 0.0).
+  /// \param[in] width Desired width (delay gain) in dB, range: [0, 100] (Default: 71.0).
+  /// \param[in] speed Modulation speed in Hz, range: [0.1, 10] (Default: 0.5).
+  /// \param[in] phase Percentage phase-shift for multi-channel, range: [0, 100] (Default: 25.0).
+  /// \param[in] modulation Modulation of input tensor, must be one of [Modulation::kSinusoidal,
+  ///     Modulation::kTriangular] (Default:Modulation::kSinusoidal).
+  /// \param[in] interpolation Interpolation of input tensor, must be one of [Interpolation::kLinear,
+  ///     Interpolation::kQuadratic] (Default:Interpolation::kLinear).
+  explicit Flanger(int32_t sample_rate, float delay = 0.0, float depth = 2.0, float regen = 0.0, float width = 71.0,
+                   float speed = 0.5, float phase = 25.0, Modulation modulation = Modulation::kSinusoidal,
+                   Interpolation interpolation = Interpolation::kLinear);
+
+  /// \brief Destructor.
+  ~Flanger() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
 /// \brief FrequencyMasking TensorTransform.
 /// \notes Apply masking to a spectrogram in the frequency domain.
 class FrequencyMasking final : public TensorTransform {
@@ -257,6 +433,53 @@ class FrequencyMasking final : public TensorTransform {
   std::shared_ptr<Data> data_;
 };
 
+/// \brief HighpassBiquad TensorTransform. Apply highpass biquad filter on audio.
+class HighpassBiquad final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] sample_rate Sampling rate of the waveform, e.g. 44100 (Hz), the value can't be zero.
+  /// \param[in] cutoff_freq Filter cutoff frequency (in Hz).
+  /// \param[in] Q Quality factor, https://en.wikipedia.org/wiki/Q_factor, range: (0, 1] (Default: 0.707).
+  HighpassBiquad(int32_t sample_rate, float cutoff_freq, float Q = 0.707);
+
+  /// \brief Destructor.
+  ~HighpassBiquad() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
+/// \brief Design filter. Similar to SoX implementation.
+class LFilter final : public TensorTransform {
+ public:
+  /// \param[in] a_coeffs Numerator coefficients of difference equation of dimension of (n_order + 1).
+  ///     Lower delays coefficients are first, e.g. [a0, a1, a2, ...].
+  ///     Must be same size as b_coeffs (pad with 0's as necessary).
+  /// \param[in] b_coeffs Numerator coefficients of difference equation of dimension of (n_order + 1).
+  ///     Lower delays coefficients are first, e.g. [b0, b1, b2, ...].
+  ///     Must be same size as a_coeffs (pad with 0's as necessary).
+  /// \param[in] clamp If True, clamp the output signal to be in the range [-1, 1] (Default: True).
+  explicit LFilter(std::vector<float> a_coeffs, std::vector<float> b_coeffs, bool clamp = true);
+
+  /// \brief Destructor.
+  ~LFilter() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
 /// \brief Design biquad lowpass filter and perform filtering. Similar to SoX implementation.
 class LowpassBiquad final : public TensorTransform {
  public:
@@ -268,6 +491,110 @@ class LowpassBiquad final : public TensorTransform {
 
   /// \brief Destructor.
   ~LowpassBiquad() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
+/// \brief Separate a complex-valued spectrogram with shape (..., 2) into its magnitude and phase.
+class Magphase final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] power Power of the norm, which must be non-negative (Default: 1.0).
+  explicit Magphase(float power);
+
+  /// \brief Destructor.
+  ~Magphase() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
+/// \brief MuLawDecoding TensorTransform.
+/// \note Decode mu-law encoded signal.
+class MuLawDecoding final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] quantization_channels Number of channels, which must be positive (Default: 256).
+  explicit MuLawDecoding(int32_t quantization_channels = 256);
+
+  /// \brief Destructor.
+  ~MuLawDecoding() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
+/// \brief MuLawEncoding TensorTransform.
+/// \note Encode signal based on mu-law companding.
+class MuLawEncoding final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] quantization_channels Number of channels, which must be positive (Default: 256).
+  explicit MuLawEncoding(int32_t quantization_channels = 256);
+
+  /// \brief Destructor.
+  ~MuLawEncoding() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
+/// \brief Overdrive TensorTransform.
+class Overdrive final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] gain Coefficient of overload in dB, in range of [0, 100] (Default: 20.0).
+  /// \param[in] color Coefficient of translation, in range of [0, 100] (Default: 20.0).
+  explicit Overdrive(float gain = 20.0f, float color = 20.0f);
+
+  /// \brief Destructor.
+  ~Overdrive() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
+/// \brief Apply RIAA vinyl playback equalization.
+class RiaaBiquad final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] sample_rate Sampling rate of the waveform, e.g. 44100 (Hz),
+  ///     can only be one of 44100, 48000, 88200, 96000.
+  explicit RiaaBiquad(int32_t sample_rate);
+
+  /// \brief Destructor.
+  ~RiaaBiquad() = default;
 
  protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
@@ -311,14 +638,62 @@ class TimeMasking final : public TensorTransform {
 class TimeStretch final : public TensorTransform {
  public:
   /// \brief Constructor.
-  /// \param[in] hop_length Length of hop between STFT windows. Default: None.
-  /// \param[in] n_freq Number of filter banks form STFT. Default: 201.
-  /// \param[in] fixed_rate Rate to speed up or slow down the input in time. Default: None.
+  /// \param[in] hop_length Length of hop between STFT windows (Default: None, will use ((n_freq - 1) * 2) // 2).
+  /// \param[in] n_freq Number of filter banks form STFT (Default: 201).
+  /// \param[in] fixed_rate Rate to speed up or slow down the input in time
+  ///     (Default: std::numeric_limits<float>::quiet_NaN(), will keep the original rate).
   explicit TimeStretch(float hop_length = std::numeric_limits<float>::quiet_NaN(), int n_freq = 201,
                        float fixed_rate = std::numeric_limits<float>::quiet_NaN());
 
   /// \brief Destructor.
   ~TimeStretch() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
+/// \brief Design a treble tone-control effect.
+class TrebleBiquad final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] sample_rate Sampling rate of the waveform, e.g. 44100 (Hz), the value can't be zero.
+  /// \param[in] gain Desired gain at the boost (or attenuation) in dB.
+  /// \param[in] central_freq Central frequency (in Hz) (Default: 3000).
+  /// \param[in] Q Quality factor, https://en.wikipedia.org/wiki/Q_factor, range: (0, 1] (Default: 0.707).
+  TrebleBiquad(int32_t sample_rate, float gain, float central_freq = 3000, float Q = 0.707);
+
+  /// \brief Destructor.
+  ~TrebleBiquad() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
+/// \brief Vol TensorTransform.
+/// \notes Add a volume to an waveform.
+class Vol final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] gain Gain value, varies according to the value of gain_type. If gain_type is GainType::kAmplitude,
+  ///    gain must be greater than or equal to zero. If gain_type is GainType::kPower, gain must be greater than zero.
+  ///    If gain_type is GainType::kDb, there is no limit for gain.
+  /// \param[in] gain_type Type of gain, should be one of [GainType::kAmplitude, GainType::kDb, GainType::kPower].
+  explicit Vol(float gain, GainType gain_type = GainType::kAmplitude);
+
+  /// \brief Destructor.
+  ~Vol() = default;
 
  protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.

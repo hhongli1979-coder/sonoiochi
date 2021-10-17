@@ -108,6 +108,7 @@ STATUS MindsporeImporter::ProcessDependCnode(const CNodePtr &cnode) {
     return RET_NO_CHANGE;
   }
   auto depend_input = cnode->input(1);
+  MS_CHECK_TRUE_MSG(depend_input != nullptr, RET_ERROR, "depend_input is nullptr");
   if (utils::isa<CNodePtr>(depend_input)) {
     auto depend_input_cnode = utils::cast<CNodePtr>(depend_input);
     auto status = ProcessDependCnode(depend_input_cnode);
@@ -136,6 +137,7 @@ STATUS MindsporeImporter::GetFuncGraphOutputName(const CNodePtr &return_node) {
       if (opt::CheckPrimitiveType(output_node, prim::kPrimMakeTuple)) {
         for (size_t j = 0; j < output_cnode->inputs().size(); j++) {
           auto tuple_input = output_cnode->input(j);
+          MS_CHECK_TRUE_MSG(tuple_input != nullptr, RET_ERROR, "tuple_input is nullptr");
           if (!utils::isa<CNodePtr>(tuple_input)) {
             continue;
           }
@@ -163,6 +165,7 @@ STATUS MindsporeImporter::GetFuncGraphOutputName(const CNodePtr &return_node) {
 }
 
 STATUS MindsporeImporter::RemoveUnusedGraphInput(const FuncGraphPtr &func_graph) {
+  MS_CHECK_TRUE_MSG(func_graph != nullptr, RET_ERROR, "func_graph is nullptr");
   std::map<AnfNodePtr, bool> graph_input_map;
   for (auto &input : func_graph->get_inputs()) {
     graph_input_map[input] = false;
@@ -219,9 +222,6 @@ FuncGraphPtr MindsporeImporter::ImportMindIR(const converter::Flags &flag) {
     MS_LOG(ERROR) << "RemoveUnusedGraphInput failed.";
     return nullptr;
   }
-  for (auto input : func_graph->get_inputs()) {
-    ConverterContext::GetInstance()->AddGraphInputTensorNames(input->fullname_with_scope());
-  }
   status = GetFuncGraphOutputName(func_graph->get_return());
   if (status != RET_OK) {
     MS_LOG(ERROR) << "GetFuncGraphOutputName failed.";
@@ -231,11 +231,11 @@ FuncGraphPtr MindsporeImporter::ImportMindIR(const converter::Flags &flag) {
     MS_LOG(ERROR) << "Can not find output name.";
     return nullptr;
   }
-  ConverterContext::GetInstance()->SetGraphOutputTensorNames(output_tensor_name_);
-#ifdef ENABLE_LITE_ACL
-  MS_LOG(INFO) << "There is no need to adjust and pass graph when in Ascend310.";
-  return func_graph;
-#endif
+  ConverterInnerContext::GetInstance()->SetGraphOutputTensorNames(output_tensor_name_);
+  if (flag.device == "Ascend310") {
+    MS_LOG(INFO) << "There is no need to adjust and pass graph when in Ascend310.";
+    return func_graph;
+  }
   if ((status = Mindir2AnfAdjust(func_graph, flag)) != RET_OK) {
     MS_LOG(ERROR) << "Mindir2AnfAdjust failed.";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);

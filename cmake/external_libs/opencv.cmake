@@ -18,16 +18,16 @@ else()
         set(opencv_CXXFLAGS "${opencv_CXXFLAGS} -D_GLIBCXX_USE_CXX11_ABI=0")
     endif()
     set(opencv_CFLAGS "-fstack-protector-all -Wno-maybe-uninitialized -Wno-unused-parameter -D_FORTIFY_SOURCE=2 -O2")
-    set(opencv_LDFLAGS "-Wl,-z,relro,-z,now,-z,noexecstack")
+    set(opencv_LDFLAGS "-Wl,-z,relro,-z,now,-z,noexecstack -s")
 endif()
 
 if(ENABLE_GITEE)
     if("${BUILD_LITE}" STREQUAL "on" OR PYTHON_VERSION MATCHES "3.9")
         set(REQ_URL "https://gitee.com/mirrors/opencv/repository/archive/4.5.1.tar.gz")
-        set(MD5 "e74309207f2fa88fb6cc417d8ea9ff09")
+        set(MD5 "59fd2c5449f8a3a64dd699b1b3b52dac")
     elseif((PYTHON_VERSION MATCHES "3.7") OR (PYTHON_VERSION MATCHES "3.8"))
         set(REQ_URL "https://gitee.com/mirrors/opencv/repository/archive/4.2.0.tar.gz")
-        set(MD5 "00424c7c4acde1e26ebf17aaa155bf23")
+        set(MD5 "a60c420b4f0e4a4a7b570995367fc443")
     else()
         message("Could not find 'Python 3.8' or 'Python 3.7' or 'Python 3.9'")
         return()
@@ -49,7 +49,7 @@ if(MSVC)
     mindspore_add_pkg(opencv
             VER 4.5.1
             LIBS opencv_core451.lib opencv_imgcodecs451.lib opencv_imgproc451.lib
-            LIB_PATH x64/vc15/lib
+            LIB_PATH x64/*/lib
             URL ${REQ_URL}
             MD5 ${MD5}
             CMAKE_OPTION -DCMAKE_BUILD_TYPE=Release -DWITH_PROTOBUF=OFF -DWITH_WEBP=OFF -DWITH_IPP=OFF

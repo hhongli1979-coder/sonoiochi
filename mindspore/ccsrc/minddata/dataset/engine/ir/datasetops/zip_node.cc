@@ -16,11 +16,6 @@
 
 #include "minddata/dataset/engine/ir/datasetops/zip_node.h"
 
-#include <memory>
-#include <string>
-#include <vector>
-#include <algorithm>
-
 #include "minddata/dataset/engine/datasetops/zip_op.h"
 #include "minddata/dataset/engine/opt/pass.h"
 #include "minddata/dataset/util/status.h"
@@ -59,9 +54,9 @@ Status ZipNode::ValidateParams() {
 }
 
 Status ZipNode::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_ops) {
-  auto op = std::make_shared<ZipOp>(connector_que_size_);
-  op->set_total_repeats(GetTotalRepeats());
-  op->set_num_repeats_per_epoch(GetNumRepeatsPerEpoch());
+  auto op = std::make_shared<ZipOp>();
+  op->SetTotalRepeats(GetTotalRepeats());
+  op->SetNumRepeatsPerEpoch(GetNumRepeatsPerEpoch());
   node_ops->push_back(op);
   return Status::OK();
 }

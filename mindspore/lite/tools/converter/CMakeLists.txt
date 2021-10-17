@@ -9,13 +9,15 @@ set(CCSRC_SRC
 
 include_directories(${TOP_DIR}/mindspore/ccsrc/backend/kernel_compiler/cpu)
 
-if(NOT WIN32)
-    set(CMAKE_EXE_LINKER_FLAGS "-rdynamic")
+if(NOT WIN32 AND NOT MSLITE_ENABLE_ACL)
+    set(CMAKE_C_FLAGS  "${CMAKE_C_FLAGS} -rdynamic -fvisibility=hidden")
+    set(CMAKE_CXX_FLAGS  "${CMAKE_CXX_FLAGS} -rdynamic -fvisibility=hidden")
 endif()
 
 file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/ops/*.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/converter.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/converter_context.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/converter_flags.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/anf_transform.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/graphdef_transform.cc
@@ -25,6 +27,7 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/common/file_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/common/quant_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/graph_util.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../common/meta_graph_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/node_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/tensor_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/string_util.cc
@@ -48,6 +51,7 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/import/primitive_adjust.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/import/mindir_adjust.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/import/mindir_control_flow_adjust.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/adapter/acl_pass.cc
 
         ../optimizer/common/node_pass_extends.cc
         ../optimizer/common/pass_manager_extends.cc
@@ -121,6 +125,7 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ../optimizer/graph/split_one_pass.cc
         ../optimizer/graph/find_const_subgraph_pass.cc
         ../optimizer/graph/specify_graph_input_format.cc
+        ../optimizer/graph/special_node_postprocess.cc
         )
 
 add_subdirectory(../anf_exporter anf_exporter)
@@ -138,8 +143,7 @@ add_subdirectory(${CORE_DIR} mindspore_core)
 if(MSLITE_ENABLE_ACL)
     set(MODE_ASCEND_ACL ON)
     include(${TOP_DIR}/cmake/dependency_graphengine.cmake)
-
-    add_subdirectory(acl)
+    add_subdirectory(adapter/acl)
     link_directories(${ASCEND_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
 endif()
 
@@ -155,6 +159,7 @@ set(LITE_SRC
         ${SRC_DIR}/common/prim_util.cc
         ${SRC_DIR}/common/tensor_util.cc
         ${SRC_DIR}/runtime/inner_allocator.cc
+        ${SRC_DIR}/runtime/runtime_allocator.cc
         ${SRC_DIR}/runtime/infer_manager.cc
         ${SRC_DIR}/runtime/runtime_pass.cc
         ${SRC_DIR}/inner_context.cc
@@ -178,6 +183,15 @@ set(LITE_SRC
         ${SRC_DIR}/ops/ops_def.cc
         ${SRC_DIR}/train/train_populate_parameter.cc
         )
+if(MSLITE_GPU_BACKEND STREQUAL opencl)
+    file(GLOB_RECURSE OPENCL_RUNTIME_SRC
+            ${SRC_DIR}/runtime/gpu/opencl/*.cc
+            )
+    set(LITE_SRC
+            ${LITE_SRC}
+            ${OPENCL_RUNTIME_SRC}
+            )
+endif()
 
 file(GLOB PROTO_FILE ""
         ${TOP_DIR}/third_party/proto/caffe/caffe.proto
@@ -185,7 +199,10 @@ file(GLOB PROTO_FILE ""
         ${TOP_DIR}/third_party/proto/onnx/onnx.proto)
 
 ms_protobuf_generate(PROTO_SRCS PROTO_HDRS ${PROTO_FILE})
+
 add_library(proto_mid OBJECT ${PROTO_SRCS})
+target_compile_options(proto_mid PRIVATE "-Wno-array-bounds")
+
 set(TFLITE_FBS_FILES
         ${TOP_DIR}/third_party/proto/tensorflow/lite/schema.fbs
         )
@@ -208,6 +225,11 @@ add_executable(converter_lite
         )
 add_dependencies(converter_lite fbs_src fbs_inner_src)
 
+
+if(MSLITE_GPU_BACKEND STREQUAL opencl)
+    include_directories(${SRC_DIR}/runtime/kernel/opencl)
+    target_link_libraries(converter_lite PRIVATE opencl_kernel_mid)
+endif()
 target_link_libraries(converter_lite PRIVATE
         ccsrc_src_mid
         converter_src_mid

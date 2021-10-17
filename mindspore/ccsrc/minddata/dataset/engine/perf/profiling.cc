@@ -69,21 +69,26 @@ Status Sampling::ReadJson(nlohmann::json *output) {
 }
 
 // Constructor
-ProfilingManager::ProfilingManager(ExecutionTree *tree) : tree_(tree), enabled_(true) {
-  perf_monitor_ = std::make_unique<Monitor>(tree_);
+ProfilingManager::ProfilingManager(TreeConsumer *tree_consumer) : tree_consumer_(tree_consumer), enabled_(true) {
+  perf_monitor_ = std::make_unique<Monitor>(tree_consumer_);
 }
 
 bool ProfilingManager::IsProfilingEnable() const { return common::GetEnv("PROFILING_MODE") == "true" && enabled_; }
 
-Status ProfilingManager::Initialize() {
+Status ProfilingManager::Initialize(ExecutionTree *tree) {
+  // Initialize execution tree pointer
+  tree_ = tree;
+  // Initialize execution tree pointer in Monitor
+  perf_monitor_->SetTree(tree);
+
   // Register nodes based on config
   std::string dir = common::GetEnv("MINDDATA_PROFILING_DIR");
   if (dir.empty()) {
-    RETURN_STATUS_UNEXPECTED("Profiling dir is not set.");
+    RETURN_STATUS_UNEXPECTED("Invalid parameter, Profiling directory is not set.");
   }
   char real_path[PATH_MAX] = {0};
   if (dir.size() >= PATH_MAX) {
-    RETURN_STATUS_UNEXPECTED("Profiling dir is invalid.");
+    RETURN_STATUS_UNEXPECTED("Invalid file, Profiling directory is invalid.");
   }
 #if defined(_WIN32) || defined(_WIN64)
   if (_fullpath(real_path, common::SafeCStr(dir), PATH_MAX) == nullptr) {
@@ -91,7 +96,7 @@ Status ProfilingManager::Initialize() {
   }
 #else
   if (realpath(common::SafeCStr(dir), real_path) == nullptr) {
-    RETURN_STATUS_UNEXPECTED("Profiling dir is invalid.");
+    RETURN_STATUS_UNEXPECTED("Invalid file, can not get realpath of Profiling directory.");
   }
 #endif
   dir_path_ = real_path;
@@ -233,6 +238,12 @@ Status ProfilingManager::ChangeFileMode() {
   }
   MS_LOG(INFO) << "Change file mode end.";
   return Status::OK();
+}
+
+void ProfilingManager::RecordEndOfEpoch(uint32_t step_num) {
+  MS_LOG(INFO) << "Record end of epoch. step_num: " << step_num;
+  (void)epoch_end_ts_.emplace_back(ProfilingTime::GetCurMilliSecond());
+  (void)epoch_end_step_.emplace_back(step_num);
 }
 
 uint64_t ProfilingTime::GetCurMilliSecond() {

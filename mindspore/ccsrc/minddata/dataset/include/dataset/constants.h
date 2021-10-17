@@ -26,6 +26,18 @@ namespace dataset {
 using uchar = unsigned char;
 using dsize_t = int64_t;
 
+/// \brief The modulation in Flanger
+enum class Modulation {
+  kSinusoidal = 0,  ///< Use sinusoidal modulation.
+  kTriangular = 1   ///< Use triangular modulation.
+};
+
+/// \brief The interpolation in Flanger
+enum class Interpolation {
+  kLinear = 0,    ///< Use linear for delay-line interpolation.
+  kQuadratic = 1  ///< Use quadratic for delay-line interpolation.
+};
+
 /// \brief The color conversion code
 enum class ConvertMode {
   COLOR_BGR2BGRA = 0,                 ///< Add alpha channel to BGR image.
@@ -77,6 +89,13 @@ enum class ShuffleMode {
 enum class ScaleType {
   kMagnitude = 0,  ///< Audio scale is magnitude.
   kPower = 1,      ///< Audio scale is power.
+};
+
+/// \brief The scale for gain type.
+enum class GainType {
+  kAmplitude = 0,  ///< Audio gain type is amplitude.
+  kPower = 1,      ///< Audio gain type is power.
+  kDb = 2,         ///< Audio gain type is db.
 };
 
 /// \brief The method of padding.
@@ -181,14 +200,29 @@ enum class SamplingStrategy {
 
 /// \brief Possible values for output format in get all neighbors function of gnn dataset
 enum class OutputFormat {
-  kNormal = 0,  ///< Normal format>
-  kCoo = 1,     ///< COO format>
-  kCsr = 2      ///< CSR format>
+  kNormal = 0,  ///< Normal format.
+  kCoo = 1,     ///< COO format.
+  kCsr = 2      ///< CSR format.
 };
 
-// convenience functions for 32bit int bitmask
+/// \brief Possible options for fade shape.
+enum class FadeShape {
+  kLinear = 0,       ///< Fade shape is linear mode.
+  kExponential = 1,  ///< Fade shape is exponential mode.
+  kLogarithmic = 2,  ///< Fade shape is logarithmic mode.
+  kQuarterSine = 3,  ///< Fade shape is quarter_sine mode.
+  kHalfSine = 4,     ///< Fade shape is half_sine mode.
+};
+
+/// \brief Convenience function to check bitmask for a 32bit int
+/// \param[in] bits a 32bit int to be tested
+/// \param[in] bitMask a 32bit int representing bit mask
+/// \return bool Result for the check
 inline bool BitTest(uint32_t bits, uint32_t bitMask) { return (bits & bitMask) == bitMask; }
 
+/// \brief Convenience function to set bitmask for a 32bit int
+/// \param[in] bits a 32bit int to deal with
+/// \param[in] bitMask a 32bit int representing bit mask
 inline void BitSet(uint32_t *bits, uint32_t bitMask) {
   if (bits == nullptr) {
     return;
@@ -196,6 +230,9 @@ inline void BitSet(uint32_t *bits, uint32_t bitMask) {
   *bits |= bitMask;
 }
 
+/// \brief Convenience function to clear bitmask from a 32bit int
+/// \param[in] bits a 32bit int to deal with
+/// \param[in] bitMask a 32bit int representing bit mask
 inline void BitClear(uint32_t *bits, uint32_t bitMask) {
   if (bits == nullptr) {
     return;

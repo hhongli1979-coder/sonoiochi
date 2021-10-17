@@ -15,8 +15,7 @@
  */
 
 #include "runtime/device/ascend/executor/ai_core_dynamic_kernel.h"
-#include <algorithm>
-#include <memory>
+
 #include "framework/common/debug/log.h"
 #include "utils/log_adapter.h"
 #include "register/op_tiling.h"
@@ -72,23 +71,13 @@ void AiCoreDynamicKernel::ParseCompileJson() {
   if (!AnfAlgo::IsDynamicShape(cnode)) {
     return;
   }
-
-  MS_LOG(INFO) << "Get compile_info from attr start.";
-  std::string old_build = common::GetEnv("MS_OLD_BUILD_PROCESS");
-  if (!old_build.empty()) {
-    if (!AnfAlgo::HasNodeAttr(kAttrCompileInfo, cnode)) {
-      MS_LOG(EXCEPTION) << "Get compile info failed. node name: " << AnfAlgo::GetCNodeName(cnode);
-    }
-    op_compile_info_ = AnfAlgo::GetNodeAttr<std::string>(cnode, kAttrCompileInfo);
-  } else {
-    bool get_flag = true;
-    TbeUtils::GetCompileInfo(cnode, &op_compile_info_, &get_flag);
-    if (!get_flag) {
-      MS_LOG(EXCEPTION) << "Get compile_info failed. The compile result of [" << cnode->fullname_with_scope()
-                        << "] maybe not in the json file(kernel_meta/) or the file had been deleted.";
-    }
+  bool get_flag = true;
+  TbeUtils::GetCompileInfo(cnode, &op_compile_info_, &get_flag);
+  if (!get_flag) {
+    MS_LOG(EXCEPTION) << "Get compile_info failed. The compile result of [" << cnode->fullname_with_scope()
+                      << "] maybe not in the json file(kernel_meta/) or the file had been deleted.";
   }
-  MS_LOG(INFO) << "Get compile_info:" << op_compile_info_;
+  MS_LOG(INFO) << "Node: " << cnode->fullname_with_scope() << " get compile_info: " << op_compile_info_;
 }
 
 void AiCoreDynamicKernel::Initialize() {
@@ -108,15 +97,15 @@ void AiCoreDynamicKernel::UpdateArgs() {
   auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
   MS_EXCEPTION_IF_NULL(kernel_mod);
 
-  AddressPtrList kernel_inputs;
-  AddressPtrList kernel_workspaces;
-  AddressPtrList kernel_outputs;
-  KernelRuntime::GenLaunchArgs(*kernel_mod, cnode, &kernel_inputs, &kernel_workspaces, &kernel_outputs);
+  KernelLaunchInfo kernel_launch_info;
+  KernelRuntime::GenLaunchArgs(*kernel_mod, cnode, &kernel_launch_info);
 
   runtime_args_.clear();
 
+  const auto &kernel_inputs = kernel_launch_info.inputs_;
   (void)std::transform(std::begin(kernel_inputs), std::end(kernel_inputs), std::back_inserter(runtime_args_),
                        [](const AddressPtr &input) { return input->addr; });
+  const auto &kernel_outputs = kernel_launch_info.outputs_;
   (void)std::transform(std::begin(kernel_outputs), std::end(kernel_outputs), std::back_inserter(runtime_args_),
                        [](const AddressPtr &output) { return output->addr; });
   // Update workspace

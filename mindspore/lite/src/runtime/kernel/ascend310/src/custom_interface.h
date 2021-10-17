@@ -19,7 +19,7 @@
 #include <vector>
 #include "include/kernel_interface.h"
 
-namespace mindspore {
+namespace mindspore::kernel {
 namespace acl {
 class CustomInterface : public mindspore::kernel::KernelInterface {
  public:
@@ -30,5 +30,5 @@ class CustomInterface : public mindspore::kernel::KernelInterface {
                const mindspore::schema::Primitive *primitive) override;
 };
 }  // namespace acl
-}  // namespace mindspore
+}  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_ACL_CUSTOM_INTERFACE_H_

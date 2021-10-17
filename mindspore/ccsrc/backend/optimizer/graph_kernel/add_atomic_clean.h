@@ -25,8 +25,7 @@
 #include "backend/optimizer/common/optimizer.h"
 #include "backend/session/kernel_graph.h"
 
-namespace mindspore {
-namespace opt {
+namespace mindspore::graphkernel {
 struct AtomicAddInfo {
   CNodePtr atomic_add_node{nullptr};
   size_t reduce_real_output_index{0};
@@ -68,14 +67,15 @@ class AtomicAddCheckerAscend : public AtomicAddChecker {
   bool SuitableForAtomicAdd(const AnfNodePtr &node) override;
 };
 
-class AtomicCleanInsertter : public Pass {
+class AtomicCleanInsertter : public opt::Pass {
  public:
   explicit AtomicCleanInsertter(const std::string &name = "atomic_clean") : Pass(name) {}
   ~AtomicCleanInsertter() override = default;
   bool Run(const FuncGraphPtr &func_graph) override;
 
  protected:
-  virtual void CorrectKernelBuildInfo(const AnfNodePtr &composite_node, const AnfNodePtr &new_input);
+  virtual void CorrectKernelBuildInfo(const AnfNodePtr &composite_node, const AnfNodePtr &new_input,
+                                      bool bypass = true);
   virtual void ProcessOriginCNode(const AnfNodePtr &composite_node, const AnfNodePtr &new_input);
   virtual CNodePtr CreateAtomicCleanCompositeNode(const KernelGraphPtr &main_graph, TypeId dst_type);
   void AddDepend(const FuncGraphPtr &main_graph, const AnfNodePtr &clean_node, const AnfNodePtr &composite_node,
@@ -87,7 +87,7 @@ class AtomicCleanInsertter : public Pass {
   void ProcessOriginCNodeUser(const KernelGraphPtr &main_graph, const AnfNodePtr &composite_node,
                               const AnfNodePtr &broadcast_to_node, const AnfNodePtr &update_state_node,
                               const FuncGraphManagerPtr &mng);
-
+  void UpdateAtomicAddInfo(const AtomicAddInfo &info);
   CNodePtr atomic_add_node_{nullptr};
   size_t reduce_real_output_index_{0};
   size_t real_output_num_{0};
@@ -101,7 +101,5 @@ class AtomicCleanInsertter : public Pass {
                                  const FuncGraphManagerPtr &mng);
 };
 using AtomicCleanInsertterPtr = std::shared_ptr<AtomicCleanInsertter>;
-}  // namespace opt
-}  // namespace mindspore
-
+}  // namespace mindspore::graphkernel
 #endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_ADD_ATOMIC_CLEAN_H_

@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -77,7 +77,7 @@ def _register(*aliases):
 def _assignment(arr, num):
     """Assign the value of `num` to `arr`."""
     if arr.shape == ():
-        arr = arr.reshape((1))
+        arr = arr.reshape(1)
         arr[:] = num
         arr = arr.reshape(())
     else:
@@ -138,7 +138,8 @@ def _calculate_fan_in_and_fan_out(shape):
     """
     dimensions = len(shape)
     if dimensions < 2:
-        raise ValueError("Fan in and fan out can not be computed for tensor with fewer than 2 dimensions")
+        raise ValueError("'fan_in' and 'fan_out' can not be computed for tensor with fewer than"
+                         " 2 dimensions, but got dimensions {}.".format(dimensions))
     if dimensions == 2:  # Linear
         fan_in = shape[1]
         fan_out = shape[0]
@@ -146,9 +147,8 @@ def _calculate_fan_in_and_fan_out(shape):
         num_input_fmaps = shape[1]
         num_output_fmaps = shape[0]
         receptive_field_size = 1
-        if dimensions > 2:
-            for i in range(2, dimensions):
-                receptive_field_size *= shape[i]
+        for i in range(2, dimensions):
+            receptive_field_size *= shape[i]
         fan_in = num_input_fmaps * receptive_field_size
         fan_out = num_output_fmaps * receptive_field_size
     return fan_in, fan_out
@@ -198,10 +198,12 @@ def _calculate_gain(nonlinearity, param=None):
             # True/False are instances of int, hence check above
             negative_slope = param
         else:
-            raise ValueError("negative_slope {} not a valid number".format(param))
+            raise ValueError("negative_slope {} is not a valid number. "
+                             "It should be bool, int, or float type.".format(param))
         res = math.sqrt(2.0 / (1 + negative_slope ** 2))
     else:
-        raise ValueError("Unsupported nonlinearity {}".format(nonlinearity))
+        raise ValueError("Unsupported nonlinearity {}, the argument 'nonlinearity' should be one of "
+                         "'sigmoid', 'tanh', 'relu' or 'leaky_relu'.".format(nonlinearity))
     return res
 
 
@@ -233,7 +235,7 @@ def _calculate_in_and_out(arr):
 class XavierUniform(Initializer):
     r"""
     Initialize the array with xavier uniform algorithm, and from a uniform distribution collect samples within
-    :math:`{U}(-\text{boundary}, \text{boundary})`where:
+    :math:`{U}(-\text{boundary}, \text{boundary})` where:
 
     .. math::
         boundary = gain * \sqrt{\frac{6}{n_{in} + n_{out}}}
@@ -272,7 +274,7 @@ class XavierUniform(Initializer):
 class HeUniform(Initializer):
     r"""
     Initialize the array with HeKaiming Uniform algorithm, and from a uniform distribution collect samples within
-    :math:`{U}(-\text{boundary}, \text{boundary})`where
+    :math:`{U}(-\text{boundary}, \text{boundary})` where
 
     .. math::
         boundary = \sqrt{\frac{6}{(1 + a^2) \times \text{fan_in}}}
@@ -319,7 +321,7 @@ class HeUniform(Initializer):
 class HeNormal(Initializer):
     r"""
     Initialize the array with HeKaiming Normal algorithm, and from a normal distribution collect samples within
-    :math:`{N}(0, \text{sigma}^2)`where
+    :math:`{N}(0, \text{sigma}^2)` where
 
     .. math::
         sigma = \frac{gain} {\sqrt{mode}}
@@ -386,7 +388,7 @@ class Constant(Initializer):
 @_register()
 class Uniform(Initializer):
     """
-    Initialize a uniform array, and obtain values :math:`{U}(-\text{scale}, \text{scale})`from the uniform distribution
+    Initialize a uniform array, and obtain values :math:`{U}(-\text{scale}, \text{scale})` from the uniform distribution
     to fill the input tensor.
 
     Args:
@@ -410,9 +412,12 @@ class Uniform(Initializer):
 
 @_register()
 class Normal(Initializer):
-    """
+    r"""
     Initialize a normal array, and obtain values :math:`{N}(\text{sigma}, \text{mean})` from the normal distribution
     to fill the input tensor.
+
+    .. math::
+        f(x) =  \frac{1} {\sqrt{2*π} * sigma}exp(-\frac{(x - mean)^2} {2*{sigma}^2})
 
     Args:
         sigma (float): The sigma of the array. Default: 0.01.
@@ -484,6 +489,10 @@ def initializer(init, shape=None, dtype=mstype.float32):
     Returns:
         Union[Tensor], return is Tensor object.
 
+    Raises:
+        TypeError: The type of the argument 'init' is not correct.
+        ValueError: Some values is not correct.
+
 
     Examples:
         >>> import mindspore
@@ -493,14 +502,15 @@ def initializer(init, shape=None, dtype=mstype.float32):
         >>> tensor3 = initializer(0, [1, 2, 3], mindspore.float32)
     """
     if not isinstance(init, (Tensor, numbers.Number, str, Initializer)):
-        raise TypeError("Unsupported init type '{}'.".format(type(init)))
+        raise TypeError("The type of the 'init' argument should be 'Tensor', 'number', 'string' "
+                        "or 'initializer', but got {}.".format(type(init)))
 
     if isinstance(init, Tensor):
         init_shape = init.shape
         shape = shape if isinstance(shape, (tuple, list)) else [shape]
         if shape is not None and init_shape != tuple(shape):
-            raise ValueError("The shape of init should be same as variable shape, but got the shape of init {} and "
-                             "the variable shape {}.".format(list(init.shape), shape))
+            raise ValueError("The shape of the 'init' argument should be same as the argument 'shape', but got the "
+                             "'init' shape {} and the 'shape' {}.".format(list(init.shape), shape))
         return init
 
     if isinstance(shape, list):
@@ -510,7 +520,8 @@ def initializer(init, shape=None, dtype=mstype.float32):
 
     for value in shape if shape is not None else ():
         if not isinstance(value, int) or value <= 0:
-            raise ValueError(f"shape is invalid, shape value must be positive integer, shape:{shape}")
+            raise ValueError(f"The argument 'shape' is invalid, the value of 'shape' must be positive integer, "
+                             f"but got {shape}")
 
     if isinstance(init, str):
         init = _INITIALIZER_ALIAS[init.lower()]()

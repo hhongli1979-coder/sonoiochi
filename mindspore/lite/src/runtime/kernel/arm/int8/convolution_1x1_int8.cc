@@ -139,14 +139,18 @@ void Convolution1x1Int8CPUKernel::FreeRunBuf() {
 void Convolution1x1Int8CPUKernel::CheckSupportOptimize() {
   support_optimize_ = false;
   matmul_func_ = MatMulInt8_4x16_r;
-#ifdef ENABLE_ARM64
+#if defined(ENABLE_ARM64)
+#if !defined(SUPPORT_NNIE)
   if (mindspore::lite::IsSupportSDot()) {
     support_optimize_ = true;
     matmul_func_ = MatMulDpInt8_optimize_handler;
   } else {
+#endif
     support_optimize_ = false;
     matmul_func_ = nullptr;
+#if !defined(SUPPORT_NNIE)
   }
+#endif
 #endif
   return;
 }
@@ -249,8 +253,8 @@ int Convolution1x1Int8CPUKernel::InitWeightBias() {
   }
   memset(bias_data_, 0, size * sizeof(int32_t));
   if (in_tensors_.size() == kInputSize2) {
-    CHECK_NULL_RETURN(in_tensors_.at(kBiasIndex)->data_c());
-    memcpy(bias_data_, in_tensors_.at(kBiasIndex)->data_c(), output_channel * sizeof(int32_t));
+    CHECK_NULL_RETURN(in_tensors_.at(kBiasIndex)->data());
+    memcpy(bias_data_, in_tensors_.at(kBiasIndex)->data(), output_channel * sizeof(int32_t));
   }
   InitBiasByzp(filter_tensor->MutableData(), input_channel, output_channel, size);
   return RET_OK;
@@ -291,13 +295,13 @@ int Convolution1x1Int8CPUKernel::InitWeightBiasArm32() {
   }
   memset(bias_data_, 0, col2 * sizeof(int32_t));
   if (in_tensors_.size() == kInputSize2) {
-    memcpy(bias_data_, in_tensors_.at(kBiasIndex)->data_c(), output_channel * sizeof(int32_t));
+    memcpy(bias_data_, in_tensors_.at(kBiasIndex)->data(), output_channel * sizeof(int32_t));
   }
   InitBiasByzp(filter_tensor->MutableData(), input_channel, output_channel, col2);
   return RET_OK;
 }
 
-int Convolution1x1Int8CPUKernel::Init() {
+int Convolution1x1Int8CPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), 2);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
   matmul_param_ = new (std::nothrow) MatMulParameter();
@@ -393,7 +397,7 @@ int Convolution1x1Int8CPUKernel::InitParam() {
 int Convolution1x1Int8CPUKernel::ReSize() {
   FreeResizeBuf();
 
-  int error_code = ConvolutionBaseCPUKernel::Init();
+  int error_code = ConvolutionBaseCPUKernel::Prepare();
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "Convolution base init failed.";
     return error_code;
@@ -552,9 +556,9 @@ int Convolution1x1Int8CPUKernel::Run() {
     return RET_ERROR;
   }
 
-  auto src_in = reinterpret_cast<int8_t *>(in_tensors_[0]->data_c());
+  auto src_in = reinterpret_cast<int8_t *>(in_tensors_[0]->data());
   CHECK_NULL_RETURN(src_in);
-  auto src_out = reinterpret_cast<int8_t *>(out_tensors_[0]->data_c());
+  auto src_out = reinterpret_cast<int8_t *>(out_tensors_[0]->data());
   CHECK_NULL_RETURN(src_out);
 
   for (int batch_index = 0; batch_index < conv_param_->input_batch_; batch_index++) {

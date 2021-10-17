@@ -16,6 +16,9 @@
  * limitations under the License.
  */
 
+#ifndef _WIN32
+#include <dirent.h>
+#endif
 #include <memory>
 #include <string>
 #include <utility>
@@ -40,6 +43,7 @@
 #include "debug/dump_proto.h"
 #include "mindspore/core/load_mindir/load_model.h"
 #include "utils/system/sha256.h"
+#include "utils/file_utils.h"
 
 namespace mindspore {
 namespace ad {
@@ -52,9 +56,35 @@ constexpr char serializable_bprop_ops[] = "serializable_bprop_ops";
 constexpr char bprop_mindir_module[] = "mindspore.ops.bprop_mindir";
 
 #ifndef _WIN32
+std::string GetBpropDir() {
+  static std::string bprop_dir;
+  if (bprop_dir.empty()) {
+    py::module mod = py::module::import("mindspore.ops._grad");
+    auto grad_file_path = mod.attr("__file__").cast<std::string>();
+    bprop_dir = grad_file_path.substr(0, grad_file_path.find_last_of('/'));
+  }
+  return bprop_dir;
+}
+
+bool BpropMindirDirExists() {
+  auto bprop_mindir_dir = GetBpropDir() + kBpropMindIRDir;
+  DIR *dir = opendir(bprop_mindir_dir.c_str());
+  if (dir != nullptr) {
+    if (closedir(dir) == -1) {
+      MS_LOG(WARNING) << "The bprop mindir dir \"" << bprop_mindir_dir << "\" close failed!";
+    }
+    return true;
+  }
+  MS_LOG(INFO) << "The bprop mindir dir \"" << bprop_mindir_dir << "\" doesn't exists.";
+  return false;
+}
+
 // Get the serializable bprop list from the module mindspore.ops.bprop_mindir in python.
 std::unordered_set<std::string> GetSerializableBpropList() {
   std::unordered_set<std::string> serializable_bprop_list;
+  if (!BpropMindirDirExists()) {
+    return serializable_bprop_list;
+  }
   py::module mod = py::module::import(bprop_mindir_module);
   py::object serializable_bprop_ops_attr = mod.attr(serializable_bprop_ops);
   if (!py::isinstance<py::list>(serializable_bprop_ops_attr)) {
@@ -78,29 +108,15 @@ bool IsSerializableBprop(const std::string &prim_name) {
   static std::unordered_set<std::string> serializable_bprop_list = GetSerializableBpropList();
   return std::any_of(serializable_bprop_list.begin(), serializable_bprop_list.end(),
                      [&prim_name](const std::string &serializable_bprop_prim_name) {
-                       auto str1 = prim_name;
-                       auto str2 = serializable_bprop_prim_name;
-                       (void)transform(str1.begin(), str1.end(), str1.begin(), ::tolower);
-                       (void)transform(str2.begin(), str2.end(), str2.begin(), ::tolower);
-                       return str1 == str2;
+                       return prim_name == serializable_bprop_prim_name;
                      });
 }
 
-std::string GetBpropDir() {
-  static std::string bprop_dir;
-  if (bprop_dir.empty()) {
-    py::module mod = py::module::import("mindspore.ops._grad");
-    auto grad_file_path = mod.attr("__file__").cast<std::string>();
-    bprop_dir = grad_file_path.substr(0, grad_file_path.find_last_of('/'));
-  }
-  return bprop_dir;
-}
-
 std::string GetBpropHash() {
-  static std::string bprop_hash;
+  static std::string bprop_hash = std::string();
   if (bprop_hash.empty()) {
     auto bprop_dir = GetBpropDir();
-    auto realpath = Common::GetRealPath(bprop_dir);
+    auto realpath = FileUtils::GetRealPath(common::SafeCStr(bprop_dir));
     if (!realpath.has_value()) {
       MS_LOG(EXCEPTION) << "Get real path of bprop dir failed. path=" << bprop_dir;
     }
@@ -114,7 +130,7 @@ FuncGraphPtr ImportBpropFromMindIR(const PrimitivePtr &prim) {
   std::string bprop_dir = GetBpropDir();
   auto bprop_mindir_path = bprop_dir + kBpropMindIRDir;
   std::optional<std::string> bprop_mindir_realpath =
-    Common::GetRealPath(bprop_mindir_path + prim->name() + kBpropMindIRSuffix);
+    FileUtils::GetRealPath(common::SafeCStr(bprop_mindir_path + prim->name() + kBpropMindIRSuffix));
   bool bprop_cache_file_exists = bprop_mindir_realpath.has_value() && Common::FileExists(bprop_mindir_realpath.value());
   if (!bprop_cache_file_exists) {
     return nullptr;
@@ -135,17 +151,28 @@ void ExportBpropToMindIR(const PrimitivePtr &prim, const FuncGraphPtr &func_grap
   func_graph->set_bprop_hash(GetBpropHash());
   auto bprop_mindir_path = bprop_dir + kBpropMindIRDir;
   std::optional<std::string> bprop_mindir_realpath =
-    Common::GetRealPath(bprop_mindir_path + prim->name() + kBpropMindIRSuffix);
+    Common::CreatePrefixPath(bprop_mindir_path + prim->name() + kBpropMindIRSuffix, true);
   if (!bprop_mindir_realpath.has_value()) {
     MS_LOG(ERROR) << "Failed to get the realpath of bprop mindir: " << bprop_mindir_path << prim->name()
                   << kBpropMindIRSuffix;
     return;
   }
   std::ofstream fout(bprop_mindir_realpath.value());
-  mind_ir::ModelProto fg_model = GetBinaryProto(func_graph, false);
-  if (!fg_model.SerializeToOstream(&fout)) {
-    MS_LOG(WARNING) << "Failed to cache the bprop of op \"" << prim->name() << "\" to file \""
-                    << bprop_mindir_realpath.value() << "\".";
+  if (!fout.is_open()) {
+    MS_LOG(ERROR) << "Open cache file '" << bprop_mindir_realpath.value() << "' failed!" << ErrnoToString(errno);
+    return;
+  }
+  ModelProtoPtr fg_model = GetBinaryProto(func_graph, false);
+  if (fg_model == nullptr) {
+    MS_LOG(ERROR) << "Get binary proto for graph " << func_graph->ToString() << " failed.";
+    fout.close();
+    return;
+  }
+  if (!fg_model->SerializeToOstream(&fout)) {
+    MS_LOG(ERROR) << "Failed to cache the bprop of op \"" << prim->name() << "\" to file \""
+                  << bprop_mindir_realpath.value() << "\".";
+    fout.close();
+    return;
   }
   fout.close();
   ChangeFileMode(bprop_mindir_realpath.value(), S_IRUSR | S_IWUSR);
@@ -268,7 +295,7 @@ FuncGraphPtr KPrim::GetBprop(const PrimitivePtr &prim, const pipeline::ResourceB
     }
   }
   if (!fn || py::isinstance<py::none>(fn)) {
-    MS_LOG(DEBUG) << "Fail to find bprop function for " << prim->name() << ".";
+    MS_LOG(WARNING) << "Fail to find bprop function for " << prim->name() << ". fn: " << py::str(fn);
     return nullptr;
   }
   func_graph = parse::ParsePythonCode(fn);
@@ -392,7 +419,9 @@ FuncGraphPtr KPrim::KPrimitive(const CNodePtr &cnode, const ValueNodePtr &value_
   FuncGraphPtr bprop_fg = nullptr;
   if (prim->Hash() == prim::kPrimHookBackward->Hash() && prim->name() == prim::kPrimHookBackward->name()) {
     if (MsContext::GetInstance()->get_param<int>(MsCtxParam::MS_CTX_EXECUTION_MODE) == kGraphMode) {
-      MS_LOG(EXCEPTION) << "HookBackward is not supported in graph mode.";
+      MS_LOG(EXCEPTION)
+        << "The Primitive 'HookBackward' is not supported in graph mode, which is only supported in pynative mode.\n"
+        << trace::GetDebugInfo(cnode->debug_info());
     }
     bprop_fg = BpropCut(value_node, resources);
   } else {
@@ -463,9 +492,10 @@ AnfNodePtr KPrim::BuildOutput(const FuncGraphPtr &bprop_fg, const FuncGraphPtr &
       } else if (HasAbstractIOMonad(primal_node)) {
         extra_node = NewValueNode(kIOMonad);
       } else {
-        MS_EXCEPTION(TypeError) << "Function: " << current_primal_fg->ToString()
-                                << ", has extra parameter which is not UMoand or IOMonad, but: "
-                                << primal_node->DebugString();
+        MS_EXCEPTION(TypeError)
+          << "The params of function 'bprop' of Primitive or Cell requires the forward inputs as well "
+             "as the 'out' and 'dout'.\n"
+          << trace::GetDebugInfo(bprop_fg->debug_info());
       }
       extra_args.push_back(extra_node);
       MS_LOG(DEBUG) << "Insert to bprop_fg for node: " << primal_node->DebugString();

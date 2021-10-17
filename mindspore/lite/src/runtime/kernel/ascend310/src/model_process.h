@@ -26,10 +26,9 @@
 #include "include/api/types.h"
 #include "include/errorcode.h"
 
-using mindspore::lite::STATUS;
-
-namespace mindspore {
+namespace mindspore::kernel {
 namespace acl {
+using mindspore::lite::STATUS;
 struct AclTensorInfo {
   void *cur_device_data;
   void *device_data;
@@ -75,6 +74,7 @@ class ModelProcess {
   STATUS ResetOutputSize();
   size_t GetDynamicDims(const std::vector<AclTensorInfo> &);
   STATUS ProcDynamicShape(const std::vector<mindspore::MSTensor> &inputs, size_t dynamic_nums);
+  std::string VectorToString(const std::vector<int64_t> &);
 
   void DestroyInputsDataset();
   void DestroyInputsDataMem();
@@ -91,5 +91,5 @@ class ModelProcess {
   std::vector<AclTensorInfo> output_infos_;
 };
 }  // namespace acl
-}  // namespace mindspore
+}  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_AGENT_ACL_MODEL_PROCESS_H_

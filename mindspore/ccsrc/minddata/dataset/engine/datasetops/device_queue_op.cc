@@ -126,8 +126,10 @@ Status DeviceQueueOp::CheckExceptions(const TensorRow &row) const {
 }
 
 Status DeviceQueueOp::operator()() {
+#ifndef ENABLE_SECURITY
   RETURN_IF_NOT_OK(tree_->AllTasks()->CreateAsyncTask(
     "Detect first batch", std::bind(&DeviceQueueOp::DetectFirstBatch, this), nullptr, id()));
+#endif
   TaskManager::FindMe()->Post();
   child_iterator_ = std::make_unique<ChildIterator>(this, 0, 0);
 
@@ -149,6 +151,9 @@ Status DeviceQueueOp::operator()() {
         }
       }
     }
+    if (tdtInstancePtr->acl_handle_ == nullptr) {
+      RETURN_STATUS_UNEXPECTED("Create channel for sending data failed, please check DEVICE ID setting.");
+    }
     RETURN_IF_NOT_OK(SendDataToAscend());
 #endif
   } else if (device_type_ == DeviceType::GPU) {
@@ -165,31 +170,43 @@ Status DeviceQueueOp::operator()() {
 #ifdef ENABLE_TDTQUE
 Status DeviceQueueOp::SendDataToAscend() {
   MS_LOG(INFO) << "Device queue, sending data to Ascend.";
-  uint64_t batch_start_time, end_time;
-  uint64_t batch_record_start, batch_record_end;
+#ifndef ENABLE_SECURITY
+  uint64_t batch_start_time = 0;
+  uint64_t end_time = 0;
+  uint64_t batch_record_start = 0;
+  uint64_t batch_record_end = 0;
+#endif
   int64_t send_batch = 0;
   int32_t tdt_cost = 0;
+#ifndef ENABLE_SECURITY
   int32_t connector_size = 0;
   int32_t connector_capacity = 0;
+#endif
   bool is_break_loop = false;
 
   std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
   int64_t sending_num = cfg->sending_batches();  // Get the current sending_num
 
+#ifndef ENABLE_SECURITY
   std::shared_ptr<DeviceQueueTracing> profiling_node;
-  bool isProfilingEnable = tree_->GetProfilingManager()->IsProfilingEnable();
-  if (isProfilingEnable) {
+  bool is_profiling_enable = tree_->GetProfilingManager()->IsProfilingEnable();
+  if (is_profiling_enable) {
     std::shared_ptr<Tracing> node;
     RETURN_IF_NOT_OK(tree_->GetProfilingManager()->GetTracingNode(kDeviceQueueTracingName, &node));
     profiling_node = std::dynamic_pointer_cast<DeviceQueueTracing>(node);
     batch_start_time = ProfilingTime::GetCurMilliSecond();
     connector_capacity = ChildOpConnectorCapacity();
   }
+#else
+  bool is_profiling_enable = false;
+#endif
 #ifdef ENABLE_DUMP_IR
   md_channel_info_->RecordBatchQueue(ChildOpConnectorSize());
   md_channel_info_->RecordPreprocessBatch(0);
 #endif
+#ifndef ENABLE_SECURITY
   batch_record_start = ProfilingTime::GetCurMilliSecond();
+#endif
   TensorRow curr_row;
   RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&curr_row));
   first_fetch_flag_ = true;
@@ -203,14 +220,17 @@ Status DeviceQueueOp::SendDataToAscend() {
       md_channel_info_->RecordPreprocessBatch(send_batch);
       md_channel_info_->RecordPushStartTime();
 #endif
-      RETURN_IF_NOT_OK(SendRowToTdt(curr_row, isProfilingEnable, &tdt_cost));
-      if (first_push_flag_ != true) {
-        MS_LOG(INFO) << "Loading dataset and push first batch into device successful.";
-        first_push_flag_ = true;
-      }
+#ifndef ENABLE_SECURITY
       DetectPerBatchTime(&batch_record_start, &batch_record_end);
-      ProfilingRecorder(isProfilingEnable, profiling_node, send_batch, tdt_cost, &batch_start_time, &end_time,
+#endif
+      PrintBeginInfoWhenFirstBatch(first_push_flag_);
+      RETURN_IF_NOT_OK(SendRowToTdt(curr_row, is_profiling_enable, &tdt_cost));
+      PrintEndInfoWhenFirstBatch(&first_push_flag_);
+#ifndef ENABLE_SECURITY
+      ProfilingRecorder(is_profiling_enable, profiling_node, send_batch, tdt_cost, &batch_start_time, &end_time,
                         connector_capacity, connector_size);
+      batch_record_start = ProfilingTime::GetCurMilliSecond();
+#endif
       send_batch++;
 #ifdef ENABLE_DUMP_IR
       md_channel_info_->RecordBatchQueue(ChildOpConnectorSize());
@@ -226,15 +246,17 @@ Status DeviceQueueOp::SendDataToAscend() {
       // wait when sending num is not 0, and sending num no larger than already sending batch
       LimitSendingBatches(send_batch, &sending_num, cfg);
 
-      if (isProfilingEnable) {
+#ifndef ENABLE_SECURITY
+      if (is_profiling_enable) {
         connector_size = ChildOpConnectorSize();
         connector_capacity = ChildOpConnectorCapacity();
       }
+#endif
       RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&curr_row));
     }
     if (curr_row.eoe() && send_epoch_end_) {
-      TensorRow currRow;
-      auto status = tdtInstancePtr->hostPush(currRow, true, channel_name_, isProfilingEnable, tdt_cost,
+      TensorRow dummy_row;
+      auto status = tdtInstancePtr->hostPush(dummy_row, true, channel_name_, is_profiling_enable, tdt_cost,
                                              ACL_TENSOR_DATA_END_OF_SEQUENCE);
       if (status != Status::OK()) {
         if (stop_send_) {
@@ -253,11 +275,14 @@ Status DeviceQueueOp::SendDataToAscend() {
       MS_LOG(INFO) << "an epoch has already sent, now stop send data.";
       stop_send_ = true;
     }
-    if (isProfilingEnable) {
+#ifndef ENABLE_SECURITY
+    if (is_profiling_enable) {
       connector_size = ChildOpConnectorSize();
       connector_capacity = ChildOpConnectorCapacity();
       tree_->SetEpochEnd();
+      tree_->GetProfilingManager()->RecordEndOfEpoch(send_batch);
     }
+#endif
     RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&curr_row));
   }
 
@@ -290,8 +315,8 @@ void DeviceQueueOp::LimitSendingBatches(int64_t send_batch, int64_t *sending_num
   }
 }
 
-Status DeviceQueueOp::SendRowToTdt(TensorRow currRow, bool isProfilingEnable, int32_t *tdt_cost) {
-  auto status = tdtInstancePtr->hostPush(currRow, true, channel_name_, isProfilingEnable, *tdt_cost);
+Status DeviceQueueOp::SendRowToTdt(TensorRow curr_row, bool is_profiling_enable, int32_t *tdt_cost) {
+  auto status = tdtInstancePtr->hostPush(curr_row, true, channel_name_, is_profiling_enable, *tdt_cost);
   if (status != Status::OK()) {
     if (stop_send_) {
       MS_LOG(INFO) << "stop_send received";
@@ -307,7 +332,7 @@ Status DeviceQueueOp::SendRowToTdt(TensorRow currRow, bool isProfilingEnable, in
   }
   if (create_data_info_queue_) {
     DATA_INFO data_info;
-    (void)std::transform(currRow.begin(), currRow.end(), std::back_inserter(data_info),
+    (void)std::transform(curr_row.begin(), curr_row.end(), std::back_inserter(data_info),
                          [](const std::shared_ptr<Tensor> &ts) { return std::make_pair(ts->type(), ts->shape()); });
     RETURN_IF_NOT_OK(data_info_queue_ptr_->Add(data_info));
   }
@@ -355,6 +380,7 @@ Status DeviceQueueOp::SetThreadDevice() {
 }
 
 Status DeviceQueueOp::LaunchParallelCopyThread() {
+  RETURN_UNEXPECTED_IF_NULL(tree_);
   // Every thread use cuda api should SetThreadDevice
   RETURN_IF_NOT_OK(SetThreadDevice());
   // CircularPool may not safe under multi-threads scenario, so one worker with one pool
@@ -375,22 +401,25 @@ Status DeviceQueueOp::LaunchParallelCopyThread() {
 }
 
 Status DeviceQueueOp::PushDataToGPU() {
+  RETURN_UNEXPECTED_IF_NULL(tree_);
   // Every thread use cuda api should SetThreadDevice
   RETURN_IF_NOT_OK(SetThreadDevice());
   TaskManager::FindMe()->Post();
+#ifndef ENABLE_SECURITY
   uint64_t batch_start_time = 0;
   int32_t push_cost = 0;
   int32_t connector_size = 0;
   int32_t connector_capacity = 0;
   std::shared_ptr<DeviceQueueTracing> profiling_node;
-  bool isProfilingEnable = tree_->GetProfilingManager()->IsProfilingEnable();
-  if (isProfilingEnable) {
+  bool is_profiling_enable = tree_->GetProfilingManager()->IsProfilingEnable();
+  if (is_profiling_enable) {
     std::shared_ptr<Tracing> node;
     RETURN_IF_NOT_OK(tree_->GetProfilingManager()->GetTracingNode(kDeviceQueueTracingName, &node));
     profiling_node = std::dynamic_pointer_cast<DeviceQueueTracing>(node);
     batch_start_time = ProfilingTime::GetCurMilliSecond();
     connector_capacity = gpu_item_connector_->capacity();
   }
+#endif
 #ifdef ENABLE_DUMP_IR
   md_channel_info_->RecordBatchQueue(gpu_item_connector_->size());
   md_channel_info_->RecordPreprocessBatch(0);
@@ -428,7 +457,8 @@ Status DeviceQueueOp::PushDataToGPU() {
     }
     RETURN_IF_NOT_OK(RetryPushData(handle, items));
     send_batch++;
-    if (isProfilingEnable) {
+#ifndef ENABLE_SECURITY
+    if (is_profiling_enable) {
       uint64_t end_time = ProfilingTime::GetCurMilliSecond();
       // record push data time
       profiling_node->Record(TIME, TDT_PUSH_TIME, send_batch, push_cost, end_time);
@@ -443,6 +473,7 @@ Status DeviceQueueOp::PushDataToGPU() {
       connector_size = gpu_item_connector_->size();
       connector_capacity = gpu_item_connector_->capacity();
     }
+#endif
 #ifdef ENABLE_DUMP_IR
     md_channel_info_->RecordBatchQueue(gpu_item_connector_->size());
     md_channel_info_->RecordPreprocessBatch(send_batch);
@@ -477,7 +508,7 @@ Status DeviceQueueOp::PushDataToGPU() {
 }
 
 Status DeviceQueueOp::RetryPushData(unsigned int handle, const std::vector<DataItemGpu> &items) {
-  bool flagLog = false;
+  bool flag_log = false;
   while (!GpuBufferMgr::GetInstance().IsClosed() && !TaskManager::FindMe()->Interrupted()) {
     BlockQueueStatus_T ret = GpuBufferMgr::GetInstance().Push(handle, items, WAIT_TIME);
     if (ret) {
@@ -486,9 +517,9 @@ Status DeviceQueueOp::RetryPushData(unsigned int handle, const std::vector<DataI
                       "Invalid data, check the output of dataset with creating iterator and print data item.");
       } else {
         if (!stop_send_) {
-          if (!flagLog) {
+          if (!flag_log) {
             MS_LOG(DEBUG) << "Retry pushing data...";
-            flagLog = true;
+            flag_log = true;
           }
           continue;
         }
@@ -535,23 +566,30 @@ Status DeviceQueueOp::WorkerEntry(int32_t worker_id) {
 Status DeviceQueueOp::SendDataToGPU() {
   RETURN_IF_NOT_OK(LaunchParallelCopyThread());
   MS_LOG(INFO) << "Device queue, sending data to GPU.";
+#ifndef ENABLE_SECURITY
   uint64_t batch_record_start, batch_record_end;
   batch_record_start = ProfilingTime::GetCurMilliSecond();
+#endif
   TensorRow current_row;
   RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&current_row));
   first_fetch_flag_ = true;
   int64_t num_buf = 0;
   bool is_break_loop = false;
+  uint32_t batch_num = 0;
   while (!current_row.eof() && !is_break_loop && !GpuBufferMgr::GetInstance().IsClosed()) {
     while (!current_row.eoe() && !is_break_loop && !GpuBufferMgr::GetInstance().IsClosed()) {
+      batch_num++;
       RETURN_IF_NOT_OK(FilterMetadata(&current_row));
       RETURN_IF_NOT_OK(CheckExceptions(current_row));
-      RETURN_IF_NOT_OK(receive_queues_[num_buf++ % num_workers_]->Add(std::move(current_row)));
-      if (first_push_flag_ != true) {
-        MS_LOG(INFO) << "Loading dataset and push first batch into device successful.";
-        first_push_flag_ = true;
-      }
+#ifndef ENABLE_SECURITY
       DetectPerBatchTime(&batch_record_start, &batch_record_end);
+#endif
+      PrintBeginInfoWhenFirstBatch(first_push_flag_);
+      RETURN_IF_NOT_OK(receive_queues_[num_buf++ % num_workers_]->Add(std::move(current_row)));
+      PrintEndInfoWhenFirstBatch(&first_push_flag_);
+#ifndef ENABLE_SECURITY
+      batch_record_start = ProfilingTime::GetCurMilliSecond();
+#endif
       if (!TaskManager::FindMe()->Interrupted() && !GpuBufferMgr::GetInstance().IsClosed()) {
         RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&current_row));
       } else {
@@ -559,6 +597,12 @@ Status DeviceQueueOp::SendDataToGPU() {
       }
     }
 
+#ifndef ENABLE_SECURITY
+    if (current_row.eoe() && tree_->GetProfilingManager()->IsProfilingEnable()) {
+      tree_->SetEpochEnd();
+      tree_->GetProfilingManager()->RecordEndOfEpoch(batch_num);
+    }
+#endif
     if (!TaskManager::FindMe()->Interrupted() && !GpuBufferMgr::GetInstance().IsClosed()) {
       RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&current_row));
     } else {
@@ -639,11 +683,12 @@ void DeviceQueueOp::Print(std::ostream &out, bool show_all) const {
   }
 }
 
-void DeviceQueueOp::ProfilingRecorder(bool isProfilingEnable, std::shared_ptr<DeviceQueueTracing> profiling_node,
+#ifndef ENABLE_SECURITY
+void DeviceQueueOp::ProfilingRecorder(bool is_profiling_enable, std::shared_ptr<DeviceQueueTracing> profiling_node,
                                       int64_t send_batch, int32_t tdt_cost, uint64_t *batch_start_time,
                                       uint64_t *end_time, int32_t connector_capacity, int32_t connector_size) {
   // Record the pipeline profiling info
-  if (isProfilingEnable) {
+  if (is_profiling_enable) {
     *end_time = ProfilingTime::GetCurMilliSecond();
     // record push tdt time
     profiling_node->Record(TIME, TDT_PUSH_TIME, send_batch + 1, tdt_cost, *end_time);
@@ -673,8 +718,9 @@ Status DeviceQueueOp::DetectFirstBatch() {
       count_num++;
       MS_LOG(WARNING) << "Bad performance attention, it waits more than 25 seconds and unable to fetch first Batch of "
                          "data from dataset pipeline, which might result `GetNext` timeout problem. You may test "
-                         "dataset processing performance and optimize it. Notes: shuffle operation is turn on for "
-                         "loading Dataset in default, which may effect first batch loading time.";
+                         "dataset processing performance (with creating dataset iterator) and optimize it. Notes: "
+                         "shuffle operation is turn on for loading Dataset in default, which may effect first batch "
+                         "loading time.";
     }
   }
   return Status::OK();
@@ -683,11 +729,28 @@ Status DeviceQueueOp::DetectFirstBatch() {
 void DeviceQueueOp::DetectPerBatchTime(uint64_t *start_time, uint64_t *end_time) {
   *end_time = ProfilingTime::GetCurMilliSecond();
   if (*end_time - *start_time > kTimeOutMilliSeconds) {
-    MS_LOG(WARNING) << "Bad performance attention, it takes more than 25 seconds to fetch and send a batch of data"
-                       " into device, which might result `GetNext` timeout problem. You may test dataset processing"
-                       " performance and optimize it.";
+    MS_LOG(WARNING) << "Bad performance attention, it takes more than 25 seconds to fetch a batch of data from dataset "
+                       "pipeline, which might result `GetNext` timeout problem. You may test dataset processing"
+                       " performance(with creating dataset iterator) and optimize it.";
   }
-  *start_time = *end_time;
 }
+
+void DeviceQueueOp::PrintBeginInfoWhenFirstBatch(const bool &first_push_flag) {
+  if (first_push_flag != true) {
+    MS_LOG(INFO) << "Loading dataset and begin to push first batch into device ...";
+  }
+}
+
+void DeviceQueueOp::PrintEndInfoWhenFirstBatch(bool *first_push_flag) {
+  if (!first_push_flag) {
+    MS_LOG(WARNING) << "First batch flag: first_push_flag is nullptr";
+    return;
+  }
+  if (*first_push_flag != true) {
+    MS_LOG(INFO) << "Loading dataset and push first batch into device successful.";
+    *first_push_flag = true;
+  }
+}
+#endif
 }  // namespace dataset
 }  // namespace mindspore

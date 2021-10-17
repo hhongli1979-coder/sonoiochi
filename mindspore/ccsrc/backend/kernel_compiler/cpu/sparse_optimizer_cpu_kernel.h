@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_SPARSE_OPTIMIZER_CPU_KERNEL_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_SPARSE_OPTIMIZER_CPU_KERNEL_H_
 
@@ -63,6 +64,7 @@ struct MultiThreadComputeParams {
   size_t var_outer_dim_size_{0};
   bool use_nesterov_;
 };
+
 template <typename T>
 using MultiThreadComputeFunc = std::function<void(MultiThreadComputeParams<T> *param, size_t start, size_t end)>;
 
@@ -130,10 +132,10 @@ class SparseOptimizerCPUKernel : public CPUKernel {
         func(params, start, end);
         return common::SUCCESS;
       };
-      tasks.emplace_back(task);
+      (void)tasks.emplace_back(task);
       start += once_compute_size;
     }
-    common::ThreadPool::GetInstance().SyncRun(tasks);
+    (void)common::ThreadPool::GetInstance().SyncRun(tasks);
   }
 
  private:
@@ -145,6 +147,9 @@ class SparseOptimizerCPUKernel : public CPUKernel {
     MS_EXCEPTION_IF_NULL(sparse_grad->indices_);
     MS_EXCEPTION_IF_NULL(each_bucket_size);
     size_t bucket_num = each_bucket_size->size();
+    if (bucket_num < 1) {
+      MS_LOG(EXCEPTION) << "Bucket num must > 0!";
+    }
     for (size_t i = 0; i < sparse_grad->indices_size_; ++i) {
       T index = sparse_grad->indices_[i];
       if (index >= 0 && LongToSize(index) < max_index) {
@@ -176,12 +181,12 @@ class SparseOptimizerCPUKernel : public CPUKernel {
 
     size_t current_indices_offset = 0;
     for (size_t i = 0; i < param.thread_num_; ++i) {
-      segment_bucket_sizes.emplace_back(std::make_shared<std::vector<size_t>>(param.thread_num_, 0));
+      (void)segment_bucket_sizes.emplace_back(std::make_shared<std::vector<size_t>>(param.thread_num_, 0));
       size_t indices_size = thread_indices_size;
       if (i < left_indices_size) {
         indices_size += 1;
       }
-      segments.emplace_back(std::make_shared<SparseGradient<T>>());
+      (void)segments.emplace_back(std::make_shared<SparseGradient<T>>());
       segments[i]->value_ = input_grad->value_ + current_indices_offset * param.value_stride_;
       segments[i]->indices_ = input_grad->indices_ + current_indices_offset;
       segments[i]->indices_size_ = indices_size;
@@ -189,10 +194,10 @@ class SparseOptimizerCPUKernel : public CPUKernel {
         CalculateEachBucketSize<T>(segments[i], param.max_index_, segment_bucket_sizes[i].get());
         return common::SUCCESS;
       };
-      tasks.emplace_back(task);
+      (void)tasks.emplace_back(task);
       current_indices_offset += indices_size;
     }
-    common::ThreadPool::GetInstance().SyncRun(tasks);
+    (void)common::ThreadPool::GetInstance().SyncRun(tasks);
   }
 
   template <typename T>
@@ -202,6 +207,9 @@ class SparseOptimizerCPUKernel : public CPUKernel {
     MS_LOG(DEBUG) << "Start";
     MS_EXCEPTION_IF_NULL(segment);
     MS_EXCEPTION_IF_NULL(segment->indices_);
+    if (param.thread_num_ == 0) {
+      MS_EXCEPTION(ArgumentError) << "Input param thread num must > 0!";
+    }
     std::vector<size_t> bucket_data_num(param.thread_num_, 0);
     for (size_t i = 0; i < segment->indices_size_; ++i) {
       T index = segment->indices_[i];
@@ -239,7 +247,7 @@ class SparseOptimizerCPUKernel : public CPUKernel {
     }
     size_t current_indices_offset = 0;
     for (size_t i = 0; i < thread_num; ++i) {
-      buckets.emplace_back(std::make_shared<BucketSparseGradient<T>>());
+      (void)buckets.emplace_back(std::make_shared<BucketSparseGradient<T>>());
       buckets[i]->value_ = param.output_grad_->value_ + current_indices_offset * param.value_stride_;
       buckets[i]->indices_ = param.output_grad_->indices_ + current_indices_offset;
       buckets[i]->global_indices_ = param.workspace_grad_->indices_ + current_indices_offset;
@@ -251,14 +259,14 @@ class SparseOptimizerCPUKernel : public CPUKernel {
     for (size_t i = 0; i < thread_num; ++i) {
       std::vector<std::shared_ptr<BucketSparseGradient<T>>> thread_buckets;
       for (size_t j = 0; j < thread_num; ++j) {
-        thread_buckets.emplace_back(std::make_shared<BucketSparseGradient<T>>());
+        (void)thread_buckets.emplace_back(std::make_shared<BucketSparseGradient<T>>());
         thread_buckets[j]->indices_ = buckets[j]->indices_ + tmp_bucket_data_size[j];
         thread_buckets[j]->global_indices_ = buckets[j]->global_indices_ + tmp_bucket_data_size[j];
         thread_buckets[j]->value_ = buckets[j]->value_ + tmp_bucket_data_size[j] * param.value_stride_;
         thread_buckets[j]->indices_size_ = segment_bucket_sizes[i]->at(j);
         tmp_bucket_data_size[j] += segment_bucket_sizes[i]->at(j);
       }
-      each_thread_buckets.emplace_back(thread_buckets);
+      (void)each_thread_buckets.emplace_back(thread_buckets);
     }
     std::vector<common::Task> tasks;
     tasks.reserve(thread_num);
@@ -268,10 +276,10 @@ class SparseOptimizerCPUKernel : public CPUKernel {
         CopySegmentIndicesToBucket<T>(param, segments[i], current_indices_offset, each_thread_buckets[i]);
         return common::SUCCESS;
       };
-      tasks.emplace_back(task);
+      (void)tasks.emplace_back(task);
       current_indices_offset += segments[i]->indices_size_;
     }
-    common::ThreadPool::GetInstance().SyncRun(tasks);
+    (void)common::ThreadPool::GetInstance().SyncRun(tasks);
   }
 
   template <typename T>
@@ -290,7 +298,7 @@ class SparseOptimizerCPUKernel : public CPUKernel {
     for (size_t i = 0; i < bucket->indices_size_; ++i) {
       T index = bucket->indices_[i];
       T global_index = bucket->global_indices_[i];
-      sorted_indices.emplace_back(std::pair<T, T>(index, global_index));
+      (void)sorted_indices.emplace_back(std::pair<T, T>(index, global_index));
     }
     std::sort(sorted_indices.begin(), sorted_indices.end());
 
@@ -384,7 +392,7 @@ class SparseOptimizerCPUKernel : public CPUKernel {
 
     size_t current_indices_offset = 0;
     for (size_t i = 0; i < thread_num; ++i) {
-      reduced_buckets.emplace_back(std::make_shared<SparseGradient<T>>());
+      (void)reduced_buckets.emplace_back(std::make_shared<SparseGradient<T>>());
       reduced_buckets[i]->value_ = param.workspace_grad_->value_ + current_indices_offset * param.value_stride_;
       reduced_buckets[i]->indices_ = param.workspace_grad_->indices_ + current_indices_offset;
       reduced_buckets[i]->indices_size_ = buckets[i]->indices_size_;
@@ -396,10 +404,10 @@ class SparseOptimizerCPUKernel : public CPUKernel {
         }
         return common::SUCCESS;
       };
-      tasks.emplace_back(task);
+      (void)tasks.emplace_back(task);
       current_indices_offset += buckets[i]->indices_size_;
     }
-    common::ThreadPool::GetInstance().SyncRun(tasks);
+    (void)common::ThreadPool::GetInstance().SyncRun(tasks);
   }
 
   template <typename T>

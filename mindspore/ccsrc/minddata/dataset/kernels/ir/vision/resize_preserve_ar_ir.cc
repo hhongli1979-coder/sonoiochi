@@ -13,8 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <algorithm>
-
 #include "minddata/dataset/kernels/ir/vision/resize_preserve_ar_ir.h"
 
 #include "minddata/dataset/kernels/image/resize_preserve_ar_op.h"
@@ -65,7 +63,6 @@ Status ResizePreserveAROperation::from_json(nlohmann::json op_params, std::share
   *operation = std::make_shared<vision::ResizePreserveAROperation>(height, width, img_orientation);
   return Status::OK();
 }
-
 }  // namespace vision
 }  // namespace dataset
 }  // namespace mindspore

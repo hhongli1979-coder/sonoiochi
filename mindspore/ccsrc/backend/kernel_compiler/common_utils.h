@@ -34,10 +34,12 @@
 namespace mindspore {
 namespace kernel {
 constexpr auto kCceKernelMeta = "./kernel_meta/";
+constexpr auto kCpuKernelMeta = "./kernel_meta/";
 constexpr auto kGpuKernelMeta = "./cuda_meta";
 constexpr auto kProcessorAiCore = "aicore";
 constexpr auto kProcessorAiCpu = "aicpu";
 constexpr auto kProcessorCuda = "cuda";
+constexpr auto kProcessorCpu = "cpu";
 constexpr auto kProcessorUnknown = "unknown";
 constexpr auto kJsonSuffix = ".json";
 constexpr auto kInfoSuffix = ".info";
@@ -87,6 +89,7 @@ std::string GetProcessor(const AnfNodePtr &anf_node);
 Processor GetProcessor(const string &processor);
 bool IsSameShape(const std::vector<size_t> &shape_a, const std::vector<size_t> &shape_b);
 int Sign(float x);
+int GetReductionInt(const std::string &reduction);
 std::pair<AnfNodePtr, size_t> GetKernelInput(const AnfNodePtr &anf_node, size_t index);
 std::vector<std::pair<AnfNodePtr, std::pair<size_t, size_t>>> GetInputIndex(const std::vector<AnfNodePtr> &node_list,
                                                                             const std::vector<AnfNodePtr> &input_list);
@@ -144,6 +147,30 @@ std::vector<int64_t> CalDimOffset(const std::vector<int64_t> &input_shape);
 size_t GetCopySize(const std::vector<int64_t> &dim_offset, const std::vector<int64_t> &start,
                    const std::vector<int64_t> &stop);
 size_t UnitSizeInBytes(const mindspore::TypeId &t);
+
+#define CHECK_KERNEL_INPUTS_NUM(actual_inputs_num, expect_inputs_num, kernel_name)                     \
+  do {                                                                                                 \
+    if ((actual_inputs_num) != (expect_inputs_num)) {                                                  \
+      MS_LOG(EXCEPTION) << (kernel_name) << " requires " << (expect_inputs_num) << " inputs, but got " \
+                        << (actual_inputs_num) << ".";                                                 \
+    }                                                                                                  \
+  } while (0)
+
+#define CHECK_KERNEL_OUTPUTS_NUM(actual_outputs_num, expect_outputs_num, kernel_name)                       \
+  do {                                                                                                      \
+    if ((actual_outputs_num) != (expect_outputs_num)) {                                                     \
+      MS_LOG(EXCEPTION) << (kernel_name) << " should have " << (expect_outputs_num) << " outputs, but got " \
+                        << (actual_outputs_num) << ".";                                                     \
+    }                                                                                                       \
+  } while (0)
+
+#define CHECK_KERNEL_WORKSPACE_SIZE(actual_size, expect_size, kernel_name)                                           \
+  do {                                                                                                               \
+    if ((actual_size) != (expect_size)) {                                                                            \
+      MS_LOG(EXCEPTION) << (kernel_name) << " requires " << (expect_size) << " workspace, but got " << (actual_size) \
+                        << ".";                                                                                      \
+    }                                                                                                                \
+  } while (0)
 }  // namespace kernel
 }  // namespace mindspore
 

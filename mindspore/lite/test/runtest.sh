@@ -13,6 +13,7 @@ mkdir -pv ${CUR_DIR}/do_test
 cd ${CUR_DIR}/do_test
 cp ${BUILD_DIR}/test/lite-test ./
 cp ${BUILD_DIR}/googletest/googlemock/gtest/libgtest.so ./
+cp ${BUILD_DIR}/googletest/googlemock/gtest/libgmock.so ./
 ls -l *.so*
 export LD_LIBRARY_PATH=./:${TENSORRT_PATH}/lib:${CUDA_HOME}/lib64:${LD_LIBRARY_PATH}
 
@@ -36,6 +37,7 @@ echo 'run common ut tests'
 ./lite-test --gtest_filter=TestFcFp32*
 ./lite-test --gtest_filter=TestConv1x1Fp32*
 ./lite-test --gtest_filter=TestDeConvolutionFp32*
+./lite-test --gtest_filter=TestLogicalOrFp32*
 
 # test cases of INT8 OP
 ## ./lite-test --gtest_filter=TestPadInt8.*
@@ -89,8 +91,14 @@ echo 'run mindrt parallel ut test'
 echo 'user set output tensors st test'
 ./lite-test --gtest_filter="GraphTest.UserSetGraphOutput*"
 
+echo 'run custom delegate st test'
+./lite-test --gtest_filter="DelegateTest.CustomDelegate"
+
 echo 'runtime pass'
 ./lite-test --gtest_filter="RuntimePass.*"
+
+echo 'Optimize Allocator'
+./lite-test --gtest_filter="OptAllocator.*"
 
 echo 'Runtime config file test'
 ./lite-test --gtest_filter="MixDataTypeTest.Config1"

@@ -6,10 +6,6 @@ set(BUILD_LITE "on")
 include(${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/secure_option.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/compile_link_option.cmake)
 
-if(TARGET_HIMIX200)
-    set(CMAKE_CXX_FLAGS "-Wno-error=maybe-uninitialized ${CMAKE_CXX_FLAGS}")
-endif()
-
 if(PLATFORM_ARM64 OR PLATFORM_ARM32)
     set(PLATFORM_ARM "on")
     add_compile_definitions(PLATFORM_ARM)
@@ -22,9 +18,6 @@ if(PLATFORM_ARM32 OR PLATFORM_ARM64)
         -fdata-sections -ffast-math -fno-rtti -fno-exceptions")
         set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}  -fomit-frame-pointer -fstrict-aliasing -ffunction-sections \
         -fdata-sections -ffast-math -fno-rtti -fno-exceptions")
-        if(TARGET_HIMIX200)
-            string(REPLACE "-fno-rtti " "" CMAKE_C_FLAGS ${CMAKE_C_FLAGS})
-        endif()
     endif()
 endif()
 
@@ -100,16 +93,3 @@ if(SUPPORT_TRAIN)
         target_link_libraries(mindspore-lite-train-jni ${LITE_TRAIN_SO_NAME})
     endif()
 endif()
-
-set(NDK_STRIP
-        "${ANDROID_NDK}/toolchains/aarch64-linux-android-4.9/prebuilt/linux-x86_64/aarch64-linux-android/bin/strip")
-if("${CMAKE_BUILD_TYPE}" STREQUAL "Release")
-    if(PLATFORM_ARM64 OR PLATFORM_ARM32)
-        add_custom_command(TARGET mindspore-lite-jni POST_BUILD COMMAND ${NDK_STRIP}
-                ${CMAKE_BINARY_DIR}/libmindspore-lite*.so)
-    elseif(NOT WIN32)
-        add_custom_command(TARGET mindspore-lite-jni POST_BUILD COMMAND strip
-                ${CMAKE_BINARY_DIR}/libmindspore-lite*.so)
-    endif()
-endif()
-

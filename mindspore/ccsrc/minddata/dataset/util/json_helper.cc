@@ -15,10 +15,6 @@
  */
 #include "minddata/dataset/util/json_helper.h"
 
-#include <algorithm>
-#include <fstream>
-#include <iostream>
-#include <map>
 #include <nlohmann/json.hpp>
 
 #include "minddata/dataset/util/log_adapter.h"
@@ -48,7 +44,7 @@ Status JsonHelper::CreateAlbum(const std::string &in_dir, const std::string &out
 
     // create json file in output dir with the path
     std::string out_file = out_dir + "/" + std::to_string(index) + ".json";
-    RETURN_IF_NOT_OK(UpdateValue(out_file, "image", v.toString(), out_file));
+    RETURN_IF_NOT_OK(UpdateValue(out_file, "image", v.ToString(), out_file));
     index++;
   }
   return Status::OK();

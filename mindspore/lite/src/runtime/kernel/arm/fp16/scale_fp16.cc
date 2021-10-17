@@ -43,7 +43,7 @@ int ScaleFp16CPUKernel::InitScaleOffset() {
   return RET_OK;
 }
 
-int ScaleFp16CPUKernel::Init() {
+int ScaleFp16CPUKernel::Prepare() {
   if (in_tensors_.size() < 2 || in_tensors_.size() > 3) {
     MS_LOG(ERROR) << "inputs to Scale operator should be 2 or 3, but " << in_tensors_.size() << " is given.";
     return RET_ERROR;
@@ -104,8 +104,8 @@ int ScaleFp16CPUKernel::Run() {
   auto output_tensor = out_tensors_.at(0);
   CHECK_NULL_RETURN(input_tensor);
   CHECK_NULL_RETURN(output_tensor);
-  input_ = reinterpret_cast<float16_t *>(input_tensor->data_c());
-  output_ = reinterpret_cast<float16_t *>(output_tensor->data_c());
+  input_ = reinterpret_cast<float16_t *>(input_tensor->data());
+  output_ = reinterpret_cast<float16_t *>(output_tensor->data());
   CHECK_NULL_RETURN(input_);
   CHECK_NULL_RETURN(output_);
   auto ret = InitScaleOffset();

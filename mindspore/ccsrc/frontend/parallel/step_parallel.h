@@ -55,7 +55,6 @@ struct CommInfo {
 };
 
 std::vector<AnfNodePtr> CreateInput(const Operator &op, const AnfNodePtr &node, const std::string &instance_name);
-std::string CreateInstanceName(const CNodePtr &node, size_t index);
 void ForwardCommunication(OperatorVector forward_op, const CNodePtr &node);
 
 void InsertRedistribution(const RedistributionOpListPtr &redistribution_oplist_ptr, const CNodePtr &node,
@@ -70,7 +69,9 @@ void Redistribution(const std::pair<AnfNodePtr, int64_t> &node_pair, const Opera
                     const CNodePtr &middle_node, int64_t index, TensorRedistribution tensor_redistribution,
                     const CNodePtr &pre_node);
 
-bool StrategyFound(std::unordered_map<std::string, ValuePtr> attrs);
+bool StrategyFound(const std::unordered_map<std::string, ValuePtr> &attrs);
+
+bool AttrFound(const std::unordered_map<std::string, ValuePtr> &attrs, const std::string &target);
 
 void MarkForwardCNode(const FuncGraphPtr &root);
 
@@ -79,16 +80,14 @@ bool FindCommunicationOp(const std::vector<AnfNodePtr> &all_nodes);
 void StepRedistribution(const CNodePtr &node, const OperatorInfoPtr &distribute_operator, const CNodePtr &insert_node,
                         const TensorRedistribution &tensor_redistribution, const CNodePtr &pre_node);
 
-std::vector<AnfNodePtr> ReplaceOpInput(const Operator &replace_op, const std::string &instance_name,
-                                       const CNodePtr &node);
-
 void StepReplaceOp(OperatorVector replace_op, const CNodePtr &node);
 
 void InsertVirtualDivOp(const VirtualDivOp &virtual_div_op, const CNodePtr &node);
 
 std::pair<AnfNodePtr, bool> FindParameter(const AnfNodePtr &node, const FuncGraphPtr &func_graph);
 
-std::pair<bool, CNodePtr> FindCNode(const AnfNodePtr &anode, const std::string &name, const FuncGraphPtr &func_graph);
+std::pair<bool, CNodePtr> FindCNode(const AnfNodePtr &anode, const std::string &name, const FuncGraphPtr &func_graph,
+                                    size_t max_depth);
 
 // Generate and init parallel operator
 OperatorInfoPtr OperatorInstance(const PrimitivePtr &prim, const PrimitiveAttrs &attrs,
@@ -113,10 +112,15 @@ std::string SetParallelShape(const AnfNodePtr &parameter, const std::pair<AnfNod
 // change parameters'shape in resource
 void CoverSliceShape(const FuncGraphPtr &root);
 
+void LableBatchSizeSplit(const CNodePtr &node);
+
 void SetVirtualDatasetStrategy(const CNodePtr &node);
 bool IsInsertVirtualOutput(const FuncGraphPtr &root);
+
+void SetStridedSliceSplitStrategy(const std::vector<AnfNodePtr> &all_nodes);
+
 // Create parallel operator for primitive node(has strategy)
-void ExtractInformation(const std::vector<AnfNodePtr> &all_nodes, bool is_training = true);
+void ExtractInformation(const std::vector<AnfNodePtr> &all_nodes);
 
 TensorLayout GetInputLayoutFromCNode(const std::pair<AnfNodePtr, int64_t> &node_pair);
 

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -231,6 +231,9 @@ void ProtoExporter::SetValueToProto(const ValuePtr &val, irpb::ValueProto *value
     type_proto->mutable_tensor_type()->set_elem_type(GetNumberDataType(elem_type));
   } else if (val->isa<Monad>() || val->isa<MonadType>()) {
     value_proto->set_str_val(val->ToString());
+  } else if (val->isa<Complex>()) {
+    value_proto->set_dtype(irpb::DT_TYPE);
+    value_proto->mutable_type_val()->set_data_type(irpb::DT_BASE_COMPLEX);
   } else {
     MS_LOG(WARNING) << "Unsupported type " << val->type_name();
   }
@@ -548,7 +551,7 @@ void DumpIRProto(const FuncGraphPtr &func_graph, const std::string &suffix) {
     return;
   }
   std::string file_path = GetSaveGraphsPathName("ms_output_" + suffix + ".pb");
-  auto realpath = Common::GetRealPath(file_path);
+  auto realpath = Common::CreatePrefixPath(file_path);
   if (!realpath.has_value()) {
     MS_LOG(ERROR) << "Get real path failed, path=" << file_path;
     return;
@@ -558,8 +561,7 @@ void DumpIRProto(const FuncGraphPtr &func_graph, const std::string &suffix) {
   // write to pb file
   std::ofstream ofs(file_path);
   if (!ofs.is_open()) {
-    MS_LOG(ERROR) << "Open file '" << file_path << "' failed!"
-                  << " Errno:" << errno << " ErrInfo:" << strerror(errno);
+    MS_LOG(ERROR) << "Open file '" << file_path << "' failed!" << ErrnoToString(errno);
     return;
   }
   ofs << GetFuncGraphProtoString(func_graph);

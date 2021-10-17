@@ -27,7 +27,7 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_SliceFusion;
 
 namespace mindspore::kernel {
-int SliceInt8CPUKernel::Init() {
+int SliceInt8CPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), 1);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
   auto input = in_tensors_.at(0);
@@ -58,9 +58,9 @@ int SliceInt8CPUKernel::Init() {
 }
 
 int SliceInt8CPUKernel::DoSlice(int task_id) {
-  const int8_t *input_data = reinterpret_cast<const int8_t *>(in_tensors_.at(0)->data_c());
+  const int8_t *input_data = reinterpret_cast<const int8_t *>(in_tensors_.at(0)->data());
   CHECK_NULL_RETURN(input_data);
-  int8_t *output_data = reinterpret_cast<int8_t *>(out_tensors_.at(0)->data_c());
+  int8_t *output_data = reinterpret_cast<int8_t *>(out_tensors_.at(0)->data());
   CHECK_NULL_RETURN(output_data);
 
   auto ret = SliceInt8(input_data, output_data, param_, task_id);
@@ -83,7 +83,6 @@ int SliceInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
 int SliceInt8CPUKernel::Run() {
   // param_ shape info has already been extended to 8d
   auto ret = ParallelLaunch(this->ms_context_, SliceInt8Run, this, op_parameter_->thread_num_);
-
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "SliceInt8Run error, error_code[" << ret << "]";
   }

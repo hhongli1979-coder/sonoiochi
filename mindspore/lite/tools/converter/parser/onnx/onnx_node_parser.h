@@ -59,7 +59,10 @@ class OnnxNodeParser {
 
   static STATUS GetTensorDataFromOnnx(const onnx::TensorProto &onnx_tensor, std::vector<float> *value, int *type);
 
-  const std::string name_;
+  static const void *GetOnnxRawData(const onnx::TensorProto &onnx_const_tensor, TypeId data_type, size_t data_count,
+                                    size_t *data_size);
+
+  const std::string name_{};
 
  private:
   static int64_t opset_version_;

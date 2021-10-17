@@ -39,6 +39,7 @@ class BiasAddGradGpuKernel : public GpuKernel {
         bias_size_(0),
         cudnn_handle_(nullptr),
         cudnn_data_type_(CUDNN_DATA_FLOAT),
+        cudnn_compute_format_(CUDNN_TENSOR_NCHW),
         dy_desc_(nullptr),
         db_desc_(nullptr),
         op_desc_(nullptr) {}
@@ -49,6 +50,9 @@ class BiasAddGradGpuKernel : public GpuKernel {
   const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
+    if (is_null_input_) {
+      return true;
+    }
     T *dy_addr = GetDeviceAddress<T>(inputs, 0);
     T *db_addr = GetDeviceAddress<T>(outputs, 0);
     if (same_dims_) {
@@ -81,6 +85,12 @@ class BiasAddGradGpuKernel : public GpuKernel {
   bool Init(const CNodePtr &kernel_node) override {
     kernel_node_ = kernel_node;
     auto dy_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    is_null_input_ = CHECK_NULL_INPUT(dy_shape);
+    if (is_null_input_) {
+      MS_LOG(WARNING) << "For 'BiasAddGradGpuKernel', input is null";
+      InitSizeLists();
+      return true;
+    }
     cudnn_data_type_ = GetCudnnDataType(TypeIdLabel(AnfAlgo::GetInputDeviceDataType(kernel_node, 0)));
     auto input_device_format = AnfAlgo::GetInputFormat(kernel_node, 0);
     cudnn_compute_format_ = (input_device_format == kOpFormat_NHWC) ? CUDNN_TENSOR_NHWC : CUDNN_TENSOR_NCHW;
@@ -138,7 +148,7 @@ class BiasAddGradGpuKernel : public GpuKernel {
       return;
     }
     if (data_format_ == kOpFormat_NHWC) {
-      size_t required_sharedmem_size = 32 * 33 * sizeof(float);
+      const size_t required_sharedmem_size = 32 * 33 * sizeof(float);
       // nhwc opt implementation performs not so well when bias_size_ <= 6
       if (required_sharedmem_size > SHARED_MEM_PER_BLOCK || bias_size_ <= 6) {
         use_cudnn_ = true;
@@ -204,6 +214,7 @@ class BiasAddGradGpuKernel : public GpuKernel {
 
  private:
   bool same_dims_;
+  bool is_null_input_;
   bool use_cudnn_;
   size_t dy_num_;  // for own implementation
   size_t db_num_;

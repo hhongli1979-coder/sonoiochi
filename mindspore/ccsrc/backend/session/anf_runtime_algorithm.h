@@ -45,17 +45,27 @@ using DeviceAddress = device::DeviceAddress;
 using DeviceAddressPtr = device::DeviceAddressPtr;
 using Address = kernel::Address;
 using AddressPtr = kernel::AddressPtr;
-using KernelWithIndex = std::pair<AnfNodePtr, size_t>;
-struct KernelWithIndexCmp {
-  bool operator()(const KernelWithIndex &key1, const KernelWithIndex &key2) const {
-    if (key1.first != key2.first) {
-      return key1.first < key2.first;
-    }
-    if (key1.second != key2.second) {
-      return key1.second < key2.second;
-    }
-    return false;
-  }
+
+class OpRuntimeInfo {
+ public:
+  OpRuntimeInfo(std::vector<std::string> output_format, std::vector<TypeId> output_type,
+                std::vector<size_t> output_tensor_size)
+      : output_format_(std::move(output_format)),
+        output_type_(std::move(output_type)),
+        output_tensor_size_(std::move(output_tensor_size)) {}
+  ~OpRuntimeInfo() = default;
+
+  // Key for user data.
+  constexpr static char key[] = "OpRuntimeInfo";
+
+  std::string output_format(size_t index) const;
+  TypeId output_type(size_t index) const;
+  size_t output_tensor_size(size_t index) const;
+
+ private:
+  std::vector<std::string> output_format_;
+  std::vector<TypeId> output_type_;
+  std::vector<size_t> output_tensor_size_;
 };
 
 class AnfRuntimeAlgorithm {
@@ -68,7 +78,7 @@ class AnfRuntimeAlgorithm {
   // get input_anf_node's real kernel by recurse
   static KernelWithIndex VisitKernel(const AnfNodePtr &input_anf_node, size_t output_index);
   static KernelWithIndex VisitKernelWithReturnType(const AnfNodePtr &input_anf_node, size_t output_index,
-                                                   bool visit_nop_node = false,
+                                                   bool skip_nop_node = false,
                                                    const std::vector<PrimitivePtr> &return_types = {
                                                      prim::kPrimMakeTuple});
   static std::vector<AnfNodePtr> GetAllOutput(const AnfNodePtr &node,
@@ -255,6 +265,8 @@ class AnfRuntimeAlgorithm {
   static bool IsFeatureMapInput(const AnfNodePtr &node, size_t input_index);
   // get real input index for some tbe ops which input order is different between me and tbe impl
   static size_t GetRealInputIndex(const AnfNodePtr &anf_node, const size_t cur_index);
+  // get me input index for some tbe ops which input order is different between me and tbe impl
+  static size_t GetOriginalInputIndex(const AnfNodePtr &anf_node, const size_t cur_index);
   static bool IsCommunicationOp(const AnfNodePtr &node);
   static bool IsFusedCommunicationOp(const AnfNodePtr &node);
   static bool IsInplaceNode(const AnfNodePtr &node, const string &type);
@@ -264,7 +276,7 @@ class AnfRuntimeAlgorithm {
   static bool IsSwitchCall(const CNodePtr &call_node);
   static bool IsScalarInput(const CNodePtr &cnode, size_t index);
   static bool IsScalarOutput(const CNodePtr &cnode, size_t index);
-  static void ReorderOptimizerExecList(NotNull<std::vector<CNodePtr> *> node_list);
+  static void ReorderExecList(NotNull<std::vector<CNodePtr> *> node_list);
   static void ReorderPosteriorExecList(NotNull<std::vector<CNodePtr> *> node_list);
   // get fix output precision of cnode.
   static TypeId GetCNodeOutputPrecision(const AnfNodePtr &node);
@@ -287,8 +299,9 @@ class AnfRuntimeAlgorithm {
   // Find real input nodes.
   static void GetAllFatherRealNode(const AnfNodePtr &anf_node, std::vector<AnfNodePtr> *result,
                                    std::set<AnfNodePtr> *visited);
-  static void GetAllVisitedCNode(const CNodePtr &cnode, std::vector<AnfNodePtr> *used_kernels);
-  static void InsertMakeTupleForOutput(NotNull<KernelGraphPtr> root_graph);
+  static void GetAllVisitedCNode(const CNodePtr &cnode, std::vector<AnfNodePtr> *used_kernels,
+                                 std::set<AnfNodePtr> *visited);
+  static void InsertMakeTupleForOutput(const NotNull<KernelGraphPtr> &root_graph);
   static AnfNodeIndexSet GetUpdateStateUsers(const FuncGraphManagerPtr &manager, const AnfNodePtr &node);
   // Get node real inputs, skip `MakeTuple`, `TupleGetItem`, `Depend`, `Load`, `UpdateState` etc.
   static void GetRealInputs(const AnfNodePtr &anf_node, std::vector<session::KernelWithIndex> *inputs);

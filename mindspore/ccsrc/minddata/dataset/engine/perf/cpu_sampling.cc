@@ -264,7 +264,7 @@ Status OperatorCpu::Collect(const ExecutionTree *tree) {
     for (auto iter = tree->begin(); iter != tree->end(); ++iter) {
       id_count_++;
       op_name_[iter->id()] = iter->NameWithID();
-      op_parallel_workers_[iter->id()] = iter->num_workers();
+      op_parallel_workers_[iter->id()] = iter->NumWorkers();
     }
 #if defined(USING_LINUX)
     cpu_processor_num_ = get_nprocs_conf();
@@ -653,7 +653,7 @@ Status CpuSampling::SaveToFile() {
 }
 
 Status CpuSampling::Init(const std::string &dir_path, const std::string &device_id) {
-  file_path_ = (Path(dir_path) / Path("minddata_cpu_utilization_" + device_id + ".json")).toString();
+  file_path_ = (Path(dir_path) / Path("minddata_cpu_utilization_" + device_id + ".json")).ToString();
   std::shared_ptr<DeviceCpu> device_cpu = std::make_shared<DeviceCpu>();
   std::shared_ptr<OperatorCpu> operator_cpu = std::make_shared<OperatorCpu>();
   std::shared_ptr<ProcessCpu> process_cpu = std::make_shared<ProcessCpu>();

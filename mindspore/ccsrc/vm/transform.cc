@@ -32,7 +32,7 @@
 #include "utils/ms_context.h"
 #include "debug/trace.h"
 #include "debug/anf_ir_dump.h"
-#if (ENABLE_CPU && !_WIN32)
+#if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/ps_context.h"
 #endif
 
@@ -262,6 +262,7 @@ InstSet CompileGraph::Run(const FuncGraphPtr &graph) {
 
   Reset();
   PushParameters(graph);
+
   int64_t param_height = height_;
   MS_EXCEPTION_IF_NULL(graph->get_return());
   MS_LOG(DEBUG) << "'param_height': " << height_ << " to split graph: " << graph->get_return()->DebugString(true);
@@ -375,6 +376,9 @@ int64_t CompileGraph::AddCall(const FuncGraphPtr &graph, const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(node);
   auto inputs = node->inputs();
+  if (inputs.empty()) {
+    MS_LOG(EXCEPTION) << "The node->inputs() is empty.";
+  }
   AnfNodePtr fn = inputs[0];
   (void)Ref(fn);
   size_t size = inputs.size();
@@ -581,8 +585,13 @@ BackendPtr CreateBackend() {
         backend->set_is_multi_graph_sink(false);
         context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, false);
       } else {
-        auto single_op = std::getenv(kAttrGraphOpRun);
-        if (single_op && std::string(single_op) == "1") {
+        auto single_op = common::GetEnv(kGraphOpRun);
+        if (single_op == "1") {
+          context_ptr->set_param<bool>(MS_CTX_ENABLE_TASK_SINK, false);
+        }
+        auto enable_mem_scheduler = common::GetEnv(kEnableMemScheduler);
+        if (enable_mem_scheduler == "1") {
+          context_ptr->set_param<bool>(MS_CTX_ENABLE_MEM_SCHEDULER, true);
           context_ptr->set_param<bool>(MS_CTX_ENABLE_TASK_SINK, false);
         }
       }
@@ -609,7 +618,7 @@ void SetMindRTEnable() {
   return;
 #endif
 
-#if (ENABLE_CPU && !_WIN32)
+#if ((defined ENABLE_CPU) && (!defined _WIN32))
   if (ps::PSContext::instance()->is_ps_mode()) {
     return;
   }

@@ -63,6 +63,10 @@ int TrainSession::Init(InnerContext *context, const TrainCfg *train_cfg) {
     }
     cfg_ = *train_cfg;
   }
+  if (context == nullptr) {
+    MS_LOG(ERROR) << "context cannot be nullptr";
+    return RET_NULL_PTR;
+  }
   allocator_ = context->allocator;
   return lite::LiteSession::Init(context);
 }
@@ -294,13 +298,13 @@ void TrainSession::RestoreTensorData() {
     MS_ASSERT(restored_tensor != nullptr);
 
     bool own_data = restored_tensor->own_data();
-    if (origin_tensor->data_c() == nullptr) {
+    if (origin_tensor->data() == nullptr) {
       restored_tensor->FreeData();
     } else {
       origin_tensor->FreeData();
     }
     origin_tensor->set_data_type(restored_tensor->data_type());
-    origin_tensor->set_data(restored_tensor->data_c());
+    origin_tensor->set_data(restored_tensor->data());
     origin_tensor->set_own_data(own_data);
   }
 }
@@ -732,7 +736,8 @@ int TrainSession::SetOptimizerParams(const std::vector<tensor::MSTensor *> &para
       }
     }
     if (!found) {
-      MS_LOG(ERROR) << "Tensor name " << param->tensor_name() << " is not a valid name.";
+      MS_LOG(ERROR) << "Tensor " << param->tensor_name() << " with " << param->ElementsNum() << " elelmts and type "
+                    << param->data_type() << " is not a valid params tensor";
       return RET_ERROR;
     }
   }
@@ -740,17 +745,17 @@ int TrainSession::SetOptimizerParams(const std::vector<tensor::MSTensor *> &para
 }
 
 std::vector<tensor::MSTensor *> TrainSession::GetGradients() const {
-  std::vector<tensor::MSTensor *> params;
+  std::vector<tensor::MSTensor *> gradients;
   for (auto kernel : this->train_kernels_) {
     if (IsOptimizer(kernel)) {
       auto optimizer = static_cast<kernel::OptimizerKernel *>(kernel->kernel());
       auto kernelGradint = optimizer->GetGradients();
       if (kernelGradint != nullptr) {
-        params.push_back(kernelGradint);
+        gradients.push_back(kernelGradint);
       }
     }
   }
-  return params;
+  return gradients;
 }
 
 int TrainSession::ApplyGradients(const std::vector<tensor::MSTensor *> &gradients) {
@@ -797,6 +802,9 @@ int TrainSession::ApplyGradients(const std::vector<tensor::MSTensor *> &gradient
         return ret;
       }
     }
+  }
+  for (size_t ix = 0; ix < current_gradients.size(); ix++) {
+    delete current_gradients[ix];
   }
   return RET_OK;
 }
@@ -1028,6 +1036,13 @@ int TrainSession::Export(const std::string &file_name, ModelType model_type, Qua
     MS_LOG(ERROR) << "cannot export Network";
     return status;
   }
+  if (model_type == MT_INFERENCE) {
+    status = texport.TrainModelFusion();
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "TrainModelFusion failed.";
+      return status;
+    }
+  }
   status = texport.SaveToFile();
   if (status != RET_OK) {
     MS_LOG(ERROR) << "failed to save to " << file_name;
@@ -1075,13 +1090,17 @@ int TrainSession::UpdateFeatureMaps(const std::vector<tensor::MSTensor *> &featu
 
 session::LiteSession *session::TrainSession::CreateTrainSession(const std::string &fn, const lite::Context *context,
                                                                 bool train_mode, const lite::TrainCfg *cfg) {
+  if (context == nullptr) {
+    MS_LOG(ERROR) << "context cannot be nullptr";
+    return nullptr;
+  }
   auto session = std::make_unique<lite::TrainSession>();
   if (session == nullptr) {
     MS_LOG(ERROR) << "create session failed";
     return nullptr;
   }
   if (context->allocator == nullptr) {
-    const_cast<lite::Context *>(context)->allocator = std::shared_ptr<Allocator>(new (std::nothrow) StaticAllocator());
+    const_cast<lite::Context *>(context)->allocator = std::make_shared<StaticAllocator>();
     if (context->allocator == nullptr) {
       MS_LOG(ERROR) << " cannot convert to static allocation";
     }

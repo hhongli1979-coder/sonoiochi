@@ -27,6 +27,10 @@
 
 namespace mindspore {
 namespace lite {
+namespace {
+constexpr int kMinSize = 0;
+constexpr int kMaxSize = 65535;
+}  // namespace
 int PreprocessParser::ParseInputType(const std::string &input_type_str, preprocess::InputType *input_type) {
   if (input_type_str == "IMAGE") {
     (*input_type) = preprocess::IMAGE;
@@ -56,7 +60,7 @@ int PreprocessParser::ParsePreprocess(const DataPreProcessString &data_pre_proce
       MS_LOG(ERROR) << "calibrate_size should be a valid number.";
       return RET_INPUT_PARAM_INVALID;
     }
-    if (data_pre_process->calibrate_size < 0) {
+    if (data_pre_process->calibrate_size < kMinSize) {
       MS_LOG(ERROR) << "calibrate_size must larger 0.";
       return RET_INPUT_PARAM_INVALID;
     }
@@ -121,62 +125,20 @@ int PreprocessParser::ParseCalibratePath(const std::string &str, std::map<std::s
 
 int PreprocessParser::ParseImagePreProcess(const DataPreProcessString &data_pre_process_str,
                                            preprocess::ImagePreProcessParam *image_pre_process) {
-  if (!data_pre_process_str.resize_width.empty()) {
-    if (!ConvertIntNum(data_pre_process_str.resize_width, &image_pre_process->resize_width)) {
-      MS_LOG(ERROR) << "resize_width should be a valid number.";
-      return RET_INPUT_PARAM_INVALID;
-    }
-    if (image_pre_process->resize_width <= 0) {
-      MS_LOG(ERROR) << "resize_width must be > 0";
-      return RET_INPUT_PARAM_INVALID;
-    }
+  auto ret = ParseImageNormalize(data_pre_process_str, image_pre_process);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Parse image normalize failed.";
+    return ret;
   }
-  if (!data_pre_process_str.resize_height.empty()) {
-    if (!ConvertIntNum(data_pre_process_str.resize_height, &image_pre_process->resize_height)) {
-      MS_LOG(ERROR) << "resize_width should be a valid number.";
-      return RET_INPUT_PARAM_INVALID;
-    }
-    if (image_pre_process->resize_height <= 0) {
-      MS_LOG(ERROR) << "resize_height must be > 0";
-      return RET_INPUT_PARAM_INVALID;
-    }
+  ret = ParseImageCenterCrop(data_pre_process_str, image_pre_process);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Parse image center crop failed.";
+    return ret;
   }
-
-  if (!data_pre_process_str.resize_method.empty()) {
-    image_pre_process->resize_method = preprocess::ConvertResizeMethod(data_pre_process_str.resize_method);
-  }
-
-  if (!data_pre_process_str.normalize_mean.empty() &&
-      !ConvertDoubleVector(data_pre_process_str.normalize_mean, &image_pre_process->normalize_mean)) {
-    MS_LOG(ERROR) << "Convert normalize_mean failed.";
-    return RET_INPUT_PARAM_INVALID;
-  }
-
-  if (!data_pre_process_str.normalize_std.empty() &&
-      !ConvertDoubleVector(data_pre_process_str.normalize_std, &image_pre_process->normalize_std)) {
-    MS_LOG(ERROR) << "Convert normalize_std failed.";
-    return RET_INPUT_PARAM_INVALID;
-  }
-
-  if (!data_pre_process_str.center_crop_width.empty()) {
-    if (!ConvertIntNum(data_pre_process_str.center_crop_width, &image_pre_process->center_crop_width)) {
-      MS_LOG(ERROR) << "center_crop_width should be a valid number.";
-      return RET_INPUT_PARAM_INVALID;
-    }
-    if (image_pre_process->center_crop_width <= 0) {
-      MS_LOG(ERROR) << "center_crop_width must be > 0";
-      return RET_INPUT_PARAM_INVALID;
-    }
-  }
-  if (!data_pre_process_str.center_crop_height.empty()) {
-    if (!ConvertIntNum(data_pre_process_str.center_crop_height, &image_pre_process->center_crop_height)) {
-      MS_LOG(ERROR) << "center_crop_height should be a valid number.";
-      return RET_INPUT_PARAM_INVALID;
-    }
-    if (image_pre_process->center_crop_height <= 0) {
-      MS_LOG(ERROR) << "center_crop_height must be > 0";
-      return RET_INPUT_PARAM_INVALID;
-    }
+  ret = ParseImageResize(data_pre_process_str, image_pre_process);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Parse image resize failed.";
+    return ret;
   }
   return RET_OK;
 }
@@ -232,13 +194,87 @@ int PreprocessParser::CollectCalibInputs(const std::map<std::string, std::string
       image_dir = readdir(root);
     }
     closedir(root);
+    auto &cur_inputs = inputs->at(image_path.first);
+    std::sort(cur_inputs.begin(), cur_inputs.end());
     if (count != limited_count) {
-      MS_LOG(ERROR) << " data path: " << image_path << " data count:" << count << " < limited_count:" << limited_count;
+      MS_LOG(ERROR) << " data path: " << image_path.second << " data count:" << count
+                    << " < limited_count:" << limited_count;
       return RET_ERROR;
     }
   }
   return RET_OK;
 }
+int PreprocessParser::ParseImageNormalize(const DataPreProcessString &data_pre_process_str,
+                                          preprocess::ImagePreProcessParam *image_pre_process) {
+  if (!data_pre_process_str.normalize_mean.empty() &&
+      !ConvertDoubleVector(data_pre_process_str.normalize_mean, &image_pre_process->normalize_mean)) {
+    MS_LOG(ERROR) << "Convert normalize_mean failed.";
+    return RET_INPUT_PARAM_INVALID;
+  }
 
+  if (!data_pre_process_str.normalize_std.empty() &&
+      !ConvertDoubleVector(data_pre_process_str.normalize_std, &image_pre_process->normalize_std)) {
+    MS_LOG(ERROR) << "Convert normalize_std failed.";
+    return RET_INPUT_PARAM_INVALID;
+  }
+
+  return RET_OK;
+}
+int PreprocessParser::ParseImageResize(const DataPreProcessString &data_pre_process_str,
+                                       preprocess::ImagePreProcessParam *image_pre_process) {
+  if (!data_pre_process_str.resize_width.empty()) {
+    if (!ConvertIntNum(data_pre_process_str.resize_width, &image_pre_process->resize_width)) {
+      MS_LOG(ERROR) << "resize_width should be a valid number.";
+      return RET_INPUT_PARAM_INVALID;
+    }
+    if (image_pre_process->resize_width <= kMinSize || image_pre_process->resize_width > kMaxSize) {
+      MS_LOG(ERROR) << "resize_width must be in [1, 65535].";
+      return RET_INPUT_PARAM_INVALID;
+    }
+  }
+  if (!data_pre_process_str.resize_height.empty()) {
+    if (!ConvertIntNum(data_pre_process_str.resize_height, &image_pre_process->resize_height)) {
+      MS_LOG(ERROR) << "resize_width should be a valid number.";
+      return RET_INPUT_PARAM_INVALID;
+    }
+    if (image_pre_process->resize_height <= kMinSize || image_pre_process->resize_height > kMaxSize) {
+      MS_LOG(ERROR) << "resize_height must be in [1, 65535].";
+      return RET_INPUT_PARAM_INVALID;
+    }
+  }
+
+  if (!data_pre_process_str.resize_method.empty()) {
+    image_pre_process->resize_method = preprocess::ConvertResizeMethod(data_pre_process_str.resize_method);
+    if (image_pre_process->resize_method == cv::INTER_MAX) {
+      MS_LOG(ERROR) << "INPUT ILLEGAL: resize_method must be NEAREST|LINEAR|CUBIC.";
+      return RET_INPUT_PARAM_INVALID;
+    }
+  }
+  return RET_OK;
+}
+int PreprocessParser::ParseImageCenterCrop(const DataPreProcessString &data_pre_process_str,
+                                           preprocess::ImagePreProcessParam *image_pre_process) {
+  if (!data_pre_process_str.center_crop_width.empty()) {
+    if (!ConvertIntNum(data_pre_process_str.center_crop_width, &image_pre_process->center_crop_width)) {
+      MS_LOG(ERROR) << "center_crop_width should be a valid number.";
+      return RET_INPUT_PARAM_INVALID;
+    }
+    if (image_pre_process->center_crop_width <= kMinSize || image_pre_process->center_crop_width > kMaxSize) {
+      MS_LOG(ERROR) << "center_crop_width must be in [1, 65535].";
+      return RET_INPUT_PARAM_INVALID;
+    }
+  }
+  if (!data_pre_process_str.center_crop_height.empty()) {
+    if (!ConvertIntNum(data_pre_process_str.center_crop_height, &image_pre_process->center_crop_height)) {
+      MS_LOG(ERROR) << "center_crop_height should be a valid number.";
+      return RET_INPUT_PARAM_INVALID;
+    }
+    if (image_pre_process->center_crop_height <= kMinSize || image_pre_process->center_crop_height > kMaxSize) {
+      MS_LOG(ERROR) << "center_crop_height must be in [1, 65535].";
+      return RET_INPUT_PARAM_INVALID;
+    }
+  }
+  return RET_OK;
+}
 }  // namespace lite
 }  // namespace mindspore

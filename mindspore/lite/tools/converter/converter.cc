@@ -36,6 +36,7 @@ namespace mindspore {
 namespace lite {
 namespace {
 void InitConverterParameters(const converter::Flags &flag, converter::ConverterParameters *converter_parameters) {
+  MS_ASSERT(converter_parameters != nullptr);
   converter_parameters->fmk = flag.fmk;
   converter_parameters->model_file = flag.modelFile;
   converter_parameters->weight_file = flag.weightFile;
@@ -43,16 +44,13 @@ void InitConverterParameters(const converter::Flags &flag, converter::ConverterP
 }  // namespace
 
 FuncGraphPtr Converter::BuildFuncGraph(const converter::Flags &flag) {
-  FuncGraphPtr func_graph = nullptr;
+  api::FuncGraphPtr func_graph_base = nullptr;
   if (flag.fmk == converter::FmkType::kFmkTypeMs) {
 #ifdef SUPPORT_TRAIN
     kernel::PopulateTrainParameters();
 #endif
     MindsporeImporter ms_import;
-    func_graph = ms_import.ImportMindIR(flag);
-    if (func_graph == nullptr) {
-      return nullptr;
-    }
+    func_graph_base = ms_import.ImportMindIR(flag);
   } else {
     model_parser_ = registry::ModelParserRegistry::GetModelParser(flag.fmk);
     if (model_parser_ == nullptr) {
@@ -60,11 +58,16 @@ FuncGraphPtr Converter::BuildFuncGraph(const converter::Flags &flag) {
     }
     converter::ConverterParameters converter_parameters;
     InitConverterParameters(flag, &converter_parameters);
-    func_graph = model_parser_->Parse(converter_parameters);
+    func_graph_base = model_parser_->Parse(converter_parameters);
   }
-  if (func_graph == nullptr) {
+  if (func_graph_base == nullptr) {
     MS_LOG(ERROR) << "Get funcGraph failed for fmk: " << flag.fmkIn;
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_NOT_SUPPORT);
+    return nullptr;
+  }
+  auto func_graph = std::dynamic_pointer_cast<FuncGraph>(func_graph_base);
+  if (func_graph == nullptr) {
+    MS_LOG(ERROR) << "func graph is invalid.";
     return nullptr;
   }
   if (UpdateFuncGraphInputsAndOutputsDtype(func_graph) != RET_OK) {
@@ -79,6 +82,8 @@ schema::MetaGraphT *Converter::Convert(const std::unique_ptr<converter::Flags> &
     MS_LOG(ERROR) << "Input flag is nullptr";
     return nullptr;
   }
+  MS_CHECK_TRUE_MSG(funcgraph_transform_ != nullptr, nullptr, "funcgraph_transform init failed");
+  MS_CHECK_TRUE_MSG(metagraph_transform_ != nullptr, nullptr, "metagraph_transform_ init failed");
 
   // load plugin
   static std::vector<std::shared_ptr<DynamicLibraryLoader>> dl_loaders;
@@ -121,12 +126,19 @@ schema::MetaGraphT *Converter::Convert(const std::unique_ptr<converter::Flags> &
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Transform meta graph failed " << status;
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
+    delete meta_graph;
     return nullptr;
   }
 
   // set output tensor names to the original names, the output_names is null in nnie converter.
-  auto output_names = ConverterContext::GetInstance()->GetGraphOutputTensorNames();
-  MS_ASSERT(output_names.size() == meta_graphT->outputIndex.size());
+  auto output_names = ConverterInnerContext::GetInstance()->GetGraphOutputTensorNames();
+  if (output_names.size() > meta_graph->outputIndex.size()) {
+    MS_LOG(ERROR) << "the num of setting output_names is greater than actual, " << output_names.size() << " > "
+                  << meta_graph->outputIndex.size() << ".";
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
+    delete meta_graph;
+    return nullptr;
+  }
   for (size_t idx = 0; idx < output_names.size(); idx++) {
     auto &tensor = meta_graph->allTensors.at(meta_graph->outputIndex.at(idx));
     tensor->name = output_names.at(idx);

@@ -28,7 +28,7 @@ using mindspore::lite::RET_NULL_PTR;
 using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
-int ConvolutionSWCPUKernel::Init() {
+int ConvolutionSWCPUKernel::Prepare() {
   oc_tile_ = C8NUM;
   oc_res_ = conv_param_->output_channel_ % oc_tile_;
   if (conv_param_->kernel_h_ == 1 && conv_param_->kernel_w_ == 1) {
@@ -56,6 +56,10 @@ int ConvolutionSWCPUKernel::Init() {
   if (!InferShapeDone()) {
     return RET_OK;
   }
+  // is not 1x1 conv
+  if (!(conv_param_->kernel_h_ == 1 && conv_param_->kernel_w_ == 1)) {
+    conv_param_->out_format_ = out_tensors_[0]->format();
+  }
   return ReSize();
 }
 
@@ -71,9 +75,9 @@ int ConvolutionSWCPUKernel::ReSize() {
     slidingWindow_param_ = nullptr;
   }
 
-  ret = ConvolutionBaseCPUKernel::Init();
+  ret = ConvolutionBaseCPUKernel::Prepare();
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "ConvolutionBase init failed.";
+    MS_LOG(ERROR) << "ConvolutionBase prepare failed.";
     return RET_ERROR;
   }
   // init sliding window param
@@ -149,11 +153,6 @@ int ConvolutionSWCPUKernel::InitTmpBuffer() {
 }
 
 int ConvolutionSWCPUKernel::Run() {
-  auto prepare_ret = Prepare();
-  if (prepare_ret != RET_OK) {
-    MS_LOG(ERROR) << "Prepare fail!ret: " << prepare_ret;
-    return prepare_ret;
-  }
   auto ret = InitTmpBuffer();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "InitTmpBuffer error!";
@@ -188,7 +187,7 @@ void ConvolutionSWCPUKernel::PackWeight() {
   int kernel_h = filter_tensor->Height();
   int kernel_w = filter_tensor->Width();
   int oc_block_num = UP_DIV(output_channel, oc_tile_);
-  void *origin_weight = (op_parameter_->is_train_session_) ? filter_tensor->data_c() : origin_weight_;
+  void *origin_weight = (op_parameter_->is_train_session_) ? filter_tensor->data() : origin_weight_;
   MS_ASSERT(origin_weight != nullptr);
   PackNHWCToNXHWCXFp32(kernel_h, kernel_w, output_channel, oc_block_num, input_channel,
                        reinterpret_cast<float *>(packed_weight_), reinterpret_cast<float *>(origin_weight));

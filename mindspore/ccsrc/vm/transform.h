@@ -53,14 +53,14 @@ class CompileGraph {
  public:
   explicit CompileGraph(const BackendPtr &backend, const std::vector<PrimitivePtr> &cut_list = nonlinear_ops);
 
-  ~CompileGraph() = default;
+  virtual ~CompileGraph() = default;
 
   InstSet Run(const FuncGraphPtr &func_graph);
   bool IsCut(const AnfNodePtr &node);
   void Push(const AnfNodePtr &node);
   void Tie(const AnfNodePtr &n1, const AnfNodePtr &n2) { slots_[n2] = slots_[n1]; }
   void Ret(int64_t nargs);
-  int64_t Ref(const AnfNodePtr &node);
+  virtual int64_t Ref(const AnfNodePtr &node);
 
   void set_height(int64_t h) {
     height_ = h;
@@ -76,22 +76,22 @@ class CompileGraph {
     inst_.clear();
   }
 
- private:
-  void PushParameters(const FuncGraphPtr &func_graph);
+ protected:
+  virtual void PushParameters(const FuncGraphPtr &func_graph);
   bool Compile(const FuncGraphPtr &func_graph);
   int64_t LinConvert(const FuncGraphPtr &func_graph, const GraphSegmentPtr &segment, const std::string &target = "");
   int64_t InterpretNode(const FuncGraphPtr &func_graph, const CNodePtr &node);
-  int64_t AddCall(const FuncGraphPtr &graph, const CNodePtr &node);
+  virtual int64_t AddCall(const FuncGraphPtr &graph, const CNodePtr &node);
   void AddPadStack(int64_t param_height);
   void AddTailCall(const AnfNodePtr &fn, size_t size);
-  void AddPartial(const CNodePtr &node);
+  virtual void AddPartial(const CNodePtr &node);
   void AddMakeTuple(const CNodePtr &node);
   void AddSwitch(const CNodePtr &node);
   void AddSwitchLayer(const CNodePtr &node);
   void AddReturn(const CNodePtr &node);
   void AddPrimitive(const CNodePtr &node, const PrimitivePtr &prim);
-  void AddInput(const AnfNodePtr &node);
-  void AddExternal(const LinConvertResult &result);
+  virtual void AddInput(const AnfNodePtr &node);
+  virtual void AddExternal(const LinConvertResult &result);
   void AddInst(const Instruction &inst, const int64_t &arg);
   void AddInst(const Instruction &inst, const ValuePtr &arg);
   void AddInst(const Instruction &inst, const VectorRef &args);
@@ -114,7 +114,7 @@ class CompileGraphs {
  public:
   explicit CompileGraphs(const BackendPtr &backend, const std::vector<PrimitivePtr> &cut_list = nonlinear_ops);
 
-  ~CompileGraphs() = default;
+  virtual ~CompileGraphs() = default;
 
   void Reset() {
     insts_.clear();
@@ -125,7 +125,7 @@ class CompileGraphs {
   FinalVMPtr Link();
   FinalVMPtr CompileAndLink(const FuncGraphPtr &func_graph);
 
- private:
+ protected:
   InstSet insts_;
   std::unordered_map<FuncGraphPtr, int64_t> mapping_;
   CompileGraphPtr transform_;

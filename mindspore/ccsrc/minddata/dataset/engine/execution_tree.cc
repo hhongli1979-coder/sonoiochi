@@ -19,8 +19,10 @@
 #include <limits>
 #include "minddata/dataset/engine/datasetops/dataset_op.h"
 #include "minddata/dataset/engine/datasetops/device_queue_op.h"
+#ifndef ENABLE_SECURITY
 #include "minddata/dataset/engine/perf/profiling.h"
 #include "minddata/dataset/engine/perf/monitor.h"
+#endif
 #if defined(ENABLE_GPUQUE) || defined(ENABLE_TDTQUE)
 #include "minddata/dataset/util/numa_interface.h"
 #endif
@@ -29,9 +31,16 @@
 namespace mindspore {
 namespace dataset {
 // Constructor
-ExecutionTree::ExecutionTree() : id_count_(0), tree_state_(kDeTStateInit) {
+ExecutionTree::ExecutionTree(bool make_prof_mgr) : id_count_(0), tree_state_(kDeTStateInit) {
   tg_ = std::make_unique<TaskGroup>();
-  profiling_manager_ = std::make_unique<ProfilingManager>(this);
+  root_ = nullptr;
+  prepare_flags_ = 0;
+#ifndef ENABLE_SECURITY
+  // Check if should make ProfilingManager
+  if (make_prof_mgr) {
+    profiling_manager_ = std::make_shared<ProfilingManager>(nullptr);
+  }
+#endif
 #if defined(ENABLE_GPUQUE) || defined(ENABLE_TDTQUE)
   std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
   rank_id_ = cfg->rank_id();
@@ -79,7 +88,7 @@ Status ExecutionTree::AssociateNode(const std::shared_ptr<DatasetOp> &op) {
   tree_state_ = kDeTStateBuilding;
 
   // Assign an id to the operator
-  op->set_id(id_count_);
+  op->SetId(id_count_);
   id_count_++;
 
   // Assign our tree into the op so that each op has a link back to the tree
@@ -167,7 +176,7 @@ Status ExecutionTree::Launch() {
 #endif
   int32_t thread_num = get_nprocs();
   if (thread_num == 0) {
-    std::string err_msg = "Invalid thread number.";
+    std::string err_msg = "Invalid thread number, got 0.";
     RETURN_STATUS_UNEXPECTED(err_msg);
   }
   constexpr int32_t max_cv_threads_cnt = 8;
@@ -183,12 +192,14 @@ Status ExecutionTree::Launch() {
   }
 
   // Profiling infrastructures need to be initialized before Op launching
+#ifndef ENABLE_SECURITY
   if (profiling_manager_->IsProfilingEnable()) {
     // Setup profiling manager
-    RETURN_IF_NOT_OK(profiling_manager_->Initialize());
+    RETURN_IF_NOT_OK(profiling_manager_->Initialize(this));
     // Launch Monitor Thread
     RETURN_IF_NOT_OK(profiling_manager_->LaunchMonitor());
   }
+#endif
 
   std::ostringstream ss;
   ss << *this;

@@ -24,7 +24,7 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_ExpFusion;
 
 namespace mindspore::kernel {
-int ExpCPUKernel::Init() {
+int ExpCPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), 1);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
   float log_base = (param_->base_ == -1) ? 1 : logf(param_->base_);
@@ -67,8 +67,8 @@ int ExpRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
 }
 
 int ExpCPUKernel::Run() {
-  input_addr_ = in_tensors_.front()->data_c();
-  output_addr_ = out_tensors_.front()->data_c();
+  input_addr_ = in_tensors_.front()->data();
+  output_addr_ = out_tensors_.front()->data();
   CHECK_NULL_RETURN(input_addr_);
   CHECK_NULL_RETURN(output_addr_);
 

@@ -209,13 +209,13 @@ void Worker::AddEmbeddingTable(const Key &key, const size_t &row_count) {
   embedding_row_cnt_[key] = row_count;
 }
 
-void Worker::InitPSEmbeddingTable(const size_t &key, const std::vector<size_t> &input_shape,
+bool Worker::InitPSEmbeddingTable(const size_t &key, const std::vector<size_t> &input_shape,
                                   const std::vector<size_t> &indices_shape, const std::vector<size_t> &output_shape,
                                   const ParamInitInfoMessage &info) {
   bool has_init = IsKeyInit(key);
   if (has_init) {
     MS_LOG(DEBUG) << "The key embedding table of key " << key << " is initialized.";
-    return;
+    return true;
   }
 
   EmbeddingTableMeta embedding_table_meta;
@@ -232,10 +232,10 @@ void Worker::InitPSEmbeddingTable(const size_t &key, const std::vector<size_t> &
   int ret = memcpy_s(res.get(), dest_size, kv_data.data(), kv_data.length());
   if (ret != 0) {
     MS_LOG(ERROR) << "memcpy_s error, errorno(" << ret << ")";
-    return;
+    return false;
   }
 
-  worker_node_.Broadcast(core::NodeRole::SERVER, res, kv_data.length(), kInitEmbeddingsCmd);
+  return worker_node_.Broadcast(core::NodeRole::SERVER, res, kv_data.length(), kInitEmbeddingsCmd);
 }
 
 void Worker::InitPSParamAndOptim(const AnfNodePtr &input_node, const tensor::TensorPtr &tensor) {
@@ -277,7 +277,7 @@ void Worker::InitPSParamAndOptim(const AnfNodePtr &input_node, const tensor::Ten
   }
 }
 
-void Worker::DoPSEmbeddingLookup(const Key &key, const std::vector<int> &lookup_ids, std::vector<float> *lookup_result,
+bool Worker::DoPSEmbeddingLookup(const Key &key, const std::vector<int> &lookup_ids, std::vector<float> *lookup_result,
                                  int64_t cmd) {
   MS_EXCEPTION_IF_NULL(lookup_result);
   EmbeddingTableLookup embedding_table_lookup;
@@ -299,7 +299,7 @@ void Worker::DoPSEmbeddingLookup(const Key &key, const std::vector<int> &lookup_
       int ret = memcpy_s(res.get(), dest_size, kv_data.data(), kv_data.length());
       if (ret != 0) {
         MS_LOG(ERROR) << "memcpy_s error, errorno(" << ret << ")";
-        return;
+        return false;
       }
       data.push_back(res);
       sizes.push_back(kv_data.length());
@@ -307,8 +307,9 @@ void Worker::DoPSEmbeddingLookup(const Key &key, const std::vector<int> &lookup_
   }
 
   std::vector<VectorPtr> resp;
-  if (!worker_node_.Send(core::NodeRole::SERVER, rank_ids, data, sizes, cmd, &resp)) {
+  if (!worker_node_.Send(core::NodeRole::SERVER, rank_ids, data, sizes, LongToInt(cmd), &resp)) {
     MS_LOG(ERROR) << "Worker send failed!";
+    return false;
   }
   int64_t single_id_len = SizeToLong(lookup_result->size() / lookup_ids.size());
   std::unordered_map<Key, std::shared_ptr<std::pair<float *, int64_t>>> id_addr_map;
@@ -357,14 +358,15 @@ void Worker::DoPSEmbeddingLookup(const Key &key, const std::vector<int> &lookup_
     MS_EXCEPTION_IF_NULL(src_data);
     auto mem_ret = memcpy_s(dst_data, dst_size, src_data, src_size);
     if (mem_ret != 0) {
-      MS_LOG(EXCEPTION) << "memcpy_s error, errorno(" << mem_ret << ")";
-      return;
+      MS_LOG(ERROR) << "memcpy_s error, errorno(" << mem_ret << ")";
+      return false;
     }
     offset += single_id_len;
   }
+  return true;
 }
 
-void Worker::UpdateEmbeddingTable(const std::vector<Key> &keys, const std::vector<int> &lookup_ids,
+bool Worker::UpdateEmbeddingTable(const std::vector<Key> &keys, const std::vector<int> &lookup_ids,
                                   const std::vector<float> &vals) {
   KVMessage kvs;
   *kvs.mutable_keys() = {keys.begin(), keys.end()};
@@ -385,13 +387,13 @@ void Worker::UpdateEmbeddingTable(const std::vector<Key> &keys, const std::vecto
       int ret = memcpy_s(res.get(), dest_size, kv_data.data(), kv_data.length());
       if (ret != 0) {
         MS_LOG(ERROR) << "memcpy_s error, errorno(" << ret << ")";
-        return;
+        return false;
       }
       data.push_back(res);
       sizes.push_back(kv_data.length());
     }
   }
-  worker_node_.Send(core::NodeRole::SERVER, rank_ids, data, sizes, kUpdateEmbeddingsCmd);
+  return worker_node_.Send(core::NodeRole::SERVER, rank_ids, data, sizes, LongToInt(kUpdateEmbeddingsCmd));
 }
 
 void Worker::Finalize() {
@@ -844,11 +846,11 @@ void Worker::RoundRobinPartitioner(const KVMessage &send, PartitionKVMessages *p
   for (int i = 0; i < send.keys_size(); i++) {
     param_key = keys[i];
     int64_t server_id = key_to_server_id_[param_key];
-    if (!partition->at(server_id).first) {
-      partition->at(server_id).first = true;
+    if (!partition->at(LongToUlong(server_id)).first) {
+      partition->at(LongToUlong(server_id)).first = true;
     }
 
-    KVMessage &server_kv_pairs = partition->at(server_id).second;
+    KVMessage &server_kv_pairs = partition->at(LongToUlong(server_id)).second;
     server_kv_pairs.add_keys(param_key);
     if (values.empty()) {
       continue;
@@ -865,7 +867,7 @@ void Worker::RoundRobinPartitioner(const KVMessage &send, PartitionKVMessages *p
 }
 
 void Worker::WorkerInitEmbeddingPartitioner(const KVMessage &send, std::vector<std::pair<bool, KVMessage>> *partition,
-                                            const std::map<int64_t, int64_t> &attrs) {
+                                            const std::map<int64_t, int64_t> &) {
   MS_EXCEPTION_IF_NULL(partition);
   partition->resize(LongToSize(server_num_));
   auto keys = send.keys();
@@ -890,8 +892,12 @@ void Worker::UpdateEmbeddingPartitioner(const KVMessage &send, PartitionKVMessag
   MS_EXCEPTION_IF_NULL(partition);
   const float *embedding_vals = send.values().data();
   const uint64_t *lookup_ids = send.len().data();
-  size_t val_size = send.values_size();
-  size_t id_size = send.len_size();
+  size_t val_size = IntToSize(send.values_size());
+  size_t id_size = IntToSize(send.len_size());
+  if (id_size == 0) {
+    MS_LOG(EXCEPTION) << "The id size is 0.";
+    return;
+  }
   size_t embedding_dim = val_size / id_size;
 
   const Key &key = send.keys()[0];

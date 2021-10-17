@@ -289,6 +289,7 @@ bool TagRaiseReduce(const std::shared_ptr<kernel::KernelBuildInfo> &kernel_build
 std::vector<std::shared_ptr<kernel::KernelBuildInfo>> FilterRaisedOrReducePrecisionMatchedKernelInfo(
   const CNodePtr &cnode, const std::vector<std::shared_ptr<kernel::KernelBuildInfo>> &kernel_info_list,
   bool *precision_reduce) {
+  MS_EXCEPTION_IF_NULL(precision_reduce);
   std::vector<std::shared_ptr<kernel::KernelBuildInfo>> filtered_kernel_info_list;
   const std::map<TypeId, TypeId> raise_map = {{kNumberTypeFloat16, kNumberTypeFloat32}};
   const std::map<TypeId, TypeId> reduce_map = {{kNumberTypeInt64, kNumberTypeInt32},
@@ -350,6 +351,7 @@ void SetCastAndWeightFormat(const CNodePtr &kernel_node) {
   auto format = iter->second[next_index];
   auto info_builder =
     std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>(AnfAlgo::GetSelectKernelBuildInfo(kernel_node));
+  MS_EXCEPTION_IF_NULL(info_builder);
   info_builder->SetInputsFormat({format});
   info_builder->SetOutputsFormat({format});
   AnfAlgo::SetSelectKernelBuildInfo(info_builder->Build(), kernel_node.get());
@@ -357,6 +359,7 @@ void SetCastAndWeightFormat(const CNodePtr &kernel_node) {
 
 void SetWeightFormat(const AnfNodePtr &real_input_node, std::vector<string> output_format, const CNodePtr &kernel_node,
                      size_t input_index, bool force_fresh = false) {
+  MS_EXCEPTION_IF_NULL(real_input_node);
   if (real_input_node->isa<CNode>() || AnfAlgo::OutputAddrExist(real_input_node, 0)) {
     return;
   }
@@ -372,12 +375,14 @@ void SetWeightFormat(const AnfNodePtr &real_input_node, std::vector<string> outp
     output_format = {AnfAlgo::GetOutputFormat(real_input_node, 0)};
   }
   auto builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
+  MS_EXCEPTION_IF_NULL(builder);
   // we set special device info of a input tensor.
   auto op_info = kernel::tbe::TbeDynamicShapeUtil::FindOp(AnfAlgo::GetCNodeName(kernel_node), kernel_node);
   if (op_info != nullptr) {
     force_fresh = op_info->is_ref() || force_fresh;
   }
   auto selected_kernel_info = AnfAlgo::GetSelectKernelBuildInfo(kernel_node);
+  MS_EXCEPTION_IF_NULL(selected_kernel_info);
   if (IsValueNode<tensor::Tensor>(real_input_node) &&
       AnfAlgo::GetOutputDeviceDataType(real_input_node, 0) == kTypeUnknown) {
     builder->SetOutputsFormat(output_format);
@@ -403,6 +408,7 @@ bool RefreshCastAndParamWeightFormat(const AnfNodePtr &input_node, const string 
     return false;
   }
   auto cast_node = input_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cast_node);
   if (AnfAlgo::GetCNodeName(cast_node) != prim::kPrimCast->name()) {
     return true;
   }
@@ -414,6 +420,7 @@ bool RefreshCastAndParamWeightFormat(const AnfNodePtr &input_node, const string 
   }
   auto info_builder =
     std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>(AnfAlgo::GetSelectKernelBuildInfo(input_node));
+  MS_EXCEPTION_IF_NULL(info_builder);
   info_builder->SetInputsFormat({format});
   info_builder->SetOutputsFormat({format});
   AnfAlgo::SetSelectKernelBuildInfo(info_builder->Build(), cast_node.get());
@@ -430,9 +437,10 @@ void SetTensorDeviceInfo(const CNodePtr &kernel_node) {
   for (size_t input_index = 0; input_index < input_num; ++input_index) {
     auto input_kernel_node = AnfAlgo::GetInputNode(kernel_node, input_index);
     MS_EXCEPTION_IF_NULL(input_kernel_node);
-    auto input_with_index = AnfAlgo::VisitKernel(input_kernel_node, 0);
+    auto input_with_index = AnfAlgo::VisitKernelWithReturnType(input_kernel_node, 0);
     MS_EXCEPTION_IF_NULL(input_with_index.first);
     auto real_input_node = input_with_index.first;
+    MS_EXCEPTION_IF_NULL(real_input_node);
     if (RefreshCastAndParamWeightFormat(real_input_node, selected_kernel_info->GetInputFormat(input_index))) {
       continue;
     }
@@ -449,6 +457,9 @@ KernelSelectStatus SetMatchedKernelInfo(const CNodePtr &kernel_node,
                                         const std::vector<std::shared_ptr<kernel::KernelBuildInfo>> &kernel_info_list) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   KernelSelectStatus select_status = kNoMatched;
+  if (kernel_info_list.empty()) {
+    return select_status;
+  }
   bool precision_reduce = false;
   std::shared_ptr<kernel::KernelBuildInfo> selected_kernel_info = nullptr;
   // Matched kernel info
@@ -469,7 +480,9 @@ KernelSelectStatus SetMatchedKernelInfo(const CNodePtr &kernel_node,
       select_status = precision_reduce ? kStatusReducePrecision : kStatusRaisePrecision;
     }
   }
-  // Set kernel info to the anfnode
+  // Set kernel build info to node
+  MS_LOG(INFO) << "Current node: " << kernel_node->fullname_with_scope()
+               << " selected: " << selected_kernel_info->ToString();
   AnfAlgo::SetSelectKernelBuildInfo(selected_kernel_info, kernel_node.get());
   // Set format and data type for input tensor.
   if (AnfAlgo::HasNodeAttr(kAttrPynativeNextOpName, kernel_node)) {
@@ -491,24 +504,24 @@ KernelSelectStatus SelectKernelInfo(const CNodePtr &kernel_node, KernelType kern
   }
   kernel::KernelQuery(kernel_node, &kernel_info_list, kernel_type);
   auto select_status = SetMatchedKernelInfo(kernel_node, kernel_info_list);
-  // If aicore not find valid kernel info reloading aicpu kernel info list to find it
+  // If it can node find valid ai_core kernel info, re-find in ai_cpu kernel info
   if (select_status == kNoMatched) {
-    MS_LOG(WARNING) << "The node [" << kernel_node->DebugString()
-                    << "] cannot find valid TBE kernel info, try to get aicpu kernel info";
+    MS_LOG(DEBUG) << "The node [" << kernel_node->fullname_with_scope()
+                  << "] cannot find valid TBE kernel info, try to get ai_cpu kernel info";
     kernel::AICPUQuery(kernel_node, &aicpu_kernel_info_list);
     select_status = SetMatchedKernelInfo(kernel_node, aicpu_kernel_info_list);
     AnfAlgo::SetNodeAttr(kAttrIsAICPUKernel, MakeValue(true), kernel_node);
   }
-  // The kernel info not finded both in the aicpu kernel list & aicore kernel list
+  // The kernel info can not find in ai_cpu kernel lists and ai_core kernel lists
   if (select_status == kNoMatched) {
     std::ostringstream buffer;
     PrintInputAndOutputInferType(buffer, kernel_node);
-    MS_LOG(WARNING) << ">>> Candidates kernel info list:";
+    MS_LOG(WARNING) << ">>> The supported kernel info(input and output data type) candidates list:";
     for (size_t index = 0; index < kernel_info_list.size(); ++index) {
-      MS_LOG(WARNING) << "Kernel [" << index << "] :" << kernel_info_list[index]->ToString();
+      MS_LOG(WARNING) << "Ai_core kernel info [" << index << "] :" << kernel_info_list[index]->ToString();
     }
     for (size_t index = 0; index < aicpu_kernel_info_list.size(); ++index) {
-      MS_LOG(WARNING) << "Kernel [" << (kernel_info_list.size() + index)
+      MS_LOG(WARNING) << "Ai_cpu kernel info [" << (kernel_info_list.size() + index)
                       << "] :" << aicpu_kernel_info_list[index]->ToString();
     }
     if (IsPrimitiveCNode(kernel_node, prim::kPrimLabelSwitch)) {
@@ -518,16 +531,18 @@ KernelSelectStatus SelectKernelInfo(const CNodePtr &kernel_node, KernelType kern
       SetTensorDeviceInfo(kernel_node);
     } else {
       MS_LOG(WARNING) << " <<<";
-      MS_EXCEPTION(TypeError) << "The node [" << kernel_node->DebugString()
-                              << "] cannot find valid kernel info, not supported the type:" << buffer.str()
-                              << ", please refer to the supported dtypes in candidates kernel info list."
-                              << " trace: " << trace::DumpSourceLines(kernel_node);
+      MS_LOG(EXCEPTION) << "Can not find any available operator info for operator ["
+                        << kernel_node->fullname_with_scope()
+                        << "]. Maybe don't supported the data type: " << buffer.str()
+                        << ", or maybe the operator can not supported on current platform.\n Node trace: "
+                        << trace::DumpSourceLines(kernel_node);
     }
   }
   return select_status;
 }
 
 void SetKernelInfo(const CNodePtr &kernel_node, KernelType kernel_type) {
+  MS_EXCEPTION_IF_NULL(kernel_node);
   auto kernel_info = dynamic_cast<device::KernelInfo *>(kernel_node->kernel_info());
   MS_EXCEPTION_IF_NULL(kernel_info);
   auto kernel_build_info = kernel_info->select_kernel_build_info();
@@ -538,6 +553,7 @@ void SetKernelInfo(const CNodePtr &kernel_node, KernelType kernel_type) {
   }
 
   auto builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
+  MS_EXCEPTION_IF_NULL(builder);
   builder->SetOriginDataFormat(kernel_build_info->GetOriginDataFormat());
   builder->SetInputsFormat(kernel_build_info->GetAllInputFormats());
   builder->SetInputsDeviceType(kernel_build_info->GetAllInputDeviceTypes());

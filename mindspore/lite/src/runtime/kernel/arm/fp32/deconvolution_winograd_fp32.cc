@@ -288,7 +288,7 @@ int DeConvolutionWinogradCPUKernel::InitComputeParam() {
 int DeConvolutionWinogradCPUKernel::InitDataParam() {
   auto weight_tensor = in_tensors_.at(kWeightIndex);
   CHECK_NULL_RETURN(weight_tensor);
-  auto nhwc_weight = reinterpret_cast<float *>(weight_tensor->data_c());
+  auto nhwc_weight = reinterpret_cast<float *>(weight_tensor->data());
   if (nhwc_weight == nullptr) {
     MS_LOG(WARNING) << "The weight data is nullptr, will init data parameter in runtime.";
     is_repack_ = true;
@@ -312,12 +312,12 @@ int DeConvolutionWinogradCPUKernel::InitDataParam() {
   }
   memset(bias_data_, 0, deconv_param_->oc_up4_ * sizeof(float));
 
-  if (in_tensors_.size() == 3) {
+  if (in_tensors_.size() == kInputSize2) {
     auto bias_tensor = in_tensors_.at(kBiasIndex);
     CHECK_NULL_RETURN(bias_tensor);
-    CHECK_NULL_RETURN(bias_tensor->data_c());
+    CHECK_NULL_RETURN(bias_tensor->data());
     if (bias_tensor->shape().size() == 1 && bias_tensor->DimensionSize(0) == conv_param_->output_channel_) {
-      memcpy(bias_data_, bias_tensor->data_c(), conv_param_->output_channel_ * sizeof(float));
+      memcpy(bias_data_, bias_tensor->data(), conv_param_->output_channel_ * sizeof(float));
     }
   }
   return RET_OK;
@@ -332,7 +332,7 @@ int DeConvolutionWinogradCPUKernel::ReSize() {
   CHECK_NULL_RETURN(deconv_param_);
 
   FreeResizeBuf();
-  ConvolutionBaseCPUKernel::Init();
+  ConvolutionBaseCPUKernel::Prepare();
   if (!valid_weight_shape_) {
     if (InitComputeParam() != RET_OK) {
       MS_LOG(ERROR) << "InitComputeParam error!";
@@ -354,7 +354,7 @@ int DeConvolutionWinogradCPUKernel::ReSize() {
   return RET_OK;
 }
 
-int DeConvolutionWinogradCPUKernel::Init() {
+int DeConvolutionWinogradCPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
   CHECK_NULL_RETURN(in_tensors_.at(kInputIndex));
@@ -486,8 +486,8 @@ int DeConvolutionWinogradCPUKernel::Run() {
 
   auto input_tensor = in_tensors_.at(kInputIndex);
   auto output_tensor = out_tensors_.at(kOutputIndex);
-  float *src_in = reinterpret_cast<float *>(input_tensor->data_c());
-  float *src_out = reinterpret_cast<float *>(output_tensor->data_c());
+  float *src_in = reinterpret_cast<float *>(input_tensor->data());
+  float *src_out = reinterpret_cast<float *>(output_tensor->data());
   CHECK_NULL_RETURN(src_in);
   CHECK_NULL_RETURN(src_out);
 

@@ -345,7 +345,7 @@ uint64_t AbstractNode::CollectiveSendAsync(const NodeRole &node_role, const uint
   message_meta->set_rank_id(node_info_.rank_id_);
   message_meta->set_role(node_info_.node_role_);
 
-  auto client = GetOrCreateTcpClient(rank_id);
+  auto client = GetOrCreateTcpClient(rank_id, node_role);
   MS_EXCEPTION_IF_NULL(client);
   return SendMessageAsync(client, message_meta, Protos::RAW, data, size);
 }
@@ -390,7 +390,9 @@ bool AbstractNode::CollectiveWait(const std::pair<uint32_t, uint64_t> &request_i
   std::unique_lock<std::mutex> lock(receive_callbacks_mutex_);
   bool res =
     receive_cond_.wait_for(lock, std::chrono::seconds(timeout), [&] { return receive_messages_done_[request_id]; });
-  receive_messages_done_[request_id] = true;
+  if (receive_messages_done_.count(request_id) != 0) {
+    (void)receive_messages_done_.erase(request_id);
+  }
   return res;
 }
 
@@ -578,7 +580,7 @@ void AbstractNode::ProcessHeartbeatResp(const std::shared_ptr<MessageMeta> &meta
     NodeInfo info;
     info.ip_ = it.ip();
     info.node_id_ = it.node_id();
-    info.port_ = it.port();
+    info.port_ = static_cast<uint16_t>(it.port());
     info.node_role_ = it.role();
     info.rank_id_ = it.rank_id();
     info.is_alive = it.is_alive();
@@ -657,7 +659,7 @@ void AbstractNode::ProcessSendMetadata(const std::shared_ptr<TcpConnection> &con
   client_mutex_.lock();
   nodes_address_.clear();
   for (const auto &it : send_meta_message.servers_meta()) {
-    nodes_address_[std::make_pair(NodeRole::SERVER, it.rank_id())] = std::make_pair(it.ip(), it.port());
+    nodes_address_[std::make_pair(it.role(), it.rank_id())] = std::make_pair(it.ip(), it.port());
     MS_LOG(INFO) << "The server ip is:" << it.ip() << ", the port is:" << it.port() << ", the rank id:" << it.rank_id();
   }
   client_mutex_.unlock();
@@ -853,19 +855,22 @@ bool AbstractNode::InitClientToScheduler() {
   return wait_res;
 }
 
-const std::shared_ptr<TcpClient> &AbstractNode::GetOrCreateTcpClient(const uint32_t &rank_id) {
+const std::shared_ptr<TcpClient> &AbstractNode::GetOrCreateTcpClient(const uint32_t &rank_id, const NodeRole &role) {
   std::lock_guard<std::mutex> lock(client_mutex_);
-  if (connected_nodes_.find(rank_id) != connected_nodes_.end()) {
-    return connected_nodes_[rank_id];
+  auto key = std::make_pair(role, rank_id);
+  if (connected_nodes_.find(key) != connected_nodes_.end()) {
+    return connected_nodes_[key];
   } else {
-    if (nodes_address_.find(std::make_pair(NodeRole::SERVER, rank_id)) == nodes_address_.end()) {
+    if (nodes_address_.find(key) == nodes_address_.end()) {
       MS_LOG(EXCEPTION) << "Worker receive nodes info from scheduler failed!";
     }
     if (config_ == nullptr) {
       MS_LOG(EXCEPTION) << "The config is empty.";
     }
-    std::string ip = nodes_address_[std::make_pair(NodeRole::SERVER, rank_id)].first;
-    uint16_t port = nodes_address_[std::make_pair(NodeRole::SERVER, rank_id)].second;
+
+    MS_LOG(INFO) << "Create tcp client for role: " << role << ", rank: " << rank_id;
+    std::string ip = nodes_address_[key].first;
+    uint16_t port = nodes_address_[key].second;
     auto client = std::make_shared<TcpClient>(ip, port, config_.get());
     MS_EXCEPTION_IF_NULL(client);
     client->SetMessageCallback([&](const std::shared_ptr<MessageMeta> &meta, const Protos &protos, const void *data,
@@ -884,8 +889,8 @@ const std::shared_ptr<TcpClient> &AbstractNode::GetOrCreateTcpClient(const uint3
       NotifyMessageArrival(meta);
     });
     client->Init();
-    connected_nodes_[rank_id] = client;
-    return connected_nodes_[rank_id];
+    connected_nodes_[key] = client;
+    return connected_nodes_[key];
   }
 }
 
@@ -993,7 +998,7 @@ void AbstractNode::RunReceiveCallback(const std::shared_ptr<MessageMeta> &meta, 
                 << ", the send request id is:" << meta->request_id() << " the size is:" << size;
   auto it = receive_callbacks_.find(std::make_pair(rank_id, rank_request_id));
   if (it != receive_callbacks_.end()) {
-    if (receive_messages_done_[std::make_pair(rank_id, rank_request_id)] == false) {
+    if (receive_messages_done_.count(std::make_pair(rank_id, rank_request_id)) != 0) {
       if (it->second) {
         it->second();
       }
@@ -1072,8 +1077,8 @@ void AbstractNode::InitNodeInfo(const NodeRole &role) {
 }
 
 void AbstractNode::InitNodeNum() {
-  worker_num_ = PSContext::instance()->cluster_config().initial_worker_num;
-  server_num_ = PSContext::instance()->cluster_config().initial_server_num;
+  worker_num_ = SizeToInt(PSContext::instance()->cluster_config().initial_worker_num);
+  server_num_ = SizeToInt(PSContext::instance()->cluster_config().initial_server_num);
   scheduler_ip_ = PSContext::instance()->cluster_config().scheduler_host;
   scheduler_port_ = PSContext::instance()->cluster_config().scheduler_port;
   MS_LOG(INFO) << "The worker num:" << worker_num_ << ", the server num:" << server_num_

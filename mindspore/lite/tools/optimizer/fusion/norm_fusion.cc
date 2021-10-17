@@ -81,6 +81,26 @@ bool IsReduceNode(const EquivPtr &equiv, const VarPtr &input_prim, const VarPtr 
 }
 }  // namespace
 
+bool NormFusion::Init() const {
+  input_ = std::make_shared<Var>();
+  MS_CHECK_TRUE_RET(input_ != nullptr, false);
+  mean1_ = std::make_shared<Var>();
+  MS_CHECK_TRUE_RET(mean1_ != nullptr, false);
+  mean1_axes_ = std::make_shared<Var>();
+  MS_CHECK_TRUE_RET(mean1_axes_ != nullptr, false);
+  mean2_ = std::make_shared<Var>();
+  MS_CHECK_TRUE_RET(mean2_ != nullptr, false);
+  mean2_axes_ = std::make_shared<Var>();
+  MS_CHECK_TRUE_RET(mean2_axes_ != nullptr, false);
+  gamma_ = std::make_shared<Var>();
+  MS_CHECK_TRUE_RET(gamma_ != nullptr, false);
+  beta_ = std::make_shared<Var>();
+  MS_CHECK_TRUE_RET(beta_ != nullptr, false);
+  epsilon_ = std::make_shared<Var>();
+  MS_CHECK_TRUE_RET(epsilon_ != nullptr, false);
+  return true;
+}
+
 CNodePtr NormFusion::CreateNormNode(const FuncGraphPtr &func_graph, const EquivPtr &equiv,
                                     const schema::PrimitiveType type, float epsilon, int begin_norm_axis,
                                     int begin_params_axis) const {
@@ -134,6 +154,7 @@ bool NormFusion::GetNormTypeAndAxis(const FuncGraphPtr &func_graph, const CNodeP
     return false;
   }
   auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(abstract);
+  MS_CHECK_TRUE_RET(abstract_tensor->BuildShape() != nullptr, false);
   if (!utils::isa<abstract::ShapePtr>(abstract_tensor->BuildShape())) {
     MS_LOG(DEBUG) << "Shape of Abstract should be ShapePtr";
     return false;
@@ -153,6 +174,7 @@ bool NormFusion::GetNormTypeAndAxis(const FuncGraphPtr &func_graph, const CNodeP
       return false;
     }
   }
+  // shape input has 4 dim && mean input has 2 dim and mean is in [1, 2 ,...]
   if (shape_size == 4 && mean_axes.size() == 2 && mean_axes[0] == 1 && mean_axes[1] == 2) {
     if (params_shape.size() == 1 && params_shape.back() == shape.back()) {
       *type = schema::PrimitiveType_InstanceNorm;
@@ -368,7 +390,8 @@ std::map<string, int> NormFusion::ShapeSizeInfer(const FuncGraphPtr &func_graph)
       int in_shape_size = 0;
       if (utils::isa<CNodePtr>(cnode->input(i))) {
         in_shape_size = node_shape_size[cnode->input(i)->fullname_with_scope()];
-        if (prim_type == schema::PrimitiveType_Reshape && i == 2 &&
+        // second input of reshape is shape
+        if (prim_type == schema::PrimitiveType_Reshape && i == THIRD_INPUT &&
             node_shape.find(cnode->input(i)->fullname_with_scope()) != node_shape.end()) {
           in_shape_size = node_shape[cnode->input(i)->fullname_with_scope()].at(0);
         }
@@ -377,7 +400,8 @@ std::map<string, int> NormFusion::ShapeSizeInfer(const FuncGraphPtr &func_graph)
         auto ret = GetTensorInfoFromAbstract(&tensor_info, cnode, i);
         if (ret == RET_OK) {
           in_shape_size = tensor_info->shape().size();
-          if (prim_type == schema::PrimitiveType_Reshape && i == 2) {
+          // second input of reshape is shape
+          if (prim_type == schema::PrimitiveType_Reshape && i == THIRD_INPUT) {
             in_shape_size = tensor_info->shape().at(0);
           }
         }
@@ -435,6 +459,9 @@ const AnfNodePtr NormFusion::Process(const FuncGraphPtr &func_graph, const AnfNo
     return nullptr;
   }
   auto add2_cnode = node->cast<CNodePtr>();
+  if (IsMarkedTrainOp(add2_cnode)) {
+    return nullptr;
+  }
   float epsilon = 0.0f;
   int begin_norm_axis = 0;
   int begin_params_axis = 0;
@@ -460,6 +487,10 @@ const AnfNodePtr NormFusion::Process(const FuncGraphPtr &func_graph, const AnfNo
 }
 
 const BaseRef TfNormFusion::DefinePattern() const {
+  if (!Init()) {
+    MS_LOG(ERROR) << "initial member failed.";
+    return {};
+  }
   VectorRef mean1_ref = VectorRef({mean1_, input_, mean1_axes_});
   auto is_squared_diffference = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimSquaredDifference>);
   MS_CHECK_TRUE_RET(is_squared_diffference != nullptr, {});
@@ -490,6 +521,10 @@ const BaseRef TfNormFusion::DefinePattern() const {
 }
 
 const BaseRef OnnxLayerNormFusion::DefinePattern() const {
+  if (!Init()) {
+    MS_LOG(ERROR) << "initial member failed.";
+    return {};
+  }
   VectorRef mean1_ref = VectorRef({mean1_, input_, mean1_axes_});
   auto is_sub1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimSubFusion>);
   MS_CHECK_TRUE_RET(is_sub1 != nullptr, {});

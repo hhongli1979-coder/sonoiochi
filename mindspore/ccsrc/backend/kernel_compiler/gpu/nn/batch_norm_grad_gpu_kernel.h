@@ -34,7 +34,11 @@ template <typename T>
 class BatchNormGradGpuKernel : public GpuKernel {
  public:
   BatchNormGradGpuKernel()
-      : x_size_(0),
+      : batch_(0),
+        channel_(0),
+        height_(0),
+        width_(0),
+        x_size_(0),
         para_size_(0),
         workspace_size_(0),
         reserve_size_(0),
@@ -146,7 +150,7 @@ class BatchNormGradGpuKernel : public GpuKernel {
     }
     is_null_input_ = CHECK_NULL_INPUT(shape);
     if (is_null_input_) {
-      MS_LOG(WARNING) << "BatchNormGradGpuKernel input is null";
+      MS_LOG(WARNING) << "For 'BatchNormGradGpuKernel', input is null";
       InitSizeLists();
       return true;
     }
