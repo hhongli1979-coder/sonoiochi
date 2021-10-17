@@ -239,17 +239,6 @@ OpParameter *PopulateAvgPoolGradParameter(const void *prim) {
   }
   pooling_param->round_mode_ = RoundMode_No;
   pooling_param->pool_mode_ = PoolMode_AvgPool;
-  switch (value->pad_mode()) {
-    case schema::PadMode_SAME:
-      pooling_param->pad_mode_ = Pad_same;
-      break;
-    case schema::PadMode_VALID:
-      pooling_param->pad_mode_ = Pad_valid;
-      break;
-    default:
-      pooling_param->pad_mode_ = Pad_pad;
-      break;
-  }
   return reinterpret_cast<OpParameter *>(pooling_param);
 }
 
@@ -302,6 +291,17 @@ OpParameter *PopulateConvolutionGradFilterParameter(const void *prim) {
     default:
       break;
   }
+  switch (value->pad_mode()) {
+    case schema::PadMode_SAME:
+      param->pad_mode_ = Pad_same;
+      break;
+    case schema::PadMode_VALID:
+      param->pad_mode_ = Pad_valid;
+      break;
+    default:
+      param->pad_mode_ = Pad_pad;
+      break;
+  }
 
   return reinterpret_cast<OpParameter *>(param);
 }
@@ -337,6 +337,17 @@ OpParameter *PopulateConvolutionGradInputParameter(const void *prim) {
       param->act_type_ = ActType_Relu6;
       break;
     default:
+      break;
+  }
+  switch (value->pad_mode()) {
+    case schema::PadMode_SAME:
+      param->pad_mode_ = Pad_same;
+      break;
+    case schema::PadMode_VALID:
+      param->pad_mode_ = Pad_valid;
+      break;
+    default:
+      param->pad_mode_ = Pad_pad;
       break;
   }
 
