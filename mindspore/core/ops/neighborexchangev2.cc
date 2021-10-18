@@ -44,7 +44,7 @@ inline std::string GetShapeStr(const std::vector<int64_t> &shape) {
 void CheckAttrSize(const PrimitivePtr &primitive, const std::string &attr_name, const size_t attr_size) {
   MS_EXCEPTION_IF_NULL(primitive);
   // size of send/recv_rank_ids equal to size of send/recv_shapes
-  ValuePtrList attr_value;
+  std::vector<int64_t> attr_value;
   try {
     auto attr = primitive->GetAttr(attr_name);
     if (attr->cast<ValueTuplePtr>() == nullptr) {
@@ -54,7 +54,7 @@ void CheckAttrSize(const PrimitivePtr &primitive, const std::string &attr_name, 
   } catch (const std::exception &) {
     MS_EXCEPTION(TypeError) << "Attr " << attr_name << " must be a tuple[int, int, ...].";
   }
-  
+
   if (attr_value.size() != attr_size) {
     MS_EXCEPTION(ValueError) << "Invalid " << primitive->name() << " attr " << attr_name << " size "
                              << attr_value.size() << " must be equal to size " << attr_size;
