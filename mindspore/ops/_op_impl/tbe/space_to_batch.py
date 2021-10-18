@@ -23,7 +23,6 @@ space_to_batch_op_info = TBERegOp("SpaceToBatch") \
     .compute_cost(10) \
     .kernel_name("space_to_batch_d") \
     .partial_flag(True) \
-    .dynamic_shape(True) \
     .attr("block_size", "required", "int", "all") \
     .attr("paddings", "required", "listListInt", "all") \
     .input(0, "x", False, "required", "all") \
@@ -34,6 +33,6 @@ space_to_batch_op_info = TBERegOp("SpaceToBatch") \
 
 
 @op_info_register(space_to_batch_op_info)
-def _space_to_batch_ds_tbe():
+def _space_to_batch_tbe():
     """SpaceToBatch TBE register"""
     return

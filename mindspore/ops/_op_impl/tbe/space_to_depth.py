@@ -23,7 +23,6 @@ space_to_depth_op_info = TBERegOp("SpaceToDepth") \
     .compute_cost(10) \
     .kernel_name("space_to_depth") \
     .partial_flag(True) \
-    .dynamic_shape(True) \
     .attr("block_size", "required", "int", "all") \
     .attr("data_format", "optional", "str", "all", "NHWC") \
     .input(0, "x", False, "required", "all") \
@@ -43,6 +42,6 @@ space_to_depth_op_info = TBERegOp("SpaceToDepth") \
 
 
 @op_info_register(space_to_depth_op_info)
-def _space_to_depth_ds_tbe():
+def _space_to_depth_tbe():
     """SpaceToDepth TBE register"""
     return
