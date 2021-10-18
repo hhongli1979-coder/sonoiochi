@@ -161,7 +161,7 @@ AbstractBasePtr NeighborExchangeV2Infer(const abstract::AnalysisEnginePtr &, con
                                         const std::vector<AbstractBasePtr> &input_args) {
   Check(primitive, input_args);
   auto type = InferType(primitive, input_args);
-  auto shape = InferShape(primitive);
+  auto shape = InferShape(primitive, input_args);
   return abstract::MakeAbstract(shape, type);
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(NeighborExchangeV2, prim::kPrimNeighborExchangeV2, NeighborExchangeV2Infer, nullptr, true);
