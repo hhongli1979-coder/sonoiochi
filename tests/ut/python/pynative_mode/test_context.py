@@ -79,18 +79,6 @@ def test_device_target():
     assert context.get_context("device_target") == "GPU"
     context.set_context(device_target="Ascend")
     assert context.get_context("device_target") == "Ascend"
-    assert context.get_context("device_id") == 1
-
-
-def test_dump_target():
-    """ test_dump_target """
-    with pytest.raises(TypeError):
-        context.set_context(save_dump_path=1)
-    context.set_context(enable_dump=False)
-    assert not context.get_context("enable_dump")
-    context.set_context(enable_dump=True)
-    assert context.get_context("enable_dump")
-    assert context.get_context("save_dump_path") == "."
 
 
 def test_variable_memory_max_size():
@@ -114,6 +102,7 @@ def test_max_device_memory_size():
 def test_print_file_path():
     """test_print_file_path"""
     with pytest.raises(IOError):
+        context.set_context(device_target="Ascend")
         context.set_context(print_file_path="./")
 
 

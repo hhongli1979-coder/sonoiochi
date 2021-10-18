@@ -213,7 +213,7 @@ int LstmCPUKernel::InitParam() {
   return RET_OK;
 }
 
-int LstmCPUKernel::Init() {
+int LstmCPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), DIMENSION_6D);
   for (size_t i = 0; i < in_tensors_.size(); i++) {
     CHECK_NULL_RETURN(in_tensors_.at(i));
@@ -380,7 +380,7 @@ int LstmCPUKernel::LstmUnidirectional(float *output, const float *weight_i, cons
   return RET_OK;
 }
 
-void LstmCPUKernel::RecordStates(float *cell_state, int step) {
+void LstmCPUKernel::RecordStates(const float *cell_state, int step) {
   float *workspace = reinterpret_cast<float *>(out_tensors_[kWorkspaceOutIdx]->MutableData());
   workspace[step] = *cell_state;
 }

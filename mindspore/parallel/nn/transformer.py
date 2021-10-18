@@ -298,6 +298,10 @@ class FeedForward(Cell):
         ``Ascend`` ``GPU``
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore.parallel.nn import FeedForward
+        >>> from mindspore import dtype as mstype
+        >>> from mindspore import Tensor
         >>> model = FeedForward(hidden_size=15, ffn_hidden_size=30, dropout_rate=0.1)
         >>> tensor = Tensor(np.ones((2, 20, 15)), mstype.float32)
         >>> output = model(tensor)
@@ -346,7 +350,7 @@ class FeedForward(Cell):
         if expert_num > 1:
             self.mapping.shard(strategy_matmul=((ep, 1, 1), (ep, 1, mp)),
                                strategy_bias=((ep, 1, mp), (mp,)),
-                               strategy_activation=((ep, mp),))
+                               strategy_activation=((ep, 1, mp),))
         else:
             self.mapping.shard(strategy_matmul=((dp, 1), (1, mp)),
                                strategy_bias=((dp, mp), (mp,)),
@@ -406,16 +410,18 @@ class AttentionMask(Cell):
         ``Ascend`` ``GPU``
 
     Examples:
+        >>> import numpy as np
         >>> from mindspore.parallel.nn import AttentionMask
+        >>> from mindspore import Tensor
         >>> mask = AttentionMask(seq_length=4)
         >>> mask_array = np.array([[1, 1, 1, 0]], np.float32)
         >>> inputs = Tensor(mask_array)
         >>> res = mask(inputs)
         >>> print(res)
-        [[[1, 0, 0, 0],
-         [1, 1, 0, 0],
-         [1, 1, 1, 0],
-         [0, 0, 0, 0]]]
+        [[[1. 0. 0. 0],
+          [1. 1. 0. 0],
+          [1. 1. 1. 0],
+          [0. 0. 0. 0]]]
     """
 
     @_args_type_validator_check(seq_length=Validator.check_positive_int,
@@ -489,6 +495,10 @@ class VocabEmbedding(Cell):
         ``Ascend`` ``GPU``
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore.parallel.nn import VocabEmbedding
+        >>> from mindspore import Tensor
+        >>> from mindspore import dtype as mstype
         >>> model = VocabEmbedding(vocab_size=30, embedding_size=30)
         >>> tensor = Tensor(np.ones((20, 15)), mstype.int32)
         >>> output, table = model(tensor)
@@ -549,23 +559,33 @@ class MultiHeadAttention(Cell):
         attention_dropout_rate(float): The dropout rate of the attention scores. Default:0.1
         compute_dtype(dtype.Number): The computation type of dense. Default dtype.float16.
             Should be dtype.float32 or dtype.float16.
-        param_init_type(dtype.Number). The parameter initialization type of the module. Default dtype.float32.
+        param_init_type(dtype.Number): The parameter initialization type of the module. Default dtype.float32.
             Should be dtype.float32 or dtype.float16.
-        softmax_compute_type(dtype.Number). The type of softmax computation module. Default dtype.float32.
+        softmax_compute_type(dtype.Number): The type of softmax computation module. Default dtype.float32.
             Should be dtype.float32 or dtype.float16.
-        use_past(bool): Use the past state to compute, used for incremental prediction. Default False.
+        use_past(bool): Use the past state to compute, used for incremental prediction. For example, if we have two
+            words and want to generate the ten more words. We just need to compute the two words's state only once,
+            and generate the next word one by one. When use_past is True, there are two steps to run the prediction.
+            The first step, set the is_first_iteration to be True by
+            `model.add_flags_recursive(is_first_iteration=True)`, and pass the full inputs. Then, set the
+            is_first_iteration to be False by `model.add_flags_recursive(is_first_iteration=False)`. At this moment,
+            pass the single step's input tensor, and loop it. Default False.
         parallel_config(OpParallelConfig): The parallel configure. Default `default_dpmp_config`,
                                            an instance of `OpParallelConfig` with default args.
 
     Inputs:
         - **query_tensor** (Tensor) - the query vector with shape (batch_size, src_seq_length, hidden_size) or
-          (batch_size * src_seq_length, hidden_size).
+          (batch_size * src_seq_length, hidden_size), if the use_past is False or is_first_iteration=True. Otherwise,
+          must be (batch_size, 1, hidden_size)
         - **key_tensor** (Tensor) - the key vector with shape (batch_size, tgt_seq_length, hidden_size) or
-          (batch_size * src_seq_length, hidden_size).
+          (batch_size * tgt_seq_length, hidden_size), if the use_past is False or is_first_iteration=True. Otherwise,
+          must be (batch_size, 1, hidden_size)
         - **value_tensor** (Tensor) - the value vector with shape (batch_size, tgt_seq_length, hidden_size) or
-          (batch_size * src_seq_length, hidden_size).
+          (batch_size * tgt_seq_length, hidden_size), if the use_past is False or is_first_iteration=True. Otherwise,
+          must be (batch_size, 1, hidden_size)
         - **attention_mask** (Tensor) - the attention mask matrix with shape (batch_size, src_seq_length,
-          tgt_seq_length).
+          tgt_seq_length), if the use_past is False or is_first_iteration=True. Otherwise,
+          must be (batch_size, 1, tgt_seq_length)
         - **key_past** (Tensor) - Float16 tensor with shape (batch_size, num_heads, size_per_head, tgt_seq_length).
           The past calculated key vector. Used for incremental prediction when the use_past is True.
           Default None.
@@ -579,7 +599,8 @@ class MultiHeadAttention(Cell):
         Tuple, a tuple contains(`output`, `layer_present`)
 
         - **output** (Tensor) - Tensor, the float tensor of the output of the layer with
-          shape (batch_size, src_seq_length, hidden_size) or (batch_size * src_seq_length, hidden_size)
+          shape (batch_size, src_seq_length, hidden_size) or (batch_size * src_seq_length, hidden_size),
+          if the use_past is False or is_first_iteration=True. Otherwise, it will be (batch_size, 1, hidden_size).
 
         - **layer_present** (Tuple) - A tuple of the Tensor of the projected key and value vector with
           ((batch_size, num_heads, size_per_head, tgt_seq_length),
@@ -589,6 +610,10 @@ class MultiHeadAttention(Cell):
         ``Ascend`` ``GPU``
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore.parallel.nn import MultiHeadAttention
+        >>> from mindspore import dtype as mstype
+        >>> from mindspore import Tensor
         >>> model = MultiHeadAttention(batch_size=2, hidden_size=15, src_seq_length=20, tgt_seq_length=20,
         ...                            num_heads=3)
         >>> from_tensor = Tensor(np.ones((2, 20, 15)), mstype.float32)
@@ -597,6 +622,38 @@ class MultiHeadAttention(Cell):
         >>> attn_out, past = model(from_tensor, to_tensor, to_tensor, attention_mask)
         >>> print(attn_out.shape)
         (2, 20, 15)
+        >>> print(past[0].shape)
+        (2, 3, 5, 20)
+        >>> print(past[1].shape)
+        (2, 3, 20, 5)
+        # When use use_past=True, it includes two steps to implement the incremental prediction.
+        # Step 1: set is_first_iteration=True, and input the full sequence length's state.
+        # We need to prepare the memory parameters for saving key and value states firstly.
+        >>> model = MultiHeadAttention(batch_size=2, hidden_size=15, src_seq_length=20, tgt_seq_length=20,
+        ...                            num_heads=3, use_past=True)
+        >>> key_past = Tensor(np.zeros(shape=(2, 3, 5, 20)), mstype.float16)
+        >>> value_past = Tensor(np.zeros(shape=(2, 3, 20, 5)), mstype.float16)
+        >>> batch_valid_length = Tensor(np.ones((2,)), mstype.int32)
+        # Set is_first_iteration=True to generate the full memory states
+        >>> model.add_flags_recursive(is_first_iteration=True)
+        >>> attn_out, past = model(from_tensor, to_tensor, to_tensor, attention_mask, key_past, value_past,
+        ...                        batch_valid_length)
+        >>> print(attn_out.shape)
+        (2, 20, 15)
+        >>> print(past[0].shape)
+        (2, 3, 5, 20)
+        >>> print(past[1].shape)
+        (2, 3, 20, 5)
+        >>> from_tensor = Tensor(np.ones((2, 1, 15)), mstype.float32)
+        >>> to_tensor = Tensor(np.ones((2, 1, 15)), mstype.float16)
+        >>> attention_mask = Tensor(np.ones((2, 1, 20)), mstype.float16)
+        # Step 2: set is_first_iteration=False, and pass the single word to run the prediction rather than the full
+        # sequence.
+        >>> model.add_flags_recursive(is_first_iteration=False)
+        >>> attn_out, past = model(from_tensor, to_tensor, to_tensor, attention_mask, key_past, value_past,
+        ...                        batch_valid_length)
+        >>> print(attn_out.shape)
+        (2, 1, 15)
         >>> print(past[0].shape)
         (2, 3, 5, 20)
         >>> print(past[1].shape)
@@ -673,7 +730,7 @@ class MultiHeadAttention(Cell):
         self.concat_v = P.Concat(axis=2)
         self.multiply_data = Tensor([
             -10000.0,
-        ], dtype=mstype.float32)
+        ], dtype=softmax_compute_type)
         self.batch_matmul = P.BatchMatMul().shard(
             ((parallel_config.data_parallel, parallel_config.model_parallel, 1, 1),
              (parallel_config.data_parallel, parallel_config.model_parallel, 1, 1)))
@@ -743,7 +800,6 @@ class MultiHeadAttention(Cell):
                   value_past=None, batch_valid_length=None):
         self._check_inputs(query_tensor, key_tensor, value_tensor, attention_mask, key_past,
                            value_past, batch_valid_length)
-        batch_size = F.shape(attention_mask)[0]
         query_tensor, key_tensor, value_tensor, batch_size, ori_shape = self._convert_to_2d_tensor(query_tensor,
                                                                                                    key_tensor,
                                                                                                    value_tensor,
@@ -838,13 +894,13 @@ class MultiHeadAttention(Cell):
                                [self.batch_size, self.src_seq_length, self.tgt_seq_length])
         else:
             _check_shape_equal(F.shape(query_tensor), "query_tensor", self.cls_name,
-                               [self.batch_size, 1, self.hidden_size])
+                               [[self.batch_size, 1, self.hidden_size], [self.batch_size, self.hidden_size]])
             _check_shape_equal(F.shape(key_tensor), "key_tensor", self.cls_name,
-                               [self.batch_size, 1, self.hidden_size])
+                               [[self.batch_size, 1, self.hidden_size], [self.batch_size, self.hidden_size]])
             _check_shape_equal(F.shape(value_tensor), "value_tensor", self.cls_name,
-                               [self.batch_size, 1, self.hidden_size])
+                               [[self.batch_size, 1, self.hidden_size], [self.batch_size, self.hidden_size]])
             _check_shape_equal(F.shape(attention_mask), "attention_mask", self.cls_name,
-                               [self.batch_size, 1, self.tgt_seq_length])
+                               [[self.batch_size, 1, self.tgt_seq_length], [self.batch_size, self.hidden_size]])
 
         _check_input_dtype(F.dtype(query_tensor), "query_tensor", [mstype.float32, mstype.float16], self.cls_name)
         _check_input_dtype(F.dtype(key_tensor), "key_tensor", [mstype.float32, mstype.float16], self.cls_name)
@@ -986,15 +1042,23 @@ class TransformerEncoderLayer(Cell):
             Should be dtype.float32 or dtype.float16. Default mstype.float32.
         param_init_type(dtype.Number): The parameter initialization type of the module.
             Should be dtype.float32 or dtype.float16. Default dtype.float32.
-        use_past(bool): Use the past state to compute, used for incremental prediction. Default False.
+        use_past(bool): Use the past state to compute, used for incremental prediction. For example, if we have two
+            words and want to generate the ten more words. We just need to compute the two words's state only once,
+            and generate the next word one by one. When use_past is True, there are two steps to run the prediction.
+            The first step, set the is_first_iteration to be True by
+            `model.add_flags_recursive(is_first_iteration=True)`, and pass the full inputs. Then, set the
+            is_first_iteration to be False by `model.add_flags_recursive(is_first_iteration=False)`. At this moment,
+            pass the single step's input tensor, and loop it. Default False.
         moe_config(MoEConfig): The configuration of MoE (Mixture of Expert).
         parallel_config(OpParallelConfig): The parallel configure. Default `default_dpmp_config`,
                                            an instance of `OpParallelConfig` with default args.
 
     Inputs:
         - **x** (Tensor) - Float Tensor, shape should be [batch_size, seq_length, hidden_size] or
-          [batch_size * seq_length, hidden_size].
-        - **input_mask** (Tensor) - Float Tensor, attention mask with shape [batch_size, seq_length, seq_length].
+          [batch_size * seq_length, hidden_size], if the use_past is False or is_first_iteration=True. Otherwise,
+          should be [batch_size, 1, hidden_size]
+        - **input_mask** (Tensor) - Float Tensor, attention mask with shape [batch_size, seq_length, seq_length],
+          if the use_past is False or is_first_iteration=True. Otherwise, should be [batch_size, 1, hidden_size]
         - **init_reset** (Tensor) - A bool tensor with shape [1], used to clear the past key parameter and
           past value parameter used in the incremental prediction. Only valid when use_past is True. Default True.
         - **batch_valid_length** (Tensor) - Int32 tensor with shape [batch_size] the past calculated the index. Used
@@ -1004,7 +1068,8 @@ class TransformerEncoderLayer(Cell):
         Tuple, a tuple contains(`output`, `layer_present`).
 
         - **output** (Tensor) - The float tensor of the output of the layer with
-          shape (batch_size, seq_length, hidden_size) or (batch_size * seq_length, hidden_size).
+          shape (batch_size, seq_length, hidden_size) or (batch_size * seq_length, hidden_size), if the use_past is
+          False or is_first_iteration=True. Otherwise, it will be (batch_size, 1, hidden_size)
 
         - **layer_present** (Tuple) - A tuple of the Tensor of the projected key and value vector with
           ((batch_size, num_heads, size_per_head, seq_length),
@@ -1014,6 +1079,10 @@ class TransformerEncoderLayer(Cell):
         ``Ascend`` ``GPU``
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import dtype as mstype
+        >>> from mindspore.parallel.nn import TransformerEncoderLayer
+        >>> from mindspore import Tensor
         >>> model = TransformerEncoderLayer(batch_size=2, hidden_size=8, ffn_hidden_size=64, seq_length=16,
         ...                                 num_heads=2)
         >>> encoder_input_value = Tensor(np.ones((2, 16, 8)), mstype.float32)
@@ -1021,6 +1090,34 @@ class TransformerEncoderLayer(Cell):
         >>> output, past = model(encoder_input_value, encoder_input_mask)
         >>> print(output.shape)
         (2, 16, 8)
+        >>> print(past[0].shape)
+        (2, 2, 4, 16)
+        >>> print(past[1].shape)
+        (2, 2, 16, 4)
+        # When use use_past=True, it includes two steps to implement the incremental prediction.
+        # Step 1: set is_first_iteration=True, and input the full sequence length's state.
+        >>> batch_valid_length = Tensor(np.ones((2,)), mstype.int32)
+        >>> init_reset = Tensor([True], mstype.bool_)
+        # Set is_first_iteration=True to generate the full memory states
+        >>> model = TransformerEncoderLayer(batch_size=2, hidden_size=8, ffn_hidden_size=64, seq_length=16,
+        ...                                 num_heads=2, use_past=True)
+        >>> model.add_flags_recursive(is_first_iteration=True)
+        >>> hidden, past = model(encoder_input_value, encoder_input_mask, init_reset, batch_valid_length)
+        >>> print(hidden.shape)
+        (2, 16, 8)
+        >>> print(past[0].shape)
+        (2, 2, 4, 16)
+        >>> print(past[1].shape)
+        (2, 2, 16, 4)
+        >>> encoder_input_value = Tensor(np.ones((2, 1, 8)), mstype.float32)
+        >>> encoder_input_mask = Tensor(np.ones((2, 1, 16)), mstype.float16)
+        >>> init_reset = Tensor([False], mstype.bool_)
+        # Step 2: set is_first_iteration=False, and pass the single word to run the prediction rather than the full
+        # sequence.
+        >>> model.add_flags_recursive(is_first_iteration=False)
+        >>> hidden, past = model(encoder_input_value, encoder_input_mask, init_reset, batch_valid_length)
+        >>> print(hidden.shape)
+        (2, 1, 8)
         >>> print(past[0].shape)
         (2, 2, 4, 16)
         >>> print(past[1].shape)
@@ -1275,9 +1372,11 @@ class TransformerDecoderLayer(Cell):
         - **decoder_mask** (Tensor) - the attention mask for decoder with shape [batch_size, src_seq_length,
           seq_length].
         - **encoder_output** (Tensor) - the output of the encoder with shape [batch_size, seq_length, hidden_size] or
-          [batch_size * seq_length, hidden_size].
+          [batch_size * seq_length, hidden_size]. Note this args can not be passed by None when the net is in outermost
+          layer. Default None.
         - **memory_mask** (Tensor) - the memory mask of the cross attention with shape [batch, tgt_seq_length,
-          src_seq_length], where tgt_seq_length is the length of the decoder.
+          src_seq_length] where tgt_seq_length is the length of the decoder. Note this args can not be passed by
+          None when the net is in outermost layer. Default None.
         - **init_reset** (Tensor) - A bool tensor with shape [1], used to clear the past key parameter and
           past value parameter used in the incremental prediction. Only valid when use_past is True. Default True.
         - **batch_valid_length** (Tensor) - Int32 tensor with shape [batch_size] the past calculated the index. Used
@@ -1298,6 +1397,10 @@ class TransformerDecoderLayer(Cell):
         ``Ascend`` ``GPU``
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import dtype as mstype
+        >>> from mindspore.parallel.nn import TransformerDecoderLayer
+        >>> from mindspore import Tensor
         >>> model = TransformerDecoderLayer(batch_size=2, hidden_size=64, ffn_hidden_size=64, num_heads=2,
         ...                                 src_seq_length=20, tgt_seq_length=10)
         >>> encoder_input_value = Tensor(np.ones((2, 20, 64)), mstype.float32)
@@ -1648,7 +1751,13 @@ class TransformerEncoder(Cell):
             Should be dtype.float32 or dtype.float16. Default mstype.float32.
         param_init_type(dtype.Number): The parameter initialization type of the module.
             Should be dtype.float32 or dtype.float16. Default dtype.float32.
-        use_past(bool): Use the past state to compute, used for incremental prediction. Default False.
+        use_past(bool): Use the past state to compute, used for incremental prediction. For example, if we have two
+            words and want to generate the ten more words. We just need to compute the two words's state only once,
+            and generate the next word one by one. When use_past is True, there are two steps to run the prediction.
+            The first step, set the is_first_iteration to be True by
+            `model.add_flags_recursive(is_first_iteration=True)`, and pass the full inputs. Then, set the
+            is_first_iteration to be False by `model.add_flags_recursive(is_first_iteration=False)`. At this moment,
+            pass the single step's input tensor, and loop it. Default False.
         lambda_func: A function can determine the fusion index, pipeline stages and recompute attribute. If the user
             wants to determine the pipeline stage and gradient aggregation fusion, the user can pass a function
             that accepts `network`, `layer_id`, `offset`, `parallel_config`, `layers`. The `network(Cell)`
@@ -1663,7 +1772,8 @@ class TransformerEncoder(Cell):
 
     Inputs:
         - **hidden_states** (Tensor) - Tensor, shape should be [batch_size, seq_length, hidden_size] or
-          [batch_size * seq_length, hidden_size]
+          [batch_size * seq_length, hidden_size], if the use_past is False or is_first_iteration=True. Otherwise,
+          should be [batch_size, 1, hidden_size].
         - **attention_mask** (Tensor) - Tensor, attention mask with shape [batch_size, seq_length, seq_length]
         - **init_reset** (Tensor) - A bool tensor with shape [1], used to clear the past key parameter and
           past value parameter used in the incremental prediction. Only valid when use_past is True. Default True
@@ -1674,7 +1784,8 @@ class TransformerEncoder(Cell):
         Tuple, a tuple contains(`output`, `layer_present`)
 
         - **output** (Tensor) - The float tensor of the output of the layer with
-          shape (batch_size, seq_length, hidden_size) or (batch_size * seq_length, hidden_size)
+          shape (batch_size, seq_length, hidden_size) or (batch_size * seq_length, hidden_size), if the use_past is
+          False or is_first_iteration=True. Otherwise, it will be (batch_size, 1, hidden_size).
         - **layer_present** (Tuple) - A tuple with size of num_layers, where each tuple contains the Tensor the
           projected key and value vector with shape ((batch_size, num_heads, size_per_head, seq_length),
           and (batch_size, num_heads, seq_length, size_per_head)).
@@ -1683,6 +1794,10 @@ class TransformerEncoder(Cell):
         ``Ascend`` ``GPU``
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import dtype as mstype
+        >>> from mindspore.parallel.nn import TransformerEncoder
+        >>> from mindspore import Tensor
         >>> model = TransformerEncoder(batch_size=2, num_layers=2, hidden_size=8, ffn_hidden_size=64, seq_length=16,
         ...                            num_heads=2)
         >>> encoder_input_value = Tensor(np.ones((2, 16, 8)), mstype.float32)
@@ -1695,6 +1810,34 @@ class TransformerEncoder(Cell):
         >>> print(past[0][0].shape)
         (2, 2, 4, 16)
         >>> print(past[0][1].shape)
+        (2, 2, 16, 4)
+        # When use use_past=True, it includes two steps to implement the incremental prediction.
+        # Step 1: set is_first_iteration=True, and input the full sequence length's state.
+        >>> batch_valid_length = Tensor(np.ones((2,)), mstype.int32)
+        >>> init_reset = Tensor([True], mstype.bool_)
+        # Set is_first_iteration=True to generate the full memory states
+        >>> model = TransformerEncoder(batch_size=2, hidden_size=8, ffn_hidden_size=64, seq_length=16,
+        ...                            num_heads=2, num_layers=2, use_past=True)
+        >>> model.add_flags_recursive(is_first_iteration=True)
+        >>> hidden, past = model(encoder_input_value, encoder_input_mask, init_reset, batch_valid_length)
+        >>> print(hidden.shape)
+        (2, 16, 8)
+        >>> print(past[0].shape)
+        (2, 2, 4, 16)
+        >>> print(past[1].shape)
+        (2, 2, 16, 4)
+        >>> encoder_input_value = Tensor(np.ones((2, 1, 8)), mstype.float32)
+        >>> encoder_input_mask = Tensor(np.ones((2, 1, 16)), mstype.float16)
+        >>> init_reset = Tensor([False], mstype.bool_)
+        # Step 2: set is_first_iteration=False, and pass the single word to run the prediction rather than the full
+        # sequence.
+        >>> model.add_flags_recursive(is_first_iteration=False)
+        >>> hidden, past = model(encoder_input_value, encoder_input_mask, init_reset, batch_valid_length)
+        >>> print(hidden.shape)
+        (2, 1, 8)
+        >>> print(past[0].shape)
+        (2, 2, 4, 16)
+        >>> print(past[1].shape)
         (2, 2, 16, 4)
     """
 
@@ -1837,10 +1980,11 @@ class TransformerDecoder(Cell):
           [batch_size * seq_length, hidden_size]
         - **attention_mask** (Tensor) - the attention mask for decoder with shape [batch_size, seq_length, seq_length]
         - **encoder_output** (Tensor) - the output of the encoder with shape [batch_size, seq_length, hidden_size] or
-          [batch_size * seq_length, hidden_size]
+          [batch_size * seq_length, hidden_size]. Note this args can not be passed by None when the net is in outermost
+          layer. Default None.
         - **memory_mask** (Tensor) - the memory mask of the cross attention with shape [batch, tgt_seq_length,
-          src_seq_length] where tgt_seq_length is the length of the decoder. the output of the encoder with shape
-          [batch_size, seq_length, hidden_size],
+          src_seq_length] where tgt_seq_length is the length of the decoder. Note this args can not be passed by
+          None when the net is in outermost layer. Default None.
         - **init_reset** (Tensor) - A bool tensor with shape [1], used to clear the past key parameter and
           past value parameter used in the incremental prediction. Only valid when use_past is True. Default True
         - **batch_valid_length** (Tensor) - Int32 tensor with shape [batch_size] the past calculated the index.
@@ -1861,6 +2005,10 @@ class TransformerDecoder(Cell):
         ``Ascend`` ``GPU``
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import dtype as mstype
+        >>> from mindspore.parallel.nn import TransformerDecoder
+        >>> from mindspore import Tensor
         >>> model = TransformerDecoder(batch_size=2, num_layers=1, hidden_size=64, ffn_hidden_size=64,
         ...                            num_heads=2, src_seq_length=20, tgt_seq_length=10)
         >>> encoder_input_value = Tensor(np.ones((2, 20, 64)), mstype.float32)
@@ -2069,6 +2217,10 @@ class Transformer(Cell):
         ``Ascend`` ``GPU``
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import dtype as mstype
+        >>> from mindspore.parallel.nn import Transformer
+        >>> from mindspore import Tensor
         >>> model = Transformer(batch_size=2, encoder_layers=1, decoder_layers=2, hidden_size=64, ffn_hidden_size=64,
         ...         src_seq_length=20, tgt_seq_length=10)
         >>> encoder_input_value = Tensor(np.ones((2, 20, 64)), mstype.float32)

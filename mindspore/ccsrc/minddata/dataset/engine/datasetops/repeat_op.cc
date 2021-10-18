@@ -57,23 +57,23 @@ void RepeatOp::Print(std::ostream &out, bool show_all) const {
 // a row from our child.
 // This function sets the `retryIfEoe` flag when popping from the child connector. This way,
 // this function will retry to pop the connector again and will get the non-EOE row if any.
-Status RepeatOp::GetNextRow(TensorRow *row, int32_t worker_id, bool retry_if_eoe) {
+Status RepeatOp::GetNextRow(TensorRow *row) {
   if (child_.empty()) {
     RETURN_STATUS_UNEXPECTED("Pipeline init failed, RepeatOp can't be the first op in pipeline.");
   }
 
-  RETURN_IF_NOT_OK(child_[0]->GetNextRow(row, worker_id, true));
+  RETURN_IF_NOT_OK(child_[0]->GetNextRow(row));
   // Loop until non EOE is received
   while (row->eoe()) {
-    RETURN_IF_NOT_OK(EoeReceived(worker_id));
+    RETURN_IF_NOT_OK(EoeReceived(0));
     if (state_ == OpState::kDeOpIdle) {
       return Status::OK();
     }
-    RETURN_IF_NOT_OK(child_[0]->GetNextRow(row, worker_id, true));
+    RETURN_IF_NOT_OK(child_[0]->GetNextRow(row));
   }
   // Check if the last buf is next eof
   if (row->eof()) {
-    RETURN_IF_NOT_OK(EofReceived(worker_id));
+    RETURN_IF_NOT_OK(EofReceived(0));
   }
   return Status::OK();
 }
@@ -115,18 +115,6 @@ Status RepeatOp::EofReceived(int32_t worker_id) {
   return Status::OK();
 }
 
-int32_t RepeatOp::NumConsumers() const {
-  if (parent_.empty()) {
-    MS_LOG(DEBUG) << "Repeat operator, no parent node, assuming it's root and returning 1.";
-    return 1;
-  } else if (parent_[0] == nullptr) {
-    MS_LOG(DEBUG) << "Repeat operator, pointer to the first parent is null. Returning 0.";
-    return 0;
-  } else {
-    return parent_[0]->NumConsumers();
-  }
-}
-
 // Drive reset actions if needed
 Status RepeatOp::Reset() {
   // If there's nested repeats, an ascendant repeat may have ourself listed as an eoe op.
@@ -138,15 +126,6 @@ Status RepeatOp::Reset() {
   }
   state_ = OpState::kDeOpRunning;
   return Status::OK();
-}
-
-int32_t RepeatOp::NumProducers() const {
-  if (child_.empty() || child_[0] == nullptr) {
-    MS_LOG(DEBUG) << "Repeat operator, pointer to child node is null. Returning 0.";
-    return 0;
-  } else {
-    return child_[0]->NumProducers();
-  }
 }
 
 int64_t RepeatOp::GetTreeRepeatCount() { return num_repeats_; }

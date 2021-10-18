@@ -41,6 +41,7 @@ enum KernelType : int {
   TBE_KERNEL,
   HOST_KERNEL,
   CPU_KERNEL,
+  GPU_KERNEL,
 };
 
 namespace kernel {
@@ -107,6 +108,7 @@ enum Processor {
   AICORE = 0,
   AICPU,
   CUDA,
+  CPU,
 };
 
 struct FlexArray {

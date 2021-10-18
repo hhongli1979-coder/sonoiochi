@@ -312,6 +312,7 @@ class RefreshCrdVel(PrimitiveWithInfer):
         self.init_prim_io_names(
             inputs=['crd', 'vel', 'test_frc', 'mass_inverse'],
             outputs=['res'])
+        self.add_prim_attr('side_effect_mem', True)
 
     def infer_shape(self, crd_shape, vel_shape, test_frc_shape, mass_inverse_shape):
         cls_name = self.name
@@ -625,6 +626,7 @@ class MDIterationLeapFrogLiujianWithMaxVel(PrimitiveWithInfer):
         self.init_prim_io_names(
             inputs=['inverse_mass', 'sqrt_mass_inverse', 'vel', 'crd', 'frc', 'acc', 'rand_state', 'rand_frc'],
             outputs=['output'])
+        self.add_prim_attr('side_effect_mem', True)
 
     def infer_shape(self, inverse_mass, sqrt_mass_inverse, vel, crd, frc, acc, rand_state, rand_frc):
         n = self.atom_numbers
@@ -830,7 +832,7 @@ class NeighborListRefresh(PrimitiveWithInfer):
         refresh_interval (int32): the number of iteration steps between two updates of neighbor list. Default: 20.
         cutoff (float32): the cutoff distance for short-range force calculation. Default: 10.0.
         skin (float32): the maximum value of the distance atom allowed to move. Default: 2.0.
-        max_atom_in_grid_numbers (int32): the maximum number of atoms in one grid m. Default: 64.
+        max_atom_in_grid_numbers (int32): the maximum number of atoms in one grid k. Default: 64.
         max_neighbor_numbers (int32): The maximum number of neighbors m. Default: 800.
         forced_update (int32): the flag that decides whether to force an update. Default: 0.
         forced_check (int32): the flag that decides whether to force an check. Default: 0.
@@ -839,7 +841,7 @@ class NeighborListRefresh(PrimitiveWithInfer):
         - **atom_numbers_in_grid_bucket** (Tensor) - The number of atoms in each grid bucket.
           The data type is int32 and the shape is :math:`(G,)`.
         - **bucket** (Tensor) - (Tensor) - The atom indices in each grid bucket.
-          The data type is int32 and the shape is :math:`(G, m)`.
+          The data type is int32 and the shape is :math:`(G, k)`.
         - **crd** (Tensor) - The coordinates of each atom.
           The data type is float32 and the shape is :math:`(n, 3)`.
         - **box_length** (Tensor) - The box length of the simulation box.
@@ -872,8 +874,8 @@ class NeighborListRefresh(PrimitiveWithInfer):
           The data type is int32 and the shape is :math:`(n,)`.
         - **need_refresh_flag** (Tensor) - Whether the neighbor list of each atom need update or not.
           The data type is int32 and the shape is :math:`(1,)`.
-        - **refresh_count** (Tensor) - Count how many iteration steps have passed since last update.
-          The data type is int32 and the shape is :math:`(1,)`.
+        - **refresh_count** (Union[Tensor, Scalar]) - Count how many iteration steps have passed since last update.
+          The data type is int32 and the shape is :math:`(1,)` or :math:`()`.
 
     Outputs:
         - **res** (Tensor) - The return value after updating successfully.
@@ -913,6 +915,7 @@ class NeighborListRefresh(PrimitiveWithInfer):
         validator.check_value_type('cutoff', cutoff, float, self.name)
         validator.check_value_type('skin', skin, float, self.name)
         validator.check_value_type('max_atom_in_grid_numbers', max_atom_in_grid_numbers, int, self.name)
+        validator.check_value_type('nxy', nxy, int, self.name)
         validator.check_value_type('excluded_atom_numbers', excluded_atom_numbers, int, self.name)
         validator.check_value_type('cutoff_square', cutoff_square, float, self.name)
         validator.check_value_type('half_skin_square', half_skin_square, float, self.name)
@@ -1085,6 +1088,7 @@ class MDIterationLeapFrog(PrimitiveWithInfer):
         self.init_prim_io_names(
             inputs=['sqrt_mass_inverse', 'vel', 'crd', 'frc', 'acc', 'inverse_mass'],
             outputs=['res'])
+        self.add_prim_attr('side_effect_mem', True)
 
     def infer_shape(self, vel, crd, frc, acc, inverse_mass):
         n = self.atom_numbers
@@ -1162,6 +1166,7 @@ class MDIterationLeapFrogWithMaxVel(PrimitiveWithInfer):
         self.init_prim_io_names(
             inputs=['vel', 'crd', 'frc', 'acc', 'inverse_mass'],
             outputs=['res'])
+        self.add_prim_attr('side_effect_mem', True)
 
     def infer_shape(self, vel, crd, frc, acc, inverse_mass):
         n = self.atom_numbers
@@ -1227,6 +1232,7 @@ class MDIterationGradientDescent(PrimitiveWithInfer):
         self.init_prim_io_names(
             inputs=['crd', 'frc'],
             outputs=['res'])
+        self.add_prim_attr('side_effect_mem', True)
 
     def infer_shape(self, crd, frc):
         n = self.atom_numbers
@@ -2271,7 +2277,7 @@ class ConstrainForceVirial(PrimitiveWithInfer):
         self.init_prim_io_names(
             inputs=['crd', 'quarter_cof', 'mass_inverse',
                     'scaler', 'pair_dr', 'atom_i_serials', 'atom_j_serials',
-                    'constant_rs', 'constrain_ks', 'test_frc', 'atom_virial'],
+                    'constant_rs', 'constrain_ks'],
             outputs=['uint_crd', 'frc', 'virial'])
 
     def infer_shape(self, crd, quarter_cof, mass_inverse, scaler_shape, pair_dr_shape, atom_i_serials_shape,
@@ -2291,7 +2297,7 @@ class ConstrainForceVirial(PrimitiveWithInfer):
         validator.check_int(crd[0], n, Rel.EQ, "crd_shape[0]", cls_name)
         validator.check_int(crd[1], 3, Rel.EQ, "crd_shape[1]", cls_name)
         validator.check_int(quarter_cof[0], 3, Rel.EQ, "quarter_cof_shape", cls_name)
-        validator.check_int(mass_inverse[0], n, Rel.EQ, "quarter_cof_shape", cls_name)
+        validator.check_int(mass_inverse[0], n, Rel.EQ, "mass_inverse_shape", cls_name)
         validator.check_int(scaler_shape[0], 3, Rel.EQ, "scaler_shape", cls_name)
         validator.check_int(pair_dr_shape[0], m, Rel.EQ, "pair_dr_shape[0]", cls_name)
         validator.check_int(pair_dr_shape[1], 3, Rel.EQ, "pair_dr_shape[1]", cls_name)
@@ -2329,8 +2335,12 @@ class ConstrainForce(PrimitiveWithInfer):
         half_exp_gamma_plus_half (float32): half exp_gamma plus half q.
 
     Inputs:
-        - **uint_crd** (Tensor) - The unsigned int coordinate value of each atom.
-          The data type is uint32 and the shape is :math:`(n, 3)`.
+        - **crd** (Tensor) - The coordinate of each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **quarter_cof** (Tensor) - The 3-D scale factor.
+          The data type is float32 and the shape is :math:`(3,)`.
+        - **mass_inverse** (Tensor) - The inverse value of mass of each atom.
+          The data type is float32 and the shape is :math:`(n,)`.
         - **scaler** (Tensor) - The 3-D scale factor (x, y, z),
           The data type is float32 and the shape is :math:`(3,)`.
         - **pair_dr** (Tensor) - The displacement vector of each constrained atom pair.
@@ -2393,7 +2403,7 @@ class ConstrainForce(PrimitiveWithInfer):
         validator.check_int(crd[0], n, Rel.EQ, "crd_shape[0]", cls_name)
         validator.check_int(crd[1], 3, Rel.EQ, "crd_shape[1]", cls_name)
         validator.check_int(quarter_cof[0], 3, Rel.EQ, "quarter_cof_shape", cls_name)
-        validator.check_int(mass_inverse[0], n, Rel.EQ, "quarter_cof_shape", cls_name)
+        validator.check_int(mass_inverse[0], n, Rel.EQ, "mass_inverse_shape", cls_name)
         validator.check_int(scaler_shape[0], 3, Rel.EQ, "scaler_shape", cls_name)
         validator.check_int(pair_dr_shape[0], m, Rel.EQ, "pair_dr_shape[0]", cls_name)
         validator.check_int(pair_dr_shape[1], 3, Rel.EQ, "pair_dr_shape[1]", cls_name)
@@ -2429,10 +2439,15 @@ class Constrain(PrimitiveWithInfer):
         constrain_pair_numbers (int32): the number of constrain pairs m.
         iteration_numbers (int32): the number of iteration numbers p.
         half_exp_gamma_plus_half (float32): half exp_gamma plus half q.
+        update_interval (int32): the number of update interval, default 10.
 
     Inputs:
-        - **uint_crd** (Tensor) - The unsigned int coordinate value of each atom.
-          The data type is uint32 and the shape is :math:`(n, 3)`.
+        - **crd** (Tensor) - The coordinate of each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **quarter_cof** (Tensor) - The 3-D scale factor.
+          The data type is float32 and the shape is :math:`(3,)`.
+        - **mass_inverse** (Tensor) - The inverse value of mass of each atom.
+          The data type is float32 and the shape is :math:`(n,)`.
         - **scaler** (Tensor) - The 3-D scale factor (x, y, z),
           The data type is float32 and the shape is :math:`(3,)`.
         - **pair_dr** (Tensor) - The displacement vector of each constrained atom pair.
@@ -2446,7 +2461,7 @@ class Constrain(PrimitiveWithInfer):
         - **constrain_ks** (Tensor) - The coefficient of each constrained atom pair.
           The data type is float32 and the shape is :math:`(m,)`.
         - **need_pressure** (Tensor) - If need pressure, 1 else 0.
-          The data type is int32 and the shape is :math:`(1,)`.
+          The data type is int32 and the shape is :math:`(1,)` or :math:`()`.
 
     Outputs:
         - **uint_crd** (Tensor) - The unsigned int coordinate value of each atom.
@@ -2503,7 +2518,7 @@ class Constrain(PrimitiveWithInfer):
         validator.check_int(crd[0], n, Rel.EQ, "crd_shape[0]", cls_name)
         validator.check_int(crd[1], 3, Rel.EQ, "crd_shape[1]", cls_name)
         validator.check_int(quarter_cof[0], 3, Rel.EQ, "quarter_cof_shape", cls_name)
-        validator.check_int(mass_inverse[0], n, Rel.EQ, "quarter_cof_shape", cls_name)
+        validator.check_int(mass_inverse[0], n, Rel.EQ, "mass_inverse_shape", cls_name)
         validator.check_int(scaler_shape[0], 3, Rel.EQ, "scaler_shape", cls_name)
         validator.check_int(pair_dr_shape[0], m, Rel.EQ, "pair_dr_shape[0]", cls_name)
         validator.check_int(pair_dr_shape[1], 3, Rel.EQ, "pair_dr_shape[1]", cls_name)
@@ -2511,6 +2526,8 @@ class Constrain(PrimitiveWithInfer):
         validator.check_int(atom_j_serials_shape[0], m, Rel.EQ, "atom_j_serials_shape[0]", cls_name)
         validator.check_int(constant_rs_shape[0], m, Rel.EQ, "constant_rs_shape[0]", cls_name)
         validator.check_int(constrain_ks_shape[0], m, Rel.EQ, "constrain_ks_shape[0]", cls_name)
+        if need_pressure:
+            validator.check_int(need_pressure[0], 1, Rel.EQ, "need_pressure_shape", self.name)
         return [n, 3], [n, 3], [m,]
 
     def infer_dtype(self, crd, quarter_cof, mass_inverse, scaler_dtype, pair_dr_dtype, atom_i_serials_dtype,

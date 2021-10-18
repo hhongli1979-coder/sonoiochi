@@ -22,6 +22,7 @@
 #include "tools/converter/quantizer/quantize_util.h"
 #include "tools/common/tensor_util.h"
 #include "tools/common/graph_util.h"
+#include "tools/common/meta_graph_utils.h"
 #include "tools/common/node_util.h"
 #include "src/common/quant_utils.h"
 #include "src/common/log_util.h"
@@ -141,7 +142,7 @@ STATUS ComputeQuantTensorPerChannel(TensorT *tensor, const int &tensor_index, co
       return RET_OK;
     }
     // do quantization
-    for (uint32_t j = 0; j < one_filter_size; j++) {
+    for (size_t j = 0; j < one_filter_size; j++) {
       auto index = j + i * one_filter_size;
       if (!channel_at_first) {
         index = j * channels + i;

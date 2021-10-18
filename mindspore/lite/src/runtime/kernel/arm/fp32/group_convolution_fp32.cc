@@ -63,7 +63,7 @@ int GroupConvolutionFp32CPUKernel::PostConcat(int group_id) {
   return RET_OK;
 }
 
-int GroupConvolutionFp32CPUKernel::Init() {
+int GroupConvolutionFp32CPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), 1);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
   if (group_conv_creator_ == nullptr) {
@@ -79,9 +79,14 @@ int GroupConvolutionFp32CPUKernel::Init() {
       MS_LOG(ERROR) << "GetSingleConv for fp32 group conv failed.";
       return lite::RET_ERROR;
     }
-    group_convs_.emplace_back(new (std::nothrow) ConvolutionDelegateCPUKernel(
-      reinterpret_cast<OpParameter *>(new_conv_param), new_inputs, new_outputs, ctx_));
+    auto new_conv = new (std::nothrow)
+      ConvolutionDelegateCPUKernel(reinterpret_cast<OpParameter *>(new_conv_param), new_inputs, new_outputs, ctx_);
+    if (new_conv == nullptr) {
+      MS_LOG(ERROR) << "malloc new conv error.";
+      return lite::RET_ERROR;
+    }
+    (void)group_convs_.emplace_back(new_conv);
   }
-  return GroupConvolutionBaseCPUKernel::Init();
+  return GroupConvolutionBaseCPUKernel::Prepare();
 }
 }  // namespace mindspore::kernel

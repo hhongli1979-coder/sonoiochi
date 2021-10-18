@@ -141,7 +141,7 @@ class _Context:
 
     Note:
         Create a context through instantiating Context object is not recommended.
-        should use context() to get the context since Context is singleton.
+        should use context() to get the context since Context is a singleton.
     """
     _instance = None
     _instance_lock = threading.Lock()
@@ -409,7 +409,7 @@ def set_auto_parallel_context(**kwargs):
         strategy_ckpt_load_file (str): The path to load parallel strategy checkpoint. Default: ''
         strategy_ckpt_save_file (str): The path to save parallel strategy checkpoint. Default: ''
         full_batch (bool): If you load whole batch datasets in auto_parallel mode, this parameter
-                       should be set as True. Default: False. The interface is not be recommended currently,
+                       should be set as True. Default: False. The interface is not to be recommended currently,
                        it is better using 'dataset_strategy' to replace it.
         dataset_strategy (Union[str, tuple]): Dataset sharding strategy. Default: "data_parallel".
                        dataset_strategy="data_parallel" is equal to full_batch=False, dataset_strategy="full_batch" is
@@ -422,8 +422,9 @@ def set_auto_parallel_context(**kwargs):
         all_reduce_fusion_config (list): Set allreduce fusion strategy by parameters indices. Only support ReduceOp.SUM
                        and HCCL_WORLD_GROUP/NCCL_WORLD_GROUP. No Default, if it is not set, the fusion is closed.
         pipeline_stages (int): Set the stage information for pipeline parallel. This indicates how the devices are
-                        distributed alone the pipeline. The total devices will be divided into 'pipeline_stags' stages.
-                        Currently this could only be used when parallel mode semi_auto_parallel is enabled. Default: 1.
+                        distributed alone in the pipeline. The total devices will be divided into 'pipeline_stags'
+                        stages. Currently, this could only be used when parallel mode semi_auto_parallel is enabled.
+                        Default: 1.
         grad_accumulation_step (int): Set the accumulation steps of gradients in auto and semi auto parallel mode.
                         This should be a positive int. Default: 1.
 
@@ -431,6 +432,7 @@ def set_auto_parallel_context(**kwargs):
         ValueError: If input key is not attribute in auto parallel context.
 
     Examples:
+        >>> from mindspore import context
         >>> context.set_auto_parallel_context(device_num=8)
         >>> context.set_auto_parallel_context(global_rank=0)
         >>> context.set_auto_parallel_context(gradients_mean=True)
@@ -460,6 +462,11 @@ def get_auto_parallel_context(attr_key):
 
     Raises:
         ValueError: If input key is not attribute in auto parallel context.
+
+    Examples:
+        >>> from mindspore import context
+        >>> parallel_mode = context.get_auto_parallel_context("parallel_mode")
+        >>> dataset_strategy = context.get_auto_parallel_context("dataset_strategy")
     """
     return _get_auto_parallel_context(attr_key)
 
@@ -489,8 +496,8 @@ def _check_target_specific_cfgs(device, arg_key):
     device_cfgs = {
         'enable_dump': ['Ascend'],
         'save_dump_path': ['Ascend'],
-        'enable_graph_kernel': ['Ascend', 'GPU'],
-        'graph_kernel_flags': ['Ascend', 'GPU'],
+        'enable_graph_kernel': ['Ascend', 'GPU', 'CPU'],
+        'graph_kernel_flags': ['Ascend', 'GPU', 'CPU'],
         'enable_reduce_precision': ['Ascend'],
         'enable_profiling': ['Ascend'],
         'profiling_options': ['Ascend'],
@@ -606,10 +613,8 @@ def set_context(**kwargs):
             If the specified directory does not exist, the system will automatically create the directory.
             During distributed training, graphs will be saved to the directory of
             `save_graphs_path/rank_${rank_id}/`. `rank_id` is the ID of the current device in the cluster.
-        enable_dump (bool): Whether to enable dump on Ascend. Default: False.
-        save_dump_path (str): When the program is executed on Ascend, operators can dump data in this path.
-            The root dump path is configured in /home/HwHiAiUser/ide_daemon/ide_daemon.cfg.
-            So the real dump path is "{configured root dump path}/{`save_dump_path`}". Default: ".".
+        enable_dump (bool): This parameters is deprecated, and will be deleted in the next version.
+        save_dump_path (str): This parameters is deprecated, and will be deleted in the next version.
         enable_profiling (bool): This parameters is deprecated, and will be deleted in the next version.
             Please use mindspore.profiler.Profiler api instead.
         profiling_options (str): This parameters is deprecated, and will be deleted in the next version.
@@ -638,7 +643,7 @@ def set_context(**kwargs):
             If set to True, the network will only be compiled, not executed.
         reserve_class_name_in_scope (bool) : Whether to save the network class name in the scope. Default: True.
             Each node has a scope. A scope of a subnode is the name of its parent node. If reserve_class_name_in_scope
-            is set, the class name will be saved after keyword 'net-' in the scope.
+            is set to True, the class name will be saved after keyword 'net-' in the scope.
             For example:
 
             Default/net-Net1/net-Net2 (reserve_class_name_in_scope=True)
@@ -658,13 +663,13 @@ def set_context(**kwargs):
             Default: False.
             Indicates whether to enable image-computing convergence to optimize network execution performance.
             If enable_graph_kernel is set to True, acceleration can be enabled.
-            For details of sparsity and sparse tensor, please check
-            `Enabling Graph-Accounting Convergence <https://www.mindspore.cn/docs/programming_guide
+            For details of graph kernel fusion, please check
+            `Enabling Graph Kernel Fusion <https://www.mindspore.cn/docs/programming_guide
             /en/master/enable_graph_kernel_fusion.html>`_.
         graph_kernel_flags (str) –
             Optimization options of graph kernel fusion, and the priority is higher when it conflicts
-            with enable_graph_kernel. Experienced user only.
-            For example, context.set_context(graph_kernel_flags="–opt_level=2 –dump_as_text"). Some general options:
+            with enable_graph_kernel. Only for experienced users.
+            For example, context.set_context(graph_kernel_flags="--opt_level=2 --dump_as_text"). Some general options:
 
             - opt_level: Set the optimization level.
               Default: 2. Graph kernel fusion can be enabled equivalently by setting opt_level greater than 0.
@@ -673,7 +678,7 @@ def set_context(**kwargs):
               - 0: Disable graph kernel fusion;
               - 1: enable the basic fusion of operators;
               - 2: includes all optimizations of level 1,
-                and turns on more optimizations such as CSE, arithmetic simplication and so on;
+                and turns on more optimizations such as CSE, arithmetic simplification and so on;
               - 3: includes all optimizations of level 2, and turns on more optimizations such as SitchingFusion,
                 ParallelFusion and so on. Optimizations of this level are radical and unstable in some scenarios.
                 Be caution when using this level.
@@ -682,8 +687,10 @@ def set_context(**kwargs):
 
             More options can refer to the implementation code. These options can also be set by environment
             variable MS_GRAPH_KERNEL_FLAGS, without modifying network source code.
-            For example, export MS_GRAPH_KERNEL_FLAGS="–opt_level=2 –dump_as_text".
-        enable_reduce_precision (bool): Whether to enable precision reduction. Default: True.
+            For example, export MS_GRAPH_KERNEL_FLAGS="--opt_level=2 --dump_as_text".
+        enable_reduce_precision (bool): Whether to enable precision reduction.
+            If the operator does not support the user-specified precision, the precision will
+            be changed automatically. Default: True.
         auto_tune_mode (str): The mode of auto tune when op building, get the best tiling performance.
             Default: NO_TUNE. The value must be in ['RL', 'GA', 'RL,GA'].
 
@@ -759,12 +766,10 @@ def set_context(**kwargs):
                              f"but got device target {device}")
     device = ctx.get_param(ms_ctx_param.device_target)
     for key, value in kwargs.items():
-        if key == "enable_auto_mixed_precision":
-            logger.warning(f" '{key}' mixing accuracy is controlled by amp, '{key}' will be deleted later.")
-            continue
-        if key in ('enable_profiling', 'profiling_options'):
-            logger.warning(f" '{key}' is deprecated. Please use Profiler instead. The parameter will"
-                           "be deleted in the next version.")
+        if key in ('enable_profiling', 'profiling_options', 'enable_auto_mixed_precision',
+                   'enable_dump', 'save_dump_path'):
+            logger.warning(f" '{key}' parameters will be deprecated."
+                           "For details, please see the interface parameter API comments")
             continue
         if not _check_target_specific_cfgs(device, key):
             continue
@@ -794,6 +799,9 @@ def get_context(attr_key):
 
     Raises:
         ValueError: If input key is not an attribute in context.
+    Examples:
+        >>> context.get_context("device_target")
+        >>> context.get_context("device_id")
     """
     ctx = _context()
     device = ctx.get_param(ms_ctx_param.device_target)
@@ -839,14 +847,14 @@ def set_ps_context(**kwargs):
         Some other environment variables should also be set for parameter server training mode.
         These environment variables are listed below:
 
-    - MS_SERVER_NUM: Server number
-    - MS_WORKER_NUM: Worker number
-    - MS_SCHED_HOST: Scheduler IP address
-    - MS_SCHED_PORT: Scheduler port
-    - MS_ROLE: The role of this process:
-    - MS_SCHED: represents the scheduler,
-    - MS_WORKER: represents the worker,
-    - MS_PSERVER: represents the Server
+        MS_SERVER_NUM: Server number
+        MS_WORKER_NUM: Worker number
+        MS_SCHED_HOST: Scheduler IP address
+        MS_SCHED_PORT: Scheduler port
+        MS_ROLE: The role of this process:
+        MS_SCHED: represents the scheduler,
+        MS_WORKER: represents the worker,
+        MS_PSERVER: represents the Server
 
     Args:
         enable_ps (bool): Whether to enable parameter server training mode.
@@ -868,6 +876,7 @@ def get_ps_context(attr_key):
 
     Args:
         attr_key (str): The key of the attribute:
+
             - enable_ps (bool): Whether to enable parameter server training mode.
 
     Returns:
@@ -875,6 +884,9 @@ def get_ps_context(attr_key):
 
     Raises:
         ValueError: If input key is not attribute in auto parallel context.
+
+    Examples:
+        >>> context.get_ps_context(enable_ps)
     """
     return _get_ps_context(attr_key)
 

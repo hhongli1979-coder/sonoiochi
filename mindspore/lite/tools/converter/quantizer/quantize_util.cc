@@ -25,6 +25,7 @@
 #include <set>
 #include <functional>
 #include "include/version.h"
+#include "ops/affine.h"
 #include "ops/fusion/conv2d_fusion.h"
 #include "ops/fusion/conv2d_transpose_fusion.h"
 #include "ops/fusion/full_connection.h"
@@ -71,7 +72,8 @@ bool QuantStrategy::CanOpFullQuantized(const AnfNodePtr &node) {
                                                           prim::kPrimSplit,         prim::kPrimTranspose,
                                                           prim::kPrimReduceFusion,  prim::kPrimDivFusion,
                                                           prim::kPrimSqrt,          prim::kPrimPowFusion,
-                                                          prim::kPrimUnsqueeze,     prim::kPrimLayerNormFusion};
+                                                          prim::kPrimUnsqueeze,     prim::kPrimLayerNormFusion,
+                                                          prim::kPrimAffine};
   // The return node does not need to be quantified.
   if (opt::CheckPrimitiveType(cnode, prim::kPrimReturn) || opt::CheckPrimitiveType(cnode, prim::kPrimMakeTuple)) {
     return false;
@@ -191,7 +193,7 @@ STATUS CalQuantizationParams(schema::QuantParamT *quantParam, double mMin, doubl
     MS_LOG(ERROR) << "cal error while min" << mMin << ">" << mMax;
     return RET_PARAM_INVALID;
   }
-  if (mMin == mMax) {
+  if (mMax - mMin <= 0.0f) {
     if (mMin != 0.0f) {
       MS_LOG(ERROR) << "min and max should both be zero if they are equal to each other";
       return RET_ERROR;
@@ -232,7 +234,7 @@ STATUS CalQuantizationParams(schema::QuantParamT *quantParam, double mMin, doubl
   } else {
     zeroPoint = static_cast<int32_t>(std::round(zpDouble));
   }
-  if (std::abs(mMin) == std::abs(mMax)) {
+  if (std::abs(mMax) - std::abs(mMin) <= 0) {
     zeroPoint = 0;
   }
   // The zero point should always be in the range of quantized value,

@@ -74,7 +74,7 @@ int ConvolutionCPUKernel::InitTmpBuffer() {
   return RET_OK;
 }
 
-int ConvolutionCPUKernel::Init() {
+int ConvolutionCPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
   if (op_parameter_->is_train_session_) {
@@ -101,7 +101,7 @@ int ConvolutionCPUKernel::ReSize() {
     MS_LOG(ERROR) << "Resize is invalid.";
     return ret;
   }
-  ret = ConvolutionBaseCPUKernel::Init();
+  ret = ConvolutionBaseCPUKernel::Prepare();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "conv base init failed.";
     return ret;
@@ -216,10 +216,12 @@ int ConvolutionCPUKernel::MallocWeightBiasData() {
     memset(packed_weight_, 0, pack_weight_size * sizeof(float));
   }
 
-  bias_data_ = malloc(oc_block_num * sizeof(float));
   if (bias_data_ == nullptr) {
-    MS_LOG(ERROR) << "malloc bias failed.";
-    return RET_ERROR;
+    bias_data_ = malloc(oc_block_num * sizeof(float));
+    if (bias_data_ == nullptr) {
+      MS_LOG(ERROR) << "malloc bias failed.";
+      return RET_ERROR;
+    }
   }
   memset(bias_data_, 0, oc_block_num * sizeof(float));
   return RET_OK;

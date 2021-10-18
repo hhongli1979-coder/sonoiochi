@@ -38,11 +38,13 @@ constexpr int kCellIndex = 3;
 constexpr int kOutputBatchIndex = 2;
 constexpr int kOutputHiddenIndex = 3;
 AnfNodePtr GetRealLstmWeightNode(const FuncGraphPtr &graph, const CNodePtr &cnode, int weight_index) {
-  MS_ASSERT(graph != nullptr && cnode != nullptr);
+  MS_CHECK_TRUE_MSG(graph != nullptr, nullptr, "graph is nullptr.");
+  MS_CHECK_TRUE_MSG(cnode != nullptr, nullptr, "cnode is nullptr.");
   if (!opt::CheckPrimitiveType(cnode, prim::kPrimLstm)) {
     return nullptr;
   }
   auto weight_node = cnode->input(weight_index);
+  MS_CHECK_TRUE_MSG(weight_node != nullptr, nullptr, "weight_node is nullptr.");
   bool is_real_weight =
     !opt::CheckPrimitiveType(weight_node, opt::kPrimIdentity) && !opt::CheckPrimitiveType(weight_node, prim::kPrimLoad);
   while (!is_real_weight) {
@@ -53,6 +55,7 @@ AnfNodePtr GetRealLstmWeightNode(const FuncGraphPtr &graph, const CNodePtr &cnod
     auto weight_cnode = weight_node->cast<CNodePtr>();
     MS_ASSERT(weight_cnode != nullptr);
     weight_node = weight_cnode->input(1);
+    MS_CHECK_TRUE_MSG(weight_node != nullptr, nullptr, "weight_node is nullptr.");
     is_real_weight = !opt::CheckPrimitiveType(weight_node, opt::kPrimIdentity) &&
                      !opt::CheckPrimitiveType(weight_node, prim::kPrimLoad);
   }
@@ -65,12 +68,16 @@ AnfNodePtr GetRealLstmWeightNode(const FuncGraphPtr &graph, const CNodePtr &cnod
 // split flatten weight to ih,hh weight
 int InitLstmWeight(const ParameterPtr &parameter, void *data, size_t data_size, const std::vector<int64_t> &shape,
                    TypeId data_type, bool is_bias = false, size_t num_directions = 1) {
+  MS_CHECK_TRUE_MSG(parameter != nullptr, RET_ERROR, "parameter is nullptr.");
+  MS_CHECK_TRUE_MSG(data != nullptr, RET_ERROR, "data is nullptr.");
   auto tensor_info = lite::CreateTensorInfo(nullptr, 0, shape, data_type);
   MS_CHECK_TRUE_MSG(tensor_info != nullptr, RET_ERROR, "Create tensor info failed.");
   // lite input weight order should wii,wio,wif,wig
   size_t combined_num = is_bias ? static_cast<size_t>(kBiasNums) : 1;  // ih_bias and hh_bias are combined
   const auto &weight_order = kNH2NC;
   size_t weight_batch = num_directions * combined_num;
+  MS_CHECK_TRUE_MSG(!INT_MUL_OVERFLOW_THRESHOLD(kGateNums, weight_batch, SIZE_MAX), RET_ERROR, "overflow.");
+  MS_CHECK_TRUE_MSG(weight_batch != 0, RET_ERROR, "div 0.");
   size_t weight_size = data_size / (kGateNums * weight_batch);
   for (size_t k = 0; k < num_directions; k++) {
     auto start_addr_x = static_cast<char *>(data) + data_size / num_directions * k;
@@ -96,6 +103,7 @@ int InitLstmWeight(const ParameterPtr &parameter, void *data, size_t data_size, 
 }
 
 int ConvertBiWeight(char *flatten_weight, int hh_weight_size, int ih_weight_size) {
+  MS_CHECK_TRUE_MSG(flatten_weight != nullptr, RET_ERROR, "flatten_weight is nullptr.");
   // convert weight
   if (hh_weight_size < 0) {
     return RET_ERROR;
@@ -125,10 +133,14 @@ int ConvertBiWeight(char *flatten_weight, int hh_weight_size, int ih_weight_size
   return RET_OK;
 }
 int ReplaceLstmNode(const FuncGraphManagerPtr &manager, const FuncGraphPtr &func_graph, const AnfNodePtr &lstm_node) {
+  MS_CHECK_TRUE_MSG(manager != nullptr, RET_ERROR, "manager is nullptr.");
+  MS_CHECK_TRUE_MSG(func_graph != nullptr, RET_ERROR, "func_graph is nullptr.");
+  MS_CHECK_TRUE_MSG(lstm_node != nullptr, RET_ERROR, "lstm_node is nullptr.");
   auto lstm_cnode = lstm_node->cast<CNodePtr>();
   if (lstm_cnode == nullptr) {
     return RET_ERROR;
   }
+  MS_CHECK_TRUE_MSG(lstm_cnode->input(0) != nullptr, RET_ERROR, "lstm_cnode->input(0) is nullptr.");
   auto primitive_c = GetValueNode<std::shared_ptr<mindspore::ops::LSTM>>(lstm_cnode->input(0));
   if (primitive_c == nullptr) {
     return RET_ERROR;
@@ -151,6 +163,7 @@ int ReplaceLstmNode(const FuncGraphManagerPtr &manager, const FuncGraphPtr &func
   std::vector<int64_t> bias_shape = {num_directions, kGateNums * kBiasNums * hidden_size};
 
   auto lstm_weight_node = GetRealLstmWeightNode(func_graph, lstm_cnode, kLSTMWeightIndex);
+  MS_CHECK_TRUE_MSG(lstm_weight_node != nullptr, RET_ERROR, "lstm_weight_node is nullptr.");
   lite::DataInfo data_info;
   if (lstm_weight_node->isa<Parameter>()) {
     auto ret = FetchDataFromParameterNode(lstm_cnode, kLSTMWeightIndex, converter::kFmkTypeMs, false, &data_info);
@@ -185,6 +198,7 @@ int ReplaceLstmNode(const FuncGraphManagerPtr &manager, const FuncGraphPtr &func
   }
 
   auto ih_weight_paramter = func_graph->add_parameter();
+  MS_CHECK_TRUE_MSG(ih_weight_paramter != nullptr, lite::RET_NULL_PTR, "ih_weight_paramter is nullptr.");
   ih_weight_paramter->fullname_with_scope() = lstm_weight_node->fullname_with_scope() + "_ih";
   ret = InitLstmWeight(ih_weight_paramter, flatten_weight, ih_weight_size * num_directions, ih_weight_shape, data_type,
                        false, num_directions);
@@ -193,6 +207,7 @@ int ReplaceLstmNode(const FuncGraphManagerPtr &manager, const FuncGraphPtr &func
   }
 
   auto hh_weight_paramter = func_graph->add_parameter();
+  MS_CHECK_TRUE_MSG(hh_weight_paramter != nullptr, lite::RET_NULL_PTR, "hh_weight_paramter is nullptr.");
   hh_weight_paramter->fullname_with_scope() = lstm_weight_node->fullname_with_scope() + "_hh";
   ret = InitLstmWeight(hh_weight_paramter, flatten_weight + ih_weight_size * num_directions,
                        hh_weight_size * num_directions, hh_weight_shape, data_type, false, num_directions);
@@ -200,6 +215,7 @@ int ReplaceLstmNode(const FuncGraphManagerPtr &manager, const FuncGraphPtr &func
     return ret;
   }
   auto bias_paramter = func_graph->add_parameter();
+  MS_CHECK_TRUE_MSG(bias_paramter != nullptr, lite::RET_NULL_PTR, "bias_paramter is nullptr.");
   bias_paramter->fullname_with_scope() = lstm_weight_node->fullname_with_scope() + "_bias";
   ret = InitLstmWeight(bias_paramter, flatten_weight + (hh_weight_size + ih_weight_size) * num_directions,
                        bias_size * num_directions, bias_shape, data_type, true, num_directions);
@@ -220,6 +236,7 @@ int ReplaceLstmNode(const FuncGraphManagerPtr &manager, const FuncGraphPtr &func
 }  // namespace
 
 bool LstmAdjustPass::Run(const FuncGraphPtr &func_graph) {
+  MS_CHECK_TRUE_MSG(func_graph != nullptr, false, "func_graph is nullptr.");
   auto node_list = TopoSort(func_graph->get_return());
   auto manager = Manage(func_graph, true);
   if (manager == nullptr) {

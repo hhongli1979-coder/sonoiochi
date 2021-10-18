@@ -129,10 +129,11 @@ Status DatasetIterator::FetchNextTensorRow(TensorRow *out_row) {
   // An eoe row means we have iterated an epoch.
   // The next row in the pipeline might be an EOF or a TensorRow for next epoch
   if (out_row->eoe()) {
-    MS_LOG(INFO) << "End of data iteration.";
+    MS_LOG(INFO) << "End of data iteration.  cur_batch_num_: " << cur_batch_num_;
 #ifndef ENABLE_SECURITY
     if (is_profiling_enable) {
       root_->Tree()->SetEpochEnd();
+      root_->Tree()->GetProfilingManager()->RecordEndOfEpoch(cur_batch_num_);
     }
 #endif
     return Status::OK();
@@ -182,7 +183,7 @@ Status ChildIterator::FetchNextTensorRow(TensorRow *out_row) {
     RETURN_STATUS_UNEXPECTED(err);
   }
 
-  RETURN_IF_NOT_OK(current_op_->child(child_idx_)->GetNextRow(out_row, worker_id_));
+  RETURN_IF_NOT_OK(current_op_->child(child_idx_)->GetNextRow(out_row));
   // If an eoe is picked up here, we simply return an empty vector and it's up to the
   // caller to decide what it wants to do next.TensorRow
   if (out_row->eoe()) {
@@ -219,7 +220,7 @@ Status ChildIterator::Drain() {
   TensorRow row;
   // else we drain until eoe or eof, eof here is for sanity check
   while (!row.eoe() && !row.eof()) {
-    RETURN_IF_NOT_OK(current_op_->child(child_idx_)->GetNextRow(&row, worker_id_));
+    RETURN_IF_NOT_OK(current_op_->child(child_idx_)->GetNextRow(&row));
   }
   if (row.eof()) {
     return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, "Child iterator picked up EOF in drain.");

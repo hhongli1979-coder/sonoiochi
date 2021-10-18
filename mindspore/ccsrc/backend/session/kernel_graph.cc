@@ -413,8 +413,19 @@ void KernelGraph::CheckLoop() {
   }
 }
 
+CNodePtr KernelGraph::NewCNode(std::vector<AnfNodePtr> &&inputs) {
+  auto cnode = FuncGraph::NewCNode(std::move(inputs));
+  PostNewCNode(cnode);
+  return cnode;
+}
+
 CNodePtr KernelGraph::NewCNode(const std::vector<AnfNodePtr> &inputs) {
   auto cnode = FuncGraph::NewCNode(inputs);
+  PostNewCNode(cnode);
+  return cnode;
+}
+
+void KernelGraph::PostNewCNode(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
   cnode->set_abstract(std::make_shared<abstract::AbstractNone>());
   if (AnfAlgo::IsGraphKernel(cnode)) {
@@ -425,7 +436,6 @@ CNodePtr KernelGraph::NewCNode(const std::vector<AnfNodePtr> &inputs) {
   }
   SetKernelInfoForNode(cnode);
   AnfAlgo::SetGraphId(graph_id_, cnode.get());
-  return cnode;
 }
 
 CNodePtr KernelGraph::NewCNodeWithInfos(const std::vector<AnfNodePtr> &inputs, const CNodePtr &ori_cnode) {
@@ -639,7 +649,7 @@ AnfNodePtr KernelGraph::TransValueNodeTuple(const AbstractBasePtr &abstract, con
   for (size_t index = 0; index < tuple_abstract->size(); ++index) {
     make_tuple_inputs.push_back(TransValueNodeTuple((*tuple_abstract)[index], (*value_tuple)[index]));
   }
-  auto make_tuple = NewCNode(make_tuple_inputs);
+  auto make_tuple = NewCNode(std::move(make_tuple_inputs));
   MS_EXCEPTION_IF_NULL(make_tuple);
   make_tuple->set_abstract(tuple_abstract);
   return make_tuple;
@@ -657,7 +667,7 @@ AnfNodePtr KernelGraph::TransParameterTuple(const AbstractBasePtr &abstract) {
   for (size_t index = 0; index < tuple_abstract->size(); ++index) {
     make_tuple_inputs.push_back(TransParameterTuple((*tuple_abstract)[index]));
   }
-  auto make_tuple = NewCNode(make_tuple_inputs);
+  auto make_tuple = NewCNode(std::move(make_tuple_inputs));
   make_tuple->set_abstract(tuple_abstract);
   return make_tuple;
 }
@@ -688,7 +698,7 @@ AnfNodePtr KernelGraph::TransCNodeTuple(const CNodePtr &node) {
     types.push_back(AnfAlgo::GetOutputInferDataType(node, tuple_out_index));
     shapes.emplace_back(AnfAlgo::GetOutputInferShape(node, tuple_out_index));
   }
-  auto make_tuple = NewCNode(make_tuple_inputs_list);
+  auto make_tuple = NewCNode(std::move(make_tuple_inputs_list));
   AnfAlgo::SetOutputInferTypeAndShape(types, shapes, make_tuple.get());
   return make_tuple;
 }
@@ -912,34 +922,20 @@ void KernelGraph::ReplaceGraphInput(const AnfNodePtr &old_parameter, const AnfNo
 
 void KernelGraph::ReplaceNode(const AnfNodePtr &old_anf_node, const AnfNodePtr &new_anf_node) {
   MS_EXCEPTION_IF_NULL(inputs_);
-  {
-    std::queue<AnfNodePtr> seed_nodes;
-    UpdateNodeEdgeList(&seed_nodes);
-  }
   auto it = node_output_edges_.find(old_anf_node);
-  if (it != node_output_edges_.end()) {
-    const auto &outputs = it->second;
-    for (auto &output_node : outputs) {
-      MS_EXCEPTION_IF_NULL(output_node.first);
-      auto output_cnode = output_node.first->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(output_cnode);
-      auto &output_node_inputs = output_cnode->inputs();
-      // don't replace node if it is a control edge  => output_node.second == 0
-      if (output_node.second == 0) {
-        continue;
-      }
-      for (size_t i = 1; i < output_node_inputs.size(); i++) {
-        if (output_node_inputs[i] == old_anf_node) {
-          output_cnode->set_input(i, new_anf_node);
-        }
+  if (it == node_output_edges_.end()) {
+    MS_LOG(WARNING) << "Old node not found " << old_anf_node->DebugString();
+    return;
+  }
+  for (auto &user : it->second) {
+    auto user_cnode = dyn_cast<CNode>(user.first);
+    MS_EXCEPTION_IF_NULL(user_cnode);
+    auto &inputs = user_cnode->inputs();
+    for (size_t i = 1; i < inputs.size(); i++) {
+      if (inputs[i] == old_anf_node) {
+        user_cnode->set_input(i, new_anf_node);
       }
     }
-    // update front to backend map
-    FrontBackendlMapUpdate(old_anf_node, new_anf_node);
-  }
-  {
-    std::queue<AnfNodePtr> seed_nodes;
-    UpdateNodeEdgeList(&seed_nodes);
   }
 }
 
@@ -1351,6 +1347,16 @@ void KernelGraph::SetInputNodes() {
   for (const auto &input_node : inputs()) {
     auto params = AnfAlgo::GetAllOutput(input_node);
     std::copy(params.begin(), params.end(), std::back_inserter(input_nodes_));
+  }
+}
+
+void KernelGraph::UpdateGraphAquireGilAttr() {
+  for (const auto &cnode : execution_order_) {
+    if (AnfAlgo::CheckPrimitiveType(cnode, prim::kPyFunc)) {
+      MS_LOG(INFO) << "The Graph require GIL. Graph id: " << graph_id_;
+      is_need_gil_ = true;
+      return;
+    }
   }
 }
 

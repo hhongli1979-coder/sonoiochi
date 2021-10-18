@@ -28,6 +28,7 @@
 #include "utils/mpi/mpi_config.h"
 #include "common/trans.h"
 #include "runtime/rt.h"
+#include "runtime/device/ascend/ascend_stream_manager.h"
 #include "runtime/device/ascend/ascend_stream_assign.h"
 #include "runtime/device/ascend/ge_runtime/model_runner.h"
 #include "runtime/device/ascend/tasksink/task_generator.h"
@@ -319,6 +320,7 @@ void AscendKernelRuntime::PreInit() {
   }
 }
 #endif
+
 bool AscendKernelRuntime::Init() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -360,7 +362,8 @@ bool AscendKernelRuntime::Init() {
   } catch (const std::exception &e) {
     const string &error_message = ErrorManager::GetInstance().GetErrorMessage();
     if (!error_message.empty() && error_message.find(kUnknowErrorString) == string::npos) {
-      MS_LOG(ERROR) << "Ascend error occurred, error message:\n" << error_message;
+      MS_LOG(EXCEPTION) << "Ascend error occurred, error message: " << error_message
+                        << "\nFirst error scene API: " << e.what();
     }
     throw;
   }
@@ -369,7 +372,7 @@ bool AscendKernelRuntime::Init() {
   return true;
 }
 
-bool AscendKernelRuntime::LoadData(const session::KernelGraph & /*graph*/) {
+bool AscendKernelRuntime::LoadData(const session::KernelGraph & /* graph */) {
 #ifdef ENABLE_DEBUGGER
   MS_LOG(INFO) << "Start load step";
   MS_EXCEPTION_IF_NULL(debugger_);
@@ -487,20 +490,19 @@ bool AscendKernelRuntime::GenTask(const session::KernelGraph &graph) {
     return true;
   }
   AscendStreamAssign &assign_instance = AscendStreamAssign::GetInstance();
-  AscendResourceMng &resource_manager = AscendResourceMng::GetInstance();
+  AscendStreamMng &resource_manager = AscendStreamMng::GetInstance();
   // the streams' flag not HEAD_STREAM
   std::vector<uint32_t> wait_active_stream_list;
   assign_instance.GetWaitStreams(&wait_active_stream_list);
   std::vector<uint32_t> force_copy_stream_list;
   assign_instance.GetHcomStreams(&force_copy_stream_list);
-  MS_LOG(INFO) << "Call DavinciModel total stream num:" << resource_manager.get_cur_stream_num()
-               << ", total event num:" << resource_manager.get_cur_event_num()
-               << ", total label num:" << graph.label_num()
+  MS_LOG(INFO) << "Call DavinciModel total stream num:" << resource_manager.cur_stream_num()
+               << ", total event num:" << resource_manager.cur_event_num() << ", total label num:" << graph.label_num()
                << ", wait_active_stream_list size:" << wait_active_stream_list.size()
                << ", force_copy_stream_list size:" << force_copy_stream_list.size();
   auto model = std::make_shared<ge::model_runner::DavinciModel>(
     task_info_list, wait_active_stream_list, force_copy_stream_list, 0, 0, 0, 0, 0, 0,
-    resource_manager.get_cur_stream_num(), graph.label_num(), resource_manager.get_cur_event_num(), 0);
+    resource_manager.cur_stream_num(), graph.label_num(), resource_manager.cur_event_num(), 0);
   auto ret = graph_model_map_.insert(std::make_pair(graph.graph_id(), model));
   if (!ret.second) {
     MS_LOG(EXCEPTION) << "Duplicate GraphId! Please check in ascend_session.";
@@ -593,8 +595,11 @@ void AscendKernelRuntime::LaunchDataDump(GraphId graph_id) {
 #endif
 
 void AscendKernelRuntime::TaskFailCallback(rtExceptionInfo *task_fail_info) {
-  MS_EXCEPTION_IF_NULL(task_fail_info);
-  MS_EXCEPTION_IF_NULL(current_graph_);
+  if (task_fail_info == nullptr || current_graph_ == nullptr) {
+    MS_LOG(ERROR) << "Execute TaskFailCallback failed. task_fail_info or current_graph_ is nullptr";
+    return;
+  }
+
   static std::mutex exception_mutex;
   constexpr uint32_t kOverflowThreshold = 5;
   std::lock_guard<std::mutex> lock(exception_mutex);
@@ -669,7 +674,7 @@ std::string AscendKernelRuntime::GetDumpPath() {
 }
 
 #ifndef ENABLE_SECURITY
-void AscendKernelRuntime::DumpTaskExceptionInfo(const session::KernelGraph &graph) {
+void AscendKernelRuntime::DumpTaskExceptionInfo(const session::KernelGraph & /* graph */) {
   const std::string path = GetDumpPath();
   if (access(path.c_str(), F_OK) == 0) {
     if (!DeleteDumpDir(path)) {
@@ -821,7 +826,7 @@ void AscendKernelRuntime::GenKernelEvents(const session::KernelGraph &graph) {
           auto event = CreateDeviceEvent();
           event->set_wait_stream(wait_stream);
           event->set_record_stream(record_stream);
-          kernel_post_run_events[k].emplace_back([event]() { event->RecordEvent(); });
+          kernel_post_run_events[IntToSize(k)].emplace_back([event]() { event->RecordEvent(); });
           kernel_pre_run_events[i].emplace_back([event]() { event->WaitEvent(); });
         }
       }
@@ -1183,7 +1188,7 @@ std::shared_ptr<DeviceEvent> AscendKernelRuntime::CreateDeviceTimeEvent() {
 uint64_t AscendKernelRuntime::GetAvailableMemMaxSize() const {
   auto ascend_mem_manager = std::dynamic_pointer_cast<AscendMemoryManager>(mem_manager_);
   MS_EXCEPTION_IF_NULL(ascend_mem_manager);
-  return ascend_mem_manager->GetDeviceMemSize();
+  return ascend_mem_manager->GetMsMaxMemSize();
 }
 
 bool AscendKernelRuntime::DeleteDumpDir(const std::string &path) {

@@ -389,7 +389,7 @@ class ExtraReduce1PatternTree : public PatternTree {
         if (st.find(n) != st.end()) {
           shift++;
         } else {
-          mp[SizeToLong(n - shift)] = n;
+          mp[n - shift] = n;
         }
       }
       std::for_each(first_axis.begin(), first_axis.end(), [&axis_set](auto &i) { axis_set.insert(i); });
@@ -526,7 +526,7 @@ static std::vector<Expression> expressions = {
 };
 
 std::unordered_map<std::string, std::vector<PatternTreePtr>> GetExpressions() {
-  const auto &flags = context::GraphKernelFlags::GetInstance();
+  const auto &flags = GraphKernelFlags::GetInstance();
   std::unordered_map<std::string, std::vector<PatternTreePtr>> expression_map;
   std::unordered_set<std::string> enable_ids{flags.enable_simplify_exprs_only.begin(),
                                              flags.enable_simplify_exprs_only.end()};

@@ -17,8 +17,6 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_AKG_AKG_KERNEL_BUILD_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_AKG_AKG_KERNEL_BUILD_H_
 
-#include <sys/shm.h>
-
 #include <string>
 #include <utility>
 #include <vector>
@@ -83,10 +81,15 @@ class AkgKernelPool {
 
  public:
   AkgKernelPool() = default;
-  virtual ~AkgKernelPool() = default;
+  virtual ~AkgKernelPool() {
+    // Close key file
+    if (fd_ != -1) {
+      (void)close(fd_);
+    }
+  }
 
   int32_t Init(const std::vector<JsonNodePair> &build_args);
-  int32_t Release();
+  int32_t Release() const;
   int32_t FetchKernels(std::set<size_t> *out);
   int32_t UpdateAndWait(const std::set<size_t> &ids);
 
@@ -102,6 +105,16 @@ class AkgKernelPool {
   constexpr inline static int32_t kDoneIdx_ = 2;
 
  private:
+  inline size_t *ListBegin(int32_t list_idx) const { return kernel_lists_[list_idx]; }
+
+  inline size_t *ListEnd(int32_t list_idx) const {
+    return kernel_lists_[list_idx] + kernel_lists_[list_idx][kMaxKernelNum_];
+  }
+
+  inline void ResetListSize(int32_t list_idx, size_t val) { kernel_lists_[list_idx][kMaxKernelNum_] = val; }
+
+  inline void IncListSize(int32_t list_idx, size_t val) { kernel_lists_[list_idx][kMaxKernelNum_] += val; }
+
   void *CreateSharedMem(const std::string &path);
   std::string GetCurrentPath() const;
 

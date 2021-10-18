@@ -27,7 +27,7 @@ from te_fusion.compile_task_manager import dispatch_prebuild_task, dispatch_sing
 from te_fusion.compile_task_manager import sync_syspath
 from te_fusion.fusion_manager import call_op_func, clear_fusion_params, check_op_impl_mode, \
     save_op_params, build_single_op_from_c, op_params_to_json
-from te_fusion.fusion_util import dump_fusion_json, fusion_op
+from te_fusion.fusion_util import dump_fusion_json
 from te_fusion.parallel_compilation import init_multi_process_env, start_ga_multi_process, deinit_multi_process_env, \
     get_finished_compilation_task
 
@@ -57,28 +57,12 @@ def _tune_init(job: TbeJob):
         sync_op_tune_params("tbe.common.tiling.tiling_api", "reset_repository", False, "")
 
     if need_ga or need_rl or offline_tune:
-        try:
-            import auto_tune.auto_tune_main as at_atm
-            from schedule_search.rl_online_tune import rl_tune_init  # pylint: disable=unused-import
-            if need_ga:
-                res = at_atm.check_soc_version()
-                if not res:
-                    job.error("check soc version failed in tune init")
-                    job.error("GATune run Failed. Run .o Failed, because soc_version doesn't match the device")
-                    return False
-        except ImportError:
-            msg = "TBEException", \
-                  "No module named `auto_tune` or `schedule_search`. If you want tune your op's performance," \
-                  "please configure `auto_tune` or `schedule_search` related environment variables." \
-                  "Try to set the following environment variables:" \
-                  "export fwk_path=/usr/local/Ascend/fwkacllib" \
-                  "export PYTHONPATH=${fwk_path}/python/site-packages:$PYTHONPATH" \
-                  "export PYTHONPATH=${fwk_path}/python/site-packages/auto_tune.egg/auto_tune:$PYTHONPATH" \
-                  "export PYTHONPATH=${fwk_path}/python/site-packages/schedule_search.egg:$PYTHONPATH"
-            job.error(msg)
+        res = __init_tune_env(job, need_ga)
+        if not res:
             return False
     else:
         return True
+
     if tune_dump_path:
         os.environ["TUNE_DUMP_PATH"] = str(tune_dump_path)
     if tune_bank_path:
@@ -95,6 +79,35 @@ def __directory_creation(path, concat_path):
     if not os.path.isdir(path):
         os.makedirs(path, 0o750)
     return path
+
+
+def __init_tune_env(job, need_ga):
+    """
+    Initialize tune env
+    """
+    try:
+        import auto_tune.auto_tune_main as at_atm
+        from schedule_search.rl_online_tune import rl_tune_init  # pylint: disable=unused-import
+        if need_ga:
+            res = at_atm.check_soc_version()
+            if not res:
+                job.error("check soc version failed in tune init")
+                job.error("GATune run Failed. Run .o Failed, because soc_version doesn't match the device")
+                return False
+        return True
+    except ImportError:
+        msg = "TBEException", \
+              "No module named `auto_tune` or `schedule_search`. If you want tune your op's performance," \
+              "please configure `auto_tune` or `schedule_search` related environment variables." \
+              "Try to set the following environment variables:" \
+              "export fwk_path=/usr/local/Ascend/fwkacllib" \
+              "export PYTHONPATH=${fwk_path}/python/site-packages:$PYTHONPATH" \
+              "export PYTHONPATH=${fwk_path}/python/site-packages/auto_tune.egg/auto_tune:$PYTHONPATH" \
+              "export PYTHONPATH=${fwk_path}/python/site-packages/schedule_search.egg:$PYTHONPATH"
+        job.error(msg)
+        return False
+    finally:
+        pass
 
 
 def __creating_default_custom_path(auto_tiling_mode, base_custom_path):
@@ -155,12 +168,13 @@ def _parallel_compilation_init(initialize: TbeJob):
     soc_info = get_soc_info(initialize.content)
     auto_tiling_mode = initialize.content["SocInfo"]["autoTilingMode"]
     offline_tune = initialize.content["SocInfo"]["offlineTune"]
-    global_loglevel = initialize.content["log_level"]
-    enable_event = initialize.content["enable_event"]
+    global_loglevel = None
+    enable_event = 1
     pid_str = os.getpid()
     time_str = datetime.now().strftime('%Y%m%d_%H%M%S%f')[:-3]
     pid_ts = "{}_pid{}".format(time_str, pid_str)
-    ret = init_multi_process_env(embedding, soc_info, auto_tiling_mode, global_loglevel, enable_event, pid_ts)
+    ret = init_multi_process_env(embedding, soc_info, auto_tiling_mode, "0",
+                                 global_loglevel, enable_event, pid_ts, None)
     if ret is None:
         initialize.error("Init multiprocess env failed")
         return False
@@ -537,7 +551,8 @@ def rl_tune_fusion_op(job: TbeJob):
     set_current_op_name(op_kernel_name)
 
     try:
-        fusion_op(json.dumps(job.content))
+        from schedule_search.rl_online_tune import compile_op_by_mp
+        compile_op_by_mp(json.dumps(job.content))
     # pylint: disable=broad-except
     except Exception:
         job.error(

@@ -62,7 +62,7 @@ static const std::set<std::string> INVALID_LOSS_OPS = {GET_NEXT, VIRTUALLOSS, LO
 static const std::set<std::string> NO_INPUT_TENSOR_OPS = {UNIFORM_REAL};
 // g_RefMap, for CNode B input i is a RefKey[Parameter C],
 // it will be one item in map with key: C, and value: (B, i)
-static std::map<AnfNodePtr, std::pair<AnfNodePtr, int64_t>> g_RefMap;
+std::map<AnfNodePtr, std::pair<AnfNodePtr, int64_t>> g_RefMap;
 
 void SetMiniStepOpDoMirrorLabel(std::vector<AnfNodePtr> new_node_input, bool accu_flag) {
   if (new_node_input.empty()) {
@@ -351,10 +351,10 @@ void InsertRedistribution(const RedistributionOpListPtr &redistribution_oplist_p
     if (prim_out != nullptr && prim_in != nullptr) {
       auto prim_out_attr = prim_out->attrs();
       auto prim_in_attr = prim_in->attrs();
-      if (prim_out_attr.find(RECOMPUTE_COMM_OP) != prim_out_attr.end() &&
-          !GetValue<bool>(prim_out_attr[RECOMPUTE_COMM_OP]) &&
-          prim_in_attr.find(RECOMPUTE_COMM_OP) != prim_in_attr.end() &&
-          !GetValue<bool>(prim_in_attr[RECOMPUTE_COMM_OP]) &&
+      if (((prim_out_attr.find(RECOMPUTE_COMM_OP) != prim_out_attr.end() &&
+            !GetValue<bool>(prim_out_attr[RECOMPUTE_COMM_OP])) ||
+           (prim_in_attr.find(RECOMPUTE_COMM_OP) != prim_in_attr.end() &&
+            !GetValue<bool>(prim_in_attr[RECOMPUTE_COMM_OP]))) &&
           COMMUNICATION_OPS.find(op_name) != COMMUNICATION_OPS.end()) {
         MS_LOG(INFO) << "The redistribution node would not be recomputed.";
         instance_name = instance_name + "_" + NOT_RECOMPUTE;
@@ -483,8 +483,13 @@ void Redistribution(const std::pair<AnfNodePtr, int64_t> &node_pair, const Opera
   }
 }
 
-bool StrategyFound(std::unordered_map<std::string, ValuePtr> attrs) {
+bool StrategyFound(const std::unordered_map<std::string, ValuePtr> &attrs) {
   auto iter = attrs.find(STRATEGY);
+  return !((iter == attrs.end()) || (iter->second->type_name() == NONE));
+}
+
+bool AttrFound(const std::unordered_map<std::string, ValuePtr> &attrs, const std::string &target) {
+  auto iter = attrs.find(target);
   return !((iter == attrs.end()) || (iter->second->type_name() == NONE));
 }
 
@@ -788,7 +793,7 @@ void StepReplaceGraph(const ReplaceGraphPtr &replace_graph, const CNodePtr &node
   // However, the segment_sum operation needs two inputs, To solve this
   // We maintain a dict to count the times of the same operations,
   // and bind the inputs according to the times of the op appears.
-  static std::unordered_map<AnfNodePtr, int> input_map = {};
+  std::unordered_map<AnfNodePtr, int> input_map = {};
   static int appear_count = 0;
   for (auto &replace_input : replace_graph->first) {
     auto pre_node = node->input(LongToSize(replace_input.second));
@@ -1574,7 +1579,7 @@ static void ApplyParallelOptOnParam(const FuncGraphPtr &root, const AnfNodePtr &
         // if there are multiple node users, they share one same allgather
         auto next_cnode = FindCNode(parameter, op_name, cnode->func_graph(), 0);
         if (next_cnode.first) {
-          manager->SetEdge(cnode, SizeToInt(param_pair.second), next_cnode.second);
+          manager->SetEdge(cnode, param_pair.second, next_cnode.second);
           MS_LOG(INFO) << "Parallel optimizer is shared between " << parameter->ToString() << " and "
                        << GetPrimName(cnode);
         } else {
@@ -1714,6 +1719,29 @@ void CoverSliceShape(const FuncGraphPtr &root) {
     }
   }
   g_RefMap.clear();
+}
+
+void LableBatchSizeSplit(const CNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  FuncGraphPtr func_graph = node->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  FuncGraphManagerPtr manager = func_graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  auto node_user_map = manager->node_users();
+  auto node_users = node_user_map[node];
+  for (auto &node_user : node_users) {
+    if (IsPrimitiveCNode(node_user.first, prim::kPrimTupleGetItem)) {
+      auto data_users = manager->node_users()[node_user.first];
+      auto node_first = data_users.front().first;
+      if (!IsPrimitiveCNode(node_first, prim::kPrimStridedSlice)) {
+        data_users.clear();
+        data_users = node_user_map[node_first];
+      }
+      for (auto &data_user : data_users) {
+        SetStridedSliceStrategy(data_user.first);
+      }
+    }
+  }
 }
 
 void SetVirtualDatasetStrategy(const CNodePtr &node) {
@@ -1858,6 +1886,15 @@ static bool CheckExtractInfomation(const CNodePtr &cnode) {
   return true;
 }
 
+void SetStridedSliceSplitStrategy(const std::vector<AnfNodePtr> &all_nodes) {
+  for (auto &node : all_nodes) {
+    auto cnode = node->cast<CNodePtr>();
+    if (IsPrimitiveCNode(cnode, prim::kPrimVirtualDataset)) {
+      LableBatchSizeSplit(cnode);
+    }
+  }
+}
+
 void ExtractInformation(const std::vector<AnfNodePtr> &all_nodes) {
   // load strategy map from checkpoint
   StrategyMap stra_map;
@@ -1866,6 +1903,7 @@ void ExtractInformation(const std::vector<AnfNodePtr> &all_nodes) {
     MS_LOG(EXCEPTION) << "Load strategy checkpoint failed";
   }
 
+  SetStridedSliceSplitStrategy(all_nodes);
   for (auto &node : all_nodes) {
     auto cnode = node->cast<CNodePtr>();
     if (!CheckExtractInfomation(cnode) || IsPrimitiveCNode(node, prim::kPrimSend)) {
@@ -2612,7 +2650,7 @@ ParameterMap NodeParameterName(const CNodePtr &node, int64_t index, size_t curr_
     if (input->isa<Parameter>()) {
       auto input_parameter = input->cast<ParameterPtr>();
       if (input_parameter->has_default() && ParameterRequireGrad(input_parameter)) {
-        param_names.emplace_back(std::make_pair(input_parameter->name(), input_parameter));
+        (void)param_names.emplace_back(std::make_pair(input_parameter->name(), input_parameter));
       }
     } else if (input->isa<CNode>()) {
       CNodePtr cnode = input->cast<CNodePtr>();
@@ -2674,7 +2712,7 @@ void CheckpointStrategy(const std::vector<AnfNodePtr> &all_nodes, const FuncGrap
         }
         std::vector<std::pair<int64_t, int64_t>> manual_shape;
         for (int64_t i = 0; i < UlongToLong(param_split_shapes.size()); ++i) {
-          manual_shape.push_back({param_split_shapes[i], index_offsets[i]});
+          manual_shape.push_back({param_split_shapes[LongToSize(i)], index_offsets[LongToSize(i)]});
         }
         manual_shape_map[param_name] = manual_shape;
       }
@@ -3089,7 +3127,7 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
     if (pipeline_stages > 1) {
       HandleMicroBatch(all_nodes, manager);
       ParameterStartNode(all_nodes, manager);
-      LastStageEndNode(all_nodes, manager);
+      LastStageEndNode(all_nodes, manager, root);
     }
 
     // mark the forward cnodes, parallel only care these nodes

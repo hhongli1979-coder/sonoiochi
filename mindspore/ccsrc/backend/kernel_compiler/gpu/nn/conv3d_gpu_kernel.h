@@ -50,7 +50,7 @@ class Conv3dGpuKernel : public GpuKernel {
     const float alpha = 1;
     const float beta = 0;
     if (use_pad_) {
-      T *padded_addr = GetPossiblyNullDeviceAddress<T>(workspace, 1);
+      T *padded_addr = GetDeviceAddress<T>(workspace, 1);
       CalPad3d(padded_size_ / sizeof(T), input_addr, n_, c_, old_depth_, old_height_, old_width_,
                old_depth_ + pad_depth_, old_height_ + pad_height_, old_width_ + pad_width_, pad_head_, pad_top_,
                pad_left_, pad_value_, padded_addr, reinterpret_cast<cudaStream_t>(stream_ptr));
@@ -183,6 +183,7 @@ class Conv3dGpuKernel : public GpuKernel {
     input_desc_ = nullptr;
     output_desc_ = nullptr;
     filter_desc_ = nullptr;
+    conv_algorithm_ = CUDNN_CONVOLUTION_FWD_ALGO_IMPLICIT_GEMM;
     conv_desc_ = nullptr;
     padded_desc_ = nullptr;
     cudnn_data_type_ = CUDNN_DATA_FLOAT;

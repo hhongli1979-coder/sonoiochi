@@ -547,7 +547,7 @@ class Parser:
         self.global_namespace = CellNamespace(fn.__module__)
         self.function_module = fn.__module__
         # Used to resolve the function's nonlocals.
-        self.closure_namespace = ClosureNamespace(fn)
+        self.closure_namespace = ClosureNamespace(inspect.unwrap(self.fn))
         self.function_name = fn.__name__
         self.col_offset = 0
 
@@ -555,7 +555,13 @@ class Parser:
         """Parse the function or method."""
         logger.debug("fn = %r", self.fn)
         if isinstance(self.fn, (types.FunctionType, types.MethodType)):
-            lines, self.line_offset = inspect.getsourcelines(self.fn)
+            try:
+                lines, self.line_offset = inspect.getsourcelines(self.fn)
+            except OSError as e:
+                if e.__str__() == "could not get source code":
+                    raise OSError(f"Mindspore can not compile temporary source code in terminal. "
+                                  f"Please write source code to a python file and run the file.")
+                raise e
             original_src = ''.join(lines)
             hexstr = hashlib.sha256(original_src.encode()).hexdigest()
             ast_tokens = Parser.ast_cache.get(hexstr)
@@ -596,12 +602,7 @@ class Parser:
                 return None, var, error_info
             return self.global_namespace, var
 
-        # For ms_function the function_name not equals to __code__.co_name
-        if self.function_name != self.fn.__code__.co_name:
-            raise TypeError(f"Not support nested calling of local ms_function, "
-                            f"please delete decorator of '{self.function_name}'.")
-
-        error_info = f"The name '{var}' is not defined."
+        error_info = f"The symbol '{var}' is not defined in function '{self.function_name}'."
         return None, var, error_info
 
     def is_unsupported_builtin_type(self, value_type):

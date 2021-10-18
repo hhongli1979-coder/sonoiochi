@@ -14,14 +14,18 @@ add_library(audio-ir-kernels OBJECT
         contrast_ir.cc
         dc_shift_ir.cc
         deemph_biquad_ir.cc
+        detect_pitch_frequency_ir.cc
         equalizer_biquad_ir.cc
         fade_ir.cc
+        flanger_ir.cc
         frequency_masking_ir.cc
         highpass_biquad_ir.cc
         lfilter_ir.cc
         lowpass_biquad_ir.cc
         magphase_ir.cc
         mu_law_decoding_ir.cc
+        mu_law_encoding_ir.cc
+        overdrive_ir.cc
         riaa_biquad_ir.cc
         time_masking_ir.cc
         time_stretch_ir.cc
