@@ -50,16 +50,11 @@ void CheckAttrSize(const PrimitivePtr &primitive, const std::string &attr_name, 
     if (attr->cast<ValueTuplePtr>() == nullptr) {
       MS_EXCEPTION(TypeError);
     }
-    attr_value = GetValue<ValuePtrList>(attr);
+    attr_value = GetValue<std::vector<int64_t>>(attr);
   } catch (const std::exception &) {
-    MS_EXCEPTION(TypeError) << "Attr " << attr_name << " must be a tuple(list, list, ...).";
+    MS_EXCEPTION(TypeError) << "Attr " << attr_name << " must be a tuple[int, int, ...].";
   }
-  if (!attr_value.empty()) {
-    auto ele = attr_value[0]->cast<ValueSequeuePtr>();
-    if (ele == nullptr) {
-      MS_EXCEPTION(TypeError) << "Attr " << attr_name << " must be a tuple(list, list, ...).";
-    }
-  }
+  
   if (attr_value.size() != attr_size) {
     MS_EXCEPTION(ValueError) << "Invalid " << primitive->name() << " attr " << attr_name << " size "
                              << attr_value.size() << " must be equal to size " << attr_size;
