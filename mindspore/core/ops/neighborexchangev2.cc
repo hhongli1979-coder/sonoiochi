@@ -47,12 +47,12 @@ void CheckAttrSize(const PrimitivePtr &primitive, const std::string &attr_name, 
   std::vector<int64_t> attr_value;
   try {
     auto attr = primitive->GetAttr(attr_name);
-    if (attr->cast<ValueTuplePtr>() == nullptr) {
+    if (attr->cast<ValueListPtr>() == nullptr) {
       MS_EXCEPTION(TypeError);
     }
     attr_value = GetValue<std::vector<int64_t>>(attr);
   } catch (const std::exception &) {
-    MS_EXCEPTION(TypeError) << "Attr " << attr_name << " must be a tuple[int, int, ...].";
+    MS_EXCEPTION(TypeError) << "Attr " << attr_name << " must be a list[int, int, ...].";
   }
 
   if (attr_value.size() != attr_size) {
