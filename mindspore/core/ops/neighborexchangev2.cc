@@ -98,25 +98,26 @@ void Check(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &in
 
 abstract::BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto prim_name = primitive->name();
-  MS_EXCEPTION_IF_NULL(prim_name);
   auto recv_lens = primitive->GetAttr(kRecvLens);
   MS_EXCEPTION_IF_NULL(recv_lens);
   auto recv_rank_ids = primitive->GetAttr(kRecvRankIds);
   MS_EXCEPTION_IF_NULL(recv_rank_ids);
+  auto recv_rank_ids_value = recv_rank_ids->cast<ValueSequeuePtr>();
+  MS_EXCEPTION_IF_NULL(recv_rank_ids_value);
+  std::vector<int64_t> recv_rank_ids_v = GetValue<std::vector<int64_t>>(recv_rank_ids_value);
 
   std::vector<int64_t> input_shape =
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
-  if (recv_rank_ids[0] != -1) {
+  if (recv_rank_ids_v[0] != -1) {
     input_shape[2] += recv_lens[0];
   }
-  if (recv_rank_ids[4] != -1) {
+  if (recv_rank_ids_v[4] != -1) {
     input_shape[2] += recv_lens[1];
   }
-  if (recv_rank_ids[6] != -1) {
+  if (recv_rank_ids_v[6] != -1) {
     input_shape[3] += recv_lens[2];
   }
-  if (recv_rank_ids[2] != -1) {
+  if (recv_rank_ids_v[2] != -1) {
     input_shape[3] += recv_lens[3];
   }
   BaseShapePtr output_shape = std::make_shared<abstract::Shape>(input_shape);
@@ -143,7 +144,7 @@ TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBaseP
     }
   }
   // recv type
-  TypePtr recv_type = input_args[kInputIndex0]->BuildType();
+  TypePtr recv_type = input_args[0]->BuildType();
   MS_EXCEPTION_IF_NULL(recv_type);
   std::vector<TypePtr> type_vec(real_recv_num, recv_type);
   if (type_vec.empty()) {
