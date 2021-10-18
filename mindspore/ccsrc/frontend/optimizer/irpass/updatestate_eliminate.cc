@@ -695,8 +695,30 @@ AnfNodePtr EliminateUpdateStateForAssign(const FuncGraphManagerPtr &manager, con
 // Eliminate useless node that only used by associated update_state.
 AnfNodePtr UpdatestateUselessNodeEliminater::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
   auto update_state_node = dyn_cast<CNode>(node);
-  if (update_state_node == nullptr || update_state_node->size() != kUpdateStateSize) {
+  if (update_state_node == nullptr || update_state_node->size() < kUpdateStateSize) {
     return nullptr;
+  }
+
+  // If monad_input only used by update_state, merge monad_input and update_state.
+  // Convert:
+  // u1 = UpdateState(umonad, x1, x2, ...) # only used by u2
+  // ...
+  // u2 = UpdateState(u1, x3, x4, ...) # will be replaced by new_u
+  // u3 = u_user(u2)
+  // To:
+  // new_u = UpdateState(umonad, x1, x2, ..., x3, x4, ...)
+  // u3 = u_user(new_u)
+  auto monad_input = update_state_node->input(kInputIndex);
+  if (IsPrimitiveCNode(monad_input, prim::kPrimUpdateState) && OnlyUsedByOneNode(monad_input, update_state_node)) {
+    auto previous_update_state = dyn_cast<CNode>(monad_input);
+    std::vector<AnfNodePtr> new_inputs = previous_update_state->inputs();
+    (void)std::copy(update_state_node->inputs().begin() + kAttachIndex, update_state_node->inputs().end(),
+                    std::back_inserter(new_inputs));
+    auto fg = update_state_node->func_graph();
+    auto new_update_state = fg->NewCNode(new_inputs);
+    new_update_state->set_abstract(update_state_node->abstract());
+    new_update_state->set_scope(update_state_node->scope());
+    return new_update_state;
   }
 
   // If update_state is the only user of partial/load, replace it with the input monad.
@@ -733,7 +755,7 @@ AnfNodePtr UpdatestateUselessNodeEliminater::operator()(const OptimizerPtr &, co
 //   user(u)
 AnfNodePtr UpdatestatePureNodeEliminater::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
   auto update_state_node = dyn_cast<CNode>(node);
-  if (update_state_node == nullptr || update_state_node->size() != kUpdateStateSize) {
+  if (update_state_node == nullptr || update_state_node->size() < kUpdateStateSize) {
     return nullptr;
   }
 
@@ -767,7 +789,7 @@ bool UpdatestateDependEliminater::operator()(const FuncGraphPtr &func_graph, con
   auto filter = [](const AnfNodePtr &node) {
     if (IsPrimitiveCNode(node, prim::kPrimUpdateState)) {
       auto update_state = node->cast<CNodePtr>();
-      if (update_state->size() != kUpdateStateSize) {
+      if (update_state->size() < kUpdateStateSize) {
         return true;
       }
       auto &attach = update_state->input(kAttachIndex);
@@ -801,7 +823,7 @@ bool UpdatestateAssignEliminater::operator()(const FuncGraphPtr &func_graph, con
   auto filter = [](const AnfNodePtr &node) {
     if (IsPrimitiveCNode(node, prim::kPrimUpdateState)) {
       auto update_state = node->cast<CNodePtr>();
-      if (update_state->size() != kUpdateStateSize) {
+      if (update_state->size() < kUpdateStateSize) {
         return true;
       }
       auto &attach = update_state->input(kAttachIndex);
@@ -837,7 +859,7 @@ bool UpdatestateLoadsEliminater::operator()(const FuncGraphPtr &func_graph, cons
   auto filter = [](const AnfNodePtr &node) {
     if (IsPrimitiveCNode(node, prim::kPrimUpdateState)) {
       auto update_state = node->cast<CNodePtr>();
-      if (update_state->size() != kUpdateStateSize) {
+      if (update_state->size() < kUpdateStateSize) {
         return true;
       }
       auto &attach = update_state->input(kAttachIndex);
