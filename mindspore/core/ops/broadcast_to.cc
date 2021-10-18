@@ -30,14 +30,12 @@ abstract::ShapePtr BroadcastToInferShape(const PrimitivePtr &primitive,
   CheckAndConvertUtils::Check("x shape", SizeToLong(x_shape.size()), kLessEqual, "input_x", SizeToLong(input_x.size()),
                               prim_name);
   auto outer_dim_offset = input_x.size() - x_shape.size();
-  std::cout<<"outer_dim_offset的值是："<<outer_dim_offset<<std::endl;
   bool flag = true;
   if (input_x.end() == find(input_x.begin(), input_x.end(), -1)) {
     flag = false;
   } else {
     flag = true;
   }
-
   if (flag) {
     for (size_t i = 0; i < input_x.size(); i++) {
       if (input_x[i] == -1) {
@@ -51,17 +49,9 @@ abstract::ShapePtr BroadcastToInferShape(const PrimitivePtr &primitive,
       }
     }
   }
-  std::cout<<"input_x的值是：";
-  for(int i=0;i<int(input_x.size());i++)
-    std::cout<<input_x[i]<<"---";
-  std::cout<<std::endl;
-  std::cout<<"shape_x的值是：";
-  for(int i=0;i<int(x_shape.size());i++)
-    std::cout<<x_shape[i]<<"---";
-  std::cout<<std::endl;
   auto x_shape_ptr = std::make_shared<abstract::Shape>(input_x);
   (void)primitive->AddAttr("shape", MakeValue(input_x));
-  for (size_t i = 0; i < x_shape.size(); i++) {
+  /*for (size_t i = 0; i < x_shape.size(); i++) {
     if (input_x[i + outer_dim_offset] != x_shape[i] && x_shape[i] != 1) {
       MS_EXCEPTION(ValueError) << "Not support shapes for broadcast, x_shape: "
                                << input_args[0]->BuildShape()->ToString()
@@ -69,7 +59,7 @@ abstract::ShapePtr BroadcastToInferShape(const PrimitivePtr &primitive,
     }
   }
   return x_shape_ptr;
-}
+}*/
 
 TypePtr BroadcastToInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   for (const auto &item : input_args) {
