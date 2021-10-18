@@ -30,6 +30,8 @@ class MS_CORE_API FloorDiv : public PrimitiveC {
   MS_DECLARE_PARENT(FloorDiv, PrimitiveC);
   void Init() {}
 };
+AbstractBasePtr FloorDivInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                         const std::vector<AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 
