@@ -94,21 +94,12 @@ class AsinGrad(PrimitiveWithInfer):
         return x
 
 
-class AsinhGrad(PrimitiveWithInfer):
+class AsinhGrad(Primitive):
     """Performs grad of Asinh operation."""
 
     @prim_attr_register
     def __init__(self):
         """Initialize AsinhGrad"""
-
-    def infer_shape(self, x, dout):
-        validator.check("x shape", x, "dout shape", dout, Rel.EQ, self.name)
-        return x
-
-    def infer_dtype(self, x, dout):
-        args = {"x": x, "dout": dout}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
-        return x
 
 
 class ReciprocalGrad(PrimitiveWithInfer):

@@ -325,7 +325,9 @@ from .unsorted_segment_max import _unsorted_segment_max_tbe
 from .asin import _asin_tbe
 from .asin_grad import _asin_grad_tbe
 from .asinh import _asinh_tbe
+from .asinh_ds import _asinh_ds_tbe
 from .asinh_grad import _asinh_grad_tbe
+from .asinh_grad_ds import _asinh_grad_ds_tbe
 from .div_no_nan import _div_no_nan_tbe
 from .atan import _atan_tbe
 from .atan_grad import _atan_grad_tbe
