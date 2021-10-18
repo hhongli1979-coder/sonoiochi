@@ -50,6 +50,7 @@ abstract::ShapePtr BroadcastToInferShape(const PrimitivePtr &primitive,
       }
     }
   }
+  auto shape_ptr = CheckAndConvertUtils::GetTensorInputShape("BroadcastTo", input_args, 0);
   auto x_shape_ptr = std::make_shared<abstract::Shape>(input_x);
   (void)primitive->AddAttr("shape", MakeValue(input_x));
   if (shape_ptr->IsDynamic()) {
