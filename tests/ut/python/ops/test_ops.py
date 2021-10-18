@@ -53,6 +53,7 @@ class TargetNet(nn.Cell):
     def construct(self, x, y):
         return self.mul(x, y)
 
+
 # Recursive GradOperation in Cell.
 class Grad(nn.Cell):
     def __init__(self, network):
@@ -63,16 +64,21 @@ class Grad(nn.Cell):
     def construct(self, x, y):
         return self.grad(self.network)(x, y)
 
+
 # Recursive GradOperaton with GradOperation object.
 grad1 = C.GradOperation()
+
+
 @ms_function
 def f1(x, y):
     return grad1(grad1(TargetNet()))(x, y)
+
 
 # Recursive GradOperaton with F.grad.
 @ms_function
 def f2(x, y):
     return F.grad(F.grad(TargetNet()))(x, y)
+
 
 def test_recursive_grad():
     x = Tensor(3, mstype.float32)
@@ -944,6 +950,7 @@ class StridedSliceNet(nn.Cell):
         out_3 = self.strided_slice_3(x, self.begins, self.ends, self.strides) + self.const_3
         return out_0, out_1, out_2, out_3
 
+
 @pytest.mark.skip(reason='0 in shape is not support')
 def test_strided_slice_const():
     class StridedSLiceConstNet(nn.Cell):
@@ -1024,6 +1031,7 @@ class ApplyAdagradDANet(nn.Cell):
                                               name="gradient_accumulator")
         self.gradient_squared_accumulator = Parameter(Tensor(np.array([[0.2, 0.1], [0.1, 0.2]]).astype(np.float32)),
                                                       name="gradient_squared_accumulator")
+
     def construct(self, grad, lr, l1, l2, global_step):
         out = self.apply_adagrad_d_a(self.var, self.gradient_accumulator, self.gradient_squared_accumulator, grad,
                                      lr, l1, l2, global_step)
@@ -1042,10 +1050,17 @@ class SparseApplyRMSPropNet(nn.Cell):
         out = self.sparse_apply_r_m_s_prop(self.var, self.ms, self.mom, lr, grad, indices)
         return out
 
+
 test_case_math_ops = [
+    ('Addcdiv', {
+        'block': P.Addcdiv(),
+        'desc_inputs': [[[-0.1921, 1.0059, 0.0718]], [[-1.1362], [-0.0340], [1.0527]], [[0.8219, 0.3575, -0.4162]],
+                        0.1],
+        'desc_bprop': [[[-0.1921, 1.0059, 0.0718]], [[-1.1362], [-0.0340], [1.0527]], [[0.8219, 0.3575, -0.4162]],
+                       0.1]}),
     ('Ger', {
         'block': P.Ger(),
-        'desc_inputs': [[3,], [4,]],
+        'desc_inputs': [[3, ], [4, ]],
         'desc_bprop': [[3, 4]]}),
     ('BitwiseAnd', {
         'block': P.BitwiseAnd(),
@@ -2466,7 +2481,7 @@ test_case_array_ops = [
         'desc_inputs': [Tensor(np.array([1], np.float32)),
                         Tensor(np.array([1], np.float32)),
                         Tensor(np.array([1], np.float32))],
-        'desc_bprop': [[3,]]}),
+        'desc_bprop': [[3, ]]}),
     ('Stack_0', {
         'block': NetForStackInput(P.Stack()),
         'desc_inputs': [[2, 2], [2, 2], [2, 2]],
@@ -2896,7 +2911,7 @@ test_case_other_ops = [
                         Tensor(np.random.rand(1, 64).astype(np.float16)),
                         Tensor(np.random.rand(1, 64).astype(np.float16)),
                         Tensor(np.random.rand(96, 256).astype(np.float16)),
-                        Tensor(np.random.rand(256,).astype(np.float16))],
+                        Tensor(np.random.rand(256, ).astype(np.float16))],
         'desc_bprop': [Tensor(np.random.rand(1, 64).astype(np.float16)),
                        Tensor(np.random.rand(1, 64).astype(np.float16)),
                        Tensor(np.random.rand(1, 64).astype(np.float16)),
