@@ -57,9 +57,9 @@ abstract::ShapePtr BroadcastToInferShape(const PrimitivePtr &primitive,
                                << input_args[0]->BuildShape()->ToString()
                                << ", target shape: " << x_shape_ptr->ToString();
     }
-  }
+  }*/
   return x_shape_ptr;
-}*/
+}
 
 TypePtr BroadcastToInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   for (const auto &item : input_args) {
