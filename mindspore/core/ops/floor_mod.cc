@@ -14,9 +14,67 @@
  * limitations under the License.
  */
 #include "ops/floor_mod.h"
+#include <algorithm>
+#include <functional>
+#include <string>
+#include <vector>
+#include <memory>
+#include <set>
+#include "abstract/abstract_value.h"
+#include "ops/op_utils.h"
+#include "utils/check_convert_utils.h"
+#include "abstract/primitive_infer_map.h"
+#include "ops/primitive_c.h"
 
 namespace mindspore {
 namespace ops {
-REGISTER_PRIMITIVE_C(kNameFloorMod, FloorMod);
+namespace {
+
+abstract::ShapePtr FloorModInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto prim_name = primitive->name();
+  const int64_t input_num = 2;
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num, prim_name);
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+  auto x = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
+  auto y = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 1);
+  (void)abstract::CheckShapeSame(prim_name, x, y);
+  auto z = input_args[0]->BuildShape();
+  MS_EXCEPTION_IF_NULL(z);
+  auto shape_element = z->cast<abstract::ShapePtr>();
+  MS_EXCEPTION_IF_NULL(shape_element);
+  return shape_element;
+}
+
+TypePtr FloorModInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(prim);
+  auto prim_name = prim->name();
+  const int64_t input_num = 2;
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num, prim_name);
+  MS_EXCEPTION_IF_NULL(input_args[0]);
+  auto x = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
+  auto y = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 1);
+  (void)abstract::CheckDtypeSame(prim_name, x, y);
+  auto z_type = input_args[0]->BuildType();
+  MS_EXCEPTION_IF_NULL(z_type);
+  if (!z_type->isa<TensorType>()) {
+    MS_EXCEPTION(TypeError) << "The " << prim_name << "'s"
+                            << " input must be tensor type but got " << z_type->ToString();
+  }
+  const std::set<TypePtr> valid_types = {kFloat32, kFloat64, kComplex64, kComplex128};
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("x", z_type, valid_types, prim_name);
+  return z_type;
+}
+}  // namespace
+
+AbstractBasePtr FloorModInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                              const std::vector<AbstractBasePtr> &input_args) {
+  auto shape = FloorModInferShape(primitive, input_args);
+  auto type = FloorModInferType(primitive, input_args);
+  return abstract::MakeAbstract(shape, type);
+}
+REGISTER_PRIMITIVE_EVAL_IMPL(FloorMod, prim::kPrimFloorMod, FloorModInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
