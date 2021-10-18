@@ -33,6 +33,6 @@ prelu_op_info = TBERegOp("PReLU") \
 
 
 @op_info_register(prelu_op_info)
-def _prelu_tbe():
+def _prelu_ds_tbe():
     """PReLU TBE register"""
     return
