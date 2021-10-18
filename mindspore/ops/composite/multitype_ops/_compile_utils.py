@@ -68,7 +68,7 @@ def _tensor_setitem(self, index, value):
     if isinstance(index, slice):
         return tensor_setitem_by_slice(self, index, value)
     if index in (None, ...):
-        return tensor_setitem_by_ellipsis(self, index, value)
+        return tensor_setitem_by_ellipsis(self, value)
 
     raise IndexError("Tensor setitem index only support integers, slices(`:`), ellipsis(`...`), bool, tensor, \
         list and tuple, but got {index} with type{type(index)}")
@@ -197,6 +197,7 @@ def tensor_itemset_with_number(data, number_value):
 
 
 def tensor_itemset_by_number_with_number(data, int_index, number_value):
+    """Set value of tensor by number."""
     flatten_data = F.reshape(data, (-1,))
     itemset_data = tensor_setitem_by_number_with_number(flatten_data, int_index, number_value)
     res_data = F.reshape(itemset_data, F.shape(data))
@@ -204,6 +205,7 @@ def tensor_itemset_by_number_with_number(data, int_index, number_value):
 
 
 def tensor_itemset_by_tuple_with_number(data, tuple_index, nubmer_value):
+    """Set value of tensor by tuple."""
     if len(tuple_index) != data.ndim:
         exp_msg = const_utils.gen_exception_msg(
             "Tuple index len({}) is not same to tensor dimension({})", len(tuple_index), data.ndim)
@@ -366,7 +368,7 @@ def tensor_index_by_tuple(data, tuple_index):
     const_utils.judge_data_dim(data.ndim, min_data_dim, max_data_dim)
 
     indexes_types = hyper_map(F.typeof, tuple_index)
-    contain_type = const_utils.tuple_index_type_cnt(indexes_types, op_name)
+    contain_type = const_utils.tuple_index_type_cnt(indexes_types)
     if contain_type == const_utils.ALL_BASIC:
         return _tensor_getitem_by_tuple_slice(data, tuple_index)
     return _tensor_getitem_by_tuple(data, tuple_index, op_name)
@@ -587,6 +589,7 @@ def _generate_updates_from_tensor(data, index, value, op_type):
 # Tensor getitem implementations are above this line, setitem implementations below.
 
 def tensor_setitem_by_tensor(self, index, value):
+    """Set a tensor item by a tensor."""
     if isinstance(value, (int, float, bool)):
         return tensor_setitem_by_tensor_with_number(self, index, value)
     if isinstance(value, Tensor):
@@ -595,6 +598,7 @@ def tensor_setitem_by_tensor(self, index, value):
 
 
 def tensor_setitem_by_tuple(self, index, value):
+    """Set a tensor item by a tuple."""
     if isinstance(value, (int, float, bool)):
         index = format_tuple_indices(index)
         return tensor_setitem_by_tuple_with_number(self, index, value)
@@ -604,6 +608,7 @@ def tensor_setitem_by_tuple(self, index, value):
 
 
 def tensor_setitem_by_number(self, index, value):
+    """Set a tensor item by a number."""
     if isinstance(value, (int, float, bool)):
         return tensor_setitem_by_number_with_number(self, index, value)
     if isinstance(value, Tensor):
@@ -612,6 +617,7 @@ def tensor_setitem_by_number(self, index, value):
 
 
 def tensor_setitem_by_slice(self, index, value):
+    """Set a tensor item by a slice."""
     if isinstance(value, (int, float, bool)):
         return tensor_setitem_by_slice_with_number(self, index, value)
     if isinstance(value, Tensor):
@@ -619,7 +625,8 @@ def tensor_setitem_by_slice(self, index, value):
     return tensor_setitem_by_slice_with_sequence(self, index, value)
 
 
-def tensor_setitem_by_ellipsis(self, index, value):
+def tensor_setitem_by_ellipsis(self, value):
+    """Set a tensor item by an ellipsis."""
     if isinstance(value, (int, float, bool)):
         return tensor_setitem_by_ellipsis_with_number(self, value)
     if isinstance(value, Tensor):
@@ -752,7 +759,7 @@ def tensor_setitem_by_tuple_with_tensor(data, tuple_index, value):
         return data
 
     indexes_types = hyper_map(F.typeof, tuple_index)
-    contain_type = const_utils.tuple_index_type_cnt(indexes_types, op_name)
+    contain_type = const_utils.tuple_index_type_cnt(indexes_types)
 
     if contain_type == const_utils.ALL_TENSOR:
         indices = _generate_indices_from_tuple_of_tensor(tuple_index, op_name)
@@ -765,6 +772,7 @@ def tensor_setitem_by_tuple_with_tensor(data, tuple_index, value):
 
 
 def tensor_setitem_by_tuple_with_sequence(data, tuple_index, value):
+    """Assigns the tensor by tuple with number value."""
     value = _generate_updates_from_sequence(data, tuple_index, value, const_utils.SET_ITEM_BY_NON_TENSOR)
     return tensor_setitem_by_tuple_with_tensor(data, tuple_index, value)
 
@@ -942,7 +950,7 @@ def format_index(idx, data_shape, cur_dim):
     return idx
 
 
-def reduce_(a, reduce_fn, cmp_fn=None, axis=None, keepdims=False, initial=None, where=True, dtype=None):
+def reduce_(a, reduce_fn, cmp_fn=None, axis=None, initial=None, where=True, dtype=None):
     """
     Applies comparison based on cmp_fn and reduction based on reduce_fn.
     If cmp_fn is None, only reduction is performed.

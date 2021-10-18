@@ -68,6 +68,7 @@ def raise_type_error(msg):
 
 @constexpr
 def raise_unimplemented_error(msg):
+    """Constexpr for raise_unimplemented_error."""
     raise NotImplementedError(msg)
 
 
@@ -129,6 +130,7 @@ def _deep_tensor_to_nparray(array_like):
 
 @constexpr
 def check_range(x, dim_size):
+    """Checks whether the range of x is in [-dim_size, dim_size)."""
     if isinstance(x, int) and not isinstance(x, bool):
         if x >= dim_size or x < -dim_size:
             raise IndexError(f'index {x} is out of bounds for dimension with size {dim_size}')
@@ -395,7 +397,7 @@ def check_indices_value_size(indices_size, value_size):
 
 
 @constexpr
-def tuple_index_type_cnt(types, op_name):
+def tuple_index_type_cnt(types):
     """count the tensor type of types which contains the tuple elements' type."""
     if all(isinstance(ele, mstype.tensor_type) for ele in types):
         return ALL_TENSOR
@@ -648,6 +650,7 @@ def scalar_to_tensor(x):
 
 @constexpr
 def unpack(x):
+    """Unpacks the value of x."""
     if isinstance(x, (tuple, list)) and len(x) == 1:
         return unpack(x[0])
     return x
@@ -704,6 +707,7 @@ def tuple_slice(tup, start, end):
 
 @constexpr
 def expanded_shape(shape, expand_size):
+    """Expands the shape to the expand_size."""
     return (1,)*expand_size + shape
 
 
@@ -732,11 +736,13 @@ def check_in_sequence(x, y):
 
 @constexpr
 def is_slice(x):
+    """Determines whether x is a slice."""
     return isinstance(x, slice)
 
 
 @constexpr
 def filter_expanded_dims(shape, not_expanded_dim):
+    """Expands the shape to the specific dim."""
     diff = len(not_expanded_dim) - len(shape)
     if diff < 0:
         raise ValueError(f'unable to broadcast {shape}')
@@ -794,6 +800,7 @@ def rem_not_expanded_dims(idx_advanced, expand_true, tensor_index_ndim, rem_ndim
 
 @constexpr
 def check_slice_empty(start, stop, step):
+    """Check whether slice is empty."""
     return (start - stop)*step >= 0
 
 
@@ -835,6 +842,7 @@ def infer_out_shape(*shapes):
 
 @constexpr
 def use_copy_slice(tuple_index):
+    """Checks whether tuple index is eligible to use optimization by TenssorCopySlice."""
     if tuple_index is not None and len(tuple_index) >= 2:
         return (isinstance(tuple_index[0], int) and
                 isinstance(tuple_index[1], slice) and tuple_index[1].step in (1, None) and
