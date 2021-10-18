@@ -26,7 +26,7 @@ constexpr auto kSendRankIds = "send_rank_ids";
 constexpr auto kSendLens = "send_lens";
 constexpr auto kRecvRankIds = "recv_rank_ids";
 constexpr auto kRecvLens = "recv_lens";
-constexpr auto kDataFormat = "data_format";
+constexpr auto kDataFormat = "format";
 constexpr auto kGroup = "group";
 
 inline std::string GetShapeStr(const std::vector<int64_t> &shape) {
@@ -74,8 +74,8 @@ void Check(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &in
   CheckAttrSize(primitive, kRecvLens, 4);
 
   // check data_format is NCHW
-  auto format = Format(GetValue<int64_t>(primitive->GetAttr(kDataFormat)));
-  if (format != NCHW) {
+  auto format = GetValue<int64_t>(primitive->GetAttr(kDataFormat));
+  if (format != "NCHW") {
     MS_EXCEPTION(TypeError) << "Attr data_format only support NCHW now.";
   }
 
