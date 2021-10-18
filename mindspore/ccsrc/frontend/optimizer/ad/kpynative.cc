@@ -1002,75 +1002,52 @@ void KPynativeCellImpl::SetSensAndWeights(const AnfNodePtrList &weights, bool ha
 }
 
 void KPynativeCellImpl::SetOutput(const AnfNodePtrList &weights, bool grad_inputs, bool grad_weights) {
+  // Get the gradient of input parameters.
   AnfNodePtrList grad_inputs_list{NewValueNode(prim::kPrimMakeTuple)};
-  AbstractBasePtr grad_inputs_spec;
-  if (grad_inputs) {
-    AbstractBasePtrList grad_inputs_abs_list;
-    for (const auto &input : cell_inputs_) {
-      MS_EXCEPTION_IF_NULL(input);
-      auto input_adjoint_iter = anfnode_to_adjoin_.find(input);
-      if (input_adjoint_iter == anfnode_to_adjoin_.end()) {
-        // If input is not used in the network, just return zeros_like() as dout;
-        MS_LOG(WARNING) << "Input is not used in network, input: " << input->ToString();
-        auto dout = BuildZerosLikeNode(tape_, input);
-        grad_inputs_list.push_back(dout);
-      } else {
-        grad_inputs_list.push_back(input_adjoint_iter->second->RealDout());
-      }
-      grad_inputs_abs_list.push_back(grad_inputs_list.back()->abstract());
-    }
-    grad_inputs_spec = std::make_shared<abstract::AbstractTuple>(grad_inputs_abs_list);
-  }
-
-  AnfNodePtrList grad_weights_list{NewValueNode(prim::kPrimMakeTuple)};
-  AbstractBasePtr grad_weights_spec;
-  if (grad_weights) {
-    AbstractBasePtrList grad_weights_abs_list;
-    for (const auto &weight : weights) {
-      MS_EXCEPTION_IF_NULL(weight);
-      auto input_adjoint_iter = anfnode_to_adjoin_.find(weight);
-      if (input_adjoint_iter == anfnode_to_adjoin_.end()) {
-        // If weight is not used in the network, just return zeros_like() as dout;
-        MS_LOG(WARNING) << "Weight is not used in network, weight: " << weight->ToString();
-        auto input_w = weight->cast<ParameterPtr>();
-        MS_EXCEPTION_IF_NULL(input_w);
-        auto default_param = input_w->default_param();
-        MS_EXCEPTION_IF_NULL(default_param);
-        auto dout = BuildZerosLikeValue(tape_, default_param);
-        grad_weights_list.push_back(dout);
-      } else {
-        grad_weights_list.push_back(input_adjoint_iter->second->RealDout());
-      }
-      grad_weights_abs_list.push_back(grad_weights_list.back()->abstract());
-    }
-    grad_weights_spec = std::make_shared<abstract::AbstractTuple>(grad_weights_abs_list);
-  }
-
-  AnfNodePtr tape_output;
-  if (grad_inputs && grad_weights) {
-    tape_output = tape_->NewCNode(
-      {NewValueNode(prim::kPrimMakeTuple), tape_->NewCNode(grad_inputs_list), tape_->NewCNode(grad_weights_list)});
-    tape_output->set_abstract(
-      std::make_shared<abstract::AbstractTuple>(abstract::AbstractBasePtrList{grad_inputs_spec, grad_weights_spec}));
-  } else if (grad_inputs) {
-    tape_output = tape_->NewCNode(grad_inputs_list);
-    tape_output->set_abstract(grad_inputs_spec);
-  } else if (grad_weights) {
-    tape_output = tape_->NewCNode(grad_weights_list);
-    tape_output->set_abstract(grad_weights_spec);
-  } else if (cell_inputs_.empty()) {
-    tape_output = tape_->NewCNode(grad_inputs_list);
-    tape_output->set_abstract(grad_inputs_spec);
-  } else {
-    auto input_adjoint_iter = anfnode_to_adjoin_.find(cell_inputs_[0]);
+  AbstractBasePtrList grad_inputs_abs_list;
+  for (const auto &input : cell_inputs_) {
+    MS_EXCEPTION_IF_NULL(input);
+    auto input_adjoint_iter = anfnode_to_adjoin_.find(input);
     if (input_adjoint_iter == anfnode_to_adjoin_.end()) {
       // If input is not used in the network, just return zeros_like() as dout;
-      MS_LOG(WARNING) << "Input is not used in network, input: " << cell_inputs_[0]->ToString();
-      tape_output = BuildZerosLikeNode(tape_, cell_inputs_[0]);
+      MS_LOG(WARNING) << "Input is not used in network, input: " << input->ToString();
+      auto dout = BuildZerosLikeNode(tape_, input);
+      grad_inputs_list.push_back(dout);
     } else {
-      tape_output = input_adjoint_iter->second->RealDout();
+      grad_inputs_list.push_back(input_adjoint_iter->second->RealDout());
     }
+    grad_inputs_abs_list.push_back(grad_inputs_list.back()->abstract());
   }
+  AbstractBasePtr grad_inputs_spec = std::make_shared<abstract::AbstractTuple>(grad_inputs_abs_list);
+
+  // Get the gradient of weights.
+  AnfNodePtrList grad_weights_list{NewValueNode(prim::kPrimMakeTuple)};
+  AbstractBasePtrList grad_weights_abs_list;
+  for (const auto &weight : weights) {
+    MS_EXCEPTION_IF_NULL(weight);
+    auto input_adjoint_iter = anfnode_to_adjoin_.find(weight);
+    if (input_adjoint_iter == anfnode_to_adjoin_.end()) {
+      // If weight is not used in the network, just return zeros_like() as dout;
+      MS_LOG(WARNING) << "Weight is not used in network, weight: " << weight->ToString();
+      auto input_w = weight->cast<ParameterPtr>();
+      MS_EXCEPTION_IF_NULL(input_w);
+      auto default_param = input_w->default_param();
+      MS_EXCEPTION_IF_NULL(default_param);
+      auto dout = BuildZerosLikeValue(tape_, default_param);
+      grad_weights_list.push_back(dout);
+    } else {
+      grad_weights_list.push_back(input_adjoint_iter->second->RealDout());
+    }
+    grad_weights_abs_list.push_back(grad_weights_list.back()->abstract());
+  }
+  AbstractBasePtr grad_weights_spec = std::make_shared<abstract::AbstractTuple>(grad_weights_abs_list);
+
+  // Return all gradients of input parameters and weights.
+  AnfNodePtr tape_output;
+  tape_output = tape_->NewCNode(
+    {NewValueNode(prim::kPrimMakeTuple), tape_->NewCNode(grad_inputs_list), tape_->NewCNode(grad_weights_list)});
+  tape_output->set_abstract(
+    std::make_shared<abstract::AbstractTuple>(abstract::AbstractBasePtrList{grad_inputs_spec, grad_weights_spec}));
   tape_->set_output(tape_output);
 }
 

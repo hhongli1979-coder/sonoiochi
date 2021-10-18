@@ -355,6 +355,20 @@ class GradOperation(GradOperation_):
                 fn(*args, **new_kwargs)
                 fn.set_grad(False)
 
+    def _pynative_grad_output(self, out):
+        """ Return output of grad graph according to get_all and get_by_list. """
+        if self.get_all and self.get_by_list:
+            return out
+        if self.get_all:
+            return out[0]
+        if self.get_by_list:
+            return out[1]
+        # return the gradient of first input parameter.
+        input_params_grad = out[0]
+        if not input_params_grad:
+            return ()
+        return input_params_grad[0]
+
     def __call__(self, fn, weights=None):
         if self.grad_fn is not None and self.fn == fn:
             return self.grad_fn
@@ -377,7 +391,7 @@ class GradOperation(GradOperation_):
                 _pynative_executor.grad(grad_, fn, weights, *args, **kwargs)
                 out = _pynative_executor(fn, *args, **kwargs)
                 _pynative_executor.clear_grad(fn, *args, **kwargs)
-                return out
+                return self._pynative_grad_output(out)
         self.grad_fn = after_grad
         self.fn = fn
         return self.grad_fn
