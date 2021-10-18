@@ -238,6 +238,8 @@ class MS_CORE_API Tensor : public MetaTensor {
   // return [ShapeVector]
   ShapeVector shape_c(void) const { return shape(); }
 
+  size_t set_shape(const ShapeVector &shape) override;
+
   // brief Get Tensor data pointer for c++ type
   //
   // return The pointer to the object

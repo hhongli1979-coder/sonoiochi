@@ -666,6 +666,20 @@ void Tensor::data_sync(bool need_wait) const {
   sync_status_ = kNeedSyncHostToDevice;
 }
 
+size_t Tensor::set_shape(const ShapeVector &shape) {
+  std::vector<size_t> shape_tmp;
+  (void)std::transform(shape.begin(), shape.end(), std::back_inserter(shape_tmp), LongToSize);
+  auto size = abstract::ShapeSize(shape_tmp) * abstract::TypeIdSize(data_type());
+  if (size > data().nbytes()) {
+    MS_LOG(EXCEPTION) << "Invalid shape:" << shape;
+  }
+
+  this->shape_ = shape;
+  return shape_.size();
+}
+
+
+
 TypeId Tensor::set_data_type(const TypeId data_type) {
   if (data_type != data_type_) {
     data_ = MakeTensorData(data_type, shape_, data_->data(), data_type_);
