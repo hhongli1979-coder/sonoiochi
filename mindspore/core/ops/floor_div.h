@@ -16,6 +16,7 @@
 
 #ifndef MINDSPORE_CORE_OPS_FLOOR_DIV_H_
 #define MINDSPORE_CORE_OPS_FLOOR_DIV_H_
+#include <vector>
 #include "ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
@@ -30,6 +31,8 @@ class MS_CORE_API FloorDiv : public PrimitiveC {
   MS_DECLARE_PARENT(FloorDiv, PrimitiveC);
   void Init() {}
 };
+AbstractBasePtr FloorDivInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                              const std::vector<AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 
