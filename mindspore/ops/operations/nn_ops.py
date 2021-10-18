@@ -951,9 +951,11 @@ class Tanh(Primitive):
         [0.7615941 0.9640276 0.9950547 0.9993293 0.9999092]
     """
 
+
     @prim_attr_register
     def __init__(self):
-        pass
+        """Initialize Tanh"""
+        self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
 
 
 class FusedBatchNorm(Primitive):
