@@ -734,6 +734,7 @@ class NeighborExchangeV2(Primitive):
         self.send_lens = send_lens
         self.recv_lens = recv_lens
         self.data_format = data_format
+        self.format = validator.check_string(data_format, ['NCHW'], 'format', self.name)
         #self.add_prim_attr('group', _get_group(group))
         #self.add_prim_attr('no_elimilate', True)
 
