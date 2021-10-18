@@ -90,6 +90,7 @@ class Fill(TensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset.transforms.c_transforms as c_transforms
         >>> # generate a 1D integer numpy array from 0 to 4
         >>> def generator_1d():
         ...     for i in range(5):
@@ -119,6 +120,7 @@ class TypeCast(TensorOperation):
     Examples:
         >>> import numpy as np
         >>> from mindspore import dtype as mstype
+        >>> import mindspore.dataset.transforms.c_transforms as c_transforms
         >>>
         >>> # Generate 1d int numpy array from 0 - 63
         >>> def generator_1d():
@@ -184,6 +186,7 @@ class Slice(TensorOperation):
             5.  :py:obj:`Ellipsis`: Slice the whole dimension, same result with `None`.
 
     Examples:
+        >>> import mindspore.dataset.transforms.c_transforms as c_transforms
         >>> # Data before
         >>> # |   col   |
         >>> # +---------+
@@ -254,6 +257,7 @@ class Mask(TensorOperation):
 
     Examples:
         >>> from mindspore.dataset.transforms.c_transforms import Relational
+        >>> import mindspore.dataset.transforms.c_transforms as c_transforms
         >>> # Data before
         >>> # |  col   |
         >>> # +---------+
@@ -290,6 +294,7 @@ class PadEnd(TensorOperation):
             string in case of tensors of strings.
 
     Examples:
+        >>> import mindspore.dataset.transforms.c_transforms as c_transforms
         >>> # Data before
         >>> # |   col   |
         >>> # +---------+
@@ -327,6 +332,7 @@ class Concatenate(TensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset.transforms.c_transforms as c_transforms
         >>> # concatenate string
         >>> prepend_tensor = np.array(["dw", "df"], dtype='S')
         >>> append_tensor = np.array(["dwsdf", "df"], dtype='S')
@@ -351,6 +357,7 @@ class Duplicate(TensorOperation):
     Duplicate the input tensor to output, only support transform one column each time.
 
     Examples:
+        >>> import mindspore.dataset.transforms.c_transforms as c_transforms
         >>> # Data before
         >>> # |  x      |
         >>> # +---------+
@@ -390,6 +397,7 @@ class Unique(TensorOperation):
         Call batch op before calling this function.
 
     Examples:
+        >>> import mindspore.dataset.transforms.c_transforms as c_transforms
         >>> # Data before
         >>> # |  x                 |
         >>> # +--------------------+
@@ -421,6 +429,8 @@ class Compose(TensorOperation):
         transforms (list): List of transformations to be applied.
 
     Examples:
+        >>> import mindspore.dataset.vision.c_transforms as c_vision
+        >>> import mindspore.dataset.transforms.c_transforms as c_transforms
         >>> compose = c_transforms.Compose([c_vision.Decode(), c_vision.RandomCrop(512)])
         >>> image_folder_dataset = image_folder_dataset.map(operations=compose)
     """
@@ -448,6 +458,8 @@ class RandomApply(TensorOperation):
         prob (float, optional): The probability to apply the transformation list (default=0.5).
 
     Examples:
+        >>> import mindspore.dataset.vision.c_transforms as c_vision
+        >>> import mindspore.dataset.transforms.c_transforms as c_transforms
         >>> rand_apply = c_transforms.RandomApply([c_vision.RandomCrop(512)])
         >>> image_folder_dataset = image_folder_dataset.map(operations=rand_apply)
     """
@@ -475,6 +487,8 @@ class RandomChoice(TensorOperation):
         transforms (list): List of transformations to be chosen from to apply.
 
     Examples:
+        >>> import mindspore.dataset.vision.c_transforms as c_vision
+        >>> import mindspore.dataset.transforms.c_transforms as c_transforms
         >>> rand_choice = c_transforms.RandomChoice([c_vision.CenterCrop(50), c_vision.RandomCrop(512)])
         >>> image_folder_dataset = image_folder_dataset.map(operations=rand_choice)
     """
@@ -503,6 +517,7 @@ class Plugin(TensorOperation):
         user_args (str, optional): Serialized args to pass to the plugin. Only needed if "func_name" requires one.
 
     Examples:
+        >>> import mindspore.dataset.transforms.c_transforms as c_transforms
         >>> plugin = c_transforms.Plugin("pluginlib.so", "PluginDecode")
         >>> image_folder_dataset = image_folder_dataset.map(operations=plugin)
     """

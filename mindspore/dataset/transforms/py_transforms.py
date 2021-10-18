@@ -98,6 +98,7 @@ class OneHotOp(PyTensorOperation):
 
     Examples:
         >>> # Assume that dataset has 10 classes, thus the label ranges from 0 to 9
+        >>> import mindspore.dataset.transforms.py_transforms as py_transforms
         >>> transforms_list = [py_transforms.OneHotOp(num_classes=10, smoothing_rate=0.1)]
         >>> transform = py_transforms.Compose(transforms_list)
         >>> mnist_dataset = mnist_dataset.map(input_columns=["label"], operations=transform)
@@ -141,6 +142,8 @@ class Compose(PyTensorOperation):
         >>> # create a dataset that reads all files in dataset_dir with 8 threads
         >>> image_folder_dataset = ds.ImageFolderDataset(image_folder_dataset_dir, num_parallel_workers=8)
         >>> # create a list of transformations to be applied to the image data
+        >>> import mindspore.dataset.vision.py_transforms as py_vision
+        >>> import mindspore.dataset.transforms.py_transforms as py_transforms
         >>> transform = py_transforms.Compose([py_vision.Decode(),
         ...                                    py_vision.RandomHorizontalFlip(0.5),
         ...                                    py_vision.ToTensor(),
@@ -235,6 +238,8 @@ class RandomApply(PyTensorOperation):
 
     Examples:
         >>> from mindspore.dataset.transforms.py_transforms import Compose
+        >>> import mindspore.dataset.vision.py_transforms as py_vision
+        >>> import mindspore.dataset.transforms.py_transforms as py_transforms
         >>> transforms_list = [py_vision.RandomHorizontalFlip(0.5),
         ...                    py_vision.Normalize((0.491, 0.482, 0.447), (0.247, 0.243, 0.262)),
         ...                    py_vision.RandomErasing()]
@@ -270,7 +275,9 @@ class RandomChoice(PyTensorOperation):
          transforms (list): List of transformations to be chosen from to apply.
 
     Examples:
-        >>> from mindspore.dataset.transforms.py_transforms import Compose, RandomChoice
+        >>> from mindspore.dataset.transforms.py_transforms import Compose
+        >>> import mindspore.dataset.vision.py_transforms as py_vision
+        >>> import mindspore.dataset.transforms.py_transforms as py_transforms
         >>> transforms_list = [py_vision.RandomHorizontalFlip(0.5),
         ...                    py_vision.Normalize((0.491, 0.482, 0.447), (0.247, 0.243, 0.262)),
         ...                    py_vision.RandomErasing()]
@@ -306,6 +313,8 @@ class RandomOrder(PyTensorOperation):
 
     Examples:
         >>> from mindspore.dataset.transforms.py_transforms import Compose
+        >>> import mindspore.dataset.vision.py_transforms as py_vision
+        >>> import mindspore.dataset.transforms.py_transforms as py_transforms
         >>> transforms_list = [py_vision.RandomHorizontalFlip(0.5),
         ...                    py_vision.Normalize((0.491, 0.482, 0.447), (0.247, 0.243, 0.262)),
         ...                    py_vision.RandomErasing()]
