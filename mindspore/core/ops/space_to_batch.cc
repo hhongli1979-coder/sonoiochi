@@ -90,6 +90,6 @@ AbstractBasePtr SpaceToBatchInfer(const abstract::AnalysisEnginePtr &, const Pri
   return std::make_shared<abstract::AbstractTensor>(InferType(primitive, input_args),
                                                     InferShape(primitive, input_args));
 }
-REGISTER_PRIMITIVE_C(kNameSpaceToBatch, SpaceToBatch);
+REGISTER_PRIMITIVE_EVAL_IMPL(SpaceToBatch,prim::kPrimSpaceToBatch,SpaceToBatchInfer,nullptr,true);
 }  // namespace ops
 }  // namespace mindspore
