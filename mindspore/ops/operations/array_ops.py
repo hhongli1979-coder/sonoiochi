@@ -5051,6 +5051,7 @@ class SpaceToBatch(Primitive):
             validator.check_non_negative_int(elem, 'paddings element', self.name)
             validator.check_value_type('paddings element', elem, [int], self.name)
         self.paddings = paddings
+        print("测试Python侧的代码有没有跑通")
 
 
 class BatchToSpace(PrimitiveWithInfer):
