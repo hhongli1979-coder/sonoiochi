@@ -27,17 +27,16 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameTanh = "Tanh";
-/// \brief Tanh activation function. Refer to Python API @ref mindspore.ops.Tanh for more details.
 class MS_CORE_API Tanh : public PrimitiveC {
  public:
-  /// \brief Constructor.
   Tanh() : PrimitiveC(kNameTanh) {}
-  /// \brief Destructor.
   ~Tanh() = default;
   MS_DECLARE_PARENT(Tanh, PrimitiveC);
-  /// \brief Init.
   void Init() {}
 };
+AbstractBasePtr TanhInfer(const(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args);
+using PrimTanh = std::share_ptr<Tanh>;
 }  // namespace ops
 }  // namespace mindspore
 
