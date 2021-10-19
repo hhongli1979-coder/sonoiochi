@@ -23,6 +23,10 @@ namespace ops {
 namespace {
 abstract::ShapePtr TanhInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
+  MS_EXCEPTION_IF_NULL(primitive);
+  const int64_t input_num = 1;
+  (void)CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
+  auto x = CheckAndConverUtils::CheckArgs<abstract::AbstractTensor> (primitive->name(), input_args);
 
   return std::make_shared<abstract::Shape>(in_shape);
 }
@@ -30,6 +34,7 @@ abstract::ShapePtr TanhInferShape(const PrimitivePtr &primitive, const std::vect
 TypePtr TanhInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   auto x_dtype = input_args[kInputIndex0]->BuildType();
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_dtype, {kFloat16, kFloat32}, prim->name());
+  MS_EXCEPTION_IF_NULL(x_dtype);
   return x_dtype;
 }
 
@@ -38,7 +43,8 @@ AbstractBasePtr TanhInfer(const abstract::AnalysisEnginePtr &, const PrimitivePt
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t input_num = 1;
   (void)CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
-
+  
+  auto x = CheckAndConverUtils::CheckArgs<abstract::AbstractTensor> (primitive->name(), input_args);
   return abstract::MakeAbstract(TanhInferShape(primitive, input_args), TanhInferType(primitive, input_args));
 }
 }  // namespace
