@@ -57,7 +57,7 @@ TypePtr ErfInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr
 }
 }  // namespace
 AbstractBasePtr ErfInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                            const std::vector<AbstractBasePtr> &input_args) {
+                         const std::vector<AbstractBasePtr> &input_args) {
   return abstract::MakeAbstract(ErfInferShape(primitive, input_args), ErfInferType(primitive, input_args));
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(Erf, prim::kPrimErf, ErfInfer, nullptr, true);

@@ -32,7 +32,7 @@ class MS_CORE_API Erf : public PrimitiveC {
   MS_DECLARE_PARENT(Erf, PrimitiveC);
 };
 AbstractBasePtr ErfInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                            const std::vector<AbstractBasePtr> &input_args);
+                         const std::vector<AbstractBasePtr> &input_args);
 using PrimErf = std::shared_ptr<Erf>;
 }  // namespace ops
 }  // namespace mindspore
