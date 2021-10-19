@@ -23,9 +23,9 @@ from mindspore.nn import TrainOneStepCell, Momentum
 from mindspore.ops import operations as P
 from mindspore.ops.operations.comm_ops import NeighborExchangeV2
 
-_w1 = Tensor(np.ones([32, 32]), dtype=ms.float32)
-_x1 = Tensor(np.ones([32, 16]), dtype=ms.float32)
-_x2 = Tensor(np.ones([16, 32]), dtype=ms.float32)
+_w1 = Tensor(np.ones([1,1,32, 32]), dtype=ms.float32)
+_x1 = Tensor(np.ones([1,1,32, 16]), dtype=ms.float32)
+_x2 = Tensor(np.ones([1,1,16, 32]), dtype=ms.float32)
 
 
 def compile_net(net):
