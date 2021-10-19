@@ -48,7 +48,8 @@ namespace mindspore {
                 (void)types.emplace("input_x", input_args[1]->BuildType());
                 (void)types.emplace("input_y", input_args[2]->BuildType());
                 (void)types.emplace("value", input_args[3]->BuildType());
-                auto output_type = CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types, prim_name);
+                const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kInt32, kInt64};
+                auto output_type = CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim_name);
                 return output_type;
             }
         }  // namespace
