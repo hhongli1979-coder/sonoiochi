@@ -16,7 +16,6 @@
 #ifndef MINDSPORE_LITE_INCLUDE_TRAIN_TRAIN_CFG_H_
 #define MINDSPORE_LITE_INCLUDE_TRAIN_TRAIN_CFG_H_
 #include <string>
-#include <vector>
 
 namespace mindspore {
 namespace lite {
@@ -56,7 +55,7 @@ class MixPrecisionCfg {
 /// \brief TrainCfg defined for holding train configuration.
 class TrainCfg {
  public:
-  TrainCfg() { this->loss_name_.emplace_back("_loss_fn"); }
+  TrainCfg() { this->loss_name_ = "_loss_fn"; }
   TrainCfg(const TrainCfg &rhs) {
     this->loss_name_ = rhs.loss_name_;
     this->mix_precision_cfg_ = rhs.mix_precision_cfg_;
@@ -68,9 +67,9 @@ class TrainCfg {
     this->accumulate_gradients_ = rhs.accumulate_gradients_;
     return *this;
   }
-  std::vector<std::string> loss_name_; /**< Set part of the name that identify a loss kernel */
-  MixPrecisionCfg mix_precision_cfg_;  /**< Mix precision configuration */
-  bool accumulate_gradients_ = false;  /**< If true gardents are accmulated and can be read by GetGradients */
+  std::string loss_name_;             /**< Set part of the name that identify a loss kernel */
+  MixPrecisionCfg mix_precision_cfg_; /**< Mix precision configuration */
+  bool accumulate_gradients_ = false; /**< If true gardents are accmulated and can be read by GetGradients */
 };
 
 }  // namespace lite

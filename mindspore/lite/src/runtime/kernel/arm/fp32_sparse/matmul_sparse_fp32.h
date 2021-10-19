@@ -40,7 +40,7 @@ class MatmulSparseCPUKernel : public InnerKernel {
     params_ = reinterpret_cast<MatMulParameter *>(op_parameter_);
   }
   ~MatmulSparseCPUKernel() override;
-  int Prepare() override;
+  int Init() override;
   int ReSize() override;
   int Run() override;
   int RunInstrinsics();

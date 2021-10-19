@@ -28,8 +28,7 @@ constexpr size_t INPUT_NUM = 2;
 template <typename T, typename S>
 class SigmoidCrossEntropyWithLogitsGpuKernel : public GpuKernel {
  public:
-  SigmoidCrossEntropyWithLogitsGpuKernel()
-      : logits_size_(0), labels_size_(0), outputs_size_(0), is_null_input_(false) {}
+  SigmoidCrossEntropyWithLogitsGpuKernel() : logits_size_(0), labels_size_(0), outputs_size_(0) {}
 
   ~SigmoidCrossEntropyWithLogitsGpuKernel() override = default;
 

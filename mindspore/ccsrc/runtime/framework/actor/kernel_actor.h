@@ -58,6 +58,10 @@ class KernelActor : public DebugAwareActor {
 
   void Init() override;
 
+  // The kernel actor run when receive the input data.
+  void RunOpData(OpData<DeviceTensor> *const input_data, OpContext<DeviceTensor> *const context) override;
+  // The kernel actor run when receive the input control.
+  void RunOpControl(AID *const input_control, OpContext<DeviceTensor> *const context) override;
   // The kernel actor run when receive the input control and input tensors, used in step mode.
   void RunOpControlWithInputTensor(AID *const input_control, OpContext<DeviceTensor> *const context,
                                    const std::vector<TensorPtr> *input_tensors);
@@ -72,12 +76,6 @@ class KernelActor : public DebugAwareActor {
   void SendDebugReq(OpContext<DeviceTensor> *const context) override;
   // The callback after debug finished.
   void OnDebugFinish(OpContext<DeviceTensor> *const context) override;
-
-  const CNodePtr &kernel() const { return kernel_; }
-
- protected:
-  void Run(OpContext<DeviceTensor> *const context) override;
-  void SendRecorderInfo(OpContext<DeviceTensor> *const context) const override;
 
  private:
   friend class GraphScheduler;
@@ -94,9 +92,8 @@ class KernelActor : public DebugAwareActor {
   // The processing after kernel launch: 1.erase input, 2.free memory, 3.send output.
   void PostLaunchKernel(OpContext<DeviceTensor> *const context);
 
-  // The size of output address may be changed in dynamic shape scenario, for example, the output shape of operator
-  // 'Unique' will change after PostExecute, the output address size should update.
-  void UpdateOutputAddrSize();
+  // Send output data and output controls when finish kernel launch.
+  void SendOutput(OpContext<DeviceTensor> *const context) const;
 
   // The info of kernel.
   CNodePtr kernel_;
@@ -130,8 +127,10 @@ class KernelActor : public DebugAwareActor {
   // The kernel launch info is fetched by the device tensors.
   KernelLaunchInfo launch_info_;
 
-  // Cache output data by output index to modify the output data effectively.
-  std::vector<std::vector<OpData<DeviceTensor> *>> output_data_by_output_index_;
+  // Cache unique output data by output index to modify the output data effectively.
+  std::vector<std::vector<OpDataUniquePtr<DeviceTensor>>> output_data_by_output_index_;
+  //  The output_data_ corresponds to the output_data_arrows_ one by one.
+  std::vector<OpData<DeviceTensor> *> output_data_;
 };
 
 using KernelActorPtr = std::shared_ptr<KernelActor>;

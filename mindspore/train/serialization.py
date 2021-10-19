@@ -96,7 +96,7 @@ def _update_param(param, new_param, strict_load):
         if param.data.shape != new_param.data.shape:
             if not _special_process_par(param, new_param):
                 logger.error("Failed to combine the net and the parameters for param %s.", param.name)
-                msg = ("Net parameters {} shape({}) are different from parameter_dict's({})"
+                msg = ("Net parameters {} shape({}) different from parameter_dict's({})"
                        .format(param.name, param.data.shape, new_param.data.shape))
                 raise RuntimeError(msg)
 
@@ -107,7 +107,7 @@ def _update_param(param, new_param, strict_load):
                 return
 
             logger.error("Failed to combine the net and the parameters for param %s.", param.name)
-            msg = ("Net parameters {} type({}) are different from parameter_dict's({})"
+            msg = ("Net parameters {} type({}) different from parameter_dict's({})"
                    .format(param.name, param.data.dtype, new_param.data.dtype))
             raise RuntimeError(msg)
 
@@ -124,7 +124,7 @@ def _update_param(param, new_param, strict_load):
 
     elif isinstance(new_param.data, Tensor) and not isinstance(param.data, Tensor):
         logger.error("Failed to combine the net and the parameters for param %s.", param.name)
-        msg = ("Net parameters {} type({}) are different from parameter_dict's({})"
+        msg = ("Net parameters {} type({}) different from parameter_dict's({})"
                .format(param.name, type(param.data), type(new_param.data)))
         raise RuntimeError(msg)
 
@@ -482,7 +482,7 @@ def _check_checkpoint_param(ckpt_file_name, filter_prefix=None):
         raise ValueError("The ckpt_file_name must be string.")
 
     if not os.path.exists(ckpt_file_name):
-        raise ValueError("The checkpoint file: {} does not exist.".format(ckpt_file_name))
+        raise ValueError("The checkpoint file does not exist.")
 
     if ckpt_file_name[-5:] != ".ckpt":
         raise ValueError("Please input the correct checkpoint file name.")
@@ -547,7 +547,7 @@ def load_param_into_net(net, parameter_dict, strict_load=False):
     param_not_load = []
     for _, param in net.parameters_and_names():
         if param.name in parameter_dict:
-            new_param = copy.deepcopy(parameter_dict[param.name])
+            new_param = parameter_dict[param.name]
             if not isinstance(new_param, Parameter):
                 logger.error("Failed to combine the net and the parameters.")
                 msg = ("Argument parameter_dict element should be a Parameter, but got {}.".format(type(new_param)))
@@ -572,11 +572,11 @@ def load_param_into_net(net, parameter_dict, strict_load=False):
 
 
 def _load_dismatch_prefix_params(net, parameter_dict, param_not_load, strict_load):
-    """When some net parameter did not load, try to continue loading."""
+    """When some net parameter did not load, try to continue load."""
     prefix_name = ""
     longest_name = param_not_load[0]
     while prefix_name != longest_name and param_not_load:
-        logger.debug("Count: {} parameters has not been loaded, try to continue loading.".format(len(param_not_load)))
+        logger.debug("Count: {} parameters has not been loaded, try to load continue.".format(len(param_not_load)))
         prefix_name = longest_name
         for net_param_name in param_not_load:
             for dict_name in parameter_dict:
@@ -628,7 +628,7 @@ def _get_merged_param_data(net, param_name, param_data, integrated_save):
     """
     layout = net.parameter_layout_dict[param_name]
     if len(layout) < 6:
-        logger.info("The layout dict does not contain the key %s", param_name)
+        logger.info("layout dict does not contain the key %s", param_name)
         return param_data
 
     dev_mat = layout[0]
@@ -645,7 +645,7 @@ def _get_merged_param_data(net, param_name, param_data, integrated_save):
     if param_name in net.parallel_parameter_merge_net_dict:
         allgather_net = net.parallel_parameter_merge_net_dict[param_name]
     else:
-        logger.info("Need to create allgather net for %s", param_name)
+        logger.info("need to create allgather net for %s", param_name)
         if integrated_save:
             if context.get_auto_parallel_context("pipeline_stages") > 1:
                 raise RuntimeError("Pipeline Parallel don't support Integrated save checkpoint now.")
@@ -705,7 +705,6 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
         inputs (Tensor): Inputs of the `net`, if the network has multiple inputs, incoming tuple(Tensor).
         file_name (str): File name of the model to be exported.
         file_format (str): MindSpore currently supports 'AIR', 'ONNX' and 'MINDIR' format for exported model.
-            Default: 'AIR'.
 
             - AIR: Ascend Intermediate Representation. An intermediate representation format of Ascend model.
             - ONNX: Open Neural Network eXchange. An open format built to represent machine learning models.
@@ -714,14 +713,14 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
 
         kwargs (dict): Configuration options dictionary.
 
-            - quant_mode (str): If the network is a quantization aware training network, the quant_mode should
+            - quant_mode (str): If the network is quantization aware training network, the quant_mode should
               be set to "QUANT", else the quant_mode should be set to "NONQUANT".
             - mean (float): The mean of input data after preprocessing, used for quantizing the first layer of network.
               Default: 127.5.
             - std_dev (float): The variance of input data after preprocessing,
-              used for quantizing the first layer of the network. Default: 127.5.
-            - enc_key (byte): Byte type key used for encryption. The valid length is 16, 24, or 32.
-            - enc_mode (str): Specifies the encryption mode, to take effect when enc_key is set.
+              used for quantizing the first layer of network. Default: 127.5.
+            - enc_key (byte): Byte type key used for encryption. Tha valid length is 16, 24, or 32.
+            - enc_mode (str): Specifies the encryption mode, take effect when enc_key is set.
               Option: 'AES-GCM' | 'AES-CBC'. Default: 'AES-GCM'.
             - dataset (Dataset): Specifies the preprocess methods of network.
 
@@ -740,7 +739,7 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
     net = _quant_export(net, *inputs, file_format=file_format, **kwargs)
     if 'enc_key' in kwargs.keys():
         if file_format != 'MINDIR':
-            raise ValueError(f"The enc_key can be passed in only when file_format=='MINDIR', but got {file_format}")
+            raise ValueError(f"enc_key can be passed in only when file_format=='MINDIR', but got {file_format}")
 
         enc_key = Validator.check_isinstance('enc_key', kwargs['enc_key'], bytes)
         enc_mode = 'AES-GCM'
@@ -909,8 +908,8 @@ def _save_mindir_together(net_dict, model, file_name, is_encrypt, **kwargs):
             param_data = net_dict[param_name].data.asnumpy().tobytes()
             param_proto.raw_data = param_data
         else:
-            logger.error("The parameter %s in the graph is not in the network.", param_name)
-            raise ValueError("The parameter in the graph must be in the network.")
+            logger.error("The parameter %s in the graph are not in the network.", param_name)
+            raise ValueError("The parameter in the graph must in the network.")
     if not file_name.endswith('.mindir'):
         file_name += ".mindir"
     current_path = os.path.abspath(file_name)
@@ -969,7 +968,7 @@ def _quant_export(network, *inputs, file_format, **kwargs):
 
     quant_mode = kwargs['quant_mode']
     if quant_mode not in quant_mode_formats:
-        raise KeyError(f'The quant_mode input is wrong, Please choose the right mode of the quant_mode.')
+        raise KeyError(f'Quant_mode input is wrong, Please choose the right mode of the quant_mode.')
     if quant_mode == 'NONQUANT':
         return network
     quant_net = copy.deepcopy(network)
@@ -1022,7 +1021,7 @@ def parse_print(print_file_name):
         ...         def __init__(self):
         ...             super().__init__()
         ...             self.print = ops.Print()
-        ...
+
         ...         def construct(self, input_pra):
         ...             self.print('print:', input_pra)
         ...             return input_pra
@@ -1031,6 +1030,7 @@ def parse_print(print_file_name):
         >>> input_pra = Tensor(x)
         >>> net = PrintInputTensor()
         >>> net(input_pra)
+
         >>> data = mindspore.parse_print('./log.data')
         >>> print(data)
         ['print:', Tensor(shape=[2, 4], dtype=Float32, value=
@@ -1050,7 +1050,7 @@ def parse_print(print_file_name):
             pb_content = f.read()
         print_list.ParseFromString(pb_content)
     except BaseException as e:
-        logger.error("Failed to read the print file %s, please check the correctness of the file.", print_file_name)
+        logger.error("Failed to read the print file %s, please check the correct of the file.", print_file_name)
         raise ValueError(e.__str__())
 
     tensor_list = []
@@ -1173,8 +1173,7 @@ def build_searched_strategy(strategy_filename):
     """
     Build strategy of every parameter in network. Used in the case of distributed inference.
     For details of merge_sliced_parameter, please check:
-    `Enabling Graph-Accounting Convergence
-     <https://www.mindspore.cn/docs/programming_guide/en/master/save_load_model_hybrid_parallel.html>`_.
+    `Enabling Graph-Accounting Convergence <https://www.mindspore.cn/docs/programming_guide/en/master/save_load_model_hybrid_parallel.html>`_.
 
     Args:
         strategy_filename (str): Name of strategy file.
@@ -1221,8 +1220,7 @@ def merge_sliced_parameter(sliced_parameters, strategy=None):
     """
     Merge parameter slices into one parameter. Used in the case of distributed inference.
     For details of merge_sliced_parameter, please check:
-    `Enabling Graph-Accounting Convergence
-     <https://www.mindspore.cn/docs/programming_guide/en/master/save_load_model_hybrid_parallel.html>`_.
+    `Enabling Graph-Accounting Convergence <https://www.mindspore.cn/docs/programming_guide/en/master/save_load_model_hybrid_parallel.html>`_.
 
     Args:
         sliced_parameters (list[Parameter]): Parameter slices in order of rank_id.
@@ -1309,8 +1307,7 @@ def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=
     """
     Load checkpoint into net for distributed predication. Used in the case of distributed inference.
     For details of distributed inference, please check:
-    `Enabling Graph-Accounting Convergence
-     <https://www.mindspore.cn/docs/programming_guide/en/master/distributed_inference.html>`_.
+    `Enabling Graph-Accounting Convergence <https://www.mindspore.cn/docs/programming_guide/en/master/distributed_inference.html>`_.
 
     Args:
         network (Cell): Network for distributed predication.

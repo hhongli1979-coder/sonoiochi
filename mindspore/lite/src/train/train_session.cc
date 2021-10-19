@@ -156,12 +156,8 @@ int TrainSession::InitCallBack() {
         is_fp16 = false;
       }
       // loss function runs in fp32
-      auto v = get_loss_name();
-      for (auto &s : v) {
-        if (node_name.find(s) != std::string::npos) {
-          is_fp16 = false;
-          break;
-        }
+      if ((node_name.find(get_loss_name()) != std::string::npos)) {
+        is_fp16 = false;
       }
       // run bn according to user configuration
       if ((cfg_.mix_precision_cfg_.keep_batchnorm_fp32_) &&
@@ -324,16 +320,8 @@ void TrainSession::FreeRestoreTensors() {
 
 bool TrainSession::IsLossTensor(Tensor *tensor) {
   MS_ASSERT(tensor != nullptr);
-  bool isLoss = false;
   auto t_n = tensor->tensor_name();
-  auto v = get_loss_name();
-  for (auto &s : v) {
-    if (t_n.find(s) != std::string::npos) {
-      isLoss = true;
-      break;
-    }
-  }
-  return isLoss;
+  return (t_n.find(get_loss_name()) != std::string::npos);
 }
 
 bool TrainSession::AllInputsNeedScale(kernel::LiteKernel *kernel) {
@@ -892,14 +880,13 @@ int TrainSession::OptimizerStep() {
 }
 
 bool TrainSession::IsLossKernel(const kernel::LiteKernel *kernel) const {
-  bool isLoss = false;
-  for (auto &s : cfg_.loss_name_) {
-    if (kernel->name().find(s) != std::string::npos) {
-      isLoss = true;
-      break;
-    }
-  }
-  return isLoss;
+  return (kernel->type() == schema::PrimitiveType_SoftmaxCrossEntropyWithLogits ||
+          kernel->type() == schema::PrimitiveType_SparseSoftmaxCrossEntropyWithLogits ||
+          kernel->type() == schema::PrimitiveType_SmoothL1Loss ||
+          kernel->type() == schema::PrimitiveType_SmoothL1LossGrad ||
+          kernel->type() == schema::PrimitiveType_SigmoidCrossEntropyWithLogits ||
+          kernel->type() == schema::PrimitiveType_SigmoidCrossEntropyWithLogitsGrad) ||
+         kernel->name().find(cfg_.loss_name_) != std::string::npos;
 }
 
 bool TrainSession::IsGradKernel(const kernel::LiteKernel *kernel) const {
@@ -1048,13 +1035,6 @@ int TrainSession::Export(const std::string &file_name, ModelType model_type, Qua
   if (status != RET_OK) {
     MS_LOG(ERROR) << "cannot export Network";
     return status;
-  }
-  if (model_type == MT_INFERENCE) {
-    status = texport.TrainModelFusion();
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "TrainModelFusion failed.";
-      return status;
-    }
   }
   status = texport.SaveToFile();
   if (status != RET_OK) {

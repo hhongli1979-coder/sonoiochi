@@ -62,7 +62,7 @@ static const std::set<std::string> INVALID_LOSS_OPS = {GET_NEXT, VIRTUALLOSS, LO
 static const std::set<std::string> NO_INPUT_TENSOR_OPS = {UNIFORM_REAL};
 // g_RefMap, for CNode B input i is a RefKey[Parameter C],
 // it will be one item in map with key: C, and value: (B, i)
-std::map<AnfNodePtr, std::pair<AnfNodePtr, int64_t>> g_RefMap;
+static std::map<AnfNodePtr, std::pair<AnfNodePtr, int64_t>> g_RefMap;
 
 void SetMiniStepOpDoMirrorLabel(std::vector<AnfNodePtr> new_node_input, bool accu_flag) {
   if (new_node_input.empty()) {
@@ -351,10 +351,10 @@ void InsertRedistribution(const RedistributionOpListPtr &redistribution_oplist_p
     if (prim_out != nullptr && prim_in != nullptr) {
       auto prim_out_attr = prim_out->attrs();
       auto prim_in_attr = prim_in->attrs();
-      if (((prim_out_attr.find(RECOMPUTE_COMM_OP) != prim_out_attr.end() &&
-            !GetValue<bool>(prim_out_attr[RECOMPUTE_COMM_OP])) ||
-           (prim_in_attr.find(RECOMPUTE_COMM_OP) != prim_in_attr.end() &&
-            !GetValue<bool>(prim_in_attr[RECOMPUTE_COMM_OP]))) &&
+      if (prim_out_attr.find(RECOMPUTE_COMM_OP) != prim_out_attr.end() &&
+          !GetValue<bool>(prim_out_attr[RECOMPUTE_COMM_OP]) &&
+          prim_in_attr.find(RECOMPUTE_COMM_OP) != prim_in_attr.end() &&
+          !GetValue<bool>(prim_in_attr[RECOMPUTE_COMM_OP]) &&
           COMMUNICATION_OPS.find(op_name) != COMMUNICATION_OPS.end()) {
         MS_LOG(INFO) << "The redistribution node would not be recomputed.";
         instance_name = instance_name + "_" + NOT_RECOMPUTE;
@@ -483,13 +483,8 @@ void Redistribution(const std::pair<AnfNodePtr, int64_t> &node_pair, const Opera
   }
 }
 
-bool StrategyFound(const std::unordered_map<std::string, ValuePtr> &attrs) {
+bool StrategyFound(std::unordered_map<std::string, ValuePtr> attrs) {
   auto iter = attrs.find(STRATEGY);
-  return !((iter == attrs.end()) || (iter->second->type_name() == NONE));
-}
-
-bool AttrFound(const std::unordered_map<std::string, ValuePtr> &attrs, const std::string &target) {
-  auto iter = attrs.find(target);
   return !((iter == attrs.end()) || (iter->second->type_name() == NONE));
 }
 
@@ -1579,7 +1574,7 @@ static void ApplyParallelOptOnParam(const FuncGraphPtr &root, const AnfNodePtr &
         // if there are multiple node users, they share one same allgather
         auto next_cnode = FindCNode(parameter, op_name, cnode->func_graph(), 0);
         if (next_cnode.first) {
-          manager->SetEdge(cnode, param_pair.second, next_cnode.second);
+          manager->SetEdge(cnode, SizeToInt(param_pair.second), next_cnode.second);
           MS_LOG(INFO) << "Parallel optimizer is shared between " << parameter->ToString() << " and "
                        << GetPrimName(cnode);
         } else {
@@ -2650,7 +2645,7 @@ ParameterMap NodeParameterName(const CNodePtr &node, int64_t index, size_t curr_
     if (input->isa<Parameter>()) {
       auto input_parameter = input->cast<ParameterPtr>();
       if (input_parameter->has_default() && ParameterRequireGrad(input_parameter)) {
-        (void)param_names.emplace_back(std::make_pair(input_parameter->name(), input_parameter));
+        param_names.emplace_back(std::make_pair(input_parameter->name(), input_parameter));
       }
     } else if (input->isa<CNode>()) {
       CNodePtr cnode = input->cast<CNodePtr>();
@@ -2712,7 +2707,7 @@ void CheckpointStrategy(const std::vector<AnfNodePtr> &all_nodes, const FuncGrap
         }
         std::vector<std::pair<int64_t, int64_t>> manual_shape;
         for (int64_t i = 0; i < UlongToLong(param_split_shapes.size()); ++i) {
-          manual_shape.push_back({param_split_shapes[LongToSize(i)], index_offsets[LongToSize(i)]});
+          manual_shape.push_back({param_split_shapes[i], index_offsets[i]});
         }
         manual_shape_map[param_name] = manual_shape;
       }
@@ -3127,7 +3122,7 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
     if (pipeline_stages > 1) {
       HandleMicroBatch(all_nodes, manager);
       ParameterStartNode(all_nodes, manager);
-      LastStageEndNode(all_nodes, manager, root);
+      LastStageEndNode(all_nodes, manager);
     }
 
     // mark the forward cnodes, parallel only care these nodes

@@ -216,7 +216,7 @@ void GPUDeviceContext::OptimizeGraph(const KernelGraphPtr &graph) const {
   opt::CommonFinalOptimization(graph);
 
   // Graph kernel fusion optimization
-  if (graphkernel::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
+  if (context::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
     graphkernel::GraphKernelOptimize(graph);
     graph->SetExecOrderByDefault();
   }
@@ -258,8 +258,6 @@ void GPUDeviceContext::OptimizeGraphWithDeviceInfo(const KernelGraphPtr &graph) 
   pm->AddPass(std::make_shared<opt::AddReluV2Fusion>());
   pm->AddPass(std::make_shared<opt::AddReluGradV2Fusion>());
   pm->AddPass(std::make_shared<opt::AllReduceFusion>());
-  pm->AddPass(std::make_shared<opt::AdjustDependForParallelOptimizerRecomputeAllGatherFusion>(
-    "adjust_depend_for_parallel_optimizer_recompute_all_gather_fusion"));
   pm->AddPass(std::make_shared<opt::AllGatherFusion>());
   pm->AddPass(std::make_shared<opt::ConcatOutputsForAllGather>());
   pm->AddPass(std::make_shared<opt::GetitemTuple>());
@@ -280,7 +278,7 @@ void GPUDeviceContext::FuseOperators(const KernelGraphPtr &graph) const {
   pm->AddPass(std::make_shared<opt::ApplyMomentumWeightDecayScaleFusion>());
   pm->AddPass(std::make_shared<opt::ApplyMomentumScaleFusion>());
   pm->AddPass(std::make_shared<opt::ApplyMomentumWeightDecayFusion>());
-  if (!graphkernel::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
+  if (!context::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
     pm->AddPass(std::make_shared<opt::CastAllFusion>("cast_all"));
   }
   pm->AddPass(std::make_shared<opt::CombineMomentumFusion>("combine_momentum"));
@@ -360,8 +358,7 @@ void GPUDeviceContext::UpdateDynamicShape(const CNodePtr &kernel) const {
   MS_EXCEPTION_IF_NULL(ms_context);
   bool is_pynative_infer = ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER);
   bool is_pynative_mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode;
-  std::vector<int64_t> dynamic_shape_depends = abstract::GetDependsFormMap(kernel);
-  if ((is_pynative_infer || is_pynative_mode) && dynamic_shape_depends.empty()) {
+  if (is_pynative_infer || is_pynative_mode) {
     return;
   }
 

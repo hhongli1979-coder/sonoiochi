@@ -484,24 +484,6 @@ class Reshape(PrimitiveWithInfer):
 
     def __infer__(self, x, shape):
         shape_v = shape['value']
-        if not shape_v and shape['shape']:
-            # for shape is not const value and not none
-            shape_rank = shape['shape'][0]
-
-            # unknown dims for shape
-            if shape_rank == -1:
-                shape_rank = 1
-            out_shape = [-1] * shape_rank
-            min_shape = [1] * shape_rank
-            max_shape = [1] * shape_rank
-            return {
-                'shape': out_shape,
-                'dtype': x['dtype'],
-                'value': None,
-                'max_shape': max_shape,
-                'min_shape': min_shape
-            }
-
         x_shp = x['shape']
         validator.check_subclass("x", x['dtype'], mstype.tensor, self.name)
         validator.check_value_type("shape", shape_v, [tuple], self.name)
@@ -512,13 +494,13 @@ class Reshape(PrimitiveWithInfer):
             validator.check_value_type("shape[%d]" % i, shp_i, [int], self.name)
             if shp_i == -1:
                 if neg_index != -1:
-                    raise ValueError(f"For '{self.name}', there can be at most one '-1' in 'input_shape', "
+                    raise ValueError(f"For '{self.name}', the 'input_shape' can only has one -1 at most, "
                                      f"but got {shape_v}.")
                 neg_index = i
             else:
                 dim_prod *= shp_i
         arr_prod = np.prod(x_shp)
-        if -1 in x_shp:
+        if arr_prod <= 0:
             if 'max_shape' in x:
                 x_max_shape = x['max_shape']
             else:
@@ -534,7 +516,9 @@ class Reshape(PrimitiveWithInfer):
             if neg_index != -1:
                 max_shape[neg_index] = int(max_arr_prod / dim_prod)
                 min_shape[neg_index] = int(min_arr_prod / dim_prod)
-
+            else:
+                raise ValueError(f"For '{self.name}', the 'input_shape' must have -1 in the case of dynamic shape, "
+                                 f"but got {shape_v}.")
             out = {'shape': shape['value'],
                    'dtype': x['dtype'],
                    'value': None,
@@ -1195,15 +1179,15 @@ class TruncatedNormal(PrimitiveWithInfer):
 
 class Size(PrimitiveWithInfer):
     r"""
-    Returns the size of a Tensor.
+    Returns the size of a tensor.
 
-    Returns an int scalar representing the elements' size of input, the total number of elements in the tensor.
+    Returns an int scalar representing the elements size of input, the total number of elements in the tensor.
 
     Inputs:
         - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`. The data type is Number.
 
     Outputs:
-        int. A scalar representing the elements' size of `input_x`, tensor is the number of elements
+        int. A scalar representing the elements size of `input_x`, tensor is the number of elements
         in a tensor, :math:`size=x_1*x_2*...x_R`. The data type is an int.
 
     Raises:
@@ -1980,39 +1964,20 @@ class Tile(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['x', 'multiples'], outputs=['output'])
 
     def check_elim(self, base_tensor, multiplier):
-        if not isinstance(base_tensor, Tensor):
-            raise TypeError(f"For '{self.name}', the type of 'input_x' should be Tensor, "
-                            f"but got {type(base_tensor).__name__}.")
+        if (not isinstance(base_tensor, Tensor)) or (not isinstance(multiplier, tuple)):
+            raise TypeError(f"For '{self.name}', the type of ('input_x', 'multiples') should be (Tensor, tuple), "
+                            f"but got ({type(base_tensor).__name__}, {type(multiplier).__name__}).")
         if all(v == 1 for v in multiplier):
             return (True, base_tensor)
         return (False, None)
 
     def __infer__(self, x, multiples):
         multiples_v = multiples['value']
-        if multiples_v is None:
-            rank = max(len(x['shape']), multiples['shape'][0])
-            out_shape = [-1] * rank
-            if 'max_shape' not in x:
-                max_shape = x['shape']
-                min_shape = x['shape']
-            else:
-                max_shape = x['max_shape']
-                min_shape = x['min_shape']
-            return {'shape': out_shape,
-                    'dtype': x['dtype'],
-                    'value': None,
-                    'min_shape': min_shape,
-                    'max_shape': max_shape
-                    }
-
         x_shp = x['shape']
-        validator.check_value_type(
-            "multiples", multiples_v, [tuple], self.name)
+        validator.check_value_type("multiples", multiples_v, [tuple], self.name)
         for i, multiple in enumerate(multiples_v):
-            validator.check_positive_int(
-                multiple, "multiples[%d]" % i, self.name)
-        validator.check_value_type(
-            "x[\'dtype\']", x["dtype"], mstype.tensor_type, self.name)
+            validator.check_positive_int(multiple, "multiples[%d]" % i, self.name)
+        validator.check_value_type("x[\'dtype\']", x["dtype"], mstype.tensor_type, self.name)
         len_sub = len(multiples_v) - len(x_shp)
         multiples_w = None
         if len_sub == 0:
@@ -2228,7 +2193,7 @@ class UnsortedSegmentMax(PrimitiveWithCheck):
 
         \text { output }_i=\text{max}_{j \ldots} \text { data }[j \ldots]
 
-    where :math:`max` over tuples :math:`j...` such that :math:`segment\_ids[j...] == i`.
+    where :math:`max` over tuples :math:`j...` such that :math:`segment_ids[j...] == i`.
 
     Note:
         If the segment_id i is absent in the segment_ids, then output[i] will be filled with
@@ -2835,35 +2800,25 @@ class Slice(PrimitiveWithInfer):
     def __infer__(self, x, begin, size):
         x_shape = x['shape']
         x_shp_len = len(x_shape)
-        begin_v, size_v = begin['value'], size['value']
-        if begin_v is None or size_v is None:
-            out_shape = [-1] * size['shape'][0]
-            if 'max_shape' in x:
-                max_shape = x['max_shape']
-                min_shape = x['min_shape']
-            else:
-                min_shape = x['shape']
-                max_shape = x['shape']
-            return {'shape': out_shape,
-                    'dtype': x['dtype'],
-                    'value': None,
-                    'min_shape': min_shape,
-                    'max_shape': max_shape}
         validator.check_valid_input('begin', begin['value'], self.name)
         validator.check_valid_input('size', size['value'], self.name)
+        begin_v, size_v = begin['value'], size['value']
+        if begin_v is None or size_v is None:
+            return {'shape': None,
+                    'dtype': x['dtype'],
+                    'value': None}
         validator.check_value_type("input begin", begin_v, [tuple, list], self.name)
         validator.check_value_type("input size", size_v, [tuple, list], self.name)
         for key, value in zip(('begin', 'size'), (begin_v, size_v)):
             validator.check(f'len of {key}', len(value),
                             'len x\'s dim', x_shp_len)
-        if -1 not in x_shape:
-            for i in range(x_shp_len):
-                validator.check_positive_int(size_v[i], f'input size[{i}]')
-                validator.check_non_negative_int(begin_v[i], f'input begin[{i}]')
-                if x_shape[i] < begin_v[i] + size_v[i]:
-                    y = begin_v[i] + size_v[i]
-                    raise ValueError(f"For '{self.name}', the sliced shape can not be greater than origin shape, "
-                                     f"but got sliced shape is {y}, and origin shape is {x_shape}.")
+        for i in range(x_shp_len):
+            validator.check_positive_int(size_v[i], f'input size[{i}]')
+            validator.check_non_negative_int(begin_v[i], f'input begin[{i}]')
+            if x_shape[i] < begin_v[i] + size_v[i]:
+                y = begin_v[i] + size_v[i]
+                raise ValueError(f"For '{self.name}', the sliced shape can not be greater than origin shape, but got "
+                                 f"sliced shape is {y}, and origin shape is {x_shape}.")
         return {'shape': size_v,
                 'dtype': x['dtype'],
                 'value': None}
@@ -3591,11 +3546,11 @@ class DiagPart(PrimitiveWithInfer):
 class Eye(PrimitiveWithInfer):
     """
 
-    Creates a tensor with ones on the diagonal and zeros in the rest.
+    Creates a tensor with ones on the diagonal and zeros the rest.
 
     Inputs:
-        - **n** (int) - The number of rows of returned tensor. Constant value only.
-        - **m** (int) - The number of columns of returned tensor. Constant value only.
+        - **n** (int) - The number of rows of returned tensor. only constant value.
+        - **m** (int) - The number of columns of returned tensor. only constant value.
         - **t** (mindspore.dtype) - MindSpore's dtype, The data type of the returned tensor.
           The data type can be Number.
 
@@ -3788,8 +3743,8 @@ class ResizeNearestNeighbor(PrimitiveWithInfer):
         - **input_x** (Tensor) - The input tensor. The shape of the tensor is :math:`(N, C, H, W)`.
 
     Outputs:
-        Tensor, the shape of the output tensor is  :math:`(N, C, NEW\_H, NEW\_W)`.
-          The data type is the same as the `input_x`.
+        Tensor, the shape of the output tensor is :math:`(N, C, NEW\_H, NEW\_W)`.
+          The data type is same as the `input_x`.
 
     Raises:
         TypeError: If `size` is neither tuple nor list.
@@ -3883,7 +3838,7 @@ class GatherNd(PrimitiveWithInfer):
 
 class TensorScatterUpdate(PrimitiveWithInfer):
     """
-    Creates a new tensor by updating the positions in `input_x` indicated by
+    Creates a new tensor by updating the positions in `input_x` indicicated by
     `indices`, with values from `update`. This operation is almost equivalent to using
     ScatterNd, except that the updates are applied on `input_x` instead of a zero tensor.
 
@@ -3963,7 +3918,7 @@ class TensorScatterUpdate(PrimitiveWithInfer):
 
 class TensorScatterAdd(PrimitiveWithInfer):
     """
-    Creates a new tensor by adding the values from the positions in `input_x` indicated by
+    Creates a new tensor by adding the values from the positions in `input_x` indicicated by
     `indices`, with values from `updates`. When multiple values are given for the same
     index, the updated result will be the sum of all values. This operation is almost
     equivalent to using ScatterNdAdd, except that the updates are applied on `Tensor`
@@ -4060,7 +4015,8 @@ class ScatterUpdate(_ScatterOpDynamic):
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    the relatively highest priority data type.
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
 
     Args:
         use_locking (bool): Whether protect the assignment by a lock. Default: True.
@@ -4079,8 +4035,6 @@ class ScatterUpdate(_ScatterOpDynamic):
     Raises:
         TypeError: If `use_locking` is not a bool.
         TypeError: If `indices` is not an int32.
-        RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
-                      is required when data type conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -4123,7 +4077,8 @@ class ScatterNdUpdate(_ScatterNdOp):
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    the relatively highest priority data type.
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
 
     Args:
         use_locking (bool): Whether protect the assignment by a lock. Default: True.
@@ -4141,8 +4096,6 @@ class ScatterNdUpdate(_ScatterNdOp):
     Raises:
         TypeError: If `use_locking` is not a bool.
         TypeError: If `indices` is not an int32.
-        RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
-                      is required when data type conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -4189,7 +4142,8 @@ class ScatterMax(_ScatterOp):
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    the relatively highest priority data type.
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
 
     Args:
         use_locking (bool): Whether protect the assignment by a lock. Default: True.
@@ -4208,8 +4162,6 @@ class ScatterMax(_ScatterOp):
         TypeError: If `use_locking` is not a bool.
         TypeError: If `indices` is not an int32.
         ValueError: If the shape of `updates` is not equal to `indices_shape + x_shape[1:]`.
-        RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
-                      is required when data type conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
@@ -4243,7 +4195,8 @@ class ScatterMin(_ScatterOp):
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    the relatively highest priority data type.
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
 
     Args:
         use_locking (bool): Whether protect the assignment by a lock. Default: False.
@@ -4262,8 +4215,6 @@ class ScatterMin(_ScatterOp):
         TypeError: If `use_locking` is not a bool.
         TypeError: If `indices` is not an int32.
         ValueError: If the shape of `updates` is not equal to `indices_shape + x_shape[1:]`.
-        RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
-                      is required when data type conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
@@ -4296,7 +4247,8 @@ class ScatterAdd(_ScatterOpDynamic):
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    the relatively highest priority data type.
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
 
     Note:
         This is an in-place update operator. Therefore, the `input_x` will be updated after the operation is completed.
@@ -4318,8 +4270,6 @@ class ScatterAdd(_ScatterOpDynamic):
         TypeError: If `use_locking` is not a bool.
         TypeError: If `indices` is not an int32.
         ValueError: If the shape of `updates` is not equal to `indices_shape + x_shape[1:]`.
-        RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
-                      is required when data type conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -4409,7 +4359,8 @@ class ScatterSub(_ScatterOpDynamic):
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    the relatively highest priority data type.
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
 
     Args:
         use_locking (bool): Whether protect the assignment by a lock. Default: False.
@@ -4428,8 +4379,6 @@ class ScatterSub(_ScatterOpDynamic):
         TypeError: If `use_locking` is not a bool.
         TypeError: If `indices` is not an int32.
         ValueError: If the shape of `updates` is not equal to `indices_shape + x_shape[1:]`.
-        RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
-                      is required when data type conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend`` ``CPU`` ``GPU``
@@ -4519,7 +4468,8 @@ class ScatterMul(_ScatterOp):
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    the relatively highest priority data type.
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
 
     Args:
         use_locking (bool): Whether protect the assignment by a lock. Default: False.
@@ -4538,8 +4488,6 @@ class ScatterMul(_ScatterOp):
         TypeError: If `use_locking` is not a bool.
         TypeError: If `indices` is not an int32.
         ValueError: If the shape of `updates` is not equal to `indices_shape + x_shape[1:]`.
-        RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
-                      is required when data type conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
@@ -4622,7 +4570,8 @@ class ScatterDiv(_ScatterOp):
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    the relatively highest priority data type.
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
 
     Args:
         use_locking (bool): Whether protect the assignment by a lock. Default: False.
@@ -4641,8 +4590,6 @@ class ScatterDiv(_ScatterOp):
         TypeError: If `use_locking` is not a bool.
         TypeError: If `indices` is not an int32.
         ValueError: If the shape of `updates` is not equal to `indices_shape + x_shape[1:]`.
-        RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
-                      is required when data type conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
@@ -4731,7 +4678,8 @@ class ScatterNdAdd(_ScatterNdOp):
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    the relatively highest priority data type.
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
 
     Args:
         use_locking (bool): Whether protect the assignment by a lock. Default: False.
@@ -4751,8 +4699,6 @@ class ScatterNdAdd(_ScatterNdOp):
         TypeError: If `use_locking` is not a bool.
         TypeError: If `indices` is not an int32.
         ValueError: If the shape of `updates` is not equal to `indices_shape[:-1] + x_shape[indices_shape[-1]:]`.
-        RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
-                      is required when data type conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -4810,6 +4756,7 @@ class ScatterNdSub(_ScatterNdOp):
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
     relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
 
     Args:
         use_locking (bool): Whether protect the assignment by a lock. Default: False.
@@ -4829,8 +4776,6 @@ class ScatterNdSub(_ScatterNdOp):
         TypeError: If `use_locking` is not a bool.
         TypeError: If `indices` is not an int32.
         ValueError: If the shape of `updates` is not equal to `indices_shape[:-1] + x_shape[indices_shape[-1]:]`.
-        RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
-                      is required when data type conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -4878,7 +4823,8 @@ class ScatterNonAliasingAdd(_ScatterNdOp):
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    the relatively highest priority data type.
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
 
     Inputs:
         - **input_x** (Parameter) - The target parameter. The data type must be float16, float32 or int32.
@@ -4893,8 +4839,6 @@ class ScatterNonAliasingAdd(_ScatterNdOp):
         TypeError: If dtype of `indices` is not int32.
         TypeError: If dtype of `input_x` is not one of float16, float32, int32.
         ValueError: If the shape of `updates` is not equal to `indices_shape[:-1] + x_shape[indices_shape[-1]:]`.
-        RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
-                      is required when data type conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend``
@@ -4924,7 +4868,7 @@ class ScatterNonAliasingAdd(_ScatterNdOp):
 
 class SpaceToDepth(PrimitiveWithInfer):
     r"""
-    Rearrange blocks of spatial data into depth.
+    Rearranges blocks of spatial data into depth.
 
     The output tensor's `height` dimension is :math:`height / block\_size`.
 
@@ -4939,11 +4883,11 @@ class SpaceToDepth(PrimitiveWithInfer):
         block_size (int): The block size used to divide spatial data. It must be >= 2.
 
     Inputs:
-        - **x** (Tensor) - The target tensor. The data type is Number. It must be a 4-D tensor.
+        - **x** (Tensor) - The target tensor. The data tyoe is Number. It must be a 4-D tensor.
 
     Outputs:
-        Tensor, the same data type as `x`. It must be a 4-D tensor. Tensor of shape
-        :math:`(N, ( C_{in} * \text{block_size} * 2), H_{in} / \text{block_size}, W_{in} / \text{block_size})`.
+        Tensor, the same data type as `x`. It must be a 4-D tensor.Tensor of shape
+          :math:`(N, ( C_{in} * \text{block_size} * 2), H_{in} / \text{block_size}, W_{in} / \text{block_size})`.
 
     Raises:
         TypeError: If `block_size` is not an int.
@@ -4993,7 +4937,7 @@ class SpaceToDepth(PrimitiveWithInfer):
 
 class DepthToSpace(PrimitiveWithInfer):
     r"""
-    Rearrange blocks of depth data into spatial dimensions.
+    Rearranges blocks of depth data into spatial dimensions.
 
     This is the reverse operation of SpaceToDepth.
 
@@ -5069,7 +5013,7 @@ class SpaceToBatch(PrimitiveWithInfer):
     of the input are zero padded according to paddings if necessary.
 
     Args:
-        block_size (int): The block size of dividing blocks with value greater than or equal to 2.
+        block_size (int): The block size of dividing blocks with value greater than or euqual to 2.
         paddings (Union[tuple, list]): The padding values for H and W dimension, containing 2 subtraction lists.
             Each subtraction list contains 2 integer value. All values must be greater than 0.
             paddings[i] specifies the paddings for the spatial dimension i, which corresponds to the
@@ -5246,7 +5190,7 @@ class SpaceToBatchND(PrimitiveWithInfer):
     Args:
         block_shape (Union[list(int), tuple(int), int]): The block shape of dividing block with all value greater
             than 1. If `block_shape` is a tuple or list, the length of `block_shape` is M corresponding to the
-            number of spatial dimensions. If `block_shape` is an int, the block size of M dimensions are the same,
+            number of spatial dimensions. If `block_shape` is a int, the block size of M dimendions are the same,
             equal to `block_shape`. M must be 2.
         paddings (Union[tuple, list]): The padding values for H and W dimension, containing 2 subtraction list.
             Each contains 2 integer value. All values must be greater than 0.
@@ -5259,7 +5203,7 @@ class SpaceToBatchND(PrimitiveWithInfer):
 
     Outputs:
         Tensor, the output tensor with the same data type as input. Assume input shape is :math:`(n, c, h, w)` with
-        :math:`block\_shape` and :math:`paddings`. The shape of the output tensor will be :math:`(n', c', h', w')`,
+        :math:`block\_shape` and :math:`padddings`. The shape of the output tensor will be :math:`(n', c', h', w')`,
         where
 
         :math:`n' = n*(block\_shape[0]*block\_shape[1])`
@@ -5347,13 +5291,13 @@ class BatchToSpaceND(PrimitiveWithInfer):
     Divides batch dimension with blocks and interleaves these blocks back into spatial dimensions.
 
     This operation will divide batch dimension N into blocks with block_shape, the output tensor's N dimension
-    is the corresponding number of blocks after division. The output tensor's H, W dimension is the product of
+    is the corresponding number of blocks after division. The output tensor's H, W dimension is product of
     original H, W dimension and block_shape with given amount to crop from dimension, respectively.
 
     Args:
         block_shape (Union[list(int), tuple(int), int]): The block shape of dividing block with all value greater
             than 1. If `block_shape` is a tuple or list, the length of `block_shape` is M corresponding to the
-            number of spatial dimensions. If `block_shape` is an int, the block size of M dimensions are the same,
+            number of spatial dimensions. If `block_shape` is a int, the block size of M dimendions are the same,
             equal to `block_shape`. M must be 2.
         crops (Union[list(int), tuple(int)]): The crop value for H and W dimension, containing 2 subtraction list,
             each containing 2 int value.
@@ -5515,13 +5459,11 @@ class Meshgrid(PrimitiveWithInfer):
     Given N one-dimensional coordinate tensors, returns a tuple outputs of N N-D
     coordinate tensors for evaluating expressions on an N-D grid.
 
+
     Args:
-        indexing (‘xy’, ‘ij’, optional): Cartesian (‘xy’, default) or
-            matrix (‘ij’) indexing of output. In the 2-D case with
-            inputs of length `M` and `N`, the outputs are of shape `(N, M)`
-            for ‘xy’ indexing and `(M, N)` for ‘ij’ indexing. In the 3-D
-            case with inputs of length `M`, `N` and `P`, outputs are of shape
-            `(N, M, P)` for ‘xy’ indexing and `(M, N, P)` for ‘ij’ indexing.
+        indexing (str): Either 'xy' or 'ij'. Default: 'xy'.
+          When the indexing argument is set to 'xy' (the default), the broadcasting
+          instructions for the first two dimensions are swapped.
 
     Inputs:
         - **input** (Union[tuple]) - A Tuple of N 1-D Tensor objects.
@@ -5769,24 +5711,10 @@ class ReverseSequence(PrimitiveWithInfer):
 
 
 class EditDistance(PrimitiveWithInfer):
-    r"""
+    """
     Computes the Levenshtein Edit Distance. It is used to measure the similarity of two sequences. The inputs are
     variable-length sequences provided by SparseTensors (hypothesis_indices, hypothesis_values, hypothesis_shape)
     and (truth_indices, truth_values, truth_shape).
-
-    .. math::
-
-        \operatorname{lev}_{a, b}(i, j)=\left\{\begin{array}{ll}
-        \max (i, j)  \qquad \qquad \qquad \qquad \qquad \quad \  \text { if } \min (i, j)=0 \\
-        \min \left\{\begin{array}{ll}
-        \operatorname{lev}_{a, b}(i-1, j)+1 & \\
-        \operatorname{lev}_{a, b}(i, j-1)+1 & \text { otherwise. } \\
-        \operatorname{lev}_{a, b}(i-1, j-1)+1_{\left(a_{i} \neq b_{j}\right)}
-        \end{array}\right. &
-        \end{array}\right.
-
-    Where the :math:`a` indicates the hypothesis and the :math:`a` indicates the truth. For ease of understanding,
-    i and j here in may be considered as lengths of a and b.
 
     Args:
         normalize (bool): If true, edit distances are normalized by length of truth. Default: True.
@@ -5978,7 +5906,7 @@ class EmbeddingLookup(PrimitiveWithCheck):
           This represents a Tensor slice, instead of the entire Tensor. Currently, the dimension is restricted to be 2.
         - **input_indices** (Tensor) - The shape of tensor is :math:`(y_1, y_2, ..., y_S)`.
           Specifies the indices of elements of the original Tensor. Values can be out of range of `input_params`,
-          and the exceeding part will be filled with 0 in the output. Values do not support negative and the result
+          and the exceeding part will be filled with 0 in the output. Values does not support negative and the result
           is undefined if values are negative. The data type should be int32 or int64.
         - **offset** (int) - Specifies the offset value of this `input_params` slice. Thus the real indices
           are equal to `input_indices` minus `offset`.
@@ -6256,7 +6184,7 @@ class MaskedSelect(PrimitiveWithCheck):
 
     def check_dtype(self, x_dtype, mask_dtype):
         validator.check_tensor_dtype_valid('mask', mask_dtype, [mstype.bool_], self.name)
-        validator.check_tensor_dtype_valid('x', x_dtype, mstype.number_type, self.name)
+        validator.check_tensor_dtype_valid('x', x_dtype, [mstype.int32, mstype.float32], self.name)
 
 
 class SearchSorted(PrimitiveWithInfer):
@@ -6487,7 +6415,7 @@ class TensorScatterMin(PrimitiveWithInfer):
 
 class TensorScatterSub(PrimitiveWithInfer):
     """
-    Creates a new tensor by subtracting the values from the positions in `input_x` indicated by
+    Creates a new tensor by subtracting the values from the positions in `input_x` indicicated by
     `indices`, with values from `updates`. When multiple values are provided for the same
     index, the result of the update will be to subtract these values respectively. This operation is almost
     equivalent to using ScatterNdSub, except that the updates are applied on `Tensor` instead of `Parameter`.

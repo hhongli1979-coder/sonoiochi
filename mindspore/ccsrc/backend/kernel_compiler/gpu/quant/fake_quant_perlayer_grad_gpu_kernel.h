@@ -45,7 +45,7 @@ class FakeQuantPerLayerGradGpuKernel : public GpuKernel {
   std::vector<size_t> output_size_list_;
   std::vector<size_t> workspace_size_list_;
 
-  unsigned int num_bits_;
+  int num_bits_;
   float quant_min_;
   float quant_max_;
   int quant_num_;

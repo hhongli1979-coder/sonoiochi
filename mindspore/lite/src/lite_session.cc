@@ -32,7 +32,6 @@
 #include "src/lite_model.h"
 #include "src/weight_decoder.h"
 #include "src/runtime/runtime_allocator.h"
-#include "src/lite_kernel_util.h"
 #ifdef ENABLE_MINDRT
 #include "src/mindrt_executor.h"
 #endif
@@ -48,7 +47,6 @@
 #ifndef WEIGHT_DECODE_CLIP
 #include "tools/converter/quantizer/fse_decoder.h"
 #endif
-#include "src/runtime/runtime_convert.h"
 namespace mindspore {
 namespace lite {
 namespace {
@@ -604,11 +602,20 @@ int LiteSession::PrepareKernels(Model *model) {
     all_kernels.insert(all_kernels.end(), kernel_in_subgraph.begin(), kernel_in_subgraph.end());
   }
 
-  // find in_kernels and out_kernels for kernels
-  kernel::LiteKernelUtil::FindAllInoutKernels(all_kernels);
-
   // find in_sub and out_sub for subgraph
-  kernel::LiteKernelUtil::FindAllInoutKernels(this->kernels_);
+  for (auto kernel : this->kernels_) {
+    kernel->FindInoutKernels(this->kernels_);
+  }
+
+  // find in_kernels and out_kernels for kernels
+  for (auto *kernel : all_kernels) {
+#ifndef DELEGATE_CLIP
+    if (kernel->desc().arch == kernel::kDelegate) {
+      continue;
+    }
+#endif
+    kernel->FindInoutKernels(all_kernels);
+  }
 
   // init init_ref_count for subgraphs and kernels
   for (auto *kernel : this->kernels_) {
@@ -1319,21 +1326,9 @@ int lite::LiteSession::CreateSessionByBuf(const char *model_buf, size_t size, se
   return RET_OK;
 }
 
-char *lite::LiteSession::LoadModelByPath(const char *file, size_t *size) {
-  if (IsCharEndWith(file, MINDIR_POSTFIX)) {
-#ifdef RUNTIME_CONVERT
-    return RuntimeConvert(file, size);
-#endif
-    MS_LOG(ERROR) << "Enable runtime convert.";
-    return nullptr;
-  }
-
-  return lite::ReadFile(file, size);
-}
-
 int lite::LiteSession::CreateSessionByPath(const std::string &model_path, session::LiteSession *session) {
   size_t model_size;
-  auto model_buf = LoadModelByPath(model_path.c_str(), &model_size);
+  auto model_buf = lite::ReadFile(model_path.c_str(), &model_size);
   if (model_buf == nullptr) {
     MS_LOG(ERROR) << "Read model file failed";
     return RET_ERROR;

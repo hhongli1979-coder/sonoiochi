@@ -139,18 +139,14 @@ void Convolution1x1Int8CPUKernel::FreeRunBuf() {
 void Convolution1x1Int8CPUKernel::CheckSupportOptimize() {
   support_optimize_ = false;
   matmul_func_ = MatMulInt8_4x16_r;
-#if defined(ENABLE_ARM64)
-#if !defined(SUPPORT_NNIE)
+#ifdef ENABLE_ARM64
   if (mindspore::lite::IsSupportSDot()) {
     support_optimize_ = true;
     matmul_func_ = MatMulDpInt8_optimize_handler;
   } else {
-#endif
     support_optimize_ = false;
     matmul_func_ = nullptr;
-#if !defined(SUPPORT_NNIE)
   }
-#endif
 #endif
   return;
 }

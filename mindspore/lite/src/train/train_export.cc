@@ -27,7 +27,6 @@
 #include "src/train/train_utils.h"
 #include "src/common/quant_utils.h"
 #include "tools/common/storage.h"
-#include "src/train/graph_fusion.h"
 
 namespace mindspore {
 namespace lite {
@@ -128,7 +127,7 @@ int TrainExport::QuantTensorData(schema::TensorT *dest_tensor, const lite::Tenso
   } else {
     bool channel_at_first = (src_tensor->shape().at(0) == channels);
     ret = DoPerChannelQuant<int8_t>(reinterpret_cast<float *>(src_tensor->data()), src_tensor->ElementsNum(),
-                                    schema::QuantType_QUANT_WEIGHT, &(quant_params), quant_max, quant_min, bit_num,
+                                    schema::QuantType_WeightQuant, &(quant_params), quant_max, quant_min, bit_num,
                                     false, &data, channels, channel_at_first);
   }
   if (ret == RET_QUANT_CONTINUE) {
@@ -529,15 +528,6 @@ int TrainExport::SaveToFile() { return Storage::Save(*meta_graph_, file_name_); 
 int TrainExport::IsInputTensor(const schema::TensorT &t) {
   int total_dims = std::accumulate(t.dims.begin(), t.dims.end(), 1, std::multiplies<int>());
   return ((t.data.size() == 0) && (total_dims != 0));
-}
-
-int TrainExport::TrainModelFusion() {
-  GraphFusion graph_fusion;
-  auto status = graph_fusion.Run(meta_graph_);
-  if (status != RET_OK) {
-    return RET_ERROR;
-  }
-  return RET_OK;
 }
 
 TrainExport::~TrainExport() { delete meta_graph_; }

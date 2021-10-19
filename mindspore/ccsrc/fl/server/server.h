@@ -81,7 +81,6 @@ class Server {
         fl_server_port_(0),
         cipher_initial_client_cnt_(0),
         cipher_exchange_keys_cnt_(0),
-        cipher_get_keys_cnt_(0),
         cipher_share_secrets_cnt_(0),
         cipher_get_secrets_cnt_(0),
         cipher_get_clientlist_cnt_(0),
@@ -191,7 +190,7 @@ class Server {
 
   // Variables set by ps context.
 #ifdef ENABLE_ARMOUR
-  armour::CipherInit *cipher_init_{nullptr};
+  armour::CipherInit *cipher_init_;
 #endif
   std::string scheduler_ip_;
   uint16_t scheduler_port_;

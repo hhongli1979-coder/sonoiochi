@@ -53,10 +53,7 @@ class RandomOpGpuKernel : public GpuKernel {
         output_size_(sizeof(T)),
         workspace_size_(sizeof(curandState)),
         seed_(0),
-        seed2_(0),
-        mask_generator_(nullptr),
-        states_init_(false),
-        is_null_input_(false) {}
+        seed2_(0) {}
   ~RandomOpGpuKernel() override = default;
 
   const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
@@ -68,13 +65,8 @@ class RandomOpGpuKernel : public GpuKernel {
     if (is_null_input_) {
       return true;
     }
-
-    curandState *devStates = nullptr;
-    // Operator CudnnUniformReal does not need workspace memory.
-    if (random_op_type_ != RANDOM_OP_CUDNN_UNIFORM_REAL) {
-      void *workspace_addr = GetDeviceAddress<void *>(workspace, 0);
-      devStates = reinterpret_cast<curandState *>(workspace_addr);
-    }
+    void *workspace_addr = GetDeviceAddress<void *>(workspace, 0);
+    curandState *devStates = reinterpret_cast<curandState *>(workspace_addr);
     T *output_addr = GetDeviceAddress<T>(outputs, 0);
 
     switch (random_op_type_) {
@@ -167,11 +159,6 @@ class RandomOpGpuKernel : public GpuKernel {
       output_size_ *= output_shape[i];
       workspace_size_ *= output_shape[i];
     }
-    // Operator CudnnUniformReal does not need workspace memory.
-    if (random_op_type_ == RANDOM_OP_CUDNN_UNIFORM_REAL) {
-      workspace_size_ = 0;
-    }
-
     auto prim = AnfAlgo::GetCNodePrimitive(kernel_node);
     MS_EXCEPTION_IF_NULL(prim);
     seed_ = static_cast<int>(GetValue<int64_t>(prim->GetAttr("seed")));
@@ -204,7 +191,7 @@ class RandomOpGpuKernel : public GpuKernel {
   std::vector<size_t> output_size_list_;
   std::vector<size_t> workspace_size_list_;
   curandGenerator_t mask_generator_;
-  bool states_init_;
+  bool states_init_{false};
   bool is_null_input_;
 };
 }  // namespace kernel

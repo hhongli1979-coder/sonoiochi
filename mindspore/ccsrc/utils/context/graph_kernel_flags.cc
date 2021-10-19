@@ -24,7 +24,8 @@
 #include "nlohmann/json.hpp"
 #include "utils/ms_context.h"
 
-namespace mindspore::graphkernel {
+namespace mindspore {
+namespace context {
 namespace {
 // Split string to tokens
 std::vector<std::string> GetTokens(const std::string &str, const std::string &delim) {
@@ -85,7 +86,7 @@ class FlagRegister {
   ~FlagRegister() = default;
 
   template <typename T>
-  void AddFlag(const std::string &flag_name, T *const flag_var, T default_value = T()) const {
+  void AddFlag(std::string flag_name, T *flag_var, T default_value = T()) {
     auto iter = flag_map_.find(flag_name);
     if (iter != flag_map_.end()) {
       T var;
@@ -148,15 +149,6 @@ class FlagRegister {
   std::map<std::string, std::string> &flag_map_;
 };
 }  // namespace
-
-std::pair<std::string, bool> GraphKernelFlags::GetGraphKernelContext() {
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  // Use the environment variable in priority
-  auto env_flags = std::getenv("MS_GRAPH_KERNEL_FLAGS");
-  std::string flags = env_flags ? std::string(env_flags) : context->get_param<std::string>(MS_CTX_GRAPH_KERNEL_FLAGS);
-  return std::make_pair(flags, context->get_param<bool>(MS_CTX_ENABLE_GRAPH_KERNEL));
-}
 
 void GraphKernelFlags::Refresh() {
   auto flag_map = ParseFlags(flags_cache_);
@@ -247,4 +239,5 @@ std::string GraphKernelFlags::DumpAllFlags() const {
 
   return json.dump();
 }
-}  // namespace mindspore::graphkernel
+}  // namespace context
+}  // namespace mindspore

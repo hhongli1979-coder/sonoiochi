@@ -29,8 +29,7 @@ AbstractBasePtr GatherInfer(const abstract::AnalysisEnginePtr &, const Primitive
                             const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   const std::string &op_name = primitive->name();
-  constexpr size_t input_num = 3;
-  abstract::CheckArgsSize(op_name, input_args, input_num);
+  abstract::CheckArgsSize(op_name, input_args, 3);
   abstract::AbstractTensorPtr params =
     CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(op_name, input_args, 0);
   abstract::AbstractTensorPtr indices =

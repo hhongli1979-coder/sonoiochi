@@ -82,8 +82,8 @@ class Callback:
     Callback function will execute some operations in the current step or epoch.
 
     It holds the information of the model. Such as `network`, `train_network`, `epoch_num`, `batch_num`,
-    `loss_fn`, `optimizer`, `parallel_mode`, `device_number`, `list_callback`, `cur_epoch_num`,
-    `cur_step_num`, `dataset_sink_mode`, `net_outputs` and so on.
+        `loss_fn`, `optimizer`, `parallel_mode`, `device_number`, `list_callback`, `cur_epoch_num`,
+        `cur_step_num`, `dataset_sink_mode`, `net_outputs` and so on.
 
     Examples:
         >>> from mindspore import Model, nn
@@ -251,8 +251,7 @@ class RunContext:
     """
     def __init__(self, original_args):
         if not isinstance(original_args, dict):
-            raise TypeError("The argument 'original_args' of RunContext should be dict type, "
-                            "but got {}.".format(type(original_args)))
+            raise TypeError("The argument 'original_args' of RunContext should be dict type.")
         self._original_args = original_args
         self._stop_requested = False
 
