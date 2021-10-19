@@ -13,10 +13,10 @@
 # limitations under the License.
 # ============================================================================
 
-"""ACosGrad op"""
+"""AcosGrad op"""
 from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
 
-acos_grad_op_info = TBERegOp("ACosGrad") \
+acos_grad_op_info = TBERegOp("AcosGrad") \
     .fusion_type("ELEMWISE") \
     .async_flag(False) \
     .binfile_name("acos_grad.so") \
@@ -40,5 +40,5 @@ acos_grad_op_info = TBERegOp("ACosGrad") \
 
 @op_info_register(acos_grad_op_info)
 def _acos_grad_ds_tbe():
-    """ACosGrad TBE register"""
+    """AcosGrad TBE register"""
     return
