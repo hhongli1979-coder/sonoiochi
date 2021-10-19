@@ -27,7 +27,7 @@ namespace mindspore {
 namespace ops {
 REGISTER_PRIMITIVE_C(kNameRsqrtGrad, RsqrtGrad);
 namespace{
-abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args){
+abstract::ShapePtr RsqrtGradInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args){
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   const int64_t input_num = 2;
@@ -35,33 +35,43 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
-  auto dout_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
-  CheckAndConvertUtils::Check("x shape", x_shape, kEqual, "dout shape", dout_shape, prim_name);
-  return std::make_shared<abstract::Shape>(x_shape);
+  auto x = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
+  auto y = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 1);
+  (void)abstract::CheckShapeSame(prim_name, x, y);
+  auto z = input_args[0]->BuildShape();
+  MS_EXCEPTION_IF_NULL(z);
+  auto shape_element = z->cast<abstract::ShapePtr>();
+  MS_EXCEPTION_IF_NULL(shape_element);
+  return shape_element;
 }
 
-TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+TypePtr RsqrtGradInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
   auto prim_name = prim->name();
   const int64_t input_num = 2;
   (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num, prim_name);
   MS_EXCEPTION_IF_NULL(input_args[0]);
   MS_EXCEPTION_IF_NULL(input_args[1]);
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kInt32, kInt8};
-  std::map<std::string, TypePtr> types;
-  (void)types.emplace("x_shape", input_args[kInputIndex0]->BuildType());
-  (void)types.emplace("dout_shape", input_args[kInputIndex1]->BuildType());
-  auto infer_type = CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());
+  auto x = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
+  auto dout = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 1);
+  (void)abstract::CheckDtypeSame(prim_name, x, dout);
+
+  auto x_type = input_args[0]->BuildType();
   MS_EXCEPTION_IF_NULL(x_type);
+  if(!x_type->isa<TensorType>())
+  {
+  MS_EXCEPTION(TypeError)<< "The "<< prim_name << "'s"<< " input must be tensor type but got "<< x_type->ToString();
+  }
+  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kInt32, kInt8};
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, valid_types, prim_name);
   return x_type;
 }
 }  // namespace
 
 AbstractBasePtr RsqrtGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                              const std::vector<AbstractBasePtr> &input_args) {
-  auto type = InferType(primitive, input_args);
-  auto shape = InferShape(primitive, input_args);
+  auto type = RsqrtGradInferType(primitive, input_args);
+  auto shape = RsqrtGradInferShape(primitive, input_args);
   return abstract::MakeAbstract(shape, type);
 }
 
