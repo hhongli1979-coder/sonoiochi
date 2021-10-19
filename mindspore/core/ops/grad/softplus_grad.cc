@@ -62,7 +62,7 @@ TypePtr SoftplusGradInferType(const PrimitivePtr &prim, const std::vector<Abstra
 }
 }  // namespace
 AbstractBasePtr SoftplusGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                              const std::vector<AbstractBasePtr> &input_args) {
+                                  const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto shape = SoftplusGradInferShape(primitive, input_args);
   auto type = SoftplusGradInferType(primitive, input_args);

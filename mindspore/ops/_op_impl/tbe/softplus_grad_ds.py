@@ -32,7 +32,6 @@ softplus_grad_ds_op_info = TBERegOp("SoftplusGrad") \
     .dtype_format(DataType.F32_None, DataType.F32_None, DataType.F32_None) \
     .get_op_info()
 
-
 @op_info_register(softplus_grad_ds_op_info)
 def _softplus_grad_ds_tbe():
     """SoftplusGrad TBE register"""
