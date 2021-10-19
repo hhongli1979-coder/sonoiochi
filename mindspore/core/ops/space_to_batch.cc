@@ -73,7 +73,7 @@ std::vector<std::vector<int64_t>> SpaceToBatch::get_paddings() const {
   auto value_ptr = GetAttr(kPaddings);
   return GetValue<std::vector<std::vector<int64_t>>>(value_ptr);
 }
-void SpaceToBatch::set_block_size(const int64_t block_size) {
+void SpaceToBatch::set_block_size(const int64_t &block_size) {
   (void)this->AddAttr(kBlockSize, MakeValue(block_size));
 }
 
@@ -81,7 +81,7 @@ int64_t SpaceToBatch::get_block_size() const {
   return GetValue<int64_t>(GetAttr(kBlockSize));
 }
 
-void SpaceToBatch::Init(const int64_t block_size, const std::vector<std::vector<int64_t>> &paddings) {
+void SpaceToBatch::Init(const int64_t &block_size, const std::vector<std::vector<int64_t>> &paddings) {
   this->set_paddings(paddings);
   this->set_block_size(block_size);
 }
