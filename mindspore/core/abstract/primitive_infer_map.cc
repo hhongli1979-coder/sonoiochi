@@ -186,6 +186,7 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     // Others
     {prim::kPrimIdentity, {InferImplIdentity, nullptr, true}},
     {prim::kPrimLoad, {InferImplLoad, nullptr, true}},
+    {prim::kPrimKMeansCentroids, {InferImplKMeansCentroids, nullptr, false}},
     // Set impl to null as it will use PartialEvaluator;
     {prim::kPrimPartial, {nullptr, nullptr, true}},
     {prim::kPrimEnvGetItem, {InferImplEnvGetItem, nullptr, true}},

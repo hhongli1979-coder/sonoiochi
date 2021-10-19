@@ -120,7 +120,7 @@ from .sponge_update_ops import (ConstrainForceCycleWithVirial, RefreshUintCrd, L
                                 Dihedral14ForceWithAtomEnergyVirial, PMEEnergyUpdate,
                                 ConstrainForceVirial, ConstrainForce, Constrain)
 from .rl_ops import (BufferAppend, BufferGetItem, BufferSample)
-from ._inner_ops import (MatmulDDS, DSDMatmul, NonZero)
+from ._inner_ops import (MatmulDDS, DSDMatmul, NonZero, KMeansCentroids)
 
 __all__ = [
     'CeLU',
@@ -474,6 +474,7 @@ __all__ = [
     "TensorScatterSub",
     "ScatterElements",
     "NonZero",
+    "KMeansCentroids",
     "SoftShrink",
     "FFT3D",
     "IFFT3D",
