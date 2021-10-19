@@ -31,7 +31,7 @@ constexpr int64_t kHDim = 2;  // dim of H in NCHW
 constexpr int64_t kWDim = 3;  // dim of W in NCHW
 
 std::vector<CNodePtr> CreateSplitNodes(const FuncGraphPtr &graph, const CNodePtr &neighbor_exchange_v2,
-                                  std::vector<int64_t> &split_num) {
+                                       std::vector<int64_t> &split_num) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(neighbor_exchange_v2);
   std::vector<int64_t> send_rank_ids =
@@ -39,7 +39,7 @@ std::vector<CNodePtr> CreateSplitNodes(const FuncGraphPtr &graph, const CNodePtr
   std::vector<int64_t> send_lens =
     AnfAlgo::GetNodeAttr<std::vector<int64_t>>(neighbor_exchange_v2, kAttrSendLens);  // [top,bottom,left,right]
 
-  if (neighbor_exchange_v2->size() <= kNeighborExchangeV2InputIdx) {  // input[0] is primitive
+  if (neighbor_exchange_v2->size() <= kNeighborExchangeV2InputIdx) {  // input[0] is primitive, and has 1 input, so it should be 2
     MS_LOG(EXCEPTION) << "Invalid cnode " << neighbor_exchange_v2->DebugString() << " input size "
                       << neighbor_exchange_v2->size();
   }
@@ -54,8 +54,8 @@ std::vector<CNodePtr> CreateSplitNodes(const FuncGraphPtr &graph, const CNodePtr
   bool is_left = ((send_rank_ids[5] != -1) || (send_rank_ids[6] != -1) || (send_rank_ids[7] != -1));
   bool is_right = ((send_rank_ids[1] != -1) || (send_rank_ids[2] != -1) || (send_rank_ids[3] != -1));
 
-  auto dtype = AnfAlgo::GetOutputInferDataType(neighbor_exchange_v2_input, 0);
-  auto shape = AnfAlgo::GetOutputInferShape(neighbor_exchange_v2_input, 0);
+  auto dtype = AnfAlgo::GetOutputInferDataType(neighbor_exchange_v2_input, 0); // input type, TypeId
+  auto shape = AnfAlgo::GetOutputInferShape(neighbor_exchange_v2_input, 0);  // input shape, std::vector<size_t>
   if (SizeToLong(shape.size()) != 4) {  // only support NCHW now
     MS_LOG(EXCEPTION) << "Invalid shape size " << shape.size() << ", only support NCHW input now!";
   }
@@ -168,8 +168,7 @@ std::vector<CNodePtr> CreateSplitNodes(const FuncGraphPtr &graph, const CNodePtr
   if ((is_top || is_bottom) && (is_left || is_right)) {
     // top_bottom split outputs
     std::vector<AnfNodePtr> split_outputs_top_bottom;
-    CreateMultipleOutputsOfAnfNode(graph, split_nodes[0], static_cast<size_t>(split_num[0]),
-                                  &split_outputs_top_bottom);
+    CreateMultipleOutputsOfAnfNode(graph, split_nodes[0], static_cast<size_t>(split_num[0]), &split_outputs_top_bottom);
     if (split_outputs_top_bottom.empty()) {
       MS_LOG(EXCEPTION) << "The node " << split_nodes[0]->DebugString()
                         << " should have at least one output, but got 0.";
@@ -205,7 +204,7 @@ std::vector<CNodePtr> CreateSplitNodes(const FuncGraphPtr &graph, const CNodePtr
       std::vector<AnfNodePtr> split_v_corner_bottom_input = {
         NewValueNode(std::make_shared<Primitive>(prim::kPrimSplitV->name()))};
       split_v_corner_bottom_input.insert(split_v_corner_bottom_input.end(), split_outputs_top_bottom.end() - 1,
-                                        split_outputs_top_bottom.end());
+                                         split_outputs_top_bottom.end());
 
       auto split_v_corner_bottom = graph->NewCNode(split_v_corner_bottom_input);
       MS_EXCEPTION_IF_NULL(split_v_corner_bottom);

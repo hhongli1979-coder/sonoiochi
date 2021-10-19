@@ -32,6 +32,8 @@ class MS_CORE_API NeighborExchangeV2 : public PrimitiveC {
   MS_DECLARE_PARENT(NeighborExchangeV2, PrimitiveC);
   void Init() {}
 };
+using kPrimNeighborExchangeV2Ptr = std::shared_ptr<NeighborExchangeV2>;
+
 AbstractBasePtr NeighborExchangeV2Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                       const std::vector<AbstractBasePtr> &input_args);
 }  // namespace ops

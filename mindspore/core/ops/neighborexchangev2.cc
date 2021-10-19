@@ -29,18 +29,6 @@ constexpr auto kRecvLens = "recv_lens";
 constexpr auto kDataFormat = "format";
 constexpr auto kGroup = "group";
 
-inline std::string GetShapeStr(const std::vector<int64_t> &shape) {
-  std::string shape_str = "[";
-  for (size_t i = 0; i < shape.size(); ++i) {
-    if (i == 0) {
-      shape_str += std::to_string(shape[i]);
-    } else {
-      shape_str += "," + std::to_string(shape[i]);
-    }
-  }
-  return shape_str + "]";
-}
-
 void CheckAttrSize(const PrimitivePtr &primitive, const std::string &attr_name, const size_t attr_size) {
   MS_EXCEPTION_IF_NULL(primitive);
   // size of send/recv_rank_ids equal to size of send/recv_shapes
@@ -130,22 +118,10 @@ abstract::BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vect
 
 TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  // recv num
-  auto recv_rank_ids = primitive->GetAttr(kRecvRankIds);
-  MS_EXCEPTION_IF_NULL(recv_rank_ids);
-  auto recv_rank_ids_value = recv_rank_ids->cast<ValueSequeuePtr>();
-  MS_EXCEPTION_IF_NULL(recv_rank_ids_value);
-  std::vector<int64_t> recv_rank_ids_v = GetValue<std::vector<int64_t>>(recv_rank_ids_value);
-  int64_t real_recv_num = 0;
-  for (auto rankid : recv_rank_ids_v) {
-    if (rankid != -1) {
-      ++real_recv_num;
-    }
-  }
   // recv type
   TypePtr recv_type = input_args[0]->BuildType();
   MS_EXCEPTION_IF_NULL(recv_type);
-  std::vector<TypePtr> type_vec(real_recv_num, recv_type);
+  std::vector<TypePtr> type_vec{recv_type};
   if (type_vec.empty()) {
     return std::make_shared<TypeNone>();
   }
