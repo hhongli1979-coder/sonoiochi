@@ -39,9 +39,6 @@ class PowerInt8CPUKernel : public InnerKernel {
 
  private:
   PowerParameter *param_;
-  int8_t *input_data_ = nullptr;
-  int8_t *output_data_ = nullptr;
-  int8_t *exp_ptr_ = nullptr;
 };
 }  // namespace mindspore::kernel
 

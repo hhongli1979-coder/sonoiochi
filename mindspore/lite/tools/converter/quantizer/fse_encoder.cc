@@ -20,7 +20,6 @@
 #include <cmath>
 #include "mindspore/core/ir/dtype/type_id.h"
 #include "src/common/log_adapter.h"
-#include "src/common/log_util.h"
 #include "include/errorcode.h"
 
 namespace mindspore::lite::quant {
@@ -36,31 +35,29 @@ constexpr float kUpRoundOffSet = 0.5;
 // e.g. for the number 00100 it gives 2.
 int fse_count_bits(int32_t x) { return __builtin_clz(x) ^ kInt32Mask; }
 
-int FSEEncoder::FSECreateStatesForEncoding(uint32_t *frequency, int frequency_count, int table_log,
+int FSEEncoder::FSECreateStatesForEncoding(uint16_t *frequency, int frequency_count, int table_log,
                                            uint32_t *delta_bit_count, int16_t *delta_state, uint16_t *coding_table,
                                            uint16_t *symbol_table) {
-  CHECK_NULL_RETURN(frequency);
-  CHECK_NULL_RETURN(delta_bit_count);
-  CHECK_NULL_RETURN(delta_state);
-  CHECK_NULL_RETURN(symbol_table);
-  CHECK_NULL_RETURN(coding_table);
+  MS_ASSERT(frequency != nullptr);
+  MS_ASSERT(delta_bit_count != nullptr);
+  MS_ASSERT(delta_state != nullptr);
+  MS_ASSERT(symbol_table != nullptr);
+  MS_ASSERT(coding_table != nullptr);
   const int tablesize = 1 << table_log;
   int tablemask = tablesize - 1;
   int step = ((tablesize >> 1) + (tablesize >> kFseTableExtendSize) + kFseTableExtendSize);
   int pos = 0;
   // Separate the same symbols, coding will be better if the same characters are distributed evenly across the table.
   for (int sym = 0; sym < frequency_count; sym++) {
-    for (uint32_t i = 0; i < frequency[sym]; i++) {
+    for (int i = 0; i < frequency[sym]; i++) {
       symbol_table[pos] = sym;
       pos = (pos + step) & tablemask;
       while (pos > tablemask) pos = (pos + step) & tablemask;
     }
   }
-  if (pos != 0) {
-    return RET_ERROR;
-  }
+  if (pos != 0) return 1;
 
-  std::vector<uint32_t> cfreqs(frequency_count + kFrenqTableExtendSize);
+  std::vector<uint16_t> cfreqs(frequency_count + kFrenqTableExtendSize);
   cfreqs[0] = 0;
   for (int i = 1; i < frequency_count + 1; i++) {
     cfreqs[i] = cfreqs[i - 1] + frequency[i - 1];
@@ -87,12 +84,12 @@ int FSEEncoder::FSECreateStatesForEncoding(uint32_t *frequency, int frequency_co
       total++;
     }
   }
-  return RET_OK;
+  return 0;
 }
 
 int ConvertTensor2Quant(schema::TensorT *tensor_input, FSEQuant *quants) {
-  CHECK_NULL_RETURN(tensor_input);
-  CHECK_NULL_RETURN(quants);
+  MS_ASSERT(tensor_input != nullptr);
+  MS_ASSERT(quants != nullptr);
   std::vector<int16_t> dequants;
   for (size_t i = 0; i < tensor_input->data.size() / sizeof(int16_t); ++i) {
     auto data = static_cast<int16_t>(reinterpret_cast<int16_t *>(tensor_input->data.data())[i]);
@@ -115,10 +112,8 @@ int ConvertTensor2Quant(schema::TensorT *tensor_input, FSEQuant *quants) {
   std::vector<uint16_t> uncompressed_freqs_to_compressed_sym(uncompressed_frequency_count);
   int sym = 0;
   for (int i = 0; i < uncompressed_frequency_count; i++) {
-    if (uncompressed_frequency[i] != 0) {
-      if (sym >= MAX_SYMS) {
-        return 1;  // too many symbols!
-      }
+    if (uncompressed_frequency[i]) {
+      if (sym >= MAX_SYMS) return 1;  // too many symbols!
       uncompressed_freqs_to_compressed_sym[i] = sym;
       quants->frequency[sym] = uncompressed_frequency[i];
       quants->centroids[sym] =
@@ -145,21 +140,13 @@ int ConvertTensor2Quant(schema::TensorT *tensor_input, FSEQuant *quants) {
 }
 
 int FSEEncoder::Compress(schema::TensorT *tensor_input) {
-  MS_ASSERT(tensor_input);
+  MS_ASSERT(tensor_input != nullptr);
   int table_log = 0;
   FSEQuant fse_quant;
-  auto ret = ConvertTensor2Quant(tensor_input, &fse_quant);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Convert tensor 2 quant failed.";
-    return ret;
-  }
-  ret = NormalizeFrequency(&fse_quant, &table_log);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Normalize frequency failed.";
-    return ret;
-  }
+  ConvertTensor2Quant(tensor_input, &fse_quant);
+  NormalizeFrequency(&fse_quant, &table_log);
   BitStream bs;
-  ret = bs.Create(kInt16 * fse_quant.symbol_table_count);
+  auto ret = bs.Create(kInt16 * fse_quant.symbol_table_count);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "BitStream Create failed.";
     return ret;
@@ -168,7 +155,7 @@ int FSEEncoder::Compress(schema::TensorT *tensor_input) {
                   table_log);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "FSE Encode failed.";
-    return ret;
+    return RET_ERROR;
   }
   bs.Flush();
   // Serializing to out:
@@ -197,7 +184,7 @@ uint16_t FSEEncoder::FSEEncodeSymbolGetNewState(BitStream *bs, uint16_t sym, uin
   return coding_table[(state >> bits_out) + delta_state[sym]];
 }
 
-int GetMaxIndex(const uint32_t *arr, int arr_count) {
+int GetMaxIndex(const uint16_t *arr, int arr_count) {
   MS_ASSERT(arr != nullptr);
   float max = -INFINITY;
   int index = -1;
@@ -210,9 +197,9 @@ int GetMaxIndex(const uint32_t *arr, int arr_count) {
   return index;
 }
 
-int FSEEncoder::NormalizeFrequency(FSEQuant *q, int *table_log) {
-  CHECK_NULL_RETURN(q);
-  CHECK_NULL_RETURN(table_log);
+void FSEEncoder::NormalizeFrequency(FSEQuant *q, int *table_log) {
+  MS_ASSERT(q != nullptr);
+  MS_ASSERT(table_log != nullptr);
   // The higher the number, the more accurate we'll be to the shannon entropy,
   // but also the larger the table, so `+3` is a good compromise.
   *table_log = std::min(MAX_TABLE_LOG, (fse_count_bits((uint32_t)q->size) + kFseTableExtendSize));
@@ -222,10 +209,7 @@ int FSEEncoder::NormalizeFrequency(FSEQuant *q, int *table_log) {
     curr_table_size += q->frequency[i];
   }
 
-  if (curr_table_size == 0) {
-    MS_LOG(ERROR) << "curr_table_size is 0";
-    return RET_ERROR;
-  }
+  MS_ASSERT(curr_table_size != 0);
   // normalize
   int updated_table_size = 0;
   float rat = (static_cast<float>(new_table_size)) / curr_table_size;
@@ -240,10 +224,6 @@ int FSEEncoder::NormalizeFrequency(FSEQuant *q, int *table_log) {
   // shrink
   while (updated_table_size > new_table_size) {
     int max_ix = GetMaxIndex(q->frequency, q->size);
-    if (max_ix < 0 || max_ix > MAX_SYMS) {
-      MS_LOG(ERROR) << "max_ix is invalid.";
-      return RET_ERROR;
-    }
     q->frequency[max_ix]--;
     updated_table_size--;
   }
@@ -251,13 +231,8 @@ int FSEEncoder::NormalizeFrequency(FSEQuant *q, int *table_log) {
   // grow
   if (updated_table_size < new_table_size) {
     int max_ix = GetMaxIndex(q->frequency, q->size);
-    if (max_ix < 0 || max_ix > MAX_SYMS) {
-      MS_LOG(ERROR) << "max_ix is invalid.";
-      return RET_ERROR;
-    }
     q->frequency[max_ix] += new_table_size - updated_table_size;
   }
-  return RET_OK;
 }
 
 // Encoding is therefore just a repeat of this process :
@@ -266,7 +241,7 @@ int FSEEncoder::NormalizeFrequency(FSEQuant *q, int *table_log) {
 // - determine nbBits, flush them
 // - determine sub-Range Id
 // - look for Symbol position of same Id : you get your next state
-int FSEEncoder::FSEEncode(BitStream *bs, const uint16_t *data, int data_count, uint32_t *frequency, int frequency_count,
+int FSEEncoder::FSEEncode(BitStream *bs, const uint16_t *data, int data_count, uint16_t *frequency, int frequency_count,
                           int table_log) {
   MS_ASSERT(bs != nullptr);
   MS_ASSERT(data != nullptr);
@@ -301,19 +276,23 @@ int FSEEncoder::FSEEncode(BitStream *bs, const uint16_t *data, int data_count, u
   return ret;
 }
 
-int FSEEncoder::SerializingToTensor(schema::TensorT *tensor_input, BitStream *bs, const FSEQuant &fse_quant,
-                                    int table_log, uint8_t *out8, size_t max_size, size_t *out_size) {
-  MSLITE_CHECK_PTR(tensor_input);
-  MSLITE_CHECK_PTR(bs);
-  MSLITE_CHECK_PTR(out_size);
-  CHECK_MALLOC_RES(out8, RET_ERROR);
+int FSEEncoder::SerializingToOut(schema::TensorT *tensor_input, BitStream *bs, const FSEQuant &fse_quant,
+                                 int table_log) {
+  MS_ASSERT(tensor_input != nullptr);
+  MS_ASSERT(bs != nullptr);
+  const int extend_size = 2;
+  auto max_size = tensor_input->data.size() * extend_size;
+  auto *out8 = static_cast<uint8_t *>(malloc(max_size));
+  if (out8 == nullptr) {
+    MS_LOG(ERROR) << "malloc memory failed.";
+    return RET_ERROR;
+  }
   int offset = 0;
   *(reinterpret_cast<uint16_t *>(&out8[offset])) = (uint16_t)fse_quant.size;
   offset += sizeof(uint16_t);
   if (offset + sizeof(uint16_t) > max_size) {
     MS_LOG(ERROR) << "offset over max size"
                   << " offset:" << offset << " max_size:" << max_size;
-    return RET_ERROR;
   }
   *(reinterpret_cast<uint16_t *>(&out8[offset])) = (uint16_t)table_log;
   offset += sizeof(uint16_t);
@@ -321,24 +300,21 @@ int FSEEncoder::SerializingToTensor(schema::TensorT *tensor_input, BitStream *bs
   if (offset + sizeof(uint32_t) > max_size) {
     MS_LOG(ERROR) << "offset over max size"
                   << " offset:" << offset << " max_size:" << max_size;
-    return RET_ERROR;
   }
   *(reinterpret_cast<uint32_t *>(&out8[offset])) = (uint32_t)chunksc;
   offset += sizeof(uint32_t);
   for (int j = 0; j < fse_quant.size; j++) {
-    if (offset + sizeof(uint32_t) > max_size) {
+    if (offset + sizeof(uint16_t) > max_size) {
       MS_LOG(ERROR) << "offset over max size"
                     << " offset:" << offset << " max_size:" << max_size;
-      return RET_ERROR;
     }
-    *(reinterpret_cast<uint32_t *>(&out8[offset])) = (uint32_t)fse_quant.frequency[j];
-    offset += sizeof(uint32_t);
+    *(reinterpret_cast<uint16_t *>(&out8[offset])) = (uint16_t)fse_quant.frequency[j];
+    offset += sizeof(uint16_t);
   }
   while (offset % kAlignSize != 0) {
     if (offset + sizeof(uint16_t) > max_size) {
       MS_LOG(ERROR) << "offset over max size"
                     << " offset:" << offset << " max_size:" << max_size;
-      return RET_ERROR;
     }
     *(reinterpret_cast<uint16_t *>(&out8[offset])) = (uint16_t)0;
     offset += sizeof(uint16_t);
@@ -347,7 +323,6 @@ int FSEEncoder::SerializingToTensor(schema::TensorT *tensor_input, BitStream *bs
     if (offset + sizeof(float) > max_size) {
       MS_LOG(ERROR) << "offset over max size"
                     << " offset:" << offset << " max_size:" << max_size;
-      return RET_ERROR;
     }
     *(reinterpret_cast<float *>(&out8[offset])) = static_cast<float>(fse_quant.centroids[j]);
     offset += sizeof(float);
@@ -356,7 +331,6 @@ int FSEEncoder::SerializingToTensor(schema::TensorT *tensor_input, BitStream *bs
     if (offset + sizeof(uint16_t) > max_size) {
       MS_LOG(ERROR) << "offset over max size"
                     << " offset:" << offset << " max_size:" << max_size;
-      return RET_ERROR;
     }
     *(reinterpret_cast<uint16_t *>(&out8[offset])) = (uint16_t)0;
     offset += sizeof(uint16_t);
@@ -365,7 +339,6 @@ int FSEEncoder::SerializingToTensor(schema::TensorT *tensor_input, BitStream *bs
     if (offset + sizeof(uint64_t) > max_size) {
       MS_LOG(ERROR) << "offset over max size"
                     << " offset:" << offset << " max_size:" << max_size;
-      return RET_ERROR;
     }
     *(reinterpret_cast<uint64_t *>(&out8[offset])) = (uint64_t)bs->GetChunks()[j];
     offset += sizeof(uint64_t);
@@ -373,44 +346,20 @@ int FSEEncoder::SerializingToTensor(schema::TensorT *tensor_input, BitStream *bs
   if (offset + sizeof(uint64_t) > max_size) {
     MS_LOG(ERROR) << "offset over max size"
                   << " offset:" << offset << " max_size:" << max_size;
-    return RET_ERROR;
   }
   *(reinterpret_cast<uint64_t *>(&out8[offset])) = (uint64_t)bs->GetCurrChunk();
   offset += sizeof(uint64_t);
   if (offset + sizeof(uint8_t) > max_size) {
     MS_LOG(ERROR) << "offset over max size"
                   << " offset:" << offset << " max_size:" << max_size;
-    return RET_ERROR;
   }
   *(reinterpret_cast<uint8_t *>(&out8[offset])) = (uint8_t)bs->GetCurrBitCount();
   offset += sizeof(uint8_t);
-  if (static_cast<int>(offset) > static_cast<int>(tensor_input->data.size())) {
-    MS_LOG(ERROR) << "Too many symbol.";
-    return RET_ERROR;
-  }
-  *out_size = offset;
-  return RET_OK;
-}
-
-int FSEEncoder::SerializingToOut(schema::TensorT *tensor_input, BitStream *bs, const FSEQuant &fse_quant,
-                                 int table_log) {
-  MSLITE_CHECK_PTR(tensor_input);
-  MSLITE_CHECK_PTR(bs);
-  const int extend_size = 2;
-  auto max_size = tensor_input->data.size() * extend_size;
-  auto *out8 = static_cast<uint8_t *>(malloc(max_size));
-  size_t out_size = 0;
-  auto ret = SerializingToTensor(tensor_input, bs, fse_quant, table_log, out8, max_size, &out_size);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Store data to tensor failed.";
-    free(out8);
-    return ret;
-  }
-  tensor_input->data.resize(out_size);
-  if (memcpy_s(tensor_input->data.data(), out_size, out8, out_size) != EOK) {
-    MS_LOG(ERROR) << "memcpy failed.";
-    free(out8);
-    return RET_ERROR;
+  if (static_cast<int>(offset) < static_cast<int>(tensor_input->data.size())) {
+    tensor_input->data.resize(offset);
+    if (memcpy_s(tensor_input->data.data(), offset, out8, offset) != EOK) {
+      MS_LOG(ERROR) << "memcpy failed.";
+    }
   }
   tensor_input->quantParams.clear();
   tensor_input->weightQunatCompressType = schema::WeightQunatCompressType_FSE;

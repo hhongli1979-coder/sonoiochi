@@ -93,8 +93,7 @@ class FLWorker {
 
  private:
   FLWorker()
-      : running_(false),
-        server_num_(0),
+      : server_num_(0),
         worker_num_(0),
         scheduler_ip_(""),
         scheduler_port_(0),

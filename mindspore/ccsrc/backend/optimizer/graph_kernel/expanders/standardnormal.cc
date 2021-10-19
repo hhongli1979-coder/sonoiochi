@@ -24,7 +24,7 @@ class StandardNormal : public OpExpander {
  public:
   StandardNormal() {
     std::initializer_list<std::string> attrs{"seed", "seed2"};
-    (void)validators_.emplace_back(std::make_unique<CheckAttr>(attrs));
+    validators_.emplace_back(std::make_unique<CheckAttr>(attrs));
   }
   ~StandardNormal() {}
   NodePtrList Expand() override {

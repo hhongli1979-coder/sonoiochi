@@ -101,6 +101,8 @@ class Scheduler {
   int ScheduleSubGraphToKernels(size_t subgraph_index, std::vector<kernel::LiteKernel *> *dst_kernels,
                                 std::vector<lite::Tensor *> *in_tensors, std::vector<lite::Tensor *> *out_tensors,
                                 TypeId prefer_data_type = kTypeUnknown);
+  // find in_kernels_ and out_kernels of kernel, sub_graph and nodes_ in sub_graph
+  static void FindAllInoutKernels(const std::vector<kernel::LiteKernel *> &kernels);
   // vector<LiteKernel/SubGraphKernel> --> vector<SubGraphKernel>
   int ConstructNormalSubGraphs(std::vector<kernel::LiteKernel *> src_kernel,
                                std::vector<kernel::LiteKernel *> *dst_kernel,
@@ -129,6 +131,7 @@ class Scheduler {
   bool SubGraphHasScheduled(const int &index);
   void SubGraphMarkScheduled(const int &index);
   void SetSubgraphForPartialNode();
+  bool IsControlFlowParttern(const std::vector<kernel::LiteKernel *> &kernels);
   int ConstructControlFlowMainGraph(std::vector<kernel::LiteKernel *> *kernels);
 #endif
 

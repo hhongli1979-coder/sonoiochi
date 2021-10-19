@@ -283,11 +283,13 @@ int Scheduler::CheckCpuValid(std::vector<kernel::LiteKernel *> *dst_kernels) {
 
 int Scheduler::ConstructSubGraphs(std::vector<kernel::LiteKernel *> *dst_kernels) {
 #ifndef CONTROLFLOW_TENSORLIST_CLIP
-  if (*is_control_flow_) {
+  if (IsControlFlowParttern(*dst_kernels)) {
+    *is_control_flow_ = true;
     return ConstructControlFlowMainGraph(dst_kernels);
   }
 #endif
 
+  *is_control_flow_ = false;
   auto src_kernel = *dst_kernels;
   dst_kernels->clear();
   std::map<const kernel::LiteKernel *, bool> is_kernel_finish;
@@ -332,7 +334,7 @@ int Scheduler::Schedule(std::vector<kernel::LiteKernel *> *dst_kernels) {
     return ret;
   }
 
-  kernel::LiteKernelUtil::FindAllInoutKernels(*dst_kernels);
+  FindAllInoutKernels(*dst_kernels);
 
   ret = ConstructSubGraphs(dst_kernels);
   if (ret != RET_OK) {
@@ -351,6 +353,7 @@ int Scheduler::Schedule(std::vector<kernel::LiteKernel *> *dst_kernels) {
   }
 
   MS_LOG(DEBUG) << "schedule kernels success.";
+
   for (auto subgraph : *dst_kernels) {
     MS_LOG(DEBUG) << "[subgraph] : " << subgraph->name() << ",  type:" << subgraph->subgraph_type();
     if (subgraph->desc().arch == kernel::KERNEL_ARCH::kDelegate) {
@@ -579,7 +582,15 @@ int Scheduler::InferNodeShape(const lite::Model::Node *node) {
   ret = KernelInferShape(inputs, outputs, parameter);
 
 #ifndef CONTROLFLOW_TENSORLIST_CLIP
-  if (*is_control_flow_) {
+  bool not_able_to_infer = false;
+  for (auto &input : inputs) {
+    if (input->data_type() == kObjectTypeTensorType) {
+      not_able_to_infer = true;
+      break;
+    }
+  }
+
+  if (not_able_to_infer) {
     for (auto &output : outputs) {
       output->set_shape({-1});
     }
@@ -702,7 +713,6 @@ int Scheduler::InferCallShape(const lite::Model::Node *node) {
 #ifndef CONTROLFLOW_TENSORLIST_CLIP
   auto switch_input = NodeInputIsSwitch(node);
   if (switch_input) {
-    *is_control_flow_ = true;
     return InferSwitchShape(switch_input);
   }
 #endif
@@ -996,16 +1006,8 @@ kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
                                                  TypeId prefer_data_type) {
   MS_ASSERT(node != nullptr);
   // why we need this
-  TypeId data_type;
-  if (node->quant_type_ == schema::QuantType_QUANT_WEIGHT) {
-    if (in_tensors.front()->data_type() == kNumberTypeBool) {
-      data_type = kNumberTypeBool;
-    } else {
-      data_type = kNumberTypeFloat32;
-    }
-  } else {
-    data_type = GetFirstFp32Fp16OrInt8Type(in_tensors);
-  }
+  TypeId data_type =
+    (node->quant_type_ == schema::QuantType_QUANT_WEIGHT) ? kNumberTypeFloat32 : GetFirstFp32Fp16OrInt8Type(in_tensors);
   kernel::LiteKernel *kernel = nullptr;
   int status;
 #ifndef CUSTOM_KERNEL_REGISTRY_CLIP
@@ -1315,7 +1317,7 @@ kernel::LiteKernel *Scheduler::SchedulePartialToSubGraphKernel(const int &subgra
     MS_LOG(ERROR) << "Schedule subgraph failed, index: " << subgraph_index;
     return nullptr;
   }
-  kernel::LiteKernelUtil::FindAllInoutKernels(kernels);
+  FindAllInoutKernels(kernels);
   kernel::SubGraphType cur_sub_graph_type = kernel::kCpuFP32SubGraph;
   if (!kernels.empty()) {
     cur_sub_graph_type = GetKernelSubGraphType(kernels.front(), *context_, true);
@@ -1630,6 +1632,38 @@ void Scheduler::SetKernelTensorDataType(kernel::LiteKernel *kernel) {
   }
 }
 
+void Scheduler::FindAllInoutKernels(const std::vector<kernel::LiteKernel *> &kernels) {
+  std::unordered_map<lite::Tensor *, kernel::LiteKernel *> tensorPreKernel;
+  std::unordered_map<lite::Tensor *, std::vector<kernel::LiteKernel *>> tensorPostKernels;
+  for (auto *kernel : kernels) {
+    for (auto *tensor : kernel->out_tensors()) {
+      tensorPreKernel[tensor] = kernel;
+    }
+    for (auto *tensor : kernel->in_tensors()) {
+      (tensorPostKernels[tensor]).push_back(kernel);
+    }
+  }
+
+  for (auto *kernel : kernels) {
+    kernel->set_in_kernels({});
+    for (auto *tensor : kernel->in_tensors()) {
+      auto iter = tensorPreKernel.find(tensor);
+      if (iter != tensorPreKernel.end()) {
+        kernel->AddInKernel(iter->second);
+      }
+    }
+    kernel->set_out_kernels({});
+    for (auto *tensor : kernel->out_tensors()) {
+      auto iter = tensorPostKernels.find(tensor);
+      if (iter != tensorPostKernels.end()) {
+        for (auto *find_kernel : iter->second) {
+          kernel->AddOutKernel(find_kernel);
+        }
+      }
+    }
+  }
+}
+
 kernel::SubGraphType Scheduler::PartialSubGraphType(const std::vector<kernel::LiteKernel *> &kernels) {
   if (std::any_of(kernels.begin(), kernels.end(),
                   [](kernel::LiteKernel *item) { return item->desc().data_type == kNumberTypeFloat16; })) {
@@ -1713,6 +1747,18 @@ void CopyTensorList(TensorList *dst_tensor, TensorList *src_tensor) {
     cpy_tensors.push_back(new_tensor);
   }
   dst_tensor->set_tensors(cpy_tensors);
+}
+
+bool Scheduler::IsControlFlowParttern(const std::vector<kernel::LiteKernel *> &kernels) {
+  if (std::any_of(kernels.begin(), kernels.end(), [](kernel::LiteKernel *item) {
+        if (item->op_parameter()) {
+          return item->op_parameter()->type_ == schema::PrimitiveType_PartialFusion;
+        }
+        return false;
+      })) {
+    return true;
+  }
+  return false;
 }
 
 int Scheduler::ConstructControlFlowMainGraph(std::vector<kernel::LiteKernel *> *kernels) {

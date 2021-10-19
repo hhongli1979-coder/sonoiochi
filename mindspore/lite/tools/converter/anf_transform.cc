@@ -162,6 +162,7 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const converter::
     MS_LOG(ERROR) << "MarkTrainOp failed.";
     return RET_ERROR;
   }
+  CHECK_NULL_RETURN(config);
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   CHECK_NULL_RETURN(optimizer);
   auto fusion_pm = std::make_shared<opt::PassManager>("anf fusion pass manager", false);
@@ -189,7 +190,7 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const converter::
   fusion_pm->AddPass(std::make_shared<opt::OnnxGeLUFusion>());
   fusion_pm->AddPass(std::make_shared<opt::TfliteRelPosMultiHeadAttentionFusion>());
   fusion_pm->AddPass(std::make_shared<opt::GLUFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::ConstFoldPass>(config->fmk, config->trainModel));
+  fusion_pm->AddPass(std::make_shared<opt::ConstFoldPass>(config->fmk));
   fusion_pm->AddPass(std::make_shared<opt::AffineFusion>());
   fusion_pm->AddPass(std::make_shared<opt::AffineActivationFusion>());
   if (config->fmk == converter::kFmkTypeMs && !config->trainModel) {
@@ -213,6 +214,8 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const converter::
 }
 
 int AnfTransform::RunParallelPass(const FuncGraphPtr &old_graph, const converter::Flags *config) {
+  CHECK_NULL_RETURN(old_graph);
+  CHECK_NULL_RETURN(config);
   MS_LOG(DEBUG) << "Run ParallelPass start";
   if (config->trainModel || config->parallel_split_config_.parallel_split_type_ == converter::SplitNo) {
     return RET_OK;
@@ -271,6 +274,8 @@ int AnfTransform::RunParallelPass(const FuncGraphPtr &old_graph, const converter
 }
 
 int AnfTransform::RunGraphPass(const FuncGraphPtr &old_graph, const converter::Flags *config) {
+  CHECK_NULL_RETURN(old_graph);
+  CHECK_NULL_RETURN(config);
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   CHECK_NULL_RETURN(optimizer);
   auto graph_pm = std::make_shared<opt::PassManager>("anf graph pass manager", true);
@@ -283,6 +288,7 @@ int AnfTransform::RunGraphPass(const FuncGraphPtr &old_graph, const converter::F
   CHECK_NULL_RETURN(slice_prepose_pass);
   slice_prepose_pass->SetFmkType(config->fmk);
   graph_pm->AddPass(slice_prepose_pass);
+  graph_pm->AddPass(std::make_shared<opt::AddTensorArray>());
   optimizer->AddPassManager(graph_pm);
   if (optimizer->Optimize(old_graph) == nullptr) {
     MS_LOG(ERROR) << "run  graph pass failed.";
@@ -293,7 +299,6 @@ int AnfTransform::RunGraphPass(const FuncGraphPtr &old_graph, const converter::F
 
 int AnfTransform::RunConvertPass(const FuncGraphPtr &old_graph, const converter::Flags *config) {
   auto acl_pass = std::make_shared<opt::AclPass>(*config);
-  CHECK_NULL_RETURN(acl_pass);
   if (!acl_pass->Run(old_graph)) {
     MS_LOG(ERROR) << "Acl pass failed.";
     return RET_ERROR;
@@ -304,8 +309,11 @@ int AnfTransform::RunConvertPass(const FuncGraphPtr &old_graph, const converter:
   auto convert_pm = std::make_shared<opt::PassManager>("anf graph convert pass manager", true);
   CHECK_NULL_RETURN(convert_pm);
   convert_pm->AddPass(std::make_shared<opt::RemoveRedundantOpPass>(config->trainModel));
-  convert_pm->AddPass(std::make_shared<opt::InferShapePass>(config->fmk, config->trainModel));
-  convert_pm->AddPass(std::make_shared<opt::UpdateConv2DParamPass>());
+  auto infershape_pass = std::make_shared<opt::InferShapePass>(config->fmk, config->trainModel);
+  CHECK_NULL_RETURN(infershape_pass);
+  convert_pm->AddPass(infershape_pass);
+  auto update_conv2d_param_pass = std::make_shared<opt::UpdateConv2DParamPass>();
+  convert_pm->AddPass(update_conv2d_param_pass);
   optimizer->AddPassManager(convert_pm);
   if (optimizer->Optimize(old_graph) == nullptr) {
     MS_LOG(ERROR) << "run graph convert pass failed.";
@@ -315,13 +323,14 @@ int AnfTransform::RunConvertPass(const FuncGraphPtr &old_graph, const converter:
 }
 
 int AnfTransform::RunConstFoldPass(const FuncGraphPtr &old_graph, const converter::Flags *config) {
+  CHECK_NULL_RETURN(config);
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto const_fold_pm = std::make_shared<opt::PassManager>("const fold fusion pass manager", false);
   CHECK_NULL_RETURN(optimizer);
   CHECK_NULL_RETURN(const_fold_pm);
   const_fold_pm->AddPass(std::make_shared<opt::InferShapePass>(config->fmk, config->trainModel));
   if (!config->trainModel) {
-    const_fold_pm->AddPass(std::make_shared<opt::ConstFoldPass>(config->fmk, config->trainModel));
+    const_fold_pm->AddPass(std::make_shared<opt::ConstFoldPass>(config->fmk));
   }
   const_fold_pm->AddPass(std::make_shared<opt::UpdateConv2DParamPass>());
   const_fold_pm->AddPass(std::make_shared<opt::ClipConvertActivationPass>());
@@ -367,7 +376,7 @@ int AnfTransform::DoSingleGraphQuantize(const FuncGraphPtr &old_graph, const con
       ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_MEMORY_FAILED);
       return RET_ERROR;
     }
-  } else if (config->commonQuantParam.quant_type == schema::QuantType_QUANT_WEIGHT) {
+  } else if (config->commonQuantParam.quant_type == schema::QuantType_WeightQuant) {
     this->m_quantizer_ = std::make_unique<quant::WeightQuantizer>(old_graph, *config);
     if (m_quantizer_ == nullptr) {
       MS_LOG(ERROR) << "New WeightQuantizer failed";
@@ -402,7 +411,10 @@ int AnfTransform::DoQuantize(const FuncGraphPtr &old_graph, const converter::Fla
 
 FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph, const converter::Flags *config) {
   MS_ASSERT(old_graph != nullptr);
-  MS_ASSERT(config != nullptr);
+  if (config == nullptr) {
+    MS_LOG(ERROR) << "config should be specified";
+    return nullptr;
+  }
 
   auto status = RunConvertPass(old_graph, config);
   if (status != RET_OK) {
@@ -500,10 +512,9 @@ bool AnfTransform::StoreBuiltinPass(const converter::Flags *config) {
   auto is_train = config->trainModel;
   std::unordered_map<std::string, opt::PassPtr> passes = {
     {"DumpGraph", std::make_shared<opt::DumpGraph>(config)},
-    {"RemoveRedundantOpPass", std::make_shared<opt::RemoveRedundantOpPass>(config->trainModel)},
+    {"ConstFoldPass", std::make_shared<opt::ConstFoldPass>(config->fmk)},
     {"ToNCHWFormat", std::make_shared<opt::ToNCHWFormat>(fmk, is_train)},
     {"ToNHWCFormat", std::make_shared<opt::ToNHWCFormat>(fmk, is_train)},
-    {"ConstFoldPass", std::make_shared<opt::ConstFoldPass>(fmk, is_train)},
     {"InferShapePass", std::make_shared<opt::InferShapePass>(fmk, is_train)},
     {"DeleteRedundantTranspose", std::make_shared<opt::DeleteRedundantTranspose>()},
     {"SpecialNodePostProcess", std::make_shared<opt::SpecialNodePostProcess>()},
@@ -522,8 +533,6 @@ bool AnfTransform::StoreBuiltinPass(const converter::Flags *config) {
 }
 
 FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr &main_graph, const converter::Flags *config) {
-  MS_CHECK_TRUE_MSG(main_graph != nullptr, nullptr, "Input func_graph is nullptr");
-  MS_CHECK_TRUE_MSG(config != nullptr, nullptr, "Input converter config is nullptr");
   if (!StoreBuiltinPass(config)) {
     MS_LOG(ERROR) << "store pass failed.";
     return nullptr;

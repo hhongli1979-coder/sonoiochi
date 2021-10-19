@@ -25,11 +25,15 @@
 
 namespace mindspore {
 namespace runtime {
-void LoopCountActor::Run(OpContext<DeviceTensor> *const context) {
+void LoopCountActor::RunOpControl(AID *const input_control, OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
-  // Need wait MemoryManagerActor running finished to avoid the illegal memory timing problem before
-  // LoopCountActor exits, because other processors which are not in actor also will process device tensor.
-  Async(memory_manager_aid_, &MemoryManagerActor::Wait, context, GetAID());
+  auto sequential_num = context->sequential_num_;
+  (void)input_op_controls_[sequential_num].emplace_back(input_control);
+  if (CheckRunningCondition(context)) {
+    // Need wait MemoryManagerActor running finished to avoid the illegal memory timing problem before
+    // LoopCountActor exits, because other processors which are not in actor also will process device tensor.
+    Async(memory_manager_aid_, &MemoryManagerActor::Wait, context, GetAID());
+  }
 }
 
 void LoopCountActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
@@ -39,6 +43,7 @@ void LoopCountActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context)
 
 void LoopCountActor::IncreaseLoopCount(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
+  EraseInput(context);
 
   total_running_count_++;
   current_count_++;
@@ -51,11 +56,16 @@ void LoopCountActor::IncreaseLoopCount(OpContext<DeviceTensor> *const context) {
     return;
   }
 
-  PostRun(context);
+  SendOutput(context);
 }
 
 void LoopCountActor::SendDebugReq(OpContext<DeviceTensor> *const context) {
   Async(*debug_aid_, &DebugActor::DebugOnStepEnd, context, &GetAID());
+}
+
+void LoopCountActor::OnDebugFinish(OpContext<DeviceTensor> *const context) {
+  MS_EXCEPTION_IF_NULL(context);
+  SendOutput(context);
 }
 
 void LoopCountActor::SendOutput(OpContext<DeviceTensor> *const context) {

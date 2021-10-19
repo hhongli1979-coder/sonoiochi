@@ -39,11 +39,7 @@ STATUS InferQuantParamPass::Run(schema::MetaGraphT *graph) {
 
     auto quant_helper = QuantHelperRegister::GetInstance()->GetQuantHelper(node->primitive->value.type);
     MS_CHECK_TRUE_MSG(quant_helper != nullptr, RET_ERROR, "Find QuantHelper return nullptr");
-    auto ret = quant_helper->NodeQuantPreprocess(graph, node.get());
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "Node quant preprocess failed.";
-      return ret;
-    }
+    quant_helper->NodeQuantPreprocess(graph, node.get());
   }
 
   // backward infer nodes' quant params
@@ -60,11 +56,7 @@ STATUS InferQuantParamPass::Run(schema::MetaGraphT *graph) {
 
     auto quant_helper = QuantHelperRegister::GetInstance()->GetQuantHelper(node->primitive->value.type);
     MS_CHECK_TRUE_MSG(quant_helper != nullptr, RET_ERROR, "Find QuantHelper return nullptr");
-    auto ret = quant_helper->NodeQuantPreprocess(graph, node.get());
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "Node quant preprocess failed.";
-      return ret;
-    }
+    quant_helper->NodeQuantPreprocess(graph, node.get());
   }
   return RET_OK;
 }

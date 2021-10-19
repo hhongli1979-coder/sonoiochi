@@ -17,7 +17,6 @@ cp ${BUILD_DIR}/googletest/googlemock/gtest/libgmock.so ./
 ls -l *.so*
 export LD_LIBRARY_PATH=./:${TENSORRT_PATH}/lib:${CUDA_HOME}/lib64:${LD_LIBRARY_PATH}
 
-cp -r ${CUR_DIR}/ut/test_data/* ./
 cp -r ${CUR_DIR}/ut/src/runtime/kernel/arm/test_data/* ./
 cp -r ${CUR_DIR}/ut/tools/converter/parser/tflite/test_data/* ./
 # prepare data for dataset
@@ -38,7 +37,6 @@ echo 'run common ut tests'
 ./lite-test --gtest_filter=TestFcFp32*
 ./lite-test --gtest_filter=TestConv1x1Fp32*
 ./lite-test --gtest_filter=TestDeConvolutionFp32*
-./lite-test --gtest_filter=TestLogicalOrFp32*
 
 # test cases of INT8 OP
 ## ./lite-test --gtest_filter=TestPadInt8.*
@@ -97,9 +95,6 @@ echo 'run custom delegate st test'
 
 echo 'runtime pass'
 ./lite-test --gtest_filter="RuntimePass.*"
-
-#echo 'runtime convert'
-#./lite-test --gtest_filter="RuntimeConvert.*"
 
 echo 'Optimize Allocator'
 ./lite-test --gtest_filter="OptAllocator.*"

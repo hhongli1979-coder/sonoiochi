@@ -477,10 +477,13 @@ void AscendBackendUBFusionOptimization(const std::shared_ptr<session::KernelGrap
     MS_LOG(WARNING) << "Dynamic shape skip fusion";
     return;
   }
-  auto pre_build = common::GetEnv("MS_DISABLE_PREBUILD");
-  if (pre_build.empty()) {
+  auto old_build = common::GetEnv("MS_OLD_BUILD_PROCESS");
+  if (old_build.empty()) {
     auto &build_manager = kernel::ascend::AscendKernelCompileManager::GetInstance();
-    build_manager.AscendPreBuild(kernel_graph);
+    auto pre_build = common::GetEnv("MS_DISABLE_PREBUILD");
+    if (pre_build.empty()) {
+      build_manager.AscendPreBuild(kernel_graph);
+    }
   }
 #ifdef ENABLE_DUMP_IR
   bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
@@ -505,12 +508,12 @@ void AscendBackendUBFusionOptimization(const std::shared_ptr<session::KernelGrap
   ub_fusion_pm->AddPass(std::make_shared<ReduceEltwiseFusionPass>(fusion_id_allocator));
   ub_fusion_pm->AddPass(std::make_shared<SegmentEltwiseFusionPass>(fusion_id_allocator));
   ub_fusion_pm->AddPass(std::make_shared<MultiOutputFusionPass>(fusion_id_allocator));
-  if (!graphkernel::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
+  if (!context::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
     ub_fusion_pm->AddPass(std::make_shared<EltwiseFusionPass>(fusion_id_allocator));
   }
   ub_fusion_pm->AddPass(std::make_shared<DepthwiseConvEltwiseFusionPass>(fusion_id_allocator));
   ub_fusion_pm->AddPass(std::make_shared<MatmulConfusionTranposeFusionPass>(fusion_id_allocator));
-  if (!graphkernel::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
+  if (!context::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
     ub_fusion_pm->AddPass(std::make_shared<BatchMatmulFusedMulAddFusionPass>(fusion_id_allocator));
   }
   ub_fusion_pm->AddPass(std::make_shared<UbPatternFusion>());

@@ -68,8 +68,10 @@ bool UssAtomicAdd::Run(const FuncGraphPtr &func_graph) {
     if (!atomic_add_checker->Check(node)) {
       continue;
     }
-    auto info = atomic_add_checker->GetAtomicAddInfo();
-    UpdateAtomicAddInfo(info);
+    auto atomic_add_info = atomic_add_checker->GetAtomicAddInfo();
+    atomic_add_node_ = atomic_add_info.atomic_add_node;
+    reduce_real_output_index_ = atomic_add_info.reduce_real_output_index;
+    real_output_num_ = atomic_add_info.real_output_num;
     InsertAtomicClean(kernel_graph, node, mng);
     changed = true;
   }

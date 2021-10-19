@@ -189,7 +189,7 @@ bool UnifyFormatToNHWC::DecideWhetherHandleGraphInput(const FuncGraphPtr &func_g
     return false;
   }
   if (func_graph->get_inputs().size() == 1 && fmk_type_ == converter::kFmkTypeOnnx &&
-      shape[opt::kInputIndexThree] == kInputChannal) {
+      shape[opt::kInputIndexThree] == kInputChannal && shape[1] == -1) {
     return false;
   }
   return true;
@@ -228,16 +228,11 @@ STATUS UnifyFormatToNHWC::ConvertOnnxResizeForConstShape(const FuncGraphPtr &fun
     MS_LOG(ERROR) << " shape tensor is nullptr.";
     return RET_ERROR;
   }
-  MS_CHECK_TRUE_MSG(shape_tensor->data_c() != nullptr, RET_ERROR, "shape_tensor->data_c() is nullptr.");
   auto shape_data = static_cast<float *>(shape_tensor->data_c());
   std::vector<float> new_shape;
   MS_CHECK_TRUE_MSG(!shape_tensor->shape().empty(), RET_NULL_PTR, "out of range.");
   if (shape_tensor->shape().at(0) == kNumGatherIndiceSize_4) {
-    if (shape_data[kNumIndex_0] != 1 || shape_data[kNumIndex_1] != 1) {
-      MS_LOG(ERROR) << "Op resize don't support, which N dimension and C dimension is not 1.";
-      return RET_NOT_SUPPORT;
-    }
-    new_shape = {shape_data[kNumIndex_2], shape_data[kNumIndex_3]};
+    new_shape = {shape_data[kNumIndex_0], shape_data[kNumIndex_2], shape_data[kNumIndex_3], shape_data[kNumIndex_1]};
   } else if (shape_tensor->shape().at(0) == kNumGatherIndiceSize_2) {
     return RET_OK;
   } else {
@@ -245,7 +240,7 @@ STATUS UnifyFormatToNHWC::ConvertOnnxResizeForConstShape(const FuncGraphPtr &fun
   }
   auto new_shape_node = func_graph->add_parameter();
   MS_CHECK_TRUE_MSG(new_shape_node != nullptr, RET_NULL_PTR, "new_shape_node is nullptr.");
-  auto tensor_info = CreateTensorInfo(nullptr, 0, std::vector<int64_t>{kNumInputSize}, shape_tensor->data_type());
+  auto tensor_info = CreateTensorInfo(nullptr, 0, shape_tensor->shape(), shape_tensor->data_type());
   if (tensor_info == nullptr) {
     MS_LOG(ERROR) << "create tensor info failed.";
     return RET_ERROR;
@@ -255,7 +250,7 @@ STATUS UnifyFormatToNHWC::ConvertOnnxResizeForConstShape(const FuncGraphPtr &fun
     MS_LOG(ERROR) << "data is nullptr";
     return RET_ERROR;
   }
-  auto status = memcpy_s(new_shape_data, tensor_info->Size(), new_shape.data(), sizeof(float) * new_shape.size());
+  auto status = memcpy_s(new_shape_data, tensor_info->Size(), new_shape.data(), tensor_info->Size());
   if (status != RET_OK) {
     MS_LOG(ERROR) << "init parameter from tensor info failed";
     return RET_ERROR;
@@ -270,14 +265,10 @@ STATUS UnifyFormatToNHWC::ConvertOnnxResizeForConstShape(const FuncGraphPtr &fun
 }
 
 STATUS UnifyFormatToNHWC::ConvertOnnxResizeForVariableShape(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
-  MS_CHECK_TRUE_MSG(func_graph != nullptr, RET_ERROR, "func_graph is nullptr.");
-  MS_CHECK_TRUE_MSG(cnode != nullptr, RET_ERROR, "cnode is nullptr.");
   auto gather_name = cnode->fullname_with_scope() + "_gather";
   auto gather_input = cnode->input(kNumResizeInputShape);
-  MS_CHECK_TRUE_MSG(gather_input != nullptr, RET_ERROR, "gather_input is nullptr.");
   auto abstract = cnode->input(kNumResizeInputShape)->abstract();
-  MS_CHECK_TRUE_MSG(abstract != nullptr, RET_ERROR, "abstract is nullptr.");
-  std::vector<int> gather_indices = {kNumIndex_2, kNumIndex_3};  // fetch H and W dimension
+  std::vector<int> gather_indices = {0, 2, 3, 1};  // NCHW to NHWC
   auto gather_cnode = opt::GenGatherNode(func_graph, gather_input, gather_indices, gather_name);
   if (gather_cnode == nullptr) {
     MS_LOG(ERROR) << "create gather cnode failed.";
@@ -302,8 +293,6 @@ STATUS UnifyFormatToNHWC::ConvertOnnxResizeForVariableShape(const FuncGraphPtr &
 }
 
 STATUS UnifyFormatToNHWC::ResizeNodeProcess(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
-  MS_CHECK_TRUE_MSG(func_graph != nullptr, RET_ERROR, "func_graph is nullptr.");
-  MS_CHECK_TRUE_MSG(cnode != nullptr, RET_ERROR, "cnode is nullptr.");
   if (fmk_type_ != converter::kFmkTypeOnnx) {
     return RET_OK;
   }
@@ -346,6 +335,9 @@ bool UnifyFormatToNHWC::ProcessResizeAndFormat(const FuncGraphPtr &func_graph) {
     auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
     if (prim == nullptr) {
       continue;
+    }
+    if (prim->GetAttr(ops::kFormat) == nullptr && prim->GetAttr(ops::kOriginalFormat) != nullptr) {
+      prim->AddAttr(mindspore::ops::kFormat, prim->GetAttr(ops::kOriginalFormat));
     }
     if (opt::CheckPrimitiveType(node, prim::kPrimIf) || opt::CheckPrimitiveType(node, prim::kPrimWhile)) {
       auto sub_func_graph = GetValueNode<FuncGraphPtr>(cnode->input(kNumIndex_1));

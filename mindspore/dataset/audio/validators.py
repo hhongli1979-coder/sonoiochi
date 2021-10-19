@@ -21,7 +21,7 @@ from functools import wraps
 from mindspore.dataset.core.validator_helpers import check_float32, check_float32_not_zero, check_int32_not_zero, \
     check_list_same_size, check_non_negative_float32, check_non_negative_int32, check_pos_float32, check_pos_int32, \
     check_value, parse_user_args, type_check
-from .utils import FadeShape, GainType, Interpolation, Modulation, ScaleType
+from .utils import FadeShape, GainType, ScaleType
 
 
 def check_amplitude_to_db(method):
@@ -31,17 +31,24 @@ def check_amplitude_to_db(method):
     def new_method(self, *args, **kwargs):
         [stype, ref_value, amin, top_db], _ = parse_user_args(method, *args, **kwargs)
 
+        # type check stype
         type_check(stype, (ScaleType,), "stype")
 
+        # type check ref_value
         type_check(ref_value, (int, float), "ref_value")
+        # value check ref_value
         if ref_value is not None:
             check_pos_float32(ref_value, "ref_value")
 
+        # type check amin
         type_check(amin, (int, float), "amin")
+        # value check amin
         if amin is not None:
             check_pos_float32(amin, "amin")
 
+        # type check top_db
         type_check(top_db, (int, float), "top_db")
+        # value check top_db
         if top_db is not None:
             check_pos_float32(top_db, "top_db")
 
@@ -239,7 +246,7 @@ def check_equalizer_biquad(method):
 
 
 def check_lfilter(method):
-    """Wrapper method to check the parameters of LFilter."""
+    """Wrapper method to check the parameters of lfilter."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -273,28 +280,13 @@ def check_lowpass_biquad(method):
     return new_method
 
 
-def check_mu_law_coding(method):
-    """Wrapper method to check the parameters of MuLawDecoding and MuLawEncoding"""
+def check_mu_law_decoding(method):
+    """Wrapper method to check the parameters of MuLawDecoding"""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
         [quantization_channels], _ = parse_user_args(method, *args, **kwargs)
         check_pos_int32(quantization_channels, "quantization_channels")
-        return method(self, *args, **kwargs)
-
-    return new_method
-
-
-def check_overdrive(method):
-    """Wrapper method to check the parameters of Overdrive."""
-
-    @wraps(method)
-    def new_method(self, *args, **kwargs):
-        [gain, color], _ = parse_user_args(method, *args, **kwargs)
-        type_check(gain, (float, int), "gain")
-        check_value(gain, [0, 100], "gain")
-        type_check(color, (float, int), "color")
-        check_value(color, [0, 100], "color")
         return method(self, *args, **kwargs)
 
     return new_method
@@ -354,7 +346,7 @@ def check_treble_biquad(method):
 
 
 def check_masking(method):
-    """Wrapper method to check the parameters of TimeMasking and FrequencyMasking"""
+    """Wrapper method to check the parameters of time_masking and FrequencyMasking"""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -448,7 +440,9 @@ def check_vol(method):
     @wraps(method)
     def new_method(self, *args, **kwargs):
         [gain, gain_type], _ = parse_user_args(method, *args, **kwargs)
+        # type check gain
         type_check(gain, (int, float), "gain")
+        # type check gain_type and value check gain
         type_check(gain_type, (GainType,), "gain_type")
         if gain_type == GainType.AMPLITUDE:
             check_non_negative_float32(gain, "gain")
@@ -478,41 +472,6 @@ def check_detect_pitch_frequency(method):
         check_pos_float32(freq_low, "freq_low")
         type_check(freq_high, (int, float), "freq_high")
         check_pos_float32(freq_high, "freq_high")
-        return method(self, *args, **kwargs)
-
-    return new_method
-
-
-def check_flanger(method):
-    """Wrapper method to check the parameters of Flanger."""
-
-    @wraps(method)
-    def new_method(self, *args, **kwargs):
-        [sample_rate, delay, depth, regen, width, speed, phase, modulation, interpolation], _ = parse_user_args(
-            method, *args, **kwargs)
-        type_check(sample_rate, (int,), "sample_rate")
-        check_int32_not_zero(sample_rate, "sample_rate")
-
-        type_check(delay, (float, int), "delay")
-        check_value(delay, [0, 30], "delay")
-
-        type_check(depth, (float, int), "depth")
-        check_value(depth, [0, 10], "depth")
-
-        type_check(regen, (float, int), "regen")
-        check_value(regen, [-95, 95], "regen")
-
-        type_check(width, (float, int), "width")
-        check_value(width, [0, 100], "width")
-
-        type_check(speed, (float, int), "speed")
-        check_value(speed, [0.1, 10], "speed")
-
-        type_check(phase, (float, int), "phase")
-        check_value(phase, [0, 100], "phase")
-
-        type_check(modulation, (Modulation,), "modulation")
-        type_check(interpolation, (Interpolation,), "interpolation")
         return method(self, *args, **kwargs)
 
     return new_method
