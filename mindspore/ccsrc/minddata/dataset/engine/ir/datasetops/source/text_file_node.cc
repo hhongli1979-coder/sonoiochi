@@ -16,12 +16,6 @@
 
 #include "minddata/dataset/engine/ir/datasetops/source/text_file_node.h"
 
-#include <algorithm>
-#include <memory>
-#include <string>
-#include <utility>
-#include <vector>
-
 #include "minddata/dataset/engine/datasetops/source/text_file_op.h"
 
 #include "minddata/dataset/util/status.h"
@@ -57,6 +51,12 @@ void TextFileNode::Print(std::ostream &out) const {
 Status TextFileNode::ValidateParams() {
   RETURN_IF_NOT_OK(DatasetNode::ValidateParams());
   RETURN_IF_NOT_OK(ValidateDatasetFilesParam("TextFileNode", dataset_files_));
+
+  if (shuffle_ != ShuffleMode::kFalse && shuffle_ != ShuffleMode::kFiles && shuffle_ != ShuffleMode::kGlobal) {
+    std::string err_msg = "TextFileNode: Invalid ShuffleMode, check input value of enum.";
+    MS_LOG(ERROR) << err_msg;
+    RETURN_STATUS_SYNTAX_ERROR(err_msg);
+  }
 
   if (num_samples_ < 0) {
     std::string err_msg = "TextFileNode: Invalid number of samples: " + std::to_string(num_samples_);
@@ -102,12 +102,12 @@ Status TextFileNode::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_o
     // Add the shuffle op after this op
     RETURN_IF_NOT_OK(
       AddShuffleOp(sorted_dataset_files.size(), num_shards_, num_rows, 0, connector_que_size_, &shuffle_op));
-    shuffle_op->set_total_repeats(GetTotalRepeats());
-    shuffle_op->set_num_repeats_per_epoch(GetNumRepeatsPerEpoch());
+    shuffle_op->SetTotalRepeats(GetTotalRepeats());
+    shuffle_op->SetNumRepeatsPerEpoch(GetNumRepeatsPerEpoch());
     node_ops->push_back(shuffle_op);
   }
-  text_file_op->set_total_repeats(GetTotalRepeats());
-  text_file_op->set_num_repeats_per_epoch(GetNumRepeatsPerEpoch());
+  text_file_op->SetTotalRepeats(GetTotalRepeats());
+  text_file_op->SetNumRepeatsPerEpoch(GetNumRepeatsPerEpoch());
   // Add TextFileOp
   node_ops->push_back(text_file_op);
 
@@ -169,7 +169,7 @@ Status TextFileNode::from_json(nlohmann::json json_obj, std::shared_ptr<DatasetN
   std::shared_ptr<DatasetCache> cache = nullptr;
   RETURN_IF_NOT_OK(DatasetCache::from_json(json_obj, &cache));
   *ds = std::make_shared<TextFileNode>(dataset_files, num_samples, shuffle, num_shards, shard_id, cache);
-  (*ds)->SetNumWorkers(json_obj["num_parallel_workers"]);
+  (void)((*ds)->SetNumWorkers(json_obj["num_parallel_workers"]));
   return Status::OK();
 }
 

@@ -13,8 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <algorithm>
-
 #include "minddata/dataset/kernels/ir/vision/resize_ir.h"
 
 #include "minddata/dataset/kernels/image/resize_op.h"
@@ -34,6 +32,14 @@ std::string ResizeOperation::Name() const { return kResizeOperation; }
 
 Status ResizeOperation::ValidateParams() {
   RETURN_IF_NOT_OK(ValidateVectorSize("Resize", size_));
+  // interpolation
+  if (interpolation_ != InterpolationMode::kLinear && interpolation_ != InterpolationMode::kNearestNeighbour &&
+      interpolation_ != InterpolationMode::kCubic && interpolation_ != InterpolationMode::kArea &&
+      interpolation_ != InterpolationMode::kCubicPil) {
+    std::string err_msg = "Resize: Invalid InterpolationMode, check input value of enum.";
+    MS_LOG(ERROR) << err_msg;
+    RETURN_STATUS_SYNTAX_ERROR(err_msg);
+  }
   return Status::OK();
 }
 
@@ -71,7 +77,6 @@ Status ResizeOperation::from_json(nlohmann::json op_params, std::shared_ptr<Tens
   *operation = std::make_shared<vision::ResizeOperation>(size, interpolation);
   return Status::OK();
 }
-
 }  // namespace vision
 }  // namespace dataset
 }  // namespace mindspore

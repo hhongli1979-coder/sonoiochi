@@ -31,9 +31,9 @@ void InitStridedSliceParam(StridedSliceParameter *param, const lite::Tensor *in_
                            const lite::Tensor *stride_tensor) {
   int dim = begin_tensor->ElementsNum();
   auto input_shape = in_tensor->shape();
-  int *begin = reinterpret_cast<int *>(begin_tensor->data_c());
-  int *end = reinterpret_cast<int *>(end_tensor->data_c());
-  int *stride = reinterpret_cast<int *>(stride_tensor->data_c());
+  int *begin = reinterpret_cast<int *>(begin_tensor->data());
+  int *end = reinterpret_cast<int *>(end_tensor->data());
+  int *stride = reinterpret_cast<int *>(stride_tensor->data());
   for (int i = 0; i < dim; ++i) {
     param->begins_[i] = begin[i];
     param->ends_[i] = end[i];
@@ -78,7 +78,7 @@ TEST_F(TestStridedSlice, StridedSlice) {
   ASSERT_EQ(lite::RET_OK, ctx->Init());
   auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(parameter), ctx.get(), desc);
   ASSERT_NE(kernel, nullptr);
-  auto ret = kernel->Init();
+  auto ret = kernel->Prepare();
   EXPECT_EQ(0, ret);
   ret = kernel->Run();
   EXPECT_EQ(0, ret);
@@ -122,7 +122,7 @@ TEST_F(TestStridedSlice, 7d) {
   ASSERT_EQ(lite::RET_OK, ctx->Init());
   auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(parameter), ctx.get(), desc);
   ASSERT_NE(kernel, nullptr);
-  auto ret = kernel->Init();
+  auto ret = kernel->Prepare();
   EXPECT_EQ(0, ret);
   ret = kernel->Run();
   EXPECT_EQ(0, ret);
@@ -167,7 +167,7 @@ TEST_F(TestStridedSlice, 8d) {
   ASSERT_EQ(lite::RET_OK, ctx->Init());
   auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(parameter), ctx.get(), desc);
   ASSERT_NE(kernel, nullptr);
-  auto ret = kernel->Init();
+  auto ret = kernel->Prepare();
   EXPECT_EQ(0, ret);
   ret = kernel->Run();
   EXPECT_EQ(0, ret);
@@ -212,7 +212,7 @@ TEST_F(TestStridedSlice, FastRun7d) {
   ASSERT_EQ(lite::RET_OK, ctx->Init());
   auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(parameter), ctx.get(), desc);
   ASSERT_NE(kernel, nullptr);
-  auto ret = kernel->Init();
+  auto ret = kernel->Prepare();
   EXPECT_EQ(0, ret);
   ret = kernel->Run();
   EXPECT_EQ(0, ret);
@@ -259,7 +259,7 @@ TEST_F(TestStridedSlice, FastRun7dSingleThread) {
   ASSERT_EQ(lite::RET_OK, ctx->Init());
   auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(parameter), ctx.get(), desc);
   ASSERT_NE(kernel, nullptr);
-  auto ret = kernel->Init();
+  auto ret = kernel->Prepare();
   EXPECT_EQ(0, ret);
   ret = kernel->Run();
   EXPECT_EQ(0, ret);
@@ -305,7 +305,7 @@ TEST_F(TestStridedSlice, StridedSliceInt8) {
   ASSERT_EQ(lite::RET_OK, ctx->Init());
   auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(parameter), ctx.get(), desc);
   ASSERT_NE(kernel, nullptr);
-  auto ret = kernel->Init();
+  auto ret = kernel->Prepare();
   EXPECT_EQ(0, ret);
   ret = kernel->Run();
   EXPECT_EQ(0, ret);

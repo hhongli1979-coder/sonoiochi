@@ -82,12 +82,14 @@ class DynamicMemPoolBestFit {
  public:
   DynamicMemPoolBestFit() = default;
   virtual ~DynamicMemPoolBestFit();
+
   // The main program entry of memory alloc.
   DeviceMemPtr AllocTensorMem(size_t size);
   // The main program entry of continuous memory alloc.
   std::vector<DeviceMemPtr> AllocContinuousTensorMem(size_t total_size, std::vector<size_t> size_list);
   // The main program entry of memory free.
   void FreeTensorMem(const DeviceMemPtr &device_addr);
+
   // Release the real device memory.
   void ReleaseDeviceRes();
   // Display the information of memory block and memory buf.
@@ -112,7 +114,6 @@ class DynamicMemPoolBestFit {
   virtual size_t AllocDeviceMem(size_t size, DeviceMemPtr *addr) = 0;
   virtual bool FreeDeviceMem(const DeviceMemPtr &addr) = 0;
   virtual size_t free_mem_size() = 0;
-  virtual size_t total_mem_size() = 0;
 
  protected:
   // The real size by memory alloc aligned.

@@ -27,14 +27,14 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_ZerosLike;
 
 namespace mindspore::kernel {
-int ZerosLikeCPUKernel::Init() {
+int ZerosLikeCPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), 1);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
   return RET_OK;
 }
 
 int ZerosLikeCPUKernel::Run() {
-  auto output_data = static_cast<float *>(out_tensors_[0]->data_c());
+  auto output_data = static_cast<float *>(out_tensors_[0]->data());
   ApproximateZerosLike(output_data, in_tensors_[0]->ElementsNum(), sizeof(float));
   return RET_OK;
 }

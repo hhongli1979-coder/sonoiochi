@@ -20,6 +20,7 @@ from .. import operations as P
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from ..operations import _grad_ops as G
 
+
 @bprop_getters.register(P.CTCLossV2)
 def get_bprop_ctc_loss_v2(self):
     """Grad definition for `CTCLossV2` operation"""
@@ -66,6 +67,22 @@ def get_bprop_hshrink(self):
 
     def bprop(features, out, gradients):
         dx = grad(gradients, features)
+        return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(P.CeLU)
+def get_bprop_celu(self):
+    """Grad definition for `CeLU` operation."""
+    alpha = self.alpha
+    greater_equal = P.GreaterEqual()
+    less = P.Less()
+
+    def bprop(x, out, dout):
+        greater = greater_equal(x, 0.0)
+        lesser = less(x, 0.0)
+        dx = dout * (greater * 1.0 + lesser * (out / alpha + 1.0))
         return (dx,)
 
     return bprop

@@ -48,14 +48,14 @@
 #include "ir/anf.h"
 #include "ir/param_info.h"
 #include "ir/tensor.h"
-#if (ENABLE_CPU && !_WIN32)
+#if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/util.h"
 #endif
 
 namespace mindspore {
 namespace parallel {
 bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
-#if (ENABLE_CPU && !_WIN32)
+#if ((defined ENABLE_CPU) && (!defined _WIN32))
   if (ps::Util::IsRoleOfPServer() || ps::Util::IsRoleOfScheduler()) {
     return false;
   }
@@ -83,10 +83,11 @@ bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
     0
   }, end_time{0};
   (void)gettimeofday(&start_time, nullptr);
-
+#ifdef ENABLE_DUMP_IR
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
     draw::Draw(STEP_AUTO_PARALLEL_BEGIN, root);
   }
+#endif
   MS_LOG(INFO) << "Now entering step auto parallel";
   TOTAL_OPS = 0;
   AnfNodePtr ret = root->get_return();
@@ -171,7 +172,7 @@ bool IsSplittableOperator(const std::string &op_name) {
      SOFTPLUS, SOFTSIGN, GREATEREQUAL, LESSEQUAL, LESS, APPROXIMATEEQUAL, MOD, UNIQUE, UNSORTED_SEGMENT_SUM,
      UNSORTED_SEGMENT_MIN, REPEAT_ELEMENTS, TENSOR_DOT, RANGE, UNIFORM_CANDIDATE_SAMPLER, SLICE, SELECT, GATHERD,
      UNSORTED_SEGMENT_MAX, GATHER_ND, TOPK, SCATTER_UPDATE, VIRTUAL_OUTPUT, CONV2D_BACK_PROP_INPUT, CONV2D_TRANSPOSE,
-     MATMUL_DDS, DSD_MATMUL};
+     MATMUL_DDS, DSD_MATMUL, UNIFORMREAL, RESIZE_BILINEAR, RESIZE_NEAREST_NEIGHBOR};
   // clang-format on
 
   auto iter = splittable_op.find(op_name);
@@ -247,7 +248,7 @@ void InitCostGraph() {
 }
 
 void SetStrategyToOperator(const OperatorInfoPtr &operator_info, const PrimitivePtr &prim,
-                           std::unordered_map<std::string, ValuePtr> attrs, bool is_last_nodes, StrategyMap *stra_map,
+                           std::unordered_map<std::string, ValuePtr> attrs, bool, StrategyMap *stra_map,
                            const std::string &strategy_key_name) {
   // In this case, the configured strategy should be extracted to help setting cost
   StrategyPtr strategyPtr;
@@ -256,33 +257,40 @@ void SetStrategyToOperator(const OperatorInfoPtr &operator_info, const Primitive
   } else {
     strategyPtr = (*stra_map)[strategy_key_name];
   }
-  if (strategyPtr != nullptr) {
-    if (prim->name() == RESHAPE) {
-      MS_LOG(EXCEPTION) << "Setting strategy for Reshape goes for nothing!";
-    }
-    const auto fully_use_devices = CostModelContext::GetInstance()->fully_use_device();
-    // Set cost for this configured strategy
-    if (operator_info->SetCostUnderStrategy(strategyPtr) != SUCCESS) {
-      MS_LOG(EXCEPTION) << "Failure: operator " << prim->name() << " SetCostUnderStrategy failed";
-    } else if (fully_use_devices) {
-      // If configured to fully use devices, then checking for the user-specified strategy
-      int64_t used_devices = operator_info->used_devices();
-      MS_EXCEPTION_IF_NULL(g_device_manager);
-      auto total_device_num = g_device_manager->GetDeviceListByStageId(0).size();
-      // 'used_devices == 1' means that ALL-1 strategy, which is valid in auto-parallel
-      if (used_devices == 1) {
-        configured_stra_ops_.insert({operator_info, strategyPtr});
-        return;
-      }
-      // 'used_devices == -1' means that 'used_devices_' is not set
-      if ((used_devices == -1) || LongToSize(used_devices) != total_device_num) {
-        MS_LOG(EXCEPTION) << "In configuration 'FULLY_USE_DEVICES' = True, "
-                          << "but the specified strategy uses device: " << used_devices
-                          << ", total devices: " << total_device_num;
-      }
-    }
-    configured_stra_ops_.insert({operator_info, strategyPtr});
+
+  if (strategyPtr == nullptr) {
+    return;
   }
+
+  if (prim->name() == RESHAPE) {
+    MS_LOG(EXCEPTION) << "Setting strategy for Reshape goes for nothing!";
+    return;
+  }
+
+  // Set cost for this configured strategy
+  if (operator_info->SetCostUnderStrategy(strategyPtr) != SUCCESS) {
+    MS_LOG(EXCEPTION) << "Failure: operator " << prim->name() << " SetCostUnderStrategy failed";
+    return;
+  }
+
+  const auto fully_use_devices = CostModelContext::GetInstance()->fully_use_device();
+  if (fully_use_devices) {
+    // If configured to fully use devices, then checking for the user-specified strategy
+    int64_t used_devices = operator_info->used_devices();
+    MS_EXCEPTION_IF_NULL(g_device_manager);
+    auto total_device_num = g_device_manager->GetDeviceListByStageId(0).size();
+
+    // 'used_devices == -1' means that 'used_devices_' is not set
+    // 'used_devices == 1' means that ALL-1 strategy, which is valid in auto-parallel
+    if (used_devices == -1 || (used_devices != 1 && LongToSize(used_devices) != total_device_num)) {
+      MS_LOG(EXCEPTION) << "In current configuration 'fully_use_devices' = True, "
+                        << "but the specified strategy uses device: " << used_devices
+                        << ", total devices: " << total_device_num
+                        << ", try to set 'set_algo_parameters(fully_use_devices=False)' "
+                           "in package 'mindspore.parallel'.";
+    }
+  }
+  (void)configured_stra_ops_.emplace(operator_info, strategyPtr);
 }
 
 OperatorInfoPtr CreateTheOperatorInfo(const PrimitivePtr &prim, const CNodePtr &cnode, bool is_last_nodes,
@@ -343,31 +351,43 @@ OperatorInfoPtr CreateTheOperatorInfo(const PrimitivePtr &prim, const CNodePtr &
   // If no strategy has been configured for this operator, then candidate strategies are generated for
   // auto-strategy searching; if this primitive is CAST, we ignore the user-specified strategy.
   // if strategy is set to load from checkpoint, it is prefer to load strategy from checkpoint .
-  if ((!StrategyFound(attrs) || prim->name() == CAST) && !load_strategy_from_ckpt) {
-    // Compute split_flag_list_, indicating which input has batch dimension. This is ONLY used for preparation for
-    // BatchParallelInfo operator
-    operator_info->ComputeBatchSplitFlagList();
-    if (operator_info->GenerateStrategies(0) != SUCCESS) {
-      MS_LOG(ERROR) << "Strategy search for Operator " << operator_info->name() << " failed.";
-      return nullptr;
-    }
-    if (ParallelContext::GetInstance()->sharding_propagation() &&
-        (operator_info->name().find(VIRTUAL_DATA_SET_INFO) != std::string::npos)) {
-      const auto &swc_vec = operator_info->GetStrategyCost();
-      if (swc_vec.empty()) {
-        MS_LOG(EXCEPTION) << "No available strategy for: " << operator_info->name();
-      }
-      MS_EXCEPTION_IF_NULL(swc_vec[0]->strategy_ptr);
-      configured_stra_ops_.insert({operator_info, swc_vec[0]->strategy_ptr});
-    }
-    // If 'approximation' is enabled, the 'strategy_cost' of each operator is approximated
-    auto approximation = CostModelContext::GetInstance()->dp_algo_enable_approxi();
-    if (approximation) {
-      operator_info->ApproximateStrategies();
-      MS_LOG(INFO) << "Approximated StrategyCost for: " << operator_info->name();
-    }
-  } else {
+  if ((StrategyFound(attrs) && prim->name() != CAST) || load_strategy_from_ckpt) {
     SetStrategyToOperator(operator_info, prim, attrs, is_last_nodes, stra_map, strategy_key_name);
+    return operator_info;
+  }
+
+  // Compute split_flag_list_, indicating which input has batch dimension. This is ONLY used for preparation for
+  // BatchParallelInfo operator
+  operator_info->ComputeBatchSplitFlagList();
+  bool retGenStra;
+  if (AttrFound(attrs, STRATEGY_GEN_MODE) && GetValue<std::string>(attrs[STRATEGY_GEN_MODE]) == DATA_PARALLEL) {
+    MS_LOG(INFO) << "generating batch parallel strategy...";
+    StrategyPtr strategyPtr = parallel::GenerateBatchParallelStrategy(operator_info, prim);
+    retGenStra = operator_info->SetCostUnderStrategy(strategyPtr);
+  } else {
+    MS_LOG(INFO) << "auto-searching strategy...";
+    retGenStra = operator_info->GenerateStrategies(0);
+  }
+
+  if (retGenStra != SUCCESS) {
+    MS_LOG(ERROR) << "Strategy search for Operator " << operator_info->name() << " failed.";
+    return nullptr;
+  }
+
+  if (ParallelContext::GetInstance()->sharding_propagation() &&
+      (operator_info->name().find(VIRTUAL_DATA_SET_INFO) != std::string::npos)) {
+    const auto &swc_vec = operator_info->GetStrategyCost();
+    if (swc_vec.empty()) {
+      MS_LOG(EXCEPTION) << "No available strategy for: " << operator_info->name();
+    }
+    MS_EXCEPTION_IF_NULL(swc_vec[0]->strategy_ptr);
+    (void)configured_stra_ops_.emplace(operator_info, swc_vec[0]->strategy_ptr);
+  }
+  // If 'approximation' is enabled, the 'strategy_cost' of each operator is approximated
+  auto approximation = CostModelContext::GetInstance()->dp_algo_enable_approxi();
+  if (approximation) {
+    operator_info->ApproximateStrategies();
+    MS_LOG(INFO) << "Approximated StrategyCost for: " << operator_info->name();
   }
   return operator_info;
 }
@@ -383,7 +403,7 @@ bool IsFindWrong(const OperatorInfoPtr current_op_ptr, const std::string &prim_n
 }
 
 // Using CNode's UniqueIds to construct nodes
-Status ConstructCostGraphNodesByUniqueId(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root) {
+Status ConstructCostGraphNodesByUniqueId(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &) {
   MS_LOG(INFO) << "Constructing nodes for cost graph begins.";
   // The map from CNode's UniqueId to its operatorInfo
   std::map<std::string, OperatorInfoPtr> from_cnode_to_info;
@@ -498,7 +518,7 @@ void SetOperatorToCNode(const OperatorInfoPtr &current_op_ptr, const PrimitivePt
 }
 
 // Using CNode's UniqueIdThroughCopys to construct nodes
-Status ConstructCostGraphNodesByUniqueIdTC(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root) {
+Status ConstructCostGraphNodesByUniqueIdTC(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &) {
   MS_LOG(INFO) << "Constructing nodes for cost graph begins.";
   // The map from CNode's UniqueIdThroughCopy to its operatorInfo
   std::map<std::string, OperatorInfoPtr> from_cnode_to_info;
@@ -639,7 +659,7 @@ void CreateEdgeBetweenTwoOps(const OperatorInfoPtr &prev_op_info, const Operator
       MS_LOG(EXCEPTION) << "Edge cost re-initialization failed.";
     }
     MS_LOG(INFO) << "Set strategy for: " << prev_op_info->name() << " under the strategy of: " << node_op_info->name();
-    configured_stra_ops_.insert({prev_op_info, cast_stra});
+    (void)configured_stra_ops_.emplace(prev_op_info, cast_stra);
   }
   MS_LOG(INFO) << "Successfully adding the edge between " << prev_op_info->name() << " and " << node_op_info->name();
   (*edge_count)++;

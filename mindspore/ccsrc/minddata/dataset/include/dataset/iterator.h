@@ -63,6 +63,13 @@ class Iterator {
   /// \note Type of return data is a unordered_map(with column name).
   /// \param[out] row The output tensor row.
   /// \return Status error code, returns OK if no error encountered.
+  /// \par Example
+  /// \code
+  ///      /* dataset is an instance of Dataset object */
+  ///      std::shared_ptr<Iterator> = dataset->CreateIterator();
+  ///      std::unordered_map<std::string, mindspore::MSTensor> row;
+  ///      iter->GetNextRow(&row);
+  /// \endcode
   Status GetNextRow(MSTensorMap *row) {
     if (row == nullptr) {
       return Status(kMDUnexpectedError, "Got nullptr when GetNext row.");
@@ -84,16 +91,25 @@ class Iterator {
   /// \note Type of return data is a vector(without column name).
   /// \param[out] row The output tensor row.
   /// \return Status error code, returns OK if no error encountered.
+  /// \par Example
+  /// \code
+  ///      /* dataset is an instance of Dataset object */
+  ///      std::shared_ptr<Iterator> = dataset->CreateIterator();
+  ///      std::vector<mindspore::MSTensor> row;
+  ///      iter->GetNextRow(&row);
+  /// \endcode
   virtual Status GetNextRow(MSTensorVec *row);
 
   /// \brief Function to shut down the data pipeline.
   void Stop();
 
+  /// \brief Inter class as iterator of Iterator.
   class _Iterator {
    public:
+    /// \brief Constructor
     explicit _Iterator(Iterator *lt);
 
-    // Destructor
+    /// \brief Destructor
     ~_Iterator() {
       if (cur_row_ != nullptr) {
         delete cur_row_;
@@ -101,10 +117,16 @@ class Iterator {
       }
     }
 
-    _Iterator &operator++();                        // prefix ++ overload
-    MSTensorMap &operator*() { return *cur_row_; }  // dereference operator
+    /// \brief prefix ++ overload
+    _Iterator &operator++();
+
+    /// \brief dereference operator
+    MSTensorMap &operator*() { return *cur_row_; }
+
+    /// \brief dereference operator
     MSTensorMap *operator->() { return cur_row_; }
 
+    /// \brief bool operator
     bool operator!=(const _Iterator &rhs) { return cur_row_ != rhs.cur_row_; }
 
    private:
@@ -113,8 +135,10 @@ class Iterator {
     MSTensorMap *cur_row_;
   };
 
+  /// \brief Function to return the iterator points to the begin of Iterator.
   _Iterator begin() { return _Iterator(this); }
 
+  /// \brief Function to return the iterator points to the end of Iterator.
   _Iterator end() { return _Iterator(nullptr); }
 
  private:
@@ -134,14 +158,27 @@ class PullIterator : public Iterator {
   /// \note Type of return data is a vector(without column name).
   /// \param[out] row The output tensor row.
   /// \return Status error code, returns OK if no error encountered else false.
+  /// \par Example
+  /// \code
+  ///      /* dataset is an instance of Dataset object */
+  ///      std::shared_ptr<Iterator> = dataset->CreatePullBasedIterator();
+  ///      std::vector<mindspore::MSTensor> row;
+  ///      iter->GetNextRow(&row);
+  /// \endcode
   Status GetNextRow(MSTensorVec *const row) override;
 
   /// \brief Function to get specified rows from the data pipeline.
-  /// \note Type of return data is a vector(without column name).
-  /// \note This behavior is subject to change.
+  /// \note Type of return data is a vector(without column name). This behavior is subject to change.
   /// \param[in] num_rows The number of rows to fetch.
   /// \param[out] row The output tensor row.
   /// \return Status error code, returns OK if no error encountered else false.
+  /// \par Example
+  /// \code
+  ///      /* dataset is an instance of Dataset object */
+  ///      std::shared_ptr<Iterator> = dataset->CreatePullBasedIterator();
+  ///      std::vector<std::vector<mindspore::MSTensor>> rows;
+  ///      iter->GetNextRow(5, &rows);
+  /// \endcode
   Status GetRows(int32_t num_rows, std::vector<MSTensorVec> *const row);
 
   /// \brief Method for building and launching the pipeline.

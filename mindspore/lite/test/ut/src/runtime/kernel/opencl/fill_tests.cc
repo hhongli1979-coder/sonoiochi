@@ -33,7 +33,7 @@ class TestFillOpenCLCI : public mindspore::CommonTest {
 
 TEST_F(TestFillOpenCLCI, Fp32testfill) {
   MS_LOG(INFO) << " begin test ";
-  auto runtime_wrapper = lite::opencl::OpenCLRuntimeWrapper();
+  auto runtime_wrapper = lite::opencl::OpenCLRuntimeInnerWrapper();
   auto runtime = runtime_wrapper.GetInstance();
   runtime->Init();
   auto allocator = runtime->GetAllocator();
@@ -71,7 +71,7 @@ TEST_F(TestFillOpenCLCI, Fp32testfill) {
     delete param;
     return;
   }
-  fill_kernel->Init();
+  fill_kernel->Prepare();
   MS_LOG(INFO) << " initialize sub_graph ";
   std::vector<kernel::LiteKernel *> kernels{fill_kernel};
   auto sub_inner_kernel = new (std::nothrow) kernel::InnerKernel(nullptr, {&in_tensor1}, outputs, nullptr);
@@ -91,20 +91,20 @@ TEST_F(TestFillOpenCLCI, Fp32testfill) {
   }
   // to allocate memory for inputs
   in_tensor1.MallocData(allocator);
-  sub_graph->Init();
+  sub_graph->Prepare();
   MS_LOG(INFO) << " initialize input data ";
-  memcpy(inputs[0]->data_c(), input_data1, sizeof(input_data1));
+  memcpy(inputs[0]->data(), input_data1, sizeof(input_data1));
 
   std::cout << "==================output data================" << std::endl;
   sub_graph->Execute();
-  auto *output_data_gpu = reinterpret_cast<float *>(output_tensor.data_c());
+  auto *output_data_gpu = reinterpret_cast<float *>(output_tensor.data());
   ASSERT_EQ(0, CompareOutputData(output_data_gpu, correctOutput, output_tensor.ElementsNum(), 0.0001));
   delete sub_graph;
 }
 
 TEST_F(TestFillOpenCLCI, Fp32testshape) {
   MS_LOG(INFO) << " begin test ";
-  auto runtime_wrapper = lite::opencl::OpenCLRuntimeWrapper();
+  auto runtime_wrapper = lite::opencl::OpenCLRuntimeInnerWrapper();
   auto runtime = runtime_wrapper.GetInstance();
   runtime->Init();
   auto allocator = runtime->GetAllocator();
@@ -141,7 +141,7 @@ TEST_F(TestFillOpenCLCI, Fp32testshape) {
     delete param;
     return;
   }
-  fill_kernel->Init();
+  fill_kernel->Prepare();
   MS_LOG(INFO) << " initialize sub_graph ";
   std::vector<kernel::LiteKernel *> kernels{fill_kernel};
   auto sub_inner_kernel = new (std::nothrow) kernel::InnerKernel(nullptr, {&in_tensor1}, outputs, nullptr);
@@ -161,13 +161,13 @@ TEST_F(TestFillOpenCLCI, Fp32testshape) {
   }
   // to allocate memory for inputs
   in_tensor1.MallocData(allocator);
-  sub_graph->Init();
+  sub_graph->Prepare();
   MS_LOG(INFO) << " initialize input data ";
-  memcpy(inputs[0]->data_c(), input_data1, sizeof(input_data1));
+  memcpy(inputs[0]->data(), input_data1, sizeof(input_data1));
 
   std::cout << "==================output data================" << std::endl;
   sub_graph->Execute();
-  auto *output_data_gpu = reinterpret_cast<float *>(output_tensor.data_c());
+  auto *output_data_gpu = reinterpret_cast<float *>(output_tensor.data());
   ASSERT_EQ(0, CompareOutputData(output_data_gpu, correctOutput, output_tensor.ElementsNum(), 0.0001));
   delete sub_graph;
 }

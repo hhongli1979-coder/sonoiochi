@@ -24,18 +24,18 @@ from ...common import dtype as mstype
 from ..primitive import Primitive, PrimitiveWithCheck, PrimitiveWithInfer, prim_attr_register
 from .._register_for_op import PyFuncRegistry
 
+
 class Assign(Primitive):
     """
     Assigns `Parameter` with a value.
 
     Inputs of `variable` and `value` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    relatively highest priority data type.
-    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+    the relatively highest priority data type.
 
     Inputs:
-        - **variable** (Parameter) - The `Parameter`.
-          :math:`(N,*)` where :math:`*` means ,any number of additional dimensions, its rank should less than 8.
+        - **variable** (Parameter) - The `Parameter`. :math:`(N,*)` where :math:`*` means,
+          any number of additional dimensions, its rank should less than 8.
         - **value** (Tensor) - The value to be assigned, has the same shape with `variable`.
 
     Outputs:
@@ -44,6 +44,8 @@ class Assign(Primitive):
     Raises:
         TypeError: If `variable` is not a Parameter.
         TypeError: If `value` is not a Tensor.
+        RuntimeError: If the data type of `variable` and `value` conversion of Parameter
+                      is required when data type conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -145,6 +147,9 @@ class BoundingBoxEncode(PrimitiveWithInfer):
     """
     Encodes bounding boxes locations.
 
+    This operator will calculate the offset between the predicted bounding boxes and the real bounding boxes,
+    and this offset will be used as a variable for the loss.
+
     Args:
         means (tuple): Means for encoding bounding boxes calculation. Default: (0.0, 0.0, 0.0, 0.0).
         stds (tuple): The standard deviations of deltas calculation. Default: (1.0, 1.0, 1.0, 1.0).
@@ -203,6 +208,9 @@ class BoundingBoxEncode(PrimitiveWithInfer):
 class BoundingBoxDecode(PrimitiveWithInfer):
     """
     Decodes bounding boxes locations.
+
+    The function of the a operator is to calculate the offset, and this operator converts the offset into a Bbox,
+    which is used to mark the target in the subsequent images, etc.
 
     Args:
         means (tuple): The means of deltas calculation. Default: (0.0, 0.0, 0.0, 0.0).
@@ -380,7 +388,7 @@ class IOU(PrimitiveWithInfer):
     def __init__(self, mode='iou'):
         """Initialize IOU."""
         if mode not in {'iou', 'iof'}:
-            raise KeyError("Mode only support 'iou' or 'iof'.")
+            raise KeyError(f"For '{self.name}', only 'iou' or 'iof' are supported, but got 'mode': {mode}.")
         self.init_prim_io_names(inputs=['anchor_boxes', 'gt_boxes'], outputs=['overlap'])
 
     def infer_shape(self, anchor_boxes, gt_boxes):
@@ -539,8 +547,8 @@ class CheckBprop(PrimitiveWithInfer):
         validator.check_value_type('grads', xshapes, (tuple,), tips)
         validator.check_value_type('params', yshapes, (tuple,), tips)
         if len(xshapes) < len(yshapes):
-            raise ValueError(f"{tips}, the size of output should be {len(yshapes)},"
-                             f" but got {len(xshapes)}.")
+            raise ValueError(f"For '{tips}', the size of 'input_x.shape' should not be less than {len(yshapes)}, "
+                             f"but got {len(xshapes)}.")
         checking_range = len(yshapes)
         for i in range(checking_range):
             xshape = xshapes[i]
@@ -548,8 +556,8 @@ class CheckBprop(PrimitiveWithInfer):
             if not xshape or not yshape:
                 continue
             if xshape != yshape:
-                raise ValueError(f"{tips}, the shape of {i}th output should be {yshape},"
-                                 f" but got {xshape}.")
+                raise ValueError(f"For '{tips}', the shape of 'input_x' in {i}th index should be {yshape},"
+                                 f" but got 'input_x[i]': {xshape}.")
         return xshapes
 
     def infer_dtype(self, xdtypes, ydtypes):
@@ -557,7 +565,7 @@ class CheckBprop(PrimitiveWithInfer):
         validator.check_value_type('grads', xdtypes, (tuple,), tips)
         validator.check_value_type('params', ydtypes, (tuple,), tips)
         if len(xdtypes) < len(ydtypes):
-            raise ValueError(f"{tips}, the size of output should be {len(ydtypes)},"
+            raise ValueError(f"For '{tips}', the size of 'input_x.dtype' should not be less than {len(ydtypes)},"
                              f" but got {len(xdtypes)}.")
         checking_range = len(ydtypes)
         for i in range(checking_range):
@@ -567,11 +575,11 @@ class CheckBprop(PrimitiveWithInfer):
                 continue
             if isinstance(ydtype, mstype.function_type):
                 if not isinstance(xdtype, mstype.env_type_type):
-                    raise TypeError(f"{tips}, the dtype of {i}th output should be {mstype.env_type_type},"
-                                    f" but got {xdtype}.")
+                    raise TypeError(f"For '{tips}', the dtype of 'input_x' in {i}th index should be "
+                                    f"{mstype.env_type_type}, but got {xdtype}.")
                 continue
             if xdtype != ydtype:
-                raise TypeError(f"{tips}, the dtype of {i}th output should be {ydtype},"
+                raise TypeError(f"For '{tips}', the dtype of 'input_x' in {i}th index should be {ydtype},"
                                 f" but got {xdtype}.")
         return xdtypes
 
@@ -878,8 +886,11 @@ class identity(Primitive):
         return x
 
 pyfunc_register = PyFuncRegistry()
+
+
 def get_pyfunc(fn_id):
     return pyfunc_register.get(fn_id)
+
 
 class PyFunc(PrimitiveWithInfer):
     r"""

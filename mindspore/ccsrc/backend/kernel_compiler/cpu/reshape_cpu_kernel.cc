@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,41 +13,37 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 #include "backend/kernel_compiler/cpu/reshape_cpu_kernel.h"
 #include "runtime/device/cpu/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
+namespace {
+constexpr size_t kReshapeInputsNum = 1;
+constexpr size_t kReshapeOutputsNum = 1;
+}  // namespace
+
 void ReshapeCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  node_wpt_ = kernel_node;
-  x_data_type_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
-  type_size_ = GetTypeByte(TypeIdToType(x_data_type_));
+  kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
 }
 
 bool ReshapeCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
                               const std::vector<kernel::AddressPtr> &outputs) {
-  auto node_ = node_wpt_.lock();
-  if (!node_) {
-    MS_LOG(EXCEPTION) << "node_wpt_ is expired.";
+  if (inputs.empty()) {
+    MS_LOG(EXCEPTION) << "Inputs is empty";
   }
-  auto x_shape = AnfAlgo::GetPrevNodeOutputInferShape(node_, 0);
-  if (inputs.empty() || outputs.empty()) {
-    MS_LOG(EXCEPTION) << "Input or output empty!";
-  }
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kReshapeOutputsNum, kernel_name_);
   if (inputs[0]->size != outputs[0]->size) {
-    return false;
+    MS_LOG(EXCEPTION) << "Input size: {" << inputs[0]->size << "} is not equal to output size: {" << outputs[0]->size
+                      << "}";
   }
-
   if (inputs[0]->addr == outputs[0]->addr) {
     return true;
   }
-
-  size_t mem_bits = type_size_;
-  for (size_t i = 0; i < x_shape.size(); ++i) {
-    mem_bits *= x_shape[i];
-  }
-  auto ret = memcpy_s(outputs[0]->addr, mem_bits, inputs[0]->addr, mem_bits);
+  size_t copy_size = outputs[0]->size;
+  auto ret = memcpy_s(outputs[0]->addr, copy_size, inputs[0]->addr, copy_size);
   if (ret != 0) {
     MS_LOG(EXCEPTION) << "memcpy_s error, errorno" << ret;
   }

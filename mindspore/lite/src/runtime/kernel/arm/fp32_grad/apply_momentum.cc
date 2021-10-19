@@ -47,16 +47,16 @@ static int DoApplyMomentum(float *weight, float *accumulate, float learning_rate
 
 int ApplyMomentumCPUKernel::Execute(int task_id) {
   CHECK_LESS_RETURN(in_tensors_.size(), DIMENSION_5D);
-  auto weight = reinterpret_cast<float *>(in_tensors_.at(0)->data_c());
+  auto weight = reinterpret_cast<float *>(in_tensors_.at(FIRST_INPUT)->data());
   CHECK_NULL_RETURN(weight);
-  auto accumulate = reinterpret_cast<float *>(in_tensors_.at(1)->data_c());
+  auto accumulate = reinterpret_cast<float *>(in_tensors_.at(SECOND_INPUT)->data());
   CHECK_NULL_RETURN(accumulate);
   float learning_rate = lr_;
-  auto gradient = reinterpret_cast<float *>(in_tensors_.at(3)->data_c());
+  auto gradient = reinterpret_cast<float *>(in_tensors_.at(FOURTH_INPUT)->data());
   CHECK_NULL_RETURN(gradient);
-  CHECK_NULL_RETURN(in_tensors_.at(4)->data_c());
-  float moment = reinterpret_cast<float *>(in_tensors_.at(4)->data_c())[0];
-  int length = in_tensors_.at(0)->ElementsNum();
+  CHECK_NULL_RETURN(in_tensors_.at(FIFTH_INPUT)->data());
+  float moment = reinterpret_cast<float *>(in_tensors_.at(FIFTH_INPUT)->data())[0];
+  int length = in_tensors_.at(FIRST_INPUT)->ElementsNum();
 
   MS_CHECK_TRUE_RET(thread_count_ > 0, RET_ERROR);
   int stride = UP_DIV(length, thread_count_);
@@ -97,13 +97,13 @@ int ApplyMomentumCPUKernel::Run() {
   return RET_OK;
 }
 
-int ApplyMomentumCPUKernel::Init() {
+int ApplyMomentumCPUKernel::Prepare() {
   CHECK_NULL_RETURN(apply_momentum_param_);
   CHECK_LESS_RETURN(in_tensors_.size(), DIMENSION_5D);
   for (int i = 0; i < DIMENSION_5D; i++) {
     CHECK_NULL_RETURN(in_tensors_.at(i));
   }
-  auto ret = OptimizerKernel::Init();
+  auto ret = OptimizerKernel::Prepare();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Failed to initialize Apply Momentum Kernel";
     return RET_ERROR;
@@ -117,15 +117,15 @@ std::vector<int> ApplyMomentumCPUKernel::GetOptimizerParamsIdxs() const {
 }
 
 int ApplyMomentumCPUKernel::OptimizerStep() {
-  auto weight = reinterpret_cast<float *>(in_tensors_.at(0)->data_c());
+  auto weight = reinterpret_cast<float *>(in_tensors_.at(FIRST_INPUT)->data());
   CHECK_NULL_RETURN(weight);
-  auto accumulate = reinterpret_cast<float *>(in_tensors_.at(1)->data_c());
+  auto accumulate = reinterpret_cast<float *>(in_tensors_.at(SECOND_INPUT)->data());
   CHECK_NULL_RETURN(accumulate);
   float learning_rate = lr_;
-  CHECK_NULL_RETURN(in_tensors_.at(4)->data_c());
-  float moment = reinterpret_cast<float *>(in_tensors_.at(4)->data_c())[0];
+  CHECK_NULL_RETURN(in_tensors_.at(FIFTH_INPUT)->data());
+  float moment = reinterpret_cast<float *>(in_tensors_.at(FIFTH_INPUT)->data())[0];
 
-  size_t length = in_tensors_.at(0)->ElementsNum();
+  size_t length = in_tensors_.at(FIRST_INPUT)->ElementsNum();
 
   if (grad_sum_ != nullptr && valid_grad_sum_) {
     size_t start = 0;

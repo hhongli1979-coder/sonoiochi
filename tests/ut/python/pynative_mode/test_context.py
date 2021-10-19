@@ -15,10 +15,11 @@
 """ test_context """
 import os
 import shutil
-import json
 import pytest
 
 from mindspore import context
+from mindspore._c_expression import security
+from tests.security_utils import security_off_wrap
 
 
 # pylint: disable=W0212
@@ -38,6 +39,22 @@ def test_contex_create_context():
     context._k_context = None
 
 
+def test_set_save_graphs_in_security():
+    """ test set save_graphs in the security mode"""
+    if security.enable_security():
+        with pytest.raises(ValueError) as err:
+            context.set_context(save_graphs=True)
+        assert "not supported" in str(err.value)
+
+
+def test_set_save_graphs_path_in_security():
+    """ test set save_graphs_path in the security mode"""
+    if security.enable_security():
+        with pytest.raises(ValueError) as err:
+            context.set_context(save_graphs_path="ir_files")
+        assert "not supported" in str(err.value)
+
+
 def test_switch_mode():
     """ test_switch_mode """
     context.set_context(mode=context.GRAPH_MODE)
@@ -49,9 +66,8 @@ def test_switch_mode():
 def test_set_device_id():
     """ test_set_device_id """
     with pytest.raises(TypeError):
+        context.set_context(device_id=1)
         context.set_context(device_id="cpu")
-    assert context.get_context("device_id") == 0
-    context.set_context(device_id=1)
     assert context.get_context("device_id") == 1
 
 
@@ -63,50 +79,6 @@ def test_device_target():
     assert context.get_context("device_target") == "GPU"
     context.set_context(device_target="Ascend")
     assert context.get_context("device_target") == "Ascend"
-    assert context.get_context("device_id") == 1
-
-
-def test_dump_target():
-    """ test_dump_target """
-    with pytest.raises(TypeError):
-        context.set_context(save_dump_path=1)
-    context.set_context(enable_dump=False)
-    assert not context.get_context("enable_dump")
-    context.set_context(enable_dump=True)
-    assert context.get_context("enable_dump")
-    assert context.get_context("save_dump_path") == "."
-
-
-def test_enable_profiling():
-    """ test_profiling_mode """
-    with pytest.raises(TypeError):
-        context.set_context(enable_profiling=1)
-    with pytest.raises(TypeError):
-        context.set_context(enable_profiling="1")
-    context.set_context(enable_profiling=True)
-    assert context.get_context("enable_profiling") is True
-    context.set_context(enable_profiling=False)
-    assert context.get_context("enable_profiling") is False
-
-
-def test_profiling_options():
-    """ test_profiling_options """
-    with pytest.raises(TypeError):
-        context.set_context(profiling_options=True)
-    with pytest.raises(TypeError):
-        context.set_context(profiling_options=1)
-    profiling_options = {
-        "output": "",
-        "fp_point": "",
-        "bp_point": "",
-        "training_trace": "on",
-        "task_trace": "on",
-        "aic_metrics": "PipeUtilization",
-        "aicpu": "on"
-    }
-    profiling_options = json.dumps(profiling_options)
-    context.set_context(profiling_options=profiling_options)
-    assert context.get_context("profiling_options") == profiling_options
 
 
 def test_variable_memory_max_size():
@@ -115,25 +87,31 @@ def test_variable_memory_max_size():
         context.set_context(variable_memory_max_size=True)
     with pytest.raises(TypeError):
         context.set_context(variable_memory_max_size=1)
-    with pytest.raises(ValueError):
-        context.set_context(variable_memory_max_size="")
-    with pytest.raises(ValueError):
         context.set_context(variable_memory_max_size="1G")
-    with pytest.raises(ValueError):
-        context.set_context(variable_memory_max_size="32GB")
-    context.set_context(variable_memory_max_size="3GB")
+    context.set_context.__wrapped__(variable_memory_max_size="3GB")
 
+def test_max_device_memory_size():
+    """test_max_device_memory_size"""
+    with pytest.raises(TypeError):
+        context.set_context(max_device_memory=True)
+    with pytest.raises(TypeError):
+        context.set_context(max_device_memory=1)
+        context.set_context(max_device_memory="3.5G")
+    context.set_context.__wrapped__(max_device_memory="3GB")
 
 def test_print_file_path():
     """test_print_file_path"""
     with pytest.raises(IOError):
+        context.set_context(device_target="Ascend")
         context.set_context(print_file_path="./")
 
 
+@security_off_wrap
 def test_set_context():
     """ test_set_context """
+    context.set_context.__wrapped__(device_id=0)
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend",
-                        device_id=0, save_graphs=True, save_graphs_path="mindspore_ir_path")
+                        save_graphs=True, save_graphs_path="mindspore_ir_path")
     assert context.get_context("device_id") == 0
     assert context.get_context("device_target") == "Ascend"
     assert context.get_context("save_graphs")

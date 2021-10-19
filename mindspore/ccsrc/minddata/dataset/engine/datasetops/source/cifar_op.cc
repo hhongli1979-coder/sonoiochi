@@ -17,13 +17,11 @@
 
 #include <algorithm>
 #include <fstream>
-#include <set>
 #include <utility>
 
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/core/tensor_shape.h"
 #include "minddata/dataset/engine/datasetops/source/sampler/sequential_sampler.h"
-#include "minddata/dataset/engine/db_connector.h"
 #include "minddata/dataset/engine/execution_tree.h"
 #include "utils/ms_utils.h"
 
@@ -44,23 +42,13 @@ CifarOp::CifarOp(CifarType type, const std::string &usage, int32_t num_works, co
       data_schema_(std::move(data_schema)) {
   constexpr uint64_t kUtilQueueSize = 512;
   cifar_raw_data_block_ = std::make_unique<Queue<std::vector<unsigned char>>>(kUtilQueueSize);
-  io_block_queues_.Init(num_workers_, queue_size);
 }
 
-Status CifarOp::LaunchThreadsAndInitOp() {
-  if (tree_ == nullptr) {
-    RETURN_STATUS_UNEXPECTED("Pipeline init failed, Execution tree not set.");
-  }
-  RETURN_IF_NOT_OK(io_block_queues_.Register(tree_->AllTasks()));
-  RETURN_IF_NOT_OK(wait_for_workers_post_.Register(tree_->AllTasks()));
+Status CifarOp::RegisterAndLaunchThreads() {
+  ParallelOp::RegisterAndLaunchThreads();
+  RETURN_IF_NOT_OK(cifar_raw_data_block_->Register(tree_->AllTasks()));
   RETURN_IF_NOT_OK(tree_->AllTasks()->CreateAsyncTask(
     "Get cifar data block", std::bind(&CifarOp::ReadCifarBlockDataAsync, this), nullptr, id()));
-  RETURN_IF_NOT_OK(
-    tree_->LaunchWorkers(num_workers_, std::bind(&CifarOp::WorkerEntry, this, std::placeholders::_1), "", id()));
-  TaskManager::FindMe()->Post();
-  // The order of the following 2 functions must not be changed!
-  RETURN_IF_NOT_OK(ParseCifarData());  // Parse cifar data and get num rows, blocking
-  RETURN_IF_NOT_OK(InitSampler());     // Pass numRows to Sampler
   return Status::OK();
 }
 
@@ -201,18 +189,18 @@ Status CifarOp::ReadCifar100BlockData() {
 }
 
 Status CifarOp::GetCifarFiles() {
-  const std::string kExtension = ".bin";
+  const std::string extension = ".bin";
   Path dir_path(folder_path_);
   auto dirIt = Path::DirIterator::OpenDirectory(&dir_path);
   if (dirIt) {
     while (dirIt->HasNext()) {
       Path file = dirIt->Next();
-      if (file.Extension() == kExtension) {
-        cifar_files_.push_back(file.toString());
+      if (file.Extension() == extension) {
+        cifar_files_.push_back(file.ToString());
       }
     }
   } else {
-    RETURN_STATUS_UNEXPECTED("Invalid file, failed to open directory: " + dir_path.toString() +
+    RETURN_STATUS_UNEXPECTED("Invalid file, failed to open directory: " + dir_path.ToString() +
                              ", make sure file not damaged or permission denied.");
   }
   CHECK_FAIL_RETURN_UNEXPECTED(!cifar_files_.empty(), "Invalid file, no .bin files found under " + folder_path_);
@@ -220,7 +208,7 @@ Status CifarOp::GetCifarFiles() {
   return Status::OK();
 }
 
-Status CifarOp::ParseCifarData() {
+Status CifarOp::PrepareData() {
   std::vector<unsigned char> block;
   RETURN_IF_NOT_OK(cifar_raw_data_block_->PopFront(&block));
   uint32_t cur_block_index = 0;
@@ -255,8 +243,10 @@ Status CifarOp::ParseCifarData() {
   num_rows_ = cifar_image_label_pairs_.size();
   if (num_rows_ == 0) {
     std::string api = cifar_type_ == kCifar10 ? "Cifar10Dataset" : "Cifar100Dataset";
-    RETURN_STATUS_UNEXPECTED("Invalid data, data file may not suitable to read with " + api +
-                             " API. Check file in directory:" + folder_path_);
+    RETURN_STATUS_UNEXPECTED("Invalid data, " + api +
+                             " API can't read the data file (interface mismatch or no data found). "
+                             "Check file in directory:" +
+                             folder_path_);
   }
   cifar_raw_data_block_->Reset();
   return Status::OK();

@@ -16,17 +16,16 @@
 
 #include "runtime/framework/actor/actor_common.h"
 #include "runtime/framework/device_tensor_store.h"
-#include "backend/session/anf_runtime_algorithm.h"
 #include "utils/ms_context.h"
 
 namespace mindspore {
 namespace runtime {
-void ComputeThreadNums(size_t *actor_thread_num, size_t *OMP_thread_num, size_t *max_thread_num) {
+void ComputeThreadNums(size_t *actor_thread_num, size_t *actor_and_kernel_thread_num) {
   MS_EXCEPTION_IF_NULL(actor_thread_num);
-  MS_EXCEPTION_IF_NULL(OMP_thread_num);
-  MS_EXCEPTION_IF_NULL(max_thread_num);
+  MS_EXCEPTION_IF_NULL(actor_and_kernel_thread_num);
   size_t cpu_core_num = std::thread::hardware_concurrency() - 1;
-  const size_t kMaxThreadNum = 23;
+
+  // Compute the actor thread num.
   const size_t kActorThreadMaxNum = 5;
   // The MemoryManagerActor binds single thread, and the other actors share one thread at least, so the min num is 2.
   const size_t kActorThreadMinNum = 2;
@@ -40,12 +39,12 @@ void ComputeThreadNums(size_t *actor_thread_num, size_t *OMP_thread_num, size_t 
     *actor_thread_num = *actor_thread_num > kActorThreadMaxNum ? kActorThreadMaxNum : *actor_thread_num;
   }
 
-  const size_t kOMPThreadMaxNum = 8;
-  *OMP_thread_num = cpu_core_num < kOMPThreadMaxNum ? cpu_core_num : kOMPThreadMaxNum;
-  *max_thread_num = cpu_core_num > *actor_thread_num ? cpu_core_num : (*actor_thread_num + 1);
-  if (*max_thread_num > kMaxThreadNum) {
-    *max_thread_num = kMaxThreadNum;
-  }
+  // Compute the actor and kernel thread num.
+  const size_t kActorAndKernelThreadMaxNum = 23;
+  *actor_and_kernel_thread_num = cpu_core_num > *actor_thread_num ? cpu_core_num : (*actor_thread_num + 1);
+  *actor_and_kernel_thread_num = *actor_and_kernel_thread_num > kActorAndKernelThreadMaxNum
+                                   ? kActorAndKernelThreadMaxNum
+                                   : *actor_and_kernel_thread_num;
 }
 
 bool IsDeviceQueueDSActor(const AnfNodePtr &node, GraphExecutionStrategy strategy) {
@@ -83,7 +82,7 @@ bool IsHostQueueDSActor(const AnfNodePtr &node, const KernelGraphPtr &graph,
   bool is_host = ((front_node == nullptr) || host_parameters.empty() ||
                   find(host_parameters.begin(), host_parameters.end(), front_node) != host_parameters.end());
 
-  //  Judge whether node is internal parameter.
+  // Judge whether node is internal parameter.
   const auto &internal_front_node = graph->GetFrontNodeByInternalParameter(node);
   if (internal_front_node.first == nullptr && is_host) {
     return true;
@@ -141,12 +140,10 @@ bool IsPersistentDeviceTensor(const AnfNodePtr &node) {
 
 bool IsGatherActor(const AnfNodePtr &front_node,
                    const std::unordered_map<std::string, OpActor<DeviceTensor> *> &actor_name_to_actor) {
+  MS_EXCEPTION_IF_NULL(front_node);
   if (front_node->isa<Parameter>() && (!AnfAlgo::IsParameterWeight(front_node->cast<ParameterPtr>())) &&
-      front_node->func_graph() != nullptr) {
-    const auto &func_graph = front_node->func_graph();
-    if (func_graph != nullptr && actor_name_to_actor.find(func_graph->ToString()) != actor_name_to_actor.end()) {
-      return true;
-    }
+      (front_node->func_graph() != nullptr) && (actor_name_to_actor.count(front_node->func_graph()->ToString()) > 0)) {
+    return true;
   }
   return false;
 }
@@ -173,6 +170,51 @@ bool Copy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_
                   << ", dst device type: " << dst_device_tensor->DeviceType();
     return false;
   }
+}
+
+void UpdateRefCount(DeviceTensor *const device_tensor, bool is_max_ref_count) {
+  MS_EXCEPTION_IF_NULL(device_tensor);
+  if (is_max_ref_count) {
+    device_tensor->set_original_ref_count(SIZE_MAX);
+  } else {
+    device_tensor->IncreaseOriginalRefCount();
+  }
+  device_tensor->ResetRefCount();
+}
+
+void UpdateRefCount(const AnfNodePtr &node, size_t output_idx, bool is_max_ref_count) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto device_tensor = AnfAlgo::GetMutableOutputAddr(node, output_idx, false);
+  UpdateRefCount(device_tensor.get(), is_max_ref_count);
+}
+
+AnfNodePtr FetchFrontNodeByBackendNode(const AnfNodePtr &backend_node, const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(backend_node);
+  MS_EXCEPTION_IF_NULL(graph);
+
+  // Internal parameter ---> front node.
+  auto front_node_with_index = graph->GetFrontNodeByInternalParameter(backend_node);
+  if (front_node_with_index.first != nullptr) {
+    return front_node_with_index.first;
+  }
+
+  auto front_node = graph->GetFrontAnfByBackendAnf(backend_node);
+  // PyNative forward graph does not has front node, using backend node instead.
+  if (front_node == nullptr) {
+    front_node = backend_node;
+  }
+  return front_node;
+}
+
+KernelWithIndex FetchFrontNodeWithIndexByGraphOutput(const KernelWithIndex &output_with_index,
+                                                     const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  auto front_node_with_index = graph->GetFrontNodeWithIndexByGraphOutput(output_with_index);
+  // PyNative forward graph does not has front node, using backend node instead.
+  if (front_node_with_index.first == nullptr) {
+    front_node_with_index = output_with_index;
+  }
+  return front_node_with_index;
 }
 }  // namespace runtime
 }  // namespace mindspore

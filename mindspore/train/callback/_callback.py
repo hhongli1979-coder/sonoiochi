@@ -22,6 +22,7 @@ from mindspore.train.summary.summary_record import _cache_summary_tensor_data
 
 _cur_net = None
 
+
 def set_cur_net(net):
 
     """
@@ -81,8 +82,8 @@ class Callback:
     Callback function will execute some operations in the current step or epoch.
 
     It holds the information of the model. Such as `network`, `train_network`, `epoch_num`, `batch_num`,
-        `loss_fn`, `optimizer`, `parallel_mode`, `device_number`, `list_callback`, `cur_epoch_num`,
-        `cur_step_num`, `dataset_sink_mode`, `net_outputs` and so on.
+    `loss_fn`, `optimizer`, `parallel_mode`, `device_number`, `list_callback`, `cur_epoch_num`,
+    `cur_step_num`, `dataset_sink_mode`, `net_outputs` and so on.
 
     Examples:
         >>> from mindspore import Model, nn
@@ -175,7 +176,8 @@ class CallbackManager(Callback):
         elif isinstance(callbacks, list):
             for cb in callbacks:
                 if not isinstance(cb, Callback):
-                    raise TypeError("The 'callbacks' contains not-a-Callback item.")
+                    raise TypeError("When the 'callbacks' is a list, the elements in "
+                                    "'callbacks' must be Callback functions.")
                 self._callbacks.append(cb)
         elif callbacks is not None:
             raise TypeError("The 'callbacks' is not a Callback or a list of Callback.")
@@ -249,7 +251,8 @@ class RunContext:
     """
     def __init__(self, original_args):
         if not isinstance(original_args, dict):
-            raise TypeError("The arg of RunContext should be dict type.")
+            raise TypeError("The argument 'original_args' of RunContext should be dict type, "
+                            "but got {}.".format(type(original_args)))
         self._original_args = original_args
         self._stop_requested = False
 

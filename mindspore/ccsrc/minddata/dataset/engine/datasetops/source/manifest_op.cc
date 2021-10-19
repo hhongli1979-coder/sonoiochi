@@ -17,16 +17,13 @@
 
 #include <algorithm>
 #include <fstream>
-#include <iomanip>
-#include <set>
 #include <nlohmann/json.hpp>
 
-#include "debug/common.h"
+#include "utils/file_utils.h"
 #include "utils/ms_utils.h"
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/core/tensor_shape.h"
 #include "minddata/dataset/engine/datasetops/source/sampler/sequential_sampler.h"
-#include "minddata/dataset/engine/db_connector.h"
 #include "minddata/dataset/engine/execution_tree.h"
 
 namespace mindspore {
@@ -42,24 +39,7 @@ ManifestOp::ManifestOp(int32_t num_works, std::string file, int32_t queue_size, 
       class_index_(class_index),
       decode_(decode),
       usage_(usage) {
-  io_block_queues_.Init(num_workers_, queue_size);
   (void)std::transform(usage_.begin(), usage_.end(), usage_.begin(), ::tolower);
-}
-
-Status ManifestOp::LaunchThreadsAndInitOp() {
-  if (tree_ == nullptr) {
-    RETURN_STATUS_UNEXPECTED("Pipeline init failed, Execution tree not set.");
-  }
-  RETURN_IF_NOT_OK(io_block_queues_.Register(tree_->AllTasks()));
-  RETURN_IF_NOT_OK(wait_for_workers_post_.Register(tree_->AllTasks()));
-
-  RETURN_IF_NOT_OK(
-    tree_->LaunchWorkers(num_workers_, std::bind(&ManifestOp::WorkerEntry, this, std::placeholders::_1), "", id()));
-  TaskManager::FindMe()->Post();
-  RETURN_IF_NOT_OK(ParseManifestFile());
-  RETURN_IF_NOT_OK(CountDatasetInfo());
-  RETURN_IF_NOT_OK(InitSampler());
-  return Status::OK();
 }
 
 // Load 1 TensorRow (image,label) using 1 ImageLabelPair. 1 function call produces 1 TensorTow
@@ -109,7 +89,7 @@ void ManifestOp::Print(std::ostream &out, bool show_all) const {
 Status ManifestOp::GetClassIds(std::map<int32_t, std::vector<int64_t>> *cls_ids) const {
   if (cls_ids == nullptr || !cls_ids->empty() || image_labelname_.empty()) {
     if (image_labelname_.empty()) {
-      RETURN_STATUS_UNEXPECTED("No image found in dataset. Try iterate dataset to check if read images success.");
+      RETURN_STATUS_UNEXPECTED("Invalid data, no image found in dataset.");
     } else {
       RETURN_STATUS_UNEXPECTED(
         "[Internal ERROR] Map for containing image-index pair is nullptr or has been set in other place,"
@@ -135,11 +115,11 @@ Status ManifestOp::GetClassIds(std::map<int32_t, std::vector<int64_t>> *cls_ids)
 // Manifest file content
 // {"source": "/path/to/image1.jpg", "usage":"train", annotation": ...}
 // {"source": "/path/to/image2.jpg", "usage":"eval", "annotation": ...}
-Status ManifestOp::ParseManifestFile() {
-  auto realpath = Common::GetRealPath(file_);
+Status ManifestOp::PrepareData() {
+  auto realpath = FileUtils::GetRealPath(file_.data());
   if (!realpath.has_value()) {
-    MS_LOG(ERROR) << "Get real path failed, path=" << file_;
-    RETURN_STATUS_UNEXPECTED("Get real path failed, path=" + file_);
+    MS_LOG(ERROR) << "Invalid file, get real path failed, path=" << file_;
+    RETURN_STATUS_UNEXPECTED("Invalid data, get real path failed, path=" + file_);
   }
 
   std::ifstream file_handle(realpath.value());
@@ -203,16 +183,16 @@ Status ManifestOp::ParseManifestFile() {
   }
   num_classes_ = classes.size();
   file_handle.close();
-
+  RETURN_IF_NOT_OK(CountDatasetInfo());
   return Status::OK();
 }
 
 // Only support JPEG/PNG/GIF/BMP
 Status ManifestOp::CheckImageType(const std::string &file_name, bool *valid) {
-  auto realpath = Common::GetRealPath(file_name);
+  auto realpath = FileUtils::GetRealPath(file_name.data());
   if (!realpath.has_value()) {
-    MS_LOG(ERROR) << "Get real path failed, path=" << file_name;
-    RETURN_STATUS_UNEXPECTED("Get real path failed, path=" + file_name);
+    MS_LOG(ERROR) << "Invalid file, get real path failed, path=" << file_name;
+    RETURN_STATUS_UNEXPECTED("Invalid file, get real path failed, path=" + file_name);
   }
 
   std::ifstream file_handle;
@@ -258,14 +238,16 @@ Status ManifestOp::CountDatasetInfo() {
   num_rows_ = static_cast<int64_t>(image_labelname_.size());
   if (num_rows_ == 0) {
     RETURN_STATUS_UNEXPECTED(
-      "Invalid data, data file may not be suitable to read with ManifestDataset API. Check file path: " + file_);
+      "Invalid data, ManifestDataset API can't read the data file (interface mismatch or no data found). "
+      "Check file path: " +
+      file_);
   }
   return Status::OK();
 }
 
 Status ManifestOp::CountTotalRows(int64_t *count) {
   *count = 0;
-  RETURN_IF_NOT_OK(ParseManifestFile());
+  RETURN_IF_NOT_OK(PrepareData());
   *count = static_cast<int64_t>(image_labelname_.size());
   return Status::OK();
 }
@@ -289,7 +271,7 @@ Status ManifestOp::GetNumClasses(int64_t *num_classes) {
     return Status::OK();
   }
   int64_t classes_count;
-  RETURN_IF_NOT_OK(ParseManifestFile());
+  RETURN_IF_NOT_OK(PrepareData());
   classes_count = static_cast<int64_t>(label_index_.size());
   *num_classes = classes_count;
   num_classes_ = classes_count;
@@ -298,7 +280,7 @@ Status ManifestOp::GetNumClasses(int64_t *num_classes) {
 
 Status ManifestOp::GetClassIndexing(std::vector<std::pair<std::string, std::vector<int32_t>>> *output_class_indexing) {
   if ((*output_class_indexing).empty()) {
-    RETURN_IF_NOT_OK(ParseManifestFile());
+    RETURN_IF_NOT_OK(PrepareData());
     RETURN_IF_NOT_OK(CountDatasetInfo());
     int32_t count = 0;
     for (const auto &label : label_index_) {

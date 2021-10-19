@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,13 +22,14 @@
 #include "backend/kernel_compiler/gpu/gpu_kernel.h"
 #include "backend/kernel_compiler/gpu/gpu_kernel_factory.h"
 #include "backend/kernel_compiler/gpu/cuda_impl/loss_with_reduction_impl.cuh"
+#include "backend/kernel_compiler/common_utils.h"
 
 namespace mindspore {
 namespace kernel {
 template <typename T>
 class KLDivLossGradGpuKernel : public GpuKernel {
  public:
-  KLDivLossGradGpuKernel() : input_size_(1), reduction_(1) {}
+  KLDivLossGradGpuKernel() : input_size_(1), reduction_(1), is_null_input_(false) {}
   ~KLDivLossGradGpuKernel() override = default;
 
   const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
@@ -37,6 +38,9 @@ class KLDivLossGradGpuKernel : public GpuKernel {
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
+    if (is_null_input_) {
+      return true;
+    }
     T *input_x = GetDeviceAddress<T>(inputs, 0);
     T *input_y = GetDeviceAddress<T>(inputs, 1);
     T *dloss = GetDeviceAddress<T>(inputs, 2);
@@ -48,15 +52,17 @@ class KLDivLossGradGpuKernel : public GpuKernel {
 
   bool Init(const CNodePtr &kernel_node) override {
     auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    is_null_input_ = CHECK_NULL_INPUT(input_shape);
+    if (is_null_input_) {
+      MS_LOG(WARNING) << "For 'KlDivLossGradGpuKernel', input is null.";
+      InitSizeLists();
+      return true;
+    }
     for (size_t i = 0; i < input_shape.size(); i++) {
       input_size_ *= input_shape[i];
     }
     string reduction = GetAttr<string>(kernel_node, "reduction");
-    if (reduction == "none") {
-      reduction_ = 0;
-    } else if (reduction == "sum") {
-      reduction_ = 2;
-    }
+    reduction_ = GetReductionInt(reduction);
     InitSizeLists();
     return true;
   }
@@ -77,6 +83,7 @@ class KLDivLossGradGpuKernel : public GpuKernel {
  private:
   size_t input_size_;
   int reduction_;
+  bool is_null_input_;
 
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;

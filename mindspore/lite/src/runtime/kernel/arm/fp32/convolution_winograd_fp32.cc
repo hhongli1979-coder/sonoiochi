@@ -56,7 +56,7 @@ int ConvolutionWinogradCPUKernel::InitTmpBuffer() {
   }
 
   tmp_data_ = reinterpret_cast<float *>(
-    ctx_->allocator->Malloc(thread_count_ * C4NUM * input_unit_ * input_unit_ * sizeof(float)));
+    ctx_->allocator->Malloc(thread_count_ * tmp_data_tile_ * input_unit_ * input_unit_ * sizeof(float)));
   if (tmp_data_ == nullptr) {
     MS_LOG(ERROR) << "malloc tmp_data_ failed.";
     return RET_MEMORY_FAILED;
@@ -90,14 +90,16 @@ int ConvolutionWinogradCPUKernel::ConfigInputOutput() {
   return RET_OK;
 }
 
-int ConvolutionWinogradCPUKernel::Init() {
+int ConvolutionWinogradCPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
   tile_num_ = C12NUM;
 #ifdef ENABLE_AVX
   oc_block_ = C16NUM;
+  tmp_data_tile_ = C8NUM;
 #else
   oc_block_ = C8NUM;
+  tmp_data_tile_ = C4NUM;
 #endif
   kernel_unit_ = conv_param_->kernel_h_;
   input_unit_ = output_unit_ + kernel_unit_ - 1;
@@ -126,7 +128,7 @@ int ConvolutionWinogradCPUKernel::ReSize() {
     MS_LOG(ERROR) << "Resize is invalid.";
     return ret;
   }
-  ret = ConvolutionBaseCPUKernel::Init();
+  ret = ConvolutionBaseCPUKernel::Prepare();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "conv base init failed.";
     return ret;
@@ -143,10 +145,10 @@ int ConvolutionWinogradCPUKernel::ReSize() {
 int ConvolutionWinogradCPUKernel::RunImpl(int task_id) {
   auto input_tensor = in_tensors_.at(kInputIndex);
   CHECK_NULL_RETURN(input_tensor);
-  auto ori_input_data = reinterpret_cast<float *>(input_tensor->data_c());
+  auto ori_input_data = reinterpret_cast<float *>(input_tensor->data());
   CHECK_NULL_RETURN(ori_input_data);
   CHECK_NULL_RETURN(out_tensors_.front());
-  auto output_data = reinterpret_cast<float *>(out_tensors_.front()->data_c());
+  auto output_data = reinterpret_cast<float *>(out_tensors_.front()->data());
   CHECK_NULL_RETURN(output_data);
   ConvWinogardFp32(ori_input_data, reinterpret_cast<float *>(packed_weight_),
                    reinterpret_cast<const float *>(bias_data_), output_data, tmp_buffer_address_list_, task_id,
@@ -244,7 +246,7 @@ int ConvolutionWinogradCPUKernel::MallocWeightBiasData() {
 
 void ConvolutionWinogradCPUKernel::PackWeight() {
   auto weight_tensor = in_tensors_.at(kWeightIndex);
-  void *origin_weight = (op_parameter_->is_train_session_) ? weight_tensor->data_c() : origin_weight_;
+  void *origin_weight = (op_parameter_->is_train_session_) ? weight_tensor->data() : origin_weight_;
   MS_ASSERT(origin_weight != nullptr);
   WinogradFilterTransform(reinterpret_cast<float *>(origin_weight), matrix_g_, matrix_gt_, oc_block_);
 }

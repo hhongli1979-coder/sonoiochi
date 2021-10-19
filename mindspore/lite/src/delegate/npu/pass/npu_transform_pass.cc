@@ -25,7 +25,7 @@ namespace mindspore {
 std::set<mindspore::schema::PrimitiveType> nchw_nodes = {
   schema::PrimitiveType_Conv2DFusion,  schema::PrimitiveType_Conv2dTransposeFusion, schema::PrimitiveType_Resize,
   schema::PrimitiveType_MaxPoolFusion, schema::PrimitiveType_AvgPoolFusion,         schema::PrimitiveType_ScaleFusion,
-  schema::PrimitiveType_CropAndResize};
+  schema::PrimitiveType_CropAndResize, schema::PrimitiveType_InstanceNorm};
 
 int NPUTransformPass::InsertPreNodes(NPUOp *op, std::vector<NPUOp *> *trans_ops) {
   bool is_input_op = op->in_ops().empty();
@@ -171,7 +171,7 @@ int NPUTransformPass::Run(NPUGraph *subgraph) {
       i++;
       continue;
     }
-    if (op->type() == schema::PrimitiveType_Resize && op->inputs()[0].Shape()[1] > op->outputs()[0].Shape()[1]) {
+    if (op->type() == schema::PrimitiveType_InstanceNorm && op->inputs().front().format() == mindspore::Format::NCHW) {
       i++;
       continue;
     }

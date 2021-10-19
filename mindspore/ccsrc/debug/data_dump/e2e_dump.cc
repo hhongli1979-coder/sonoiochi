@@ -28,6 +28,7 @@
 #include "utils/ms_context.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "utils/config_manager.h"
+#include "utils/file_utils.h"
 #ifdef ENABLE_DEBUGGER
 #include "debug/debug_services.h"
 #include "debug/tensor_load.h"
@@ -174,16 +175,13 @@ void E2eDump::DumpInputImpl(const CNodePtr &node, bool trans_flag, const std::st
     auto addr = AnfAlgo::GetOutputAddr(input, index);
     MS_EXCEPTION_IF_NULL(addr);
 
-    std::string tensor_name;
-    size_t slot;
+    std::string tensor_name = GetKernelNodeName(node);
+    size_t slot = j;
     if (IsDeviceTargetGPU()) {
       auto input_kernel = node->input(j + 1);
       std::string input_kernel_name = GetKernelNodeName(input_kernel);
       tensor_name = input_kernel_name;
       slot = 0;
-    } else {
-      tensor_name = GetKernelNodeName(node);
-      slot = j;
     }
     ShapeVector int_shapes;
     GetDumpIntShape(input, index, NOT_NULL(&int_shapes), trans_flag);
@@ -196,6 +194,7 @@ void E2eDump::DumpInputImpl(const CNodePtr &node, bool trans_flag, const std::st
     uint32_t stream_id = 0;
     std::string file_path = dump_path + '/' + op_type + '.' + op_name + '.' + std::to_string(task_id) + '.' +
                             std::to_string(stream_id) + '.' + std::to_string(timestamp) + ".input." + std::to_string(j);
+    MS_EXCEPTION_IF_NULL(addr);
     if (IsDeviceTargetGPU()) {
       DumpGPUMemToFile(file_path, tensor_name, *addr, int_shapes, type, device_type, trans_flag, slot, debugger);
     } else {
@@ -214,6 +213,7 @@ void E2eDump::DumpSingleAnfNode(const AnfNodePtr &anf_node, const size_t output_
   std::string node_name = GetKernelNodeName(anf_node);
   std::string dump_name = node_name;
   if (anf_node->isa<ValueNode>()) {
+    MS_EXCEPTION_IF_NULL(const_map);
     auto iter = const_map->find(node_name);
     if (iter == const_map->end()) {
       return;
@@ -272,40 +272,45 @@ void E2eDump::DumpParametersAndConst(const session::KernelGraph *graph, const st
   }
 }
 
+void E2eDump::UpdateIterDumpSetup(const session::KernelGraph *graph, bool sink_mode) {
+  uint32_t graph_id = graph->graph_id();
+  auto &dump_json_parser = DumpJsonParser::GetInstance();
+  if (IsDeviceTargetGPU()) {
+    if (starting_graph_id == INT32_MAX) {
+      starting_graph_id = graph_id;
+    } else if (starting_graph_id == graph_id && !MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
+      // Update dump iter for mindrt runtime is done using UpdateIterGPUDump().
+      // Update dump iter for GPU old runtime.
+      dump_json_parser.UpdateDumpIter();
+    }
+    return;
+  }
+  // If device target is Ascend
+  if (sink_mode && graph->IsDatasetGraph()) {
+    MS_LOG(INFO) << "No need to update iteration for dataset graph.";
+    return;
+  }
+  if (starting_graph_id == INT32_MAX) {
+    // Identify the first graph id and not increasing dump iter for the first iteration (initial dump iter = 0).
+    starting_graph_id = graph_id;
+  } else {
+    // In multi network scripts, dump iter is equal to the number of networks that have been run so far.
+    dump_json_parser.UpdateDumpIter();
+  }
+}
+
 void E2eDump::DumpSetup(const session::KernelGraph *graph, uint32_t rank_id) {
   auto &dump_json_parser = DumpJsonParser::GetInstance();
-  uint32_t cur_iter = dump_json_parser.cur_dump_iter();
-  uint32_t graph_id = graph->graph_id();
   bool sink_mode = (ConfigManager::GetInstance().dataset_mode() || E2eDump::isDatasetGraph(graph));
 
   if (dump_json_parser.async_dump_enabled() || dump_json_parser.e2e_dump_enabled()) {
-    if (starting_graph_id == INT32_MAX) {
-      starting_graph_id = graph_id;
-    } else if (starting_graph_id == graph_id) {
-      dump_json_parser.UpdateDumpIter();
-    }
-    MS_LOG(DEBUG) << "sink_mode = " << sink_mode;
+    UpdateIterDumpSetup(graph, sink_mode);
   }
+}
 
-  if (dump_json_parser.async_dump_enabled() && dump_json_parser.IsDumpIter(cur_iter) && !sink_mode) {
-    auto zero_dir_dump_path =
-      dump_json_parser.path() + "/rank_" + std::to_string(rank_id) + "/_/" + std::to_string(graph->graph_id()) + "/0";
-
-    auto root_cur_iter_dump_path = dump_json_parser.path() + "/rank_" + std::to_string(rank_id) + "/" +
-                                   dump_json_parser.net_name() + "/" + std::to_string(graph->graph_id());
-
-    auto cur_iter_dump_path = root_cur_iter_dump_path + "/" + std::to_string(cur_iter);
-
-    MS_LOG(INFO) << "zero_dir_dump_path: " << zero_dir_dump_path;
-    MS_LOG(INFO) << "root_cur_iter_dump_path: " << root_cur_iter_dump_path;
-    MS_LOG(INFO) << "cur_iter_dump_path: " << cur_iter_dump_path;
-
-    // create cur_iter_dump_path dirs
-    bool status = Common::CreateNotExistDirs(root_cur_iter_dump_path);
-    if (!status) {
-      MS_LOG(EXCEPTION) << "Failed at CreateNotExistDirs for " << root_cur_iter_dump_path;
-      return;
-    }
+void E2eDump::UpdateIterGPUDump() {
+  if (starting_graph_id != INT32_MAX) {
+    DumpJsonParser::GetInstance().UpdateDumpIter();
   }
 }
 
@@ -314,7 +319,6 @@ void E2eDump::DumpData(const session::KernelGraph *graph, uint32_t rank_id, cons
   bool success = false;
   auto &dump_json_parser = DumpJsonParser::GetInstance();
   uint32_t graph_id = graph->graph_id();
-  bool sink_mode = (ConfigManager::GetInstance().dataset_mode() || E2eDump::isDatasetGraph(graph));
 
   if (dump_json_parser.GetIterDumpFlag()) {
     MS_LOG(INFO) << "Start e2e dump. Current iteration is " << dump_json_parser.cur_dump_iter();
@@ -325,64 +329,12 @@ void E2eDump::DumpData(const session::KernelGraph *graph, uint32_t rank_id, cons
     DumpOutput(graph, dump_path, debugger);
     DumpParametersAndConst(graph, dump_path, debugger);
     success = true;
-  } else if (dump_json_parser.async_dump_enabled() && !sink_mode) {
-    uint32_t current_iter = dump_json_parser.cur_dump_iter();
-
-    auto zero_dir_dump_path =
-      dump_json_parser.path() + "/rank_" + std::to_string(rank_id) + "/_/" + std::to_string(graph->graph_id()) + "/0";
-
-    auto cur_iter_dump_path = dump_json_parser.path() + "/rank_" + std::to_string(rank_id) + "/" +
-                              dump_json_parser.net_name() + "/" + std::to_string(graph->graph_id()) + "/" +
-                              std::to_string(current_iter);
-
-    MS_LOG(INFO) << "zero_dir_dump_path: " << zero_dir_dump_path;
-    MS_LOG(INFO) << "cur_iter_dump_path: " << cur_iter_dump_path;
-
-    if (dump_json_parser.IsDumpIter(current_iter)) {
-      // create actual dir for iteration in final dump dir
-      bool status = Common::CreateNotExistDirs(cur_iter_dump_path);
-      if (!status) {
-        MS_LOG(EXCEPTION) << "failed at CreateNotExistDirs for " << cur_iter_dump_path;
-      }
-
-      // test if zero_dir_dump_path exists (may not if there was
-      // no data dumped, for example for an overflow dump)
-      MS_LOG(INFO) << "Check " << zero_dir_dump_path << " exists.";
-      bool dir_exists = DumpDirExists(zero_dir_dump_path);
-      if (dir_exists) {
-        // move contents from active dump dir to final dump dir
-        MS_LOG(INFO) << "Move contents from " << zero_dir_dump_path << " to " << cur_iter_dump_path;
-        bool move_files = MoveDumpFiles(zero_dir_dump_path, cur_iter_dump_path);
-        if (!move_files) {
-          MS_LOG(INFO) << "Issue with moving contents.";
-        }
-      } else {
-        MS_LOG(INFO) << "active dump dir, not created yet";
-      }
-    } else {
-      // test if zero_dir_dump_path exists (may not if there was
-      // no data dumped, for example for an overflow dump)
-      MS_LOG(INFO) << "Check " << zero_dir_dump_path << " exists.";
-      bool dir_exists = DumpDirExists(zero_dir_dump_path);
-      if (dir_exists) {
-        // delete contents from active dump dir
-        MS_LOG(INFO) << "Delete contents from active dump dir " << zero_dir_dump_path;
-        bool delete_contents = DeleteDirContents(zero_dir_dump_path);
-        if (!delete_contents) {
-          MS_LOG(EXCEPTION) << "Ascend runtime has changed the dump dir structure!!!";
-        }
-      } else {
-        MS_LOG(INFO) << "active dump dir, not created yet";
-      }
-    }
-
-    success = true;
   }
 
   if (success) {
-    MS_LOG(DEBUG) << "Dump Data completed!";
+    MS_LOG(DEBUG) << "E2eDump Dump Data completed!";
   } else {
-    MS_LOG(DEBUG) << "Dump has not occurred!";
+    MS_LOG(DEBUG) << "E2eDump Dump has not occurred!";
   }
 }
 
@@ -417,12 +369,13 @@ bool E2eDump::isDatasetGraph(const session::KernelGraph *graph) {
   const auto &nodes = graph->execution_order();
   for (const auto &node : nodes) {
     auto node_name = AnfAlgo::GetCNodeName(node);
-    if (node_name == "GetNext" || node_name == "InitDataSetQueue") {
+    if (node_name == prim::kPrimGetNext->name() || node_name == prim::kPrimInitDataSetQueue->name()) {
       return true;
     }
   }
   return false;
 }
+
 bool E2eDump::DumpDirExists(const std::string &dump_path) {
   DIR *dir = opendir(dump_path.c_str());
   if (dir != nullptr) {
@@ -439,7 +392,7 @@ bool E2eDump::MoveDumpFiles(const std::string &first_dir, const std::string &sec
   DIR *d_handle = opendir(first_dir.c_str());
   struct dirent *next_file;
 
-  while ((next_file = readdir(d_handle)) != NULL) {
+  while ((next_file = readdir(d_handle)) != nullptr) {
     if (next_file->d_type != DT_REG) {
       continue;
     }
@@ -464,7 +417,7 @@ bool E2eDump::DeleteDirContents(const std::string &dir_path) {
   DIR *d_handle = opendir(dir_path.c_str());
   struct dirent *next_file;
 
-  while ((next_file = readdir(d_handle)) != NULL) {
+  while ((next_file = readdir(d_handle)) != nullptr) {
     if (next_file->d_type != DT_REG) {
       continue;
     }

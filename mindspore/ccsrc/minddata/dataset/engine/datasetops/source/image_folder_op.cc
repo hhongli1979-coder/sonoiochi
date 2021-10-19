@@ -15,12 +15,10 @@
  */
 #include "minddata/dataset/engine/datasetops/source/image_folder_op.h"
 #include <fstream>
-#include <unordered_set>
 #include "utils/ms_utils.h"
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/core/tensor_shape.h"
 #include "minddata/dataset/engine/datasetops/source/sampler/sequential_sampler.h"
-#include "minddata/dataset/engine/db_connector.h"
 #include "minddata/dataset/engine/execution_tree.h"
 
 namespace mindspore {
@@ -39,14 +37,13 @@ ImageFolderOp::ImageFolderOp(int32_t num_wkrs, std::string file_dir, int32_t que
       dirname_offset_(0) {
   folder_name_queue_ = std::make_unique<Queue<std::string>>(num_wkrs * queue_size);
   image_name_queue_ = std::make_unique<Queue<FolderImagesPair>>(num_wkrs * queue_size);
-  io_block_queues_.Init(num_workers_, queue_size);
 }
 
 // Master thread that pulls the prescan worker's results.
 // Keep collecting results until all prescan workers quit
 // Then consolidate 2 level shuffles together into 1 giant vector
 // calculate numRows then return
-Status ImageFolderOp::PrescanMasterEntry(const std::string &filedir) {
+Status ImageFolderOp::PrepareData() {
   std::vector<FolderImagesPair> v;
   int64_t cnt = 0;
   while (cnt != num_workers_) {  // count number of end signals
@@ -72,9 +69,9 @@ Status ImageFolderOp::PrescanMasterEntry(const std::string &filedir) {
   image_label_pairs_.shrink_to_fit();
   num_rows_ = image_label_pairs_.size();
   if (num_rows_ == 0) {
-    RETURN_STATUS_UNEXPECTED(
-      "Invalid data, data file may not be suitable to read with ImageFolderDataset API. Check file path: " +
-      folder_path_);
+    RETURN_STATUS_UNEXPECTED("Invalid data, " + DatasetName(true) +
+                             "Dataset API can't read the data file (interface mismatch or no data found). Check " +
+                             DatasetName() + " file path: " + folder_path_);
   }
   // free memory of two queues used for pre-scan
   folder_name_queue_->Reset();
@@ -84,20 +81,20 @@ Status ImageFolderOp::PrescanMasterEntry(const std::string &filedir) {
 
 // Load 1 TensorRow (image,label) using 1 ImageLabelPair. 1 function call produces 1 TensorTow
 Status ImageFolderOp::LoadTensorRow(row_id_type row_id, TensorRow *trow) {
-  ImageLabelPair pairPtr = image_label_pairs_[row_id];
+  ImageLabelPair pair_ptr = image_label_pairs_[row_id];
   std::shared_ptr<Tensor> image, label;
-  RETURN_IF_NOT_OK(Tensor::CreateScalar(pairPtr->second, &label));
-  RETURN_IF_NOT_OK(Tensor::CreateFromFile(folder_path_ + (pairPtr->first), &image));
+  RETURN_IF_NOT_OK(Tensor::CreateScalar(pair_ptr->second, &label));
+  RETURN_IF_NOT_OK(Tensor::CreateFromFile(folder_path_ + (pair_ptr->first), &image));
 
   if (decode_ == true) {
     Status rc = Decode(image, &image);
     if (rc.IsError()) {
-      std::string err = "Invalid data, failed to decode image: " + folder_path_ + (pairPtr->first);
+      std::string err = "Invalid data, failed to decode image: " + folder_path_ + (pair_ptr->first);
       RETURN_STATUS_UNEXPECTED(err);
     }
   }
   (*trow) = TensorRow(row_id, {std::move(image), std::move(label)});
-  trow->setPath({folder_path_ + (pairPtr->first), std::string("")});
+  trow->setPath({folder_path_ + (pair_ptr->first), std::string("")});
   return Status::OK();
 }
 
@@ -111,8 +108,8 @@ void ImageFolderOp::Print(std::ostream &out, bool show_all) const {
     // Call the super class for displaying any common detailed info
     ParallelOp::Print(out, show_all);
     // Then show any custom derived-internal stuff
-    out << "\nNumber of rows:" << num_rows_ << "\nImageFolder directory: " << folder_path_
-        << "\nDecode: " << (decode_ ? "yes" : "no") << "\n\n";
+    out << "\nNumber of rows:" << num_rows_ << "\n"
+        << DatasetName(true) << " directory: " << folder_path_ << "\nDecode: " << (decode_ ? "yes" : "no") << "\n\n";
   }
 }
 
@@ -120,10 +117,12 @@ void ImageFolderOp::Print(std::ostream &out, bool show_all) const {
 Status ImageFolderOp::GetClassIds(std::map<int32_t, std::vector<int64_t>> *cls_ids) const {
   if (cls_ids == nullptr || !cls_ids->empty() || image_label_pairs_.empty()) {
     if (image_label_pairs_.empty()) {
-      RETURN_STATUS_UNEXPECTED("No images found in dataset, try iterate dataset to check if read images success.");
+      RETURN_STATUS_UNEXPECTED("Invalid data, " + DatasetName(true) +
+                               "Dataset API can't read the data file(interface mismatch or no data found). Check " +
+                               DatasetName() + " file path: " + folder_path_);
     } else {
       RETURN_STATUS_UNEXPECTED(
-        "Map containing image-index pair is nullptr or has been set in other place,"
+        "[Internal ERROR], Map containing image-index pair is nullptr or has been set in other place,"
         "it must be empty before using GetClassIds.");
     }
   }
@@ -153,15 +152,15 @@ Status ImageFolderOp::PrescanWorkerEntry(int32_t worker_id) {
     Path folder(folder_path_ + folder_name);
     std::shared_ptr<Path::DirIterator> dirItr = Path::DirIterator::OpenDirectory(&folder);
     if (folder.Exists() == false || dirItr == nullptr) {
-      RETURN_STATUS_UNEXPECTED("Invalid file, failed to open folder: " + folder_name);
+      RETURN_STATUS_UNEXPECTED("Invalid file, failed to open " + DatasetName() + ": " + folder_name);
     }
     std::set<std::string> imgs;  // use this for ordering
     while (dirItr->HasNext()) {
       Path file = dirItr->Next();
       if (extensions_.empty() || extensions_.find(file.Extension()) != extensions_.end()) {
-        (void)imgs.insert(file.toString().substr(dirname_offset_));
+        (void)imgs.insert(file.ToString().substr(dirname_offset_));
       } else {
-        MS_LOG(WARNING) << "Image folder operator unsupported file found: " << file.toString()
+        MS_LOG(WARNING) << DatasetName(true) << " operator unsupported file found: " << file.ToString()
                         << ", extension: " << file.Extension() << ".";
       }
     }
@@ -186,8 +185,8 @@ Status ImageFolderOp::RecursiveWalkFolder(Path *dir) {
     Path subdir = dir_itr->Next();
     if (subdir.IsDirectory()) {
       if (class_index_.empty() ||
-          class_index_.find(subdir.toString().substr(dirname_offset_ + 1)) != class_index_.end()) {
-        RETURN_IF_NOT_OK(folder_name_queue_->EmplaceBack(subdir.toString().substr(dirname_offset_)));
+          class_index_.find(subdir.ToString().substr(dirname_offset_ + 1)) != class_index_.end()) {
+        RETURN_IF_NOT_OK(folder_name_queue_->EmplaceBack(subdir.ToString().substr(dirname_offset_)));
       }
       if (recursive_ == true) {
         MS_LOG(ERROR) << "RecursiveWalkFolder(&subdir) functionality is disabled permanently. No recursive walk of "
@@ -203,7 +202,7 @@ Status ImageFolderOp::StartAsyncWalk() {
   TaskManager::FindMe()->Post();
   Path dir(folder_path_);
   if (dir.Exists() == false || dir.IsDirectory() == false) {
-    RETURN_STATUS_UNEXPECTED("Invalid parameter, failed to open image folder: " + folder_path_);
+    RETURN_STATUS_UNEXPECTED("Invalid file, failed to open " + DatasetName() + ": " + folder_path_);
   }
   dirname_offset_ = folder_path_.length();
   RETURN_IF_NOT_OK(RecursiveWalkFolder(&dir));
@@ -215,28 +214,21 @@ Status ImageFolderOp::StartAsyncWalk() {
   return Status::OK();
 }
 
-Status ImageFolderOp::LaunchThreadsAndInitOp() {
-  RETURN_UNEXPECTED_IF_NULL(tree_);
-  // Registers QueueList and individual Queues for interrupt services
-  RETURN_IF_NOT_OK(io_block_queues_.Register(tree_->AllTasks()));
+Status ImageFolderOp::RegisterAndLaunchThreads() {
+  RETURN_IF_NOT_OK(ParallelOp::RegisterAndLaunchThreads());
   RETURN_IF_NOT_OK(folder_name_queue_->Register(tree_->AllTasks()));
   RETURN_IF_NOT_OK(image_name_queue_->Register(tree_->AllTasks()));
-  RETURN_IF_NOT_OK(wait_for_workers_post_.Register(tree_->AllTasks()));
+
   // The following code launch 3 threads group
   // 1) A thread that walks all folders and push the folder names to a util:Queue folder_name_queue_.
   // 2) Workers that pull foldername from folder_name_queue_, walk it and return the sorted images to image_name_queue
   // 3) Launch main workers that load TensorRows by reading all images
-  RETURN_IF_NOT_OK(
-    tree_->AllTasks()->CreateAsyncTask("walk dir", std::bind(&ImageFolderOp::StartAsyncWalk, this), nullptr, id()));
+  RETURN_IF_NOT_OK(tree_->AllTasks()->CreateAsyncTask(Name() + "::WalkDir",
+                                                      std::bind(&ImageFolderOp::StartAsyncWalk, this), nullptr, id()));
   RETURN_IF_NOT_OK(tree_->LaunchWorkers(num_workers_,
                                         std::bind(&ImageFolderOp::PrescanWorkerEntry, this, std::placeholders::_1),
                                         Name() + "::PrescanWorkerEntry", id()));
-  RETURN_IF_NOT_OK(tree_->LaunchWorkers(
-    num_workers_, std::bind(&ImageFolderOp::WorkerEntry, this, std::placeholders::_1), Name() + "::WorkerEntry", id()));
-  TaskManager::FindMe()->Post();
-  // The order of the following 2 functions must not be changed!
-  RETURN_IF_NOT_OK(this->PrescanMasterEntry(folder_path_));  // Master thread of pre-scan workers, blocking
-  RETURN_IF_NOT_OK(this->InitSampler());                     // pass numRows to Sampler
+
   return Status::OK();
 }
 
@@ -246,7 +238,7 @@ Status ImageFolderOp::CountRowsAndClasses(const std::string &path, const std::se
   std::string err_msg = "";
   int64_t row_cnt = 0;
   err_msg += (dir.Exists() == false || dir.IsDirectory() == false)
-               ? "Invalid parameter, image folder path is invalid or not set, path: " + path
+               ? "Invalid parameter, input path is invalid or not set, path: " + path
                : "";
   err_msg +=
     (num_classes == nullptr && num_rows == nullptr) ? "Invalid parameter, num_class and num_rows are null.\n" : "";
@@ -259,7 +251,7 @@ Status ImageFolderOp::CountRowsAndClasses(const std::string &path, const std::se
   while (dir_itr->HasNext()) {
     Path subdir = dir_itr->Next();
     if (subdir.IsDirectory()) {
-      folder_paths.push(subdir.toString());
+      folder_paths.push(subdir.ToString());
       if (!class_index.empty()) folder_names.insert(subdir.Basename());
     }
   }
@@ -270,7 +262,7 @@ Status ImageFolderOp::CountRowsAndClasses(const std::string &path, const std::se
     } else {
       for (const auto &p : class_index) {
         CHECK_FAIL_RETURN_UNEXPECTED(folder_names.find(p.first) != folder_names.end(),
-                                     "folder: " + p.first + " doesn't exist in " + path + " .");
+                                     "Invalid parameter, folder: " + p.first + " doesn't exist in " + path + " .");
       }
       (*num_classes) = class_index.size();
     }
@@ -281,7 +273,7 @@ Status ImageFolderOp::CountRowsAndClasses(const std::string &path, const std::se
     Path subdir(folder_paths.front());
     dir_itr = Path::DirIterator::OpenDirectory(&subdir);
     if (subdir.Exists() == false || dir_itr == nullptr) {
-      RETURN_STATUS_UNEXPECTED("Invalid file, failed to open folder: " + subdir.toString());
+      RETURN_STATUS_UNEXPECTED("Invalid file, failed to open folder: " + subdir.ToString());
     }
     while (dir_itr->HasNext()) {
       if (exts.empty() || exts.find(subdir.Extension()) != exts.end()) {
@@ -316,5 +308,6 @@ Status ImageFolderOp::GetNumClasses(int64_t *num_classes) {
   num_classes_ = *num_classes;
   return Status::OK();
 }
+
 }  // namespace dataset
 }  // namespace mindspore

@@ -80,7 +80,7 @@ std::string SupportedTypeList(const CNodePtr &kernel_node) {
   std::string op_name = AnfAlgo::GetCNodeName(kernel_node);
   auto op_info_ptr = mindspore::kernel::OpLib::FindOp(op_name, kernel::OpImplyType::kAKG);
   if (op_info_ptr == nullptr) {
-    MS_LOG(EXCEPTION) << "Unsupported op [" << op_name << "]";
+    MS_LOG(EXCEPTION) << "Unsupported op [" << op_name << "] on GPU";
   }
   (void)ParseMetadata(kernel_node, op_info_ptr, kernel::Processor::CUDA, &kernel_info_list);
   for (size_t i = 0; i < kernel_info_list.size(); i++) {
@@ -135,7 +135,41 @@ bool SelectAkgKernel(const CNodePtr &kernel_node, const std::shared_ptr<KernelBu
                              return CheckKernelInfo(alternative_kernel_info, selected_kernel_info);
                            });
   if (!match) {
-    MS_LOG(ERROR) << "Not find op[" << op_name << "] in akg";
+    MS_LOG(ERROR) << "Not find op[" << op_name << "] which both match data type and format in akg";
+    return false;
+  }
+  return true;
+}
+
+bool SelectCustomKernel(const CNodePtr &kernel_node, const std::shared_ptr<KernelBuildInfo> &selected_kernel_info,
+                        KernelType *kernel_type) {
+  MS_EXCEPTION_IF_NULL(kernel_node);
+  MS_EXCEPTION_IF_NULL(selected_kernel_info);
+  MS_EXCEPTION_IF_NULL(kernel_type);
+  std::vector<std::shared_ptr<KernelBuildInfo>> kernel_info_list;
+  std::string op_name = AnfAlgo::GetCNodeName(kernel_node);
+  auto op_info_ptr = mindspore::kernel::OpLib::FindOp(op_name, kernel::OpImplyType::kGPU);
+  if (op_info_ptr == nullptr) {
+    op_info_ptr = mindspore::kernel::OpLib::FindOp(op_name, kernel::OpImplyType::kAKG);
+    *kernel_type = AKG_KERNEL;
+  }
+  if (op_info_ptr == nullptr) {
+    MS_LOG(ERROR) << "Not find operator information for op[" << op_name << "]";
+    return false;
+  }
+  if (!ParseMetadata(kernel_node, op_info_ptr, kernel::Processor::CUDA, &kernel_info_list)) {
+    MS_LOG(EXCEPTION) << "Parsed metadata of op[" << op_name << "] failed.";
+  }
+  if (kernel_info_list.empty()) {
+    MS_LOG(EXCEPTION) << "Not find valid metadata of op[" << op_name << "].";
+  }
+
+  bool match = std::any_of(kernel_info_list.begin(), kernel_info_list.end(),
+                           [&](const std::shared_ptr<KernelBuildInfo> &alternative_kernel_info) {
+                             return CheckKernelInfo(alternative_kernel_info, selected_kernel_info);
+                           });
+  if (!match) {
+    MS_LOG(ERROR) << "Not find op[" << op_name << "] which both match data type and format.";
     return false;
   }
   return true;
@@ -171,7 +205,6 @@ void SetTensorDeviceInfo(const kernel::KernelBuildInfo &selected_kernel_info, co
       std::vector<std::string> output_format = {selected_kernel_info.GetInputFormat(input_index)};
       builder->SetOutputsFormat(output_format);
       auto reduce_flag = kernel::GpuKernelFactory::GetInstance().reduce_flag_;
-      kernel::GpuKernelFactory::GetInstance().reduce_flag_.first.clear();
       std::vector<TypeId> output_type;
       if (std::find(reduce_flag.first.begin(), reduce_flag.first.end(), input_index) != reduce_flag.first.end()) {
         output_type = {reduce_flag.second};
@@ -182,6 +215,7 @@ void SetTensorDeviceInfo(const kernel::KernelBuildInfo &selected_kernel_info, co
       AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), real_input_node.get());
     }
   }
+  kernel::GpuKernelFactory::GetInstance().reduce_flag_.first.clear();
 }
 
 void TransformFormatPosition(std::vector<size_t> *format_position, size_t position_num) {
@@ -428,7 +462,10 @@ void SetKernelInfo(const CNodePtr &kernel_node, KernelType kernel_type) {
   builder->SetOutputsFormat(outputs_format);
   builder->SetOutputsDeviceType(outputs_type);
   bool result = false;
-  if (kernel_type == UNKNOWN_KERNEL_TYPE) {
+  if (IsPrimitiveCNode(kernel_node, prim::kPrimCustom)) {
+    // Custom op select kernel from OpLib
+    result = SelectCustomKernel(kernel_node, builder->Build(), &kernel_type);
+  } else if (kernel_type == UNKNOWN_KERNEL_TYPE) {
     result =
       kernel::GpuKernelFactory::GetInstance().SearchRegistered(AnfAlgo::GetCNodeName(kernel_node), builder->Build());
     if (!result) {

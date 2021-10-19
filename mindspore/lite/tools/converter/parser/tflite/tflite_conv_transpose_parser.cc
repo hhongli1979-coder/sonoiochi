@@ -23,8 +23,10 @@
 namespace mindspore {
 namespace lite {
 ops::PrimitiveC *TfliteDeConvParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                           const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                                            const std::unique_ptr<tflite::ModelT> &tflite_model) {
   MS_CHECK_TRUE_RET(tflite_op != nullptr, nullptr);
+  MS_CHECK_TRUE_RET(tflite_subgraph != nullptr, nullptr);
   MS_CHECK_TRUE_RET(tflite_model != nullptr, nullptr);
   auto prim = std::make_unique<ops::Conv2dTransposeFusion>();
   MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
@@ -36,11 +38,6 @@ ops::PrimitiveC *TfliteDeConvParser::Parse(const std::unique_ptr<tflite::Operato
   prim->set_dilation({1, 1});
   prim->set_output_paddings({0, 0});
 
-  const auto &tflite_subgraph = tflite_model->subgraphs.front();
-  if (tflite_subgraph == nullptr) {
-    MS_LOG(ERROR) << "tflite_subgraph is nullptr";
-    return nullptr;
-  }
   const auto &tflite_attr = tflite_op->builtin_options.AsTransposeConvOptions();
   if (tflite_attr == nullptr) {
     MS_LOG(ERROR) << "get deconv attr failed";
@@ -51,12 +48,20 @@ ops::PrimitiveC *TfliteDeConvParser::Parse(const std::unique_ptr<tflite::Operato
   prim->set_pad_mode(padMode);
 
   // get weight tensor
+  if (tflite_op->inputs.size() < FOURTH_INPUT) {
+    MS_LOG(ERROR) << "the tflite_op shape is illegal";
+    return nullptr;
+  }
   const auto &weight_tensor = tflite_subgraph->tensors.at(tflite_op->inputs.at(1));
   if (weight_tensor == nullptr) {
     MS_LOG(ERROR) << "the weight tensor is null";
     return nullptr;
   }
   auto weight_shape = weight_tensor->shape;
+  if (weight_shape.empty() || weight_shape.size() < FIFTH_INPUT) {
+    MS_LOG(ERROR) << "the weight shape is illegal";
+    return nullptr;
+  }
   prim->set_in_channel(weight_shape[3]);
   prim->set_out_channel(weight_shape[0]);
   prim->set_kernel_size({weight_shape[1], weight_shape[2]});

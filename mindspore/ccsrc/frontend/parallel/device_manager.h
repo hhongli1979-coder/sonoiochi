@@ -35,7 +35,7 @@
 
 namespace mindspore {
 namespace parallel {
-#define MAX_DEVICE_NUM 1024
+#define MAX_DEVICE_NUM 4096
 
 constexpr char HCCL_BACKEND[] = "hccl";
 constexpr char NCCL_BACKEND[] = "nccl";
@@ -80,6 +80,8 @@ class DeviceManager {
   int64_t rank_index_in_stage() const { return rank_index_in_stage_; }
   int64_t global_rank() const { return global_rank_; }
   std::string backend() const { return backend_; }
+  GroupManager group_manager() const { return gm_; }
+  void set_group_manager(const GroupManager &gm) { gm_ = gm; }
 
   void Clear();
   std::string world_group() const { return gm_.world_group(); }

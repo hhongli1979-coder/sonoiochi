@@ -45,59 +45,6 @@ using std::vector;
 using CNodeKey = void *;
 const uint32_t kInvalidStreamId = UINT32_MAX;
 const uint32_t kInvalidEventId = UINT32_MAX;
-class AscendResourceMng {
- public:
-  static AscendResourceMng &GetInstance() {
-    static AscendResourceMng instance;
-    return instance;
-  }
-
-  void ResetResource() {
-    cur_stream_num_ = 0;
-    cur_event_num_ = 0;
-  }
-  uint32_t ApplyNewStream() {
-    if (!cur_stream_num_) {
-      uint32_t cur_stream_id = cur_stream_num_;
-      cur_stream_num_++;
-      return cur_stream_id;
-    }
-    uint32_t cur_stream_id = cur_stream_num_;
-    cur_stream_num_++;
-    return cur_stream_id;
-  }
-  uint32_t ApplyNewEvent() {
-    if (!cur_event_num_) {
-      uint32_t cur_event_id = cur_event_num_;
-      cur_event_num_++;
-      return cur_event_id;
-    }
-    uint32_t cur_event_id = cur_event_num_;
-    cur_event_num_++;
-    return cur_event_id;
-  }
-
-  void DeleteEvent() {
-    if (!cur_event_num_) {
-      MS_LOG(WARNING) << "total event num is 0, no event to delete";
-    } else {
-      --cur_event_num_;
-    }
-  }
-  uint32_t get_cur_stream_num() { return cur_stream_num_; }
-  uint32_t GetCurAllocStreamId() {
-    if (!cur_stream_num_) {
-      MS_LOG(EXCEPTION) << "stream nums is 0, no stream id should be get";
-    }
-    return cur_stream_num_ - 1;
-  }
-  uint32_t get_cur_event_num() { return cur_event_num_; }
-
- private:
-  uint32_t cur_stream_num_{0};
-  uint32_t cur_event_num_{0};
-};
-
 enum StreamActiveKind { kInvalid = 0, kHead, kMiddle, kTail };
 class AscendStreamAssign {
  public:
@@ -151,6 +98,10 @@ class AscendStreamAssign {
   void InsertEventHcomDependHcom(const NotNull<KernelGraphPtr> &graph_ptr);
   void InsertEventBetweenHcom(const NotNull<KernelGraphPtr> &graph_ptr,
                               const std::vector<std::pair<uint32_t, vector<size_t>>> &hcom_index);
+  void InsertEventHcomDependHcomAtSameGroup(const NotNull<KernelGraphPtr> &graph_ptr,
+                                            std::pair<std::string, std::map<uint32_t, std::set<uint32_t>>> group_item);
+  std::vector<std::pair<uint32_t, vector<size_t>>> GetStreamIDHcomMap(std::vector<CNodePtr> cnode_ptr_list,
+                                                                      std::string group, size_t graph_id);
 
   void AdjustAtomicAddrCleanOrder(const NotNull<KernelGraphPtr> &graph_ptr);
   vector<CNodePtr> GetLastInputCnode(const NotNull<KernelGraphPtr> &graph_ptr, const CNodePtr &cur_cnode_ptr);

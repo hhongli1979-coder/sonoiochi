@@ -417,12 +417,12 @@ def test_cifar_usage():
     assert test_config("all") == 10000
     assert "usage is not within the valid set of ['train', 'test', 'all']" in test_config("invalid")
     assert "Argument usage with value ['list'] is not of type [<class 'str'>]" in test_config(["list"])
-    assert "data file may not suitable to read with Cifar10Dataset API" in test_config("test")
+    assert "Cifar10Dataset API can't read the data file (interface mismatch or no data found)" in test_config("test")
 
     # test the usage of CIFAR10
     assert test_config("test", False) == 10000
     assert test_config("all", False) == 10000
-    assert "data file may not suitable to read with Cifar100Dataset API" in test_config("train", False)
+    assert "Cifar100Dataset API can't read the data file" in test_config("train", False)
     assert "usage is not within the valid set of ['train', 'test', 'all']" in test_config("invalid", False)
 
     # change this directory to the folder that contains all cifar10 files
@@ -454,7 +454,7 @@ def test_cifar_exception_file_path():
         data = ds.Cifar10Dataset(DATA_DIR_10)
         data = data.map(operations=exception_func, input_columns=["image"], num_parallel_workers=1)
         num_rows = 0
-        for _ in data.create_dict_iterator():
+        for _ in data.create_dict_iterator(num_epochs=1):
             num_rows += 1
         assert False
     except RuntimeError as e:
@@ -464,7 +464,7 @@ def test_cifar_exception_file_path():
         data = ds.Cifar10Dataset(DATA_DIR_10)
         data = data.map(operations=exception_func, input_columns=["label"], num_parallel_workers=1)
         num_rows = 0
-        for _ in data.create_dict_iterator():
+        for _ in data.create_dict_iterator(num_epochs=1):
             num_rows += 1
         assert False
     except RuntimeError as e:
@@ -474,7 +474,7 @@ def test_cifar_exception_file_path():
         data = ds.Cifar100Dataset(DATA_DIR_100)
         data = data.map(operations=exception_func, input_columns=["image"], num_parallel_workers=1)
         num_rows = 0
-        for _ in data.create_dict_iterator():
+        for _ in data.create_dict_iterator(num_epochs=1):
             num_rows += 1
         assert False
     except RuntimeError as e:
@@ -484,7 +484,7 @@ def test_cifar_exception_file_path():
         data = ds.Cifar100Dataset(DATA_DIR_100)
         data = data.map(operations=exception_func, input_columns=["coarse_label"], num_parallel_workers=1)
         num_rows = 0
-        for _ in data.create_dict_iterator():
+        for _ in data.create_dict_iterator(num_epochs=1):
             num_rows += 1
         assert False
     except RuntimeError as e:
@@ -494,7 +494,7 @@ def test_cifar_exception_file_path():
         data = ds.Cifar100Dataset(DATA_DIR_100)
         data = data.map(operations=exception_func, input_columns=["fine_label"], num_parallel_workers=1)
         num_rows = 0
-        for _ in data.create_dict_iterator():
+        for _ in data.create_dict_iterator(num_epochs=1):
             num_rows += 1
         assert False
     except RuntimeError as e:

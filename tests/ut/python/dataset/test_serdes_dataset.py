@@ -22,7 +22,6 @@ import os
 import pytest
 
 import numpy as np
-from test_minddataset_sampler import add_and_remove_cv_file, get_data, CV_DIR_NAME, CV_FILE_NAME
 from util import config_get_set_num_parallel_workers, config_get_set_seed
 
 import mindspore.common.dtype as mstype
@@ -307,8 +306,9 @@ def test_serdes_zip_dataset(remove_json_files=True):
     assert filecmp.cmp('zip_dataset_pipeline.json', 'zip_dataset_pipeline_1.json')
 
     rows = 0
-    for d0, d3, d4 in zip(ds0.create_tuple_iterator(output_numpy=True), data3.create_tuple_iterator(output_numpy=True),
-                          data4.create_tuple_iterator(output_numpy=True)):
+    for d0, d3, d4 in zip(ds0.create_tuple_iterator(num_epochs=1, output_numpy=True),
+                          data3.create_tuple_iterator(num_epochs=1, output_numpy=True),
+                          data4.create_tuple_iterator(num_epochs=1, output_numpy=True)):
         num_cols = len(d0)
         offset = 0
         for t1 in d0:
@@ -382,19 +382,31 @@ def test_serdes_pyvision(remove_json_files=True):
     data_dir = ["../data/dataset/test_tf_file_3_images/train-0000-of-0001.data"]
     schema_file = "../data/dataset/test_tf_file_3_images/datasetSchema.json"
     data1 = ds.TFRecordDataset(data_dir, schema_file, columns_list=["image", "label"], shuffle=False)
-    transforms = [
+    transforms1 = [
         py_vision.Decode(),
         py_vision.CenterCrop([32, 32]),
         py_vision.ToTensor()
     ]
-    data1 = data1.map(operations=py.Compose(transforms), input_columns=["image"])
-    # Current python function derialization will be failed for pickle, so we disable this testcase
-    # as an exception testcase.
-    try:
-        util_check_serialize_deserialize_file(data1, "pyvision_dataset_pipeline", remove_json_files)
-        assert False
-    except RuntimeError as e:
-        assert "python operation is not yet supported" in str(e)
+    transforms2 = [
+        py_vision.RandomColorAdjust(),
+        py_vision.FiveCrop(1),
+        py_vision.Grayscale(),
+        py.OneHotOp(1)
+    ]
+    data1 = data1.map(operations=py.Compose(transforms1), input_columns=["image"])
+    data1 = data1.map(operations=py.RandomApply(transforms2), input_columns=["image"])
+    util_check_serialize_deserialize_file(data1, "pyvision_dataset_pipeline", remove_json_files)
+    data2 = ds.TFRecordDataset(data_dir, schema_file, columns_list=["image", "label"], shuffle=False)
+    data2 = data2.map(operations=(lambda x, y, z: (
+        np.array(x).flatten().reshape(10, 39),
+        np.array(y).flatten().reshape(10, 39),
+        np.array(z).flatten().reshape(10, 1)
+    )))
+    ds.serialize(data2, "pyvision_dataset_pipeline.json")
+    assert validate_jsonfile("pyvision_dataset_pipeline.json") is True
+
+    if remove_json_files:
+        delete_json_files()
 
 
 def test_serdes_uniform_augment(remove_json_files=True):
@@ -448,7 +460,7 @@ def test_serdes_exception():
     with pytest.raises(RuntimeError) as msg:
         data2 = ds.deserialize(input_dict=data1_json)
         ds.serialize(data2, "filter_dataset_fail.json")
-    assert "Filter operation is not supported" in str(msg)
+    assert "Invalid data, unsupported operation type: Filter" in str(msg)
     delete_json_files()
 
 
@@ -496,38 +508,6 @@ def delete_json_files():
         except IOError:
             logger.info("Error while deleting: {}".format(f))
 
-
-# Test save load minddataset
-def skip_test_minddataset(add_and_remove_cv_file=True):
-    """tutorial for cv minderdataset."""
-    columns_list = ["data", "file_name", "label"]
-    num_readers = 4
-    indices = [1, 2, 3, 5, 7]
-    sampler = ds.SubsetRandomSampler(indices)
-    data_set = ds.MindDataset(CV_FILE_NAME + "0", columns_list, num_readers,
-                              sampler=sampler)
-
-    # Serializing into python dictionary
-    ds1_dict = ds.serialize(data_set)
-    # Serializing into json object
-    ds1_json = json.dumps(ds1_dict, sort_keys=True)
-
-    # Reconstruct dataset pipeline from its serialized form
-    data_set = ds.deserialize(input_dict=ds1_dict)
-    ds2_dict = ds.serialize(data_set)
-    # Serializing into json object
-    ds2_json = json.dumps(ds2_dict, sort_keys=True)
-
-    assert ds1_json == ds2_json
-
-    _ = get_data(CV_DIR_NAME)
-    assert data_set.get_dataset_size() == 5
-    num_iter = 0
-    for _ in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
-        num_iter += 1
-    assert num_iter == 5
-
-
 if __name__ == '__main__':
     test_serdes_imagefolder_dataset()
     test_serdes_mnist_dataset()
@@ -542,4 +522,3 @@ if __name__ == '__main__':
     test_serdes_uniform_augment()
     skip_test_serdes_fill()
     test_serdes_exception()
-    skip_test_minddataset()

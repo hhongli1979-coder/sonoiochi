@@ -88,7 +88,7 @@ void TestNMSFp32::Init(const std::vector<int> &box_tensor_shape, float *box_data
   ASSERT_NE(creator_, nullptr);
   kernel_ = creator_(inputs_, outputs_, reinterpret_cast<OpParameter *>(&param_), &ctx_, desc_);
   ASSERT_NE(kernel_, nullptr);
-  auto ret = kernel_->Init();
+  auto ret = kernel_->Prepare();
   EXPECT_EQ(0, ret);
 }
 
@@ -113,7 +113,7 @@ TEST_F(TestNMSFp32, TestCase1) {
 
   std::vector<int32_t> expect{0, 0, 3, 0, 0, 0, 0, 0, 5};
   ASSERT_EQ(0,
-            CompareOutputData(reinterpret_cast<int32_t *>(out_tensor_.data_c()), expect.data(), output_size, err_tol_));
+            CompareOutputData(reinterpret_cast<int32_t *>(out_tensor_.data()), expect.data(), output_size, err_tol_));
 }
 
 }  // namespace mindspore

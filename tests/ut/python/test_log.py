@@ -29,10 +29,11 @@ def test_log_stdout():
     # print the logs without raising an exception.
     from mindspore import log as logger
     log_str = 'print informations'
-    logger.error("1 test log message info :%s", log_str)
-    logger.info("2 test log message info")
-    logger.warning("3 test log message warning")
+    logger.error("1 test log message error :%s", log_str)
+    logger.info("2 test log message info :%s", log_str)
+    logger.warning("3 test log message warning :%s", log_str)
     logger.debug("4 test log message debug:%s", log_str)
+    logger.exception("5 test log message exception :{}".format(log_str))
     # Clean up _global_logger to avoid affecting for next usecase
     _clear_logger(logger)
 
@@ -53,6 +54,7 @@ def test_log_setlevel():
     from mindspore import log as logger
     # logger_instance = logger._get_logger()
     # del logger_instance
+    _clear_logger(logger)
     loglevel = logger.get_level()
     log_str = 'print debug informations'
     logger.debug("5 test log message debug:%s", log_str)
@@ -165,7 +167,6 @@ def test_log_verify_envconfig():
     # path does not exist
     _rm_env_config()
     os.environ['GLOG_logtostderr'] = '0'
-    os.environ['GLOG_log_dir'] = '/test'
     verify_dict_4 = logger._get_env_config()
 
     # path is not configured
@@ -176,7 +177,6 @@ def test_log_verify_envconfig():
     # logger_maxBytes is not a number
     _rm_env_config()
     os.environ['GLOG_logtostderr'] = '0'
-    os.environ['GLOG_log_dir'] = '/tmp'
     os.environ['logger_maxBytes'] = 'test'
     os.environ['logger_backupCount'] = '10'
     verify_dict_6 = logger._get_env_config()
@@ -184,7 +184,6 @@ def test_log_verify_envconfig():
     # logger_maxBytes is a negative number
     _rm_env_config()
     os.environ['GLOG_logtostderr'] = '0'
-    os.environ['GLOG_log_dir'] = '/tmp'
     os.environ['logger_maxBytes'] = '-1'
     os.environ['logger_backupCount'] = '10'
     verify_dict_7 = logger._get_env_config()
@@ -192,7 +191,6 @@ def test_log_verify_envconfig():
     # logger_backupCount is not a number
     _rm_env_config()
     os.environ['GLOG_logtostderr'] = '0'
-    os.environ['GLOG_log_dir'] = '/tmp'
     os.environ['logger_maxBytes'] = '0'
     os.environ['logger_backupCount'] = 'test'
     verify_dict_8 = logger._get_env_config()
@@ -200,7 +198,6 @@ def test_log_verify_envconfig():
     # logger_backupCount is a negative number
     _rm_env_config()
     os.environ['GLOG_logtostderr'] = '0'
-    os.environ['GLOG_log_dir'] = '/tmp'
     os.environ['logger_maxBytes'] = '0'
     os.environ['logger_backupCount'] = '-1'
     verify_dict_9 = logger._get_env_config()
@@ -214,6 +211,8 @@ def test_log_verify_envconfig():
             logger._verify_config(verify_dict)
         except ValueError as ve:
             print(ve)
+            # avoid c++ glog error causing ut failed
+            os.environ['GLOG_log_dir'] = '/tmp/log/'
             assert True
         except TypeError as te:
             print(te)

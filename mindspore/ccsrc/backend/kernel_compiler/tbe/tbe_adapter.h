@@ -26,29 +26,23 @@
 #include "base/base.h"
 #include "backend/kernel_compiler/oplib/opinfo.h"
 #include "backend/kernel_compiler/kernel_fusion.h"
+#include "backend/session/anf_runtime_algorithm.h"
 // Note: This file is mainly used to adapt the ME front-end operator description and
 //       the TBE back-end operator implementation difference
 namespace mindspore {
 namespace kernel {
 enum kCreaterType : int { SINGLE_BUILD = 0, OP_SELECT_FORMAT, CHECK_SUPPORTED, OP_PRE_COMPILE };
 namespace tbe {
-const std::map<std::string, std::string> opTypeAdapter = {{"ReLUV2", "ReluV2"},
-                                                          {"ReLU6", "Relu6"},
-                                                          {"ReLU6Grad", "Relu6Grad"},
-                                                          {"ReLUGrad", "ReluGrad"},
-                                                          {"ReLU", "Relu"},
-                                                          {"Pad", "PadD"},
-                                                          {"Gather", "GatherV2"},
-                                                          {"SparseApplyFtrl", "SparseApplyFtrlD"},
-                                                          {"Concat", "ConcatD"},
-                                                          {"DepthwiseConv2dNative", "DepthwiseConv2D"},
-                                                          {"FastGeLU", "FastGelu"},
-                                                          {"FastGeLUGrad", "FastGeluGrad"},
-                                                          {"GeLU", "Gelu"},
-                                                          {"GeLUGrad", "GeluGrad"},
-                                                          {"PReLU", "PRelu"},
-                                                          {"PReLUGrad", "PReluGrad"},
-                                                          {"SeLU", "Selu"}};
+const std::map<std::string, std::string> opTypeAdapter = {
+  {"ReLUV2", "ReluV2"},       {"ReLU6", "Relu6"},
+  {"ReLU6Grad", "Relu6Grad"}, {"ReLUGrad", "ReluGrad"},
+  {"ReLU", "Relu"},           {"Pad", "PadD"},
+  {"Gather", "GatherV2"},     {"SparseApplyFtrl", "SparseApplyFtrlD"},
+  {"Concat", "ConcatD"},      {"DepthwiseConv2dNative", "DepthwiseConv2D"},
+  {"FastGeLU", "FastGelu"},   {"FastGeLUGrad", "FastGeluGrad"},
+  {"GeLU", "Gelu"},           {"GeLUGrad", "GeluGrad"},
+  {"PReLU", "PRelu"},         {"PReLUGrad", "PReluGrad"},
+  {"SeLU", "Selu"},           {"TransposeNOD", "Transpose"}};
 
 enum FusionDataType { kFusionNormal = 0, kFusionAddN, kFusionReLUGradV2, kFusionAdd };
 using FAttrsPass = void (*)(const AnfNodePtr &anf_node, const std::vector<std::shared_ptr<OpAttr>> &op_info_attrs,
@@ -60,9 +54,13 @@ class TbeAdapter {
   TbeAdapter() = default;
   ~TbeAdapter() = default;
   template <typename T>
-  static void InputOrderPass(const std::string &op_name, std::vector<T> const &inputs_list,
+  static void InputOrderPass(const std::shared_ptr<AnfNode> &anf_node, std::vector<T> const &inputs_list,
                              std::vector<T> *inputs_json) {
     MS_EXCEPTION_IF_NULL(inputs_json);
+    if (DynamicInputAdjusted(anf_node, inputs_list, inputs_json)) {
+      return;
+    }
+    auto op_name = AnfAlgo::GetCNodeName(anf_node);
     if (input_order_adjusted_ops_.find(op_name) == input_order_adjusted_ops_.end()) {
       (void)std::copy(inputs_list.begin(), inputs_list.end(), std::back_inserter((*inputs_json)));
     } else {
@@ -95,20 +93,37 @@ class TbeAdapter {
     }
   }
 
-  // TODO(xxx): delete
-  //  FusionInputOrderPass/InputOrderPass/FusionDataOrderPass/GenTopKV2IndicesTensorInfo/GetNodeFusionType
-  static void FusionInputOrderPass(const std::string &op_name, const std::vector<nlohmann::json> &inputs_list,
-                                   std::vector<nlohmann::json> *inputs_json);
-  static void InputOrderPass(const std::string &op_name, std::vector<std::vector<nlohmann::json>> const &inputs_list,
-                             nlohmann::json *inputs_json);
-  static void FusionDataOrderPass(const std::string &op_name, const std::vector<AnfNodePtr> &data_layer,
-                                  std::vector<AnfNodePtr> *reorder_data_layer);
-  static void GenTopKV2IndicesTensorInfo(const std::shared_ptr<AnfNode> &anf_node, size_t real_input_index,
-                                         std::vector<nlohmann::json> *input_list, kCreaterType creater_type);
-  static std::string GetNodeFusionType(const mindspore::CNodePtr &cnode);
-
-  static bool RunAttrPass(const AnfNodePtr &anf_node, const std::vector<std::shared_ptr<OpAttr>> &op_info_attrs,
-                          nlohmann::json *attrs_json);
+  template <typename T>
+  static bool DynamicInputAdjusted(const std::shared_ptr<AnfNode> &anf_node, std::vector<T> const &inputs_list,
+                                   std::vector<T> *inputs_json) {
+    if (!AnfAlgo::IsNodeDynamicShape(anf_node) && !AnfAlgo::IsDynamicShape(anf_node)) {
+      return false;
+    }
+    auto op_name = AnfAlgo::GetCNodeName(anf_node);
+    if (op_name == kConv2DBackpropInputOpName) {
+      // process dynamic Conv2DBackpropInput, tbe kernel input is x, input_size and dout
+      inputs_json->push_back(inputs_list[kIndex2]);
+      inputs_json->push_back(inputs_list[kIndex1]);
+      inputs_json->push_back(inputs_list[kIndex0]);
+      return true;
+    }
+    if (op_name == kConv2DBackpropFilterOpName) {
+      // process dynamic Conv2DBackpropFilter, tbe kernel input is filter_size, x and dout
+      inputs_json->push_back(inputs_list[kIndex1]);
+      inputs_json->push_back(inputs_list[kIndex2]);
+      inputs_json->push_back(inputs_list[kIndex0]);
+      return true;
+    }
+    if (op_name == kStridedSliceGradOpName) {
+      inputs_json->push_back(inputs_list[kIndex1]);
+      inputs_json->push_back(inputs_list[kIndex2]);
+      inputs_json->push_back(inputs_list[kIndex3]);
+      inputs_json->push_back(inputs_list[kIndex4]);
+      inputs_json->push_back(inputs_list[kIndex0]);
+      return true;
+    }
+    return false;
+  }
   static void FusionDescJsonPass(const AnfNodePtr &node, nlohmann::json *output_desc,
                                  const std::map<const AnfNodePtr, tbe::FusionDataType> &spec_data_input);
   static std::string GetRealOpType(const std::string &origin_type);
@@ -122,18 +137,10 @@ class TbeAdapter {
   static void LayerNormAttrJsonPost(const AnfNodePtr &anf_node, nlohmann::json *attrs_json);
 
  private:
-  // TODO(xxx): delete MaxiOrMinimumGradAttrJsonPass
-  static void MaxiOrMinimumGradAttrJsonPass(const AnfNodePtr &anf_node,
-                                            const std::vector<std::shared_ptr<OpAttr>> &op_info_attrs,
-                                            nlohmann::json *attrs_json);
-  static void CastAttrJsonPass(const AnfNodePtr &anf_node, const std::vector<std::shared_ptr<OpAttr>> &op_info_attrs,
-                               nlohmann::json *attrs_json);
-
   static bool IsSpecialFusionComputeNode(const std::vector<mindspore::AnfNodePtr> &compute_nodes);
   static bool GetSpecInputLayers(const std::string &op_name, const std::vector<mindspore::AnfNodePtr> &reorder_layer,
                                  std::map<const AnfNodePtr, FusionDataType> *spec_data_input);
 
-  static std::map<std::string, FAttrsPass> build_json_attr_pass_map_;
   static std::unordered_set<std::string> input_order_adjusted_ops_;
 };
 }  // namespace tbe

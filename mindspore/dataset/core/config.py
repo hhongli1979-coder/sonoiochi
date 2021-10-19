@@ -15,8 +15,15 @@
 """
 The configuration module provides various functions to set and get the supported
 configuration parameters, and read a configuration file.
+
+Common imported modules in corresponding API examples are as follows:
+
+.. code-block::
+
+    import mindspore.dataset as ds
 """
 import os
+import platform
 import random
 import time
 import numpy
@@ -65,9 +72,11 @@ def _init_device_info():
         rank_size = 0
         rank_id = 0
         if env_rank_size and env_rank_id:
-            # Ascend only support multi-process scenario
-            rank_size = int(env_rank_size.strip())
-            rank_id = int(env_rank_id.strip())
+            try:
+                rank_size = int(env_rank_size.strip())
+                rank_id = int(env_rank_id.strip())
+            except ValueError:
+                raise ValueError("rank_size or rank_id is not int.")
         if rank_size > 1:
             if numa_enable:
                 _config.set_numa_enable(True)
@@ -123,7 +132,7 @@ def get_seed():
 
 def set_prefetch_size(size):
     """
-    Set the queue capacity of the thread in pipline.
+    Set the queue capacity of the thread in pipeline.
 
     Args:
         size (int): The length of the cache queue.
@@ -133,8 +142,8 @@ def set_prefetch_size(size):
 
     Note:
         Since total memory used for prefetch can grow very large with high number of workers,
-        when number of workers is greater than 4, the per worker prefetch size will be reduced.
-        The actual prefetch size at runtime per worker will be prefetchsize * (4 / num_parallel_workers).
+        when the number of workers is greater than 4, the per worker prefetch size will be reduced.
+        The actual prefetch size at runtime per-worker will be prefetchsize * (4 / num_parallel_workers).
 
     Examples:
         >>> # Set a new global configuration value for the prefetch size.
@@ -262,7 +271,7 @@ def get_monitor_sampling_interval():
     Examples:
         >>> # Get the global configuration of monitor sampling interval.
         >>> # If set_monitor_sampling_interval() is never called before, the default value(1000) will be returned.
-        >>> ds.config.get_monitor_sampling_interval()
+        >>> sampling_interval = ds.config.get_monitor_sampling_interval()
     """
     return _config.get_monitor_sampling_interval()
 
@@ -362,7 +371,7 @@ def get_callback_timeout():
     Examples:
         >>> # Get the global configuration of callback timeout.
         >>> # If set_callback_timeout() is never called before, the default value(60) will be returned.
-        >>> ds.config.get_callback_timeout()
+        >>> callback_timeout = ds.config.get_callback_timeout()
     """
     return _config.get_callback_timeout()
 
@@ -379,7 +388,7 @@ def __str__():
 
 def load(file):
     """
-    Load the project configuration form the file format.
+    Load the project configuration from the file format.
 
     Args:
         file (str): Path of the configuration file to be loaded.
@@ -428,6 +437,10 @@ def get_enable_shared_mem():
         >>> # Get the flag of shared memory feature.
         >>> shared_mem_flag = ds.config.get_enable_shared_mem()
     """
+    # For windows we forbid shared mem function temporarily
+    if platform.system().lower() == 'windows':
+        logger.warning("For windows we forbid shared mem function temporarily.")
+        return False
     return _config.get_enable_shared_mem()
 
 
@@ -459,7 +472,7 @@ def set_sending_batches(batch_num):
     Set the default sending batches when training with sink_mode=True in Ascend device.
 
     Args:
-        batch_num (int): the total sending batches, when meet sending batch num, it will wait unless sending batches
+        batch_num (int): the total sending batches, when batch_num is set, it will wait unless sending batches
          increase, default is 0 which means will send all batches in dataset.
 
     Raises:

@@ -21,6 +21,7 @@ file(GLOB_RECURSE TEST_UT_SRC
         ${TEST_DIR}/ut/src/registry/registry_test.cc
         ${TEST_DIR}/ut/src/registry/registry_custom_op_test.cc
         ${TEST_DIR}/ut/src/runtime/runtime_pass_tests.cc
+        ${TEST_DIR}/ut/src/runtime/runtime_convert_tests.cc
         ${TEST_DIR}/st/multiple_device_test.cc
         ${TEST_DIR}/st/mindrt_parallel_runtime_test.cc
         ${TEST_DIR}/st/mix_data_type_test.cc
@@ -39,11 +40,21 @@ if(MSLITE_ENABLE_TRAIN)
     list(APPEND TEST_UT_SRC ${TEST_TRAIN_UT_SRC})
 endif()
 
-if(MSLITE_GPU_BACKEND STREQUAL opencl)
-    file(GLOB_RECURSE TEST_GPU_UT_SRC
-            ${TEST_DIR}/ut/src/runtime/kernel/opencl/*.cc
+if(MSLITE_ENABLE_SPARSE_COMPUTE)
+    file(GLOB_RECURSE SPARSE_KERNEL_UT
+            ${TEST_DIR}/ut/src/runtime/kernel/arm/fp32-sparsity/*.cc
             )
-    list(APPEND TEST_UT_SRC ${TEST_GPU_UT_SRC})
+    list(APPEND TEST_UT_SRC ${SPARSE_KERNEL_UT})
+endif()
+
+if(MSLITE_GPU_BACKEND STREQUAL opencl)
+    if(PLATFORM_ARM)
+        file(GLOB_RECURSE TEST_GPU_UT_SRC
+                ${TEST_DIR}/ut/src/runtime/kernel/opencl/*.cc
+                ${TEST_DIR}/ut/src/registry/registry_gpu_custom_op_test.cc
+                )
+        list(APPEND TEST_UT_SRC ${TEST_GPU_UT_SRC})
+    endif()
 endif()
 
 if(MSLITE_ENABLE_FP16)
@@ -59,28 +70,25 @@ if(MSLITE_ENABLE_FP16)
     endif()
 endif()
 
-if(MSLITE_ENABLE_TOOLS)
-    list(APPEND TEST_UT_SRC ${TEST_DIR}/st/benchmark_test.cc)
-
-    set(TEST_LITE_SRC
-        ${TEST_LITE_SRC}
-        ${LITE_DIR}/tools/benchmark/run_benchmark.cc
-        ${LITE_DIR}/tools/benchmark/benchmark_base.cc
-        ${LITE_DIR}/tools/benchmark/benchmark_unified_api.cc
-        ${LITE_DIR}/tools/benchmark/benchmark.cc
-        )
-    if(NOT MSLITE_ENABLE_CONVERTER)
-        list(APPEND TEST_LITE_SRC ${LITE_DIR}/tools/common/flag_parser.cc)
-    endif()
-endif()
-
 if(MSLITE_ENABLE_CONVERTER)
+    if(MSLITE_ENABLE_TOOLS)
+        list(APPEND TEST_UT_SRC ${TEST_DIR}/st/benchmark_test.cc)
+
+        set(TEST_LITE_SRC
+                ${TEST_LITE_SRC}
+                ${LITE_DIR}/tools/benchmark/run_benchmark.cc
+                ${LITE_DIR}/tools/benchmark/benchmark_base.cc
+                ${LITE_DIR}/tools/benchmark/benchmark_unified_api.cc
+                ${LITE_DIR}/tools/benchmark/benchmark.cc
+                )
+    endif()
     add_definitions(-DPRIMITIVE_WRITEABLE)
     add_definitions(-DUSE_GLOG)
     file(GLOB_RECURSE TEST_CONVERTER_UT_SRC
             ${TEST_DIR}/ut/tools/converter/registry/*.cc
             ${TEST_DIR}/ut/tools/converter/parser/tflite/*.cc
             ${TEST_DIR}/st/converter_test.cc
+            ${TEST_DIR}/st/delegate_test.cc
             ${TEST_DIR}/st/mindrt_parallel_test.cc
             ${TEST_DIR}/st/graph_test.cc
             ${TEST_DIR}/st/sub_graph_test.cc
@@ -98,6 +106,7 @@ if(MSLITE_ENABLE_CONVERTER)
         ${TEST_DIR}/common/import_from_meta_graphT.cc
         ${LITE_DIR}/src/ops/ops_utils.cc
         ${LITE_DIR}/src/ops/ops_def.cc
+        ${LITE_DIR}/src/tensor.cc
         )
 endif()
 
@@ -110,6 +119,13 @@ add_executable(lite-test ${TEST_SRC})
 add_dependencies(lite-test fbs_src fbs_inner_src)
 
 target_link_libraries(lite-test mindspore-lite dl mindspore::gtest)
+
+# test file using gmock
+target_link_libraries(lite-test mindspore::gmock)
+add_library(gmock_tests OBJECT ${TEST_DIR}/st/optimize_allocator_test.cc)
+add_dependencies(gmock_tests fbs_src fbs_inner_src)
+target_compile_options(gmock_tests PRIVATE -fno-rtti)
+target_link_libraries(lite-test gmock_tests)
 
 if(MSLITE_ENABLE_TRAIN)
     target_link_libraries(lite-test mindspore-lite-train minddata-lite)

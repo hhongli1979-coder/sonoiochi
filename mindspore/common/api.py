@@ -1,6 +1,6 @@
 # This is the Python adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
 #
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,6 +18,7 @@
 import types
 import sys
 import os
+import time
 from collections import OrderedDict
 from functools import wraps
 
@@ -128,6 +129,7 @@ class _MindsporeFunctionExecutor:
         if hasattr(obj, fn.__name__):
             self.obj = obj
         self._graph_executor = GraphExecutor_.get_instance()
+        self._create_time = int(time.time() * 1e9)
 
     def build_data_init_graph(self, graph_name):
         """Build GE data graph and init graph for the given graph name."""
@@ -157,6 +159,8 @@ class _MindsporeFunctionExecutor:
         dic = dict(zip(arg_names, args_list))
         generate_name = self.fn.__module__ + "." + self.fn.__name__ + "." + self.fn.__code__.co_filename + "." + \
             str(self.fn.__code__.co_firstlineno) + '.' + str(id(self.fn))
+        if _pynative_executor.grad_flag():
+            generate_name = generate_name + ".grad"
         self.fn.__parse_method__ = method_name
 
         # Add key with obj
@@ -165,11 +169,14 @@ class _MindsporeFunctionExecutor:
                 logger.error(f'`obj` module not equal to `fn` module: {self.obj.__module__}, {self.fn.__module__}')
             self.obj.__parse_method__ = method_name
             generate_name = generate_name + '.' + str(self.obj.create_time) + '.' + str(id(self.obj))
+        else:
+            # Different instance of same class may use same memory(means same obj_id) at diff times.
+            # To avoid unexpected phase matched, add create_time to generate_name.
+            generate_name = generate_name + '.' + str(self._create_time)
 
         key = generate_arguments_key(dic)
         phase = generate_name + '.' + str(key)
         if phase not in ms_compile_cache.keys():
-            is_compile = False
             if self.obj is None:
                 is_compile = self._graph_executor.compile(self.fn, args_list, phase, True, "")
             else:
@@ -210,23 +217,20 @@ class _MindsporeFunctionExecutor:
 
         if context.get_context("mode") == context.PYNATIVE_MODE:
             _pynative_executor.set_graph_phase(phase)
-            _pynative_executor.grad_ms_function(output, *new_inputs)
-            if phase.find("export") == -1:
-                output = output[0]
+            output = _pynative_executor.grad_ms_function(output, *new_inputs)
 
         return output
 
 
 def ms_function(fn=None, obj=None, input_signature=None):
     """
-    Create a callable MindSpore graph from a python function.
+    Create a callable MindSpore graph from a Python function.
 
     This allows the MindSpore runtime to apply optimizations based on graph.
 
     Args:
         fn (Function): The Python function that will be run as a graph. Default: None.
-        obj (Object): The python object that provides the information for identifying the compiled function. Default:
-            None.
+        obj (Object): The Python object is used to distinguish the compiled function. Default: None.
         input_signature (Tensor): The Tensor which describes the input arguments. The shape and dtype of the Tensor
             will be supplied to this function. If input_signature is specified, each input to `fn` must be a `Tensor`.
             And the input parameters of `fn` cannot accept `**kwargs`. The shape and dtype of actual inputs should
@@ -380,8 +384,8 @@ class _PynativeExecutor:
     def check_graph(self, obj, *args, **kwargs):
         return self._executor.check_graph(obj, *args, *(kwargs.values()))
 
-    def check_run(self, obj, *args, **kwargs):
-        return self._executor.check_run(obj, *args, *(kwargs.values()))
+    def check_run(self, grad, obj, *args, **kwargs):
+        return self._executor.check_run(grad, obj, *args, *(kwargs.values()))
 
     def grad(self, grad, obj, weights, *args, **kwargs):
         self._executor.grad_net(grad, obj, weights, *args, *(kwargs.values()))
@@ -389,17 +393,29 @@ class _PynativeExecutor:
     def del_cell(self, cell_id=""):
         self._executor.clear_cell(cell_id)
 
+    def clear_res(self):
+        return self._executor.clear_res()
+
     def clear_grad(self, obj, *args, **kwargs):
         self._executor.clear_grad(obj, *args, *(kwargs.values()))
 
     def sync(self):
         self._executor.sync()
 
+    def set_lazy_build(self, enable):
+        self._executor.set_lazy_build(enable)
+
+    def execute_all_task(self):
+        self._executor.execute_all_task()
+
     def grad_ms_function(self, output, *args):
-        self._executor.grad_ms_function(output, *args)
+        return self._executor.grad_ms_function(output, *args)
 
     def set_graph_phase(self, phase):
         self._executor.set_graph_phase(phase)
+
+    def grad_flag(self):
+        return self._executor.grad_flag()
 
     def set_grad_flag(self, flag):
         self._executor.set_grad_flag(flag)
@@ -413,6 +429,15 @@ class _PynativeExecutor:
     def parameter_broadcast(self, obj, phase, auto_parallel_mode):
         if BROADCAST_PHASE not in phase and _get_parameter_broadcast():
             _parameter_broadcast(obj, auto_parallel_mode)
+
+    def enter_cell(self):
+        self._executor.enter_cell()
+
+    def exit_cell(self):
+        self._executor.exit_cell()
+
+    def is_top_cell(self):
+        return self._executor.is_top_cell()
 
     def __call__(self, obj, *args, **kwargs):
         args = args + tuple(kwargs.values())
@@ -551,7 +576,7 @@ class _CellGraphExecutor:
         """compile graph in auto parallel mode."""
         if not auto_parallel_mode:
             replace = obj.init_parameters_data(auto_parallel_mode=auto_parallel_mode)
-            self._updata_param_node_default_input(phase, replace)
+            self._update_param_node_default_input(phase, replace)
             return
 
         obj.parameter_layout_dict = self._graph_executor.get_parameter_layout(phase)
@@ -562,13 +587,13 @@ class _CellGraphExecutor:
         if not context.get_context("enable_debug_runtime") or context.get_context("enable_ge"):
             obj.load_parameter_slice(None)
 
-        self._updata_param_node_default_input(phase, replace)
+        self._update_param_node_default_input(phase, replace)
 
         # set parallel inputs in sink mode
         if is_sink_mode:
             obj.set_parallel_input_with_inputs(*args)
 
-    def _updata_param_node_default_input(self, phase, replace):
+    def _update_param_node_default_input(self, phase, replace):
         new_param = {x.name: replace[x] for x in replace if id(x) != id(replace[x])}
         return self._graph_executor.updata_param_node_default_input(phase, new_param)
 

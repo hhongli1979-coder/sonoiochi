@@ -21,7 +21,6 @@
 
 namespace mindspore {
 namespace dataset {
-
 Status AmplitudeToDBOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
   IO_CHECK(input, output);
   if (input->shape().Rank() < 2) {
@@ -34,7 +33,7 @@ Status AmplitudeToDBOp::Compute(const std::shared_ptr<Tensor> &input, std::share
 
   float top_db = top_db_;
   float multiplier = stype_ == ScaleType::kPower ? 10.0 : 20.0;
-  float amin = 1e-10;
+  const float amin = 1e-10;
   float db_multiplier = std::log10(std::max(amin_, ref_value_));
 
   // typecast
@@ -50,6 +49,5 @@ Status AmplitudeToDBOp::Compute(const std::shared_ptr<Tensor> &input, std::share
     return AmplitudeToDB<double>(input_tensor, output, multiplier, amin, db_multiplier, top_db);
   }
 }
-
 }  // namespace dataset
 }  // namespace mindspore

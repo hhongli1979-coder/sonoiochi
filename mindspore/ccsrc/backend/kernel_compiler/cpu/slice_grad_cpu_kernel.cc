@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,20 +13,47 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 #include "backend/kernel_compiler/cpu/slice_grad_cpu_kernel.h"
 #include <algorithm>
+#include <string>
 #include "runtime/device/cpu/cpu_device_address.h"
 #include "ir/primitive.h"
 
 namespace mindspore {
 namespace kernel {
+namespace {
+constexpr size_t kSliceGradDynamicInputsNum = 4;
+constexpr size_t kStridedSliceGradDynamicInputsNum = 5;
+constexpr size_t kOutputsNum = 1;
+constexpr size_t kSliceGradMaxInputShapeSize = 4;
+}  // namespace
+
 void SliceGradCPUKernel::InitKernel(const CNodePtr &kernel_node) {
-  CheckParam(kernel_node);
+  MS_EXCEPTION_IF_NULL(kernel_node);
+  cnode_ptr_ = kernel_node;
+  begin_.clear();
+  size_.clear();
+  strides_.clear();
+  end_.clear();
+  input_element_num_.clear();
+  output_element_num_.clear();
+  input_shape_.clear();
+  output_shape_.clear();
+  auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+  if (input_shape.empty() || input_shape.size() > kSliceGradMaxInputShapeSize) {
+    MS_LOG(EXCEPTION) << "Input dims is " << input_shape.size() << ", but SliceGradGpuKernel only support 1-4D.";
+  }
   output_shape_ = AnfAlgo::GetOutputInferShape(kernel_node, 0);
   dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
+  size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+  if (input_num == kSliceGradDynamicInputsNum || input_num == kStridedSliceGradDynamicInputsNum) {
+    return;
+  }
+  // in the case that begin, end, size, stride are const value.
   std::vector<int64_t> begin_me = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, BEGIN);
   (void)std::transform(begin_me.begin(), begin_me.end(), std::back_inserter(begin_),
-                       [](const int64_t &value) { return static_cast<int>(value); });
+                       [](const int64_t &value) { return LongToInt(value); });
   auto prim = AnfAlgo::GetCNodePrimitive(kernel_node);
   MS_EXCEPTION_IF_NULL(prim);
   auto strides = prim->GetAttr(STRIDES);
@@ -34,9 +61,9 @@ void SliceGradCPUKernel::InitKernel(const CNodePtr &kernel_node) {
     std::vector<int64_t> strides_me = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, STRIDES);
     std::vector<int64_t> end_me = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, END);
     (void)std::transform(strides_me.begin(), strides_me.end(), std::back_inserter(strides_),
-                         [](const int64_t &value) { return static_cast<int>(value); });
+                         [](const int64_t &value) { return LongToInt(value); });
     (void)std::transform(end_me.begin(), end_me.end(), std::back_inserter(end_),
-                         [](const int64_t &value) { return static_cast<int>(value); });
+                         [](const int64_t &value) { return LongToInt(value); });
     if (strides_.size() != end_.size() || strides_.size() != output_shape_.size()) {
       MS_LOG(EXCEPTION) << "stride|end|input size must be equal";
     }
@@ -44,12 +71,13 @@ void SliceGradCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   } else {
     std::vector<int64_t> size_me = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, SIZE);
     (void)std::transform(size_me.begin(), size_me.end(), std::back_inserter(size_),
-                         [](const int64_t &value) { return static_cast<int>(value); });
+                         [](const int64_t &value) { return LongToInt(value); });
     if (size_.size() != output_shape_.size() || begin_.size() != output_shape_.size()) {
       MS_LOG(EXCEPTION) << "begin|size|input size must be equal";
     }
     FormatArgs(false);
   }
+
   ExpandAllMemberDims();
   CPUKernelUtils::GetElementNumEveryDim(input_shape_, &input_element_num_);
   CPUKernelUtils::GetElementNumEveryDim(output_shape_, &output_element_num_);
@@ -57,15 +85,16 @@ void SliceGradCPUKernel::InitKernel(const CNodePtr &kernel_node) {
 
 void SliceGradCPUKernel::ExpandAllMemberDims() {
   auto output_len = output_shape_.size();
-  if (output_len < 4) {
-    for (size_t i = 0; i < 4 - output_len; ++i) {
-      output_shape_.insert(output_shape_.begin(), 1);
-      begin_.insert(begin_.begin(), 0);
-      strides_.insert(strides_.begin(), 1);
-      end_.insert(end_.begin(), 1);
+  constexpr size_t expand_dims = 4;
+  if (output_len < expand_dims) {
+    for (size_t i = 0; i < expand_dims - output_len; ++i) {
+      (void)output_shape_.insert(output_shape_.begin(), 1);
+      (void)begin_.insert(begin_.begin(), 0);
+      (void)strides_.insert(strides_.begin(), 1);
+      (void)end_.insert(end_.begin(), 1);
     }
   }
-  for (size_t i = 0; i < 4; ++i) {
+  for (size_t i = 0; i < expand_dims; ++i) {
     if (SignOfStride(i)) {
       int ax = (end_[i] - begin_[i]) * SignOfStride(i);
       if (ax < 0) {
@@ -76,9 +105,60 @@ void SliceGradCPUKernel::ExpandAllMemberDims() {
   }
 }
 
+void SliceGradCPUKernel::InitParams(const std::vector<kernel::AddressPtr> &inputs) {
+  auto cnode = cnode_ptr_.lock();
+  std::string kernel_name = AnfAlgo::GetCNodeName(cnode);
+  auto begin_shape = AnfAlgo::GetPrevNodeOutputInferShape(cnode, 2);
+  auto begin_ptr = reinterpret_cast<int32_t *>(inputs[2]->addr);
+  std::vector<int32_t> begin{begin_ptr, begin_ptr + begin_shape[0]};
+  (void)std::transform(begin.begin(), begin.end(), std::back_inserter(begin_),
+                       [](const int32_t &value) { return value; });
+  if (kernel_name == prim::kPrimStridedSliceGrad->name()) {
+    auto end_shape = AnfAlgo::GetPrevNodeOutputInferShape(cnode, 3);
+    auto stride_shape = AnfAlgo::GetPrevNodeOutputInferShape(cnode, 4);
+    if (begin_shape.size() != 1 || end_shape.size() != 1 || stride_shape.size() != 1) {
+      MS_LOG(EXCEPTION) << "StridedSliceGrad requires the dimension of begin, end, strides must be equal to 1.";
+    }
+
+    auto end_ptr = reinterpret_cast<int32_t *>(inputs[3]->addr);
+    auto strides_ptr = reinterpret_cast<int32_t *>(inputs[4]->addr);
+
+    std::vector<int32_t> end{end_ptr, end_ptr + end_shape[0]};
+    std::vector<int32_t> strides{strides_ptr, strides_ptr + stride_shape[0]};
+    (void)std::transform(strides.begin(), strides.end(), std::back_inserter(strides_),
+                         [](const int32_t &value) { return value; });
+    (void)std::transform(end.begin(), end.end(), std::back_inserter(end_), [](const int32_t &value) { return value; });
+    if (strides_.size() != end_.size() || strides_.size() != output_shape_.size()) {
+      MS_LOG(EXCEPTION) << "stride|end|input size must be equal";
+    }
+    FormatArgs(true);
+  } else {
+    auto size_shape = AnfAlgo::GetPrevNodeOutputInferShape(cnode, 3);
+    if (begin_shape.size() != 1 || size_shape.size() != 1) {
+      MS_LOG(EXCEPTION) << "SliceGrad requires the dimension of begin, end must be equal to 1.";
+    }
+    auto size_ptr = reinterpret_cast<int32_t *>(inputs[3]->addr);
+    std::vector<int32_t> size{size_ptr, size_ptr + size_shape[0]};
+    (void)std::transform(size.begin(), size.end(), std::back_inserter(size_),
+                         [](const int32_t &value) { return value; });
+    if (size_.size() != output_shape_.size() || begin_.size() != output_shape_.size()) {
+      MS_LOG(EXCEPTION) << "begin|size|input size must be equal";
+    }
+    FormatArgs(false);
+  }
+  ExpandAllMemberDims();
+  CPUKernelUtils::GetElementNumEveryDim(input_shape_, &input_element_num_);
+  CPUKernelUtils::GetElementNumEveryDim(output_shape_, &output_element_num_);
+}
+
 bool SliceGradCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
                                 const std::vector<kernel::AddressPtr> &outputs) {
-  bool ret{true};
+  if (inputs.empty()) {
+    MS_LOG(EXCEPTION) << "Input is empty";
+  }
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOutputsNum, kernel_name_);
+
+  bool ret = true;
   if (dtype_ == kNumberTypeInt32) {
     ret = LaunchKernel<int>(inputs, outputs);
   } else if (dtype_ == kNumberTypeFloat32) {
@@ -88,8 +168,7 @@ bool SliceGradCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs, c
   } else if (dtype_ == kNumberTypeFloat64) {
     ret = LaunchKernel<double>(inputs, outputs);
   } else {
-    MS_LOG(ERROR) << "Slice op only support input_x bool,int32,float32 and float64";
-    return false;
+    MS_LOG(EXCEPTION) << "Unsupported input data type: " << dtype_;
   }
   return ret;
 }
@@ -97,9 +176,13 @@ bool SliceGradCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs, c
 template <typename T>
 bool SliceGradCPUKernel::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
                                       const std::vector<kernel::AddressPtr> &outputs) {
-  T *input_addr = reinterpret_cast<T *>(inputs[0]->addr);
-  T *output_addr = reinterpret_cast<T *>(outputs[0]->addr);
+  auto *input_addr = reinterpret_cast<T *>(inputs[0]->addr);
+  auto *output_addr = reinterpret_cast<T *>(outputs[0]->addr);
 
+  // init params for not const inputs
+  if (inputs.size() == kSliceGradDynamicInputsNum || inputs.size() == kStridedSliceGradDynamicInputsNum) {
+    InitParams(inputs);
+  }
   auto ret = memset_s(output_addr, outputs[0]->size, 0, outputs[0]->size);
   if (ret != EOK) {
     MS_LOG(ERROR) << "Output buff memset fail. ret:" << ret;
@@ -113,16 +196,17 @@ bool SliceGradCPUKernel::LaunchKernel(const std::vector<kernel::AddressPtr> &inp
   size_t out_step_size[3] = {IntToSize(strides_[0]) * output_element_num_[0],
                              IntToSize(strides_[1]) * output_element_num_[1],
                              IntToSize(strides_[2]) * output_element_num_[2]};
-  auto in_n_offset = 0;
-  auto out_n_offset = out_start_offset[0];
+  size_t in_n_offset = 0;
+  size_t out_n_offset = out_start_offset[0];
+  size_t input_index = 0;
   for (int i = begin_[0]; stride_signs[0] * i < stride_signs[0] * end_[0];
        i += strides_[0], in_n_offset += input_element_num_[0], out_n_offset += out_step_size[0]) {
     if (can_copy_memory[0]) {
       CopyDataToOutput<T>(inputs, in_n_offset, outputs, out_n_offset, input_element_num_[0], 0);
       continue;
     }
-    auto in_c_offset = 0;
-    auto out_c_offset = out_start_offset[1];
+    size_t in_c_offset = 0;
+    size_t out_c_offset = out_start_offset[1];
     for (int j = begin_[1]; stride_signs[1] * j < stride_signs[1] * end_[1];
          j += strides_[1], in_c_offset += input_element_num_[1], out_c_offset += out_step_size[1]) {
       if (can_copy_memory[1]) {
@@ -130,8 +214,8 @@ bool SliceGradCPUKernel::LaunchKernel(const std::vector<kernel::AddressPtr> &inp
                             input_element_num_[1], 1);
         continue;
       }
-      auto in_h_offset = 0;
-      auto out_h_offset = out_start_offset[2];
+      size_t in_h_offset = 0;
+      size_t out_h_offset = out_start_offset[2];
       for (int k = begin_[2]; stride_signs[2] * k < stride_signs[2] * end_[2];
            k += strides_[2], in_h_offset += input_element_num_[2], out_h_offset += out_step_size[2]) {
         if (can_copy_memory[2]) {
@@ -140,7 +224,7 @@ bool SliceGradCPUKernel::LaunchKernel(const std::vector<kernel::AddressPtr> &inp
           continue;
         }
         for (int m = begin_[3]; stride_signs[3] * m < stride_signs[3] * end_[3]; m += strides_[3]) {
-          output_addr[out_n_offset + out_c_offset + out_h_offset + IntToSize(m)] = *input_addr++;
+          output_addr[out_n_offset + out_c_offset + out_h_offset + IntToSize(m)] = input_addr[input_index++];
         }
       }
     }
@@ -218,23 +302,9 @@ void SliceGradCPUKernel::FormatArgs(bool stride) {
       while (size_[i] < 0) {
         size_[i] = size_[i] + SizeToInt(output_shape_[i]);
       }
-      strides_.emplace_back(1);
-      end_.emplace_back(begin_[i] + size_[i]);
+      (void)strides_.emplace_back(1);
+      (void)end_.emplace_back(begin_[i] + size_[i]);
     }
-  }
-}
-
-void SliceGradCPUKernel::CheckParam(const CNodePtr &kernel_node) const {
-  size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
-  if (output_num != 1) {
-    MS_LOG(EXCEPTION) << "Output number is " << output_num << ", but SliceGradGpuKernel needs 1 output.";
-  }
-  auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-  if (input_shape.size() > 4) {
-    MS_LOG(EXCEPTION) << "Input dims is " << input_shape.size() << ", but SliceGradGpuKernel only support 4d or lower.";
-  }
-  if (input_shape.size() == 0) {
-    MS_LOG(EXCEPTION) << "Input dims is " << input_shape.size() << ", scalar is not supported.";
   }
 }
 }  // namespace kernel

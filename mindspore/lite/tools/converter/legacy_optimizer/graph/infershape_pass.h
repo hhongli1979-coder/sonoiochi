@@ -30,7 +30,7 @@ using mindspore::converter::kFmkTypeTf;
 using mindspore::schema::TensorT;
 namespace mindspore {
 namespace lite {
-const constexpr int kTensorDataSize = 8;
+const constexpr int kTensorDataSize = 12;
 const constexpr int kSwitchTrueIndex = 1;
 const constexpr int kSwitchFalseIndex = 2;
 struct InferTensor {
@@ -46,7 +46,7 @@ class InferShapePass : public GraphPass {
   STATUS Run(MetaGraphT *graph) override;
 
  private:
-  std::vector<uint32_t> InitSearchTensor(const int &subgraph_index, MetaGraphT *graph);
+  int InitSearchTensor(const int &subgraph_index, MetaGraphT *graph, std::vector<uint32_t> *infer_node_indexes);
   void AddNextInferShapeNode(MetaGraphT *graph, std::vector<uint32_t> *infer_node_indexes,
                              std::vector<uint32_t> next_nodes_indexes, size_t index);
   void AddOutputNodes(MetaGraphT *graph, std::vector<uint32_t> *infer_node_indexes, uint32_t infer_node_index);

@@ -78,7 +78,7 @@ class MsBackend : public Backend {
   ~MsBackend() override = default;
 
   LinConvertResult MsConvert(const GraphSegmentPtr &segment, const std::string &target = "");
-  VectorRef MsRunGraph(const GraphId &g, const VectorRef &args, const std::string &target = "");
+  virtual VectorRef MsRunGraph(const GraphId &g, const VectorRef &args, const std::string &target = "");
 
   VectorRef MsSimuRunGraph(const GraphId &g);
   GraphId CompileGraph(NotNull<FuncGraphPtr> fg) override;
@@ -90,7 +90,7 @@ class MsBackend : public Backend {
   void SetDebugger() override;
 #endif
 
- private:
+ protected:
   session::SessionPtr target_sess_;
   session::SessionPtr other_sess_;
   std::string target_device_;
@@ -125,7 +125,11 @@ class MindRTBackend : public Backend {
  private:
   // The parameter func_graph is a graph, it can be either a root graph or a sub graph,
   // The result of graph compiler is stored in graph_id_to_device_context_ and control_nodes_.
-  void CompileGraph(const FuncGraphPtr &func_graph);
+  // The return value indicates whether the subgraph needs to be compiled recursively.
+  bool CompileGraph(const FuncGraphPtr &func_graph);
+
+  // Compile the kernel graph by the segment which is from the function graph partition.
+  void CompileGraph(const GraphSegmentPtr &segment, bool contain_multi_target);
 
   // Restore the outputs tuple by the origin funcGraph output node and output tensors.
   void ConstructOutputs(const AnfNodePtr &output_node, const std::vector<tensor::TensorPtr> &output_tensors,

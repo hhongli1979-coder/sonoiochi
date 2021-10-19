@@ -31,12 +31,12 @@ namespace mindspore::kernel {
 int StackOpenCLKernel::RunAxis0() {
   auto allocator_ = ocl_runtime_->GetAllocator();
   ImageSize img_size;
-  auto dst_data = out_tensors_[0]->data_c();
+  auto dst_data = out_tensors_[0]->data();
   MS_ASSERT(dst_data);
   auto dst_origin = cl::array<cl::size_type, 3U>{0, 0, 0};
-  cl::Image2D *out_image = reinterpret_cast<cl::Image2D *>(allocator_->GetImage(dst_data));
-  for (int i = 0; i < in_tensors_.size(); i++) {
-    auto src_data = in_tensors_[i]->data_c();
+  cl::Image2D *out_image = allocator_->GetImage(dst_data);
+  for (size_t i = 0; i < in_tensors_.size(); i++) {
+    auto src_data = in_tensors_[i]->data();
     MS_ASSERT(src_data);
     if (allocator_->GetImageSize(src_data, &img_size) != RET_OK) {
       MS_LOG(ERROR) << "GetImageSize failed.";
@@ -44,7 +44,7 @@ int StackOpenCLKernel::RunAxis0() {
     }
     auto src_origin = cl::array<cl::size_type, 3U>{0, 0, 0};
     auto region = cl::array<cl::size_type, 3U>{img_size.width, img_size.height, 1};
-    cl::Image2D *input_image = reinterpret_cast<cl::Image2D *>(allocator_->GetImage(src_data));
+    cl::Image2D *input_image = allocator_->GetImage(src_data);
     if (ocl_runtime_->GetDefaultCommandQueue()->enqueueCopyImage(*input_image, *out_image, src_origin, dst_origin,
                                                                  region) != CL_SUCCESS) {
       MS_LOG(WARNING) << "enqueueCopyImage failed.";
@@ -72,32 +72,32 @@ int StackOpenCLKernel::CheckSpecs() {
   auto param = reinterpret_cast<StackParameter *>(this->op_parameter_);
   axis_ = param->axis_;
   if (in_tensors_.size() != INPUT_TENSOR_SIZE_2 && out_tensors_.size() != OUTPUT_TENSOR_SIZE_1) {
-    MS_LOG(ERROR) << " only support input size = 2 and output size = 1";
+    MS_LOG(WARNING) << " only support input size = 2 and output size = 1";
     return RET_ERROR;
   }
   for (auto &tensor : in_tensors_) {
     if (tensor->data_type() != kNumberTypeFloat32 && tensor->data_type() != kNumberTypeFloat16) {
-      MS_LOG(ERROR) << " only support fp32/fp16 input";
+      MS_LOG(WARNING) << " only support fp32/fp16 input";
       return RET_ERROR;
     }
   }
   for (auto &tensor : out_tensors_) {
     if (tensor->data_type() != kNumberTypeFloat32 && tensor->data_type() != kNumberTypeFloat16) {
-      MS_LOG(ERROR) << " only support fp32/fp16 output";
+      MS_LOG(WARNING) << " only support fp32/fp16 output";
       return RET_ERROR;
     }
   }
   if (in_tensors_[0]->shape().size() > DIMENSION_4D || in_tensors_[0]->shape().size() <= 0) {
-    MS_LOG(ERROR) << " only support 0<dim<=4";
+    MS_LOG(WARNING) << " only support 0<dim<=4";
     return RET_ERROR;
   }
   axis_ = axis_ < 0 ? axis_ + in_tensors_[0]->shape().size() : axis_;
   if (axis_ > 3) {
-    MS_LOG(ERROR) << " only support  axis <= 3 ";
+    MS_LOG(WARNING) << " only support  axis <= 3 ";
     return RET_ERROR;
   }
-  if (axis_ > in_tensors_[0]->shape().size()) {
-    MS_LOG(ERROR) << " stack  axis must been <= in_tensors_[0]->shape().size() ";
+  if (axis_ > static_cast<int>(in_tensors_[0]->shape().size())) {
+    MS_LOG(WARNING) << " stack  axis must been <= in_tensors_[0]->shape().size() ";
     return RET_ERROR;
   }
   return RET_OK;
@@ -106,11 +106,11 @@ int StackOpenCLKernel::CheckSpecs() {
 int StackOpenCLKernel::SetConstArgs() {
   int arg_cn = in_tensors_.size() + 1;
   cl_int4 inshape_tmp = {}, outshape_tmp = {};
-  for (int i = 0; i < in_tensors_[0]->shape().size(); ++i) {
+  for (size_t i = 0; i < in_tensors_[0]->shape().size(); ++i) {
     inshape_tmp.s[i] = in_tensors_[0]->shape()[i];
   }
   Broadcast2GpuShape(in_shape_.s, inshape_tmp.s, in_tensors_[0]->shape().size(), 1);
-  for (int i = 0; i < out_tensors_[0]->shape().size(); ++i) {
+  for (size_t i = 0; i < out_tensors_[0]->shape().size(); ++i) {
     outshape_tmp.s[i] = out_tensors_[0]->shape()[i];
   }
   Broadcast2GpuShape(out_shape_.s, outshape_tmp.s, out_tensors_[0]->shape().size(), 1);
@@ -167,7 +167,7 @@ int StackOpenCLKernel::Prepare() {
   }
   if (in_tensors_[0]->shape().size() == DIMENSION_1D && axis_ == 1) {
     axis_ += 2;
-  } else if (in_tensors_[0]->shape().size() == axis_) {
+  } else if (static_cast<int>(in_tensors_[0]->shape().size()) == axis_) {
     buffer_button_ = true;  // boundary stack judge
   }
   std::string kernel_name = "stack_";
@@ -208,26 +208,24 @@ int StackOpenCLKernel::Run() {
   }
   int arg_cn = 0;
   if (buffer_button_) {
-    for (int i = 0; i < in_tensors_.size(); ++i) {
-      if (ocl_runtime_->SetKernelArg(kernel_, arg_cn++, in_tensors_[i]->data_c(), lite::opencl::MemType::BUF) !=
-          CL_SUCCESS) {
+    for (size_t i = 0; i < in_tensors_.size(); ++i) {
+      if (ocl_runtime_->SetKernelArg(kernel_, arg_cn++, in_tensors_[i]->data(), true) != CL_SUCCESS) {
         MS_LOG(ERROR) << "SetKernelArg failed.";
         return RET_ERROR;
       }
     }
-    if (ocl_runtime_->SetKernelArg(kernel_, arg_cn++, out_tensors_[0]->data_c(), lite::opencl::MemType::BUF) !=
-        CL_SUCCESS) {
+    if (ocl_runtime_->SetKernelArg(kernel_, arg_cn++, out_tensors_[0]->data(), true) != CL_SUCCESS) {
       MS_LOG(ERROR) << "SetKernelArg failed.";
       return RET_ERROR;
     }
   } else {
-    for (int i = 0; i < in_tensors_.size(); ++i) {
-      if (ocl_runtime_->SetKernelArg(kernel_, arg_cn++, in_tensors_[i]->data_c()) != CL_SUCCESS) {
+    for (size_t i = 0; i < in_tensors_.size(); ++i) {
+      if (ocl_runtime_->SetKernelArg(kernel_, arg_cn++, in_tensors_[i]->data()) != CL_SUCCESS) {
         MS_LOG(ERROR) << "SetKernelArg failed.";
         return RET_ERROR;
       }
     }
-    if (ocl_runtime_->SetKernelArg(kernel_, arg_cn++, out_tensors_[0]->data_c()) != CL_SUCCESS) {
+    if (ocl_runtime_->SetKernelArg(kernel_, arg_cn++, out_tensors_[0]->data()) != CL_SUCCESS) {
       MS_LOG(ERROR) << "SetKernelArg failed.";
       return RET_ERROR;
     }

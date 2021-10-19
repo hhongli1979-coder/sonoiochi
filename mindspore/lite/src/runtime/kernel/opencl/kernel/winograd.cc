@@ -41,6 +41,7 @@ constexpr float G[] = {1.0000000000, 0.0000000000,  0.0000000000, 1.0000000000, 
                        1.0000000000, -0.7071067691, 0.4999999702, 1.0000000000, 1.4142135382, 1.9999998808,
                        1.0000000000, -1.4142135382, 1.9999998808, 0.0000000000, 0.0000000000, 1.0000000000};
 std::vector<float> GenerateWinogradFilter(void *src, TypeId dtype, size_t CO, size_t CI) {
+#ifdef ENABLE_FP16
   auto src_fp32 = reinterpret_cast<float *>(src);
   auto src_fp16 = reinterpret_cast<float16_t *>(src);
   std::function<float(int)> access_func;
@@ -49,13 +50,18 @@ std::vector<float> GenerateWinogradFilter(void *src, TypeId dtype, size_t CO, si
   } else {
     access_func = [=](int idx) { return static_cast<float>(src_fp16[idx]); };
   }
+#else
+  auto src_fp32 = reinterpret_cast<float *>(src);
+  std::function<float(int)> access_func;
+  access_func = [=](int idx) { return src_fp32[idx]; };
+#endif
   // OHWI -> O66I
   std::vector<float> dst(CO * 6 * 6 * CI);
   if (src == nullptr) {
     return dst;
   }
-  for (int co = 0; co < CO; ++co) {
-    for (int ci = 0; ci < CI; ++ci) {
+  for (size_t co = 0; co < CO; ++co) {
+    for (size_t ci = 0; ci < CI; ++ci) {
       float in_vals[9];
       for (int kh = 0; kh < 3; ++kh) {
         for (int kw = 0; kw < 3; ++kw) {
@@ -131,7 +137,7 @@ int WinogradOpenCLKernel::InitFilter() {
 
   // rearrange filter
   auto filter_tensor = in_tensors_.at(1);
-  void *src_filter_data = stored_filter_ == nullptr ? filter_tensor->data_c() : stored_filter_;
+  void *src_filter_data = stored_filter_ == nullptr ? filter_tensor->data() : stored_filter_;
   MS_ASSERT(src_filter_data);
 #ifndef ENABLE_ARM64
   auto winograd_filter = GenerateWinogradFilter(src_filter_data, filter_tensor->data_type(), CO_, CI_);
@@ -240,7 +246,8 @@ int WinogradOpenCLKernel::SetConstArgs() {
     MS_LOG(ERROR) << "SetKernelArg failed.";
     return RET_ERROR;
   }
-  if (ocl_runtime_->SetKernelArg(kernel_, arg_cn++, packed_filter_, filter_type_) != CL_SUCCESS) {
+  if (ocl_runtime_->SetKernelArg(kernel_, arg_cn++, packed_filter_, (filter_type_ == lite::opencl::MemType::BUF)) !=
+      CL_SUCCESS) {
     MS_LOG(ERROR) << "SetKernelArg failed.";
     return RET_ERROR;
   }
@@ -263,7 +270,7 @@ int WinogradOpenCLKernel::SetConstArgs() {
     MS_LOG(ERROR) << "SetKernelArg failed.";
     return RET_ERROR;
   }
-  if (ocl_runtime_->SetKernelArg(kernel_36to4x4_, arg_cn++, packed_bias_, MemType::BUF) != CL_SUCCESS) {
+  if (ocl_runtime_->SetKernelArg(kernel_36to4x4_, arg_cn++, packed_bias_, true) != CL_SUCCESS) {
     MS_LOG(ERROR) << "SetKernelArg failed.";
     return RET_ERROR;
   }
@@ -295,7 +302,7 @@ void WinogradOpenCLKernel::SetGlobalLocal() {
 int WinogradOpenCLKernel::Run() {
   MS_LOG(DEBUG) << this->name() << " winograd Running!";
   MS_LOG(DEBUG) << "winograd kernel0 Running!";
-  if (ocl_runtime_->SetKernelArg(kernel_4x4to36_, 0, in_tensors_.front()->data_c()) != CL_SUCCESS) {
+  if (ocl_runtime_->SetKernelArg(kernel_4x4to36_, 0, in_tensors_.front()->data()) != CL_SUCCESS) {
     MS_LOG(ERROR) << "SetKernelArg failed.";
     return RET_ERROR;
   }
@@ -311,7 +318,7 @@ int WinogradOpenCLKernel::Run() {
   }
 
   MS_LOG(DEBUG) << "winograd kernel2 Running!";
-  if (ocl_runtime_->SetKernelArg(kernel_36to4x4_, 1, out_tensors_.front()->data_c()) != CL_SUCCESS) {
+  if (ocl_runtime_->SetKernelArg(kernel_36to4x4_, 1, out_tensors_.front()->data()) != CL_SUCCESS) {
     MS_LOG(ERROR) << "SetKernelArg failed.";
     return RET_ERROR;
   }

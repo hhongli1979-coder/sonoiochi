@@ -77,14 +77,8 @@ Tensor *Tensor::CopyTensor(const Tensor &src_tensor, bool copy_data, AllocatorPt
 }
 
 Tensor::~Tensor() {
-  if (this->data_ != nullptr && this->own_data_) {
-    if (this->allocator_ != nullptr) {
-      this->allocator_->Free(this->data_);
-    } else {
-      free(this->data_);
-    }
-    this->data_ = nullptr;
-  }
+  FreeData();
+  this->data_ = nullptr;
 }
 
 bool Tensor::operator==(const Tensor &tensor) {
@@ -236,7 +230,7 @@ int32_t Tensor::ElementsC4Num() const {
 
 int Tensor::DimensionSize(const size_t index) const {
   int dim_size = -1;
-  if (index < shape_.size() && index >= 0) {
+  if (index < shape_.size()) {
     dim_size = shape_[index];
   } else {
     MS_LOG(ERROR) << "Dimension index is wrong: " << index;
@@ -256,19 +250,19 @@ std::string Tensor::ToString() const {
   oss << std::endl << "Data:";
   switch (this->data_type_) {
     case kNumberTypeFloat32: {
-      oss << DataToString<float>(this->data_c(), this->ElementsNum());
+      oss << DataToString<float>(data_, this->ElementsNum());
     } break;
     case kNumberTypeFloat16: {
-      oss << DataToString<int16_t>(this->data_c(), this->ElementsNum());
+      oss << DataToString<int16_t>(data_, this->ElementsNum());
     } break;
     case kNumberTypeInt32: {
-      oss << DataToString<int32_t>(this->data_c(), this->ElementsNum());
+      oss << DataToString<int32_t>(data_, this->ElementsNum());
     } break;
     case kNumberTypeInt16: {
-      oss << DataToString<int16_t>(this->data_c(), this->ElementsNum());
+      oss << DataToString<int16_t>(data_, this->ElementsNum());
     } break;
     case kNumberTypeInt8: {
-      oss << DataToString<int8_t>(this->data_c(), this->ElementsNum());
+      oss << DataToString<int8_t>(data_, this->ElementsNum());
     } break;
     default:
       oss << "Unsupported data type to print";
@@ -304,18 +298,17 @@ int Tensor::MallocData(const AllocatorPtr allocator) {
 }
 
 void Tensor::FreeData() {
-  if (this->data_ == nullptr) {
+  if (IS_RUNTIME_ALLOCATOR(allocator_)) {
     return;
   }
-  if (!this->own_data_) {
-    return;
-  }
-  if (allocator_ == nullptr) {
-    free(this->data_);
-    this->data_ = nullptr;
-  } else {
-    allocator_->Free(this->data_);
-    if (!IS_STATIC_ALLOCATOR(allocator_) || (allocator_->RefCount(this->data_) != 0)) {
+  if (this->data_ != nullptr && this->own_data_) {
+    if (this->allocator_ != nullptr) {
+      this->allocator_->Free(this->data_);
+      if (!IS_STATIC_ALLOCATOR(allocator_) || (allocator_->RefCount(this->data_) != 0)) {
+        this->data_ = nullptr;
+      }
+    } else {
+      free(this->data_);
       this->data_ = nullptr;
     }
   }
@@ -335,11 +328,6 @@ void *Tensor::MutableData() {
       MS_LOG(WARNING) << "Malloc data failed";
     }
   }
-  Prepare();
-  return this->data_;
-}
-
-void *Tensor::data() {
   Prepare();
   return this->data_;
 }

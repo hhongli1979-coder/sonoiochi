@@ -25,6 +25,7 @@
 #include "ops/batch_norm.h"
 #include "ops/batch_to_space.h"
 #include "ops/bias_add.h"
+#include "ops/cast.h"
 #include "ops/concat.h"
 #include "ops/crop.h"
 #include "ops/depth_to_space.h"
@@ -85,6 +86,7 @@ static const std::unordered_map<std::string, std::vector<size_t>> NHWCOpMap = {
   {ops::kNameConv2dTransposeFusion, {1}},
   {ops::kNameDepthToSpace, {1}},
   {ops::kNameFusedBatchNorm, {1}},
+  {ops::kNameInstanceNorm, {1}},
   {ops::kNameLRN, {1}},
   {ops::kNameMaxPoolFusion, {1}},
   {ops::kNameMaxPoolGrad, {}},
@@ -98,19 +100,49 @@ static const std::unordered_map<std::string, std::vector<size_t>> NHWCOpMap = {
   {ops::kNameSpaceToDepth, {1}},
   {ops::kNameTopKFusion, {1}}};
 
-static const std::unordered_map<std::string, std::vector<size_t>> NCHWOpMap = {{ops::kNameInstanceNorm, {1}}};
+static const std::unordered_map<std::string, std::vector<size_t>> NCHWOpMap = {};
+
+static const std::unordered_map<std::string, std::vector<size_t>> ToNCHWOpMap = {
+  {ops::kNameAdam, {10}},
+  {ops::kNameApplyMomentum, {4}},
+  {ops::kNameAvgPoolFusion, {1}},
+  {ops::kNameAvgPoolGrad, {}},
+  {ops::kNameBatchNorm, {1}},
+  {ops::kNameBatchNormGrad, {1, 2}},
+  {ops::kNameBatchToSpace, {1}},
+  {ops::kNameBiasAdd, {1}},
+  {ops::kNameBiasAddGrad, {1}},
+  {ops::kNameConv2DBackpropInputFusion, {1}},
+  {ops::kNameConv2DBackpropFilterFusion, {1, 2}},
+  {ops::kNameConv2DFusion, {1}},
+  {ops::kNameConv2dTransposeFusion, {1}},
+  {ops::kNameDepthToSpace, {1}},
+  {ops::kNameFusedBatchNorm, {1}},
+  {ops::kNameInstanceNorm, {1}},
+  {ops::kNameLRN, {1}},
+  {ops::kNameMaxPoolFusion, {1}},
+  {ops::kNameMaxPoolGrad, {}},
+  {ops::kNamePReLUFusion, {1}},
+  {ops::kNameResize, {1}},
+  {ops::kNameResizeGrad, {}},
+  {ops::kNameROIPooling, {1}},
+  {ops::kNameSGD, {2}},
+  {ops::kNameSpaceToBatch, {1}},
+  {ops::kNameSpaceToBatchND, {1}},
+  {ops::kNameSpaceToDepth, {1}}};
 
 // a certain op whose input's format is not fixed, bool value determines whether the op has axis attribute or not.
 static const std::unordered_map<std::string, bool> DynamicFormatOpList = {
-  {ops::kNameAddN, false},          {ops::kNameCrop, true},         {ops::kNameSplit, true},
-  {ops::kNameConcat, true},         {ops::kNameEltwise, false},     {ops::kNameMaximum, false},
-  {ops::kNameAddFusion, false},     {ops::kNameDivFusion, false},   {ops::kNameMulFusion, false},
-  {ops::kNamePadFusion, false},     {ops::kNamePowFusion, false},   {ops::kNameActivation, false},
-  {ops::kNameSliceFusion, true},    {ops::kNameStridedSlice, true}, {ops::kNameActivationGrad, false},
-  {ops::kNameQuantDTypeCast, false}};
+  {ops::kNameAddN, false},           {ops::kNameCrop, true},         {ops::kNameSplit, true},
+  {ops::kNameConcat, true},          {ops::kNameEltwise, false},     {ops::kNameMaximum, false},
+  {ops::kNameAddFusion, false},      {ops::kNameDivFusion, false},   {ops::kNameMulFusion, false},
+  {ops::kNamePadFusion, false},      {ops::kNamePowFusion, false},   {ops::kNameActivation, false},
+  {ops::kNameSliceFusion, true},     {ops::kNameStridedSlice, true}, {ops::kNameActivationGrad, false},
+  {ops::kNameQuantDTypeCast, false}, {ops::kNameCast, false}};
 
 const std::unordered_map<std::string, std::vector<size_t>> &GetNHWCOpMap() { return NHWCOpMap; }
 const std::unordered_map<std::string, std::vector<size_t>> &GetNCHWOpMap() { return NCHWOpMap; }
+const std::unordered_map<std::string, std::vector<size_t>> &GetToNCHWOpMap() { return ToNCHWOpMap; }
 bool IsDynamicFormatOp(const std::string &op_type) {
   return DynamicFormatOpList.find(op_type) != DynamicFormatOpList.end();
 }

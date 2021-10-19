@@ -853,6 +853,7 @@ def take(x, indices, axis=None, mode='clip'):
         axis (int, optional): The axis over which to select values. By default,
             the flattened input array is used.
         mode (‘raise’, ‘wrap’, ‘clip’, optional):
+
             - edge: Pads with the edge values of `arr`.
             - raise: Raises an error;
             - wrap: Wraps around;
@@ -1603,20 +1604,21 @@ def check_is_tensor_bool_cond(shp):
     """check if tensor is a bool condition"""
     if shp in ((), (1,)):
         return True
-    raise ValueError("The truth value of an array with several elements is ambiguous.")
+    raise ValueError(f"Only tensor which shape is () or (1,) can be converted to bool, but got tensor shape is {shp}")
 
 
 @constexpr
 def const_tensor_to_bool(x):
     """convert bool tensor to bool condition"""
     if x is None:
-        raise ValueError("Only constant tensor bool can be converted to bool")
+        raise ValueError("Only tensor which shape is () or (1,) can be converted to bool, but got None")
     x = x.asnumpy()
     if x.shape == ():
         return bool(x)
     if x.shape == (1,):
         return bool(x[0])
-    raise ValueError("The truth value of an array with several elements is ambiguous.")
+    raise ValueError(
+        f"Only tensor which shape is () or (1,) can be converted to bool, but got tensor shape is {x.shape}")
 
 
 @constexpr
@@ -1792,3 +1794,11 @@ def list_append(self_, item):
 def to_array(x):
     """Implementation of `to_array`."""
     return x.__ms_to_array__()
+
+def filter_(fun, iter_):
+    """Support the use of built-in function filter."""
+    result = []
+    for elem in iter_:
+        if fun(elem):
+            result.append(elem)
+    return result

@@ -320,8 +320,5 @@ std::string TypedPrimitiveAbstractClosure::ToString() const {
   return buffer.str();
 }
 
-bool DummyAbstractClosure::operator==(const AbstractFunction &other) const {
-  return !other.isa<DummyAbstractClosure>();
-}
 }  // namespace abstract
 }  // namespace mindspore

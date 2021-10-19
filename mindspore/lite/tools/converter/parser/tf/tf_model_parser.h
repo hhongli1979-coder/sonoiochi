@@ -29,7 +29,7 @@
 #include "schema/inner/model_generated.h"
 #include "securec/include/securec.h"
 #include "tools/common/tensor_util.h"
-#include "tools/converter/model_parser.h"
+#include "include/registry/model_parser.h"
 #include "include/registry/model_parser_registry.h"
 #include "ops/primitive_c.h"
 
@@ -40,7 +40,7 @@ class TFModelParser : public converter::ModelParser {
   TFModelParser() = default;
   ~TFModelParser() override = default;
 
-  FuncGraphPtr Parse(const converter::ConverterParameters &flag) override;
+  api::FuncGraphPtr Parse(const converter::ConverterParameters &flag) override;
 
   static int TF2AnfAdjust(const std::set<FuncGraphPtr> &all_func_graphs);
 
@@ -69,6 +69,10 @@ class TFModelParser : public converter::ModelParser {
 
   STATUS ProcessControlFlowOp(const CNodePtr &anf_node, const string &op_type, const tensorflow::NodeDef &node_def);
 
+  std::set<std::string> GetAllNodeInputs();
+
+  STATUS GetGraphOutputNames(std::vector<AnfNodePtr> *output_nodes);
+
   STATUS ConvertRootGraphOutputs();
 
   void UpdateMap(const CNodePtr &cnode, const FuncGraphPtr &sub_func_graph, const std::string &sub_graph_name);
@@ -90,7 +94,7 @@ class TFModelParser : public converter::ModelParser {
 
   static STATUS ConvertQuantParams(const size_t &input_size, const size_t &output_size, ops::PrimitiveC *primitive_c);
 
-  static STATUS MakeAnfGraphOutputs(std::vector<AnfNodePtr> *output_nodes, const FuncGraphPtr &anf_graph);
+  static STATUS MakeAnfGraphOutputs(const std::vector<AnfNodePtr> &output_nodes, const FuncGraphPtr &anf_graph);
 
   STATUS RecordNullInput(const CNodePtr &node, const std::vector<std::string> &input_name_not_found);
 

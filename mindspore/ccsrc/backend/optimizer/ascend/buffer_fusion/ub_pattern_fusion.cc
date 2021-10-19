@@ -65,7 +65,7 @@ CNodePtr CreateFusionOp(const std::vector<AnfNodePtr> &inputs_list, const std::v
   MS_LOG(DEBUG) << "Start Create FusionOp Kernel";
   MS_EXCEPTION_IF_NULL(kernel_graph);
   std::string fusion_op_name = "FusionOp";
-  for (auto node : anf_nodes) {
+  for (auto &node : anf_nodes) {
     fusion_op_name += '_' + AnfAlgo::GetCNodeName(node);
   }
   auto fusion_op = std::make_shared<Primitive>(fusion_op_name);
@@ -84,7 +84,8 @@ CNodePtr CreateFusionOp(const std::vector<AnfNodePtr> &inputs_list, const std::v
   ValuePtr output_names_v = MakeValue(output_names);
   fusion_op->set_attr("input_names", input_names_v);
   fusion_op->set_attr("output_names", output_names_v);
-  for (auto node : anf_nodes) {
+  for (auto &node : anf_nodes) {
+    MS_EXCEPTION_IF_NULL(node);
     auto cnode = node->cast<CNodePtr>();
     if (AnfAlgo::HasNodeAttr(kAttrFracZGroup, cnode)) {
       auto fracz_group = AnfAlgo::GetNodeAttr<int64_t>(node, kAttrFracZGroup);
@@ -274,8 +275,8 @@ AnfNodePtr RemoveNodeFromUpdateState(session::KernelGraph *kernel_graph, const A
   auto updatestate_cnode = updatestate->cast<CNodePtr>();
   auto inputs = updatestate_cnode->inputs();
   std::vector<AnfNodePtr> new_inputs;
-  std::copy_if(inputs.begin(), inputs.end(), std::back_inserter(new_inputs),
-               [node](const AnfNodePtr &input) { return node != input; });
+  (void)std::copy_if(inputs.begin(), inputs.end(), std::back_inserter(new_inputs),
+                     [node](const AnfNodePtr &input) { return node != input; });
   auto new_updatestate = kernel_graph->NewCNode(new_inputs);
   new_updatestate->set_scope(updatestate->scope());
   new_updatestate->set_abstract(updatestate->abstract());
@@ -300,7 +301,7 @@ void GetFusionScopeOutputNodeList(session::KernelGraph *kernel_graph,
           // Ensuring normal fusion requires eliminating the node of the updatestate
           if (AnfAlgo::CheckPrimitiveType(use_node.first, prim::kPrimUpdateState)) {
             auto new_updatestate = RemoveNodeFromUpdateState(kernel_graph, node, use_node.first);
-            manager->Replace(use_node.first, new_updatestate);
+            (void)manager->Replace(use_node.first, new_updatestate);
             continue;
           }
           if (std::find(fusion_info.anf_nodes.begin(), fusion_info.anf_nodes.end(), use_node.first) ==
@@ -316,7 +317,7 @@ void GetFusionScopeOutputNodeList(session::KernelGraph *kernel_graph,
         for (auto &user : users) {
           if (AnfAlgo::CheckPrimitiveType(user.first, prim::kPrimUpdateState)) {
             auto new_updatestate = RemoveNodeFromUpdateState(kernel_graph, node, user.first);
-            manager->Replace(user.first, new_updatestate);
+            (void)manager->Replace(user.first, new_updatestate);
             continue;
           }
           if (AnfAlgo::CheckPrimitiveType(user.first, prim::kPrimTupleGetItem)) {
@@ -461,10 +462,7 @@ bool UbPatternFusion::FuseBufferFusionPattern(session::KernelGraph *kernel_graph
         buffer_fusion_info.second.anf_nodes, buffer_fusion_info.second.outputs_list);
     });
   std::map<int64_t, kernel::KernelModPtr> kernel_mods;
-  std::string old_build = common::GetEnv("MS_OLD_BUILD_PROCESS");
-  if (!old_build.empty()) {
-    kernel_mods = mindspore::kernel::KernelFusion(fusion_scope_infos);
-  } else if (!fusion_scope_infos.empty()) {
+  if (!fusion_scope_infos.empty()) {
     auto &build_manager = kernel::ascend::AscendKernelCompileManager::GetInstance();
     kernel_mods = build_manager.AscendFusionOpCompile(fusion_scope_infos);
     build_manager.ResetOldTask();
@@ -501,6 +499,7 @@ bool UbPatternFusion::ReplaceFusionOp(std::unordered_map<int64_t, BufferFusionIn
   if (buffer_fusion_info.anf_nodes.size() < kFusionNodeNumThreshold) {
     return false;
   }
+  TraceGuard guard(std::make_shared<TraceOpt>(buffer_fusion_info.anf_nodes[0]->debug_info()));
   auto buffer_fusion = CreateFusionOp(buffer_fusion_info.inputs_list, buffer_fusion_info.outputs_list,
                                       buffer_fusion_info.anf_nodes, kernel_graph);
   buffer_fusion->set_fullname_with_scope(buffer_fusion_info.full_name);

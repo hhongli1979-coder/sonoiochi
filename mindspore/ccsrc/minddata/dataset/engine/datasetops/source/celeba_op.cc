@@ -18,7 +18,7 @@
 #include <algorithm>
 #include <fstream>
 #include <iomanip>
-#include "debug/common.h"
+#include "utils/file_utils.h"
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/util/path.h"
 #include "minddata/dataset/engine/datasetops/source/sampler/sequential_sampler.h"
@@ -44,26 +44,13 @@ CelebAOp::CelebAOp(int32_t num_workers, const std::string &dir, int32_t queue_si
       attr_file_(""),
       usage_(usage) {
   attr_info_queue_ = std::make_unique<Queue<std::vector<std::string>>>(queue_size);
-  io_block_queues_.Init(num_workers_, queue_size);
 }
 
-Status CelebAOp::LaunchThreadsAndInitOp() {
-  if (tree_ == nullptr) {
-    return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, "Pipeline init failed, Execution tree not set.");
-  }
-
-  RETURN_IF_NOT_OK(io_block_queues_.Register(tree_->AllTasks()));
+Status CelebAOp::RegisterAndLaunchThreads() {
+  ParallelOp::RegisterAndLaunchThreads();
   RETURN_IF_NOT_OK(attr_info_queue_->Register(tree_->AllTasks()));
-  RETURN_IF_NOT_OK(wait_for_workers_post_.Register(tree_->AllTasks()));
-
   RETURN_IF_NOT_OK(
     tree_->AllTasks()->CreateAsyncTask("Walking attr file", std::bind(&CelebAOp::ParseAttrFile, this), nullptr, id()));
-  RETURN_IF_NOT_OK(
-    tree_->LaunchWorkers(num_workers_, std::bind(&CelebAOp::WorkerEntry, this, std::placeholders::_1), Name(), id()));
-  TaskManager::FindMe()->Post();
-  RETURN_IF_NOT_OK(ParseImageAttrInfo());
-  RETURN_IF_NOT_OK(sampler_->HandshakeRandomAccessOp(this));
-
   return Status::OK();
 }
 
@@ -71,20 +58,21 @@ Status CelebAOp::ParseAttrFile() {
   TaskManager::FindMe()->Post();
   Path folder_path(folder_path_);
 
-  auto realpath = Common::GetRealPath((folder_path / "list_attr_celeba.txt").toString());
+  auto realpath = FileUtils::GetRealPath((folder_path / "list_attr_celeba.txt").ToString().data());
   if (!realpath.has_value()) {
-    MS_LOG(ERROR) << "Get real path failed, path=" << (folder_path / "list_attr_celeba.txt").toString();
-    RETURN_STATUS_UNEXPECTED("Get real path failed, path=" + (folder_path / "list_attr_celeba.txt").toString());
+    MS_LOG(ERROR) << "Invalid file, get real path failed, path=" << (folder_path / "list_attr_celeba.txt").ToString();
+    RETURN_STATUS_UNEXPECTED("Invalid file, get real path failed, path=" +
+                             (folder_path / "list_attr_celeba.txt").ToString());
   }
 
   std::ifstream attr_file(realpath.value());
   if (!attr_file.is_open()) {
-    std::string attr_file_name = (folder_path / "list_attr_celeba.txt").toString();
+    std::string attr_file_name = (folder_path / "list_attr_celeba.txt").ToString();
     return Status(StatusCode::kMDFileNotExist, __LINE__, __FILE__,
                   "Invalid file, failed to open Celeba attr file: " + attr_file_name);
   }
 
-  attr_file_ = (folder_path / "list_attr_celeba.txt").toString();
+  attr_file_ = (folder_path / "list_attr_celeba.txt").ToString();
   const auto PushBackToQueue = [this](std::vector<std::string> &vec, std::ifstream &attr_file,
                                       std::ifstream &partition_file) {
     Status s = attr_info_queue_->EmplaceBack(vec);
@@ -135,9 +123,10 @@ Status CelebAOp::ParseAttrFile() {
 bool CelebAOp::CheckDatasetTypeValid() {
   if (!partition_file_.is_open()) {
     Path folder_path(folder_path_);
-    partition_file_.open((folder_path / "list_eval_partition.txt").toString());
+    partition_file_.open((folder_path / "list_eval_partition.txt").ToString());
     if (!partition_file_.is_open()) {
-      MS_LOG(ERROR) << "Celeba partition file does not exist!";
+      MS_LOG(ERROR) << "Invalid file, fail to open CelebA partition file, path="
+                    << (folder_path / "list_eval_partition.txt").ToString();
       return false;
     }
   }
@@ -173,11 +162,11 @@ bool CelebAOp::CheckDatasetTypeValid() {
   return false;
 }
 
-Status CelebAOp::ParseImageAttrInfo() {
+Status CelebAOp::PrepareData() {
   std::vector<std::string> image_infos;
-  bool needMoreData = true;
+  bool need_more_data = true;
   RETURN_IF_NOT_OK(attr_info_queue_->PopFront(&image_infos));
-  while (!image_infos.empty() && needMoreData) {
+  while (!image_infos.empty() && need_more_data) {
     for (uint32_t index = 0; index < image_infos.size(); index++) {
       std::string image_info = image_infos[index];
       std::vector<std::string> split = Split(image_info);
@@ -186,7 +175,7 @@ Status CelebAOp::ParseImageAttrInfo() {
       Path path(folder_path_);
       Path file_path = path / split[0];
       if (!extensions_.empty() && extensions_.find(file_path.Extension()) == extensions_.end()) {
-        MS_LOG(WARNING) << "Unsupported file found at " << file_path.toString().c_str() << ", its extension is "
+        MS_LOG(WARNING) << "Unsupported file found at " << file_path.ToString().c_str() << ", its extension is "
                         << file_path.Extension().c_str() << ".";
         continue;
       }
@@ -215,8 +204,9 @@ Status CelebAOp::ParseImageAttrInfo() {
   num_rows_ = image_labels_vec_.size();
   if (num_rows_ == 0) {
     RETURN_STATUS_UNEXPECTED(
-      "Invalid data, data file may not be suitable to read with CelebADataset API. Check attr_file in directory:" +
-      folder_path_ + ".");
+      "Invalid data, CelebADataset API can't read the data file (interface mismatch or no data found). "
+      "Check file path: " +
+      folder_path_);
   }
   MS_LOG(DEBUG) << "Celeba dataset rows number is " << num_rows_ << ".";
   return Status::OK();
@@ -247,12 +237,12 @@ Status CelebAOp::LoadTensorRow(row_id_type row_id, TensorRow *row) {
 
   Path path(folder_path_);
   Path image_path = path / image_label.first;
-  RETURN_IF_NOT_OK(Tensor::CreateFromFile(image_path.toString(), &image));
+  RETURN_IF_NOT_OK(Tensor::CreateFromFile(image_path.ToString(), &image));
   if (decode_ == true) {
     Status rc = Decode(image, &image);
     if (rc.IsError()) {
       image = nullptr;
-      std::string err_msg = "Invalid data, failed to decode image: " + image_path.toString();
+      std::string err_msg = "Invalid data, failed to decode image: " + image_path.ToString();
       return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, err_msg);
     }
   }
@@ -271,7 +261,7 @@ Status CelebAOp::LoadTensorRow(row_id_type row_id, TensorRow *row) {
 
   (*row) = TensorRow(row_id, {std::move(image), std::move(label)});
   // Add file path info
-  row->setPath({image_path.toString(), attr_file_});
+  row->setPath({image_path.ToString(), attr_file_});
   return Status::OK();
 }
 

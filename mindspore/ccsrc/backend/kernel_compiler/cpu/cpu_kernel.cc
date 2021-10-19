@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,17 +13,37 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 #include "backend/kernel_compiler/cpu/cpu_kernel.h"
+
 #include <algorithm>
 #include <utility>
 #include <cmath>
+
 #include "common/thread_pool.h"
 #include "utils/profile.h"
 
 namespace mindspore {
 namespace kernel {
+
+void CpuDynamicKernel::UpdateArgs() {
+  if (!is_input_dynamic_shape_ && is_output_dynamic_shape_ && !have_depends()) {
+    return;
+  }
+  auto cnode = cnode_ptr_.lock();
+  MS_EXCEPTION_IF_NULL(cnode);
+  MS_LOG(INFO) << "Update Args: " << cnode->fullname_with_scope();
+  auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  auto cpu_kernel_mod = dynamic_cast<CPUKernel *>(kernel_mod);
+  MS_EXCEPTION_IF_NULL(cpu_kernel_mod);
+  cpu_kernel_mod->Init(cnode);
+}
+
 void CPUKernel::InitInputOutputSize(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
+  input_size_list_.clear();
+  output_size_list_.clear();
   size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
   for (size_t input_index = 0; input_index < input_num; ++input_index) {
     TypeId type_id = AnfAlgo::GetInputDeviceDataType(kernel_node, input_index);
@@ -32,7 +52,7 @@ void CPUKernel::InitInputOutputSize(const CNodePtr &kernel_node) {
     size_t tensor_size =
       shape.empty() ? type_size : std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>());
     tensor_size = std::max(tensor_size, type_size);
-    input_size_list_.emplace_back(tensor_size);
+    (void)input_size_list_.emplace_back(tensor_size);
   }
   size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
   for (size_t output_index = 0; output_index < output_num; ++output_index) {
@@ -42,7 +62,7 @@ void CPUKernel::InitInputOutputSize(const CNodePtr &kernel_node) {
     size_t tensor_size =
       shape.empty() ? type_size : std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>());
     tensor_size = std::max(tensor_size, type_size);
-    output_size_list_.emplace_back(tensor_size);
+    (void)output_size_list_.emplace_back(tensor_size);
   }
 }
 
@@ -52,10 +72,11 @@ void CPUKernel::Init(const CNodePtr &kernel_node) {
 }
 
 void CPUKernelUtils::ExpandDimsTo4(std::vector<size_t> *shape) {
+  MS_EXCEPTION_IF_NULL(shape);
   auto len = shape->size();
   if (len < 4) {
     for (size_t i = 0; i < 4 - len; ++i) {
-      shape->insert(shape->begin(), 1);
+      (void)shape->insert(shape->begin(), 1);
     }
   }
 }
@@ -79,10 +100,11 @@ size_t CPUKernelUtils::GetElementNumOnAxis(const std::vector<size_t> &shape, int
 
 void CPUKernelUtils::GetElementNumEveryDim(const std::vector<size_t> &shape, std::vector<size_t> *element_num) {
   size_t accumulation = 1;
-  element_num->emplace_back(1);
+  MS_EXCEPTION_IF_NULL(element_num);
+  (void)element_num->emplace_back(1);
   for (size_t i = shape.size() - 1; i > 0; --i) {
     accumulation *= shape[i];
-    element_num->emplace_back(accumulation);
+    (void)element_num->emplace_back(accumulation);
   }
   std::reverse(element_num->begin(), element_num->end());
 }
@@ -99,10 +121,10 @@ void CPUKernelUtils::ParallelFor(const CTask &task, size_t count, float block_si
       task(start, end);
       return common::SUCCESS;
     };
-    tasks.emplace_back(block);
+    (void)tasks.emplace_back(block);
     start += once_compute_size;
   }
-  common::ThreadPool::GetInstance().SyncRun(tasks);
+  (void)common::ThreadPool::GetInstance().SyncRun(tasks);
 }
 
 // Search for best block_size to get best thread num : 1 2 4 8 16 23(32)
@@ -112,6 +134,7 @@ void CPUKernelUtils::ParallelFor(const CTask &task, size_t count, float block_si
 void CPUKernelUtils::ParallelForAutoSearch(const CTask &task, size_t count, ParallelSearchInfo *parallel_search_info) {
   const size_t MAX_POW = 6;
   const size_t AVG_COUNT = 5;
+  MS_EXCEPTION_IF_NULL(parallel_search_info);
   size_t current_pow = parallel_search_info->search_count / AVG_COUNT;
   if (current_pow < MAX_POW) {
     if (parallel_search_info->search_count % AVG_COUNT == 0) {
@@ -276,12 +299,12 @@ void BroadcastIterator::GenNextPos() {
 void BroadcastIterator::BroadcastShape() {
   int input_dimension_a = input_shape_a_.size();
   if (input_dimension_a < output_dimension_) {
-    input_shape_a_.insert(input_shape_a_.begin(), output_dimension_ - input_dimension_a, 1);
+    (void)input_shape_a_.insert(input_shape_a_.begin(), IntToSize(output_dimension_ - input_dimension_a), 1);
   }
 
   int input_dimension_b = input_shape_b_.size();
   if (input_dimension_b < output_dimension_) {
-    input_shape_b_.insert(input_shape_b_.begin(), output_dimension_ - input_dimension_b, 1);
+    (void)input_shape_b_.insert(input_shape_b_.begin(), IntToSize(output_dimension_ - input_dimension_b), 1);
   }
 }
 
@@ -297,10 +320,10 @@ void BroadcastIterator::InitStrides() {
 
   // Update strides for broadcast
   // While the axis value is 1, the stride is 0
-  std::transform(input_strides_a_.begin(), input_strides_a_.end(), input_shape_a_.begin(), input_strides_a_.begin(),
-                 [](const auto &a, const auto &b) { return b == 1 ? 0 : a; });
-  std::transform(input_strides_b_.begin(), input_strides_b_.end(), input_shape_b_.begin(), input_strides_b_.begin(),
-                 [](const auto &a, const auto &b) { return b == 1 ? 0 : a; });
+  (void)std::transform(input_strides_a_.begin(), input_strides_a_.end(), input_shape_a_.begin(),
+                       input_strides_a_.begin(), [](const auto &a, const auto &b) { return b == 1 ? 0 : a; });
+  (void)std::transform(input_strides_b_.begin(), input_strides_b_.end(), input_shape_b_.begin(),
+                       input_strides_b_.begin(), [](const auto &a, const auto &b) { return b == 1 ? 0 : a; });
 }
 
 TransposeIterator::TransposeIterator(std::vector<size_t> output_shape, std::vector<size_t> axes,
@@ -374,6 +397,20 @@ std::vector<size_t> CPUKernelUtils::GetBroadcastShape(const std::vector<size_t> 
     broadcast_shape.push_back(broadcast_shape_back[i]);
   }
   return broadcast_shape;
+}
+
+void AxisIterator::Init(const std::vector<size_t> &input_shape, size_t axis) {
+  outer_size_ = 1;
+  for (size_t i = 0; i < axis; i++) {
+    outer_size_ *= input_shape[i];
+  }
+
+  axis_size_ = input_shape[axis];
+
+  inner_size_ = 1;
+  for (size_t i = axis + 1; i < input_shape.size(); ++i) {
+    inner_size_ *= input_shape[i];
+  }
 }
 }  // namespace kernel
 }  // namespace mindspore

@@ -34,17 +34,9 @@ using mindspore::schema::ActivationType_SWISH;
 using mindspore::schema::PrimitiveType_Activation;
 
 namespace mindspore::kernel {
-int ActivationFp16CPUKernel::Init() {
+int ActivationFp16CPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), 1);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
-  if (type_ != schema::ActivationType_RELU && type_ != schema::ActivationType_RELU6 &&
-      type_ != schema::ActivationType_LEAKY_RELU && type_ != schema::ActivationType_SIGMOID &&
-      type_ != schema::ActivationType_TANH && type_ != schema::ActivationType_HSWISH &&
-      type_ != schema::ActivationType_SWISH && type_ != schema::ActivationType_HARD_TANH &&
-      type_ != schema::ActivationType_GELU && type_ != schema::ActivationType_HSIGMOID) {
-    MS_LOG(ERROR) << "Activation fp16 not support type: " << type_;
-    return RET_ERROR;
-  }
   return RET_OK;
 }
 
@@ -84,6 +76,8 @@ int ActivationFp16CPUKernel::DoActivation(int task_id) {
       HardTanhFp16(fp16_input_ + stride * task_id, count, fp16_output_ + stride * task_id, min_val_, max_val_);
   } else if (type_ == schema::ActivationType_GELU) {
     error_code = GeluFp16(fp16_input_ + stride * task_id, count, fp16_output_ + stride * task_id, true);
+  } else if (type_ == schema::ActivationType_ELU) {
+    error_code = EluFp16(fp16_input_ + stride * task_id, count, fp16_output_ + stride * task_id, alpha_);
   } else {
     MS_LOG(ERROR) << "Activation fp16 not support type: " << type_;
     return RET_ERROR;
@@ -109,8 +103,8 @@ int ActivationFp16CPUKernel::Run() {
   MS_ASSERT(input_tensor != nullptr);
   MS_ASSERT(output_tensor != nullptr);
 
-  fp16_input_ = reinterpret_cast<float16_t *>(input_tensor->data_c());
-  fp16_output_ = reinterpret_cast<float16_t *>(output_tensor->data_c());
+  fp16_input_ = reinterpret_cast<float16_t *>(input_tensor->data());
+  fp16_output_ = reinterpret_cast<float16_t *>(output_tensor->data());
 
   int error_code = ParallelLaunch(this->ms_context_, ActivationFp16Run, this, thread_count_);
   if (error_code != RET_OK) {
@@ -126,17 +120,16 @@ kernel::InnerKernel *CpuActivationFp16KernelCreator(const std::vector<lite::Tens
                                                     const std::vector<lite::Tensor *> &outputs,
                                                     OpParameter *opParameter, const lite::Context *ctx,
                                                     const kernel::KernelKey &desc) {
-  MS_ASSERT(opParameter != nullptr);
-  MS_ASSERT(desc.type == schema::PrimitiveType_Activation);
-
   auto act_param = reinterpret_cast<ActivationParameter *>(opParameter);
   auto type = act_param->type_;
   if (type != schema::ActivationType_RELU && type != schema::ActivationType_RELU6 &&
       type != schema::ActivationType_LEAKY_RELU && type != schema::ActivationType_SIGMOID &&
       type != schema::ActivationType_TANH && type != schema::ActivationType_HSWISH &&
       type != schema::ActivationType_SWISH && type != schema::ActivationType_HARD_TANH &&
-      type != schema::ActivationType_GELU && type != schema::ActivationType_HSIGMOID) {
+      type != schema::ActivationType_GELU && type != schema::ActivationType_HSIGMOID &&
+      type != schema::ActivationType_ELU) {
     MS_LOG(ERROR) << "Activation fp16 not support type: " << type;
+    free(opParameter);
     return nullptr;
   }
 

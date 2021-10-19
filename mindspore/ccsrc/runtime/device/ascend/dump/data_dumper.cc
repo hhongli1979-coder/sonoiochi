@@ -22,6 +22,7 @@
 #include <limits>
 #include "utility"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "utils/convert_utils_base.h"
 #include "runtime/mem.h"
 #include "runtime/kernel.h"
 #include "runtime/rt_model.h"
@@ -29,7 +30,9 @@
 #include "proto/op_mapping_info.pb.h"
 #include "utils/comm_manager.h"
 #include "utils/ms_context.h"
+#ifndef ENABLE_SECURITY
 #include "debug/data_dump/dump_json_parser.h"
+#endif
 #ifdef ENABLE_DEBUGGER
 #include "debug/debugger/debugger.h"
 #endif
@@ -67,23 +70,33 @@ DataDumper::~DataDumper() {
   ReleaseDevMem(&op_debug_dump_args_);
 }
 
+#ifndef ENABLE_SECURITY
 void DataDumper::GetNeedDumpKernelList(NotNull<std::map<std::string, CNodePtr> *> kernel_map) const {
+  MS_EXCEPTION_IF_NULL(kernel_graph_);
   for (const auto &kernel : kernel_graph_->execution_order()) {
+    MS_EXCEPTION_IF_NULL(kernel);
     if (AnfAlgo::GetKernelType(kernel) == HCCL_KERNEL &&
         DumpJsonParser::GetInstance().NeedDump(kernel->fullname_with_scope())) {
       auto input_size = AnfAlgo::GetInputTensorNum(kernel);
       for (size_t i = 0; i < input_size; ++i) {
         auto input_with_index = AnfAlgo::GetPrevNodeOutput(kernel, i);
         auto input = input_with_index.first;
+        MS_EXCEPTION_IF_NULL(input);
         if (input->isa<CNode>()) {
           MS_LOG(INFO) << "[AsyncDump] Match Hccl Node:" << kernel->fullname_with_scope()
                        << " Input:" << input->fullname_with_scope();
-          kernel_map->try_emplace(input->fullname_with_scope(), input->cast<CNodePtr>());
+          auto it = kernel_map->try_emplace(input->fullname_with_scope(), input->cast<CNodePtr>());
+          if (!it.second) {
+            MS_LOG(INFO) << "Node name already exist: " << input->fullname_with_scope();
+          }
         }
       }
     } else if (KernelNeedDump(kernel)) {
       MS_LOG(INFO) << "[AsyncDump] Match Node:" << kernel->fullname_with_scope();
-      kernel_map->try_emplace(kernel->fullname_with_scope(), kernel);
+      auto it = kernel_map->try_emplace(kernel->fullname_with_scope(), kernel);
+      if (!it.second) {
+        MS_LOG(INFO) << "Node name already exist: " << kernel->fullname_with_scope();
+      }
     }
   }
 }
@@ -118,15 +131,16 @@ void DataDumper::LoadDumpInfo() {
 }
 
 void DataDumper::SetOpMappingInfo(NotNull<aicpu::dump::OpMappingInfo *> dump_info) const {
+  MS_LOG(INFO) << "SetOpMappinglnfo Start.";
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   MS_EXCEPTION_IF_NULL(kernel_graph_);
   auto dump_path = DumpJsonParser::GetInstance().path();
   const auto &input_ctrl_tensors = kernel_graph_->input_ctrl_tensors();
   constexpr size_t kLoopSinkCtrlTensorNum = 3;  // cur step, cur epoch, steps per epoch
-  bool data_sink_mode = input_ctrl_tensors != nullptr && input_ctrl_tensors->size() >= kLoopSinkCtrlTensorNum;
-  std::string net_name = (data_sink_mode ? DumpJsonParser::GetInstance().net_name() : "_");
-  std::string iteration = (data_sink_mode ? DumpJsonParser::GetInstance().iteration_string() : "0");
+  bool valid_ctrl_tensors = input_ctrl_tensors != nullptr && input_ctrl_tensors->size() >= kLoopSinkCtrlTensorNum;
+  std::string net_name = DumpJsonParser::GetInstance().net_name();
+  std::string iteration = DumpJsonParser::GetInstance().iteration_string();
 
   if (dump_path.empty()) {
     MS_LOG(EXCEPTION) << "Dump path invalid";
@@ -159,8 +173,8 @@ void DataDumper::SetOpMappingInfo(NotNull<aicpu::dump::OpMappingInfo *> dump_inf
   dump_info->set_model_id(graph_id);
   dump_info->set_flag(kAicpuLoadFlag);
 
-  if (!data_sink_mode) {
-    MS_LOG(INFO) << "[DataDump] Not data sink mode, input_ctrl_tensor";
+  if (!valid_ctrl_tensors) {
+    MS_LOG(INFO) << "[DataDump] input_ctrl_tensors not valid.";
     return;
   }
   const auto &current_step_tensor = input_ctrl_tensors->at(kCurrentStepTensorIndex);
@@ -185,6 +199,7 @@ void DataDumper::SetOpMappingInfo(NotNull<aicpu::dump::OpMappingInfo *> dump_inf
   } else {
     MS_LOG(INFO) << "Invalid ctrl tensor device address";
   }
+  MS_LOG(INFO) << "SetOpMappinglnfo End.";
 }
 
 bool DataDumper::KernelNeedDump(const CNodePtr &kernel) const {
@@ -196,6 +211,7 @@ bool DataDumper::KernelNeedDump(const CNodePtr &kernel) const {
   // dump all kernel if mode is set 0 in data_dump.json
   return DumpJsonParser::GetInstance().NeedDump(kernel->fullname_with_scope());
 }
+#endif
 
 void DataDumper::UnloadDumpInfo() {
   if (!load_flag_) {
@@ -246,7 +262,9 @@ void DataDumper::ConstructDumpTask(NotNull<const CNodePtr &> kernel, NotNull<aic
   MS_EXCEPTION_IF_NULL(iter->second);
   auto task_id = std::get<kTupleTaskId>(*iter->second);
   auto stream_id = std::get<kTupleStreamId>(*iter->second);
+#ifndef ENABLE_SECURITY
   auto args = std::get<kTupleArgs>(*iter->second);
+#endif
   MS_LOG(INFO) << "[DataDump] Get runtime info task_id:" << task_id << " stream_id:" << stream_id;
 
   dump_task->set_task_id(task_id);
@@ -255,8 +273,10 @@ void DataDumper::ConstructDumpTask(NotNull<const CNodePtr &> kernel, NotNull<aic
   dump_task->mutable_op()->set_op_name(kernel->fullname_with_scope());
   dump_task->mutable_op()->set_op_type(AnfAlgo::GetCNodeName(kernel.get()));
 
+#ifndef ENABLE_SECURITY
   DumpKernelOutput(kernel, args, dump_task);
   DumpKernelInput(kernel, args, dump_task);
+#endif
 }
 
 void DataDumper::SetOpDebugMappingInfo(const NotNull<aicpu::dump::OpMappingInfo *> dump_info) const {
@@ -266,6 +286,7 @@ void DataDumper::SetOpDebugMappingInfo(const NotNull<aicpu::dump::OpMappingInfo 
   task.set_end_graph(false);
   task.set_task_id(debug_task_id_);
   task.set_stream_id(debug_stream_id_);
+  MS_EXCEPTION_IF_NULL(task.mutable_op());
   task.mutable_op()->set_op_name(kNodeNameOpDebug);
   task.mutable_op()->set_op_type(kOpTypeOpDebug);
 
@@ -273,6 +294,7 @@ void DataDumper::SetOpDebugMappingInfo(const NotNull<aicpu::dump::OpMappingInfo 
   output.set_data_type(ge::proto::DataType::DT_UINT8);
   output.set_format(ge::Format::FORMAT_ND);
 
+  MS_EXCEPTION_IF_NULL(output.mutable_shape());
   output.mutable_shape()->add_dim(kOpDebugShape);
 
   output.set_original_name(kNodeNameOpDebug);
@@ -283,10 +305,13 @@ void DataDumper::SetOpDebugMappingInfo(const NotNull<aicpu::dump::OpMappingInfo 
   output.set_address(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(op_debug_dump_args_)));
   output.set_size(kOpDebugHostMemSize);
 
+  MS_EXCEPTION_IF_NULL(task.mutable_output());
   task.mutable_output()->Add(std::move(output));
+  MS_EXCEPTION_IF_NULL(dump_info->mutable_task());
   dump_info->mutable_task()->Add(std::move(task));
 }
 
+#ifndef ENABLE_SECURITY
 void DataDumper::OpDebugRegister() {
   uint32_t op_debug_mode = DumpJsonParser::GetInstance().op_debug_mode();
   auto iter = kOverflowModeStr.find(op_debug_mode);
@@ -336,6 +361,7 @@ void DataDumper::OpDebugUnregister() {
     MS_LOG(EXCEPTION) << "[DataDump] Call rtDebugUnRegister failed, ret = " << rt_ret;
   }
 }
+#endif
 
 void DataDumper::RtLoadDumpData(const aicpu::dump::OpMappingInfo &dump_info, void **ptr) {
   std::string proto_str;
@@ -372,6 +398,7 @@ void SetDumpShape(const std::vector<size_t> &ms_shape, NotNull<aicpu::dump::Shap
   }
 }
 
+#ifndef ENABLE_SECURITY
 void DataDumper::DumpKernelOutput(const CNodePtr &kernel, void *args, NotNull<aicpu::dump::Task *> task) {
   if (!DumpJsonParser::GetInstance().OutputNeedDump()) {
     MS_LOG(INFO) << "Skip dump output";
@@ -406,7 +433,7 @@ void DataDumper::DumpKernelOutput(const CNodePtr &kernel, void *args, NotNull<ai
     MS_LOG(INFO) << "[DataDump] output " << i << " address size:" << output.size();
     MS_EXCEPTION_IF_NULL(task->mutable_output());
     task->mutable_output()->Add(std::move(output));
-    offset += sizeof(void *);
+    offset = SizetAddWithOverflowCheck(offset, sizeof(void *));
   }
 }
 
@@ -415,6 +442,7 @@ void DataDumper::DumpKernelInput(const CNodePtr &kernel, void *args, NotNull<aic
     MS_LOG(INFO) << "Skip dump input";
     return;
   }
+  MS_EXCEPTION_IF_NULL(kernel);
   if (AnfAlgo::IsNodeInputContainMonad(kernel)) {
     MS_LOG(WARNING) << "Skip Monad node:" << kernel->fullname_with_scope();
     return;
@@ -449,9 +477,10 @@ void DataDumper::DumpKernelInput(const CNodePtr &kernel, void *args, NotNull<aic
     MS_LOG(INFO) << "[DataDump] input " << i << " address size:" << input.size();
     MS_EXCEPTION_IF_NULL(task->mutable_input());
     task->mutable_input()->Add(std::move(input));
-    offset += sizeof(void *);
+    offset = SizetAddWithOverflowCheck(offset, sizeof(void *));
   }
 }
+#endif
 
 std::string DataDumper::StripUniqueId(const std::string node_name) {
   size_t last_underscore = node_name.find_last_of('_');

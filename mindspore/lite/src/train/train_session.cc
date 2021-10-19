@@ -63,6 +63,10 @@ int TrainSession::Init(InnerContext *context, const TrainCfg *train_cfg) {
     }
     cfg_ = *train_cfg;
   }
+  if (context == nullptr) {
+    MS_LOG(ERROR) << "context cannot be nullptr";
+    return RET_NULL_PTR;
+  }
   allocator_ = context->allocator;
   return lite::LiteSession::Init(context);
 }
@@ -152,8 +156,12 @@ int TrainSession::InitCallBack() {
         is_fp16 = false;
       }
       // loss function runs in fp32
-      if ((node_name.find(get_loss_name()) != std::string::npos)) {
-        is_fp16 = false;
+      auto v = get_loss_name();
+      for (auto &s : v) {
+        if (node_name.find(s) != std::string::npos) {
+          is_fp16 = false;
+          break;
+        }
       }
       // run bn according to user configuration
       if ((cfg_.mix_precision_cfg_.keep_batchnorm_fp32_) &&
@@ -294,13 +302,13 @@ void TrainSession::RestoreTensorData() {
     MS_ASSERT(restored_tensor != nullptr);
 
     bool own_data = restored_tensor->own_data();
-    if (origin_tensor->data_c() == nullptr) {
+    if (origin_tensor->data() == nullptr) {
       restored_tensor->FreeData();
     } else {
       origin_tensor->FreeData();
     }
     origin_tensor->set_data_type(restored_tensor->data_type());
-    origin_tensor->set_data(restored_tensor->data_c());
+    origin_tensor->set_data(restored_tensor->data());
     origin_tensor->set_own_data(own_data);
   }
 }
@@ -316,8 +324,16 @@ void TrainSession::FreeRestoreTensors() {
 
 bool TrainSession::IsLossTensor(Tensor *tensor) {
   MS_ASSERT(tensor != nullptr);
+  bool isLoss = false;
   auto t_n = tensor->tensor_name();
-  return (t_n.find(get_loss_name()) != std::string::npos);
+  auto v = get_loss_name();
+  for (auto &s : v) {
+    if (t_n.find(s) != std::string::npos) {
+      isLoss = true;
+      break;
+    }
+  }
+  return isLoss;
 }
 
 bool TrainSession::AllInputsNeedScale(kernel::LiteKernel *kernel) {
@@ -732,7 +748,8 @@ int TrainSession::SetOptimizerParams(const std::vector<tensor::MSTensor *> &para
       }
     }
     if (!found) {
-      MS_LOG(ERROR) << "Tensor name " << param->tensor_name() << " is not a valid name.";
+      MS_LOG(ERROR) << "Tensor " << param->tensor_name() << " with " << param->ElementsNum() << " elelmts and type "
+                    << param->data_type() << " is not a valid params tensor";
       return RET_ERROR;
     }
   }
@@ -740,17 +757,17 @@ int TrainSession::SetOptimizerParams(const std::vector<tensor::MSTensor *> &para
 }
 
 std::vector<tensor::MSTensor *> TrainSession::GetGradients() const {
-  std::vector<tensor::MSTensor *> params;
+  std::vector<tensor::MSTensor *> gradients;
   for (auto kernel : this->train_kernels_) {
     if (IsOptimizer(kernel)) {
       auto optimizer = static_cast<kernel::OptimizerKernel *>(kernel->kernel());
       auto kernelGradint = optimizer->GetGradients();
       if (kernelGradint != nullptr) {
-        params.push_back(kernelGradint);
+        gradients.push_back(kernelGradint);
       }
     }
   }
-  return params;
+  return gradients;
 }
 
 int TrainSession::ApplyGradients(const std::vector<tensor::MSTensor *> &gradients) {
@@ -797,6 +814,9 @@ int TrainSession::ApplyGradients(const std::vector<tensor::MSTensor *> &gradient
         return ret;
       }
     }
+  }
+  for (size_t ix = 0; ix < current_gradients.size(); ix++) {
+    delete current_gradients[ix];
   }
   return RET_OK;
 }
@@ -872,13 +892,14 @@ int TrainSession::OptimizerStep() {
 }
 
 bool TrainSession::IsLossKernel(const kernel::LiteKernel *kernel) const {
-  return (kernel->type() == schema::PrimitiveType_SoftmaxCrossEntropyWithLogits ||
-          kernel->type() == schema::PrimitiveType_SparseSoftmaxCrossEntropyWithLogits ||
-          kernel->type() == schema::PrimitiveType_SmoothL1Loss ||
-          kernel->type() == schema::PrimitiveType_SmoothL1LossGrad ||
-          kernel->type() == schema::PrimitiveType_SigmoidCrossEntropyWithLogits ||
-          kernel->type() == schema::PrimitiveType_SigmoidCrossEntropyWithLogitsGrad) ||
-         kernel->name().find(cfg_.loss_name_) != std::string::npos;
+  bool isLoss = false;
+  for (auto &s : cfg_.loss_name_) {
+    if (kernel->name().find(s) != std::string::npos) {
+      isLoss = true;
+      break;
+    }
+  }
+  return isLoss;
 }
 
 bool TrainSession::IsGradKernel(const kernel::LiteKernel *kernel) const {
@@ -1028,6 +1049,13 @@ int TrainSession::Export(const std::string &file_name, ModelType model_type, Qua
     MS_LOG(ERROR) << "cannot export Network";
     return status;
   }
+  if (model_type == MT_INFERENCE) {
+    status = texport.TrainModelFusion();
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "TrainModelFusion failed.";
+      return status;
+    }
+  }
   status = texport.SaveToFile();
   if (status != RET_OK) {
     MS_LOG(ERROR) << "failed to save to " << file_name;
@@ -1075,13 +1103,17 @@ int TrainSession::UpdateFeatureMaps(const std::vector<tensor::MSTensor *> &featu
 
 session::LiteSession *session::TrainSession::CreateTrainSession(const std::string &fn, const lite::Context *context,
                                                                 bool train_mode, const lite::TrainCfg *cfg) {
+  if (context == nullptr) {
+    MS_LOG(ERROR) << "context cannot be nullptr";
+    return nullptr;
+  }
   auto session = std::make_unique<lite::TrainSession>();
   if (session == nullptr) {
     MS_LOG(ERROR) << "create session failed";
     return nullptr;
   }
   if (context->allocator == nullptr) {
-    const_cast<lite::Context *>(context)->allocator = std::shared_ptr<Allocator>(new (std::nothrow) StaticAllocator());
+    const_cast<lite::Context *>(context)->allocator = std::make_shared<StaticAllocator>();
     if (context->allocator == nullptr) {
       MS_LOG(ERROR) << " cannot convert to static allocation";
     }

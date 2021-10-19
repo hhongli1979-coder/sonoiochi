@@ -58,13 +58,14 @@ void TbeKernelSelect::TbeMetadataInfoEx() {
   MS_EXCEPTION_IF_NULL(cnode_ptr_);
   MS_EXCEPTION_IF_NULL(kernel_info_list_);
   node_name_ = AnfAlgo::GetCNodeName(cnode_ptr_);
+  full_name_ = cnode_ptr_->fullname_with_scope();
 
   auto op_info_ptr = tbe::TbeDynamicShapeUtil::FindOp(node_name_, cnode_ptr_);
   if (!op_info_ptr) {
     return;
   }
   if (!TbePropertyChecker::CheckTbeProperties(cnode_ptr_)) {
-    MS_LOG(INFO) << "Warning: node(" << cnode_ptr_->fullname_with_scope() << ") not support tbe aicore.";
+    MS_LOG(INFO) << "Warning: node(" << full_name_ << ") is not supported by tbe ai_core.";
     return;
   }
 
@@ -107,20 +108,23 @@ void TbeKernelSelect::GetCommonPatternKernelInfo(const OpInfo &op_info) {
     std::vector<std::string> inputs_format;
     std::vector<TypeId> inputs_device_type;
     std::vector<std::string> inputs_reshape_type;
+    std::vector<std::string> inputs_value_depend;
     // input
     if (!GenBuilderItem(true, kernel_build_info_index, real_input_tensor_num, inputs_info, dyn_input_sizes,
-                        &inputs_format, &inputs_device_type, &inputs_reshape_type)) {
+                        &inputs_format, &inputs_device_type, &inputs_reshape_type, &inputs_value_depend)) {
       break;
     }
     builder.SetInputsDeviceType(inputs_device_type);
     builder.SetInputsFormat(inputs_format);
     builder.SetInputsReshapeType(inputs_reshape_type);
+    builder.SetInputsValueDepend(inputs_value_depend);
     // output
     std::vector<std::string> outputs_format;
     std::vector<TypeId> outputs_device_type;
     std::vector<std::string> outputs_reshape_type;
+    std::vector<std::string> outputs_value_depend;
     if (!GenBuilderItem(false, kernel_build_info_index, real_output_tensor_num, outputs_info, dyn_input_sizes,
-                        &outputs_format, &outputs_device_type, &outputs_reshape_type)) {
+                        &outputs_format, &outputs_device_type, &outputs_reshape_type, &outputs_value_depend)) {
       break;
     }
     builder.SetOutputsDeviceType(outputs_device_type);
@@ -186,7 +190,7 @@ void TbeKernelSelect::GetReducePatternKernelInfo(const OpInfo &op_info) {
 
 void TbeKernelSelect::FilterInVaildKernelInfo(const OpInfo &op_info) {
   if (kernel_info_list_->empty()) {
-    MS_LOG(INFO) << "Warning: get kernel build info failed.";
+    MS_LOG(INFO) << "Warning: get kernel build info failed. Op name: " << full_name_;
     return;
   }
   std::vector<std::shared_ptr<KernelBuildInfo>> kernel_info_list;
@@ -201,6 +205,11 @@ void TbeKernelSelect::FilterInVaildKernelInfo(const OpInfo &op_info) {
       }
     }
     kernel_info_list.emplace_back(*iter);
+  }
+  if (kernel_info_list.empty()) {
+    MS_LOG(WARNING) << "Tbe kernel info list is empty, all valid kernel info was filtered out. "
+                       "Check the input shape, attrs or other value of node : "
+                    << full_name_;
   }
   (*kernel_info_list_) = kernel_info_list;
 }
@@ -260,22 +269,10 @@ bool TbeKernelSelect::TbeCheckSupported(const KernelBuildInfoIter &kernel_build_
   // replace kernel_info with current kernel info
   auto kernel_build_info_tmp = AnfAlgo::GetSelectKernelBuildInfo(cnode_ptr_);
   AnfAlgo::SetSelectKernelBuildInfo(*kernel_build_info_iter, cnode_ptr_.get());
-  std::string old_build = common::GetEnv("MS_OLD_BUILD_PROCESS");
   bool ret = true;
-  if (!old_build.empty()) {
-    nlohmann::json kernel_json;
-    TbeKernelJsonCreator creator(CHECK_SUPPORTED);
-    ret = creator.GenTbeSingleKernelJson(cnode_ptr_, &kernel_json);
-    if (!ret) {
-      MS_LOG(EXCEPTION) << "Gen tbe single kernel json for check support failed.";
-    }
-    ret = AscendKernelBuildClient::Instance().CheckSupported(kernel_json.dump());
-  } else {
-    auto &build_manager = kernel::ascend::AscendKernelCompileManager::GetInstance();
-    if (!build_manager.AscendOpCheckSupported(cnode_ptr_)) {
-      MS_LOG(WARNING) << "Tbe check supported failed";
-      ret = false;
-    }
+  auto &build_manager = kernel::ascend::AscendKernelCompileManager::GetInstance();
+  if (!build_manager.AscendOpCheckSupported(cnode_ptr_)) {
+    ret = false;
   }
   AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info_tmp, cnode_ptr_.get());
   return ret;
@@ -308,10 +305,12 @@ std::vector<int64_t> TbeKernelSelect::GetNodeDynamicInputs() {
 bool TbeKernelSelect::GenBuilderItem(bool is_input, size_t kernel_build_info_index, size_t real_io_tensor_num,
                                      const std::vector<std::shared_ptr<OpIOInfo>> &ios_info,
                                      const std::vector<int64_t> &dyn_input_sizes, std::vector<std::string> *formats,
-                                     std::vector<TypeId> *device_types, std::vector<std::string> *reshape_types) {
+                                     std::vector<TypeId> *device_types, std::vector<std::string> *reshape_types,
+                                     std::vector<std::string> *value_depends) {
   MS_EXCEPTION_IF_NULL(formats);
   MS_EXCEPTION_IF_NULL(device_types);
   MS_EXCEPTION_IF_NULL(reshape_types);
+  MS_EXCEPTION_IF_NULL(value_depends);
   size_t dynamic_input_index = 0;
   size_t real_io_tensor_index = 0;
   size_t io_info_index = 0;
@@ -325,6 +324,7 @@ bool TbeKernelSelect::GenBuilderItem(bool is_input, size_t kernel_build_info_ind
     }
     const std::string &io_param_type = io_info_item->param_type();
     auto reshape_type = io_info_item->reshape_type();
+    auto value_depend = io_info_item->value_depend();
     if (io_param_type == kParamTypeDynamic) {
       // dynamic io
       if (is_input) {
@@ -337,9 +337,10 @@ bool TbeKernelSelect::GenBuilderItem(bool is_input, size_t kernel_build_info_ind
           device_types->emplace_back(tbe::DtypeToTypeId(kernel_build_info_dtype));
           formats->emplace_back(kernel_build_info_format);
           reshape_types->emplace_back(reshape_type);
+          value_depends->emplace_back(value_depend);
         }
         dynamic_input_index++;
-        real_io_tensor_index += LongToSize(dynamic_input_size);
+        real_io_tensor_index = SizetAddWithOverflowCheck(real_io_tensor_index, LongToSize(dynamic_input_size));
       } else {
         if (ios_info.size() != 1) {
           MS_LOG(EXCEPTION) << "if output is dynamic, so output must has one output.";
@@ -348,14 +349,16 @@ bool TbeKernelSelect::GenBuilderItem(bool is_input, size_t kernel_build_info_ind
           device_types->emplace_back(tbe::DtypeToTypeId(kernel_build_info_dtype));
           formats->emplace_back(kernel_build_info_format);
           reshape_types->emplace_back(reshape_type);
+          value_depends->emplace_back(value_depend);
         }
-        real_io_tensor_index += real_io_tensor_num;
+        real_io_tensor_index = SizetAddWithOverflowCheck(real_io_tensor_index, real_io_tensor_num);
       }
     } else if (io_param_type == kParamTypeRequre || io_param_type == kParamTypeOptional) {
       // require or optional io
       device_types->emplace_back(tbe::DtypeToTypeId(kernel_build_info_dtype));
       formats->emplace_back(kernel_build_info_format);
       reshape_types->emplace_back(reshape_type);
+      value_depends->emplace_back(value_depend);
       real_io_tensor_index++;
     } else {
       MS_LOG(EXCEPTION) << "op info's param type is not match: " << io_param_type;
@@ -382,6 +385,7 @@ void TbeKernelSelect::CreateNewOpIOInfo(const mindspore::kernel::OpIOInfo &op_io
   op_io_info_new->set_need_compile(op_io_info.need_compile());
   op_io_info_new->set_reshape_type(op_io_info.reshape_type());
   op_io_info_new->set_shape(op_io_info.shape());
+  op_io_info_new->set_value_depend(op_io_info.value_depend());
   // dtype
   std::vector<std::string> dtype_new;
   auto dtype = op_io_info.dtypes();
@@ -429,33 +433,20 @@ std::vector<std::string> TbeKernelSelect::SplitStrToVec(const std::string &op_se
 
 std::string TbeKernelSelect::OpSelectFormat() {
   std::string res_json_str;
-  std::string old_build = common::GetEnv("MS_OLD_BUILD_PROCESS");
-  if (!old_build.empty()) {
-    nlohmann::json kernel_json;
-    TbeKernelJsonCreator creator(OP_SELECT_FORMAT);
-    bool ret = creator.GenTbeSingleKernelJson(cnode_ptr_, &kernel_json);
-    if (!ret) {
-      MS_LOG(EXCEPTION) << "GenTbeSingleKernelJson failed.";
-    }
-    res_json_str = AscendKernelBuildClient::Instance().SelectFormat(kernel_json.dump());
-    if (res_json_str.empty()) {
-      MS_LOG(EXCEPTION) << "Op select format error, input args: " << kernel_json.dump();
-    }
-    if (res_json_str.find("TBEException") != std::string::npos) {
-      MS_LOG(EXCEPTION) << "Dynamic op select failed: " << res_json_str << ", input args: " << kernel_json.dump();
-    }
-  } else {
-    MS_LOG(INFO) << "Format select for node:[" << AnfAlgo::GetCNodeName(cnode_ptr_) << ", "
-                 << cnode_ptr_->fullname_with_scope() << "].";
-    auto &build_manager = kernel::ascend::AscendKernelCompileManager::GetInstance();
-    res_json_str = build_manager.AscendOpSelectFormat(cnode_ptr_);
-  }
+  MS_LOG(INFO) << "Format select for node:[" << cnode_ptr_->fullname_with_scope() << "].";
+  auto &build_manager = kernel::ascend::AscendKernelCompileManager::GetInstance();
+  res_json_str = build_manager.AscendOpSelectFormat(cnode_ptr_);
   return res_json_str;
 }
 
 void TbeKernelSelect::CreateNewOpInfo(const mindspore::kernel::OpInfo &op_info, const SupportFormat &support_format,
                                       mindspore::kernel::OpInfo *op_info_new) {
   MS_EXCEPTION_IF_NULL(op_info_new);
+  if (support_format.input_format.empty() || support_format.output_format.empty()) {
+    MS_LOG(EXCEPTION) << "Support input format and output format size can not be empty, but the input format size is: "
+                      << support_format.input_format.size()
+                      << ", output format size is: " << support_format.output_format.size();
+  }
   if (op_info.inputs_ptr().size() != support_format.input_format[0].size() ||
       op_info.outputs_ptr().size() != support_format.output_format[0].size()) {
     MS_LOG(EXCEPTION) << "BroadCast input/output size not match, op info input size:" << op_info.inputs_ptr().size()
@@ -557,6 +548,7 @@ void TbeKernelSelect::CreateNewOpIOInfo(const mindspore::kernel::OpIOInfo &op_io
   op_io_info_new->set_need_compile(op_io_info.need_compile());
   op_io_info_new->set_reshape_type(op_io_info.reshape_type());
   op_io_info_new->set_shape(op_io_info.shape());
+  op_io_info_new->set_value_depend(op_io_info.value_depend());
   // dtype  && format
   op_io_info_new->set_dtypes(support_dtype);
   op_io_info_new->set_formats(support_format);

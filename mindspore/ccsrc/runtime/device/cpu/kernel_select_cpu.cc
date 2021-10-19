@@ -43,9 +43,10 @@ bool IsInputNotCNode(const CNodePtr &kernel_node, size_t input_index) {
 }
 
 void UpdatePrevNotCNodeFormatDtype(const KernelAttr &kernel_attr, const std::vector<size_t> &input_not_cnode_indexes,
-                                   const CNodePtr kernel_node) {
+                                   const CNodePtr &kernel_node) {
   for (auto &input_index : input_not_cnode_indexes) {
     auto input_node = AnfAlgo::VisitKernel(kernel_node->input(input_index + 1), 0).first;
+    MS_EXCEPTION_IF_NULL(input_node);
     if (input_node->isa<Parameter>() && AnfAlgo::IsParameterWeight(input_node->cast<ParameterPtr>())) {
       MS_EXCEPTION_IF_NULL(input_node);
       std::vector<TypeId> output_types;
@@ -161,11 +162,24 @@ int GetInputDtypeFormatMatchedNum(const KernelAttr &kernel_attr, const std::vect
 
 void ExpandKernelAttr(const CNodePtr &kernel_node, KernelAttr *kernel_attr) {
   MS_EXCEPTION_IF_NULL(kernel_attr);
-  TypeId input_dtype = kernel_attr->GetInputAttr(0).first;
+  size_t attr_num = kernel_attr->GetInputSize();
   size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
-  for (size_t i = 1; i < input_num; ++i) {
-    kernel_attr->AddInputAttr(input_dtype);
+  if (attr_num == 0) {
+    MS_LOG(EXCEPTION) << "Input size is empty";
+    return;  // To pass the CI Check_Cppcheck
   }
+  // Only support one dynamic input like Concat or
+  // many dynamic input but each input has same number like DynamicStitch
+  std::string format = kOpFormat_DEFAULT;
+  std::vector<DataType> attr_list;
+  size_t each_attr_input_num = input_num / attr_num;
+  for (size_t i = 0; i < attr_num; ++i) {
+    TypeId input_dtype = kernel_attr->GetInputAttr(i).first;
+    for (size_t j = 0; j < each_attr_input_num; ++j) {
+      (void)attr_list.emplace_back(input_dtype, format);
+    }
+  }
+  kernel_attr->SetInputAttrList(attr_list);
 
   TypeId output_dtype = kernel_attr->GetOutputAttr(0).first;
   size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
@@ -213,8 +227,10 @@ void KernelNotSupportException(const AnfNodePtr &kernel_node, const std::vector<
     }
     operator_info << ") ";
   }
-  operator_info << "is not support.";
-  MS_EXCEPTION(TypeError) << operator_info.str() << " Trace: " << trace::DumpSourceLines(kernel_node);
+  operator_info
+    << "is not support. This error means the current input type is not supported, please refer to the MindSpore "
+       "doc for supported types.\n";
+  MS_EXCEPTION(TypeError) << operator_info.str() << "Trace: " << trace::DumpSourceLines(kernel_node);
 }
 
 void UpdateDynamicKernelBuildInfoAndAttrs(const CNodePtr &kernel_node) {
@@ -297,6 +313,7 @@ bool SelectKernel(const CNodePtr &kernel_node, KernelAttr *selected_kernel_attr,
 }
 
 void SetKernelInfo(const CNodePtr &kernel_node) {
+  MS_EXCEPTION_IF_NULL(kernel_node);
   // Select for dynamic kernel(both the number and data type are undetermined).
   const std::string &op_name = AnfAlgo::GetCNodeName(kernel_node);
   if (IsDynamicParamKernel(op_name)) {

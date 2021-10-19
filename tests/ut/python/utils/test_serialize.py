@@ -34,6 +34,7 @@ from mindspore.ops import operations as P
 from mindspore.train.callback import _CheckpointManager
 from mindspore.train.serialization import save_checkpoint, load_checkpoint, load_param_into_net, \
      export, _save_graph, load
+from tests.security_utils import security_off_wrap
 from ..ut_filter import non_graph_engine
 
 context.set_context(mode=context.GRAPH_MODE, print_file_path="print/print.pb")
@@ -121,8 +122,23 @@ def test_save_checkpoint_for_list():
     save_checkpoint(parameter_list, ckpt_file_name)
 
 
-def test_save_checkpoint_for_list_append_info():
-    """ test save_checkpoint for list append info"""
+def test_load_checkpoint_error_filename():
+    """
+    Feature: Load checkpoint.
+    Description: Load checkpoint with error filename.
+    Expectation: Raise value error for error filename.
+    """
+    ckpt_file_name = 1
+    with pytest.raises(ValueError):
+        load_checkpoint(ckpt_file_name)
+
+
+def test_save_checkpoint_for_list_append_info_and_load_checkpoint():
+    """
+    Feature: Save checkpoint for list append info and load checkpoint.
+    Description: Save checkpoint for list append info and load checkpoint with list append info.
+    Expectation: Checkpoint for list append info can be saved and reloaded.
+    """
     parameter_list = []
     one_param = {}
     param1 = {}
@@ -143,16 +159,6 @@ def test_save_checkpoint_for_list_append_info():
 
     ckpt_file_name = os.path.join(_cur_dir, './parameters.ckpt')
     save_checkpoint(parameter_list, ckpt_file_name, append_dict=append_dict)
-
-
-def test_load_checkpoint_error_filename():
-    ckpt_file_name = 1
-    with pytest.raises(ValueError):
-        load_checkpoint(ckpt_file_name)
-
-
-def test_load_checkpoint():
-    ckpt_file_name = os.path.join(_cur_dir, './parameters.ckpt')
     par_dict = load_checkpoint(ckpt_file_name)
 
     assert len(par_dict) == 6
@@ -419,6 +425,7 @@ class PrintNet(nn.Cell):
         return int8, uint8, int16, uint16, int32, uint32, int64, uint64, flt16, flt32, flt64, bool_, scale1, scale2
 
 
+@security_off_wrap
 def test_print():
     print_net = PrintNet()
     int8 = Tensor(np.random.randint(100, size=(10, 10), dtype="int8"))

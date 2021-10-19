@@ -42,8 +42,8 @@
 namespace mindspore {
 namespace ps {
 namespace core {
-constexpr int kTimeoutInSeconds = 30;
-constexpr int kCommTimeoutInSeconds = 3;
+constexpr int kTimeoutInSeconds = 180;
+constexpr int kCommTimeoutInSeconds = 180;
 class Node {
  public:
   Node()
@@ -92,7 +92,9 @@ class Node {
   void RunMessageCallback(const uint64_t &request_id);
 
   NodeInfo node_info_;
+  // Whether the cluster is ready
   std::atomic<bool> is_ready_;
+  // Whether the cluster is finished.
   std::atomic<bool> is_finish_;
 
   std::atomic<bool> is_already_stopped_;

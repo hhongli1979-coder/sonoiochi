@@ -55,8 +55,8 @@ float *ConvolutionDelegateCPUKernel::CopyData(const lite::Tensor *tensor) {
     MS_LOG(ERROR) << "Malloc data failed.";
     return nullptr;
   }
-  MS_ASSERT(tensor->data_c() != nullptr);
-  memcpy(data, tensor->data_c(), tensor->Size());
+  MS_ASSERT(tensor->data() != nullptr);
+  memcpy(data, tensor->data(), tensor->Size());
   return data;
 }
 
@@ -75,11 +75,11 @@ int ConvolutionDelegateCPUKernel::GetWeightAndBias() {
 }
 
 int ConvolutionDelegateCPUKernel::GetWeightData() {
-  if (in_tensors_.at(kWeightIndex)->data_c() == nullptr) {
+  if (in_tensors_.at(kWeightIndex)->data() == nullptr) {
     return RET_OK;
   }
   if (InferShapeDone()) {
-    origin_weight_ = reinterpret_cast<float *>(in_tensors_.at(kWeightIndex)->data_c());
+    origin_weight_ = reinterpret_cast<float *>(in_tensors_.at(kWeightIndex)->data());
     CHECK_NULL_RETURN(origin_weight_);
     return RET_OK;
   }
@@ -93,7 +93,7 @@ int ConvolutionDelegateCPUKernel::GetBiasData() {
   if (in_tensors_.size() == 3) {
     if (InferShapeDone()) {
       CHECK_NULL_RETURN(in_tensors_.at(kBiasIndex));
-      origin_bias_ = reinterpret_cast<float *>(in_tensors_.at(kBiasIndex)->data_c());
+      origin_bias_ = reinterpret_cast<float *>(in_tensors_.at(kBiasIndex)->data());
       CHECK_NULL_RETURN(origin_bias_);
       return RET_OK;
     } else {
@@ -106,7 +106,7 @@ int ConvolutionDelegateCPUKernel::GetBiasData() {
   return RET_OK;
 }
 
-int ConvolutionDelegateCPUKernel::Init() {
+int ConvolutionDelegateCPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
   auto ret = GetWeightAndBias();
@@ -215,9 +215,9 @@ kernel::InnerKernel *ConvolutionDelegateCPUKernel::CpuConvFp32KernelSelect() {
   }
 
   if (kernel != nullptr) {
-    auto ret = kernel->Init();
+    auto ret = kernel->Prepare();
     if (ret != RET_OK) {
-      MS_LOG(ERROR) << "conv kernel init failed.";
+      MS_LOG(ERROR) << "conv kernel prepare failed.";
       delete kernel;
       op_parameter_ = nullptr;
       return nullptr;

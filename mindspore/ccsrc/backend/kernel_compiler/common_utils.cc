@@ -150,7 +150,6 @@ FusionType GetFusionTypeByName(const std::string &name) {
       transform(name_upper.begin(), name_upper.end(), name_upper.begin(), ::toupper);
       return fusion_name_upper == name_upper;
     });
-
   if (iter == fusion_type_name_maps.end()) {
     MS_LOG(EXCEPTION) << "Illegal fusion name: " << name;
   }
@@ -158,16 +157,21 @@ FusionType GetFusionTypeByName(const std::string &name) {
 }
 
 void KernelMeta::Initialize() {
-  kernel_meta_path_ = std::string(kGpuKernelMeta) + "/";
+  if (GetStrProcessorFromContext() == kProcessorCpu) {
+    kernel_meta_path_ = std::string(kCpuKernelMeta);
+  } else {
+    kernel_meta_path_ = std::string(kGpuKernelMeta) + "/";
 
 #if defined(_WIN32) || defined(_WIN64)
-  auto ret = mkdir(kernel_meta_path_.c_str());
+    auto ret = mkdir(kernel_meta_path_.c_str());
 #else
-  auto ret = mkdir(kernel_meta_path_.c_str(), S_IRWXG | S_IRWXU);
+    auto ret = mkdir(kernel_meta_path_.c_str(), S_IRWXG | S_IRWXU);
 #endif
-  if (ret != 0) {
-    MS_LOG(INFO) << "kernel dir [" << kernel_meta_path_ << "], will be created later";
+    if (ret != 0) {
+      MS_LOG(INFO) << "kernel dir [" << kernel_meta_path_ << "], will be created later";
+    }
   }
+
   initialized_ = true;
 }
 
@@ -239,6 +243,8 @@ KernelPackPtr InsertCache(const std::string &kernel_name, const std::string &pro
   std::string kernel_json;
   if (processor == kProcessorAiCore || processor == kProcessorAiCpu) {
     kernel_json = kCceKernelMeta;
+  } else if (processor == kProcessorCpu) {
+    kernel_json = kCpuKernelMeta;
   } else {
     kernel_json = bin_map->kernel_meta_path();
   }
@@ -420,6 +426,10 @@ void SetKernelBuildInfo(const std::shared_ptr<KernelBuildInfo::KernelBuildInfoBu
 
   if (imply_type == kAKG) {
     builder->SetKernelType(AKG_KERNEL);
+  } else if (imply_type == kGPU) {
+    builder->SetKernelType(GPU_KERNEL);
+  } else if (imply_type == kCPU) {
+    builder->SetKernelType(CPU_KERNEL);
   } else if (imply_type == kAICPU) {
     builder->SetKernelType(AICPU_KERNEL);
   } else {
@@ -496,7 +506,7 @@ bool ParseMetadata(const CNodePtr &kernel_node, const std::shared_ptr<const OpIn
 
 void SaveJsonInfo(const std::string &json_name, const std::string &info, const std::string &base_path) {
   std::string path = base_path + json_name + kInfoSuffix;
-  auto realpath = Common::GetRealPath(path);
+  auto realpath = Common::CreatePrefixPath(path);
   if (!realpath.has_value()) {
     MS_LOG(ERROR) << "Get real path failed, path=" << path;
     return;
@@ -563,6 +573,17 @@ int Sign(float x) {
     return -1;
   }
   return 0;
+}
+
+int GetReductionInt(const std::string &reduction) {
+  if (reduction == "none") {
+    return 0;
+  } else if (reduction == "sum") {
+    return 2;
+  } else {
+    // reduction = 'mean'
+    return 1;
+  }
 }
 
 std::pair<AnfNodePtr, size_t> GetKernelInput(const AnfNodePtr &anf_node, size_t index) {
@@ -873,6 +894,8 @@ Processor GetProcessorFromContext() {
     processor = kernel::Processor::CUDA;
   } else if (device_info == kAscendDevice) {
     processor = kernel::Processor::AICORE;
+  } else if (device_info == kCPUDevice) {
+    processor = kernel::Processor::CPU;
   }
   return processor;
 }
@@ -884,6 +907,8 @@ std::string GetStrProcessorFromContext() {
     str_processor = kernel::kProcessorCuda;
   } else if (processor == kernel::Processor::AICORE) {
     str_processor = kernel::kProcessorAiCore;
+  } else if (processor == kernel::Processor::CPU) {
+    str_processor = kernel::kProcessorCpu;
   }
   return str_processor;
 }
@@ -923,7 +948,7 @@ bool GetShapeSize(const std::vector<size_t> &shape, const TypePtr &type_ptr, int
 
 void CastShapeSizeToLong(const std::vector<size_t> &shape, std::vector<int64_t> *long_shape) {
   MS_EXCEPTION_IF_NULL(long_shape);
-  std::transform(shape.begin(), shape.end(), std::back_inserter(*long_shape), SizeToLong);
+  (void)std::transform(shape.begin(), shape.end(), std::back_inserter(*long_shape), SizeToLong);
 }
 
 void CheckSliceValid(const std::vector<int64_t> &start, const std::vector<int64_t> &stop,
@@ -986,7 +1011,7 @@ size_t CalOffset(const std::vector<int64_t> &start, const std::vector<int64_t> &
   size_t size = start.size();
   size_t offset = 0;
   for (size_t i = 0; i < size; ++i) {
-    offset += SizetMulWithOverflowCheck(LongToSize(dim_offset[i]), start[i]);
+    offset += SizetMulWithOverflowCheck(LongToSize(dim_offset[i]), LongToSize(start[i]));
     if (stop[i] - start[i] != 1) {
       break;
     }

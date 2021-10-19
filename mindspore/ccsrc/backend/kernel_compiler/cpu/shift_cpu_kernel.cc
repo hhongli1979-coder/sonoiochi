@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 #include "backend/kernel_compiler/cpu/shift_cpu_kernel.h"
-#include <algorithm>
-#include <cmath>
 #include "common/thread_pool.h"
 
 namespace mindspore {
@@ -36,28 +34,13 @@ void ShiftCpuKernel<T>::InitKernel(const CNodePtr &kernel_node) {
 
   periods_ = AnfAlgo::GetNodeAttr<int64_t>(kernel_node, PERIODS);
   auto axis = AnfAlgo::GetNodeAttr<int64_t>(kernel_node, AXIS);
-  if (axis < 0) {
-    axis += input_shape.size();
-  }
-  if ((axis < 0) || (axis >= static_cast<int64_t>(input_shape.size()))) {
-    MS_LOG(EXCEPTION) << "axis should be smaller than the dimension of input tensor " << input_shape.size()
-                      << "D, but got " << axis;
+  size_t axis_t = axis < 0 ? LongToSize(axis + SizeToLong(input_shape.size())) : LongToSize(axis);
+  if (axis_t >= input_shape.size()) {
+    MS_LOG(EXCEPTION) << "the evaluated axis should be smaller than the dimension of input tensor "
+                      << input_shape.size() << "D, but got " << axis_t;
   }
 
-  // calculating axis size
-  size_t axis_t = axis;
-
-  outer_size_ = 1;
-  for (size_t i = 0; i < axis_t; i++) {
-    outer_size_ *= input_shape[i];
-  }
-
-  axis_size_ = input_shape[axis_t];
-
-  inner_size_ = 1;
-  for (size_t i = axis_t + 1; i < input_shape.size(); ++i) {
-    inner_size_ *= input_shape[i];
-  }
+  axisIterator_.Init(input_shape, axis_t);
 
   // index calculation
   if (periods_ > 0) {
@@ -66,14 +49,14 @@ void ShiftCpuKernel<T>::InitKernel(const CNodePtr &kernel_node) {
 
     copy_src_begin_ = 0;
     copy_dst_begin_ = periods_;
-    copy_size_ = input_shape[axis] - periods_;
+    copy_size_ = SizeToLong(input_shape[axis]) - periods_;
   } else if (periods_ < 0) {
-    fill_begin_ = input_shape[axis] + periods_;
+    fill_begin_ = SizeToLong(input_shape[axis]) + periods_;
     fill_size_ = -periods_;
 
     copy_src_begin_ = -periods_;
     copy_dst_begin_ = 0;
-    copy_size_ = input_shape[axis] + periods_;
+    copy_size_ = SizeToLong(input_shape[axis]) + periods_;
   }
 }
 
@@ -95,45 +78,52 @@ bool ShiftCpuKernel<T>::Launch(const std::vector<AddressPtr> &inputs, const std:
   // if periods_ is 0, do nothing
   if (periods_ == 0) {
     // directly copy input to output
-    memcpy(output, input, inputs[0]->size);
+    (void)memcpy_s(output, outputs[0]->size, input, inputs[0]->size);
     return true;
   }
+
+  const int64_t outer_size = SizeToLong(axisIterator_.OuterSize());
+  const int64_t axis_size = SizeToLong(axisIterator_.AxisSize());
+  const int64_t inner_size = SizeToLong(axisIterator_.InnerSize());
 
   // periods is larger than size, all value of the tensor would be fill_value
-  if (std::abs(periods_) >= static_cast<int>(axis_size_)) {
-    std::fill_n(output, outer_size_ * axis_size_ * inner_size_, fill_value);
+  if (std::abs(periods_) >= axis_size) {
+    (void)std::fill_n(output, outer_size * axis_size * inner_size, fill_value);
     return true;
   }
 
-  if (inputs[0]->size != outer_size_ * axis_size_ * inner_size_ * sizeof(T)) {
+  if (inputs[0]->size != outer_size * axis_size * inner_size * sizeof(T)) {
     MS_LOG(EXCEPTION) << "Error input data size!";
   }
 
   // check if the tensor is linear
-  if ((inner_size_ == 1) && (outer_size_ == 1)) {
+  if ((inner_size == 1) && (outer_size == 1)) {
     // treat it as a simple 1D array
-    memcpy(output + copy_dst_begin_, input + copy_src_begin_, copy_size_ * sizeof(T));
-    std::fill_n(output + fill_begin_, fill_size_, fill_value);
+    size_t copy_size = copy_size_ * sizeof(T);
+    size_t dst_max_size = outputs[0]->size - copy_dst_begin_;
+    (void)memcpy_s(output + copy_dst_begin_, dst_max_size, input + copy_src_begin_, copy_size);
+    (void)std::fill_n(output + fill_begin_, fill_size_, fill_value);
     return true;
   }
 
   // normal procedure
   std::vector<common::Task> tasks;
-  tasks.reserve(outer_size_);
-  for (size_t i = 0; i < outer_size_; ++i) {
-    tasks.emplace_back([this, i, fill_value, input, output] {
-      size_t offset = i * axis_size_ * inner_size_;
-      size_t input_offset = offset + copy_src_begin_ * inner_size_;
-      size_t output_offset = offset + copy_dst_begin_ * inner_size_;
-      memcpy(output + output_offset, input + input_offset, copy_size_ * inner_size_ * sizeof(T));
-      size_t fill_offset = offset + fill_begin_ * inner_size_;
-      std::fill_n(output + fill_offset, fill_size_ * inner_size_, fill_value);
+  tasks.reserve(outer_size);
+  for (int i = 0; i < outer_size; ++i) {
+    (void)tasks.emplace_back([this, i, fill_value, axis_size, inner_size, input, output, outputs] {
+      size_t offset = i * axis_size * inner_size;
+      size_t input_offset = offset + copy_src_begin_ * inner_size;
+      size_t output_offset = offset + copy_dst_begin_ * inner_size;
+      size_t copy_size = copy_size_ * inner_size * sizeof(T);
+      size_t dst_max_size = outputs[0]->size - output_offset;
+      (void)memcpy_s(output + output_offset, dst_max_size, input + input_offset, copy_size);
+      size_t fill_offset = offset + fill_begin_ * inner_size;
+      (void)std::fill_n(output + fill_offset, fill_size_ * inner_size, fill_value);
       return common::SUCCESS;
     });
   }
-  common::ThreadPool::GetInstance().SyncRun(tasks);
+  (void)common::ThreadPool::GetInstance().SyncRun(tasks);
   return true;
 }
-
 }  // namespace kernel
 }  // namespace mindspore

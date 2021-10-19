@@ -34,7 +34,7 @@ class GPUSession : public SessionBasic {
   GPUSession() = default;
   ~GPUSession() override = default;
   void Init(uint32_t device_id) override;
-  void SyncStream() override;
+  void SyncStream() const override;
 
  protected:
   void UnifyMindIR(const KernelGraphPtr &graph) override { SessionBasic::UnifyMindIR(graph); }
@@ -80,23 +80,25 @@ class GPUSession : public SessionBasic {
 
   void BuildKernel(const std::shared_ptr<KernelGraph> &kernel_graph) const;
 
-  void AllocateMemory(KernelGraph *kernel_graph) const;
+  void AllocateMemory(const KernelGraph *kernel_graph) const;
 
-  void RunOpAllocateMemory(const std::vector<tensor::TensorPtr> &input_tensors, KernelGraph *kernel_graph) const;
+  void RunOpAllocateMemory(const std::vector<tensor::TensorPtr> &input_tensors, const KernelGraph *kernel_graph) const;
 
-  void RunOpClearMemory(KernelGraph *kernel_graph) const;
+  void RunOpClearMemory(const KernelGraph *kernel_graph) const;
 
   void RunOpGenKernelEvent(const KernelGraph *graph) const;
 
   void Execute(const std::shared_ptr<KernelGraph> &kernel_graph) const;
 
+#ifdef ENABLE_DEBUGGER
   void Dump(const std::shared_ptr<KernelGraph> &kernel_graph) const;
 
   void DumpSetup(const std::shared_ptr<KernelGraph> &kernel_graph) const;
 
   bool DumpDataEnabledIteration() const;
+#endif
 
-  GraphId CompileGraphImpl(KernelGraphPtr kernel_graph);
+  GraphId CompileGraphImpl(const KernelGraphPtr &kernel_graph);
 };
 using GPUSessionPtr = std::shared_ptr<GPUSession>;
 MS_REG_SESSION(kGPUDevice, GPUSession);

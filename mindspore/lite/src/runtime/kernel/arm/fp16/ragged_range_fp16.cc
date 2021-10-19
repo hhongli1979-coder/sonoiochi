@@ -25,7 +25,7 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_RaggedRange;
 
 namespace mindspore::kernel {
-int RaggedRangeFp16CPUKernel::Init() {
+int RaggedRangeFp16CPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), 3);
   CHECK_LESS_RETURN(out_tensors_.size(), 2);
   if (!InferShapeDone()) {
@@ -38,9 +38,9 @@ int RaggedRangeFp16CPUKernel::ReSize() { return RET_OK; }
 
 int RaggedRangeFp16CPUKernel::Run() {
   RaggedRangeFp16(
-    static_cast<float16_t *>(in_tensors_.at(0)->data_c()), static_cast<float16_t *>(in_tensors_.at(1)->data_c()),
-    static_cast<float16_t *>(in_tensors_.at(2)->data_c()), static_cast<int *>(out_tensors_.at(0)->data_c()),
-    static_cast<float16_t *>(out_tensors_.at(1)->data_c()), reinterpret_cast<RaggedRangeParameter *>(op_parameter_));
+    static_cast<float16_t *>(in_tensors_.at(0)->data()), static_cast<float16_t *>(in_tensors_.at(1)->data()),
+    static_cast<float16_t *>(in_tensors_.at(2)->data()), static_cast<int *>(out_tensors_.at(0)->data()),
+    static_cast<float16_t *>(out_tensors_.at(1)->data()), reinterpret_cast<RaggedRangeParameter *>(op_parameter_));
   return RET_OK;
 }
 

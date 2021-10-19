@@ -13,8 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <algorithm>
-
 #include "minddata/dataset/kernels/ir/vision/affine_ir.h"
 
 #include "minddata/dataset/kernels/image/affine_op.h"
@@ -59,6 +57,13 @@ Status AffineOperation::ValidateParams() {
   }
   // Fill Value
   RETURN_IF_NOT_OK(ValidateVectorFillvalue("Affine", fill_value_));
+  // interpolation
+  if (interpolation_ != InterpolationMode::kLinear && interpolation_ != InterpolationMode::kNearestNeighbour &&
+      interpolation_ != InterpolationMode::kCubic && interpolation_ != InterpolationMode::kArea) {
+    std::string err_msg = "Affine: Invalid InterpolationMode, check input value of enum.";
+    MS_LOG(ERROR) << err_msg;
+    RETURN_STATUS_SYNTAX_ERROR(err_msg);
+  }
 
   return Status::OK();
 }
@@ -97,7 +102,6 @@ Status AffineOperation::from_json(nlohmann::json op_params, std::shared_ptr<Tens
   *operation = std::make_shared<vision::AffineOperation>(degrees, translation, scale, shear, interpolation, fill_value);
   return Status::OK();
 }
-
 }  // namespace vision
 }  // namespace dataset
 }  // namespace mindspore

@@ -452,6 +452,35 @@ class _MicroBatch(Cell):
         return micro_inputs
 
 
+class MicroBatchInterleaved(Cell):
+    """
+    Wrap the network with Batch Size.
+
+    Args:
+        network (Cell): The target network to wrap.
+        interleave_num (int): split num of batch size. Default: 2.
+
+    Examples:
+        >>> net = Net()
+        >>> net = MicroBatchInterleaved(net, 4)
+    """
+    def __init__(self, network, interleave_num=2):
+        super(MicroBatchInterleaved, self).__init__(auto_prefix=False)
+        self.network = network
+        self.interleave_num = interleave_num
+        self.interleave_inputs = nn.CellList()
+        for _ in range(interleave_num):
+            interleave_data = _MicroBatch(interleave_num)
+            self.interleave_inputs.append(interleave_data)
+
+    def construct(self, *inputs):
+        output = 0.0
+        for i in range(self.interleave_num):
+            interleave_input = self.interleave_inputs[i](i, *inputs)
+            output += self.network(*interleave_input)
+        return output / self.interleave_num
+
+
 class PipelineCell(Cell):
     """
     Wrap the network with Micro Batch.
@@ -468,7 +497,7 @@ class PipelineCell(Cell):
         >>> net = PipelineCell(net, 4)
     """
     def __init__(self, network, micro_size):
-        super(PipelineCell, self).__init__()
+        super(PipelineCell, self).__init__(auto_prefix=False)
         self.network = network
         self.micro_inputs = nn.CellList()
         self.micro_size = micro_size
@@ -656,7 +685,7 @@ class _BroadCastCell(Cell):
         from mindspore import context
         self.map_ = C.Map()
         self.params = tuple(params)
-        if context.get_context("device_target") == "Ascend":
+        if context.get_context("device_target") == "Ascend" and context.get_context("mode") != context.PYNATIVE_MODE:
             rank_list = [id for id in range(0, get_group_size())]
             create_group("BroadcastWorldGroup", rank_list)
             self.broadcast = P.Broadcast(0, group="BroadcastWorldGroup")

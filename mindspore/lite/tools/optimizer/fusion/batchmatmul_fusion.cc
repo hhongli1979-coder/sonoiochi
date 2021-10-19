@@ -68,7 +68,7 @@ STATUS GetRightMatmulInputParamter(const CNodePtr &stack_node, const ParameterPt
     return RET_ERROR;
   }
   for (size_t i = 1; i < joint_fullconnect_size + 1; i++) {
-    auto tensor_addr = GetInputAddr(stack_node->input(i), 2);
+    auto tensor_addr = GetInputAddr(stack_node->input(i), kInputIndexTwo);
     if (tensor_addr == nullptr) {
       MS_LOG(ERROR) << "input tensor addr nullptr";
       return RET_ERROR;
@@ -155,12 +155,66 @@ const BaseRef BatchMatMulFusion::DefinePattern() const {
   return VectorRef({is_stack, is_fullconnect1, is_fullconnect2, is_seq_var});
 }
 
+namespace {
+constexpr float kFpPrecision = 1e-6;
+bool IsTensorZero(const tensor::TensorPtr &tensor) {
+  MS_ASSERT(tensor != nullptr);
+  if (tensor->data_type() != TypeId::kNumberTypeFloat32) {
+    return false;
+  }
+  auto data = reinterpret_cast<float *>(tensor->data_c());
+  for (int i = 0; i < tensor->DataSize(); i++) {
+    if (data[i] > kFpPrecision) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool IsFCNonBias(const CNodePtr &fc) {
+  MS_ASSERT(fc != nullptr);
+  if (fc->inputs().size() == kInputSizeThree) {
+    return true;
+  }
+  auto bias_input = fc->inputs().at(kInputSizeThree);
+  if (utils::isa<CNodePtr>(bias_input)) {
+    return false;
+  } else if (utils::isa<ParameterPtr>(bias_input)) {
+    auto bias_param = utils::cast<ParameterPtr>(bias_input);
+    if (!bias_param->has_default()) {
+      return false;
+    }
+    auto bias_default_param = bias_param->default_param();
+    if (!utils::isa<tensor::TensorPtr>(bias_default_param)) {
+      return false;
+    }
+    auto bias_tensor = utils::cast<tensor::TensorPtr>(bias_default_param);
+    if (!IsTensorZero(bias_tensor)) {
+      return false;
+    }
+  } else if (utils::isa<ValuePtr>(bias_input)) {
+    auto bias_value = utils::cast<ValuePtr>(bias_input);
+    if (!utils::isa<tensor::TensorPtr>(bias_value)) {
+      return false;
+    }
+    auto bias_tensor = utils::cast<tensor::TensorPtr>(bias_value);
+    if (!IsTensorZero(bias_tensor)) {
+      return false;
+    }
+  }
+  return true;
+}
+}  // namespace
+
 // slice +fullconnect ->batchmatmul
 const AnfNodePtr BatchMatMulFusion::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                             const EquivPtr &) const {
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(node != nullptr);
   auto stack_cnode = node->cast<CNodePtr>();
+  if (IsMarkedTrainOp(stack_cnode)) {
+    return nullptr;
+  }
   // check stack node all inputs must fullconnect
   for (size_t i = 1; i < stack_cnode->inputs().size(); i++) {
     auto input_node = stack_cnode->input(i);
@@ -172,9 +226,17 @@ const AnfNodePtr BatchMatMulFusion::Process(const FuncGraphPtr &func_graph, cons
   auto fullconnect_node = stack_cnode->input(1);
   MS_ASSERT(fullconnnect_node != nullptr);
   auto fullconnect_cnode = fullconnect_node->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(fullconnect_cnode->inputs().size() == 3, nullptr);
+  if (IsMarkedTrainOp(fullconnect_cnode)) {
+    return nullptr;
+  }
+  if (!IsFCNonBias(fullconnect_cnode)) {
+    return nullptr;
+  }
   auto left_slice_node = fullconnect_cnode->input(1);
   auto left_slice_cnode = left_slice_node->cast<CNodePtr>();
+  if (IsMarkedTrainOp(left_slice_cnode)) {
+    return nullptr;
+  }
   MS_CHECK_TRUE_RET(left_slice_cnode != nullptr, nullptr);
   if (!CheckPrimitiveType(left_slice_cnode, prim::kPrimSliceFusion)) {
     if (!CheckPrimitiveType(left_slice_cnode, prim::kPrimReshape)) {
@@ -182,6 +244,9 @@ const AnfNodePtr BatchMatMulFusion::Process(const FuncGraphPtr &func_graph, cons
     }
     auto &left_reshape_cnode = left_slice_cnode;
     left_slice_cnode = left_reshape_cnode->input(1)->cast<CNodePtr>();
+    if (IsMarkedTrainOp(left_slice_cnode)) {
+      return nullptr;
+    }
     if (left_slice_cnode == nullptr || !CheckPrimitiveType(left_slice_cnode, prim::kPrimSliceFusion)) {
       return nullptr;
     }
@@ -212,6 +277,9 @@ const AnfNodePtr BatchMatMulFusion::Process(const FuncGraphPtr &func_graph, cons
   } else {
     auto right_reshape_cnode = right_reshape_node->cast<CNodePtr>();
     MS_CHECK_TRUE_RET(right_reshape_cnode != nullptr, nullptr);
+    if (IsMarkedTrainOp(right_reshape_cnode)) {
+      return nullptr;
+    }
     MS_ASSERT(right_reshape_cnode->inputs().size() > 1);
     auto right_transpose_node = right_reshape_cnode->input(1);
     auto right_transpose_cnode = right_transpose_node->cast<CNodePtr>();

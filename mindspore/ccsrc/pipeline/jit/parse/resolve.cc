@@ -43,9 +43,27 @@ abstract::AbstractBasePtr ClassObject::ToAbstract() {
   return std::make_shared<abstract::PartialAbstractClosure>(func_ptr, args_spec_list);
 }
 
+static inline bool IsSupportedCreateInstanceType(const py::object &obj) {
+  py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
+  auto res = python_adapter::CallPyModFn(mod, PYTHON_MOD_IS_SUPPORTED_CREATE_INSTANCE_TYPE, obj);
+  if (!py::isinstance<py::bool_>(res)) {
+    MS_LOG(ERROR) << "Expect a bool type, but got " << py::str(res);
+    return false;
+  }
+  return res.cast<bool>();
+}
+
 abstract::AbstractBasePtr ClassType::ToAbstract() {
   auto abs_scalar =
     std::make_shared<abstract::AbstractScalar>(shared_from_base<ClassType>(), std::make_shared<TypeType>());
+
+  // The fallback feature is enabled in default.
+  // Not support change the flag during the process is alive.
+  static const auto support_fallback = common::GetEnv("ENV_SUPPORT_FALLBACK");
+  static const auto use_fallback = (support_fallback == "1");
+  if (use_fallback && !IsSupportedCreateInstanceType(obj())) {
+    return abs_scalar;
+  }
   AbstractBasePtrList args_spec_list = {abs_scalar};
 
   auto func_ptr = std::make_shared<abstract::PrimitiveAbstractClosure>(prim::kPrimCreateInstance);
@@ -95,7 +113,7 @@ AnfNodePtr ResolveParameterObj(const FuncGraphPtr &func_graph, const py::object 
   AnfNodePtr para_node = nullptr;
   for (auto const &param : top_func_graph->parameters()) {
     auto param_node = dyn_cast<Parameter>(param);
-    if (param_node != nullptr && param_node->name() == param_name) {
+    if (param_node != nullptr && param_node->name() == param_name && !param_node->is_top_graph_param()) {
       para_node = param;
       MS_LOG(DEBUG) << "Found existing parameter for " << func_graph->ToString()
                     << ", param: " << para_node->DebugString() << ", top_func_graph: " << top_func_graph->ToString();
@@ -184,7 +202,7 @@ bool ResolveObjectToNode(const FuncGraphPtr &func_graph, const py::object &obj, 
       }
       args.push_back(out);
     }
-    output = NewCNode(args, func_graph);
+    output = NewCNode(std::move(args), func_graph);
   } else {
     ValuePtr convert_result = nullptr;
     bool converted = ConvertData(obj, &convert_result, parse::python_adapter::UseSignatureInResolve());
@@ -243,7 +261,7 @@ AnfNodePtr TransformToMakeTupleNodes(const FuncGraphManagerPtr &manager, const F
     }
     nodes.emplace_back(node);
   }
-  auto cnode = func_graph->NewCNode(nodes);
+  auto cnode = func_graph->NewCNode(std::move(nodes));
   return cnode;
 }
 
@@ -322,7 +340,7 @@ AnfNodePtr ResolveCellwithAttr(const FuncGraphManagerPtr &manager, const NameSpa
   if (!data_converter::IsCellInstance(obj)) {
     AnfNodePtr resolved_node = ResolveObjectAndAddToManager(manager, obj, node);
     AnfNodePtrList inputs = {NewValueNode(prim::kPrimGetAttr), resolved_node, attr};
-    AnfNodePtr res_node = node->func_graph()->NewCNode(inputs);
+    AnfNodePtr res_node = node->func_graph()->NewCNode(std::move(inputs));
     TraceManager::ClearParseOrResolveDebugInfo();
     return res_node;
   }
@@ -333,9 +351,10 @@ AnfNodePtr ResolveCellwithAttr(const FuncGraphManagerPtr &manager, const NameSpa
   auto new_namespace = std::make_shared<NameSpace>(RESOLVE_NAMESPACE_NAME_CLASS_MEMBER, namespace_obj);
   std::string attr_as_string = GetValueNode<StringImmPtr>(attr)->value();
   auto new_symbol = std::make_shared<Symbol>(attr_as_string);
+  MS_LOG(DEBUG) << "name_space: " << new_namespace->ToString() << ", symbol: " << new_symbol->ToString();
 
   AnfNodePtrList inputs = {NewValueNode(prim::kPrimResolve), NewValueNode(new_namespace), NewValueNode(new_symbol)};
-  AnfNodePtr resolved_node = node->func_graph()->NewCNode(inputs);
+  AnfNodePtr resolved_node = node->func_graph()->NewCNode(std::move(inputs));
   TraceManager::ClearParseOrResolveDebugInfo();
   return resolved_node;
 }

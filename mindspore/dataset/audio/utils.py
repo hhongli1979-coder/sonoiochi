@@ -13,13 +13,81 @@
 # limitations under the License.
 # ==============================================================================
 """
-enum for audio ops
+Enum for audio ops.
 """
 
 from enum import Enum
 
 
+class FadeShape(str, Enum):
+    """
+    Fade Shapes.
+
+    Possible enumeration values are: FadeShape.EXPONENTIAL, FadeShape.HALFSINE, FadeShape.LINEAR,
+    FadeShape.LOGARITHMIC, FadeShape.QUARTERSINE.
+
+    - FadeShape.EXPONENTIAL: means the fade shape is exponential mode.
+    - FadeShape.HALFSINE: means the fade shape is half_sine mode.
+    - FadeShape.LINEAR: means the fade shape is linear mode.
+    - FadeShape.LOGARITHMIC: means the fade shape is logarithmic mode.
+    - FadeShape.QUARTERSINE: means the fade shape is quarter_sine mode.
+    """
+    LINEAR: str = "linear"
+    EXPONENTIAL: str = "exponential"
+    LOGARITHMIC: str = "logarithmic"
+    QUARTERSINE: str = "quarter_sine"
+    HALFSINE: str = "half_sine"
+
+
+class GainType(str, Enum):
+    """"
+    Gain Types.
+
+    Possible enumeration values are: GainType.AMPLITUDE, GainType.DB, GainType.POWER.
+
+    - GainType.AMPLITUDE: means input gain type is amplitude.
+    - GainType.DB: means input gain type is decibel.
+    - GainType.POWER: means input gain type is power.
+    """
+    POWER: str = "power"
+    AMPLITUDE: str = "amplitude"
+    DB: str = "db"
+
+
+class Interpolation(str, Enum):
+    """
+    Interpolation Type.
+
+    Possible enumeration values are: Interpolation.LINEAR, Interpolation.QUADRATIC.
+
+    - Interpolation.LINEAR: means input interpolation type is linear.
+    - Interpolation.QUADRATIC: means input interpolation type is quadratic.
+    """
+    LINEAR: str = "linear"
+    QUADRATIC: str = "quadratic"
+
+
+class Modulation(str, Enum):
+    """
+    Modulation Type.
+
+    Possible enumeration values are: Modulation.SINUSOIDAL, Modulation.TRIANGULAR.
+
+    - Modulation.SINUSOIDAL: means input modulation type is sinusoidal.
+    - Modulation.TRIANGULAR: means input modulation type is triangular.
+    """
+    SINUSOIDAL: str = "sinusoidal"
+    TRIANGULAR: str = "triangular"
+
+
 class ScaleType(str, Enum):
-    """Scale Type"""
+    """
+    Scale Types.
+
+    Possible enumeration values are: ScaleType.MAGNITUDE, ScaleType.POWER.
+
+    - ScaleType.MAGNITUDE: means the scale of input audio is magnitude.
+    - ScaleType.POWER: means the scale of input audio is power.
+    """
     POWER: str = "power"
     MAGNITUDE: str = "magnitude"

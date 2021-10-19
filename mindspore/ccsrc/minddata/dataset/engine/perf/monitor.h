@@ -26,12 +26,11 @@
 namespace mindspore {
 namespace dataset {
 class ExecutionTree;
+class TreeConsumer;
 class Monitor {
  public:
   // Monitor object constructor
-  explicit Monitor(ExecutionTree *tree);
-
-  Monitor() = default;
+  explicit Monitor(TreeConsumer *tree_consumer);
 
   ~Monitor() = default;
 
@@ -39,14 +38,13 @@ class Monitor {
   // This function will be the entry point of mindspore::Dataset::Task
   Status operator()();
 
-  int64_t GetSamplingInterval() { return sampling_interval_; }
+  // Setter for execution tree pointer
+  void SetTree(ExecutionTree *tree) { tree_ = tree; }
 
  private:
-  int64_t cur_row_;
-  int64_t max_samples_;
   int64_t sampling_interval_;
   ExecutionTree *tree_;
-  std::vector<std::shared_ptr<Sampling>> sampling_list_;
+  TreeConsumer *tree_consumer_;
 };
 }  // namespace dataset
 }  // namespace mindspore

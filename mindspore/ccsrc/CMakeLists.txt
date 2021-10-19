@@ -153,12 +153,14 @@ include_directories("${CMAKE_BINARY_DIR}/ps/core")
 file(GLOB_RECURSE COMM_PROTO_IN RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "ps/core/protos/*.proto")
 ms_protobuf_generate(COMM_PROTO_SRCS COMM_PROTO_HDRS ${COMM_PROTO_IN})
 list(APPEND MINDSPORE_PROTO_LIST ${COMM_PROTO_SRCS})
-
-include_directories("${CMAKE_BINARY_DIR}/profiler/device/common")
-file(GLOB_RECURSE PROFILER_PROTO_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
-  "profiler/device/common/memory_profiling.proto")
-ms_protobuf_generate_py(PROFILER_MEM_PROTO_PY PROFILER_MEM_PROTO_HDRS_PY PROFILER_MEM_PROTO_PYS ${PROFILER_PROTO_LIST})
-list(APPEND MINDSPORE_PROTO_LIST ${PROFILER_MEM_PROTO_PY})
+if(NOT ENABLE_SECURITY)
+    include_directories("${CMAKE_BINARY_DIR}/profiler/device/ascend")
+    file(GLOB_RECURSE PROFILER_PROTO_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
+      "profiler/device/ascend/memory_profiling.proto")
+    ms_protobuf_generate_py(PROFILER_MEM_PROTO_PY PROFILER_MEM_PROTO_HDRS_PY PROFILER_MEM_PROTO_PYS
+      ${PROFILER_PROTO_LIST})
+    list(APPEND MINDSPORE_PROTO_LIST ${PROFILER_MEM_PROTO_PY})
+endif()
 
 if(ENABLE_DEBUGGER)
     # debugger: compile proto files
@@ -239,11 +241,7 @@ endforeach()
 set_property(SOURCE ${SUB_OBJECTS_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_ME)
 add_library(mindspore STATIC ${SUB_OBJECTS_SRC})
 
-if(ENABLE_GE)
-    target_link_libraries(mindspore mindspore_core graph)
-else()
-    target_link_libraries(mindspore mindspore_core)
-endif()
+target_link_libraries(mindspore mindspore_core)
 
 if(ENABLE_DEBUGGER)
     # debugger: link grpc
@@ -254,15 +252,6 @@ target_link_libraries(mindspore securec mindspore::flatbuffers)
 
 if(NOT WIN32)
   target_link_libraries(mindspore dl)
-endif()
-
-if(ENABLE_GE)
-    if(ENABLE_TRAIN)
-        target_link_libraries(mindspore ge_runner hccl)
-    else()
-        target_link_libraries(mindspore ge_runner)
-    endif()
-    target_link_libraries(mindspore tsdclient datatransfer ascendcl runtime)
 endif()
 
 if(MODE_ASCEND_ALL OR MODE_ASCEND_ACL)
@@ -291,6 +280,13 @@ if(MODE_ASCEND_ALL OR MODE_ASCEND_ACL)
         set(ASCEND_TOOLKIT_RUNTIME_PATH ${ASCEND_PATH}/ascend-toolkit/latest/fwkacllib/lib64)
         set(ASCEND_TOOLKIT_OPP_PATH ${ASCEND_PATH}/ascend-toolkit/latest/opp/op_impl/built-in/ai_core/tbe/op_tiling)
     endif()
+endif()
+
+if(ENABLE_GE)
+    find_library(GE_RUNNER ge_runner ${ASCEND_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
+    find_library(GRAPH graph ${ASCEND_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
+    find_library(HCCL hccl ${ASCEND_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
+    target_link_libraries(mindspore ${GE_RUNNER} ${GRAPH} ${HCCL})
 endif()
 
 if(MODE_ASCEND_ALL)
@@ -364,7 +360,7 @@ elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
 else()
     if(ENABLE_CPU AND NOT WIN32)
         target_link_libraries(mindspore proto_input mindspore::protobuf
-            mindspore::event mindspore::event_pthreads mindspore::event_openssl mindspore::json)
+            mindspore::event mindspore::event_pthreads mindspore::event_openssl mindspore::eigen mindspore::json)
         target_link_libraries(mindspore -Wl,--no-as-needed mindspore::event_core ps_cache)
         if(${ENABLE_IBVERBS} STREQUAL "ON")
             target_link_libraries(mindspore ibverbs rdmacm)

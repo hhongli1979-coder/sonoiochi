@@ -142,7 +142,7 @@ FuncGraphPtr ConvertToBpropCut(const py::object &obj) {
   outputs.push_back(p1);
   outputs.push_back(p2);
 
-  bprop_graph->set_output(bprop_graph->NewCNode(outputs));
+  bprop_graph->set_output(bprop_graph->NewCNode(std::move(outputs)));
   data_converter::SetObjGraphValue(obj_key, bprop_graph);
   return bprop_graph;
 }
@@ -215,11 +215,13 @@ ValuePtr ConvertDict(const py::object &obj, bool use_signature) {
   return std::make_shared<ValueDictionary>(key_values);
 }
 
-ValuePtr ConvertNameSpace(const py::object &obj) {
+ValuePtr ConvertModuleNameSpace(const py::object &obj) {
   MS_LOG(DEBUG) << "Converting python module";
   py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
   py::object module_namespace = python_adapter::CallPyModFn(mod, PYTHON_MOD_GET_MODULE_NAMESPACE, obj);
-  auto converted = std::make_shared<NameSpace>(RESOLVE_NAMESPACE_NAME_MODULE, py::cast<py::module>(module_namespace));
+  auto converted =
+    std::make_shared<NameSpace>(RESOLVE_NAMESPACE_NAME_MODULE, py::cast<py::module>(module_namespace), obj);
+  MS_LOG(DEBUG) << "name_space: " << converted->ToString();
   return converted;
 }
 
@@ -239,7 +241,7 @@ ValuePtr ConvertPrimitive(const py::object &obj, bool use_signature = false) {
   auto obj_type = data_converter::GetObjType(obj);
   if (obj_type == RESOLVE_TYPE_CLASS_TYPE) {
     auto desc = py::cast<std::string>(python_adapter::CallPyObjMethod(obj, PYTHON_GET_OBJ_DESC, obj));
-    // desc has format "<class xxxx>", strip the '<' and '>' by offset 1;
+    // desc has format "<class xxxx>", strip the '<' and '>' by offset 1.
     return std::make_shared<ClassType>(obj, std::string(desc.begin() + 1, desc.end() - 1));
   }
   py::object adapter_obj = obj;
@@ -300,7 +302,8 @@ ValuePtr ConvertSlice(const py::object &obj) {
       auto value = py::cast<int64_t>(py_attr);
       return MakeValue(value);
     }
-    MS_LOG(EXCEPTION) << "Slice should contain only int64_t or none";
+    MS_LOG(EXCEPTION) << "Attribute '" << attr << "' of " << py::str(obj) << " should be int but got "
+                      << py::str(py_attr);
   };
   ValuePtr start = convert_func("start");
   ValuePtr stop = convert_func("stop");
@@ -338,7 +341,7 @@ ValuePtr ConvertOtherObj(const py::object &obj) {
   if (obj_type == RESOLVE_TYPE_CLASS_TYPE) {
     MS_LOG(DEBUG) << "Resolve the class type, need create class instance.";
     std::string desc = py::str(obj);
-    // desc has format "<class xxxx>", strip the '<' and '>' by offset 1;
+    // desc has format "<class xxxx>", strip the '<' and '>' by offset 1.
     return std::make_shared<ClassType>(obj, std::string(desc.begin() + 1, desc.end() - 1));
   }
   if (obj_type == RESOLVE_TYPE_FUNCTION || obj_type == RESOLVE_TYPE_METHOD) {
@@ -355,9 +358,21 @@ ValuePtr ConvertOtherObj(const py::object &obj) {
     // When the obj is Cell, default parse the 'construct'
     py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
     py::object namespace_var = python_adapter::CallPyModFn(mod, PYTHON_MOD_GET_MEMBER_NAMESPACE_SYMBOL, obj);
-    return std::make_shared<NameSpace>(RESOLVE_NAMESPACE_NAME_CLASS_MEMBER, namespace_var);
+    auto res = std::make_shared<NameSpace>(RESOLVE_NAMESPACE_NAME_CLASS_MEMBER, namespace_var);
+    MS_LOG(DEBUG) << "name_space: " << res->ToString();
+    return res;
   }
-  MS_LOG(ERROR) << "Resolve type is invalid " << ((std::string)py::str(obj));
+  // Start RESOLVE_TYPE_INVALID...
+  // The fallback feature is enabled in default.
+  // Not support change the flag during the process is alive.
+  static const auto support_fallback = common::GetEnv("ENV_SUPPORT_FALLBACK");
+  static const auto use_fallback = (support_fallback == "1");
+  if (use_fallback) {
+    auto res = std::make_shared<InterpretedObject>(obj, py::str(obj));
+    MS_LOG(DEBUG) << "Get interpreted object: " << res->ToString();
+    return res;
+  }
+  MS_LOG(ERROR) << "Resolve type is invalid, obj: " << py::str(obj);
   return nullptr;
 }
 
@@ -456,7 +471,7 @@ std::vector<DataConverterPtr> GetDataConverters() {
     std::make_shared<ByTypeDataConverter<py::bool_>>(PyCast<BoolImm, bool>),
     std::make_shared<ByTypeDataConverter<py::str>>(PyCast<StringImm, string>),
     std::make_shared<ByTypeDataConverter<py::ellipsis>>(kEllipsis),
-    std::make_shared<ByTypeDataConverter<py::module>>(ConvertNameSpace),
+    std::make_shared<ByTypeDataConverter<py::module>>(ConvertModuleNameSpace),
     std::make_shared<ByAttrDataConverter>(PYTHON_DATACLASS_FIELDS, ConvertDataClass),
     std::make_shared<ByTypeDataConverter<Type>>(ObjCast<TypePtr>),
     std::make_shared<ByTypeDataConverter<Tensor>>(ObjCast<TensorPtr>),
@@ -466,8 +481,10 @@ std::vector<DataConverterPtr> GetDataConverters() {
     std::make_shared<ByTypeDataConverter<EnvInstance>>(ObjCast<std::shared_ptr<EnvInstance>>),
     std::make_shared<ByAttrDataConverter>(PYTHON_CLASS_MEMBER_NAMESPACE,
                                           [](const py::object &obj) -> ValuePtr {
-                                            return std::make_shared<NameSpace>(RESOLVE_NAMESPACE_NAME_CLASS_MEMBER,
-                                                                               obj);
+                                            auto res =
+                                              std::make_shared<NameSpace>(RESOLVE_NAMESPACE_NAME_CLASS_MEMBER, obj);
+                                            MS_LOG(DEBUG) << "name_space: " << res->ToString();
+                                            return res;
                                           }),
     std::make_shared<ByTypeDataConverter<py::int_>>(ConvertIntegerWithType),
     std::make_shared<ByTypeDataConverter<py::float_>>(ConvertFloatWithType),
@@ -573,10 +590,18 @@ std::vector<std::string> GetObjKey(const py::object &obj) {
 
 // Get obj detail type
 ResolveTypeDef GetObjType(const py::object &obj) {
-  py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
-  auto obj_type =
-    ResolveTypeDef(python_adapter::CallPyModFn(mod, PYTHON_MOD_RESOLVE_GET_OBJ_TYPE, obj).cast<int32_t>());
-  return obj_type;
+  try {
+    py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
+    auto obj_type =
+      ResolveTypeDef(python_adapter::CallPyModFn(mod, PYTHON_MOD_RESOLVE_GET_OBJ_TYPE, obj).cast<int32_t>());
+    return obj_type;
+  } catch (const py::error_already_set &ex) {
+    MS_LOG(ERROR) << "Meet a exception from Python when get the type of `" << py::str(obj) << "`.\n" << ex.what();
+    std::rethrow_exception(std::current_exception());
+  } catch (const py::type_error &ex) {
+    MS_LOG(ERROR) << "Meet a exception when get the type of `" << py::str(obj) << "`.\n" << ex.what();
+    std::rethrow_exception(std::current_exception());
+  }
 }
 
 // Get class instance detail type.
@@ -598,8 +623,16 @@ bool IsCellInstance(const py::object &obj) {
 py::object CreatePythonObject(const py::object &type, const py::tuple &args_kwargs) {
   py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
   // `args_kwargs` maybe a tuple(*args), tuple(**kwargs), or tuple(*args, **kwargs).
-  return args_kwargs.empty() ? python_adapter::CallPyModFn(mod, PYTHON_MOD_CREATE_OBJ_INSTANCE, type)
-                             : python_adapter::CallPyModFn(mod, PYTHON_MOD_CREATE_OBJ_INSTANCE, type, args_kwargs);
+  return args_kwargs.empty() ? python_adapter::CallPyModFn(mod, PYTHON_MOD_CREATE_INSTANCE, type)
+                             : python_adapter::CallPyModFn(mod, PYTHON_MOD_CREATE_INSTANCE, type, args_kwargs);
+}
+
+// Call the python script string.
+py::object CallPythonScript(const py::object &script, const py::tuple &args_kwargs) {
+  py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
+  // `args_kwargs` is a tuple(dict(global), dict(local)).
+  return args_kwargs.empty() ? python_adapter::CallPyModFn(mod, PYTHON_MOD_EVAL_PY_SCRIPT, script)
+                             : python_adapter::CallPyModFn(mod, PYTHON_MOD_EVAL_PY_SCRIPT, script, args_kwargs);
 }
 
 // Generate an appropriate name and set to graph debuginfo,

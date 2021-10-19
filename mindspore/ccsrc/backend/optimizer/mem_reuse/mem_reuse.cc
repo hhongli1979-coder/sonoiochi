@@ -362,6 +362,7 @@ void MemReuseUtil::SetReuseRefCount() {
   }
 }
 
+#ifndef ENABLE_SECURITY
 void MemReuseUtil::SetSummaryNodesRefCount() {
   bool summary_exist = graph_->summary_node_exist();
   if (!summary_exist) {
@@ -393,6 +394,7 @@ void MemReuseUtil::SetSummaryNodesRefCount() {
 #endif
   MS_LOG(INFO) << "Special Tensor total size: SummaryNodes: " << total_summary_size;
 }
+#endif
 
 void MemReuseUtil::SetRefNodesInputRefCount() {
   size_t total_size = 0;
@@ -457,14 +459,16 @@ void MemReuseUtil::SetAllInfo(const KernelGraph *graph) {
   }
   SetKernelDefMap();
   SetReuseRefCount();
+#ifndef ENABLE_SECURITY
   SetSummaryNodesRefCount();
+#endif
   SetRefNodesInputRefCount();
   SetWorkSpaceList();
 #ifdef MEM_REUSE_DEBUG
   MemReuseChecker::GetInstance().CheckMemReuseIR(total_refs_list_, kernel_def_ptr_list_, graph);
 #endif
 
-  enable_visit_kernel_cache_ = context::GraphKernelFlags::GetInstance().IsEnableGraphKernel();
+  enable_visit_kernel_cache_ = graphkernel::GraphKernelFlags::GetInstance().IsEnableGraphKernel();
 }
 
 uint8_t *MemReuseUtil::GetNodeOutputPtr(const AnfNodePtr &node, size_t index) const {

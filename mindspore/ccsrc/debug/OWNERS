@@ -1,10 +1,12 @@
 approvers:
-- caifubi
 - john_tzanakakis
 - ouwenchang
 - robingrosman
 - yelihua
-reviewers:
+- wenkai_dist
+- panfengfeng
 - lilongfei15
 - wangyue01
-- wenkai_dist
+- yanghaitao1
+reviewers:
+- caifubi

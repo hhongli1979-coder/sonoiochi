@@ -23,9 +23,7 @@
 
 #include "backend/optimizer/graph_kernel/model/node.h"
 
-namespace mindspore {
-namespace opt {
-namespace graphkernel {
+namespace mindspore::graphkernel::inner {
 #define OP_CREATOR(cls) \
   [](const std::string &op, const std::string &name) -> PrimOpPtr { return std::make_shared<cls>(op, name); }
 
@@ -79,12 +77,10 @@ class OpRegistry {
     Register("CImag", OP_CREATOR(CImagOp));
     Register("Complex", OP_CREATOR(ComplexOp));
     Register("Opaque", OP_CREATOR(OpaqueOp));
+    Register("StandardNormal", OP_CREATOR(StandardNormalOp));
   }
   ~OpRegistry() = default;
   std::unordered_map<std::string, std::function<PrimOpPtr(const std::string &, const std::string &)>> creators;
 };
-
-}  // namespace graphkernel
-}  // namespace opt
-}  // namespace mindspore
+}  // namespace mindspore::graphkernel::inner
 #endif

@@ -549,6 +549,7 @@ class ConfusionMulGrad(PrimitiveWithInfer):
         axis (Union[int, tuple[int], list[int]]): The dimensions to reduce.
             Default:(), reduce all dimensions. Only constant value is allowed.
         keep_dims (bool):
+
             - If true, keep these reduced dimensions and the length as 1.
             - If false, don't keep these dimensions. Default:False.
 
@@ -701,7 +702,7 @@ class SequenceMask(PrimitiveWithCheck):
     """
     Returns a mask tensor representing the first N positions of each cell.
 
-    If lengths has shape [d_1, d_2, ..., d_n], then the resulting tensor mask has type dtype and shape
+    If lengths has shape [d_1, d_2, ..., d_n], then the resulting tensor mask has type and shape
     [d_1, d_2, ..., d_n, maxlen], with mask[i_1, i_2, ..., i_n, j] = (j < lengths[i_1, i_2, ..., i_n])
 
     Inputs:
@@ -1264,6 +1265,7 @@ class Roll(Primitive):
             validator.check_equal_int(axis, 0, "axis", self.name)
         self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
 
+
 class DSDMatmul(PrimitiveWithInfer):
     """
     The definition of the CusSquare primitive.
@@ -1301,7 +1303,6 @@ class MatmulDDS(PrimitiveWithInfer):
         global_size = seq_len // 4
         size_per_head = q[0] * q[-1] // self.heads
         heads = q[0] * q[-1] // size_per_head
-        # size_per_head = k[0] * k[-1] // heads
         block_size = local_mask[1] * local_mask[2] // bs
         block_num = seq_len // block_size
         l_size = (bs, heads, block_num, block_size // 16, block_size // 16, 16, 16)
@@ -1345,3 +1346,35 @@ class MatmulDDSGrad(PrimitiveWithInfer):
 
     def infer_dtype(self, q, k, local_prob, global_prob, local_prob_grad, global_prob_grad):
         return q, k
+
+
+class NonZero(Primitive):
+    """
+    Returns the indices of the elements that are non-zero (in row-major order - by dimension).
+
+    Args:
+        transpose (bool): Permutes the dimensions of the output tensor according to input permutation,
+                          default is false
+
+    Inputs:
+        - **x** (Tensor), input array of rank >= 2.
+
+    Outputs:
+        2-D Tensor, int64, indices of elements that are non-zero.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> op = ops.NonZero(True)
+        >>> data = Tensor(np.array([[1, 0, 0], [0, 0, 1]]), mindspore.float32)
+        >>> output = op(data)
+        >>> print(output)
+        [[ 0 0]
+         [ 1 1]]
+    """
+    @prim_attr_register
+    def __init__(self, transpose=False):
+        """Initialize ScatterElements"""
+        validator.check_value_type("transpose", transpose, [bool], self.name)
+        self.init_prim_io_names(inputs=['x'], outputs=['y'])

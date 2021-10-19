@@ -14,10 +14,13 @@
 # ============================================================================
 
 """tbe ops"""
+from .celu import _celu_tbe
 from .abs import _abs_tbe
+from .abs_ds import _abs_ds_tbe
 from .inplace_add import _inplace_add_tbe
 from .inplace_sub import _inplace_sub_tbe
 from .abs_grad import _abs_grad_tbe
+from .abs_grad_ds import _abs_grad_ds_tbe
 from .acos import _acos_tbe
 from .acos_grad import _acos_grad_tbe
 from .acosh import _acosh_tbe
@@ -28,6 +31,7 @@ from .add_n import _add_n_tbe
 from .add_n_ds import _add_n_ds_tbe
 from .accumulate_n_v2 import _accumulate_n_v2_tbe
 from .apply_ftrl import _apply_ftrl_tbe
+from .apply_keras_momentum import _apply_keras_momentum_tbe
 from .apply_momentum import _apply_momentum_tbe
 from .apply_adam import _apply_adam_tbe
 from .apply_ada_max import _apply_ada_max_tbe
@@ -58,11 +62,14 @@ from .conv2d import _conv2d_tbe
 from .conv2d_backprop_filter import _conv2d_backprop_filter_tbe
 from .conv2d_backprop_input import _conv2d_backprop_input_tbe
 from .conv2d_ds import _conv2d_ds_tbe
+from .conv2d_backprop_filter_ds import _conv2d_backprop_filter_ds_tbe
+from .conv2d_backprop_input_ds import _conv2d_backprop_input_ds_tbe
 from .confusion_mul_grad import _confusion_mul_grad_tbe
 from .dropout_do_mask import _dropout_do_mask_tbe
 from .dropout_do_mask_ds import _dropout_do_mask_ds_tbe
 from .gelu import _gelu_tbe
 from .gelu_grad import _gelu_grad_tbe
+from .ger import _ger_tbe
 from .fast_gelu import _fast_gelu_tbe
 from .fast_gelu_grad import _fast_gelu_grad_tbe
 from .max_pool import _max_pool_tbe
@@ -122,7 +129,9 @@ from .reciprocal import _reciprocal_tbe
 from .reverse_v2_d import _reverse_v2_d_tbe
 from .rint import _rint_tbe
 from .strided_slice_d import _strided_slice_d_tbe
+from .strided_slice_ds import _strided_slice_ds_tbe
 from .strided_slice_grad_d import _strided_slice_grad_d_tbe
+from .strided_slice_grad_ds import _strided_slice_grad_ds_tbe
 from .split_d import _split_d_tbe
 from .exp import _exp_tbe
 from .expm1 import _expm1_tbe
@@ -173,6 +182,7 @@ from .sparse_apply_ftrl_d_ds import _sparse_apply_ftrl_d_ds
 from .sparse_apply_proximal_adagrad import _sparse_apply_proximal_adagrad
 from .sparse_apply_proximal_adagrad_ds import _sparse_apply_proximal_adagrad_ds
 from .apply_proximal_adagrad import _apply_proximal_adagrad
+from .transpose import _transpose_tbe
 from .transpose_d import _transpose_d_tbe
 from .truncate_div import _truncate_div_tbe
 from .truncate_mod import _truncate_mod_tbe
@@ -272,6 +282,7 @@ from .arg_max import _arg_max_tbe
 from .nms_with_mask import _nms_with_mask_tbe
 from .sgd import _sgd_tbe
 from .lars_update import _lars_update_tbe
+from .lars_update_ds import _lars_update_ds_tbe
 from .arg_min import _arg_min_tbe
 from .bn_training_update_v2 import _bn_training_update_v2_tbe
 from .bn_training_update_v3 import _bn_training_update_v3_tbe
@@ -344,6 +355,7 @@ from .fused_mul_apply_momentum_extern import _fused_mul_apply_momentum_extern_tb
 from .lamb_next_right import _lamb_next_right_tbe
 from .sparse_gather_v2 import _sparse_gather_v2_tbe
 from .sparse_gather_v2_ds import _sparse_gather_v2_ds_tbe
+from .sparse_apply_r_m_s_prop import _sparse_apply_r_m_s_prop_tbe
 from .data_format_dim_map import _data_format_dim_map_tbe
 from .histogram_fixed_width import _histogram_fixed_width_tbe
 from .tensor_scatter_update import _tensor_scatter_update_tbe
@@ -396,6 +408,8 @@ from .selu import _selu_tbe
 from .centralization import _centralization_tbe
 from .exp_ds import _exp_ds_tbe
 from .log_ds import _log_ds_tbe
+from .cdist import _cdist_tbe
+from .cdist_grad import _cdist_grad_tbe
 from .neg_ds import _neg_ds_tbe
 from .not_equal_ds import _not_ds_equal_tbe
 from .reciprocal_ds import _reciprocal_ds_tbe
@@ -411,3 +425,6 @@ from .hsigmoid import _hsigmoid_tbe
 from .hshrink import _hshrink_tbe
 from .hshrink_grad import _hshrink_grad_tbe
 from .new_im2col import _new_im2col_tbe
+from .non_zero_ds import _non_zero_ds_tbe
+from .trunc import _trunc_tbe
+from .extract_volume_patches import _extract_volume_patches_tbe

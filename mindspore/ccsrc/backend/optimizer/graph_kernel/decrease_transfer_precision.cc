@@ -30,8 +30,8 @@
 #include "backend/kernel_compiler/common_utils.h"
 #include "runtime/device/kernel_info.h"
 #include "backend/optimizer/graph_kernel/decrease_transfer_precision.h"
-namespace mindspore {
-namespace opt {
+
+namespace mindspore::graphkernel {
 static const size_t GK_MIN_SIZE = 2;  // 2
 
 int64_t ObtainGetItemIndex(const AnfNodePtr &getitem) {
@@ -40,7 +40,7 @@ int64_t ObtainGetItemIndex(const AnfNodePtr &getitem) {
   return GetValue<int64_t>(value_ptr);
 }
 
-bool IsPreNodeReduce(const FuncGraphPtr &func_graph, const AnfNodePtr &node, bool is_tuple_out, size_t index) {
+bool IsPreNodeReduce(const FuncGraphPtr &, const AnfNodePtr &node, bool is_tuple_out, size_t index) {
   auto gk_graph = AnfAlgo::GetCNodeFuncGraphPtr(node);
   MS_EXCEPTION_IF_NULL(gk_graph);
   if (is_tuple_out) {
@@ -142,8 +142,8 @@ bool DecreaseTransferPrecision::Run(const FuncGraphPtr &func_graph) {
   return changed;
 }
 
-bool DecreaseTransferPrecision::Process_Father(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
-                                               bool is_tuple_out, size_t index) {
+bool DecreaseTransferPrecision::Process_Father(const FuncGraphPtr &, const AnfNodePtr &node, bool is_tuple_out,
+                                               size_t index) {
   auto gk_graph = AnfAlgo::GetCNodeFuncGraphPtr(node);
   MS_EXCEPTION_IF_NULL(gk_graph);
   auto mng = gk_graph->manager();
@@ -233,7 +233,7 @@ bool DecreaseTransferPrecision::Process_Father(const FuncGraphPtr &func_graph, c
   }
 }
 
-bool DecreaseTransferPrecision::Process_Son(const FuncGraphPtr &func_graph, const AnfNodePtr &node, size_t index) {
+bool DecreaseTransferPrecision::Process_Son(const FuncGraphPtr &, const AnfNodePtr &node, size_t index) {
   auto gk_graph = AnfAlgo::GetCNodeFuncGraphPtr(node);
   MS_EXCEPTION_IF_NULL(gk_graph);
   auto mng = gk_graph->manager();
@@ -289,5 +289,4 @@ bool DecreaseTransferPrecision::Process_Son(const FuncGraphPtr &func_graph, cons
   (void)mng->Replace(old_input, cnode);
   return true;
 }
-}  // namespace opt
-}  // namespace mindspore
+}  // namespace mindspore::graphkernel

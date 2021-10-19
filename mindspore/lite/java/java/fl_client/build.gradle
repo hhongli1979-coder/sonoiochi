@@ -49,7 +49,7 @@ dependencies {
     testCompile group: 'com.squareup.okhttp3', name: 'mockwebserver', version: '3.14.9'
 
     // https://mvnrepository.com/artifact/com.google.flatbuffers/flatbuffers-java
-    compile group: 'com.google.flatbuffers', name: 'flatbuffers-java', version: '1.11.0'
+    compile group: 'com.google.flatbuffers', name: 'flatbuffers-java', version: '2.0.0'
 
     compile(group: 'org.bouncycastle',name: 'bcprov-jdk15on', version: '1.68')
     implementation project(':common')
@@ -57,20 +57,47 @@ dependencies {
 
 }
 
+def getFlatVersion(path) {
+    def version = new ByteArrayOutputStream()
+    def cmd = path + ' --version'
+    exec {
+        ExecSpec execSpec ->
+            executable 'bash'
+            args '-c', cmd
+            standardOutput = version
+    }
+    return version.toString().split()[2]
+}
+
 import io.netifi.flatbuffers.plugin.tasks.FlatBuffers
 
 flatbuffers {
     String msLib = System.getenv("MSLIBS_CACHE_PATH").toString()
-    FileTree msLibTree = fileTree(dir: msLib, include: ["flatbuffers_*/bin/flatc"])  //flatbuffers_*/bin/flatc
+    FileTree msLibTree = fileTree(dir: msLib, include: ["flatbuffers_*/bin/flatc"])
     String msLibPath = ''
-    msLibTree.each {File file ->
-        msLibPath = file.toString()
+    String libPath = ''
+    msLibTree.find {File file ->
+        libPath = file.toString()
+        String version = getFlatVersion(libPath)
+        if ('2.0.0' == version) {
+            msLibPath = libPath
+            return true
+        }
     }
-    if (msLibTree.empty) {
-        flatcPath = '../../../build/_deps/flatbuffers-src/_build/flatc'
-    } else {
+    if (file('../../../build/_deps/flatbuffers-src/_build/flatc').exists()) {
+        String version = getFlatVersion('../../../build/_deps/flatbuffers-src/_build/flatc')
+        println('version: ' + version)
+        if ('2.0.0' == version) {
+            flatcPath = '../../../build/_deps/flatbuffers-src/_build/flatc'
+        } else {
+            println('the version of build flatc is not valid, will find the other flatc')
+        }
+    } else if (msLibPath != '' && file(msLibPath).exists()){
         flatcPath = msLibPath
+    } else {
+        println("the needed flatc of version 2.0.0 is not exist, please check")
     }
+    println("the used flatc path: " + flatcPath)
 }
 
 task createFlatBuffers(type: FlatBuffers) {
@@ -87,21 +114,12 @@ task clearJar(type: Delete) {
 
 archivesBaseName ='mindspore-lite-java-flclient'
 
-task packFLJarAAR(type: Jar){
+task flReleaseJarAAR(type: Jar){
     manifest {
         attributes "Main-Class": "com.mindspore.flclient.SyncFLJob"
     }
     from('build/classes/java/main')
-    from {
-        configurations.compile.collect {
-            it.isDirectory() ? it : zipTree(it)
-        }
-    }
     destinationDirectory = file('build/libs/jarAAR')
-}
-
-task flReleaseJarAAR (type:Exec, dependsOn: ['packFLJarAAR']){
-    commandLine "zip", "-d", "./build/libs/jarAAR/mindspore-lite-java-flclient.jar",'META-INF/.SF',  'META-INF/.RSA',  'META-INF/*SF'
 }
 
 task packFLJarX86(type: Jar){

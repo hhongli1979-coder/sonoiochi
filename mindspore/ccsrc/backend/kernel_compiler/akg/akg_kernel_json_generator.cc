@@ -16,7 +16,7 @@
 
 #include "backend/kernel_compiler/akg/akg_kernel_json_generator.h"
 
-#if ENABLE_GPU
+#ifdef ENABLE_GPU
 #include <cuda.h>
 #endif
 #include "backend/kernel_compiler/akg/akg_kernel_attrs_process.h"
@@ -462,7 +462,13 @@ bool AkgKernelJsonGenerator::GenerateSingleKernelJson(const AnfNodePtr &anf_node
   MS_EXCEPTION_IF_NULL(op_info);
 
   // get basic params from currentNodeOpDesc
-  (*node_json)[kJsonKeyName] = op_info->op_name();
+  if (IsPrimitiveCNode(anf_node, prim::kPrimCustom)) {
+    auto primitive = AnfAlgo::GetCNodePrimitive(anf_node);
+    MS_EXCEPTION_IF_NULL(primitive);
+    (*node_json)[kJsonKeyName] = primitive->name();
+  } else {
+    (*node_json)[kJsonKeyName] = op_info->op_name();
+  }
   (*node_json)[kJsonKeyImplPath] = op_info->impl_path();
   SaveNodeAddress(anf_node, node_json);
 
@@ -842,7 +848,7 @@ bool AkgKernelJsonGenerator::CollectFusedJson(const std::vector<AnfNodePtr> &anf
 }
 
 void ComputeCapability::GetComputeCapability() {
-#if ENABLE_GPU
+#ifdef ENABLE_GPU
   int a, b;
   auto ret = cuDeviceGetAttribute(&a, CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR, 0);
   if (ret != CUDA_SUCCESS) {
@@ -855,6 +861,8 @@ void ComputeCapability::GetComputeCapability() {
     return;
   }
   this->compute_capability_ = std::to_string(a) + "." + std::to_string(b);
+#else
+  this->compute_capability_ = "Unknown";
 #endif
   return;
 }

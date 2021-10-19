@@ -33,9 +33,10 @@
 
 namespace mindspore {
 namespace lite {
-
 #define STATIC_ALLOCATION -271964
+#define RUNTIME_REFCOUNT 0x9999
 #define IS_STATIC_ALLOCATOR(allocator) ((allocator != nullptr) && (allocator->RefCount(nullptr) == STATIC_ALLOCATION))
+#define IS_RUNTIME_ALLOCATOR(allocator) ((allocator != nullptr) && (allocator->RefCount(nullptr) == RUNTIME_REFCOUNT))
 struct LiteQuantParam {
   double scale;
   int32_t zeroPoint;
@@ -119,9 +120,9 @@ class Tensor : public mindspore::tensor::MSTensor {
 
   void *ReallocData();
 
-  void *data() override;
+  void *data() override { return data_; };
 
-  virtual void *data_c() const { return data_; }
+  virtual void *data() const { return data_; }
 
   void set_data(void *data) override {
     this->data_ = data;
@@ -168,7 +169,7 @@ class Tensor : public mindspore::tensor::MSTensor {
 
   void set_quant_clusters(const std::vector<float> &clusters);
 
-  virtual bool IsConst() const {
+  bool IsConst() const override {
     return (this->category_ == CONST_TENSOR || this->category_ == CONST_SCALAR) && this->data_ != nullptr;
   }
 
@@ -195,7 +196,7 @@ class Tensor : public mindspore::tensor::MSTensor {
   template <typename T>
   int Scale(float scale) {
     T cast_scale = static_cast<T>(scale);
-    auto data = reinterpret_cast<T *>(data_c());
+    auto data = reinterpret_cast<T *>(data_);
     if (data == nullptr) {
       return RET_ERROR;
     }

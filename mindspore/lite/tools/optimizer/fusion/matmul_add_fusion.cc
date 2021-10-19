@@ -57,6 +57,9 @@ bool MatMulAddFusion::Run(const FuncGraphPtr &func_graph) {
     if (!CheckPrimitiveType(node, prim::kPrimAddFusion) && !CheckPrimitiveType(node, prim::kPrimBiasAdd)) {
       continue;
     }
+    if (IsMarkedTrainOp(cnode)) {
+      return false;
+    }
     size_t index = 0;
     if (!CheckAndGetMatMulIndex(cnode, &index)) {
       continue;
@@ -66,6 +69,9 @@ bool MatMulAddFusion::Run(const FuncGraphPtr &func_graph) {
     if (!utils::isa<ValueNode>(bias_node) &&
         (!utils::isa<Parameter>(bias_node) || !bias_node->cast<ParameterPtr>()->default_param())) {
       continue;
+    }
+    if (IsMarkedTrainOp(matmul_cnode)) {
+      return false;
     }
     auto manager = func_graph->manager();
     MS_ASSERT(manager != nullptr);

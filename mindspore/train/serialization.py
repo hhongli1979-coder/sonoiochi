@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -46,6 +46,9 @@ from mindspore.compression.export import quant_export
 from mindspore.parallel._tensor import _load_tensor, _get_tensor_strategy, _get_tensor_slice_index
 from mindspore.parallel._utils import _infer_rank_list, _remove_repeated_slices
 from mindspore.communication.management import get_rank, get_group_size
+from mindspore.parallel._tensor import _reshape_param_data_with_weight
+from mindspore.parallel._cell_wrapper import get_allgather_cell
+from mindspore.parallel._tensor import _reshape_param_data
 from .._c_expression import load_mindir, _encrypt, _decrypt, _is_cipher_file
 
 
@@ -93,7 +96,7 @@ def _update_param(param, new_param, strict_load):
         if param.data.shape != new_param.data.shape:
             if not _special_process_par(param, new_param):
                 logger.error("Failed to combine the net and the parameters for param %s.", param.name)
-                msg = ("Net parameters {} shape({}) different from parameter_dict's({})"
+                msg = ("Net parameters {} shape({}) are different from parameter_dict's({})"
                        .format(param.name, param.data.shape, new_param.data.shape))
                 raise RuntimeError(msg)
 
@@ -104,7 +107,7 @@ def _update_param(param, new_param, strict_load):
                 return
 
             logger.error("Failed to combine the net and the parameters for param %s.", param.name)
-            msg = ("Net parameters {} type({}) different from parameter_dict's({})"
+            msg = ("Net parameters {} type({}) are different from parameter_dict's({})"
                    .format(param.name, param.data.dtype, new_param.data.dtype))
             raise RuntimeError(msg)
 
@@ -121,7 +124,7 @@ def _update_param(param, new_param, strict_load):
 
     elif isinstance(new_param.data, Tensor) and not isinstance(param.data, Tensor):
         logger.error("Failed to combine the net and the parameters for param %s.", param.name)
-        msg = ("Net parameters {} type({}) different from parameter_dict's({})"
+        msg = ("Net parameters {} type({}) are different from parameter_dict's({})"
                .format(param.name, type(param.data), type(new_param.data)))
         raise RuntimeError(msg)
 
@@ -195,7 +198,7 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM"):
 def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
                     async_save=False, append_dict=None, enc_key=None, enc_mode="AES-GCM"):
     """
-    Save checkpoint info to a specified file.
+    Save checkpoint to a specified file.
 
     Args:
         save_obj (Union[Cell, list]): The cell object or data list(each element is a dictionary, like
@@ -204,7 +207,7 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
                                       be parameter or Tensor).
         ckpt_file_name (str): Checkpoint file name. If the file name already exists, it will be overwritten.
         integrated_save (bool): Whether to integrated save in automatic model parallel scene. Default: True
-        async_save (bool): Whether asynchronous execution saves the checkpoint to a file. Default: False
+        async_save (bool): Whether to open a independent thread to save the checkpoint file. Default: False
         append_dict (dict): Additional information that needs to be saved.  The key of dict must be str,
             the value of dict must be one of int float and bool. Default: None
         enc_key (Union[None, bytes]): Byte type key used for encryption. If the value is None, the encryption
@@ -243,7 +246,7 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
             each_param = {"name": key}
             param_data = Tensor(value.data)
 
-            # in automatic model parallel scenario, some parameters were spliteds to all the devices,
+            # in automatic model parallel scenario, some parameters were split to all the devices,
             # which should be combined before saving
             if key in save_obj.parameter_layout_dict:
                 param_data = _get_merged_param_data(save_obj, key, param_data, integrated_save)
@@ -334,11 +337,11 @@ def load(file_name, **kwargs):
         >>> from mindspore import Tensor, export, load
         >>>
         >>> net = nn.Conv2d(1, 1, kernel_size=3, weight_init="ones")
-        >>> input = Tensor(np.ones([1, 1, 3, 3]).astype(np.float32))
-        >>> export(net, input, file_name="net", file_format="MINDIR")
+        >>> input_tensor = Tensor(np.ones([1, 1, 3, 3]).astype(np.float32))
+        >>> export(net, input_tensor, file_name="net", file_format="MINDIR")
         >>> graph = load("net.mindir")
         >>> net = nn.GraphCell(graph)
-        >>> output = net(input)
+        >>> output = net(input_tensor)
         >>> print(output)
         [[[[4. 6. 4.]
            [6. 9. 6.]
@@ -376,10 +379,11 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
 
     Args:
         ckpt_file_name (str): Checkpoint file name.
-        net (Cell): Cell network. Default: None
+        net (Cell): The network where the parameters will be loaded. Default: None
         strict_load (bool): Whether to strict load the parameter into net. If False, it will load parameter
-                           in the param_dict into net with the same suffix and load
-                           parameter with different accuracy. Default: False.
+                            into net when parameter name's suffix in checkpoint file is the same as the
+                            parameter in the network. When the types are inconsistent perform type conversion
+                            on the parameters of the same type, such as float32 to float16. Default: False.
         filter_prefix (Union[str, list[str], tuple[str]]): Parameters starting with the filter_prefix
             will not be loaded. Default: None.
         dec_key (Union[None, bytes]): Byte type key used for decryption. If the value is None, the decryption
@@ -478,7 +482,7 @@ def _check_checkpoint_param(ckpt_file_name, filter_prefix=None):
         raise ValueError("The ckpt_file_name must be string.")
 
     if not os.path.exists(ckpt_file_name):
-        raise ValueError("The checkpoint file does not exist.")
+        raise ValueError("The checkpoint file: {} does not exist.".format(ckpt_file_name))
 
     if ckpt_file_name[-5:] != ".ckpt":
         raise ValueError("Please input the correct checkpoint file name.")
@@ -504,14 +508,15 @@ def load_param_into_net(net, parameter_dict, strict_load=False):
     Load parameters into network.
 
     Args:
-        net (Cell): Cell network.
-        parameter_dict (dict): Parameter dictionary.
+        net (Cell): The network where the parameters will be loaded.
+        parameter_dict (dict): The dictionary generated by load checkpoint file.
         strict_load (bool): Whether to strict load the parameter into net. If False, it will load parameter
-            in the param_dict into net with the same suffix and load
-            parameter with different accuracy. Default: False.
+                            into net when parameter name's suffix in checkpoint file is the same as the
+                            parameter in the network. When the types are inconsistent perform type conversion
+                            on the parameters of the same type, such as float32 to float16. Default: False.
 
     Returns:
-        List, parameters not loaded in the network.
+        List, parameter name not loaded into the network
 
     Raises:
         TypeError: Argument is not a Cell, or parameter_dict is not a Parameter dictionary.
@@ -542,7 +547,7 @@ def load_param_into_net(net, parameter_dict, strict_load=False):
     param_not_load = []
     for _, param in net.parameters_and_names():
         if param.name in parameter_dict:
-            new_param = parameter_dict[param.name]
+            new_param = copy.deepcopy(parameter_dict[param.name])
             if not isinstance(new_param, Parameter):
                 logger.error("Failed to combine the net and the parameters.")
                 msg = ("Argument parameter_dict element should be a Parameter, but got {}.".format(type(new_param)))
@@ -567,11 +572,11 @@ def load_param_into_net(net, parameter_dict, strict_load=False):
 
 
 def _load_dismatch_prefix_params(net, parameter_dict, param_not_load, strict_load):
-    """When some net parameter did not load, try to continue load."""
+    """When some net parameter did not load, try to continue loading."""
     prefix_name = ""
     longest_name = param_not_load[0]
     while prefix_name != longest_name and param_not_load:
-        logger.debug("Count: {} parameters has not been loaded, try to load continue.".format(len(param_not_load)))
+        logger.debug("Count: {} parameters has not been loaded, try to continue loading.".format(len(param_not_load)))
         prefix_name = longest_name
         for net_param_name in param_not_load:
             for dict_name in parameter_dict:
@@ -621,11 +626,9 @@ def _get_merged_param_data(net, param_name, param_data, integrated_save):
     Returns:
         Tensor, the combined tensor which with the whole data value.
     """
-    from mindspore.parallel._cell_wrapper import get_allgather_cell
-    from mindspore.parallel._tensor import _reshape_param_data
     layout = net.parameter_layout_dict[param_name]
     if len(layout) < 6:
-        logger.info("layout dict does not contain the key %s", param_name)
+        logger.info("The layout dict does not contain the key %s", param_name)
         return param_data
 
     dev_mat = layout[0]
@@ -642,8 +645,10 @@ def _get_merged_param_data(net, param_name, param_data, integrated_save):
     if param_name in net.parallel_parameter_merge_net_dict:
         allgather_net = net.parallel_parameter_merge_net_dict[param_name]
     else:
-        logger.info("need to create allgather net for %s", param_name)
+        logger.info("Need to create allgather net for %s", param_name)
         if integrated_save:
+            if context.get_auto_parallel_context("pipeline_stages") > 1:
+                raise RuntimeError("Pipeline Parallel don't support Integrated save checkpoint now.")
             if uniform_split == 0:
                 raise RuntimeError("Integrated save checkpoint only support uniform split tensor now.")
             # while any dim is not equal to -1, means param is split and needs to be merged
@@ -689,17 +694,18 @@ def _fill_param_into_net(net, parameter_list):
 
 def export(net, *inputs, file_name, file_format='AIR', **kwargs):
     """
-    Export the MindSpore prediction model to a file in the specified format.
+    Export the mindspore network into an offline model in the specified format.
 
     Note:
-        1. When exporting to AIR、ONNX format, the size of a single tensor can not exceed 2GB.
-        2. When `file_name` does not have a suffix, the system will automatically add according to the `file_format`.
+        1. When exporting AIR, ONNX format, the size of a single tensor can not exceed 2GB.
+        2. When file_name does not have a suffix, the system will automatically add one according to the file_format.
 
     Args:
         net (Cell): MindSpore network.
         inputs (Tensor): Inputs of the `net`, if the network has multiple inputs, incoming tuple(Tensor).
         file_name (str): File name of the model to be exported.
         file_format (str): MindSpore currently supports 'AIR', 'ONNX' and 'MINDIR' format for exported model.
+            Default: 'AIR'.
 
             - AIR: Ascend Intermediate Representation. An intermediate representation format of Ascend model.
             - ONNX: Open Neural Network eXchange. An open format built to represent machine learning models.
@@ -708,24 +714,24 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
 
         kwargs (dict): Configuration options dictionary.
 
-            - quant_mode (str): If the network is quantization aware training network, the quant_mode should
+            - quant_mode (str): If the network is a quantization aware training network, the quant_mode should
               be set to "QUANT", else the quant_mode should be set to "NONQUANT".
             - mean (float): The mean of input data after preprocessing, used for quantizing the first layer of network.
               Default: 127.5.
             - std_dev (float): The variance of input data after preprocessing,
-              used for quantizing the first layer of network. Default: 127.5.
-            - enc_key (byte): Byte type key used for encryption. Tha valid length is 16, 24, or 32.
-            - enc_mode (str): Specifies the encryption mode, take effect when enc_key is set.
+              used for quantizing the first layer of the network. Default: 127.5.
+            - enc_key (byte): Byte type key used for encryption. The valid length is 16, 24, or 32.
+            - enc_mode (str): Specifies the encryption mode, to take effect when enc_key is set.
               Option: 'AES-GCM' | 'AES-CBC'. Default: 'AES-GCM'.
-            - dataset (str): Specifies the preprocess methods of network.
+            - dataset (Dataset): Specifies the preprocess methods of network.
 
     Examples:
         >>> import numpy as np
         >>> from mindspore import export, Tensor
         >>>
         >>> net = LeNet()
-        >>> input = Tensor(np.ones([1, 1, 32, 32]).astype(np.float32))
-        >>> export(net, Tensor(input), file_name='lenet', file_format='MINDIR')
+        >>> input_tensor = Tensor(np.ones([1, 1, 32, 32]).astype(np.float32))
+        >>> export(net, Tensor(input_tensor), file_name='lenet', file_format='MINDIR')
     """
     logger.info("exporting model file:%s format:%s.", file_name, file_format)
     check_input_data(*inputs, data_class=Tensor)
@@ -734,7 +740,7 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
     net = _quant_export(net, *inputs, file_format=file_format, **kwargs)
     if 'enc_key' in kwargs.keys():
         if file_format != 'MINDIR':
-            raise ValueError(f"enc_key can be passed in only when file_format=='MINDIR', but got {file_format}")
+            raise ValueError(f"The enc_key can be passed in only when file_format=='MINDIR', but got {file_format}")
 
         enc_key = Validator.check_isinstance('enc_key', kwargs['enc_key'], bytes)
         enc_mode = 'AES-GCM'
@@ -903,8 +909,8 @@ def _save_mindir_together(net_dict, model, file_name, is_encrypt, **kwargs):
             param_data = net_dict[param_name].data.asnumpy().tobytes()
             param_proto.raw_data = param_data
         else:
-            logger.error("The parameter %s in the graph are not in the network.", param_name)
-            raise ValueError("The parameter in the graph must in the network.")
+            logger.error("The parameter %s in the graph is not in the network.", param_name)
+            raise ValueError("The parameter in the graph must be in the network.")
     if not file_name.endswith('.mindir'):
         file_name += ".mindir"
     current_path = os.path.abspath(file_name)
@@ -963,7 +969,7 @@ def _quant_export(network, *inputs, file_format, **kwargs):
 
     quant_mode = kwargs['quant_mode']
     if quant_mode not in quant_mode_formats:
-        raise KeyError(f'Quant_mode input is wrong, Please choose the right mode of the quant_mode.')
+        raise KeyError(f'The quant_mode input is wrong, Please choose the right mode of the quant_mode.')
     if quant_mode == 'NONQUANT':
         return network
     quant_net = copy.deepcopy(network)
@@ -991,7 +997,10 @@ def _quant_export(network, *inputs, file_format, **kwargs):
 
 def parse_print(print_file_name):
     """
-    Load Print data from a specified file.
+    Parse saved data generated by mindspore.ops.Print.  Print is used to print data to screen in graph mode.
+    It can also been turned off by setting the parameter `print_file_path` in `context`, and the data will be saved
+    in a file specified by print_file_path. parse_print is used to parse the saved file. For more information
+    please refer to :func:`mindspore.context.set_context` and :class:`mindspore.ops.Print`.
 
     Args:
         print_file_name (str): The file name of saved print data.
@@ -1001,6 +1010,32 @@ def parse_print(print_file_name):
 
     Raises:
         ValueError: The print file may be empty, please make sure enter the correct file name.
+
+    Examples:
+        >>> import numpy as np
+        >>> import mindspore
+        >>> import mindspore.ops as ops
+        >>> from mindspore.nn as nn
+        >>> from mindspore import Tensor, context
+        >>> context.set_context(mode=context.GRAPH_MODE, print_file_path='log.data')
+        >>> class PrintInputTensor(nn.Cell):
+        ...         def __init__(self):
+        ...             super().__init__()
+        ...             self.print = ops.Print()
+        ...
+        ...         def construct(self, input_pra):
+        ...             self.print('print:', input_pra)
+        ...             return input_pra
+
+        >>> x = np.array([[1, 2, 3, 4], [5, 6, 7, 8]]).astype(np.float32)
+        >>> input_pra = Tensor(x)
+        >>> net = PrintInputTensor()
+        >>> net(input_pra)
+        >>> data = mindspore.parse_print('./log.data')
+        >>> print(data)
+        ['print:', Tensor(shape=[2, 4], dtype=Float32, value=
+        [[ 1.00000000e+00,  2.00000000e+00,  3.00000000e+00,  4.00000000e+00],
+        [ 5.00000000e+00,  6.00000000e+00,  7.00000000e+00,  8.00000000e+00]])]
     """
     print_file_path = os.path.realpath(print_file_name)
 
@@ -1015,7 +1050,7 @@ def parse_print(print_file_name):
             pb_content = f.read()
         print_list.ParseFromString(pb_content)
     except BaseException as e:
-        logger.error("Failed to read the print file %s, please check the correct of the file.", print_file_name)
+        logger.error("Failed to read the print file %s, please check the correctness of the file.", print_file_name)
         raise ValueError(e.__str__())
 
     tensor_list = []
@@ -1094,11 +1129,8 @@ def _merge_param_with_strategy(sliced_data, parameter_name, strategy, is_even):
         all_gather_tensor = Tensor(np.concatenate(sliced_data))
 
         if field_size > 0:
-            from mindspore.parallel._tensor import _reshape_param_data_with_weight
             merged_tensor = _reshape_param_data_with_weight(all_gather_tensor, dev_mat, field_size)
-
         else:
-            from mindspore.parallel._tensor import _reshape_param_data
             merged_tensor = _reshape_param_data(all_gather_tensor, dev_mat, tensor_map)
 
     else:
@@ -1139,7 +1171,10 @@ def _merge_param_with_strategy(sliced_data, parameter_name, strategy, is_even):
 
 def build_searched_strategy(strategy_filename):
     """
-    Build strategy of every parameter in network.
+    Build strategy of every parameter in network. Used in the case of distributed inference.
+    For details of merge_sliced_parameter, please check:
+    `Enabling Graph-Accounting Convergence
+     <https://www.mindspore.cn/docs/programming_guide/en/master/save_load_model_hybrid_parallel.html>`_.
 
     Args:
         strategy_filename (str): Name of strategy file.
@@ -1150,6 +1185,9 @@ def build_searched_strategy(strategy_filename):
     Raises:
         ValueError: Strategy file is incorrect.
         TypeError: strategy_filename is not str.
+
+    Examples:
+        >>> strategy = build_searched_strategy("./strategy_train.ckpt")
     """
     if not isinstance(strategy_filename, str):
         raise TypeError(f"The strategy_filename should be str, but got {type(strategy_filename)}.")
@@ -1181,7 +1219,10 @@ def build_searched_strategy(strategy_filename):
 
 def merge_sliced_parameter(sliced_parameters, strategy=None):
     """
-    Merge parameter slices to one whole parameter.
+    Merge parameter slices into one parameter. Used in the case of distributed inference.
+    For details of merge_sliced_parameter, please check:
+    `Enabling Graph-Accounting Convergence
+     <https://www.mindspore.cn/docs/programming_guide/en/master/save_load_model_hybrid_parallel.html>`_.
 
     Args:
         sliced_parameters (list[Parameter]): Parameter slices in order of rank_id.
@@ -1264,9 +1305,12 @@ def merge_sliced_parameter(sliced_parameters, strategy=None):
 
 
 def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=None,
-                                train_strategy_filename=None, dec_key=None, dec_mode='AES-GCM'):
+                                train_strategy_filename=None, strict_load=False, dec_key=None, dec_mode='AES-GCM'):
     """
-    Load checkpoint into net for distributed predication.
+    Load checkpoint into net for distributed predication. Used in the case of distributed inference.
+    For details of distributed inference, please check:
+    `Enabling Graph-Accounting Convergence
+     <https://www.mindspore.cn/docs/programming_guide/en/master/distributed_inference.html>`_.
 
     Args:
         network (Cell): Network for distributed predication.
@@ -1275,6 +1319,10 @@ def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=
             a tuple that the first four elements are [dev_matrix, tensor_map, param_split_shape, field]. If None,
             it means that the predication process just uses single device. Default: None.
         train_strategy_filename (str): Train strategy proto file name. Default: None.
+        strict_load (bool): Whether to strict load the parameter into net. If False, it will load parameter
+                            into net when parameter name's suffix in checkpoint file is the same as the
+                            parameter in the network. When the types are inconsistent perform type conversion
+                            on the parameters of the same type, such as float32 to float16. Default: False.
         dec_key (Union[None, bytes]): Byte type key used for decryption. If the value is None, the decryption
                                       is not required. Default: None.
         dec_mode (str): This parameter is valid only when dec_key is not set to None. Specifies the decryption
@@ -1379,12 +1427,15 @@ def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=
     if param_not_in_ckpt:
         logger.warning("{} parameters in slice strategy but not in the checkpoint file.".format(param_not_in_ckpt))
 
-    load_param_into_net(network, param_dict)
+    load_param_into_net(network, param_dict, strict_load=strict_load)
 
 
 def async_ckpt_thread_status():
     """
     Get the status of asynchronous save checkpoint thread.
+
+    When performing asynchronous save checkpoint, you can get the thread state through this function
+    to ensure that write checkpoint file are completed.
 
     Returns:
         True, Asynchronous save checkpoint thread is running.

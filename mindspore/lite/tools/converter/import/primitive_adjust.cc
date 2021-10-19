@@ -178,6 +178,7 @@ int AttrAdjust(const PrimitivePtr &prim, const std::string &name, const std::vec
   }
   auto value_ptr = prim->GetAttr(name);
   if (utils::isa<ValueSequeuePtr>(value_ptr)) {
+    MS_CHECK_TRUE_MSG(value_ptr->cast<ValueSequeuePtr>()->value().size() > 0, RET_ERROR, "value is empty.");
     if (value_ptr->cast<ValueSequeuePtr>()->value().front()->type()->number_type() != kNumberTypeInt64) {
       MS_LOG(ERROR) << "the func is to adjust attr which is array, please check the attr.";
       return lite::RET_ERROR;
@@ -297,7 +298,12 @@ int MoveAttrMapConv2D(const CNodePtr &cnode) {
     MS_LOG(ERROR) << "value node is invalid.";
     return lite::RET_ERROR;
   }
-  auto dst_prim = std::make_shared<ops::Conv2DFusion>();
+  PrimitivePtr dst_prim{nullptr};
+  if (opt::CheckPrimitiveType(cnode, prim::kPrimConv2D)) {
+    dst_prim = std::make_shared<ops::Conv2DFusion>();
+  } else if (opt::CheckPrimitiveType(cnode, prim::kPrimConv2DTranspose)) {
+    dst_prim = std::make_shared<ops::Conv2dTransposeFusion>();
+  }
   MS_CHECK_TRUE_MSG(dst_prim != nullptr, RET_NULL_PTR, "dst_prim is nullptr.");
   dst_prim->SetAttrs(src_prim->attrs());
   auto status = AttrAdjust(dst_prim, ops::kStride, {2, 3});
@@ -317,12 +323,16 @@ int MoveAttrMapConv2D(const CNodePtr &cnode) {
   }
   int64_t group = 1;
   if (dst_prim->GetAttr(ops::kGroup) != nullptr) {
-    group = dst_prim->get_group();
+    group = GetValue<int64_t>(dst_prim->GetAttr(ops::kGroup));
   }
   if (group > 1) {
-    dst_prim->AddAttr(ops::kIsDepthWise, MakeValue<bool>(true));
+    auto make_bool_ptr = MakeValue<bool>(true);
+    MS_CHECK_TRUE_MSG(make_bool_ptr != nullptr, RET_NULL_PTR, "make_bool_ptr is nullptr.");
+    dst_prim->AddAttr(ops::kIsDepthWise, make_bool_ptr);
   }
-  dst_prim->set_group(group);
+  auto make_value_ptr = MakeValue(group);
+  MS_CHECK_TRUE_MSG(make_value_ptr != nullptr, RET_NULL_PTR, "make_value_ptr is nullptr.");
+  dst_prim->AddAttr(ops::kGroup, make_value_ptr);
   value_node->set_value(dst_prim);
   return lite::RET_OK;
 }
@@ -336,7 +346,7 @@ int MoveAttrPool(const CNodePtr &cnode) {
     MS_LOG(ERROR) << "value node is invalid.";
     return lite::RET_ERROR;
   }
-  PrimitivePtr dst_prim;
+  PrimitivePtr dst_prim = nullptr;
   if (src_prim->name() == kNameAvgPool) {
     dst_prim = std::make_shared<ops::AvgPoolFusion>();
     MS_CHECK_TRUE_MSG(dst_prim != nullptr, RET_NULL_PTR, "dst_prim is nullptr.");
@@ -372,7 +382,7 @@ int MoveAttrPoolGrad(const CNodePtr &cnode) {
     MS_LOG(ERROR) << "value node is invalid.";
     return lite::RET_ERROR;
   }
-  PrimitivePtr dst_prim;
+  PrimitivePtr dst_prim = nullptr;
   if (src_prim->name() == kNameAvgPoolGrad || src_prim->name() == kNameAvgPoolGradGpu ||
       src_prim->name() == kNameAvgPoolGradCpu) {
     dst_prim = std::make_shared<ops::AvgPoolGrad>();
@@ -462,6 +472,7 @@ int MoveAttrMapResize(const CNodePtr &cnode) {
   auto dst_prim = std::make_shared<ops::Resize>();
   MS_CHECK_TRUE_MSG(dst_prim != nullptr, RET_NULL_PTR, "dst_prim is nullptr.");
   auto size = GetValue<std::vector<int64_t>>(src_prim->GetAttr(ops::kSize));
+  MS_CHECK_TRUE_MSG(size.size() > 1, RET_ERROR, "out of range.");
   dst_prim->set_new_height(size[0]);
   dst_prim->set_new_width(size[1]);
   if (src_prim->GetAttr(ops::kAlignCorners) != nullptr && GetValue<bool>(src_prim->GetAttr(ops::kAlignCorners))) {
@@ -520,6 +531,8 @@ int MoveAttrMapResizeGrad(const CNodePtr &cnode) {
     MS_LOG(ERROR) << "Resize grad method " << src_prim->name() << "is not supported";
     return lite::RET_ERROR;
   }
+  MS_CHECK_TRUE_MSG(src_prim->GetAttr(ops::kAlignCorners) != nullptr, RET_NULL_PTR,
+                    "src_prim->GetAttr(ops::kAlignCorners) is nullptr.");
   auto align_corners = GetValue<bool>(src_prim->GetAttr(ops::kAlignCorners));
   dst_prim->set_align_corners(align_corners);
   value_node->set_value(dst_prim);
@@ -528,6 +541,7 @@ int MoveAttrMapResizeGrad(const CNodePtr &cnode) {
 }  // namespace
 
 bool PrimitiveAdjust::Run(const FuncGraphPtr &func_graphs) {
+  MS_ASSERT(func_graphs != nullptr);
   if (this->fmk_type_ != converter::kFmkTypeMs) {
     MS_LOG(INFO) << "The framework type of model should be mindir.";
     return lite::RET_OK;
@@ -539,11 +553,17 @@ bool PrimitiveAdjust::Run(const FuncGraphPtr &func_graphs) {
   int i = 0;
   for (auto func_graph : all_func_graphs) {
     func_graph->set_manager(root_func_manager);
-    func_graph->set_attr("fmk", MakeValue(static_cast<int>(FmkType::kFmkTypeMs)));
+    auto make_int_ptr = MakeValue(static_cast<int>(FmkType::kFmkTypeMs));
+    MS_CHECK_TRUE_MSG(make_int_ptr != nullptr, false, "make_int_ptr is nullptr.");
+    func_graph->set_attr("fmk", make_int_ptr);
     if (i == 0) {
-      func_graph->set_attr("graph_name", MakeValue("main_graph"));
+      auto make_value_ptr = MakeValue("main_graph");
+      MS_CHECK_TRUE_MSG(make_value_ptr != nullptr, false, "make_value_ptr is nullptr.");
+      func_graph->set_attr("graph_name", make_value_ptr);
     } else {
-      func_graph->set_attr("graph_name", MakeValue("subgraph" + std::to_string(i)));
+      auto make_value_ptr = MakeValue("subgraph" + std::to_string(i));
+      MS_CHECK_TRUE_MSG(make_value_ptr != nullptr, false, "make_value_ptr is nullptr.");
+      func_graph->set_attr("graph_name", make_value_ptr);
     }
     i++;
     auto node_list = TopoSort(func_graph->get_return());
@@ -593,7 +613,7 @@ REGIST_PRIMITIVE_ADJUST(kNameBatchNorm, MoveAttrMapCommon<ops::FusedBatchNorm>)
 REGIST_PRIMITIVE_ADJUST(kNameConv2DBackpropFilter, MoveAttrMapCommon<ops::Conv2DBackpropFilterFusion>)
 REGIST_PRIMITIVE_ADJUST(kNameConv2DBackpropInput, MoveAttrMapCommon<ops::Conv2DBackpropInputFusion>)
 REGIST_PRIMITIVE_ADJUST(kNameConv2D, MoveAttrMapConv2D)
-REGIST_PRIMITIVE_ADJUST(kNameConv2DTranspose, MoveAttrMapCommon<ops::Conv2dTransposeFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameConv2DTranspose, MoveAttrMapConv2D)
 REGIST_PRIMITIVE_ADJUST(kNameDiv, MoveAttrMapCommon<ops::DivFusion>)
 REGIST_PRIMITIVE_ADJUST(kNameElu, MoveAttrMapActivation)
 REGIST_PRIMITIVE_ADJUST(kNameEluGrad, MoveAttrMapActivationGrad)

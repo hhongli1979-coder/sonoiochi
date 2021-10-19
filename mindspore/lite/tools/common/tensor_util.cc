@@ -18,6 +18,7 @@
 #include "src/common/utils.h"
 #include "tools/common/graph_util.h"
 #include "abstract/utils.h"
+#include "nnacl/op_base.h"
 
 namespace mindspore::lite {
 std::unique_ptr<QuantParamT> GetTensorQuantParam(const std::unique_ptr<TensorT> &tensor) {
@@ -46,10 +47,18 @@ std::unique_ptr<schema::QuantParamT> CopyQuantParamT(const std::unique_ptr<schem
 
 tensor::TensorPtr CreateTensorInfo(const void *data, size_t data_size, const std::vector<int64_t> &shape,
                                    TypeId data_type) {
+  if (data_type == kTypeUnknown) {
+    MS_LOG(ERROR) << "data type of tensor is unknown";
+    return nullptr;
+  }
   tensor::TensorPtr tensor_info = nullptr;
   if (shape.empty() && data_size == mindspore::abstract::TypeIdSize(data_type)) {
     ShapeVector scalar_shape = {1};
     tensor_info = std::make_shared<tensor::Tensor>(data_type, scalar_shape);
+    if (tensor_info == nullptr) {
+      MS_LOG(ERROR) << "new tensor init failed";
+      return nullptr;
+    }
     tensor_info->set_shape({});
   } else {
     tensor_info = std::make_shared<tensor::Tensor>(data_type, shape);
@@ -131,6 +140,7 @@ std::unique_ptr<schema::TensorT> CreateTensorTFromTensorInfo(const tensor::Tenso
     return nullptr;
   }
   auto schema_tensor = std::make_unique<schema::TensorT>();
+  MS_CHECK_TRUE_MSG(schema_tensor != nullptr, nullptr, "schema_tensor is nullptr");
   schema_tensor->name = tensor_name;
   auto ret = UpdateTensorTFromTensorInfo(tensor_info, &schema_tensor);
   if (ret != RET_OK) {
