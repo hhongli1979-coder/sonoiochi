@@ -28,7 +28,7 @@
 #include "parser/parser_utils.h"
 #include "parser/unify_format.h"
 #include "api/ir/func_graph.h"
-#include "parser_context.h"
+#include "converter_context.h"
 #include "ops_def.h"
 
 using mindspore::converter::kFmkTypeCaffe;
