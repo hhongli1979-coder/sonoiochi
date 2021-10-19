@@ -56,20 +56,30 @@ class ACosGrad(PrimitiveWithInfer):
 
 
 class AcoshGrad(PrimitiveWithInfer):
-    """Performs grad of Acosh operation."""
+    """Performs grad of Acosh operation.
+
+    ..math::
+
+        grad = dy / sqrt(square(x) - 1)
+
+    Inputs:
+        - **x** (Tensor) - The input tensor. y = acosh(x)
+        - **dy** (Tensor) - The corresponding input gradient.
+
+    Outputs:
+        Tensor, has the same type as input.
+
+    Raises:
+        TypeError: If 'x,dy' is not a Tensor.
+        ValueError: If 'x<1'.
+
+    Supported Platforms:
+        ''Ascend'' ''CPU''
+    """
 
     @prim_attr_register
     def __init__(self):
         """Initialize AcoshGrad"""
-
-    def infer_shape(self, x, dout):
-        validator.check("x shape", x, "dout shape", dout, Rel.EQ, self.name)
-        return x
-
-    def infer_dtype(self, x, dout):
-        args = {"x": x, "dout": dout}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
-        return x
 
 
 class AsinGrad(PrimitiveWithInfer):
