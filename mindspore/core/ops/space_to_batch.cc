@@ -23,6 +23,7 @@
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
+#include <iostream>
 
 namespace mindspore {
 namespace ops {
@@ -44,7 +45,8 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
                                              input_num, prim_name);
     output_shape[i + kDimsOffset] = padded / block_size;
   }
-  output_shape[0] *= SizeToLong(block_size*block_size);
+  output_shape[0] *= SizeToLong(block_size*block_size);\
+  std::cout<<"测试C++测的shape函数是否跑通"<<std::endl;
   return std::make_shared<abstract::Shape>(output_shape);
 }
 
