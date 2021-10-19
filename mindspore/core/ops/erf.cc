@@ -26,7 +26,7 @@
 
 namespace mindspore {
 namespace ops {
-namespace{
+namespace {
 abstract::ShapePtr ErfInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
@@ -45,7 +45,7 @@ TypePtr ErfInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr
   MS_EXCEPTION_IF_NULL(prim);
   auto op_name = prim->name();
   const int64_t input_num = 1;
-  (void)CheckAndConvertUtils::CheckInteger("input number",SizeToLong(input_args.size()), kEqual, input_num, op_name);
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num, op_name);
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
@@ -60,6 +60,6 @@ AbstractBasePtr ErfInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr
                             const std::vector<AbstractBasePtr> &input_args) {
   return abstract::MakeAbstract(ErfInferShape(primitive, input_args), ErfInferType(primitive, input_args));
 }
-REGISTER_PRIMITIVE_EVAL_IMPL(Erf, prim::kPrimErf, ErfInfer,nullptr, true);
+REGISTER_PRIMITIVE_EVAL_IMPL(Erf, prim::kPrimErf, ErfInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
