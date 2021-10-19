@@ -39,7 +39,8 @@ std::vector<CNodePtr> CreateSplitNodes(const FuncGraphPtr &graph, const CNodePtr
   std::vector<int64_t> send_lens =
     AnfAlgo::GetNodeAttr<std::vector<int64_t>>(neighbor_exchange_v2, kAttrSendLens);  // [top,bottom,left,right]
 
-  if (neighbor_exchange_v2->size() <= kNeighborExchangeV2InputIdx) {  // input[0] is primitive, and has 1 input, so it should be 2
+  if (neighbor_exchange_v2->size() <=
+      kNeighborExchangeV2InputIdx) {  // input[0] is primitive, and has 1 input, so it should be 2
     MS_LOG(EXCEPTION) << "Invalid cnode " << neighbor_exchange_v2->DebugString() << " input size "
                       << neighbor_exchange_v2->size();
   }
@@ -55,8 +56,8 @@ std::vector<CNodePtr> CreateSplitNodes(const FuncGraphPtr &graph, const CNodePtr
   bool is_right = ((send_rank_ids[1] != -1) || (send_rank_ids[2] != -1) || (send_rank_ids[3] != -1));
 
   auto dtype = AnfAlgo::GetOutputInferDataType(neighbor_exchange_v2_input, 0);  // input type, TypeId
-  auto shape = AnfAlgo::GetOutputInferShape(neighbor_exchange_v2_input, 0);  // input shape, std::vector<size_t>
-  if (SizeToLong(shape.size()) != 4) {  // only support NCHW now
+  auto shape = AnfAlgo::GetOutputInferShape(neighbor_exchange_v2_input, 0);     // input shape, std::vector<size_t>
+  if (SizeToLong(shape.size()) != 4) {                                          // only support NCHW now
     MS_LOG(EXCEPTION) << "Invalid shape size " << shape.size() << ", only support NCHW input now!";
   }
 
@@ -162,6 +163,7 @@ std::vector<CNodePtr> CreateSplitNodes(const FuncGraphPtr &graph, const CNodePtr
   }
 
   // splitv for corner
+  // should be directionly judge 1,3,5,7
   if ((is_top || is_bottom) && (is_left || is_right)) {
     // top_bottom split outputs
     std::vector<AnfNodePtr> split_outputs_top_bottom;
@@ -172,7 +174,7 @@ std::vector<CNodePtr> CreateSplitNodes(const FuncGraphPtr &graph, const CNodePtr
     }
 
     // for top corner
-    if (is_top) {
+    if ((send_rank_ids[1] != -1) || (send_rank_ids[7] != -1)) {
       std::vector<AnfNodePtr> split_v_corner_top_input = {
         NewValueNode(std::make_shared<Primitive>(prim::kPrimSplitV->name()))};
       split_v_corner_top_input.insert(split_v_corner_top_input.end(), split_outputs_top_bottom.begin(),
@@ -192,12 +194,14 @@ std::vector<CNodePtr> CreateSplitNodes(const FuncGraphPtr &graph, const CNodePtr
       AnfAlgo::SetNodeAttr(kAttrSizeSplits, MakeValue<std::vector<int64_t>>(size_splits_w), split_v_corner_top);
       AnfAlgo::SetNodeAttr("is_backend_insert", MakeValue(true), split_v_corner_top);
       split_nodes.emplace_back(split_v_corner_top);
+      split_num.push_back(num_split_w);
     } else {
       split_nodes.emplace_back(nullptr);
+      split_num.push_back(0);
     }
 
     // for bottom corner
-    if (is_bottom) {
+    if ((send_rank_ids[3] != -1) || (send_rank_ids[5] != -1)) {
       std::vector<AnfNodePtr> split_v_corner_bottom_input = {
         NewValueNode(std::make_shared<Primitive>(prim::kPrimSplitV->name()))};
       split_v_corner_bottom_input.insert(split_v_corner_bottom_input.end(), split_outputs_top_bottom.end() - 1,
@@ -217,8 +221,10 @@ std::vector<CNodePtr> CreateSplitNodes(const FuncGraphPtr &graph, const CNodePtr
       AnfAlgo::SetNodeAttr(kAttrSizeSplits, MakeValue<std::vector<int64_t>>(size_splits_w), split_v_corner_bottom);
       AnfAlgo::SetNodeAttr("is_backend_insert", MakeValue(true), split_v_corner_bottom);
       split_nodes.emplace_back(split_v_corner_bottom);
+      split_num.push_back(num_split_w);
     } else {
       split_nodes.emplace_back(nullptr);
+      split_num.push_back(0);
     }
   } else {
     split_nodes.emplace_back(nullptr);
