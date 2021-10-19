@@ -951,7 +951,6 @@ class Tanh(Primitive):
         [0.7615941 0.9640276 0.9950547 0.9993293 0.9999092]
     """
 
-
     @prim_attr_register
     def __init__(self):
         """Initialize Tanh"""

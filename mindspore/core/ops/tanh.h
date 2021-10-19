@@ -34,7 +34,7 @@ class MS_CORE_API Tanh : public PrimitiveC {
   MS_DECLARE_PARENT(Tanh, PrimitiveC);
   void Init() {}
 };
-AbstractBasePtr TanhInfer(const(const abstract:: AnalysisEnginePtr &, const PrimitivePtr &primitive,
+AbstractBasePtr TanhInfer(const(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args);
 using PrimTanh = std::share_ptr<Tanh>;
 }  // namespace ops

@@ -26,7 +26,7 @@ abstract::ShapePtr TanhInferShape(const PrimitivePtr &primitive, const std::vect
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t input_num = 1;
   (void)CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
-  auto x = CheckAndConverUtils:: CheckArgs<abstract: : AbstractTensor> (primitive->name(), input_args);
+  auto x = CheckAndConverUtils::CheckArgs<abstract::AbstractTensor> (primitive->name(), input_args);
 
   return std::make_shared<abstract::Shape>(in_shape);
 }
@@ -43,7 +43,8 @@ AbstractBasePtr TanhInfer(const abstract::AnalysisEnginePtr &, const PrimitivePt
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t input_num = 1;
   (void)CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
-  auto x = CheckAndConverUtils:: CheckArgs<abstract: : AbstractTensor> (primitive->name(), input_args);
+  
+  auto x = CheckAndConverUtils::CheckArgs<abstract::AbstractTensor> (primitive->name(), input_args);
   return abstract::MakeAbstract(TanhInferShape(primitive, input_args), TanhInferType(primitive, input_args));
 }
 }  // namespace
