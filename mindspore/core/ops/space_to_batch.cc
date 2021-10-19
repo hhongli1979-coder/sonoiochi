@@ -34,17 +34,17 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   const int64_t x_rank = 4;
   (void)CheckAndConvertUtils::CheckInteger("x rank", SizeToLong(input_shape.size()), kEqual, x_rank, prim_name);
   std::vector<int64_t> output_shape(input_shape.size());
-  auto block_shape_vector = GetValue<std::vector<int64_t>>(primitive->GetAttr(kBlockSize));
+  auto block_size = GetValue<int64_t>(primitive->GetAttr(kBlockSize));
   auto paddings = GetValue<std::vector<std::vector<int64_t>>>(primitive->GetAttr(kPaddings));
   const size_t kDimsOffset = 2;
   for (size_t i = 0; i < kDimsOffset; i++) {
     auto padded = output_shape[i + kDimsOffset] + paddings[i][0] + paddings[i][1];
     const int64_t input_num = 0;
-    (void)CheckAndConvertUtils::CheckInteger("padded shape", SizeToLong(padded % block_shape_vector.size()), kEqual,
+    (void)CheckAndConvertUtils::CheckInteger("padded shape", padded % block_size, kEqual,
                                              input_num, prim_name);
-    output_shape[i + kDimsOffset] = padded / SizeToLong(block_shape_vector.size());
+    output_shape[i + kDimsOffset] = padded / block_size;
   }
-  output_shape[0] *= SizeToLong(block_shape_vector.size() * block_shape_vector.size());
+  output_shape[0] *= SizeToLong(block_size*block_size);
   return std::make_shared<abstract::Shape>(output_shape);
 }
 
