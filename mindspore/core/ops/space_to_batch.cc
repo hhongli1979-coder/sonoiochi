@@ -19,6 +19,7 @@
 #include <memory>
 #include <set>
 #include <vector>
+#include <assert.h>
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
@@ -82,6 +83,7 @@ int64_t SpaceToBatch::get_block_size() const {
 }
 
 void SpaceToBatch::Init(const int64_t &block_size, const std::vector<std::vector<int64_t>> &paddings) {
+  assert(block_size==2);
   this->set_paddings(paddings);
   this->set_block_size(block_size);
 }
