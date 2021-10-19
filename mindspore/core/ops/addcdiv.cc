@@ -28,7 +28,7 @@
 namespace mindspore {
     namespace ops {
         namespace {
-            abstract::ShapePtr AddcdivInferShapeAndInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+            abstract::ShapePtr AddcdivInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
                 MS_EXCEPTION_IF_NULL(primitive);
                 auto prim_name = primitive->name();
                 (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, 4, prim_name);
@@ -36,22 +36,27 @@ namespace mindspore {
                     MS_EXCEPTION_IF_NULL(item);
                 }
                 auto output_shape = BroadCastInferShape(prim_name, input_args);
+                MS_EXCEPTION_IF_NULL(shape_element);
+                return output_shape;
+            }
 
+            TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+                MS_EXCEPTION_IF_NULL(primitive);
+                auto prim_name = primitive->name();
                 std::map<std::string, TypePtr> types;
                 (void)types.emplace("input_data", input_args[0]->BuildType());
                 (void)types.emplace("input_x", input_args[1]->BuildType());
                 (void)types.emplace("input_y", input_args[2]->BuildType());
                 (void)types.emplace("value", input_args[3]->BuildType());
                 auto output_type = CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types, prim_name);
-                return abstract::MakeAbstract(output_shape, output_type);
+                return output_shape;
             }
         }  // namespace
         AbstractBasePtr AddcdivInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
             MS_EXCEPTION_IF_NULL(primitive);
             const int64_t input_num = 4;
             (void)CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
-            auto infer_shape_and_infer_type = AddcdivInferShapeAndInferType(primitive, input_args);
-            return infer_shape_and_infer_type;
+            return abstract::MakeAbstract(InferShape(primitive, input_args), InferType(primitive, input_args));
         }
         REGISTER_PRIMITIVE_EVAL_IMPL(Addcdiv, prim::kPrimAddcdiv, AddcdivInfer, nullptr, true);
     }  // namespace ops
