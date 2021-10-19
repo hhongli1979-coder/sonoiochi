@@ -262,8 +262,10 @@ from .ones_like import _ones_like_tbe
 from .ones_like_ds import _ones_like_ds_tbe
 from .batch_to_space import _batch_to_space_tbe
 from .space_to_batch import _space_to_batch_tbe
+from .space_to_batch_ds import _space_to_batch_ds_tbe
 from .depth_to_space import _depth_to_space_tbe
 from .space_to_depth import _space_to_depth_tbe
+from .space_to_depth_ds import _space_to_depth_ds_tbe
 from .extract_image_patches import _extract_image_patches_tbe
 from .sort import _sort_tbe
 from .floor import _floor_tbe
@@ -314,6 +316,7 @@ from .bessel_i0e import _bessel_i0e_tbe
 from .bessel_i1e import _bessel_i1e_tbe
 from .batch_to_space_nd import _batch_to_space_nd_tbe
 from .space_to_batch_nd import _space_to_batch_nd_tbe
+from .space_to_batch_nd_ds import _space_to_batch_nd_ds_tbe
 from .bitwise_and import _bitwise_and_tbe
 from .bitwise_or import _bitwise_or_tbe
 from .bitwise_xor import _bitwise_xor_tbe
