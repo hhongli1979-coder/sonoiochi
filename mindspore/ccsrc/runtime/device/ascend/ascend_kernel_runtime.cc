@@ -413,8 +413,8 @@ DeviceAddressPtr AscendKernelRuntime::CreateDeviceAddress(void *device_ptr, size
 }
 
 bool AscendKernelRuntime::Load(const session::KernelGraph &graph, bool is_task_sink) {
-  if (!is_task_sink) {
-    MS_LOG(INFO) << "Graph mode with not task sink";
+  if (!is_task_sink && !graph.is_dynamic_shape()) {
+    MS_LOG(INFO) << "Graph mode with not task sink and graph is not dynamic shape.";
     GenKernelEvents(graph);
     return true;
   }
@@ -704,7 +704,7 @@ bool AscendKernelRuntime::Run(const session::KernelGraph &graph, bool is_task_si
   SignalGuard sg(IntHandler);
   bool ret = false;
 
-  if (is_task_sink) {
+  if (is_task_sink || graph.is_dynamic_shape()) {
 #if defined(_WIN32) || defined(_WIN64)
     auto start_time = std::chrono::steady_clock::now();
 #else

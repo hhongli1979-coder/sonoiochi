@@ -1701,6 +1701,7 @@ void AscendSession::SetOperatorInfo(const std::vector<CNodePtr> &nodes) const {
 
 void AscendSession::RecurseSelectKernelInfo(const KernelGraphPtr &graph, std::set<KernelGraphPtr> *memo) const {
   MS_EXCEPTION_IF_NULL(memo);
+  MS_EXCEPTION_IF_NULL(graph);
   if (memo->find(graph) != memo->end()) {
     return;
   }
@@ -1725,6 +1726,7 @@ void AscendSession::RecurseSelectKernelInfo(const KernelGraphPtr &graph, std::se
 }
 
 void AscendSession::SelectKernel(const KernelGraphPtr &graph) const {
+  MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "Start Select Kernel";
   raise_precision_count_ = 0;
   reduce_precision_count_ = 0;
