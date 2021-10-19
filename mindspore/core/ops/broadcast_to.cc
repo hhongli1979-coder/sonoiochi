@@ -50,15 +50,19 @@ abstract::ShapePtr BroadcastToInferShape(const PrimitivePtr &primitive,
       }
     }
   }
+  //auto shape_ptr = CheckAndConvertUtils::GetTensorInputShape("BroadcastTo", input_args, 0);
   auto x_shape_ptr = std::make_shared<abstract::Shape>(input_x);
   (void)primitive->AddAttr("shape", MakeValue(input_x));
-  for (size_t i = 0; i < x_shape.size(); i++) {
-    if (input_x[i + outer_dim_offset] != x_shape[i] && x_shape[i] != 1) {
-      MS_EXCEPTION(ValueError) << "Not support shapes for broadcast, x_shape: "
-                               << input_args[0]->BuildShape()->ToString()
-                               << ", target shape: " << x_shape_ptr->ToString();
-    }
-  }
+//  if (shape_ptr->IsDynamic()) {
+//      for (size_t i = 0; i < x_shape.size(); i++) {
+//        if (input_x[i + outer_dim_offset] != x_shape[i] && x_shape[i] != 1) {
+//          MS_EXCEPTION(ValueError) << "Not support shapes for broadcast, x_shape: "
+//                                   << input_args[0]->BuildShape()->ToString()
+//                                   << ", target shape: " << x_shape_ptr->ToString();
+//        }
+//      }
+//  }
+
   return x_shape_ptr;
 }
 
