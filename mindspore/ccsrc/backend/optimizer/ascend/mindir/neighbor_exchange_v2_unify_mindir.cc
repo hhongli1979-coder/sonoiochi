@@ -54,7 +54,7 @@ std::vector<CNodePtr> CreateSplitNodes(const FuncGraphPtr &graph, const CNodePtr
   bool is_left = ((send_rank_ids[5] != -1) || (send_rank_ids[6] != -1) || (send_rank_ids[7] != -1));
   bool is_right = ((send_rank_ids[1] != -1) || (send_rank_ids[2] != -1) || (send_rank_ids[3] != -1));
 
-  auto dtype = AnfAlgo::GetOutputInferDataType(neighbor_exchange_v2_input, 0); // input type, TypeId
+  auto dtype = AnfAlgo::GetOutputInferDataType(neighbor_exchange_v2_input, 0);  // input type, TypeId
   auto shape = AnfAlgo::GetOutputInferShape(neighbor_exchange_v2_input, 0);  // input shape, std::vector<size_t>
   if (SizeToLong(shape.size()) != 4) {  // only support NCHW now
     MS_LOG(EXCEPTION) << "Invalid shape size " << shape.size() << ", only support NCHW input now!";
@@ -70,7 +70,7 @@ std::vector<CNodePtr> CreateSplitNodes(const FuncGraphPtr &graph, const CNodePtr
     int64_t split_middle_size_h = shape[kHDim];
     std::vector<int64_t> size_splits_h = {};
     auto shape_tmp_h(shape);
-    // std::vector<std::vector<size_t>> shapes_h = {};
+
     if (is_top) {
       ++num_split_h;
       size_splits_h.push_back(send_lens[0]);
@@ -119,11 +119,8 @@ std::vector<CNodePtr> CreateSplitNodes(const FuncGraphPtr &graph, const CNodePtr
     auto split_v_left_right = graph->NewCNode(split_input);
     MS_EXCEPTION_IF_NULL(split_v_left_right);
 
-    // int64_t num_split_w = 0;
     int64_t split_middle_size_w = shape[kWDim];
-    // std::vector<int64_t> size_splits_w = {};
     auto shape_tmp_w(shape);
-    // std::vector<std::vector<size_t>> shapes_w = {};
     if (is_left) {
       ++num_split_w;
       size_splits_w.push_back(send_lens[2]);
