@@ -107,6 +107,9 @@ constexpr auto kConv2DTranspose = "Conv2DTranspose";
 constexpr auto kRoll = "Roll";
 constexpr auto kTanh = "Tanh";
 
+constexpr auto kMatrixDiagV3 = "MatrixDiagV3";  // 推荐定义一个常量来表示字符串
+inline const PrimitivePtr kPrimMatrixDiagV3 = std::make_shared<Primitive>(kMatrixDiagV3);
+
 // Here list all primitives used in backend or some special primitives used by core.
 // GetNext
 inline const PrimitivePtr kPrimGetNext = std::make_shared<Primitive>(kGetNext);
