@@ -17,46 +17,72 @@
 #include "src/lite_kernel_util.h"
 #include <queue>
 #include <unordered_map>
+#include <algorithm>
+#include <set>
 #include "src/sub_graph_kernel.h"
 
 namespace mindspore::kernel {
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
+
+std::unordered_map<lite::Tensor *, kernel::LiteKernel *> LiteKernelUtil::TensorPreKernel(
+  const std::vector<kernel::LiteKernel *> &kernels) {
+  std::unordered_map<lite::Tensor *, kernel::LiteKernel *> tensor_pre_kernel;
+  for (auto *kernel : kernels) {
+    for (auto *tensor : kernel->out_tensors()) {
+      tensor_pre_kernel[tensor] = kernel;
+    }
+  }
+  return tensor_pre_kernel;
+}
+
+std::unordered_map<lite::Tensor *, std::vector<kernel::LiteKernel *>> LiteKernelUtil::TensorPostKernels(
+  const std::vector<kernel::LiteKernel *> &kernels) {
+  std::unordered_map<lite::Tensor *, std::vector<kernel::LiteKernel *>> tensor_post_kernels;
+  for (auto *kernel : kernels) {
+    for (auto *tensor : kernel->in_tensors()) {
+      (tensor_post_kernels[tensor]).push_back(kernel);
+    }
+  }
+  return tensor_post_kernels;
+}
+
+std::vector<lite::Tensor *> LiteKernelUtil::SubgraphAllNonConstTensors(
+  const std::vector<kernel::LiteKernel *> &kernels) {
+  std::vector<lite::Tensor *> all_tensors{};
+  std::set<lite::Tensor *> all_tensors_set{};
+  for (auto kernel : kernels) {
+    for (auto input : kernel->in_tensors()) {
+      if (input->IsConst()) {
+        continue;
+      }
+      if (all_tensors_set.find(input) != all_tensors_set.end()) {
+        continue;
+      }
+      all_tensors.push_back(input);
+      all_tensors_set.insert(input);
+    }
+    for (auto output : kernel->out_tensors()) {
+      if (all_tensors_set.find(output) != all_tensors_set.end()) {
+        continue;
+      }
+      all_tensors.push_back(output);
+      all_tensors_set.insert(output);
+    }
+  }
+  return all_tensors;
+}
+
 std::vector<kernel::LiteKernel *> LiteKernelUtil::SubgraphInputNodes(const std::vector<kernel::LiteKernel *> &kernels) {
   std::vector<kernel::LiteKernel *> input_nodes;
-  for (const auto &kernel : kernels) {
-    MS_ASSERT(kernel != nullptr);
-    // if kernel has no pre-kernel, kernel is a graph input, it must be a subgraph input
-    if (kernel->in_kernels().empty() && !kernel->in_tensors().empty()) {
-      if (!lite::IsContain(input_nodes, kernel)) {
-        input_nodes.push_back(kernel);
-      }
+  auto subgraph_inputs = SubgraphInputTensors(kernels);
+  std::unordered_map<lite::Tensor *, std::vector<kernel::LiteKernel *>> tensor_post_kernels =
+    LiteKernelUtil::TensorPostKernels(kernels);
+  for (auto input : subgraph_inputs) {
+    if (tensor_post_kernels.find(input) == tensor_post_kernels.end()) {
       continue;
     }
-    auto all_input_tensors = kernel->in_tensors();
-    // remove all const tensor from input tensors
-    for (auto iter = all_input_tensors.begin(); iter != all_input_tensors.end();) {
-      if ((*iter)->IsConst()) {
-        iter = all_input_tensors.erase(iter);
-      } else {
-        iter++;
-      }
-    }
-    for (const auto &kernel_in_subgraph : kernels) {
-      // remove input tensors from kernel in subgraph
-      for (const auto *tensor : kernel_in_subgraph->out_tensors()) {
-        auto ret = std::find(all_input_tensors.begin(), all_input_tensors.end(), tensor);
-        if (ret != all_input_tensors.end()) {
-          all_input_tensors.erase(ret);
-        }
-      }
-    }
-    // if some input tensor is not from kernel in subgraph
-    if (!all_input_tensors.empty()) {
-      if (!lite::IsContain(input_nodes, kernel)) {
-        input_nodes.push_back(kernel);
-      }
-    }
+    std::copy(tensor_post_kernels[input].begin(), tensor_post_kernels[input].end(), std::back_inserter(input_nodes));
   }
   return input_nodes;
 }
@@ -64,91 +90,45 @@ std::vector<kernel::LiteKernel *> LiteKernelUtil::SubgraphInputNodes(const std::
 std::vector<kernel::LiteKernel *> LiteKernelUtil::SubgraphOutputNodes(
   const std::vector<kernel::LiteKernel *> &kernels) {
   std::vector<kernel::LiteKernel *> output_nodes;
-  // if kernel has no post-kernel, kernel is a graph output, it must be a subgraph output
-  for (const auto &kernel : kernels) {
-    MS_ASSERT(kernel != nullptr);
-    if (kernel->is_model_output() || (kernel->out_kernels().empty() && !kernel->out_tensors().empty())) {
-      if (!lite::IsContain(output_nodes, kernel)) {
-        output_nodes.push_back(kernel);
-      }
+  auto subgraph_outputs = SubgraphOutputTensors(kernels);
+  std::unordered_map<lite::Tensor *, kernel::LiteKernel *> tensor_pre_kernel = LiteKernelUtil::TensorPreKernel(kernels);
+  for (auto output : subgraph_outputs) {
+    if (tensor_pre_kernel.find(output) == tensor_pre_kernel.end()) {
       continue;
     }
-    for (const auto &output : kernel->out_kernels()) {
-      auto out_kernel_in_graph = std::find(kernels.begin(), kernels.end(), output);
-      if (out_kernel_in_graph == kernels.end()) {
-        if (!lite::IsContain(output_nodes, kernel)) {
-          output_nodes.push_back(kernel);
-        }
-        break;
-      }
-    }
+    output_nodes.push_back(tensor_pre_kernel[output]);
   }
   return output_nodes;
 }
 
 std::vector<lite::Tensor *> LiteKernelUtil::SubgraphInputTensors(const std::vector<kernel::LiteKernel *> &kernels) {
+  std::unordered_map<lite::Tensor *, kernel::LiteKernel *> tensor_pre_kernel = LiteKernelUtil::TensorPreKernel(kernels);
+  std::vector<lite::Tensor *> all_tensors = LiteKernelUtil::SubgraphAllNonConstTensors(kernels);
   std::vector<lite::Tensor *> input_tensors;
-  std::vector<kernel::LiteKernel *> input_nodes = SubgraphInputNodes(kernels);
-  for (const auto &input_node : input_nodes) {
-    auto &in_node_in_kernels = input_node->in_kernels();
-    auto &in_node_in_tensors = input_node->in_tensors();
-    for (auto &in_node_in_tensor : in_node_in_tensors) {
-      if (in_node_in_tensor->IsGraphInput()) {
-        if (!lite::IsContain(input_tensors, in_node_in_tensor)) {
-          input_tensors.push_back(in_node_in_tensor);
-        }
-      }
+  for (auto tensor : all_tensors) {
+    if (tensor->IsGraphInput()) {
+      input_tensors.push_back(tensor);
+      continue;
     }
-    for (auto in_node_in_kernel : in_node_in_kernels) {
-      auto iter = std::find(kernels.begin(), kernels.end(), in_node_in_kernel);
-      if (iter != kernels.end()) {
-        continue;
-      }
-      auto &outer_in_kernel_out_tensors = in_node_in_kernel->out_tensors();
-      for (auto in_node_in_tensor : in_node_in_tensors) {
-        auto outer_in_kernel_out_tensors_iter =
-          std::find(outer_in_kernel_out_tensors.begin(), outer_in_kernel_out_tensors.end(), in_node_in_tensor);
-        if (outer_in_kernel_out_tensors_iter != outer_in_kernel_out_tensors.end()) {
-          if (!lite::IsContain(input_tensors, in_node_in_tensor)) {
-            input_tensors.push_back(in_node_in_tensor);
-          }
-        }
-      }
+    if (tensor_pre_kernel.find(tensor) == tensor_pre_kernel.end()) {
+      input_tensors.push_back(tensor);
     }
   }
   return input_tensors;
 }
 
 std::vector<lite::Tensor *> LiteKernelUtil::SubgraphOutputTensors(const std::vector<kernel::LiteKernel *> &kernels) {
+  std::unordered_map<lite::Tensor *, std::vector<kernel::LiteKernel *>> tensor_post_kernels =
+    LiteKernelUtil::TensorPostKernels(kernels);
+  std::vector<lite::Tensor *> all_tensors = LiteKernelUtil::SubgraphAllNonConstTensors(kernels);
   std::vector<lite::Tensor *> output_tensors;
-  std::vector<kernel::LiteKernel *> output_nodes = SubgraphOutputNodes(kernels);
-  for (const auto &output_kernel : output_nodes) {
-    auto &outer_out_kernels = output_kernel->out_kernels();
-    auto &out_kernel_out_tensors = output_kernel->out_tensors();
-    for (auto out_kernel_out_tensor : out_kernel_out_tensors) {
-      if (out_kernel_out_tensor->IsGraphOutput()) {
-        if (!lite::IsContain(output_tensors, out_kernel_out_tensor)) {
-          output_tensors.push_back(out_kernel_out_tensor);
-        }
-      }
+  for (auto tensor : all_tensors) {
+    if (tensor->IsGraphOutput()) {
+      output_tensors.push_back(tensor);
+      continue;
     }
-    if (!outer_out_kernels.empty()) {
-      for (auto outer_out_kernel : outer_out_kernels) {
-        auto iter = std::find(kernels.begin(), kernels.end(), outer_out_kernel);
-        if (iter != kernels.end()) {
-          continue;
-        }
-        auto &outer_out_kernel_in_tensors = outer_out_kernel->in_tensors();
-        for (auto out_kernel_out_tensor : out_kernel_out_tensors) {
-          auto outer_out_kernel_in_tensors_iter =
-            std::find(outer_out_kernel_in_tensors.begin(), outer_out_kernel_in_tensors.end(), out_kernel_out_tensor);
-          if (outer_out_kernel_in_tensors_iter != outer_out_kernel_in_tensors.end()) {
-            if (!lite::IsContain(output_tensors, out_kernel_out_tensor)) {
-              output_tensors.push_back(out_kernel_out_tensor);
-            }
-          }
-        }
-      }
+    if (tensor_post_kernels.find(tensor) == tensor_post_kernels.end()) {
+      output_tensors.push_back(tensor);
     }
   }
   return output_tensors;
@@ -240,16 +220,9 @@ bool LiteKernelUtil::InputsContainsSpecificNode(const kernel::LiteKernel *kernel
 }
 
 void LiteKernelUtil::FindAllInoutKernels(const std::vector<kernel::LiteKernel *> &kernels) {
-  std::unordered_map<lite::Tensor *, kernel::LiteKernel *> tensor_pre_kernel;
-  std::unordered_map<lite::Tensor *, std::vector<kernel::LiteKernel *>> tensor_post_kernels;
-  for (auto *kernel : kernels) {
-    for (auto *tensor : kernel->out_tensors()) {
-      tensor_pre_kernel[tensor] = kernel;
-    }
-    for (auto *tensor : kernel->in_tensors()) {
-      (tensor_post_kernels[tensor]).push_back(kernel);
-    }
-  }
+  std::unordered_map<lite::Tensor *, kernel::LiteKernel *> tensor_pre_kernel = LiteKernelUtil::TensorPreKernel(kernels);
+  std::unordered_map<lite::Tensor *, std::vector<kernel::LiteKernel *>> tensor_post_kernels =
+    LiteKernelUtil::TensorPostKernels(kernels);
 
   for (auto *kernel : kernels) {
     kernel->set_in_kernels({});
