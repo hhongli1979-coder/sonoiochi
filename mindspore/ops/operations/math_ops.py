@@ -61,7 +61,7 @@ def _infer_shape_reduce(x, axis, keep_dims, prim_name):
     return out_shape
 
 
-class _BinaryOp(PrimitiveWithInfer):
+class _BinaryOp(Primitive):
     """
     Define binary operators.
     """
@@ -3130,8 +3130,6 @@ class Xdivy(_MathBinaryOp):
         [ 1.   2.  -0.5]
     """
 
-    def infer_dtype(self, x_dtype, y_dtype):
-        return _MathBinaryOp.do_infer_dtype(x_dtype, y_dtype, [mstype.float16, mstype.float32], self.name)
 
 
 class Xlogy(_MathBinaryOp):
