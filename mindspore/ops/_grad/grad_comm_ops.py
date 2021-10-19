@@ -389,20 +389,20 @@ def get_bprop_all_to_all(self):
 
     return bprop
 
-#to do: not 100% right,need check
+
 @bprop_getters.register(NeighborExchangeV2)
 def get_bprop_neighborexchangev2(self):
     """Generate bprop for NeighborExchangeV2."""
     group = self.group
-    send_rank_ids = self.send_rank_ids
-    recv_rank_ids = self.recv_rank_ids
-    send_lens = self.send_lens
-    recv_lens = self.recv_lens
+    send_rank_ids = self.recv_rank_ids
+    recv_rank_ids = self.send_rank_ids
+    send_lens = self.recv_lens
+    recv_lens = self.send_lens
     data_format = self.data_format
-    neighborexchange_grad = NeighborExchangeV2(send_rank_ids, send_lens, recv_rank_ids, recv_lens, data_format, group)
+    neighborexchangev2_grad = NeighborExchangeV2(send_rank_ids, send_lens, recv_rank_ids, recv_lens, data_format, group)
 
     def bprop(x, out, dout):
-        return (neighborexchange_grad(dout),)
+        return (neighborexchangev2_grad(dout),)
 
     return bprop
 

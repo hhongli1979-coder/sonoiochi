@@ -717,11 +717,11 @@ class NeighborExchangeV2(Primitive):
     as while receive data from recv_rank_ids.
 
     Args:
-        send_rank_ids (list(int)): Ranks which the data is sent to.
-        recv_rank_ids (list(int)): Ranks which the data is received from.
-        recv_shapes (tuple(list(int))): Data shape which received from recv_rank_ids.
-        send_shapes (tuple(list(int))): Data shape which send to the send_rank_ids.
-        recv_type (type): Data type which received from recv_rank_ids
+        send_rank_ids (list(int)): Ranks which the data is sent to. 8 rank_ids, if one direction is not send to , set it -1.
+        recv_rank_ids (list(int)): Ranks which the data is received from. 8 rank_ids, if one direction is not recv from , set it -1.
+        send_lens (list(int)): Data lens which send to the send_rank_ids.
+        recv_lens (list(int)): Data lens which received from recv_rank_ids.
+        data_format (str): Data format, only support NCHW now.
         group (str):
     """
 
@@ -737,12 +737,6 @@ class NeighborExchangeV2(Primitive):
         self.format = validator.check_string(data_format, ['NCHW'], 'format', self.name)
         #self.add_prim_attr('group', _get_group(group))
         #self.add_prim_attr('no_elimilate', True)
-
-    def infer_shape(self, x_shape):
-        #todo: attr shape & dtype check
-        x_shape[2] = x_shape[2] + self.recv_lens[0] + self.recv_lens[1]
-        x_shape[3] = x_shape[3] + self.recv_lens[2] + self.recv_lens[3]
-        return x_shape
 
     def __call__(self, tensor):
         raise NotImplementedError
