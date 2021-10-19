@@ -1,33 +1,35 @@
 {
     "configurations": [
         {
-            "name": "Linux",
+            "name": "Android",
             "intelliSenseMode": "${default}",
             "includePath": [
-                "/usr/lib/gcc-cross/arm-linux-gnueabihf/9/include",
                 "${workspaceFolder}",
                 "${workspaceFolder}/third_party/protobuf/src",
-                "${workspaceFolder}/graphengine/third_party/fwkacllib/inc",
                 "${workspaceFolder}/mindspore/ccsrc",
                 "${workspaceFolder}/mindspore/ccsrc/backend/kernel_compiler/cpu",
+                "${workspaceFolder}/mindspore/core/mindrt/src",
+                "${workspaceFolder}/mindspore/core/mindrt/include",
                 "${workspaceFolder}/mindspore/core",
                 "${workspaceFolder}/mindspore/lite",
                 "${workspaceFolder}/mindspore/lite/tools",
                 "${workspaceFolder}/mindspore/lite/test",
+                "${workspaceFolder}/mindspore/lite/src",
                 "${workspaceFolder}/mindspore/lite/build",
+                "${workspaceFolder}/mindspore/ccsrc/minddata/dataset",
                 "${workspaceFolder}/third_party",
                 "${workspaceFolder}/third_party/flatbuffers/include",
                 "${workspaceFolder}/third_party/googletest/googletest/include",
                 "${workspaceFolder}/third_party/securec/include"
             ],
-            "compilerPath": "/usr/bin/gcc",
+            "compilerPath": "/opt/tools/android-ndk-r21d/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++",
             "cStandard": "c11",
             "cppStandard": "c++17",
             "compilerArgs": [
                 "-DBUILD_DEVICE",
-                "-Wall",
-                "-DSUPPORT_TRAIN",
-                "-DENABLE_ARM"
+                "-Wall","-WExtra",
+                "-DENABLE_ARM",
+                "-DENABLE_ARM64"
             ]
         }
     ],

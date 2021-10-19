@@ -16,6 +16,7 @@
         "layer_norm",
         "shufflenetv2",
         "xception",
+        "mini_yolov3_darknet53"
       ],
       "default": "mobilenetv2"
     },
@@ -89,7 +90,7 @@
       "program": "${workspaceFolder}/mindspore/lite/build/tools/benchmark_train/benchmark_train",
       "args": [
         "--epochs=1",
-        "--modelFile=${workspaceFolder}/mindspore/lite/test/benchmark_train_test/${input:network}_train.ms",
+        "--modelFile=${workspaceFolder}/mindspore/lite/test/st/benchmark_train_test/${input:network}_train.ms",
         "--inDataFile=${workspaceFolder}/trc/system_test/train_io/${input:network}_input",
         "--expectedDataFile=${workspaceFolder}/trc/system_test/train_io/${input:network}_output",
         // "--exportFile=${workspaceFolder}/mindspore/lite/test/ms_models_train/${input:network}_train_exported.ms",
@@ -117,8 +118,8 @@
       "program": "${workspaceFolder}/mindspore/lite/build/tools/benchmark_train/benchmark_train",
       "args": [
         "--epochs=1",
-        "--modelFile=${workspaceFolder}/mindspore/lite/test/benchmark_train_test/${input:ops}_train.ms",
-        "--inDataFile=${workspaceFolder}/trc/ops_test/train_io/${input:ops}_input1.bin,${workspaceFolder}/trc/ops_test/train_io/${input:ops}_input2.bin",
+        "--modelFile=${workspaceFolder}/mindspore/lite/test/st/benchmark_train_test/${input:ops}_train.ms",
+        "--inDataFile=${workspaceFolder}/trc/ops_test/train_io/${input:ops}_input",
         "--expectedDataFile=${workspaceFolder}/trc/ops_test/train_io/${input:ops}_output",
         "--exportFile=${workspaceFolder}/mindspore/lite/test/ms_models_train/${input:ops}_train_exported.ms",
         "--timeProfiling=true",
@@ -151,7 +152,7 @@
         "--timeProfiling=true",
         "--numThreads=1",
         "--layerCheckSum=true",
-        "--lossName=\"loss_mse\""
+        "--lossName=\"Reshape-op712\""
       ],
       "stopAtEntry": true,
       "cwd": "${workspaceFolder}",

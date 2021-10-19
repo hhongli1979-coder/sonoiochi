@@ -255,9 +255,11 @@ void printSubGraph(const SubGraph *sg) {
     std::cout << sg->inputIndices()->Get(i) << " ";
   }
   std::cout << "\n";
-  std::cout << "outputIndices: #" << sg->outputIndices()->size() << "\n";
-  for (int i = 0; i < sg->outputIndices()->size(); i++) {
-    std::cout << sg->outputIndices()->Get(i) << " ";
+  if (sg->outputIndices() != nullptr) {
+    std::cout << "outputIndices: #" << sg->outputIndices()->size() << "\n";
+    for (int i = 0; i < sg->outputIndices()->size(); i++) {
+      std::cout << sg->outputIndices()->Get(i) << " ";
+    }
   }
   std::cout << "\n";
   std::cout << "nodeIndices: #" << sg->nodeIndices()->size() << "\n";
