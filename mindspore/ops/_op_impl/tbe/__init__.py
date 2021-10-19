@@ -306,6 +306,7 @@ from .reduce_prod import _reduce_prod_tbe
 from .reciprocal_grad import _reciprocal_grad_tbe
 from .sqrt_grad import _sqrt_grad_tbe
 from .sqrt_grad_ds import _sqrt_grad_ds_tbe
+from .rsqrt_grad_ds import _rsqrt_grad_ds_tbe
 from .rsqrt_grad import _rsqrt_grad_tbe
 from .scatter_add import _scatter_add_tbe
 from .scatter_add_ds import _scatter_add_ds_tbe
