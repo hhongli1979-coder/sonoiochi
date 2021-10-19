@@ -143,15 +143,42 @@ class Queue {
   }
 
   Status Resize(int32_t new_capacity) {
+<<<<<<< HEAD
     std::unique_lock<std::mutex> _lock(mux_);
     CHECK_FAIL_RETURN_UNEXPECTED(
       new_capacity >= static_cast<int32_t>(size()),
       "New capacity: " + std::to_string(new_capacity) + ", is smaller than queue size:" + std::to_string(size()));
+=======
+    // CHECK_FAIL_RETURN_UNEXPECTED(
+    //   new_capacity >= static_cast<int32_t>(size()),
+    //   "New capacity: " + std::to_string(new_capacity) + ", is smaller than queue size:" + std::to_string(size()));
+    std::unique_lock<std::mutex> _lock(mux_);
+>>>>>>> resize to a smaller size
     std::vector<T> queue;
+    // // if new_capacity is smaller than size, allocate extra_arr_ to store the extra elements
+    // if (new_capacity < size()) {
+    //   extra_arr_.allocate(new_capacity - size());
+    // }
+    // pop until the new_capacity is full, or there is nothing in the queue
+    int curr_size = static_cast<int>(size());
+    for (int i = 0; i<new_capacity; ++i) {
+      if (head_ < tail_){
+        T temp;
+        RETURN_IF_NOT_OK(this->PopFrontWhileHoldingLock(&temp));
+        queue.push_back(temp);
+      } else {
+        if (!extra_arr_.empty()) {
+          queue.push_back(extra_arr_[i-curr_size]);
+        } else {
+          break;
+        }
+      }
+    }
+    // if there are extra elements in queue, put them to extra_arr_
     while (head_ < tail_) {
       T temp;
       RETURN_IF_NOT_OK(this->PopFrontWhileHoldingLock(&temp));
-      queue.push_back(temp);
+      extra_arr_.push_back(temp);
     }
     this->ResetQue();
     RETURN_IF_NOT_OK(arr_.allocate(new_capacity));
@@ -167,6 +194,7 @@ class Queue {
  private:
   size_t sz_;
   MemGuard<T, Allocator<T>> arr_;
+  std::vector<T> extra_arr_;
   size_t head_;
   size_t tail_;
   std::string my_name_;
