@@ -29,7 +29,8 @@ constexpr auto kRecvLens = "recv_lens";
 constexpr auto kDataFormat = "format";
 constexpr auto kGroup = "group";
 
-void CheckAttrSize(const PrimitivePtr &primitive, const std::string &attr_name, const size_t attr_size) {
+std::vector<int64_t> CheckAttrSize(const PrimitivePtr &primitive, const std::string &attr_name,
+                                   const size_t attr_size) {
   MS_EXCEPTION_IF_NULL(primitive);
   // size of send/recv_rank_ids equal to size of send/recv_shapes
   std::vector<int64_t> attr_value;
@@ -47,6 +48,16 @@ void CheckAttrSize(const PrimitivePtr &primitive, const std::string &attr_name, 
     MS_EXCEPTION(ValueError) << "Invalid " << primitive->name() << " attr " << attr_name << " size "
                              << attr_value.size() << " must be equal to size " << attr_size;
   }
+  return attr_value;
+}
+
+bool IsEmpty(std::vector<int64_t> rank_ids) {
+  for (auto id : rank_ids) {
+    if (id != -1) {
+      return false;
+    }
+  }
+  return true;
 }
 
 void Check(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
@@ -56,13 +67,19 @@ void Check(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &in
   (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num, prim_name);
 
   // check size of send_rank_ids, recv_rank_ids, send_lens, recv_lens
-  CheckAttrSize(primitive, kSendRankIds, 8);
-  CheckAttrSize(primitive, kRecvRankIds, 8);
-  CheckAttrSize(primitive, kSendLens, 4);
-  CheckAttrSize(primitive, kRecvLens, 4);
+  auto send_rank_ids = CheckAttrSize(primitive, kSendRankIds, 8);
+  auto recv_rank_ids = CheckAttrSize(primitive, kRecvRankIds, 8);
+  (void)CheckAttrSize(primitive, kSendLens, 4);
+  (void)CheckAttrSize(primitive, kRecvLens, 4);
+
+  // check send_rank_ids = recv_rank_ids when both not empty
+  if (!IsEmpty(send_rank_ids) && !IsEmpty(recv_rank_ids) && (send_rank_ids != recv_rank_ids)) {
+    MS_EXCEPTION(ValueError) << "Invalid " << primitive->name() << " attr " << kSendRankIds << " must be equal to attr "
+                             << kRecvRankIds << " when they are both not empty.";
+  }
 
   // check data_format is NCHW
-  auto format = GetValue<int64_t>(primitive->GetAttr(kDataFormat));
+  auto format = GetValue<std::string>(primitive->GetAttr(kDataFormat));
   if (format != "NCHW") {
     MS_EXCEPTION(TypeError) << "Attr data_format only support NCHW now.";
   }
@@ -91,7 +108,6 @@ abstract::BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vect
   auto recv_lens_value = recv_lens->cast<ValueSequeuePtr>();
   MS_EXCEPTION_IF_NULL(recv_lens_value);
   std::vector<int64_t> recv_lens_v = GetValue<std::vector<int64_t>>(recv_lens_value);
-
 
   std::vector<int64_t> input_shape =
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];

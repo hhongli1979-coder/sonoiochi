@@ -81,8 +81,8 @@ def test_NeighborExchangeV2_empty_send_success():
                                                 data_format="NCHW")
 
         def construct(self, x1):
-            self.alltoallv()
-            return x1
+            out = self.alltoallv(x1)
+            return out
 
     net = Net()
     _cell_graph_executor.compile(net, _x1)
