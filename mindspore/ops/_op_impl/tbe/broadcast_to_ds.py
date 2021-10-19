@@ -19,10 +19,10 @@ from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
 broadcast_to_op_info = TBERegOp("BroadcastTo") \
     .fusion_type("OPAQUE") \
     .async_flag(False) \
-    .binfile_name("broadcast_to_d.so") \
+    .binfile_name("broadcast_to.so") \
     .compute_cost(10) \
-    .kernel_name("broadcast_to_d") \
-    .dynamic_shap(True)\
+    .kernel_name("broadcast_to") \
+    .dynamic_shape(True)\
     .partial_flag(True) \
     .attr("shape", "required", "listInt", "all") \
     .input(0, "x", False, "required", "all") \
