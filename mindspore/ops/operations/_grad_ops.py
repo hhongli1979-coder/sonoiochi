@@ -142,7 +142,6 @@ class RsqrtGrad(PrimitiveWithInfer):
         """Initialize RsqrtGrad"""
 
 
-
 class SoftmaxGrad(ReciprocalGrad):
     """Performs grad of Softmax operation."""
 

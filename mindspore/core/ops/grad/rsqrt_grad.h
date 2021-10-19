@@ -16,8 +16,9 @@
 
 #ifndef MINDSPORE_CORE_OPS_GRAD_RSQRT_GRAD_H_
 #define MINDSPORE_CORE_OPS_GRAD_RSQRT_GRAD_H_
-#include <string>
+#include <vector>
 #include <memory>
+#include <string>
 #include "ops/primitive_c.h"
 #include "ops/op_utils.h"
 #include "abstract/abstract_value.h"

@@ -15,9 +15,14 @@
  */
 
 #include "ops/grad/rsqrt_grad.h"
-#include <memory>
-#include <algorithm>
 #include <set>
+#include <algorithm>
+#include <functional>
+#include <map>
+#include <memory>
+#include <set>
+#include <string>
+#include <vector>
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
