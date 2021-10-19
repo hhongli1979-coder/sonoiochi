@@ -28,7 +28,7 @@
 namespace mindspore {
     namespace ops {
         namespace {
-            abstract::ShapePtr AddcdivInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+            abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
                 MS_EXCEPTION_IF_NULL(primitive);
                 auto prim_name = primitive->name();
                 (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, 4, prim_name);
@@ -36,7 +36,7 @@ namespace mindspore {
                     MS_EXCEPTION_IF_NULL(item);
                 }
                 auto output_shape = BroadCastInferShape(prim_name, input_args);
-                MS_EXCEPTION_IF_NULL(shape_element);
+                MS_EXCEPTION_IF_NULL(output_shape);
                 return output_shape;
             }
 
@@ -49,7 +49,7 @@ namespace mindspore {
                 (void)types.emplace("input_y", input_args[2]->BuildType());
                 (void)types.emplace("value", input_args[3]->BuildType());
                 auto output_type = CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types, prim_name);
-                return output_shape;
+                return output_type;
             }
         }  // namespace
         AbstractBasePtr AddcdivInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
