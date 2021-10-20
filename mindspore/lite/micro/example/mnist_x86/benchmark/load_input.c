@@ -92,4 +92,3 @@ int ReadInputsFile(char *path, void **buffers, const int *inputs_size, int input
   }
   return 0;
 }
-

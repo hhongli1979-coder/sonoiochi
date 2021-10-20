@@ -33,4 +33,3 @@ int ReadInputsFile(char *path, void **buffers, const int *inputs_size, int input
 #endif
 
 #endif  // MICRO_EXAMPLE_LOAD_INPUT_LOAD_INPUT_H_
-

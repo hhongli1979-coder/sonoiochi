@@ -102,7 +102,7 @@ class Queue {
   }
 
   template <typename... Ts>
-  Status EmplaceBack(Ts &&... args) noexcept {
+  Status EmplaceBack(Ts &&...args) noexcept {
     std::unique_lock<std::mutex> _lock(mux_);
     // Block when full
     Status rc = full_cv_.Wait(&_lock, [this]() -> bool { return (size() != capacity()); });

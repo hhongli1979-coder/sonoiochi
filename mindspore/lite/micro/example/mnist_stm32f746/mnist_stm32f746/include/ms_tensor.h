@@ -21,7 +21,7 @@
 #include "ir/dtype/type_id.h"
 
 namespace mindspore {
-enum Format : int64_t ;
+enum Format : int64_t;
 namespace tensor {
 /// \brief MSTensor defined tensor in MindSpore Lite.
 class MS_API MSTensor {

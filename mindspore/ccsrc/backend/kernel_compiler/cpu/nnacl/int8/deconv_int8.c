@@ -72,7 +72,7 @@ int DeConvPostInt8C4(const int32_t *src, const int32_t *bias, int32_t *tmp, int8
               "st1 {v0.4s}, [x1] \n"
 
               :
-              : [ tmp_src ] "r"(tmp_src), [ tmp_dst ] "r"(tmp_dst)
+              : [tmp_src] "r"(tmp_src), [tmp_dst] "r"(tmp_dst)
               : "x0", "x1", "v0", "v1");
 #endif
           } /*kw*/

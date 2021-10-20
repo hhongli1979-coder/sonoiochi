@@ -79,7 +79,7 @@ static inline void PReluFp164x32(const float16_t *in, float16_t *out, const floa
     "bif v27.16b, v11.16b, v15.16b\n"
     "st1 {v24.8h, v25.8h, v26.8h, v27.8h}, [x11]\n"
     :
-    : [ in ] "r"(in), [ out ] "r"(out), [ cur_slope ] "r"(cur_slope), [ step ] "r"(step)
+    : [in] "r"(in), [out] "r"(out), [cur_slope] "r"(cur_slope), [step] "r"(step)
     : "x10", "x11", "x12", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12", "v13",
       "v14", "v15", "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23", "v24", "v25", "v26", "v27");
 }

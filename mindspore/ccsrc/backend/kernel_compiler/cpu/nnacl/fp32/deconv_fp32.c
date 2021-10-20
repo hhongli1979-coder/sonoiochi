@@ -92,7 +92,7 @@ void DeConvPostFp32C8(const float *src, float *tmp, const float *bias, float *ds
               "st1 {v0.4s, v1.4s}, [x1] \n"
 
               :
-              : [ tmp_src ] "r"(tmp_src), [ tmp_dst ] "r"(tmp_dst)
+              : [tmp_src] "r"(tmp_src), [tmp_dst] "r"(tmp_dst)
               : "x0", "x1", "v0", "v1", "v2", "v3");
 #else
             for (int i = 0; i < C8NUM; i++) {

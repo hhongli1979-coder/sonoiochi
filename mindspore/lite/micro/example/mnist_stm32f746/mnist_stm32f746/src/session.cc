@@ -37,11 +37,11 @@ int LiteSession::CompileGraph(lite::Model *model) {
   out_shape_0.resize(2);
   out_shape_0[0] = 1;
   out_shape_0[1] = 10;
-  outputs_[0] = new (std::nothrow) MTensor(String("int8toft32_Softmax-7_post0/output-0"), kNumberTypeFloat32, out_shape_0);
+  outputs_[0] =
+    new (std::nothrow) MTensor(String("int8toft32_Softmax-7_post0/output-0"), kNumberTypeFloat32, out_shape_0);
   MS_ERROR_IF_NULL(outputs_[0]);
   return RET_OK;
 }
-
 
 int LiteSession::RunGraph(const KernelCallBack &before, const KernelCallBack &after) {
   const void *inputs_data[inputs_.size()];
@@ -145,4 +145,3 @@ session::LiteSession *session::LiteSession::CreateSession(const char *model_buf,
   return session;
 }
 }  // namespace mindspore
-

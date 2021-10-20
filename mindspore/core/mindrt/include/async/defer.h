@@ -257,7 +257,7 @@ Deferred<Future<R>()> Defer(const AID &aid, R (T::*method)()) {
 }
 
 template <typename T, typename... Args0, typename... Args1>
-auto Defer(T *t, void (T::*method)(Args0...), Args1 &&... args)
+auto Defer(T *t, void (T::*method)(Args0...), Args1 &&...args)
   -> internal::DeferredHelper<decltype(std::bind(&std::function<void(Args0...)>::operator(),
                                                  std::function<void(Args0...)>(), std::forward<Args1>(args)...))> {
   std::function<void(Args0...)> f([=](Args0... args0) {
@@ -270,7 +270,7 @@ auto Defer(T *t, void (T::*method)(Args0...), Args1 &&... args)
 }
 
 template <typename T, typename... Args0, typename... Args1>
-auto Defer(std::shared_ptr<T> t, void (T::*method)(Args0...), Args1 &&... args)
+auto Defer(std::shared_ptr<T> t, void (T::*method)(Args0...), Args1 &&...args)
   -> internal::DeferredHelper<decltype(std::bind(&std::function<void(Args0...)>::operator(),
                                                  std::function<void(Args0...)>(), std::forward<Args1>(args)...))> {
   std::function<void(Args0...)> f([=](Args0... args0) {
@@ -283,7 +283,7 @@ auto Defer(std::shared_ptr<T> t, void (T::*method)(Args0...), Args1 &&... args)
 }
 
 template <typename T, typename... Args0, typename... Args1>
-auto Defer(const AID &aid, void (T::*method)(Args0...), Args1 &&... args)
+auto Defer(const AID &aid, void (T::*method)(Args0...), Args1 &&...args)
   -> internal::DeferredHelper<decltype(std::bind(&std::function<void(Args0...)>::operator(),
                                                  std::function<void(Args0...)>(), std::forward<Args1>(args)...))> {
   std::function<void(Args0...)> f([=](Args0... args0) { Async(aid, method, args0...); });
@@ -292,7 +292,7 @@ auto Defer(const AID &aid, void (T::*method)(Args0...), Args1 &&... args)
 }
 
 template <typename R, typename T, typename... Args0, typename... Args1>
-auto Defer(const AID &aid, Future<R> (T::*method)(Args0...), Args1 &&... args)
+auto Defer(const AID &aid, Future<R> (T::*method)(Args0...), Args1 &&...args)
   -> internal::DeferredHelper<decltype(std::bind(&std::function<Future<R>(Args0...)>::operator(),
                                                  std::function<Future<R>(Args0...)>(), std::forward<Args1>(args)...))> {
   std::function<Future<R>(Args0...)> f([=](Args0... args0) { return Async(aid, method, args0...); });
@@ -303,7 +303,7 @@ auto Defer(const AID &aid, Future<R> (T::*method)(Args0...), Args1 &&... args)
 template <typename R, typename std::enable_if<!std::is_same<R, void>::value, int>::type = 0,
           typename std::enable_if<!internal::IsFuture<R>::value, int>::type = 0, typename T, typename... Args0,
           typename... Args1>
-auto Defer(const AID &aid, R (T::*method)(Args0...), Args1 &&... args)
+auto Defer(const AID &aid, R (T::*method)(Args0...), Args1 &&...args)
   -> internal::DeferredHelper<decltype(std::bind(&std::function<Future<R>(Args0...)>::operator(),
                                                  std::function<Future<R>(Args0...)>(), std::forward<Args1>(args)...))> {
   std::function<Future<R>(Args0...)> f([=](Args0... args0) { return Async(aid, method, args0...); });
