@@ -465,8 +465,8 @@ CNodePtr CreateConcatNode(const FuncGraphPtr &graph, const CNodePtr &neighbor_ex
     std::vector<int64_t> dyn_input_size_middle{input_num_middle};
     AnfAlgo::SetNodeAttr(kAttrDynInputSizes, MakeValue(dyn_input_size_middle), concat_middle);
 
-    bool is_left = recv_rank_ids[6] != -1 && recv_rank_ids[5] != -1 && recv_rank_ids[7] != -1;
-    bool is_right = recv_rank_ids[1] != -1 && recv_rank_ids[2] != -1 && recv_rank_ids[3] != -1;
+    bool is_left = recv_rank_ids[6] != -1 || recv_rank_ids[5] != -1 || recv_rank_ids[7] != -1;
+    bool is_right = recv_rank_ids[1] != -1 || recv_rank_ids[2] != -1 || recv_rank_ids[3] != -1;
     if (!is_left && !is_right) {
       return concat_middle;
     }
