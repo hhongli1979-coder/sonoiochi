@@ -26,6 +26,7 @@
 #include "schema/inner/model_generated.h"
 #include "nnacl/op_base.h"
 #include "src/common/utils.h"
+#include "src/common/log_util.h"
 
 namespace mindspore {
 namespace lite {
@@ -43,6 +44,7 @@ STATUS AddNewScaleNode(MetaGraphT *graph, const std::unique_ptr<CNodeT> &mulNode
     return RET_ERROR;
   }
   // NHWC
+  MS_CHECK_GT(graph->allTensors.size(), addBiasIndex, RET_ERROR);
   auto shape_size = graph->allTensors.at(addBiasIndex)->dims.size();
   scaleParam->axis = 0 - shape_size;
   mulNode->inputIndex.push_back(addBiasIndex);
@@ -61,6 +63,7 @@ STATUS AddNewScaleNode(MetaGraphT *graph, const std::unique_ptr<CNodeT> &mulNode
   } else {
     // replace addnode as activation
     auto activationParam = std::make_unique<ActivationT>();
+    CHECK_NULL_RETURN(activationParam);
     MS_ASSERT(addNode->primitive != nullptr);
     MS_ASSERT(addNode->primitive->value.AsAddFusion() != nullptr);
     activationParam->activation_type = addNode->primitive->value.AsAddFusion()->activation_type;

@@ -28,11 +28,18 @@ namespace ops {
 constexpr auto kNameGLU = prim::kGLU;
 class MS_CORE_API GLU : public PrimitiveC {
  public:
+  /// \brief Constructor.
   GLU() : PrimitiveC(kNameGLU) { InitIOName({"x"}, {"output"}); }
+  /// \brief Destructor.
   ~GLU() = default;
   MS_DECLARE_PARENT(GLU, PrimitiveC);
+  /// \brief Method to init the op's attributes.
   void Init(int64_t axis);
+  /// \brief Method to set axis attributes.
+  ///
+  /// \param[in] axis Define the axis.
   void set_axis(int64_t axis);
+  /// \brief Method to get axis attributes.
   int64_t get_axis() const;
 };
 
