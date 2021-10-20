@@ -1,0 +1,55 @@
+import numpy as np
+import pandas
+
+from .partition import Partition
+
+def map(partitions, map_func):
+    output_partitions = np.array(
+        [
+            [part.apply(map_func) for part in row_parts]
+            for row_parts in partitions
+        ]
+    )
+    return output_partitions
+
+def reduce(partitions, reduce_func):
+    num_rows, num_cols = partitions.shape
+    col_parts = []
+    for j in range(num_cols):
+        col_parts.append(Partition(pandas.concat([part.get() for part in partitions[:, j]])))
+    output_partitions = np.array(
+        [
+            [part.apply(reduce_func) ]
+            for part in col_parts
+        ]
+    )
+    return output_partitions
+
+def repartition(partitions, output_shape):
+    input_shape = partitions.shape
+    if input_shape == (1,1):
+        df = partitions[0,0].get()
+        part_row_size = max(1, round(len(df) / output_shape[0]))
+        part_col_size = max(1, round(len(df.columns) / output_shape[1]))
+        output_partitions = np.array(
+            [
+                [Partition(
+                    df.iloc[i : i + part_row_size, j : j + part_col_size].copy(),
+                    (i,j), 
+                    part_row_size,
+                    part_col_size)
+                    for j in range(0, len(df.columns), part_col_size)
+                ]
+                for i in range(0, len(df), part_row_size)
+            ]
+        )
+        return output_partitions
+    else:
+        print('Repartition not supported')
+        return None
+
+def to_pandas(partitions):
+    row_dfs = [pandas.concat([part.get() for part in row_parts], axis=1) for row_parts in partitions]
+    output_df = pandas.concat(row_dfs)
+    return output_df
+
