@@ -29,29 +29,12 @@ constexpr auto kNameElu = "Elu";
 /// \brief Calculate exponential linearity. Refer to Python API @ref mindspore.ops.Elu for more details.
 class MS_CORE_API Elu : public PrimitiveC {
  public:
-<<<<<<< HEAD
-  /// \brief Destructor.
   Elu() : PrimitiveC(kNameElu) { InitIOName({"x"}, {"output"}); }
   ~Elu() = default;
   MS_DECLARE_PARENT(Elu, PrimitiveC);
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.Elu for the inputs.
-  void Init(const float alpha = 0.0);
-  /// \brief Set alpha.
-=======
-  Elu() : PrimitiveC(kNameElu) { InitIOName({"x"}, {"output"}); }
-  ~Elu() = default;
-  MS_DECLARE_PARENT(Elu, PrimitiveC);
->>>>>>> 1596641e608a069be88493ab6dd4668bf27686f9
   void set_alpha(const float alpha);
-  /// \brief Get alpha.
-  ///
-  /// \return alpha.
   float get_alpha() const;
-<<<<<<< HEAD
   void Init() {}
-=======
-  void Init() {}
->>>>>>> 1596641e608a069be88493ab6dd4668bf27686f9
 };
 AbstractBasePtr EluInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                          const std::vector<AbstractBasePtr> &input_args);
