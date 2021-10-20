@@ -164,7 +164,7 @@ std::vector<CNodePtr> CreateSplitNodes(const FuncGraphPtr &graph, const CNodePtr
 
   // splitv for corner
   // should be directionly judge 1,3,5,7
-  if ((is_top || is_bottom) && (is_left || is_right)) {
+  if ((send_rank_ids[1] != -1) || (send_rank_ids[7] != -1) || (send_rank_ids[3] != -1) || (send_rank_ids[5] != -1)) {
     // top_bottom split outputs
     std::vector<AnfNodePtr> split_outputs_top_bottom;
     CreateMultipleOutputsOfAnfNode(graph, split_nodes[0], static_cast<size_t>(split_num[0]), &split_outputs_top_bottom);
