@@ -34,6 +34,10 @@ namespace mindspore {
                 MS_EXCEPTION_IF_NULL(primitive);
                 auto prim_name = primitive->name();
                 const int64_t input_num = 4;
+<<<<<<< HEAD
+=======
+                std::cout<<"SizeToLong(input_args.size()):"<<SizeToLong(input_args.size());
+>>>>>>> 9c77929ffcb2551bc61898b4ba2b9efa524ca308
                 (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num, prim_name);
                 for (const auto &item : input_args) {
                     MS_EXCEPTION_IF_NULL(item);
@@ -62,4 +66,8 @@ namespace mindspore {
         }
         REGISTER_PRIMITIVE_EVAL_IMPL(Addcdiv, prim::kPrimAddcdiv, AddcdivInfer, nullptr, true);
     }  // namespace ops
+<<<<<<< HEAD
 }  // namespace mindspore
+=======
+}  // namespace mindspore
+>>>>>>> 9c77929ffcb2551bc61898b4ba2b9efa524ca308
