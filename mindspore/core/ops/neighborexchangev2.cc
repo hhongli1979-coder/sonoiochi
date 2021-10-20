@@ -73,10 +73,10 @@ void Check(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &in
   (void)CheckAttrSize(primitive, kRecvLens, 4);
 
   // check send_rank_ids = recv_rank_ids when both not empty
-  if (!IsEmpty(send_rank_ids) && !IsEmpty(recv_rank_ids) && (send_rank_ids != recv_rank_ids)) {
-    MS_EXCEPTION(ValueError) << "Invalid " << primitive->name() << " attr " << kSendRankIds << " must be equal to attr "
-                             << kRecvRankIds << " when they are both not empty.";
-  }
+  //if (!IsEmpty(send_rank_ids) && !IsEmpty(recv_rank_ids) && (send_rank_ids != recv_rank_ids)) {
+  //  MS_EXCEPTION(ValueError) << "Invalid " << primitive->name() << " attr " << kSendRankIds << " must be equal to attr "
+ //                            << kRecvRankIds << " when they are both not empty.";
+  //}
 
   // check data_format is NCHW
   auto format = GetValue<std::string>(primitive->GetAttr(kDataFormat));
