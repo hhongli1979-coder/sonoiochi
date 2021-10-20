@@ -43,6 +43,7 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
 }
 
 TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  MS_LOG(EXCEPTION) << "test ";
   const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
   std::map<string, TypePtr> check_map = {{"input_x", input_args[0]->BuildType()},
                                          {"weight", input_args[1]->BuildType()}};
