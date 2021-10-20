@@ -57,8 +57,8 @@ TypePtr sigmoid_grad_infertype(const PrimitivePtr &prim,
     (void)abstract::CheckDtypeSame(prim_name, y, dy);
     auto x_type = input_args[0]->BuildType();
     MS_EXCEPTION_IF_NULL(x_type);
-    const std::set<TypePtr> input_types = {kFloat16, kFloat32};
-    (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, input_types, prim->name());
+    const std::set<TypePtr> input_x_types = {kFloat16, kFloat32};
+    (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, input_x_types, prim->name());
     return x_type;
 }
 } // namespace
