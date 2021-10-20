@@ -31,7 +31,6 @@ class MS_CORE_API Elu : public PrimitiveC {
   Elu() : PrimitiveC(kNameElu) { InitIOName({"x"}, {"output"}); }
   ~Elu() = default;
   MS_DECLARE_PARENT(Elu, PrimitiveC);
-  void Init(const float alpha = 0.0);
   void set_alpha(const float alpha);
   float get_alpha() const;
   void Init(){}

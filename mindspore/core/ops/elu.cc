@@ -50,6 +50,14 @@ TypePtr EluInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr
   return x_type;
 }
 }  // namespace
+void Elu::set_alpha(const float alpha) {
+  (void)AddAttr(kAlpha, MakeValue(CheckAndConvertUtils::CheckValue<float>(kAlpha, alpha, kEqual, 1.0, name())));
+}
+
+float Elu::get_alpha() const {
+  auto value_ptr = this->GetAttr(kAlpha);
+  return GetValue<float>(value_ptr);
+}
 AbstractBasePtr EluInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                          const std::vector<AbstractBasePtr> &input_args) {
 
