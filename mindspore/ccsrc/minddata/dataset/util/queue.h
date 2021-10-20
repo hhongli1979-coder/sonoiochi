@@ -143,22 +143,8 @@ class Queue {
   }
 
   Status Resize(int32_t new_capacity) {
-<<<<<<< HEAD
     std::unique_lock<std::mutex> _lock(mux_);
-    CHECK_FAIL_RETURN_UNEXPECTED(
-      new_capacity >= static_cast<int32_t>(size()),
-      "New capacity: " + std::to_string(new_capacity) + ", is smaller than queue size:" + std::to_string(size()));
-=======
-    // CHECK_FAIL_RETURN_UNEXPECTED(
-    //   new_capacity >= static_cast<int32_t>(size()),
-    //   "New capacity: " + std::to_string(new_capacity) + ", is smaller than queue size:" + std::to_string(size()));
-    std::unique_lock<std::mutex> _lock(mux_);
->>>>>>> resize to a smaller size
     std::vector<T> queue;
-    // // if new_capacity is smaller than size, allocate extra_arr_ to store the extra elements
-    // if (new_capacity < size()) {
-    //   extra_arr_.allocate(new_capacity - size());
-    // }
     // pop until the new_capacity is full, or there is nothing in the queue
     for (int i = 0; i<new_capacity; ++i) {
       if (head_ < tail_){
@@ -213,6 +199,13 @@ class Queue {
   Status PopFrontWhileHoldingLock(pointer p) {
     auto k = head_++ % sz_;
     *p = std::move(*(arr_[k]));
+    if (!extra_arr_.empty()) {
+      k = tail_++ % sz_;
+      *(arr_[k]) = std::forward<T>(extra_arr_[0]);
+      // auto temp = extra_arr_[0];
+      // RETURN_IF_NOT_OK(this->AddWhileHoldingLock(temp));
+      extra_arr_.erase(extra_arr_.begin());
+    }
     return Status::OK();
   }
 
