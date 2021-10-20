@@ -41,6 +41,7 @@ MultiDeviceQueueOp::MultiDeviceQueueOp(std::vector<std::string> channel_names, s
       total_batch_(total_batch),
       stop_send_(false),
       send_finished_(false),
+      first_fetch_flag_(false),
       first_push_flag_(false) {
   ascend_keep_waiting_ = true;
 
@@ -114,6 +115,10 @@ Status MultiDeviceQueueOp::CheckExceptions(const TensorRow &row) const {
 }
 
 Status MultiDeviceQueueOp::operator()() {
+#ifndef ENABLE_SECURITY
+  RETURN_IF_NOT_OK(tree_->AllTasks()->CreateAsyncTask(
+    "Detect first batch", std::bind(&MultiDeviceQueueOp::DetectFirstBatch, this), nullptr, id()));
+#endif
   TaskManager::FindMe()->Post();
   child_iterator_ = std::make_unique<ChildIterator>(this, 0, 0);
 #ifdef ENABLE_DUMP_IR
@@ -157,21 +162,48 @@ Status MultiDeviceQueueOp::ComputeDeviceColIdMap(std::map<int32_t, std::vector<i
 
 Status MultiDeviceQueueOp::SendDataToServer() {
   MS_LOG(INFO) << "MultiDeviceQueueOp: sending data to server.";
+#ifndef ENABLE_SECURITY
+  uint64_t batch_start_time = 0;
+  uint64_t end_time = 0;
+  uint64_t batch_record_start = 0;
+  uint64_t batch_record_end = 0;
+#endif
   int64_t send_batch = 0;
+#ifndef ENABLE_SECURITY
+  int32_t connector_size = 0;
+  int32_t connector_capacity = 0;
+#endif
   bool is_break_loop = false;
 
   std::map<int32_t, std::vector<int32_t>> device_id_columns_ids_map;
   RETURN_IF_NOT_OK(ComputeDeviceColIdMap(&device_id_columns_ids_map));
 
+#ifndef ENABLE_SECURITY
+  std::shared_ptr<DeviceQueueTracing> profiling_node;
+  bool is_profiling_enable = tree_->GetProfilingManager()->IsProfilingEnable();
+  if (is_profiling_enable) {
+    std::shared_ptr<Tracing> node;
+    RETURN_IF_NOT_OK(tree_->GetProfilingManager()->GetTracingNode(kDeviceQueueTracingName, &node));
+    profiling_node = std::dynamic_pointer_cast<DeviceQueueTracing>(node);
+    batch_start_time = ProfilingTime::GetCurMilliSecond();
+    connector_capacity = ChildOpConnectorCapacity();
+  }
+#else
+  bool is_profiling_enable = false;
+#endif
 #ifdef ENABLE_DUMP_IR
   for (auto const &md_channel_info : md_channels_info_) {
     md_channel_info->RecordBatchQueue(ChildOpConnectorSize());
     md_channel_info->RecordPreprocessBatch(0);
   }
 #endif
+#ifndef ENABLE_SECURITY
+  batch_record_start = ProfilingTime::GetCurMilliSecond();
+#endif
 
   TensorRow curr_row;
   RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&curr_row));
+  first_fetch_flag_ = true;
 
   MultiDeviceQueueServer &server = MultiDeviceQueueServer::GetInstance();
 
@@ -188,6 +220,10 @@ Status MultiDeviceQueueOp::SendDataToServer() {
         md_channel_info->RecordPushStartTime();
       }
 #endif
+#ifndef ENABLE_SECURITY
+      DetectPerBatchTime(&batch_record_start, &batch_record_end);
+#endif
+      PrintBeginInfoWhenFirstBatch(first_push_flag_);
 
       // idx helps us find the right channel_name, device_id, and column_names
       for (size_t idx = 0; idx < channel_names_.size(); idx++) {
@@ -203,6 +239,12 @@ Status MultiDeviceQueueOp::SendDataToServer() {
         MS_LOG(INFO) << "Sending a split row" << *split_row << " to queue " << device_id;
         RETURN_IF_NOT_OK(server.PushRowToDevice(split_row, device_id));
       }
+      PrintEndInfoWhenFirstBatch(&first_push_flag_);
+#ifndef ENABLE_SECURITY
+      ProfilingRecorder(is_profiling_enable, profiling_node, send_batch, tdt_cost, &batch_start_time, &end_time,
+                        connector_capacity, connector_size);
+      batch_record_start = ProfilingTime::GetCurMilliSecond();
+#endif
       send_batch++;
 #ifdef ENABLE_DUMP_IR
       for (auto const &md_channel_info : md_channels_info_) {
@@ -215,6 +257,12 @@ Status MultiDeviceQueueOp::SendDataToServer() {
         is_break_loop = true;
         break;
       }
+#ifndef ENABLE_SECURITY
+      if (is_profiling_enable) {
+        connector_size = ChildOpConnectorSize();
+        connector_capacity = ChildOpConnectorCapacity();
+      }
+#endif
       RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&curr_row));
     }
 
@@ -223,7 +271,14 @@ Status MultiDeviceQueueOp::SendDataToServer() {
       RETURN_IF_NOT_OK(server.PushEOEToDevices());
       stop_send_ = true;
     }
-
+#ifndef ENABLE_SECURITY
+    if (is_profiling_enable) {
+      connector_size = ChildOpConnectorSize();
+      connector_capacity = ChildOpConnectorCapacity();
+      tree_->SetEpochEnd();
+      tree_->GetProfilingManager()->RecordEndOfEpoch(send_batch);
+    }
+#endif
     RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&curr_row));
   }
   MS_LOG(INFO) << "MultiDeviceQueueOp: send EOF now.";
@@ -262,11 +317,12 @@ void MultiDeviceQueueOp::Print(std::ostream &out, bool show_all) const {
   }
 }
 
-void MultiDeviceQueueOp::ProfilingRecorder(bool isProfilingEnable, std::shared_ptr<DeviceQueueTracing> profiling_node,
+#ifndef ENABLE_SECURITY
+void MultiDeviceQueueOp::ProfilingRecorder(bool is_profiling_enable, std::shared_ptr<DeviceQueueTracing> profiling_node,
                                            int64_t send_batch, int32_t tdt_cost, uint64_t *batch_start_time,
                                            uint64_t *end_time, int32_t connector_capacity, int32_t connector_size) {
   // Record the pipeline profiling info
-  if (isProfilingEnable) {
+  if (is_profiling_enable) {
     *end_time = ProfilingTime::GetCurMilliSecond();
     // record push tdt time
     profiling_node->Record(TIME, TDT_PUSH_TIME, send_batch + 1, tdt_cost, *end_time);
@@ -280,5 +336,55 @@ void MultiDeviceQueueOp::ProfilingRecorder(bool isProfilingEnable, std::shared_p
     profiling_node->Record(CONNECTOR_DEPTH, connector_capacity, send_batch + 1, connector_size, *end_time);
   }
 }
+
+Status MultiDeviceQueueOp::DetectFirstBatch() {
+  TaskManager::FindMe()->Post();
+  uint8_t count_num = 0;
+  uint64_t temp_start_time = ProfilingTime::GetCurMilliSecond();
+  while (true) {
+    RETURN_IF_INTERRUPTED();
+    std::this_thread::sleep_for(std::chrono::milliseconds(2000));
+    uint64_t temp_end_time = ProfilingTime::GetCurMilliSecond();
+    // if fetch first batch, or detect 3 or more times and unable fetch first batch, exist with already printed Warning
+    if (first_fetch_flag_ == true || count_num > 2) {
+      break;
+    } else if (temp_end_time - temp_start_time > kTimeOutMilliSeconds) {
+      count_num++;
+      MS_LOG(WARNING) << "Bad performance attention, it waits more than 25 seconds and unable to fetch first Batch of "
+                         "data from dataset pipeline, which might result `GetNext` timeout problem. You may test "
+                         "dataset processing performance (with creating dataset iterator) and optimize it. Notes: "
+                         "shuffle operation is turn on for loading Dataset in default, which may affect first batch "
+                         "loading time.";
+    }
+  }
+  return Status::OK();
+}
+
+void MultiDeviceQueueOp::DetectPerBatchTime(uint64_t *start_time, uint64_t *end_time) {
+  *end_time = ProfilingTime::GetCurMilliSecond();
+  if (*end_time - *start_time > kTimeOutMilliSeconds) {
+    MS_LOG(WARNING) << "Bad performance attention, it takes more than 25 seconds to fetch a batch of data from dataset "
+                       "pipeline, which might result `GetNext` timeout problem. You may test dataset processing"
+                       " performance (with creating dataset iterator) and optimizing it.";
+  }
+}
+
+void MultiDeviceQueueOp::PrintBeginInfoWhenFirstBatch(const bool &first_push_flag) {
+  if (first_push_flag != true) {
+    MS_LOG(INFO) << "Loading dataset and beginning to push the first batch into devices ...";
+  }
+}
+
+void MultiDeviceQueueOp::PrintEndInfoWhenFirstBatch(bool *first_push_flag) {
+  if (!first_push_flag) {
+    MS_LOG(WARNING) << "First batch flag: first_push_flag is nullptr";
+    return;
+  }
+  if (*first_push_flag != true) {
+    MS_LOG(INFO) << "Loading dataset and pushing the first batch into devices was successful.";
+    *first_push_flag = true;
+  }
+}
+#endif
 }  // namespace dataset
 }  // namespace mindspore

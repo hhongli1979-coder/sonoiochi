@@ -42,18 +42,19 @@
 
 namespace mindspore {
 namespace dataset {
+constexpr int32_t kTimeOutMilliSeconds = 25000;
 
 class MultiDeviceQueueOp : public PipelineOp {
  public:
   enum class DeviceType { Ascend = 0, GPU = 1, CPU = 2 };
 
-  //  Name: constructor
-  //  Description
+  // Name: constructor
+  // Description
   MultiDeviceQueueOp(std::vector<std::string> channel_names, std::vector<DeviceType> device_types,
                      std::vector<int32_t> device_ids, int32_t prefetch_size, bool send_epoch_end, int32_t total_batch);
 
-  //  Name: destructor
-  //  Description
+  // Name: destructor
+  // Description
   ~MultiDeviceQueueOp();
 
   /// \brief Getter function
@@ -84,10 +85,13 @@ class MultiDeviceQueueOp : public PipelineOp {
 
   Status operator()() override;
 
+#ifndef ENABLE_SECURITY
   // Record the pipeline profiling info
-  void ProfilingRecorder(bool isProfilingEnable, std::shared_ptr<DeviceQueueTracing> profiling_node, int64_t send_batch,
-                         int32_t tdt_cost, uint64_t *batch_start_time, uint64_t *end_time, int32_t connector_capacity,
-                         int32_t connector_size);
+  void ProfilingRecorder(bool is_profiling_enable, std::shared_ptr<DeviceQueueTracing> profiling_node,
+                         int64_t send_batch, int32_t tdt_cost, uint64_t *batch_start_time, uint64_t *end_time,
+                         int32_t connector_capacity, int32_t connector_size);
+
+#endif
 
   // Op name getter
   // @return Name of the current Op
@@ -98,9 +102,17 @@ class MultiDeviceQueueOp : public PipelineOp {
   // Description: Auto filter metadata column of a TensorRow before sending to devices.
   Status FilterMetadata(TensorRow *row);
 
-  //  Name: checkExceptions;
-  //  Description: Check whether the TensorRow meets the condition for performing MultiDeviceQueueOp
+  // Name: checkExceptions;
+  // Description: Check whether the TensorRow meets the condition for performing MultiDeviceQueueOp
   Status CheckExceptions(const TensorRow &row) const;
+
+  // Name: PrintBeginInfoWhenFirstBatch(bool)
+  // Description: Print info when first batch begin to send in sink_mode
+  void PrintBeginInfoWhenFirstBatch(const bool &first_push_flag);
+
+  // Name: PrintEndInfoWhenFirstBatch(bool)
+  // Description: Print info when first batch send successful in sink_mode
+  void PrintEndInfoWhenFirstBatch(bool *first_push_flag);
 
   // Compute the assignment of the column names to devices map.
   // @return - Status
@@ -111,19 +123,27 @@ class MultiDeviceQueueOp : public PipelineOp {
   Status WorkerSendRowToTdt();
   bool ascend_keep_waiting_;
   std::vector<std::shared_ptr<MDQClientHandle>> client_handles_;
+#ifndef ENABLE_SECURITY
+  // Create async thread to detect whether it takes too long and unable to fetch first batch
+  Status DetectFirstBatch();
+
+  // Detect the cost time of each batch, present alarm message if cost too long
+  void DetectPerBatchTime(uint64_t *start_time, uint64_t *end_time);
+#endif
   std::unique_ptr<ChildIterator> child_iterator_;
   std::vector<std::string> channel_names_;
   std::vector<DeviceType> device_types_;  // all will be 'ascend' for now
   const int32_t prefetch_size_;
   const bool send_epoch_end_;
-  bool stop_send_;  // stop sending stuff to queue
-  int32_t total_batch_;
+  bool stop_send_;      // stop sending stuff to queue
   bool send_finished_;  // a flag to show if we have sent everything to the queue
+  int32_t total_batch_;
+  std::atomic<bool> first_fetch_flag_;
+  bool first_push_flag_;  // default: false, when first push, it will be true
+
 #ifdef ENABLE_DUMP_IR
   std::vector<std::shared_ptr<MDChannelInfo>> md_channels_info_;
 #endif
-
-  bool first_push_flag_;  // default: false, when first push, it will be true
 };
 }  // namespace dataset
 }  // namespace mindspore
