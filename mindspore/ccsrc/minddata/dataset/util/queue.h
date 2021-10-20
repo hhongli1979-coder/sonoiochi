@@ -145,17 +145,21 @@ class Queue {
   Status Resize(int32_t new_capacity) {
     std::unique_lock<std::mutex> _lock(mux_);
     std::vector<T> queue;
-    // pop until the new_capacity is full, or there is nothing in the queue
+    // pop from the original queue until the new_capacity is full
     for (int i = 0; i<new_capacity; ++i) {
       if (head_ < tail_){
+        // if there are elements left in queue, pop out
         T temp;
         RETURN_IF_NOT_OK(this->PopFrontWhileHoldingLock(&temp));
         queue.push_back(temp);
       } else {
+        // if there is nothing left in queue, check extra_arr_
         if (!extra_arr_.empty()) {
+          // if extra_arr_ is not empty, push to fill the new_capacity
           queue.push_back(extra_arr_[0]);
           extra_arr_.erase(extra_arr_.begin());
         } else {
+          // if everything in the queue and extra_arr_ is popped out, break the loop
           break;
         }
       }
@@ -202,8 +206,6 @@ class Queue {
     if (!extra_arr_.empty()) {
       k = tail_++ % sz_;
       *(arr_[k]) = std::forward<T>(extra_arr_[0]);
-      // auto temp = extra_arr_[0];
-      // RETURN_IF_NOT_OK(this->AddWhileHoldingLock(temp));
       extra_arr_.erase(extra_arr_.begin());
     }
     return Status::OK();
