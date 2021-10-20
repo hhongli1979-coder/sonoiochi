@@ -82,6 +82,7 @@ Status SerializeTensorRowHeader(const TensorRow &row, std::shared_ptr<flatbuffer
     auto column_off = fbb->CreateVector(v);
     auto data_sz_off = fbb->CreateVector(tensor_sz);
     TensorRowHeaderMsgBuilder row_builder(*fbb);
+    row_builder.add_flag(static_cast<uint32_t>(row.Flags()));
     row_builder.add_column(column_off);
     row_builder.add_data_sz(data_sz_off);
     // Pass the row_id even if it may not be known.

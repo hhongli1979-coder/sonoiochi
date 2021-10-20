@@ -35,6 +35,11 @@ if(MS_BUILD_GRPC)
     set(ENABLE_CACHE true)
     add_definitions(-D ENABLE_CACHE)
     message(STATUS "Cache is enabled")
+    if(${CMAKE_SYSTEM_NAME} MATCHES "Linux")
+        set(ENABLE_MDQ true)
+        add_definitions(-D ENABLE_MDQ)
+        message(STATUS "MDQ is enabled")
+    endif()
 endif()
 
 # conde coverage
@@ -135,6 +140,10 @@ if(ENABLE_CACHE)
     add_dependencies(engine-cache-client core)
     add_dependencies(engine-cache-server core)
 endif()
+if(ENABLE_MDQ)
+    add_dependencies(engine-datasetops engine-multi-device-queue-client)
+    add_dependencies(engine-ir-datasetops engine-multi-device-queue-client)
+endif()
 ################### Create _c_dataengine Library ######################
 set(submodules
         $<TARGET_OBJECTS:core>
@@ -172,6 +181,11 @@ set(submodules
         $<TARGET_OBJECTS:md_plugin>
         )
 
+if(ENABLE_MDQ)
+    set(submodules
+            ${submodules}
+            $<TARGET_OBJECTS:engine-multi-device-queue-server>)
+endif()
 
 if(ENABLE_ACL)
     set(submodules

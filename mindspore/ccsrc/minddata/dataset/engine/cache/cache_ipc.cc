@@ -15,22 +15,13 @@
 */
 #include "minddata/dataset/engine/cache/cache_ipc.h"
 #include <sys/stat.h>
+#include <memory>
+#include <utility>
+#include "./securec.h"
+#include "mindspore/core/utils/log_adapter.h"
 
 namespace mindspore {
 namespace dataset {
-Status PortToFtok(int port, SharedMemory::shm_key_t *out) {
-  RETURN_UNEXPECTED_IF_NULL(out);
-  key_t shmkey = -1;
-  const std::string unix_path = PortToUnixSocketPath(port);
-  shmkey = ftok(unix_path.data(), 'a');
-  if (shmkey == (key_t)-1) {
-    std::string errMsg = "Unable to create a ftok token. Errno = " + std::to_string(errno);
-    return Status(errno == ENOENT ? StatusCode::kMDFileNotExist : StatusCode::kMDUnexpectedError, errMsg);
-  }
-  *out = shmkey;
-  return Status::OK();
-}
-
 SharedMessage::~SharedMessage() {
   // Only remove the queue if we are asked to.
   if (remove_ipc_on_exit_ && msg_qid_ != -1) {

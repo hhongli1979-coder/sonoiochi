@@ -15,6 +15,7 @@ set(DATASET_ENGINE_IR_DATASETOPS_SRC_FILES
         epoch_ctrl_node.cc
         filter_node.cc
         map_node.cc
+        multi_transfer_node.cc
         project_node.cc
         rename_node.cc
         repeat_node.cc

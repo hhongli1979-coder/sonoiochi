@@ -34,6 +34,9 @@
 #include "minddata/dataset/engine/opt/pre/getter_pass.h"
 #include "minddata/dataset/engine/opt/pre/input_validation_pass.h"
 #include "minddata/dataset/engine/opt/pre/node_removal_pass.h"
+#ifdef ENABLE_MDQ
+#include "minddata/dataset/engine/opt/pre/split_policy_pass.h"
+#endif
 
 namespace mindspore {
 namespace dataset {
@@ -56,6 +59,9 @@ Status TreeAdapter::PrePass(std::shared_ptr<DatasetNode> ir) {
   actions.emplace_back(std::make_unique<InputValidationPass>());
   actions.emplace_back(std::make_unique<CacheValidationPass>());
   actions.emplace_back(std::make_unique<NodeRemovalPass>());
+#ifdef ENABLE_MDQ
+  actions.emplace_back(std::make_unique<SplitPolicyInjectionPass>());
+#endif
   actions.emplace_back(std::make_unique<EpochCtrlPass>());
   if (usage_ == kDeGetter) actions.emplace_back(std::make_unique<GetterPass>());
 #ifndef ENABLE_ANDROID

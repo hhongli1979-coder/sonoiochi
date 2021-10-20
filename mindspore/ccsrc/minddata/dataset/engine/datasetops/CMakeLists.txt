@@ -24,6 +24,13 @@ set(DATASET_ENGINE_DATASETOPS_SRC_FILES
     cache_merge_op.cc
     )
 
+if(ENABLE_MDQ)
+    set(DATASET_ENGINE_DATASETOPS_SRC_FILES
+        ${DATASET_ENGINE_DATASETOPS_SRC_FILES}
+        multi_device_queue_op.cc
+        )
+endif()
+
 if(ENABLE_PYTHON)
     set(DATASET_ENGINE_DATASETOPS_SRC_FILES
         ${DATASET_ENGINE_DATASETOPS_SRC_FILES}

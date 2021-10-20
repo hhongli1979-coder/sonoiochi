@@ -39,6 +39,7 @@ class ConcatNode;
 class EpochCtrlNode;
 class FilterNode;
 class MapNode;
+class MultiTransferNode;
 class ProjectNode;
 class RenameNode;
 class RepeatNode;
@@ -190,6 +191,8 @@ class IRNodePass : public IRPass {
   virtual Status Visit(std::shared_ptr<MindDataNode> node, bool *const modified);
   virtual Status VisitAfter(std::shared_ptr<MindDataNode> node, bool *const modified);
 #endif
+  virtual Status Visit(std::shared_ptr<MultiTransferNode> node, bool *const modified);
+  virtual Status VisitAfter(std::shared_ptr<MultiTransferNode> node, bool *const modified);
   virtual Status Visit(std::shared_ptr<ProjectNode> node, bool *const modified);
   virtual Status VisitAfter(std::shared_ptr<ProjectNode> node, bool *const modified);
   virtual Status Visit(std::shared_ptr<RandomNode> node, bool *const modified);

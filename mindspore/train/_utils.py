@@ -60,11 +60,21 @@ def _exec_datagraph(exec_dataset, dataset_size, phase='dataset', create_data_inf
     """Initialize and execute the dataset graph."""
     batch_size = exec_dataset.get_batch_size()
     input_indexs = exec_dataset.input_indexs
-
     # transform data format
-    dataset_types, dataset_shapes = _get_types_and_shapes(exec_dataset)
     send_epoch_end = bool(dataset_size == -1)
-    exec_dataset = exec_dataset.device_que(send_epoch_end=send_epoch_end, create_data_info_queue=create_data_info_queue)
+    logger.info(f"send_epoch_end={send_epoch_end},create_data_info_queue={create_data_info_queue}")
+
+    if not hasattr(exec_dataset, '__transfer_dataset__'):
+        dataset_types, dataset_shapes = _get_types_and_shapes(exec_dataset)
+        exec_dataset = exec_dataset.device_que(send_epoch_end=send_epoch_end,
+                                               create_data_info_queue=create_data_info_queue)
+    else:
+        exec_dataset = exec_dataset.__transfer_dataset__
+        dataset_types, dataset_shapes = _get_types_and_shapes(exec_dataset)
+
+    logger.info("Init dataset, Sending queue_name: " + exec_dataset.queue_name + " shapes: " +
+                str(dataset_shapes) + " types:" +
+                str(dataset_types))
 
     _cell_graph_executor.init_dataset(exec_dataset.queue_name,
                                       dataset_size,
@@ -73,6 +83,7 @@ def _exec_datagraph(exec_dataset, dataset_size, phase='dataset', create_data_inf
                                       dataset_shapes,
                                       input_indexs,
                                       phase=phase)
+    logger.info("Init dataset is done")
 
     return exec_dataset
 

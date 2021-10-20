@@ -164,5 +164,9 @@ void ConfigManager::set_num_connections(int32_t num_connections) { num_connectio
 
 void ConfigManager::set_prefetch_size(int32_t prefetch_size) { prefetch_size_ = prefetch_size; }
 
+void ConfigManager::set_dataset_strategy(std::vector<std::vector<int32_t>> dataset_strategy) {
+  dataset_strategy_ = dataset_strategy;
+}
+
 }  // namespace dataset
 }  // namespace mindspore

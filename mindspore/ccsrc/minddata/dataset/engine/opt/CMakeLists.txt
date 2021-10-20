@@ -13,6 +13,7 @@ set(DATASET_ENGINE_OPT_SRC_FILES
     pre/getter_pass.cc
     pre/input_validation_pass.cc
     pre/node_removal_pass.cc
+    pre/split_policy_pass.cc
     )
 
 if(ENABLE_PYTHON)

@@ -81,6 +81,10 @@ def _init_device_info():
             if numa_enable:
                 _config.set_numa_enable(True)
             _config.set_rank_id(rank_id)
+    # pass dataset strategy to deep layers (only for multi device queue in Ascend)
+    if context.get_context("device_target") == "Ascend" and isinstance(auto_parallel_context().get_dataset_strategy(),
+                                                                       list):
+        _config.set_dataset_strategy(auto_parallel_context().get_dataset_strategy())
 
 
 def set_seed(seed):

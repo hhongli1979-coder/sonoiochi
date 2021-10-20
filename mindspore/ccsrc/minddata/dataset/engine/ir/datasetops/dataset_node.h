@@ -62,6 +62,7 @@ constexpr char kConcatNode[] = "Concat";
 constexpr char kEpochCtrlNode[] = "EpochCtrl";
 constexpr char kFilterNode[] = "Filter";
 constexpr char kMapNode[] = "Map";
+constexpr char kMultiTransferNode[] = "MultiTransfer";
 constexpr char kProjectNode[] = "Project";
 constexpr char kRenameNode[] = "Rename";
 constexpr char kRepeatNode[] = "Repeat";
