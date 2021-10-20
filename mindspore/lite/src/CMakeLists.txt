@@ -4,29 +4,31 @@ if(MSLITE_ENABLE_V0)
 endif()
 include_directories(${CCSRC_DIR}/backend/kernel_compiler/cpu)
 
-if(NOT MSLITE_STRING_KERNEL)
+set(TOOLS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../tools)
+
+if(NOT MSLITE_ENABLE_STRING_KERNEL)
     add_compile_definitions(STRING_KERNEL_CLIP)
 endif()
-if(NOT MSLITE_CONTROLFLOW_TENSORLIST)
+if(NOT MSLITE_ENABLE_CONTROLFLOW)
     add_compile_definitions(CONTROLFLOW_TENSORLIST_CLIP)
 endif()
-if(NOT MSLITE_AUTO_PARALLEL)
+if(NOT MSLITE_ENABLE_AUTO_PARALLEL)
     add_compile_definitions(AUTO_PARALLEL_CLIP)
 endif()
-if(NOT MSLITE_WEIGHT_DECODE)
+if(NOT MSLITE_ENABLE_WEIGHT_DECODE)
     add_compile_definitions(WEIGHT_DECODE_CLIP)
 endif()
-if(NOT MSLITE_CUSTOM_KERNEL_REGISTRY)
+if(NOT MSLITE_ENABLE_CUSTOM_KERNEL)
     add_compile_definitions(CUSTOM_KERNEL_REGISTRY_CLIP)
 endif()
 if(NOT MSLITE_ENABLE_RUNTIME_PASS)
     add_compile_definitions(RUNTIME_PASS_CLIP)
 endif()
-if(NOT MSLITE_DELEGATE_USE)
+if(NOT MSLITE_ENABLE_DELEGATE)
     add_compile_definitions(DELEGATE_CLIP)
 endif()
 
-if(PLATFORM_ARM32 OR PLATFORM_ARM64)
+if(APPLE OR PLATFORM_ARM32 OR PLATFORM_ARM64)
     #for performance
     if("${CMAKE_BUILD_TYPE}" STREQUAL "Release" AND NOT APPLE)
         set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS}  -fomit-frame-pointer -fstrict-aliasing -ffunction-sections \
@@ -108,9 +110,27 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/lite_session.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/errorcode.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/cpu_info.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/ops/ops_def.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/ops/ops_utils.cc
         )
 
-if(MSLITE_STRING_KERNEL)
+if(MSLITE_ENABLE_RUNTIME_GLOG)
+    add_definitions(-DPRIMITIVE_WRITEABLE)
+    add_definitions(-DUSE_GLOG)
+    string(REPLACE "-fno-rtti" "" CMAKE_C_FLAGS ${CMAKE_C_FLAGS})
+    string(REPLACE "-fno-rtti" "" CMAKE_CXX_FLAGS ${CMAKE_CXX_FLAGS})
+endif()
+
+if(MSLITE_ENABLE_RUNTIME_CONVERT)
+    add_definitions(-DRUNTIME_CONVERT)
+
+    file(GLOB RUNTIME_CONVERT_SRC
+            ${CMAKE_CURRENT_SOURCE_DIR}/runtime/runtime_convert.cc)
+
+    set(LITE_SRC ${LITE_SRC} ${RUNTIME_CONVERT_SRC})
+endif()
+
+if(MSLITE_ENABLE_STRING_KERNEL)
     set(LITE_SRC
         ${LITE_SRC}
         ${CMAKE_CURRENT_SOURCE_DIR}/common/string_util.cc
@@ -123,31 +143,32 @@ if(MSLITE_ENABLE_RUNTIME_PASS)
             )
 endif()
 
-if(MSLITE_CONTROLFLOW_TENSORLIST)
+if(MSLITE_ENABLE_CONTROLFLOW)
     set(LITE_SRC
         ${LITE_SRC}
         ${CMAKE_CURRENT_SOURCE_DIR}/tensorlist.cc
         )
 endif()
 
-if(MSLITE_WEIGHT_DECODE)
-    set(LITE_SRC
-        ${LITE_SRC}
+if(MSLITE_ENABLE_WEIGHT_DECODE)
+    set(LITE_SRC ${LITE_SRC}
         ${CMAKE_CURRENT_SOURCE_DIR}/huffman_decode.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/weight_decoder.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../tools/converter/quantizer/fse_decoder.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../tools/converter/quantizer/fse_bit_stream.cc
-        )
+        ${CMAKE_CURRENT_SOURCE_DIR}/weight_decoder.cc)
+    if(NOT MSLITE_ENABLE_RUNTIME_CONVERT)
+        set(LITE_SRC ${LITE_SRC}
+            ${TOOLS_DIR}/converter/quantizer/fse_decoder.cc
+            ${TOOLS_DIR}/converter/quantizer/fse_bit_stream.cc)
+    endif()
 endif()
 
-if(MSLITE_AUTO_PARALLEL)
+if(MSLITE_ENABLE_AUTO_PARALLEL)
     set(LITE_SRC
             ${LITE_SRC}
             ${CMAKE_CURRENT_SOURCE_DIR}/sub_graph_split.cc
             )
 endif()
 
-if(MSLITE_CUSTOM_KERNEL_REGISTRY)
+if(MSLITE_ENABLE_CUSTOM_KERNEL)
     file(GLOB KERNEL_REG_SRC ${CMAKE_CURRENT_SOURCE_DIR}/registry/*.cc)
 else()
     set(KERNEL_REG_SRC
@@ -191,6 +212,7 @@ set(TRAIN_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/common/quant_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/train/train_populate_parameter.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/train/train_session.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/train/graph_fusion.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/train/transfer_session.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/train/train_loop.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/train/train_utils.cc
@@ -201,8 +223,14 @@ set(TRAIN_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/train/classification_train_accuracy_monitor.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/train/train_export.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/train/opt_allocator.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../tools/common/storage.cc
+        ${TOOLS_DIR}/common/storage.cc
+        ${TOOLS_DIR}/converter/optimizer.cc
+        ${TOOLS_DIR}/converter/legacy_optimizer/fusion/fusion_pass.cc
+        ${TOOLS_DIR}/converter/legacy_optimizer/fusion/fusion_pattern.cc
+        ${TOOLS_DIR}/common/meta_graph_utils.cc
+        ${TOOLS_DIR}/converter/legacy_optimizer/fusion/matmul_biasadd_fusion_pass.cc
         )
+
 if(MSLITE_ENABLE_V0)
     set(TRAIN_SRC
             ${TRAIN_SRC}
@@ -223,7 +251,6 @@ else()
         )
 endif()
 
-add_subdirectory(ops)
 add_subdirectory(runtime/kernel/arm)
 
 add_library(lite_src_mid OBJECT ${LITE_SRC})
@@ -237,7 +264,7 @@ endif()
 add_library(mindspore-lite SHARED $<TARGET_OBJECTS:lite_src_mid>)
 set_target_properties(mindspore-lite PROPERTIES CLEAN_DIRECT_OUTPUT 1)
 
-if(DEFINED ARCHS)
+if(APPLE)
     set(MINDSPORE_LITE_PUB_HDRS
             ${CMAKE_CURRENT_SOURCE_DIR}/../include/context.h
             ${CMAKE_CURRENT_SOURCE_DIR}/../include/errorcode.h
@@ -274,6 +301,9 @@ if(MSVC)
     set_target_properties(mindspore-lite_static PROPERTIES PREFIX lib)
 endif()
 
+target_link_libraries(mindspore-lite cpu_kernel_mid nnacl_mid cpu_ops_mid)
+target_link_libraries(mindspore-lite_static cpu_kernel_mid nnacl_mid cpu_ops_mid)
+
 if(MSLITE_ENABLE_MINDRT)
     target_link_libraries(mindspore-lite mindrt_mid)
     target_link_libraries(mindspore-lite_static mindrt_mid)
@@ -294,22 +324,20 @@ endif()
 
 if(MSLITE_GPU_BACKEND STREQUAL opencl)
     add_subdirectory(runtime/kernel/opencl)
-    target_link_libraries(mindspore-lite cpu_kernel_mid opencl_kernel_mid nnacl_mid cpu_ops_mid)
-    target_link_libraries(mindspore-lite_static cpu_kernel_mid opencl_kernel_mid nnacl_mid cpu_ops_mid)
+    target_link_libraries(mindspore-lite opencl_kernel_mid)
+    target_link_libraries(mindspore-lite_static opencl_kernel_mid)
 elseif(MSLITE_GPU_BACKEND STREQUAL cuda)
     add_subdirectory(runtime/kernel/cuda)
-    target_link_libraries(mindspore-lite cpu_kernel_mid cuda_kernel_mid nnacl_mid cpu_ops_mid)
-    target_link_libraries(mindspore-lite_static cpu_kernel_mid cuda_kernel_mid nnacl_mid cpu_ops_mid)
-else()
-    target_link_libraries(mindspore-lite cpu_kernel_mid nnacl_mid cpu_ops_mid)
-    target_link_libraries(mindspore-lite_static cpu_kernel_mid nnacl_mid cpu_ops_mid)
+    target_link_libraries(mindspore-lite cuda_kernel_mid)
+    target_link_libraries(mindspore-lite_static cuda_kernel_mid)
 endif()
+
 if(SUPPORT_NPU)
     add_subdirectory(delegate/npu)
     target_link_libraries(mindspore-lite npu_kernel_mid)
     target_link_libraries(mindspore-lite_static npu_kernel_mid)
 endif()
-if(PLATFORM_ARM32 OR PLATFORM_ARM64 AND NOT TARGET_HIMIX200 AND NOT TARGET_OHOS_LITE)
+if(PLATFORM_ARM32 OR PLATFORM_ARM64 AND NOT TARGET_HIMIX AND NOT TARGET_OHOS_LITE)
     target_link_libraries(mindspore-lite log)
     target_link_libraries(mindspore-lite_static log)
 endif()
@@ -335,7 +363,7 @@ endif()
 
 ########################## build optimize and float16 library #################################
 if(PLATFORM_ARM)
-    if(PLATFORM_ARM64)
+    if(PLATFORM_ARM64 AND NOT TARGET_HIMIX)
         target_link_libraries(mindspore-lite cpu_opt_kernel_mid nnacl_optimize_mid)
         target_link_libraries(mindspore-lite_static cpu_opt_kernel_mid nnacl_optimize_mid)
     endif()
@@ -343,6 +371,24 @@ if(PLATFORM_ARM)
         target_link_libraries(mindspore-lite cpu_fp16_kernel_mid nnacl_fp16_mid)
         target_link_libraries(mindspore-lite_static cpu_fp16_kernel_mid nnacl_fp16_mid)
     endif()
+endif()
+
+if(MSLITE_ENABLE_RUNTIME_GLOG)
+    target_link_libraries(mindspore-lite mindspore::glog mindspore_core)
+    target_link_libraries(mindspore-lite_static mindspore::glog mindspore_core)
+endif()
+
+if(MSLITE_ENABLE_RUNTIME_CONVERT)
+    target_link_libraries(mindspore-lite
+            quantizer_mid fusion_mid proto_mid graph_pass_mid preprocess_mid
+            cpu_kernel_mid ccsrc_src_mid converter_src_mid anf_exporter_mid
+            config_parser_mid mslite_converter_plugin
+            mindspore::protobuf ${SECUREC_LIBRARY})
+    target_link_libraries(mindspore-lite_static
+            quantizer_mid fusion_mid proto_mid graph_pass_mid preprocess_mid
+            cpu_kernel_mid ccsrc_src_mid converter_src_mid anf_exporter_mid
+            config_parser_mid mslite_converter_plugin
+            mindspore::protobuf ${SECUREC_LIBRARY})
 endif()
 
 if(DEFINED ARCHS)

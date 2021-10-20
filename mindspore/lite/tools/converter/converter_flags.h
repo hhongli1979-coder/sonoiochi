@@ -20,13 +20,13 @@
 #include <string>
 #include <vector>
 #include "include/api/format.h"
-#include "include/registry/parser_context.h"
+#include "include/registry/converter_context.h"
 #include "tools/common/flag_parser.h"
 #include "ir/dtype/type_id.h"
 #include "schema/inner/model_generated.h"
 #include "tools/converter/preprocess/preprocess_param.h"
 #include "tools/converter/quantizer/quant_params.h"
-#include "tools/converter/acl/common/acl_types.h"
+#include "tools/converter/adapter/acl/common/acl_types.h"
 
 namespace mindspore {
 namespace lite {

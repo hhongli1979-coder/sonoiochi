@@ -408,7 +408,7 @@ def random_crop(img, size, padding, pad_if_needed, fill_value, padding_mode):
             If size is a sequence of length 2, it should be (height, width).
         padding (Union[int, sequence], optional): The number of pixels to pad the image.
             If a single number is provided, it pads all borders with this value.
-            If a tuple or list of 2 values are provided, it pads the (left and top)
+            If a tuple or lists of 2 values are provided, it pads the (left and top)
             with the first value and (right and bottom) with the second value.
             If 4 values are provided as a list or tuple,
             it pads the left, top, right and bottom respectively.
@@ -418,14 +418,14 @@ def random_crop(img, size, padding, pad_if_needed, fill_value, padding_mode):
         fill_value (Union[int, tuple]): The pixel intensity of the borders if
             the padding_mode is 'constant'. If it is a 3-tuple, it is used to
             fill R, G, B channels respectively.
-        padding_mode (str): The method of padding. Can be any of
-            ['constant', 'edge', 'reflect', 'symmetric'].
-            - 'constant', means it fills the border with constant values
-            - 'edge', means it pads with the last value on the edge
-            - 'reflect', means it reflects the values on the edge omitting the last
-            value of edge
-            - 'symmetric', means it reflects the values on the edge repeating the last
-            value of edge
+        padding_mode (str): The method of padding. Can be any of ['constant', 'edge', 'reflect', 'symmetric'].
+
+              - 'constant', means it fills the border with constant values
+              - 'edge', means it pads with the last value on the edge
+              - 'reflect', means it reflects the values on the edge omitting the last
+                value of edge
+              - 'symmetric', means it reflects the values on the edge repeating the last
+                value of edge
 
     Returns:
         PIL image, Cropped image.
@@ -680,6 +680,42 @@ def random_color_adjust(img, brightness, contrast, saturation, hue):
     return img
 
 
+def random_lighting(img, alpha):
+    """
+    Add AlexNet-style PCA-based noise to an image.
+
+    Args:
+        img (PIL Image): Image to be added AlexNet-style PCA-based noise.
+        alpha (float, optional): Intensity of the image.
+
+    Returns:
+        PIL Image, image with noise added.
+    """
+    if not is_pil(img):
+        raise TypeError(augment_error_message.format(type(img)))
+    if img.mode != 'RGB':
+        img = img.convert("RGB")
+
+    alpha_r = np.random.normal(loc=0.0, scale=alpha)
+    alpha_g = np.random.normal(loc=0.0, scale=alpha)
+    alpha_b = np.random.normal(loc=0.0, scale=alpha)
+    table = np.array([
+        [55.46*-0.5675, 4.794*0.7192, 1.148 * 0.4009],
+        [55.46*-0.5808, 4.794*-0.0045, 1.148 * -0.8140],
+        [55.46*-0.5836, 4.794*-0.6948, 1.148 * 0.4203]
+    ])
+    pca_r = table[0][0] * alpha_r + table[0][1] * alpha_g + table[0][2] * alpha_b
+    pca_g = table[1][0] * alpha_r + table[1][1] * alpha_g + table[1][2] * alpha_b
+    pca_b = table[2][0] * alpha_r + table[2][1] * alpha_g + table[2][2] * alpha_b
+    img_arr = np.array(img).astype(np.float64)
+    img_arr[:, :, 0] += pca_r
+    img_arr[:, :, 1] += pca_g
+    img_arr[:, :, 2] += pca_b
+    img_arr = np.uint8(np.minimum(np.maximum(img_arr, 0), 255))
+    img = Image.fromarray(img_arr)
+    return img
+
+
 def random_rotation(img, degrees, resample, expand, center, fill_value):
     """
     Rotate the input PIL image by a random angle.
@@ -687,8 +723,8 @@ def random_rotation(img, degrees, resample, expand, center, fill_value):
     Args:
         img (PIL image): Image to be rotated.
         degrees (Union[int, float, sequence]): Range of random rotation degrees.
-            If degrees is a number, the range will be converted to (-degrees, degrees).
-            If degrees is a sequence, it should be (min, max).
+            If `degrees` is a number, the range will be converted to (-degrees, degrees).
+            If `degrees` is a sequence, it should be (min, max).
         resample (Union[Inter.NEAREST, Inter.BILINEAR, Inter.BICUBIC], optional): An optional resampling filter.
             If omitted, or if the image has mode "1" or "P", it is set to be Inter.NEAREST.
         expand (bool, optional):  Optional expansion flag. If set to True, expand the output
@@ -837,7 +873,7 @@ def pad(img, padding, fill_value, padding_mode):
         img (PIL image): Image to be padded.
         padding (Union[int, sequence], optional): The number of pixels to pad the image.
             If a single number is provided, it pads all borders with this value.
-            If a tuple or list of 2 values are provided, it pads the (left and top)
+            If a tuple or lists of 2 values are provided, it pads the (left and top)
             with the first value and (right and bottom) with the second value.
             If 4 values are provided as a list or tuple,
             it pads the left, top, right and bottom respectively.
@@ -845,14 +881,14 @@ def pad(img, padding, fill_value, padding_mode):
         fill_value (Union[int, tuple]): The pixel intensity of the borders if
             the padding_mode is "constant". If it is a 3-tuple, it is used to
             fill R, G, B channels respectively.
-        padding_mode (str): The method of padding. Can be any of
-            ['constant', 'edge', 'reflect', 'symmetric'].
-            - 'constant', means it fills the border with constant values
-            - 'edge', means it pads with the last value on the edge
-            - 'reflect', means it reflects the values on the edge omitting the last
-            value of edge
-            - 'symmetric', means it reflects the values on the edge repeating the last
-            value of edge
+        padding_mode (str): The method of padding. Can be any of ['constant', 'edge', 'reflect', 'symmetric'].
+
+              - 'constant', means it fills the border with constant values
+              - 'edge', means it pads with the last value on the edge
+              - 'reflect', means it reflects the values on the edge omitting the last
+                value of edge
+              - 'symmetric', means it reflects the values on the edge repeating the last
+                value of edge
 
     Returns:
         img (PIL image), Padded image.

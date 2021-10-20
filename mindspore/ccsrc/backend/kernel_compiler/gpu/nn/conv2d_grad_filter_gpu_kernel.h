@@ -39,6 +39,7 @@ class ConvGradFilterGpuBkwKernel : public GpuKernel {
         dy_desc_(nullptr),
         x_desc_(nullptr),
         padded_descriptor_(nullptr),
+        algo_(CUDNN_CONVOLUTION_BWD_FILTER_ALGO_0),
         cudnn_data_type_(CUDNN_DATA_FLOAT),
         compute_format_(CUDNN_TENSOR_NCHW),
         old_height_(0),
@@ -77,7 +78,7 @@ class ConvGradFilterGpuBkwKernel : public GpuKernel {
     const float beta = 0;
 
     if (use_pad_) {
-      T *padded = GetPossiblyNullDeviceAddress<T>(workspace, 1);
+      T *padded = GetDeviceAddress<T>(workspace, 1);
       if (data_format_ == kOpFormat_NHWC) {
         CalPadNHWC(padded_size_ / sizeof(T), x, n_, old_height_, old_width_, c_, old_height_ + pad_height_,
                    old_width_ + pad_width_, pad_top_, pad_left_, pad_value_, padded,

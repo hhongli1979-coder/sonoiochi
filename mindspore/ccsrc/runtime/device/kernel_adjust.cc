@@ -38,7 +38,7 @@ namespace {
 constexpr auto kGradients = "Gradients";
 constexpr auto kSpecifyParameter = "accu_status";
 size_t kNPUShape = 8;
-size_t kLastHandleDiff = 2;
+constexpr size_t kLastHandleDiff = 2;
 }  // namespace
 namespace mindspore {
 namespace device {
@@ -878,6 +878,8 @@ void KernelAdjust::InsertProfilingKernel(const ProfilingTraceInfo &profiling_tra
     ProfilingUtils::InsertProfilingTraceFp(cnode_ptr, profiling_trace_info, kernel_graph_ptr,
                                            NOT_NULL(&new_cnode_list));
     new_cnode_list.emplace_back(cnode_ptr);
+    ProfilingUtils::InsertProfilingCustomOp(cnode_ptr, profiling_trace_info, kernel_graph_ptr,
+                                            NOT_NULL(&new_cnode_list));
     ProfilingUtils::InsertProfilingTraceBpEnd(cnode_ptr, profiling_trace_info, kernel_graph_ptr,
                                               NOT_NULL(&new_cnode_list));
     ProfilingUtils::InsertProfilingTraceIterEnd(cnode_ptr, profiling_trace_info, kernel_graph_ptr,

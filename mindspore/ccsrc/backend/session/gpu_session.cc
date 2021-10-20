@@ -48,7 +48,7 @@
 #include "backend/optimizer/gpu/add_relu_v2_fusion.h"
 #include "backend/optimizer/gpu/add_relu_grad_v2_fusion.h"
 #include "backend/optimizer/gpu/matmul_biasadd_fusion.h"
-#if ENABLE_GPU_INFER
+#ifdef ENABLE_GPU_INFER
 #include "backend/optimizer/trt_pass/graph_converter.h"
 #endif
 #include "backend/optimizer/graph_kernel/graph_kernel_optimization.h"
@@ -56,6 +56,7 @@
 #include "backend/optimizer/gpu/concat_outputs_for_all_gather.h"
 #include "backend/optimizer/pass/getitem_tuple.h"
 #include "backend/optimizer/pass/optimize_updatestate.h"
+#include "backend/optimizer/gpu/adjust_depend_for_parallel_optimizer_recompute_all_gather_fusion.h"
 #include "common/trans.h"
 #include "debug/anf_ir_dump.h"
 #include "debug/dump_proto.h"
@@ -155,7 +156,7 @@ void GPUSession::Optimize(const std::shared_ptr<KernelGraph> &kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
-#if ENABLE_GPU_INFER
+#ifdef ENABLE_GPU_INFER
   pm->AddPass(std::make_shared<opt::GraphConverter>());
 #endif
   pm->AddPass(std::make_shared<opt::MatMulBiasAddFusion>());
@@ -165,7 +166,7 @@ void GPUSession::Optimize(const std::shared_ptr<KernelGraph> &kernel_graph) {
   pm->AddPass(std::make_shared<opt::ApplyMomentumWeightDecayScaleFusion>());
   pm->AddPass(std::make_shared<opt::ApplyMomentumScaleFusion>());
   pm->AddPass(std::make_shared<opt::ApplyMomentumWeightDecayFusion>());
-  if (!context::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
+  if (!graphkernel::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
     pm->AddPass(std::make_shared<opt::CastAllFusion>("cast_all"));
   }
   pm->AddPass(std::make_shared<opt::CombineMomentumFusion>("combine_momentum"));
@@ -198,6 +199,8 @@ void GPUSession::HardwareOptimize(const std::shared_ptr<KernelGraph> &kernel_gra
   pm->AddPass(std::make_shared<opt::AddReluV2Fusion>());
   pm->AddPass(std::make_shared<opt::AddReluGradV2Fusion>());
   pm->AddPass(std::make_shared<opt::AllReduceFusion>());
+  pm->AddPass(std::make_shared<opt::AdjustDependForParallelOptimizerRecomputeAllGatherFusion>(
+    "adjust_depend_for_parallel_optimizer_recompute_all_gather_fusion"));
   pm->AddPass(std::make_shared<opt::AllGatherFusion>());
   pm->AddPass(std::make_shared<opt::ConcatOutputsForAllGather>());
   pm->AddPass(std::make_shared<opt::GetitemTuple>());
@@ -229,7 +232,7 @@ void GPUSession::RunOpHardwareOptimize(const std::shared_ptr<KernelGraph> &kerne
 }
 
 void GPUSession::GraphKernelOptimize(const std::shared_ptr<KernelGraph> &kernel_graph) {
-  if (!context::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
+  if (!graphkernel::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
     return;
   }
   graphkernel::GraphKernelOptimize(kernel_graph);
@@ -246,7 +249,7 @@ void GPUSession::BuildKernel(const std::shared_ptr<KernelGraph> &kernel_graph) c
   device::gpu::CreateGPUKernel(kernels);
 }
 
-void GPUSession::AllocateMemory(KernelGraph *kernel_graph) const {
+void GPUSession::AllocateMemory(const KernelGraph *kernel_graph) const {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetSingleKernelRuntime(kGPUDevice, device_id_);
   MS_EXCEPTION_IF_NULL(runtime_instance);
@@ -254,7 +257,7 @@ void GPUSession::AllocateMemory(KernelGraph *kernel_graph) const {
 }
 
 void GPUSession::RunOpAllocateMemory(const std::vector<tensor::TensorPtr> &input_tensors,
-                                     KernelGraph *kernel_graph) const {
+                                     const KernelGraph *kernel_graph) const {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetSingleKernelRuntime(kGPUDevice, device_id_);
   MS_EXCEPTION_IF_NULL(runtime_instance);
@@ -268,7 +271,7 @@ void GPUSession::RunOpGenKernelEvent(const KernelGraph *graph) const {
   runtime_instance->GenKernelEvents(*graph);
 }
 
-void GPUSession::RunOpClearMemory(KernelGraph *kernel_graph) const {
+void GPUSession::RunOpClearMemory(const KernelGraph *kernel_graph) const {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetSingleKernelRuntime(kGPUDevice, device_id_);
   MS_EXCEPTION_IF_NULL(runtime_instance);
@@ -398,7 +401,7 @@ GraphId GPUSession::CompileGraphImpl(NotNull<FuncGraphPtr> func_graph) {
   return CompileGraphImpl(root_graph);
 }
 
-GraphId GPUSession::CompileGraphImpl(KernelGraphPtr graph) {
+GraphId GPUSession::CompileGraphImpl(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   // Prepare ms context info for dump .pb graph
   auto context_ptr = MsContext::GetInstance();
@@ -578,7 +581,7 @@ void GPUSession::UpdateOutputTensors(const VectorRef *outputs,
         MS_EXCEPTION_IF_NULL(node);
         // When the parameter does not have a user in the graph and is used as an output, the device address is null,
         // and there is no need to set the device address for tensor.
-        if (!AnfAlgo::OutputAddrExist(node, output_index, false)) {
+        if (!AnfAlgo::OutputAddrExist(node, output_index, true)) {
           continue;
         }
         auto address = AnfAlgo::GetMutableOutputAddr(node, output_index);
@@ -607,7 +610,7 @@ void GPUSession::UpdateOutputTensors(const VectorRef *outputs,
           auto new_address = std::make_shared<device::gpu::GPUDeviceAddress>(nullptr, address->GetSize());
           AnfAlgo::SetOutputAddr(new_address, output_index, node.get());
           (*new_to_old_device_address)[new_address] = address;
-          if (context::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
+          if (graphkernel::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
             auto runtime_instance =
               device::KernelRuntimeManager::Instance().GetSingleKernelRuntime(kGPUDevice, device_id_);
             MS_EXCEPTION_IF_NULL(runtime_instance);

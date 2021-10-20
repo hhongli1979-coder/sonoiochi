@@ -16,8 +16,6 @@
 #include "minddata/dataset/engine/datasetops/source/mnist_op.h"
 
 #include <fstream>
-#include <iomanip>
-#include <set>
 #include "utils/ms_utils.h"
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/core/tensor_shape.h"
@@ -247,7 +245,7 @@ Status MnistOp::WalkAllFiles() {
   std::sort(label_names_.begin(), label_names_.end());
 
   CHECK_FAIL_RETURN_UNEXPECTED(image_names_.size() == label_names_.size(),
-                               "Invalid data, num of images does not equal to num of labels.");
+                               "Invalid data, num of images is not equal to num of labels.");
 
   return Status::OK();
 }

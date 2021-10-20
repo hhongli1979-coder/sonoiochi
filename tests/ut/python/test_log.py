@@ -54,6 +54,7 @@ def test_log_setlevel():
     from mindspore import log as logger
     # logger_instance = logger._get_logger()
     # del logger_instance
+    _clear_logger(logger)
     loglevel = logger.get_level()
     log_str = 'print debug informations'
     logger.debug("5 test log message debug:%s", log_str)
@@ -210,6 +211,8 @@ def test_log_verify_envconfig():
             logger._verify_config(verify_dict)
         except ValueError as ve:
             print(ve)
+            # avoid c++ glog error causing ut failed
+            os.environ['GLOG_log_dir'] = '/tmp/log/'
             assert True
         except TypeError as te:
             print(te)

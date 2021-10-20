@@ -36,7 +36,7 @@ namespace mindspore {
 namespace lite {
 namespace {
 void InitConverterParameters(const converter::Flags &flag, converter::ConverterParameters *converter_parameters) {
-  MS_ASSERT(converter_parameters);
+  MS_ASSERT(converter_parameters != nullptr);
   converter_parameters->fmk = flag.fmk;
   converter_parameters->model_file = flag.modelFile;
   converter_parameters->weight_file = flag.weightFile;
@@ -82,6 +82,8 @@ schema::MetaGraphT *Converter::Convert(const std::unique_ptr<converter::Flags> &
     MS_LOG(ERROR) << "Input flag is nullptr";
     return nullptr;
   }
+  MS_CHECK_TRUE_MSG(funcgraph_transform_ != nullptr, nullptr, "funcgraph_transform init failed");
+  MS_CHECK_TRUE_MSG(metagraph_transform_ != nullptr, nullptr, "metagraph_transform_ init failed");
 
   // load plugin
   static std::vector<std::shared_ptr<DynamicLibraryLoader>> dl_loaders;
@@ -124,21 +126,18 @@ schema::MetaGraphT *Converter::Convert(const std::unique_ptr<converter::Flags> &
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Transform meta graph failed " << status;
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
+    delete meta_graph;
     return nullptr;
   }
 
-  // set output tensor names to the original names, the output_names is null in nnie converter.
-  auto output_names = ConverterInnerContext::GetInstance()->GetGraphOutputTensorNames();
-  if (output_names.size() > meta_graph->outputIndex.size()) {
-    MS_LOG(ERROR) << "the num of setting output_names is greater than actual, " << output_names.size() << " > "
-                  << meta_graph->outputIndex.size() << ".";
+  status = UpdateGraphOutputName(meta_graph);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "UpdateGraphOutputName failed.";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
+    delete meta_graph;
     return nullptr;
   }
-  for (size_t idx = 0; idx < output_names.size(); idx++) {
-    auto &tensor = meta_graph->allTensors.at(meta_graph->outputIndex.at(idx));
-    tensor->name = output_names.at(idx);
-  }
+
   return meta_graph;
 }
 
