@@ -207,6 +207,7 @@ TEST_F(MindDataTestQueue, TestResize) {
   ASSERT_EQ(3, queue.size());
   // Check false if the resize is smaller than current size
   EXPECT_OK(queue.Resize(2));
+  ASSERT_EQ(2, queue.capacity());
   // Check true if the resize is larger than current size, and capacity is changed
   EXPECT_OK(queue.Resize(12));
   ASSERT_EQ(12, queue.capacity());

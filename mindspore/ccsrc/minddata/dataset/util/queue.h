@@ -160,7 +160,6 @@ class Queue {
     //   extra_arr_.allocate(new_capacity - size());
     // }
     // pop until the new_capacity is full, or there is nothing in the queue
-    int curr_size = static_cast<int>(size());
     for (int i = 0; i<new_capacity; ++i) {
       if (head_ < tail_){
         T temp;
@@ -168,7 +167,8 @@ class Queue {
         queue.push_back(temp);
       } else {
         if (!extra_arr_.empty()) {
-          queue.push_back(extra_arr_[i-curr_size]);
+          queue.push_back(extra_arr_[0]);
+          extra_arr_.erase(extra_arr_.begin());
         } else {
           break;
         }
