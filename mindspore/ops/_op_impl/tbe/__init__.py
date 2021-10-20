@@ -229,6 +229,7 @@ from .lamb_update_with_lr import _lamb_update_with_lr_tbe
 from .rsqrt import _rsqrt_tbe
 from .sigmoid import _sigmoid_tbe
 from .sigmoid_grad import _sigmoid_grad_tbe
+from .sigmoid_grad_ds import _sigmoid_grad_ds_tbe
 from .resize_nearest_neighbor import _resize_nearest_neighbor_tbe
 from .resize_nearest_neighbor_grad import _resize_nearest_neighbor_grad_tbe
 from .pad_d import _pad_d_tbe
