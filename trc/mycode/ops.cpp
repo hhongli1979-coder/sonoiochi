@@ -1,0 +1,60 @@
+#include "ops.hpp"
+
+class InputM : public Module {
+ public:
+  InputM(std::vector<int> dims) : dims_(dims){};
+
+ private:
+  std::vector<int> dims_;
+};
+
+class ConvM : public Module {
+ public:
+  ConvM(std::vector<int> kernel, int channel_out) : kernel_(kernel), channel_out_(channel_out) {}
+
+ private:
+  std::vector<int> kernel_;
+  int channel_out_;
+};
+
+class ReluM : public Module {
+ public:
+  ReluM(float th) : th_(th){};
+
+ private:
+  float th_;
+};
+class LinearM : public Module {
+ public:
+  LinearM(int in, int out) : in_(in), out_(out){};
+
+ private:
+  int in_;
+  int out_;
+};
+
+namespace NN {
+ModuleIns *Input(std::vector<int> dims) {
+  auto i = new InputM(dims);
+  i->set_primitive(OP_INPUT);
+  return i->Init();
+}
+
+ModuleIns *Conv(std::vector<int> kernel, int channel_out) {
+  auto c = new ConvM(kernel, channel_out);
+  c->set_primitive(OP_CONV);
+  return c->Init();
+}
+
+ModuleIns *Relu(float th) {
+  auto r = new ReluM(th);
+  r->set_primitive(OP_RELU);
+  return r->Init();
+}
+
+ModuleIns *Linear(int in, int out) {
+  auto l = new LinearM(in, out);
+  l->set_primitive(OP_LINEAR);
+  return l->Init();
+}
+};  // namespace NN
