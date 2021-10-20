@@ -265,12 +265,8 @@ bool TensorQuantParamsInited(const schema::TensorT &tensor) {
     return false;
   }
 
-  for (auto &quant_param : tensor.quantParams) {
-    if (!quant_param->inited) {
-      return false;
-    }
-  }
-  return true;
+  return !std::any_of(tensor.quantParams.begin(), tensor.quantParams.end(),
+                      [](const std::unique_ptr<schema::QuantParamT> &quant_param) { return !quant_param->inited; });
 }
 
 STATUS CalQuantizationParams(schema::QuantParamT *quantParam, double mMin, double mMax, bool narrowRange, int numBits) {
@@ -527,6 +523,7 @@ SessionModel CreateSessionByFuncGraph(const FuncGraphPtr &func_graph, const conv
   auto meta_graph = Export(func_graph, true, true);
   if (meta_graph == nullptr) {
     MS_LOG(ERROR) << "Export to meta_graph failed";
+    delete meta_graph;
     return sm;
   }
 
@@ -536,6 +533,7 @@ SessionModel CreateSessionByFuncGraph(const FuncGraphPtr &func_graph, const conv
   auto status = fb_transform.Transform(flags);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "FBTransform model failed";
+    delete meta_graph;
     return sm;
   }
   meta_graph->version = Version();
@@ -548,11 +546,13 @@ SessionModel CreateSessionByFuncGraph(const FuncGraphPtr &func_graph, const conv
   auto *content = reinterpret_cast<const char *>(builder.GetBufferPointer());
   if (content == nullptr) {
     MS_LOG(ERROR) << "GetBufferPointer return null";
+    delete meta_graph;
     return sm;
   }
   auto model = lite::Model::Import(content, size);
   if (model == nullptr) {
     MS_LOG(ERROR) << "Import model failed";
+    delete meta_graph;
     return sm;
   }
   Context ctx;

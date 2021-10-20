@@ -79,6 +79,11 @@ void FreeTensors(std::vector<Tensor *> *input_tensors, std::vector<Tensor *> *ou
 
 void ConvertTensorList(MetaGraphT *graph, uint32_t index, bool *convert_succ, std::vector<Tensor *> *lite_tensors) {
   std::unique_ptr<Tensor> lite_tensor = nullptr;
+  if (index >= graph->allTensors.size()) {
+    MS_LOG(ERROR) << "Index out of all tensors's scope.";
+    *convert_succ = false;
+    return;
+  }
   auto &tensorT = graph->allTensors.at(index);
   std::vector<int32_t> tensor_shape{};
   TypeId type = kTypeUnknown;
@@ -134,6 +139,11 @@ void ConvertTensorList(MetaGraphT *graph, uint32_t index, bool *convert_succ, st
 
 void ConvertString(MetaGraphT *graph, uint32_t index, bool *convert_succ, std::vector<Tensor *> *lite_tensors) {
   std::unique_ptr<Tensor> lite_tensor = nullptr;
+  if (index >= graph->allTensors.size()) {
+    MS_LOG(ERROR) << "Index out of all tensors's scope.";
+    *convert_succ = false;
+    return;
+  }
   auto &tensorT = graph->allTensors.at(index);
   auto tensor_shape = tensorT->dims;
   lite_tensor = std::make_unique<Tensor>(

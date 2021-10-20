@@ -26,6 +26,7 @@
 #include "nnacl/op_base.h"
 
 namespace mindspore::lite {
+constexpr size_t kSelectPartNum = 2;
 STATUS SelectPass::Run(mindspore::schema::MetaGraphT *graph) {
   CHECK_NULL_RETURN(graph);
   for (size_t i = 0; i < graph->nodes.size(); i++) {
@@ -54,6 +55,7 @@ STATUS SelectPass::Run(mindspore::schema::MetaGraphT *graph) {
 STATUS SelectPass::RemoveSelectNodes() {
   std::sort(select_indices_.begin(), select_indices_.end(), std::greater<int>());
   for (auto select_indice : select_indices_) {
+    MS_CHECK_GT(graph->nodes.size(), select_indice, RET_ERROR)
     auto &node = graph_->nodes.at(select_indice);
     if (node->primitive->value.type != PrimitiveType_Select) {
       MS_LOG(ERROR) << "node " << node->name << " is not a select node";
@@ -171,18 +173,18 @@ std::unique_ptr<CNodeT> CreateSwitchCNode(const schema::CNodeT &select_node, int
   // select op will duplicate inputs
   if (part_id == 0) {
     first_iter = select_node.inputIndex.begin() + 1;
-    last_iter = select_node.inputIndex.begin() + 1 + (select_node.inputIndex.size() - 1) / 2;
+    last_iter = select_node.inputIndex.begin() + 1 + (select_node.inputIndex.size() - 1) / kSelectPartNum;
   } else {
-    first_iter = select_node.inputIndex.begin() + 1 + (select_node.inputIndex.size() - 1) / 2;
+    first_iter = select_node.inputIndex.begin() + 1 + (select_node.inputIndex.size() - 1) / kSelectPartNum;
     last_iter = select_node.inputIndex.end();
   }
   std::vector<int> part_input_index(first_iter, last_iter);
   switch_node->inputIndex.insert(switch_node->inputIndex.end(), part_input_index.begin(), part_input_index.end());
   // select op will duplicate inputs
-  MS_CHECK_FALSE_MSG(INT_MUL_OVERFLOW_THRESHOLD((part_input_index.size()), static_cast<size_t>(2), SIZE_MAX), nullptr,
+  MS_CHECK_FALSE_MSG(INT_MUL_OVERFLOW_THRESHOLD((part_input_index.size()), kSelectPartNum, SIZE_MAX), nullptr,
                      "int mul overflow");
-  std::vector<std::unique_ptr<TensorT>> switch_output_tensors1(part_input_index.size() * 2);
-  switch_output_indexes->resize(part_input_index.size() * 2);
+  std::vector<std::unique_ptr<TensorT>> switch_output_tensors1(part_input_index.size() * kSelectPartNum);
+  switch_output_indexes->resize(part_input_index.size() * kSelectPartNum);
   size_t i = 0;
   for (const auto &input_index : part_input_index) {
     auto &switch_in_tensor = graph->allTensors.at(input_index);

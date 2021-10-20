@@ -128,7 +128,6 @@ STATUS DTypeTransPass::DoModelOutputDTypeTrans(schema::MetaGraphT *graph) {
     int32_t tensor_data_type = this->output_data_dtype;
     for (auto iter = graph->nodes.begin(); iter != graph->nodes.end(); iter++) {
       auto node_name = (*iter)->name;
-      MS_ASSERT(node != nullptr);
       for (size_t outputIndexIdx = 0; outputIndexIdx < (*iter)->outputIndex.size(); outputIndexIdx++) {
         if ((*iter)->outputIndex.at(outputIndexIdx) == graph_out_idx) {
           // insert transNode
@@ -154,6 +153,7 @@ STATUS DTypeTransPass::InsetDTypeTransNodeForWrongDtypeQuantOp(schema::MetaGraph
   auto status = RET_OK;
   // insert fp32/uint8 to int8 before
   for (size_t i = 0; i < (**iter)->inputIndex.size(); i++) {
+    MS_CHECK_GT(graph->allTensors.size(), (**iter)->inputIndex.at(i), RET_ERROR)
     auto &pre_tensor = graph->allTensors.at((**iter)->inputIndex.at(i));
     // insert quant cast op for tensor which should be int8
     if ((pre_tensor->dataType == kNumberTypeFloat32 || pre_tensor->dataType == kNumberTypeUInt8) &&
@@ -172,6 +172,7 @@ STATUS DTypeTransPass::InsetDTypeTransNodeForWrongDtypeQuantOp(schema::MetaGraph
 
   // insert int8 to fp32/uint8 after
   for (size_t i = 0; i < (**iter)->outputIndex.size(); i++) {
+    MS_CHECK_GT(graph->allTensors.size(), (**iter)->outputIndex.at(i), RET_ERROR)
     auto &post_tensor = graph->allTensors.at((**iter)->outputIndex.at(i));
     // insert quant cast op for tensor which should be int8
     // e.g: reshape's shape tensor don't need insert quant op so its quant param isn't inited
@@ -192,6 +193,7 @@ STATUS DTypeTransPass::InsetDTypeTransNodeForUnsupportedInt8Op(schema::MetaGraph
   auto status = RET_OK;
   // insert int8 to fp32 before
   for (size_t i = 0; i < (**iter)->inputIndex.size(); i++) {
+    MS_CHECK_GT(graph->allTensors.size(), (**iter)->inputIndex.at(i), RET_ERROR)
     auto &pre_tensor = graph->allTensors.at((**iter)->inputIndex.at(i));
     if (pre_tensor->dataType == kNumberTypeInt8 && quant::TensorQuantParamsInited(*pre_tensor)) {
       *iter = InsertDTypeTransNode(graph, *iter, kBefore, i, kNumberTypeInt8, kNumberTypeFloat32, &status);
@@ -204,6 +206,7 @@ STATUS DTypeTransPass::InsetDTypeTransNodeForUnsupportedInt8Op(schema::MetaGraph
 
   // insert fp32 to int8 after
   for (size_t i = 0; i < (**iter)->outputIndex.size(); i++) {
+    MS_CHECK_GT(graph->allTensors.size(), (**iter)->outputIndex.at(i), RET_ERROR)
     auto &post_tensor = graph->allTensors.at((**iter)->outputIndex.at(i));
     if (post_tensor->dataType == kNumberTypeInt8 && quant::TensorQuantParamsInited(*post_tensor)) {
       *iter = InsertDTypeTransNode(graph, *iter, kAfter, i, kNumberTypeInt8, kNumberTypeFloat32, &status);
