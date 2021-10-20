@@ -26,11 +26,11 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameSigmoidGrad = "SigmoidGrad";
-class MS_CORE_API SigmoidGrad : public PrimitiveC{
- public:
-  SigmoidGrad() : PrimitiveC(kNameSigmoidGrad){ InitIOName({"input" },{"output"}); }
-  ~SigmoidGrad() = default;
-  MS_DECLARE_PARENT(SigmoidGrad, PrimitiveC)
+class SigmoidGrad : public PrimitiveC{
+    public:
+        SigmoidGrad() : PrimitiveC(kNameSigmoidGrad){ InitIOName({"input" },{"output"}); }
+        ~SigmoidGrad() = default;
+        MS_DECLARE_PARENT(SigmoidGrad, PrimitiveC)
 };
 } // namespace ops
 } // namespace mindspore

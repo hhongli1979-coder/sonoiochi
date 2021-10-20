@@ -27,17 +27,16 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr SigmoidGradInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args){
+abstract::ShapePtr sigmoid_grad_infershape(const PrimitivePtr &primitive,
+                                           const std::vector<AbstractBasePtr> &input_args){
     MS_EXCEPTION_IF_NULL(primitive);
     auto prim_name = primitive->name();
     const int64_t input_num = 2;
-    (void)CheckAndConvertUtils::CheckInteger("input number",SizeToLong(input_args.size()), kEqual, input_num, prim_name);
+    (void)CheckAndConvertUtils::CheckInteger("input number",SizeToLong(input_args.size()),
+                                             kEqual, input_num, prim_name);
     for (const auto &item : input_args) {
         MS_EXCEPTION_IF_NULL(item);
     }
-//    auto y = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
-//    auto dy = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 1);
-//    (void)abstract::CheckShapeSame(prim_name, y, dy);
     auto x = input_args[0]->BuildShape();
     MS_EXCEPTION_IF_NULL(x);
     auto shape_element = x->cast<abstract::ShapePtr>();
@@ -45,11 +44,13 @@ abstract::ShapePtr SigmoidGradInferShape(const PrimitivePtr &primitive, const st
     return shape_element;
 }
 
-TypePtr SigmoidGradInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args){
+TypePtr sigmoid_grad_infertype(const PrimitivePtr &prim,
+                               const std::vector<AbstractBasePtr> &input_args){
     MS_EXCEPTION_IF_NULL(prim);
     auto prim_name = prim->name();
     const int64_t input_num = 2;
-    (void)CheckAndConvertUtils::CheckInteger("input number",SizeToLong(input_args.size()), kEqual, input_num, prim_name);
+    (void)CheckAndConvertUtils::CheckInteger("input number",SizeToLong(input_args.size()),
+                                             kEqual, input_num, prim_name);
     MS_EXCEPTION_IF_NULL(input_args[0]);
     auto y = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
     auto dy = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 1);
@@ -61,13 +62,13 @@ TypePtr SigmoidGradInferType(const PrimitivePtr &prim, const std::vector<Abstrac
     return x_type;
 }
 } // namespace
-AbstractBasePtr SigmoidGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                 const std::vector<AbstractBasePtr> &input_args) {
+AbstractBasePtr sigmoid_grad_infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                   const std::vector<AbstractBasePtr> &input_args) {
     MS_EXCEPTION_IF_NULL(primitive);
-    auto shape = SigmoidGradInferShape(primitive, input_args);
-    auto type = SigmoidGradInferType(primitive, input_args);
+    auto shape = sigmoid_grad_infershape(primitive, input_args);
+    auto type = sigmoid_grad_infertype(primitive, input_args);
     return abstract::MakeAbstract(shape, type);
 }
-REGISTER_PRIMITIVE_EVAL_IMPL(SigmoidGrad, prim::kPrimSigmoidGrad, SigmoidGradInfer, nullptr, true);
+REGISTER_PRIMITIVE_EVAL_IMPL(SigmoidGrad, prim::kPrimSigmoidGrad, sigmoid_grad_infer, nullptr, true);
 } // namespace ops
 } // namespace mindspore
