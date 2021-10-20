@@ -189,7 +189,7 @@ std::vector<CNodePtr> CreateSplitNodes(const FuncGraphPtr &graph, const CNodePtr
 
       auto shape_top_corner(shapes_w);
       for (size_t i = 0; i < shape_top_corner.size(); ++i) {
-        shape_top_corner[i][kHDim] = shapes_h[i][kHDim];
+        shape_top_corner[i][kHDim] = shapes_h[0][kHDim];
       }
       std::vector<TypeId> dtypes_w(num_split_w, dtype);
       AnfAlgo::SetOutputInferTypeAndShape(dtypes_w, shape_top_corner, split_v_corner_top.get());
@@ -216,7 +216,7 @@ std::vector<CNodePtr> CreateSplitNodes(const FuncGraphPtr &graph, const CNodePtr
 
       auto shape_bottom_corner(shapes_w);
       for (size_t i = 0; i < shape_bottom_corner.size(); ++i) {
-        shape_bottom_corner[i][kHDim] = shapes_h[i][kHDim];
+        shape_bottom_corner[i][kHDim] = shapes_h[shapes_h.size()-1][kHDim];
       }
       std::vector<TypeId> dtypes_w(num_split_w, dtype);
       AnfAlgo::SetOutputInferTypeAndShape(dtypes_w, shape_bottom_corner, split_v_corner_bottom.get());
