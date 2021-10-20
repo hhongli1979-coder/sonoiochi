@@ -473,7 +473,7 @@ CNodePtr CreateConcatNode(const FuncGraphPtr &graph, const CNodePtr &neighbor_ex
 
     std::vector<AnfNodePtr> concat_input_all = {NewValueNode(std::make_shared<Primitive>(kConcatOpName))};
     std::vector<size_t> shape_all = single_shape;
-    int64_t input_nums_all = 1;
+    int64_t input_nums_all = 0;
     // left concat
     if (is_left) {
       std::vector<AnfNodePtr> concat_input_left = {NewValueNode(std::make_shared<Primitive>(kConcatOpName))};
