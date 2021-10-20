@@ -1260,6 +1260,10 @@ bool DebugServices::IsWatchPointNodeInput(const std::string &w_name, const CNode
 
 std::vector<std::shared_ptr<TensorData>> DebugServices::GetTensor() const { return tensor_loader_->GetTensor(); }
 
+std::shared_ptr<TensorData> DebugServices::GetTensor(const std::string &tensor_name) const { 
+  return tensor_loader_->GetTensor(tensor_name);
+}
+
 void DebugServices::EmptyCurrentTensor() { tensor_loader_->EmptyCurrentTensor(); }
 
 #ifdef ONLINE_DBG_MODE

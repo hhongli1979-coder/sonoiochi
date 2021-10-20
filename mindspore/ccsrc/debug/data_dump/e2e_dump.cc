@@ -29,6 +29,7 @@
 #include "runtime/device/kernel_runtime_manager.h"
 #include "utils/config_manager.h"
 #include "utils/file_utils.h"
+#include "debug/data_dump/npy_header.h"
 #ifdef ENABLE_DEBUGGER
 #include "debug/debug_services.h"
 #include "debug/tensor_load.h"
@@ -36,6 +37,103 @@
 #endif
 
 namespace mindspore {
+const std::string E2eDump::TensorStatDump::kNpyTypeDescr = CalculateNpyTypeDescr();
+
+std::string E2eDump::TensorStatDump::CalculateNpyTypeDescr() {
+  std::ostringstream ss;
+  ss << "[('tensor_name', '<U" << kNameSize << "'), ";
+  ss << "('shape', '<U" << kShapeSize << "'), ";
+  ss << "('data_size', " << GetTypeDescrStrFromTypeId(kNumberTypeUInt64) << "), ";
+  ss << "('dtype', " << GetTypeDescrStrFromTypeId(kNumberTypeInt32) << "), ";
+  ss << "('is_bool', " << GetTypeDescrStrFromTypeId(kNumberTypeBool) << "), ";
+  ss << "('max_value', " << GetTypeDescrStrFromTypeId(kNumberTypeFloat64) << "), ";
+  ss << "('min_value', " << GetTypeDescrStrFromTypeId(kNumberTypeFloat64) << "), ";
+  ss << "('avg_value', " << GetTypeDescrStrFromTypeId(kNumberTypeFloat64) << "), ";
+  ss << "('count', " << GetTypeDescrStrFromTypeId(kNumberTypeInt32) << "), ";
+  ss << "('neg_zero_count', " << GetTypeDescrStrFromTypeId(kNumberTypeInt32) << "), ";
+  ss << "('pos_zero_count', " << GetTypeDescrStrFromTypeId(kNumberTypeInt32) << "), ";
+  ss << "('nan_count', " << GetTypeDescrStrFromTypeId(kNumberTypeInt32) << "), ";
+  ss << "('neg_inf_count', " << GetTypeDescrStrFromTypeId(kNumberTypeInt32) << "), ";
+  ss << "('pos_inf_count', " << GetTypeDescrStrFromTypeId(kNumberTypeInt32) << "), ";
+  ss << "('zero_count', " << GetTypeDescrStrFromTypeId(kNumberTypeInt32) << ")";
+  ss << "]";
+  return ss.str();
+}
+
+void E2eDump::TensorStatDump::AddToBuffer(const std::string &name, const DebugServices::TensorStat &stat) {
+  if (name.size() > kNameSize) {
+    MS_LOG(WARNING) << "Tensor name is too long, skipping dump";
+    return;
+  }
+  tensor_stat_buffer_.push_back(std::make_pair(name, stat));
+}
+
+void E2eDump::TensorStatDump::FlushBuffer(uint32_t graph_id, uint32_t rank_id) {
+  MS_LOG(INFO) << "Flushing tensor statistics to file";
+  std::string filename = GenerateDumpPath(graph_id, rank_id) + "/statistic";
+  auto file_path = Common::CreatePrefixPath(filename + ".npy");
+  if (!file_path.has_value()) {
+    MS_LOG(ERROR) << "CreatePrefixPath failed.";
+    return;
+  }
+  const std::string file_path_str = file_path.value();
+  ChangeFileMode(file_path_str, S_IWUSR);
+  std::ofstream fd(file_path_str, std::ios::out | std::ios::trunc | std::ios::binary);
+  if (!fd.is_open()) {
+    MS_LOG(EXCEPTION) << "Open file " << file_path_str << " failed." << ErrnoToString(errno);
+  }
+  std::ostringstream ss;
+  ss << "{'descr': " << kNpyTypeDescr << ", "
+    << "'fortran_order': False, "
+    << "'shape': (" << tensor_stat_buffer_.size() << ",), }";
+  std::string npy_header = GenerateNpyHeader(ss.str());
+
+  fd << npy_header;
+  for (auto pair: tensor_stat_buffer_) {
+    DebugServices::TensorStat stat = pair.second;
+    std::ostringstream shape;
+    shape << "(";
+    for (auto x : stat.shape) {
+      shape << x << ",";
+    }
+    shape << ")";
+    std::string shape_str = shape.str();
+    if (shape_str.size() > kShapeSize) {
+      MS_LOG(WARNING) << "Tensor shape is too big, setting it to empty";
+      shape_str = "";
+    }
+    std::string name_padding(kNameSize - pair.first.size(), '\0');
+    pair.first.append(name_padding);
+    std::u32string name_32 (pair.first.begin(), pair.first.end());
+    std::string shape_padding(kShapeSize - shape_str.size(), '\0');
+    shape_str.append(shape_padding);
+    std::u32string shape_32 (shape_str.begin(), shape_str.end());
+    fd.write(reinterpret_cast<const char *>(name_32.c_str()), kNameSize * 4);
+    fd.write(reinterpret_cast<const char *>(shape_32.c_str()), kShapeSize * 4);
+    fd.write(reinterpret_cast<const char *>(&stat.data_size), sizeof(stat.data_size));
+    fd.write(reinterpret_cast<const char *>(&stat.dtype), sizeof(stat.dtype));
+    fd.write(reinterpret_cast<const char *>(&stat.is_bool), sizeof(stat.is_bool));
+    fd.write(reinterpret_cast<const char *>(&stat.max_value), sizeof(stat.max_value));
+    fd.write(reinterpret_cast<const char *>(&stat.min_value), sizeof(stat.min_value));
+    fd.write(reinterpret_cast<const char *>(&stat.avg_value), sizeof(stat.avg_value));
+    fd.write(reinterpret_cast<const char *>(&stat.count), sizeof(stat.count));
+    fd.write(reinterpret_cast<const char *>(&stat.neg_zero_count), sizeof(stat.neg_zero_count));
+    fd.write(reinterpret_cast<const char *>(&stat.pos_zero_count), sizeof(stat.pos_zero_count));
+    fd.write(reinterpret_cast<const char *>(&stat.nan_count), sizeof(stat.nan_count));
+    fd.write(reinterpret_cast<const char *>(&stat.neg_inf_count), sizeof(stat.neg_inf_count));
+    fd.write(reinterpret_cast<const char *>(&stat.pos_inf_count), sizeof(stat.pos_inf_count));
+    fd.write(reinterpret_cast<const char *>(&stat.zero_count), sizeof(stat.zero_count));
+    if (fd.bad()) {
+      fd.close();
+      MS_LOG(EXCEPTION) << "Write mem to file " << file_path_str << " failed.";
+    }
+  }
+  fd.close();
+  ChangeFileMode(file_path_str, S_IRUSR);
+  tensor_stat_buffer_.clear();
+  MS_LOG(INFO) << "Flushed statistic dump";
+}
+  
 bool E2eDump::IsDeviceTargetGPU() {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
@@ -55,6 +153,15 @@ void E2eDump::DumpGPUMemToFile(const std::string &file_path, const std::string &
     MS_LOG(ERROR) << "DumpTensorToFile Failed: flag:" << trans_flag << ", path:" << file_path
                   << ", host_format:" << format;
   }
+#endif
+}
+
+void E2eDump::BufferGPUTensorStatistics(const std::string &file_name, const std::string &original_kernel_name,
+                                        size_t slot, const Debugger *debugger) {
+#ifdef ENABLE_DEBUGGER
+  std::string tensor_loader_name = original_kernel_name + ":" + std::to_string(slot);
+  DebugServices::TensorStat stat = debugger->GetTensorStatistics(tensor_loader_name);
+  TensorStatDump::GetInstance().AddToBuffer(file_name, stat);
 #endif
 }
 
@@ -113,12 +220,17 @@ void E2eDump::DumpOutputImpl(const CNodePtr &node, bool trans_flag, const std::s
     uint32_t task_id = 0;
     uint32_t stream_id = 0;
     uint64_t timestamp = GetTimeStamp();
-    std::string file_path = dump_path + '/' + op_type + '.' + op_name + '.' + std::to_string(task_id) + '.' +
+    std::string file_name = op_type + '.' + op_name + '.' + std::to_string(task_id) + '.' +
                             std::to_string(stream_id) + '.' + std::to_string(timestamp) + ".output." +
                             std::to_string(j);
+    std::string file_path = dump_path + '/' + file_name;
     if (IsDeviceTargetGPU()) {
-      DumpGPUMemToFile(file_path, GetKernelNodeName(node), *addr, int_shapes, type, device_type, trans_flag, j,
-                       debugger);
+      if (DumpJsonParser::GetInstance().IsStatisticDump()) {
+        BufferGPUTensorStatistics(file_name, GetKernelNodeName(node), j, debugger);
+      } else {
+        DumpGPUMemToFile(file_path, GetKernelNodeName(node), *addr, int_shapes, type, device_type, trans_flag, j,
+                        debugger);
+      }
     } else {
       DumpMemToFile(file_path, *addr, int_shapes, type, trans_flag);
     }
@@ -192,11 +304,16 @@ void E2eDump::DumpInputImpl(const CNodePtr &node, bool trans_flag, const std::st
     uint64_t timestamp = GetTimeStamp();
     uint32_t task_id = 0;
     uint32_t stream_id = 0;
-    std::string file_path = dump_path + '/' + op_type + '.' + op_name + '.' + std::to_string(task_id) + '.' +
-                            std::to_string(stream_id) + '.' + std::to_string(timestamp) + ".input." + std::to_string(j);
+    std::string file_name = op_type + '.' + op_name + '.' + std::to_string(task_id) + '.' + std::to_string(stream_id) + 
+                                        '.' + std::to_string(timestamp) + ".input." + std::to_string(j);
+    std::string file_path = dump_path + '/' + file_name;
     MS_EXCEPTION_IF_NULL(addr);
     if (IsDeviceTargetGPU()) {
-      DumpGPUMemToFile(file_path, tensor_name, *addr, int_shapes, type, device_type, trans_flag, slot, debugger);
+      if (DumpJsonParser::GetInstance().IsStatisticDump()) {
+        BufferGPUTensorStatistics(file_name, tensor_name, slot, debugger);
+      } else {
+        DumpGPUMemToFile(file_path, tensor_name, *addr, int_shapes, type, device_type, trans_flag, slot, debugger);
+      }
     } else {
       DumpMemToFile(file_path, *addr, int_shapes, type, trans_flag);
     }
@@ -239,10 +356,15 @@ void E2eDump::DumpSingleAnfNode(const AnfNodePtr &anf_node, const size_t output_
   uint64_t timestamp = GetTimeStamp();
   uint32_t task_id = 0;
   uint32_t stream_id = 0;
-  std::string file_path = dump_path + "/Parameter." + dump_name + '.' + std::to_string(task_id) + '.' +
+  std::string file_name = "Parameter." + dump_name + '.' + std::to_string(task_id) + '.' +
                           std::to_string(stream_id) + '.' + std::to_string(timestamp) + ".output.0";
+  std::string file_path = dump_path + "/" + file_name;
   if (IsDeviceTargetGPU()) {
-    DumpGPUMemToFile(file_path, node_name, *addr, int_shapes, type, device_type, trans_flag, 0, debugger);
+    if (dump_json_parser.IsStatisticDump()) {
+      BufferGPUTensorStatistics(file_name, node_name, 0, debugger);
+    } else {
+      DumpGPUMemToFile(file_path, node_name, *addr, int_shapes, type, device_type, trans_flag, 0, debugger);
+    }
   } else {
     DumpMemToFile(file_path, *addr, int_shapes, type, trans_flag);
   }

@@ -388,11 +388,17 @@ uint32_t Debugger::GetRankID() {
   return rank_id;
 }
 
+DebugServices::TensorStat Debugger::GetTensorStatistics(const std::string &tensor_name) const {
+  std::shared_ptr<TensorData> tensor_data = debug_services_->GetTensor(tensor_name);
+  return DebugServices::GetTensorStatistics(tensor_data);
+}
+
 void Debugger::Dump(const KernelGraphPtr &kernel_graph) const {
   uint32_t rank_id = GetRankID();
   if (debugger_ && debugger_->DebuggerBackendEnabled()) {
     MS_EXCEPTION_IF_NULL(kernel_graph);
     (void)E2eDump::DumpParametersAndConstData(kernel_graph.get(), rank_id, debugger_.get());
+    E2eDump::TensorStatDump::GetInstance().FlushBuffer(kernel_graph.get()->graph_id(), rank_id);
   } else {
     DumpJsonParser::GetInstance().UpdateDumpIter();
   }

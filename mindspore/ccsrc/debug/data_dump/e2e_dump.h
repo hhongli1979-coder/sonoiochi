@@ -22,10 +22,12 @@
 #include <map>
 #include <string>
 
+#include "utils/ms_utils.h"
 #include "backend/session/kernel_graph.h"
 #include "runtime/device/device_address.h"
 #include "debug/data_dump/dump_json_parser.h"
 #include "debug/data_dump/dump_utils.h"
+#include "debug/debug_services.h"
 
 #ifndef ENABLE_DEBUGGER
 class Debugger;
@@ -61,6 +63,30 @@ class E2eDump {
 
   static bool DeleteDirContents(const std::string &dir_path);
 
+  class TensorStatDump {
+   public:
+    static TensorStatDump &GetInstance() {
+      static TensorStatDump instance;
+      return instance;
+    }
+
+   private:
+    static const int kNameSize = 80;
+    static const int kShapeSize = 30;
+    static const std::string kNpyTypeDescr;
+    std::vector<std::pair<std::string, DebugServices::TensorStat>> tensor_stat_buffer_;
+
+    static std::string CalculateNpyTypeDescr();
+   public:
+    TensorStatDump() = default;
+    ~TensorStatDump() = default;
+    DISABLE_COPY_AND_ASSIGN(TensorStatDump)
+    
+    void AddToBuffer(const std::string &name, const DebugServices::TensorStat &stat);
+    void FlushBuffer(uint32_t graph_id, uint32_t rank_id);
+    char *GenerateNpyContent();
+  };
+
  private:
   static void DumpOutput(const session::KernelGraph *graph, const std::string &dump_path, const Debugger *debugger);
 
@@ -77,6 +103,10 @@ class E2eDump {
                                const device::DeviceAddress &addr, const ShapeVector &int_shapes,
                                const TypeId &host_type, const TypeId &device_type, bool trans_flag, size_t slot,
                                const Debugger *debugger);
+
+  static void BufferGPUTensorStatistics(const std::string &file_path, const std::string &original_kernel_name,
+                                        size_t slot, const Debugger *debugger);
+
   static bool IsDeviceTargetGPU();
   static void DumpSingleAnfNode(const AnfNodePtr &anf_node, const size_t output_index, const std::string &dump_path,
                                 bool trans_flag, std::map<std::string, size_t> *const_map, const Debugger *debugger);
