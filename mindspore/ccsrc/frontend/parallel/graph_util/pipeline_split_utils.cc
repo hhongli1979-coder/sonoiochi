@@ -18,6 +18,7 @@
 #include <memory>
 #include <list>
 #include <set>
+#include <queue>
 #include <algorithm>
 #include "frontend/parallel/graph_util/pipeline_split_utils.h"
 #include "frontend/parallel/graph_util/generate_graph.h"
@@ -199,6 +200,37 @@ void HandleReceiveParam(const FuncGraphPtr &root, const std::vector<AnfNodePtr> 
   }
 }
 
+// For MicroStepAllGather->MirrorMicro-> load
+//                                    -> load
+AnfNodeIndexSet FindNextNode(std::pair<AnfNodePtr, int> &node_ptr,
+                             NodeUsersMap &node_users_map) {
+  AnfNodeIndexSet to_be_visited_set;
+  if (!IsPrimitiveCNode(node_ptr.first, prim::kPrimMirrorMicroStep) &&
+      !IsPrimitiveCNode(node_ptr.first, prim::kPrimMicroStepAllGather)) {
+    to_be_visited_set.add(std::move(node_ptr));
+    return to_be_visited_set;
+  }
+  auto node_set = node_users_map[node_ptr.first];
+  std::queue<std::pair<std::shared_ptr<AnfNode>, int>> visited;
+  for (auto &node_user : node_set) {
+    visited.push(node_user);
+  }
+  while (visited.size()>=1) {
+    auto node = visited.front();
+    visited.pop();
+    if (!IsPrimitiveCNode(node.first, prim::kPrimMirrorMicroStep) &&
+        !IsPrimitiveCNode(node.first, prim::kPrimMicroStepAllGather)) {
+      to_be_visited_set.add(std::move(node));
+    } else {
+      auto next_node_set = node_users_map[node.first];
+      for (auto &node_user : next_node_set) {
+        visited.push(node_user);
+      }
+    }
+  }
+  return to_be_visited_set;
+}
+
 void AddVirtualAssignAdd(const FuncGraphPtr &root) {
   auto parameters = root->parameters();
   auto node_users_map = root->manager()->node_users();
@@ -210,19 +242,14 @@ void AddVirtualAssignAdd(const FuncGraphPtr &root) {
     }
     auto node_users = node_users_map[parameter];
     for (auto &temp_user : node_users) {
-      auto temp_node = temp_user.first;
       // Micro virtual operator might be inserted after cast
-      if (IsPrimitiveCNode(temp_node, prim::kPrimCast)) {
-        temp_node = node_users_map[temp_node].begin()->first;
+      auto temp_node = temp_user;
+      if (IsPrimitiveCNode(temp_node.first, prim::kPrimCast)) {
+        temp_node = *node_users_map[temp_node.first].begin();
       }
-      if (IsPrimitiveCNode(temp_node, prim::kPrimMirrorMicroStep) ||
-          IsPrimitiveCNode(temp_node, prim::kPrimMicroStepAllGather)) {
-        auto node_set = node_users_map[temp_node];
-        for (auto &node_user : node_set) {
-          InsertVirtualAssignAdd(node_user, root->manager(), accu_parameter);
-        }
-      } else {
-        InsertVirtualAssignAdd(temp_user, root->manager(), accu_parameter);
+      auto node_set = FindNextNode(temp_node, node_users_map);
+      for (auto &node_user : node_set) {
+        InsertVirtualAssignAdd(node_user, root->manager(), accu_parameter);
       }
     }
   }
