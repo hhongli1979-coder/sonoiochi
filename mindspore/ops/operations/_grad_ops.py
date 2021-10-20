@@ -2286,3 +2286,20 @@ class HShrinkGrad(Primitive):
         if lambd < 0.0:
             lambd = 0.0
             self.add_prim_attr('lambd', lambd)
+
+class AddcdivGrad(PrimitiveWithInfer):
+    """Computes gradient for Addcdiv."""
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Addcdiv"""
+
+    def infer_shape(self, input_data_shape, input_y_shape):
+        validator.check("input_data_shape", input_data_shape, "input_y_shape", input_y_shape, Rel.EQ, self.name)
+        return input_data_shape
+
+    def infer_type(self, input_data_dtype, input_x_dtype, input_y_dtype, value_dtype, dout_dtype):
+        args = {"input_data": input_data_dtype, "input_x": input_x_dtype, "input_y":input_y_dtype,  "dout":dout_dtype}
+        validator.check_tensors_dtypes_same_and_valid(args, [mstype.float16, mstype.float32], self.name)
+        validator.check_tensors_dtypes_same_and_valid(value_dtype, [mstype.float16, mstype.float32, mstype.int32], self.name)
+        return input_data_dtype, input_x_dtype, input_y_dtype, value_dtype, dout_dtype

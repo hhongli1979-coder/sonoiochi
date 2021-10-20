@@ -5598,3 +5598,45 @@ class Trunc(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize Trunc"""
+
+
+class Addcdiv(Primitive):
+    """
+    Performs the element-wise division of tensor1 by tensor2, multiply the result by the scalar value and add it to input.
+    torch.addcdiv(input, tensor1, tensor2, *, value=1, out=None) → Tensor
+
+    Inputs:
+        The shapes of input, tensor1, and tensor2 must be broadcastable.
+        For inputs of type FloatTensor or DoubleTensor, value must be a real number, otherwise an integer.
+        input_data (Tensor) – the tensor to be added
+        input_x (Tensor) – the numerator tensor
+        input_y (Tensor) – the denominator tensor
+        value (Number) – multiplier for \text{tensor1} / \text{tensor2}tensor1/tensor2
+        output (Tensor, optional) – the output tensor.
+
+
+    Outputs:
+        Tensor, the same shape and data type as the input.
+
+    Raises:
+        TypeError: If `input_x` is not a Tensor.
+
+    Supported Platforms:
+        "Ascend","CPU"
+
+    Examples:
+        >>> t = torch.randn(1, 3)
+        >>> t1 = torch.randn(3, 1)
+        >>> t2 = torch.randn(1, 3)
+        >>> torch.addcdiv(t, t1, t2, value)
+        tensor([[-0.2312, -3.6496,  0.1312],
+                [-1.0428,  3.4292, -0.1030],
+                [-0.5369, -0.9829,  0.0430], 0.1])
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Addcdiv"""
+        self.init_prim_io_names(
+            inputs=['input_data', 'input_x', 'input_y', 'value'],
+            outputs=['output'])
