@@ -268,6 +268,7 @@ from .extract_image_patches import _extract_image_patches_tbe
 from .sort import _sort_tbe
 from .floor import _floor_tbe
 from .ceil import _ceil_tbe
+from .ceil_ds import _ceil_ds_tbe
 from .log1p import _log1p_tbe
 from .resize_bilinear import _resize_bilinear_tbe
 from .resize_bilinear_grad import _resize_bilinear_grad_tbe
