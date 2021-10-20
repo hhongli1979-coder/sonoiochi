@@ -24,7 +24,7 @@ abstract::ShapePtr BroadcastToInferShape(const PrimitivePtr &primitive,
                                          const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
+  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
   auto value_ptr = primitive->GetAttr(kShape);
   auto input_x = GetValue<std::vector<int64_t>>(value_ptr);
   CheckAndConvertUtils::Check("x shape", SizeToLong(x_shape.size()), kLessEqual, "input_x", SizeToLong(input_x.size()),
@@ -50,15 +50,33 @@ abstract::ShapePtr BroadcastToInferShape(const PrimitivePtr &primitive,
       }
     }
   }
+  //
+  auto shape_ptr = CheckAndConvertUtils::GetTensorInputShape("BroadcastTo", input_args, 0);
   auto x_shape_ptr = std::make_shared<abstract::Shape>(input_x);
   (void)primitive->AddAttr("shape", MakeValue(input_x));
-  for (size_t i = 0; i < x_shape.size(); i++) {
-    if (input_x[i + outer_dim_offset] != x_shape[i] && x_shape[i] != 1) {
-      MS_EXCEPTION(ValueError) << "Not support shapes for broadcast, x_shape: "
-                               << input_args[0]->BuildShape()->ToString()
-                               << ", target shape: " << x_shape_ptr->ToString();
-    }
+  ShapeVector x_shape=x_shape[kShape];
+  ShapeVector x_min_shape=x_shape[kMinshape];
+  ShapeVector x_max_shape=x_shape[kMaxshape];
+  if(shape_ptr->IsDynamic()){
+    if(x_min_shape<1||x_min_shape>x_shape[0]||x_max_shape<1||x_max_shape>x_shape[0])
+        MS_EXCEPTION(ValueError) << "Not support shapes for broadcast";
+    for (size_t i = 0; i < x_shape.size(); i++) {
+        if (input_x[i + outer_dim_offset] != x_shape[i] && x_shape[i] != 1) {
+          MS_EXCEPTION(ValueError) << "Not support shapes for broadcast, x_shape: "
+                                   << input_args[0]->BuildShape()->ToString()
+                                   << ", target shape: " << x_shape_ptr->ToString();
+        }
+      }
+  }else{
+    for (size_t i = 0; i < x_shape.size(); i++) {
+        if (input_x[i + outer_dim_offset] != x_shape[i] && x_shape[i] != 1) {
+          MS_EXCEPTION(ValueError) << "Not support shapes for broadcast, x_shape: "
+                                   << input_args[0]->BuildShape()->ToString()
+                                   << ", target shape: " << x_shape_ptr->ToString();
+        }
+      }
   }
+
   return x_shape_ptr;
 }
 
