@@ -628,8 +628,7 @@ def max(x, axis=None, keepdims=False, initial=None, where=True): # pylint: disab
         >>> print(output)
         3.0
     """
-    return compile_utils.reduce_(x, P.ReduceMax(keepdims), cmp_fn=F.maximum,
-                                 axis=axis, keepdims=keepdims, initial=initial, where=where)
+    return compile_utils.reduce_(x, P.ReduceMax(keepdims), cmp_fn=F.maximum, axis=axis, initial=initial, where=where)
 
 
 def min(x, axis=None, keepdims=False, initial=None, where=True): # pylint: disable=redefined-builtin
@@ -673,8 +672,7 @@ def min(x, axis=None, keepdims=False, initial=None, where=True): # pylint: disab
         >>> print(output)
         0.0
     """
-    return compile_utils.reduce_(x, P.ReduceMin(keepdims), cmp_fn=F.minimum,
-                                 axis=axis, keepdims=keepdims, initial=initial, where=where)
+    return compile_utils.reduce_(x, P.ReduceMin(keepdims), cmp_fn=F.minimum, axis=axis, initial=initial, where=where)
 
 
 def resize(x, *new_shape):
@@ -1522,6 +1520,7 @@ def while_cond(x):
 
 @constexpr
 def empty_tensor(dtype):
+    """Creates empty Tensor with specific dtype."""
     return Tensor([], dtype)
 
 
@@ -1571,6 +1570,8 @@ def check_type_same(x_type, base_type):
 @constexpr
 def get_itemsize(x_type):
     """get itemsize from tensor's dtype."""
+    if x_type not in itemsize_map:
+        raise KeyError(f"The key should be in {itemsize_map.keys()}, but got {x_type}.")
     return itemsize_map[x_type]
 
 

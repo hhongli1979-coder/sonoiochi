@@ -1005,8 +1005,7 @@ class Tensor(Tensor_):
         reduce_ = tensor_operator_registry.get("reduce")
         reduce_max = tensor_operator_registry.get("reduce_max")
         maximum = tensor_operator_registry.get("maximum")
-        return reduce_(self, reduce_max(keepdims), cmp_fn=maximum(), axis=axis, keepdims=keepdims,
-                       initial=initial, where=where)
+        return reduce_(self, reduce_max(keepdims), cmp_fn=maximum(), axis=axis, initial=initial, where=where)
 
     def min(self, axis=None, keepdims=False, initial=None, where=True):
         """
@@ -1051,8 +1050,7 @@ class Tensor(Tensor_):
         reduce_ = tensor_operator_registry.get("reduce")
         reduce_min = tensor_operator_registry.get("reduce_min")
         minimum = tensor_operator_registry.get("minimum")
-        return reduce_(self, reduce_min(keepdims), cmp_fn=minimum(), axis=axis, keepdims=keepdims,
-                       initial=initial, where=where)
+        return reduce_(self, reduce_min(keepdims), cmp_fn=minimum(), axis=axis, initial=initial, where=where)
 
     def fill(self, value):
         """
