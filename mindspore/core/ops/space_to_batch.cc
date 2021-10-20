@@ -52,10 +52,11 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   std::cout<<"paddings为"<<paddings<<std::endl;
   std::cout<<"input_shape为"<<input_shape<<std::endl;
   std::cout<<"output_shape"<<output_shape<<std::endl;
-//  auto x = input_args[0]->BuildValue();
-//  auto x_tensor = x->cast<tensor::TensorPtr>();
-//  auto x_datac = x_tensor->data_c();
-//  std::cout<<"input_args[0]"<<x_datac<<std::endl;
+  auto x = input_args[0]->BuildValue();
+  auto x_tensor = x->cast<tensor::TensorPtr>();
+  auto x_datac = x_tensor->data_c();
+  std::cout<<"input_args[0]"<<x_datac<<std::endl;
+  std::cout<<"测试------------------------"<<x_datac<<std::endl;
 
   return std::make_shared<abstract::Shape>(output_shape);
 }
