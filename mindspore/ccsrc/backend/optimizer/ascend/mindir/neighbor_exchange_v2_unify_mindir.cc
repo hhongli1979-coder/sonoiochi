@@ -47,8 +47,8 @@ std::vector<CNodePtr> CreateSplitNodes(const FuncGraphPtr &graph, const CNodePtr
   std::vector<CNodePtr> split_nodes = {};
 
   auto neighbor_exchange_v2_input = neighbor_exchange_v2->input(kNeighborExchangeV2InputIdx);
-  std::vector<AnfNodePtr> split_input = {NewValueNode(std::make_shared<Primitive>(prim::kPrimSplitV->name())),
-                                         neighbor_exchange_v2_input};
+  //std::vector<AnfNodePtr> split_input = {NewValueNode(std::make_shared<Primitive>(prim::kPrimSplitV->name())),
+  //                                       neighbor_exchange_v2_input};
 
   bool is_top = ((send_rank_ids[0] != -1) || (send_rank_ids[1] != -1) || (send_rank_ids[7] != -1));
   bool is_bottom = ((send_rank_ids[3] != -1) || (send_rank_ids[4] != -1) || (send_rank_ids[5] != -1));
@@ -64,6 +64,8 @@ std::vector<CNodePtr> CreateSplitNodes(const FuncGraphPtr &graph, const CNodePtr
   // splitv for top & bottom
   std::vector<std::vector<size_t>> shapes_h = {};
   if (is_top || is_bottom) {
+    std::vector<AnfNodePtr> split_input = {NewValueNode(std::make_shared<Primitive>(prim::kPrimSplitV->name())),
+                                         neighbor_exchange_v2_input};
     auto split_v_top_bottom = graph->NewCNode(split_input);
     MS_EXCEPTION_IF_NULL(split_v_top_bottom);
 
@@ -117,6 +119,8 @@ std::vector<CNodePtr> CreateSplitNodes(const FuncGraphPtr &graph, const CNodePtr
   std::vector<int64_t> size_splits_w = {};
   std::vector<std::vector<size_t>> shapes_w = {};
   if (is_left || is_right) {
+    std::vector<AnfNodePtr> split_input = {NewValueNode(std::make_shared<Primitive>(prim::kPrimSplitV->name())),
+                                         neighbor_exchange_v2_input};
     auto split_v_left_right = graph->NewCNode(split_input);
     MS_EXCEPTION_IF_NULL(split_v_left_right);
 
