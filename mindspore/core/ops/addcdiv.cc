@@ -21,9 +21,11 @@
 #include <string>
 #include <memory>
 #include <vector>
+#include <iostream>
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
+
 
 namespace mindspore {
     namespace ops {
@@ -31,8 +33,9 @@ namespace mindspore {
             abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
                 MS_EXCEPTION_IF_NULL(primitive);
                 auto prim_name = primitive->name();
-                const int64_t input_num = 4;
-                (void)CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
+                const int64_t input_num = 2;
+                std::cout<<"SizeToLong(input_args.size()):"<<SizeToLong(input_args.size());
+                (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num, prim_name);
                 for (const auto &item : input_args) {
                     MS_EXCEPTION_IF_NULL(item);
                 }
