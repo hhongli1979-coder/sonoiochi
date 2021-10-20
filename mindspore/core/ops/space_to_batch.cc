@@ -45,13 +45,18 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
                                              input_num, prim_name);
     output_shape[i + 1] = padded / block_size;
   }
-  output_shape[0] *= block_size*block_size;
+  output_shape[0] *= input_shape[0]*block_size*block_size;
   output_shape[3] = input_shape[3];
   std::cout<<"测试C++测的shape函数是否跑通"<<std::endl;
   std::cout<<"block_size为"<<block_size<<std::endl;
   std::cout<<"paddings为"<<paddings<<std::endl;
   std::cout<<"input_shape为"<<input_shape<<std::endl;
   std::cout<<"output_shape"<<output_shape<<std::endl;
+  auto x = input_args[0]->BuildValue();
+  auto x_tensor = x->cast<tensor::TensorPtr>();
+  auto x_datac = x_tensor->data_c();
+  std::cout<<"input_args[0]"<<x_datac<<std::endl;
+
   return std::make_shared<abstract::Shape>(output_shape);
 }
 
