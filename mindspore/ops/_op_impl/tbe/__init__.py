@@ -185,6 +185,7 @@ from .apply_proximal_adagrad import _apply_proximal_adagrad
 from .transpose import _transpose_tbe
 from .transpose_d import _transpose_d_tbe
 from .truncate_div import _truncate_div_tbe
+from .truncate_div_ds import _truncate_div_ds_tbe
 from .truncate_mod import _truncate_mod_tbe
 from .unsorted_segment_sum import _unsorted_segment_sum_tbe
 from .unsorted_segment_sum_ds import _unsorted_segment_sum_ds_tbe
