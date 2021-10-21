@@ -28,7 +28,7 @@ def uu(x, order, prob):
         if order[0] == 0 and order[1] == 1:
             return temp2 ** (-1) * (20 * temp0 - 2 * temp1)
         if order[0] == 2 and order[1] == 0:
-            return - temp2 ** (-2) * (20 * temp0 + 2 * temp1) ** 2 \
+            return -temp2 ** (-2) * (20 * temp0 + 2 * temp1) ** 2 \
                 + temp2 ** (-1) * (22)
         if order[0] == 1 and order[1] == 1:
             return - temp2 ** (-2) * (20 * temp0 + 2 * temp1) * (20 * temp0 - 2 * temp1) \
@@ -43,15 +43,15 @@ def uu(x, order, prob):
         if order[0] == 0 and order[1] == 0:
             return (x[:, 0:1] ** 3 - x[:, 0:1]) * 0.5 * (temp0 + temp1)
         if order[0] == 1 and order[1] == 0:
-            return (3 * x[:, 0:1] ** 2-1) * 0.5 * (temp0 + temp1)
+            return (3 * x[:, 0:1] ** 2 - 1) * 0.5 * (temp0 + temp1)
         if order[0] == 0 and order[1] == 1:
             return (x[:, 0:1] ** 3 - x[:, 0:1]) * (temp0 - temp1)
         if order[0] == 2 and order[1] == 0:
             return (6 * x[:, 0:1]) * 0.5 * (temp0 + temp1)
         if order[0] == 1 and order[1] == 1:
-            return (3 * x[:, 0:1] ** 2-1) * (temp0 - temp1)
+            return (3 * x[:, 0:1] ** 2 - 1) * (temp0 - temp1)
         if order[0] == 0 and order[1] == 2:
-            return (x[:, 0:1] ** 3-x[:, 0:1]) * 2 * (temp0 + temp1)
+            return (x[:, 0:1] ** 3 - x[:, 0:1]) * 2 * (temp0 + temp1)
 
     if prob == 3:
         temp0 = x[:, 0:1]*x[:, 0:1] - x[:, 1:2] * x[:, 1:2]
@@ -68,7 +68,7 @@ def uu(x, order, prob):
             return (2) * temp1 ** (-1) + \
                 2 * (2 * x[:, 0:1]) * (-1) * temp1 ** (-2) * (2 * x[:, 0:1]) + \
                 temp0 * (2) * temp1 ** (-3) * (2 * x[:, 0:1]) ** 2 + \
-                temp0 * (-1) * temp1**(-2) * (2)
+                temp0 * (-1) * temp1 ** (-2) * (2)
         if order[0] == 1 and order[1] == 1:
             return (2 * x[:, 0:1]) * (-1) * temp1 ** (-2) * (2 * x[:, 1:2]) + \
                    (-2 * x[:, 1:2]) * (-1) * temp1 ** (-2) * (2 * x[:, 0:1]) + \
@@ -84,19 +84,19 @@ def uu(x, order, prob):
         if order[0] == 0 and order[1] == 0:
             ind = (x[:, 0:1] <= 0).float()
             return ind * ((x[:, 0:1] + 1) ** 4 - 1) * temp + \
-                (1-ind) * ( - ( - x[:, 0:1] + 1) ** 4 + 1) * temp
+                (1 - ind) * (-(-x[:, 0:1] + 1) ** 4 + 1) * temp
         if order[0] == 1 and order[1] == 0:
             ind = (x[:, 0:1] <= 0).float()
             return ind * (4 * (x[:, 0:1] + 1) ** 3) * temp + \
-                (1 - ind) * (4 * ( - x[:, 0:1] + 1) ** 3) * temp
+                (1 - ind) * (4 * (-x[:, 0:1] + 1) ** 3) * temp
         if order[0] == 0 and order[1] == 1:
             ind = (x[:, 0:1] <= 0).float()
             return ind * ((x[:, 0:1] + 1) ** 4 - 1) * (temp * (-8 * x[:, 1:2])) + \
-                (1-ind) * ( - ( -x[:, 0:1] + 1) ** 4 + 1) * (temp * ( -8 * x[:, 1:2]))
+                (1 - ind) * (-(- x[:, 0:1] + 1) ** 4 + 1) * (temp * (- 8 * x[:, 1:2]))
         if order[0] == 2 and order[1] == 0:
             ind = (x[:, 0:1] <= 0).float()
             return ind * (12 * (x[:, 0:1] + 1) ** 2) * temp + \
-                (1 - ind) * ( - 12 * ( - x[:, 0:1] + 1) ** 2) * temp
+                (1 - ind) * (-12 * (-x[:, 0:1] + 1) ** 2) * temp
         if order[0] == 1 and order[1] == 1:
             ind = (x[:, 0:1] <= 0).float()
             return ind * (4 * (x[:, 0:1] + 1) ** 3) * (temp * ( - 8 * x[:, 1:2])) + \
@@ -163,7 +163,7 @@ def rr_n(x, n, prob):
 # Inner set
 
 
-class InnerSet():
+class InnerSet(object):
     def __init__(self, bounds, nx,  prob):
         self.dim = 2
         self.bounds = bounds
@@ -207,13 +207,13 @@ class InnerSet():
 # Boundary set
 
 
-class BoundarySet():
+class BoundarySet(object):
     def __init__(self, bounds, nx, prob):
         self.dim = 2
         self.bounds = bounds
 
         self.d_length = self.bounds[1, 1] - self.bounds[1, 0]
-        self.n_length = 2*(self.bounds[0, 1] - self.bounds[0, 0]) + \
+        self.n_length = 2 * (self.bounds[0, 1] - self.bounds[0, 0]) + \
                           (self.bounds[1, 1] - self.bounds[1, 0])
 
         self.gp_num = 2
@@ -247,7 +247,7 @@ class BoundarySet():
         for i in range(self.nx[0]):
             for k in range(self.gp_num):
                 self.n_x[m, 0] = self.bounds[0, 0] + \
-                    (i+self.gp_pos[k]) * self.hx[0]
+                    (i + self.gp_pos[k]) * self.hx[0]
                 self.n_x[m, 1] = self.bounds[1, 0]
                 self.n_n[m, 0] = 0.0
                 self.n_n[m, 1] = -1.0
@@ -282,7 +282,7 @@ class BoundarySet():
 
 
 # Test set
-class TestSet():
+class TestSet(object):
     def __init__(self, bounds, nx, prob):
         self.dim = 2
         self.bounds = bounds

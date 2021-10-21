@@ -32,7 +32,7 @@ class LenFac(nn.Cell):
         self.mu = mu
 
     def cal_l(self, x):
-        return 1.0 - (1.0-(x-self.bounds[0, 0])/self.hx) ** self.mu
+        return 1.0 - (1.0 - (x - self.bounds[0, 0]) / self.hx) ** self.mu
 
     def construct(self, x):
         return self.cal_l(x)

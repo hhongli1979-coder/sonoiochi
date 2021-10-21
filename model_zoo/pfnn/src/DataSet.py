@@ -16,7 +16,7 @@ import mindspore.dataset as ds
 import numpy as np
 
 
-class DataSetNetG:
+class DataSetNetG(object):
     def __init__(self, data, label):
         self.data = data
         self.label = label
@@ -28,7 +28,7 @@ class DataSetNetG:
         return 1
 
 
-class DataSetNetLoss:
+class DataSetNetLoss(object):
     def __init__(self, x, nx):
         self.x = x
         self.nx = nx
