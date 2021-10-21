@@ -15,12 +15,43 @@
  */
 
 #include "ops/space_to_depth.h"
-
+#include <string>
+#include <algorithm>
+#include <memory>
+#include <set>
+#include <vector>
+#include "ops/op_utils.h"
+#include "utils/check_convert_utils.h"
+#include "abstract/primitive_infer_map.h"
+#include <iostream>
 namespace mindspore {
 namespace ops {
 void SpaceToDepth::Init(const int64_t block_size, const Format &format) {
   this->set_block_size(block_size);
   this->set_format(format);
+  std::cout<<block_size<<std::endl;
+  std::cout<<format<<std::endl;
+}
+abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto prim_name = primitive->name();
+  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
+
+  return std::make_shared<abstract::Shape>(x_shape);
+}
+
+TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(prim);
+  auto input_type = input_args[0]->BuildType();
+  MS_EXCEPTION_IF_NULL(input_type);
+        if(!input_type->isa<TensorType>())
+        {
+            MS_EXCEPTION(TypeError)<< "The "<< prim_name << "'s"<< " input must be tensor type but got "<< input_type->ToString();
+        }
+         const std::set<TypePtr> valid_types = {kFloat32, kFloat64, kComplex64, kComplex128};
+        (void)CheckAndConvertUtils::CheckTensorTypeValid("x", input_type, valid_types, prim_name);
+
+  return input_type;
 }
 
 void SpaceToDepth::set_block_size(const int64_t block_size) {
@@ -42,6 +73,6 @@ Format SpaceToDepth::get_format() const {
   auto value_ptr = GetAttr(kFormat);
   return Format(GetValue<int64_t>(value_ptr));
 }
-REGISTER_PRIMITIVE_C(kNameSpaceToDepth, SpaceToDepth);
+REGISTER_PRIMITIVE_EVAL_IMPL(SpaceToDepth,prim::kPrimSpaceToDepth,SpaceToDepthInfer,nullptr,true);
 }  // namespace ops
 }  // namespace mindspore
