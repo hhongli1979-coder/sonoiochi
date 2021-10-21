@@ -248,6 +248,8 @@ CNodePtr CreateAllToAllvNode(const FuncGraphPtr &graph, const CNodePtr &neighbor
     AnfAlgo::GetNodeAttr<std::vector<int64_t>>(neighbor_exchange_v2, kAttrSendRankIds);
   std::vector<int64_t> recv_rank_ids =
     AnfAlgo::GetNodeAttr<std::vector<int64_t>>(neighbor_exchange_v2, kAttrRecvRankIds);
+  std::vector<int64_t> recv_lens =
+    AnfAlgo::GetNodeAttr<std::vector<int64_t>>(neighbor_exchange_v2, kAttrRecvLens);
   std::string group = AnfAlgo::GetNodeAttr<std::string>(neighbor_exchange_v2, kAttrGroup);
 
   CNodePtr top_bottom_split = split_nodes[0];
@@ -296,76 +298,87 @@ CNodePtr CreateAllToAllvNode(const FuncGraphPtr &graph, const CNodePtr &neighbor
                         << " should have at least one output, but got 0.";
     }
   }
-  std::vector<TypeId> dtypes = {};
-  std::vector<std::vector<size_t>> shapes = {};
+  // all_to_all_v input
   if (send_rank_ids[0] != -1) {
     all_to_all_v_input.insert(all_to_all_v_input.end(), top_bottom_split_outputs.begin(),
                               top_bottom_split_outputs.begin() + 1);
-    auto single_shape = AnfAlgo::GetOutputInferShape(top_bottom_split_outputs[0], 0);
-    shapes.push_back(single_shape);
-    auto single_type = AnfAlgo::GetOutputInferDataType(top_bottom_split_outputs[0], 0);
-    dtypes.push_back(single_type);
   }
   if (send_rank_ids[1] != -1) {
     all_to_all_v_input.insert(all_to_all_v_input.end(), top_corner_split_outputs.end() - 1,
                               top_corner_split_outputs.end());
-    auto single_shape = AnfAlgo::GetOutputInferShape(top_corner_split_outputs[top_corner_split_outputs.size() - 1], 0);
-    shapes.push_back(single_shape);
-    auto single_type =
-      AnfAlgo::GetOutputInferDataType(top_corner_split_outputs[top_corner_split_outputs.size() - 1], 0);
-    dtypes.push_back(single_type);
   }
   if (send_rank_ids[2] != -1) {
     all_to_all_v_input.insert(all_to_all_v_input.end(), left_right_split_outputs.end() - 1,
                               left_right_split_outputs.end());
-    auto single_shape = AnfAlgo::GetOutputInferShape(left_right_split_outputs[left_right_split_outputs.size() - 1], 0);
-    shapes.push_back(single_shape);
-    auto single_type =
-      AnfAlgo::GetOutputInferDataType(left_right_split_outputs[left_right_split_outputs.size() - 1], 0);
-    dtypes.push_back(single_type);
   }
   if (send_rank_ids[3] != -1) {
     all_to_all_v_input.insert(all_to_all_v_input.end(), bottom_corner_split_outputs.end() - 1,
                               bottom_corner_split_outputs.end());
-    auto single_shape =
-      AnfAlgo::GetOutputInferShape(bottom_corner_split_outputs[bottom_corner_split_outputs.size() - 1], 0);
-    shapes.push_back(single_shape);
-    auto single_type =
-      AnfAlgo::GetOutputInferDataType(bottom_corner_split_outputs[bottom_corner_split_outputs.size() - 1], 0);
-    dtypes.push_back(single_type);
   }
   if (send_rank_ids[4] != -1) {
     all_to_all_v_input.insert(all_to_all_v_input.end(), top_bottom_split_outputs.end() - 1,
                               top_bottom_split_outputs.end());
-    auto single_shape = AnfAlgo::GetOutputInferShape(top_bottom_split_outputs[top_bottom_split_outputs.size() - 1], 0);
-    shapes.push_back(single_shape);
-    auto single_type =
-      AnfAlgo::GetOutputInferDataType(top_bottom_split_outputs[top_bottom_split_outputs.size() - 1], 0);
-    dtypes.push_back(single_type);
   }
   if (send_rank_ids[5] != -1) {
     all_to_all_v_input.insert(all_to_all_v_input.end(), bottom_corner_split_outputs.begin(),
                               bottom_corner_split_outputs.begin() + 1);
-    auto single_shape = AnfAlgo::GetOutputInferShape(bottom_corner_split_outputs[0], 0);
-    shapes.push_back(single_shape);
-    auto single_type = AnfAlgo::GetOutputInferDataType(bottom_corner_split_outputs[0], 0);
-    dtypes.push_back(single_type);
   }
   if (send_rank_ids[6] != -1) {
     all_to_all_v_input.insert(all_to_all_v_input.end(), left_right_split_outputs.begin(),
                               left_right_split_outputs.begin() + 1);
-    auto single_shape = AnfAlgo::GetOutputInferShape(left_right_split_outputs[0], 0);
-    shapes.push_back(single_shape);
-    auto single_type = AnfAlgo::GetOutputInferDataType(left_right_split_outputs[0], 0);
-    dtypes.push_back(single_type);
   }
   if (send_rank_ids[7] != -1) {
     all_to_all_v_input.insert(all_to_all_v_input.end(), top_corner_split_outputs.begin(),
                               top_corner_split_outputs.begin() + 1);
-    auto single_shape = AnfAlgo::GetOutputInferShape(top_corner_split_outputs[0], 0);
+  }
+  // output shapes and dtypes
+  std::vector<TypeId> dtypes = {};
+  std::vector<std::vector<size_t>> shapes = {};
+  auto neighbor_exchange_v2_input = neighbor_exchange_v2->input(kNeighborExchangeV2InputIdx);
+  auto base_dtype = AnfAlgo::GetOutputInferDataType(neighbor_exchange_v2_input, 0);  // input type, TypeId
+  auto base_shape = AnfAlgo::GetOutputInferShape(neighbor_exchange_v2_input, 0);     // input shape, std::vector<size_t>
+  if (SizeToLong(base_shape.size()) != 4) {                                          // only support NCHW now
+    MS_LOG(EXCEPTION) << "Invalid shape size " << shape.size() << ", only support NCHW input now!";
+  }
+  if (recv_rank_ids[0] != -1) {
+    std::vector<size_t> single_shape = {base_shape[0], base_shape[1], recv_lens[0], base_shape[3]};
     shapes.push_back(single_shape);
-    auto single_type = AnfAlgo::GetOutputInferDataType(top_corner_split_outputs[0], 0);
-    dtypes.push_back(single_type);
+    dtypes.push_back(base_dtype);
+  }
+  if (recv_rank_ids[1] != -1) {
+    std::vector<size_t> single_shape = {base_shape[0], base_shape[1], recv_lens[0], recv_lens[3]};
+    shapes.push_back(single_shape);
+    dtypes.push_back(base_dtype);
+  }
+  if (recv_rank_ids[2] != -1) {
+    std::vector<size_t> single_shape = {base_shape[0], base_shape[1], base_shape[2], recv_lens[3]};
+    shapes.push_back(single_shape);
+    dtypes.push_back(base_dtype);
+  }
+  if (recv_rank_ids[3] != -1) {
+    std::vector<size_t> single_shape = {base_shape[0], base_shape[1], recv_lens[1], recv_lens[3]};
+    shapes.push_back(single_shape);
+    dtypes.push_back(base_dtype);
+  }
+  if (recv_rank_ids[4] != -1) {
+    std::vector<size_t> single_shape = {base_shape[0], base_shape[1], recv_lens[1], base_shape[3]};
+    shapes.push_back(single_shape);
+    dtypes.push_back(base_dtype);
+  }
+  if (recv_rank_ids[5] != -1) {
+    std::vector<size_t> single_shape = {base_shape[0], base_shape[1], recv_lens[1], recv_lens[2]};
+    shapes.push_back(single_shape);
+    dtypes.push_back(base_dtype);
+  }
+  if (recv_rank_ids[6] != -1) {
+    std::vector<size_t> single_shape = {base_shape[0], base_shape[1], base_shape[2], recv_lens[2]};
+    shapes.push_back(single_shape);
+    dtypes.push_back(base_dtype);
+  }
+  if (recv_rank_ids[7] != -1) {
+    std::vector<size_t> single_shape = {base_shape[0], base_shape[1], recv_lens[0], recv_lens[2]};
+    shapes.push_back(single_shape);
+    dtypes.push_back(base_dtype);
   }
 
   auto all_to_all_v = graph->NewCNode(all_to_all_v_input);
