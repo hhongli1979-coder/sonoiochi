@@ -80,7 +80,7 @@ static void Col2Row8SrcFromFp16(const void *src_ptr, float16_t *dst_ptr, size_t 
         "st1 {v22.8h}, [x11], #16\n"
         "st1 {v23.8h}, [x11], #16\n"
         :
-        : [ dst_ptr1 ] "r"(dst_ptr1), [ src_ptr1 ] "r"(src_ptr1), [ strid_row ] "r"(strid_row)
+        : [dst_ptr1] "r"(dst_ptr1), [src_ptr1] "r"(src_ptr1), [strid_row] "r"(strid_row)
         : "x10", "x11", "x12", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12", "v13",
           "v14", "v15", "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23");
 #else
@@ -189,7 +189,7 @@ static void Col2Row8SrcFromFp32(const void *src_ptr, float16_t *dst_ptr, size_t 
         "st1 {v22.8h}, [x11], #16\n"
         "st1 {v23.8h}, [x11], #16\n"
         :
-        : [ dst_ptr1 ] "r"(dst_ptr1), [ src_ptr1 ] "r"(src_ptr1), [ strid_row ] "r"(strid_row)
+        : [dst_ptr1] "r"(dst_ptr1), [src_ptr1] "r"(src_ptr1), [strid_row] "r"(strid_row)
         : "x10", "x11", "x12", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12", "v13",
           "v14", "v15", "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23");
 #else
@@ -597,7 +597,7 @@ static void Row2Col16Block16(const float16_t *src_ptr, float16_t *dst_ptr, size_
     "st1 {v27.8h}, [x11], #16\n"
     "st1 {v31.8h}, [x11], #16\n"
     :
-    : [ dst_c ] "r"(dst_ptr), [ src_c ] "r"(src_ptr), [ stride ] "r"(stride)
+    : [dst_c] "r"(dst_ptr), [src_c] "r"(src_ptr), [stride] "r"(stride)
     : "x10", "x11", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12", "v13", "v14",
       "v15", "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23", "v24", "v25", "v26", "v27", "v28", "v29", "v30",
       "v31");
@@ -954,7 +954,7 @@ void RowMajor2Col8MajorFp16_arm64(const float16_t *src_c, float16_t *dst_c, size
     "st1 {v4.8h, v5.8h, v6.8h, v7.8h}, [x11], #64\n"
 
     :
-    : [ dst_c ] "r"(dst_c), [ src_c ] "r"(src_c), [ stride ] "r"(stride)
+    : [dst_c] "r"(dst_c), [src_c] "r"(src_c), [stride] "r"(stride)
     : "x10", "x11", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12", "v13", "v14",
       "v15", "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23");
   return;

@@ -89,7 +89,7 @@ class Allocator {
 };
 /// \brief It is a wrapper of unique_ptr with a custom Allocator class defined above
 template <typename T, typename C = std::allocator<T>, typename... Args>
-Status MakeUnique(std::unique_ptr<T[], std::function<void(T *)>> *out, C alloc, size_t n, Args &&... args) {
+Status MakeUnique(std::unique_ptr<T[], std::function<void(T *)>> *out, C alloc, size_t n, Args &&...args) {
   RETURN_UNEXPECTED_IF_NULL(out);
   CHECK_FAIL_RETURN_UNEXPECTED(n > 0, "size must be positive");
   T *data = nullptr;
@@ -162,7 +162,7 @@ class MemGuard {
   /// \param n Number of objects of type T to be allocated
   /// \tparam Args Extra arguments pass to the constructor of T
   template <typename... Args>
-  Status allocate(size_t n, Args &&... args) noexcept {
+  Status allocate(size_t n, Args &&...args) noexcept {
     deallocate();
     n_ = n;
     return MakeUnique(&ptr_, alloc_, n, std::forward<Args>(args)...);

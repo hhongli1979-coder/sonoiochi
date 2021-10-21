@@ -49,9 +49,9 @@ static uint8_t UIntToUChar(const uint32_t &v) {
 }
 
 static int16_t IntCastShort(const int &value) {
-  return static_cast<int16_t>(static_cast<unsigned>(value - SHRT_MIN) <= static_cast<unsigned>(USHRT_MAX)
-                                ? value
-                                : value > 0 ? SHRT_MAX : SHRT_MIN);
+  return static_cast<int16_t>(static_cast<unsigned>(value - SHRT_MIN) <= static_cast<unsigned>(USHRT_MAX) ? value
+                              : value > 0                                                                 ? SHRT_MAX
+                                                                                                          : SHRT_MIN);
 }
 
 static int16_t FloatToShort(float value) { return IntCastShort(round(value)); }
