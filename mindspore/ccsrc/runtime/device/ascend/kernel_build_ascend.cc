@@ -100,7 +100,7 @@ static bool KernelBuildParallelCompile(const std::vector<CNodePtr> &kernels) {
   kernel::AkgAscendKernelBuilder akg_ascend_kernel_builder;
   bool akg_ret = akg_ascend_kernel_builder.AkgKernelParallelBuild(akg_nodes);
   auto bin_map = kernel::tbe::KernelMeta::GetInstance();
-  (void)bin_map->ReadIndex(kernel::kCceKernelMeta);
+  (void)bin_map->ReadIndex(kernel::GetKernelMeta());
   for (const auto &anf_node : other_nodes) {
     kernel::KernelModPtr kernel_mod_ptr = SerialCompileImpl(anf_node);
     MS_EXCEPTION_IF_NULL(kernel_mod_ptr);

@@ -37,7 +37,8 @@
 namespace mindspore {
 namespace kernel {
 namespace tbe {
-constexpr auto kCceKernelMeta = "./kernel_meta/";
+
+const char *tbe_env_path = std::getenv("TBE_BUILD_PATH");
 constexpr auto kJsonSuffix = ".json";
 constexpr auto kInfoSuffix = ".info";
 
@@ -59,6 +60,10 @@ void TbeUtils::GenSocInfo(nlohmann::json *soc_info_json) {
 
 void TbeUtils::SaveJsonInfo(const std::string &json_name, const std::string &info) {
   char real_path[PATH_MAX] = {0};
+  std::string kCceKernelMeta = "./kernel_meta/";
+  if (tbe_env_path != nullptr) {
+    kCceKernelMeta = std::string(tbe_env_path);
+  }
   std::string path = kCceKernelMeta + json_name + kInfoSuffix;
   if (path.size() >= PATH_MAX) {
     MS_LOG(ERROR) << "File path: " << path << "is too long.";
@@ -89,6 +94,10 @@ void TbeUtils::SaveJsonInfo(const std::string &json_name, const std::string &inf
 
 void TbeUtils::LoadCache() {
   static bool has_load = false;
+  std::string kCceKernelMeta = "./kernel_meta/";
+  if (tbe_env_path != nullptr) {
+    kCceKernelMeta = std::string(tbe_env_path);
+  }
   if (!has_load) {
     auto bin_map = KernelMeta::GetInstance();
     if (!bin_map->ReadIndex(kCceKernelMeta)) {
@@ -249,6 +258,10 @@ KernelPackPtr KernelMeta::GetKernelPack(const std::string &kernel_name, const st
   KernelPackPtr ret = nullptr;
   // 1. pack has been created
   auto kernel_pack_iter = kernel_pack_map_.find(kernel_name);
+  std::string kCceKernelMeta = "./kernel_meta/";
+  if (tbe_env_path != nullptr) {
+    kCceKernelMeta = std::string(tbe_env_path);
+  }
   if (kernel_pack_iter != kernel_pack_map_.end()) {
     ret = kernel_pack_iter->second;
   } else {
@@ -258,7 +271,14 @@ KernelPackPtr KernelMeta::GetKernelPack(const std::string &kernel_name, const st
     ret = std::make_shared<KernelPack>();
     if (!ret->LoadKernelMeta(cce_json, processor)) {
       MS_LOG(INFO) << "Read cache json and bin file failed[" << cce_json << "]";
-      return nullptr;
+      std::string cce_json_default = "./kernel_meta/";
+      (void)cce_json_default.append(kernel_name).append(kJsonSuffix);
+      if (ret->LoadKernelMeta(cce_json_default, processor)) {
+        cce_json = cce_json_default;
+        MS_LOG(INFO) << "Change kernel path [" << cce_json << "]";
+      } else {
+        return nullptr;
+      }
     }
     kernel_pack_map_[kernel_name] = ret;
     auto iter = kernel_index_map_.find(kernel_name);

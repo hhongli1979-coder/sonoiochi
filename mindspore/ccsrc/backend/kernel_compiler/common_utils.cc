@@ -172,20 +172,35 @@ KernelPackPtr SearchCache(const std::string &kernel_name, const std::string &pro
   }
 }
 
+std::string GetKernelMeta() {
+  const char *tbe_env_path = std::getenv("TBE_BUILD_PATH");
+  if (tbe_env_path == nullptr) {
+    return "./kernel_meta/";
+  }
+  return std::string(tbe_env_path);
+}
+
 KernelPackPtr InsertCache(const std::string &kernel_name, const std::string &processor) {
   MS_LOG(INFO) << "kernel name:" << kernel_name << ", processr:" << processor;
   KernelMeta *bin_map = KernelMeta::GetInstance();
   std::string kernel_json;
   if (processor == kProcessorAiCore || processor == kProcessorAiCpu) {
-    kernel_json = kCceKernelMeta;
+    kernel_json = GetKernelMeta();
   } else {
     kernel_json = bin_map->kernel_meta_path();
   }
   (void)kernel_json.append(kernel_name).append(kJsonSuffix);
   KernelPackPtr kernel_pack = std::make_shared<KernelPack>();
   if (!kernel_pack->ReadFromJsonFile(kernel_json, processor)) {
-    MS_LOG(DEBUG) << "Read json and bin file failed[" << kernel_json << "].";
-    return nullptr;
+    MS_LOG(INFO) << "Read json and bin file failed[" << kernel_json << "].";
+    std::string kernel_json_default = "./kernel_meta/";
+    (void)kernel_json_default.append(kernel_name).append(kJsonSuffix);
+    if (kernel_pack->ReadFromJsonFile(kernel_json_default, processor)) {
+      kernel_json = kernel_json_default;
+      MS_LOG(INFO) << "Change kernel path [" << kernel_json << "]";
+    } else {
+      return nullptr;
+    }
   }
 
   if (bin_map == nullptr) {
@@ -433,7 +448,9 @@ bool ParseMetadata(const CNodePtr &kernel_node, const std::shared_ptr<const OpIn
 }
 
 void SaveJsonInfo(const std::string &json_name, const std::string &info, const std::string &base_path) {
-  std::string path = base_path + json_name + kInfoSuffix;
+  std::string used_base_path = GetKernelMeta();
+  MS_LOG(INFO) << "Beal path " << base_path << ", Used path " << used_base_path;
+  std::string path = used_base_path + json_name + kInfoSuffix;
   auto realpath = Common::GetRealPath(path);
   if (!realpath.has_value()) {
     MS_LOG(ERROR) << "Get real path failed, path=" << path;
