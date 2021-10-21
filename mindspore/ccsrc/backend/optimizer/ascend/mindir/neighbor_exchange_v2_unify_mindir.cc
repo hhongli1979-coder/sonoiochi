@@ -47,7 +47,7 @@ std::vector<CNodePtr> CreateSplitNodes(const FuncGraphPtr &graph, const CNodePtr
   std::vector<CNodePtr> split_nodes = {};
 
   auto neighbor_exchange_v2_input = neighbor_exchange_v2->input(kNeighborExchangeV2InputIdx);
-  //std::vector<AnfNodePtr> split_input = {NewValueNode(std::make_shared<Primitive>(prim::kPrimSplitV->name())),
+  // std::vector<AnfNodePtr> split_input = {NewValueNode(std::make_shared<Primitive>(prim::kPrimSplitV->name())),
   //                                       neighbor_exchange_v2_input};
 
   bool is_top = ((send_rank_ids[0] != -1) || (send_rank_ids[1] != -1) || (send_rank_ids[7] != -1));
@@ -65,7 +65,7 @@ std::vector<CNodePtr> CreateSplitNodes(const FuncGraphPtr &graph, const CNodePtr
   std::vector<std::vector<size_t>> shapes_h = {};
   if (is_top || is_bottom) {
     std::vector<AnfNodePtr> split_input = {NewValueNode(std::make_shared<Primitive>(prim::kPrimSplitV->name())),
-                                         neighbor_exchange_v2_input};
+                                           neighbor_exchange_v2_input};
     auto split_v_top_bottom = graph->NewCNode(split_input);
     MS_EXCEPTION_IF_NULL(split_v_top_bottom);
 
@@ -120,7 +120,7 @@ std::vector<CNodePtr> CreateSplitNodes(const FuncGraphPtr &graph, const CNodePtr
   std::vector<std::vector<size_t>> shapes_w = {};
   if (is_left || is_right) {
     std::vector<AnfNodePtr> split_input = {NewValueNode(std::make_shared<Primitive>(prim::kPrimSplitV->name())),
-                                         neighbor_exchange_v2_input};
+                                           neighbor_exchange_v2_input};
     auto split_v_left_right = graph->NewCNode(split_input);
     MS_EXCEPTION_IF_NULL(split_v_left_right);
 
@@ -216,7 +216,7 @@ std::vector<CNodePtr> CreateSplitNodes(const FuncGraphPtr &graph, const CNodePtr
 
       auto shape_bottom_corner(shapes_w);
       for (size_t i = 0; i < shape_bottom_corner.size(); ++i) {
-        shape_bottom_corner[i][kHDim] = shapes_h[shapes_h.size()-1][kHDim];
+        shape_bottom_corner[i][kHDim] = shapes_h[shapes_h.size() - 1][kHDim];
       }
       std::vector<TypeId> dtypes_w(num_split_w, dtype);
       AnfAlgo::SetOutputInferTypeAndShape(dtypes_w, shape_bottom_corner, split_v_corner_bottom.get());
@@ -248,8 +248,7 @@ CNodePtr CreateAllToAllvNode(const FuncGraphPtr &graph, const CNodePtr &neighbor
     AnfAlgo::GetNodeAttr<std::vector<int64_t>>(neighbor_exchange_v2, kAttrSendRankIds);
   std::vector<int64_t> recv_rank_ids =
     AnfAlgo::GetNodeAttr<std::vector<int64_t>>(neighbor_exchange_v2, kAttrRecvRankIds);
-  std::vector<int64_t> recv_lens =
-    AnfAlgo::GetNodeAttr<std::vector<int64_t>>(neighbor_exchange_v2, kAttrRecvLens);
+  std::vector<int64_t> recv_lens = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(neighbor_exchange_v2, kAttrRecvLens);
   std::string group = AnfAlgo::GetNodeAttr<std::string>(neighbor_exchange_v2, kAttrGroup);
 
   CNodePtr top_bottom_split = split_nodes[0];
@@ -346,7 +345,8 @@ CNodePtr CreateAllToAllvNode(const FuncGraphPtr &graph, const CNodePtr &neighbor
     dtypes.push_back(base_dtype);
   }
   if (recv_rank_ids[1] != -1) {
-    std::vector<size_t> single_shape = {base_shape[0], base_shape[1], static_cast<size_t>(recv_lens[0]), static_cast<size_t>(recv_lens[3])};
+    std::vector<size_t> single_shape = {base_shape[0], base_shape[1], static_cast<size_t>(recv_lens[0]),
+                                        static_cast<size_t>(recv_lens[3])};
     shapes.push_back(single_shape);
     dtypes.push_back(base_dtype);
   }
@@ -356,7 +356,8 @@ CNodePtr CreateAllToAllvNode(const FuncGraphPtr &graph, const CNodePtr &neighbor
     dtypes.push_back(base_dtype);
   }
   if (recv_rank_ids[3] != -1) {
-    std::vector<size_t> single_shape = {base_shape[0], base_shape[1], static_cast<size_t>(recv_lens[1]), static_cast<size_t>(recv_lens[3])};
+    std::vector<size_t> single_shape = {base_shape[0], base_shape[1], static_cast<size_t>(recv_lens[1]),
+                                        static_cast<size_t>(recv_lens[3])};
     shapes.push_back(single_shape);
     dtypes.push_back(base_dtype);
   }
@@ -366,7 +367,8 @@ CNodePtr CreateAllToAllvNode(const FuncGraphPtr &graph, const CNodePtr &neighbor
     dtypes.push_back(base_dtype);
   }
   if (recv_rank_ids[5] != -1) {
-    std::vector<size_t> single_shape = {base_shape[0], base_shape[1], static_cast<size_t>(recv_lens[1]), static_cast<size_t>(recv_lens[2])};
+    std::vector<size_t> single_shape = {base_shape[0], base_shape[1], static_cast<size_t>(recv_lens[1]),
+                                        static_cast<size_t>(recv_lens[2])};
     shapes.push_back(single_shape);
     dtypes.push_back(base_dtype);
   }
@@ -376,7 +378,8 @@ CNodePtr CreateAllToAllvNode(const FuncGraphPtr &graph, const CNodePtr &neighbor
     dtypes.push_back(base_dtype);
   }
   if (recv_rank_ids[7] != -1) {
-    std::vector<size_t> single_shape = {base_shape[0], base_shape[1], static_cast<size_t>(recv_lens[0]), static_cast<size_t>(recv_lens[2])};
+    std::vector<size_t> single_shape = {base_shape[0], base_shape[1], static_cast<size_t>(recv_lens[0]),
+                                        static_cast<size_t>(recv_lens[2])};
     shapes.push_back(single_shape);
     dtypes.push_back(base_dtype);
   }
@@ -501,8 +504,8 @@ CNodePtr CreateConcatNode(const FuncGraphPtr &graph, const CNodePtr &neighbor_ex
         single_shape[2] += static_cast<size_t>(recv_lens[1]);  // H in NCHW
       }
 
-      concat_input_left.insert(concat_input_left.end(), all_to_all_v_outputs.end() - input_num_left,
-                               all_to_all_v_outputs.end());
+      concat_input_left.insert(concat_input_left.end(), all_to_all_v_outputs.rbegin(),
+                               all_to_all_v_outputs.rbegin() + input_num_left);
 
       auto concat_left = graph->NewCNode(concat_input_left);
       MS_EXCEPTION_IF_NULL(concat_left);
