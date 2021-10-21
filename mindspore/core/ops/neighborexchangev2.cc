@@ -50,7 +50,7 @@ std::vector<int64_t> CheckAttrSize(const PrimitivePtr &primitive, const std::str
   }
   return attr_value;
 }
-
+/**
 bool IsEmpty(std::vector<int64_t> rank_ids) {
   for (auto id : rank_ids) {
     if (id != -1) {
@@ -59,7 +59,7 @@ bool IsEmpty(std::vector<int64_t> rank_ids) {
   }
   return true;
 }
-
+*/
 void Check(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
@@ -71,12 +71,6 @@ void Check(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &in
   auto recv_rank_ids = CheckAttrSize(primitive, kRecvRankIds, 8);
   (void)CheckAttrSize(primitive, kSendLens, 4);
   (void)CheckAttrSize(primitive, kRecvLens, 4);
-
-  // check send_rank_ids and recv_rank_ids is not all -1
-  if (IsEmpty(send_rank_ids) && IsEmpty(recv_rank_ids)) {
-    MS_EXCEPTION(ValueError) << "send_rank_ids and recv_rank_ids are all -1, which means no send and receive infos, "
-                                "that is no need to use this ops!"
-  }
 
   // check recv rankids invalid cond
   if (recv_rank_ids[0] != -1 && recv_rank_ids[2] != -1 && recv_rank_ids[1] == -1) {

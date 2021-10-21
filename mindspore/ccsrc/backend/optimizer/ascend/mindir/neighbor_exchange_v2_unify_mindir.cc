@@ -441,6 +441,10 @@ CNodePtr CreateConcatNode(const FuncGraphPtr &graph, const CNodePtr &neighbor_ex
       real_recv_rank_ids.push_back(a);
     }
   }
+  if (all_to_all_output_num == 0) {
+    return all_to_all_v;
+  }
+
   std::vector<AnfNodePtr> all_to_all_v_outputs;
   CreateMultipleOutputsOfAnfNode(graph, all_to_all_v, static_cast<size_t>(all_to_all_output_num),
                                  &all_to_all_v_outputs);
@@ -622,25 +626,16 @@ CNodePtr CreateConcatNode(const FuncGraphPtr &graph, const CNodePtr &neighbor_ex
     return concat_all;
   }
 }
-
-bool IsEmpty(const AnfNodePtr &neighbor_exchange_v2) {
-  std::vector<int64_t> recv_rank_ids =
-    AnfAlgo::GetNodeAttr<std::vector<int64_t>>(neighbor_exchange_v2, kAttrRecvRankIds);
-  std::vector<int64_t> send_rank_ids =
-    AnfAlgo::GetNodeAttr<std::vector<int64_t>>(neighbor_exchange_v2, kAttrSendRankIds);
-  for (auto ids : recv_rank_ids) {
-    if (ids != -1) {
-      return false;
-    }
-  }
-  for (auto ids : send_rank_ids) {
+/**
+bool IsEmpty(const std::vector<int64_t> &rank_ids) {
+  for (auto ids : rank_ids) {
     if (ids != -1) {
       return false;
     }
   }
   return true;
 }
-
+*/
 }  // namespace
 
 const BaseRef NeighborExchangeV2UnifyMindIR::DefinePattern() const {
@@ -653,10 +648,6 @@ const AnfNodePtr NeighborExchangeV2UnifyMindIR::Process(const FuncGraphPtr &grap
   MS_EXCEPTION_IF_NULL(node);
   auto neighbor_exchange_v2 = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(neighbor_exchange_v2);
-  if (IsEmpty(neighbor_exchange_v2)) {
-    MS_LOG(ERROR) << "-----dsj   all -1";
-    return nullptr;
-  }
   std::vector<int64_t> split_num;
   auto split_nodes = CreateSplitNodes(graph, neighbor_exchange_v2, split_num);
   auto all_to_all_v = CreateAllToAllvNode(graph, neighbor_exchange_v2, split_nodes, split_num);
