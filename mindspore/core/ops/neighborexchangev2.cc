@@ -50,7 +50,7 @@ std::vector<int64_t> CheckAttrSize(const PrimitivePtr &primitive, const std::str
   }
   return attr_value;
 }
-
+/**
 bool IsEmpty(std::vector<int64_t> rank_ids) {
   for (auto id : rank_ids) {
     if (id != -1) {
@@ -59,7 +59,7 @@ bool IsEmpty(std::vector<int64_t> rank_ids) {
   }
   return true;
 }
-
+*/
 void Check(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
