@@ -199,7 +199,7 @@ void RowMajor2Col12Major_arm64(const float *src_c, float *dst_c, size_t col) {
     "st1 {v28.4s, v29.4s, v30.4s, v31.4s}, [x11], #64\n"
 
     :
-    : [ dst_c ] "r"(dst_c), [ src_c ] "r"(src_c), [ stride ] "r"(stride)
+    : [dst_c] "r"(dst_c), [src_c] "r"(src_c), [stride] "r"(stride)
     : "x10", "x11", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12", "v13", "v14",
       "v15", "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23", "v24", "v25", "v26", "v27", "v28", "v29", "v30",
       "v31");
@@ -260,7 +260,7 @@ void RowMajor2Col12Major_arm32(const float *src_c, float *dst_c, size_t col) {
     "vst1.32 {q14, q15}, [r12]!\n"
 
     :
-    : [ dst_c ] "r"(dst_c), [ src_c ] "r"(src_c), [ stride ] "r"(stride)
+    : [dst_c] "r"(dst_c), [src_c] "r"(src_c), [stride] "r"(stride)
     : "r10", "r12", "q0", "q1", "q2", "q3", "q8", "q9", "q10", "q11", "q12", "q13", "q14", "q15");
   return;
 }
@@ -439,7 +439,7 @@ void RowMajor2Col8Major_arm64(const float *src_c, float *dst_c, size_t col) {
     "st1 {v23.4s}, [x11], #16\n"
 
     :
-    : [ dst_c ] "r"(dst_c), [ src_c ] "r"(src_c), [ stride ] "r"(stride)
+    : [dst_c] "r"(dst_c), [src_c] "r"(src_c), [stride] "r"(stride)
     : "x10", "x11", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12", "v13", "v14",
       "v15", "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23", "v24", "v25", "v26", "v27", "v28", "v29", "v30",
       "v31");
@@ -486,7 +486,7 @@ void RowMajor2Col8Major_arm32(const float *src_c, float *dst_c, size_t col) {
     "vst1.32 {q6, q7}, [r11]!\n"
 
     :
-    : [ dst_c ] "r"(dst_c), [ src_c ] "r"(src_c), [ stride ] "r"(stride)
+    : [dst_c] "r"(dst_c), [src_c] "r"(src_c), [stride] "r"(stride)
     : "r10", "r11", "q0", "q1", "q2", "q3", "q4", "q5", "q6", "q7");
   return;
 }
@@ -529,7 +529,7 @@ void RowMajor2Col8Major_arm32(const float *src_c, float *dst_c, size_t col) {
     "vst1.32 {q6, q7}, [r7]!\n"
 
     :
-    : [ dst_c ] "r"(dst_c), [ src_c ] "r"(src_c), [ stride ] "r"(stride)
+    : [dst_c] "r"(dst_c), [src_c] "r"(src_c), [stride] "r"(stride)
     : "r10", "r7", "q0", "q1", "q2", "q3", "q4", "q5", "q6", "q7");
   return;
 }
@@ -821,7 +821,7 @@ void RowMajor2Col4Major(const float *src_ptr, float *dst_ptr, int row, int col) 
         "vst1.32 {q3}, [r12]!\n"
 
         :
-        : [ dst_c ] "r"(dst_c), [ src_c ] "r"(src_c), [ stride ] "r"(stride)
+        : [dst_c] "r"(dst_c), [src_c] "r"(src_c), [stride] "r"(stride)
         : "r10", "r12", "q0", "q1", "q2", "q3");
 #elif ENABLE_SSE
       __m128 src1 = _mm_loadu_ps(src_c);

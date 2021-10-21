@@ -134,7 +134,7 @@ void Async(const AID &aid, void (T::*method)(Args0...), std::tuple<Args1...> &&t
 }
 
 template <typename T, typename... Args0, typename... Args1>
-void Async(const AID &aid, void (T::*method)(Args0...), Args1 &&... args) {
+void Async(const AID &aid, void (T::*method)(Args0...), Args1 &&...args) {
   auto tuple = std::make_tuple(std::forward<Args1>(args)...);
   Async(aid, method, std::move(tuple));
 }
@@ -197,7 +197,7 @@ Future<R> Async(const AID &aid, Future<R> (T::*method)(Args0...), std::tuple<Arg
 }
 
 template <typename R, typename T, typename... Args0, typename... Args1>
-Future<R> Async(const AID &aid, Future<R> (T::*method)(Args0...), Args1 &&... args) {
+Future<R> Async(const AID &aid, Future<R> (T::*method)(Args0...), Args1 &&...args) {
   auto tuple = std::make_tuple(std::forward<Args1>(args)...);
   return Async(aid, method, std::move(tuple));
 }
@@ -266,7 +266,7 @@ Future<R> Async(const AID &aid, R (T::*method)(Args0...), std::tuple<Args1...> &
 template <typename R, typename std::enable_if<!std::is_same<R, void>::value, int>::type = 0,
           typename std::enable_if<!internal::IsFuture<R>::value, int>::type = 0, typename T, typename... Args0,
           typename... Args1>
-Future<R> Async(const AID &aid, R (T::*method)(Args0...), Args1 &&... args) {
+Future<R> Async(const AID &aid, R (T::*method)(Args0...), Args1 &&...args) {
   auto tuple = std::make_tuple(std::forward<Args1>(args)...);
   return Async(aid, method, std::move(tuple));
 }

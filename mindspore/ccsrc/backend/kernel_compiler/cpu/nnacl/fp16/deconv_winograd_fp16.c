@@ -85,7 +85,7 @@ void DeconvWgMergeFp16A32Fun(const float16_t *src_ptr, float16_t *dst_ptr, size_
     "vst1.16 {d12}, [r2], %[dst_step]\n"
 
     :
-    : [ src_ptr ] "r"(src_ptr), [ dst_ptr ] "r"(dst_ptr), [ src_step ] "r"(src_step), [ dst_step ] "r"(dst_step)
+    : [src_ptr] "r"(src_ptr), [dst_ptr] "r"(dst_ptr), [src_step] "r"(src_step), [dst_step] "r"(dst_step)
     : "r0", "r1", "r2", "q0", "q1", "q2", "q3", "q4", "q5", "q6", "q7");
 }
 #endif
@@ -141,7 +141,7 @@ void DeConvWgMergeFp16(const float16_t *src, float16_t *dst, size_t src_stride, 
       "st1 {v6.4h}, [x10], %[dst_step]\n"
 
       :
-      : [ src_ptr ] "r"(src_ptr), [ dst_ptr ] "r"(dst_ptr), [ src_step ] "r"(src_step), [ dst_step ] "r"(dst_step)
+      : [src_ptr] "r"(src_ptr), [dst_ptr] "r"(dst_ptr), [src_step] "r"(src_step), [dst_step] "r"(dst_step)
       : "x7", "x8", "x10", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7");
 #elif defined(ENABLE_ARM82_A32)
     size_t src_step = src_stride * sizeof(float16_t);
