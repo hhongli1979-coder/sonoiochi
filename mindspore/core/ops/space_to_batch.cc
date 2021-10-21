@@ -40,8 +40,8 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   std::vector<int64_t> output_shape(input_shape.size());
   std::vector<int64_t> output_min_shape(input_shape.size());
   std::vector<int64_t> output_max_shape(input_shape.size());
-  auto block_size = GetValue<std::vector<int64_t>>(primitive->GetAttr(kBlockSize))[0];
-  auto paddings = GetValue<std::vector<std::vector<int64_t>>>(primitive->GetAttr(kPaddings));
+  auto block_size = GetValue<int64_t>(primitive->GetAttr("block_size"));
+  auto paddings = GetValue<std::vector<std::vector<int64_t>>>(primitive->GetAttr("paddings"));
   const size_t kDimsOffset = 2;
   for (size_t i = 0; i < kDimsOffset; i++) {
      if(input_shape[i+1]==-1){
@@ -89,9 +89,11 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
   if (std::any_of(input_args.begin(), input_args.end(), [](const AbstractBasePtr arg) { return arg == nullptr; })) {
     MS_LOG(EXCEPTION) << "nullptr";
   }
+  const std::set<TypePtr> valid_types = {kInt8, kInt32, kInt64, kFloat16, kFloat32};
+
   std::map<std::string, TypePtr> types;
   (void)types.emplace("x", input_args[0]->BuildType());
-  return CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types, prim->name());
+  return CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());
 }
 }  // namespace
 void SpaceToBatch::set_paddings(const std::vector<std::vector<int64_t>> &paddings) {
@@ -111,15 +113,16 @@ std::vector<std::vector<int64_t>> SpaceToBatch::get_paddings() const {
   auto value_ptr = GetAttr(kPaddings);
   return GetValue<std::vector<std::vector<int64_t>>>(value_ptr);
 }
-void SpaceToBatch::set_block_size(const std::vector<int64_t> &block_size) {
+void SpaceToBatch::set_block_size(const int64_t block_size) {
   (void)this->AddAttr(kBlockSize, MakeValue(block_size));
 }
 
-std::vector<int64_t> SpaceToBatch::get_block_size() const {
-  return GetValue<std::vector<int64_t>>(GetAttr(kBlockSize));
+int64_t SpaceToBatch::get_block_size() const {
+  return GetValue<int64_t>(GetAttr(kBlockSize));
 }
 
-void SpaceToBatch::Init(const std::vector<int64_t> &block_size, const std::vector<std::vector<int64_t>> &paddings) {
+void SpaceToBatch::Init(const int64_t block_size, const std::vector<std::vector<int64_t>> &paddings) {
+std::cout<<"block_size为"<<block_size<<std::endl;
   this->set_paddings(paddings);
   this->set_block_size(block_size);
 }
