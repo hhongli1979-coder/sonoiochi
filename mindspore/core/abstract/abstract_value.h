@@ -92,8 +92,8 @@ class MS_CORE_API AbstractBase : public Base {
 
  protected:
   // default implementation, it can be overwritten by subclass;
-  virtual ValuePtr RealBuildValue() const { return kAnyValue; }
-
+  virtual ValuePtr RealBuilValue() const { return kAnyValue; }
+d
  private:
   ValuePtr value_;
   TypePtr type_;
