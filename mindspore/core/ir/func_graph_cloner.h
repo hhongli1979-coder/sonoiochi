@@ -114,6 +114,9 @@ class Cloner {
   std::list<CloneInfo> todo_;
   std::list<std::pair<CNodePtr, CNodePtr>> nodes_;
   std::unordered_map<FuncGraphPtr, bool> status_;
+  // for lifting clone
+  std::unordered_map<AnfNodePtr, AnfNodePtr> repl_new_param_to_old_node_;
+  std::unordered_map<AnfNodePtr, AnfNodePtr> repl_input_arg_to_old_node_;
   std::unordered_map<FuncGraphPtr, std::unordered_map<AnfNodePtr, AnfNodePtr>> repl_map_node_;
   std::unordered_map<FuncGraphPtr, std::unordered_map<FuncGraphPtr, AnfNodePtr>> repl_map_func_graph_;
   std::unordered_map<FuncGraphPtr, AnfNodePtrList> repl_func_graph_params_;
