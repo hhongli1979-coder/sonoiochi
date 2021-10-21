@@ -25,7 +25,7 @@
 namespace mindspore {
 template <class Return, class Type, class... Args>
 std::function<Return(Args...)> bind_member(Type *instance, Return (Type::*method)(Args...)) {
-  return [=](Args &&... args) -> Return { return (instance->*method)(std::forward<Args>(args)...); };
+  return [=](Args &&...args) -> Return { return (instance->*method)(std::forward<Args>(args)...); };
 }
 
 template <class FuncType>
@@ -42,7 +42,7 @@ template <class FuncType>
 class Signal {
  public:
   template <class... Args>
-  void operator()(Args &&... args) {
+  void operator()(Args &&...args) {
     for (auto &slot : slots_) {
       if (slot->callback != nullptr) {
         slot->callback(std::forward<Args>(args)...);

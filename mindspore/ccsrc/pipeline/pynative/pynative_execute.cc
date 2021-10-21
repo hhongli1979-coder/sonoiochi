@@ -86,7 +86,7 @@ std::shared_ptr<compile::MindRTBackend> mind_rt_backend = nullptr;
 PyObjectIdCache g_pyobj_id_cache;
 
 template <typename T, typename... Args>
-void PynativeExecutorTry(const std::function<void(T *ret, const Args &...)> &method, T *ret, const Args &... args) {
+void PynativeExecutorTry(const std::function<void(T *ret, const Args &...)> &method, T *ret, const Args &...args) {
   const auto inst = PynativeExecutor::GetInstance();
   MS_EXCEPTION_IF_NULL(inst);
   MS_EXCEPTION_IF_NULL(method);

@@ -66,7 +66,7 @@ int DeConvPostFp16(const float16_t *src, float16_t *tmp, const float16_t *bias, 
               "st1 {v0.8h}, [x1] \n"
 
               :
-              : [ tmp_src ] "r"(tmp_src), [ tmp_dst ] "r"(tmp_dst)
+              : [tmp_src] "r"(tmp_src), [tmp_dst] "r"(tmp_dst)
               : "x0", "x1", "v0", "v1");
 #else
             for (int i = 0; i < C8NUM; i++) {
