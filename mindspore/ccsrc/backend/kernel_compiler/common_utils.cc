@@ -129,8 +129,8 @@ const std::unordered_map<FusionType, std::string> fusion_type_name_maps = {
   {FusionType::COSINE_EMBEDDING_LOSS, "cosine_embedding_loss"},
   {FusionType::DILATION_PATTERN, "dilation"},
   {FusionType::BROAD_CAST, "Broadcast"},
-  {FusionType::BATCH_MATMUL, "BatchMatmul"},
   {FusionType::CONFUSION_TRANSPOSE, "confusiontranspose"},
+  {FusionType::BATCH_MATMUL, "BatchMatmul"},
   {FusionType::UNKNOWN_FUSION_TYPE, ""}};
 
 std::string GetFusionNameByType(const kernel::FusionType &type) {
