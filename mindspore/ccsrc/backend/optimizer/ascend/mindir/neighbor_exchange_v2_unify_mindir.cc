@@ -341,42 +341,42 @@ CNodePtr CreateAllToAllvNode(const FuncGraphPtr &graph, const CNodePtr &neighbor
     MS_LOG(EXCEPTION) << "Invalid shape size " << base_shape.size() << ", only support NCHW input now!";
   }
   if (recv_rank_ids[0] != -1) {
-    std::vector<size_t> single_shape = {base_shape[0], base_shape[1], recv_lens[0], base_shape[3]};
+    std::vector<size_t> single_shape = {base_shape[0], base_shape[1], static_cast<size_t>(recv_lens[0]), base_shape[3]};
     shapes.push_back(single_shape);
     dtypes.push_back(base_dtype);
   }
   if (recv_rank_ids[1] != -1) {
-    std::vector<size_t> single_shape = {base_shape[0], base_shape[1], recv_lens[0], recv_lens[3]};
+    std::vector<size_t> single_shape = {base_shape[0], base_shape[1], static_cast<size_t>(recv_lens[0]), static_cast<size_t>(recv_lens[3])};
     shapes.push_back(single_shape);
     dtypes.push_back(base_dtype);
   }
   if (recv_rank_ids[2] != -1) {
-    std::vector<size_t> single_shape = {base_shape[0], base_shape[1], base_shape[2], recv_lens[3]};
+    std::vector<size_t> single_shape = {base_shape[0], base_shape[1], base_shape[2], static_cast<size_t>(recv_lens[3])};
     shapes.push_back(single_shape);
     dtypes.push_back(base_dtype);
   }
   if (recv_rank_ids[3] != -1) {
-    std::vector<size_t> single_shape = {base_shape[0], base_shape[1], recv_lens[1], recv_lens[3]};
+    std::vector<size_t> single_shape = {base_shape[0], base_shape[1], static_cast<size_t>(recv_lens[1]), static_cast<size_t>(recv_lens[3])};
     shapes.push_back(single_shape);
     dtypes.push_back(base_dtype);
   }
   if (recv_rank_ids[4] != -1) {
-    std::vector<size_t> single_shape = {base_shape[0], base_shape[1], recv_lens[1], base_shape[3]};
+    std::vector<size_t> single_shape = {base_shape[0], base_shape[1], static_cast<size_t>(recv_lens[1]), base_shape[3]};
     shapes.push_back(single_shape);
     dtypes.push_back(base_dtype);
   }
   if (recv_rank_ids[5] != -1) {
-    std::vector<size_t> single_shape = {base_shape[0], base_shape[1], recv_lens[1], recv_lens[2]};
+    std::vector<size_t> single_shape = {base_shape[0], base_shape[1], static_cast<size_t>(recv_lens[1]), static_cast<size_t>(recv_lens[2])};
     shapes.push_back(single_shape);
     dtypes.push_back(base_dtype);
   }
   if (recv_rank_ids[6] != -1) {
-    std::vector<size_t> single_shape = {base_shape[0], base_shape[1], base_shape[2], recv_lens[2]};
+    std::vector<size_t> single_shape = {base_shape[0], base_shape[1], base_shape[2], static_cast<size_t>(recv_lens[2])};
     shapes.push_back(single_shape);
     dtypes.push_back(base_dtype);
   }
   if (recv_rank_ids[7] != -1) {
-    std::vector<size_t> single_shape = {base_shape[0], base_shape[1], recv_lens[0], recv_lens[2]};
+    std::vector<size_t> single_shape = {base_shape[0], base_shape[1], static_cast<size_t>(recv_lens[0]), static_cast<size_t>(recv_lens[2])};
     shapes.push_back(single_shape);
     dtypes.push_back(base_dtype);
   }
