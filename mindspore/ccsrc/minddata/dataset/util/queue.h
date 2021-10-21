@@ -146,8 +146,8 @@ class Queue {
     std::unique_lock<std::mutex> _lock(mux_);
     std::vector<T> queue;
     // pop from the original queue until the new_capacity is full
-    for (int i = 0; i<new_capacity; ++i) {
-      if (head_ < tail_){
+    for (int i = 0; i < new_capacity; ++i) {
+      if (head_ < tail_) {
         // if there are elements left in queue, pop out
         T temp;
         RETURN_IF_NOT_OK(this->PopFrontWhileHoldingLock(&temp));
