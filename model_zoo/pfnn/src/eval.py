@@ -12,11 +12,24 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+'''eval function'''
 from mindspore import Tensor
 from mindspore import dtype as mstype
 
 
 def eval(netg, netf, lenfac, TeSet):
+    '''
+    The eval function
+    
+    Args:
+        netg: Instantiation of NetG
+        netf: Instantiation of NetF
+        lenfac： Instantiation of LenFac
+        TeSet: Test Dataset
+
+    Return:
+        error: Test error
+    '''
     x = Tensor(TeSet.x, mstype.float32)
     TeSet_u = (netg(x)+lenfac(Tensor(x[:, 0])
                               ).reshape(-1, 1) * netf(x)).asnumpy()

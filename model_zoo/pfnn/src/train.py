@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+'''Train NetG and NetF/NetLoss'''
 from mindspore.train.model import Model
 from mindspore import save_checkpoint, load_param_into_net, load_checkpoint
 from mindspore.train.callback import Callback
@@ -22,6 +23,13 @@ import numpy as np
 
 
 class SaveCallbackNETG(Callback):
+    '''
+    SavedCall for NetG to print loss and save checkpoint
+
+    Args:
+        net(NetG): The instantiation of NetG
+        path(str): The path to save the checkpoint of NetG
+    '''
     def __init__(self, net, path):
         super(SaveCallbackNETG, self).__init__()
         self.loss = 1e5
@@ -40,6 +48,15 @@ class SaveCallbackNETG(Callback):
 
 
 class SaveCallbackNETLoss(Callback):
+    '''
+    SavedCall for NetG to print loss and save checkpoint
+
+    Args:
+        net(NetG): The instantiation of NetF
+        path(str): The path to save the checkpoint of NetF
+        x(np.array): valid dataset 
+        ua(np.array): Label of vaild dataset
+    '''
     def __init__(self, net, path, x, l, g, ua):
         super(SaveCallbackNETLoss, self).__init__()
         self.loss = 1e5
@@ -67,6 +84,14 @@ class SaveCallbackNETLoss(Callback):
 
 
 def train_netg(args, net, optim, dataset):
+    '''
+    The process of preprocess and process to train NetG
+
+    Args:
+        net(NetG): The instantiation of NetG
+        optim: The optimizer to optimal NetG
+        dataset: The traing dataset of NetG
+    '''
     print("START TRAIN NEURAL NETWORK G")
     model = Model(network=net, loss_fn=None, optimizer=optim)
     model.train(args.g_epochs, dataset, callbacks=[
@@ -75,6 +100,17 @@ def train_netg(args, net, optim, dataset):
 
 def train_netloss(args, netg, netf, netloss, lenfac, optim,
                   InSet, BdSet, dataset):
+    '''
+    The process of preprocess and process to train NetF/NetLoss
+
+    Args:
+        netg: The Instantiation of NetG
+        netf: The Instantiation of NetF
+        netloss: The Instantiation of NetLoss
+        lenfac: The Instantiation of lenfac
+        optim: The optimizer to optimal NetF/NetLoss
+        dataset: The trainging dataset of NetF/NetLoss
+    '''
     grad_ = ops.composite.GradOperation(get_all=True)
 
     InSet_l = lenfac(Tensor(InSet.x[:, 0], mstype.float32))
@@ -100,6 +136,9 @@ def train_netloss(args, netg, netf, netloss, lenfac, optim,
 
 def train(args, netg, netf, netloss, lenfac, optim_g, optim_f,
           InSet, BdSet, dataset_g, dataset_loss):
+    '''
+    The traing process thats includes traing network G and network F/Loss
+    '''
     print("STRAT TRAINING")
     train_netg(args, netg, optim_g, dataset_g)
     train_netloss(args, netg, netf, netloss, lenfac, optim_f,

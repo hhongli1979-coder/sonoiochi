@@ -12,17 +12,19 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+'''Run PFNN'''
 import argparse
 import time
 import numpy as np
 from mindspore import context, Tensor
 from mindspore import dtype as mstype
 from mindspore import nn, ops
-from src import *
-from Data import *
+from src import eval, LenFac, NetG, NetF, Loss, train
+from Data import GenerateSet
 
 
 def ArgParse():
+    '''Get Args'''
     parser = argparse.ArgumentParser(
         description="Penalty-Free Neural Network Method")
     parser.add_argument("--problem", type=int, default=1,
