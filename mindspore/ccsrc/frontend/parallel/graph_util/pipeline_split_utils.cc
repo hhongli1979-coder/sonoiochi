@@ -109,17 +109,23 @@ void SetStridedSliceStrategy(const AnfNodePtr &node) {
   cnode->AddPrimalAttr(STRATEGY, strategy);
 }
 
-CNodePtr find_node_with_micro_size(const AnfNodePtr &node_user, const FuncGraphManagerPtr &manager) {
+CNodePtr FindNodeWithMircoSize(const AnfNodePtr &node_user, const FuncGraphManagerPtr &manager) {
   // Recursively find micro tags, this may takes much more time if layers are too much
   auto node_users_map = manager->node_users();
-  auto users = node_users_map[node_user];
-  for (auto &temp_user : users) {
-    auto cnode = temp_user.first->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(cnode);
-    if (!cnode->HasPrimalAttr(MICRO)) {
-      return find_node_with_micro_size(temp_user.first, manager);
-    } else {
-      return cnode;
+  std::queue<AnfNodePtr> visited;
+  visited.push(std::move(node_user));
+  while(!visited.empty()) {
+    auto cur_node = visited.front();
+    visited.pop();
+    auto users = node_users_map[cur_node];
+    for (auto &temp_user : users) {
+      auto cnode = temp_user.first->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
+      if (!cnode->HasPrimalAttr(MICRO)) {
+        visited.push(std::move(temp_user.first));
+      } else {
+        return cnode;
+      }
     }
   }
   return nullptr;
@@ -154,7 +160,7 @@ void InsertVirtualAssignAdd(const std::pair<AnfNodePtr, int> &node_user, const F
   int64_t step = 0;
   if (grad_accumulation_shard) {
     MS_LOG(INFO) << "Start to find the micro_step for parameter " << param_ptr->name();
-    auto cnode_with_micro_size = find_node_with_micro_size(cnode, manager);
+    auto cnode_with_micro_size = FindNodeWithMircoSize(cnode, manager);
     if (cnode_with_micro_size && cnode_with_micro_size->HasPrimalAttr(MICRO)) {
       micro = cnode_with_micro_size->GetPrimalAttr(MICRO);
       step = GetValue<int64_t>(micro);
