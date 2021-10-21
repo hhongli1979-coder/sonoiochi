@@ -99,7 +99,7 @@ def uu(x, order, prob):
                 (1 - ind) * (-12 * (-x[:, 0:1] + 1) ** 2) * temp
         if order[0] == 1 and order[1] == 1:
             ind = (x[:, 0:1] <= 0).float()
-            return ind * (4 * (x[:, 0:1] + 1) ** 3) * (temp * ( - 8 * x[:, 1:2])) + \
+            return ind * (4 * (x[:, 0:1] + 1) ** 3) * (temp * (- 8 * x[:, 1:2])) + \
                 (1 - ind) * (4 * ( - x[:, 0:1] + 1) ** 3) * (temp * ( - 8 * x[:, 1:2]))
         if order[0] == 0 and order[1] == 2:
             ind = (x[:, 0:1] <= 0).float()
@@ -164,7 +164,7 @@ def rr_n(x, n, prob):
 
 
 class InnerSet(object):
-    def __init__(self, bounds, nx,  prob):
+    def __init__(self, bounds, nx, prob):
         self.dim = 2
         self.bounds = bounds
         self.area = (self.bounds[0, 1] - self.bounds[0, 0]) * \
