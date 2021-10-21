@@ -19,9 +19,9 @@ from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
 space_to_batch_op_info = TBERegOp("SpaceToBatch") \
     .fusion_type("OPAQUE") \
     .async_flag(False) \
-    .binfile_name("space_to_batch_d.so") \
+    .binfile_name("space_to_batch.so") \
     .compute_cost(10) \
-    .kernel_name("space_to_batch_d") \
+    .kernel_name("space_to_batch") \
     .partial_flag(True) \
     .attr("block_size", "required", "int", "all") \
     .attr("paddings", "required", "listListInt", "all") \

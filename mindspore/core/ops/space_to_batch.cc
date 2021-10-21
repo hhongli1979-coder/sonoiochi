@@ -19,9 +19,11 @@
 #include <memory>
 #include <set>
 #include <vector>
+#include <assert.h>
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
+#include <iostream>
 
 namespace mindspore {
 namespace ops {
@@ -29,22 +31,58 @@ namespace {
 abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
+  auto input_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack());
+  auto input_shape=input_shape_map[kShape];
+  auto input_min_shape=input_shape_map[kMinShape];
+  auto input_max_shape=input_shape_map[kMaxShape];
   const int64_t x_rank = 4;
   (void)CheckAndConvertUtils::CheckInteger("x rank", SizeToLong(input_shape.size()), kEqual, x_rank, prim_name);
   std::vector<int64_t> output_shape(input_shape.size());
-  auto block_shape_vector = GetValue<std::vector<int64_t>>(primitive->GetAttr(kBlockSize));
+  std::vector<int64_t> output_min_shape(input_shape.size());
+  std::vector<int64_t> output_max_shape(input_shape.size());
+  auto block_size = GetValue<int64_t>(primitive->GetAttr(kBlockSize));
   auto paddings = GetValue<std::vector<std::vector<int64_t>>>(primitive->GetAttr(kPaddings));
   const size_t kDimsOffset = 2;
   for (size_t i = 0; i < kDimsOffset; i++) {
-    auto padded = output_shape[i + kDimsOffset] + paddings[i][0] + paddings[i][1];
-    const int64_t input_num = 0;
-    (void)CheckAndConvertUtils::CheckInteger("padded shape", SizeToLong(padded % block_shape_vector.size()), kEqual,
-                                             input_num, prim_name);
-    output_shape[i + kDimsOffset] = padded / SizeToLong(block_shape_vector.size());
+     if(input_shape[i+1]==-1){
+     output_shape[i+1]=-1;
+     }else{
+         auto width_or_height_of_shape = input_shape[i + 1] + paddings[i][0] + paddings[i][1];
+         (void)CheckAndConvertUtils::CheckInteger("height of input shape", width_or_height_of_shape % block_size, kEqual,
+                                             0, prim_name);
+        output_shape[i + 1] = width_or_height_of_shape / block_size;
+
+     }
+    auto width_or_height_of_min_shape = input_min_shape[i + 1] + paddings[i][0] + paddings[i][1];
+    auto width_or_height_of_max_shape = input_max_shape[i + 1] + paddings[i][0] + paddings[i][1];
+    (void)CheckAndConvertUtils::CheckInteger("height of input shape", width_or_height_of_min_shape % block_size, kEqual,
+                                             0, prim_name);
+    (void)CheckAndConvertUtils::CheckInteger("width of input shape", width_or_height_of_max_shape % block_size, kEqual,
+                                             0, prim_name);
+    output_min_shape[i + 1] = width_or_height_of_min_shape / block_size;
+    output_max_shape[i + 1] = width_or_height_of_max_shape / block_size;
   }
-  output_shape[0] *= SizeToLong(block_shape_vector.size() * block_shape_vector.size());
-  return std::make_shared<abstract::Shape>(output_shape);
+
+  output_shape[0] = (input_shape[0] == -1)?-1:input_shape[0]*block_size*block_size;
+  output_min_shape[0] = (input_min_shape[0]*block_size*block_size);
+  output_max_shape[0] = (input_max_shape[0]*block_size*block_size);
+
+  output_shape[3] = input_shape[3];;
+  output_min_shape[3] = input_min_shape[3];
+  output_max_shape[0] = input_max_shape[3];
+
+  std::cout<<"测试C++测的shape函数是否跑通"<<std::endl;
+  std::cout<<"block_size为"<<block_size<<std::endl;
+  std::cout<<"paddings为"<<paddings<<std::endl;
+  std::cout<<"input_shape为"<<input_shape<<std::endl;
+  std::cout<<"output_shape"<<output_shape<<std::endl;
+//  auto x = input_args[0]->BuildValue();
+//  auto x_tensor = x->cast<tensor::TensorPtr>();
+//  auto x_datac = x_tensor->data_c();
+//  std::cout<<"input_args[0]"<<x_datac<<std::endl;
+//  std::cout<<"测试------------------------"<<x_datac<<std::endl;
+
+  return std::make_shared<abstract::Shape>(output_shape,output_min_shape,output_max_shape);
 }
 
 TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
@@ -73,15 +111,16 @@ std::vector<std::vector<int64_t>> SpaceToBatch::get_paddings() const {
   auto value_ptr = GetAttr(kPaddings);
   return GetValue<std::vector<std::vector<int64_t>>>(value_ptr);
 }
-void SpaceToBatch::set_block_size(const std::vector<int64_t> block_size) {
+void SpaceToBatch::set_block_size(const int64_t &block_size) {
   (void)this->AddAttr(kBlockSize, MakeValue(block_size));
 }
 
-std::vector<int64_t> SpaceToBatch::get_block_size() const {
-  return GetValue<std::vector<int64_t>>(GetAttr(kBlockSize));
+int64_t SpaceToBatch::get_block_size() const {
+  return GetValue<int64_t>(GetAttr(kBlockSize));
 }
 
-void SpaceToBatch::Init(const std::vector<int64_t> block_size, const std::vector<std::vector<int64_t>> &paddings) {
+void SpaceToBatch::Init(const int64_t &block_size, const std::vector<std::vector<int64_t>> &paddings) {
+  assert(block_size==2);
   this->set_paddings(paddings);
   this->set_block_size(block_size);
 }
@@ -90,6 +129,6 @@ AbstractBasePtr SpaceToBatchInfer(const abstract::AnalysisEnginePtr &, const Pri
   return std::make_shared<abstract::AbstractTensor>(InferType(primitive, input_args),
                                                     InferShape(primitive, input_args));
 }
-REGISTER_PRIMITIVE_C(kNameSpaceToBatch, SpaceToBatch);
+REGISTER_PRIMITIVE_EVAL_IMPL(SpaceToBatch,prim::kPrimSpaceToBatch,SpaceToBatchInfer,nullptr,true);
 }  // namespace ops
 }  // namespace mindspore
