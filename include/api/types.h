@@ -24,6 +24,9 @@
 #include "include/api/data_type.h"
 #include "include/api/dual_abi_helper.h"
 #include "include/api/format.h"
+namespace mindspore {
+#include "include/c_api/types_c.h"
+}
 
 #ifndef MS_API
 #ifdef _WIN32
@@ -42,16 +45,6 @@
 #endif
 
 namespace mindspore {
-enum ModelType : uint32_t {
-  kMindIR = 0,
-  kAIR = 1,
-  kOM = 2,
-  kONNX = 3,
-  kFlatBuffer = 4,
-  // insert new data type here
-  kUnknownType = 0xFFFFFFFF
-};
-
 enum QuantizationType : uint32_t {
   kNoQuant = 0,
   kWeightQuant = 1,
@@ -65,12 +58,6 @@ enum OptimizationLevel : uint32_t {
   kO3 = 3,  // Cast network to float16, including bacthnorm
   kAuto = 4,  // Choose optimization based on device
   kOptimizationType = 0xFFFFFFFF
-};
-
-struct QuantParam {
-  int bit_num;
-  double scale;
-  int32_t zero_point;
 };
 
 class Allocator;
