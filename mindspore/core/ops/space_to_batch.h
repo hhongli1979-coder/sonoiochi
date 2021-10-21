@@ -33,9 +33,9 @@ class MS_CORE_API SpaceToBatch : public PrimitiveC {
   SpaceToBatch() : PrimitiveC(kNameSpaceToBatch) {}
   ~SpaceToBatch() = default;
   MS_DECLARE_PARENT(SpaceToBatch, PrimitiveC);
-  void Init(const int64_t &block_size, const std::vector<std::vector<int64_t>> &paddings);
+  void Init(const int64_t block_size, const std::vector<std::vector<int64_t>> &paddings);
   void set_paddings(const std::vector<std::vector<int64_t>> &paddings);
-  void set_block_size(const int64_t &block_size);
+  void set_block_size(const int64_t block_size);
   int64_t get_block_size() const;
   std::vector<std::vector<int64_t>> get_paddings() const;
 };
