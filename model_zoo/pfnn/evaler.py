@@ -12,19 +12,19 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-'''Evaler'''
+"""Evaler"""
 import argparse
 import time
 import numpy as np
 from mindspore import context, Tensor
 from mindspore import dtype as mstype
 from mindspore import save_checkpoint, load_param_into_net, load_checkpoint
-from src import train, LenFac, NetG, NetF, Loss, eval
-from Data import GenerateSet
+from src import model, eval
+from Data import Data
 
 
 def ArgParser():
-    '''Get Args'''
+    """Get Args"""
     parser = argparse.ArgumentParser()
     parser.add_argument("--problem", type=int, default=1,
                         help="the type of the problem")
@@ -50,13 +50,13 @@ if __name__ == "__main__":
         context.set_context(mode=context.PYNATIVE_MODE, devide_target="CPU")
 
     bound = np.array(args.bound).reshape(2, 2)
-    TeSet = TestSet(bound, args.teset_nx, args.problem)
-    lenfac = LenFac(Tensor(args.bound, mstype.float32).reshape(2, 2), 1)
+    TeSet = Data.TestSet(bound, args.teset_nx, args.problem)
+    lenfac = model.LenFac(Tensor(args.bound, mstype.float32).reshape(2, 2), 1)
 
-    netg = NetG()
-    netf = NetF()
-    netloss = Loss(netf)
+    netg = model.NetG()
+    netf = model.NetF()
+    netloss = model.Loss(netf)
     load_param_into_net(netg, load_checkpoint(args.g_path), strict_load=True)
     load_param_into_net(netf, load_checkpoint(args.f_path), strict_load=True)
-    error = eval(netg, netf, lenfac, TeSet)
+    error = eval.eval(netg, netf, lenfac, TeSet)
     print(f"The Test Error: {error}")

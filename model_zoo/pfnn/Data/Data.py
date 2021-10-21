@@ -12,17 +12,17 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-'''Data for PFNN'''
+"""Data for PFNN"""
 import numpy as np
 
 
 def uu(x, order, prob):
-    '''
+    """
     Provide label/true answer
 
     Args:
         prob: the type of problem
-    '''
+    """
     if prob == 1:
         temp0 = x[:, 0:1] + x[:, 1:2]
         temp1 = x[:, 0:1] - x[:, 1:2]
@@ -114,7 +114,7 @@ def uu(x, order, prob):
                 (temp * (64 * x[:, 1:2] * x[:, 1:2] - 8))
 
 def aa(x, ind, order):
-    '''Function A'''
+    """Function A"""
     if order[0] == 0 and order[1] == 0:
         if ind[0] == 0 and ind[1] == 0:
             return (x[:, 0:1] + x[:, 1:2]) * (x[:, 0:1] + x[:, 1:2]) + 1
@@ -147,7 +147,7 @@ def aa(x, ind, order):
 
 
 def cc(x, prob):
-    '''Function C'''
+    """Function C"""
     return aa(x, [0, 0], [1, 0]) * uu(x, [1, 0], prob) + aa(x, [0, 0], [0, 0]) * uu(x, [2, 0], prob) + \
         aa(x, [1, 0], [1, 0]) * uu(x, [0, 1], prob) + aa(x, [0, 1], [0, 0]) * uu(x, [1, 1], prob) + \
         aa(x, [0, 1], [0, 1]) * uu(x, [1, 0], prob) + aa(x, [1, 0], [0, 0]) * uu(x, [1, 1], prob) + \
@@ -156,7 +156,7 @@ def cc(x, prob):
 
 
 def rr_n(x, n, prob):
-    '''Right hand side of Neumann boundary equation'''
+    """Right hand side of Neumann boundary equation"""
     return (aa(x, [0, 0], [0, 0]) * uu(x, [1, 0], prob) +
             aa(x, [0, 1], [0, 0]) * uu(x, [0, 1], prob)) * n[:, 0:1] + \
            (aa(x, [1, 0], [0, 0]) * uu(x, [1, 0], prob) +
@@ -164,7 +164,7 @@ def rr_n(x, n, prob):
 
 
 class InnerSet(object):
-    '''Inner Set'''
+    """Inner Set"""
     def __init__(self, bounds, nx, prob):
         self.dim = 2
         self.bounds = bounds
@@ -207,7 +207,7 @@ class InnerSet(object):
 
 
 class BoundarySet(object):
-    '''Boundary Set'''
+    """Boundary Set"""
     def __init__(self, bounds, nx, prob):
         self.dim = 2
         self.bounds = bounds
@@ -282,7 +282,7 @@ class BoundarySet(object):
 
 
 class TestSet(object):
-    '''Test Set'''
+    """Test Set"""
     def __init__(self, bounds, nx, prob):
         self.dim = 2
         self.bounds = bounds
@@ -303,9 +303,9 @@ class TestSet(object):
 
 
 def GenerateSet(args):
-    '''
+    """
     Generate Set
-    '''
+    """
     bound = np.array(args.bound).reshape(2, 2)
     problem = args.problem
     return InnerSet(bound, args.inset_nx, problem),\

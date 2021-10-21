@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-from .DataSet import GenerateDataSet
-from .eval import eval
-from .model import LenFac, NetG, NetF, Loss
-from .train import train
+import DataSet
+import eval
+import model
+import train

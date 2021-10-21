@@ -12,15 +12,15 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-'''Generate Dataset'''
+"""Generate Dataset"""
 import mindspore.dataset as ds
 import numpy as np
 
 
 class DataSetNetG(object):
-    '''
+    """
     Generate Training Dataset to train NetG
-    '''
+    """
     def __init__(self, data, label):
         self.data = data
         self.label = label
@@ -33,9 +33,9 @@ class DataSetNetG(object):
 
 
 class DataSetNetLoss(object):
-    '''
+    """
     Generator Training Dataset to train NetF
-    '''
+    """
     def __init__(self, x, nx):
         self.x = x
         self.nx = nx
@@ -48,13 +48,13 @@ class DataSetNetLoss(object):
 
 
 def GenerateDataSet(inset, bdset):
-    '''
+    """
     Generator Dataset for training
 
     Args:
         inset: Inner Set 
         bdset: Boundary Set
-    '''
+    """
     datasetnetg = DataSetNetG(bdset.d_x, bdset.d_r)
     datasetnetloss = DataSetNetLoss(inset.x, bdset.n_x)
     DS_NETG = ds.GeneratorDataset(

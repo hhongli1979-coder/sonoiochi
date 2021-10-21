@@ -12,13 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-'''eval function'''
+"""eval function"""
 from mindspore import Tensor
 from mindspore import dtype as mstype
 
 
 def eval(netg, netf, lenfac, TeSet):
-    '''
+    """
     The eval function
     
     Args:
@@ -29,7 +29,7 @@ def eval(netg, netf, lenfac, TeSet):
 
     Return:
         error: Test error
-    '''
+    """
     x = Tensor(TeSet.x, mstype.float32)
     TeSet_u = (netg(x)+lenfac(Tensor(x[:, 0])
                               ).reshape(-1, 1) * netf(x)).asnumpy()

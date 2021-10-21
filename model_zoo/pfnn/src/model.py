@@ -13,11 +13,11 @@
 # limitations under the License.
 # ============================================================================
 
-'''
+"""
 Define the network of PFNN 
 A penalty-free neural network method for solving a class of 
 second-order boundary-value problems on complex geometries
-'''
+"""
 from mindspore import Tensor, Parameter
 from mindspore import dtype as mstype
 from mindspore import nn, ops
@@ -25,6 +25,12 @@ from mindspore.common.initializer import Normal
 
 
 class LenFac(nn.Cell):
+    """
+    Caclulate the length
+
+    Args:
+        bounds: Boundary of area
+    """
     def __init__(self, bounds, mu):
         super(LenFac, self).__init__()
         self.bounds = bounds
@@ -39,6 +45,7 @@ class LenFac(nn.Cell):
 
 
 class NetG(nn.Cell):
+    """NetG"""
     def __init__(self):
         super(NetG, self).__init__()
         self.sin = ops.Sin()
@@ -63,6 +70,7 @@ class NetG(nn.Cell):
         return ((x - label)**2).mean()
 
     def construct(self, x, label=None):
+        """forward"""
         if label is None:
             return self.network_without_label(x)
         else:
@@ -70,6 +78,7 @@ class NetG(nn.Cell):
 
 
 class NetF(nn.Cell):
+    """NetF"""
     def __init__(self):
         super(NetF, self).__init__()
         self.sin = ops.Sin()
@@ -92,6 +101,7 @@ class NetF(nn.Cell):
         self.matmul = nn.MatMul()
 
     def construct(self, x):
+        """forward"""
         z = self.matmul(x, self.w)
         h = self.sin(self.fc0(x))
         x = self.sin(self.fc1(h)) + z
@@ -103,9 +113,7 @@ class NetF(nn.Cell):
 
 
 class Loss(nn.Cell):
-    '''
-    '''
-
+    """NetLoss"""
     def __init__(self, NetF):
         super(Loss, self).__init__()
         #mark matmul
@@ -117,6 +125,7 @@ class Loss(nn.Cell):
 
     def get_variable(self, InSet_g, InSet_l, InSet_gx, InSet_lx, InSet_a, InSet_size,
                      InSet_dim, InSet_area, InSet_c, BdSet_nlength, BdSet_nr, BdSet_nl, BdSet_ng):
+        """Get Parameters for NetLoss"""
         self.InSet_size = InSet_size
         self.InSet_dim = InSet_dim
         self.InSet_area = InSet_area
@@ -142,6 +151,7 @@ class Loss(nn.Cell):
             Tensor(BdSet_ng, mstype.float32), name="BdSet_ng", requires_grad=False)
 
     def construct(self, InSet_x, BdSet_x):
+        """forward"""
         InSet_f = self.net(InSet_x)
         InSet_fx = self.grad(self.net)(InSet_x)
         InSet_u = self.InSet_g + self.InSet_l * InSet_f

@@ -12,19 +12,20 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-'''Run PFNN'''
+"""Run PFNN"""
 import argparse
 import time
 import numpy as np
 from mindspore import context, Tensor
 from mindspore import dtype as mstype
 from mindspore import nn, ops
-from src import eval, LenFac, NetG, NetF, Loss, train
-from Data import GenerateSet
+from mindspore import load_param_into_net, load_checkpoint
+from src import DataSet, model, eval, train
+from Data import Data
 
 
 def ArgParse():
-    '''Get Args'''
+    """Get Args"""
     parser = argparse.ArgumentParser(
         description="Penalty-Free Neural Network Method")
     parser.add_argument("--problem", type=int, default=1,
@@ -65,18 +66,18 @@ if __name__ == "__main__":
         context.set_context(mode=context.PYNATIVE_MODE, devide_target="CPU")
     errors = np.zeros(args.tests_num)
     for iter in range(args.tests_num):
-        InSet, BdSet, TeSet = GenerateSet(args)
-        dsg, dsloss = GenerateDataSet(InSet, BdSet)
+        InSet, BdSet, TeSet = Data.GenerateSet(args)
+        dsg, dsloss = DataSet.GenerateDataSet(InSet, BdSet)
 
-        lenfac = LenFac(Tensor(args.bound, mstype.float32).reshape(2, 2), 1)
-        netg = NetG()
-        netf = NetF()
-        netloss = Loss(netf)
+        lenfac = model.LenFac(Tensor(args.bound, mstype.float32).reshape(2, 2), 1)
+        netg = model.NetG()
+        netf = model.NetF()
+        netloss = model.Loss(netf)
         optimg = nn.Adam(netg.trainable_params(), learning_rate=args.g_lr)
         optimf = nn.Adam(netf.trainable_params(), learning_rate=args.f_lr)
 
         start_time = time.time()
-        train(args, netg, netf, netloss, lenfac,
+        model.train(args, netg, netf, netloss, lenfac,
               optimg, optimf, InSet, BdSet, dsg, dsloss)
         elapsed = time.time() - start_time
         print("train time: %.2f" % (elapsed))
@@ -85,7 +86,7 @@ if __name__ == "__main__":
             args.g_path), strict_load=True)
         load_param_into_net(netf, load_checkpoint(
             args.f_path), strict_load=True)
-        errors[iter] = eval(netg, netf, lenfac, TeSet)
+        errors[iter] = eval.eval(netg, netf, lenfac, TeSet)
         print("test_error = %.3e\n" % (errors[iter].item()))
 
     print(errors)
