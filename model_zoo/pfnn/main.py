@@ -77,7 +77,7 @@ if __name__ == "__main__":
         optimf = nn.Adam(netf.trainable_params(), learning_rate=args.f_lr)
 
         start_time = time.time()
-        model.train(args, netg, netf, netloss, lenfac,
+        train.train(args, netg, netf, netloss, lenfac,
               optimg, optimf, InSet, BdSet, dsg, dsloss)
         elapsed = time.time() - start_time
         print("train time: %.2f" % (elapsed))

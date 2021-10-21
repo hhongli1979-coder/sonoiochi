@@ -38,9 +38,11 @@ class LenFac(nn.Cell):
         self.mu = mu
 
     def cal_l(self, x):
+        """caclulate function"""
         return 1.0 - (1.0 - (x - self.bounds[0, 0]) / self.hx) ** self.mu
 
     def construct(self, x):
+        """forward"""
         return self.cal_l(x)
 
 
@@ -60,12 +62,14 @@ class NetG(nn.Cell):
         self.matmul = nn.MatMul()
 
     def network_without_label(self, x):
+        """caclulate without label"""
         z = self.matmul(x, self.w)
         h = self.sin(self.fc0(x))
         x = self.sin(self.fc1(h)) + z
         return self.fc2(x)
 
     def network_with_label(self, x, label):
+        """caclulate with label"""
         x = self.network_without_label(x)
         return ((x - label)**2).mean()
 
