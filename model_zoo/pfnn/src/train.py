@@ -54,7 +54,7 @@ class SaveCallbackNETLoss(Callback):
     Args:
         net(NetG): The instantiation of NetF
         path(str): The path to save the checkpoint of NetF
-        x(np.array): valid dataset 
+        x(np.array): vaild dataset 
         ua(np.array): Label of vaild dataset
     """
     def __init__(self, net, path, x, l, g, ua):
@@ -137,9 +137,9 @@ def train_netloss(args, netg, netf, netloss, lenfac, optim,
 def train(args, netg, netf, netloss, lenfac, optim_g, optim_f,
           InSet, BdSet, dataset_g, dataset_loss):
     """
-    The traing process thats includes traing network G and network F/Loss
+    The traing process that's includes traning network G and network F/Loss
     """
-    print("STRAT TRAINING")
+    print("START TRAINING")
     train_netg(args, netg, optim_g, dataset_g)
     train_netloss(args, netg, netf, netloss, lenfac, optim_f,
                   InSet, BdSet, dataset_loss)
