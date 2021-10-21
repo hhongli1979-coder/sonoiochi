@@ -4562,7 +4562,7 @@ class ScatterMul(_ScatterOp):
     """
 
 
-class ScatterDiv(_ScatterOp):
+class ScatterDiv(_ScatterOpDynamic):
     r"""
     Updates the value of the input tensor through the divide operation.
 
@@ -4666,7 +4666,12 @@ class ScatterDiv(_ScatterOp):
         [[21. 21. 21.]
          [15. 15. 15.]]
     """
-
+    @prim_attr_register
+    def __init__(self, use_locking=False):
+        """Initialize ScatterSub"""
+        validator.check_value_type('use_locking', use_locking, [bool], self.name)
+        self.init_prim_io_names(inputs=['x', 'indices', 'updates'], outputs=['y'])
+        self.add_prim_attr('side_effect_mem', True)
 
 class ScatterNdAdd(_ScatterNdOp):
     r"""
