@@ -5240,7 +5240,7 @@ class BatchToSpace(PrimitiveWithInfer):
         return out_shape
 
 
-class SpaceToBatchND(PrimitiveWithInfer):
+class SpaceToBatchND(Primitive):
     r"""
     Divides spatial dimensions into blocks and combines the block size with the original batch.
 
@@ -5321,31 +5321,7 @@ class SpaceToBatchND(PrimitiveWithInfer):
             validator.check_value_type('paddings element', elem, [int], self.name)
         self.paddings = paddings
 
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('input_x', x_dtype, mstype.number_type, self.name)
-        return x_dtype
 
-    def infer_shape(self, x_shape):
-        x_rank = len(x_shape)
-        validator.check_equal_int(x_rank, 4, 'x_shape rank', self.name)
-        out_shape = copy.deepcopy(x_shape)
-
-        block_shape_prod = 1
-        offset = 2
-        for i in range(len(self.block_shape)):
-            padded = out_shape[i + offset] + self.paddings[i][0] + \
-                     self.paddings[i][1]
-            if padded % self.block_shape[i] != 0:
-                raise ValueError(f"For '{self.name}', the padded should be divisible by 'block_shape', "
-                                 f"where padded = input_x_shape[i + 2] + paddings[i][0] + paddings[i][1], "
-                                 f"but got input_x_shape[{i + 2}]: {out_shape[i + offset]}, "
-                                 f"paddings[{i}][0]: {self.paddings[i][0]} and paddings[{i}][1]: {self.paddings[i][1]}."
-                                 f" Please check the official api documents for "
-                                 f"more information about the output tensor.")
-            out_shape[i + offset] = padded // self.block_shape[i]
-            block_shape_prod = block_shape_prod * self.block_shape[i]
-        out_shape[0] *= block_shape_prod
-        return out_shape
 
 
 class BatchToSpaceND(PrimitiveWithInfer):

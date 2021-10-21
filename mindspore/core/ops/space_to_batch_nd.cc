@@ -22,7 +22,7 @@
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
-
+#include <iostream>
 namespace mindspore {
 namespace ops {
 namespace {
@@ -34,10 +34,13 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   (void)CheckAndConvertUtils::CheckInteger("input_x rank", SizeToLong(x_shape.size()), kEqual, shape_size, prim_name);
   auto out_shape = x_shape;
   int64_t block_shape_prod = 1;
-  const size_t offset = 2;
+  const size_t offset = 1;
   auto block_shape = GetValue<std::vector<int64_t>>(primitive->GetAttr(kBlockShape));
   auto padding = GetValue<std::vector<std::vector<int64_t>>>(primitive->GetAttr(kPaddings));
   size_t size = block_shape.size();
+
+  std::cout<<x_shape<<std::endl;
+
   for (size_t i = 0; i < size; i++) {
     int64_t padded = out_shape[i + offset] + padding[i][0] + padding[i][1];
     if (padded % block_shape[i] != 0) {
@@ -48,6 +51,8 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
     block_shape_prod = block_shape_prod * block_shape[i];
   }
   out_shape[0] = out_shape[0] * block_shape_prod;
+
+  std::cout<<out_shape<<std::endl;
   return std::make_shared<abstract::Shape>(out_shape);
 }
 
@@ -103,6 +108,6 @@ AbstractBasePtr SpaceToBatchNDInfer(const abstract::AnalysisEnginePtr &, const P
   return std::make_shared<abstract::AbstractTensor>(InferType(primitive, input_args),
                                                     InferShape(primitive, input_args)->shape());
 }
-REGISTER_PRIMITIVE_C(kNameSpaceToBatchND, SpaceToBatchND);
+REGISTER_PRIMITIVE_EVAL_IMPL(SpaceToBatchND,prim::kPrimSpaceToBatchND,SpaceToBatchNDInfer,nullptr,true);
 }  // namespace ops
 }  // namespace mindspore
