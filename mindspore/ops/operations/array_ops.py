@@ -4562,7 +4562,7 @@ class ScatterMul(_ScatterOp):
     """
 
 
-class ScatterDiv(_ScatterOp):
+class ScatterDiv(Primitive):
     r"""
     Updates the value of the input tensor through the divide operation.
 
@@ -4666,7 +4666,24 @@ class ScatterDiv(_ScatterOp):
         [[21. 21. 21.]
          [15. 15. 15.]]
     """
+    __mindspore_signature__ = (
+        sig.make_sig('input_x', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('indices', dtype=sig.sig_dtype.T1),
+        sig.make_sig('updates', dtype=sig.sig_dtype.T)
+    )
 
+    def _check_scatter_shape(self, x_shape, indices_shape, updates_shape, prim_name):
+        if indices_shape != [-1] and updates_shape and updates_shape != indices_shape + x_shape[1:]:
+            raise ValueError(f"For '{prim_name}', "
+                             f"updates_shape = indices_shape + x_shape[1:], but got x_shape: {x_shape}, "
+                             f"indices_shape: {indices_shape}, updates_shape: {updates_shape}.")
+
+    @prim_attr_register
+    def __init__(self, use_locking=False):
+        """Initialize _ScatterOp"""
+        validator.check_value_type('use_locking', use_locking, [bool], self.name)
+        self.init_prim_io_names(inputs=['input_x', 'indices', 'updates'], outputs=['y'])
+        self.add_prim_attr('side_effect_mem', True)
 
 class ScatterNdAdd(_ScatterNdOp):
     r"""
