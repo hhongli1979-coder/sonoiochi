@@ -623,6 +623,24 @@ CNodePtr CreateConcatNode(const FuncGraphPtr &graph, const CNodePtr &neighbor_ex
   }
 }
 
+bool IsEmpty(const AnfNodePtr &neighbor_exchange_v2) {
+  std::vector<int64_t> recv_rank_ids =
+    AnfAlgo::GetNodeAttr<std::vector<int64_t>>(neighbor_exchange_v2, kAttrRecvRankIds);
+  std::vector<int64_t> send_rank_ids =
+    AnfAlgo::GetNodeAttr<std::vector<int64_t>>(neighbor_exchange_v2, kAttrSendRankIds);
+  for (auto ids : recv_rank_ids) {
+    if (ids != -1) {
+      return false;
+    }
+  }
+  for (auto ids : send_rank_ids) {
+    if (ids != -1) {
+      return false;
+    }
+  }
+  return true;
+}
+
 }  // namespace
 
 const BaseRef NeighborExchangeV2UnifyMindIR::DefinePattern() const {
@@ -635,6 +653,10 @@ const AnfNodePtr NeighborExchangeV2UnifyMindIR::Process(const FuncGraphPtr &grap
   MS_EXCEPTION_IF_NULL(node);
   auto neighbor_exchange_v2 = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(neighbor_exchange_v2);
+  if (IsEmpty(neighbor_exchange_v2)) {
+    MS_LOG(ERROR) << "-----dsj   all -1";
+    return nullptr;
+  }
   std::vector<int64_t> split_num;
   auto split_nodes = CreateSplitNodes(graph, neighbor_exchange_v2, split_num);
   auto all_to_all_v = CreateAllToAllvNode(graph, neighbor_exchange_v2, split_nodes, split_num);

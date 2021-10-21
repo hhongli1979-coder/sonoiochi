@@ -127,8 +127,8 @@ def test_NeighborExchangeV2_empty_send_empty_recv_success():
                                                data_format="NCHW")
 
         def construct(self, x1):
-            self.alltoallv()
-            return x1
+            y = self.alltoallv(x1)
+            return y
 
     net = Net()
     _cell_graph_executor.compile(net, _x1)
@@ -157,7 +157,7 @@ def test_NeighborExchangeV2_invalid_dataformat_failed():
     with pytest.raises(ValueError):
         _cell_graph_executor.compile(net, _x1)
 
-def test_NeighborExchangeV2_invalid_sendrankids_size_failed():
+def test_NeighborExchangeV2_invalid_send_rank_ids_size_failed():
     """
     Feature: NeighborExchangeV2
     Description: send_rank_ids size should be 8, but gives 5
@@ -181,7 +181,7 @@ def test_NeighborExchangeV2_invalid_sendrankids_size_failed():
     with pytest.raises(ValueError):
         _cell_graph_executor.compile(net, _x1)
 
-def test_NeighborExchangeV2_invalid_recvrankids_size_failed():
+def test_NeighborExchangeV2_invalid_recv_rank_ids_size_failed():
     """
     Feature: NeighborExchangeV2
     Description: recv_rank_ids size should be 8, but gives 5
@@ -205,7 +205,7 @@ def test_NeighborExchangeV2_invalid_recvrankids_size_failed():
     with pytest.raises(ValueError):
         _cell_graph_executor.compile(net, _x1)
 
-def test_NeighborExchangeV2_invalid_sendlens_size_failed():
+def test_NeighborExchangeV2_invalid_send_lens_size_failed():
     """
     Feature: NeighborExchangeV2
     Description: send_lens size should be 4, but gives 5
@@ -229,7 +229,7 @@ def test_NeighborExchangeV2_invalid_sendlens_size_failed():
     with pytest.raises(ValueError):
         _cell_graph_executor.compile(net, _x1)
 
-def test_NeighborExchangeV2_invalid_recvlens_size_failed():
+def test_NeighborExchangeV2_invalid_recv_lens_size_failed():
     """
     Feature: NeighborExchangeV2
     Description: recv_lens size should be 4, but gives 5
@@ -277,36 +277,10 @@ def test_NeighborExchangeV2_invalid_input_size_failed():
     with pytest.raises(ValueError):
         _cell_graph_executor.compile(net, _x1, _x2)
 
-def test_NeighborExchangeV2_invalid_rankids_failed():
+def test_NeighborExchangeV2_recv_rank_ids_invalid_value_failed():
     """
     Feature: NeighborExchangeV2
-    Description: send and recv rank_ids should not beyond real rank_id, given 8 device, use 9 rankid
-    Expectation: throw ValueError
-    """
-    context.set_auto_parallel_context(device_num=8, global_rank=0)
-
-    class Net(nn.Cell):
-        def __init__(self):
-            super(Net, self).__init__()
-            self.alltoallv = NeighborExchangeV2(send_rank_ids=[-1, -1, -1, -1, 9, -1, -1, -1], 
-                                                send_lens=[0,1,0,0],
-                                                recv_rank_ids=[-1, -1, -1, -1, 1, -1, -1, -1],
-                                                recv_lens=[0,1,0,0],data_format="NCHW")
-
-        def construct(self, x):
-            out = self.alltoallv(x)
-            return out[0]
-
-    net = Net()
-    with pytest.raises(ValueError):
-        _cell_graph_executor.compile(net, _x1)
-
-
-
-def test_NeighborExchangeV2_send_rank_ids_diff_with_recv_rank_ids_failed():
-    """
-    Feature: NeighborExchangeV2
-    Description: when all send and recv, send_rank_ids should be equal to recv_rank_ids, give diff
+    Description: recv_rank_ids should can be concat, recv_rank_ids[3] and [4] is 1, [5] is -1 given
     Expectation: throw Exception
     """
     context.set_auto_parallel_context(device_num=8, global_rank=0)
@@ -423,7 +397,6 @@ def test_NeighborExchangeV2_attr_check_recv_lens_is_tuple_failed():
     with pytest.raises(TypeError):
         _cell_graph_executor.compile(net, _x1)
 
-
 def test_NeighborExchangeV2_attr_check_send_rank_ids_is_float_failed():
     """
     Feature: NeighborExchangeV2
@@ -451,7 +424,7 @@ def test_NeighborExchangeV2_attr_check_send_rank_ids_is_float_failed():
 def test_NeighborExchangeV2_attr_check_send_lens_is_float_failed():
     """
     Feature: NeighborExchangeV2
-    Description: send_rank_ids should be int, but float is given
+    Description: send_lens should be int, but float is given
     Expectation: throw TypeError
     """
     context.set_auto_parallel_context(device_num=8, global_rank=0)
