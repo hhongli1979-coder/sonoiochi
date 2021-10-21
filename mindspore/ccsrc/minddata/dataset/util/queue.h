@@ -69,6 +69,7 @@ class Queue {
   void Reset() {
     std::unique_lock<std::mutex> _lock(mux_);
     ResetQue();
+    extra_arr_.clear();
   }
 
   // Producer
@@ -91,8 +92,7 @@ class Queue {
     // Block when full
     Status rc = full_cv_.Wait(&_lock, [this]() -> bool { return (size() != capacity()); });
     if (rc.IsOk()) {
-      auto k = tail_++ % sz_;
-      *(arr_[k]) = std::forward<T>(ele);
+      RETURN_IF_NOT_OK(AddWhileHoldingLock(std::forward<T>(ele)));
       empty_cv_.NotifyAll();
       _lock.unlock();
     } else {
@@ -199,13 +199,19 @@ class Queue {
     return Status::OK();
   }
 
+  // Helper function for Add, must be called when holding a lock
+  Status AddWhileHoldingLock(T &&ele) {
+    auto k = tail_++ % sz_;
+    *(arr_[k]) = std::forward<T>(ele);
+    return Status::OK();
+  }
+
   // Helper function for PopFront, must be called when holding a lock
   Status PopFrontWhileHoldingLock(pointer p) {
     auto k = head_++ % sz_;
     *p = std::move(*(arr_[k]));
     if (!extra_arr_.empty()) {
-      k = tail_++ % sz_;
-      *(arr_[k]) = std::forward<T>(extra_arr_[0]);
+      RETURN_IF_NOT_OK(this->AddWhileHoldingLock(std::forward<T>(extra_arr_[0])));
       extra_arr_.erase(extra_arr_.begin());
     }
     return Status::OK();
