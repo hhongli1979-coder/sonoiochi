@@ -17,8 +17,10 @@ cp ${BUILD_DIR}/googletest/googlemock/gtest/libgmock.so ./
 ls -l *.so*
 export LD_LIBRARY_PATH=./:${TENSORRT_PATH}/lib:${CUDA_HOME}/lib64:${LD_LIBRARY_PATH}
 
+cp -r ${CUR_DIR}/ut/test_data/* ./
 cp -r ${CUR_DIR}/ut/src/runtime/kernel/arm/test_data/* ./
 cp -r ${CUR_DIR}/ut/tools/converter/parser/tflite/test_data/* ./
+cp -r ${CUR_DIR}/ut/tools/converter/registry/test_data/* ./
 # prepare data for dataset
 TEST_DATA_DIR=${CUR_DIR}/../../../tests/ut/data/dataset/
 cp -fr $TEST_DATA_DIR/testPK ./data
@@ -37,6 +39,7 @@ echo 'run common ut tests'
 ./lite-test --gtest_filter=TestFcFp32*
 ./lite-test --gtest_filter=TestConv1x1Fp32*
 ./lite-test --gtest_filter=TestDeConvolutionFp32*
+./lite-test --gtest_filter=TestLogicalOrFp32*
 
 # test cases of INT8 OP
 ## ./lite-test --gtest_filter=TestPadInt8.*
@@ -62,6 +65,7 @@ echo 'run common ut tests'
 ./lite-test --gtest_filter="TestResizeOpenCL*"
 ./lite-test --gtest_filter="TestSwishOpenCLCI.Fp32CI"
 ./lite-test --gtest_filter="ModelParserRegistryTest.TestRegistry"
+./lite-test --gtest_filter="NodeParserRegistryTest.TestRegistry"
 ./lite-test --gtest_filter="PassRegistryTest.TestRegistry"
 ./lite-test --gtest_filter="TestRegistry.TestAdd"
 ./lite-test --gtest_filter="TestRegistryCustomOp.TestCustomAdd"
@@ -95,6 +99,9 @@ echo 'run custom delegate st test'
 
 echo 'runtime pass'
 ./lite-test --gtest_filter="RuntimePass.*"
+
+#echo 'runtime convert'
+#./lite-test --gtest_filter="RuntimeConvert.*"
 
 echo 'Optimize Allocator'
 ./lite-test --gtest_filter="OptAllocator.*"

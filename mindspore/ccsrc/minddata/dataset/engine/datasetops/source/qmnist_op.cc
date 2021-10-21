@@ -25,7 +25,6 @@
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/core/tensor_shape.h"
 #include "minddata/dataset/engine/datasetops/source/sampler/sequential_sampler.h"
-#include "minddata/dataset/engine/db_connector.h"
 #include "minddata/dataset/engine/execution_tree.h"
 #include "utils/file_utils.h"
 #include "utils/ms_utils.h"
@@ -164,7 +163,7 @@ Status QMnistOp::WalkAllFiles() {
   }
 
   CHECK_FAIL_RETURN_UNEXPECTED(image_names_.size() == label_names_.size(),
-                               "Invalid data, num of images does not equal to num of labels.");
+                               "Invalid data, num of images is not equal to num of labels.");
 
   for (size_t i = 0; i < image_names_.size(); i++) {
     Path file_path(image_names_[i]);

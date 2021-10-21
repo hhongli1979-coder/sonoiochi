@@ -103,6 +103,7 @@ bool InferShapePass::Run(const FuncGraphPtr &func_graph) {
     MS_LOG(ERROR) << "create NodeInferShape object failed.";
     return false;
   }
+  sub_inputs_map_ = {};
   if (!JudgeAllOpsCanInfer(func_graph)) {
     MS_LOG(WARNING) << "exist op cannot support infer shape.";
     return false;
@@ -180,43 +181,43 @@ STATUS InferShapePass::InferProcess(const FuncGraphPtr &func_graph) {
       auto sub_func_graph = GetValueNode<FuncGraphPtr>(cnode->input(1));
       if (sub_func_graph == nullptr) {
         lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
-        return false;
+        return lite::RET_ERROR;
       }
       auto ret = SetSubGraphInput(cnode, sub_func_graph);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "SetSubGraphInput failed: " << ret;
-        return false;
+        return lite::RET_ERROR;
       }
       if (InferProcess(sub_func_graph) != lite::RET_OK) {
         MS_LOG(ERROR) << "subgraph infer shape failed.";
-        return false;
+        return lite::RET_ERROR;
       }
-      if (SetSubGraphOutput(cnode, sub_func_graph)) {
+      if (SetSubGraphOutput(sub_func_graph) != lite::RET_OK) {
         MS_LOG(ERROR) << "SetSubGraphOutput failed.";
-        return false;
+        return lite::RET_ERROR;
       }
       sub_func_graph = GetValueNode<FuncGraphPtr>(cnode->input(kInputIndexTwo));
       if (sub_func_graph == nullptr) {
         lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
-        return false;
+        return lite::RET_ERROR;
       }
       ret = SetSubGraphInput(cnode, sub_func_graph);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "SetSubGraphInput failed: " << ret;
-        return false;
+        return lite::RET_ERROR;
       }
       if (InferProcess(sub_func_graph) != lite::RET_OK) {
         MS_LOG(ERROR) << "subgraph infer shape failed.";
-        return false;
+        return lite::RET_ERROR;
       }
-      if (SetSubGraphOutput(cnode, sub_func_graph) != lite::RET_OK) {
+      if (SetSubGraphOutput(sub_func_graph) != lite::RET_OK) {
         MS_LOG(ERROR) << "SetSubGraphOutput failed.";
-        return false;
+        return lite::RET_ERROR;
       }
       ret = SetSubGraphAbstract(cnode, sub_func_graph);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "SetSubGraphAbstract failed: " << ret;
-        return false;
+        return lite::RET_ERROR;
       }
       continue;
     }
@@ -288,8 +289,8 @@ STATUS InferShapePass::SetSubGraphInput(const CNodePtr &cnode, const FuncGraphPt
   return RET_OK;
 }
 
-STATUS InferShapePass::SetSubGraphOutput(const CNodePtr &cnode, const FuncGraphPtr &sub_graph) {
-  MS_ASSERT(cnode != nullptr && sub_graph != nullptr);
+STATUS InferShapePass::SetSubGraphOutput(const FuncGraphPtr &sub_graph) {
+  MS_ASSERT(sub_graph != nullptr);
   auto return_node = sub_graph->get_return();
   MS_ASSERT(return_node != nullptr);
   auto origin_input = return_node->inputs();
@@ -331,7 +332,7 @@ STATUS InferShapePass::SetSubGraphAbstract(const CNodePtr &cnode, const FuncGrap
   bool infer_done = true;
   for (size_t i = 1; i < return_node->size(); ++i) {
     auto abstract_base = opt::GetCNodeInputAbstract(return_node, i);
-    MS_ASSERT(abstract_base != nullptr);
+    MS_CHECK_TRUE_RET(abstract_base != nullptr, lite::RET_ERROR);
     abstract_list.emplace_back(abstract_base->Clone());
     auto abstract_tensor = abstract_base->cast<abstract::AbstractTensorPtr>();
     MS_ASSERT(abstract_tensor != nullptr);
@@ -367,6 +368,7 @@ STATUS InferShapePass::SetSubGraphAbstract(const CNodePtr &cnode, const FuncGrap
   }
   auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
   CHECK_NULL_RETURN(prim);
+  infer_done = CheckPrimitiveType(cnode, prim::kPrimWhile) ? false : infer_done;
   prim->AddAttr(opt::kInferDone, MakeValue<bool>(infer_done));
   return RET_OK;
 }

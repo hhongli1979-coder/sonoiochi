@@ -103,14 +103,9 @@ static bool KernelBuildParallelCompile(const std::vector<CNodePtr> &kernels) {
   auto bin_map = kernel::tbe::KernelMeta::GetInstance();
   MS_EXCEPTION_IF_NULL(bin_map);
   if (!tbe_nodes.empty()) {
-    std::string old_build = common::GetEnv("MS_OLD_BUILD_PROCESS");
-    if (!old_build.empty()) {
-      tbe_ret = kernel::TbeOpParallelBuild(tbe_nodes);
-    } else {
-      auto &build_manager = kernel::ascend::AscendKernelCompileManager::GetInstance();
-      tbe_ret = build_manager.AscendSingleOpCompile(tbe_nodes);
-      build_manager.ResetOldTask();
-    }
+    auto &build_manager = kernel::ascend::AscendKernelCompileManager::GetInstance();
+    tbe_ret = build_manager.AscendSingleOpCompile(tbe_nodes);
+    build_manager.ResetOldTask();
     auto config_path = TbeUtils::GetOpDebugPath();
     std::string dir = config_path + "kernel_meta/";
     (void)bin_map->ReadIndex(dir);
@@ -118,7 +113,6 @@ static bool KernelBuildParallelCompile(const std::vector<CNodePtr> &kernels) {
   if (!akg_nodes.empty()) {
     kernel::AkgAscendKernelBuilder akg_ascend_kernel_builder;
     akg_ret = akg_ascend_kernel_builder.AkgKernelParallelBuild(akg_nodes);
-    (void)bin_map->ReadIndex(kernel::kCceKernelMeta);
   }
   for (const auto &anf_node : other_nodes) {
     kernel::KernelModPtr kernel_mod_ptr = SerialCompileImpl(anf_node);

@@ -26,6 +26,18 @@ namespace dataset {
 using uchar = unsigned char;
 using dsize_t = int64_t;
 
+/// \brief The modulation in Flanger
+enum class Modulation {
+  kSinusoidal = 0,  ///< Use sinusoidal modulation.
+  kTriangular = 1   ///< Use triangular modulation.
+};
+
+/// \brief The interpolation in Flanger
+enum class Interpolation {
+  kLinear = 0,    ///< Use linear for delay-line interpolation.
+  kQuadratic = 1  ///< Use quadratic for delay-line interpolation.
+};
+
 /// \brief The color conversion code
 enum class ConvertMode {
   COLOR_BGR2BGRA = 0,                 ///< Add alpha channel to BGR image.
@@ -48,6 +60,12 @@ enum class ConvertMode {
   COLOR_GRAY2RGBA = COLOR_GRAY2BGRA,  ///< Convert GRAY image to RGBA image.
   COLOR_BGRA2GRAY = 10,               ///< Convert BGRA image to GRAY image.
   COLOR_RGBA2GRAY = 11                ///< Convert RGBA image to GRAY image.
+};
+
+/// \brief Values of norm in CreateDct.
+enum class NormMode {
+  kNone = 0,  ///< None type norm.
+  kOrtho = 1  ///< Ortho type norm.
 };
 
 /// \brief Target devices to perform map operation.

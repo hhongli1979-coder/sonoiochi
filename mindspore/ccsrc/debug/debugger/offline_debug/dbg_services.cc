@@ -18,7 +18,7 @@
 #include <algorithm>
 #include <chrono>
 
-DbgServices::DbgServices(bool verbose) { debug_services_ = std::make_shared<DebugServices>(); }
+DbgServices::DbgServices() { debug_services_ = std::make_shared<DebugServices>(); }
 
 DbgServices::DbgServices(const DbgServices &other) {
   MS_LOG(INFO) << "cpp DbgServices object is created via copy";
@@ -91,7 +91,6 @@ int32_t DbgServices::AddWatchpoint(
       MS_LOG(DEBUG) << i << " ";
     }
 
-    // std::vector<uint32_t> root_graph_id = std::get<std::vector<uint32_t>>(attr_map["root_graph_id"]);
     std::vector<std::string> root_graph_id_str = std::get<std::vector<std::string>>(attr_map["root_graph_id"]);
     std::vector<std::uint32_t> root_graph_id;
     (void)std::transform(

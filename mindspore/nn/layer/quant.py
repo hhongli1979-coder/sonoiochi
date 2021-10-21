@@ -335,7 +335,7 @@ class FakeQuantWithMinMaxObserver(UniformQuantObserver):
         symmetric (bool): Whether the quantization algorithm is symmetric or not. Default: False.
         narrow_range (bool): Whether the quantization algorithm uses narrow range or not. Default: False.
         quant_delay (int): Quantization delay parameters according to the global step. Default: 0.
-        neg_trunc (bool): Whether the quantization algorithm uses nagetive truncation or not. Default: False.
+        neg_trunc (bool): Whether the quantization algorithm uses negative truncation or not. Default: False.
         mode (str): Optional quantization mode, currently only `DEFAULT`(QAT) and `LEARNED_SCALE` are supported.
             Default: ("DEFAULT")
     Inputs:
@@ -436,7 +436,7 @@ class FakeQuantWithMinMaxObserver(UniformQuantObserver):
             max_array = self._get_init_array(self.max_init)
             if not np.greater(max_array, min_array).all():
                 raise ValueError(f"For '{self.cls_name}', the 'max_init' should be greater than 'min_init', "
-                                 f"but got 'max_array': {max_array}, 'min_init': {min_init}.")
+                                 f"but got 'max_init': {max_init}, 'min_init': {min_init}.")
 
             self.minq.set_data(Tensor(min_array))
             self.maxq.set_data(Tensor(max_array))
@@ -521,7 +521,8 @@ class FakeQuantWithMinMaxObserver(UniformQuantObserver):
         """
         if isinstance(init_date, list) and self.per_channel and len(init_date) != self.num_channels:
             raise ValueError(f"For '{self.cls_name}', the length of 'min_init/max_init' list should be equal to "
-                             f"'num_channels' for perchannel quant scenario, but got {len(init_date)}.")
+                             f"'num_channels' for perchannel quant scenario, but got 'min_init/max_init': {init_date} "
+                             f"and num_channels: {self.num_channels}.")
         if isinstance(init_date, list) and not self.per_channel and len(init_date) != 1:
             raise ValueError(f"For '{self.cls_name}', the length of the 'min_init/max_init' list should be 1 for "
                              f"perlayer quant scenario, but got {len(init_date)}.")
@@ -583,7 +584,7 @@ class Conv2dBnFoldQuantOneConv(Cell):
     operation folded construct.
 
     This part is a more detailed overview of Conv2d operation. For more details about Quantization,
-    please refer to the implementation of subclass of class:`_Observer`, for example,
+    please refer to the implementation of subclass of `_Observer`, for example,
     :class:`FakeQuantWithMinMaxObserver`.
 
     .. math::
@@ -594,7 +595,7 @@ class Conv2dBnFoldQuantOneConv(Cell):
         y=w_{q}\times x+b
 
     where :math:`quant` is the continuous execution of quant and dequant, you can refer to the implementation of
-    subclass of class:`_Observer`, for example, class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
+    subclass of `_Observer`, for example, :class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
     `mu _{G}` and `var_{G}` represent the global mean and variance respectively.
 
     Args:
@@ -821,7 +822,7 @@ class Conv2dBnFoldQuant(Cell):
     2D convolution with Batch Normalization operation folded construct.
 
     This part is a more detailed overview of Conv2d operation. For more details about Quantization,
-    please refer to the implementation of subclass of class:`_Observer`, for example,
+    please refer to the implementation of subclass of `_Observer`, for example,
     :class:`FakeQuantWithMinMaxObserver`.
 
     .. math::
@@ -832,7 +833,7 @@ class Conv2dBnFoldQuant(Cell):
         y_{out}= w_{q}\times x+\frac{b-E[y]}{\sqrt{Var[y]+\epsilon}}*\gamma +\beta
 
     where :math:`quant` is the continuous execution of quant and dequant, you can refer to the implementation of
-    subclass of class:`_Observer`, for example, class:`mindspore.nn.FakeQuantWithMinMaxObserver`. Two convolution
+    subclass of `_Observer`, for example, :class:`mindspore.nn.FakeQuantWithMinMaxObserver`. Two convolution
     and Batch Normalization operation are used here, the purpose of the first convolution and Batch Normalization
     is to count the mean `E[y]` and variance `Var[y]` of current batch output for quantization.
 
@@ -1055,8 +1056,8 @@ class Conv2dBnWithoutFoldQuant(Cell):
     2D convolution and batchnorm without fold with fake quantized construct.
 
     This part is a more detailed overview of Conv2d operation. For more details about Quantization,
-    please refer to the implementation of subclass of class:`_Observer`, for example,
-    class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
+    please refer to the implementation of subclass of `_Observer`, for example,
+    :class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
 
     .. math::
         y =x\times quant(w)+  b
@@ -1064,7 +1065,7 @@ class Conv2dBnWithoutFoldQuant(Cell):
         y_{bn} =\frac{y-E[y] }{\sqrt{Var[y]+  \epsilon  } } *\gamma +  \beta
 
     where :math:`quant` is the continuous execution of quant and dequant, you can refer to the implementation of
-    subclass of class:`_Observer`, for example, class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
+    subclass of `_Observer`, for example, :class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
 
     Args:
         in_channels (int): The number of input channel :math:`C_{in}`.
@@ -1210,8 +1211,8 @@ class Conv2dQuant(Cell):
     2D convolution with fake quantized operation layer.
 
     This part is a more detailed overview of Conv2d operation. For more details about Quantization,
-    please refer to the implementation of subclass of class:`_Observer`, for example,
-    class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
+    please refer to the implementation of subclass of `_Observer`, for example,
+    :class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
 
     Args:
         in_channels (int): The number of input channel :math:`C_{in}`.
@@ -1354,8 +1355,8 @@ class DenseQuant(Cell):
     The fully connected layer with fake quantized operation.
 
     This part is a more detailed overview of Dense operation. For more details about Quantization,
-    please refer to the implementation of subclass of class:`_Observer`, for example,
-    class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
+    please refer to the implementation of subclass of `_Observer`, for example,
+    :class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
 
     Args:
         in_channels (int): The dimension of the input space.
@@ -1493,7 +1494,7 @@ class ActQuant(_QuantActivation):
 
     Add the fake quantized operation to the end of activation operation, by which the output of activation
     operation will be truncated. For more details about Quantization, please refer to the implementation
-    of subclass of class:`_Observer`, for example, class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
+    of subclass of `_Observer`, for example, :class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
 
     Args:
         activation (Cell): Activation cell.
@@ -1583,8 +1584,8 @@ class TensorAddQuant(Cell):
     Adds fake quantized operation after TensorAdd operation.
 
     This part is a more detailed overview of TensorAdd operation. For more details about Quantization,
-    please refer to the implementation of subclass of class:`_Observer`, for example,
-    class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
+    please refer to the implementation of subclass of `_Observer`, for example,
+    :class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
 
     Args:
         ema_decay (float): Exponential Moving Average algorithm parameter. Default: 0.999.
@@ -1646,8 +1647,8 @@ class MulQuant(Cell):
     Adds fake quantized operation after `Mul` operation.
 
     This part is a more detailed overview of `Mul` operation. For more details about Quantization,
-    please refer to the implementation of subclass of class:`_Observer`, for example,
-    class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
+    please refer to the implementation of subclass of `_Observer`, for example,
+    :class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
 
     Args:
         ema_decay (float): Exponential Moving Average algorithm parameter. Default: 0.999.

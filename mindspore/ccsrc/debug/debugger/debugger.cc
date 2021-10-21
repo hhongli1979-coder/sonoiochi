@@ -123,10 +123,9 @@ void Debugger::Init(const uint32_t device_id, const std::string device_target) {
 bool IsTypeDebuggerSupported(TypeId type) {
   if (type < TypeId::kNumberTypeEnd && type > TypeId::kNumberTypeBegin && type != kNumberTypeComplex64) {
     return true;
-  } else {
-    MS_LOG(INFO) << "Debugger does not support type: " << TypeIdLabel(type);
-    return false;
   }
+  MS_LOG(INFO) << "Debugger does not support type: " << TypeIdLabel(type);
+  return false;
 }
 
 void Debugger::EnableDebugger() {
@@ -408,9 +407,8 @@ void Debugger::DumpSingleNode(const CNodePtr &node, uint32_t graph_id) {
 
 void Debugger::DumpSetup(const KernelGraphPtr &kernel_graph) const {
   MS_LOG(INFO) << "Start!";
-  uint32_t rank_id = GetRankID();
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  E2eDump::DumpSetup(kernel_graph.get(), rank_id);
+  E2eDump::DumpSetup(kernel_graph.get());
   MS_LOG(INFO) << "Finish!";
 }
 
@@ -625,7 +623,14 @@ void Debugger::SendHeartbeat(int32_t period) {
         std::this_thread::sleep_for(std::chrono::milliseconds(retry_milliseconds));
       }
     } else {
-      std::this_thread::sleep_for(std::chrono::milliseconds(period * 1000));
+      int recheck_period_ms = 200;
+      for (int i = 0; i < (period * 1000 / recheck_period_ms); i++) {
+        if (enable_heartbeat_) {
+          std::this_thread::sleep_for(std::chrono::milliseconds(recheck_period_ms));
+        } else {
+          break;
+        }
+      }
     }
   }
 }
@@ -949,9 +954,9 @@ void AddTensorStatInfo(const DebugServices::TensorStat &tensor_stat,
 
   Statistics *tensor_statistics = tensor_summary_item.mutable_statistics();
   tensor_statistics->set_is_bool(tensor_stat.is_bool);
-  tensor_statistics->set_max_value(tensor_stat.max_value);
-  tensor_statistics->set_min_value(tensor_stat.min_value);
-  tensor_statistics->set_avg_value(tensor_stat.avg_value);
+  tensor_statistics->set_max_value(static_cast<float>(tensor_stat.max_value));
+  tensor_statistics->set_min_value(static_cast<float>(tensor_stat.min_value));
+  tensor_statistics->set_avg_value(static_cast<float>(tensor_stat.avg_value));
   tensor_statistics->set_count(tensor_stat.count);
   tensor_statistics->set_neg_zero_count(tensor_stat.neg_zero_count);
   tensor_statistics->set_pos_zero_count(tensor_stat.pos_zero_count);
@@ -986,7 +991,7 @@ void Debugger::RemoveWatchpoint(const int32_t id) { debug_services_->RemoveWatch
 std::list<TensorProto> Debugger::LoadTensors(const ProtoVector<TensorProto> &tensors) const {
   std::vector<std::string> name;
   std::vector<std::string> ret_name;
-  std::vector<char *> data_ptr;
+  std::vector<const char *> data_ptr;
   std::vector<ssize_t> data_size;
   std::vector<unsigned int> dtype;
   std::vector<std::vector<int64_t>> shape;
@@ -1058,7 +1063,7 @@ std::list<TensorBase> Debugger::LoadTensorsBase(const ProtoVector<TensorProto> &
     // tensor was found creating tensor base object.
     TensorBase tensor_base_item;
     tensor_base_item.set_data_size((int64_t)tensor->GetByteSize());
-    tensor_base_item.set_data_type((int64_t)tensor->GetType());
+    tensor_base_item.set_data_type((int32_t)tensor->GetType());
     for (auto elem : tensor->GetShape()) {
       tensor_base_item.add_shape(elem);
     }

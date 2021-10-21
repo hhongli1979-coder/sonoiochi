@@ -300,7 +300,7 @@ void AscendKernelCompileManager::PrintCompileResult(const nlohmann::json &json) 
   auto json_name = GetJsonValue<std::string>(json, kFusionOpName);
   MS_LOG(DEBUG) << "Job: " << job_type << " post process";
   if (json.at(kStatus) == kFailed) {
-    if (job_type == kFusionCompile || job_type == kPreCompile) {
+    if (job_type == kFusionCompile || job_type == kPreCompile || job_type == kTune) {
       auto all_logs = GetJsonValue<std::vector<nlohmann::json>>(json, kProcessInfo);
       auto message = FilterExceptionMessage(all_logs);
       MS_LOG(INFO) << "Job " << job_type << " running failed, json name, " << json_name << "\n except_msg: " << message;
@@ -605,13 +605,15 @@ bool AscendKernelCompileManager::AscendSingleOpCompile(const std::vector<AnfNode
     auto json_name = json_creator->GetJsonName();
     std::vector<size_t> in_size_list;
     std::vector<size_t> out_size_list;
-    (void)TbeKernelBuild::GetIOSize2(kernel_json, &in_size_list, &out_size_list, node);
-    if (!is_tune_flag_ && op_debug_level_ != "1" &&
-        build_manager_->SearchInCache(json_name, in_size_list, out_size_list, node.get())) {
-      continue;
-    }
+    (void)TbeKernelBuild::GetIOSize(kernel_json, &in_size_list, &out_size_list, node);
+    // step1: if same node has been dispitch, no need to compile
     if (single_processed_kernels_.find(json_name) != single_processed_kernels_.end()) {
       build_manager_->SaveSameOpInfo(node, json_name, in_size_list, out_size_list);
+      continue;
+    }
+    // step2: if node has in the cache, load the cache.
+    if (!is_tune_flag_ && op_debug_level_ != "1" &&
+        build_manager_->SearchInCache(json_name, in_size_list, out_size_list, node.get())) {
       continue;
     }
     (void)single_processed_kernels_.insert(json_name);

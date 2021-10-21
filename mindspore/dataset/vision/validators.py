@@ -140,7 +140,7 @@ def check_padding(padding):
 
 
 def check_degrees(degrees):
-    """Check if the degrees is legal."""
+    """Check if the `degrees` is legal."""
     type_check(degrees, (int, float, list, tuple), "degrees")
     if isinstance(degrees, (int, float)):
         check_non_negative_float32(degrees, "degrees")
@@ -359,6 +359,20 @@ def check_prob(method):
         [prob], _ = parse_user_args(method, *args, **kwargs)
         type_check(prob, (float, int,), "prob")
         check_value(prob, [0., 1.], "prob")
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_alpha(method):
+    """A wrapper method to check alpha parameter in RandomLighting."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [alpha], _ = parse_user_args(method, *args, **kwargs)
+        type_check(alpha, (float, int,), "alpha")
+        check_non_negative_float32(alpha, "alpha")
 
         return method(self, *args, **kwargs)
 

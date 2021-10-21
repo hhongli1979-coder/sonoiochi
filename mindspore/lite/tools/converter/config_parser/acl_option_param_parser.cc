@@ -37,25 +37,25 @@ STATUS AclOptionParamParser::ParseAclOptionCfg(const AclOptionCfgString &acl_opt
   }
   if (!acl_option_string.device_id.empty()) {
     if (ParseDeviceId(acl_option_string.device_id, acl_option_cfg) != RET_OK) {
-      MS_LOG(ERROR) << "Parse device id failed.";
+      MS_LOG(ERROR) << "Parse device id failed, val: " << acl_option_string.device_id;
       return RET_INPUT_PARAM_INVALID;
     }
   }
   if (!acl_option_string.output_type.empty()) {
     if (ParseOutputType(acl_option_string.output_type, acl_option_cfg) != RET_OK) {
-      MS_LOG(ERROR) << "Parse output type failed.";
+      MS_LOG(ERROR) << "Parse output type failed, val； " << acl_option_string.output_type;
       return RET_INPUT_PARAM_INVALID;
     }
   }
   if (!acl_option_string.dynamic_batch_size.empty()) {
     if (ParseDynamicBatchSize(acl_option_string.dynamic_batch_size, acl_option_cfg) != RET_OK) {
-      MS_LOG(ERROR) << "Parse dynamic batch size failed.";
+      MS_LOG(ERROR) << "Parse dynamic batch size failed, val: " << acl_option_string.dynamic_batch_size;
       return RET_INPUT_PARAM_INVALID;
     }
   }
   if (!acl_option_string.input_shape_vector.empty()) {
     if (ParseInputShapeVector(acl_option_string.input_shape_vector, acl_option_cfg) != RET_OK) {
-      MS_LOG(ERROR) << "Parse input shape vector failed.";
+      MS_LOG(ERROR) << "Parse input shape vector failed, val: " << acl_option_string.input_shape_vector;
       return RET_INPUT_PARAM_INVALID;
     }
   }
@@ -123,7 +123,6 @@ STATUS AclOptionParamParser::ParseInputShapeVector(const std::string &input_shap
   int32_t idx = 0;
   std::map<int32_t, std::vector<int32_t>> input_shape_map;
   for (auto &item : intput_shape_str) {
-    idx++;
     if (item.size() < 2 || item[0] != '[' || item[item.size() - 1] != ']') {
       MS_LOG(ERROR) << "Input param valid, item size: " << item.size();
       return RET_ERROR;
@@ -138,6 +137,7 @@ STATUS AclOptionParamParser::ParseInputShapeVector(const std::string &input_shap
       }
     }
     input_shape_map[idx] = input_shape_int;
+    idx++;
   }
 
   acl_option_cfg->input_shape_map = input_shape_map;
