@@ -338,7 +338,7 @@ CNodePtr CreateAllToAllvNode(const FuncGraphPtr &graph, const CNodePtr &neighbor
   auto base_dtype = AnfAlgo::GetOutputInferDataType(neighbor_exchange_v2_input, 0);  // input type, TypeId
   auto base_shape = AnfAlgo::GetOutputInferShape(neighbor_exchange_v2_input, 0);     // input shape, std::vector<size_t>
   if (SizeToLong(base_shape.size()) != 4) {                                          // only support NCHW now
-    MS_LOG(EXCEPTION) << "Invalid shape size " << shape.size() << ", only support NCHW input now!";
+    MS_LOG(EXCEPTION) << "Invalid shape size " << base_shape.size() << ", only support NCHW input now!";
   }
   if (recv_rank_ids[0] != -1) {
     std::vector<size_t> single_shape = {base_shape[0], base_shape[1], recv_lens[0], base_shape[3]};
