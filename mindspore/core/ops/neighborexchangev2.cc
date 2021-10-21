@@ -78,7 +78,7 @@ void Check(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &in
                              << ", recv_rank_ids[2] = " << recv_rank_ids[2]
                              << ", and recv_rank_ids[1] = " << recv_rank_ids[1] << ".";
   }
-  if (recv_rank_ids[0] == -1 && recv_rank_ids[2] == -1 && recv_rank_ids[1] != -1) {
+  if ((recv_rank_ids[0] == -1 || recv_rank_ids[2] == -1) && recv_rank_ids[1] != -1) {
     MS_EXCEPTION(ValueError) << "Invalid recv_rank_ids, as recv_rank_ids[0] = " << recv_rank_ids[0]
                              << ", recv_rank_ids[2] = " << recv_rank_ids[2]
                              << ", and recv_rank_ids[1] = " << recv_rank_ids[1] << ".";
@@ -88,7 +88,7 @@ void Check(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &in
                              << ", recv_rank_ids[4] = " << recv_rank_ids[4]
                              << ", and recv_rank_ids[3] = " << recv_rank_ids[3] << ".";
   }
-  if (recv_rank_ids[2] == -1 && recv_rank_ids[4] == -1 && recv_rank_ids[3] != -1) {
+  if ((recv_rank_ids[2] == -1 || recv_rank_ids[4] == -1) && recv_rank_ids[3] != -1) {
     MS_EXCEPTION(ValueError) << "Invalid recv_rank_ids, as recv_rank_ids[2] = " << recv_rank_ids[2]
                              << ", recv_rank_ids[4] = " << recv_rank_ids[4]
                              << ", and recv_rank_ids[3] = " << recv_rank_ids[3] << ".";
@@ -98,7 +98,7 @@ void Check(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &in
                              << ", recv_rank_ids[6] = " << recv_rank_ids[6]
                              << ", and recv_rank_ids[5] = " << recv_rank_ids[5] << ".";
   }
-  if (recv_rank_ids[4] == -1 && recv_rank_ids[6] == -1 && recv_rank_ids[5] != -1) {
+  if ((recv_rank_ids[4] == -1 || recv_rank_ids[6] == -1) && recv_rank_ids[5] != -1) {
     MS_EXCEPTION(ValueError) << "Invalid recv_rank_ids, as recv_rank_ids[4] = " << recv_rank_ids[4]
                              << ", recv_rank_ids[6] = " << recv_rank_ids[6]
                              << ", and recv_rank_ids[5] = " << recv_rank_ids[5] << ".";
@@ -108,7 +108,7 @@ void Check(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &in
                              << ", recv_rank_ids[0] = " << recv_rank_ids[0]
                              << ", and recv_rank_ids[7] = " << recv_rank_ids[7] << ".";
   }
-  if (recv_rank_ids[6] == -1 && recv_rank_ids[0] == -1 && recv_rank_ids[7] != -1) {
+  if ((recv_rank_ids[6] == -1 || recv_rank_ids[0] == -1) && recv_rank_ids[7] != -1) {
     MS_EXCEPTION(ValueError) << "Invalid recv_rank_ids, as recv_rank_ids[6] = " << recv_rank_ids[6]
                              << ", recv_rank_ids[0] = " << recv_rank_ids[0]
                              << ", and recv_rank_ids[7] = " << recv_rank_ids[7] << ".";

@@ -499,7 +499,7 @@ def test_NeighborExchangeV2_attr_check_recv_rank_ids_is_float_failed():
 def test_NeighborExchangeV2_attr_check_recv_lens_is_float_failed():
     """
     Feature: NeighborExchangeV2
-    Description: send_rank_ids should be int, but float is given
+    Description: ids in send_rank_ids should be int, but float is given
     Expectation: throw TypeError
     """
     context.set_auto_parallel_context(device_num=8, global_rank=0)
@@ -520,10 +520,10 @@ def test_NeighborExchangeV2_attr_check_recv_lens_is_float_failed():
     with pytest.raises(TypeError):
         _cell_graph_executor.compile(net, _x1)
 
-def test_NeighborExchangeV2_attr_check_recv_lens_is_float_failed():
+def test_NeighborExchangeV2_group_is_tuple_failed():
     """
     Feature: NeighborExchangeV2
-    Description: send_rank_ids should be int, but float is given
+    Description: group should be a string, but tuple given
     Expectation: throw TypeError
     """
     context.set_auto_parallel_context(device_num=8, global_rank=0)
@@ -532,9 +532,9 @@ def test_NeighborExchangeV2_attr_check_recv_lens_is_float_failed():
         def __init__(self):
             super(Net, self).__init__()
             self.alltoallv = NeighborExchangeV2(send_rank_ids=[-1, -1, -1, -1, 1, -1, -1, -1], 
-                                                send_lens=[0,1,0,0],
+                                                send_lens=[0, 1, 0, 0],
                                                 recv_rank_ids=[-1, -1, -1, -1, 1, -1, -1, -1],
-                                                recv_lens=[0,1,0,0],data_format="NCHW", group=("str",))
+                                                recv_lens=[0, 1, 0, 0], data_format="NCHW", group=("str",))
 
         def construct(self, x):
             out = self.alltoallv(x)
