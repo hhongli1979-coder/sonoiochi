@@ -4928,7 +4928,7 @@ class ScatterNonAliasingAdd(_ScatterNdOp):
         return x_dtype
 
 
-class SpaceToDepth(PrimitiveWithInfer):
+class SpaceToDepth(Primitive):
     r"""
     Rearrange blocks of spatial data into depth.
 
@@ -4977,24 +4977,6 @@ class SpaceToDepth(PrimitiveWithInfer):
         self.block_size = block_size
         self.add_prim_attr("data_format", "NCHW")
 
-    def infer_shape(self, x_shape):
-        validator.check('x dimension', len(x_shape), '', 4, Rel.EQ)
-        out_shape = copy.deepcopy(x_shape)
-        for i in range(2):
-            if out_shape[i + 2] % self.block_size != 0:
-                msg_prefix = "2nd" if i + 2 == 2 else "3rd"
-                raise ValueError(f"For '{self.name}', the shape of output with index {i + 2} must be divided "
-                                 f"exactly by 'block_size', but got the {msg_prefix} dimension "
-                                 f"of output: {out_shape[i + 2]} and "
-                                 f"'block_size': {self.block_size}.")
-            out_shape[i + 2] //= self.block_size
-
-        out_shape[1] *= self.block_size * self.block_size
-        return out_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_subclass("x_dtype", x_dtype, mstype.tensor, self.name)
-        return x_dtype
 
 
 class DepthToSpace(PrimitiveWithInfer):
