@@ -14,7 +14,9 @@
  * limitations under the License.
  */
 
+#ifndef __APPLE__
 #include <malloc.h>
+#endif
 #include <unistd.h>
 #include <fstream>
 #include "tools/benchmark_train/net_train.h"
@@ -31,9 +33,11 @@ void PrintMem() {
       }
     }
     infile.close();
+#ifndef __APPLE__
     struct mallinfo info = mallinfo();
     std::cout << "Arena allocation: " << info.arena + info.hblkhd << std::endl;
     // process pair (a,b)
+#endif
   }
 }
 

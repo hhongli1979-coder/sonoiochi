@@ -15,7 +15,9 @@ else()
         -D_FORTIFY_SOURCE=2 -O2")
 endif()
 
-set(jpeg_turbo_LDFLAGS "-Wl,-z,relro,-z,now,-z,noexecstack,-s")
+if(NOT USE_CLANG)
+    set(jpeg_turbo_LDFLAGS "-Wl,-z,relro,-z,now,-z,noexecstack,-s")
+endif()
 
 
 set(jpeg_turbo_USE_STATIC_LIBS ON)
@@ -24,7 +26,7 @@ set(CMAKE_OPTION -DCMAKE_BUILD_TYPE=Release -DCMAKE_SKIP_RPATH=TRUE -DWITH_SIMD=
 if(BUILD_LITE)
     set(jpeg_turbo_USE_STATIC_LIBS OFF)
     set(JPEG_TURBO_PATCHE ${TOP_DIR}/third_party/patch/jpeg_turbo/jpeg_turbo.patch001)
-    if(PLATFORM_ARM64)
+    if(PLATFORM_ARM64 AND NOT TARGET_MACOS)
         set(CMAKE_OPTION  -DCMAKE_TOOLCHAIN_FILE=$ENV{ANDROID_NDK}/build/cmake/android.toolchain.cmake
                           -DANDROID_NATIVE_API_LEVEL=19
                           -DANDROID_NDK=$ENV{ANDROID_NDK}
@@ -32,7 +34,7 @@ if(BUILD_LITE)
                           -DANDROID_TOOLCHAIN_NAME=aarch64-linux-android-clang
                           -DANDROID_STL=c++_shared -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE})
     endif()
-    if(PLATFORM_ARM32)
+    if(PLATFORM_ARM32 AND NOT TARGET_MACOS)
         set(CMAKE_OPTION  -DCMAKE_TOOLCHAIN_FILE=$ENV{ANDROID_NDK}/build/cmake/android.toolchain.cmake
                           -DANDROID_NATIVE_API_LEVEL=19
                           -DANDROID_NDK=$ENV{ANDROID_NDK}

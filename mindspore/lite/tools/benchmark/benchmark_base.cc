@@ -28,7 +28,7 @@
 #include "schema/model_generated.h"
 #include "src/common/common.h"
 #include "src/tensor.h"
-#ifdef ENABLE_ARM64
+#if (defined ENABLE_ARM64) && (!defined __APPLE__)
 #include <linux/perf_event.h>
 #include <sys/ioctl.h>
 #include <asm/unistd.h>
@@ -503,7 +503,7 @@ int BenchmarkBase::PrintResult(const std::vector<std::string> &title,
   return RET_OK;
 }
 
-#ifdef ENABLE_ARM64
+#if (defined ENABLE_ARM64) && (!defined __APPLE__)
 int BenchmarkBase::PrintPerfResult(const std::vector<std::string> &title,
                                    const std::map<std::string, std::pair<int, struct PerfCount>> &result) {
   std::vector<size_t> columnLenMax(kPrintColNum);

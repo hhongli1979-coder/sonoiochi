@@ -27,7 +27,7 @@
 #include "schema/model_generated.h"
 #include "src/common/common.h"
 #include "src/tensor.h"
-#ifdef ENABLE_ARM64
+#if (defined ENABLE_ARM64) && (!defined __APPLE__)
 #include <linux/perf_event.h>
 #include <sys/ioctl.h>
 #include <asm/unistd.h>
@@ -329,7 +329,7 @@ int BenchmarkUnifiedApi::MarkPerformance() {
     const std::vector<std::string> per_op_type = {"opType", "avg(ms)", "percent", "calledTimes", "opTotalTime"};
     PrintResult(per_op_name, op_times_by_name_);
     PrintResult(per_op_type, op_times_by_type_);
-#ifdef ENABLE_ARM64
+#if (defined ENABLE_ARM64) && (!defined __APPLE__)
   } else if (flags_->perf_profiling_) {
     if (flags_->perf_event_ == "CACHE") {
       const std::vector<std::string> per_op_name = {"opName", "cache ref(k)", "cache ref(%)", "miss(k)", "miss(%)"};
@@ -585,7 +585,7 @@ int BenchmarkUnifiedApi::InitTimeProfilingCallbackParameter() {
 }
 
 int BenchmarkUnifiedApi::InitPerfProfilingCallbackParameter() {
-#ifndef ENABLE_ARM64
+#if (!defined ENABLE_ARM64) || (defined __APPLE__)
   MS_LOG(ERROR) << "Only support perf_profiling on arm64.";
   return RET_ERROR;
 #else

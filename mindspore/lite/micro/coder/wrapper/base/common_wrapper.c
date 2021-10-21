@@ -22,7 +22,7 @@
 
 bool GetSupportOptFlag() {
   bool status = false;
-#if (defined ENABLE_ARM64) && (!defined SUPPORT_NNIE)
+#if (defined ENABLE_ARM64) && (!defined SUPPORT_NNIE) && (defined __ANDROID__)
   int hwcap_type = 16;
   // getHwCap
   const uint32_t hwcap = getauxval(hwcap_type);
