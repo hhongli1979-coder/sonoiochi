@@ -128,37 +128,50 @@ def uu(x, order, prob):
     if prob == 4:
         return uu_prob4(x, order)
 
+def aa_00(x, ind):
+    """Function A with order 0,0"""
+    if ind[0] == 0 and ind[1] == 0:
+        return (x[:, 0:1] + x[:, 1:2]) * (x[:, 0:1] + x[:, 1:2]) + 1
+    if ind[0] == 0 and ind[1] == 1:
+        return - (x[:, 0:1] + x[:, 1:2]) * (x[:, 0:1] - x[:, 1:2])
+    if ind[0] == 1 and ind[1] == 0:
+        return - (x[:, 0:1] + x[:, 1:2]) * (x[:, 0:1] - x[:, 1:2])
+    if ind[0] == 1 and ind[1] == 1:
+        return (x[:, 0:1] - x[:, 1:2]) * (x[:, 0:1] - x[:, 1:2]) + 1
+
+def aa_10(x, ind):
+    """Function A with order 1,0"""
+    if ind[0] == 0 and ind[1] == 0:
+        return 2 * (x[:, 0:1] + x[:, 1:2])
+    if ind[0] == 0 and ind[1] == 1:
+        return -2 * x[:, 0:1]
+    if ind[0] == 1 and ind[1] == 0:
+        return -2 * x[:, 0:1]
+    if ind[0] == 1 and ind[1] == 1:
+        return 2 * (x[:, 0:1] - x[:, 1:2])
+
+def aa_01(x, ind):
+    """Function A with order 0,1"""
+    if ind[0] == 0 and ind[1] == 0:
+        return 2 * (x[:, 0:1] + x[:, 1:2])
+    if ind[0] == 0 and ind[1] == 1:
+        return 2 * x[:, 1:2]
+    if ind[0] == 1 and ind[1] == 0:
+        return 2 * x[:, 1:2]
+    if ind[0] == 1 and ind[1] == 1:
+        return -2 * (x[:, 0:1] - x[:, 1:2])
+
 def aa(x, ind, order):
     """Function A"""
     if order[0] == 0 and order[1] == 0:
-        if ind[0] == 0 and ind[1] == 0:
-            return (x[:, 0:1] + x[:, 1:2]) * (x[:, 0:1] + x[:, 1:2]) + 1
-        if ind[0] == 0 and ind[1] == 1:
-            return - (x[:, 0:1] + x[:, 1:2]) * (x[:, 0:1] - x[:, 1:2])
-        if ind[0] == 1 and ind[1] == 0:
-            return - (x[:, 0:1] + x[:, 1:2]) * (x[:, 0:1] - x[:, 1:2])
-        if ind[0] == 1 and ind[1] == 1:
-            return (x[:, 0:1] - x[:, 1:2]) * (x[:, 0:1] - x[:, 1:2]) + 1
+        return aa_00(x, ind)
 
-    elif order[0] == 1 and order[1] == 0:
-        if ind[0] == 0 and ind[1] == 0:
-            return 2 * (x[:, 0:1] + x[:, 1:2])
-        if ind[0] == 0 and ind[1] == 1:
-            return -2 * x[:, 0:1]
-        if ind[0] == 1 and ind[1] == 0:
-            return -2 * x[:, 0:1]
-        if ind[0] == 1 and ind[1] == 1:
-            return 2 * (x[:, 0:1] - x[:, 1:2])
+    if order[0] == 1 and order[1] == 0:
+        return aa_10(x, ind)
 
-    elif order[0] == 0 and order[1] == 1:
-        if ind[0] == 0 and ind[1] == 0:
-            return 2 * (x[:, 0:1] + x[:, 1:2])
-        if ind[0] == 0 and ind[1] == 1:
-            return 2 * x[:, 1:2]
-        if ind[0] == 1 and ind[1] == 0:
-            return 2 * x[:, 1:2]
-        if ind[0] == 1 and ind[1] == 1:
-            return -2 * (x[:, 0:1] - x[:, 1:2])
+    if order[0] == 0 and order[1] == 1:
+        return aa_01(x, ind)
+
 
 
 def cc(x, prob):

@@ -7,21 +7,13 @@
 ### 环境要求
 
 - 硬件
-
   - GPU(可选)
   - CPU
 
 - 软件
-
   - python3
   - mindspore
   - numpy
-
-  ```shell
-  pip install -r requirement.txt
-  ```
-
-  
 
 ### 文件说明
 
@@ -56,13 +48,11 @@
     └── train.py     #训练脚本
 ```
 
-
-
 ### 脚本说明
 
 #### 脚本参数
 
-```
+```shell
 problem            问题类型    默认 1 Anisotropic Diffusion
 bound              区域边界    默认 [-1.0,1.0,-1.0,1.0]
 g_epochs           G网络训练的epoch 默认 6000
