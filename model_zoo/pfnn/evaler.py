@@ -18,7 +18,7 @@ import numpy as np
 from mindspore import context, Tensor
 from mindspore import dtype as mstype
 from mindspore import load_param_into_net, load_checkpoint
-from src import evalerror, model, evalonce
+from src import evalerror, model
 from Data import Data
 
 
