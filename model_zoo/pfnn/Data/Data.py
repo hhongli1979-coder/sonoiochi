@@ -191,7 +191,7 @@ def rr_n(x, n, prob):
            (aa(x, [1, 0], [0, 0]) * uu(x, [1, 0], prob) +
             aa(x, [1, 1], [0, 0]) * uu(x, [0, 1], prob)) * n[:, 1:2]
 
-class InnerSet(object):
+class InnerSet():
     """Inner Set"""
     def __init__(self, bounds, nx, prob):
         self.dim = 2
@@ -234,7 +234,7 @@ class InnerSet(object):
         self.ua = uu(self.x, [0, 0], prob)
 
 
-class BoundarySet(object):
+class BoundarySet():
     """Boundary Set"""
     def __init__(self, bounds, nx, prob):
         self.dim = 2
@@ -309,7 +309,7 @@ class BoundarySet(object):
         self.n_r = rr_n(self.n_x, self.n_n, prob)
 
 
-class TestSet(object):
+class TestSet():
     """Test Set"""
     def __init__(self, bounds, nx, prob):
         self.dim = 2
