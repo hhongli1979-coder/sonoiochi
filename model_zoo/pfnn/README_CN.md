@@ -67,6 +67,6 @@ f_path             F网络存放位置
 #### 脚本使用
 
 ```shell
-bash run.sh
-bash eval.sh
+bash run_main.sh
+bash run_eval.sh
 ```
