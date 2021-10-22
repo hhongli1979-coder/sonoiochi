@@ -19,7 +19,7 @@ from mindspore import dtype as mstype
 def eval(netg, netf, lenfac, TeSet):
     """
     The eval function
-    
+
     Args:
         netg: Instantiation of NetG
         netf: Instantiation of NetF
@@ -34,3 +34,4 @@ def eval(netg, netf, lenfac, TeSet):
                               ).reshape(-1, 1) * netf(x)).asnumpy()
     error = (((TeSet_u - TeSet.ua)**2).sum() / (TeSet.ua).sum()) ** 0.5
     return error
+    
