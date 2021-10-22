@@ -205,22 +205,26 @@ TEST_F(MindDataTestQueue, TestResize) {
   c.push_back(test_tensor3);
   EXPECT_OK(queue.Add(c));
   ASSERT_EQ(3, queue.size());
-  // Check false if the resize is smaller than current size
-  EXPECT_ERROR(queue.Resize(2));
+  
+  // Check true if the resize is smaller than current size
+  EXPECT_OK(queue.Resize(2));
+  ASSERT_EQ(2, queue.capacity());
+  // Expect the rows after resize are the same as original input, there should be still 2 elements in the queue
+  TensorRow d;
+  EXPECT_OK(queue.PopFront(&d));
+  EXPECT_EQ(a.getRow(), d.getRow());
+  ASSERT_EQ(2, queue.size());
   // Check true if the resize is larger than current size, and capacity is changed
   EXPECT_OK(queue.Resize(12));
   ASSERT_EQ(12, queue.capacity());
-  TensorRow d = a;
-  EXPECT_OK(queue.Add(d));
-  ASSERT_EQ(4, queue.size());
-  // Expect the rows after resize are the same as original input
-  TensorRow e;
-  EXPECT_OK(queue.PopFront(&e));
-  EXPECT_EQ(a.getRow(), e.getRow());
-  EXPECT_OK(queue.PopFront(&e));
-  EXPECT_EQ(b.getRow(), e.getRow());
-  EXPECT_OK(queue.PopFront(&e));
-  EXPECT_EQ(c.getRow(), e.getRow());
+  // Check add operation after resize
+  EXPECT_OK(queue.Add(a));
+  ASSERT_EQ(3, queue.size());
+  // Check pop operation after resize
+  EXPECT_OK(queue.PopFront(&d));
+  EXPECT_EQ(b.getRow(), d.getRow());
+  EXPECT_OK(queue.PopFront(&d));
+  EXPECT_EQ(c.getRow(), d.getRow());
   ASSERT_EQ(1, queue.size());
   queue.Reset();
   ASSERT_EQ(0, queue.size());

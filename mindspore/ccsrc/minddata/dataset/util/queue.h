@@ -45,8 +45,16 @@ class Queue {
   using const_reference = const T &;
 
   explicit Queue(int sz)
-      : sz_(sz), arr_(Services::GetAllocator<T>()), head_(0), tail_(0), my_name_(Services::GetUniqueID()) {
+      : sz_(sz),
+        arr_(Services::GetAllocator<T>()),
+        extra_arr_(Services::GetAllocator<T>()),
+        extra_arr_head_(0),
+        extra_arr_tail_(0),
+        head_(0),
+        tail_(0),
+        my_name_(Services::GetUniqueID()) {
     Status rc = arr_.allocate(sz);
+    extra_arr_.allocate(sz);
     if (rc.IsError()) {
       MS_LOG(ERROR) << "Fail to create a queue.";
       std::terminate();
@@ -69,6 +77,13 @@ class Queue {
   void Reset() {
     std::unique_lock<std::mutex> _lock(mux_);
     ResetQue();
+    while (extra_arr_head_ < extra_arr_tail_) {
+      T val;
+      this->PopFrontExtraArr(&val);
+      MS_LOG(DEBUG) << "Address of val: " << &val;
+    }
+    extra_arr_head_ = 0;
+    extra_arr_tail_ = 0;
   }
 
   // Producer
@@ -91,8 +106,7 @@ class Queue {
     // Block when full
     Status rc = full_cv_.Wait(&_lock, [this]() -> bool { return (size() != capacity()); });
     if (rc.IsOk()) {
-      auto k = tail_++ % sz_;
-      *(arr_[k]) = std::forward<T>(ele);
+      RETURN_IF_NOT_OK(AddWhileHoldingLock(std::forward<T>(ele)));
       empty_cv_.NotifyAll();
       _lock.unlock();
     } else {
@@ -144,14 +158,32 @@ class Queue {
 
   Status Resize(int32_t new_capacity) {
     std::unique_lock<std::mutex> _lock(mux_);
-    CHECK_FAIL_RETURN_UNEXPECTED(
-      new_capacity >= static_cast<int32_t>(size()),
-      "New capacity: " + std::to_string(new_capacity) + ", is smaller than queue size:" + std::to_string(size()));
     std::vector<T> queue;
+    // pop from the original queue until the new_capacity is full
+    for (int i = 0; i < new_capacity; ++i) {
+      if (head_ < tail_) {
+        // if there are elements left in queue, pop out
+        T temp;
+        RETURN_IF_NOT_OK(this->PopFrontWhileHoldingLock(&temp));
+        queue.push_back(temp);
+      } else {
+        // if there is nothing left in queue, check extra_arr_
+        if (extra_arr_head_ < extra_arr_tail_) {
+          // if extra_arr_ is not empty, push to fill the new_capacity
+          T temp;
+          RETURN_IF_NOT_OK(this->PopFrontExtraArr(&temp));
+          queue.push_back(temp);
+        } else {
+          // if everything in the queue and extra_arr_ is popped out, break the loop
+          break;
+        }
+      }
+    }
+    // if there are extra elements in queue, put them to extra_arr_
     while (head_ < tail_) {
       T temp;
       RETURN_IF_NOT_OK(this->PopFrontWhileHoldingLock(&temp));
-      queue.push_back(temp);
+      RETURN_IF_NOT_OK(this->AddExtraArr(temp));
     }
     this->ResetQue();
     RETURN_IF_NOT_OK(arr_.allocate(new_capacity));
@@ -167,6 +199,9 @@ class Queue {
  private:
   size_t sz_;
   MemGuard<T, Allocator<T>> arr_;
+  MemGuard<T, Allocator<T>> extra_arr_;
+  size_t extra_arr_head_;
+  size_t extra_arr_tail_;
   size_t head_;
   size_t tail_;
   std::string my_name_;
@@ -181,10 +216,32 @@ class Queue {
     return Status::OK();
   }
 
+  // Helper function for Add, must be called when holding a lock
+  Status AddWhileHoldingLock(T &&ele) {
+    auto k = tail_++ % sz_;
+    *(arr_[k]) = std::forward<T>(ele);
+    return Status::OK();
+  }
+
+  Status AddExtraArr(const_reference ele) {
+    *(extra_arr_[extra_arr_tail_++]) = ele;
+    return Status::OK();
+  }
+
+  Status PopFrontExtraArr(pointer p) {
+    *p = std::move(*(extra_arr_[extra_arr_head_++]));
+    return Status::OK();
+  }
+
   // Helper function for PopFront, must be called when holding a lock
   Status PopFrontWhileHoldingLock(pointer p) {
     auto k = head_++ % sz_;
     *p = std::move(*(arr_[k]));
+    if (extra_arr_head_ < extra_arr_tail_) {
+      T temp;
+      RETURN_IF_NOT_OK(this->PopFrontExtraArr(&temp));
+      RETURN_IF_NOT_OK(this->AddWhileHoldingLock(std::forward<T>(temp)));
+    }
     return Status::OK();
   }
 
