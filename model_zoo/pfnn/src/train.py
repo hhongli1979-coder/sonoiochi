@@ -54,8 +54,8 @@ class SaveCallbackNETLoss(Callback):
     Args:
         net(NetG): The instantiation of NetF
         path(str): The path to save the checkpoint of NetF
-        x(np.array): vaild dataset 
-        ua(np.array): Label of vaild dataset
+        x(np.array): valid dataset 
+        ua(np.array): Label of valid dataset
     """
     def __init__(self, net, path, x, l, g, ua):
         super(SaveCallbackNETLoss, self).__init__()
