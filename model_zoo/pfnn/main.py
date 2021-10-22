@@ -20,7 +20,7 @@ from mindspore import context, Tensor
 from mindspore import dtype as mstype
 from mindspore import nn
 from mindspore import load_param_into_net, load_checkpoint
-from src import DataSet, model, eval, train
+from src import DataSet, model, evalerror, train
 from Data import Data
 
 
@@ -85,7 +85,7 @@ if __name__ == "__main__":
             args.g_path), strict_load=True)
         load_param_into_net(netf, load_checkpoint(
             args.f_path), strict_load=True)
-        errors[ii] = eval.EvalError(netg, netf, lenfac, TeSet)
+        errors[ii] = evalerror.EvalError(netg, netf, lenfac, TeSet)
         print("test_error = %.3e\n" % (errors[ii].item()))
 
     print(errors)

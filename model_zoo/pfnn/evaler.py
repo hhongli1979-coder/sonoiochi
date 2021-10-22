@@ -18,7 +18,7 @@ import numpy as np
 from mindspore import context, Tensor
 from mindspore import dtype as mstype
 from mindspore import load_param_into_net, load_checkpoint
-from src import model, eval
+from src import evalerror, model, evalonce
 from Data import Data
 
 
@@ -57,5 +57,5 @@ if __name__ == "__main__":
     netloss = model.Loss(netf)
     load_param_into_net(netg, load_checkpoint(args.g_path), strict_load=True)
     load_param_into_net(netf, load_checkpoint(args.f_path), strict_load=True)
-    error = eval.EvalError(netg, netf, lenfac, TeSet)
+    error = evalerror.EvalError(netg, netf, lenfac, TeSet)
     print(f"The Test Error: {error}")
