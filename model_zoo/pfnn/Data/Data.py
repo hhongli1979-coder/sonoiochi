@@ -35,6 +35,7 @@ def uu_prob1(x, order):
     if order[0] == 0 and order[1] == 2:
         return - temp2 ** (-2) * (20 * temp0 - 2 * temp1) ** 2 \
             + temp2 ** (-1) * (22)
+    return None
 
 def uu_prob2(x, order):
     """provide label about prob2"""
@@ -52,6 +53,7 @@ def uu_prob2(x, order):
         return (3 * x[:, 0:1] ** 2 - 1) * (temp0 - temp1)
     if order[0] == 0 and order[1] == 2:
         return (x[:, 0:1] ** 3 - x[:, 0:1]) * 2 * (temp0 + temp1)
+    return None
 
 def uu_prob3(x, order):
     """provide label about prob3"""
@@ -79,6 +81,7 @@ def uu_prob3(x, order):
             2 * (-2 * x[:, 1:2]) * (-1) * temp1 ** (-2) * (2 * x[:, 1:2]) + \
             temp0 * (2) * temp1 ** (-3) * (2 * x[:, 1:2]) ** 2 + \
             temp0 * (-1) * temp1 ** (-2) * (2)
+    return None
 
 def uu_prob4(x, order):
     """provide label about prob4"""
@@ -108,6 +111,7 @@ def uu_prob4(x, order):
         return ind * ((x[:, 0:1] + 1) ** 4 - 1) * (temp * (64 * x[:, 1:2] * x[:, 1:2] - 8)) + \
             (1 - ind) * (-(-x[:, 0:1] + 1) ** 4 + 1) * \
             (temp * (64 * x[:, 1:2] * x[:, 1:2] - 8))
+    return None
 
 def uu(x, order, prob):
     """
@@ -118,15 +122,13 @@ def uu(x, order, prob):
     """
     if prob == 1:
         return uu_prob1(x, order)
-
     if prob == 2:
         return uu_prob2(x, order)
-
     if prob == 3:
         return uu_prob3(x, order)
-
     if prob == 4:
         return uu_prob4(x, order)
+    return None
 
 def aa_00(x, ind):
     """Function A with order 0,0"""
@@ -138,6 +140,7 @@ def aa_00(x, ind):
         return - (x[:, 0:1] + x[:, 1:2]) * (x[:, 0:1] - x[:, 1:2])
     if ind[0] == 1 and ind[1] == 1:
         return (x[:, 0:1] - x[:, 1:2]) * (x[:, 0:1] - x[:, 1:2]) + 1
+    return None
 
 def aa_10(x, ind):
     """Function A with order 1,0"""
@@ -149,6 +152,7 @@ def aa_10(x, ind):
         return -2 * x[:, 0:1]
     if ind[0] == 1 and ind[1] == 1:
         return 2 * (x[:, 0:1] - x[:, 1:2])
+    return None
 
 def aa_01(x, ind):
     """Function A with order 0,1"""
@@ -160,19 +164,17 @@ def aa_01(x, ind):
         return 2 * x[:, 1:2]
     if ind[0] == 1 and ind[1] == 1:
         return -2 * (x[:, 0:1] - x[:, 1:2])
+    return None
 
 def aa(x, ind, order):
     """Function A"""
     if order[0] == 0 and order[1] == 0:
         return aa_00(x, ind)
-
     if order[0] == 1 and order[1] == 0:
         return aa_10(x, ind)
-
     if order[0] == 0 and order[1] == 1:
         return aa_01(x, ind)
-
-
+    return None
 
 def cc(x, prob):
     """Function C"""
@@ -182,14 +184,12 @@ def cc(x, prob):
         aa(x, [1, 1], [0, 1]) * uu(x, [0, 1], prob) + \
         aa(x, [1, 1], [0, 0]) * uu(x, [0, 2], prob)
 
-
 def rr_n(x, n, prob):
     """Right hand side of Neumann boundary equation"""
     return (aa(x, [0, 0], [0, 0]) * uu(x, [1, 0], prob) +
             aa(x, [0, 1], [0, 0]) * uu(x, [0, 1], prob)) * n[:, 0:1] + \
            (aa(x, [1, 0], [0, 0]) * uu(x, [1, 0], prob) +
             aa(x, [1, 1], [0, 0]) * uu(x, [0, 1], prob)) * n[:, 1:2]
-
 
 class InnerSet(object):
     """Inner Set"""
