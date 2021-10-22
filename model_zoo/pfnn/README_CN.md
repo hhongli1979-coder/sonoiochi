@@ -6,14 +6,8 @@
 
 ### 环境要求
 
-- 硬件
-  - GPU
-  - CPU
-
-- 软件
-  - python3
-  - mindspore
-  - numpy
+- mindspore
+- numpy
 
 ### 文件说明
 
