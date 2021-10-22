@@ -1034,7 +1034,7 @@ class UniqueWithPad(PrimitiveWithInfer):
         return out
 
 
-class Split(PrimitiveWithCheck):
+class Split(Primitive):
     """
     Splits the input tensor into output_num of tensors along the given axis and output numbers.
 
