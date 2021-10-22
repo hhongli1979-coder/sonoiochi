@@ -19,8 +19,9 @@
 #include <regex>
 
 #include "utils/file_utils.h"
-#include "minddata/dataset/include/dataset/text.h"
 #include "minddata/dataset/core/type_id.h"
+#include "minddata/dataset/include/dataset/text.h"
+#include "minddata/dataset/kernels/c_func_op.h"
 #include "minddata/dataset/text/ir/kernels/text_ir.h"
 #include "mindspore/core/ir/dtype/type_id.h"
 
@@ -360,6 +361,59 @@ ToNumber::ToNumber(mindspore::DataType data_type) : data_(std::make_shared<Data>
 }
 
 std::shared_ptr<TensorOperation> ToNumber::Parse() { return std::make_shared<ToNumberOperation>(data_->data_type_); }
+
+// convert MSTensorVec to DE TensorRow, return empty if fails
+TensorRow VecToRow(const MSTensorVec &v) {
+  TensorRow row;
+  row.reserve(v.size());
+  for (const MSTensor &t : v) {
+    std::shared_ptr<Tensor> rt;
+    Status rc = Tensor::CreateFromMSTensor(t, &rt);
+    if (rc.IsError()) {
+      MS_LOG_ERROR << "Convert from MSTensor to DETensor failed:" << rc.ToString() << ".";
+      return {};
+    }
+    row.emplace_back(rt);
+  }
+  return row;
+}
+
+// convert DE TensorRow to MSTensorVec, won't fail
+MSTensorVec RowToVec(const TensorRow &v) {
+  MSTensorVec rv;
+  rv.reserve(v.size());
+  std::transform(v.begin(), v.end(), std::back_inserter(rv), [](std::shared_ptr<Tensor> t) -> MSTensor {
+    return mindspore::MSTensor(std::make_shared<DETensor>(t));
+  });
+  return rv;
+}
+
+// Convert a std::function<TensorRow(TensorRow)> to std::function<MSTensorVec(MSTensor)> with this helper
+TensorRow FuncPtrConverter(std::function<MSTensorVec(MSTensorVec)> func, TensorRow in_row) {
+  return VecToRow(func(RowToVec(in_row)));
+}
+
+// ToVectors
+struct ToVectors::Data {
+  Data(const std::shared_ptr<Vectors> &vectors, std::function<MSTensorVec(MSTensorVec)> unk_init,
+       bool lower_case_backup)
+      : vectors_(vectors), unk_init_(unk_init), lower_case_backup_(lower_case_backup) {}
+  std::shared_ptr<Vectors> vectors_;
+  std::function<MSTensorVec(MSTensorVec)> unk_init_;
+  bool lower_case_backup_;
+};
+
+ToVectors::ToVectors(const std::shared_ptr<Vectors> &vectors, std::function<MSTensorVec(MSTensorVec)> unk_init,
+                     bool lower_case_backup)
+    : data_(std::make_shared<Data>(vectors, unk_init, lower_case_backup)) {}
+
+std::shared_ptr<TensorOperation> ToVectors::Parse() {
+  std::shared_ptr<TensorOp> c_func = nullptr;
+  if (data_->unk_init_) {
+    c_func = std::make_shared<CFuncOp>(std::bind(FuncPtrConverter, data_->unk_init_, std::placeholders::_1));
+  }
+  return std::make_shared<ToVectorsOperation>(data_->vectors_, c_func, data_->lower_case_backup_);
+}
 
 // TruncateSequencePair
 struct TruncateSequencePair::Data {

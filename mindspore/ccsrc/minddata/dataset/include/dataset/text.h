@@ -26,11 +26,13 @@
 #include "include/api/dual_abi_helper.h"
 #include "include/api/status.h"
 #include "include/dataset/constants.h"
+#include "include/dataset/iterator.h"
 #include "include/dataset/transforms.h"
 
 namespace mindspore {
 namespace dataset {
 
+class Vectors;
 class Vocab;
 class SentencePieceVocab;
 class TensorOperation;
@@ -469,6 +471,30 @@ class ToNumber final : public TensorTransform {
 
   /// \brief Destructor
   ~ToNumber() = default;
+
+ protected:
+  /// \brief The function to convert a TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to the TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
+/// \brief Look up a token into an vector according to the input Vectors table.
+class ToVectors final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] vectors a Vectors object.
+  /// \param[in] unk_init Function to initialize out-of-vocabulary word
+  ///     (default={}, means to initialize with zero vectors).
+  /// \param[in] lower_case_backup Whether to look up the token in the lower case (default=false).
+  explicit ToVectors(const std::shared_ptr<Vectors> &vectors,
+                     std::function<MSTensorVec(MSTensorVec)> unk_init = nullptr, bool lower_case_backup = false);
+
+  /// \brief Destructor
+  ~ToVectors() = default;
 
  protected:
   /// \brief The function to convert a TensorTransform object into a TensorOperation object.

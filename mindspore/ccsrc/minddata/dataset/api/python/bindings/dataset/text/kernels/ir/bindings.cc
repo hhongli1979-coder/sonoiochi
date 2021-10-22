@@ -16,6 +16,7 @@
 
 #include "pybind11/pybind11.h"
 #include "pybind11/stl_bind.h"
+#include "minddata/dataset/api/python/pybind_conversion.h"
 #include "minddata/dataset/api/python/pybind_register.h"
 #include "minddata/dataset/text/ir/kernels/text_ir.h"
 #include "minddata/dataset/text/sentence_piece_vocab.h"
@@ -207,6 +208,18 @@ PYBIND_REGISTER(ToNumberOperation, 1, ([](const py::module *m) {
                       return to_number;
                     }));
                 }));
+
+PYBIND_REGISTER(
+  ToVectorsOperation, 1, ([](const py::module *m) {
+    (void)py::class_<text::ToVectorsOperation, TensorOperation, std::shared_ptr<text::ToVectorsOperation>>(
+      *m, "ToVectorsOperation")
+      .def(py::init([](const std::shared_ptr<Vectors> &vectors, py::object unk_init, bool lower_case_backup) {
+        auto to_vectors = std::make_shared<text::ToVectorsOperation>(
+          vectors, toPyFuncOp(unk_init, DataType::DE_UNKNOWN), lower_case_backup);
+        THROW_IF_ERROR(to_vectors->ValidateParams());
+        return to_vectors;
+      }));
+  }));
 
 PYBIND_REGISTER(TruncateSequencePairOperation, 1, ([](const py::module *m) {
                   (void)py::class_<text::TruncateSequencePairOperation, TensorOperation,
