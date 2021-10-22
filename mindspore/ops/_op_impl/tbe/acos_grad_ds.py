@@ -42,4 +42,3 @@ acos_grad_op_info = TBERegOp("ACosGrad") \
 def _acos_grad_ds_tbe():
     """ACosGrad TBE register"""
     return
-
