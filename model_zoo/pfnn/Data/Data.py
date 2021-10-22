@@ -102,7 +102,7 @@ def uu_prob4(x, order):
     if order[0] == 1 and order[1] == 1:
         ind = (x[:, 0:1] <= 0).float()
         return ind * (4 * (x[:, 0:1] + 1) ** 3) * (temp * (- 8 * x[:, 1:2])) + \
-            (1 - ind) * (4 * ( - x[:, 0:1] + 1) ** 3) * (temp * ( - 8 * x[:, 1:2]))
+            (1 - ind) * (4 * (-x[:, 0:1] + 1) ** 3) * (temp * ( - 8 * x[:, 1:2]))
     if order[0] == 0 and order[1] == 2:
         ind = (x[:, 0:1] <= 0).float()
         return ind * ((x[:, 0:1] + 1) ** 4 - 1) * (temp * (64 * x[:, 1:2] * x[:, 1:2] - 8)) + \
@@ -209,8 +209,8 @@ class InnerSet(object):
 
         self.size = self.nx[0] * self.gp_num * self.nx[1] * self.gp_num
         self.x = np.zeros([self.size, self.dim], dtype = np.float32)
-        self.a = np.zeros([self.size, self.dim, self.dim], dtype = np.float32)
-        self.ax = np.zeros([self.size, self.dim, self.dim], dtype = np.float32)
+        self.a = np.zeros([self.size, self.dim, self.dim], dtype=np.float32)
+        self.ax = np.zeros([self.size, self.dim, self.dim], dtype=np.float32)
         m = 0
         for i in range(self.nx[0]):
             for j in range(self.nx[1]):
@@ -254,14 +254,14 @@ class BoundarySet(object):
 
         self.d_size = self.nx[1] * self.gp_num
         self.n_size = (2 * self.nx[0] + self.nx[1]) * self.gp_num
-        self.d_x = np.zeros([self.d_size, self.dim], dtype = np.float32)
-        self.n_x = np.zeros([self.n_size, self.dim], dtype = np.float32)
-        self.d_n = np.zeros([self.d_size, self.dim], dtype = np.float32)
-        self.n_n = np.zeros([self.n_size, self.dim], dtype = np.float32)
+        self.d_x = np.zeros([self.d_size, self.dim], dtype=np.float32)
+        self.n_x = np.zeros([self.n_size, self.dim], dtype=np.float32)
+        self.d_n = np.zeros([self.d_size, self.dim], dtype=np.float32)
+        self.n_n = np.zeros([self.n_size, self.dim], dtype=np.float32)
         self.d_a = np.zeros(
-            [self.d_size, self.dim, self.dim], dtype = np.float32)
+            [self.d_size, self.dim, self.dim], dtype=np.float32)
         self.n_a = np.zeros(
-            [self.n_size, self.dim, self.dim], dtype = np.float32)
+            [self.n_size, self.dim, self.dim], dtype=np.float32)
         m = 0
         for j in range(self.nx[1]):
             for l in range(self.gp_num):
@@ -319,7 +319,7 @@ class TestSet(object):
                    (self.bounds[1, 1] - self.bounds[1, 0]) / (self.nx[1] - 1)]
 
         self.size = self.nx[0] * self.nx[1]
-        self.x = np.zeros([self.size, self.dim], dtype = np.float32)
+        self.x = np.zeros([self.size, self.dim], dtype=np.float32)
         m = 0
         for i in range(self.nx[0]):
             for j in range(self.nx[1]):

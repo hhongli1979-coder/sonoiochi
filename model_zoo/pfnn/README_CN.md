@@ -7,7 +7,7 @@
 ### 环境要求
 
 - 硬件
-  - GPU(可选)
+  - GPU
   - CPU
 
 - 软件
@@ -19,7 +19,7 @@
 
 ```shell
 .
-├── Data         
+├── Data
 │   ├── Data.py       #产生数据
 │   ├── __init__.py
 │   └── __pycache__
