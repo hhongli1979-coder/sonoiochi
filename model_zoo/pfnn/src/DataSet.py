@@ -52,7 +52,7 @@ def GenerateDataSet(inset, bdset):
     Generator Dataset for training
 
     Args:
-        inset: Inner Set 
+        inset: Inner Set
         bdset: Boundary Set
     """
     datasetnetg = DataSetNetG(bdset.d_x, bdset.d_r)

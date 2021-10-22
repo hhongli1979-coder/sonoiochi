@@ -14,8 +14,8 @@
 # ============================================================================
 
 """
-Define the network of PFNN 
-A penalty-free neural network method for solving a class of 
+Define the network of PFNN
+A penalty-free neural network method for solving a class of
 second-order boundary-value problems on complex geometries
 """
 from mindspore import Tensor, Parameter

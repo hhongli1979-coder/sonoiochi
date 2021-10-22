@@ -38,6 +38,7 @@ class SaveCallbackNETG(Callback):
         self.print = ops.Print()
 
     def step_end(self, run_context):
+        """print info and save checkpoint per 100 steps"""
         cb_params = run_context.original_args()
         if bool(cb_params.net_outputs < self.loss) and cb_params.cur_epoch_num % 100 == 0:
             self.loss = cb_params.net_outputs
@@ -54,7 +55,7 @@ class SaveCallbackNETLoss(Callback):
     Args:
         net(NetG): The instantiation of NetF
         path(str): The path to save the checkpoint of NetF
-        x(np.array): valid dataset 
+        x(np.array): valid dataset
         ua(np.array): Label of valid dataset
     """
     def __init__(self, net, path, x, l, g, ua):
@@ -70,6 +71,7 @@ class SaveCallbackNETLoss(Callback):
         self.print = ops.Print()
 
     def step_end(self, run_context):
+        """print info and save checkpoint per 100 steps"""
         cb_params = run_context.original_args()
         u = (Tensor(self.g, mstype.float32) + Tensor(self.l, mstype.float32)
              * self.net(Tensor(self.x, mstype.float32))).asnumpy()
