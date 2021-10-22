@@ -53,8 +53,8 @@ TypePtr ACosGradInferType(const PrimitivePtr &primitive, const std::vector<Abstr
 }
 }  // namespace
 
-AbstractBasePtr ACosGradInfeir(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                               const std::vector<AbstractBasePtr> &input_args) {
+AbstractBasePtr ACosGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                              const std::vector<AbstractBasePtr> &input_args) {
   auto shape = ACosGradInferShape(primitive, input_args);
   auto type = ACosGradInferType(primitive, input_args);
   return abstract::MakeAbstract(shape, type);
