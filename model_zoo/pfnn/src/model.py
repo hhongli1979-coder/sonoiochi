@@ -57,8 +57,8 @@ class NetG(nn.Cell):
                             bias_init=Normal(0.2))
         self.fc2 = nn.Dense(10, 1, weight_init=Normal(0.2),
                             bias_init=Normal(0.2))
-        self.w = Parameter(Tensor([[1, 0, 0, 0, 0, 0, 0, 0, 0, 0], [
-                           0, 1, 0, 0, 0, 0, 0, 0, 0, 0]], mstype.float32), name="w", requires_grad=False)
+        self.w_tensor = Tensor([[1, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 1, 0, 0, 0, 0, 0, 0, 0, 0]], mstype.float32)
+        self.w = Parameter(self.w_tensor, name="w", requires_grad=False)
         self.matmul = nn.MatMul()
 
     def network_without_label(self, x):
@@ -99,8 +99,8 @@ class NetF(nn.Cell):
                             bias_init=Normal(0.2))
         self.fc6 = nn.Dense(10, 1, weight_init=Normal(0.2),
                             bias_init=Normal(0.2))
-        self.w = Parameter(Tensor([[1, 0, 0, 0, 0, 0, 0, 0, 0, 0], [
-                           0, 1, 0, 0, 0, 0, 0, 0, 0, 0]], mstype.float32), name="w", requires_grad=False)
+        self.w_tensor = Tensor([[1, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 1, 0, 0, 0, 0, 0, 0, 0, 0]], mstype.float32)
+        self.w = Parameter(self.w_tensor, name="w", requires_grad=False)
         self.matmul = nn.MatMul()
 
     def construct(self, x):
