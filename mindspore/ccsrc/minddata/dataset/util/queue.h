@@ -144,7 +144,6 @@ class Queue {
 
   Status Resize(int32_t new_capacity) {
     std::unique_lock<std::mutex> _lock(mux_);
-<<<<<<< HEAD
     CHECK_FAIL_RETURN_UNEXPECTED(new_capacity > 0,
                                  "New capacity: " + std::to_string(new_capacity) + ", should be larger than 0");
     RETURN_OK_IF_TRUE(new_capacity == capacity());
@@ -155,15 +154,6 @@ class Queue {
         // if there are elements left in queue, pop out
         T temp;
         RETURN_IF_NOT_OK(this->PopFrontWhileHoldingLock(&temp, true));
-=======
-    std::vector<T> queue;
-    // pop from the original queue until the new_capacity is full
-    for (int i = 0; i < new_capacity; ++i) {
-      if (head_ < tail_) {
-        // if there are elements left in queue, pop out
-        T temp;
-        RETURN_IF_NOT_OK(this->PopFrontWhileHoldingLock(&temp));
->>>>>>> resize to a smaller size
         queue.push_back(temp);
       } else {
         // if there is nothing left in queue, check extra_arr_
