@@ -14,11 +14,10 @@
 # ============================================================================
 """Evaler"""
 import argparse
-import time
 import numpy as np
 from mindspore import context, Tensor
 from mindspore import dtype as mstype
-from mindspore import save_checkpoint, load_param_into_net, load_checkpoint
+from mindspore import load_param_into_net, load_checkpoint
 from src import model, eval
 from Data import Data
 
@@ -38,8 +37,8 @@ def ArgParser():
                         help="the path that will put checkpoint of netg")
     parser.add_argument("--f_path", type=str, default="./optimal_state/optimal_state_f_pfnn.ckpt",
                         help="the path that will put checkpoint of netf")
-    args = parser.parse_args()
-    return args
+    _args = parser.parse_args()
+    return _args
 
 
 if __name__ == "__main__":
@@ -58,5 +57,5 @@ if __name__ == "__main__":
     netloss = model.Loss(netf)
     load_param_into_net(netg, load_checkpoint(args.g_path), strict_load=True)
     load_param_into_net(netf, load_checkpoint(args.f_path), strict_load=True)
-    error = eval.eval(netg, netf, lenfac, TeSet)
+    error = eval.EvalError(netg, netf, lenfac, TeSet)
     print(f"The Test Error: {error}")

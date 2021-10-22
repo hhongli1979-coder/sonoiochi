@@ -104,8 +104,8 @@ def uu_prob4(x, order):
             (1 - ind) * (-12 * (-x[:, 0:1] + 1) ** 2) * temp
     if order[0] == 1 and order[1] == 1:
         ind = (x[:, 0:1] <= 0).float()
-        return ind * (4 * (x[:, 0:1] + 1) ** 3) * (temp * (- 8 * x[:, 1:2])) + \
-            (1 - ind) * (4 * (-x[:, 0:1] + 1) ** 3) * (temp * ( - 8 * x[:, 1:2]))
+        return ind * (4 * (x[:, 0:1] + 1) ** 3) * (temp * (-8 * x[:, 1:2])) + \
+            (1 - ind) * (4 * (-x[:, 0:1] + 1) ** 3) * (temp * (-8 * x[:, 1:2]))
     if order[0] == 0 and order[1] == 2:
         ind = (x[:, 0:1] <= 0).float()
         return ind * ((x[:, 0:1] + 1) ** 4 - 1) * (temp * (64 * x[:, 1:2] * x[:, 1:2] - 8)) + \
@@ -208,7 +208,7 @@ class InnerSet():
                    (self.bounds[1, 1] - self.bounds[1, 0]) / self.nx[1]]
 
         self.size = self.nx[0] * self.gp_num * self.nx[1] * self.gp_num
-        self.x = np.zeros([self.size, self.dim], dtype = np.float32)
+        self.x = np.zeros([self.size, self.dim], dtype=np.float32)
         self.a = np.zeros([self.size, self.dim, self.dim], dtype=np.float32)
         self.ax = np.zeros([self.size, self.dim, self.dim], dtype=np.float32)
         m = 0

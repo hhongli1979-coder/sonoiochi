@@ -18,7 +18,7 @@ import time
 import numpy as np
 from mindspore import context, Tensor
 from mindspore import dtype as mstype
-from mindspore import nn, ops
+from mindspore import nn
 from mindspore import load_param_into_net, load_checkpoint
 from src import DataSet, model, eval, train
 from Data import Data
@@ -54,8 +54,8 @@ def ArgParse():
                         help="the path that will put checkpoint of netg")
     parser.add_argument("--f_path", type=str, default="./optimal_state/optimal_state_f_pfnn.ckpt",
                         help="the path that will put checkpoint of netf")
-    args = parser.parse_args()
-    return args
+    _args = parser.parse_args()
+    return _args
 
 
 if __name__ == "__main__":
@@ -65,7 +65,7 @@ if __name__ == "__main__":
     else:
         context.set_context(mode=context.PYNATIVE_MODE, devide_target="CPU")
     errors = np.zeros(args.tests_num)
-    for iter in range(args.tests_num):
+    for ii in range(args.tests_num):
         InSet, BdSet, TeSet = Data.GenerateSet(args)
         dsg, dsloss = DataSet.GenerateDataSet(InSet, BdSet)
 
@@ -77,8 +77,7 @@ if __name__ == "__main__":
         optimf = nn.Adam(netf.trainable_params(), learning_rate=args.f_lr)
 
         start_time = time.time()
-        train.train(args, netg, netf, netloss, lenfac,
-              optimg, optimf, InSet, BdSet, dsg, dsloss)
+        train.train(args, netg, netf, netloss, lenfac, optimg, optimf, InSet, BdSet, dsg, dsloss)
         elapsed = time.time() - start_time
         print("train time: %.2f" % (elapsed))
 
@@ -86,8 +85,8 @@ if __name__ == "__main__":
             args.g_path), strict_load=True)
         load_param_into_net(netf, load_checkpoint(
             args.f_path), strict_load=True)
-        errors[iter] = eval.eval(netg, netf, lenfac, TeSet)
-        print("test_error = %.3e\n" % (errors[iter].item()))
+        errors[ii] = eval.EvalError(netg, netf, lenfac, TeSet)
+        print("test_error = %.3e\n" % (errors[ii].item()))
 
     print(errors)
     errors_mean = errors.mean()

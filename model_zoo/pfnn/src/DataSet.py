@@ -14,10 +14,9 @@
 # ============================================================================
 """Generate Dataset"""
 import mindspore.dataset as ds
-import numpy as np
 
 
-class DataSetNetG(object):
+class DataSetNetG():
     """
     Generate Training Dataset to train NetG
     """
@@ -32,7 +31,7 @@ class DataSetNetG(object):
         return 1
 
 
-class DataSetNetLoss(object):
+class DataSetNetLoss():
     """
     Generator Training Dataset to train NetF
     """

@@ -16,7 +16,7 @@
 from mindspore import Tensor
 from mindspore import dtype as mstype
 
-def eval(netg, netf, lenfac, TeSet):
+def EvalError(netg, netf, lenfac, TeSet):
     """
     The eval function
 
@@ -34,4 +34,3 @@ def eval(netg, netf, lenfac, TeSet):
                               ).reshape(-1, 1) * netf(x)).asnumpy()
     error = (((TeSet_u - TeSet.ua)**2).sum() / (TeSet.ua).sum()) ** 0.5
     return error
-    

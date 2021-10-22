@@ -57,8 +57,8 @@ class NetG(nn.Cell):
                             bias_init=Normal(0.2))
         self.fc2 = nn.Dense(10, 1, weight_init=Normal(0.2),
                             bias_init=Normal(0.2))
-        self.w = Parameter(Tensor([[1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-                            [0, 1, 0, 0, 0, 0, 0, 0, 0, 0]], mstype.float32), name="w", requires_grad=False)
+        self.w = Parameter(Tensor([[1, 0, 0, 0, 0, 0, 0, 0, 0, 0],[0, 1, 0, 0, 0, 0, 0, 0, 0, 0]], mstype.float32),
+                            name="w", requires_grad=False)
         self.matmul = nn.MatMul()
 
     def network_without_label(self, x):
@@ -77,8 +77,7 @@ class NetG(nn.Cell):
         """forward"""
         if label is None:
             return self.network_without_label(x)
-        else:
-            return self.network_with_label(x, label)
+        return self.network_with_label(x, label)
 
 
 class NetF(nn.Cell):
@@ -100,8 +99,8 @@ class NetF(nn.Cell):
                             bias_init=Normal(0.2))
         self.fc6 = nn.Dense(10, 1, weight_init=Normal(0.2),
                             bias_init=Normal(0.2))
-        self.w = Parameter(Tensor([[1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-                            [0, 1, 0, 0, 0, 0, 0, 0, 0, 0]], mstype.float32), name="w", requires_grad=False)
+        self.w = Parameter(Tensor([[1, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 1, 0, 0, 0, 0, 0, 0, 0, 0]], mstype.float32),
+                            name="w", requires_grad=False)
         self.matmul = nn.MatMul()
 
     def construct(self, x):
@@ -118,14 +117,14 @@ class NetF(nn.Cell):
 
 class Loss(nn.Cell):
     """NetLoss"""
-    def __init__(self, NetF):
+    def __init__(self, net):
         super(Loss, self).__init__()
         #mark matmul
         self.matmul = nn.MatMul()
         self.grad = ops.composite.GradOperation()
         self.sum = ops.ReduceSum()
         self.mean = ops.ReduceMean()
-        self.net = NetF
+        self.net = net
 
     def get_variable(self, InSet_g, InSet_l, InSet_gx, InSet_lx, InSet_a, InSet_size,
                      InSet_dim, InSet_area, InSet_c, BdSet_nlength, BdSet_nr, BdSet_nl, BdSet_ng):
