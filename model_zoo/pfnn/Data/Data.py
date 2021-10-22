@@ -15,6 +15,99 @@
 """Data for PFNN"""
 import numpy as np
 
+def uu_prob1(x, order):
+    """provide label about prob1"""
+    temp0 = x[:, 0:1] + x[:, 1:2]
+    temp1 = x[:, 0:1] - x[:, 1:2]
+    temp2 = 10 * temp0 ** 2 + temp1 ** 2 + 0.5
+    if order[0] == 0 and order[1] == 0:
+        return np.log(temp2)
+    if order[0] == 1 and order[1] == 0:
+        return temp2 ** (-1) * (20 * temp0 + 2 * temp1)
+    if order[0] == 0 and order[1] == 1:
+        return temp2 ** (-1) * (20 * temp0 - 2 * temp1)
+    if order[0] == 2 and order[1] == 0:
+        return -temp2 ** (-2) * (20 * temp0 + 2 * temp1) ** 2 \
+            + temp2 ** (-1) * (22)
+    if order[0] == 1 and order[1] == 1:
+        return - temp2 ** (-2) * (20 * temp0 + 2 * temp1) * (20 * temp0 - 2 * temp1) \
+            + temp2 ** (-1) * (18)
+    if order[0] == 0 and order[1] == 2:
+        return - temp2 ** (-2) * (20 * temp0 - 2 * temp1) ** 2 \
+            + temp2 ** (-1) * (22)
+
+def uu_prob2(x, order):
+    """provide label about prob2"""
+    temp0 = np.exp(2 * x[:, 1:2])
+    temp1 = np.exp(-2 * x[:, 1:2])
+    if order[0] == 0 and order[1] == 0:
+        return (x[:, 0:1] ** 3 - x[:, 0:1]) * 0.5 * (temp0 + temp1)
+    if order[0] == 1 and order[1] == 0:
+        return (3 * x[:, 0:1] ** 2 - 1) * 0.5 * (temp0 + temp1)
+    if order[0] == 0 and order[1] == 1:
+        return (x[:, 0:1] ** 3 - x[:, 0:1]) * (temp0 - temp1)
+    if order[0] == 2 and order[1] == 0:
+        return (6 * x[:, 0:1]) * 0.5 * (temp0 + temp1)
+    if order[0] == 1 and order[1] == 1:
+        return (3 * x[:, 0:1] ** 2 - 1) * (temp0 - temp1)
+    if order[0] == 0 and order[1] == 2:
+        return (x[:, 0:1] ** 3 - x[:, 0:1]) * 2 * (temp0 + temp1)
+
+def uu_prob3(x, order):
+    """provide label about prob3"""
+    temp0 = x[:, 0:1]*x[:, 0:1] - x[:, 1:2] * x[:, 1:2]
+    temp1 = x[:, 0:1]*x[:, 0:1] + x[:, 1:2] * x[:, 1:2] + 0.1
+    if order[0] == 0 and order[1] == 0:
+        return temp0 * temp1 ** (-1)
+    if order[0] == 1 and order[1] == 0:
+        return (2 * x[:, 0:1]) * temp1 ** (-1) + \
+            temp0 * (-1) * temp1 ** (-2) * (2 * x[:, 0:1])
+    if order[0] == 0 and order[1] == 1:
+        return (-2 * x[:, 1:2]) * temp1 ** (-1) + \
+            temp0 * (-1) * temp1 ** (-2) * (2 * x[:, 1:2])
+    if order[0] == 2 and order[1] == 0:
+        return (2) * temp1 ** (-1) + \
+            2 * (2 * x[:, 0:1]) * (-1) * temp1 ** (-2) * (2 * x[:, 0:1]) + \
+            temp0 * (2) * temp1 ** (-3) * (2 * x[:, 0:1]) ** 2 + \
+            temp0 * (-1) * temp1 ** (-2) * (2)
+    if order[0] == 1 and order[1] == 1:
+        return (2 * x[:, 0:1]) * (-1) * temp1 ** (-2) * (2 * x[:, 1:2]) + \
+                (-2 * x[:, 1:2]) * (-1) * temp1 ** (-2) * (2 * x[:, 0:1]) + \
+            temp0 * (2)*temp1 ** (-3) * (2 * x[:, 0:1]) * (2 * x[:, 1:2])
+    if order[0] == 0 and order[1] == 2:
+        return (-2) * temp1 ** (-1) + \
+            2 * (-2 * x[:, 1:2]) * (-1) * temp1 ** (-2) * (2 * x[:, 1:2]) + \
+            temp0 * (2) * temp1 ** (-3) * (2 * x[:, 1:2]) ** 2 + \
+            temp0 * (-1) * temp1 ** (-2) * (2)
+
+def uu_prob4(x, order):
+    """provide label about prob4"""
+    temp = np.exp(-4 * x[:, 1:2] * x[:, 1:2])
+    if order[0] == 0 and order[1] == 0:
+        ind = (x[:, 0:1] <= 0).float()
+        return ind * ((x[:, 0:1] + 1) ** 4 - 1) * temp + \
+            (1 - ind) * (-(-x[:, 0:1] + 1) ** 4 + 1) * temp
+    if order[0] == 1 and order[1] == 0:
+        ind = (x[:, 0:1] <= 0).float()
+        return ind * (4 * (x[:, 0:1] + 1) ** 3) * temp + \
+            (1 - ind) * (4 * (-x[:, 0:1] + 1) ** 3) * temp
+    if order[0] == 0 and order[1] == 1:
+        ind = (x[:, 0:1] <= 0).float()
+        return ind * ((x[:, 0:1] + 1) ** 4 - 1) * (temp * (-8 * x[:, 1:2])) + \
+            (1 - ind) * (-(- x[:, 0:1] + 1) ** 4 + 1) * (temp * (- 8 * x[:, 1:2]))
+    if order[0] == 2 and order[1] == 0:
+        ind = (x[:, 0:1] <= 0).float()
+        return ind * (12 * (x[:, 0:1] + 1) ** 2) * temp + \
+            (1 - ind) * (-12 * (-x[:, 0:1] + 1) ** 2) * temp
+    if order[0] == 1 and order[1] == 1:
+        ind = (x[:, 0:1] <= 0).float()
+        return ind * (4 * (x[:, 0:1] + 1) ** 3) * (temp * (- 8 * x[:, 1:2])) + \
+            (1 - ind) * (4 * ( - x[:, 0:1] + 1) ** 3) * (temp * ( - 8 * x[:, 1:2]))
+    if order[0] == 0 and order[1] == 2:
+        ind = (x[:, 0:1] <= 0).float()
+        return ind * ((x[:, 0:1] + 1) ** 4 - 1) * (temp * (64 * x[:, 1:2] * x[:, 1:2] - 8)) + \
+            (1 - ind) * (-(-x[:, 0:1] + 1) ** 4 + 1) * \
+            (temp * (64 * x[:, 1:2] * x[:, 1:2] - 8))
 
 def uu(x, order, prob):
     """
@@ -24,94 +117,16 @@ def uu(x, order, prob):
         prob: the type of problem
     """
     if prob == 1:
-        temp0 = x[:, 0:1] + x[:, 1:2]
-        temp1 = x[:, 0:1] - x[:, 1:2]
-        temp2 = 10 * temp0 ** 2 + temp1 ** 2 + 0.5
-        if order[0] == 0 and order[1] == 0:
-            return np.log(temp2)
-        if order[0] == 1 and order[1] == 0:
-            return temp2 ** (-1) * (20 * temp0 + 2 * temp1)
-        if order[0] == 0 and order[1] == 1:
-            return temp2 ** (-1) * (20 * temp0 - 2 * temp1)
-        if order[0] == 2 and order[1] == 0:
-            return -temp2 ** (-2) * (20 * temp0 + 2 * temp1) ** 2 \
-                + temp2 ** (-1) * (22)
-        if order[0] == 1 and order[1] == 1:
-            return - temp2 ** (-2) * (20 * temp0 + 2 * temp1) * (20 * temp0 - 2 * temp1) \
-                + temp2 ** (-1) * (18)
-        if order[0] == 0 and order[1] == 2:
-            return - temp2 ** (-2) * (20 * temp0 - 2 * temp1) ** 2 \
-                + temp2 ** (-1) * (22)
+        return uu_prob1(x, order)
 
     if prob == 2:
-        temp0 = np.exp(2 * x[:, 1:2])
-        temp1 = np.exp(-2 * x[:, 1:2])
-        if order[0] == 0 and order[1] == 0:
-            return (x[:, 0:1] ** 3 - x[:, 0:1]) * 0.5 * (temp0 + temp1)
-        if order[0] == 1 and order[1] == 0:
-            return (3 * x[:, 0:1] ** 2 - 1) * 0.5 * (temp0 + temp1)
-        if order[0] == 0 and order[1] == 1:
-            return (x[:, 0:1] ** 3 - x[:, 0:1]) * (temp0 - temp1)
-        if order[0] == 2 and order[1] == 0:
-            return (6 * x[:, 0:1]) * 0.5 * (temp0 + temp1)
-        if order[0] == 1 and order[1] == 1:
-            return (3 * x[:, 0:1] ** 2 - 1) * (temp0 - temp1)
-        if order[0] == 0 and order[1] == 2:
-            return (x[:, 0:1] ** 3 - x[:, 0:1]) * 2 * (temp0 + temp1)
+        return uu_prob2(x, order)
 
     if prob == 3:
-        temp0 = x[:, 0:1]*x[:, 0:1] - x[:, 1:2] * x[:, 1:2]
-        temp1 = x[:, 0:1]*x[:, 0:1] + x[:, 1:2] * x[:, 1:2] + 0.1
-        if order[0] == 0 and order[1] == 0:
-            return temp0 * temp1 ** (-1)
-        if order[0] == 1 and order[1] == 0:
-            return (2 * x[:, 0:1]) * temp1 ** (-1) + \
-                temp0 * (-1) * temp1 ** (-2) * (2 * x[:, 0:1])
-        if order[0] == 0 and order[1] == 1:
-            return (-2 * x[:, 1:2]) * temp1 ** (-1) + \
-                temp0 * (-1) * temp1 ** (-2) * (2 * x[:, 1:2])
-        if order[0] == 2 and order[1] == 0:
-            return (2) * temp1 ** (-1) + \
-                2 * (2 * x[:, 0:1]) * (-1) * temp1 ** (-2) * (2 * x[:, 0:1]) + \
-                temp0 * (2) * temp1 ** (-3) * (2 * x[:, 0:1]) ** 2 + \
-                temp0 * (-1) * temp1 ** (-2) * (2)
-        if order[0] == 1 and order[1] == 1:
-            return (2 * x[:, 0:1]) * (-1) * temp1 ** (-2) * (2 * x[:, 1:2]) + \
-                   (-2 * x[:, 1:2]) * (-1) * temp1 ** (-2) * (2 * x[:, 0:1]) + \
-                temp0 * (2)*temp1 ** (-3) * (2 * x[:, 0:1]) * (2 * x[:, 1:2])
-        if order[0] == 0 and order[1] == 2:
-            return (-2) * temp1 ** (-1) + \
-                2 * (-2 * x[:, 1:2]) * (-1) * temp1 ** (-2) * (2 * x[:, 1:2]) + \
-                temp0 * (2) * temp1 ** (-3) * (2 * x[:, 1:2]) ** 2 + \
-                temp0 * (-1) * temp1 ** (-2) * (2)
+        return uu_prob3(x, order)
 
     if prob == 4:
-        temp = np.exp(-4 * x[:, 1:2] * x[:, 1:2])
-        if order[0] == 0 and order[1] == 0:
-            ind = (x[:, 0:1] <= 0).float()
-            return ind * ((x[:, 0:1] + 1) ** 4 - 1) * temp + \
-                (1 - ind) * (-(-x[:, 0:1] + 1) ** 4 + 1) * temp
-        if order[0] == 1 and order[1] == 0:
-            ind = (x[:, 0:1] <= 0).float()
-            return ind * (4 * (x[:, 0:1] + 1) ** 3) * temp + \
-                (1 - ind) * (4 * (-x[:, 0:1] + 1) ** 3) * temp
-        if order[0] == 0 and order[1] == 1:
-            ind = (x[:, 0:1] <= 0).float()
-            return ind * ((x[:, 0:1] + 1) ** 4 - 1) * (temp * (-8 * x[:, 1:2])) + \
-                (1 - ind) * (-(- x[:, 0:1] + 1) ** 4 + 1) * (temp * (- 8 * x[:, 1:2]))
-        if order[0] == 2 and order[1] == 0:
-            ind = (x[:, 0:1] <= 0).float()
-            return ind * (12 * (x[:, 0:1] + 1) ** 2) * temp + \
-                (1 - ind) * (-12 * (-x[:, 0:1] + 1) ** 2) * temp
-        if order[0] == 1 and order[1] == 1:
-            ind = (x[:, 0:1] <= 0).float()
-            return ind * (4 * (x[:, 0:1] + 1) ** 3) * (temp * (- 8 * x[:, 1:2])) + \
-                (1 - ind) * (4 * ( - x[:, 0:1] + 1) ** 3) * (temp * ( - 8 * x[:, 1:2]))
-        if order[0] == 0 and order[1] == 2:
-            ind = (x[:, 0:1] <= 0).float()
-            return ind * ((x[:, 0:1] + 1) ** 4 - 1) * (temp * (64 * x[:, 1:2] * x[:, 1:2] - 8)) + \
-                (1 - ind) * (-(-x[:, 0:1] + 1) ** 4 + 1) * \
-                (temp * (64 * x[:, 1:2] * x[:, 1:2] - 8))
+        return uu_prob4(x, order)
 
 def aa(x, ind, order):
     """Function A"""
@@ -125,7 +140,7 @@ def aa(x, ind, order):
         if ind[0] == 1 and ind[1] == 1:
             return (x[:, 0:1] - x[:, 1:2]) * (x[:, 0:1] - x[:, 1:2]) + 1
 
-    if order[0] == 1 and order[1] == 0:
+    elif order[0] == 1 and order[1] == 0:
         if ind[0] == 0 and ind[1] == 0:
             return 2 * (x[:, 0:1] + x[:, 1:2])
         if ind[0] == 0 and ind[1] == 1:
@@ -135,7 +150,7 @@ def aa(x, ind, order):
         if ind[0] == 1 and ind[1] == 1:
             return 2 * (x[:, 0:1] - x[:, 1:2])
 
-    if order[0] == 0 and order[1] == 1:
+    elif order[0] == 0 and order[1] == 1:
         if ind[0] == 0 and ind[1] == 0:
             return 2 * (x[:, 0:1] + x[:, 1:2])
         if ind[0] == 0 and ind[1] == 1:
