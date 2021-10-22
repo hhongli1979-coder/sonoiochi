@@ -878,9 +878,9 @@ void Pipeline::Run(const std::string &phase) {
 #endif
       bool result = true;
       WITH(MsProfile::GetProfile()->Step(action.first))[&result, &action, this]() {
-        MS_LOG(DEBUG) << "Action " << action.first << " start ...";
+        MS_LOG(INFO) << "Action " << action.first << " start ...";
         result = action.second(resource_);
-        MS_LOG(DEBUG) << "Action " << action.first << " end.";
+        MS_LOG(INFO) << "Action " << action.first << " end.";
       };
       if (action.first == "task_emit") {
         SetLoopCount(resource_);
