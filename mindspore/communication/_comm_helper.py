@@ -21,6 +21,7 @@ from ._hccl_management import load_lib as hccl_load_lib
 _HCCL_AVAILABLE = False
 _NCCL_AVAILABLE = False
 _MPI_AVAILABLE = False
+_CPU_MPI_AVAILABLE = False
 try:
     import mindspore._ms_mpi as mpi
     _NCCL_AVAILABLE = True
@@ -33,6 +34,15 @@ try:
     _HCCL_AVAILABLE = True
 except RuntimeError:
     _HCCL_AVAILABLE = False
+
+
+try:
+    from mindspore._c_expression import _cpu_mpi
+    _cpu_mpi.init_mpi()
+    _CPU_MPI_AVAILABLE = True
+# pylint: disable=broad-except
+except Exception:
+    _CPU_MPI_AVAILABLE = False
 
 if _HCCL_AVAILABLE:
     from . import _hccl_management as hccl
@@ -51,7 +61,7 @@ else:
 
 HCCL_WORLD_COMM_GROUP = "hccl_world_group"
 NCCL_WORLD_COMM_GROUP = "nccl_world_group"
-
+CPU_MPI_WORLD_COMM_GROUP = "cpu_mpi_world_group"
 
 class Backend:
     """
@@ -76,6 +86,7 @@ class Backend:
     HCCL = "hccl"
     NCCL = "nccl"
     HCCL_MPI = "hccl_mpi"
+    CPU_MPI = "cpu_mpi"
 
     def __new__(cls, name):
         """Create instance object of Backend."""
@@ -123,6 +134,16 @@ def is_mpi_available():
     return _MPI_AVAILABLE
 
 
+def is_cpu_mpi_available():
+    """
+    Check CPU & MPI api is available.
+
+    Returns:
+        Boolean. Return whether CPU & MPI is available or not.
+    """
+    return _CPU_MPI_AVAILABLE
+
+
 def is_nccl_available():
     """
     Check NCCL api is available.
@@ -146,6 +167,18 @@ def check_parameter_available(func):
     Returns:
         Wrapper. If not available, raise Error.
     """
+    def hccl_error(backend):
+        return backend is Backend.HCCL and not is_hccl_available()
+
+    def hccl_mpi_error(backend):
+        return Backend.HCCL_MPI and not is_mpi_available()
+
+    def nccl_error(backend):
+        return backend is Backend.NCCL and not is_nccl_available()
+
+    def cpu_mpi_error(backend):
+        return backend is Backend.CPU_MPI and not is_cpu_mpi_available()
+
     def wrapper(*args, **kargs):
         if _is_role_pserver() or _is_role_sched():
             return func(*args, **kargs)
@@ -160,18 +193,22 @@ def check_parameter_available(func):
 
         if "backend" in kargs.keys():
             backend = kargs.get("backend")
-            if backend is Backend.HCCL and not is_hccl_available():
+            if hccl_error(backend):
                 raise RuntimeError("Distributed Communication doesn't have HCCL built in")
-            if backend is Backend.HCCL_MPI and not is_mpi_available():
+            if hccl_mpi_error(backend):
                 raise RuntimeError("Distributed Communication doesn't have MPI built in")
-            if backend is Backend.NCCL and not is_nccl_available():
+            if nccl_error(backend):
                 raise RuntimeError("Distributed Communication doesn't have NCCL built in")
+            if cpu_mpi_error(backend):
+                raise RuntimeError("Distributed Communication doesn't have MPI built in")
 
         if group is None:
             if backend is Backend.HCCL or Backend.HCCL_MPI:
                 group = HCCL_WORLD_COMM_GROUP
             elif backend is Backend.NCCL:
                 group = NCCL_WORLD_COMM_GROUP
+            elif backend is Backend.CPU_MPI:
+                group = CPU_MPI_WORLD_COMM_GROUP
         return func(*args, **kargs)
     return wrapper
 
@@ -204,6 +241,8 @@ def _get_rank_helper(group, backend):
             rank_id = hccl.get_rank_id(group)
     elif backend == Backend.NCCL:
         rank_id = mpi.get_rank_id(group)
+    elif backend == Backend.CPU_MPI:
+        rank_id = _cpu_mpi.get_rank_id()
     else:
         raise ValueError("Invalid backend: '{}'".format(backend))
     return rank_id
@@ -234,6 +273,8 @@ def _get_local_rank_helper(group, backend):
             rank_id = hccl.get_local_rank_id(group)
     elif backend == Backend.NCCL:
         raise RuntimeError("Nccl doesn't support get_local_rank_id now.")
+    elif backend == Backend.CPU_MPI:
+        rank_id = _cpu_mpi.get_rank_id()
     else:
         raise ValueError("Invalid backend: '{}'".format(backend))
     return rank_id
@@ -267,6 +308,8 @@ def _get_size_helper(group, backend):
             size = hccl.get_rank_size(group)
     elif backend == Backend.NCCL:
         size = mpi.get_rank_size(group)
+    elif backend == Backend.CPU_MPI:
+        size = _cpu_mpi.get_rank_size()
     else:
         raise ValueError("Invalid backend: '{}'".format(backend))
     return size

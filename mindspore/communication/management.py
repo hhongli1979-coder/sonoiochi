@@ -18,7 +18,7 @@ from mindspore.parallel._ps_context import _is_role_pserver, _is_role_sched
 from ._comm_helper import Backend, _get_rank_helper, _get_size_helper, \
     _get_world_rank_from_group_rank_helper, _get_group_rank_from_world_rank_helper, \
     _create_group_helper, _destroy_group_helper, HCCL_WORLD_COMM_GROUP, NCCL_WORLD_COMM_GROUP, \
-    _get_local_rank_helper, _get_local_size_helper, GlobalComm
+    _get_local_rank_helper, _get_local_size_helper, GlobalComm, CPU_MPI_WORLD_COMM_GROUP
 from .._c_expression import init_hccl, finalize_hccl, init_gpu_collective
 
 
@@ -113,6 +113,8 @@ def init(backend_name=None):
             backend_name = "hccl"
         elif device_target == "GPU":
             backend_name = "nccl"
+        elif device_target == "CPU":
+            backend_name = "cpu_mpi"
         else:
             raise RuntimeError("Device target {} is not supported in parallel initialization, "
                                "please use Ascend or GPU.".format(device_target))
@@ -134,6 +136,10 @@ def init(backend_name=None):
         init_gpu_collective()
         GlobalComm.BACKEND = Backend("nccl")
         GlobalComm.WORLD_COMM_GROUP = NCCL_WORLD_COMM_GROUP
+        GlobalComm.INITED = True
+    elif backend_name == "cpu_mpi":
+        GlobalComm.BACKEND = Backend("cpu_mpi")
+        GlobalComm.WORLD_COMM_GROUP = CPU_MPI_WORLD_COMM_GROUP
         GlobalComm.INITED = True
     else:
         raise RuntimeError("Backend name {} is not supported.".format(backend_name))

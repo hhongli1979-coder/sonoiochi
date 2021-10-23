@@ -62,6 +62,7 @@ parse_device()
       exit 1
     fi
   elif [[ "X$DEVICE" == "Xcpu" ]]; then
+    export ENABLE_MPI="on"
     export ENABLE_CPU="on"
   elif [[ "X$DEVICE" == "X" ]]; then
     :

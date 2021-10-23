@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,17 +18,15 @@
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_CPU_MPI_MPI_EXPORT_H_
 #include <vector>
 #include <string>
-#ifndef FUNC_EXPORT
-#define FUNC_EXPORT __attribute__((visibility("default")))
-#endif
+#include "utils/dlopen_macro.h"
 
-extern "C" {
-FUNC_EXPORT int GetMPIRankId();
-FUNC_EXPORT int GetMPIRankSize();
-FUNC_EXPORT bool MPIReduceScatter(const float *input, float *output, const std::vector<int> &ranks_group,
-                                  size_t data_num, const std::string &op_type);
-FUNC_EXPORT bool MPIReduceScatterOverwriteInput(float *input, const std::vector<int> &ranks_group, size_t in_data_num,
-                                                size_t output_size, const std::string &op_type, float *output);
-FUNC_EXPORT bool MPIAllGather(const float *input, float *output, const std::vector<int> &ranks_group, size_t data_num);
-}
+PLUGIN_METHOD(MPIInit, void, void)
+PLUGIN_METHOD(GetMPIRankId, int, void)
+PLUGIN_METHOD(GetMPIRankSize, int, void)
+PLUGIN_METHOD(MPIReduceScatter, bool, const float *, float *, const std::vector<int> &, size_t, const std::string &)
+PLUGIN_METHOD(MPIReduceScatterOverwriteInput, bool, float *, const std::vector<int> &, size_t, size_t,
+              const std::string &, float *)
+PLUGIN_METHOD(MPIAllGather, bool, const float *, float *, const std::vector<int> &, size_t)
+PLUGIN_METHOD(MPIAllReduce, bool, const void *, void *, const std::string &, size_t, const std::string &,
+              const std::string &)
 #endif  // MINDSPORE_CCSRC_RUNTIME_DEVICE_CPU_MPI_MPI_EXPORT_H_
