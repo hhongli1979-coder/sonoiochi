@@ -35,10 +35,6 @@ if(CMAKE_SYSTEM_NAME MATCHES "Windows")
     add_compile_definitions(BUILDING_DLL)
 endif()
 
-if(ENABLE_MPI)
-    add_compile_definitions(ENABLE_MPI)
-endif()
-
 if(ENABLE_GPU)
     find_package(CUDA REQUIRED)
     find_package(Threads)

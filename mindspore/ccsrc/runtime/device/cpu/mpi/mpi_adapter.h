@@ -33,6 +33,7 @@ class MPIAdapter {
  public:
   FUNC_EXPORT static std::shared_ptr<MPIAdapter> Instance();
   FUNC_EXPORT int GetRankId() const { return rank_id_; }
+  FUNC_EXPORT std::string GetProcessorName() const { return processor_name_; }
   FUNC_EXPORT int GetRankSize() const { return rank_size_; }
   FUNC_EXPORT ~MPIAdapter();
   FUNC_EXPORT bool ReduceScatter(const float *input, float *output, const std::vector<int> &ranks_group,
@@ -40,6 +41,8 @@ class MPIAdapter {
   FUNC_EXPORT bool ReduceScatterOverwriteInput(float *input, const std::vector<int> &ranks_group, size_t in_data_num,
                                                size_t output_size, const std::string &op_type, float *output);
   FUNC_EXPORT bool AllGather(const float *input, float *output, const std::vector<int> &ranks_group, size_t data_num);
+  FUNC_EXPORT bool AllReduce(const float *input, float *output, const std::vector<int> &ranks_group, size_t data_num,
+                             const std::string &op_type);
 
  private:
   MPIAdapter();
@@ -52,6 +55,7 @@ class MPIAdapter {
   std::mutex group_mutex_;
   int rank_id_{-1};
   int rank_size_{0};
+  std::string processor_name_;
 
   static std::shared_ptr<MPIAdapter> instance_;
 };

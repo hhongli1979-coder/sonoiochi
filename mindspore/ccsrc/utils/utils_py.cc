@@ -17,6 +17,10 @@
 #include "utils/utils.h"
 #include "pybind_api/api_register.h"
 
+#ifdef ENABLE_MPI
+#include "runtime/device/cpu/mpi/mpi_interface.h"
+#endif  // ENABLE_MPI
+
 namespace mindspore {
 // Get whether security is enable
 bool EnableSecurity() {
@@ -32,4 +36,14 @@ REGISTER_PYBIND_DEFINE(security, ([](py::module *const m) {
                          auto m_sub = m->def_submodule("security", "submodule for security");
                          (void)m_sub.def("enable_security", &EnableSecurity, "enable security");
                        }));
+
+#ifdef ENABLE_MPI
+// Define open mpi.
+REGISTER_PYBIND_DEFINE(ms_mpi, ([](py::module *const m) {
+                         auto m_sub = m->def_submodule("ms_mpi", "ms mpi");
+                         (void)m_sub.def("get_rank_id", &GetMPIRankId, "get rank id");
+                         (void)m_sub.def("get_rank_size", &GetMPIRankSize, "get rank size");
+                         (void)m_sub.def("get_processor_name", &GetProcessorName, "get processor name");
+                       }));
+#endif  // ENABLE_MPI
 }  // namespace mindspore
