@@ -273,7 +273,7 @@ std::vector<CNodePtr> CreateSplitNodes(const FuncGraphPtr &graph, const CNodePtr
       AnfAlgo::SetNodeAttr(kAttrSizeSplits, MakeValue<std::vector<int64_t>>(size_splits_w), split_v_corner_bottom);
       AnfAlgo::SetNodeAttr("is_backend_insert", MakeValue(true), split_v_corner_bottom);
       split_nodes.emplace_back(split_v_corner_bottom);
-      split_num.push_back(num_split_w);
+      split_num.push_back(num_split_bottom_corner);
     } else {
       split_nodes.emplace_back(nullptr);
       split_num.push_back(0);
