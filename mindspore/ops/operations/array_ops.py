@@ -5175,6 +5175,8 @@ class SpaceToBatch(Primitive):
         """Initialize SpaceToBatch"""
         logger.warning("WARN_DEPRECATED: The usage of SpaceToBatch is deprecated."
                        " Please use SpaceToBatchND.")
+        print("block_size的类型是")
+        print(type(block_size))
         validator.check_value_type('block_size', block_size, [int], self.name)
         validator.check('block_size', block_size, '', 2, Rel.GE, self.name)
         self.block_size = block_size
