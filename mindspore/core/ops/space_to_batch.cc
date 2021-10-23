@@ -75,7 +75,11 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   std::cout<<"block_size为"<<block_size<<std::endl;
   std::cout<<"paddings为"<<paddings<<std::endl;
   std::cout<<"input_shape为"<<input_shape<<std::endl;
+  std::cout<<"input_min_shape为"<<input_min_shape<<std::endl;
+  std::cout<<"input_max_shape为"<<input_max_shape<<std::endl;
   std::cout<<"output_shape"<<output_shape<<std::endl;
+  std::cout<<"output_min_shape"<<output_min_shape<<std::endl;
+  std::cout<<"output_max_shape"<<output_max_shape<<std::endl;
 //  auto x = input_args[0]->BuildValue();
 //  auto x_tensor = x->cast<tensor::TensorPtr>();
 //  auto x_datac = x_tensor->data_c();
