@@ -69,7 +69,7 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
 
   output_shape[3] = input_shape[3];;
   output_min_shape[3] = input_min_shape[3];
-  output_max_shape[0] = input_max_shape[3];
+  output_max_shape[3] = input_max_shape[3];
 
   std::cout<<"测试C++测的shape函数是否跑通"<<std::endl;
   std::cout<<"block_size为"<<block_size<<std::endl;
