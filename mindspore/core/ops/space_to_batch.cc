@@ -44,32 +44,32 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto paddings = GetValue<std::vector<std::vector<int64_t>>>(primitive->GetAttr("paddings"));
   const size_t kDimsOffset = 2;
   for (size_t i = 0; i < kDimsOffset; i++) {
-     if(input_shape[i+1]==-1){
-     output_shape[i+1]=-1;
+     if(input_shape[i+2]==-1){
+     output_shape[i+2]=-1;
      }else{
-         auto width_or_height_of_shape = input_shape[i + 1] + paddings[i][0] + paddings[i][1];
+         auto width_or_height_of_shape = input_shape[i + 2] + paddings[i][0] + paddings[i][1];
          (void)CheckAndConvertUtils::CheckInteger("height of input shape", width_or_height_of_shape % block_size, kEqual,
                                              0, prim_name);
-        output_shape[i + 1] = width_or_height_of_shape / block_size;
+        output_shape[i + 2] = width_or_height_of_shape / block_size;
 
      }
-    auto width_or_height_of_min_shape = input_min_shape[i + 1] + paddings[i][0] + paddings[i][1];
-    auto width_or_height_of_max_shape = input_max_shape[i + 1] + paddings[i][0] + paddings[i][1];
+    auto width_or_height_of_min_shape = input_min_shape[i + 2] + paddings[i][0] + paddings[i][1];
+    auto width_or_height_of_max_shape = input_max_shape[i + 2] + paddings[i][0] + paddings[i][1];
     (void)CheckAndConvertUtils::CheckInteger("height of input shape", width_or_height_of_min_shape % block_size, kEqual,
                                              0, prim_name);
     (void)CheckAndConvertUtils::CheckInteger("width of input shape", width_or_height_of_max_shape % block_size, kEqual,
                                              0, prim_name);
-    output_min_shape[i + 1] = width_or_height_of_min_shape / block_size;
-    output_max_shape[i + 1] = width_or_height_of_max_shape / block_size;
+    output_min_shape[i + 2] = width_or_height_of_min_shape / block_size;
+    output_max_shape[i + 2] = width_or_height_of_max_shape / block_size;
   }
 
   output_shape[0] = (input_shape[0] == -1)?-1:input_shape[0]*block_size*block_size;
   output_min_shape[0] = (input_min_shape[0]*block_size*block_size);
   output_max_shape[0] = (input_max_shape[0]*block_size*block_size);
 
-  output_shape[3] = input_shape[3];;
-  output_min_shape[3] = input_min_shape[3];
-  output_max_shape[3] = input_max_shape[3];
+  output_shape[1] = input_shape[1];;
+  output_min_shape[1] = input_min_shape[1];
+  output_max_shape[1] = input_max_shape[1];
 
   std::cout<<"测试C++测的shape函数是否跑通"<<std::endl;
   std::cout<<"block_size为"<<block_size<<std::endl;
