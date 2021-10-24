@@ -86,7 +86,7 @@ namespace mindspore{
                 std::vector<abstract::BaseShapePtr>{var_shape_ptr, mean_square_shape_ptr, moment_shape_ptr});
 
         }
-        TuplePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+        Tuple InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
             auto prim_name = prim->name();
             (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, 6, prim_name);
             for (const auto &item : input_args) {
@@ -121,7 +121,8 @@ namespace mindspore{
             std::map<std::string, TypePtr> args3;
             (void)args3.insert({"lr", lr_type});
             (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args3, valid_types1, prim_name);
-            return std::make_shared<Tuple>(std::vector<TypePtr>{var_type, ms_type, mom_type});
+
+            return Tuple(std::vector<TypePtr>{var_type, ms_type, mom_type});
         }
         
         ValuePtr inferValue(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args){
@@ -133,8 +134,13 @@ namespace mindspore{
 
         AbstractBasePtr ApplyRmsPropDInfer(const abstract::AnalysisEnginePtr &, const
             PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+                auto typelist = InferType(primitive,input_args);
+                auto shapelist = InferShape(primitive, input_args);
                 inferValue(primitive,input_args);
-                return abstract::MakeAbstract(InferType(primitive,input_args), InferShape(primitive, input_args)->shape());
+                auto x1 = std::make_share<abstract::AbstractTensor>(typelist[0],shapelist[0]);
+                auto x2 = std::make_share<abstract::AbstractTensor>(typelist[1],shapelist[1]);
+                auto x3 = std::make_share<abstract::AbstractTensor>(typelist[2],shapelist[2]);
+                return std::make_shared<abstract::AbstractTuple>({x1,x2,x3});
         }
 
         REGISTER_PRIMITIVE_EVAL_IMPL(ApplyRmsPropD,prim::kPrimApplyRmsPropD,ApplyRmsPropDInfer,nullptr,true);
