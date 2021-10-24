@@ -4,9 +4,9 @@ from mindspore import nn, context
 from mindspore import ops as P
 from mindspore.train import DatasetHelper, connect_network_with_dataset
 import mindspore.dataset as ds
+from .test_getnext_dynamic_pipeline import dataset_generator
 from tests.st.dynamic_shape.test_getnext_dynamic_pipeline import dataset_generator
-
-
+from dynamic_shape.test_getnext_dynamic_pipeline import dataset_generator
 def _exec_preprocess(network, is_train, dataset, dataset_sink_mode, sink_size=-1,epoch_num=1, dataset_helper=None):
     if dataset_sink_mode and not is_train:
         dataset.__loop_size__ = 1
@@ -43,6 +43,6 @@ class Net(nn.Cell):
 def test_dynamic_relu():
     network = Net()
     dataset = ds.GeneratorDataset(dataset_generator, ["data1", "data2", "data3","data4", "data5"])
-    dataset.set_dynamic_columns(columns={"data1": [32, None], "data2": [32, None,None, 3],"data3": [32], "data4": [32, None, 8], "data5": [32,8, 8]})_eval_dataset_sink_process(network, dataset)
+    dataset.set_dynamic_columns(columns={"data1": [32, None], "data2": [32, None,None, 3],"data3": [32], "data4": [32, None, 8], "data5": [32,8, 8]})
 
     _eval_dataset_sink_process(network, dataset)
