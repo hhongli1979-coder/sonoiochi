@@ -13,14 +13,13 @@
 * See the License for the specific language governing permissions and
 * limitations under the License.
 */
-#include "ops/apply_rms_prop_d.h"
 
 #include <map>
 #include <memory>
 #include <vector>
 #include <string
 
-#include "ops/sparse_apply_momentum.h"
+#include "ops/apply_rms_prop_d.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 namespace mindspore{
