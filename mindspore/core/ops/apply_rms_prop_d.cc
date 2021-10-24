@@ -13,7 +13,7 @@
 * See the License for the specific language governing permissions and
 * limitations under the License.
 */
-#include "ops/apply_rms_prop.h"
+#include "ops/apply_rms_prop_d.h"
 
 #include <map>
 #include <memory>
