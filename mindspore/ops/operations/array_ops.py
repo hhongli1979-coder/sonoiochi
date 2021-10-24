@@ -6838,3 +6838,56 @@ class ExtractVolumePatches(Primitive):
         validator.check_value_type("padding_dtype", padding, (str), self.name)
         self.padding = validator.check_string(padding.upper(), ['VALID', 'SAME'], 'padding', self.name)
         self.add_prim_attr("padding", self.padding)
+
+
+class Cummax(Primitive):
+    """
+    Computes the cumulative max and indice of input tensor along axis.
+
+    .. math::
+
+        y_i = max(x_1 , x_2 , x_3 ,... ,x_i)
+
+    Args:
+        dim (int): The dim to accumulate the tensor's value. Must be in the range [-rank(input), rank(input)).
+                    The default value is -1.
+
+    Inputs:
+        - **input** (Tensor) - The input tensor to accumulate.
+
+    Outputs:
+        - **values**  (Tensor), the shape of the output tensor is consistent with the input tensor's.
+        - **indices** (Tensor), the shape of the output tensor is consistent with the input tensor's.
+
+    Raises:
+        TypeError: If `dim` is not an int.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> import mindspore.ops as ops
+        >>> cummax = ops.Cummax(dim=0)
+        >>> x = Tensor(np.array([[3, 4, 6, 10], [1, 6, 7, 9], [4, 3, 8, 7], [1, 3, 7, 9]]).astype(np.float32))
+        >>> output = cummax(x)
+        >>> print(output)
+        values:
+        [[ 3.  4.  6. 10.]
+         [ 3.  6.  7. 10.]
+         [ 4.  6.  8. 10.]
+         [ 4.  6.  8. 10.]]
+        indices:
+        [[0 0 0 0]
+         [0 1 1 0]
+         [2 1 2 0]
+         [2 1 2 0]]
+    """
+
+    @prim_attr_register
+    def __init__(self, dim=-1):
+        """Initialize Cummax"""
+        validator.check_value_type("dim", dim, [int], self.name)
+        self.init_prim_io_names(inputs=['x'], outputs=['y', 'indices'])
