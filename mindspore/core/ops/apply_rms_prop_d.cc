@@ -17,7 +17,7 @@
 #include <map>
 #include <memory>
 #include <vector>
-#include <string
+#include <string>
 
 #include "ops/apply_rms_prop_d.h"
 #include "ops/op_utils.h"
@@ -34,7 +34,7 @@ namespace mindspore{
                 //     validator.check("var_shape", var_shape, "grad_shape", grad_shape, Rel.EQ, self.name)
                 //     return var_shape
             auto prim_name = primitive->name();
-            const int64_t inputnum = 8;
+//            const int64_t inputnum = 8;
             auto var_shape_ptr = input_args[0]->BuildShape();
             auto mean_square_shape_ptr = input_args[1]->BuildShape();
             auto moment_shape_ptr = input_args[2]->BuildShape();
@@ -112,8 +112,8 @@ namespace mindspore{
             (void)args.insert({"mom", mom_type});
             (void)args.insert({"grad", grad_type});
             (void)CheckAndConvertUtils::CheckTensorTypeSame(args, valid_types, prim_name);
-            // // Args lr must be a scalar type
-            //   const std::set<TypePtr> valid_types1 = {kFloat16, kFloat32};
+             // Args lr must be a scalar type
+               const std::set<TypePtr> valid_types1 = {kFloat16, kFloat32};
             // std::map<std::string, TypePtr> args2;
             // (void)args2.insert({"rho", rho_type},{"epsilon",epsilon_type},{"momentum",momentum_type});
             // (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args2, valid_types1, prim_name);
@@ -128,6 +128,7 @@ namespace mindspore{
             // MS_EXCEPTION_IF_NULL(input_args[5]);
             // MS_EXCEPTION_IF_NULL(input_args[6]);
             // MS_EXCEPTION_IF_NULL(input_args[7]);
+            return nullptr;
         }
 
         AbstractBasePtr ApplyRmsPropDInfer(const abstract::AnalysisEnginePtr &, const
