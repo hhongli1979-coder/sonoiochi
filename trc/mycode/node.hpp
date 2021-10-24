@@ -1,0 +1,42 @@
+#include <vector>
+#include <string>
+#include <iostream>
+#include "varp.hpp"
+
+
+#ifndef __NODE_HPP__
+#define __NODE_HPP__
+
+
+
+
+enum OPS { OP_INPUT, OP_BLOCK, OP_CONV, OP_RELU, OP_LINEAR, OP_ADD };
+
+#define REG(_name)                                                              \
+  _name->set_name(this->name().empty() ? #_name : this->name() + "/" + #_name); \
+  ops_.push_back(_name);                                                        \
+  _name->RenameOps(_name->name());
+
+class Node {
+ public:
+  Node(std::string name);
+  Node() {};
+  VARP * create(std::string name) {
+    auto v = new VARP;
+    v->node_ = this;
+    name_ = name;
+    return v;
+  }
+  void RenameOps(std::string name);
+  void set_primitive(int primitive) { primitive_ = primitive; }
+  virtual std::vector<VARP *> forward(const std::vector<VARP *> &inputs);
+  std::string name() { return name_; }
+  void set_name(std::string name) { name_ = name; }
+  std::vector<Node *> ops_;
+  Node *add_;
+ private:
+  std::string name_;
+  int primitive_;
+};
+
+#endif // __NODE_HPP__
