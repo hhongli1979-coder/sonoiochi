@@ -22,7 +22,7 @@
 
 namespace mindspore{
 namespace ops{
-constexpr auto KNameApplyRmsPropD = "ApplyRmsPropD"
+constexpr auto KNameApplyRmsPropD = "ApplyRmsPropD";
 class ApplyRmsPropD : public PrimitiveC
 {
 public:
@@ -38,8 +38,7 @@ public:
 AbstractBasePtr ApplyRmsPropDInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                    const std::vector<AbstractBasePtr> &input_args);
 
-using PrimApplyRmsPropDPtr = 
-    std::shared_ptr<ApplyRmsPropD>;
+using PrimApplyRmsPropDPtr = std::shared_ptr<ApplyRmsPropD>;
  
 
 }
