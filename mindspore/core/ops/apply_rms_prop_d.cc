@@ -140,7 +140,11 @@ namespace mindspore{
                 auto x1 = std::make_shared<abstract::AbstractTensor>(typelist[0],shapelist[0]);
                 auto x2 = std::make_shared<abstract::AbstractTensor>(typelist[1],shapelist[1]);
                 auto x3 = std::make_shared<abstract::AbstractTensor>(typelist[2],shapelist[2]);
-                return std::make_shared<abstract::AbstractTuple>({x1,x2,x3});
+                std::vector<AbstractBasePtr> v;
+                v.emplace_back(x1);
+                v.emplace_back(x2);
+                v.emplace_back(x3);
+                return std::make_shared<abstract::AbstractTuple>(v);
         }
 
         REGISTER_PRIMITIVE_EVAL_IMPL(ApplyRmsPropD,prim::kPrimApplyRmsPropD,ApplyRmsPropDInfer,nullptr,true);
