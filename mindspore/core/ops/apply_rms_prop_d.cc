@@ -137,9 +137,9 @@ namespace mindspore{
                 auto typelist = InferType(primitive,input_args);
                 auto shapelist = InferShape(primitive, input_args);
                 inferValue(primitive,input_args);
-                auto x1 = std::make_share<abstract::AbstractTensor>(typelist[0],shapelist[0]);
-                auto x2 = std::make_share<abstract::AbstractTensor>(typelist[1],shapelist[1]);
-                auto x3 = std::make_share<abstract::AbstractTensor>(typelist[2],shapelist[2]);
+                auto x1 = std::make_shared<abstract::AbstractTensor>(typelist[0],shapelist[0]);
+                auto x2 = std::make_shared<abstract::AbstractTensor>(typelist[1],shapelist[1]);
+                auto x3 = std::make_shared<abstract::AbstractTensor>(typelist[2],shapelist[2]);
                 return std::make_shared<abstract::AbstractTuple>({x1,x2,x3});
         }
 
