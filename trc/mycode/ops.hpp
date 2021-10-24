@@ -1,8 +1,9 @@
-#include "module.hpp"
+#include "node.hpp"
 
 namespace NN {
-ModuleIns *Conv(std::vector<int> kernel, int channel_out);
-ModuleIns *Relu(float th_);
-ModuleIns *Linear(int in, int out);
-ModuleIns *Input(std::vector<int> dims);
+Node *Conv(std::vector<int> kernel, int channel_out);
+Node *Relu(float th_);
+Node *Linear(int in, int out);
+Node *Input(std::vector<int> dims);
+Node *Add();
 };  // namespace NN

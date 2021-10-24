@@ -1,6 +1,6 @@
 #include "ops.hpp"
 
-class InputM : public Module {
+class InputM : public Node {
  public:
   InputM(std::vector<int> dims) : dims_(dims){};
 
@@ -8,7 +8,7 @@ class InputM : public Module {
   std::vector<int> dims_;
 };
 
-class ConvM : public Module {
+class ConvM : public Node {
  public:
   ConvM(std::vector<int> kernel, int channel_out) : kernel_(kernel), channel_out_(channel_out) {}
 
@@ -17,14 +17,14 @@ class ConvM : public Module {
   int channel_out_;
 };
 
-class ReluM : public Module {
+class ReluM : public Node {
  public:
   ReluM(float th) : th_(th){};
 
  private:
   float th_;
 };
-class LinearM : public Module {
+class LinearM : public Node {
  public:
   LinearM(int in, int out) : in_(in), out_(out){};
 
@@ -33,28 +33,37 @@ class LinearM : public Module {
   int out_;
 };
 
+
 namespace NN {
-ModuleIns *Input(std::vector<int> dims) {
+ Node *Input(std::vector<int> dims) {
   auto i = new InputM(dims);
   i->set_primitive(OP_INPUT);
-  return i->Init();
+  return i;
 }
 
-ModuleIns *Conv(std::vector<int> kernel, int channel_out) {
+Node *Conv(std::vector<int> kernel, int channel_out) {
   auto c = new ConvM(kernel, channel_out);
   c->set_primitive(OP_CONV);
-  return c->Init();
+  return c;;
 }
 
-ModuleIns *Relu(float th) {
+Node *Relu(float th) {
   auto r = new ReluM(th);
   r->set_primitive(OP_RELU);
-  return r->Init();
+  return r;
 }
 
-ModuleIns *Linear(int in, int out) {
+Node *Linear(int in, int out) {
   auto l = new LinearM(in, out);
   l->set_primitive(OP_LINEAR);
-  return l->Init();
+  return l;
 }
+
+
+Node *Add() {
+  auto a = new Node();
+  a->set_primitive(OP_ADD);
+  return a;
+}
+
 };  // namespace NN
