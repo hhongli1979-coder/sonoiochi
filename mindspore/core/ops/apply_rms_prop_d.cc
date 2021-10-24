@@ -134,7 +134,7 @@ namespace mindspore{
         AbstractBasePtr ApplyRmsPropDInfer(const abstract::AnalysisEnginePtr &, const
             PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
                 inferValue(primitive,input_args);
-                return std::make_shared<abstract::AbstractTensor>(InferType(primitive,input_args), InferShape(primitive, input_args)->shape());
+                return abstract::MakeAbstract(InferType(primitive,input_args), InferShape(primitive, input_args)->shape());
         }
 
         REGISTER_PRIMITIVE_EVAL_IMPL(ApplyRmsPropD,prim::kPrimApplyRmsPropD,ApplyRmsPropDInfer,nullptr,true);
