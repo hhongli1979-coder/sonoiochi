@@ -28,13 +28,13 @@ apply_rms_prop_op_info = TBERegOp("ApplyRMSProp") \
     .attr("momentum", "required", "float", "all") \
     .attr("epsilon", "required", "float", "all") \
     .input(0, "var", False, "required", "all") \
-    .input(1, "ms", False, "required", "all") \
-    .input(2, "mom", False, "required", "all") \
-    .input(3, "lr", False, "required", "all") \
+    .input(1, "mean_square", False, "required", "all") \
+    .input(2, "moment", False, "required", "all") \
+    .input(3, "learning_rate", False, "required", "all") \
     .input(4, "grad", False, "required", "all") \
     .output(0, "var", False, "required", "all") \
-    .output(1, "ms", False, "required", "all") \
-    .output(2, "mom", False, "required", "all") \
+    .output(1, "mean_square", False, "required", "all") \
+    .output(2, "moment", False, "required", "all") \
     .dtype_format(DataType.F32_FracZ, DataType.F32_FracZ, DataType.F32_FracZ, DataType.F32_Default,
                   DataType.F32_FracZ, DataType.F32_FracZ, DataType.F32_FracZ, DataType.F32_FracZ) \
     .dtype_format(DataType.F32_C1HWNCoC0, DataType.F32_C1HWNCoC0, DataType.F32_C1HWNCoC0, DataType.F32_Default,

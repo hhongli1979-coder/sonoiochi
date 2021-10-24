@@ -3218,15 +3218,15 @@ class ApplyRMSPropD(Primitive):
         """Initialize ApplyRMSProp."""
         self.use_locking = validator.check_value_type("use_locking", use_locking, [bool], self.name)
         self.init_prim_io_names(inputs=['var', 'mean_square', 'moment', 'learning_rate', 'grad',
-                                        'rho', 'momentum', 'epsilon'], outputs=['output'])
+                                        'rho', 'momentum', 'epsilon'], outputs=['var','mean_square','moment'])
         self.add_prim_attr('side_effect_mem', True)
 
-    def infer_shape(self, var_shape, mean_square_shape, moment_shape, learning_rate_shape, grad_shape, decay_shape,
-                    momentum_shape, epsilon_shape):
-        validator.check("var_shape", var_shape, "mean_square_shape", mean_square_shape, Rel.EQ, self.name)
-        validator.check("var_shape", var_shape, "moment_shape", moment_shape, Rel.EQ, self.name)
-        validator.check("var_shape", var_shape, "grad_shape", grad_shape, Rel.EQ, self.name)
-        return var_shape
+    # def infer_shape(self, var_shape, mean_square_shape, moment_shape, learning_rate_shape, grad_shape, decay_shape,
+    #                 momentum_shape, epsilon_shape):
+    #     validator.check("var_shape", var_shape, "mean_square_shape", mean_square_shape, Rel.EQ, self.name)
+    #     validator.check("var_shape", var_shape, "moment_shape", moment_shape, Rel.EQ, self.name)
+    #     validator.check("var_shape", var_shape, "grad_shape", grad_shape, Rel.EQ, self.name)
+    #     return var_shape
     #
     # def infer_dtype(self, var_dtype, mean_square_dtype, moment_dtype, learning_rate_dtype, grad_dtype, decay_dtype,
     #                 momentum_dtype, epsilon_dtype):

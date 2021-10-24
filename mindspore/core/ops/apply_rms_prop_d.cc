@@ -98,9 +98,9 @@ namespace mindspore{
             auto mom_type = input_args[2]->BuildType();
             auto lr_type = input_args[3]->BuildType();
             auto grad_type = input_args[4]->BuildType();
-            auto rho_type = input_args[5]->BuildType();
-            auto momentum_type = input_args[6]->BuildType();
-            auto epsilon_type = input_args[7]->BuildType();
+            // auto rho_type = input_args[5]->BuildType();
+            // auto momentum_type = input_args[6]->BuildType();
+            // auto epsilon_type = input_args[7]->BuildType();
 
 
             
@@ -113,11 +113,11 @@ namespace mindspore{
             (void)args.insert({"mom", mom_type});
             (void)args.insert({"grad", grad_type});
             (void)CheckAndConvertUtils::CheckTensorTypeSame(args, valid_types, prim_name);
-            // Args lr must be a scalar type
-              const std::set<TypePtr> valid_types1 = {kFloat16, kFloat32};
-            std::map<std::string, TypePtr> args2;
-            (void)args2.insert({"rho", rho_type},{"epsilon",epsilon_type},{"momentum",momentum_type});
-            (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args2, valid_types1, prim_name);
+            // // Args lr must be a scalar type
+            //   const std::set<TypePtr> valid_types1 = {kFloat16, kFloat32};
+            // std::map<std::string, TypePtr> args2;
+            // (void)args2.insert({"rho", rho_type},{"epsilon",epsilon_type},{"momentum",momentum_type});
+            // (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args2, valid_types1, prim_name);
             // Check indices type
             std::map<std::string, TypePtr> args3;
             (void)args3.insert({"lr", lr_type});
@@ -126,9 +126,9 @@ namespace mindspore{
         }
         
         ValuePtr inferValue(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args){
-            MS_EXCEPTION_IF_NULL(input_args[5]);
-            MS_EXCEPTION_IF_NULL(input_args[6]);
-            MS_EXCEPTION_IF_NULL(input_args[7]);
+            // MS_EXCEPTION_IF_NULL(input_args[5]);
+            // MS_EXCEPTION_IF_NULL(input_args[6]);
+            // MS_EXCEPTION_IF_NULL(input_args[7]);
         }
 
         AbstractBasePtr ApplyRmsPropDInfer(const abstract::AnalysisEnginePtr &, const
