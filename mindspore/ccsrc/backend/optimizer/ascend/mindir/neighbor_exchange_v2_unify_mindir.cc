@@ -219,7 +219,7 @@ std::vector<CNodePtr> CreateSplitNodes(const FuncGraphPtr &graph, const CNodePtr
       std::vector<TypeId> dtypes_w(num_split_top_corner, dtype);
       AnfAlgo::SetOutputInferTypeAndShape(dtypes_w, shape_top_corner, split_v_corner_top.get());
       AnfAlgo::SetNodeAttr(kAttrSplitDim, MakeValue<int64_t>(kWDim), split_v_corner_top);
-      AnfAlgo::SetNodeAttr(kAttrNumSplit, MakeValue<int64_t>(num_split_w), split_v_corner_top);
+      AnfAlgo::SetNodeAttr(kAttrNumSplit, MakeValue<int64_t>(num_split_top_corner), split_v_corner_top);
       AnfAlgo::SetNodeAttr(kAttrSizeSplits, MakeValue<std::vector<int64_t>>(size_splits_w), split_v_corner_top);
       AnfAlgo::SetNodeAttr("is_backend_insert", MakeValue(true), split_v_corner_top);
       split_nodes.emplace_back(split_v_corner_top);
@@ -236,13 +236,13 @@ std::vector<CNodePtr> CreateSplitNodes(const FuncGraphPtr &graph, const CNodePtr
       std::vector<std::vector<size_t>> shape_bottom_corner = {};
       auto shape_tmp(shape);
       shape_tmp[kHDim] = send_lens[1];
-      if ((send_rank_ids[7] != -1)) {
+      if ((send_rank_ids[5] != -1)) {
         ++num_split_bottom_corner;
         shape_tmp[kWDim] = send_lens[2];
         shape_bottom_corner.push_back(shape_tmp);
         middle_num -= send_lens[2];
       }
-      if (send_rank_ids[1] != -1) {
+      if (send_rank_ids[3] != -1) {
         // middle
         ++num_split_bottom_corner;
         middle_num -= send_lens[3];
@@ -269,7 +269,7 @@ std::vector<CNodePtr> CreateSplitNodes(const FuncGraphPtr &graph, const CNodePtr
       std::vector<TypeId> dtypes_w(num_split_bottom_corner, dtype);
       AnfAlgo::SetOutputInferTypeAndShape(dtypes_w, shape_bottom_corner, split_v_corner_bottom.get());
       AnfAlgo::SetNodeAttr(kAttrSplitDim, MakeValue<int64_t>(kWDim), split_v_corner_bottom);
-      AnfAlgo::SetNodeAttr(kAttrNumSplit, MakeValue<int64_t>(num_split_w), split_v_corner_bottom);
+      AnfAlgo::SetNodeAttr(kAttrNumSplit, MakeValue<int64_t>(num_split_bottom_corner), split_v_corner_bottom);
       AnfAlgo::SetNodeAttr(kAttrSizeSplits, MakeValue<std::vector<int64_t>>(size_splits_w), split_v_corner_bottom);
       AnfAlgo::SetNodeAttr("is_backend_insert", MakeValue(true), split_v_corner_bottom);
       split_nodes.emplace_back(split_v_corner_bottom);
