@@ -71,10 +71,16 @@ class CustomAOTGpuKernel : public GpuKernel {
 
     int nparam = SizeToInt(params.size());
     int ret = 0;
-    if (nparam == 0) {
-      ret = aot_func_(0, nullptr, nullptr, nullptr, nullptr, stream_ptr, nullptr);
-    } else {
-      ret = aot_func_(nparam, &params[0], &ndims_[0], &shapes_[0], &type_pointer_list_[0], stream_ptr, nullptr);
+    try {
+      if (nparam == 0) {
+        ret = aot_func_(0, nullptr, nullptr, nullptr, nullptr, stream_ptr, nullptr);
+      } else {
+        ret = aot_func_(nparam, &params[0], &ndims_[0], &shapes_[0], &type_pointer_list_[0], stream_ptr, nullptr);
+      }
+    } catch (const std::exception &e) {
+      MS_LOG(ERROR) << "CustomAOT operator failed when running user defined file " << cuda_path_ << "! "
+                    << "Error message is " << e.what();
+      return false;
     }
 
     switch (ret) {
@@ -119,9 +125,9 @@ class CustomAOTGpuKernel : public GpuKernel {
       std::vector<int64_t> in_shape_tmp;
       std::for_each(in_shape.begin(), in_shape.end(),
                     [&in_shape_tmp](size_t c) { in_shape_tmp.push_back(SizeToLong(c)); });
-      shape_list_.push_back(in_shape_tmp);
+      shape_list_.emplace_back(in_shape_tmp);
       ndims_.push_back(SizeToInt(in_shape_tmp.size()));
-      type_list_.push_back(TypeId2String(input_type_list[i]));
+      type_list_.emplace_back(TypeId2String(input_type_list[i]));
     }
 
     num_output_ = AnfAlgo::GetOutputTensorNum(kernel_node);
@@ -138,9 +144,9 @@ class CustomAOTGpuKernel : public GpuKernel {
       std::vector<int64_t> out_shape_tmp;
       std::for_each(out_shape.begin(), out_shape.end(),
                     [&out_shape_tmp](size_t c) { out_shape_tmp.push_back(SizeToLong(c)); });
-      shape_list_.push_back(out_shape_tmp);
+      shape_list_.emplace_back(out_shape_tmp);
       ndims_.push_back(SizeToInt(out_shape_tmp.size()));
-      type_list_.push_back(TypeId2String(output_type_list[i]));
+      type_list_.emplace_back(TypeId2String(output_type_list[i]));
     }
 
     std::transform(std::begin(shape_list_), std::end(shape_list_), std::back_inserter(shapes_),
