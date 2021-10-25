@@ -265,7 +265,7 @@ std::vector<CNodePtr> CreateSplitNodes(const FuncGraphPtr &graph, const CNodePtr
         ++num_split_bottom_corner;
         shape_tmp[kWDim] = middle_num;
         shape_bottom_corner.push_back(shape_tmp);
-        size_splits_bottom_corner.push_back(send_lens[3]);
+        size_splits_bottom_corner.push_back(middle_num);
       }
 
       std::vector<AnfNodePtr> split_v_corner_bottom_input = {
