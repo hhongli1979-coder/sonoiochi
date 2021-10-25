@@ -151,11 +151,15 @@ int FSEEncoder::Compress(schema::TensorT *tensor_input) {
   auto ret = ConvertTensor2Quant(tensor_input, &fse_quant);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Convert tensor 2 quant failed.";
+    if (fse_quant.symbol_table != nullptr) {
+      free(fse_quant.symbol_table);
+    }
     return ret;
   }
   ret = NormalizeFrequency(&fse_quant, &table_log);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Normalize frequency failed.";
+    free(fse_quant.symbol_table);
     return ret;
   }
   BitStream bs;
