@@ -1,4 +1,5 @@
 #include "ops.hpp"
+#include "params.hpp"
 
 class InputM : public Node {
  public:
@@ -10,7 +11,9 @@ class InputM : public Node {
 
 class ConvM : public Node {
  public:
-  ConvM(std::vector<int> kernel, int channel_out) : kernel_(kernel), channel_out_(channel_out) {}
+  ConvM(std::vector<int> kernel, int channel_out) : kernel_(kernel), channel_out_(channel_out) {
+    params_={&weight_,&bias_};
+  }
 
  private:
   std::vector<int> kernel_;
@@ -26,7 +29,9 @@ class ReluM : public Node {
 };
 class LinearM : public Node {
  public:
-  LinearM(int in, int out) : in_(in), out_(out){};
+  LinearM(int in, int out) : in_(in), out_(out){
+    params_={&weight_, &bias_};
+  };
 
  private:
   int in_;

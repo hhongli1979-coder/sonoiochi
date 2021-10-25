@@ -13,7 +13,7 @@ all:$(APP)
 $(APP): $(OBJ) 
 	$(CXX)  $(OBJ) $(LDFLAGS) -o $@
 
-$(OBJ):node.hpp ops.hpp varp.hpp
+$(OBJ):$(wildcard *.hpp)
 
 clean:
 	rm *.o $(APP)

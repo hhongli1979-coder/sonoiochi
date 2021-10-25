@@ -33,5 +33,4 @@ class Lenet : public Node {
   Node *conv_relu4_;
   Node *ip1_;
   Node *ip2_;
-  Node *add_;
 };

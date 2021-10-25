@@ -1,6 +1,7 @@
 #include <vector>
 #include <string>
 #include <iostream>
+#include "params.hpp"
 #include "varp.hpp"
 
 
@@ -16,6 +17,7 @@ enum OPS { OP_INPUT, OP_BLOCK, OP_CONV, OP_RELU, OP_LINEAR, OP_ADD };
   _name->set_name(this->name().empty() ? #_name : this->name() + "/" + #_name); \
   ops_.push_back(_name);                                                        \
   _name->RenameOps(_name->name());
+
 
 class Node {
  public:
@@ -34,9 +36,15 @@ class Node {
   void set_name(std::string name) { name_ = name; }
   std::vector<Node *> ops_;
   Node *add_;
+  size_t Load(std::string file_name, size_t offset = 0);
+  Params weight_;
+  Params bias_;
+ protected:
+  std::vector<Params *> params_; 
  private:
   std::string name_;
   int primitive_;
+  
 };
 
 #endif // __NODE_HPP__
