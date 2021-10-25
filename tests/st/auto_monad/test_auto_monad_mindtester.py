@@ -23,6 +23,8 @@ from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer
 from mindspore.train.model import Model
 from mindspore.ops.composite import GradOperation
+from mindspore.ops import composite as C
+from mindspore.ops import functional as F
 from mindspore.common import ParameterTuple
 from tests.security_utils import security_off_wrap
 
@@ -462,6 +464,7 @@ class SideEffectPrintInHighOrdeAddnNet(Cell):
         grad_out = grad_net(params, grad_ys)
         return grad_out
 
+
 @security_off_wrap
 @pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
@@ -732,3 +735,36 @@ def test_assign_in_zip_loop():
     net = AssignInZipLoop()
     out = net(x)
     assert np.all(out.asnumpy() == 1)
+
+
+def _net_parameter_slice(idx, net_parameter):
+    return P.Gather()(net_parameter, idx, 0)
+
+
+class HyperMapNet(Cell):
+    def __init__(self):
+        super(HyperMapNet, self).__init__()
+        self.param_list = (Parameter(Tensor(np.random.rand(48, 2, 2), ms.float32)),
+                           Parameter(Tensor(np.random.rand(48, 2, 1), ms.float32)))
+        self.hyper_map = C.HyperMap()
+        self.idx = Parameter(Tensor(1, ms.int32))
+
+    def construct(self):
+        res = self.hyper_map(F.partial(_net_parameter_slice, self.idx), self.param_list)
+        return res
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_net_parameter():
+    """
+    Feature: Auto-monad load grouping and merge.
+    Description: Add parameter unique id.
+    Expectation: Parameters which in list has no named can not be recognized as the same parameter.
+    """
+    net = HyperMapNet()
+    res = net()
+    res_expect = P.Gather()(net.param_list[1], Tensor(1, ms.int32), 0)
+    assert np.all(res[1].asnumpy() == res_expect)

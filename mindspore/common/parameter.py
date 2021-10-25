@@ -283,7 +283,7 @@ class Parameter(Tensor_):
                 the default value `PARAMETER_NAME_DEFAULT` is used.
         """
         if name_ is None:
-            name_ = PARAMETER_NAME_DEFAULT
+            name_ = self.param_info.name
         elif isinstance(name_, str):
             name_ = name_.strip()
             if name_ == '':
