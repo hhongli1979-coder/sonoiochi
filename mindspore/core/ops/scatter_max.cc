@@ -52,10 +52,10 @@ TypePtr ScatterMaxInferType(const PrimitivePtr &primitive, const std::vector<Abs
 }
 }  // namespace
 
-AbstractBasePtr ScatterDMaxInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+AbstractBasePtr ScatterMaxInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                      const std::vector<AbstractBasePtr> &input_args) {
   return std::make_shared<abstract::AbstractTensor>(ScatterMaxInferType(primitive, input_args), ScatterMaxInferShape(primitive, input_args)->shape());
 }
-REGISTER_PRIMITIVE_EVAL_IMPL(ScatterDMax, prim::kPrimScatterMax, ScatterMaxInfer, nullptr, true);
+REGISTER_PRIMITIVE_EVAL_IMPL(ScatterMax, prim::kPrimScatterMax, ScatterMaxInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
