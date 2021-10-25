@@ -35,7 +35,7 @@ class MS_CORE_API ScatterMax : public PrimitiveC {
 
 AbstractBasePtr ScatterMaxInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                const std::vector<AbstractBasePtr> &input_args);
-using PrimScatterMulPtr = std::shared_ptr<ScatterMul>;
+using PrimScatterMaxPtr = std::shared_ptr<ScatterMax>;
 }  // namespace ops
 }  // namespace mindspore
 
