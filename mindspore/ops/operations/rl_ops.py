@@ -315,3 +315,180 @@ class BufferGetItem(PrimitiveWithInfer):
         validator.check_type_name("head type", head_type, (mstype.int32), self.name)
         validator.check_type_name("index type", index_type, (mstype.int64, mstype.int32), self.name)
         return tuple(self._buffer_dtype)
+
+class EnvCreate(PrimitiveWithInfer):
+    r"""
+    Create a built-in reinforcement learning environment. Repeated calls to the operator will return the previously
+    created handle. Make sure to create a new operator instance if you want to create a new environment instance.
+
+    .. warning::
+        This is an experimental prototype that is subject to change and/or deletion.
+
+    Args:
+        name (str): Name of built-in environment.
+        kwargs (any): Environment related parameters.
+
+    Inputs:
+        No inputs.
+
+    Outputs:
+        handle(Tensor): Handle of created environment instance with dtype int and shape (1,).
+
+    Raises:
+        TypeError: The environment not supported.
+        TypeError: The environment parameters not provided.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> params = {"seed": 42,
+        >>>           "environment_num": 2,
+        >>>           "tagger_num": 10,
+        >>>           "runner_num": 3,
+        >>>           "max_timestep": 100,
+        >>>           "map_length": 10,
+        >>>           "map_width": 10}
+        >>> create_op = P.EnvCreate('Tag', **params)
+        >>> handle = create_op()
+        >>> print(handle.asnumpy())
+        [0]
+    """
+
+    def __init__(self, name, **kwargs):
+        super(EnvCreate, self).__init__(self.__class__.__name__)
+        self.add_prim_attr('name', name)
+        for key in kwargs:
+            self.add_prim_attr(key, kwargs[key])
+
+    def infer_shape(self, *args):
+        return (1,)
+
+    def infer_dtype(self, *args):
+        return mstype.int64
+
+
+class EnvReset(PrimitiveWithInfer):
+    r"""
+    Reset reinforcement learning built-in environment.
+
+    .. warning::
+        This is an experimental prototype that is subject to change and/or deletion.
+
+    Args:
+        handle (int): The handle returned by `EnvCreate` operator.
+        state_shape (list[tuple[int]]): The dimensionality of the state.
+        state_dtype (list[:class:`mindspore.dtype`]): The type of the state.
+        reward_shape (list[tuple[int]]): The dimensionality of the reward.
+        reward_dtype (list[:class:`mindspore.dtype`]): The type of the reward.echo
+
+    Inputs:
+        No inputs.
+
+    Outputs:
+        Tensor, environment observation after reset.
+
+    Raises:
+        TypeError: Environment instance not exist.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> params = {"seed": 42,
+        >>>           "environment_num": 2,
+        >>>           "tagger_num": 10,
+        >>>           "runner_num": 3,
+        >>>           "max_timestep": 100,
+        >>>           "map_length": 10,
+        >>>           "map_width": 10}
+        >>> create_op = P.EnvCreate('Tag', **params)
+        >>> handle = create_op()
+        >>> agent_num = params['tagger_num'] + params['runner_num']
+        >>> state_shape = (params['environment_num'], agent_num, agent_num * 2)
+        >>> reset_op = P.EnvReset(handle.asnumpy().item(0), state_shape, ms.float32)
+        >>> state = reset_op()
+        >>> print(state.shape)
+        (2, 13, 26)
+    """
+
+    @prim_attr_register
+    def __init__(self, handle, state_shape, state_dtype):
+        super(EnvReset, self).__init__(self.__class__.__name__)
+        validator.check_value_type("handle", handle, [int], self.name)
+        validator.check_value_type("state_shape", state_shape, [list, tuple], self.name)
+
+    def infer_shape(self, *args):
+        return self.state_shape
+
+    def infer_dtype(self, *args):
+        return self.state_dtype
+
+
+class EnvStep(PrimitiveWithInfer):
+    r"""
+    Run one environment timestep.
+
+    .. warning::
+        This is an experimental prototype that is subject to change and/or deletion.
+
+    Args:
+        handle (int): The handle returned by `EnvCreate` operator.
+        state_shape (list[tuple[int]]): The dimensionality of the state.
+        state_dtype (list[:class:`mindspore.dtype`]): The type of the state.
+        reward_shape (list[tuple[int]]): The dimensionality of the reward.
+        reward_dtype (list[:class:`mindspore.dtype`]): The type of the reward.
+
+    Inputs:
+        - **action** (Tensor) - action
+
+    Outputs:
+        - **state** (Tensor) - Environment state after previous action.
+        - **reward** (Tensor), - Reward returned by environment.
+        - **done** (Tensor), whether the episode has ended.
+
+    Raises:
+        TypeError: If dtype of `handle` is not int.
+        TypeError: If dtype of `state_shape` is neither tuple nor list.
+        TypeError: If dtype of `state_dtype` is not int nor float.
+        TypeError: If dtype of `state_shape` is neither tuple nor list.
+        TypeError: If dtype of `reward_dtype` is not int nor float.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> params = {"seed": 42,
+        >>>           "environment_num": 2,
+        >>>           "tagger_num": 10,
+        >>>           "runner_num": 3,
+        >>>           "max_timestep": 100,
+        >>>           "map_length": 10,
+        >>>           "map_width": 10}
+        >>> create_op = P.EnvCreate('Tag', **params)
+        >>> handle = create_op()
+        >>> agent_num = params['tagger_num'] + params['runner_num']
+        >>> state_shape = (params['environment_num'], agent_num, agent_num * 2)
+        >>> reset_op = P.EnvReset(handle.asnumpy().item(0), state_shape, ms.float32)
+        >>> state = reset_op()
+        >>> action_shape = (params['environment_num'], agent_num, 1)
+        >>> reward_shape = (params['environment_num'], agent_num, 1)
+        >>> step_op = P.EnvStep(handle.asnumpy().item(0), state_shape, ms.float32, reward_shape, ms.float32)
+        >>> action = np.random.randint(0, 5, size=action_shape, dtype=np.int32)
+        >>> ret = step_op(Tensor(action))
+        >>> len(ret)
+        3
+    """
+
+    @prim_attr_register
+    def __init__(self, handle, state_shape, state_dtype, reward_shape, reward_dtype):
+        super(EnvStep, self).__init__(self.__class__.__name__)
+        validator.check_value_type("handle", handle, [int], self.name)
+        validator.check_value_type("state_shape", state_shape, [list, tuple], self.name)
+        validator.check_value_type("reward_shape", reward_shape, [list, tuple], self.name)
+
+    def infer_shape(self, action_shape):
+        return self.state_shape, self.reward_shape, (self.state_shape[0],)
+
+    def infer_dtype(self, action_dtype):
+        return self.state_dtype, self.reward_dtype, mstype.bool_

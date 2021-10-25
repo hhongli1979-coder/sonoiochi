@@ -119,7 +119,7 @@ from .sponge_update_ops import (ConstrainForceCycleWithVirial, RefreshUintCrd, L
                                 PMEExcludedForceUpdate, LJForceWithVirialEnergyUpdate,
                                 Dihedral14ForceWithAtomEnergyVirial, PMEEnergyUpdate,
                                 ConstrainForceVirial, ConstrainForce, Constrain)
-from .rl_ops import (BufferAppend, BufferGetItem, BufferSample)
+from .rl_ops import (BufferAppend, BufferGetItem, BufferSample, EnvCreate, EnvReset, EnvStep)
 from ._inner_ops import (MatmulDDS, DSDMatmul, NonZero)
 
 __all__ = [
@@ -482,6 +482,9 @@ __all__ = [
     "BufferAppend",
     "BufferGetItem",
     "BufferSample",
+    "EnvCreate",
+    "EnvReset",
+    "EnvStep",
     "Erfinv",
     "Conj",
     "Real",
