@@ -147,24 +147,24 @@ template <typename T>
 STATUS DoPerChannelQuant(const float *raw_datas, size_t elem_count, const schema::QuantType &quant_type,
                          std::vector<schema::QuantParamT> *quant_params, const int &quant_max, const int &quant_min,
                          const size_t &bit_num, const bool &k_means, std::vector<T> *quant_datas, int channels,
-                         bool channel_at_first = true) {
+                         bool first_channel = true) {
   static const int quant_param_size = 32 * 8;
   std::vector<float> dequant_datas(quant_datas->size());
   if (channels <= 0) {
     MS_LOG(ERROR) << "channels must be greater than 0";
     return RET_ERROR;
   }
-  size_t one_filter_size = elem_count / channels;
-  bool do_quant = quant_param_size / (sizeof(float) * 8 - bit_num) < one_filter_size;
+  size_t bucket_size = elem_count / channels;
+  bool do_quant = quant_param_size / (sizeof(float) * 8 - bit_num) < bucket_size;
   if (!do_quant && quant_type == schema::QuantType_QUANT_WEIGHT) {
-    MS_LOG(INFO) << "too few elements in a filter, no need to quantize. " << one_filter_size;
+    MS_LOG(INFO) << "too few elements in a filter, no need to quantize. " << bucket_size;
     return RET_QUANT_CONTINUE;
   }
-  for (int i = 0; i < channels; i++) {
+  for (int channel_index = 0; channel_index < channels; channel_index++) {
     float min = FLT_MAX;
     float max = -FLT_MAX;
     STATUS status =
-      GetMaxMinPerChannel(channels, one_filter_size, i, elem_count, raw_datas, channel_at_first, &max, &min);
+      GetMaxMinPerChannel(channels, bucket_size, channel_index, elem_count, raw_datas, first_channel, &max, &min);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "GetMaxMinPerChannel failed" << status;
       return status;
@@ -178,10 +178,12 @@ STATUS DoPerChannelQuant(const float *raw_datas, size_t elem_count, const schema
     // do quantization
     double average_dequant = 0;
     double average_raw = 0;
-    for (uint32_t j = 0; j < one_filter_size; j++) {
-      auto index = j + i * one_filter_size;
-      if (!channel_at_first) {
-        index = j * channels + i;
+    for (uint32_t i = 0; i < bucket_size; i++) {
+      size_t index = 0;
+      if (first_channel) {
+        index = i + channel_index * bucket_size;
+      } else {
+        index = i * channels + channel_index;
       }
       MS_ASSERT(index < elem_count);
       float raw_data = raw_datas[index];
@@ -197,22 +199,24 @@ STATUS DoPerChannelQuant(const float *raw_datas, size_t elem_count, const schema
     }
     if (quant_type == schema::QuantType_QUANT_WEIGHT && !k_means) {
       // mean
-      average_dequant = average_dequant / one_filter_size;
-      average_raw = average_raw / one_filter_size;
+      average_dequant = average_dequant / bucket_size;
+      average_raw = average_raw / bucket_size;
       // std
       double variance_dequant = 0;
       double variance_raw = 0;
-      for (uint32_t j = 0; j < one_filter_size; j++) {
-        auto index = j + i * one_filter_size;
-        if (!channel_at_first) {
-          index = j * channels + i;
+      for (uint32_t i = 0; i < bucket_size; i++) {
+        size_t index = 0;
+        if (first_channel) {
+          index = i + channel_index * bucket_size;
+        } else {
+          index = i * channels + channel_index;
         }
         MS_ASSERT(index < elem_count);
         variance_dequant += std::pow(dequant_datas[index] - average_dequant, 2);
         variance_raw += std::pow(raw_datas[index] - average_raw, 2);
       }
-      variance_dequant = std::sqrt(variance_dequant / one_filter_size);
-      variance_raw = std::sqrt(variance_raw / one_filter_size);
+      variance_dequant = std::sqrt(variance_dequant / bucket_size);
+      variance_raw = std::sqrt(variance_raw / bucket_size);
       quant_param.varCorr = 1;
       if (variance_raw != 0 && variance_dequant != 0) {
         auto temp_var_corr = variance_raw / variance_dequant;

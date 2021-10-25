@@ -609,6 +609,36 @@ int CalChannels(const ShapeVector &dims, int channel_cnt, bool *channel_at_first
   return channels;
 }
 
+bool IsChannelFirst(const PrimitivePtr &primitive, int input_index) {
+  if (primitive->name() == ops::kNameMatMul) {
+    auto matmul_prim = primitive->cast<std::shared_ptr<ops::MatMul>>();
+    MS_ASSERT(matmul_prim != nullptr);
+    if (input_index == 1) {
+      if (matmul_prim->GetAttr(ops::kTransposeA) != nullptr && matmul_prim->get_transpose_a()) {
+        return true;
+      } else {
+        return false;
+      }
+    }
+    if (input_index == 2) {
+      if (matmul_prim->GetAttr(ops::kTransposeB) != nullptr && matmul_prim->get_transpose_b()) {
+        return false;
+      } else {
+        return true;
+      }
+    }
+  }
+  return true;
+}
+
+int CalChannels(const ShapeVector &dims, bool is_channel_first) {
+  if (is_channel_first) {
+    return dims[0];
+  } else {
+    return dims[dims.size() - 1];
+  }
+}
+
 void CalQuantAssitInfo(const PrimitivePtr &primitive, const ShapeVector &shapes, int index, bool *channel_at_first,
                        int *channel_cnt) {
   MS_ASSERT(primitive != nullptr);

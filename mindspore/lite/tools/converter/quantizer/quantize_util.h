@@ -104,7 +104,7 @@ std::vector<int8_t> KMeans(float *data, size_t elem_count, size_t k, size_t epoc
 
 STATUS UpdateTensorDataAndSize(const tensor::TensorPtr &weight, void *quant_datas, int new_size, TypeId new_data_type);
 
-int CalChannels(const ShapeVector &dims, int channel_cnt, bool *channel_at_first);
+int CalChannels(const ShapeVector &dims, bool is_channel_first);
 
 void CalQuantAssitInfo(const PrimitivePtr &primitive, const ShapeVector &shapes, int index, bool *channel_at_first,
                        int *channel_cnt);
@@ -147,6 +147,10 @@ STATUS DoBitPack(const tensor::TensorPtr &weight, const size_t &bit_num, const s
 STATUS MixedBitQuantFilter(const tensor::TensorPtr &weight, const PrimitivePtr &primitive, QuantType quant_type,
                            WeightQuantType weight_quant_type, TypeId quant_data_type, double init_scale, int index);
 
+int CalChannels(const ShapeVector &dims, int channel_cnt, bool *channel_at_first);
+
+bool IsChannelFirst(const PrimitivePtr &primitive, int input_index);
+
 template <typename T>
 STATUS FixedBitQuantFilter(const tensor::TensorPtr &weight, const PrimitivePtr &primitive, QuantType quant_type,
                            int quant_max, int quant_min, size_t bit_num, WeightQuantType weight_quant_type,
@@ -172,10 +176,8 @@ STATUS FixedBitQuantFilter(const tensor::TensorPtr &weight, const PrimitivePtr &
   std::vector<T> quant_data(elem_count);
   int ret = RET_OK;
   if (weight_quant_type == FIXED_BIT_PER_CHANNEL) {
-    bool channel_at_first = true;
-    int channel_cnt = -1;
-    CalQuantAssitInfo(primitive, dims, index, &channel_at_first, &channel_cnt);
-    auto channels = CalChannels(dims, channel_cnt, &channel_at_first);
+    bool channel_at_first = IsChannelFirst(primitive, index);
+    auto channels = CalChannels(dims, channel_at_first);
     if (channels == 0) {
       MS_LOG(ERROR) << "channels is zero";
       return RET_ERROR;
