@@ -333,6 +333,7 @@ from .atanh import _atanh_tbe
 from .cosh import _cosh_tbe
 from .sinh import _sinh_tbe
 from .inv import _inv_tbe
+from .inv_ds import _inv_ds_tbe
 from .inv_grad import _inv_grad_tbe
 from .invert import _invert_tbe
 from .basic_lstm_cell import _basic_lstm_cell_tbe
