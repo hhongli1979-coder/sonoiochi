@@ -5171,7 +5171,7 @@ class SpaceToBatch(Primitive):
     """
 
     @prim_attr_register
-    def __init__(self, block_size, paddings):
+    def __init__(self, block_size, paddings=None):
         """Initialize SpaceToBatch"""
         logger.warning("WARN_DEPRECATED: The usage of SpaceToBatch is deprecated."
                        " Please use SpaceToBatchND.")

@@ -31,10 +31,19 @@ namespace {
 abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  auto input_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack());
-  auto input_shape=input_shape_map[kShape];
-  auto input_min_shape=input_shape_map[kMinShape];
-  auto input_max_shape=input_shape_map[kMaxShape];
+  auto shape_ptr=CheckAndConvertUtils::GetTensorInputShape(prim_name,input_args,0);
+
+//  auto input_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack());
+  auto input_shape=shape_ptr->shape();
+  auto input_min_shape=shape_ptr->min_shape();
+  auto input_max_shape=shape_ptr->max_shape();
+//  if(shape_ptr->IsDynamic()){
+//    if(input_args.size()!=2){
+//        MS_LOG(EXCEPTION) << "num of input should be 2,but got " << input_args.size();
+//    }else
+//
+//
+//  }
   const int64_t x_rank = 4;
   (void)CheckAndConvertUtils::CheckInteger("x rank", SizeToLong(input_shape.size()), kEqual, x_rank, prim_name);
   std::vector<int64_t> output_shape(input_shape.size());
