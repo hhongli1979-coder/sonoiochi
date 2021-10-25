@@ -73,7 +73,6 @@ class _ScatterOp(PrimitiveWithInfer):
         args = {"x": x_dtype, "updates": updates_dtype}
         validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
         return x_dtype
-
 class _ScatterOpDynamic(PrimitiveWithCheck):
     """
     Defines Scatter operators with dynamic shape
