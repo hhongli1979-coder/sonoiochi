@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_INCLUDE_LITE_SESSION_H
-#define MINDSPORE_LITE_INCLUDE_LITE_SESSION_H
+#ifndef MINDSPORE_LITE_INCLUDE_LITE_SESSION_H_
+#define MINDSPORE_LITE_INCLUDE_LITE_SESSION_H_
 
 #ifndef NOT_USE_STL
 #include <unordered_map>
@@ -190,6 +190,15 @@ class MS_API LiteSession {
     return mindspore::lite::RET_ERROR;
   }
 
+  /// \brief Save model with Changes in the tensors shapes and data
+  /// \param[in] file_name pretrained model file name prefix. '.ms' extenension is added if does not exist
+  /// \param[in] tensors a vector of tensors with new shapes and data to use in the exported model.
+  ///            If data pointer is null, the data of the original tensors will be copied to the new ones
+  /// \return STATUS as an error code of the set operation, STATUS is defined in errorcode.h
+  virtual int ExportWithChanges(const std::string &file_name, std::vector<tensor::MSTensor *> tensors) {
+    return mindspore::lite::RET_ERROR;
+  }
+
   /// \brief Get model featuremap MindSpore Lite MSTensors of Training model prediction
   ///
   /// \return a vector of output tensors (MindSpore Lite MSTensor).
@@ -233,4 +242,4 @@ class MS_API LiteSession {
 };
 }  // namespace session
 }  // namespace mindspore
-#endif  // MINDSPORE_LITE_INCLUDE_LITE_SESSION_H
+#endif  // MINDSPORE_LITE_INCLUDE_LITE_SESSION_H_

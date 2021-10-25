@@ -42,6 +42,9 @@ class TrainExport {
   int ExportNet(const std::vector<mindspore::kernel::LiteKernel *> &kernels,
                 const std::vector<mindspore::lite::Tensor *> &tensors, const std::vector<std::string> &output_names,
                 const Model *model, QuantizationType quant_type);
+  int ExportModifiedNet(const std::vector<kernel::LiteKernel *> &kernels, const std::vector<Tensor *> &tensors,
+                        const std::vector<std::string> &output_names, const Model *model, QuantizationType quant_type,
+                        std::vector<tensor::MSTensor *> reshaped_tensors);
   int ExportInit(const std::string model_name, std::string version);
   int SaveToFile();
   void set_connect(const std::unordered_map<size_t, size_t> &map) { connect_ = map; }
@@ -51,6 +54,7 @@ class TrainExport {
 
  protected:
   virtual std::vector<uint8_t> CreateData(const mindspore::lite::Tensor *tensor);
+  int ReshapeTensorT(schema::TensorT *tensorT, mindspore::tensor::MSTensor *new_tensor);
 
  private:
   std::string file_name_;

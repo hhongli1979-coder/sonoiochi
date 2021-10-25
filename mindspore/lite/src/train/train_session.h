@@ -106,6 +106,8 @@ class TrainSession : virtual public lite::LiteSession {
                         const std::vector<std::string> &export_output_tensor_names,
                         const std::vector<kernel::LiteKernel *> &inference_kernels);
 
+  int ExportWithChanges(const std::string &fb_name, std::vector<tensor::MSTensor *> tensors) override;
+
  protected:
   int AllocWorkSpace();
   bool IsLossKernel(const kernel::LiteKernel *kernel) const;

@@ -1099,6 +1099,38 @@ int TrainSession::UpdateFeatureMaps(const std::vector<tensor::MSTensor *> &featu
   }
   return RET_OK;
 }
+
+int TrainSession::ExportWithChanges(const std::string &fb_name, std::vector<tensor::MSTensor *> tensors) {
+  if (fb_name.empty()) {
+    MS_LOG(ERROR) << "File name cannot be empty";
+    return RET_ERROR;
+  }
+
+  bool orig_train_state = IsTrain();
+  Eval();
+  TrainExport texport(fb_name);
+  int status = texport.ExportInit(model_.get()->name_, model_.get()->version_);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "cannot init export";
+    return status;
+  }
+
+  status =
+    texport.ExportModifiedNet(train_kernels_, tensors_, train_output_tensor_names_, model_.get(), QT_DEFAULT, tensors);
+
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "cannot export Network";
+    return status;
+  }
+
+  status = texport.SaveToFile();
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "failed to save to " << fb_name;
+    return status;
+  }
+  if (orig_train_state) Train();
+  return status;
+}
 }  // namespace lite
 
 session::LiteSession *session::TrainSession::CreateTrainSession(const std::string &fn, const lite::Context *context,
