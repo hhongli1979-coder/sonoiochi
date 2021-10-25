@@ -82,12 +82,14 @@ STATUS WeightQuantizer::SetAbstract(const tensor::TensorPtr &tensor_info, const 
 }
 
 STATUS WeightQuantizer::DoWeightQuantize(const CNodePtr &cnode) {
+  if (cnode->fullname_with_scope() == "matmul_PACK-189") {
+    MS_LOG(ERROR) << cnode->fullname_with_scope();
+  }
   MS_CHECK_TRUE_RET(cnode != nullptr, RET_NULL_PTR);
   auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
   MS_CHECK_TRUE_RET(primitive != nullptr, RET_NULL_PTR);
   WeightQuantType weight_quant_type = WeightQuantType::FIXED_BIT_PER_CHANNEL;
-  std::set<PrimitivePtr> per_layer_primitive_types = {prim::kPrimGather, prim::kPrimAdam, prim::kPrimSGD,
-                                                      prim::kPrimApplyMomentum};
+  std::set<PrimitivePtr> per_layer_primitive_types = {prim::kPrimAdam, prim::kPrimSGD, prim::kPrimApplyMomentum};
   if (CheckNodeInSet(cnode, per_layer_primitive_types)) {
     weight_quant_type = WeightQuantType::FIXED_BIT_PER_LAYER;
   }
@@ -99,22 +101,23 @@ STATUS WeightQuantizer::DoWeightQuantize(const CNodePtr &cnode) {
   } else if (opt::CheckPrimitiveType(cnode, prim::kPrimApplyMomentum)) {
     weight_indices = {2};
   } else {
-    for (size_t i = 0; i < cnode->size(); ++i) {
+    for (size_t i = 1; i < cnode->size(); ++i) {
       weight_indices.push_back(i);
     }
   }
   for (auto idx : weight_indices) {
     auto input = cnode->input(idx);
-    if (!quant_strategy_->CanTensorQuantized(input, 0)) {
-      MS_LOG(INFO) << "Input " << idx << "of Optimizer is not quantizable";
-      continue;
-    }
     ParameterPtr param_node;
     tensor::TensorPtr tensor_info;
     GetLiteParameter(input, &param_node, &tensor_info);
     if (param_node == nullptr || tensor_info == nullptr || tensor_info->data_type() != TypeId::kNumberTypeFloat32) {
       MS_LOG(INFO) << "This op " << cnode->fullname_with_scope() << " can not quant weight";
-      return RET_OK;
+      continue;
+    }
+    int preferred_dim = GetPreferredDim(primitive, idx - 1, tensor_info->shape());
+    if (!quant_strategy_->CanTensorQuantized(input, preferred_dim)) {
+      MS_LOG(INFO) << "Input " << idx << "of Optimizer is not quantizable";
+      continue;
     }
 
     auto status = RET_ERROR;
