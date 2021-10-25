@@ -1,0 +1,32 @@
+import pandas
+
+class PandasSumCount:
+    def __init__(self, **kwargs):
+        self.axis = kwargs["axis"]
+
+    def __call__(self, df):
+        result = pandas.DataFrame(
+                {
+                    "sum": df.sum(axis=self.axis),
+                    "count": df.count(axis=self.axis),
+                 }
+                )
+        result = result if self.axis else result.T
+        return result
+
+
+class PandasReduceMean:
+    def __init__(self, **kwargs):
+        self.axis = kwargs["axis"]
+
+    def __call__(self, df):
+        if self.axis:
+          sum_val = df["sum"]
+          count_val = df["count"]
+        else:
+          sum_val = df.loc["sum"]
+          count_val = df.loc["count"]
+        if not isinstance(sum_val, pandas.Series):
+          sum_val = sum_val.sum(axis=self.axis)
+          count_val = count_val.sum(axis=self.axis)
+        return sum_val/count_val
