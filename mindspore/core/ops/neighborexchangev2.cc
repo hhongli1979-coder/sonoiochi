@@ -167,24 +167,21 @@ abstract::BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vect
     input_shape[3] += recv_lens_v[3];
   }
   BaseShapePtr output_shape = std::make_shared<abstract::Shape>(input_shape);
-  MS_EXCEPTION_IF_NULL(output_shape);
-  abstract::BaseShapePtrList base_shape_list{output_shape};
-  if (base_shape_list.empty()) {
+  if (input_shape.empty()) {
     return std::make_shared<abstract::Shape>();
   }
-  return std::make_shared<abstract::TupleShape>(base_shape_list);
+  return std::make_shared<abstract::Shape>(output_shape);
 }
 
 TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   // recv type
   TypePtr recv_type = input_args[0]->BuildType();
-  MS_EXCEPTION_IF_NULL(recv_type);
-  std::vector<TypePtr> type_vec{recv_type};
-  if (type_vec.empty()) {
+  if (recv_type == nullptr) {
     return std::make_shared<TypeNone>();
+  } else {
+    return std::make_shared<Type>(recv_type);
   }
-  return std::make_shared<Tuple>(type_vec);
 }
 }  // namespace
 AbstractBasePtr NeighborExchangeV2Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
