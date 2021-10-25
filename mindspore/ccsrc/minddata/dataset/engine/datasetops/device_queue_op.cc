@@ -455,7 +455,9 @@ Status DeviceQueueOp::PushDataToGPU() {
       return Status(StatusCode::kMDTimeOut, __LINE__, __FILE__,
                     "Failed to prefetch data in current PS mode(cache data when sending).");
     }
+    MS_LOG(ERROR) << "Start to push data to gpu queue.";
     RETURN_IF_NOT_OK(RetryPushData(handle, items));
+    MS_LOG(ERROR) << "Finish push data to gpu queue.";
     send_batch++;
 #ifndef ENABLE_SECURITY
     if (is_profiling_enable) {
