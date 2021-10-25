@@ -170,7 +170,7 @@ abstract::BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vect
   if (input_shape.empty()) {
     return std::make_shared<abstract::Shape>();
   }
-  return std::make_shared<abstract::Shape>(output_shape);
+  return output_shape;
 }
 
 TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
@@ -179,9 +179,9 @@ TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBaseP
   TypePtr recv_type = input_args[0]->BuildType();
   if (recv_type == nullptr) {
     return std::make_shared<TypeNone>();
-  } else {
-    return std::make_shared<Type>(recv_type);
   }
+  return recv_type;
+  
 }
 }  // namespace
 AbstractBasePtr NeighborExchangeV2Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
