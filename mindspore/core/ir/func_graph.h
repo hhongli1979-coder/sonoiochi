@@ -39,6 +39,7 @@
 #include "ir/func_graph_cloner.h"
 #include "abstract/abstract_value.h"
 #include "api/ir/func_graph.h"
+#include "cycle_breaker/cycle_node.h"
 
 namespace mindspore {
 using BaseRefCounterMap = OrderedMap<BaseRef, int, BaseRefHash>;
@@ -152,7 +153,7 @@ class FuncGraphBase : public Value {
   MS_DECLARE_PARENT(FuncGraphBase, Value);
 };
 
-class FuncGraph : public api::FuncGraph, public FuncGraphBase, public EffectInfoHolder {
+class FuncGraph : public api::FuncGraph, public FuncGraphBase, public EffectInfoHolder, public CycleNode {
  public:
   FuncGraph();
   using Drawer = std::function<void(const std::string &, const FuncGraphPtr &)>;
@@ -413,6 +414,11 @@ class FuncGraph : public api::FuncGraph, public FuncGraphBase, public EffectInfo
   const std::unordered_set<AnfNodePtr> &used_forward_nodes() const { return used_forward_nodes_; }
   void set_used_forward_nodes(const std::vector<AnfNodePtr> &used_forward_nodes);
   void ClearUsedForwardNodes() { used_forward_nodes_.clear(); }
+
+  std::shared_ptr<CycleNode> GetSharedPtr() overwrite { return shared_from_base<FuncGraph>(); }
+  void ClearContent() overwrite {
+    // do nothing now
+  }
 
  private:
   // Only used for func_graph manager to control resource free.

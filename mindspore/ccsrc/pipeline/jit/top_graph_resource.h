@@ -16,6 +16,7 @@
 
 #ifndef MINDSPORE_MINDSPORE_CCSRC_PIPELINE_JIT_TOP_GRAPH_RESOURCE_H_
 #define MINDSPORE_MINDSPORE_CCSRC_PIPELINE_JIT_TOP_GRAPH_RESOURCE_H_
+
 #include <string>
 #include <map>
 #include <unordered_map>
@@ -24,6 +25,7 @@
 #include <vector>
 
 #include "pipeline/jit/resource.h"
+#include "cycle_breaker/cycle_breaker_mgr.h"
 
 namespace mindspore {
 namespace pipeline {
@@ -33,8 +35,12 @@ class TopGraphResource : public Resource {
  public:
   explicit TopGraphResource(const py::object &obj = py::none()) : Resource(obj) {
     master_thread_id = std::this_thread::get_id();
+    CycleBreakerMgr::RegisterTopRes(this);
   }
-  ~TopGraphResource() override { Clean(); }
+  ~TopGraphResource() override {
+    Clean();
+    CycleBreakerMgr::UnregisterTopRes(this);
+  }
   void Clean() override;
   static std::shared_ptr<TopGraphResource> GenOneTopResource(const py::object &obj = py::none()) {
     cur_top_resource_ = std::make_shared<TopGraphResource>(obj);
