@@ -23,17 +23,18 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr InferShape(const std::vector<AbstractBasePtr> &input_args) {
-  auto shape_value = input_args[kInputIndex2]->BuildValue();
-  auto shape_value_element = GetValue<std::vector<int64_t>>(shape_value);
-  for (const auto &shape : shape_value_element) {
-    (void)CheckAndConvertUtils::CheckInteger("shape value", shape, kGreaterThan, 0, "ScatterMax");
-  }
-  auto indices_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
-  auto update_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
-  (void)CheckAndConvertUtils::CheckInteger("indices_shape[0] and update_shape[0]", indices_shape[0], kEqual,
-                                           update_shape[0], "ScatterMax");
-  return std::make_shared<abstract::Shape>(shape_value_element);
+
+abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto prim_name = primitive->name();
+  (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kGreaterEqual, 3, prim_name);
+
+  CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
+  auto x = input_args[0]->BuildShape();
+  MS_EXCEPTION_IF_NULL(x);
+  auto shape_element = x->cast<abstract::ShapePtr>();
+  MS_EXCEPTION_IF_NULL(shape_element);
+  return shape_element;
 }
 
 TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
@@ -57,3 +58,21 @@ AbstractBasePtr ScatterMaxInfer(const abstract::AnalysisEnginePtr &, const Primi
 REGISTER_PRIMITIVE_C(kNameScatterMax, ScatterMax);
 }  // namespace ops
 }  // namespace mindspore
+
+
+def _check_scatter_shape(self, x_shape, indices_shape, updates_shape, prim_name):
+    if indices_shape != [-1] and updates_shape and updates_shape != indices_shape + x_shape[1:]:
+        raise ValueError(f"For '{prim_name}', "
+                         f"updates_shape = indices_shape + x_shape[1:], but got x_shape: {x_shape}, "
+                         f"indices_shape: {indices_shape}, updates_shape: {updates_shape}.")
+
+
+def infer_shape(self, x_shape, indices_shape, updates_shape):
+    self._check_scatter_shape(x_shape, indices_shape, updates_shape, self.name)
+    return x_shape
+
+def infer_dtype(self, x_dtype, indices_dtype, updates_dtype):
+    validator.check_tensor_dtype_valid('indices', indices_dtype, [mstype.int32], self.name)
+    args = {"x": x_dtype, "updates": updates_dtype}
+    validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
+    return x_dtype
