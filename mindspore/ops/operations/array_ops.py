@@ -4128,7 +4128,7 @@ class ScatterNdUpdate(_ScatterNdOp):
         return x_dtype
 
 
-class ScatterMax(_ScatterOp):
+class ScatterMax(_ScatterOpDynamic):
     r"""
     Updates the value of the input tensor through the maximum operation.
 
@@ -4180,7 +4180,12 @@ class ScatterMax(_ScatterOp):
         [[88. 88. 88.]
          [88. 88. 88.]]
     """
-
+    @prim_attr_register
+    def __init__(self, use_locking=False):
+        """Initialize ScatterDiv"""
+        validator.check_value_type('use_locking', use_locking, [bool], self.name)
+        self.init_prim_io_names(inputs=['x', 'indices', 'updates'], outputs=['y'])
+        self.add_prim_attr('side_effect_mem', True)
 
 class ScatterMin(_ScatterOp):
     r"""
