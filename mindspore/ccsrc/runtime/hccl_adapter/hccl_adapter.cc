@@ -144,6 +144,7 @@ bool HcclAdapter::InitHccl() {
   InitPlugin();
   init_flag_ = true;
   MS_LOG(INFO) << "Init hccl adapter success.";
+  MS_LOG(ERROR) << "++caifubi++ InitHccl end";
   return true;
 }
 
@@ -167,13 +168,7 @@ bool HcclAdapter::InitHccl(uint32_t device_id, std::string_view rank_id, std::st
     if (!ret) {
       return false;
     }
-  } else {
-    bool ret = InitHcclComm(rank_id, rank_file);
-    if (!ret) {
-      return false;
-    }
   }
-
   init_flag_ = true;
   MS_LOG(INFO) << "Init hccl adapter success.";
   return true;
@@ -279,6 +274,7 @@ HcclResult HcclAdapter::HcclBroadcast(void *buf, uint64_t count, HcclDataType da
 HcclResult HcclAdapter::HcclAllReduce(void *send_buf, void *recv_buf, uint64_t count, HcclDataType dataType,
                                       HcclReduceOp op, aclrtStream stream, const std::string &group) const {
   CHECK_SYMBOL_NULL(launch_hccl_all_reduce_);
+  MS_LOG(ERROR) << "++caifubi++ HcclAllReduce enter";
   auto hccl_comm = GetHcomm(group);
   MS_EXCEPTION_IF_NULL(hccl_comm);
   return launch_hccl_all_reduce_(send_buf, recv_buf, count, dataType, op, hccl_comm, stream);
@@ -414,6 +410,7 @@ bool HcclAdapter::FinalizeHcclComm() {
   MS_EXCEPTION_IF_NULL(context_ptr);
   auto task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
   if (!task_sink) {
+    MS_LOG(ERROR) << "++caifubi++ FinalizeHcclComm enter";
     HcclCollectiveGroup::instance().DestroyCommGroup();
   }
   if (hccl_comm_ == nullptr) {

@@ -18,6 +18,7 @@
 #include <pybind11/operators.h>
 #include <pybind11/stl.h>
 #include <vector>
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace device {
@@ -32,6 +33,7 @@ int MpiPycc::GetDeviceID() { return GetDeviceId(); }
 int MpiPycc::GetRankId(const std::string &group) { return GetRankIdByGroup(group); }
 int MpiPycc::GetRankSize(const std::string &group) { return GetGroupSize(group); }
 void MpiPycc::CreateGroup(const std::string &group, const std::vector<unsigned int> &ranks) {
+  MS_LOG(ERROR) << "++caifubi++ CreateGroup enter";
   CreateCommForGroup(group, ranks);
 }
 
