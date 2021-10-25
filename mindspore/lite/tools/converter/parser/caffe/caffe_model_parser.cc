@@ -346,12 +346,8 @@ STATUS CaffeModelParser::ConvertGraphInputsOfShape() {
     }
     auto parameter = res_graph_->add_parameter();
     MSLITE_CHECK_PTR(parameter);
-    auto tensor_info = CreateTensorInfo(nullptr, 0, shape_vector, kNumberTypeFloat32);
-    if (tensor_info == nullptr) {
-      MS_LOG(ERROR) << "Create tensor info failed";
-      return RET_ERROR;
-    }
-    auto abstract = tensor_info->ToAbstract();
+
+    auto abstract = CreateTensorAbstract(shape_vector, kNumberTypeFloat32);
     if (abstract == nullptr) {
       MS_LOG(ERROR) << "Create tensor abstarct failed";
       return RET_ERROR;

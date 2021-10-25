@@ -23,6 +23,7 @@
 
 namespace mindspore {
 namespace lite {
+constexpr size_t kBroadCastInputSize = 2;
 ops::PrimitiveC *TFBroadcastToParser::Parse(const tensorflow::NodeDef &tf_op,
                                             const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
                                             std::vector<std::string> *inputs, int *output_size) {
@@ -31,7 +32,7 @@ ops::PrimitiveC *TFBroadcastToParser::Parse(const tensorflow::NodeDef &tf_op,
   if (tf_op.input_size() == 1) {
     MS_LOG(ERROR) << "tf broadcast_to parser not support one input now";
     return nullptr;
-  } else if (tf_op.input_size() == 2) {
+  } else if (tf_op.input_size() == kBroadCastInputSize) {
     *output_size = 1;
     if (AddOpInput(tf_op, 0, inputs) != RET_OK || AddOpInput(tf_op, 1, inputs) != RET_OK) {
       MS_LOG(ERROR) << "add op input failed";
