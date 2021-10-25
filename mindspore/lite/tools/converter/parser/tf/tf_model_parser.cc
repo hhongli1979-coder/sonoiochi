@@ -139,8 +139,7 @@ STATUS SetFloatTensorInfo(const tensorflow::TensorProto &tensor_proto, tensor::T
   return RET_OK;
 }
 
-STATUS SetInt32TensorInfo(const tensorflow::TensorProto &tensor_proto, tensor::TensorPtr *tensor_info) {
-  auto shape_size = GetShapeSize(tensor_proto);
+STATUS CreatTensorInfo(const tensorflow::TensorProto &tensor_proto, tensor::TensorPtr *tensor_info, int *tensor_data) {
   auto &tensor_shape = tensor_proto.tensor_shape();
   ShapeVector shape_vector{};
   for (int i = 0; i < tensor_shape.dim_size(); i++) {
@@ -151,9 +150,20 @@ STATUS SetInt32TensorInfo(const tensorflow::TensorProto &tensor_proto, tensor::T
     MS_LOG(ERROR) << "create tensor data failed.";
     return RET_ERROR;
   }
-  auto tensor_data = reinterpret_cast<int *>((*tensor_info)->data_c());
+  tensor_data = reinterpret_cast<int *>((*tensor_info)->data_c());
   if (tensor_data == nullptr) {
     MS_LOG(ERROR) << "new data failed";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+STATUS SetInt32TensorInfo(const tensorflow::TensorProto &tensor_proto, tensor::TensorPtr *tensor_info) {
+  auto shape_size = GetShapeSize(tensor_proto);
+  int *tensor_data = nullptr;
+  auto ret = CreatTensorInfo(tensor_proto, tensor_info, tensor_data);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "create tensor info failed.";
     return RET_ERROR;
   }
 
@@ -176,19 +186,10 @@ STATUS SetInt32TensorInfo(const tensorflow::TensorProto &tensor_proto, tensor::T
 
 STATUS SetInt64TensorInfo(const tensorflow::TensorProto &tensor_proto, tensor::TensorPtr *tensor_info) {
   auto shape_size = GetShapeSize(tensor_proto);
-  auto &tensor_shape = tensor_proto.tensor_shape();
-  ShapeVector shape_vector{};
-  for (int i = 0; i < tensor_shape.dim_size(); i++) {
-    shape_vector.push_back(tensor_shape.dim(i).size());
-  }
-  *tensor_info = CreateTensorInfo(nullptr, 0, shape_vector, kNumberTypeInt32);
-  if (*tensor_info == nullptr) {
-    MS_LOG(ERROR) << "create tensor data failed.";
-    return RET_ERROR;
-  }
-  auto tensor_data = reinterpret_cast<int *>((*tensor_info)->data_c());
-  if (tensor_data == nullptr) {
-    MS_LOG(ERROR) << "new data failed";
+  int *tensor_data = nullptr;
+  auto ret = CreatTensorInfo(tensor_proto, tensor_info, tensor_data);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "create tensor info failed.";
     return RET_ERROR;
   }
   if (tensor_proto.tensor_shape().dim_size() == 0) {  // scalar
