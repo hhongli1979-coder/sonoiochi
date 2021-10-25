@@ -1,5 +1,6 @@
 #include "ops.hpp"
 #include "params.hpp"
+#include "cfg.hpp"
 
 class InputM : public Node {
  public:
@@ -11,13 +12,29 @@ class InputM : public Node {
 
 class ConvM : public Node {
  public:
-  ConvM(std::vector<int> kernel, int channel_out) : kernel_(kernel), channel_out_(channel_out) {
-    params_={&weight_,&bias_};
+  ConvM(const ConvConfig &cfg)
+      : in_channel_(cfg.in_channel_),
+        out_channel_(cfg.out_channel_),
+        kernel_size_(cfg.kernel_size_),
+        stride_(cfg.stride_),
+        pad_mode_(cfg.pad_mode_),
+        padding_(cfg.padding_),
+        diletion_(cfg.diletion_),
+        has_bias_(cfg.has_bias_) {
+    params_.push_back(&weight_);
+    if (cfg.has_bias_) params_.push_back(&bias_);
   }
 
  private:
-  std::vector<int> kernel_;
-  int channel_out_;
+  int in_channel_;
+  int out_channel_;
+  std::vector<int> kernel_size_;
+  std::vector<int> stride_;
+  std::string pad_mode_;
+  std::vector<int> padding_;
+  std::vector<int> diletion_;
+  int group;
+  bool has_bias_;
 };
 
 class ReluM : public Node {
@@ -27,29 +44,36 @@ class ReluM : public Node {
  private:
   float th_;
 };
-class LinearM : public Node {
+class DenseM : public Node {
  public:
-  LinearM(int in, int out) : in_(in), out_(out){
-    params_={&weight_, &bias_};
+  DenseM(int in, int out, bool has_bias) : in_(in), out_(out), has_bias_(has_bias) {
+    params_.push_back(&weight_);
+    if (has_bias) params_.push_back(&bias_);
   };
 
  private:
   int in_;
   int out_;
+  bool has_bias_;
 };
 
+class SoftmaxCrossEntropyM : public Node {
+ public:
+  SoftmaxCrossEntropyM() {}
+};
 
 namespace NN {
- Node *Input(std::vector<int> dims) {
+Node *Input(std::vector<int> dims) {
   auto i = new InputM(dims);
   i->set_primitive(OP_INPUT);
   return i;
 }
 
-Node *Conv(std::vector<int> kernel, int channel_out) {
-  auto c = new ConvM(kernel, channel_out);
+Node *Conv(const ConvConfig &cfg) {
+  auto c = new ConvM(cfg);
   c->set_primitive(OP_CONV);
-  return c;;
+  return c;
+  ;
 }
 
 Node *Relu(float th) {
@@ -58,17 +82,22 @@ Node *Relu(float th) {
   return r;
 }
 
-Node *Linear(int in, int out) {
-  auto l = new LinearM(in, out);
-  l->set_primitive(OP_LINEAR);
+Node *Dense(int in, int out, bool has_bias) {
+  auto l = new DenseM(in, out, has_bias);
+  l->set_primitive(OP_DENSE);
   return l;
 }
-
 
 Node *Add() {
   auto a = new Node();
   a->set_primitive(OP_ADD);
   return a;
+}
+
+Node *SoftmaxCrossEntropy() {
+  auto s = new SoftmaxCrossEntropyM();
+  s->set_primitive(OP_SOFTMAXCE);
+  return s;
 }
 
 };  // namespace NN

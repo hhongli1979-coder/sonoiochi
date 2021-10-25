@@ -2,7 +2,7 @@
 #include <string>
 #include <iostream>
 #include "params.hpp"
-#include "varp.hpp"
+#include "expr.hpp"
 
 
 #ifndef __NODE_HPP__
@@ -11,7 +11,7 @@
 
 
 
-enum OPS { OP_INPUT, OP_BLOCK, OP_CONV, OP_RELU, OP_LINEAR, OP_ADD };
+enum OPS { OP_INPUT, OP_BLOCK, OP_CONV, OP_RELU, OP_DENSE, OP_ADD, OP_SOFTMAXCE};
 
 #define REG(_name)                                                              \
   _name->set_name(this->name().empty() ? #_name : this->name() + "/" + #_name); \
@@ -23,15 +23,15 @@ class Node {
  public:
   Node(std::string name);
   Node() {};
-  VARP * create(std::string name) {
-    auto v = new VARP;
+  EXPR * create(std::string name) {
+    auto v = new EXPR;
     v->node_ = this;
     name_ = name;
     return v;
   }
   void RenameOps(std::string name);
   void set_primitive(int primitive) { primitive_ = primitive; }
-  virtual std::vector<VARP *> forward(const std::vector<VARP *> &inputs);
+  virtual std::vector<EXPR *> forward(const std::vector<EXPR *> &inputs);
   std::string name() { return name_; }
   void set_name(std::string name) { name_ = name; }
   std::vector<Node *> ops_;

@@ -4,15 +4,16 @@
 #include <vector>
 class Node;
 
-class VARP {
+class EXPR {
  public:
-  VARP() { 
+  EXPR() { 
   }
   void printDot();
   Node *node_;
-  std::vector<VARP *> params_;
+  std::vector<EXPR *> params_;
  private:
    bool visited=false;
-   void Print(VARP *v);
+   void Print(EXPR *e);
+   void Clear(EXPR *e);
 };
 #endif  // __VARP_HPP__

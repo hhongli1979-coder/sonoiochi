@@ -1,7 +1,7 @@
 BASE_DIR=$(realpath ../..)
 APP:=lenet
 
-SRC:=Lenet.cpp node.cpp ops.cpp varp.cpp main.cpp 
+SRC:=cfg.cpp Lenet.cpp node.cpp ops.cpp expr.cpp main.cpp 
 OBJ:=$(SRC:.cpp=.o)
 CFLAGS:=-g -O0 
 
