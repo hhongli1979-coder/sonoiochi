@@ -23,6 +23,7 @@ fast_gelu_op_info = TBERegOp("FastGeLU") \
     .compute_cost(10) \
     .kernel_name("fast_gelu") \
     .partial_flag(True) \
+    .dynamic_shape(True) \
     .input(0, "x", False, "required", "all") \
     .output(0, "y", False, "required", "all") \
     .op_pattern("formatAgnostic") \
