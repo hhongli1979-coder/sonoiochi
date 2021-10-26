@@ -37,6 +37,14 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto prim_name = primitive->name();
   auto shapeMap = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
   auto x_shape=shapeMap[kShape];
+  auto x_min_shape=shapeMap[kMinShape];
+  auto x_max_shape=shapeMap[kMaxShape];
+  const int64_t x_rank = 4;
+  (void)CheckAndConvertUtils::CheckInteger("x rank", SizeToLong(x_shape.size()), kEqual, x_rank, prim_name);
+  std::vector<int64_t> output_shape(x_shape.size());
+  std::vector<int64_t> output_min_shape(x_shape.size());
+  std::vector<int64_t> output_max_shape(x_shape.size());
+
 
   std::cout<<"x_shape为"<<x_shape<<std::endl;
 
@@ -45,20 +53,24 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   if(data_format!=Format::NCHW){
     MS_LOG(EXCEPTION)<<"the attribute:Format of "<<prim_name<<" should be NCHW or NC1HWC0";
   }
-  ShapeVector outShape;
 
   if(data_format==Format::NCHW){
   (void)CheckAndConvertUtils::CheckInteger("height of input shape / block_size", x_shape[2] % block_size, kEqual,
                                              0, prim_name);
   (void)CheckAndConvertUtils::CheckInteger("width of input shape / block_size", x_shape[3] % block_size, kEqual,
                                              0, prim_name);
-    outShape={x_shape[0],x_shape[1]*block_size*block_size,x_shape[2]/block_size,x_shape[3]/block_size};
+    output_shape={x_shape[0],x_shape[1]*block_size*block_size,x_shape[2]/block_size,x_shape[3]/block_size};
+    output_min_shape={x_min_shape[0],x_min_shape[1]*block_size*block_size,x_min_shape[2]/block_size,x_min_shape[3]/block_size};
+    output_max_shape={x_max_shape[0],x_max_shape[1]*block_size*block_size,x_max_shape[2]/block_size,x_max_shape[3]/block_size};
+
 
   }
-    std::cout<<"outShape为"<<outShape<<std::endl;
+    std::cout<<"outShape为"<<output_shape<<std::endl;
+    std::cout<<"output_min_shape为"<<output_min_shape<<std::endl;
+    std::cout<<"output_max_shape为"<<output_max_shape<<std::endl;
 
 
-  return std::make_shared<abstract::Shape>(x_shape);
+  return std::make_shared<abstract::Shape>(output_shape,output_min_shape,output_max_shape);
 }
 
 TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
