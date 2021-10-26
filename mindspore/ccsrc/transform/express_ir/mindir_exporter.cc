@@ -348,6 +348,7 @@ bool IrExportBuilder::SetValueInfoProto(const AnfNodePtr &node, mind_ir::ValueIn
         tensor_proto->add_dims(dim);
       }
     }
+    tensor_proto->set_is_ref(type->isa<RefType>());
   } else if (type->isa<Tuple>()) {
     auto tup_shape = shape->cast<abstract::TupleShapePtr>();
     value_proto->set_denotation(type->type_name() + ":" + std::to_string(tup_shape->shape().size()));
@@ -379,6 +380,7 @@ bool IrExportBuilder::SetTensorToAttributeProto(const ValuePtr &value, mind_ir::
   for (const auto &dim : shape) {
     tensor_proto->add_dims(dim);
   }
+  tensor_proto->set_is_ref(type->isa<RefType>());
   return true;
 }
 
