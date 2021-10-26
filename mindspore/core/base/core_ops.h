@@ -476,6 +476,8 @@ inline const PrimitivePtr kPrimTensorListSetItem = std::make_shared<Primitive>("
 
 // Maths
 inline const PrimitivePtr kPrimGer = std::make_shared<Primitive>("Ger");
+inline const PrimitivePtr kPrimAddcdiv = std::make_shared<Primitive>("Addcdiv");
+inline const PrimitivePtr kPrimAddcdivGrad = std::make_shared<Primitive>("AddcdivGrad");
 inline const PrimitivePtr kPrimCeil = std::make_shared<Primitive>("Ceil");
 inline const PrimitivePtr kPrimTensorAdd = std::make_shared<Primitive>("TensorAdd");
 inline const PrimitivePtr kPrimAdd = std::make_shared<Primitive>(kAdd);
