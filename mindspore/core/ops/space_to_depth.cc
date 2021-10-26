@@ -84,6 +84,8 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
         }
 //         const std::set<TypePtr> valid_types = {kFloat32, kFloat64, kComplex64, kComplex128};
         (void)CheckAndConvertUtils::CheckTensorTypeValid("x", input_type, common_valid_types, prim_name);
+
+        std::cout<<"infer_type是否执行完成"<<std::endl;
         return input_type;
 
 }
