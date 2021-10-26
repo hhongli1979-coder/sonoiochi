@@ -45,8 +45,17 @@ class Queue {
   using const_reference = const T &;
 
   explicit Queue(int sz)
-      : sz_(sz), arr_(Services::GetAllocator<T>()), head_(0), tail_(0), my_name_(Services::GetUniqueID()) {
+      : sz_(sz),
+        extra_sz_(sz),
+        arr_(Services::GetAllocator<T>()),
+        extra_arr_(Services::GetAllocator<T>()),
+        extra_arr_head_(0),
+        extra_arr_tail_(0),
+        head_(0),
+        tail_(0),
+        my_name_(Services::GetUniqueID()) {
     Status rc = arr_.allocate(sz);
+    extra_arr_.allocate(sz);
     if (rc.IsError()) {
       MS_LOG(ERROR) << "Fail to create a queue.";
       std::terminate();
@@ -69,7 +78,13 @@ class Queue {
   void Reset() {
     std::unique_lock<std::mutex> _lock(mux_);
     ResetQue();
-    extra_arr_.clear();
+    while (extra_arr_head_ < extra_arr_tail_) {
+      T val;
+      this->PopFrontExtraArr(&val);
+      MS_LOG(DEBUG) << "Address of val: " << &val;
+    }
+    extra_arr_head_ = 0;
+    extra_arr_tail_ = 0;
   }
 
   // Producer
@@ -159,8 +174,9 @@ class Queue {
         // if there is nothing left in queue, check extra_arr_
         if (!extra_arr_.empty()) {
           // if extra_arr_ is not empty, push to fill the new_capacity
-          queue.push_back(extra_arr_[0]);
-          extra_arr_.erase(extra_arr_.begin());
+          T temp;
+          RETURN_IF_NOT_OK(this->PopFrontExtraArr(&temp));
+          queue.push_back(temp);
         } else {
           // if everything in the queue and extra_arr_ is popped out, break the loop
           break;
@@ -171,7 +187,7 @@ class Queue {
     while (head_ < tail_) {
       T temp;
       RETURN_IF_NOT_OK(this->PopFrontWhileHoldingLock(&temp, false));
-      extra_arr_.push_back(temp);
+      RETURN_IF_NOT_OK(this->AddExtraArr(&temp, false));
     }
     this->ResetQue();
     RETURN_IF_NOT_OK(arr_.allocate(new_capacity));
@@ -185,16 +201,51 @@ class Queue {
   }
 
  private:
+   private:
   size_t sz_;
+  size_t extra_sz_;
   MemGuard<T, Allocator<T>> arr_;
-  std::vector<T> extra_arr_;  // used to store extra elements after reducing capacity, will not be changed by Add,
-                              // will pop when there is a space in queue (by PopFront or Resize)
+  MemGuard<T, Allocator<T>> extra_arr_;
+  size_t extra_arr_head_;
+  size_t extra_arr_tail_;
   size_t head_;
   size_t tail_;
   std::string my_name_;
   std::mutex mux_;
+  std::mutex extra_arr_mux_;
   CondVar empty_cv_;
   CondVar full_cv_;
+  CondVar extra_arr_empty_cv_;
+  CondVar extra_arr_full_cv_;
+
+  Status AddExtraArr(const_reference ele) {
+    std::unique_lock<std::mutex> _lock(extra_arr_mux_);
+    // Block when full
+    Status rc = 
+      extra_arr_full_cv_.Wait(&_lock, [this]() -> bool { return (extra_arr_tail_ - extra_arr_head_ != extra_sz_); });
+    if (rc.IsOk()) {
+      *(extra_arr_[extra_arr_tail_++% extra_sz_]) = ele;
+      extra_arr_empty_cv_.NotifyAll();
+      _lock.unlock();
+    } else {
+      extra_arr_empty_cv_.Interrupt();
+    }
+    return rc;
+  }
+
+  Status PopFrontExtraArr(pointer p) {
+    std::unique_lock<std::mutex> _lock(extra_arr_mux_);
+    // Block when empty
+    Status rc = extra_arr_empty_cv_.Wait(&_lock, [this]() -> bool { return extra_arr_tail_ != extra_arr_head_; });
+    if (rc.IsOk()) {
+      *p = std::move(*(extra_arr_[extra_arr_head_++ %extra_sz_]));
+      extra_arr_full_cv_.NotifyAll();
+      _lock.unlock();
+    } else {
+      extra_arr_full_cv_.Interrupt();
+    }
+    return rc;
+  }
 
   // Helper function for Add, must be called when holding a lock
   Status AddWhileHoldingLock(const_reference ele) {
@@ -214,9 +265,10 @@ class Queue {
   Status PopFrontWhileHoldingLock(pointer p, bool clean_extra) {
     auto k = head_++ % sz_;
     *p = std::move(*(arr_[k]));
-    if (!extra_arr_.empty() && clean_extra) {
-      RETURN_IF_NOT_OK(this->AddWhileHoldingLock(std::forward<T>(extra_arr_[0])));
-      extra_arr_.erase(extra_arr_.begin());
+    if (extra_arr_head_ < extra_arr_tail_ && clean_extra) {
+      T temp;
+      RETURN_IF_NOT_OK(this->PopFrontExtraArr(&temp));
+      RETURN_IF_NOT_OK(this->AddWhileHoldingLock(std::forward<T>(temp)));
     }
     return Status::OK();
   }
