@@ -80,7 +80,7 @@ if [ "$TARBALL" != "" ]; then
 fi
 
 cd target || exit 1
-export LD_LIBRARY_PATH=${LD_LIBRARY_PATH}:../lib/ 
+export LD_LIBRARY_PATH=${LD_LIBRARY_PATH}:../lib/:../third_party/glog/
 java -Djava.library.path=../lib/ -classpath .:./train_lenet_java.jar:../lib/mindspore-lite-java.jar  com.mindspore.lite.train_lenet.Main ../model/lenet_tod.ms $MNIST_DATA_PATH 1
 cd -
 END=$(date +%s.%N)
