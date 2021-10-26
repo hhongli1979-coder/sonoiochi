@@ -35,12 +35,12 @@ def repartition(partitions, output_shape):
             [
                 [Partition(
                     df.iloc[i : i + part_row_size, j : j + part_col_size].copy(),
-                    (i,j), 
+                    (p, q), 
                     part_row_size,
                     part_col_size)
-                    for j in range(0, len(df.columns), part_col_size)
+                    for j, q in zip(range(0, len(df.columns), part_col_size), range(output_shape[1]))
                 ]
-                for i in range(0, len(df), part_row_size)
+                for i, p in zip(range(0, len(df), part_row_size), range(output_shape[0]))
             ]
         )
         return output_partitions
