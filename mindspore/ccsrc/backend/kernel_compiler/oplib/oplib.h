@@ -33,6 +33,7 @@ class OpLib {
   static bool RegOp(const std::string &json_string, const std::string &impl_path);
   static std::shared_ptr<OpInfo> FindOp(const std::string &op_name, OpImplyType imply_type,
                                         bool is_dynamic_shape = false);
+  static bool RegTbeOp(const std::string &soc_version);
 
  protected:
   static std::multimap<std::string, std::shared_ptr<OpInfo>> op_info_;
@@ -49,7 +50,39 @@ class OpLib {
                                 const std::shared_ptr<OpInfo> &op_info, const nlohmann::json &dtype_format);
   static bool GetRefInfo(const std::shared_ptr<OpInfo> &op_info);
   static bool CheckRepetition(const std::shared_ptr<OpInfo> &op_info);
+  static bool SetTBEOp(nlohmann::json op_json);
+  static void SetTBESpecificInfo(const std::shared_ptr<OpInfo> &op_info, const nlohmann::json &op_value,
+                                 const std::string &op_name);
+  static bool SetTBEAttr(const std::shared_ptr<OpInfo> &op_info, const nlohmann::json &op_value);
+  static bool SetTBEInputOutput(const std::shared_ptr<OpInfo> &op_info, const nlohmann::json &op_value,
+                                OpIOType io_type, const std::vector<std::string> &io_list);
+  static void SplitString(const std::string &str, const std::shared_ptr<std::vector<std::string>> &str_list_ptr,
+                          const char *split_string, const char *str_prefix);
+  static void InputOrderAdjust(const std::string &op_name,
+                               const std::shared_ptr<std::vector<std::string>> &input_list_ptr);
+  static void GetInputOutputList(const nlohmann::json &op_value,
+                                 const std::shared_ptr<std::vector<std::string>> &io_list_ptr, const char *json_key);
+  static void FilterUselessDtype(const std::shared_ptr<std::vector<std::string>> &dtype_ptr,
+                                 const std::shared_ptr<std::vector<std::string>> &format_ptr);
+  static void FormatNameAdjust(const std::shared_ptr<std::vector<std::string>> &format_ptr);
+  static std::string GetOpInfo(const nlohmann::json &op, const std::string &key, const char *default_value);
+  static void SetTBEAttrSingle(const std::string &attr_name, const nlohmann::json &attr_map,
+                               const std::shared_ptr<OpAttr> &op_attr);
+  static void SetTBEAttrDefaultValue(const std::string &op_name, const std::shared_ptr<OpAttr> &op_attr,
+                                     const std::string &attr_name);
+  template <typename T>
+  static void SetValue(const nlohmann::json &obj, const char *key_value, const std::shared_ptr<T> &op_io,
+                       void (T::*set_value)(const std::string &));
 };
+
+template <typename T>
+inline void OpLib::SetValue(const nlohmann::json &obj, const char *key_value, const std::shared_ptr<T> &op_io,
+                            void (T::*set_value)(const std::string &)) {
+  if (obj.find(key_value) != obj.end()) {
+    ((*op_io).*set_value)(obj.at(key_value));
+  }
+}
+
 }  // namespace kernel
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_OPLIB_OPLIB_H_

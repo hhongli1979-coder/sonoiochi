@@ -579,6 +579,7 @@ constexpr auto kOpFormat_ND = "ND";
 constexpr auto kOpFormat_NCHW = "NCHW";
 constexpr auto kOpFormat_NHWC = "NHWC";
 constexpr auto kOpFormat_HWCN = "HWCN";
+constexpr auto kOpFormat_CHWN = "CHWN";
 constexpr auto kOpFormat_NC1HWC0 = "NC1HWC0";
 constexpr auto kOpFormat_FRAC_Z = "FracZ";
 constexpr auto kOpFormat_FRACTAL_Z = "FRACTAL_Z";
@@ -596,27 +597,15 @@ constexpr auto kOpFormat_FRACTAL_ZN_LSTM = "FRACTAL_ZN_LSTM";
 constexpr auto kOpFormat_FRACTAL_ZN_RNN = "FRACTAL_ZN_RNN";
 constexpr auto kOpFormat_ND_RNN_BIAS = "ND_RNN_BIAS";
 
-const std::set<std::string> kOpFormatList = {kOpFormat_DEFAULT,
-                                             kOpFormat_NC1KHKWHWC0,
-                                             kOpFormat_ND,
-                                             kOpFormat_NCHW,
-                                             kOpFormat_NHWC,
-                                             kOpFormat_HWCN,
-                                             kOpFormat_NC1HWC0,
-                                             kOpFormat_FRAC_Z,
-                                             kOpFormat_C1HWNCoC0,
-                                             kOpFormat_FRAC_NZ,
-                                             kOpFormat_NC1HWC0_C04,
-                                             kOpFormat_FRACTAL_Z_C04,
-                                             kOpFormat_NDHWC,
-                                             kOpFormat_FRACTAL_ZN_LSTM,
-                                             kOpFormat_FRACTAL_ZN_RNN,
-                                             kOpFormat_ND_RNN_BIAS,
-                                             kOpFormat_NDC1HWC0,
-                                             kOpFormat_NCDHW,
-                                             kOpFormat_FRACTAL_Z_3D,
-                                             kOpFormat_DHWNC,
-                                             kOpFormat_DHWCN};
+const std::set<std::string> kOpFormatList = {
+  kOpFormat_DEFAULT,        kOpFormat_NC1KHKWHWC0,  kOpFormat_ND,
+  kOpFormat_NCHW,           kOpFormat_NHWC,         kOpFormat_HWCN,
+  kOpFormat_CHWN,           kOpFormat_NC1HWC0,      kOpFormat_FRAC_Z,
+  kOpFormat_C1HWNCoC0,      kOpFormat_FRAC_NZ,      kOpFormat_NC1HWC0_C04,
+  kOpFormat_FRACTAL_Z_C04,  kOpFormat_NDHWC,        kOpFormat_FRACTAL_ZN_LSTM,
+  kOpFormat_FRACTAL_ZN_RNN, kOpFormat_ND_RNN_BIAS,  kOpFormat_NDC1HWC0,
+  kOpFormat_NCDHW,          kOpFormat_FRACTAL_Z_3D, kOpFormat_DHWNC,
+  kOpFormat_DHWCN};
 
 constexpr auto kSliceStart = "start";
 constexpr auto kSliceStop = "stop";

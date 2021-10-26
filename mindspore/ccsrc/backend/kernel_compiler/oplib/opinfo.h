@@ -78,6 +78,7 @@ class OpIOInfo {
   void set_dtypes(const std::vector<std::string> &dtype) { dtypes_ = dtype; }
   void set_formats(const std::vector<std::string> &formats) { formats_ = formats; }
   void set_value_depend(const std::string &value_depend) { value_depend_ = value_depend; }
+  void set_dynamic_formats(const std::vector<std::string> &dynamic_formats) { dynamic_formats_ = dynamic_formats; }
 
  private:
   int index_ = 0;
@@ -89,6 +90,7 @@ class OpIOInfo {
   std::vector<std::string> dtypes_;
   std::vector<std::string> formats_;
   std::string value_depend_ = kIgnored;
+  std::vector<std::string> dynamic_formats_;
 };
 
 class OpInfo {
@@ -100,11 +102,7 @@ class OpInfo {
 
     impl_path_ = opinfo.impl_path();
     fusion_type_ = opinfo.fusion_type();
-    async_flag_ = opinfo.async_flag_;
-    binfile_name_ = opinfo.binfile_name_;
-    compute_cost_ = opinfo.compute_cost_;
     kernel_name_ = opinfo.kernel_name();
-    partial_flag_ = opinfo.partial_flag_;
     dynamic_shape_ = opinfo.dynamic_shape_;
     dynamic_compile_static_ = opinfo.dynamic_compile_static_;
     op_pattern_ = opinfo.op_pattern();
@@ -145,11 +143,7 @@ class OpInfo {
   void set_imply_type(const OpImplyType imply_type) { imply_type_ = imply_type; }
   void set_impl_path(const std::string &impl_path) { impl_path_ = impl_path; }
   void set_fusion_type(const std::string &fusion_type) { fusion_type_ = fusion_type; }
-  void set_async_flag(const bool async_flag) { async_flag_ = async_flag; }
-  void set_binfile_name(const std::string &binfile_name) { binfile_name_ = binfile_name; }
-  void set_compute_cost(const int compute_cost) { compute_cost_ = compute_cost; }
   void set_kernel_name(const std::string &kernel_name) { kernel_name_ = kernel_name; }
-  void set_partial_flag(const bool partial_flag) { partial_flag_ = partial_flag; }
   void set_op_pattern(const OpPattern op_pattern) { op_pattern_ = op_pattern; }
   void set_processor(const std::string &processor) { processor_ = processor; }
   void set_need_check_supported(bool need_check_supported) { need_check_supported_ = need_check_supported; }
@@ -164,9 +158,7 @@ class OpInfo {
   void ClearOutputs() { (void)outputs_ptr_.clear(); }
   bool equals_to(const std::shared_ptr<OpInfo> &other_info) const {
     return this->op_name_ == other_info->op_name_ && this->imply_type_ == other_info->imply_type_ &&
-           this->processor_ == other_info->processor_ && this->op_pattern_ == other_info->op_pattern_ &&
-           this->dynamic_shape_ == other_info->dynamic_shape_ &&
-           this->dynamic_compile_static_ == other_info->dynamic_compile_static_;
+           this->op_pattern_ == other_info->op_pattern_ && this->dynamic_shape_ == other_info->dynamic_shape_;
   }
 
  private:
@@ -174,11 +166,7 @@ class OpInfo {
   OpImplyType imply_type_ = kTBE;
   std::string impl_path_;
   std::string fusion_type_;
-  bool async_flag_ = false;
-  std::string binfile_name_;
-  int compute_cost_ = 0;
   std::string kernel_name_;
-  bool partial_flag_ = false;
   bool dynamic_shape_ = false;
   bool dynamic_compile_static_ = false;
   bool need_check_supported_ = false;
