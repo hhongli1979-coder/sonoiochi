@@ -201,7 +201,6 @@ class Queue {
   }
 
  private:
-   private:
   size_t sz_;
   size_t extra_sz_;
   MemGuard<T, Allocator<T>> arr_;
