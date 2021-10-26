@@ -429,7 +429,7 @@ __all__ = [
     "ApplyProximalGradientDescent",
     "BatchToSpace",
     "Atan2",
-    "ApplyRMSProp",
+    "ApplyRMSPropD",
     "ApplyCenteredRMSProp",
     "SpaceToBatchND",
     "BatchToSpaceND",
