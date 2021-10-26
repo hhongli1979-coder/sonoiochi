@@ -94,7 +94,7 @@ class _MathBinaryOp(_BinaryOp):
         args_type = {"x": x_dtype, "y": y_dtype}
         complex_types = [mstype.tensor_type(mstype.complex64), mstype.tensor_type(mstype.complex128)]
         if x_dtype in complex_types or y_dtype in complex_types:
-            type_infer_dict = {
+            tpye_infer_dict = {
                 (mstype.complex64, mstype.complex64): mstype.tensor_type(mstype.complex64),
                 (mstype.complex64, mstype.float32): mstype.tensor_type(mstype.complex64),
                 (mstype.float32, mstype.complex64): mstype.tensor_type(mstype.complex64),
@@ -102,12 +102,12 @@ class _MathBinaryOp(_BinaryOp):
                 (mstype.complex128, mstype.float64): mstype.tensor_type(mstype.complex128),
                 (mstype.float64, mstype.complex128): mstype.tensor_type(mstype.complex128),
             }
-            if (x_dtype.element_type(), y_dtype.element_type()) not in type_infer_dict.keys():
+            if (x_dtype.element_type(), y_dtype.element_type()) not in tpye_infer_dict.keys():
                 raise TypeError('Complex math binary op expecting Tensor [complex64, complex64],'
                                 + '[complex64, float32], [float32, complex64], [complex128, complex128],'
                                 + '[complex128, float64], [float64, complex128],'
                                 + f'but got : [{format(x_dtype)},{format(y_dtype)}].')
-            return type_infer_dict.get((x_dtype.element_type(), y_dtype.element_type()))
+            return tpye_infer_dict.get((x_dtype.element_type(), y_dtype.element_type()))
 
         validator.check_tensors_dtypes_same_and_valid(args_type, valid_dtype, prim_name)
         return x_dtype
@@ -185,7 +185,7 @@ class Add(_MathBinaryOp):
     Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
-    dtypes of them cannot be bool at the same time, and the shapes of them could be broadcast.
+    dtypes of them cannot be both bool, and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar could only be a constant.
 
@@ -225,7 +225,7 @@ class Add(_MathBinaryOp):
         >>> print(output)
         [5. 6. 7.]
         >>> # the data type of x is int32, the data type of y is float32,
-        >>> # and the output is the data format of higher precision float32.
+        >>> # and the output is the data format of higher precision flost32.
         >>> print(output.dtype)
         Float32
     """
@@ -268,9 +268,10 @@ class AssignAdd(PrimitiveWithInfer):
 
     Inputs of `variable` and `value` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    the relatively highest priority data type.
+    relatively highest priority data type.
     If `value` is a number, the number is automatically converted to Tensor,
     and the data type is consistent with the Tensor data type involved in the operation.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
 
     Note:
         Since `variable` is a data type Parameter, the data type cannot be changed,
@@ -280,7 +281,7 @@ class AssignAdd(PrimitiveWithInfer):
 
     Inputs:
         - **variable** (Parameter) - The `Parameter`.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
         - **value** (Union[numbers.Number, Tensor]) - The value to be added to the `variable`.
           It must have the same shape as `variable` if it is a Tensor.
           it is recommended to use the same data type when using this operator.
@@ -290,8 +291,6 @@ class AssignAdd(PrimitiveWithInfer):
 
     Raises:
         TypeError: If `value` is neither Number nor Tensor.
-        RuntimeError: If the data type of `variable` and `value` conversion of Parameter
-                      is required when data type conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -339,9 +338,10 @@ class AssignSub(PrimitiveWithInfer):
 
     Inputs of `variable` and `value` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    the relatively highest priority data type.
+    relatively highest priority data type.
     If `value` is a number, the number is automatically converted to Tensor,
     and the data type is consistent with the Tensor data type involved in the operation.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
 
     Note:
         Since `variable` is a data type Parameter, the data type cannot be changed,
@@ -351,7 +351,7 @@ class AssignSub(PrimitiveWithInfer):
 
     Inputs:
         - **variable** (Parameter) - The `Parameter`.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank be should be less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
         - **value** (Union[numbers.Number, Tensor]) - The value to be subtracted from the `variable`.
           It must have the same shape as `variable` if it is a Tensor.
           it is recommended to use the same data type when using this operator.
@@ -361,8 +361,6 @@ class AssignSub(PrimitiveWithInfer):
 
     Raises:
         TypeError: If `value` is neither Number nor Tensor.
-        RuntimeError: If the data type of `x`, `y` conversion of Parameter is required
-                      when data type conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend``
@@ -516,7 +514,7 @@ class ReduceMean(_Reduce):
 
     Inputs:
         - **x** (Tensor[Number]) - The input tensor. The dtype of the tensor to be reduced is number.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
         - **axis** (Union[int, tuple(int), list(int)]) - The dimensions to reduce. Default: (), reduce all dimensions.
           Only constant value is allowed. Must be in the range [-rank(`x`), rank(`x`)).
 
@@ -593,7 +591,7 @@ class ReduceSum(_Reduce):
 
     Inputs:
          - **x** (Tensor[Number]) - The input tensor. The dtype of the tensor to be reduced is number.
-           :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+           :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
          - **axis** (Union[int, tuple(int), list(int)]) - The dimensions to reduce. Default: (), reduce all dimensions.
            Only constant value is allowed. Must be in the range [-rank(`x`), rank(`x`)).
 
@@ -676,7 +674,7 @@ class ReduceAll(_Reduce):
 
     Inputs:
         - **x** (Tensor[bool]) - The input tensor. The dtype of the tensor to be reduced is bool.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
         - **axis** (Union[int, tuple(int), list(int)]) - The dimensions to reduce. Default: (), reduce all dimensions.
           Only constant value is allowed. Must be in the range [-rank(x), rank(x)).
 
@@ -735,7 +733,7 @@ class ReduceAny(_Reduce):
 
     Inputs:
         - **x** (Tensor[bool]) - The input tensor. The dtype of the tensor to be reduced is bool.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
         - **axis** (Union[int, tuple(int), list(int)]) - The dimensions to reduce. Default: (), reduce all dimensions.
           Only constant value is allowed. Must be in the range [-rank(x), rank(x)).
 
@@ -794,7 +792,7 @@ class ReduceMax(_Reduce):
 
     Inputs:
          - **x** (Tensor[Number]) - The input tensor. The dtype of the tensor to be reduced is number.
-           :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+           :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
          - **axis** (Union[int, tuple(int), list(int)]) - The dimensions to reduce. Default: (), reduce all dimensions.
            Only constant value is allowed. Must be in the range [-rank(x), rank(x)).
 
@@ -881,7 +879,7 @@ class ReduceMin(_Reduce):
 
     Inputs:
         - **x** (Tensor[Number]) - The input tensor. The dtype of the tensor to be reduced is number.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
         - **axis** (Union[int, tuple(int), list(int)]) - The dimensions to reduce. Default: (), reduce all dimensions.
           Only constant value is allowed. Must be in the range [-rank(x), rank(x)).
 
@@ -959,7 +957,7 @@ class ReduceProd(_Reduce):
 
     Inputs:
         - **x** (Tensor[Number]) - The input tensor. The dtype of the tensor to be reduced is number.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
         - **axis** (Union[int, tuple(int), list(int)]) - The dimensions to reduce. Default: (), reduce all dimensions.
           Only constant value is allowed. Must be in the range [-rank(x), rank(x)).
 
@@ -1038,7 +1036,7 @@ class CumProd(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor[Number]) - The input tensor.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
         - **axis** (int) - The dimensions to compute the cumulative product.
           Only constant value is allowed.
 
@@ -1152,6 +1150,26 @@ class Cdist(Primitive):
         self.init_prim_io_names(inputs=['input_x', 'input_y'], outputs=['output'])
 
 
+class LpNorm(Primitive):
+    r"""
+    Computes batched the p norm distance between each pair of the two collections of row vectors.
+    
+
+    """
+    @prim_attr_register
+    def __init__(self, axis, p=2, keep_dims=False, epsilon=1e-12):
+        """Initialize LpNorm"""
+        validator.check_value_type("p", p, [int], self.name)
+        validator.check_value_type("axis", axis, [int, tuple, list], self.name)
+        validator.check_value_type("keep_dims", keep_dims, [bool], self.name)
+        validator.check_value_type("epsilon", epsilon, [float], self.name)
+        validator.check_non_negative_int(p, "p", self.name)
+        validator.check_non_negative_float(epsilon, "epsilon", self.name)
+        if isinstance(axis, int):
+            self.add_prim_attr('axis', [self.axis])
+        self.init_prim_io_names(inputs=['input'], outputs=['output'])
+
+
 class MatMul(PrimitiveWithCheck):
     r"""
     Multiplies matrix `x` and matrix `y`.
@@ -1202,6 +1220,7 @@ class MatMul(PrimitiveWithCheck):
         validator.check_value_type("transpose_b", transpose_b, [bool], cls_name)
 
     def check_shape_size(self, x1, x2):
+        """Check the shape size of inputs for MatMul."""
         if len(x1) != 2 or len(x2) != 2:
             raise ValueError(f"For '{self.name}', inputs 'x', 'y' should have the same dimension size and "
                              f"be equal to 2, but got the size of 'x': ({len(x1)}) and the size of 'y': ({len(x2)}).")
@@ -1438,7 +1457,7 @@ class AddN(Primitive):
             return True, inputs[0]
         raise TypeError(f"For '{self.name}', the type of 'inputs[0]' should be a tensor, but "
                         f"got {type(inputs[0]).__name__}, "
-                        f"or the length of 'inputs' should not be equal to 1, but got ({len(inputs)}).")
+                        f"or the length of 'inputs' should not equal to 1, but got ({len(inputs)}).")
 
 
 class AccumulateNV2(PrimitiveWithInfer):
@@ -1494,7 +1513,7 @@ class AccumulateNV2(PrimitiveWithInfer):
             return True, inputs[0]
         raise TypeError(f"For '{self.name}', the type of 'inputs[0]' should be a tensor, "
                         f"but got {type(inputs[0]).__name__}, "
-                        f"or the length of 'inputs' should not be equal to 1, but got ({len(inputs)}).")
+                        f"or the length of 'inputs' should not equal to 1, but got ({len(inputs)}).")
 
     def infer_shape(self, inputs):
         cls_name = self.name
@@ -1526,7 +1545,7 @@ class Neg(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - The input tensor whose dtype is number.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+          :math:`(N,*)` where :math:`*` means ,any number of additional dimensions, its rank should less than 8.
 
     Outputs:
         Tensor, has the same shape and dtype as input.
@@ -1576,9 +1595,9 @@ class InplaceAdd(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - The first input is a tensor whose data type is float16, float32 or int32.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
         - **input_v** (Tensor) - The second input is a tensor that has the same dimension sizes as x except
-          the first dimension, which must be the same as indices' size. It has the same data type with `x`.
+          the first dimension, which must be the same as indices's size. It has the same data type with `x`.
 
     Outputs:
         Tensor, has the same shape and dtype as x.
@@ -1645,9 +1664,9 @@ class InplaceSub(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - The first input is a tensor whose data type is float16, float32 or int32.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
         - **input_v** (Tensor) - The second input is a tensor who has the same dimension sizes as x except
-          the first dimension, which must be the same as indices' size. It has the same data type with `x`.
+          the first dimension, which must be the same as indices's size. It has the same data type with `x`.
 
     Outputs:
         Tensor, has the same shape and dtype as x.
@@ -1711,7 +1730,7 @@ class Sub(_MathBinaryOp):
     Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
-    dtypes of them cannot be bool at the same time, and the shapes of them could be broadcast.
+    dtypes of them cannot be both bool, and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar could only be a constant.
 
@@ -1761,7 +1780,7 @@ class Mul(_MathBinaryOp):
     Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
-    dtypes of them cannot be bool at the same time, and the shapes of them could be broadcast.
+    dtypes of them cannot be both bool, and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar could only be a constant.
 
@@ -1812,7 +1831,7 @@ class SquaredDifference(_MathBinaryOp):
     Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
-    dtypes of them cannot be bool at the same time, and the shapes of them could be broadcast.
+    dtypes of them cannot be both bool, and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar could only be a constant.
 
@@ -1860,7 +1879,7 @@ class Square(Primitive):
 
     Inputs:
         - **x** (Tensor) - The input tensor whose dtype is number.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+          :math:`(N,*)` where :math:`*` means ,any number of additional dimensions, its rank should less than 8.
 
     Outputs:
         Tensor, has the same shape and dtype as the `x`.
@@ -1895,7 +1914,7 @@ class Rsqrt(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - The input of Rsqrt. Each element must be a non-negative number.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
 
     Outputs:
         Tensor, has the same type and shape as `x`.
@@ -1947,7 +1966,7 @@ class Sqrt(PrimitiveWithCheck):
 
     Inputs:
         - **x** (Tensor) - The input tensor whose dtype is number.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+          :math:`(N,*)` where :math:`*` means ,any number of additional dimensions, its rank should less than 8.
 
     Outputs:
         Tensor, has the same shape and data type as the `x`.
@@ -1994,7 +2013,7 @@ class Reciprocal(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - The input tensor.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
 
     Outputs:
         Tensor, has the same shape as the `x`.
@@ -2045,7 +2064,7 @@ class Pow(_MathBinaryOp):
     Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
-    dtypes of them cannot be bool at the same time, and the shapes of them could be broadcast.
+    dtypes of them cannot be both bool, and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar could only be a constant.
 
@@ -2106,7 +2125,7 @@ class Exp(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - The input tensor.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
 
     Outputs:
         Tensor, has the same shape and dtype as the `x`.
@@ -2156,7 +2175,7 @@ class Expm1(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - The input tensor. With float16 or float32 data type.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
 
     Outputs:
         Tensor, has the same shape as the `x`.
@@ -2194,7 +2213,7 @@ class HistogramFixedWidth(PrimitiveWithInfer):
     width and determined by the arguments range and nbins.
 
     Args:
-        dtype (str): An optional attribute. The dtype must be "int32". Default: "int32".
+        dtype (str): An optional attribute. Must be one of the following types: "int32", "int64". Default: "int32".
         nbins (int): The number of histogram bins, the type is a positive integer.
 
     Inputs:
@@ -2227,10 +2246,9 @@ class HistogramFixedWidth(PrimitiveWithInfer):
         """Initialize HistogramFixedWidth."""
         self.nbins = validator.check_value_type("nbins", nbins, [int], self.name)
         validator.check_int(nbins, 1, Rel.GE, "nbins", self.name)
-        valid_values = ['int32']
+        valid_values = ['int32', 'int64']
         self.dtype = validator.check_string(dtype, valid_values, "dtype", self.name)
         self.init_prim_io_names(inputs=['x', 'range'], outputs=['y'])
-        self.add_prim_attr('dtype', 3)
 
     def infer_shape(self, x_shape, range_shape):
         return (self.nbins,)
@@ -2256,7 +2274,7 @@ class Log(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - The input tensor. The value must be greater than 0.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
 
     Outputs:
         Tensor, has the same shape as the `x`.
@@ -2306,7 +2324,7 @@ class Log1p(Primitive):
     Inputs:
         - **x** (Tensor) - The input tensor. With float16 or float32 data type.
           The value must be greater than -1.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
 
     Outputs:
         Tensor, has the same shape as the `x`.
@@ -2341,7 +2359,7 @@ class Erf(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - The input tensor. The data type must be float16 or float32.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
 
     Outputs:
         Tensor, has the same shape and dtype as the `x`.
@@ -2383,7 +2401,7 @@ class Erfc(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - The input tensor. The data type must be float16 or float32.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
 
     Outputs:
         Tensor, has the same shap dtype as the `x`.
@@ -2422,7 +2440,7 @@ class Minimum(_MathBinaryOp):
     Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
-    dtypes of them cannot be bool at the same time, and the shapes of them could be broadcast.
+    dtypes of them cannot be both bool, and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar could only be a constant.
     If one of the elements being compared is a NaN, then that element is returned.
@@ -2480,7 +2498,7 @@ class Maximum(_MathBinaryOp):
     Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
-    dtypes of them cannot be bool at the same time, and the shapes of them could be broadcast.
+    dtypes of them cannot be both bool, and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar could only be a constant.
     If one of the elements being compared is a NaN, then that element is returned.
@@ -2538,7 +2556,7 @@ class RealDiv(_MathBinaryOp):
     Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
-    dtypes of them cannot be bool at the same time, and the shapes of them could be broadcast.
+    dtypes of them cannot be both bool, and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar could only be a constant.
 
@@ -2589,7 +2607,7 @@ class Div(_MathBinaryOp):
     Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
-    dtypes of them cannot be bool at the same time, and the shapes of them could be broadcast.
+    dtypes of them cannot be both bool, and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar could only be a constant.
 
@@ -2648,7 +2666,7 @@ class DivNoNan(_MathBinaryOp):
     Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
-    dtypes of them cannot be bool at the same time, and the shapes of them could be broadcast.
+    dtypes of them cannot be both bool, and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar could only be a constant.
 
@@ -2720,9 +2738,9 @@ class MulNoNan(_MathBinaryOp):
 
     Inputs:
         - **x** (Union[Tensor]) - The first input is a tensor whose data type is one of
-          float16, float32, int32, int64 currently or scalar.
+          flota16, float32, int32, int64 currently or scalar.
         - **y** (Union[Tensor]) - The second input is a tensor whose data type is one of
-          float16, float32, int32, int64 currently or scalar.
+          flota16, float32, int32, int64 currently or scalar.
 
     Outputs:
         Tensor, the shape is the same as the shape after broadcasting,
@@ -2785,7 +2803,7 @@ class FloorDiv(_MathBinaryOp):
     Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
-    dtypes of them cannot be bool at the same time, and the shapes of them could be broadcast.
+    dtypes of them cannot be both bool, and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar could only be a constant.
 
@@ -2829,7 +2847,7 @@ class TruncateDiv(_MathBinaryOp):
     Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
-    dtypes of them cannot be bool at the same time, and the shapes of them could be broadcast.
+    dtypes of them cannot be both bool, and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar could only be a constant.
 
@@ -2869,13 +2887,13 @@ class TruncateMod(_MathBinaryOp):
     Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
-    dtypes of them cannot be bool at the same time, and the shapes of them could be broadcast.
+    dtypes of them cannot be both bool, and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar could only be a constant.
 
     .. warning::
         - The input data does not support 0.
-        - When the elements of input exceed 2048 , the accuracy of operator cannot guarantee the requirement of
+        - When the elements of input exceeds 2048 , the accuracy of operator cannot guarantee the requirement of
           double thousandths in the mini form.
         - Due to different architectures, the calculation results of this operator on NPU and CPU may be inconsistent.
         - If shape is expressed as (D1,D2... ,Dn), then D1\*D2... \*DN<=1000000,n<=8.
@@ -2921,7 +2939,7 @@ class Mod(_MathBinaryOp):
 
     .. warning::
         - The input data does not support 0.
-        - When the elements of input exceed 2048, the accuracy of operator cannot guarantee the requirement of
+        - When the elements of input exceeds 2048 , the accuracy of operator cannot guarantee the requirement of
           double thousandths in the mini form.
         - Due to different architectures, the calculation results of this operator on NPU and CPU may be inconsistent.
         - If shape is expressed as (D1,D2... ,Dn), then D1\*D2... \*DN<=1000000,n<=8.
@@ -2969,7 +2987,7 @@ class Floor(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - The input tensor. Its element data type must be float.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
 
     Outputs:
         Tensor, has the same shape as `x`.
@@ -3062,7 +3080,7 @@ class Ceil(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - The input tensor. It's element data type must be float16 or float32.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
 
     Outputs:
         Tensor, has the same shape as `x`.
@@ -3101,7 +3119,7 @@ class Xdivy(_MathBinaryOp):
     Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
-    dtypes of them cannot be bool at the same time, and the shapes of them could be broadcast.
+    dtypes of them cannot be both bool, and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar could only be a constant.
 
@@ -3146,7 +3164,7 @@ class Xlogy(_MathBinaryOp):
     Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
-    dtypes of them cannot be bool at the same time, and the shapes of them could be broadcast.
+    dtypes of them cannot be both bool, and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar could only be a constant.
 
@@ -3194,7 +3212,7 @@ class Acosh(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - The data type should be one of the following types: float16, float32.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
 
     Outputs:
         Tensor, has the same shape and type as `x`.
@@ -3238,7 +3256,7 @@ class Cosh(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - The shape of tensor is
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
 
     Outputs:
         Tensor, has the same shape as `x`.
@@ -3279,7 +3297,7 @@ class Asinh(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - The shape of tensor is
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
           The data type should be one of the following types: float16, float32.
 
     Outputs:
@@ -3321,7 +3339,7 @@ class Sinh(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - The shape of tensor is
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
 
     Outputs:
         Tensor, has the same shape as `x`.
@@ -3444,14 +3462,15 @@ class ApproximateEqual(_LogicBinaryOp):
 
     Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    the relatively highest priority data type.
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
 
     Args:
         tolerance (float): The maximum deviation that two elements can be considered equal. Default: 1e-05.
 
     Inputs:
         - **x** (Tensor) - A tensor. Must be one of the following types: float32, float16.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
         - **y** (Tensor) - A tensor of the same type and shape as 'x'.
 
     Outputs:
@@ -3459,8 +3478,6 @@ class ApproximateEqual(_LogicBinaryOp):
 
     Raises:
         TypeError: If `tolerance` is not a float.
-        RuntimeError: If the data type of `x`, `y` conversion of Parameter is required
-                      when data type conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend``
@@ -3596,7 +3613,7 @@ class Greater(_LogicBinaryOp):
     Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
-    dtypes of them cannot be bool at the same time, and the shapes of them could be broadcast.
+    dtypes of them cannot be both bool, and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar could only be a constant.
 
@@ -3650,7 +3667,7 @@ class GreaterEqual(_LogicBinaryOp):
     Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
-    dtypes of them cannot be bool at the same time, and the shapes of them could be broadcast.
+    dtypes of them cannot be both bool, and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar could only be a constant.
 
@@ -3748,7 +3765,7 @@ class Less(_LogicBinaryOp):
     Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
-    dtypes of them cannot be bool at the same time, and the shapes of them could be broadcast.
+    dtypes of them cannot be both bool, and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar could only be a constant.
 
@@ -4163,7 +4180,7 @@ class NPUAllocFloatStatus(PrimitiveWithInfer):
     The flag is a tensor whose shape is `(8,)` and data type is `mindspore.dtype.float32`.
 
     Note:
-        Please refer to the Examples of class: `mindspore.ops.NPUAllocFloatStatus`.
+        Examples: see `NPUGetFloatStatus`.
 
     Outputs:
         Tensor, has the shape of `(8,)`.
@@ -4198,12 +4215,12 @@ class NPUGetFloatStatus(PrimitiveWithInfer):
     is overflow happened.
     In addition, there are strict sequencing requirements for use, i.e., before using the NPUGetFloatStatus operator,
     need to ensure that the NPUClearFlotStatus and your compute has been executed.
-    We use Depend on ensure the execution order.
+    We use Depend to ensure the execution order.
 
     Inputs:
         - **x** (Tensor) - The output tensor of `NPUAllocFloatStatus`.
           The data type must be float16 or float32.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
 
     Outputs:
         Tensor, has the same shape as `x`. All the elements in the tensor will be zero.
@@ -4255,9 +4272,9 @@ class NPUClearFloatStatus(PrimitiveWithInfer):
         `NPUClearFloatStatus` is called.
         In addition, there are strict sequencing requirements for use, i.e., before using the NPUGetFloatStatus
         operator, need to ensure that the NPUClearFlotStatus and your compute has been executed.
-        We use depend on ensure the execution order.
+        We use Depend to ensure the execution order.
 
-        Please refer to the Examples of class: `mindspore.ops.NPUGetFloatStatus`.
+        Examples: see `NPUGetFloatStatus`.
 
     Inputs:
         - **x** (Tensor) - The output tensor of `NPUAllocFloatStatus`.
@@ -4343,7 +4360,7 @@ class ACos(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - The shape of tensor is
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+           :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
 
     Outputs:
         Tensor, has the same shape as `x`.
@@ -4384,7 +4401,7 @@ class Sin(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - The shape of tensor is
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+           :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
 
     Outputs:
         Tensor, has the same shape as `x`.
@@ -4785,7 +4802,8 @@ class Atan2(_MathBinaryOp):
 
     Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    the relatively highest priority data type.
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
 
     Inputs:
         - **x** (Tensor) - The input tensor.
@@ -4799,8 +4817,6 @@ class Atan2(_MathBinaryOp):
 
     Raises:
         TypeError: If `x` or `y` is not a Tensor.
-        RuntimeError: If the data type of `x` and `y` conversion of Parameter is required
-                      when data type conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend`` ``CPU`` ``GPU``
@@ -4880,7 +4896,8 @@ class BitwiseAnd(_BitwiseBinaryOp):
     Inputs of `x` and `y` comply with the implicit type conversion rules to
     make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    the relatively highest priority data type.
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
 
     Inputs:
         - **x** (Tensor) - The input tensor with int16, int32 or uint16 data type.
@@ -4892,8 +4909,6 @@ class BitwiseAnd(_BitwiseBinaryOp):
 
     Raises:
         TypeError: If `x` or `y` is not a Tensor.
-        RuntimeError: If the data type of `x` and `y` conversion of Parameter is required
-                      when data type conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend``
@@ -4919,7 +4934,8 @@ class BitwiseOr(_BitwiseBinaryOp):
     Inputs of `x` and `y` comply with the implicit type conversion rules to
     make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    the relatively highest priority data type.
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
 
     Inputs:
         - **x** (Tensor) - The input tensor with int16, int32 or uint16 data type.
@@ -4930,8 +4946,6 @@ class BitwiseOr(_BitwiseBinaryOp):
 
     Raises:
         TypeError: If `x` or `y` is not a Tensor.
-        RuntimeError: If the data type of `x`, `y` conversion of Parameter is required
-                      when data type conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend``
@@ -4957,7 +4971,8 @@ class BitwiseXor(_BitwiseBinaryOp):
     Inputs of `x` and `y` comply with the implicit type conversion rules to
     make the data types consistent.
     If they have different data types, lower priority data type will be converted to
-    the relatively highest priority data type.
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
 
     Inputs:
         - **x** (Tensor) - The input tensor with int16, int32 or uint16 data type.
@@ -4968,8 +4983,6 @@ class BitwiseXor(_BitwiseBinaryOp):
 
     Raises:
         TypeError: If `x` or `y` is not a Tensor.
-        RuntimeError: If the data type of `x`, `y` conversion of Parameter is required
-                      when data type conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend``
@@ -5196,10 +5209,8 @@ class LinSpace(PrimitiveWithInfer):
     and the length of the output Tensor is num.
 
     .. math::
-        \begin{aligned}
-        &step = (stop - start)/(num - 1)\\
-        &output = [start, start+step, start+2*step, ... , stop]
-        \end{aligned}
+        step = (stop - start)/(num - 1)\\
+        output = [start, start+step, start+2*step, ... , stop]
 
     Inputs:
         - **start** (Tensor[float32]) - Start value of interval, With shape of 0-D.
@@ -5264,7 +5275,7 @@ class MatrixInverse(PrimitiveWithInfer):
     Raises:
         TypeError: If `adjoint` is not a bool.
         TypeError: If dtype of `x` is neither float32 nor float64.
-        ValueError: If the last two dimensions of `x` is not the same size.
+        ValueError: If the last two dimensions of `x` is not same size.
         ValueError: If the dimension of `x` is less than 2.
 
     Supported Platforms:
@@ -5311,10 +5322,9 @@ class IndexAdd(Primitive):
 
     Inputs:
         - **x** (Parameter) - The input tensor to add to.
-        - **indices** (Tensor) - Add the  value of `x` and `y` along the dimension of the `axis` according to the
-          specified index value, with data type int32.
-          The `indices` must be 1D with the same size as the size of `y` in the `axis` dimension. The values
-          of `indices` should be in [0, b), where the b is the size of `x` in the `axis` dimension.
+        - **indices** (Tensor) - The index of `x` on the `axis` th dimension to add to, with data type int32.
+          The `indices` must be 1D with the same size as the size of the `axis` th dimension of `y`. The values
+          of `indices` should be in the range of 0 to the size of the `axis` th dimension of `x`.
         - **y** (Tensor) - The input tensor with the value to add. Must have same data type as `x`.
           The shape must be the same as `x` except the `axis` th dimension.
 
