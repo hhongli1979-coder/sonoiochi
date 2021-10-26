@@ -4,8 +4,7 @@ from mindspore import nn, context
 from mindspore import ops as P
 from mindspore.train import DatasetHelper, connect_network_with_dataset
 import mindspore.dataset as ds
-from .test_getnext_dynamic_pipeline import dataset_generator
-from tests.st.dynamic_shape.test_getnext_dynamic_pipeline import dataset_generator
+from test_getnext_dynamic_pipeline import dataset_generator
 
 
 def _exec_preprocess(network, is_train, dataset, dataset_sink_mode, sink_size=-1,epoch_num=1, dataset_helper=None):
