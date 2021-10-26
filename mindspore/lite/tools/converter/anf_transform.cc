@@ -514,13 +514,16 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph, con
     MS_LOG(ERROR) << "Run convert pass failed.";
     return nullptr;
   }
-
-  status = DoQuantize(old_graph, config);
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "Do Quantize failed.";
+  if (config->pluginsPath.empty()) {
+    status = DoQuantize(old_graph, config);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "Do Quantize failed.";
+      return nullptr;
+    }
+  } else {
+    MS_LOG(ERROR) << "Unsupported external extension with quantization.";
     return nullptr;
   }
-
   return old_graph;
 }
 
