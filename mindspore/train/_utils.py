@@ -27,8 +27,6 @@ from mindspore.train.mind_ir_pb2 import ModelProto as mindir_model
 from mindspore.train.checkpoint_pb2 import Checkpoint
 from mindspore.train.node_strategy_pb2 import ParallelStrategyMap as ckpt_strategy
 
-from .lineage_pb2 import DatasetGraph, TrainLineage, EvaluationLineage, UserDefinedInfo
-
 MAX_PATH_LENGTH = 1024
 
 
@@ -187,24 +185,6 @@ def _check_to_numpy(plugin, tensor):
             return np_value
         raise ValueError('The tensor should not be empty.')
     return np_value
-
-
-def _check_lineage_value(plugin, value):
-    """Check the lineage value."""
-    def raises(plugin, prototype):
-        raise TypeError(f'Plugin {repr(plugin)} expects a {prototype.__name__} value.')
-
-    if plugin == 'dataset_graph' and not isinstance(value, DatasetGraph):
-        raises(plugin, DatasetGraph)
-
-    if plugin == 'eval_lineage' and not isinstance(value, EvaluationLineage):
-        raises(plugin, EvaluationLineage)
-
-    if plugin == 'train_lineage' and not isinstance(value, TrainLineage):
-        raises(plugin, TrainLineage)
-
-    if plugin == 'custom_lineage_data' and not isinstance(value, UserDefinedInfo):
-        raises(plugin, UserDefinedInfo)
 
 
 def check_value_type(arg_name, arg_value, valid_types):

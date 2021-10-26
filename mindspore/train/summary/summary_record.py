@@ -25,7 +25,8 @@ from mindspore.nn import Cell
 
 from ..._c_expression import Tensor, security
 from ..._checkparam import Validator
-from .._utils import _check_lineage_value, _check_to_numpy, _make_directory, check_value_type
+from .._utils import _check_to_numpy, _make_directory, check_value_type
+from ..lineage_pb2 import DatasetGraph, TrainLineage, EvaluationLineage, UserDefinedInfo
 from ._summary_adapter import get_event_file_name, package_graph_event
 from ._explain_adapter import check_explain_proto
 from ._writer_pool import WriterPool
@@ -88,6 +89,24 @@ def process_export_options(export_options):
         check_value_type(item, export_options.get(item), [str, type(None)])
 
     return export_options
+
+
+def _check_lineage_value(plugin, value):
+    """Check the lineage value."""
+    def raises(plugin, prototype):
+        raise TypeError(f'Plugin {repr(plugin)} expects a {prototype.__name__} value.')
+
+    if plugin == 'dataset_graph' and not isinstance(value, DatasetGraph):
+        raises(plugin, DatasetGraph)
+
+    if plugin == 'eval_lineage' and not isinstance(value, EvaluationLineage):
+        raises(plugin, EvaluationLineage)
+
+    if plugin == 'train_lineage' and not isinstance(value, TrainLineage):
+        raises(plugin, TrainLineage)
+
+    if plugin == 'custom_lineage_data' and not isinstance(value, UserDefinedInfo):
+        raises(plugin, UserDefinedInfo)
 
 
 class SummaryRecord:
