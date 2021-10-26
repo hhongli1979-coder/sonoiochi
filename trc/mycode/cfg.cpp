@@ -10,6 +10,6 @@ void ConvConfig::Reset() {
   pad_mode_="same";
   padding_={0,0,0,0};
   diletion_={1,1};
-  group = 1;
+  group_ = 1;
   has_bias_=false;
 }

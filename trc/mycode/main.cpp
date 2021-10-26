@@ -1,4 +1,5 @@
 #include "Lenet.hpp"
+#include "export.hpp"
 
 int main(int argc, char *argv[]) {
   auto net = new Lenet("Lenet");
@@ -7,5 +8,8 @@ int main(int argc, char *argv[]) {
   std::vector<EXPR *> in = {input};
   auto x = net->forward(in);
   x[0]->printDot();
+
+  Export ex;
+  ex.MakeMs(x[0]);
   return 0;
 }
