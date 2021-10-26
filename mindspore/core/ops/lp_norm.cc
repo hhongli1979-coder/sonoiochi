@@ -41,7 +41,8 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto axis = GetValue<std::vector<int64_t>>(primitive->GetAttr("axis"));
   auto keep_dims = GetValue<bool>(primitive->GetAttr("keep_dims"));
  
-  CheckAndConvertUtils::CheckInRange("axis size", static_cast<int>(axis.size()), kIncludeLeft, {1, input_rank}, prim_name);
+  CheckAndConvertUtils::CheckInRange("axis size", static_cast<int>(axis.size()), kIncludeLeft, {1, input_rank},
+	                                 prim_name);
   if (static_cast<int>(axis.size()) > 1) {
     for (int64_t i = 0; i < static_cast<int>(axis.size()); i++) {
 	  CheckAndConvertUtils::CheckInRange("axis value", axis[i], kIncludeLeft, {-input_rank, input_rank}, prim_name);
@@ -67,8 +68,7 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
 	  for (std::vector<int64_t>::iterator iter = input_shape.begin(); iter != input_shape.end(); iter++) {
 	    if (*iter == (static_cast<int>(axis.size()) + 1)) {
 		  iter = input_shape.erase(iter);
-		  auto temp = iter - 1;
-		  iter = temp;
+		  iter -= 1;
 		}
 	  }
 	}
@@ -82,7 +82,7 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
 	  input_shape[axis[0]] = 1;
 	}
   }
-return std::make_shared<abstract::Shape>(input_shape);
+  return std::make_shared<abstract::Shape>(input_shape);
 }
 
 TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
@@ -91,7 +91,7 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
   }
   auto infer_type = input_args[0]->BuildType();
   MS_EXCEPTION_IF_NULL(infer_type);
-  const std::set<TypePtr> valid_types = { kFloat16, kFloat32 };
+  const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
   return CheckAndConvertUtils::CheckTensorTypeValid("input", infer_type, valid_types, prim->name());
 }
 }  // namespace
