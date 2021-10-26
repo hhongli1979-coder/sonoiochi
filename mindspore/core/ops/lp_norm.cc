@@ -18,7 +18,7 @@
 #include <string>
 #include <vector>
 #include <algorithm>
-
+#include <set>
 #include "ops/lp_norm.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
@@ -28,83 +28,78 @@ namespace mindspore {
 namespace ops {
 namespace {
 abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-	MS_EXCEPTION_IF_NULL(primitive);
-	auto prim_name = primitive->name();
-	const int64_t input_num = 1;
-	(void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, input_num, prim_name);
-	for (const auto &item : input_args) {
-		MS_EXCEPTION_IF_NULL(item);
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto prim_name = primitive->name();
+  const int64_t input_num = 1;
+  (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, input_num,
+                                           prim_name);
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+  auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
+  auto input_rank = SizeToLong(input_shape.size());
+  auto axis = GetValue<std::vector<int64_t>>(primitive->GetAttr("axis"));
+  auto keep_dims = GetValue<bool>(primitive->GetAttr("keep_dims"));
+ 
+  CheckAndConvertUtils::CheckInRange("axis size", static_cast<int>(axis.size()), kIncludeLeft, {1, input_rank}, prim_name);
+  if (static_cast<int>(axis.size()) > 1) {
+    for (int64_t i = 0; i < static_cast<int>(axis.size()); i++) {
+	  CheckAndConvertUtils::CheckInRange("axis value", axis[i], kIncludeLeft, {-input_rank, input_rank}, prim_name);
+	  if (axis[i] < 0) {
+        axis[i] += input_rank;
+      }
 	}
-	auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
-	auto input_rank = SizeToLong(input_shape.size());
-	auto axis = GetValue<std::vector<int64_t>>(primitive->GetAttr("axis"));
-	auto keep_dims = GetValue<bool>(primitive->GetAttr("keep_dims"));
-	CheckAndConvertUtils::CheckInRange("axis size", int(axis.size()), kIncludeLeft, { 1,input_rank }, prim_name);
-	if (int(axis.size()) > 1) {
-		for (int64_t i = 0; i < int(axis.size()); i++) {
-			CheckAndConvertUtils::CheckInRange("axis value", axis[i], kIncludeLeft, { -input_rank, input_rank }, prim_name);
-			if (axis[i] < 0) {
-				axis[i] += input_rank;
-			}
-		}
-		for (int64_t i = 0; i < int(axis.size()); i++) {
-			auto temp = axis;
-			auto idx = std::find(temp.begin(), temp.end(), axis[i]);
-			(void)temp.erase(idx);
-			auto re_idx = std::find(temp.begin(), temp.end(), axis[i]);
-			if (re_idx != temp.end()) {
-				MS_EXCEPTION(ValueError) << "Expected axis to be different";
-			}
-			if (keep_dims == false) {
-				input_shape[axis[i]] = int(axis.size()) + 1;
-			}
-			else
-			{
-				input_shape[axis[i]] = 1;
-			}
-		}
-		if (keep_dims == false) {
-			for (std::vector<int64_t>::iterator iter = input_shape.begin(); iter != input_shape.end(); iter++) {
-				if (*iter == (int(axis.size()) + 1)) {
-					iter = input_shape.erase(iter);
-					iter--;
-				}
-			}
-		}
+	for (int64_t i = 0; i < static_cast<int>(axis.size()); i++) {
+	  auto temp = axis;
+	  auto idx = std::find(temp.begin(), temp.end(), axis[i]);
+	  (void)temp.erase(idx);
+	  auto re_idx = std::find(temp.begin(), temp.end(), axis[i]);
+	  if (re_idx != temp.end()) {
+	    MS_EXCEPTION(ValueError) << "Expected axis to be different";
+	  }
+	  if (keep_dims == false) {
+	    input_shape[axis[i]] = static_cast<int>(axis.size()) + 1;
+      } else {
+	    input_shape[axis[i]] = 1;
+	  }
 	}
-	else
-	{
-		if (axis[0] < 0) {
-			axis[0] += input_rank;
+	if (keep_dims == false) {
+	  for (std::vector<int64_t>::iterator iter = input_shape.begin(); iter != input_shape.end(); iter++) {
+	    if (*iter == (static_cast<int>(axis.size()) + 1)) {
+		  iter = input_shape.erase(iter);
+		  auto temp = iter - 1;
+		  iter = temp;
 		}
-		if (keep_dims == false) {
-			(void)input_shape.erase(input_shape.begin() + axis[0]);
-		}
-		else
-		{
-			input_shape[axis[0]] = 1;
-		}
+	  }
 	}
-
-	return std::make_shared<abstract::Shape>(input_shape);
+  } else {
+	if (axis[0] < 0) {
+	  axis[0] += input_rank;
+	}
+	if (keep_dims == false) {
+	  (void)input_shape.erase(input_shape.begin() + axis[0]);
+	} else {
+	  input_shape[axis[0]] = 1;
+	}
+  }
+return std::make_shared<abstract::Shape>(input_shape);
 }
-
 
 TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-	for (const auto &item : input_args) {
-		MS_EXCEPTION_IF_NULL(item);
-	}
-	auto infer_type = input_args[0]->BuildType();
-	MS_EXCEPTION_IF_NULL(infer_type);
-	const std::set<TypePtr> valid_types = { kFloat16, kFloat32 };
-	return CheckAndConvertUtils::CheckTensorTypeValid("input", infer_type, valid_types, prim->name());
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+  auto infer_type = input_args[0]->BuildType();
+  MS_EXCEPTION_IF_NULL(infer_type);
+  const std::set<TypePtr> valid_types = { kFloat16, kFloat32 };
+  return CheckAndConvertUtils::CheckTensorTypeValid("input", infer_type, valid_types, prim->name());
 }
-} // namespace
+}  // namespace
 AbstractBasePtr LpNormInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-	const std::vector<AbstractBasePtr> &input_args) {
-	MS_EXCEPTION_IF_NULL(primitive);
-	return abstract::MakeAbstract(InferShape(primitive, input_args), InferType(primitive, input_args));
+  const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  return abstract::MakeAbstract(InferShape(primitive, input_args), InferType(primitive, input_args));
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(LpNorm, prim::kPrimLpNorm, LpNormInfer, nullptr, true);
-} // namespace ops
-} // namespace mindspore
+}  // namespace ops
+}  // namespace mindspore
