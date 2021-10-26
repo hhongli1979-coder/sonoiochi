@@ -2958,7 +2958,7 @@ class Mod(_MathBinaryOp):
         return None
 
 
-class Floor(PrimitiveWithInfer):
+class Floor(Primitive):
     r"""
     Rounds a tensor down to the closest integer element-wise.
 
@@ -2967,14 +2967,14 @@ class Floor(PrimitiveWithInfer):
         out_i = \lfloor x_i \rfloor
 
     Inputs:
-        - **x** (Tensor) - The input tensor. Its element data type must be float.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
+        - **x** (Tensor) - The input tensor. Its element data type must be float16 or float32.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
 
     Outputs:
         Tensor, has the same shape as `x`.
 
     Raises:
-        TypeError: If dtype of `x` is not float.
+        TypeError: If dtype of `x` is not float16 or float32.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -2991,13 +2991,6 @@ class Floor(PrimitiveWithInfer):
     def __init__(self):
         """Initialize Floor."""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
-
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid("x", x_dtype, mstype.float_type, self.name)
-        return x_dtype
 
 
 class FloorMod(_MathBinaryOp):
@@ -3775,14 +3768,6 @@ class Less(_LogicBinaryOp):
         [False False True]
     """
 
-    def infer_value(self, x, y):
-        if x is not None and y is not None:
-            x = x.asnumpy()
-            y = y.asnumpy()
-            out = np.array(np.less(x, y))
-            return Tensor(out)
-        return None
-
 
 class LessEqual(_LogicBinaryOp):
     r"""
@@ -3825,14 +3810,6 @@ class LessEqual(_LogicBinaryOp):
         >>> print(output)
         [ True False  True]
     """
-
-    def infer_value(self, x, y):
-        if x is not None and y is not None:
-            x = x.asnumpy()
-            y = y.asnumpy()
-            out = np.array(np.less_equal(x, y))
-            return Tensor(out)
-        return None
 
 
 class LogicalNot(PrimitiveWithInfer):
@@ -4433,7 +4410,7 @@ class Asin(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - The shape of tensor is
-           :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
 
     Outputs:
         Tensor, has the same shape as `x`.

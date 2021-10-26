@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,19 +14,17 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_NPU_NPU_GRAPH_UTILS_H_
-#define MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_NPU_NPU_GRAPH_UTILS_H_
+#include "backend/kernel_compiler/gpu/math/trsm_solve_gpu_kernel.h"
 
-#include <vector>
-#include "include/ms_tensor.h"
-#include "src/delegate/npu/op/npu_op.h"
 namespace mindspore {
-class NPUGraphUtils {
- public:
-  static std::vector<mindspore::MSTensor> GetGraphInTensors(std::vector<NPUOp *> ops);
-
-  static std::vector<mindspore::MSTensor> GetGraphOutTensors(std::vector<NPUOp *> ops);
-};
+namespace kernel {
+MS_REG_GPU_KERNEL_ONE(
+  SolveTriangular,
+  KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+  TrsmGpuKernel, float)
+MS_REG_GPU_KERNEL_ONE(
+  SolveTriangular,
+  KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+  TrsmGpuKernel, double)
+}  // namespace kernel
 }  // namespace mindspore
-
-#endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_NPU_NPU_GRAPH_UTILS_H_

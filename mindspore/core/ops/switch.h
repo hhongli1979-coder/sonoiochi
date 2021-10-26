@@ -33,9 +33,6 @@ class MS_CORE_API Switch : public PrimitiveC {
   ~Switch() = default;
 
   MS_DECLARE_PARENT(Switch, PrimitiveC);
-
-  /// \brief Method to init the op's attributes.
-  void Init() {}
 };
 }  // namespace ops
 }  // namespace mindspore

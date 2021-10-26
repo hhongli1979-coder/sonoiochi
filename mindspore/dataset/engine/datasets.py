@@ -634,7 +634,7 @@ class Dataset:
         """
         dataset = None
         if not hasattr(func, '__call__'):
-            logger.error("func must be a function.")
+            logger.critical("func must be a function.")
             raise TypeError("func must be a function.")
 
         for row_data in self.create_tuple_iterator(output_numpy=True):
@@ -644,7 +644,7 @@ class Dataset:
                 dataset += func(row_data)
 
         if not isinstance(dataset, Dataset):
-            logger.error("flat_map must return a Dataset object.")
+            logger.critical("flat_map must return a Dataset object.")
             raise TypeError("flat_map must return a Dataset object.")
         return dataset
 
@@ -1221,18 +1221,12 @@ class Dataset:
         Examples:
             >>> from mindspore.dataset.text import SentencePieceModel
             >>>
-            >>> def gen_corpus():
-            ...     # key: word, value: number of occurrences, reason for using letters is so their order is apparent
-            ...     corpus = {"Z": 4, "Y": 4, "X": 4, "W": 3, "U": 3, "V": 2, "T": 1}
-            ...     for k, v in corpus.items():
-            ...         yield (np.array([k] * v, dtype='S'),)
-            >>> column_names = ["column1","column2","column3"]
-            >>> dataset = ds.GeneratorDataset(gen_corpus, column_names)
-            >>> dataset = dataset.build_sentencepiece_vocab(columns=["column3", "column1", "column2"],
-            ...                                             vocab_size=5000,
-            ...                                             character_coverage=0.9995,
-            ...                                             model_type=SentencePieceModel.UNIGRAM,
-            ...                                             params={})
+            >>> # DE_C_INTER_SENTENCEPIECE_MODE is a mapping dict
+            >>> from mindspore.dataset.text.utils import DE_C_INTER_SENTENCEPIECE_MODE
+            >>> dataset = ds.TextFileDataset("/path/to/sentence/piece/vocab/file", shuffle=False)
+            >>> dataset = dataset.build_sentencepiece_vocab(["text"], 5000, 0.9995,
+            ...                                             DE_C_INTER_SENTENCEPIECE_MODE[SentencePieceModel.UNIGRAM],
+            ...                                             {})
         """
         vocab = cde.SentencePieceVocab()
 
@@ -2568,8 +2562,8 @@ def _watch_dog(eot, pids):
                 wait_pid()
             ## multiprocessing.queue may hang in .get() forever when put() process was killed.
             ## We have to exit main process otherwise main process will hang.
-            logger.exception("The subprocess of dataset may exit unexpected or be killed, "
-                             "main process will exit.")
+            logger.critical("The subprocess of dataset may exit unexpected or be killed, "
+                            "main process will exit.")
             os.kill(os.getpid(), signal.SIGTERM)
 
 
@@ -2742,7 +2736,7 @@ class _ExceptHookHandler:
         sys.excepthook = self.__handler_exception
 
     def __handler_exception(self, ex_type, value, tb):
-        logger.exception("Uncaught exception: ", exc_info=(ex_type, value, tb))
+        logger.critical("Uncaught exception: ", exc_info=(ex_type, value, tb))
         _mp_pool_exit_preprocess()
 
 
@@ -4344,7 +4338,7 @@ def _check_shm_usage(num_worker, queue_size, max_rowsize, num_queues=1):
                     "Recommend to set_enable_shared_mem to False, reduce max_rowsize or reduce num_parallel_workers."
                     .format(shm_estimate_usage, shm_available))
         except FileNotFoundError:
-            logger.warning("Expected /dev/shm to exist.")
+            raise RuntimeError("Expected /dev/shm to exist.")
 
 
 def _convert_row(row):
@@ -7638,15 +7632,15 @@ class CityscapesDataset(MappableDataset):
         >>>
         >>> # 1) Get all samples from Cityscapes dataset in sequence
         >>> dataset = ds.CityscapesDataset(dataset_dir=cityscapes_dataset_dir, task="instance", quality_mode="fine",
-        >>>                                usage="train", shuffle=False, num_parallel_workers=1)
+        ...                                usage="train", shuffle=False, num_parallel_workers=1)
         >>>
         >>> # 2) Randomly select 350 samples from Cityscapes dataset
         >>> dataset = ds.CityscapesDataset(dataset_dir=cityscapes_dataset_dir, num_samples=350, shuffle=True,
-        >>>                                num_parallel_workers=1)
+        ...                                num_parallel_workers=1)
         >>>
         >>> # 3) Get samples from Cityscapes dataset for shard 0 in a 2-way distributed training
         >>> dataset = ds.CityscapesDataset(dataset_dir=cityscapes_dataset_dir, num_shards=2, shard_id=0,
-        >>>                                num_parallel_workers=1)
+        ...                                num_parallel_workers=1)
         >>>
         >>> # In Cityscapes dataset, each dictionary has keys "image" and "task"
 
@@ -7812,15 +7806,15 @@ class DIV2KDataset(MappableDataset):
         >>>
         >>> # 1) Get all samples from DIV2K dataset in sequence
         >>> dataset = ds.DIV2KDataset(dataset_dir=div2k_dataset_dir, usage="train", scale=2, downgrade="bicubic",
-        >>>                           shuffle=False)
+        ...                           shuffle=False)
         >>>
         >>> # 2) Randomly select 350 samples from DIV2K dataset
         >>> dataset = ds.DIV2KDataset(dataset_dir=div2k_dataset_dir, usage="train", scale=2, downgrade="bicubic",
-        >>>                           num_samples=350, shuffle=True)
+        ...                           num_samples=350, shuffle=True)
         >>>
         >>> # 3) Get samples from DIV2K dataset for shard 0 in a 2-way distributed training
         >>> dataset = ds.DIV2KDataset(dataset_dir=div2k_dataset_dir, usage="train", scale=2, downgrade="bicubic",
-        >>>                           num_shards=2, shard_id=0)
+        ...                           num_shards=2, shard_id=0)
         >>>
         >>> # In DIV2K dataset, each dictionary has keys "hr_image" and "lr_image"
 

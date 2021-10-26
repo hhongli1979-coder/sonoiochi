@@ -179,6 +179,7 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const converter::
   fusion_pm->AddPass(std::make_shared<opt::ConvScaleFusion>(config->fmk));
   fusion_pm->AddPass(std::make_shared<opt::TfNormFusion>());
   fusion_pm->AddPass(std::make_shared<opt::OnnxLayerNormFusion>());
+  fusion_pm->AddPass(std::make_shared<opt::OnnxLayerNormFusion2>());
   fusion_pm->AddPass(std::make_shared<opt::BatchMatMulFusion>());
   fusion_pm->AddPass(std::make_shared<opt::SigmoidMulFusion>());
   fusion_pm->AddPass(std::make_shared<opt::ConvActivationFusion>());
@@ -514,6 +515,10 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph, con
     return nullptr;
   }
 
+  if (!config->pluginsPath.empty() && config->commonQuantParam.quant_type != schema::QuantType_QUANT_NONE) {
+    MS_LOG(ERROR) << "Unsupported external extension with quantization.";
+    return nullptr;
+  }
   status = DoQuantize(old_graph, config);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Do Quantize failed.";

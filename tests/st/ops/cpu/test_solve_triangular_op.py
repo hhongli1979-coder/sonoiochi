@@ -14,7 +14,7 @@
 # ============================================================================
 """test for SolveTriangular"""
 
-from typing import Generic
+
 import pytest
 import numpy as np
 from scipy.linalg import solve_triangular
@@ -65,6 +65,8 @@ def mind_solve(a, b, trans="N", lower=False, unit_diagonal=False,
 
 def match(a, b, lower, trans):
     sci_x = solve_triangular(a, b, lower=lower, trans=trans)
+    if context.get_context("device_target") == "GPU":
+        a = a.T
     mind_x = mind_solve(Tensor(a), Tensor(
         b), lower=lower, trans=trans).asnumpy()
 
@@ -81,7 +83,7 @@ def match(a, b, lower, trans):
 @pytest.mark.parametrize('trans', ["N", "T"])
 @pytest.mark.parametrize('dtype', [np.float32, np.float64])
 @pytest.mark.parametrize('lower', [False, True])
-def test_2D(n: int, dtype: Generic, lower: bool, trans: str):
+def test_2D(n: int, dtype, lower: bool, trans: str):
     """
     Feature: ALL TO ALL
     Description:  test cases for [N x N] X [N X 1]
@@ -100,7 +102,7 @@ def test_2D(n: int, dtype: Generic, lower: bool, trans: str):
 @pytest.mark.parametrize('trans', ["N", "T"])
 @pytest.mark.parametrize('dtype', [np.float32, np.float64])
 @pytest.mark.parametrize('lower', [False, True])
-def test_1D(n: int, dtype: Generic, lower: bool, trans: str):
+def test_1D(n: int, dtype, lower: bool, trans: str):
     """
     Feature: ALL TO ALL
     Description: test cases for [N x N] X [N]
