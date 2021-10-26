@@ -187,7 +187,7 @@ class Queue {
     while (head_ < tail_) {
       T temp;
       RETURN_IF_NOT_OK(this->PopFrontWhileHoldingLock(&temp, false));
-      RETURN_IF_NOT_OK(this->AddExtraArr(&temp, false));
+      RETURN_IF_NOT_OK(this->AddExtraArr(temp));
     }
     this->ResetQue();
     RETURN_IF_NOT_OK(arr_.allocate(new_capacity));
