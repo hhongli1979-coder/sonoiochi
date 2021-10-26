@@ -19,4 +19,6 @@
 #include "runtime/device/gpu/cuda_common.h"
 template <typename T>
 void Fill(const size_t &m, const size_t &n, const T *input, T *output, cudaStream_t stream);
+template <typename T>
+void FillDevbyDev(const size_t &size, T *output, const T *value, cudaStream_t stream);
 #endif  // MINDSPORE_CCSRC_KERNEL_GPU_CUDA_IMPL_FILL_H_

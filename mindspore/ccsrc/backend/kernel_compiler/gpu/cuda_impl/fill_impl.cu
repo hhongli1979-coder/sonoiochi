@@ -33,3 +33,20 @@ void Fill(const size_t &m, const size_t &n, const T *input, T *output, cudaStrea
 template void Fill<float>(const size_t &m, const size_t &n, const float *input, float *output, cudaStream_t stream);
 template void Fill<half>(const size_t &m, const size_t &n, const half *input, half *output, cudaStream_t stream);
 template void Fill<double>(const size_t &m, const size_t &n, const double *input, double *output, cudaStream_t stream);
+
+template <typename T>
+__global__ void FillDevbyDevKernel(const size_t &size, T *output, const T *value) {
+  for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < size; pos += blockDim.x * gridDim.x) {
+    output[pos] = value[0];
+  }
+}
+
+template <typename T>
+void FillDevbyDev(const size_t &size, T *output, const T *value, cudaStream_t stream) {
+  FillDevbyDevKernel<<<(size + 255) / 256, 256, 0, stream>>>(size, output, value);
+}
+
+template void FillDevbyDev<double>(const size_t &size, double *output, const double *value, cudaStream_t stream);
+template void FillDevbyDev<int>(const size_t &size, int *output, const int *value, cudaStream_t stream);
+template void FillDevbyDev<int64_t>(const size_t &size, int64_t *output, const int64_t *value, cudaStream_t stream);
+template void FillDevbyDev<float>(const size_t &size, float *output, const float *value, cudaStream_t stream);
