@@ -12,12 +12,17 @@ TEST_SUMMARY: test operator ApplyAdadelta, input_shape=(3, 3)
 '''
 
 
-def test_apply():
-    fact = ApplyRMSPropFactory(var_shape=(3, 3), mean_square_shape=(3, 3), moment_shape=(3, 3),grad_shape=(1,3),use_locking=False,
+def test_apply_shape_3x3():
+    s = (3,3)
+    fact = ApplyRMSPropFactory(var_shape=s, mean_square_shape=s, moment_shape=s,grad_shape=s,use_locking=False,
                                 lr=0.001, decay=0.1, momentum=0.1, epsilon=0.1)
     fact.forward_cmp()
 
-
+def test_apply_shape_16x16():
+    s = (16,16)
+    fact = ApplyRMSPropFactory(var_shape=s, mean_square_shape=s, moment_shape=s,grad_shape=s,use_locking=False,
+                                lr=0.001, decay=0.1, momentum=0.1, epsilon=0.1)
+    fact.forward_cmp()
 '''
 TEST_SUMMARY: test operator ApplyAdadelta, input_shape=(16, 1024)
 '''

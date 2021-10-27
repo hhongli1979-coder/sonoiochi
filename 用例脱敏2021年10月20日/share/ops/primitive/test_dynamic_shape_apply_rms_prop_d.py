@@ -15,10 +15,10 @@ tf.compat.v1.disable_eager_execution()
 class MyApplyRMSProp(Cell):
     def __init__(self,var_shape,var_dtype,mean_square_shape,mean_square_dtype,moment_shape,moment_dtype,grad_shape,grad_dtype,use_locking):
         super().__init__()
-        self.var = Tensor(np.ones(var_shape),dtype=var_dtype)
-        self.mean_square = Tensor(np.ones(mean_square_shape),dtype=mean_square_dtype)
-        self.moment = Tensor(np.ones(moment_shape),dtype=moment_dtype)
-        self.grad = Tensor(np.ones(grad_shape),dtype=grad_dtype)
+        self.var = Parameter(initializer(1, var_shape, var_dtype), name="var")
+        self.mean_square = Parameter(initializer(1, mean_square_shape, mean_square_dtype), name="ms")
+        self.moment = Parameter(initializer(1, moment_shape, moment_dtype), name="mom")
+        self.grad = Parameter(initializer(1, grad_shape, grad_dtype), name="grad")
         # self.var = Parameter(initializer(1, var_shape, var_dtype), name="var")
         # self.mean_square = Parameter(initializer(1, mean_square_shape, mean_square_dtype), name="mean_square")
         # self.moment = Parameter(initializer(1, moment_shape, moment_dtype), name="moment")
@@ -49,7 +49,7 @@ class ApplyRMSPropFactory(OpsFactory):
         self.var = tf.Variable(tf.ones(self.var_shape),dtype=dtype1)
         self.mean_square = tf.Variable(tf.ones(self.mean_square_shape),dtype=dtype2)
         self.moment = tf.Variable(tf.ones(self.moment_shape),dtype=dtype3)
-        self.grad = tf.constant(tf.ones(self.grad_shape),dtype=dtype4)
+        self.grad = tf.constant(np.ones(self.grad_shape),dtype=dtype4)
 
         # self.var_np = np.ones(var_shape).astype(dtype1)
         # self.mean_square_np = np.random.randint(1, 3, size=mean_square_shape).astype(dtype2) * 0.1
@@ -62,7 +62,6 @@ class ApplyRMSPropFactory(OpsFactory):
         self.use_locking = use_locking
 
     def forward_mindspore_impl(self):
-        grad_me = Tensor(self.grad_np, self.grad_dtype)
         ApplyRNSProp = MyApplyRMSProp(self.var_shape,self.var_dtype,
                                         self.mean_square_shape,self.mean_square_dtype,
                                         self.moment_shape,self.moment_dtype,
