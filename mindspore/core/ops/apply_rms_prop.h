@@ -22,23 +22,23 @@
 
 namespace mindspore{
 namespace ops{
-constexpr auto KNameApplyRmsPropD = "ApplyRmsPropD";
-class ApplyRmsPropD : public PrimitiveC
+constexpr auto KNameApplyRMSProp = "ApplyRMSProp";
+class ApplyRMSProp : public PrimitiveC
 {
 public:
-    ApplyRmsPropD() : PrimitiveC(KNameApplyRmsPropD){
+    ApplyRMSProp() : PrimitiveC(KNameApplyRMSProp){
         InitIOName({"var", "mean_square", "moment", "learning_rate", "grad","rho","momentum","epsilon"}
         ,{"output"});
     }
-    ~ApplyRmsPropD() = default;
-    MS_DECLARE_PARENT(ApplyRmsPropD, PrimitiveC);
+    ~ApplyRMSProp() = default;
+    MS_DECLARE_PARENT(ApplyRMSProp, PrimitiveC);
 
 };
 
-AbstractBasePtr ApplyRmsPropDInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+AbstractBasePtr ApplyRMSPropInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                    const std::vector<AbstractBasePtr> &input_args);
 
-using PrimApplyRmsPropDPtr = std::shared_ptr<ApplyRmsPropD>;
+using PrimApplyRMSPropPtr = std::shared_ptr<ApplyRMSProp>;
  
 
 }

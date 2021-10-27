@@ -20,10 +20,10 @@ class MyApplyRmsPropD(Cell):
         self.moment = Parameter(initializer(1, moment_shape, moment_dtype), name="moment")
         self.grad = Parameter(initializer(1, grad_shape,grad_dtype), name="grad")
         self.use_locking = use_locking
-        self.ApplyRMSPropD = op.ApplyRMSPropD(use_locking)
+        self.ApplyRMSProp = op.ApplyRMSProp(use_locking)
     def construct(self, lr,decay,momentum,epsilon):
 
-        return self.ApplyRMSPropD(self.var,self.mean_square,self.moment,lr,self.grad,decay,momentum,epsilon)
+        return self.ApplyRMSProp(self.var,self.mean_square,self.moment,lr,self.grad,decay,momentum,epsilon)
 
 
 

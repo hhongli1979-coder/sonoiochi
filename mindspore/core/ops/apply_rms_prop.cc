@@ -19,7 +19,7 @@
 #include <vector>
 #include <string>
 
-#include "ops/apply_rms_prop_d.h"
+#include "ops/apply_rms_prop.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 namespace mindspore{
@@ -132,7 +132,7 @@ namespace mindspore{
             return nullptr;
         }
 
-        AbstractBasePtr ApplyRmsPropDInfer(const abstract::AnalysisEnginePtr &, const
+        AbstractBasePtr ApplyRMSPropInfer(const abstract::AnalysisEnginePtr &, const
             PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
                 auto typelist = InferType(primitive,input_args);
                 auto shapelist = InferShape(primitive, input_args)->shape();
@@ -147,7 +147,7 @@ namespace mindspore{
                 return std::make_shared<abstract::AbstractTuple>(v);
         }
 
-        REGISTER_PRIMITIVE_EVAL_IMPL(ApplyRmsPropD,prim::kPrimApplyRmsPropD,ApplyRmsPropDInfer,nullptr,true);
+        REGISTER_PRIMITIVE_EVAL_IMPL(ApplyRMSProp,prim::kPrimApplyRMSProp,ApplyRMSPropInfer,nullptr,true);
 
     }
 

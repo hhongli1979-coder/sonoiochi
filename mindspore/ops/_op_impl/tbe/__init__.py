@@ -428,4 +428,5 @@ from .new_im2col import _new_im2col_tbe
 from .non_zero_ds import _non_zero_ds_tbe
 from .trunc import _trunc_tbe
 from .extract_volume_patches import _extract_volume_patches_tbe
-from .apply_rms_prop_d_ds import _apply_rms_prop_d_ds_tbe
+from .apply_rms_prop import _apply_rms_prop_tbe
+from .apply_rms_prop_ds import _apply_rms_prop_ds_tbe

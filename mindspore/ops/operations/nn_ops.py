@@ -3137,7 +3137,7 @@ class SGD(PrimitiveWithCheck):
                   (parameters_dtype, gradient_dtype, learning_rate_dtype, accum_dtype, momentum_dtype, stat_dtype)))
 
 
-class ApplyRMSPropD(Primitive):
+class ApplyRMSProp(Primitive):
     r"""
     Optimizer that implements the Root Mean Square prop(RMSProp) algorithm.
     Please refer to the usage in source code of :class:`nn.RMSProp`.
@@ -3212,22 +3212,22 @@ class ApplyRMSPropD(Primitive):
         [[0.990005  0.990005]
          [0.990005  0.990005]]
     """
-    # __mindspore_signature__ = (
-    #     sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
-    #     sig.make_sig('mean_square', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T1),
-    #     sig.make_sig('moment', sig.sig_rw.RW_WRITE,dtype=sig.sig_dtype.T2),
-    #     sig.make_sig('learning_rate', dtype=sig.sig_dtype.T),
-    #     sig.make_sig('grad', dtype=sig.sig_dtype.T),
-    #     sig.make_sig('rho', dtype=sig.sig_dtype.T),
-    #     sig.make_sig('momentum', dtype=sig.sig_dtype.T),
-    #     sig.make_sig('epsilon', dtype=sig.sig_dtype.T)
-    # )
+    __mindspore_signature__ = (
+        sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('ms', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T1),
+        sig.make_sig('mom', sig.sig_rw.RW_WRITE,dtype=sig.sig_dtype.T2),
+        sig.make_sig('lr', dtype=sig.sig_dtype.T),
+        sig.make_sig('grad', dtype=sig.sig_dtype.T),
+        sig.make_sig('epsilon', dtype=sig.sig_dtype.T),
+        sig.make_sig('momentum', dtype=sig.sig_dtype.T),
+        sig.make_sig('rho', dtype=sig.sig_dtype.T)
+    )
     @prim_attr_register
-    def __init__(self, use_locking=False):
+    def __init__(self):
         """Initialize ApplyRMSProp."""
-        self.use_locking = validator.check_value_type("use_locking", use_locking, [bool], self.name)
-        self.init_prim_io_names(inputs=['var', 'mean_square', 'moment', 'learning_rate', 'grad',
-                                        'rho', 'momentum', 'epsilon'], outputs=['var','mean_square','moment'])
+        # self.use_locking = validator.check_value_type("use_locking", use_locking, [bool], self.name)
+        self.init_prim_io_names(inputs=['var', 'ms', 'mom', 'lr', 'grad','epsilon','momentum',
+                                        'rho'], outputs=['var','ms','moment'])
         self.add_prim_attr('side_effect_mem', True)
 
     # def infer_shape(self, var_shape, mean_square_shape, moment_shape, learning_rate_shape, grad_shape, decay_shape,

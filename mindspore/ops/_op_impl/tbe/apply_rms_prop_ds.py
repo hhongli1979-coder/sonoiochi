@@ -19,22 +19,22 @@ from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
 apply_rms_prop_op_info = TBERegOp("ApplyRMSProp") \
     .fusion_type("OPAQUE") \
     .async_flag(False) \
-    .binfile_name("ApplyRMSPropD.so") \
+    .binfile_name("apply_rms_prop.so") \
     .compute_cost(10) \
-    .kernel_name("ApplyRMSPropD") \
+    .kernel_name("apply_rms_prop_d") \
     .partial_flag(True) \
     .dynamic_shape(True) \
     .attr("rho", "required", "float", "all") \
     .attr("momentum", "required", "float", "all") \
     .attr("epsilon", "required", "float", "all") \
     .input(0, "var", False, "required", "all") \
-    .input(1, "mean_square", False, "required", "all") \
-    .input(2, "moment", False, "required", "all") \
-    .input(3, "learning_rate", False, "required", "all") \
+    .input(1, "ms", False, "required", "all") \
+    .input(2, "mom", False, "required", "all") \
+    .input(3, "lr", False, "required", "all") \
     .input(4, "grad", False, "required", "all") \
     .output(0, "var", False, "required", "all") \
-    .output(1, "mean_square", False, "required", "all") \
-    .output(2, "moment", False, "required", "all") \
+    .output(1, "ms", False, "required", "all") \
+    .output(2, "mom", False, "required", "all") \
     .dtype_format(DataType.F32_FracZ, DataType.F32_FracZ, DataType.F32_FracZ, DataType.F32_Default,
                   DataType.F32_FracZ, DataType.F32_FracZ, DataType.F32_FracZ, DataType.F32_FracZ) \
     .dtype_format(DataType.F32_C1HWNCoC0, DataType.F32_C1HWNCoC0, DataType.F32_C1HWNCoC0, DataType.F32_Default,
@@ -47,6 +47,6 @@ apply_rms_prop_op_info = TBERegOp("ApplyRMSProp") \
 
 
 @op_info_register(apply_rms_prop_op_info)
-def _apply_rms_prop_d_ds_tbe():
+def _apply_rms_prop_ds_tbe():
     """ApplyRMSProp TBE register"""
     return
