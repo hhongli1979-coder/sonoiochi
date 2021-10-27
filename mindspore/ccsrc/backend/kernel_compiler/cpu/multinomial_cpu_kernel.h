@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_TILE_CPU_KERNEL_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_TILE_CPU_KERNEL_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_MULTINOMIAL_CPU_KERNEL_H_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_MULTINOMIAL_CPU_KERNEL_H_
 #include <memory>
 #include <unordered_map>
 #include <vector>
@@ -25,6 +25,7 @@
 
 namespace mindspore {
 namespace kernel {
+constexpr size_t TWO_DIMENSIONAL = 2;
 class MultinomialCpuKernel : public CPUKernel {
  public:
   MultinomialCpuKernel() = default;
@@ -47,4 +48,4 @@ MS_REG_CPU_KERNEL(
   MultinomialCpuKernel)
 }  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_TILE_CPU_KERNEL_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_MULTINOMIAL_CPU_KERNEL_H_

@@ -28,17 +28,20 @@ namespace mindspore {
 namespace ops {
 namespace {
 std::vector<int64_t> GetOutputMaskShape(const std::vector<int64_t> &input_shape, const std::shared_ptr<Type> &x_dtype) {
+  const size_t input_dim = 4;
+  const int64_t int8_size = 32;
+  const int64_t other_size = 16;
   std::vector<int64_t> mask_shape;
-  if (input_shape.size() != 4) {
+  if (input_shape.size() != input_dim) {
     MS_EXCEPTION(ValueError) << "The `input_x` should be a 4-D tensor,but got a " + std::to_string(input_shape.size()) +
                                   "-D tensor whose shape is " + std::to_string(input_shape.size());
   }
   for (size_t i = 0; i < input_shape.size(); i++) {
     if (i == 1) {
       if (x_dtype == kUInt8 || x_dtype == kInt8) {
-        mask_shape.push_back(UlongToLong(ceil((input_shape[1] + 31) / 32)));
+        mask_shape.push_back(UlongToLong(ceil((input_shape[1] + int8_size - 1) / int8_size)));
       } else {
-        mask_shape.push_back(UlongToLong(ceil((input_shape[1] + 15) / 16)));
+        mask_shape.push_back(UlongToLong(ceil((input_shape[1] + other_size - 1) / other_size)));
       }
     } else {
       mask_shape.push_back(input_shape[i]);

@@ -43,6 +43,7 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto max_shape = shape_map[kMaxShape];
   const int64_t x_min_rank = 2;
   const int64_t x_max_rank = 5;
+  const size_t input_count = 5;
   CheckAndConvertUtils::CheckInRange("dims of input_x", input_shape.size(), kIncludeBoth, {x_min_rank, x_max_rank},
                                      prim_name);
   auto bias_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
@@ -57,7 +58,7 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   auto is_ascend = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
-  if (data_format == Format::NCDHW && input_shape.size() != 5 && is_ascend) {
+  if (data_format == Format::NCDHW && input_shape.size() != input_count && is_ascend) {
     MS_EXCEPTION(ValueError) << "NCDHW format only support 5-dims input in Ascend target.";
   }
   auto x_channel = data_format == Format::NHWC ? input_shape[input_shape.size() - 1] : input_shape[1];
