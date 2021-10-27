@@ -88,7 +88,7 @@ namespace mindspore{
         }
         Tuple InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
             auto prim_name = prim->name();
-            (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, 6, prim_name);
+            (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kGreaterEqual, 6, prim_name);
             for (const auto &item : input_args) {
                 MS_EXCEPTION_IF_NULL(item);
             }

@@ -20,7 +20,7 @@ class MyApplyRMSProp(Cell):
         self.moment = Parameter(initializer(1, moment_shape, moment_dtype), name="moment")
         self.grad = Parameter(initializer(1, grad_shape,grad_dtype), name="grad")
         self.use_locking = use_locking
-        self.ApplyRMSProp = op.ApplyRMSProp(use_locking)
+        self.ApplyRMSProp = op.ApplyRMSProp()
     def construct(self, lr,decay,momentum,epsilon):
 
         return self.ApplyRMSProp(self.var,self.mean_square,self.moment,lr,self.grad,decay,momentum,epsilon)
@@ -40,7 +40,7 @@ class ApplyRMSPropFactory(OpsFactory):
         self.var_dtype = pytype_to_dtype(dtype1)
         self.mean_square_dtype = pytype_to_dtype(dtype2)
         self.moment_dtype = pytype_to_dtype(dtype3)
-        self.grad_type = pytype_to_dtype(dtype4)
+        self.grad_dtype = pytype_to_dtype(dtype4)
 
 
         self.var_np = np.ones(var_shape).astype(dtype1)
@@ -55,12 +55,12 @@ class ApplyRMSPropFactory(OpsFactory):
 
     def forward_mindspore_impl(self):
         grad_me = Tensor(self.grad_np, self.grad_dtype)
-        ApplyRMSProp = MyApplyRMSProp(self.var_shape,self.var_dtype,
+        ApplyRNSProp = MyApplyRMSProp(self.var_shape,self.var_dtype,
                                         self.mean_square_shape,self.mean_square_dtype,
                                         self.moment_shape,self.moment_dtype,
-                                        self.grad_shape,self.grad_type,
+                                        self.grad_shape,self.grad_dtype,
                                         self.use_locking)
-        out = ApplyRMSProp(self.lr,self.decay,self.momentum,self.epsilon)
+        out = ApplyRNSProp(self.lr,self.decay,self.momentum,self.epsilon)
 
         return out[0].asnumpy()
 
