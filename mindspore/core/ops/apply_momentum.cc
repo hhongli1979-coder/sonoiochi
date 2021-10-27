@@ -30,8 +30,8 @@ abstract::ShapePtr ApplyMomentumInferShape(const PrimitivePtr &primitive, const 
    MS_EXCEPTION_IF_NULL(item);
   }
   // Infer shape
-  auto v_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
-  auto shape_element = var_shape->cast<abstract::ShapePtr>();
+  auto v_shape = input_args[0]->BuildShape()
+  auto shape_element = v_shape->cast<abstract::ShapePtr>();
   MS_EXCEPTION_IF_NULL(shape_element)
   return shape_element
 }
