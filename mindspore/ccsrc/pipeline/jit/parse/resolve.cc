@@ -111,7 +111,10 @@ AnfNodePtr ResolveParameterObj(const FuncGraphPtr &func_graph, const py::object 
   auto top_func_graph = Parser::GetTopFuncGraph();
   // If the parameter node has been created , return it.
   AnfNodePtr para_node = nullptr;
-  for (auto const &param : top_func_graph->parameters()) {
+  auto &params = top_func_graph->parameters();
+  size_t index_hyper = params.size() - top_func_graph->hyper_param_count();
+  for (; index_hyper < params.size(); index_hyper++) {
+    auto &param = params[index_hyper];
     auto param_node = dyn_cast<Parameter>(param);
     if (param_node != nullptr && param_node->name() == param_name && !param_node->is_top_graph_param()) {
       para_node = param;
