@@ -23,30 +23,42 @@
 #include <unordered_map>
 #include <stack>
 #include "runtime/framework/actor/actor_common.h"
-#include "runtime/framework/actor/abstract_actor.h"
+#include "runtime/framework/actor/control_flow/control_actor.h"
 
 namespace mindspore {
 namespace runtime {
 // Stack actor is used to record those device actors that need additional storage in recursive scenes.
-class StackActor : public MemoryAwareActor {
+// The execution steps of the stack actor:
+// 1. Accept a copy of all direct parameters and push them to the stack
+// 2. Notify gather actor can be executed
+// 3. Receive the output of exit actor
+// 4. send output.
+class StackActor : public ControlActor {
  public:
-  StackActor(const std::string &name, const std::vector<KernelWithIndex> &parameters)
-      : AbstractActor(name, KernelTransformType::kStackActor, nullptr), formal_parameters_(parameters) {
-    device_contexts_.resize(parameters.size());
-  }
+  StackActor(const std::string &name, const AID &memory_manager_aid, const std::vector<KernelWithIndex> &parameters);
   ~StackActor() override = default;
 
-  void Init() override;
+  void CollectRealParameter(std::vector<KernelWithIndex> real_parameters, size_t position,
+                            OpContext<DeviceTensor> *const context) override;
+  // The memory related operation interface.
+  void SendMemoryAllocReq(OpContext<DeviceTensor> *context) override;
+  // The callback after memory alloc finished.
+  void OnMemoryAllocFinish(OpContext<DeviceTensor> *context) override;
 
-  // The stack actor run when receive the real parameter nodes.
-  void CollectRealParameter(const AnfNodePtr &node, size_t index, size_t position,
-                            OpContext<DeviceTensor> *const context);
+ protected:
+  void FetchInputRealParameter(OpContext<DeviceTensor> *const context) override;
+  bool CheckRunningCondition(const OpContext<DeviceTensor> *context) const override;
+  void EraseInput(const OpContext<DeviceTensor> *const context) override;
+  void SendOutput(OpContext<DeviceTensor> *const context) override;
+
+  // Fetch the device address need to be copied.
+  void FetchInputParameterDeviceTensor(OpContext<DeviceTensor> *const context);
+  // Check whether the device address that needs to be copied is received completely.
+  bool CheckCopyCondition(const OpContext<DeviceTensor> *context) const;
 
  private:
   friend class GraphScheduler;
-
-  // Formal parameters record the input front-end node, these nodes may be parameter, kernel, call node.
-  std::vector<KernelWithIndex> formal_parameters_;
+  void CopyDeviceAddress(OpContext<DeviceTensor> *context);
 
   // The backend parameter is used to save the backend node corresponding to the device tensor in the stack.
   // When these device tensors are used as output, they need to be placed in the node of the result arrow,
@@ -54,12 +66,26 @@ class StackActor : public MemoryAwareActor {
   std::vector<KernelWithIndex> backend_parameters_;
 
   // Input data.
-  std::unordered_map<uuids::uuid *, std::unordered_map<size_t, KernelWithIndex>> input_nodes_;
+  // Direct parameters refer to the input from parameters and kernels, this part of the input needs to be copied
+  // and placed in the stack.
+  std::unordered_map<int, std::unordered_map<size_t, std::vector<KernelWithIndex>>> input_direct_parameters_;
+  size_t input_direct_parameters_num_;
 
   // The input data records that the stack actor is copied from the input nodes and needs to be stored in the
   // device tensor in the stack. This part of the device tensor does not belong to any node, and it will be
   // cleaned up directly after the stack is popped.
-  std::unordered_map<uuids::uuid *, std::unordered_map<size_t, std::stack<DeviceTensor *>>> input_data_;
+  std::unordered_map<int, std::unordered_map<size_t, std::stack<DeviceTensor *>>> input_data_;
+  // The device tensors for memory alloc and free.
+  std::vector<DeviceTensor *> memory_alloc_list_;
+  std::vector<DeviceTensorPtr> memory_free_list_;
+  // Device address to be copied.
+  std::vector<DeviceTensor *> parameter_device_tensors_;
+
+  // Output arrows.
+  // Gather control arrows are those gather actors that can be executed after the copy of the device address is
+  // completed. In recursive scenarios, the gather actor needs to be executed after the data is copied, otherwise
+  // there will be execution order problems.
+  std::vector<AID> output_gather_control_arrows_;
 };
 
 using StackActorPtr = std::shared_ptr<StackActor>;

@@ -48,13 +48,22 @@ constexpr size_t kPartialFuncGraphPos = 1;
 constexpr size_t kPartialInputStartPos = 2;
 constexpr size_t kCallInputStartPos = 1;
 constexpr size_t kMakeTupleInputStartPos = 1;
+constexpr size_t kCNodeInputStartPos = 1;
+constexpr size_t kReturnInputPos = 1;
+constexpr size_t kSingleControlNode = 1;
 
-using FrontToBackendNodeWithContext = std::unordered_map<AnfNodePtr, std::pair<AnfNodePtr, DeviceContext *>>;
+using FrontToBackendNodeWithContext = std::unordered_map<AnfNodePtr, std::set<std::pair<AnfNodePtr, DeviceContext *>>>;
 using FrontToBackendKernelWithContext = std::map<KernelWithIndex, std::pair<KernelWithIndex, DeviceContext *>>;
 using FuncGraphToParameter = std::unordered_map<FuncGraphPtr, std::vector<std::vector<AnfNodePtr>>>;
-using HostParameterToWeight = std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>>;
-using NodeWithDeviceContext = std::vector<std::pair<AnfNodePtr, DeviceContext *>>;
+using FuncGraphToKernelGraph = std::unordered_map<FuncGraphPtr, std::vector<KernelGraphPtr>>;
+using HostParameterToWeight = std::unordered_map<AnfNodePtr, std::set<AnfNodePtr>>;
+using NodeWithDeviceContext = std::set<std::pair<AnfNodePtr, DeviceContext *>>;
 using RealToFormalNode = std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>>;
+using FormalToRealParameter = std::unordered_map<AnfNodePtr, std::set<KernelWithIndex>>;
+using RealToFormalParameter = std::unordered_map<AnfNodePtr, std::set<AnfNodePtr>>;
+using KernelBuildInfoBuilder = kernel::KernelBuildInfo::KernelBuildInfoBuilder;
+using KernelToFuncGraph = std::unordered_map<AnfNodePtr, FuncGraphPtr>;
+using FuncGraphCallRelation = std::unordered_map<FuncGraphPtr, std::vector<std::set<FuncGraphPtr>>>;
 
 // Check whether node is a call node, there are two types of call nodes:
 // 1. First input of node is a cnode.
@@ -99,7 +108,8 @@ class ControlNodeParser {
  public:
   // Parse the control node and put the results of the parsing into member variables.
   void Parse(const std::vector<AnfNodePtr> &control_nodes, const std::vector<KernelGraphPtr> &graphs,
-             const std::vector<DeviceContext *> &device_contexts, const FuncGraphPtr &root_graph);
+             const std::vector<DeviceContext *> &device_contexts, const FuncGraphPtr &root_graph,
+             const FuncGraphToKernelGraph &func_graph_to_kernel_graphs);
 
   const std::vector<AnfNodePtr> &control_node_parameters() const { return control_node_parameters_; }
   const FrontToBackendNodeWithContext &front_to_backend_parameters() const { return front_to_backend_parameters_; }
@@ -119,6 +129,9 @@ class ControlNodeParser {
 
   // Get the branch id corresponding to funcgraph.
   int GetBranchIDByFuncGraph(const FuncGraphPtr &func_graph);
+
+  // Get the funcgraph which the kernel belongs.
+  FuncGraphPtr GetFuncgraphByKernel(const AnfNodePtr &kernel);
 
   // Get the number of calls to funcgraph
   size_t GetCallNumByFuncGraph(const FuncGraphPtr &func_graph);
@@ -218,7 +231,7 @@ class ControlNodeParser {
   // actor, it is necessary to save all the real parameters corresponding to the formal parameters in the control actor.
   // When the control actor receives the device address, it can find the corresponding input node.
   std::unordered_map<AnfNodePtr, std::vector<KernelWithIndex>> formal_to_real_parameters_;
-
+  KernelToFuncGraph kernel_to_func_graph_;
   // Relationship between the front and backend of the executable kernel in all kernel graphs.
   FrontToBackendKernelWithContext front_to_backend_kernels_;
 

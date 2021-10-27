@@ -22,33 +22,48 @@
 #include <memory>
 #include <unordered_map>
 #include <stack>
+#include <utility>
 #include "runtime/framework/actor/actor_common.h"
-#include "runtime/framework/actor/abstract_actor.h"
+#include "runtime/framework/actor/control_flow/control_actor.h"
 
 namespace mindspore {
 namespace runtime {
 // The exit actor is used to receive a set of result arrow and a branch id in the control flow, and then send the
 // node in the result to the corresponding actor. It is the exit of the end of subgraph execution.
-class ExitActor : public AbstractActor {
+class ExitActor : public ControlActor {
  public:
-  ExitActor(const std::string &name, const std::vector<AnfNodePtr> &parameters)
-      : AbstractActor(name, KernelTransformType::kExitActor, nullptr), formal_parameters_(parameters) {}
+  ExitActor(const std::string &name, const AID &memory_manager_aid, const std::vector<KernelWithIndex> &parameters,
+            const AnfNodePtr &node)
+      : ControlActor(name, KernelTransformType::kExitActor, memory_manager_aid, parameters, node) {
+    device_contexts_.resize(parameters.size());
+    input_device_tensors_.resize(parameters.size());
+  }
   ~ExitActor() override = default;
 
-  // The exit actor run when receive the anfnode.
-  void CollectRealParameter(const AnfNodePtr &output_node, size_t output_index, size_t output_position,
-                            OpContext<DeviceTensor> *const context);
+  void Init() override;
+
   // The exit actor run when receive the input branch id.
   void CollectBranchId(int branch_id, OpContext<DeviceTensor> *const context);
+  // The exit actor run when receive the input control.
+  void RunOpControl(AID *const input_control, OpContext<DeviceTensor> *const context) override;
+
+  const std::unordered_map<int, std::vector<DataArrowPtr>> &output_branch_result_arrows() const {
+    return output_branch_result_arrows_;
+  }
+  const std::unordered_map<int, std::vector<DataArrowPtr>> &output_branch_real_parameter_arrows() const {
+    return output_branch_real_parameter_arrows_;
+  }
+
+ protected:
+  void FetchInputRealParameter(OpContext<DeviceTensor> *const context) override;
+  bool CheckRunningCondition(const OpContext<DeviceTensor> *context) const override;
+  void EraseInput(const OpContext<DeviceTensor> *const context) override;
+  void SendOutput(OpContext<DeviceTensor> *const context) override;
 
  private:
   friend class GraphScheduler;
 
-  // Formal parameters of actor, which is the front node.
-  std::vector<KernelWithIndex> formal_parameters_;
-
   // Input data.
-  std::unordered_map<uuids::uuid *, std::unordered_map<size_t, KernelWithIndex>> input_nodes_;
   // Branch ids is used to record the id corresponding to the output branch.
   // In control flow, sub funcgraph may be called in multiple places, and the output must be return to different
   // places. Therefore, the output of each subgraph will be connected to a exit actor, and the caller will send
@@ -56,10 +71,18 @@ class ExitActor : public AbstractActor {
   // the exit actor connected to the output.
   // In a recursive scenario, the exit will sequentially receive the branch ids sent by the caller, and the exit
   // actor needs to store the branch ids in the stack, and pop up in turn when returning.
-  std::unordered_map<uuids::uuid *, std::stack<int>> input_branch_ids_;
+  std::unordered_map<int, std::stack<int>> input_branch_ids_;
+  // The store node records the value node input of the switch actor.
+  std::vector<std::pair<size_t, std::vector<KernelWithIndex>>> store_nodes_;
 
-  // Output arrow.
+  // Output arrow, exit actor will have different output arrows according to branch id.
+  std::unordered_map<int, std::vector<DataArrowPtr>> output_branch_data_arrows_;
   std::unordered_map<int, std::vector<DataArrowPtr>> output_branch_result_arrows_;
+  std::unordered_map<int, std::vector<DataArrowPtr>> output_branch_real_parameter_arrows_;
+
+  // Output data.
+  //  The output_branch_data_ corresponds to the output_data_arrows_ one by one.
+  std::unordered_map<int, std::vector<std::pair<size_t, OpDataUniquePtr<DeviceTensor>>>> output_branch_data_;
 };
 
 using ExitActorPtr = std::shared_ptr<ExitActor>;

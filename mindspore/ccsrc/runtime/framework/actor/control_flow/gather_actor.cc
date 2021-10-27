@@ -15,7 +15,22 @@
  */
 
 #include "runtime/framework/actor/control_flow/gather_actor.h"
+#include "runtime/framework/actor/control_flow/entrance_actor.h"
 
 namespace mindspore {
-namespace runtime {}  // namespace runtime
+namespace runtime {
+GatherActor::GatherActor(const std::string &name, const AID &memory_manager_aid,
+                         const std::vector<KernelWithIndex> &parameters, const AnfNodePtr &node)
+    : ControlActor(name, KernelTransformType::kGatherActor, memory_manager_aid, parameters, node) {
+  input_parameters_num_ = parameters.size();
+}
+
+void GatherActor::FetchInputRealParameter(OpContext<DeviceTensor> *const context) {}
+
+bool GatherActor::CheckRunningCondition(const OpContext<DeviceTensor> *context) const { return false; }
+
+void GatherActor::SendOutput(OpContext<DeviceTensor> *const context) {}
+
+void GatherActor::EraseInput(const OpContext<DeviceTensor> *const context) {}
+}  // namespace runtime
 }  // namespace mindspore
