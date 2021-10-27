@@ -52,7 +52,7 @@ bool IsNanCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs, const
 }
 
 void IsNanCPUKernel::LaunchKernelFloat16(const std::vector<AddressPtr> &inputs,
-                                         const std::vector<kernel::AddressPtr> &outputs) {
+                                         const std::vector<kernel::AddressPtr> &outputs) const {
   const auto *input = reinterpret_cast<float16 *>(inputs[0]->addr);
   auto *output = reinterpret_cast<bool *>(outputs[0]->addr);
 

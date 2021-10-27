@@ -297,7 +297,7 @@ void ArithmeticCPUKernel<T>::FloorMod(const T *input1, const T *input2, T *out) 
       auto y = static_cast<double>(input2[iter.GetInputPosB()]);
       iter.GenNextPos();
       auto res = x - floor(x / y) * y;
-      out[i] = static_cast<T>((std::abs(res) > 1e-9) && ((res < 0.0) != (y < 0.0)) ? res + y : res);
+      out[i] = static_cast<T>((std::abs(res) > 1e-9) && ((res < 0.0) ^ (y < 0.0)) ? res + y : res);
     }
   };
   CPUKernelUtils::ParallelFor(task, output_size_);
