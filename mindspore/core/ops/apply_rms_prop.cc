@@ -93,7 +93,7 @@ namespace mindspore{
         AbstractBasePtr ApplyRMSPropInfer(const abstract::AnalysisEnginePtr &, const
             PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
                 auto types = InferType(primitive,input_args);
-                auto shapes = InferShape(primitive, input_args)->shape();
+                auto shapes = InferShape(primitive, input_args);
                 // inferValue(primitive,input_args);
                 // auto x1 = std::make_shared<abstract::AbstractTensor>(typelist[0],shapelist[0]);
                 // auto x2 = std::make_shared<abstract::AbstractTensor>(typelist[1],shapelist[1]);
