@@ -26,14 +26,14 @@ abstract::ShapePtr ApplyMomentumInferShape(const PrimitivePtr &primitive, const 
   auto prim_name = primitive->name();
   const int64_t input_num = 5;
   (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kGreaterEqual, input_num, prim_name);
-   for (const auto &item : input_args) {
+  for (const auto &item : input_args) {
    MS_EXCEPTION_IF_NULL(item);
   }
   // Infer shape
-  auto v_shape = input_args[0]->BuildShape()
+  auto v_shape = input_args[0]->BuildShape();
   auto shape_element = v_shape->cast<abstract::ShapePtr>();
-  MS_EXCEPTION_IF_NULL(shape_element)
-  return shape_element
+  MS_EXCEPTION_IF_NULL(shape_element);
+  return shape_element;
 }
 
 TypePtr ApplyMomentumInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
@@ -41,7 +41,7 @@ TypePtr ApplyMomentumInferType(const PrimitivePtr &primitive, const std::vector<
   auto prim_name = primitive->name();
   const int64_t input_num = 5;
   (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kGreaterEqual, input_num, prim_name);
-   for (const auto &item : input_args) {
+  for (const auto &item : input_args) {
    MS_EXCEPTION_IF_NULL(item);
   }
     // Infer type
@@ -59,8 +59,9 @@ TypePtr ApplyMomentumInferType(const PrimitivePtr &primitive, const std::vector<
   (void)args.insert(std::make_pair("m_type", m_type));
   CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args, valid_types, prim_name);
 
-  return v_tensor_type
+  return v_tensor_type;
 }
+} //namespace
 AbstractBasePtr ApplyMomentumInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                 const std::vector<AbstractBasePtr> &input_args) {
   auto infer_type = ApplyMomentumInferType(primitive, input_args);
