@@ -41,10 +41,11 @@ void Custom::set_attr(const std::map<std::string, std::vector<uint8_t>> &attrs) 
   (void)this->AddAttr(kAttr, MakeValue(value_ptr_list));
 }
 
+const size_t two = 2;
 std::map<std::string, std::vector<uint8_t>> Custom::get_attr() const {
   std::map<std::string, std::vector<uint8_t>> attrs;
   auto value_ptr_list = GetValue<ValuePtrList>(this->GetAttr(kAttr));
-  for (size_t i = 0; i < value_ptr_list.size(); i += 2) {
+  for (size_t i = 0; i < value_ptr_list.size(); i += two) {
     auto key = GetValue<std::string>(value_ptr_list[i]);
     auto value = GetValue<std::vector<uint8_t>>(value_ptr_list[i + 1]);
     attrs[key] = value;

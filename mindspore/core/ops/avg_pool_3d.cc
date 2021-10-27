@@ -64,26 +64,30 @@ std::vector<int64_t> GetOutputShape(const std::vector<int64_t> &in_shape, int64_
   int64_t out_d = 0;
   int64_t out_h = 0;
   int64_t out_w = 0;
+  const size_t h_one = 2;
+  const size_t h_two = 3;
+  const size_t w_one = 4;
+  const size_t w_two = 5;
   if (ceil_mode) {
     out_d =
       static_cast<int64_t>(std::floor((in_d + pad_list[0] + pad_list[1] - kernel_d + stride_d - 1) / stride_d + 1));
-    out_h =
-      static_cast<int64_t>(std::floor((in_h + pad_list[2] + pad_list[3] - kernel_h + stride_h - 1) / stride_h + 1));
-    out_w =
-      static_cast<int64_t>(std::floor((in_w + pad_list[4] + pad_list[5] - kernel_w + stride_w - 1) / stride_w + 1));
+    out_h = static_cast<int64_t>(
+      std::floor((in_h + pad_list[h_one] + pad_list[h_two] - kernel_h + stride_h - 1) / stride_h + 1));
+    out_w = static_cast<int64_t>(
+      std::floor((in_w + pad_list[w_one] + pad_list[w_two] - kernel_w + stride_w - 1) / stride_w + 1));
     if ((out_d - 1) * stride_d >= in_d + pad_list[0]) {
       out_d--;
     }
-    if ((out_h - 1) * stride_h >= in_h + pad_list[2]) {
+    if ((out_h - 1) * stride_h >= in_h + pad_list[h_one]) {
       out_h--;
     }
-    if ((out_w - 1) * stride_w >= in_w + pad_list[4]) {
+    if ((out_w - 1) * stride_w >= in_w + pad_list[w_one]) {
       out_w--;
     }
   } else {
     out_d = static_cast<int64_t>(std::floor((in_d + pad_list[0] + pad_list[1] - kernel_d) / stride_d + 1));
-    out_h = static_cast<int64_t>(std::floor((in_h + pad_list[2] + pad_list[3] - kernel_h) / stride_h + 1));
-    out_w = static_cast<int64_t>(std::floor((in_w + pad_list[4] + pad_list[5] - kernel_w) / stride_w + 1));
+    out_h = static_cast<int64_t>(std::floor((in_h + pad_list[h_one] + pad_list[h_two] - kernel_h) / stride_h + 1));
+    out_w = static_cast<int64_t>(std::floor((in_w + pad_list[w_one] + pad_list[w_two] - kernel_w) / stride_w + 1));
   }
   std::vector<int64_t> output_shape = {in_shape[0], in_shape[1], out_d, out_h, out_w};
   return output_shape;
@@ -101,12 +105,14 @@ void GetPadsByPadding(int64_t in_d, int64_t in_h, int64_t in_w, int64_t kernel_d
     int64_t pad_d = std::max((tail_d > 0 ? kernel_d - tail_d : kernel_d - stride_d), (int64_t)0);
     int64_t pad_h = std::max((tail_h > 0 ? kernel_h - tail_h : kernel_h - stride_h), (int64_t)0);
     int64_t pad_w = std::max((tail_w > 0 ? kernel_w - tail_w : kernel_w - stride_w), (int64_t)0);
+    const size_t h_one = 2;
+    const size_t w_one = 4;
     pad_list->push_back(static_cast<int64_t>(std::floor(pad_d / 2)));
     pad_list->push_back(pad_d - pad_list->at(0));
     pad_list->push_back(static_cast<int64_t>(std::floor(pad_h / 2)));
-    pad_list->push_back(pad_h - pad_list->at(2));
+    pad_list->push_back(pad_h - pad_list->at(h_one));
     pad_list->push_back(static_cast<int64_t>(std::floor(pad_w / 2)));
-    pad_list->push_back(pad_w - pad_list->at(4));
+    pad_list->push_back(pad_w - pad_list->at(w_one));
   } else if (pad_mode == PadMode::PAD) {
     pad_list->assign(padding.begin(), padding.end());
   }
