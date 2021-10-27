@@ -133,7 +133,6 @@ STATUS ComputeQuantTensorPerChannel(TensorT *tensor, const int &tensor_index, co
   MS_CHECK_FALSE_MSG(INT_MUL_OVERFLOW_THRESHOLD(elem_count, sizeof(int32_t), SIZE_MAX), RET_ERROR, "int mul overflow");
   size_t data_size = dst_dtype == kNumberTypeInt32 ? elem_count * sizeof(int32_t) : elem_count * sizeof(int8_t);
   std::vector<int8_t> dst_data(data_size);
-  MS_CHECK_TRUE_MSG(channels != 0, RET_ERROR, "divide 0");
   size_t one_filter_size = elem_count / channels;
   for (int i = 0; i < channels; i++) {
     if (tensor->quantParams.at(i)->scale <= 0.0f) {

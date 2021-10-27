@@ -135,19 +135,32 @@ int FSEEncoder::Compress(schema::TensorT *tensor_input) {
   MS_ASSERT(tensor_input != nullptr);
   int table_log = 0;
   FSEQuant fse_quant;
-  ConvertTensor2Quant(tensor_input, &fse_quant);
-  NormalizeFrequency(&fse_quant, &table_log);
+  auto ret = ConvertTensor2Quant(tensor_input, &fse_quant);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Convert tensor 2 quant failed.";
+    if (fse_quant.symbol_table != nullptr) {
+      free(fse_quant.symbol_table);
+    }
+    return ret;
+  }
+  ret = NormalizeFrequency(&fse_quant, &table_log);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Cal NormalizeFrequency failed.";
+    free(fse_quant.symbol_table);
+    return ret;
+  }
   BitStream bs;
-  int ret;
   ret = bs.Create(16 * fse_quant.symbol_table_count);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "BitStream Create failed.";
+    free(fse_quant.symbol_table);
     return ret;
   }
   ret = FSEEncode(&bs, fse_quant.symbol_table, fse_quant.symbol_table_count, fse_quant.frequency, fse_quant.size,
                   table_log);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "FSE Encode failed.";
+    free(fse_quant.symbol_table);
     return RET_ERROR;
   }
   bs.Flush();
@@ -155,6 +168,7 @@ int FSEEncoder::Compress(schema::TensorT *tensor_input) {
   ret = SerializingToOut(tensor_input, &bs, fse_quant, table_log);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Serializing To Out failed.";
+    free(fse_quant.symbol_table);
     return ret;
   }
   bs.Free();
