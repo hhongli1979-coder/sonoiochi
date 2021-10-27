@@ -25,8 +25,10 @@
 namespace mindspore{
     namespace ops{
         namespace {
-        abstract::TupleShapePtr InferShape(const PrimitivePtr &primitive, const
-            std::vector<AbstractBasePtr> &input_args) {
+        // abstract::TupleShapePtr InferShape(const PrimitivePtr &primitive, const
+        //     std::vector<AbstractBasePtr> &input_args) {
+            abstract::ShapePtr(const PrimitivePtr &primitive, const
+                std::vector<AbstractBasePtr> &input_args) {
             auto prim_name = primitive->name();
 //            const int64_t inputnum = 8;
             auto var_shape_ptr = input_args[0]->BuildShape();
@@ -47,9 +49,9 @@ namespace mindspore{
             for (auto &elem : same_shape_args_map) {
                 CheckAndConvertUtils::Check(elem.first, elem.second, kEqual, "var shape", var_shape_map, prim_name);
             }
-
-            return std::make_shared<abstract::TupleShape>(
-                std::vector<abstract::BaseShapePtr>{var_shape_ptr, mean_square_shape_ptr, moment_shape_ptr});
+            return var_shape_ptr->cast<abstract::ShapePtr>();
+            // return std::make_shared<abstract::TupleShape>(
+            //     std::vector<abstract::BaseShapePtr>{var_shape_ptr, mean_square_shape_ptr, moment_shape_ptr});
 
         }
         TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
@@ -79,8 +81,8 @@ namespace mindspore{
             (void)args3.insert({"lr", lr_type});
             (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args3, valid_types1, prim_name);
 
-
-            return std::make_shared<Tuple>(std::vector<TypePtr>{var_type, ms_type, mom_type});
+            return var_type;
+            // return std::make_shared<Tuple>(std::vector<TypePtr>{var_type, ms_type, mom_type});
         }
 
         ValuePtr inferValue(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args){
@@ -94,17 +96,9 @@ namespace mindspore{
             PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
                 auto types = InferType(primitive,input_args);
                 auto shapes = InferShape(primitive, input_args);
-                inferValue(primitive,input_args);
-                // auto x1 = std::make_shared<abstract::AbstractTensor>(typelist[0],shapelist[0]);
-                // auto x2 = std::make_shared<abstract::AbstractTensor>(typelist[1],shapelist[1]);
-                // auto x3 = std::make_shared<abstract::AbstractTensor>(typelist[2],shapelist[2]);
-                // std::vector<AbstractBasePtr> v;
-                // v.emplace_back(x1);
-                // v.emplace_back(x2);
-                // v.emplace_back(x3);
-
-                return abstract::MakeAbstract(shapes, types);
-                // return std::make_shared<abstract::AbstractTuple>(v);
+                return std::make_shared<abstract::AbstractTensor>(InferType(input_args),
+                    InferShape(primitive, input_args)->shape());
+                // return abstract::MakeAbstract(shapes, types);
         }
 
         REGISTER_PRIMITIVE_EVAL_IMPL(ApplyRMSProp,prim::kPrimApplyRMSProp,ApplyRMSPropInfer,nullptr,true);

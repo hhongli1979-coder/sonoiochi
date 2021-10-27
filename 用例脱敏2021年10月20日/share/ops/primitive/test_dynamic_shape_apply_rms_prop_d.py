@@ -10,7 +10,10 @@ from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer
 from mindspore.common.dtype import pytype_to_dtype
 import mindspore
+
 tf.compat.v1.disable_eager_execution()
+
+
 
 class MyApplyRMSProp(Cell):
     def __init__(self,var_shape,var_dtype,mean_square_shape,mean_square_dtype,moment_shape,moment_dtype,grad_shape,grad_dtype,use_locking):
