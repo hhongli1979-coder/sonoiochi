@@ -1,5 +1,5 @@
-from ..share.ops.primitive.applyrmspropd_ops import ApplyRmsPropDFactory
-from ..share.ops.primitive.applyrmspropd_ops import MyApplyRmsPropD
+from ..share.ops.primitive.test_dynamic_shape_apply_rms_prop_d import ApplyRMSPropFactory
+from ..share.ops.primitive.test_dynamic_shape_apply_rms_prop_d import MyApplyRMSProp
 from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer
 from mindspore import Tensor
@@ -13,7 +13,7 @@ TEST_SUMMARY: test operator ApplyAdadelta, input_shape=(3, 3)
 
 
 def test_apply():
-    fact = ApplyRmsPropDFactory(var_shape=(3, 3), mean_square_shape=(3, 3), moment_shape=(3, 3),grad_shape=(1,3),use_locking=False,
+    fact = ApplyRMSPropFactory(var_shape=(3, 3), mean_square_shape=(3, 3), moment_shape=(3, 3),grad_shape=(1,3),use_locking=False,
                                 lr=0.001, decay=0.1, momentum=0.1, epsilon=0.1)
     fact.forward_cmp()
 

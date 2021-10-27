@@ -12,7 +12,7 @@ from mindspore.common.dtype import pytype_to_dtype
 import mindspore
 tf.compat.v1.disable_eager_execution()
 
-class MyApplyRmsPropD(Cell):
+class MyApplyRMSProp(Cell):
     def __init__(self,var_shape,var_dtype,mean_square_shape,mean_square_dtype,moment_shape,moment_dtype,grad_shape,grad_dtype,use_locking):
         super().__init__()
         self.var = Parameter(initializer(1, var_shape, var_dtype), name="var")
@@ -27,7 +27,7 @@ class MyApplyRmsPropD(Cell):
 
 
 
-class ApplyRmsPropDFactory(OpsFactory):
+class ApplyRMSPropFactory(OpsFactory):
     def __init__(self, var_shape, mean_square_shape,moment_shape, grad_shape,use_locking,lr,decay,momentum,epsilon
         ,dtype1=np.float32, dtype2=np.float32,
             dtype3=np.float32, dtype4=np.float32):
@@ -55,12 +55,12 @@ class ApplyRmsPropDFactory(OpsFactory):
 
     def forward_mindspore_impl(self):
         grad_me = Tensor(self.grad_np, self.grad_dtype)
-        ApplyRmsPropD = MyApplyRmsPropD(self.var_shape,self.var_dtype,
+        ApplyRMSProp = MyApplyRMSProp(self.var_shape,self.var_dtype,
                                         self.mean_square_shape,self.mean_square_dtype,
                                         self.moment_shape,self.moment_dtype,
                                         self.grad_shape,self.grad_type,
                                         self.use_locking)
-        out = ApplyRmsPropD(self.lr,self.decay,self.momentum,self.epsilon)
+        out = ApplyRMSProp(self.lr,self.decay,self.momentum,self.epsilon)
 
         return out[0].asnumpy()
 
