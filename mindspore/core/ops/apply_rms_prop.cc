@@ -27,7 +27,7 @@ namespace mindspore{
         namespace {
         // abstract::TupleShapePtr InferShape(const PrimitivePtr &primitive, const
         //     std::vector<AbstractBasePtr> &input_args) {
-            abstract::ShapePtr(const PrimitivePtr &primitive, const
+            abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const
                 std::vector<AbstractBasePtr> &input_args) {
             auto prim_name = primitive->name();
 //            const int64_t inputnum = 8;
