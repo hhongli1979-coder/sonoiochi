@@ -1054,6 +1054,22 @@ class ApplyKerasMomentumNet(nn.Cell):
         out = self.apply_keras_momentum(self.var, self.accum, lr, grad, momentum)
         return out
 
+
+class BincounttNet(nn.Cell):
+    def __init__(self):
+        super(BincounttNet, self).__init__()
+        self.bincountt = P.Bincountt()
+        # self.array=Tensor(np.array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], np.int32))
+        # self.size=Tensor(8, mstype.int32)
+        # self.weight=Tensor([1.2, 2.1, 3.5], mstype.float32)
+        # self.array=array
+        # self.size=size
+        # self.weight=weights
+
+    def construct(self, array, size, weights):
+        # return self.bincountt(self.array, self.size, self.weights)
+        return self.bincountt(array, size, weights)
+
 test_case_math_ops = [
     ('Ger', {
         'block': P.Ger(),
@@ -2650,6 +2666,13 @@ test_case_array_ops = [
         'block': P.ExtractVolumePatches(kernel_size=[1, 1, 2, 2, 2], strides=[1, 1, 1, 1, 1], padding="VALID"),
         'desc_inputs': [Tensor(np.random.rand(1, 1, 3, 3, 3), mstype.float16)],
         'desc_bprop': [Tensor(np.random.rand(1, 8, 2, 2, 2), mstype.float16)],
+    }),
+    ('Bincountt', {
+        'block': BincounttNet(),
+        'desc_inputs': [Tensor(np.array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], np.int32)),
+                        Tensor(8, mstype.int32),
+                        Tensor([1.2, 2.1, 3.5], mstype.float32)],
+        'skip': ['backward'],
     }),
 ]
 

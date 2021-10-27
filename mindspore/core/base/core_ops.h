@@ -95,6 +95,7 @@ constexpr auto kDiagPart = "DiagPart";
 constexpr auto kDynamicBroadcastGradientArgs = "DynamicBroadcastGradientArgs";
 constexpr auto kTranspose = "Transpose";
 constexpr auto kSplitV = "SplitV";
+constexpr auto kBincountt = "Bincountt";
 
 // NN
 constexpr auto kCTCLoss = "CTCLoss";
@@ -267,6 +268,7 @@ inline const PrimitivePtr kPrimDiagPart = std::make_shared<Primitive>(kDiagPart)
 inline const PrimitivePtr kPrimNonZero = std::make_shared<Primitive>("NonZero");
 inline const PrimitivePtr kPrimReal = std::make_shared<Primitive>(kReal);
 inline const PrimitivePtr kPrimExtractVolumePatches = std::make_shared<Primitive>("ExtractVolumePatches");
+inline const PrimitivePtr kPrimBincountt = std::make_shared<Primitive>(kBincountt);
 
 // NN
 inline const PrimitivePtr kPrimCeLU = std::make_shared<Primitive>("CeLU");
