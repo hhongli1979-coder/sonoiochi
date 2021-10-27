@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,23 +23,21 @@
 #include "ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameTan = "Tan";
 /// \brief Computes tangent of x element-wise. Refer to Python API @ref mindspore.ops.Tan for more details.
 class MS_CORE_API Tan : public PrimitiveC {
  public:
   /// \brief Constructor.
-  Tan() : PrimitiveC(kNameTan) {}
+  Tan() : PrimitiveC(prim::kPrimTan->name()) {}
   /// \brief Destructor.
   ~Tan() = default;
   MS_DECLARE_PARENT(Tan, PrimitiveC);
   /// \brief Init.
   void Init() {}
 };
-AbstractBasePtr TanInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                         const std::vector<AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 
