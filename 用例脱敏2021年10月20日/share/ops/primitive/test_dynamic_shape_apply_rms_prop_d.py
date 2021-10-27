@@ -19,10 +19,7 @@ class MyApplyRMSProp(Cell):
         self.mean_square = Parameter(initializer(1, mean_square_shape, mean_square_dtype), name="ms")
         self.moment = Parameter(initializer(1, moment_shape, moment_dtype), name="mom")
         self.grad = Parameter(initializer(1, grad_shape, grad_dtype), name="grad")
-        # self.var = Parameter(initializer(1, var_shape, var_dtype), name="var")
-        # self.mean_square = Parameter(initializer(1, mean_square_shape, mean_square_dtype), name="mean_square")
-        # self.moment = Parameter(initializer(1, moment_shape, moment_dtype), name="moment")
-        # self.grad = Parameter(initializer(1, grad_shape,grad_dtype), name="grad")
+
         self.use_locking = use_locking
         self.ApplyRMSProp = op.ApplyRMSProp()
     def construct(self, lr,decay,momentum,epsilon):
@@ -51,10 +48,6 @@ class ApplyRMSPropFactory(OpsFactory):
         self.moment = tf.Variable(tf.ones(self.moment_shape),dtype=dtype3)
         self.grad = tf.constant(np.ones(self.grad_shape),dtype=dtype4)
 
-        # self.var_np = np.ones(var_shape).astype(dtype1)
-        # self.mean_square_np = np.random.randint(1, 3, size=mean_square_shape).astype(dtype2) * 0.1
-        # self.moment_np = np.random.randint(1, 3, size=moment_shape).astype(dtype3) * 0.1
-        # self.grad_np = np.random.randint(1, 3, size=grad_shape).astype(dtype4) * 0.1
         self.lr = lr
         self.decay = decay
         self.momentum = momentum

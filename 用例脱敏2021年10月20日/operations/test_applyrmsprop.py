@@ -23,6 +23,27 @@ def test_apply_shape_16x16():
     fact = ApplyRMSPropFactory(var_shape=s, mean_square_shape=s, moment_shape=s,grad_shape=s,use_locking=False,
                                 lr=0.001, decay=0.1, momentum=0.1, epsilon=0.1)
     fact.forward_cmp()
+
+
+def tesst_apply_shape_32x32():
+    s = (32,32)
+    fact = ApplyRMSPropFactory(var_shape=s, mean_square_shape=s, moment_shape=s,grad_shape=s,use_locking=False,
+                                lr=0.001, decay=0.1, momentum=0.1, epsilon=0.1)
+    fact.forward_cmp()
+def tesst_apply_shape_3x3_float32():
+    s = (16,16)
+    fact = ApplyRMSPropFactory(var_shape=s, mean_square_shape=s, moment_shape=s,grad_shape=s,use_locking=False,
+                                lr=0.001, decay=0.1, momentum=0.1, epsilon=0.1,dtype1=np.float16,dtype2=np.float16,
+                               dtype3=np.float16,dtype4=np.float16)
+    fact.forward_cmp()
+
+def tesst_apply_shape_3x3_float64():
+    s = (16,16)
+    fact = ApplyRMSPropFactory(var_shape=s, mean_square_shape=s, moment_shape=s,grad_shape=s,use_locking=False,
+                                lr=0.001, decay=0.1, momentum=0.1, epsilon=0.1,dtype1=np.float64,dtype2=np.float64,
+                               dtype3=np.float64,dtype4=np.float64)
+    fact.forward_cmp()
+
 '''
 TEST_SUMMARY: test operator ApplyAdadelta, input_shape=(16, 1024)
 '''
