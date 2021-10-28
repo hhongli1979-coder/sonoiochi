@@ -517,19 +517,19 @@ void TbeKernelSelect::CreateNewOpInfo(const mindspore::kernel::OpInfo &op_info,
       }
     }
 
-    if (op_info.inputs_ptr().size() != inputs.size() || op_info.outputs_ptr().size() != outputs.size()) {
+    if (op_info.inputs_ptr().size() < inputs.size() || op_info.outputs_ptr().size() < outputs.size()) {
       MS_LOG(EXCEPTION) << "select format input/output size not equal, please check register.";
     }
 
     *op_info_new = op_info;
     op_info_new->ClearInputs();
     op_info_new->ClearOutputs();
-    for (size_t i = 0; i < op_info.inputs_ptr().size(); ++i) {
+    for (size_t i = 0; i < inputs.size(); ++i) {
       auto input_new = std::make_shared<OpIOInfo>();
       CreateNewOpIOInfo(*op_info.inputs_ptr().at(i), inputs.at(i).dtypes, inputs.at(i).formats, input_new.get());
       op_info_new->add_inputs_ptr(input_new);
     }
-    for (size_t i = 0; i < op_info.outputs_ptr().size(); ++i) {
+    for (size_t i = 0; i < outputs.size(); ++i) {
       auto output_new = std::make_shared<OpIOInfo>();
       CreateNewOpIOInfo(*op_info.outputs_ptr().at(i), outputs.at(i).dtypes, outputs.at(i).formats, output_new.get());
       op_info_new->add_outputs_ptr(output_new);
