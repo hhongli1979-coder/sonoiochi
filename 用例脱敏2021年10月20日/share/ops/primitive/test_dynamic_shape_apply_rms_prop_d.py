@@ -16,18 +16,16 @@ tf.compat.v1.disable_eager_execution()
 
 
 class MyApplyRMSProp(Cell):
-    def __init__(self,var_shape,var_dtype,mean_square_shape,mean_square_dtype,moment_shape,moment_dtype,grad_shape,grad_dtype,use_locking):
+    def __init__(self,var_shape,var_dtype,mean_square_shape,mean_square_dtype,moment_shape,moment_dtype,use_locking):
         super().__init__()
         self.var = Parameter(initializer(1, var_shape, var_dtype), name="var")
         self.mean_square = Parameter(initializer(1, mean_square_shape, mean_square_dtype), name="ms")
         self.moment = Parameter(initializer(1, moment_shape, moment_dtype), name="mom")
-        self.grad = Parameter(initializer(1, grad_shape, grad_dtype), name="grad")
-
         self.use_locking = use_locking
         self.ApplyRMSProp = op.ApplyRMSProp()
-    def construct(self, lr,decay,momentum,epsilon):
+    def construct(self, lr,decay,momentum,epsilon,grad):
 
-        return self.ApplyRMSProp(self.var,self.mean_square,self.moment,lr,self.grad,decay,momentum,epsilon)
+        return self.ApplyRMSProp(var=self.var,ms=self.mean_square,mom=self.moment,lr=lr,grad=grad,epsilon=epsilon,momentum=momentum,rho=decay)
 
 
 
@@ -61,9 +59,14 @@ class ApplyRMSPropFactory(OpsFactory):
         ApplyRNSProp = MyApplyRMSProp(self.var_shape,self.var_dtype,
                                         self.mean_square_shape,self.mean_square_dtype,
                                         self.moment_shape,self.moment_dtype,
-                                        self.grad_shape,self.grad_dtype,
                                         self.use_locking)
-        out = ApplyRNSProp(self.lr,self.decay,self.momentum,self.epsilon)
+        lr = Tensor([self.lr],mindspore.float32)
+        decay = Tensor([self.decay],mindspore.float32)
+        momentum = Tensor([self.momentum],mindspore.float32)
+        epsilon = Tensor([self.epsilon],mindspore.float32)
+        grad = Tensor(np.ones(self.grad_shape),self.var_dtype)
+
+        out = ApplyRNSProp(lr,decay,momentum,epsilon,grad)
 
         return out[0].asnumpy()
 
