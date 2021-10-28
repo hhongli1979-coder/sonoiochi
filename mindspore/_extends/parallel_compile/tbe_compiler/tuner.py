@@ -54,6 +54,7 @@ class TbeTuner:
         self._creating_custom_path(tune_mode)
         self.fusion_need_sync = 0
         self.module_list = {}
+        self.tbe_build_path = os.getenv("TBE_BUILD_PATH", "./kernel_meta/")
 
     def init_tune_interface(self, json_str, process_num):
         """
@@ -295,7 +296,7 @@ class TbeTuner:
         tune_mode = "RL"
         set_current_op_name(kernel_name)
         # todo build with build_single_op_from_c
-        base_kernel = './kernel_meta/' + kernel_name + '.o'
+        base_kernel = self.tbe_build_path + kernel_name + '.o'
         job_type = RL_COMPILE
         compile_info = None
         try:
@@ -335,7 +336,7 @@ class TbeTuner:
         set_current_op_name(kernel_name)
         converted_json = fusion_to_fusion(json.dumps(json_info), tune_mode="RL")
         job_type = RL_COMPILE
-        base_kernel = './kernel_meta/' + kernel_name + '.o'
+        base_kernel = self.tbe_build_path + kernel_name + '.o'
         compile_info = None
         try:
             fusion_op(converted_json, reset_op_info=reset_op_info)

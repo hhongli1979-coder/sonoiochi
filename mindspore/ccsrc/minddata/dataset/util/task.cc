@@ -160,8 +160,8 @@ Status Task::Join(WaitFlag blocking) {
           interrupt_svc->InterruptAll();
           wait_times++;
 #ifdef ENABLE_TDTQUE
-          // Because hostPush hung in DeviceQueueOp, wait 5 seconds and destroy the tdt
-          if (wait_times > 5 && my_name_.find("DeviceQueueOp") != std::string::npos) {
+          // Because hostPush hung in DeviceQueueOp, wait 1 seconds and destroy the tdt
+          if (wait_times > 1 && my_name_.find("DeviceQueueOp") != std::string::npos) {
             MS_LOG(WARNING) << "Wait " << wait_times << " seconds, "
                             << "the task: " << my_name_ << " will be destroyed by TdtHostDestory.";
             if (!TdtHandle::DestroyHandle()) {
