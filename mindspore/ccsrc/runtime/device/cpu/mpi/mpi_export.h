@@ -25,10 +25,13 @@
 extern "C" {
 FUNC_EXPORT int GetMPIRankId();
 FUNC_EXPORT int GetMPIRankSize();
+FUNC_EXPORT std::string GetProcessorName();
 FUNC_EXPORT bool MPIReduceScatter(const float *input, float *output, const std::vector<int> &ranks_group,
                                   size_t data_num, const std::string &op_type);
 FUNC_EXPORT bool MPIReduceScatterOverwriteInput(float *input, const std::vector<int> &ranks_group, size_t in_data_num,
                                                 size_t output_size, const std::string &op_type, float *output);
 FUNC_EXPORT bool MPIAllGather(const float *input, float *output, const std::vector<int> &ranks_group, size_t data_num);
+FUNC_EXPORT bool MPIAllReduce(const float *input, float *output, const std::vector<int> &ranks_group, size_t data_num,
+                              const std::string &op_type);
 }
 #endif  // MINDSPORE_CCSRC_RUNTIME_DEVICE_CPU_MPI_MPI_EXPORT_H_

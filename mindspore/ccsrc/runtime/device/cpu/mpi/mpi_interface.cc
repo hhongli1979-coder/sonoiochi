@@ -20,11 +20,13 @@
 #include <string>
 #include "utils/log_adapter.h"
 #include "utils/dlopen_macro.h"
+#include "pybind_api/api_register.h"
+#include "utils/utils.h"
 
 inline void *LoadLibrary(const char *name) {
-  auto handle = dlopen(name, RTLD_LAZY | RTLD_LOCAL);
+  auto handle = dlopen(name, RTLD_LAZY);
   if (handle == nullptr) {
-    MS_LOG(EXCEPTION) << "Load lib " << name << " failed, make sure you have installed it!";
+    MS_LOG(EXCEPTION) << "Load lib " << name << " failed, make sure you have installed it!" << dlerror();
   }
   return handle;
 }
@@ -49,6 +51,7 @@ static T GetMPIAdapterFunc(const char *name) {
 
 typedef int (*GetMPIRankIdFunc)();
 typedef int (*GetMPIRankSizeFunc)();
+typedef std::string (*GetProcessorNameFunc)();
 typedef bool (*MPIReduceScatterFunc)(const float *input, float *output, const std::vector<int> &ranks_group,
                                      size_t data_num, const std::string &op_type);
 typedef bool (*MPIReduceScatterOverwriteInputFunc)(float *input, const std::vector<int> &ranks_group,
@@ -56,6 +59,8 @@ typedef bool (*MPIReduceScatterOverwriteInputFunc)(float *input, const std::vect
                                                    float *output);
 typedef bool (*MPIAllGatherFunc)(const float *input, float *output, const std::vector<int> &ranks_group,
                                  size_t data_num);
+typedef bool (*MPIAllReduceFunc)(const float *input, float *output, const std::vector<int> &ranks_group,
+                                 size_t data_num, const std::string &op_type);
 
 int GetMPIRankId() {
   auto func = GetMPIAdapterFunc<GetMPIRankIdFunc>("GetMPIRankId");
@@ -64,6 +69,11 @@ int GetMPIRankId() {
 
 int GetMPIRankSize() {
   auto func = GetMPIAdapterFunc<GetMPIRankSizeFunc>("GetMPIRankSize");
+  return func();
+}
+
+std::string GetProcessorName() {
+  auto func = GetMPIAdapterFunc<GetProcessorNameFunc>("GetProcessorName");
   return func();
 }
 
@@ -82,5 +92,11 @@ bool MPIReduceScatterOverwriteInput(float *input, const std::vector<int> &ranks_
 bool MPIAllGather(const float *input, float *output, const std::vector<int> &ranks_group, size_t data_num) {
   auto func = GetMPIAdapterFunc<MPIAllGatherFunc>("MPIAllGather");
   return func(input, output, ranks_group, data_num);
+}
+
+bool MPIAllReduce(const float *input, float *output, const std::vector<int> &ranks_group, size_t data_num,
+                  const std::string &op_type) {
+  static MPIAllReduceFunc func = GetMPIAdapterFunc<MPIAllReduceFunc>("MPIAllReduce");
+  return func(input, output, ranks_group, data_num, op_type);
 }
 #endif  // ENABLE_MPI

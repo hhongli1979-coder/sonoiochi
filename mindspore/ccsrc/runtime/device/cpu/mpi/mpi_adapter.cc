@@ -127,6 +127,13 @@ void MPIAdapter::Init() {
   if (ret != MPI_SUCCESS) {
     RAISE_EXCEPTION_WITH_PARAM("Failed to init mpi rank size!rankid:", rank_id_);
   }
+  char processor_name[MPI_MAX_PROCESSOR_NAME];
+  int processor_name_len = 0;
+  ret = MPI_Get_processor_name(processor_name, &processor_name_len);
+  if (ret != MPI_SUCCESS) {
+    RAISE_EXCEPTION("Failed to init mpi processor name!");
+  }
+  processor_name_ = std::string(processor_name, processor_name_len);
   init = true;
 }
 
@@ -265,6 +272,37 @@ bool MPIAdapter::AllGather(const float *input, float *output, const std::vector<
   ret = MPI_Comm_free(&comm);
   if (ret != MPI_SUCCESS) {
     RAISE_EXCEPTION_WITH_PARAM("mpi comm free fail!ret = ", ret);
+  }
+  return true;
+}
+
+bool MPIAdapter::AllReduce(const float *input, float *output, const std::vector<int> &ranks_group, size_t data_num,
+                           const std::string &op_type) {
+  MPI_Group group;
+  if (ranks_group.empty()) {
+    group = comm_group_world_;
+  } else {
+    group = AddGroup(ranks_group);
+    if (group == MPI_GROUP_NULL) {
+      RAISE_EXCEPTION_WITH_PARAM("Get mpi group fail! rankid:", rank_id_);
+    }
+  }
+
+  MPI_Comm comm;
+  MPI_Comm_create(MPI_COMM_WORLD, group, &comm);
+  if (comm == MPI_COMM_NULL) {
+    RAISE_EXCEPTION_WITH_PARAM("create mpi comm fail! rankid:", rank_id_);
+  }
+
+  MPI_Op op = GetMpiOp(op_type);
+  int ret = MPI_Allreduce(input, output, data_num, MPI_FLOAT, op, comm);
+  if (ret != MPI_SUCCESS) {
+    RAISE_EXCEPTION_WITH_PARAM("mpi allreduce fail!ret = ", ret);
+  }
+
+  ret = MPI_Comm_free(&comm);
+  if (ret != MPI_SUCCESS) {
+    RAISE_EXCEPTION_WITH_PARAM("mpi comm free fail! ret = ", ret);
   }
   return true;
 }

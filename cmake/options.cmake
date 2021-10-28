@@ -106,6 +106,10 @@ if(ENABLE_SECURITY)
     add_compile_definitions(ENABLE_SECURITY)
 endif()
 
+if(ENABLE_MPI)
+    add_compile_definitions(ENABLE_MPI)
+endif()
+
 if(ENABLE_TIMELINE)
     add_compile_definitions(ENABLE_TIMELINE)
 endif()

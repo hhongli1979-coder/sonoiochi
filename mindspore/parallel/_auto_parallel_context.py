@@ -25,6 +25,7 @@ from mindspore._checkparam import args_type_check, Validator
 _MAX_GROUP_NAME_LEN = 127
 _DEFAULT_HCCL_FUSION_GROUP_NAME = "hccl_world_groupsum1"
 _DEFAULT_NCCL_FUSION_GROUP_NAME = "nccl_world_groupsum1"
+_DEFAULT_MPI_FUSION_GROUP_NAME = "mpi_world_groupsum1"
 
 
 class _AutoParallelContext:
@@ -607,6 +608,8 @@ class _AutoParallelContext:
         if group == "":
             if context.get_context("device_target") == "Ascend":
                 group = _DEFAULT_HCCL_FUSION_GROUP_NAME
+            elif context.get_context("device_target") == "CPU":
+                group = _DEFAULT_MPI_FUSION_GROUP_NAME
             else:
                 group = _DEFAULT_NCCL_FUSION_GROUP_NAME
         return group

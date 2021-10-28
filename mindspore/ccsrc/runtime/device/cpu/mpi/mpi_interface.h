@@ -21,11 +21,14 @@
 constexpr auto kMPIOpTypeSum = "sum";
 int GetMPIRankId();
 int GetMPIRankSize();
+std::string GetProcessorName();
 bool MPIReduceScatter(const float *input, float *output, const std::vector<int> &ranks_group, size_t data_num,
                       const std::string &op_type = kMPIOpTypeSum);
 bool MPIReduceScatterOverwriteInput(float *input, const std::vector<int> &ranks_group, size_t in_data_num,
                                     size_t output_size, const std::string &op_type = kMPIOpTypeSum,
                                     float *output = nullptr);
 bool MPIAllGather(const float *input, float *output, const std::vector<int> &ranks_group, size_t data_num);
+bool MPIAllReduce(const float *input, float *output, const std::vector<int> &ranks_group, size_t data_num,
+                  const std::string &op_type = kMPIOpTypeSum);
 #endif  // ENABLE_MPI
 #endif  // MINDSPORE_CCSRC_RUNTIME_DEVICE_CPU_MPI_MPI_INTERFACE_H_

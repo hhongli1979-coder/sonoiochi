@@ -38,7 +38,7 @@ init_default_options()
   export ENABLE_DUMP_IR="on"
   export COMPILE_MINDDATA="on"
   export COMPILE_MINDDATA_LITE="lite_cv"
-  export ENABLE_MPI="off"
+  export ENABLE_MPI="on"
   export CUDA_VERSION="10.1"
   export COMPILE_LITE="off"
   export LITE_PLATFORM=""

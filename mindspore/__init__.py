@@ -15,6 +15,7 @@
 """.. MindSpore package."""
 
 from .run_check import run_check
+from ._c_expression import ms_mpi
 from . import common, train, log
 from .common import *
 from .ops import _op_impl
@@ -23,7 +24,7 @@ from .log import *
 from .version import __version__
 
 
-__all__ = ["run_check"]
+__all__ = ["run_check", "ms_mpi"]
 __all__.extend(__version__)
 __all__.extend(common.__all__)
 __all__.extend(train.__all__)

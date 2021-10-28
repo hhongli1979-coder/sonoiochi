@@ -18,6 +18,7 @@ import numpy as np
 from mindspore import context, log as logger
 from mindspore.context import ParallelMode
 from mindspore._c_expression import reset_op_id
+from mindspore._c_expression import ms_mpi
 from mindspore.common.tensor import Tensor
 from mindspore.common.dtype import dtype_to_nptype
 from mindspore.common import dtype as mstype
@@ -181,6 +182,10 @@ def _get_device_num():
         device_num = 1
         return device_num
 
+    if context.get_context("device_target") == "CPU":
+        device_num = ms_mpi.get_rank_size()
+        return device_num
+
     if auto_parallel_context().get_device_num_is_set() is False:
         device_num = get_group_size()
     else:
@@ -194,8 +199,9 @@ def _get_global_rank():
     if parallel_mode == "stand_alone":
         global_rank = 0
         return global_rank
-
-    if auto_parallel_context().get_global_rank_is_set() is False:
+    if context.get_context("device_target") == "CPU":
+        global_rank = ms_mpi.get_rank_id()
+    elif auto_parallel_context().get_global_rank_is_set() is False:
         global_rank = get_rank()
     else:
         global_rank = auto_parallel_context().get_global_rank()

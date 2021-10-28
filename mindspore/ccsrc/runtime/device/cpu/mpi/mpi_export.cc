@@ -34,6 +34,14 @@ int GetMPIRankSize() {
   return inst->GetRankSize();
 }
 
+std::string GetProcessorName() {
+  auto inst = mindspore::device::cpu::MPIAdapter::Instance();
+  if (inst == nullptr) {
+    return 0;
+  }
+  return inst->GetProcessorName();
+}
+
 bool MPIReduceScatter(const float *input, float *output, const std::vector<int> &ranks_group, size_t data_num,
                       const std::string &op_type) {
   auto inst = mindspore::device::cpu::MPIAdapter::Instance();
@@ -58,5 +66,14 @@ bool MPIAllGather(const float *input, float *output, const std::vector<int> &ran
     return false;
   }
   return inst->AllGather(input, output, ranks_group, data_num);
+}
+
+bool MPIAllReduce(const float *input, float *output, const std::vector<int> &ranks_group, size_t data_num,
+                  const std::string &op_type) {
+  auto inst = mindspore::device::cpu::MPIAdapter::Instance();
+  if (inst == nullptr) {
+    return false;
+  }
+  return inst->AllReduce(input, output, ranks_group, data_num, op_type);
 }
 }

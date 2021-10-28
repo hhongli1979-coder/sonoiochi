@@ -15,7 +15,7 @@
 """grad reducer cell for distributed training"""
 from mindspore import context
 from mindspore.nn.cell import Cell
-from mindspore.communication.management import GlobalComm, get_group_size
+from mindspore.communication.management import GlobalComm, get_group_size, MPI_WORLD_COMM_GROUP
 from mindspore.common.tensor import RowTensor
 from mindspore.ops import functional as F, composite as C
 from mindspore.ops.operations.comm_ops import AllReduce, AllGather
@@ -79,8 +79,8 @@ def _init_allreduce_operators_by_parameters(parameters, split_indices, group, fu
     return op_list, param_fusion
 
 
-@reduce_opt.register("Tensor", "Bool", "Function", "Function", "Bool", "Tensor")
-def _tensors_allreduce(degree, mean, allgather, allreduce, allreduce_filter, grad):
+@reduce_opt.register("Tensor", "Bool", "Function", "Bool", "Tensor")
+def _tensors_allreduce(degree, mean, allreduce, allreduce_filter, grad):
     """
     Apply allreduce on gradient.
 
@@ -389,7 +389,11 @@ class DistributedGradReducer(Cell):
             if not param_fusion:
                 self.split_fusion = False
                 self.allreduce = AllReduce().add_prim_attr('fusion', fusion_type)
-        self.allgather = AllGather(group)
+        if context.get_context("device_target") == "CPU":
+            self.allgather = None
+            self.allreduce = AllReduce(group=MPI_WORLD_COMM_GROUP).add_prim_attr('fusion', fusion_type)
+        else:
+            self.allgather = AllGather(group)
         ps_filter = lambda x: x.is_param_ps
         self.ps_parameters = tuple(ps_filter(x) for x in parameters)
         self.enable_parameter_server = any(self.ps_parameters)
@@ -416,14 +420,14 @@ class DistributedGradReducer(Cell):
                 new_grad = self.map_(F.partial(reduce_opt, self.degree, self.mean, self.allgather),
                                      self.op_list, self.allreduce_filter, grads, self.ps_parameters)
             else:
-                new_grad = self.map_(F.partial(reduce_opt, self.degree, self.mean, self.allgather),
+                new_grad = self.map_(F.partial(reduce_opt, self.degree, self.mean),
                                      self.op_list, self.allreduce_filter, grads)
         else:
             if self.enable_parameter_server:
                 new_grad = self.map_(F.partial(reduce_opt, self.degree, self.mean, self.allgather,
                                                self.allreduce), self.allreduce_filter, grads, self.ps_parameters)
             else:
-                new_grad = self.map_(F.partial(reduce_opt, self.degree, self.mean, self.allgather,
-                                               self.allreduce), self.allreduce_filter, grads)
+                new_grad = self.map_(F.partial(reduce_opt, self.degree, self.mean, self.allreduce),
+                                     self.allreduce_filter, grads)
         new_grad = self.map_(F.partial(_cast_datatype), datatypes, new_grad)
         return new_grad

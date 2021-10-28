@@ -447,6 +447,7 @@ def set_auto_parallel_context(**kwargs):
         >>> context.set_auto_parallel_context(all_reduce_fusion_config=[8, 160])
         >>> context.set_auto_parallel_context(pipeline_stages=2)
     """
+    print("set_auto_parallel_context:", kwargs)
     _set_auto_parallel_context(**kwargs)
 
 

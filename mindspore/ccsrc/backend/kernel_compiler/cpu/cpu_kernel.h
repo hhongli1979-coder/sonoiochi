@@ -94,6 +94,7 @@ constexpr char CLOSED[] = "closed";
 constexpr char NA_OPTION[] = "na_option";
 constexpr char ASCENDING[] = "ascending";
 constexpr char PCT[] = "pct";
+constexpr char OP[] = "op";
 constexpr char LOWER[] = "lower";
 constexpr char CLEAN[] = "clean";
 constexpr char TRANS[] = "trans";

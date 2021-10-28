@@ -51,6 +51,7 @@ else:
 
 HCCL_WORLD_COMM_GROUP = "hccl_world_group"
 NCCL_WORLD_COMM_GROUP = "nccl_world_group"
+MPI_WORLD_COMM_GROUP = "mpi_world_group"
 
 
 class Backend:
