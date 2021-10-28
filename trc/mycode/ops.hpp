@@ -23,7 +23,6 @@ class ConvM : public Node {
   std::vector<int64_t> padding_;
   std::vector<int64_t> diletion_;
   int group_;
-  bool has_bias_;
 };
 
 class ReluM : public Node {

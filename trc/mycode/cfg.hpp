@@ -17,7 +17,6 @@ class ConvConfig {
   std::vector<int64_t> padding_ = {0,0,0,0};
   std::vector<int64_t> diletion_ = {1L,1L};
   int group_ = 1;
-  bool has_bias_ = false;
 };
 
 #endif // __CFG_HPP__

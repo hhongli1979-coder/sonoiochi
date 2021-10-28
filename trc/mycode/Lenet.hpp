@@ -9,10 +9,10 @@ class ConvRelu : public Node {
     REG(conv_);
     REG(relu_);
   }
-  std::vector<EXPR *> forward(const std::vector<EXPR *> &inputs) override {
+  std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) override {
     auto x = inputs;
-    x = conv_->forward(x);
-    x = relu_->forward(x);
+    x = conv_->construct(x);
+    x = relu_->construct(x);
     return (x);
   }
 
@@ -24,7 +24,7 @@ class ConvRelu : public Node {
 class Lenet : public Node {
  public:
   Lenet(std::string name);
-  std::vector<EXPR *> forward(const std::vector<EXPR *> &inputs) override;
+  std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) override;
 
  private:
   Node *conv_relu1_;
@@ -41,9 +41,9 @@ class LenetWithLoss: public Lenet {
   LenetWithLoss(): Lenet("LenetWithLoss") {
     loss_ = NN::SoftmaxCrossEntropy();
   }
-  std::vector<EXPR *> forward(const std::vector<EXPR *> &inputs) override {
+  std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) override {
     auto x = inputs;
-    x = loss_->forward({x[0], x[1]});
+    x = loss_->construct({x[0], x[1]});
     return x;
   }
   private:

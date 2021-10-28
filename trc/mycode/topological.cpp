@@ -4,22 +4,21 @@
 TGraph::TGraph(int V)
 {
     V_ = V;
-    adj = new std::list<int>[V];
+    adj_ = new std::list<int>[V];
 }
  
 void TGraph::addEdge(int s, int d)
 {
-    adj[s].push_back(d);
+    adj_[s].push_back(d);
 }
  
 void TGraph::topologicalSortUtil(int v, bool visited[],
                                 std::stack<int>& Stack)
 {
     visited[v] = true;
-    std::list<int>::iterator i;
-    for (i = adj[v].begin(); i != adj[v].end(); ++i)
-        if (!visited[*i])
-            topologicalSortUtil(*i, visited, Stack);
+    for (auto i : adj_[v])
+        if (!visited[i])
+            topologicalSortUtil(i, visited, Stack);
  
     Stack.push(v);
 }

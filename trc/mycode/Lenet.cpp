@@ -16,7 +16,7 @@ Lenet::Lenet(std::string name): Node(name) {
   conv_relu3_ = new ConvRelu(cfg, 0.f);
   conv_relu4_ = new ConvRelu(cfg, 0.f);
   fc1_ = NN::Dense(800, 500);
-  fc2_ = NN::Dense(500, true);
+  fc2_ = NN::Dense(500, 800, true);
   fc1_->weight_.Load("linear1_weight.bin");
   fc1_->bias_.Load("linear2_bias.bin");
   fc2_->Load("linear2.bin");
@@ -33,15 +33,15 @@ Lenet::Lenet(std::string name): Node(name) {
   REG(fc2_);
 }
 
-std::vector<EXPR *> Lenet::forward(const std::vector<EXPR *> &inputs) {
+std::vector<EXPR *> Lenet::construct(const std::vector<EXPR *> &inputs) {
   auto x = inputs;
-  x = conv_relu1_->forward(x);
-  x = conv_relu2_->forward(x);
-  auto y = conv_relu3_->forward(x);
-  y = conv_relu4_->forward(y);
+  x = conv_relu1_->construct(x);
+  x = conv_relu2_->construct(x);
+  auto y = conv_relu3_->construct(x);
+  y = conv_relu4_->construct(y);
   auto const tmp = {x[0],y[0]};
-  x= add_->forward(tmp); // can change to + operator
-  x = fc1_->forward(x);
-  x = fc2_->forward(x);
+  x= add_->construct(tmp); // can change to + operator
+  x = fc1_->construct(x);
+  x = fc2_->construct(x);
   return (x);
 }

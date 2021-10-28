@@ -6,7 +6,7 @@ int main(int argc, char *argv[]) {
   auto inputM = NN::Input({3, 32, 32});
   EXPR *input = inputM->create("input");
   std::vector<EXPR *> in = {input};
-  auto x = net->forward(in);
+  auto x = net->construct(in);
   x[0]->printDot();
 
   Export ex;

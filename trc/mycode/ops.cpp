@@ -3,18 +3,17 @@
 #include "cfg.hpp"
 
 ConvM::ConvM(const ConvConfig &cfg) {
-    in_channel_=cfg.in_channel_,
-        out_channel_=cfg.out_channel_,
-        kernel_size_=cfg.kernel_size_,
-        stride_=cfg.stride_,
-        pad_mode_=cfg.pad_mode_,
-        padding_ =cfg.padding_,
-    diletion_=cfg.diletion_;
-    has_bias_=cfg.has_bias_;
-    group_ = cfg.group_;
-    params_.push_back(&weight_);
-    if (cfg.has_bias_) params_.push_back(&bias_);
-  }
+  in_channel_ = cfg.in_channel_;
+  out_channel_ = cfg.out_channel_;
+  kernel_size_ = cfg.kernel_size_;
+  stride_ = cfg.stride_;
+  pad_mode_ = cfg.pad_mode_;
+  padding_ = cfg.padding_;
+  diletion_ = cfg.diletion_;
+  has_bias_ = cfg.has_bias_;
+  group_ = cfg.group_;
+  params_= {&weight_};
+}
 namespace NN {
 Node *Input(std::vector<int> dims) {
   auto i = new InputM(dims);
@@ -52,10 +51,5 @@ Node *SoftmaxCrossEntropy() {
   s->set_primitive(OP_SOFTMAXCE);
   return s;
 }
-
-
-
-
-
 
 };  // namespace NN

@@ -11,7 +11,7 @@ void Node::RenameOps(std::string name) {
   for (auto itr : ops_) itr->set_name(name + "/" + itr->name());
 }
 
-std::vector<EXPR *> Node::forward(const std::vector<EXPR *> &inputs) {
+std::vector<EXPR *> Node::construct(const std::vector<EXPR *> &inputs) {
   auto v = new EXPR;
   v->params_ = inputs;
   v->node_ = this;

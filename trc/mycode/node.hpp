@@ -31,7 +31,8 @@ class Node {
   }
   void RenameOps(std::string name);
   void set_primitive(int primitive) { primitive_ = primitive; }
-  virtual std::vector<EXPR *> forward(const std::vector<EXPR *> &inputs);
+  int primitive() {return primitive_;}
+  virtual std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs);
   std::string name() { return name_; }
   void set_name(std::string name) { name_ = name; }
   std::vector<Node *> ops_;
