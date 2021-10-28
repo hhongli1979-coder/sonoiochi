@@ -95,6 +95,7 @@ constexpr auto kDiagPart = "DiagPart";
 constexpr auto kDynamicBroadcastGradientArgs = "DynamicBroadcastGradientArgs";
 constexpr auto kTranspose = "Transpose";
 constexpr auto kSplitV = "SplitV";
+constexpr auto kRint = "Rint";
 
 // NN
 constexpr auto kCTCLoss = "CTCLoss";
