@@ -48,6 +48,7 @@
 #include "frontend/optimizer/irpass/gradient_eliminate.h"
 #include "frontend/optimizer/irpass/parameter_eliminate.h"
 #include "frontend/optimizer/irpass/updatestate_eliminate.h"
+#include "frontend/optimizer/irpass/incorporate_call.h"
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/util.h"
 #include "ps/ps_context.h"
@@ -196,8 +197,9 @@ FuncGraphPtr BpropGraphFinalOptPass(const ResourcePtr &res) {
     (void)map.emplace_back(std::make_pair("renormalize", opt::OptPassConfig::Renormalize()));
     opt::OptPassConfig real_op_eliminate = opt::OptPassConfig{irpass.real_op_eliminate_};
     (void)map.emplace_back(std::make_pair("real_op_eliminate", real_op_eliminate));
+    opt::OptPassConfig incorporate_call = opt::OptPassConfig(opt::irpass::IncorporateCall());
+    (void)map.emplace_back(std::make_pair("incorporate_call", incorporate_call));
     opt::OptPassConfig env_eliminate = opt::OptPassConfig({
-      irpass.incorporate_call_,
       irpass.incorporate_call_switch_,
       irpass.incorporate_getitem_set_,
     });
@@ -304,7 +306,13 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
       irpass.updatestate_useless_node_eliminater_,
       irpass.tuple_list_get_item_eliminator_,
       irpass.incorporate_getitem_set_,
-      irpass.incorporate_call_,
+    },
+    false, true);
+
+  opt::OptPassConfig incorporate_call = opt::OptPassConfig(opt::irpass::IncorporateCall());
+
+  opt::OptPassConfig a_3 = opt::OptPassConfig(
+    {
       irpass.incorporate_call_switch_,
       irpass.incorporate_env_getitem_bypass_recursive_,
       irpass.incorporate_env_getitem_switch_,
@@ -316,7 +324,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
 
   opt::OptPassConfig a_after_grad = opt::OptPassConfig({irpass.inline_without_move_});
 
-  opt::OptPassConfig a_3 = opt::OptPassConfig(
+  opt::OptPassConfig a_4 = opt::OptPassConfig(
     {
       irpass.arithmetic_simplify2_,
       irpass.same_eliminate_,
@@ -337,7 +345,6 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
   opt::OptPassConfig updatestate_depend_eliminate = opt::OptPassConfig(opt::irpass::UpdatestateDependEliminater());
   opt::OptPassConfig updatestate_assign_eliminate = opt::OptPassConfig(opt::irpass::UpdatestateAssignEliminater());
   opt::OptPassConfig updatestate_loads_eliminate = opt::OptPassConfig(opt::irpass::UpdatestateLoadsEliminater());
-
   // Before adjusting map_a, check GetA1A2() and GetOptPynativeGradEpiloguePhases().
   OptPassGroupMap map_a({{"switch_simplify", opt::OptPassConfig({irpass.switch_simplify_})},
                          {"a_1", a_1},
@@ -346,6 +353,8 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
                          {"updatestate_loads_eliminate", updatestate_loads_eliminate},
                          {"parameter_eliminate", opt::OptPassConfig(opt::irpass::ParameterEliminator())},
                          {"a_2", a_2},
+                         {"incorporate_call", incorporate_call},
+                         {"a_3", a_3},
                          {"accelerated_algorithm", accelerated_algorithm},
                          {"auto_parallel", opt::OptPassConfig(parallel::StepAutoParallel)},
                          {"parallel", opt::OptPassConfig(parallel::StepParallel)},
@@ -360,7 +369,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
                          {"auto_monad_grad", opt::OptPassConfig(ReAutoMonadWrapper)},
                          {"auto_monad_eliminator", opt::OptPassConfig(opt::AutoMonadEliminator())},
                          {"cse", opt::OptPassConfig(opt::CSEPass(false))},
-                         {"a_3", a_3}});
+                         {"a_4", a_4}});
   AddParallelRenormalize(&map_a);
   return map_a;
 }
