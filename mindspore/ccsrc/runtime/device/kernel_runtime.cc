@@ -651,7 +651,7 @@ void KernelRuntime::GetDeviceAddress(const AnfNodePtr &item,
   }
   if (*device_address == nullptr && shadow_node != nullptr) {
     auto conj_device_address = AnfAlgo::GetMutableOutputAddr(shadow_node, index);
-    if (conj_device_address != nullptr && conj_device_address->GetDeviceType() == DeviceType::kAscend) {
+    if (conj_device_address != nullptr && conj_device_address->GetDeviceType() == DeviceType::Ascend) {
       *device_address = conj_device_address;
     }
   } else if (*device_address == nullptr) {

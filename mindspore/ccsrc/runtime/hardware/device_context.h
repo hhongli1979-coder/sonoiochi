@@ -67,7 +67,7 @@ class DeviceContext {
   virtual bool PartitionGraph(const FuncGraphPtr &func_graph) const { return false; }
 
   // Analysis the function graph and select the appropriate run mode for the graph
-  virtual RunMode GetRunMode(const FuncGraphPtr &func_graph) const { return RunMode::kKernelMode; }
+  virtual RunMode GetRunMode(const FuncGraphPtr &func_graph) const { return RunMode::KernelMode; }
 
   // Relevant function to allocate and free device memory of raw ptr.
   virtual void *AllocateMemory(size_t size) const = 0;

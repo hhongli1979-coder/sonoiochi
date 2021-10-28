@@ -22,17 +22,13 @@
 
 namespace mindspore {
 namespace device {
-enum class RunMode { kUnknown, kKernelMode, kGraphMode };
-enum class DeviceType { kUnknown, kCPU, kAscend, kGPU };
-static const std::map<DeviceType, std::string> device_type_to_name_map = {{DeviceType::kUnknown, "Unknown"},
-                                                                          {DeviceType::kAscend, "Ascend"},
-                                                                          {DeviceType::kCPU, "CPU"},
-                                                                          {DeviceType::kGPU, "GPU"}};
+enum class RunMode { Unknown, KernelMode, GraphMode };
+enum class DeviceType { Unknown, CPU, Ascend, GPU };
+static const std::map<DeviceType, std::string> device_type_to_name_map = {
+  {DeviceType::Unknown, "Unknown"}, {DeviceType::Ascend, "Ascend"}, {DeviceType::CPU, "CPU"}, {DeviceType::GPU, "GPU"}};
 
-static const std::map<std::string, DeviceType> device_name_to_type_map = {{"Unknown", DeviceType::kUnknown},
-                                                                          {"Ascend", DeviceType::kAscend},
-                                                                          {"CPU", DeviceType::kCPU},
-                                                                          {"GPU", DeviceType::kGPU}};
+static const std::map<std::string, DeviceType> device_name_to_type_map = {
+  {"Unknown", DeviceType::Unknown}, {"Ascend", DeviceType::Ascend}, {"CPU", DeviceType::CPU}, {"GPU", DeviceType::GPU}};
 
 std::string GetDeviceNameByType(const DeviceType &type);
 DeviceType GetDeviceTypeByName(const std::string &name);

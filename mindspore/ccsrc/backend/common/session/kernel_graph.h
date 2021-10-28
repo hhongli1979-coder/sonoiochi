@@ -62,7 +62,7 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
     executable_ = true;
     summary_node_exist_ = false;
     stream_distinction_label_ = kInvalidDistincLabel;
-    device_target_ = DeviceType::kUnknown;
+    device_target_ = DeviceType::Unknown;
   }
 
   KernelGraph(const KernelGraph &graph) : FuncGraph(graph) {
@@ -432,7 +432,7 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   void set_is_from_single_op(bool is_from_single_op) { is_from_single_op_ = is_from_single_op; }
   bool is_from_single_op() const { return is_from_single_op_; }
   void set_run_mode(device::RunMode run_mode) { run_mode_ = run_mode; }
-  bool is_graph_run_mode() const { return run_mode_ == device::RunMode::kGraphMode; }
+  bool is_graph_run_mode() const { return run_mode_ == device::RunMode::GraphMode; }
   bool is_loop_count_sink() const { return is_loop_count_sink_; }
   void set_is_loop_count_sink(bool is_loop_count_sink) { is_loop_count_sink_ = is_loop_count_sink; }
   const mindspore::HashMap<AnfNodePtr, AnfNodePtr> &front_backend_anf_map() const { return front_backend_anf_map_; }
@@ -568,7 +568,7 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   bool is_from_single_op_{false};
 
   // Indicate whether the kernel graph sink will run on graph executor or kernel executor
-  device::RunMode run_mode_{device::RunMode::kUnknown};
+  device::RunMode run_mode_{device::RunMode::Unknown};
 
   // Indicate whether the kernel graph loop sink to the device executing.
   bool is_loop_count_sink_{false};

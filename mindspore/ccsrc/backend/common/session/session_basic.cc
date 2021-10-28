@@ -706,7 +706,7 @@ ParameterPtr SessionBasic::CreateNewParameterFromParameter(const AnfNodePtr &anf
   ParameterPtr new_parameter = nullptr;
   auto func_graph = anf->func_graph();
   if (func_graph->manager() != nullptr && func_graph->exist_multi_target() &&
-      graph->device_target() == device::DeviceType::kCPU) {
+      graph->device_target() == device::DeviceType::CPU) {
     auto iter = default_param_map_.find(anf);
     if (iter != default_param_map_.end()) {
       new_parameter = iter->second;

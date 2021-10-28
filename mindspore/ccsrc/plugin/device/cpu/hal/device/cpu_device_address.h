@@ -48,7 +48,7 @@ class CPUDeviceAddress : public DeviceAddress {
   bool DumpMemToFile(const std::string &filepath, const std::string &host_fmt, const ShapeVector &host_shape,
                      TypeId host_type, bool trans_flag) const override;
   void ClearDeviceMemory() override;
-  DeviceType GetDeviceType() const override { return DeviceType::kCPU; }
+  DeviceType GetDeviceType() const override { return DeviceType::CPU; }
 };
 }  // namespace cpu
 }  // namespace device

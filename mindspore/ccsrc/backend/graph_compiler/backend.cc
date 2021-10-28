@@ -492,14 +492,14 @@ const ActorInfo &MindRTBackend::CompileGraphs(const FuncGraphPtr &func_graph) {
   bool all_support = device_context->PartitionGraph(func_graph);
   if (all_support) {
     auto run_mode = device_context->GetRunMode(func_graph);
-    if (run_mode == device::RunMode::kGraphMode) {
+    if (run_mode == device::RunMode::GraphMode) {
       auto graph_id = graph_compiler_->CompileWholeGraphForGraphRunMode(func_graph, device_context);
       graph_id_to_device_context_[graph_id] = device_context;
     } else {
-      CompileSubGraph(func_graph, device::RunMode::kKernelMode);
+      CompileSubGraph(func_graph, device::RunMode::KernelMode);
     }
   } else {
-    ProcessNotSupportCnode(func_graph, device_context->GetDeviceType(), mindspore::device::DeviceType::kCPU);
+    ProcessNotSupportCnode(func_graph, device_context->GetDeviceType(), mindspore::device::DeviceType::CPU);
     CompileSubGraph(func_graph);
   }
 
