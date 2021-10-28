@@ -32,7 +32,9 @@ class InterpretNodeRecorder {
     return instance;
   }
 
-  void Push(const std::string &line) { interpret_nodes_lines_.emplace_back(line); }
+  void PushLineInfo(const std::string &line) { interpret_nodes_lines_.emplace_back(line); }
+
+  const std::vector<std::string> &LineInfos() const { return interpret_nodes_lines_; };
 
   void Clear() { interpret_nodes_lines_.clear(); }
 
