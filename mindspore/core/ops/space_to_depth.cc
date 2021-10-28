@@ -50,18 +50,18 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
 
   auto block_size = GetValue<int64_t>(primitive->GetAttr("block_size"));
   int64_t data_format = CheckAndConvertUtils::GetAndCheckFormat(primitive->GetAttr("format"));
-  if(data_format!=Format::NCHW){
-    MS_LOG(EXCEPTION)<<"the attribute:Format of "<<prim_name<<" should be NCHW or NC1HWC0";
+  if(data_format!=Format::NHWC){
+    MS_LOG(EXCEPTION)<<"the attribute:Format of "<<prim_name<<" should be NHWC or NC1HWC0";
   }
 
-  if(data_format==Format::NCHW){
-  (void)CheckAndConvertUtils::CheckInteger("height of input shape / block_size", x_shape[2] % block_size, kEqual,
+  if(data_format==Format::NHWC){
+  (void)CheckAndConvertUtils::CheckInteger("height of input shape / block_size", x_shape[1] % block_size, kEqual,
                                              0, prim_name);
-  (void)CheckAndConvertUtils::CheckInteger("width of input shape / block_size", x_shape[3] % block_size, kEqual,
+  (void)CheckAndConvertUtils::CheckInteger("width of input shape / block_size", x_shape[2] % block_size, kEqual,
                                              0, prim_name);
-    output_shape={x_shape[0],x_shape[1]*block_size*block_size,x_shape[2]/block_size,x_shape[3]/block_size};
-    output_min_shape={x_min_shape[0],x_min_shape[1]*block_size*block_size,x_min_shape[2]/block_size,x_min_shape[3]/block_size};
-    output_max_shape={x_max_shape[0],x_max_shape[1]*block_size*block_size,x_max_shape[2]/block_size,x_max_shape[3]/block_size};
+    output_shape={x_shape[0],x_shape[1]/block_size,x_shape[2]/block_size,x_shape[3]*block_size*block_size};
+    output_min_shape={x_min_shape[0],x_min_shape[1]/block_size,x_min_shape[2]/block_size,x_min_shape[2]*block_size*block_size};
+    output_max_shape={x_max_shape[0],x_max_shape[1]/block_size,x_max_shape[2]/block_size,x_max_shape[2]*block_size*block_size};
 
 
   }
