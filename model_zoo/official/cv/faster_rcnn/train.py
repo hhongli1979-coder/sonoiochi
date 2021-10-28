@@ -31,9 +31,7 @@ from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore.nn import SGD
 from mindspore.common import set_seed
 
-from src.FasterRcnn.faster_rcnn_r50 import Faster_Rcnn_Resnet50
 from src.network_define import LossCallBack, WithLossCell, TrainOneStepCell, LossNet
-from src.config import config
 from src.dataset import data_to_mindrecord_byte_image, create_fasterrcnn_dataset
 from src.lr_schedule import dynamic_lr
 
@@ -48,7 +46,15 @@ parser.add_argument("--device_target", type=str, default="Ascend",
 parser.add_argument("--device_id", type=int, default=0, help="Device id, default: 0.")
 parser.add_argument("--device_num", type=int, default=1, help="Use device nums, default: 1.")
 parser.add_argument("--rank_id", type=int, default=0, help="Rank id, default: 0.")
+parser.add_argument("--backbone", type=str, default="resnet_v1.5_50", help="backbone, default is resnet_v1.5_50")
 args_opt = parser.parse_args()
+
+if args_opt.backbone == "resnet_v1.5_50":
+    from src.config import config
+    from src.FasterRcnn.faster_rcnn_r50 import Faster_Rcnn_Resnet50
+elif args_opt.backbone == 'inception_resnet_v2':
+    from src.config_InceptionResnetV2 import config
+    from src.FasterRcnn.faster_rcnn_inceptionresnetv2 import Faster_Rcnn_InceptionResnetV2
 
 context.set_context(mode=context.GRAPH_MODE, device_target=args_opt.device_target, device_id=args_opt.device_id)
 
@@ -120,7 +126,11 @@ if __name__ == '__main__':
     dataset_size = dataset.get_dataset_size()
     print("Create dataset done!")
 
-    net = Faster_Rcnn_Resnet50(config=config)
+    if args_opt.backbone == "resnet_v1.5_50":
+        net = Faster_Rcnn_Resnet50(config)
+    elif args_opt.backbone == 'inception_resnet_v2':
+        net = Faster_Rcnn_InceptionResnetV2(config)
+
     net = net.set_train()
 
     load_path = args_opt.pre_trained

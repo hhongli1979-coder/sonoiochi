@@ -20,9 +20,6 @@ import mindspore as ms
 import mindspore.common.dtype as mstype
 from mindspore import Tensor, load_checkpoint, load_param_into_net, export, context
 
-from src.FasterRcnn.faster_rcnn_r50 import FasterRcnn_Infer
-from src.config import config
-
 parser = argparse.ArgumentParser(description='fasterrcnn_export')
 parser.add_argument("--device_id", type=int, default=0, help="Device id")
 parser.add_argument("--file_name", type=str, default="faster_rcnn", help="output file name.")
@@ -30,7 +27,15 @@ parser.add_argument("--file_format", type=str, choices=["AIR", "ONNX", "MINDIR"]
 parser.add_argument("--device_target", type=str, choices=["Ascend", "GPU", "CPU"], default="Ascend",
                     help="device target")
 parser.add_argument('--ckpt_file', type=str, default='', help='fasterrcnn ckpt file.')
+parser.add_argument("--backbone", type=str, default="resnet_v1.5_50", help="backbone, default is resnet_v1.5_50")
 args = parser.parse_args()
+
+if args_opt.backbone == "resnet_v1.5_50":
+    from src.config import config
+    from src.FasterRcnn.faster_rcnn_r50 import FasterRcnn_Infer
+elif args_opt.backbone == 'inception_resnet_v2':
+    from src.config_InceptionResnetV2 import config
+    from src.FasterRcnn.faster_rcnn_inceptionresnetv2 import FasterRcnn_Infer
 
 context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target)
 if args.device_target == "Ascend":

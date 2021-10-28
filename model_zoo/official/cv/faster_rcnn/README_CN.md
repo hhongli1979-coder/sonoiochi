@@ -71,7 +71,7 @@ Faster R-CNN是一个两阶段目标检测网络，该网络采用RPN，可以�
         pip install mmcv==0.2.14
         ```
 
-        在`config.py`中更改COCO_ROOT和其他您需要的设置。目录结构如下：
+        在`config.py`或`config_InceptionResnetV2.py`中更改COCO_ROOT和其他您需要的设置。目录结构如下：
 
         ```path
         .
@@ -102,6 +102,7 @@ Faster R-CNN是一个两阶段目标检测网络，该网络采用RPN，可以�
 1. 第一次运行生成MindRecord文件，耗时较长。
 2. 预训练模型是在ImageNet2012上训练的ResNet-50检查点。你可以使用ModelZoo中 [resnet50](https://gitee.com/qujianwei/mindspore/tree/master/model_zoo/official/cv/resnet) 脚本来训练, 然后使用src/convert_checkpoint.py把训练好的resnet50的权重文件转换为可加载的权重文件。
 3. BACKBONE_MODEL是通过modelzoo中的[resnet50](https://gitee.com/qujianwei/mindspore/tree/master/model_zoo/official/cv/resnet)脚本训练的。PRETRAINED_MODEL是经过转换后的权重文件。VALIDATION_JSON_FILE为标签文件。CHECKPOINT_PATH是训练后的检查点文件。
+4. BACKBONE默认为resnet_v1.5_50，使用该backbone时不需要指定BACKBONE参数。若backbone网络需要切换为Inception Resnet V2，在以下的BACKBONE参数需指定为“inception_resnet_v2"
 
 ## 在Ascend上运行
 
@@ -111,13 +112,13 @@ Faster R-CNN是一个两阶段目标检测网络，该网络采用RPN，可以�
 python convert_checkpoint.py --ckpt_file=[BACKBONE_MODEL]
 
 # 单机训练
-sh run_standalone_train_ascend.sh [PRETRAINED_MODEL]
+sh run_standalone_train_ascend.sh [PRETRAINED_MODEL] [BACKBONE](option)
 
 # 分布式训练
-sh run_distribute_train_ascend.sh [RANK_TABLE_FILE] [PRETRAINED_MODEL]
+sh run_distribute_train_ascend.sh [RANK_TABLE_FILE] [PRETRAINED_MODEL] [BACKBONE](option)
 
 # 评估
-sh run_eval_ascend.sh [VALIDATION_JSON_FILE] [CHECKPOINT_PATH]
+sh run_eval_ascend.sh [VALIDATION_JSON_FILE] [CHECKPOINT_PATH] [BACKBONE](option)
 
 #推理
 sh run_infer_310.sh [AIR_PATH] [DATA_PATH] [ANN_FILE_PATH] [DEVICE_ID]
@@ -131,13 +132,13 @@ sh run_infer_310.sh [AIR_PATH] [DATA_PATH] [ANN_FILE_PATH] [DEVICE_ID]
 python convert_checkpoint.py --ckpt_file=[BACKBONE_MODEL]
 
 # 单机训练
-sh run_standalone_train_gpu.sh [PRETRAINED_MODEL]
+sh run_standalone_train_gpu.sh [PRETRAINED_MODEL] [BACKBONE](option)
 
 # 分布式训练
-sh run_distribute_train_gpu.sh [DEVICE_NUM] [PRETRAINED_MODEL]
+sh run_distribute_train_gpu.sh [DEVICE_NUM] [PRETRAINED_MODEL] [BACKBONE](option)
 
 # 评估
-sh run_eval_gpu.sh [VALIDATION_JSON_FILE] [CHECKPOINT_PATH]
+sh run_eval_gpu.sh [VALIDATION_JSON_FILE] [CHECKPOINT_PATH] [BACKBONE](option)
 
 ```
 
@@ -161,17 +162,17 @@ bash scripts/docker_start.sh fasterrcnn:20.1.0 [DATA_DIR] [MODEL_DIR]
 
 ```shell
 # 单机训练
-sh run_standalone_train_ascend.sh [PRETRAINED_MODEL]
+sh run_standalone_train_ascend.sh [PRETRAINED_MODEL] [BACKBONE](option)
 
 # 分布式训练
-sh run_distribute_train_ascend.sh [RANK_TABLE_FILE] [PRETRAINED_MODEL]
+sh run_distribute_train_ascend.sh [RANK_TABLE_FILE] [PRETRAINED_MODEL] [BACKBONE](option)
 ```
 
 4. 评估
 
 ```shell
 # 评估
-sh run_eval_ascend.sh [VALIDATION_JSON_FILE] [CHECKPOINT_PATH]
+sh run_eval_ascend.sh [VALIDATION_JSON_FILE] [CHECKPOINT_PATH] [BACKBONE](option)
 ```
 
 5. 推理
@@ -231,20 +232,20 @@ sh run_infer_310.sh [AIR_PATH] [DATA_PATH] [ANN_FILE_PATH] [DEVICE_ID]
 
 ```shell
 # Ascend单机训练
-sh run_standalone_train_ascend.sh [PRETRAINED_MODEL]
+sh run_standalone_train_ascend.sh [PRETRAINED_MODEL] [BACKBONE](option)
 
 # Ascend分布式训练
-sh run_distribute_train_ascend.sh [RANK_TABLE_FILE] [PRETRAINED_MODEL]
+sh run_distribute_train_ascend.sh [RANK_TABLE_FILE] [PRETRAINED_MODEL] [BACKBONE](option)
 ```
 
 #### 在GPU上运行
 
 ```shell
 # GPU单机训练
-sh run_standalone_train_gpu.sh [PRETRAINED_MODEL]
+sh run_standalone_train_gpu.sh [PRETRAINED_MODEL] [BACKBONE](option)
 
 # GPU分布式训练
-sh run_distribute_train_gpu.sh [DEVICE_NUM] [PRETRAINED_MODEL]
+sh run_distribute_train_gpu.sh [DEVICE_NUM] [PRETRAINED_MODEL] [BACKBONE](option)
 ```
 
 Notes:
@@ -276,7 +277,7 @@ Notes:
         load_param_into_net(net, param_dict)
 ```
 
-3. config.py中包含原数据集路径，可以选择“coco_root”或“image_dir”。
+3. config.py、config_InceptionResnetV2.py中包含原数据集路径，可以选择“coco_root”或“image_dir”。
 
 ### 结果
 
@@ -301,14 +302,14 @@ epoch: 12 step: 7393, rpn_loss: 0.00691, rcnn_loss: 0.10168, rpn_cls_loss: 0.005
 
 ```shell
 # Ascend评估
-sh run_eval_ascend.sh [VALIDATION_JSON_FILE] [CHECKPOINT_PATH]
+sh run_eval_ascend.sh [VALIDATION_JSON_FILE] [CHECKPOINT_PATH] [BACKBONE](option)
 ```
 
 #### 在GPU上运行
 
 ```shell
 # GPU评估
-sh run_eval_gpu.sh [VALIDATION_JSON_FILE] [CHECKPOINT_PATH]
+sh run_eval_gpu.sh [VALIDATION_JSON_FILE] [CHECKPOINT_PATH] [BACKBONE](option)
 ```
 
 > 在训练过程中生成检查点。
