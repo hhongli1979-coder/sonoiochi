@@ -39,8 +39,8 @@ class IOUCPUKernel : public CPUKernel {
   size_t iou_size_{0};
   enum input_list_ { ANCHOR_BOXES, GT_BOXES };
   enum output_list_ { IOU_VALUE };
-  enum iou_mod_ { IOU_MODE, IOF_MODE };
-  int mode_{IOU_MODE};
+  enum IouMod { IOU_MODE, IOF_MODE };
+  IouMod mode_{IOU_MODE};
 };
 
 MS_REG_CPU_KERNEL_T(

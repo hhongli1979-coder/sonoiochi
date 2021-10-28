@@ -135,7 +135,7 @@ bool L2NormalizeCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inpu
   int dims = SizeToInt(input_shape_.size());
   std::vector<size_t> reduce_shape = input_shape_;
   size_t reduce_size = 1;
-  reduce_shape[axis_] = 1;
+  reduce_shape[IntToSize(axis_)] = 1;
   for (size_t i = 0; i < input_shape_.size(); ++i) {
     reduce_size *= reduce_shape[i];
   }
