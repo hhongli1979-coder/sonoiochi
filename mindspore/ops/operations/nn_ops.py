@@ -3227,7 +3227,7 @@ class ApplyRMSProp(Primitive):
         """Initialize ApplyRMSProp."""
         # self.use_locking = validator.check_value_type("use_locking", use_locking, [bool], self.name)
         self.init_prim_io_names(inputs=['var', 'ms', 'mom', 'lr', 'grad','epsilon','momentum',
-                                        'rho'], outputs=['var','ms','moment'])
+                                        'rho'], outputs=['out'])
         self.add_prim_attr('side_effect_mem', True)
 
     # def infer_shape(self, var_shape, mean_square_shape, moment_shape, learning_rate_shape, grad_shape, decay_shape,

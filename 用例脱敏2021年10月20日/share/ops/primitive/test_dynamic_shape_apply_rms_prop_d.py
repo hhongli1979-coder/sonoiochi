@@ -21,6 +21,11 @@ class MyApplyRMSProp(Cell):
         self.var = Parameter(initializer(1, var_shape, var_dtype), name="var")
         self.mean_square = Parameter(initializer(1, mean_square_shape, mean_square_dtype), name="ms")
         self.moment = Parameter(initializer(1, moment_shape, moment_dtype), name="mom")
+        self.var = Parameter(Tensor(np.ones(var_shape).astype(np.float32)),name='var')
+        self.mean_square = Parameter(Tensor(np.ones(mean_square_shape).astype(np.float32)),name='ms')
+
+        self.moment = Parameter(Tensor(np.ones(moment_shape).astype(np.float32)), name='mom')
+
         self.use_locking = use_locking
         self.ApplyRMSProp = op.ApplyRMSProp()
     def construct(self, lr,decay,momentum,epsilon,grad):
