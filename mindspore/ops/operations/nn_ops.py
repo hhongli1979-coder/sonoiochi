@@ -5614,7 +5614,7 @@ class BinaryCrossEntropy(PrimitiveWithInfer):
         return x_type
 
 
-class ApplyAdaMax(PrimitiveWithInfer):
+class ApplyAdaMax(Primitive):
     r"""
     Updates relevant entries according to the adamax scheme.
 
