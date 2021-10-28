@@ -30,13 +30,14 @@ namespace ops {
 namespace {
 std::vector<int64_t> TenToTwo(int64_t num) {
   std::vector<int64_t> output;
+  const int64_t two = 2;
   if (num == 0) {
     output.push_back(0);
     return output;
   }
   while (num) {
-    output.push_back(num % 2);
-    num /= 2;
+    output.push_back(num % two);
+    num /= two;
   }
 
   return output;

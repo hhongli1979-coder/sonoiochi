@@ -48,12 +48,16 @@ TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBaseP
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
+  const size_t grad = 0;
+  const size_t input_x = 1;
+  const size_t input_y = 2;
+  const size_t cdist = 3;
   const std::set<TypePtr> valid_types = {kFloat32, kFloat16};
   std::map<std::string, TypePtr> types;
-  (void)types.emplace("grad", input_args[0]->BuildType());
-  (void)types.emplace("input_x", input_args[1]->BuildType());
-  (void)types.emplace("input_y", input_args[2]->BuildType());
-  (void)types.emplace("cdist", input_args[3]->BuildType());
+  (void)types.emplace("grad", input_args[grad]->BuildType());
+  (void)types.emplace("input_x", input_args[input_x]->BuildType());
+  (void)types.emplace("input_y", input_args[input_y]->BuildType());
+  (void)types.emplace("cdist", input_args[cdist]->BuildType());
   return CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, primitive->name());
 }
 }  // namespace

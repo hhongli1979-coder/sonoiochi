@@ -23,11 +23,10 @@ namespace mindspore {
 namespace kernel {
 void MultinomialCpuKernel::InitKernel(const CNodePtr &kernel_node) {
   input_shape_ = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-
   // The dimensions of input tensor must be 1 or 2, with data type of float32.
   if (input_shape_.size() == 1) {
     workspace_size_list_.push_back(input_shape_[0] * sizeof(float));
-  } else if (input_shape_.size() == 2) {
+  } else if (input_shape_.size() == TWO_DIMENSIONAL) {
     workspace_size_list_.push_back(input_shape_[1] * sizeof(float));
   }
 
@@ -63,7 +62,7 @@ bool MultinomialCpuKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   MS_EXCEPTION_IF_NULL(cumulative_value);
 
   int num_row = 1;
-  if (input_shape_.size() == 2) {
+  if (input_shape_.size() == TWO_DIMENSIONAL) {
     num_row = input_shape_[0];
   }
   int num_col = input_shape_[input_shape_.size() - 1];

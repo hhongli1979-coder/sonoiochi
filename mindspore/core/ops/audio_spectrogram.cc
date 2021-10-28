@@ -56,7 +56,8 @@ abstract::ShapePtr AudioSpectrogramInferShape(const PrimitivePtr &primitive,
     MS_LOG(ERROR) << "input shape is error, which need to be 2 dimensions";
   }
   auto window_size = GetValue<int64_t>(primitive->GetAttr(kWindowSize));
-  if (window_size < 2) {
+  const int64_t window = 2;
+  if (window_size < window) {
     MS_LOG(ERROR) << "window size is too short, now is " << window_size;
   }
   auto stride_size = GetValue<int64_t>(primitive->GetAttr(kStride));
