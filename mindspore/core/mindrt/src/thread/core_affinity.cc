@@ -209,6 +209,33 @@ int GetMaxFrequency(int core_id) {
   return max_freq;
 }
 
+#ifdef BIND_CORE
+int SetThreadAffinity(const pthread_t &thread_id, cpu_set_t *cpu_set) {
+#ifdef __ANDROID__
+#if __ANDROID_API__ >= 21
+  THREAD_INFO("thread: %d, mask: %lu", pthread_gettid_np(thread_id), cpu_set->__bits[0]);
+  int ret = sched_setaffinity(pthread_gettid_np(thread_id), sizeof(cpu_set_t), cpu_set);
+  if (ret != THREAD_OK) {
+    THREAD_ERROR("bind thread %d to cpu failed. ERROR %d", pthread_gettid_np(thread_id), ret);
+    return THREAD_ERROR;
+  }
+#endif
+#else
+#if defined(__APPLE__)
+  THREAD_ERROR("not bind thread to apple's cpu.");
+  return THREAD_ERROR;
+#else
+  int ret = pthread_setaffinity_np(thread_id, sizeof(cpu_set_t), cpu_set);
+  if (ret != THREAD_OK) {
+    THREAD_ERROR("set thread: %lu to cpu failed", thread_id);
+    return THREAD_ERROR;
+  }
+#endif  // __APPLE__
+#endif
+  return THREAD_OK;
+}
+#endif
+
 int CoreAffinity::InitHardwareCoreInfo() {
   core_num_ = std::thread::hardware_concurrency();
   std::vector<CpuInfo> freq_set;
@@ -279,27 +306,7 @@ int CoreAffinity::InitBindCoreId(size_t thread_num, BindMode bind_mode) {
 
 #ifdef BIND_CORE
 int CoreAffinity::SetAffinity(const pthread_t &thread_id, cpu_set_t *cpu_set) const {
-#ifdef __ANDROID__
-#if __ANDROID_API__ >= 21
-  THREAD_INFO("thread: %d, mask: %lu", pthread_gettid_np(thread_id), cpu_set->__bits[0]);
-  int ret = sched_setaffinity(pthread_gettid_np(thread_id), sizeof(cpu_set_t), cpu_set);
-  if (ret != THREAD_OK) {
-    THREAD_ERROR("bind thread %d to cpu failed. ERROR %d", pthread_gettid_np(thread_id), ret);
-    return THREAD_ERROR;
-  }
-#endif
-#else
-#if defined(__APPLE__)
-  THREAD_ERROR("not bind thread to apple's cpu.");
-  return THREAD_ERROR;
-#else
-  int ret = pthread_setaffinity_np(thread_id, sizeof(cpu_set_t), cpu_set);
-  if (ret != THREAD_OK) {
-    THREAD_ERROR("set thread: %lu to cpu failed", thread_id);
-    return THREAD_ERROR;
-  }
-#endif  // __APPLE__
-#endif
+  SetThreadAffinity(thread_id, cpu_set);
   return THREAD_OK;
 }
 #endif  // BIND_CORE

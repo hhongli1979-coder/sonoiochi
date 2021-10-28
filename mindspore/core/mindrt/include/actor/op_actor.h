@@ -76,12 +76,41 @@ struct OpContext {
   std::string error_info_{""};
   const void *kernel_call_back_before_;
   const void *kernel_call_back_after_;
+  std::atomic_int32_t active_actor_{0};
+  std::atomic_int32_t actor_result_{MindrtStatus::KOK};
+
+  // return true : end mindrt run
+  bool ActActorStatus(int32_t code = MindrtStatus::KOK) { return actor_result_ |= code; }
+  bool ActActorFetch(int32_t count) { return active_actor_.fetch_add(count) == 1; }
 
   void SetFailed(int32_t code) {
     if (code == MindrtStatus::KINIT) {
       code = MindrtStatus::KERROR;
     }
     results_->front().SetFailed(code);
+  }
+
+  void CheckAndSuccess(const std::vector<size_t> &indexes) {
+    if (ActActorStatus()) {
+      return CheckAndFailed(0, 0);
+    } else {
+      for (auto index : indexes) {
+        results_->at(index).SetValue(0);
+      }
+    }
+  }
+
+  void CheckAndFailed(int32_t code, int32_t fetch) {
+    ActActorStatus(code);
+    if (ActActorFetch(fetch)) {
+      return SetFailed(actor_result_);
+    }
+  }
+
+  void FetchAndCheck(int fetch_count) {
+    if (active_actor_.fetch_add(fetch_count) && ActActorStatus()) {
+      SetFailed(actor_result_);
+    }
   }
 
   void SetSuccess(int32_t code) {
@@ -126,6 +155,7 @@ Future<std::list<int>> MindrtAsyncRun(const std::vector<OpDataPtr<T>> &input_dat
   }
   Future<std::list<int>> collect = mindspore::Collect<int>(futures);
 
+  (void)context->ActActorFetch(input_data.size());
   for (auto data : input_data) {
     Async(data->op_id_, &mindspore::OpActor<T>::RunOpData, data.get(), context);
   }
@@ -152,7 +182,6 @@ int MindrtRun(const std::vector<OpDataPtr<T>> &input_data, std::vector<OpDataPtr
 
   return 0;
 }
-
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_MINDRT_INCLUDE_ACTOR_OP_ACTOR_H
