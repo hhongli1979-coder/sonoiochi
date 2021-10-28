@@ -27,7 +27,7 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameSeLU = "SeLu";
-class MS_CORE_API SeLU : public PrimitiveC {
+class SeLU : public PrimitiveC {
  public:
   SeLU() : PrimitiveC(kNameSeLU) { InitIOName({"x"}, {"output"}); }
   ~SeLU() = default;
