@@ -322,10 +322,39 @@ FunctionBlockPtr Parser::ParseFunction(const py::object &node, const FunctionBlo
   return func_block;
 }
 
+void Parser::CheckDeadCodes(const py::list &node_list, size_t start_idx) {
+  for (size_t i = start_idx; i < py::len(node_list); ++i) {
+    const auto &node = node_list[i];
+    TraceGuard trace_guard(GetLocation(node));
+    auto node_type = ast_->GetNodeType(node);
+
+    // Check the node type
+    AstMainType nodeType = node_type->main_type();
+    if (nodeType != AST_MAIN_TYPE_STMT) {
+      MS_LOG(INFO) << "Node type is error : " << nodeType;
+      continue;
+    }
+    // Call the process function
+    std::string node_name = node_type->node_name();
+    if (node_name == "Expr") {
+      py::tuple expand_info = ast_->CallParseModFunction(PYTHON_PARSE_EXPAND_EXPR_STATEMENT, node);
+      if (expand_info.empty()) {
+        continue;
+      }
+      auto is_expand = py::cast<bool>(expand_info[0]);
+      if (!is_expand) {
+        // The statement is a explanation expr.
+        continue;
+      }
+    }
+    // Exist valid dead codes.
+    MS_EXCEPTION(ValueError) << "Dead code exist, please remove it.";
+  }
+}
+
 FunctionBlockPtr Parser::ParseStatements(FunctionBlockPtr block, const py::object &nodes) {
   auto node_list = py::cast<py::list>(nodes);
   size_t count = py::len(node_list);
-  MS_LOG(DEBUG) << "The nodes count is " << count;
   for (size_t i = 0; i < count; ++i) {
     MS_LOG(DEBUG) << "Start parse statement[" << i << "]: " << py::str(node_list[i]);
     auto node = node_list[i];
@@ -333,11 +362,7 @@ FunctionBlockPtr Parser::ParseStatements(FunctionBlockPtr block, const py::objec
     MS_EXCEPTION_IF_NULL(block);
     // Insert appropriate depended items for the function block if it has a return node
     if (block->func_graph()->get_return() != nullptr || block->is_dead_block()) {
-      // If break is not the last expr.
-      if (i != count - 1) {
-        TraceGuard trace_guard(GetLocation(node_list[i + 1]));
-        MS_LOG(EXCEPTION) << "Dead code exist, please remove it.";
-      }
+      CheckDeadCodes(node_list, i + 1);
       // Skip statements after 'return' (or 'break', 'continue').
       break;
     }

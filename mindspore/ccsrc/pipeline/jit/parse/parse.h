@@ -263,6 +263,7 @@ class Parser {
   AnfNodePtr GenerateMakeTuple(const FunctionBlockPtr &block, const std::vector<AnfNodePtr> &element_nodes);
   int64_t GetForTransToWhileLoop();
 
+  void CheckDeadCodes(const py::list &node_list, size_t start_idx);
   // The shared_ptr will be hold by GraphManager, so just hold a weak ref here.
   static FuncGraphWeakPtr top_func_graph_;
   // Python function id, used to indicate whether two CNodes come from the same Python function
