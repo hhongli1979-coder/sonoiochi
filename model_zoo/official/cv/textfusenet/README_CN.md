@@ -94,7 +94,7 @@ pip install Polygon3==3.0.9.1
     1. 为加快数据预处理速度，MindSpore提供了MindRecord数据格式。因此，训练前首先需要生成基于TotalText数据集的MindRecord文件。
     2. 进行分布式训练前，需要提前创建JSON格式的[hccl配置文件](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools)。
     3. PRETRAINED_CKPT是一个ResNet101检查点，通过ImageNet2012训练。你可以使用ModelZoo中 [resnet101](https://download.mindspore.cn/model_zoo/r1.3/resnet101_ascend_v130_imagenet2012_official_cv_bs32_top1acc78.55__top5acc94.34/) 脚本来训练, 然后使用src/convert_checkpoint.py把训练好的resnet101的权重文件转换为可加载的权重文件。
-	4.字符级别的标注，首先使用Synthtext数据集训练MaskRCNN得到模型M,然后使用M对TotalText字符级别标注进行补全。
+4.字符级别的标注，首先使用Synthtext数据集训练MaskRCNN得到模型M,然后使用M对TotalText字符级别标注进行补全。
 
 4. 执行评估脚本。
    训练结束后，按照如下步骤启动评估：
@@ -134,11 +134,11 @@ pip install Polygon3==3.0.9.1
     ├─run_distribute_train.sh             # 并行模式训练（8卡）
     ├─run_infer_310.sh                    # Ascend推理shell脚本
     └─run_eval.sh                         # 评估
-	├─eval_tool
-    ├─curved_tiou
-	  ├─script.py
-	  ├─rrc_evaluation_funcs.py
-	  ├─ccw-sortdet.py
+      ├─eval_tool
+      ├─curved_tiou
+	├─script.py
+	├─rrc_evaluation_funcs.py
+	├─ccw-sortdet.py
 	├─README.md
   ├─src
     ├─textfusenet
@@ -151,8 +151,8 @@ pip install Polygon3==3.0.9.1
       ├─proposal_generator.py             # 基于特征图生成候选区域
       ├─rcnn_cls.py                       # RCNN边框回归分支
       ├─rcnn_mask.py                      # RCNN掩码分支
-	  ├─rcnn_seg.py                       # 全局分割分支
-	  ├─mutil_fuse_path.py				# 多路特征融合模块
+	├─rcnn_seg.py                       # 全局分割分支
+	├─mutil_fuse_path.py				# 多路特征融合模块
       ├─resnet101.py                      # 骨干网
       ├─roi_align.py                      # 兴趣点对齐网络
       └─rpn.py                            # 区域候选网络
@@ -266,7 +266,7 @@ pip install Polygon3==3.0.9.1
 "rcnn_loss_mask_fb_weight":1,
 "rcnn_target_means":[0., 0., 0., 0.],
 "rcnn_target_stds":[0.1, 0.1, 0.2, 0.2],
-"textfusenet_channels"                                                       # 多路特征融合通道数目
+"textfusenet_channels": 256,                                                     # 多路特征融合通道数目
 
 # 训练候选区域
 "rpn_proposal_nms_across_levels":False,
@@ -320,10 +320,10 @@ pip install Polygon3==3.0.9.1
 "val_data_type":"test",                                                    # 评估数据集名称
 "instance_set":"annotations/instances_{}.json",                               # 注释名称
 "coco_classes":('background', 'text', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 
-				'A', 'B', 'C','D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 
-				'P', 'Q', 'R','S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z', 'a', 'b', 'c', 'd', 
-				'e', 'f', 'g','h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 
-				't', 'u', 'v','w', 'x', 'y', 'z'),
+	'A', 'B', 'C','D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 
+	'P', 'Q', 'R','S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z', 'a', 'b', 'c', 'd', 
+	'e', 'f', 'g','h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 
+	't', 'u', 'v','w', 'x', 'y', 'z'),
 "num_classes":64
 ```
 

@@ -135,10 +135,10 @@ pip install Polygon3==3.0.9.1
     └─run_eval.sh                         # evaluation
     ├─eval_tool
       ├─curved_tiou
-	    ├─script.py
-	    ├─rrc_evaluation_funcs.py
-	    ├─ccw-sortdet.py
-	  ├─README.md
+	├─script.py
+	├─rrc_evaluation_funcs.py
+	├─ccw-sortdet.py
+	├─README.md
   ├─src
     ├─textfusenet
       ├─__init__.py
@@ -150,8 +150,8 @@ pip install Polygon3==3.0.9.1
       ├─proposal_generator.py             # generate proposals based on feature map
       ├─rcnn_cls.py                       # rcnn bounding box regression branch
       ├─rcnn_mask.py                      # rcnn mask branch
-	  ├─rcnn_seg.py					   # rcnn segmentation branch
-	  ├─mutil_path_fuse.py			    # multi path fuse branch
+	├─rcnn_seg.py					   # rcnn segmentation branch
+	├─mutil_path_fuse.py			    # multi path fuse branch
       ├─resnet101.py                      # backbone network
       ├─roi_align.py                      # roi align network
       └─rpn.py                            # reagion proposal network
@@ -224,7 +224,7 @@ Usage: bash run_standalone_train.sh [PRETRAINED_MODEL]
 "rpn_cls_out_channels": 1,                                               # classification out channel size
 "rpn_target_means": [0., 0., 0., 0.],                                    # bounding box decode/encode means
 "rpn_target_stds": [1.0, 1.0, 1.0, 1.0],                                 # bounding box decode/encode stds
-"textfusenet_channels":256										       # multi path fuse channels
+"textfusenet_channels": 256,										       # multi path fuse channels
 
 # bbox_assign_sampler
 "neg_iou_thr": 0.3,                                                      # negative sample threshold after IOU
@@ -316,10 +316,10 @@ Usage: bash run_standalone_train.sh [PRETRAINED_MODEL]
 "val_data_type": "val2017",                                                    # name of evaluation dataset
 "instance_set": "annotations/instances_{}.json",                               # name of annotation
 "coco_classes": ('background', 'text', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 
-				'A', 'B', 'C','D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 
-				'P', 'Q', 'R','S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z', 'a', 'b', 'c', 'd', 
-				'e', 'f', 'g','h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 
-				't', 'u', 'v','w', 'x', 'y', 'z'),
+	'A', 'B', 'C','D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 
+	'P', 'Q', 'R','S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z', 'a', 'b', 'c', 'd', 
+	'e', 'f', 'g','h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 
+	't', 'u', 'v','w', 'x', 'y', 'z'),
 "num_classes": 64
 ```
 
