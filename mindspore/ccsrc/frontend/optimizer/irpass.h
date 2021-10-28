@@ -118,7 +118,6 @@ class OptimizeIRPassLib {
 
   // Incorporation
   SubstitutionPtr incorporate_getitem_set_;
-  SubstitutionPtr incorporate_call_;
   SubstitutionPtr incorporate_call_switch_;
 
   // virtual dataset

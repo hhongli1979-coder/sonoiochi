@@ -78,52 +78,90 @@ class IncorporateCall : public AnfVisitor {
   IncorporateCall() : call_output_transform_() {}
   ~IncorporateCall() override = default;
 
-  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
-    Reset();
-    if (!node->isa<CNode>() || node->func_graph() == nullptr) {
-      return nullptr;
-    }
-
-    auto &inputs = node->cast<CNodePtr>()->inputs();
-    if (inputs[0] == nullptr || !inputs[0]->isa<CNode>()) {
-      return nullptr;
-    }
-
-    AnfVisitor::Visit(inputs[0]);
-    if (fg_ == nullptr) {
-      return nullptr;
-    }
-
-    auto xs_size = Xs_.size();
-    auto ys_size = inputs.size() - 1;
-    bool xs_first = true;
-    if ((xs_size > 0) && (Xs_[xs_size - 1]->abstract() != nullptr) &&
-        (Xs_[xs_size - 1]->abstract()->isa<abstract::AbstractMonad>())) {
-      xs_first = false;
-    }
-    auto new_fg = call_output_transform_(fg_, ys_size, xs_first);
-
-    std::vector<AnfNodePtr> args;
-    args.push_back(NewValueNode(new_fg));
-
-    if (xs_first) {
-      if (xs_size > 0) {
-        (void)args.insert(args.end(), Xs_.begin(), Xs_.end());
+  bool operator()(const FuncGraphPtr &func_graph, const OptimizerPtr &optimizer) {
+    // Filter nodes that it is not call node.
+    auto filter = [](const AnfNodePtr &node) {
+      if (!node->isa<CNode>() || node->func_graph() == nullptr) {
+        return true;
       }
-      if (ys_size > 0) {
-        (void)args.insert(args.end(), inputs.begin() + 1, inputs.end());
+      auto &inputs = node->cast<CNodePtr>()->inputs();
+      if (inputs[0] == nullptr || !inputs[0]->isa<CNode>()) {
+        return true;
       }
-    } else {
-      if (ys_size > 0) {
-        (void)args.insert(args.end(), inputs.begin() + 1, inputs.end());
+      return false;
+    };
+
+    bool change = false;
+    auto manager = optimizer->manager();
+    auto &all_nodes = manager->all_nodes();
+    // Get call nodes
+    std::vector<AnfNodePtr> todo = DeepScopedGraphSearchWithFilter(func_graph->get_return(), AlwaysInclude, filter);
+    for (auto &node : todo) {
+      if (node == nullptr || !all_nodes.contains(node)) {
+        continue;
       }
-      if (xs_size > 0) {
-        (void)args.insert(args.end(), Xs_.begin(), Xs_.end());
+      Reset();
+      auto &inputs = node->cast<CNodePtr>()->inputs();
+      AnfVisitor::Visit(inputs[0]);
+      if (fg_ == nullptr) {
+        continue;
       }
+
+      auto xs_size = Xs_.size();
+      auto ys_size = inputs.size() - 1;
+      bool xs_first = true;
+      if ((xs_size > 0) && (Xs_[xs_size - 1]->abstract() != nullptr) &&
+          (Xs_[xs_size - 1]->abstract()->isa<abstract::AbstractMonad>())) {
+        xs_first = false;
+      }
+      auto new_fg = call_output_transform_(fg_, ys_size, xs_first);
+
+      std::vector<AnfNodePtr> args;
+      args.push_back(NewValueNode(new_fg));
+
+      if (xs_first) {
+        if (xs_size > 0) {
+          (void)args.insert(args.end(), Xs_.begin(), Xs_.end());
+        }
+        if (ys_size > 0) {
+          (void)args.insert(args.end(), inputs.begin() + 1, inputs.end());
+        }
+      } else {
+        if (ys_size > 0) {
+          (void)args.insert(args.end(), inputs.begin() + 1, inputs.end());
+        }
+        if (xs_size > 0) {
+          (void)args.insert(args.end(), Xs_.begin(), Xs_.end());
+        }
+      }
+      auto new_node = node->func_graph()->NewCNode(args);
+      new_node->set_abstract(node->abstract());
+      CheckUpdateStateUser(new_node);
+      manager->Replace(node, new_node);
+      change = true;
+    }
+    return change;
+  }
+
+  void Visit(const CNodePtr &cnode) override {
+    // {G, Xs}
+    if (cnode->size() < 1 || !IsValueNode<FuncGraph>(cnode->input(0))) {
+      return;
     }
 
-    auto new_node = node->func_graph()->NewCNode(args);
-    new_node->set_abstract(node->abstract());
+    auto &inputs = cnode->inputs();
+    fg_ = GetValueNode<FuncGraphPtr>(inputs[0]);
+    fg_call_cnode_ = cnode;
+    (void)std::copy(inputs.begin() + 1, inputs.end(), std::back_inserter(Xs_));
+  }
+
+  void Reset() {
+    Xs_.clear();
+    fg_ = nullptr;
+    fg_call_cnode_ = nullptr;
+  }
+
+  void CheckUpdateStateUser(const AnfNodePtr &new_node) {
     // Check if the another only usage of {G, Xs} is UpdateState{s, {G, Xs}}, if yes, replace
     // UpdateState{s, {G, Xs}} with UpdateState{s, new_node};
     const auto &manager = fg_->manager();
@@ -151,25 +189,6 @@ class IncorporateCall : public AnfVisitor {
         }
       }
     }
-    return new_node;
-  }
-
-  void Visit(const CNodePtr &cnode) override {
-    // {G, Xs}
-    if (cnode->size() < 1 || !IsValueNode<FuncGraph>(cnode->input(0))) {
-      return;
-    }
-
-    auto &inputs = cnode->inputs();
-    fg_ = GetValueNode<FuncGraphPtr>(inputs[0]);
-    fg_call_cnode_ = cnode;
-    (void)std::copy(inputs.begin() + 1, inputs.end(), std::back_inserter(Xs_));
-  }
-
-  void Reset() {
-    Xs_.clear();
-    fg_ = nullptr;
-    fg_call_cnode_ = nullptr;
   }
 
  private:
