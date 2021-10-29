@@ -28,6 +28,7 @@ namespace mindspore {
 static const int MAX_DIRECTORY_LENGTH = 1024;
 static const int MAX_FILENAME_LENGTH = 128;
 static const int MAX_OS_FILENAME_LENGTH = 255;
+static const int MAX_HOSTNAME_LEN = 1024;
 class Common {
  public:
   Common() = default;

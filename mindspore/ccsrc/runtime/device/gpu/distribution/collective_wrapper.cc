@@ -34,6 +34,8 @@ int GetGroupSize(const std::string &group_name) { return MPIWrapper::instance().
 
 bool DestroyGroup(const std::string &group_name) { return MPIWrapper::instance().DestroyGroup(group_name); }
 
+ncclUniqueId nccl_unique_id() { return NCCLWrapper::instance().nccl_unique_id(); }
+
 ncclResult_t AllReduce(const void *input_addr, void *output_addr, size_t count, ncclDataType_t data_type,
                        ncclRedOp_t reduce_type, cudaStream_t stream, const std::string &group) {
   return NCCLWrapper::instance().AllReduce(input_addr, output_addr, count, data_type, reduce_type, stream, group);
@@ -71,3 +73,9 @@ ncclResult_t GroupEnd() { return NCCLWrapper::instance().GroupEnd(); }
 std::vector<int> GetGroupRanks(const std::string &group_name) {
   return NCCLWrapper::instance().GetGroupRanks(group_name);
 }
+
+bool AddNCCLGroup(const std::string &group_name, NcclGroupInfo *group) {
+  return NCCLWrapper::instance().AddGroupInfo(group_name, group);
+}
+
+bool DeleteNCCLGroup(const std::string &group_name) { return NCCLWrapper::instance().DestroyGroup(group_name); }

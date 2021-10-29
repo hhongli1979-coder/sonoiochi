@@ -49,8 +49,8 @@ class NCCLWrapper {
                     const std::string &group_name);
   ncclResult_t GroupStart();
   ncclResult_t GroupEnd();
-  void AddGroupInfo(const std::string &group_name, NcclGroupInfo *group);
-  void DestroyGroup(const std::string &group_name);
+  bool AddGroupInfo(const std::string &group_name, NcclGroupInfo *group);
+  bool DestroyGroup(const std::string &group_name);
   std::vector<int> GetGroupRanks(const std::string &group_name);
 
  private:
