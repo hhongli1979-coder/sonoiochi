@@ -53,12 +53,15 @@ TypePtr ApplyMomentumInferType(const PrimitivePtr &primitive, const std::vector<
   const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("v_type", v_tensor_type, valid_types, prim_name);
   (void)CheckAndConvertUtils::CheckTensorTypeValid("a_type", a_tensor_type, valid_types, prim_name);
-  std::map<std::string, TypePtr> args;
-  (void)args.insert(std::make_pair("l_type", l_type));
-  (void)args.insert(std::make_pair("g_type", g_type));
-  (void)args.insert(std::make_pair("m_type", m_type));
-  CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args, valid_types, prim_name);
-
+  std::map<std::string, TypePtr> args_l;
+  (void)args_l.insert(std::make_pair("l_type", l_type));
+  std::map<std::string, TypePtr> args_g;
+  (void)args_g.insert(std::make_pair("g_type", g_type));
+  std::map<std::string, TypePtr> args_m;
+  (void)args_m.insert(std::make_pair("m_type", m_type));
+  CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args_l, valid_types, prim_name);
+  CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args_g, valid_types, prim_name);
+  CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args_m, valid_types, prim_name);
   return v_tensor_type;
 }
 } //namespace
