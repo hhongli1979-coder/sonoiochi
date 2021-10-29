@@ -29,7 +29,7 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameApplyMomentum = "kNameApplyMomentum";
-class ApplyCenteredRMSProp : public PrimitiveC {
+class ApplyMomentum : public PrimitiveC {
  public:
   ApplyMomentum() : PrimitiveC(kNameApplyMomentum) {
     InitIOName(
