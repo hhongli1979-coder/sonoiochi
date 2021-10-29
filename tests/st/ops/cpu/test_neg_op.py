@@ -31,10 +31,7 @@ class Net(nn.Cell):
     def construct(self, x):
         return self.neg(x)
 
-
 x = np.ones([1, 3, 3, 4]).astype(np.float32)
-
-
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
