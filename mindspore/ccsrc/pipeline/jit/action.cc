@@ -52,6 +52,7 @@
 #include "ps/worker.h"
 #include "fl/worker/fl_worker.h"
 #include "fl/server/server.h"
+#include "cluster/cluster_context.h"
 #endif
 
 namespace mindspore {
@@ -894,6 +895,10 @@ bool StartServerAction(const ResourcePtr &res) {
 }
 
 bool StartPSSchedulerAction(const ResourcePtr &) {
+  if (cluster::ClusterContext::instance()->ms_role() == cluster::kEnvRoleOfScheduler) {
+    cluster::ClusterContext::instance()->Finalize();
+    return true;
+  }
   ps::Scheduler::GetInstance().Run();
   return true;
 }

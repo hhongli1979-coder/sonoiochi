@@ -15,6 +15,7 @@
 """Communication management API"""
 from mindspore import context
 from mindspore.parallel._ps_context import _is_role_pserver, _is_role_sched
+from mindspore.parallel._cluster_context import _init_cluster, _get_rank_id, _get_group_size
 from ._comm_helper import Backend, _get_rank_helper, _get_size_helper, \
     _get_world_rank_from_group_rank_helper, _get_group_rank_from_world_rank_helper, \
     _create_group_helper, _destroy_group_helper, HCCL_WORLD_COMM_GROUP, NCCL_WORLD_COMM_GROUP, \
@@ -76,6 +77,19 @@ def _check_parallel_envs():
         raise RuntimeError("Get hccl rank_table_file failed, "
                            "please export MINDSPORE_HCCL_CONFIG_PATH or RANK_TABLE_FILE.")
 
+def _check_use_cluster():
+    """
+    Check whether to use MindSpore cluster to build network.
+
+    Returns True if OpenMPI environment variables are not exported and the backend is NCCL, False otherwise.
+    """
+    import os
+    ompi_command_env = os.getenv("OMPI_COMMAND")
+    pmix_rank_env = os.getenv("PMIX_RANK")
+    if not ompi_command_env and not pmix_rank_env and GlobalComm.BACKEND == Backend.NCCL:
+        return True
+    return False
+
 def init(backend_name=None):
     """
     Initialize distributed backend, e.g. HCCL/NCCL, it is required before using the communication service.
@@ -131,8 +145,12 @@ def init(backend_name=None):
         GlobalComm.WORLD_COMM_GROUP = HCCL_WORLD_COMM_GROUP
         GlobalComm.INITED = True
     elif backend_name == "nccl":
-        init_gpu_collective()
         GlobalComm.BACKEND = Backend("nccl")
+        if _check_use_cluster():
+            # Init cluster.
+            _init_cluster()
+        else:
+            init_gpu_collective()
         GlobalComm.WORLD_COMM_GROUP = NCCL_WORLD_COMM_GROUP
         GlobalComm.INITED = True
     else:
@@ -184,6 +202,9 @@ def get_rank(group=GlobalComm.WORLD_COMM_GROUP):
     """
     if not isinstance(group, str):
         raise TypeError("Group name must be a string, but got {}".format(type(group)))
+    if _check_use_cluster():
+        # Call cluster getting rank function.
+        return _get_rank_id(group=_get_group(group))
     return _get_rank_helper(group=_get_group(group), backend=GlobalComm.BACKEND)
 
 
@@ -218,6 +239,8 @@ def get_local_rank(group=GlobalComm.WORLD_COMM_GROUP):
     """
     if not isinstance(group, str):
         raise TypeError("Group name must be a string, but got {}".format(type(group)))
+    if _check_use_cluster():
+        return None
     return _get_local_rank_helper(group=_get_group(group), backend=GlobalComm.BACKEND)
 
 
@@ -251,6 +274,9 @@ def get_group_size(group=GlobalComm.WORLD_COMM_GROUP):
     """
     if not isinstance(group, str):
         raise TypeError("Group name must be a string, but got {}".format(type(group)))
+    if _check_use_cluster():
+        # Call cluster getting group size function.
+        return _get_group_size(group=_get_group(group))
     return _get_size_helper(group=_get_group(group), backend=GlobalComm.BACKEND)
 
 
@@ -284,6 +310,8 @@ def get_local_rank_size(group=GlobalComm.WORLD_COMM_GROUP):
     """
     if not isinstance(group, str):
         raise TypeError("Group name must be a string, but got {}".format(type(group)))
+    if _check_use_cluster():
+        return None
     return _get_local_size_helper(group=_get_group(group), backend=GlobalComm.BACKEND)
 
 
@@ -323,7 +351,10 @@ def get_world_rank_from_group_rank(group, group_rank_id):
     """
     if not isinstance(group, str):
         raise TypeError("Group name must be a string, but got {}".format(type(group)))
-    return _get_world_rank_from_group_rank_helper(group=group, group_rank_id=group_rank_id, backend=GlobalComm.BACKEND)
+    if _check_use_cluster():
+        return None
+    return _get_world_rank_from_group_rank_helper(group=group, group_rank_id=group_rank_id,
+                                                  backend=GlobalComm.BACKEND)
 
 
 def get_group_rank_from_world_rank(world_rank_id, group):
@@ -362,7 +393,10 @@ def get_group_rank_from_world_rank(world_rank_id, group):
     """
     if not isinstance(group, str):
         raise TypeError("Group name must be a string, but got {}".format(type(group)))
-    return _get_group_rank_from_world_rank_helper(world_rank_id=world_rank_id, group=group, backend=GlobalComm.BACKEND)
+    if _check_use_cluster():
+        return None
+    return _get_group_rank_from_world_rank_helper(world_rank_id=world_rank_id, group=group,
+                                                  backend=GlobalComm.BACKEND)
 
 
 def create_group(group, rank_ids):
@@ -400,6 +434,8 @@ def create_group(group, rank_ids):
     """
     if not isinstance(group, str):
         raise TypeError("Group name must be a string, but got {}".format(type(group)))
+    if _check_use_cluster():
+        return
     _create_group_helper(group, rank_ids, backend=GlobalComm.BACKEND)
 
 
@@ -422,4 +458,6 @@ def destroy_group(group):
     """
     if not isinstance(group, str):
         raise TypeError("Group name must be a string, but got {}".format(type(group)))
+    if _check_use_cluster():
+        return
     _destroy_group_helper(group, backend=GlobalComm.BACKEND)
