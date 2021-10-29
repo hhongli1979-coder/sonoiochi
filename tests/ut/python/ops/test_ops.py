@@ -1092,7 +1092,8 @@ test_case_math_ops = [
     ('Neg', {
         'block': P.Neg(),
         'desc_inputs': [[1, 3, 4, 4]],
-        'desc_bprop': [[1, 3, 4, 4]]}),
+        'desc_bprop': [[1, 3, 4, 4]],
+        'skip': ['backward']}),
     ('Sub', {
         'block': P.Sub(),
         'desc_inputs': [[3, 5], [2, 3, 3, 5]],
