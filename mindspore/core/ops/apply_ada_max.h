@@ -40,7 +40,7 @@ class MS_CORE_API ApplyAdaMax : public PrimitiveC {
 AbstractBasePtr ApplyAdaMax(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                         const std::vector<AbstractBasePtr> &input_args);
 
-using PrimApplyKerasMomentumPtr = std::shared_ptr<ApplyKerasMomentum>;
+using PrimApplyAdaMaxPtr = std::shared_ptr<ApplyAdaMax>;
 }  // namespace ops
 }  // namespace mindspore
 
