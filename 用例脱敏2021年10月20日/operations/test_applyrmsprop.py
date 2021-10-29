@@ -1,5 +1,5 @@
-from ..share.ops.primitive.test_dynamic_shape_apply_rms_prop_d import ApplyRMSPropFactory
-from ..share.ops.primitive.test_dynamic_shape_apply_rms_prop_d import MyApplyRMSProp
+from ..share.ops.primitive.test_dynamic_shape_apply_rms_prop import ApplyRMSPropFactory
+from ..share.ops.primitive.test_dynamic_shape_apply_rms_prop import MyApplyRMSProp
 from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer
 from mindspore import Tensor

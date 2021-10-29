@@ -10,9 +10,71 @@ from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer
 from mindspore.common.dtype import pytype_to_dtype
 import mindspore
+tf.compat.v1.disable_eager_execution()
 
 tf.compat.v1.disable_eager_execution()
 
+
+# class MyApplyRMSProp(Cell):
+#     def __init__(self,var,ms,mom,indices,axis = 0):
+#         super().__init__()
+#         self.unique = P.Unique()
+#         self.gather = P.Gather()
+#         self.apply_rms_prop = P.ApplyGradientDescent()
+#         self.axis = axis
+#         unique_indices, _ = self.unique(indices)
+#         self.var = Parameter(self.gather(var,unique_indices,self.axis),name='var')
+#         self.ms = Parameter(self.gather(ms,unique_indices,self.axis),name='ms')
+#         self.mom = Parameter(self.gather(mom,unique_indices,self.axis),name='mom')
+#     def construct(self, lr,grad,epsilon,momentum,rho):
+#         return self.apply_rms_prop(self.var,self.ms,self.mom,lr,grad,epsilon,momentum,rho)
+#
+#
+# class ApplyRmsPropDynamicShapeFactory(MetaFactory):
+#     def __init__(self,var_np,ms_np,mom_np,lr,grad,epsilon,momentum,
+#                                         rho,indice_np,loss = 0.0001):
+#         super().__init__()
+#         self.var = var_np
+#         self.ms = ms_np
+#         self.mom = mom_np
+#         self.lr = lr
+#         self.grad = grad
+#         self.epsilon = epsilon
+#         self.momentum = momentum
+#         self.rho = rho
+#
+#         self.indices_np = indice_np
+#         self.loss = loss
+#
+#         unique_indices,_ = tf.unique(self.indices_np)
+#
+#         self.var_tf = tf.Variable(tf.gather(self.var,unique_indices,0),validate_shape=False)
+#         self.ms_tf = tf.Variable(tf.gather(self.ms, unique_indices, 0), validate_shape=False)
+#         self.mom_tf = tf.Variable(tf.gather(self.mom, unique_indices, 0), validate_shape=False)
+#         self.grad_tf = tf.constant(tf.gather(self.grad,unique_indices,0))
+#         self.lr_tf = tf.constant(self.lr)
+#         self.epsilona_tf = tf.constant(self.epsilon)
+#         self.momentum_tf = tf.constant(self.momentum)
+#         self.rho_tf = tf.constant(self.rho)
+#
+#     def forward_tensorflow_impl(self):
+#         out = tf.raw_ops.ApplyRMSProp(self.var_tf,self.ms_tf,self.mom_tf,self.lr_tf,self.rho_tf,
+#                                       self.momentum_tf,self.epsilona_tf,self.grad_tf)
+#         # def apply_rms_prop(var, ms, mom, lr, rho, momentum, epsilon, grad, use_locking=False, name=None):
+#         init = tf.compat.v1.global_variables_initializer()
+#         with tf.compat.v1.Session() as sess:
+#             sess.run(init)
+#             out_tf = sess.run(out)
+#             return out_tf
+#     def forward_mindspore_impl(self):
+#
+#         ms_net = MyApplyRMSProp(Tensor(self.var),Tensor(self.ms),Tensor(self.mom),Tensor(self.indices_np))
+#         out_ms = ms_net(self.lr,Tensor(self.grad),self.epsilon,self.momentum,self.rho)
+#         return out_ms
+#     def forward_cmp(self):
+#         out_tf = self.forward_tensorflow_impl()
+#         out_ms = self.forward_mindspore_impl()
+#         allclose_nparray(out_tf,out_ms.asnumpy(),self.loss,self.loss)
 
 
 class MyApplyRMSProp(Cell):
@@ -21,16 +83,16 @@ class MyApplyRMSProp(Cell):
         self.var = Parameter(initializer(1, var_shape, var_dtype), name="var")
         self.mean_square = Parameter(initializer(1, mean_square_shape, mean_square_dtype), name="ms")
         self.moment = Parameter(initializer(1, moment_shape, moment_dtype), name="mom")
-        self.var = Parameter(Tensor(np.ones(var_shape).astype(np.float32)),name='var')
-        self.mean_square = Parameter(Tensor(np.ones(mean_square_shape).astype(np.float32)),name='ms')
-
-        self.moment = Parameter(Tensor(np.ones(moment_shape).astype(np.float32)), name='mom')
+        # self.var = Parameter(Tensor(np.ones(var_shape).astype(np.float32)),name='var')
+        # self.mean_square = Tensor(np.ones(mean_square_shape).astype(np.float32))
+        #
+        # self.moment = Tensor(np.ones(moment_shape).astype(np.float32))
 
         self.use_locking = use_locking
         self.ApplyRMSProp = op.ApplyRMSProp()
     def construct(self, lr,decay,momentum,epsilon,grad):
 
-        return self.ApplyRMSProp(var=self.var,ms=self.mean_square,mom=self.moment,lr=lr,grad=grad,epsilon=epsilon,momentum=momentum,rho=decay)
+        return self.ApplyRMSProp(self.var,self.mean_square,self.moment,lr,grad,epsilon,momentum,decay)
 
 
 
@@ -71,7 +133,7 @@ class ApplyRMSPropFactory(OpsFactory):
         epsilon = Tensor([self.epsilon],mindspore.float32)
         grad = Tensor(np.ones(self.grad_shape),self.var_dtype)
 
-        out = ApplyRNSProp(lr,decay,momentum,epsilon,grad)
+        out = ApplyRNSProp(self.lr,self.decay,self.momentum,self.epsilon,grad)
 
         return out[0].asnumpy()
 
