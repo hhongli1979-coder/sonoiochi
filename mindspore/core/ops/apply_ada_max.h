@@ -37,10 +37,10 @@ class MS_CORE_API ApplyAdaMax : public PrimitiveC {
   MS_DECLARE_PARENT(ApplyAdaMax, PrimitiveC);
 };
 
-AbstractBasePtr ApplyAdaMax(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+AbstractBasePtr ApplyAdaMaxInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                         const std::vector<AbstractBasePtr> &input_args);
 
-using PrimApplyAdaMaxPtr = std::shared_ptr<ApplyAdaMax>;
+
 }  // namespace ops
 }  // namespace mindspore
 
