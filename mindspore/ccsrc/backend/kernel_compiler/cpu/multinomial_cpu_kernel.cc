@@ -62,16 +62,16 @@ bool MultinomialCpuKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   MS_EXCEPTION_IF_NULL(output);
   MS_EXCEPTION_IF_NULL(cumulative_value);
 
-  int num_row = 1;
+  size_t num_row = 1;
   if (input_shape_.size() == 2) {
     num_row = input_shape_[0];
   }
-  int num_col = input_shape_[input_shape_.size() - 1];
+  size_t num_col = input_shape_[input_shape_.size() - 1];
 
-  for (int i = 0; i < num_row; ++i) {
+  for (size_t i = 0; i < num_row; ++i) {
     // Compute the cumulative array.
     cumulative_value[i * num_col] = input_tensor[i * num_col];
-    for (int j = 1; j < num_col; ++j) {
+    for (size_t j = 1; j < num_col; ++j) {
       size_t index = i * num_col + j;
       cumulative_value[index] = cumulative_value[index - 1] + input_tensor[index];
     }
@@ -79,7 +79,7 @@ bool MultinomialCpuKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
     // Normalize the cumulative array.
     float sum = cumulative_value[(i + 1) * num_col - 1];
     if (sum != 0) {
-      for (int k = 0; k < num_col; ++k) {
+      for (size_t k = 0; k < num_col; ++k) {
         size_t index = i * num_col + k;
         cumulative_value[index] /= sum;
       }

@@ -152,9 +152,9 @@ bool RandomChoiceWithMaskCPUKernel::Launch(const std::vector<kernel::AddressPtr>
   std::iota(begin(all_nums), end(all_nums), 0);
   shuffle(all_nums.begin(), all_nums.end(), std::default_random_engine(seedc));
 
-  for (int32_t i = 0; i < output_non_zero_length; i++) {
+  for (size_t i = 0; i < IntToSize(output_non_zero_length); i++) {
     int32_t mean = all_nums[i];
-    tmp_output[i] = input_dim[mean];
+    tmp_output[i] = input_dim[IntToSize(mean)];
     mask_dim[i] = 1;
   }
   if (padding_flag) {

@@ -52,7 +52,10 @@ void TransposeCPUFwdKernel::InitKernel(const CNodePtr &kernel_node) {
   transpose_param_.num_axes_ = num_axes;
   transpose_param_.strides_[num_axes - 1] = 1;
   transpose_param_.out_strides_[num_axes - 1] = 1;
-  for (int i = num_axes - 2; i >= 0; i--) {
+  if (num_axes <= 1) {
+    MS_LOG(EXCEPTION) << "The size of input_shape_ can't be less than or equal to 1.";
+  }
+  for (size_t i = IntToSize(num_axes - 2); i >= 0; i--) {
     transpose_param_.strides_[i] = SizeToInt(input_shape_[i + 1]) * transpose_param_.strides_[i + 1];
     transpose_param_.out_strides_[i] = SizeToInt(output_shape_[i + 1]) * transpose_param_.out_strides_[i + 1];
   }
