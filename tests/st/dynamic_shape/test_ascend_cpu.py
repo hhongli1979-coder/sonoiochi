@@ -22,6 +22,7 @@ from mindspore.ops import operations as P
 
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 
+tst = nn.Cell()
 
 class Net(nn.Cell):
     def __init__(self):
