@@ -40,6 +40,24 @@ def _tensor_run_opt_ext(opt, momentum, learning_rate, gradient, weight, accum, s
 
 class SGLD(Optimizer):
     """
+    The Stochastic gradient Langevin dynamics (SGLD) sampler. Since the gradient update scheme is 
+    easily implemented by the Optimizer class. The sampler is actually an Optimizer.
+
+    Check more details in: https://www.stats.ox.ac.uk/~teh/research/compstats/WelTeh2011a.pdf
+
+    Args:
+        params (List[Parameters]): The trainable parameters for the network.
+        lerning_rate (Float): The inital learning rate for the sampler.
+        learning_rate_min (Float): The minimal learning rate for the sampler. 
+        step (Integer): The inital step that the sampler starts with. 
+        lr_adjust (Float): The value to adjust the speed that the learning rate decreases. The larger value, 
+            the more rapid decreasing speed. The value should lies in [0.5, 1], to ensure the theoretical 
+            guarantee for the algorithm. However, the theoretical guarantee needs an infinity epoch number,
+            in practice this parameter can be choosed more flexibly.
+
+    Inputs:
+        gradients: The gradients with respect to the parameters.
+
     """
 
     @opt_init_args_register
