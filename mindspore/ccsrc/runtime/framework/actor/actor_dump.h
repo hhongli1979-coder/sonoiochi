@@ -30,11 +30,24 @@
 #include "runtime/framework/actor/super_kernel_actor.h"
 #include "runtime/framework/actor/output_actor.h"
 #include "runtime/framework/actor/copy_actor.h"
+#include "runtime/framework/actor/control_flow/control_actor.h"
 #include "runtime/framework/actor/control_flow/switch_actor.h"
 #include "runtime/framework/actor/control_flow/gather_actor.h"
+#include "runtime/framework/actor/control_flow/entrance_actor.h"
+#include "runtime/framework/actor/control_flow/exit_actor.h"
+#include "runtime/framework/actor/control_flow/stack_actor.h"
 
 namespace mindspore {
 namespace runtime {
+struct ControlActorSet {
+  std::vector<SwitchActorPtr> switch_actors_;
+  std::vector<GatherActorPtr> gather_actors_;
+  std::vector<EntranceActorPtr> entrance_actors_;
+  std::vector<ExitActorPtr> exit_actors_;
+  std::vector<StackActorPtr> stack_actors_;
+};
+using ControlActorSetPtr = std::shared_ptr<ControlActorSet>;
+
 void DumpDataPrepareActor(const DataPrepareActorPtr &actor, std::ofstream &ofs);
 void DumpLoopCountActor(const LoopCountActorPtr &actor, std::ofstream &ofs);
 void DumpOutputActor(const OutputActorPtr &actor, std::ofstream &ofs);
@@ -43,8 +56,7 @@ void DumpKernelActors(const std::vector<KernelActorPtr> &actors, std::ofstream &
 void DumpSuperKernelActors(const std::vector<SuperKernelActorPtr> &actors, std::ofstream &ofs);
 void DumpNoInputKernelActors(const std::vector<AbstractActorPtr> &actors, std::ofstream &ofs);
 void DumpCopyActors(const std::vector<CopyActorPtr> &actors, std::ofstream &ofs);
-void DumpGatherActors(const std::vector<GatherActorPtr> &actors, std::ofstream &ofs);
-void DumpSwitchActors(const std::vector<SwitchActorPtr> &actors, std::ofstream &ofs);
+void DumpControlActors(const ControlActorSetPtr &control_actor_set, std::ofstream &ofs);
 }  // namespace runtime
 }  // namespace mindspore
 

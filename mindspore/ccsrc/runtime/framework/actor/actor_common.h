@@ -109,6 +109,8 @@ enum class KernelTransformType {
     return;                                                                                                        \
   }
 
+const char kEntranceActorNameSuffix[] = "_EntranceActor";
+
 void ComputeThreadNums(size_t *actor_thread_num, size_t *actor_and_kernel_thread_num);
 
 bool IsDeviceQueueDSActor(const AnfNodePtr &node, GraphExecutionStrategy strategy = GraphExecutionStrategy::kPipeline);

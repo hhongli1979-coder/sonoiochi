@@ -65,11 +65,10 @@ struct ActorSet {
   std::vector<SuperKernelActorPtr> super_kernel_actors_;
   // No input kernel actors need be triggered specifically.
   std::vector<AbstractActorPtr> no_input_kernel_actors_;
-  std::vector<SwitchActorPtr> switch_actors_;
-  std::vector<GatherActorPtr> gather_actors_;
   std::vector<CopyActorPtr> copy_actors_;
   LoopCountActorPtr loop_count_actor_{nullptr};
   OutputActorPtr output_actor_{nullptr};
+  ControlActorSetPtr control_actors_;
   ActorInfo name_;
 };
 using ActorSetPtr = std::shared_ptr<ActorSet>;
@@ -186,15 +185,6 @@ class GraphScheduler {
   // 3. The processing of linking output result arrows.
   void LinkOutputResultArrowForOutputActor(OutputActor *to_actor, const GraphCompilerInfo &graph_compiler_info);
 
-  // 4. The processing of control flow linking.
-  void LinkArrowByControlNode(const GraphCompilerInfo &graph_compiler_info, ActorSet *const actor_set);
-  void LinkDataArrowForGatherActor(GatherActor *const from_actor, KernelActor *const to_actor,
-                                   const KernelWithIndex &front_node_with_index,
-                                   const KernelWithIndex &to_node_with_index);
-  void LinkDataArrowForSwitchActor(SwitchActor *const from_actor, const size_t from_index,
-                                   OpActor<DeviceTensor> *const to_actor, const size_t to_index,
-                                   const size_t branch_index = SIZE_MAX);
-
   void AddDeviceTensorStore(const AnfNode *anf_node, const DeviceTensorPtr &device_tensor);
   // Add the arrow between from actor and to actor.
   void AddDataArrow(AbstractActor *const from_actor, AbstractActor *const to_actor, const AnfNodePtr &from_kernel,
@@ -221,6 +211,65 @@ class GraphScheduler {
   // Display the actor information of corresponding kernel graph.
   void DumpActor(const ActorSet *actor_set, const GraphCompilerInfo &graph_compiler_info) const;
   void DumpDeviceTensorStore(const GraphCompilerInfo &graph_compiler_info, std::ofstream &ofs) const;
+
+  // Control flow interface.
+  // Build control flow actors.
+  ControlActorSetPtr BuildControlActor(const GraphCompilerInfo &graph_compiler_info) { return nullptr; }
+  std::vector<SwitchActorPtr> BuildSwitchActor(const GraphCompilerInfo &graph_compiler_info);
+  std::vector<GatherActorPtr> BuildGatherActor(const GraphCompilerInfo &graph_compiler_info);
+  std::vector<EntranceActorPtr> BuildEntranceActor(const GraphCompilerInfo &graph_compiler_info);
+  std::vector<ExitActorPtr> BuildExitActor(const GraphCompilerInfo &graph_compiler_info);
+  std::vector<StackActorPtr> BuildStackActor(const GraphCompilerInfo &graph_compiler_info);
+  // Link control flow actors.
+  void LinkArrowForControlActor(ActorSet *const actor_set, const GraphCompilerInfo &graph_compiler_info) {}
+
+  void LinkControlArrowForControlActor(ActorSet *const actor_set, const GraphCompilerInfo &graph_compiler_info);
+  void LinkRealParameterArrowForControlActor(ControlActorSet *const control_actor_set,
+                                             const GraphCompilerInfo &graph_compiler_info);
+  void LinkBranchArrowForControlActor(std::vector<ExitActorPtr> *exit_actors);
+  void LinkDataArrowForControlActor(const GraphCompilerInfo &graph_compiler_info);
+  void LinkOutputResultArrowForControlActor(ActorSet *const actor_set, const GraphCompilerInfo &graph_compiler_info);
+
+  void LinkRealParameterArrowbyFormalParameter(ControlActor *const to_actor,
+                                               const KernelWithIndex &from_node_with_index,
+                                               const KernelWithIndex &to_node_with_index);
+
+  void LinkControlArrowForExitActor(ExitActor *from_actor, AbstractActor *to_actor);
+
+  void LinkOutputResultArrowForExitActor(ExitActor *from_actor, OutputActor *to_actor);
+
+  void LinkDataArrowForEntranceActor(EntranceActor *const from_actor, KernelActor *const to_actor,
+                                     const KernelWithIndex &from_node_with_index,
+                                     const KernelWithIndex &to_node_with_index);
+  void LinkDataArrowForStackActor(StackActor *const from_actor, KernelActor *const to_actor,
+                                  const KernelWithIndex &from_node_with_index,
+                                  const KernelWithIndex &to_node_with_index);
+  void LinkDataArrowForSwitchActor(SwitchActor *const from_actor, const size_t from_index,
+                                   OpActor<DeviceTensor> *const to_actor, const size_t to_index,
+                                   const size_t branch_index = SIZE_MAX);
+
+  void LinkRealParameterArrowForKernelActor(KernelActor *const from_actor, ControlActor *const to_actor,
+                                            const KernelWithIndex &from_node_with_index,
+                                            const KernelWithIndex &to_node_with_index);
+  void LinkRealParameterArrowForSwitchActor(SwitchActor *const switch_actor, ControlActor *const to_actor,
+                                            const KernelWithIndex &from_node_with_index,
+                                            const KernelWithIndex &to_node_with_index);
+  void LinkRealParameterArrowForGatherActor(GatherActor *const gather_actor, ControlActor *const to_actor,
+                                            const KernelWithIndex &from_node_with_index,
+                                            const KernelWithIndex &to_node_with_index);
+  void LinkRealParameterArrowForEntranceActor(EntranceActor *const entrance_actor, ControlActor *const to_actor,
+                                              const KernelWithIndex &from_node_with_index,
+                                              const KernelWithIndex &to_node_with_index);
+  void LinkRealParameterArrowForExitActor(ExitActor *const exit_actor, ControlActor *const to_actor,
+                                          const KernelWithIndex &from_node_with_index,
+                                          const KernelWithIndex &to_node_with_index);
+  void LinkRealParameterArrowForStackActor(StackActor *const stack_actor, ControlActor *const to_actor,
+                                           const KernelWithIndex &from_node_with_index,
+                                           const KernelWithIndex &to_node_with_index);
+  void LinkRealParameterArrowForHostDSActor(HostQueueDataSourceActor *const host_ds_actor,
+                                            EntranceActor *const to_actor);
+
+  void LinkBranchArrowForEntranceActor(EntranceActor *from_actor, ExitActor *to_actor);
 
   // The global maps, only be cleared in the deconstruction.
   std::unordered_map<ActorInfo, ActorSetPtr> actors_;

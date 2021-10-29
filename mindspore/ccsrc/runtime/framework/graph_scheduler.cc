@@ -82,14 +82,6 @@ std::vector<AbstractActorPtr> CollectActors(const ActorSet *actor_set) {
     MS_EXCEPTION_IF_NULL(super_kernel_actor);
     (void)actors.emplace_back(static_cast<AbstractActorPtr>(super_kernel_actor));
   }
-  for (auto &switch_actor : actor_set->switch_actors_) {
-    MS_EXCEPTION_IF_NULL(switch_actor);
-    (void)actors.emplace_back(static_cast<AbstractActorPtr>(switch_actor));
-  }
-  for (auto &gather_actor : actor_set->gather_actors_) {
-    MS_EXCEPTION_IF_NULL(gather_actor);
-    (void)actors.emplace_back(static_cast<AbstractActorPtr>(gather_actor));
-  }
   for (auto &copy_actor : actor_set->copy_actors_) {
     MS_EXCEPTION_IF_NULL(copy_actor);
     (void)actors.emplace_back(static_cast<AbstractActorPtr>(copy_actor));
@@ -99,6 +91,29 @@ std::vector<AbstractActorPtr> CollectActors(const ActorSet *actor_set) {
   }
   if (actor_set->output_actor_ != nullptr) {
     (void)actors.emplace_back(static_cast<AbstractActorPtr>(actor_set->output_actor_));
+  }
+  if (actor_set->control_actors_ != nullptr) {
+    const auto &control_actor_set = actor_set->control_actors_;
+    for (auto &switch_actor : control_actor_set->switch_actors_) {
+      MS_EXCEPTION_IF_NULL(switch_actor);
+      (void)actors.emplace_back(static_cast<AbstractActorPtr>(switch_actor));
+    }
+    for (auto &gather_actor : control_actor_set->gather_actors_) {
+      MS_EXCEPTION_IF_NULL(gather_actor);
+      (void)actors.emplace_back(static_cast<AbstractActorPtr>(gather_actor));
+    }
+    for (auto &entrance_actor : control_actor_set->entrance_actors_) {
+      MS_EXCEPTION_IF_NULL(entrance_actor);
+      (void)actors.emplace_back(static_cast<AbstractActorPtr>(entrance_actor));
+    }
+    for (auto &exit_actor : control_actor_set->exit_actors_) {
+      MS_EXCEPTION_IF_NULL(exit_actor);
+      (void)actors.emplace_back(static_cast<AbstractActorPtr>(exit_actor));
+    }
+    for (auto &stack_actor : control_actor_set->stack_actors_) {
+      MS_EXCEPTION_IF_NULL(stack_actor);
+      (void)actors.emplace_back(static_cast<AbstractActorPtr>(stack_actor));
+    }
   }
 
   return actors;
@@ -390,7 +405,7 @@ ActorSetPtr GraphScheduler::Build(const GraphCompilerInfo &graph_compiler_info) 
   actor_set->output_actor_ = BuildOutputActor(graph_compiler_info);
   actor_set->data_prepare_actor_ =
     BuildDataPrepareActor(graph_compiler_info, actor_set->data_source_actors_, host_queue);
-
+  actor_set->control_actors_ = BuildControlActor(graph_compiler_info);
   return actor_set;
 }
 
@@ -448,8 +463,8 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
   }
 
   // Link the arrow in the control flow scene.
-  if (graph_compiler_info.strategy_ == GraphExecutionStrategy::kPipeline) {
-    LinkArrowByControlNode(graph_compiler_info, actor_set);
+  if (graph_compiler_info.strategy_ == GraphExecutionStrategy::kPipeline && actor_set->control_actors_ != nullptr) {
+    LinkArrowForControlActor(actor_set, graph_compiler_info);
   }
 
   LinkGlobalControlArrow(actor_set, communication_nodes, auto_monad_actors, graph_compiler_info);
@@ -534,7 +549,7 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const Graph
       continue;
     }
     auto backend_iter = front_to_backend_parameter.find(parameter);
-    if (backend_iter == front_to_backend_parameter.end()) {
+    if (backend_iter == front_to_backend_parameter.end() || backend_iter->second.empty()) {
       MS_LOG(EXCEPTION) << "Cannot find backend node for front node:" << AnfAlgo::GetNodeDebugString(parameter);
     }
 
@@ -547,15 +562,15 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const Graph
       (void)data_source_actors.emplace_back(host_queue_ds_actor);
     }
 
-    const auto &backend_node = backend_iter->second.first;
+    const auto &backend_node = backend_iter->second.begin()->first;
     auto iter = find(host_queue_ds_actor->data_nodes_.begin(), host_queue_ds_actor->data_nodes_.end(), backend_node);
     if (iter != host_queue_ds_actor->data_nodes_.end()) {
       (void)host_queue_ds_actor->data_node_position_map_.emplace(parameter,
                                                                  iter - host_queue_ds_actor->data_nodes_.begin());
     } else {
       (void)host_queue_ds_actor->data_node_position_map_.emplace(parameter, host_queue_ds_actor->data_nodes_.size());
-      (void)host_queue_ds_actor->data_nodes_.emplace_back(backend_iter->second.first);
-      (void)host_queue_ds_actor->device_contexts_.emplace_back(backend_iter->second.second);
+      (void)host_queue_ds_actor->data_nodes_.emplace_back(backend_iter->second.begin()->first);
+      (void)host_queue_ds_actor->device_contexts_.emplace_back(backend_iter->second.begin()->second);
     }
   }
 
@@ -851,25 +866,12 @@ void GraphScheduler::LinkDataArrow(KernelActor *const to_actor, const GraphCompi
     const auto actor_name = graph->ToString();
     auto actor = FetchActor(actor_name);
     MS_EXCEPTION_IF_NULL(actor);
-    LinkDataArrowForGatherActor(dynamic_cast<GatherActor *>(actor), to_actor, real_front_node_with_index,
-                                to_kernel_with_input_idx);
     return;
   }
 
-  auto front_node = GetFrontNodeByBackendNode(from_kernel);
+  auto front_node = graph->GetFrontAnfByBackendAnf(from_kernel);
   if (front_node != nullptr && IsGatherActor(front_node, actor_name_to_actor_)) {
-    // Link the data arrows of gather actor.
-    auto func_graph = GetFuncgraphByBackendNode(from_kernel);
-    if (func_graph == nullptr) {
-      MS_LOG(EXCEPTION) << "Cannot find funcgraph of node:" << AnfAlgo::GetNodeDebugString(from_kernel);
-    }
-    auto actor_name = func_graph->ToString();
-    const auto &from_actor = dynamic_cast<GatherActor *>(FetchActor(actor_name));
-    if (HasAbstractRef(from_kernel)) {
-      (void)to_actor->device_tensor_store_keys_.emplace_back(to_kernel_with_input_idx.second, front_node);
-      return;
-    }
-    LinkDataArrowForGatherActor(from_actor, to_actor, {front_node, 0}, to_kernel_with_input_idx);
+    // If arrow is from gather actor, this side will be connected in control actor link.
     return;
   }
 
@@ -914,10 +916,6 @@ void GraphScheduler::LinkDataArrowForInternalParameter(AbstractActor *const, Abs
   auto front_output_node = front_output_with_index.first;
   MS_EXCEPTION_IF_NULL(front_output_node);
   if (IsSwitchActor(front_output_node)) {
-    auto switch_actor = dynamic_cast<SwitchActor *>(FetchActor(front_output_node->DebugString()));
-    MS_EXCEPTION_IF_NULL(switch_actor);
-    LinkDataArrowForSwitchActor(switch_actor, 0, to_actor, to_kernel_with_input_idx.second);
-    to_actor->input_datas_num_++;
     return;
   }
 
@@ -1341,15 +1339,15 @@ void GraphScheduler::LinkControlArrowForLoopCountActor(LoopCountActor *loop_coun
   }
   for (auto &kernel_actor : actor_set->kernel_actors_) {
     // The no output kernel control side in subgraph needs to be connected to the corresponding output switch actor.
-    if ((kernel_actor->output_data_arrows_.size() == 0) && (kernel_actor->output_control_arrows_.size() == 0) &&
-        parser->IsKernelInRootFuncGraph(kernel_actor->kernel_)) {
+    if ((kernel_actor->output_data_arrows_.size() == 0) && (kernel_actor->output_control_arrows_.size() == 0)) {
       MS_EXCEPTION_IF_NULL(kernel_actor->kernel_);
       MS_LOG(INFO) << kernel_actor->kernel_->fullname_with_scope() << " is not real used by other nodes.";
       (void)no_output_actors.emplace_back(kernel_actor.get());
     }
   }
   for (auto &data_actor : actor_set->data_source_actors_) {
-    if ((data_actor->output_data_arrows_.size() == 0) && (data_actor->output_control_arrows_.size() == 0)) {
+    if ((data_actor->output_data_arrows_.size() == 0) && (data_actor->output_control_arrows_.size() == 0) &&
+        data_actor->output_real_parameter_arrows_.empty()) {
       (void)no_output_actors.emplace_back(data_actor.get());
     }
   }
@@ -1375,7 +1373,9 @@ void GraphScheduler::LinkControlArrowForLoopCountActor(LoopCountActor *loop_coun
 
 void GraphScheduler::LinkOutputResultArrowForOutputActor(OutputActor *to_actor,
                                                          const GraphCompilerInfo &graph_compiler_info) {
-  if (graph_compiler_info.strategy_ == GraphExecutionStrategy::kStep) {
+  if (graph_compiler_info.strategy_ == GraphExecutionStrategy::kStep ||
+      graph_compiler_info.control_nodes_.size() > kSingleControlNode) {
+    // In control flow, the output actor needs to be connected to the exit actor.
     return;
   }
   MS_EXCEPTION_IF_NULL(to_actor);
@@ -1493,16 +1493,6 @@ void GraphScheduler::LinkDeviceTensorStoreForAutoMonadActor(const std::vector<Ke
   }
 }
 
-void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compiler_info, ActorSet *const actor_set) {}
-
-void GraphScheduler::LinkDataArrowForGatherActor(GatherActor *const from_actor, KernelActor *const to_actor,
-                                                 const KernelWithIndex &front_node_with_index,
-                                                 const KernelWithIndex &to_node_with_index) {}
-
-void GraphScheduler::LinkDataArrowForSwitchActor(SwitchActor *from_actor, const size_t from_index,
-                                                 OpActor<DeviceTensor> *to_actor, const size_t to_index,
-                                                 const size_t branch_index) {}
-
 void GraphScheduler::AddDeviceTensorStore(const AnfNode *anf_node, const DeviceTensorPtr &device_tensor) {
   MS_EXCEPTION_IF_NULL(device_tensor);
   DeviceTensorStore::GetInstance().Insert(const_cast<AnfNode *>(anf_node), device_tensor);
@@ -1565,6 +1555,10 @@ void GraphScheduler::CheckActorValid(const ActorSet *actor_set) const {
   auto actors = CollectActors(actor_set);
   for (auto &actor : actors) {
     MS_EXCEPTION_IF_NULL(actor);
+    // Check skip control actor.
+    if (actor->type_ >= KernelTransformType::kSwitchActor) {
+      continue;
+    }
     if ((actor->input_datas_num_ != actor->input_data_arrow_aids_.size()) ||
         (actor->input_controls_num_ != actor->input_control_arrow_aids_.size())) {
       MS_LOG(EXCEPTION) << "The input num of " << actor->GetAID().Name()
@@ -1573,10 +1567,9 @@ void GraphScheduler::CheckActorValid(const ActorSet *actor_set) const {
                         << ", expect control num: " << actor->input_controls_num_
                         << ", actual control num: " << actor->input_control_arrow_aids_.size();
     }
-
     if ((actor->type_ != KernelTransformType::kOutputActor) && (actor->type_ != KernelTransformType::kLoopCountActor) &&
         (actor->output_data_arrows_.size() == 0) && (actor->output_control_arrows_.size() == 0) &&
-        (actor->output_result_arrows_.size() == 0)) {
+        (actor->output_result_arrows_.size() == 0) && (actor->output_real_parameter_arrows_.size() == 0)) {
       MS_LOG(EXCEPTION) << actor->GetAID().Name() << " has no user.";
     }
     if ((actor->type_ != KernelTransformType::kOutputActor) &&
@@ -1762,10 +1755,9 @@ void GraphScheduler::DumpActor(const ActorSet *actor_set, const GraphCompilerInf
   DumpSuperKernelActors(actor_set->super_kernel_actors_, ofs);
   DumpNoInputKernelActors(actor_set->no_input_kernel_actors_, ofs);
   DumpCopyActors(actor_set->copy_actors_, ofs);
-  DumpGatherActors(actor_set->gather_actors_, ofs);
-  DumpSwitchActors(actor_set->switch_actors_, ofs);
   DumpLoopCountActor(actor_set->loop_count_actor_, ofs);
   DumpOutputActor(actor_set->output_actor_, ofs);
+  DumpControlActors(actor_set->control_actors_, ofs);
 }
 
 void GraphScheduler::DumpDeviceTensorStore(const GraphCompilerInfo &graph_compiler_info, std::ofstream &ofs) const {

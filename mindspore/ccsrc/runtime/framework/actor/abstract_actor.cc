@@ -16,6 +16,8 @@
 
 #include "runtime/framework/actor/abstract_actor.h"
 #include "runtime/framework/actor/output_actor.h"
+#include "runtime/framework/actor/control_flow/control_actor.h"
+#include "runtime/framework/actor/control_flow/entrance_actor.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {
@@ -133,8 +135,21 @@ void AbstractActor::SendOutput(OpContext<DeviceTensor> *const context) {
 
   // No output.
   if ((output_data_arrows_.size() == 0) && (output_control_arrows_.size() == 0) &&
-      (output_result_arrows_.size() == 0)) {
+      (output_result_arrows_.size() == 0) && (output_real_parameter_arrows_.size() == 0)) {
     SET_OPCONTEXT_SUCCESS_RET((*context));
+  }
+  // 5. Send output real parameter.
+  for (const auto &real_parameter_arrow : output_real_parameter_arrows_) {
+    MS_EXCEPTION_IF_NULL(real_parameter_arrow);
+    std::string to_actor_name = real_parameter_arrow->to_op_id_.Name();
+    // The data sent to the entrance actor needs to carry a branch id.
+    if (to_actor_name.find(kEntranceActorNameSuffix) != std::string::npos) {
+      Async(real_parameter_arrow->to_op_id_, &EntranceActor::CollectRealParametersAndBranchId, output_real_parameters_,
+            0, context);
+    } else {
+      Async(real_parameter_arrow->to_op_id_, &ControlActor::CollectRealParameter, output_real_parameters_,
+            real_parameter_arrow->to_input_index_, context);
+    }
   }
 }
 }  // namespace runtime
