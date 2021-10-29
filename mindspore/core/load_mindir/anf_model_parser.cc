@@ -330,7 +330,7 @@ bool MSANFModelParser::GetTensorDataFromExternal(const mind_ir::TensorProto &ten
       data = plain_data.get();
     } else {
       // Read file
-      std::basic_ifstream<Byte> fid(file, std::ios::in | std::ios::binary);
+      std::ifstream fid(file, std::ios::in | std::ios::binary);
       if (!fid) {
         MS_LOG(EXCEPTION) << "Open file '" << file << "' failed, please check the correct of the file.";
       }
@@ -339,7 +339,7 @@ bool MSANFModelParser::GetTensorDataFromExternal(const mind_ir::TensorProto &ten
       fid.clear();
       fid.seekg(0);
       auto plain_data = std::make_unique<Byte[]>(file_size);
-      fid.read(plain_data.get(), file_size);
+      fid.read(reinterpret_cast<char *>(plain_data.get()), file_size);
       fid.close();
       tenor_data_.emplace(tensor_proto.external_data().location(), std::move(plain_data));
       data = plain_data.get();
