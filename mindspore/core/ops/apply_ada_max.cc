@@ -27,9 +27,7 @@ namespace ops {
 namespace {
 abstract::TupleShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  const int64_t input_num = 9;
-  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kGreaterEqual, input_num,
-                                           primitive->name());
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kGreaterEqual, 9,primitive->name());
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
@@ -42,15 +40,16 @@ abstract::TupleShapePtr InferShape(const PrimitivePtr &primitive, const std::vec
   auto beta2_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex6]->BuildShape())[kShape];
   auto epsilon_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex7]->BuildShape())[kShape];
   auto grad_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex8]->BuildShape())[kShape];
-  const int64_t input_num_ = 0;
   // beta1_power,lr,beta1,beta2,epsilon must be scalar
-  (void)CheckAndConvertUtils::CheckInteger("beta1_power_shape size", beta1_power_shape.size(), kEqual, input_num_, primitive->name());
-  (void)CheckAndConvertUtils::CheckInteger("lr_shape size", lr_shape.size(), kEqual, input_num_, primitive->name());
-  (void)CheckAndConvertUtils::CheckInteger("beta1_shape size", beta1_shape.size(), kEqual, input_num_, primitive->name());
-  (void)CheckAndConvertUtils::CheckInteger("beta2_shape size", beta2_shape.size(), kEqual, input_num_, primitive->name());
-  (void)CheckAndConvertUtils::CheckInteger("epsilon_shape size", epsilon_shape.size(), kEqual, input_num_, primitive->name());
-  std::map<std::string, abstract::BaseShapePtr> same_shape_args_map;
+  (void)CheckAndConvertUtils::CheckInteger("beta1_power_shape size", beta1_power_shape.size(), kEqual, 0, primitive->name());
+  (void)CheckAndConvertUtils::CheckInteger("lr_shape size", lr_shape.size(), kEqual, 0, primitive->name());
+  (void)CheckAndConvertUtils::CheckInteger("beta1_shape size", beta1_shape.size(), kEqual, 0, primitive->name());
+  (void)CheckAndConvertUtils::CheckInteger("beta2_shape size", beta2_shape.size(), kEqual, 0, primitive->name());
+  (void)CheckAndConvertUtils::CheckInteger("epsilon_shape size", epsilon_shape.size(), kEqual, 0, primitive->name());
+ 
   //var, m,v and grad must have the same shape
+  
+  std::map<std::string, abstract::BaseShapePtr> same_shape_args_map;
   same_shape_args_map.insert({"m", m_shape});
   same_shape_args_map.insert({"v", v_shape});
   same_shape_args_map.insert({"grad", grad_shape});
@@ -88,16 +87,19 @@ TuplePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> 
   (void)args.insert({"v_type", v_type});
   (void)args.insert({"grad_type", grad_type});
   (void)CheckAndConvertUtils::CheckTensorTypeSame(args, valid_types, prim_name);
+
   std::map<std::string, TypePtr> args_beta1_power;
   std::map<std::string, TypePtr> args_lr;
   std::map<std::string, TypePtr> args_beta1;
   std::map<std::string, TypePtr> args_beta2;
   std::map<std::string, TypePtr> args_epsilon;
+
   (void)args_beta1_power.insert({"beta1_power_type", beta1_power_type});
   (void)args_lr.insert({"lr_type", lr_type});
   (void)args_beta1.insert({"beta1_type", beta1_type});
   (void)args_beta2.insert({"beta2_type", beta2_type});
   (void)args_epsilon.insert({"epsilon_type", epsilon_type});
+
  // beta1_power,lr,beta1,beta2,epsilon must be a scalar or zero dimension tensor type
   (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args_beta1_power, valid_types, prim_name);
   (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args_lr, valid_types, prim_name);
