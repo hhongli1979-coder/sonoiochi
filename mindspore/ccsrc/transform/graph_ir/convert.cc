@@ -1810,9 +1810,11 @@ void DfGraphConvertor::SaveParamFormat(const CNodePtr node) {
     for (auto attr : prim->attrs()) {
       if (attr.first == "format") {
         if (attr.second->isa<Int64Imm>()) {
-          CheckAndConvertUtils::ConvertAttrValueToString(prim->name(), "format", &attr.second);
+          bool converted = CheckAndConvertUtils::ConvertAttrValueToString(prim->name(), "format", &attr.second);
+          if (converted) {
+            std::string format = attr.second->ToString();
+          }
         }
-        std::string format = attr.second->ToString();
         if (format != "NCDHW") {
           break;
         }
