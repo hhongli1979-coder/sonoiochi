@@ -1,0 +1,27 @@
+import mindspore.pandas as mpd
+from abc import ABC, abstractmethod
+
+class BaseFrame(ABC):
+    @classmethod
+    def create(cls):
+        if mpd.config.mode == 'eager':
+            from mindspore.pandas.backend.eager.eager_frame import EagerFrame
+            return EagerFrame()
+        else:
+            print('unsupported frame type')
+
+    @abstractmethod
+    def map(self, map_func):
+        pass
+
+    @abstractmethod
+    def map_reduce(self, map_func, reduce_func):
+        pass
+
+    @abstractmethod
+    def repartition(self, output_shape):
+        pass
+
+    @abstractmethod
+    def to_pandas(self):
+        pass

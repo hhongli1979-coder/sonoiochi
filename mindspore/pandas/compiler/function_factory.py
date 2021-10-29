@@ -1,14 +1,17 @@
-import pandas
-
 import mindspore.pandas as mpd
-import mindspore.pandas.compiler.pandas_factory as pf
 
-def sum_count(**kwargs):
+class FunctionFactory:
+    ff_ : None
     if mpd.config.functions == "pandas":
-        return pf.PandasSumCount(axis=0)
-    return None
+        import mindspore.pandas.compiler.pandas_factory as pf
+        ff_ = pf
+    else:
+        print("function factory type not implemented")
 
-def reduce_mean(**kwargs):
-    if mpd.config.functions == "pandas":
-        return pf.PandasReduceMean(axis=0)
-    return None
+    @classmethod
+    def sum_count(cls, **kwargs):
+        return cls.ff_.SumCount(axis=0)
+
+    @classmethod
+    def reduce_mean(cls, **kwargs):
+        return cls.ff_.ReduceMean(axis=0)

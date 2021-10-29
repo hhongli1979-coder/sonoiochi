@@ -1,10 +1,10 @@
-from mindspore.pandas.backend.eager import EagerFrame
-import mindspore.pandas.compiler.query_compiler as qc
+from mindspore.pandas.backend.base_frame import BaseFrame
+from mindspore.pandas.compiler.query_compiler import QueryCompiler as qc
 
 class DataFrame(object):
     def __init__(self, backend_frame=None):
         if backend_frame is None:
-            self.backend_frame = EagerFrame()
+            self.backend_frame = BaseFrame.create()
         else:
             self.backend_frame = backend_frame
     

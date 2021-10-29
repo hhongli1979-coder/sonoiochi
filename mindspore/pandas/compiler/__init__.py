@@ -14,6 +14,6 @@
 # ============================================================================
 
 
-from .query_compiler import (read_csv)
+from .query_compiler import (QueryCompiler)
 
-__all__ = ["read_csv"]
+__all__ = ["QueryCompiler"]
