@@ -414,5 +414,40 @@ void SetUserAttrs(const std::unordered_map<std::string, ValuePtr> &origin_prim_a
     }
   }
 }
+
+Status TransValueSequeueToVector(const ValuePtr &input_value, std::vector<int64_t> *input) {
+  MS_EXCEPTION_IF_NULL(input_value);
+  if (!input_value->isa<ValueSequeue>()) {
+    MS_LOG(ERROR) << "Input value must be ValueTuplePtr.";
+    return FAILED;
+  }
+  ValueSequeuePtr value_seq = input_value->cast<ValueSequeuePtr>();
+  for (auto &element : value_seq->value()) {
+    MS_EXCEPTION_IF_NULL(element);
+    if (element->isa<Int64Imm>()) {
+      int64_t value = element->cast<Int64ImmPtr>()->value();
+      input->push_back(value);
+    } else {
+      MS_LOG(ERROR) << "The value must be int64";
+      return FAILED;
+    }
+  }
+  return SUCCESS;
+}
+
+const AnfNodePtr GetPreNodeSkipTrivialNode(const CNodePtr &cnode, int64_t index) {
+  auto pre_node = cnode->input(index + 1);
+  while (IsPrimitiveCNode(pre_node, prim::kPrimDepend) || IsPrimitiveCNode(pre_node, prim::kPrimLoad) ||
+         IsPrimitiveCNode(pre_node, prim::kPrimUpdateState)) {
+    CNodePtr pre_cnode = pre_node->cast<CNodePtr>();
+    if (IsPrimitiveCNode(pre_node, prim::kPrimUpdateState)) {
+      pre_node = pre_cnode->input(2);
+    } else {
+      pre_node = pre_cnode->input(1);
+    }
+  }
+  return pre_node;
+}
+
 }  // namespace parallel
 }  // namespace mindspore
