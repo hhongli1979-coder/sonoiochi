@@ -44,7 +44,7 @@ abstract::TupleShapePtr InferShape(const PrimitivePtr &primitive, const std::vec
   auto grad_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex8]->BuildShape())[kShape];
   const int64_t input_num_ = 0;
   // beta1_power,lr,beta1,beta2,epsilon must be scalar
-  (void)CheckAndConvertUtils::CheckInteger("beta1_power_shape size", beta1_power_shape_shape.size(), kEqual, input_num_, primitive->name());
+  (void)CheckAndConvertUtils::CheckInteger("beta1_power_shape size", beta1_power_shape.size(), kEqual, input_num_, primitive->name());
   (void)CheckAndConvertUtils::CheckInteger("lr_shape size", lr_shape.size(), kEqual, input_num_, primitive->name());
   (void)CheckAndConvertUtils::CheckInteger("beta1_shape size", beta1_shape.size(), kEqual, input_num_, primitive->name());
   (void)CheckAndConvertUtils::CheckInteger("beta2_shape size", beta2_shape.size(), kEqual, input_num_, primitive->name());
@@ -56,12 +56,11 @@ abstract::TupleShapePtr InferShape(const PrimitivePtr &primitive, const std::vec
   same_shape_args_map.insert({"grad", grad_shape});
   for (auto &elem : same_shape_args_map) {
     if (*elem.second != *var_shape) {
-      MS_EXCEPTION(ValueError) << prim_name << " evaluator arg " << elem.first << " shape " << elem.second->ToString()
+      MS_EXCEPTION(ValueError) << primitive->name() << " evaluator arg " << elem.first << " shape " << elem.second->ToString()
                                << " are not consistent with var shape " << var_shape->ToString();
     }
   }
-  return std::make_shared<abstract::TupleShape>(
-    std::vector<abstract::BaseShapePtr>{var_shape, m_shape, v_shape});
+  return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{var_shape, m_shape, v_shape});
 }
 
 TuplePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
@@ -81,7 +80,7 @@ TuplePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> 
   auto beta2_type = input_args[kInputIndex6]->BuildType();
   auto epsilon_type = input_args[kInputIndex7]->BuildType();
   auto grad_type = input_args[kInputIndex8]->BuildType();
-  const std::set<TypePtr> valid_types = {kFloat16,KFloat32};
+  const std::set<TypePtr> valid_types = {kFloat16,kFloat32};
   // m v grad must have the same type as var
   std::map<std::string, TypePtr> args;
   (void)args.insert({"var_type", var_type});
@@ -111,12 +110,12 @@ TuplePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> 
 }
 }  // namespace
 
-AbstractBasePtr ApplyAdagradDAInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+AbstractBasePtr ApplyAdaMaxInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                     const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   return abstract::MakeAbstract(InferShape(primitive, input_args), InferType(primitive, input_args));
 }
 
-REGISTER_PRIMITIVE_EVAL_IMPL(ApplyAdagradDA, prim::kPrimApplyAdagradDA, ApplyAdagradDAInfer, nullptr, true);
+REGISTER_PRIMITIVE_EVAL_IMPL(ApplyAdaMax, prim::kPrimApplyAdaMax, ApplyAdaMaxInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
