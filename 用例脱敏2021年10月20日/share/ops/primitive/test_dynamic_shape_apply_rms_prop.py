@@ -10,9 +10,11 @@ from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer
 from mindspore.common.dtype import pytype_to_dtype
 import mindspore
+
+import mindspore.context as context
+context.set_context( device_target="Ascend",device_id=4)
 tf.compat.v1.disable_eager_execution()
 
-tf.compat.v1.disable_eager_execution()
 
 
 # class MyApplyRMSProp(Cell):
