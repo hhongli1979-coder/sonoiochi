@@ -29,9 +29,13 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameApplyMomentum = "kNameApplyMomentum";
-class MS_CORE_API ApplyMomentum : public PrimitiveC {
+class ApplyCenteredRMSProp : public PrimitiveC {
  public:
-  explicit ApplyMomentum(const std::string &name = kNameApplyMomentum) : PrimitiveC(name) {}
+  ApplyMomentum() : PrimitiveC(kNameApplyMomentum) {
+    InitIOName(
+      {"var", "accum", "lr", "grad", "momentum"},
+      {"var", "accum"});
+  }
   ~ApplyMomentum() = default;
   MS_DECLARE_PARENT(ApplyMomentum, PrimitiveC);
 };
@@ -40,4 +44,4 @@ AbstractBasePtr ApplyMomentumInfer(const abstract::AnalysisEnginePtr &, const Pr
 using PrimApplyMomentumPtr = std::shared_ptr<ApplyMomentum>;
 }  // namespace ops
 }  // namespace mindspore
-#endif  // MINDSPORE_CORE_OPS_APPLY_CENTERED_RMS_PROP_H_
+#endif  // MINDSPORE_CORE_OPS_ApplyMomentum_H_
