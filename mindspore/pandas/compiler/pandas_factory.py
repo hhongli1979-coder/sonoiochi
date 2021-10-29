@@ -1,6 +1,6 @@
 import pandas
 
-class PandasSumCount:
+class SumCount:
     def __init__(self, **kwargs):
         self.axis = kwargs["axis"]
 
@@ -15,7 +15,7 @@ class PandasSumCount:
         return result
 
 
-class PandasReduceMean:
+class ReduceMean:
     def __init__(self, **kwargs):
         self.axis = kwargs["axis"]
 

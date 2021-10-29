@@ -1,0 +1,13 @@
+import mindspore.pandas as mpd
+
+class BaseIO:
+    io_module_ : None
+    if mpd.config.mode == 'eager':
+        import mindspore.pandas.backend.eager.eager_io as io_module
+        io_module_ = io_module
+    else:
+        print("io mode not implemented")
+
+    @classmethod
+    def read_csv(cls, filepath):
+        return cls.io_module_.read_csv(filepath)

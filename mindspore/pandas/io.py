@@ -20,7 +20,7 @@ import pathlib
 from typing import Union, IO, AnyStr, Sequence, Dict, List, Optional, Any
 
 from .dataframe import DataFrame
-import mindspore.pandas.compiler.query_compiler as qc
+from mindspore.pandas.compiler.query_compiler import QueryCompiler as qc
 
 def read_csv(
     filepath_or_buffer,

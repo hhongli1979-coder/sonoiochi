@@ -51,7 +51,6 @@ def repartition(partitions, output_shape):
             
             for future in concurrent.futures.as_completed(future_parts):
                 input_coord = future_parts[future]
-                print("input_coord", input_coord)
                 output_part = future.result()
                 output_partitions_list[output_part.coord[0]][output_part.coord[1]] = output_part
         

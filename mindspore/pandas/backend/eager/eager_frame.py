@@ -1,6 +1,7 @@
 import numpy as np
 from .partition import Partition
 import mindspore.pandas as mpd
+from mindspore.pandas.backend.base_frame import BaseFrame
 
 if mpd.config.concurrency == "multithread":
     import mindspore.pandas.backend.eager.multithread_operators as ops
@@ -8,7 +9,7 @@ else:
     import mindspore.pandas.backend.eager.partition_operators as ops
 
 
-class EagerFrame(object):
+class EagerFrame(BaseFrame):
     def __init__(self, partitions=None):
         #create an empty frame
         if partitions is None:
