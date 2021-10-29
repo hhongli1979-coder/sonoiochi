@@ -11,9 +11,15 @@ set(CCSRC_SRC
 
 include_directories(${TOP_DIR}/mindspore/ccsrc/backend/kernel_compiler/cpu)
 
-if(NOT WIN32 AND NOT MSLITE_ENABLE_ACL)
+if(USE_CLANG)
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fvisibility=hidden -Wno-inconsistent-missing-override -Wno-delete-non-abstract-non-virtual-dtor -Wno-pessimizing-move -Wno-unused-private-field -Wno-unused-const-variable -Wno-unused-lambda-capture -Wno-braced-scalar-init")
+elseif(NOT WIN32 AND NOT MSLITE_ENABLE_ACL)
     set(CMAKE_C_FLAGS  "${CMAKE_C_FLAGS} -rdynamic -fvisibility=hidden")
     set(CMAKE_CXX_FLAGS  "${CMAKE_CXX_FLAGS} -rdynamic -fvisibility=hidden")
+endif()
+
+if(PLATFORM_ARM32 OR PLATFORM_ARM64)
+    add_compile_definitions(ENABLE_ARM)
 endif()
 
 file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
@@ -204,18 +210,34 @@ target_link_libraries(converter_lite PRIVATE
         ${SECUREC_LIBRARY}
         mindspore::json
         mindspore::eigen
-        -Wl,--whole-archive mindspore_core -Wl,--no-whole-archive
         mslite_converter_plugin
         mindspore::glog
         mindspore::protobuf
         preprocess_mid
         config_parser_mid
         )
+if(USE_CLANG)
+    target_link_libraries(converter_lite PRIVATE
+        -Wl,-all_load mindspore_core -Wl,-noall_load
+        )
+else()
+    target_link_libraries(converter_lite PRIVATE
+        -Wl,--whole-archive mindspore_core -Wl,--no-whole-archive
+    )
+endif()
+
+if(PLATFORM_ARM AND NOT TARGET_HIMIX)
+    target_link_libraries(converter_lite PRIVATE nnacl_optimize_mid cpu_opt_kernel_mid)
+endif()
 
 if(MSLITE_ENABLE_ACL)
     target_link_libraries(converter_lite PRIVATE
             lite_acl_mid
             mindspore_shared_lib)
+endif()
+
+if(TARGET_MACOS)
+    target_link_libraries(converter_lite PRIVATE z)
 endif()
 
 if(NOT MSVC)

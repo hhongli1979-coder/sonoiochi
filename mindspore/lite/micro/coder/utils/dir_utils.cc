@@ -32,6 +32,8 @@ constexpr unsigned int kMicroDirMode = 511;
 #else
 constexpr _mode_t kMicroDirMode = 0777;
 #endif
+#elif defined(__APPLE__)
+constexpr mode_t kMicroDirMode = 0777;
 #else
 constexpr __mode_t kMicroDirMode = 0777;
 #endif

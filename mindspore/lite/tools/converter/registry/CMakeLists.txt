@@ -23,6 +23,15 @@ add_dependencies(mslite_converter_plugin fbs_src)
 add_dependencies(mslite_converter_plugin fbs_inner_src)
 
 if("${CMAKE_BUILD_TYPE}" STREQUAL "Release" AND (NOT WIN32))
-    add_custom_command(TARGET mslite_converter_plugin POST_BUILD COMMAND strip
-            ${CMAKE_CURRENT_BINARY_DIR}/libmslite_converter_plugin.so)
+    if(TARGET_MACOS)
+        set(DYNAMIC_LIB_EXT "dylib")
+        set(STRIP_OPT "-u")
+    else()
+        set(DYNAMIC_LIB_EXT "so")
+        set(STRIP_OPT "")
+    endif()
+    add_custom_command(TARGET mslite_converter_plugin POST_BUILD COMMAND strip ${STRIP_OPT}
+            ${CMAKE_CURRENT_BINARY_DIR}/libmslite_converter_plugin.${DYNAMIC_LIB_EXT})
+    unset(DYNAMIC_LIB_EXT)
+    unset(STRIP_OPT)
 endif()

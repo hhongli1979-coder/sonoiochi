@@ -5,6 +5,8 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_L
     message(FATAL_ERROR "GCC version ${CMAKE_CXX_COMPILER_VERSION} must not be less than 7.3.0")
 endif()
 
+set(CMAKE_CXX_STANDARD 14)
+
 # Add directory to include search path
 include_directories(${CMAKE_CURRENT_SOURCE_DIR})
 
@@ -14,9 +16,20 @@ link_directories(${CMAKE_CURRENT_SOURCE_DIR}/lib)
 file(GLOB_RECURSE QUICK_START_CXX ${CMAKE_CURRENT_SOURCE_DIR}/*.cc)
 add_executable(mindspore_quick_start_cpp ${QUICK_START_CXX})
 
+if(APPLE)
+    target_link_libraries(
+            mindspore_quick_start_cpp
+            -Wl,-all_load mindspore-lite -Wl,-noall_load
+    )
+else()
+    target_link_libraries(
+            mindspore_quick_start_cpp
+            -Wl,--whole-archive mindspore-lite -Wl,--no-whole-archive
+    )
+endif()
+
 target_link_libraries(
         mindspore_quick_start_cpp
-        -Wl,--whole-archive mindspore-lite -Wl,--no-whole-archive
         pthread
 )
 

@@ -134,7 +134,7 @@ build_lite() {
 
     LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DENABLE_ASAN=${ENABLE_ASAN} -DCMAKE_INSTALL_PREFIX=${BUILD_PATH}/output/tmp"
 
-    if [[ "$(uname)" == "Darwin" && "${local_lite_platform}" != "x86_64" ]]; then
+    if [[ "$(uname)" == "Darwin" && "${local_lite_platform}" != "x86_64" && "${MacOS}" != "on" ]]; then
       LITE_CMAKE_ARGS=`echo $LITE_CMAKE_ARGS | sed 's/-DCMAKE_BUILD_TYPE=Debug/-DCMAKE_BUILD_TYPE=Release/g'`
       LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_TRAIN=off -DMSLITE_GPU_BACKEND=off -DMSLITE_ENABLE_NPU=off"
       LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DBUILD_MINDDATA=off"
@@ -166,7 +166,11 @@ build_lite() {
       fi
     elif [[ "${local_lite_platform}" == "arm64" ]]; then
       LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DPLATFORM_ARM64=on -DENABLE_NEON=on"
-      if [ "$(uname)" == "Darwin" ]; then
+      if [ "${MacOS}" == "on" ]; then
+        pkg_name=mindspore-lite-${VERSION_STR}-mac-aarch64
+        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DPLATFORM_ARM64=on -DENABLE_NEON=on -DMSLITE_ENABLE_TRAIN=on -DMSLITE_GPU_BACKEND=off -DMSLITE_ENABLE_NPU=off -DBUILD_MINDDATA=lite_cv -DMSLITE_ENABLE_V0=on"
+        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS}"
+      elif [ "$(uname)" == "Darwin" ]; then
         pkg_name=mindspore-lite-${VERSION_STR}-ios-aarch64
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DARCHS=arm64"
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_FP16=on"
@@ -184,7 +188,11 @@ build_lite() {
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DANDROID_NATIVE_API_LEVEL=19 -DANDROID_NDK=${ANDROID_NDK} -DANDROID_ABI=arm64-v8a -DANDROID_TOOLCHAIN_NAME=aarch64-linux-android-clang -DANDROID_STL=${MSLITE_ANDROID_STL}"
       fi
     else
-      if [ "$(uname)" == "Darwin" ]; then
+      if [ "${MacOS}" == "on" ]; then
+        pkg_name=mindspore-lite-${VERSION_STR}-mac-x64
+        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DPLATFORM_X86_64=on -DMSLITE_ENABLE_TRAIN=off -DMSLITE_GPU_BACKEND=off -DMSLITE_ENABLE_NPU=off -DBUILD_MINDDATA=lite_cv -DMSLITE_ENABLE_V0=on"
+        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_TOOLS=off -DMSLITE_ENABLE_CONVERTER=off"
+      elif [ "$(uname)" == "Darwin" ]; then
          pkg_name=mindspore-lite-${VERSION_STR}-ios-simulator
          CMAKE_TOOLCHAIN_FILE=${BASEPATH}/cmake/lite_ios.cmake
          LITE_CMAKE_ARGS=`echo $LITE_CMAKE_ARGS | sed 's/-DCMAKE_BUILD_TYPE=Debug/-DCMAKE_BUILD_TYPE=Release/g'`
@@ -207,13 +215,13 @@ build_lite() {
     echo "cmake ${LITE_CMAKE_ARGS} ${BASEPATH}/mindspore/lite"
     cmake ${LITE_CMAKE_ARGS}  "${BASEPATH}/mindspore/lite"
 
-    if [[ "$(uname)" == "Darwin" && "${local_lite_platform}" != "x86_64" ]]; then
+    if [[ "$(uname)" == "Darwin" && "${local_lite_platform}" != "x86_64" && "${MacOS}" != "on" ]]; then
         xcodebuild ONLY_ACTIVE_ARCH=NO -configuration Release -scheme mindspore-lite_static -target mindspore-lite_static -sdk iphoneos -quiet
-    elif [[ "$(uname)" == "Darwin" && "${local_lite_platform}" == "x86_64" ]]; then
+    elif [[ "$(uname)" == "Darwin" && "${local_lite_platform}" == "x86_64" && "${MacOS}" != "on" ]]; then
         xcodebuild ONLY_ACTIVE_ARCH=NO -configuration Release -scheme mindspore-lite_static -target mindspore-lite_static -sdk iphonesimulator -quiet
     else
       make -j$THREAD_NUM && make install && make package
-      if [[ "${local_lite_platform}" == "x86_64" ]]; then
+      if [[ "${local_lite_platform}" == "x86_64" && "${MacOS}" != "on" ]]; then
         if [ "${JAVA_HOME}" ]; then
             echo -e "\e[31mJAVA_HOME=$JAVA_HOME  \e[0m"
             build_lite_x86_64_jni_and_jar $1
@@ -227,7 +235,7 @@ build_lite() {
         echo "---------------- mindspore lite: build failed ----------------"
         exit 1
     else
-        if [ "$(uname)" == "Darwin" ]; then
+        if [ "$(uname)" == "Darwin" && "${MacOS}" != "on" ]; then
           mkdir -p ${BASEPATH}/output
           cp -r ${BASEPATH}/mindspore/lite/build/src/Release-*/mindspore-lite.framework ${BASEPATH}/output/mindspore-lite.framework
           cd ${BASEPATH}/output

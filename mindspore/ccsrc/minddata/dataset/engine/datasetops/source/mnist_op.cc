@@ -175,7 +175,7 @@ Status MnistOp::ReadImageAndLabel(std::ifstream *image_reader, std::ifstream *la
   for (int64_t j = 0; j != num_images; ++j) {
     auto pixels = &images_buf[j * size];
     for (int64_t m = 0; m < size; ++m) {
-      pixels[m] = (pixels[m] == 0) ? 0 : 255;
+      pixels[m] = (pixels[m] == 0) ? 0 : static_cast<char>(255);
     }
     std::shared_ptr<Tensor> image;
     RETURN_IF_NOT_OK(Tensor::CreateFromMemory(img_tensor_shape, data_schema_->Column(0).Type(),
