@@ -588,6 +588,7 @@ Status DeviceQueueOp::SendDataToGPU() {
   int64_t num_buf = 0;
   bool is_break_loop = false;
   uint32_t batch_num = 0;
+  uint32_t eoe_count = 0;
   while (!current_row.eof() && !is_break_loop && !GpuBufferMgr::GetInstance().IsClosed()) {
     while (!current_row.eoe() && !is_break_loop && !GpuBufferMgr::GetInstance().IsClosed()) {
       batch_num++;
@@ -610,6 +611,7 @@ Status DeviceQueueOp::SendDataToGPU() {
     }
 
     if (current_row.eoe()) {
+      eoe_count++;
       MS_LOG(INFO) << "EOE Detected";
       TensorRow eoe_flag(TensorRow::kFlagEOE);
       RETURN_IF_NOT_OK(receive_queues_[num_buf++ % num_workers_]->Add(std::move(eoe_flag)));
@@ -628,7 +630,7 @@ Status DeviceQueueOp::SendDataToGPU() {
     RETURN_IF_NOT_OK(receive_queues_[num_buf++ % num_workers_]->Add(std::move(quit_flag)));
   }
 
-  MS_LOG(INFO) << "Device queue receive " << num_buf - num_workers_ << " batch.";
+  MS_LOG(INFO) << "Device queue receive " << num_buf - num_workers_ - eoe_count << " batch.";
   return Status::OK();
 }
 
