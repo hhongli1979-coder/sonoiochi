@@ -3212,16 +3212,16 @@ class ApplyRMSProp(Primitive):
         [[0.990005  0.990005]
          [0.990005  0.990005]]
     """
-    __mindspore_signature__ = (
-        sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
-        sig.make_sig('ms', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T1),
-        sig.make_sig('mom', sig.sig_rw.RW_WRITE,dtype=sig.sig_dtype.T2),
-        sig.make_sig('lr', dtype=sig.sig_dtype.T),
-        sig.make_sig('grad', dtype=sig.sig_dtype.T),
-        sig.make_sig('epsilon', dtype=sig.sig_dtype.T),
-        sig.make_sig('momentum', dtype=sig.sig_dtype.T),
-        sig.make_sig('rho', dtype=sig.sig_dtype.T)
-    )
+    # __mindspore_signature__ = (
+    #     sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+    #     sig.make_sig('ms', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T1),
+    #     sig.make_sig('mom', sig.sig_rw.RW_WRITE,dtype=sig.sig_dtype.T2),
+    #     sig.make_sig('lr', dtype=sig.sig_dtype.T),
+    #     sig.make_sig('grad', dtype=sig.sig_dtype.T),
+    #     sig.make_sig('epsilon', dtype=sig.sig_dtype.T),
+    #     sig.make_sig('momentum', dtype=sig.sig_dtype.T),
+    #     sig.make_sig('rho', dtype=sig.sig_dtype.T)
+    # )
     @prim_attr_register
     def __init__(self):
         """Initialize ApplyRMSProp."""

@@ -97,9 +97,9 @@ namespace mindspore{
                 auto types = InferType(primitive,input_args);
                 auto shapes = InferShape(primitive, input_args);
                 inferValue(primitive,input_args);
-//                return std::make_shared<abstract::AbstractTensor>(InferType(primitive,input_args),
-//                    InferShape(primitive, input_args)->shape());
-                 return abstract::MakeAbstract(shapes, types);
+                return std::make_shared<abstract::AbstractTensor>(InferType(primitive,input_args),
+                    InferShape(primitive, input_args)->shape());
+//                 return abstract::MakeAbstract(shapes, types);
         }
 
         REGISTER_PRIMITIVE_EVAL_IMPL(ApplyRMSProp,prim::kPrimApplyRMSProp,ApplyRMSPropInfer,nullptr,true);
