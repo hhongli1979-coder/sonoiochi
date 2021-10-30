@@ -34,6 +34,12 @@ class LUCPUKernel : public CPUKernel {
 
  private:
   void InitMatrixInfo(const std::vector<size_t> &shape, size_t *row, size_t *col);
+  void InitInputOutputSize(const CNodePtr &kernel_node) override;
+  bool FullLu(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &workspace,
+              const std::vector<kernel::AddressPtr> &outputs);
+  bool UpdatePermutation(T *lu_value, int *per, size_t k, size_t rows);
+  T PermutatedValue(const T *lu_value, const int *per, size_t i, size_t j);
+  void UpdateLu(T *lu_value, const int *per, size_t i, size_t j, const T &value);
   size_t a_row_{1};
   size_t a_col_{1};
   size_t lu_row_{1};
