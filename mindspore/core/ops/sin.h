@@ -38,8 +38,6 @@ class MS_CORE_API Sin : public PrimitiveC {
   /// \brief Init.
   void Init() {}
 };
-AbstractBasePtr SinInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                         const std::vector<AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 
