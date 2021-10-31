@@ -1152,6 +1152,57 @@ class Cdist(Primitive):
         self.init_prim_io_names(inputs=['input_x', 'input_y'], outputs=['output'])
 
 
+class LpNorm(Primitive):
+    """
+    Returns the matrix norm or vector norm of a given tensor.
+
+    Args:
+        axis(int,list,tuple): Specifies which dimension or dimensions of input to calculate the norm across.
+        p (int): The order of norm.
+        keep_dims(bool): Whether the output tensors have dim retained or not.
+
+    Inputs:
+        - **input_x** (Tensor) - Input tensor.
+
+    Outputs:
+        Tensor, has the same dtype as `input_x`, which shape is depend on the args axis.
+
+    Raises:
+        TypeError: If `p` is not an int.
+        TypeError: If `axis` is not an int, a tuple or a list.
+        TypeError: If `keep_dims` is not a bool.
+        TypeError: If element of `axis` is not an int.
+        ValueError: If element of `axis` is out of the range [-len(input_x.shape), len(input_x.shape)).
+        ValueError: If length of shape of `axis` is not smaller than (can't equal to) the length of shape of Inputs.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> input_x = Tensor(np.array([[[1.0, 2.0], [3.0, 4.0]], [[5.0, 6.0], [7.0, 8.0]]]).astype(np.float32))
+        >>> op = ops.LpNorm(axis = [0, 1], p=2, keep_dims=False)
+        >>> output = op(input_x)
+        >>> print(output)
+        [ 5.47722578e+00,  1.31909056e+01]
+    """
+
+    @prim_attr_register
+    def __init__(self, axis, p=2, keep_dims=False, epsilon=1e-12):
+        """Initialize LpNorm"""
+        validator.check_value_type("p", p, [int], self.name)
+        validator.check_value_type("axis", axis, [int, tuple, list], self.name)
+        validator.check_value_type("keep_dims", keep_dims, [bool], self.name)
+        validator.check_value_type("epsilon", epsilon, [float], self.name)
+        validator.check_non_negative_int(p, "p", self.name)
+        validator.check_non_negative_float(epsilon, "epsilon", self.name)
+        if isinstance(axis,int):
+          self.add_prim_attr('axis',[self.axis])
+        else:
+          for element_of_axis in axis:
+            validator.check_value_type("element_of_axis", element_of_axis, [int], self.name)            
+        self.init_prim_io_names(inputs=['input'], outputs=['output'])
+
+
 class MatMul(PrimitiveWithCheck):
     r"""
     Multiplies matrix `x` and matrix `y`.
