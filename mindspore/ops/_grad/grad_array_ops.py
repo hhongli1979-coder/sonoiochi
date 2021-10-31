@@ -480,6 +480,7 @@ def get_bprop_gather_d_grad(self):
 
     return bprop
 
+
 @bprop_getters.register(P.SparseGatherV2)
 def get_bprop_sparse_gather_v2(self):
     """Generate bprop for SparseGatherV2"""
