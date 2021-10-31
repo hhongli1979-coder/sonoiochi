@@ -11,4 +11,5 @@ void ConvConfig::Reset() {
   padding_={0,0,0,0};
   diletion_={1,1};
   group_ = 1;
+  weight_init_="normal";
 }

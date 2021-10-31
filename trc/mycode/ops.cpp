@@ -2,6 +2,10 @@
 #include "params.hpp"
 #include "cfg.hpp"
 
+
+
+
+
 ConvM::ConvM(const ConvConfig &cfg) {
   in_channel_ = cfg.in_channel_;
   out_channel_ = cfg.out_channel_;
@@ -11,6 +15,7 @@ ConvM::ConvM(const ConvConfig &cfg) {
   padding_ = cfg.padding_;
   diletion_ = cfg.diletion_;
   group_ = cfg.group_;
+  weight_init_ = cfg.weight_init_;
   params_= {&weight_};
 }
 namespace NN {
@@ -23,7 +28,12 @@ Node *Input(std::vector<int> dims) {
 Node *Conv(const ConvConfig &cfg) {
   auto c = new ConvM(cfg);
   c->set_primitive(OP_CONV);
+  //fill weight
+  size_t size = c->out_channel_ * c->in_channel_ * c->kernel_size_[0] * c->kernel_size_[1];
+  Params::Mode mode= Params::String2Enum(c->weight_init_);
+  c->weight_.Fill(size,mode);
   return c;
+  
   ;
 }
 

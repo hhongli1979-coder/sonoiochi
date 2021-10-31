@@ -20,14 +20,17 @@ Export::~Export() {
   }
 }
 
-std::vector<int> Export::Sort(EXPR *expr) {
-  graph_ = new TGraph(expr->id() + 1);
-  vertex_.reserve(expr->id() + 1);
+std::vector<int> Export::Sort(std::vector<EXPR *> vec) {
+  int max = EXPR::ItemCount();
+  graph_ = new TGraph(max);
+  vertex_.reserve(max);
+  for (auto expr:vec) {
   vertex_[expr->id()] = expr;
-  expr->Travers(expr, [&](EXPR *e, EXPR *itr) {
+  expr->Travers([&](EXPR *e, EXPR *itr) {
     graph_->addEdge(itr->id(), e->id());
     vertex_[itr->id()] = itr;
   });
+  }
   return graph_->topologicalSort();
 }
 int Export::ExportInit(const std::string model_name, std::string version) {
@@ -65,7 +68,7 @@ std::unique_ptr<schema::TensorT> Export::CreateTensor(std::string name, int type
   return tensorT;
 }
 
-void Export::TensorT2TensorC(schema::TensorT *src, TensorC *dst ) {
+int  Export::TensorT2TensorC(schema::TensorT *src, TensorC *dst ) {
   dst->is_ready_ = true;
   dst->format_ = src->format;
   dst->data_ = src->data.data();
@@ -76,15 +79,15 @@ void Export::TensorT2TensorC(schema::TensorT *src, TensorC *dst ) {
     return RET_ERROR;
   }
   for (size_t i = 0; i < dst->shape_size_; i++) {
-    dst->shape_[i] = src->shape().at(i);
+    dst->shape_[i] = src->dims.at(i);
   }
   return RET_OK;
 }
 
 
 
-void Export::MakeMs(EXPR *expr) {
-  auto res = Sort(expr);
+void Export::MakeMs(std::vector<EXPR *> outs) {
+  auto res = Sort(outs);
   for (auto idx : res) {
     auto e = vertex_[idx];
     std::cout << e->id() << " " << e->name() << std::endl;

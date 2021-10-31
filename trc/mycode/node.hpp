@@ -46,6 +46,7 @@ class Node {
   std::string name_;
   int primitive_;
   
+  
 };
 
 #endif // __NODE_HPP__

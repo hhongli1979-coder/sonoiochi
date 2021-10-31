@@ -23,6 +23,7 @@ class ConvM : public Node {
   std::vector<int64_t> padding_;
   std::vector<int64_t> diletion_;
   int group_;
+  std::string weight_init_;
 };
 
 class ReluM : public Node {

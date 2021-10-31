@@ -7,9 +7,9 @@ int main(int argc, char *argv[]) {
   EXPR *input = inputM->create("input");
   std::vector<EXPR *> in = {input};
   auto x = net->construct(in);
-  x[0]->printDot();
+  EXPR::printDot(x);
 
-  Export ex;
-  ex.MakeMs(x[0]);
+  Export ex(EXPR::ItemCount());
+  ex.MakeMs(x); 
   return 0;
 }

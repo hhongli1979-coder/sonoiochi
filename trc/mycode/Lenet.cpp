@@ -41,7 +41,8 @@ std::vector<EXPR *> Lenet::construct(const std::vector<EXPR *> &inputs) {
   y = conv_relu4_->construct(y);
   auto const tmp = {x[0], y[0]};
   x = add_->construct(tmp);  // can change to + operator
-  x = fc1_->construct(x);
-  x = fc2_->construct(x);
-  return (x);
+  y = fc1_->construct(x);
+  x = fc2_->construct(y);
+  auto res = {x[0], y[0]};
+  return (res);
 }
