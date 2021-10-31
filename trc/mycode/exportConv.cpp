@@ -1,8 +1,9 @@
-std::unique_ptr<schema::CNodeT> ExportConv::CreateNode(ConvM *conv,std::vector<uint32_t> inputIndex, std::vector<uint32_t> outputIndex, ) {
+std::unique_ptr<schema::CNodeT> ExportConv::CreateNode(Node *node,std::vector<uint32_t> inputIndex, std::vector<uint32_t> outputIndex) {
+  ConvM *conv = static_cast<ConvM *>(node);
   auto convNode = std::make_unique<schema::CNodeT>();
   convNode->primitive = std::make_unique<schema::PrimitiveT>();
   convNode->primitive->value.type = schema::PrimitiveType_Conv2DFusion;
-  auto prim1 = new schema::Conv2DFusionT;
+  prim1 = new schema::Conv2DFusionT;
   prim1->pad_mode = schema::PadMode_SAME;
   prim1->format = schema::Format_NHWC;
   prim1->stride = conv->stride_;
@@ -30,18 +31,24 @@ void ExportConv::MakeEntry(EXPR *expr) {
   auto id = meta_graph_->allTensors().size();
   input_idx.push_back(id);
   std::vector<int32_t> dims = {conv->out_channel_,conv->kernel_size_[0], conv->kernel_size[1], conv->in_channel_};
-  auto wtensor = CreateTensor(std::to_string(id),lite::NodeType_ValueNode, kNumberTypeFloat32, dims,  Convert(conv->weight_.data_));
+  auto wtensor = CreateTensor(conv->name() + "weights",lite::NodeType_ValueNode, kNumberTypeFloat32, dims,  Convert(conv->weight_.data_));
+  output_idx = {id+1};
+  // create node
+  auto cnode = CreateNode(expr->node_,input_idx,output_idx);
+  
   // create out tensor
   std::unique_ptr<schema::TensorT> &in_tensorT = meta_graph_->allTensors.at(tensor_id);
   TensorC in_tensor, weight_tensor;
   TensorT2Tensor(in_tensorT.get(),&in_tensor);
   TensorT2Tensor(wtensor.get(),&weight_tensor);
-  auto prim = CreatePrimitive(expr->node_);
+  flatbuffers::FlatBufferBuilder fbb(kInitialSize);
+  auto prim = ConvertToPrimitive(cnode->primitive,&fbb);
   auto op_param = PopulateConvParameter(prim.get());
+  fbb.clear();
   TensorC *inputs[] = {&in_tensor, &weight_tensor};
   TensorC output;
   TensorC *outputs[] ={&output};
-   Conv2dInferShape(inputs, 2, outputs, 1, op_param);
+  Conv2dInferShape(inputs, 2, outputs, 1, op_param);
    std::vector<int32_t> odims
    for (int i=0; i< output->shape_size_; i++) {
      odims.push_back(output->shape_[i]);
@@ -52,6 +59,6 @@ void ExportConv::MakeEntry(EXPR *expr) {
   parent_->meta_graph->allTensor.emplace_back(std::move(wtensor));
   parent_->meta_graph_->allTensors.emplace_back(std::move(otensor));
   parent_->output_tensors_[expr->id()] = meta_graph->allTensors.size()-1; 
-  // create node
-  std::unique_ptr<schema::CNodeT> cnode = CreateNode(conv, prim);
+  // add node
+  parent->meta_graph_->nodes->emplace_back(cnode);
 }

@@ -15,8 +15,7 @@ class Export {
 
  private:
   int ExportInit(std::string name, std::string version);
-  virtual std::unique_ptr<schema::CNodeT> CreateNode(Node *node,std::vector<uint32_t> inputIndex, std::vector<uint32_t> outputIndex) = 0;
-  
+  virtual std::unique_ptr<schema::CNodeT> CreateNode(Node *node,std::vector<uint32_t> inputIndex, std::vector<uint32_t> outputIndex);
   std::unique_ptr<schema::TensorT> CreateTensor(std::string name, int type,int data_type, const std::vector<int32_t> dims, const std::vector<uint8_t> data);
   std::vector<int> Sort(EXPR *expr);
   std::vector<EXPR *> vertex_;

@@ -10,10 +10,10 @@ class Params {
     public:
     std::vector<float> data_;
     size_t Load(std::string file_name,size_t offset = 0) {
-        return data.size() * sizeof(float);
+        return data_.size() * sizeof(float);
      }
     size_t Load(std::ifstream &s, int offset = 0) {
-        return data.size() * sizeof(float);
+        return data_.size() * sizeof(float);
     }
 };
 

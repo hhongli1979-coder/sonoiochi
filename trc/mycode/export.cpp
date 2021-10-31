@@ -49,26 +49,6 @@ int Export::ExportInit(const std::string model_name, std::string version) {
   return RET_OK;
 }
 
-std::unique_ptr<schema::CNodeT> Export::ConvNode(ConvM *conv,std::vector<uint32_t> inputIndex, std::vector<uint32_t> outputIndex) {
-  auto convNode = std::make_unique<schema::CNodeT>();
-  convNode->primitive = std::make_unique<schema::PrimitiveT>();
-  convNode->primitive->value.type = schema::PrimitiveType_Conv2DFusion;
-  auto prim1 = new schema::Conv2DFusionT;
-  prim1->pad_mode = schema::PadMode_SAME;
-  prim1->format = schema::Format_NHWC;
-  prim1->stride = conv->stride_;
-  prim1->kernel_size = conv->kernel_size_;
-  prim1->dilation = conv->diletion_;
-  prim1->out_channel = conv->out_channel_;
-  prim1->in_channel = conv->in_channel_;
-  convNode->primitive->value.value = prim1;
-  convNode->name = conv->name();
-  convNode->inputIndex = inputIndex;
-  convNode->outputIndex = outputIndex;
-  return convNode;
-}
-
-
 std::unique_ptr<schema::TensorT> Export::CreateTensor(std::string name, int type,int data_type, const std::vector<int32_t> dims, std::vector<uint8_t> &data) {
   auto tensorT = std::make_unique<schema::TensorT>();
   tensorT->nodeType = type;
@@ -103,18 +83,8 @@ void Export::TensorT2TensorC(schema::TensorT *src, TensorC *dst ) {
 
 
 
- {
-
-}
-
-
-
 void Export::MakeMs(EXPR *expr) {
   auto res = Sort(expr);
-  
-  
-  
-  
   for (auto idx : res) {
     auto e = vertex_[idx];
     std::cout << e->id() << " " << e->name() << std::endl;

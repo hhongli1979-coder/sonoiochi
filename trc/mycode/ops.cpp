@@ -10,7 +10,6 @@ ConvM::ConvM(const ConvConfig &cfg) {
   pad_mode_ = cfg.pad_mode_;
   padding_ = cfg.padding_;
   diletion_ = cfg.diletion_;
-  has_bias_ = cfg.has_bias_;
   group_ = cfg.group_;
   params_= {&weight_};
 }
