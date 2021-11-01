@@ -186,6 +186,9 @@ BaseRef GetNodeOutputTensorFromInputs(const session::KernelWithIndex &node_outpu
       return input_tensors[input_idx];
     }
   }
+  if (!graph->executable()) {
+    MS_LOG(EXCEPTION) << "Outputs must be from inputs for non-executable graph!";
+  }
   return nullptr;
 }
 
