@@ -43,6 +43,20 @@ def _check_input_dtype(input_dtype, param_name, allow_dtypes, cls_name):
     validator.check_type_name(param_name, input_dtype, allow_dtypes, cls_name)
 
 
+@constexpr
+def _check_batch_size_equal(batch_size_x, batch_size_hx, cls_name):
+    if batch_size_x != batch_size_hx:
+        raise ValueError(f"For '{cls_name}' batch size of x and hx should be equal, but got {batch_size_x} of x "
+                         f"and {batch_size_hx} of hx.")
+
+@constexpr
+def _check_is_tensor(param_name, input_data, cls_name):
+    """Internal function, used to check whether the input data is Tensor."""
+    if input_data is not None and not isinstance(P.typeof(input_data), mstype.tensor_type):
+        raise TypeError(f"For '{cls_name}', the '{param_name}' should be '{mstype.tensor_type}', "
+                        f"but got '{P.typeof(input_data)}'")
+
+
 def _rnn_tanh_cell(inputs, hidden, w_ih, w_hh, b_ih, b_hh):
     '''RNN cell function with tanh activation'''
     if b_ih is None:
@@ -185,7 +199,7 @@ class _DynamicRNN(Cell):
 class _RNNBase(Cell):
     '''Basic class for RNN operators'''
     def __init__(self, mode, input_size, hidden_size, num_layers=1, has_bias=True,
-                 batch_first=False, dropout=0, bidirectional=False):
+                 batch_first=False, dropout=0.0, bidirectional=False):
         super().__init__()
         validator.check_positive_int(hidden_size, "hidden_size", self.cls_name)
         validator.check_positive_int(input_size, "input_size", self.cls_name)
@@ -342,19 +356,15 @@ class _RNNBase(Cell):
 
     def construct(self, x, hx=None, seq_length=None):
         '''Defines the RNN like operators performed'''
-        x_dtype = P.dtype(x)
-        hx_dtype = P.dtype(hx)
-        _check_input_dtype(x_dtype, "x", [mstype.float32], self.cls_name)
-        _check_input_dtype(hx_dtype, "hx", [mstype.float32], self.cls_name)
-        if seq_length is not None:
-            seq_length_dtype = P.dtype(seq_length)
-            _check_input_dtype(seq_length_dtype, "seq_length", [mstype.int32, mstype.int64], self.cls_name)
-
         max_batch_size = x.shape[0] if self.batch_first else x.shape[1]
         num_directions = 2 if self.bidirectional else 1
         if hx is None:
             hx = _init_state((self.num_layers * num_directions, max_batch_size, self.hidden_size),
                              x.dtype, self.is_lstm)
+        _check_input_dtype(x.dtype, "x", [mstype.float32], self.cls_name)
+        _check_input_dtype(hx.dtype, "hx", [mstype.float32], self.cls_name)
+        if seq_length is not None:
+            _check_input_dtype(seq_length.dtype, "seq_length", [mstype.int32, mstype.int64], self.cls_name)
         if self.batch_first:
             x = P.Transpose()(x, (1, 0, 2))
         if self.bidirectional:
@@ -454,8 +464,8 @@ class GRU(_RNNBase):
 
     There are two gates in a GRU model; one is update gate and the other is reset gate.
     Denote two consecutive time nodes as :math:`t-1` and :math:`t`.
-    Given an input :math:`x_t` at time :math:`t`, an hidden state :math:`h_{t-1}`, the update and reset gate at
-    time :math:`t` is computed using an gating mechanism. Update gate :math:`z_t` is designed to protect the cell
+    Given an input :math:`x_t` at time :math:`t`, a hidden state :math:`h_{t-1}`, the update and reset gate at
+    time :math:`t` is computed using a gating mechanism. Update gate :math:`z_t` is designed to protect the cell
     from perturbation by irrelevant inputs and past hidden state. Reset gate :math:`r_t` determines how much
     information should be reset from old hidden state. New memory state :math:`{n}_t` is
     calculated with the current input, on which the reset gate will be applied. Finally, current hidden state
@@ -492,7 +502,8 @@ class GRU(_RNNBase):
         - **x** (Tensor) - Tensor of data type mindspore.float32 and
           shape (seq_len, batch_size, `input_size`) or (batch_size, seq_len, `input_size`).
         - **hx** (Tensor) - Tensor of data type mindspore.float32 and
-          shape (num_directions * `num_layers`, batch_size, `hidden_size`). Data type of `hx` must be the same as `x`.
+          shape (num_directions * `num_layers`, batch_size, `hidden_size`). The data type of `hx` must be the same as
+          `x`.
         - **seq_length** (Tensor) - The length of each sequence in a input batch.
           Tensor of shape :math:`(\text{batch_size})`. Default: None.
           This input indicates the real sequence length before padding to avoid padded elements
@@ -537,7 +548,6 @@ class _RNNCellBase(Cell):
         validator.check_positive_int(input_size, "input_size", self.cls_name)
         self.input_size = input_size
         self.hidden_size = hidden_size
-        self.bias = has_bias
         self.weight_ih = Parameter(Tensor(np.random.randn(num_chunks * hidden_size, input_size).astype(np.float32)))
         self.weight_hh = Parameter(Tensor(np.random.randn(num_chunks * hidden_size, hidden_size).astype(np.float32)))
         if has_bias:
@@ -545,7 +555,7 @@ class _RNNCellBase(Cell):
             self.bias_hh = Parameter(Tensor(np.random.randn(num_chunks * hidden_size).astype(np.float32)))
         else:
             self.bias_ih = None
-            self.bias_ih = None
+            self.bias_hh = None
         self.reset_parameters()
 
     def reset_parameters(self):
@@ -564,7 +574,7 @@ class RNNCell(_RNNCellBase):
     Here :math:`h_t` is the hidden state at time `t`, :math:`x_t` is
     the input at time `t`, and :math:`h_{(t-1)}` is the hidden state of the
     previous layer at time `t-1` or the initial hidden state at time `0`.
-    If :attr:`nonlinearity` is ``'relu'``, then :math:`\text{ReLU}` is used instead of :math:`\tanh`.
+    If `nonlinearity` is `relu`, then `relu` is used instead of `tanh`.
 
     Args:
         input_size (int): Number of features of input.
@@ -581,7 +591,7 @@ class RNNCell(_RNNCellBase):
         - **h'** (Tensor) - Tensor of shape (batch_size, `hidden_size`).
 
     Raises:
-        TypeError: If `input_size` or `hidden_size` is not an int or not great than 0.
+        TypeError: If `input_size` or `hidden_size` is not an int or not greater than 0.
         TypeError: If `has_bias` is not a bool.
         ValueError: If `nonlinearity` is not in ['tanh', 'relu'].
 
@@ -600,19 +610,18 @@ class RNNCell(_RNNCellBase):
         (3, 16)
     """
     _non_linearity = ['tanh', 'relu']
-
     def __init__(self, input_size: int, hidden_size: int, has_bias: bool = True, nonlinearity: str = "tanh"):
         super().__init__(input_size, hidden_size, has_bias, num_chunks=1)
-        if nonlinearity not in self._non_linearity:
-            raise ValueError(f"For '{self.cls_name}', the 'nonlinearity' should be in ['tanh', 'relu'], "
-                             f"but got {nonlinearity}.")
+        validator.check_value_type("nonlinearity", nonlinearity, [str], self.cls_name)
+        validator.check_string(nonlinearity, self._non_linearity, "nonlinearity", self.cls_name)
         self.nonlinearity = nonlinearity
 
     def construct(self, x, hx):
-        x_dtype = P.dtype(x)
-        hx_dtype = P.dtype(hx)
-        _check_input_dtype(x_dtype, "x", [mstype.float32], self.cls_name)
-        _check_input_dtype(hx_dtype, "hx", [mstype.float32], self.cls_name)
+        _check_is_tensor('x', x, self.cls_name)
+        _check_is_tensor('hx', hx, self.cls_name)
+        _check_input_dtype(x.dtype, "x", [mstype.float32], self.cls_name)
+        _check_input_dtype(hx.dtype, "hx", [mstype.float32], self.cls_name)
+        _check_batch_size_equal(x.shape[0], hx.shape[0], self.cls_name)
 
         if self.nonlinearity == "tanh":
             ret = _rnn_tanh_cell(x, hx, self.weight_ih, self.weight_hh, self.bias_ih, self.bias_hh)
@@ -676,9 +685,10 @@ class GRUCell(_RNNCellBase):
         super().__init__(input_size, hidden_size, has_bias, num_chunks=3)
 
     def construct(self, x, hx):
-        x_dtype = P.dtype(x)
-        hx_dtype = P.dtype(hx)
-        _check_input_dtype(x_dtype, "x", [mstype.float32], self.cls_name)
-        _check_input_dtype(hx_dtype, "hx", [mstype.float32], self.cls_name)
+        _check_is_tensor('x', x, self.cls_name)
+        _check_is_tensor('hx', hx, self.cls_name)
+        _check_input_dtype(x.dtype, "x", [mstype.float32], self.cls_name)
+        _check_input_dtype(hx.dtype, "hx", [mstype.float32], self.cls_name)
+        _check_batch_size_equal(x.shape[0], hx.shape[0], self.cls_name)
 
         return _gru_cell(x, hx, self.weight_ih, self.weight_hh, self.bias_ih, self.bias_hh)

@@ -33,85 +33,14 @@
 #include "src/tensor.h"
 #include "src/ops/ops_utils.h"
 #include "src/runtime/infer_manager.h"
+#include "tools/optimizer/graph/lite_tensor_extractor.h"
 
 using mindspore::lite::KernelRegistry;
 using mindspore::lite::Tensor;
 namespace mindspore::opt {
 namespace {
 constexpr size_t INITIAL_SIZE = 1024;
-void FreeTensors(std::vector<Tensor *> *input_tensor, std::vector<Tensor *> *output_tensor) {
-  if (input_tensor != nullptr) {
-    for (auto &i : *input_tensor) {
-      delete i;
-      i = nullptr;
-    }
-  }
-  if (output_tensor != nullptr) {
-    for (auto &i : *output_tensor) {
-      delete i;
-      i = nullptr;
-    }
-  }
-}
-
-std::vector<Tensor *> GetCNodeInputTensors(const CNodePtr &cnode, converter::FmkType fmk_type) {
-  MS_ASSERT(cnode != nullptr);
-  std::vector<Tensor *> tensors;
-  for (size_t i = 1; i < cnode->size(); ++i) {
-    int status = 0;
-    lite::DataInfo data_info;
-    if (utils::isa<ParameterPtr>(cnode->input(i))) {
-      status = lite::FetchDataFromParameterNode(cnode, i, fmk_type, false, &data_info);
-    } else if (utils::isa<ValueNodePtr>(cnode->input(i))) {
-      status = lite::FetchDataFromValueNode(cnode, i, fmk_type, false, &data_info);
-    } else if (utils::isa<CNode>(cnode->input(i))) {
-      status = lite::FetchDataFromCNode(cnode, i, fmk_type, false, &data_info);
-    } else {
-      MS_LOG(ERROR) << "input node is not const node.";
-      FreeTensors(&tensors, nullptr);
-      return {};
-    }
-    if (status == lite::RET_NO_CHANGE) {
-      continue;
-    }
-    if (status != lite::RET_OK) {
-      MS_LOG(ERROR) << "parser const data failed.";
-      FreeTensors(&tensors, nullptr);
-      return {};
-    }
-    if (data_info.shape_.empty() && data_info.data_.empty()) {
-      FreeTensors(&tensors, nullptr);
-      MS_LOG(DEBUG) << "input node is graph input.";
-      return {};
-    }
-    auto tensor = new (std::nothrow)
-      Tensor(TypeId(data_info.data_type_), data_info.shape_, static_cast<mindspore::Format>(data_info.format_),
-             lite::TensorCategory(0, data_info.shape_.size(), TypeId(data_info.data_type_), data_info.data_.size()));
-    if (tensor == nullptr) {
-      MS_LOG(ERROR) << "new a tensor is nullptr.";
-      FreeTensors(&tensors, nullptr);
-      return {};
-    }
-    if (data_info.data_.empty()) {
-      tensors.emplace_back(tensor);
-      continue;
-    }
-    auto tensor_data = tensor->MutableData();
-    if (tensor_data == nullptr) {
-      MS_LOG(ERROR) << "malloc data failed.";
-      FreeTensors(&tensors, nullptr);
-      return {};
-    }
-    if (memcpy_s(tensor_data, data_info.data_.size(), data_info.data_.data(), data_info.data_.size()) != EOK) {
-      MS_LOG(ERROR) << "memcpy data failed.";
-      FreeTensors(&tensors, nullptr);
-      return {};
-    }
-    tensors.emplace_back(tensor);
-  }
-  return tensors;
-}
-
+constexpr auto kIsLinkWithControlFlow = "link_with_control_flow";
 ParameterPtr CreateNewParamter(const FuncGraphPtr &func_graph, Tensor *tensor) {
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(tensor != nullptr);
@@ -129,7 +58,7 @@ ParameterPtr CreateNewParamter(const FuncGraphPtr &func_graph, Tensor *tensor) {
   }
   if (tensor->MutableData() != nullptr) {
     auto tensor_data = static_cast<uint8_t *>(tensor_info->data_c());
-    auto ret = memcpy_s(tensor_data, tensor->Size(), tensor->MutableData(), tensor->Size());
+    auto ret = memcpy_s(tensor_data, tensor_info->Size(), tensor->data(), tensor->Size());
     if (ret != EOK) {
       MS_LOG(ERROR) << "memcpy error: " << ret;
       return nullptr;
@@ -196,7 +125,7 @@ kernel::LiteKernel *GetLiteKernel(std::vector<Tensor *> inputs, std::vector<Tens
 lite::STATUS ReplaceCNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode, std::vector<Tensor *> output_tensors) {
   MS_ASSERT(func_graph != nullptr);
   auto manager = func_graph->manager();
-  MS_ASSERT(manager != nullptr);
+  MS_CHECK_TRUE_RET(manager != nullptr, lite::RET_NULL_PTR);
   if (output_tensors.size() != 1) {
     for (size_t k = 0; k < output_tensors.size(); k++) {
       auto used_node_list = GetRealNodeUsedListByOutputIdx(func_graph, cnode, k);
@@ -278,19 +207,25 @@ lite::STATUS CopyQuantParams(const CNodePtr &cnode, const std::vector<Tensor *> 
 
 bool ConstFoldPass::Run(const FuncGraphPtr &func_graph) {
   MS_CHECK_TRUE_RET(func_graph != nullptr, false);
-  if (!Init(func_graph)) {
+  manager_ = Manage(func_graph);
+  MS_CHECK_TRUE_RET(manager_ != nullptr, false);
+  if (!Init()) {
     MS_LOG(ERROR) << "initial constant fold pass failed.";
     return false;
   }
   std::set<FuncGraphPtr> has_visited;
-  if (Process(func_graph, &has_visited) != lite::RET_OK) {
+  if (HandleCommonFold(func_graph, &has_visited) != lite::RET_OK) {
+    MS_LOG(ERROR) << "do constant fold pass failed,";
+    return false;
+  }
+  if (HandleSpecialFold(func_graph) != lite::RET_OK) {
     MS_LOG(ERROR) << "do constant fold pass failed,";
     return false;
   }
   return true;
 }
 
-bool ConstFoldPass::Init(const FuncGraphPtr &func_graph) {
+bool ConstFoldPass::Init() {
   if (context_ == nullptr) {
     context_ = std::make_shared<lite::InnerContext>();
     MS_CHECK_TRUE_RET(context_ != nullptr, false);
@@ -306,14 +241,14 @@ bool ConstFoldPass::Init(const FuncGraphPtr &func_graph) {
   return true;
 }
 
-int ConstFoldPass::Process(const FuncGraphPtr &func_graph, std::set<FuncGraphPtr> *has_visited) {
+int ConstFoldPass::HandleCommonFold(const FuncGraphPtr &func_graph, std::set<FuncGraphPtr> *has_visited) {
   MS_ASSERT(func_graph != nullptr);
   if (has_visited->find(func_graph) != has_visited->end()) {
     return lite::RET_OK;
   }
   has_visited->insert(func_graph);
-  auto manager = Manage(func_graph);
-  MS_CHECK_TRUE_RET(manager != nullptr, lite::RET_ERROR);
+  MS_ASSERT(manager_ != nullptr);
+  manager_->AddFuncGraph(func_graph);
   auto node_list = TopoSort(func_graph->get_return());
   for (auto &node : node_list) {
     if (!utils::isa<CNode>(node)) {
@@ -322,16 +257,15 @@ int ConstFoldPass::Process(const FuncGraphPtr &func_graph, std::set<FuncGraphPtr
     auto cnode = node->cast<CNodePtr>();
     for (size_t i = 0; i < cnode->size(); ++i) {
       if (IsValueNode<FuncGraph>(cnode->input(i))) {
-        is_control_flow_ = true;
         auto sub_graph = GetValueNode<FuncGraphPtr>(cnode->input(i));
         MS_ASSERT(sub_graph != nullptr);
-        if (Process(sub_graph, has_visited) != lite::RET_OK) {
+        if (HandleCommonFold(sub_graph, has_visited) != lite::RET_OK) {
           MS_LOG(ERROR) << "do subgraph const-fold failed.";
           return lite::RET_ERROR;
         }
       }
     }
-    if (!CheckCanFusion(cnode)) {
+    if (!CheckCanCommonFold(cnode)) {
       continue;
     }
     if (DoConstantFold(func_graph, cnode) != lite::RET_OK) {
@@ -342,7 +276,7 @@ int ConstFoldPass::Process(const FuncGraphPtr &func_graph, std::set<FuncGraphPtr
   return lite::RET_OK;
 }
 
-bool ConstFoldPass::CheckCanFusion(const CNodePtr &cnode) const {
+bool ConstFoldPass::CheckCanCommonFold(const CNodePtr &cnode) const {
   MS_CHECK_TRUE_RET(cnode != nullptr, false);
   if (IsSpecialType(cnode)) {
     return false;
@@ -351,49 +285,107 @@ bool ConstFoldPass::CheckCanFusion(const CNodePtr &cnode) const {
     return false;
   }
   auto inputs = cnode->inputs();
-  bool is_all_const = std::all_of(inputs.begin(), inputs.end(), [](const AnfNodePtr &node) {
+  return std::all_of(inputs.begin(), inputs.end(), [](const AnfNodePtr &node) {
     return (node->isa<ValueNode>() && !IsValueNode<FuncGraph>(node)) ||
            (node->isa<Parameter>() && node->cast<ParameterPtr>()->has_default());
   });
-  if (is_all_const) {
-    return true;
+}
+
+int ConstFoldPass::HandleSpecialFold(const FuncGraphPtr &func_graph) {
+  MS_ASSERT(func_graph != nullptr);
+  if (lite::ConverterInnerContext::GetInstance()->GetGraphInputTensorShapeMapSize() == 0) {
+    return lite::RET_OK;
   }
-  if (CheckPrimitiveType(cnode, prim::kPrimShape)) {
-    if (is_control_flow_ || lite::ConverterInnerContext::GetInstance()->GetGraphInputTensorShapeMapSize() == 0) {
+  if (node_infershape_ == nullptr) {
+    node_infershape_ = std::make_shared<NodeInferShape>(fmk_type_, train_flag_);
+    MS_CHECK_TRUE_RET(node_infershape_ != nullptr, lite::RET_ERROR);
+  }
+  MS_ASSERT(manager_ != nullptr);
+  auto node_list = TopoSort(func_graph->get_return());
+  for (auto &node : node_list) {
+    if (!utils::isa<CNode>(node)) {
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    if (!CheckCanSpecialFold(cnode)) {
+      continue;
+    }
+    if (DoConstantFold(func_graph, cnode) != lite::RET_OK) {
+      MS_LOG(ERROR) << "do constant fold failed.";
+      return lite::RET_ERROR;
+    }
+  }
+  return lite::RET_OK;
+}
+
+bool ConstFoldPass::CheckCanSpecialFold(const CNodePtr &cnode) const {
+  MS_CHECK_TRUE_RET(cnode != nullptr, false);
+  for (size_t i = 0; i < cnode->size(); ++i) {
+    auto input_node = cnode->input(i);
+    MS_CHECK_TRUE_RET(input_node != nullptr, false);
+    if (IsValueNode<FuncGraph>(input_node)) {
       return false;
     }
-    auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-    return prim->GetAttr(kInferDone) != nullptr && GetValue<bool>(prim->GetAttr(kInferDone));
+    if (!input_node->isa<CNode>()) {
+      continue;
+    }
+    auto input_cnode = input_node->cast<CNodePtr>();
+    auto input_prim = GetValueNode<PrimitivePtr>(input_cnode->input(0));
+    MS_CHECK_TRUE_RET(input_prim != nullptr, false);
+    bool is_link_with_control_flow = input_prim->GetAttr(kIsLinkWithControlFlow) == nullptr ||
+                                     GetValue<bool>(input_prim->GetAttr(kIsLinkWithControlFlow));
+    if (is_link_with_control_flow) {
+      return false;
+    }
   }
-  return false;
+  auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+  MS_CHECK_TRUE_RET(prim != nullptr, false);
+  prim->AddAttr(kIsLinkWithControlFlow, MakeValue(false));
+  if (IsSpecialType(cnode)) {
+    return false;
+  }
+  MS_ASSERT(node_infershape_ != nullptr);
+  auto status = node_infershape_->InferShape(cnode);
+  if (CheckPrimitiveType(cnode, prim::kPrimShape)) {
+    return status == lite::RET_OK;
+  }
+  return CheckCanCommonFold(cnode);
 }
 
 int ConstFoldPass::DoConstantFold(const FuncGraphPtr &func_graph, const CNodePtr &cnode) const {
   MS_ASSERT(func_graph != nullptr && cnode != nullptr);
-  auto input_tensors = GetCNodeInputTensors(cnode, fmk_type_);
-  if (input_tensors.empty()) {
-    MS_LOG(ERROR) << "current node don't have inputs, please check, " << cnode->fullname_with_scope();
+  std::vector<TensorPtr> inputs_ptr;
+  if (LiteTensorExtractor::GetCNodeInputTensors(cnode, &inputs_ptr, fmk_type_, train_flag_) != lite::RET_OK) {
+    MS_LOG(ERROR) << "extract input tensor from cnode failed. " << cnode->fullname_with_scope();
     return lite::RET_ERROR;
   }
-  auto output_nums = GetOutputTensorNum(cnode);
-  std::vector<Tensor *> output_tensors;
-  for (size_t j = 0; j < output_nums; j++) {
-    auto out_tensor = new (std::nothrow) Tensor();
-    if (out_tensor == nullptr) {
-      MS_LOG(ERROR) << "new a tensor failed.";
-      FreeTensors(&input_tensors, &output_tensors);
-      return lite::RET_ERROR;
-    }
-    output_tensors.push_back(out_tensor);
+  if (std::any_of(inputs_ptr.begin(), inputs_ptr.end(),
+                  [](TensorPtr input) { return input->data_type() == kObjectTypeTensorType; })) {
+    MS_LOG(DEBUG) << "this op is control flow op, which is not supported now.";
+    return lite::RET_OK;
   }
+  std::vector<TensorPtr> outputs_ptr;
+  if (LiteTensorExtractor::GetCNodeOutputTensors(cnode, &outputs_ptr, train_flag_) != lite::RET_OK) {
+    MS_LOG(ERROR) << "extract output tensor from cnode failed. " << cnode->fullname_with_scope();
+    return lite::RET_ERROR;
+  }
+  if (std::any_of(outputs_ptr.begin(), outputs_ptr.end(),
+                  [](TensorPtr output) { return output->data_type() == kObjectTypeTensorType; })) {
+    MS_LOG(DEBUG) << "this op is control flow op, which is not supported now.";
+    return lite::RET_OK;
+  }
+  std::vector<Tensor *> input_tensors;
+  std::transform(inputs_ptr.begin(), inputs_ptr.end(), std::back_inserter(input_tensors),
+                 [](TensorPtr input) { return input.get(); });
+  std::vector<Tensor *> output_tensors;
+  std::transform(outputs_ptr.begin(), outputs_ptr.end(), std::back_inserter(output_tensors),
+                 [](TensorPtr output) { return output.get(); });
   if (CopyQuantParams(cnode, input_tensors, output_tensors) != lite::RET_OK) {
     MS_LOG(ERROR) << "copy quant params failed.";
-    FreeTensors(&input_tensors, &output_tensors);
     return lite::RET_ERROR;
   }
   auto lite_kernel = GetLiteKernel(input_tensors, &output_tensors, cnode, context_.get(), ms_context_.get());
   if (lite_kernel == nullptr) {
-    FreeTensors(&input_tensors, &output_tensors);
     MS_LOG(ERROR) << "constant_folding schedule node lite kernel nullptr";
     return lite::RET_ERROR;
   }
@@ -401,28 +393,24 @@ int ConstFoldPass::DoConstantFold(const FuncGraphPtr &func_graph, const CNodePtr
     auto status = output_tensor->MallocData();
     if (status != lite::RET_OK) {
       MS_LOG(ERROR) << "MallocData failed";
-      FreeTensors(&input_tensors, &output_tensors);
       delete (lite_kernel);
       return lite::RET_ERROR;
     }
   }
   auto status = static_cast<mindspore::kernel::InnerKernel *>(lite_kernel->kernel())->Run();
+  delete (lite_kernel);
+  lite_kernel = nullptr;
   if (status != lite::RET_OK) {
-    FreeTensors(&input_tensors, &output_tensors);
-    delete (lite_kernel);
-    MS_LOG(ERROR) << "run kernel failed, name: " << lite_kernel->name();
+    MS_LOG(ERROR) << "run kernel failed, name: " << cnode->fullname_with_scope();
     return lite::RET_ERROR;
   }
   // replace cnode by new param
-  if (ReplaceCNode(func_graph, cnode, output_tensors) != lite::RET_OK) {
-    FreeTensors(&input_tensors, &output_tensors);
-    delete (lite_kernel);
+  status = ReplaceCNode(func_graph, cnode, output_tensors);
+  if (status != lite::RET_OK) {
     MS_LOG(ERROR) << "constant_folding replace cnode failed";
-    return lite::RET_ERROR;
+  } else {
+    MS_LOG(DEBUG) << "fold node:" << cnode->fullname_with_scope() << " success ";
   }
-  MS_LOG(DEBUG) << "fold node:" << cnode->fullname_with_scope() << " success ";
-  FreeTensors(&input_tensors, &output_tensors);
-  delete (lite_kernel);
-  return lite::RET_OK;
+  return status;
 }
 }  // namespace mindspore::opt

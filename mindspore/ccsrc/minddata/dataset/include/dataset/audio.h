@@ -25,8 +25,9 @@
 
 #include "include/api/dual_abi_helper.h"
 #include "include/api/status.h"
-#include "minddata/dataset/include/dataset/constants.h"
-#include "minddata/dataset/include/dataset/transforms.h"
+#include "include/api/types.h"
+#include "include/dataset/constants.h"
+#include "include/dataset/transforms.h"
 
 namespace mindspore {
 namespace dataset {
@@ -281,6 +282,12 @@ class DCShift : public TensorTransform {
   std::shared_ptr<Data> data_;
 };
 
+/// \param[in] n_mfcc Number of mfc coefficients to retain, the value must be greater than 0.
+/// \param[in] n_mels Number of mel filterbanks, the value must be greater than 0.
+/// \param[in] norm Norm to use, can be NormMode::kNone or NormMode::kOrtho.
+/// \return Status error code, returns OK if no error encountered.
+Status CreateDct(mindspore::MSTensor *output, int32_t n_mfcc, int32_t n_mels, NormMode norm = NormMode::kNone);
+
 /// \brief Design two-pole deemph filter. Similar to SoX implementation.
 class DeemphBiquad final : public TensorTransform {
  public:
@@ -363,6 +370,38 @@ class Fade final : public TensorTransform {
 
   /// \brief Destructor.
   ~Fade() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
+/// \brief Apply a flanger effect to the audio.
+class Flanger final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] sample_rate Sampling rate of the waveform, e.g. 44100 (Hz).
+  /// \param[in] delay Desired delay in milliseconds (ms), range: [0, 30] (Default: 0.0).
+  /// \param[in] depth Desired delay depth in milliseconds (ms), range: [0, 10] (Default: 2.0).
+  /// \param[in] regen Desired regen (feedback gain) in dB., range: [-95, 95] (Default: 0.0).
+  /// \param[in] width Desired width (delay gain) in dB, range: [0, 100] (Default: 71.0).
+  /// \param[in] speed Modulation speed in Hz, range: [0.1, 10] (Default: 0.5).
+  /// \param[in] phase Percentage phase-shift for multi-channel, range: [0, 100] (Default: 25.0).
+  /// \param[in] modulation Modulation of input tensor, must be one of [Modulation::kSinusoidal,
+  ///     Modulation::kTriangular] (Default:Modulation::kSinusoidal).
+  /// \param[in] interpolation Interpolation of input tensor, must be one of [Interpolation::kLinear,
+  ///     Interpolation::kQuadratic] (Default:Interpolation::kLinear).
+  explicit Flanger(int32_t sample_rate, float delay = 0.0, float depth = 2.0, float regen = 0.0, float width = 71.0,
+                   float speed = 0.5, float phase = 25.0, Modulation modulation = Modulation::kSinusoidal,
+                   Interpolation interpolation = Interpolation::kLinear);
+
+  /// \brief Destructor.
+  ~Flanger() = default;
 
  protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
@@ -496,10 +535,82 @@ class MuLawDecoding final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] quantization_channels Number of channels, which must be positive (Default: 256).
-  explicit MuLawDecoding(int quantization_channels = 256);
+  explicit MuLawDecoding(int32_t quantization_channels = 256);
 
   /// \brief Destructor.
   ~MuLawDecoding() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
+/// \brief MuLawEncoding TensorTransform.
+/// \note Encode signal based on mu-law companding.
+class MuLawEncoding final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] quantization_channels Number of channels, which must be positive (Default: 256).
+  explicit MuLawEncoding(int32_t quantization_channels = 256);
+
+  /// \brief Destructor.
+  ~MuLawEncoding() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
+/// \brief Overdrive TensorTransform.
+class Overdrive final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] gain Coefficient of overload in dB, in range of [0, 100] (Default: 20.0).
+  /// \param[in] color Coefficient of translation, in range of [0, 100] (Default: 20.0).
+  explicit Overdrive(float gain = 20.0f, float color = 20.0f);
+
+  /// \brief Destructor.
+  ~Overdrive() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
+/// \brief Phaser TensorTransform.
+class Phaser final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] sample_rate Sampling rate of the waveform, e.g. 44100 (Hz).
+  /// \param[in] gain_in Desired input gain at the boost (or attenuation) in dB.
+  ///     Allowed range of values is [0, 1] (Default=0.4).
+  /// \param[in] gain_out Desired output gain at the boost (or attenuation) in dB.
+  ///     Allowed range of values is [0, 1e9] (Default=0.74).
+  /// \param[in] delay_ms Desired delay in milli seconds. Allowed range of values is [0, 5] (Default=3.0).
+  /// \param[in] decay Desired decay relative to gain-in. Allowed range of values is [0, 0.99] (Default=0.4).
+  /// \param[in] mod_speed Modulation speed in Hz. Allowed range of values is [0.1, 2] (Default=0.5).
+  /// \param[in] sinusoidal If true, use sinusoidal modulation (preferable for multiple instruments).
+  ///     If false, use triangular modulation (gives single instruments a sharper phasing effect) (Default=true).
+  Phaser(int32_t sample_rate, float gain_in = 0.4f, float gain_out = 0.74f, float delay_ms = 3.0f, float decay = 0.4f,
+         float mod_speed = 0.5f, bool sinusoidal = true);
+
+  /// \brief Destructor.
+  ~Phaser() = default;
 
  protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.

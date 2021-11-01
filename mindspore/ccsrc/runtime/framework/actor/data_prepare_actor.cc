@@ -124,7 +124,7 @@ void DataPrepareActor::Init() {
 void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &input_tensors,
                                    OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
-  MS_LOG(INFO) << "Data prepare actor(" << GetAID().Name() << ") prepares data.";
+  MS_LOG(DEBUG) << "Data prepare actor(" << GetAID().Name() << ") prepares data.";
 
   // Convert actor running data from input tensors.
   if (input_tensors.size() > 0) {
@@ -146,7 +146,7 @@ void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &in
   if (continuous_memory_alloc_list_list_.size() > 0) {
     SendMemoryAllocReq(context);
   } else {
-    SendOutput(context);
+    PostRun(context);
   }
 }
 
@@ -160,7 +160,7 @@ void DataPrepareActor::OnDebugFinish(OpContext<DeviceTensor> *const context) {
   if (continuous_memory_alloc_list_list_.size() > 0) {
     SendMemoryAllocReq(context);
   } else {
-    SendOutput(context);
+    PostRun(context);
   }
 }
 
@@ -172,23 +172,7 @@ void DataPrepareActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context
 
 void DataPrepareActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
-  SendOutput(context);
-}
-
-void DataPrepareActor::SendOutput(OpContext<DeviceTensor> *const context) {
-  for (auto &data_source_aid : data_source_aids_) {
-    Async(data_source_aid, &DataSourceActor::FetchData, context);
-  }
-
-  auto source_aid = const_cast<AID *>(&GetAID());
-  for (auto &kernel_aid : no_input_kernel_aids_) {
-    Async(kernel_aid, &OpActor::RunOpControl, source_aid, context);
-  }
-
-  // Trigger loop count actor running when there are no data source actor and kernel actor.
-  if ((data_source_aids_.size() + no_input_kernel_aids_.size() == 0) && (loop_count_aid_ != nullptr)) {
-    Async(*loop_count_aid_, &LoopCountActor::RunOpControl, source_aid, context);
-  }
+  PostRun(context);
 }
 
 void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::vector<TensorPtr>> &input_tensors,
@@ -422,7 +406,6 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
       UpdateRefCount(host_tensor_address.get(), true);
     }
     MS_EXCEPTION_IF_NULL(host_tensor_address);
-    DeviceTensorStore::GetInstance().Insert(front_node.get(), host_tensor_address);
     if (host_tensor_address->DeviceType() == device_tensor->DeviceType()) {
       AnfAlgo::SetOutputAddr(host_tensor_address, 0, backend_node.get());
     } else {
@@ -430,6 +413,9 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
                    << ", device tensor type:" << device_tensor->DeviceType();
     }
   }
+  // Maybe the same host_tensor_address corresponds to the different front_node in shared weight scene,
+  // so need update the device tensor store always.
+  DeviceTensorStore::GetInstance().Insert(front_node.get(), host_tensor_address);
 
   // If the ptr of device tensor is not nullptr, it indicates that the device data has been prepared.
   MS_EXCEPTION_IF_NULL(host_tensor_address);

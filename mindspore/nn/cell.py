@@ -100,6 +100,7 @@ class Cell(Cell_):
         self._parallel_parameter_merge_net_dict = {}
         self._create_time = int(time.time() * 1e9)
         self.arguments_key = ""
+        self.compile_cache = set()
         self.parameter_broadcast_done = False
         init_pipeline()
 
@@ -245,11 +246,11 @@ class Cell(Cell_):
     @pipeline_stage.setter
     def pipeline_stage(self, value):
         if isinstance(value, bool):
-            raise TypeError("'pipeline_stage' must be int type, but got bool.")
+            raise TypeError("'pipeline_stage' must be a int type, but got bool.")
         if not isinstance(value, int):
-            raise TypeError("'pipeline_stage' must be int type.")
+            raise TypeError("'pipeline_stage' must be a int type.")
         if value < 0:
-            raise TypeError("'pipeline_stage' can not less than 0.")
+            raise TypeError("'pipeline_stage' can not be less than 0.")
         self._pipeline_stage = value
         for item in self.trainable_params():
             item.add_pipeline_stage(value)
@@ -298,8 +299,8 @@ class Cell(Cell_):
     def __del__(self):
         if context.get_context is not None and context.get_context("mode") == context.PYNATIVE_MODE:
             _pynative_executor.del_cell(str(id(self)))
-        if hasattr(self, "_create_time"):
-            _cell_graph_executor.del_net_res(str(self._create_time))
+        if self.compile_cache:
+            _cell_graph_executor.del_net_res(self.compile_cache)
 
     def __delattr__(self, name):
         if name in self._params:
@@ -377,6 +378,33 @@ class Cell(Cell_):
             raise TypeError(
                 f"The function construct needs {positional_args} positional argument and {default_args} default "
                 f"argument, but provided {len(inputs)}")
+
+    def _get_prims_recursively(self):
+        all_prims = list()
+        for _, value in self._primitives.items():
+            if value:
+                all_prims.append(value)
+
+        for cell in self.cells():
+            all_prims.extend(cell._get_prims_recursively())
+
+        return all_prims
+
+    def shard(self, strategy):
+        """
+        while using auto_parallel_context = ParallelMode.AUTO_PARALLEL, if this method is applied, then
+            1. strategy = "data_parallel":
+                for all primitive ops in this cell(including ops of cells that wrapped by this cell),
+                if parallel strategy is not specified, then instead of auto-searching,
+                data parallel strategy will be generated for those primitive ops.
+        """
+        strategy_gen_modes = ["data_parallel"]
+        if strategy not in strategy_gen_modes:
+            raise AssertionError(f"unexpected input {strategy}, must be one of {strategy_gen_modes}")
+
+        all_prims = self._get_prims_recursively()
+        for prim in all_prims:
+            prim.add_prim_attr("strategy_gen_mode", strategy)
 
     class CellGuard:
         def __enter__(self):

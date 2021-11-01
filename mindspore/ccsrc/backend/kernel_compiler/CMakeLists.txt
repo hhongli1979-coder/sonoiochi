@@ -12,7 +12,6 @@ endif()
 if(ENABLE_D)
     file(GLOB_RECURSE D_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "kernel_query.cc"
-        "kernel_fusion.cc"
         "tbe/*.cc"
         "host/*.cc"
         "aicpu/*.cc"
@@ -25,12 +24,14 @@ endif()
 if(ENABLE_CPU)
     file(GLOB CPU_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "cpu/*.cc"
+        "cpu/eigen/*.cc"
         "cpu/mkldnn/*.cc"
         "cpu/fl/*.cc"
         "cpu/ps/*.cc"
         "cpu/quantum/*.cc"
         "cpu/pyfunc/*.cc"
         "cpu/rl/*.cc"
+        "cpu/custom/*.cc"
     )
 
     if(NOT ENABLE_MPI)
@@ -116,7 +117,6 @@ if(ENABLE_AKG AND ${CMAKE_SYSTEM_NAME} MATCHES "Linux")
         "akg/akg_kernel_build.cc"
         "akg/akg_kernel_json_generator.cc"
         "akg/akg_kernel_json_decoder.cc"
-        "akg/akg_kernel_attrs_process.cc"
     )
     if(ENABLE_GPU)
         file(GLOB_RECURSE AKG_GPU_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}

@@ -31,17 +31,22 @@
 #include "minddata/dataset/audio/ir/kernels/detect_pitch_frequency_ir.h"
 #include "minddata/dataset/audio/ir/kernels/equalizer_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/fade_ir.h"
+#include "minddata/dataset/audio/ir/kernels/flanger_ir.h"
 #include "minddata/dataset/audio/ir/kernels/frequency_masking_ir.h"
 #include "minddata/dataset/audio/ir/kernels/highpass_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/lfilter_ir.h"
 #include "minddata/dataset/audio/ir/kernels/lowpass_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/magphase_ir.h"
 #include "minddata/dataset/audio/ir/kernels/mu_law_decoding_ir.h"
+#include "minddata/dataset/audio/ir/kernels/mu_law_encoding_ir.h"
+#include "minddata/dataset/audio/ir/kernels/overdrive_ir.h"
+#include "minddata/dataset/audio/ir/kernels/phaser_ir.h"
 #include "minddata/dataset/audio/ir/kernels/riaa_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/time_masking_ir.h"
 #include "minddata/dataset/audio/ir/kernels/time_stretch_ir.h"
 #include "minddata/dataset/audio/ir/kernels/treble_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/vol_ir.h"
+#include "minddata/dataset/audio/kernels/audio_utils.h"
 
 namespace mindspore {
 namespace dataset {
@@ -207,6 +212,18 @@ std::shared_ptr<TensorOperation> DCShift::Parse() {
   return std::make_shared<DCShiftOperation>(data_->shift_, data_->limiter_gain_);
 }
 
+Status CreateDct(mindspore::MSTensor *output, int32_t n_mfcc, int32_t n_mels, NormMode norm) {
+  RETURN_UNEXPECTED_IF_NULL(output);
+  CHECK_FAIL_RETURN_UNEXPECTED(n_mfcc > 0, "CreateDct: n_mfcc must be greater than 0, got: " + std::to_string(n_mfcc));
+  CHECK_FAIL_RETURN_UNEXPECTED(n_mels > 0, "CreateDct: n_mels must be greater than 0, got: " + std::to_string(n_mels));
+
+  std::shared_ptr<dataset::Tensor> dct;
+  RETURN_IF_NOT_OK(Dct(&dct, n_mfcc, n_mels, norm));
+  CHECK_FAIL_RETURN_UNEXPECTED(dct->HasData(), "CreateDct: get an empty tensor with shape " + dct->shape().ToString());
+  *output = mindspore::MSTensor(std::make_shared<DETensor>(dct));
+  return Status::OK();
+}
+
 // DeemphBiquad Transform Operation.
 struct DeemphBiquad::Data {
   explicit Data(int32_t sample_rate) : sample_rate_(sample_rate) {}
@@ -274,6 +291,40 @@ Fade::Fade(int32_t fade_in_len, int32_t fade_out_len, FadeShape fade_shape)
 
 std::shared_ptr<TensorOperation> Fade::Parse() {
   return std::make_shared<FadeOperation>(data_->fade_in_len_, data_->fade_out_len_, data_->fade_shape_);
+}
+
+// Flanger Transform Operation.
+struct Flanger::Data {
+  Data(int32_t sample_rate, float delay, float depth, float regen, float width, float speed, float phase,
+       Modulation modulation, Interpolation interpolation)
+      : sample_rate_(sample_rate),
+        delay_(delay),
+        depth_(depth),
+        regen_(regen),
+        width_(width),
+        speed_(speed),
+        phase_(phase),
+        modulation_(modulation),
+        interpolation_(interpolation) {}
+  int32_t sample_rate_;
+  float delay_;
+  float depth_;
+  float regen_;
+  float width_;
+  float speed_;
+  float phase_;
+  Modulation modulation_;
+  Interpolation interpolation_;
+};
+
+Flanger::Flanger(int32_t sample_rate, float delay, float depth, float regen, float width, float speed, float phase,
+                 Modulation modulation, Interpolation interpolation)
+    : data_(std::make_shared<Data>(sample_rate, delay, depth, regen, width, speed, phase, modulation, interpolation)) {}
+
+std::shared_ptr<TensorOperation> Flanger::Parse() {
+  return std::make_shared<FlangerOperation>(data_->sample_rate_, data_->delay_, data_->depth_, data_->regen_,
+                                            data_->width_, data_->speed_, data_->phase_, data_->modulation_,
+                                            data_->interpolation_);
 }
 
 // FrequencyMasking Transform Operation.
@@ -363,6 +414,60 @@ MuLawDecoding::MuLawDecoding(int32_t quantization_channels) : data_(std::make_sh
 
 std::shared_ptr<TensorOperation> MuLawDecoding::Parse() {
   return std::make_shared<MuLawDecodingOperation>(data_->quantization_channels_);
+}
+
+// MuLawEncoding Transform Operation.
+struct MuLawEncoding::Data {
+  explicit Data(int32_t quantization_channels) : quantization_channels_(quantization_channels) {}
+  int32_t quantization_channels_;
+};
+
+MuLawEncoding::MuLawEncoding(int32_t quantization_channels) : data_(std::make_shared<Data>(quantization_channels)) {}
+
+std::shared_ptr<TensorOperation> MuLawEncoding::Parse() {
+  return std::make_shared<MuLawEncodingOperation>(data_->quantization_channels_);
+}
+
+// Overdrive Transform Operation.
+struct Overdrive::Data {
+  Data(float gain, float color) : gain_(gain), color_(color) {}
+  float gain_;
+  float color_;
+};
+
+Overdrive::Overdrive(float gain, float color) : data_(std::make_shared<Data>(gain, color)) {}
+
+std::shared_ptr<TensorOperation> Overdrive::Parse() {
+  return std::make_shared<OverdriveOperation>(data_->gain_, data_->color_);
+}
+
+// Phaser Transform Operation.
+struct Phaser::Data {
+  Data(int32_t sample_rate, float gain_in, float gain_out, float delay_ms, float decay, float mod_speed,
+       bool sinusoidal)
+      : sample_rate_(sample_rate),
+        gain_in_(gain_in),
+        gain_out_(gain_out),
+        delay_ms_(delay_ms),
+        decay_(decay),
+        mod_speed_(mod_speed),
+        sinusoidal_(sinusoidal) {}
+  int32_t sample_rate_;
+  float gain_in_;
+  float gain_out_;
+  float delay_ms_;
+  float decay_;
+  float mod_speed_;
+  bool sinusoidal_;
+};
+
+Phaser::Phaser(int32_t sample_rate, float gain_in, float gain_out, float delay_ms, float decay, float mod_speed,
+               bool sinusoidal)
+    : data_(std::make_shared<Data>(sample_rate, gain_in, gain_out, delay_ms, decay, mod_speed, sinusoidal)) {}
+
+std::shared_ptr<TensorOperation> Phaser::Parse() {
+  return std::make_shared<PhaserOperation>(data_->sample_rate_, data_->gain_in_, data_->gain_out_, data_->delay_ms_,
+                                           data_->decay_, data_->mod_speed_, data_->sinusoidal_);
 }
 
 // RiaaBiquad Transform Operation.

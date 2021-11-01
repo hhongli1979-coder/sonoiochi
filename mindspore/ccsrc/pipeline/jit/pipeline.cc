@@ -144,8 +144,8 @@ bool CheckArgValid(const py::handle &arg) {
     return std::all_of(dict_arg.begin(), dict_arg.end(), [](const auto &pair) { return CheckArgValid(pair.second); });
   }
 
-  return py::isinstance<py::int_>(arg) || py::isinstance<py::float_>(arg) || py::isinstance<Number>(arg) ||
-         (py::isinstance<Tensor>(arg) && !py::hasattr(arg, "__parameter__"));
+  return py::isinstance<py::int_>(arg) || py::isinstance<py::float_>(arg) || py::isinstance<py::none>(arg) ||
+         py::isinstance<Number>(arg) || (py::isinstance<Tensor>(arg) && !py::hasattr(arg, "__parameter__"));
 }
 
 std::string GetCompileExceptionInfo() {
@@ -189,7 +189,8 @@ void GetCachedFuncGraph(const ResourcePtr &resource, const std::string &queue_na
   MS_LOG(INFO) << "Use the compilation cache \"" << realpath.value() << "\" and execute the backend actions only.";
   FuncGraphPtr fg = mindspore::LoadMindIR(realpath.value());
   if (fg == nullptr) {
-    MS_LOG(EXCEPTION) << "Failed to load the compilation cache file: " << realpath.value();
+    MS_LOG(ERROR) << "Failed to load the compilation cache file: " << realpath.value();
+    return;
   }
   FuncGraphManagerPtr mng = fg->manager();
   if (mng == nullptr) {
@@ -213,18 +214,27 @@ void CacheFuncGraph(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   auto realpath = Common::CreatePrefixPath(kCompileCacheFilePath);
   if (!realpath.has_value()) {
-    MS_LOG(EXCEPTION) << "Get real path failed. filename=" << kCompileCacheFilePath;
+    MS_LOG(ERROR) << "Get real path failed. filename=" << kCompileCacheFilePath;
+    return;
   }
 
   ChangeFileMode(realpath.value(), S_IRWXU);
   std::ofstream fout(realpath.value());
   if (!fout.is_open()) {
-    MS_LOG(EXCEPTION) << "Open cache file '" << realpath.value() << "' failed!" << ErrnoToString(errno);
+    MS_LOG(ERROR) << "Open cache file '" << realpath.value() << "' failed!" << ErrnoToString(errno);
+    return;
   }
   FuncGraphPtr fg = resource->func_graph();
-  mind_ir::ModelProto fg_model = GetBinaryProto(fg, true);
-  if (!fg_model.SerializeToOstream(&fout)) {
-    MS_LOG(EXCEPTION) << "Failed to cache the graph to file " << realpath.value();
+  ModelProtoPtr fg_model = GetBinaryProto(fg, true);
+  if (fg_model == nullptr) {
+    MS_LOG(ERROR) << "Get binary proto for graph " << fg->ToString() << " failed.";
+    fout.close();
+    return;
+  }
+  if (!fg_model->SerializeToOstream(&fout)) {
+    MS_LOG(ERROR) << "Failed to cache the graph to file " << realpath.value();
+    fout.close();
+    return;
   }
   fout.close();
   ChangeFileMode(realpath.value(), S_IRUSR);
@@ -235,7 +245,7 @@ void CheckArgsValid(const py::tuple &args) {
   for (size_t i = 0; i < args.size(); i++) {
     if (!CheckArgValid(args[i])) {
       MS_EXCEPTION(TypeError)
-        << "The inputs types of the outermost network support bool, int, float, tensor, "
+        << "The inputs types of the outermost network support bool, int, float, None, tensor, "
            "mstype.Number(mstype.bool, mstype.int, mstype.float, mstype.uint), "
            "and tuple or list containing only these types, and dict whose values are these types, but the "
         << i << "th arg type is " << args[i].get_type() << ", value is '" << py::str(args[i]) << "'.";
@@ -453,40 +463,30 @@ py::dict GraphExecutorPy::GetAllreduceFusion(const std::string &phase) {
 
 // Not support multi thread, not support nested call too.
 // Here using nested_called flg to avoid nested call.
-void GraphExecutorPy::DelNetRes(const std::string &id) {
-  static bool nested_called = false;
-  if (nested_called) {
-    return;
-  }
-  nested_called = true;
+void GraphExecutorPy::DelNetRes(const py::set &id) {
 #ifdef ENABLE_GE
   FinalizeBackend();
 #else
   ConfigManager::GetInstance().ResetIterNum();
 #endif
-  if (executor_ != nullptr) {
-    bool flag = false;
-    auto tmp_info = info_;
-    for (auto &item : tmp_info) {
-      if (item.first.find(id) != string::npos) {
-        MS_LOG(DEBUG) << "Delete network res:" << item.first;
-        item.second = nullptr;
-        (void)info_.erase(item.first);
-        flag = true;
-      }
+  for (auto item : id) {
+    if (py::isinstance<py::str>(item)) {
+      auto phase = py::cast<std::string>(item);
+      info_.erase(phase);
+      MS_LOG(DEBUG) << "Delete phase: " << phase << ", info size: " << info_.size();
+    } else {
+      MS_LOG(ERROR) << "Expect string phase, but got " << py::str(item);
     }
-
-    MS_LOG(DEBUG) << "Delete flag:" << flag;
-#ifdef ENABLE_GE
-    if (flag && info_.size() == 0) {
-      // because Ge only support one Session exist at the same time ,so we delete the old one
-      transform::DfGraphManager::GetInstance().DeleteGraphRunner();
-      transform::DfGraphManager::GetInstance().EraseAnfGraph();
-      transform::DfGraphManager::GetInstance().DeleteGeSession();
-    }
-#endif
   }
-  nested_called = false;
+
+#ifdef ENABLE_GE
+  if (!id.empty() && info_.size() == 0) {
+    // because Ge only support one Session exist at the same time ,so we delete the old one
+    transform::DfGraphManager::GetInstance().DeleteGraphRunner();
+    transform::DfGraphManager::GetInstance().EraseAnfGraph();
+    transform::DfGraphManager::GetInstance().DeleteGeSession();
+  }
+#endif
 }
 
 void GraphExecutorPy::ClearRes() {

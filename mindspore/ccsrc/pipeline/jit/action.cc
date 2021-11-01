@@ -166,7 +166,7 @@ void ModifyOutputNode(const FuncGraphPtr &func_graph) {
     added_output_node = NewValueNode(MakeValue<int32_t>(1));
     added_output_abs = std::make_shared<abstract::AbstractScalar>(std::make_shared<Int32Imm>(1));
   } else {
-    added_output_node = func_graph->NewCNode(added_node_list);
+    added_output_node = func_graph->NewCNode(std::move(added_node_list));
     added_output_abs = std::make_shared<abstract::AbstractTuple>(added_abs_list);
   }
   added_output_node->set_abstract(added_output_abs);
@@ -174,7 +174,7 @@ void ModifyOutputNode(const FuncGraphPtr &func_graph) {
 
   // Merge original output node and used forward nodes to return node.
   std::vector<AnfNodePtr> new_output_nodes{NewValueNode(prim::kPrimMakeTuple), original_output_node, added_output_node};
-  auto merge_node = func_graph->NewCNode(new_output_nodes);
+  auto merge_node = func_graph->NewCNode(std::move(new_output_nodes));
   abstract::AbstractBasePtrList new_output_abs{original_output_abs, added_output_abs};
   merge_node->set_abstract(std::make_shared<abstract::AbstractTuple>(new_output_abs));
   MS_LOG(DEBUG) << "Merge node info: " << merge_node->DebugString();
@@ -284,7 +284,7 @@ const FuncGraphPtr GetLoadedGraph(const ResourcePtr &res) {
   if (loaded_graph_num == 1) {
     return loaded_graph;
   }
-  MS_LOG(EXCEPTION) << "The loaded sub graph currently should less than 2, but got " << loaded_graph_num;
+  MS_LOG(EXCEPTION) << "The loaded sub graph currently should be less than 2, but got " << loaded_graph_num;
 }
 
 void CheckRootInputShapeAndType(const ResourcePtr &res, const FuncGraphPtr &loaded_graph) {
@@ -302,6 +302,7 @@ void CheckRootInputShapeAndType(const ResourcePtr &res, const FuncGraphPtr &load
     MS_LOG(EXCEPTION) << "The inputs number " << root_inputs_num << " not equal to the inputs number of loaded graph "
                       << loaded_inputs_num;
   }
+
   for (size_t index = 0; index < root_inputs_num; index++) {
     auto root_input = root_inputs[index];
     auto loaded_input = loaded_inputs[index];
@@ -390,16 +391,20 @@ bool CombineLikeGraphs(const ResourcePtr &res) {
     MS_LOG(DEBUG) << "Start combine like graph:" << it.first << ", size:" << graphs.size();
     auto fg = graphs[0];
     FuncGraphVector func_graphs = {fg};
-    ClonerPtr cloner = std::make_shared<Cloner>(func_graphs, false, false, true, std::make_shared<TraceCopy>(),
-                                                std::make_shared<TraceCombileLikeGraphs>());
-    cloner->Run();
-    auto base_graph = cloner->cloned_func_graph()[fg];
+    Cloner cloner(func_graphs, false, false, true, std::make_shared<TraceCopy>(),
+                  std::make_shared<TraceCombileLikeGraphs>());
+    cloner.Run();
+    auto cloned_fg_iter = cloner.cloned_func_graphs().find(fg);
+    if (cloned_fg_iter == cloner.cloned_func_graphs().end()) {
+      MS_LOG(EXCEPTION) << "Clone func graph failed! " << fg->ToString();
+    }
+    auto base_graph = cloned_fg_iter->second;
     MS_LOG(DEBUG) << "Basegraph:" << base_graph->ToString();
 
     if (fg->paramter_obj_nodes().empty() || graphs.size() <= 1 || fg->has_flag(FUNC_GRAPH_OUTPUT_NO_RECOMPUTE)) {
       continue;
     }
-    auto &cloned_nodes = *cloner->cloned_node();
+    auto &cloned_nodes = cloner.cloned_nodes();
     for (auto &fv : fg->paramter_obj_nodes()) {
       TraceGuard guard(std::make_shared<TraceCombileLikeGraphs>(fv->debug_info()));
       auto param = base_graph->add_parameter();
@@ -407,11 +412,11 @@ bool CombineLikeGraphs(const ResourcePtr &res) {
       auto &node_users = res->manager()->node_users()[fv];
       for (auto &n : node_users) {
         // If the user is not in this graph, no need to change.
-        auto cloned = cloned_nodes[n.first];
-        if (cloned == nullptr) {
+        auto iter = cloned_nodes.find(n.first);
+        if (iter == cloned_nodes.end()) {
           continue;
         }
-        auto repl_n = cloned->cast<CNodePtr>();
+        auto repl_n = iter->second->cast<CNodePtr>();
         MS_EXCEPTION_IF_NULL(repl_n);
         repl_n->set_input(IntToSize(n.second), param);
       }

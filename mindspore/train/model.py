@@ -84,7 +84,7 @@ class Model:
             - O2: Cast network to float16, keep batchnorm run in float32, using dynamic loss scale.
             - O3: Cast network to float16, with additional property `keep_batchnorm_fp32=False` .
             - auto: Set to level to recommended level in different devices. Set level to O2 on GPU, Set
-              level to O3 Ascend. The recommended level is choose by the export experience, cannot
+              level to O3 Ascend. The recommended level is chosen by the export experience, cannot
               always general. User should specify the level for special network.
 
             O2 is recommended on GPU, O3 is recommended on Ascend.The more detailed explanation of `amp_level` setting
@@ -158,15 +158,17 @@ class Model:
         self._build_predict_network()
 
     def _check_for_graph_cell(self, kwargs):
+        """Check for graph cell"""
         if not isinstance(self._network, nn.GraphCell):
             return
         if self._amp_level != "O0":
             logger.warning("amp_level will not work when network is a GraphCell.")
 
         if self._loss_fn is not None or self._optimizer is not None:
-            raise ValueError("Currently loss_fn and optimizer should be None when network is a GraphCell. ")
+            raise ValueError("For 'Model', 'loss_fn' and 'optimizer' should be None when network is a GraphCell, "
+                             "but got 'loss_fn': {}, 'optimizer': {}.".format(self._loss_fn, self._optimizer))
         if kwargs:
-            raise ValueError("Currently kwargs should be empty when network is a GraphCell. ")
+            raise ValueError("For 'Model', the '**kwargs' argument should be empty when network is a GraphCell.")
 
     def _process_amp_args(self, kwargs):
         if self._amp_level in ["O0", "O3"]:
@@ -180,8 +182,8 @@ class Model:
     def _check_amp_level_arg(self, optimizer, amp_level):
         if optimizer is None and amp_level != "O0":
             raise ValueError(
-                "Auto mixed precision will not work because optimizer arg is None.Please set amp_level='O0' "
-                "to disable auto mixed precision or set optimizer arg not None to use auto mixed precision.")
+                "Auto mixed precision will not work because 'optimizer' is None.Please set amp_level='O0' "
+                "to disable auto mixed precision or set 'optimizer' not be None to use auto mixed precision.")
 
     def _check_kwargs(self, kwargs):
         for arg in kwargs:
@@ -215,7 +217,7 @@ class Model:
         """Build train network"""
         network = self._network
         if self._loss_scale_manager is not None and self._optimizer is None:
-            raise ValueError("Optimizer can not be None when set loss_scale_manager.")
+            raise ValueError("The argument 'optimizer' can not be None when set 'loss_scale_manager'.")
 
         if self._optimizer:
             if self._loss_scale_manager_set:
@@ -254,8 +256,8 @@ class Model:
 
         if eval_network is not None:
             if eval_indexes is not None and not (isinstance(eval_indexes, list) and len(eval_indexes) == 3):
-                raise ValueError("Eval_indexes must be a list or None. If eval_indexes is a list, length of it \
-                                 must be three. But got {}".format(eval_indexes))
+                raise ValueError("The argument 'eval_indexes' must be a list or None. If 'eval_indexes' is a list, "
+                                 "length of it must be three. But got 'eval_indexes' {}".format(eval_indexes))
 
             self._eval_network = eval_network
             self._eval_indexes = eval_indexes
@@ -299,11 +301,10 @@ class Model:
         if isinstance(outputs, Tensor):
             outputs = (outputs,)
         if not isinstance(outputs, tuple):
-            raise ValueError(f"The argument `outputs` should be tuple, but got {type(outputs)}.")
+            raise ValueError(f"The argument 'outputs' should be tuple, but got {type(outputs)}.")
 
         if self._eval_indexes is not None and len(outputs) < 3:
-            raise ValueError("The length of `outputs` must be greater than or equal to 3, \
-                             but got {}".format(len(outputs)))
+            raise ValueError("The length of 'outputs' must be >= 3, but got {}".format(len(outputs)))
 
         for metric in self._metric_fns.values():
             if self._eval_indexes is None:
@@ -379,6 +380,7 @@ class Model:
                                                   epoch_num=epoch_num,
                                                   dataset_helper=dataset_helper)
         train_dataset._dataset_helper = dataset_helper
+        train_dataset._warmup_epoch = epoch
 
     def _init(self, train_dataset=None, valid_dataset=None, sink_size=-1, epoch=1):
         """
@@ -399,7 +401,7 @@ class Model:
             raise RuntimeError('Pre-init process only supports GRAPH MODE and Ascend target currently.')
 
         if not train_dataset and not valid_dataset:
-            raise ValueError("'Train_dataset' and 'valid_dataset' can not both be None or empty.")
+            raise ValueError("The argument 'train_dataset' and 'valid_dataset' can not both be None or empty.")
 
         _device_number_check(self._parallel_mode, self._device_number)
 
@@ -700,6 +702,12 @@ class Model:
         dataset_sink_mode = Validator.check_bool(dataset_sink_mode)
         if isinstance(self._train_network, nn.GraphCell) and dataset_sink_mode is True:
             raise ValueError("Dataset sink mode is currently not supported when training with a GraphCell.")
+
+        if hasattr(train_dataset, '_warmup_epoch') and train_dataset._warmup_epoch != epoch:
+            raise ValueError("Use Model.build to initialize model, but the value of parameter `epoch` in Model.build "
+                             "is not equal to value in Model.train, got {} and {} separately."
+                             .format(train_dataset._warmup_epoch, epoch))
+
         Validator.check_is_int(sink_size)
         dataset_size = train_dataset.get_dataset_size()
         if dataset_size == 0:
@@ -707,7 +715,7 @@ class Model:
         if sink_size == -1:
             sink_size = dataset_size
         if sink_size < -1 or sink_size == 0:
-            raise ValueError("The 'sink_size' must be -1 or positive, but got sink_size {}.".format(sink_size))
+            raise ValueError("The argument 'sink_size' must be -1 or positive, but got {}.".format(sink_size))
 
         _device_number_check(self._parallel_mode, self._device_number)
 
@@ -717,7 +725,7 @@ class Model:
                     dataset_sink_mode=dataset_sink_mode,
                     sink_size=sink_size)
 
-    def build(self, train_dataset=None, valid_dataset=None, sink_size=-1):
+    def build(self, train_dataset=None, valid_dataset=None, sink_size=-1, epoch=1):
         """
         Build computational graphs and data graphs with the sink mode.
 
@@ -728,7 +736,7 @@ class Model:
             Pre-build process only supports `GRAPH_MODE` and `Ascend` target currently.
             The interface builds the computational graphs, when the interface is executed first,
             'model.train' only performs the graphs execution.
-            It only support dataset sink mode.
+            It only supports dataset sink mode.
 
         Args:
             train_dataset (Dataset): A training dataset iterator. If `train_dataset` is defined, training graphs will be
@@ -736,6 +744,7 @@ class Model:
             valid_dataset (Dataset): An evaluating dataset iterator. If `valid_dataset` is defined, evaluation graphs
                                      will be initialized, and `metrics` in `Model` can not be None. Default: None.
             sink_size (int): Control the amount of data in each sink. Default: -1.
+            epoch (int): Control the training epochs. Default: 1.
 
         Examples:
             >>> from mindspore import Model, nn, FixedLossScaleManager
@@ -748,10 +757,10 @@ class Model:
             >>> loss_scale_manager = FixedLossScaleManager()
             >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
             >>> model = Model(net, loss_fn=loss, optimizer=optim, metrics=None, loss_scale_manager=loss_scale_manager)
-            >>> model.build(dataset)
+            >>> model.build(dataset, epoch=2)
             >>> model.train(2, dataset)
         """
-        self._init(train_dataset, valid_dataset, sink_size)
+        self._init(train_dataset, valid_dataset, sink_size, epoch)
 
     def _eval_dataset_sink_process(self, valid_dataset, list_callback=None, cb_params=None):
         """
@@ -903,7 +912,7 @@ class Model:
         Data could be a single tensor, a list of tensor, or a tuple of tensor.
 
         Note:
-            This is a pre-compile function. The arguments should be the same with model.predict() function.
+            This is a pre-compile function. The arguments should be the same as model.predict() function.
 
         Args:
             predict_data (Optional[Tensor, list[Tensor], tuple[Tensor]]): The predict data, can be a single tensor,
@@ -941,7 +950,8 @@ class Model:
             raise RuntimeError("Pre-compile process that generate parameter layout for the train network "
                                "only supports GRAPH MODE and Ascend target currently.")
         if _get_parallel_mode() not in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL):
-            raise RuntimeError('Infer train layout only supports semi auto parallel and auto parallel mode.')
+            raise RuntimeError("'infer_train_layout' only supports 'semi_auto_parallel' and 'auto_parallel' "
+                               "mode, but got {}.".format(_get_parallel_mode()))
         dataset_sink_mode = Validator.check_bool(dataset_sink_mode)
         if not dataset_sink_mode:
             raise ValueError("Only dataset sink mode is supported for now.")
@@ -965,7 +975,7 @@ class Model:
             This is an experimental prototype that is subject to change and/or deletion.
 
         Note:
-            This is a pre-compile function. The arguments should be the same with model.train() function.
+            This is a pre-compile function. The arguments should be the same as model.train() function.
 
         Args:
             train_dataset (Dataset): A training dataset iterator. If there is no

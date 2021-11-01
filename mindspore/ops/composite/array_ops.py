@@ -119,18 +119,18 @@ tensor_operator_registry.register('repeat_elements', repeat_elements)
 def _check_sequence_mask_input_len(input_shape, prim_name=None):
     msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
     if not input_shape:
-        raise ValueError(f"{msg_prefix} lengths_shape should be greater than 0, but got {input_shape}.")
+        raise ValueError(f"{msg_prefix} input_shape should be greater than 0, but got {input_shape}.")
     # broadcast only supports 7d shape
     shape_size = len(input_shape)
     if shape_size >= 7:
-        raise ValueError(f"{msg_prefix} size of lengths_shape should be less than 7, but got {shape_size}d.")
+        raise ValueError(f"{msg_prefix} dimension of input_shape should be less than 7, but got {shape_size}d.")
 
 
 def sequence_mask(lengths, maxlen=None, prim_name='sequence_mask'):
     """
     Returns a mask tensor representing the first N positions of each cell.
 
-    If lengths has shape [d_1, d_2, ..., d_n], then the resulting tensor mask has type dtype and shape
+    If lengths has shape [d_1, d_2, ..., d_n], then the resulting tensor mask has type and shape
     [d_1, d_2, ..., d_n, maxlen], with mask[i_1, i_2, ..., i_n, j] = (j < lengths[i_1, i_2, ..., i_n])
 
     Inputs:

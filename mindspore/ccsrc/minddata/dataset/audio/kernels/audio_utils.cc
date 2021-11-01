@@ -16,13 +16,10 @@
 
 #include "minddata/dataset/audio/kernels/audio_utils.h"
 
-#include <complex>
-
 #include "mindspore/core/base/float16.h"
 #include "minddata/dataset/core/type_id.h"
 #include "minddata/dataset/kernels/data/data_utils.h"
 #include "minddata/dataset/util/random.h"
-#include "minddata/dataset/util/status.h"
 
 namespace mindspore {
 namespace dataset {
@@ -348,6 +345,34 @@ Status TimeStretch(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor>
   return Status::OK();
 }
 
+Status Dct(std::shared_ptr<Tensor> *output, int n_mfcc, int n_mels, NormMode norm) {
+  TensorShape dct_shape({n_mels, n_mfcc});
+  Tensor::CreateEmpty(dct_shape, DataType(DataType::DE_FLOAT32), output);
+  auto iter = (*output)->begin<float>();
+  float sqrt_2 = 1 / sqrt(2);
+  float sqrt_2_n_mels = sqrt(2.0 / n_mels);
+  for (int i = 0; i < n_mels; i++) {
+    for (int j = 0; j < n_mfcc; j++) {
+      // calculate temp:
+      // 1. while norm = None, use 2*cos(PI*(i+0.5)*j/n_mels)
+      // 2. while norm = Ortho, divide the first row by sqrt(2),
+      //    then using sqrt(2.0 / n_mels)*cos(PI*(i+0.5)*j/n_mels)
+      float temp = PI / n_mels * (i + 0.5) * j;
+      temp = cos(temp);
+      if (norm == NormMode::kOrtho) {
+        if (j == 0) {
+          temp *= sqrt_2;
+        }
+        temp *= sqrt_2_n_mels;
+      } else {
+        temp *= 2;
+      }
+      (*iter++) = temp;
+    }
+  }
+  return Status::OK();
+}
+
 Status RandomMaskAlongAxis(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t mask_param,
                            float mask_value, int axis, std::mt19937 rnd) {
   std::uniform_int_distribution<int32_t> mask_width_value(0, mask_param);
@@ -493,8 +518,10 @@ Status Decoding(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *o
   return Status::OK();
 }
 
-Status MuLawDecoding(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int quantization_channels) {
-  if (input->type().value() >= DataType::DE_INT8 && input->type().value() <= DataType::DE_FLOAT32) {
+Status MuLawDecoding(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output,
+                     int32_t quantization_channels) {
+  if (input->type().IsInt() || input->type() == DataType(DataType::DE_FLOAT16) ||
+      input->type() == DataType(DataType::DE_FLOAT32)) {
     float f_mu = static_cast<float>(quantization_channels) - 1;
 
     // convert the data type to float
@@ -502,12 +529,55 @@ Status MuLawDecoding(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tenso
     RETURN_IF_NOT_OK(TypeCast(input, &input_tensor, DataType(DataType::DE_FLOAT32)));
 
     RETURN_IF_NOT_OK(Decoding<float>(input_tensor, output, f_mu));
-  } else if (input->type().value() == DataType::DE_FLOAT64) {
+  } else if (input->type() == DataType(DataType::DE_FLOAT64)) {
     double f_mu = static_cast<double>(quantization_channels) - 1;
 
     RETURN_IF_NOT_OK(Decoding<double>(input, output, f_mu));
   } else {
     RETURN_STATUS_UNEXPECTED("MuLawDecoding: input tensor type should be int, float or double, but got: " +
+                             input->type().ToString());
+  }
+  return Status::OK();
+}
+
+template <typename T>
+Status Encoding(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, T mu) {
+  RETURN_IF_NOT_OK(Tensor::CreateEmpty(input->shape(), DataType(DataType::DE_INT32), output));
+  auto itr_out = (*output)->begin<int32_t>();
+  auto itr = input->begin<T>();
+  auto end = input->end<T>();
+
+  while (itr != end) {
+    auto x = *itr;
+    x = sgn(x) * log1p(mu * fabs(x)) / log1p(mu);
+    x = (x + 1) / 2 * mu + 0.5;
+    *itr_out = static_cast<int32_t>(x);
+    ++itr_out;
+    ++itr;
+  }
+  return Status::OK();
+}
+
+Status MuLawEncoding(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output,
+                     int32_t quantization_channels) {
+  if (input->type().IsInt() || input->type() == DataType(DataType::DE_FLOAT16)) {
+    float f_mu = static_cast<float>(quantization_channels) - 1;
+
+    // convert the data type to float
+    std::shared_ptr<Tensor> input_tensor;
+    RETURN_IF_NOT_OK(TypeCast(input, &input_tensor, DataType(DataType::DE_FLOAT32)));
+
+    RETURN_IF_NOT_OK(Encoding<float>(input_tensor, output, f_mu));
+  } else if (input->type() == DataType(DataType::DE_FLOAT32)) {
+    float f_mu = static_cast<float>(quantization_channels) - 1;
+
+    RETURN_IF_NOT_OK(Encoding<float>(input, output, f_mu));
+  } else if (input->type() == DataType(DataType::DE_FLOAT64)) {
+    double f_mu = static_cast<double>(quantization_channels) - 1;
+
+    RETURN_IF_NOT_OK(Encoding<double>(input, output, f_mu));
+  } else {
+    RETURN_STATUS_UNEXPECTED("MuLawEncoding: input tensor type should be int, float or double, but got: " +
                              input->type().ToString());
   }
   return Status::OK();
@@ -723,6 +793,61 @@ Status DetectPitchFrequency(const std::shared_ptr<Tensor> &input, std::shared_pt
   shape_vec[shape_vec.size() - 1] = freq_shape[-1];
   TensorShape out_shape(shape_vec);
   RETURN_IF_NOT_OK(Tensor::CreateFromVector(out, out_shape, output));
+  return Status::OK();
+}
+
+Status GenerateWaveTable(std::shared_ptr<Tensor> *output, const DataType &type, Modulation modulation,
+                         int32_t table_size, float min, float max, float phase) {
+  RETURN_UNEXPECTED_IF_NULL(output);
+  int32_t phase_offset = static_cast<int32_t>(phase / PI / 2 * table_size + 0.5);
+  // get the offset of the i-th
+  std::vector<int32_t> point;
+  for (auto i = 0; i < table_size; i++) {
+    point.push_back((i + phase_offset) % table_size);
+  }
+
+  std::shared_ptr<Tensor> wave_table;
+  RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({table_size}), DataType(DataType::DE_FLOAT32), &wave_table));
+
+  auto iter = wave_table->begin<float>();
+
+  if (modulation == Modulation::kSinusoidal) {
+    for (int i = 0; i < table_size; iter++, i++) {
+      // change phase
+      *iter = (sin(point[i] * PI / table_size * 2) + 1) / 2;
+    }
+  } else {
+    for (int i = 0; i < table_size; iter++, i++) {
+      // change phase
+      *iter = point[i] * 2.0 / table_size;
+      // get complete offset
+      int32_t value = static_cast<int>(4 * point[i] / table_size);
+      // change the value of the square wave according to the number of complete offsets
+      if (value == 0) {
+        *iter = *iter + 0.5;
+      } else if (value == 1 || value == 2) {
+        *iter = 1.5 - *iter;
+      } else if (value == 3) {
+        *iter = *iter - 1.5;
+      }
+    }
+  }
+  for (iter = wave_table->begin<float>(); iter != wave_table->end<float>(); iter++) {
+    *iter = *iter * (max - min) + min;
+  }
+  if (type.IsInt()) {
+    for (iter = wave_table->begin<float>(); iter != wave_table->end<float>(); iter++) {
+      if (*iter < 0) {
+        *iter = *iter - 0.5;
+      } else {
+        *iter = *iter + 0.5;
+      }
+    }
+    RETURN_IF_NOT_OK(TypeCast(wave_table, output, DataType(DataType::DE_INT32)));
+  } else if (type.IsFloat()) {
+    RETURN_IF_NOT_OK(TypeCast(wave_table, output, DataType(DataType::DE_FLOAT32)));
+  }
+
   return Status::OK();
 }
 }  // namespace dataset

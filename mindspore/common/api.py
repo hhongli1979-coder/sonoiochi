@@ -18,6 +18,7 @@
 import types
 import sys
 import os
+import time
 from collections import OrderedDict
 from functools import wraps
 
@@ -114,6 +115,7 @@ class _MindsporeFunctionExecutor:
     Args:
         fn (Function): The root function to compile.
         input_signature (Function): User defines signature to verify input.
+        ms_create_time(TimeStamp): The time ms_function created
         obj (Object): If function is a method, obj is the owner of function,
              else, obj is none.
 
@@ -121,13 +123,14 @@ class _MindsporeFunctionExecutor:
         The result of pipeline running in graph mode.
     """
 
-    def __init__(self, fn, input_signature=None, obj=None):
+    def __init__(self, fn, ms_create_time, input_signature=None, obj=None):
         self.fn = fn
         self.input_signature = input_signature
         self.obj = None
         if hasattr(obj, fn.__name__):
             self.obj = obj
         self._graph_executor = GraphExecutor_.get_instance()
+        self._create_time = ms_create_time
 
     def build_data_init_graph(self, graph_name):
         """Build GE data graph and init graph for the given graph name."""
@@ -167,6 +170,10 @@ class _MindsporeFunctionExecutor:
                 logger.error(f'`obj` module not equal to `fn` module: {self.obj.__module__}, {self.fn.__module__}')
             self.obj.__parse_method__ = method_name
             generate_name = generate_name + '.' + str(self.obj.create_time) + '.' + str(id(self.obj))
+        else:
+            # Different instance of same class may use same memory(means same obj_id) at diff times.
+            # To avoid unexpected phase matched, add create_time to generate_name.
+            generate_name = generate_name + '.' + str(self._create_time)
 
         key = generate_arguments_key(dic)
         phase = generate_name + '.' + str(key)
@@ -273,6 +280,7 @@ def ms_function(fn=None, obj=None, input_signature=None):
     """
 
     def wrap_mindspore(func):
+        ms_create_time = int(time.time() * 1e9)
         @wraps(func)
         def staging_specialize(*args):
             if obj is not None:
@@ -281,7 +289,7 @@ def ms_function(fn=None, obj=None, input_signature=None):
             process_obj = None
             if args and not isinstance(args[0], MsTensor) and hasattr(args[0], func.__name__):
                 process_obj = args[0]
-            out = _MindsporeFunctionExecutor(func, input_signature, process_obj)(*args)
+            out = _MindsporeFunctionExecutor(func, ms_create_time, input_signature, process_obj)(*args)
             return out
 
         return staging_specialize
@@ -456,7 +464,6 @@ class _CellGraphExecutor:
         # create needed graph by lazy mode
         self.is_init = False
         self._graph_executor = GraphExecutor_.get_instance()
-        self.compile_cache = {}
         self._graph_executor.set_py_exe_path(sys.executable)
         self._graph_executor.set_kernel_build_server_dir(os.path.split(kernel_build_server.__file__)[0] + os.sep)
         self.queue_name = ""
@@ -523,7 +530,7 @@ class _CellGraphExecutor:
         obj.arguments_key = str(key)
         phase = phase + '.' + str(obj.create_time) + '.' + str(id(obj)) + '.' + obj.arguments_key
 
-        if phase in self.compile_cache.keys():
+        if phase in obj.compile_cache:
             logger.debug("%r graph has existed.", phase)
             return phase, False
 
@@ -540,7 +547,7 @@ class _CellGraphExecutor:
         enable_ge = context.get_context("enable_ge")
         use_vm = not enable_ge or (enable_debug_runtime and context.get_context("mode") == context.PYNATIVE_MODE)
         result = self._graph_executor.compile(obj, args_list, phase, use_vm, self.queue_name)
-        self.compile_cache[phase] = phase
+        obj.compile_cache.add(phase)
         if not result:
             raise RuntimeError("Executor compile failed.")
         graph = self._graph_executor.get_func_graph(phase)

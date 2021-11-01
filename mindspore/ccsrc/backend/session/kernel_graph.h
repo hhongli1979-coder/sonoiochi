@@ -83,7 +83,8 @@ class KernelGraph : public FuncGraph {
     summary_node_exist_ = graph.summary_node_exist_;
     valid_inputs_ = graph.valid_inputs_;
     child_graph_order_ = graph.child_graph_order_;
-    input_ctrl_tensors_ = graph.input_ctrl_tensors_;
+    device_loop_ctrl_tensors_ = graph.device_loop_ctrl_tensors_;
+    device_loop_ctrl_params_ = graph.device_loop_ctrl_params_;
     parent_graph_ = graph.parent_graph_;
     start_label_ = graph.start_label_;
     end_goto_ = graph.end_goto_;
@@ -122,6 +123,7 @@ class KernelGraph : public FuncGraph {
   }
   void ReplaceGraphInput(const AnfNodePtr &old_parameter, const AnfNodePtr &new_parameter);
   std::vector<AnfNodePtr> outputs() const;
+  CNodePtr NewCNode(std::vector<AnfNodePtr> &&inputs) override;
   CNodePtr NewCNode(const std::vector<AnfNodePtr> &inputs) override;
   CNodePtr NewCNodeWithInfos(const std::vector<AnfNodePtr> &inputs, const CNodePtr &ori_cnode = nullptr);
   void CreateKernelInfoFromNewParameter(const CNodePtr &cnode);
@@ -201,12 +203,18 @@ class KernelGraph : public FuncGraph {
   // checkout whether current graph is leaf graph
   bool IsLeafGraph() const;
 
-  // set input_tensors pointer of control parameter
-  void set_input_ctrl_tensors(const std::shared_ptr<std::vector<tensor::TensorPtr>> &input_tensors_ptr) {
-    input_ctrl_tensors_ = input_tensors_ptr;
+  void set_device_loop_ctrl_tensors(const std::map<std::string, tensor::TensorPtr> &device_loop_ctrl_tensors) {
+    device_loop_ctrl_tensors_ = device_loop_ctrl_tensors;
   }
-  // get input_tensors pointer of control parameter
-  std::shared_ptr<std::vector<tensor::TensorPtr>> input_ctrl_tensors() const { return input_ctrl_tensors_; }
+  std::map<std::string, tensor::TensorPtr> device_loop_control_tensors() const { return device_loop_ctrl_tensors_; }
+
+  void set_device_loop_ctrl_params(const std::map<std::string, mindspore::ParameterPtr> &device_loop_ctrl_params) {
+    device_loop_ctrl_params_ = device_loop_ctrl_params;
+  }
+  const std::map<std::string, mindspore::ParameterPtr> device_loop_control_params() const {
+    return device_loop_ctrl_params_;
+  }
+
   // get parent kernel graph
   std::weak_ptr<KernelGraph> parent_graph() const { return parent_graph_; }
   // set parent kernel graph
@@ -275,6 +283,7 @@ class KernelGraph : public FuncGraph {
   void UpdateGraphDynamicAttr();
   void SetGraphDynamicAttr(bool is_dynamic_shape) { is_dynamic_shape_ = is_dynamic_shape; }
   bool is_dynamic_shape() const { return is_dynamic_shape_; }
+  void UpdateGraphAquireGilAttr();
   void SetOptimizerFlag();
   void SetInputNodes();
   const std::vector<AnfNodePtr> &input_nodes() const { return input_nodes_; }
@@ -378,8 +387,10 @@ class KernelGraph : public FuncGraph {
 
   bool IsDatasetGraph() const;
 
-  bool is_sink() const { return is_sink_; }
-  void set_is_sink(bool is_sink) { is_sink_ = is_sink; }
+  bool is_executing_sink() const { return is_executing_sink_; }
+  void set_is_executing_sink(bool is_executing_sink) { is_executing_sink_ = is_executing_sink; }
+  bool is_loop_count_sink() const { return is_loop_count_sink_; }
+  void set_is_loop_count_sink(bool is_loop_count_sink) { is_loop_count_sink_ = is_loop_count_sink; }
 
  private:
   // remove value node form graph
@@ -402,6 +413,7 @@ class KernelGraph : public FuncGraph {
   void CheckLoop();
   uint32_t GetLoopNum(const std::map<AnfNodePtr, size_t> &none_zero_nodes);
   void GetLoopNodesByDFS(const AnfNodePtr &node, uint32_t *loop_num);
+  void PostNewCNode(const CNodePtr &cnode);
 
   // members
   std::shared_ptr<std::vector<AnfNodePtr>> inputs_;
@@ -437,8 +449,10 @@ class KernelGraph : public FuncGraph {
   // child graph execute order in parent graph
   std::vector<std::weak_ptr<KernelGraph>> child_graph_order_;
 
-  // input_tensors of control parameter
-  std::shared_ptr<std::vector<tensor::TensorPtr>> input_ctrl_tensors_;
+  // device loop control frontend tensors
+  std::map<std::string, tensor::TensorPtr> device_loop_ctrl_tensors_;
+  // device loop control backend nodes
+  std::map<std::string, mindspore::ParameterPtr> device_loop_ctrl_params_;
 
   // parameter graph
   std::weak_ptr<KernelGraph> parent_graph_;
@@ -493,7 +507,9 @@ class KernelGraph : public FuncGraph {
   bool is_need_gil_{false};
 
   // Indicate whether the kernel graph sink to the device executing.
-  bool is_sink_{false};
+  bool is_executing_sink_{false};
+  // Indicate whether the kernel graph loop sink to the device executing.
+  bool is_loop_count_sink_{false};
 };
 }  // namespace session
 using KernelGraphPtr = std::shared_ptr<session::KernelGraph>;

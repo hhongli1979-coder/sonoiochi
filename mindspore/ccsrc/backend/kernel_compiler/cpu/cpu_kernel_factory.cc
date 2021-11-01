@@ -26,9 +26,9 @@
 namespace mindspore {
 namespace kernel {
 namespace {
-const std::set<std::string> same_op_name = {"Concat", "Pack", "Stack", "Split", "Transpose", "Unpack", "AddN"};
-}  // namespace
-
+const std::set<std::string> same_op_name = {"Concat", "Pack", "Stack",        "Split",        "Transpose",
+                                            "Unpack", "AddN", "ConcatOffset", "DynamicStitch"};
+}
 CPUKernelFactory &CPUKernelFactory::GetInstance() {
   static CPUKernelFactory instance;
   return instance;
@@ -175,6 +175,11 @@ std::vector<KernelAttr> CPUKernelFactory::GetSupportedKernelAttrList(const std::
     (void)result.emplace_back(attr_creator.first);
   }
   return result;
+}
+
+bool CPUKernelFactory::SearchRegisteredOp(const std::string &kernel_name) const {
+  auto iter = name_to_attr_creator_.find(kernel_name);
+  return iter != name_to_attr_creator_.end();
 }
 }  // namespace kernel
 }  // namespace mindspore

@@ -33,6 +33,9 @@
 #include "minddata/dataset/engine/ir/datasetops/source/coco_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/csv_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/div2k_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/emnist_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/fake_image_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/fashion_mnist_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/flickr_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/generator_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/image_folder_node.h"
@@ -44,6 +47,8 @@
 #ifndef ENABLE_ANDROID
 #include "minddata/dataset/engine/ir/datasetops/source/manifest_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/minddata_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/photo_tour_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/places365_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/qmnist_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/sbu_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/tf_record_node.h"
@@ -152,6 +157,40 @@ PYBIND_REGISTER(DIV2KNode, 2, ([](const py::module *m) {
                     }));
                 }));
 
+PYBIND_REGISTER(EMnistNode, 2, ([](const py::module *m) {
+                  (void)py::class_<EMnistNode, DatasetNode, std::shared_ptr<EMnistNode>>(*m, "EMnistNode",
+                                                                                         "to create an EMnistNode")
+                    .def(py::init([](std::string dataset_dir, std::string name, std::string usage, py::handle sampler) {
+                      auto emnist =
+                        std::make_shared<EMnistNode>(dataset_dir, name, usage, toSamplerObj(sampler), nullptr);
+                      THROW_IF_ERROR(emnist->ValidateParams());
+                      return emnist;
+                    }));
+                }));
+
+PYBIND_REGISTER(FakeImageNode, 2, ([](const py::module *m) {
+                  (void)py::class_<FakeImageNode, DatasetNode, std::shared_ptr<FakeImageNode>>(
+                    *m, "FakeImageNode", "to create a FakeImageNode")
+                    .def(py::init([](int32_t num_images, const std::vector<int32_t> image_size, int32_t num_classes,
+                                     int32_t base_seed, py::handle sampler) {
+                      auto fake_image = std::make_shared<FakeImageNode>(num_images, image_size, num_classes, base_seed,
+                                                                        toSamplerObj(sampler), nullptr);
+                      THROW_IF_ERROR(fake_image->ValidateParams());
+                      return fake_image;
+                    }));
+                }));
+
+PYBIND_REGISTER(FashionMnistNode, 2, ([](const py::module *m) {
+                  (void)py::class_<FashionMnistNode, DatasetNode, std::shared_ptr<FashionMnistNode>>(
+                    *m, "FashionMnistNode", "to create a FashionMnistNode")
+                    .def(py::init([](std::string dataset_dir, std::string usage, py::handle sampler) {
+                      auto fashion_mnist =
+                        std::make_shared<FashionMnistNode>(dataset_dir, usage, toSamplerObj(sampler), nullptr);
+                      THROW_IF_ERROR(fashion_mnist->ValidateParams());
+                      return fashion_mnist;
+                    }));
+                }));
+
 PYBIND_REGISTER(
   FlickrNode, 2, ([](const py::module *m) {
     (void)py::class_<FlickrNode, DatasetNode, std::shared_ptr<FlickrNode>>(*m, "FlickrNode", "to create a FlickrNode")
@@ -166,18 +205,19 @@ PYBIND_REGISTER(
 PYBIND_REGISTER(GeneratorNode, 2, ([](const py::module *m) {
                   (void)py::class_<GeneratorNode, DatasetNode, std::shared_ptr<GeneratorNode>>(
                     *m, "GeneratorNode", "to create a GeneratorNode")
-                    .def(
-                      py::init([](py::function generator_function, const std::vector<std::string> &column_names,
-                                  const std::vector<DataType> &column_types, int64_t dataset_len, py::handle sampler) {
-                        auto gen = std::make_shared<GeneratorNode>(generator_function, column_names, column_types,
-                                                                   dataset_len, toSamplerObj(sampler));
-                        THROW_IF_ERROR(gen->ValidateParams());
-                        return gen;
-                      }))
-                    .def(py::init([](py::function generator_function, const std::shared_ptr<SchemaObj> schema,
-                                     int64_t dataset_len, py::handle sampler) {
+                    .def(py::init([](py::function generator_function, const std::vector<std::string> &column_names,
+                                     const std::vector<DataType> &column_types, int64_t dataset_len, py::handle sampler,
+                                     uint32_t num_parallel_workers) {
                       auto gen =
-                        std::make_shared<GeneratorNode>(generator_function, schema, dataset_len, toSamplerObj(sampler));
+                        std::make_shared<GeneratorNode>(generator_function, column_names, column_types, dataset_len,
+                                                        toSamplerObj(sampler), num_parallel_workers);
+                      THROW_IF_ERROR(gen->ValidateParams());
+                      return gen;
+                    }))
+                    .def(py::init([](py::function generator_function, const std::shared_ptr<SchemaObj> schema,
+                                     int64_t dataset_len, py::handle sampler, uint32_t num_parallel_workers) {
+                      auto gen = std::make_shared<GeneratorNode>(generator_function, schema, dataset_len,
+                                                                 toSamplerObj(sampler), num_parallel_workers);
                       THROW_IF_ERROR(gen->ValidateParams());
                       return gen;
                     }));
@@ -249,9 +289,32 @@ PYBIND_REGISTER(MnistNode, 2, ([](const py::module *m) {
                     }));
                 }));
 
+PYBIND_REGISTER(PhotoTourNode, 2, ([](const py::module *m) {
+                  (void)py::class_<PhotoTourNode, DatasetNode, std::shared_ptr<PhotoTourNode>>(
+                    *m, "PhotoTourNode", "to create a PhotoTourNode")
+                    .def(py::init([](std::string dataset_dir, std::string name, std::string usage, py::handle sampler) {
+                      auto photo_tour =
+                        std::make_shared<PhotoTourNode>(dataset_dir, name, usage, toSamplerObj(sampler), nullptr);
+                      THROW_IF_ERROR(photo_tour->ValidateParams());
+                      return photo_tour;
+                    }));
+                }));
+
+PYBIND_REGISTER(Places365Node, 2, ([](const py::module *m) {
+                  (void)py::class_<Places365Node, DatasetNode, std::shared_ptr<Places365Node>>(
+                    *m, "Places365Node", "to create a Places365Node")
+                    .def(py::init(
+                      [](std::string dataset_dir, std::string usage, bool small, bool decode, py::handle sampler) {
+                        auto places365 = std::make_shared<Places365Node>(dataset_dir, usage, small, decode,
+                                                                         toSamplerObj(sampler), nullptr);
+                        THROW_IF_ERROR(places365->ValidateParams());
+                        return places365;
+                      }));
+                }));
+
 PYBIND_REGISTER(QMnistNode, 2, ([](const py::module *m) {
                   (void)py::class_<QMnistNode, DatasetNode, std::shared_ptr<QMnistNode>>(*m, "QMnistNode",
-                                                                                         "to create an QMnistNode")
+                                                                                         "to create a QMnistNode")
                     .def(py::init([](std::string dataset_dir, std::string usage, bool compat, py::handle sampler) {
                       auto qmnist =
                         std::make_shared<QMnistNode>(dataset_dir, usage, compat, toSamplerObj(sampler), nullptr);

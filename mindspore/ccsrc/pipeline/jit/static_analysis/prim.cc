@@ -42,6 +42,7 @@
 #include "utils/ms_utils.h"
 #include "utils/shape_utils.h"
 #include "utils/parallel_node_check.h"
+#include "frontend/operator/ops_front_infer_function.h"
 
 namespace mindspore {
 namespace abstract {
@@ -240,8 +241,9 @@ AnfNodePtr MixedPrecisionCastHelper(const AnfNodePtr &source_node, const Abstrac
       dict_key_nodes.emplace_back(NewValueNode(item.first));
       dict_value_nodes.emplace_back(node);
     }
-    target_node = func_graph->NewCNode({NewValueNode(prim::kPrimMakeDict), func_graph->NewCNode(dict_key_nodes),
-                                        func_graph->NewCNode(dict_value_nodes)});
+    target_node =
+      func_graph->NewCNode({NewValueNode(prim::kPrimMakeDict), func_graph->NewCNode(std::move(dict_key_nodes)),
+                            func_graph->NewCNode(std::move(dict_value_nodes))});
   } else if (node_type->isa<AbstractKeywordArg>()) {
     auto x = node_type->cast<AbstractKeywordArgPtr>();
     std::string kwarg_key = x->get_key();
@@ -407,13 +409,11 @@ void ConvertAbstractTensorToPython(const AbstractBasePtr &abs_base, py::dict *di
   MS_EXCEPTION_IF_NULL(arg_tensor);
   MS_EXCEPTION_IF_NULL(arg_tensor->shape());
   (*dic)[ATTR_SHAPE] = arg_tensor->shape()->shape();
-  if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
-    const auto &min_shape = arg_tensor->shape()->min_shape();
-    const auto &max_shape = arg_tensor->shape()->max_shape();
-    if (!min_shape.empty() && !max_shape.empty()) {
-      (*dic)[ATTR_MIN_SHAPE] = min_shape;
-      (*dic)[ATTR_MAX_SHAPE] = max_shape;
-    }
+  const auto &min_shape = arg_tensor->shape()->min_shape();
+  const auto &max_shape = arg_tensor->shape()->max_shape();
+  if (!min_shape.empty() && !max_shape.empty()) {
+    (*dic)[ATTR_MIN_SHAPE] = min_shape;
+    (*dic)[ATTR_MAX_SHAPE] = max_shape;
   }
 
   auto min_value = arg_tensor->get_min_value();
@@ -864,8 +864,8 @@ EvalResultPtr GetEvaluatedValueForNameSpaceString(const AnalysisEnginePtr &, con
   auto data_v = args_spec_list[0]->BuildValue();
   MS_EXCEPTION_IF_NULL(data_v);
   if (!data_v->isa<parse::NameSpace>()) {
-    MS_LOG(EXCEPTION) << "Not supported to get attribute for " << data_v->ToString()
-                      << "\nThe data should be a NameSpace.";
+    MS_EXCEPTION(TypeError) << "Not supported to get attribute for " << data_v->ToString()
+                            << "\nThe first argument should be a NameSpace, but got " << args_spec_list[0]->ToString();
   }
 
   auto item_value = args_spec_list[1]->BuildValue();
@@ -1319,7 +1319,8 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
     MS_LOG(DEBUG) << "arg_1, global_dict: " << global_dict->ToString() << ", [" << global_dict->type_name() << "]";
     ValuePtr global_dict_value = global_dict->BuildValue();
     py::object global_params_dict = ValueToPyData(global_dict_value);
-    MS_LOG(DEBUG) << "arg_1, python global_params_dict: " << py::str(global_params_dict);
+    MS_LOG(DEBUG) << "arg_1, python global_params_dict: " << global_dict_value->ToString() << " -> "
+                  << py::str(global_params_dict);
     params[0] = global_params_dict;
 
     // Make the local parameters.
@@ -1328,7 +1329,8 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
     MS_LOG(DEBUG) << "arg_2, local_dict: " << local_dict->ToString() << ", [" << local_dict->type_name() << "]";
     ValuePtr local_dict_value = local_dict->BuildValue();
     py::object local_params_dict = ValueToPyData(local_dict_value);
-    MS_LOG(DEBUG) << "arg_2, python local_params_dict: " << py::str(local_params_dict);
+    MS_LOG(DEBUG) << "arg_2, python local_params_dict: " << local_dict_value->ToString() << " -> "
+                  << py::str(local_params_dict);
     params[1] = local_params_dict;
     return params;
   }
@@ -1417,7 +1419,7 @@ class PartialEvaluator : public Evaluator {
     ScopePtr scope = out_conf->node()->scope();
     ScopeGuard scope_guard(scope);
     MS_EXCEPTION_IF_NULL(func_graph);
-    CNodePtr new_cnode = func_graph->NewCNode(new_nodes_inputs);
+    CNodePtr new_cnode = func_graph->NewCNode(std::move(new_nodes_inputs));
     AnfNodeConfigPtr fn_conf = engine->MakeConfig(new_cnode, out_conf->context(), out_conf->func_graph());
     return engine->ForwardConfig(out_conf, fn_conf);
   }

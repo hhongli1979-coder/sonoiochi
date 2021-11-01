@@ -27,7 +27,7 @@ from te_fusion.compile_task_manager import dispatch_prebuild_task, dispatch_sing
 from te_fusion.compile_task_manager import sync_syspath
 from te_fusion.fusion_manager import call_op_func, clear_fusion_params, check_op_impl_mode, \
     save_op_params, build_single_op_from_c, op_params_to_json
-from te_fusion.fusion_util import dump_fusion_json, fusion_op
+from te_fusion.fusion_util import dump_fusion_json
 from te_fusion.parallel_compilation import init_multi_process_env, start_ga_multi_process, deinit_multi_process_env, \
     get_finished_compilation_task
 
@@ -168,12 +168,13 @@ def _parallel_compilation_init(initialize: TbeJob):
     soc_info = get_soc_info(initialize.content)
     auto_tiling_mode = initialize.content["SocInfo"]["autoTilingMode"]
     offline_tune = initialize.content["SocInfo"]["offlineTune"]
-    global_loglevel = initialize.content["log_level"]
-    enable_event = initialize.content["enable_event"]
+    global_loglevel = None
+    enable_event = 1
     pid_str = os.getpid()
     time_str = datetime.now().strftime('%Y%m%d_%H%M%S%f')[:-3]
     pid_ts = "{}_pid{}".format(time_str, pid_str)
-    ret = init_multi_process_env(embedding, soc_info, auto_tiling_mode, global_loglevel, enable_event, pid_ts)
+    ret = init_multi_process_env(embedding, soc_info, auto_tiling_mode, "0",
+                                 global_loglevel, enable_event, pid_ts, None)
     if ret is None:
         initialize.error("Init multiprocess env failed")
         return False
@@ -182,8 +183,9 @@ def _parallel_compilation_init(initialize: TbeJob):
         res_queue = ret[1]
         live_checker = ret[2]
         termin_event = ret[3]
+        log_level = int(os.getenv("ASCEND_GLOBAL_LOG_LEVEL", "3"))
         from schedule_search.rl_online_tune import rl_tune_init
-        ret = rl_tune_init(soc_info, res_queue, live_checker, termin_event, global_loglevel, pid_ts)
+        ret = rl_tune_init(soc_info, res_queue, live_checker, termin_event, log_level, pid_ts)
         if not ret:
             initialize.error("RL env init failed!")
             return False
@@ -550,7 +552,8 @@ def rl_tune_fusion_op(job: TbeJob):
     set_current_op_name(op_kernel_name)
 
     try:
-        fusion_op(json.dumps(job.content))
+        from schedule_search.rl_online_tune import compile_op_by_mp
+        compile_op_by_mp(json.dumps(job.content))
     # pylint: disable=broad-except
     except Exception:
         job.error(

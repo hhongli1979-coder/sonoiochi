@@ -20,6 +20,7 @@ from .abs_ds import _abs_ds_tbe
 from .inplace_add import _inplace_add_tbe
 from .inplace_sub import _inplace_sub_tbe
 from .abs_grad import _abs_grad_tbe
+from .abs_grad_ds import _abs_grad_ds_tbe
 from .acos import _acos_tbe
 from .acos_grad import _acos_grad_tbe
 from .acosh import _acosh_tbe
@@ -30,6 +31,7 @@ from .add_n import _add_n_tbe
 from .add_n_ds import _add_n_ds_tbe
 from .accumulate_n_v2 import _accumulate_n_v2_tbe
 from .apply_ftrl import _apply_ftrl_tbe
+from .apply_keras_momentum import _apply_keras_momentum_tbe
 from .apply_momentum import _apply_momentum_tbe
 from .apply_adam import _apply_adam_tbe
 from .apply_ada_max import _apply_ada_max_tbe
@@ -280,6 +282,7 @@ from .arg_max import _arg_max_tbe
 from .nms_with_mask import _nms_with_mask_tbe
 from .sgd import _sgd_tbe
 from .lars_update import _lars_update_tbe
+from .lars_update_ds import _lars_update_ds_tbe
 from .arg_min import _arg_min_tbe
 from .bn_training_update_v2 import _bn_training_update_v2_tbe
 from .bn_training_update_v3 import _bn_training_update_v3_tbe

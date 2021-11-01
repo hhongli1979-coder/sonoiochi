@@ -35,12 +35,16 @@
 #include "minddata/dataset/audio/ir/kernels/detect_pitch_frequency_ir.h"
 #include "minddata/dataset/audio/ir/kernels/equalizer_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/fade_ir.h"
+#include "minddata/dataset/audio/ir/kernels/flanger_ir.h"
 #include "minddata/dataset/audio/ir/kernels/frequency_masking_ir.h"
 #include "minddata/dataset/audio/ir/kernels/highpass_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/lfilter_ir.h"
 #include "minddata/dataset/audio/ir/kernels/lowpass_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/magphase_ir.h"
 #include "minddata/dataset/audio/ir/kernels/mu_law_decoding_ir.h"
+#include "minddata/dataset/audio/ir/kernels/mu_law_encoding_ir.h"
+#include "minddata/dataset/audio/ir/kernels/overdrive_ir.h"
+#include "minddata/dataset/audio/ir/kernels/phaser_ir.h"
 #include "minddata/dataset/audio/ir/kernels/riaa_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/time_masking_ir.h"
 #include "minddata/dataset/audio/ir/kernels/time_stretch_ir.h"
@@ -231,6 +235,32 @@ PYBIND_REGISTER(FadeOperation, 1, ([](const py::module *m) {
                     }));
                 }));
 
+PYBIND_REGISTER(Modulation, 0, ([](const py::module *m) {
+                  (void)py::enum_<Modulation>(*m, "Modulation", py::arithmetic())
+                    .value("DE_MODULATION_SINUSOIDAL", Modulation::kSinusoidal)
+                    .value("DE_MODULATION_TRIANGULAR", Modulation::kTriangular)
+                    .export_values();
+                }));
+
+PYBIND_REGISTER(Interpolation, 0, ([](const py::module *m) {
+                  (void)py::enum_<Interpolation>(*m, "Interpolation", py::arithmetic())
+                    .value("DE_INTERPOLATION_LINEAR", Interpolation::kLinear)
+                    .value("DE_INTERPOLATION_QUADRATIC", Interpolation::kQuadratic)
+                    .export_values();
+                }));
+
+PYBIND_REGISTER(FlangerOperation, 1, ([](const py::module *m) {
+                  (void)py::class_<audio::FlangerOperation, TensorOperation, std::shared_ptr<audio::FlangerOperation>>(
+                    *m, "FlangerOperation")
+                    .def(py::init([](int32_t sample_rate, float delay, float depth, float regen, float width,
+                                     float speed, float phase, Modulation modulation, Interpolation interpolation) {
+                      auto flanger = std::make_shared<audio::FlangerOperation>(sample_rate, delay, depth, regen, width,
+                                                                               speed, phase, modulation, interpolation);
+                      THROW_IF_ERROR(flanger->ValidateParams());
+                      return flanger;
+                    }));
+                }));
+
 PYBIND_REGISTER(
   FrequencyMaskingOperation, 1, ([](const py::module *m) {
     (void)
@@ -291,12 +321,46 @@ PYBIND_REGISTER(
   MuLawDecodingOperation, 1, ([](const py::module *m) {
     (void)py::class_<audio::MuLawDecodingOperation, TensorOperation, std::shared_ptr<audio::MuLawDecodingOperation>>(
       *m, "MuLawDecodingOperation")
-      .def(py::init([](int quantization_channels) {
+      .def(py::init([](int32_t quantization_channels) {
         auto mu_law_decoding = std::make_shared<audio::MuLawDecodingOperation>(quantization_channels);
         THROW_IF_ERROR(mu_law_decoding->ValidateParams());
         return mu_law_decoding;
       }));
   }));
+
+PYBIND_REGISTER(
+  MuLawEncodingOperation, 1, ([](const py::module *m) {
+    (void)py::class_<audio::MuLawEncodingOperation, TensorOperation, std::shared_ptr<audio::MuLawEncodingOperation>>(
+      *m, "MuLawEncodingOperation")
+      .def(py::init([](int32_t quantization_channels) {
+        auto mu_law_encoding = std::make_shared<audio::MuLawEncodingOperation>(quantization_channels);
+        THROW_IF_ERROR(mu_law_encoding->ValidateParams());
+        return mu_law_encoding;
+      }));
+  }));
+
+PYBIND_REGISTER(OverdriveOperation, 1, ([](const py::module *m) {
+                  (void)
+                    py::class_<audio::OverdriveOperation, TensorOperation, std::shared_ptr<audio::OverdriveOperation>>(
+                      *m, "OverdriveOperation")
+                      .def(py::init([](float gain, float color) {
+                        auto overdrive = std::make_shared<audio::OverdriveOperation>(gain, color);
+                        THROW_IF_ERROR(overdrive->ValidateParams());
+                        return overdrive;
+                      }));
+                }));
+
+PYBIND_REGISTER(PhaserOperation, 1, ([](const py::module *m) {
+                  (void)py::class_<audio::PhaserOperation, TensorOperation, std::shared_ptr<audio::PhaserOperation>>(
+                    *m, "PhaserOperation")
+                    .def(py::init([](int32_t sample_rate, float gain_in, float gain_out, float delay_ms, float decay,
+                                     float mod_speed, bool sinusoidal) {
+                      auto phaser = std::make_shared<audio::PhaserOperation>(sample_rate, gain_in, gain_out, delay_ms,
+                                                                             decay, mod_speed, sinusoidal);
+                      THROW_IF_ERROR(phaser->ValidateParams());
+                      return phaser;
+                    }));
+                }));
 
 PYBIND_REGISTER(
   RiaaBiquadOperation, 1, ([](const py::module *m) {

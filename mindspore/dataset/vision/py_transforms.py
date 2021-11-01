@@ -30,7 +30,7 @@ from . import py_transforms_util as util
 from .c_transforms import parse_padding
 from .validators import check_prob, check_center_crop, check_five_crop, check_resize_interpolation, check_random_resize_crop, \
     check_normalize_py, check_normalizepad_py, check_random_crop, check_random_color_adjust, check_random_rotation, \
-    check_ten_crop, check_num_channels, check_pad, check_rgb_to_hsv, check_hsv_to_rgb, \
+    check_ten_crop, check_num_channels, check_pad, check_rgb_to_hsv, check_hsv_to_rgb, check_alpha, \
     check_random_perspective, check_random_erasing, check_cutout, check_linear_transform, check_random_affine, \
     check_mix_up, check_positive_degrees, check_uniform_augment_py, check_auto_contrast, check_rgb_to_bgr, \
     check_adjust_gamma
@@ -268,7 +268,7 @@ class Normalize(py_transforms.PyTensorOperation):
         TypeError: If the input is not numpy.ndarray.
         TypeError: If the dimension of input is not 3.
         NotImplementedError: If the dtype of input is a subdtype of np.integer.
-        ValueError: If the length of the mean and std are not equal.
+        ValueError: If the lengths of the mean and std are not equal.
         ValueError: If the length of the mean or std is neither equal to the channel length nor 1.
 
     Examples:
@@ -607,7 +607,7 @@ class RandomResizedCrop(py_transforms.PyTensorOperation):
 
 class CenterCrop(py_transforms.PyTensorOperation):
     """
-    Crop the central reigion of the input PIL Image with the given size.
+    Crop the central region of the input PIL Image with the given size.
 
     Args:
         size (Union[int, sequence]): The output size of the cropped image.
@@ -702,8 +702,8 @@ class RandomRotation(py_transforms.PyTensorOperation):
 
     Args:
         degrees (Union[int, float, sequence]): Range of random rotation degrees.
-            If degrees is a number, the range will be converted to (-degrees, degrees).
-            If degrees is a sequence of length 2, it should be in shape of (min, max).
+            If `degrees` is a number, the range will be converted to (-degrees, degrees).
+            If `degrees` is a sequence of length 2, it should be in shape of (min, max).
         resample (Inter, optional): An optional resampling filter (default=Inter.NEAREST).
             If the image is in mode of "1" or "P", it is set to Inter.NEAREST by default.
             It can be any of [Inter.NEAREST, Inter.ANTIALIAS, Inter.BILINEAR, Inter.BICUBIC].
@@ -807,6 +807,7 @@ class TenCrop(py_transforms.PyTensorOperation):
             otherwise horizontally (default=False).
 
     Examples:
+        >>> import numpy
         >>> from mindspore.dataset.transforms.py_transforms import Compose
         >>> transforms_list = Compose([py_vision.Decode(),
         ...                            py_vision.TenCrop(size=200),
@@ -1192,8 +1193,8 @@ class RandomAffine(py_transforms.PyTensorOperation):
 
     Args:
         degrees (Union[int, float, sequence]): Range of degrees to select from.
-            If degrees is a number, the range will be (-degrees, degrees).
-            If degrees is a sequence, it should be in shape of (min, max).
+            If `degrees` is a number, the range will be (-degrees, degrees).
+            If `degrees` is a sequence, it should be in shape of (min, max).
         translate (sequence, optional): Maximum absolute fraction sequence in shape of (tx, ty)
             for horizontal and vertical translations. The horizontal and vertical shifts are randomly
             selected in the range (-tx * width, tx * width) and (-ty * height, ty * height) respectively.
@@ -1223,11 +1224,11 @@ class RandomAffine(py_transforms.PyTensorOperation):
             Only supported with Pillow version > 5.0.0.
 
     Raises:
-        ValueError: If degrees is negative.
+        ValueError: If `degrees` is negative.
         ValueError: If translation is not between 0 and 1.
         ValueError: If scale is not positive.
         ValueError: If shear is a non positive number.
-        TypeError: If degrees is not a number or a sequence of length 2.
+        TypeError: If `degrees` is not a number or a sequence of length 2.
         TypeError: If translate is defined but not a sequence of length 2.
         TypeError: If scale is not a sequence of length 2.
         TypeError: If shear is not a sequence of length 2 or 4.
@@ -1479,6 +1480,42 @@ class RandomColor(py_transforms.PyTensorOperation):
         """
 
         return util.random_color(img, self.degrees)
+
+
+class RandomLighting:
+    """
+    Add AlexNet-style PCA-based noise to an image.
+
+    Args:
+        alpha (float, optional): Intensity of the image (default=0.05).
+
+    Examples:
+        >>> from mindspore.dataset.transforms.py_transforms import Compose
+        >>>
+        >>> transforms_list = Compose([py_vision.Decode(),
+        ...                            py_vision.RandomLighting(0.1),
+        ...                            py_vision.ToTensor()])
+        >>> # apply the transform to dataset through map function
+        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
+        ...                                                 input_columns="image")
+    """
+
+    @check_alpha
+    def __init__(self, alpha=0.05):
+        self.alpha = alpha
+
+    def __call__(self, img):
+        """
+        Call method.
+
+        Args:
+            img (PIL Image): Image to be added AlexNet-style PCA-based noise.
+
+        Returns:
+            PIL Image, image with noise added.
+        """
+
+        return util.random_lighting(img, self.alpha)
 
 
 class RandomSharpness(py_transforms.PyTensorOperation):

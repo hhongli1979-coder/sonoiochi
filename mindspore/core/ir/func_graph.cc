@@ -33,7 +33,9 @@ namespace mindspore {
 /*
  * Methods of Graph
  */
-FuncGraph::FuncGraph()
+FuncGraph::FuncGraph() : FuncGraph(std::make_shared<GraphDebugInfo>()) {}
+
+FuncGraph::FuncGraph(GraphDebugInfoPtr &&debug_info)
     : attrs_(),
       transforms_(),
       parameter_default_value_(),
@@ -46,13 +48,12 @@ FuncGraph::FuncGraph()
       is_generated_(false),
       is_bprop_(false),
       return_(nullptr),
-      manager_(std::weak_ptr<FuncGraphManager>()),
+      manager_(),
+      debug_info_(std::move(debug_info)),
       stub_(false),
-      stage_(-1) {
-  debug_info_ = std::make_shared<GraphDebugInfo>();
-  switch_input_ = std::make_shared<bool>(false);
-  switch_layer_input_ = std::make_shared<bool>(false);
-}
+      switch_input_(std::make_shared<bool>(false)),
+      switch_layer_input_(std::make_shared<bool>(false)),
+      stage_(-1) {}
 
 abstract::AbstractBasePtr FuncGraph::ToAbstract() {
   auto temp_context = abstract::AnalysisContext::DummyContext();
@@ -86,6 +87,13 @@ const std::vector<AnfNodePtr> FuncGraph::get_inputs() const {
 ParameterPtr FuncGraph::add_parameter() {
   FuncGraphPtr this_func_graph = shared_from_base<FuncGraph>();
   ParameterPtr p = std::make_shared<Parameter>(this_func_graph);
+  add_parameter(p);
+  return p;
+}
+
+ParameterPtr FuncGraph::add_parameter(NodeDebugInfoPtr &&debug_info) {
+  FuncGraphPtr this_func_graph = shared_from_base<FuncGraph>();
+  ParameterPtr p = std::make_shared<Parameter>(this_func_graph, std::move(debug_info));
   add_parameter(p);
   return p;
 }
@@ -150,8 +158,18 @@ ValuePtr FuncGraph::get_attr(const std::string &key) const {
   return iter == attrs_.cend() ? nullptr : iter->second;
 }
 
+CNodePtr FuncGraph::NewCNode(std::vector<AnfNodePtr> &&inputs) {
+  return std::make_shared<CNode>(std::move(inputs), shared_from_base<FuncGraph>());
+}
+
 CNodePtr FuncGraph::NewCNode(const std::vector<AnfNodePtr> &inputs) {
   return std::make_shared<CNode>(inputs, shared_from_base<FuncGraph>());
+}
+
+CNodePtr FuncGraph::NewCNodeInOrder(std::vector<AnfNodePtr> &&inputs) {
+  CNodePtr cnode = NewCNode(std::move(inputs));
+  order_.push_back(cnode);
+  return cnode;
 }
 
 CNodePtr FuncGraph::NewCNodeInOrder(const std::vector<AnfNodePtr> &inputs) {
@@ -714,12 +732,12 @@ static std::vector<AnfNodePtr> MakeInputNodes(const PrimitivePtr &primitive, con
 
 CNodePtr FuncGraph::NewCNode(const PrimitivePtr &primitive, const std::vector<AnfNodePtr> &inputs) {
   auto input_node_list = MakeInputNodes(primitive, inputs);
-  return NewCNode(input_node_list);
+  return NewCNode(std::move(input_node_list));
 }
 
 CNodePtr FuncGraph::NewCNodeInOrder(const PrimitivePtr &primitive, const std::vector<AnfNodePtr> &inputs) {
   auto input_node_list = MakeInputNodes(primitive, inputs);
-  return NewCNodeInOrder(input_node_list);
+  return NewCNodeInOrder(std::move(input_node_list));
 }
 
 ParameterPtr FuncGraph::add_weight(const tensor::MetaTensorPtr &meta_tensor) {

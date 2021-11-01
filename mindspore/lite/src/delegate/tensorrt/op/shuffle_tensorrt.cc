@@ -44,7 +44,8 @@ int ShuffleTensorRT::IsSupport(const schema::Primitive *primitive, const std::ve
       }
       break;
     }
-    case schema::PrimitiveType_Transpose: {
+    case schema::PrimitiveType_Transpose:
+    case schema::PrimitiveType_ExpandDims: {
       if (in_tensors.size() != INPUT_SIZE2) {
         MS_LOG(ERROR) << "PrimitiveType_Transpose Unsupported in_tensors size: " << in_tensors.size();
         return RET_ERROR;
@@ -131,6 +132,10 @@ int ShuffleTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
       ret = AddFlattenOp(shuffle_layer);
       break;
     }
+    case schema::PrimitiveType_ExpandDims: {
+      ret = AddExpandDimsOp(shuffle_layer);
+      break;
+    }
     default:
       MS_LOG(ERROR) << "Unsupported op type for " << op_name_;
       return RET_ERROR;
@@ -145,7 +150,7 @@ int ShuffleTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     MS_LOG(ERROR) << "output tensor create failed";
     return RET_ERROR;
   }
-  out_tensor->setName(out_tensors_[0].Name().c_str());
+  out_tensor->setName((op_name_ + "_output").c_str());
   MS_LOG(DEBUG) << "output " << GetTensorFormat(out_tensor, out_format_);
   this->AddInnerOutTensors(ITensorHelper{out_tensor, out_format_});
   return RET_OK;
@@ -232,9 +237,9 @@ int ShuffleTensorRT::AddTransposeOp(nvinfer1::IShuffleLayer *shuffle_layer) {
   }
   shuffle_layer->setFirstTranspose(perm);
   if (perm_ternsor.ElementNum() == DIMENSION_4D) {
-    if (out_format_ == Format::NHWC && perm.order[1] == 3 && perm.order[2] == 1 && perm.order[3] == 2) {
+    if (perm.order[1] == 3 && perm.order[2] == 1 && perm.order[3] == 2) {
       out_format_ = Format::NCHW;
-    } else if (out_format_ == Format::NCHW && perm.order[1] == 2 && perm.order[2] == 3 && perm.order[3] == 1) {
+    } else if (perm.order[1] == 2 && perm.order[2] == 3 && perm.order[3] == 1) {
       out_format_ = Format::NHWC;
     } else {
       MS_LOG(WARNING) << "input format and perm order is invalid: " << op_name_;
@@ -266,6 +271,28 @@ int ShuffleTensorRT::AddFlattenOp(nvinfer1::IShuffleLayer *shuffle_layer) {
   flatten_dims.d[0] = input_shape[0];
   flatten_dims.d[1] = std::accumulate(input_shape.begin() + 1, input_shape.end(), 1, std::multiplies<int>());
   shuffle_layer->setReshapeDimensions(flatten_dims);
+  return RET_OK;
+}
+
+int ShuffleTensorRT::AddExpandDimsOp(nvinfer1::IShuffleLayer *shuffle_layer) {
+  if (in_tensors_[1].DataType() != DataType::kNumberTypeInt32) {
+    MS_LOG(WARNING) << op_name_ << " axis tensor data type is " << static_cast<int>(in_tensors_[1].DataType());
+  }
+  auto axis_data = static_cast<const int *>(in_tensors_[1].Data().get());
+  int axis = axis_data[0];
+  auto input_dims = tensorrt_in_tensors_[0].trt_tensor_->getDimensions();
+  std::vector<int64_t> new_shape;
+  for (int i = 0; i < input_dims.nbDims; i++) {
+    if (axis == i) {
+      new_shape.push_back(1);
+    }
+    new_shape.push_back(input_dims.d[i]);
+  }
+  if (axis == -1) {
+    new_shape.push_back(1);
+  }
+  nvinfer1::Dims new_dims = ConvertCudaDims(new_shape);
+  shuffle_layer->setReshapeDimensions(new_dims);
   return RET_OK;
 }
 

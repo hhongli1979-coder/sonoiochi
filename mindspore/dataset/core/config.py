@@ -15,6 +15,12 @@
 """
 The configuration module provides various functions to set and get the supported
 configuration parameters, and read a configuration file.
+
+Common imported modules in corresponding API examples are as follows:
+
+.. code-block::
+
+    import mindspore.dataset as ds
 """
 import os
 import platform
@@ -126,7 +132,7 @@ def get_seed():
 
 def set_prefetch_size(size):
     """
-    Set the queue capacity of the thread in pipline.
+    Set the queue capacity of the thread in pipeline.
 
     Args:
         size (int): The length of the cache queue.
@@ -136,8 +142,8 @@ def set_prefetch_size(size):
 
     Note:
         Since total memory used for prefetch can grow very large with high number of workers,
-        when number of workers is greater than 4, the per worker prefetch size will be reduced.
-        The actual prefetch size at runtime per worker will be prefetchsize * (4 / num_parallel_workers).
+        when the number of workers is greater than 4, the per worker prefetch size will be reduced.
+        The actual prefetch size at runtime per-worker will be prefetchsize * (4 / num_parallel_workers).
 
     Examples:
         >>> # Set a new global configuration value for the prefetch size.
@@ -382,7 +388,7 @@ def __str__():
 
 def load(file):
     """
-    Load the project configuration form the file format.
+    Load the project configuration from the file format.
 
     Args:
         file (str): Path of the configuration file to be loaded.
@@ -455,9 +461,10 @@ def set_enable_shared_mem(enable):
     """
     if not isinstance(enable, bool):
         raise TypeError("enable must be of type bool.")
-    logger.warning("The shared memory is on, multiprocessing performance will be improved. "
-                   "Note: the required shared memory can't exceeds 80% of the available shared memory. "
-                   "You can reduce max_rowsize or reduce num_parallel_workers to reduce shared memory usage.")
+    if enable:
+        logger.warning("The shared memory is on, multiprocessing performance will be improved. "
+                       "Note: the required shared memory can't exceeds 80% of the available shared memory. "
+                       "You can reduce max_rowsize or reduce num_parallel_workers to reduce shared memory usage.")
     _config.set_enable_shared_mem(enable)
 
 
@@ -466,7 +473,7 @@ def set_sending_batches(batch_num):
     Set the default sending batches when training with sink_mode=True in Ascend device.
 
     Args:
-        batch_num (int): the total sending batches, when meet sending batch num, it will wait unless sending batches
+        batch_num (int): the total sending batches, when batch_num is set, it will wait unless sending batches
          increase, default is 0 which means will send all batches in dataset.
 
     Raises:
