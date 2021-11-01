@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+import platform
 import numpy as np
 import pytest
 
@@ -73,11 +74,11 @@ class PyFuncNet(nn.Cell):
     def __init__(self, fn, out_shapes, out_types,):
         super().__init__()
         self.func = Custom(fn, out_shapes, out_types, "pyfunc")
-        self.relu = P.ReLU()
+        self.square = P.Square()
 
     def construct(self, x1, x2):
         x = self.func(x1, x2)
-        return self.relu(x[0])
+        return self.square(x[0])
 
 
 def func_with_dtype(ms_dtype, np_dtype):
@@ -87,7 +88,7 @@ def func_with_dtype(ms_dtype, np_dtype):
     x2 = np.random.randint(-5, 5, size=shape).astype(np_dtype)
 
     expect = func_single_output(x1, x2)
-    expect = P.ReLU()(Tensor(expect))
+    expect = P.Square()(Tensor(expect))
 
     net = PyFuncNet(func_single_output, (shape,), (ms_dtype,))
     x = net(Tensor(x1), Tensor(x2))
@@ -111,16 +112,7 @@ def test_pyfunc_single_output():
     func_with_dtype(ms.int64, np.int64)
 
 
-@pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.env_onecard
 def test_pyfunc_multi_output():
-    """
-    Feature: test case for Custom op with func_type="pyfunc"
-    Description: the net runs on GPU while custom pyfunc operator on CPU; GRAPH_MODE; multiple output
-    Expectation: the result match with numpy result
-    """
-    context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
     shape = (40, 40)
     dtype = ms.float32
 
@@ -128,12 +120,42 @@ def test_pyfunc_multi_output():
     x1 = np.random.randint(-5, 5, size=shape).astype(np.float32)
     x2 = np.random.randint(-5, 5, size=shape).astype(np.float32)
     expect, _ = func_multi_output(x1, x2)
-    expect = P.ReLU()(Tensor(expect))
+    expect = P.Square()(Tensor(expect))
 
     net = PyFuncNet(func_multi_output, (shape, shape), (dtype, dtype))
     x = net(Tensor(x1), Tensor(x2))
 
     assert np.allclose(x.asnumpy(), expect.asnumpy())
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_pyfunc_multi_output_graph():
+    """
+    Feature: test case for Custom op with func_type="pyfunc"
+    Description: the net runs on GPU while custom pyfunc operator on CPU; GRAPH_MODE; multiple output
+    Expectation: the result match with numpy result
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
+    test_pyfunc_multi_output()
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_pyfunc_multi_output_graph_pynative():
+    """
+    Feature: test case for Custom op with func_type="pyfunc"
+    Description: the net runs on CPU; PYNATIVE_MODE; multiple output
+    Expectation: the result match with numpy result
+    """
+    sys = platform.system()
+    if sys == 'Windows':
+        pass
+    else:
+        context.set_context(mode=context.PYNATIVE_MODE, device_target='CPU')
+        test_pyfunc_multi_output()
 
 
 class PyFuncGraph(nn.Cell):
@@ -171,16 +193,7 @@ def test_pyfunc_no_output():
     assert np.allclose(net_output, expect)
 
 
-@pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.env_onecard
 def test_pyfunc_scalar():
-    """
-    Feature: test case for Custom op with func_type="pyfunc"
-    Description:  the net runs on GPU while custom pyfunc operator on CPU; GRAPH_MODE; scalar output
-    Expectation: the result match with numpy result
-    """
-    context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
     shape = ()
     ms_dtype = ms.int32
 
@@ -191,3 +204,33 @@ def test_pyfunc_scalar():
     net = PyFuncGraph(func_single_output, shape, ms_dtype)
     x = net(Tensor(x1), Tensor(x2))
     assert np.allclose(x.asnumpy(), expect)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_pyfunc_scalar_graph():
+    """
+    Feature: test case for Custom op with func_type="pyfunc"
+    Description:  the net runs on GPU while custom pyfunc operator on CPU; GRAPH_MODE; scalar output
+    Expectation: the result match with numpy result
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
+    test_pyfunc_scalar()
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_pyfunc_scalar_pynative():
+    """
+    Feature: test case for Custom op with func_type="pyfunc"
+    Description:  the net runs on CPU; PYNATIVE_MODE; scalar output
+    Expectation: the result match with numpy result
+    """
+    sys = platform.system()
+    if sys == 'Windows':
+        pass
+    else:
+        context.set_context(mode=context.PYNATIVE_MODE, device_target='CPU')
+        test_pyfunc_scalar()
