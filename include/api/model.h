@@ -84,6 +84,7 @@ class MS_API Model {
   /// \param[in] after CallBack after predict.
   ///
   /// \return Status.
+
   Status PredictWithPreprocess(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs,
                                const MSKernelCallBack &before = nullptr, const MSKernelCallBack &after = nullptr);
 

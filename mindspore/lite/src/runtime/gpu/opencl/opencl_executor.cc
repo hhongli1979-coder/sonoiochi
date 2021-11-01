@@ -23,6 +23,7 @@ namespace mindspore::lite::opencl {
 int OpenCLExecutor::Run(const std::vector<Tensor *> &inputs, const std::vector<Tensor *> &outputs,
                         const std::vector<kernel::LiteKernel *> &kernels, const KernelCallBack &before,
                         const KernelCallBack &after) {
+  std::cout << "---------- start run opencl backend -----------" << std::endl;
   if (before != nullptr && after != nullptr) {
     ocl_runtime_.GetInstance()->SetProfiling(true);
   }
@@ -67,6 +68,7 @@ int OpenCLExecutor::RunOrTune(const std::vector<Tensor *> &inputs, const std::ve
         }
       } else {
         ret = kernel->Execute();
+        op_kernel->PrintOutput();
         if (ret != RET_OK) {
           MS_LOG(ERROR) << "run kernel failed, name: " << kernel->name();
           return ret;
@@ -101,6 +103,7 @@ int OpenCLExecutor::Tune(kernel::OpenCLKernel *op_kernel) {
   auto ret = op_kernel->PreProcess();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "PreProcess kernel failed, name: " << op_kernel->name() << " in tuning";
+    std::cout << "PreProcess kernel failed, name: " << op_kernel->name() << " in tuning" << std::endl;
     return ret;
   }
   ret = op_kernel->Tune();

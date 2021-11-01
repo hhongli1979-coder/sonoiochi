@@ -234,11 +234,19 @@ int Scheduler::InitKernels(std::vector<kernel::LiteKernel *> dst_kernels) {
         return ret;
       }
     }
-#if GPU_OPENCL
+#ifdef GPU_OPENCL
     if (kernel->desc().arch == kernel::kGPU) {
+      std::cout << "init GPU kernel" << std::endl;
+      if(this->GetEnableGLSharingMem() == true ) {
+        if(kernel == dst_kernels.front() || kernel == dst_kernels.back() - 1) {
+          kernel->SetOpenGLSharingMem(true);
+          std::cout << "kernel SetOpenGLSharingMem = true" << std::endl;
+        }
+      }
       auto ret = reinterpret_cast<kernel::OpenCLSubGraph *>(kernel)->RunPass();
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "OpenCLSubGraph RunPass failed.";
+        std::cout << "OpenCLSubGraph RunPass failed.";
         return ret;
       }
     }
@@ -298,6 +306,7 @@ int Scheduler::ConstructSubGraphs(std::vector<kernel::LiteKernel *> *dst_kernels
 }
 
 int Scheduler::Schedule(std::vector<kernel::LiteKernel *> *dst_kernels) {
+  std::cout << "Schedule enable_sharing_mem_with_opengl_: " << this->enable_sharing_mem_with_opengl_ << std::endl;
   int check_input_ret = CheckInputParam(dst_kernels);
   if (check_input_ret != RET_OK) {
     MS_LOG(ERROR) << "CheckInputParam failed! ret: " << check_input_ret;
@@ -342,6 +351,7 @@ int Scheduler::Schedule(std::vector<kernel::LiteKernel *> *dst_kernels) {
     MS_LOG(ERROR) << "ConstructSubGraphs failed.";
     return ret;
   }
+  std::cout << "-------- ConstructSubGraphs successfully -------" << std::endl;
 
 #ifndef RUNTIME_PASS_CLIP
   RuntimePass(dst_kernels, src_tensors_);
@@ -352,19 +362,26 @@ int Scheduler::Schedule(std::vector<kernel::LiteKernel *> *dst_kernels) {
     MS_LOG(ERROR) << "InitKernels failed.";
     return ret;
   }
+  std::cout << "--------- print graph ------------" << std::endl;
 
   MS_LOG(DEBUG) << "schedule kernels success.";
+  std::cout << "dst_kernels size: " << dst_kernels->size() << std::endl;
   for (auto subgraph : *dst_kernels) {
-    MS_LOG(DEBUG) << "[subgraph] : " << subgraph->name() << ",  type:" << subgraph->subgraph_type();
+    MS_LOG(ERROR) << "[subgraph] : " << subgraph->name() << ",  type:" << subgraph->subgraph_type();
+    std::cout << "[subgraph] : " << subgraph->name() << ",  type:" << subgraph->subgraph_type() << std::endl;
     if (subgraph->desc().arch == kernel::KERNEL_ARCH::kDelegate) {
       continue;
     }
     std::vector<kernel ::LiteKernel *> kernel_list = reinterpret_cast<kernel::SubGraphKernel *>(subgraph)->nodes();
     for (auto kernel : kernel_list) {
-      MS_LOG(DEBUG) << "kernel: [" << kernel->name() << "] "
+      MS_LOG(ERROR) << "kernel: [" << kernel->name() << "] "
                     << "TypeId(" << kernel->desc().data_type << "); "
                     << "OpType(" << PrimitiveCurVersionTypeName(kernel->desc().type) << "); "
                     << "arch(" << kernel->desc().arch << ")";
+      std::cout << "kernel: [" << kernel->name() << "] "
+                    << "TypeId(" << kernel->desc().data_type << "); "
+                    << "OpType(" << PrimitiveCurVersionTypeName(kernel->desc().type) << "); "
+                    << "arch(" << kernel->desc().arch << ")" << std::endl;
     }
   }
   return RET_OK;
@@ -945,8 +962,10 @@ int Scheduler::FindGpuKernel(const std::vector<Tensor *> &in_tensors, const std:
                                                  kernel);
   if (ret == RET_OK) {
     MS_LOG(DEBUG) << "Get gpu op success: " << PrimitiveCurVersionTypeName(gpu_desc.type);
+    std::cout << "Get gpu op success: " << PrimitiveCurVersionTypeName(gpu_desc.type) << std::endl;
   } else {
     MS_LOG(DEBUG) << "Get gpu op failed, scheduler to cpu: " << PrimitiveCurVersionTypeName(gpu_desc.type);
+    std::cout << "Get gpu op failed, scheduler to cpu: " << PrimitiveCurVersionTypeName(gpu_desc.type) << std::endl;
   }
   return ret;
 }

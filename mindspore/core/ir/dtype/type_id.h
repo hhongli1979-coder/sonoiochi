@@ -82,6 +82,7 @@ enum TypeId : int {
   kNumberTypeComplex64,
   kNumberTypeComplex128,
   kNumberTypeInt4,
+  kNumberTypeGLInt,
   kNumberTypeEnd,
   //
   // Monad Types

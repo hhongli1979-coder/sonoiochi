@@ -28,6 +28,9 @@
 #include "src/common/common.h"
 #include "src/tensor.h"
 #include "nnacl/nnacl_common.h"
+#include "gl_define.h"
+#include "gl_memory_pool.h"
+#include "glcs_glsl_code.h"
 #ifdef ENABLE_ARM64
 #include <linux/perf_event.h>
 #include <sys/ioctl.h>
@@ -63,6 +66,66 @@ int Benchmark::GenerateInputData() {
     }
   }
   return RET_OK;
+}
+
+void PrintImage2DData(float *data, int w, int h) {
+  for (int i = 0; i < h; i++) {
+    for (int j = 0; j < w; j++) {
+      for (int k = 0; k < 4; k++) {
+        std::cout << data[8 * i + 8 * j + k] << " ";
+      }
+      std::cout << "    ";
+    }
+    std::cout << std::endl;
+  }
+  std::cout << "data print finish!" << std::endl;
+}
+
+int Benchmark::GenerateInputGLTexture() {
+  std::cout << "**************** OpenGL Program Start ****************" << std::endl;
+
+  mindspore::OpenGL::OpenGLRuntime glRuntime;
+  auto status = glRuntime.Init();
+  if(status == false)
+    std::cout << "glRuntime Init failed" << std::endl;
+  else
+    std::cout << "glRuntime Init successfully" << std::endl;
+  std::cout << "ms_inputs_ size: " << ms_inputs_.size() << std::endl;
+  for (auto tensor : ms_inputs_) {
+    MS_ASSERT(tensor != nullptr);
+    auto input_data = tensor->MutableData();
+    if (input_data == nullptr) {
+      std::cout << "MallocData for inTensor failed" << std::endl;
+      return RET_ERROR;
+    }
+    float glInput1[256];
+    for (int i = 0; i < 256; i++) {
+      glInput1[i] = 123;
+    }
+    mindspore::OpenGL::GLMemeoryPool glMemPool;
+    auto imageID1 = glMemPool.CopyHostToDeviceTexture(glInput1, 8, 8, 4);
+    std::cout << imageID1 << std::endl;
+    if(imageID1 != 0){
+      tensor->set_data(&imageID1);
+    }
+    else{
+      std::cout << "glMemPool CopyHostToDeviceTexture failed" << std::endl;
+    }
+    float *hostptr = (float *)glMemPool.CopyDeviceTextureToHost(imageID1);
+    PrintImage2DData(hostptr, 8, 8);
+  }
+  return RET_OK;
+}
+
+int Benchmark::LoadInputGLTexture() {
+    auto status = Benchmark::GenerateInputGLTexture();
+    if (status != 0) {
+      std::cerr << "Generate input GLTexture error " << status << std::endl;
+      MS_LOG(ERROR) << "Generate input GLTexture error " << status;
+      return status;
+    }
+    std::cout << "Generate input GLTexture successfully" << std::endl;
+    return status;
 }
 
 int Benchmark::ReadInputFile() {
@@ -164,6 +227,10 @@ void Benchmark::InitContext(const std::shared_ptr<Context> &context) {
   if (flags_->device_ == "GPU") {
     DeviceContext gpu_device_ctx{DT_GPU, {false}};
     gpu_device_ctx.device_info_.gpu_device_info_.enable_float16_ = flags_->enable_fp16_;
+    if(flags_->enable_gl_texture_){
+      gpu_device_ctx.device_info_.gpu_device_info_.enable_sharing_mem_with_opengl_ = true;
+      std::cout << "gpu_device_ctx.device_info_.gpu_device_info_.enable_sharing_mem_with_opengl_: " << gpu_device_ctx.device_info_.gpu_device_info_.enable_sharing_mem_with_opengl_ << std::endl;
+    }
     context->device_list_.push_back(gpu_device_ctx);
   }
 
@@ -282,7 +349,9 @@ int Benchmark::MarkPerformance() {
       std::cerr << "Inference error " << status << std::endl;
       return status;
     }
+    std::cout << "---------- Run Graph successfully ------------" << std::endl;
   }
+  std::cout << "Running warm up loops successfully" << std::endl;
 
   MS_LOG(INFO) << "Running benchmark loops...";
   std::cout << "Running benchmark loops..." << std::endl;
@@ -496,13 +565,26 @@ int Benchmark::RunBenchmark() {
 
   // Load input
   MS_LOG(INFO) << "start generate input data";
-  auto status = LoadInput();
-  if (status != 0) {
-    MS_LOG(ERROR) << "Generate input data error";
-    return status;
+  if(flags_->enable_gl_texture_ == true) {
+    std::cout << "---------------------- start LoadInputGLTexture -------------------------------" << std::endl;
+    auto status = LoadInputGLTexture();
+    if (status != 0) {
+      MS_LOG(ERROR) << "Generate input GLTexture error";
+      return status;
+    }
+    std::cout << "--------------- load GLTexture successfully -----------------------" << std::endl;
+  } else{
+    auto status = LoadInput();
+    if (status != 0) {
+      MS_LOG(ERROR) << "Generate input data error";
+      return status;
+    }
   }
+
+
+
   if (!flags_->benchmark_data_file_.empty()) {
-    status = MarkAccuracy();
+    auto status = MarkAccuracy();
     for (auto &data : benchmark_data_) {
       data.second->shape.clear();
       data.second->data.clear();
@@ -516,7 +598,7 @@ int Benchmark::RunBenchmark() {
       return status;
     }
   } else {
-    status = MarkPerformance();
+    auto status = MarkPerformance();
     if (status != 0) {
       MS_LOG(ERROR) << "Run MarkPerformance error: " << status;
       std::cout << "Run MarkPerformance error: " << status << std::endl;

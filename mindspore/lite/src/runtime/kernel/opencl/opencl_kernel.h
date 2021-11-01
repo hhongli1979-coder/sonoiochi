@@ -49,6 +49,11 @@ struct OpenCLToFormatParameter {
   lite::opencl::MemType out_mem_type{lite::opencl::MemType::IMG};
 };
 
+struct OpenGLTexture2DToOpenCLParameter {
+  OpParameter op_parameter{};
+  lite::opencl::MemType out_mem_type{lite::opencl::MemType::IMG};
+};
+
 template <typename SrcT, typename DstT>
 void Broadcast2GpuShape(DstT *dst, const SrcT *src, int src_num) {
   MS_ASSERT(dst);

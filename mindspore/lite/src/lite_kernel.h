@@ -329,6 +329,10 @@ class LiteKernel {
 
   Kernel *kernel() { return kernel_.get(); }
 
+  void SetOpenGLSharingMem(bool enable) { enable_sharing_mem_with_opengl_ = enable; }
+
+  bool GetOpenGLSharingMem() { return enable_sharing_mem_with_opengl_; }
+
  protected:
   std::shared_ptr<Kernel> kernel_ = nullptr;
   KernelKey desc_;
@@ -340,6 +344,7 @@ class LiteKernel {
   bool is_model_output_ = false;
   SubGraphType subgraph_type_ = kNotSubGraph;
   const lite::InnerContext *context_ = nullptr;
+  bool enable_sharing_mem_with_opengl_ = false;
 };
 
 typedef InnerKernel *(*KernelCreator)(const std::vector<lite::Tensor *> &inputs,

@@ -509,6 +509,7 @@ int LiteSession::CompileGraph(Model *model) {
     is_running_.store(false);
     return ret;
   }
+  std::cout << "schedule check success: " << ret << std::endl;
 
   ret = ConvertTensors(model);
   if (ret != RET_OK) {
@@ -516,19 +517,24 @@ int LiteSession::CompileGraph(Model *model) {
     is_running_.store(false);
     return ret;
   }
+  std::cout << "ConvertTensors successful" << std::endl;
+
   InitGraphInputTensors(model);
   InitGraphOutputTensors(model);
 
   // scheduler kernels
   Scheduler scheduler(context_, ms_context_, model, &tensors_, inputs_, outputs_, is_train_session_, &is_infershape_,
-                      &is_control_flow_, execution_plan_, delegate_, delegate_device_type_);
+                      &is_control_flow_, execution_plan_, delegate_, delegate_device_type_, context_->IsSharingMemoryWithGLEnabled());
   scheduler.SetupSchedulerCb(std::move(sched_cb_));
+  std::cout << "------- start schedule kernel -------" << std::endl;
   ret = scheduler.Schedule(&kernels_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Schedule kernels failed: " << ret;
     is_running_.store(false);
     return ret;
   }
+  std::cout << "Schedule kernels success: " << ret << std::endl;
+
   InitGraphInOutTensorsMap(model);
 
   ret = PrepareKernels(model);
@@ -537,6 +543,7 @@ int LiteSession::CompileGraph(Model *model) {
     is_running_.store(false);
     return ret;
   }
+  std::cout << "PrepareKernels success: " << ret << std::endl;
 
   if (is_train_session_) {
     is_running_.store(false);
@@ -549,6 +556,7 @@ int LiteSession::CompileGraph(Model *model) {
     is_running_.store(false);
     return ret;
   }
+  std::cout << "InitExecutor success: " << ret << std::endl;
 
   FreePackOpWeight(kernels_);
 
@@ -558,6 +566,7 @@ int LiteSession::CompileGraph(Model *model) {
     is_running_.store(false);
     return ret;
   }
+  std::cout << "Runtime allocator success: " << ret << std::endl;
 
   is_running_.store(false);
   return RET_OK;
@@ -655,6 +664,7 @@ int LiteSession::PrepareKernels(const Model *model) {
     auto ret = kernel->Prepare();
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "Prepare kernel " << kernel->name() << " failed: " << ret;
+      std::cout << "Prepare kernel " << kernel->name() << " failed: " << ret << std::endl;
       return ret;
     }
   }
@@ -672,8 +682,10 @@ int LiteSession::RunGraph(const KernelCallBack &before, const KernelCallBack &af
   STATUS ret = CheckTensorsInvalid(inputs_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "CheckInputs failed.";
+    std::cout << "CheckInputs failed." << std::endl;
     return ret;
   }
+  std::cout << "CheckTensors successful" << std::endl;
   MS_ASSERT(this->context_ != nullptr);
   if (before == nullptr && after == nullptr) {
     ret = executor_->Run(this->inputs_, this->outputs_, this->kernels_);
@@ -682,6 +694,7 @@ int LiteSession::RunGraph(const KernelCallBack &before, const KernelCallBack &af
   }
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "RunGraph failed : " << ret;
+    std::cout << "RunGraph failed : " << ret << std::endl;
   }
   is_running_.store(false);
   return ret;
@@ -1186,6 +1199,7 @@ int LiteSession::RuntimeAllocatorInit() {
   auto ret = RuntimeAllocatorSetData();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "using optimize allocator failed.";
+    std::cout << "using optimize allocator failed." << std::endl;
     return ret;
   }
   return RET_OK;
@@ -1231,11 +1245,17 @@ int LiteSession::InitGPURuntime() {
     auto gpu_device_info = this->context_->GetGpuInfo();
     auto opencl_runtime = opencl_runtime_wrapper_->GetInstance();
     opencl_runtime->SetFp16Enable(gpu_device_info.enable_float16_);
+#ifdef ENABLE_OPENGL_TEXTURE
+    opencl_runtime->SetGLMemEnable(gpu_device_info.enable_sharing_mem_with_opengl_);
+#endif
     if (opencl_runtime->Init() != RET_OK) {
       this->context_->device_list_ = {{DT_CPU, {gpu_device_info.enable_float16_, MID_CPU}}};
       MS_LOG(WARNING) << "Init OpenCL runtime failed, change to CPU mode.";
     } else {
       MS_LOG(INFO) << "Init OpenCL runtime success.";
+    }
+    if (this->context_->IsSharingMemoryWithGLEnabled()) {
+      MS_LOG(INFO) << "Sharing Memory with OpenGL is enabled";
     }
 
     /* check chip support shared memory */

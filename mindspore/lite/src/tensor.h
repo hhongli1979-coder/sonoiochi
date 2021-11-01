@@ -58,6 +58,7 @@ class Tensor : public mindspore::tensor::MSTensor {
     VAR,           // activation tensor
     GRAPH_INPUT,
     GRAPH_OUTPUT,
+    GL_TEXTURE,
   };
   Tensor() = default;
 
