@@ -26,7 +26,6 @@
 
 #include "load_mindir/load_model.h"
 #include "load_mindir/anf_model_parser.h"
-#include "proto/mind_ir.pb.h"
 #include "utils/crypto.h"
 
 using std::string;
@@ -210,6 +209,52 @@ std::vector<std::shared_ptr<FuncGraph>> LoadMindIRs(std::vector<std::string> fil
   return funcgraph_vec;
 }
 
+bool LoadGraphParameter(const string &mindir_path, mind_ir::ModelProto *const origin_model,
+                        const unsigned char *dec_key, const size_t key_len, const std::string &dec_mode) {
+  vector<string> files;
+  if (endsWith(mindir_path, "_graph.mindir") && origin_model->graph().parameter_size() == 0) {
+    if (mindir_path.length() < strlen("graph.mindir")) {
+      MS_LOG(ERROR) << "The abs_path_buff length is less than 'graph.mindir'.";
+      return false;
+    }
+    int path_len = SizeToInt(mindir_path.length() - strlen("graph.mindir"));
+    string var_path = mindir_path.substr(0, path_len);
+    var_path += "variables";
+    std::ifstream ifs(var_path);
+    if (ifs.good()) {
+      MS_LOG(DEBUG) << "MindIR file has variables path, load parameter into graph.";
+      get_all_files(var_path, &files);
+    } else {
+      MS_LOG(ERROR) << "Load graph's variable folder failed, please check the correctness of variable folder.";
+      return false;
+    }
+
+    size_t file_size = files.size();
+    mind_ir::GraphProto *mod_graph = origin_model->mutable_graph();
+    for (size_t file_index = 0; file_index < file_size; file_index++) {
+      mind_ir::GraphProto param_graph;
+      if (!ParseGraphProto(&param_graph, files[file_index], dec_key, key_len, dec_mode)) {
+        return false;
+      }
+
+      if (param_graph.parameter_size() < 0 || param_graph.parameter_size() > INT_MAX) {
+        MS_LOG(ERROR) << "param_graph.parameter_size() is : " << param_graph.parameter_size();
+        return false;
+      }
+      for (int param_index = 0; param_index < param_graph.parameter_size(); param_index++) {
+        mind_ir::TensorProto *param_proto = mod_graph->add_parameter();
+        param_proto->set_name(param_graph.parameter(param_index).name());
+        param_proto->set_data_type(param_graph.parameter(param_index).data_type());
+        param_proto->set_raw_data(param_graph.parameter(param_index).raw_data());
+        for (const auto &dim : param_graph.parameter(param_index).dims()) {
+          param_proto->add_dims(dim);
+        }
+      }
+    }
+  }
+  return true;
+}
+
 std::shared_ptr<FuncGraph> LoadMindIR(const std::string &file_name, bool is_lite, const unsigned char *dec_key,
                                       const size_t key_len, const std::string &dec_mode, bool inc_load) {
   if (file_name.length() > PATH_MAX) {
@@ -217,7 +262,6 @@ std::shared_ptr<FuncGraph> LoadMindIR(const std::string &file_name, bool is_lite
     return nullptr;
   }
   char abs_path_buff[PATH_MAX];
-  vector<string> files;
 
 #ifdef _WIN32
   _fullpath(abs_path_buff, file_name.c_str(), PATH_MAX);
@@ -232,54 +276,17 @@ std::shared_ptr<FuncGraph> LoadMindIR(const std::string &file_name, bool is_lite
     return nullptr;
   }
   // Load parameter into graph
-  if (endsWith(std::string(abs_path_buff), "_graph.mindir") && origin_model.graph().parameter_size() == 0) {
-    if (strlen(abs_path_buff) < strlen("graph.mindir")) {
-      MS_LOG(ERROR) << "The abs_path_buff length is less than 'graph.mindir'.";
-      return nullptr;
-    }
-    int path_len = SizeToInt(strlen(abs_path_buff) - strlen("graph.mindir"));
-    string var_path = std::string(abs_path_buff).substr(0, path_len);
-    var_path += "variables";
-    std::ifstream ifs(var_path);
-    if (ifs.good()) {
-      MS_LOG(DEBUG) << "MindIR file has variables path, load parameter into graph.";
-      get_all_files(var_path, &files);
-    } else {
-      MS_LOG(ERROR) << "Load graph's variable folder failed, please check the correctness of variable folder.";
-      return nullptr;
-    }
-
-    size_t file_size = files.size();
-    mind_ir::GraphProto *mod_graph = origin_model.mutable_graph();
-    for (size_t file_index = 0; file_index < file_size; file_index++) {
-      mind_ir::GraphProto param_graph;
-      if (!ParseGraphProto(&param_graph, files[file_index], dec_key, key_len, dec_mode)) {
-        return nullptr;
-      }
-
-      if (param_graph.parameter_size() < 0 || param_graph.parameter_size() > INT_MAX) {
-        MS_LOG(ERROR) << "param_graph.parameter_size() is : " << param_graph.parameter_size();
-        return nullptr;
-      }
-      for (int param_index = 0; param_index < param_graph.parameter_size(); param_index++) {
-        mind_ir::TensorProto *param_proto = mod_graph->add_parameter();
-        param_proto->set_name(param_graph.parameter(param_index).name());
-        param_proto->set_data_type(param_graph.parameter(param_index).data_type());
-        param_proto->set_raw_data(param_graph.parameter(param_index).raw_data());
-        for (const auto &dim : param_graph.parameter(param_index).dims()) {
-          param_proto->add_dims(dim);
-        }
-      }
-    }
+  auto mindir_path = std::string(abs_path_buff);
+  if (!LoadGraphParameter(mindir_path, &origin_model, dec_key, key_len, dec_mode)) {
+    return nullptr;
   }
-
   MSANFModelParser model_parser;
 
-  auto mindir_path = std::string(abs_path_buff);
   model_parser.SetMindIRPath(mindir_path.substr(0, mindir_path.rfind("/")));
   model_parser.SetMindIRDecKey(dec_key);
   model_parser.SetMindIRKeySize(key_len);
   model_parser.SetMindIRDecMode(dec_mode);
+  model_parser.SetNeedRenormalize(true);
 
   if (!inc_load) {
     MSANFModelParser::LoadTensorMapClear();
@@ -289,6 +296,44 @@ std::shared_ptr<FuncGraph> LoadMindIR(const std::string &file_name, bool is_lite
   if (is_lite) {
     model_parser.SetLite();
   }
+  FuncGraphPtr dstgraph_ptr = model_parser.Parse(origin_model);
+  return dstgraph_ptr;
+}
+
+std::shared_ptr<FuncGraph> LoadCompileCache(const std::string &file_name) {
+  if (file_name.length() > PATH_MAX) {
+    MS_LOG(ERROR) << "The length of the file name exceeds the limit.";
+    return nullptr;
+  }
+  char abs_path_buff[PATH_MAX];
+
+#ifdef _WIN32
+  _fullpath(abs_path_buff, file_name.c_str(), PATH_MAX);
+#else
+  if (!realpath(file_name.c_str(), abs_path_buff)) {
+    MS_LOG(ERROR) << "Load MindIR get absolute path failed";
+  }
+#endif
+  // Read graph
+  mind_ir::ModelProto origin_model;
+  if (!ParseModelProto(&origin_model, std::string(abs_path_buff), nullptr, 0, std::string("AES-GCM"))) {
+    return nullptr;
+  }
+  // Load parameter into graph
+  auto mindir_path = std::string(abs_path_buff);
+  if (!LoadGraphParameter(mindir_path, &origin_model)) {
+    return nullptr;
+  }
+
+  MSANFModelParser model_parser;
+
+  model_parser.SetMindIRPath(mindir_path.substr(0, mindir_path.rfind("/")));
+  model_parser.SetMindIRDecKey(nullptr);
+  model_parser.SetMindIRKeySize(0);
+  model_parser.SetMindIRDecMode(std::string("AES-GCM"));
+  model_parser.SetNeedRenormalize(false);
+  MSANFModelParser::LoadTensorMapClear();
+
   FuncGraphPtr dstgraph_ptr = model_parser.Parse(origin_model);
   return dstgraph_ptr;
 }
