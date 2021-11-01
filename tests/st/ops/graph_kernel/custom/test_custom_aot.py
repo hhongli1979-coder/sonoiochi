@@ -111,9 +111,9 @@ add_cpu_info = CustomRegOp() \
 @ pytest.mark.level0
 @ pytest.mark.platform_x86_cpu
 @ pytest.mark.env_onecard
-def test_aot_single_output_cpu():
+def test_aot_single_output_cpu_graph():
     """
-    Feature: custom aot operator, multiple inputs, single output, CPU
+    Feature: custom aot operator, multiple inputs, single output, CPU, GRAPH_MODE
     Description: pre-compile xxx.cc to xxx.so, custom operator launches xxx.so
     Expectation: nn result matches numpy result
     """
@@ -123,6 +123,23 @@ def test_aot_single_output_cpu():
     else:
         context.set_context(mode=context.GRAPH_MODE, device_target='CPU')
         aot_single_output(get_file_path_cpu, "add.cc", "add.so", add_cpu_info)
+
+
+@ pytest.mark.level0
+@ pytest.mark.platform_x86_cpu
+@ pytest.mark.env_onecard
+def test_aot_single_output_cpu_pynative():
+    """
+    Feature: custom aot operator, multiple inputs, single output, CPU, PYNATIVE_MODE
+    Description: pre-compile xxx.cc to xxx.so, custom operator launches xxx.so
+    Expectation: nn result matches numpy result
+    """
+    sys = platform.system()
+    if sys == 'Windows':
+        pass
+    else:
+        context.set_context(mode=context.PYNATIVE_MODE, device_target='CPU')
+        aot_single_output(get_file_path_cpu, "add.cc", "add_pynative.so", add_cpu_info)
 
 
 reorganize_gpu_info = CustomRegOp() \
@@ -345,24 +362,15 @@ multioutput_bprop_gpu_info = CustomRegOp() \
     .get_op_info()
 
 
-@ pytest.mark.level0
-@ pytest.mark.env_onecard
-@ pytest.mark.platform_x86_gpu_training
-def test_add_mul_div_bprop():
-    """
-    Feature: custom aot operator, bprop(Cell), multiple outputs, GPU
-    Description: pre-compile xxx.cu to xxx.so, custom operator launches xxx.so
-    Expectation: nn result matches numpy result
-    """
-    context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
+def test_add_mul_div_bprop(source, execf):
     x = np.array([1.0, 4.0, 9.0]).astype(np.float32)
     y = np.array([1.0, 1.0, 1.0]).astype(np.float32)
     sens = np.array([1.0, 1.0, 1.0]).astype(np.float32)
     expect_dx = np.array([5.0, 17.0, 37.0]).astype(np.float32)
     expect_dy = np.array([-1.0, -16.0, -81.0]).astype(np.float32)
 
-    cmd_bprop, func_path_bprop = get_file_path_gpu("add_mul_div_bprop.cu", "add_mul_div_bprop.so")
-    check_exec_file(cmd_bprop, func_path_bprop, "add_mul_div_bprop.cu", "add_mul_div_bprop.so")
+    cmd_bprop, func_path_bprop = get_file_path_gpu(source, execf)
+    check_exec_file(cmd_bprop, func_path_bprop, source, execf)
     try:
         aot_bprop = Custom(func_path_bprop+":CustomAddMulDivBprop",
                            ([3], [3]), (mstype.float32, mstype.float32), "aot", reg_info=multioutput_bprop_gpu_info)
@@ -394,3 +402,29 @@ def test_add_mul_div_bprop():
     dy_np = dy.asnumpy()
     assert np.allclose(expect_dx, dx_np, 0.0001, 0.0001)
     assert np.allclose(expect_dy, dy_np, 0.0001, 0.0001)
+
+
+@ pytest.mark.level0
+@ pytest.mark.env_onecard
+@ pytest.mark.platform_x86_gpu_training
+def test_add_mul_div_bprop_graph():
+    """
+    Feature: custom aot operator, bprop(Cell), multiple outputs, GPU, GRAPH_MODE
+    Description: pre-compile xxx.cu to xxx.so, custom operator launches xxx.so
+    Expectation: nn result matches numpy result
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
+    test_add_mul_div_bprop("add_mul_div_bprop.cu", "add_mul_div_bprop.so")
+
+
+@ pytest.mark.level0
+@ pytest.mark.env_onecard
+@ pytest.mark.platform_x86_gpu_training
+def test_add_mul_div_bprop_pynative():
+    """
+    Feature: custom aot operator, bprop(Cell), multiple outputs, GPU, PYNATIVE_MODE
+    Description: pre-compile xxx.cu to xxx.so, custom operator launches xxx.so
+    Expectation: nn result matches numpy result
+    """
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
+    test_add_mul_div_bprop("add_mul_div_bprop.cu", "add_mul_div_bprop_pynative.so")
