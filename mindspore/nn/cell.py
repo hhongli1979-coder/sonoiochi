@@ -38,6 +38,7 @@ from ..ops.primitive import Primitive
 from ..parallel._tensor import _load_tensor_by_layout
 
 
+
 class Cell(Cell_):
     """
     Base class for all neural networks.
