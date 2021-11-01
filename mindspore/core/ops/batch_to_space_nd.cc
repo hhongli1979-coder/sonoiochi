@@ -26,7 +26,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::ShapePtr BatchToSpaceNDInferShape(const PrimitivePtr &primitive,
+                                            const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
@@ -53,12 +54,14 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   return std::make_shared<abstract::Shape>(out_shape);
 }
 
-TypePtr InferType(const std::vector<AbstractBasePtr> &input_args) {
+TypePtr BatchToSpaceNDInferType(const std::vector<AbstractBasePtr> &input_args) {
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  auto infer_type = input_args[0]->BuildType();
-  return infer_type;
+  std::map<std::string, TypePtr> types;
+  (void)types.emplace("x", input_args[kInputIndex0]->BuildType());
+  // check_scalar_or_tensor_types_same
+  return CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types, "BatchToSpaceND");
 }
 }  // namespace
 
@@ -100,10 +103,16 @@ void BatchToSpaceND::Init(const std::vector<int64_t> block_shape, const std::vec
   this->set_crops(crops);
   this->set_block_shape(block_shape);
 }
+
 AbstractBasePtr BatchToSpaceNDInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                     const std::vector<AbstractBasePtr> &input_args) {
-  return std::make_shared<abstract::AbstractTensor>(InferType(input_args), InferShape(primitive, input_args)->shape());
+  MS_EXCEPTION_IF_NULL(primitive);
+  const int64_t input_num = 1;
+  CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, input_num, primitive->name());
+  auto infer_type = BatchToSpaceNDInferType(input_args);
+  auto infer_shape = BatchToSpaceNDInferShape(primitive, input_args);
+  return std::make_shared<abstract::AbstractTensor>(infer_type, infer_shape);
 }
-REGISTER_PRIMITIVE_C(kNameBatchToSpaceND, BatchToSpaceND);
+REGISTER_PRIMITIVE_EVAL_IMPL(BatchToSpaceND, prim::kPrimBatchToSpaceND, BatchToSpaceNDInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
