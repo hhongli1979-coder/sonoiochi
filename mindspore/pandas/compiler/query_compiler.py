@@ -13,4 +13,4 @@ class QueryCompiler:
         map_func = ff.sum_count()
         reduce_func = ff.reduce_mean()
         frame = input_dataframe.backend_frame.map_reduce(map_func, reduce_func)
-        return mpd.DataFrame(backend_frame=frame)
+        return mpd.Series(backend_frame=frame)

@@ -18,4 +18,5 @@ class DataFrame(object):
             for part in row_parts:
                 print('coord = ', part.coord)
                 print(part.data)
+                print('frame type = ', type(part.data))
         return self.backend_frame.to_pandas().__repr__()
