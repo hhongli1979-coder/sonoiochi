@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_OPS_ADDCIV_H_
-#define MINDSPORE_CORE_OPS_ADDCIV_H_
+#ifndef MINDSPORE_CORE_OPS_ADDCDIV_H_
+#define MINDSPORE_CORE_OPS_ADDCDIV_H_
 #include <vector>
 #include <memory>
 
