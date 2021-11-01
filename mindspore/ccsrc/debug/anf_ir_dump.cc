@@ -368,7 +368,7 @@ void DumpCNodeAttrs(const CNodePtr &op, const std::shared_ptr<SubGraphIRInfo> &g
 }
 
 void DumpCNodePrimalAttrs(const CNodePtr &op, const std::shared_ptr<SubGraphIRInfo> &gsub) {
-  if (op == nullptr || gsub == nullptr) {
+  /*if (op == nullptr || gsub == nullptr) {
     return;
   }
   if (op->primal_attrs().empty()) {
@@ -378,7 +378,7 @@ void DumpCNodePrimalAttrs(const CNodePtr &op, const std::shared_ptr<SubGraphIRIn
   auto primal_attrs = op->primal_attrs();
   gsub->buffer << " cnode_primal_attrs: {";
   DumpAttrs(primal_attrs, gsub);
-  gsub->buffer << "}";
+  gsub->buffer << "}";*/
   gsub->buffer << std::endl;
 }
 
@@ -429,10 +429,10 @@ void DumpCNode(const CNodePtr &nd, const FuncGraphPtr &sub_graph, OrderedMap<Anf
   DumpOperands(nd, para_map, gsub);
 
   // print operator attrs
-  DumpOperateAttrs(op, gsub);
+  //DumpOperateAttrs(op, gsub);
 
   // print cnode attrs
-  DumpCNodeAttrs(nd, gsub);
+  //DumpCNodeAttrs(nd, gsub);
 
   // print cnode primal attrs
   DumpCNodePrimalAttrs(nd, gsub);
@@ -446,6 +446,7 @@ void DumpCNode(const CNodePtr &nd, const FuncGraphPtr &sub_graph, OrderedMap<Anf
   // print kernel info
   DumpKernelInfo(nd, gsub);
 
+  /*
   if (dump_full_name) {
     gsub->buffer << "      : (" << nd->fullname_with_scope() << ")" << std::endl;
   }
@@ -476,7 +477,7 @@ void DumpCNode(const CNodePtr &nd, const FuncGraphPtr &sub_graph, OrderedMap<Anf
     for (auto &trace : traces) {
       gsub->buffer << "      # " << trace;
     }
-  }
+  }*/
 }
 
 void DumpIRInSubgraph(const std::vector<AnfNodePtr> &nodes, OrderedMap<AnfNodePtr, int32_t> *para_map,
