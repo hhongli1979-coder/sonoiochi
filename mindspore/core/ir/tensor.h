@@ -401,40 +401,6 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \param[in] dtype The input cast dtype.
   void set_cast_dtype(TypePtr dtype = nullptr) { cast_dtype_ = dtype; }
 
-  /// \brief Used cache_enable to update the tensor from the cache to the host.
-  ///
-  /// \return True if caching is enabled, otherwise false.
-  bool cache_enable() const { return cache_enable_; }
-
-  /// \brief Set cache_enable.
-  ///
-  /// \param[in] cache_enable Whether to enable caching.
-  void set_cache_enable(bool cache_enable = true) { cache_enable_ = cache_enable; }
-
-  /// \brief Get the pointer of hashmap tensor.
-  ///
-  /// \return The pointer of hashmap tensor.
-  std::shared_ptr<Tensor> hashmap_tensor_ptr() const { return hashmap_tensor_ptr_; }
-
-  /// \brief Set the pointer of hashmap tensor.
-  ///
-  /// \param[in] hashmap_tensor_ptr The input pointer of hashmap tensor.
-  void set_hashmap_tensor_ptr(std::shared_ptr<Tensor> hashmap_tensor_ptr = nullptr) {
-    hashmap_tensor_ptr_ = hashmap_tensor_ptr;
-  }
-
-  /// \brief Get the pointer of cache tensor.
-  ///
-  /// \return The pointer of cache tensor.
-  std::shared_ptr<Tensor> cache_tensor_ptr() const { return cache_tensor_ptr_; }
-
-  /// \brief Set the pointer of cache tensor.
-  ///
-  /// \param[in] cache_tensor_ptr The input pointer of cache tensor.
-  void set_cache_tensor_ptr(std::shared_ptr<Tensor> cache_tensor_ptr = nullptr) {
-    cache_tensor_ptr_ = cache_tensor_ptr;
-  }
-
   /// \brief Set whether the event needs to wait.
   ///
   /// \param[in] need_wait Whether the event needs to wait.
@@ -538,9 +504,6 @@ class MS_CORE_API Tensor : public MetaTensor {
   DeviceSyncPtr device_sync_{nullptr};
   // Release device address of graph output tensor or not.
   bool need_release_device_mem_{false};
-  bool cache_enable_{false};
-  std::shared_ptr<Tensor> cache_tensor_ptr_{nullptr};
-  std::shared_ptr<Tensor> hashmap_tensor_ptr_{nullptr};
   std::string padding_type_{""};
   TypePtr cast_dtype_{nullptr};
   std::shared_ptr<DeviceEvent> device_event_{nullptr};

@@ -115,8 +115,6 @@ class TensorPy {
   static py::int_ GetPyItemSize(const Tensor &tensor);
 
   static py::int_ GetPyNBytes(const Tensor &tensor);
-
-  static void FlushFromCache(const Tensor &tensor);
 };
 }  // namespace tensor
 }  // namespace mindspore

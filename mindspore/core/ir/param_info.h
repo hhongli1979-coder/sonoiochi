@@ -88,11 +88,6 @@ class ParamInfo {
     parallel_optimizer_comm_recompute_ = parallel_optimizer_comm_recompute;
   }
 
-  bool cache_enable() const { return cache_enable_; }
-  void set_cache_enable(bool cache_enable) { cache_enable_ = cache_enable; }
-
-  std::vector<int64_t> cache_shape() const { return cache_shape_; }
-  void set_cache_shape(const std::vector<int64_t> &cache_shape) { cache_shape_ = cache_shape; }
   ParameterPtr parameter() { return parameter_; }
   void set_parameter(const ParameterPtr &parameter) { parameter_ = parameter; }
   void ClearParameter() { parameter_ = nullptr; }
@@ -112,8 +107,6 @@ class ParamInfo {
   int32_t fusion_type_{1};
   bool parallel_optimizer_{true};
   bool parallel_optimizer_comm_recompute_{false};
-  bool cache_enable_{false};
-  std::vector<int64_t> cache_shape_;
   ParameterPtr parameter_{nullptr};
   bool requires_aggr_{true};
 };

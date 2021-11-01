@@ -494,9 +494,6 @@ Tensor::Tensor(const Tensor &tensor)
       sync_status_(tensor.sync_status_),
       device_sync_(tensor.device_sync_),
       need_release_device_mem_(tensor.need_release_device_mem_),
-      cache_enable_(tensor.cache_enable_),
-      cache_tensor_ptr_(tensor.cache_tensor_ptr_),
-      hashmap_tensor_ptr_(tensor.hashmap_tensor_ptr_),
       padding_type_(tensor.padding_type()),
       device_event_(tensor.device_event_) {}
 
@@ -510,9 +507,6 @@ Tensor::Tensor(const Tensor &tensor, TypeId data_type)
       sync_status_(tensor.sync_status_),
       device_sync_(tensor.device_sync_),
       need_release_device_mem_(tensor.need_release_device_mem_),
-      cache_enable_(tensor.cache_enable_),
-      cache_tensor_ptr_(tensor.cache_tensor_ptr_),
-      hashmap_tensor_ptr_(tensor.hashmap_tensor_ptr_),
       padding_type_(tensor.padding_type()),
       device_event_(tensor.device_event_) {}
 
