@@ -297,8 +297,9 @@ void AscendKernelRuntime::ReleaseDeviceRes() {
   (void)ProfilingManager::GetInstance().StopProfiling();
 #endif
   current_graph_ = nullptr;
-  if (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode &&
-      !context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK)) {
+  if ((context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode &&
+       !context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK)) ||
+      context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
     HcclCollectiveGroup::instance().FinalizeCollective();
   }
   MS_LOG(INFO) << "Ascend finalize end";
@@ -1056,7 +1057,7 @@ bool AscendKernelRuntime::HcclInit() {
   MS_LOG(INFO) << "Do hcom init";
   bool is_task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
   auto mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
-  if (!is_task_sink && mode == kGraphMode) {
+  if ((!is_task_sink && mode == kGraphMode) || mode == kPynativeMode) {
     (void)hccl::HcclAdapter::GetInstance().InitHccl();
     auto rank_size = HcclCollectiveGroup::instance().GetRankSize();
     std::vector<unsigned int> ranks(rank_size);

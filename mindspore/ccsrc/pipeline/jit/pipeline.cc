@@ -1300,7 +1300,7 @@ void InitHccl() {
     task_sink = false;
   }
   auto mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
-  if (!task_sink && mode == kGraphMode) {
+  if ((!task_sink && mode == kGraphMode) || mode == kPynativeMode) {
     MS_LOG(INFO) << "mpi collective init.";
     if (!HcclCollectiveGroup::instance().InitCollective()) {
       MS_LOG(EXCEPTION) << "Mpi init failed, please check if mpirun is used correctly.";

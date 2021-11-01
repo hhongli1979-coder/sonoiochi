@@ -80,15 +80,6 @@ class ReduceOp:
 target_dtypes = (mstype.int8, mstype.int32, mstype.float16, mstype.float32)
 
 
-def check_hcom_group_valid(group, prim_name=None):
-    """Check if hcom group is valid."""
-    msg_prefix = f"For '{prim_name}', only" if prim_name else "Only"
-    if context.get_context("mode") == context.PYNATIVE_MODE and \
-            context.get_context("device_target") == "Ascend" and \
-            group != GlobalComm.WORLD_COMM_GROUP:
-        raise RuntimeError(f"{msg_prefix} hccl_world_group is supported in Pynative mode, but got 'group': {group}.")
-
-
 class AllReduce(PrimitiveWithInfer):
     """
     Reduces the tensor data across all devices in such a way that all devices will get the same final result.
@@ -151,7 +142,6 @@ class AllReduce(PrimitiveWithInfer):
         if not isinstance(_get_group(group), str):
             raise TypeError(f"For '{self.name}', the 'group' should be str, "
                             f"but got {type(_get_group(group)).__name__}.")
-        check_hcom_group_valid(group, prim_name=self.name)
         self.op = op
         self.add_prim_attr('group', _get_group(group))
         self.add_prim_attr('fusion', 0)
@@ -554,7 +544,6 @@ class Broadcast(PrimitiveWithInfer):
         """Initialize Broadcast."""
         validator.check_value_type('root_rank', root_rank, (int,), self.name)
         validator.check_value_type('group', _get_group(group), (str,), self.name)
-        check_hcom_group_valid(group, prim_name=self.name)
         self.add_prim_attr('group', _get_group(group))
         self.add_prim_attr('no_elimilate', True)
 
