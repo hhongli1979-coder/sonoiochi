@@ -92,6 +92,7 @@ class LaunchTask : public SessionTask {
   void Run() override {}
 };
 
+// DELETE this class when PyNative Ascend MindRT is Ready.
 class PynativeTaskManager {
  public:
   static PynativeTaskManager &GetInstance() {

@@ -18,6 +18,7 @@
 #include <memory>
 #include "runtime/device/convert_tensor_utils.h"
 #include "runtime/hardware/cpu/cpu_memory_pool.h"
+#include "runtime/framework/lazy_task_manager.h"
 #ifndef ENABLE_SECURITY
 #include "debug/data_dump/dump_json_parser.h"
 #endif
@@ -53,6 +54,7 @@ bool CPUDeviceAddress::DumpMemToFile(const std::string &filepath, const std::str
 }
 
 bool CPUDeviceAddress::SyncDeviceToHost(const ShapeVector &, size_t size, TypeId type, void *host_ptr) const {
+  runtime::LazyTaskManager::GetInstance().ExecuteRemainingTasks();
   // The input or output may be empty.
   if ((size == 0) || (size_ == 0)) {
     MS_LOG(INFO) << "No need sync, host size: " << size << ", device size: " << size_;
