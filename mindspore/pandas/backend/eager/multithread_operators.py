@@ -5,15 +5,14 @@ import pandas
 from .partition import Partition
 
 def map(partitions, map_func):
-    num_rows, num_cols = partitions.shape
-    output_partitions_list = [[0]*num_cols]*num_rows
+    output_partitions = np.ndarray(partitions.shape, dtype=object)
     with concurrent.futures.ThreadPoolExecutor() as executor:
         future_parts = {executor.submit(part.apply, map_func) : part for row_parts in partitions for part in row_parts}
         for future in concurrent.futures.as_completed(future_parts):
             input_part = future_parts[future]
             output_part = future.result()
-            output_partitions_list[output_part.coord[0]][output_part.coord[1]] = output_part
-    return np.array(output_partitions_list)
+            output_partitions[output_part.coord] = output_part
+    return output_partitions
 
 def reduce(partitions, reduce_func):
     num_rows, num_cols = partitions.shape
@@ -42,7 +41,7 @@ def repartition(partitions, output_shape):
         df = partitions[0,0].get()
         part_row_size = max(1, round(len(df) / output_shape[0]))
         part_col_size = max(1, round(len(df.columns) / output_shape[1]))
-        output_partitions_list = [[0]*output_shape[1]]*output_shape[0]
+        output_partitions = np.ndarray(output_shape, dtype=object)
         with concurrent.futures.ThreadPoolExecutor() as executor:
             future_parts = {}
             for i, p in zip(range(0, len(df), part_row_size), range(output_shape[0])):
@@ -52,9 +51,9 @@ def repartition(partitions, output_shape):
             for future in concurrent.futures.as_completed(future_parts):
                 input_coord = future_parts[future]
                 output_part = future.result()
-                output_partitions_list[output_part.coord[0]][output_part.coord[1]] = output_part
+                output_partitions[output_part.coord] = output_part
         
-        return np.array(output_partitions_list)
+        return output_partitions
     else:
         print('Repartition not supported')
         return None
