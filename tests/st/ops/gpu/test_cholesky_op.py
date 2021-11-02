@@ -18,7 +18,7 @@ import pytest
 import mindspore.context as context
 import mindspore.nn as nn
 from mindspore import Tensor
-from mindspore.ops import operations as P
+from mindspore.ops.operations import _thor_ops as thor
 from mindspore.common import dtype as mstype
 from mindspore.ops import PrimitiveWithInfer
 from mindspore.ops import prim_attr_register
@@ -30,7 +30,7 @@ context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
 class NetCholesky(nn.Cell):
     def __init__(self):
         super(NetCholesky, self).__init__()
-        self.cholesky = P.Cholesky()
+        self.cholesky = thor.Cholesky()
 
     def construct(self, x):
         return self.cholesky(x)
