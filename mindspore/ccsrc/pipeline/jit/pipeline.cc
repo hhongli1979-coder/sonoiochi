@@ -448,7 +448,25 @@ void CheckArgsValid(const py::tuple &args) {
 py::object GenerateArgumentsKey(const std::unordered_map<std::string, py::object> &args, bool enable_tuple_broaden) {
   MS_LOG(DEBUG) << "GenerateArgumentsKey args size:" << args.size();
   abstract::AbstractBasePtrList args_spec;
+  // Check if the args of function or net is valid.
+  py::tuple args_tuple(args.size());
+  std::string args_name = "arg";
+  size_t i = 0;
+  for (size_t index = 0; index < args.size(); ++index) {
+    auto iter = args.find(args_name + std::to_string(i));
+    if (iter == args.end()) {
+      std::ostringstream buffer;
+      buffer << "The args name not found in the args map. args_name : [";
+      for (const auto &item : args) {
+        buffer << item.first << ", ";
+      }
+      buffer << "]";
+      MS_LOG(EXCEPTION) << buffer.str();
+    }
+    args_tuple[index] = iter->second;
+  }
 
+  CheckArgsValid(args_tuple);
   for (const auto &arg : args) {
     if (py::isinstance<py::module>(arg.second)) {
       MS_LOG(EXCEPTION) << "GenerateArgumentsKey failed, argument input should not be py::module";
@@ -929,8 +947,6 @@ bool GraphExecutorPy::CompileInner(const py::object &source_obj, const py::tuple
     MS_LOG(ERROR) << "The source object to compile should not be None.";
     return false;
   }
-  // Check if the args of function or net is valid.
-  CheckArgsValid(args);
 
   auto phase = py::cast<std::string>(phase_obj);
   MS_LOG(INFO) << "Start compiling, phase: " << phase;

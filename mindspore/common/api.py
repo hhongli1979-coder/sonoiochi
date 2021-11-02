@@ -286,15 +286,15 @@ class _MindsporeFunctionExecutor:
     @_wrap_func
     def __call__(self, *args):
         init_pipeline()
-        converted, arguments_dict, parse_method = _convert_function_arguments(self.fn, *args)
+        if self.obj is not None:
+            converted, arguments_dict, parse_method = _convert_function_arguments(self.fn, *args[1:])
+        else:
+            converted, arguments_dict, parse_method = _convert_function_arguments(self.fn, *args)
         if not converted:
             raise RuntimeError('Process function parameter is failure')
 
         args_list = tuple(arguments_dict.values())
         arg_names = tuple(arguments_dict.keys())
-        if self.obj is not None:
-            args_list = args_list[1:]
-            arg_names = arg_names[1:]
 
         phase = self.compile(args_list, arg_names, parse_method)
 
