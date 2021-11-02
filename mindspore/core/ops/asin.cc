@@ -23,6 +23,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
+const size_t InputNum = 1;
+
 abstract::ShapePtr AsinInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   (void)CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);

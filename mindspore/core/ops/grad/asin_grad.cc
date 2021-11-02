@@ -19,6 +19,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
+const size_t InputNum = 2;
+
 abstract::ShapePtr AsinGradInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   (void)CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
@@ -44,7 +46,10 @@ AbstractBasePtr AsinGradInfer(const abstract::AnalysisEnginePtr &, const Primiti
                               const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
+<<<<<<< HEAD
   const size_t InputNum = 2;
+=======
+>>>>>>> 3febac275d ([feat] [assistant] [I48O7X, I48O6R] Add Asin, AsinGrad)
   (void)CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, InputNum, prim_name);
   MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
   MS_EXCEPTION_IF_NULL(input_args[kInputIndex1]);
