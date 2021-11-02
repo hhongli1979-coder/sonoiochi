@@ -61,25 +61,25 @@ namespace mindspore{
                 MS_EXCEPTION_IF_NULL(item);
             }
             auto var_type = input_args[0]->BuildType();
-//            auto ms_type = input_args[1]->BuildType();
-//            auto mom_type = input_args[2]->BuildType();
-//            auto lr_type = input_args[3]->BuildType();
-//            auto grad_type = input_args[4]->BuildType();
-//
-//            const std::set<TypePtr> valid_types = {kInt8,kInt16,kInt32,kInt64,kUInt8,
-//                kUInt16,kUInt32,kUInt64,kFloat16,kFloat32,kFloat64,kComplex64,kComplex128};
-//            // Args ms、mom、grad must have the same type as var
-//            std::map<std::string, TypePtr> args;
-//            (void)args.insert({"var", var_type});
-//            (void)args.insert({"ms", ms_type});
-//            (void)args.insert({"mom", mom_type});
-//            (void)args.insert({"grad", grad_type});
-//            (void)CheckAndConvertUtils::CheckTensorTypeSame(args, valid_types, prim_name);
-//             // Args lr must be a scalar type
-//               const std::set<TypePtr> valid_types1 = {kFloat16, kFloat32};
-//            std::map<std::string, TypePtr> args3;
-//            (void)args3.insert({"lr", lr_type});
-//            (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args3, valid_types1, prim_name);
+           auto ms_type = input_args[1]->BuildType();
+           auto mom_type = input_args[2]->BuildType();
+           auto lr_type = input_args[3]->BuildType();
+           auto grad_type = input_args[4]->BuildType();
+
+           const std::set<TypePtr> valid_types = {kInt8,kInt16,kInt32,kInt64,kUInt8,
+               kUInt16,kUInt32,kUInt64,kFloat16,kFloat32,kFloat64,kComplex64,kComplex128};
+           // Args ms、mom、grad must have the same type as var
+           std::map<std::string, TypePtr> args;
+           (void)args.insert({"var", var_type});
+           (void)args.insert({"ms", ms_type});
+           (void)args.insert({"mom", mom_type});
+           (void)args.insert({"grad", grad_type});
+           (void)CheckAndConvertUtils::CheckTensorTypeSame(args, valid_types, prim_name);
+            // Args lr must be a scalar type
+            const std::set<TypePtr> valid_types1 = {kFloat16, kFloat32};
+           std::map<std::string, TypePtr> args3;
+           (void)args3.insert({"lr", lr_type});
+           (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args3, valid_types1, prim_name);
 
             return var_type;
             // return std::make_shared<Tuple>(std::vector<TypePtr>{var_type, ms_type, mom_type});
