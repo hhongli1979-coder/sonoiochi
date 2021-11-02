@@ -1885,6 +1885,12 @@ class Sub(_MathBinaryOp):
         [-3 -3 -3]
     """
 
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Sub"""
+        self.add_prim_attr("cust_aicpu", self.name)
+        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
+
     def infer_value(self, x, y):
         if x is not None and y is not None:
             x = x.asnumpy()
