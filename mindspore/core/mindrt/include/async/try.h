@@ -22,18 +22,17 @@
 #include "async/status.h"
 
 namespace mindspore {
-
 template <typename T, typename F = Failure>
 class Try {
  public:
   Try() : errorCode(Status::KOK) {}
 
-  Try(const T &t) {
+  explicit Try(const T &t) {
     data = Some(t);
     errorCode = Status::KOK;
   }
 
-  Try(const F &errCode) { errorCode = errCode; }
+  explicit Try(const F &errCode) { errorCode = errCode; }
 
   virtual ~Try() {}
 
@@ -49,7 +48,6 @@ class Try {
   Option<T> data;
   Failure errorCode;
 };
-
 }  // namespace mindspore
 
 #endif

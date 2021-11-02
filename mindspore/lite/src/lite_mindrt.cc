@@ -32,13 +32,14 @@ void LiteOpActor::RunOpData(OpData<lite::Tensor> *inputs, OpContext<lite::Tensor
   input_op_datas_[op_uuid].push_back(inputs);
   inputs_data_[inputs->index_] = inputs->data_;
   if (input_op_datas_[op_uuid].size() < kernel_->in_tensors().size()) {
+    context->FetchAndCheck(-1);
     return;
   }
 
   auto ret = InitInputData();
   if (ret != RET_OK) {
     input_op_datas_.erase(op_uuid);
-    context->SetFailed(ret);
+    context->CheckAndFailed(ret);
     return;
   }
 
@@ -46,14 +47,11 @@ void LiteOpActor::RunOpData(OpData<lite::Tensor> *inputs, OpContext<lite::Tensor
                   *(reinterpret_cast<const KernelCallBack *>(context->kernel_call_back_after_)));
   if (ret != RET_OK) {
     input_op_datas_.erase(op_uuid);
-    context->SetFailed(ret);
+    context->CheckAndFailed(ret);
     return;
   }
   input_op_datas_.erase(op_uuid);
   AsyncOutput(context);
-
-  SetOutputData(context);
-
   return;
 }
 
@@ -647,6 +645,7 @@ void LiteSwitchOpActor::DecreaseFalseBranchInputTensor() {
 
 void LiteSwitchOpActor::AsyncTrueBranchOutput(OpContext<Tensor> *context) {
   MS_ASSERT(true_branch_output_data_arrows_.size() == true_branch_outputs_data_.size());
+  context->ActActorFetch(true_branch_output_data_arrows_.size() - 1);
   for (size_t i = 0; i < true_branch_output_data_arrows_.size(); ++i) {
     auto &data = true_branch_outputs_data_.at(i);
     Async(true_branch_output_data_arrows_[i]->to_op_id_, &mindspore::OpActor<Tensor>::RunOpData, data.get(), context);
@@ -655,6 +654,7 @@ void LiteSwitchOpActor::AsyncTrueBranchOutput(OpContext<Tensor> *context) {
 
 void LiteSwitchOpActor::AsyncFalseBranchOutput(OpContext<Tensor> *context) {
   MS_ASSERT(false_branch_output_data_arrows_.size() == false_branch_outputs_data_.size());
+  context->ActActorFetch(false_branch_output_data_arrows_.size() - 1);
   for (size_t i = 0; i < false_branch_output_data_arrows_.size(); ++i) {
     auto &data = false_branch_outputs_data_.at(i);
     Async(false_branch_output_data_arrows_[i]->to_op_id_, &mindspore::OpActor<Tensor>::RunOpData, data.get(), context);
@@ -666,13 +666,14 @@ void LiteSwitchOpActor::RunOpData(OpData<Tensor> *inputs, OpContext<Tensor> *con
   input_op_datas_[op_uuid].push_back(inputs);
   inputs_data_[inputs->index_] = inputs->data_;
   if (input_op_datas_[op_uuid].size() < kernel_->in_tensors().size()) {
+    context->FetchAndCheck(-1);
     return;
   }
 
   int ret = InitInputData();
   if (ret != RET_OK) {
     input_op_datas_.erase(op_uuid);
-    context->SetFailed(ret);
+    context->CheckAndFailed(ret);
     return;
   }
 
@@ -680,7 +681,7 @@ void LiteSwitchOpActor::RunOpData(OpData<Tensor> *inputs, OpContext<Tensor> *con
                   *(reinterpret_cast<const KernelCallBack *>(context->kernel_call_back_after_)));
   if (ret != RET_OK) {
     input_op_datas_.erase(op_uuid);
-    context->SetFailed(ret);
+    context->CheckAndFailed(ret);
     return;
   }
   input_op_datas_.erase(op_uuid);
@@ -688,7 +689,7 @@ void LiteSwitchOpActor::RunOpData(OpData<Tensor> *inputs, OpContext<Tensor> *con
   auto cond_ptr = reinterpret_cast<bool *>(switch_node_->in_tensors()[kSwitchCondTensorIndex]->data());
   if (cond_ptr == nullptr) {
     MS_LOG(ERROR) << "switch cond input data is nullptr.";
-    context->SetFailed(RET_NULL_PTR);
+    context->CheckAndFailed(RET_NULL_PTR);
     return;
   }
   if (*cond_ptr) {
@@ -759,19 +760,15 @@ int LiteOpActor::InitInputData() {
 }
 
 void LiteOpActor::AsyncOutput(OpContext<Tensor> *context) {
+  context->ActActorFetch(output_data_arrows_.size() - 1);
   for (size_t i = 0; i < output_data_arrows_.size(); i++) {
     auto data = outputs_data_.at(i);
     Async(output_data_arrows_[i]->to_op_id_, &mindspore::OpActor<Tensor>::RunOpData, data.get(), context);
   }
+  context->CheckAndSuccess(results_index_);
 }
 
 void LiteOpActor::AddResultIndex(size_t index) { results_index_.push_back(index); }
-
-void LiteOpActor::SetOutputData(OpContext<Tensor> *context) {
-  for (auto index : results_index_) {
-    context->SetResult(index, RET_OK);
-  }
-}
 
 int LiteOpActor::PrepareOutputData() {
   outputs_data_.resize(output_data_arrows_.size());
