@@ -20,6 +20,7 @@
 #include <vector>
 #include <thread>
 
+#define BIND_CORE
 #ifdef __ANDROID__
 #define BIND_CORE
 #include <sched.h>
@@ -31,6 +32,10 @@ enum BindMode {
   Power_Higher = 1,
   Power_Middle = 2,
 };
+
+#ifdef BIND_CORE
+int SetThreadAffinity(const pthread_t &thread_id, cpu_set_t *cpu_set);
+#endif
 
 class Worker;
 class CoreAffinity {
