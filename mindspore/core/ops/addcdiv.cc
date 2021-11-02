@@ -32,7 +32,7 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const
     CheckAndConvertUtils::CheckInteger("input numbers", input_args.size(), kEqual, 3, op_name);
     for (const auto &item : input_args) {
         MS_EXCEPTION_IF_NULL(item);
-}
+    }
     auto input_data_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
     auto input_data = input_data_shape_map[kShape];
     auto x1_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape());
@@ -46,7 +46,7 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const
         CalBroadCastShape(x1_shape, value_shape, op_name, "x1", "value");
         CalBroadCastShape(x2_shape, value_shape, op_name, "x2", "value");
         broadcast_shape = CalBroadCastShape(broadcast_shape, value_shape, op_name);
-}
+    }
     broadcast_shape = CalBroadCastShape(broadcast_shape, input_data_shape, op_name);
     return std::make_shared<abstract::Shape>(broadcast_shape);
 }
@@ -54,7 +54,7 @@ TypePtr InferType(const PrimitivePtr &prim, const
 std::vector<AbstractBasePtr> &input_args) {
     for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
-}
+    }
     auto op_name = prim->name();
     CheckAndConvertUtils::CheckInteger("input numbers", input_args.size(), kEqual, 4, op_name);
     std::map<std::string, TypePtr> types;
