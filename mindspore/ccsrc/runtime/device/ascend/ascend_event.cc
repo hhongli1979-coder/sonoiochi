@@ -57,4 +57,30 @@ void AscendEvent::WaitEvent() {
 }
 
 bool AscendEvent::NeedWait() { return need_wait_; }
+
+void AscendEvent::SyncEvent() {
+  MS_EXCEPTION_IF_NULL(event_);
+  auto ret = rtEventSynchronize(event_);
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "rtEventSynchronize failed, ret:" << ret;
+  }
+}
+
+void AscendEvent::ElapsedTime(float *cost_time, DeviceEvent *other) {
+  MS_EXCEPTION_IF_NULL(event_);
+  MS_EXCEPTION_IF_NULL(other);
+  auto ascend_event = dynamic_cast<AscendEvent *>(other);
+  auto ret = rtEventElapsedTime(cost_time, event_, ascend_event->event_);
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "rtEventElapsedTime failed, ret:" << ret;
+  }
+}
+
+AscendTimeEvent::AscendTimeEvent() {
+  auto ret = rtEventCreateWithFlag(&event_, RT_EVENT_TIME_LINE);
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(ERROR) << "rtEventCreate failed, ret:" << ret;
+    event_ = nullptr;
+  }
+}
 }  // namespace mindspore::device::ascend

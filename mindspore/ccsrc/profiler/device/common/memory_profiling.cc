@@ -29,7 +29,8 @@ constexpr char kOutputPath[] = "output";
 bool MemoryProfiling::IsMemoryProfilingEnable() const {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  if (!context->get_param<bool>(MS_CTX_ENABLE_PROFILING)) {
+  if (!context->get_param<bool>(MS_CTX_ENABLE_PROFILING) ||
+      context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
     return false;
   }
 
