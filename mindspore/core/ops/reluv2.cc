@@ -14,15 +14,26 @@
  * limitations under the License.
  */
 #include "ops/reluv2.h"
+
+#include <ext/alloc_traits.h>
+#include <math.h>
+#include <stddef.h>
 #include <string>
-#include <algorithm>
 #include <map>
-#include <set>
 #include <vector>
+#include <cstdint>
 
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
+#include "abstract/dshape.h"
+#include "abstract/utils.h"
+#include "ir/dtype/container.h"
+#include "ir/dtype/number.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/dtype/type.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

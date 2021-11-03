@@ -14,10 +14,21 @@
  * limitations under the License.
  */
 #include "backend/optimizer/ascend/ir_fusion/adam_apply_one_with_decay_rule.h"
+
+#include <stddef.h>
+#include <map>
+#include <utility>
+
 #include "backend/session/anf_runtime_algorithm.h"
 #include "ir/primitive.h"
 #include "backend/optimizer/common/helper.h"
 #include "utils/trace_base.h"
+#include "ir/dtype/type_id.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/value.h"
+#include "utils/log_adapter.h"
+#include "utils/utils.h"
 
 namespace mindspore {
 namespace opt {

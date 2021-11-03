@@ -15,7 +15,21 @@
  */
 
 #include "ps/core/worker_node.h"
+
+#include <atomic>
+#include <map>
+#include <string>
+#include <utility>
+
 #include "ps/core/comm_util.h"
+#include "proto/comm.pb.h"
+#include "ps/core/communicator/tcp_client.h"
+#include "ps/core/communicator/tcp_server.h"
+#include "ps/core/configuration.h"
+#include "ps/core/file_configuration.h"
+#include "ps/core/node_info.h"
+#include "utils/log_adapter.h"
+#include "utils/ms_exception.h"
 
 namespace mindspore {
 namespace ps {

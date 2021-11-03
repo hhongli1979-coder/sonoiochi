@@ -17,12 +17,15 @@
 #ifndef MINDSPORE_CCSRC_PS_CORE_COMMUNICATOR_TASK_EXECUTOR_H_
 #define MINDSPORE_CCSRC_PS_CORE_COMMUNICATOR_TASK_EXECUTOR_H_
 
+#include <stddef.h>
 #include <functional>
 #include <queue>
 #include <mutex>
 #include <vector>
 #include <thread>
 #include <condition_variable>
+#include <chrono>
+#include <cstdint>
 
 #include "utils/log_adapter.h"
 #include "ps/constants.h"

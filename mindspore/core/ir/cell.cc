@@ -17,10 +17,10 @@
 #include "ir/cell.h"
 
 #include <utility>
-#include <map>
 #include <algorithm>
+#include <ostream>
 
-#include "abstract/abstract_value.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 using mindspore::abstract::AbstractFunction;

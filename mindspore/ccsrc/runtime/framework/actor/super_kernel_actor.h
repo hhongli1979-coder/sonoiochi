@@ -20,12 +20,25 @@
 #include <string>
 #include <memory>
 #include <utility>
+#include <vector>
+
 #include "runtime/framework/actor/debug_aware_actor.h"
 #include "runtime/framework/actor/actor_common.h"
 #include "runtime/hardware/device_context.h"
 #include "ir/anf.h"
+#include "backend/session/kernel_graph.h"
+#include "ir/device_sync.h"
+#include "runtime/framework/actor/abstract_actor.h"
+#include "runtime/framework/device_tensor_store.h"
 
 namespace mindspore {
+class AID;
+namespace device {
+class DeviceContext;
+}  // namespace device
+template <typename T>
+struct OpContext;
+
 namespace runtime {
 using mindspore::device::DeviceContext;
 

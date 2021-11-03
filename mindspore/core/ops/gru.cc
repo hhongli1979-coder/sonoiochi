@@ -16,6 +16,9 @@
 
 #include "ops/gru.h"
 
+#include "ir/anf.h"
+#include "ops/op_utils.h"
+
 namespace mindspore {
 namespace ops {
 void GRU::Init(bool bidirectional) { this->set_bidirectional(bidirectional); }

@@ -15,14 +15,25 @@
  */
 
 #include "backend/optimizer/pass/eliminate_redundant_op.h"
+
+#include <stddef.h>
+#include <stdint.h>
 #include <memory>
 #include <utility>
 #include <unordered_map>
+#include <type_traits>
+#include <vector>
+
 #include "backend/session/anf_runtime_algorithm.h"
 #include "utils/utils.h"
 #include "backend/optimizer/common/helper.h"
 #include "base/core_ops.h"
 #include "backend/kernel_compiler/common_utils.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/primitive.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

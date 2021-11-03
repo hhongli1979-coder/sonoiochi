@@ -22,7 +22,9 @@
 #include <iostream>
 #include <memory>
 #include <mutex>
+
 #include "minddata/dataset/util/status.h"
+#include "include/api/status.h"
 
 using addr_t = int64_t;
 using rel_addr_t = int32_t;

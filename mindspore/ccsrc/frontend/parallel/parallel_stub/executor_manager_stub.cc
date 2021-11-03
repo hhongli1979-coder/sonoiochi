@@ -15,6 +15,11 @@
  */
 
 #include "frontend/parallel/parallel_stub/executor_manager_stub.h"
+
+#include <utility>
+
+#include "frontend/parallel/parallel_stub/executor_stub.h"
+
 namespace mindspore {
 namespace parallel {
 std::shared_ptr<Executor> ExecutorManager::GetExecutor(const std::string &dev_name, uint32_t dev_id) {

@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_UTILS_SYSTEM_SHA256_H_
 #define MINDSPORE_CCSRC_UTILS_SYSTEM_SHA256_H_
 
+#include <stdint.h>
 #include <string>
 
 namespace mindspore {

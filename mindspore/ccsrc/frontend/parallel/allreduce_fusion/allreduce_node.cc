@@ -15,9 +15,14 @@
  */
 
 #include "frontend/parallel/allreduce_fusion/allreduce_node.h"
+
 #include <queue>
+#include <algorithm>
+#include <utility>
+
 #include "frontend/parallel/tensor_layout/tensor_layout.h"
 #include "utils/log_adapter.h"
+#include "frontend/parallel/tensor_layout/arrangement.h"
 
 namespace mindspore {
 namespace parallel {

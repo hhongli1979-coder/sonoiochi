@@ -14,9 +14,15 @@
  * limitations under the License.
  */
 #include "backend/optimizer/ascend/ir_fusion/input_to_output_registry.h"
+
 #include <utility>
+#include <type_traits>
+
 #include "utils/utils.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/type_id.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

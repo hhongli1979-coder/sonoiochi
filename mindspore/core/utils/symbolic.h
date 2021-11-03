@@ -19,16 +19,24 @@
 #ifndef MINDSPORE_CORE_UTILS_SYMBOLIC_H_
 #define MINDSPORE_CORE_UTILS_SYMBOLIC_H_
 
+#include <stddef.h>
 #include <unordered_map>
 #include <memory>
 #include <algorithm>
 #include <utility>
 #include <string>
+#include <ostream>
 
 #include "ir/anf.h"
 #include "abstract/abstract_value.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
+#include "ir/dtype.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
+class Any;
+
 class SymbolicKeyInstance : public Value {
  public:
   SymbolicKeyInstance(const AnfNodePtr &node, const abstract::AbstractBasePtr &abstract)

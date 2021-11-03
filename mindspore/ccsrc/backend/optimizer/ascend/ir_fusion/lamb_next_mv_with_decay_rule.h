@@ -16,11 +16,21 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_IR_FUSION_LAMB_NEXT_MV_WITH_DECAY_RULE_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_IR_FUSION_LAMB_NEXT_MV_WITH_DECAY_RULE_H_
 
+#include <stddef.h>
 #include <vector>
 #include <memory>
 #include <string>
+
 #include "backend/optimizer/common/optimizer.h"
 #include "backend/optimizer/common/helper.h"
+#include "backend/optimizer/common/pattern_engine.h"
+#include "base/base.h"
+#include "base/base_ref.h"
+#include "base/core_ops.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/primitive.h"
+#include "utils/utils.h"
 
 namespace mindspore {
 namespace opt {

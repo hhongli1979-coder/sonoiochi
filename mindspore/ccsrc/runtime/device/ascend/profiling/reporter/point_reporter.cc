@@ -16,9 +16,13 @@
 
 #include "runtime/device/ascend/profiling/reporter/point_reporter.h"
 
+#include <vector>
+
 namespace mindspore {
 namespace device {
 namespace ascend {
+class ProfDesc;
+
 void PointReporter::ReportData() { ReportAllLine(); }
 
 void PointReporter::AddReportData(const std::shared_ptr<ProfDesc> &prof_desc) {

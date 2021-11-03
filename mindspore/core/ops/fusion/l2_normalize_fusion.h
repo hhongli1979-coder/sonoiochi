@@ -16,11 +16,16 @@
 
 #ifndef MINDSPORE_CORE_OPS_L2_NORMALIZE_FUSION_H_
 #define MINDSPORE_CORE_OPS_L2_NORMALIZE_FUSION_H_
+#include <stdint.h>
 #include <vector>
+#include <string>
 
 #include "ops/l2_normalize.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
+#include "utils/visible.h"
 
 namespace mindspore {
 namespace ops {

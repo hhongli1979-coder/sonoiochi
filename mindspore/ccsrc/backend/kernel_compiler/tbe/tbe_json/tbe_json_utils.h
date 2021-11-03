@@ -16,18 +16,24 @@
 
 #ifndef MINDSPORE_TBE_JSON_UTILS_H
 #define MINDSPORE_TBE_JSON_UTILS_H
+#include <stddef.h>
+#include <stdint.h>
 #include <memory>
 #include <map>
 #include <list>
 #include <algorithm>
 #include <vector>
 #include <string>
+
 #include "base/core_ops.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/kernel_compiler/tbe/tbe_convert_utils.h"
 #include "backend/kernel_compiler/tbe/tbe_dynaminc_shape_util.h"
 #include "runtime/dev.h"
 #include "utils/ms_utils.h"
+#include "backend/kernel_compiler/oplib/opinfo.h"
+#include "base/base.h"
+
 namespace mindspore::kernel {
 constexpr auto kJFusionOpList = "op_list";
 constexpr auto kJFusionKernelNamePrefix = "te_fusion_";

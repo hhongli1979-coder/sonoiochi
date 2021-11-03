@@ -17,12 +17,24 @@
 #ifndef MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_ADAPTER_UTIL_H_
 #define MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_ADAPTER_UTIL_H_
 
+#include <stdint.h>
 #include <string>
 #include <vector>
+#include <memory>
 
 #include "transform/graph_ir/op_adapter_base.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/value.h"
+#include "transform/graph_ir/types.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
+namespace tensor {
+class Tensor;
+}  // namespace tensor
+
 namespace transform {
 template <typename P, typename Q>
 static Q ConvertAnyUtil(const ValuePtr &value, const AnyTraits<P> &, const AnyTraits<Q> &) {

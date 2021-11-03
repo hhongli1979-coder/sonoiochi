@@ -14,12 +14,24 @@
  * limitations under the License.
  */
 #include "backend/optimizer/ascend/enhancer/insert_tensor_move_for_cascade.h"
+
+#include <stddef.h>
 #include <vector>
+#include <string>
+#include <unordered_map>
+#include <utility>
+
 #include "utils/utils.h"
 #include "backend/session/anf_runtime_algorithm.h"
-#include "frontend/optimizer/opt.h"
 #include "backend/optimizer/ascend/ascend_helper.h"
 #include "utils/trace_base.h"
+#include "base/core_ops.h"
+#include "ir/device_sync.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "runtime/device/kernel_info.h"
+#include "utils/compact_set.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

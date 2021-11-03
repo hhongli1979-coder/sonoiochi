@@ -15,9 +15,24 @@
  */
 
 #include "backend/kernel_compiler/rts/label_switch.h"
-#include "runtime/stream.h"
+
+#include <ext/alloc_traits.h>
+#include <stddef.h>
+#include <algorithm>
+#include <cstdint>
+#include <string>
+
 #include "runtime/device/ascend/ge_runtime/task_info.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "backend/kernel_compiler/kernel_build_info.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/type_id.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+#include "utils/utils.h"
 
 using mindspore::ge::model_runner::LabelSwitchTaskInfo;
 using LabelSwitchTaskInfoPtr = std::shared_ptr<LabelSwitchTaskInfo>;

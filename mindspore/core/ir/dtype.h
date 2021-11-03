@@ -28,9 +28,9 @@
 #include <type_traits>
 #include <unordered_map>
 #include <algorithm>
+
 #include "base/base.h"
 #include "ir/named.h"
-
 #include "ir/dtype/type.h"
 #include "ir/dtype/number.h"
 #include "ir/dtype/container.h"
@@ -38,6 +38,8 @@
 #include "ir/dtype/tensor_type.h"
 #include "ir/dtype/ref.h"
 #include "ir/dtype/monad_type.h"
+#include "ir/dtype/type_id.h"
+#include "utils/visible.h"
 
 /* namespace to support intermediate representation definition */
 namespace mindspore {

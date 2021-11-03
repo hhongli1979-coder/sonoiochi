@@ -25,6 +25,7 @@
 #include <sstream>
 #include <vector>
 #include <utility>
+#include <type_traits>
 
 #include "utils/overload.h"
 #include "utils/log_adapter.h"
@@ -150,6 +151,7 @@ class Any {
 
  private:
   struct Base;
+
   using BasePtr = std::unique_ptr<Base>;
 
   // type base definition

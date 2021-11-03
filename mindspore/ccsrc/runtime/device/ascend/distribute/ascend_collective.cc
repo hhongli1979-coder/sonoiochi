@@ -15,6 +15,10 @@
  */
 
 #include "runtime/device/ascend/distribute/ascend_collective.h"
+
+#include <dlfcn.h>
+#include <functional>
+
 #include "utils/log_adapter.h"
 
 static constexpr const char *kAscendCollectiveFileName = "libascend_collective.so";

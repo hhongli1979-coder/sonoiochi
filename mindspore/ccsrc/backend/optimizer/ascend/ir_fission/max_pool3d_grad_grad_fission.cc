@@ -14,12 +14,30 @@
  * limitations under the License.
  */
 #include "backend/optimizer/ascend/ir_fission/max_pool3d_grad_grad_fission.h"
+
+#include <stddef.h>
+#include <securec.h>
 #include <vector>
 #include <memory>
 #include <string>
+#include <cstdint>
+
 #include "backend/session/anf_runtime_algorithm.h"
-#include "frontend/optimizer/opt.h"
-#include "backend/optimizer/common/helper.h"
+#include "backend/kernel_compiler/kernel_build_info.h"
+#include "backend/session/kernel_graph.h"
+#include "base/float16.h"
+#include "ir/anf.h"
+#include "ir/dtype/number.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/dtype/type_id.h"
+#include "ir/meta_tensor.h"
+#include "ir/primitive.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "runtime/device/kernel_info.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+#include "utils/utils.h"
 
 namespace mindspore {
 namespace opt {

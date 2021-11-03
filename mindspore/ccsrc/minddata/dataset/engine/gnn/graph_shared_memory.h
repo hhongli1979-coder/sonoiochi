@@ -18,10 +18,12 @@
 
 #include <sys/ipc.h>
 #include <sys/shm.h>
+#include <stdint.h>
 #include <mutex>
 #include <string>
 
 #include "minddata/dataset/util/status.h"
+#include "include/api/status.h"
 
 namespace mindspore {
 namespace dataset {

@@ -15,9 +15,15 @@
  */
 
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_tools.h"
+
 #include <sys/stat.h>
+#include <errno.h>
+#include <stdlib.h>
 #include <cstring>
-#include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_check.h"
+#include <cstdint>
+
+#include "glog/logging.h"
+#include "soft_dvpp/utils/soft_dp_log.h"
 
 const uint32_t kMaxPath = 4096;
 

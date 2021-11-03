@@ -14,7 +14,11 @@
  * limitations under the License.
  */
 #include "minddata/dataset/util/numa_interface.h"
+
 #include <dlfcn.h>
+
+#include "util/status.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace dataset {

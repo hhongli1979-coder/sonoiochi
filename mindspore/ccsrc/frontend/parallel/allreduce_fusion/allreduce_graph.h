@@ -23,9 +23,11 @@
 #include <unordered_set>
 #include <utility>
 #include <vector>
+
 #include "ir/anf.h"
 #include "frontend/parallel/allreduce_fusion/allreduce_node.h"
 #include "frontend/parallel/status.h"
+#include "base/base.h"
 
 namespace mindspore {
 namespace parallel {

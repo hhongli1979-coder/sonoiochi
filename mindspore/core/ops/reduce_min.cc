@@ -15,7 +15,8 @@
  */
 
 #include "ops/reduce_min.h"
-#include <memory>
+
+#include "ops/primitive_c.h"
 
 namespace mindspore {
 namespace ops {

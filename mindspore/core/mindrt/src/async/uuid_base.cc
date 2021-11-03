@@ -15,9 +15,15 @@
  */
 
 #include "async/uuid_base.h"
-#include <memory.h>
+
+#include <string.h>
 #include <atomic>
 #include <random>
+#include <cstdint>
+#include <limits>
+
+#include "actor/log.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace uuids {

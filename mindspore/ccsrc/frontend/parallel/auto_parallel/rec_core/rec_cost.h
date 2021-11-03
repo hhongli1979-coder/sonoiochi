@@ -17,11 +17,14 @@
 #ifndef PARALLEL_AUTO_PARALLEL_REC_COST_H_
 #define PARALLEL_AUTO_PARALLEL_REC_COST_H_
 
+#include <stddef.h>
+#include <stdint.h>
 #include <iostream>
 #include <memory>
 #include <string>
 #include <utility>
 #include <vector>
+#include <limits>
 
 #include "frontend/parallel/auto_parallel/rec_core/rec_graph.h"
 #include "frontend/parallel/auto_parallel/rec_core/rec_strategy.h"

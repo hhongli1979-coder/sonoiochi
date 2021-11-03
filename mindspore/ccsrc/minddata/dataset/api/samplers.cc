@@ -15,11 +15,12 @@
  */
 
 #include "minddata/dataset/include/dataset/samplers.h"
+
+#include <cstdint>
+
 #include "minddata/dataset/engine/ir/datasetops/source/samplers/distributed_sampler_ir.h"
 #include "minddata/dataset/engine/ir/datasetops/source/samplers/pk_sampler_ir.h"
-#include "minddata/dataset/engine/ir/datasetops/source/samplers/prebuilt_sampler_ir.h"
 #include "minddata/dataset/engine/ir/datasetops/source/samplers/random_sampler_ir.h"
-#include "minddata/dataset/engine/ir/datasetops/source/samplers/samplers_ir.h"
 #include "minddata/dataset/engine/ir/datasetops/source/samplers/sequential_sampler_ir.h"
 #include "minddata/dataset/engine/ir/datasetops/source/samplers/subset_random_sampler_ir.h"
 #include "minddata/dataset/engine/ir/datasetops/source/samplers/subset_sampler_ir.h"

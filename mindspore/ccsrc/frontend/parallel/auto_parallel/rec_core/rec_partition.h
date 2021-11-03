@@ -17,6 +17,7 @@
 #ifndef PARALLEL_AUTO_PARALLEL_REC_PARTITION_H_
 #define PARALLEL_AUTO_PARALLEL_REC_PARTITION_H_
 
+#include <stddef.h>
 #include <cmath>
 #include <iostream>
 #include <map>
@@ -29,6 +30,7 @@
 #include "frontend/parallel/auto_parallel/rec_core/rec_graph.h"
 #include "frontend/parallel/auto_parallel/rec_core/rec_strategy.h"
 #include "frontend/parallel/status.h"
+#include "frontend/parallel/auto_parallel/rec_core/rec_tensor.h"
 
 namespace mindspore {
 namespace parallel {

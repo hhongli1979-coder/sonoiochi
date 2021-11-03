@@ -16,14 +16,18 @@
 
 #include "minddata/dataset/kernels/image/lite_cv/image_process.h"
 
+#include <ext/alloc_traits.h>
+#include <math.h>
+#include <stdlib.h>
 #include <cfloat>
 #include <climits>
-#include <cmath>
 #include <cstring>
 #include <limits>
 #include <random>
 #include <utility>
 #include <vector>
+#include <cstdint>
+#include <memory>
 
 #ifdef ENABLE_NEON
 #include <arm_neon.h>

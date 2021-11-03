@@ -13,14 +13,24 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <ext/alloc_traits.h>
 #include <string>
 #include <algorithm>
 #include <memory>
 #include <set>
 #include <vector>
+#include <cstdint>
+#include <map>
+
 #include "ops/batch_norm.h"
-#include "abstract/primitive_infer_map.h"
 #include "utils/check_convert_utils.h"
+#include "ir/dtype/number.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/dtype/type.h"
+#include "ir/primitive.h"
+#include "ops/op_utils.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

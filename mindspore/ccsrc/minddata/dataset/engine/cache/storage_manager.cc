@@ -16,12 +16,17 @@
 #include "minddata/dataset/engine/cache/storage_manager.h"
 
 #include <iomanip>
+#include <ostream>
+#include <random>
+#include <type_traits>
 
-#include "utils/ms_utils.h"
-#include "minddata/dataset/util/log_adapter.h"
 #include "minddata/dataset/util/path.h"
 #include "minddata/dataset/util/random.h"
-#include "minddata/dataset/util/services.h"
+#include "engine/cache/storage_container.h"
+#include "util/btree.h"
+#include "util/lock.h"
+#include "util/slice.h"
+#include "util/status.h"
 
 namespace mindspore {
 namespace dataset {

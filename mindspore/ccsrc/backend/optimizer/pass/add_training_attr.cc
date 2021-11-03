@@ -16,17 +16,20 @@
 
 #include "backend/optimizer/pass/add_training_attr.h"
 
-#include <vector>
 #include <memory>
 #include <utility>
 #include <unordered_map>
 #include <unordered_set>
+#include <string>
 
-#include "ir/graph_utils.h"
-#include "backend/optimizer/common/helper.h"
 #include "backend/session/anf_runtime_algorithm.h"
-#include "backend/session/kernel_graph.h"
-#include "backend/kernel_compiler/common_utils.h"
+#include "base/core_ops.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "utils/log_adapter.h"
+#include "utils/utils.h"
 
 namespace mindspore {
 namespace opt {

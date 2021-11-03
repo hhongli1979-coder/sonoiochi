@@ -17,7 +17,12 @@
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_MINDIR_DROPOUT_UNIFY_MINDIR_H_
 
 #include <memory>
+
 #include "backend/optimizer/common/optimizer.h"
+#include "backend/optimizer/common/pattern_engine.h"
+#include "base/base.h"
+#include "base/base_ref.h"
+#include "ir/anf.h"
 
 namespace mindspore {
 namespace opt {

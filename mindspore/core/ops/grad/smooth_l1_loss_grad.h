@@ -18,10 +18,15 @@
 #define MINDSPORE_CORE_OPS_SMOOTH_L1_LOSS_GRAD_H_
 #include <memory>
 #include <vector>
+#include <string>
 
 #include "ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "utils/visible.h"
 
 namespace mindspore {
 namespace ops {

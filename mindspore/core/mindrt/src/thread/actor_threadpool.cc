@@ -13,12 +13,16 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef _MSC_VER
-#include <sched.h>
-#include <unistd.h>
-#endif
+#include <pthread.h>
+#include <atomic>
+#include <new>
+#include <string>
+#include <thread>
+
 #include "thread/actor_threadpool.h"
 #include "thread/core_affinity.h"
+#include "actor/actor.h"
+#include "thread/threadlog.h"
 
 namespace mindspore {
 constexpr size_t MAX_READY_ACTOR_NR = 4096;

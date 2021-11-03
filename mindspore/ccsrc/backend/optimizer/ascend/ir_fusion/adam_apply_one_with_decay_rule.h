@@ -19,8 +19,17 @@
 #include <vector>
 #include <memory>
 #include <string>
+
 #include "backend/optimizer/common/optimizer.h"
 #include "utils/utils.h"
+#include "backend/optimizer/common/pattern_engine.h"
+#include "base/base.h"
+#include "base/base_ref.h"
+#include "base/core_ops.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/primitive.h"
+
 namespace mindspore {
 namespace opt {
 class AdamApplyOneWithDecayRule : public PatternProcessPass {

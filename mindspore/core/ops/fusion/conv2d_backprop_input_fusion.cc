@@ -14,11 +14,14 @@
  * limitations under the License.
  */
 
+#include <stdint.h>
 #include <vector>
-#include <string>
 
 #include "ops/fusion/conv2d_backprop_input_fusion.h"
 #include "ops/op_utils.h"
+#include "ir/anf.h"
+#include "ops/primitive_c.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

@@ -15,13 +15,16 @@
  */
 #include "backend/optimizer/pass/convert_tuple_output_to_maketuple.h"
 
-#include <algorithm>
+#include <stddef.h>
 #include <memory>
-#include <unordered_map>
+#include <vector>
 
 #include "backend/session/anf_runtime_algorithm.h"
-#include "backend/optimizer/common/helper.h"
 #include "backend/session/kernel_graph.h"
+#include "base/core_ops.h"
+#include "ir/anf.h"
+#include "ir/func_graph.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

@@ -15,16 +15,21 @@
  */
 
 #include "thread/core_affinity.h"
+
 #include <string.h>
-#include <stdlib.h>
+#include <ext/alloc_traits.h>
+#include <stdio.h>
 #include <string>
 #include <algorithm>
+#include <memory>
+#include <thread>
+
+#include "thread/threadlog.h"
 #ifdef MS_COMPILE_IOS
 #include <sys/types.h>
 #include <sys/sysctl.h>
 #include <mach/machine.h>
 #endif  // MS_COMPILE_IOS
-#include "thread/threadpool.h"
 
 namespace mindspore {
 

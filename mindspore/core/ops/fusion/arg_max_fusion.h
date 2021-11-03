@@ -16,10 +16,17 @@
 
 #ifndef MINDSPORE_CORE_OPS_ARGMAX_FUSION_H_
 #define MINDSPORE_CORE_OPS_ARGMAX_FUSION_H_
+#include <stdint.h>
 #include <memory>
 #include <vector>
+#include <string>
 
 #include "ops/arg_max.h"
+#include "abstract/abstract_value.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "utils/visible.h"
 
 namespace mindspore {
 namespace ops {

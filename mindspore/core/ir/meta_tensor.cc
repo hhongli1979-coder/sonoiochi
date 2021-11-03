@@ -16,11 +16,16 @@
 
 #include "ir/meta_tensor.h"
 
+#include <stddef.h>
 #include <functional>
 #include <numeric>
 #include <vector>
 #include <sstream>
 #include <string>
+
+#include "ir/dtype/type.h"
+#include "utils/log_adapter.h"
+#include "utils/overload.h"
 
 namespace mindspore {
 namespace tensor {

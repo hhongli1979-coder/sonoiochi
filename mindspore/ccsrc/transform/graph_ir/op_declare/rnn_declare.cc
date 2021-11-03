@@ -16,6 +16,13 @@
 
 #include "transform/graph_ir/op_declare/rnn_declare.h"
 
+#include <stdint.h>
+#include <string>
+
+#include "ir/device_sync.h"
+#include "transform/graph_ir/op_adapter_base.h"
+#include "transform/graph_ir/op_adapter_map.h"
+
 namespace mindspore::transform {
 // BasicLSTMCell
 INPUT_MAP(BasicLSTMCell) = {

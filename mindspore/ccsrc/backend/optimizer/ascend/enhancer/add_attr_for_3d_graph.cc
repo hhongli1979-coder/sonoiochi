@@ -16,6 +16,19 @@
 
 #include "backend/optimizer/ascend/enhancer/add_attr_for_3d_graph.h"
 
+#include <algorithm>
+#include <memory>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "backend/optimizer/common/helper.h"
+#include "backend/session/anf_runtime_algorithm.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "utils/log_adapter.h"
+#include "utils/utils.h"
+
 namespace mindspore {
 namespace opt {
 const BaseRef AddIoFormatAttrFor3DGraph::DefinePattern() const {

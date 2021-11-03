@@ -17,13 +17,17 @@
 #ifndef MINDSPORE_CCSRC_MINDDATA_MINDRECORD_INCLUDE_SHARD_DISTRIBUTED_SAMPLE_H_
 #define MINDSPORE_CCSRC_MINDDATA_MINDRECORD_INCLUDE_SHARD_DISTRIBUTED_SAMPLE_H_
 
+#include <stdint.h>
 #include <memory>
 #include <string>
 #include <utility>
 #include <vector>
+
 #include "minddata/mindrecord/include/shard_operator.h"
 #include "minddata/mindrecord/include/shard_shuffle.h"
 #include "minddata/mindrecord/include/shard_sample.h"
+#include "include/api/status.h"
+#include "minddata/mindrecord/include/shard_task_list.h"
 
 namespace mindspore {
 namespace mindrecord {

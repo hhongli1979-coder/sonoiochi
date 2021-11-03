@@ -17,15 +17,22 @@
 #ifndef MINDSPORE_CORE_MINDRT_RUNTIME_ACTOR_THREADPOOL_H_
 #define MINDSPORE_CORE_MINDRT_RUNTIME_ACTOR_THREADPOOL_H_
 
+#include <stddef.h>
 #include <queue>
 #include <vector>
 #include <mutex>
 #include <atomic>
 #include <condition_variable>
+
 #include "thread/threadpool.h"
 #include "thread/core_affinity.h"
 #include "actor/actor.h"
 #include "thread/hqueue.h"
+
+namespace mindspore {
+class ActorBase;
+}  // namespace mindspore
+
 #define USE_HQUEUE
 namespace mindspore {
 class ActorThreadPool;

@@ -15,10 +15,17 @@
  */
 
 #include "runtime/framework/actor/memory_manager_actor.h"
-#include "runtime/framework/actor/data_source_actor.h"
-#include "runtime/framework/actor/kernel_actor.h"
+
+#include <stdint.h>
+
 #include "mindrt/include/async/async.h"
 #include "utils/log_adapter.h"
+#include "actor/aid.h"
+#include "actor/op_actor.h"
+#include "runtime/device/device_address.h"
+#include "runtime/framework/actor/actor_common.h"
+#include "runtime/framework/actor/memory_aware_actor.h"
+#include "runtime/hardware/device_context.h"
 
 namespace mindspore {
 namespace runtime {

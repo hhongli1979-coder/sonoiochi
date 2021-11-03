@@ -16,7 +16,10 @@
 #ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_UTIL_SEMAPHORE_H_
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_UTIL_SEMAPHORE_H_
 
+#include <mutex>
+
 #include "minddata/dataset/util/cond_var.h"
+#include "include/api/status.h"
 
 namespace mindspore {
 namespace dataset {

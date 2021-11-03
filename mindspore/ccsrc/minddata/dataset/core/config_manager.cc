@@ -15,20 +15,25 @@
  */
 #include "minddata/dataset/core/config_manager.h"
 
-#include <fstream>
-#include <iostream>
+#include <bits/exception.h>
+#include <stdlib.h>
 #include <limits>
 #include <string>
 #include <thread>
 #include <utility>
+#include <map>
+#include <fstream>
 
 #ifndef ENABLE_ANDROID
 #include "utils/log_adapter.h"
 #else
 #include "mindspore/lite/src/common/log_adapter.h"
 #endif
-#include "minddata/dataset/util/system_pool.h"
 #include "utils/ms_utils.h"
+#include "include/dataset/constants.h"
+#include "nlohmann/json.hpp"
+#include "util/path.h"
+#include "util/status.h"
 
 namespace mindspore {
 namespace dataset {

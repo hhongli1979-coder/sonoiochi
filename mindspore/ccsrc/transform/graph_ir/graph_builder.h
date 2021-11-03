@@ -22,10 +22,14 @@
 #include <vector>
 #include <map>
 #include <utility>
+
 #include "transform/graph_ir/types.h"
 #include "transform/graph_ir/convert.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
+class DatasetGraphParam;
+
 namespace transform {
 Status BuildDatasetGraph(const DatasetGraphParam &param, const std::string &phase = "dataset");
 }  // namespace transform

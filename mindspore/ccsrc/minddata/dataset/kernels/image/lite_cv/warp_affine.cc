@@ -13,9 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <stddef.h>
+#include <stdint.h>
 #include <climits>
 #include <cmath>
 #include <vector>
+#include <algorithm>
 
 #include "lite_cv/lite_mat.h"
 #include "lite_cv/image_process.h"

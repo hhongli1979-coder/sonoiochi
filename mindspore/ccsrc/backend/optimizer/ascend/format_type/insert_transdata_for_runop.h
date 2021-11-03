@@ -27,6 +27,7 @@
 #include "backend/optimizer/common/helper.h"
 #include "backend/optimizer/common/optimizer.h"
 #include "backend/optimizer/ascend/ascend_helper.h"
+#include "base/base.h"
 
 namespace mindspore {
 namespace opt {

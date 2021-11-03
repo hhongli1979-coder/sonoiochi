@@ -15,13 +15,29 @@
  */
 
 #include "backend/optimizer/ascend/format_type/set_fracz_group_attr.h"
+
+#include <stddef.h>
 #include <set>
 #include <string>
 #include <algorithm>
+#include <cstdint>
+#include <iterator>
+#include <memory>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
 #include "backend/session/anf_runtime_algorithm.h"
 #include "utils/utils.h"
-#include "runtime/device/kernel_info.h"
-#include "backend/optimizer/common/helper.h"
+#include "base/core_ops.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/manager.h"
+#include "ir/value.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

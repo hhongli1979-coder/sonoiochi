@@ -14,10 +14,14 @@
  * limitations under the License.
  */
 #include "runtime/device/cpu/cpu_device_address.h"
-#include <vector>
-#include <memory>
+
+#include <securec.h>
+#include <errno.h>
+
 #include "runtime/device/convert_tensor_utils.h"
 #include "runtime/hardware/cpu/cpu_memory_pool.h"
+#include "ir/dtype/type.h"
+#include "utils/log_adapter.h"
 #ifndef ENABLE_SECURITY
 #include "debug/data_dump/dump_json_parser.h"
 #endif

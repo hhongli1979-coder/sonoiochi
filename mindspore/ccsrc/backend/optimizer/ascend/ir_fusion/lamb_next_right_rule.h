@@ -17,8 +17,15 @@
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_IR_FUSION_LAMB_NEXT_RIGHT_RULE_H_
 
 #include <memory>
+
 #include "backend/optimizer/common/optimizer.h"
 #include "utils/utils.h"
+#include "backend/optimizer/common/pattern_engine.h"
+#include "base/base.h"
+#include "base/base_ref.h"
+#include "base/core_ops.h"
+#include "ir/anf.h"
+#include "ir/primitive.h"
 
 namespace mindspore {
 namespace opt {

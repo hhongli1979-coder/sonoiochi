@@ -14,7 +14,17 @@
  * limitations under the License.
  */
 #include "runtime/device/cpu/cpu_simple_mem_plan.h"
+
+#include <memory>
+#include <utility>
+#include <vector>
+
 #include "backend/session/anf_runtime_algorithm.h"
+#include "backend/kernel_compiler/kernel.h"
+#include "backend/session/kernel_graph.h"
+#include "ir/anf.h"
+#include "runtime/device/device_address.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace device {

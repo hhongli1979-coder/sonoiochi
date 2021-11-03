@@ -15,7 +15,17 @@
  */
 
 #include "frontend/operator/prim_to_function.h"
+
+#include <memory>
+#include <utility>
+#include <vector>
+
 #include "base/core_ops.h"
+#include "base/base.h"
+#include "ir/dtype/number.h"
+#include "ir/dtype/type.h"
+#include "ir/primitive.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 // namespace to support prim related definition

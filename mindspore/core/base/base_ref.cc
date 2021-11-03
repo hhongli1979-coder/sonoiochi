@@ -16,6 +16,9 @@
 
 #include "base/base_ref.h"
 
+#include <ext/alloc_traits.h>
+#include <stddef.h>
+
 namespace mindspore {
 iterator ConstIteratorCast(std::vector<BaseRef> *v, const const_iterator iter) {
   return std::next(v->begin(), std::distance(v->cbegin(), iter));

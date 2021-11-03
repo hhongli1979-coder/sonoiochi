@@ -16,13 +16,17 @@
 #ifndef MINDSPORE_CORE_LOAD_MODEL_H
 #define MINDSPORE_CORE_LOAD_MODEL_H
 
+#include <stddef.h>
 #include <vector>
 #include <string>
 #include <memory>
 
 #include "ir/func_graph.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
+class FuncGraph;
+
 std::shared_ptr<FuncGraph> LoadMindIR(const std::string &file_name, bool is_lite = false,
                                       const unsigned char *dec_key = nullptr, const size_t key_len = 0,
                                       const std::string &dec_mode = std::string("AES-GCM"), bool inc_load = false);

@@ -16,9 +16,16 @@
 #ifndef DVPP_COMMON_H
 #define DVPP_COMMON_H
 
+#include <pthread.h>
+#include <stdint.h>
+#include <memory>
+#include <vector>
+
 #include "CommonDataType.h"
 #include "ErrorCode.h"
 #include "acl/ops/acl_dvpp.h"
+#include "acl/acl_base.h"
+#include "utils/log_adapter.h"
 
 const int MODULUS_NUM_2 = 2;
 const uint32_t ODD_NUM_1 = 1;

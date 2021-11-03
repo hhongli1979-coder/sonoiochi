@@ -19,9 +19,12 @@
 #include <unistd.h>
 #include <cstddef>
 #include <utility>
+#include <type_traits>
+
 #include "./securec.h"
 #include "minddata/dataset/util/allocator.h"
 #include "minddata/dataset/util/status.h"
+#include "include/api/status.h"
 
 #if defined(__APPLE__)
 #define off64_t off_t

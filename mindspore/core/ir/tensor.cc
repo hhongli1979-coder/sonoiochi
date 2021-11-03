@@ -27,10 +27,19 @@
 #include <iomanip>
 #include <algorithm>
 #include <type_traits>
-#include <typeinfo>
+#include <iterator>
 
 #include "abstract/utils.h"
 #include "abstract/abstract_value.h"
+#include "base/float16.h"
+#include "ir/dtype.h"
+#include "ir/dtype/number.h"
+#include "ir/dtype/type.h"
+#include "ir/param_info.h"
+#include "ir/value.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+#include "utils/overload.h"
 #include "base/complex_storage.h"
 
 namespace mindspore {

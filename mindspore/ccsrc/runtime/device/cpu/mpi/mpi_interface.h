@@ -15,6 +15,7 @@
  */
 #ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_CPU_MPI_MPI_INTERFACE_H_
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_CPU_MPI_MPI_INTERFACE_H_
+#include <stddef.h>
 #include <vector>
 #include <string>
 #ifdef ENABLE_MPI

@@ -23,6 +23,7 @@
 #include <sstream>
 
 #include "utils/log_adapter.h"
+#include "utils/visible.h"
 
 namespace mindspore {
 extern const int RET_SUCCESS;

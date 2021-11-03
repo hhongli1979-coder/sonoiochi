@@ -15,13 +15,27 @@
  */
 
 #include "backend/kernel_compiler/tbe/tbe_dynaminc_shape_util.h"
+
+#include <ext/alloc_traits.h>
 #include <memory>
 #include <string>
 #include <utility>
 #include <map>
 #include <algorithm>
 #include <vector>
+#include <cstdint>
+#include <functional>
+#include <iterator>
+#include <set>
+
 #include "backend/session/anf_runtime_algorithm.h"
+#include "backend/kernel_compiler/oplib/opinfo.h"
+#include "backend/kernel_compiler/oplib/oplib.h"
+#include "ir/anf.h"
+#include "ir/kernel_info_dev.h"
+#include "runtime/device/kernel_info.h"
+#include "utils/log_adapter.h"
+#include "utils/utils.h"
 
 namespace mindspore {
 namespace kernel {

@@ -17,8 +17,10 @@
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_UTIL_WAIT_POST_H_
 
 #include <mutex>
+
 #include "minddata/dataset/util/cond_var.h"
 #include "minddata/dataset/util/status.h"
+#include "include/api/status.h"
 
 namespace mindspore {
 namespace dataset {

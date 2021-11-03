@@ -25,6 +25,7 @@
 #include <functional>
 
 #include "utils/log_adapter.h"
+
 #define DP_DEBUG MS_LOG(DEBUG) << "[DuplexPipe] "
 #define DP_INFO MS_LOG(INFO) << "[DuplexPipe] "
 #define DP_ERROR MS_LOG(ERROR) << "[DuplexPipe] "

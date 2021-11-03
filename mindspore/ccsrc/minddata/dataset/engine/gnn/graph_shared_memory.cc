@@ -16,10 +16,15 @@
 
 #include "minddata/dataset/engine/gnn/graph_shared_memory.h"
 
+#include <sys/shm.h>
+#include <securec.h>
 #include <string>
+#include <ostream>
+
 #include "utils/file_utils.h"
 #include "utils/ms_utils.h"
-#include "minddata/dataset/util/log_adapter.h"
+#include "util/status.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace dataset {

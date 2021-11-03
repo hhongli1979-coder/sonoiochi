@@ -15,12 +15,14 @@
  */
 
 #include "utils/label.h"
-#include <algorithm>
-#include <sstream>
-#include <utility>
+
+#include <memory>
+#include <vector>
 
 #include "utils/info.h"
-#include "ir/func_graph.h"
+#include "ir/device_sync.h"
+#include "utils/log_adapter.h"
+#include "utils/ms_utils.h"
 
 namespace mindspore {
 namespace label_manage {

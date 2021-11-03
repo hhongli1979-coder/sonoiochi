@@ -14,11 +14,16 @@
  * limitations under the License.
  */
 
+#include <stdint.h>
+#include <memory>
+#include <vector>
+
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/core/global_context.h"
 #include "minddata/dataset/include/dataset/config.h"
-#include "minddata/dataset/util/log_adapter.h"
-#include "minddata/dataset/util/status.h"
+#include "include/api/dual_abi_helper.h"
+#include "include/api/status.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace dataset {

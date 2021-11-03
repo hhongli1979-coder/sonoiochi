@@ -22,6 +22,8 @@
 
 #include "ir/anf.h"
 #include "frontend/optimizer/ad/adjoint.h"
+#include "base/base.h"
+#include "ir/tensor.h"
 
 namespace mindspore {
 namespace ad {

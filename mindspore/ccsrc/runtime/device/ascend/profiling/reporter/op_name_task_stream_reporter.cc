@@ -16,6 +16,13 @@
 
 #include "runtime/device/ascend/profiling/reporter/op_name_task_stream_reporter.h"
 
+#include <cstdint>
+#include <memory>
+#include <vector>
+
+#include "runtime/device/ascend/profiling/reporter/profiling_desc.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace device {
 namespace ascend {

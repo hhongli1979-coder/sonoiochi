@@ -17,9 +17,19 @@
 #ifndef MINDSPORE_MINDSPORE_CCSRC_RUNTIME_DEVICE_LAUNCH_KERNEL_H_
 #define MINDSPORE_MINDSPORE_CCSRC_RUNTIME_DEVICE_LAUNCH_KERNEL_H_
 
+#include <stddef.h>
 #include <vector>
 #include <memory>
+#include <cstdint>
+
 #include "backend/session/kernel_graph.h"
+#include "backend/kernel_compiler/kernel.h"
+
+namespace mindspore {
+namespace session {
+class KernelGraph;
+}  // namespace session
+}  // namespace mindspore
 
 namespace mindspore::device {
 class LaunchKernel {

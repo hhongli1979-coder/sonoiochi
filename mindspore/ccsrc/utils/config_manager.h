@@ -23,6 +23,7 @@
 #include <map>
 #include <utility>
 #include <sstream>
+#include <cstdint>
 
 #include "utils/overload.h"
 

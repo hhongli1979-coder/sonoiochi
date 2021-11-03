@@ -16,6 +16,7 @@
 
 #include "ps/core/communicator/tcp_server.h"
 
+#include <securec.h>
 #include <arpa/inet.h>
 #include <event2/buffer.h>
 #include <event2/buffer_compat.h>
@@ -26,8 +27,23 @@
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <sys/socket.h>
+#include <openssl/ssl3.h>
+#include <sys/time.h>
 #include <csignal>
 #include <utility>
+
+#include "event2/bufferevent_ssl.h"
+#include "event2/thread.h"
+#include "openssl/err.h"
+#include "openssl/ossl_typ.h"
+#include "proto/comm.pb.h"
+#include "ps/constants.h"
+#include "ps/core/comm_util.h"
+#include "ps/core/communicator/ssl_wrapper.h"
+#include "ps/core/configuration.h"
+#include "ps/ps_context.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ps {

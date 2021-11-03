@@ -20,6 +20,7 @@
 #include <vector>
 #include <map>
 #include <memory>
+
 #include "include/api/status.h"
 #include "include/api/types.h"
 
@@ -27,6 +28,7 @@ namespace mindspore {
 class MS_API Graph {
  public:
   class GraphData;
+
   Graph();
   explicit Graph(const std::shared_ptr<GraphData> &graph_data);
   explicit Graph(std::shared_ptr<GraphData> &&graph_data);

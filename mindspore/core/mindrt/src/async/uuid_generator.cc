@@ -15,8 +15,9 @@
  */
 
 #include "async/uuid_generator.h"
+
 #include <atomic>
-#include <climits>
+#include <ostream>
 
 namespace mindspore {
 namespace uuid_generator {

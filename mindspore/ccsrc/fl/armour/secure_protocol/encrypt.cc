@@ -16,6 +16,12 @@
 
 #include "fl/armour/secure_protocol/encrypt.h"
 
+#include <stddef.h>
+
+#include "openssl/evp.h"
+#include "openssl/ossl_typ.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace armour {
 AESEncrypt::AESEncrypt(const uint8_t *key, int key_len, const uint8_t *ivec, int ivec_len, const AES_MODE mode) {

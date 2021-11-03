@@ -19,6 +19,9 @@
 #include "utils/symbolic.h"
 
 #include <memory>
+#include <algorithm>
+
+#include "utils/any.h"
 
 namespace mindspore {
 std::ostream &operator<<(std::ostream &out, const std::shared_ptr<EnvInstance> &objPtr) {

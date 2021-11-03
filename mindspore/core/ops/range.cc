@@ -14,14 +14,23 @@
  * limitations under the License.
  */
 #include "ops/range.h"
-#include <string>
+
+#include <ext/alloc_traits.h>
+#include <math.h>
+#include <stddef.h>
 #include <algorithm>
 #include <memory>
-#include <set>
 #include <vector>
+#include <cstdint>
+
 #include "ops/op_utils.h"
-#include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/dshape.h"
+#include "ir/dtype/number.h"
+#include "ir/dtype/type_id.h"
+#include "ir/primitive.h"
+#include "ir/tensor.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

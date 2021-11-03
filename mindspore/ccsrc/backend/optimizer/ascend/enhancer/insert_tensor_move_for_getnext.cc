@@ -14,11 +14,21 @@
  * limitations under the License.
  */
 #include "backend/optimizer/ascend/enhancer/insert_tensor_move_for_getnext.h"
+
+#include <stddef.h>
 #include <vector>
 #include <memory>
+
 #include "backend/optimizer/ascend/ascend_helper.h"
 #include "backend/optimizer/common/helper.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "base/core_ops.h"
+#include "ir/anf.h"
+#include "ir/func_graph.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "utils/log_adapter.h"
+#include "utils/utils.h"
 
 namespace mindspore {
 namespace opt {

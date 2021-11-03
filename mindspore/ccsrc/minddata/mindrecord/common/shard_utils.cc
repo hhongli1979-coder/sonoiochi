@@ -15,8 +15,19 @@
  */
 
 #include "minddata/mindrecord/include/common/shard_utils.h"
+
+#include <libgen.h>
+#include <limits.h>
+#include <stdlib.h>
+#include <sys/stat.h>
+#include <sys/statfs.h>
+#include <cstdio>
+#include <thread>
+
 #include "utils/ms_utils.h"
 #include "./securec.h"
+#include "minddata/mindrecord/include/shard_error.h"
+#include "utils/log_adapter.h"
 
 using mindspore::LogStream;
 using mindspore::ExceptionType::NoExceptionType;

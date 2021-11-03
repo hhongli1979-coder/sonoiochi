@@ -14,11 +14,16 @@
  * limitations under the License.
  */
 
+#include <ext/alloc_traits.h>
+#include <stdint.h>
 #include <memory>
+
 #include "ops/grad/batch_norm_grad.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
 #include "ops/op_utils.h"
+#include "ir/primitive.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

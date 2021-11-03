@@ -14,11 +14,20 @@
  * limitations under the License.
  */
 #include "backend/optimizer/ascend/ir_fusion/mul_addn_fusion.h"
+
+#include <stddef.h>
 #include <vector>
 #include <memory>
+
 #include "backend/session/anf_runtime_algorithm.h"
-#include "frontend/optimizer/opt.h"
 #include "backend/optimizer/common/helper.h"
+#include "base/core_ops.h"
+#include "ir/anf.h"
+#include "ir/func_graph.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "utils/log_adapter.h"
+#include "utils/utils.h"
 
 namespace mindspore {
 namespace opt {

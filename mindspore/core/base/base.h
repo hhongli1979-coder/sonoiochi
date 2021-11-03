@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CORE_BASE_BASE_H_
 #define MINDSPORE_CORE_BASE_BASE_H_
 
+#include <stdint.h>
 #include <atomic>
 #include <iostream>
 #include <memory>
@@ -26,6 +27,8 @@
 #include <unordered_map>
 #include <vector>
 #include <utility>
+#include <type_traits>
+
 #include "utils/visible.h"
 #include "utils/log_adapter.h"
 #include "utils/ordered_set.h"
@@ -189,23 +192,28 @@ inline std::shared_ptr<T> dyn_cast(const std::shared_ptr<U> &r) {
   std::string type_name() const override { return #current_t; }
 
 class Type;
+
 using TypePtr = std::shared_ptr<Type>;
 
 class AnfNode;
+
 using AnfNodePtr = std::shared_ptr<AnfNode>;
 using AnfNodePtrList = std::vector<AnfNodePtr>;
 using AnfNodeSet = OrderedSet<AnfNodePtr>;
 using AnfNodeWeakPtr = std::weak_ptr<AnfNode>;
 
 class FuncGraph;
+
 using FuncGraphPtr = std::shared_ptr<FuncGraph>;
 using FuncGraphWeakPtr = std::weak_ptr<FuncGraph>;
 
 namespace abstract {
 class AbstractBase;
+
 using AbstractBasePtr = std::shared_ptr<AbstractBase>;
 using AbstractAttribute = std::pair<std::string, AbstractBasePtr>;
 class AnalysisContext;
+
 using AnalysisContextPtr = std::shared_ptr<AnalysisContext>;
 }  // namespace abstract
 

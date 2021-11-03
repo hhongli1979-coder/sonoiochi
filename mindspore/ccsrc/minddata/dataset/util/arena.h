@@ -16,12 +16,17 @@
 #ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_UTIL_ARENA_H_
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_UTIL_ARENA_H_
 
+#include <stdint.h>
+#include <stdlib.h>
 #include <memory>
 #include <mutex>
 #include <utility>
+#include <iosfwd>
+
 #include "minddata/dataset/util/allocator.h"
 #include "minddata/dataset/util/memory_pool.h"
 #include "minddata/dataset/util/treap.h"
+#include "include/api/status.h"
 #ifdef ENABLE_GPUQUE
 #include <cuda_runtime_api.h>
 #endif

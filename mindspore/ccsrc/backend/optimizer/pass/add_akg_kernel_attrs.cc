@@ -15,11 +15,21 @@
  */
 
 #include "backend/optimizer/pass/add_akg_kernel_attrs.h"
+
 #include <memory>
 #include <vector>
 #include <string>
+
 #include "base/core_ops.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/dtype.h"
+#include "ir/dtype/type_id.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "utils/log_adapter.h"
+#include "utils/utils.h"
 
 namespace mindspore {
 namespace opt {

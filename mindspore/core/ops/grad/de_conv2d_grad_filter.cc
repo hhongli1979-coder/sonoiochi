@@ -15,9 +15,13 @@
  */
 
 #include <vector>
+#include <cstdint>
 
 #include "ops/grad/de_conv2d_grad_filter.h"
 #include "ops/op_utils.h"
+#include "ir/anf.h"
+#include "ir/value.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

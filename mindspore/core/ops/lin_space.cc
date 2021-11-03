@@ -15,7 +15,6 @@
  */
 
 #include "ops/lin_space.h"
-#include <memory>
 
 namespace mindspore {
 namespace ops {

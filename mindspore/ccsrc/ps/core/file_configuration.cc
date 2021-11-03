@@ -16,6 +16,13 @@
 
 #include "ps/core/file_configuration.h"
 
+#include <iostream>
+#include <map>
+
+#include "nlohmann/json.hpp"
+#include "ps/core/comm_util.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace ps {
 namespace core {

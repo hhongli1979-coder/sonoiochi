@@ -16,8 +16,13 @@
 #include "minddata/dataset/engine/gnn/grpc_async_server.h"
 
 #include <limits>
-#include "minddata/dataset/util/log_adapter.h"
+
 #include "minddata/dataset/util/task_manager.h"
+#include "grpc/impl/codegen/grpc_types.h"
+#include "grpcpp/grpcpp.h"
+#include "grpcpp/impl/codegen/completion_queue.h"
+#include "util/status.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace dataset {

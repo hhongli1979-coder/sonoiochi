@@ -15,11 +15,22 @@
  */
 
 #include "backend/optimizer/ascend/ir_fusion/lamb_next_mv_rule.h"
+
+#include <stddef.h>
 #include <memory>
 #include <algorithm>
+#include <iterator>
+#include <unordered_map>
+#include <utility>
+
 #include "utils/utils.h"
 #include "backend/optimizer/common/helper.h"
 #include "base/core_ops.h"
+#include "abstract/abstract_value.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/value.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

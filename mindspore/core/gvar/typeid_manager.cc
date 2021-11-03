@@ -14,12 +14,6 @@
  * limitations under the License.
  */
 
-#include <vector>
-#include <string>
-#include <atomic>
-#include <mutex>
-#include <unordered_map>
-
 #include "base/base.h"
 
 namespace mindspore {

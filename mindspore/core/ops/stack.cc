@@ -16,6 +16,19 @@
 
 #include "ops/stack.h"
 
+#include <ext/alloc_traits.h>
+#include <stddef.h>
+#include <algorithm>
+#include <cstdint>
+#include <memory>
+
+#include "ir/dtype/tensor_type.h"
+#include "ir/dtype/type.h"
+#include "ir/primitive.h"
+#include "ops/op_utils.h"
+#include "utils/check_convert_utils.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace ops {
 namespace {

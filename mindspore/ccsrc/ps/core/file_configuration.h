@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_PS_CORE_FILE_CONFIGURATION_H_
 #define MINDSPORE_CCSRC_PS_CORE_FILE_CONFIGURATION_H_
 
+#include <stdint.h>
 #include <atomic>
 #include <cstdlib>
 #include <iostream>
@@ -32,6 +33,7 @@
 #include "ps/core/comm_util.h"
 #include "nlohmann/json.hpp"
 #include "ps/core/configuration.h"
+#include "nlohmann/json_fwd.hpp"
 
 namespace mindspore {
 namespace ps {

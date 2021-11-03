@@ -17,7 +17,9 @@
 #ifndef MINDSPORE_CCSRC_PS_CORE_COMMUNICATOR_TCP_MSG_HANDLER_H_
 #define MINDSPORE_CCSRC_PS_CORE_COMMUNICATOR_TCP_MSG_HANDLER_H_
 
+#include <stddef.h>
 #include <memory>
+
 #include "proto/ps.pb.h"
 #include "ps/core/abstract_node.h"
 #include "ps/core/communicator/message_handler.h"
@@ -26,6 +28,10 @@
 namespace mindspore {
 namespace ps {
 namespace core {
+class AbstractNode;
+class MessageMeta;
+class TcpConnection;
+
 class TcpMsgHandler : public MessageHandler {
  public:
   TcpMsgHandler(AbstractNode *const abstract_node, const std::shared_ptr<core::TcpConnection> &conn,

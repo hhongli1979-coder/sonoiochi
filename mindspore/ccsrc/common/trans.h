@@ -16,6 +16,7 @@
 #ifndef MINDSPORE_CCSRC_COMMON_TRANS_H
 #define MINDSPORE_CCSRC_COMMON_TRANS_H
 
+#include <stddef.h>
 #include <algorithm>
 #include <functional>
 #include <map>
@@ -23,11 +24,21 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include <cstdint>
+#include <set>
+
 #include "ir/dtype.h"
 #include "backend/kernel_compiler/kernel.h"
 #include "ir/dtype/type.h"
 #include "utils/shape_utils.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/type_id.h"
+#include "ir/kernel_info_dev.h"
+#include "utils/log_adapter.h"
+#include "utils/utils.h"
 
 namespace mindspore {
 namespace trans {

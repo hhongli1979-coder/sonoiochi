@@ -15,13 +15,43 @@
  */
 
 #include "backend/optimizer/ascend/mindir/dropout_unify_mindir.h"
+
+#include <stddef.h>
 #include <vector>
 #include <string>
 #include <memory>
 #include <numeric>
 #include <functional>
+#include <algorithm>
+#include <cstdint>
+#include <iterator>
+#include <map>
+#include <unordered_map>
+#include <utility>
+
 #include "backend/session/anf_runtime_algorithm.h"
 #include "utils/log_adapter.h"
+#include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
+#include "backend/kernel_compiler/kernel_build_info.h"
+#include "backend/optimizer/common/helper.h"
+#include "backend/session/kernel_graph.h"
+#include "base/core_ops.h"
+#include "base/float16.h"
+#include "ir/device_sync.h"
+#include "ir/dtype.h"
+#include "ir/dtype/number.h"
+#include "ir/dtype/type.h"
+#include "ir/dtype/type_id.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/primitive.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "utils/compact_set.h"
+#include "utils/convert_utils_base.h"
+#include "utils/shape_utils.h"
+#include "utils/utils.h"
 
 /*
     DropoutGenMask：

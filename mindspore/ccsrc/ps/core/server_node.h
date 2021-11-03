@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_PS_CORE_SERVER_NODE_H_
 #define MINDSPORE_CCSRC_PS_CORE_SERVER_NODE_H_
 
+#include <stdint.h>
 #include <cstdlib>
 #include <iostream>
 #include <memory>
@@ -34,6 +35,7 @@
 #include "ps/core/abstract_node.h"
 #include "ps/core/communicator/task_executor.h"
 #include "ps/core/communicator/communicator_base.h"
+#include "ps/core/node.h"
 
 namespace mindspore {
 namespace ps {

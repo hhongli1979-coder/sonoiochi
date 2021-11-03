@@ -18,8 +18,12 @@
 #include <vector>
 #include <memory>
 #include <string>
+
 #include "runtime/device/ascend/executor/host_dynamic_kernel.h"
 #include "backend/kernel_compiler/host/host_kernel_mod.h"
+#include "ir/anf.h"
+#include "runtime/device/executor/dynamic_kernel.h"
+#include "utils/log_adapter.h"
 
 using HostDynamicKernel = mindspore::device::ascend::HostDynamicKernel;
 namespace mindspore {

@@ -15,6 +15,9 @@
  */
 
 #include "utils/misc.h"
+
+#include <cstdlib>
+#include <memory>
 #ifndef _MSC_VER
 #include <cxxabi.h>
 #endif

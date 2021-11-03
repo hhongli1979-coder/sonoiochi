@@ -17,14 +17,19 @@
 #ifndef MINDSPORE_CCSRC_MINDDATA_MINDRECORD_INCLUDE_SHARD_SEQUENTIAL_SAMPLE_H_
 #define MINDSPORE_CCSRC_MINDDATA_MINDRECORD_INCLUDE_SHARD_SEQUENTIAL_SAMPLE_H_
 
+#include <stdint.h>
 #include <memory>
 #include <string>
 #include <utility>
 #include <vector>
+
 #include "minddata/mindrecord/include/shard_sample.h"
+#include "include/api/status.h"
 
 namespace mindspore {
 namespace mindrecord {
+class ShardTaskList;
+
 class __attribute__((visibility("default"))) ShardSequentialSample : public ShardSample {
  public:
   ShardSequentialSample(int64_t n, int64_t offset);

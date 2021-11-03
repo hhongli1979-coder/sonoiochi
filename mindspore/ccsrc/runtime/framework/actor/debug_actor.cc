@@ -15,12 +15,21 @@
  */
 
 #include "runtime/framework/actor/debug_actor.h"
+
+#include <ext/alloc_traits.h>
+#include <stddef.h>
 #include <vector>
 #include <memory>
 #include <string>
+
 #include "runtime/framework/actor/debug_aware_actor.h"
 #include "mindrt/include/async/async.h"
 #include "utils/log_adapter.h"
+#include "debug/data_dump/dump_json_parser.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "runtime/device/device_address.h"
+#include "runtime/hardware/device_context.h"
 #ifndef ENABLE_SECURITY
 #include "debug/data_dump/cpu_e2e_dump.h"
 #endif
@@ -30,6 +39,13 @@
 #endif
 
 namespace mindspore {
+class AID;
+namespace kernel {
+struct KernelLaunchInfo;
+}  // namespace kernel
+template <typename T>
+struct OpContext;
+
 namespace runtime {
 void DebugActor::Debug(const AnfNodePtr &node, const KernelLaunchInfo *launch_info_,
                        const DeviceContext *device_context, OpContext<DeviceTensor> *const op_context,

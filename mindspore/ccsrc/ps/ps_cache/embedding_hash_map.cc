@@ -16,6 +16,10 @@
 
 #include "ps/ps_cache/embedding_hash_map.h"
 
+#include <utility>
+
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace ps {
 int EmbeddingHashMap::ParseData(const int id, int *const swap_out_index, int *const swap_out_ids,

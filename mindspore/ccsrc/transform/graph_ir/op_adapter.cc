@@ -14,7 +14,18 @@
  * limitations under the License.
  */
 #include "transform/graph_ir/op_adapter.h"
+
+#include <ext/alloc_traits.h>
+
 #include "utils/check_convert_utils.h"
+#include "graph/ge_error_codes.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/dtype/type_id.h"
+#include "ir/named.h"
+#include "ir/primitive.h"
+#include "ir/scalar.h"
+#include "transform/graph_ir/util.h"
+#include "utils/shape_utils.h"
 
 namespace mindspore {
 namespace transform {

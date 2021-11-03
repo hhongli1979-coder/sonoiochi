@@ -15,8 +15,10 @@
  */
 
 #include "runtime/device/ascend/profiling/reporter/profiling_desc.h"
+
 #include <iterator>
 #include <sstream>
+#include <algorithm>
 
 namespace mindspore {
 namespace device {

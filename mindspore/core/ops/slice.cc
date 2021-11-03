@@ -15,14 +15,25 @@
  */
 
 #include "ops/slice.h"
-#include <string>
-#include <algorithm>
+
+#include <ext/alloc_traits.h>
+#include <stddef.h>
 #include <memory>
 #include <set>
 #include <vector>
-#include "ops/op_utils.h"
+#include <cstdint>
+#include <map>
+
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/dshape.h"
+#include "abstract/utils.h"
+#include "ir/dtype.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/dtype/type.h"
+#include "ir/primitive.h"
+#include "ir/tensor.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

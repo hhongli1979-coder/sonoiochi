@@ -17,14 +17,23 @@
 #ifndef MINDSPORE_MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_EXECUTOR_AICPU_EXT_INFO_HANDLE_H_
 #define MINDSPORE_MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_EXECUTOR_AICPU_EXT_INFO_HANDLE_H_
 
+#include <stddef.h>
 #include <string>
 #include <vector>
 #include <utility>
 #include <memory>
+#include <cstdint>
+
 #include "backend/kernel_compiler/aicpu/aicpu_util.h"
 #include "utils/contract.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/type_id.h"
 
 namespace mindspore {
+template <class T, class R>
+class Ensures;
+
 namespace device {
 namespace ascend {
 // for unknown shape op type

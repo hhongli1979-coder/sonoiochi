@@ -16,6 +16,9 @@
 
 #include "ops/scale.h"
 
+#include "ir/anf.h"
+#include "ops/op_utils.h"
+
 namespace mindspore {
 namespace ops {
 void Scale::Init(const int64_t axis) { set_axis(axis); }

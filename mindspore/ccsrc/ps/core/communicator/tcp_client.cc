@@ -16,23 +16,36 @@
 
 #include "ps/core/communicator/tcp_client.h"
 
+#include <securec.h>
 #include <arpa/inet.h>
-#include <event2/buffer.h>
-#include <event2/buffer_compat.h>
 #include <event2/bufferevent.h>
 #include <event2/event.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <sys/socket.h>
+#include <openssl/ssl3.h>
+#include <sys/time.h>
 #include <cstdlib>
-#include <cstring>
-#include <iostream>
 #include <string>
 #include <utility>
+#include <chrono>
+
+#include "event2/bufferevent_ssl.h"
+#include "event2/thread.h"
+#include "openssl/ossl_typ.h"
+#include "proto/comm.pb.h"
+#include "ps/core/comm_util.h"
+#include "ps/core/communicator/ssl_client.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+
+struct event_base;
 
 namespace mindspore {
 namespace ps {
 namespace core {
+class Configuration;
+
 event_base *TcpClient::event_base_ = nullptr;
 std::mutex TcpClient::event_base_mutex_;
 bool TcpClient::is_started_ = false;

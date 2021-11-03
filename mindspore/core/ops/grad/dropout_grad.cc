@@ -15,12 +15,20 @@
  */
 
 #include "ops/grad/dropout_grad.h"
-#include <string>
+
+#include <ext/alloc_traits.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <set>
 #include <vector>
+
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
+#include "abstract/utils.h"
+#include "ir/dtype.h"
+#include "ir/dtype/number.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

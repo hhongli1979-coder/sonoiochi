@@ -17,10 +17,21 @@
 #ifndef MINDSPORE_MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_ASCEND_LAUNCH_TRANSDATA_H_
 #define MINDSPORE_MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_ASCEND_LAUNCH_TRANSDATA_H_
 
+#include <stddef.h>
+#include <stdint.h>
 #include <vector>
 #include <memory>
 #include <string>
+
 #include "runtime/device/ascend/ascend_launch_kernel.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/type_id.h"
+
+namespace mindspore {
+namespace session {
+class KernelGraph;
+}  // namespace session
+}  // namespace mindspore
 
 namespace mindspore::device::ascend {
 class AscendLaunchTransData : public AscendLaunchKernel {

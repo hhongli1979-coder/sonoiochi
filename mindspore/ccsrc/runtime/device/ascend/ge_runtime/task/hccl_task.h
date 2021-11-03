@@ -17,12 +17,25 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_GE_RUNTIME_TASK_HCCL_TASK_H_
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_GE_RUNTIME_TASK_HCCL_TASK_H_
 
+#include <stddef.h>
+#include <stdint.h>
 #include <memory>
 #include <set>
 #include <map>
 #include <vector>
 #include <mutex>
+
 #include "runtime/device/ascend/ge_runtime/task/task.h"
+#include "runtime/base.h"
+
+namespace mindspore {
+namespace ge {
+namespace model_runner {
+class HcclTaskInfo;
+class ModelContext;
+}  // namespace model_runner
+}  // namespace ge
+}  // namespace mindspore
 
 namespace mindspore::ge::model_runner {
 class HcclTask : public TaskRepeater<HcclTaskInfo> {
@@ -35,6 +48,7 @@ class HcclTask : public TaskRepeater<HcclTaskInfo> {
 
  private:
   class StreamGuard;
+
   void SetSecondaryStream();
   void CreateStream(int64_t stream_num, int64_t master_stream_id);
   void CreateStream(rtModel_t model, rtStream_t *stream) const;

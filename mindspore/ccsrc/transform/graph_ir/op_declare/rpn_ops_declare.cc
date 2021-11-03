@@ -16,6 +16,12 @@
 
 #include "transform/graph_ir/op_declare/rpn_ops_declare.h"
 
+#include <string>
+
+#include "ir/device_sync.h"
+#include "transform/graph_ir/op_adapter_base.h"
+#include "transform/graph_ir/op_adapter_map.h"
+
 namespace mindspore::transform {
 // NMSWithMask
 INPUT_MAP(NMSWithMask) = {{1, INPUT_DESC(box_scores)}};

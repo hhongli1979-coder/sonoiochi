@@ -18,8 +18,12 @@
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_CPU_INSERT_FORMAT_TRANSFORM_OP_H
 
 #include <string>
+
 #include "backend/optimizer/common/optimizer.h"
 #include "ir/anf.h"
+#include "backend/optimizer/common/pass.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 namespace opt {

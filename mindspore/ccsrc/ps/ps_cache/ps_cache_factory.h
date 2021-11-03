@@ -21,11 +21,14 @@
 #include <memory>
 #include <string>
 #include <utility>
+
 #include "ps/ps_cache/ps_cache_basic.h"
 #include "utils/ms_utils.h"
 
 namespace mindspore {
 namespace ps {
+class PsCacheBasic;
+
 using PsCacheCreator = std::function<std::shared_ptr<PsCacheBasic>()>;
 class PsCacheFactory {
  public:

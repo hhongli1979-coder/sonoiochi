@@ -17,9 +17,11 @@
 #ifndef MINDSPORE_CCSRC_FL_SERVER_KERNEL_PARAMS_INFO_H_
 #define MINDSPORE_CCSRC_FL_SERVER_KERNEL_PARAMS_INFO_H_
 
+#include <stddef.h>
 #include <utility>
 #include <string>
 #include <vector>
+
 #include "ir/dtype/type_id.h"
 
 namespace mindspore {

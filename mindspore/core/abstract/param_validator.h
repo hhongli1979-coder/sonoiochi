@@ -17,15 +17,25 @@
 #ifndef MINDSPORE_CORE_ABSTRACT_PARAM_VALIDATOR_H_
 #define MINDSPORE_CORE_ABSTRACT_PARAM_VALIDATOR_H_
 
+#include <ext/alloc_traits.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <memory>
 #include <set>
 #include <string>
 #include <utility>
 #include <vector>
+
 #include "abstract/abstract_value.h"
 #include "abstract/utils.h"
 #include "utils/any.h"
 #include "ir/primitive.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/type.h"
+#include "utils/log_adapter.h"
+#include "utils/shape_utils.h"
 
 namespace mindspore {
 namespace abstract {

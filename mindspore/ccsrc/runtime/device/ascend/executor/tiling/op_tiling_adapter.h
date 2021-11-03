@@ -17,16 +17,24 @@
 #ifndef MINDSPORE_MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_TILING_OP_TILING_ADAPTER_H_
 #define MINDSPORE_MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_TILING_OP_TILING_ADAPTER_H_
 
+#include <stdint.h>
 #include <map>
 #include <memory>
 #include <string>
 #include <vector>
 #include <tuple>
+#include <cstddef>
+
 #include "backend/kernel_compiler/oplib/opinfo.h"
 #include "register/op_tiling.h"
 #include "external/graph/operator.h"
 #include "graph/utils/graph_utils.h"
 #include "abstract/primitive_infer_map.h"
+#include "graph/gnode.h"
+#include "graph/anchor.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/tensor.h"
 
 namespace mindspore {
 namespace device {

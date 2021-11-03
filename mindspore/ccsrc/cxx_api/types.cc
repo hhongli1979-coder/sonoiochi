@@ -14,12 +14,18 @@
  * limitations under the License.
  */
 #include "include/api/types.h"
+
 #include <fstream>
 #include <numeric>
+#include <cstdint>
+#include <new>
+#include <optional>
+
 #include "securec/include/securec.h"
 #include "mindspore/core/ir/api_tensor_impl.h"
 #include "mindspore/core/utils/convert_utils_base.h"
 #include "utils/file_utils.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 class Buffer::Impl {

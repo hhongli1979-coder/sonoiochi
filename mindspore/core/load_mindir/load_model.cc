@@ -16,18 +16,27 @@
 
 #include <dirent.h>
 #include <sys/stat.h>
-#include <sys/types.h>
+#include <limits.h>
+#include <stdint.h>
+#include <stdlib.h>
 #include <cstring>
 #include <string>
 #include <memory>
 #include <algorithm>
 #include <fstream>
-#include <iostream>
+#include <new>
 
 #include "load_mindir/load_model.h"
 #include "load_mindir/anf_model_parser.h"
 #include "proto/mind_ir.pb.h"
 #include "utils/crypto.h"
+#include "base/base.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+
+namespace mindspore {
+class FuncGraph;
+}  // namespace mindspore
 
 using std::string;
 using std::vector;

@@ -16,6 +16,8 @@
 
 #ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_MEMORY_SCHEDULER_H_
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_MEMORY_SCHEDULER_H_
+#include <stddef.h>
+#include <stdint.h>
 #include <vector>
 #include <map>
 #include <set>

@@ -15,11 +15,12 @@
  */
 
 #include "ops/fusion/activation.h"
-#include <string>
-#include <algorithm>
+
+#include <stdint.h>
 #include <memory>
-#include <vector>
+
 #include "ops/op_utils.h"
+#include "ir/anf.h"
 
 namespace mindspore {
 namespace ops {

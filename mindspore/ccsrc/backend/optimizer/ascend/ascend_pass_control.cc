@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 #include "backend/optimizer/ascend/ascend_pass_control.h"
+
+#include <utility>
+
 #include "mindspore/core/utils/ms_utils.h"
 
 namespace mindspore::opt {

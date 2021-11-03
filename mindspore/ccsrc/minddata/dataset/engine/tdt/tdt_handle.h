@@ -19,8 +19,11 @@
 #include <iostream>
 #include <map>
 #include <thread>
+#include <utility>
+
 #include "utils/log_adapter.h"
 #include "acl/acl_tdt.h"
+#include "acl/acl_base.h"
 
 namespace mindspore {
 namespace dataset {

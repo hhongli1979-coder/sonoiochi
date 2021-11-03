@@ -17,10 +17,21 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_GE_RUNTIME_AICPU_TASK_H_
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_GE_RUNTIME_AICPU_TASK_H_
 
+#include <stdint.h>
 #include <vector>
 #include <memory>
 #include <string>
+
 #include "runtime/device/ascend/ge_runtime/task/task.h"
+#include "runtime/device/ascend/ge_runtime/task_info.h"
+
+namespace mindspore {
+namespace ge {
+namespace model_runner {
+class ModelContext;
+}  // namespace model_runner
+}  // namespace ge
+}  // namespace mindspore
 
 namespace mindspore::ge::model_runner {
 class AicpuTask : public TaskRepeater<AicpuTaskInfo> {

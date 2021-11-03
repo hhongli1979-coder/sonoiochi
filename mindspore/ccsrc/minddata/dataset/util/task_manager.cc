@@ -13,11 +13,24 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <bits/exception.h>
+#include <errno.h>
 #include <algorithm>
 #include <functional>
 #include <set>
+#include <exception>
+
 #include "./securec.h"
 #include "minddata/dataset/util/task_manager.h"
+#include "util/allocator.h"
+#include "util/intrp_service.h"
+#include "util/lock.h"
+#include "util/memory_pool.h"
+#include "util/services.h"
+#include "util/status.h"
+#include "util/task.h"
+#include "util/wait_post.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace dataset {

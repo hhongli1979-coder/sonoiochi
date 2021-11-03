@@ -21,10 +21,20 @@
 
 #include <memory>
 #include <string>
+#include <functional>
+#include <iosfwd>
 
 #include "abstract/abstract_value.h"
 #include "abstract/analysis_context.h"
 #include "ir/meta_func_graph.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/func_graph.h"
+#include "ir/primitive.h"
+#include "ir/scope.h"
+#include "utils/log_adapter.h"
+#include "utils/visible.h"
 
 namespace mindspore {
 namespace abstract {

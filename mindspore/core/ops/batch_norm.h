@@ -20,9 +20,15 @@
 #include <vector>
 #include <memory>
 #include <string>
+
 #include "ops/op_utils.h"
 #include "ops/primitive_c.h"
 #include "abstract/abstract_value.h"
+#include "base/base.h"
+#include "include/api/format.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "utils/visible.h"
 
 namespace mindspore {
 namespace ops {

@@ -14,8 +14,13 @@
  * limitations under the License.
  */
 #include "runtime/device/ascend/ge_runtime/task/label_manager.h"
+
+#include <stddef.h>
 #include <algorithm>
 #include <string>
+#include <iterator>
+#include <utility>
+
 #include "runtime/mem.h"
 #include "runtime/rt_model.h"
 #include "mindspore/core/utils/log_adapter.h"

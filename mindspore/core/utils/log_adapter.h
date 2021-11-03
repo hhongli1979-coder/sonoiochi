@@ -19,12 +19,15 @@
 
 #include <stdarg.h>
 #include <stdint.h>
+#include <stddef.h>
 #include <string>
 #include <sstream>
 #include <memory>
 #include <map>
 #include <thread>
 #include <functional>
+#include <type_traits>
+
 #include "utils/visible.h"
 #include "utils/overload.h"
 #include "./securec.h"
@@ -32,6 +35,7 @@
 #define GLOG_NO_ABBREVIATED_SEVERITIES
 #define google mindspore_private
 #include "glog/logging.h"
+
 #undef google
 #else
 #include "toolchain/slog.h"
@@ -286,6 +290,7 @@ class LogWriter {
 
 #ifdef DEBUG
 #include <cassert>
+
 #define MS_ASSERT(f) assert(f)
 #else
 #define MS_ASSERT(f) ((void)0)

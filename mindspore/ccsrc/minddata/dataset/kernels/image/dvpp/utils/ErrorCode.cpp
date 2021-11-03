@@ -13,6 +13,8 @@
  * limitations under the License.
  */
 
+#include <stdlib.h>
+
 #include "mindspore/core/utils/log_adapter.h"
 #include "ErrorCode.h"
 

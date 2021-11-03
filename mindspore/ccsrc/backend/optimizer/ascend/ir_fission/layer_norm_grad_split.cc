@@ -15,14 +15,25 @@
  */
 #include "backend/optimizer/ascend/ir_fission/layer_norm_grad_split.h"
 
+#include <stddef.h>
+#include <stdint.h>
 #include <memory>
 #include <vector>
+#include <string>
 
 #include "backend/session/anf_runtime_algorithm.h"
 #include "runtime/device/kernel_info.h"
 #include "ir/primitive.h"
 #include "utils/utils.h"
 #include "utils/trace_base.h"
+#include "abstract/dshape.h"
+#include "backend/optimizer/common/helper.h"
+#include "base/core_ops.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/type_id.h"
+#include "ir/func_graph.h"
+#include "ir/value.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

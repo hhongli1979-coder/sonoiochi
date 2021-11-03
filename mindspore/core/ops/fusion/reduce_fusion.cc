@@ -14,15 +14,12 @@
  * limitations under the License.
  */
 
-#include <string>
-#include <algorithm>
-#include <memory>
-#include <set>
-#include <vector>
+#include <stdint.h>
+
 #include "ops/fusion/reduce_fusion.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

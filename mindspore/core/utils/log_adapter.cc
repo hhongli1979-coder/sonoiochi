@@ -16,13 +16,17 @@
 
 #include "utils/log_adapter.h"
 
+#include <errno.h>
+#include <glog/logging.h>
+#include <stdlib.h>
+
 #ifndef _MSC_VER
 #include <unistd.h>
-#include <sys/time.h>
 #endif
 #include <map>
-#include <iomanip>
 #include <thread>
+#include <stdexcept>
+#include <utility>
 
 // namespace to support utils module definition
 namespace mindspore {

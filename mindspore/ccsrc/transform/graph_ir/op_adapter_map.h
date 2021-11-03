@@ -19,7 +19,9 @@
 
 #include <string>
 #include <unordered_map>
+
 #include "transform/graph_ir/op_adapter_desc.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 namespace transform {

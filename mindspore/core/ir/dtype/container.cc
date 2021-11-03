@@ -15,9 +15,13 @@
  */
 
 #include "ir/dtype/container.h"
+
+#include <ext/alloc_traits.h>
 #include <string>
-#include <cstdlib>
 #include <algorithm>
+#include <iostream>
+#include <iterator>
+
 #include "utils/log_adapter.h"
 
 namespace mindspore {

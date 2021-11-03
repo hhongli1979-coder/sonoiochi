@@ -15,7 +15,18 @@
  */
 
 #include "backend/kernel_compiler/host/dynamic_shape_kernel.h"
+
+#include <stddef.h>
+#include <cstdint>
+#include <memory>
+#include <vector>
+
 #include "backend/session/anf_runtime_algorithm.h"
+#include "ir/dtype/type_id.h"
+#include "ir/meta_tensor.h"
+#include "ir/tensor.h"
+#include "runtime/device/device_address.h"
+#include "utils/convert_utils_base.h"
 
 namespace mindspore {
 namespace kernel {

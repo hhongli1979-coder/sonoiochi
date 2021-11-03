@@ -20,6 +20,8 @@
 #ifndef _WIN32
 #include <openssl/evp.h>
 #endif
+#include <stdint.h>
+
 #include "utils/log_adapter.h"
 
 #define AES_IV_SIZE 16

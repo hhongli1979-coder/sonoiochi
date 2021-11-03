@@ -16,6 +16,8 @@
 #ifndef MINDSPORE_TENSOR_SUMMARY_H
 #define MINDSPORE_TENSOR_SUMMARY_H
 
+#include <math.h>
+#include <stdint.h>
 #include <vector>
 #include <unordered_map>
 #include <tuple>
@@ -23,6 +25,8 @@
 #include <string>
 
 #include "debug/debug_services.h"
+#include "debug/tensor_data.h"
+#include "ir/device_sync.h"
 
 #ifdef ONLINE_DBG_MODE
 namespace mindspore {

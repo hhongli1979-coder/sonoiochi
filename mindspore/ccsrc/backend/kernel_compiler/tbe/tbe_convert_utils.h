@@ -17,10 +17,14 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_TBE_COMMON_UTILS_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_TBE_COMMON_UTILS_H_
 
+#include <stddef.h>
 #include <string>
+
 #include "backend/kernel_compiler/kernel.h"
 #include "base/base.h"
 #include "ir/dtype/type.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/type_id.h"
 
 namespace mindspore {
 namespace kernel {

@@ -24,8 +24,10 @@
 #include <unordered_map>
 #include <vector>
 #include <memory>
+
 #include "dnnl.hpp"
 #include "utils/ms_utils.h"
+#include "oneapi/dnnl/dnnl.hpp"
 
 namespace mindspore {
 namespace kernel {

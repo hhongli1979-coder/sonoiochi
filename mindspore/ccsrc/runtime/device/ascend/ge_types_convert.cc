@@ -15,7 +15,16 @@
  */
 
 #include "runtime/device/ascend/ge_types_convert.h"
+
+#include <map>
+#include <utility>
+
 #include "graph/utils/type_utils.h"
+#include "graph/ge_attr_value.h"
+#include "ir/dtype/type.h"
+#include "graph/types.h"
+#include "utils/log_adapter.h"
+#include "utils/utils.h"
 
 namespace {
 constexpr auto kInvalidFormat = "RESERVED";

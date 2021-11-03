@@ -14,11 +14,12 @@
  * limitations under the License.
  */
 
-#include <set>
-#include <memory>
+#include <stdint.h>
+
 #include "ops/crop_and_resize.h"
 #include "utils/check_convert_utils.h"
 #include "ops/op_utils.h"
+#include "ir/anf.h"
 
 namespace mindspore {
 namespace ops {

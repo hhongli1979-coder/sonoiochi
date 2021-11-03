@@ -16,6 +16,9 @@
 
 #include "transform/graph_ir/op_declare/logging_ops_declare.h"
 
+#include "transform/graph_ir/op_adapter_base.h"
+#include "transform/graph_ir/op_adapter_map.h"
+
 namespace mindspore::transform {
 // Print
 INPUT_MAP(Print) = EMPTY_INPUT_MAP;

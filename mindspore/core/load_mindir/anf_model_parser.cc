@@ -15,6 +15,10 @@
  */
 
 #include "load_mindir/anf_model_parser.h"
+
+#include <securec.h>
+#include <cxxabi.h>
+#include <string.h>
 #include <climits>
 #include <functional>
 #include <map>
@@ -25,6 +29,10 @@
 #include <unordered_map>
 #include <utility>
 #include <fstream>
+#include <algorithm>
+#include <cstdint>
+#include <locale>
+
 #include "ir/tensor.h"
 #include "ir/param_info.h"
 #include "ops/primitive_c.h"
@@ -32,6 +40,17 @@
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
 #include "utils/check_convert_utils.h"
+#include "base/core_ops.h"
+#include "ir/dtype.h"
+#include "ir/dtype/number.h"
+#include "ir/dtype/type.h"
+#include "ir/dtype/type_id.h"
+#include "ir/func_graph.h"
+#include "ir/named.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "proto/mind_ir.pb.h"
+#include "utils/info.h"
 
 using std::string;
 

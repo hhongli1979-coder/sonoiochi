@@ -14,11 +14,20 @@
  * limitations under the License.
  */
 
+#include <ext/alloc_traits.h>
+#include <stdint.h>
 #include <set>
 #include <map>
 #include <string>
+#include <memory>
 
 #include "ops/grad/binary_cross_entropy_grad.h"
+#include "abstract/dshape.h"
+#include "ir/dtype/number.h"
+#include "ir/primitive.h"
+#include "ops/op_utils.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

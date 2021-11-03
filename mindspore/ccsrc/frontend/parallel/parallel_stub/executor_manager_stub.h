@@ -16,14 +16,18 @@
 
 #ifndef MINDSPORE_CCSRC_PARALLEL_EXECUTOR_MANAGER_STUB_H_
 #define MINDSPORE_CCSRC_PARALLEL_EXECUTOR_MANAGER_STUB_H_
+#include <stdint.h>
 #include <set>
 #include <map>
 #include <string>
 #include <memory>
+
 #include "frontend/parallel/parallel_stub/executor_stub.h"
+
 namespace mindspore {
 namespace parallel {
 class Executor;
+
 class ExecutorManager {
  public:
   static ExecutorManager &Instance() {

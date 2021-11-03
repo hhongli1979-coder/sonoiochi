@@ -16,6 +16,19 @@
 
 #include "ops/fusion/max_pool_fusion.h"
 
+#include <ext/alloc_traits.h>
+#include <math.h>
+#include <algorithm>
+#include <memory>
+
+#include "abstract/dshape.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "ops/op_utils.h"
+#include "ops/primitive_c.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace ops {
 void MaxPoolFusion::Init(const std::vector<int64_t> &kernel_size, const std::vector<int64_t> &stride,

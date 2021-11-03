@@ -15,9 +15,20 @@
  */
 
 #include "ops/unsqueeze.h"
+
+#include <stddef.h>
+#include <algorithm>
+#include <cstdint>
+#include <memory>
+
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
 #include "ops/op_utils.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/dtype/type.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

@@ -16,6 +16,12 @@
 
 #include "fl/armour/secure_protocol/masking.h"
 
+#include <stddef.h>
+#include <cstdint>
+
+#include "fl/armour/secure_protocol/encrypt.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace armour {
 #ifdef _WIN32

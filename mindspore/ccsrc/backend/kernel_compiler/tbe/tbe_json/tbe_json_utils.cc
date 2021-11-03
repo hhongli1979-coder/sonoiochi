@@ -15,12 +15,22 @@
  */
 
 #include "backend/kernel_compiler/tbe/tbe_json/tbe_json_utils.h"
-#include "base/core_ops.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <memory>
+#include <string>
+
 #include "backend/session/anf_runtime_algorithm.h"
-#include "backend/kernel_compiler/tbe/tbe_convert_utils.h"
-#include "backend/kernel_compiler/tbe/tbe_dynaminc_shape_util.h"
-#include "runtime/dev.h"
-#include "utils/json_operation_utils.h"
+#include "abstract/dshape.h"
+#include "backend/session/kernel_graph.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+#include "utils/utils.h"
 
 namespace mindspore::kernel {
 bool TbeJsonUtils::GetInputsRealNum(const AnfNodePtr &anf_node, const std::vector<OpIOInfoPtr> &inputs_ptr,

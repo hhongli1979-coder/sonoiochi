@@ -15,11 +15,15 @@
  */
 #include "backend/optimizer/pass/custom_op_const_input_to_attr.h"
 
+#include <stddef.h>
 #include <memory>
 #include <unordered_set>
 
 #include "backend/optimizer/common/helper.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "base/core_ops.h"
+#include "ir/anf.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

@@ -14,10 +14,19 @@
  * limitations under the License.
  */
 #include "utils/tensor_construct_utils.h"
+
+#include <securec.h>
 #include <memory>
 #include <vector>
 #include <map>
 #include <functional>
+#include <cstdint>
+
+#include "base/float16.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/dtype/type.h"
+#include "utils/convert_utils_base.h"
+
 namespace mindspore {
 tensor::TensorPtr TensorConstructUtils::CreateZerosTensor(const TypePtr &type_ptr, const std::vector<int64_t> &shape) {
   MS_EXCEPTION_IF_NULL(type_ptr);

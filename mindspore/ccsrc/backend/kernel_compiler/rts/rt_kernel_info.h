@@ -29,9 +29,13 @@
 #include "backend/kernel_compiler/kernel_build_info.h"
 #include "backend/kernel_compiler/kernel.h"
 #include "utils/utils.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 namespace kernel {
+class KernelBuildInfo;
+
 class RtKerDesc {
  public:
   virtual ~RtKerDesc() {}

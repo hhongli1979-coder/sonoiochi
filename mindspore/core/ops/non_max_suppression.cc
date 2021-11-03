@@ -14,9 +14,10 @@
  * limitations under the License.
  */
 
-#include <set>
-
 #include "ops/non_max_suppression.h"
+#include "ir/dtype/number.h"
+#include "ops/op_utils.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

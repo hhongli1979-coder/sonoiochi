@@ -14,8 +14,21 @@
  * limitations under the License.
  */
 #include "backend/optimizer/ascend/format_type/dynamic_rnn_grad_reformat.h"
+
 #include <memory>
-#include "backend/optimizer/ascend/ascend_helper.h"
+#include <string>
+#include <utility>
+
+#include "backend/kernel_compiler/kernel_build_info.h"
+#include "backend/optimizer/common/helper.h"
+#include "backend/session/anf_runtime_algorithm.h"
+#include "base/core_ops.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/type_id.h"
+#include "ir/primitive.h"
+#include "utils/log_adapter.h"
+#include "utils/utils.h"
 
 namespace mindspore {
 namespace opt {

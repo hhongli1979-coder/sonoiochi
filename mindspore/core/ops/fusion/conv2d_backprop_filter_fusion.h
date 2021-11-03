@@ -18,10 +18,16 @@
 #define MINDSPORE_CORE_OPS_CONV2D_BACKPROP_FILTER_FUSION_H_
 #include <vector>
 #include <memory>
+#include <cstdint>
+#include <string>
 
 #include "ops/grad/conv2d_backprop_filter.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
+#include "base/base.h"
+#include "include/api/format.h"
+#include "ir/device_sync.h"
+#include "utils/visible.h"
 
 namespace mindspore {
 namespace ops {

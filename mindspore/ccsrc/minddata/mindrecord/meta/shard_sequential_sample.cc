@@ -16,6 +16,14 @@
 
 #include "minddata/mindrecord/include/shard_sequential_sample.h"
 
+#include <stddef.h>
+#include <algorithm>
+#include <vector>
+
+#include "minddata/mindrecord/include/common/shard_utils.h"
+#include "minddata/mindrecord/include/shard_task_list.h"
+#include "utils/log_adapter.h"
+
 using mindspore::LogStream;
 using mindspore::ExceptionType::NoExceptionType;
 using mindspore::MsLogLevel::ERROR;

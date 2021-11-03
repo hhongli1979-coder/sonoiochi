@@ -14,12 +14,25 @@
  * limitations under the License.
  */
 #include "backend/optimizer/ascend/ir_fusion/add_input_to_output.h"
+
+#include <stddef.h>
 #include <vector>
 #include <algorithm>
+#include <iterator>
+#include <string>
+
 #include "backend/optimizer/ascend/ir_fusion/input_to_output_registry.h"
 #include "backend/session/anf_runtime_algorithm.h"
-#include "backend/kernel_compiler/oplib/oplib.h"
 #include "utils/trace_base.h"
+#include "abstract/abstract_value.h"
+#include "backend/optimizer/common/helper.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+#include "utils/utils.h"
 
 namespace mindspore {
 namespace opt {

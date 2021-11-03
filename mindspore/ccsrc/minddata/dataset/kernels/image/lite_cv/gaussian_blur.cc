@@ -15,6 +15,7 @@
  */
 
 #include <cmath>
+#include <vector>
 
 #include "lite_cv/lite_mat.h"
 #include "lite_cv/image_process.h"

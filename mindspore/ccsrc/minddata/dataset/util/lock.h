@@ -16,6 +16,7 @@
 #ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_UTIL_LOCK_H_
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_UTIL_LOCK_H_
 
+#include <stdint.h>
 #include <atomic>
 #include <condition_variable>
 #include <mutex>

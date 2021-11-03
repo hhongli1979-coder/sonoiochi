@@ -15,12 +15,15 @@
  */
 
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/yuv_scaler_para_set.h"
+
 #include <securec.h>
 #include <fstream>
-#include <sstream>
 #include <utility>
+
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_check.h"
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_tools.h"
+#include "glog/logging.h"
+#include "soft_dvpp/utils/soft_dp_log.h"
 
 pthread_mutex_t YuvScalerParaSet::g_mutex_ = PTHREAD_MUTEX_INITIALIZER;
 YuvWPara *YuvScalerParaSet::g_m_instance_ = nullptr;

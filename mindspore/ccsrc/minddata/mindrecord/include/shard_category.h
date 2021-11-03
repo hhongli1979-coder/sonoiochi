@@ -17,15 +17,20 @@
 #ifndef MINDSPORE_CCSRC_MINDDATA_MINDRECORD_INCLUDE_SHARD_CATEGORY_H_
 #define MINDSPORE_CCSRC_MINDDATA_MINDRECORD_INCLUDE_SHARD_CATEGORY_H_
 
+#include <stdint.h>
 #include <algorithm>
 #include <limits>
 #include <string>
 #include <utility>
 #include <vector>
+
 #include "minddata/mindrecord/include/shard_operator.h"
+#include "include/api/status.h"
 
 namespace mindspore {
 namespace mindrecord {
+class ShardTaskList;
+
 class __attribute__((visibility("default"))) ShardCategory : public ShardOperator {
  public:
   explicit ShardCategory(const std::vector<std::pair<std::string, std::string>> &categories,

@@ -17,13 +17,18 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_PROFILING_REPORTER_POINT_REPORTER_H_
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_PROFILING_REPORTER_POINT_REPORTER_H_
 
+#include <stdint.h>
 #include <memory>
 #include <string>
+
 #include "runtime/device/ascend/profiling/reporter/desc_reporter.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 namespace device {
 namespace ascend {
+class ProfDesc;
+
 class PointReporter : public DescReporter {
  public:
   PointReporter(uint32_t device_id, const std::string &file_name) : DescReporter(device_id, file_name) {}

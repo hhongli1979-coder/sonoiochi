@@ -17,11 +17,14 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_TBE_KERNEL_BROADCAST_SELECTER_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_TBE_KERNEL_BROADCAST_SELECTER_H_
 
+#include <stddef.h>
 #include <vector>
 #include <string>
 #include <utility>
+
 #include "ir/anf.h"
 #include "backend/kernel_compiler/tbe/tbe_kernel_select/common_utils.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 namespace kernel {

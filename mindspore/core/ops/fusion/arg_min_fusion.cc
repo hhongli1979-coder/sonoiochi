@@ -16,6 +16,10 @@
 
 #include "ops/fusion/arg_min_fusion.h"
 
+#include "ops/op_utils.h"
+#include "ops/primitive_c.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace ops {
 void ArgMinFusion::Init(bool keep_dims, bool out_max_value, int64_t top_k, int64_t axis) {

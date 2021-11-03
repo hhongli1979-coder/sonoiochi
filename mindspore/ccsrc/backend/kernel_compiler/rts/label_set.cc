@@ -15,9 +15,17 @@
  */
 
 #include "backend/kernel_compiler/rts/label_set.h"
-#include "runtime/stream.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <memory>
+
 #include "runtime/device/ascend/ge_runtime/task_info.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "ir/anf.h"
+#include "ir/primitive.h"
+#include "utils/log_adapter.h"
+#include "utils/utils.h"
 
 using mindspore::ge::model_runner::LabelSetTaskInfo;
 using LabelSetTaskInfoPtr = std::shared_ptr<LabelSetTaskInfo>;

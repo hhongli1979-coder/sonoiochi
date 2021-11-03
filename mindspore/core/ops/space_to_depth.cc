@@ -16,6 +16,9 @@
 
 #include "ops/space_to_depth.h"
 
+#include "ops/op_utils.h"
+#include "utils/check_convert_utils.h"
+
 namespace mindspore {
 namespace ops {
 void SpaceToDepth::Init(const int64_t block_size, const Format &format) {

@@ -15,15 +15,20 @@
  */
 
 #include "ops/dtype.h"
-#include <string>
-#include <algorithm>
+
+#include <ext/alloc_traits.h>
+#include <stdint.h>
 #include <memory>
 #include <set>
 #include <vector>
-#include "ops/op_utils.h"
+
 #include "utils/check_convert_utils.h"
 #include "abstract/abstract_value.h"
 #include "abstract/primitive_infer_map.h"
+#include "abstract/dshape.h"
+#include "abstract/utils.h"
+#include "ir/dtype.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

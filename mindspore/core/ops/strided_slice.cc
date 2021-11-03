@@ -15,15 +15,24 @@
  */
 
 #include "ops/strided_slice.h"
+
+#include <stddef.h>
 #include <string>
 #include <algorithm>
 #include <memory>
-#include <set>
 #include <vector>
 #include <bitset>
+#include <cstdint>
+#include <ostream>
+
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/dshape.h"
+#include "ir/dtype/number.h"
+#include "ir/tensor.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+#include "utils/shape_utils.h"
 
 namespace mindspore {
 namespace ops {

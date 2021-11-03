@@ -14,8 +14,9 @@
  * limitations under the License.
  */
 #include "ops/glu.h"
-#include <algorithm>
-#include "ir/dtype/tensor_type.h"
+
+#include "ir/anf.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace ops {

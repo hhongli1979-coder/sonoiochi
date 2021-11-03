@@ -15,15 +15,23 @@
  */
 
 #include "backend/optimizer/pass/optimize_dependence.h"
+
+#include <ext/alloc_traits.h>
 #include <memory>
 #include <vector>
 #include <string>
-#include <utility>
+
 #include "backend/optimizer/common/helper.h"
 #include "base/core_ops.h"
 #include "utils/utils.h"
 #include "backend/session/kernel_graph.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/primitive.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

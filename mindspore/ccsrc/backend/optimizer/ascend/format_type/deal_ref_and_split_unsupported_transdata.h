@@ -16,14 +16,23 @@
 
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_FORMAT_TYPE_DEAL_REF_AND_SPLIT_UNSUPPORTED_TRANSADATA_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_FORMAT_TYPE_DEAL_REF_AND_SPLIT_UNSUPPORTED_TRANSADATA_H_
+#include <stddef.h>
 #include <memory>
+
 #include "ir/anf.h"
 #include "backend/optimizer/common/optimizer.h"
 #include "backend/optimizer/ascend/ir_fission/transdata_split.h"
 #include "backend/optimizer/common/pattern_engine.h"
 #include "backend/optimizer/ascend/ascend_helper.h"
+#include "backend/session/kernel_graph.h"
+#include "base/base.h"
+#include "base/base_ref.h"
 
 namespace mindspore {
+namespace kernel {
+class OpInfo;
+}  // namespace kernel
+
 namespace opt {
 class DealRefAndSpiltUnSupportedTransdata : public TransDataSplit {
  public:

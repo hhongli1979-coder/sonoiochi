@@ -14,12 +14,31 @@
  * limitations under the License.
  */
 #include "backend/optimizer/ascend/ir_fission/dynamic_rnn_grad_fission_v2.h"
+
+#include <ext/alloc_traits.h>
+#include <stddef.h>
 #include <vector>
 #include <memory>
+#include <cstdint>
+#include <string>
+
 #include "backend/session/kernel_graph.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "utils/trace_base.h"
 #include "utils/tensor_construct_utils.h"
+#include "abstract/abstract_value.h"
+#include "backend/optimizer/common/helper.h"
+#include "base/core_ops.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/number.h"
+#include "ir/dtype/type_id.h"
+#include "ir/func_graph.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+#include "utils/utils.h"
 
 namespace mindspore {
 namespace opt {

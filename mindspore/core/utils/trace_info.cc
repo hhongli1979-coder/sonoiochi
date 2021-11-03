@@ -15,8 +15,9 @@
  */
 
 #include "utils/trace_info.h"
-#include <sstream>
-#include "ir/anf.h"
+
+#include "utils/info.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 std::string TraceInfo::GetActionBetweenNode(const DebugInfoPtr &info) const {

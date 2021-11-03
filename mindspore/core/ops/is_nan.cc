@@ -14,13 +14,19 @@
  * limitations under the License.
  */
 
-#include <map>
-#include <string>
+#include <ext/alloc_traits.h>
+#include <stdint.h>
 
 #include "ops/is_nan.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
+#include "abstract/dshape.h"
+#include "abstract/utils.h"
+#include "base/core_ops.h"
+#include "ir/dtype/number.h"
+#include "ir/primitive.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

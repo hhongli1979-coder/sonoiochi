@@ -15,7 +15,13 @@
  */
 
 #include "ops/split_with_overlap.h"
+
+#include <cstdint>
+
 #include "ops/op_utils.h"
+#include "ir/anf.h"
+#include "ir/value.h"
+
 namespace mindspore {
 namespace ops {
 void SplitWithOverlap::Init(int64_t number_split, const std::vector<int64_t> &ratio,

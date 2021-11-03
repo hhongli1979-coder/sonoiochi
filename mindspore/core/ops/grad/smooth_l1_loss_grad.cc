@@ -14,13 +14,21 @@
  * limitations under the License.
  */
 
+#include <ext/alloc_traits.h>
+#include <stdint.h>
 #include <vector>
 #include <set>
 #include <map>
 #include <string>
+#include <memory>
+
 #include "ops/grad/smooth_l1_loss_grad.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
+#include "ir/dtype/number.h"
+#include "ir/primitive.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

@@ -15,7 +15,12 @@
  */
 
 #include "runtime/hardware/cpu/cpu_memory_pool.h"
+
+#include <stdio.h>
+#include <securec.h>
 #include <string>
+#include <cstdlib>
+
 #include "utils/log_adapter.h"
 #include "utils/convert_utils_base.h"
 

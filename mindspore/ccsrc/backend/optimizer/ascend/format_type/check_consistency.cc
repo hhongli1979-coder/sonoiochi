@@ -15,14 +15,21 @@
  */
 #include "backend/optimizer/ascend/format_type/check_consistency.h"
 
+#include <stddef.h>
 #include <string>
 #include <memory>
 #include <vector>
+#include <set>
+#include <utility>
 
 #include "utils/utils.h"
 #include "common/trans.h"
 #include "backend/session/anf_runtime_algorithm.h"
-#include "backend/kernel_compiler/common_utils.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/type.h"
+#include "ir/dtype/type_id.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

@@ -16,6 +16,18 @@
 
 #include "ops/quant_dtype_cast.h"
 
+#include <ext/alloc_traits.h>
+#include <stddef.h>
+#include <memory>
+
+#include "ir/dtype.h"
+#include "ir/dtype/type.h"
+#include "ir/dtype/type_id.h"
+#include "ir/primitive.h"
+#include "ops/op_utils.h"
+#include "utils/check_convert_utils.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace ops {
 void QuantDTypeCast::set_src_t(const int64_t src_t) { (void)AddAttr(kSrcT, MakeValue(src_t)); }

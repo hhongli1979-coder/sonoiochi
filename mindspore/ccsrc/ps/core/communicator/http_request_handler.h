@@ -22,10 +22,10 @@
 #include <event2/http_struct.h>
 #include <event2/bufferevent.h>
 #include <event2/bufferevent_ssl.h>
-
 #include <string>
 #include <memory>
 #include <unordered_map>
+#include <functional>
 
 #include "utils/log_adapter.h"
 #include "ps/core/communicator/http_message_handler.h"
@@ -33,9 +33,14 @@
 #include "ps/constants.h"
 #include "ps/ps_context.h"
 
+struct bufferevent;
+struct event_base;
+
 namespace mindspore {
 namespace ps {
 namespace core {
+class HttpMessageHandler;
+
 using OnRequestReceive = std::function<void(std::shared_ptr<HttpMessageHandler>)>;
 
 /* Each thread corresponds to one HttpRequestHandler, which is used to create one eventbase. All eventbase are listened

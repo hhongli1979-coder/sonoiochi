@@ -14,7 +14,10 @@
  * limitations under the License.
  */
 #include "runtime/device/cpu/mpi/mpi_export.h"
+
 #include <vector>
+#include <memory>
+
 #include "runtime/device/cpu/mpi/mpi_adapter.h"
 
 extern "C" {

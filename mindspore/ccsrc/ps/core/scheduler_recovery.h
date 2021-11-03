@@ -33,6 +33,8 @@
 namespace mindspore {
 namespace ps {
 namespace core {
+class SchedulerNode;
+
 // The class helps scheduler node to do recovery operation for the cluster.
 class SchedulerRecovery : public RecoveryBase {
  public:

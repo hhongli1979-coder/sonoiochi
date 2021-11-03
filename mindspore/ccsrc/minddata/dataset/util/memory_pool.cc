@@ -14,7 +14,11 @@
  * limitations under the License.
  */
 #include "minddata/dataset/util/memory_pool.h"
+
+#include <stdlib.h>
+
 #include "./securec.h"
+#include "util/status.h"
 
 namespace mindspore {
 namespace dataset {

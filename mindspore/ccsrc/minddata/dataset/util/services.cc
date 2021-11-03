@@ -14,18 +14,22 @@
  * limitations under the License.
  */
 #include "minddata/dataset/util/services.h"
-
-#include <climits>
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
-#include <sys/syscall.h>
 #else
 #include <stdlib.h>
 #endif
 #include <unistd.h>
+#include <bits/local_lim.h>
+#include <syscall.h>
+#include <cstdint>
+#include <random>
+
 #include "./securec.h"
 #include "minddata/dataset/util/circular_pool.h"
 #include "minddata/dataset/util/random.h"
 #include "minddata/dataset/util/task_manager.h"
+#include "util/service.h"
+#include "utils/log_adapter.h"
 
 #if defined(__APPLE__)
 #define LOGIN_NAME_MAX 256

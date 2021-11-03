@@ -17,12 +17,16 @@
 #ifndef MINDSPORE_CORE_IR_TENSOR_H_
 #define MINDSPORE_CORE_IR_TENSOR_H_
 
+#include <stddef.h>
+#include <stdint.h>
+#include <sys/types.h>
 #include <memory>
 #include <string>
 #include <vector>
 #include <numeric>
 #include <mutex>
 #include <condition_variable>
+#include <algorithm>
 
 #include "ir/device_sync.h"
 #include "ir/meta_tensor.h"
@@ -31,6 +35,10 @@
 #include "utils/shape_utils.h"
 #include "utils/ms_exception.h"
 #include "ir/device_event.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/dtype/type_id.h"
+#include "utils/visible.h"
 
 // brief mindspore namespace.
 //

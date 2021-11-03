@@ -16,8 +16,11 @@
 
 #ifndef MINDSPORE_CCSRC_CXXAPI_MULTI_PROCESS_H
 #define MINDSPORE_CCSRC_CXXAPI_MULTI_PROCESS_H
+#include <stddef.h>
+#include <stdint.h>
 #include <iostream>
 #include <functional>
+
 #include "include/api/status.h"
 
 namespace mindspore {
@@ -31,6 +34,7 @@ struct MessageFlag {
 };
 
 class MultiProcess;
+
 using ProcessFuncCall = std::function<Status(MultiProcess *multi_process)>;
 using CreateBufferCall = std::function<uint8_t *(size_t msg_len)>;
 

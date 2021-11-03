@@ -18,8 +18,11 @@
 
 #include <string>
 #include <memory>
+
 #include "backend/optimizer/common/optimizer.h"
 #include "backend/optimizer/ascend/ascend_helper.h"
+#include "backend/optimizer/common/pattern_engine.h"
+#include "base/base.h"
 
 namespace mindspore {
 namespace opt {

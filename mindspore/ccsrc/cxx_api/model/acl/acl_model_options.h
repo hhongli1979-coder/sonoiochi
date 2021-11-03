@@ -16,17 +16,21 @@
 
 #ifndef MINDSPORE_CCSRC_CXXAPI_SESSION_ACL_OPTION_PARSER_H
 #define MINDSPORE_CCSRC_CXXAPI_SESSION_ACL_OPTION_PARSER_H
+#include <stdint.h>
 #include <vector>
 #include <string>
 #include <map>
 #include <tuple>
 #include <memory>
 #include <optional>
+
 #include "include/api/types.h"
 #include "include/api/status.h"
 #include "include/api/context.h"
 
 namespace mindspore {
+class Context;
+
 class AclModelOptions {
  public:
   explicit AclModelOptions(const std::shared_ptr<Context> &context);

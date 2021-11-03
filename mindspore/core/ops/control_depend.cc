@@ -16,6 +16,10 @@
 
 #include "ops/control_depend.h"
 
+#include "ir/anf.h"
+#include "ops/op_utils.h"
+#include "utils/check_convert_utils.h"
+
 namespace mindspore {
 namespace ops {
 void ControlDepend::Init(const int64_t depend_mode) { this->set_depend_mode(depend_mode); }

@@ -15,14 +15,6 @@
  */
 
 #include "ops/tensor_array_read.h"
-#include <string>
-#include <algorithm>
-#include <memory>
-#include <set>
-#include <vector>
-#include "ops/op_utils.h"
-#include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
 namespace ops {

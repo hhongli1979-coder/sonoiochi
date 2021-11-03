@@ -15,10 +15,16 @@
  */
 
 #include "backend/kernel_compiler/rts/profiling_kernel_mod.h"
+
+#include <cstdint>
+#include <memory>
+
 #include "runtime/device/ascend/ge_runtime/task_info.h"
 #include "runtime/device/ascend/profiling/profiling_utils.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "runtime/device/ascend/executor/rts/profiling_rts_dynamic_kernel.h"
+#include "ir/primitive.h"
+#include "utils/log_adapter.h"
 
 using ProfilerTraceTaskInfo = mindspore::ge::model_runner::ProfilerTraceTaskInfo;
 using mindspore::device::ascend::ProfilingRtsDynamicKernel;

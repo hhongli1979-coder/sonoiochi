@@ -17,9 +17,18 @@
 #include "runtime/device/ascend/ascend_launch_transdata.h"
 
 #include <algorithm>
-#include "abstract/utils.h"
+#include <cstdint>
+#include <iterator>
+
 #include "backend/session/single_kernel_graph.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "backend/kernel_compiler/kernel.h"
+#include "backend/kernel_compiler/kernel_build_info.h"
+#include "backend/session/kernel_graph.h"
+#include "ir/anf.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+#include "utils/utils.h"
 
 namespace mindspore::device::ascend {
 void AscendLaunchTransData::FreeDeviceMem(void *addr) { AscendLaunchKernel::FreeDeviceMem(addr); }

@@ -17,16 +17,25 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_ABSTRACT_ACTOR_H_
 #define MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_ABSTRACT_ACTOR_H_
 
+#include <stddef.h>
 #include <vector>
 #include <string>
 #include <memory>
 #include <utility>
+
 #include "mindrt/include/actor/op_actor.h"
 #include "runtime/framework/actor/actor_common.h"
 #include "runtime/framework/device_tensor_store.h"
 #include "runtime/hardware/device_context.h"
+#include "actor/aid.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
+namespace device {
+class DeviceContext;
+}  // namespace device
+
 namespace runtime {
 using mindspore::device::DeviceContext;
 

@@ -27,7 +27,7 @@
 namespace mindspore {
 namespace parallel {
 enum OperatorType {
-  kRecUnkownType,
+  kRecUnknownType,
   kRecMatMul,
   kRecConvolution,
   kRecPooling,

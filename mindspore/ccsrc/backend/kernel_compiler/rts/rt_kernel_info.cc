@@ -15,12 +15,18 @@
  */
 
 #include "backend/kernel_compiler/rts/rt_kernel_info.h"
-#include <unordered_map>
+
+#include <ctype.h>
+#include <stddef.h>
 #include <algorithm>
-#include "utils/convert_utils.h"
+#include <set>
+
 #include "utils/utils.h"
-#include "utils/ms_utils.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "backend/kernel_compiler/kernel.h"
+#include "backend/kernel_compiler/kernel_build_info.h"
+#include "ir/dtype/type_id.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace kernel {

@@ -16,17 +16,31 @@
 
 #include "backend/optimizer/ascend/mindir/avg_pool_grad_unify_mindir.h"
 
+#include <stddef.h>
+#include <securec.h>
 #include <vector>
 #include <memory>
-#include <functional>
 #include <string>
+#include <algorithm>
+#include <cstdint>
+#include <numeric>
+#include <functional>
 
 #include "utils/utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "backend/optimizer/common/helper.h"
-#include "runtime/device/kernel_info.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "abstract/abstract_value.h"
+#include "backend/session/kernel_graph.h"
+#include "base/core_ops.h"
+#include "ir/anf.h"
+#include "ir/dtype.h"
+#include "ir/dtype/type_id.h"
+#include "ir/primitive.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

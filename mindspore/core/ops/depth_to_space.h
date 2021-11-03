@@ -17,13 +17,20 @@
 #ifndef MINDSPORE_CORE_OPS_DEPTH_TO_SPACE_H_
 #define MINDSPORE_CORE_OPS_DEPTH_TO_SPACE_H_
 
+#include <stdint.h>
 #include <map>
 #include <vector>
 #include <string>
 #include <memory>
+
 #include "ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
+#include "base/base.h"
+#include "include/api/format.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "utils/visible.h"
 
 namespace mindspore {
 namespace ops {

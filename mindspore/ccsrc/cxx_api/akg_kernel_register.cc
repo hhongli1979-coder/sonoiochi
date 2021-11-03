@@ -14,12 +14,18 @@
  * limitations under the License.
  */
 #include "cxx_api/akg_kernel_register.h"
+
 #include <dlfcn.h>
+#include <limits.h>
+#include <stdlib.h>
 #include <mutex>
-#include <memory>
 #include <string>
 #include <fstream>
+
 #include "backend/kernel_compiler/oplib/oplib.h"
+#include "ir/device_sync.h"
+#include "utils/log_adapter.h"
+#include "utils/ms_utils.h"
 
 static std::mutex init_mutex;
 static bool Initialized = false;

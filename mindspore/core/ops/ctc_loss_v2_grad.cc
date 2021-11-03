@@ -15,14 +15,28 @@
  */
 
 #include "ops/ctc_loss_v2_grad.h"
+
+#include <ext/alloc_traits.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <vector>
 #include <string>
 #include <memory>
 #include <map>
 #include <set>
+
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
+#include "abstract/dshape.h"
+#include "abstract/utils.h"
+#include "base/core_ops.h"
+#include "ir/dtype/number.h"
+#include "ir/primitive.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+#include "utils/shape_utils.h"
+
 namespace mindspore {
 namespace ops {
 namespace {

@@ -14,11 +14,18 @@
  * limitations under the License.
  */
 #include "cxx_api/model/acl/acl_model_options.h"
+
+#include <ext/alloc_traits.h>
+#include <stddef.h>
 #include <set>
 #include <memory>
+#include <utility>
+
 #include "utils/log_adapter.h"
 #include "external/ge/ge_api_types.h"
 #include "acl/acl_base.h"
+#include "include/api/context.h"
+#include "include/api/data_type.h"
 
 namespace mindspore {
 static const std::map<enum DataType, std::string> kSupportedDtypeOptionMap = {{DataType::kNumberTypeFloat16, "FP16"},

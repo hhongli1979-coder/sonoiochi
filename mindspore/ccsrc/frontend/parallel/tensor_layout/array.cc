@@ -15,7 +15,9 @@
  */
 
 #include "frontend/parallel/tensor_layout/array.h"
-#include <utility>
+
+#include <ostream>
+
 #include "frontend/parallel/status.h"
 #include "utils/log_adapter.h"
 

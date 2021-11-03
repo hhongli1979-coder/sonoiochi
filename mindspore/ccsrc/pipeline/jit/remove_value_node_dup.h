@@ -19,10 +19,15 @@
 
 #include <unordered_map>
 #include <vector>
+#include <iosfwd>
+#include <memory>
+
 #include "base/base.h"
 #include "ir/manager.h"
 
 namespace mindspore {
+class FuncGraphManager;
+
 namespace pipeline {
 using HashCache = std::unordered_map<std::size_t, std::vector<AnfNodePtr>>;
 using HashValue = std::unordered_map<AnfNodePtr, std::size_t>;

@@ -18,9 +18,17 @@
 #include <string>
 #include <memory>
 #include <utility>
+#include <functional>
+#include <new>
 
 #include "actor/actormgr.h"
 #include "actor/iomgr.h"
+#include "actor/errcode.h"
+#include "actor/log.h"
+#include "actor/mailbox.h"
+#include "thread/actor_threadpool.h"
+#include "thread/threadpool.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 ActorMgr ActorMgr::actorMgr;

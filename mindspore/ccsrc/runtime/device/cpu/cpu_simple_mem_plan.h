@@ -16,11 +16,18 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_CPU_CPU_SIMPLE_MEM_PLAN_H_
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_CPU_CPU_SIMPLE_MEM_PLAN_H_
 
+#include <stddef.h>
+#include <stdint.h>
 #include <vector>
+
 #include "backend/session/kernel_graph.h"
 #include "runtime/device/device_address.h"
 
 namespace mindspore {
+namespace session {
+class KernelGraph;
+}  // namespace session
+
 namespace device {
 namespace cpu {
 class CPUSimpleMemPlan {

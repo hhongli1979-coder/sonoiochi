@@ -14,14 +14,19 @@
  * limitations under the License.
  */
 
-#include <set>
-#include <map>
-#include <string>
+#include <ext/alloc_traits.h>
 #include <vector>
+#include <cstdint>
+#include <memory>
 
 #include "ops/sparse_softmax_cross_entropy_with_logits.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/dtype/type.h"
+#include "ir/primitive.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

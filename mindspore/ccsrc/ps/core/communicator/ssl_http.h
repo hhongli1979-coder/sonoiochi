@@ -24,7 +24,6 @@
 #include <assert.h>
 #include <openssl/pkcs12.h>
 #include <openssl/bio.h>
-
 #include <iostream>
 #include <string>
 #include <memory>
@@ -33,6 +32,7 @@
 #include "ps/core/comm_util.h"
 #include "ps/constants.h"
 #include "ps/core/file_configuration.h"
+#include "openssl/ossl_typ.h"
 
 namespace mindspore {
 namespace ps {

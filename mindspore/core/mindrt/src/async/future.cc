@@ -16,7 +16,11 @@
 
 #include "async/future.h"
 
+#include "mindrt.hpp"
+
 namespace mindspore {
+class AID;
+
 namespace internal {
 void Waitf(const AID &aid) {
   mindspore::Terminate(aid);

@@ -18,16 +18,25 @@
 
 #include "ir/func_graph.h"
 
+#include <ext/alloc_traits.h>
+#include <stddef.h>
 #include <algorithm>
 #include <sstream>
 #include <utility>
+#include <iterator>
 
 #include "utils/trace_base.h"
 #include "ir/manager.h"
-#include "utils/flags.h"
 #include "utils/ordered_set.h"
 #include "utils/convert_utils_base.h"
 #include "abstract/abstract_function.h"
+#include "abstract/analysis_context.h"
+#include "ir/graph_utils.h"
+#include "ir/named.h"
+#include "ir/primitive.h"
+#include "ir/scalar.h"
+#include "ir/value.h"
+#include "utils/label.h"
 
 namespace mindspore {
 /*

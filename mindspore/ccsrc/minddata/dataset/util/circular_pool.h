@@ -16,12 +16,17 @@
 #ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_UTIL_CIRCULAR_POOL_H_
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_UTIL_CIRCULAR_POOL_H_
 
+#include <stddef.h>
+#include <stdint.h>
 #include <atomic>
 #include <memory>
 #include <vector>
+#include <ostream>
+
 #include "minddata/dataset/util/memory_pool.h"
 #include "minddata/dataset/util/arena.h"
 #include "minddata/dataset/util/lock.h"
+#include "include/api/status.h"
 
 namespace mindspore {
 namespace dataset {

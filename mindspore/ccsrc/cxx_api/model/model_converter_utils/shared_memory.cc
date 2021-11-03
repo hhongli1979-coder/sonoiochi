@@ -14,9 +14,14 @@
  * limitations under the License.
  */
 #include "cxx_api/model/model_converter_utils/shared_memory.h"
+
 #include <sys/shm.h>
 #include <sys/stat.h>
+#include <errno.h>
+#include <sys/ipc.h>
 #include <string>
+#include <iostream>
+
 #include "mindspore/core/utils/log_adapter.h"
 
 namespace mindspore {

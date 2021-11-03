@@ -13,11 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <string>
 #include <vector>
 
 #include "ops/fusion/conv2d_fusion.h"
 #include "ops/op_utils.h"
+#include "ir/anf.h"
+#include "ir/value.h"
+#include "ops/primitive_c.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

@@ -16,7 +16,13 @@
 #ifndef _MSC_VER
 #include <sys/time.h>
 #endif
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <time.h>
 #include <string>
+#include <vector>
+
 #include "utils/log_adapter.h"
 
 namespace mindspore {

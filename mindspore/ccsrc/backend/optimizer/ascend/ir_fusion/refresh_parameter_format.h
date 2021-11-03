@@ -17,11 +17,14 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_IR_FUSION_REFRESH_PARAMETER_FORMAT_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_IR_FUSION_REFRESH_PARAMETER_FORMAT_H_
 
+#include <stddef.h>
 #include <vector>
 #include <memory>
 #include <utility>
+
 #include "ir/anf.h"
 #include "backend/optimizer/common/pass.h"
+#include "base/base.h"
 
 namespace mindspore {
 namespace opt {

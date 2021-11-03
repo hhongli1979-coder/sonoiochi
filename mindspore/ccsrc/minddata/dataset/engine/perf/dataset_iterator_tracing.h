@@ -17,9 +17,13 @@
 #ifndef MINDSPORE_DATASET_ITERATOR_TRACING_H
 #define MINDSPORE_DATASET_ITERATOR_TRACING_H
 
+#include <math.h>
+#include <stdint.h>
 #include <string>
 #include <vector>
+
 #include "minddata/dataset/engine/perf/profiling.h"
+#include "include/api/status.h"
 
 namespace mindspore {
 namespace dataset {

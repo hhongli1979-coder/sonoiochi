@@ -17,15 +17,27 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_CONTROLFLOW_SWITCH_ACTOR_H_
 #define MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_CONTROLFLOW_SWITCH_ACTOR_H_
 
+#include <stddef.h>
 #include <vector>
 #include <string>
 #include <unordered_map>
 #include <memory>
 #include <utility>
+
 #include "runtime/framework/actor/actor_common.h"
 #include "runtime/framework/actor/abstract_actor.h"
+#include "actor/aid.h"
+#include "actor/op_actor.h"
+#include "backend/session/kernel_graph.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
+#include "runtime/framework/device_tensor_store.h"
 
 namespace mindspore {
+namespace device {
+class DeviceContext;
+}  // namespace device
+
 namespace runtime {
 using mindspore::device::DeviceContext;
 using mindspore::session::KernelWithIndex;

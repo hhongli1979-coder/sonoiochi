@@ -14,8 +14,10 @@
  * limitations under the License.
  */
 #include "utils/runtime_error_codes.h"
+
 #include <map>
-#include <vector>
+#include <utility>
+
 #include "graphengine/inc/external/runtime/rt_error_codes.h"
 
 const std::map<uint32_t, std::string> error_msg = {

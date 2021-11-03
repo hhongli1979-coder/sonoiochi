@@ -14,9 +14,21 @@
  */
 
 #include "ResourceManager.h"
+
+#include <stdlib.h>
+#include <sys/stat.h>
 #include <algorithm>
 #include <memory>
 #include <string>
+#include <climits>
+#include <iterator>
+
+#include "acl/acl.h"
+#include "acl/acl_op.h"
+#include "acl/acl_rt.h"
+#include "cxx_api/graph/acl/acl_env_guard.h"
+#include "dvpp/utils/ErrorCode.h"
+#include "utils/log_adapter.h"
 
 bool ResourceManager::initFlag_ = true;
 std::shared_ptr<ResourceManager> ResourceManager::ptr_ = nullptr;

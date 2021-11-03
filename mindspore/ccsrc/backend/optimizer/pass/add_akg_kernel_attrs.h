@@ -18,6 +18,9 @@
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_PASS_ADD_AKG_KERNEL_ATTRS_H_
 
 #include "backend/optimizer/common/optimizer.h"
+#include "backend/optimizer/common/pattern_engine.h"
+#include "base/base.h"
+#include "base/base_ref.h"
 
 namespace mindspore {
 namespace opt {

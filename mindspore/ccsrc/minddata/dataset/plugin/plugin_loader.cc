@@ -14,9 +14,16 @@
  * limitations under the License.
  */
 #include <numeric>
+#include <algorithm>
+#include <iterator>
+#include <set>
+#include <vector>
+
 #include "minddata/dataset/plugin/plugin_loader.h"
 #include "minddata/dataset/plugin/shared_lib_util.h"
 #include "mindspore/core/utils/log_adapter.h"
+#include "plugin/include/shared_include.h"
+#include "util/status.h"
 
 namespace mindspore {
 namespace dataset {

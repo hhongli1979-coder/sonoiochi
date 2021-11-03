@@ -16,6 +16,10 @@
 
 #include "utils/mpi/mpi_config.h"
 
+#include <new>
+
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 std::shared_ptr<MpiConfig> MpiConfig::instance_ = nullptr;
 

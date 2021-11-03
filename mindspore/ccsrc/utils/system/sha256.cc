@@ -15,13 +15,19 @@
  */
 
 #include "utils/system/sha256.h"
+
 #include <dirent.h>
 #include <sys/stat.h>
+#include <limits.h>
+#include <stdlib.h>
 #include <iomanip>
 #include <fstream>
 #include <vector>
 #include <algorithm>
 #include <numeric>
+#include <cstdint>
+#include <iterator>
+
 #include "securec/include/securec.h"
 #include "utils/log_adapter.h"
 

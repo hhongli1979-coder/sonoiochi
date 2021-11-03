@@ -14,10 +14,9 @@
  * limitations under the License.
  */
 
-#include <memory>
-
 #include "ops/fused_batch_norm.h"
 #include "ops/op_utils.h"
+#include "ir/anf.h"
 
 namespace mindspore {
 namespace ops {

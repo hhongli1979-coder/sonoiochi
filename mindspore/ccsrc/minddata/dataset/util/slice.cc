@@ -15,6 +15,11 @@
 */
 #include "minddata/dataset/util/slice.h"
 
+#include <securec.h>
+#include <string>
+
+#include "util/status.h"
+
 namespace mindspore {
 namespace dataset {
 WritableSlice::WritableSlice(const WritableSlice &src, off64_t offset, size_t len) : ReadableSlice(src, offset, len) {

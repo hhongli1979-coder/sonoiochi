@@ -16,7 +16,12 @@
 
 #include "ir/primitive.h"
 
+#include <stddef.h>
 #include <utility>
+#include <algorithm>
+#include <atomic>
+#include <ostream>
+
 #include "abstract/abstract_function.h"
 
 namespace mindspore {

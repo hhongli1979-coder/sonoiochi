@@ -15,16 +15,21 @@
  */
 
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_jpegd.h"
+
+#include <jmorecfg.h>
+#include <jpeglib.h>
+#include <turbojpeg.h>
+#include <securec.h>
+#include <thread>
+#include <new>
+#include <stdexcept>
+
+#include "glog/logging.h"
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_log.h"
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_tools.h"
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_check.h"
-#include <turbojpeg.h>
-#include <securec.h>
-
-#include <cstring>
-#include <cstdint>
-#include <string>
-#include <thread>
+#include "soft_dvpp/utils/external_soft_dp.h"
+#include "soft_dvpp/utils/soft_dp.h"
 
 const uint32_t yuv400UvValue = 0x80;
 const int32_t num2 = 2;

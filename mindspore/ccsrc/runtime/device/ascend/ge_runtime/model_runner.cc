@@ -15,9 +15,20 @@
  */
 
 #include "runtime/device/ascend/ge_runtime/model_runner.h"
+
+#include <cstdint>
+#include <utility>
+
 #include "runtime/device/ascend/ge_runtime/runtime_model.h"
-#include "runtime/device/ascend/ge_runtime/davinci_model.h"
 #include "mindspore/core/utils/log_adapter.h"
+
+namespace mindspore {
+namespace ge {
+namespace model_runner {
+class DavinciModel;
+}  // namespace model_runner
+}  // namespace ge
+}  // namespace mindspore
 
 namespace mindspore::ge::model_runner {
 ModelRunner &ModelRunner::Instance() {

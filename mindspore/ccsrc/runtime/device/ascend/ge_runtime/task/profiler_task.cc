@@ -15,7 +15,17 @@
  */
 
 #include "runtime/device/ascend/ge_runtime/task/profiler_task.h"
+
+#include <stddef.h>
+#include <stdint.h>
+#include <limits>
+#include <vector>
+
 #include "runtime/device/ascend/ge_runtime/task/task_factory.h"
+#include "runtime/device/ascend/ge_runtime/model_context.h"
+#include "runtime/device/ascend/ge_runtime/task_info.h"
+#include "runtime/rt_model.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::ge::model_runner {
 ProfilerTask::ProfilerTask(const ModelContext &model_context, const std::shared_ptr<ProfilerTraceTaskInfo> &task_info)

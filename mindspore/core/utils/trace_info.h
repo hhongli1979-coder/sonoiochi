@@ -17,16 +17,20 @@
 #ifndef MINDSPORE_CORE_UTILS_TRACE_INFO_H_
 #define MINDSPORE_CORE_UTILS_TRACE_INFO_H_
 
+#include <stdint.h>
 #include <string>
 #include <memory>
 #include <utility>
 
 namespace mindspore {
 class TraceInfo;
+
 using TraceInfoPtr = std::shared_ptr<TraceInfo>;
 class Location;
+
 using LocationPtr = std::shared_ptr<Location>;
 class DebugInfo;
+
 using DebugInfoPtr = std::shared_ptr<DebugInfo>;
 
 class TraceInfo {

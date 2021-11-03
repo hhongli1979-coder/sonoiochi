@@ -17,9 +17,13 @@
 #ifndef MINDSPORE_DEVICE_QUEUE_TRACING_H
 #define MINDSPORE_DEVICE_QUEUE_TRACING_H
 
+#include <math.h>
+#include <stdint.h>
 #include <string>
 #include <vector>
+
 #include "minddata/dataset/engine/perf/profiling.h"
+#include "include/api/status.h"
 
 namespace mindspore {
 namespace dataset {

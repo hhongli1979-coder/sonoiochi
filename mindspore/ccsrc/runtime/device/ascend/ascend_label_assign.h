@@ -17,12 +17,21 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_ASCEND_LABEL_ASSIGN_H_
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_ASCEND_LABEL_ASSIGN_H_
 
+#include <stdint.h>
 #include <memory>
 #include <map>
+#include <mutex>
+
 #include "backend/session/kernel_graph.h"
 #include "utils/contract.h"
 
 namespace mindspore {
+namespace session {
+class KernelGraph;
+}  // namespace session
+template <class T, class R>
+class Ensures;
+
 namespace device {
 namespace ascend {
 class AscendLabelAssign {

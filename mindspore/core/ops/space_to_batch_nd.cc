@@ -14,14 +14,24 @@
  * limitations under the License.
  */
 #include "ops/space_to_batch_nd.h"
+
+#include <ext/alloc_traits.h>
+#include <math.h>
+#include <stddef.h>
 #include <string>
-#include <algorithm>
 #include <memory>
-#include <set>
 #include <vector>
+#include <cstdint>
+
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/dshape.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/dtype/type.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

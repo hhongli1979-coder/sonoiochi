@@ -15,6 +15,9 @@
  */
 
 #include "ops/fusion/add_fusion.h"
+
+#include <ext/alloc_traits.h>
+#include <stdint.h>
 #include <string>
 #include <algorithm>
 #include <memory>
@@ -22,6 +25,10 @@
 #include <map>
 
 #include "ops/op_utils.h"
+#include "abstract/dshape.h"
+#include "ir/primitive.h"
+#include "ops/primitive_c.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

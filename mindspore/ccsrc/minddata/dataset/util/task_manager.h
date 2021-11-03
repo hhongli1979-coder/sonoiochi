@@ -20,20 +20,31 @@
 #include <semaphore.h>
 #include <signal.h>  // for sig_atomic_t
 #endif
+#include <stdint.h>
 #include <condition_variable>
 #include <functional>
 #include <memory>
 #include <string>
 #include <set>
+#include <mutex>
+#include <new>
+#include <thread>
+
 #include "minddata/dataset/util/allocator.h"
 #include "minddata/dataset/util/intrp_service.h"
 #include "minddata/dataset/util/lock.h"
 #include "minddata/dataset/util/services.h"
 #include "minddata/dataset/util/status.h"
 #include "minddata/dataset/util/task.h"
+#include "include/api/status.h"
+#include "util/list.h"
+#include "util/service.h"
 
 namespace mindspore {
 namespace dataset {
+class IntrpService;
+class TaskGroup;
+
 namespace thread {
 using id = std::thread::id;
 }  // namespace thread

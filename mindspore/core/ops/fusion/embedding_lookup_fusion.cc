@@ -15,8 +15,10 @@
  */
 
 #include "ops/fusion/embedding_lookup_fusion.h"
-#include <string>
+
 #include "ops/op_utils.h"
+#include "ir/anf.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

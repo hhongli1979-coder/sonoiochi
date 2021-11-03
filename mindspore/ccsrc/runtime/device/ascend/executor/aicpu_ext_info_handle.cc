@@ -15,9 +15,17 @@
  */
 
 #include "runtime/device/ascend/executor/aicpu_ext_info_handle.h"
+
+#include <securec.h>
 #include <algorithm>
+#include <iterator>
+#include <new>
+
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/kernel_compiler/aicpu/aicpu_util.h"
+#include "utils/contract.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace device {

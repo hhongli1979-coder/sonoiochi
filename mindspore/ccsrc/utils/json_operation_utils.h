@@ -16,10 +16,16 @@
 
 #ifndef MINDSPORE_JSON_OPERATION_UTILS_H
 #define MINDSPORE_JSON_OPERATION_UTILS_H
+#include <nlohmann/json.hpp>
+#include <bits/exception.h>
 #include <string>
 #include <vector>
-#include <nlohmann/json.hpp>
+#include <typeinfo>
+
 #include "ir/dtype.h"
+#include "nlohmann/detail/iterators/iter_impl.hpp"
+#include "nlohmann/json_fwd.hpp"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 

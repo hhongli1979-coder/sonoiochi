@@ -15,7 +15,6 @@
  */
 
 #include "ops/greater.h"
-#include <memory>
 
 namespace mindspore {
 namespace ops {

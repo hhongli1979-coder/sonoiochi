@@ -17,7 +17,9 @@
 #ifndef MINDSPORE_CCSRC_PS_EMBEDDING_TABLE_SHARD_METADATA_H_
 #define MINDSPORE_CCSRC_PS_EMBEDDING_TABLE_SHARD_METADATA_H_
 
+#include <stdint.h>
 #include <iostream>
+
 #include "utils/log_adapter.h"
 
 namespace mindspore {

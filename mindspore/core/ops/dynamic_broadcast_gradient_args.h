@@ -18,8 +18,17 @@
 #define MINDSPORE_CORE_OPS_DYNAMIC_BROADCAST_GRADIENT_ARGS_H_
 #include <vector>
 #include <memory>
+#include <string>
+
 #include "ops/primitive_c.h"
 #include "utils/check_convert_utils.h"
+#include "abstract/abstract_value.h"
+#include "base/base.h"
+#include "base/core_ops.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/primitive.h"
+#include "utils/visible.h"
 
 namespace mindspore {
 namespace ops {

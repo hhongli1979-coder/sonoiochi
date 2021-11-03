@@ -16,11 +16,14 @@
 #ifndef MINDSPORE_INCLUDE_API_MODEL_H
 #define MINDSPORE_INCLUDE_API_MODEL_H
 
+#include <stddef.h>
+#include <stdint.h>
 #include <string>
 #include <vector>
 #include <map>
 #include <memory>
 #include <utility>
+
 #include "include/api/status.h"
 #include "include/api/types.h"
 #include "include/api/graph.h"
@@ -33,6 +36,9 @@
 namespace mindspore {
 class ModelImpl;
 class Metrics;
+class GraphCell;
+class TrainCallBack;
+class TrainCfg;
 
 namespace dataset {
 class Dataset;

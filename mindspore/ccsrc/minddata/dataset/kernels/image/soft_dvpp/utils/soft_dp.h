@@ -18,6 +18,7 @@
 #define SOFT_DP_H
 
 #include <cstdint>
+
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/external_soft_dp.h"
 
 enum JpegdToVpcFormat {

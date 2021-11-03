@@ -16,6 +16,19 @@
 
 #include "ps/core/node_manager.h"
 
+#include <limits.h>
+#include <sys/time.h>
+#include <algorithm>
+#include <cstdint>
+#include <utility>
+
+#include "ps/core/cluster_config.h"
+#include "ps/core/comm_util.h"
+#include "ps/core/node_info.h"
+#include "ps/ps_context.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace ps {
 namespace core {

@@ -16,9 +16,11 @@
 #ifndef MINDSPORE_CCSRC_PS_PS_CACHE_PS_DATA_PS_DATA_CHANNEL_H_
 #define MINDSPORE_CCSRC_PS_PS_CACHE_PS_DATA_PS_DATA_CHANNEL_H_
 
+#include <stddef.h>
 #include <memory>
 #include <string>
 #include <condition_variable>
+#include <mutex>
 
 namespace mindspore {
 namespace ps {

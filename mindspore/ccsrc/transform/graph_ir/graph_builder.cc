@@ -16,9 +16,15 @@
 
 #include "transform/graph_ir/graph_builder.h"
 
-#include <sstream>
+#include <memory>
+#include <vector>
 
 #include "ops/math_ops.h"
+#include "graph/graph.h"
+#include "graph/operator.h"
+#include "transform/graph_ir/df_graph_manager.h"
+#include "utils/config_manager.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace transform {

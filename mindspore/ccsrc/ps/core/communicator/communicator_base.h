@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_PS_CORE_COMMUNICATOR_COMMUNICATOR_BASE_H_
 #define MINDSPORE_CCSRC_PS_CORE_COMMUNICATOR_COMMUNICATOR_BASE_H_
 
+#include <stddef.h>
 #include <string>
 #include <memory>
 #include <unordered_map>
@@ -33,6 +34,11 @@
 namespace mindspore {
 namespace ps {
 namespace core {
+class HttpMessageHandler;
+class MessageHandler;
+class MessageMeta;
+class TcpConnection;
+
 enum class TcpUserCommand {
   kPush,
   kPull,

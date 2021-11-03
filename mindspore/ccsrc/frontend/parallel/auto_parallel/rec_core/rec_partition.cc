@@ -16,6 +16,7 @@
 
 #include "frontend/parallel/auto_parallel/rec_core/rec_partition.h"
 
+#include <stdint.h>
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -23,11 +24,26 @@
 #include <utility>
 #include <vector>
 
-#include "ir/anf.h"
 #include "frontend/parallel/status.h"
+#include "frontend/parallel/auto_parallel/rec_core/rec_cost.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace parallel {
+namespace {
+inline bool IsCommonCond(OperatorType op_type) {
+  return op_type == OperatorType::kRecLog || op_type == OperatorType::kRecExp || op_type == OperatorType::kRecAdd ||
+         op_type == OperatorType::kRecSub || op_type == OperatorType::kRecMul || op_type == OperatorType::kRecDiv ||
+         op_type == OperatorType::kRecSqueeze || op_type == OperatorType::kRecCast;
+}
+
+inline bool IsBatchParallelCond(OperatorType op_type) {
+  return op_type == OperatorType::kRecBatchNorm || op_type == OperatorType::kRecOneHot ||
+         op_type == OperatorType::kRecPReLU || op_type == OperatorType::kRecUnsortedSegmentOp ||
+         op_type == OperatorType::kRecSoftmax || op_type == OperatorType::kRecSparseSoftmaxCrossEntropyWithLogits ||
+         op_type == OperatorType::kRecSoftmaxCrossEntropyWithLogits;
+}
+}  // namespace
 // Get the target node's weight for sorting.
 double GetWeights(const Graph::NodeType &node) {
   const OperatorRec &op = node.apply;
@@ -67,25 +83,18 @@ double GetWeights(const Graph::NodeType &node) {
     auto cost_ptr = std::make_shared<CostBiasAdd>();
 
     return cost_ptr->GetMinCostIn();
-  } else if (op.op_type == OperatorType::kRecLog || op.op_type == OperatorType::kRecExp ||
-             op.op_type == OperatorType::kRecAdd || op.op_type == OperatorType::kRecSub ||
-             op.op_type == OperatorType::kRecMul || op.op_type == OperatorType::kRecDiv ||
-             op.op_type == OperatorType::kRecSqueeze || op.op_type == OperatorType::kRecCast) {
+  } else if (IsCommonCond(op.op_type)) {
     // For element-wise op
     auto cost_ptr = std::make_shared<CostCommon>();
 
     return cost_ptr->GetMinCostIn();
-  } else if (op.op_type == OperatorType::kRecBatchNorm || op.op_type == OperatorType::kRecOneHot ||
-             op.op_type == OperatorType::kRecPReLU || op.op_type == OperatorType::kRecUnsortedSegmentOp ||
-             op.op_type == OperatorType::kRecSoftmax ||
-             op.op_type == OperatorType::kRecSparseSoftmaxCrossEntropyWithLogits ||
-             op.op_type == OperatorType::kRecSoftmaxCrossEntropyWithLogits) {
+  } else if (IsBatchParallelCond(op.op_type)) {
     // For BatchParallel op
     auto cost_ptr = std::make_shared<CostBatchParallel>();
 
     return cost_ptr->GetMaxCostIn();
-  } else if (op.op_type == OperatorType::kRecUnkownType) {
-    // For Unkown type
+  } else if (op.op_type == OperatorType::kRecUnknownType) {
+    // For Unknown type
     return 0.0;
   } else {
     MS_LOG(EXCEPTION) << "Failure: GetOperatorWeight failed.";
@@ -163,18 +172,12 @@ StrategyRec PartitionNode(const Graph::NodeType &node,
     auto cost_ptr = std::make_shared<CostBiasAdd>();
 
     return cost_ptr->GetOptimalStr(node, node_name_to_strategy, *graph);
-  } else if (node.apply.op_type == OperatorType::kRecLog || node.apply.op_type == OperatorType::kRecExp ||
-             node.apply.op_type == OperatorType::kRecAdd || node.apply.op_type == OperatorType::kRecSub ||
-             node.apply.op_type == OperatorType::kRecMul || node.apply.op_type == OperatorType::kRecDiv ||
-             node.apply.op_type == OperatorType::kRecSqueeze || node.apply.op_type == OperatorType::kRecCast) {
+  } else if (IsCommonCond(node.apply.op_type)) {
     // For element-wise op
     auto cost_ptr = std::make_shared<CostCommon>();
 
     return cost_ptr->GetOptimalStr(node, node_name_to_strategy, *graph);
-  } else if (node.apply.op_type == OperatorType::kRecBatchNorm || node.apply.op_type == OperatorType::kRecOneHot ||
-             node.apply.op_type == OperatorType::kRecPReLU || node.apply.op_type == kRecSoftmax ||
-             node.apply.op_type == OperatorType::kRecSparseSoftmaxCrossEntropyWithLogits ||
-             node.apply.op_type == kRecUnsortedSegmentOp) {
+  } else if (IsBatchParallelCond(node.apply.op_type)) {
     // For BatchParallel type
     auto cost_ptr = std::make_shared<CostBatchParallel>();
     return cost_ptr->GetOptimalStr(node);
@@ -182,8 +185,8 @@ StrategyRec PartitionNode(const Graph::NodeType &node,
     // For SoftmaxCrossEntropyWithLogits type
     auto cost_ptr = std::make_shared<CostSoftmaxCrossEntropyWithLogits>();
     return cost_ptr->GetOptimalStr(node);
-  } else if (node.apply.op_type == OperatorType::kRecUnkownType) {
-    // For Unkown type
+  } else if (node.apply.op_type == OperatorType::kRecUnknownType) {
+    // For Unknown type
     StrategyRec default_strategy;
     return default_strategy;
   } else {

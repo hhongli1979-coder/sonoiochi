@@ -17,13 +17,20 @@
 #ifndef MINDSPORE_MINDSPORE_CCSRC_BACKEND_SESSION_SINGLE_KERNEL_GRAPH_H_
 #define MINDSPORE_MINDSPORE_CCSRC_BACKEND_SESSION_SINGLE_KERNEL_GRAPH_H_
 
+#include <stddef.h>
 #include <string>
 #include <vector>
 #include <memory>
+
 #include "backend/session/kernel_graph.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/type_id.h"
+#include "utils/shape_utils.h"
 
 namespace mindspore {
 namespace session {
+class KernelGraph;
+
 class SingleKernelGraph {
  public:
   SingleKernelGraph() = default;

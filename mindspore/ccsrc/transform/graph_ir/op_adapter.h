@@ -17,14 +17,34 @@
 #ifndef MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_ADAPTER_H_
 #define MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_ADAPTER_H_
 
+#include <stddef.h>
 #include <memory>
 #include <vector>
 #include <string>
 #include <unordered_map>
+#include <cstdint>
+#include <utility>
 
 #include "transform/graph_ir/op_adapter_util.h"
 #include "utils/utils.h"
+#include "abstract/dshape.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/container.h"
+#include "ir/dtype/type.h"
+#include "ir/value.h"
+#include "graph/operator.h"
+#include "transform/graph_ir/op_adapter_base.h"
+#include "transform/graph_ir/types.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
+class Scalar;
+namespace tensor {
+class Tensor;
+}  // namespace tensor
+
 namespace transform {
 class OpAdapterImpl {
  public:

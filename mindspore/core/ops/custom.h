@@ -16,15 +16,20 @@
 
 #ifndef MINDSPORE_CORE_OPS_CUSTOM_H_
 #define MINDSPORE_CORE_OPS_CUSTOM_H_
+#include <stdint.h>
 #include <string>
 #include <utility>
 #include <vector>
 #include <map>
 #include <memory>
 #include <unordered_map>
+
 #include "ops/primitive_c.h"
 #include "ops/op_utils.h"
 #include "ir/anf.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
+#include "utils/visible.h"
 
 namespace mindspore {
 namespace ops {

@@ -15,7 +15,16 @@
  */
 
 #include "runtime/device/ascend/ge_runtime/task/label_switch_task.h"
+
+#include <stdint.h>
+#include <vector>
+
 #include "runtime/device/ascend/ge_runtime/task/task_factory.h"
+#include "runtime/device/ascend/ge_runtime/model_context.h"
+#include "runtime/device/ascend/ge_runtime/task/label_manager.h"
+#include "runtime/device/ascend/ge_runtime/task_info.h"
+#include "runtime/rt_model.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::ge::model_runner {
 LabelSwitchTask::LabelSwitchTask(const ModelContext &model_context,

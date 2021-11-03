@@ -19,6 +19,7 @@
 #ifndef MINDSPORE_CORE_IR_MANAGER_H_
 #define MINDSPORE_CORE_IR_MANAGER_H_
 
+#include <stddef.h>
 #include <unordered_set>
 #include <unordered_map>
 #include <set>
@@ -40,10 +41,13 @@
 #include "utils/hashing.h"
 #include "base/base_ref.h"
 #include "api/ir/func_graph_manager.h"
+#include "base/base.h"
+#include "ir/scope.h"
 
 namespace mindspore {
 namespace change {
 struct ChangeCounter;
+
 struct Change {
   virtual ~Change() = default;
   virtual void Apply(ChangeCounter *counter) = 0;
@@ -53,6 +57,7 @@ using ChangePtr = std::unique_ptr<Change>;
 
 class FuncGraphTransaction;
 class FuncGraphManager;
+
 using FuncGraphManagerPtr = std::shared_ptr<FuncGraphManager>;
 
 using AnfNodeIndexSet = api::AnfNodeIndexSet;

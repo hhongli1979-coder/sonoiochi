@@ -18,8 +18,7 @@
 
 #include "abstract/dshape.h"
 
-#include <exception>
-#include <iostream>
+#include <ext/alloc_traits.h>
 
 #include "utils/log_adapter.h"
 

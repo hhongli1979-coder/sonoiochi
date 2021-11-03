@@ -15,12 +15,17 @@
  */
 
 #include "runtime/device/ascend/ge_runtime/task/aicpu_task.h"
+
 #include <vector>
+
 #include "runtime/mem.h"
 #include "runtime/kernel.h"
 #include "runtime/device/ascend/ge_runtime/task/task_factory.h"
 #include "aicpu/common/aicpu_task_struct.h"
 #include "mindspore/core/utils/convert_utils_base.h"
+#include "runtime/base.h"
+#include "runtime/device/ascend/ge_runtime/model_context.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::ge::model_runner {
 AicpuTask::AicpuTask(const ModelContext &model_context, const std::shared_ptr<AicpuTaskInfo> &task_info)

@@ -23,7 +23,8 @@
 #include <event2/listener.h>
 #include <event2/thread.h>
 #include <event2/bufferevent_ssl.h>
-
+#include <stddef.h>
+#include <stdint.h>
 #include <exception>
 #include <functional>
 #include <iostream>
@@ -43,11 +44,17 @@
 #include "ps/constants.h"
 #include "ps/ps_context.h"
 #include "ps/core/file_configuration.h"
+#include "event2/util.h"
+#include "ps/core/communicator/message.h"
 
 namespace mindspore {
 namespace ps {
 namespace core {
 class TcpServer;
+class CommMessage;
+class Configuration;
+class MessageMeta;
+
 class TcpConnection {
  public:
   explicit TcpConnection(struct bufferevent *bev, const evutil_socket_t &fd, TcpServer *server)

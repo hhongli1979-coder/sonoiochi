@@ -20,6 +20,7 @@
 #include <string>
 #include <vector>
 #include <unordered_map>
+#include <initializer_list>
 
 #include "ir/anf.h"
 #include "ir/func_graph.h"
@@ -29,6 +30,11 @@
 #include "ir/graph_utils.h"
 #include "utils/ms_utils.h"
 #include "backend/optimizer/common/helper.h"
+#include "backend/optimizer/common/node_pass.h"
+#include "backend/optimizer/common/visit.h"
+#include "base/base.h"
+#include "base/base_ref.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 namespace opt {

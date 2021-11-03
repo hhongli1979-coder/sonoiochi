@@ -16,11 +16,19 @@
 #include "minddata/dataset/engine/cache/storage_container.h"
 
 #include <unistd.h>
+#include <errno.h>
+#include <stdio.h>
+#include <string.h>
+#include <securec.h>
 #include <vector>
-#include "utils/ms_utils.h"
-#include "minddata/dataset/util/log_adapter.h"
+#include <new>
+#include <ostream>
+
 #include "minddata/dataset/util/path.h"
 #include "minddata/dataset/util/status.h"
+#include "util/buddy.h"
+#include "util/slice.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace dataset {

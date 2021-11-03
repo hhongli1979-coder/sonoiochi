@@ -16,13 +16,19 @@
 
 #ifndef MINDSPORE_CORE_OPS_CONCAT_H_
 #define MINDSPORE_CORE_OPS_CONCAT_H_
+#include <stdint.h>
 #include <vector>
 #include <memory>
+#include <string>
 
 #include "ops/primitive_c.h"
 #include "ops/op_utils.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "utils/visible.h"
 
 namespace mindspore {
 namespace ops {

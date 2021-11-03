@@ -15,9 +15,16 @@
  */
 #include "backend/optimizer/common/const_input_to_attr_registry.h"
 
+#include <memory>
+#include <type_traits>
+#include <utility>
+
 #include "utils/utils.h"
 #include "utils/log_adapter.h"
 #include "base/core_ops.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/primitive.h"
 
 namespace mindspore {
 namespace opt {

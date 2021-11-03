@@ -14,7 +14,14 @@
  * limitations under the License.
  */
 #include "cxx_api/model/acl/acl_vm/ms_tensor_ref.h"
+
+#include <stddef.h>
 #include <algorithm>
+#include <cstdint>
+#include <iterator>
+
+#include "base/base_ref.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 VectorRef MSTensorRef::Convert(const std::vector<MSTensor> &tensors) {

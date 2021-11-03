@@ -17,15 +17,26 @@
 #ifndef MINDSPORE_CORE_IR_PRIMITIVE_H_
 #define MINDSPORE_CORE_IR_PRIMITIVE_H_
 
+#include <stdint.h>
 #include <unordered_map>
 #include <vector>
 #include <memory>
 #include <string>
 #include <tuple>
+#include <cstddef>
+#include <iosfwd>
+#include <utility>
 
 #include "ir/dtype/type.h"
 #include "abstract/abstract_value.h"
 #include "base/base_ref.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/type_id.h"
+#include "ir/named.h"
+#include "utils/log_adapter.h"
+#include "utils/visible.h"
 
 namespace mindspore {
 // Supported meta type

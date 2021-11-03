@@ -15,9 +15,17 @@
  */
 #include "ops/cos.h"
 
-#include <set>
-#include <map>
-#include <string>
+#include <ext/alloc_traits.h>
+#include <stdint.h>
+#include <vector>
+
+#include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
+#include "abstract/primitive_infer_map.h"
+#include "abstract/utils.h"
+#include "ops/op_utils.h"
+#include "utils/check_convert_utils.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

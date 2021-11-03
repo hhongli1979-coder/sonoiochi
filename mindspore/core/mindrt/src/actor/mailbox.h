@@ -16,12 +16,15 @@
 
 #ifndef MINDSPORE_MAILBOX_H
 #define MINDSPORE_MAILBOX_H
+#include <stdint.h>
 #include <list>
 #include <memory>
 #include <mutex>
 #include <condition_variable>
 #include <functional>
 #include <utility>
+#include <vector>
+
 #include "actor/msg.h"
 #include "thread/hqueue.h"
 

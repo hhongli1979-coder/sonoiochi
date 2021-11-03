@@ -15,11 +15,19 @@
  */
 
 #include "backend/optimizer/pass/optimize_updatestate.h"
+
+#include <stddef.h>
 #include <memory>
 #include <vector>
-#include <string>
+#include <unordered_map>
+#include <utility>
+
 #include "base/core_ops.h"
-#include "utils/utils.h"
+#include "ir/anf.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "utils/compact_set.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

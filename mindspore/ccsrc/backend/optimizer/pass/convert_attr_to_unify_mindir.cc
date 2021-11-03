@@ -14,9 +14,19 @@
  * limitations under the License.
  */
 #include "backend/optimizer/pass/convert_attr_to_unify_mindir.h"
+
+#include <memory>
+#include <string>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
 #include "utils/check_convert_utils.h"
 #include "backend/session/anf_runtime_algorithm.h"
-#include "backend/kernel_compiler/common_utils.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/primitive.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

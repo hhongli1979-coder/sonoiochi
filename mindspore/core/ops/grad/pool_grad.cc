@@ -15,7 +15,13 @@
  */
 
 #include "ops/grad/pool_grad.h"
+
+#include <memory>
+
 #include "ops/op_utils.h"
+#include "ir/anf.h"
+#include "ir/value.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

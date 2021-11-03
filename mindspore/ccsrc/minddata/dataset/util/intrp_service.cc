@@ -14,9 +14,18 @@
  * limitations under the License.
  */
 #include "minddata/dataset/util/intrp_service.h"
+
+#include <bits/exception.h>
 #include <sstream>
-#include "minddata/dataset/util/services.h"
+#include <exception>
+#include <thread>
+
 #include "minddata/dataset/util/task_manager.h"
+#include "util/intrp_resource.h"
+#include "util/lock.h"
+#include "util/service.h"
+#include "util/status.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace dataset {

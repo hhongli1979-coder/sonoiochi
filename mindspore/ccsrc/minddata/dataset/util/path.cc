@@ -18,12 +18,18 @@
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <unistd.h>
+#include <errno.h>
+#include <limits.h>
+#include <stdlib.h>
+#include <string.h>
 #include <new>
 #include <sstream>
+#include <utility>
 
 #include "./securec.h"
 #include "utils/ms_utils.h"
-#include "minddata/dataset/util/log_adapter.h"
+#include "util/status.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace dataset {

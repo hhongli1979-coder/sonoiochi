@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CORE_IR_VALUE_H_
 #define MINDSPORE_CORE_IR_VALUE_H_
 
+#include <stddef.h>
 #include <type_traits>
 #include <algorithm>
 #include <vector>
@@ -24,6 +25,10 @@
 #include <memory>
 #include <sstream>
 #include <utility>
+#include <functional>
+#include <initializer_list>
+#include <iterator>
+#include <typeinfo>
 
 #include "base/base.h"
 #include "ir/anf.h"
@@ -32,6 +37,13 @@
 #include "ir/dtype/ref.h"
 #include "utils/hashing.h"
 #include "utils/ms_utils.h"
+#include "ir/dtype/container.h"
+#include "ir/dtype/monad_type.h"
+#include "ir/dtype/type.h"
+#include "ir/named.h"
+#include "utils/info.h"
+#include "utils/log_adapter.h"
+#include "utils/visible.h"
 
 namespace mindspore {
 /// \brief ValueSequeue defines a Value class whose type is Sequeue.

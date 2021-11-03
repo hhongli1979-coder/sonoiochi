@@ -16,6 +16,7 @@
 #ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_CORE_TENSOR_HELPERS_H_
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_CORE_TENSOR_HELPERS_H_
 
+#include <sys/types.h>
 #include <memory>
 #include <vector>
 
@@ -24,6 +25,8 @@
 
 namespace mindspore {
 namespace dataset {
+class SliceOption;
+
 /// Recursive helper function to generate indices based on vector of SliceOptions. It recursively iterates through each
 /// range represented by slice_options to generate a list of indices to be sliced.
 /// \param[out] matrix Generated nested vector of indices

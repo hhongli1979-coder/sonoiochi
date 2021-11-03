@@ -16,6 +16,10 @@
 
 #include "ops/fusion/arg_max_fusion.h"
 
+#include "ops/op_utils.h"
+#include "ops/primitive_c.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace ops {
 void ArgMaxFusion::Init(const bool keep_dims, const bool out_max_value, const int64_t top_k, const int64_t axis) {

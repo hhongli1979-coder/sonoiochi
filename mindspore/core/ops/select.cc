@@ -15,9 +15,31 @@
  */
 
 #include "ops/select.h"
+
+#include <ext/alloc_traits.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <map>
+#include <memory>
+#include <vector>
+
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
-#include "utils/tensor_construct_utils.h"
+#include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
+#include "abstract/utils.h"
+#include "base/core_ops.h"
+#include "base/float16.h"
+#include "ir/anf.h"
+#include "ir/dtype.h"
+#include "ir/dtype/number.h"
+#include "ir/dtype/type.h"
+#include "ir/dtype/type_id.h"
+#include "ir/primitive.h"
+#include "ir/tensor.h"
+#include "ops/op_utils.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace ops {
 namespace {

@@ -15,7 +15,11 @@
  */
 
 #include "ps/core/communicator/communicator_base.h"
+
 #include <memory>
+
+#include "ps/core/communicator/message_handler.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ps {

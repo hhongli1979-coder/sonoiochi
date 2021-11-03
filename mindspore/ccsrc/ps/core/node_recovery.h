@@ -33,6 +33,8 @@
 namespace mindspore {
 namespace ps {
 namespace core {
+class AbstractNode;
+
 // The class helps worker/server node to do recovery operation for the cluster.
 class NodeRecovery : public RecoveryBase {
  public:

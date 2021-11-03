@@ -16,12 +16,18 @@
 
 #include "transform/graph_ir/util.h"
 
-#include <utility>
+#include <string.h>
 #include <map>
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
 
-#include "securec/include/securec.h"
-#include "utils/convert_utils.h"
 #include "utils/utils.h"
+#include "ir/dtype/type.h"
+#include "ir/tensor.h"
+#include "graph/tensor.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace transform {

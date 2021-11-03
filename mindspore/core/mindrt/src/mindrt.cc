@@ -15,10 +15,14 @@
  */
 
 #include <atomic>
+#include <memory>
+
 #include "src/actor/actormgr.h"
-#include "src/actor/iomgr.h"
 #include "include/mindrt.hpp"
 #include "include/mindrt.h"
+#include "actor/actor.h"
+#include "actor/log.h"
+#include "utils/log_adapter.h"
 
 extern "C" {
 int MindrtInitializeC(const struct MindrtConfig *config) {

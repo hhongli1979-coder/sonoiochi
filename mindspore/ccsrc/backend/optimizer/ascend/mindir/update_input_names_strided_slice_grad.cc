@@ -14,12 +14,20 @@
  * limitations under the License.
  */
 #include "backend/optimizer/ascend/mindir/update_input_names_strided_slice_grad.h"
+
+#include <ext/alloc_traits.h>
+#include <stddef.h>
 #include <memory>
 #include <vector>
 #include <string>
+
 #include "backend/session/anf_runtime_algorithm.h"
 #include "utils/utils.h"
-#include "backend/optimizer/common/helper.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

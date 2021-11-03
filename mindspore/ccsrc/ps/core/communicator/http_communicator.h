@@ -17,19 +17,24 @@
 #ifndef MINDSPORE_CCSRC_PS_CORE_COMMUNICATOR_HTTP_COMMUNICATOR_H_
 #define MINDSPORE_CCSRC_PS_CORE_COMMUNICATOR_HTTP_COMMUNICATOR_H_
 
+#include <stdint.h>
 #include <string>
 #include <memory>
 #include <unordered_map>
+
 #include "ps/core/communicator/http_server.h"
 #include "ps/core/communicator/http_message_handler.h"
 #include "ps/core/communicator/task_executor.h"
 #include "ps/core/communicator/communicator_base.h"
 #include "ps/core/communicator/http_msg_handler.h"
 #include "utils/ms_exception.h"
+#include "ps/constants.h"
 
 namespace mindspore {
 namespace ps {
 namespace core {
+class TaskExecutor;
+
 class HttpCommunicator : public CommunicatorBase {
  public:
   explicit HttpCommunicator(const std::string &ip, uint16_t port, const std::shared_ptr<TaskExecutor> &task_executor)

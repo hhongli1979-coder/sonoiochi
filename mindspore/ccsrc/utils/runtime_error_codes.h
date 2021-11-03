@@ -17,7 +17,9 @@
 #ifndef MINDSPORE_CCSRC_UTILS_RUNTIME_ERROR_CODES_H_
 #define MINDSPORE_CCSRC_UTILS_RUNTIME_ERROR_CODES_H_
 
+#include <stdint.h>
 #include <string>
+
 namespace mindspore {
 std::string GetErrorMsg(uint32_t rt_error_code);
 }  // namespace mindspore

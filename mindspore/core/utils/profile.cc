@@ -19,16 +19,16 @@
 #include <time.h>
 #else
 #include <sys/time.h>
-#include <unistd.h>
 #endif
-#include <numeric>
 #include <cstdio>
-#include <sstream>
 #include <iomanip>
 #include <vector>
 #include <list>
 #include <utility>
 #include <cfloat>
+#include <memory>
+#include <new>
+
 #include "utils/log_adapter.h"
 
 namespace mindspore {

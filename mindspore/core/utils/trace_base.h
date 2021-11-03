@@ -27,8 +27,13 @@
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "utils/any.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
+#include "utils/trace_info.h"
 
 namespace mindspore {
+class AnfNode;
+
 namespace trace {
 std::string GetDebugInfo(const DebugInfoPtr &info, SourceLineTip tip = kSourceLineTipNextLine);
 std::string GetDebugInfo(const DebugInfoPtr &info, const std::string &prefix,

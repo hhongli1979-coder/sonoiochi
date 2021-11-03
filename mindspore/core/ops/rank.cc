@@ -16,6 +16,16 @@
 
 #include "ops/rank.h"
 
+#include <ext/alloc_traits.h>
+#include <stdint.h>
+#include <memory>
+
+#include "ir/dtype.h"
+#include "ir/dtype/empty.h"
+#include "ir/primitive.h"
+#include "utils/check_convert_utils.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace ops {
 namespace {

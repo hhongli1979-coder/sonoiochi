@@ -14,11 +14,26 @@
  * limitations under the License.
  */
 #include "backend/kernel_compiler/tbe/tbe_kernel_select/tbe_property_checker.h"
+
 #include <map>
 #include <string>
 #include <vector>
+#include <cstdint>
+#include <memory>
+#include <utility>
+
 #include "backend/session/anf_runtime_algorithm.h"
-#include "frontend/parallel/ops_info/ops_utils.h"
+#include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+#include "utils/shape_utils.h"
+#include "utils/utils.h"
 
 namespace mindspore {
 namespace kernel {

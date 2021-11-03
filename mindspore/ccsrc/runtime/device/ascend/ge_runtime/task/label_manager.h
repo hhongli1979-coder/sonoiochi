@@ -16,11 +16,13 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_GE_RUNTIME_TASK_LABEL_MANAGER_H_
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_GE_RUNTIME_TASK_LABEL_MANAGER_H_
 
+#include <stdint.h>
 #include <vector>
 #include <memory>
 #include <mutex>
 #include <map>
 #include <string>
+
 #include "runtime/base.h"
 
 namespace mindspore::ge::model_runner {

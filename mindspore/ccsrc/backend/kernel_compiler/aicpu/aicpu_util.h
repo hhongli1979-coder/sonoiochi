@@ -21,7 +21,12 @@
 #include <map>
 #include <set>
 #include <string>
+
 #include "backend/kernel_compiler/kernel.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/type_id.h"
+#include "utils/utils.h"
+
 namespace mindspore {
 namespace kernel {
 constexpr auto kInitDataSetQueue = "InitDataSetQueue";
