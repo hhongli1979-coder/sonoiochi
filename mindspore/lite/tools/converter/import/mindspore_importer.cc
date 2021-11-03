@@ -54,6 +54,11 @@ STATUS MindsporeImporter::Mindir2AnfAdjust(const FuncGraphPtr &func_graph, const
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
     return RET_ERROR;
   }
+  return RET_OK;
+}
+
+STATUS MindsporeImporter::MindirControlFlow2AnfAdjust(const FuncGraphPtr &func_graph, const converter::Flags &flag) {
+  MS_ASSERT(func_graph != nullptr);
   auto mindir_control_flow_adjust = std::make_shared<MindIRControlFlowAdjust>();
   MS_CHECK_TRUE_MSG(mindir_control_flow_adjust != nullptr, RET_NULL_PTR, "mindir_control_flow_adjust is nullptr.");
   mindir_control_flow_adjust->SetFmkType(flag.fmk);
@@ -282,6 +287,11 @@ FuncGraphPtr MindsporeImporter::ImportMindIR(const converter::Flags &flag) {
     return nullptr;
   }
   ConverterInnerContext::GetInstance()->SetGraphOutputTensorNames(output_tensor_name_);
+  if ((status = MindirControlFlow2AnfAdjust(func_graph, flag)) != RET_OK) {
+    MS_LOG(ERROR) << "MindirControlFlow2AnfAdjust failed.";
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
+    return nullptr;
+  }
   if (flag.device == "Ascend310") {
     MS_LOG(INFO) << "There is no need to adjust and pass graph when in Ascend310.";
     return func_graph;
