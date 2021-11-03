@@ -43,7 +43,7 @@ abstract::TupleShapePtr InferShape(const PrimitivePtr &primitive, const std::vec
   ShapeVector select_idx_shape = {bboxes_shape[kShape][0]};
   ShapeVector select_idx_min_shape = {bboxes_shape[kMinShape][0]};
   ShapeVector select_idx_max_shape = {bboxes_shape[kMaxShape][0]};
-  auto bboxes_shape_ptr = std::make_shared<abstract::Shape>(bboxes_shape)
+  auto bboxes_shape_ptr = std::make_shared<abstract::Shape>(bboxes_shape);
   auto select_idx_shape_ptr =  std::make_shared<abstract::Shape>(select_idx_shape, select_idx_min_shape,
                                                                  select_idx_max_shape);
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{bboxes_shape_ptr, select_idx_shape_ptr, select_idx_shape_ptr});
