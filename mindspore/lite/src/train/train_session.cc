@@ -748,8 +748,8 @@ int TrainSession::SetOptimizerParams(const std::vector<tensor::MSTensor *> &para
       }
     }
     if (!found) {
-      MS_LOG(ERROR) << "Tensor " << param->tensor_name() << " with " << param->ElementsNum() << " elelmts and type "
-                    << param->data_type() << " is not a valid params tensor";
+      MS_LOG(ERROR) << "Tensor " << param->tensor_name() << " with " << param->ElementsQuantity()
+                    << " elelmts and type " << param->data_type() << " is not a valid params tensor";
       return RET_ERROR;
     }
   }

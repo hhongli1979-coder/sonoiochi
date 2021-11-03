@@ -52,11 +52,11 @@ int HashtableLookupCPUKernel::Run() {
   }
   int32_t *input_data = reinterpret_cast<int32_t *>(input_tensor->MutableData());
   uint8_t *hits_data = reinterpret_cast<uint8_t *>(hits_tensor->MutableData());
-  std::vector<lite::StringPack> output_string_pack(input_tensor->ElementsNum());
+  std::vector<lite::StringPack> output_string_pack(input_tensor->ElementsQuantity());
   std::vector<lite::StringPack> all_string_pack = ParseTensorBuffer(values_tensor);
   lite::StringPack null_string_pack = {0, nullptr};
 
-  for (int i = 0; i < input_tensor->ElementsNum(); i++) {
+  for (int i = 0; i < input_tensor->ElementsQuantity(); i++) {
     int index = -1;
     void *p = bsearch(&(input_data[i]), keys_tensor->MutableData(), rows, sizeof(int32_t), CmpKeyFunc);
     if (p != nullptr) {

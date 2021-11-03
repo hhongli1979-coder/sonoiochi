@@ -342,7 +342,7 @@ int DeConvInt8TestInit1(std::vector<lite::Tensor *> *inputs_, std::vector<lite::
   auto *in_t = new Tensor(kNumberTypeInt8, {1, 4, 2, 3}, mindspore::NHWC, lite::Category::VAR);
   in_t->MallocData();
   int8_t in[] = {6, 43, 38, 24, -8, 12, 41, -24, -20, 41, -19, -6, -26, -6, 23, -31, 34, 45, 8, 45, -39, -27, -48, 12};
-  memcpy(in_t->MutableData(), in, sizeof(int8_t) * in_t->ElementsNum());
+  memcpy(in_t->MutableData(), in, sizeof(int8_t) * in_t->ElementsQuantity());
   auto *in_quant_arg = new LiteQuantParam();
   in_quant_arg->zeroPoint = -19, in_quant_arg->scale = 0.31228156;
   in_t->AddQuantParam(*in_quant_arg);
@@ -353,7 +353,7 @@ int DeConvInt8TestInit1(std::vector<lite::Tensor *> *inputs_, std::vector<lite::
   int8_t weight[] = {66, 89, 98, 74,  95, 86, 125, 95, 105, 83, 116, 94, 90, 80, 86, 59, 72, 92,
                      64, 76, 92, 80,  90, 87, 106, 55, 105, 60, 75,  53, 81, 81, 98, 81, 86, 59,
                      74, 82, 97, 105, 71, 67, 79,  87, 72,  79, 80,  76, 96, 80, 83, 71, 61, 79};
-  memcpy(weight_t->MutableData(), weight, sizeof(int8_t) * weight_t->ElementsNum());
+  memcpy(weight_t->MutableData(), weight, sizeof(int8_t) * weight_t->ElementsQuantity());
   auto *w_quant_arg = new LiteQuantParam();
   w_quant_arg->zeroPoint = 83, w_quant_arg->scale = 0.023649725490196;
   weight_t->AddQuantParam(*w_quant_arg);
@@ -366,7 +366,7 @@ int DeConvInt8TestInit1(std::vector<lite::Tensor *> *inputs_, std::vector<lite::
   out_t->AddQuantParam(*out_quant_arg);
   outputs_->push_back(out_t);
 
-  *correct = reinterpret_cast<int8_t *>(malloc(out_t->ElementsNum() * sizeof(int8_t)));
+  *correct = reinterpret_cast<int8_t *>(malloc(out_t->ElementsQuantity() * sizeof(int8_t)));
   int8_t co_nchw[] = {57, 76, 49, 71,  8, 61, 57, 127, 56, 46, -11, 61, 23, 31,  34, 50, 59, 49, 78, 17, 6,
                       -3, -5, 23, -11, 6, -5, 33, 64,  30, 21, 18,  25, 21, -15, 0,  4,  31, 36, 2,  17, 43};
   PackNCHWToNHWCInt8(co_nchw, *correct, out_t->Batch(), out_t->Width() * out_t->Height(), out_t->Channel());
@@ -375,7 +375,7 @@ int DeConvInt8TestInit1(std::vector<lite::Tensor *> *inputs_, std::vector<lite::
   conv_param->pad_u_ = conv_param->pad_l_ = 1;
   conv_param->stride_h_ = conv_param->stride_w_ = 2;
   conv_param->dilation_h_ = conv_param->dilation_w_ = 1;
-  return out_t->ElementsNum();
+  return out_t->ElementsQuantity();
 }
 
 TEST_F(TestDeconvInt8, DeConvInt8Test1) {

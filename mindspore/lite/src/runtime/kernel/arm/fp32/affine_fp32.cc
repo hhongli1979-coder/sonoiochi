@@ -32,7 +32,7 @@ using mindspore::schema::PrimitiveType_Affine;
 namespace mindspore::kernel {
 int AffineFp32CPUKernel::DoActivation(lite::Tensor *tensor) {
   auto data = static_cast<float *>(tensor->MutableData());
-  int length = tensor->ElementsNum();
+  int length = tensor->ElementsQuantity();
   switch (schema::ActivationType(affine_parameter_->activation_type_)) {
     case schema::ActivationType_RELU:
       return Fp32Relu(data, length, data);

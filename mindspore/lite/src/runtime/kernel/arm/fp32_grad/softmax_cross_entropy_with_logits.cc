@@ -68,7 +68,7 @@ int SoftmaxCrossEntropyWithLogitsCPUKernel::Execute(int task_id) {
   if (IsTrain() && out_tensors_.size() > 1) {
     grads = reinterpret_cast<float *>(out_tensors_.at(1)->data());
   }
-  size_t data_size = in_tensors_.at(0)->ElementsNum();
+  size_t data_size = in_tensors_.at(0)->ElementsQuantity();
 
   float *losses_ = static_cast<float *>(workspace());
   float *sum_data_ = losses_ + data_size;
@@ -122,7 +122,7 @@ int SoftmaxCrossEntropyWithLogitsCPUKernel::ReSize() {
     return RET_ERROR;
   }
 
-  size_t data_size = in_tensors_.at(0)->ElementsNum();
+  size_t data_size = in_tensors_.at(0)->ElementsQuantity();
   set_workspace_size((data_size + dims.at(0)) * sizeof(float));
   sm_params_.n_dim_ = 2;
   sm_params_.element_size_ = data_size;

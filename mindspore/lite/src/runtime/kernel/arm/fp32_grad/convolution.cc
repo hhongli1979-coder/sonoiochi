@@ -86,7 +86,7 @@ int ConvolutionTrainCPUKernel::Execute(int task_id) {
   auto y_addr = reinterpret_cast<float *>(out_y->MutableData());
   auto w_addr = reinterpret_cast<float *>(input_w->MutableData());
 
-  const int nweights = input_w->ElementsNum();
+  const int nweights = input_w->ElementsQuantity();
   const int in_ch = conv_param_->input_channel_;
   const int in_h = conv_param_->input_h_;
   const int in_w = conv_param_->input_w_;

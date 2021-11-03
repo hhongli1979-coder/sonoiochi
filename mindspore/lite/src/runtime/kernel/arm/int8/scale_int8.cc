@@ -54,7 +54,7 @@ int ScaleInt8CPUKernel::InitScaleOffset() {
     scale_param_->const_scale_ = true;
     input1_data_ = scale_ptr;
     // need broadcasting
-    if (in_tensors_.at(0)->ElementsNum() != in_tensors_.at(1)->ElementsNum()) {
+    if (in_tensors_.at(0)->ElementsQuantity() != in_tensors_.at(1)->ElementsQuantity()) {
       input1_data_ = reinterpret_cast<int8_t *>(malloc(out_tensors_.at(0)->Size()));
       if (input1_data_ == nullptr) {
         MS_LOG(ERROR) << "malloc input1_data_  failed.";
@@ -77,7 +77,7 @@ int ScaleInt8CPUKernel::InitScaleOffset() {
       scale_param_->const_offset_ = true;
       input2_data_ = offset_ptr;
       // need broadcasting
-      if (in_tensors_.at(0)->ElementsNum() != in_tensors_.at(kOffsetIndex)->ElementsNum()) {
+      if (in_tensors_.at(0)->ElementsQuantity() != in_tensors_.at(kOffsetIndex)->ElementsQuantity()) {
         input2_data_ = reinterpret_cast<int8_t *>(malloc(out_tensors_.at(0)->Size()));
         if (input2_data_ == nullptr) {
           MS_LOG(ERROR) << "malloc input2_data_  failed.";
@@ -291,13 +291,13 @@ int ScaleRunInt8(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
 }
 
 int ScaleInt8CPUKernel::Run() {
-  elements_num_ = out_tensors_.at(0)->ElementsNum();
+  elements_num_ = out_tensors_.at(0)->ElementsQuantity();
   count_unit_ = thread_count_ > 1 ? UP_DIV(elements_num_, thread_count_) : elements_num_;
   input0_data_ = reinterpret_cast<int8_t *>(in_tensors_.at(0)->data());
   output_data_ = reinterpret_cast<int8_t *>(out_tensors_.at(0)->data());
   int ret = RET_ERROR;
   // need broadcasting
-  if (in_tensors_.at(0)->ElementsNum() != in_tensors_.at(1)->ElementsNum()) {
+  if (in_tensors_.at(0)->ElementsQuantity() != in_tensors_.at(1)->ElementsQuantity()) {
     // scale is passed by previous node, need do broadcasting online
     if (!scale_param_->const_scale_) {
       input1_data_ = reinterpret_cast<int8_t *>(ctx_->allocator->Malloc(out_tensors_.at(0)->Size()));

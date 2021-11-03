@@ -86,17 +86,17 @@ void MulInt8CPUKernel::CheckSameShapeSize(std::vector<int> in_tensor0_shape, std
 void MulInt8CPUKernel::CheckIfFastImpl() {
   auto in_tensor0 = in_tensors_.at(0);
   auto in_tensor1 = in_tensors_.at(1);
-  MS_CHECK_TRUE_RET_VOID(in_tensors_.at(0)->ElementsNum() > 0);
-  MS_CHECK_TRUE_RET_VOID(in_tensors_.at(1)->ElementsNum() > 0);
-  if (in_tensor0->ElementsNum() != in_tensor1->ElementsNum()) {
+  MS_CHECK_TRUE_RET_VOID(in_tensors_.at(0)->ElementsQuantity() > 0);
+  MS_CHECK_TRUE_RET_VOID(in_tensors_.at(1)->ElementsQuantity() > 0);
+  if (in_tensor0->ElementsQuantity() != in_tensor1->ElementsQuantity()) {
     if (in_tensor0->shape().size() == COMM_SHAPE_SIZE && in_tensor1->shape().size() == COMM_SHAPE_SIZE) {
       CheckSameShapeSize(in_tensor0->shape(), in_tensor1->shape());
     } else if (in_tensor0->shape().size() == 1 && in_tensor1->shape().size() == COMM_SHAPE_SIZE) {
-      if (in_tensor0->ElementsNum() == in_tensor1->shape()[kNHWC_C]) {
+      if (in_tensor0->ElementsQuantity() == in_tensor1->shape()[kNHWC_C]) {
         fast_hw_broadcast_ = true;
       }
     } else if (in_tensor0->shape().size() == COMM_SHAPE_SIZE && in_tensor1->shape().size() == 1) {
-      if (in_tensor1->ElementsNum() == in_tensor0->shape()[kNHWC_C]) {
+      if (in_tensor1->ElementsQuantity() == in_tensor0->shape()[kNHWC_C]) {
         fast_hw_broadcast_ = true;
         input1_hw_broadcast_ = true;
       }
@@ -160,13 +160,13 @@ int MulInt8CPUKernel::Run() {
     return ParallelLaunch(this->ms_context_, FastHWBroadcastMulInt8Run, this, thread_count_);
   }
 
-  elements_num_ = out_tensors_.at(0)->ElementsNum();
+  elements_num_ = out_tensors_.at(0)->ElementsQuantity();
   MS_CHECK_GT(elements_num_, 0, RET_ERROR);
   count_unit_ = thread_count_ > 1 ? UP_DIV(elements_num_, thread_count_) : elements_num_;
   int ret = RET_ERROR;
-  if (in_tensors_.at(0)->ElementsNum() != in_tensors_.at(1)->ElementsNum()) {
-    MS_CHECK_GT(in_tensors_.at(0)->ElementsNum(), 0, RET_ERROR);
-    MS_CHECK_GT(in_tensors_.at(1)->ElementsNum(), 0, RET_ERROR);
+  if (in_tensors_.at(0)->ElementsQuantity() != in_tensors_.at(1)->ElementsQuantity()) {
+    MS_CHECK_GT(in_tensors_.at(0)->ElementsQuantity(), 0, RET_ERROR);
+    MS_CHECK_GT(in_tensors_.at(1)->ElementsQuantity(), 0, RET_ERROR);
     MS_CHECK_GT(out_tensors_.at(0)->Size(), 0, RET_ERROR);
     input0_data_ = static_cast<int8_t *>(ctx_->allocator->Malloc(out_tensors_.at(0)->Size()));
     if (input0_data_ == nullptr) {

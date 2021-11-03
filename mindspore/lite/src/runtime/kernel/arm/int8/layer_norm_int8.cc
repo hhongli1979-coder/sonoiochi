@@ -70,18 +70,18 @@ int LayerNormInt8CPUKernel::SetQuantArgs() {
   }
   double gamma_scale = gamma_tensor->quant_params().front().scale;
   int gamma_zp = gamma_tensor->quant_params().front().zeroPoint;
-  MS_CHECK_GT(gamma_tensor->ElementsNum(), 0, RET_ERROR);
-  gamma_ptr_ = reinterpret_cast<float *>(malloc(gamma_tensor->ElementsNum() * sizeof(float)));
+  MS_CHECK_GT(gamma_tensor->ElementsQuantity(), 0, RET_ERROR);
+  gamma_ptr_ = reinterpret_cast<float *>(malloc(gamma_tensor->ElementsQuantity() * sizeof(float)));
   CHECK_NULL_RETURN(gamma_ptr_);
   int8_t *src_gamma = reinterpret_cast<int8_t *>(gamma_tensor->data());
-  for (int i = 0; i < gamma_tensor->ElementsNum(); i++) {
+  for (int i = 0; i < gamma_tensor->ElementsQuantity(); i++) {
     gamma_ptr_[i] = (src_gamma[i] - gamma_zp) * gamma_scale;
   }
 
   lite::Tensor *beta_tensor = in_tensors_.at(2);
   CHECK_NULL_RETURN(beta_tensor);
-  MS_CHECK_GT(beta_tensor->ElementsNum(), 0, RET_ERROR);
-  beta_ptr_ = reinterpret_cast<float *>(malloc(beta_tensor->ElementsNum() * sizeof(float)));
+  MS_CHECK_GT(beta_tensor->ElementsQuantity(), 0, RET_ERROR);
+  beta_ptr_ = reinterpret_cast<float *>(malloc(beta_tensor->ElementsQuantity() * sizeof(float)));
   if (beta_ptr_ == nullptr) {
     MS_LOG(ERROR) << "malloc beta_ptr_ failed";
     free(gamma_ptr_);
@@ -89,7 +89,7 @@ int LayerNormInt8CPUKernel::SetQuantArgs() {
     return RET_ERROR;
   }
   int32_t *src_beta = reinterpret_cast<int32_t *>(beta_tensor->data());
-  for (int i = 0; i < beta_tensor->ElementsNum(); i++) {
+  for (int i = 0; i < beta_tensor->ElementsQuantity(); i++) {
     beta_ptr_[i] = src_beta[i] * quant_param_->in_scale_ * gamma_scale;
   }
   return RET_OK;

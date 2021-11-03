@@ -46,13 +46,13 @@ int GatherFp16CPUKernel::Prepare() {
   CHECK_NULL_RETURN(input_tensor);
   if (input_tensor->data_type() == kNumberTypeFloat32 && input_tensor->data() != nullptr) {
     const_input_ = true;
-    input_data_ =
-      reinterpret_cast<float16_t *>(ms_context_->allocator->Malloc(input_tensor->ElementsNum() * sizeof(float16_t)));
+    input_data_ = reinterpret_cast<float16_t *>(
+      ms_context_->allocator->Malloc(input_tensor->ElementsQuantity() * sizeof(float16_t)));
     if (input_data_ == nullptr) {
       MS_LOG(ERROR) << "Malloc failed";
       return RET_ERROR;
     }
-    Float32ToFloat16(reinterpret_cast<float *>(input_tensor->data()), input_data_, input_tensor->ElementsNum());
+    Float32ToFloat16(reinterpret_cast<float *>(input_tensor->data()), input_data_, input_tensor->ElementsQuantity());
   }
   CHECK_NULL_RETURN(in_tensors_.at(kSecondInput)->data());
   (reinterpret_cast<GatherParameter *>(op_parameter_))->axis_ =
@@ -71,7 +71,7 @@ int GatherFp16CPUKernel::DoGather(int task_id) {
   auto out_tensor = out_tensors_.at(0);
   auto in_shape = input_tensor->shape();
   int in_rank = in_shape.size();
-  int indices_element_size = indices_tensor->ElementsNum();
+  int indices_element_size = indices_tensor->ElementsQuantity();
   auto axis = (reinterpret_cast<GatherParameter *>(op_parameter_))->axis_;
   MS_CHECK_LT(axis, in_shape.size(), RET_ERROR);
   const int limit = in_shape.at(axis);
@@ -129,7 +129,7 @@ void GatherFp16CPUKernel::FreeIndicesData() {
 
 int GatherFp16CPUKernel::Run() {
   auto indices_tensor = in_tensors_.at(1);
-  int indices_num = indices_tensor->ElementsNum();
+  int indices_num = indices_tensor->ElementsQuantity();
   is_indices_int32_ = indices_tensor->data_type() == kNumberTypeInt32;
   int ret = AssignIndicesData(is_indices_int32_, indices_num, indices_tensor);
   if (ret != RET_OK) {
@@ -140,14 +140,14 @@ int GatherFp16CPUKernel::Run() {
     auto input_tensor = in_tensors_.at(0);
     CHECK_NULL_RETURN(input_tensor->data());
     if (input_tensor->data_type() == kNumberTypeFloat32) {
-      input_data_ =
-        reinterpret_cast<float16_t *>(ms_context_->allocator->Malloc(input_tensor->ElementsNum() * sizeof(float16_t)));
+      input_data_ = reinterpret_cast<float16_t *>(
+        ms_context_->allocator->Malloc(input_tensor->ElementsQuantity() * sizeof(float16_t)));
       if (input_data_ == nullptr) {
         MS_LOG(ERROR) << "Malloc data failed";
         FreeIndicesData();
         return RET_ERROR;
       }
-      Float32ToFloat16(reinterpret_cast<float *>(input_tensor->data()), input_data_, input_tensor->ElementsNum());
+      Float32ToFloat16(reinterpret_cast<float *>(input_tensor->data()), input_data_, input_tensor->ElementsQuantity());
     }
   }
   ret = ParallelLaunch(this->ms_context_, GatherRunFp16, this, op_parameter_->thread_num_);

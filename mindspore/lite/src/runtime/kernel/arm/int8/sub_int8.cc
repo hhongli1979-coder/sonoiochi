@@ -39,7 +39,7 @@ int SubInt8CPUKernel::Prepare() {
   MS_ASSERT(input1);
   MS_ASSERT(output);
 
-  broadcast_ = input0->ElementsNum() != input1->ElementsNum();
+  broadcast_ = input0->ElementsQuantity() != input1->ElementsQuantity();
 
   quant_param_ = reinterpret_cast<SubQuantArg *>(malloc(sizeof(SubQuantArg)));
   if (quant_param_ == nullptr) {
@@ -96,7 +96,7 @@ int SubInt8CPUKernel::DoExecute(int task_id) {
   auto input0_data_ = static_cast<int8_t *>(in_tensors_.at(0)->MutableData());
   auto input1_data_ = static_cast<int8_t *>(in_tensors_.at(1)->MutableData());
   auto output_data_ = static_cast<int8_t *>(out_tensors_.at(0)->MutableData());
-  auto element_num = out_tensors_[0]->ElementsNum();
+  auto element_num = out_tensors_[0]->ElementsQuantity();
 
   MS_ASSERT(op_parameter_->thread_num_ != 0);
   int stride = UP_DIV(element_num, op_parameter_->thread_num_);

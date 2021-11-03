@@ -53,7 +53,7 @@ int ScatterNDCPUKernel::ReSize() {
   MS_ASSERT(output_ptr_ != nullptr);
 
   // check indices shape
-  auto shape_rank = shape->ElementsNum();
+  auto shape_rank = shape->ElementsQuantity();
   auto shape_data = reinterpret_cast<int *>(shape->MutableData());
   MS_ASSERT(shape_data != nullptr);
   auto indice_unit_rank = indices->shape().back();
@@ -82,7 +82,7 @@ int ScatterNDCPUKernel::ReSize() {
       return RET_ERROR;
     }
   }
-  for (size_t i = 0; i < shape->ElementsNum() - (indices_shape.size() - 1); i++) {
+  for (size_t i = 0; i < shape->ElementsQuantity() - (indices_shape.size() - 1); i++) {
     if (update_shape.at(i + indices_shape.size() - 1) != shape_data[i + indices_shape.size() - 1]) {
       MS_LOG(ERROR) << "Value of " << i + indices_shape.size() - 1
                     << " th dimension of indices is not equal to the corresbonding dimension of shape.";

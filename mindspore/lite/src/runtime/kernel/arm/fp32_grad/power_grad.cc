@@ -51,7 +51,7 @@ int PowerGradCPUKernel::Execute(int task_id) {
   CHECK_NULL_RETURN(dy_addr);
   CHECK_NULL_RETURN(x_addr);
   CHECK_NULL_RETURN(dx_addr);
-  int length = in_tensors_.at(0)->ElementsNum();
+  int length = in_tensors_.at(0)->ElementsQuantity();
 
   int stride = UP_DIV(length, thread_count_);
   int count = MSMIN(stride, length - stride * task_id);

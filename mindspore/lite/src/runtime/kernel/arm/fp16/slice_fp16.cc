@@ -49,10 +49,10 @@ int SliceFp16CPUKernel::Prepare() {
   CHECK_NULL_RETURN(out_tensors_[0]);
   auto input_tensor = in_tensors_.at(0);
   if (input_tensor->data_type() == kNumberTypeFloat32 && input_tensor->data() != nullptr) {
-    input_data_ =
-      reinterpret_cast<float16_t *>(ms_context_->allocator->Malloc(input_tensor->ElementsNum() * sizeof(float16_t)));
+    input_data_ = reinterpret_cast<float16_t *>(
+      ms_context_->allocator->Malloc(input_tensor->ElementsQuantity() * sizeof(float16_t)));
     CHECK_NULL_RETURN(input_data_);
-    Float32ToFloat16(reinterpret_cast<float *>(input_tensor->data()), input_data_, input_tensor->ElementsNum());
+    Float32ToFloat16(reinterpret_cast<float *>(input_tensor->data()), input_data_, input_tensor->ElementsQuantity());
   }
   return SliceCPUKernel::Prepare();
 }

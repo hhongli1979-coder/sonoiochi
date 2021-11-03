@@ -49,7 +49,7 @@ int GatherCPUKernel::DoGather(int task_id) const {
 
   auto in_shape = input_tensor->shape();
   int in_rank = in_shape.size();
-  int indices_element_size = indices_tensor->ElementsNum();
+  int indices_element_size = indices_tensor->ElementsQuantity();
   MS_CHECK_LT(axis_, in_rank, RET_ERROR);
   const int limit = in_shape.at(axis_);
 
@@ -92,7 +92,7 @@ int GatherRun(const void *cdata, int task_id, float, float) {
 
 int GatherCPUKernel::Run() {
   auto indices_tensor = in_tensors_.at(1);
-  int indices_num = indices_tensor->ElementsNum();
+  int indices_num = indices_tensor->ElementsQuantity();
   bool isIndicesInt32 = indices_tensor->data_type() == kNumberTypeInt32;
   int ret = AssignIndicesData(isIndicesInt32, indices_num, indices_tensor);
   if (ret != RET_OK) {

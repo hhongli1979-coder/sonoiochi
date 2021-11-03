@@ -81,7 +81,7 @@ int OneHotCPUKernel::ReSize() {
   if (outer_size_ == 0) {
     return RET_ERROR;
   }
-  inner_size_ = indices->ElementsNum() / outer_size_;
+  inner_size_ = indices->ElementsQuantity() / outer_size_;
   MS_CHECK_GT(inner_size_, 0, RET_ERROR);
   return RET_OK;
 }

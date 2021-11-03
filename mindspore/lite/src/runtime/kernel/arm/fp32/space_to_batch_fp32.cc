@@ -37,13 +37,13 @@ void SpaceToBatchCPUKernel::ProcessInput() {
   auto block_shape_data = in_tensors_.at(SECOND_INPUT)->data();
   auto block_shape = static_cast<int *>(block_shape_data);
   MS_ASSERT(block_shape != nullptr);
-  for (int i = 0; i < in_tensors_.at(SECOND_INPUT)->ElementsNum(); i++) {
+  for (int i = 0; i < in_tensors_.at(SECOND_INPUT)->ElementsQuantity(); i++) {
     param_->block_sizes_[i] = block_shape[i];
   }
   auto padding_data = in_tensors_.at(THIRD_INPUT)->data();
   auto padding = static_cast<int *>(padding_data);
   MS_ASSERT(padding != nullptr);
-  for (int i = 0; i < in_tensors_.at(THIRD_INPUT)->ElementsNum(); i++) {
+  for (int i = 0; i < in_tensors_.at(THIRD_INPUT)->ElementsQuantity(); i++) {
     param_->paddings_[i] = padding[i];
   }
 }

@@ -31,33 +31,33 @@ int PowerTestInit(std::vector<lite::Tensor *> *inputs_, std::vector<lite::Tensor
                   const std::vector<int> &c_shape) {
   auto in_t = new lite::Tensor(kNumberTypeFloat, a_shape, mindspore::NHWC, lite::Category::CONST_TENSOR);
   in_t->MallocData();
-  memcpy(in_t->MutableData(), a_ptr, sizeof(float) * in_t->ElementsNum());
+  memcpy(in_t->MutableData(), a_ptr, sizeof(float) * in_t->ElementsQuantity());
   inputs_->push_back(in_t);
 
   auto weight_t = new lite::Tensor(kNumberTypeFloat, b_shape, mindspore::NHWC, lite::Category::CONST_TENSOR);
   weight_t->MallocData();
-  memcpy(weight_t->MutableData(), b_ptr, sizeof(float) * weight_t->ElementsNum());
+  memcpy(weight_t->MutableData(), b_ptr, sizeof(float) * weight_t->ElementsQuantity());
   inputs_->push_back(weight_t);
 
   auto out_t = new lite::Tensor(kNumberTypeFloat, c_shape, mindspore::NHWC, lite::Category::CONST_TENSOR);
   out_t->MallocData();
   outputs_->push_back(out_t);
 
-  return out_t->ElementsNum();
+  return out_t->ElementsQuantity();
 }
 
 int PowerTestInit2(std::vector<lite::Tensor *> *inputs_, std::vector<lite::Tensor *> *outputs_, float *a_ptr,
                    const std::vector<int> &a_shape, const std::vector<int> &c_shape) {
   auto in_t = new lite::Tensor(kNumberTypeFloat, a_shape, mindspore::NHWC, lite::Category::CONST_TENSOR);
   in_t->MallocData();
-  memcpy(in_t->MutableData(), a_ptr, sizeof(float) * in_t->ElementsNum());
+  memcpy(in_t->MutableData(), a_ptr, sizeof(float) * in_t->ElementsQuantity());
   inputs_->push_back(in_t);
 
   auto out_t = new lite::Tensor(kNumberTypeFloat, c_shape, mindspore::NHWC, lite::Category::CONST_TENSOR);
   out_t->MallocData();
   outputs_->push_back(out_t);
 
-  return out_t->ElementsNum();
+  return out_t->ElementsQuantity();
 }
 
 TEST_F(TestPowerFp32, Simple) {

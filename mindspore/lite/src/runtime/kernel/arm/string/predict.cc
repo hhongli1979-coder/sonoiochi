@@ -48,11 +48,11 @@ std::vector<LabelInfo> PredictCPUKernel::GetLabelInfo() {
 
   int32_t *input = reinterpret_cast<int32_t *>(input_tensor->MutableData());
   int32_t *key_begin = reinterpret_cast<int32_t *>(keys_tensor->MutableData());
-  int32_t *key_end = key_begin + keys_tensor->ElementsNum();
+  int32_t *key_end = key_begin + keys_tensor->ElementsQuantity();
   int32_t *labels = reinterpret_cast<int32_t *>(labels_tensor->MutableData());
   float *weights = reinterpret_cast<float *>(weights_tensor->MutableData());
 
-  int32_t input_elements_num = input_tensor->ElementsNum();
+  int32_t input_elements_num = input_tensor->ElementsQuantity();
   int32_t items = labels_tensor->shape().at(1);
 
   for (int i = 0; i < input_elements_num; i++) {
@@ -87,7 +87,7 @@ int PredictCPUKernel::Run() {
   auto output_label = reinterpret_cast<int32_t *>(output_label_tensor->MutableData());
   auto output_weight = reinterpret_cast<float *>(output_weight_tensor->MutableData());
   auto param = reinterpret_cast<PredictParameter *>(op_parameter_);
-  for (int i = 0; i < output_label_tensor->ElementsNum(); i++) {
+  for (int i = 0; i < output_label_tensor->ElementsQuantity(); i++) {
     if (static_cast<size_t>(i) >= label_info_vec.size() || label_info_vec[i].weight < param->weight_threshold) {
       output_label[i] = -1;
       output_weight[i] = 0.0f;

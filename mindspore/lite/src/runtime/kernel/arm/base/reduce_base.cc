@@ -105,7 +105,7 @@ int ReduceBaseCPUKernel::Prepare() {
     auto axes_tensor = in_tensors_.at(1);
     MS_CHECK_FALSE_MSG((axes_tensor->data_type() != kNumberTypeInt && axes_tensor->data_type() != kNumberTypeInt32),
                        RET_ERROR, "The data type of axes tensor should be int32");
-    num_axes_ = axes_tensor->ElementsNum();
+    num_axes_ = axes_tensor->ElementsQuantity();
     if (num_axes_ <= 0 && num_axes_ > MAX_SHAPE_SIZE) {
       MS_LOG(ERROR) << "input axes invalid.";
       return RET_ERROR;

@@ -39,7 +39,7 @@ int FcTestInit1(std::vector<lite::Tensor *> *inputs_, std::vector<lite::Tensor *
   in_t->MallocData();
   float in[] = {-3.2366564, -4.7733846, -7.8329225, 16.146885, 5.060793,  -6.1471,  -1.7680453, -6.5721383,
                 17.87506,   -5.1192183, 10.742863,  1.4536934, 19.693445, 19.45783, 5.063163,   0.5234792};
-  memcpy(in_t->MutableData(), in, sizeof(float) * in_t->ElementsNum());
+  memcpy(in_t->MutableData(), in, sizeof(float) * in_t->ElementsQuantity());
   inputs_->push_back(in_t);
 
   auto *weight_t = new Tensor(kNumberTypeFloat, {3, 8}, mindspore::NHWC, lite::Category::CONST_TENSOR);
@@ -48,22 +48,22 @@ int FcTestInit1(std::vector<lite::Tensor *> *inputs_, std::vector<lite::Tensor *
                     0.006050155,   0.008656233,  0.012911413,  -0.0028635843, -0.00034080597, -0.0010622552,
                     -0.012254699,  -0.01312836,  0.0025241964, -0.004706142,  0.002451482,    -0.009558459,
                     0.004481974,   0.0033251503, -0.011705584, -0.001720293,  -0.0039410214,  -0.0073637343};
-  memcpy(weight_t->MutableData(), weight, sizeof(float) * weight_t->ElementsNum());
+  memcpy(weight_t->MutableData(), weight, sizeof(float) * weight_t->ElementsQuantity());
   inputs_->push_back(weight_t);
 
   auto *bias_t = new Tensor(kNumberTypeFloat, {3}, mindspore::NHWC, lite::Category::CONST_TENSOR);
   bias_t->MallocData();
   float bias[] = {1.6103756, -0.9872417, 0.546849};
-  memcpy(bias_t->MutableData(), bias, sizeof(float) * bias_t->ElementsNum());
+  memcpy(bias_t->MutableData(), bias, sizeof(float) * bias_t->ElementsQuantity());
   inputs_->push_back(bias_t);
 
   auto *out_t = new Tensor(kNumberTypeFloat, {2, 3}, mindspore::NHWC, lite::Category::CONST_TENSOR);
   out_t->MallocData();
   outputs_->push_back(out_t);
 
-  *correct = reinterpret_cast<float *>(malloc(out_t->ElementsNum() * sizeof(float)));
+  *correct = reinterpret_cast<float *>(malloc(out_t->ElementsQuantity() * sizeof(float)));
   float nchw_co[] = {1.6157111, -0.98469573, 0.6098231, 1.1649342, -1.2334653, 0.404779};
-  memcpy(*correct, nchw_co, out_t->ElementsNum() * sizeof(float));
+  memcpy(*correct, nchw_co, out_t->ElementsQuantity() * sizeof(float));
 
   matmal_param->b_transpose_ = true;
   matmal_param->a_transpose_ = false;
@@ -72,7 +72,7 @@ int FcTestInit1(std::vector<lite::Tensor *> *inputs_, std::vector<lite::Tensor *
   matmal_param->op_parameter_.type_ = 67;
   matmal_param->op_parameter_.is_train_session_ = false;
   KernelInferShape(*inputs_, *outputs_, reinterpret_cast<OpParameter *>(matmal_param));
-  return out_t->ElementsNum();
+  return out_t->ElementsQuantity();
 }
 
 TEST_F(TestFcFp32, FcTest1) {
@@ -131,10 +131,10 @@ int FcTestInit2(std::vector<lite::Tensor *> *inputs_, std::vector<lite::Tensor *
   out_t->MallocData();
   outputs_->push_back(out_t);
 
-  *correct = reinterpret_cast<float *>(malloc(out_t->ElementsNum() * sizeof(float)));
+  *correct = reinterpret_cast<float *>(malloc(out_t->ElementsQuantity() * sizeof(float)));
   std::string out_path = "./matmul/FcFp32_output1.bin";
   auto out_data = mindspore::lite::ReadFile(out_path.c_str(), &buffer_size);
-  memcpy(*correct, out_data, out_t->ElementsNum() * sizeof(float));
+  memcpy(*correct, out_data, out_t->ElementsQuantity() * sizeof(float));
 
   matmal_param->b_transpose_ = true;
   matmal_param->a_transpose_ = false;
@@ -142,7 +142,7 @@ int FcTestInit2(std::vector<lite::Tensor *> *inputs_, std::vector<lite::Tensor *
   matmal_param->act_type_ = ActType_No;
   matmal_param->op_parameter_.type_ = 67;
   KernelInferShape(*inputs_, *outputs_, reinterpret_cast<OpParameter *>(matmal_param));
-  return out_t->ElementsNum();
+  return out_t->ElementsQuantity();
 }
 
 TEST_F(TestFcFp32, FcTest2) {
@@ -177,7 +177,7 @@ void FcTestInit3(std::vector<lite::Tensor *> *inputs_, std::vector<lite::Tensor 
   auto *in_t = new Tensor(kNumberTypeFloat, {1, 1, 1, 20}, mindspore::NHWC, lite::Category::CONST_TENSOR);
   in_t->MallocData();
   float in[] = {1, 0, 3, 0, 4, 5, 2, 5, 2, 5, 1, 5, 0, 1, 2, 0, 2, 1, 0, 5};
-  memcpy(in_t->MutableData(), in, sizeof(float) * in_t->ElementsNum());
+  memcpy(in_t->MutableData(), in, sizeof(float) * in_t->ElementsQuantity());
   inputs_->push_back(in_t);
 
   auto *weight_t = new Tensor(kNumberTypeFloat, {16, 20}, mindspore::NHWC, lite::Category::CONST_TENSOR);
@@ -192,7 +192,7 @@ void FcTestInit3(std::vector<lite::Tensor *> *inputs_, std::vector<lite::Tensor 
                     1, 5, 0, 5, 1, 1, 5, 5, 0, 0, 1, 3, 2, 2, 2, 3, 4, 2, 2, 3, 2, 4, 3, 0, 2, 0, 3, 2, 1, 5, 2, 4,
                     4, 5, 2, 5, 0, 5, 3, 3, 0, 3, 2, 5, 5, 1, 1, 0, 2, 3, 0, 1, 1, 2, 4, 1, 3, 3, 5, 5, 0, 1, 0, 0,
                     1, 2, 3, 3, 5, 2, 2, 5, 1, 4, 3, 3, 0, 2, 5, 4, 3, 1, 2, 4, 0, 2, 1, 3, 1, 2, 1, 0, 5, 5, 4, 5};
-  memcpy(weight_t->MutableData(), weight, sizeof(float) * weight_t->ElementsNum());
+  memcpy(weight_t->MutableData(), weight, sizeof(float) * weight_t->ElementsQuantity());
   inputs_->push_back(weight_t);
 
   auto *out_t = new Tensor(kNumberTypeFloat, {1, 16}, mindspore::NHWC, lite::Category::CONST_TENSOR);
@@ -240,29 +240,29 @@ int FcTest4_Init(std::vector<lite::Tensor *> *inputs, std::vector<lite::Tensor *
   auto *in_t = new Tensor(kNumberTypeFloat, {1, 4}, mindspore::NHWC);
   in_t->MallocData();
   float in[] = {1, 2, 3, 4};
-  memcpy(in_t->MutableData(), in, sizeof(float) * in_t->ElementsNum());
+  memcpy(in_t->MutableData(), in, sizeof(float) * in_t->ElementsQuantity());
   inputs->push_back(in_t);
 
   auto *weight_t = new Tensor(kNumberTypeFloat, {10, 4}, mindspore::NHWC, lite::Category::CONST_TENSOR);
   weight_t->MallocData();
   float weight[] = {1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5,
                     6, 6, 6, 6, 7, 7, 7, 7, 8, 8, 8, 8, 9, 9, 9, 9, 1, 2, 3, 4};
-  memcpy(weight_t->MutableData(), weight, sizeof(float) * weight_t->ElementsNum());
+  memcpy(weight_t->MutableData(), weight, sizeof(float) * weight_t->ElementsQuantity());
   inputs->push_back(weight_t);
 
   auto bias_t = new Tensor(kNumberTypeFloat32, {10}, mindspore::NHWC, lite::Category::CONST_TENSOR);
   bias_t->MallocData();
   float bias_data[] = {1, 1, 1, 1, 1, 2, 2, 2, 2, 2};
-  memcpy(bias_t->MutableData(), bias_data, sizeof(float) * bias_t->ElementsNum());
+  memcpy(bias_t->MutableData(), bias_data, sizeof(float) * bias_t->ElementsQuantity());
   inputs->push_back(bias_t);
 
   auto *out_t = new Tensor(kNumberTypeFloat, {1, 10}, mindspore::NHWC, lite::Category::CONST_TENSOR);
   out_t->MallocData();
   outputs->push_back(out_t);
 
-  *correct = new float[out_t->ElementsNum()];
+  *correct = new float[out_t->ElementsQuantity()];
   float nchw_co[] = {11, 21, 31, 41, 51, 62, 72, 82, 92, 32};
-  memcpy(*correct, nchw_co, out_t->ElementsNum() * sizeof(float));
+  memcpy(*correct, nchw_co, out_t->ElementsQuantity() * sizeof(float));
 
   param->a_transpose_ = false;
   param->b_transpose_ = true;
@@ -272,7 +272,7 @@ int FcTest4_Init(std::vector<lite::Tensor *> *inputs, std::vector<lite::Tensor *
   param->op_parameter_.thread_num_ = 1;
   context->thread_num_ = 1;
   EXPECT_EQ(lite::RET_OK, context->Init());
-  return out_t->ElementsNum();
+  return out_t->ElementsQuantity();
 }
 
 int FcTest4_Resize(std::vector<lite::Tensor *> *inputs, std::vector<lite::Tensor *> *outputs, float **correct) {
@@ -287,10 +287,10 @@ int FcTest4_Resize(std::vector<lite::Tensor *> *inputs, std::vector<lite::Tensor
   out_tensor->set_shape({2, 10});
   out_tensor->MallocData();
 
-  *correct = new float[out_tensor->ElementsNum()];
+  *correct = new float[out_tensor->ElementsQuantity()];
   float nchw_co[] = {11, 21, 31, 41, 51, 62, 72, 82, 92, 32, 9, 17, 25, 33, 41, 50, 58, 66, 74, 21};
   memcpy(*correct, nchw_co, sizeof(nchw_co));
-  return out_tensor->ElementsNum();
+  return out_tensor->ElementsQuantity();
 }
 
 TEST_F(TestFcFp32, FcTest4_Vec2Batch) {

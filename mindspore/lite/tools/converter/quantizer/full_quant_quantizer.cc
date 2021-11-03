@@ -964,7 +964,7 @@ STATUS FullQuantQuantizer::DoInference() {
         MS_ASSERT(tensor != nullptr);
         const auto *tensor_data = static_cast<const float *>(tensor->MutableData());
         MS_CHECK_TRUE_MSG(tensor_data != nullptr, false, "tensor_data is nullptr.");
-        size_t elem_count = tensor->ElementsNum();
+        size_t elem_count = tensor->ElementsQuantity();
         MS_CHECK_GT(elem_count, 0, false);
         vector<float> data(tensor_data, tensor_data + elem_count);
         auto ret = this->calibrator_->RecordMaxMinValue(data, (*diverg_info_map)[callParam.node_name][i]);
@@ -996,7 +996,7 @@ STATUS FullQuantQuantizer::DoInference() {
       for (const auto &tensor : afterOutputs) {
         const auto *tensor_data = static_cast<const float *>(tensor->MutableData());
         CHECK_NULL_RETURN(tensor_data);
-        size_t elem_count = tensor->ElementsNum();
+        size_t elem_count = tensor->ElementsQuantity();
         MS_CHECK_GT(elem_count, 0, false);
         vector<float> data(tensor_data, tensor_data + elem_count);
         auto ret = this->calibrator_->RecordMaxMinValue(data, (*diverg_info_map)[callParam.node_name][output_i]);
@@ -1210,7 +1210,7 @@ STATUS FullQuantQuantizer::CollectDataFrequency() {
         }
         const auto *tensor_data = static_cast<const float *>(tensor->MutableData());
         MS_ASSERT(tensor_data != nullptr);
-        size_t elem_count = tensor->ElementsNum();
+        size_t elem_count = tensor->ElementsQuantity();
         MS_CHECK_GT(elem_count, 0, false);
         vector<float> data(tensor_data, tensor_data + elem_count);
         auto ret = this->calibrator_->UpdateDataFrequency(data, (*diverg_info_map)[callParam.node_name][input_i++]);
@@ -1236,7 +1236,7 @@ STATUS FullQuantQuantizer::CollectDataFrequency() {
       for (const auto &tensor : after_outputs) {
         const auto *tensor_data = static_cast<const float *>(tensor->MutableData());
         MS_ASSERT(tensor_data != nullptr);
-        size_t elem_count = tensor->ElementsNum();
+        size_t elem_count = tensor->ElementsQuantity();
         MS_CHECK_GT(elem_count, 0, false);
         vector<float> data(tensor_data, tensor_data + elem_count);
         auto ret = this->calibrator_->UpdateDataFrequency(data, (*diverg_info_map)[call_param.node_name][output_i++]);
@@ -1414,7 +1414,7 @@ KernelCallBack FullQuantQuantizer::GetBeforeCallBack(bool int8_op) {
         }
         auto tensor = before_inputs[0];
         MS_ASSERT(tensor != nullptr);
-        size_t elem_count = tensor->ElementsNum();
+        size_t elem_count = tensor->ElementsQuantity();
         MS_CHECK_GT(elem_count, 0, false);
         std::vector<float> fp32_op_input(elem_count);
         auto ret =
@@ -1502,7 +1502,7 @@ KernelCallBack FullQuantQuantizer::GetInt8AfterCallBack() {
         return false;
       }
       const int8_t *tensor_data = static_cast<int8_t *>(tensor->MutableData());
-      size_t elem_count = tensor->ElementsNum();
+      size_t elem_count = tensor->ElementsQuantity();
       MS_CHECK_GT(elem_count, 0, false);
       auto shapes = tensor->shape();
       if (shapes.size() != DIMENSION_4D) {
@@ -1570,7 +1570,7 @@ KernelCallBack FullQuantQuantizer::GetFloatAfterCallBack() {
       auto tensor = afterOutputs[0];
       MS_ASSERT(tensor != nullptr);
       const auto *tensor_data = static_cast<const float *>(tensor->MutableData());
-      size_t elem_count = tensor->ElementsNum();
+      size_t elem_count = tensor->ElementsQuantity();
       MS_CHECK_GT(elem_count, 0, false);
       auto shapes = tensor->shape();
       if (shapes.size() != DIMENSION_4D) {

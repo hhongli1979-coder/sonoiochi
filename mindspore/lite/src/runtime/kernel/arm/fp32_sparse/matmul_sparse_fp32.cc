@@ -84,7 +84,7 @@ int kernel::MatmulSparseCPUKernel::PrepareWeight() {
   MS_ASSERT(weight_data != nullptr);
   sparsity_weight_ = new SparsityWeight;
   size_t non_zeros = 0;
-  for (int i = 0; i < in_tensors_.at(1)->ElementsNum(); i++) {
+  for (int i = 0; i < in_tensors_.at(1)->ElementsQuantity(); i++) {
     if (weight_data[i] > kFpPrecision) {
       non_zeros++;
     }
@@ -115,7 +115,7 @@ int kernel::MatmulSparseCPUKernel::PrepareWeight() {
 int MatmulSparseCPUKernel::PrepareBias() {
   if (in_tensors_.size() == 3) {
     auto bias_tensor = in_tensors_[2];
-    if (bias_tensor->ElementsNum() != params_->col_) {
+    if (bias_tensor->ElementsQuantity() != params_->col_) {
       MS_LOG(ERROR) << "Not support broadcast bias data now";
       return lite::RET_NOT_SUPPORT;
     }

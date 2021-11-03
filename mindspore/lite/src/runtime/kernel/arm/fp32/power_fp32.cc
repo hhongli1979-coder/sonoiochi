@@ -58,7 +58,7 @@ int PowerCPUKernel::RunImpl(int task_id) const {
   CHECK_NULL_RETURN(x_addr);
   auto output_addr = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
   CHECK_NULL_RETURN(output_addr);
-  auto size = in_tensors_.at(0)->ElementsNum();
+  auto size = in_tensors_.at(0)->ElementsQuantity();
   int stride = UP_DIV(size, thread_count_);
   int len = MSMIN(stride, size - stride * task_id);
   if (len <= 0) {

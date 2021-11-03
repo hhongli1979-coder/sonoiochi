@@ -83,7 +83,7 @@ int AdamCPUKernel::Execute(int task_id) {
   auto beta2 = reinterpret_cast<float *>(in_tensors_.at(kBeta2Idx)->MutableData())[0];
   auto eps = reinterpret_cast<float *>(in_tensors_.at(kEpsilonIdx)->MutableData())[0];
   auto gradient = reinterpret_cast<float *>(in_tensors_.at(kGradientIdx)->MutableData());
-  int length = in_tensors_.at(kWeightIdx)->ElementsNum();
+  int length = in_tensors_.at(kWeightIdx)->ElementsQuantity();
   CHECK_NULL_RETURN(weight);
   CHECK_NULL_RETURN(m);
   CHECK_NULL_RETURN(v);
@@ -153,7 +153,7 @@ int AdamCPUKernel::OptimizerStep() {
   auto beta1 = reinterpret_cast<float *>(in_tensors_.at(kBeta1Idx)->MutableData())[0];
   auto beta2 = reinterpret_cast<float *>(in_tensors_.at(kBeta2Idx)->MutableData())[0];
   auto eps = reinterpret_cast<float *>(in_tensors_.at(kEpsilonIdx)->MutableData())[0];
-  size_t length = in_tensors_.at(kWeightIdx)->ElementsNum();
+  size_t length = in_tensors_.at(kWeightIdx)->ElementsQuantity();
   CHECK_NULL_RETURN(weight);
   CHECK_NULL_RETURN(m);
   CHECK_NULL_RETURN(v);

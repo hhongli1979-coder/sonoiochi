@@ -87,7 +87,7 @@ int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Execute(int task_id) {
   CHECK_NULL_RETURN(labels);
   float *out = reinterpret_cast<float *>(out_tensors_.at(0)->data());
   CHECK_NULL_RETURN(out);
-  size_t data_size = in_tensors_.at(0)->ElementsNum();
+  size_t data_size = in_tensors_.at(0)->ElementsQuantity();
   float *losses = static_cast<float *>(workspace());
   CHECK_NULL_RETURN(losses);
   float *sum_data = losses + data_size;
@@ -132,7 +132,7 @@ int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Run() {
   int inner_size = 1;
   int outter_size = 1;
   CHECK_NULL_RETURN(in_tensors_.at(0));
-  size_t data_size = in_tensors_.at(0)->ElementsNum();
+  size_t data_size = in_tensors_.at(0)->ElementsQuantity();
   float *losses = static_cast<float *>(workspace());
   CHECK_NULL_RETURN(losses);
   float *sum_data = losses + data_size;
@@ -181,7 +181,7 @@ int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Prepare() {
     MS_LOG(ERROR) << "sparse softmax etropy loss in0 have no data";
     return RET_ERROR;
   }
-  size_t data_size = in_tensors_.at(0)->ElementsNum();
+  size_t data_size = in_tensors_.at(0)->ElementsQuantity();
   set_workspace_size((data_size + dims.at(0)) * sizeof(float));
   sm_params_.n_dim_ = 2;
   sm_params_.element_size_ = static_cast<int>(data_size);

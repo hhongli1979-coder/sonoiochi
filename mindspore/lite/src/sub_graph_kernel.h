@@ -181,7 +181,7 @@ class CpuFp16SubGraph : public CpuSubGraph {
         MS_ASSERT(dst_tensor != nullptr);
         MS_ASSERT(dst_tensor->data_type() == kNumberTypeInt32);
         MS_ASSERT(dst_tensor->data() != nullptr);
-        MS_ASSERT(dst_tensor->ElementsNum() == 1);
+        MS_ASSERT(dst_tensor->ElementsQuantity() == 1);
         auto *dst_data = reinterpret_cast<int32_t *>(dst_tensor->data());
         if (dst_data[0] == kNumberTypeFloat32) {
           dst_data[0] = kNumberTypeFloat16;

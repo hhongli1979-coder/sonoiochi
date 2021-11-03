@@ -49,12 +49,12 @@ int InstanceNormFp16CPUKernel::Prepare() {
   auto gamma = in_tensors_.at(1);
   CHECK_NULL_RETURN(gamma->data());
   if (gamma->data_type() == kNumberTypeFloat32) {
-    gamma_data_ = reinterpret_cast<float16_t *>(malloc(gamma->ElementsNum() * sizeof(float16_t)));
+    gamma_data_ = reinterpret_cast<float16_t *>(malloc(gamma->ElementsQuantity() * sizeof(float16_t)));
     if (gamma_data_ == nullptr) {
       MS_LOG(ERROR) << "InstanceNorm fp16 kernel malloc gamma_data_ error.";
       return RET_ERROR;
     }
-    Float32ToFloat16(reinterpret_cast<float *>(gamma->data()), gamma_data_, gamma->ElementsNum());
+    Float32ToFloat16(reinterpret_cast<float *>(gamma->data()), gamma_data_, gamma->ElementsQuantity());
   } else if (gamma->data_type() == kNumberTypeFloat16) {
     gamma_data_ = reinterpret_cast<float16_t *>(gamma->data());
   } else {
@@ -65,12 +65,12 @@ int InstanceNormFp16CPUKernel::Prepare() {
   auto beta = in_tensors_.at(2);
   CHECK_NULL_RETURN(beta->data());
   if (beta->data_type() == kNumberTypeFloat32) {
-    beta_data_ = reinterpret_cast<float16_t *>(malloc(beta->ElementsNum() * sizeof(float16_t)));
+    beta_data_ = reinterpret_cast<float16_t *>(malloc(beta->ElementsQuantity() * sizeof(float16_t)));
     if (beta_data_ == nullptr) {
       MS_LOG(ERROR) << "InstanceNorm fp16 kernel malloc beta_data_ error.";
       return RET_ERROR;
     }
-    Float32ToFloat16(reinterpret_cast<float *>(beta->data()), beta_data_, beta->ElementsNum());
+    Float32ToFloat16(reinterpret_cast<float *>(beta->data()), beta_data_, beta->ElementsQuantity());
   } else if (beta->data_type() == kNumberTypeFloat16) {
     beta_data_ = reinterpret_cast<float16_t *>(beta->data());
   } else {

@@ -280,9 +280,9 @@ int PadCPUKernel::RunMirrorPadImpl(int task_id) const {
 
   /* Common Mirror pad */
   MS_CHECK_FALSE_MSG(op_parameter_->thread_num_ == 0, RET_ERROR, "div zero");
-  int unit = UP_DIV(output->ElementsNum(), op_parameter_->thread_num_);
+  int unit = UP_DIV(output->ElementsQuantity(), op_parameter_->thread_num_);
   int begin = unit * task_id;
-  int end = MSMIN(begin + unit, output->ElementsNum());
+  int end = MSMIN(begin + unit, output->ElementsQuantity());
   MirrorPad(input_data, output_data, in_, pad_param_, begin, end);
   return RET_OK;
 }
@@ -324,8 +324,9 @@ int PadCPUKernel::CopyPaddingFromInput() {
   CHECK_NULL_RETURN(paddings);
   auto input_shape = in_tensors_.at(0)->shape();
   int rank = static_cast<int>(input_shape.size());
-  if (padding_tensor->ElementsNum() != rank * 2) {
-    MS_LOG(ERROR) << "Pad second input elements num" << padding_tensor->ElementsNum() << ", should be " << rank * 2;
+  if (padding_tensor->ElementsQuantity() != rank * 2) {
+    MS_LOG(ERROR) << "Pad second input elements num" << padding_tensor->ElementsQuantity() << ", should be "
+                  << rank * 2;
     return RET_ERROR;
   }
 
@@ -333,7 +334,7 @@ int PadCPUKernel::CopyPaddingFromInput() {
   if (ret != RET_OK) {
     return ret;
   }
-  ret = ExtendPaddings(pad_param_->paddings_, MAX_PAD_SIZE, paddings, padding_tensor->ElementsNum());
+  ret = ExtendPaddings(pad_param_->paddings_, MAX_PAD_SIZE, paddings, padding_tensor->ElementsQuantity());
   if (ret != RET_OK) {
     return ret;
   }
@@ -384,7 +385,7 @@ int PadCPUKernel::HandleMirrorPad() {
 int PadCPUKernel::Run() {
   if (in_tensors_.size() == kInputSize2) {
     auto pad_value = in_tensors_.at(2);
-    auto value_num = pad_value->ElementsNum();
+    auto value_num = pad_value->ElementsQuantity();
     if (value_num != 1) {
       MS_LOG(ERROR) << "The number of padding value should be only one, but got " << value_num;
       return RET_ERROR;
@@ -401,7 +402,7 @@ int PadCPUKernel::Run() {
       }
     }
     auto output = out_tensors_.at(0);
-    int output_size = output->ElementsNum();
+    int output_size = output->ElementsQuantity();
     auto output_data = reinterpret_cast<float *>(output->data());
     if (abs(pad_param_->constant_value_ - 0.0f) < 1e-5) {
       memset(output_data, 0, static_cast<size_t>(output_size) * sizeof(float));

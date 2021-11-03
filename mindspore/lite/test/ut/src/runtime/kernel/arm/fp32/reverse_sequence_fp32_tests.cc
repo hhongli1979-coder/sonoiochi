@@ -61,7 +61,7 @@ TEST_F(TestReverseSequenceFp32, BatchLessSeq) {
 
   float expect[] = {2,  3,  0,  1,  4,  5,  6,  7,  12, 13, 10, 11, 8,  9,  14, 15, 22, 23, 20, 21, 18, 19, 16, 17,
                     26, 27, 24, 25, 28, 29, 30, 31, 36, 37, 34, 35, 32, 33, 38, 39, 46, 47, 44, 45, 42, 43, 40, 41};
-  EXPECT_EQ(out_tensor.ElementsNum(), 2 * 3 * 4 * 2);
+  EXPECT_EQ(out_tensor.ElementsQuantity(), 2 * 3 * 4 * 2);
 
   for (int i = 0; i < 2 * 3 * 4 * 2; i++) {
     EXPECT_EQ(output_data[i], expect[i]);
@@ -108,7 +108,7 @@ TEST_F(TestReverseSequenceFp32, BatchGreaterSeq) {
 
   float expect[] = {8,  9,  18, 19, 20, 21, 14, 15, 0,  1,  10, 11, 12, 13, 6,  7,  16, 17, 2,  3,  4,  5,  22, 23,
                     32, 33, 42, 43, 44, 45, 38, 39, 24, 25, 34, 35, 36, 37, 30, 31, 40, 41, 26, 27, 28, 29, 46, 47};
-  EXPECT_EQ(out_tensor.ElementsNum(), 2 * 3 * 4 * 2);
+  EXPECT_EQ(out_tensor.ElementsQuantity(), 2 * 3 * 4 * 2);
 
   for (int i = 0; i < 2 * 3 * 4 * 2; i++) {
     EXPECT_EQ(output_data[i], expect[i]);
@@ -155,7 +155,7 @@ TEST_F(TestReverseSequenceFp32, BatchSeqNotAdjacent) {
 
   float expect[] = {2,  3,  0,  1,  4,  5,  6,  7,  10, 11, 8,  9,  12, 13, 14, 15, 18, 19, 16, 17, 20, 21, 22, 23,
                     30, 31, 28, 29, 26, 27, 24, 25, 38, 39, 36, 37, 34, 35, 32, 33, 46, 47, 44, 45, 42, 43, 40, 41};
-  EXPECT_EQ(out_tensor.ElementsNum(), 2 * 3 * 4 * 2);
+  EXPECT_EQ(out_tensor.ElementsQuantity(), 2 * 3 * 4 * 2);
 
   for (int i = 0; i < 2 * 3 * 4 * 2; i++) {
     EXPECT_EQ(output_data[i], expect[i]);

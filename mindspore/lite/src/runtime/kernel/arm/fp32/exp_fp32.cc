@@ -46,7 +46,7 @@ int ExpCPUKernel::Prepare() {
 }
 
 int ExpCPUKernel::ReSize() {
-  param_->element_num_ = in_tensors_.front()->ElementsNum();
+  param_->element_num_ = in_tensors_.front()->ElementsQuantity();
   return RET_OK;
 }
 

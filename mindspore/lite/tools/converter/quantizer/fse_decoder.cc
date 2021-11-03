@@ -119,7 +119,7 @@ int FSEDecoder::DeCompress(const SchemaTensorWrapper &src_tensor, Tensor *dst_te
   auto total_size = src_tensor.data()->length_;
   auto *output = static_cast<float *>(dst_tensor->data());
   CHECK_NULL_RETURN(output);
-  int out_sz = dst_tensor->ElementsNum();
+  int out_sz = dst_tensor->ElementsQuantity();
   MS_CHECK_GT(out_sz, 0, RET_ERROR);
   // deserialize from `data`:
   BitStream bs;

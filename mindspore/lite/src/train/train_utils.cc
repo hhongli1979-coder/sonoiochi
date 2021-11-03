@@ -169,7 +169,7 @@ Tensor *CastTensor(Tensor *tensor, TypeId dst_data_type, bool support_fp16) {
       return nullptr;
     }
     MS_LOG(DEBUG) << "Convert tensor to fp16 " << tensor->tensor_name();
-    Float32ToFloat16_fp16_handler(origin_data, new_tensor_data, tensor->ElementsNum(), support_fp16);
+    Float32ToFloat16_fp16_handler(origin_data, new_tensor_data, tensor->ElementsQuantity(), support_fp16);
   } else {
     tensor->set_data(nullptr);
     tensor->set_data_type(kNumberTypeFloat32);
@@ -182,7 +182,7 @@ Tensor *CastTensor(Tensor *tensor, TypeId dst_data_type, bool support_fp16) {
     auto new_tensor_data = tensor->data();
     MS_ASSERT(new_tensor_data != nullptr);
     MS_LOG(DEBUG) << "Convert tensor to fp32 " << tensor->tensor_name();
-    Float16ToFloat32_fp16_handler(origin_data, new_tensor_data, tensor->ElementsNum(), support_fp16);
+    Float16ToFloat32_fp16_handler(origin_data, new_tensor_data, tensor->ElementsQuantity(), support_fp16);
   }
   return restore_tensor;
 #else

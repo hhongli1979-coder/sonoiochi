@@ -95,9 +95,9 @@ extern "C" JNIEXPORT jlongArray JNICALL Java_com_mindspore_lite_MSTensor_getLong
     MS_LOGE("data type is error : %d", ms_tensor_ptr->data_type());
     return env->NewLongArray(0);
   }
-  auto local_element_num = ms_tensor_ptr->ElementsNum();
+  auto local_element_num = ms_tensor_ptr->ElementsQuantity();
   if (local_element_num <= 0) {
-    MS_LOGE("ElementsNum of tensor is negative: %d", local_element_num);
+    MS_LOGE("ElementsNum of tensor is negative: %d", static_cast<int>(local_element_num));
     return env->NewLongArray(0);
   }
   auto ret = env->NewLongArray(local_element_num);
@@ -125,9 +125,9 @@ extern "C" JNIEXPORT jintArray JNICALL Java_com_mindspore_lite_MSTensor_getIntDa
     MS_LOGE("data type is error : %d", ms_tensor_ptr->data_type());
     return env->NewIntArray(0);
   }
-  auto local_element_num = ms_tensor_ptr->ElementsNum();
+  auto local_element_num = ms_tensor_ptr->ElementsQuantity();
   if (local_element_num <= 0) {
-    MS_LOGE("ElementsNum of tensor is negative: %d", local_element_num);
+    MS_LOGE("ElementsNum of tensor is negative: %d", static_cast<int>(local_element_num));
     return env->NewIntArray(0);
   }
   auto ret = env->NewIntArray(local_element_num);
@@ -155,9 +155,9 @@ extern "C" JNIEXPORT jfloatArray JNICALL Java_com_mindspore_lite_MSTensor_getFlo
     MS_LOGE("data type is error : %d", ms_tensor_ptr->data_type());
     return env->NewFloatArray(0);
   }
-  auto local_element_num = ms_tensor_ptr->ElementsNum();
+  auto local_element_num = ms_tensor_ptr->ElementsQuantity();
   if (local_element_num <= 0) {
-    MS_LOGE("ElementsNum of tensor is negative: %d", local_element_num);
+    MS_LOGE("ElementsNum of tensor is negative: %d", static_cast<int>(local_element_num));
     return env->NewFloatArray(0);
   }
   auto ret = env->NewFloatArray(local_element_num);
@@ -238,7 +238,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_mindspore_lite_MSTensor_elementsNum(J
     return 0;
   }
   auto *ms_tensor_ptr = static_cast<mindspore::tensor::MSTensor *>(pointer);
-  return ms_tensor_ptr->ElementsNum();
+  return ms_tensor_ptr->ElementsQuantity();
 }
 
 extern "C" JNIEXPORT void JNICALL Java_com_mindspore_lite_MSTensor_free(JNIEnv *env, jobject thiz, jlong tensor_ptr) {

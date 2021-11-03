@@ -116,7 +116,7 @@ int GluCPUKernel::Split(int task_id) const {
 int GluCPUKernel::Sigmoid(int task_id) const {
   auto input_addr = reinterpret_cast<float *>(split_ptr_.at(1));
   auto output_addr = reinterpret_cast<float *>(sigmoid_ptr_);
-  auto length = in_tensors_.at(0)->ElementsNum() / kGluBranchNum;
+  auto length = in_tensors_.at(0)->ElementsQuantity() / kGluBranchNum;
   MS_CHECK_TRUE_RET(op_parameter_->thread_num_ != 0, RET_ERROR);
   int stride = UP_DIV(length, op_parameter_->thread_num_);
   MS_CHECK_INT_MUL_NOT_OVERFLOW(stride, task_id, RET_ERROR);
@@ -131,7 +131,7 @@ int GluCPUKernel::Mul(int task_id) const {
   auto input_addr0 = reinterpret_cast<float *>(split_ptr_.at(0));
   auto input_addr1 = reinterpret_cast<float *>(sigmoid_ptr_);
   auto output_addr = reinterpret_cast<float *>(out_tensors_.at(0)->data());
-  auto length = in_tensors_.at(0)->ElementsNum() / kGluBranchNum;
+  auto length = in_tensors_.at(0)->ElementsQuantity() / kGluBranchNum;
   MS_CHECK_TRUE_RET(op_parameter_->thread_num_ != 0, RET_ERROR);
   int stride = UP_DIV(length, op_parameter_->thread_num_);
   MS_CHECK_INT_MUL_NOT_OVERFLOW(stride, task_id, RET_ERROR);

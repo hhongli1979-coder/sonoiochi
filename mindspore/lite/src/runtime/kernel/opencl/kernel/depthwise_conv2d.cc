@@ -271,7 +271,7 @@ int DepthwiseConv2dOpenCLKernel::InitBias() {
   if (in_tensors_.size() == INPUT_TENSOR_SIZE_3) {
     src_type = in_tensors_.at(kBiasIndex)->data_type();
     dst_type = is_fp16 ? kNumberTypeFloat16 : kNumberTypeFloat32;
-    auto element_size = in_tensors_.at(kBiasIndex)->ElementsNum();
+    auto element_size = in_tensors_.at(kBiasIndex)->ElementsQuantity();
     void *src_data = stored_bias_ == nullptr ? in_tensors_.at(kBiasIndex)->data() : stored_bias_;
     MS_ASSERT(src_data);
     ConvertBias(src_data, temp_bias.data(), element_size, dtype_size, src_type, dst_type);
@@ -303,7 +303,7 @@ int DepthwiseConv2dOpenCLKernel::InitBias() {
   if (in_tensors_.size() == INPUT_TENSOR_SIZE_3) {
     src_type = in_tensors_.at(kBiasIndex)->data_type();
     dst_type = kNumberTypeFloat32;
-    auto element_size = in_tensors_.at(kBiasIndex)->ElementsNum();
+    auto element_size = in_tensors_.at(kBiasIndex)->ElementsQuantity();
     void *src_data = stored_bias_ == nullptr ? in_tensors_.at(kBiasIndex)->data() : stored_bias_;
     MS_ASSERT(src_data);
     ConvertBias(src_data, temp_bias.data(), element_size, dtype_size, src_type, dst_type);

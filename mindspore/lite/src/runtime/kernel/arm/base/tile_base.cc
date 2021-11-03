@@ -41,7 +41,7 @@ int TileCPUKernel::Prepare() {
 int TileCPUKernel::ReSize() {
   CHECK_NULL_RETURN(tile_parameter_);
   if (in_tensors_.size() == kDoubleInputsSize) {
-    if (in_tensors_[1]->ElementsNum() > static_cast<int>(in_tensors_[0]->shape().size())) {
+    if (in_tensors_[1]->ElementsQuantity() > static_cast<int>(in_tensors_[0]->shape().size())) {
       MS_LOG(ERROR) << "tile's input1 data_num cannot be larger than input0's shape_size.";
       return RET_ERROR;
     }
@@ -51,7 +51,7 @@ int TileCPUKernel::ReSize() {
       return RET_ERROR;
     }
     auto input1_addr = reinterpret_cast<int *>(in_tensors_[1]->data());
-    for (int i = 0; i < in_tensors_[1]->ElementsNum(); ++i) {
+    for (int i = 0; i < in_tensors_[1]->ElementsQuantity(); ++i) {
       tile_parameter_->dims_[i] = i;
       tile_parameter_->multiples_[i] = input1_addr[i];
     }
@@ -111,7 +111,7 @@ int TileCPUKernel::FillOneDimTileParam() {
       static_cast<size_t>(tile_parameter_->in_shape_[mul_index] * tile_parameter_->in_strides_[mul_index]);
     CHECK_LESS_RETURN(tile_parameter_->fast_stride_, 1);
     tile_parameter_->fast_outer_size_ =
-      static_cast<size_t>(in_tensors_.at(0)->ElementsNum()) / tile_parameter_->fast_stride_;
+      static_cast<size_t>(in_tensors_.at(0)->ElementsQuantity()) / tile_parameter_->fast_stride_;
   }
   return RET_OK;
 }

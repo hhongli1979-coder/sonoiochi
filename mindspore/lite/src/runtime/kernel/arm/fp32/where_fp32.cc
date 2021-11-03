@@ -72,7 +72,7 @@ int WhereCPUKernel::RunWithSingleInput() {
   MS_ASSERT(input);
   condition_ = reinterpret_cast<bool *>(input->data());
   CHECK_NULL_RETURN(condition_);
-  where_param_->condition_num_ = input->ElementsNum();
+  where_param_->condition_num_ = input->ElementsQuantity();
   where_param_->rank_ = static_cast<int>(input->shape().size());
   int strides[8];
   ComputeStrides(in_tensors_.at(0)->shape().data(), strides, where_param_->rank_);
@@ -118,9 +118,9 @@ int WhereCPUKernel::RunWithTripleInputs() {
   CHECK_NULL_RETURN(x);
   auto y = in_tensors_.at(2);
   CHECK_NULL_RETURN(y);
-  int condition_nums = condition->ElementsNum();
-  int x_num = x->ElementsNum();
-  int y_num = y->ElementsNum();
+  int condition_nums = condition->ElementsQuantity();
+  int x_num = x->ElementsQuantity();
+  int y_num = y->ElementsQuantity();
 
   condition_ = reinterpret_cast<bool *>(condition->data());
   CHECK_NULL_RETURN(condition_);

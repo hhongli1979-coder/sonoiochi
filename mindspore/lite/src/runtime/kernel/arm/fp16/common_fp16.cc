@@ -25,7 +25,7 @@ float16_t *ConvertInputFp32toFp16(lite::Tensor *input, const lite::InnerContext 
   float16_t *fp16_data = nullptr;
   auto data_type = input->data_type();
   if (data_type == kNumberTypeFloat32) {
-    auto ele_num = input->ElementsNum();
+    auto ele_num = input->ElementsQuantity();
     fp16_data = reinterpret_cast<float16_t *>(ctx->allocator->Malloc(ele_num * sizeof(float16_t)));
     if (fp16_data == nullptr) {
       MS_LOG(ERROR) << "malloc fp16_data failed.";
@@ -43,7 +43,7 @@ float16_t *MallocOutputFp16(lite::Tensor *output, const lite::InnerContext *ctx)
   float16_t *fp16_data = nullptr;
   auto data_type = output->data_type();
   if (data_type == kNumberTypeFloat32) {
-    auto ele_num = output->ElementsNum();
+    auto ele_num = output->ElementsQuantity();
     fp16_data = reinterpret_cast<float16_t *>(ctx->allocator->Malloc(ele_num * sizeof(float16_t)));
     if (fp16_data == nullptr) {
       MS_LOG(ERROR) << "malloc fp16_data failed.";
@@ -67,7 +67,8 @@ int ConvertFp32TensorToFp16(lite::Tensor *tensor, const lite::InnerContext *ctx)
     MS_LOG(ERROR) << "malloc data failed";
     return RET_ERROR;
   }
-  Float32ToFloat16(static_cast<float *>(fp32_data), static_cast<float16_t *>(tensor->data()), tensor->ElementsNum());
+  Float32ToFloat16(static_cast<float *>(fp32_data), static_cast<float16_t *>(tensor->data()),
+                   tensor->ElementsQuantity());
   ctx->allocator->Free(fp32_data);
   return RET_OK;
 }

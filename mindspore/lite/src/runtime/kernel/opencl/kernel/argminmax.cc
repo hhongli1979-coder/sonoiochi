@@ -170,12 +170,12 @@ int ArgMinMaxOpenCLKernel::InitWeights() {
   auto allocator = ocl_runtime_->GetAllocator();
   CHECK_NULL_RETURN(allocator);
   int dtype_size = ocl_runtime_->GetFp16Enable() ? sizeof(int16_t) : sizeof(float);
-  buff_ = allocator->Malloc(in_tensors_[0]->ElementsNum() * dtype_size, lite::opencl::MemType::BUF);
+  buff_ = allocator->Malloc(in_tensors_[0]->ElementsQuantity() * dtype_size, lite::opencl::MemType::BUF);
   if (buff_ == nullptr) {
     MS_LOG(ERROR) << "Malloc failed.";
     return RET_ERROR;
   }
-  ids_ = allocator->Malloc(in_tensors_[0]->ElementsNum() * sizeof(int32_t), lite::opencl::MemType::BUF);
+  ids_ = allocator->Malloc(in_tensors_[0]->ElementsQuantity() * sizeof(int32_t), lite::opencl::MemType::BUF);
   if (ids_ == nullptr) {
     MS_LOG(ERROR) << "Malloc failed.";
     return RET_ERROR;

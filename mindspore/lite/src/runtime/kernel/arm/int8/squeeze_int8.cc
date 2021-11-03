@@ -112,7 +112,7 @@ void SqueezeInt8CPUKernel::DoExecute(int task_id) {
   int8_t *output_data = reinterpret_cast<int8_t *>(out_tensor->data());
   MS_ASSERT(output_data);
 
-  int num = input_tensor->ElementsNum();
+  int num = input_tensor->ElementsQuantity();
   SqueezeInt8(input_data, output_data, quant_squeeze_param_, num, task_id, op_parameter_->thread_num_);
 }
 

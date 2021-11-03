@@ -34,10 +34,10 @@ int BatchnormFp16CPUKernel::InitConstTensor() {
   if (is_input_fp32_) {
     auto mean_fp32 = in_tensors_.at(1);
     auto variance_fp32 = in_tensors_.at(2);
-    CHECK_LESS_RETURN(MAX_MALLOC_SIZE, mean_fp32->ElementsNum() * sizeof(float16_t));
-    CHECK_LESS_RETURN(MAX_MALLOC_SIZE, variance_fp32->ElementsNum() * sizeof(float16_t));
-    mean_ = malloc(mean_fp32->ElementsNum() * sizeof(float16_t));
-    variance_ = malloc(variance_fp32->ElementsNum() * sizeof(float16_t));
+    CHECK_LESS_RETURN(MAX_MALLOC_SIZE, mean_fp32->ElementsQuantity() * sizeof(float16_t));
+    CHECK_LESS_RETURN(MAX_MALLOC_SIZE, variance_fp32->ElementsQuantity() * sizeof(float16_t));
+    mean_ = malloc(mean_fp32->ElementsQuantity() * sizeof(float16_t));
+    variance_ = malloc(variance_fp32->ElementsQuantity() * sizeof(float16_t));
     if (mean_ == nullptr || variance_ == nullptr) {
       FreeMeanAndVariance();
       return RET_ERROR;
@@ -45,9 +45,9 @@ int BatchnormFp16CPUKernel::InitConstTensor() {
     CHECK_NULL_RETURN(mean_fp32->data());
     CHECK_NULL_RETURN(variance_fp32->data());
     Float32ToFloat16(reinterpret_cast<float *>(mean_fp32->data()), reinterpret_cast<float16_t *>(mean_),
-                     mean_fp32->ElementsNum());
+                     mean_fp32->ElementsQuantity());
     Float32ToFloat16(reinterpret_cast<float *>(variance_fp32->data()), reinterpret_cast<float16_t *>(variance_),
-                     variance_fp32->ElementsNum());
+                     variance_fp32->ElementsQuantity());
   } else {
     auto ret = BatchnormCPUKernel::InitConstTensor();
     if (ret != RET_OK) {
@@ -76,7 +76,7 @@ int BatchnormFp16CPUKernel::Run() {
   }
   if (is_output_fp32_) {
     CHECK_NULL_RETURN(output_tensor->data());
-    Float16ToFloat32(output_, reinterpret_cast<float *>(output_tensor->data()), output_tensor->ElementsNum());
+    Float16ToFloat32(output_, reinterpret_cast<float *>(output_tensor->data()), output_tensor->ElementsQuantity());
   }
   FreeInputAndOutput();
   return ret;

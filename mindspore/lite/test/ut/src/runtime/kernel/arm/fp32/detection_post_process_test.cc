@@ -74,28 +74,28 @@ void DetectionPostProcessTestInit(std::vector<lite::Tensor *> *inputs_, std::vec
   output_boxes->set_shape({1, 10, 4});
   output_boxes->set_format(mindspore::NHWC);
   output_boxes->MallocData();
-  memset(output_boxes->MutableData(), 0, output_boxes->ElementsNum() * sizeof(float));
+  memset(output_boxes->MutableData(), 0, output_boxes->ElementsQuantity() * sizeof(float));
 
   auto *output_classes = new lite::Tensor;
   output_classes->set_data_type(kNumberTypeFloat32);
   output_classes->set_shape({1, 10});
   output_classes->set_format(mindspore::NHWC);
   output_classes->MallocData();
-  memset(output_classes->MutableData(), 0, output_classes->ElementsNum() * sizeof(float));
+  memset(output_classes->MutableData(), 0, output_classes->ElementsQuantity() * sizeof(float));
 
   auto *output_scores = new lite::Tensor;
   output_scores->set_data_type(kNumberTypeFloat32);
   output_scores->set_shape({1, 10});
   output_scores->set_format(mindspore::NHWC);
   output_scores->MallocData();
-  memset(output_scores->MutableData(), 0, output_scores->ElementsNum() * sizeof(float));
+  memset(output_scores->MutableData(), 0, output_scores->ElementsQuantity() * sizeof(float));
 
   auto *output_num_det = new lite::Tensor;
   output_num_det->set_data_type(kNumberTypeFloat32);
   output_num_det->set_shape({1});
   output_num_det->set_format(mindspore::NHWC);
   output_num_det->MallocData();
-  memset(output_num_det->MutableData(), 0, output_num_det->ElementsNum() * sizeof(float));
+  memset(output_num_det->MutableData(), 0, output_num_det->ElementsQuantity() * sizeof(float));
 
   outputs_->push_back(output_boxes);
   outputs_->push_back(output_classes);
@@ -134,28 +134,28 @@ TEST_F(TestDetectionPostProcessFp32, Fast) {
   std::string output_boxes_path = "./test_data/detectionPostProcess/output_0.bin";
   auto correct_boxes =
     reinterpret_cast<float *>(mindspore::lite::ReadFile(output_boxes_path.c_str(), &output_boxes_size));
-  ASSERT_EQ(0, CompareOutputData(output_boxes, correct_boxes, outputs_[0]->ElementsNum(), 0.0001));
+  ASSERT_EQ(0, CompareOutputData(output_boxes, correct_boxes, outputs_[0]->ElementsQuantity(), 0.0001));
 
   auto *output_classes = reinterpret_cast<float *>(outputs_[1]->MutableData());
   size_t output_classes_size;
   std::string output_classes_path = "./test_data/detectionPostProcess/output_1.bin";
   auto correct_classes =
     reinterpret_cast<float *>(mindspore::lite::ReadFile(output_classes_path.c_str(), &output_classes_size));
-  ASSERT_EQ(0, CompareOutputData(output_classes, correct_classes, outputs_[1]->ElementsNum(), 0.0001));
+  ASSERT_EQ(0, CompareOutputData(output_classes, correct_classes, outputs_[1]->ElementsQuantity(), 0.0001));
 
   auto *output_scores = reinterpret_cast<float *>(outputs_[2]->MutableData());
   size_t output_scores_size;
   std::string output_scores_path = "./test_data/detectionPostProcess/output_2.bin";
   auto correct_scores =
     reinterpret_cast<float *>(mindspore::lite::ReadFile(output_scores_path.c_str(), &output_scores_size));
-  ASSERT_EQ(0, CompareOutputData(output_scores, correct_scores, outputs_[2]->ElementsNum(), 0.0001));
+  ASSERT_EQ(0, CompareOutputData(output_scores, correct_scores, outputs_[2]->ElementsQuantity(), 0.0001));
 
   auto *output_num_det = reinterpret_cast<float *>(outputs_[3]->MutableData());
   size_t output_num_det_size;
   std::string output_num_det_path = "./test_data/detectionPostProcess/output_3.bin";
   auto correct_num_det =
     reinterpret_cast<float *>(mindspore::lite::ReadFile(output_num_det_path.c_str(), &output_num_det_size));
-  ASSERT_EQ(0, CompareOutputData(output_num_det, correct_num_det, outputs_[3]->ElementsNum(), 0.0001));
+  ASSERT_EQ(0, CompareOutputData(output_num_det, correct_num_det, outputs_[3]->ElementsQuantity(), 0.0001));
 
   delete op;
   delete ctx;

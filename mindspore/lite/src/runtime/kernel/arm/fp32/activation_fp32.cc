@@ -74,7 +74,7 @@ int ActivationCPUKernel::DoActivationInt32(int task_id) {
   auto output_addr = reinterpret_cast<int32_t *>(out_tensors_.at(0)->data());
   MS_ASSERT(input_addr != nullptr);
   MS_ASSERT(output_addr != nullptr);
-  auto length = in_tensors_.at(0)->ElementsNum();
+  auto length = in_tensors_.at(0)->ElementsQuantity();
 
   int stride = UP_DIV(length, thread_count_);
   int count = MSMIN(stride, length - stride * task_id);
@@ -103,7 +103,7 @@ int ActivationCPUKernel::DoActivationFp32(int task_id) {
   auto output_addr = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
   MS_ASSERT(input_addr != nullptr);
   MS_ASSERT(output_addr != nullptr);
-  auto length = in_tensors_.at(0)->ElementsNum();
+  auto length = in_tensors_.at(0)->ElementsQuantity();
 
   int stride = UP_DIV(length, thread_count_);
   int count = MSMIN(stride, length - stride * task_id);

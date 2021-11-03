@@ -35,7 +35,7 @@ int EmbeddingLookupCPUKernel::Prepare() {
 }
 
 int EmbeddingLookupCPUKernel::ReSize() {
-  param_->ids_size_ = in_tensors_.back()->ElementsNum();
+  param_->ids_size_ = in_tensors_.back()->ElementsQuantity();
   param_->layer_size_ = 1;
   auto in_shape = in_tensors_.front()->shape();
   for (size_t i = 1; i < in_shape.size(); ++i) {
@@ -94,8 +94,8 @@ int EmbeddingLookupCPUKernel::Run() {
       FreeRunBuff();
       return RET_ERROR;
     }
-    memcpy(input_addr_ + dest_loc, input_t, sizeof(float) * in_tensors_.at(i)->ElementsNum());
-    dest_loc += in_tensors_.at(i)->ElementsNum();
+    memcpy(input_addr_ + dest_loc, input_t, sizeof(float) * in_tensors_.at(i)->ElementsQuantity());
+    dest_loc += in_tensors_.at(i)->ElementsQuantity();
   }
   auto ret = ParallelLaunch(this->ms_context_, EmbeddingLookupRun, this, op_parameter_->thread_num_);
   FreeRunBuff();

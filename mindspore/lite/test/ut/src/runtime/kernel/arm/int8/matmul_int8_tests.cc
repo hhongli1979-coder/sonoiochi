@@ -134,7 +134,8 @@ TEST_F(TestMatmulInt8, mmtest1) {
   int out_zp;
   QuantProcess(correct, out_params.len, out_params.min, out_params.max, &out_scale, &out_zp, nullptr);
   float *out = new float[out_params.len];
-  Dequantize(reinterpret_cast<int8_t *>(outputs[0]->MutableData()), outputs[0]->ElementsNum(), out_scale, out_zp, out);
+  Dequantize(reinterpret_cast<int8_t *>(outputs[0]->MutableData()), outputs[0]->ElementsQuantity(), out_scale, out_zp,
+             out);
   ASSERT_EQ(0, CompareOutputData(out, correct, 6, 0.3));
   delete mm;
   delete ctx;
@@ -252,7 +253,8 @@ TEST_F(TestMatmulInt8, mmtest2) {
   int out_zp;
   QuantProcess(correct, out_params.len, out_params.min, out_params.max, &out_scale, &out_zp, nullptr);
   float *out = new float[out_params.len];
-  Dequantize(reinterpret_cast<int8_t *>(outputs[0]->MutableData()), outputs[0]->ElementsNum(), out_scale, out_zp, out);
+  Dequantize(reinterpret_cast<int8_t *>(outputs[0]->MutableData()), outputs[0]->ElementsQuantity(), out_scale, out_zp,
+             out);
   ASSERT_EQ(0, CompareOutputData(out, correct, 6, 0.6));
   delete mm;
   for (auto t : inputs) delete t;

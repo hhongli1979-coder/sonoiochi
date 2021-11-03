@@ -60,7 +60,7 @@ int QuantDTypeCastCPUKernel::Prepare() {
 int QuantDTypeCastCPUKernel::ReSize() {
   auto in_tensor = in_tensors_.front();
   MS_ASSERT(in_tensor != nullptr);
-  num_unit_ = static_cast<int>(in_tensor->ElementsNum());
+  num_unit_ = static_cast<int>(in_tensor->ElementsQuantity());
   thread_n_num_ = MSMIN(thread_num_, num_unit_);
   MS_CHECK_GT(thread_n_num_, 0, RET_ERROR);
   thread_n_stride_ = UP_DIV(num_unit_, thread_n_num_);
@@ -179,8 +179,8 @@ int QuantDTypeCastCPUKernel::Run() {
     if (int8_ptr_ == nullptr || int8_out_ptr_ == nullptr) {
       return RET_NULL_PTR;
     }
-    MS_CHECK_GT(in_tensors_[0]->ElementsNum(), 0, RET_ERROR);
-    float32_ptr_ = new (std::nothrow) float[in_tensors_[0]->ElementsNum()];
+    MS_CHECK_GT(in_tensors_[0]->ElementsQuantity(), 0, RET_ERROR);
+    float32_ptr_ = new (std::nothrow) float[in_tensors_[0]->ElementsQuantity()];
     if (float32_ptr_ == nullptr) {
       MS_LOG(ERROR) << "new float[] failed";
       return RET_ERROR;

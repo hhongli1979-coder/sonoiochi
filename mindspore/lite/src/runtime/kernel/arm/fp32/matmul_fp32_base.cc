@@ -90,7 +90,7 @@ int MatmulFp32BaseCPUKernel::InitBufferB() {
 
 int MatmulFp32BaseCPUKernel::CalBroadCastBiasDataElements() {
   lite::Tensor *bias_tensor = in_tensors_.at(2);
-  int max_bias_data = UP_ROUND(bias_tensor->ElementsNum(), col_tile_);
+  int max_bias_data = UP_ROUND(bias_tensor->ElementsQuantity(), col_tile_);
   if (!params_->b_const_) {
     MS_LOG(WARNING) << "matmul do not support broadcast bias data";
   } else {
@@ -116,7 +116,7 @@ int MatmulFp32BaseCPUKernel::InitBiasData() {
     MS_LOG(ERROR) << "bias_tensor invalid";
     return RET_ERROR;
   }
-  size_t bias_num = static_cast<size_t>(bias_tensor->ElementsNum());
+  size_t bias_num = static_cast<size_t>(bias_tensor->ElementsQuantity());
   MS_CHECK_TRUE_RET(bias_num > 0, RET_ERROR);
   if (bias_num == 1) {
     // broadcast bias data

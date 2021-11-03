@@ -48,7 +48,7 @@ int NegGradCPUKernel::DoNegGrad(int task_id) {
   auto dx = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
   CHECK_NULL_RETURN(dy);
   CHECK_NULL_RETURN(dx);
-  int length = in_tensors_.at(0)->ElementsNum();
+  int length = in_tensors_.at(0)->ElementsQuantity();
 
   int stride = UP_DIV(length, thread_count_);
   int count = MSMIN(stride, length - stride * task_id);

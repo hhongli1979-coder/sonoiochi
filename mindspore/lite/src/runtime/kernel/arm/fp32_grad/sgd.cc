@@ -78,7 +78,7 @@ int SgdCPUKernel::Execute(int task_id) {
   CHECK_NULL_RETURN(gradient);
   CHECK_NULL_RETURN(in_tensors_.at(4)->MutableData());
   float moment = reinterpret_cast<float *>(in_tensors_.at(4)->MutableData())[0];
-  int length = in_tensors_.at(0)->ElementsNum();
+  int length = in_tensors_.at(0)->ElementsQuantity();
 
   int stride = UP_DIV(length, thread_count_);
   int count = MSMIN(stride, length - stride * task_id);
@@ -104,7 +104,7 @@ int SgdCPUKernel::ExecuteInit(int task_id) {
   float moment = reinterpret_cast<float *>(in_tensors_.at(4)->MutableData())[0];
   auto stat = reinterpret_cast<float *>(in_tensors_.at(5)->MutableData());
   CHECK_NULL_RETURN(stat);
-  int length = in_tensors_.at(0)->ElementsNum();
+  int length = in_tensors_.at(0)->ElementsQuantity();
   MS_CHECK_GT(thread_count_, 0, RET_ERROR);
   int stride = UP_DIV(length, thread_count_);
   int count = MSMIN(stride, length - stride * task_id);
@@ -209,7 +209,7 @@ int SgdCPUKernel::OptimizerStep() {
   CHECK_NULL_RETURN(stat);
   CHECK_NULL_RETURN(in_tensors_.at(4)->MutableData());
   float moment = reinterpret_cast<float *>(in_tensors_.at(4)->MutableData())[0];
-  size_t length = in_tensors_.at(0)->ElementsNum();
+  size_t length = in_tensors_.at(0)->ElementsQuantity();
 
   if (grad_sum_ != nullptr && valid_grad_sum_) {
     size_t start = 0;

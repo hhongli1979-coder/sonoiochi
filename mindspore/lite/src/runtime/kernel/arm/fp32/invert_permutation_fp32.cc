@@ -58,7 +58,7 @@ int InvertPermutationCPUKernel::Run() {
   auto output_ptr = reinterpret_cast<int32_t *>(out_tensor->data());
   CHECK_NULL_RETURN(input_ptr);
   CHECK_NULL_RETURN(output_ptr);
-  InvertPermutation(input_ptr, output_ptr, in_tensors_[0]->ElementsNum());
+  InvertPermutation(input_ptr, output_ptr, in_tensors_[0]->ElementsQuantity());
   return RET_OK;
 }
 

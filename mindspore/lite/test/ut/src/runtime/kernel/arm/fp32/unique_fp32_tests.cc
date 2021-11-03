@@ -57,7 +57,7 @@ TEST_F(TestUniqueFp32, Unique) {
 
   float expect0[] = {1, 2, 4, 7, 8};
   int expect1[] = {0, 0, 1, 2, 2, 2, 3, 4, 4};
-  EXPECT_EQ(out_tensor0.ElementsNum(), 5);
+  EXPECT_EQ(out_tensor0.ElementsQuantity(), 5);
 
   for (int i = 0; i < 5; i++) {
     EXPECT_EQ(output_data0[i], expect0[i]);

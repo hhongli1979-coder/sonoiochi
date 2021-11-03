@@ -85,7 +85,7 @@ int GatherOpenCLKernel::CheckSpecs() {
 int GatherOpenCLKernel::SetConstArgs() {
   auto input = GpuTensorInfo(in_tensors_.front());
   auto output = GpuTensorInfo(out_tensors_.front());
-  int indices_num = in_tensors_.at(1)->ElementsNum();
+  int indices_num = in_tensors_.at(1)->ElementsQuantity();
   cl_int4 src_size = {static_cast<cl_int>(input.W), static_cast<cl_int>(input.H), static_cast<cl_int>(input.Slice),
                       static_cast<cl_int>(input.N)};
   cl_int4 dst_size = {static_cast<cl_int>(output.W), static_cast<cl_int>(output.H), static_cast<cl_int>(output.Slice),
@@ -164,7 +164,7 @@ int GatherOpenCLKernel::ConvertTensorToweight() {
     MS_LOG(ERROR) << "Map Buffer failed.";
     return RET_ERROR;
   }
-  auto indices_num = indices_tensor->ElementsNum();
+  auto indices_num = indices_tensor->ElementsQuantity();
   indices_data_ =
     reinterpret_cast<int32_t *>(allocator->Malloc(sizeof(int32_t) * indices_num, lite::opencl::MemType::BUF));
   if (indices_data_ == nullptr) {
@@ -240,7 +240,7 @@ int GatherOpenCLKernel::InitConstInput() {
 #ifdef ENABLE_FP16
 int GatherOpenCLKernel::InitWeights() {
   auto indices_tensor = in_tensors_.at(1);
-  auto indices_num = indices_tensor->ElementsNum();
+  auto indices_num = indices_tensor->ElementsQuantity();
   auto allocator = ocl_runtime_->GetAllocator();
   indices_data_ =
     reinterpret_cast<int32_t *>(allocator->Malloc(sizeof(int32_t) * indices_num, lite::opencl::MemType::BUF));
@@ -274,7 +274,7 @@ int GatherOpenCLKernel::InitWeights() {
 #else
 int GatherOpenCLKernel::InitWeights() {
   auto indices_tensor = in_tensors_.at(1);
-  auto indices_num = indices_tensor->ElementsNum();
+  auto indices_num = indices_tensor->ElementsQuantity();
   auto allocator = ocl_runtime_->GetAllocator();
   indices_data_ =
     reinterpret_cast<int32_t *>(allocator->Malloc(sizeof(int32_t) * indices_num, lite::opencl::MemType::BUF));

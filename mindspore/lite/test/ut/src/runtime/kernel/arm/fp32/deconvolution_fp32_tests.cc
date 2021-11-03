@@ -372,7 +372,7 @@ int DeConvTestInit1(std::vector<lite::Tensor *> *inputs_, std::vector<lite::Tens
   out_t->MallocData();
   outputs_->push_back(out_t);
 
-  *correct = reinterpret_cast<float *>(malloc(out_t->ElementsNum() * sizeof(float)));
+  *correct = reinterpret_cast<float *>(malloc(out_t->ElementsQuantity() * sizeof(float)));
   float nchw_co[] = {
     -0.4159262,   -0.46044537, -0.32667404,  -0.4129007,   -0.43664578,   -0.39459872, -0.49400482,   -0.4524444,
     -0.30940545,  -0.3997266,  -0.4343413,   -0.3413178,   -0.42586732,   -0.17157906, -0.4016143,    -0.1097983,
@@ -468,7 +468,7 @@ int DeConvTestInit1(std::vector<lite::Tensor *> *inputs_, std::vector<lite::Tens
   conv_param->stride_h_ = conv_param->stride_w_ = 2;
   conv_param->dilation_h_ = conv_param->dilation_w_ = 1;
   conv_param->pad_u_ = conv_param->pad_l_ = 1;
-  return out_t->ElementsNum();
+  return out_t->ElementsQuantity();
 }
 
 TEST_F(TestDeConvolutionFp32, DeConvTest1) {
@@ -502,7 +502,7 @@ int DeConvTestInit2(std::vector<lite::Tensor *> *inputs_, std::vector<lite::Tens
   float in[] = {7.7566547,   19.250782, 17.923292,   13.584222, 3.3293908,  9.734102,   18.83455,  -1.5142503,
                 -0.29382008, 18.686155, 0.087307654, 4.2010098, -2.2539594, 4.1795673,  13.142356, -3.5939367,
                 16.505789,   19.899279, 8.556229,    19.969376, -6.2355065, -2.3804698, -9.027744, 9.5542}; /* nhwc */
-  memcpy(in_t->MutableData(), in, sizeof(float) * in_t->ElementsNum());
+  memcpy(in_t->MutableData(), in, sizeof(float) * in_t->ElementsQuantity());
   inputs_->push_back(in_t);
 
   auto *weight_t = new lite::Tensor(kNumberTypeFloat, {3, 3, 3, 2}, mindspore::NHWC, lite::Category::CONST_TENSOR);
@@ -515,7 +515,7 @@ int DeConvTestInit2(std::vector<lite::Tensor *> *inputs_, std::vector<lite::Tens
                     -0.5730523,  -0.21037689, -0.01435696, 0.33056936,  0.51348346,  -0.28136733, -0.36971128,
                     -0.10048455, 0.09297352,  -0.27097073, -0.08646037, -0.06631696, -0.1684566,  0.31797925,
                     -0.06270258, 0.00119315,  -0.2821196,  -0.5166795,  -0.09961014}; /* nhwc */
-  memcpy(weight_t->MutableData(), weight, sizeof(float) * weight_t->ElementsNum());
+  memcpy(weight_t->MutableData(), weight, sizeof(float) * weight_t->ElementsQuantity());
   inputs_->push_back(weight_t);
 
   std::vector<int> out_nhwc_dims = {1, 7, 3, 2};
@@ -523,7 +523,7 @@ int DeConvTestInit2(std::vector<lite::Tensor *> *inputs_, std::vector<lite::Tens
   out_t->MallocData();
   outputs_->push_back(out_t);
 
-  *correct = reinterpret_cast<float *>(malloc(out_t->ElementsNum() * sizeof(float))); /* nc4hw4 */
+  *correct = reinterpret_cast<float *>(malloc(out_t->ElementsQuantity() * sizeof(float))); /* nc4hw4 */
   float nchw_co[] = {9.005795,   15.341887,   6.091704,    13.748293,  -7.92756,   10.232557,  9.045886,
                      33.1299,    8.5707,      5.318199,    -14.367487, 10.22495,   -2.5882099, -0.12742424,
                      1.195263,   6.469591,    9.609164,    6.112072,   16.333368,  -4.87735,   -8.439645,
@@ -536,7 +536,7 @@ int DeConvTestInit2(std::vector<lite::Tensor *> *inputs_, std::vector<lite::Tens
   conv_param->stride_h_ = conv_param->stride_w_ = 2;
   conv_param->dilation_h_ = conv_param->dilation_w_ = 1;
   conv_param->pad_u_ = conv_param->pad_l_ = 1;
-  return out_t->ElementsNum();
+  return out_t->ElementsQuantity();
 }
 
 TEST_F(TestDeConvolutionFp32, DeConvTest2) {
@@ -590,7 +590,7 @@ int DeConvTestInit3(std::vector<lite::Tensor *> *inputs_, std::vector<lite::Tens
   out_t->MallocData();
   outputs_->push_back(out_t);
 
-  *correct = reinterpret_cast<float *>(malloc(out_t->ElementsNum() * sizeof(float)));
+  *correct = reinterpret_cast<float *>(malloc(out_t->ElementsQuantity() * sizeof(float)));
   float nchw_co[] = {0.069747314,  0.0, 0.072624244, -0.019562019, 0.0, -0.096985765, 0.0031001933, 0.0, -0.19856673,
                      0.0,          0.0, 0.0,         0.0,          0.0, 0.0,          0.0,          0.0, 0.0,
                      -0.100149624, 0.0, 0.26847753,  0.059981894,  0.0, 0.06476824,   0.07954865,   0.0, 0.38084733,
@@ -615,7 +615,7 @@ int DeConvTestInit3(std::vector<lite::Tensor *> *inputs_, std::vector<lite::Tens
   conv_param->stride_h_ = conv_param->stride_w_ = 3;
   conv_param->dilation_h_ = conv_param->dilation_w_ = 2;
   conv_param->pad_u_ = conv_param->pad_l_ = 0;
-  return out_t->ElementsNum();
+  return out_t->ElementsQuantity();
 }
 
 TEST_F(TestDeConvolutionFp32, DeConvTest3) {

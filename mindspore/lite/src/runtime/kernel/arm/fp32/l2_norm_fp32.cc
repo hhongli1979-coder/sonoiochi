@@ -75,7 +75,7 @@ int L2NormCPUKernel::ReSize() {
     return ret;
   }
 
-  l2_norm_param_->data_num_ = in_tensors_.at(kInputIndex)->ElementsNum();
+  l2_norm_param_->data_num_ = in_tensors_.at(kInputIndex)->ElementsQuantity();
   auto shape = in_tensors_.at(kInputIndex)->shape();
   l2_norm_param_->shape_num_ = shape.size();
   for (size_t i = 0; i < shape.size(); i++) {
@@ -117,7 +117,7 @@ int L2NormCPUKernel::CalcL2NormTrailingAxis(int task_id) const {
     MS_LOG(ERROR) << "input->shape().back() is 0";
     return RET_ERROR;
   }
-  int outer_size = input->ElementsNum() / input->shape().back();
+  int outer_size = input->ElementsQuantity() / input->shape().back();
   int unit = UP_DIV(outer_size, op_parameter_->thread_num_);
   if (INT_MUL_OVERFLOW(task_id, unit)) {
     MS_LOG(ERROR) << "int mul overflow.";

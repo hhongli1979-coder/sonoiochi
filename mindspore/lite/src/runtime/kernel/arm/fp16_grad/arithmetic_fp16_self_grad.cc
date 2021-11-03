@@ -44,7 +44,7 @@ int ArithmeticSelfGradFp16CPUKernel::DoActivation(int task_id) {
   auto yt_addr = reinterpret_cast<float16_t *>(in_tensors_.at(0)->MutableData());
   auto input_addr = reinterpret_cast<float16_t *>(in_tensors_.at(1)->MutableData());
   auto output_addr = reinterpret_cast<float16_t *>(out_tensors_.at(0)->MutableData());
-  int length = in_tensors_.at(0)->ElementsNum();
+  int length = in_tensors_.at(0)->ElementsQuantity();
   CHECK_NULL_RETURN(yt_addr);
   CHECK_NULL_RETURN(input_addr);
   CHECK_NULL_RETURN(output_addr);

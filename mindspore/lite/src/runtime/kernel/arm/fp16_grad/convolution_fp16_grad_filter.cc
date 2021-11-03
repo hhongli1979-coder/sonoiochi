@@ -90,7 +90,7 @@ int ConvolutionGradFilterCPUKernelFp16::Execute(int task_id) {
   auto dy_addr = reinterpret_cast<float16_t *>(input_dy->data());
   auto dw_addr = reinterpret_cast<float16_t *>(out_dw->data());
 
-  int nweights = out_dw->ElementsNum();
+  int nweights = out_dw->ElementsQuantity();
   int in_ch = conv_param->input_channel_;
   int in_h = conv_param->input_h_;
   int in_w = conv_param->input_w_;

@@ -41,7 +41,7 @@ int TensorListGetItemCPUKernel::Run() {
   dtype_ = input0->tensors_data_type();
   MS_ASSERT(in_tensors_.at(1)->data() != nullptr);
   index_ = reinterpret_cast<int *>(in_tensors_.at(1)->data())[0];
-  int dim0 = input0->ElementsNum();
+  int dim0 = input0->ElementsQuantity();
   if (index_ < 0 || index_ >= dim0) {
     MS_LOG(ERROR) << "index tensor:[" << index_ << "] must be in [0, " << dim0 << ")!";
     return RET_ERROR;
@@ -49,9 +49,10 @@ int TensorListGetItemCPUKernel::Run() {
   auto src_ptr = input0->GetTensor(index_);
   MS_ASSERT(src_ptr != nullptr);
   if (src_ptr->data_type() != kTypeUnknown) {
-    if (src_ptr->ElementsNum() != out_tensors_.at(0)->ElementsNum()) {
-      MS_LOG(ERROR) << "src_ptr->ElementsNum():" << src_ptr->ElementsNum()
-                    << " must be equal to out_tensors_[0]->ElementsNum():" << out_tensors_.at(0)->ElementsNum();
+    if (src_ptr->ElementsQuantity() != out_tensors_.at(0)->ElementsQuantity()) {
+      MS_LOG(ERROR) << "src_ptr->ElementsQuantity():" << src_ptr->ElementsQuantity()
+                    << " must be equal to out_tensors_[0]->ElementsQuantity():"
+                    << out_tensors_.at(0)->ElementsQuantity();
       return RET_ERROR;
     }
     auto status = lite::Tensor::CopyTensorData(*src_ptr, out_tensors_.at(0));

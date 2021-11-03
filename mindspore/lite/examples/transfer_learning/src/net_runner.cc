@@ -39,7 +39,7 @@ bool after_callback(const std::vector<mindspore::tensor::MSTensor *> &after_inpu
                     const mindspore::CallBackParam &call_param) {
   std::cout << call_param.node_name << std::endl;
   for (size_t i = 0; i < after_inputs.size(); i++) {
-    int num2p = (after_inputs.at(i)->ElementsNum());
+    int num2p = (after_inputs.at(i)->ElementsQuantity());
     std::cout << "in" << i << "(" << num2p << "): ";
     if (num2p > kPrintNum) num2p = kPrintNum;
     if (after_inputs.at(i)->data_type() == mindspore::kNumberTypeInt32) {
@@ -57,7 +57,7 @@ bool after_callback(const std::vector<mindspore::tensor::MSTensor *> &after_inpu
   }
   for (size_t i = 0; i < after_outputs.size(); i++) {
     auto d = reinterpret_cast<float *>(after_outputs.at(i)->MutableData());
-    int num2p = (after_outputs.at(i)->ElementsNum());
+    int num2p = (after_outputs.at(i)->ElementsQuantity());
     std::cout << "ou" << i << "(" << num2p << "): ";
     if (num2p > kPrintNum) num2p = kPrintNum;
     for (int j = 0; j < num2p; j++) {
@@ -95,7 +95,7 @@ void NetRunner::InitAndFigureInputs() {
 mindspore::tensor::MSTensor *NetRunner::SearchOutputsForSize(size_t size) const {
   auto outputs = session_->GetOutputs();
   for (auto it = outputs.begin(); it != outputs.end(); ++it) {
-    if (it->second->ElementsNum() == size) return it->second;
+    if (it->second->ElementsQuantity() == size) return it->second;
   }
   std::cout << "Model does not have an output tensor with size " << size << std::endl;
   return nullptr;
@@ -112,7 +112,7 @@ std::vector<int> NetRunner::FillInputData(const std::vector<DataLabelTuple> &dat
   auto labels = reinterpret_cast<float *>(inputs.at(label_index_)->MutableData());
   MS_ASSERT(total_size > 0);
   MS_ASSERT(input_data != nullptr);
-  std::fill(labels, labels + inputs.at(label_index_)->ElementsNum(), 0.f);
+  std::fill(labels, labels + inputs.at(label_index_)->ElementsQuantity(), 0.f);
   for (int i = 0; i < batch_size_; i++) {
     if (serially >= 0) {
       auto reminder = ++idx % total_size;

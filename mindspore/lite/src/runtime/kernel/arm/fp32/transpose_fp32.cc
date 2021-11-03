@@ -37,7 +37,7 @@ int TransposeCPUKernel::Prepare() {
 
 int TransposeCPUKernel::ReSize() {
   if (in_tensors_.size() == 2) {
-    param_->num_axes_ = in_tensors_.at(1)->ElementsNum();
+    param_->num_axes_ = in_tensors_.at(1)->ElementsQuantity();
   }
   int trans3d[3] = {0, 2, 1};
   int *perm_data = nullptr;
@@ -68,7 +68,7 @@ int TransposeCPUKernel::ReSize() {
   auto out_shape = outTensor->shape();
   param_->strides_[param_->num_axes_ - 1] = 1;
   param_->out_strides_[param_->num_axes_ - 1] = 1;
-  param_->data_num_ = inTensor->ElementsNum();
+  param_->data_num_ = inTensor->ElementsQuantity();
   MS_CHECK_LE(static_cast<size_t>(param_->num_axes_), in_shape.size(), RET_ERROR);
   MS_CHECK_LE(static_cast<size_t>(param_->num_axes_), out_shape.size(), RET_ERROR);
   for (int i = param_->num_axes_ - 2; i >= 0; i--) {

@@ -48,7 +48,7 @@ int Unsqueezeint8CPUKernel::Prepare() {
 }
 
 int Unsqueezeint8CPUKernel::ReSize() {
-  data_size_ = in_tensors_.at(0)->ElementsNum();
+  data_size_ = in_tensors_.at(0)->ElementsQuantity();
   thread_sz_count_ = MSMIN(thread_count_, data_size_);
   MS_CHECK_TRUE_MSG(thread_sz_count_ != 0, RET_ERROR, "div zero, multi-thread division failed.");
   thread_sz_stride_ = UP_DIV(data_size_, thread_sz_count_);

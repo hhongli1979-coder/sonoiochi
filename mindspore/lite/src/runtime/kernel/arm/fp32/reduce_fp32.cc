@@ -151,7 +151,7 @@ void ReduceCPUKernel::HandleASumAndSumSquare() {
   if (data_type_ == kDataTypeInt) {
     return;
   }
-  int num = in_tensors_.at(0)->ElementsNum();
+  int num = in_tensors_.at(0)->ElementsQuantity();
   auto *data = reinterpret_cast<float *>(in_tensors_.at(0)->data());
   if (data == nullptr) {
     return;
@@ -172,7 +172,7 @@ void ReduceCPUKernel::HandleASumAndSumSquare() {
 
 int ReduceCPUKernel::CalculateCoeffOutput() {
   auto out_tensor = out_tensors_.at(0);
-  int num = out_tensor->ElementsNum();
+  int num = out_tensor->ElementsQuantity();
   if (data_type_ != kDataTypeFloat) {
     return RET_ERROR;
   }

@@ -112,7 +112,7 @@ int BNGradCPUKernel::Execute(int task_id) {
       for (int job = task_id; job < kMaxTaskNum; job += thread_num) {
         switch (job) {
           case 0:
-            var2Invar(save_var, input_var->ElementsNum(), bn_param->epsilon_);
+            var2Invar(save_var, input_var->ElementsQuantity(), bn_param->epsilon_);
             break;
           case 1:
             std::fill(dbias, dbias + channels, 0.f);

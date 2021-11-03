@@ -148,7 +148,7 @@ class WeightDecoder {
   template <typename ST, typename DT = float>
   static DT *DequantPerLayerData(const lite::Tensor *input_tensor, const ST *quant_datas) {
     auto quant_param = input_tensor->quant_params();
-    auto input_tensor_element_num = input_tensor->ElementsNum();
+    auto input_tensor_element_num = input_tensor->ElementsQuantity();
     MS_CHECK_GT(input_tensor_element_num, 0, nullptr);
     DT *dequant_datas = static_cast<DT *>(malloc(input_tensor_element_num * sizeof(DT)));
     if (dequant_datas == nullptr) {
@@ -183,7 +183,7 @@ class WeightDecoder {
   template <typename ST, typename DT = float>
   static DT *DequantPerChannelData(const lite::Tensor *input_tensor, const ST *quant_datas, int preferred_dim) {
     auto quant_param = input_tensor->quant_params();
-    auto input_tensor_element_num = input_tensor->ElementsNum();
+    auto input_tensor_element_num = input_tensor->ElementsQuantity();
     MS_CHECK_GT(input_tensor_element_num, 0, nullptr);
     DT *dequant_datas = static_cast<DT *>(malloc(input_tensor_element_num * sizeof(DT)));
     if (dequant_datas == nullptr) {

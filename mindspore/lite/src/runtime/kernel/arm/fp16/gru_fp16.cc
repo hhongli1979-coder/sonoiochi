@@ -155,7 +155,7 @@ int GruFp16CPUKernel::InitStateWeightBias() {
     }
   } else {
     if (weight_r->data_type() == kNumberTypeFloat32) {
-      Float32ToFloat16(reinterpret_cast<float *>(weight_r->data()), weight_r_ptr_, weight_r->ElementsNum());
+      Float32ToFloat16(reinterpret_cast<float *>(weight_r->data()), weight_r_ptr_, weight_r->ElementsQuantity());
     } else if (weight_r->data_type() == kNumberTypeFloat16) {
       memcpy(weight_r_ptr_, reinterpret_cast<float16_t *>(weight_r->data()), weight_r->Size());
     } else {
@@ -268,7 +268,7 @@ int GruFp16CPUKernel::Run() {
   auto output_hidden_state = out_tensors_.at(1);
   CHECK_NULL_RETURN(output_hidden_state->data());
   CHECK_NULL_RETURN(hidden_state->data());
-  memcpy(output_hidden_state->data(), hidden_state->data(), hidden_state->ElementsNum() * sizeof(float16_t));
+  memcpy(output_hidden_state->data(), hidden_state->data(), hidden_state->ElementsQuantity() * sizeof(float16_t));
   int check_seq_len = gru_param_->seq_len_;
   if (in_tensors_.size() == 6) {
     MS_ASSERT(in_tensors_.at(5) != nullptr);

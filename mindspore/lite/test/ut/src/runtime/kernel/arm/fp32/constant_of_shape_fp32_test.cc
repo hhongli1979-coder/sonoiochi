@@ -29,10 +29,10 @@ int ConstantOfShapeTestInit(std::vector<lite::Tensor *> *inputs_, std::vector<li
                             std::vector<int> a_shape) {
   auto in_t = new lite::Tensor(kNumberTypeInt32, a_shape, mindspore::NHWC, lite::Category::CONST_TENSOR);
   in_t->MallocData();
-  memcpy(in_t->MutableData(), a_ptr, sizeof(float) * in_t->ElementsNum());
+  memcpy(in_t->MutableData(), a_ptr, sizeof(float) * in_t->ElementsQuantity());
   inputs_->push_back(in_t);
 
-  std::vector<int> c_shape(in_t->ElementsNum());
+  std::vector<int> c_shape(in_t->ElementsQuantity());
   for (unsigned int i = 0; i < c_shape.size(); ++i) {
     c_shape[i] = a_ptr[i];
   }
@@ -40,7 +40,7 @@ int ConstantOfShapeTestInit(std::vector<lite::Tensor *> *inputs_, std::vector<li
   out_t->MallocData();
   outputs_->push_back(out_t);
 
-  return out_t->ElementsNum();
+  return out_t->ElementsQuantity();
 }
 
 TEST_F(TestConstantOfShapeFp32, Simple) {

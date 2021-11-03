@@ -45,8 +45,9 @@ int TensorListSetItemCPUKernel::CheckParam() {
     MS_LOG(ERROR) << "in_tensors_[1]->data_type():" << in_tensors_[1]->data_type() << " must be int";
     return RET_ERROR;
   }
-  if (in_tensors_[1]->ElementsNum() != 1) {
-    MS_LOG(ERROR) << "in_tensors_[1]->ElementsNum():" << in_tensors_[1]->ElementsNum() << " must be equal to 1!";
+  if (in_tensors_[1]->ElementsQuantity() != 1) {
+    MS_LOG(ERROR) << "in_tensors_[1]->ElementsQuantity():" << in_tensors_[1]->ElementsQuantity()
+                  << " must be equal to 1!";
     return RET_ERROR;
   }
   return RET_OK;
@@ -75,7 +76,7 @@ int TensorListSetItemCPUKernel::Run() {
     return RET_ERROR;
   }
 
-  int dim0 = output0_->ElementsNum() - 1;
+  int dim0 = output0_->ElementsQuantity() - 1;
   index_ = reinterpret_cast<int *>(in_tensors_[1]->data())[0];
   if (index_ < 0 || index_ > dim0) {
     if (IncrementOutputSize(output0_->tensors().size()) != RET_OK) {
@@ -105,7 +106,7 @@ int TensorListSetItemCPUKernel::Run() {
   if (output0_->allocator() == nullptr) {
     output0_->set_allocator(ms_context_->allocator);
   }
-  for (int i = 0; i < output0_->ElementsNum(); ++i) {
+  for (int i = 0; i < output0_->ElementsQuantity(); ++i) {
     if (i == index_) {
       auto dst = output0_->GetTensor(i);
       if (dst == nullptr) {

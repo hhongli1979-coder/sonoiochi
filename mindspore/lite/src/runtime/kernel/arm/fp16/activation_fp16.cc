@@ -43,7 +43,7 @@ int ActivationFp16CPUKernel::Prepare() {
 int ActivationFp16CPUKernel::ReSize() { return RET_OK; }
 
 int ActivationFp16CPUKernel::DoActivation(int task_id) {
-  auto length = in_tensors_.at(0)->ElementsNum();
+  auto length = in_tensors_.at(0)->ElementsQuantity();
 
   int stride = UP_DIV(length, thread_count_);
   int count = MSMIN(stride, length - stride * task_id);

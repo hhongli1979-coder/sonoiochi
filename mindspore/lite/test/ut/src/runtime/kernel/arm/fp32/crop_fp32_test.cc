@@ -260,7 +260,7 @@ TEST_F(CropTestFp32, CropTest11) {
   std::vector<lite::Tensor *> outputs;
   auto in_t = new lite::Tensor(kNumberTypeFloat, in_shape, mindspore::NHWC, lite::Category::CONST_TENSOR);
   in_t->MallocData();
-  memcpy(in_t->MutableData(), input, sizeof(float) * in_t->ElementsNum());
+  memcpy(in_t->MutableData(), input, sizeof(float) * in_t->ElementsQuantity());
   inputs.push_back(in_t);
 
   auto out_t = new lite::Tensor(kNumberTypeFloat, out_shape, mindspore::NHWC, lite::Category::CONST_TENSOR);

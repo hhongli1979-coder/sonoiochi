@@ -70,7 +70,7 @@ int ConstantOfShapeCPUKernel::Run() {
   auto output = out_tensors_.front();
   CHECK_NULL_RETURN(output);
   param_->data_type_ = output->data_type();
-  param_->element_size_ = output->ElementsNum();
+  param_->element_size_ = output->ElementsQuantity();
   MS_CHECK_GT(param_->element_size_, 0, RET_ERROR);
   output_ptr_ = output->data();
   CHECK_NULL_RETURN(output_ptr_);

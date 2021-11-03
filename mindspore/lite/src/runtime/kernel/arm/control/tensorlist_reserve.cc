@@ -50,7 +50,7 @@ int TensorListReserveCPUKernel::Run() {
       return RET_NULL_PTR;
     }
     std::vector<std::vector<int> > tmp_shape(num_elements, std::vector<int>());
-    output->set_element_shape(std::vector<int>(ele_shape_ptr, ele_shape_ptr + input0->ElementsNum()));
+    output->set_element_shape(std::vector<int>(ele_shape_ptr, ele_shape_ptr + input0->ElementsQuantity()));
     output->set_shape(std::vector<int>(1, num_elements));
     auto ret = output->MallocTensorListData(kTypeUnknown, tmp_shape);
     if (ret != RET_OK) {

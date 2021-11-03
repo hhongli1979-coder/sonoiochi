@@ -31,12 +31,12 @@ namespace mindspore::kernel {
 int TensorListStackCPUKernel::CheckParam() {
   MS_CHECK_TRUE_RET(input0_ != nullptr, RET_NULL_PTR);
   MS_CHECK_TRUE_RET(output0_ != nullptr, RET_NULL_PTR);
-  if (num_element_ != -1 && input0_->ElementsNum() != num_element_) {
-    MS_LOG(ERROR) << "in_tensors_.at(0).ElementsNum():[" << input0_->ElementsNum() << "] must be equal "
+  if (num_element_ != -1 && input0_->ElementsQuantity() != num_element_) {
+    MS_LOG(ERROR) << "in_tensors_.at(0).ElementsQuantity():[" << input0_->ElementsQuantity() << "] must be equal "
                   << "param.elements_num:[" << num_element_ << "]";
     return RET_ERROR;
   }
-  num_element_ = input0_->ElementsNum();
+  num_element_ = input0_->ElementsQuantity();
   if (output0_->shape().size() < 1) {
     MS_LOG(ERROR) << "out_tensors_.at(0).shape().size():" << output0_->shape().size()
                   << " must be greater than or equal to 1!";
@@ -79,7 +79,7 @@ int TensorListStackCPUKernel::MergeElementShape() {
   auto ele_shape_data = reinterpret_cast<int *>(in_tensors_.at(1)->data());
   MS_CHECK_TRUE_RET(ele_shape_data != nullptr, RET_NULL_PTR);
   output_shape_.clear();
-  for (int i = 0; i < in_tensors_.at(1)->ElementsNum(); ++i) {
+  for (int i = 0; i < in_tensors_.at(1)->ElementsQuantity(); ++i) {
     output_shape_.push_back(ele_shape_data[i]);
   }
   auto status = MergeSubShape(input0_->element_shape());
@@ -93,7 +93,7 @@ int TensorListStackCPUKernel::MergeElementShape() {
     return RET_ERROR;
   }
   if (!IsFullyDefined(input0_->element_shape())) {
-    for (int i = 0; i < input0_->ElementsNum(); ++i) {  // get tensorlist every tensor
+    for (int i = 0; i < input0_->ElementsQuantity(); ++i) {  // get tensorlist every tensor
       auto tensor_ele = input0_->GetTensor(i);
       MS_CHECK_TRUE_RET(tensor_ele != nullptr, RET_NULL_PTR);
       if (tensor_ele->data_type() != kTypeUnknown) {
@@ -145,7 +145,7 @@ int TensorListStackCPUKernel::Run() {
     MS_LOG(ERROR) << "CheckParam failed!";
     return RET_ERROR;
   }
-  size_t out_ele_num = output0_->ElementsNum();
+  size_t out_ele_num = output0_->ElementsQuantity();
   if (out_ele_num == 0) {
     return RET_OK;
   }
@@ -156,7 +156,7 @@ int TensorListStackCPUKernel::Run() {
   }
   size_t in_ele_num = num_element_ * TypeUnknownSize;
   if (in_ele_num != out_ele_num) {
-    MS_LOG(ERROR) << "out_tensors_.at(0)->ElementsNum():" << out_ele_num
+    MS_LOG(ERROR) << "out_tensors_.at(0)->ElementsQuantity():" << out_ele_num
                   << "must be equal to in_ele_num:" << in_ele_num;
     return RET_ERROR;
   }
@@ -172,7 +172,7 @@ int TensorListStackCPUKernel::Run() {
       continue;
     }
     if (in_ptr->data_type() != kTypeUnknown) {
-      int data_size = in_ptr->ElementsNum() * lite::DataTypeSize(dtype_);
+      int data_size = in_ptr->ElementsQuantity() * lite::DataTypeSize(dtype_);
       auto in_data = in_ptr->data();
       MS_CHECK_TRUE_RET(in_data != nullptr, RET_NULL_PTR);
       memcpy(out_data, in_data, data_size);
