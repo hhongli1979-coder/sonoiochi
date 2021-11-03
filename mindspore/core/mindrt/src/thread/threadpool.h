@@ -79,6 +79,7 @@ class Worker {
   float rhs_scale() const { return rhs_scale_; }
 
   std::thread::id thread_id() const { return thread_.get_id(); }
+  void InitWorkerMask(const std::vector<int> &core_list, size_t workers_size);
 #ifdef BIND_CORE
   void set_mask(const cpu_set_t &mask) { mask_ = mask; }
   pthread_t handle() { return thread_.native_handle(); }

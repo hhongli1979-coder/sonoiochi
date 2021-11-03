@@ -34,24 +34,23 @@ Worker::~Worker() {
 
 void Worker::CreateThread() { thread_ = std::thread(&Worker::Run, this); }
 
+void Worker::InitWorkerMask(const std::vector<int> &core_list, size_t workers_size) {
+#ifdef BIND_CORE
+  cpu_set_t mask;
+  CPU_ZERO(&mask);
+  if (core_list.size() > 0) {
+    CPU_SET(core_list[workers_size % core_list.size()], &mask);
+  }
+  set_mask(mask);
+#endif
+  return;
+}
+
 void Worker::SetAffinity() {
 #ifdef BIND_CORE
-#ifdef __ANDROID__
-  int ret = sched_setaffinity(gettid(), sizeof(cpu_set_t), &mask_);
-  if (ret != THREAD_OK) {
-    THREAD_ERROR("bind thread %d to cpu failed. ERROR %d", gettid(), errno);
-  }
+  SetThreadAffinity(this->handle(), &mask_);
+#endif
   return;
-#else
-#if !defined(__APPLE__) && !defined(SUPPORT_MSVC)
-  int ret = pthread_setaffinity_np(pthread_self(), sizeof(cpu_set_t), &mask_);
-  if (ret != THREAD_OK) {
-    THREAD_ERROR("bind thread %lu to cpu failed. ERROR %d", pthread_self(), errno);
-  }
-  return;
-#endif
-#endif
-#endif
 }
 
 void Worker::Run() {
@@ -135,8 +134,10 @@ ThreadPool::~ThreadPool() {
     worker = nullptr;
   }
   workers_.clear();
-  delete affinity_;
-  affinity_ = nullptr;
+  if (affinity_ != nullptr) {
+    delete affinity_;
+    affinity_ = nullptr;
+  }
   THREAD_INFO("destruct success");
 }
 
@@ -152,14 +153,7 @@ int ThreadPool::CreateThreads(size_t thread_num, const std::vector<int> &core_li
   for (size_t i = 0; i < thread_num; ++i) {
     auto worker = new (std::nothrow) Worker();
     THREAD_ERROR_IF_NULL(worker);
-#ifdef BIND_CORE
-    cpu_set_t mask;
-    CPU_ZERO(&mask);
-    if (core_list.size() > 0) {
-      CPU_SET(core_list[workers_.size() % core_list.size()], &mask);
-    }
-    worker->set_mask(mask);
-#endif
+    worker->InitWorkerMask(core_list, workers_.size());
     worker->CreateThread();
     workers_.push_back(worker);
     THREAD_INFO("create kernel thread[%zu]", i);
@@ -291,6 +285,7 @@ Worker *ThreadPool::CurrentWorker() const {
 }
 
 int ThreadPool::InitAffinityInfo() {
+#ifdef BIND_CORE
   affinity_ = new (std::nothrow) CoreAffinity();
   THREAD_ERROR_IF_NULL(affinity_);
   int ret = affinity_->InitHardwareCoreInfo();
@@ -299,6 +294,7 @@ int ThreadPool::InitAffinityInfo() {
     affinity_ = nullptr;
     return THREAD_ERROR;
   }
+#endif
   return THREAD_OK;
 }
 
@@ -306,33 +302,27 @@ int ThreadPool::SetCpuAffinity(BindMode bind_mode) {
   if (workers_.empty()) {
     return THREAD_ERROR;
   }
-#ifdef BIND_CORE
-  THREAD_ERROR_IF_NULL(affinity_);
-  return affinity_->BindThreads(workers_, bind_mode);
-#else
+  if (affinity_ != nullptr) {
+    return affinity_->BindThreads(workers_, bind_mode);
+  }
   return THREAD_OK;
-#endif  // BIND_CORE
 }
 
 int ThreadPool::SetCpuAffinity(const std::vector<int> &core_list) {
   if (workers_.empty()) {
     return THREAD_ERROR;
   }
-#ifdef BIND_CORE
-  THREAD_ERROR_IF_NULL(affinity_);
-  return affinity_->BindThreads(workers_, core_list);
-#else
+  if (affinity_ != nullptr) {
+    return affinity_->BindThreads(workers_, core_list);
+  }
   return THREAD_OK;
-#endif  // BIND_CORE
 }
 
 int ThreadPool::SetProcessAffinity(BindMode bind_mode) const {
-#ifdef BIND_CORE
-  THREAD_ERROR_IF_NULL(affinity_);
-  return affinity_->BindProcess(bind_mode);
-#else
+  if (affinity_ != nullptr) {
+    return affinity_->BindProcess(bind_mode);
+  }
   return THREAD_OK;
-#endif  // BIND_CORE
 }
 
 void ThreadPool::SetSpinCountMaxValue() {
@@ -375,13 +365,11 @@ ThreadPool *ThreadPool::CreateThreadPool(size_t thread_num, const std::vector<in
     delete pool;
     return nullptr;
   }
-#ifdef BIND_CORE
   ret = pool->InitAffinityInfo();
   if (ret != THREAD_OK) {
     delete pool;
     return nullptr;
   }
-#endif  // BIND_CORE
   return pool;
 }
 }  // namespace mindspore
