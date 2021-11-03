@@ -75,7 +75,12 @@ from .math_ops import (Abs, ACos, Asin, Asinh, AddN, AccumulateNV2, AssignAdd, A
                        Sin, Sqrt, Rsqrt, BesselI0, BesselI1, BesselI0e, BesselI1e, TruncateDiv, TruncateMod, Addcdiv,
                        Addcmul, Square, Sub, TensorAdd, Add, Sign, Round, SquareSumAll, Atan, Atanh, Cosh, Sinh, Eps,
                        Tan, MatrixInverse, IndexAdd, Erfinv, Conj, Real, Imag, Complex, Trunc, IsClose, LuSolve,
-                       CholeskyInverse)
+                       CholeskyInverse, Sin, Sqrt, Rsqrt, BesselI0e, BesselI1e, TruncateDiv, TruncateMod,
+                       Square, Sub, TensorAdd, Add, Sign, Round, SquareSumAll, Atan, Atanh, Cosh, Sinh, Eps, Tan,
+                       MatrixInverse, IndexAdd, Erfinv, Conj, Real, Imag, Complex, Trunc, Cross)
+from .random_ops import (RandomChoiceWithMask, StandardNormal, Gamma, Poisson, UniformInt, UniformReal,
+                         RandomCategorical, StandardLaplace, Multinomial, UniformCandidateSampler,
+                         LogUniformCandidateSampler)
 from .nn_ops import (LSTM, SGD, Adam, AdamWeightDecay, FusedSparseAdam, FusedSparseLazyAdam, AdamNoUpdateParam,
                      ApplyMomentum, BatchNorm, BiasAdd, Conv2D, Conv3D, Conv2DTranspose, Conv3DTranspose,
                      DepthwiseConv2dNative,
@@ -516,9 +521,13 @@ __all__ = [
     "NeighborExchange",
     "AlltoAll",
     "Custom",
+<<<<<<< HEAD:mindspore/python/mindspore/ops/operations/__init__.py
     "LuSolve",
     "CholeskyInverse",
     "Cummax",
+=======
+    "Cross",
+>>>>>>> [fix] [assistant] [I4CRJA] fix problem in cross.cc and math_ops.py:mindspore/ops/operations/__init__.py
 ]
 
 __sponge__ = [

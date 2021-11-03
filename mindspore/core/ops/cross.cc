@@ -6,7 +6,7 @@
  * You may obtain a copy of the License at
  *
  * http://www.apache.org/licenses/LICENSE-2.0
- *
+ * 
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
@@ -23,11 +23,27 @@
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
+=======
+ *
+ */
+#include <algorithm>
+#include <map>
+#include <memory>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "abstract/primitive_infer_map.h"
+#include "ops/cross.h"
+#include "ops/op_utils.h"
+#include "utils/check_convert_utils.h"
+>>>>>>> [fix] [assistant] [I4CRJA] fix problem in cross.cc and math_ops.py
 
 namespace mindspore {
 namespace ops {
 namespace {
 abstract::ShapePtr CrossInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+<<<<<<< HEAD
   auto x1_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto x2_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   auto dim = GetValue<int64_t>(primitive->GetAttr("dim"));
@@ -91,12 +107,79 @@ AbstractBasePtr CrossInfer(const abstract::AnalysisEnginePtr &, const PrimitiveP
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t input_num = 2;
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
+=======
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto prim_name = primitive->name();
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+  auto x1_shape = input_args[kInputIndex0]->BuildShape();
+  auto x2_shape = input_args[kInputIndex1]->BuildShape();
+  MS_EXCEPTION_IF_NULL(x1_shape);
+  MS_EXCEPTION_IF_NULL(x2_shape);
+  auto x1_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(x1_shape);
+  auto x2_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(x2_shape);
+  auto x1_shp = x1_shape_map[kShape];
+  auto x2_shp = x2_shape_map[kShape];
+  (void)CheckAndConvertUtils::CheckInteger("size consistent", x1_shp.size(), kEqual, x2_shp.size(), prim_name);
+  for (size_t i = 0; i < x1_shp.size(); ++i) {
+    if (x1_shp[i] != x2_shp[i]) {
+      MS_EXCEPTION(ValueError) << "For " << prim_name << " shapes in dim[" << i << "] are not the same"
+                               << "while x1 is " << x1_shp[i] << ", x2 is " << x1_shp[i];
+    }
+  }
+  auto dim_value = primitive->GetAttr(kDim);
+  MS_EXCEPTION_IF_NULL(dim_value);
+  auto dim = GetValue<int64_t>(dim_value);
+  const int64_t dim_Default = -65530;
+  const int64_t input_size_at_dim = 3;
+  if (dim != dim_Default) {
+    (void)CheckAndConvertUtils::CheckInRange("dim", dim, kIncludeNeither, {-x1_shp.size(), x1_shp.size()}, prim_name);
+    (void)CheckAndConvertUtils::CheckInteger("the dim dimension", x1_shp[dim], kEqual, input_size_at_dim, prim_name);
+    (void)CheckAndConvertUtils::CheckInteger("the dim dimension", x2_shp[dim], kEqual, input_size_at_dim, prim_name);
+  } else {
+    if (find(x1_shp.begin(), x1_shp.end(), input_size_at_dim) == x1_shp.end()) {
+      MS_EXCEPTION(ValueError) << "Shape doesn't have size" << input_size_at_dim;
+    }
+  }
+  return std::make_shared<abstract::Shape>(x1_shp);
+}
+
+TypePtr CrossInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(prim);
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+  const std::set<TypePtr> valid_types = {kInt8, kInt16, kInt32, kFloat16, kFloat, kUInt8};
+  std::map<std::string, TypePtr> types;
+  (void)types.emplace("x1", input_args[0]->BuildType());
+  (void)types.emplace("x2", input_args[1]->BuildType());
+  return CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());
+}
+}  //   namespace
+
+AbstractBasePtr CrossInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                           const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto op_name = primitive->name();
+  const int64_t input_num = 2;
+  (void)CheckAndConvertUtils::CheckInteger("Cross infer", input_args.size(), kEqual, input_num, op_name);
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+>>>>>>> [fix] [assistant] [I4CRJA] fix problem in cross.cc and math_ops.py
   auto infer_type = CrossInferType(primitive, input_args);
   auto infer_shape = CrossInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
+<<<<<<< HEAD
 
 REGISTER_PRIMITIVE_EVAL_IMPL(Cross, prim::kPrimCross, CrossInfer, nullptr, true);
 }  // namespace
 }  // namespace ops
 }  // namespace mindspore
+=======
+REGISTER_PRIMITIVE_EVAL_IMPL(Cross, prim::kPrimCross, CrossInfer, nullptr, true);
+}  //   namespace ops
+}  //   namespace mindspore
+>>>>>>> [fix] [assistant] [I4CRJA] fix problem in cross.cc and math_ops.py
