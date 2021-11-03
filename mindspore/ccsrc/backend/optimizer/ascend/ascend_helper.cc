@@ -33,8 +33,15 @@ namespace mindspore {
 namespace opt {
 using KernelBuildInfoBuilder = kernel::KernelBuildInfo::KernelBuildInfoBuilder;
 namespace {
-bool NeedInsertTransData(const std::vector<size_t> &origin_shape, const std::string &format) {
-  bool shape_check = origin_shape.size() > 1 || (origin_shape.size() == 1 && origin_shape[0] % kCubeSize != 0);
+bool NeedInsertTransData(const AnfNodePtr &node, const std::vector<size_t> &origin_shape, const std::string &format) {
+  MS_EXCEPTION_IF_NULL(node);
+  std::string node_type;
+  if (node->isa<CNode>()) {
+    node_type = AnfAlgo::GetCNodeName(node);
+  }
+  const std::set<std::string> node_lists = {kBiasAddOpName};
+  bool shape_check = origin_shape.size() > 1 ||
+                     (origin_shape.size() == 1 && origin_shape[0] % kCubeSize != 0 && node_lists.count(node_type) != 0);
   return kCommonFormatSet.find(format) == kCommonFormatSet.end() && (shape_check || format == kOpFormat_ND_RNN_BIAS);
 }
 
@@ -124,7 +131,7 @@ AnfNodePtr GetTransInputNodePtr(const FuncGraphPtr &func_graph, const CNodePtr &
   }
   std::vector<size_t> origin_shape = AnfAlgo::GetPrevNodeOutputInferShape(node, index);
   std::string dest_format = AnfAlgo::GetInputFormat(node, index);
-  if (NeedInsertTransData(origin_shape, dest_format)) {
+  if (NeedInsertTransData(node, origin_shape, dest_format)) {
     MS_LOG(DEBUG) << node->DebugString() << "Insert transdata " << AnfAlgo::GetInputFormat(node, index)
                   << " To DefaultFormat , index: " << index;
     auto transdata = AddTransOpNodeToGraph(func_graph, node, kernel_select, index, true);
@@ -146,7 +153,7 @@ AnfNodePtr InsertTransOpForSingleOutput(const FuncGraphPtr &func_graph, const An
     MS_LOG(EXCEPTION) << "Got the hw format " << output_format << "when insert the transdata node "
                       << node->DebugString() << " trace: " << trace::DumpSourceLines(node);
   }
-  if (NeedInsertTransData(origin_shape, output_format)) {
+  if (NeedInsertTransData(node, origin_shape, output_format)) {
     MS_LOG(DEBUG) << "Inserted transdata " << output_format << " to default , index :0";
     return AddTransOpNodeToGraph(func_graph, node, kernel_select, 0, false);
   }
@@ -174,7 +181,7 @@ AnfNodePtr InsertTransOpForMultipleOutput(const FuncGraphPtr &func_graph, const 
     }
     auto tuple_getitem = CreatTupleGetItemNode(func_graph, node, output_idx);
     std::vector<size_t> origin_shape = AnfAlgo::GetOutputInferShape(node, output_idx);
-    if (NeedInsertTransData(origin_shape, output_format)) {
+    if (NeedInsertTransData(node, origin_shape, output_format)) {
       auto trans_op = AddTransOpNodeToGraph(func_graph, tuple_getitem, kernel_select, 0, false);
       if (kernel_graph != nullptr && kernel_graph->IsInternalOutput(node, output_idx)) {
         kernel_graph->ReplaceInternalOutput(node, trans_op, output_idx, 0);
