@@ -16,7 +16,9 @@
 import numpy as np
 import mindspore.nn as nn
 from mindspore.ops import operations as P
+from mindspore.ops import functional as F
 from mindspore.common.tensor import Tensor
+import mindspore.common.dtype as mstype
 
 
 def _weight_variable(shape, factor=0.01):
@@ -59,6 +61,29 @@ def _fc(in_channel, out_channel):
     weight_shape = (out_channel, in_channel)
     weight = _weight_variable(weight_shape)
     return nn.Dense(in_channel, out_channel, has_bias=True, weight_init=weight, bias_init=0)
+
+
+class DataNormTranspose(nn.Cell):
+    """Normalize an tensor image with mean and standard deviation.
+
+    Given mean: (R, G, B) and std: (R, G, B),
+    will normalize each channel of the torch.*Tensor, i.e.
+    channel = (channel - mean) / std
+
+    Args:
+        mean (sequence): Sequence of means for R, G, B channels respectively.
+        std (sequence): Sequence of standard deviations for R, G, B channels
+            respectively.
+    """
+    def __init__(self):
+        super(DataNormTranspose, self).__init__()
+        self.mean = Tensor(np.array([0.485 * 255, 0.456 * 255, 0.406 * 255]).reshape((1, 1, 1, 3)), mstype.float32)
+        self.std = Tensor(np.array([0.229 * 255, 0.224 * 255, 0.225 * 255]).reshape((1, 1, 1, 3)), mstype.float32)
+
+    def construct(self, x):
+        x = (x - self.mean) / self.std
+        x = F.transpose(x, (0, 3, 1, 2))
+        return x
 
 
 class ResidualBlock(nn.Cell):
@@ -165,6 +190,7 @@ class ResNet(nn.Cell):
         if not len(layer_nums) == len(in_channels) == len(out_channels) == 4:
             raise ValueError("the length of layer_num, in_channels, out_channels list must be 4!")
 
+        self.data_trans = DataNormTranspose()
         self.conv1 = _conv7x7(3, 64, stride=2)
         self.bn1 = _bn(64)
         self.relu = P.ReLU()
@@ -224,6 +250,7 @@ class ResNet(nn.Cell):
         return nn.SequentialCell(layers)
 
     def construct(self, x):
+        x = self.data_trans(x)
         x = self.conv1(x)
         x = self.bn1(x)
         x = self.relu(x)
