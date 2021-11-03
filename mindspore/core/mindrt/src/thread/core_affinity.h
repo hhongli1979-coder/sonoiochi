@@ -32,6 +32,10 @@ enum BindMode {
   Power_Middle = 2,
 };
 
+#ifdef BIND_CORE
+int SetThreadAffinity(const pthread_t &thread_id, cpu_set_t *cpu_set);
+#endif
+
 class Worker;
 class CoreAffinity {
  public:

@@ -36,21 +36,7 @@ void Worker::CreateThread() { thread_ = std::thread(&Worker::Run, this); }
 
 void Worker::SetAffinity() {
 #ifdef BIND_CORE
-#ifdef __ANDROID__
-  int ret = sched_setaffinity(gettid(), sizeof(cpu_set_t), &mask_);
-  if (ret != THREAD_OK) {
-    THREAD_ERROR("bind thread %d to cpu failed. ERROR %d", gettid(), errno);
-  }
-  return;
-#else
-#if !defined(__APPLE__) && !defined(SUPPORT_MSVC)
-  int ret = pthread_setaffinity_np(pthread_self(), sizeof(cpu_set_t), &mask_);
-  if (ret != THREAD_OK) {
-    THREAD_ERROR("bind thread %lu to cpu failed. ERROR %d", pthread_self(), errno);
-  }
-  return;
-#endif
-#endif
+  SetThreadAffinity(pthread_self(), &mask_);
 #endif
 }
 
