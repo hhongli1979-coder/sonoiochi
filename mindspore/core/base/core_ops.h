@@ -70,6 +70,7 @@ constexpr auto kReal = "Real";
 constexpr auto kGer = "Ger";
 
 // Arrays
+constexpr auto kLeftShift = "LeftShift";
 constexpr auto kDynamicShape = "DynamicShape";
 constexpr auto kStack = "Stack";
 constexpr auto kUnstack = "Unstack";
@@ -171,6 +172,7 @@ inline const PrimitivePtr kPrimStackPush = std::make_shared<Primitive>("StackPus
 inline const PrimitivePtr kPrimStackPop = std::make_shared<Primitive>("StackPop");
 
 // Arrays
+inline const PrimitivePtr kPrimLeftShift = std::make_shared<Primitive>(kLeftShift);
 inline const PrimitivePtr kPrimDynamicBroadcastTo = std::make_shared<Primitive>(kDynamicBroadcastTo);
 inline const PrimitivePtr kPrimBroadcastTo = std::make_shared<Primitive>("BroadcastTo");
 inline const PrimitivePtr kPrimScalarToArray = std::make_shared<Primitive>("scalar_to_array");
