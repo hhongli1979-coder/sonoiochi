@@ -482,6 +482,16 @@ class _AutoParallelContext:
         self.check_context_handle()
         return self._context_handle.get_enable_parallel_optimizer()
 
+    def set_grad_accumulation_shard(self, grad_accumulation_shard):
+        self.check_context_handle()
+        if not isinstance(grad_accumulation_shard, bool):
+            raise TypeError('grad_accumulation_shard is invalid type')
+        self._context_handle.set_grad_accumulation_shard(grad_accumulation_shard)
+
+    def get_grad_accumulation_shard(self):
+        self.check_context_handle()
+        return self._context_handle.get_grad_accumulation_shard()
+
     def set_sharding_propagation(self, sharding_propagation):
         """
         Set the value of sharding strategy propagation in AUTO_PARALLEL mode. If True, the strategy-configured operators

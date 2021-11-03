@@ -125,13 +125,25 @@ def get_bprop_virtual_add(self):
 
 @bprop_getters.register(_VirtualAssignAdd)
 def get_bprop_virtual_assign_add(self):
-    """Generate bprop for VirtualAssignAdd."""
+    """Generate bprop for VirtualAssignAdd. If given a group, a ReduceScatter will be inserted"""
     assign_add = P.AssignAdd()
     cast = P.Cast()
     dtype = P.DType()
     out_tensor = Tensor(0.0, mstype.float16)
+    reduce_scatter = None
+    if self.group:
+        reduce_scatter = ReduceScatter(ReduceOp.SUM, self.group).add_prim_attr("fusion", self.fusion)
+        if self.instance_name:
+            instance_name = "_grad_accumulation_shard_grad" + self.instance_name
+            reduce_scatter.set_prim_instance_name(instance_name)
+            # For pipeline training, as the fused communication will be visited later
+            # this may make memory increase, so we need to add a tag to let the
+            # fused communication not be effective.
+            reduce_scatter.add_prim_attr("not_delay_fusion", True)
 
     def bprop(x, y, out, dout):
+        if reduce_scatter:
+            dout = reduce_scatter(dout)
         temp = assign_add(y, dout)
         return F.depend((cast(out_tensor, dtype(x)), cast(out_tensor, dtype(y))), temp)
 
@@ -248,13 +260,13 @@ def get_bprop_mini_step_all_gather(self):
     def bprop(x, z, out, dout):
         if do_mirror:
             if mean_flag:
-                z = F.depend(z, F.assign_add(z, dout))
-                grad = all_reduce(z)
+                dout = F.depend(dout, z)
+                grad = all_reduce(dout)
                 dx = split(grad)[rank]
                 dx = F.tensor_mul(dx, scale)
             else:
-                z = F.depend(z, F.assign_add(z, dout))
-                grad = all_reduce(z)
+                dout = F.depend(dout, z)
+                grad = all_reduce(dout)
                 dx = split(grad)[rank]
         else:
             dx = dout
@@ -268,6 +280,7 @@ def get_bprop_micro_step_all_gather(self):
     """Generate bprop for _MicroStepAllGather"""
     fusion = self.get_attr_dict()["fusion"]
     mean_flag = self.get_attr_dict()["mean_flag"]
+    do_mirror = self.get_attr_dict()["do_mirror"]
     scale = 1 / self.rank_size
     all_reduce = AllReduce(ReduceOp.SUM, self.group).add_prim_attr("fusion", fusion)
     rank = get_rank(self.group)
@@ -283,6 +296,8 @@ def get_bprop_micro_step_all_gather(self):
     # z: accu_grad
     def bprop(x, z, out, dout):
         z = F.depend(z, dout)
+        if not do_mirror:
+            return (z, cast(out_tensor, dtype(z)))
         real_grad = all_reduce(z)
         real_grad = split(real_grad)[rank]
         if mean_flag:

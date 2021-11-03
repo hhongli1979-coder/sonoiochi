@@ -125,6 +125,11 @@ class ParallelContext {
   }
   bool enable_parallel_optimizer() const { return enable_parallel_optimizer_; }
 
+  void set_grad_accumulation_shard(const bool grad_accumulation_shard) {
+    grad_accumulation_shard_ = grad_accumulation_shard;
+  }
+  bool grad_accumulation_shard() const { return grad_accumulation_shard_; }
+
   bool set_communi_parallel_mode(const std::string &communi_parallel_mode);
   std::string communi_parallel_mode() const { return communi_parallel_mode_; }
   void set_sharding_propagation(const bool);
@@ -171,6 +176,7 @@ class ParallelContext {
   std::string communi_parallel_mode_;
   int64_t optimizer_weight_shard_size_;
   bool optimizer_weight_shard_aggregated_save_;
+  bool grad_accumulation_shard_;
   // In AUTO_PARALLEL mode, 'sharding_propagation_' = True indicates that sharding-configured operators
   // will propagate the sharding strategies to other operators with minimum redistribution cost.
   bool sharding_propagation_;
