@@ -64,7 +64,7 @@ TuplePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> 
 }
 }  // namespace
 
-AbstractBasePtr NameNMSWithMaskInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+AbstractBasePtr NMSWithMaskInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                      const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   return abstract::MakeAbstract(InferShape(primitive, input_args), InferType(primitive, input_args));
