@@ -260,7 +260,6 @@ void E2eDump::DumpParametersAndConst(const session::KernelGraph *graph, const st
   std::map<std::string, size_t> const_map;
   GetConstantId(graph, &const_map);
 
-  // dump parameters
   const auto &parameters = graph->inputs();
   for (auto &item : parameters) {
     DumpSingleAnfNode(item, PARAMETER_OUTPUT_INDEX, dump_path, trans_flag, &const_map, debugger);
