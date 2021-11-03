@@ -49,25 +49,19 @@ def create_dataset(dataset_path, do_train, repeat_num=1, batch_size=32):
                                          num_shards=device_num, shard_id=rank_id)
 
     image_size = 224
-    mean = [0.485 * 255, 0.456 * 255, 0.406 * 255]
-    std = [0.229 * 255, 0.224 * 255, 0.225 * 255]
 
     # define map operations
     if do_train:
         trans = [
             C.Decode(),
             C.Resize((256, 256)),
-            C.CenterCrop(image_size),
-            C.Normalize(mean=mean, std=std),
-            C.HWC2CHW()
+            C.CenterCrop(image_size)
         ]
     else:
         trans = [
             C.Decode(),
             C.Resize((256, 256)),
-            C.CenterCrop(image_size),
-            C.Normalize(mean=mean, std=std),
-            C.HWC2CHW()
+            C.CenterCrop(image_size)
         ]
 
     type_cast_op = C2.TypeCast(mstype.int32)
