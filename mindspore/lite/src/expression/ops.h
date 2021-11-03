@@ -24,6 +24,9 @@ class ConvM : public Node {
   std::vector<int64_t> diletion_;
   int group_;
   std::string weight_init_;
+  Params weight() {return weight_;}
+ private:
+ Params weight_;
 };
 
 class ReluM : public Node {
@@ -35,15 +38,14 @@ class ReluM : public Node {
 };
 class DenseM : public Node {
  public:
-  DenseM(int in, int out, bool has_bias) : in_(in), out_(out), has_bias_(has_bias) {
+  DenseM(int in, int out, bool has_bias) : in_(in), out_(out) {
     params_.push_back(&weight_);
-    if (has_bias) params_.push_back(&bias_);
   };
-
+ Params weight() override {return weight_;} 
  private:
+  Params weight_;
   int in_;
   int out_;
-  bool has_bias_;
 };
 
 class SoftmaxCrossEntropyM : public Node {

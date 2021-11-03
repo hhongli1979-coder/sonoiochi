@@ -31,7 +31,7 @@ Node *Conv(const ConvConfig &cfg) {
   //fill weight
   size_t size = c->out_channel_ * c->in_channel_ * c->kernel_size_[0] * c->kernel_size_[1];
   Params::Mode mode= Params::String2Enum(c->weight_init_);
-  c->weight_.Fill(size,mode);
+  c->weight().Fill(size,mode);
   return c;
   
   ;

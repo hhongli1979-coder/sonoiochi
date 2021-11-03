@@ -224,6 +224,19 @@ set(TRAIN_SRC
         ${TOOLS_DIR}/converter/legacy_optimizer/fusion/matmul_biasadd_fusion_pass.cc
         )
 
+set(EXPRESSION_SRC 
+    ${CMAKE_CURRENT_SOURCE_DIR}/expression/cfg.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/expression/export.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/expression/exportConv.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/expression/expr.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/expression/node.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/expression/ops.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/expression/params.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/expression/topological.cc
+  )
+
+
+
 if(MSLITE_ENABLE_V0)
     set(TRAIN_SRC
             ${TRAIN_SRC}

@@ -9,8 +9,6 @@
 #define __NODE_HPP__
 
 
-
-
 enum OPS { OP_INPUT, OP_BLOCK, OP_CONV, OP_RELU, OP_DENSE, OP_ADD, OP_SOFTMAXCE};
 
 #define REG(_name)                                                              \
@@ -38,14 +36,15 @@ class Node {
   std::vector<Node *> ops_;
   Node *add_;
   size_t Load(std::string file_name, size_t offset = 0);
-  Params weight_;
-  Params bias_;
+  // Params weight_;
+  virtual Params weight()  {return param_;}
+  virtual Params bias() { return param_;}
  protected:
   std::vector<Params *> params_; 
  private:
   std::string name_;
   int primitive_;
-  
+  Params param_;
   
 };
 

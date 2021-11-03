@@ -9,7 +9,7 @@ int main(int argc, char *argv[]) {
   auto x = net->construct(in);
   EXPR::printDot(x);
 
-  Export ex(EXPR::ItemCount());
+  Export ex;
   ex.MakeMs(x); 
   return 0;
 }
