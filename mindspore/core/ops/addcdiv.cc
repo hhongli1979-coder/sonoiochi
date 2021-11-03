@@ -50,8 +50,8 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const
     broadcast_shape = CalBroadCastShape(broadcast_shape, input_data_shape, op_name);
     return std::make_shared<abstract::Shape>(broadcast_shape);
 }
-TypePtr InferType(const PrimitivePtr &prim, const
-std::vector<AbstractBasePtr> &input_args) {
+
+TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
     for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
     }
