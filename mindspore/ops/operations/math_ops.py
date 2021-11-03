@@ -5401,7 +5401,6 @@ class Addcdiv(primitive):
     Performs the element-wise division of tensor x1 by tensor x2, multiply the result by the scalar value and add it to input_data.
 
     .. math::
-
         y[i] = input_data[i] + value[i] * (x1[i] / x2[i])
 
     Inputs:
@@ -5409,6 +5408,7 @@ class Addcdiv(primitive):
         - **x1** (Tensor) - The numerator tensor, with data type float16 and float32.
         - **x2** (Tensor) - The denominator tensor, with data type float16 and float32.
         - **value** (Tensor) - The multiplier for tensor x1/x2, with data type float16, float32, int32.
+
     Outputs:
         Tensor y, has the same shape and dtype as x1/x2.
 
