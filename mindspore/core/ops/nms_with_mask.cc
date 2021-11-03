@@ -33,7 +33,7 @@ abstract::TupleShapePtr InferShape(const PrimitivePtr &primitive, const std::vec
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  auto bboxes_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack());
+  auto bboxes_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
   // bboxes rank must be equal with 2 
   (void)CheckAndConvertUtils::CheckInteger("bboxes_shape rank", bboxes_shape[kShape].size(), kEqual, 2, prim_name);
   // bboxes shape[0] must be positive
