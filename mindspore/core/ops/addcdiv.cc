@@ -53,7 +53,7 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const
 
 TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
     for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
+        MS_EXCEPTION_IF_NULL(item);
     }
     auto op_name = prim->name();
     CheckAndConvertUtils::CheckInteger("input numbers", input_args.size(), kEqual, 4, op_name);
