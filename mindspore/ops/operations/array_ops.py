@@ -178,9 +178,10 @@ class LeftShift(Primitive):
         [1 4 3]
     """
 
-
+    @prim_attr_register
     def __init__(self):
         """Initialize LeftShift"""
+        self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['y'])
 
 
 class ExpandDims(PrimitiveWithInfer):
