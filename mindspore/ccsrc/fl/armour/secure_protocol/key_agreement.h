@@ -22,7 +22,10 @@
 #include <openssl/pem.h>
 #include <openssl/evp.h>
 #endif
+#include <stddef.h>
+
 #include "utils/log_adapter.h"
+#include "openssl/ossl_typ.h"
 
 #define KEY_LEN 32
 #define SALT_LEN 32

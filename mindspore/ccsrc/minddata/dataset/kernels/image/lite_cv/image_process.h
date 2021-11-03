@@ -18,6 +18,8 @@
 #define IMAGE_PROCESS_H_
 
 #include <math.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <vector>
 #include <algorithm>
 #include <iostream>

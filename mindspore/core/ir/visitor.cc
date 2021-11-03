@@ -14,6 +14,10 @@
  * limitations under the License.
  */
 
+#include <ext/alloc_traits.h>
+#include <stddef.h>
+#include <memory>
+
 #include "ir/func_graph.h"
 #include "ir/visitor.h"
 

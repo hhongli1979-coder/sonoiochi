@@ -15,9 +15,21 @@
  */
 
 #include "backend/kernel_compiler/rts/stream_active.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <memory>
+
 #include "runtime/stream.h"
 #include "runtime/device/ascend/ge_runtime/task_info.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "backend/kernel_compiler/task_stream.h"
+#include "ir/anf.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "runtime/base.h"
+#include "utils/log_adapter.h"
+#include "utils/utils.h"
 
 using mindspore::ge::model_runner::StreamActiveTaskInfo;
 using StreamActiveTaskInfoPtr = std::shared_ptr<StreamActiveTaskInfo>;

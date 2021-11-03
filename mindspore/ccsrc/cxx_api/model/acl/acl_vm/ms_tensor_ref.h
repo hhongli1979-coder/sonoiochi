@@ -16,11 +16,14 @@
 #ifndef MINDSPORE_CCSRC_CXX_API_ACL_VM_MS_TENSOR_REF_H
 #define MINDSPORE_CCSRC_CXX_API_ACL_VM_MS_TENSOR_REF_H
 
+#include <stdint.h>
 #include <memory>
 #include <string>
 #include <vector>
+
 #include "include/api/types.h"
 #include "mindspore/core/base/base_ref.h"
+#include "base/base.h"
 
 namespace mindspore {
 class MSTensorRef : public BaseRef {

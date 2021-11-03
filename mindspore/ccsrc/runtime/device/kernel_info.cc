@@ -16,6 +16,10 @@
 
 #include "runtime/device/kernel_info.h"
 
+#include <ext/alloc_traits.h>
+
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace device {
 const kernel::KernelBuildInfo *KernelInfo::select_kernel_build_info() const { return select_kernel_build_info_.get(); }

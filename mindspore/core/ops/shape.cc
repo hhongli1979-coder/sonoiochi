@@ -15,14 +15,23 @@
  */
 
 #include "ops/shape.h"
-#include <string>
+
+#include <ext/alloc_traits.h>
+#include <stdint.h>
 #include <algorithm>
 #include <memory>
 #include <set>
 #include <vector>
+#include <iterator>
+#include <map>
+
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
+#include "abstract/abstract_value.h"
+#include "ir/dtype.h"
+#include "ir/value.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

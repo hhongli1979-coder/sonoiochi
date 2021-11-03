@@ -18,7 +18,11 @@
 #define MINDSPORE_CORE_OPS_TENSOR_ARRAY_READ_H_
 #include <vector>
 #include <string>
+
 #include "ops/primitive_c.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
+#include "utils/visible.h"
 
 namespace mindspore {
 namespace ops {

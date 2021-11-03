@@ -14,7 +14,14 @@
  * limitations under the License.
  */
 #include "backend/optimizer/ascend/ir_fission/splitv_fission.h"
+
+#include <memory>
+
 #include "backend/session/anf_runtime_algorithm.h"
+#include "ir/anf.h"
+#include "ir/primitive.h"
+#include "utils/log_adapter.h"
+#include "utils/utils.h"
 
 namespace mindspore::opt {
 const BaseRef SplitVFission::DefinePattern() const {

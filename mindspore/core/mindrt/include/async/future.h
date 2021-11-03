@@ -17,11 +17,16 @@
 #ifndef MINDSPORE_CORE_MINDRT_INCLUDE_ASYNC_FUTURE_H_
 #define MINDSPORE_CORE_MINDRT_INCLUDE_ASYNC_FUTURE_H_
 
+#include <stdint.h>
 #include <memory>
 #include <utility>
 #include <future>
 #include <iostream>
 #include <list>
+#include <functional>
+#include <new>
+#include <type_traits>
+
 #include "actor/actor.h"
 #include "actor/log.h"
 #include "async/spinlock.h"
@@ -29,12 +34,12 @@
 #include "async/uuid_generator.h"
 #include "async/future_base.h"
 #include "mindrt/include/mindrt.hpp"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 
 template <typename T>
 class Promise;
-
 template <typename T>
 class Option;
 
@@ -444,7 +449,6 @@ class Promise {
 
 template <>
 class Promise<void>;
-
 template <typename T>
 class Promise<T &>;
 

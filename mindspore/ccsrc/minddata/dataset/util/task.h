@@ -20,6 +20,8 @@
 #include <pthread.h>
 #include <sys/syscall.h>
 #endif
+#include <stdint.h>
+#include <sys/types.h>
 #include <chrono>
 #include <exception>
 #include <functional>
@@ -31,15 +33,19 @@
 #include <stdexcept>
 #include <string>
 #include <thread>
+
 #include "minddata/dataset/util/intrp_resource.h"
 #include "minddata/dataset/util/list.h"
 #include "minddata/dataset/util/log_adapter.h"
 #include "minddata/dataset/util/memory_pool.h"
 #include "minddata/dataset/util/services.h"
 #include "minddata/dataset/util/wait_post.h"
+#include "include/api/status.h"
 
 namespace mindspore {
 namespace dataset {
+class TaskGroup;
+
 const uint32_t kWaitInterruptTaskTime = 30;  // the wait time of interrupt task
 
 class TaskManager;

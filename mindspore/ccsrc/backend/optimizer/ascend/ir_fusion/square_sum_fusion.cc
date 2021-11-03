@@ -15,10 +15,12 @@
  */
 #include "backend/optimizer/ascend/ir_fusion/square_sum_fusion.h"
 
+#include <stddef.h>
 #include <memory>
 #include <vector>
 #include <tuple>
 #include <string>
+#include <unordered_map>
 
 #include "backend/session/anf_runtime_algorithm.h"
 #include "utils/utils.h"
@@ -26,6 +28,14 @@
 #include "backend/optimizer/common/helper.h"
 #include "runtime/device/kernel_info.h"
 #include "utils/trace_base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/type_id.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

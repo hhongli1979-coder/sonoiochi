@@ -17,8 +17,11 @@
 #ifndef MINDSPORE_CORE_MINDRT_INCLUDE_MINDRT_HPP_H_
 #define MINDSPORE_CORE_MINDRT_INCLUDE_MINDRT_HPP_H_
 
+#include <stdint.h>
 #include <string>
+
 #include "mindrt/include/actor/actor.h"
+#include "actor/aid.h"
 
 // brief provide an asynchronous programming framework as Actor model
 namespace mindspore {

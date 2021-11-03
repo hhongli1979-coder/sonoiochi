@@ -15,7 +15,12 @@
  */
 
 #include "backend/kernel_compiler/hccl/hcom_receive.h"
+
+#include <ext/alloc_traits.h>
+#include <memory>
+
 #include "runtime/hccl_adapter/hccl_adapter.h"
+#include "hccl/hccl_types.h"
 
 namespace mindspore {
 namespace kernel {

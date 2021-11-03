@@ -21,15 +21,19 @@
 #include <mutex>
 #include <string>
 #include <utility>
+
 #include "minddata/dataset/util/allocator.h"
 #include "minddata/dataset/util/intrp_resource.h"
 #include "minddata/dataset/util/log_adapter.h"
 #include "minddata/dataset/util/service.h"
 #include "minddata/dataset/util/services.h"
 #include "minddata/dataset/util/status.h"
+#include "include/api/status.h"
 
 namespace mindspore {
 namespace dataset {
+class IntrpResource;
+
 using SvcAllocator = Allocator<std::pair<const std::string, IntrpResource *>>;
 
 class IntrpService : public Service {

@@ -15,10 +15,17 @@
  */
 #include "backend/optimizer/pass/getitem_tuple.h"
 
+#include <stdint.h>
 #include <memory>
+#include <vector>
+
 #include "base/core_ops.h"
 #include "utils/utils.h"
 #include "backend/optimizer/common/helper.h"
+#include "ir/anf.h"
+#include "ir/scalar.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

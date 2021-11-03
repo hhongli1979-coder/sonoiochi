@@ -15,12 +15,17 @@
  */
 
 #include "backend/kernel_compiler/tbe/tbe_kernel_select/tbe_kernel_reduce_selecter.h"
+
 #include <string>
 #include <vector>
+#include <algorithm>
+#include <cstdint>
+
 #include "utils/utils.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/kernel_compiler/tbe/tbe_kernel_select/common_utils.h"
 #include "backend/kernel_compiler/common_utils.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace kernel {

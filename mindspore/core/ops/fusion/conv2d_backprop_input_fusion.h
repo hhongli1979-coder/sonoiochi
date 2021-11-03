@@ -17,9 +17,16 @@
 #ifndef MINDSPORE_CORE_OPS_CONV2D_BACKPROP_INPUT_FUSION_H_
 #define MINDSPORE_CORE_OPS_CONV2D_BACKPROP_INPUT_FUSION_H_
 #include <vector>
+#include <cstdint>
+#include <string>
+
 #include "ops/grad/conv2d_backprop_input.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
+#include "base/base.h"
+#include "include/api/format.h"
+#include "ir/device_sync.h"
+#include "utils/visible.h"
 
 namespace mindspore {
 namespace ops {

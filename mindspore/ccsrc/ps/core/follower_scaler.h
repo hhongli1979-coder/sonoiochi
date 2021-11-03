@@ -25,13 +25,16 @@
 #include <thread>
 #include <functional>
 #include <condition_variable>
+
 #include "utils/log_adapter.h"
 #include "ps/core/abstract_node.h"
+#include "ps/constants.h"
 
 namespace mindspore {
 namespace ps {
 namespace core {
 class AbstractNode;
+
 // Scaling state machine: kNormal->kPreparing->kWaiting->kScaling->kNormal
 enum class NodeScaleState {
   // This state means the server/worker node is not involved with scaling operations.

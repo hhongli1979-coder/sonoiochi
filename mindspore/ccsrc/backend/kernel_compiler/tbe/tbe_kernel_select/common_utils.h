@@ -15,9 +15,14 @@
  */
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_TBE_KERNEL_SELECT_COMMON_UTILS_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_TBE_KERNEL_SELECT_COMMON_UTILS_H_
+#include <stddef.h>
+#include <stdint.h>
 #include <string>
 #include <vector>
+
 #include "backend/session/anf_runtime_algorithm.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 namespace kernel {

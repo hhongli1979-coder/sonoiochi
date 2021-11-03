@@ -26,8 +26,15 @@
 #include "runtime/device/kernel_info.h"
 #include "backend/kernel_compiler/kernel.h"
 #include "backend/session/kernel_graph.h"
+#include "backend/optimizer/ascend/ascend_pass_control.h"
+#include "base/base.h"
+#include "runtime/device/ascend/lic_manager.h"
 
 namespace mindspore {
+namespace session {
+class KernelGraph;
+}  // namespace session
+
 namespace opt {
 using FusedNodeRecord = std::vector<std::unordered_set<AnfNodePtr>>;
 

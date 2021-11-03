@@ -16,8 +16,12 @@
 
 #include "minddata/mindrecord/include/shard_category.h"
 
+#include <algorithm>
+
 namespace mindspore {
 namespace mindrecord {
+class ShardTaskList;
+
 ShardCategory::ShardCategory(const std::vector<std::pair<std::string, std::string>> &categories, int64_t num_elements,
                              bool replacement)
     : categories_(categories),

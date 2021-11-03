@@ -15,8 +15,22 @@
  */
 
 #include "ops/lars_v2_update.h"
+
+#include <ext/alloc_traits.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <map>
+#include <set>
+
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
+#include "abstract/dshape.h"
+#include "abstract/primitive_infer_map.h"
+#include "abstract/utils.h"
+#include "base/core_ops.h"
+#include "ir/dtype/number.h"
+#include "ir/primitive.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

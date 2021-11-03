@@ -15,16 +15,31 @@
  */
 
 #include "runtime/device/ascend/executor/tiling/op_tiling_adapter.h"
-#include "backend/kernel_compiler/tbe/tbe_kernel_build.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <iterator>
+#include <memory>
+#include <utility>
+
 #include "backend/kernel_compiler/tbe/tbe_dynaminc_shape_util.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "runtime/device/ascend/ge_types_convert.h"
 #include "utils/utils.h"
-#include "external/graph/tensor.h"
-#include "external/register/op_tiling_registry.h"
-#include "graph/utils/graph_utils.h"
-#include "common/ge_inner_error_codes.h"
 #include "graph/utils/op_desc_utils.h"
+#include "abstract/primitive_infer_map.h"
+#include "backend/kernel_compiler/oplib/opinfo.h"
+#include "graph/compute_graph.h"
+#include "graph/ge_attr_value.h"
+#include "graph/ge_tensor.h"
+#include "graph/node.h"
+#include "graph/op_desc.h"
+#include "graph/utils/attr_utils.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "graph/types.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace device {

@@ -15,10 +15,10 @@
  */
 
 #include "utils/json_operation_utils.h"
-#include <string>
-#include <vector>
+
 #include <nlohmann/json.hpp>
-#include "ir/dtype.h"
+#include <string>
+
 namespace mindspore {
 bool ParseJson(const std::string &str, nlohmann::json *des_json) {
   try {

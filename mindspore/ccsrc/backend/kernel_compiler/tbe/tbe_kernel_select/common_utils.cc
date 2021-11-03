@@ -15,11 +15,21 @@
  */
 
 #include "backend/kernel_compiler/tbe/tbe_kernel_select/common_utils.h"
+
 #include <set>
 #include <string>
+#include <cstdint>
+#include <memory>
+
 #include "base/base.h"
 #include "common/trans.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "abstract/dshape.h"
+#include "backend/session/kernel_graph.h"
+#include "ir/anf.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+#include "utils/utils.h"
 
 namespace mindspore {
 namespace kernel {

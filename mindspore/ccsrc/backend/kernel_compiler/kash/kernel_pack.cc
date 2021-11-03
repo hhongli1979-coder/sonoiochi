@@ -14,15 +14,29 @@
  * limitations under the License.
  */
 
-#include <unistd.h>
+#include <bits/exception.h>
+#include <stdint.h>
+#include <string.h>
 #include <fstream>
 #include <thread>
+#include <algorithm>
+#include <chrono>
+#include <map>
+#include <new>
+#include <string>
+#include <vector>
+
 #include "nlohmann/json.hpp"
 #include "securec/include/securec.h"
 #include "utils/log_adapter.h"
-#include "utils/convert_utils.h"
 #include "utils/system/sha256.h"
 #include "backend/kernel_compiler/common_utils.h"
+#include "backend/kernel_compiler/kernel.h"
+#include "ir/device_sync.h"
+#include "nlohmann/detail/iterators/iter_impl.hpp"
+#include "nlohmann/json_fwd.hpp"
+#include "utils/convert_utils_base.h"
+
 namespace mindspore {
 namespace kernel {
 namespace {

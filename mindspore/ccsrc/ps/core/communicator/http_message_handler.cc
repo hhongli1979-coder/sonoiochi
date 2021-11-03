@@ -16,23 +16,20 @@
 
 #include "ps/core/communicator/http_message_handler.h"
 
-#include <event2/event.h>
 #include <event2/buffer.h>
-#include <event2/bufferevent.h>
-#include <event2/bufferevent_compat.h>
 #include <event2/http.h>
-#include <event2/http_compat.h>
 #include <event2/http_struct.h>
-#include <event2/listener.h>
-#include <event2/util.h>
-
-#include <fcntl.h>
-#include <unistd.h>
+#include <securec.h>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <string>
-#include <functional>
+#include <utility>
+
+#include "nlohmann/json.hpp"
+#include "ps/constants.h"
+#include "utils/log_adapter.h"
+
+struct event_base;
 
 namespace mindspore {
 namespace ps {

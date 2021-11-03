@@ -16,6 +16,8 @@
 
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_MEM_REUSE_KERNEL_REFCOUNT_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_MEM_REUSE_KERNEL_REFCOUNT_H_
+#include <stddef.h>
+#include <stdint.h>
 #include <vector>
 #include <map>
 #include <string>
@@ -32,7 +34,7 @@ class KernelRefCount {
  public:
   uint32_t stream_id_;
   int ref_count_;
-  // used by dynamic memory pool, it will be reseted by ref_count_ when one minibatch end
+  // used by dynamic memory pool, it will be reset by ref_count_ when one minibatch end
   int ref_count_dynamic_use_;
   size_t offset_;
   size_t size_;

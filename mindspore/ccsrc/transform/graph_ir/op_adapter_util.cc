@@ -16,16 +16,33 @@
 
 #include "transform/graph_ir/op_adapter_util.h"
 
+#include <ext/alloc_traits.h>
 #include <string>
 #include <vector>
 #include <algorithm>
+#include <cstdint>
+#include <ostream>
+#include <unordered_map>
+#include <utility>
 
 #include "utils/utils.h"
 #include "utils/check_convert_utils.h"
 #include "transform/graph_ir/op_adapter_base.h"
 #include "transform/graph_ir/io_format_map.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/dtype/type.h"
+#include "ir/dtype/type_id.h"
+#include "ir/primitive.h"
+#include "ir/scalar.h"
+#include "graph/tensor.h"
+#include "transform/graph_ir/util.h"
+#include "graph/types.h"
 
 namespace mindspore {
+namespace tensor {
+class Tensor;
+}  // namespace tensor
+
 namespace transform {
 GeTensor ConvertAnyUtil(const ValuePtr &value, const AnyTraits<mindspore::tensor::Tensor> &) {
   // To-DO the format may read from ME tensor

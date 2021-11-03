@@ -21,8 +21,14 @@
 #include <string>
 #include <sstream>
 #include <memory>
-#include "utils/symbolic.h"
-#include "abstract/utils.h"
+#include <cstdint>
+#include <iterator>
+
+#include "abstract/dshape.h"
+#include "ir/dtype.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/scalar.h"
+#include "ir/value.h"
 
 namespace mindspore {
 namespace abstract {

@@ -16,6 +16,17 @@
 
 #include "transform/graph_ir/op_declare/random_ops_declare.h"
 
+#include <stdint.h>
+#include <memory>
+#include <string>
+
+#include "base/core_ops.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/primitive.h"
+#include "transform/graph_ir/op_adapter_base.h"
+#include "transform/graph_ir/op_adapter_map.h"
+
 namespace mindspore::transform {
 // DropOutGenMask
 INPUT_MAP(DropOutGenMask) = {{1, INPUT_DESC(shape)}, {2, INPUT_DESC(prob)}};

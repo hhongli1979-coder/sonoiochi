@@ -17,7 +17,10 @@
 #ifndef MINDSPORE_CORE_MINDRT_INCLUDE_ACTOR_AID_H
 #define MINDSPORE_CORE_MINDRT_INCLUDE_ACTOR_AID_H
 
+#include <stdint.h>
 #include <string>
+#include <ostream>
+#include <system_error>
 
 #include "actor/log.h"
 

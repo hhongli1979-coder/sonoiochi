@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CORE_MINDRT_RUNTIME_CORE_AFFINITY_H_
 #define MINDSPORE_CORE_MINDRT_RUNTIME_CORE_AFFINITY_H_
 
+#include <stddef.h>
 #include <vector>
 #include <thread>
 
@@ -33,6 +34,7 @@ enum BindMode {
 };
 
 class Worker;
+
 class CoreAffinity {
  public:
   CoreAffinity() = default;

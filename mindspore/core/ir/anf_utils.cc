@@ -16,6 +16,13 @@
 
 #include "ir/anf_utils.h"
 
+#include <stdint.h>
+#include <algorithm>
+#include <memory>
+
+#include "utils/log_adapter.h"
+#include "utils/shape_utils.h"
+
 namespace mindspore {
 bool AnfUtils::IsDimUnknown(const abstract::ShapePtr &shape) {
   MS_EXCEPTION_IF_NULL(shape);

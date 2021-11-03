@@ -16,9 +16,14 @@
 
 #include <set>
 #include <string>
+#include <memory>
 
 #include "utils/parallel_node_check.h"
 #include "base/core_ops.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
+#include "ir/primitive.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 // clang-format off

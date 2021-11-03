@@ -15,7 +15,12 @@
  */
 
 #include "ops/adder.h"
+
+#include <cstdint>
+
 #include "ops/op_utils.h"
+#include "ir/anf.h"
+#include "ir/value.h"
 
 namespace mindspore {
 namespace ops {

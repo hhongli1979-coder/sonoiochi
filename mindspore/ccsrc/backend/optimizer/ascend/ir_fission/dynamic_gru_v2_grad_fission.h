@@ -17,7 +17,11 @@
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_IR_FISSION_DYNAMIC_GRU_V2_GRAD_FISSION_H_
 
 #include <vector>
+
 #include "backend/optimizer/common/optimizer.h"
+#include "backend/optimizer/common/pattern_engine.h"
+#include "base/base.h"
+#include "base/base_ref.h"
 
 namespace mindspore {
 namespace opt {

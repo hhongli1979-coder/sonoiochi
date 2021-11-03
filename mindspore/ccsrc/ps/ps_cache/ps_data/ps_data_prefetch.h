@@ -16,12 +16,21 @@
 #ifndef MINDSPORE_CCSRC_PS_PS_CACHE_PS_DATA_PS_DATA_PREFETCH_H_
 #define MINDSPORE_CCSRC_PS_PS_CACHE_PS_DATA_PS_DATA_PREFETCH_H_
 
+#include <stddef.h>
 #include <map>
 #include <string>
 #include <memory>
 #include <atomic>
 #include <condition_variable>
+#include <mutex>
+
 #include "ps/ps_cache/ps_data/ps_data_channel.h"
+
+namespace mindspore {
+namespace ps {
+class PsDataChannel;
+}  // namespace ps
+}  // namespace mindspore
 
 #define EXPORT __attribute__((visibility("default")))
 

@@ -22,8 +22,11 @@
 #include <vector>
 #include <unordered_map>
 #include <memory>
+#include <iosfwd>
+
 #include "ir/anf.h"
 #include "ir/manager.h"
+#include "base/base.h"
 
 namespace mindspore {
 /* namespace to support opt */

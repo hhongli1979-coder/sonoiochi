@@ -21,9 +21,13 @@
 #include <string>
 #include <utility>
 #include <unordered_map>
+#include <functional>
+
 #include "ir/anf.h"
 #include "backend/optimizer/common/pattern_engine.h"
 #include "backend/optimizer/common/optimizer.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 namespace opt {

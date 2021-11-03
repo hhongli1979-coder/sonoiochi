@@ -14,15 +14,17 @@
  * limitations under the License.
  */
 
+#include <memory>
+
 #include "ir/meta_tensor.h"
-
-#include <functional>
-#include <numeric>
-#include <vector>
-#include <sstream>
-#include <string>
-
 #include "abstract/abstract_value.h"
+#include "base/base.h"
+#include "ir/dtype.h"
+#include "ir/dtype/number.h"
+#include "ir/dtype/type.h"
+#include "ir/param_info.h"
+#include "ir/value.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace tensor {

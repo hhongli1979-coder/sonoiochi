@@ -14,9 +14,6 @@
  * limitations under the License.
  */
 
-#include <map>
-#include <string>
-
 #include "ops/greater_equal.h"
 
 namespace mindspore {

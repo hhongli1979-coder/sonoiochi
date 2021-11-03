@@ -20,8 +20,12 @@
 #include <string>
 #include <memory>
 #include <functional>
+#include <iosfwd>
 
 #include "ir/anf.h"
+#include "base/base.h"
+#include "utils/log_adapter.h"
+#include "utils/visible.h"
 
 namespace mindspore {
 /// \beief Named defines an abstract class that records the name and hash_id.

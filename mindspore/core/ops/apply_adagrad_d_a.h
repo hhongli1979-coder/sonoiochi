@@ -25,6 +25,9 @@
 #include "abstract/abstract_value.h"
 #include "ops/primitive_c.h"
 #include "utils/check_convert_utils.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 namespace ops {

@@ -16,6 +16,7 @@
 #ifndef MINDSPORE_CORE_UTILS_BASE_REF_H_
 #define MINDSPORE_CORE_UTILS_BASE_REF_H_
 
+#include <stdint.h>
 #include <type_traits>
 #include <algorithm>
 #include <vector>
@@ -25,8 +26,15 @@
 #include <sstream>
 #include <utility>
 #include <iterator>
+#include <functional>
+#include <initializer_list>
+#include <typeinfo>
 
 #include "ir/value.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "utils/log_adapter.h"
+#include "utils/visible.h"
 
 namespace mindspore {
 class BaseRef;

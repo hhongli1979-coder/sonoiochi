@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CORE_UTILS_CRYPTO_H
 #define MINDSPORE_CORE_UTILS_CRYPTO_H
 
+#include <stddef.h>
 #include <string>
 #include <memory>
 

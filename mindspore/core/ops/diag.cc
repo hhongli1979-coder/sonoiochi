@@ -14,12 +14,18 @@
  * limitations under the License.
  */
 
-#include <set>
-#include <string>
+#include <ext/alloc_traits.h>
 #include <vector>
 #include <memory>
+#include <cstdint>
+
 #include "ops/diag.h"
 #include "ops/op_utils.h"
+#include "abstract/dshape.h"
+#include "abstract/utils.h"
+#include "utils/check_convert_utils.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

@@ -16,6 +16,7 @@
 
 #include "utils/config_manager.h"
 
+#include <stdint.h>
 #include <map>
 
 #include "utils/log_adapter.h"

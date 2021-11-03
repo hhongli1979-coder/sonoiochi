@@ -16,7 +16,9 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_COMMON_FUSION_ID_ALLOCATOR_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_COMMON_FUSION_ID_ALLOCATOR_H_
 
+#include <stdint.h>
 #include <memory>
+
 #include "base/base.h"
 
 namespace mindspore {

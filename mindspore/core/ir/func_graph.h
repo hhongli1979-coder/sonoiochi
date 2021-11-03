@@ -19,6 +19,7 @@
 #ifndef MINDSPORE_CORE_IR_FUNC_GRAPH_H_
 #define MINDSPORE_CORE_IR_FUNC_GRAPH_H_
 
+#include <stdint.h>
 #include <set>
 #include <map>
 #include <string>
@@ -29,6 +30,7 @@
 #include <unordered_set>
 #include <functional>
 #include <utility>
+#include <cstddef>
 
 #include "ir/anf.h"
 #include "ir/manager.h"
@@ -39,6 +41,13 @@
 #include "ir/func_graph_cloner.h"
 #include "abstract/abstract_value.h"
 #include "api/ir/func_graph.h"
+#include "api/ir/func_graph_manager.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
+#include "ir/meta_tensor.h"
+#include "utils/hashing.h"
+#include "utils/info.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 using BaseRefCounterMap = OrderedMap<BaseRef, int, BaseRefHash>;
@@ -93,8 +102,10 @@ const char kFuncGraphFlagRecursive[] = "Recursive";
 
 namespace abstract {
 class AbstractKeywordArg;
+
 using AbstractKeywordArgPtr = std::shared_ptr<AbstractKeywordArg>;
 class AbstractFunction;
+
 using AbstractFunctionPtr = std::shared_ptr<AbstractFunction>;
 }  // namespace abstract
 

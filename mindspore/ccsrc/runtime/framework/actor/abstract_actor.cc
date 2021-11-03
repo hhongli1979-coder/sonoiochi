@@ -15,8 +15,13 @@
  */
 
 #include "runtime/framework/actor/abstract_actor.h"
+
+#include <unordered_map>
+
 #include "runtime/framework/actor/output_actor.h"
 #include "utils/log_adapter.h"
+#include "actor/op_actor.h"
+#include "async/async.h"
 
 namespace mindspore {
 namespace runtime {

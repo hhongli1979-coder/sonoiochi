@@ -15,10 +15,22 @@
  */
 
 #include "runtime/device/ascend/ge_runtime/task/hccl_task.h"
+
+#include <ext/alloc_traits.h>
 #include <algorithm>
+#include <cstdint>
+#include <iterator>
+#include <string>
+#include <utility>
+
 #include "runtime/device/ascend/ge_runtime/task/task_factory.h"
 #include "common/opskernel/ops_kernel_info_store.h"
 #include "common/opskernel/ge_task_info.h"
+#include "runtime/device/ascend/ge_runtime/model_context.h"
+#include "runtime/device/ascend/ge_runtime/task_info.h"
+#include "runtime/rt_model.h"
+#include "runtime/stream.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::ge::model_runner {
 std::map<rtModel_t, std::map<uint32_t, std::vector<std::weak_ptr<HcclTask::StreamGuard>>>>

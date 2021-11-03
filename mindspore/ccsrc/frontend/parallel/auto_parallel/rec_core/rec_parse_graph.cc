@@ -47,7 +47,7 @@ Graph::NodeType MakeNewOperator(const std::vector<std::shared_ptr<OperatorInfo>>
   auto op_type = ops[iter_ops]->type();
   auto idx = DictOpType.find(op_type);
   if (idx == DictOpType.end()) {
-    NewOp.apply.op_type = OperatorType::kRecUnkownType;
+    NewOp.apply.op_type = OperatorType::kRecUnknownType;
     MS_LOG(INFO) << ops[iter_ops]->name() << ": Unknown operator type " << op_type;
   } else {
     NewOp.apply.op_type = DictOpType.at(op_type);
@@ -186,7 +186,7 @@ void Eliminate_Aux(const size_t node_index, const std::shared_ptr<Graph> &graph,
                    const std::shared_ptr<std::vector<std::vector<size_t>>> &eli_list) {
   std::vector<size_t> eli;
   eli.push_back(node_index);
-  for (size_t i = 0; i < (size_t)graph->nodes[node_index].node_out.size(); i++) {
+  for (size_t i = 0; i < graph->nodes[node_index].node_out.size(); i++) {
     eli.push_back(graph->nodes[node_index].node_out[i]);
   }
   eli_list->push_back(eli);
@@ -235,22 +235,22 @@ std::shared_ptr<Graph> EliminateGraph(const std::shared_ptr<Graph> &graph,
                                       const std::shared_ptr<std::vector<std::vector<size_t>>> &eli_list,
                                       const std::shared_ptr<std::vector<size_t>> &index_list) {
   MS_EXCEPTION_IF_NULL(graph);
-  for (size_t node_index = 0; node_index < (size_t)graph->nodes.size(); node_index++) {
+  for (size_t node_index = 0; node_index < graph->nodes.size(); node_index++) {
     auto type = graph->nodes[node_index].apply.op_type;
     if (ElementWiseOpType.find(type) != ElementWiseOpType.end()) {
       Eliminate_Aux(node_index, graph, eli_list);
     }
   }
   index_list->reserve(graph->nodes.size());
-  for (size_t i = 0; i < (size_t)graph->nodes.size(); i++) {
+  for (size_t i = 0; i < graph->nodes.size(); i++) {
     index_list->push_back(i);
   }
-  for (size_t i = 0; i < (size_t)eli_list->size(); i++) {
+  for (size_t i = 0; i < eli_list->size(); i++) {
     if (eli_list->at(i)[0] >= index_list->size()) {
       MS_LOG(EXCEPTION) << "Failure: Operators' elements out of range.";
     }
     index_list->at(eli_list->at(i)[0]) = SIZE_MAX;
-    for (size_t j = eli_list->at(i)[0] + 1; j < (size_t)index_list->size(); j++) {
+    for (size_t j = eli_list->at(i)[0] + 1; j < index_list->size(); j++) {
       index_list->at(j)--;
     }
   }

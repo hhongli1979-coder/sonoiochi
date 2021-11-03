@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_PS_CORE_NODE_MANAGER_H_
 #define MINDSPORE_CCSRC_PS_CORE_NODE_MANAGER_H_
 
+#include <stdint.h>
 #include <atomic>
 #include <cstdlib>
 #include <functional>
@@ -32,15 +33,21 @@
 #include <unordered_set>
 #include <deque>
 #include <algorithm>
+#include <mutex>
 
 #include "ps/core/node.h"
 #include "utils/log_adapter.h"
 #include "utils/convert_utils_base.h"
 #include "ps/core/cluster_metadata.h"
+#include "proto/comm.pb.h"
+
+struct timeval;
 
 namespace mindspore {
 namespace ps {
 namespace core {
+struct NodeInfo;
+
 class NodeManager {
  public:
   NodeManager()

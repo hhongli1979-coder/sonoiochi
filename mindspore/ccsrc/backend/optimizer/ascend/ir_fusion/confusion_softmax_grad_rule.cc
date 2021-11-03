@@ -22,6 +22,9 @@
 #include "ir/primitive.h"
 #include "utils/utils.h"
 #include "backend/optimizer/common/helper.h"
+#include "ir/func_graph.h"
+#include "ir/value.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

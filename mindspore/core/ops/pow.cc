@@ -15,9 +15,16 @@
  */
 
 #include "ops/pow.h"
+
+#include <ext/alloc_traits.h>
+#include <map>
+#include <memory>
+
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/dshape.h"
+#include "ir/primitive.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

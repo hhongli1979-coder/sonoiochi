@@ -24,7 +24,11 @@
 #include <functional>
 #include <mutex>
 #include <vector>
+
 #include "runtime/hardware/device_context.h"
+#include "ir/device_sync.h"
+#include "utils/ms_utils.h"
+
 namespace mindspore {
 namespace device {
 using DeviceContextCreator = std::function<std::shared_ptr<DeviceContext>(const DeviceContextKey &)>;

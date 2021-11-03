@@ -18,12 +18,16 @@
 
 #include <sentencepiece_trainer.h>
 #include <sentencepiece_processor.h>
+#include <sys/stat.h>
 #include <fstream>
+#include <optional>
+#include <type_traits>
+#include <utility>
 
 #include "utils/file_utils.h"
-#include "utils/ms_utils.h"
 #include "utils/utils.h"
-#include "minddata/dataset/util/path.h"
+#include "include/dataset/constants.h"
+#include "util/status.h"
 
 namespace mindspore {
 namespace dataset {

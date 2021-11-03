@@ -17,12 +17,15 @@
 #ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_TEXT_SENTENCE_PIECE_VOCAB_H_
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_TEXT_SENTENCE_PIECE_VOCAB_H_
 
+#include <stdint.h>
 #include <string>
 #include <memory>
 #include <vector>
 #include <unordered_map>
+
 #include "minddata/dataset/util/status.h"
 #include "minddata/dataset/include/dataset/constants.h"
+#include "include/api/status.h"
 
 namespace mindspore {
 namespace dataset {

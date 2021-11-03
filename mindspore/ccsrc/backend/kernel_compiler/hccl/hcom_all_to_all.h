@@ -17,9 +17,16 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_HCCL_HCOM_ALL_TO_ALL_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_HCCL_HCOM_ALL_TO_ALL_H_
 
+#include <stddef.h>
+#include <stdint.h>
 #include <memory>
 #include <vector>
+
 #include "backend/kernel_compiler/hccl/hccl_kernel.h"
+#include "backend/kernel_compiler/ascend_kernel_mod.h"
+#include "backend/kernel_compiler/kernel.h"
+#include "base/base.h"
+#include "hccl/hccl_types.h"
 
 namespace mindspore::kernel {
 class HcomAllToAllKernel : public HcclKernel {

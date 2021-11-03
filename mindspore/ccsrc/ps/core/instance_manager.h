@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_PS_CORE_INSTANCE_MANAGER_H_
 #define MINDSPORE_CCSRC_PS_CORE_INSTANCE_MANAGER_H_
 
+#include <stdint.h>
 #include <cstdlib>
 #include <iostream>
 #include <memory>
@@ -34,6 +35,11 @@
 namespace mindspore {
 namespace ps {
 namespace core {
+class Node;
+class NodeManager;
+class TcpClient;
+struct NodeInfo;
+
 // The class helps scheduler node to do new instance or query instance operation for the cluster.
 class InstanceManager {
  public:

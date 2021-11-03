@@ -16,10 +16,20 @@
 
 #include "abstract/analysis_context.h"
 
+#include <ext/alloc_traits.h>
+#include <stdint.h>
 #include <algorithm>
+#include <iterator>
+#include <ostream>
+#include <utility>
+#include <vector>
 
 #include "utils/symbolic.h"
 #include "utils/trace_base.h"
+#include "ir/anf.h"
+#include "ir/func_graph.h"
+#include "utils/hashing.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace abstract {

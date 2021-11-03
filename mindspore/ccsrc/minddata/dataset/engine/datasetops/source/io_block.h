@@ -18,9 +18,11 @@
 
 #include <string>
 #include <vector>
+#include <cstdint>
 
 #include "minddata/dataset/util/auto_index.h"
 #include "minddata/dataset/util/status.h"
+#include "include/api/status.h"
 
 namespace mindspore {
 namespace dataset {

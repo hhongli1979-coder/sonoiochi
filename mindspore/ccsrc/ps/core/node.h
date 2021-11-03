@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_PS_CORE_NODE_H_
 #define MINDSPORE_CCSRC_PS_CORE_NODE_H_
 
+#include <stdint.h>
 #include <atomic>
 #include <cstdlib>
 #include <functional>
@@ -30,6 +31,7 @@
 #include <utility>
 #include <tuple>
 #include <map>
+#include <mutex>
 
 #include "ps/core/cluster_metadata.h"
 #include "ps/core/cluster_config.h"
@@ -38,10 +40,16 @@
 #include "ps/core/communicator/tcp_client.h"
 #include "ps/core/communicator/tcp_server.h"
 #include "ps/core/file_configuration.h"
+#include "proto/comm.pb.h"
+#include "ps/constants.h"
+#include "ps/core/communicator/message.h"
+#include "ps/core/configuration.h"
 
 namespace mindspore {
 namespace ps {
 namespace core {
+class TcpClient;
+
 constexpr int kTimeoutInSeconds = 180;
 constexpr int kCommTimeoutInSeconds = 180;
 class Node {

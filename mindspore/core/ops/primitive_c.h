@@ -20,9 +20,16 @@
 #include <vector>
 #include <map>
 #include <memory>
+#include <functional>
+
 #include "ir/primitive.h"
 #include "abstract/primitive_infer_map.h"
 #include "ir/value.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "utils/visible.h"
+
 namespace mindspore {
 namespace ops {
 /// \brief PrimitiveC defines the base class for end side operators.

@@ -14,12 +14,27 @@
  * limitations under the License.
  */
 #include "backend/optimizer/ascend/ir_fusion/fused_batch_norm_fusion.h"
+
+#include <stddef.h>
+#include <stdint.h>
 #include <memory>
-#include <algorithm>
+#include <unordered_map>
+#include <utility>
+
 #include "backend/optimizer/common/helper.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "utils/utils.h"
 #include "utils/trace_base.h"
+#include "abstract/abstract_value.h"
+#include "base/float16.h"
+#include "ir/dtype/type_id.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "utils/compact_set.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

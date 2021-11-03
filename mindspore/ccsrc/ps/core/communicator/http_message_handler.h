@@ -23,7 +23,7 @@
 #include <event2/keyvalq_struct.h>
 #include <event2/listener.h>
 #include <event2/util.h>
-
+#include <stdint.h>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -39,6 +39,9 @@
 #include "ps/core/communicator/request_process_result_code.h"
 #include "nlohmann/json.hpp"
 #include "ps/constants.h"
+#include "nlohmann/json_fwd.hpp"
+
+struct event_base;
 
 namespace mindspore {
 namespace ps {

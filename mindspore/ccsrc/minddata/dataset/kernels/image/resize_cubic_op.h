@@ -24,12 +24,16 @@
 #include <vector>
 #include <utility>
 #include <random>
+
 #include "lite_cv/lite_mat.h"
 #include "minddata/dataset/util/status.h"
 #include "utils/log_adapter.h"
+#include "include/api/status.h"
 
 namespace mindspore {
 namespace dataset {
+class LiteMat;
+
 /// \brief Calculate the coefficient for interpolation firstly
 int calc_coeff(int input_size, int out_size, int input0, int input1, struct interpolation *interp,
                std::vector<int> &regions, std::vector<double> &coeffs_interp);

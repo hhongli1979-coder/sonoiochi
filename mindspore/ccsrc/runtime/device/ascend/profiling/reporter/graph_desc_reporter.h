@@ -17,10 +17,14 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_PROFILING_REPORTER_GRAPH_DESC_REPORTER_H_
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_PROFILING_REPORTER_GRAPH_DESC_REPORTER_H_
 
+#include <stdint.h>
 #include <utility>
 #include <string>
 #include <vector>
+
 #include "runtime/device/ascend/profiling/reporter/desc_reporter.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 namespace device {

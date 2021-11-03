@@ -15,12 +15,21 @@
  */
 
 #include "backend/kernel_compiler/host/host_kernel_metadata.h"
+
+#include <stddef.h>
 #include <memory>
 #include <string>
-#include "backend/kernel_compiler/oplib/oplib.h"
-#include "backend/kernel_compiler/common_utils.h"
+#include <set>
+
 #include "backend/session/anf_runtime_algorithm.h"
 #include "base/core_ops.h"
+#include "backend/kernel_compiler/kernel.h"
+#include "backend/kernel_compiler/kernel_build_info.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/type_id.h"
+#include "ir/primitive.h"
+#include "utils/log_adapter.h"
+#include "utils/utils.h"
 
 namespace mindspore {
 namespace kernel {

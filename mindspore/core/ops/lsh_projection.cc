@@ -15,7 +15,16 @@
  */
 
 #include "ops/lsh_projection.h"
+
+#include <ext/alloc_traits.h>
+#include <cstdint>
+#include <memory>
+
 #include "ops/op_utils.h"
+#include "ir/dtype/number.h"
+#include "ir/primitive.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

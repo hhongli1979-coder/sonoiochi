@@ -16,16 +16,18 @@
 #ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_CORE_CONFIG_MANAGER_H_
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_CORE_CONFIG_MANAGER_H_
 
+#include <stdint.h>
 #include <atomic>
 #include <ostream>
 #include <sstream>
 #include <string>
 
 #include <nlohmann/json.hpp>
-
+#include <nlohmann/json_fwd.hpp>
 #include "minddata/dataset/include/dataset/constants.h"
 #include "minddata/dataset/util/path.h"
 #include "minddata/dataset/util/status.h"
+#include "include/api/status.h"
 
 // Config settings for the client-side
 // example config file:

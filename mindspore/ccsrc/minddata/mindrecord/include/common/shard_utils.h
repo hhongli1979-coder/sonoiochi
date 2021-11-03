@@ -21,6 +21,7 @@
 #include <limits.h>
 #include <stdlib.h>
 #include <sys/stat.h>
+#include <stdint.h>
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
 #include <sys/statfs.h>
 #include <sys/wait.h>
@@ -42,10 +43,13 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
+
 #include "minddata/mindrecord/include/shard_error.h"
 #include "nlohmann/json.hpp"
 #include "./sqlite3.h"
 #include "utils/log_adapter.h"
+#include "include/api/status.h"
+#include "nlohmann/json_fwd.hpp"
 
 /* To be used when dlog is ok #include "./slog.h" */
 #ifdef DEBUG

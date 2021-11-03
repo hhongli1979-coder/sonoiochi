@@ -15,14 +15,13 @@
  */
 
 #include "ops/grad/activation_grad.h"
-#include <string>
-#include <algorithm>
-#include <memory>
-#include <set>
-#include <vector>
+
+#include <stdint.h>
+
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "ir/anf.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

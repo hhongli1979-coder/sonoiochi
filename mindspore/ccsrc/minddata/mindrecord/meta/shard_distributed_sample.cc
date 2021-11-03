@@ -16,6 +16,16 @@
 
 #include "minddata/mindrecord/include/shard_distributed_sample.h"
 
+#include <algorithm>
+#include <memory>
+#include <string>
+
+#include "minddata/mindrecord/include/common/shard_utils.h"
+#include "minddata/mindrecord/include/shard_error.h"
+#include "minddata/mindrecord/include/shard_operator.h"
+#include "minddata/mindrecord/include/shard_shuffle.h"
+#include "utils/log_adapter.h"
+
 using mindspore::LogStream;
 using mindspore::ExceptionType::NoExceptionType;
 using mindspore::MsLogLevel::ERROR;

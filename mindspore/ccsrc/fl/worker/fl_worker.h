@@ -17,9 +17,14 @@
 #ifndef MINDSPORE_CCSRC_FL_WORKER_FL_WORKER_H_
 #define MINDSPORE_CCSRC_FL_WORKER_FL_WORKER_H_
 
+#include <flatbuffers/flatbuffers.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <memory>
 #include <string>
 #include <vector>
+#include <atomic>
+
 #include "proto/comm.pb.h"
 #include "schema/fl_job_generated.h"
 #include "schema/cipher_generated.h"
@@ -27,8 +32,15 @@
 #include "ps/core/worker_node.h"
 #include "ps/core/cluster_metadata.h"
 #include "ps/core/communicator/tcp_communicator.h"
+#include "ps/core/communicator/communicator_base.h"
 
 namespace mindspore {
+namespace ps {
+namespace core {
+class WorkerNode;
+}  // namespace core
+}  // namespace ps
+
 namespace fl {
 using FBBuilder = flatbuffers::FlatBufferBuilder;
 

@@ -15,8 +15,15 @@
  */
 
 #include "ops/custom.h"
-#include <memory>
+
+#include <stddef.h>
 #include <map>
+#include <cstdint>
+#include <utility>
+
+#include "ir/anf.h"
+#include "ir/value.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace ops {

@@ -15,13 +15,20 @@
  */
 
 #include "frontend/operator/cc_implementations.h"
+
+#include <stddef.h>
 #include <limits>
 #include <algorithm>
 #include <cmath>
 #include <cfloat>
+#include <cstdint>
+#include <string>
+#include <type_traits>
+
 #include "utils/log_adapter.h"
 #include "utils/convert_utils.h"
-#include "utils/ms_utils.h"
+#include "ir/scalar.h"
+#include "utils/convert_utils_base.h"
 
 namespace mindspore {
 // namespace to support primitive operators definition

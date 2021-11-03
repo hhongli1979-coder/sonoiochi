@@ -16,14 +16,18 @@
 
 #ifndef MINDSPORE_CCSRC_CXXAPI_GRAPH_ACL_MODEL_PROCESS_H
 #define MINDSPORE_CCSRC_CXXAPI_GRAPH_ACL_MODEL_PROCESS_H
+#include <stddef.h>
 #include <vector>
 #include <string>
 #include <map>
+#include <cstdint>
+
 #include "acl/acl.h"
 #include "acl/acl_mdl.h"
 #include "acl/acl_rt.h"
 #include "include/api/status.h"
 #include "include/api/types.h"
+#include "acl/acl_base.h"
 
 namespace mindspore {
 struct AclTensorInfo {

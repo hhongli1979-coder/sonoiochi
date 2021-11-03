@@ -19,8 +19,10 @@
 #include <dirent.h>
 #include <memory>
 #include <string>
+#include <iosfwd>
 
 #include "minddata/dataset/util/status.h"
+#include "include/api/status.h"
 
 namespace mindspore {
 namespace dataset {

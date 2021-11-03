@@ -15,13 +15,17 @@
  */
 
 #include "backend/optimizer/ascend/mindir/space_batch_nd_attr_update.h"
+
+#include <stddef.h>
 #include <memory>
 #include <vector>
-#include "backend/optimizer/common/helper.h"
-#include "runtime/device/kernel_info.h"
+#include <cstdint>
+
 #include "backend/session/anf_runtime_algorithm.h"
 #include "base/core_ops.h"
-#include "utils/utils.h"
+#include "ir/anf.h"
+#include "ir/value.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

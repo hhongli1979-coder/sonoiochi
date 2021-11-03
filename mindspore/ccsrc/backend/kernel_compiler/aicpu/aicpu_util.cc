@@ -14,9 +14,12 @@
  * limitations under the License.
  */
 #include "backend/kernel_compiler/aicpu/aicpu_util.h"
+
+#include <map>
+#include <utility>
+
 #include "proto/types.pb.h"
-#include "runtime/mem.h"
-#include "utils/convert_utils.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace kernel {

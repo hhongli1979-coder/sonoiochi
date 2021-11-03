@@ -15,11 +15,22 @@
  */
 
 #include "runtime/device/ascend/executor/ai_cpu_dynamic_kernel.h"
+
+#include <securec.h>
+#include <algorithm>
+#include <vector>
+
 #include "runtime/mem.h"
 #include "runtime/kernel.h"
 #include "utils/utils.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/kernel_compiler/aicpu/aicpu_util.h"
+#include "ir/dtype/type_id.h"
+#include "runtime/base.h"
+#include "runtime/stream.h"
+#include "utils/contract.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace device {

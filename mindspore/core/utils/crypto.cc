@@ -15,10 +15,16 @@
  */
 
 #include "utils/crypto.h"
+
+#include <securec.h>
+#include <securectype.h>
+#include <openssl/ossl_typ.h>
+#include <stdint.h>
 #include <regex>
 #include <vector>
 #include <fstream>
 #include <algorithm>
+
 #include "utils/log_adapter.h"
 
 #ifdef ENABLE_OPENSSL

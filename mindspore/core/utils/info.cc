@@ -15,12 +15,14 @@
  */
 
 #include "utils/info.h"
-#include <utility>
+
+#include <stdlib.h>
 #include <fstream>
-#include <sstream>
 #include <climits>
+
 #include "ir/anf.h"
 #include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 std::string HighLightLine(const std::string &line, int col_begin, int col_end, SourceLineTip tip) {

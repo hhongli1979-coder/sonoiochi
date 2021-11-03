@@ -16,8 +16,14 @@
 
 #ifndef MINDSPORE_SINGLE_TBE_JSON_CREATOR_H
 #define MINDSPORE_SINGLE_TBE_JSON_CREATOR_H
+#include <stddef.h>
 #include <vector>
+
 #include "backend/kernel_compiler/tbe/tbe_json/tbe_json_creator.h"
+#include "backend/kernel_compiler/oplib/opinfo.h"
+#include "base/base.h"
+#include "nlohmann/json_fwd.hpp"
+
 namespace mindspore::kernel {
 
 class SingleTbeJsonCreator : public TbeJsonCreator {

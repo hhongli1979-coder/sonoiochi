@@ -14,13 +14,31 @@
  * limitations under the License.
  */
 #include "runtime/hccl_adapter/converter.h"
+
+#include <stddef.h>
 #include <map>
 #include <algorithm>
 #include <tuple>
+#include <cstdint>
+#include <iterator>
+#include <memory>
+#include <utility>
+#include <vector>
+
 #define google ascend_private
-#include "register/ops_kernel_builder_registry.h"
 #include "graph/compute_graph.h"
 #include "graph/debug/ge_attr_define.h"
+#include "graph/gnode.h"
+#include "graph/anchor.h"
+#include "graph/ge_tensor.h"
+#include "graph/op_desc.h"
+#include "graph/utils/attr_utils.h"
+#include "ir/anf.h"
+#include "ir/value.h"
+#include "proto/task.pb.h"
+#include "graph/types.h"
+#include "utils/utils.h"
+
 #undef google
 #include "backend/session/anf_runtime_algorithm.h"
 #include "utils/log_adapter.h"

@@ -16,8 +16,25 @@
 
 #include "frontend/optimizer/ad/pynative_dfunctor.h"
 
+#include <ext/alloc_traits.h>
+#include <stddef.h>
 #include <memory>
 #include <vector>
+#include <unordered_map>
+#include <utility>
+
+#include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
+#include "base/core_ops.h"
+#include "ir/dtype/container.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/dtype/type.h"
+#include "ir/func_graph.h"
+#include "ir/func_graph_cloner.h"
+#include "ir/manager.h"
+#include "ir/value.h"
+#include "utils/log_adapter.h"
+#include "utils/shape_utils.h"
 
 namespace mindspore {
 namespace ad {

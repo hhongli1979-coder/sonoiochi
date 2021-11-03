@@ -15,10 +15,15 @@
  */
 
 #include "backend/optimizer/pass/add_dynamic_shape_attr.h"
+
+#include <memory>
+
 #include "ir/anf.h"
-#include "utils/convert_utils.h"
-#include "backend/optimizer/common/optimizer.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "backend/session/kernel_graph.h"
+#include "ir/func_graph.h"
+#include "utils/log_adapter.h"
+#include "utils/utils.h"
 
 namespace mindspore {
 namespace opt {

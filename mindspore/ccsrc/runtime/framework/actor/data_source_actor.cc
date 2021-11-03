@@ -15,14 +15,26 @@
  */
 
 #include "runtime/framework/actor/data_source_actor.h"
+
+#include <bits/exception.h>
+#include <ext/alloc_traits.h>
+#include <utility>
+
 #include "runtime/framework/actor/kernel_actor.h"
 #include "runtime/framework/actor/memory_manager_actor.h"
-#include "runtime/framework/actor/output_actor.h"
 #include "runtime/framework/actor/recorder_actor.h"
 #include "runtime/framework/actor/debug_actor.h"
 #include "mindrt/include/async/async.h"
 #include "common/trans.h"
 #include "utils/log_adapter.h"
+#include "backend/session/anf_runtime_algorithm.h"
+#include "ir/meta_tensor.h"
+#include "ir/tensor.h"
+#include "runtime/device/device_address.h"
+#include "runtime/device/kernel_info.h"
+#include "runtime/hardware/device_context.h"
+#include "utils/convert_utils_base.h"
+#include "utils/ms_exception.h"
 
 namespace mindspore {
 namespace runtime {

@@ -16,6 +16,12 @@
 
 #include "fl/armour/secure_protocol/key_agreement.h"
 
+#include <stdint.h>
+
+#include "openssl/crypto.h"
+#include "openssl/evp.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace armour {
 #ifdef _WIN32

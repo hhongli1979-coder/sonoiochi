@@ -16,9 +16,14 @@
 
 #include <memory>
 #include <string>
+#include <unordered_map>
+#include <utility>
 
 #include "ops/primitive_c.h"
-#include "utils/check_convert_utils.h"
+#include "abstract/primitive_infer_map.h"
+#include "ir/value.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace ops {
 void PrimitiveC::InitIOName(const std::vector<std::string> &inputs_name, const std::vector<std::string> &outputs_name) {

@@ -17,20 +17,33 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_DATA_SOURCE_ACTOR_H_
 #define MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_DATA_SOURCE_ACTOR_H_
 
+#include <stddef.h>
 #include <vector>
 #include <string>
 #include <memory>
 #include <unordered_map>
 #include <queue>
 #include <utility>
+
 #include "runtime/framework/actor/actor_common.h"
 #include "runtime/framework/actor/debug_aware_actor.h"
 #include "runtime/hardware/device_context.h"
 #include "runtime/framework/device_tensor_store.h"
 #include "runtime/framework/host_tensor_queue.h"
 #include "base/base.h"
+#include "actor/aid.h"
+#include "actor/op_actor.h"
+#include "backend/kernel_compiler/kernel.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "runtime/framework/actor/abstract_actor.h"
 
 namespace mindspore {
+namespace device {
+class DeviceContext;
+class KernelInfo;
+}  // namespace device
+
 namespace runtime {
 using mindspore::device::DeviceContext;
 using mindspore::device::KernelInfo;

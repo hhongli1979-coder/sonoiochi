@@ -16,6 +16,9 @@
 #ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_JSON_DATA_HELPER_H_
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_JSON_DATA_HELPER_H_
 
+#include <nlohmann/json.hpp>
+#include <bits/exception.h>
+#include <stddef.h>
 #include <fstream>
 #include <iostream>
 #include <map>
@@ -24,11 +27,14 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
-#include <nlohmann/json.hpp>
+
 #include "./securec.h"
 #include "minddata/dataset/util/log_adapter.h"
 #include "minddata/dataset/util/path.h"
 #include "minddata/dataset/util/status.h"
+#include "include/api/status.h"
+#include "nlohmann/json_fwd.hpp"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace dataset {

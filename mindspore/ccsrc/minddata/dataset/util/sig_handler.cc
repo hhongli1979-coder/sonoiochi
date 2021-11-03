@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 #include "minddata/dataset/util/sig_handler.h"
-#include <csignal>
-#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
-#endif
+
+#include <signal.h>
+
 #include "minddata/dataset/util/task_manager.h"
 
 namespace mindspore {

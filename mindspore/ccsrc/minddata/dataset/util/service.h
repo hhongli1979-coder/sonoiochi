@@ -17,8 +17,10 @@
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_UTIL_SERVICE_H_
 
 #include <atomic>
+
 #include "minddata/dataset/util/lock.h"
 #include "minddata/dataset/util/status.h"
+#include "include/api/status.h"
 
 namespace mindspore {
 namespace dataset {

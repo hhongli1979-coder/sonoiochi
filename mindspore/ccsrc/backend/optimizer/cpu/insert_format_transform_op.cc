@@ -16,16 +16,29 @@
 
 #include "backend/optimizer/cpu/insert_format_transform_op.h"
 
+#include <stddef.h>
 #include <unordered_set>
 #include <numeric>
 #include <memory>
 #include <string>
 #include <vector>
-#include <utility>
+#include <cstdint>
+
 #include "backend/kernel_compiler/kernel_build_info.h"
 #include "backend/session/anf_runtime_algorithm.h"
-#include "backend/session/kernel_graph.h"
 #include "utils/utils.h"
+#include "backend/kernel_compiler/kernel.h"
+#include "backend/optimizer/common/helper.h"
+#include "base/base_ref.h"
+#include "base/core_ops.h"
+#include "ir/anf.h"
+#include "ir/dtype/type_id.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/manager.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

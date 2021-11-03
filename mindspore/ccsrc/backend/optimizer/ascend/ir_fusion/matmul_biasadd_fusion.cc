@@ -14,11 +14,17 @@
  * limitations under the License.
  */
 #include "backend/optimizer/ascend/ir_fusion/matmul_biasadd_fusion.h"
+
 #include <vector>
+#include <string>
+
 #include "backend/optimizer/common/helper.h"
 #include "backend/session/anf_runtime_algorithm.h"
-#include "utils/utils.h"
 #include "utils/trace_base.h"
+#include "ir/device_sync.h"
+#include "ir/func_graph.h"
+#include "ir/value.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

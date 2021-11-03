@@ -33,6 +33,10 @@
 namespace mindspore {
 namespace ps {
 namespace core {
+class Node;
+class NodeManager;
+class TcpClient;
+
 // The class helps scheduler node to do scale out/in operation for the cluster.
 class LeaderScaler {
  public:

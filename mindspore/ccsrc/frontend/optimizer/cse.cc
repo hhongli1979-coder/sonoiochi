@@ -18,13 +18,29 @@
 
 #include "frontend/optimizer/cse.h"
 
+#include <ext/new_allocator.h>
 #include <vector>
 #include <set>
 #include <unordered_map>
+#include <cstddef>
+#include <memory>
+#include <numeric>
+#include <string>
 
 #include "abstract/abstract_function.h"
 #include "utils/flags.h"
 #include "utils/utils.h"
+#include "abstract/abstract_value.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/primitive.h"
+#include "ir/scalar.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "utils/hashing.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 /* namespace to support opt */

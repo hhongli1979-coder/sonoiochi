@@ -15,12 +15,23 @@
  */
 
 #include "backend/kernel_compiler/aicpu/aicpu_kernel_metadata.h"
+
+#include <stddef.h>
 #include <memory>
 #include <string>
+#include <set>
+
 #include "backend/kernel_compiler/oplib/oplib.h"
 #include "backend/kernel_compiler/common_utils.h"
 #include "backend/kernel_compiler/aicpu/aicpu_util.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "backend/kernel_compiler/kernel.h"
+#include "backend/kernel_compiler/kernel_build_info.h"
+#include "backend/kernel_compiler/oplib/opinfo.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/type_id.h"
+#include "utils/log_adapter.h"
+#include "utils/utils.h"
 
 namespace mindspore {
 namespace kernel {

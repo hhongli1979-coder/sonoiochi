@@ -23,9 +23,13 @@
 #include "minddata/dataset/plugin/include/shared_include.h"
 #include "minddata/dataset/util/status.h"
 #include "mindspore/core/utils/log_adapter.h"
+#include "include/api/status.h"
 
 namespace mindspore {
 namespace dataset {
+namespace plugin {
+class PluginManagerBase;
+}  // namespace plugin
 
 // This class manages all MindData's plugins. It serves as the singleton that owns all plugins and bridge the gap
 // between C++ RAII and C style functions

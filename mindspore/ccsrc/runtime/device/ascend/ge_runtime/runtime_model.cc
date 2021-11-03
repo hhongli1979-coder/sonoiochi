@@ -15,14 +15,22 @@
  */
 
 #include "runtime/device/ascend/ge_runtime/runtime_model.h"
+
+#include <stddef.h>
 #include <set>
-#include "runtime/kernel.h"
+#include <cstdint>
+#include <utility>
+
 #include "runtime/rt_model.h"
 #include "graphengine/inc/external/runtime/rt_error_codes.h"
 #include "runtime/device/ascend/ge_runtime/model_context.h"
 #include "runtime/device/ascend/ge_runtime/task/task.h"
 #include "runtime/device/ascend/ge_runtime/task/task_factory.h"
 #include "mindspore/core/utils/log_adapter.h"
+#include "runtime/device/ascend/ge_runtime/davinci_model.h"
+#include "runtime/device/ascend/ge_runtime/task_info.h"
+#include "runtime/event.h"
+#include "runtime/stream.h"
 
 namespace mindspore::ge::model_runner {
 RuntimeModel::~RuntimeModel() {

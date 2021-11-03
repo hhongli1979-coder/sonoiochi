@@ -15,11 +15,16 @@
  */
 
 #include "backend/kernel_compiler/rts/rt_kernel_build.h"
+
+#include <ctype.h>
 #include <string>
 #include <memory>
 #include <algorithm>
+
 #include "backend/kernel_compiler/rts/rt_kernel.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "ir/device_sync.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace kernel {

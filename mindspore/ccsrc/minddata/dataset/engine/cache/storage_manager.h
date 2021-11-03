@@ -17,10 +17,16 @@
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_UTIL_STORAGE_MANAGER_H_
 
 #include <unistd.h>
+#include <bits/exception.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <memory>
 #include <string>
 #include <utility>
 #include <vector>
+#include <iosfwd>
+#include <new>
+
 #include "minddata/dataset/engine/cache/storage_container.h"
 #include "minddata/dataset/util/allocator.h"
 #include "minddata/dataset/util/auto_index.h"
@@ -29,6 +35,15 @@
 #include "minddata/dataset/util/path.h"
 #include "minddata/dataset/util/service.h"
 #include "minddata/dataset/util/slice.h"
+#include "include/api/status.h"
+
+namespace mindspore {
+namespace dataset {
+class ReadableSlice;
+class StorageContainer;
+class WritableSlice;
+}  // namespace dataset
+}  // namespace mindspore
 
 using ListOfContainers = std::vector<std::shared_ptr<mindspore::dataset::StorageContainer>>;
 namespace mindspore {

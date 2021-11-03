@@ -15,8 +15,18 @@
  */
 
 #include "backend/optimizer/ascend/format_type/trans_op_format_refine.h"
+
 #include <memory>
+#include <set>
+#include <string>
+
 #include "backend/session/anf_runtime_algorithm.h"
+#include "backend/kernel_compiler/kernel_build_info.h"
+#include "backend/optimizer/common/helper.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "utils/log_adapter.h"
+#include "utils/utils.h"
 
 namespace mindspore {
 namespace opt {

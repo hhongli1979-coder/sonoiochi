@@ -19,6 +19,8 @@
 #include <memory>
 
 #include "backend/optimizer/common/pass.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 namespace opt {

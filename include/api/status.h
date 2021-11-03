@@ -16,11 +16,13 @@
 #ifndef MINDSPORE_INCLUDE_API_STATUS_H
 #define MINDSPORE_INCLUDE_API_STATUS_H
 
+#include <stdint.h>
 #include <memory>
 #include <string>
 #include <vector>
 #include <ostream>
 #include <climits>
+
 #include "include/api/dual_abi_helper.h"
 #include "include/api/types.h"
 
@@ -149,6 +151,7 @@ class MS_API Status {
   static std::vector<char> CodeAsCString(enum StatusCode c);
 
   struct Data;
+
   std::shared_ptr<Data> data_;
 };
 

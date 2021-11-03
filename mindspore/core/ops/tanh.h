@@ -18,11 +18,15 @@
 #define MINDSPORE_CORE_OPS_TANH_H_
 #include <memory>
 #include <vector>
+#include <string>
 
 #include "ops/primitive_c.h"
 #include "ops/op_utils.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
+#include "utils/visible.h"
 
 namespace mindspore {
 namespace ops {

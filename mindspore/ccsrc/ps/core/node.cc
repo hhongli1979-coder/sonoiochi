@@ -16,6 +16,16 @@
 
 #include "ps/core/node.h"
 
+#include <securec.h>
+#include <chrono>
+#include <cstdint>
+#include <type_traits>
+#include <vector>
+
+#include "ps/core/comm_util.h"
+#include "ps/core/communicator/tcp_client.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace ps {
 namespace core {

@@ -18,9 +18,14 @@
 #define MINDSPORE_CORE_OPS_IDENTITY_H_
 #include <vector>
 #include <memory>
+#include <string>
+
 #include "ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
+#include "utils/visible.h"
 
 namespace mindspore {
 namespace ops {

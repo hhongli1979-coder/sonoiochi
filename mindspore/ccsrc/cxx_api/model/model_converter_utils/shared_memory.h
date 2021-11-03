@@ -16,7 +16,9 @@
 
 #ifndef MINDSPORE_CCSRC_CXXAPI_SHARED_MEMORY_H
 #define MINDSPORE_CCSRC_CXXAPI_SHARED_MEMORY_H
+#include <stdint.h>
 #include <iostream>
+
 #include "include/api/status.h"
 
 namespace mindspore {

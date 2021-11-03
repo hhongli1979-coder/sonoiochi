@@ -14,10 +14,17 @@
  * limitations under the License.
  */
 #include "cxx_api/graph/acl/acl_graph_impl.h"
-#include "include/api/context.h"
+
 #include "cxx_api/model/acl/model_converter.h"
 #include "utils/log_adapter.h"
 #include "mindspore/core/utils/convert_utils_base.h"
+#include "acl/acl_mdl.h"
+#include "acl/acl_rt.h"
+#include "cxx_api/factory.h"
+#include "cxx_api/graph/acl/acl_env_guard.h"
+#include "cxx_api/graph/graph_data.h"
+#include "include/api/graph.h"
+#include "include/api/types.h"
 
 namespace mindspore {
 API_FACTORY_REG(GraphCell::GraphImpl, Ascend310, AclGraphImpl);

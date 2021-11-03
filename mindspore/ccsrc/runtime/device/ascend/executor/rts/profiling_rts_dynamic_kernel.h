@@ -17,7 +17,10 @@
 #ifndef MINDSPORE_MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_EXECUTOR_RTS_PROFILING_RTS_DYNAMIC_KERNEL_H_
 #define MINDSPORE_MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_EXECUTOR_RTS_PROFILING_RTS_DYNAMIC_KERNEL_H_
 
+#include <stdint.h>
+
 #include "runtime/device/executor/dynamic_kernel.h"
+#include "ir/anf.h"
 
 namespace mindspore {
 namespace device {

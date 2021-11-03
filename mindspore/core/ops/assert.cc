@@ -14,14 +14,27 @@
  * limitations under the License.
  */
 
+#include <ext/alloc_traits.h>
 #include <map>
 #include <string>
 #include <set>
 #include <vector>
 #include <memory>
+#include <cstdint>
 
 #include "ops/assert.h"
 #include "ops/op_utils.h"
+#include "ir/dtype.h"
+#include "ir/dtype/container.h"
+#include "ir/dtype/number.h"
+#include "ir/dtype/type.h"
+#include "ir/dtype/type_id.h"
+#include "ir/primitive.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "utils/check_convert_utils.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

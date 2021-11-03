@@ -14,12 +14,20 @@
  * limitations under the License.
  */
 
+#include <ext/alloc_traits.h>
 #include <set>
 #include <vector>
 #include <memory>
+
 #include "ops/reverse_sequence.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
+#include "ir/dtype/number.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/dtype/type.h"
+#include "ir/primitive.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

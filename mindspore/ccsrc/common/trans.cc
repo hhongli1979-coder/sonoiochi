@@ -14,18 +14,26 @@
  * limitations under the License.
  */
 #include "common/trans.h"
+
+#include <securec.h>
 #include <functional>
 #include <numeric>
 #include <utility>
 #include <algorithm>
-#include "utils/ms_utils.h"
+#include <iterator>
+
 #include "abstract/utils.h"
-#include "backend/kernel_compiler/kernel.h"
-#include "backend/kernel_compiler/tbe/tbe_dynaminc_shape_util.h"
 #include "runtime/device/convert_tensor_utils.h"
 #include "utils/convert_utils.h"
 #include "utils/log_adapter.h"
 #include "utils/utils.h"
+#include "abstract/dshape.h"
+#include "backend/session/anf_runtime_algorithm.h"
+#include "base/float16.h"
+#include "ir/dtype/type.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "utils/convert_utils_base.h"
 
 using mindspore::abstract::Shape;
 namespace mindspore {

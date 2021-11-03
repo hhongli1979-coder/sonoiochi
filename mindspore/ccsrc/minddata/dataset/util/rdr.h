@@ -18,7 +18,11 @@
 
 #include <deque>
 #include <mutex>
+#include <cstdint>
+#include <string>
+
 #include "minddata/dataset/util/status.h"
+#include "include/api/status.h"
 
 namespace mindspore {
 namespace dataset {

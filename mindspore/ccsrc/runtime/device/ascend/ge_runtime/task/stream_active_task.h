@@ -18,7 +18,18 @@
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_GE_RUNTIME_TASK_STREAM_ACTIVE_TASK_H_
 
 #include <memory>
+
 #include "runtime/device/ascend/ge_runtime/task/task.h"
+#include "runtime/base.h"
+
+namespace mindspore {
+namespace ge {
+namespace model_runner {
+class ModelContext;
+class StreamActiveTaskInfo;
+}  // namespace model_runner
+}  // namespace ge
+}  // namespace mindspore
 
 namespace mindspore::ge::model_runner {
 class StreamActiveTask : public TaskRepeater<StreamActiveTaskInfo> {

@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CORE_MINDRT_RUNTIME_THREADPOOL_H_
 #define MINDSPORE_CORE_MINDRT_RUNTIME_THREADPOOL_H_
 
+#include <stddef.h>
 #include <new>
 #include <vector>
 #include <memory>
@@ -25,6 +26,7 @@
 #include <condition_variable>
 #include <mutex>
 #include <functional>
+
 #include "thread/threadlog.h"
 #include "thread/core_affinity.h"
 

@@ -16,9 +16,18 @@
 
 #include "ps/core/instance_manager.h"
 
+#include "proto/comm.pb.h"
+#include "ps/core/communicator/communicator_base.h"
+#include "ps/core/communicator/message.h"
+#include "ps/core/communicator/tcp_client.h"
+#include "ps/core/node_info.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace ps {
 namespace core {
+class NodeManager;
+
 void InstanceManager::NewInstanceAsync(const std::shared_ptr<TcpClient> &client, const NodeManager &,
                                        const std::string &body, const uint64_t &request_id, const NodeInfo &node_info) {
   MS_EXCEPTION_IF_NULL(client);

@@ -14,9 +14,14 @@
  * limitations under the License.
  */
 #include "base/base_ref_utils.h"
+
+#include <stddef.h>
 #include <vector>
 #include <memory>
+
 #include "ir/tensor.h"
+#include "base/base_ref.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 void IterateFindTensor(std::vector<tensor::TensorPtr> *msTensors, const VectorRef &ref_list) {

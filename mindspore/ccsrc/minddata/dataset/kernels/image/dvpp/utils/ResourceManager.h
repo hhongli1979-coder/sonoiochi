@@ -16,18 +16,27 @@
 #ifndef RESOURCEMANAGER_H
 #define RESOURCEMANAGER_H
 
+#include <sys/stat.h>
+#include <stdint.h>
 #include <climits>
 #include <cstring>
 #include <climits>
 #include <mutex>
 #include <set>
-#include <sys/stat.h>
 #include <unordered_map>
 #include <vector>
+#include <memory>
+#include <string>
+
 #include "mindspore/core/utils/log_adapter.h"
 #include "mindspore/ccsrc/cxx_api/graph/acl/acl_env_guard.h"
 #include "minddata/dataset/kernels/image/dvpp/utils/CommonDataType.h"
 #include "minddata/dataset/kernels/image/dvpp/utils/ErrorCode.h"
+#include "acl/acl_base.h"
+
+namespace mindspore {
+class AclEnvGuard;
+}  // namespace mindspore
 
 enum ModelLoadMethod {
   LOAD_FROM_FILE = 0,       // Loading from file, memory of model and weights are managed by ACL

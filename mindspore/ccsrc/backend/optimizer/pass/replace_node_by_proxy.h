@@ -24,6 +24,8 @@
 #include "ir/anf.h"
 #include "utils/utils.h"
 #include "backend/kernel_compiler/kernel_build_info.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 namespace opt {

@@ -17,6 +17,8 @@
 #include "runtime/device/ascend/executor/rts/memcpy_rts_dynamic_kernel.h"
 
 #include "runtime/mem.h"
+#include "runtime/base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace device {

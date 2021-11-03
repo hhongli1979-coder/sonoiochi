@@ -15,9 +15,20 @@
  */
 
 #include "backend/optimizer/ascend/format_type/convert_unsupported_transnode_to_aicpu.h"
+
 #include <memory>
+#include <string>
+
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/kernel_compiler/kernel_build_info.h"
+#include "backend/kernel_compiler/kernel.h"
+#include "base/core_ops.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/primitive.h"
+#include "utils/log_adapter.h"
+#include "utils/trace_base.h"
+#include "utils/utils.h"
 
 namespace mindspore {
 namespace opt {

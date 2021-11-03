@@ -17,8 +17,12 @@
 #define MINDSPORE_CCSRC_PRE_ACTIVATE_ASCEND_ENHANCER_INSERT_TENSORMOVE_ASYNC_FOR_CASCADE_H_
 
 #include <memory>
+
 #include "backend/optimizer/common/optimizer.h"
 #include "backend/optimizer/ascend/ascend_helper.h"
+#include "backend/optimizer/common/pattern_engine.h"
+#include "base/base.h"
+#include "ir/anf.h"
 
 namespace mindspore {
 namespace opt {

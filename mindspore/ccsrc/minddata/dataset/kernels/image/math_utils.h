@@ -16,10 +16,14 @@
 #ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_KERNELS_IMAGE_MATH_UTILS_H_
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_KERNELS_IMAGE_MATH_UTILS_H_
 
+#include <math.h>
+#include <stdint.h>
 #include <memory>
 #include <random>
 #include <vector>
+
 #include "minddata/dataset/util/status.h"
+#include "include/api/status.h"
 
 #define CV_PI 3.1415926535897932384626433832795
 

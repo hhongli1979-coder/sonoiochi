@@ -16,11 +16,13 @@
 #ifndef MINDSPORE_INCLUDE_API_TYPES_H
 #define MINDSPORE_INCLUDE_API_TYPES_H
 
+#include <stdint.h>
 #include <cstddef>
 #include <string>
 #include <vector>
 #include <memory>
 #include <functional>
+
 #include "include/api/data_type.h"
 #include "include/api/dual_abi_helper.h"
 #include "include/api/format.h"
@@ -61,10 +63,12 @@ struct QuantParam {
 };
 
 class Allocator;
+
 /// \brief The MSTensor class defines a tensor in MindSpore.
 class MS_API MSTensor {
  public:
   class Impl;
+
   /// \brief Creates a MSTensor object, whose data need to be copied before accessed by Model, must be used in pairs
   /// with DestroyTensorPtr.
   ///
@@ -298,6 +302,7 @@ class MS_API Buffer {
 
  private:
   class Impl;
+
   std::shared_ptr<Impl> impl_;
 };
 

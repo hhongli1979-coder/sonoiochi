@@ -14,11 +14,24 @@
  * limitations under the License.
  */
 
+#include <stddef.h>
 #include <vector>
 #include <string>
 #include <set>
+#include <cstdint>
+#include <utility>
+
 #include "runtime/device/ascend/ascend_label_assign.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "backend/session/kernel_graph.h"
+#include "base/base.h"
+#include "base/core_ops.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/value.h"
+#include "utils/contract.h"
+#include "utils/log_adapter.h"
+#include "utils/utils.h"
 
 namespace mindspore {
 namespace device {

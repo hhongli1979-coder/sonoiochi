@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_COMMON_THREAD_POOL_H_
 #define MINDSPORE_CCSRC_COMMON_THREAD_POOL_H_
 
+#include <stddef.h>
 #include <mutex>
 #include <condition_variable>
 #include <thread>
@@ -28,6 +29,7 @@
 #include <utility>
 #include <functional>
 #include <iostream>
+
 #include "utils/log_adapter.h"
 
 namespace mindspore {

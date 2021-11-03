@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include <memory>
 #include "ops/non_zero.h"
 
 namespace mindspore {

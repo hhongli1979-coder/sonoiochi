@@ -16,6 +16,34 @@
 
 #include "ps/core/scheduler_node.h"
 
+#include <algorithm>
+#include <chrono>
+#include <condition_variable>
+#include <cstdint>
+#include <functional>
+#include <mutex>
+#include <type_traits>
+#include <utility>
+
+#include "event2/http.h"
+#include "nlohmann/json.hpp"
+#include "nlohmann/json_fwd.hpp"
+#include "ps/constants.h"
+#include "ps/core/comm_util.h"
+#include "ps/core/communicator/http_message_handler.h"
+#include "ps/core/communicator/http_server.h"
+#include "ps/core/communicator/message.h"
+#include "ps/core/communicator/tcp_client.h"
+#include "ps/core/communicator/tcp_server.h"
+#include "ps/core/configuration.h"
+#include "ps/core/file_configuration.h"
+#include "ps/core/instance_manager.h"
+#include "ps/core/leader_scaler.h"
+#include "ps/core/node_info.h"
+#include "ps/core/recovery_base.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace ps {
 namespace core {

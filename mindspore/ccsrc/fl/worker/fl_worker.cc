@@ -14,12 +14,26 @@
  * limitations under the License.
  */
 
+#include <bits/exception.h>
+#include <securec.h>
 #include <memory>
 #include <string>
 #include <vector>
 #include <utility>
+#include <chrono>
+#include <functional>
+#include <thread>
+
 #include "fl/worker/fl_worker.h"
 #include "utils/ms_exception.h"
+#include "proto/comm.pb.h"
+#include "ps/constants.h"
+#include "ps/core/cluster_config.h"
+#include "ps/core/node_info.h"
+#include "ps/core/worker_node.h"
+#include "ps/ps_context.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace fl {

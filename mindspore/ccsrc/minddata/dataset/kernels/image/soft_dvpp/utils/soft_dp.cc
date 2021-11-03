@@ -15,10 +15,13 @@
  */
 
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp.h"
-#include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_check.h"
+
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_jpegd.h"
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_vpc.h"
-#include <thread>
+#include "glog/logging.h"
+#include "soft_dvpp/utils/external_soft_dp.h"
+#include "soft_dvpp/utils/soft_dp_log.h"
+
 const int32_t decodeSucc = 0;
 const int32_t checkParamErr = 1;
 const int32_t num2 = 2;

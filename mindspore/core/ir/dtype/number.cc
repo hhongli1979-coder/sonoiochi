@@ -15,9 +15,7 @@
  */
 
 #include "ir/dtype/number.h"
-#include <string>
-#include <cstdlib>
-#include <algorithm>
+
 #include "utils/log_adapter.h"
 
 namespace mindspore {

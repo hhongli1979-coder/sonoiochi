@@ -14,12 +14,23 @@
  * limitations under the License.
  */
 #include "backend/optimizer/ascend/ir_fission/lars_v2_fission.h"
+
+#include <stddef.h>
 #include <memory>
 #include <vector>
+#include <string>
+
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/optimizer/common/helper.h"
 #include "utils/utils.h"
 #include "utils/trace_base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/type_id.h"
+#include "ir/func_graph.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

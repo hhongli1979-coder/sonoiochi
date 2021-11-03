@@ -14,7 +14,11 @@
  * limitations under the License.
  */
 #include "backend/optimizer/common/fusion_id_allocator.h"
+
 #include "backend/session/anf_runtime_algorithm.h"
+#include "ir/anf.h"
+#include "utils/log_adapter.h"
+#include "utils/utils.h"
 
 namespace mindspore {
 namespace opt {

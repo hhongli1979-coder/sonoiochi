@@ -15,10 +15,11 @@
  */
 
 #include "base/base.h"
-#include <atomic>
+
 #include <mutex>
 #include <string>
 #include <unordered_map>
+#include <cstdint>
 
 namespace mindspore {
 const bool Base::IsFromTypeId(uint32_t tid) const {

@@ -16,11 +16,30 @@
 
 #include "ops/gather.h"
 
+#include <ext/alloc_traits.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <set>
 #include <memory>
 #include <algorithm>
+#include <iterator>
+#include <vector>
 
 #include "ops/op_utils.h"
+#include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
+#include "abstract/param_validator.h"
+#include "abstract/primitive_infer_map.h"
+#include "abstract/utils.h"
+#include "base/core_ops.h"
+#include "ir/anf.h"
+#include "ir/dtype.h"
+#include "ir/dtype/number.h"
+#include "ir/primitive.h"
+#include "ir/tensor.h"
+#include "utils/check_convert_utils.h"
+#include "utils/log_adapter.h"
+#include "utils/shape_utils.h"
 
 namespace mindspore {
 namespace ops {

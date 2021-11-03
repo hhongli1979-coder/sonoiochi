@@ -17,10 +17,15 @@
 #ifndef MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_UTIL_H_
 #define MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_UTIL_H_
 
+#include <stddef.h>
+#include <stdint.h>
 #include <string>
 #include <vector>
 #include <algorithm>
 #include <memory>
+#include <ostream>
+#include <type_traits>
+
 #include "securec/include/securec.h"
 #include "ir/anf.h"
 #include "ir/dtype.h"
@@ -28,6 +33,8 @@
 #include "transform/graph_ir/types.h"
 #include "graph/tensor.h"
 #include "utils/shape_utils.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/type_id.h"
 
 namespace mindspore {
 namespace transform {

@@ -15,14 +15,25 @@
  */
 #include "backend/optimizer/ascend/format_type/change_axis_of_reduce_kernel.h"
 
+#include <ext/alloc_traits.h>
+#include <stddef.h>
 #include <string>
 #include <memory>
 #include <vector>
 #include <map>
+#include <cstdint>
+#include <functional>
+#include <utility>
 
 #include "utils/utils.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/kernel_compiler/common_utils.h"
+#include "backend/kernel_compiler/kernel.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

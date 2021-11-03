@@ -15,8 +15,14 @@
  */
 
 #include "ops/affine.h"
+
 #include <vector>
+#include <cstdint>
+
 #include "ops/op_utils.h"
+#include "ir/anf.h"
+#include "ir/value.h"
+
 namespace mindspore {
 namespace ops {
 void Affine::Init(const std::vector<int64_t> &contexts, int64_t output_dim, bool transpose_a, bool transpose_b) {

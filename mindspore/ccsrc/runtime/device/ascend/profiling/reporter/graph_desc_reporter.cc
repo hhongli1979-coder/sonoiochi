@@ -15,7 +15,14 @@
  */
 
 #include "runtime/device/ascend/profiling/reporter/graph_desc_reporter.h"
+
+#include <stddef.h>
+#include <memory>
+
 #include "backend/session/anf_runtime_algorithm.h"
+#include "backend/kernel_compiler/kernel.h"
+#include "runtime/device/ascend/profiling/reporter/profiling_desc.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace device {

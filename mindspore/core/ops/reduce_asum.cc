@@ -14,10 +14,8 @@
  * limitations under the License.
  */
 
-#include <memory>
-
 #include "ops/reduce_asum.h"
-#include "ops/op_utils.h"
+#include "ops/primitive_c.h"
 
 namespace mindspore {
 namespace ops {

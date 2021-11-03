@@ -15,9 +15,12 @@
  */
 
 #include "backend/optimizer/mem_reuse/mem_dynamic_allocator.h"
-#include "utils/ms_utils.h"
-#include "utils/convert_utils.h"
+
+#include <algorithm>
+#include <utility>
+
 #include "utils/log_adapter.h"
+#include "utils/convert_utils_base.h"
 
 namespace mindspore {
 namespace device {

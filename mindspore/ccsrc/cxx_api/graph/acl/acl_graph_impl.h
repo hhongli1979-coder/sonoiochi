@@ -15,19 +15,29 @@
  */
 #ifndef MINDSPORE_CCSRC_CXX_API_GRAPH_ACL_ACL_GRAPH_IMPL_H
 #define MINDSPORE_CCSRC_CXX_API_GRAPH_ACL_ACL_GRAPH_IMPL_H
+#include <stdint.h>
 #include <functional>
 #include <map>
 #include <string>
 #include <vector>
 #include <memory>
 #include <utility>
+
 #include "include/api/graph.h"
 #include "cxx_api/graph/acl/model_process.h"
 #include "cxx_api/graph/acl/acl_env_guard.h"
 #include "cxx_api/graph/graph_impl.h"
 #include "cxx_api/factory.h"
+#include "acl/acl_base.h"
+#include "include/api/cell.h"
+#include "include/api/status.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
+class AclEnvGuard;
+class Buffer;
+class MSTensor;
+
 class AclGraphImpl : public GraphCell::GraphImpl {
  public:
   AclGraphImpl();

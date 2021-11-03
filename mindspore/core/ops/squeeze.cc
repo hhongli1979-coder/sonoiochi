@@ -16,6 +16,20 @@
 
 #include "ops/squeeze.h"
 
+#include <ext/alloc_traits.h>
+#include <algorithm>
+#include <cstdint>
+#include <iterator>
+#include <memory>
+
+#include "abstract/dshape.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "ops/op_utils.h"
+#include "utils/check_convert_utils.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace ops {
 void Squeeze::Init(const std::vector<int64_t> &axis) { set_axis(axis); }

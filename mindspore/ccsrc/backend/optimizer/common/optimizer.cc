@@ -15,15 +15,19 @@
  */
 #include "backend/optimizer/common/optimizer.h"
 
+#include <stddef.h>
 #include <memory>
 #include <string>
 #include <vector>
-#include <algorithm>
-#include <utility>
+#include <map>
 
 #include "backend/optimizer/common/pass_manager.h"
-#include "backend/session/anf_runtime_algorithm.h"
 #include "ir/manager.h"
+#include "backend/optimizer/common/helper.h"
+#include "ir/anf.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

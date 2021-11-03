@@ -14,10 +14,28 @@
  * limitations under the License.
  */
 
+#include <ext/alloc_traits.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <set>
 #include <map>
 #include <string>
+#include <algorithm>
+#include <memory>
+#include <vector>
+
 #include "ops/mat_mul.h"
+#include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
+#include "abstract/utils.h"
+#include "ir/anf.h"
+#include "ir/dtype/number.h"
+#include "ir/primitive.h"
+#include "ops/op_utils.h"
+#include "utils/check_convert_utils.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+#include "utils/shape_utils.h"
 
 namespace mindspore {
 namespace ops {

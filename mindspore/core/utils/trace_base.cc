@@ -16,12 +16,16 @@
 
 #include "utils/trace_base.h"
 
+#include <ext/alloc_traits.h>
+#include <stddef.h>
 #include <vector>
 #include <string>
-#include <utility>
 #include <algorithm>
+#include <fstream>
+#include <memory>
 
-#include "ir/graph_utils.h"
+#include "ir/anf.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace trace {

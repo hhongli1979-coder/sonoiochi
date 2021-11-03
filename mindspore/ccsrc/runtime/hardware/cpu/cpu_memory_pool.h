@@ -17,7 +17,9 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_HARDWARE_CPU_CPU_MEMORY_POOL_H_
 #define MINDSPORE_CCSRC_RUNTIME_HARDWARE_CPU_CPU_MEMORY_POOL_H_
 
+#include <stddef.h>
 #include <memory>
+
 #include "utils/ms_utils.h"
 #include "backend/optimizer/mem_reuse/mem_dynamic_allocator.h"
 

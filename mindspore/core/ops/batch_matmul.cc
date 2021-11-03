@@ -15,14 +15,27 @@
  */
 
 #include "ops/batch_matmul.h"
+
+#include <ext/alloc_traits.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <map>
 #include <string>
 #include <memory>
 #include <set>
+#include <algorithm>
+
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "utils/tensor_construct_utils.h"
 #include "abstract/primitive_infer_map.h"
+#include "abstract/dshape.h"
+#include "abstract/utils.h"
+#include "ir/dtype/number.h"
+#include "ir/dtype/type.h"
+#include "ir/dtype/type_id.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+#include "utils/shape_utils.h"
 
 namespace mindspore {
 namespace ops {

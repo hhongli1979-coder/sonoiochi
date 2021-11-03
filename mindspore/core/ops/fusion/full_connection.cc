@@ -15,8 +15,18 @@
  */
 
 #include "ops/fusion/full_connection.h"
-#include <string>
+
+#include <ext/alloc_traits.h>
+#include <stddef.h>
+#include <cstdint>
+#include <memory>
+
 #include "ops/op_utils.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/dtype/type.h"
+#include "ir/primitive.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

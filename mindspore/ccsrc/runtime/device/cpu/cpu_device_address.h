@@ -16,10 +16,15 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_CPU_CPU_DEVICE_ADDRESS_H_
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_CPU_CPU_DEVICE_ADDRESS_H_
 
+#include <stddef.h>
+#include <stdint.h>
 #include <string>
 #include <vector>
+
 #include "runtime/device/device_address.h"
 #include "utils/shape_utils.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/type_id.h"
 
 namespace mindspore {
 namespace device {

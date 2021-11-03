@@ -16,6 +16,8 @@
 
 #include "runtime/hardware/device_context_manager.h"
 
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace device {
 void DeviceContextManager::Register(const std::string &device_name, DeviceContextCreator &&device_context_creator) {

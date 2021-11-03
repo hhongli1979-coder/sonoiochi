@@ -14,13 +14,21 @@
  * limitations under the License.
  */
 
-#include "ir/value.h"
 #include <algorithm>
 #include <memory>
-#include <cmath>
-#include <cfloat>
+#include <iterator>
+#include <string>
+#include <utility>
+#include <vector>
 
+#include "ir/value.h"
 #include "abstract/abstract_value.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/dtype.h"
+#include "ir/scalar.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 using ContextPtr = abstract::AnalysisContextPtr;

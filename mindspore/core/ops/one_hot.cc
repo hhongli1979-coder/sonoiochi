@@ -14,11 +14,25 @@
  * limitations under the License.
  */
 
+#include <ext/alloc_traits.h>
+#include <stddef.h>
 #include <map>
 #include <string>
+#include <cstdint>
+#include <vector>
+
 #include "ops/one_hot.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
+#include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
+#include "abstract/primitive_infer_map.h"
+#include "abstract/utils.h"
+#include "ir/dtype/number.h"
+#include "ir/scalar.h"
+#include "ir/tensor.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

@@ -16,6 +16,8 @@
 
 #include "ps/core/communicator/task_executor.h"
 
+#include <stdint.h>
+
 namespace mindspore {
 namespace ps {
 namespace core {

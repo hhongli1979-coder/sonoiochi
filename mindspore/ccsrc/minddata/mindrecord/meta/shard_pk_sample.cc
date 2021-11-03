@@ -16,6 +16,20 @@
 
 #include "minddata/mindrecord/include/shard_pk_sample.h"
 
+#include <limits>
+
+#include "minddata/mindrecord/include/common/shard_utils.h"
+#include "minddata/mindrecord/include/shard_error.h"
+#include "minddata/mindrecord/include/shard_operator.h"
+#include "minddata/mindrecord/include/shard_shuffle.h"
+#include "utils/log_adapter.h"
+
+namespace mindspore {
+namespace mindrecord {
+class ShardTaskList;
+}  // namespace mindrecord
+}  // namespace mindspore
+
 using mindspore::LogStream;
 using mindspore::ExceptionType::NoExceptionType;
 using mindspore::MsLogLevel::ERROR;

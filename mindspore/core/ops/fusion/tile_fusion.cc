@@ -15,8 +15,13 @@
  */
 
 #include "ops/fusion/tile_fusion.h"
-#include <string>
+
+#include <cstdint>
+
 #include "ops/op_utils.h"
+#include "ir/value.h"
+#include "ops/primitive_c.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

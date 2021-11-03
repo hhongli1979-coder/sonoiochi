@@ -16,6 +16,11 @@
 
 #include "ps/core/scheduler_recovery.h"
 
+#include <memory>
+
+#include "ps/core/configuration.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace ps {
 namespace core {

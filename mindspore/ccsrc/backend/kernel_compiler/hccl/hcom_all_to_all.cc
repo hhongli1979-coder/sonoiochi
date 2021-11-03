@@ -14,9 +14,20 @@
  * limitations under the License.
  */
 #include "backend/kernel_compiler/hccl/hcom_all_to_all.h"
+
+#include <ext/alloc_traits.h>
+#include <securec.h>
+#include <cstdint>
+#include <memory>
+
 #include "runtime/hccl_adapter/hccl_adapter.h"
 #include "runtime/device/ascend/ge_runtime/task_info.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "backend/kernel_compiler/hccl/hcom_util.h"
+#include "ir/anf.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+#include "utils/utils.h"
 
 namespace mindspore::kernel {
 HcomAllToAllKernel::HcomAllToAllKernel() {}

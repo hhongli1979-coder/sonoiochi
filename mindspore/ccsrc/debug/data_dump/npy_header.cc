@@ -16,13 +16,19 @@
 
 #include "debug/data_dump/npy_header.h"
 
+#include <stddef.h>
 #include <unordered_map>
 #include <utility>
 #include <sstream>
+#include <memory>
 
 #include "mindspore/core/ir/dtype.h"
 #include "mindspore/core/utils/log_adapter.h"
 #include "mindspore/core/utils/convert_utils_base.h"
+#include "base/base.h"
+#include "ir/dtype/type.h"
+#include "ir/dtype/type_id.h"
+#include "utils/shape_utils.h"
 
 namespace mindspore {
 namespace {

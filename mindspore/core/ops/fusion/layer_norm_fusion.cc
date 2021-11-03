@@ -16,6 +16,10 @@
 
 #include "ops/fusion/layer_norm_fusion.h"
 
+#include "ops/op_utils.h"
+#include "ops/primitive_c.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace ops {
 void LayerNormFusion::Init(const int64_t begin_norm_axis, const int64_t begin_params_axis, const float epsilon,

@@ -14,11 +14,15 @@
  * limitations under the License.
  */
 #include "backend/optimizer/pass/conv_transpose_to_conv_bp.h"
+
+#include <stddef.h>
 #include <memory>
-#include <vector>
+
 #include "ir/primitive.h"
 #include "utils/utils.h"
-#include "backend/optimizer/common/helper.h"
+#include "ir/anf.h"
+#include "ir/named.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

@@ -14,14 +14,17 @@
  * limitations under the License.
  */
 
+#include <stddef.h>
 #include <cmath>
 #include <algorithm>
 #include <limits>
 #include <memory>
 #include <bitset>
 #include <tuple>
-#include <type_traits>
+
 #include "debug/debugger/tensor_summary.h"
+#include "debug/debug_services.h"
+#include "utils/log_adapter.h"
 
 #ifdef OFFLINE_DBG_MODE
 #include "base/float16.h"

@@ -17,8 +17,10 @@
 #ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_INCLUDE_DATASET_SAMPLERS_H_
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_INCLUDE_DATASET_SAMPLERS_H_
 
+#include <stdint.h>
 #include <memory>
 #include <vector>
+#include <algorithm>
 
 namespace mindspore {
 namespace dataset {

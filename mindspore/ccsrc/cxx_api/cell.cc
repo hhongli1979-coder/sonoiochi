@@ -14,9 +14,12 @@
  * limitations under the License.
  */
 #include "include/api/cell.h"
-#include "include/api/context.h"
+
 #include "cxx_api/factory.h"
 #include "cxx_api/graph/graph_impl.h"
+#include "include/api/graph.h"
+#include "ir/device_sync.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 std::vector<Output> CellBase::operator()(const std::vector<Input> &inputs) const { return Clone()->Construct(inputs); }

@@ -17,12 +17,27 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_DEBUG_ACTOR_H_
 #define MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_DEBUG_ACTOR_H_
 
+#include <stdint.h>
 #include <vector>
+
 #include "runtime/framework/actor/actor_common.h"
 #include "runtime/framework/device_tensor_store.h"
 #include "runtime/hardware/device_context.h"
+#include "actor/actor.h"
+#include "backend/session/kernel_graph.h"
+#include "base/base.h"
 
 namespace mindspore {
+class AID;
+namespace device {
+class DeviceContext;
+}  // namespace device
+namespace kernel {
+struct KernelLaunchInfo;
+}  // namespace kernel
+template <typename T>
+struct OpContext;
+
 namespace runtime {
 using mindspore::device::DeviceContext;
 using mindspore::kernel::KernelLaunchInfo;

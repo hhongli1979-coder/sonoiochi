@@ -15,16 +15,18 @@
  */
 #include "ops/getnext.h"
 
-#include <set>
-#include <string>
+#include <stddef.h>
 #include <vector>
 #include <memory>
 #include <algorithm>
+#include <cstdint>
+#include <iterator>
 
-#include "ops/op_utils.h"
-#include "utils/check_convert_utils.h"
-#include "utils/tensor_construct_utils.h"
 #include "abstract/primitive_infer_map.h"
+#include "abstract/dshape.h"
+#include "ir/value.h"
+#include "utils/log_adapter.h"
+#include "utils/shape_utils.h"
 
 namespace mindspore {
 namespace ops {

@@ -17,6 +17,8 @@
 #ifndef MINI_MAT_H_
 #define MINI_MAT_H_
 
+#include <stddef.h>
+#include <stdint.h>
 #include <string>
 #include <memory>
 
@@ -161,6 +163,7 @@ class LDataType {
 
   LDataType() : type_(UNKNOWN) {}
 
+  // cppcheck-suppress noExplicitConstructor
   LDataType(Type d) : type_(d) {}
 
   ~LDataType() = default;

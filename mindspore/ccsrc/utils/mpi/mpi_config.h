@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_UTILS_MPI_MS_CONTEXT_H_
 #define MINDSPORE_CCSRC_UTILS_MPI_MS_CONTEXT_H_
 #include <memory>
+
 #include "utils/log_adapter.h"
 
 namespace mindspore {

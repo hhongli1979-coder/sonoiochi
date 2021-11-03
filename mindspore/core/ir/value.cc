@@ -16,12 +16,14 @@
 
 #include "ir/value.h"
 
+#include <ext/alloc_traits.h>
 #include <algorithm>
 #include <memory>
 #include <cmath>
 #include <cfloat>
 
 #include "utils/convert_utils_base.h"
+#include "ir/scalar.h"
 
 namespace mindspore {
 const ValuePtr ValueSequeue::operator[](const std::size_t &dim) const {

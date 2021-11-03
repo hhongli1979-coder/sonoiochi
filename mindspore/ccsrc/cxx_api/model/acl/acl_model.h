@@ -16,6 +16,7 @@
 #ifndef MINDSPORE_CCSRC_CXX_API_ACL_MODEL_H
 #define MINDSPORE_CCSRC_CXX_API_ACL_MODEL_H
 
+#include <stdint.h>
 #include <vector>
 #include <string>
 #include <unordered_map>
@@ -30,8 +31,13 @@
 #include "cxx_api/model/acl/acl_model_options.h"
 #include "ir/tensor.h"
 #include "ir/anf.h"
+#include "include/api/types.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
+class AclModelOptions;
+class Graph;
+
 class AclModel : public ModelImpl {
  public:
   AclModel() : model_converter_(), options_(nullptr) {}

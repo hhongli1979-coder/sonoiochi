@@ -15,9 +15,18 @@
  */
 
 #include "backend/kernel_compiler/rts/send.h"
+
+#include <cstdint>
+#include <memory>
+
 #include "runtime/event.h"
 #include "runtime/device/ascend/ge_runtime/task_info.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "ir/anf.h"
+#include "ir/primitive.h"
+#include "runtime/base.h"
+#include "utils/log_adapter.h"
+#include "utils/utils.h"
 
 using mindspore::ge::model_runner::EventRecordTaskInfo;
 using EventRecordTaskInfoPtr = std::shared_ptr<EventRecordTaskInfo>;

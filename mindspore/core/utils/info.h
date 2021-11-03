@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CORE_UTILS_INFO_H_
 #define MINDSPORE_CORE_UTILS_INFO_H_
 
+#include <stdint.h>
 #include <string>
 #include <memory>
 #include <utility>

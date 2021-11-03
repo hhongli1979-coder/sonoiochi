@@ -21,7 +21,9 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+
 #include "ir/anf.h"
+#include "utils/trace_info.h"
 
 namespace mindspore {
 namespace label_manage {

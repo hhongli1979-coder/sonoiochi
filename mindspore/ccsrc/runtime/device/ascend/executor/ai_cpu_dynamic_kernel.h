@@ -17,11 +17,14 @@
 #ifndef MINDSPORE_MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_EXECUTOR_AI_CPU_DYNAMIC_KERNEL_H_
 #define MINDSPORE_MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_EXECUTOR_AI_CPU_DYNAMIC_KERNEL_H_
 
+#include <stddef.h>
 #include <string>
 #include <memory>
+
 #include "runtime/device/executor/dynamic_kernel.h"
 #include "ir/anf.h"
 #include "runtime/device/ascend/executor/aicpu_ext_info_handle.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 namespace device {

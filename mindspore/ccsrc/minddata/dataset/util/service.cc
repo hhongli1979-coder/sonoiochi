@@ -14,7 +14,11 @@
  * limitations under the License.
  */
 #include "minddata/dataset/util/service.h"
+
 #include <thread>
+
+#include "util/lock.h"
+#include "util/status.h"
 
 namespace mindspore {
 namespace dataset {

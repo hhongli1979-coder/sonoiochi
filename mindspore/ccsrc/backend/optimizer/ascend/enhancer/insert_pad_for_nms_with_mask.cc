@@ -15,12 +15,21 @@
  */
 
 #include "backend/optimizer/ascend/enhancer/insert_pad_for_nms_with_mask.h"
+
+#include <stddef.h>
 #include <vector>
 #include <memory>
-#include "backend/optimizer/common/helper.h"
+#include <cstdint>
+
 #include "backend/session/anf_runtime_algorithm.h"
-#include "utils/utils.h"
 #include "base/core_ops.h"
+#include "backend/session/kernel_graph.h"
+#include "ir/anf.h"
+#include "ir/dtype/type_id.h"
+#include "ir/func_graph.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

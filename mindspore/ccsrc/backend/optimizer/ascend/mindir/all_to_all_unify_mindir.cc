@@ -15,11 +15,28 @@
  */
 
 #include "backend/optimizer/ascend/mindir/all_to_all_unify_mindir.h"
+
+#include <stddef.h>
 #include <vector>
 #include <string>
+#include <cstdint>
+#include <memory>
+
 #include "backend/session/anf_runtime_algorithm.h"
 #include "runtime/hccl_adapter/hccl_adapter.h"
 #include "backend/optimizer/common/helper.h"
+#include "base/core_ops.h"
+#include "hccl/hccl_types.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/type_id.h"
+#include "ir/func_graph.h"
+#include "ir/named.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+#include "utils/utils.h"
 
 namespace mindspore {
 namespace opt {

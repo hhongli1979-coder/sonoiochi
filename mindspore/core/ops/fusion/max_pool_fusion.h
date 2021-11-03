@@ -18,10 +18,18 @@
 #define MINDSPORE_CORE_OPS_MAX_POOL_FUSION_H_
 #include <vector>
 #include <memory>
+#include <cstdint>
+#include <string>
 
 #include "ops/max_pool.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
+#include "abstract/abstract_value.h"
+#include "base/base.h"
+#include "include/api/format.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "utils/visible.h"
 
 namespace mindspore {
 namespace ops {

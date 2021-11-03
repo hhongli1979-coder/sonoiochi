@@ -17,9 +17,12 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_CONVERT_TENSOR_UTILS_H_
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_CONVERT_TENSOR_UTILS_H_
 
+#include <stddef.h>
 #include <iostream>
 #include <vector>
+
 #include "ir/tensor.h"
+#include "ir/dtype/type_id.h"
 
 namespace mindspore {
 namespace device {

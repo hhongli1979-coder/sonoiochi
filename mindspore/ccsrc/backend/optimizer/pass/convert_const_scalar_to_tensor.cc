@@ -14,12 +14,21 @@
  * limitations under the License.
  */
 #include "backend/optimizer/pass/convert_const_scalar_to_tensor.h"
+
+#include <stddef.h>
 #include <memory>
-#include <utility>
+#include <vector>
+
 #include "utils/convert_utils.h"
 #include "backend/optimizer/common/helper.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/session/kernel_graph.h"
+#include "base/core_ops.h"
+#include "ir/anf.h"
+#include "ir/func_graph.h"
+#include "ir/scalar.h"
+#include "ir/tensor.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

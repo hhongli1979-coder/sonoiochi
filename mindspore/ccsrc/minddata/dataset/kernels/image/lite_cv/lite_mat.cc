@@ -15,8 +15,10 @@
  */
 #include "minddata/dataset/kernels/image/lite_cv/lite_mat.h"
 
+#include <stdlib.h>
 #include <limits>
 #include <algorithm>
+#include <cstdint>
 #include <cmath>
 #ifdef ENABLE_NEON
 #include <arm_neon.h>

@@ -16,7 +16,18 @@
 
 #include "minddata/mindrecord/include/shard_shuffle.h"
 
+#include <ext/alloc_traits.h>
+#include <stddef.h>
 #include <algorithm>
+#include <cstdint>
+#include <memory>
+#include <random>
+#include <string>
+#include <vector>
+
+#include "minddata/dataset/include/dataset/constants.h"
+#include "minddata/mindrecord/include/shard_error.h"
+#include "minddata/mindrecord/include/shard_task_list.h"
 
 namespace mindspore {
 namespace mindrecord {

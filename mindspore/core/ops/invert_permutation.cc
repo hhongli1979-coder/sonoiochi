@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include <memory>
 #include "ops/invert_permutation.h"
 
 namespace mindspore {

@@ -18,11 +18,15 @@
 #define MINDSPORE_CORE_OPS_IS_INF_H_
 #include <vector>
 #include <memory>
+#include <string>
 
 #include "ops/primitive_c.h"
 #include "ops/op_utils.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 namespace ops {

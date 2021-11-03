@@ -14,12 +14,24 @@
  * limitations under the License.
  */
 #include "include/api/model.h"
+
+#include <ext/alloc_traits.h>
+#include <algorithm>
+#include <iterator>
+#include <map>
+#include <utility>
+
 #include "include/api/context.h"
 #include "cxx_api/model/model_impl.h"
 #include "cxx_api/factory.h"
-#include "utils/utils.h"
+#include "include/api/cell.h"
+#include "include/api/graph.h"
+#include "ir/device_sync.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
+class TrainCfg;
+
 namespace {
 std::string GetDeviceTypeString(enum DeviceType type) {
   static const std::map<enum DeviceType, std::string> kDeviceTypeStrs = {

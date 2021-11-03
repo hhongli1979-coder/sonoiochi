@@ -21,7 +21,14 @@
 #include <list>
 #include <vector>
 #include <memory>
+
 #include "proto/debug_grpc.grpc.pb.h"
+#include "proto/debug_grpc.pb.h"
+
+namespace debugger {
+class GraphProto;
+class TensorProto;
+}  // namespace debugger
 
 using debugger::Chunk;
 using debugger::EventListener;

@@ -15,10 +15,16 @@
  */
 
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_vpc.h"
+
 #include <securec.h>
+#include <new>
+
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_check.h"
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_tools.h"
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/yuv_scaler_para_set.h"
+#include "glog/logging.h"
+#include "soft_dvpp/utils/external_soft_dp.h"
+#include "soft_dvpp/utils/soft_dp.h"
 
 constexpr int32_t dpSucc = 0;
 constexpr int32_t dpFail = -1;

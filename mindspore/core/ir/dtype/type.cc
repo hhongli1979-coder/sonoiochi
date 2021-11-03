@@ -18,10 +18,10 @@
 
 #include "ir/dtype/type.h"
 
-#include <algorithm>
-#include <cstdlib>
+#include <ext/alloc_traits.h>
 #include <string>
 #include <climits>
+#include <utility>
 
 #include "ir/dtype/number.h"
 #include "utils/log_adapter.h"

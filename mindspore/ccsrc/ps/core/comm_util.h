@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_PS_CORE_COMM_UTIL_H_
 
 #include <unistd.h>
+#include <stdint.h>
 #ifdef _MSC_VER
 #include <tchar.h>
 #include <winsock2.h>
@@ -36,7 +37,6 @@
 #include <event2/keyvalq_struct.h>
 #include <event2/listener.h>
 #include <event2/util.h>
-
 #include <openssl/ssl.h>
 #include <openssl/rand.h>
 #include <openssl/err.h>
@@ -44,7 +44,6 @@
 #include <assert.h>
 #include <openssl/pkcs12.h>
 #include <openssl/bio.h>
-
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -67,10 +66,13 @@
 #include "ps/ps_context.h"
 #include "utils/convert_utils_base.h"
 #include "ps/core/configuration.h"
+#include "openssl/ossl_typ.h"
 
 namespace mindspore {
 namespace ps {
 namespace core {
+class Configuration;
+
 constexpr int kGroup1RandomLength = 8;
 constexpr int kGroup2RandomLength = 4;
 constexpr int kGroup3RandomLength = 4;

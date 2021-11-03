@@ -17,20 +17,26 @@
 #ifndef MINDSPORE_CORE_MINDRT_INCLUDE_ACTOR_ACTOR_H
 #define MINDSPORE_CORE_MINDRT_INCLUDE_ACTOR_ACTOR_H
 
+#include <stdint.h>
 #include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
 #include <string>
 #include <utility>
+#include <atomic>
+
 #include "thread/hqueue.h"
 #include "actor/msg.h"
 #include "actor/mailbox.h"
+#include "actor/aid.h"
+#include "actor/log.h"
 
 namespace mindspore {
 class ActorMgr;
 class ActorWorker;
 class ActorThreadPool;
+class MailBox;
 
 // should be at least greater than 1
 constexpr uint32_t MAX_ACTOR_RECORD_SIZE = 3;

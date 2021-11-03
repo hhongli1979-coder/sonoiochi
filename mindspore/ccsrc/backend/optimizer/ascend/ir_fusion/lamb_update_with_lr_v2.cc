@@ -15,10 +15,17 @@
  */
 
 #include "backend/optimizer/ascend/ir_fusion/lamb_update_with_lr_v2.h"
+
 #include <memory>
 #include <algorithm>
+#include <iterator>
+
 #include "utils/utils.h"
 #include "base/core_ops.h"
+#include "ir/func_graph.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

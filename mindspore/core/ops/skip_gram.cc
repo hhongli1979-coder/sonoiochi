@@ -15,8 +15,14 @@
  */
 
 #include "ops/skip_gram.h"
+
+#include <ext/alloc_traits.h>
+#include <memory>
+
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/dshape.h"
+#include "ops/op_utils.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

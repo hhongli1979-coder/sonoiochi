@@ -14,12 +14,20 @@
  * limitations under the License.
  */
 #include "cxx_api/graph/graph_data.h"
+
 #include "utils/log_adapter.h"
+#include "common/ge_types.h"
+#include "ge/ge_api_error_codes.h"
+#include "ge/ge_api_types.h"
 #ifdef ENABLE_ACL
 #include "framework/common/helper/model_helper.h"
 #endif
 
 namespace mindspore {
+namespace dataset {
+class Execute;
+}  // namespace dataset
+
 Graph::GraphData::GraphData(const FuncGraphPtr &func_graph, enum ModelType model_type)
     : func_graph_(nullptr), om_data_(), model_type_(ModelType::kUnknownType), data_graph_({}) {
   if (model_type != ModelType::kMindIR) {

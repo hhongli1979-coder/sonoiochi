@@ -15,8 +15,15 @@
  */
 #include "minddata/dataset/util/cond_var.h"
 
+#include <bits/exception.h>
+#include <chrono>
+
 #include "minddata/dataset/util/services.h"
 #include "minddata/dataset/util/task_manager.h"
+#include "util/intrp_resource.h"
+#include "util/intrp_service.h"
+#include "util/status.h"
+#include "util/task.h"
 
 namespace mindspore {
 namespace dataset {

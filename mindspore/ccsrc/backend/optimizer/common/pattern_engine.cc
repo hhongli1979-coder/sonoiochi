@@ -17,11 +17,18 @@
  */
 
 #include "backend/optimizer/common/pattern_engine.h"
-#include "frontend/optimizer/opt.h"
+
+#include <stddef.h>
+#include <vector>
+
 #include "ir/anf.h"
 #include "utils/convert_utils_base.h"
-#include "utils/overload.h"
 #include "backend/optimizer/common/helper.h"
+#include "backend/optimizer/common/visit.h"
+#include "ir/device_sync.h"
+#include "ir/func_graph.h"
+#include "ir/named.h"
+#include "ir/primitive.h"
 
 namespace mindspore {
 static int GetNextTag() {

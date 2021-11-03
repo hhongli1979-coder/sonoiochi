@@ -15,14 +15,34 @@
  */
 
 #include "backend/optimizer/ascend/format_type/deal_ref_and_split_unsupported_transdata.h"
+
 #include <utility>
 #include <vector>
 #include <memory>
 #include <string>
-#include "backend/kernel_compiler/oplib/oplib.h"
+#include <set>
+#include <type_traits>
+#include <unordered_map>
+
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/session/kernel_graph.h"
 #include "backend/optimizer/common/helper.h"
+#include "abstract/abstract_value.h"
+#include "backend/kernel_compiler/kernel_build_info.h"
+#include "backend/kernel_compiler/oplib/opinfo.h"
+#include "backend/kernel_compiler/tbe/tbe_dynaminc_shape_util.h"
+#include "backend/optimizer/ascend/ascend_helper.h"
+#include "base/core_ops.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/container.h"
+#include "ir/dtype/type.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "utils/compact_set.h"
+#include "utils/log_adapter.h"
+#include "utils/utils.h"
 
 namespace mindspore {
 namespace opt {

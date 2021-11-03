@@ -15,9 +15,17 @@
  */
 
 #include "backend/kernel_compiler/rts/label_goto.h"
-#include "runtime/stream.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <memory>
+
 #include "runtime/device/ascend/ge_runtime/task_info.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "ir/anf.h"
+#include "ir/primitive.h"
+#include "utils/log_adapter.h"
+#include "utils/utils.h"
 
 using mindspore::ge::model_runner::LabelGotoTaskInfo;
 using LabelGotoTaskInfoPtr = std::shared_ptr<LabelGotoTaskInfo>;

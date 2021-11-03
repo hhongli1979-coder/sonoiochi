@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_PS_CORE_SCHEDULER_NODE_H_
 #define MINDSPORE_CCSRC_PS_CORE_SCHEDULER_NODE_H_
 
+#include <stdint.h>
 #include <atomic>
 #include <cstdlib>
 #include <iostream>
@@ -41,10 +42,22 @@
 #include "ps/core/leader_scaler.h"
 #include "ps/core/recovery_base.h"
 #include "ps/core/instance_manager.h"
+#include "proto/comm.pb.h"
+#include "ps/core/communicator/http_request_handler.h"
 
 namespace mindspore {
 namespace ps {
 namespace core {
+class HttpMessageHandler;
+class HttpServer;
+class InstanceManager;
+class LeaderScaler;
+class RecoveryBase;
+class TcpClient;
+class TcpConnection;
+class TcpServer;
+struct NodeInfo;
+
 class SchedulerNode : public Node {
  public:
   SchedulerNode()

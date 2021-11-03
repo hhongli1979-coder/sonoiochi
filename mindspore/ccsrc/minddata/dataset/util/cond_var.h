@@ -21,12 +21,16 @@
 #include <memory>
 #include <mutex>
 #include <string>
+
 #include "minddata/dataset/util/intrp_resource.h"
 #include "minddata/dataset/util/intrp_service.h"
 #include "minddata/dataset/util/status.h"
+#include "include/api/status.h"
 
 namespace mindspore {
 namespace dataset {
+class IntrpService;
+
 class CondVar : public IntrpResource {
  public:
   CondVar();

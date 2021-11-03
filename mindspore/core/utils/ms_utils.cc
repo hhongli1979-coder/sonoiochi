@@ -15,6 +15,11 @@
  */
 #include "utils/ms_utils.h"
 
+#include <ext/alloc_traits.h>
+#include <atomic>
+#include <memory>
+#include <vector>
+
 namespace mindspore {
 namespace common {
 namespace {

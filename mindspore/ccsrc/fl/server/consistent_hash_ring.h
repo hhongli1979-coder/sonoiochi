@@ -17,8 +17,11 @@
 #ifndef MINDSPORE_CCSRC_FL_SERVER_CONSISTENT_HASH_RING_H_
 #define MINDSPORE_CCSRC_FL_SERVER_CONSISTENT_HASH_RING_H_
 
+#include <stddef.h>
+#include <stdint.h>
 #include <map>
 #include <string>
+
 #include "utils/log_adapter.h"
 
 namespace mindspore {

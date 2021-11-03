@@ -17,9 +17,13 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_RTS_ASSIGN_H
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_RTS_ASSIGN_H
 
+#include <stdint.h>
 #include <vector>
+
 #include "backend/kernel_compiler/rts/rt_kernel.h"
 #include "backend/kernel_compiler/rts/rt_kernel_info.h"
+#include "backend/kernel_compiler/ascend_kernel_mod.h"
+#include "backend/kernel_compiler/kernel.h"
 
 namespace mindspore {
 namespace kernel {

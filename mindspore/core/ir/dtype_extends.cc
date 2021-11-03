@@ -14,12 +14,32 @@
  * limitations under the License.
  */
 
-#include "ir/dtype.h"
+#include <ctype.h>
+#include <ext/alloc_traits.h>
 #include <string>
 #include <cstdlib>
 #include <algorithm>
+#include <functional>
+#include <iosfwd>
+#include <map>
+#include <memory>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+#include "ir/dtype.h"
 #include "utils/log_adapter.h"
-#include "abstract/abstract_value.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/container.h"
+#include "ir/dtype/empty.h"
+#include "ir/dtype/monad_type.h"
+#include "ir/dtype/number.h"
+#include "ir/dtype/ref.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/dtype/type.h"
+#include "ir/dtype/type_id.h"
+#include "utils/hashing.h"
 
 namespace mindspore {
 TypePtr TypeAnything::DeepCopy() const { return kAnyType; }

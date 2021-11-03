@@ -18,11 +18,14 @@
 #define MINDSPORE_CCSRC_FRONTEND_PARALLEL_TENSOR_LAYOUT_RESHAPE_LAYOUT_TRANSFER_H_
 
 #include <memory>
+
 #include "frontend/parallel/status.h"
 #include "frontend/parallel/tensor_layout/layout_transfer.h"
 
 namespace mindspore {
 namespace parallel {
+class Arrangement;
+
 class ReshapeLayoutTransfer : public LayoutTransfer {
  public:
   ReshapeLayoutTransfer() = default;

@@ -15,10 +15,12 @@
  */
 #ifndef MINDSPORE_INCLUDE_API_CELL_H
 #define MINDSPORE_INCLUDE_API_CELL_H
+#include <stdint.h>
 #include <string>
 #include <vector>
 #include <map>
 #include <memory>
+
 #include "include/api/status.h"
 #include "include/api/types.h"
 #include "include/api/graph.h"
@@ -26,6 +28,8 @@
 namespace mindspore {
 class InputAndOutput;
 class Context;
+class Graph;
+
 using Input = InputAndOutput;
 using Output = InputAndOutput;
 

@@ -19,7 +19,18 @@
 
 #include <memory>
 #include <vector>
+
 #include "runtime/device/ascend/ge_runtime/task/task.h"
+#include "runtime/base.h"
+
+namespace mindspore {
+namespace ge {
+namespace model_runner {
+class ModelContext;
+class StreamSwitchTaskInfo;
+}  // namespace model_runner
+}  // namespace ge
+}  // namespace mindspore
 
 namespace mindspore::ge::model_runner {
 class StreamSwitchTask : public TaskRepeater<StreamSwitchTaskInfo> {

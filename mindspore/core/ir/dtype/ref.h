@@ -24,6 +24,8 @@
 #include "ir/named.h"
 #include "ir/dtype/type.h"
 #include "ir/dtype/tensor_type.h"
+#include "ir/dtype/type_id.h"
+#include "utils/visible.h"
 
 namespace mindspore {
 // TypeRefKey type

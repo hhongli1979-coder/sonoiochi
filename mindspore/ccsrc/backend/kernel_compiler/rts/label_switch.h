@@ -17,13 +17,20 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_RTS_LABEL_SWITCH_H
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_RTS_LABEL_SWITCH_H
 
+#include <stdint.h>
 #include <memory>
 #include <vector>
+
 #include "backend/kernel_compiler/rts/rt_kernel.h"
 #include "backend/kernel_compiler/rts/rt_kernel_info.h"
+#include "backend/kernel_compiler/ascend_kernel_mod.h"
+#include "backend/kernel_compiler/kernel.h"
+#include "base/base.h"
 
 namespace mindspore {
 namespace kernel {
+class KernelBuildInfo;
+
 class LabelSwitchKernel : public RtKernel {
  public:
   LabelSwitchKernel();

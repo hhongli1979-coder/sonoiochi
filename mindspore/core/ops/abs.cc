@@ -15,13 +15,23 @@
  */
 
 #include "ops/abs.h"
-#include <string>
-#include <algorithm>
-#include <set>
-#include <map>
+
+#include <ext/alloc_traits.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <vector>
+
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
+#include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
+#include "abstract/utils.h"
+#include "base/float16.h"
+#include "ir/dtype/type_id.h"
+#include "ir/tensor.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

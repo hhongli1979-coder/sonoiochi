@@ -17,6 +17,7 @@
 #include "runtime/device/ascend/executor/rts/profiling_rts_dynamic_kernel.h"
 
 #include "runtime/base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace device {

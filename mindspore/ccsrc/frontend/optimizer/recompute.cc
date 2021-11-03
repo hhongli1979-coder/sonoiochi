@@ -15,6 +15,10 @@
  */
 
 #include "frontend/optimizer/recompute.h"
+
+#include <ext/alloc_traits.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <memory>
 #include <queue>
 #include <utility>
@@ -23,9 +27,21 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <algorithm>
+#include <iterator>
+#include <string>
+#include <type_traits>
+
 #include "ir/func_graph.h"
 #include "mindspore/core/base/core_ops.h"
 #include "utils/utils.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/manager.h"
+#include "ir/primitive.h"
+#include "ir/scalar.h"
+#include "ir/value.h"
+#include "utils/compact_set.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

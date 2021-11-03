@@ -16,6 +16,22 @@
 
 #include "ps/core/communicator/http_request_handler.h"
 
+#include <openssl/ssl3.h>
+#include <utility>
+
+#include "event2/bufferevent.h"
+#include "event2/bufferevent_ssl.h"
+#include "event2/event.h"
+#include "event2/http.h"
+#include "openssl/ossl_typ.h"
+#include "ps/core/communicator/http_message_handler.h"
+#include "ps/core/communicator/ssl_http.h"
+#include "ps/ps_context.h"
+#include "utils/log_adapter.h"
+
+struct bufferevent;
+struct event_base;
+
 namespace mindspore {
 namespace ps {
 namespace core {

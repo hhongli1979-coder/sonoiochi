@@ -20,11 +20,21 @@
 
 #include <algorithm>
 #include <list>
+#include <cstddef>
+#include <map>
+#include <set>
+#include <string>
 
 #include "ir/func_graph.h"
 #include "utils/convert_utils_base.h"
 #include "utils/counter.h"
 #include "base/core_ops.h"
+#include "ir/device_sync.h"
+#include "ir/primitive.h"
+#include "utils/compact_set.h"
+#include "utils/hashing.h"
+#include "utils/log_adapter.h"
+#include "utils/ordered_set.h"
 
 namespace mindspore {
 namespace change {

@@ -14,12 +14,23 @@
  * limitations under the License.
  */
 
+#include <ext/alloc_traits.h>
+#include <stddef.h>
 #include <set>
 #include <map>
 #include <memory>
 
 #include "ops/grad/conv2d_backprop_filter.h"
 #include "ops/op_utils.h"
+#include "abstract/dshape.h"
+#include "abstract/primitive_infer_map.h"
+#include "base/core_ops.h"
+#include "ir/dtype/number.h"
+#include "ir/primitive.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

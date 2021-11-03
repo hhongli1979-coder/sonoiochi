@@ -15,12 +15,18 @@
  */
 #include "backend/optimizer/ascend/ir_fusion/clip_by_norm_no_div_square_sum_fusion.h"
 
+#include <stddef.h>
 #include <memory>
 #include <vector>
 
 #include "backend/session/anf_runtime_algorithm.h"
 #include "ir/primitive.h"
 #include "utils/utils.h"
+#include "base/core_ops.h"
+#include "ir/dtype/type_id.h"
+#include "ir/func_graph.h"
+#include "ir/value.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

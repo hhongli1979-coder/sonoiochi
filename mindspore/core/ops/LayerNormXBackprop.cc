@@ -15,12 +15,19 @@
  */
 
 #include "LayerNormXBackprop.h"
+
+#include <ext/alloc_traits.h>
+#include <stdint.h>
 #include <memory>
 #include <set>
-#include "ops/op_utils.h"
+
 #include "utils/check_convert_utils.h"
-#include "utils/tensor_construct_utils.h"
 #include "abstract/primitive_infer_map.h"
+#include "abstract/dshape.h"
+#include "abstract/utils.h"
+#include "ir/dtype/number.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

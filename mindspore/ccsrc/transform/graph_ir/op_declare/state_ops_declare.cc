@@ -16,6 +16,8 @@
 
 #include "transform/graph_ir/op_declare/state_ops_declare.h"
 
+#include "transform/graph_ir/op_adapter_base.h"
+
 namespace mindspore::transform {
 // Variable
 INPUT_MAP(Variable) = {{1, INPUT_DESC(x)}};

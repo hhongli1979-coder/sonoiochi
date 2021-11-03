@@ -18,8 +18,12 @@
 
 #include <string>
 #include <map>
+
 #include "backend/optimizer/common/optimizer.h"
 #include "runtime/device/ascend/lic_manager.h"
+#include "backend/optimizer/common/pass.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 namespace opt {

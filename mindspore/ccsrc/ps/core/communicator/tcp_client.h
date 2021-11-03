@@ -21,7 +21,8 @@
 #include <event2/bufferevent.h>
 #include <event2/thread.h>
 #include <event2/bufferevent_ssl.h>
-
+#include <stddef.h>
+#include <stdint.h>
 #include <functional>
 #include <string>
 #include <memory>
@@ -40,10 +41,20 @@
 #include "ps/ps_context.h"
 #include "ps/core/communicator/tcp_message_handler.h"
 #include "ps/core/file_configuration.h"
+#include "event2/util.h"
+#include "ps/core/communicator/message.h"
+
+struct bufferevent;
+struct event;
+struct event_base;
 
 namespace mindspore {
 namespace ps {
 namespace core {
+class CommMessage;
+class Configuration;
+class MessageMeta;
+
 class TcpClient {
  public:
   using OnConnected = std::function<void()>;

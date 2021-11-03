@@ -20,9 +20,13 @@
 #include <string>
 #include <utility>
 #include <memory>
+
 #include "ir/anf.h"
 #include "backend/optimizer/common/optimizer.h"
 #include "backend/optimizer/ascend/ascend_helper.h"
+#include "backend/optimizer/common/pattern_engine.h"
+#include "base/base.h"
+#include "base/base_ref.h"
 
 namespace mindspore {
 namespace opt {

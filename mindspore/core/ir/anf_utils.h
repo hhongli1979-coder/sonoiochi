@@ -16,11 +16,14 @@
 
 #ifndef MINDSPORE_CORE_IR_ANF_UTILS_H_
 #define MINDSPORE_CORE_IR_ANF_UTILS_H_
+#include <stddef.h>
 #include <vector>
+
 #include "ir/anf.h"
 #include "ir/dtype.h"
 #include "base/base.h"
 #include "ir/primitive.h"
+#include "abstract/dshape.h"
 
 namespace mindspore {
 class AnfUtils {

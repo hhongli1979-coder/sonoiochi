@@ -14,7 +14,9 @@
  * limitations under the License.
  */
 #include "minddata/dataset/util/wait_post.h"
+
 #include "minddata/dataset/util/task_manager.h"
+#include "util/cond_var.h"
 
 namespace mindspore {
 namespace dataset {

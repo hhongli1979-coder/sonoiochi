@@ -15,14 +15,26 @@
  */
 
 #include "pipeline/jit/static_analysis/order_enforce.h"
+
+#include <stddef.h>
 #include <algorithm>
-#include <map>
 #include <queue>
 #include <vector>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
+#include <functional>
+#include <memory>
+
 #include "base/core_ops.h"
+#include "abstract/abstract_value.h"
+#include "ir/anf.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/manager.h"
+#include "utils/compact_set.h"
+#include "utils/log_adapter.h"
+#include "utils/ordered_set.h"
 
 namespace mindspore::pipeline {
 namespace {

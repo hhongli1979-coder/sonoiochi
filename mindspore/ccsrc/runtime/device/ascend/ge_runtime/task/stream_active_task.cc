@@ -15,8 +15,15 @@
  */
 
 #include "runtime/device/ascend/ge_runtime/task/stream_active_task.h"
-#include "runtime/kernel.h"
+
+#include <stdint.h>
+#include <vector>
+
 #include "runtime/device/ascend/ge_runtime/task/task_factory.h"
+#include "runtime/device/ascend/ge_runtime/model_context.h"
+#include "runtime/device/ascend/ge_runtime/task_info.h"
+#include "runtime/stream.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::ge::model_runner {
 StreamActiveTask::StreamActiveTask(const ModelContext &model_context,

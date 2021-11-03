@@ -16,11 +16,18 @@
 
 #include "backend/optimizer/ascend/mindir/optimizer_unify_output.h"
 
+#include <stddef.h>
+#include <stdint.h>
 #include <vector>
 #include <memory>
 
 #include "abstract/abstract_value.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "base/core_ops.h"
+#include "ir/anf.h"
+#include "ir/func_graph.h"
+#include "ir/value.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

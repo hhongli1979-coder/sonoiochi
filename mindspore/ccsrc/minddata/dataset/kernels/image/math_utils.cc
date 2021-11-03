@@ -16,8 +16,13 @@
 
 #include "minddata/dataset/kernels/image/math_utils.h"
 
-#include <algorithm>
+#include <bits/exception.h>
 #include <string>
+#include <cmath>
+#include <cstdint>
+#include <numeric>
+
+#include "util/status.h"
 
 namespace mindspore {
 namespace dataset {

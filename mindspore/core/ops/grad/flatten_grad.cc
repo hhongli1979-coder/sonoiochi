@@ -16,6 +16,16 @@
 
 #include "ops/grad/flatten_grad.h"
 
+#include <ext/alloc_traits.h>
+#include <cstdint>
+
+#include "abstract/dshape.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "utils/check_convert_utils.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace ops {
 AbstractBasePtr FlattenGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

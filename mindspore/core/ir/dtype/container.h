@@ -29,9 +29,13 @@
 #include <type_traits>
 #include <unordered_map>
 #include <algorithm>
+
 #include "base/base.h"
 #include "ir/named.h"
 #include "ir/dtype/type.h"
+#include "ir/anf.h"
+#include "ir/dtype/type_id.h"
+#include "utils/visible.h"
 
 namespace mindspore {
 /// \brief List defines interface for list data type.

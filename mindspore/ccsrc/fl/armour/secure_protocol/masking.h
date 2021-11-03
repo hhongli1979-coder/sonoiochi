@@ -17,8 +17,10 @@
 #ifndef MINDSPORE_ARMOUR_RANDOM_H
 #define MINDSPORE_ARMOUR_RANDOM_H
 
+#include <stdint.h>
 #include <random>
 #include <vector>
+
 #include "fl/armour/secure_protocol/encrypt.h"
 
 namespace mindspore {

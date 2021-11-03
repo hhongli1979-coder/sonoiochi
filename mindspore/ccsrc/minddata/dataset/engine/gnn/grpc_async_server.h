@@ -16,6 +16,7 @@
 #ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_ENGINE_GNN_GRPC_ASYNC_SERVER_H_
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_ENGINE_GNN_GRPC_ASYNC_SERVER_H_
 
+#include <stdint.h>
 #include <memory>
 #include <string>
 #include <utility>
@@ -23,8 +24,14 @@
 
 #include "grpcpp/grpcpp.h"
 #include "grpcpp/impl/codegen/async_unary_call.h"
-
 #include "minddata/dataset/util/status.h"
+#include "include/api/status.h"
+
+namespace mindspore_grpc {
+class Server;
+class ServerBuilder;
+class ServerCompletionQueue;
+}  // namespace mindspore_grpc
 
 namespace mindspore {
 namespace dataset {

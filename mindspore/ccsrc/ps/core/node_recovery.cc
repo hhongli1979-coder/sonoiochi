@@ -16,6 +16,18 @@
 
 #include "ps/core/node_recovery.h"
 
+#include <stdint.h>
+#include <cstdlib>
+#include <memory>
+#include <string>
+
+#include "ps/constants.h"
+#include "ps/core/abstract_node.h"
+#include "ps/core/cluster_config.h"
+#include "ps/core/configuration.h"
+#include "ps/ps_context.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace ps {
 namespace core {

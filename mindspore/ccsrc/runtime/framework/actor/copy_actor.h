@@ -22,12 +22,21 @@
 #include <memory>
 #include <utility>
 #include <unordered_map>
+
 #include "runtime/framework/actor/actor_common.h"
 #include "runtime/framework/actor/memory_aware_actor.h"
 #include "runtime/hardware/device_context.h"
 #include "runtime/framework/device_tensor_store.h"
+#include "actor/op_actor.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
+class AID;
+namespace device {
+class DeviceContext;
+}  // namespace device
+
 namespace runtime {
 using mindspore::device::DeviceContext;
 

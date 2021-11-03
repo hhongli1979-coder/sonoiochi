@@ -16,14 +16,27 @@
 
 #include "backend/optimizer/ascend/format_type/merge_cast_to_op.h"
 
+#include <stddef.h>
+#include <stdint.h>
 #include <memory>
 #include <vector>
 #include <algorithm>
 #include <string>
+#include <utility>
 
 #include "backend/session/anf_runtime_algorithm.h"
 #include "utils/utils.h"
 #include "base/core_ops.h"
+#include "abstract/dshape.h"
+#include "backend/kernel_compiler/kernel_build_info.h"
+#include "backend/optimizer/common/helper.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/dtype.h"
+#include "ir/dtype/type_id.h"
+#include "ir/primitive.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

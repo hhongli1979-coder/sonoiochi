@@ -15,8 +15,15 @@
  */
 
 #include "runtime/device/ascend/ge_runtime/task/event_record_task.h"
-#include "runtime/kernel.h"
+
+#include <stdint.h>
+#include <vector>
+
 #include "runtime/device/ascend/ge_runtime/task/task_factory.h"
+#include "runtime/device/ascend/ge_runtime/model_context.h"
+#include "runtime/device/ascend/ge_runtime/task_info.h"
+#include "runtime/event.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::ge::model_runner {
 EventRecordTask::EventRecordTask(const ModelContext &model_context,

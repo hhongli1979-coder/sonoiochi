@@ -15,10 +15,20 @@
  */
 
 #include "backend/optimizer/ascend/ir_fusion/transpose_transdata_fusion.h"
+
+#include <ext/alloc_traits.h>
 #include <memory>
+#include <vector>
+
 #include "backend/session/anf_runtime_algorithm.h"
 #include "utils/utils.h"
 #include "base/core_ops.h"
+#include "backend/kernel_compiler/kernel_build_info.h"
+#include "backend/optimizer/common/helper.h"
+#include "ir/func_graph.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

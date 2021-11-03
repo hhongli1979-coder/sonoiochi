@@ -14,9 +14,20 @@
  * limitations under the License.
  */
 #include "ops/hsigmoid.h"
+
+#include <ext/alloc_traits.h>
 #include <string>
 #include <set>
 #include <map>
+#include <algorithm>
+#include <memory>
+
+#include "abstract/dshape.h"
+#include "ir/dtype/number.h"
+#include "ir/primitive.h"
+#include "ops/op_utils.h"
+#include "utils/check_convert_utils.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

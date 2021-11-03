@@ -15,7 +15,15 @@
  */
 
 #include "ops/grad/max_pool_grad.h"
+
+#include <ext/alloc_traits.h>
+
 #include "ops/op_utils.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/dtype/type.h"
+#include "ops/primitive_c.h"
+#include "utils/check_convert_utils.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

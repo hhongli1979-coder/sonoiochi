@@ -14,10 +14,20 @@
  * limitations under the License.
  */
 
+#include <stddef.h>
+#include <algorithm>
+#include <cstdint>
+#include <limits>
+#include <memory>
+#include <numeric>
+#include <random>
+#include <tuple>
+#include <utility>
+#include <vector>
+
 #include "minddata/dataset/util/random.h"
 #include "minddata/mindrecord/include/shard_task_list.h"
-#include "utils/ms_utils.h"
-#include "minddata/mindrecord/include/common/shard_utils.h"
+#include "utils/log_adapter.h"
 
 using mindspore::LogStream;
 using mindspore::ExceptionType::NoExceptionType;

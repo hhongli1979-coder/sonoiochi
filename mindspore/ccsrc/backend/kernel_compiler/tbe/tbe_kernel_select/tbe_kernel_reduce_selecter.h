@@ -16,13 +16,20 @@
 
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_TBE_KERNEL_REDUCE_SELECTER_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_TBE_KERNEL_REDUCE_SELECTER_H_
+#include <stddef.h>
+#include <stdint.h>
 #include <utility>
 #include <string>
 #include <vector>
+
 #include "ir/anf.h"
 #include "backend/kernel_compiler/tbe/tbe_kernel_select/common_utils.h"
+#include "ir/device_sync.h"
+
 namespace mindspore {
 namespace kernel {
+struct SupportFormat;
+
 class TbeKernelReduceSelecter {
  public:
   explicit TbeKernelReduceSelecter(CNodePtr cnode_ptr) : cnode_ptr_(std::move(cnode_ptr)) {}

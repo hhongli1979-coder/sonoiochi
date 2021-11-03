@@ -14,14 +14,8 @@
  * limitations under the License.
  */
 #include "ops/reduce_prod.h"
-#include <string>
-#include <algorithm>
-#include <memory>
-#include <set>
-#include <vector>
-#include "ops/op_utils.h"
-#include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+
+#include "ops/primitive_c.h"
 
 namespace mindspore {
 namespace ops {

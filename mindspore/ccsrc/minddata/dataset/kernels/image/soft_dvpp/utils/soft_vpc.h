@@ -17,8 +17,12 @@
 #ifndef SOFT_VPC_H
 #define SOFT_VPC_H
 
-#include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp.h"
+#include <stdint.h>
 #include <stack>
+
+#include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp.h"
+
+struct SoftDpCropInfo;
 
 constexpr uint32_t yuvCoeffiNum2 = 2;
 constexpr uint32_t yuvCoeffiNum3 = 3;

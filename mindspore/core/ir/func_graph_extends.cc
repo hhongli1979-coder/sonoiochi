@@ -16,17 +16,32 @@
  * limitations under the License.
  */
 
-#include "ir/func_graph.h"
-
+#include <ext/alloc_traits.h>
+#include <stddef.h>
 #include <algorithm>
-#include <sstream>
+#include <functional>
+#include <memory>
+#include <set>
+#include <string>
+#include <unordered_map>
+#include <utility>
+#include <vector>
 
+#include "ir/func_graph.h"
 #include "ir/manager.h"
 #include "base/core_ops.h"
 #include "utils/ordered_set.h"
 #include "abstract/abstract_value.h"
 #include "abstract/abstract_function.h"
-#include "utils/flags.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/func_graph_cloner.h"
+#include "ir/value.h"
+#include "utils/convert_utils_base.h"
+#include "utils/info.h"
+#include "utils/log_adapter.h"
+#include "utils/trace_info.h"
 
 namespace mindspore {
 using mindspore::abstract::AbstractFunction;

@@ -15,7 +15,18 @@
  */
 
 #include "transform/graph_ir/op_declare/transformation_ops_declare.h"
+
+#include <stdint.h>
 #include <vector>
+#include <memory>
+#include <string>
+
+#include "base/core_ops.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/primitive.h"
+#include "transform/graph_ir/op_adapter_base.h"
+#include "transform/graph_ir/op_adapter_map.h"
 
 namespace mindspore::transform {
 // Flatten

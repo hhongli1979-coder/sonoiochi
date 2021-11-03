@@ -16,6 +16,12 @@
 
 #include "transform/graph_ir/op_declare/quantize_ops_declare.h"
 
+#include <string>
+
+#include "ir/device_sync.h"
+#include "transform/graph_ir/op_adapter_base.h"
+#include "transform/graph_ir/op_adapter_map.h"
+
 namespace mindspore::transform {
 // AscendQuant
 INPUT_MAP(AscendQuant) = {{1, INPUT_DESC(x)}};

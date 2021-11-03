@@ -16,6 +16,10 @@
 
 #include "fl/server/consistent_hash_ring.h"
 
+#include <utility>
+
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace fl {
 namespace server {

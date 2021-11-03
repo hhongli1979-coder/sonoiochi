@@ -15,13 +15,23 @@
  */
 
 #include "cxx_api/model/acl/acl_model.h"
+
+#include <ext/alloc_traits.h>
+#include <stddef.h>
 #include <memory>
 #include <string>
 #include <set>
+#include <utility>
+
 #include "include/api/context.h"
-#include "cxx_api/factory.h"
-#include "cxx_api/graph/acl/acl_env_guard.h"
 #include "acl/acl_base.h"
+#include "cxx_api/graph/graph_data.h"
+#include "cxx_api/model/acl/acl_model_options.h"
+#include "include/api/cell.h"
+#include "include/api/graph.h"
+#include "ir/anf.h"
+#include "ir/func_graph.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 Status AclModel::Build() {

@@ -13,11 +13,15 @@
  * limitations under the License.
  */
 
+#include <stddef.h>
 #include <memory>
+#include <string>
 
 #include "mindspore/core/utils/log_adapter.h"
 #include "DvppCommon.h"
 #include "CommonDataType.h"
+#include "acl/acl_rt.h"
+#include "dvpp/utils/ErrorCode.h"
 
 static auto g_resizeConfigDeleter = [](acldvppResizeConfig *p) { acldvppDestroyResizeConfig(p); };
 static auto g_picDescDeleter = [](acldvppPicDesc *picDesc) { acldvppDestroyPicDesc(picDesc); };

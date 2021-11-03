@@ -16,6 +16,10 @@
 
 #include "actor/aid.h"
 
+#include <stddef.h>
+
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 constexpr int PORTMINNUMBER = 0;
 constexpr int PORTMAXNUMBER = 65535;

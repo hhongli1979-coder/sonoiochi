@@ -17,12 +17,26 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_GE_RUNTIME_TASK_LABEL_GOTO_TASK_H_
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_GE_RUNTIME_TASK_LABEL_GOTO_TASK_H_
 
+#include <stdint.h>
 #include <memory>
 #include <vector>
 #include <map>
 #include <mutex>
+
 #include "runtime/device/ascend/ge_runtime/task/task.h"
 #include "runtime/device/ascend/ge_runtime/task/label_manager.h"
+#include "runtime/base.h"
+
+namespace mindspore {
+namespace ge {
+namespace model_runner {
+class LabelGotoTaskInfo;
+class LabelGuard;
+class LabelManager;
+class ModelContext;
+}  // namespace model_runner
+}  // namespace ge
+}  // namespace mindspore
 
 namespace mindspore::ge::model_runner {
 class LabelGotoTask : public TaskRepeater<LabelGotoTaskInfo> {

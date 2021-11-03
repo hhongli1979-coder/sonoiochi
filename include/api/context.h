@@ -16,12 +16,17 @@
 #ifndef MINDSPORE_INCLUDE_API_CONTEXT_H
 #define MINDSPORE_INCLUDE_API_CONTEXT_H
 
+#include <stddef.h>
+#include <stdint.h>
 #include <string>
 #include <memory>
 #include <vector>
 #include <map>
+#include <type_traits>
+
 #include "include/api/types.h"
 #include "include/api/dual_abi_helper.h"
+#include "include/api/data_type.h"
 
 namespace mindspore {
 enum DeviceType {
@@ -105,6 +110,7 @@ class MS_API Context {
 
  private:
   struct Data;
+
   std::shared_ptr<Data> data_;
 };
 

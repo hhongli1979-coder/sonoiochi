@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_RECOMPUTE_H_
 
 #include "ir/anf.h"
+#include "base/base.h"
 
 namespace mindspore {
 namespace opt {

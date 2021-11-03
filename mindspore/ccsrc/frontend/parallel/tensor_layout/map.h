@@ -17,17 +17,22 @@
 #ifndef MINDSPORE_CCSRC_FRONTEND_PARALLEL_TENSOR_LAYOUT_MAP_H_
 #define MINDSPORE_CCSRC_FRONTEND_PARALLEL_TENSOR_LAYOUT_MAP_H_
 
+#include <stddef.h>
 #include <cstdint>
 #include <map>
 #include <memory>
 #include <string>
 #include <vector>
+
 #include "frontend/parallel/status.h"
 #include "frontend/parallel/tensor_layout/arrangement.h"
 #include "frontend/parallel/tensor_layout/array.h"
+#include "frontend/parallel/device_matrix.h"
 
 namespace mindspore {
 namespace parallel {
+class Arrangement;
+
 constexpr int64_t MAP_NONE = -1;
 
 class Map : public Array {

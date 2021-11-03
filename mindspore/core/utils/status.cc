@@ -17,10 +17,9 @@
  */
 
 #include "include/api/status.h"
-#ifndef ENABLE_ANDROID
-#include <thread>
-#endif
+
 #include <map>
+#include <utility>
 #include <sstream>
 
 namespace mindspore {

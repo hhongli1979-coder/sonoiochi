@@ -15,18 +15,28 @@
  */
 
 #include "backend/kernel_compiler/tbe/tbe_json/single_tbe_json_creator.h"
+
+#include <bits/exception.h>
 #include <algorithm>
 #include <string>
-#include "frontend/parallel/ops_info/ops_utils.h"
+#include <cstdint>
+#include <iterator>
+#include <memory>
+#include <numeric>
+#include <set>
+
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/kernel_compiler/tbe/tbe_adapter.h"
 #include "backend/kernel_compiler/tbe/tbe_convert_utils.h"
 #include "backend/kernel_compiler/tbe/tbe_dynaminc_shape_util.h"
 #include "backend/kernel_compiler/tbe/tbe_utils.h"
-#include "runtime/dev.h"
-#include "utils/ms_utils.h"
 #include "utils/json_operation_utils.h"
 #include "backend/kernel_compiler/tbe/tbe_json/tbe_json_utils.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "nlohmann/json.hpp"
+#include "utils/log_adapter.h"
+#include "utils/utils.h"
 
 namespace mindspore::kernel {
 using mindspore::kernel::tbe::TbeAdapter;

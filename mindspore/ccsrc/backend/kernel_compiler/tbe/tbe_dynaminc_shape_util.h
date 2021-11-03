@@ -17,14 +17,22 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_TBE_TBE_DYNAMINC_SHAPE_UTIL_H
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_TBE_TBE_DYNAMINC_SHAPE_UTIL_H
 
+#include <stddef.h>
+#include <stdint.h>
 #include <memory>
 #include <string>
 #include <utility>
 #include <vector>
+
 #include "mindspore/core/ir/anf.h"
 #include "backend/kernel_compiler/oplib/oplib.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
+
 namespace mindspore {
 namespace kernel {
+class OpInfo;
+
 namespace tbe {
 using RangePair = std::vector<std::pair<int64_t, int64_t>>;
 class TbeDynamicShapeUtil {

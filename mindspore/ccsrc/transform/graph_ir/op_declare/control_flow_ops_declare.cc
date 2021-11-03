@@ -16,6 +16,9 @@
 
 #include "transform/graph_ir/op_declare/control_flow_ops_declare.h"
 
+#include "transform/graph_ir/op_adapter_base.h"
+#include "transform/graph_ir/op_adapter_map.h"
+
 namespace mindspore::transform {
 // Merge
 INPUT_MAP(Merge) = EMPTY_INPUT_MAP;

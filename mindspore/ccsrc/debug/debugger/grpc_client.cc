@@ -15,9 +15,22 @@
  */
 #include "debug/debugger/grpc_client.h"
 
+#include <limits.h>
+#include <securec.h>
 #include <thread>
 #include <vector>
+#include <algorithm>
+#include <chrono>
+
 #include "utils/log_adapter.h"
+#include "grpcpp/impl/codegen/client_context.h"
+#include "grpcpp/impl/codegen/status.h"
+#include "grpcpp/impl/codegen/sync_stream.h"
+#include "proto/debug_graph.pb.h"
+
+namespace mindspore_grpc {
+class Channel;
+}  // namespace mindspore_grpc
 
 using debugger::Chunk;
 using debugger::EventListener;

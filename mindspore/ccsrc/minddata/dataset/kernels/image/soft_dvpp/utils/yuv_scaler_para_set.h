@@ -17,8 +17,12 @@
 #ifndef YUV_SCALER_PARA_SET
 #define YUV_SCALER_PARA_SET
 
+#include <pthread.h>
+#include <stdint.h>
+#include <stdlib.h>
 #include <functional>
 #include <string>
+
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_log.h"
 
 const uint32_t maxFileCount = 10;

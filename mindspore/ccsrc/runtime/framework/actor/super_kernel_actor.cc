@@ -15,9 +15,21 @@
  */
 
 #include "runtime/framework/actor/super_kernel_actor.h"
-#include "runtime/framework/actor/output_actor.h"
-#include "mindrt/include/async/async.h"
+
+#include <bits/exception.h>
+#include <stddef.h>
+#include <unordered_map>
+#include <utility>
+
 #include "utils/log_adapter.h"
+#include "actor/aid.h"
+#include "actor/op_actor.h"
+#include "backend/session/anf_runtime_algorithm.h"
+#include "runtime/device/device_address.h"
+#include "runtime/framework/control_node_parser.h"
+#include "runtime/hardware/device_context.h"
+#include "utils/convert_utils_base.h"
+#include "utils/ms_exception.h"
 
 namespace mindspore {
 namespace runtime {

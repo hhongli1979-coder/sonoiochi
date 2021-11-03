@@ -19,9 +19,11 @@
 #include <unordered_map>
 #include <map>
 #include <string>
+#include <algorithm>
+#include <utility>
 
-#include "backend/session/anf_runtime_algorithm.h"
-#include "utils/ms_utils.h"
+#include "ir/dtype/type.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace kernel {

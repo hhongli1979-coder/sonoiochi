@@ -15,15 +15,25 @@
  */
 #include "minddata/dataset/util/circular_pool.h"
 
+#include <ext/alloc_traits.h>
 #include <algorithm>
 #include <limits>
 #include <utility>
+#include <iterator>
+#include <new>
+#include <string>
+#include <type_traits>
+
 #include "./securec.h"
-#include "minddata/dataset/util/log_adapter.h"
-#include "minddata/dataset/util/system_pool.h"
+#include "util/arena.h"
+#include "util/lock.h"
+#include "util/status.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace dataset {
+class MemoryPool;
+
 Status CircularPool::AddOneArena() {
   Status rc;
   std::shared_ptr<Arena> b;

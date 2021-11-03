@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_CONTROLFLOW_GATHER_ACTOR_H_
 #define MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_CONTROLFLOW_GATHER_ACTOR_H_
 
+#include <stddef.h>
 #include <vector>
 #include <string>
 #include <memory>
@@ -24,10 +25,22 @@
 #include <stack>
 #include <utility>
 #include <algorithm>
+
 #include "runtime/framework/actor/actor_common.h"
 #include "runtime/framework/actor/abstract_actor.h"
+#include "backend/session/kernel_graph.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
+#include "runtime/framework/device_tensor_store.h"
 
 namespace mindspore {
+class AID;
+namespace uuids {
+struct uuid;
+}  // namespace uuids
+template <typename T>
+struct OpContext;
+
 namespace runtime {
 
 // Gather actor will be used in the control flow. When the subgraph is called, the real parameters need to be put

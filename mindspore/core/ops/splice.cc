@@ -15,8 +15,13 @@
  */
 
 #include "ops/splice.h"
+
 #include <vector>
+#include <cstdint>
+
 #include "ops/op_utils.h"
+#include "ir/value.h"
+
 namespace mindspore {
 namespace ops {
 void Splice::Init(const std::vector<int64_t> &contexts, const std::vector<int64_t> &forward_indexes,

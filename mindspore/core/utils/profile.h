@@ -17,15 +17,19 @@
 #ifndef MINDSPORE_CORE_UTILS_PROFILE_H_
 #define MINDSPORE_CORE_UTILS_PROFILE_H_
 
+#include <bits/exception.h>
+#include <stddef.h>
 #include <map>
 #include <string>
 #include <fstream>
 #include <iomanip>
 #include <sstream>
+
 #include "utils/log_adapter.h"
 
 namespace mindspore {
 struct TimeInfo;
+
 using TimeInfoMap = std::map<std::string, const TimeInfo *>;
 
 extern double GetTime();

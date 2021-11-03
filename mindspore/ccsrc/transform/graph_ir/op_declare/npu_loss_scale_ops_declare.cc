@@ -16,6 +16,9 @@
 
 #include "transform/graph_ir/op_declare/npu_loss_scale_ops_declare.h"
 
+#include "transform/graph_ir/op_adapter_base.h"
+#include "transform/graph_ir/op_adapter_map.h"
+
 namespace mindspore::transform {
 // NPUGetFloatStatus
 INPUT_MAP(NPUGetFloatStatus) = {{1, INPUT_DESC(addr)}};

@@ -15,10 +15,22 @@
  */
 
 #include "backend/optimizer/ascend/format_type/insert_transdata_for_runop.h"
+
+#include <stddef.h>
 #include <memory>
-#include "utils/utils.h"
+#include <set>
+#include <string>
+#include <vector>
+
 #include "backend/optimizer/ascend/ascend_helper.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "backend/session/kernel_graph.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/manager.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

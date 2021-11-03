@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+#include <map>
+#include <thread>
+
 #include "utils/log_adapter.h"
 
 namespace mindspore {

@@ -15,6 +15,8 @@
  */
 #include "pybind_api/random_normal/philox_generator.h"
 
+#include <stddef.h>
+
 namespace mindspore {
 static constexpr uint64_t kShiftNum = 32;
 static constexpr uint64_t kGenerateNum = 10;

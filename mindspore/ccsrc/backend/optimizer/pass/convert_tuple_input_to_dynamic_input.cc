@@ -15,14 +15,20 @@
  */
 #include "backend/optimizer/pass/convert_tuple_input_to_dynamic_input.h"
 
+#include <stddef.h>
 #include <algorithm>
 #include <memory>
+#include <cstdint>
+#include <vector>
 
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/optimizer/common/helper.h"
-#include "backend/session/kernel_graph.h"
-#include "backend/kernel_compiler/common_utils.h"
-#include "runtime/device/kernel_info.h"
+#include "abstract/abstract_value.h"
+#include "base/core_ops.h"
+#include "ir/anf.h"
+#include "ir/value.h"
+#include "utils/log_adapter.h"
+#include "utils/utils.h"
 
 namespace mindspore {
 namespace opt {

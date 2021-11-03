@@ -16,12 +16,15 @@
 
 #include "abstract/abstract_function.h"
 
+#include <stdint.h>
 #include <vector>
+#include <algorithm>
+#include <ostream>
+
+#include "utils/hashing.h"
 
 namespace mindspore {
 namespace abstract {
-class Evaluator;
-class AnalysisEngine;
 AbstractFunctionPtr AbstractFunction::MakeAbstractFunction(const AbstractFuncAtomPtrList &func_list) {
   if (func_list.size() == 1) {
     return func_list[0];

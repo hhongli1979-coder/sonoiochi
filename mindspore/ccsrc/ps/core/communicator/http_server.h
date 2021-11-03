@@ -17,8 +17,6 @@
 #ifndef MINDSPORE_CCSRC_PS_CORE_COMMUNICATOR_HTTP_SERVER_H_
 #define MINDSPORE_CCSRC_PS_CORE_COMMUNICATOR_HTTP_SERVER_H_
 
-#include "ps/core/communicator/http_message_handler.h"
-
 #include <event2/buffer.h>
 #include <event2/event.h>
 #include <event2/http.h>
@@ -28,7 +26,7 @@
 #include <event2/thread.h>
 #include <fcntl.h>
 #include <unistd.h>
-
+#include <stdint.h>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -38,7 +36,9 @@
 #include <atomic>
 #include <unordered_map>
 #include <vector>
+#include <thread>
 
+#include "ps/core/communicator/http_message_handler.h"
 #include "ps/core/communicator/http_request_handler.h"
 
 namespace mindspore {

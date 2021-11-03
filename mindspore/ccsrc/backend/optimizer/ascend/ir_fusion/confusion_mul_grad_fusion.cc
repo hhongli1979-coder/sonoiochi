@@ -14,17 +14,28 @@
  * limitations under the License.
  */
 #include "backend/optimizer/ascend/ir_fusion/confusion_mul_grad_fusion.h"
+
+#include <stddef.h>
 #include <utility>
 #include <memory>
 #include <vector>
 #include <algorithm>
 #include <string>
+#include <unordered_map>
+
 #include "backend/session/anf_runtime_algorithm.h"
 #include "ir/primitive.h"
 #include "utils/utils.h"
-#include "abstract/abstract_value.h"
 #include "backend/optimizer/common/helper.h"
 #include "utils/trace_base.h"
+#include "base/core_ops.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/type_id.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/value.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace opt {
 namespace {

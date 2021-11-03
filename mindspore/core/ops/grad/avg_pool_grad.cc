@@ -15,7 +15,16 @@
  */
 
 #include "ops/grad/avg_pool_grad.h"
-#include "ops/op_utils.h"
+
+#include <ext/alloc_traits.h>
+#include <cstdint>
+#include <memory>
+
+#include "ir/dtype/tensor_type.h"
+#include "ir/dtype/type.h"
+#include "ir/value.h"
+#include "ops/primitive_c.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

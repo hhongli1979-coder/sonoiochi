@@ -16,8 +16,10 @@
 #include "minddata/dataset/util/json_helper.h"
 
 #include <nlohmann/json.hpp>
+#include <securec.h>
+#include <stdint.h>
+#include <memory>
 
-#include "minddata/dataset/util/log_adapter.h"
 #include "minddata/dataset/util/path.h"
 #include "minddata/dataset/util/status.h"
 

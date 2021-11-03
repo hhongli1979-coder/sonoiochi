@@ -17,6 +17,9 @@
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_INCLUDE_DATASET_DATA_HELPER_H_
 
 #include <sys/stat.h>
+#include <bits/exception.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <fstream>
 #include <iostream>
 #include <map>

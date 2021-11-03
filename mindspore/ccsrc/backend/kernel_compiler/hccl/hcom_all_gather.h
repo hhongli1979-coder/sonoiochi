@@ -19,7 +19,10 @@
 
 #include <vector>
 #include <memory>
+
 #include "backend/kernel_compiler/hccl/hccl_kernel.h"
+#include "backend/kernel_compiler/kernel.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace kernel {

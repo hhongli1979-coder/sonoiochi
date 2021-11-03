@@ -15,8 +15,15 @@
  */
 
 #include "runtime/device/ascend/ge_runtime/task/memcpy_async_task.h"
+
+#include <stdint.h>
+#include <vector>
+
 #include "runtime/mem.h"
 #include "runtime/device/ascend/ge_runtime/task/task_factory.h"
+#include "runtime/device/ascend/ge_runtime/model_context.h"
+#include "runtime/device/ascend/ge_runtime/task_info.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::ge::model_runner {
 MemcpyAsyncTask::MemcpyAsyncTask(const ModelContext &model_context,

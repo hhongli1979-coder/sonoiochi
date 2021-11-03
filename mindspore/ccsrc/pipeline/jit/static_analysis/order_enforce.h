@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_PIPELINE_JIT_ORDER_ENFORCE_H_
 
 #include "ir/func_graph.h"
+#include "base/base.h"
 
 namespace mindspore::pipeline {
 // Enforce order of execution of the given graph.

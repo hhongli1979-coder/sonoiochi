@@ -15,7 +15,12 @@
  */
 
 #include "ps/core/follower_scaler.h"
-#include "ps/core/communicator/tcp_communicator.h"
+
+#include <utility>
+
+#include "ps/core/abstract_node.h"
+#include "ps/core/node_info.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ps {

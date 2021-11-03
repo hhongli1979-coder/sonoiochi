@@ -23,13 +23,17 @@
 #include <string>
 #include <unordered_map>
 #include <list>
+#include <iosfwd>
 
 #include "abstract/abstract_value.h"
 #include "ir/meta_func_graph.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 namespace abstract {
 class AnalysisContext;
+
 using AnalysisContextWeakPtr = std::weak_ptr<AnalysisContext>;
 using ArgsSpecToAnalysisContextMap =
   std::unordered_map<AbstractBasePtrList, AnalysisContextWeakPtr, AbstractBasePtrListHasher, AbstractBasePtrListEqual>;

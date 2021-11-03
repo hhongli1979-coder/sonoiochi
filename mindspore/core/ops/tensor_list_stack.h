@@ -16,11 +16,18 @@
 
 #ifndef MINDSPORE_CORE_OPS_TENSOR_LIST_STACK_H_
 #define MINDSPORE_CORE_OPS_TENSOR_LIST_STACK_H_
+#include <stdint.h>
 #include <memory>
 #include <vector>
+#include <string>
+
 #include "ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "utils/visible.h"
 
 namespace mindspore {
 namespace ops {

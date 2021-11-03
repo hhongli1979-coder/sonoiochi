@@ -16,11 +16,17 @@
 
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_IR_FUSION_AVGPOOL_3D_FUSION_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_IR_FUSION_AVGPOOL_3D_FUSION_H_
+#include <stddef.h>
+#include <stdint.h>
 #include <vector>
 #include <memory>
 #include <string>
+
 #include "backend/optimizer/common/optimizer.h"
 #include "utils/utils.h"
+#include "backend/optimizer/common/pattern_engine.h"
+#include "base/base.h"
+#include "base/base_ref.h"
 
 namespace mindspore {
 namespace opt {

@@ -22,6 +22,7 @@
 
 #include "base/base.h"
 #include "ir/dtype/type.h"
+#include "ir/dtype/type_id.h"
 
 namespace mindspore {
 class MonadType : public Object {

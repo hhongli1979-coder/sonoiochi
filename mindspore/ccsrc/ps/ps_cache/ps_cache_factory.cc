@@ -15,10 +15,13 @@
  */
 
 #include "ps/ps_cache/ps_cache_factory.h"
+
 #include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ps {
+class PsCacheBasic;
+
 PsCacheFactory &PsCacheFactory::Get() {
   static PsCacheFactory instance;
   return instance;

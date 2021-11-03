@@ -14,18 +14,37 @@
  * limitations under the License.
  */
 
+#include <ext/alloc_traits.h>
+#include <stddef.h>
 #include <map>
 #include <memory>
 #include <unordered_map>
 #include <utility>
 #include <functional>
+#include <cstdint>
+#include <string>
+#include <vector>
 
 #include "ir/tensor.h"
-#include "ir/param_info.h"
 #include "ir/func_graph.h"
 #include "base/core_ops.h"
 #include "proto/onnx.pb.h"
 #include "utils/check_convert_utils.h"
+#include "abstract/dshape.h"
+#include "base/base.h"
+#include "google/protobuf/stubs/port.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/dtype/type.h"
+#include "ir/dtype/type_id.h"
+#include "ir/graph_utils.h"
+#include "ir/primitive.h"
+#include "ir/scalar.h"
+#include "ir/value.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+#include "utils/shape_utils.h"
 
 namespace mindspore {
 const int ONNX_VERSION = 11;

@@ -15,11 +15,16 @@
  */
 
 #include "cxx_api/model/model_converter_utils/multi_process.h"
+
 #include <unistd.h>
 #include <sys/wait.h>
+#include <signal.h>
+#include <securec.h>
 #include <algorithm>
-#include <vector>
 #include <thread>
+#include <iostream>
+#include <stdexcept>
+
 #include "mindspore/core/utils/log_adapter.h"
 #include "cxx_api/model/model_converter_utils/shared_memory.h"
 

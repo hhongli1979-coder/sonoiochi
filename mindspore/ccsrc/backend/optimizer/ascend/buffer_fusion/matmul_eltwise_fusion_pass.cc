@@ -14,11 +14,18 @@
  * limitations under the License.
  */
 #include "backend/optimizer/ascend/buffer_fusion/matmul_eltwise_fusion_pass.h"
-#include "backend/kernel_compiler/kernel_fusion.h"
+
+#include <memory>
+
 #include "backend/session/anf_runtime_algorithm.h"
 #include "base/core_ops.h"
 #include "utils/context/graph_kernel_flags.h"
 #include "backend/optimizer/common/fusion_id_allocator.h"
+#include "backend/kernel_compiler/kernel.h"
+#include "backend/session/kernel_graph.h"
+#include "ir/graph_utils.h"
+#include "utils/log_adapter.h"
+#include "utils/utils.h"
 
 namespace mindspore {
 namespace opt {

@@ -15,9 +15,20 @@
  */
 
 #include "runtime/framework/actor/copy_actor.h"
+
+#include <stddef.h>
+#include <unordered_map>
+#include <utility>
+
 #include "runtime/framework/actor/memory_manager_actor.h"
 #include "mindrt/include/async/async.h"
 #include "utils/log_adapter.h"
+#include "actor/aid.h"
+#include "ir/anf.h"
+#include "runtime/device/device_address.h"
+#include "runtime/framework/actor/abstract_actor.h"
+#include "runtime/hardware/device_context.h"
+#include "utils/convert_utils_base.h"
 
 namespace mindspore {
 namespace runtime {

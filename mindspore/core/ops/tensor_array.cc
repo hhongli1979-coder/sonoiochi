@@ -15,8 +15,11 @@
  */
 
 #include "ops/tensor_array.h"
+
 #include <vector>
-#include "abstract/primitive_infer_map.h"
+
+#include "ir/anf.h"
+#include "ir/value.h"
 
 namespace mindspore {
 namespace ops {

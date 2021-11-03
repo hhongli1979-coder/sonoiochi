@@ -14,9 +14,18 @@
  * limitations under the License.
  */
 
+#include <ext/alloc_traits.h>
 #include <memory>
+#include <cstdint>
+
 #include "ops/grad/group_conv2d_grad_input.h"
 #include "ops/op_utils.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/dtype/type.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

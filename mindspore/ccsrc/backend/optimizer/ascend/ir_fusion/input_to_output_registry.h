@@ -15,10 +15,13 @@
  */
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_IR_FUSION_INPUT_TO_OUTPUT_REGISTRY_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_IR_FUSION_INPUT_TO_OUTPUT_REGISTRY_H_
+#include <stddef.h>
 #include <string>
 #include <unordered_map>
 #include <vector>
 #include <utility>
+#include <functional>
+
 #include "ir/anf.h"
 #include "utils/ms_utils.h"
 

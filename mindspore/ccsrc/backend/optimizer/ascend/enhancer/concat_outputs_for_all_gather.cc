@@ -15,10 +15,35 @@
  */
 
 #include "backend/optimizer/ascend/enhancer/concat_outputs_for_all_gather.h"
+
+#include <ext/alloc_traits.h>
+#include <stddef.h>
 #include <string>
 #include <tuple>
 #include <utility>
+#include <algorithm>
+#include <cstdint>
+#include <vector>
+
 #include "backend/session/anf_runtime_algorithm.h"
+#include "abstract/abstract_value.h"
+#include "backend/kernel_compiler/kernel.h"
+#include "backend/kernel_compiler/kernel_build_info.h"
+#include "backend/session/kernel_graph.h"
+#include "base/core_ops.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/type.h"
+#include "ir/dtype/type_id.h"
+#include "ir/func_graph.h"
+#include "ir/kernel_info_dev.h"
+#include "ir/primitive.h"
+#include "ir/scalar.h"
+#include "ir/value.h"
+#include "runtime/device/kernel_info.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+#include "utils/utils.h"
 
 namespace mindspore::opt {
 namespace {

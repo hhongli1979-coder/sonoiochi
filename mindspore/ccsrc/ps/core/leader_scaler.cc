@@ -16,9 +16,19 @@
 
 #include "ps/core/leader_scaler.h"
 
+#include <string>
+
+#include "proto/comm.pb.h"
+#include "ps/core/communicator/message.h"
+#include "ps/core/node.h"
+#include "ps/core/node_manager.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace ps {
 namespace core {
+class TcpClient;
+
 void LeaderScaler::ScaleOutAsync(const std::shared_ptr<TcpClient> &client, const NodeManager &manager) {
   MS_EXCEPTION_IF_NULL(client);
   MS_EXCEPTION_IF_NULL(node_);

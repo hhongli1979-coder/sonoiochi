@@ -35,8 +35,11 @@
 #include "base/base.h"
 #include "ir/named.h"
 #include "ir/dtype/type_id.h"
+#include "ir/anf.h"
+#include "utils/visible.h"
 
 namespace mindspore {
+class Type;
 
 TypeId IntBitsToTypeId(const int nbits);
 TypeId UIntBitsToTypeId(const int nbits);

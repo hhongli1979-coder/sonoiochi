@@ -15,8 +15,14 @@
  */
 
 #include "actor/actor.h"
+
+#include <list>
+#include <new>
+
 #include "actor/actormgr.h"
 #include "actor/iomgr.h"
+#include "actor/errcode.h"
+#include "actor/mailbox.h"
 
 namespace mindspore {
 ActorBase::ActorBase() : mailbox(nullptr), id("", ActorMgr::GetActorMgrRef()->GetUrl()), actionFunctions() {}

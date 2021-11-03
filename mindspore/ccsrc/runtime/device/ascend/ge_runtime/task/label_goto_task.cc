@@ -15,8 +15,16 @@
  */
 
 #include "runtime/device/ascend/ge_runtime/task/label_goto_task.h"
+
+#include <cstdint>
+#include <vector>
+
 #include "runtime/mem.h"
 #include "runtime/device/ascend/ge_runtime/task/task_factory.h"
+#include "runtime/device/ascend/ge_runtime/model_context.h"
+#include "runtime/device/ascend/ge_runtime/task/label_manager.h"
+#include "runtime/device/ascend/ge_runtime/task_info.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::ge::model_runner {
 LabelGotoTask::LabelGotoTask(const ModelContext &model_context, const std::shared_ptr<LabelGotoTaskInfo> &task_info)

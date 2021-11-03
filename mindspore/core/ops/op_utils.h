@@ -16,13 +16,21 @@
 
 #ifndef MINDSPORE_CORE_OPS_OP_UTILS_H
 #define MINDSPORE_CORE_OPS_OP_UTILS_H
+#include <stddef.h>
+#include <stdint.h>
 #include <string>
 #include <set>
 #include <vector>
 #include <algorithm>
 #include <memory>
+
 #include "abstract/primitive_infer_map.h"
 #include "utils/check_convert_utils.h"
+#include "abstract/dshape.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/number.h"
 
 namespace mindspore::ops {
 constexpr auto kAlpha = "alpha";

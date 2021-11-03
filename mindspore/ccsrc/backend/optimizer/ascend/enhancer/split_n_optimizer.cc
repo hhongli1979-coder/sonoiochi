@@ -14,15 +14,29 @@
  * limitations under the License.
  */
 #include "backend/optimizer/ascend/enhancer/split_n_optimizer.h"
+
+#include <stddef.h>
+#include <stdint.h>
 #include <set>
 #include <utility>
 #include <string>
 #include <memory>
 #include <vector>
+#include <type_traits>
+#include <unordered_map>
+
 #include "backend/session/anf_runtime_algorithm.h"
 #include "utils/utils.h"
 #include "base/core_ops.h"
 #include "backend/optimizer/common/helper.h"
+#include "backend/session/kernel_graph.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/primitive.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

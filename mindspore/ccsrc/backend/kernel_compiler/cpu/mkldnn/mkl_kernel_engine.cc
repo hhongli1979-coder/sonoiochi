@@ -15,8 +15,8 @@
  */
 
 #include "backend/kernel_compiler/cpu/mkldnn/mkl_kernel_engine.h"
+
 #include "utils/log_adapter.h"
-#include "dnnl.hpp"
 
 namespace mindspore {
 namespace kernel {

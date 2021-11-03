@@ -20,12 +20,18 @@
 #include <vector>
 #include <map>
 #include <memory>
+
 #include "include/api/graph.h"
 #include "include/api/types.h"
 #include "include/dataset/execute.h"
 #include "ir/func_graph.h"
+#include "base/base.h"
 
 namespace mindspore {
+namespace dataset {
+class Execute;
+}  // namespace dataset
+
 class Graph::GraphData {
  public:
   GraphData();

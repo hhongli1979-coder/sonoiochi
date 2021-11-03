@@ -16,6 +16,9 @@
 
 #include "transform/graph_ir/op_declare/functional_ops_declare.h"
 
+#include "transform/graph_ir/op_adapter_base.h"
+#include "transform/graph_ir/op_adapter_map.h"
+
 namespace mindspore::transform {
 // Case
 INPUT_MAP(Case) = {{1, INPUT_DESC(branch_index)}};

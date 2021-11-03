@@ -18,6 +18,10 @@
 #include <string>
 #include <vector>
 
+#include "util/auto_index.h"
+#include "util/btree.h"
+#include "util/status.h"
+
 namespace mindspore {
 namespace dataset {
 // IOBlock Class //

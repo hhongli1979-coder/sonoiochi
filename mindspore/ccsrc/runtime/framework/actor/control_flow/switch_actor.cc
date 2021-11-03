@@ -15,12 +15,17 @@
  */
 
 #include "runtime/framework/actor/control_flow/switch_actor.h"
-#include "runtime/framework/actor/control_flow/gather_actor.h"
-#include "runtime/framework/actor/output_actor.h"
-#include "runtime/framework/actor/memory_manager_actor.h"
-#include "mindrt/include/async/async.h"
+
+#include <stdint.h>
+
 #include "abstract/utils.h"
 #include "utils/log_adapter.h"
+#include "backend/session/anf_runtime_algorithm.h"
+#include "ir/anf.h"
+#include "ir/dtype/type_id.h"
+#include "runtime/hardware/device_context.h"
+#include "utils/convert_utils_base.h"
+#include "utils/shape_utils.h"
 
 namespace mindspore {
 namespace runtime {

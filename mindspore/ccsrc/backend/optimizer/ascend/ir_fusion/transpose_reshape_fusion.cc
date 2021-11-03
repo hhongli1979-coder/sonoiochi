@@ -15,11 +15,21 @@
  */
 
 #include "backend/optimizer/ascend/ir_fusion/transpose_reshape_fusion.h"
+
+#include <stddef.h>
+#include <stdint.h>
 #include <memory>
+#include <vector>
+
 #include "backend/session/anf_runtime_algorithm.h"
 #include "utils/utils.h"
 #include "backend/optimizer/common/helper.h"
 #include "base/core_ops.h"
+#include "backend/session/kernel_graph.h"
+#include "ir/func_graph.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

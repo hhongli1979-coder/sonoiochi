@@ -15,7 +15,13 @@
  */
 
 #include "ps/ps_cache/ps_data/ps_data_prefetch.h"
+
+#include <chrono>
+#include <cstdint>
+#include <utility>
+
 #include "utils/log_adapter.h"
+#include "ps/ps_cache/ps_data/ps_data_channel.h"
 
 namespace mindspore {
 namespace ps {

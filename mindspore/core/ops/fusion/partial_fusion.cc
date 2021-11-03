@@ -15,7 +15,10 @@
  */
 
 #include "ops/fusion/partial_fusion.h"
+
 #include "ops/op_utils.h"
+#include "ir/anf.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {

@@ -18,7 +18,10 @@
 #define MINDSPORE_CORE_IR_VISITOR_H_
 
 #include <vector>
+#include <functional>
+
 #include "ir/anf.h"
+#include "base/base.h"
 
 namespace mindspore {
 using VisitFuncType = std::function<void(const AnfNodePtr &)>;

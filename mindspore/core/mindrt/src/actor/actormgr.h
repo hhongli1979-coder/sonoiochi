@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CORE_MINDRT_SRC_ACTOR_ACTORMGR_H
 #define MINDSPORE_CORE_MINDRT_SRC_ACTOR_ACTORMGR_H
 
+#include <stddef.h>
 #include <atomic>
 #include <set>
 #include <utility>
@@ -29,11 +30,14 @@
 #include "actor/actor.h"
 #include "thread/actor_threadpool.h"
 #include "thread/hqueue.h"
+#include "actor/aid.h"
+#include "actor/msg.h"
 
 namespace mindspore {
 
 class ActorBase;
 class IOMgr;
+class ActorThreadPool;
 
 class ActorMgr {
  public:

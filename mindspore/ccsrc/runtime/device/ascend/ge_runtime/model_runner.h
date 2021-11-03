@@ -17,15 +17,26 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_GE_RUNTIME_MODEL_RUNNER_H_
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_GE_RUNTIME_MODEL_RUNNER_H_
 
+#include <stdint.h>
 #include <memory>
 #include <map>
 #include <vector>
 #include <tuple>
 #include <string>
+
 #include "runtime/device/ascend/ge_runtime/davinci_model.h"
+
+namespace mindspore {
+namespace ge {
+namespace model_runner {
+class DavinciModel;
+}  // namespace model_runner
+}  // namespace ge
+}  // namespace mindspore
 
 namespace mindspore::ge::model_runner {
 class RuntimeModel;
+
 using RuntimeInfo = std::tuple<uint32_t, uint32_t, void *>;
 class ModelRunner {
  public:

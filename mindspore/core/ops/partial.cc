@@ -15,7 +15,6 @@
  */
 
 #include "ops/partial.h"
-#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace ops {

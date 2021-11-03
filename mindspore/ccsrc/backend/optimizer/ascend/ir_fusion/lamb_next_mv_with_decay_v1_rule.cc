@@ -15,14 +15,27 @@
  */
 #include "backend/optimizer/ascend/ir_fusion/lamb_next_mv_with_decay_v1_rule.h"
 
+#include <stddef.h>
 #include <vector>
 #include <string>
 #include <tuple>
 #include <utility>
+#include <algorithm>
+#include <unordered_map>
 
 #include "backend/session/anf_runtime_algorithm.h"
-#include "frontend/optimizer/opt.h"
 #include "utils/trace_base.h"
+#include "backend/optimizer/common/helper.h"
+#include "base/core_ops.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/type_id.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "utils/log_adapter.h"
+#include "utils/utils.h"
+
 namespace mindspore {
 namespace opt {
 namespace {

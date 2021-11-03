@@ -16,13 +16,18 @@
 
 #ifndef MINDSPORE_CORE_OPS_FUSED_BATCH_NORM_H_
 #define MINDSPORE_CORE_OPS_FUSED_BATCH_NORM_H_
+#include <stdint.h>
 #include <map>
 #include <vector>
 #include <string>
 #include <memory>
+
 #include "ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
+#include "utils/visible.h"
 
 namespace mindspore {
 namespace ops {

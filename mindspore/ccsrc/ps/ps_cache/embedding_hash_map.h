@@ -18,10 +18,13 @@
 #define MINDSPORE_CCSRC_PS_PS_CACHE_EMBEDDING_HASH_MAP_H_
 
 #include <math.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <utility>
 #include <memory>
 #include <vector>
 #include <unordered_map>
+
 #include "utils/convert_utils_base.h"
 
 namespace mindspore {
