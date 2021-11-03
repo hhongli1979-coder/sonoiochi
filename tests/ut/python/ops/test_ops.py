@@ -2345,6 +2345,11 @@ test_case_nn_ops = [
 ]
 
 test_case_array_ops = [
+    ('LeftShift', {
+        'block': P.LeftShift(),
+        'desc_inputs': [Tensor(np.array([1, 2, 3]).astype(np.int64)),
+                        Tensor(np.array([1, 0, -1]).astype(np.int64))],
+        'skip': ['backward']}),
     ('SpaceToDepth', {
         'block': P.SpaceToDepth(2),
         'desc_inputs': [[1, 3, 2, 2]],
