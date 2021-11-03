@@ -69,6 +69,6 @@ AbstractBasePtr NameNMSWithMaskInfer(const abstract::AnalysisEnginePtr &, const 
   MS_EXCEPTION_IF_NULL(primitive);
   return abstract::MakeAbstract(InferShape(primitive, input_args), InferType(primitive, input_args));
 }
-REGISTER_PRIMITIVE_EVAL_IMPL(kNameNMSWithMask, prim::kPrimNameNMSWithMask, NameNMSWithMaskInfer, nullptr, true);
+REGISTER_PRIMITIVE_EVAL_IMPL(NMSWithMask, prim::kPrimNMSWithMask, NMSWithMaskInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
