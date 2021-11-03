@@ -274,6 +274,7 @@ opt::OptPassConfig GetOptPassA1(const opt::irpass::OptimizeIRPassLib &irpass) {
     irpass.transpose_eliminate_,
     irpass.minmaximum_grad_,
     irpass.get_make_ref_eliminate_,
+    irpass.resize_bilinear_cast_,
 
     // Arithmetic simplifications
     irpass.arithmetic_simplify_,
