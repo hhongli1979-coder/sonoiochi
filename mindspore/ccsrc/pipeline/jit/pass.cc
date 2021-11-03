@@ -37,7 +37,6 @@
 #include "frontend/parallel/context.h"
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/step_auto_parallel.h"
-#include "frontend/parallel/cache_embedding/cache_embedding.h"
 #include "frontend/parallel/allreduce_fusion/step_allreduce_fusion.h"
 #include "frontend/optimizer/recompute.h"
 #include "utils/log_adapter.h"
@@ -594,27 +593,6 @@ bool AddRecomputationPass(const ResourcePtr &res) {
   return true;
 }
 
-bool AddCacheEmbeddingPass(const ResourcePtr &res) {
-  MS_EXCEPTION_IF_NULL(res);
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
-  if (ps::PSContext::instance()->is_ps_mode()) {
-    return true;
-  }
-#endif
-  FuncGraphPtr func_graph = res->func_graph();
-  MS_EXCEPTION_IF_NULL(func_graph);
-
-  parallel::AddCacheEmbedding(func_graph);
-  if (func_graph->has_flag(GRAPH_FLAG_CACHE_ENABLE)) {
-    auto params = func_graph->parameters();
-    AbstractBasePtrList args_spec_list;
-    std::for_each(params.begin(), params.end(),
-                  [&args_spec_list](const AnfNodePtr &node) { args_spec_list.push_back(node->abstract()); });
-    func_graph = pipeline::Renormalize(res, func_graph, args_spec_list);
-  }
-  return true;
-}
-
 bool RemoveValueNodeDuplicationsPass(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res);
   if (res->func_graph() == nullptr) {
@@ -732,7 +710,6 @@ std::vector<PassItem> kVmPasses = {{"simplify_data_structures", SimplifyDataStru
                                    {"opt_after_cconv", OptPassAfterCconvGroup},
                                    {"remove_dup_value", RemoveValueNodeDuplicationsPass},
                                    {"tuple_transform", OptPassTransformGraphGroup},
-                                   {"add_cache_embedding", AddCacheEmbeddingPass},
                                    {"add_recomputation", AddRecomputationPass},
                                    {"cse_after_recomputation", OptAfterRecomputeGroup}};
 

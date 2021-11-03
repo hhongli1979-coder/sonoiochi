@@ -453,11 +453,6 @@ class Tensor(Tensor_):
         PynativeExecutor_.get_instance().execute_all_task()
         return Tensor_.asnumpy(self)
 
-    def flush_from_cache(self):
-        """Flush cache data to host if tensor is cache enable."""
-        self._init_check()
-        Tensor_._flush_from_cache(self)
-
     def all(self, axis=(), keep_dims=False):
         """
         Check all array elements along a given axis evaluate to True.

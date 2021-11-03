@@ -406,8 +406,6 @@ class Parameter(Tensor_):
         x.init_in_server = self.init_in_server
         x.cache_enable = self.cache_enable
         x.requires_aggr = self.requires_aggr
-        if self.cache_shape:
-            x.cache_shape = self.cache_shape
         if init != 'same':
             shape = self.shape
             dtype = self.dtype
@@ -441,28 +439,6 @@ class Parameter(Tensor_):
         if not isinstance(value, bool):
             raise TypeError("The argument `parallel_optimizer` must be bool type.")
         self.param_info.parallel_optimizer = value
-
-    @property
-    def cache_enable(self):
-        """Return whether the parameter is cache enable."""
-        return self.param_info.cache_enable
-
-    @cache_enable.setter
-    def cache_enable(self, value=True):
-        if not isinstance(value, bool):
-            raise TypeError("The argument `cache_enable` must be bool type.")
-        self.param_info.cache_enable = value
-
-    @property
-    def cache_shape(self):
-        """Return the cache shape corresponding to the parameter if use cache."""
-        return self.param_info.cache_shape
-
-    @cache_shape.setter
-    def cache_shape(self, value):
-        if not isinstance(value, (tuple, list)):
-            raise TypeError("The argument `cache_shape` must be tuple or list type.")
-        self.param_info.cache_shape = value
 
     @property
     def requires_grad(self):
