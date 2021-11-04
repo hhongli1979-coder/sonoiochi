@@ -2910,7 +2910,7 @@ class Div(_MathBinaryOp):
         return None
 
 
-class DivNoNan(_MathBinaryOp):
+class DivNoNan(Primitive):
     r"""
     Computes a safe divide and returns 0 if the y is zero.
 
@@ -2945,7 +2945,7 @@ class DivNoNan(_MathBinaryOp):
         TypeError: If `x` and `y` is not a number.Number or a bool or a Tensor.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([-1.0, 0., 1.0, 5.0, 6.0]), mindspore.float32)
@@ -2956,10 +2956,13 @@ class DivNoNan(_MathBinaryOp):
         [0.  0.  0.  2.5 2. ]
     """
 
+    __mindspore_signature__ = (sig.sig_dtype.T, sig.sig_dtype.T)
+
     @prim_attr_register
     def __init__(self):
-        """Initialize _BinaryOp"""
-        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
+        """Initialize DivNoNan"""
+        self.add_prim_attr("cust_aicpu", self.name)
+        self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['y'])
 
 
 class MulNoNan(_MathBinaryOp):

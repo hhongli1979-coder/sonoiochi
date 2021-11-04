@@ -16,10 +16,11 @@
 
 #include "ops/div_no_nan.h"
 
-#include <map>
-#include <string>
 #include <algorithm>
+#include <complex>
+#include <map>
 #include <set>
+#include <string>
 
 #include "abstract/primitive_infer_map.h"
 #include "utils/tensor_construct_utils.h"
@@ -68,9 +69,10 @@ TypePtr DivNoNanInferType(const PrimitivePtr &prim, const std::vector<AbstractBa
     MS_EXCEPTION_IF_NULL(item);
   }
   std::map<std::string, TypePtr> types;
+  const std::set<TypePtr> valid_types = {kInt8, kInt32, kUInt8, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
   (void)types.emplace("x1", input_args[0]->BuildType());
   (void)types.emplace("x2", input_args[1]->BuildType());
-  (void)CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types, prim->name());
+  (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());
   return input_args[0]->BuildType();
 }
 
