@@ -19,7 +19,6 @@
 #include "src/expression/topological.h"
 #include "src/expression/ops.h"
 #include "src/common/utils.h"
-#include "src/common/log.h"
 #include "nnacl/conv_parameter.h"
 #include "include/errorcode.h"
 
