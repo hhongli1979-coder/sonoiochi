@@ -1,12 +1,30 @@
-#ifndef __OPS_HPP__
-#define __OPS_HPP__
+/**
+ * Copyright 2021 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 
-#include "node.hpp"
-#include "cfg.hpp"
+#ifndef MINDSPORE_LITE_SRC_EXPRESSION_OPS_H_
+#define MINDSPORE_LITE_SRC_EXPRESSION_OPS_H_
 
+#include "src/expression/node.h"
+#include "src/expression/cfg.h"
+
+namespace mindspore {
+namespace lite {
 class InputM : public Node {
  public:
-  InputM(std::vector<int> dims) : dims_(dims){}
+  InputM(std::vector<int> dims) : dims_(dims) {}
 
  private:
   std::vector<int> dims_;
@@ -24,9 +42,10 @@ class ConvM : public Node {
   std::vector<int64_t> diletion_;
   int group_;
   std::string weight_init_;
-  Params weight() {return weight_;}
+  Params weight() { return weight_; }
+
  private:
- Params weight_;
+  Params weight_;
 };
 
 class ReluM : public Node {
@@ -38,10 +57,9 @@ class ReluM : public Node {
 };
 class DenseM : public Node {
  public:
-  DenseM(int in, int out, bool has_bias) : in_(in), out_(out) {
-    params_.push_back(&weight_);
-  };
- Params weight() override {return weight_;} 
+  DenseM(int in, int out, bool has_bias) : in_(in), out_(out) { params_.push_back(&weight_); };
+  Params weight() override { return weight_; }
+
  private:
   Params weight_;
   int in_;
@@ -53,15 +71,15 @@ class SoftmaxCrossEntropyM : public Node {
   SoftmaxCrossEntropyM() {}
 };
 
-
-
 namespace NN {
 Node *Conv(const ConvConfig &cfg);
 Node *Relu(float th_);
-Node *Dense(int in, int out,bool has_bias=false);
+Node *Dense(int in, int out, bool has_bias = false);
 Node *Input(std::vector<int> dims);
 Node *Add();
 Node *SoftmaxCrossEntropy();
 };  // namespace NN
 
-#endif // __OPS_HPP__
+}  // namespace expression
+}  // namespace mindspore
+#endif  // MINDSPORE_LITE_SRC_EXPRESSION_OPS_H_

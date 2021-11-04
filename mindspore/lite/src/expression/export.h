@@ -1,15 +1,35 @@
-#ifndef __EXPORT_HPP__
-#define __EXPORT_HPP__
+/**
+ * Copyright 2021 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+
+#ifndef MINDSPORE_LITE_SRC_EXPRESSION_EXPORT_H_
+#define MINDSPORE_LITE_SRC_EXPRESSION_EXPORT_H_
 
 #include <vector>
 #include <memory>
-#include "expr.hpp"
-#include "schema/inner/model_generated.h"
-#include "topological.hpp"
+#include "src/expression/expr.h"
+#include "inner/model_generated.h"
+#include "src/expression/topological.h"
 #include "src/tensor.h"
+#include "include/errorcode.h"
 
 
-using namespace mindspore;
+
+namespace mindspore {
+ namespace lite { 
 
 class CommonData {
  public:
@@ -54,10 +74,14 @@ class Export {
                                                            const std::vector<int32_t> dims, std::vector<uint8_t> data);
   mindspore::lite::Tensor *TensorT2Tensor(mindspore::schema::TensorT *src);
   mindspore::lite::Tensor *ConvertTensor(const schema::TensorT &src_tensor);
+  STATUS NodeInferShape(const schema::CNodeT &node, const std::vector<mindspore::lite::Tensor *> &inputs, std::vector<mindspore::lite::Tensor *> *outputs);
  private:
   TGraph *graph_;
   int ExportInit(std::string name, std::string version);
   std::vector<int> Sort(std::vector<EXPR *> vec);
 };
 
-#endif  // __EXPORT_HPP__
+}
+}  // namespace
+
+#endif  // MINDSPORE_LITE_SRC_EXPRESSION_EXPORT_H_

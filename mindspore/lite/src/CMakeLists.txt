@@ -235,6 +235,10 @@ set(EXPRESSION_SRC
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/topological.cc
   )
 
+set(LITE_SRC
+  ${LITE_SRC}
+  ${EXPRESSION_SRC}
+  )
 
 
 if(MSLITE_ENABLE_V0)

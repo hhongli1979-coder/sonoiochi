@@ -1,10 +1,26 @@
-#include "ops.hpp"
-#include "params.hpp"
-#include "cfg.hpp"
 
+/**
+ * Copyright 2021 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 
+#include "src/expression/ops.h"
+#include "src/expression/params.h"
+#include "src/expression/cfg.h"
 
-
+namespace mindspore {
+namespace lite {
 
 ConvM::ConvM(const ConvConfig &cfg) {
   in_channel_ = cfg.in_channel_;
@@ -16,7 +32,7 @@ ConvM::ConvM(const ConvConfig &cfg) {
   diletion_ = cfg.diletion_;
   group_ = cfg.group_;
   weight_init_ = cfg.weight_init_;
-  params_= {&weight_};
+  params_ = {&weight_};
 }
 namespace NN {
 Node *Input(std::vector<int> dims) {
@@ -28,13 +44,11 @@ Node *Input(std::vector<int> dims) {
 Node *Conv(const ConvConfig &cfg) {
   auto c = new ConvM(cfg);
   c->set_primitive(OP_CONV);
-  //fill weight
+  // fill weight
   size_t size = c->out_channel_ * c->in_channel_ * c->kernel_size_[0] * c->kernel_size_[1];
-  Params::Mode mode= Params::String2Enum(c->weight_init_);
-  c->weight().Fill(size,mode);
+  Params::Mode mode = Params::String2Enum(c->weight_init_);
+  c->weight().Fill(size, mode);
   return c;
-  
-  ;
 }
 
 Node *Relu(float th) {
@@ -62,3 +76,6 @@ Node *SoftmaxCrossEntropy() {
 }
 
 };  // namespace NN
+
+}  // namespace expression
+}  // namespace mindspore
