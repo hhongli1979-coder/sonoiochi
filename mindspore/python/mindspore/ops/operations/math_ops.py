@@ -5361,6 +5361,68 @@ class BesselI1e(Primitive):
         self.init_prim_io_names(inputs=['x'], outputs='output')
 
 
+class BesselJ0(Primitive):
+    """
+    Computes BesselJ0 of input element-wise.
+
+    Inputs:
+        - **x** (Tensor) - The shape of tensor is
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+          Data type must be float16 or float32.
+
+    Outputs:
+        Tensor, has the same shape as input `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> bessel_j0 = ops.BesselJ0()
+        >>> x = Tensor(np.array([0.24, 0.83, 0.31, 0.09]), mindspore.float32)
+        >>> output = bessel_j0(x)
+        >>> print(output)
+        [0.9856517  0.83504987 0.9761189  0.99797595]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize BesselJ0"""
+
+
+class BesselJ1(Primitive):
+    """
+    Computes BesselJ1 of input element-wise.
+
+    Inputs:
+        - **x** (Tensor) - The shape of tensor is
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+          Data type must be float16 or float32.
+
+    Outputs:
+        Tensor, has the same shape as `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> bessel_j1 = ops.BesselJ1()
+        >>> x = Tensor(np.array([0.24, 0.83, 0.31, 0.09]), mindspore.float32)
+        >>> output = bessel_j1(x)
+        >>> print(output)
+        [0.11913807 0.3802745  0.1531455  0.04495446]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize BesselJ1"""
+
+
 class Inv(Primitive):
     r"""
     Computes Reciprocal of input tensor element-wise.
