@@ -114,14 +114,11 @@ def get_bprop_bessel_k0(self):
 @bprop_getters.register(P.BesselK1)
 def get_bprop_bessel_k1(self):
     """Generate bprop for BesselK1"""
-    equal = P.Equal()
     div = P.Div()
-    cast = P.Cast()
-    dtype = P.DType()
     bessel_k0 = P.BesselK0()
 
     def bprop(x, out, dout):
-        dout_dx = mnp.where(equal(x, 0.), cast(1., dtype(x)), bessel_k0(x) - div(out, x))
+        dout_dx = -bessel_k0(x) - div(out, x)
         dx = dout * dout_dx
         return (dx,)
     return bprop

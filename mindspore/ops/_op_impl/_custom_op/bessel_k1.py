@@ -18,6 +18,28 @@ from tbe import dsl
 from te.platform.fusion_manager import fusion_manager
 from topi import generic
 
+from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
+
+bessel_k1_op_info = TBERegOp("BesselK1") \
+    .fusion_type("ELEMWISE") \
+    .async_flag(False) \
+    .binfile_name("bessel_k1.so") \
+    .compute_cost(10) \
+    .kernel_name("bessel_k1") \
+    .partial_flag(True) \
+    .op_pattern("formatAgnostic") \
+    .input(0, "x", False, "required", "all") \
+    .output(0, "y", False, "required", "all") \
+    .dtype_format(DataType.F16_None, DataType.F16_None) \
+    .dtype_format(DataType.F32_None, DataType.F32_None) \
+    .dtype_format(DataType.F64_None, DataType.F64_None) \
+    .get_op_info()
+
+@op_info_register(bessel_k1_op_info)
+def _bessel_k1_tbe():
+    """BesselK1 TBE register"""
+    return
+
 AA = [2.77791411276104639959E-18, -2.11142121435816608115E-17,
       1.55363195773620046921E-16, -1.10559694773538630805E-15,
       7.60068429473540693410E-15, -5.04218550472791168711E-14,
