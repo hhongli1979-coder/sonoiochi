@@ -19,6 +19,7 @@
 #include "src/expression/topological.h"
 #include "src/expression/ops.h"
 #include "src/common/utils.h"
+#include "tools/common/node_util.h"
 #include "nnacl/conv_parameter.h"
 #include "include/errorcode.h"
 
@@ -68,7 +69,7 @@ int Export::ExportInit(const std::string model_name, std::string version) {
 
 mindspore::lite::Tensor *Export::ConvertTensor(const schema::TensorT &src_tensor) {
   int32_t data_type = src_tensor.dataType;
-  auto src_category = lite::Tensor::Category::CONST_TENSOR;
+  auto src_category = Category::CONST_TENSOR;
   std::vector<int> shape;
   if (src_tensor.dims.empty()) {
     MS_LOG(DEBUG) << "Dims of src_tensor is empty";
@@ -82,36 +83,6 @@ mindspore::lite::Tensor *Export::ConvertTensor(const schema::TensorT &src_tensor
   return dst_tensor;
 }
 
-STATUS Export::NodeInferShape(const schema::CNodeT &node, const std::vector<Tensor *> &inputs,
-                              std::vector<Tensor *> *outputs) {
-  flatbuffers::FlatBufferBuilder fbb(0);
-  auto prim = ConvertToPrimitive(node.primitive.get(), &fbb);
-  if (prim == nullptr) {
-    MS_LOG(ERROR) << "get primitive failed.";
-    fbb.Clear();
-    return RET_ERROR;
-  }
-  auto parameter_gen = lite::PopulateRegistry::GetInstance()->GetParameterCreator(prim->value_type(), SCHEMA_CUR);
-  if (parameter_gen == nullptr) {
-    fbb.Clear();
-    MS_LOG(ERROR) << "PopulateParameter return nullptr, type: " << schema::EnumNamePrimitiveType(prim->value_type());
-    return RET_ERROR;
-  }
-  auto parameter = parameter_gen(prim);
-  if (parameter == nullptr) {
-    fbb.Clear();
-    MS_LOG(ERROR) << "parameter is nullptr.";
-    return RET_ERROR;
-  }
-  auto ret = KernelInferShape(inputs, *outputs, parameter);
-  fbb.Clear();
-  if (parameter->destroy_func_ != nullptr) {
-    parameter->destroy_func_(parameter);
-  }
-  free(parameter);
-  parameter = nullptr;
-  return ret;
-}
 
 std::unique_ptr<mindspore::schema::TensorT> Export::CreateTensor(std::string name, int type, int data_type,
                                                                  const std::vector<int32_t> dims,

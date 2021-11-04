@@ -63,7 +63,7 @@ void ExportConv::MakeEntry(EXPR *expr) {
   std::vector<mindspore::lite::Tensor *> inputs = {wms_tensor};
   auto out_ms_tensor = new mindspore::lite::Tensor();
   std::vector<mindspore::lite::Tensor *> outputs = {out_ms_tensor};
-  NodeInferShape(*cnode, inputs, &outputs);
+  NodeInferShpae(*cnode, inputs, &outputs);
   // create out tensor
   auto odims = outputs[0]->shape();
   std::vector<uint8_t> dummy_data;

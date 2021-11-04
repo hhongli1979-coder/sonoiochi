@@ -9,18 +9,17 @@ using mindspore::lite::RET_OK;
 namespace mindspore {
 namespace lite {
 int Params::Fill(size_t size, Mode mode) {
-  std::random_device rd{};
-  std::mt19937 gen{rd()};
+  std::default_random_engine engine{static_cast<unsigned int>(0)};
   data_.reserve(size);
   switch (mode) {
     case NORMAL: {
       std::normal_distribution<float> n{0, 1.0};
-      for (size_t i = 0; i < size; i++) data_[i] = n(gen);
+      std::generate_n(data_.begin(), size, [&]() { return n(engine); });
       break;
     }
     case UNIFORM: {
       std::uniform_real_distribution<float> u{0, 1.0};
-      for (size_t i = 0; i < size; i++) data_[i] = u(gen);
+      for (size_t i = 0; i < size; i++) data_[i] = u(engine);
       break;
     }
     case ZEROS:

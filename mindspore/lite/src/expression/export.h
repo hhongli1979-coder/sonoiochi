@@ -74,7 +74,6 @@ class Export {
                                                            const std::vector<int32_t> dims, std::vector<uint8_t> data);
   mindspore::lite::Tensor *TensorT2Tensor(mindspore::schema::TensorT *src);
   mindspore::lite::Tensor *ConvertTensor(const schema::TensorT &src_tensor);
-  STATUS NodeInferShape(const schema::CNodeT &node, const std::vector<mindspore::lite::Tensor *> &inputs, std::vector<mindspore::lite::Tensor *> *outputs);
  private:
   TGraph *graph_;
   int ExportInit(std::string name, std::string version);
