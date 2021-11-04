@@ -38,8 +38,6 @@ def check_valid_path(file_path):
         msg = "The output path of profiler only supports alphabets(a-zA-Z), " \
               "digit(0-9) or {'-', '_', '.', '/'}, but got the absolute path= " + file_path
         raise RuntimeError(msg)
-        return False
-    return True
 
 
 def validate_and_normalize_path(
