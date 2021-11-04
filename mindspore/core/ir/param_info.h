@@ -30,7 +30,7 @@ using ParamInfoPtr = std::shared_ptr<ParamInfo>;
 
 class ParamInfo {
  public:
-  ParamInfo() {}
+  ParamInfo() : name_(GenUniqueName()) {}
 
   ParamInfo(const ParamInfo &other) = default;
 
@@ -38,6 +38,11 @@ class ParamInfo {
 
   const std::string &name() const { return name_; }
   void set_name(const std::string &name) { name_ = name; }
+
+  static std::string GenUniqueName() {
+    static size_t last_id = 1;
+    return "$para" + std::to_string(last_id++);
+  }
 
   bool requires_grad() const { return requires_grad_; }
   void set_requires_grad(bool requires_grad) { requires_grad_ = requires_grad; }
@@ -101,7 +106,7 @@ class ParamInfo {
   void set_requires_aggr(bool requires_aggr) { requires_aggr_ = requires_aggr; }
 
  private:
-  std::string name_{"Parameter"};
+  std::string name_;
   bool requires_grad_{true};
   bool init_in_server_{false};
   bool layerwise_parallel_{false};
