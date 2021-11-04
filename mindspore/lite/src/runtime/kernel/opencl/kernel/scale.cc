@@ -50,7 +50,7 @@ int ScaleOpenCLKernel::CheckSpecs() {
   }
   bool isBroadCast = scale_shape.size() != in_shape.size();
   if (isBroadCast) {
-    bool isScalar = scale_tensor->ElementsNum() == 1;
+    bool isScalar = scale_tensor->ElementsQuantity() == 1;
     bool isScaleC = (in_shape.size() == 4 && axis == 3) || (in_shape.size() == 2 && axis == 1);
     bool isScaleH = in_shape.size() == 4 && axis == 1;
     if (isScalar || !(isScaleC || isScaleH)) {
@@ -165,7 +165,7 @@ int ScaleOpenCLKernel::Prepare() {
     axis_ += in_shape.size();
   }
   if (scale_shape.size() != in_shape.size()) {
-    if (scale_tensor->ElementsNum() == 1) {
+    if (scale_tensor->ElementsQuantity() == 1) {
       weight_vector_flag_ = false;
       kernel_name = "BoardcastScale";
     } else if (scale_shape.size() == DIMENSION_1D) {

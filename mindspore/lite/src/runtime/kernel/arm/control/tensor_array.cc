@@ -51,7 +51,7 @@ int TensorArrayCPUKernel::Prepare() {
   // get size from input
   lite::Tensor *input = InnerKernel::in_tensors_.at(kInputIndex);
   // check input tensor's datatype is int or not
-  if (input->data_type() != TypeId::kNumberTypeInt32 || input->ElementsNum() != 1) {
+  if (input->data_type() != TypeId::kNumberTypeInt32 || input->ElementsQuantity() != 1) {
     MS_LOG(ERROR) << "checked invalid tensor array's input!";
     return RET_ERROR;
   }

@@ -39,7 +39,7 @@ int FillFp16CPUKernel::Prepare() {
 int FillFp16CPUKernel::ReSize() {
   auto out_tensor = out_tensors_.front();
   CHECK_NULL_RETURN(out_tensor);
-  data_size_ = out_tensor->ElementsNum();
+  data_size_ = out_tensor->ElementsQuantity();
   thread_sz_count_ = MSMIN(thread_count_, data_size_);
   if (thread_sz_count_ == 0) {
     MS_LOG(ERROR) << "Error: Div Zero";

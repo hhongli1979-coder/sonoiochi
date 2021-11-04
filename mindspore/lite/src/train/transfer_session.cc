@@ -78,7 +78,7 @@ int TransferSession::CompileTransferGraph() {
     mindspore::tensor::MSTensor *output = nullptr;
     for (auto it = outputs_backbone.begin(); it != outputs_backbone.end(); ++it) {
       output = it->second;
-      if (output->ElementsNum() == input->ElementsNum() && output->shape().size() == input->shape().size()) {
+      if (output->ElementsQuantity() == input->ElementsQuantity() && output->shape().size() == input->shape().size()) {
         match = true;
         for (std::size_t dim = 0; dim != output->shape().size(); ++dim) {
           if (input->shape().at(dim) != output->shape().at(dim)) {

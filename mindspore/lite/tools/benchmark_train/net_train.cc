@@ -198,7 +198,7 @@ int NetTrain::CompareOutput(const session::LiteSession &lite_session) {
                 << ", read size: " << size << std::endl;
       return RET_ERROR;
     }
-    float bias = CompareData<float>(bin_buf.get(), tensor->ElementsNum(), reinterpret_cast<float *>(outputs));
+    float bias = CompareData<float>(bin_buf.get(), tensor->ElementsQuantity(), reinterpret_cast<float *>(outputs));
     if (bias >= 0) {
       total_bias += bias;
       total_size++;
@@ -574,7 +574,7 @@ int NetTrain::CheckExecutionOfSavedModels() {
 }
 
 void NetTrain::CheckSum(mindspore::tensor::MSTensor *tensor, std::string node_type, int id, std::string in_out) {
-  int tensor_size = tensor->ElementsNum();
+  int tensor_size = tensor->ElementsQuantity();
   void *data = tensor->MutableData();
   float *fdata = reinterpret_cast<float *>(tensor->MutableData());
   TypeId type = tensor->data_type();

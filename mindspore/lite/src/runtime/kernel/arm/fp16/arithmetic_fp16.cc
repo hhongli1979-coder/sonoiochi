@@ -189,7 +189,7 @@ int ArithmeticFP16CPUKernel::Run() {
   }
   if (out_tensors_.at(0)->data_type() == kNumberTypeFloat32) {
     Float16ToFloat32(static_cast<float16_t *>(output_ptr_), reinterpret_cast<float *>(output_tensor->data()),
-                     output_tensor->ElementsNum());
+                     output_tensor->ElementsQuantity());
   }
   FreeFp16Buffer();
   return ret;

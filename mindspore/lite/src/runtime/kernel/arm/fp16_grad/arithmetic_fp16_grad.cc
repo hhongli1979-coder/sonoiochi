@@ -79,9 +79,9 @@ int ArithmeticGradCPUKernelFp16::Execute(int task_id) {
   CHECK_NULL_RETURN(dy);
   CHECK_NULL_RETURN(dx1);
   CHECK_NULL_RETURN(dx2);
-  size_t dy_size = in_tensors_.at(0)->ElementsNum();
-  size_t dx1_size = out_tensors_.at(0)->ElementsNum();
-  size_t dx2_size = out_tensors_.at(1)->ElementsNum();
+  size_t dy_size = in_tensors_.at(0)->ElementsQuantity();
+  size_t dx1_size = out_tensors_.at(0)->ElementsQuantity();
+  size_t dx2_size = out_tensors_.at(1)->ElementsQuantity();
   (this->*arithmetic_grad_)(dy, dy_size, dx1, dx1_size, dx2, dx2_size);
   return RET_OK;
 }

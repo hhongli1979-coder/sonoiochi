@@ -90,6 +90,8 @@ class Tensor : public mindspore::tensor::MSTensor {
 
   int ElementsNum() const override;
 
+  int64_t ElementsQuantity() const override;
+
   int32_t Batch() const;
 
   int32_t Channel() const;
@@ -98,7 +100,7 @@ class Tensor : public mindspore::tensor::MSTensor {
 
   int32_t Width() const;
 
-  int32_t ElementsC4Num() const;
+  int64_t ElementsC4Num() const;
 
   size_t Size() const override;
 

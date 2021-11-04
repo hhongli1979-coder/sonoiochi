@@ -243,7 +243,7 @@ TEST_F(TestPoolingGradFp32, AvgPoolingBatchGradFp32) {
   }
   std::cout << std::endl;
   std::string output_path = "./pooling/avgpoolgradfp32_1_dx_3_28_28_3.bin";
-  size_t output_data_size = dx_tensor.ElementsNum();
+  size_t output_data_size = dx_tensor.ElementsQuantity();
   auto res = CompareOutput(output_data, output_data_size, output_path);
   EXPECT_EQ(res, 0);
 

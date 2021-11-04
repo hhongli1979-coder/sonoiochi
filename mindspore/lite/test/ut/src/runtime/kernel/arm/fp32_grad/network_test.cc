@@ -69,7 +69,7 @@ int32_t runNet(mindspore::session::LiteSession *session, const std::string &in, 
   size_t input_size;
   float *in_buf = reinterpret_cast<float *>(lite::ReadFile(in.c_str(), &input_size));
   auto input_data = reinterpret_cast<float *>(in_buf);
-  std::copy(input_data, input_data + inTensor->ElementsNum(), data);
+  std::copy(input_data, input_data + inTensor->ElementsQuantity(), data);
   std::cout << "==============Input===========================" << std::endl;
   for (int i = 0; i < 10; i++) {
     std::cout << data[i] << ", ";

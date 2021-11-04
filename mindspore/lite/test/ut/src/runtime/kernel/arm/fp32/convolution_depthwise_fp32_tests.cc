@@ -81,7 +81,7 @@ void InitConvDwCreator(std::vector<lite::Tensor *> *inputs, std::vector<lite::Te
   bias->set_data_type(kNumberTypeFloat32);
   bias->set_shape({conv_param->output_channel_});
   bias->MallocData();
-  memset(bias->MutableData(), 0, bias->ElementsNum() * sizeof(float));
+  memset(bias->MutableData(), 0, bias->ElementsQuantity() * sizeof(float));
 
   inputs->push_back(input);
   inputs->push_back(weight);
@@ -93,7 +93,7 @@ void InitConvDwCreator(std::vector<lite::Tensor *> *inputs, std::vector<lite::Te
     {conv_param->output_batch_, conv_param->output_h_, conv_param->output_w_, conv_param->output_channel_});
   output->set_format(mindspore::NHWC);
   output->MallocData();
-  memset(output->MutableData(), 0, output->ElementsNum() * sizeof(float));
+  memset(output->MutableData(), 0, output->ElementsQuantity() * sizeof(float));
   outputs->push_back(output);
 }
 
@@ -137,7 +137,7 @@ TEST_F(TestConvolutionDwFp32, ConvDwFp32Accuracy) {
   auto correct_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(output_path.c_str(), &output_size));
 
   // compare
-  ASSERT_EQ(0, CompareOutputData(output_ptr, correct_data, outputs[0]->ElementsNum(), 0.0001));
+  ASSERT_EQ(0, CompareOutputData(output_ptr, correct_data, outputs[0]->ElementsQuantity(), 0.0001));
 
   delete conv_param;
   for (auto &input : inputs) {

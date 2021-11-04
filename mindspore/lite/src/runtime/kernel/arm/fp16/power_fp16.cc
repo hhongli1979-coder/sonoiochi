@@ -46,7 +46,7 @@ int PowerFp16CPUKernel::ReSize() { return RET_OK; }
 int PowerFp16CPUKernel::GetExpData() {
   exp_data_type_ = exp_tensor_->data_type();
   if (exp_data_type_ == kNumberTypeFloat || exp_data_type_ == kNumberTypeFloat32) {
-    exp_data_ = reinterpret_cast<float16_t *>(malloc(exp_tensor_->ElementsNum() * sizeof(float16_t)));
+    exp_data_ = reinterpret_cast<float16_t *>(malloc(exp_tensor_->ElementsQuantity() * sizeof(float16_t)));
     if (exp_data_ == nullptr) {
       MS_LOG(ERROR) << "exp_data_ is nullptr";
       return RET_NULL_PTR;
@@ -56,7 +56,7 @@ int PowerFp16CPUKernel::GetExpData() {
       MS_LOG(ERROR) << "exp is nullptr!";
       return RET_NULL_PTR;
     }
-    for (int i = 0; i < exp_tensor_->ElementsNum(); ++i) {
+    for (int i = 0; i < exp_tensor_->ElementsQuantity(); ++i) {
       exp_data_[i] = (float16_t)(exp[i]);
     }
   } else {
@@ -101,7 +101,7 @@ int PowerFp16CPUKernel::RunImpl(int task_id) {
   MSLITE_CHECK_PTR(x_addr);
   auto output_addr = reinterpret_cast<float16_t *>(out_tensors_.at(0)->data());
   MSLITE_CHECK_PTR(output_addr);
-  auto size = in_tensors_.at(0)->ElementsNum();
+  auto size = in_tensors_.at(0)->ElementsQuantity();
   CHECK_NULL_RETURN(x_addr);
   CHECK_NULL_RETURN(output_addr);
 

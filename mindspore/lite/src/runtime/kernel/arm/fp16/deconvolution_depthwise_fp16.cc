@@ -197,7 +197,7 @@ int DeconvolutionDepthwiseFp16CPUKernel::Run() {
   }
 
   if (!need_align_) {
-    memset(output_ptr, 0, out_tensors_.at(kOutputIndex)->ElementsNum() * sizeof(float16_t));
+    memset(output_ptr, 0, out_tensors_.at(kOutputIndex)->ElementsQuantity() * sizeof(float16_t));
     packed_output_ = output_ptr;
   }
   ret = ParallelLaunch(this->ms_context_, DeconvDwFp16Run, this, conv_param_->thread_num_);

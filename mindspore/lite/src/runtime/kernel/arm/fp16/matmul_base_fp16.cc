@@ -86,7 +86,7 @@ int MatmulBaseFP16CPUKernel::InitBias() {
     if (in_tensors_.size() == 3) {
       auto bias_tensor = in_tensors_[2];
       CHECK_NULL_RETURN(bias_tensor);
-      memcpy(bias_ptr_, bias_tensor->data(), bias_tensor->ElementsNum() * sizeof(float16_t));
+      memcpy(bias_ptr_, bias_tensor->data(), bias_tensor->ElementsQuantity() * sizeof(float16_t));
     } else {
       memset(bias_ptr_, 0, max_bias_data * sizeof(float16_t));
     }

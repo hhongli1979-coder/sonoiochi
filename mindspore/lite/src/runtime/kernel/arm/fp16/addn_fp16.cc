@@ -54,7 +54,7 @@ int AddNFp16CPUKernel::AddNParallelRun(int thread_id, float lhs_scale, float rhs
 }
 
 int AddNFp16CPUKernel::Run() {
-  elements_num_ = out_tensors_[0]->ElementsNum();
+  elements_num_ = out_tensors_[0]->ElementsQuantity();
   auto input0_data = reinterpret_cast<float16_t *>(in_tensors_[0]->MutableData());
   CHECK_NULL_RETURN(input0_data);
   auto input1_data = reinterpret_cast<float16_t *>(in_tensors_[1]->MutableData());
@@ -66,9 +66,9 @@ int AddNFp16CPUKernel::Run() {
       ElementAddFp16(input0_data, input1_data, out_data, elements_num_);
     } else {
       ArithmeticParameter param;
-      param.in_elements_num0_ = in_tensors_[0]->ElementsNum();
-      param.in_elements_num1_ = in_tensors_[1]->ElementsNum();
-      param.out_elements_num_ = out_tensors_[0]->ElementsNum();
+      param.in_elements_num0_ = in_tensors_[0]->ElementsQuantity();
+      param.in_elements_num1_ = in_tensors_[1]->ElementsQuantity();
+      param.out_elements_num_ = out_tensors_[0]->ElementsQuantity();
       param.broadcasting_ = true;
       ElementOptAddFp16(input0_data, input1_data, out_data, elements_num_, &param);
     }
@@ -79,9 +79,9 @@ int AddNFp16CPUKernel::Run() {
         ElementAddFp16(reinterpret_cast<float16_t *>(in_tensors_[i]->data()), out_data, out_data, elements_num_);
       } else {
         ArithmeticParameter param;
-        param.in_elements_num0_ = in_tensors_[i]->ElementsNum();
-        param.in_elements_num1_ = out_tensors_[0]->ElementsNum();
-        param.out_elements_num_ = out_tensors_[0]->ElementsNum();
+        param.in_elements_num0_ = in_tensors_[i]->ElementsQuantity();
+        param.in_elements_num1_ = out_tensors_[0]->ElementsQuantity();
+        param.out_elements_num_ = out_tensors_[0]->ElementsQuantity();
         param.broadcasting_ = true;
         ElementOptAddFp16(reinterpret_cast<float16_t *>(in_tensors_[i]->data()), out_data, out_data, elements_num_,
                           &param);

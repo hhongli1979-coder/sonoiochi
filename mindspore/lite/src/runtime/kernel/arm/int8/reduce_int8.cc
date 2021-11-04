@@ -351,7 +351,8 @@ int ReduceInt8CPUKernel::MallocTmpBuffer() {
   }
 
   auto input = in_tensors_.at(0);
-  begin_src_data_ = reinterpret_cast<int32_t *>(ms_context_->allocator->Malloc(sizeof(int32_t) * input->ElementsNum()));
+  begin_src_data_ =
+    reinterpret_cast<int32_t *>(ms_context_->allocator->Malloc(sizeof(int32_t) * input->ElementsQuantity()));
   if (begin_src_data_ == nullptr) {
     return RET_NULL_PTR;
   }
@@ -471,7 +472,7 @@ int ReduceInt8CPUKernel::Reduce4DExecute(int task_id) {
 int ReduceInt8CPUKernel::Fast4DReduceMeanHWImpl() {
   auto input = in_tensors_.at(0);
   auto input_data = reinterpret_cast<int8_t *>(input->data());
-  nchw_in_data_ = reinterpret_cast<int8_t *>(ctx_->allocator->Malloc(input->ElementsNum()));
+  nchw_in_data_ = reinterpret_cast<int8_t *>(ctx_->allocator->Malloc(input->ElementsQuantity()));
   if (nchw_in_data_ == nullptr) {
     MS_LOG(ERROR) << "malloc nchw_in_data_ failed.";
     return RET_ERROR;
@@ -516,7 +517,7 @@ int ReduceInt8CPUKernel::Run() {
     MS_LOG(ERROR) << "Input data of reduce int8 operator is null.";
     return RET_ERROR;
   }
-  for (auto i = 0; i < input->ElementsNum(); i++) {
+  for (auto i = 0; i < input->ElementsQuantity(); i++) {
     begin_src_data_[i] = static_cast<int32_t>(input_data[i]);
   }
   src_data_ = begin_src_data_;

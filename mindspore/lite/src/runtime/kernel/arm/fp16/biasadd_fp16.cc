@@ -62,7 +62,7 @@ int BiasAddCPUFp16Kernel::Run() {
   auto out = reinterpret_cast<float16_t *>(out_tensors_.at(0)->data());
   CHECK_NULL_RETURN(in);
   CHECK_NULL_RETURN(out);
-  size_t data_size = in_tensors_.at(0)->ElementsNum();
+  size_t data_size = in_tensors_.at(0)->ElementsQuantity();
   CHECK_NULL_RETURN(ms_context_->allocator);
   MS_CHECK_INT_MUL_NOT_OVERFLOW(data_size, sizeof(float16_t), RET_ERROR);
   auto tile_in = reinterpret_cast<float16_t *>(ms_context_->allocator->Malloc(data_size * sizeof(float16_t)));
@@ -90,8 +90,8 @@ int BiasAddCPUFp16Kernel::GetBiasData() {
   bias_data_type_ = bias_tensor_->data_type();
   if (bias_data_type_ == kNumberTypeFloat || bias_data_type_ == kNumberTypeFloat32) {
     if (bias_data_ == nullptr) {
-      MS_CHECK_INT_MUL_NOT_OVERFLOW(bias_tensor_->ElementsNum(), sizeof(float16_t), RET_ERROR);
-      bias_data_ = reinterpret_cast<float16_t *>(malloc(bias_tensor_->ElementsNum() * sizeof(float16_t)));
+      MS_CHECK_INT_MUL_NOT_OVERFLOW(bias_tensor_->ElementsQuantity(), sizeof(float16_t), RET_ERROR);
+      bias_data_ = reinterpret_cast<float16_t *>(malloc(bias_tensor_->ElementsQuantity() * sizeof(float16_t)));
       if (bias_data_ == nullptr) {
         MS_LOG(ERROR) << "bias_data_ is nullptr";
         return RET_NULL_PTR;
@@ -102,7 +102,7 @@ int BiasAddCPUFp16Kernel::GetBiasData() {
       MS_LOG(ERROR) << "bias is nullptr!";
       return RET_NULL_PTR;
     }
-    for (int i = 0; i < bias_tensor_->ElementsNum(); ++i) {
+    for (int i = 0; i < bias_tensor_->ElementsQuantity(); ++i) {
       bias_data_[i] = static_cast<float16_t>(bias[i]);
     }
   } else {
@@ -129,7 +129,7 @@ int BiasAddCPUFp16Kernel::Prepare() {
 void BiasAddCPUFp16Kernel::PackWeight() {
   if (bias_data_type_ == kNumberTypeFloat || bias_data_type_ == kNumberTypeFloat32) {
     auto bias = reinterpret_cast<float *>(bias_tensor_->data());
-    for (int i = 0; i < bias_tensor_->ElementsNum(); ++i) {
+    for (int i = 0; i < bias_tensor_->ElementsQuantity(); ++i) {
       bias_data_[i] = static_cast<float16_t>(bias[i]);
     }
   } else {

@@ -169,7 +169,7 @@ int DeconvolutionDepthwiseCPUKernel::Run() {
   }
 
   if (!need_align_) {
-    memset(output_addr, 0, output_tensor->ElementsNum() * sizeof(float));
+    memset(output_addr, 0, output_tensor->ElementsQuantity() * sizeof(float));
     packed_output_ = output_addr;
   }
 

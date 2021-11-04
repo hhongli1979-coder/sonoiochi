@@ -132,7 +132,7 @@ TEST_F(InferTest, TestConvNode) {
   ASSERT_EQ(outputs.size(), 1);
   auto outTensor = outputs.begin()->second;
   ASSERT_NE(nullptr, outTensor);
-  ASSERT_EQ(28 * 28 * 32, outTensor->ElementsNum());
+  ASSERT_EQ(28 * 28 * 32, outTensor->ElementsQuantity());
   ASSERT_EQ(TypeId::kNumberTypeFloat32, outTensor->data_type());
   auto *outData = reinterpret_cast<float *>(outTensor->MutableData());
   ASSERT_NE(nullptr, outData);
@@ -145,7 +145,7 @@ TEST_F(InferTest, TestConvNode) {
   ASSERT_NE(nullptr, output_data);
   //===================================================
   ASSERT_EQ(output_size, outTensor->Size());
-  for (int i = 0; i < outTensor->ElementsNum(); i++) {
+  for (int i = 0; i < outTensor->ElementsQuantity(); i++) {
     ASSERT_LE((output_data[i] - outData[i]), 0.001);
   }
   MS_LOG(INFO) << "Passed";
@@ -225,7 +225,7 @@ TEST_F(InferTest, TestAddNode) {
   ASSERT_EQ(outputs.size(), 1);
   auto outTensor = outputs.begin()->second;
   ASSERT_NE(nullptr, outTensor);
-  ASSERT_EQ(28 * 28 * 3, outTensor->ElementsNum());
+  ASSERT_EQ(28 * 28 * 3, outTensor->ElementsQuantity());
   ASSERT_EQ(TypeId::kNumberTypeFloat32, outTensor->data_type());
   auto *outData = reinterpret_cast<float *>(outTensor->MutableData());
   ASSERT_NE(nullptr, outData);

@@ -42,8 +42,8 @@ void FusedBatchnormFp16CPUKernel::CalcMeanVar(float16_t *in, float16_t *scale, f
   float16_t *current_mean = static_cast<float16_t *>(mean_);
   float16_t *current_var = static_cast<float16_t *>(variance_);
 
-  std::fill(current_mean, current_mean + in_tensors_.at(kInCurrentMeanIdx)->ElementsNum(), 0.f);
-  std::fill(current_var, current_var + in_tensors_.at(kInCurrentVarIdx)->ElementsNum(), 0.f);
+  std::fill(current_mean, current_mean + in_tensors_.at(kInCurrentMeanIdx)->ElementsQuantity(), 0.f);
+  std::fill(current_var, current_var + in_tensors_.at(kInCurrentVarIdx)->ElementsQuantity(), 0.f);
   FusedBatchNormFp16MeanVar(in, current_mean, current_var, param, save_mean, save_variance);
 
   MS_ASSERT(out_tensors_.at(kOutScaleIdx)->data() != nullptr);

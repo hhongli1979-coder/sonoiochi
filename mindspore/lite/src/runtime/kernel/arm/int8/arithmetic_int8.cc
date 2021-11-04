@@ -112,7 +112,7 @@ int ArithmeticInt8CPUKernel::DoArithmetic(int thread_id) {
   CHECK_NULL_RETURN(input1_data);
   auto output_data = reinterpret_cast<uint8_t *>(out_tensors_[0]->MutableData());
   CHECK_NULL_RETURN(output_data);
-  auto element_num = out_tensors_[0]->ElementsNum();
+  auto element_num = out_tensors_[0]->ElementsQuantity();
   MS_CHECK_GT(element_num, 0, RET_ERROR);
   auto param = reinterpret_cast<ArithmeticParameter *>(op_parameter_);
   int error_code;

@@ -88,6 +88,11 @@ class MS_API MSTensor {
   /// \return Number of element in MSTensor.
   virtual int ElementsNum() const = 0;
 
+  /// \brief Get number of element in large MSTensor
+  ///
+  /// \return Number of element in MSTensor.
+  virtual int64_t ElementsQuantity() const { return 0; }
+
   /// \brief Get byte size of data in MSTensor.
   ///
   /// \return Byte size of data in MSTensor.

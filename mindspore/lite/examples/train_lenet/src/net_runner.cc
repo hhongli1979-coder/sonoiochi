@@ -70,7 +70,7 @@ class Rescaler : public mindspore::session::TrainLoopCallBack {
   void StepBegin(const mindspore::session::TrainLoopCallBackData &cb_data) override {
     auto inputs = cb_data.session_->GetInputs();
     auto *input_data = reinterpret_cast<float *>(inputs.at(0)->MutableData());
-    for (int k = 0; k < inputs.at(0)->ElementsNum(); k++) input_data[k] /= scale_;
+    for (int k = 0; k < inputs.at(0)->ElementsQuantity(); k++) input_data[k] /= scale_;
   }
 
  private:
@@ -113,7 +113,7 @@ bool after_callback(const std::vector<mindspore::tensor::MSTensor *> &after_inpu
                     const mindspore::CallBackParam &call_param) {
   printf("%s\n", call_param.node_name.c_str());
   for (size_t i = 0; i < after_inputs.size(); i++) {
-    int num2p = (after_inputs.at(i)->ElementsNum());
+    int num2p = (after_inputs.at(i)->ElementsQuantity());
     printf("in%zu(%d): ", i, num2p);
     if (num2p > kPrintNum) num2p = kPrintNum;
     if (after_inputs.at(i)->data_type() == mindspore::kNumberTypeInt32) {
@@ -127,7 +127,7 @@ bool after_callback(const std::vector<mindspore::tensor::MSTensor *> &after_inpu
   }
   for (size_t i = 0; i < after_outputs.size(); i++) {
     auto d = reinterpret_cast<float *>(after_outputs.at(i)->MutableData());
-    int num2p = (after_outputs.at(i)->ElementsNum());
+    int num2p = (after_outputs.at(i)->ElementsQuantity());
     printf("ou%zu(%d): ", i, num2p);
     if (num2p > kElem2Print) {
       num2p = kElem2Print;

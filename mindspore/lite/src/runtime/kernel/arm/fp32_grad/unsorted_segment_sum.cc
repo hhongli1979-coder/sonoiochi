@@ -89,7 +89,7 @@ int UnsortedSegmentSumCPUKernel::Execute(int task_id) {
   CHECK_NULL_RETURN(indices);
   float *output = reinterpret_cast<float *>(output_tensor->MutableData());
   CHECK_NULL_RETURN(output);
-  std::fill(output, output + output_tensor->ElementsNum(), 0.f);
+  std::fill(output, output + output_tensor->ElementsQuantity(), 0.f);
   int ret = UnsortedSegmentSum(float, int, input, unit_num_, input_dim1_, indices, output, output_dim0_, output_dim1_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "StridedSliceGrad error error_code[" << ret << "]";

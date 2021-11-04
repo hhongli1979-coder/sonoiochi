@@ -55,7 +55,7 @@ int ActivationGradCPUKernel::DoActivation(int task_id) {
   CHECK_NULL_RETURN(input_addr);
   auto output_addr = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
   CHECK_NULL_RETURN(output_addr);
-  int length = in_tensors_.at(0)->ElementsNum();
+  int length = in_tensors_.at(0)->ElementsQuantity();
 
   int stride = UP_DIV(length, thread_count_);
   int count = MSMIN(stride, length - stride * task_id);

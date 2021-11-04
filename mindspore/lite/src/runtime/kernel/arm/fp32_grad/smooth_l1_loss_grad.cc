@@ -52,7 +52,7 @@ int SmoothL1LossGradCPUKernel::Execute(int task_id) {
   auto *out = reinterpret_cast<float *>(out_tensors_.at(kOutputIdx)->MutableData());
   CHECK_NULL_RETURN(out);
 
-  int length = in_tensors_.at(kPredictIdx)->ElementsNum();
+  int length = in_tensors_.at(kPredictIdx)->ElementsQuantity();
 
   int stride = UP_DIV(length, thread_count_);
   int count = MSMIN(stride, length - stride * task_id);

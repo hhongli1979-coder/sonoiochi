@@ -44,7 +44,7 @@ int PReluCPUKernel::Prepare() {
   CHECK_NULL_RETURN(in_tensors_[kInputIndex]);
   CHECK_NULL_RETURN(in_tensors_[kSlopeIndex]);
   CHECK_NULL_RETURN(out_tensors_[kOutputIndex]);
-  if (in_tensors_[1]->ElementsNum() == 1) {
+  if (in_tensors_[1]->ElementsQuantity() == 1) {
     param_->channelShared = true;
   } else {
     param_->channelShared = false;
@@ -78,7 +78,7 @@ int PReluCPUKernel::DoExcute(int task_id) const {
 
 int PReluCPUKernel::ReSize() {
   auto &input = in_tensors_[kInputIndex];
-  param_->input_num_ = input->ElementsNum();
+  param_->input_num_ = input->ElementsQuantity();
   param_->channel_num_ = input->Channel();
   return RET_OK;
 }

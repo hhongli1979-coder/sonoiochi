@@ -41,7 +41,7 @@ int UniqueCPUKernel::Run() {
   CHECK_NULL_RETURN(output1);
 
   int output0_len = 0;
-  Unique(input, in_tensors_.at(0)->ElementsNum(), output0, &output0_len, output1);
+  Unique(input, in_tensors_.at(0)->ElementsQuantity(), output0, &output0_len, output1);
 
   std::vector<int> out_shape = out_tensors_.at(0)->shape();
   out_shape.at(out_shape.size() - 1) = output0_len;

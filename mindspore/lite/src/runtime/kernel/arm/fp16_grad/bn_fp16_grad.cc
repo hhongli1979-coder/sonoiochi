@@ -118,7 +118,7 @@ int BNGradCPUKernelFp16::Execute(int task_id) {
       for (int job = task_id; job < kNumJobs; job += thread_num) {
         switch (job) {
           case 0:
-            var2InvarFp16(save_var, input_var->ElementsNum(), bn_param->epsilon_);
+            var2InvarFp16(save_var, input_var->ElementsQuantity(), bn_param->epsilon_);
             break;
           case 1:
             std::fill(workspace_temp, workspace_temp + ws_size_, 0.f);

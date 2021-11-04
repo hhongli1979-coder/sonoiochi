@@ -86,7 +86,7 @@ int ConvolutionGradInputCPUKernelFp16::Execute(int task_id) {
   auto dx_addr = reinterpret_cast<float16_t *>(out_dx->data());
 
   int i, j;
-  int nweights = input_w->ElementsNum();
+  int nweights = input_w->ElementsQuantity();
   int in_ch = conv_param->input_channel_;
   int in_h = conv_param->input_h_;
   int in_w = conv_param->input_w_;

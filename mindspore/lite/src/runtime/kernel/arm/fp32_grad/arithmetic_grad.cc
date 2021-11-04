@@ -47,31 +47,31 @@ int ArithmeticGradCPUKernel::Prepare() {
   CHECK_NULL_RETURN(arithmeticParameter_);
 
   if ((type() == PrimitiveType_MulGrad) || (type() == PrimitiveType_DivGrad)) {
-    if (dx1->ElementsNum() < dx2->ElementsNum()) {
+    if (dx1->ElementsQuantity() < dx2->ElementsQuantity()) {
       if (type() == PrimitiveType_MulGrad)
         arithmetic_grad_ = &ArithmeticGradCPUKernel::ArithmeticGradMul2L;
       else if (type() == PrimitiveType_DivGrad)
         arithmetic_grad_ = &ArithmeticGradCPUKernel::ArithmeticGradDiv2L;
-    } else if (dx2->ElementsNum() < dx1->ElementsNum()) {
+    } else if (dx2->ElementsQuantity() < dx1->ElementsQuantity()) {
       if (type() == PrimitiveType_MulGrad)
         arithmetic_grad_ = &ArithmeticGradCPUKernel::ArithmeticGradMul1L;
       else if (type() == PrimitiveType_DivGrad)
         arithmetic_grad_ = &ArithmeticGradCPUKernel::ArithmeticGradDiv1L;
     }
 
-    tile_data0 = new (std::nothrow) float[in_tensors_.at(0)->ElementsNum()];
+    tile_data0 = new (std::nothrow) float[in_tensors_.at(0)->ElementsQuantity()];
     if (tile_data0 == nullptr) {
       MS_LOG(ERROR) << "new data0 fail!";
       return RET_ERROR;
     }
-    tile_data1 = new (std::nothrow) float[in_tensors_.at(0)->ElementsNum()];
+    tile_data1 = new (std::nothrow) float[in_tensors_.at(0)->ElementsQuantity()];
     if (tile_data1 == nullptr) {
       MS_LOG(ERROR) << "new data1 fail!";
       return RET_ERROR;
     }
 
     if (type() == PrimitiveType_DivGrad) {
-      tile_data2 = new (std::nothrow) float[in_tensors_.at(0)->ElementsNum()];
+      tile_data2 = new (std::nothrow) float[in_tensors_.at(0)->ElementsQuantity()];
       if (tile_data2 == nullptr) {
         MS_LOG(ERROR) << "new data2 fail!";
         return RET_ERROR;
@@ -255,9 +255,9 @@ int ArithmeticGradCPUKernel::Execute(int task_id) {
   CHECK_NULL_RETURN(dx1);
   CHECK_NULL_RETURN(dx2);
 
-  size_t dy_size = in_tensors_.at(kDyIdx)->ElementsNum();
-  size_t dx1_size = out_tensors_.at(kDx1Idx)->ElementsNum();
-  size_t dx2_size = out_tensors_.at(kDx2Idx)->ElementsNum();
+  size_t dy_size = in_tensors_.at(kDyIdx)->ElementsQuantity();
+  size_t dx1_size = out_tensors_.at(kDx1Idx)->ElementsQuantity();
+  size_t dx2_size = out_tensors_.at(kDx2Idx)->ElementsQuantity();
   (this->*arithmetic_grad_)(dy, dy_size, dx1, dx1_size, dx2, dx2_size);
   return RET_OK;
 }

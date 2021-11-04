@@ -42,7 +42,7 @@ int SparseToDenseCPUKernel::Prepare() {
   CHECK_NULL_RETURN(sparse_values);
   CHECK_NULL_RETURN(input3->MutableData());
   default_value = reinterpret_cast<float *>(input3->MutableData())[0];
-  if (input2->ElementsNum() == 1) {
+  if (input2->ElementsQuantity() == 1) {
     isScalar = true;
   }
   if (!InferShapeDone()) {
@@ -63,7 +63,7 @@ int SparseToDenseCPUKernel::ReSize() {
   for (int i = 0; i < output_dim; i++) {
     output_shape[i + DIMENSION_4D - output_dim] = output_shape_tmp[i];
   }
-  output_num = output0->ElementsNum();
+  output_num = output0->ElementsQuantity();
   return RET_OK;
 }
 

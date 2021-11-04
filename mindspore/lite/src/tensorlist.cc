@@ -65,7 +65,7 @@ int TensorList::CopyTensorData(const TensorList &src) {
     delete tensor;
   }
   this->tensors_.clear();
-  for (int i = 0; i < this->ElementsNum(); ++i) {
+  for (int i = 0; i < this->ElementsQuantity(); ++i) {
     if (src.tensors_[i] == nullptr) {
       MS_LOG(ERROR) << "src tensors_[" << i << "] is nullptr!";
       return RET_ERROR;
@@ -95,13 +95,13 @@ int TensorList::MallocTensorListData(TypeId dtype, const std::vector<std::vector
     MS_LOG(ERROR) << "tensorlist shape:" << this->shape().size() << " must be one-dimensional";
     return RET_ERROR;
   }
-  if (static_cast<size_t>(this->ElementsNum()) != tensor_shape.size()) {
-    MS_LOG(ERROR) << "tensorlist ElementsNum():" << this->ElementsNum()
+  if (static_cast<size_t>(this->ElementsQuantity()) != tensor_shape.size()) {
+    MS_LOG(ERROR) << "tensorlist ElementsQuantity():" << this->ElementsQuantity()
                   << " must be equal to param2:tensor_shape.size():" << tensor_shape.size();
     return RET_ERROR;
   }
   this->tensors_data_type_ = dtype;
-  for (int i = 0; i < this->ElementsNum(); ++i) {
+  for (int i = 0; i < this->ElementsQuantity(); ++i) {
     auto tensor_ptr = new (std::nothrow) Tensor(dtype, tensor_shape[i]);
     if (tensor_ptr == nullptr) {
       MS_LOG(ERROR) << "new tensors_[" << i << "] is failed!";
@@ -122,7 +122,7 @@ int TensorList::MallocData(const AllocatorPtr allocator) {
     allocator_ = allocator;
   }
   // malloc data buf of each tensor in tensors_
-  for (int i = 0; i < this->ElementsNum(); ++i) {
+  for (int i = 0; i < this->ElementsQuantity(); ++i) {
     if (tensors_.empty()) {
       return RET_OK;
     }
@@ -179,10 +179,10 @@ int TensorList::SetTensor(int index, const Tensor *src_tensor) {
                   << " must be equal to tensors_data_type_:" << this->tensors_data_type_;
     return RET_ERROR;
   }
-  auto element_num = this->ElementsNum();
+  auto element_num = this->ElementsQuantity();
   MS_CHECK_GE(element_num, 0, RET_ERROR);
   if (index < 0 || index > (element_num - 1)) {
-    MS_LOG(ERROR) << "index:" << index << " must in [0, " << this->ElementsNum() - 1 << "]!";
+    MS_LOG(ERROR) << "index:" << index << " must in [0, " << this->ElementsQuantity() - 1 << "]!";
     return RET_ERROR;
   }
   auto dst_tensor = this->tensors_[index];
@@ -197,7 +197,7 @@ int TensorList::SetTensor(int index, const Tensor *src_tensor) {
 }
 
 int TensorList::CheckTensorListParam() {
-  for (int i = 0; i < this->ElementsNum(); ++i) {
+  for (int i = 0; i < this->ElementsQuantity(); ++i) {
     // each tensor in tensorlist must be not nullptr
     if (this->tensors_[i] == nullptr) {
       MS_LOG(ERROR) << "CheckTensorListParam: tensors_[" << i << "] is nullptr";
@@ -215,7 +215,7 @@ int TensorList::CheckTensorListParam() {
 Tensor *TensorList::GetTensor(int index) {
   // return tensor[index] ptr. With this function, you can modify tensors_[index] at will.
   if (index < 0 || index >= static_cast<int>(this->tensors_.size())) {
-    MS_LOG(ERROR) << "index:" << index << " must in [0, " << this->ElementsNum() - 1 << "]!";
+    MS_LOG(ERROR) << "index:" << index << " must in [0, " << this->ElementsQuantity() - 1 << "]!";
     return nullptr;
   }
   return this->tensors_[index];
@@ -239,7 +239,7 @@ bool TensorList::IsCompatibleShape(const std::vector<int> &shape) {
 bool TensorList::IsCompatibleShape(const Tensor *src) {
   MS_CHECK_TRUE_MSG(src != nullptr, false, "src tensor cannot null");
   // shape is store in Tensor.
-  if (static_cast<size_t>(src->ElementsNum()) != this->element_shape_.size()) {
+  if (static_cast<size_t>(src->ElementsQuantity()) != this->element_shape_.size()) {
     return false;
   }
   if (src->data_type() != kNumberTypeInt && src->data_type() != kNumberTypeInt32) {
@@ -278,9 +278,9 @@ STATUS TensorList::Decode(const int *data) {
     return RET_OK;
   }
 
-  if (this->ElementsNum() != tensors_num) {
-    MS_LOG(WARNING) << "Input tensorlist data is invalid: shape size(" << this->ElementsNum() << ") != tensors_num("
-                    << tensors_num << ").";
+  if (this->ElementsQuantity() != tensors_num) {
+    MS_LOG(WARNING) << "Input tensorlist data is invalid: shape size(" << this->ElementsQuantity()
+                    << ") != tensors_num(" << tensors_num << ").";
     MS_LOG(WARNING) << "tensor name: " << this->tensor_name_;
   }
   tensors_.reserve(tensors_num);

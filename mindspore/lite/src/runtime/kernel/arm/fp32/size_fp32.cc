@@ -38,7 +38,7 @@ int SizeCPUKernel::Run() {
   auto out_tensor = out_tensors_.front();
   CHECK_NULL_RETURN(in_tensor->data());
   CHECK_NULL_RETURN(out_tensor->data());
-  reinterpret_cast<int *>(out_tensor->data())[0] = in_tensor->ElementsNum();
+  reinterpret_cast<int *>(out_tensor->data())[0] = in_tensor->ElementsQuantity();
   return RET_OK;
 }
 

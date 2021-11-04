@@ -119,15 +119,15 @@ int TrainExport::QuantTensorData(schema::TensorT *dest_tensor, const lite::Tenso
   }
   int quant_max = QuantMax(bit_num, kNumberTypeInt8);
   int quant_min = QuantMin(bit_num, kNumberTypeInt8);
-  std::vector<int8_t> data(src_tensor->ElementsNum());
+  std::vector<int8_t> data(src_tensor->ElementsQuantity());
   std::vector<schema::QuantParamT> quant_params;
 
   STATUS ret = RET_OK;
   if (channels == kPerTensor) {
-    ret = DoPerLayerQuant<int8_t>(reinterpret_cast<float *>(src_tensor->data()), src_tensor->ElementsNum(),
+    ret = DoPerLayerQuant<int8_t>(reinterpret_cast<float *>(src_tensor->data()), src_tensor->ElementsQuantity(),
                                   &(quant_params), quant_max, quant_min, bit_num, false, &data);
   } else {
-    ret = DoPerChannelQuant<int8_t>(reinterpret_cast<float *>(src_tensor->data()), src_tensor->ElementsNum(),
+    ret = DoPerChannelQuant<int8_t>(reinterpret_cast<float *>(src_tensor->data()), src_tensor->ElementsQuantity(),
                                     schema::QuantType_QUANT_WEIGHT, &(quant_params), quant_max, quant_min, bit_num,
                                     false, &data, dest_tensor->dims, preferred_dim);
   }

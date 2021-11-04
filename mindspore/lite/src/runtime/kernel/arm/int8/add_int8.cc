@@ -88,19 +88,19 @@ int QuantizedAddCPUKernel::ReSize() {
   auto *input0 = in_tensors_.at(0);
   auto *input1 = in_tensors_.at(1);
   auto *output = out_tensors_.at(0);
-  MS_CHECK_GT(input0->ElementsNum(), 0, RET_ERROR);
-  MS_CHECK_GT(input1->ElementsNum(), 0, RET_ERROR);
-  support_opt_add_ = (input0->ElementsNum() == 1) || (input1->ElementsNum() == 1);
+  MS_CHECK_GT(input0->ElementsQuantity(), 0, RET_ERROR);
+  MS_CHECK_GT(input1->ElementsQuantity(), 0, RET_ERROR);
+  support_opt_add_ = (input0->ElementsQuantity() == 1) || (input1->ElementsQuantity() == 1);
   if (support_opt_add_) {
     arith_para_->broadcasting_ = false;
   }
 
-  elements_num_ = output->ElementsNum();
+  elements_num_ = output->ElementsQuantity();
   thread_count_ = MSMIN(elements_num_, op_parameter_->thread_num_);
 
-  arith_para_->in_elements_num0_ = in_tensors_[0]->ElementsNum();
-  arith_para_->in_elements_num1_ = in_tensors_[1]->ElementsNum();
-  arith_para_->out_elements_num_ = out_tensors_[0]->ElementsNum();
+  arith_para_->in_elements_num0_ = in_tensors_[0]->ElementsQuantity();
+  arith_para_->in_elements_num1_ = in_tensors_[1]->ElementsQuantity();
+  arith_para_->out_elements_num_ = out_tensors_[0]->ElementsQuantity();
 
   if (input0->shape().size() > kMaxShapeSize) {
     MS_LOG(ERROR) << "input0->shape().size() " << input0->shape().size() << " > max shape size " << kMaxShapeSize;

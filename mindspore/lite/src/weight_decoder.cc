@@ -67,7 +67,7 @@ STATUS IndexingDecompress(const SchemaTensorWrapper &src_tensor, Tensor *dst_ten
   }
   // parse index
   std::vector<size_t> unique_value_index_vec;
-  auto elem_cnt = dst_tensor->ElementsNum();
+  auto elem_cnt = dst_tensor->ElementsQuantity();
   size_t unique_value_bit = ceil(log2(unique_value_cnt));
   for (int i = 0; i < elem_cnt; i++) {
     size_t unique_value_index = 0;
@@ -147,7 +147,7 @@ STATUS SparseDecompress(const SchemaTensorWrapper &src_tensor, Tensor *dst_tenso
   }
   // parse index
   std::vector<size_t> unique_value_index_vec;
-  auto elem_cnt = dst_tensor->ElementsNum();
+  auto elem_cnt = dst_tensor->ElementsQuantity();
   size_t unique_value_bit = static_cast<size_t>(ceil(log2(unique_value_cnt)));
   for (size_t i = 0; i < nz_cnt; i++) {
     size_t unique_value_index = 0;
@@ -322,7 +322,7 @@ int WeightDecoder::UnPackToInt(const SchemaTensorWrapper &src_tensor, lite::Tens
     return RET_NULL_PTR;
   }
   dst_data = dst_tensor->data();
-  auto dst_element_num = dst_tensor->ElementsNum();
+  auto dst_element_num = dst_tensor->ElementsQuantity();
   int origin_bit = quant_param->numBits();
   if (origin_bit < kBitNum8 && origin_bit >= kBitNum1) {
     return UnPackUtil<int8_t, uint8_t>(src_tensor, dst_element_num, origin_bit, dst_data);

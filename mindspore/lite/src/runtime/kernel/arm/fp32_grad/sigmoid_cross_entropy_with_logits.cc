@@ -42,7 +42,7 @@ int SigmoidCrossEntropyWithLogitsCPUKernel::Execute(int task_id) {
   CHECK_NULL_RETURN(labels);
   auto *out = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
   CHECK_NULL_RETURN(out);
-  const size_t tensor_len = in_tensors_.at(0)->ElementsNum();
+  const size_t tensor_len = in_tensors_.at(0)->ElementsQuantity();
 
   const float zero = 0.0f;
   const float one = 1.0f;

@@ -51,13 +51,13 @@ int TransposeInt8CPUKernel::ReSize() {
   auto in_shape = in_tensor->shape();
   auto out_shape = out_tensor->shape();
 
-  transpose_param_->data_num_ = in_tensor->ElementsNum();
+  transpose_param_->data_num_ = in_tensor->ElementsQuantity();
 
   // get perm data
   auto perm_tensor = in_tensors_.at(1);
   int *perm_data = reinterpret_cast<int *>(perm_tensor->data());
   CHECK_NULL_RETURN(perm_data);
-  transpose_param_->num_axes_ = perm_tensor->ElementsNum();
+  transpose_param_->num_axes_ = perm_tensor->ElementsQuantity();
   for (int i = 0; i < transpose_param_->num_axes_; ++i) {
     transpose_param_->perm_[i] = perm_data[i];
   }

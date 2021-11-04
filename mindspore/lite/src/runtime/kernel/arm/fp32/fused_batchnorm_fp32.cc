@@ -87,8 +87,8 @@ int FusedBatchnormCPUKernel::Run() {
       MS_LOG(ERROR) << "The input data is nullptr.";
       return RET_ERROR;
     }
-    std::fill(current_mean, current_mean + in_tensors_.at(FOURTH_INPUT)->ElementsNum(), 0.f);
-    std::fill(current_var, current_var + in_tensors_.at(FIFTH_INPUT)->ElementsNum(), 0.f);
+    std::fill(current_mean, current_mean + in_tensors_.at(FOURTH_INPUT)->ElementsQuantity(), 0.f);
+    std::fill(current_var, current_var + in_tensors_.at(FIFTH_INPUT)->ElementsQuantity(), 0.f);
     FusedBatchNormFp32MeanVar(in, current_mean, current_var, param, static_cast<float *>(save_mean),
                               static_cast<float *>(save_variance));
 

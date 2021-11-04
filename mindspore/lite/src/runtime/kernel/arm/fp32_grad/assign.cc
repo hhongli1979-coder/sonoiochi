@@ -34,7 +34,7 @@ int AssignCPUKernel::Execute(int task_id) {
   CHECK_NULL_RETURN(x);
   auto y = reinterpret_cast<float *>(in_tensors_.at(1)->MutableData());
   CHECK_NULL_RETURN(y);
-  int length = in_tensors_.at(0)->ElementsNum();
+  int length = in_tensors_.at(0)->ElementsQuantity();
   int stride = UP_DIV(length, thread_count_);
   int count = MSMIN(stride, length - stride * task_id);
 

@@ -60,7 +60,7 @@ int DropoutCPUKernel::Execute(int task_id) {
   auto output_ptr = reinterpret_cast<float *>(out_tensors_.at(kOutputIndex)->MutableData());
   auto mask = reinterpret_cast<float *>(out_tensors_.at(1)->MutableData());
   auto param = reinterpret_cast<DropoutParameter *>(op_parameter_);
-  auto length = in_tensors_.at(kInputIndex)->ElementsNum();
+  auto length = in_tensors_.at(kInputIndex)->ElementsQuantity();
 
   int stride = UP_DIV(length, thread_count_);
   int count = MSMIN(stride, length - stride * task_id);

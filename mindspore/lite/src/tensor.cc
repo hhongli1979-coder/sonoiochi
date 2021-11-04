@@ -25,7 +25,11 @@
 namespace mindspore {
 namespace lite {
 namespace {
-constexpr int kMaxMallocSize = 1024 * 1024 * 300;
+#ifdef ENABLE_ARM
+constexpr size_t kMaxMallocSize = 1024 * 1024 * 300;
+#else
+constexpr size_t kMaxMallocSize = 20UL * 1000 * 1000 * 1000;
+#endif
 }  // namespace
 Tensor::Tensor(const TypeId data_type, std::vector<int> shape, const mindspore::Format &format, Category category)
     : data_type_(data_type), shape_(std::move(shape)), format_(format), category_(category) {}
@@ -195,7 +199,8 @@ int32_t Tensor::Width() const {
 
 size_t Tensor::Size() const {
   size_t element_size = DataTypeSize(this->data_type_);
-  auto element_num = (format_ == mindspore::NC4HW4 || format_ == mindspore::NHWC4) ? ElementsC4Num() : ElementsNum();
+  auto element_num =
+    (format_ == mindspore::NC4HW4 || format_ == mindspore::NHWC4) ? ElementsC4Num() : ElementsQuantity();
   if (element_num < 0) {
     MS_LOG(INFO) << "Element number of tensor should large than 0 : " << element_num;
     return 0;
@@ -222,15 +227,22 @@ int Tensor::ElementsNum() const {
   return (int32_t)num;
 }
 
-int32_t Tensor::ElementsC4Num() const {
+int64_t Tensor::ElementsQuantity() const {
   if (this->category_ == CONST_SCALAR) {
     return 1;
   }
-  int32_t result = 1;
+  return std::accumulate(shape_.begin(), shape_.end(), 1LL, std::multiplies<int64_t>());
+}
+
+int64_t Tensor::ElementsC4Num() const {
+  if (this->category_ == CONST_SCALAR) {
+    return 1;
+  }
+  int64_t result = 1;
   if (this->shape_.size() == 4) {
-    result = Batch() * Height() * Width() * ((Channel() + 3) / 4 * 4);
+    result = Batch() * Height() * Width() * ((Channel() + 3LL) / 4 * 4);
   } else if (this->shape_.size() == 2) {
-    result = this->shape_[0] * ((this->shape_[1] + 3) / 4 * 4);
+    result = this->shape_[0] * ((this->shape_[1] + 3LL) / 4 * 4);
   }
   return result;
 }

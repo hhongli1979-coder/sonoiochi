@@ -76,9 +76,9 @@ int PadFp16CPUKernel::RunMirrorPadImpl(int task_id) const {
     return RET_OK;
   }
   MS_CHECK_FALSE(op_parameter_->thread_num_ == 0, RET_ERROR);
-  int unit = UP_DIV(out_tensors_.at(0)->ElementsNum(), op_parameter_->thread_num_);
+  int unit = UP_DIV(out_tensors_.at(0)->ElementsQuantity(), op_parameter_->thread_num_);
   int begin = unit * task_id;
-  int end = MSMIN(begin + unit, out_tensors_.at(0)->ElementsNum());
+  int end = MSMIN(begin + unit, out_tensors_.at(0)->ElementsQuantity());
   MirrorPadFp16(input_, output_, in_, pad_param_, begin, end);
   return RET_OK;
 }
@@ -86,7 +86,7 @@ int PadFp16CPUKernel::RunMirrorPadImpl(int task_id) const {
 int PadFp16CPUKernel::Run() {
   if (in_tensors_.size() == kInputSize2) {
     auto pad_value = in_tensors_.at(2);
-    auto value_num = pad_value->ElementsNum();
+    auto value_num = pad_value->ElementsQuantity();
     if (value_num != 1) {
       MS_LOG(ERROR) << "The number of padding value should be only one, but got " << value_num;
       return RET_ERROR;
@@ -111,9 +111,9 @@ int PadFp16CPUKernel::Run() {
       }
     }
     if (pad_param_->constant_value_ - 0.0f < 1e-5) {
-      memset(output_, 0, output_tensor->ElementsNum() * sizeof(float16_t));
+      memset(output_, 0, output_tensor->ElementsQuantity() * sizeof(float16_t));
     } else {
-      for (int i = 0; i < output_tensor->ElementsNum(); ++i) {
+      for (int i = 0; i < output_tensor->ElementsQuantity(); ++i) {
         output_[i] = pad_param_->constant_value_;
       }
     }

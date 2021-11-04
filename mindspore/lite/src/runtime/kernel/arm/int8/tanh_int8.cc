@@ -36,7 +36,7 @@ int TanhInt8CPUKernel::Prepare() {
 }
 
 int TanhInt8CPUKernel::ReSize() {
-  element_size_ = in_tensors_.at(0)->ElementsNum();
+  element_size_ = in_tensors_.at(0)->ElementsQuantity();
   thread_count_ = MSMIN(element_size_, op_parameter_->thread_num_);
   thread_stride_ = UP_DIV(element_size_, thread_count_);
   return RET_OK;

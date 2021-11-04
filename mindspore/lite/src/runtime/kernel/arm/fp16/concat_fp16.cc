@@ -44,7 +44,8 @@ int ConcatFp16CPUKernel::MallocTmpBuffer() {
   for (const auto &in_tensor : in_tensors_) {
     float16_t *ptr = nullptr;
     if (in_tensor->data_type() == kNumberTypeFloat32 || in_tensor->data_type() == kNumberTypeFloat) {
-      ptr = reinterpret_cast<float16_t *>(ms_context_->allocator->Malloc(sizeof(float16_t) * in_tensor->ElementsNum()));
+      ptr = reinterpret_cast<float16_t *>(
+        ms_context_->allocator->Malloc(sizeof(float16_t) * in_tensor->ElementsQuantity()));
       if (ptr == nullptr) {
         MS_LOG(ERROR) << "malloc failed";
         return RET_ERROR;
@@ -55,8 +56,8 @@ int ConcatFp16CPUKernel::MallocTmpBuffer() {
 
   auto &out_tensor = out_tensors_.at(0);
   if (out_tensor->data_type() == kNumberTypeFloat32 || out_tensor->data_type() == kNumberTypeFloat) {
-    fp16_output_ =
-      reinterpret_cast<float16_t *>(ms_context_->allocator->Malloc(sizeof(float16_t) * out_tensors_[0]->ElementsNum()));
+    fp16_output_ = reinterpret_cast<float16_t *>(
+      ms_context_->allocator->Malloc(sizeof(float16_t) * out_tensors_[0]->ElementsQuantity()));
     if (fp16_output_ == nullptr) {
       MS_LOG(ERROR) << "malloc failed";
       return RET_ERROR;
@@ -104,7 +105,7 @@ int ConcatFp16CPUKernel::Run() {
     if (in_tensor->data_type() == kNumberTypeFloat || in_tensor->data_type() == kNumberTypeFloat32) {
       auto in_tensor_data = reinterpret_cast<float *>(in_tensor->data());
       CHECK_NULL_RETURN(in_tensor_data);
-      Float32ToFloat16(in_tensor_data, fp16_inputs_[i], in_tensor->ElementsNum());
+      Float32ToFloat16(in_tensor_data, fp16_inputs_[i], in_tensor->ElementsQuantity());
     } else {
       fp16_inputs_[i] = reinterpret_cast<float16_t *>(in_tensor->data());
       CHECK_NULL_RETURN(fp16_inputs_[i]);
@@ -129,7 +130,7 @@ int ConcatFp16CPUKernel::Run() {
          output_shape.size(), reinterpret_cast<void *>(fp16_output_), 0, 1, dtype_len);
 
   if (out_tensors_.at(0)->data_type() == kNumberTypeFloat32 || out_tensors_.at(0)->data_type() == kNumberTypeFloat) {
-    Float16ToFloat32(fp16_output_, reinterpret_cast<float *>(output_addr), out_tensors_.at(0)->ElementsNum());
+    Float16ToFloat32(fp16_output_, reinterpret_cast<float *>(output_addr), out_tensors_.at(0)->ElementsQuantity());
   }
   FreeTmpBuffer();
   return RET_OK;

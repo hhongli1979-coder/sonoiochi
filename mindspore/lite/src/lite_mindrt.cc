@@ -365,7 +365,7 @@ int LiteOpActor::CastTensorInputData(Tensor *dst, Tensor *src) {
   }
   auto dst_data = dst->MutableData(); /* using MutableData to sync GPU data */
   auto src_data = src->MutableData();
-  auto src_nums_size = src->ElementsNum();
+  auto src_nums_size = src->ElementsQuantity();
   auto dst_data_type = static_cast<int>(dst->data_type());
   auto src_data_type = static_cast<int>(src->data_type());
   if (dst_data_type == kNumberTypeFloat32 && src_data_type == kNumberTypeFloat16) {

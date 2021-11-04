@@ -44,8 +44,8 @@ int SliceCPUKernel::ReSize() {
   auto in_tensor = in_tensors_[kNumInput0];
   auto begin_tensor = in_tensors_[kNumInput1];
   auto size_tensor = in_tensors_[kNumInput2];
-  MS_ASSERT(in_tensor->shape().size() == static_cast<size_t>(begin_tensor->ElementsNum()));
-  MS_ASSERT(in_tensor->shape().size() == static_cast<size_t>(size_tensor->ElementsNum()));
+  MS_ASSERT(in_tensor->shape().size() == static_cast<size_t>(begin_tensor->ElementsQuantity()));
+  MS_ASSERT(in_tensor->shape().size() == static_cast<size_t>(size_tensor->ElementsQuantity()));
   MS_ASSERT(in_tensor->shape().size() <= DIMENSION_8D);
   auto begin = reinterpret_cast<int32_t *>(begin_tensor->data());
   CHECK_NULL_RETURN(begin);

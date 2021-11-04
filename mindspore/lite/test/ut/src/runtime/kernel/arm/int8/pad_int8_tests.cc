@@ -37,7 +37,7 @@ int PadInt8TestInit1(std::vector<Tensor *> *inputs_, std::vector<Tensor *> *outp
   Tensor *in_t = new Tensor(kNumberTypeInt8, {3}, mindspore::NHWC, lite::Category::CONST_TENSOR);
   in_t->MallocData();
   int8_t in[] = {1, 1, 1};
-  memcpy(in_t->MutableData(), in, sizeof(int8_t) * in_t->ElementsNum());
+  memcpy(in_t->MutableData(), in, sizeof(int8_t) * in_t->ElementsQuantity());
   LiteQuantParam *in_quant_arg = new LiteQuantParam();
   in_quant_arg->zeroPoint = 10, in_quant_arg->scale = 0.31228156;
   in_t->AddQuantParam(*in_quant_arg);
@@ -50,15 +50,15 @@ int PadInt8TestInit1(std::vector<Tensor *> *inputs_, std::vector<Tensor *> *outp
   out_t->AddQuantParam(*out_quant_arg);
   outputs_->push_back(out_t);
 
-  *correct = reinterpret_cast<int8_t *>(malloc(out_t->ElementsNum() * sizeof(int8_t)));
+  *correct = reinterpret_cast<int8_t *>(malloc(out_t->ElementsQuantity() * sizeof(int8_t)));
   int8_t co[] = {10, 10, 1, 1, 1, 10, 10};
-  memcpy(*correct, co, out_t->ElementsNum() * sizeof(int8_t));
+  memcpy(*correct, co, out_t->ElementsQuantity() * sizeof(int8_t));
 
   int padding[] = {0, 0, 0, 0, 0, 0, 2, 2};
   memcpy(pad_param->paddings_, padding, std::min(sizeof(padding), MAX_PAD_SIZE * sizeof(int)));
   pad_param->constant_value_ = 0;
 
-  return out_t->ElementsNum();
+  return out_t->ElementsQuantity();
 }
 
 TEST_F(TestPadInt8, PadInt8Test1) {
@@ -88,7 +88,7 @@ int PadInt8TestInit2(std::vector<Tensor *> *inputs_, std::vector<Tensor *> *outp
   Tensor *in_t = new Tensor(kNumberTypeInt8, {6, 2}, mindspore::NHWC, lite::Category::VAR);
   in_t->MallocData();
   int8_t in[] = {18, 71, 99, -6, 5, -119, 86, 13, 15, -85, -41, -77};
-  memcpy(in_t->MutableData(), in, sizeof(int8_t) * in_t->ElementsNum());
+  memcpy(in_t->MutableData(), in, sizeof(int8_t) * in_t->ElementsQuantity());
   LiteQuantParam *in_quant_arg = new LiteQuantParam();
   in_quant_arg->zeroPoint = 10, in_quant_arg->scale = 0.31228156;
   in_t->AddQuantParam(*in_quant_arg);
@@ -101,17 +101,17 @@ int PadInt8TestInit2(std::vector<Tensor *> *inputs_, std::vector<Tensor *> *outp
   out_t->AddQuantParam(*out_quant_arg);
   outputs_->push_back(out_t);
 
-  *correct = reinterpret_cast<int8_t *>(malloc(out_t->ElementsNum() * sizeof(int8_t)));
+  *correct = reinterpret_cast<int8_t *>(malloc(out_t->ElementsQuantity() * sizeof(int8_t)));
   int8_t co[] = {10, 10, 10, 10,  10, 10, 10, 10,  10,  10, 10,   10, 10, 10, 10, 10, 18,
                  71, 10, 10, 10,  99, -6, 10, 10,  10,  5,  -119, 10, 10, 10, 86, 13, 10,
                  10, 10, 15, -85, 10, 10, 10, -41, -77, 10, 10,   10, 10, 10, 10, 10};
-  memcpy(*correct, co, out_t->ElementsNum() * sizeof(int8_t));
+  memcpy(*correct, co, out_t->ElementsQuantity() * sizeof(int8_t));
 
   int padding[] = {0, 0, 0, 0, 3, 1, 1, 2};
   memcpy(pad_param->paddings_, padding, std::min(sizeof(padding), MAX_PAD_SIZE * sizeof(int)));
   pad_param->constant_value_ = 0;
 
-  return out_t->ElementsNum();
+  return out_t->ElementsQuantity();
 }
 
 TEST_F(TestPadInt8, PadInt8Test2) {
@@ -141,7 +141,7 @@ int PadInt8TestInit4(std::vector<Tensor *> *inputs_, std::vector<Tensor *> *outp
   Tensor *in_t = new Tensor(kNumberTypeInt8, {2, 3, 2, 1}, mindspore::NHWC, lite::Category::VAR);
   in_t->MallocData();
   int8_t in[] = {73, 24, 7, -31, -109, -2, 69, -64, 51, -45, 38, 53};
-  memcpy(in_t->MutableData(), in, sizeof(int8_t) * in_t->ElementsNum());
+  memcpy(in_t->MutableData(), in, sizeof(int8_t) * in_t->ElementsQuantity());
   LiteQuantParam *in_quant_arg = new LiteQuantParam();
   in_quant_arg->zeroPoint = 10, in_quant_arg->scale = 0.31228156;
   in_t->AddQuantParam(*in_quant_arg);
@@ -154,7 +154,7 @@ int PadInt8TestInit4(std::vector<Tensor *> *inputs_, std::vector<Tensor *> *outp
   out_t->AddQuantParam(*out_quant_arg);
   outputs_->push_back(out_t);
 
-  *correct = reinterpret_cast<int8_t *>(malloc(out_t->ElementsNum() * sizeof(int8_t)));
+  *correct = reinterpret_cast<int8_t *>(malloc(out_t->ElementsQuantity() * sizeof(int8_t)));
   int8_t co[] = {
     10, 10, 10, 10, 10, 10, 10, 10,  10, 10, 10, 10, 10, 10,  10, 10, 10,   10, 10, 10, 10, 10, 10, 10, 10, 10,  10,
     10, 10, 10, 10, 10, 10, 10, 10,  10, 10, 10, 10, 10, 10,  10, 10, 10,   10, 10, 10, 10, 10, 10, 10, 10, 10,  10,
@@ -172,13 +172,13 @@ int PadInt8TestInit4(std::vector<Tensor *> *inputs_, std::vector<Tensor *> *outp
     10, 10, 10, 10, 10, 10, 10, 10,  10, 10, 10, 10, 10, 10,  10, 10, 10,   10, 10, 10, 10, 10, 10, 10, 10, 10,  10,
     10, 10, 10, 10, 10, 10, 10, 10,  10, 10, 10, 10, 10, 10,  10, 10, 10,   10, 10, 10, 10, 10, 10, 10, 10, 10,  10,
     10, 10, 10, 10, 10, 10, 10, 10,  10, 10, 10, 10, 10, 10,  10, 10, 10,   10, 10, 10, 10, 10, 10, 10, 10, 10,  10};
-  memcpy(*correct, co, out_t->ElementsNum() * sizeof(int8_t));
+  memcpy(*correct, co, out_t->ElementsQuantity() * sizeof(int8_t));
 
   int padding[] = {3, 1, 1, 2, 2, 0, 1, 1};
   memcpy(pad_param->paddings_, padding, std::min(sizeof(padding), MAX_PAD_SIZE * sizeof(int)));
   pad_param->constant_value_ = 0;
 
-  return out_t->ElementsNum();
+  return out_t->ElementsQuantity();
 }
 
 TEST_F(TestPadInt8, PadInt8TestInit4) {

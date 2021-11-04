@@ -86,7 +86,7 @@ class OptimizerKernel : public InnerKernel {
     auto indices = GetOptimizerParamsIdxs();
     indices.push_back(lr_idx_);
     for (size_t ix = 0; ix < indices.size(); ix++) {
-      if (param->tensor_name() == in_tensors_.at(indices[ix])->tensor_name() && param->ElementsNum() == 1 &&
+      if (param->tensor_name() == in_tensors_.at(indices[ix])->tensor_name() && param->ElementsQuantity() == 1 &&
           (param->data_type() == kNumberTypeFloat32 || param->data_type() == kNumberTypeFloat)) {
         auto value = static_cast<float *>(param->MutableData())[0];
         static_cast<float *>(in_tensors_.at(indices[ix])->MutableData())[0] = value;
@@ -128,7 +128,7 @@ class OptimizerKernel : public InnerKernel {
         grad_sum_ = nullptr;
       }
       size_t size = in_tensors_.at(grad_idx_)->Size();
-      size_t elem_num = in_tensors_.at(grad_idx_)->ElementsNum();
+      size_t elem_num = in_tensors_.at(grad_idx_)->ElementsQuantity();
       grad_sum_ = reinterpret_cast<float *>(ms_context_->allocator->Malloc(size));
       if (grad_sum_ == nullptr) {
         MS_LOG(ERROR) << "failed to malloc grad sum tensor, size=" << size;
@@ -149,7 +149,7 @@ class OptimizerKernel : public InnerKernel {
 
   int ExecuteVirtualBatch(int task_id) {
     auto gradient = reinterpret_cast<float *>(in_tensors_.at(grad_idx_)->MutableData());
-    int length = in_tensors_.at(grad_idx_)->ElementsNum();
+    int length = in_tensors_.at(grad_idx_)->ElementsQuantity();
 
     int stride = UP_DIV(length, ms_context_->thread_num_);
     int count = MSMIN(stride, length - stride * task_id);
@@ -184,7 +184,7 @@ class OptimizerKernel : public InnerKernel {
     if (ctx->IsCpuFloat16Enabled()) {
       auto t = in_tensors_.at(grad_idx_);
       auto gradient = reinterpret_cast<float *>(t->data());
-      int length = in_tensors_.at(grad_idx_)->ElementsNum();
+      int length = in_tensors_.at(grad_idx_)->ElementsQuantity();
 
       for (int i = 0; i < length; ++i) {
         if (MS_ISNAN(gradient[i]) || std::isinf(gradient[i])) {

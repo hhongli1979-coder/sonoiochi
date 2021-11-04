@@ -144,7 +144,7 @@ int StridedSliceGradCPUKernelFp16::Execute(int task_id) {
   CHECK_NULL_RETURN(dx);
   CHECK_NULL_RETURN(dy);
 
-  std::fill(dx, dx + output->ElementsNum(), 0.f);
+  std::fill(dx, dx + output->ElementsQuantity(), 0.f);
   auto ret = DoStridedSliceFp16Grad(dy, dx, po, param_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "StridedSliceGrad error error_code[" << ret << "]";

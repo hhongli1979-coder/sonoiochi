@@ -398,7 +398,7 @@ int Benchmark::PrintInputData() {
       }
       continue;
     }
-    size_t print_num = std::min(input->ElementsNum(), 20);
+    size_t print_num = std::min(static_cast<int>(input->ElementsQuantity()), 20);
     const void *in_data = input->MutableData();
     if (in_data == nullptr) {
       MS_LOG(ERROR) << "in_data is nullptr.";
@@ -706,19 +706,19 @@ std::string DumpMSTensor(tensor::MSTensor *tensor) {
   oss << std::endl << " Data:";
   switch (tensor->data_type()) {
     case kNumberTypeFloat32: {
-      oss << DataToString<float>(tensor->data(), tensor->ElementsNum());
+      oss << DataToString<float>(tensor->data(), tensor->ElementsQuantity());
     } break;
     case kNumberTypeFloat16: {
-      oss << DataToString<int16_t>(tensor->data(), tensor->ElementsNum());
+      oss << DataToString<int16_t>(tensor->data(), tensor->ElementsQuantity());
     } break;
     case kNumberTypeInt32: {
-      oss << DataToString<int32_t>(tensor->data(), tensor->ElementsNum());
+      oss << DataToString<int32_t>(tensor->data(), tensor->ElementsQuantity());
     } break;
     case kNumberTypeInt16: {
-      oss << DataToString<int16_t>(tensor->data(), tensor->ElementsNum());
+      oss << DataToString<int16_t>(tensor->data(), tensor->ElementsQuantity());
     } break;
     case kNumberTypeInt8: {
-      oss << DataToString<int8_t>(tensor->data(), tensor->ElementsNum());
+      oss << DataToString<int8_t>(tensor->data(), tensor->ElementsQuantity());
     } break;
     default:
       oss << "Unsupported data type to print";

@@ -220,11 +220,11 @@ int UniformRealCPUKernel::Run() {
     return RET_ERROR;
   }
   if (seed_ > 0 && seed2_ > 0) {
-    GetPhiloxRandomFloat(output0, out_tensors_.at(0)->ElementsNum(), seed_, seed2_);
+    GetPhiloxRandomFloat(output0, out_tensors_.at(0)->ElementsQuantity(), seed_, seed2_);
     return RET_OK;
   }
   std::srand(seed_ || seed2_);
-  for (int i = 0; i < out_tensors_.at(0)->ElementsNum(); ++i) {
+  for (int i = 0; i < out_tensors_.at(0)->ElementsQuantity(); ++i) {
     output0[i] = static_cast<float>(std::rand()) / static_cast<float>(RAND_MAX);
   }
   return RET_OK;

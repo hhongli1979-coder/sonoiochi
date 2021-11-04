@@ -29,7 +29,7 @@ class TestStridedSlice : public mindspore::CommonTest {
 void InitStridedSliceParam(StridedSliceParameter *param, const lite::Tensor *in_tensor,
                            const lite::Tensor *begin_tensor, const lite::Tensor *end_tensor,
                            const lite::Tensor *stride_tensor) {
-  int dim = begin_tensor->ElementsNum();
+  int dim = begin_tensor->ElementsQuantity();
   auto input_shape = in_tensor->shape();
   int *begin = reinterpret_cast<int *>(begin_tensor->data());
   int *end = reinterpret_cast<int *>(end_tensor->data());

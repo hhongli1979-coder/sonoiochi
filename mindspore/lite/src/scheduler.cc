@@ -102,9 +102,9 @@ int CastConstTensorData(Tensor *tensor, TypeId dst_data_type, bool support_fp16)
   auto new_tensor_data = tensor->data();
   MS_ASSERT(new_tensor_data != nullptr);
   if (dst_data_type == kNumberTypeFloat32) {
-    Float16ToFloat32_fp16_handler(origin_data, new_tensor_data, tensor->ElementsNum(), support_fp16);
+    Float16ToFloat32_fp16_handler(origin_data, new_tensor_data, tensor->ElementsQuantity(), support_fp16);
   } else {  // dst_data_type == kNumberTypeFloat16
-    Float32ToFloat16_fp16_handler(origin_data, new_tensor_data, tensor->ElementsNum(), support_fp16);
+    Float32ToFloat16_fp16_handler(origin_data, new_tensor_data, tensor->ElementsQuantity(), support_fp16);
   }
   if (origin_data != nullptr && origin_own_data) {
     if (tensor->allocator() == nullptr) {
@@ -598,7 +598,7 @@ int Scheduler::InferNodeShape(const lite::Model::Node *node) {
 
   if (ret == RET_OK) {
     for (auto &output : outputs) {
-      if (output->ElementsNum() >= MAX_MALLOC_SIZE / static_cast<int>(sizeof(int64_t))) {
+      if (output->ElementsQuantity() >= MAX_MALLOC_SIZE / static_cast<int>(sizeof(int64_t))) {
         MS_LOG(ERROR) << "The size of output tensor is too big";
         FreeOpParameters();
         return RET_ERROR;
@@ -782,9 +782,9 @@ int CastAndRestoreConstTensorData(Tensor *tensor, std::map<Tensor *, Tensor *> *
   auto new_tensor_data = tensor->data();
   MS_ASSERT(new_tensor_data != nullptr);
   if (dst_data_type == kNumberTypeFloat32) {
-    Float16ToFloat32_fp16_handler(origin_data, new_tensor_data, tensor->ElementsNum(), support_fp16);
+    Float16ToFloat32_fp16_handler(origin_data, new_tensor_data, tensor->ElementsQuantity(), support_fp16);
   } else {  // dst_data_type == kNumberTypeFloat16
-    Float32ToFloat16_fp16_handler(origin_data, new_tensor_data, tensor->ElementsNum(), support_fp16);
+    Float32ToFloat16_fp16_handler(origin_data, new_tensor_data, tensor->ElementsQuantity(), support_fp16);
   }
   if (restored_origin_tensors->find(tensor) != restored_origin_tensors->end()) {
     MS_LOG(ERROR) << "Tensor " << tensor->tensor_name() << " is already be stored";

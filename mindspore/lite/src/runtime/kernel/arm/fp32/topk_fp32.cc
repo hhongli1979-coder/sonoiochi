@@ -57,7 +57,7 @@ int TopKCPUKernel::Run() {
     CHECK_NULL_RETURN(input_k);
     topk_param_->k_ = input_k[0];
   }
-  if (topk_param_->k_ > in_tensors_.at(0)->ElementsNum()) {
+  if (topk_param_->k_ > in_tensors_.at(0)->ElementsQuantity()) {
     MS_LOG(ERROR) << "The k value is out of the data size range.";
     return RET_ERROR;
   }

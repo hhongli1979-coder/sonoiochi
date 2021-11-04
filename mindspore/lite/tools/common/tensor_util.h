@@ -126,7 +126,7 @@ float CompareDataByCosineDistance(const std::unordered_map<String, mindspore::te
     float dot_sum = 0;
     float sum_a = 0;
     float sum_b = 0;
-    for (int j = 0; j < calib_tensor->ElementsNum(); j++) {
+    for (int j = 0; j < calib_tensor->ElementsQuantity(); j++) {
       if (std::is_same<T, float>::value && (std::isnan(out_data[j]) || std::isinf(out_data[j]))) {
         MS_LOG(ERROR) << "Output tensor has nan or inf data, compare fail";
         return RET_ERROR;
@@ -169,7 +169,7 @@ float CompareData(const std::unordered_map<String, mindspore::tensor::MSTensor *
     }
     auto out_tensor = out_tensor_iter->second;
     auto out_data = static_cast<const T *>(out_tensor->data());
-    for (int j = 0; j < calib_tensor->ElementsNum(); j++) {
+    for (int j = 0; j < calib_tensor->ElementsQuantity(); j++) {
       if (std::is_same<T, float>::value && (std::isnan(out_data[j]) || std::isinf(out_data[j]))) {
         MS_LOG(ERROR) << "Output tensor has nan or inf data, compare fail";
         return RET_ERROR;

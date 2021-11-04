@@ -102,7 +102,7 @@ int ResizeFp16GradRun(void *cdata, int task_id, float lhs_scale, float rhs_scale
 int ResizeGradCPUKernelFp16::Run() {
   auto out_addr = reinterpret_cast<float16_t *>(out_tensors_.at(0)->data());
   CHECK_NULL_RETURN(out_addr);
-  size_t elem_number = out_tensors_.at(0)->ElementsNum();
+  size_t elem_number = out_tensors_.at(0)->ElementsQuantity();
   std::fill(out_addr, out_addr + elem_number, 0.f);
   int error_code = ParallelLaunch(this->ms_context_, ResizeFp16GradRun, this, 1);
   if (error_code != RET_OK) {

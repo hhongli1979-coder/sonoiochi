@@ -49,32 +49,32 @@ int DetectionPostProcessBaseCPUKernel::Prepare() {
   params_->selected_ = nullptr;
   params_->anchors_ = nullptr;
   auto anchor_tensor = in_tensors_.at(2);
-  MS_CHECK_GT(anchor_tensor->ElementsNum(), 0, RET_ERROR);
+  MS_CHECK_GT(anchor_tensor->ElementsQuantity(), 0, RET_ERROR);
   CHECK_NULL_RETURN(anchor_tensor->data());
   if (anchor_tensor->data_type() == kNumberTypeInt8) {
     auto quant_param = anchor_tensor->quant_params().front();
     auto anchor_int8 = reinterpret_cast<int8_t *>(anchor_tensor->data());
-    auto anchor_fp32 = new (std::nothrow) float[anchor_tensor->ElementsNum()];
+    auto anchor_fp32 = new (std::nothrow) float[anchor_tensor->ElementsQuantity()];
     if (anchor_fp32 == nullptr) {
       MS_LOG(ERROR) << "Malloc anchor failed";
       return RET_ERROR;
     }
     DoDequantizeInt8ToFp32(anchor_int8, anchor_fp32, quant_param.scale, quant_param.zeroPoint,
-                           anchor_tensor->ElementsNum());
+                           anchor_tensor->ElementsQuantity());
     params_->anchors_ = anchor_fp32;
   } else if (anchor_tensor->data_type() == kNumberTypeUInt8) {
     auto quant_param = anchor_tensor->quant_params().front();
     auto anchor_uint8 = reinterpret_cast<uint8_t *>(anchor_tensor->data());
-    auto anchor_fp32 = new (std::nothrow) float[anchor_tensor->ElementsNum()];
+    auto anchor_fp32 = new (std::nothrow) float[anchor_tensor->ElementsQuantity()];
     if (anchor_fp32 == nullptr) {
       MS_LOG(ERROR) << "Malloc anchor failed";
       return RET_ERROR;
     }
     DoDequantizeUInt8ToFp32(anchor_uint8, anchor_fp32, quant_param.scale, quant_param.zeroPoint,
-                            anchor_tensor->ElementsNum());
+                            anchor_tensor->ElementsQuantity());
     params_->anchors_ = anchor_fp32;
   } else if (anchor_tensor->data_type() == kNumberTypeFloat32 || anchor_tensor->data_type() == kNumberTypeFloat) {
-    params_->anchors_ = new (std::nothrow) float[anchor_tensor->ElementsNum()];
+    params_->anchors_ = new (std::nothrow) float[anchor_tensor->ElementsQuantity()];
     if (params_->anchors_ == nullptr) {
       MS_LOG(ERROR) << "Malloc anchor failed";
       return RET_ERROR;

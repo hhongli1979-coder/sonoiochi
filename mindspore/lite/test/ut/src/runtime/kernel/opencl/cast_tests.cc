@@ -135,7 +135,7 @@ TEST_F(TestCastSelfOpenCL, Castfp32tofp16) {
   std::cout << "==================output data================" << std::endl;
   sub_graph->Execute();
   auto *output_data_gpu = reinterpret_cast<float16_t *>(output_tensor->data());
-  CompareOutputData1(output_data_gpu, correctOutput, output_tensor->ElementsNum(), 0.000001);
+  CompareOutputData1(output_data_gpu, correctOutput, output_tensor->ElementsQuantity(), 0.000001);
   for (auto tensor : inputs) {
     tensor->set_data(nullptr);
     delete tensor;
@@ -245,7 +245,7 @@ TEST_F(TestCastSelfOpenCL, Castfp16tofp32) {
   std::cout << "==================output data================" << std::endl;
   sub_graph->Execute();
   auto *output_data_gpu = reinterpret_cast<float *>(output_tensor->data());
-  CompareOutputData1(output_data_gpu, correctOutput, output_tensor->ElementsNum(), 0.000001);
+  CompareOutputData1(output_data_gpu, correctOutput, output_tensor->ElementsQuantity(), 0.000001);
   for (auto tensor : inputs) {
     tensor->set_data(nullptr);
     delete tensor;

@@ -32,11 +32,11 @@ int TensorListFromTensorCPUKernel::IsCompatibleShape() {
     MS_LOG(ERROR) << "in_tensors_[1] data type is must be int";
     return RET_ERROR;
   }
-  int in1_ele_num = input1_->ElementsNum();
+  int in1_ele_num = input1_->ElementsQuantity();
   std::vector<int> tensor_shape = input0_->shape();
   if (static_cast<int>(tensor_shape.size() - 1) != in1_ele_num) {
     MS_LOG(ERROR) << "in_tensors_[0].shape().size() - 1:" << (tensor_shape.size() - 1)
-                  << " must be equal in_tensors_[1].ElementsNum():" << in1_ele_num;
+                  << " must be equal in_tensors_[1].ElementsQuantity():" << in1_ele_num;
     return RET_ERROR;
   }
   int *elements_shape = reinterpret_cast<int *>(input1_->data());  // element shape in tensor data
@@ -85,15 +85,16 @@ int TensorListFromTensorCPUKernel::Run() {
   }
   auto output0 = reinterpret_cast<lite::TensorList *>(output0_);
   CHECK_NULL_RETURN(output0);
-  if (dim0 != output0->ElementsNum()) {
-    MS_LOG(ERROR) << "output0_->ElementsNum():" << output0->ElementsNum() << " must be equal to dim0:" << dim0;
+  if (dim0 != output0->ElementsQuantity()) {
+    MS_LOG(ERROR) << "output0_->ElementsQuantity():" << output0->ElementsQuantity()
+                  << " must be equal to dim0:" << dim0;
     return RET_ERROR;
   }
   if (dim0 == 0) {
     MS_LOG(ERROR) << "div zero";
     return RET_ERROR;
   }
-  int devision_dim0 = input0_->ElementsNum() / dim0;
+  int devision_dim0 = input0_->ElementsQuantity() / dim0;
   auto data_offset = devision_dim0 * lite::DataTypeSize(dtype_);
   auto in_data = reinterpret_cast<char *>(input0_->data());
   MS_ASSERT(in_data != nullptr);
@@ -101,8 +102,8 @@ int TensorListFromTensorCPUKernel::Run() {
   for (int i = 0; i < dim0; ++i) {
     auto out_ptr = output0->GetTensor(i);
     MS_ASSERT(out_ptr != nullptr);
-    if (out_ptr->ElementsNum() != devision_dim0) {
-      MS_LOG(ERROR) << "tensors_[" << i << "].ElementsNum():" << out_ptr->ElementsNum()
+    if (out_ptr->ElementsQuantity() != devision_dim0) {
+      MS_LOG(ERROR) << "tensors_[" << i << "].ElementsQuantity():" << out_ptr->ElementsQuantity()
                     << " must be euqal to devision_dim0:" << devision_dim0;
       return RET_ERROR;
     }

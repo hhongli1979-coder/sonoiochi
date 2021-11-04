@@ -48,7 +48,7 @@ int SigmoidCrossEntropyWithLogitsGradCPUKernel::Execute(int task_id) {
   const float zero = 0.0f;
   const float one = 1.0f;
 
-  size_t tensor_len = in_tensors_.at(0)->ElementsNum();
+  size_t tensor_len = in_tensors_.at(0)->ElementsQuantity();
   for (uint64_t i = 0; i < tensor_len; ++i) {
     if (logits[i] >= zero) {
       out[i] = (one / (one + expf(-logits[i])) - labels[i]) * dloss[i];

@@ -35,19 +35,19 @@ void ElTestInit(std::vector<Tensor *> *inputs_, std::vector<Tensor *> *outputs_,
   Tensor *in_t_first = new Tensor(kNumberTypeFloat32, {6, 2}, mindspore::NHWC, lite::Category::CONST_TENSOR);
   in_t_first->MallocData();
   float in_first[] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
-  memcpy(in_t_first->MutableData(), in_first, sizeof(float) * in_t_first->ElementsNum());
+  memcpy(in_t_first->MutableData(), in_first, sizeof(float) * in_t_first->ElementsQuantity());
   inputs_->push_back(in_t_first);
 
   Tensor *in_t_second = new Tensor(kNumberTypeFloat32, {4, 2}, mindspore::NHWC, lite::Category::CONST_TENSOR);
   in_t_second->MallocData();
   float in_second[] = {1.1, 2.2, 3.3, 4.4, 5.5, 6.6, 7.7, 8.8};
-  memcpy(in_t_second->MutableData(), in_second, sizeof(float) * in_t_second->ElementsNum());
+  memcpy(in_t_second->MutableData(), in_second, sizeof(float) * in_t_second->ElementsQuantity());
   inputs_->push_back(in_t_second);
 
   Tensor *ids_t = new Tensor(kNumberTypeFloat32, {2, 3}, mindspore::NHWC, lite::Category::CONST_TENSOR);
   ids_t->MallocData();
   int ids[] = {1, 9, 2, 4, 6, 7};
-  memcpy(ids_t->MutableData(), ids, sizeof(int) * ids_t->ElementsNum());
+  memcpy(ids_t->MutableData(), ids, sizeof(int) * ids_t->ElementsQuantity());
   inputs_->push_back(ids_t);
 
   Tensor *outputs_t = new Tensor(kNumberTypeInt32, {2, 3, 2}, mindspore::NHWC, lite::Category::CONST_TENSOR);
@@ -78,7 +78,7 @@ TEST_F(TestEmbeddingLookupFp32, ElTest) {
   }
   std::cout << std::endl;
   float *out = reinterpret_cast<float *>(outputs_.front()->MutableData());
-  for (int i = 0; i < outputs_.front()->ElementsNum(); ++i) {
+  for (int i = 0; i < outputs_.front()->ElementsQuantity(); ++i) {
     std::cout << out[i] << ' ';
   }
   std::cout << std::endl;

@@ -80,7 +80,7 @@ int QuantDTypeCastFp16CPUKernel::Prepare() {
 
 int QuantDTypeCastFp16CPUKernel::ReSize() {
   auto in_tensor = in_tensors_.front();
-  num_unit_ = static_cast<int>(in_tensor->ElementsNum());
+  num_unit_ = static_cast<int>(in_tensor->ElementsQuantity());
   thread_n_num_ = MSMIN(ms_context_->thread_num_, num_unit_);
   thread_n_stride_ = UP_DIV(num_unit_, thread_n_num_);
   return RET_OK;

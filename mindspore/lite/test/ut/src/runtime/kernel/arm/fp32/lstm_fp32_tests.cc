@@ -103,21 +103,21 @@ void InitLstmForwardCreator(std::vector<lite::Tensor *> *inputs, std::vector<lit
   output->set_shape({lstm_param->seq_len_, lstm_param->batch_, lstm_param->hidden_size_});
   output->set_format(mindspore::NHWC);
   output->MallocData();
-  memset(output->MutableData(), 0, output->ElementsNum() * sizeof(float));
+  memset(output->MutableData(), 0, output->ElementsQuantity() * sizeof(float));
 
   auto *cell_state = new lite::Tensor;
   cell_state->set_data_type(kNumberTypeFloat32);
   cell_state->set_shape({1, lstm_param->batch_, lstm_param->hidden_size_});
   cell_state->set_format(mindspore::NHWC);
   cell_state->MallocData();
-  memset(cell_state->MutableData(), 0, cell_state->ElementsNum() * sizeof(float));
+  memset(cell_state->MutableData(), 0, cell_state->ElementsQuantity() * sizeof(float));
 
   auto *hidden_state = new lite::Tensor;
   hidden_state->set_data_type(kNumberTypeFloat32);
   hidden_state->set_shape({1, lstm_param->batch_, lstm_param->hidden_size_});
   hidden_state->set_format(mindspore::NHWC);
   hidden_state->MallocData();
-  memset(hidden_state->MutableData(), 0, hidden_state->ElementsNum() * sizeof(float));
+  memset(hidden_state->MutableData(), 0, hidden_state->ElementsQuantity() * sizeof(float));
 
   outputs->push_back(output);
   outputs->push_back(cell_state);
@@ -125,13 +125,13 @@ void InitLstmForwardCreator(std::vector<lite::Tensor *> *inputs, std::vector<lit
 }
 
 void CompareResult(lite::Tensor *output, std::vector<float> data) {
-  for (int i = 0; i < output->ElementsNum(); i++) {
+  for (int i = 0; i < output->ElementsQuantity(); i++) {
     std::cout << reinterpret_cast<float *>(output->MutableData())[i] << ", ";
   }
   std::cout << std::endl;
 
-  CommonTest::CompareOutputData(reinterpret_cast<float *>(output->MutableData()), data.data(), output->ElementsNum(),
-                                0.0001);
+  CommonTest::CompareOutputData(reinterpret_cast<float *>(output->MutableData()), data.data(),
+                                output->ElementsQuantity(), 0.0001);
 }
 
 TEST_F(LstmFp32, LstmForwardFp32Accuracy) {
@@ -264,21 +264,21 @@ void InitLstmBackwardCreator(std::vector<lite::Tensor *> *inputs, std::vector<li
   output->set_shape({lstm_param->seq_len_, 2, lstm_param->batch_, lstm_param->hidden_size_});
   output->set_format(mindspore::NHWC);
   output->MallocData();
-  memset(output->MutableData(), 0, output->ElementsNum() * sizeof(float));
+  memset(output->MutableData(), 0, output->ElementsQuantity() * sizeof(float));
 
   auto *cell_state = new lite::Tensor;
   cell_state->set_data_type(kNumberTypeFloat32);
   cell_state->set_shape({2, lstm_param->batch_, lstm_param->hidden_size_});
   cell_state->set_format(mindspore::NHWC);
   cell_state->MallocData();
-  memset(cell_state->MutableData(), 0, cell_state->ElementsNum() * sizeof(float));
+  memset(cell_state->MutableData(), 0, cell_state->ElementsQuantity() * sizeof(float));
 
   auto *hidden_state = new lite::Tensor;
   hidden_state->set_data_type(kNumberTypeFloat32);
   hidden_state->set_shape({2, lstm_param->batch_, lstm_param->hidden_size_});
   hidden_state->set_format(mindspore::NHWC);
   hidden_state->MallocData();
-  memset(hidden_state->MutableData(), 0, hidden_state->ElementsNum() * sizeof(float));
+  memset(hidden_state->MutableData(), 0, hidden_state->ElementsQuantity() * sizeof(float));
 
   outputs->push_back(output);
   outputs->push_back(cell_state);

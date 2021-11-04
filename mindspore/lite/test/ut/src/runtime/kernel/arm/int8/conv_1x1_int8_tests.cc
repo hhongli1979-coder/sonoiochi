@@ -79,7 +79,7 @@ int Conv1x1Int8TestInit1_perchannel(std::vector<lite::Tensor *> *inputs_, std::v
   in_t->MallocData();
   int8_t in[] = {62,  -14, 88, 2,   -35, 43,  83,  -111, 75,  26, 14,  -121,
                  -78, 56,  37, -31, 15,  -75, -10, -115, -71, 74, -65, -15};
-  memcpy(in_t->MutableData(), in, in_t->ElementsNum() * sizeof(int8_t));
+  memcpy(in_t->MutableData(), in, in_t->ElementsQuantity() * sizeof(int8_t));
   inputs_->push_back(in_t);
 
   Tensor *weight_t = new Tensor(kNumberTypeInt8, {3, 1, 1, 4}, mindspore::NHWC, lite::Category::CONST_TENSOR);
@@ -94,7 +94,7 @@ int Conv1x1Int8TestInit1_perchannel(std::vector<lite::Tensor *> *inputs_, std::v
   weight_t->AddQuantParam(*weight_quant_arg2);
   weight_t->AddQuantParam(*weight_quant_arg3);
   int8_t weight[] = {65, 67, 65, 65, 32, 33, 34, 33, -19, -20, -19, -20};
-  memcpy(weight_t->MutableData(), weight, weight_t->ElementsNum() * sizeof(int8_t));
+  memcpy(weight_t->MutableData(), weight, weight_t->ElementsQuantity() * sizeof(int8_t));
   inputs_->push_back(weight_t);
 
   Tensor *out_t = new Tensor(kNumberTypeInt8, {1, 2, 3, 3}, mindspore::NHWC, lite::Category::CONST_TENSOR);
@@ -104,16 +104,16 @@ int Conv1x1Int8TestInit1_perchannel(std::vector<lite::Tensor *> *inputs_, std::v
   out_t->AddQuantParam(*output_quant_arg);
   outputs_->push_back(out_t);
 
-  *correct = reinterpret_cast<int8_t *>(malloc(out_t->ElementsNum() * sizeof(int8_t)));
+  *correct = reinterpret_cast<int8_t *>(malloc(out_t->ElementsQuantity() * sizeof(int8_t)));
   int8_t nchw_co[] = {-83, 34, 100, 10, 113, 55, 3, 16, 63, 6, 93, 20, 5, 6, 42, 35, 28, -24};
-  memcpy(*correct, nchw_co, out_t->ElementsNum() * sizeof(int8_t));
+  memcpy(*correct, nchw_co, out_t->ElementsQuantity() * sizeof(int8_t));
 
   conv_param->kernel_h_ = conv_param->kernel_w_ = 1;
   conv_param->stride_h_ = conv_param->stride_w_ = 1;
   conv_param->dilation_h_ = conv_param->dilation_w_ = 1;
   conv_param->pad_u_ = conv_param->pad_l_ = 0;
   conv_param->act_type_ = ActType_No;
-  return out_t->ElementsNum();
+  return out_t->ElementsQuantity();
 }
 
 TEST_F(TestConv1x1Int8, Conv1x1TestPerChannel) {
@@ -149,7 +149,7 @@ int Conv1x1Int8TestInit1(std::vector<lite::Tensor *> *inputs_, std::vector<lite:
   float in[] = {12.216284, 3.3466918,  15.327419, 5.234958,  0.804376,   9.952188,  14.727955,  -8.080715,
                 13.71383,  8.055829,   6.5845337, -9.25232,  -4.24519,   11.550042, 9.262012,   1.2780352,
                 6.7263746, -3.9301445, 3.764492,  -8.602078, -3.3558068, 13.619035, -2.6694393, 3.2008505};
-  Quantize(in, in_t->ElementsNum(), in_quant_arg->scale, in_quant_arg->zeroPoint,
+  Quantize(in, in_t->ElementsQuantity(), in_quant_arg->scale, in_quant_arg->zeroPoint,
            reinterpret_cast<int8_t *>(in_t->MutableData()));
   inputs_->push_back(in_t);
 
@@ -160,7 +160,7 @@ int Conv1x1Int8TestInit1(std::vector<lite::Tensor *> *inputs_, std::vector<lite:
   weight_t->MallocData();
   float weight[] = {-0.7308652, 0.5257509,  -0.87825793, -1.123181,   -1.2206168, 0.562695,
                     1.5382664,  -0.5020635, 0.8591602,   -0.26410004, 1.1262615,  0.073132955};
-  Quantize(weight, weight_t->ElementsNum(), weight_quant_arg->scale, weight_quant_arg->zeroPoint,
+  Quantize(weight, weight_t->ElementsQuantity(), weight_quant_arg->scale, weight_quant_arg->zeroPoint,
            reinterpret_cast<int8_t *>(weight_t->MutableData()));
   inputs_->push_back(weight_t);
 
@@ -171,18 +171,18 @@ int Conv1x1Int8TestInit1(std::vector<lite::Tensor *> *inputs_, std::vector<lite:
   out_t->AddQuantParam(*output_quant_arg);
   outputs_->push_back(out_t);
 
-  *correct = reinterpret_cast<int8_t *>(malloc(out_t->ElementsNum() * sizeof(int8_t)));
+  *correct = reinterpret_cast<int8_t *>(malloc(out_t->ElementsQuantity() * sizeof(int8_t)));
   float nchw_co[] = {-26.51016327, 7.92113757, 27.25741343, 0.785643655,  31.3307619, 14.05927672,
                      -1.178490666, 2.5676252,  16.39408946, -0.394793726, 25.2866881, 3.827249175,
                      -0.626854507, -0.3122176, 10.42769169, 8.362184085,  6.04617807, -9.252362384};
-  Quantize(nchw_co, out_t->ElementsNum(), output_quant_arg->scale, output_quant_arg->zeroPoint, *correct);
+  Quantize(nchw_co, out_t->ElementsQuantity(), output_quant_arg->scale, output_quant_arg->zeroPoint, *correct);
 
   conv_param->kernel_h_ = conv_param->kernel_w_ = 1;
   conv_param->stride_h_ = conv_param->stride_w_ = 1;
   conv_param->dilation_h_ = conv_param->dilation_w_ = 1;
   conv_param->pad_u_ = conv_param->pad_l_ = 0;
   conv_param->act_type_ = ActType_No;
-  return out_t->ElementsNum();
+  return out_t->ElementsQuantity();
 }
 
 TEST_F(TestConv1x1Int8, Conv1x1Int8Test1) {
@@ -248,7 +248,7 @@ int Conv1x1Int8TestInit2(std::vector<lite::Tensor *> *inputs_, std::vector<lite:
   out_t->AddQuantParam(*output_quant_arg);
   outputs_->push_back(out_t);
 
-  *correct = reinterpret_cast<int8_t *>(malloc(out_t->ElementsNum() * sizeof(int8_t)));
+  *correct = reinterpret_cast<int8_t *>(malloc(out_t->ElementsQuantity() * sizeof(int8_t)));
   std::string output_path = "./output";
   auto output = mindspore::lite::ReadFile(output_path.c_str(), &buffer_size);
   memcpy(*correct, output, buffer_size);
@@ -259,7 +259,7 @@ int Conv1x1Int8TestInit2(std::vector<lite::Tensor *> *inputs_, std::vector<lite:
   conv_param->dilation_h_ = conv_param->dilation_w_ = 1;
   conv_param->pad_u_ = conv_param->pad_l_ = 0;
   conv_param->act_type_ = ActType_No;
-  return out_t->ElementsNum();
+  return out_t->ElementsQuantity();
 }
 
 TEST_F(TestConv1x1Int8, Conv1x1Int8Test2) {

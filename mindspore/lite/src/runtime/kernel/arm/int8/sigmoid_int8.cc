@@ -64,7 +64,7 @@ int SigmoidInt8CPUKernel::DoActivation(int task_id) {
   MS_ASSERT(input_addr);
   auto output_addr = reinterpret_cast<int8_t *>(out_tensors_.at(0)->MutableData());
   MS_ASSERT(output_addr);
-  auto length = in_tensors_.at(0)->ElementsNum();
+  auto length = in_tensors_.at(0)->ElementsQuantity();
   int stride = UP_DIV(length, op_parameter_->thread_num_);
   int count = MSMIN(stride, length - stride * task_id);
 

@@ -56,7 +56,7 @@ int ReshapeInt8CPUKernel::Run() {
   input_data_ = static_cast<int8_t *>(in_tensors_.at(kInputIndex)->MutableData());
   output_data_ = static_cast<int8_t *>(out_tensors_.at(kOutputIndex)->MutableData());
 
-  elements_num_ = in_tensors_.at(kInputIndex)->ElementsNum();
+  elements_num_ = in_tensors_.at(kInputIndex)->ElementsQuantity();
   count_unit_ = op_parameter_->thread_num_ > 1 ? UP_DIV(elements_num_, op_parameter_->thread_num_) : elements_num_;
 
   auto ret = ParallelLaunch(this->ms_context_, ReshapeInt8Run, this, op_parameter_->thread_num_);

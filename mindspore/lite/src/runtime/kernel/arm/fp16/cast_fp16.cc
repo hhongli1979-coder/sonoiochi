@@ -50,7 +50,7 @@ int CastFp16CPUKernel::ReSize() {
   CHECK_LESS_RETURN(in_tensors_.size(), 1);
   auto in_tensor = in_tensors_.at(0);
   CHECK_NULL_RETURN(in_tensor);
-  data_num_ = in_tensor->ElementsNum();
+  data_num_ = in_tensor->ElementsQuantity();
   if (data_num_ == 0) {
     return RET_OK;
   }

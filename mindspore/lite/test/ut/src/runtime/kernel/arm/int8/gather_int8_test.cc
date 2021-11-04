@@ -87,11 +87,11 @@ TEST_F(TestGatherInt8, GatherTest) {
   EXPECT_EQ(0, ret);
 
   printf("==================output data=================\n");
-  for (int i = 0; i < output0_tensor.ElementsNum(); i++) {
+  for (int i = 0; i < output0_tensor.ElementsQuantity(); i++) {
     printf("%d, ", output[i]);
   }
   std::cout << std::endl;
-  ASSERT_EQ(0, CompareOutputData(output.data(), corr_out.data(), output0_tensor.ElementsNum(), 0.001));
+  ASSERT_EQ(0, CompareOutputData(output.data(), corr_out.data(), output0_tensor.ElementsQuantity(), 0.001));
 
   input0_tensor.set_data(nullptr);
   input1_tensor.set_data(nullptr);

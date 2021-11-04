@@ -49,7 +49,7 @@ int LossMonitor::EpochEnd(const session::TrainLoopCallBackData &cb_data) {
 void LossMonitor::StepEnd(const session::TrainLoopCallBackData &cb_data) {
   auto outputs = cb_data.session_->GetOutputs();
   for (auto it = outputs.begin(); it != outputs.end(); ++it) {
-    if (it->second->ElementsNum() == 1) {
+    if (it->second->ElementsQuantity() == 1) {
       auto loss = reinterpret_cast<float *>(it->second->MutableData());
       losses_.at(cb_data.epoch_).second += loss[0];
       if ((cb_data.step_ + 1) % print_every_n_ == 0)

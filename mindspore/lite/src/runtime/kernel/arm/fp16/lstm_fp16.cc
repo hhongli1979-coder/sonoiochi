@@ -164,7 +164,7 @@ int LstmFp16CPUKernel::InitStateWeightBias() {
     }
   } else {
     if (weight_h->data_type() == kNumberTypeFloat32) {
-      Float32ToFloat16(reinterpret_cast<float *>(weight_h_data), weight_h_ptr_, weight_h->ElementsNum());
+      Float32ToFloat16(reinterpret_cast<float *>(weight_h_data), weight_h_ptr_, weight_h->ElementsQuantity());
     } else if (weight_h->data_type() == kNumberTypeFloat16) {
       memcpy(weight_h_ptr_, reinterpret_cast<float16_t *>(weight_h_data), weight_h->Size());
     } else {
@@ -307,10 +307,10 @@ int LstmFp16CPUKernel::Run() {
 
   auto output_hidden_state = out_tensors_[1];
   CHECK_NULL_RETURN(output_hidden_state->data());
-  memcpy(output_hidden_state->data(), hidden_state->data(), hidden_state->ElementsNum() * sizeof(float16_t));
+  memcpy(output_hidden_state->data(), hidden_state->data(), hidden_state->ElementsQuantity() * sizeof(float16_t));
   auto output_cell_state = out_tensors_[2];
   CHECK_NULL_RETURN(output_cell_state->data());
-  memcpy(output_cell_state->data(), cell_state->data(), cell_state->ElementsNum() * sizeof(float16_t));
+  memcpy(output_cell_state->data(), cell_state->data(), cell_state->ElementsQuantity() * sizeof(float16_t));
 
   auto ret = MallocRunBuffer();
   if (ret != RET_OK) {

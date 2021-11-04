@@ -61,7 +61,7 @@ int LshProjectionCPUKernel::Run() {
   CHECK_NULL_RETURN(output_);
 
   param_->hash_buff_size_ = sizeof(float) + sizeof(int32_t);
-  param_->feature_num_ = input1_tensor->ElementsNum();
+  param_->feature_num_ = input1_tensor->ElementsQuantity();
   param_->hash_shape_[0] = input0_tensor->DimensionSize(0);
   param_->hash_shape_[1] = input0_tensor->DimensionSize(1);
   param_->thread_stride_ = op_parameter_->thread_num_ > 1 ? UP_DIV(param_->hash_shape_[0], op_parameter_->thread_num_)
