@@ -27,7 +27,6 @@
 #include "thread/threadpool.h"
 
 namespace mindspore {
-
 enum Arch {
   UnKnown_Arch = 0,
   Cortex_A5,
