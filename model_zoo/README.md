@@ -4,7 +4,7 @@
 
 **Modelzoo has been moved to the new repository [models](https://gitee.com/mindspore/models)**.
 
-For more detail about separation of model_zoo, you could refer to the following issues:
+For more detail about separation of model_zoo, you could refer to the following issuesxnoijsa:
 
 - https://gitee.com/mindspore/mindspore/issues/I49LM0
 - https://gitee.com/mindspore/mindspore/issues/I3TZ87
