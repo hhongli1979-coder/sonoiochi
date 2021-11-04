@@ -1790,6 +1790,9 @@ class Tensor(Tensor_):
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
+        
+        See also:
+            :func:`mindspore.Tensor.var`, func:`mindspore.Tensor.sum`.
 
         Examples:
             >>> import numpy as np
