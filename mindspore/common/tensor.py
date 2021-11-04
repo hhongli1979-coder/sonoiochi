@@ -116,6 +116,12 @@ class Tensor(Tensor_):
         self.init = init
         self.init_finished = True
 
+        # if cur Tensor is a index value of another Tensor,
+        # parent_tensor_ set to another Tensor
+        # index_of_parent_ will set to the index
+        self.parent_tensor_ = None
+        self.index_of_parent_ = None
+
     def __deepcopy__(self, memodict):
         new_obj = Tensor(self)
         new_obj.init = self.init
@@ -246,11 +252,16 @@ class Tensor(Tensor_):
 
     def __getitem__(self, index):
         out = tensor_operator_registry.get('__getitem__')(self, index)
+        if out is not self:
+            out.parent_tensor_ = self
+            out.index_of_parent_ = index
         return out
 
     def __setitem__(self, index, value):
         out = tensor_operator_registry.get('__setitem__')(self, index, value)
         self.assign_value(out)
+        if self.parent_tensor_ is not None and self.index_of_parent_ is not None:
+            self.parent_tensor_.__setitem__(self.index_of_parent_, self)
         return self
 
     def __gt__(self, other):
@@ -339,6 +350,14 @@ class Tensor(Tensor_):
 
         Returns:
             Tensor, has the same data type as input array.
+
+        Examples:
+            >>> import numpy as np
+            >>> from mindspore import Tensor
+            >>> x = np.array([1, 2])
+            >>> output = Tensor.from_numpy(x)
+            >>> print(output)
+            [1 2]
         """
         return Tensor(Tensor_.from_numpy(array))
 
@@ -349,7 +368,7 @@ class Tensor(Tensor_):
 
     def item(self, index=None):
         """
-        Getitem from the Tensor with the index.
+        Get item from the Tensor with the index.
 
         Note:
             Tensor.item returns a Tensor scalar instead of a Python scalar.
@@ -361,7 +380,7 @@ class Tensor(Tensor_):
             A Tensor scalar, dtype is the same with the original Tensor.
 
         Raises:
-            ValueError: If the length of the `index` is not euqal to self.ndim.
+            ValueError: If the length of the `index` is not equal to self.ndim.
 
         Supported Platforms:
             ``Ascend`` ``GPU``
@@ -380,7 +399,7 @@ class Tensor(Tensor_):
 
     def itemset(self, *args):
         r"""
-        Insert scalar into a tensor (scalar is cast to tensor’s dtype, if possible).
+        Insert scalar into a tensor (scalar is cast to tensor's dtype, if possible).
 
         There must be at least 1 argument, and define the last argument as item.
         Then, tensor.itemset(\*args) is equivalent to :math:`tensor[args] = item`.
@@ -397,7 +416,7 @@ class Tensor(Tensor_):
             A new Tensor, with value set by :math:`tensor[args] = item`.
 
         Raises:
-            ValueError: If the length of the first argument is not euqal to self.ndim.
+            ValueError: If the length of the first argument is not equal to self.ndim.
             IndexError: If only one argument is provided, and the original Tensor is not scalar.
 
         Supported Platforms:
@@ -416,7 +435,20 @@ class Tensor(Tensor_):
         return output
 
     def asnumpy(self):
-        """Convert tensor to numpy array."""
+        """
+        Convert tensor to numpy array.
+
+        Returns:
+            numpy.array.
+
+        Examples:
+            >>> from mindspore import Tensor
+            >>> from mindspore import dtype as mstype
+            >>> x = Tensor([1, 2, 3], dtype=mstype.float32)
+            >>> output = x.asnumpy()
+            >>> print(output)
+            [1. 2. 3.]
+        """
         self._init_check()
         PynativeExecutor_.get_instance().execute_all_task()
         return Tensor_.asnumpy(self)
@@ -508,11 +540,22 @@ class Tensor(Tensor_):
         Expand the dimension of target tensor to the dimension of input tensor.
 
         Args:
-            x (Tensor): The input tensor. The shape of input tensor must obey
+            x (Tensor): The input tensor. The shape of the input tensor must obey
                 the broadcasting rule.
 
         Returns:
             Tensor, has the same dimension as input tensor.
+
+        Examples:
+            >>> import numpy as np
+            >>> from mindspore import Tensor
+            >>> from mindspore import dtype as mstype
+            >>> x = Tensor([1, 2, 3], dtype=mstype.float32)
+            >>> y = Tensor(np.ones((2, 3)), dtype=mstype.float32)
+            >>> output = x.expand_as(y)
+            >>> print(output)
+            [[1. 2. 3.]
+            [1. 2. 3.]]
         """
         self._init_check()
         return tensor_operator_registry.get('broadcast_to')(x.shape)(self)
@@ -569,7 +612,7 @@ class Tensor(Tensor_):
         r"""
         Return a view of the tensor with axes transposed.
 
-        - For a 1-D tensor this has no effect, as a transposed vector is simply the same vector.
+        - For a 1-D tensor, this has no effect, as a transposed vector is simply the same vector.
         - For a 2-D tensor, this is a standard matrix transpose.
         - For an n-D tensor, if axes are given, their order indicates how the axes are permuted.
 
@@ -588,7 +631,7 @@ class Tensor(Tensor_):
 
         Raises:
             TypeError: If input arguments have types not specified above.
-            ValueError: If the number of `axes` is not euqal to a.ndim.
+            ValueError: If the number of `axes` is not equal to a.ndim.
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
@@ -817,7 +860,7 @@ class Tensor(Tensor_):
 
         Args:
             axis (int, optional): By default, the index is into
-                the flattened tensor, otherwise along the specified axis.
+                the flattened tensor, otherwise along the specified axis. Default: None.
 
         Returns:
             Tensor, indices into the input tensor. It has the same
@@ -851,7 +894,7 @@ class Tensor(Tensor_):
 
         Args:
             axis (int, optional): By default, the index is into
-                the flattened tensor, otherwise along the specified axis.
+                the flattened tensor, otherwise along the specified axis. Default: None.
 
         Returns:
             Tensor, indices into the input tensor. It has the same
@@ -1093,7 +1136,7 @@ class Tensor(Tensor_):
 
     def ptp(self, axis=None, keepdims=False):
         """
-        The name of the function comes from the acronym for ‘peak to peak’.
+        The name of the function comes from the acronym for "peak to peak".
 
         Note:
             Numpy arguments `dtype` and `out` are not supported.
@@ -1145,16 +1188,16 @@ class Tensor(Tensor_):
 
         Args:
             xmin (Tensor, scalar, None): Minimum value. If None, clipping is not performed
-                on lower interval edge. Not more than one of `xmin` and `xmax` may be None.
+                on the lower interval edge. Not more than one of `xmin` and `xmax` may be None.
             xmax (Tensor, scalar, None): Maximum value. If None, clipping is not performed
-                on upper interval edge. Not more than one of `xmin` and `xmax` may be None.
+                on the upper interval edge. Not more than one of `xmin` and `xmax` may be None.
                 If `xmin` or `xmax` are tensors, then the three tensors will be broadcasted
                 to match their shapes.
             dtype (:class:`mindspore.dtype`, optional): Overrides the dtype of the
                 output Tensor. Default is None.
 
         Returns:
-            Tensor, a tensor with the elements of input tensor, but where values
+            Tensor, a tensor with the elements of the input tensor, but where values
             < `xmin` are replaced with `xmin`, and those > `xmax` with `xmax`.
 
         Raises:
@@ -1234,7 +1277,7 @@ class Tensor(Tensor_):
             arr = np.ndarray(shape, dtype=mstype.dtype_to_nptype(self.dtype))
         except ValueError:
             msg = "Error shape={}".format(shape)
-            logger.error(msg)
+            logger.critical(msg)
             raise ValueError(msg)
 
         class seed_context:
@@ -1477,22 +1520,22 @@ class Tensor(Tensor_):
             indices (Tensor): The indices with shape `(Nj...)` of the values to extract.
             axis (int, optional): The axis over which to select values. By default,
                 the flattened input array is used. Default: `None`.
-            mode (‘raise’, ‘wrap’, ‘clip’, optional):
+            mode ('raise', 'wrap', 'clip', optional):
 
                 - edge: Pads with the edge values of `arr`.
                 - raise: Raises an error;
                 - wrap: Wraps around;
-                - clip: Clips to the range. `clip` mode means that all indices that are
+                - clip: Clips to the range. 'clip' mode means that all indices that are
                   too large are replaced by the index that addresses the last element
                   along that axis. Note that this disables indexing with negative numbers.
 
-                Default: `clip`.
+                Default: 'clip'.
 
         Returns:
             Tensor, the indexed result.
 
         Raises:
-            ValueError: if `axis` is out of range, or `mode` has values other than (‘raise’, ‘wrap’, ‘clip’)
+            ValueError: if `axis` is out of range, or `mode` has values other than ('raise', 'wrap', 'clip')
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
@@ -1542,15 +1585,15 @@ class Tensor(Tensor_):
             choices (Union[tuple, list, Tensor]): Choice arrays. `a` and all of the `choices` must
                 be broadcasted to the same shape. If `choices` is itself an array, then
                 its outermost dimension (i.e., the one corresponding to ``choices.shape[0]``)
-                is taken as defining the “sequence”.
-            mode (‘raise’, ‘wrap’, ‘clip’, optional): Specifies how indices outside
+                is taken as defining the "sequence".
+            mode ('raise', 'wrap', 'clip', optional): Specifies how indices outside
                 ``[0, n-1]`` will be treated:
 
-                ‘raise’ – raise an error (default);
+                'raise' – raise an error (default);
 
-                ‘wrap’ – wrap around;
+                'wrap' – wrap around;
 
-                ‘clip’ – clip to the range. ‘clip’ mode means that all indices that are
+                'clip' – clip to the range. 'clip' mode means that all indices that are
                 too large are replaced by the index that addresses the last element
                 along that axis. Note that this disables indexing with negative numbers.
 
@@ -1615,10 +1658,10 @@ class Tensor(Tensor_):
 
         Args:
             v (Union[int, float, bool, list, tuple, Tensor]): Values to insert into `a`.
-            side ('left', 'right', optional): If ‘left’, the index of the first suitable
-                location found is given. If ‘right’, return the last such index. If there is
+            side ('left', 'right', optional): If 'left', the index of the first suitable
+                location found is given. If 'right', return the last such index. If there is
                 no suitable index, return either 0 or N (where N is the length of `a`).
-                Default: `left`.
+                Default: 'left'.
             sorter (Union[int, float, bool, list, tuple, Tensor]): 1-D optional array of
                 integer indices that sort array `a` into ascending order. They are typically
                 the result of argsort.
@@ -1769,22 +1812,22 @@ class Tensor(Tensor_):
 
         Args:
             axis (Union[None, int, tuple(int)]): Axis or axes along which a sum is performed. Default: None.
-                If None, sum all of the elements of the input array.
+                If None, sum all the elements of the input array.
                 If the axis is negative, it counts from the last to the first axis.
-                If the axis is a tuple of ints, a sum is performed on all of the axes specified in the tuple
+                If the axis is a tuple of ints, a sum is performed on all the axes specified in the tuple
                 instead of a single axis or all the axes as before.
             dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
                 output Tensor.
             keepdims (bool): If this is set to True, the axes which are reduced are left in the result as
                 dimensions with size one. With this option, the result will broadcast correctly against the input array.
                 If the default value is passed, then keepdims will not be passed through to the sum method of
-                sub-classes of ndarray, however any non-default value will be. If the sub-class’ method does not
+                sub-classes of ndarray, however any non-default value will be. If the sub-class method does not
                 implement keepdims any exceptions will be raised. Default: `False`.
             initial (scalar): Starting value for the sum. Default: `None`.
 
         Returns:
             Tensor. A tensor with the same shape as input, with the specified axis removed.
-            If input tensor is a 0-d array, or if the axis is None, a scalar is returned.
+            If the input tensor is a 0-d array, or if the axis is None, a scalar is returned.
 
         Raises:
             TypeError: If input is not array_like, or `axis` is not int or tuple of ints,

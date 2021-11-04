@@ -56,10 +56,10 @@ bool FuseBias(const lite::DataInfo &add_bias, const lite::DataInfo &conv_bias, s
                add_bias.data_.size()) != EOK) {
     return false;
   }
-  fusion_bias->resize(out_channel, 0);
+  fusion_bias->resize(static_cast<size_t>(out_channel), 0);
   if (!conv_bias.data_.empty()) {
     if (conv_bias.data_type_ != TypeId::kNumberTypeFloat32 && conv_bias.data_type_ != TypeId::kNumberTypeFloat &&
-        conv_bias.data_.size() != out_channel * sizeof(float)) {
+        conv_bias.data_.size() != static_cast<size_t>(out_channel) * sizeof(float)) {
       return false;
     }
     if (memcpy_s(fusion_bias->data(), fusion_bias->size() * sizeof(float), conv_bias.data_.data(),
@@ -116,7 +116,7 @@ bool ConvBiasaddFusion::CheckCanFusion(const FuncGraphPtr &func_graph, const Anf
   }
   if (conv_cnode->size() == kInputSizeFour) {
     auto conv_bias = conv_cnode->input(kInputIndexThree);
-    if (conv_bias->isa<CNode>() || (conv_bias->isa<Parameter>() && !conv_bias->cast<ParameterPtr>()->has_default())) {
+    if (conv_bias == nullptr || conv_bias->isa<CNode>() || !IsParamNode(conv_bias)) {
       return false;
     }
   }
@@ -194,6 +194,7 @@ int ConvBiasaddFusion::DoFuison(const FuncGraphPtr &func_graph, const AnfNodePtr
   }
   auto conv_new_bias =
     AddNewBiasNode(fusion_data.data(), func_graph, out_channel, static_cast<TypeId>(add_bias_info.data_type_));
+  MS_CHECK_TRUE_RET(conv_new_bias != nullptr, lite::RET_NULL_PTR);
   conv_new_bias->set_name(conv_cnode->fullname_with_scope() + "_bias");
   auto manager = func_graph->manager();
   MS_ASSERT(manager != nullptr);

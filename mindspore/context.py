@@ -62,7 +62,7 @@ def _make_directory(path):
             os.makedirs(path)
             real_path = path
         except PermissionError as e:
-            logger.error(f"No write permission on the directory `{path}`, error = {e}")
+            logger.critical(f"No write permission on the directory `{path}`, error = {e}")
             raise ValueError(f"No write permission on the directory `{path}`.")
     return real_path
 
@@ -629,8 +629,8 @@ def set_context(**kwargs):
 
             configure RDR:
 
-            - enable: controls whether the RDR is enabled to collects the key data during training and
-              saves key data in the fault scenario. When set to true, the RDR will be turned on.
+            - enable: controls whether the RDR is enabled to collect the key data during training and
+              save key data in the fault scenario. When set to true, the RDR will be turned on.
               When set to false, the RDR will be turned off.
             - path: sets the path where RDR saves data. The current path must be absolute.
 
@@ -848,12 +848,19 @@ def set_ps_context(**kwargs):
         These environment variables are listed below:
 
         MS_SERVER_NUM: Server number
+
         MS_WORKER_NUM: Worker number
+
         MS_SCHED_HOST: Scheduler IP address
+
         MS_SCHED_PORT: Scheduler port
+
         MS_ROLE: The role of this process:
+
         MS_SCHED: represents the scheduler,
+
         MS_WORKER: represents the worker,
+
         MS_PSERVER: represents the Server
 
     Args:

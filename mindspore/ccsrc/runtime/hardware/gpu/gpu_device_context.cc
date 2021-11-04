@@ -30,6 +30,9 @@
 #include "backend/kernel_compiler/common_utils.h"
 #include "runtime/device/gpu/gpu_common.h"
 #include "runtime/hardware/gpu/optimizer.h"
+#ifdef ENABLE_MPI
+#include "runtime/hardware/gpu/nvidia_collective_comm_lib.h"
+#endif
 #include "common/trans.h"
 #include "utils/context/graph_kernel_flags.h"
 #include "runtime/device/gpu/gpu_bucket.h"
@@ -79,6 +82,7 @@ void GPUDeviceContext::Initialize() {
     ms_context->set_param<uint32_t>(MS_CTX_DEVICE_ID, device_context_key_.device_id_);
   }
 
+  MS_LOG(INFO) << "Set GPU device id index " << device_context_key_.device_id_;
   // Set device id and initialize device resource.
   if (!InitDevice()) {
     MS_LOG(EXCEPTION) << "GPU InitDevice failed.";
@@ -91,10 +95,12 @@ void GPUDeviceContext::Initialize() {
 
   // Initialize NCCL.
   if (collective_inited && collective_handle_ != nullptr) {
+    MS_LOG(INFO) << "Start initializing NCCL communicator for device " << device_context_key_.device_id_;
     auto init_nccl_comm_funcptr =
       reinterpret_cast<InitNCCLComm>(dlsym(const_cast<void *>(collective_handle_), "InitNCCLComm"));
     MS_EXCEPTION_IF_NULL(init_nccl_comm_funcptr);
     (*init_nccl_comm_funcptr)();
+    MS_LOG(INFO) << "End initializing NCCL communicator.";
   }
 
 #ifndef ENABLE_SECURITY
@@ -102,7 +108,7 @@ void GPUDeviceContext::Initialize() {
   auto rank_id = GetRankID();
   auto &json_parser = DumpJsonParser::GetInstance();
   json_parser.Parse();
-  json_parser.CopyJsonToDir(rank_id);
+  json_parser.CopyDumpJsonToDir(rank_id);
   json_parser.CopyMSCfgJsonToDir(rank_id);
 #endif
   initialized_ = true;
@@ -165,6 +171,10 @@ void GPUDeviceContext::Destroy() {
 
 bool GPUDeviceContext::AllocateMemory(DeviceAddress *const &address, size_t size) const {
   MS_EXCEPTION_IF_NULL(address);
+  if (address->DeviceType() != DeviceAddressType::kGPU) {
+    MS_LOG(EXCEPTION) << "The device address type is wrong: " << address->DeviceType();
+  }
+
   if (!BindDeviceToCurrentThread()) {
     return false;
   }
@@ -181,6 +191,10 @@ bool GPUDeviceContext::AllocateMemory(DeviceAddress *const &address, size_t size
 void GPUDeviceContext::FreeMemory(DeviceAddress *const &address) const {
   MS_EXCEPTION_IF_NULL(address);
   MS_EXCEPTION_IF_NULL(address->ptr_);
+  if (address->DeviceType() != DeviceAddressType::kGPU) {
+    MS_LOG(EXCEPTION) << "The device address type is wrong: " << address->DeviceType();
+  }
+
   if (!address->from_mem_pool()) {
     return;
   }
@@ -198,7 +212,8 @@ bool GPUDeviceContext::AllocateContinuousMemory(const std::vector<DeviceAddressP
 
 DeviceAddressPtr GPUDeviceContext::CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format,
                                                        TypeId type_id) const {
-  return std::make_shared<GPUDeviceAddress>(device_ptr, device_size, format, type_id);
+  return std::make_shared<GPUDeviceAddress>(device_ptr, device_size, format, type_id, device_context_key_.device_name_,
+                                            device_context_key_.device_id_);
 }
 
 void GPUDeviceContext::OptimizeGraph(const KernelGraphPtr &graph) const {
@@ -510,6 +525,16 @@ std::shared_ptr<Bucket> GPUDeviceContext::CreateBucket(uint32_t bucket_id, uint3
 
   bucket->Init({streams_[0]}, {streams_[1]});
   return bucket;
+}
+
+bool GPUDeviceContext::InitCollectiveCommLib() {
+#ifdef ENABLE_MPI
+  collective_comm_lib_ = &NvidiaCollectiveCommLib::GetInstance();
+  collective_comm_lib_->Initialize();
+  return true;
+#else
+  return false;
+#endif
 }
 
 bool GPUDeviceContext::BindDeviceToCurrentThread() const {

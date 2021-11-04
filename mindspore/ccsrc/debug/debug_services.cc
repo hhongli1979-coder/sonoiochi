@@ -85,7 +85,7 @@ void DebugServices::RemoveWatchpoint(unsigned int id) {
 }
 
 std::unique_ptr<ITensorSummary> GetSummaryPtr(const std::shared_ptr<TensorData> &tensor,
-                                              void *const previous_tensor_ptr, uint32_t num_elements,
+                                              const void *const previous_tensor_ptr, uint32_t num_elements,
                                               uint32_t prev_num_elements, int tensor_dtype) {
   MS_EXCEPTION_IF_NULL(tensor);
   switch (tensor_dtype) {
@@ -171,10 +171,10 @@ DebugServices::TensorStat DebugServices::GetTensorStatistics(const std::shared_p
   return tensor_stat_data;
 }
 #ifdef OFFLINE_DBG_MODE
-void *DebugServices::GetPrevTensor(const std::shared_ptr<TensorData> &tensor, bool previous_iter_tensor_needed,
-                                   uint32_t *prev_num_elements) {
+const void *DebugServices::GetPrevTensor(const std::shared_ptr<TensorData> &tensor, bool previous_iter_tensor_needed,
+                                         uint32_t *prev_num_elements) {
   MS_EXCEPTION_IF_NULL(tensor);
-  void *previous_tensor_ptr = nullptr;
+  const void *previous_tensor_ptr = nullptr;
   std::shared_ptr<TensorData> tensor_prev;
   if (previous_iter_tensor_needed && tensor->GetIteration() >= 1) {
     // read data in offline mode
@@ -371,7 +371,7 @@ void DebugServices::CheckWatchpointsForTensor(
     int tensor_dtype = tensor->GetType();
     uint32_t num_elements = tensor->GetNumElements();
     uint32_t prev_num_elements = 0;
-    void *previous_tensor_ptr = nullptr;
+    const void *previous_tensor_ptr = nullptr;
 #ifdef OFFLINE_DBG_MODE
     previous_tensor_ptr = GetPrevTensor(tensor, previous_iter_tensor_needed, &prev_num_elements);
 #else
@@ -567,7 +567,10 @@ void DebugServices::ReadTensorFromNpy(const std::string &tensor_name, const std:
     MS_LOG(ERROR) << "Failed to open file (In ReadTensorFromNpy) " << file_path << " Errno:" << errno;
     const int kMaxFilenameLength = 128;
     char err_info[kMaxFilenameLength];
-    MS_LOG(ERROR) << " ErrInfo:" << strerror_r(errno, err_info, sizeof(err_info));
+    auto ret = strerror_r(errno, err_info, sizeof(err_info));
+    if (ret != nullptr) {
+      MS_LOG(ERROR) << " ErrInfo:" << ret;
+    }
     return;
   }
   const int substr_len = 2;
@@ -611,6 +614,9 @@ void DebugServices::ReadTensorFromNpy(const std::string &tensor_name, const std:
   std::size_t word_size = std::stoul(std::string(1, (*tensor_type)[1]));
   std::size_t data_len = std::accumulate(shape->begin(), shape->end(), 1, std::multiplies<uint64_t>());
   std::size_t data_size = data_len * word_size;
+  if (!data_size) {
+    return;
+  }
   // Check memory available before loading tensor into host.
   bool has_enough_memory = true;
   if (tensor_loader_->EnableMemoryControl()) {
@@ -880,7 +886,7 @@ void DebugServices::AddToTensorData(const std::string &backend_name, const std::
   tensor_data->SetDeviceId(device_id);
   tensor_data->SetRootGraphId(root_graph_id);
   tensor_data->SetIsOutput(is_output);
-  if (data_size) {
+  if (buffer != nullptr) {
     tensor_data->SetDataPtr(buffer->data());
   } else {
     tensor_data->SetDataPtr(nullptr);
@@ -930,8 +936,11 @@ std::string GetTimeStampStr(std::string file_path) {
   size_t third_dot = file_name.rfind(".", second_dot - 1);
   size_t fourth_dot = file_name.rfind(".", third_dot - 1);
   size_t fifth_dot = file_name.rfind(".", fourth_dot - 1);
-  std::string time_stamp = file_name.substr(fifth_dot + 1, fourth_dot - fifth_dot - 1);
-  return time_stamp;
+  if (fourth_dot != std::string::npos && fifth_dot != std::string::npos && fourth_dot > fifth_dot) {
+    std::string time_stamp = file_name.substr(fifth_dot + 1, fourth_dot - fifth_dot - 1);
+    return time_stamp;
+  }
+  return "";
 }
 
 void DebugServices::ReadDumpedTensor(std::vector<std::string> backend_name, std::vector<size_t> slot,
@@ -968,15 +977,36 @@ void DebugServices::ReadDumpedTensor(std::vector<std::string> backend_name, std:
   }
 }
 
+void DebugServices::ReadFileAndAddToTensor(const bool found, const std::vector<std::string> &matched_paths,
+                                           const std::string &backend_name, const unsigned int device_id,
+                                           const unsigned int root_graph_id, const bool &is_output, size_t slot,
+                                           bool *no_mem_to_read, unsigned int iteration,
+                                           std::vector<std::shared_ptr<TensorData>> *result_list) {
+  std::string time_stamp = "";
+  std::string type_name = "";
+  uint64_t data_size = 0;
+  std::vector<int64_t> shape;
+  std::vector<char> *buffer = nullptr;
+  if (found) {
+    std::string result_path = GetNewestFilePath(matched_paths);
+    time_stamp = GetTimeStampStr(result_path);
+    std::string key_name_in_cache = backend_name + ":" + std::to_string(device_id) + ":" +
+                                    std::to_string(root_graph_id) + ":" + std::to_string(is_output) + ":" +
+                                    std::to_string(slot);
+    ReadTensorFromNpy(key_name_in_cache, result_path, &type_name, &data_size, &shape, &buffer, no_mem_to_read);
+    AddToTensorData(backend_name, time_stamp, slot, iteration, device_id, root_graph_id, is_output, data_size,
+                    type_name, shape, buffer, result_list);
+  } else {
+    AddToTensorData(backend_name, time_stamp, slot, iteration, device_id, root_graph_id, is_output, 0, type_name, shape,
+                    buffer, result_list);
+    MS_LOG(INFO) << "Target tensor has not been found.";
+  }
+}
+
 void DebugServices::ReadDumpedTensorSync(const std::string &prefix_dump_file_name, const std::string &specific_dump_dir,
-                                         const std::string &backend_name, size_t slot, unsigned int device_id,
+                                         const std::string &backend_name, size_t slot, const unsigned int device_id,
                                          unsigned int iteration, unsigned int root_graph_id, const bool &is_output,
                                          std::vector<std::shared_ptr<TensorData>> *result_list, bool *no_mem_to_read) {
-  std::vector<char> *buffer = nullptr;
-  std::string type_name = "";
-  std::vector<int64_t> shape;
-  uint64_t data_size = 0;
-  std::string time_stamp;
   std::string abspath = RealPath(specific_dump_dir);
   DIR *d = opendir(abspath.c_str());
   bool found_file = false;
@@ -1003,22 +1033,8 @@ void DebugServices::ReadDumpedTensorSync(const std::string &prefix_dump_file_nam
     }
     (void)closedir(d);
   }
-
-  if (found_file) {
-    shape.clear();
-    std::string result_path = GetNewestFilePath(matched_paths);
-    time_stamp = GetTimeStampStr(result_path);
-    std::string key_name_in_cache = backend_name + ":" + std::to_string(device_id) + ":" +
-                                    std::to_string(root_graph_id) + ":" + std::to_string(is_output) + ":" +
-                                    std::to_string(slot);
-    ReadTensorFromNpy(key_name_in_cache, result_path, &type_name, &data_size, &shape, &buffer, no_mem_to_read);
-    AddToTensorData(backend_name, time_stamp, slot, iteration, device_id, root_graph_id, is_output, data_size,
-                    type_name, shape, buffer, result_list);
-  } else {
-    AddToTensorData(backend_name, time_stamp, slot, iteration, device_id, root_graph_id, is_output, 0, type_name, shape,
-                    buffer, result_list);
-    MS_LOG(INFO) << "Target tensor has not been found.";
-  }
+  ReadFileAndAddToTensor(found_file, matched_paths, backend_name, device_id, root_graph_id, is_output, slot,
+                         no_mem_to_read, iteration, result_list);
 }
 
 void DebugServices::ReadDumpedTensorAsync(const std::string &specific_dump_dir, const std::string &prefix_dump_to_check,
@@ -1027,11 +1043,6 @@ void DebugServices::ReadDumpedTensorAsync(const std::string &specific_dump_dir, 
                                           unsigned int root_graph_id, const bool &is_output,
                                           const std::vector<std::string> &async_file_pool,
                                           std::vector<std::shared_ptr<TensorData>> *result_list, bool *no_mem_to_read) {
-  std::vector<char> *buffer = nullptr;
-  std::string type_name = "";
-  std::vector<int64_t> shape;
-  uint64_t data_size = 0;
-  std::string time_stamp;
   bool found = false;
   std::vector<std::string> matched_paths;
   // if async mode
@@ -1043,22 +1054,8 @@ void DebugServices::ReadDumpedTensorAsync(const std::string &specific_dump_dir, 
       found = true;
     }
   }
-  if (found) {
-    shape.clear();
-    std::string result_path = GetNewestFilePath(matched_paths);
-    time_stamp = GetTimeStampStr(result_path);
-    std::string key_name_in_cache = backend_name + ":" + std::to_string(device_id) + ":" +
-                                    std::to_string(root_graph_id) + ":" + std::to_string(is_output) + ":" +
-                                    std::to_string(slot);
-    ReadTensorFromNpy(key_name_in_cache, result_path, &type_name, &data_size, &shape, &buffer, no_mem_to_read);
-    AddToTensorData(backend_name, time_stamp, slot, iteration, device_id, root_graph_id, is_output, data_size,
-                    type_name, shape, buffer, result_list);
-  } else {
-    // If no npy file is found, add empty tensor data.
-    AddToTensorData(backend_name, time_stamp, slot, iteration, device_id, root_graph_id, is_output, 0, type_name, shape,
-                    buffer, result_list);
-    MS_LOG(INFO) << "Target tensor has not been found.";
-  }
+  ReadFileAndAddToTensor(found, matched_paths, backend_name, device_id, root_graph_id, is_output, slot, no_mem_to_read,
+                         iteration, result_list);
 }
 
 std::string DebugServices::GetStrippedFilename(const std::string &file_name) {
@@ -1207,7 +1204,7 @@ std::string DebugServices::IterationString(unsigned int iteration) {
 #endif
 
 void DebugServices::ReadNodesTensors(const std::vector<std::string> &name, std::vector<std::string> *const ret_name,
-                                     std::vector<char *> *const data_ptr, std::vector<ssize_t> *const data_size,
+                                     std::vector<const char *> *const data_ptr, std::vector<ssize_t> *const data_size,
                                      std::vector<unsigned int> *const dtype,
                                      std::vector<std::vector<int64_t>> *const shape) {
   std::vector<std::tuple<std::string, std::shared_ptr<TensorData>>> result_list;
@@ -1218,7 +1215,7 @@ void DebugServices::ReadNodesTensors(const std::vector<std::string> &name, std::
       continue;
     }
     (void)ret_name->emplace_back(std::get<0>(result));
-    (void)data_ptr->emplace_back(reinterpret_cast<char *>(std::get<1>(result)->GetDataPtr()));
+    (void)data_ptr->emplace_back(reinterpret_cast<const char *>(std::get<1>(result)->GetDataPtr()));
     (void)data_size->emplace_back(std::get<1>(result)->GetByteSize());
     (void)dtype->emplace_back(std::get<1>(result)->GetType());
     (void)shape->emplace_back(std::get<1>(result)->GetShape());
@@ -1327,7 +1324,7 @@ bool DebugServices::CheckOpOverflow(std::string node_name_to_find, unsigned int 
     return false;
   }
   auto debugger = Debugger::GetInstance();
-  overflow_bin_path = DumpJsonParser::GetInstance().GetOpOverflowBinPath(debugger->GetGraphPtr()->graph_id());
+  overflow_bin_path = DumpJsonParser::GetInstance().GetOpOverflowBinPath(debugger->GetGraphPtr()->root_graph_id());
   auto realpath = FileUtils::GetRealPath(overflow_bin_path.c_str());
   if (!realpath.has_value()) {
     MS_LOG(INFO) << "Get real path failed for overflow_bin_path.";
@@ -1371,9 +1368,6 @@ bool DebugServices::CheckOpOverflow(std::string node_name_to_find, unsigned int 
           infile.open(file_path.c_str(), std::ios::ate | std::ios::binary | std::ios::in);
           if (!infile.is_open()) {
             MS_LOG(ERROR) << "Failed to open overflow bin file " << file_name << " Errno:" << errno;
-            const int kMaxFilenameLength = 128;
-            char err_info[kMaxFilenameLength];
-            MS_LOG(ERROR) << " ErrInfo:" << strerror_r(errno, err_info, sizeof(err_info));
             continue;
           }
 

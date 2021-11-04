@@ -17,20 +17,21 @@
 # ============================================================================
 
 """Operators for array."""
-from collections import Counter
 import copy
 import functools
 import itertools
 import numbers
+from collections import Counter
+
 import numpy as np
 
 from mindspore import log as logger
 from mindspore.common.initializer import Zero
+from .. import signature as sig
 from .._utils import get_broadcast_shape
 from .._utils import get_concat_offset
 from ..operations.math_ops import _infer_shape_reduce
 from ..primitive import Primitive, PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_register, _run_op
-from .. import signature as sig
 from ..._checkparam import Rel
 from ..._checkparam import Validator as validator
 from ..._checkparam import _check_3d_int_or_tuple
@@ -451,6 +452,9 @@ class Reshape(PrimitiveWithInfer):
     """
     Reshapes the input tensor with the same values based on a given shape tuple.
 
+    The 'input_shape' can only have one -1 at most, in which case it’s inferred from the remaining dimensions and
+    the number of elements in the input.
+
     Inputs:
         - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
         - **input_shape** (tuple[int]) - The input tuple is constructed by multiple
@@ -517,7 +521,7 @@ class Reshape(PrimitiveWithInfer):
                 neg_index = i
             else:
                 dim_prod *= shp_i
-        arr_prod = np.prod(x_shp)
+
         if -1 in x_shp:
             if 'max_shape' in x:
                 x_max_shape = x['max_shape']
@@ -541,6 +545,7 @@ class Reshape(PrimitiveWithInfer):
                    'max_shape': tuple(max_shape),
                    'min_shape': tuple(min_shape)}
         else:
+            arr_prod = np.prod(x_shp)
             if dim_prod <= 0:
                 raise ValueError(f"For '{self.name}', the shape of 'input_x' is {x_shp}, "
                                  f"the value of 'input_shape' is {shape_v}. "
@@ -666,7 +671,7 @@ class Squeeze(PrimitiveWithInfer):
     Raises:
         TypeError: If `axis` is neither an int nor tuple.
         TypeError: If `axis` is a tuple whose elements are not all int.
-        ValueError: If the corresponding dimension of the specified axis does not equal to 1.
+        ValueError: If the corresponding dimension of the specified axis isn't equal to 1.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -716,6 +721,13 @@ class Squeeze(PrimitiveWithInfer):
 class Transpose(Primitive):
     """
     Permutes the dimensions of the input tensor according to input permutation.
+
+    For a 1-D array this has no effect, as a transposed vector is simply the same vector.
+    To convert a 1-D array into a 2D column vecto please refer the class: mindspore.ops.ExpandDims.
+    For a 2-D array, this is a standard matrix transpose. For an n-D array, if axes are given,
+    their order indicates how the axes are permuted (see Examples).
+    If axes are not provided and a.shape = (i[0], i[1], ... i[n-2], i[n-1]),
+    then a.transpose().shape = (i[n-1], i[n-2], ... i[1], i[0]).
 
     Inputs:
         - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
@@ -921,7 +933,6 @@ class SparseGatherV2(PrimitiveWithCheck):
         """Initialize SparseGatherV2"""
         self.init_prim_io_names(inputs=['params', 'indices', 'axis'], outputs=['output'])
 
-
     def __check__(self, params, indices, axis):
         validator.check_subclass("params", params['dtype'], mstype.tensor, self.name)
         validator.check_tensor_dtype_valid("indices", indices['dtype'], mstype.int_type, self.name)
@@ -930,7 +941,6 @@ class SparseGatherV2(PrimitiveWithCheck):
         validator.check_value_type('axis', axis_v, [int], self.name)
         rank = len(params['shape'])
         validator.check_int_range(axis_v, -rank, rank, Rel.INC_LEFT, "axis", self.name)
-
 
 
 class Padding(PrimitiveWithInfer):
@@ -1710,7 +1720,8 @@ class Argmax(PrimitiveWithInfer):
         return ouput_shape
 
     def infer_dtype(self, x_dtype):
-        validator.check_subclass("input_x", x_dtype, mstype.tensor, self.name)
+        validator.check_tensor_dtype_valid("input_x", x_dtype, [mstype.float16, mstype.float32, mstype.float64],
+                                           self.name)
         return mstype.tensor_type(self.output_type)
 
 
@@ -2660,9 +2671,17 @@ class Stack(PrimitiveWithInfer):
         x_type = value['dtype']
         self.add_prim_attr('num', len(x_shape))
         all_shape = _get_stack_shape(x_shape, x_type, self.axis, self.name)
+        tuple_value = value['value']
+        input_array = []
+        infered_value = None
+        if tuple_value is not None:
+            for item in tuple_value:
+                npy_item = item.asnumpy()
+                input_array.append(npy_item)
+            infered_value = Tensor(np.stack(input_array, axis=self.axis))
         out = {'shape': all_shape,
                'dtype': x_type[0],
-               'value': None}
+               'value': infered_value}
         return out
 
 
@@ -2856,8 +2875,11 @@ class Slice(PrimitiveWithInfer):
         for key, value in zip(('begin', 'size'), (begin_v, size_v)):
             validator.check(f'len of {key}', len(value),
                             'len x\'s dim', x_shp_len)
+        size_v = list(size_v)
         if -1 not in x_shape:
             for i in range(x_shp_len):
+                if size_v[i] == -1:
+                    size_v[i] = x_shape[i] - begin_v[i]
                 validator.check_positive_int(size_v[i], f'input size[{i}]')
                 validator.check_non_negative_int(begin_v[i], f'input begin[{i}]')
                 if x_shape[i] < begin_v[i] + size_v[i]:
@@ -2916,7 +2938,6 @@ class ReverseV2(PrimitiveWithInfer):
         self.axis = axis
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
-
     def infer_shape(self, x_shape):
         dim = len(x_shape)
         for i, each in enumerate(self.axis):
@@ -2952,7 +2973,7 @@ class Rint(PrimitiveWithInfer):
         Tensor, has the same shape and type as `input_x`.
 
     Raises:
-        TypeError: If dtype of `input_x` is neither float16 nor float32.
+        TypeError: If dtype of `input_x` is not in [float16, float32, float64].
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -2980,7 +3001,7 @@ class Rint(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, [mstype.float16, mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('x', x_dtype, [mstype.float16, mstype.float32, mstype.float64], self.name)
         return x_dtype
 
 
@@ -3789,7 +3810,7 @@ class ResizeNearestNeighbor(PrimitiveWithInfer):
 
     Outputs:
         Tensor, the shape of the output tensor is  :math:`(N, C, NEW\_H, NEW\_W)`.
-          The data type is the same as the `input_x`.
+        The data type is the same as the `input_x`.
 
     Raises:
         TypeError: If `size` is neither tuple nor list.
@@ -3820,7 +3841,7 @@ class ResizeNearestNeighbor(PrimitiveWithInfer):
 
     def infer_shape(self, x_shape):
         validator.check('the dimension of input_x', len(x_shape), '', 4, Rel.EQ, self.name)
-        return tuple(x_shape)[:-2] + tuple(self.size)
+        return tuple(x_shape)[:-2] + tuple(super().get_attr_dict()['size'])
 
     def infer_dtype(self, x_dtype):
         validator.check_tensor_dtype_valid("x", x_dtype, mstype.number_type, self.name)
@@ -5516,12 +5537,12 @@ class Meshgrid(PrimitiveWithInfer):
     coordinate tensors for evaluating expressions on an N-D grid.
 
     Args:
-        indexing (‘xy’, ‘ij’, optional): Cartesian (‘xy’, default) or
-            matrix (‘ij’) indexing of output. In the 2-D case with
+        indexing ('xy', 'ij', optional): Cartesian ('xy', default) or
+            matrix ('ij') indexing of output. In the 2-D case with
             inputs of length `M` and `N`, the outputs are of shape `(N, M)`
-            for ‘xy’ indexing and `(M, N)` for ‘ij’ indexing. In the 3-D
+            for 'xy' indexing and `(M, N)` for 'ij' indexing. In the 3-D
             case with inputs of length `M`, `N` and `P`, outputs are of shape
-            `(N, M, P)` for ‘xy’ indexing and `(M, N, P)` for ‘ij’ indexing.
+            `(N, M, P)` for 'xy' indexing and `(M, N, P)` for 'ij' indexing.
 
     Inputs:
         - **input** (Union[tuple]) - A Tuple of N 1-D Tensor objects.
@@ -5913,7 +5934,7 @@ class TransShape(PrimitiveWithInfer):
                 'value': None}
 
 
-class Sort(PrimitiveWithInfer):
+class Sort(Primitive):
     """
     Sorts the elements of the input tensor along a given dimension in ascending order by value.
 
@@ -5921,6 +5942,10 @@ class Sort(PrimitiveWithInfer):
         axis (int): The dimension to sort along. Default: -1.
         descending (bool): Controls the sorting order. If descending is True then the elements
             are sorted in descending order by value. Default: False.
+
+    .. warning::
+        Currently, only the data type of Float16 is supported. If use Float32, it may cause loss
+        of accuracy.
 
     Inputs:
         - **x** (Tensor) - The input to sort, with float16 or float32 data type.
@@ -5951,19 +5976,12 @@ class Sort(PrimitiveWithInfer):
          [2, 0, 1],
          [0, 1, 2]]))
     """
-
     @prim_attr_register
     def __init__(self, axis=-1, descending=False):
         """Initialize Sort"""
         self.axis = validator.check_value_type("axis", axis, [int], self.name)
         self.descending = validator.check_value_type("descending", descending, [bool], self.name)
-
-    def infer_shape(self, x_shape):
-        return x_shape, x_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid("x_dtype", x_dtype, [mstype.float32, mstype.float16], self.name)
-        return x_dtype, mstype.tensor_type(mstype.int32)
+        self.init_prim_io_names(inputs=['x'], outputs=['y1', 'y2'])
 
 
 class EmbeddingLookup(PrimitiveWithCheck):
@@ -6223,7 +6241,7 @@ class MaskedFill(Primitive):
 class MaskedSelect(PrimitiveWithCheck):
     """
     Returns a new 1-D Tensor which indexes the input tensor according to the boolean mask.
-    The shapes of the mask tensor and the input tensor don’t need to match, but they must be broadcastable.
+    The shapes of the mask tensor and the input tensor don't need to match, but they must be broadcastable.
 
     Inputs:
         - **x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
@@ -6252,7 +6270,6 @@ class MaskedSelect(PrimitiveWithCheck):
 
     def check_shape(self, x_shape, mask_shape):
         get_broadcast_shape(x_shape, mask_shape, self.name)
-        validator.check("rank of x", len(x_shape), "expected", 1, Rel.GE, self.name)
 
     def check_dtype(self, x_dtype, mask_dtype):
         validator.check_tensor_dtype_valid('mask', mask_dtype, [mstype.bool_], self.name)
@@ -6295,6 +6312,7 @@ class SearchSorted(PrimitiveWithInfer):
         [[2, 4, 5]
          [1, 2, 4]]
     """
+
     @prim_attr_register
     def __init__(self, out_int32=False, right=False):
         """Initialize SearchSorted"""
@@ -6697,6 +6715,7 @@ class ScatterElements(Primitive):
         >>> print(output)
         [[ 1  2  8  4  8]]
     """
+
     @prim_attr_register
     def __init__(self, axis=0):
         """Initialize ScatterElements"""
@@ -6741,7 +6760,7 @@ class ExtractVolumePatches(Primitive):
         ValueError: If one of kernel_size or strides' first two numbers is not 1.
         ValueError: If padding = "VALID" and input - kernel_size is less than 0 in d, h or w dimension.
         ValueError: If padding = "SAME" and :math:`padding_needed = ((input_x + strides - 1) / strides - 1) *
-                    strides + kernelz_size - input` is less than 0 in d, h or w dimension.
+                    strides + kernel_size - input` is less than 0 in d, h or w dimension.
         ValueError: If x_h is not 1 or x_w is not 1 and x_w + padding_needed - k_w - s_w is less than 0.
         ValueError: If x_d * x_h * x_w is greater than 2048.
 

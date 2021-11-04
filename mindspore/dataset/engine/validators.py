@@ -92,6 +92,66 @@ def check_mnist_cifar_dataset(method):
     return new_method
 
 
+def check_photo_tour_dataset(method):
+    """A wrapper that wraps a parameter checker around the original Dataset(PhotoTourDataset)."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        _, param_dict = parse_user_args(method, *args, **kwargs)
+
+        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
+        nreq_param_bool = ['shuffle']
+
+        dataset_dir = param_dict.get('dataset_dir')
+        check_dir(dataset_dir)
+
+        usage = param_dict.get('usage')
+        if usage is not None:
+            check_valid_str(usage, ["train", "test"], "usage")
+        name = param_dict.get('name')
+        check_valid_str(name, ["notredame", "yosemite", "liberty", "notredame_harris",
+                               "yosemite_harris", "liberty_harris"], "name")
+        validate_dataset_param_value(nreq_param_int, param_dict, int)
+        validate_dataset_param_value(nreq_param_bool, param_dict, bool)
+
+        check_sampler_shuffle_shard_options(param_dict)
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_places365_dataset(method):
+    """A wrapper that wraps a parameter checker around the original Dataset(Places365Dataset)."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        _, param_dict = parse_user_args(method, *args, **kwargs)
+
+        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
+        nreq_param_bool = ['shuffle', 'small', 'decode']
+
+        dataset_dir = param_dict.get('dataset_dir')
+        check_dir(dataset_dir)
+
+        usage = param_dict.get('usage')
+        if usage is not None:
+            check_valid_str(usage, ["train-standard", "train-challenge", "val"], "usage")
+
+        validate_dataset_param_value(nreq_param_int, param_dict, int)
+        validate_dataset_param_value(nreq_param_bool, param_dict, bool)
+
+        check_sampler_shuffle_shard_options(param_dict)
+
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
 def check_qmnist_dataset(method):
     """A wrapper that wraps a parameter checker around the original Dataset(QMnistDataset)."""
 
@@ -432,7 +492,7 @@ def check_minddataset(method):
         dataset_file = param_dict.get('dataset_file')
         if isinstance(dataset_file, list):
             if len(dataset_file) > 4096:
-                raise ValueError("length of dataset_file should less than or equal to {}.".format(4096))
+                raise ValueError("length of dataset_file should be less than or equal to {}.".format(4096))
             for f in dataset_file:
                 check_file(f)
         else:

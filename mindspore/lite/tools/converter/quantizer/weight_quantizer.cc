@@ -27,6 +27,7 @@ WeightQuantizer::WeightQuantizer(FuncGraphPtr graph, const converter::Flags &con
   if (this->bit_num_ == 0) {
     type_id_ = kNumberTypeInt16;
     this->is_mixed_bit_ = true;
+    mixed_bit_init_scale_ = flags.mixedBitWeightQuantParam.init_scale;
   }
   quant_strategy_ = std::make_unique<QuantStrategy>(config.commonQuantParam.min_quant_weight_size,
                                                     config.commonQuantParam.min_quant_weight_channel);
@@ -80,13 +81,14 @@ STATUS WeightQuantizer::SetAbstract(const tensor::TensorPtr &tensor_info, const 
   return RET_OK;
 }
 
-STATUS WeightQuantizer::DoOptimizerQuantize(const CNodePtr &cnode) {
-  MS_CHECK_TRUE_RET(cnode != nullptr, RET_NULL_PTR);
+STATUS WeightQuantizer::DoWeightQuantize(const CNodePtr &cnode) {
+  CHECK_NULL_RETURN(cnode);
   auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
-  MS_CHECK_TRUE_RET(primitive != nullptr, RET_NULL_PTR);
+  CHECK_NULL_RETURN(primitive);
   WeightQuantType weight_quant_type = WeightQuantType::FIXED_BIT_PER_CHANNEL;
-  std::set<PrimitivePtr> per_layer_primitive_types = {prim::kPrimGather, prim::kPrimAdam, prim::kPrimSGD,
-                                                      prim::kPrimApplyMomentum};
+  auto manager = api::FuncGraphManager::Manage(funcGraph, true);
+  CHECK_NULL_RETURN(manager);
+  std::set<PrimitivePtr> per_layer_primitive_types = {prim::kPrimAdam, prim::kPrimSGD, prim::kPrimApplyMomentum};
   if (CheckNodeInSet(cnode, per_layer_primitive_types)) {
     weight_quant_type = WeightQuantType::FIXED_BIT_PER_LAYER;
   }
@@ -98,28 +100,36 @@ STATUS WeightQuantizer::DoOptimizerQuantize(const CNodePtr &cnode) {
   } else if (opt::CheckPrimitiveType(cnode, prim::kPrimApplyMomentum)) {
     weight_indices = {2};
   } else {
-    for (size_t i = 0; i < cnode->size(); ++i) {
+    for (size_t i = 1; i < cnode->size(); ++i) {
       weight_indices.push_back(i);
     }
   }
   for (auto idx : weight_indices) {
     auto input = cnode->input(idx);
-    if (!quant_strategy_->CanTensorQuantized(input, 0)) {
-      MS_LOG(INFO) << "Input " << idx << "of Optimizer is not quantizable";
-      continue;
+    // support for shared weight
+    auto node_map = manager->node_users();
+    auto node_user = node_map[input];
+    if (node_user.size() > 1 && opt::CheckPrimitiveType(cnode, prim::kPrimMatMul)) {
+      MS_LOG(INFO) << input->fullname_with_scope() << " is shared weight.";
+      weight_quant_type = WeightQuantType::FIXED_BIT_PER_LAYER;
     }
     ParameterPtr param_node;
     tensor::TensorPtr tensor_info;
     GetLiteParameter(input, &param_node, &tensor_info);
     if (param_node == nullptr || tensor_info == nullptr || tensor_info->data_type() != TypeId::kNumberTypeFloat32) {
       MS_LOG(INFO) << "This op " << cnode->fullname_with_scope() << " can not quant weight";
-      return RET_OK;
+      continue;
+    }
+    int preferred_dim = GetPreferredDim(primitive, idx - 1, ConvertShapeVectorToInt32(tensor_info->shape()));
+    if (!quant_strategy_->CanTensorQuantized(input, preferred_dim)) {
+      MS_LOG(INFO) << "Input " << idx << "of Optimizer is not quantizable";
+      continue;
     }
 
     auto status = RET_ERROR;
     if (is_mixed_bit_) {
       status = MixedBitQuantFilter(tensor_info, primitive, QuantType_QUANT_WEIGHT, WeightQuantType::MIXED_BIT_PER_LAYER,
-                                   type_id_, flags.mixedBitWeightQuantParam.init_scale, idx - 1);
+                                   type_id_, mixed_bit_init_scale_, idx - 1);
     } else if (type_id_ == kNumberTypeInt8) {
       status = FixedBitQuantFilter<int8_t>(tensor_info, primitive, QuantType_QUANT_WEIGHT, quant_max_, quant_min_,
                                            bit_num_, weight_quant_type, type_id_, idx - 1);
@@ -189,6 +199,11 @@ STATUS WeightQuantizer::MarkWeightQuantizationInNodes(const FuncGraphPtr &func_g
   return RET_OK;
 }
 
+STATUS WeightQuantizer::DoQuantize(FuncGraphPtr func_graph, double init_scale) {
+  mixed_bit_init_scale_ = init_scale;
+  return DoQuantize(std::move(func_graph));
+}
+
 STATUS WeightQuantizer::DoQuantize(FuncGraphPtr func_graph) {
   MS_CHECK_TRUE_RET(func_graph != nullptr, RET_NULL_PTR);
   weight_quantized_tensors_.clear();
@@ -206,9 +221,9 @@ STATUS WeightQuantizer::DoQuantize(FuncGraphPtr func_graph) {
                                                       prim::kPrimAdam,         prim::kPrimSGD,
                                                       prim::kPrimApplyMomentum};
     if (CheckNodeInSet(cnode, support_primitive_types)) {
-      auto status = DoOptimizerQuantize(cnode);
+      auto status = DoWeightQuantize(cnode);
       if (status != RET_OK) {
-        MS_LOG(ERROR) << "DoOptimizerQuantize error";
+        MS_LOG(ERROR) << "DoWeightQuantize error";
         return RET_ERROR;
       }
     } else {

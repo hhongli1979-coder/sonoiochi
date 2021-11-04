@@ -64,7 +64,7 @@ void CPUDeviceContext::Initialize() {
   auto rank_id = GetRankID();
   auto &json_parser = DumpJsonParser::GetInstance();
   json_parser.Parse();
-  json_parser.CopyJsonToDir(rank_id);
+  json_parser.CopyDumpJsonToDir(rank_id);
   json_parser.CopyMSCfgJsonToDir(rank_id);
 #endif
 
@@ -82,6 +82,10 @@ void CPUDeviceContext::Destroy() {
 bool CPUDeviceContext::AllocateMemory(DeviceAddress *const &address, size_t size) const {
   MS_EXCEPTION_IF_NULL(address);
   MS_EXCEPTION_IF_NULL(mem_manager_);
+  if (address->DeviceType() != DeviceAddressType::kCPU) {
+    MS_LOG(EXCEPTION) << "The device address type is wrong: " << address->DeviceType();
+  }
+
   auto device_ptr = mem_manager_->MallocMemFromMemPool(size);
   if (!device_ptr) {
     return false;
@@ -96,6 +100,10 @@ void CPUDeviceContext::FreeMemory(DeviceAddress *const &address) const {
   MS_EXCEPTION_IF_NULL(address);
   MS_EXCEPTION_IF_NULL(address->ptr_);
   MS_EXCEPTION_IF_NULL(mem_manager_);
+  if (address->DeviceType() != DeviceAddressType::kCPU) {
+    MS_LOG(EXCEPTION) << "The device address type is wrong: " << address->DeviceType();
+  }
+
   if (!address->from_mem_pool()) {
     return;
   }
@@ -105,7 +113,8 @@ void CPUDeviceContext::FreeMemory(DeviceAddress *const &address) const {
 
 DeviceAddressPtr CPUDeviceContext::CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format,
                                                        TypeId type_id) const {
-  return std::make_shared<CPUDeviceAddress>(device_ptr, device_size, format, type_id);
+  return std::make_shared<CPUDeviceAddress>(device_ptr, device_size, format, type_id, device_context_key_.device_name_,
+                                            device_context_key_.device_id_);
 }
 
 void CPUDeviceContext::OptimizeGraph(const KernelGraphPtr &graph) const {

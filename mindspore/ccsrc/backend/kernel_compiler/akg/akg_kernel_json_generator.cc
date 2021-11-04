@@ -19,17 +19,26 @@
 #ifdef ENABLE_GPU
 #include <cuda.h>
 #endif
-#include "backend/kernel_compiler/akg/akg_kernel_attrs_process.h"
+#include <set>
+#include <functional>
+#include <algorithm>
 #include "backend/kernel_compiler/common_utils.h"
 #include "backend/kernel_compiler/oplib/oplib.h"
 #include "backend/session/anf_runtime_algorithm.h"
 
-namespace mindspore {
-namespace kernel {
+namespace mindspore::graphkernel {
+using kernel::GetInputIndex;
+using kernel::GetKernelInput;
+using kernel::GetOutputIndex;
+using kernel::GetStrProcessorFromContext;
+using kernel::OpAttr;
+using kernel::OpImplyType;
+using kernel::OpInfo;
+using kernel::OpIOInfo;
 namespace {
 std::vector<int> GetDynInputSize(const AnfNodePtr &anf_node) {
   std::vector<int> dyn_input_sizes;
-  auto primitive = AnfAlgo::GetCNodePrimitive(anf_node);
+  auto primitive = GetCNodePrimitive(anf_node);
   MS_EXCEPTION_IF_NULL(primitive);
   if (primitive->HasAttr(kAttrDynInputSizes)) {
     std::vector<int64_t> dyn_input_sizes_me =
@@ -108,6 +117,9 @@ class OpInfoExtractor {
         op_attr->set_type("bool");
       } else if (v->isa<StringImm>()) {
         op_attr->set_type("str");
+      } else if (v->isa<Type>()) {
+        // convert the TypeId to string
+        op_attr->set_type("str");
       } else if (v->isa<ValueSequeue>()) {
         const auto &vec = v->cast<ValueSequeuePtr>()->value();
         if (vec.empty()) {
@@ -129,16 +141,6 @@ class OpInfoExtractor {
   CNodePtr cnode_;
 };
 }  // namespace
-
-int AkgKernelJsonGenerator::op_cnt_ = 0;
-std::mutex AkgKernelJsonGenerator::op_cnt_mtx_;
-
-int AkgKernelJsonGenerator::GetOpCntInc() {
-  op_cnt_mtx_.lock();
-  int cnt = op_cnt_++;
-  op_cnt_mtx_.unlock();
-  return cnt;
-}
 
 TypeId AkgKernelJsonGenerator::GetInputDataType(const AnfNodePtr &anf_node, size_t real_index) const {
   return dump_option_.is_before_select_kernel ? AnfAlgo::GetPrevNodeOutputInferDataType(anf_node, real_index)
@@ -168,6 +170,68 @@ std::string AkgKernelJsonGenerator::GetOutputFormat(const AnfNodePtr &anf_node, 
   return dump_option_.is_before_select_kernel ? kOpFormat_DEFAULT : AnfAlgo::GetOutputFormat(anf_node, index);
 }
 
+bool AkgKernelJsonGenerator::GetInputTensorValue(const AnfNodePtr &anf_node, size_t input_idx,
+                                                 nlohmann::json *node_json) const {
+  MS_EXCEPTION_IF_NULL(anf_node);
+  MS_EXCEPTION_IF_NULL(node_json);
+  auto cnode = anf_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  if (input_idx + 1 >= cnode->size()) {
+    MS_EXCEPTION(ArgumentError) << "input_idx [" << input_idx << "] is out of index of inputs of ["
+                                << cnode->inputs().size() << "][" << cnode->DebugString() << "]";
+  }
+
+  auto input_node = cnode->input(input_idx + 1);
+  if (!IsValueNode<tensor::Tensor>(input_node)) {
+    return false;
+  }
+
+  auto tensor = GetValueNode<tensor::TensorPtr>(input_node);
+  if (tensor == nullptr) {
+    MS_LOG(DEBUG) << "Value of input node is nullptr, op: [" << input_node->DebugString() << "]";
+    return false;
+  }
+
+  auto type_id = tensor->data_type();
+  auto *data = tensor->data_c();
+  MS_EXCEPTION_IF_NULL(data);
+  if (tensor->DataSize() > 1) {
+    // not const tensor.
+    MS_LOG(WARNING) << "Not take value of tensor whose datasize greater than 1, [" << input_node->DebugString(2) << "]";
+    return false;
+  }
+
+  if (type_id == kFloat64->type_id()) {
+    (*node_json)["value"] = static_cast<double *>(data)[0];
+  } else if (type_id == kFloat32->type_id()) {
+    (*node_json)["value"] = static_cast<float *>(data)[0];
+  } else if (type_id == kFloat16->type_id()) {
+    float16 *val = static_cast<float16 *>(data);
+    (*node_json)["value"] = static_cast<float>(val[0]);
+  } else if (type_id == kUInt64->type_id()) {
+    (*node_json)["value"] = static_cast<uint64_t *>(data)[0];
+  } else if (type_id == kUInt32->type_id()) {
+    (*node_json)["value"] = static_cast<uint32_t *>(data)[0];
+  } else if (type_id == kUInt16->type_id()) {
+    (*node_json)["value"] = static_cast<uint16_t *>(data)[0];
+  } else if (type_id == kUInt8->type_id()) {
+    (*node_json)["value"] = static_cast<uint8_t *>(data)[0];
+  } else if (type_id == kInt64->type_id()) {
+    (*node_json)["value"] = static_cast<int64_t *>(data)[0];
+  } else if (type_id == kInt32->type_id()) {
+    (*node_json)["value"] = static_cast<int32_t *>(data)[0];
+  } else if (type_id == kInt16->type_id()) {
+    (*node_json)["value"] = static_cast<int16_t *>(data)[0];
+  } else if (type_id == kInt8->type_id()) {
+    (*node_json)["value"] = static_cast<int8_t *>(data)[0];
+  } else if (type_id == kBool->type_id()) {
+    (*node_json)["value"] = static_cast<bool *>(data)[0];
+  } else {
+    MS_LOG(EXCEPTION) << "Unknown value type of tensor[" << cnode->DebugString() << "]";
+  }
+  return true;
+}
+
 bool AkgKernelJsonGenerator::CreateInputDescJson(const AnfNodePtr &anf_node, const OpInfoPtr &op_info,
                                                  nlohmann::json *inputs_json) {
   // for dynamic input number, dyn_input_sizes has the info of dynamic input num for each input.
@@ -191,7 +255,7 @@ bool AkgKernelJsonGenerator::CreateInputDescJson(const AnfNodePtr &anf_node, con
     std::vector<nlohmann::json> input_list;
     for (size_t input_i = 0; input_i < input_tensor_num; input_i++) {
       auto type_id = this->GetInputDataType(anf_node, real_input_index);
-      std::string dtype = TypeId2String(type_id, dump_option_.is_before_select_kernel);
+      std::string dtype = TypeIdToString(type_id, true);
       if (dtype.empty()) {
         MS_LOG(ERROR) << "Op [" << anf_node->fullname_with_scope() << "] input [" << real_input_index
                       << "] data type is null. ";
@@ -204,9 +268,8 @@ bool AkgKernelJsonGenerator::CreateInputDescJson(const AnfNodePtr &anf_node, con
       input_desc_json[kJsonKeyTensorName] = "input_" + std::to_string(GetInputTensorIdxInc(anf_node, real_input_index));
       auto input_shape = this->GetInputShape(anf_node, real_input_index);
       if (!is_basic_op_ && GetInputTensorValue(anf_node, real_input_index, &input_desc_json)) {
-        MS_LOG(DEBUG) << "Take input[" << real_input_index << "] of [" << anf_node->DebugString(2)
-                      << "] as const tensor, shape: [" << Vector2Str(input_shape)
-                      << "], value: " << input_desc_json[kJsonKeyValue];
+        MS_LOG(WARNING) << "Pick single value [" << input_desc_json[kJsonKeyValue] << "] from input["
+                        << real_input_index << "] of node [" << anf_node->DebugString(2);
         input_shape.clear();
       }
       if (input_shape.empty()) {
@@ -232,7 +295,7 @@ bool AkgKernelJsonGenerator::CreateOutputDescJson(const AnfNodePtr &anf_node, co
   for (size_t i = 0; i < output_tensor_num; i++) {
     nlohmann::json output_json;
     auto type_id = this->GetOutputDataType(anf_node, i);
-    std::string dtype = TypeId2String(type_id, dump_option_.is_before_select_kernel);
+    std::string dtype = TypeIdToString(type_id, true);
     if (dtype.empty()) {
       MS_LOG(ERROR) << "Op [" << anf_node->fullname_with_scope() << "] output [" << i << "] data type is null. ";
       return false;
@@ -268,7 +331,11 @@ void AkgKernelJsonGenerator::GetAttrJson(const AnfNodePtr &anf_node, const std::
   if (type == "int") {
     (*attr_json)[kJsonKeyValue] = get_int_value(attr_value);
   } else if (type == "str") {
-    (*attr_json)[kJsonKeyValue] = GetValue<std::string>(attr_value);
+    if (attr_value->isa<Type>()) {
+      (*attr_json)[kJsonKeyValue] = TypeIdToString(attr_value->cast<TypePtr>()->type_id(), true);
+    } else {
+      (*attr_json)[kJsonKeyValue] = GetValue<std::string>(attr_value);
+    }
   } else if (type == "bool") {
     (*attr_json)[kJsonKeyValue] = GetValue<bool>(attr_value);
   } else if (type == "float") {
@@ -280,7 +347,7 @@ void AkgKernelJsonGenerator::GetAttrJson(const AnfNodePtr &anf_node, const std::
     (*attr_json)[kJsonKeyValue] = list_int;
   } else if (type == "listStr") {
     std::vector<std::string> data_format;
-    if (op_attr->name() == kArgDataformat) {
+    if (op_attr->name() == kJsonKeyDataformat) {
       size_t tensor_args_num = !dyn_input_sizes.empty() ? dyn_input_sizes.size() : AnfAlgo::GetInputTensorNum(anf_node);
       for (size_t format_i = 0; format_i < tensor_args_num; format_i++) {
         auto input_format = this->GetInputFormat(anf_node, format_i);
@@ -303,7 +370,7 @@ bool AkgKernelJsonGenerator::CreateAttrDescJson(const AnfNodePtr &anf_node, cons
     return true;
   }
   auto dyn_input_sizes = GetDynInputSize(anf_node);
-  auto primitive = AnfAlgo::GetCNodePrimitive(anf_node);
+  auto primitive = GetCNodePrimitive(anf_node);
 
   // create input name list for "x_shape" in attr with "x" in primitive.
   auto inputs = op_info->inputs_ptr();
@@ -315,7 +382,7 @@ bool AkgKernelJsonGenerator::CreateAttrDescJson(const AnfNodePtr &anf_node, cons
   for (const auto &op_attr : attrs) {
     nlohmann::json attr_json;
     ValuePtr attr_value = primitive->GetAttr(op_attr->name());
-    if (attr_value == nullptr && op_attr->name() != kArgDataformat) {
+    if (attr_value == nullptr && op_attr->name() != kJsonKeyDataformat) {
       if (op_attr->param_type() != "required") continue;
       // match "x_shape" in attr with "x" in primitive.
       auto find_item = op_info_shape_name.find(op_attr->name());
@@ -463,7 +530,7 @@ bool AkgKernelJsonGenerator::GenerateSingleKernelJson(const AnfNodePtr &anf_node
 
   // get basic params from currentNodeOpDesc
   if (IsPrimitiveCNode(anf_node, prim::kPrimCustom)) {
-    auto primitive = AnfAlgo::GetCNodePrimitive(anf_node);
+    auto primitive = GetCNodePrimitive(anf_node);
     MS_EXCEPTION_IF_NULL(primitive);
     (*node_json)[kJsonKeyName] = primitive->name();
   } else {
@@ -500,6 +567,17 @@ bool AkgKernelJsonGenerator::GenerateSingleKernelJson(const AnfNodePtr &anf_node
   return true;
 }
 
+size_t AkgKernelJsonGenerator::GetTensorSize(const nlohmann::json &node_json) const {
+  const std::vector<size_t> &shape = node_json[kJsonKeyShape];
+  const std::string &dtype = node_json[kJsonKeyDataType];
+  auto type_ptr = StringToType(dtype);
+  MS_EXCEPTION_IF_NULL(type_ptr);
+  auto num_ptr = type_ptr->cast<NumberPtr>();
+  MS_EXCEPTION_IF_NULL(num_ptr);
+  size_t nbyte = IntToSize(num_ptr->nbits() / static_cast<int>(BitsNum::eBits8));
+  return std::accumulate(shape.begin(), shape.end(), nbyte, std::multiplies<size_t>());
+}
+
 bool AkgKernelJsonGenerator::GetIOSize(const nlohmann::json &node_json, std::vector<size_t> *input_size,
                                        std::vector<size_t> *output_size) const {
   if (input_size == nullptr || output_size == nullptr) {
@@ -511,22 +589,12 @@ bool AkgKernelJsonGenerator::GetIOSize(const nlohmann::json &node_json, std::vec
 
   for (size_t i = 0; i < node_json[kJsonKeyInputDesc].size(); i++) {
     for (size_t m = 0; m < node_json[kJsonKeyInputDesc][i].size(); m++) {
-      std::string dtype = node_json[kJsonKeyInputDesc][i][m][kJsonKeyDataType];
-      size_t nbyte = GetDtypeNbyte(dtype);
-      size_t size_i =
-        std::accumulate(node_json[kJsonKeyInputDesc][i][m][kJsonKeyShape].begin(),
-                        node_json[kJsonKeyInputDesc][i][m][kJsonKeyShape].end(), nbyte, std::multiplies<size_t>());
-      input_size->push_back(size_i);
+      input_size->push_back(GetTensorSize(node_json[kJsonKeyInputDesc][i][m]));
     }
   }
 
   for (size_t i = 0; i < node_json[kJsonKeyOutputDesc].size(); i++) {
-    std::string dtype = node_json[kJsonKeyOutputDesc][i][kJsonKeyDataType];
-    size_t nbyte = GetDtypeNbyte(dtype);
-    size_t size_i =
-      std::accumulate(node_json[kJsonKeyOutputDesc][i][kJsonKeyShape].begin(),
-                      node_json[kJsonKeyOutputDesc][i][kJsonKeyShape].end(), nbyte, std::multiplies<size_t>());
-    output_size->push_back(size_i);
+    output_size->push_back(GetTensorSize(node_json[kJsonKeyOutputDesc][i]));
   }
 
   return true;
@@ -537,7 +605,6 @@ bool AkgKernelJsonGenerator::CollectJson(const AnfNodePtr &anf_node, nlohmann::j
   MS_EXCEPTION_IF_NULL(kernel_json);
   std::string op_name = AnfAlgo::GetCNodeName(anf_node);
   MS_LOG(DEBUG) << "Akg start generate kernel json desc, full scope name is : " << anf_node->fullname_with_scope();
-  SetAkgKernelAttrs(anf_node);
   is_basic_op_ = true;
   if (!GenerateSingleKernelJson(anf_node, kernel_json)) {
     MS_LOG(ERROR) << "Op[" << anf_node->fullname_with_scope() << "] create single kernel json failed.";
@@ -547,7 +614,7 @@ bool AkgKernelJsonGenerator::CollectJson(const AnfNodePtr &anf_node, nlohmann::j
   size_t hash_id = std::hash<std::string>()(kernel_json->dump());
   kernel_name_ = op_name + "_";
   (void)kernel_name_.append(std::to_string(hash_id));
-  (*kernel_json)[kJsonKeyId] = GetOpCntInc();
+  (*kernel_json)[kJsonKeyId] = 0;  // unused key
   (*kernel_json)[kJsonKeyOp] = kernel_name_;
   (*kernel_json)[kJsonKeyPlatform] = "AKG";
   (*kernel_json)[kJsonKeyProcess] = GetStrProcessorFromContext();  // GetProcessorStr(anf_node);
@@ -571,8 +638,10 @@ void AkgKernelJsonGenerator::GenStitchJson(const std::vector<AnfNodePtr> &anf_no
                                            nlohmann::json *kernel_json) {
   std::vector<std::string> stitchs;
   for (auto const &anf_node : anf_nodes) {
-    if (AnfAlgo::HasNodeAttr(kAttrStitch, anf_node->cast<CNodePtr>()) &&
-        AnfAlgo::GetNodeAttr<std::string>(anf_node, kAttrStitch) == "common") {
+    auto prim = GetCNodePrimitive(anf_node);
+    MS_EXCEPTION_IF_NULL(prim);
+    auto stitch_attr = prim->GetAttr(kAttrStitch);
+    if (stitch_attr != nullptr && GetValue<std::string>(stitch_attr) == "common") {
       auto name = GetTensorName((*node_json_map)[anf_node], kJsonKeyOutputDesc, {0, 0});
       if (std::find(stitchs.begin(), stitchs.end(), name) == stitchs.end()) {
         stitchs.emplace_back(name);
@@ -591,6 +660,7 @@ void AkgKernelJsonGenerator::GenStitchJson(const std::vector<AnfNodePtr> &anf_no
     (*kernel_json)[kJsonKeyBufferStitch] = stitch_json;
   }
 }
+
 bool AkgKernelJsonGenerator::CollectFusedJson(const std::vector<AnfNodePtr> &anf_nodes,
                                               const std::vector<AnfNodePtr> &input_list,
                                               const std::vector<AnfNodePtr> &output_list, nlohmann::json *kernel_json) {
@@ -638,7 +708,7 @@ bool AkgKernelJsonGenerator::CollectFusedJson(const std::vector<AnfNodePtr> &anf
     static_cast<void>(kernel_name_.append(fg_name).append("_"));
   }
   static_cast<void>(kernel_name_.append(std::to_string(hash_id)));
-  (*kernel_json)[kJsonKeyId] = GetOpCntInc();
+  (*kernel_json)[kJsonKeyId] = 0;  // unused key
   (*kernel_json)[kJsonKeyOp] = kernel_name_;
   (*kernel_json)[kJsonKeyPlatform] = "AKG";
   (*kernel_json)[kJsonKeyProcess] = GetStrProcessorFromContext();
@@ -661,20 +731,13 @@ bool AkgKernelJsonGenerator::CollectFusedJson(const std::vector<AnfNodePtr> &anf
 bool AkgKernelJsonGenerator::GenSingleJsons(const std::vector<AnfNodePtr> &anf_nodes,
                                             std::map<AnfNodePtr, nlohmann::json> *node_json_map) {
   for (auto const &anf_node : anf_nodes) {
-    MS_EXCEPTION_IF_NULL(anf_node);
-    if (!AnfAlgo::IsRealKernel(anf_node)) {
-      MS_LOG(ERROR) << "Invalid anf node to build [" << anf_node->fullname_with_scope() << "].";
-      return false;
-    }
-    SetAkgKernelAttrs(anf_node);
-
     nlohmann::json node_json;
     if (!GenerateSingleKernelJson(anf_node, &node_json)) {
       MS_LOG(ERROR) << "Op [" << anf_node->fullname_with_scope() << "] create single kernel json failed.";
       return false;
     }
 
-    auto primitive = AnfAlgo::GetCNodePrimitive(anf_node);
+    auto primitive = GetCNodePrimitive(anf_node);
     MS_EXCEPTION_IF_NULL(primitive);
 
     (*node_json_map)[anf_node] = node_json;
@@ -719,7 +782,7 @@ nlohmann::json AkgKernelJsonGenerator::CreateInputsJson(const std::vector<AnfNod
   for (size_t i = 0; i < input_index.size(); ++i) {
     auto tmp_input = input_index[i];
     auto type_id = this->GetInputDataType(tmp_input.first, tmp_input.second.first);
-    std::string dtype = TypeId2String(type_id, dump_option_.is_before_select_kernel);
+    std::string dtype = TypeIdToString(type_id, true);
     nlohmann::json input_desc_json;
     input_desc_json[kJsonKeyTensorName] =
       GetTensorName(node_json_map.at(tmp_input.first), kJsonKeyInputDesc, tmp_input.second);
@@ -754,9 +817,11 @@ void AkgKernelJsonGenerator::GenParallelJson(const std::vector<AnfNodePtr> &anf_
       if (tcnode == nullptr) {
         return;
       }
+      auto prim = GetCNodePrimitive(tcnode);
+      MS_EXCEPTION_IF_NULL(prim);
       // Get dim info.
-      if (AnfAlgo::HasNodeAttr(kAttrParallelDimInfo, tcnode)) {
-        auto info = AnfAlgo::GetNodeAttr<std::vector<size_t>>(tcnode, kAttrParallelDimInfo);
+      if (prim->HasAttr(kAttrParallelDimInfo)) {
+        auto info = GetValue<std::vector<size_t>>(prim->GetAttr(kAttrParallelDimInfo));
         if (info.size() != 2) {
           MS_LOG(EXCEPTION) << "Parallel dim info is invalid!";
         }
@@ -766,22 +831,17 @@ void AkgKernelJsonGenerator::GenParallelJson(const std::vector<AnfNodePtr> &anf_
         sub_graphs_info[info[0]].first = info[1];
       }
       // Get fusion type.
-      if (AnfAlgo::HasNodeAttr(kAttrParallelFusionType, tcnode)) {
-        fusion_type = AnfAlgo::GetNodeAttr<std::string>(tcnode, kAttrParallelFusionType);
+      if (prim->HasAttr(kAttrParallelFusionType)) {
+        fusion_type = GetValue<std::string>(prim->GetAttr(kAttrParallelFusionType));
       }
       // Get fusion type info.
-      if (AnfAlgo::HasNodeAttr(kAttrParallelTypeInfo, tcnode)) {
-        type_info = AnfAlgo::GetNodeAttr<std::vector<std::vector<int>>>(tcnode, kAttrParallelTypeInfo);
+      if (prim->HasAttr(kAttrParallelTypeInfo)) {
+        type_info = GetValue<std::vector<std::vector<int>>>(prim->GetAttr(kAttrParallelTypeInfo));
       }
     }
   }
 
   if (!sub_graphs_info.empty()) {
-    auto processor = GetStrProcessorFromContext();  // GetProcessorStr(anf_nodes[0]);
-    if (processor != kProcessorCuda) {
-      MS_LOG(EXCEPTION) << "Parallel fusion not support " << processor << " now.";
-    }
-
     nlohmann::json parallel_fusion_json;
     parallel_fusion_json[kJsonKeyFusionType] = fusion_type;
     parallel_fusion_json[kJsonKeyTypeInfo] = type_info;
@@ -819,7 +879,7 @@ nlohmann::json AkgKernelJsonGenerator::CreateOutputsJson(const std::vector<AnfNo
     }
     if (!found) {
       auto type_id = this->GetOutputDataType(tmp_output.first, tmp_output.second);
-      std::string dtype = TypeId2String(type_id, dump_option_.is_before_select_kernel);
+      std::string dtype = TypeIdToString(type_id, true);
       output_desc_json[kJsonKeyTensorName] =
         GetTensorName(node_json_map.at(tmp_output.first), kJsonKeyOutputDesc, std::make_pair(0, tmp_output.second));
       output_desc_json[kJsonKeyDataType] = dtype;
@@ -866,5 +926,4 @@ void ComputeCapability::GetComputeCapability() {
 #endif
   return;
 }
-}  // namespace kernel
-}  // namespace mindspore
+}  // namespace mindspore::graphkernel

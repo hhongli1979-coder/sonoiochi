@@ -30,14 +30,15 @@
 #include "backend/optimizer/pass/conv_transpose_to_conv_bp.h"
 #include "backend/optimizer/pass/reduce_sum_optimizer.h"
 #include "backend/optimizer/pass/add_dynamic_shape_attr.h"
+#include "backend/optimizer/pass/add_akg_kernel_attrs.h"
 #include "utils/ms_context.h"
 #include "debug/anf_ir_dump.h"
 
 namespace mindspore {
 namespace opt {
 void BackendCommonOptimization(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
+  MS_LOG(INFO) << "Status record: start common optimization. graph id: " << kernel_graph->graph_id();
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  MS_LOG(INFO) << "start common opt graph:" << kernel_graph->graph_id();
 #ifdef ENABLE_DUMP_IR
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
@@ -69,6 +70,7 @@ void BackendCommonOptimization(const std::shared_ptr<session::KernelGraph> &kern
     DumpIR(file_name, kernel_graph);
   }
 #endif
+  MS_LOG(INFO) << "Status record: end common optimization. graph id: " << kernel_graph->graph_id();
 }
 
 void CommonFinalOptimization(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
@@ -77,6 +79,7 @@ void CommonFinalOptimization(const std::shared_ptr<session::KernelGraph> &kernel
   auto optimizer = std::make_shared<GraphOptimizer>();
   auto pm = std::make_shared<PassManager>("final_opt");
   pm->AddPass(std::make_shared<OptimizeUpdateState>());
+  pm->AddPass(std::make_shared<AddAkgKernelAttrs>());
   optimizer->AddPassManager(pm);
   (void)optimizer->Optimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();

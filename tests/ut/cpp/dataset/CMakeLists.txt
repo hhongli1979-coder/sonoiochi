@@ -25,11 +25,14 @@ SET(DE_UT_SRCS
         c_api_dataset_div2k_test.cc
         c_api_dataset_emnist_test.cc
         c_api_dataset_fake_image_test.cc
+        c_api_dataset_fashion_mnist_test.cc
         c_api_dataset_flickr_test.cc
         c_api_dataset_iterator_test.cc
         c_api_dataset_manifest_test.cc
         c_api_dataset_minddata_test.cc
         c_api_dataset_ops_test.cc
+        c_api_dataset_photo_tour_test.cc
+        c_api_dataset_places365_test.cc
         c_api_dataset_qmnist_test.cc
         c_api_dataset_randomdata_test.cc
         c_api_dataset_save.cc

@@ -24,6 +24,7 @@
 #include <string>
 #include <vector>
 #include <set>
+#include <map>
 
 #include "utils/log_adapter.h"
 #include "ir/dtype/type.h"
@@ -335,6 +336,7 @@ constexpr auto kHcomOpTypeReduceScatter = "HcomReduceScatter";
 
 // attr key name
 constexpr auto kAttrInputNames = "input_names";
+constexpr auto kAttrAttrNames = "attr_names";
 constexpr auto kAttrIsAICPUKernel = "is_AICPU_kernel";
 constexpr auto kIsBackendCast = "is_backed_cast";
 constexpr auto kAttrOutputNames = "output_names";
@@ -357,6 +359,7 @@ constexpr auto kAttrPerm = "perm";
 constexpr auto kAttrTransposeFirst = "transpose_first";
 constexpr auto kAttrAtomicAddMemSize = "automic_add_mem_size";
 constexpr auto kAttrAtomicOutputIndexs = "atomic_output_clean_indexs";
+constexpr auto kAttrNeedAtomic = "need_atomic";
 constexpr auto kAttrAtomicWorkspaceIndexs = "atomic_workspace_clean_indexs";
 constexpr auto kAttrSwitchCondition = "switch_condition";
 constexpr auto kAttrDataType = "data_type";
@@ -476,6 +479,14 @@ constexpr auto kAttrMultiCallEnd = "multicall_end";
 constexpr auto kAttrProfilingIterEnd = "PROFILING_ITER_END";
 constexpr auto kAttrHiddenSize = "hidden_size";
 constexpr auto kAttrInputSize = "input_size";
+constexpr auto kAttrDstType = "dst_type";
+constexpr auto kAttrSkipNopOpAddr = "skip_nop_op_addr";
+constexpr auto kAttrFuncType = "func_type";
+
+// custom operator func type
+constexpr auto kCustomTypeAOT = "aot";
+constexpr auto kCustomTypePyfunc = "pyfunc";
+constexpr auto kCustomTypeTbe = "tbe";
 
 // primal attr key name
 constexpr auto kPrimalAttrForwardNodeName = "forward_node_name";
@@ -505,6 +516,9 @@ const int kValueNodeTensorMask = 2;
 constexpr auto kNCHWShapeSize = 4;
 
 // define special index in special node
+constexpr auto kDefaultStreamIndex = 0;
+constexpr auto kIndependentStreamIndex = 1;
+constexpr auto kWorldGroupStreamIndex = 2;
 constexpr auto kAnfPrimitiveIndex = 0;
 constexpr auto kFirstDataInputIndex = 1;
 constexpr auto kRealInputNodeIndexInTupleGetItem = 1;
@@ -612,6 +626,11 @@ const std::set<std::string> kOpFormatList = {kOpFormat_DEFAULT,
                                              kOpFormat_FRACTAL_Z_3D,
                                              kOpFormat_DHWNC,
                                              kOpFormat_DHWCN};
+
+constexpr auto kSliceStart = "start";
+constexpr auto kSliceStop = "stop";
+constexpr auto kSliceStep = "step";
+const std::map<std::string, size_t> kSliceAttrToIndex = {{kSliceStart, 1}, {kSliceStop, 2}, {kSliceStep, 3}};
 
 const std::set<std::string> kDefaultCompatibleFormat = {kOpFormat_ND, kOpFormat_NCHW, kOpFormat_NHWC, kOpFormat_HWCN,
                                                         kOpFormat_NCDHW};

@@ -42,6 +42,7 @@
 #include "utils/ms_utils.h"
 #include "utils/shape_utils.h"
 #include "utils/parallel_node_check.h"
+#include "frontend/operator/ops_front_infer_function.h"
 
 namespace mindspore {
 namespace abstract {
@@ -539,8 +540,9 @@ void CheckCustomPrimOutputInferResult(const PrimitivePtr &prim, const AbstractBa
                         << res_spec->ToString();
     } else if (res_spec->isa<AbstractTuple>() &&
                (res_spec->cast<AbstractTuplePtr>()->size() != LongToSize(output_num))) {
-      MS_LOG(EXCEPTION) << "Custom primitive[" << prim->ToString() << "]'s attribute[output_num]:" << output_num
-                        << " not matches the infer result " << res_spec->ToString();
+      MS_LOG(EXCEPTION) << "Custom operator primitive[" << prim->ToString()
+                        << "]'s attribute[output_num]:" << output_num << " not matches the infer result "
+                        << res_spec->ToString();
     }
   }
 }
@@ -815,9 +817,8 @@ enum class REQUIRE_TYPE { ATTR, METHOD };
 EvalResultPtr StaticGetterInferred(const ValuePtr &value, const ConfigPtr &data_conf, const AnfNodeConfigPtr &old_conf,
                                    REQUIRE_TYPE require_type = REQUIRE_TYPE::METHOD) {
   MS_EXCEPTION_IF_NULL(old_conf);
-
-  AbstractBasePtr abs_ptr = ToAbstract(value, AnalysisContext::DummyContext(), old_conf);
-  AbstractFunctionPtr abs_func = dyn_cast<abstract::AbstractFunction>(abs_ptr);
+  AbstractBasePtr abstract = ToAbstract(value, AnalysisContext::DummyContext(), old_conf);
+  AbstractFunctionPtr abs_func = dyn_cast<abstract::AbstractFunction>(abstract);
   MS_EXCEPTION_IF_NULL(abs_func);
 
   // Create new cnode
@@ -860,11 +861,11 @@ EvalResultPtr GetEvaluatedValueForNameSpaceString(const AnalysisEnginePtr &, con
   MS_EXCEPTION_IF_NULL(args_spec_list[1]);
   MS_LOG(DEBUG) << "Args[0]: " << args_spec_list[0]->ToString();
   MS_LOG(DEBUG) << "Args[1]: " << args_spec_list[1]->ToString();
-  auto data_v = args_spec_list[0]->BuildValue();
-  MS_EXCEPTION_IF_NULL(data_v);
-  if (!data_v->isa<parse::NameSpace>()) {
-    MS_LOG(EXCEPTION) << "Not supported to get attribute for " << data_v->ToString()
-                      << "\nThe data should be a NameSpace.";
+  auto data_value = args_spec_list[0]->BuildValue();
+  MS_EXCEPTION_IF_NULL(data_value);
+  if (!data_value->isa<parse::NameSpace>()) {
+    MS_EXCEPTION(TypeError) << "Not supported to get attribute for " << data_value->ToString()
+                            << "\nThe first argument should be a NameSpace, but got " << args_spec_list[0]->ToString();
   }
 
   auto item_value = args_spec_list[1]->BuildValue();
@@ -879,7 +880,7 @@ EvalResultPtr GetEvaluatedValueForNameSpaceString(const AnalysisEnginePtr &, con
 
   // item_name to func addr from obj_map
   parse::SymbolPtr symbol = item_value->cast<parse::SymbolPtr>();
-  parse::NameSpacePtr name_space = data_v->cast<parse::NameSpacePtr>();
+  parse::NameSpacePtr name_space = data_value->cast<parse::NameSpacePtr>();
   MS_EXCEPTION_IF_NULL(out_conf);
   auto out_node = out_conf->node();
   FuncGraphPtr func_graph = out_node->func_graph();
@@ -941,7 +942,7 @@ EvalResultPtr GetEvaluatedValueForBuiltinTypeAttrOrMethod(const AnalysisEnginePt
   MS_EXCEPTION_IF_NULL(data_type);
   // The method maybe a Primitive or Composite
   if (!item_value->isa<StringImm>()) {
-    MS_LOG(EXCEPTION) << "Error item is not string";
+    MS_LOG(EXCEPTION) << "Expect a string, but got: " << item_value->ToString();
   }
 
   std::string item_name = item_value->cast<StringImmPtr>()->value();
@@ -1315,21 +1316,39 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
     // Make the global parameters.
     auto global_dict = dyn_cast<AbstractDictionary>(args_spec_list[1]);  // Global parameters dict.
     MS_EXCEPTION_IF_NULL(global_dict);
-    MS_LOG(DEBUG) << "arg_1, global_dict: " << global_dict->ToString() << ", [" << global_dict->type_name() << "]";
-    ValuePtr global_dict_value = global_dict->BuildValue();
+    auto filtered_global_dict = FilterParameters(global_dict);
+    MS_LOG(DEBUG) << "arg_1, global_dict: " << global_dict->ToString()
+                  << ", filtered_global_dict: " << filtered_global_dict->ToString();
+    ValuePtr global_dict_value = filtered_global_dict->BuildValue();
     py::object global_params_dict = ValueToPyData(global_dict_value);
-    MS_LOG(DEBUG) << "arg_1, python global_params_dict: " << py::str(global_params_dict);
+    MS_LOG(DEBUG) << "arg_1, python global_params_dict: " << global_dict_value->ToString() << " -> "
+                  << py::str(global_params_dict);
     params[0] = global_params_dict;
 
     // Make the local parameters.
     auto local_dict = dyn_cast<AbstractDictionary>(args_spec_list[2]);  // Local parameters dict.
     MS_EXCEPTION_IF_NULL(local_dict);
-    MS_LOG(DEBUG) << "arg_2, local_dict: " << local_dict->ToString() << ", [" << local_dict->type_name() << "]";
-    ValuePtr local_dict_value = local_dict->BuildValue();
+    auto filtered_local_dict = FilterParameters(local_dict);
+    MS_LOG(DEBUG) << "arg_2, local_dict: " << local_dict->ToString()
+                  << ", filtered_local_dict:" << filtered_local_dict->ToString();
+    ValuePtr local_dict_value = filtered_local_dict->BuildValue();
     py::object local_params_dict = ValueToPyData(local_dict_value);
-    MS_LOG(DEBUG) << "arg_2, python local_params_dict: " << py::str(local_params_dict);
+    MS_LOG(DEBUG) << "arg_2, python local_params_dict: " << local_dict_value->ToString() << " -> "
+                  << py::str(local_params_dict);
     params[1] = local_params_dict;
     return params;
+  }
+
+  AbstractDictionaryPtr FilterParameters(const AbstractDictionaryPtr &abstract_dict) const {
+    std::vector<AbstractAttribute> kv;
+    const auto &keys_values = abstract_dict->elements();
+    // Filter out the element of Function type.
+    (void)std::copy_if(keys_values.cbegin(), keys_values.cend(), std::back_inserter(kv),
+                       [](const AbstractAttribute &item) {
+                         MS_EXCEPTION_IF_NULL(item.second);
+                         return (!item.second->isa<abstract::AbstractFunction>());
+                       });
+    return std::make_shared<AbstractDictionary>(kv);
   }
 };
 

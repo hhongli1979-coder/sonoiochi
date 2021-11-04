@@ -99,6 +99,7 @@ class Cell(Cell_):
         self._parallel_parameter_merge_net_dict = {}
         self._create_time = int(time.time() * 1e9)
         self.arguments_key = ""
+        self.compile_cache = set()
         self.parameter_broadcast_done = False
         init_pipeline()
 
@@ -190,6 +191,9 @@ class Cell(Cell_):
         The current cell type is updated when a quantization aware training network is encountered.
 
         After being invoked, it can set the cell type to 'cell_type'.
+
+        Args:
+            cell_type(str): The type of cell to be updated, cell_type can be "quant" or "second-order".
         """
         self.cell_type = cell_type
 
@@ -297,8 +301,8 @@ class Cell(Cell_):
     def __del__(self):
         if context.get_context is not None and context.get_context("mode") == context.PYNATIVE_MODE:
             _pynative_executor.del_cell(str(id(self)))
-        if hasattr(self, "_create_time"):
-            _cell_graph_executor.del_net_res(str(self._create_time))
+        if self.compile_cache:
+            _cell_graph_executor.del_net_res(self.compile_cache)
 
     def __delattr__(self, name):
         if name in self._params:
@@ -330,6 +334,10 @@ class Cell(Cell_):
     def cast_inputs(self, inputs, dst_type):
         """
         Cast inputs to specified type.
+
+        Args:
+            inputs (tuple): The cell inputs.
+            dst_type (mindspore.dtype): The specified data type.
         """
         res = list()
         for item in inputs:
@@ -355,8 +363,7 @@ class Cell(Cell_):
     def _check_construct_args(self, *inputs, **kwargs):
         """Check the args needed by the function construct"""
         if kwargs:
-            raise ValueError("For 'graph' mode, the outermost network does not support passing "
-                             "variable key-value pair parameters.")
+            raise ValueError(f"Expect no kwargs here. Did you pass wrong arguments? args: {inputs}, kwargs: {kwargs}")
         positional_args = 0
         default_args = 0
         for value in inspect.signature(self.construct).parameters.values():
@@ -390,15 +397,22 @@ class Cell(Cell_):
 
     def shard(self, strategy):
         """
-        while using auto_parallel_context = ParallelMode.AUTO_PARALLEL, if this method is applied, then
-            1. strategy = "data_parallel":
-                for all primitive ops in this cell(including ops of cells that wrapped by this cell),
-                if parallel strategy is not specified, then instead of auto-searching,
-                data parallel strategy will be generated for those primitive ops.
+        for all primitive ops in this cell(including ops of cells that wrapped by this cell),
+        if parallel strategy is not specified, then instead of auto-searching, data parallel
+        strategy will be generated for those primitive ops.
+
+        Note:
+            Only effective while using auto_parallel_context = ParallelMode.AUTO_PARALLEL.
+
+        Args:
+            strategy(str): The parallel strategy. Support: data_parallel.
+
+        Raises:
+            ValueError: if strategy is not in support list.
         """
         strategy_gen_modes = ["data_parallel"]
         if strategy not in strategy_gen_modes:
-            raise AssertionError(f"unexpected input {strategy}, must be one of {strategy_gen_modes}")
+            raise ValueError(f"unexpected input {strategy}, must be one of {strategy_gen_modes}")
 
         all_prims = self._get_prims_recursively()
         for prim in all_prims:
@@ -414,21 +428,22 @@ class Cell(Cell_):
             if _pynative_executor.is_top_cell():
                 _pynative_executor.set_lazy_build(False)
 
-    def __call__(self, *inputs, **kwargs):
+    def __call__(self, *args, **kwargs):
         if self.__class__.construct is Cell.construct:
             logger.warning(f"The '{self.__class__}' does not override the method 'construct', "
                            f"will call the super class(Cell) 'construct'.")
         if kwargs:
-            bound_args = inspect.signature(self.construct).bind(*inputs, **kwargs)
-            inputs = bound_args.args
-            kwargs = bound_args.kwargs
+            bound_arguments = inspect.signature(self.construct).bind(*args, **kwargs)
+            bound_arguments.apply_defaults()
+            args = bound_arguments.args
+            kwargs = bound_arguments.kwargs
 
         # Run in Graph mode.
         if context.get_context("mode") == context.GRAPH_MODE:
-            self._check_construct_args(*inputs, **kwargs)
+            self._check_construct_args(*args, **kwargs)
             if self.enable_hook:
                 raise ValueError("The graph mode does not support hook function.")
-            out = self.compile_and_run(*inputs)
+            out = self.compile_and_run(*args)
             return out
 
         # Run in PyNative mode.
@@ -437,20 +452,22 @@ class Cell(Cell_):
             # There many Casts in parameter_broadcast. Enable lazy_build and build faster.
             self._do_parameter_broadcast()
 
-        for item in inputs:
-            if isinstance(item, numpy.ndarray):
+        for item in args:
+            if isinstance(item, Tensor) and item.has_init:
+                item.init_data()
+            elif isinstance(item, numpy.ndarray):
                 raise TypeError("The cell inputs should not be numpy arrays.")
         if self.requires_grad is True:
             _pynative_executor.set_grad_flag(True)
-        _pynative_executor.new_graph(self, *inputs, **kwargs)
+        _pynative_executor.new_graph(self, *args, **kwargs)
         cast_inputs = list()
         if hasattr(self, "_mindspore_flags"):
             if self._mindspore_flags.get('fp16'):
-                cast_inputs = self._cast_mixed_precision_inputs(inputs, mstype.float16)
+                cast_inputs = self._cast_mixed_precision_inputs(args, mstype.float16)
             if self._mindspore_flags.get('fp32'):
-                cast_inputs = self._cast_mixed_precision_inputs(inputs, mstype.float32)
+                cast_inputs = self._cast_mixed_precision_inputs(args, mstype.float32)
         if not cast_inputs:
-            cast_inputs = inputs
+            cast_inputs = args
 
         with self.CellGuard():
             try:
@@ -464,7 +481,7 @@ class Cell(Cell_):
 
         if isinstance(output, Parameter):
             output = output.data
-        _pynative_executor.end_graph(self, output, *inputs, **kwargs)
+        _pynative_executor.end_graph(self, output, *args, **kwargs)
         return output
 
     def _add_attr(self, name, value):
@@ -711,6 +728,8 @@ class Cell(Cell_):
         new_inputs = []
         for i in inputs:
             if isinstance(i, Tensor):
+                if i.has_init:
+                    i.init_data()
                 new_inputs.append(i)
             elif context.get_context("grad_for_scalar") and isinstance(i, (int, float)):
                 new_inputs.append(i)
@@ -772,7 +791,7 @@ class Cell(Cell_):
         """
         Cast parameter according to auto mix precision level in pynative mode.
 
-        This interface is currently used in the case of auto mix precision and usually need not to be used explicitly.
+        This interface is currently used in the case of auto mix precision and usually needs not to be used explicitly.
 
         Args:
             param (Parameter): Parameters, the type of which should be cast.
@@ -823,7 +842,7 @@ class Cell(Cell_):
         """
         Remove the redundant parameters.
 
-        This interface usually need not to be used explicitly.
+        This interface usually needs not to be used explicitly.
         """
         cells = self.cells_and_names()
         for _, cell in cells:
@@ -851,7 +870,7 @@ class Cell(Cell_):
 
         Note:
             trainable_params() and other similar interfaces may return different parameter instance after
-            `init_parameters_data`, do not save these result.
+            `init_parameters_data`, do not save these results.
 
         Args:
             auto_parallel_mode (bool): If running in auto_parallel_mode.
@@ -1157,6 +1176,10 @@ class Cell(Cell_):
         Add customized attributes for cell.
 
         This method is also called when the cell class is instantiated and the class parameter 'flag' is set to True.
+
+        Args:
+            flags (dict): Network configuration information, currently it is used for the binding of network and
+                dataset. Users can also customize network attributes by this parameter. Default: None.
         """
         if not hasattr(self, "_mindspore_flags"):
             self._mindspore_flags = {}
@@ -1167,6 +1190,10 @@ class Cell(Cell_):
     def add_flags_recursive(self, **flags):
         """
         If a cell contains child cells, this method can recursively customize attributes of all cells.
+
+        Args:
+            flags (dict): Network configuration information, currently it is used for the binding of network and
+                dataset. Users can also customize network attributes by this parameter. Default: None.
         """
         self.add_flags(**flags)
         for cell in self.cells():
@@ -1189,9 +1216,8 @@ class Cell(Cell_):
         """
         Add cast on all inputs of cell and child cells to run with certain float type.
 
-        If `dst_type is mindspore.dtype.float16`, all the inputs of Cell including input, Parameter, Tensor
-        as const will be cast to float16. Please refer to the usage in source code of
-        `mindspore.train.amp.build_train_network`.
+        If `dst_type` is `mindspore.dtype.float16`, all the inputs of Cell, including input, Parameter and Tensor, will
+        be cast to float16. Please refer to the usage in source code of :func:`mindspore.build_train_network`.
 
         Note:
             Multiple calls will overwrite.
@@ -1205,6 +1231,13 @@ class Cell(Cell_):
 
         Raises:
             ValueError: If dst_type is not float32 or float16.
+
+        Examples:
+            >>> import mindspore.nn as nn
+            >>> from mindspore import dtype as mstype
+            >>>
+            >>> net = nn.Conv2d(120, 240, 4, has_bias=False, weight_init='normal')
+            >>> net.to_float(mstype.float16)
         """
         if dst_type not in (mstype.float16, mstype.float32):
             raise ValueError("The dst_type should inside float32 or float16.")
@@ -1218,7 +1251,7 @@ class Cell(Cell_):
         In order to improve the network performance, configure the network auto enable to
         accelerate the algorithm in the algorithm library.
 
-        If `boost_type is not in the algorithm library`, Please view the algorithm in the algorithm library
+        If `boost_type is not in the algorithm library`. Please view the algorithm in the algorithm library
         through `algorithm library`.
 
         Note:
@@ -1241,7 +1274,7 @@ class Cell(Cell_):
 
     def set_grad(self, requires_grad=True):
         """
-        Sets the cell flag for gradient. In pynative mode, this parameter specifies whether the network require
+        Sets the cell flag for gradient. In pynative mode, this parameter specifies whether the network requires
         gradients. If true, the backward network needed to compute the gradients will be generated when the forward
         network is executed.
 
@@ -1432,11 +1465,11 @@ class Cell(Cell_):
               primitive is subject to the recompute api of the primitive.
             - The interface can be configured only once.
               Therefore, when the parent cell is configured, the child cell should not be configured.
-            - When the memory remains after applying the recompute, configuring 'mp_comm_recompute=False'
+            - When the memory remains after applying the recomputation, configuring 'mp_comm_recompute=False'
               to improve performance if necessary.
             - When the memory still not enough after applying the recompute, configuring
               'parallel_optimizer_comm_recompute=True' to save more memory if necessary.
-              Cells in the same fusion group should has the same parallel_optimizer_comm_recompute configures.
+              Cells in the same fusion group should have the same parallel_optimizer_comm_recompute configures.
 
         Args:
             mp_comm_recompute (bool): Specifies whether the model parallel communication operators
@@ -1465,7 +1498,7 @@ class Cell(Cell_):
         Note:
             - If a parameter does not belong to any cell which has been set pipeline_stage,
               the parameter should use add_pipeline_stage to add it's pipeline_stage information.
-            - If a parameter P has been used by two operator in different stages "stageA" and "stageB",
+            - If a parameter P has been used by two operators in different stages "stageA" and "stageB",
               the parameter P should use P.add_pipeline_stage(stageA) and P.add_pipeline_stage(stageB)
               to add it's stage information before use infer_param_pipeline_stage.
 

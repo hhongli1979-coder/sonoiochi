@@ -36,6 +36,7 @@
 namespace mindspore {
 namespace opt {
 static const std::set<std::string> kDevice = {"Ascend310", "Ascend710"};
+static const std::map<int64_t, std::string> kEnumFormatToStrMap = {{Format::NCHW, "NCHW"}, {Format::NHWC, "NHWC"}};
 namespace {
 constexpr auto kMakeTuple = "MakeTuple";
 constexpr auto kOutputNames = "outputs_names";
@@ -51,6 +52,50 @@ constexpr auto kDelRedundantTranspose = "DeleteRedundantTranspose";
 constexpr size_t kDependInputNum = 3;
 constexpr size_t kDependFirstInputIdx = 1;
 constexpr size_t kTupleGetItemFirstInputIdx = 1;
+
+STATUS PreProcForMindIr(const FuncGraphPtr &func_graph) { return lite::RET_OK; }
+
+STATUS PreProcForTF(const FuncGraphPtr &func_graph) {
+  if (!lite::RunOptimizerPass(func_graph, {kInferShapePass})) {
+    MS_LOG(ERROR) << "Infer shape pass failed.";
+    return lite::RET_ERROR;
+  }
+  auto node_list = TopoSort(func_graph->get_return());
+  for (auto &node : node_list) {
+    CHECK_NULL_RETURN(node);
+    if (!utils::isa<CNodePtr>(node)) {
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    CHECK_NULL_RETURN(cnode);
+    auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+    CHECK_NULL_RETURN(prim);
+    if (prim->GetAttr(ops::kFormat) != nullptr) {
+      auto node_format = GetValue<int64_t>(prim->GetAttr(ops::kFormat));
+      if (kEnumFormatToStrMap.find(node_format) != kEnumFormatToStrMap.end()) {
+        std::string format = kEnumFormatToStrMap.at(node_format);
+        prim->AddAttr("io_format", MakeValue(format));
+      }
+    }
+  }
+  return lite::RET_OK;
+}
+
+STATUS PreProcForCaffe(const FuncGraphPtr &func_graph) {
+  if (!lite::RunOptimizerPass(func_graph, {kInferShapePass, kToNCHWFormatPass, kDelRedundantTranspose})) {
+    MS_LOG(ERROR) << "To nchw format failed.";
+    return lite::RET_ERROR;
+  }
+  return lite::RET_OK;
+}
+
+STATUS PreProcForOnnx(const FuncGraphPtr &func_graph) {
+  if (!lite::RunOptimizerPass(func_graph, {kInferShapePass, kToNCHWFormatPass, kDelRedundantTranspose})) {
+    MS_LOG(ERROR) << "To nchw format failed.";
+    return lite::RET_ERROR;
+  }
+  return lite::RET_OK;
+}
 }  // namespace
 
 AclPassImpl::AclPassImpl(const converter::Flags &config)
@@ -146,10 +191,13 @@ STATUS AclPassImpl::DeparseGraph(const FuncGraphPtr &func_graph, const FuncGraph
     MS_LOG(ERROR) << "Run mapper primitive failed.";
     return lite::RET_ERROR;
   }
-
   if (lite::AdapteSpatialNode(func_graph, manager) != lite::RET_OK) {
     MS_LOG(ERROR) << "Adapter spatial node failed.";
     return lite::RET_ERROR;
+  }
+  if (lite::acl::DelRedundantParameter(func_graph) != lite::RET_OK) {
+    MS_LOG(ERROR) << "Delete redundant parameter failed.";
+    return lite::RET_OK;
   }
   return lite::RET_OK;
 }
@@ -167,14 +215,24 @@ STATUS AclPassImpl::CommonPass(const FuncGraphPtr &func_graph) {
 }
 
 STATUS AclPassImpl::PreProcGraph(const FuncGraphPtr &func_graph) {
-  if (fmk_type_ == converter::kFmkTypeMs) {
-    MS_LOG(DEBUG) << "MindIr no need to change format.";
-    return lite::RET_OK;
-  }
-  // The format of nodes (cnode, parameter, val) must be nchw due to interface of convert om
-  if (!lite::RunOptimizerPass(func_graph, {kInferShapePass, kToNCHWFormatPass, kDelRedundantTranspose})) {
-    MS_LOG(ERROR) << "To nchw format failed.";
+  if (CommonPass(func_graph) != lite::RET_OK) {
+    MS_LOG(ERROR) << "Common pass failed.";
     return lite::RET_ERROR;
+  }
+  std::map<converter::FmkType, std::function<STATUS(const FuncGraphPtr &)>> fmk_proc_func = {
+    {converter::kFmkTypeMs, PreProcForMindIr},
+    {converter::kFmkTypeTf, PreProcForTF},
+    {converter::kFmkTypeCaffe, PreProcForCaffe},
+    {converter::kFmkTypeOnnx, PreProcForOnnx},
+  };
+  if (fmk_proc_func.find(fmk_type_) != fmk_proc_func.end()) {
+    auto func = fmk_proc_func.at(fmk_type_);
+    if (func(func_graph) != lite::RET_OK) {
+      MS_LOG(ERROR) << "Pre proc failed, fmk " << fmk_type_;
+      return lite::RET_ERROR;
+    }
+  } else {
+    MS_LOG(WARNING) << "Not support fmk type " << fmk_type_;
   }
   MS_LOG(DEBUG) << "Pre proc graph success.";
   return lite::RET_OK;
@@ -345,9 +403,7 @@ STATUS AclPassImpl::TraceOutput(const AnfNodePtr &node) {
   static size_t iter = 0;
   CHECK_NULL_RETURN(node);
   AnfNodePtr cur_node = node;
-  AnfNodePtr pre_node = nullptr;
   while (cur_node->isa<CNode>() && IsPrimitiveCNode(cur_node, prim::kPrimTupleGetItem)) {
-    pre_node = cur_node;
     auto tmp = cur_node->cast<CNodePtr>();
     CHECK_NULL_RETURN(tmp);
     cur_node = tmp->input(kTupleGetItemFirstInputIdx);
@@ -377,9 +433,6 @@ STATUS AclPassImpl::TraceOutput(const AnfNodePtr &node) {
   } else {
     MS_LOG(INFO) << "Graph out name: " << cnode->fullname_with_scope();
     graph_output_names_.emplace_back(cnode->fullname_with_scope());
-    if (pre_node != nullptr && IsPrimitiveCNode(pre_node, prim::kPrimTupleGetItem)) {
-      cnode = pre_node->cast<CNodePtr>();
-    }
     std::vector<int64_t> dims;
     if (lite::acl::GetShapeVectorFromCNode(cnode, &dims) != lite::RET_OK) {
       MS_LOG(ERROR) << "Get node shape failed.";

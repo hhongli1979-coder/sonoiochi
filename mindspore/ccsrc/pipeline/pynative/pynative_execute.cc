@@ -148,6 +148,11 @@ std::string GetPyObjId(const py::handle &obj) {
 std::string GetId(const py::handle &obj) {
   if (py::isinstance<tensor::Tensor>(obj)) {
     auto tensor_ptr = py::cast<tensor::TensorPtr>(obj);
+    if (tensor_ptr->is_parameter()) {
+      const auto &param_info = tensor_ptr->param_info();
+      MS_EXCEPTION_IF_NULL(param_info);
+      return param_info->name();
+    }
     return tensor_ptr->id();
   } else if (py::isinstance<mindspore::Type>(obj)) {
     auto type_ptr = py::cast<mindspore::TypePtr>(obj);
@@ -503,7 +508,18 @@ void ConstructInputTensor(const OpExecInfoPtr &op_run_info, std::vector<int64_t>
   MS_EXCEPTION_IF_NULL(op_prim);
   // Checking whether attr conversion is needed.
   opt::ConstInputToAttrInfoRegister reg;
-  bool reg_exist = opt::ConstInputToAttrInfoRegistry::Instance().GetRegisterByOpName(op_run_info->op_name, &reg);
+  bool reg_exist = false;
+  if (op_run_info->op_name == prim::kPrimCustom->name()) {
+    // Custom op needs to set reg dynamically
+    std::unordered_set<size_t> attr_indexes;
+    opt::GetCustomOpAttrIndex(op_prim, &attr_indexes);
+    if (!attr_indexes.empty()) {
+      reg_exist = true;
+      reg.SetConstInputToAttr(attr_indexes);
+    }
+  } else {
+    reg_exist = opt::ConstInputToAttrInfoRegistry::Instance().GetRegisterByOpName(op_run_info->op_name, &reg);
+  }
   if (op_run_info->is_dynamic_shape &&
       dynamic_shape_const_input_to_attr.find(op_run_info->op_name) == dynamic_shape_const_input_to_attr.end()) {
     MS_LOG(DEBUG) << "current node is dynamic shape: " << op_run_info->op_name;
@@ -1255,10 +1271,10 @@ void ForwardExecutor::DoSignatrueCast(const PrimitivePyPtr &prim,
     }
 
     if (!py::isinstance<tensor::Tensor>(obj) && !py::isinstance<py::int_>(obj) && !py::isinstance<py::float_>(obj)) {
-      MS_EXCEPTION(TypeError) << "For '" << prim->name() << "', the " << i
-                              << "th input is a not support implicit conversion type: "
-                              << py::cast<std::string>(obj.attr("__class__").attr("__name__")) << ", and the value is "
-                              << py::cast<py::str>(obj) << ".";
+      MS_EXCEPTION(TypeError) << "For '" << prim->name() << "', the " << i << "th input " << signature[i].name
+                              << " is a not support implicit conversion. "
+                              << "Its type is " << py::cast<std::string>(obj.attr("__class__").attr("__name__"))
+                              << ", and the value is " << py::cast<py::str>(obj) << ". Only support Tensor or Scalar.";
     }
     py::object cast_output = DoAutoCast(input_args[i], it->second, op_exec_info->op_name, i);
     input_args[i] = cast_output;
@@ -1377,7 +1393,7 @@ AnfNodePtr GradExecutor::GetInput(const py::object &obj, bool op_mask) {
     }
     node = graph_info->params.at(obj_id);
     MS_EXCEPTION_IF_NULL(node);
-    MS_LOG(DEBUG) << "Get input param node " << node->ToString() << " " << obj_id;
+    MS_LOG(DEBUG) << "Get input param node " << node->ToString() << ", obj id " << obj_id;
     return node;
   }
 

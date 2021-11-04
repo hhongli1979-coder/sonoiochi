@@ -34,8 +34,6 @@
 #include "backend/optimizer/graph_kernel/model/lite_graph.h"
 
 namespace mindspore::graphkernel {
-using kernel::DumpOption;
-
 constexpr auto kIsFeatureMapOutput = "IsFeatureMapOutput";
 constexpr auto kIsFeatureMapInputList = "IsFeatureMapInputList";
 constexpr auto kGraphKernelModule = "mindspore._extends.graph_kernel";
@@ -146,6 +144,6 @@ std::vector<PrimitivePtr> GetValidOps(
 // return a func_graph's manager
 FuncGraphManagerPtr GetFuncGraphManager(const FuncGraphPtr &func_graph);
 
-void UpdateMng(FuncGraphManagerPtr mng, const FuncGraphPtr &func_graph);
+void UpdateMng(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph);
 }  // namespace mindspore::graphkernel
 #endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_GRAPH_KERNEL_HELPER_H_

@@ -72,6 +72,8 @@ class _AutoParallelContext:
         self.check_context_handle()
         if device_num < 1 or device_num > 4096:
             raise ValueError("Device num must be in [1, 4096], but got {}".format(device_num))
+        from mindspore.communication._comm_helper import _HCCL_TEST_AVAILABLE
+        self._context_handle.set_hccl_test_avaible(_HCCL_TEST_AVAILABLE)
         self._context_handle.set_device_num(device_num)
 
     def get_device_num(self):
@@ -107,9 +109,6 @@ class _AutoParallelContext:
             raise TypeError("The type of pipeline_stage_num must be int.")
         if stages < 1:
             raise ValueError("pipeline_stage_num can't be less than 1.")
-        backend = context.get_context("device_target")
-        if backend == "GPU" and stages > 1:
-            raise RuntimeError("Now GPU don't support pipeline parallel.")
         self.check_context_handle()
         self._context_handle.set_pipeline_stage_split_num(stages)
 

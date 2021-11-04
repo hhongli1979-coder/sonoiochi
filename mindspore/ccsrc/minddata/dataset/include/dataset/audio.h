@@ -25,8 +25,9 @@
 
 #include "include/api/dual_abi_helper.h"
 #include "include/api/status.h"
-#include "minddata/dataset/include/dataset/constants.h"
-#include "minddata/dataset/include/dataset/transforms.h"
+#include "include/api/types.h"
+#include "include/dataset/constants.h"
+#include "include/dataset/transforms.h"
 
 namespace mindspore {
 namespace dataset {
@@ -280,6 +281,12 @@ class DCShift : public TensorTransform {
   struct Data;
   std::shared_ptr<Data> data_;
 };
+
+/// \param[in] n_mfcc Number of mfc coefficients to retain, the value must be greater than 0.
+/// \param[in] n_mels Number of mel filterbanks, the value must be greater than 0.
+/// \param[in] norm Norm to use, can be NormMode::kNone or NormMode::kOrtho.
+/// \return Status error code, returns OK if no error encountered.
+Status CreateDct(mindspore::MSTensor *output, int32_t n_mfcc, int32_t n_mels, NormMode norm = NormMode::kNone);
 
 /// \brief Design two-pole deemph filter. Similar to SoX implementation.
 class DeemphBiquad final : public TensorTransform {
@@ -574,6 +581,36 @@ class Overdrive final : public TensorTransform {
 
   /// \brief Destructor.
   ~Overdrive() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
+/// \brief Phaser TensorTransform.
+class Phaser final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] sample_rate Sampling rate of the waveform, e.g. 44100 (Hz).
+  /// \param[in] gain_in Desired input gain at the boost (or attenuation) in dB.
+  ///     Allowed range of values is [0, 1] (Default=0.4).
+  /// \param[in] gain_out Desired output gain at the boost (or attenuation) in dB.
+  ///     Allowed range of values is [0, 1e9] (Default=0.74).
+  /// \param[in] delay_ms Desired delay in milli seconds. Allowed range of values is [0, 5] (Default=3.0).
+  /// \param[in] decay Desired decay relative to gain-in. Allowed range of values is [0, 0.99] (Default=0.4).
+  /// \param[in] mod_speed Modulation speed in Hz. Allowed range of values is [0.1, 2] (Default=0.5).
+  /// \param[in] sinusoidal If true, use sinusoidal modulation (preferable for multiple instruments).
+  ///     If false, use triangular modulation (gives single instruments a sharper phasing effect) (Default=true).
+  Phaser(int32_t sample_rate, float gain_in = 0.4f, float gain_out = 0.74f, float delay_ms = 3.0f, float decay = 0.4f,
+         float mod_speed = 0.5f, bool sinusoidal = true);
+
+  /// \brief Destructor.
+  ~Phaser() = default;
 
  protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.

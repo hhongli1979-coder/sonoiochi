@@ -17,14 +17,17 @@
 #include "src/lite_model.h"
 #include <sys/stat.h>
 #include <iostream>
-#include <fstream>
+#include <functional>
 #include <vector>
+#include <algorithm>
 #include <set>
 #include <unordered_map>
 #include <memory>
+#include <numeric>
 #include "src/common/prim_util.h"
 #include "src/common/graph_util.h"
 #include "src/common/file_utils.h"
+#include "src/tensor.h"
 #ifdef ENABLE_V0
 #include "src/ops/compat/compat_register.h"
 #endif
@@ -118,6 +121,12 @@ void LiteModel::Free() {
     node_buf = nullptr;
   }
   node_bufs_.resize(0);
+
+  for (auto *schema_tensor_wrapper : inner_all_tensors_) {
+    delete schema_tensor_wrapper;
+  }
+  inner_all_tensors_.clear();
+
 #ifdef ENABLE_MODEL_OBF
   for (auto &prim : deobf_prims_) {
     free(prim);
@@ -197,7 +206,7 @@ int LiteModel::VersionVerify(flatbuffers::Verifier *verify) const {
 
 int LiteModel::NodeVerify() const {
   auto tensor_size = this->all_tensors_.size();
-  uint32_t subgraph_size = this->sub_graphs_.size();
+  uint32_t subgraph_size = static_cast<uint32_t>(this->sub_graphs_.size());
 
   for (auto &node : this->all_nodes_) {
     if (node == nullptr || node->primitive_ == nullptr) {
@@ -214,7 +223,13 @@ int LiteModel::NodeVerify() const {
       MS_LOG(ERROR) << "Index of node->output_indices_ is beyond size.";
       return RET_ERROR;
     }
-
+    if (std::any_of(node->output_indices_.begin(), node->output_indices_.end(), [&](const uint32_t &idx) {
+          return this->all_tensors_[idx]->nodeType() == NodeType_ValueNode &&
+                 this->all_tensors_[idx]->data() != nullptr;
+        })) {
+      MS_LOG(ERROR) << "node output tensor node type is ValueNode, node name: " << node->name_;
+      return RET_ERROR;
+    }
     if (IsPartialNode(node->primitive_, schema_version_)) {
       auto subgraph_index = GetPartialGraphIndex(node->primitive_, schema_version_);
       if (static_cast<uint32_t>(subgraph_index) >= subgraph_size) {
@@ -270,6 +285,16 @@ bool LiteModel::ModelVerify() const {
     return false;
   }
 
+  if (this->input_indices_.empty()) {
+    MS_LOG(ERROR) << "Model does not have inputs.";
+    return false;
+  }
+
+  if (this->output_indices_.empty()) {
+    MS_LOG(ERROR) << "Model does not have outputs.";
+    return false;
+  }
+
   auto all_tensors_size = this->all_tensors_.size();
   for (auto input_index : this->input_indices_) {
     if (input_index >= all_tensors_size) {
@@ -279,6 +304,12 @@ bool LiteModel::ModelVerify() const {
     auto *tensor = this->all_tensors_.at(input_index);
     if (tensor == nullptr) {
       MS_LOG(ERROR) << "Tensor in all tensors is nullptr.";
+      return false;
+    }
+    // check the input data type
+    auto element_size = DataTypeSize(static_cast<const TypeId>(tensor->dataType()));
+    if (element_size == 0) {
+      MS_LOG(ERROR) << "The data type is not supported to malloc.";
       return false;
     }
   }
@@ -291,7 +322,7 @@ bool LiteModel::ModelVerify() const {
   return NodeVerify() == RET_OK && SubGraphVerify() == RET_OK;
 }
 
-const void *LiteModel::GetMetaGraphByVerison() {
+const void *LiteModel::GetMetaGraphByVerison() const {
   MS_ASSERT(this->buf != nullptr);
   if (schema_version_ == SCHEMA_VERSION::SCHEMA_CUR) {
     return reinterpret_cast<const void *>(schema::GetMetaGraph(this->buf));
@@ -344,7 +375,7 @@ int LiteModel::GenerateModelByVersion(const void *meta_graph) {
 }
 
 int LiteModel::ConstructModel() {
-  if (this->buf == nullptr || this->buf_size_ <= 0) {
+  if (this->buf == nullptr || this->buf_size_ == 0) {
     MS_LOG(ERROR) << "cannot construct model.";
     return RET_NULL_PTR;
   }
@@ -377,7 +408,45 @@ int LiteModel::ConstructModel() {
     return RET_ERROR;
   }
 
-  return ModelVerify() ? RET_OK : RET_ERROR;
+  if (!ModelVerify()) {
+    MS_LOG(ERROR) << "ModelVerify failed.";
+    return RET_ERROR;
+  }
+
+  if (!PrepareInnerTensors()) {
+    MS_LOG(ERROR) << "PrepareInnerTensors failed.";
+    return RET_ERROR;
+  }
+
+  return RET_OK;
+}
+
+bool LiteModel::PrepareInnerTensors() {
+  if (!this->inner_all_tensors_.empty()) {
+    MS_LOG(ERROR) << "Already prepared tensors";
+    return false;
+  }
+  this->inner_all_tensors_.resize(all_tensors_.size());
+  for (size_t i = 0; i < all_tensors_.size(); i++) {
+    auto tensor_data = new (std::nothrow) SchemaTensorWrapper::TensorData(i);
+    if (tensor_data == nullptr) {
+      MS_LOG(ERROR) << "Create SchemaTensorWrapper return nullptr";
+      return false;
+    }
+    if (!tensor_data->Init(*(all_tensors_.at(i)), static_cast<SCHEMA_VERSION>(schema_version_))) {
+      delete tensor_data;
+      return false;
+    }
+    this->inner_all_tensors_[i] = new SchemaTensorWrapper(all_tensors_.at(i), tensor_data);
+  }
+  return true;
+}
+
+SchemaTensorWrapper *LiteModel::GetSchemaTensor(const size_t &tensor_index) const {
+  if (tensor_index >= this->inner_all_tensors_.size()) {
+    return nullptr;
+  }
+  return this->inner_all_tensors_.at(tensor_index);
 }
 
 namespace {
@@ -426,7 +495,7 @@ Model *ImportFromBuffer(const char *model_buf, size_t size, bool take_buf) {
 Model *Model::Import(const char *model_buf, size_t size) { return ImportFromBuffer(model_buf, size, false); }
 
 Model *Model::Import(const char *filename) {
-  size_t size = -1;
+  size_t size = 0;
   auto buf = ReadFile(filename, &size);
   if (buf == nullptr) {
     return nullptr;

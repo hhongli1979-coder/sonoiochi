@@ -19,7 +19,10 @@ import inspect
 import json
 import functools
 from mindspore import ops
-from mindspore.ops.op_info_register import RegOp
+from mindspore import log as logger
+from mindspore.ops.op_info_register import RegOp, DataType
+from mindspore.ops._register_for_op import PyFuncRegistry
+from mindspore.common import dtype as mstype
 from mindspore._c_expression import Oplib
 
 
@@ -91,8 +94,8 @@ class CustomRegOp(RegOp):
                 Please note that target and the `func_type` of `Custom` op have some constraints.
                 If func_type is "akg", target can be one of ["Ascend", "GPU"].
                 If func_type is "tbe", target can only be "Ascend".
-                If func_type is "lib", target can only be "GPU".
-                If func_type is "py_func", target can only be "CPU".
+                If func_type is "aot", target can be one of ["GPU", "CPU"].
+                If func_type is "pyfunc", target can only be "CPU".
                 Default: None.
         """
         self._is_string(target)
@@ -126,6 +129,10 @@ def custom_op_info_register(*reg_info):
     return decorator
 
 
+def get_pyfunc(fn):
+    return Custom.registered_py_id.get(fn)
+
+
 class Custom(ops.PrimitiveWithInfer):
     r"""
     `Custom` primitive is used for user defined operators and is to enhance the expressive ability of built-in
@@ -137,10 +144,60 @@ class Custom(ops.PrimitiveWithInfer):
         This is an experimental prototype that is subject to change.
 
     Args:
-        func (Union[function, str]): If func is of function type, then func should be a Python function which describes
-            the computation logic of a user defined operator. The function can be one of the following:
-            1. A AKG operator implementation function, which can use ir builder/tvm compute/hybrid grammar.
-            2. A TBE operator implementation function.
+        func (Union[function, str]):
+            function:
+                If func is of function type, then func should be a Python function which describes
+                the computation logic of a user defined operator. The function can be one of the following:
+                1. A AKG operator implementation function, which can use ir builder/tvm compute/hybrid grammar.
+                2. A TBE operator implementation function.
+                3. A pure python function
+
+            str:
+                If func is of str type, then str should be a path of binary file along with a function name. This could
+                only be used when func_type is "aot". Currently "aot" supports GPU/CPU(linux only) platform.
+                "aot" means ahead of time, in which case Custom directly launches user defined "xxx.so" file as
+                an operator. Users need compile a handwriting "xxx.cu"/"xxx.cc" file into "xxx.so" ahead of time, and
+                offer the path of the file along with a function name.
+
+                "xxx.so" file Generation:
+                    1) GPU Platform:
+                        Given user defined "xxx.cu" file (ex. "{path}/add.cu"),
+                        use nvcc command to compile it.(ex. "nvcc --shared -Xcompiler -fPIC -o add.so add.cu")
+                    2) CPU Platform:
+                        Given user defined "xxx.cc" file (ex. "{path}/add.cc"),
+                        use g++/gcc command to compile it.(ex. "g++ --shared -fPIC  -o add.so add.cc")
+                Define a "xxx.cc"/"xxx.cu" file:
+                    "aot" is a cross-platform identity. The functions defined in "xxx.cc" or "xxx.cu" share the same
+                    args. Typically, the function should be as:
+
+                    int func(int nparam, void **params, int *ndims, int64_t **shapes, const char **dtypes, void *stream,
+                         void *extra)
+
+                    Parameters:
+                        nparam(int): total number of inputs plus outputs; suppose the operator has 2 inputs and 3
+                        outputs, then nparam=5
+                        params(void **): a pointer to the array of inputs and outputs' pointer; the pointer type of
+                        inputs and outputs is void * ; suppose the operator has 2 inputs and 3 outputs, then the first
+                        input's pointer is nparam[0] and the second output's pointer is nparam[4]
+                        ndims(int *): a pointer to the array of inputs and outputs' dimension num; suppose params[i]
+                            is a 1024x1024 tensor and params[j] is a 77x83x4 tensor, then ndims[i]=2, ndims[j]=3.
+                        shapes(int64_t **): a pointer to the array of inputs and outputs' shapes(int64_t *); the ith
+                            input's jth dimension's size is shapes[i][j](0<=j<ndims[i]); suppose params[i]
+                            is a 2x3 tensor and params[j] is a 3x3x4 tensor, then shapes[i][0]=2, shapes[j][2]=4.
+                        dtypes(const char **): a pointer to the array of inputs and outputs' types(const char *);
+                            (ex. "float32", "float16", "float", "float64", "int", "int8", "int16", "int32", "int64",
+                            "uint", "uint8", "uint16", "uint32", "uint64", "bool")
+                        stream(void *): stream pointer, only used in cuda file
+                        extra(void *): used for further extension
+                    Return Value(int):
+                        0: raise no Exception
+                        larger than 0: will raise Exception
+                    Examples:
+                        see details tests/st/ops/graph_kernel/custom/aot_test_files/
+                Use it in Custom:
+                    Custom(func="{path}/{file_name}:{func_name}",...)
+                    (ex. Custom(func="./reorganize.so:CustomReorganize", out_shape=[1], out_type=mstype.float32))
+
         out_shape (Union[function, list, tuple]): The output shape infer function or the value of output shape of func.
             If func has single output, then the value of output shape is a list.
             If func has multiple outputs, then the value of output shape is a tuple of list, each list represents the
@@ -149,8 +206,8 @@ class Custom(ops.PrimitiveWithInfer):
             function or the value of output dtype of func.
             If func has single output, then the value of output shape is a mindspore.dtype.
             If func has multiple outputs, then the value of output shape is a tuple of mindspore.dtype.
-        func_type (str): The implementation type of func, should be one of ["akg", "tbe", "lib", "py_func"].
-        grad (function): The gradient function of func. Default: None.
+        func_type (str): The implementation type of func, should be one of ["akg", "tbe", "aot", "pyfunc"].
+        bprop (function): The gradient function of func. Default: None.
         reg_info (Union[str, dict, list, tuple]): Represents the registration information of func with json format of
             type str or dict. The registration information specifies supported formats of input and output, attributes
             and target of func. If reg_info is a list or tuple, then each item should be with json format of type str
@@ -174,76 +231,135 @@ class Custom(ops.PrimitiveWithInfer):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore as ms
+        >>> from mindspore.common import dtype as mstype
+        >>> from mindspore.ops.operations.custom_ops import Custom, CustomRegOp, custom_op_info_register
         >>> from mindspore.ops.op_info_register import DataType
         >>> from mindspore.nn import Cell
-        >>>
+        >>> #-----------------------------------------------
+        >>> #--------------func_type="tbe"------------------
         >>> square_with_bias_op_info = CustomRegOp() \
-        >>>     .fusion_type("OPAQUE") \
-        >>>     .attr("bias", "required", "float") \
-        >>>     .input(0, "x") \
-        >>>     .output(0, "y") \
-        >>>     .dtype_format(DataType.F32_Default, DataType.F32_Default) \
-        >>>     .dtype_format(DataType.F16_Default, DataType.F16_Default) \
-        >>>     .target("Ascend") \
-        >>>     .get_op_info()
-        >>>
+        ...     .fusion_type("OPAQUE") \
+        ...     .attr("bias", "required", "float") \
+        ...     .input(0, "x") \
+        ...     .output(0, "y") \
+        ...     .dtype_format(DataType.F32_Default, DataType.F32_Default) \
+        ...     .dtype_format(DataType.F16_Default, DataType.F16_Default) \
+        ...     .target("Ascend") \
+        ...     .get_op_info()
         >>> @custom_op_info_register(square_with_bias_op_info)
-        >>> def square_with_bias(input_x, output_y, bias=0.0, kernel_name="square_with_bias"):
-        >>>     import te.lang.cce
-        >>>     from te import tvm
-        >>>     from topi import generic
-        >>>     from topi.cce import util
-        >>>
-        >>>     shape = input_x.get("shape")
-        >>>     dtype = input_x.get("dtype").lower()
-        >>>
-        >>>     shape = util.shape_refine(shape)
-        >>>     data = tvm.placeholder(shape, name="data", dtype=dtype.lower())
-        >>>
-        >>>     with tvm.target.cce():
-        >>>         res0 = te.lang.cce.vmul(data, data)
-        >>>         res = te.lang.cce.vadds(res0, bias)
-        >>>         sch = generic.auto_schedule(res)
-        >>>
-        >>>     config = {"print_ir": False,
-        >>>               "name": kernel_name,
-        >>>               "tensor_list": [data, res]}
-        >>>
-        >>>     te.lang.cce.cce_build_code(sch, config)
-        >>>
+        ... def square_with_bias(input_x, output_y, bias=0.0, kernel_name="square_with_bias"):
+        ...     import te.lang.cce
+        ...     from te import tvm
+        ...     from topi import generic
+        ...     from topi.cce import util
+        ...
+        ...     shape = input_x.get("shape")
+        ...     dtype = input_x.get("dtype").lower()
+        ...
+        ...     shape = util.shape_refine(shape)
+        ...     data = tvm.placeholder(shape, name="data", dtype=dtype.lower())
+        ...
+        ...     with tvm.target.cce():
+        ...         res0 = te.lang.cce.vmul(data, data)
+        ...         res = te.lang.cce.vadds(res0, bias)
+        ...         sch = generic.auto_schedule(res)
+        ...
+        ...     config = {"print_ir": False,
+        ...               "name": kernel_name,
+        ...               "tensor_list": [data, res]}
+        ...
+        ...     te.lang.cce.cce_build_code(sch, config)
         >>> class Net(Cell):
-        >>>     def __init__(self):
-        >>>         super(Net1, self).__init__()
-        >>>         self.square_with_bias = Custom(square_with_bias, out_shape=[2, 3], out_dtype=mstype.float32, \
-        >>>                                        func_type="tbe")
-        >>>
-        >>>     def construct(self, x):
-        >>>         res = self.square_with_bias(x, 1.0)
-        >>>         return res
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.square_with_bias = Custom(square_with_bias, out_shape=[2, 3], out_dtype=mstype.float32, \
+        ...                                        func_type="tbe")
+        ...     def construct(self, x):
+        ...         res = self.square_with_bias(x, 1.0)
+        ...         return res
+        >>> #-----------------------------------------------
+        >>> #--------func_type="aot", platform=GPU----------
+        >>> reorganize_op_info = CustomRegOp() \
+        ...     .input(0, "x1") \
+        ...     .input(1, "x2") \
+        ...     .output(0, "y") \
+        ...     .dtype_format(DataType.F32_Default, DataType.I64_Default, DataType.F32_Default) \
+        ...     .target("GPU") \
+        ...     .get_op_info()
+        >>> class AOTSingleOutputNet(Cell):
+        ...     def __init__(self, func, out_shapes, out_types, reg=None):
+        ...         super(AOTSingleOutputNet, self).__init__()
+        ...         self.program = Custom("./reorganize.so:CustomReorganize", (2,3), mstype.float32, "aot", \
+        ...                                              reorganize_gpu_info)
+        ...     def construct(self, x, y):
+        ...         return self.program(x, y)
+        >>> #-----------------------------------------------
+        >>> #------------func_type="pyfunc"-----------------
+        >>> multi_output_op_info = CustomRegOp() \
+        ...     .input(0, "x1") \
+        ...     .input(1, "x2") \
+        ...     .output(0, "y1") \
+        ...     .output(1, "y2") \
+        ...     .dtype_format(DataType.F32_Default, DataType.F32_Default, DataType.F32_Default, DataType.F32_Default) \
+        ...     .get_op_info()
+        >>> @custom_op_info_register(multi_output_op_info)
+        >>> def func_multi_output(x1, x2):
+        ...     return (x1 + x2), (x1 - x2)
+        >>> class PyFuncNet(nn.Cell):
+        ...     def __init__(self, fn, out_shapes, out_types,):
+        ...         super().__init__()
+        ...         self.func = Custom(func_multi_output, ((2,3), (2,3)), (ms.float32, ms.float32), "pyfunc")
+        ...     def construct(self, x1, x2):
+        ...         return self.func(x1, x2)
     """
 
     registered_func = {}
+    attr_dict = {}  # Save input_names and attr_names for func.
+    registered_py_id = PyFuncRegistry()
 
-    def __init__(self, func, out_shape, out_dtype, func_type, grad=None, reg_info=None):
+    def __init__(self, func, out_shape, out_dtype, func_type, bprop=None, reg_info=None):
         ops.PrimitiveWithInfer.__init__(self, "Custom")
 
         self.supported_targets = ["Ascend", "GPU", "CPU"]
         self.func = func
         self.func_name = ""
+        self.uniq_name = ""
+        self.fn_id = -1
+        self.imply_path = ""
         if callable(self.func):
             # Get the original function if func is decorated
             if "__wrapped__" in self.func.__dict__:
                 self.func = self.func.__dict__["__wrapped__"]
+            self.imply_path = os.path.realpath(inspect.getfile(self.func))
             self.func_name = self.func.__name__
+            self.fn_id = id(self.func)
+            self.uniq_name = self.name+"_"+self.func_name+"_"+str(self.fn_id)
+            if func_type == "pyfunc":
+                Custom.registered_py_id.register(self.fn_id, self.func)
         elif isinstance(self.func, str):
             self.func_name = self.func
+            self.uniq_name = self.name + "_" + self.func_name
         else:
             raise TypeError("func should be of type function or str, but got {}".format(type(self.func)))
         self.add_prim_attr("func_name", self.func_name)
+        self.add_prim_attr("uniq_name", self.uniq_name)
+        self.add_prim_attr("fn_id", self.fn_id)
+        self.add_prim_attr("imply_path", self.imply_path)
         self.out_shape = out_shape
         self.out_dtype = out_dtype
-        self.grad = grad
+        self.bprop = bprop
         self.func_type = func_type
+        self.fake_output = False
+        self.single_scalar_output = False
+        if not self.out_dtype:
+            self.fake_output = True
+        elif not self.out_shape:
+            self.single_scalar_output = True
+
+        self.add_prim_attr("fake_output", self.fake_output)
+        self.add_prim_attr("single_scalar_output", self.single_scalar_output)
+
         # Register info
         self.register_info(reg_info)
 
@@ -260,19 +376,28 @@ class Custom(ops.PrimitiveWithInfer):
             else:
                 self.func_type = "hybrid"
         self.add_prim_attr("func_type", self.func_type)
+        self.update_attr()
 
     def infer_shape(self, *args):
         if callable(self.out_shape):
             return self.out_shape(*args)
-        return self.out_shape
+        if self.out_shape:
+            return self.out_shape
+        logger.warning("The function output are empty tuple. Add a placeholder instead. "
+                       "Do not use it as it could be any uninitialized data.")
+        return (1,)
 
     def infer_dtype(self, *args):
         if callable(self.out_dtype):
             return self.out_dtype(*args)
-        return self.out_dtype
+        if self.out_dtype:
+            return self.out_dtype
+        logger.warning("The function output are empty tuple. Add a placeholder instead. "
+                       "Do not use it as it could be any uninitialized data.")
+        return mstype.int32
 
     def get_bprop(self):
-        return self.grad
+        return self.bprop
 
     def register_info(self, info):
         """Register reg_info."""
@@ -280,12 +405,17 @@ class Custom(ops.PrimitiveWithInfer):
         if reg_info is None and hasattr(self.func, "reg_info"):
             reg_info = getattr(self.func, "reg_info")
         reg_info_list = self.get_expanded_list(reg_info)
-        already_add_attr = False
         for reg_info in reg_info_list:
             if not isinstance(reg_info, (str, dict)):
                 continue
             if isinstance(reg_info, str):
                 reg_info = json.loads(reg_info)
+            if self.fake_output:
+                reg_info["outputs"].append(dict({"index": 0, "name": "y", "param_type": "required"}))
+                new_dtype_format = []
+                for i in reg_info["dtype_format"]:
+                    new_dtype_format.append(i+(DataType.I32_Default,))
+                reg_info["dtype_format"] = new_dtype_format
             target = self.get_target(reg_info)
             # Reg info for func is only registered once for a certain target
             if self.has_registered(target):
@@ -293,18 +423,29 @@ class Custom(ops.PrimitiveWithInfer):
             # Register
             reg_info = self.reformat_reg_info(reg_info, target)
             reg_info_str = json.dumps(reg_info)
-            if isinstance(self.func, str):
-                imply_path = self.func
-            else:
-                imply_path = os.path.realpath(inspect.getfile(self.func))
             op_lib = Oplib()
-            if not op_lib.reg_op(reg_info_str, imply_path):
-                raise ValueError('Invalid reg info {}: {}\n'.format(imply_path, reg_info_str))
-            # Add inputs name to attr
-            if not already_add_attr:
-                self.add_inputs_name_to_attr(reg_info)
-                already_add_attr = True
+            if not op_lib.reg_op(reg_info_str, self.imply_path):
+                raise ValueError('Invalid reg info {}: {}\n'.format(self.imply_path, reg_info_str))
+            self.save_attr(reg_info)
             self.save_register_status(target)
+        registered_targets = getattr(self.func, "registered_targets", [])
+        if self.func_type == "pyfunc":
+            self.add_prim_attr("primitive_target", "CPU")
+            if registered_targets != ["CPU"]:
+                logger.warning("CustomPyfunc only supports CPU platform, but gets registered target as {}. We will\
+                run CustomPyfunc on CPU".format(registered_targets))
+        elif self.func_type == "aot":
+            if set(registered_targets) == set(["GPU", "CPU"]):
+                logger.warning(
+                    "Both GPU and CPU target are registered for CustomAOT. Target will be set according to context.")
+            elif registered_targets == ["GPU"]:
+                self.add_prim_attr("primitive_target", "GPU")
+            elif registered_targets == ["CPU"]:
+                self.add_prim_attr("primitive_target", "CPU")
+            else:
+                logger.warning(
+                    "CustomPyfunc only supports CPU/GPU platform, but gets registered target as {}. Target\
+                         will be set according to context.".format(registered_targets))
 
     def get_expanded_list(self, data):
         """Recursive function to parse elements in list or tuple."""
@@ -332,7 +473,7 @@ class Custom(ops.PrimitiveWithInfer):
             registered_targets = getattr(self.func, "registered_targets", [])
             registered_targets.append(target)
             setattr(self.func, "registered_targets", registered_targets)
-        elif isinstance(self, str):
+        elif isinstance(self.func, str):
             if isinstance(Custom.registered_func.get(self.func), list):
                 Custom.registered_func[self.func].append(target)
             else:
@@ -342,7 +483,7 @@ class Custom(ops.PrimitiveWithInfer):
         """Reformat registration information."""
         if not isinstance(reg_info, dict):
             raise TypeError("reg_info should be of type dict, but got {}".format(type(reg_info)))
-        reg_info["op_name"] = self.func_name
+        reg_info["op_name"] = self.uniq_name
         reg_info["imply_type"] = self.get_imply_type(reg_info, target)
         # Supplement necessary info for TBE if these information is missing in reg_info
         if reg_info["imply_type"] == "TBE":
@@ -379,7 +520,7 @@ class Custom(ops.PrimitiveWithInfer):
                 target = imply_type_to_target.get(reg_info.get("imply_type"))
         # Infer target from func_type
         if target not in self.supported_targets:
-            func_type_to_target = {"tbe": "Ascend"}
+            func_type_to_target = {"tbe": "Ascend", "pyfunc": "CPU"}
             target = func_type_to_target.get(self.func_type)
         if target not in self.supported_targets:
             raise ValueError("target should be one of {}, but got {}".format(self.supported_targets, target))
@@ -392,16 +533,22 @@ class Custom(ops.PrimitiveWithInfer):
                 reg_info["imply_type"].strip():
             return reg_info["imply_type"]
         # Infer imply_type from func_type
-        func_type_to_imply_type = {"akg": "AKG", "tbe": "TBE", "lib": target, "py_func": target}
+        func_type_to_imply_type = {"akg": "AKG", "tbe": "TBE", "aot": target, "pyfunc": target}
         return func_type_to_imply_type.get(self.func_type, "AKG")
 
-    def add_inputs_name_to_attr(self, reg_info):
-        """Save inputs name to primitive's attr."""
+    def save_attr(self, reg_info):
+        """Save input_names and attr_names of current func."""
         if not isinstance(reg_info, dict):
             return
         tensor_inputs = reg_info.get("inputs", [])
         attr = reg_info.get("attr", [])
+        if not isinstance(tensor_inputs, (list, tuple)):
+            tensor_inputs = [tensor_inputs]
+        if not isinstance(attr, (list, tuple)):
+            attr = [attr]
+        # input_names include tensor input names and attr input names
         input_names = []
+        # attr_names only includes attr input names
         attr_names = []
         for item in tensor_inputs:
             if isinstance(item, dict) and item.get("name") is not None:
@@ -410,6 +557,46 @@ class Custom(ops.PrimitiveWithInfer):
             if isinstance(item, dict) and item.get("name") is not None:
                 input_names.append(item["name"])
                 attr_names.append(item["name"])
-        # input_names include tensor input names and attr names
-        self.add_prim_attr("input_names", input_names)
-        self.add_prim_attr("attr_names", attr_names)
+        cur_attr = {"input_names": input_names, "attr_names": attr_names}
+        # If func does not have attr, save current attr.
+        # Else, check if current attr is same as previous saved one.
+        prev_input_names = input_names
+        prev_attr_names = attr_names
+        if callable(self.func):
+            func_attr = getattr(self.func, "func_attr", None)
+            if not isinstance(func_attr, dict):
+                setattr(self.func, "func_attr", cur_attr)
+            else:
+                prev_input_names = func_attr.get("input_names")
+                prev_attr_names = func_attr.get("attr_names")
+        elif isinstance(self.func, str):
+            func_attr = Custom.attr_dict.get(self.func)
+            if not isinstance(func_attr, dict):
+                Custom.attr_dict[self.func] = cur_attr
+            else:
+                prev_input_names = func_attr.get("input_names")
+                prev_attr_names = func_attr.get("attr_names")
+        if not isinstance(prev_input_names, list):
+            raise TypeError("func {}: previous saved input_names should be a list, but got {}"
+                            .format(self.func, type(prev_input_names)))
+        if len(input_names) != len(prev_input_names):
+            raise ValueError("func {}: input_names's length {} is different from previous saved one {}"
+                             .format(self.func, len(input_names), len(prev_input_names)))
+        if attr_names != prev_attr_names:
+            raise ValueError("func {}: attr_names {} is different from previous saved one {}"
+                             .format(self.func, attr_names, prev_attr_names))
+
+    def update_attr(self):
+        """Add input_names and attr_names to primitive's attr."""
+        func_attr = {}
+        if callable(self.func):
+            func_attr = getattr(self.func, "func_attr", None)
+        elif isinstance(self.func, str):
+            func_attr = Custom.attr_dict.get(self.func)
+        if isinstance(func_attr, dict):
+            input_names = func_attr.get("input_names")
+            attr_names = func_attr.get("attr_names")
+            if input_names:
+                self.add_prim_attr("input_names", input_names)
+            if attr_names:
+                self.add_prim_attr("attr_names", attr_names)

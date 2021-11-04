@@ -27,9 +27,7 @@ void OutputActor::Init() {
   }
 
   // Set the number of actor running dependent messages.
-  if (need_loop_count_) {
-    running_dependent_msg_num_ = SizeToInt(outputs_num_ - device_tensor_store_keys_.size());
-  }
+  running_dependent_msg_num_ = SizeToInt(outputs_num_ - device_tensor_store_keys_.size());
 }
 
 TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t output_index, size_t output_position) {
@@ -134,7 +132,9 @@ void OutputActor::UpdateOutputDeviceAddress() {
       MS_EXCEPTION_IF_NULL(new_device_tensor);
       new_device_tensor->set_original_ref_count(device_tensor->original_ref_count());
       new_device_tensor->ResetRefCount();
-      AnfAlgo::SetOutputAddr(new_device_tensor, output_index, output_node.get());
+      // Support skip nop node.
+      const auto &real_output_node = AnfAlgo::VisitKernelWithReturnType(output_node, output_index);
+      AnfAlgo::SetOutputAddr(new_device_tensor, real_output_node.second, real_output_node.first.get());
     }
   }
 
@@ -165,11 +165,6 @@ void OutputActor::CollectOutput(const AnfNodePtr &output_node, size_t output_ind
 
   // Save the output nodes to clear the device tensor in the running end.
   output_nodes_[output_position] = KernelWithIndex(output_node, output_index);
-
-  // There is no loop count actor in step mode, need trigger call CollectLoopCount to replace old output device tensors.
-  if (!need_loop_count_ && (current_outputs_num_ + device_tensor_store_keys_.size() == outputs_num_)) {
-    CollectLoopCount(++current_count_, context);
-  }
 }
 }  // namespace runtime
 }  // namespace mindspore

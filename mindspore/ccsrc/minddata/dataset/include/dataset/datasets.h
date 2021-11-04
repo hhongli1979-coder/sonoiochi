@@ -649,85 +649,91 @@ class SchemaObj {
   /// \brief Destructor
   ~SchemaObj() = default;
 
-  /// \brief SchemaObj Init function
-  /// \return bool true if schema initialization is successful
+  /// \brief SchemaObj Init function.
+  /// \return bool true if schema initialization is successful.
   Status Init();
 
-  /// \brief Add new column to the schema with unknown shape of rank 1
+  /// \brief Add new column to the schema with unknown shape of rank 1.
   /// \param[in] name Name of the column.
   /// \param[in] ms_type Data type of the column(mindspore::DataType).
-  /// \return Status code
+  /// \return Status code.
   Status add_column(const std::string &name, mindspore::DataType ms_type) {
     return add_column_char(StringToChar(name), ms_type);
   }
 
-  /// \brief Add new column to the schema with unknown shape of rank 1
+  /// \brief Add new column to the schema with unknown shape of rank 1.
   /// \param[in] name Name of the column.
   /// \param[in] ms_type Data type of the column(std::string).
   /// \param[in] shape Shape of the column.
-  /// \return Status code
+  /// \return Status code.
   Status add_column(const std::string &name, const std::string &ms_type) {
     return add_column_char(StringToChar(name), StringToChar(ms_type));
   }
 
-  /// \brief Add new column to the schema
+  /// \brief Add new column to the schema.
   /// \param[in] name Name of the column.
   /// \param[in] ms_type Data type of the column(mindspore::DataType).
   /// \param[in] shape Shape of the column.
-  /// \return Status code
+  /// \return Status code.
   Status add_column(const std::string &name, mindspore::DataType ms_type, const std::vector<int32_t> &shape) {
     return add_column_char(StringToChar(name), ms_type, shape);
   }
 
-  /// \brief Add new column to the schema
+  /// \brief Add new column to the schema.
   /// \param[in] name Name of the column.
   /// \param[in] ms_type Data type of the column(std::string).
   /// \param[in] shape Shape of the column.
-  /// \return Status code
+  /// \return Status code.
   Status add_column(const std::string &name, const std::string &ms_type, const std::vector<int32_t> &shape) {
     return add_column_char(StringToChar(name), StringToChar(ms_type), shape);
   }
 
-  /// \brief Get a JSON string of the schema
-  /// \return JSON string of the schema
+  /// \brief Get a JSON string of the schema.
+  /// \return JSON string of the schema.
   std::string to_json() { return CharToString(to_json_char()); }
 
+  /// \brief Serialize schema config to JSON.
+  /// \return Status code.
   Status schema_to_json(nlohmann::json *out_json);
 
-  /// \brief Get a JSON string of the schema
+  /// \brief Get a JSON string of the schema.
+  /// \return JSON string of the schema.
   std::string to_string() { return to_json(); }
 
-  /// \brief Set a new value to dataset_type
+  /// \brief Set a new value to dataset_type.
+  /// \param[in] dataset_type Data type of the schema.
   void set_dataset_type(std::string dataset_type);
 
-  /// \brief Set a new value to num_rows
+  /// \brief Set a new value to num_rows.
+  /// \param[in] dataset_type Number of rows of the schema.
   void set_num_rows(int32_t num_rows);
 
   /// \brief Get the current num_rows
+  /// \return Number of rows.
   int32_t get_num_rows() const;
 
-  /// \brief Get schema file from JSON file
-  /// \param[in] json_obj parsed JSON object
-  /// \return Status code
+  /// \brief Get schema file from JSON file.
+  /// \param[in] json_obj parsed JSON object.
+  /// \return Status code.
   Status from_json(nlohmann::json json_obj);
 
-  /// \brief Get schema file from JSON file
+  /// \brief Get schema file from JSON file.
   /// \param[in] json_string Name of JSON file to be parsed.
-  /// \return Status code
+  /// \return Status code.
   Status FromJSONString(const std::string &json_string) { return FromJSONStringCharIF(StringToChar(json_string)); }
 
-  /// \brief Parse and add column information
+  /// \brief Parse and add column information.
   /// \param[in] json_string Name of JSON string for column dataset attribute information, decoded from schema file.
-  /// \return Status code
+  /// \return Status code.
   Status ParseColumnString(const std::string &json_string) {
     return ParseColumnStringCharIF(StringToChar(json_string));
   }
 
  private:
-  /// \brief Parse the columns and add them to columns
+  /// \brief Parse the columns and add them to columns.
   /// \param[in] columns Dataset attribution information, decoded from schema file.
   ///    Support both nlohmann::json::value_t::array and nlohmann::json::value_t::onject.
-  /// \return Status code
+  /// \return Status code.
   Status parse_column(nlohmann::json columns);
 
   // Char constructor of SchemaObj
@@ -2109,6 +2115,81 @@ inline std::shared_ptr<FakeImageDataset> FakeImage(int32_t num_images, const std
   return std::make_shared<FakeImageDataset>(num_images, image_size, num_classes, base_seed, sampler, cache);
 }
 
+/// \class FashionMnistDataset
+/// \brief A source dataset that reads and parses FASHION-MNIST dataset.
+class FashionMnistDataset : public Dataset {
+ public:
+  /// \brief Constructor of FashionMnistDataset.
+  /// \param[in] dataset_dir Path to the root directory that contains the dataset.
+  /// \param[in] usage Usage of FASHION-MNIST, can be "train", "test" or "all".
+  /// \param[in] sampler Shared pointer to a sampler object used to choose samples from the dataset. If sampler is not
+  ///     given, a `RandomSampler` will be used to randomly iterate the entire dataset.
+  /// \param[in] cache Tensor cache to use.
+  explicit FashionMnistDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
+                               const std::shared_ptr<Sampler> &sampler, const std::shared_ptr<DatasetCache> &cache);
+
+  /// \brief Constructor of FashionMnistDataset.
+  /// \param[in] dataset_dir Path to the root directory that contains the dataset.
+  /// \param[in] usage Usage of FASHION-MNIST, can be "train", "test" or "all".
+  /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
+  /// \param[in] cache Tensor cache to use.
+  explicit FashionMnistDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
+                               const Sampler *sampler, const std::shared_ptr<DatasetCache> &cache);
+
+  /// \brief Constructor of FashionMnistDataset.
+  /// \param[in] dataset_dir Path to the root directory that contains the dataset.
+  /// \param[in] usage Usage of FASHION-MNIST, can be "train", "test" or "all".
+  /// \param[in] sampler Sampler object used to choose samples from the dataset.
+  /// \param[in] cache Tensor cache to use.
+  explicit FashionMnistDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
+                               const std::reference_wrapper<Sampler> sampler,
+                               const std::shared_ptr<DatasetCache> &cache);
+
+  /// Destructor of FashionMnistDataset.
+  ~FashionMnistDataset() = default;
+};
+
+/// \brief Function to create a FashionMnistDataset.
+/// \note The generated dataset has two columns ["image", "label"].
+/// \param[in] dataset_dir Path to the root directory that contains the dataset.
+/// \param[in] usage Usage of FASHION-MNIST, can be "train", "test" or "all" (default = "all").
+/// \param[in] sampler Shared pointer to a sampler object used to choose samples from the dataset. If sampler is not
+///     given, a `RandomSampler` will be used to randomly iterate the entire dataset (default = RandomSampler()).
+/// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
+/// \return Shared pointer to the FashionMnistDataset.
+inline std::shared_ptr<FashionMnistDataset> FashionMnist(
+  const std::string &dataset_dir, const std::string &usage = "all",
+  const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
+  const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<FashionMnistDataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
+}
+
+/// \brief Function to create a FashionMnistDataset.
+/// \note The generated dataset has two columns ["image", "label"].
+/// \param[in] dataset_dir Path to the root directory that contains the dataset.
+/// \param[in] usage Usage of FASHION-MNIST, can be "train", "test" or "all".
+/// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
+/// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
+/// \return Shared pointer to the FashionMnistDataset.
+inline std::shared_ptr<FashionMnistDataset> FashionMnist(const std::string &dataset_dir, const std::string &usage,
+                                                         const Sampler *sampler,
+                                                         const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<FashionMnistDataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
+}
+
+/// \brief Function to create a FashionMnistDataset.
+/// \note The generated dataset has two columns ["image", "label"].
+/// \param[in] dataset_dir Path to the root directory that contains the dataset.
+/// \param[in] usage Usage of FASHION-MNIST, can be "train", "test" or "all".
+/// \param[in] sampler Sampler object used to choose samples from the dataset.
+/// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
+/// \return Shared pointer to the FashionMnistDataset.
+inline std::shared_ptr<FashionMnistDataset> FashionMnist(const std::string &dataset_dir, const std::string &usage,
+                                                         const std::reference_wrapper<Sampler> sampler,
+                                                         const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<FashionMnistDataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
+}
+
 /// \class FlickrDataset
 /// \brief A source dataset for reading and parsing Flickr dataset.
 class FlickrDataset : public Dataset {
@@ -2843,6 +2924,193 @@ inline std::shared_ptr<MnistDataset> Mnist(const std::string &dataset_dir, const
   return std::make_shared<MnistDataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
 }
 
+/// \class PhotoTourDataset
+/// \brief A source dataset for reading and parsing PhotoTour dataset.
+class PhotoTourDataset : public Dataset {
+ public:
+  /// \brief Constructor of PhotoTourDataset.
+  /// \param[in] dataset_dir Path to the root directory that contains the dataset.
+  /// \param[in] name Name of the dataset to load, should be one of 'notredame', 'yosemite', 'liberty',
+  ///     'notredame_harris', 'yosemite_harris' or 'liberty_harris'.
+  /// \param[in] usage Part of dataset of PhotoTour, can be `train` or `test`.
+  /// \param[in] sampler Shared pointer to a sampler object used to choose samples from the dataset. If sampler is not
+  ///     given, a `RandomSampler` will be used to randomly iterate the entire dataset.
+  /// \param[in] cache Tensor cache to use.
+  explicit PhotoTourDataset(const std::vector<char> &dataset_dir, const std::vector<char> &name,
+                            const std::vector<char> &usage, const std::shared_ptr<Sampler> &sampler,
+                            const std::shared_ptr<DatasetCache> &cache);
+
+  /// \brief Constructor of PhotoTourDataset.
+  /// \param[in] dataset_dir Path to the root directory that contains the dataset.
+  /// \param[in] name Name of the dataset to load, should be one of 'notredame', 'yosemite', 'liberty',
+  ///     'notredame_harris', 'yosemite_harris' or 'liberty_harris'.
+  /// \param[in] usage Part of dataset of PhotoTour, can be `train` or `test`.
+  /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
+  /// \param[in] cache Tensor cache to use.
+  explicit PhotoTourDataset(const std::vector<char> &dataset_dir, const std::vector<char> &name,
+                            const std::vector<char> &usage, const Sampler *sampler,
+                            const std::shared_ptr<DatasetCache> &cache);
+
+  /// \brief Constructor of PhotoTourDataset.
+  /// \param[in] dataset_dir Path to the root directory that contains the dataset.
+  /// \param[in] name Name of the dataset to load, should be one of 'notredame', 'yosemite', 'liberty',
+  ///     'notredame_harris', 'yosemite_harris' or 'liberty_harris'.
+  /// \param[in] usage Part of dataset of PhotoTour, can be `train` or `test`.
+  /// \param[in] sampler Sampler object used to choose samples from the dataset.
+  /// \param[in] cache Tensor cache to use.
+  explicit PhotoTourDataset(const std::vector<char> &dataset_dir, const std::vector<char> &name,
+                            const std::vector<char> &usage, const std::reference_wrapper<Sampler> sampler,
+                            const std::shared_ptr<DatasetCache> &cache);
+  ~PhotoTourDataset() = default;
+};
+
+/// \brief Function to create a PhotoTourDataset.
+/// \note If usage is 'train', the generated dataset has one column ["image"], else
+///     three columns ["image1", "image2", "matches"].
+/// \param[in] dataset_dir Path to the root directory that contains the dataset.
+/// \param[in] name Name of the dataset to load, should be one of 'notredame', 'yosemite', 'liberty',
+///     'notredame_harris', 'yosemite_harris' or 'liberty_harris'.
+/// \param[in] usage Part of dataset of PhotoTour, can be `train` or `test` (default="train").
+/// \param[in] sampler Shared pointer to a sampler object used to choose samples
+///     from the dataset. If sampler is not given, a `RandomSampler` will
+///     be used to randomly iterate the entire dataset (default = RandomSampler()).
+/// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
+/// \return Shared pointer to the current PhotoTourDataset.
+inline std::shared_ptr<PhotoTourDataset> PhotoTour(
+  const std::string &dataset_dir, const std::string &name, const std::string &usage = "train",
+  const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
+  const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<PhotoTourDataset>(StringToChar(dataset_dir), StringToChar(name), StringToChar(usage), sampler,
+                                            cache);
+}
+
+/// \brief Function to create a PhotoTourDataset.
+/// \note If usage is 'train', the generated dataset has one column ["image"], else
+///     three columns ["image1", "image2", "matches"].
+/// \param[in] dataset_dir Path to the root directory that contains the dataset.
+/// \param[in] name Name of the dataset to load, should be one of 'notredame', 'yosemite', 'liberty',
+///     'notredame_harris', 'yosemite_harris' or 'liberty_harris'.
+/// \param[in] usage Part of dataset of PhotoTour, can be `train` or `test`.
+/// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
+/// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
+/// \return Shared pointer to the current PhotoTourDataset.
+inline std::shared_ptr<PhotoTourDataset> PhotoTour(const std::string &dataset_dir, const std::string &name,
+                                                   const std::string &usage, const Sampler *sampler,
+                                                   const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<PhotoTourDataset>(StringToChar(dataset_dir), StringToChar(name), StringToChar(usage), sampler,
+                                            cache);
+}
+
+/// \brief Function to create a PhotoTourDataset.
+/// \note If usage is 'train', the generated dataset has one column ["image"], else
+///     three columns ["image1", "image2", "matches"].
+/// \param[in] dataset_dir Path to the root directory that contains the dataset.
+/// \param[in] name Name of the dataset to load, should be one of 'notredame', 'yosemite', 'liberty',
+///     'notredame_harris', 'yosemite_harris' or 'liberty_harris'.
+/// \param[in] usage Part of dataset of PhotoTour, can be `train` or `test`.
+/// \param[in] sampler Sampler object used to choose samples from the dataset.
+/// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
+/// \return Shared pointer to the current PhotoTourDataset.
+inline std::shared_ptr<PhotoTourDataset> PhotoTour(const std::string &dataset_dir, const std::string &name,
+                                                   const std::string &usage,
+                                                   const std::reference_wrapper<Sampler> sampler,
+                                                   const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<PhotoTourDataset>(StringToChar(dataset_dir), StringToChar(name), StringToChar(usage), sampler,
+                                            cache);
+}
+
+/// \class Places365Dataset
+/// \brief A source dataset that reads and parses Places365 dataset.
+class Places365Dataset : public Dataset {
+ public:
+  /// \brief Constructor of Places365Dataset.
+  /// \param[in] dataset_dir Path to the root directory that contains the dataset.
+  /// \param[in] usage Dataset splits of Places365, can be `train-standard`, `train-challenge` or `val`.
+  /// \param[in] small Use the small images instead of the high resolution ones.
+  /// \param[in] decode Decode the images after reading.
+  /// \param[in] sampler Shared pointer to a sampler object used to choose samples from the dataset. If sampler is not
+  ///     given, a `RandomSampler` will be used to randomly iterate the entire dataset.
+  /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
+  explicit Places365Dataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage, const bool small,
+                            const bool decode, const std::shared_ptr<Sampler> &sampler,
+                            const std::shared_ptr<DatasetCache> &cache);
+
+  /// \brief Constructor of Places365Dataset.
+  /// \param[in] dataset_dir Path to the root directory that contains the dataset.
+  /// \param[in] usage Dataset splits of Places365, can be `train-standard`, `train-challenge` or `val`.
+  /// \param[in] small Use the small images instead of the high resolution ones.
+  /// \param[in] decode Decode the images after reading.
+  /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
+  /// \param[in] cache Tensor cache to use.
+  explicit Places365Dataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage, const bool small,
+                            const bool decode, const Sampler *sampler, const std::shared_ptr<DatasetCache> &cache);
+
+  /// \brief Constructor of Places365Dataset.
+  /// \param[in] dataset_dir Path to the root directory that contains the dataset.
+  /// \param[in] usage Dataset splits of Places365, can be `train-standard`, `train-challenge` or `val`.
+  /// \param[in] small Use the small images instead of the high resolution ones.
+  /// \param[in] decode Decode the images after reading.
+  /// \param[in] sampler Sampler object used to choose samples from the dataset.
+  /// \param[in] cache Tensor cache to use.
+  explicit Places365Dataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage, const bool small,
+                            const bool decode, const std::reference_wrapper<Sampler> sampler,
+                            const std::shared_ptr<DatasetCache> &cache);
+  ~Places365Dataset() = default;
+};
+
+/// \brief Function to create a Places365Dataset.
+/// \note The generated dataset has two columns ["image", "label"].
+/// \param[in] dataset_dir Path to the root directory that contains the dataset.
+/// \param[in] usage Dataset splits of Places365, can be `train-standard`, `train-challenge`
+///     or `val` (default="train-standard").
+/// \param[in] small Use the small images instead of the high resolution ones (default=false).
+/// \param[in] decode Decode the images after reading (default=true).
+/// \param[in] sampler Shared pointer to a sampler object used to choose samples
+///     from the dataset. If sampler is not given, a `RandomSampler` will
+///     be used to randomly iterate the entire dataset (default = RandomSampler()).
+/// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
+/// \return Shared pointer to the current Places365Dataset.
+inline std::shared_ptr<Places365Dataset> Places365(
+  const std::string &dataset_dir, const std::string &usage = "train-standard", const bool small = false,
+  const bool decode = true, const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
+  const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<Places365Dataset>(StringToChar(dataset_dir), StringToChar(usage), small, decode, sampler,
+                                            cache);
+}
+
+/// \brief Function to create a Places365Dataset
+/// \note The generated dataset has two columns ["image", "label"].
+/// \param[in] dataset_dir Path to the root directory that contains the dataset.
+/// \param[in] usage Dataset splits of Places365, can be `train-standard`, `train-challenge` or `val`.
+/// \param[in] small Use the small images instead of the high resolution ones.
+/// \param[in] decode Decode the images after reading.
+/// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
+/// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
+/// \return Shared pointer to the current Places365Dataset.
+inline std::shared_ptr<Places365Dataset> Places365(const std::string &dataset_dir, const std::string &usage,
+                                                   const bool small, const bool decode, const Sampler *sampler,
+                                                   const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<Places365Dataset>(StringToChar(dataset_dir), StringToChar(usage), small, decode, sampler,
+                                            cache);
+}
+
+/// \brief Function to create a Places365Dataset.
+/// \note The generated dataset has two columns ["image", "label"].
+/// \param[in] dataset_dir Path to the root directory that contains the dataset.
+/// \param[in] usage Dataset splits of Places365, can be `train-standard`, `train-challenge` or `val`.
+/// \param[in] small Use the small images instead of the high resolution ones.
+/// \param[in] decode Decode the images after reading.
+/// \param[in] sampler Sampler object used to choose samples from the dataset.
+/// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
+/// \return Shared pointer to the current Places365Dataset.
+inline std::shared_ptr<Places365Dataset> Places365(const std::string &dataset_dir, const std::string &usage,
+                                                   const bool small, const bool decode,
+                                                   const std::reference_wrapper<Sampler> sampler,
+                                                   const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<Places365Dataset>(StringToChar(dataset_dir), StringToChar(usage), small, decode, sampler,
+                                            cache);
+}
+
 /// \class QMnistDataset
 /// \brief A source dataset that reads and parses QMNIST dataset.
 class QMnistDataset : public Dataset {
@@ -3411,7 +3679,7 @@ class VOCDataset : public Dataset {
 ///     given, a `RandomSampler` will be used to randomly iterate the entire dataset (default = RandomSampler()).
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \param[in] extra_metadata Flag to add extra meta-data to row (default=false).
-/// \return Shared pointer to the VOCDataset
+/// \return Shared pointer to the VOCDataset.
 /// \par Example
 /// \code
 ///      /* Define dataset path and MindData object */
@@ -3512,6 +3780,18 @@ std::shared_ptr<DatasetCache> CreateDatasetCacheCharIF(session_id_type id, uint6
 /// \param[in] num_connections optional number of connections (default=12).
 /// \param[in] prefetch_sz optional prefetch size (default=20).
 /// \return Shared pointer to DatasetCache. If error, nullptr is returned.
+/// \par Example
+/// \code
+///      /* Define a Cache object */
+///      std::shared_ptr<DatasetCache> cache = CreateDatasetCache(233, 0, false, "127.0.0.1", 50053, 1, 1);
+///
+///      /* Define dataset path and MindData object */
+///      std::string folder_path = "/path/to/image_directory";
+///      std::shared_ptr<Dataset> ds = ImageFolder(folder_path, false, nullptr, {}, {}, cache);
+///
+///      /* Create iterator to read dataset */
+///      std::shared_ptr<Iterator> iter = ds->CreateIterator();
+/// \endcode
 inline std::shared_ptr<DatasetCache> CreateDatasetCache(session_id_type id, uint64_t mem_sz, bool spill,
                                                         std::optional<std::string> hostname = std::nullopt,
                                                         std::optional<int32_t> port = std::nullopt,

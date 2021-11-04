@@ -679,9 +679,9 @@ class Pad(Cell):
                 x = [[1,2,3], [4,5,6], [7,8,9]].
                 # The above can be seen: 1st dimension of `x` is 3, 2nd dimension of `x` is 3.
                 # Substitute into the formula to get:
-                # 1st dimension of output is paddings[0][0] + 3 + paddings[0][1] = 1 + 3 + 1 = 4.
+                # 1st dimension of output is paddings[0][0] + 3 + paddings[0][1] = 1 + 3 + 1 = 5.
                 # 2nd dimension of output is paddings[1][0] + 3 + paddings[1][1] = 2 + 3 + 2 = 7.
-                # So the shape of output is (4, 7).
+                # So the shape of output is (5, 7).
 
         mode (str): Specifies padding mode. The optional values are "CONSTANT", "REFLECT", "SYMMETRIC".
             Default: "CONSTANT".
@@ -975,10 +975,10 @@ class Unfold(Cell):
         def _check_tuple_or_list(arg_name, arg_val, prim_name):
             Validator.check_value_type(f"{arg_name}s", ksizes, [tuple, list], self.cls_name)
             if len(arg_val) != 4 or arg_val[0] != 1 or arg_val[3] != 1:
-                raise ValueError(f"For '{prim_name}' the format of {arg_name}s should be [1, {arg_name}_row, "
+                raise ValueError(f"For '{prim_name}' the format of '{arg_name}s' should be [1, {arg_name}_row, "
                                  f"{arg_name}_col, 1], but got {arg_val}.")
             if not isinstance(arg_val[1], int) or not isinstance(arg_val[2], int) or arg_val[1] < 1 or arg_val[2] < 1:
-                raise ValueError(f"For '{prim_name}' the {arg_name}_row and {arg_name}_col in {arg_name}s should be "
+                raise ValueError(f"For '{prim_name}' the {arg_name}_row and {arg_name}_col in '{arg_name}s' should be "
                                  f"an positive integer number, but got {arg_name}_row is {arg_val[1]}, "
                                  f"{arg_name}_col is {arg_val[2]}")
 
@@ -1006,6 +1006,13 @@ def tril(x_shape, x_dtype, k):
 class Tril(Cell):
     """
     Returns a tensor with elements above the kth diagonal zeroed.
+
+    The lower triangular part of the matrix is defined as the elements on and below the diagonal.
+
+    The parameter `k` controls the diagonal to be considered.
+    If diagonal = 0, all elements on and below the main diagonal are retained.
+    Positive values include as many diagonals above the main diagonal, and similarly,
+    negative values exclude as many diagonals below the main diagonal.
 
     Inputs:
         - **x** (Tensor) - The input tensor. The data type is Number.
@@ -1093,6 +1100,12 @@ def triu(x_shape, x_dtype, k):
 class Triu(Cell):
     """
     Returns a tensor with elements below the kth diagonal zeroed.
+
+    The upper triangular part of the matrix is defined as the elements on and above the diagonal.
+
+    The parameter `k` controls the diagonal to be considered. If `k` = 0, all elements on and above the main diagonal
+    are retained. Positive values do not include as many diagonals above the main diagonal, and similarly,
+    negative values include as many diagonals below the main diagonal.
 
     Inputs:
         - **x** (Tensor) - The input tensor. The data type is Number.

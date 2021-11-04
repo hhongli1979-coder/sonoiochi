@@ -43,7 +43,6 @@
 #include "src/common/log_util.h"
 #include "tools/converter/converter_context.h"
 #include "tools/converter/quantizer/quantize_util.h"
-#include "tools/converter/quantizer/mixed_bit_weight_quantizer.h"
 #include "tools/converter/quantizer/fse_encoder.h"
 #include "nnacl/op_base.h"
 
@@ -487,12 +486,7 @@ int AnfExporter::ExportSubgraph(const FuncGraphPtr &func_graph, const std::uniqu
     return ret;
   }
 
-  ret = SetSubgraphTensorIndices(meta_graphT.get());
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "SetSubgraphTensorIndices failed";
-    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(ret);
-    return ret;
-  }
+  SetSubgraphTensorIndices(meta_graphT.get());
 
   return RET_OK;
 }

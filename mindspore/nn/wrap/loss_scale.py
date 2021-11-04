@@ -136,6 +136,9 @@ class DynamicLossScaleUpdateCell(Cell):
     def get_loss_scale(self):
         """
         Get Loss Scale value.
+
+        Returns:
+            float, the loss scale value.
         """
         return self.loss_scale_value
 
@@ -210,6 +213,9 @@ class FixedLossScaleUpdateCell(Cell):
     def get_loss_scale(self):
         """
         Get Loss Scale value.
+
+        Returns:
+            float, the loss scale value.
         """
         return self.loss_scale_value
 
@@ -226,13 +232,13 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
     TrainOneStepWithLossScaleCell will be compiled to be graph which takes `*inputs` as input data.
     The Tensor type of `scale_sense` is acting as loss scaling value. If you want to update it on host side,
     the value must be provided. If  the Tensor type of `scale_sense` is not given, the loss scale update logic
-    must be provied by Cell type of `scale_sense`.
+    must be provide by Cell type of `scale_sense`.
 
     Args:
         network (Cell): The training network. The network only supports single output.
         optimizer (Cell): Optimizer for updating the weights.
         scale_sense (Union[Tensor, Cell]): If this value is Cell type, the loss scaling update logic cell.If this value
-                                          is Tensor type, Tensor with shape :math:`()` or :math:`(1,)`.
+            is Tensor type, Tensor with shape :math:`()` or :math:`(1,)`.
 
     Inputs:
         - **(*inputs)** (Tuple(Tensor)) - Tuple of input tensors with shape :math:`(N, \ldots)`.
@@ -286,8 +292,13 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         >>> net_with_loss = nn.WithLossCell(net, loss)
         >>> inputs = Tensor(np.ones([size, in_features]).astype(np.float32))
         >>> label = Tensor(np.zeros([size, out_features]).astype(np.float32))
-        >>> scaling_sens = Tensor(np.full((1), np.finfo(np.float32).max), dtype=mstype.float32)
+        >>> scaling_sens = Tensor([1024], dtype=mstype.float32)
         >>> train_network = nn.TrainOneStepWithLossScaleCell(net_with_loss, optimizer, scale_sense=scaling_sens)
+        >>> output = train_network(inputs, label)
+        >>>
+        >>> # update scaling sens and train the network
+        >>> scaling_sens = Tensor([1], dtype=mstype.float32)
+        >>> train_network.set_sense_scale(scaling_sens)
         >>> output = train_network(inputs, label)
     """
     def __init__(self, network, optimizer, scale_sense):
@@ -338,7 +349,7 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         If the user has set the sens in the training process and wants to reassign the value, he can call
         this function again to make modification, and sens needs to be of type Tensor.
 
-        Inputs:
+        Args:
             - **sens** (Tensor) - The new sense whose shape and type are the same with original `scale_sense`.
         """
         if self.scale_sense and isinstance(sens, Tensor):
@@ -353,9 +364,10 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         Specify the argument 'pre_cond' and 'compute_input' to make sure overflow status is cleared at the right time.
         Taking this situation as an example, we need to execute state clearing after loss calculation and then detect
         overflow in the process of gradient calculation. In this case, pre_cond should be the output of the loss
-        function, and compute_input should be the input of gradients-computing function.
+        function, and compute_input should be the input of gradients-computing function. User-defined training network
+        based on this class can also call this interface to process the overflow.
 
-        Inputs:
+        Args:
             - **pre_cond** (Tensor) - A precondition for starting overflow detection. It determines the executing order
               of overflow state clearing and prior processions. It makes sure that the function 'start_overflow'
               clears status after finishing the process of precondition.
@@ -364,7 +376,7 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
               cleared before executing the computation.
 
         Outputs:
-            Tuple[object, object], the first value is False for GPU backend, while it is a instance of
+            Tuple[object, object], the first value is False for GPU backend, while it is an instance of
             NPUAllocFloatStatus for other backend. The status is used to detect overflow during overflow detection.
             The second value is the same as the input of `compute_input`, but contains some information about the
             execution order.
@@ -383,9 +395,10 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         """
         Get floating-point overflow status.
 
-        Get overflow results after executing the target process for overflow detection.
+        Get overflow results after executing the target process for overflow detection. User-defined training network
+        based on this class can also call this interface to process the overflow.
 
-        Inputs:
+        Args:
             - **status** (object) - A status instance used to detect the overflow.
             - **compute_output** - Overflow detection should be performed on a certain computation. Set `compute_output`
               as the output of the computation, to ensure overflow status is acquired before executing the
@@ -418,7 +431,9 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         """
         Calculate loss scale according to the overflow.
 
-        Inputs:
+        User-defined training network based on this class can also call this interface to process the overflow.
+
+        Args:
             - **overflow** (bool) - Whether the overflow occurs or not.
 
         Outputs:

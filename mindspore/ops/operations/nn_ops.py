@@ -2155,6 +2155,7 @@ class Conv2DBackpropInput(Primitive):
         pad (Union[int, tuple[int]]): The pad value to be filled. Default: 0. If `pad` is an integer, the paddings of
                     top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of four integers, the
                     padding of top, bottom, left and right equal to pad[0], pad[1], pad[2], and pad[3] correspondingly.
+        pad_list (Union[str, None]): The pad list like (top, bottom, left, right). Default: None.
         mode (int): Modes for different convolutions. 0 Math convolutiuon, 1 cross-correlation convolution ,
                        2 deconvolution, 3 depthwise convolution. Default: 1.
         stride (Union[int. tuple[int]]): The distance of kernel moving, an int number that represents
@@ -2276,13 +2277,14 @@ class Conv2DTranspose(Conv2DBackpropInput):
         pad (Union[int, tuple[int]]): The pad value to be filled. Default: 0. If `pad` is an integer, the paddings of
                     top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of four integers, the
                     padding of top, bottom, left and right equal to pad[0], pad[1], pad[2], and pad[3] correspondingly.
+        pad_list (Union[str, None]): The pad list like (top, bottom, left, right). Default: None.
         mode (int): Modes for different convolutions. 0 Math convolutiuon, 1 cross-correlation convolution ,
                        2 deconvolution, 3 depthwise convolution. Default: 1.
         stride (Union[int. tuple[int]]): The stride to be applied to the convolution filter. Default: 1.
         dilation (Union[int. tuple[int]]): Specifies the dilation rate to be used for the dilated convolution.
             Default: 1.
         group (int): Splits input into groups. Default: 1.
-        data_format (str) - The format of input and output data. It should be 'NHWC' or 'NCHW'，\
+        data_format (str): The format of input and output data. It should be 'NHWC' or 'NCHW'，\
             default is 'NCHW'.
 
     Inputs:
@@ -2709,7 +2711,7 @@ class ApplyMomentum(PrimitiveWithInfer):
 
         When separating parameter groups, if you want to centralize the gradient, set grad_centralization to True,
         but the gradient centralization can only be applied to the parameters of the convolution layer.
-        If the parameters of the non convolution layer are set to True, an error will be reported.
+        If the parameters of the non-convolution layer are set to True, an error will be reported.
 
         To improve parameter groups performance, the customized order of parameters can be supported.
 
@@ -2894,7 +2896,7 @@ class SoftMarginLoss(Primitive):
         self.reduction = validator.check_string(reduction, ['none', 'sum', 'mean'], 'reduction', self.name)
 
 
-class L2Loss(PrimitiveWithInfer):
+class L2Loss(Primitive):
     """
     Calculates half of the L2 norm of a tensor without using the `sqrt`.
 
@@ -2927,15 +2929,6 @@ class L2Loss(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize L2Loss"""
-
-    def infer_shape(self, input_x):
-        loss_shape = []
-        return loss_shape
-
-    def infer_dtype(self, x_type):
-        valid_dtypes = [mstype.float16, mstype.float32]
-        validator.check_tensor_dtype_valid('x_type', x_type, valid_dtypes, self.name)
-        return x_type
 
 
 class DataFormatDimMap(PrimitiveWithInfer):
@@ -3064,7 +3057,7 @@ class SGD(PrimitiveWithCheck):
     initialization and momentum in deep learning <http://proceedings.mlr.press/v28/sutskever13.html>`_.
 
     Note:
-        For more details, please refer to :class:`nn.SGD`.
+        For more details, please refer to :class:`mindspore.nn.SGD`.
 
     Args:
         dampening (float): The dampening for momentum. Default: 0.0.
@@ -3140,7 +3133,7 @@ class SGD(PrimitiveWithCheck):
 class ApplyRMSProp(PrimitiveWithInfer):
     r"""
     Optimizer that implements the Root Mean Square prop(RMSProp) algorithm.
-    Please refer to the usage in source code of :class:`nn.RMSProp`.
+    Please refer to the usage in source code of :class:`mindspore.nn.RMSProp`.
 
     The updating formulas of ApplyRMSProp algorithm are as follows,
 
@@ -3249,7 +3242,7 @@ class ApplyRMSProp(PrimitiveWithInfer):
 class ApplyCenteredRMSProp(PrimitiveWithInfer):
     r"""
     Optimizer that implements the centered RMSProp algorithm.
-    Please refer to the usage in source code of :class:`nn.RMSProp`.
+    Please refer to the usage in source code of :class:`mindspore.nn.RMSProp`.
 
     The updating formulas of ApplyCenteredRMSProp algorithm are as follows,
 
@@ -3270,10 +3263,11 @@ class ApplyCenteredRMSProp(PrimitiveWithInfer):
     :math:`\eta` represents `learning_rate`. :math:`\nabla Q_{i}(w)` represents `grad`.
 
     Note:
-        The difference between `ApplyCenteredRMSProp` and `ApplyRMSProp` is that the fromer
+        The difference between `ApplyCenteredRMSProp` and `ApplyRMSProp` is that the former
         uses the centered RMSProp algorithm, and the centered RRMSProp algorithm uses an estimate of the centered second
         moment(i.e., the variance) for normalization, as opposed to regular RMSProp, which uses the (uncertained)
-        second moment. This often helps with training, but is slightly more expensive interms of computation and memory.
+        second moment. This often helps with training, but is slightly more expensive in terms of computation and
+        memory.
 
     .. warning::
         In dense implementation of this algorithm, `mean_gradient`, `mean_square`, and `moment` will update
@@ -3435,9 +3429,11 @@ class L2Normalize(PrimitiveWithInfer):
     This operator will normalize the input using the given axis. The function is shown as follows:
 
     .. math::
-        \text{output} = \frac{x}{\sqrt{\text{max}(\text{sum} (\text{x}^2), \epsilon)}},
+        \displaylines{{\text{output} = \frac{x}{\sqrt{\text{max}(\parallel x_i \parallel^p , \epsilon)} } } \\
+        {\parallel x_i \parallel^p = (\sum_{i}^{}\left | x_i  \right | ^p  )^{1/p}} }
 
-    where :math:`\epsilon` is epsilon.
+    where :math:`\epsilon` is epsilon amd :math:`\sum_{i}^{}\left | x_i  \right | ^p` calculate
+    along the dimension `axis`.
 
     Args:
         axis (Union[list(int), tuple(int), int]): The starting axis for the input to apply the L2 Normalization.
@@ -3493,44 +3489,11 @@ class L2Normalize(PrimitiveWithInfer):
 
 class DropoutGenMask(Primitive):
     """
-    Generates the mask value for the input shape.
-
-    Dropout means that neural network units are temporarily dropped from the network according to a certain probability
-    during the deep learning network training. Generally, The effect of Dropout is the same as that of DropoutGenMask
-    and DropoutDoMask. The DropoutGenMask generates a mask shape that is specified based on the input. Next,
-    The DropoutDoMask is a mask generated using DropoutGenMask.
-    The input tensor is randomly set to zero based on the probability p.
-
-
-    Args:
-        Seed0 (int): Seed0 value for random generating. Default: 0.
-        Seed1 (int): Seed1 value for random generating. Default: 0.
-
-    Inputs:
-        - **shape** (tuple[int]) - The shape of target mask.
-        - **keep_prob** (Tensor) - The keep rate, greater than 0 and less equal than 1, e.g. keep_prob = 0.9,
-          means dropping out 10% of input units.
-
-    Outputs:
-        Tensor, the value of generated mask for Inputs `shape`.
-
-    Raises:
-        TypeError: If neither `seed0` nor `seed1` is an int.
-        TypeError: If `shape` is not a tuple.
-        TypeError: If `keep_prob` is not a Tensor.
-
-    Supported Platforms:
-        ``Ascend``
-
-    Examples:
-        >>> dropout_gen_mask = ops.DropoutGenMask()
-        >>> shape = (2, 4, 5)
-        >>> keep_prob = Tensor(0.5, mindspore.float32)
-        >>> output = dropout_gen_mask(shape, keep_prob)
-        >>> print(output.shape)
-        (16,)
+    .. warning::
+        The DropoutGenMask interface is deprecated, please use the Dropout interface.
     """
 
+    @deprecated("1.5", "Dropout", True)
     @prim_attr_register
     def __init__(self, Seed0=0, Seed1=0):
         """Initialize DropoutGenMask."""
@@ -3541,50 +3504,12 @@ class DropoutGenMask(Primitive):
 
 
 class DropoutDoMask(Primitive):
-    r"""
-    Applies dropout mask on the input tensor.
-
-    Take the mask output of DropoutGenMask as input, and apply dropout on the input.
-
-    Dropout means that neural network units are temporarily dropped from the network according to a certain probability
-    during the deep learning network training. Generally, The effect of Dropout is the same as that of DropoutGenMask
-    and DropoutDoMask. The DropoutGenMask generates a mask shape that is specified based on the input. Next,
-    The DropoutDoMask is a mask generated using DropoutGenMask.
-    The input tensor is randomly set to zero based on the probability p.
-
-    Inputs:
-        - **input_x** (Tensor) - The input tensor. Tensor of shape :math:`(N, \ldots)`.
-          The data type should be float32, float16 or int32
-        - **mask** (Tensor) - The mask to be applied on `input_x`, which is the output of `DropoutGenMask`. And the
-          shape of `input_x` must be the same as the value of `DropoutGenMask`'s input `shape`. If input wrong `mask`,
-          the output of `DropoutDoMask` are unpredictable.
-        - **keep_prob** (Union[Tensor, float]) - The keep rate, greater than 0 and less equal than 1, e.g. keep_prob =
-          0.9, means dropping out 10% of input units. The value of `keep_prob` is the same as the input `keep_prob` of
-          the operator `DropoutGenMask`.
-
-    Outputs:
-        Tensor, the value that applied dropout on, as the same data type and shape as `input_x`.
-
-    Raises:
-        TypeError: If `input_x`, `mask` or `keep_prob` is not a Tensor.
-        TypeError: If `keep_prob` is not a float.
-        ValueError: If value of `keep_prob` is not same as `DropoutGenMaks`.
-
-    Supported Platforms:
-        ``Ascend``
-
-    Examples:
-        >>> input_x = Tensor(np.ones([2, 2, 3]), mindspore.float32)
-        >>> shape = (2, 2, 3)
-        >>> keep_prob = Tensor(0.5, mindspore.float32)
-        >>> dropout_gen_mask = ops.DropoutGenMask()
-        >>> dropout_do_mask = ops.DropoutDoMask()
-        >>> mask = dropout_gen_mask(shape, keep_prob)
-        >>> output = dropout_do_mask(input_x, mask, keep_prob)
-        >>> print(output.shape)
-        (2, 2, 3)
+    """
+    .. warning::
+        The DropoutDoMask interface is deprecated, please use the Dropout interface.
     """
 
+    @deprecated("1.5", "Dropout", True)
     @prim_attr_register
     def __init__(self):
         pass
@@ -3747,9 +3672,9 @@ class GeLU(Primitive):
     GeLU is defined as follows:
 
     .. math::
-        \text{output} = 0.5 * x * (1 + erf(x / \sqrt{2})),
+        \text{output} = 0.5 * x * (1 + tanh(x / \sqrt{2})),
 
-    where :math:`erf` is the "Gauss error function" .
+    where :math:`tanh` is the hyperbolic tangent.
 
     Inputs:
         - **x** (Tensor) - Input to compute the GeLU with data type of float16 or float32.
@@ -3917,7 +3842,7 @@ class PReLU(PrimitiveWithInfer):
     Outputs:
         Tensor, with the same type as `x`.
 
-    For detailed information, please refer to :class:`nn.PReLU`.
+    For detailed information, please refer to :class:`mindspore.nn.PReLU`.
 
     Raises:
         TypeError: If dtype of `x` or `weight` is neither float16 nor float32.
@@ -3987,7 +3912,7 @@ class LSTM(PrimitiveWithInfer):
     """
     Performs the Long Short-Term Memory (LSTM) on the input.
 
-    For detailed information, please refer to :class:`nn.LSTM`.
+    For detailed information, please refer to :class:`mindspore.nn.LSTM`.
 
     Args:
         input_size (int): Number of features of input.
@@ -4598,7 +4523,7 @@ class Adam(PrimitiveWithInfer):
 
     The Adam algorithm is proposed in `Adam: A Method for Stochastic Optimization <https://arxiv.org/abs/1412.6980>`_.
 
-    For more details, please refer to :class:`nn.Adam`.
+    For more details, please refer to :class:`mindspore.nn.Adam`.
 
     The updating formulas are as follows,
 
@@ -6952,7 +6877,7 @@ class LARSUpdate(PrimitiveWithInfer):
     """
     Conducts LARS (layer-wise adaptive rate scaling) update on the sum of squares of gradient.
 
-    For more details, please refer to :class:`nn.LARS`.
+    For more details, please refer to :class:`mindspore.nn.LARS`.
 
     Args:
         epsilon (float): Term added to the denominator to improve numerical stability. Default: 1e-05.
@@ -7015,7 +6940,7 @@ class ApplyFtrl(PrimitiveWithInfer):
     """
     Updates relevant entries according to the FTRL scheme.
 
-    For more details, please refer to :class:`nn.FTRL`.
+    For more details, please refer to :class:`mindspore.nn.FTRL`.
 
     Args:
         use_locking (bool): Use locks for updating operation if true . Default: False.
@@ -7109,7 +7034,7 @@ class SparseApplyFtrl(PrimitiveWithCheck):
     """
     Updates relevant entries according to the FTRL-proximal scheme.
 
-    For more details, please refer to :class:`nn.FTRL`.
+    For more details, please refer to :class:`mindspore.nn.FTRL`.
 
     All of inputs except `indices` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
@@ -7909,15 +7834,15 @@ class DynamicGRUV2(PrimitiveWithInfer):
         - **weight_hidden** (Tensor) - Hidden-hidden weight.
           Tensor of shape :math:`(\text{hidden_size}, 3 \times \text{hidden_size})`.
           The data type must be float16.
-        - **init_h** (Tensor) - Hidden state of initial time.
-          Tensor of shape :math:`(\text{batch_size}, \text{hidden_size})`.
-          The data type must be float16 or float32.
         - **bias_input** (Tensor) - Input-hidden bias. Tensor of shape :math:`(3 \times \text{hidden_size})`, or None.
           Has the same data type with input `init_h`.
         - **bias_hidden** (Tensor) - Hidden-hidden bias. Tensor of shape :math:`(3 \times \text{hidden_size})`,
           or None. Has the same data type with input `init_h`.
         - **seq_length** (Tensor) - The length of each batch. Tensor of shape :math:`(\text{batch_size})`.
           Only `None` is currently supported.
+        - **init_h** (Tensor) - Hidden state of initial time.
+          Tensor of shape :math:`(\text{batch_size}, \text{hidden_size})`.
+          The data type must be float16 or float32.
 
     Outputs:
         - **y** (Tensor) - A Tensor of shape:

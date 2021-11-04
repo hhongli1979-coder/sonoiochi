@@ -28,6 +28,7 @@
 #include "proto/mind_ir.pb.h"
 #include "utils/check_convert_utils.h"
 #include "debug/dump_proto.h"
+#include "utils/ms_utils.h"
 
 namespace mindspore {
 using FloatPtr = std::shared_ptr<Float>;
@@ -76,7 +77,7 @@ using IrExportBuilderPtr = std::shared_ptr<IrExportBuilder>;
 
 class IrExporter {
  public:
-  explicit IrExporter(IrExportBuilderPtr builder) : builder_(builder) {}
+  explicit IrExporter(IrExportBuilderPtr builder) : builder_(std::move(builder)) {}
   virtual ~IrExporter() = default;
   std::string GetDumpString(const FuncGraphPtr &func_graph);
   ModelProtoPtr GetDumpProto(const FuncGraphPtr &func_graph, bool save_tensor_data = false);
@@ -89,12 +90,11 @@ class IrExportBuilder {
  public:
   IrExportBuilder() : model_(std::make_shared<mind_ir::ModelProto>()) {}
   ~IrExportBuilder() { google::protobuf::ShutdownProtobufLibrary(); }
-  std::string GetProtoString(const FuncGraphPtr &func_graph);
+  std::string GetProtoString() const;
   void BuildModelInfo();
   bool BuildModel(const FuncGraphPtr &func_graph, bool save_tensor_data = false);
   ModelProtoPtr Model() { return model_; }
 
- private:
   bool BuildFuncGraph(const FuncGraphPtr &func_graph, mind_ir::GraphProto *const graph_proto,
                       bool save_tensor_data = false);
   bool BuildParameters(const FuncGraphPtr &func_graph, mind_ir::GraphProto *const graph_proto,
@@ -151,7 +151,7 @@ std::string IrExporter::GetDumpString(const FuncGraphPtr &func_graph) {
   if (dump_proto == nullptr) {
     MS_LOG(EXCEPTION) << "Get dump proto for graph " << func_graph->ToString() << " failed.";
   }
-  return builder_->GetProtoString(func_graph);
+  return builder_->GetProtoString();
 }
 
 ModelProtoPtr IrExporter::GetDumpProto(const FuncGraphPtr &func_graph, bool save_tensor_data) {
@@ -169,7 +169,7 @@ ModelProtoPtr IrExporter::GetDumpProto(const FuncGraphPtr &func_graph, bool save
   return builder_->Model();
 }
 
-std::string IrExportBuilder::GetProtoString(const FuncGraphPtr &func_graph) {
+std::string IrExportBuilder::GetProtoString() const {
   MS_LOG(DEBUG) << "BuildModel complete!";
   return model_->SerializeAsString();
 }
@@ -180,6 +180,7 @@ void IrExportBuilder::BuildModelInfo() {
   model_->set_ir_version(ir_version);
   model_->set_producer_name(mindspore_name);
   model_->set_model_version(VERSION);
+  model_->set_little_endian(common::IsLittleByteOrder());
 }
 
 bool IrExportBuilder::BuildModel(const FuncGraphPtr &func_graph, bool save_tensor_data) {
@@ -191,7 +192,7 @@ bool IrExportBuilder::BuildModel(const FuncGraphPtr &func_graph, bool save_tenso
   todo_.clear();
   nodeName_.clear();
   // Build the main funcGraph
-  nodeName_.insert(func_graph->ToString());
+  (void)nodeName_.insert(func_graph->ToString());
   top_graph = true;
   if (!BuildFuncGraph(func_graph, graph_proto, save_tensor_data)) {
     MS_LOG(ERROR) << "Build func_graph " << func_graph->ToString() << " failed.";
@@ -199,7 +200,7 @@ bool IrExportBuilder::BuildModel(const FuncGraphPtr &func_graph, bool save_tenso
   }
 
   std::set<FuncGraphPtr> graphVisited;
-  graphVisited.insert(func_graph);
+  (void)graphVisited.insert(func_graph);
   top_graph = false;
   while (!todo_.empty()) {
     FuncGraphPtr fg = todo_.back();
@@ -211,8 +212,8 @@ bool IrExportBuilder::BuildModel(const FuncGraphPtr &func_graph, bool save_tenso
       MS_LOG(ERROR) << "There is a duplicate name: " << fg->ToString();
       return false;
     }
-    nodeName_.insert(fg->ToString());
-    graphVisited.insert(fg);
+    (void)nodeName_.insert(fg->ToString());
+    (void)graphVisited.insert(fg);
     auto graph = model_->add_functions();
     if (!BuildFuncGraph(fg, graph, save_tensor_data)) {
       MS_LOG(ERROR) << "Build func_graph " << fg->ToString() << " failed.";
@@ -254,7 +255,7 @@ bool IrExportBuilder::BuildParameters(const FuncGraphPtr &func_graph, mind_ir::G
     }
     std::string param_name = GetUniqueNodeName(param);
     if (top_graph && param->has_default()) {
-      MS_LOG(DEBUG) << "Parameter: '" << item->DebugString() << "' has default. address: " << (size_t)param.get();
+      MS_LOG(DEBUG) << "Parameter: '" << item->DebugString();
       mind_ir::TensorProto *parameter_proto = graph_proto->add_parameter();
       parameter_proto->set_name(param_name);
       if (!SetParamToTensorProto(param, parameter_proto)) {
@@ -277,7 +278,7 @@ bool IrExportBuilder::BuildParameters(const FuncGraphPtr &func_graph, mind_ir::G
       MS_LOG(ERROR) << "parameter name is duplicate:" << param_name;
       return false;
     }
-    nodeName_.insert(param_name);
+    (void)nodeName_.insert(param_name);
   }
   return true;
 }
@@ -554,11 +555,9 @@ bool IrExportBuilder::BuildCNode(const CNodePtr &node, mind_ir::GraphProto *cons
   }
 
   // Need to build input node before dealing with cnode
-  std::vector<AnfNodePtr> op_inputs;
   std::vector<string> input_names;
   for (size_t i = 1; i < inputs_size; i++) {
     auto input = node->input(i);
-    op_inputs.push_back(input);
     std::string node_name = BuildInputNode(input, graph_proto);
     if (node_name.empty()) {
       MS_LOG(ERROR) << "Build input node for " << input->DebugString() << " failed.";
@@ -573,7 +572,7 @@ bool IrExportBuilder::BuildCNode(const CNodePtr &node, mind_ir::GraphProto *cons
   if (nodeName_.count(output_name) > 0) {
     MS_LOG(EXCEPTION) << "There is a duplicate name: " << output_name;
   }
-  nodeName_.insert(output_name);
+  (void)nodeName_.insert(output_name);
   node_proto->add_output(output_name);
   node_proto->set_name(output_name);
   node_proto->set_domain(node->fullname_with_scope());
@@ -612,6 +611,12 @@ bool IrExportBuilder::BuildCNode(const CNodePtr &node, mind_ir::GraphProto *cons
 }
 
 std::string IrExportBuilder::BuildInputNode(const AnfNodePtr &node, mind_ir::GraphProto *const graph_proto) {
+  // Return the NodeName that the node has been processed.
+  auto iter = node_index_map_.find(node);
+  if (iter != node_index_map_.end()) {
+    return iter->second;
+  }
+
   std::string node_name = GetUniqueNodeName(node);
   // FuncGraph will be added to functions and the input name is the function name.
   if (IsValueNode<FuncGraph>(node)) {
@@ -620,6 +625,7 @@ std::string IrExportBuilder::BuildInputNode(const AnfNodePtr &node, mind_ir::Gra
     return fg->ToString();
   }
   if (node->isa<ValueNode>()) {
+    nodeName_.insert(node_name);
     // When node input is a ValueNode, need to create a Constant Node
     mind_ir::NodeProto *node_proto = graph_proto->add_node();
     node_proto->set_name(node_name);
@@ -798,7 +804,8 @@ bool IrExportBuilder::SetScalarToAttributeProto_ir(const ValuePtr &value, mind_i
     attr_proto->set_s(GetValue<std::string>(value));
   } else if (value->isa<BoolImm>()) {
     attr_proto->set_type(mind_ir::AttributeProto_AttributeType_BOOL);
-    attr_proto->set_i(GetValue<bool>(value));
+    int64_t attr_value = GetValue<bool>(value) ? 1 : 0;
+    attr_proto->set_i(attr_value);
   } else if (value->isa<Int8Imm>()) {
     attr_proto->set_type(mind_ir::AttributeProto_AttributeType_INT8);
     attr_proto->set_i(value->cast<Int8ImmPtr>()->value());
@@ -822,7 +829,7 @@ bool IrExportBuilder::SetScalarToAttributeProto_ir(const ValuePtr &value, mind_i
     attr_proto->set_i(value->cast<UInt32ImmPtr>()->value());
   } else if (value->isa<UInt64Imm>()) {
     attr_proto->set_type(mind_ir::AttributeProto_AttributeType_UINT64);
-    attr_proto->set_i(value->cast<UInt64ImmPtr>()->value());
+    attr_proto->set_i(UlongToLong(value->cast<UInt64ImmPtr>()->value()));
   } else if (value->isa<FP32Imm>()) {
     attr_proto->set_type(mind_ir::AttributeProto_AttributeType_FLOAT);
     attr_proto->set_f(GetValue<float>(value));
@@ -890,7 +897,7 @@ bool IrExportBuilder::SetScalarToAttributeProto_irs(const ValuePtr &value, mind_
     attr_proto->add_ints(value->cast<UInt32ImmPtr>()->value());
   } else if (value->isa<UInt64Imm>()) {
     attr_proto->set_type(mind_ir::AttributeProto_AttributeType_UINT64);
-    attr_proto->add_ints(value->cast<UInt64ImmPtr>()->value());
+    attr_proto->add_ints(SizeToInt(value->cast<UInt64ImmPtr>()->value()));
   } else if (value->isa<FP32Imm>()) {
     attr_proto->set_type(mind_ir::AttributeProto_AttributeType_FLOAT);
     attr_proto->add_floats(GetValue<float>(value));

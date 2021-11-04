@@ -35,7 +35,7 @@ class Assign(Primitive):
 
     Inputs:
         - **variable** (Parameter) - The `Parameter`. :math:`(N,*)` where :math:`*` means,
-          any number of additional dimensions, its rank should less than 8.
+          any number of additional dimensions, its rank should be less than 8.
         - **value** (Tensor) - The value to be assigned, has the same shape with `variable`.
 
     Outputs:
@@ -339,7 +339,7 @@ class CheckValid(PrimitiveWithInfer):
         return mstype.bool_
 
 
-class IOU(PrimitiveWithInfer):
+class IOU(Primitive):
     r"""
     Calculates intersection over union for boxes.
 
@@ -391,30 +391,34 @@ class IOU(PrimitiveWithInfer):
             raise KeyError(f"For '{self.name}', only 'iou' or 'iof' are supported, but got 'mode': {mode}.")
         self.init_prim_io_names(inputs=['anchor_boxes', 'gt_boxes'], outputs=['overlap'])
 
-    def infer_shape(self, anchor_boxes, gt_boxes):
-        validator.check_equal_int(gt_boxes[1], 4, 'gt_boxes shape[1]', self.name)
-        validator.check_equal_int(anchor_boxes[1], 4, 'anchor_boxes shape[1]', self.name)
-        validator.check_equal_int(len(anchor_boxes), 2, 'anchor_boxes rank', self.name)
-        validator.check_equal_int(len(gt_boxes), 2, 'gt_boxes rank', self.name)
-        iou = [gt_boxes[0], anchor_boxes[0]]
-        return iou
-
-    def infer_dtype(self, anchor_boxes, gt_boxes):
-        valid_type = [mstype.float32, mstype.float16]
-        validator.check_tensor_dtype_valid("anchor_boxes", anchor_boxes, valid_type, self.name)
-        validator.check_tensor_dtype_valid("gt_boxes", gt_boxes, valid_type, self.name)
-        return anchor_boxes
-
 
 class Partial(Primitive):
     """
-    Makes a partial function instance, used for pynative mode.
+    Makes a partial function instance. Partial function can be used to derived specialized
+    functions from general functions by fixing the value of certain number of arguments.
 
     Inputs:
         - **args** (Union[FunctionType, Tensor]) - The function and bind arguments.
 
     Outputs:
-        FunctionType, partial function binded with arguments.
+        FunctionType, partial function bound with arguments.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> from mindspore import Tensor
+        >>> from mindspore.ops import operations as P
+        >>> def show_input(x, y, z):
+        ...     return x, y, z
+        >>> partial = P.Partial()
+        >>> partial_show_input = partial(show_input, Tensor(1))
+        >>> output1 = partial_show_input(Tensor(2), Tensor(3))
+        >>> print(output1)
+        (1, 2, 3)
+        >>> output2 = partial_show_input(Tensor(3), Tensor(4))
+        >>> print(output2)
+        (1, 3, 4)
     """
 
     # Side effect will propagated from the first argument to return value.
@@ -519,6 +523,9 @@ class UpdateState(Primitive):
 class CheckBprop(PrimitiveWithInfer):
     """
     Checks whether the data type and the shape of corresponding elements from tuples x and y are the same.
+
+    Args:
+        prim_to_check (str): The name of the primitive being checked. Default: ''.
 
     Inputs:
         - **input_x** (tuple[Tensor]) - The `input_x` contains the outputs of bprop to be checked.
@@ -885,6 +892,7 @@ class identity(Primitive):
     def __call__(self, x):
         return x
 
+
 pyfunc_register = PyFuncRegistry()
 
 
@@ -957,6 +965,14 @@ class PyFunc(PrimitiveWithInfer):
         validator.check("out_types length", len(out_types), "out_shapes length", len(out_shapes), Rel.EQ, self.name)
         self.add_prim_attr("side_effect_io", stateful)
         self.add_prim_attr("primitive_target", "CPU")
+        fake_output = False
+        single_scalar_output = False
+        if not out_types:
+            fake_output = True
+        elif not out_shapes:
+            single_scalar_output = True
+        self.add_prim_attr("fake_output", fake_output)
+        self.add_prim_attr("single_scalar_output", single_scalar_output)
 
     def infer_shape(self, *args):
         if self.out_shapes:

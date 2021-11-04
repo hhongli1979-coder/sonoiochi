@@ -1762,6 +1762,10 @@ void SetVirtualDatasetStrategy(const CNodePtr &node) {
       ValueTuplePtr strategy = std::make_shared<ValueTuple>(elements);
       attrs_temp[STRATEGY] = strategy;
       (void)prim->SetAttrs(attrs_temp);
+      if (prim->HasAttr(REPEAT_DIM_DIRECT) && GetValue<std::string>(prim->GetAttr(REPEAT_DIM_DIRECT)) == RIGHT) {
+        ParallelContext::GetInstance()->set_dataset_repeat_dim_right(true);
+        MS_LOG(INFO) << "dataset repeat dim is right";
+      }
       return;
     }
     int64_t dev_num;
@@ -2712,7 +2716,7 @@ void CheckpointStrategy(const std::vector<AnfNodePtr> &all_nodes, const FuncGrap
         }
         std::vector<std::pair<int64_t, int64_t>> manual_shape;
         for (int64_t i = 0; i < UlongToLong(param_split_shapes.size()); ++i) {
-          manual_shape.push_back({param_split_shapes[LongToSize(i)], index_offsets[LongToSize(i)]});
+          manual_shape.emplace_back(std::make_pair(param_split_shapes[LongToSize(i)], index_offsets[LongToSize(i)]));
         }
         manual_shape_map[param_name] = manual_shape;
       }
@@ -2925,15 +2929,15 @@ CommInfo GetCommInfo() {
     device_num = UintToInt(world_rank_size);
     MS_LOG(INFO) << "Get device num from communication model, the device num is  " << device_num;
   }
-#if defined(ENABLE_GPU)
-  if (ParallelContext::GetInstance()->device_num_is_set() && backend == kGPUDevice) {
-    if (world_rank_size != device_num) {
-      MS_LOG(EXCEPTION) << "The device_num " << device_num
-                        << " set in the context is not consist with the word group size " << world_rank_size;
-    }
+#if ENABLE_D || ENABLE_GPU
+  if (ParallelContext::GetInstance()->device_num_is_set() && world_rank_size != device_num &&
+      !ParallelContext::GetInstance()->hccl_test_available()) {
+    // hccl_test_available is used when we compile graphs in real ascend card environment, but with hccl_test.
+    MS_LOG(EXCEPTION) << "The device_num " << device_num << " set in the context is not consist with "
+                      << world_rank_size << " devices you have "
+                      << ". Please check your rank_table file(for Ascend) or host file(for GPU).";
   }
 #endif
-
   uint32_t rank_id = 0;
   if (!ParallelContext::GetInstance()->global_rank_is_set()) {
     if (!CommManager::GetInstance().GetRankID(world_group, &rank_id)) {

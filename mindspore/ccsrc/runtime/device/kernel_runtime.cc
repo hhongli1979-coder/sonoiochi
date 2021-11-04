@@ -98,10 +98,10 @@ bool KernelRuntime::NodeOutputDeviceAddressExist(const AnfNodePtr &kernel, size_
 void KernelRuntime::AssignMemory(const session::KernelGraph &graph) {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  auto enable_mem_scheduler = context_ptr->get_param<bool>(MS_CTX_ENABLE_MEM_SCHEDULER);
-  if (enable_mem_scheduler) {
+  if (UseMemScheduler()) {
     AssignStaticMemoryValueNode(graph);
     ResetNodeAddress(graph);
+    AssignCommunicationMem(graph);
   } else {
     MS_EXCEPTION_IF_NULL(mem_manager_);
     mem_manager_->ResetDynamicMemory();
@@ -111,9 +111,9 @@ void KernelRuntime::AssignMemory(const session::KernelGraph &graph) {
   UpdateRefNodeOutputMem(graph);
 }
 
-void KernelRuntime::RunOpGetCommunicationInputInfo(const AnfNodePtr &node, size_t *total_size,
-                                                   std::vector<DeviceAddressPtr> *address_list,
-                                                   std::vector<size_t> *align_size_list) const {
+void KernelRuntime::GetCommunicationInputInfo(const AnfNodePtr &node, size_t *total_size,
+                                              DeviceAddressPtrList *address_list,
+                                              std::vector<size_t> *align_size_list) const {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(total_size);
   MS_EXCEPTION_IF_NULL(address_list);
@@ -141,24 +141,19 @@ void KernelRuntime::RunOpGetCommunicationInputInfo(const AnfNodePtr &node, size_
   }
 }
 
-void KernelRuntime::RunOpAssignCommunicationInput(const AnfNodePtr &node) const {
+void KernelRuntime::AssignCommunicationInputFromMemoryPool(const AnfNodePtr &node) const {
   if (!AnfAlgo::IsCommunicationOp(node)) {
     return;
   }
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  size_t total_size = 0;
-  std::vector<DeviceAddressPtr> address_list;
-  std::vector<size_t> align_size_list;
-  RunOpGetCommunicationInputInfo(node, &total_size, &address_list, &align_size_list);
-  if (address_list.empty()) {
-    return;
-  }
 
-  auto cnode = node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
-  if (cnode->inputs().size() < kMinInputSize) {
-    MS_LOG(ERROR) << "No inputs for " << cnode->fullname_with_scope();
+  size_t total_size = 0;
+  DeviceAddressPtrList address_list;
+  std::vector<size_t> align_size_list;
+  GetCommunicationInputInfo(node, &total_size, &address_list, &align_size_list);
+  if (align_size_list.empty()) {
+    MS_LOG(WARNING) << "No inputs for " << node->fullname_with_scope();
     return;
   }
 
@@ -167,52 +162,53 @@ void KernelRuntime::RunOpAssignCommunicationInput(const AnfNodePtr &node) const 
   }
 }
 
-void KernelRuntime::RunOpGetCommunicationOutputInfo(const AnfNodePtr &node, size_t *total_size,
-                                                    std::vector<size_t> *align_size_list,
-                                                    std::vector<DeviceAddressPtr> *device_address_list) const {
+void KernelRuntime::GetCommunicationOutputInfo(const AnfNodePtr &node, size_t *total_size,
+                                               DeviceAddressPtrList *address_list,
+                                               std::vector<size_t> *align_size_list) const {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(total_size);
   MS_EXCEPTION_IF_NULL(align_size_list);
-  MS_EXCEPTION_IF_NULL(device_address_list);
-  auto runtime_info = node->user_data<session::OpRuntimeInfo>();
-  auto output_num = AnfAlgo::GetOutputTensorNum(node);
-  for (size_t i = 0; i < output_num; ++i) {
-    MS_EXCEPTION_IF_NULL(runtime_info);
+  MS_EXCEPTION_IF_NULL(address_list);
+
+  const auto kernel_mod = AnfAlgo::GetKernelMod(node);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  const auto output_size_list = kernel_mod->GetOutputSizeList();
+  for (size_t i = 0; i < output_size_list.size(); ++i) {
     DeviceAddressPtr address = nullptr;
     if (AnfAlgo::OutputAddrExist(node, i)) {
       address = AnfAlgo::GetMutableOutputAddr(node, i);
     } else {
-      std::string output_format = runtime_info->output_format(i);
-      auto output_type = runtime_info->output_type(i);
-      address =
-        CreateDeviceAddress(nullptr, runtime_info->output_tensor_size(i), output_format, output_type, {node, i});
+      const std::string output_format = AnfAlgo::GetOutputFormat(node, i);
+      const auto output_type = AnfAlgo::GetOutputDeviceDataType(node, i);
+      const auto tensor_size = AnfAlgo::GetOutputTensorMemSize(node, i);
+      address = CreateDeviceAddress(nullptr, tensor_size, output_format, output_type, {node, i});
+      AnfAlgo::SetOutputAddr(address, i, node.get());
     }
     MS_EXCEPTION_IF_NULL(address);
     auto align_size = MemoryManager::GetCommonAlignSize(address->size());
     *total_size += align_size;
     align_size_list->emplace_back(align_size);
-    device_address_list->emplace_back(address);
+    address_list->emplace_back(address);
   }
 }
 
-void KernelRuntime::RunOpAssignCommunicationOutput(const AnfNodePtr &node) const {
+void KernelRuntime::AssignCommunicationOutputFromMemoryPool(const AnfNodePtr &node) const {
   if (!AnfAlgo::IsCommunicationOp(node)) {
     return;
   }
-
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(mem_manager_);
 
   size_t total_size = 0;
   std::vector<size_t> align_size_list;
-  std::vector<DeviceAddressPtr> device_address_list;
-  RunOpGetCommunicationOutputInfo(node, &total_size, &align_size_list, &device_address_list);
-
+  std::vector<DeviceAddressPtr> address_list;
+  GetCommunicationOutputInfo(node, &total_size, &address_list, &align_size_list);
   if (align_size_list.empty()) {
+    MS_LOG(WARNING) << "No output for " << node->fullname_with_scope();
     return;
   }
 
-  if (!mem_manager_->MallocContinuousMemFromMemPool(device_address_list, total_size, align_size_list)) {
+  if (!mem_manager_->MallocContinuousMemFromMemPool(address_list, total_size, align_size_list)) {
     MS_LOG(EXCEPTION) << "Allocate continuous memory failed, totol_size:" << total_size;
   }
 }
@@ -319,8 +315,8 @@ void KernelRuntime::RunOpAssignMemory(const std::vector<tensor::TensorPtr> &inpu
   mem_manager_->ResetDynamicMemory();
 
   for (const auto &node : graph.execution_order()) {
-    RunOpAssignCommunicationOutput(node);
-    RunOpAssignCommunicationInput(node);
+    AssignCommunicationOutputFromMemoryPool(node);
+    AssignCommunicationInputFromMemoryPool(node);
   }
 
   RunOpAssignInputMemory(input_tensors, graph);
@@ -689,62 +685,6 @@ void KernelRuntime::AssignCommunicationNodeMem(MemType type, const AnfNodePtr &n
   AssignWorkSpaceMem(type, node);
 }
 
-void KernelRuntime::GenKernelEvents(const session::KernelGraph &graph) {
-  auto &kernels = graph.execution_order();
-  if (kernels.empty() || graph_kernel_events_map_.find(graph.graph_id()) != graph_kernel_events_map_.end()) {
-    return;
-  }
-  auto kernel_events =
-    std::pair<std::vector<std::vector<std::function<void()>>>, std::vector<std::vector<std::function<void()>>>>();
-  auto &kernel_pre_run_events = kernel_events.first;
-  auto &kernel_post_run_events = kernel_events.second;
-  kernel_pre_run_events.resize(kernels.size());
-  kernel_post_run_events.resize(kernels.size());
-  for (size_t i = 0; i < kernels.size(); ++i) {
-    auto &kernel = kernels[i];
-    if (!AnfAlgo::IsCommunicationOp(kernel)) {
-      continue;
-    }
-    auto pre_event = CreateDeviceEvent();
-    auto post_event = CreateDeviceEvent();
-    MS_EXCEPTION_IF_NULL(pre_event);
-    MS_EXCEPTION_IF_NULL(post_event);
-    pre_event->set_wait_stream(communication_stream_);
-    pre_event->set_record_stream(stream_);
-    post_event->set_wait_stream(stream_);
-    post_event->set_record_stream(communication_stream_);
-    kernel_pre_run_events[i].emplace_back([pre_event]() {
-      pre_event->RecordEvent();
-      pre_event->WaitEvent();
-    });
-    kernel_post_run_events[i].emplace_back([post_event]() { post_event->RecordEvent(); });
-    bool found_nearest_child = false;
-    for (size_t j = i + 1; j < kernels.size(); ++j) {
-      auto &child = kernels[j];
-      MS_EXCEPTION_IF_NULL(child);
-      if (AnfAlgo::IsCommunicationOp(child)) {
-        continue;
-      }
-      auto input_size = child->inputs().size() - 1;
-      for (size_t k = 0; k < input_size; ++k) {
-        auto kernel_index = AnfAlgo::VisitKernelWithReturnType(AnfAlgo::GetInputNode(child, k), 0, true);
-        if (kernel_index.first == kernel) {
-          found_nearest_child = true;
-          break;
-        }
-      }
-      if (found_nearest_child) {
-        kernel_pre_run_events[j].emplace_back([post_event]() { post_event->WaitEvent(); });
-        break;
-      }
-    }
-    if (!found_nearest_child) {
-      kernel_post_run_events[i].emplace_back([post_event]() { post_event->WaitEvent(); });
-    }
-  }
-  graph_kernel_events_map_[graph.graph_id()] = std::move(kernel_events);
-}
-
 void KernelRuntime::AssignCommunicationNodeOutputMem(MemType type, const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(mem_manager_);
@@ -1035,30 +975,37 @@ void KernelRuntime::AssignStaticMemoryValueNode(const session::KernelGraph &grap
     if (node_value->isa<Tensor>() || node_value->isa<ValueTuple>()) {
       AssignValueNodeTensor(value_node, node_value, 0);
     } else if (node_value->isa<StringImm>()) {
-      auto value = GetValue<std::string>(node_value);
-      size_t tensor_size = value.size();
-      DeviceAddressPtr address = nullptr;
-      address = CreateDeviceAddress(nullptr, tensor_size, kOpFormat_DEFAULT, kNumberTypeUInt8);
+      const bool use_mem_from_memory_pool = ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER) ||
+                                            ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode;
+      auto address = CreateDeviceAddressForStringValue(node_value, use_mem_from_memory_pool, graph.graph_id());
       MS_EXCEPTION_IF_NULL(address);
-      if (ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER) &&
-          !mem_manager_->MallocMemFromMemPool(address, tensor_size)) {
-        MS_LOG(EXCEPTION) << "Device memory isn't enough and alloc failed, alloc size:" << tensor_size;
-      } else {
-        MS_LOG(INFO) << "Assign Static Memory for Value node, size:" << tensor_size
-                     << " node:" << value_node->fullname_with_scope();
-        if (mem_manager_->MallocMem(kStaticMem, tensor_size, address, graph.graph_id()) == nullptr) {
-          MS_LOG(EXCEPTION) << "Cannot alloc address when flag is: " << kStaticMem
-                            << ", tensor size is: " << tensor_size;
-        }
-      }
       AnfAlgo::SetOutputAddr(address, 0, value_node.get());
-      ShapeVector shape = {1, SizeToLong(tensor_size)};
-      if (!address->SyncHostToDevice(shape, tensor_size, kNumberTypeUInt8, value.data())) {
-        MS_LOG(EXCEPTION) << "kValueNode SyncHostToDevice fail!";
-      }
     }
   }
   MS_LOG(DEBUG) << "AssignStaticMemoryValueNode end";
+}
+
+DeviceAddressPtr KernelRuntime::CreateDeviceAddressForStringValue(const ValuePtr &value, bool use_mem_pool,
+                                                                  uint32_t graph_id) {
+  auto value_string = GetValue<std::string>(value);
+  size_t tensor_size = value_string.size();
+  DeviceAddressPtr address = CreateDeviceAddress(nullptr, tensor_size, kOpFormat_DEFAULT, kNumberTypeUInt8);
+  MS_EXCEPTION_IF_NULL(address);
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (use_mem_pool && !mem_manager_->MallocMemFromMemPool(address, tensor_size)) {
+    MS_LOG(EXCEPTION) << "Device memory isn't enough and alloc failed, alloc size:" << tensor_size;
+  } else {
+    MS_LOG(INFO) << "Assign Static Memory for string Value node, size:" << tensor_size;
+    if (mem_manager_->MallocMem(kStaticMem, tensor_size, address, graph_id) == nullptr) {
+      MS_LOG(EXCEPTION) << "Cannot alloc address when flag is: " << kStaticMem << ", tensor size is: " << tensor_size;
+    }
+  }
+  ShapeVector shape = {1, SizeToLong(tensor_size)};
+  if (!address->SyncHostToDevice(shape, tensor_size, kNumberTypeUInt8, value_string.data())) {
+    MS_LOG(EXCEPTION) << "kValueNode SyncHostToDevice fail!";
+  }
+  return address;
 }
 
 void KernelRuntime::AssignDynamicMemory(const session::KernelGraph &graph) {
@@ -1128,7 +1075,7 @@ void KernelRuntime::GenLaunchArgs(const mindspore::kernel::KernelMod &kernel_mod
   }
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto visit_nop_node = (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode);
+  auto skip_nop_node = (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode);
   size_t input_num = AnfAlgo::GetInputTensorNum(kernel);
   for (size_t i = 0; i < input_num; ++i) {
     auto op_name = AnfAlgo::GetCNodeName(cnode);
@@ -1144,7 +1091,7 @@ void KernelRuntime::GenLaunchArgs(const mindspore::kernel::KernelMod &kernel_mod
       }
     }
     auto real_input = AnfAlgo::GetRealInputIndex(kernel, i);
-    auto device_address = AnfAlgo::GetPrevNodeOutputAddr(kernel, real_input, visit_nop_node);
+    auto device_address = AnfAlgo::GetPrevNodeOutputAddr(kernel, real_input, skip_nop_node);
     MS_EXCEPTION_IF_NULL(device_address);
     kernel::AddressPtr input = std::make_shared<kernel::Address>();
     MS_EXCEPTION_IF_NULL(input);
@@ -1155,7 +1102,7 @@ void KernelRuntime::GenLaunchArgs(const mindspore::kernel::KernelMod &kernel_mod
   }
 
   for (size_t i = 0; i < kernel_mod.GetOutputSizeList().size(); ++i) {
-    auto device_address = AnfAlgo::GetOutputAddr(kernel, i, visit_nop_node);
+    auto device_address = AnfAlgo::GetOutputAddr(kernel, i, skip_nop_node);
     kernel::AddressPtr output = std::make_shared<kernel::Address>();
     MS_EXCEPTION_IF_NULL(output);
     output->addr = device_address->ptr_;
@@ -1173,6 +1120,73 @@ void KernelRuntime::GenLaunchArgs(const mindspore::kernel::KernelMod &kernel_mod
     workspace->size = device_address->size_;
     kernel_launch_info->workspaces_.emplace_back(workspace);
   }
+}
+
+bool KernelRuntime::UseMemScheduler() {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  if (!context_ptr->get_param<bool>(MS_CTX_ENABLE_MEM_SCHEDULER)) {
+    return false;
+  }
+  // Not use MemScheduler when running single op
+  return (!context_ptr->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER) &&
+          (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode));
+}
+
+void KernelRuntime::GenKernelEvents(const session::KernelGraph &graph) {
+  auto &kernels = graph.execution_order();
+  if (kernels.empty() || graph_kernel_events_map_.find(graph.graph_id()) != graph_kernel_events_map_.end()) {
+    return;
+  }
+  auto kernel_events =
+    std::pair<std::vector<std::vector<std::function<void()>>>, std::vector<std::vector<std::function<void()>>>>();
+  auto &kernel_pre_run_events = kernel_events.first;
+  auto &kernel_post_run_events = kernel_events.second;
+  kernel_pre_run_events.resize(kernels.size());
+  kernel_post_run_events.resize(kernels.size());
+  for (size_t i = 0; i < kernels.size(); ++i) {
+    auto &kernel = kernels[i];
+    if (!AnfAlgo::IsCommunicationOp(kernel)) {
+      continue;
+    }
+    auto pre_event = CreateDeviceEvent();
+    auto post_event = CreateDeviceEvent();
+    MS_EXCEPTION_IF_NULL(pre_event);
+    MS_EXCEPTION_IF_NULL(post_event);
+    pre_event->set_wait_stream(communication_stream_);
+    pre_event->set_record_stream(stream_);
+    post_event->set_wait_stream(stream_);
+    post_event->set_record_stream(communication_stream_);
+    kernel_pre_run_events[i].emplace_back([pre_event]() {
+      pre_event->RecordEvent();
+      pre_event->WaitEvent();
+    });
+    kernel_post_run_events[i].emplace_back([post_event]() { post_event->RecordEvent(); });
+    bool found_nearest_child = false;
+    for (size_t j = i + 1; j < kernels.size(); ++j) {
+      auto &child = kernels[j];
+      MS_EXCEPTION_IF_NULL(child);
+      if (AnfAlgo::IsCommunicationOp(child)) {
+        continue;
+      }
+      auto input_size = child->inputs().size() - 1;
+      for (size_t k = 0; k < input_size; ++k) {
+        auto kernel_index = AnfAlgo::VisitKernelWithReturnType(AnfAlgo::GetInputNode(child, k), 0, true);
+        if (kernel_index.first == kernel) {
+          found_nearest_child = true;
+          break;
+        }
+      }
+      if (found_nearest_child) {
+        kernel_pre_run_events[j].emplace_back([post_event]() { post_event->WaitEvent(); });
+        break;
+      }
+    }
+    if (!found_nearest_child) {
+      kernel_post_run_events[i].emplace_back([post_event]() { post_event->WaitEvent(); });
+    }
+  }
+  graph_kernel_events_map_[graph.graph_id()] = std::move(kernel_events);
 }
 
 void KernelRuntime::GenAddrCleanLaunchArgs(const CNodePtr &cnode, AddressPtrList *kernel_inputs,
@@ -1347,28 +1361,29 @@ void KernelRuntime::SyncNodeOutputTensors(const std::shared_ptr<MemScheduler> &m
       }
       continue;
     }
-    if (tensor != nullptr) {
-      if (device_address == nullptr) {
-        tensor->data_sync(false);
-        tensor->set_device_address(nullptr);
-        tensor->set_sync_status(kNeedSyncHostToDevice);
-        continue;
-      }
-      if (!SyncStream()) {
-        MS_LOG(ERROR) << "SyncStream failed";
-      }
-      auto origin_ptr = device_address->ptr_;
-      if (origin_ptr == nullptr) {
-        device_address->ptr_ = mem_scheduler->GetOrMalloc(device_address.get(), device_address->size_);
-      }
-      tensor->set_device_address(device_address);
+    if (tensor == nullptr) {
+      continue;
+    }
+    if (device_address == nullptr) {
       tensor->data_sync(false);
       tensor->set_device_address(nullptr);
-      if (origin_ptr == nullptr) {
-        device_address->ptr_ = nullptr;
-      }
       tensor->set_sync_status(kNeedSyncHostToDevice);
+      continue;
     }
+    if (!SyncStream()) {
+      MS_LOG(EXCEPTION) << "SyncStream failed";
+    }
+    auto origin_ptr = device_address->ptr_;
+    if (origin_ptr == nullptr) {
+      device_address->ptr_ = mem_scheduler->GetOrMalloc(device_address.get(), device_address->size_);
+    }
+    tensor->set_device_address(device_address);
+    tensor->data_sync(false);
+    tensor->set_device_address(nullptr);
+    if (origin_ptr == nullptr) {
+      device_address->ptr_ = nullptr;
+    }
+    tensor->set_sync_status(kNeedSyncHostToDevice);
   }
 }
 
@@ -1384,21 +1399,34 @@ void KernelRuntime::InitGraphInputTensors(const std::shared_ptr<MemScheduler> &m
     auto tensor = input_tensors[i];
     MS_EXCEPTION_IF_NULL(tensor);
     auto input_node = input_nodes[i];
-    if (!input_node->isa<Parameter>()) {
+    if (!input_node->isa<Parameter>() || !AnfAlgo::OutputAddrExist(input_node, 0)) {
       continue;
     }
-    if (AnfAlgo::OutputAddrExist(input_node, 0)) {
-      auto device_address = AnfAlgo::GetMutableOutputAddr(input_node, 0);
-      MS_EXCEPTION_IF_NULL(tensor);
-      MemPriority priority = kMemPriorityHigh;
-      auto tensor_address = tensor->device_address();
-      if (tensor_address != nullptr && tensor_address != device_address) {
-        tensor->data_sync(false);
-        priority = kMemPriorityLow;
-      }
-      auto tensor_size = LongToSize(tensor->data().nbytes());
-      mem_scheduler->Init(device_address.get(), tensor->data_c(), tensor_size, priority);
+    auto device_address = AnfAlgo::GetMutableOutputAddr(input_node, 0);
+    MS_EXCEPTION_IF_NULL(tensor);
+    MemPriority priority = kMemPriorityLow;
+    auto tensor_address = tensor->device_address();
+    if (!tensor->NeedSyncHostToDevice() && tensor_address != nullptr && tensor_address != device_address) {
+      tensor->data_sync(false);
     }
+    if (AnfAlgo::IsParameterWeight(input_node->cast<ParameterPtr>()) ||
+        graph.IsUpdatedParameter(input_node->cast<ParameterPtr>())) {
+      tensor->set_device_address(device_address);
+      priority = kMemPriorityHigh;
+    }
+    auto tensor_size = LongToSize(tensor->data().nbytes());
+    mem_scheduler->Init(device_address.get(), tensor->data_c(), tensor_size, priority);
+    tensor->set_sync_status(kNoNeedSync);
+  }
+}
+
+void KernelRuntime::AssignCommunicationMem(const session::KernelGraph &graph) {
+  for (const auto &kernel : graph.execution_order()) {
+    if (!AnfAlgo::IsCommunicationOp(kernel)) {
+      continue;
+    }
+    AssignCommunicationInputFromMemoryPool(kernel);
+    AssignCommunicationOutputFromMemoryPool(kernel);
   }
 }
 
@@ -1451,8 +1479,7 @@ bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph, bool mock
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   std::shared_ptr<MemScheduler> mem_scheduler = nullptr;
-  auto enable_mem_scheduler = context_ptr->get_param<bool>(MS_CTX_ENABLE_MEM_SCHEDULER);
-  if (enable_mem_scheduler) {
+  if (UseMemScheduler()) {
     mem_scheduler = mem_scheduler_manager_.GetOrCreateMemScheduler(graph.graph_id());
     MS_EXCEPTION_IF_NULL(mem_scheduler);
     mem_scheduler->SetMemHandler(mem_manager_);
@@ -1520,27 +1547,27 @@ bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph, bool mock
 void KernelRuntime::UseMemSchedulerIfNeeded(const session::KernelGraph &graph) {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  auto enable_mem_scheduler = context_ptr->get_param<bool>(MS_CTX_ENABLE_MEM_SCHEDULER);
-  if (enable_mem_scheduler) {
-    auto mem_scheduler = mem_scheduler_manager_.GetOrCreateMemScheduler(graph.graph_id());
-    if (mem_scheduler->need_record_event()) {
-      (void)LaunchKernelMod(graph, true);
-      mem_scheduler->set_need_record_event(false);
+  if (!UseMemScheduler()) {
+    return;
+  }
+  auto mem_scheduler = mem_scheduler_manager_.GetOrCreateMemScheduler(graph.graph_id());
+  if (mem_scheduler->need_record_event()) {
+    (void)LaunchKernelMod(graph, true);
+    mem_scheduler->set_need_record_event(false);
+  }
+  float mem_used_factor = kMaxMemReuseFactor;
+  while (!mem_scheduler->optimized() && mem_used_factor >= kMinMemReuseFactor) {
+    mem_scheduler->SetMemUsedFactor(mem_used_factor);
+    mem_scheduler->OptMemUsage();
+    bool ret = LaunchKernelMod(graph, true);
+    if (ret) {
+      mem_scheduler->set_optimized(true);
+    } else {
+      mem_used_factor -= kRetryFactor;
     }
-    float mem_used_factor = kMaxMemReuseFactor;
-    while (!mem_scheduler->optimized() && mem_used_factor >= kMinMemReuseFactor) {
-      mem_scheduler->SetMemUsedFactor(mem_used_factor);
-      mem_scheduler->OptMemUsage();
-      bool ret = LaunchKernelMod(graph, true);
-      if (ret) {
-        mem_scheduler->set_optimized(true);
-      } else {
-        mem_used_factor -= kRetryFactor;
-      }
-    }
-    if (!mem_scheduler->optimized()) {
-      MS_LOG_EXCEPTION << "Can't run graph " << graph.graph_id() << " for memory limit.";
-    }
+  }
+  if (!mem_scheduler->optimized()) {
+    MS_LOG_EXCEPTION << "Can't run graph " << graph.graph_id() << " for memory limit.";
   }
 }
 

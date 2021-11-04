@@ -755,7 +755,7 @@ def array_equal(a1, a2, equal_nan=False):
 
     Args:
         a1/a2 (Union[int, float, bool, list, tuple, Tensor]): Input arrays.
-        equal_nan (bool): Whether to compare NaN’s as equal.
+        equal_nan (bool): Whether to compare NaN's as equal.
 
     Returns:
         Scalar bool tensor, value is `True` if inputs are equal, `False` otherwise.
@@ -872,20 +872,20 @@ def sometrue(a, axis=None, keepdims=False):
             performed. Default: None.
             If None, perform a logical OR over all the dimensions of the input array.
             If negative, it counts from the last to the first axis.
-            If tuple of ints, a reduction is performed on multiple axes, instead of a single axis or
+            If tuple of integers, a reduction is performed on multiple axes, instead of a single axis or
             all the axes as before.
         keepdims (bool): Default: False.
             If True, the axes which are reduced are left in the result as dimensions with size one.
             With this option, the result will broadcast correctly against the input array.
             If the default value is passed, then keepdims will not be passed through to the any method of
-            sub-classes of ndarray, however any non-default value will be. If the sub-class’ method does not
+            sub-classes of ndarray, however any non-default value will be. If the sub-class method does not
             implement keepdims any exceptions will be raised.
 
     Returns:
         Returns single boolean unless axis is not None
 
     Raises:
-        TypeError: If input is not array_like or `axis` is not int or tuple of ints or
+        TypeError: If input is not array_like or `axis` is not int or tuple of integers or
             `keepdims` is not integer or `initial` is not scalar.
         ValueError: If any axis is out of range or duplicate axes exist.
 

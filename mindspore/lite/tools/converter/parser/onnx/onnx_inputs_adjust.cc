@@ -31,6 +31,7 @@ STATUS AddAttrToInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode, int
                       const std::string &attr_name) {
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(cnode != nullptr);
+  MS_CHECK_TRUE_RET(!cnode->inputs().empty(), lite::RET_ERROR);
   if (!opt::CheckInputs(cnode)) {
     MS_LOG(ERROR) << "input is invalid.";
     return lite::RET_INPUT_TENSOR_ERROR;
@@ -170,7 +171,7 @@ STATUS ReplaceTransposeWithGraphInput(const FuncGraphPtr &func_graph, const CNod
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(cnode != nullptr);
   if (cnode->inputs().size() != opt::kInputSizeThree) {
-    MS_LOG(ERROR) << "onnx transpose input size is 2, now is " << (cnode->inputs().size() - 1);
+    MS_LOG(ERROR) << "onnx transpose input size should be 2, now is " << (cnode->inputs().size() - 1);
     return lite::RET_ERROR;
   }
   auto anf_node = cnode->input(1);
@@ -196,6 +197,7 @@ STATUS ReplaceTransposeWithGraphInput(const FuncGraphPtr &func_graph, const CNod
     return lite::RET_OK;
   }
   auto perm_anf = cnode->input(opt::kInputIndexTwo);
+  MS_ASSERT(perm_anf != nullptr);
   auto perm_param = perm_anf->cast<ParameterPtr>();
   if (perm_param == nullptr || !perm_param->has_default() ||
       !utils::isa<tensor::TensorPtr>(perm_param->default_param())) {
@@ -203,6 +205,7 @@ STATUS ReplaceTransposeWithGraphInput(const FuncGraphPtr &func_graph, const CNod
     return lite::RET_OK;
   }
   auto perm_value = perm_param->default_param()->cast<tensor::TensorPtr>();
+  MS_ASSERT(perm_value != nullptr);
   if (perm_value->shape().empty()) {
     MS_LOG(ERROR) << "transpose second input is invalid.";
     return lite::RET_ERROR;
@@ -246,9 +249,11 @@ STATUS AdjustStridedSlice(const FuncGraphPtr &func_graph, const CNodePtr &cnode)
     MS_LOG(ERROR) << "onnx slice's input size need to be >2, now is " << (cnode->inputs().size() - 1);
     return lite::RET_INPUT_TENSOR_ERROR;
   }
-  int size = 0;
+  int size = 1;
   for (size_t i = 2; i < cnode->inputs().size(); ++i) {
-    const auto &param_node = cnode->input(opt::kInputIndexTwo)->cast<ParameterPtr>();
+    auto param_anf = cnode->input(opt::kInputIndexTwo);
+    MS_ASSERT(param_anf != nullptr);
+    const auto &param_node = param_anf->cast<ParameterPtr>();
     if (param_node == nullptr || !param_node->has_default()) {
       continue;
     }
@@ -258,7 +263,11 @@ STATUS AdjustStridedSlice(const FuncGraphPtr &func_graph, const CNodePtr &cnode)
       return lite::RET_ERROR;
     }
     auto shape = default_data->shape();
-    size = std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<>());
+    for (size_t j = 0; j < shape.size(); j++) {
+      MS_CHECK_GE(shape.at(j), 0, RET_ERROR);
+      MS_CHECK_FALSE_MSG(INT_MUL_OVERFLOW(size, static_cast<int>(shape.at(j))), RET_ERROR, "Int mul overflow.");
+      size = size * static_cast<int>(shape.at(j));
+    }
     break;
   }
   auto inputs = cnode->inputs();
@@ -273,6 +282,7 @@ STATUS AdjustStridedSlice(const FuncGraphPtr &func_graph, const CNodePtr &cnode)
         MS_LOG(ERROR) << "new a parameter node failed.";
       }
       inputs.push_back(new_param_node);
+      // fall through
     }
     case opt::kInputSizeFive: {
       std::vector<int32_t> steps;
@@ -296,6 +306,7 @@ STATUS AdjustStridedSlice(const FuncGraphPtr &func_graph, const CNodePtr &cnode)
 
 STATUS AdjustResize(const CNodePtr &cnode) {
   MS_ASSERT(cnode != nullptr);
+  MS_CHECK_TRUE_RET(!cnode->inputs().empty(), lite::RET_ERROR);
   auto node = cnode->input(0);
   MS_ASSERT(node != nullptr);
   auto resize_prim = GetValueNode<std::shared_ptr<ops::Resize>>(node);

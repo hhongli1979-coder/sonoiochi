@@ -190,7 +190,7 @@ class Lamb(Optimizer):
         m_t = \frac{m_t}{\beta_1^t}\\
         v_t = \frac{v_t}{\beta_2^t}\\
         r_t = \frac{m_t}{\sqrt{v_t}+\epsilon}\\
-        w_t = w_{t-1} -\eta_t \frac{\left \| w_{t-1}\right \|}{\left \| r_t + \lambda w_{t-1}\right \|} (r_t + \lambda w_{t-1})
+        w_t = w_{t-1} -\eta_t \frac{\| w_{t-1} \|}{\| r_t + \lambda w_{t-1} \|} (r_t + \lambda w_{t-1})
         \end{gather*}
 
     where :math:`m` is the 1st moment, and :math:`v` the 2nd moment, :math:`\eta` the
@@ -203,7 +203,7 @@ class Lamb(Optimizer):
 
         When separating parameter groups, if you want to centralize the gradient, set grad_centralization to True,
         but the gradient centralization can only be applied to the parameters of the convolution layer.
-        If the parameters of the non convolution layer are set to True, an error will be reported.
+        If the parameters of the non-convolution layer are set to True, an error will be reported.
 
         To improve parameter groups performance, the customized order of parameters can be supported.
 
