@@ -58,7 +58,7 @@ def get_bprop_index_addcdiv(self):
 
     def bprop(input_data, x1, x2, value, out, dout):
         dout = F.cast(dout, mstype.float32)
-        dinput_data = 1；
+        dinput_data = 1
         dx1 = mul_op(dout,div_op(x2,value))
         dx2 = div_op(mul_op(mul_op(dout,-1),div_op(sqrt(x2),x1)),value)
         dvalue = mul_op(dout,div_op(x2,x1))
