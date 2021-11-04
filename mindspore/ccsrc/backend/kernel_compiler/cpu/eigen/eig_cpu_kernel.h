@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_EIGH_CPU_KERNEL_H
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_EIGH_CPU_KERNEL_H
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_EIGEN_EIG_CPU_KERNEL_H
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_EIGEN_EIG_CPU_KERNEL_H
 
 #include <vector>
 #include <complex>
@@ -28,14 +28,22 @@ namespace kernel {
 using float_complex = std::complex<float>;
 using double_complex = std::complex<double>;
 
+/**
+ * this is for Generic matrix eigenvalues and eigenvectors
+ * @tparam T , input Type
+ * @tparam C , output Type, complex
+ */
 template <typename T, typename C>
-class EighCPUKernel : public CPUKernel {
+class EigCPUKernel : public CPUKernel {
  public:
-  EighCPUKernel() = default;
-  ~EighCPUKernel() override = default;
+  EigCPUKernel() = default;
+  ~EigCPUKernel() override = default;
   void InitKernel(const CNodePtr &kernel_node) override;
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
+
+ protected:
+  void InitInputOutputSize(const CNodePtr &kernel_node);
 
  private:
   size_t m_{1};
@@ -43,36 +51,30 @@ class EighCPUKernel : public CPUKernel {
   TypeId dtype_{kNumberTypeFloat32};
 };
 
-MS_REG_CPU_KERNEL_T_S(Eigh,
-                      KernelAttr()
-                        .AddInputAttr(kNumberTypeFloat32)
-                        .AddInputAttr(kNumberTypeInt64)
-                        .AddOutputAttr(kNumberTypeComplex64)
-                        .AddOutputAttr(kNumberTypeComplex64),
-                      EighCPUKernel, float, float_complex);
-MS_REG_CPU_KERNEL_T_S(Eigh,
+MS_REG_CPU_KERNEL_T_S(
+  Eig,
+  KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
+  EigCPUKernel, float, float_complex);
+MS_REG_CPU_KERNEL_T_S(Eig,
                       KernelAttr()
                         .AddInputAttr(kNumberTypeFloat64)
-                        .AddInputAttr(kNumberTypeInt64)
                         .AddOutputAttr(kNumberTypeComplex128)
                         .AddOutputAttr(kNumberTypeComplex128),
-                      EighCPUKernel, double, double_complex);
+                      EigCPUKernel, double, double_complex);
 
-MS_REG_CPU_KERNEL_T_S(Eigh,
+MS_REG_CPU_KERNEL_T_S(Eig,
                       KernelAttr()
                         .AddInputAttr(kNumberTypeComplex64)
-                        .AddInputAttr(kNumberTypeInt64)
                         .AddOutputAttr(kNumberTypeComplex64)
                         .AddOutputAttr(kNumberTypeComplex64),
-                      EighCPUKernel, float_complex, float_complex);
-MS_REG_CPU_KERNEL_T_S(Eigh,
+                      EigCPUKernel, float_complex, float_complex);
+MS_REG_CPU_KERNEL_T_S(Eig,
                       KernelAttr()
                         .AddInputAttr(kNumberTypeComplex128)
-                        .AddInputAttr(kNumberTypeInt64)
                         .AddOutputAttr(kNumberTypeComplex128)
                         .AddOutputAttr(kNumberTypeComplex128),
-                      EighCPUKernel, double_complex, double_complex);
+                      EigCPUKernel, double_complex, double_complex);
 }  // namespace kernel
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_EIGH_CPU_KERNEL_H
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_EIGEN_EIG_CPU_KERNEL_H
