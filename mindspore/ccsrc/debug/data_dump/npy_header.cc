@@ -110,6 +110,14 @@ void int_to_byte(size_t number, char *byte, size_t length) {
   }
 }
 
+std::string GetTypeDescrStrFromTypeId(TypeId type_id) {
+  auto type_desc = type_desc_map.find(type_id);
+  if (type_desc == type_desc_map.end()) {
+    return std::string();
+  }
+  return type_desc->second.str();
+}
+
 std::string GenerateNpyHeader(const ShapeVector &shape, TypeId type_id, bool fortran_order) {
   auto type_desc = type_desc_map.find(type_id);
   if (type_desc == type_desc_map.end()) {
@@ -118,7 +126,10 @@ std::string GenerateNpyHeader(const ShapeVector &shape, TypeId type_id, bool for
   }
 
   NpyHeader npy_header{type_desc->second, fortran_order, shape};
-  std::string header_str = npy_header.str();
+  return GenerateNpyHeader(npy_header.str());
+}
+
+std::string GenerateNpyHeader(const std::string &header_str) {
   version_type version{1, 0};
   const size_t header_len = header_str.length();
   const size_t version_len = 2;

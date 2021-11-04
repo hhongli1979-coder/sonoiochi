@@ -236,7 +236,7 @@ class DebugServices {
     int zero_count = 0;
   };
 
-  TensorStat GetTensorStatistics(const std::shared_ptr<TensorData> &tensor);
+  static TensorStat GetTensorStatistics(const std::shared_ptr<TensorData> &tensor);
 
   void AddWatchpoint(
     unsigned int id, unsigned int watch_condition, float parameter,
@@ -397,6 +397,8 @@ class DebugServices {
 #endif
 
   std::vector<std::shared_ptr<TensorData>> GetTensor() const;
+
+  std::shared_ptr<TensorData> GetTensor(const std::string &tensor_name) const;
 
   void AddAnalyzedTensorToCache(const bool recheck, const unsigned int id, const std::string &tensor_name);
 

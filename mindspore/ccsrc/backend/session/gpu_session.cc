@@ -723,6 +723,7 @@ void GPUSession::Dump(const std::shared_ptr<KernelGraph> &kernel_graph) const {
   if (debugger_->DebuggerBackendEnabled()) {
     MS_EXCEPTION_IF_NULL(kernel_graph);
     E2eDump::DumpData(kernel_graph.get(), rank_id_, debugger_.get());
+    E2eDump::TensorStatDump::GetInstance().FlushBuffer(kernel_graph.get()->graph_id(), rank_id_);
   } else {
     DumpJsonParser::GetInstance().UpdateDumpIter();
   }

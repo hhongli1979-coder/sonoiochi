@@ -23,6 +23,8 @@
 #include "mindspore/core/ir/dtype/type_id.h"
 
 namespace mindspore {
+std::string GetTypeDescrStrFromTypeId(TypeId type_id);
 std::string GenerateNpyHeader(const ShapeVector &shape, TypeId type_id, bool fortran_order = false);
+std::string GenerateNpyHeader(const std::string &header_str);
 }  // namespace mindspore
 #endif  // MINDSPORE_MINDSPORE_CCSRC_DEBUG_DATA_DUMP_NPY_HEADER_H_

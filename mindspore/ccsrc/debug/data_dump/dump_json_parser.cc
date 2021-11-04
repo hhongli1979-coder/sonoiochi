@@ -31,6 +31,7 @@ constexpr auto kE2eDumpSettings = "e2e_dump_settings";
 constexpr auto kDumpMode = "dump_mode";
 constexpr auto kPath = "path";
 constexpr auto kNetName = "net_name";
+constexpr auto kDumpType = "dump_type";
 constexpr auto kIteration = "iteration";
 constexpr auto kInputOutput = "input_output";
 constexpr auto kKernels = "kernels";
@@ -38,6 +39,8 @@ constexpr auto kSupportDevice = "support_device";
 constexpr auto kEnable = "enable";
 constexpr auto kOpDebugMode = "op_debug_mode";
 constexpr auto kTransFlag = "trans_flag";
+constexpr auto kStatisticDump = "statistic";
+constexpr auto kFullDump = "full";
 constexpr auto kDumpInputAndOutput = 0;
 constexpr auto kDumpInputOnly = 1;
 constexpr auto kDumpOutputOnly = 2;
@@ -250,6 +253,7 @@ void DumpJsonParser::ParseCommonDumpSetting(const nlohmann::json &content) {
   auto common_dump_settings = CheckJsonKeyExist(content, kCommonDumpSettings);
   auto dump_mode = CheckJsonKeyExist(*common_dump_settings, kDumpMode);
   auto net_name = CheckJsonKeyExist(*common_dump_settings, kNetName);
+  auto dump_type = CheckJsonKeyExist(*common_dump_settings, kDumpType);
   auto iteration = CheckJsonKeyExist(*common_dump_settings, kIteration);
   auto input_output = CheckJsonKeyExist(*common_dump_settings, kInputOutput);
   auto kernels = CheckJsonKeyExist(*common_dump_settings, kKernels);
@@ -263,6 +267,7 @@ void DumpJsonParser::ParseCommonDumpSetting(const nlohmann::json &content) {
   ParseDumpMode(*dump_mode);
   ParseDumpPath(*common_dump_settings);  // Pass in the whole json string to parse because the path field is optional.
   ParseNetName(*net_name);
+  ParseDumpType(*dump_type);
   ParseIteration(*iteration);
   ParseInputOutput(*input_output);
   ParseKernels(*kernels);
@@ -355,6 +360,14 @@ void DumpJsonParser::ParseNetName(const nlohmann::json &content) {
   }
 }
 
+void DumpJsonParser::ParseDumpType(const nlohmann::json &content) {
+  CheckJsonStringType(content, kDumpType);
+  dump_type_ = content;
+  if (dump_type_ != kStatisticDump && dump_type_ != kFullDump) {
+    MS_LOG(EXCEPTION) << "dump_type only supports types statistic or full, but got: " << dump_type_;
+  }
+}
+
 void DumpJsonParser::ParseIteration(const nlohmann::json &content) {
   CheckJsonStringType(content, kIteration);
   auto context = MsContext::GetInstance();
@@ -395,6 +408,14 @@ bool IsIterInRange(uint32_t iteration, const std::string &range) {
   uint32_t low_range = static_cast<uint32_t>(std::stoul(low_range_str));
   uint32_t high_range = static_cast<uint32_t>(std::stoul(high_range_str));
   return (low_range <= iteration) && (iteration <= high_range);
+}
+
+bool DumpJsonParser::IsStatisticDump() const {
+  return dump_type_ == kStatisticDump;
+}
+
+bool DumpJsonParser::IsFullDump() const {
+  return dump_type_ == kFullDump;
 }
 
 bool DumpJsonParser::IsDumpIter(uint32_t iteration) const {
