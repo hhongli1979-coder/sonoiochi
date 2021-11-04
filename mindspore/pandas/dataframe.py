@@ -1,3 +1,4 @@
+import pandas
 from mindspore.pandas.backend.base_frame import BaseFrame
 from mindspore.pandas.compiler.query_compiler import QueryCompiler as qc
 
@@ -20,3 +21,22 @@ class DataFrame(object):
                 print(part.data)
                 print('frame type = ', type(part.data))
         return self.backend_frame.to_pandas().__repr__()
+
+    def apply(self, func, axis=0, raw=False, result_type=None, args=(), **kwargs):
+        axis = self._get_axis_number(axis)
+        if callable(func):
+            result = self.backend_frame.apply(func, axis=axis, raw=raw, result_type=result_type, args=args, **kwargs)
+        else:
+            raise NotImplementedError("DataFrame.apply() only supports callable function for now")
+
+        if isinstance(result, pandas.Series):
+            return result
+
+        return DataFrame(result)
+
+    # print result for debugging
+    def show(self):
+        print(self.backend_frame.to_pandas())
+
+    def _get_axis_number(self, axis):
+        return pandas.DataFrame._get_axis_number(axis)
