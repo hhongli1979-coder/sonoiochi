@@ -1055,6 +1055,16 @@ class ApplyKerasMomentumNet(nn.Cell):
         return out
 
 test_case_math_ops = [
+    ('Addcdiv', {
+        'block': P.Addcdiv(),
+        'desc_inputs': [[[-0.1921, 1.0059, 0.0718]],
+                        [[-1.1362], [-0.0340], [1.0527]],
+                        [[0.8219, 0.3575, -0.4162]],
+                        0.1],
+        'desc_bprop': [[[-0.1921, 1.0059, 0.0718]],
+                       [[-1.1362], [-0.0340], [1.0527]],
+                       [[0.8219, 0.3575, -0.4162]],
+                       0.1]}),
     ('Ger', {
         'block': P.Ger(),
         'desc_inputs': [[3,], [4,]],
