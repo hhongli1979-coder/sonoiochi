@@ -1676,6 +1676,14 @@ test_case_math_ops = [
         'desc_const': [1],
         'desc_inputs': [Tensor(np.array([[True, False], [True, True]]))],
         'desc_bprop': []}),
+    ('BesselK0', {
+        'block': P.BesselK0(),
+        'desc_inputs': [[2, 3]],
+        'desc_bprop': [[2, 3]]}),   
+    ('BesselK1', {
+        'block': P.BesselK1(),
+        'desc_inputs': [[2, 3]],
+        'desc_bprop': [[2, 3]]}), 
     ('BesselI0e', {
         'block': P.BesselI0e(),
         'desc_inputs': [[2, 3]],

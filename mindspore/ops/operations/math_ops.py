@@ -4999,6 +4999,69 @@ class BitwiseXor(_BitwiseBinaryOp):
     """
 
 
+class BesselK0(Primitive):
+    """
+    Computes BesselK0 of input element-wise.
+
+    Inputs:
+        - **x** (Tensor) - The shape of tensor is
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+          Data type must be float16, float32 or float64.
+
+    Outputs:
+        Tensor, has the same shape as `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor of float16, float32 or float64.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> bessel_k0 = ops.BesselK0()
+        >>> x = Tensor(np.array([0.24, 0.83, 0.31, 0.09]), mindspore.float32)
+        >>> output = bessel_k0(x)
+        >>> print(output)
+        [0.09507662 0.19699717 0.11505538 0.04116856]#待定
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize BesselK0"""
+        pass
+
+
+class BesselK1(Primitive):
+    """
+    Computes BesselK1 of input element-wise.
+
+    Inputs:
+        - **x** (Tensor) - The shape of tensor is
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+          Data type must be float16, float32 or float64.
+
+    Outputs:
+        Tensor, has the same shape as `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor of float16, float32 or float64.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> bessel_k1 = ops.BesselK1()
+        >>> x = Tensor(np.array([0.24, 0.83, 0.31, 0.09]), mindspore.float32)
+        >>> output = bessel_k1(x)
+        >>> print(output)
+        [0.09507662 0.19699717 0.11505538 0.04116856]#待定
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize BesselK1"""
+        pass
+
 class BesselI0e(PrimitiveWithInfer):
     """
     Computes BesselI0e of input element-wise.
