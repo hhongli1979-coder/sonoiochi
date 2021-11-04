@@ -153,7 +153,6 @@ Status NPUDelegate::Init() {
     {schema::PrimitiveType_Softmax, GetNPUOp<SoftmaxNPUOp>},
     {schema::PrimitiveType_Split, GetNPUOp<SplitNPUOp>},
     {schema::PrimitiveType_Squeeze, GetNPUOp<SqueezeNPUOp>},
-    {schema::PrimitiveType_StridedSlice, GetNPUOp<StridedSliceNPUOp>},
     {schema::PrimitiveType_TileFusion, GetNPUOp<TileNPUOp>},
     {schema::PrimitiveType_Transpose, GetNPUOp<TransposeNPUOp>},
     {schema::PrimitiveType_Unsqueeze, GetNPUOp<UnsqueezeNPUOp>},
