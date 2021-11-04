@@ -58,6 +58,7 @@ bool NeedBitUppackCheck(const SchemaTensorWrapper &src_tensor) {
   if (src_tensor.handler()->enableHuffmanCode()) {
     return true;
   }
+
   bool need_bit_unpack = src_tensor.handler()->quantParams() != nullptr &&
                          src_tensor.handler()->quantParams()->size() > 0 &&
                          src_tensor.handler()->quantParams()->Get(0) != nullptr;
