@@ -175,6 +175,31 @@ std::unique_ptr<schema::TensorT> TrainExport::CreateTensor(const mindspore::lite
   return tensorT;
 }
 
+int TrainExport::ReshapeTensorT(schema::TensorT *tensorT, tensor::MSTensor *new_tensor) {
+  int orig_num_of_elements = 1, new_num_of_elements = new_tensor->ElementsNum();
+  for (unsigned int i = 0; i < tensorT->dims.size(); i++) {
+    orig_num_of_elements *= tensorT->dims.at(i);
+  }
+  unsigned int orig_size = tensorT->data.size();
+  unsigned int new_size = orig_size * new_num_of_elements / orig_num_of_elements;
+  const uint8_t *new_data = reinterpret_cast<const uint8_t *>(new_tensor->data());
+
+  std::vector<uint8_t> data(new_size);
+
+  if (new_data != nullptr) {
+    std::copy(new_data, new_data + new_size, data.data());
+  } else {
+    uint8_t *orig_data = tensorT->data.data();
+    for (unsigned int loc = 0; loc < new_size; loc++) {
+      data[loc] = orig_data[loc % orig_size];
+    }
+  }
+
+  tensorT->dims = new_tensor->shape();
+  tensorT->data = data;
+  return RET_OK;
+}
+
 Model::Node *TrainExport::FindNode(const mindspore::kernel::LiteKernel *kernel, const Model *model) {
   auto nodes = model->all_nodes_;
   auto it = std::find_if(nodes.begin(), nodes.end(),
@@ -558,5 +583,32 @@ int TrainExport::TrainModelFusion() {
 }
 
 TrainExport::~TrainExport() { delete meta_graph_; }
+
+int TrainExport::ExportModifiedNet(const std::vector<kernel::LiteKernel *> &kernels,
+                                   const std::vector<Tensor *> &tensors, const std::vector<std::string> &output_names,
+                                   const Model *model, QuantizationType quant_type,
+                                   std::vector<tensor::MSTensor *> modify_tensors) {
+  int ret = ExportNet(kernels, tensors, output_names, model, quant_type);
+  if (ret == RET_OK) {
+    unsigned int num_of_found_tensors = 0;
+    for (size_t i = 0; i < meta_graph_->allTensors.size(); i++) {
+      for (auto it : modify_tensors) {
+        if (it->tensor_name() == meta_graph_->allTensors.at(i)->name) {
+          ret = ReshapeTensorT(meta_graph_->allTensors.at(i).get(), it);
+          num_of_found_tensors++;
+          if (ret != RET_OK) {
+            return ret;
+          }
+          break;
+        }
+      }
+    }
+    if (num_of_found_tensors != modify_tensors.size()) {
+      MS_LOG(ERROR) << "Did not find all the given tensors in the model";
+      return RET_ERROR;
+    }
+  }
+  return ret;
+}
 }  // namespace lite
 }  // namespace mindspore
