@@ -1332,8 +1332,8 @@ class BatchNorm(PrimitiveWithInfer):
         validator.check_float_range(momentum, 0, 1, Rel.INC_BOTH, 'momentum', self.name)
         self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
         if context.get_context("device_target") != "GPU" and self.format == "NHWC":
-            raise ValueError(f"For '{self.name}', the 'NHWC' format is only supported in GPU target, "
-                             f"but got the 'data_format' is {self.format} and "
+            raise ValueError(f"For '{self.name}', the \"NHWC\" format only support in GPU target, "
+                             f"but got the format is {self.format} and "
                              f"the platform is {context.get_context('device_target')}.")
         self.add_prim_attr('data_format', self.format)
         self.init_prim_io_names(inputs=['x', 'scale', 'offset', 'mean', 'variance'],
@@ -1481,13 +1481,13 @@ class Conv2D(Primitive):
             pad = (pad,) * 4
         else:
             validator.check_equal_int(len(pad), 4, 'pad size', self.name)
+        self.add_prim_attr("pad", pad)
+        self.padding = pad
         self.pad_mode = validator.check_string(pad_mode.lower(), ['valid', 'same', 'pad'], 'pad_mode', self.name)
 
         if pad_mode != 'pad' and pad != (0, 0, 0, 0):
-            raise ValueError(f"For '{self.name}', the 'pad' must be zero when 'pad_mode' is not 'pad', "
-                             f"but got 'pad': {self.pad} and 'pad_mode': {pad_mode}.")
-        self.add_prim_attr("pad", pad)
-        self.padding = pad
+            raise ValueError(f"For '{self.name}', the 'pad' must be zero when 'pad_mode' is not \"pad\", "
+                             f"but got 'pad' and 'pad_mode' is {pad_mode}.")
         if self.pad_mode == 'pad':
             for item in pad:
                 validator.check_non_negative_int(item, 'pad item', self.name)
@@ -1495,8 +1495,8 @@ class Conv2D(Primitive):
         self.mode = validator.check_equal_int(mode, 1, 'mode', self.name)
         self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
         if context.get_context("device_target") != "GPU" and self.format == "NHWC":
-            raise ValueError(f"For '{self.name}', the 'NHWC' format is only supported in GPU target, "
-                             f"but got the 'data_format' is {self.format} "
+            raise ValueError(f"For '{self.name}', the \"NHWC\" format only support in GPU target, "
+                             f"but got the format is {self.format} "
                              f"and platform is {context.get_context('device_target')}.")
         self.add_prim_attr('data_format', self.format)
         self.out_channel = validator.check_positive_int(out_channel, 'out_channel', self.name)
@@ -1598,13 +1598,13 @@ class DepthwiseConv2dNative(PrimitiveWithInfer):
         self.kernel_size = _check_positive_int_or_tuple('kernel_size', kernel_size, self.name)
         self.stride = _check_positive_int_or_tuple('stride', stride, self.name)
         if self.stride[0] != self.stride[1]:
-            raise ValueError("The height and width of 'stride' should be equal,"
+            raise ValueError("The height and width of stride should be equal,"
                              f"but got height:{self.stride[0]},  width:{self.stride[1]}")
         self.add_prim_attr('stride', (1, 1, self.stride[0], self.stride[1]))
 
         self.dilation = _check_positive_int_or_tuple('dilation', dilation, self.name)
         if self.dilation[0] != self.dilation[1]:
-            raise ValueError("The height and width of 'dilation' should be equal,"
+            raise ValueError("The height and width of dilation should be equal,"
                              f"but got height:{self.dilation[0]},  width:{self.dilation[1]}")
         self.add_prim_attr('dilation', (1, 1, self.dilation[0], self.dilation[1]))
         validator.check_value_type('pad', pad, (int, tuple), self.name)
@@ -1612,12 +1612,12 @@ class DepthwiseConv2dNative(PrimitiveWithInfer):
             pad = (pad,) * 4
         else:
             validator.check_equal_int(len(pad), 4, 'pad size', self.name)
-        self.pad_mode = validator.check_string(pad_mode.lower(), ['valid', 'same', 'pad'], 'pad_mode', self.name)
-        if pad_mode != 'pad' and pad != (0, 0, 0, 0):
-            raise ValueError(f"For '{self.name}', the 'pad' must be zero or (0, 0, 0, 0) when 'pad_mode' "
-                             f"is not \"pad\", but got 'pad' is {self.pad} and 'pad_mode' is {pad_mode}.")
         self.add_prim_attr("pad", pad)
         self.padding = pad
+        self.pad_mode = validator.check_string(pad_mode.lower(), ['valid', 'same', 'pad'], 'pad_mode', self.name)
+        if pad_mode != 'pad' and pad != (0, 0, 0, 0):
+            raise ValueError(f"For '{self.name}', the 'pad' must be zero when 'pad_mode' is not \"pad\", "
+                             f"but got 'pad' is {pad} and 'pad_mode' is {pad_mode}")
         if self.pad_mode == 'pad':
             for item in pad:
                 validator.check_non_negative_int(item, 'pad item', self.name)
@@ -1704,8 +1704,8 @@ class _Pool(PrimitiveWithInfer):
         self.is_maxpoolwithargmax = (self.name == "MaxPoolWithArgmax")
         self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
         if context.get_context("device_target") != "GPU" and self.format == "NHWC":
-            raise ValueError(f"For '{self.name}', the 'NHWC' format is only supported in GPU target, "
-                             f"but got the 'data_format' is {self.format} and "
+            raise ValueError(f"For '{self.name}', the \"NHWC\" format only support in GPU target, "
+                             f"but got the format is {self.format} and "
                              f"the platform is {context.get_context('device_target')}.")
         if not self.is_maxpoolwithargmax:
             self.add_prim_attr('data_format', self.format)
@@ -1996,7 +1996,7 @@ class MaxPool3D(PrimitiveWithInfer):
         else:
             self.ceil_mode = validator.check_value_type('ceil_mode', ceil_mode, [bool], self.name)
             if self.pad_mode != "CALCULATED":
-                raise ValueError("When the 'pad_mode' is 'same' or 'valid', the 'ceil_mode' only supports 'None'.")
+                raise ValueError("When pad_mode is same or valid, ceil_mode only support 'None'.")
         self.add_prim_attr("ceil_mode", int(self.ceil_mode))
 
         validator.check_value_type('pad_list', pad_list, (int, tuple), self.name)
@@ -2009,8 +2009,8 @@ class MaxPool3D(PrimitiveWithInfer):
             raise ValueError(f"For '{self.name}', attr 'pad_list' should be an positive int number or a tuple of "
                              f"three or six positive int numbers, but got {len(self.pad_list)} numbers.")
         if self.pad_mode != 'CALCULATED' and self.pad_list != (0, 0, 0, 0, 0, 0):
-            raise ValueError(f"For '{self.name}', the 'pad_list' must be zero or (0, 0, 0, 0, 0, 0) when 'pad_mode' "
-                             f"is not \"pad\", but got 'pad_list' is {pad_list} and 'pad_mode' is {pad_mode}.")
+            raise ValueError(f"For '{self.name}', the 'pad_list' must be zero when 'pad_mode' is not \"pad\", "
+                             f"but got 'pad_list' is {self.pad_list} and 'pad_mode' is {pad_mode}.")
         if self.pad_mode == 'CALCULATED':
             for item in self.pad_list:
                 validator.check_non_negative_int(item, 'pad_list item', self.name)
@@ -2143,11 +2143,65 @@ class AvgPool(_Pool):
 
 class Conv2DBackpropInput(Primitive):
     r"""
-    The Conv2DBackpropInput interface is deprecated, please refer to :class:`mindspore.ops.Conv2dTranspose` if you
-    want to do unsampling.
+    Computes the gradients of convolution with respect to the input.
+
+    Args:
+        out_channel (int): The number of output channel :math:`C_{out}`.
+        kernel_size (Union[int, tuple[int]]): The data type is int or a tuple of 2 integers. Specifies the height
+            and width of the 2D convolution window. Single int means the value is for both the height and the width of
+            the kernel. A tuple of 2 ints means the first value is for the height and the other is for the
+            width of the kernel.
+        pad_mode (str): Modes to fill padding. It could be "valid", "same", or "pad". Default: "valid".
+        pad (Union[int, tuple[int]]): The pad value to be filled. Default: 0. If `pad` is an integer, the paddings of
+                    top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of four integers, the
+                    padding of top, bottom, left and right equal to pad[0], pad[1], pad[2], and pad[3] correspondingly.
+        mode (int): Modes for different convolutions. 0 Math convolutiuon, 1 cross-correlation convolution ,
+                       2 deconvolution, 3 depthwise convolution. Default: 1.
+        stride (Union[int. tuple[int]]): The distance of kernel moving, an int number that represents
+            the height and width of movement are both strides, or a tuple of two int numbers that
+            represent height and width of movement respectively. Default: 1.
+        dilation (Union[int. tuple[int]]): Specifies the dilation rate to be used for the dilated convolution.
+            Default: 1.
+        group (int): Splits input into groups. Default: 1.
+        data_format (str): The format of input and output data. It should be 'NHWC' or 'NCHW'.
+            Default: 'NCHW'.
+
+    Inputs:
+        - **dout** (Tensor) - The gradients write respect to the output of the convolution. The shape conforms
+          to the default data_format :math:`(N, C_{out}, H_{out}, W_{out})`.
+        - **weight** (Tensor) - Set size of kernel is :math:`(\text{ks_w}, \text{ks_h})`, where :math:`\text{ks_w}`
+          and :math:`\text{ks_h}` are the height and width of the convolution kernel, then the shape is
+          :math:`(C_{out}, C_{in}, \text{ks_w}, \text{ks_h})`.
+        - **input_size** (Tensor) - A tuple describes the shape of the input which conforms to the format
+          :math:`(N, C_{in}, H_{in}, W_{in})`.
+
+    Outputs:
+        Tensor, the gradients with respect to the input of convolution. It has the same shape as the input.
+
+    Raises:
+        TypeError: If `kernel_size`, `stride`, `pad` or `dilation` is neither an int nor a tuple.
+        TypeError: If `out_channel` or `group` is not an int.
+        ValueError: If `kernel_size`, `stride` or `dilation` is less than 1.
+        ValueError: If `pad_mode` is not one of 'same', 'valid', 'pad'.
+        ValueError: If `padding` is a tuple whose length is not equal to 4.
+        ValueError: If `pad_mode` it not equal to 'pad' and `pad` is not equal to (0, 0, 0, 0).
+        ValueError: If `data_format` is neither 'NCHW' not 'NHWC'.
 
     Supported Platforms:
-        Deprecated
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> import mindspore
+        >>> from mindspore import Tensor
+        >>> import mindspore.ops as ops
+        >>> dout = Tensor(np.ones([10, 32, 30, 30]), mindspore.float32)
+        >>> weight = Tensor(np.ones([32, 32, 3, 3]), mindspore.float32)
+        >>> input_x = Tensor(np.ones([10, 32, 32, 32]))
+        >>> conv2d_backprop_input = ops.Conv2DBackpropInput(out_channel=32, kernel_size=3)
+        >>> output = conv2d_backprop_input(dout, weight, ops.shape(input_x))
+        >>> print(output.shape)
+        (10, 32, 32, 32)
     """
     __mindspore_signature__ = (
         sig.make_sig('out_backprop', dtype=sig.sig_dtype.T),
@@ -2155,7 +2209,6 @@ class Conv2DBackpropInput(Primitive):
         sig.make_sig('input_sizes', dtype=sig.sig_dtype.T2)
     )
 
-    @deprecated("1.5", "ops.Conv2dTranspose", True)
     @prim_attr_register
     def __init__(self,
                  out_channel,
@@ -2175,8 +2228,8 @@ class Conv2DBackpropInput(Primitive):
         self.add_prim_attr('kernel_size', self.kernel_size)
         self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
         if context.get_context("device_target") != "GPU" and self.format == "NHWC":
-            raise ValueError(f"For '{self.name}', the 'NHWC' format is only supported in GPU target, "
-                             f"but got the 'data_format' is {self.format} and "
+            raise ValueError(f"For '{self.name}', the \"NHWC\" format only support in GPU target, "
+                             f"but got the format is {self.format} and "
                              f"the platform is {context.get_context('device_target')}.")
         self.add_prim_attr('data_format', self.format)
         self.stride = _check_positive_int_or_tuple('stride', stride, self.name, allow_four=True, ret_four=True)
@@ -2190,12 +2243,12 @@ class Conv2DBackpropInput(Primitive):
             pad = (pad,) * 4
         else:
             validator.check_equal_int(len(pad), 4, 'pad size', self.name)
-        self.pad_mode = validator.check_string(pad_mode.lower(), ['valid', 'same', 'pad'], 'pad_mode', self.name)
-        if pad_mode != 'pad' and pad != (0, 0, 0, 0):
-            raise ValueError(f"For '{self.name}', the 'pad' must be zero or (0, 0, 0, 0) when 'pad_mode' "
-                             f"is not \"pad\", but got 'pad' is {self.pad} and 'pad_mode' is {pad_mode}.")
         self.add_prim_attr("pad", pad)
         self.padding = pad
+        self.pad_mode = validator.check_string(pad_mode.lower(), ['valid', 'same', 'pad'], 'pad_mode', self.name)
+        if pad_mode != 'pad' and pad != (0, 0, 0, 0):
+            raise ValueError(f"For '{self.name}', the 'pad' must be zero when 'pad_mode' is not \"pad\", "
+                             f"but got 'pad' is {pad} and 'pad_mode' is {pad_mode}.")
         if self.pad_mode == 'pad':
             for item in pad:
                 validator.check_non_negative_int(item, 'pad item', self.name)
@@ -2223,14 +2276,13 @@ class Conv2DTranspose(Conv2DBackpropInput):
         pad (Union[int, tuple[int]]): The pad value to be filled. Default: 0. If `pad` is an integer, the paddings of
                     top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of four integers, the
                     padding of top, bottom, left and right equal to pad[0], pad[1], pad[2], and pad[3] correspondingly.
-        pad_list (Union[str, None]): The pad list like (top, bottom, left, right). Default: None.
         mode (int): Modes for different convolutions. 0 Math convolutiuon, 1 cross-correlation convolution ,
                        2 deconvolution, 3 depthwise convolution. Default: 1.
         stride (Union[int. tuple[int]]): The stride to be applied to the convolution filter. Default: 1.
         dilation (Union[int. tuple[int]]): Specifies the dilation rate to be used for the dilated convolution.
             Default: 1.
         group (int): Splits input into groups. Default: 1.
-        data_format (str): The format of input and output data. It should be 'NHWC' or 'NCHW'，\
+        data_format (str) - The format of input and output data. It should be 'NHWC' or 'NCHW'，\
             default is 'NCHW'.
 
     Inputs:
@@ -2317,8 +2369,8 @@ class BiasAdd(Primitive):
         self.init_prim_io_names(inputs=['x', 'b'], outputs=['output'])
         self.format = validator.check_string(data_format, ['NCHW', 'NHWC', 'NCDHW'], 'format', self.name)
         if context.get_context("device_target") != "GPU" and self.format == "NHWC":
-            raise ValueError(f"For '{self.name}', the 'NHWC' format is only supported in GPU target, "
-                             f"but got the 'data_format' is {self.format} and "
+            raise ValueError(f"For '{self.name}', the \"NHWC\" format only support in GPU target, "
+                             f"but got the format is {self.format} and "
                              f"the platform is {context.get_context('device_target')}.")
         self.add_prim_attr('data_format', self.format)
 
@@ -2842,7 +2894,7 @@ class SoftMarginLoss(Primitive):
         self.reduction = validator.check_string(reduction, ['none', 'sum', 'mean'], 'reduction', self.name)
 
 
-class L2Loss(Primitive):
+class L2Loss(PrimitiveWithInfer):
     """
     Calculates half of the L2 norm of a tensor without using the `sqrt`.
 
@@ -2875,6 +2927,15 @@ class L2Loss(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize L2Loss"""
+
+    def infer_shape(self, input_x):
+        loss_shape = []
+        return loss_shape
+
+    def infer_dtype(self, x_type):
+        valid_dtypes = [mstype.float16, mstype.float32]
+        validator.check_tensor_dtype_valid('x_type', x_type, valid_dtypes, self.name)
+        return x_type
 
 
 class DataFormatDimMap(PrimitiveWithInfer):
@@ -3003,7 +3064,7 @@ class SGD(PrimitiveWithCheck):
     initialization and momentum in deep learning <http://proceedings.mlr.press/v28/sutskever13.html>`_.
 
     Note:
-        For more details, please refer to :class:`mindspore.nn.SGD`.
+        For more details, please refer to :class:`nn.SGD`.
 
     Args:
         dampening (float): The dampening for momentum. Default: 0.0.
@@ -3079,7 +3140,7 @@ class SGD(PrimitiveWithCheck):
 class ApplyRMSProp(PrimitiveWithInfer):
     r"""
     Optimizer that implements the Root Mean Square prop(RMSProp) algorithm.
-    Please refer to the usage in source code of :class:`mindspore.nn.RMSProp`.
+    Please refer to the usage in source code of :class:`nn.RMSProp`.
 
     The updating formulas of ApplyRMSProp algorithm are as follows,
 
@@ -3188,7 +3249,7 @@ class ApplyRMSProp(PrimitiveWithInfer):
 class ApplyCenteredRMSProp(PrimitiveWithInfer):
     r"""
     Optimizer that implements the centered RMSProp algorithm.
-    Please refer to the usage in source code of :class:`mindspore.nn.RMSProp`.
+    Please refer to the usage in source code of :class:`nn.RMSProp`.
 
     The updating formulas of ApplyCenteredRMSProp algorithm are as follows,
 
@@ -3375,11 +3436,9 @@ class L2Normalize(PrimitiveWithInfer):
     This operator will normalize the input using the given axis. The function is shown as follows:
 
     .. math::
-        \displaylines{{\text{output} = \frac{x}{\sqrt{\text{max}(\parallel x_i \parallel^p , \epsilon)} } } \\
-        {\parallel x_i \parallel^p = (\sum_{i}^{}\left | x_i  \right | ^p  )^{1/p}} }
+        \text{output} = \frac{x}{\sqrt{\text{max}(\text{sum} (\text{x}^2), \epsilon)}},
 
-    where :math:`\epsilon` is epsilon amd :math:`\sum_{i}^{}\left | x_i  \right | ^p` calculate
-    along the dimension `axis`.
+    where :math:`\epsilon` is epsilon.
 
     Args:
         axis (Union[list(int), tuple(int), int]): The starting axis for the input to apply the L2 Normalization.
@@ -3435,13 +3494,44 @@ class L2Normalize(PrimitiveWithInfer):
 
 class DropoutGenMask(Primitive):
     """
-    The DropoutGenMask interface is deprecated, please use the :class:`mindspore.ops.Dropout` instead.
+    Generates the mask value for the input shape.
+
+    Dropout means that neural network units are temporarily dropped from the network according to a certain probability
+    during the deep learning network training. Generally, The effect of Dropout is the same as that of DropoutGenMask
+    and DropoutDoMask. The DropoutGenMask generates a mask shape that is specified based on the input. Next,
+    The DropoutDoMask is a mask generated using DropoutGenMask.
+    The input tensor is randomly set to zero based on the probability p.
+
+
+    Args:
+        Seed0 (int): Seed0 value for random generating. Default: 0.
+        Seed1 (int): Seed1 value for random generating. Default: 0.
+
+    Inputs:
+        - **shape** (tuple[int]) - The shape of target mask.
+        - **keep_prob** (Tensor) - The keep rate, greater than 0 and less equal than 1, e.g. keep_prob = 0.9,
+          means dropping out 10% of input units.
+
+    Outputs:
+        Tensor, the value of generated mask for Inputs `shape`.
+
+    Raises:
+        TypeError: If neither `seed0` nor `seed1` is an int.
+        TypeError: If `shape` is not a tuple.
+        TypeError: If `keep_prob` is not a Tensor.
 
     Supported Platforms:
-        Deprecated
+        ``Ascend``
+
+    Examples:
+        >>> dropout_gen_mask = ops.DropoutGenMask()
+        >>> shape = (2, 4, 5)
+        >>> keep_prob = Tensor(0.5, mindspore.float32)
+        >>> output = dropout_gen_mask(shape, keep_prob)
+        >>> print(output.shape)
+        (16,)
     """
 
-    @deprecated("1.5", "ops.Dropout", True)
     @prim_attr_register
     def __init__(self, Seed0=0, Seed1=0):
         """Initialize DropoutGenMask."""
@@ -3452,14 +3542,50 @@ class DropoutGenMask(Primitive):
 
 
 class DropoutDoMask(Primitive):
-    """
-    The DropoutDoMask interface is deprecated, please use the :class:`mindspore.ops.Dropout` instead.
+    r"""
+    Applies dropout mask on the input tensor.
+
+    Take the mask output of DropoutGenMask as input, and apply dropout on the input.
+
+    Dropout means that neural network units are temporarily dropped from the network according to a certain probability
+    during the deep learning network training. Generally, The effect of Dropout is the same as that of DropoutGenMask
+    and DropoutDoMask. The DropoutGenMask generates a mask shape that is specified based on the input. Next,
+    The DropoutDoMask is a mask generated using DropoutGenMask.
+    The input tensor is randomly set to zero based on the probability p.
+
+    Inputs:
+        - **input_x** (Tensor) - The input tensor. Tensor of shape :math:`(N, \ldots)`.
+          The data type should be float32, float16 or int32
+        - **mask** (Tensor) - The mask to be applied on `input_x`, which is the output of `DropoutGenMask`. And the
+          shape of `input_x` must be the same as the value of `DropoutGenMask`'s input `shape`. If input wrong `mask`,
+          the output of `DropoutDoMask` are unpredictable.
+        - **keep_prob** (Union[Tensor, float]) - The keep rate, greater than 0 and less equal than 1, e.g. keep_prob =
+          0.9, means dropping out 10% of input units. The value of `keep_prob` is the same as the input `keep_prob` of
+          the operator `DropoutGenMask`.
+
+    Outputs:
+        Tensor, the value that applied dropout on, as the same data type and shape as `input_x`.
+
+    Raises:
+        TypeError: If `input_x`, `mask` or `keep_prob` is not a Tensor.
+        TypeError: If `keep_prob` is not a float.
+        ValueError: If value of `keep_prob` is not same as `DropoutGenMaks`.
 
     Supported Platforms:
-        Deprecated
+        ``Ascend``
+
+    Examples:
+        >>> input_x = Tensor(np.ones([2, 2, 3]), mindspore.float32)
+        >>> shape = (2, 2, 3)
+        >>> keep_prob = Tensor(0.5, mindspore.float32)
+        >>> dropout_gen_mask = ops.DropoutGenMask()
+        >>> dropout_do_mask = ops.DropoutDoMask()
+        >>> mask = dropout_gen_mask(shape, keep_prob)
+        >>> output = dropout_do_mask(input_x, mask, keep_prob)
+        >>> print(output.shape)
+        (2, 2, 3)
     """
 
-    @deprecated("1.5", "ops.Dropout", True)
     @prim_attr_register
     def __init__(self):
         pass
@@ -3792,7 +3918,7 @@ class PReLU(PrimitiveWithInfer):
     Outputs:
         Tensor, with the same type as `x`.
 
-    For detailed information, please refer to :class:`mindspore.nn.PReLU`.
+    For detailed information, please refer to :class:`nn.PReLU`.
 
     Raises:
         TypeError: If dtype of `x` or `weight` is neither float16 nor float32.
@@ -3862,7 +3988,7 @@ class LSTM(PrimitiveWithInfer):
     """
     Performs the Long Short-Term Memory (LSTM) on the input.
 
-    For detailed information, please refer to :class:`mindspore.nn.LSTM`.
+    For detailed information, please refer to :class:`nn.LSTM`.
 
     Args:
         input_size (int): Number of features of input.
@@ -4473,7 +4599,7 @@ class Adam(PrimitiveWithInfer):
 
     The Adam algorithm is proposed in `Adam: A Method for Stochastic Optimization <https://arxiv.org/abs/1412.6980>`_.
 
-    For more details, please refer to :class:`mindspore.nn.Adam`.
+    For more details, please refer to :class:`nn.Adam`.
 
     The updating formulas are as follows,
 
@@ -6396,7 +6522,7 @@ class SparseApplyProximalAdagrad(PrimitiveWithCheck):
         validator.check_tensor_dtype_valid('indices', indices_dtype, valid_dtypes, self.name)
 
 
-class ApplyAddSign(PrimitiveWithInfer):
+class ApplyAddSign(Primitive):
     r"""
     Updates relevant entries according to the AddSign algorithm.
 
@@ -6485,39 +6611,6 @@ class ApplyAddSign(PrimitiveWithInfer):
     def __init__(self):
         """Initialize ApplyAddSign."""
         self.add_prim_attr('side_effect_mem', True)
-
-    def infer_shape(self, var_shape, m_shape, lr_shape, alpha_shape, sign_decay_shape,
-                    beta_shape, grad_shape):
-        validator.check('m_shape', m_shape, 'var_shape', var_shape, Rel.EQ, self.name)
-        validator.check('grad_shape', grad_shape, 'var_shape', var_shape, Rel.EQ, self.name)
-        lr_shape_len = len(lr_shape)
-        validator.check_int(lr_shape_len, 1, Rel.LE, "lr's rank", self.name)
-        if lr_shape_len == 1:
-            validator.check_int(lr_shape[0], 1, Rel.EQ, "lr_shape[0]", self.name)
-        alpha_shape_len = len(alpha_shape)
-        validator.check_int(alpha_shape_len, 1, Rel.LE, "alpha's rank", self.name)
-        if alpha_shape_len == 1:
-            validator.check_int(alpha_shape[0], 1, Rel.EQ, "alpha_shape[0]", self.name)
-        sign_decay_shape_len = len(sign_decay_shape)
-        validator.check_int(sign_decay_shape_len, 1, Rel.LE, "sign_decay's rank", self.name)
-        if sign_decay_shape_len == 1:
-            validator.check_int(sign_decay_shape[0], 1, Rel.EQ, "sign_decay_shape[0]", self.name)
-        beta_shape_len = len(beta_shape)
-        validator.check_int(beta_shape_len, 1, Rel.LE, "beta's rank", self.name)
-        if beta_shape_len == 1:
-            validator.check_int(beta_shape[0], 1, Rel.EQ, "beta_shape[0]", self.name)
-        return var_shape, m_shape
-
-    def infer_dtype(self, var_dtype, m_dtype, lr_dtype, alpha_dtype, sign_decay_dtype,
-                    beta_dtype, grad_dtype):
-        valid_dtypes = [mstype.float16, mstype.float32]
-        args = {'var': var_dtype, 'm': m_dtype, 'grad': grad_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args, valid_dtypes, self.name)
-        validator.check_scalar_or_tensor_types_same({"lr": lr_dtype}, valid_dtypes, self.name)
-        validator.check_scalar_or_tensor_types_same({"alpha": alpha_dtype}, valid_dtypes, self.name)
-        validator.check_scalar_or_tensor_types_same({"sign_decay": sign_decay_dtype}, valid_dtypes, self.name)
-        validator.check_scalar_or_tensor_types_same({"beta": beta_dtype}, valid_dtypes, self.name)
-        return var_dtype, m_dtype
 
 
 class ApplyPowerSign(PrimitiveWithInfer):
@@ -6827,7 +6920,7 @@ class LARSUpdate(PrimitiveWithInfer):
     """
     Conducts LARS (layer-wise adaptive rate scaling) update on the sum of squares of gradient.
 
-    For more details, please refer to :class:`mindspore.nn.LARS`.
+    For more details, please refer to :class:`nn.LARS`.
 
     Args:
         epsilon (float): Term added to the denominator to improve numerical stability. Default: 1e-05.
@@ -6890,7 +6983,7 @@ class ApplyFtrl(PrimitiveWithInfer):
     """
     Updates relevant entries according to the FTRL scheme.
 
-    For more details, please refer to :class:`mindspore.nn.FTRL`.
+    For more details, please refer to :class:`nn.FTRL`.
 
     Args:
         use_locking (bool): Use locks for updating operation if true . Default: False.
@@ -6984,7 +7077,7 @@ class SparseApplyFtrl(PrimitiveWithCheck):
     """
     Updates relevant entries according to the FTRL-proximal scheme.
 
-    For more details, please refer to :class:`mindspore.nn.FTRL`.
+    For more details, please refer to :class:`nn.FTRL`.
 
     All of inputs except `indices` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
@@ -7618,9 +7711,9 @@ class DynamicRNN(PrimitiveWithInfer):
     Inputs:
         - **x** (Tensor) - Current words. Tensor of shape :math:`(num\_step, batch\_size, input\_size)`.
           The data type must be float16.
-        - **w** (Tensor) - Weight. Tensor of shape :math:`(input\_size + hidden\_size, 4 * hidden\_size)`.
+        - **w** (Tensor) - Weight. Tensor of shape :math:`(input\_size + hidden\_size, 4 x hidden\_size)`.
           The data type must be float16.
-        - **b** (Tensor) - Bias. Tensor of shape :math:`(4 * hidden\_size)`.
+        - **b** (Tensor) - Bias. Tensor of shape :math`(4 x hidden\_size)`.
           The data type must be float16 or float32.
         - **seq_length** (Tensor) - The length of each batch. Tensor of shape :math:`(batch\_size, )`.
           Only `None` is currently supported.
@@ -7708,7 +7801,7 @@ class DynamicRNN(PrimitiveWithInfer):
         validator.check_int(len(h_shape), 3, Rel.EQ, "h_shape", self.name)
         validator.check_int(len(c_shape), 3, Rel.EQ, "c_shape", self.name)
         if seq_shape is not None:
-            raise ValueError(f"For '{self.name}', the 'seq_length' should be None.")
+            raise ValueError(f"For '{self.name}', the dimension of 'seq_length' should be None, but got {seq_shape}.")
 
         num_step, batch_size, input_size = x_shape
         hidden_size = w_shape[-1] // 4
@@ -7784,15 +7877,15 @@ class DynamicGRUV2(PrimitiveWithInfer):
         - **weight_hidden** (Tensor) - Hidden-hidden weight.
           Tensor of shape :math:`(\text{hidden_size}, 3 \times \text{hidden_size})`.
           The data type must be float16.
+        - **init_h** (Tensor) - Hidden state of initial time.
+          Tensor of shape :math:`(\text{batch_size}, \text{hidden_size})`.
+          The data type must be float16 or float32.
         - **bias_input** (Tensor) - Input-hidden bias. Tensor of shape :math:`(3 \times \text{hidden_size})`, or None.
           Has the same data type with input `init_h`.
         - **bias_hidden** (Tensor) - Hidden-hidden bias. Tensor of shape :math:`(3 \times \text{hidden_size})`,
           or None. Has the same data type with input `init_h`.
         - **seq_length** (Tensor) - The length of each batch. Tensor of shape :math:`(\text{batch_size})`.
           Only `None` is currently supported.
-        - **init_h** (Tensor) - Hidden state of initial time.
-          Tensor of shape :math:`(\text{batch_size}, \text{hidden_size})`.
-          The data type must be float16 or float32.
 
     Outputs:
         - **y** (Tensor) - A Tensor of shape:
@@ -7992,7 +8085,7 @@ class LRN(PrimitiveWithInfer):
 
     where the :math:`a_{c}` indicates the represents the specific value of the pixel corresponding to c in feature map;
     where the :math:`n/2` indicate the `depth_radius`; where the :math:`k` indicate the `bias`;
-    where the :math:`\alpha` indicate the `alpha`; where the :math:`\beta` indicate the `beta`.
+    where the :math:`\alpha` indicate the`alpha`; where the :math:`\beta` indicate the `beta`.
 
     Args:
         depth_radius (int): Half-width of the 1-D normalization window with the shape of 0-D. Default: 5.
@@ -8144,7 +8237,7 @@ class AvgPool3D(Primitive):
             pad = (pad,) * 6
         if len(pad) != 6:
             raise ValueError(f"For '{self.name}', attr 'pad' should be an positive int number or a tuple of "
-                             f"six positive int numbers, but got {self.pad}.")
+                             f"six positive int numbers, but got `{pad}`.")
         self.pad_list = pad
         self.add_prim_attr('pad_list', self.pad_list)
         validator.check_value_type('pad_mode', pad_mode, [str], self.name)
@@ -8152,8 +8245,8 @@ class AvgPool3D(Primitive):
         self.add_prim_attr('pad_mode', self.pad_mode)
 
         if self.pad_mode != 'PAD' and pad != (0, 0, 0, 0, 0, 0):
-            raise ValueError(f"For '{self.name}', the 'pad' must be zero or (0, 0, 0, 0, 0, 0) when 'pad_mode' "
-                             f"is not \"PAD\", but got 'pad' is {self.pad} and 'pad_mode' is {pad_mode}.")
+            raise ValueError(f"For '{self.name}', the 'pad' must be (0, 0, 0, 0, 0, 0) when 'pad_mode' is not \"pad\", "
+                             f"but got 'pad' is {pad} and 'pad_mode' is {self.pad_mode}.")
         if self.pad_mode == 'PAD':
             for item in pad:
                 validator.check_non_negative_int(item, 'pad or item of pad', self.name)
@@ -8289,16 +8382,16 @@ class Conv3D(PrimitiveWithInfer):
             pad = (pad,) * 6
         if len(pad) != 6:
             raise ValueError(f"For '{self.name}', attr 'pad' should be an positive int number or a tuple of "
-                             f"six positive int numbers, but got {self.pad}.")
+                             f"six positive int numbers, but got `{pad}`.")
+        self.add_prim_attr("pad", pad)
+        self.padding = pad
         validator.check_value_type('pad_mode', pad_mode, [str], self.name)
         self.pad_mode = validator.check_string(pad_mode.lower(), ['valid', 'same', 'pad'], 'pad_mode', self.name)
         self.add_prim_attr('pad_mode', self.pad_mode)
 
         if self.pad_mode != 'pad' and pad != (0, 0, 0, 0, 0, 0):
-            raise ValueError(f"For '{self.name}', the 'pad' must be zero or (0, 0, 0, 0, 0, 0) when 'pad_mode' "
-                             f"is not \"pad\", but got 'pad' is {self.pad} and 'pad_mode' is {pad_mode}.")
-        self.add_prim_attr("pad", pad)
-        self.padding = pad
+            raise ValueError(f"For '{self.name}', the 'pad' must be (0, 0, 0, 0, 0, 0) when 'pad_mode' is not \"pad\", "
+                             f"but got 'pad' is {pad} and 'pad_mode' is {self.pad_mode}.")
         if self.pad_mode == 'pad':
             for item in pad:
                 validator.check_non_negative_int(item, 'pad item', self.name)
@@ -8316,7 +8409,7 @@ class Conv3D(PrimitiveWithInfer):
         validator.check_equal_int(len(w_shape), 5, "weight rank", self.name)
         validator.check_equal_int(len(x_shape), 5, "x rank", self.name)
         if b_shape is not None:
-            raise ValueError(f"For '{self.name}', the 'bias' currently only support None.")
+            raise ValueError(f"For '{self.name}', the 'bias' currently only support None, but got {b_shape}.")
         validator.check(f"x_shape[1] // group", x_shape[1] // self.group, "w_shape[1]", w_shape[1], Rel.EQ, self.name)
         validator.check('out_channel', self.out_channel, 'w_shape[0]', w_shape[0], Rel.EQ, self.name)
         validator.check('kernel_size', self.kernel_size, 'w_shape[1:4]', tuple(w_shape[2:]), Rel.EQ, self.name)
@@ -8778,15 +8871,15 @@ class Conv3DTranspose(PrimitiveWithInfer):
             pad = (pad,) * 6
         if len(pad) != 6:
             raise ValueError(f"For '{self.name}', attr 'pad' should be an positive int number or a tuple of "
-                             f"six positive int numbers, but got {self.pad}.")
+                             f"six positive int numbers, but got `{pad}`.")
         self.pad_list = pad
         validator.check_value_type('pad_mode', pad_mode, [str], self.name)
         self.pad_mode = validator.check_string(pad_mode.lower(), ['valid', 'same', 'pad'], 'pad_mode', self.name)
         self.add_prim_attr('pad_mode', self.pad_mode)
 
         if self.pad_mode != 'pad' and pad != (0, 0, 0, 0, 0, 0):
-            raise ValueError(f"For '{self.name}', the 'pad' must be zero or (0, 0, 0, 0, 0, 0) when 'pad_mode' "
-                             f"is not \"pad\", but got 'pad' is {self.pad} and 'pad_mode' is {pad_mode}.")
+            raise ValueError(f"For '{self.name}', the 'pad' must be (0, 0, 0, 0, 0, 0) when 'pad_mode' is not \"pad\", "
+                             f"but got 'pad' is {pad} and 'pad_mode' is {self.pad_mode}.")
 
         if self.pad_mode == 'pad':
             for item in self.pad_list:
@@ -8800,11 +8893,11 @@ class Conv3DTranspose(PrimitiveWithInfer):
 
         self.output_padding = _check_3d_int_or_tuple('output_padding', output_padding, self.name,
                                                      allow_five=False, ret_five=True, greater_zero=False)
-        output_padding_ = (self.output_padding[2], self.output_padding[3], self.output_padding[4])
-        if self.pad_mode != 'pad' and output_padding_ != (0, 0, 0):
-            raise ValueError(f"For '{self.name}', the 'output_padding' must be zero or (0, 0, 0) "
-                             f"when 'pad_mode' is not \"pad\", but got 'output_padding' is "
-                             f"{output_padding} and 'pad_mode' is {pad_mode}.")
+        output_padding = (self.output_padding[2], self.output_padding[3], self.output_padding[4])
+        if self.pad_mode != 'pad' and output_padding != (0, 0, 0):
+            raise ValueError(f"For '{self.name}', the 'output_padding' must be (0, 0, 0) "
+                             f"when 'pad_mode' is not \"pad\", "
+                             f"but got 'output_padding' is {output_padding} and 'pad_mode' is {self.pad_mode}.")
         validator.check_int_range(self.kernel_size[0] * self.kernel_size[1] * self.kernel_size[2], 1, 343, Rel.INC_BOTH,
                                   'The product of height, width and depth of kernel_size belonging [1, 343]', self.name)
         validator.check_int_range(self.stride[0] * self.stride[1] * self.stride[2], 1, 343, Rel.INC_BOTH,
