@@ -4440,7 +4440,7 @@ class Asin(PrimitiveWithInfer):
         return x_dtype
 
 
-class NMSWithMask(PrimitiveWithInfer):
+class NMSWithMask(Primitive):
     r"""
     When object detection problem is performed in the computer vision field, object detection algorithm generates
     a plurality of bounding boxes. Selects some bounding boxes in descending order of score(Descending order is not

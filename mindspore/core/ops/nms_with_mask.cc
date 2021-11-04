@@ -36,14 +36,14 @@ abstract::TupleShapePtr InferShape(const PrimitivePtr &primitive, const std::vec
   auto bboxes_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
   // bboxes rank must be equal with 2 
   (void)CheckAndConvertUtils::CheckInteger("bboxes_shape rank", bboxes_shape[kShape].size(), kEqual, 2, prim_name);
-  // bboxes shape[0] must be positive
-  (void)CheckAndConvertUtils::CheckInteger("bboxes_shape[0]", bboxes_shape[kShape][0], kGreaterEqual, 0, prim_name);
   // bboxes shape[1] must be equal with 5 
   (void)CheckAndConvertUtils::CheckInteger("bboxes_shapep[1]", bboxes_shape[kShape][1], kEqual, 5, prim_name);
   ShapeVector select_idx_shape = {bboxes_shape[kShape][0]};
   auto bboxes_shape_ptr = input_args[0]->BuildShape();
   if (bboxes_shape.size() == 1) {
-    auto select_idx_shape_ptr =  std::make_shared<abstract::Shape>(select_idx_shape);
+    // bboxes shape[0] must be positive
+    (void)CheckAndConvertUtils::CheckInteger("bboxes_shape[0]", bboxes_shape[kShape][0], kGreaterEqual, 0, prim_name);
+    auto select_idx_shape_ptr = std::make_shared<abstract::Shape>(select_idx_shape);
     return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{bboxes_shape_ptr, select_idx_shape_ptr, select_idx_shape_ptr});
   }
   ShapeVector select_idx_min_shape = {bboxes_shape[kMinShape][0]};
@@ -69,7 +69,7 @@ TuplePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> 
 }  // namespace
 
 AbstractBasePtr NMSWithMaskInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                     const std::vector<AbstractBasePtr> &input_args) {
+                                 const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   return abstract::MakeAbstract(InferShape(primitive, input_args), InferType(primitive, input_args));
 }
