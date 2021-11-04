@@ -19,7 +19,7 @@ int Params::Fill(size_t size, Mode mode) {
     }
     case UNIFORM: {
       std::uniform_real_distribution<float> u{0, 1.0};
-      for (size_t i = 0; i < size; i++) data_[i] = u(engine);
+      std::generate_n(data_.begin(), size, [&]() { return u(engine); });
       break;
     }
     case ZEROS:
