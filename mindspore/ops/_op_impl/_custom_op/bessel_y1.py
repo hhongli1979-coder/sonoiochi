@@ -61,6 +61,7 @@ PI = 3.141592653589793
 
 
 def angle_trans_cal(x):
+    """angle_trans_cal"""
     consult = dsl.vdiv(x, dsl.broadcast(tvm.const(PI * 2), x.shape))
     floor_consult = dsl.cast_to(dsl.floor(consult), 'float32')
     fixed_x = dsl.vsub(x, dsl.vmuls(floor_consult, PI * 2))
@@ -84,6 +85,7 @@ def angle_trans_cal(x):
     return sin_res, cos_res
 
 def cordic(angle):
+    """cordic"""
     shape = angle.shape
     dtype = angle.dtype
     ceof = [1, 1 / 2, 1 / 4, 1 / 8, 1 / 16, 1 / 32, 1 / 64, 1 / 128, 1 / 256,
@@ -122,6 +124,7 @@ def cordic(angle):
 
 # pylint: disable=locally-disabled,too-many-arguments,unused-argument,invalid-name,too-many-locals,
 def prod(data, iter_arr):
+    """prod"""
     input_shape = data.shape
     input_dtype = data.dtype
     res = dsl.broadcast(tvm.const(iter_arr[-1], input_dtype), input_shape)
@@ -172,7 +175,7 @@ def bessel_j1(x):
     shape_input = x.shape
     dtype_input = x.dtype
     # 1. chose the type of data in begin
-    if (dtype_input == "float16" or dtype_input == "float32") and api_check_support("te.lang.cce.vadd", "float32"):
+    if (dtype_input in ('float16', 'float32')) and api_check_support("te.lang.cce.vadd", "float32"):
         x = dsl.cast_to(x, "float32")
     else:
         raise RuntimeError("BesselY0 kernel data type [%s] not support." % dtype_input)
@@ -195,7 +198,8 @@ def bessel_j1(x):
     after_res1 = prod(square_div_data, ITR_AFTER1_J)
     after_res2 = prod(square_div_data, ITR_AFTER2_J)
     # 3.1 sqrt(0.636619772/ax)
-    tmp_res1 = dsl.vsqrt(dsl.vdiv(dsl.broadcast(tvm.const(TOW_OVER_PI), shape_input), abs_data), impl_mode='high_precision')
+    tmp_res1 = dsl.vsqrt(dsl.vdiv(dsl.broadcast(tvm.const(TOW_OVER_PI), shape_input), abs_data),
+                         impl_mode='high_precision')
     # 3.2 cos(xx)*ans1
     sinv, cosv = angle_trans_cal(abs_data)
     tmp_res2 = dsl.vmul(cosv, after_res1)
@@ -264,7 +268,7 @@ def bessel_y1_compute(x, y, kernel_name="bessel_y1"):
     shape_input = x.shape
     dtype_input = x.dtype
     # chose the type of data in begin
-    if (dtype_input == "float16" or dtype_input == "float32") and api_check_support("te.lang.cce.vadd", "float32"):
+    if (dtype_input in ('float16', 'float32')) and api_check_support("te.lang.cce.vadd", "float32"):
         x = dsl.cast_to(x, "float32")
     else:
         raise RuntimeError("BesselY0 kernel data type [%s] not support." % dtype_input)
