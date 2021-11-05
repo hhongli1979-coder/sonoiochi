@@ -422,4 +422,3 @@ def bessel_y0(x, y, kernel_name="bessel_y0"):
               "tensor_list": (data, res),
               "bool_storage_as_1bit": False}
     tbe.cce_build_code(sch, config)
-
