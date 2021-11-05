@@ -211,7 +211,7 @@ int GetDataIndex(const std::vector<int> &dims, int preferred_dim, int bucket_ind
   return A * stride_a + bucket_index * stride_b + C;
 }
 
-int WeightDecoder::DequantWeight(lite::Tensor *input_tensor, int preferred_dim, TypeId dst_data_type) {
+int WeightDecoder::DequantWeight(mindspore::tensor::MSTensor *input_tensor, int preferred_dim, TypeId dst_data_type) {
   MS_ASSERT(input_tensor != nullptr);
   if (input_tensor->data_type() != kNumberTypeInt8 && input_tensor->data_type() != kNumberTypeInt16) {
     MS_LOG(ERROR) << "Conv weight input type error." << input_tensor->data_type();
@@ -224,17 +224,19 @@ int WeightDecoder::DequantWeight(lite::Tensor *input_tensor, int preferred_dim, 
   if (input_tensor->data_type() == kNumberTypeInt16 && dst_data_type == kNumberTypeFloat32) {
     auto new_const_data = DequantData<int16_t, float>(input_tensor, preferred_dim);
     CHECK_NULL_RETURN(new_const_data);
-    input_tensor->FreeData();
+    if (input_tensor->data() != nullptr) {
+      free(input_tensor->data());
+    }
     input_tensor->set_data(new_const_data);
-    input_tensor->set_own_data(true);
     input_tensor->set_data_type(dst_data_type);
   } else if (input_tensor->data_type() == kNumberTypeInt16 && dst_data_type == kNumberTypeFloat16) {
 #if defined(ENABLE_ARM) && defined(ENABLE_FP16)
     auto new_const_data = DequantData<int16_t, float16_t>(input_tensor, preferred_dim);
     CHECK_NULL_RETURN(new_const_data);
-    input_tensor->FreeData();
+    if (input_tensor->data() != nullptr) {
+      free(input_tensor->data());
+    }
     input_tensor->set_data(new_const_data);
-    input_tensor->set_own_data(true);
     input_tensor->set_data_type(dst_data_type);
 #else
     MS_LOG(ERROR) << "Float16 is not supported";
@@ -243,17 +245,19 @@ int WeightDecoder::DequantWeight(lite::Tensor *input_tensor, int preferred_dim, 
   } else if (input_tensor->data_type() == kNumberTypeInt8 && dst_data_type == kNumberTypeFloat32) {
     auto new_const_data = DequantData<int8_t, float>(input_tensor, preferred_dim);
     CHECK_NULL_RETURN(new_const_data);
-    input_tensor->FreeData();
+    if (input_tensor->data() != nullptr) {
+      free(input_tensor->data());
+    }
     input_tensor->set_data(new_const_data);
-    input_tensor->set_own_data(true);
     input_tensor->set_data_type(dst_data_type);
   } else if (input_tensor->data_type() == kNumberTypeInt8 && dst_data_type == kNumberTypeFloat16) {
 #if defined(ENABLE_ARM) && defined(ENABLE_FP16)
     auto new_const_data = DequantData<int8_t, float16_t>(input_tensor, preferred_dim);
     CHECK_NULL_RETURN(new_const_data);
-    input_tensor->FreeData();
+    if (input_tensor->data() != nullptr) {
+      free(input_tensor->data());
+    }
     input_tensor->set_data(new_const_data);
-    input_tensor->set_own_data(true);
     input_tensor->set_data_type(dst_data_type);
 #else
     MS_LOG(ERROR) << "Float16 is not supported";
@@ -370,7 +374,7 @@ int WeightDecoder::DequantNode(OpParameter *op_parameter, const std::vector<Tens
   return RET_OK;
 }
 
-int WeightDecoder::DequantTensor(Tensor *tensor, int preferred_dim, TypeId dst_data_type) {
+int WeightDecoder::DequantTensor(mindspore::tensor::MSTensor *tensor, int preferred_dim, TypeId dst_data_type) {
   MS_ASSERT(tensor != nullptr);
   if (!tensor->IsConst() ||
       !(dst_data_type == TypeId::kNumberTypeFloat32 || dst_data_type == TypeId::kNumberTypeFloat16)) {
