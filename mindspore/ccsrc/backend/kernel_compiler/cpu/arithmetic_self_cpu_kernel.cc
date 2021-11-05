@@ -264,6 +264,11 @@ void Atanh(ArithmeticSelfCPUKernel *content, const T *in, T *out, size_t size) {
 
 template <typename T>
 void Abs(ArithmeticSelfCPUKernel *content, const T *in, T *out, size_t size) {
+  std::vector<T> vec;
+  for (size_t i = 0; i < size; i++) {
+    vec.push_back(in[i]);
+  }
+  MS_LOG(WARNING) << "Abs inputs: " << vec;
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
       out[i] = abs(in[i]);

@@ -309,6 +309,7 @@ void CPUSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info,
   if (op_run_info->is_dynamic_shape) {
     UpdateOutputAbstract(kernel_graph, op_run_info);
   }
+  MS_LOG(WARNING) << "outputs: " << outputs->ToString();
   SetOutputFlags(*outputs);
   runtime_.RunOpClearMemory(*kernel_graph);
 }
