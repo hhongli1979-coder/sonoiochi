@@ -114,7 +114,7 @@ def get_bprop_bessel_k0e(self):
 @bprop_getters.register(P.BesselK1e)
 def get_bprop_bessel_k1e(self):
     """Generate bprop for BesselK1e"""
-    reciprocal = P.reciprocal()
+    reciprocal = P.Reciprocal()
     bessel_k0e = P.BesselK0e()
 
     def bprop(x, out, dout):
