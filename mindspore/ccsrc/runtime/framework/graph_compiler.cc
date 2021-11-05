@@ -449,6 +449,9 @@ GraphId GraphCompiler::CompileGraph(const session::OpRunInfo &op_run_info, bool 
     session_->ConstructSingleOpGraph(op_run_info, op_run_info.input_tensors, op_run_info.tensor_mask);
   MS_EXCEPTION_IF_NULL(graph);
 
+  // session_ is SessionBasic, the AscendUnifyMindIR is not done.
+  device_context->UnifyMindIR(graph);
+
   MS_EXCEPTION_IF_NULL(device_context);
   device_context->OptimizeSingleOpGraph(graph);
 
