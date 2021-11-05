@@ -623,11 +623,12 @@ class Validator:
     @staticmethod
     def check_reduce_shape(ori_shape, shape, axis, prim_name):
         """Checks whether shape is ori_shape reduced on axis"""
+        axis_origin = axis
         axis = axis if isinstance(axis, Iterable) else (axis,)
         exp_shape = [ori_shape[i] for i in range(len(ori_shape)) if i not in axis]
         if list(shape) != exp_shape:
-            raise ValueError(f"For '{prim_name}', the 'ori_shape' {ori_shape} reduce on 'axis' {axis} should be "
-                             f"{tuple(exp_shape)}, but got 'shape': {shape}.")
+            raise ValueError(f"For '{prim_name}', the 'ori_shape': {ori_shape} reduce on 'axis': {axis_origin} should "
+                             f"be {tuple(exp_shape)}, but got 'shape': {shape}.")
 
     @staticmethod
     def check_astype_dtype(dtype):
