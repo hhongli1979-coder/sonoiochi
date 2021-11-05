@@ -24,6 +24,12 @@
 #include "tools/converter/import/mindspore_importer.h"
 
 namespace mindspore::lite {
+char *RuntimeConvert(const char *model_buf, size_t size) {
+  MS_LOG(ERROR) << "Invalid Now";
+  void *lite_buf = nullptr;
+  return reinterpret_cast<char *>(lite_buf);
+}
+
 char *RuntimeConvert(const char *file_path, size_t *size) {
   void *model_buf = nullptr;
   converter::Flags flag;

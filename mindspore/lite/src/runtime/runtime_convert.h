@@ -21,6 +21,7 @@
 #include <stdio.h>
 
 namespace mindspore::lite {
+char *RuntimeConvert(const char *model_buf, size_t size);
 char *RuntimeConvert(const char *file_path, size_t *size);
 }  // namespace mindspore::lite
 #endif  // RUNTIME_CONVERT
