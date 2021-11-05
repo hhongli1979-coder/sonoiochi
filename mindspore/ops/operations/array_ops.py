@@ -25,7 +25,7 @@ from collections import Counter
 
 import numpy as np
 
-from mindspore import log as logger
+from mindspore import log as logger, string
 from mindspore.common.initializer import Zero
 from .. import signature as sig
 from .._utils import get_broadcast_shape
@@ -39,7 +39,7 @@ from ...common import dtype as mstype
 from ...common._decorator import deprecated
 from ...common.parameter import Parameter
 from ...common.tensor import Tensor
-from ..._c_expression import Tensor as Tensor_
+
 
 
 class _ScatterOp(PrimitiveWithInfer):
@@ -1246,6 +1246,24 @@ class Size(PrimitiveWithInfer):
                'dtype': mstype.int64,
                'value': size}
         return out
+
+class MatrixDiagV3(Primitive):
+
+
+    @prim_attr_register
+    def __init__(self,diagonal,k,num_rows,num_cols,padding_value,align='RIGHT_LEFT'):
+        """"Initialize MatrixDiagV3"""
+        validator.check_value_type("k", k, [int], self.name)
+        validator.check_value_type("num_rows",num_rows,[int],self.name)
+        validator.check_value_type("num_cols", num_cols, [int], self.name)
+        #validator.check_value_type("diagonal", diagonal, [],self.name)
+        #validator.check_value_type("padding_value", padding_value, [], self.name)
+        validator.check_value_type("align", align, string, self.name)
+        validator.check_string(align,['LEFT_RIGHT','RIGHT_LEFT','LEFT_LEFT','RIGHT_RIGHT'],'align',self.name)
+        validator.check_int(len(diagonal),1,Rel.GE,"diagonal rank",self.name)
+
+
+
 
 
 class Fill(PrimitiveWithInfer):
