@@ -76,11 +76,18 @@ void ParallelContext::Reset() {
   enable_all2all_ = false;
   grad_accumulation_shard_ = true;
   dataset_strategy_.clear();
+  fusion_threshold_mb_ = 0;
+  fusion_threshold_is_set_ = false;
 }
 
 void ParallelContext::set_device_num(int64_t device_num) {
   device_num_ = device_num;
   device_num_is_set_ = true;
+}
+
+void ParallelContext::set_fusion_threshold_mb(int64_t fusion_threshold) {
+  fusion_threshold_mb_ = fusion_threshold;
+  fusion_threshold_is_set_ = true;
 }
 
 void ParallelContext::set_global_rank(int64_t global_rank) {

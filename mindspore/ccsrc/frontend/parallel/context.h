@@ -77,6 +77,9 @@ class ParallelContext {
   void set_device_num(int64_t device_num);
   int64_t device_num() const { return device_num_; }
 
+  void set_fusion_threshold_mb(int64_t fusion_threshold);
+  int64_t fusion_threshold_mb() const { return fusion_threshold_mb_; }
+
   void set_pipeline_stage_split_num(const int64_t stages);
   int64_t pipeline_stage_split_num() const { return pipeline_stage_split_num_; }
 
@@ -158,6 +161,7 @@ class ParallelContext {
   bool gradient_fp32_sync_;
   bool loss_repeated_mean_;
   int64_t device_num_;
+  int64_t fusion_threshold_mb_;
   int64_t global_rank_;
   int64_t grad_accumulation_step_;
   std::string parallel_mode_;
@@ -165,6 +169,7 @@ class ParallelContext {
   int64_t pipeline_stage_split_num_;
   bool parameter_broadcast_;
   bool device_num_is_set_;
+  bool fusion_threshold_is_set_;
   bool global_rank_is_set_;
   bool parameter_broadcast_is_set_;
   bool enable_all_reduce_fusion_;

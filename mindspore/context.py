@@ -355,7 +355,7 @@ def _context():
                  auto_parallel_search_mode=str, parameter_broadcast=bool, strategy_ckpt_load_file=str,
                  strategy_ckpt_save_file=str, full_batch=bool, enable_parallel_optimizer=bool,
                  all_reduce_fusion_config=list, pipeline_stages=int, grad_accumulation_step=int,
-                 parallel_optimizer_config=dict)
+                 parallel_optimizer_config=dict, fusion_threshold=int)
 def set_auto_parallel_context(**kwargs):
     r"""
     Set auto parallel context, which is valid only for Ascend and GPU target.
@@ -383,6 +383,7 @@ def set_auto_parallel_context(**kwargs):
     enable_parallel_optimizer    dataset_strategy
     parallel_optimizer_config    pipeline_stages
                \                 grad_accumulation_step
+               \                 fusion_threshold
     ===========================  ===========================
 
     Args:
@@ -453,6 +454,8 @@ def set_auto_parallel_context(**kwargs):
                           with larger batch size. This configure is effective only
                           when the model runs on pipeline training or gradient
                           accumulation with data parallel.
+        fusion_threshold (int): Set the allreduce fusion threshold in auto and semi auto parallel mode.
+                        This should be a positive int. No Default, if it is not set, the fusion is closed.
 
     Raises:
         ValueError: If input key is not attribute in auto parallel context.
@@ -474,6 +477,7 @@ def set_auto_parallel_context(**kwargs):
         >>> context.set_auto_parallel_context(pipeline_stages=2)
         >>> parallel_config = {"gradient_accumulation_shard": True}
         >>> context.set_auto_parallel_context(parallel_optimizer_config=parallel_config, enable_parallel_optimizer=True)
+        >>> context.set_auto_parallel_context(fusion_threshold=32)
     """
     _set_auto_parallel_context(**kwargs)
 
@@ -515,6 +519,7 @@ def reset_auto_parallel_context():
     - full_batch: False.
     - enable_parallel_optimizer: False.
     - pipeline_stages: 1.
+    - fusion_threshold: 32.
     """
     _reset_auto_parallel_context()
 
