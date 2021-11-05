@@ -5044,6 +5044,68 @@ class BesselI1e(PrimitiveWithInfer):
         return x
 
 
+class BesselY0(Primitive):
+    """
+    Computes BesselY0 of input element-wise.
+
+    Inputs:
+        - **x** (Tensor) - The shape of tensor is
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+          Data type must be float16 or float32.
+
+    Outputs:
+        Tensor, has the same shape as `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> bessel_y0 = ops.BesselY0()
+        >>> x = Tensor(np.array([0.24, 0.83, 0.31, 0.09]), mindspore.float32)
+        >>> output = bessel_y0(x)
+        >>> print(output)
+        [-0.9591221  -0.05796052  -0.78467697  -1.6022097 ]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize BesselY0"""
+
+
+class BesselY1(Primitive):
+    """
+    Computes BesselY1 of input element-wise.
+
+    Inputs:
+        - **x** (Tensor) - The shape of tensor is
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+          Data type must be float16 or float32.
+
+    Outputs:
+        Tensor, has the same shape as `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> bessel_y1 = ops.BesselY1()
+        >>> x = Tensor(np.array([0.24, 0.83, 0.31, 0.09]), mindspore.float32)
+        >>> output = bessel_y1(x)
+        >>> print(output)
+        [-2.8071277  -0.9449167  -2.2269642  -7.1600704]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize BesselY1"""
+
+
 class Inv(PrimitiveWithInfer):
     r"""
     Computes Inv(Reciprocal) of input tensor element-wise.

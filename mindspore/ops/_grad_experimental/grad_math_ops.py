@@ -16,6 +16,7 @@
 """Define the grad rules of math related operations."""
 
 from mindspore.common import dtype as mstype
+import mindspore.numpy as mnp
 import numpy as np
 from .. import functional as F
 from .. import operations as P
@@ -96,6 +97,33 @@ def get_bprop_erfinv(self):
         dx = dout * root_pi_over_two * exp(dout_square)
         return (dx,)
 
+    return bprop
+
+
+@bprop_getters.register(P.BesselY0)
+def get_bprop_bessel_y0(self):
+    """Generate bprop for BesselY0"""
+    bessel_y1 = P.BesselY1()
+
+    def bprop(x, out, dout):
+        dx = -dout * bessel_y1(x)
+        return (dx,)
+    return bprop
+
+
+@bprop_getters.register(P.BesselY1)
+def get_bprop_bessel_y1(self):
+    """Generate bprop for Bessely1"""
+    equal = P.Equal()
+    div = P.Div()
+    cast = P.Cast()
+    dtype = P.DType()
+    bessel_y0 = P.BesselY0()
+
+    def bprop(x, out, dout):
+        dout_dx = bessel_y0(x) - div(out, x)
+        dx = dout * dout_dx
+        return (dx,)
     return bprop
 
 
