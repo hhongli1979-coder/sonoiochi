@@ -18,7 +18,11 @@
 """The names of functional part are summarized here."""
 
 from mindspore.common._register_for_tensor import tensor_operator_registry
+from mindspore.common import ms_function
+from mindspore.common import Tensor
+from mindspore.nn.grad.cell_grad import _JvpInner
 from mindspore.ops import _constants
+from mindspore.ops.primitive import constexpr
 from .primitive import Primitive
 from . import operations as P
 from .operations import _grad_ops
@@ -170,6 +174,67 @@ def grad(fn, grad_first_param=False):
     if grad_first_param:
         return grad_first_parameter(fn)
     return grad_all_parameters(fn)
+
+
+
+
+jvp_inner = _JvpInner()
+
+
+def jvp(fn, inputs, v):
+    """
+    Compute the jacobian-vector-product of the given network.
+
+    Args:
+        fn (Function or Cell): The function or net that takes Tensor inputs and returns a tensor or tuple of Tensors.
+        inputs (Tensor or tuple or list): The inputs to `fn`.
+        v (Tensor or tuple or list): The shape and type of v should be the same as inputs.
+
+    Returns:
+        Tuple, tuple of output and jvp.
+        - netout(Tensors or Tuple of Tensors), the output of "fn(inputs)".
+        - jvp(Tensors or Tuple of Tensors), the result of the dot product.
+
+    Raises:
+        TypeError: If the input is not a tensor or tuple or list of tensors.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> from mindspore.ops import functional as F
+        >>> from mindspore import Tensor
+        >>> class Net(nn.Cell):
+        ...     def construct(self, x, y):
+        ...         return x**3 + y
+        >>> x = Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32))
+        >>> y = Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32))
+        >>> v = Tensor(np.array([[1, 1], [1, 1]]).astype(np.float32))
+        >>> output = F.jvp(Net(), (x, y), (v, v))
+        >>> print(output[0])
+        [[ 2. 10.]
+         [30. 68.]]
+        >>> print(output[1])
+        [[ 4. 13.]
+         [28. 49.]]
+    """
+    @ms_function
+    def _wrap_container(*arg):
+        args = arg[1:]
+        vectors = arg[0]
+        if isinstance(args, (tuple, list)):
+            return jvp_inner(fn, vectors, *args)
+        return jvp_inner(fn, vectors, args)
+    if isinstance(inputs, Tensor):
+        return _wrap_container(v, inputs)
+    if isinstance(inputs, (tuple, list)):
+        return _wrap_container(v, *inputs)
+    return _raise_type_error()
+
+
+@constexpr
+def _raise_type_error():
+    raise TypeError("For jvp, the inputs type should be a Tensor, tuple or list of Tensor.")
 
 
 tuple_setitem = Primitive('tuple_setitem')
