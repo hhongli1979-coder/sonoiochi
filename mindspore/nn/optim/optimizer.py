@@ -57,51 +57,54 @@ def opt_init_args_register(fn):
 
 class Optimizer(Cell):
     """
-    Base class for all optimizers.
+    Base class for all optimizers. Never use this class directly, but instantiate one of its subclasses instead.
+
+    This class defines the API to add operations for updating parameters while training a model and provides the
+    function of grouping parameters. If parameters are grouped, different strategy of `learning_rate`, `weight_decay`
+    and `grad_centralization` can be set to each groups.
 
     Note:
-        This class defines the API to add Ops to train a model. Never use
-        this class directly, but instead instantiate one of its subclasses.
-
-        Different parameter groups can set different `learning_rate`, `weight_decay` and `grad_centralization`.
-
-        When separating parameter groups, the weight decay in each group will be applied on the parameters if the
-        weight_decay is positive. For most optimizer, when not separating parameters, the `weight_decay` in the API will
-        be applied on the parameters without 'beta' or 'gamma' in their names if `weight_decay` is positive.
-
-        When separating parameter groups, if you want to centralize the gradient, set grad_centralization to True,
-        but the gradient centralization can only be applied to the parameters of the convolution layer.
-        If the parameters of the non-convolution layer are set to True, an error will be reported.
-
-        To improve parameter groups performance, the customized order of parameters can be supported.
+        If parameters are not grouped, the `weight_decay` will be applied only on the parameters without 'beta' or
+        'gamma' in their names. Users can group parameters to change the strategy of decaying weight, when parameters
+        are grouped, weight decay can be set to each group of parameters, for the group that `weight_decay` not set,
+        the `weight_decay` in the `API` will be applied.
 
     Args:
-        learning_rate (Union[float, Tensor, Iterable, LearningRateSchedule]): A value or a graph for the learning
-            rate. When the learning_rate is an Iterable or a Tensor in a 1D dimension, use dynamic learning rate, then
-            the i-th step will take the i-th value as the learning rate. When the learning_rate is LearningRateSchedule,
-            use dynamic learning rate, the i-th learning rate will be calculated during the process of training
-            according to the formula of LearningRateSchedule. When the learning_rate is a float or a Tensor in a zero
-            dimension, use fixed learning rate. Other cases are not supported. The float learning rate must be
-            equal to or greater than 0. If the type of `learning_rate` is int, it will be converted to float.
-        parameters (Union[list[Parameter], list[dict]]): When the `parameters` is a list of `Parameter` which will be
-            updated, the element in `parameters` must be class `Parameter`. When the `parameters` is a list of `dict`,
-            the "params", "lr", "weight_decay" and "order_params" are the keys can be parsed.
+        learning_rate (Union[float, int, Tensor, Iterable, LearningRateSchedule]): A value or a graph for the learning
+          rate.
 
-            - params: Required. The value must be a list of `Parameter`.
+            - float: The fixed learning rate value. Must be equal to or greater than 0.
+
+            - int: The fixed learning rate value. Must be equal to or greater than 0. It will be converted to float.
+
+            - Tensor: Its value should be a scalar or a 1-D vector. For scalar, fixed learning rate will be applied.
+              For vector, learning rate is dynamic, then the i-th step will take the i-th value as the learning rate.
+
+            - Iterable: Learning rate is dynamic. The i-th step will take the i-th value as the learning rate.
+
+            - LearningRateSchedule: Learning rate is dynamic, the i-th learning rate will be calculated during the
+              process of training according to the formula of LearningRateSchedule.
+
+        parameters (Union[list[Parameter], list[dict]]): Must be list of `Parameter` or list of `dict`. When the
+          `parameters` is a list of `dict`, the "params", "lr", "weight_decay", "grad_centralization" and
+          "order_params" are the keys can be parsed.
+
+            - params: Required. Parameters in current group. The value must be a list of `Parameter`.
 
             - lr: Optional. If "lr" in the keys, the value of corresponding learning rate will be used.
-              If not, the `learning_rate` in the API will be used.
+              If not, the `learning_rate` in the API will be used. Fixed and dynamic learning rate are supported.
 
             - weight_decay: Optional. If "weight_decay" in the keys, the value of corresponding weight decay
               will be used. If not, the `weight_decay` in the API will be used.
 
-            - order_params: Optional. If "order_params" in the keys, the value must be the order of parameters and
-              the order will be followed in optimizer. There are no other keys in the `dict` and the parameters which
-              in the value of 'order_params' must be in one of group parameters.
-
-            - grad_centralization: Optional. The data type of "grad_centralization" is Bool. If "grad_centralization"
-              is in the keys, the set value will be used. If not, the `grad_centralization` is False by default.
+            - grad_centralization: Optional. Must be Bool. If "grad_centralization" is in the keys, the set value
+              will be used. If not, the `grad_centralization` is False by default.
               This parameter only works on the convolution layer.
+
+            - order_params: Optional. Usually used to maintain the order of parameters that appeared in the network.
+              If "order_params" in the keys, the value must be the order of parameters and the order will be followed
+              in optimizer. There are no other keys in the `dict` and the parameters which
+              in the value of 'order_params' must be in one of group parameters.
 
         weight_decay (Union[float, int]): An int or a floating point value for the weight decay.
             It must be equal to or greater than 0.
