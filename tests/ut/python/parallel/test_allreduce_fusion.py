@@ -27,7 +27,6 @@ from mindspore.train import Model
 from mindspore.context import ParallelMode
 from tests.dataset_mock import MindData
 
-
 class Dataset(MindData):
     def __init__(self, predict, label, length=3):
         super(Dataset, self).__init__(size=length)
@@ -121,196 +120,24 @@ def train_common(net):
 
     model.train(epoch_size, dataset, dataset_sink_mode=False)
     allreduce_fusion_dict = _cell_graph_executor._get_allreduce_fusion(model._train_network)
-
-    print(allreduce_fusion_dict)
     return allreduce_fusion_dict
 
-
-@pytest.mark.skip(reason="depreciated feature")
-def test_allreduce_fusion_parameters():
-    cost_model_context.reset_cost_model_context()
-    cost_model_context.set_cost_model_context(costmodel_allreduce_fusion_algorithm=2)
-    algorithm = cost_model_context.get_cost_model_context('costmodel_allreduce_fusion_algorithm')
-    assert algorithm == 2
-    cost_model_context.set_cost_model_context(costmodel_allreduce_fusion_algorithm=1)
-    algorithm = cost_model_context.get_cost_model_context('costmodel_allreduce_fusion_algorithm')
-    assert algorithm == 1
-    cost_model_context.reset_cost_model_context()
-    algorithm = cost_model_context.get_cost_model_context('costmodel_allreduce_fusion_algorithm')
-    assert algorithm == 0
-
-    cost_model_context.set_cost_model_context(costmodel_allreduce_fusion_times=2)
-    fusion_times = cost_model_context.get_cost_model_context('costmodel_allreduce_fusion_times')
-    assert fusion_times == 2
-
-    cost_model_context.set_cost_model_context(costmodel_allreduce_fusion_tail_percent=0.2)
-    tail_percent = cost_model_context.get_cost_model_context('costmodel_allreduce_fusion_tail_percent')
-    assert tail_percent == 0.2
-    cost_model_context.reset_cost_model_context()
-    tail_percent = cost_model_context.get_cost_model_context('costmodel_allreduce_fusion_tail_percent')
-    assert tail_percent == 0.1
-
-    cost_model_context.set_cost_model_context(costmodel_allreduce_fusion_tail_time=0.2)
-    tail_time = cost_model_context.get_cost_model_context('costmodel_allreduce_fusion_tail_time')
-    assert tail_time == 0.2
-    cost_model_context.reset_cost_model_context()
-    tail_time = cost_model_context.get_cost_model_context('costmodel_allreduce_fusion_tail_time')
-    assert tail_time == 0.1
-
-    cost_model_context.set_cost_model_context(costmodel_allreduce_fusion_allreduce_inherent_time=0.2)
-    allreduce_inherent_time = cost_model_context.get_cost_model_context(
-        'costmodel_allreduce_fusion_allreduce_inherent_time')
-    assert allreduce_inherent_time == 0.2
-    cost_model_context.reset_cost_model_context()
-    allreduce_inherent_time = cost_model_context.get_cost_model_context(
-        'costmodel_allreduce_fusion_allreduce_inherent_time')
-    assert allreduce_inherent_time == 0.1
-
-    cost_model_context.set_cost_model_context(costmodel_allreduce_fusion_allreduce_bandwidth=0.2)
-    allreduce_bandwidth = cost_model_context.get_cost_model_context('costmodel_allreduce_fusion_allreduce_bandwidth')
-    assert allreduce_bandwidth == 0.2
-    cost_model_context.reset_cost_model_context()
-    allreduce_bandwidth = cost_model_context.get_cost_model_context('costmodel_allreduce_fusion_allreduce_bandwidth')
-    assert allreduce_bandwidth == 0.1
-
-    cost_model_context.set_cost_model_context(costmodel_allreduce_fusion_computation_time_parameter=0.2)
-    computation_time_parameter = cost_model_context.get_cost_model_context(
-        'costmodel_allreduce_fusion_computation_time_parameter')
-    assert computation_time_parameter == 0.2
-    cost_model_context.reset_cost_model_context()
-    computation_time_parameter = cost_model_context.get_cost_model_context(
-        'costmodel_allreduce_fusion_computation_time_parameter')
-    assert computation_time_parameter == 0.1
-
-
-@pytest.mark.skip(reason="depreciated feature")
 def test_allreduce_fusion1():
-    cost_model_context.set_cost_model_context(costmodel_allreduce_fusion_algorithm=1)
-    cost_model_context.set_cost_model_context(costmodel_allreduce_fusion_times=2)
-    cost_model_context.set_cost_model_context(costmodel_allreduce_fusion_tail_percent=0.5)
-    context.reset_auto_parallel_context()
     context.set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+    auto_parallel_context().set_fusion_threshold_mb(32)
     net = SimpleDMLNet(DenseNet1(has_bias=False, activation=None), DenseNet2(has_bias=False, activation=None))
     allreduce_fusion_dict = train_common(net)
-    expect_dict = {'backbone2.fc8.weight': 2,
-                   'backbone2.fc7.weight': 2,
-                   'backbone2.fc6.weight': 2,
-                   'backbone1.fc4.weight': 2,
-                   'backbone1.fc3.weight': 2,
-                   'backbone1.fc2.weight': 2,
-                   'backbone2.fc5.weight': 1,
-                   'backbone2.fc4.weight': 1,
-                   'backbone2.fc3.weight': 1,
-                   'backbone2.fc2.weight': 1,
-                   'backbone2.fc1.weight': 1,
-                   'backbone1.fc1.weight': 1}
-    assert allreduce_fusion_dict == expect_dict
-    cost_model_context.reset_cost_model_context()
-
-
-@pytest.mark.skip(reason="depreciated feature")
-# reset_cost_model_context is called, the default value of costmodel_allreduce_fusion_times is 0, step_allreduce_fusion
-# is bypassed.
-def test_allreduce_fusion2():
-    cost_model_context.set_cost_model_context(costmodel_allreduce_fusion_times=2)
-    cost_model_context.set_cost_model_context(costmodel_allreduce_fusion_tail_percent=0.5)
-    cost_model_context.reset_cost_model_context()
-    context.reset_auto_parallel_context()
-    context.set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
-    net = SimpleDMLNet(DenseNet1(has_bias=False, activation=None), DenseNet2(has_bias=False, activation=None))
-    allreduce_fusion_dict = train_common(net)
-    expect_dict = {}
-    assert allreduce_fusion_dict == expect_dict
-    cost_model_context.reset_cost_model_context()
-
-
-@pytest.mark.skip(reason="depreciated feature")
-def test_allreduce_fusion3():
-    cost_model_context.set_cost_model_context(costmodel_allreduce_fusion_algorithm=1)
-    cost_model_context.set_cost_model_context(costmodel_allreduce_fusion_times=3)
-    cost_model_context.set_cost_model_context(costmodel_allreduce_fusion_tail_percent=0.3333333)
-    context.reset_auto_parallel_context()
-    context.set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
-    net = SimpleDMLNet(DenseNet1(has_bias=True, activation='relu'), DenseNet2(has_bias=False, activation='relu'))
-    allreduce_fusion_dict = train_common(net)
-    expect_dict = {'backbone2.fc8.weight': 3,
-                   'backbone2.fc7.weight': 3,
-                   'backbone2.fc6.weight': 2,
-                   'backbone2.fc5.weight': 2,
-                   'backbone2.fc4.weight': 2,
-                   'backbone2.fc3.weight': 1,
-                   'backbone2.fc2.weight': 1,
-                   'backbone2.fc1.weight': 1,
-                   'backbone1.fc4.bias': 3,
-                   'backbone1.fc4.weight': 3,
-                   'backbone1.fc3.bias': 3,
-                   'backbone1.fc3.weight': 2,
-                   'backbone1.fc2.bias': 2,
-                   'backbone1.fc2.weight': 2,
-                   'backbone1.fc1.bias': 2,
-                   'backbone1.fc1.weight': 2}
-    assert allreduce_fusion_dict == expect_dict
-    cost_model_context.reset_cost_model_context()
-
-
-@pytest.mark.skip(reason="depreciated feature")
-def test_allreduce_fusion4():
-    cost_model_context.set_cost_model_context(costmodel_allreduce_fusion_algorithm=1)
-    cost_model_context.set_cost_model_context(costmodel_allreduce_fusion_times=2)
-    cost_model_context.set_cost_model_context(costmodel_allreduce_fusion_tail_percent=0.5)
-    context.reset_auto_parallel_context()
-    context.set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
-    net = SimpleDMLNet(DenseNet2(has_bias=False, activation=None), DenseNet2(has_bias=False, activation=None))
-    allreduce_fusion_dict = train_common(net)
-    expect_dict = {'backbone2.fc8.weight': 2,
-                   'backbone2.fc7.weight': 2,
-                   'backbone2.fc6.weight': 2,
-                   'backbone1.fc8.weight': 2,
-                   'backbone1.fc7.weight': 2,
-                   'backbone1.fc6.weight': 2,
-                   'backbone2.fc5.weight': 1,
-                   'backbone2.fc4.weight': 1,
-                   'backbone2.fc3.weight': 1,
-                   'backbone2.fc2.weight': 1,
-                   'backbone2.fc1.weight': 1,
-                   'backbone1.fc5.weight': 1,
+    expect_dict = {'backbone2.fc8.weight': 1,
+                   'backbone2.fc7.weight': 1,
+                   'backbone2.fc6.weight': 1,
                    'backbone1.fc4.weight': 1,
                    'backbone1.fc3.weight': 1,
                    'backbone1.fc2.weight': 1,
-                   'backbone1.fc1.weight': 1}
-
-    assert allreduce_fusion_dict == expect_dict
-    cost_model_context.reset_cost_model_context()
-
-
-@pytest.mark.skip(reason="depreciated feature")
-def test_allreduce_fusion5():
-    cost_model_context.set_cost_model_context(costmodel_allreduce_fusion_algorithm=2)
-    cost_model_context.set_cost_model_context(costmodel_allreduce_fusion_tail_time=0.1)
-    cost_model_context.set_cost_model_context(costmodel_allreduce_fusion_allreduce_inherent_time=0.05)
-    cost_model_context.set_cost_model_context(costmodel_allreduce_fusion_allreduce_bandwidth=0.000001)
-    cost_model_context.set_cost_model_context(costmodel_allreduce_fusion_computation_time_parameter=0.0000015)
-    context.reset_auto_parallel_context()
-    context.set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
-    net = SimpleDMLNet(DenseNet2(has_bias=False, activation=None), DenseNet2(has_bias=False, activation=None))
-    allreduce_fusion_dict = train_common(net)
-
-    expect_dict = {'backbone2.fc8.weight': 3,
-                   'backbone2.fc7.weight': 3,
-                   'backbone2.fc6.weight': 3,
-                   'backbone2.fc5.weight': 3,
-                   'backbone2.fc4.weight': 2,
-                   'backbone2.fc3.weight': 2,
+                   'backbone2.fc5.weight': 1,
+                   'backbone2.fc4.weight': 1,
+                   'backbone2.fc3.weight': 1,
                    'backbone2.fc2.weight': 1,
                    'backbone2.fc1.weight': 1,
-                   'backbone1.fc8.weight': 3,
-                   'backbone1.fc7.weight': 3,
-                   'backbone1.fc6.weight': 3,
-                   'backbone1.fc5.weight': 3,
-                   'backbone1.fc4.weight': 2,
-                   'backbone1.fc3.weight': 2,
-                   'backbone1.fc2.weight': 1,
-                   'backbone1.fc1.weight': 1,}
-
+                   'backbone1.fc1.weight': 1}
     assert allreduce_fusion_dict == expect_dict
     cost_model_context.reset_cost_model_context()

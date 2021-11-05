@@ -349,7 +349,8 @@ def _context():
 @args_type_check(device_num=int, global_rank=int, gradients_mean=bool, gradient_fp32_sync=bool, parallel_mode=str,
                  auto_parallel_search_mode=str, parameter_broadcast=bool, strategy_ckpt_load_file=str,
                  strategy_ckpt_save_file=str, full_batch=bool, enable_parallel_optimizer=bool,
-                 all_reduce_fusion_config=list, pipeline_stages=int, grad_accumulation_step=int)
+                 all_reduce_fusion_config=list, pipeline_stages=int, grad_accumulation_step=int,
+                 fusion_threshold=int)
 def set_auto_parallel_context(**kwargs):
     r"""
     Set auto parallel context, which is valid only for Ascend and GPU target.
@@ -377,6 +378,7 @@ def set_auto_parallel_context(**kwargs):
     enable_parallel_optimizer    dataset_strategy
                \                 pipeline_stages
                \                 grad_accumulation_step
+               \                 fusion_threshold
     ===========================  ===========================
 
     Args:
@@ -432,6 +434,8 @@ def set_auto_parallel_context(**kwargs):
                         Default: 1.
         grad_accumulation_step (int): Set the accumulation steps of gradients in auto and semi auto parallel mode.
                         This should be a positive int. Default: 1.
+        fusion_threshold (int): Set the allreduce fusion threshold in auto and semi auto parallel mode.
+                        This should be a positive int. No Default, if it is not set, the fusion is closed.
 
     Raises:
         ValueError: If input key is not attribute in auto parallel context.
@@ -451,6 +455,7 @@ def set_auto_parallel_context(**kwargs):
         >>> context.set_auto_parallel_context(enable_parallel_optimizer=False)
         >>> context.set_auto_parallel_context(all_reduce_fusion_config=[8, 160])
         >>> context.set_auto_parallel_context(pipeline_stages=2)
+        >>> context.set_auto_parallel_context(fusion_threshold=32)
     """
     _set_auto_parallel_context(**kwargs)
 
@@ -492,6 +497,7 @@ def reset_auto_parallel_context():
     - full_batch: False.
     - enable_parallel_optimizer: False.
     - pipeline_stages: 1.
+    - fusion_threshold: 32.
     """
     _reset_auto_parallel_context()
 
