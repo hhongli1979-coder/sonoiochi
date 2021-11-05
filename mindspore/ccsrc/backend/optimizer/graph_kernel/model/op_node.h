@@ -34,16 +34,17 @@ namespace mindspore::graphkernel::inner {
     }                                                                                             \
   } while (0)
 
+enum ComputeType {
+  UNKNOWN,
+  RESHAPE,
+  ELEMWISE,
+  BROADCAST,
+  REDUCE,
+  OPAQUE,
+};
+
 class PrimOp : public Node {
  public:
-  enum ComputeType {
-    RESHAPE,
-    ELEMWISE,
-    BROADCAST,
-    REDUCE,
-    OPAQUE,
-  };
-
   PrimOp(const std::string &op, const std::string &node_name, ComputeType compute)
       : Node({{}, TypeId::kNumberTypeBegin, kOpFormat_DEFAULT}, node_name), op_(op), compute_type_(compute) {}
   ~PrimOp() = default;
@@ -56,6 +57,8 @@ class PrimOp : public Node {
 
   const std::string &op() const { return op_; }
   ComputeType compute_type() const { return compute_type_; }
+
+  virtual ComputeType InputRelation(size_t index);
 
  protected:
   virtual void Check(const NodePtrList &inputs, const DAttrs &attrs);
@@ -78,6 +81,7 @@ class ElemwiseOp : public PrimOp {
   ~ElemwiseOp() = default;
 
   NodeBase Infer(const NodePtrList &inputs, const DAttrs &attrs) override;
+  ComputeType InputRelation(size_t index) override;
 
  protected:
   DShape InferShape(const NodePtrList &inputs, const DAttrs &attrs) override;
@@ -157,6 +161,7 @@ class ReshapeOp : public PrimOp {
  public:
   ReshapeOp(const std::string &op, const std::string &node_name) : PrimOp(op, node_name, RESHAPE) {}
   ~ReshapeOp() = default;
+  ComputeType InputRelation(size_t index) override;
 
  protected:
   DShape InferShape(const NodePtrList &inputs, const DAttrs &attrs) override;
@@ -170,6 +175,7 @@ class BroadcastToOp : public PrimOp {
  public:
   BroadcastToOp(const std::string &op, const std::string &node_name) : PrimOp(op, node_name, BROADCAST) {}
   ~BroadcastToOp() = default;
+  ComputeType InputRelation(size_t index) override;
 
  protected:
   DShape InferShape(const NodePtrList &inputs, const DAttrs &attrs) override;
@@ -179,6 +185,7 @@ class ReduceOp : public PrimOp {
  public:
   ReduceOp(const std::string &op, const std::string &node_name) : PrimOp(op, node_name, REDUCE) {}
   ~ReduceOp() = default;
+  ComputeType InputRelation(size_t index) override;
 
  protected:
   void Check(const NodePtrList &inputs, const DAttrs &attrs) override;
@@ -190,6 +197,7 @@ class OpaqueOp : public PrimOp {
  public:
   OpaqueOp(const std::string &op, const std::string &node_name) : PrimOp(op, node_name, OPAQUE) {}
   ~OpaqueOp() = default;
+  ComputeType InputRelation(size_t index) override;
 };
 
 class Conv2dOp : public OpaqueOp {
