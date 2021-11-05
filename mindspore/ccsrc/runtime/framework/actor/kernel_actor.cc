@@ -190,6 +190,7 @@ void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
   PreLaunchKernel(context);
 
   try {
+    device_contexts_[0]->AtomicClean(kernel_, launch_info_);
     auto ret = device_contexts_[0]->LaunchKernel(kernel_, launch_info_.inputs_, launch_info_.workspaces_,
                                                  launch_info_.outputs_, is_dynamic_shape_);
     if (!ret) {

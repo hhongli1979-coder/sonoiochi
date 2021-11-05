@@ -452,7 +452,7 @@ GraphId GraphCompiler::CompileGraph(const session::OpRunInfo &op_run_info, bool 
   MS_EXCEPTION_IF_NULL(device_context);
   device_context->OptimizeSingleOpGraph(graph);
 
-  device_context->PreprocessBeforeRunSingleOpGraph(graph);
+  // device_context->PreprocessBeforeRunSingleOpGraph(graph->execution_order());
 
   // Create device address for all anf nodes of graph.
   CreateDeviceAddressNoWorkspace(graph, device_context);

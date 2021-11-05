@@ -1150,6 +1150,7 @@ void MindRTBackend::BatchBuildKernel(const std::vector<std::shared_ptr<runtime::
   auto device_context = task_context->device_context();
   MS_EXCEPTION_IF_NULL(device_context);
   device_context->CreateKernel(node_to_build);
+  device_context->PreprocessBeforeRunSingleOpGraph(node_to_build);
 
   for (auto &graph : graphs) {
     graph_compiler_->CreateDeviceAddressWorkspace(graph, device_context);
@@ -1307,6 +1308,7 @@ void MindRTBackend::PrepareActors(const KernelGraphPtr &graph, const DeviceConte
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(device_context);
   device_context->CreateKernel(graph->execution_order());
+  device_context->PreprocessBeforeRunSingleOpGraph(graph->execution_order());
   graph_compiler_->CreateDeviceAddressWorkspace(graph, device_context);
   // Actor::Init() is called in Schedule.
   // Workspace need to be initialized in Actor::Init().

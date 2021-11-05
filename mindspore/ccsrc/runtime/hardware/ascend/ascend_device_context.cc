@@ -273,6 +273,8 @@ void AscendDeviceContext::Initialize() {
 #ifndef ENABLE_SECURITY
   DumpInit(rank_id_);
 #endif
+  compute_stream_ = runtime_instance_->compute_stream();
+  communication_stream_ = runtime_instance_->communication_stream();
   initialized_ = true;
   MS_LOG(INFO) << "Status record: Initialize success.";
 }
@@ -524,11 +526,21 @@ bool AscendDeviceContext::IsLoopCountSink(const KernelGraphPtr &graph) const { r
 
 // kernel by kernel mode interface
 void AscendDeviceContext::OptimizeSingleOpGraph(const KernelGraphPtr &graph) const {
-  MS_LOG(ERROR) << "!!! Ascend with MindRT not support kernel by kernel mode. !!! ";
+  AscendGraphOptimization::GetInstance().OptimizeSingleOpGraph(graph);
 }
 
-void AscendDeviceContext::PreprocessBeforeRunSingleOpGraph(const KernelGraphPtr &graph) const {
-  MS_LOG(ERROR) << "!!! Ascend with MindRT not support kernel by kernel mode. !!! ";
+void AscendDeviceContext::PreprocessBeforeRunSingleOpGraph(const vector<CNodePtr> &nodes) const {
+  device::ascend::InsertAtomicCleanOps(nodes, &node_atomics_);
+  std::vector<CNodePtr> atomic_nodes;
+  for (const auto &node : nodes) {
+    auto iter = node_atomics_.find(node);
+    if (iter != node_atomics_.end()) {
+      const auto &atomics = iter->second;
+      std::copy(atomics.begin(), atomics.end(), std::back_inserter(atomic_nodes));
+    }
+  }
+
+  CreateKernel(atomic_nodes);
 }
 
 void AscendDeviceContext::UpdateDynamicShape(const CNodePtr &kernel) const {
@@ -543,13 +555,72 @@ std::shared_ptr<Bucket> AscendDeviceContext::CreateBucket(uint32_t bucket_id, ui
 bool AscendDeviceContext::LaunchKernel(const CNodePtr &kernel, const vector<AddressPtr> &inputs,
                                        const vector<AddressPtr> &workspace, const vector<AddressPtr> &outputs,
                                        bool is_dynamic_shape) const {
-  MS_LOG(ERROR) << "!!! Ascend with MindRT not support kernel by kernel mode. !!! ";
+  MS_EXCEPTION_IF_NULL(kernel);
+  MS_LOG(DEBUG) << "Launch kernel: " << kernel->fullname_with_scope();
+  BindDeviceToCurrentThread();
+
+  // TODO: Mem Scheduler
+  // TODO: Dynamic Shape
+  // TODO: Hccl stream
+  // TODO: Profiling
+
+  auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+
+  std::lock_guard<std::mutex> locker(launch_mutex_);
+  auto ret = kernel_mod->Launch(inputs, workspace, outputs, compute_stream_);
+
+  if (!ret) {
+    MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
+    return false;
+  }
+
+  // Sync running.
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if ((ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) &&
+       ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE) && !SyncStream()) {
+    return false;
+  }
   return true;
 }
 
-bool AscendDeviceContext::BindDeviceToCurrentThread() const {
+void AscendDeviceContext::BindDeviceToCurrentThread() const {
   runtime_instance_->SetContext();
-  return true;
+}
+
+void AscendDeviceContext::AtomicClean(const CNodePtr &node, const kernel::KernelLaunchInfo &launch_info) const {
+  auto iter = node_atomics_.find(node);
+  if (iter == node_atomics_.end()) {
+    return;
+  }
+  auto atomic_nodes = iter->second;
+  for (const auto &atomic_node : atomic_nodes) {
+    vector<AddressPtr> atomic_inputs;
+    // The output addr need to clean
+    if (AnfAlgo::HasNodeAttr(kAttrAtomicOutputIndexs, node)) {
+      auto clean_output_indexes = AnfAlgo::GetNodeAttr<std::vector<size_t>>(node, kAttrAtomicOutputIndexs);
+      for (auto output_index : clean_output_indexes) {
+        if (output_index >= launch_info.outputs_.size()) {
+          MS_LOG(EXCEPTION) << "Invalid output_index:" << output_index << " except less than " << launch_info.outputs_.size();
+        }
+        atomic_inputs.push_back(launch_info.outputs_[output_index]);
+      }
+    }
+
+    // The workspace addr need to clean
+    if (AnfAlgo::HasNodeAttr(kAttrAtomicWorkspaceIndexs, node)) {
+      auto clean_workspace_indexes = AnfAlgo::GetNodeAttr<std::vector<size_t>>(node, kAttrAtomicWorkspaceIndexs);
+      for (auto workspace_index : clean_workspace_indexes) {
+        if (workspace_index >= launch_info.workspaces_.size()) {
+          MS_LOG(EXCEPTION) << "Invalid workspace_index:" << workspace_index << " except less than " << launch_info.workspaces_.size();
+        }
+        atomic_inputs.push_back(launch_info.workspaces_[workspace_index]);
+      }
+    }
+    // Launch Atomic Node
+    LaunchKernel(atomic_node, atomic_inputs, {}, {});
+  }
 }
 
 MS_REGISTER_DEVICE(kAscendDevice, AscendDeviceContext);

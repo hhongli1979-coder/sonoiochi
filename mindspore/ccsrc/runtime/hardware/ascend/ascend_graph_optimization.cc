@@ -56,6 +56,19 @@ void AscendGraphOptimization::OptimizeGraph(const KernelGraphPtr &graph) {
   MS_LOG(INFO) << "Status record: end optimize graph. graph id: " << graph->graph_id();
 }
 
+void AscendGraphOptimization::OptimizeSingleOpGraph(const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  opt::RunOpAscendBackendIRFusionOptimization(graph);
+  SelectKernel(graph);
+  opt::RunOpAscendBackendOptimization(graph);
+
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (!ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER)) {
+    opt::HideNopNode(graph.get());
+  }
+}
+
 void AscendGraphOptimization::OptimizeGraphWithoutDeviceInfo(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   HandleControlFlow(NOT_NULL(graph));
