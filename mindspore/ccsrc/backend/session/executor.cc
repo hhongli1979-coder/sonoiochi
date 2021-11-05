@@ -207,10 +207,7 @@ void Executor::WorkerLoop() {
       task = ready_tasks_.front();
       ready_tasks_.pop();
     }
-    MS_EXCEPTION_IF_NULL(task);
-    enum TaskType task_type = task->type_;
-    bool task_sync_flag = task->sync_run_;
-    if (task_type == kExit) {
+    if (task->type_ == kExit) {
       OnWorkerExit();
       return;
     }
@@ -231,9 +228,9 @@ void Executor::WorkerLoop() {
     }
     {
       std::lock_guard<std::mutex> lock(done_task_mutex_);
-      done_tasks_.emplace_back(std::move(task));
+      done_tasks_.emplace_back(task);
     }
-    if (task_type != kRunGraph || task_sync_flag) {
+    if (task->type_ != kRunGraph || task->sync_run_) {
       std::lock_guard<std::mutex> lock(task_mutex_);
       sync_run_task_finished_ = true;
       sync_cond_var_.notify_all();
