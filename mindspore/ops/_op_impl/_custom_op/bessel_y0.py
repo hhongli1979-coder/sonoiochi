@@ -114,7 +114,7 @@ def acos_compute(x):
     shape = x.shape
     dtype = x.dtype
     # Change dtype to float32
-    if (dtype == "float16" or dtype == "double") and \
+    if (dtype in ('float16', 'double')) and \
             api_check_support("te.lang.cce.vadd", "float32"):
         x = tbe.cast_to(x, "float32")
 
@@ -187,7 +187,7 @@ def asin_compute(x):
     shape = x.shape
     dtype = x.dtype
     # Change dtype to float32
-    if (dtype == "float16" or dtype == "double") and api_check_support("te.lang.cce.vadd", "float32"):
+    if (dtype in ('float16', 'double')) and api_check_support("te.lang.cce.vadd", "float32"):
         x = tbe.cast_to(x, "float32")
 
     # Sign mask
@@ -334,7 +334,7 @@ def bessel_y0_compute(x, y, kernel_name="bessel_y0"):
     dtype_input = x.dtype
 
     # chose the type of data in begin
-    if (dtype_input == "float16" or dtype_input == "double" or dtype_input == "float32") \
+    if (dtype in ('float16', 'double', 'float32')) \
             and api_check_support("te.lang.cce.vadd", "float32"):
         x = tbe.cast_to(x, "float32")
     else:
