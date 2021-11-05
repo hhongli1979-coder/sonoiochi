@@ -124,3 +124,15 @@ def get_bprop_ger(self):
         return dx, dy
 
     return bprop
+
+
+@bprop_getters.register(P.Eig)
+def get_bprop_eig(self):
+    """Grad definition for `Eig` operation."""
+    input_grad = G.EigGrad(eigenvectors = self.eigenvectors)
+
+    def bprop(x, out, dout):
+        dx = input_grad(dout, x, out)
+        return (dx,)
+
+    return bprop

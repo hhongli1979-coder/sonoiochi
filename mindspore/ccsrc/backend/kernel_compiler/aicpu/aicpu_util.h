@@ -65,8 +65,11 @@ constexpr auto kSearchSorted = "SearchSorted";
 constexpr auto kResizeBilinear = "ResizeBilinear";
 constexpr auto kResizeBilinearGrad = "ResizeBilinearGrad";
 constexpr auto kScatterElements = "ScatterElements";
+constexpr auto kEig = "Eig";
+constexpr auto kEigGrad = "EigGrad";
 const std::set<std::string> kCustAiCpuKernelOps{kIdentity,     kMaskedSelect,   kMaskedSelectGrad,   kDynamicStitch,
-                                                kSearchSorted, kResizeBilinear, kResizeBilinearGrad, kScatterElements};
+                                                kSearchSorted, kResizeBilinear, kResizeBilinearGrad, kScatterElements,
+                                                kEig,          kEigGrad};
 const std::set<std::string> kCacheKernelOps{kUpdateCache, kCacheSwapTable, kSubAndFilter,
                                             kPadAndShift, kDropout3D,      kDropout2D};
 const std::set<std::string> kDynamicInputOps{

@@ -2286,3 +2286,54 @@ class HShrinkGrad(Primitive):
         if lambd < 0.0:
             lambd = 0.0
             self.add_prim_attr('lambd', lambd)
+
+
+class EigGrad(Primitive):
+    """
+    Computes gradients for Eig operation.
+
+    Args:
+        eigenvectors (bool): the bool value which indicates whether Eig computes eigenvectors.
+            Default: False;
+
+    Inputs:
+        - **eigen_values_grad** (Tensor) - the gradients of eigenvalues of the Eig operator.
+          Currently the data type only support float64 and float32.
+        - **eigen_vectors_grad** (Tensor) - the gradients of eigenvectors of the Eig operator.
+          Currently the data type only support float64 and float32.
+        - **x** (Tensor) - the input tensor of the Eig operator.
+          Currently the data type only support float64 and float32.
+        - **eigen_values** (Tensor) - the output eigenvalues of the Eig operator.
+          Currently the data type only support float64 and float32.
+        - **eigen_vectors** (Tensor) - the output eigenvectors of the Eig operator.
+          Currently the data type only support float64 and float32.
+
+    Outputs:
+        backprops - Tensor, with the same shape and data type as `x`.
+
+    Rasise:
+        ValueError: If `eigenvectors` is not a bool.
+        ValueError: If `eigenvectors` is False.
+        ValueError: If shape of `x` is not square.
+        ValueError: If shape of `eigen_vectors_grad` is not the same as `x` with eigenvectors True.
+        ValueError: If shape of `eigen_vectors` is not the same as `x` with eigenvectors True.
+        ValueError: If shape of `eigen_values_grad` is not n×2 with eigenvectors True.
+        ValueError: If shape of `eigen_values` is not n×2 with eigenvectors True.
+        TypeError: If `x` is not a Tensor.
+        TypeError: If `eigen_vectors_grad` is not a Tensor.
+        TypeError: If `eigen_vectors` is not a Tensor.
+        TypeError: If `eigen_values_grad` is not a Tensor.
+        TypeError: If `eigen_values` is not a Tensor.
+        TypeError: If dtype of inputs are not the same.
+        TypeError: If dtype of inputs are neither float64 nor float32.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+    """
+
+    @prim_attr_register
+    def __init__(self, eigenvectors = False):
+        self.init_prim_io_names(inputs=['eigen_values_grad', 'eigen_vectors_grad', 'x',\
+         'eigen_values', 'eigen_vectors'], outputs=['grad_x'])
+        validator.check_value_type("eigenvectors", eigenvectors, [bool], self.name)
+        self.add_prim_attr('compute_v', eigenvectors)

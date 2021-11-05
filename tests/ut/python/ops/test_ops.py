@@ -1097,6 +1097,11 @@ test_case_math_ops = [
         'block': P.Sub(),
         'desc_inputs': [[3, 5], [2, 3, 3, 5]],
         'desc_bprop': [[2, 3, 3, 5]]}),
+    ('Cholesky', {
+        'block': P.Cholesky(),
+        'desc_inputs': [Tensor(np.array([[1, 0], [0, 1]]).astype(np.float32))],
+        'desc_bprop': [Tensor(np.array([[1, 0], [1, 0]]).astype(np.float32)),
+                       Tensor(np.array([[1, 0], [0, 1]]).astype(np.float32))]}),
     ('Add', {
         'block': P.Add(),
         'desc_inputs': [[3, 5], [2, 3, 3, 5]],

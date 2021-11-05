@@ -5568,3 +5568,62 @@ class Trunc(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize Trunc"""
+
+
+class Eig(Primitive):
+    """
+    Computes the eigenvalues and eigenvectors of a real square matrix.
+
+    Note:
+        Since eigenvalues and eigenvectors might be complex,
+        backward pass is supported only if eigenvalues and eigenvectors are all real valued.
+
+    Args:
+        eigenvectors (bool): True to compute both eigenvalues and eigenvectors;
+            otherwise, only eigenvalues will be computed. Default: False.
+    Inputs:
+        - **x** (Parameter) - the square matrix of shape `(n × n)`, with float32 or float64 data type,
+          for which the eigenvalues and eigenvectors will be computed.
+
+    Outputs:
+        - **eigen_values** (Tensor) - Shape `(n, 2)`. Each row is an eigenvalue of input, where the first
+          element is the real part and the second element is the imaginary part. The eigenvalues
+          are not necessarily ordered.
+        - **eigen_vectors** (Tensor) - If `eigenvectors` = `False`, it’s an empty tensor. Otherwise, this tensor
+          of shape `(n, n)` can be used to compute normalized (unit length) eigenvectors of corresponding
+          eigenvalues as follows:
+
+          If the corresponding `eigenvalues[j]` is a real number, column `eigenvectors[:, j]` is
+          the eigenvector corresponding to `eigenvalues[j]`.
+
+          If the corresponding `eigenvalues[j]` and `eigenvalues[j + 1]` form a complex conjugate pair,
+          then the true eigenvectors can be computed as true `eigenvector[j] = eigenvectors[:, j] + i × eigenvectors[:, j + 1]`
+          true `eigenvector[j + 1] = eigenvectors[:, j] − i × eigenvectors[:, j + 1]`.
+
+    Raises:
+        TypeError: If `eigenvectors` is not a bool.
+        TypeError: If dtype of `x` is not one of: float64, float32.
+        TypeError: If `x` is not a Tensor.
+        ValueError: If `x` is not a square.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> input_x = Tensor(np.array([[1.0, 0.0], [0.0, 2.0]]), mindspore.float32)
+        >>> eig = ops.Eig()
+        >>> u, v = eig(input_x, eigenvectors=True)
+        >>> print(u)
+        [[ 1. 0. ]
+         [ 2. 0. ]]
+        >>> print(v)
+        [[ 1. 0. ]
+         [ 0. 1. ]]
+    """
+
+    @prim_attr_register
+    def __init__(self, eigenvectors=False):
+        """Initialize Eig"""
+        self.init_prim_io_names(inputs=['x'], outputs=['eigen_values', 'eigen_vectors'])
+        validator.check_value_type('eigenvectors', eigenvectors, [bool], self.name)
+        self.add_prim_attr('compute_v', eigenvectors)
