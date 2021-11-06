@@ -117,7 +117,11 @@ bool MsContext::set_backend_policy(const std::string &policy) {
     return false;
   }
   backend_policy_ = policy_map_[policy];
-  MS_LOG(INFO) << "ms set context backend policy:" << policy;
+  static int printed = 0;
+  if (printed == 0) {
+    MS_LOG(INFO) << "Status record: system init, ms set context backend policy:" << policy;
+    printed = 1;
+  }
   return true;
 }
 

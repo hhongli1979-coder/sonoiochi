@@ -345,6 +345,7 @@ bool ParseAction(const ResourcePtr &res) {
     MS_LOG(EXCEPTION) << "Parse error";
   }
 
+  MS_LOG(INFO) << "Status record: start front compile: parse action";
   py::object input = res->source_input();
   parse::Parser::InitParserEnvironment(input);
   py::module path = py::module::import("os.path");
@@ -556,7 +557,8 @@ bool AbstractSpecializeAction(const ResourcePtr &res) {
   }
 
   UpdateFuncGraphParameter(new_fg);
-  MS_LOG(DEBUG) << "End graph: " << new_fg->ToString() << ", return: " << new_fg->get_return()->DebugString(true);
+  MS_LOG(INFO) << "Status record: end abstract specialize, graph: " << new_fg->ToString()
+               << ", return: " << new_fg->get_return()->DebugString(true);
   return true;
 }
 
@@ -948,7 +950,10 @@ bool RemoveValueNodeDuplicationsAction(const ResourcePtr &res) {
 }
 
 bool PipelineSplitAction(const ResourcePtr &res) { return PipelineSplitPass(res); }
-bool ValidateAction(const ResourcePtr &res) { return ValidatePass(res); }
+bool ValidateAction(const ResourcePtr &res) {
+  MS_LOG(INFO) << "Status record: end front compile: validate action";
+  return ValidatePass(res);
+}
 
 bool SetMindIRGraphAction(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res);
