@@ -103,10 +103,10 @@ def get_bprop_erfinv(self):
 @bprop_getters.register(P.BesselK0)
 def get_bprop_bessel_k0(self):
     """Generate bprop for BesselK0"""
-    bessel_k1 = P.Besselk1()
+    bessel_k1 = P.BesselK1()
 
     def bprop(x, out, dout):
-        dx = dout * bessel_k1(x)
+        dx = -dout * bessel_k1(x)
         return (dx,)
     return bprop
 

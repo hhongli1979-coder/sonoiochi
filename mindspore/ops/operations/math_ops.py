@@ -5022,7 +5022,7 @@ class BesselK0(Primitive):
         >>> x = Tensor(np.array([0.24, 0.83, 0.31, 0.09]), mindspore.float32)
         >>> output = bessel_k0(x)
         >>> print(output)
-        [0.09507662 0.19699717 0.11505538 0.04116856]#待定
+        [1.579826  0.5402144 1.3424659 2.5310173]
     """
 
     @prim_attr_register
@@ -5054,7 +5054,7 @@ class BesselK1(Primitive):
         >>> x = Tensor(np.array([0.24, 0.83, 0.31, 0.09]), mindspore.float32)
         >>> output = bessel_k1(x)
         >>> print(output)
-        [0.09507662 0.19699717 0.11505538 0.04116856]#待定
+        [3.9190812  0.8143549  2.9440577 10.974864]
     """
 
     @prim_attr_register
