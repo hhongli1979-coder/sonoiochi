@@ -1,0 +1,87 @@
+/**
+ * Copyright 2021 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_DEBUGINFO_H
+#define MINDSPORE_LITE_TOOLS_CONVERTER_DEBUGINFO_H
+
+#include <string>
+#include <vector>
+#include <cstdio>
+#include "nnacl/op_base.h"
+#include "tools/common/statistic_utils.h"
+#include "src/tensor.h"
+
+namespace mindspore::lite {
+enum InOutFlag { INPUT, OUTPUT };
+enum QuantDataType { ORIGIN, DEQUANT };
+
+struct QuantDebugInfo {
+  std::string node_name;
+  std::string node_type;
+  std::string tensor_name;
+  InOutFlag in_out_flag;
+  QuantDataType quant_data_type;
+  float min{0};
+  float quartile1{0};
+  float median{0};
+  float quartile3{0};
+  float max{0};
+  float mean{0};
+  float var{0};
+  float sparsity{0};
+  float clip{0};
+  float cos_similarity{0};
+};
+
+class DebugInfoManager {
+ public:
+  int InsertDebugInfo(const mindspore::CallBackParam &call_back_param, OpParameter *op_parameter,
+                      bool is_input, int tensor_index, mindspore::lite::Tensor *origin_tensor,
+                      mindspore::lite::Tensor *compared_tensor);
+
+  void PrintInfo();
+
+  int SaveInfo(const std::string &file_path);
+
+ private:
+  std::string ParseQuantDataTypeToString(QuantDataType quant_data_type);
+
+  std::string ParseInOutTensorToString(InOutFlag in_out_flag);
+
+  void PrintInfo(const QuantDebugInfo &info);
+
+  void SaveInfo(std::ofstream &out_file, const QuantDebugInfo &info);
+
+  template <typename T>
+  void GetStatByTensor(const std::vector<T> &tensor_data, QuantDebugInfo *infos) {
+    MS_ASSERT(infos != nullptr);
+    infos->min = mindposre::lite::Quantile(tensor_data, 0.0f);
+    infos->quartile1 = mindposre::lite::Quantile(tensor_data, 0.25f);
+    infos->median = mindposre::lite::Quantile(tensor_data, 0.5f);
+    infos->quartile3 = mindposre::lite::Quantile(tensor_data, 0.75f);
+    infos->max = mindposre::lite::Quantile(tensor_data, 1.0f);
+    infos->mean = mindposre::lite::GetMeanValue(tensor_data);
+    infos->var = mindposre::lite::GetVarValue(tensor_data);
+    infos->sparsity = mindposre::lite::GetSparsity(tensor_data);
+  }
+
+ private:
+  std::vector<QuantDebugInfo> origin_info_;
+  std::vector<QuantDebugInfo> compared_info_;
+};
+}  // namespace mindspore::lite
+
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_DEBUGINFO_H
