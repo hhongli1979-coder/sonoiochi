@@ -43,6 +43,7 @@ int SubGraphKernel::Prepare() {
       return ret;
     }
   }
+
   return RET_OK;
 }
 
