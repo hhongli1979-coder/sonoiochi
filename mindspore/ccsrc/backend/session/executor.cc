@@ -461,6 +461,7 @@ void Executor::RunOp(const SessionPtr &session, OpRunInfo *op_run_info, const Gr
       }
     }
     RunTask(task, true, true);
+    MS_LOG(WARNING) << "11-1 RunOp output: " << task->outputs_.ToString();
     *outputs = task->outputs_;
   }
 }
