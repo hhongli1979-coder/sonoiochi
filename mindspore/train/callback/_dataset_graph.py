@@ -100,6 +100,10 @@ class DatasetGraph:
             operation (dict): Enhancement operation.
             message (Operation): Enhancement operation proto message.
         """
+        if operation is None:
+            logger.warning("Summary cannot collect the operation for dataset graph as the operation is none."
+                           "it may due to the custom operation cannot be pickled.")
+            return
         for key, value in operation.items():
             if isinstance(value, (list, tuple)):
                 if all(isinstance(ele, int) for ele in value):
