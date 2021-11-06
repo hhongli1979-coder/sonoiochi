@@ -118,7 +118,7 @@ def get_bprop_bessel_k1e(self):
     bessel_k0e = P.BesselK0e()
 
     def bprop(x, out, dout):
-        dout_dx = out * (1. - reciprocal(x) - bessel_k0e(x))
+        dout_dx = out * (1. - reciprocal(x)) - bessel_k0e(x)
         dx = dout * dout_dx
         return (dx,)
     return bprop
