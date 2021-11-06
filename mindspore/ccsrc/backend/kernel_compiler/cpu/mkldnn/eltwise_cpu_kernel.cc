@@ -75,9 +75,22 @@ bool EltWiseCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs, con
                               const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOutputsNum, kernel_name_);
+  size_t size = inputs[0]->size / sizeof(float);
+  auto *inp = reinterpret_cast<float*>(inputs[0]->addr);
+  std::vector<float> inp_vec;
+  for (size_t i = 0; i < size; i++) {
+    inp_vec.emplace_back(inp[i]);
+  }
+  MS_LOG(WARNING) << "Abs input: " << inp_vec;
   SetArgumentHandle(DNNL_ARG_SRC, inputs[0]->addr);
   SetArgumentHandle(DNNL_ARG_DST, outputs[0]->addr);
   ExecutePrimitive();
+  auto *outp = reinterpret_cast<float*>(outputs[0]->addr);
+  std::vector<float> outp_vec;
+  for (size_t i = 0; i < size; i++) {
+    outp_vec.emplace_back(outp[i]);
+  }
+  MS_LOG(WARNING) << "Abs output: " << outp_vec;
   return true;
 }
 }  // namespace kernel
