@@ -29,7 +29,7 @@ constexpr auto kNameGatherNd = "GatherNd";
 class MS_CORE_API GatherNd : public PrimitiveC {
  public:
   /// \brief Constructor.
-  GatherNd() : PrimitiveC(kNameGatherNd) { InitIOName({"input_x", "indices"}, {"y"}); }
+  GatherNd() : PrimitiveC(kNameGatherNd) { InitIOName({"x1", "x2"}, {"y"}); }
   /// \brief Destructor.
   ~GatherNd() = default;
   MS_DECLARE_PARENT(GatherNd, PrimitiveC);

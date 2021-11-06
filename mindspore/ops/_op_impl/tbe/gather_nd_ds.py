@@ -16,7 +16,7 @@
 """GatherNd op"""
 from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
 
-gather_nd_op_info = TBERegOp("GatherNd") \
+_gather_nd_ds_op_info = TBERegOp("GatherNd") \
     .fusion_type("OPAQUE") \
     .async_flag(False) \
     .binfile_name("gather_nd.so") \

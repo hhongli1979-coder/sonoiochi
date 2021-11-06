@@ -22,6 +22,7 @@
 #include "ops/gather_nd.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -56,8 +57,8 @@ TypePtr GatherNdInferType(const std::vector<AbstractBasePtr> &input_args) {
   }
   std::map<std::string, TypePtr> types;
   (void)types.emplace("x1", input_args[kInputIndex0]->BuildType());
-  (void)types.emplace("x2", input_args[kInputIndex1]->BuildType());
-  return CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types, "GatherNd");
+  (void)types.emplace("x2", input_args[kInputIndex0]->BuildType());
+  return CheckAndConvertUtils::CheckTensorTypeSame(types, all_types, "GatherNd");
 }
 }  // namespace
 AbstractBasePtr GatherNdInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -71,6 +72,6 @@ AbstractBasePtr GatherNdInfer(const abstract::AnalysisEnginePtr &, const Primiti
   auto infer_shape = GatherNdInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
-REGISTER_PRIMITIVE_EVAL_IMPL(GatherNd, prim::kGatherNd, GatherNdInfer, nullptr, true);
+REGISTER_PRIMITIVE_EVAL_IMPL(GatherNd, prim::kPrimGatherNd, GatherNdInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
