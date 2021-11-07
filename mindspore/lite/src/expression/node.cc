@@ -37,6 +37,11 @@ std::vector<EXPR *> Node::construct(const std::vector<EXPR *> &inputs) {
   return {v};
 }
 
+std::vector<EXPR*> Node::construct(const std::initializer_list<EXPR *> &inputs) {
+  std::vector<EXPR *> v = inputs;
+  return construct(v);
+}
+
 size_t Node::Load(std::string file_name, size_t offset) {
   size_t of = offset;
   std::ifstream s;

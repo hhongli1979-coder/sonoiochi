@@ -46,8 +46,8 @@ void ExportConv::MakeEntry(EXPR *expr) {
   ConvM *conv = static_cast<ConvM *>(expr->node_);
   std::vector<uint32_t> input_idx;
   // create node input
-  int input_id = common_->input_list_[expr->id()].front();
-  uint32_t tensor_id = common_->output_tensors_[input_id];
+  int input_id = common_->GetInput(expr->id(),0);
+  uint32_t tensor_id = common_->GetOutput(input_id);
   input_idx.push_back(tensor_id);
   // create weight tensor
   auto id = common_->meta_graph_->allTensors.size();
@@ -66,13 +66,12 @@ void ExportConv::MakeEntry(EXPR *expr) {
   NodeInferShpae(*cnode, inputs, &outputs);
   // create out tensor
   auto odims = outputs[0]->shape();
-  std::vector<uint8_t> dummy_data;
   auto otensor =
-    CreateTensor(std::to_string(id + 1), mindspore::lite::NodeType_CNode, kNumberTypeFloat32, odims, dummy_data);
+    CreateTensor(std::to_string(id + 1), mindspore::lite::NodeType_CNode, kNumberTypeFloat32, odims);
   // push all tensors
   common_->meta_graph_->allTensors.emplace_back(std::move(wtensor));
+  common_->UpdateOutput(expr->id());
   common_->meta_graph_->allTensors.emplace_back(std::move(otensor));
-  common_->output_tensors_[expr->id()] = common_->meta_graph_->allTensors.size() - 1;
   // add node
   common_->meta_graph_->nodes.emplace_back(std::move(cnode));
 }

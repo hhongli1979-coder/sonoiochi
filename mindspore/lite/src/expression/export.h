@@ -33,24 +33,38 @@ namespace mindspore {
 
 class CommonData {
  public:
+  explicit CommonData(int n) {
+    input_list_.resize(n);
+    output_tensors_.resize(n,0);
+    vertex_.resize(n,nullptr);
+  }
   ~CommonData() {
     if (meta_graph_ != nullptr) {
       delete meta_graph_;
       meta_graph_ = nullptr;
     }
   }
+  int GetInput(int id, int num) {
+    return input_list_.at(id).at(num);
+  }  
+  void UpdateInput(int id, int num) {
+    input_list_[id].push_back(num);
+  }
+  void UpdateOutput(int id) {
+     output_tensors_[id] = meta_graph_->allTensors.size();
+  }
+  int GetOutput(int id) { return output_tensors_[id];} 
   std::vector<EXPR *> vertex_;  // inputs for specific node_id
   mindspore::schema::MetaGraphT *meta_graph_ = nullptr;
-  std::vector<std::vector<int>> input_list_;
+  private:
   std::vector<int> output_tensors_;
+  std::vector<std::vector<int>> input_list_;  // input per node (expr)
 };
 
 class Export {
  public:
   Export() {
-    common_ = new CommonData;
-    common_->input_list_.reserve(EXPR::ItemCount());
-    common_->output_tensors_.reserve(EXPR::ItemCount());
+    common_ = new CommonData(EXPR::ItemCount());
   }
   void MakeMs(std::vector<EXPR *> outs);
   CommonData *common() { return common_; }
@@ -71,8 +85,7 @@ class Export {
     return std::unique_ptr<mindspore::schema::CNodeT>();
   }
   std::unique_ptr<mindspore::schema::TensorT> CreateTensor(std::string name, int type, int data_type,
-                                                           const std::vector<int32_t> dims, std::vector<uint8_t> data);
-  mindspore::lite::Tensor *TensorT2Tensor(mindspore::schema::TensorT *src);
+                                                           const std::vector<int32_t> dims, std::vector<uint8_t> &&data={});
   mindspore::lite::Tensor *ConvertTensor(const schema::TensorT &src_tensor);
  private:
   TGraph *graph_;

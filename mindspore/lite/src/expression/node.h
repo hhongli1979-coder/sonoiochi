@@ -47,6 +47,7 @@ class Node {
   void set_primitive(int primitive) { primitive_ = primitive; }
   int primitive() { return primitive_; }
   virtual std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs);
+  std::vector<EXPR*> construct(const std::initializer_list<EXPR *> &inputs);
   std::string name() { return name_; }
   void set_name(std::string name) { name_ = name; }
   std::vector<Node *> ops_;

@@ -25,7 +25,7 @@ namespace lite {
 class InputM : public Node {
  public:
   InputM(std::vector<int> dims) : dims_(dims) {}
-
+  std::vector<int> dims() {return dims_;}
  private:
   std::vector<int> dims_;
 };

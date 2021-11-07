@@ -16,6 +16,7 @@
 
 #include "src/expression/export.h"
 #include "src/expression/exportConv.h"
+#include "src/expression/exportInput.h"
 #include "src/expression/topological.h"
 #include "src/expression/ops.h"
 #include "src/common/utils.h"
@@ -38,7 +39,6 @@ Export::~Export() {
 std::vector<int> Export::Sort(std::vector<EXPR *> vec) {
   int max = EXPR::ItemCount();
   graph_ = new TGraph(max);
-  common_->vertex_.reserve(max);
   for (auto expr : vec) {
     common_->vertex_[expr->id()] = expr;
     expr->Travers([&](EXPR *e, EXPR *itr) {
@@ -86,7 +86,7 @@ mindspore::lite::Tensor *Export::ConvertTensor(const schema::TensorT &src_tensor
 
 std::unique_ptr<mindspore::schema::TensorT> Export::CreateTensor(std::string name, int type, int data_type,
                                                                  const std::vector<int32_t> dims,
-                                                                 std::vector<uint8_t> data) {
+                                                                 std::vector<uint8_t> &&data) {
   auto tensorT = std::make_unique<mindspore::schema::TensorT>();
   tensorT->nodeType = type;
   tensorT->dims = dims;
@@ -109,11 +109,14 @@ void Export::MakeMs(std::vector<EXPR *> outs) {
     auto e = common_->vertex_[idx];
     std::cout << e->id() << " " << e->name() << std::endl;
     for (auto i : graph_->GetOutputs(idx)) {
-      common_->input_list_[i].push_back(idx);
+      common_->UpdateInput(i,idx);
     }
     switch (e->node_->primitive()) {
-      case OP_INPUT:
+      case OP_INPUT:{
+        ExportInput exin(this);
+        exin.MakeEntry(e);
         break;
+      }
       case OP_CONV: {
         ExportConv exconv(this);
         exconv.MakeEntry(e);
