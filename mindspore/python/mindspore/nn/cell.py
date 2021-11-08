@@ -1420,6 +1420,13 @@ class Cell(Cell_):
         self.add_flags_recursive(training=mode)
         return self
 
+    def get_construct_input_num(self):
+        """
+        Get the input number of construct.
+        """
+        self._get_construct_inputs_number_and_name()
+        return self._construct_inputs_num
+
     def set_broadcast_flag(self, mode=True):
         """
         Set parameter broadcast mode for this cell.
