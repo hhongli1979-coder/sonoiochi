@@ -3,6 +3,7 @@ import numpy as np
 import pandas
 
 from .partition import Partition
+from .partition_operators import mask, groupby_count
 
 def map(partitions, map_func):
     output_partitions = np.ndarray(partitions.shape, dtype=object)
@@ -29,14 +30,14 @@ def reduce(partitions, reduce_func):
 
 def repartition(partitions, output_shape):
     input_shape = partitions.shape
-    
+
     def slice_task(df, i, j, part_row_size, part_col_size, p, q):
         return Partition(
                     df.iloc[i : i + part_row_size, j : j + part_col_size].copy(),
-                    (p, q), 
+                    (p, q),
                     part_row_size,
                     part_col_size)
-    
+
     if input_shape == (1,1):
         df = partitions[0,0].get()
         part_row_size = max(1, round(len(df) / output_shape[0]))
@@ -47,12 +48,12 @@ def repartition(partitions, output_shape):
             for i, p in zip(range(0, len(df), part_row_size), range(output_shape[0])):
                 for j, q in zip(range(0, len(df.columns), part_col_size), range(output_shape[1])):
                     future_parts[executor.submit(slice_task, df, i, j, part_row_size, part_col_size, p, q)] = (p,q)
-            
+
             for future in concurrent.futures.as_completed(future_parts):
                 input_coord = future_parts[future]
                 output_part = future.result()
                 output_partitions[output_part.coord] = output_part
-        
+
         return output_partitions
     else:
         print('Repartition not supported')

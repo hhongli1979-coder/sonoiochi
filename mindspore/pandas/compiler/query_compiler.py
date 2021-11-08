@@ -1,3 +1,4 @@
+import numpy as np
 import mindspore.pandas as mpd
 from mindspore.pandas.compiler.function_factory import FunctionFactory as ff
 from mindspore.pandas.backend.base_io import BaseIO
@@ -15,8 +16,32 @@ class QueryCompiler:
         frame = input_dataframe.backend_frame.map_reduce(map_func, reduce_func)
         return mpd.Series(backend_frame=frame)
 
-
     @classmethod
     def from_numpy(cls, input_array):
         frame = BaseIO.from_numpy(input_array)
+
+    @classmethod
+    def drop(cls, input_dataframe, index=None, columns=None):
+        if index is not None:
+            index_numeric_indices = np.sort(input_dataframe._index.get_indexer_for(input_dataframe._index[~input_dataframe._index.isin(index)].unique()))
+        else:
+            index_numeric_indices = np.sort(input_dataframe._index.get_indexer_for(input_dataframe._index))
+        if columns is not None:
+            columns_numeric_indices = np.sort(input_dataframe._columns.get_indexer_for(input_dataframe._columns[~input_dataframe._columns.isin(columns)].unique()))
+        else:
+            columns_numeric_indices = np.sort(input_dataframe._columns.get_indexer_for(input_dataframe._columns))
+        frame = input_dataframe._backend_frame.mask(rows_index=index_numeric_indices, columns_index=columns_numeric_indices)
+        return mpd.DataFrame(frame)
+
+    @classmethod
+    def groupby_count(cls, input_dataframe, masked_dataframe, axis, by):
+        """
+        input_dataframe: DataFrameGroupBy type
+        """
+        map_func = ff.gb_count()
+        reduce_func = ff.gb_sum()
+        if masked_dataframe is not None:
+            frame = masked_dataframe.groupby_reduce(axis, by, map_func, reduce_func)
+        else:
+            frame = input_dataframe.backend_frame.groupby_reduce(axis, by, map_func, reduce_func)
         return mpd.DataFrame(backend_frame=frame)

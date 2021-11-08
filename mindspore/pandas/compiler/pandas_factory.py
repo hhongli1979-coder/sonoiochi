@@ -30,3 +30,19 @@ class ReduceMean:
           sum_val = sum_val.sum(axis=self.axis)
           count_val = count_val.sum(axis=self.axis)
         return sum_val/count_val
+
+
+class GroupbyCount:
+    def __init__(self, **kwargs):
+        self.axis = kwargs["axis"]
+
+    def __call__(self, df):
+        return pandas.DataFrame(df.groupby(by).count())
+
+
+class GroupbySum:
+    def __init__(self, **kwargs):
+        self.axis = kwargs["axis"]
+
+    def __call__(self, df):
+        return pandas.DataFrame(df.groupby(df.index).sum())

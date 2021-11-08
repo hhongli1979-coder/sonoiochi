@@ -1,6 +1,8 @@
 import pandas
+from pandas._libs.lib import no_default
 from mindspore.pandas.backend.base_frame import BaseFrame
 from mindspore.pandas.compiler.query_compiler import QueryCompiler as qc
+
 
 class DataFrame(object):
     def __init__(self, backend_frame=None):
@@ -8,18 +10,29 @@ class DataFrame(object):
             self.backend_frame = BaseFrame.create()
         else:
             self.backend_frame = backend_frame
-    
+
+    @property
+    def index(self):
+        return self.backend_frame.index
+
+    @property
+    def columns(self):
+        return self.backend_frame.columns
+
     def mean(self):
         output_dataframe = qc.mean(self)
         return output_dataframe
-    
+
     def __repr__(self):
         #print partitions for debugging
         for row_parts in self.backend_frame.partitions:
             for part in row_parts:
+                print("partition data type: ", type(part.data))
                 print('coord = ', part.coord)
                 print(part.data)
                 print('frame type = ', type(part.data))
+                print("index = ", part.index)
+                print("columns = ", part.columns)
         return self.backend_frame.to_pandas().__repr__()
 
     def apply(self, func, axis=0, raw=False, result_type=None, args=(), **kwargs):
@@ -49,3 +62,49 @@ class DataFrame(object):
 
     def __array_wrap__(self, result, context=None):
         return qc.from_numpy(result)
+
+    def groupby(
+        self,
+        by=None,
+        axis=0,
+        level=None,
+        as_index=True,
+        sort=True,
+        group_keys=True,
+        squeeze: bool = no_default,
+        observed=False,
+        dropna=True,
+    ):
+        from .groupby import DataFrameGroupBy
+
+        if squeeze is not no_default:
+            warnings.warn(
+                (
+                    "The `squeeze` parameter is deprecated and "
+                    "will be removed in a future version."
+                ),
+                FutureWarning,
+                stacklevel=2,
+            )
+        else:
+            squeeze = False
+
+        if level is None and by is None:
+            raise TypeError("You have to supply one of 'by' and 'level'")
+        #TODO: use _get_axis_number(axis)
+        axis = 0
+
+        # error: Argument "squeeze" to "DataFrameGroupBy" has incompatible type
+        # "Union[bool, NoDefault]"; expected "bool"
+        return DataFrameGroupBy(
+            obj=self,
+            by=by,
+            axis=axis,
+            level=level,
+            as_index=as_index,
+            sort=sort,
+            group_keys=group_keys,
+            squeeze=squeeze,
+            observed=observed,
+            dropna=dropna,
+        )
