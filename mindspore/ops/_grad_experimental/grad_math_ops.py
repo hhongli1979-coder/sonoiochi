@@ -124,3 +124,18 @@ def get_bprop_ger(self):
         return dx, dy
 
     return bprop
+
+@bprop_getters.register(P.Addcdiv)
+def get_bprop_addcdiv(self):
+    """Grad definition for `Addcdiv` operation."""
+    # out = input_data + value * input_x / input_y
+    mul_op = P.Mul()
+    div_op = P.Div()
+    def bprop(input_data, input_x, input_y, value, out, dout):
+        d_data = dout
+        dx = mul_op(dout, div_op(value, input_y))
+        dy = mul_op(dout, mul_op(-1, mul_op(value, div_op(input_x, mul_op(input_y, input_y)))))
+        d_value = mul_op(dout, div_op(input_x, input_y))
+        return d_data, dx, dy, d_value
+
+    return bprop
