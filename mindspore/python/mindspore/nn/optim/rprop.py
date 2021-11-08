@@ -16,8 +16,6 @@
 from mindspore import ops
 from mindspore.ops import functional as F, operations as P
 import mindspore.common.dtype as mstype
-from mindspore.common.tensor import Tensor
-from mindspore.common.parameter import Parameter
 from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
 from .optimizer import Optimizer
@@ -167,7 +165,6 @@ class Rprop(Optimizer):
         self.step_size_min, self.step_size_max = step_sizes
         self.prev = self.parameters.clone(prefix="prev", init='zeros')
         self.step_size = self.parameters.clone(prefix="step_size", init='zeros')
-        self.step = Parameter(Tensor(0., dtype=mstype.float32), name='step')
 
         self.fill = P.Fill()
         self.sign = P.Sign()
@@ -188,7 +185,7 @@ class Rprop(Optimizer):
                                                                    self.prev, self.step_size)):
             lr = lrs[index] if self.is_group_lr else lrs
 
-            if self.step == 0.:
+            if self.global_step == 0:
                 step_size_fp32 = self.ones_like(step_size) * lr
             else:
                 step_size_fp32 = self.cast(step_size, mstype.float32)
@@ -210,7 +207,6 @@ class Rprop(Optimizer):
             self.assign(param, self.cast(next_param, param.dtype))
             self.assign(prev, self.cast(gradient_update, prev.dtype))
             self.assign(step_size, self.cast(step_size_fp32, step_size.dtype))
-
-        success = F.depend(success, self.assignadd(self.step, 1.))
+        success = F.depend(success, self.update_global_step())
 
         return success
