@@ -133,18 +133,18 @@ class Optimizer(Cell):
         if not all(isinstance(x, Parameter) for x in parameters) and not all(isinstance(x, dict) for x in parameters):
             raise TypeError("All elements of the optimizer parameters must be of type `Parameter` or `dict`.")
 
-        if isinstance(loss_scale, int):
-            loss_scale = float(loss_scale)
+        loss_scale = float(loss_scale)
         validator.check_value_type("loss_scale", loss_scale, [float], self.cls_name)
         validator.check_positive_float(loss_scale, "loss_scale", self.cls_name)
         self.loss_scale = loss_scale
 
-        weight_decay = self._preprocess_weight_decay(weight_decay)
+        weight_decay_cell = self._preprocess_weight_decay(weight_decay)
         self.grad_centralization = False
 
         self._unique = True
         self._target = context.get_context("device_target")
         self.dynamic_lr = False
+        self.dynamic_weight_decay = False
         self.assignadd = None
         self.global_step = None
         self.is_group = False
@@ -160,7 +160,7 @@ class Optimizer(Cell):
             self._init_group_params(parameters, learning_rate, weight_decay, self.grad_centralization)
 
         # The final value of dynamic_lr can be determined after the process of parse_single_lr and init_group_params
-        if self.dynamic_lr:
+        if self.dynamic_lr or self.dynamic_weight_decay:
             self.assignadd = P.AssignAdd()
             self.global_step = Parameter(initializer(0, [1], mindspore.int32), name='global_step')
 
@@ -172,19 +172,17 @@ class Optimizer(Cell):
 
         if self.is_group:
             self.parameters = ParameterTuple(self.group_params)
-            self.weight_decay = tuple(self.group_weight_decay)
-            self.weight_decay_tensor_tuple = tuple(Tensor(x, mstype.float32) for x in self.group_weight_decay)
-            decay_filter = lambda x: x > 0
-            self.decay_flags = tuple(decay_filter(x) for x in self.weight_decay)
+            self.weight_decay_funcs = tuple(self.group_weight_decay)
+            decay_filter = lambda x: isinstance(x.weight_decay, Cell) or x.weight_decay > 0
+            self.decay_flags = tuple(decay_filter(x) for x in self.weight_decay_funcs)
             self.exec_weight_decay = any(self.decay_flags)
             self.grad_centralization_flags = tuple(self.group_grad_centralization)
         else:
             self.parameters = ParameterTuple(parameters)
-            self.weight_decay = weight_decay * loss_scale
-            self.weight_decay_tensor = Tensor(self.weight_decay, mstype.float32)
+            self.weight_decay_funcs = weight_decay_cell
             decay_filter = lambda x: 'beta' not in x.name and 'gamma' not in x.name
             self.decay_flags = tuple(decay_filter(x) for x in self.parameters)
-            self.exec_weight_decay = self.weight_decay > 0
+            self.exec_weight_decay = self.weight_decay_funcs.weight_decay > 0
         # when a parameter has been unique, there is no need do another unique in optimizer.
         for param in self.parameters:
             if param.unique:
@@ -301,11 +299,11 @@ class Optimizer(Cell):
         if self.exec_weight_decay:
             params = self.parameters
             if self.is_group:
-                gradients = self.map_(F.partial(_apply_decay), self.weight_decay_tensor_tuple, self.decay_flags,
-                                      params, gradients)
+                gradients = self.map_(F.partial(_apply_decay, self.global_step), self.weight_decay_funcs,
+                                      self.decay_flags, params, gradients)
             else:
-                gradients = self.map_(F.partial(_apply_decay, self.weight_decay_tensor), self.decay_flags,
-                                      params, gradients)
+                gradients = self.map_(F.partial(_apply_decay, self.global_step, self.weight_decay_funcs),
+                                      self.decay_flags, params, gradients)
 
         return gradients
 
@@ -356,12 +354,17 @@ class Optimizer(Cell):
         return gradients
 
     def _preprocess_weight_decay(self, weight_decay):
-        """Check weight decay, and convert int to float."""
+        """preprocess weight decay"""
+        is_dynamic = False
         if isinstance(weight_decay, (float, int)):
             weight_decay = float(weight_decay)
             validator.check_non_negative_float(weight_decay, "weight_decay", self.cls_name)
-            return weight_decay
-        raise TypeError("Weight decay should be int or float.")
+        elif isinstance(weight_decay, Cell):
+            is_dynamic = True
+            self.dynamic_weight_decay = True
+        else:
+            raise TypeError("Weight decay should be int, float or Cell.")
+        return _WrappedWeightDecay(weight_decay, self.loss_scale, is_dynamic)
 
     def _preprocess_grad_centralization(self, grad_centralization):
         if not isinstance(grad_centralization, bool):
@@ -489,10 +492,9 @@ class Optimizer(Cell):
                 lr = default_lr
 
             if 'weight_decay' in group_param.keys():
-                cur_weight_decay = self._preprocess_weight_decay(group_param['weight_decay'])
-                weight_decay_ = cur_weight_decay * self.loss_scale
+                weight_decay_ = self._preprocess_weight_decay(group_param['weight_decay'])
             else:
-                weight_decay_ = weight_decay * self.loss_scale
+                weight_decay_ = self._preprocess_weight_decay(weight_decay)
 
             if 'grad_centralization' in group_param.keys():
                 self.grad_centralization = self._preprocess_grad_centralization(group_param['grad_centralization'])
@@ -565,6 +567,7 @@ class Optimizer(Cell):
             else:
                 lr = self.learning_rate(self.global_step)
 
+        if self.dynamic_lr or self.dynamic_weight_decay:
             self.assignadd(self.global_step, self.global_step_increase_tensor)
         return lr
 
@@ -680,24 +683,24 @@ _apply_decay = C.MultitypeFuncGraph("apply_decay")
 _apply_grad_centralization = C.MultitypeFuncGraph("apply_grad_centralization")
 
 
-@_apply_decay.register("Tensor", "Bool", "Tensor", "RowTensor")
-def _tensor_apply_decay_with_sparse(weight_decay, if_apply, weight, gradient):
+@_apply_decay.register("Tensor", "Function", "Bool", "Tensor", "RowTensor")
+def _tensor_apply_decay_with_sparse(global_step, weight_decay, if_apply, weight, gradient):
     """Get grad with weight_decay."""
     if if_apply:
         indices = gradient.indices
-        values = op_add((op_gather(weight, indices, 0) * F.cast(weight_decay, F.dtype(weight)), gradient.values))
+        values = op_add((op_gather(weight, indices, 0) * F.cast(weight_decay(global_step),
+                                                                F.dtype(weight)), gradient.values))
         shape = gradient.dense_shape
         return RowTensor(indices, values, shape)
     return gradient
 
 
-@_apply_decay.register("Tensor", "Bool", "Tensor", "Tensor")
-def _tensor_apply_decay(weight_decay, if_apply, weight, gradient):
+@_apply_decay.register("Tensor", "Function", "Bool", "Tensor", "Tensor")
+def _tensor_apply_decay(global_step, weight_decay, if_apply, weight, gradient):
     """Get grad with weight_decay."""
     if if_apply:
-        return op_add((op_mul(weight, F.cast(weight_decay, F.dtype(weight))), gradient))
+        return op_add((op_mul(weight, F.cast(weight_decay(global_step), F.dtype(weight))), gradient))
     return gradient
-
 
 @_apply_grad_centralization.register("Bool", "RowTensor")
 def _tensor_apply_grad_centralization_with_sparse(if_apply, gradient):
@@ -802,3 +805,17 @@ class _IteratorLearningRate(LearningRateSchedule):
 
     def construct(self, global_step):
         return self.gather(self.learning_rate, global_step, 0)
+
+
+class _WrappedWeightDecay(Cell):
+    """Inner api, a combination of dynamic or non-dynamic weight decay"""
+    def __init__(self, weight_decay, loss_scale, is_dynamic):
+        super(_WrappedWeightDecay, self).__init__()
+        self.is_dynamic = is_dynamic
+        self.weight_decay = weight_decay
+        self.loss_scale = Tensor(loss_scale, mstype.float32)
+
+    def construct(self, global_step):
+        if self.is_dynamic:
+            return self.weight_decay(global_step) * self.loss_scale
+        return self.weight_decay * self.loss_scale

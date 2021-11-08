@@ -58,21 +58,10 @@ def _approx_sq_grad(exp_avg_sq_row, exp_avg_sq_col):
     c_factor = 1.0 / P.Sqrt()(exp_avg_sq_col)
     return P.Mul()(r_factor, c_factor)
 
-
-_adam_opt = C.MultitypeFuncGraph("adam_opt")
-
-
-@_adam_opt.register("Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Bool", "Bool",
-                    "Bool", "Bool", "Bool", "Bool", "Bool", "Tensor", "Tensor", "Tensor",
-                    "Tensor", "Tensor", "Tensor", "Tensor", "Tensor")
-def _run_opt_with_one_number(eps, clip_threshold, decay_rate, beta1,
-                             weight_decay, scale_lr, scale_parameter, relative_step,
-                             warmup_init, compression, use_first_moment, weight_decay_flag,
-                             learning_rate, step, grad, param,
-                             exp_avg, exp_avg_sq_row,
-                             exp_avg_sq_col, exp_avg_sq):
-    """Apply ada factor optimizer to the weight parameter using Tensor."""
-    success = True
+def _adafactor(eps, clip_threshold, decay_rate, beta1, scale_lr, scale_parameter, relative_step,
+               warmup_init, compression, use_first_moment, step, learning_rate, grad, param,
+               exp_avg, exp_avg_sq_row, exp_avg_sq_col, exp_avg_sq):
+    """Adafactor"""
     grad_dtype = F.dtype(grad)
     grad_shape = F.shape(grad)
 
@@ -139,9 +128,30 @@ def _run_opt_with_one_number(eps, clip_threshold, decay_rate, beta1,
             exp_avg_update = F.cast(exp_avg_update, grad_dtype)
         exp_avg_update = P.Add()(P.Mul()(exp_avg_update, beta1), update * (1 - beta1))
         update = F.assign(exp_avg, F.cast(exp_avg_update, F.dtype(exp_avg)))
+    return p_data_fp32, update, learning_rate_update
 
+
+_adam_opt = C.MultitypeFuncGraph("adam_opt")
+
+
+@_adam_opt.register("Tensor", "Tensor", "Tensor", "Tensor", "Bool", "Bool",
+                    "Bool", "Bool", "Bool", "Bool", "Bool", "Tensor", "Tensor", "Function", "Tensor",
+                    "Tensor", "Tensor", "Tensor", "Tensor", "Tensor")
+def _run_opt_with_one_number(eps, clip_threshold, decay_rate, beta1,
+                             scale_lr, scale_parameter, relative_step,
+                             warmup_init, compression, use_first_moment, weight_decay_flag,
+                             step, learning_rate, weight_decay, grad, param,
+                             exp_avg, exp_avg_sq_row,
+                             exp_avg_sq_col, exp_avg_sq):
+    """Apply ada factor optimizer to the weight parameter using Tensor."""
+    success = True
+    p_data_fp32, update, learning_rate_update = _adafactor(eps, clip_threshold, decay_rate, beta1, scale_lr,
+                                                           scale_parameter, relative_step, warmup_init,
+                                                           compression, use_first_moment, step, learning_rate,
+                                                           grad, param, exp_avg, exp_avg_sq_row,
+                                                           exp_avg_sq_col, exp_avg_sq)
     if weight_decay_flag:
-        p_data_fp32_coff = p_data_fp32 * -weight_decay * learning_rate_update
+        p_data_fp32_coff = p_data_fp32 * -weight_decay(step-1.) * learning_rate_update
         p_data_fp32 = P.Add()(p_data_fp32, p_data_fp32_coff)
     p_data_fp32 = P.Sub()(p_data_fp32, update)
     P.Assign()(param, F.cast(p_data_fp32, F.dtype(param)))
@@ -336,8 +346,6 @@ class AdaFactor(Optimizer):
         self.clip_threshold = trans_to_tensor(clip_threshold)
         self.decay_rate = trans_to_tensor(-decay_rate)
         self.beta1 = trans_to_tensor(beta1)
-        self.weight_decay = trans_to_tensor(weight_decay)
-        self.weight_decay_flag = bool(weight_decay)
 
         self.step = Parameter(Tensor(0, dtype=mstype.float32), name="train_step")
         self.scale_parameter = scale_parameter
@@ -406,14 +414,29 @@ class AdaFactor(Optimizer):
     def construct(self, gradients):
         lr = self.get_lr()
         step = F.assign_add(self.step, 1)
-        success = self.hyper_map(F.partial(_adam_opt, self.eps, self.clip_threshold, self.decay_rate,
-                                           self.beta1, self.weight_decay, self.scale_lr,
-                                           self.scale_parameter, self.relative_step,
-                                           self.warmup_init, self.compression, self.use_first_moment,
-                                           self.weight_decay_flag, lr, step),
-                                 gradients, self.parameters, self.exp_avg, self.exp_avg_sq_row,
-                                 self.exp_avg_sq_col, self.exp_avg_sq)
+        if self.is_group:
+            if self.is_group_lr:
+                success = self.hyper_map(F.partial(_adam_opt, self.eps, self.clip_threshold, self.decay_rate,
+                                                   self.beta1, self.scale_lr, self.scale_parameter,
+                                                   self.relative_step, self.warmup_init, self.compression,
+                                                   self.use_first_moment, self.decay_flag, step),
+                                         lr, self.weight_decay_funcs, gradients, self.parameters, self.exp_avg,
+                                         self.exp_avg_sq_row, self.exp_avg_sq_col, self.exp_avg_sq)
+            else:
+                success = self.hyper_map(F.partial(_adam_opt, self.eps, self.clip_threshold, self.decay_rate,
+                                                   self.beta1, self.scale_lr, self.scale_parameter,
+                                                   self.relative_step, self.warmup_init, self.compression,
+                                                   self.use_first_moment, self.decay_flag, step, lr),
+                                         self.weight_decay_funcs, gradients, self.parameters, self.exp_avg,
+                                         self.exp_avg_sq_row, self.exp_avg_sq_col, self.exp_avg_sq)
 
+        else:
+            success = self.hyper_map(F.partial(_adam_opt, self.eps, self.clip_threshold, self.decay_rate,
+                                               self.beta1, self.scale_lr, self.scale_parameter,
+                                               self.relative_step, self.warmup_init, self.compression,
+                                               self.use_first_moment, self.decay_flag, step,
+                                               lr, self.weight_decay_funcs), gradients, self.parameters, self.exp_avg,
+                                     self.exp_avg_sq_row, self.exp_avg_sq_col, self.exp_avg_sq)
         return success
 
     @Optimizer.target.setter
