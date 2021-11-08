@@ -3224,7 +3224,7 @@ class Acosh(PrimitiveWithInfer):
         return x_dtype
 
 
-class Cosh(PrimitiveWithInfer):
+class Cosh(Primitive):
     r"""
     Computes hyperbolic cosine of input element-wise.
 
@@ -3256,13 +3256,6 @@ class Cosh(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize Cosh"""
-
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, mstype.number_type, self.name)
-        return x_dtype
 
 
 class Asinh(PrimitiveWithInfer):
@@ -3307,7 +3300,7 @@ class Asinh(PrimitiveWithInfer):
         return x_dtype
 
 
-class Sinh(PrimitiveWithInfer):
+class Sinh(Primitive):
     r"""
     Computes hyperbolic sine of the input element-wise.
 
@@ -3339,13 +3332,6 @@ class Sinh(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize Sinh"""
-
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, mstype.number_type, self.name)
-        return x_dtype
 
 
 class _LogicBinaryOp(_BinaryOp):

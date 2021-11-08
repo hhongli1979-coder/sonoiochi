@@ -16,10 +16,10 @@
 
 #include "backend/kernel_compiler/cpu/arithmetic_self_cpu_kernel.h"
 
+#include <algorithm>
 #include <cmath>
 #include <string>
 #include <thread>
-#include <algorithm>
 #include <unordered_map>
 
 #include "runtime/device/cpu/cpu_device_address.h"
@@ -203,6 +203,26 @@ void Cos(ArithmeticSelfCPUKernel *content, const T *in, T *out, size_t size) {
 }
 
 template <typename T>
+void ComplexSinh(ArithmeticSelfCPUKernel *content, const T *in, T *out, size_t size) {
+  auto task = [&in, &out](size_t start, size_t end) {
+    for (size_t i = start; i < end; i++) {
+      out[i] = static_cast<T>(sinh(in[i]));
+    }
+  };
+  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
+}
+
+template <typename T>
+void ComplexCosh(ArithmeticSelfCPUKernel *content, const T *in, T *out, size_t size) {
+  auto task = [&in, &out](size_t start, size_t end) {
+    for (size_t i = start; i < end; i++) {
+      out[i] = static_cast<T>(cosh(in[i]));
+    }
+  };
+  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
+}
+
+template <typename T>
 void Tan(ArithmeticSelfCPUKernel *content, const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
@@ -309,6 +329,10 @@ bool ArithmeticSelfCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inpu
     LaunchKernel<int64_t>(inputs, outputs);
   } else if (dtype_ == kNumberTypeBool) {
     LaunchLogicalNot(inputs, outputs);
+  } else if (dtype_ == kNumberTypeComplex64) {
+    LaunchKernelComplex<std::complex<float>>(inputs, outputs);
+  } else if (dtype_ == kNumberTypeComplex128) {
+    LaunchKernelComplex<std::complex<double>>(inputs, outputs);
   } else {
     MS_LOG(EXCEPTION) << "Data type is " << TypeIdLabel(dtype_) << "is not support.";
   }
@@ -321,6 +345,22 @@ void ArithmeticSelfCPUKernel::LaunchLogicalNot(const std::vector<AddressPtr> &in
   auto *output = reinterpret_cast<bool *>(outputs[0]->addr);
   size_t lens = outputs[0]->size / sizeof(bool);
   LogicalNot(this, input, output, lens);
+}
+
+template <typename T>
+void ArithmeticSelfCPUKernel::LaunchKernelComplex(const std::vector<AddressPtr> &inputs,
+                                                  const std::vector<AddressPtr> &outputs) {
+  const auto *input = reinterpret_cast<T *>(inputs[0]->addr);
+  auto *output = reinterpret_cast<T *>(outputs[0]->addr);
+  const size_t lens = outputs[0]->size / sizeof(T);
+  static const std::unordered_map<std::string, std::function<void(ArithmeticSelfCPUKernel *, const T *, T *, size_t)>>
+    arithmeticSelfFuncMap{{prim::kPrimSinh->name(), ComplexSinh<T>}, {prim::kPrimCosh->name(), ComplexCosh<T>}};
+
+  const auto func_pair = arithmeticSelfFuncMap.find(kernel_name_);
+  if (arithmeticSelfFuncMap.find(kernel_name_) == arithmeticSelfFuncMap.end()) {
+    MS_LOG(EXCEPTION) << "ArithmeticSelfCPUKernel does not support " << kernel_name_;
+  }
+  func_pair->second(this, input, output, lens);
 }
 
 template <typename T>
