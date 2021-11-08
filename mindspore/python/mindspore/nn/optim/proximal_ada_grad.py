@@ -200,6 +200,7 @@ class ProximalAdagrad(Optimizer):
             success = self.map_reverse(F.partial(_proximal_ada_grad_opt, self.opt, self.sparse_opt, self.l1, self.l2,
                                                  lr),
                                        grads, params, accum)
+        success = F.depend(success, self.assignadd(self.global_step, self.global_step_increase_tensor))
         return success
 
     @Optimizer.target.setter

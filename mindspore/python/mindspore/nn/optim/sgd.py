@@ -196,4 +196,5 @@ class SGD(Optimizer):
         else:
             success = self.hyper_map_reverse(F.partial(_sgd_opt, self.opt, self.momentum, lr),
                                              gradients, params, accum, stat)
+        success = F.depend(success, self.assignadd(self.global_step, self.global_step_increase_tensor))
         return success

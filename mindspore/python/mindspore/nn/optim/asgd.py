@@ -173,7 +173,7 @@ class ASGD(Optimizer):
             lr = lrs[index] if self.is_group_lr else lrs
             lr = self.squeeze(lr)
 
-            if self.step == 1.:
+            if self.global_step == 0:
                 self.assign(eta, lr)
 
             param_fp32 = self.cast(param, mstype.float32)
@@ -188,8 +188,10 @@ class ASGD(Optimizer):
             else:
                 self.assign(ax, param)
 
-            self.assign(eta, lr / (self.pow((1. + (self.lambd * lr * self.step)), self.alpha)))
-            self.assign(mu, 1. / self.squeeze(self.maximum(1., self.step - self.t0)))
+            self.assign(eta, lr / (self.pow((1. + (self.lambd * lr * self.cast(self.global_step+1, mstype.float32))),
+                                            self.alpha)))
+            self.assign(mu, 1. / self.squeeze(self.maximum(1., self.cast(self.global_step+1,
+                                                                         mstype.float32) - self.t0)))
 
-        success = F.depend(success, self.assignadd(self.step, 1.))
+        success = F.depend(success, self.assignadd(self.global_step, self.global_step_increase_tensor))
         return success
