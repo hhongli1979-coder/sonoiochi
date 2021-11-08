@@ -24,14 +24,16 @@ from .optimizer import opt_init_args_register
 _lars_opt = C.MultitypeFuncGraph("lars_opt")
 
 
-@_lars_opt.register("Function", "Tensor", "Number", "Tensor", "Tensor", "Bool", "Bool")
-def _tensor_run_opt(lars, learning_rate, weight_decay, gradient, weight, decay_flag, lars_flag):
+@_lars_opt.register("Function", "Tensor", "Number", "Tensor", "Number", "Tensor", "Tensor", "Bool", "Bool")
+def _tensor_run_opt(lars, global_step, loss_scale, learning_rate, weight_decay, gradient, weight, decay_flag,
+                    lars_flag):
     """Apply lars optimizer to the weight parameter."""
     if lars_flag:
         op_reduce_sum = P.SquareSumAll()
         w_square_sum, grad_square_sum = op_reduce_sum(weight, gradient)
         if decay_flag:
-            grad_t = lars(weight, gradient, w_square_sum, grad_square_sum, weight_decay, learning_rate)
+            grad_t = lars(weight, gradient, w_square_sum, grad_square_sum,
+                          weight_decay(global_step) / loss_scale, learning_rate)
         else:
             num_zero = 0.0
             grad_t = lars(weight, gradient, w_square_sum, grad_square_sum, num_zero, learning_rate)
@@ -127,13 +129,6 @@ class LARS(Optimizer):
                 raise ValueError('Grouped dynamic learning rate is currently not supported for the inputs optimizer ' \
                                  'of lars.')
 
-        if self.is_group:
-            self.weight_decay = tuple(map(lambda x: x / optimizer.loss_scale, optimizer.weight_decay))
-            optimizer.weight_decay = tuple(map(lambda x: 0.0, optimizer.weight_decay))
-        else:
-            self.weight_decay = optimizer.weight_decay / optimizer.loss_scale
-            optimizer.weight_decay = 0.0
-
         optimizer.decay_flags = tuple(map(lambda x: False, self.decay_flags))
         optimizer.reciprocal_scale = 1.0
         optimizer.exec_weight_decay = False
@@ -164,14 +159,15 @@ class LARS(Optimizer):
 
         if self.is_group:
             if self.is_group_lr:
-                gradients = self.hyper_map(F.partial(_lars_opt, self.lars), lr, self.weight_decay,
-                                           gradients, params, self.decay_flags, self.lars_flag)
+                gradients = self.hyper_map(F.partial(_lars_opt, self.lars, self.global_step, self.loss_scale), lr,
+                                           self.weight_decay_funcs, gradients, params, self.decay_flags, self.lars_flag)
             else:
-                gradients = self.hyper_map(F.partial(_lars_opt, self.lars, lr), self.weight_decay,
-                                           gradients, params, self.decay_flags, self.lars_flag)
+                gradients = self.hyper_map(F.partial(_lars_opt, self.lars, self.global_step, self.loss_scale, lr),
+                                           self.weight_decay_funcs, gradients, params, self.decay_flags, self.lars_flag)
         else:
-            gradients = self.hyper_map(F.partial(_lars_opt, self.lars, lr, self.weight_decay),
-                                       gradients, params, self.decay_flags, self.lars_flag)
+            gradients = self.hyper_map(F.partial(_lars_opt, self.lars, self.global_step, self.loss_scale, lr,
+                                                 self.weight_decay_funcs), gradients, params,
+                                       self.decay_flags, self.lars_flag)
         success = self.opt(gradients)
 
         return success
