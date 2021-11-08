@@ -48,7 +48,6 @@
 #include "frontend/optimizer/irpass/row_tensor_eliminate.h"
 #include "frontend/optimizer/irpass/sparse_tensor_eliminate.h"
 #include "frontend/optimizer/irpass/switch_or_switch_layer_defer_inline.h"
-#include "frontend/optimizer/irpass/call_graph_tuple_transform.h"
 #include "frontend/optimizer/irpass/recompute_prepare.h"
 #include "frontend/optimizer/irpass/real_op_eliminate.h"
 
@@ -230,10 +229,6 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   // Convert
   print_tuple_wrapper_ =
     MakeSubstitution(std::make_shared<PrintTupleWrapper>(), "print_tuple_wrapper", prim::kPrimPrint);
-
-  // tuple parameter graph transform
-  call_graph_tuple_transform_ =
-    MakeSubstitution(std::make_shared<CallGraphTupleTransform>(), "graph_param_transorm", IsCNode);
 
   // RowTensor Eliminate
   row_tensor_eliminate_ = MakeSubstitution(
