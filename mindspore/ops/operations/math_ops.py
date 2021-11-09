@@ -81,8 +81,6 @@ class _BinaryOp(PrimitiveWithInfer):
 
     def infer_max_shape(self, x_shape, y_shape):
         return get_broadcast_shape(x_shape, y_shape, self.name, "max_shape")
-
-
 class _MathBinaryOp(_BinaryOp):
     """
     Define math binary operators.
@@ -115,7 +113,6 @@ class _MathBinaryOp(_BinaryOp):
     def infer_dtype(self, x_dtype, y_dtype):
         return _MathBinaryOp.do_infer_dtype(x_dtype, y_dtype, mstype.number_type, self.name)
 
-
 class _BitwiseBinaryOp(_MathBinaryOp):
     """
     Define bitwise binary operators.
@@ -135,7 +132,6 @@ class _BitwiseBinaryOp(_MathBinaryOp):
 
     def infer_dtype(self, x1_type, x2_type):
         return _BitwiseBinaryOp._check_bitwise_op_input_type(x1_type, x2_type, self.name)
-
 
 class Ger(Primitive):
     r"""
