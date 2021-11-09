@@ -196,7 +196,7 @@ ProfilingManager::ProfilingManager() : profiling_state_(ProfilingState::kProfili
 bool ProfilingManager::IsProfilingEnable() const { return enabled_; }
 
 Status ProfilingManager::RegisterTree(TreeAdapter *tree_adapter) {
-  Reset();
+  //  Reset();
   if (IsProfilingEnable()) {
     tree_ = tree_adapter->tree_.get();
 
