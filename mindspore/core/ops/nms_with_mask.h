@@ -41,7 +41,7 @@ class MS_CORE_API NMSWithMask : public PrimitiveC {
 AbstractBasePtr NMSWithMaskInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                  const std::vector<AbstractBasePtr> &input_args);
 
-using PrimNMSWithMaskPtr = std::shared_ptr<NMSWithMask>;
+using kPrimNMSWithMaskPtr = std::shared_ptr<NMSWithMask>;
 }  // namespace ops
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_OPS_NMS_WITH_MASK_H_
