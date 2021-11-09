@@ -1497,6 +1497,7 @@ void ClearResAtexit() {
   parse::CleanDataClassToClassMap();
   trace::ClearTraceStack();
   InterpretNodeRecorder::GetInstance().Clear();
+  MS_LOG(INFO) << "Status record: system exit.";
 }
 
 py::bytes PyEncrypt(char *plain_data, size_t plain_len, char *key, size_t key_len, const std::string &enc_mode) {
