@@ -895,7 +895,7 @@ def _save_mindir(net, file_name, *inputs, **kwargs):
 def _save_mindir_together(net_dict, model, file_name, is_encrypt, **kwargs):
     """Save graph and parameter together."""
     for param_proto in model.graph.parameter:
-        param_name = param_proto.name[param_proto.name.find(":") + 1:]
+        param_name = param_proto.tag
         if param_name in net_dict.keys():
             param_data = net_dict[param_name].data.asnumpy().tobytes()
             param_proto.raw_data = param_data
@@ -923,11 +923,11 @@ def _save_together(net_dict, model):
     """Whether graph and parameter save together during save mindir model."""
     data_total = 0
     for param_proto in model.graph.parameter:
-        name = param_proto.name[param_proto.name.find(":") + 1:]
+        name = param_proto.tag
         if name in net_dict.keys():
             data_total += sys.getsizeof(net_dict[name].data.asnumpy().tobytes()) / 1024
         else:
-            raise RuntimeError('Graph parameter: {} Undefined in network.'.format(param_proto.name))
+            raise RuntimeError('Graph parameter: {} Undefined in network.'.format(param_proto.tag))
         if data_total > TOTAL_SAVE:
             return False
     return True

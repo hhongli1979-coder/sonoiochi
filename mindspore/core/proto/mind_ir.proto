@@ -134,6 +134,7 @@ message TensorProto {
   repeated uint64 uint64_data = 11;
   optional ExternalDataProto external_data = 12;
   optional string ref_key = 13;
+  optional string tag = 14;
 }
 
 

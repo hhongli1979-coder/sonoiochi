@@ -190,7 +190,17 @@ void SetLoopCount(const ResourcePtr &resource) {
   }
 }
 
-void GetCachedFuncGraph(const ResourcePtr &resource, const std::string &queue_name) {
+std::map<string, ValuePtr> GenerateWeightsValueMap(const py::dict &weights) {
+  std::map<string, ValuePtr> ret{};
+  for (auto weight = weights.begin(); weight != weights.end(); ++weight) {
+    auto weight_name = py::cast<std::string>(weight->first);
+    auto weight_value = parse::data_converter::PyDataToValue(py::cast<py::object>(weight->second));
+    ret[weight_name] = weight_value;
+  }
+  return ret;
+}
+
+void GetCachedFuncGraph(const ResourcePtr &resource, const py::dict &weights, const std::string &queue_name) {
   MS_EXCEPTION_IF_NULL(resource);
   auto realpath = Common::CreatePrefixPath(kCompileCacheFilePath);
   if (!realpath.has_value()) {
@@ -207,11 +217,13 @@ void GetCachedFuncGraph(const ResourcePtr &resource, const std::string &queue_na
   MS_LOG(INFO) << "Use the compilation cache \"" << realpath.value() << "\" and execute the backend actions only.";
   MindIRLoader mindir_loader;
   mindir_loader.set_need_renormalize(false);
+  mindir_loader.set_weights_value_map(GenerateWeightsValueMap(weights));
   FuncGraphPtr fg = mindir_loader.LoadMindIR(realpath.value());
   if (fg == nullptr) {
     MS_LOG(ERROR) << "Failed to load the compilation cache file: " << realpath.value();
     return;
   }
+
   FuncGraphManagerPtr mng = fg->manager();
   if (mng == nullptr) {
     auto res_mng = resource->manager();
@@ -245,7 +257,7 @@ void CacheFuncGraph(const ResourcePtr &resource) {
     return;
   }
   FuncGraphPtr fg = resource->func_graph();
-  ModelProtoPtr fg_model = GetBinaryProto(fg, true);
+  ModelProtoPtr fg_model = GetBinaryProto(fg);
   if (fg_model == nullptr) {
     MS_LOG(ERROR) << "Get binary proto for graph " << fg->ToString() << " failed.";
     fout.close();
@@ -740,7 +752,8 @@ std::vector<ActionItem> GetPipeline(const ResourcePtr &resource, const std::stri
 }
 
 bool GraphExecutorPy::CompileInner(const py::object &source_obj, const py::tuple &args, const py::object &phase_obj,
-                                   bool use_vm, const std::string &queue_name, bool enable_tuple_broaden) {
+                                   bool use_vm, const std::string &queue_name, const py::dict &weights,
+                                   bool enable_tuple_broaden) {
   // Check if the phase is valid.
   if ((!py::isinstance<py::str>(phase_obj))) {
     MS_LOG(ERROR) << "The `phase` must be string.";
@@ -768,7 +781,7 @@ bool GraphExecutorPy::CompileInner(const py::object &source_obj, const py::tuple
 #ifdef ENABLE_PROFILE
     double t1 = GetTime();
 #endif
-    GetCachedFuncGraph(resource, queue_name);
+    GetCachedFuncGraph(resource, weights, queue_name);
 #ifdef ENABLE_PROFILE
     double t2 = GetTime();
     MsProfile::StatTime("LoadCachedFuncGraph", t2 - t1);
@@ -836,10 +849,10 @@ void GraphExecutorPy::ReleaseResource(const py::object &phase) {
 }
 
 bool GraphExecutorPy::Compile(const py::object &source_obj, const py::tuple &args, const py::object &phase, bool use_vm,
-                              const std::string &queue_name, bool enable_tuple_broaden) {
+                              const std::string &queue_name, const py::dict &weights, bool enable_tuple_broaden) {
   bool ret_value = false;
   try {
-    ret_value = CompileInner(source_obj, args, phase, use_vm, queue_name, enable_tuple_broaden);
+    ret_value = CompileInner(source_obj, args, phase, use_vm, queue_name, weights, enable_tuple_broaden);
   } catch (const py::error_already_set &ex) {
     if (!StaticAnalysisException::Instance().HasException()) {
       // print function call stack info before release

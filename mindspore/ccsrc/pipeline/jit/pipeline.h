@@ -74,9 +74,9 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   const std::string &phase() const { return phase_; }
   void SaveCompiledGraph(const std::string &phase);
   bool CompileInner(const py::object &source_obj, const py::tuple &args, const py::object &phase_obj, bool use_vm,
-                    const std::string &queue_name, bool enable_tuple_broaden = false);
+                    const std::string &queue_name, const py::dict &weights, bool enable_tuple_broaden = false);
   bool Compile(const py::object &source_obj, const py::tuple &args, const py::object &phase_obj, bool use_vm,
-               const std::string &queue_name, bool enable_tuple_broaden = false);
+               const std::string &queue_name, const py::dict &weights, bool enable_tuple_broaden = false);
 
   void ProcessVmArg(const py::tuple &args, const std::string &phase, VectorRef *arg_list);
 
