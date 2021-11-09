@@ -19,12 +19,11 @@
 
 #if (defined(_WIN32) || defined(__WIN32__) || defined(WIN32) || defined(__CYGWIN__))
 #ifdef BUILDING_DLL
-#define MS_CORE_API __declspec(dllexport)
 #define MS_EXPORT __declspec(dllexport)
 #else
-#define MS_CORE_API __declspec(dllimport)
 #define MS_EXPORT __declspec(dllimport)
 #endif
+#define MS_CORE_API
 #define MS_LOCAL
 #else
 #define MS_CORE_API __attribute__((visibility("default")))
