@@ -32,11 +32,11 @@ abstract::TupleShapePtr NMSWithMaskInferShape(const PrimitivePtr &primitive, con
   const int64_t kInputNum = 1;
   (void)CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputNum, primitive->name());
   auto bboxes_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape());
+  MS_LOG(ERROR) << "bboxes_shape:" << bboxes_shape;
   // bboxes rank must be equal with 2 
   (void)CheckAndConvertUtils::CheckInteger("bboxes_shape rank", bboxes_shape[kShape].size(), kEqual, 2, prim_name);
   // bboxes shape[1] must be equal with 5 
   (void)CheckAndConvertUtils::CheckInteger("bboxes_shapep[1]", bboxes_shape[kShape][1], kEqual, 5, prim_name);
-  MS_LOG(ERROR) << "bboxes_shape:" << bboxes_shape；
   ShapeVector select_idx_shape = {bboxes_shape[kShape][0]};
   auto bboxes_shape_ptr = input_args[0]->BuildShape();
   if (bboxes_shape.size() == 1) {
