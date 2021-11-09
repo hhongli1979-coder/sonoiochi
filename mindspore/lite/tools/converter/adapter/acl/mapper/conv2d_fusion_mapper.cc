@@ -15,9 +15,6 @@
  */
 
 #include "tools/converter/adapter/acl/mapper/conv2d_fusion_mapper.h"
-#include <vector>
-#include <map>
-#include <string>
 #include "memory"
 #include "tools/converter/adapter/acl/mapper/primitive_mapper_register.h"
 #include "tools/converter/adapter/acl/mapper/tbe_op_def.h"
@@ -25,16 +22,6 @@
 
 namespace mindspore {
 namespace lite {
-static const std::map<int64_t, std::string> kPadModToStrMap = {
-  {PadMode::PAD, "CALCULATED"},
-  {PadMode::SAME, "SAME"},
-  {PadMode::VALID, "VALID"},
-};
-namespace {
-constexpr auto kNamePaddingMode = "padding";
-constexpr auto kIsOriPadMode = "is_ori_pad_mode";
-}  // namespace
-
 STATUS Conv2DFusionMapper::Mapper(const CNodePtr &cnode) {
   ValueNodePtr value_node = nullptr;
   PrimitivePtr src_prim = nullptr;
@@ -71,32 +58,6 @@ STATUS Conv2DFusionMapper::Mapper(const CNodePtr &cnode) {
     return status;
   }
   value_node->set_value(dst_prim);
-  return lite::RET_OK;
-}
-
-STATUS Conv2DFusionMapper::AdjustAttrPad(const PrimitivePtr &prim) {
-  // attr pad val
-  auto pad_ptr = prim->GetAttr(ops::kPadList);
-  if (pad_ptr == nullptr) {
-    std::vector<int64_t> pad_list = {0, 0, 0, 0};
-    prim->AddAttr(ops::kPadList, MakeValue(pad_list));
-  }
-  // attr pad mode
-  if (prim->GetAttr(kIsOriPadMode) != nullptr) {
-    bool is_ori_pad_mode = GetValue<bool>(prim->GetAttr(kIsOriPadMode));
-    if (!is_ori_pad_mode) {
-      MS_LOG(INFO) << "No need to add attr padding mode";
-      return lite::RET_OK;
-    }
-    auto pad_mode_val = prim->GetAttr(ops::kPadMode);
-    if (pad_mode_val != nullptr) {
-      auto pad_mode = GetValue<int64_t>(pad_mode_val);
-      if (kPadModToStrMap.find(pad_mode) != kPadModToStrMap.end()) {
-        std::string padding_mode = kPadModToStrMap.at(pad_mode);
-        prim->AddAttr(kNamePaddingMode, MakeValue(padding_mode));
-      }
-    }
-  }
   return lite::RET_OK;
 }
 
