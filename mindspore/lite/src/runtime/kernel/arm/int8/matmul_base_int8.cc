@@ -229,7 +229,7 @@ void MatmulBaseInt8CPUKernel::TransferB() {
       RowMajor2Col16x4MajorInt8(current_weight, param_->deep_, param_->col_, current_b_pack);
 #endif
       CalcWeightBiasSums(current_weight, param_->deep_, param_->col_, quant_param_->input_.zp_,
-                         quant_param_->filter_zp_, bias_ptr_, current_sums, RowMajor, false);
+                         quant_param_->filter_zp_, bias_ptr_, current_sums, RowMajor, filter_per_channel_);
     }
   }
   return;
