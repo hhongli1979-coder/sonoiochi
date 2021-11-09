@@ -80,6 +80,7 @@ typedef enum TypeIdC {
   kObjectTypeTensorType,
   kObjectTypeRowTensorType,
   kObjectTypeSparseTensorType,
+  kObjectTypeCSRTensorType,
   kObjectTypeUndeterminedType,
   kObjectTypeClass,
   kObjectTypeDictionary,
