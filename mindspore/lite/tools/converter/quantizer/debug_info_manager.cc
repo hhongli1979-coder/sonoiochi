@@ -182,13 +182,70 @@ int DebugInfoManager::AddComparedInfo(const mindspore::CallBackParam &call_back_
   return RET_OK;
 }
 
-int DebugInfoManager::CompareOriginWithDequant(session::LiteSession *origin_session,
-                                               session::LiteSession *dequant_session,
+std::map<std::string, std::vector<mindspore::schema::Tensor *>> DebugInfoManager::ParseInputTensorFromModel(
+  const Model &model) {
+  std::map<std::string, std::vector<mindspore::schema::Tensor *>> maps;
+  for (auto node : model.all_nodes_) {
+    for (auto index : node->input_indices_) {
+      maps[node->name_].push_back(model.all_tensors_[index]);
+    }
+  }
+  return maps;
+}
+
+std::map<std::string, std::vector<mindspore::schema::Tensor *>> DebugInfoManager::ParseOutputTensorFromModel(
+  const Model &model) {
+  std::map<std::string, std::vector<mindspore::schema::Tensor *>> maps;
+  for (auto node : model.all_nodes_) {
+    for (auto index : node->output_indices_) {
+      maps[node->name_].push_back(model.all_tensors_[index]);
+    }
+  }
+  return maps;
+}
+
+int DebugInfoManager::GetDataFromTensorMap(const std::map<std::string, std::vector<mindspore::schema::Tensor *>> &maps,
+                                           const std::string &tensor_name, size_t tensor_index,
+                                           mindspore::lite::Tensor *dst_tensor) {
+  auto iter = maps.find(tensor_name);
+  if (iter == maps.end()) {
+    return RET_ERROR;
+  }
+  if (iter->second.size() <= tensor_index) {
+    return RET_ERROR;
+  }
+  auto data = iter->second.at(tensor_index);
+  auto src_tensor = new (std::nothrow) SchemaTensorWrapper();
+  if (src_tensor == nullptr) {
+    MS_LOG(ERROR) << "Create SchemaTensorWrapper return nullptr";
+    return RET_ERROR;
+  }
+  src_tensor->Init(*data, SCHEMA_CUR, "");
+  auto ret = WeightDecoder::DecompressTensor(*src_tensor, dst_tensor);
+  if (ret == RET_NO_CHANGE) {
+    if (src_tensor->length() < dst_tensor->Size()) {
+      MS_LOG(ERROR) << "Tensor data shape invalid";
+      return RET_ERROR;
+    }
+    auto data_pair = src_tensor->ReleaseData();
+    dst_tensor->set_data(data_pair.second);
+    dst_tensor->set_own_data(data_pair.first);
+  } else if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Decompress tensor data failed: " << ret;
+    return ret;
+  }
+  delete src_tensor;
+  return RET_OK;
+}
+
+int DebugInfoManager::CompareOriginWithDequant(const quant::SessionModel &origin, const quant::SessionModel &dequant,
                                                const preprocess::DataPreProcessParam &data_preprocess,
                                                const std::string &debug_info_save_path,
                                                const std::map<std::string, OpParameter *> &op_parameters) {
+  auto origin_input_tensor_map = ParseInputTensorFromModel(*origin.model);
+
   for (int round = 0; round < data_preprocess.calibrate_size; round++) {
-    for (auto tensor : origin_session->GetInputs()) {
+    for (auto tensor : origin.session->GetInputs()) {
       auto ret = preprocess::PreProcess(data_preprocess, tensor->tensor_name(), round, tensor);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "round" << round << ":" << tensor->tensor_name() << " pre-process failed.";
@@ -201,10 +258,14 @@ int DebugInfoManager::CompareOriginWithDequant(session::LiteSession *origin_sess
                                          const CallBackParam &call_param) {
       for (size_t i = 0; i < inputs.size(); ++i) {
         auto tensor = inputs.at(i);
-        //        if (tensor->IsConst()) {
-        //          MS_LOG(ERROR) << "matmul fc deconv conv need special";
-        //          continue;
-        //        }
+        if (tensor->IsConst()) {
+          auto ret = GetDataFromTensorMap(origin_input_tensor_map, tensor->tensor_name(), i,
+                                          static_cast<mindspore::lite::Tensor *>(tensor));
+          if (ret != RET_OK) {
+            MS_LOG(ERROR) << tensor->tensor_name() << " get data from tensor map failed.";
+            return false;
+          }
+        }
         AddOriginInfo(call_param, op_parameters.at(call_param.node_name), true, i,
                       static_cast<mindspore::lite::Tensor *>(tensor));
       }
@@ -222,7 +283,7 @@ int DebugInfoManager::CompareOriginWithDequant(session::LiteSession *origin_sess
       }
       return true;
     };
-    origin_session->RunGraph(before_callBack, after_callBack);
+    origin.session->RunGraph(before_callBack, after_callBack);
   }
   PrintInfo();
   return RET_OK;

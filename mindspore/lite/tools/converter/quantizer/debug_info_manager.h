@@ -59,7 +59,7 @@ class DebugInfoManager {
 
   int SaveInfo(const std::string &file_path);
 
-  int CompareOriginWithDequant(session::LiteSession *origin_session, session::LiteSession *dequant_session,
+  int CompareOriginWithDequant(const quant::SessionModel &origin, const quant::SessionModel &dequant,
                                const preprocess::DataPreProcessParam &data_preprocess,
                                const std::string &debug_info_save_path,
                                const std::map<std::string, OpParameter *> &op_parameters);
@@ -72,6 +72,13 @@ class DebugInfoManager {
   void PrintInfo(const QuantDebugInfo &info);
 
   void SaveInfo(std::ofstream &out_file, const QuantDebugInfo &info);
+
+  std::map<std::string, std::vector<mindspore::schema::Tensor *>> ParseInputTensorFromModel(const Model &model);
+
+  std::map<std::string, std::vector<mindspore::schema::Tensor *>> ParseOutputTensorFromModel(const Model &model);
+
+  int GetDataFromTensorMap(const std::map<std::string, std::vector<mindspore::schema::Tensor *>> &maps,
+                           const std::string &tensor_name, size_t tensor_index, mindspore::lite::Tensor *dst_tensor);
 
   template <typename T>
   void GetStatByTensor(const std::vector<T> &tensor_data, QuantDebugInfo *infos) {

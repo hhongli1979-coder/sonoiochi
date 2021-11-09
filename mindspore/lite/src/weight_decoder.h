@@ -153,6 +153,7 @@ class WeightDecoder {
     }
   }
 
+  static int DecompressTensor(const SchemaTensorWrapper &src_tensor, Tensor *dst_tensor);
  private:
   static int DequantTensor(Tensor *tensor, int preferred_dim, TypeId dst_data_type = kNumberTypeFloat32);
 

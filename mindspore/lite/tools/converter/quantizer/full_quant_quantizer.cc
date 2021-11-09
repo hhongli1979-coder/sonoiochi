@@ -1318,12 +1318,12 @@ STATUS FullQuantQuantizer::DoQuantize(FuncGraphPtr func_graph) {
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
     return RET_ERROR;
   }
-
+  SessionModel int8_sm;
   if (calibrator_->GetBiasCorrection()) {
     // init in8 session
     MS_LOG(INFO) << "create quant session";
     flags.commonQuantParam.quant_type = schema::QuantType_QUANT_ALL;
-    auto int8_sm = CreateSessionByFuncGraph(func_graph, flags, calibrator_->GetThreadNum());
+    int8_sm = CreateSessionByFuncGraph(func_graph, flags, calibrator_->GetThreadNum());
     int8_session_ = int8_sm.session;
     int8_model_ = int8_sm.model;
     if (int8_session_ == nullptr || int8_model_ == nullptr) {
@@ -1339,7 +1339,7 @@ STATUS FullQuantQuantizer::DoQuantize(FuncGraphPtr func_graph) {
   std::map<std::string, OpParameter *> op_parameters;
   FetchOpParameterFromFuncGraph(func_graph, &op_parameters);
   DebugInfoManager manager;
-  manager.CompareOriginWithDequant(fp32_session_, int8_session_, flags.dataPreProcessParam, "", op_parameters);
+  manager.CompareOriginWithDequant(sm, int8_sm, flags.dataPreProcessParam, "", op_parameters);
   return RET_OK;
 }
 
