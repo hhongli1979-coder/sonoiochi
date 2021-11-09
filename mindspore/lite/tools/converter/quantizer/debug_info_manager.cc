@@ -18,6 +18,7 @@
 #include "tools/converter/quantizer/debug_info_manager.h"
 #include "src/common/log_adapter.h"
 #include "include/errorcode.h"
+#include "tools/converter/preprocess/image_preprocess.h"
 
 namespace mindspore::lite {
 std::string DebugInfoManager::ParseInOutTensorToString(InOutFlag in_out_flag) {
@@ -64,9 +65,9 @@ void DebugInfoManager::PrintInfo() {
                "CosineSimilarity,\n";
   for (size_t i = 0; i < origin_info_.size(); ++i) {
     auto origin_info = origin_info_.at(i);
-    auto compared_info = compared_info_.at(i);
+    //    auto compared_info = compared_info_.at(i);
     PrintInfo(origin_info);
-    PrintInfo(compared_info);
+    //    PrintInfo(compared_info);
   }
 }
 
@@ -108,9 +109,33 @@ int DebugInfoManager::SaveInfo(const std::string &file_path) {
   return RET_OK;
 }
 
-int DebugInfoManager::InsertDebugInfo(const mindspore::CallBackParam &call_back_param, OpParameter *op_parameter,
-                               bool is_input, int tensor_index, mindspore::lite::Tensor *origin_tensor,
-                               mindspore::lite::Tensor *compared_tensor) {
+int DebugInfoManager::AddOriginInfo(const mindspore::CallBackParam &call_back_param, OpParameter *op_parameter,
+                                    bool is_input, int tensor_index, mindspore::lite::Tensor *origin_tensor) {
+  CHECK_NULL_RETURN(op_parameter);
+  CHECK_NULL_RETURN(origin_tensor);
+
+  if (call_back_param.node_type == schema::EnumNamePrimitiveType(schema::PrimitiveType_QuantDTypeCast)) {
+    return RET_OK;
+  }
+  QuantDebugInfo origin_debug_info;
+  origin_debug_info.node_name = call_back_param.node_name;
+  origin_debug_info.node_type = call_back_param.node_type;
+  origin_debug_info.tensor_name = origin_tensor->tensor_name();
+  origin_debug_info.in_out_flag = is_input ? INPUT : OUTPUT;
+  // TODO 判断多种 数据类型 fp16
+  std::vector<float> tensor_data_vector(static_cast<float *>(origin_tensor->data()),
+                                        static_cast<float *>(origin_tensor->data()) + origin_tensor->ElementsNum());
+  GetStatByTensor(tensor_data_vector, &origin_debug_info);
+  origin_debug_info.quant_data_type = ORIGIN;
+  origin_debug_info.clip = 0;
+  origin_debug_info.cos_similarity = 1;
+  origin_info_.push_back(origin_debug_info);
+  return RET_OK;
+}
+
+int DebugInfoManager::AddComparedInfo(const mindspore::CallBackParam &call_back_param, OpParameter *op_parameter,
+                                      bool is_input, int tensor_index, mindspore::lite::Tensor *origin_tensor,
+                                      mindspore::lite::Tensor *compared_tensor) {
   CHECK_NULL_RETURN(op_parameter);
   CHECK_NULL_RETURN(origin_tensor);
   CHECK_NULL_RETURN(compared_tensor);
@@ -118,20 +143,18 @@ int DebugInfoManager::InsertDebugInfo(const mindspore::CallBackParam &call_back_
     MS_LOG(ERROR) << " origin_tensor ElementsNum != compared_tensor ElementsNum";
     return RET_ERROR;
   }
-  QuantDebugInfo origin_debug_info;
+  if (call_back_param.node_type == schema::EnumNamePrimitiveType(schema::PrimitiveType_QuantDTypeCast)) {
+    return RET_OK;
+  }
   QuantDebugInfo compared_debug_info;
-  origin_debug_info.node_name = call_back_param.node_name;
   compared_debug_info.node_name = call_back_param.node_name;
-  origin_debug_info.node_type = call_back_param.node_type;
   compared_debug_info.node_type = call_back_param.node_type;
-  origin_debug_info.tensor_name = origin_tensor->tensor_name();
   compared_debug_info.tensor_name = compared_tensor->tensor_name();
-  origin_debug_info.in_out_flag = is_input ? INPUT : OUTPUT;
   compared_debug_info.in_out_flag = is_input ? INPUT : OUTPUT;
 
   if (compared_tensor->data_type() == mindspore::kNumberTypeInt8) {
     // TODO 抽象函数
-    origin_debug_info.quant_data_type = DEQUANT;
+    compared_debug_info.quant_data_type = DEQUANT;
     auto preferred_dim =
       mindspore::lite::WeightDecoder::GetPreferredDim(op_parameter, tensor_index, compared_tensor->shape());
     // TODO 判断多种 数据类型 fp16
@@ -144,21 +167,64 @@ int DebugInfoManager::InsertDebugInfo(const mindspore::CallBackParam &call_back_
       static_cast<const float *>(origin_tensor->data()), static_cast<const float *>(dequant_tensor_data.data()),
       dequant_tensor_data.size());
   } else {
-    // TODO 抽象函数 判断多种数据类型
+    // TODO 抽象函数 + 判断多种 数据类型 fp16
     std::vector<float> tensor_data_vector(
       static_cast<float *>(compared_tensor->data()),
       static_cast<float *>(compared_tensor->data()) + compared_tensor->ElementsNum());
     GetStatByTensor(tensor_data_vector, &compared_debug_info);
-    origin_debug_info.quant_data_type = ORIGIN;
+    compared_debug_info.quant_data_type = ORIGIN;
     compared_debug_info.clip = 0;
     compared_debug_info.cos_similarity =
       mindposre::lite::CosSimilarity(static_cast<const float *>(origin_tensor->data()),
                                      static_cast<const float *>(compared_tensor->data()), origin_tensor->ElementsNum());
   }
-
-  origin_debug_info.cos_similarity = 1;
-  origin_info_.push_back(origin_debug_info);
   compared_info_.push_back(compared_debug_info);
-  return 0;
+  return RET_OK;
+}
+
+int DebugInfoManager::CompareOriginWithDequant(session::LiteSession *origin_session,
+                                               session::LiteSession *dequant_session,
+                                               const preprocess::DataPreProcessParam &data_preprocess,
+                                               const std::string &debug_info_save_path,
+                                               const std::map<std::string, OpParameter *> &op_parameters) {
+  for (int round = 0; round < data_preprocess.calibrate_size; round++) {
+    for (auto tensor : origin_session->GetInputs()) {
+      auto ret = preprocess::PreProcess(data_preprocess, tensor->tensor_name(), round, tensor);
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "round" << round << ":" << tensor->tensor_name() << " pre-process failed.";
+        return ret;
+      }
+    }
+
+    KernelCallBack before_callBack = [&](const std::vector<mindspore::tensor::MSTensor *> &inputs,
+                                         const std::vector<mindspore::tensor::MSTensor *> &outputs,
+                                         const CallBackParam &call_param) {
+      for (size_t i = 0; i < inputs.size(); ++i) {
+        auto tensor = inputs.at(i);
+        //        if (tensor->IsConst()) {
+        //          MS_LOG(ERROR) << "matmul fc deconv conv need special";
+        //          continue;
+        //        }
+        AddOriginInfo(call_param, op_parameters.at(call_param.node_name), true, i,
+                      static_cast<mindspore::lite::Tensor *>(tensor));
+      }
+      return true;
+    };
+
+    KernelCallBack after_callBack = [&](const std::vector<mindspore::tensor::MSTensor *> &inputs,
+                                        const std::vector<mindspore::tensor::MSTensor *> &outputs,
+                                        const CallBackParam &call_param) {
+      // all outputs are same dtype.
+      for (size_t i = 0; i < outputs.size(); ++i) {
+        auto tensor = outputs.at(i);
+        AddOriginInfo(call_param, op_parameters.at(call_param.node_name), false, i,
+                      static_cast<mindspore::lite::Tensor *>(tensor));
+      }
+      return true;
+    };
+    origin_session->RunGraph(before_callBack, after_callBack);
+  }
+  PrintInfo();
+  return RET_OK;
 }
 }  // namespace mindspore::lite

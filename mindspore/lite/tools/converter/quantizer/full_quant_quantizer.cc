@@ -35,7 +35,6 @@
 #include "tools/converter/quantizer/quant_cast.h"
 #include "tools/converter/quantizer/quantize_util.h"
 #include "tools/optimizer/common/gllo_utils.h"
-#include "tools/optimizer/common/format_utils.h"
 #include "src/common/log_adapter.h"
 #include "securec/include/securec.h"
 #include "tools/common/tensor_util.h"
@@ -43,6 +42,8 @@
 #include "tools/common/node_util.h"
 #include "tools/converter/preprocess/image_preprocess.h"
 #include "nnacl/op_base.h"
+#include "tools/converter/quantizer/debug_info_manager.h"
+#include "tools/anf_exporter/fetch_content.h"
 
 using std::string;
 using std::vector;
@@ -1335,6 +1336,10 @@ STATUS FullQuantQuantizer::DoQuantize(FuncGraphPtr func_graph) {
       MS_LOG(WARNING) << "BiasCorrection failed.";
     }
   }
+  std::map<std::string, OpParameter *> op_parameters;
+  FetchOpParameterFromFuncGraph(func_graph, &op_parameters);
+  DebugInfoManager manager;
+  manager.CompareOriginWithDequant(fp32_session_, int8_session_, flags.dataPreProcessParam, "", op_parameters);
   return RET_OK;
 }
 

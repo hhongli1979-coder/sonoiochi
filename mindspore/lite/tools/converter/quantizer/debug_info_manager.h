@@ -48,13 +48,21 @@ struct QuantDebugInfo {
 
 class DebugInfoManager {
  public:
-  int InsertDebugInfo(const mindspore::CallBackParam &call_back_param, OpParameter *op_parameter,
-                      bool is_input, int tensor_index, mindspore::lite::Tensor *origin_tensor,
+  int AddOriginInfo(const mindspore::CallBackParam &call_back_param, OpParameter *op_parameter, bool is_input,
+                    int tensor_index, mindspore::lite::Tensor *origin_tensor);
+
+  int AddComparedInfo(const mindspore::CallBackParam &call_back_param, OpParameter *op_parameter, bool is_input,
+                      int tensor_index, mindspore::lite::Tensor *origin_tensor,
                       mindspore::lite::Tensor *compared_tensor);
 
   void PrintInfo();
 
   int SaveInfo(const std::string &file_path);
+
+  int CompareOriginWithDequant(session::LiteSession *origin_session, session::LiteSession *dequant_session,
+                               const preprocess::DataPreProcessParam &data_preprocess,
+                               const std::string &debug_info_save_path,
+                               const std::map<std::string, OpParameter *> &op_parameters);
 
  private:
   std::string ParseQuantDataTypeToString(QuantDataType quant_data_type);
