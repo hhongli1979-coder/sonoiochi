@@ -2924,6 +2924,69 @@ inline std::shared_ptr<MnistDataset> Mnist(const std::string &dataset_dir, const
   return std::make_shared<MnistDataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
 }
 
+/// \class OmniglotDataset
+/// \brief A source dataset for reading and parsing omniglot dataset.
+class OmniglotDataset : public Dataset {
+ public:
+  OmniglotDataset(const std::vector<char> &dataset_dir, bool background, bool decode,
+                  const std::shared_ptr<Sampler> &sampler, const std::shared_ptr<DatasetCache> &cache);
+  OmniglotDataset(const std::vector<char> &dataset_dir, bool background, bool decode, const Sampler *sampler,
+                  const std::shared_ptr<DatasetCache> &cache);
+  OmniglotDataset(const std::vector<char> &dataset_dir, bool background, bool decode,
+                  const std::reference_wrapper<Sampler> sampler, const std::shared_ptr<DatasetCache> &cache);
+  ~OmniglotDataset() = default;
+};
+
+/// \brief Function to create an OmniglotDataset.
+/// \notes A source dataset that reads images from a tree of directories.
+///     All images within one folder have the same label.
+///     The generated dataset has two columns ["image", "label"].
+/// \param[in] dataset_dir Path to the root directory that contains the dataset.
+/// \param[in] background A flag to use background dataset or evaluation dataset (Default=true).
+/// \param[in] decode A flag to decode in Omniglot (Default=false).
+/// \param[in] sampler Shared pointer to a sampler object used to choose samples from the dataset. If sampler is not
+///     given, a `RandomSampler` will be used to randomly iterate the entire dataset (default = RandomSampler()).
+/// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
+/// \return Shared pointer to the current OmniglotDataset.
+inline std::shared_ptr<OmniglotDataset> Omniglot(
+  const std::string &dataset_dir, bool background = true, bool decode = false,
+  const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
+  const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<OmniglotDataset>(StringToChar(dataset_dir), background, decode, sampler, cache);
+}
+
+/// \brief Function to create an OmniglotDataset.
+/// \notes A source dataset that reads images from a tree of directories.
+///     All images within one folder have the same label.
+///     The generated dataset has two columns ["image", "label"].
+/// \param[in] dataset_dir Path to the root directory that contains the dataset.
+/// \param[in] background A flag to use background dataset or evaluation dataset (Default=true).
+/// \param[in] decode A flag to decode in Omniglot (Default=false).
+/// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
+/// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
+/// \return Shared pointer to the current OmniglotDataset.
+inline std::shared_ptr<OmniglotDataset> Omniglot(const std::string &dataset_dir, bool background, bool decode,
+                                                 const Sampler *sampler,
+                                                 const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<OmniglotDataset>(StringToChar(dataset_dir), background, decode, sampler, cache);
+}
+
+/// \brief Function to create an OmniglotDataset.
+/// \notes A source dataset that reads images from a tree of directories.
+///     All images within one folder have the same label.
+///     The generated dataset has two columns ["image", "label"].
+/// \param[in] dataset_dir Path to the root directory that contains the dataset.
+/// \param[in] background A flag to use background dataset or evaluation dataset (Default=true).
+/// \param[in] decode A flag to decode in Omniglot (Default=false).
+/// \param[in] sampler Sampler object used to choose samples from the dataset.
+/// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
+/// \return Shared pointer to the current OmniglotDataset.
+inline std::shared_ptr<OmniglotDataset> Omniglot(const std::string &dataset_dir, bool background, bool decode,
+                                                 const std::reference_wrapper<Sampler> sampler,
+                                                 const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<OmniglotDataset>(StringToChar(dataset_dir), background, decode, sampler, cache);
+}
+
 /// \class PhotoTourDataset
 /// \brief A source dataset for reading and parsing PhotoTour dataset.
 class PhotoTourDataset : public Dataset {
