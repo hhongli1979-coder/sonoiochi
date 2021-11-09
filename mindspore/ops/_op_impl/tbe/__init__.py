@@ -327,6 +327,7 @@ from .bessel_i1e import _bessel_i1e_tbe
 from .batch_to_space_nd import _batch_to_space_nd_tbe
 from .space_to_batch_nd import _space_to_batch_nd_tbe
 from .bitwise_and import _bitwise_and_tbe
+from .bitwise_and_ds import _bitwise_and_ds_tbe
 from .bitwise_or import _bitwise_or_tbe
 from .bitwise_xor import _bitwise_xor_tbe
 from .reduce_all import _reduce_all_tbe
@@ -441,3 +442,4 @@ from .new_im2col import _new_im2col_tbe
 from .non_zero_ds import _non_zero_ds_tbe
 from .trunc import _trunc_tbe
 from .extract_volume_patches import _extract_volume_patches_tbe
+from .expm1_ds import _expm1_ds_tbe
