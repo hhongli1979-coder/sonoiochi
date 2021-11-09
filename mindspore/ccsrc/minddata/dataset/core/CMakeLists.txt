@@ -13,6 +13,7 @@ set(DATASET_CORE_SRC_FILES
         tensor_helpers.cc
         tensor_row.cc
         tensor_shape.cc
+        tensor_utils.cc
         )
 
 if(ENABLE_ACL)

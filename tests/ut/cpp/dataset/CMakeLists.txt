@@ -166,6 +166,7 @@ SET(DE_UT_SRCS
         type_cast_op_test.cc
         weighted_random_sampler_test.cc
         zip_op_test.cc
+        tensor_util_test.cc
         )
 
 if(ENABLE_PYTHON)
