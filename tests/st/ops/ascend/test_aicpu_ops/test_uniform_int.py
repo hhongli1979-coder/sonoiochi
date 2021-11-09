@@ -25,11 +25,13 @@ context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 class Net(nn.Cell):
     def __init__(self, shape, seed=0, seed2=0):
         super(Net, self).__init__()
-        self.uniformint = P.UniformInt(seed=seed)
+        self.uniformint = P.UniformInt()
         self.shape = shape
+        self.seed = Tensor(seed, mstype.uint32)
+        self.seed2 = Tensor(seed2, mstype.uint32)
 
     def construct(self, minval, maxval):
-        return self.uniformint(self.shape, minval, maxval)
+        return self.uniformint(self.shape, minval, maxval, self.seed, self.seed2)
 
 
 def test_net_1D():

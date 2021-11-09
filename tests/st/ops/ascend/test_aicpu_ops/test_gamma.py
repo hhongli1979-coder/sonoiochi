@@ -26,11 +26,13 @@ context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 class Net(nn.Cell):
     def __init__(self, shape, seed=0, seed2=0):
         super(Net, self).__init__()
-        self.gamma = P.Gamma(seed=seed, seed2=seed2)
+        self.gamma = P.Gamma()
         self.shape = shape
+        self.seed = Tensor(seed, mstype.uint32)
+        self.seed2 = Tensor(seed2, mstype.uint32)
 
     def construct(self, alpha, beta):
-        return self.gamma(self.shape, alpha, beta)
+        return self.gamma(self.shape, alpha, beta, self.seed, self.seed2)
 
 
 def test_net_1D():

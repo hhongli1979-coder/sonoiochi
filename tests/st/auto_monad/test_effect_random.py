@@ -195,12 +195,14 @@ class StandardNormalNet(nn.Cell):
         self.shape = shape
         self.seed = seed
         self.seed2 = seed2
-        self.standard_normal = P.StandardNormal(seed, seed2)
+        self.standard_normal = P.StandardNormal()
+        self.seed = Tensor(seed, mstype.uint32)
+        self.seed2 = Tensor(seed2, mstype.uint32)
 
     def construct(self):
-        s1 = self.standard_normal(self.shape)
-        s2 = self.standard_normal(self.shape)
-        s3 = self.standard_normal(self.shape)
+        s1 = self.standard_normal(self.shape, self.seed, self.seed2)
+        s2 = self.standard_normal(self.shape, self.seed, self.seed2)
+        s3 = self.standard_normal(self.shape, self.seed, self.seed2)
         return s1, s2, s3
 
 
@@ -222,12 +224,14 @@ class StandardLaplaceNet(nn.Cell):
         self.shape = shape
         self.seed = seed
         self.seed2 = seed2
-        self.standard_laplace = P.StandardLaplace(seed, seed2)
+        self.standard_laplace = P.StandardLaplace()
+        self.seed = Tensor(seed, mstype.uint32)
+        self.seed2 = Tensor(seed2, mstype.uint32)
 
     def construct(self):
-        s1 = self.standard_laplace(self.shape)
-        s2 = self.standard_laplace(self.shape)
-        s3 = self.standard_laplace(self.shape)
+        s1 = self.standard_laplace(self.shape, self.seed, self.seed2)
+        s2 = self.standard_laplace(self.shape, self.seed, self.seed2)
+        s3 = self.standard_laplace(self.shape, self.seed, self.seed2)
         return s1, s2, s3
 
 
@@ -251,12 +255,14 @@ class GammaNet(nn.Cell):
         self.beta = beta
         self.seed = seed
         self.seed2 = seed2
-        self.gamma = P.Gamma(seed, seed2)
+        self.gamma = P.Gamma()
+        self.seed = Tensor(seed, mstype.uint32)
+        self.seed2 = Tensor(seed2, mstype.uint32)
 
     def construct(self):
-        s1 = self.gamma(self.shape, self.alpha, self.beta)
-        s2 = self.gamma(self.shape, self.alpha, self.beta)
-        s3 = self.gamma(self.shape, self.alpha, self.beta)
+        s1 = self.gamma(self.shape, self.alpha, self.beta, self.seed, self.seed2)
+        s2 = self.gamma(self.shape, self.alpha, self.beta, self.seed, self.seed2)
+        s3 = self.gamma(self.shape, self.alpha, self.beta, self.seed, self.seed2)
         return s1, s2, s3
 
 
@@ -280,12 +286,14 @@ class PoissonNet(nn.Cell):
         self.shape = shape
         self.seed = seed
         self.seed2 = seed2
-        self.poisson = P.Poisson(seed, seed2)
+        self.poisson = P.Poisson()
+        self.seed = Tensor(seed, mstype.uint32)
+        self.seed2 = Tensor(seed2, mstype.uint32)
 
     def construct(self, mean):
-        s1 = self.poisson(self.shape, mean)
-        s2 = self.poisson(self.shape, mean)
-        s3 = self.poisson(self.shape, mean)
+        s1 = self.poisson(self.shape, mean, self.seed, self.seed2)
+        s2 = self.poisson(self.shape, mean, self.seed, self.seed2)
+        s3 = self.poisson(self.shape, mean, self.seed, self.seed2)
         return s1, s2, s3
 
 
@@ -308,12 +316,14 @@ class UniformIntNet(nn.Cell):
         self.shape = shape
         self.seed = seed
         self.seed2 = seed2
-        self.uniform_int = P.UniformInt(seed, seed2)
+        self.uniform_int = P.UniformInt()
+        self.seed = Tensor(seed, mstype.uint32)
+        self.seed2 = Tensor(seed2, mstype.uint32)
 
     def construct(self, minval, maxval):
-        s1 = self.uniform_int(self.shape, minval, maxval)
-        s2 = self.uniform_int(self.shape, minval, maxval)
-        s3 = self.uniform_int(self.shape, minval, maxval)
+        s1 = self.uniform_int(self.shape, minval, maxval, self.seed, self.seed2)
+        s2 = self.uniform_int(self.shape, minval, maxval, self.seed, self.seed2)
+        s3 = self.uniform_int(self.shape, minval, maxval, self.seed, self.seed2)
         return s1, s2, s3
 
 
@@ -337,12 +347,14 @@ class UniformRealNet(nn.Cell):
         self.shape = shape
         self.seed = seed
         self.seed2 = seed2
-        self.uniform_real = P.UniformReal(seed, seed2)
+        self.uniform_real = P.UniformReal()
+        self.seed = Tensor(seed, mstype.uint32)
+        self.seed2 = Tensor(seed2, mstype.uint32)
 
     def construct(self):
-        s1 = self.uniform_real(self.shape)
-        s2 = self.uniform_real(self.shape)
-        s3 = self.uniform_real(self.shape)
+        s1 = self.uniform_real(self.shape, self.seed, self.seed2)
+        s2 = self.uniform_real(self.shape, self.seed, self.seed2)
+        s3 = self.uniform_real(self.shape, self.seed, self.seed2)
         return s1, s2, s3
 
 
