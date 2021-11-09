@@ -1632,7 +1632,8 @@ class InvertPermutation(PrimitiveWithInfer):
         x_shp = x['shape']
         x_value = x['value']
         if x_value is None:
-            raise ValueError(f"For '{self.name}', the value of 'input_x' can not be None, but got {x_value}.")
+            raise ValueError(f"For '{self.name}', the value of 'input_x' can not be None, it must be tuple or list"
+                             f", but got {x_value}.")
         validator.check_value_type("shape", x_shp, [tuple, list], self.name)
         if mstype.issubclass_(x['dtype'], mstype.tensor):
             raise ValueError(f"For \'{self.name}\', the value of 'input_x' must be non-Tensor, but got {x['dtype']}")
@@ -3416,11 +3417,11 @@ class StridedSlice(PrimitiveWithInfer):
                     continue
                 if j < len(shrink_axis_pos) and shrink_axis_pos[j] == '1':
                     if (not -x_shape[i] <= begin < x_shape[i]) or stride < 0:
-                        raise IndexError(f"For '{self.name}', the 'strides' cannot be negative number and "
-                                         f"'begin' should be in [-{x_shape[i]}, {x_shape[i]}) "
-                                         f"when 'shrink_axis_mask' is greater than 0, "
-                                         f"but got 'shrink_axis_mask': {self.shrink_axis_mask}, 'strides': {stride}, "
-                                         f"'begin': {begin}.")
+                        raise IndexError(f"For '{self.name}', the value of the element in the tuple 'strides' can not "
+                                         f"be negative number and the value of the element in the tuple 'begin' "
+                                         f"should be in [-{x_shape[i]}, {x_shape[i]}) when 'shrink_axis_mask' is "
+                                         f"greater than 0, but got 'shrink_axis_mask': {self.shrink_axis_mask}, "
+                                         f"'strides': {stride}, 'begin': {begin}.")
                     j += 1
                     i += 1
                     continue
@@ -3452,11 +3453,11 @@ class StridedSlice(PrimitiveWithInfer):
                     continue
                 if j < len(shrink_axis_pos) and shrink_axis_pos[j] == '1':
                     if (not -x_shape[i] <= begin < x_shape[i]) or stride < 0:
-                        raise IndexError(f"For '{self.name}', the 'strides' cannot be negative number and "
-                                         f"'begin' should be in [-{x_shape[i]}, {x_shape[i]}) "
-                                         f"when 'shrink_axis_mask' is greater than 0, "
-                                         f"but got 'shrink_axis_mask': {self.shrink_axis_mask}, 'strides': {stride}, "
-                                         f"'begin': {begin}.")
+                        raise IndexError(f"For '{self.name}', the value of the element in the tuple 'strides' can not "
+                                         f"be negative number and the value of the element in the tuple 'begin' "
+                                         f"should be in [-{x_shape[i]}, {x_shape[i]}) when 'shrink_axis_mask' is "
+                                         f"greater than 0, but got 'shrink_axis_mask': {self.shrink_axis_mask}, "
+                                         f"'strides': {stride}, 'begin': {begin}.")
                     j += 1
                     i += 1
                     continue
@@ -3594,7 +3595,7 @@ class DiagPart(PrimitiveWithInfer):
         if len(x_shape) % 2 != 0 or \
                 not x_shape:
             raise ValueError(f"For \'{self.name}\', the rank of 'input_x' must be non-zero and even, "
-                             f"but got rank {len(x_shape)}, with shapes {x_shape}.")
+                             f"but got dimension {len(x_shape)}, with shapes {x_shape}.")
         length = len(x_shape) // 2
         for i in range(length):
             validator.check('input_shape[i + len(input_shape)/2]', x_shape[i + length],
@@ -3966,7 +3967,7 @@ class TensorScatterUpdate(PrimitiveWithInfer):
             raise ValueError(f"For '{self.name}', the last dimension of 'indices' must be less than or equal to "
                              f"the dimension of 'input_x', but got the "
                              f"last dimension of 'indices': {indices_shape[-1]} and the dimension of 'input_x': "
-                             f"{len(indices_shape)}.")
+                             f"{len(input_x_shape)}.")
 
         updates_shape_check = indices_shape[:-1] + input_x_shape[indices_shape[-1]:]
         if updates_shape_check != updates_shape:
@@ -4051,7 +4052,7 @@ class TensorScatterAdd(PrimitiveWithInfer):
             raise ValueError(f"For '{self.name}', the last dimension of 'indices' must be less than or equal to "
                              f"the dimension of 'input_x', but got the "
                              f"last dimension of 'indices': {indices_shape[-1]} and the dimension of 'input_x': "
-                             f"{len(indices_shape)}.")
+                             f"{len(input_x_shape)}.")
 
         updates_shape_check = indices_shape[:-1] + input_x_shape[indices_shape[-1]:]
         if updates_shape_check != updates_shape:
@@ -6039,7 +6040,8 @@ class EmbeddingLookup(PrimitiveWithCheck):
         validator.check_subclass("offset", offset['dtype'], mstype.int_, self.name)
         indices_shp = indices['shape']
         if not indices_shp:
-            raise ValueError(f"For '{self.name}', the 'input_indices' should not be a scalar, but got {indices_shp}.")
+            raise ValueError(f"For '{self.name}', the dimension of 'input_indices' should not "
+                             f"be zero, but got {len(indices_shp)}.")
         params_shp = params['shape']
         if len(params_shp) > 2:
             raise ValueError(f"For '{self.name}', the dimension of 'input_params' must <= 2, "
@@ -6402,7 +6404,7 @@ class TensorScatterMax(PrimitiveWithInfer):
             raise ValueError(f"For '{self.name}', the last dimension of 'indices' must be less than or equal to "
                              f"the dimension of 'input_x', but got the "
                              f"last dimension of 'indices': {indices_shape[-1]} and the dimension of 'input_x': "
-                             f"{len(indices_shape)}.")
+                             f"{len(input_x_shape)}.")
 
         updates_shape_check = indices_shape[:-1] + input_x_shape[indices_shape[-1]:]
         if updates_shape_check != updates_shape:
@@ -6486,7 +6488,7 @@ class TensorScatterMin(PrimitiveWithInfer):
             raise ValueError(f"For '{self.name}', the last dimension of 'indices' must be less than or equal to "
                              f"the dimension of 'input_x', but got the "
                              f"last dimension of 'indices': {indices_shape[-1]} and the dimension of 'input_x': "
-                             f"{len(indices_shape)}.")
+                             f"{len(input_x_shape)}.")
 
         updates_shape_check = indices_shape[:-1] + input_x_shape[indices_shape[-1]:]
         if updates_shape_check != updates_shape:
@@ -6571,7 +6573,7 @@ class TensorScatterSub(PrimitiveWithInfer):
             raise ValueError(f"For '{self.name}', the last dimension of 'indices' must be less than or equal to "
                              f"the dimension of 'input_x', but got the "
                              f"last dimension of 'indices': {indices_shape[-1]} and the dimension of 'input_x': "
-                             f"{len(indices_shape)}.")
+                             f"{len(input_x_shape)}.")
 
         updates_shape_check = indices_shape[:-1] + input_x_shape[indices_shape[-1]:]
         if updates_shape_check != updates_shape:
