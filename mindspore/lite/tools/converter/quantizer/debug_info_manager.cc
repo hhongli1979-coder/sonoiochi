@@ -409,10 +409,25 @@ int DebugInfoManager::CompareOriginWithDequant(const quant::SessionModel &origin
     auto dequant_before_callBack = GetBeforeCallBack(dequant_input_tensor_map, op_parameters, false);
     auto dequant_after_callBack = GetAfterCallBack(op_parameters, false);
     dequant.session->RunGraph(dequant_before_callBack, dequant_after_callBack);
-    // TODO clip rate compared cos
+    // TODO clip rate
+    for (auto &info : compared_info_) {
+      auto iter = origin_info_.find(info.primary_key);
+      if (iter == origin_info_.end()) {
+        continue;
+      }
+      if (iter->second.tensor_data.data_type != info.tensor_data.data_type ||
+          iter->second.tensor_data.size != info.tensor_data.size ||
+          iter->second.tensor_data.elements_num != info.tensor_data.elements_num) {
+        MS_LOG(ERROR) << info.primary_key << " "
+                      << " data is not match origin";
+        return RET_ERROR;
+      }
+      info.cos_similarity = mindposre::lite::CosSimilarity(iter->second.tensor_data.data, info.tensor_data.data,
+                                                           info.tensor_data.elements_num, info.tensor_data.data_type);
+    }
     // TODO Free Buf
+    PrintInfo();
   }
-  PrintInfo();
   return RET_OK;
 }
 }  // namespace mindspore::lite

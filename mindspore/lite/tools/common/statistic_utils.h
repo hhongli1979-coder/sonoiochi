@@ -83,51 +83,10 @@ float GetSparsity(const std::vector<T> &datas) {
   return 1.0 * zero_nums / datas.size();
 }
 
-// r = (q - Z) * S
-inline float GetDequantLowerBound(double scale, int zero_point, int bits) {
-  int q_min = mindspore::lite::QuantMin(bits, false);
-  float r = (q_min - zero_point) * scale;
-  return r;
-}
-
-// r = (q - Z) * S
-inline float GetDequantUpperBound(double scale, int zero_point, int bits) {
-  int q_max = mindspore::lite::QuantMax(bits, false);
-  float r = (q_max - zero_point) * scale;
-  return r;
-}
-
-// pass origin origin data and quant param to calculate overflow rate.
-template <typename T>
-float GetClipRate(const std::vector<mindspore::lite::LiteQuantParam> &quant_params, int input_index,
-                  const std::vector<T> &origin_datas, const std::vector<int> &dims, int preferred_dim) {
-  MS_ASSERT(!origin_datas.empty());
-  size_t clip_nums = 0;
-
-  std::vector<float> lower_bounds;
-  std::vector<float> upper_bounds;
-  for (auto &param : quant_params) {
-    float lower_bound = GetDequantLowerBound(param.scale, param.zeroPoint, param.bitNum);
-    float upper_bound = GetDequantUpperBound(param.scale, param.zeroPoint, param.bitNum);
-    lower_bounds.push_back(lower_bound);
-    upper_bounds.push_back(upper_bound);
-  }
-
-  for (size_t i = 0; i < origin_datas.size(); ++i) {
-    auto bucket_index = mindspore::lite::GetBucketIndex(dims, preferred_dim, input_index);
-    MS_ASSERT(bucket_index < lower_bounds.size());
-    auto data = origin_datas.at(i);
-    if (data < lower_bounds.at(bucket_index) || data > upper_bounds.at(bucket_index)) {
-      MS_LOG(ERROR) << " data:" << data << " lower_bounds:" << lower_bounds.at(bucket_index)
-                    << " upper_bounds:" << upper_bounds.at(bucket_index);
-      clip_nums++;
-    }
-  }
-  return 1.0f * clip_nums / origin_datas.size();
-}
-
 template <typename T>
 float CosSimilarity(const T *vector_a, const T *vector_b, size_t size) {
+  MS_ASSERT(vector_a != nullptr);
+  MS_ASSERT(vector_b != nullptr);
   MS_ASSERT(vector_a.size() == vector_b.size());
   float dot_sum = 0;
   float sum_a = 0;
@@ -150,5 +109,20 @@ float CosSimilarity(const T *vector_a, const T *vector_b, size_t size) {
   }
   return dot_sum / (std::sqrt(sum_a) * std::sqrt(sum_b));
 }
+
+inline float CosSimilarity(const void *vector_a, const void *vector_b, size_t size, mindspore::TypeId type_id) {
+  MS_ASSERT(vector_a != nullptr);
+  MS_ASSERT(vector_b != nullptr);
+  if (type_id == mindspore::kNumberTypeFloat32) {
+    return mindposre::lite::CosSimilarity<float>(static_cast<const float *>(vector_a),
+                                                 static_cast<const float *>(vector_b), size);
+  } else if (type_id == mindspore::kNumberTypeInt32) {
+    return mindposre::lite::CosSimilarity(static_cast<const int *>(vector_a), static_cast<const int *>(vector_b), size);
+  } else {
+    MS_LOG(ERROR) << "Unsupported data type:" << type_id;
+    return 0;
+  }
+}
+
 }  // namespace mindposre::lite
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_STATISTIC_UTILS_H_

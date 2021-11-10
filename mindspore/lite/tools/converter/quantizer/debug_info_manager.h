@@ -38,7 +38,7 @@ struct PrimaryKey {
            (p1.node_name == p2.node_name && p1.in_out_flag == p2.in_out_flag && p1.index < p2.index);
   }
   friend std::ostream &operator<<(std::ostream &os, const PrimaryKey &p) {  // for struct output
-    os << p.node_name << "," << p.in_out_flag << "," << p.index;
+    os << "[" << p.node_name << "," << p.in_out_flag << "," << p.index << "]";
     return os;
   }
 };
@@ -65,7 +65,7 @@ struct QuantDebugInfo {
   float var{0};
   float sparsity{0};
   float clip{0};
-  float cos_similarity{0};
+  float cos_similarity{1};
   TensorData tensor_data;
 };
 
