@@ -2685,7 +2685,7 @@ class Stack(PrimitiveWithInfer):
         return out
 
 
-class Unpack(PrimitiveWithInfer):
+class Unpack(Primitive):
     """
     Same as operator Unstack. Unpack will be deprecated in the future.
     Please use Unstack instead.
