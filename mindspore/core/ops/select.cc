@@ -103,10 +103,10 @@ AbstractBasePtr SelectInfer(const abstract::AnalysisEnginePtr &, const Primitive
 }
 
 bool isExistNullPtr(const ValuePtr &x, const ValuePtr &y, const ValuePtr &cond) {
-    if (x == nullptr || y == nullptr || cond_value == nullptr) {
-        return true;
-    }
-    return false;
+  if (x == nullptr || y == nullptr || cond_value == nullptr) {
+      return true;
+  }
+  return false;
 }
 
 ValuePtr SelectInferValue(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
