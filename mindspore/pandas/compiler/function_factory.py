@@ -15,3 +15,11 @@ class FunctionFactory:
     @classmethod
     def reduce_mean(cls, **kwargs):
         return cls.ff_.ReduceMean(axis=0)
+
+    @classmethod
+    def gb_count(cls, **kwargs):
+        return cls.ff_.GroupbyCount(axis=0)
+
+    @classmethod
+    def gb_sum(cls, **kwargs):
+        return cls.ff_.GroupbySum(axis=0)

@@ -107,3 +107,6 @@ mindspore/lite/test/do_test/
 
 # lite opencl compile file
 *.cl.inc
+
+# test csv files
+model_zoo/pandas/*.csv

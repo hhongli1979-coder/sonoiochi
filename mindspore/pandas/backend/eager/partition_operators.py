@@ -1,3 +1,4 @@
+from collections import OrderedDict
 import numpy as np
 import pandas
 
@@ -35,7 +36,7 @@ def repartition(partitions, output_shape):
             [
                 [Partition(
                     df.iloc[i : i + part_row_size, j : j + part_col_size].copy(),
-                    (p, q), 
+                    (p, q),
                     part_row_size,
                     part_col_size)
                     for j, q in zip(range(0, len(df.columns), part_col_size), range(output_shape[1]))
@@ -78,3 +79,87 @@ def axis_partition(partitions, axis):
 
 def to_numpy(partitions):
     return np.block([[part.get().to_numpy() for part in row_parts] for row_parts in partitions])
+
+def get_column_widths(partitions):
+    col_widths = [part.num_cols for part in partitions[0]]
+    return col_widths
+
+def get_row_lengths(partitions):
+    row_lengths = [part.num_rows for part in partitions[:, 0]]
+    return row_lengths
+
+def get_dict_of_partition_index(partitions, partition_sizes, indices):
+    ###NOTE: reference of Modin source code
+    """
+    partition_sizes: a list
+    when axis==0, it needs partition_row_lengths
+    when axis==0, it needs partition_column_widths
+    """
+    bins = np.array(partition_sizes)
+    cumulative = np.append(bins[:-1].cumsum(), np.iinfo(bins.dtype).max)
+    partition_ids = np.digitize(indices, cumulative)
+    count_for_each_partition = np.array([(partition_ids == i).sum() for i in range(len(cumulative))]).cumsum()
+
+    def internal(block_idx, global_index):
+        """Transform global index to internal one for given block (identified by its index)."""
+        return (
+            global_index
+            if not block_idx
+            else np.subtract(
+                global_index, cumulative[min(block_idx, len(cumulative) - 1) - 1]
+            )
+        )
+
+    if count_for_each_partition[0] > 0:
+        first_partition_indices = [
+            (0, internal(0, indices[slice(count_for_each_partition[0])]))
+        ]
+    else:
+        first_partition_indices = []
+    partition_ids_with_indices = first_partition_indices + [
+        (
+            i,
+            internal(
+                i,
+                indices[
+                    slice(
+                        count_for_each_partition[i - 1],
+                        count_for_each_partition[i],
+                    )
+                ],
+            ),
+        )
+        for i in range(1, len(count_for_each_partition))
+        if count_for_each_partition[i] > count_for_each_partition[i - 1]
+    ]
+
+    ### special handling for the current partition method, may be deprecated
+    ### remove the longer indexes of partitions
+    last_partition_ids_with_indices = list(partition_ids_with_indices[-1])
+    last_partition_ids_with_indices[-1] = last_partition_ids_with_indices[-1][:bins[-1]]
+    partition_ids_with_indices[-1] = tuple(last_partition_ids_with_indices)
+    return OrderedDict(partition_ids_with_indices)
+
+def mask(partitions, rows_index, columns_index):
+    partition_column_widths = get_column_widths(partitions)
+    partition_row_lengths = get_row_lengths(partitions)
+
+    if rows_index is not None:
+        rows_partition_index_dict = get_dict_of_partition_index(partitions, partition_row_lengths, rows_index)
+    if columns_index is not None:
+        columns_partition_index_dict = get_dict_of_partition_index(partitions, partition_column_widths, columns_index)
+
+    output_partitions = np.array(
+        [
+            [
+                partitions[row_idx][col_idx].mask(row_internal_indices, col_internal_indices)
+                for col_idx, col_internal_indices in columns_partition_index_dict.items()
+            ]
+            for row_idx, row_internal_indices in rows_partition_index_dict.items()
+        ]
+    )
+
+    return output_partitions
+
+def groupby_count(partitions, axis, keys, map_func, reduce_func):
+    pass
