@@ -21,14 +21,20 @@
 #include <memory>
 
 #include "ir/func_graph.h"
+#include "proto/mind_ir.pb.h"
 
 namespace mindspore {
+bool LoadGraphParameter(const string &mindir_path, mind_ir::ModelProto *const origin_model,
+                        const unsigned char *dec_key = nullptr, const size_t key_len = 0,
+                        const std::string &dec_mode = std::string("AES-GCM"));
 std::shared_ptr<FuncGraph> LoadMindIR(const std::string &file_name, bool is_lite = false,
                                       const unsigned char *dec_key = nullptr, const size_t key_len = 0,
                                       const std::string &dec_mode = std::string("AES-GCM"), bool inc_load = false);
 std::vector<std::shared_ptr<FuncGraph>> LoadMindIRs(const std::vector<std::string> file_names, bool is_lite = false,
                                                     const unsigned char *dec_key = nullptr, const size_t key_len = 0,
                                                     const std::string &dec_mode = std::string("AES-GCM"));
+std::shared_ptr<FuncGraph> LoadCompileCache(const std::string &file_name);
+
 std::string LoadPreprocess(const std::string &file_name);
 std::shared_ptr<std::vector<char>> ReadProtoFile(const std::string &file);
 std::shared_ptr<FuncGraph> ConvertStreamToFuncGraph(const char *buf, const size_t buf_size, bool is_lite = false);

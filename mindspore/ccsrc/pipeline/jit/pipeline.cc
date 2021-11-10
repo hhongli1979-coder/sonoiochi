@@ -187,7 +187,7 @@ void GetCachedFuncGraph(const ResourcePtr &resource, const std::string &queue_na
     return;
   }
   MS_LOG(INFO) << "Use the compilation cache \"" << realpath.value() << "\" and execute the backend actions only.";
-  FuncGraphPtr fg = mindspore::LoadMindIR(realpath.value());
+  FuncGraphPtr fg = mindspore::LoadCompileCache(realpath.value());
   if (fg == nullptr) {
     MS_LOG(ERROR) << "Failed to load the compilation cache file: " << realpath.value();
     return;
