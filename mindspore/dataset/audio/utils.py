@@ -20,6 +20,23 @@ from enum import Enum
 import mindspore._c_dataengine as cde
 
 
+class BorderType(str, Enum):
+    """
+    Border Types,
+
+    Possible enumeration values are: BorderType.CONSTANT, BorderType.EDGE, BorderType.REFLECT, BorderType.SYMMETRIC.
+
+    - BorderType.CONSTANT: means the border type is constant.
+    - BorderType.EDGE: means the border type is edge.
+    - BorderType.REFLECT: means the border type is reflect.
+    - BorderType.SYMMETRIC: means the border type is symmetric.
+    """
+    CONSTANT: str = "constant"
+    EDGE: str = "edge"
+    REFLECT: str = "reflect"
+    SYMMETRIC: str = "symmetric"
+
+
 class FadeShape(str, Enum):
     """
     Fade Shapes.
@@ -141,3 +158,23 @@ def CreateDct(n_mfcc, n_mels, norm=NormMode.NONE):
     if n_mels <= 0:
         raise ValueError("n_mels must be greater than 0, but got {0}.".format(n_mels))
     return cde.CreateDct(n_mfcc, n_mels, DE_C_NORMMODE_TYPE[norm]).as_array()
+
+
+class WindowType(str, Enum):
+    """
+    Window Function types,
+
+    Possible enumeration values are: WindowType.BARTLETT, WindowType.BLACKMAN, WindowType.HAMMING, WindowType.HANN,
+    WindowType.KAISER.
+
+    - WindowType.BARTLETT: means the type of window function is bartlett.
+    - WindowType.BLACKMAN: means the type of window function is blackman.
+    - WindowType.HAMMING: means the type of window function is hamming.
+    - WindowType.HANN: means the type of window function is hann.
+    - WindowType.KAISER: means the type of window function is kaiser.
+    """
+    BARTLETT: str = "bartlett"
+    BLACKMAN: str = "blackman"
+    HAMMING: str = "hamming"
+    HANN: str = "hann"
+    KAISER: str = "kaiser"
