@@ -128,7 +128,6 @@ class TestMinddataProfilingManager:
             for i in range(num_ops):
                 assert op_info[i]["op_type"] in op_list
 
-    @pytest.mark.forked
     def test_profiling_simple_pipeline(self):
         """
         Generator -> Shuffle -> Batch
@@ -162,7 +161,6 @@ class TestMinddataProfilingManager:
         assert os.path.exists(cpu_util_file) is True
         assert os.path.exists(dataset_iterator_file) is True
 
-    @pytest.mark.forked
     def test_profiling_complex_pipeline(self):
         """
         Generator -> Map     ->
@@ -204,7 +202,6 @@ class TestMinddataProfilingManager:
         # Confirm CPU util JSON file content, when 5 ops are in the pipeline JSON file
         self.confirm_cpuutil(5, cpu_util_file)
 
-    @pytest.mark.forked
     def test_profiling_inline_ops_pipeline1(self):
         """
         Test pipeline with inline ops: Concat and EpochCtrl
@@ -259,7 +256,6 @@ class TestMinddataProfilingManager:
         # Confirm CPU util JSON file content, when 4 ops are in the pipeline JSON file
         self.confirm_cpuutil(4, cpu_util_file)
 
-    @pytest.mark.forked
     def test_profiling_inline_ops_pipeline2(self):
         """
         Test pipeline with many inline ops
@@ -301,7 +297,6 @@ class TestMinddataProfilingManager:
         # Confirm CPU util JSON file content, when 5 ops are in the pipeline JSON file
         self.confirm_cpuutil(5, cpu_util_file)
 
-    @pytest.mark.forked
     def test_profiling_sampling_interval(self):
         """
         Test non-default monitor sampling interval
@@ -322,7 +317,6 @@ class TestMinddataProfilingManager:
 
         ds.config.set_monitor_sampling_interval(interval_origin)
 
-    @pytest.mark.forked
     def test_profiling_basic_pipeline(self):
         """
         Test with this basic pipeline
@@ -370,7 +364,6 @@ class TestMinddataProfilingManager:
         # Confirm CPU util JSON file content, when 5 ops are in the pipeline JSON file
         self.confirm_cpuutil(5, cpu_util_file)
 
-    @pytest.mark.forked
     def test_profiling_cifar10_pipeline(self):
         """
         Test with this common pipeline with Cifar10
@@ -418,7 +411,6 @@ class TestMinddataProfilingManager:
         # Confirm CPU util JSON file content, when 5 ops are in the pipeline JSON file
         self.confirm_cpuutil(5, cpu_util_file)
 
-    @pytest.mark.forked
     def test_profiling_seq_pipelines_epochctrl3(self):
         """
         Test with these 2 sequential pipelines:
@@ -459,7 +451,6 @@ class TestMinddataProfilingManager:
         # self.confirm_ops_in_pipeline(2, ["GeneratorOp", "BatchOp"], pipeline_file)
         # self.confirm_cpuutil(2, cpu_util_file)
 
-    @pytest.mark.forked
     def test_profiling_seq_pipelines_epochctrl2(self):
         """
         Test with these 2 sequential pipelines:
@@ -499,7 +490,6 @@ class TestMinddataProfilingManager:
         # self.confirm_ops_in_pipeline(3, ["GeneratorOp", "BatchOp", "EpochCtrlOp"], pipeline_file)
         # self.confirm_cpuutil(3, cpu_util_file)
 
-    @pytest.mark.forked
     def test_profiling_seq_pipelines_repeat(self):
         """
         Test with these 2 sequential pipelines:
