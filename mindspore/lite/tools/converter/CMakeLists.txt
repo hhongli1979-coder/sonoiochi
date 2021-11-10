@@ -51,7 +51,6 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/adapter/acl_pass.cc
 
         ${SRC_DIR}/common/quant_utils.cc
-        ${SRC_DIR}/common/dynamic_library_loader.cc
         ${SRC_DIR}/train/train_populate_parameter.cc
 
         ../optimizer/common/*.cc

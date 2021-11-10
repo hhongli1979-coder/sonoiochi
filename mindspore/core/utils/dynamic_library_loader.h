@@ -14,13 +14,12 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_COMMON_DYNAMIC_LIBRARY_LOADER_H_
-#define MINDSPORE_LITE_SRC_COMMON_DYNAMIC_LIBRARY_LOADER_H_
+#ifndef MINDSPORE_CORE_UTILS_DYNAMIC_LIBRARY_LOADER_H_
+#define MINDSPORE_CORE_UTILS_DYNAMIC_LIBRARY_LOADER_H_
 
 #include <string>
 
 namespace mindspore {
-namespace lite {
 class DynamicLibraryLoader {
  public:
   DynamicLibraryLoader() = default;
@@ -32,8 +31,6 @@ class DynamicLibraryLoader {
  private:
   void *handler_ = nullptr;
 };
-
-}  // namespace lite
 }  // namespace mindspore
 
-#endif  // MINDSPORE_LITE_SRC_COMMON_DYNAMIC_LIBRARY_LOADER_H_
+#endif  // MINDSPORE_CORE_UTILS_DYNAMIC_LIBRARY_LOADER_H_
