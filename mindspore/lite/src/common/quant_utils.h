@@ -49,20 +49,20 @@ static constexpr double SCALE_THREASHOLD = 1e-38;
 
 static constexpr int kPerTensor = 1;
 
-inline int QuantMax(int bits, TypeId type) {
-  if (type == kNumberTypeInt8) {
+inline int QuantMax(int bits, bool is_unsigned) {
+  if (!is_unsigned) {
     return (1 << static_cast<unsigned int>(bits - 1)) - 1;
-  } else if (type == kNumberTypeUInt8) {
+  } else {
     return (1 << static_cast<unsigned int>(bits)) - 1;
   }
-  return 0;
 }
 
-inline int QuantMin(int bits, TypeId type) {
-  if (type == kNumberTypeInt8) {
+inline int QuantMin(int bits, bool is_unsigned) {
+  if (!is_unsigned) {
     return -(1 << static_cast<unsigned int>(bits - 1));
+  } else {
+    return -(1 << static_cast<unsigned int>(bits));
   }
-  return 0;
 }
 
 STATUS CalQuantizationParams(schema::QuantParamT *quant_param, double real_min, double real_max, bool narrow_range,

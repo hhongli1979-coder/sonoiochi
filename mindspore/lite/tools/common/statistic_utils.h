@@ -85,14 +85,14 @@ float GetSparsity(const std::vector<T> &datas) {
 
 // r = (q - Z) * S
 inline float GetDequantLowerBound(double scale, int zero_point, int bits) {
-  int q_min = mindspore::lite::QuantMin(bits, mindspore::kNumberTypeInt8);
+  int q_min = mindspore::lite::QuantMin(bits, false);
   float r = (q_min - zero_point) * scale;
   return r;
 }
 
 // r = (q - Z) * S
 inline float GetDequantUpperBound(double scale, int zero_point, int bits) {
-  int q_max = mindspore::lite::QuantMax(bits, mindspore::kNumberTypeInt8);
+  int q_max = mindspore::lite::QuantMax(bits, false);
   float r = (q_max - zero_point) * scale;
   return r;
 }
@@ -114,10 +114,12 @@ float GetClipRate(const std::vector<mindspore::lite::LiteQuantParam> &quant_para
   }
 
   for (size_t i = 0; i < origin_datas.size(); ++i) {
-    auto bucket_index = mindspore::lite::GetBucketIndex(dims, preferred_dim, i);
+    auto bucket_index = mindspore::lite::GetBucketIndex(dims, preferred_dim, input_index);
     MS_ASSERT(bucket_index < lower_bounds.size());
     auto data = origin_datas.at(i);
     if (data < lower_bounds.at(bucket_index) || data > upper_bounds.at(bucket_index)) {
+      MS_LOG(ERROR) << " data:" << data << " lower_bounds:" << lower_bounds.at(bucket_index)
+                    << " upper_bounds:" << upper_bounds.at(bucket_index);
       clip_nums++;
     }
   }

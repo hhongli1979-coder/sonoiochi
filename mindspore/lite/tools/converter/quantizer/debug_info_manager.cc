@@ -133,6 +133,47 @@ int DebugInfoManager::SaveInfo(const std::string &file_path) {
   return RET_OK;
 }
 
+int DebugInfoManager::SetOriginStaticInfo(QuantDebugInfo *quant_debug_info, const mindspore::lite::Tensor &tensor) {
+  if (tensor.data_type() == kNumberTypeFloat32) {
+    std::vector<float> tensor_data_vector(static_cast<float *>(tensor.data()),
+                                          static_cast<float *>(tensor.data()) + tensor.ElementsNum());
+    GetStatByTensor(tensor_data_vector, quant_debug_info);
+  } else if (tensor.data_type() == kNumberTypeInt32) {
+    std::vector<int> tensor_data_vector(static_cast<int *>(tensor.data()),
+                                        static_cast<int *>(tensor.data()) + tensor.ElementsNum());
+    GetStatByTensor(tensor_data_vector, quant_debug_info);
+  } else {
+    MS_LOG(ERROR) << tensor.tensor_name() << " unsupported data type " << tensor.data_type();
+    return RET_ERROR;
+  }
+  quant_debug_info->clip = 0;
+  return RET_OK;
+}
+
+int DebugInfoManager::SetDequantStaticInfo(OpParameter *op_parameter, int tensor_index,
+                                           QuantDebugInfo *quant_debug_info, const mindspore::lite::Tensor &tensor) {
+  auto preferred_dim = mindspore::lite::WeightDecoder::GetPreferredDim(op_parameter, tensor_index, tensor.shape());
+  float *dequant_data;
+  if (tensor.data_type() == kNumberTypeInt8) {
+    dequant_data = mindspore::lite::WeightDecoder::DequantData<int8_t, float>(&tensor, preferred_dim);
+  } else if (tensor.data_type() == kNumberTypeInt32) {  // Bias
+    dequant_data = mindspore::lite::WeightDecoder::DequantData<int, float>(&tensor, preferred_dim);
+  } else if (tensor.data_type() == kNumberTypeFloat32) {  // QuantDTypeCast(int8->float32/float32->int8)
+    dequant_data = static_cast<float *>(tensor.data());
+  } else {
+    MS_LOG(ERROR) << tensor.tensor_name() << " unsupported data type " << tensor.data_type();
+    return RET_ERROR;
+  }
+  std::vector<float> dequant_tensor_data(dequant_data, dequant_data + tensor.ElementsNum());
+  GetStatByTensor(dequant_tensor_data, quant_debug_info);
+  quant_debug_info->clip = mindposre::lite::GetClipRate(tensor.quant_params(), tensor_index, dequant_tensor_data,
+                                                        tensor.shape(), preferred_dim);
+  if (quant_debug_info->clip > 0) {
+    MS_LOG(ERROR) << tensor.tensor_name() << ":" << quant_debug_info->clip;
+  }
+  return RET_OK;
+}
+
 int DebugInfoManager::AddOriginInfo(const mindspore::CallBackParam &call_back_param, OpParameter *op_parameter,
                                     bool is_input, int tensor_index, mindspore::lite::Tensor *origin_tensor) {
   CHECK_NULL_RETURN(op_parameter);
@@ -148,31 +189,22 @@ int DebugInfoManager::AddOriginInfo(const mindspore::CallBackParam &call_back_pa
   origin_debug_info.node_type = call_back_param.node_type;
   origin_debug_info.tensor_name = origin_tensor->tensor_name();
   origin_debug_info.tensor_type_flag = origin_tensor->IsConst() ? WEIGHT : ACTIVATION;
-  // TODO 判断多种 数据类型 fp16
-  if (origin_tensor->data_type() == kNumberTypeFloat32) {
-    std::vector<float> tensor_data_vector(static_cast<float *>(origin_tensor->data()),
-                                          static_cast<float *>(origin_tensor->data()) + origin_tensor->ElementsNum());
-    GetStatByTensor(tensor_data_vector, &origin_debug_info);
-  } else if (origin_tensor->data_type() == kNumberTypeInt32) {
-    std::vector<int> tensor_data_vector(static_cast<int *>(origin_tensor->data()),
-                                        static_cast<int *>(origin_tensor->data()) + origin_tensor->ElementsNum());
-    GetStatByTensor(tensor_data_vector, &origin_debug_info);
-  } else {
-    MS_LOG(ERROR) << origin_tensor->tensor_name() << " unsupported data type " << origin_tensor->data_type();
+  auto ret = SetOriginStaticInfo(&origin_debug_info, *origin_tensor);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << origin_tensor->tensor_name() << " get origin static info failed.";
     return RET_ERROR;
   }
-
   origin_debug_info.data_type_flag = ORIGIN;
   origin_debug_info.clip = 0;
   origin_debug_info.cos_similarity = 1;
 
   origin_debug_info.tensor_data.data = malloc(origin_tensor->Size());
   CHECK_MALLOC_RES(origin_debug_info.tensor_data.data, RET_NULL_PTR);
-  auto ret =
+  ret =
     memcpy_s(origin_debug_info.tensor_data.data, origin_tensor->Size(), origin_tensor->data(), origin_tensor->Size());
   if (ret != EOK) {
     MS_LOG(ERROR) << "memcpy memory failed.";
-    return false;
+    return RET_ERROR;
   }
   origin_debug_info.tensor_data.data_type = origin_tensor->data_type();
   origin_debug_info.tensor_data.size = origin_tensor->Size();
@@ -194,40 +226,17 @@ int DebugInfoManager::AddComparedInfo(const mindspore::CallBackParam &call_back_
   compared_debug_info.data_type_flag = DEQUANT;
   compared_debug_info.tensor_type_flag = compared_tensor->IsConst() ? WEIGHT : ACTIVATION;
   if (!compared_tensor->quant_params().empty()) {
-    // TODO 抽象函数
-    auto preferred_dim =
-      mindspore::lite::WeightDecoder::GetPreferredDim(op_parameter, tensor_index, compared_tensor->shape());
-    float *dequant_data;
-    if (compared_tensor->data_type() == kNumberTypeInt8) {
-      dequant_data = mindspore::lite::WeightDecoder::DequantData<int8_t, float>(compared_tensor, preferred_dim);
-    } else if (compared_tensor->data_type() == kNumberTypeInt32) {  // Bias
-      dequant_data = mindspore::lite::WeightDecoder::DequantData<int, float>(compared_tensor, preferred_dim);
-    } else if (compared_tensor->data_type() == kNumberTypeFloat32) {  // QuantDTypeCast(int8->float32/float32->int8)
-      dequant_data = static_cast<float *>(compared_tensor->data());
-    } else {
-      MS_LOG(ERROR) << compared_tensor->tensor_name() << " unsupported data type " << compared_tensor->data_type();
+    auto ret = SetDequantStaticInfo(op_parameter, tensor_index, &compared_debug_info, *compared_tensor);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << compared_tensor->tensor_name() << " get dequant static info failed.";
       return RET_ERROR;
     }
-    std::vector<float> dequant_tensor_data(dequant_data, dequant_data + compared_tensor->ElementsNum());
-    GetStatByTensor(dequant_tensor_data, &compared_debug_info);
-    compared_debug_info.clip = mindposre::lite::GetClipRate(
-      compared_tensor->quant_params(), tensor_index, dequant_tensor_data, compared_tensor->shape(), preferred_dim);
   } else {
-    if (compared_tensor->data_type() == kNumberTypeFloat32) {
-      // TODO 抽象函数 + 判断多种 数据类型 fp16
-      std::vector<float> tensor_data_vector(
-        static_cast<float *>(compared_tensor->data()),
-        static_cast<float *>(compared_tensor->data()) + compared_tensor->ElementsNum());
-      GetStatByTensor(tensor_data_vector, &compared_debug_info);
-    } else if (compared_tensor->data_type() == kNumberTypeInt32) {
-      std::vector<int> tensor_data_vector(static_cast<int *>(compared_tensor->data()),
-                                          static_cast<int *>(compared_tensor->data()) + compared_tensor->ElementsNum());
-      GetStatByTensor(tensor_data_vector, &compared_debug_info);
-    } else {
-      MS_LOG(ERROR) << compared_tensor->tensor_name() << " unsupported data type " << compared_tensor->data_type();
+    auto ret = SetOriginStaticInfo(&compared_debug_info, *compared_tensor);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << compared_tensor->tensor_name() << " get origin static info failed.";
       return RET_ERROR;
     }
-    compared_debug_info.clip = 0;
   }
   compared_debug_info.tensor_data.data = malloc(compared_tensor->Size());
   CHECK_MALLOC_RES(compared_debug_info.tensor_data.data, RET_NULL_PTR);

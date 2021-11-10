@@ -81,6 +81,11 @@ class DebugInfoManager {
 
   int SaveInfo(const std::string &file_path);
 
+  int SetOriginStaticInfo(QuantDebugInfo *quant_debug_info, const mindspore::lite::Tensor &tensor);
+
+  int SetDequantStaticInfo(OpParameter *op_parameter, int tensor_index, QuantDebugInfo *quant_debug_info,
+                           const mindspore::lite::Tensor &tensor);
+
   int CompareOriginWithDequant(const quant::SessionModel &origin, const quant::SessionModel &dequant,
                                const preprocess::DataPreProcessParam &data_preprocess,
                                const std::string &debug_info_save_path,
