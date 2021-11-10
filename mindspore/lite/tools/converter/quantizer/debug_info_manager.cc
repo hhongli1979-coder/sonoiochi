@@ -147,6 +147,17 @@ int DebugInfoManager::SetOriginStaticInfo(QuantDebugInfo *quant_debug_info, cons
     return RET_ERROR;
   }
   quant_debug_info->clip = 0;
+
+  quant_debug_info->tensor_data.data = malloc(tensor.Size());
+  CHECK_MALLOC_RES(quant_debug_info->tensor_data.data, RET_NULL_PTR);
+  auto ret = memcpy_s(quant_debug_info->tensor_data.data, tensor.Size(), tensor.data(), tensor.Size());
+  if (ret != EOK) {
+    MS_LOG(ERROR) << "memcpy memory failed.";
+    return false;
+  }
+  quant_debug_info->tensor_data.data_type = tensor.data_type();
+  quant_debug_info->tensor_data.size = tensor.Size();
+  quant_debug_info->tensor_data.elements_num = tensor.ElementsNum();
   return RET_OK;
 }
 
@@ -158,7 +169,7 @@ int DebugInfoManager::SetDequantStaticInfo(OpParameter *op_parameter, int tensor
     dequant_data = mindspore::lite::WeightDecoder::DequantData<int8_t, float>(&tensor, preferred_dim);
   } else if (tensor.data_type() == kNumberTypeInt32) {  // Bias
     dequant_data = mindspore::lite::WeightDecoder::DequantData<int, float>(&tensor, preferred_dim);
-  } else if (tensor.data_type() == kNumberTypeFloat32) {  // QuantDTypeCast(int8->float32/float32->int8)
+  } else if (tensor.data_type() == kNumberTypeFloat32) {  // QuantDTypeCast(float32->int8)
     dequant_data = static_cast<float *>(tensor.data());
   } else {
     MS_LOG(ERROR) << tensor.tensor_name() << " unsupported data type " << tensor.data_type();
@@ -166,11 +177,18 @@ int DebugInfoManager::SetDequantStaticInfo(OpParameter *op_parameter, int tensor
   }
   std::vector<float> dequant_tensor_data(dequant_data, dequant_data + tensor.ElementsNum());
   GetStatByTensor(dequant_tensor_data, quant_debug_info);
-  quant_debug_info->clip = mindposre::lite::GetClipRate(tensor.quant_params(), tensor_index, dequant_tensor_data,
-                                                        tensor.shape(), preferred_dim);
-  if (quant_debug_info->clip > 0) {
-    MS_LOG(ERROR) << "quant_debug_info->clip > 0 " << tensor.tensor_name() << ":" << quant_debug_info->clip;
+
+  size_t buf_size = dequant_tensor_data.size() * sizeof(float);
+  quant_debug_info->tensor_data.data = malloc(buf_size);
+  CHECK_MALLOC_RES(quant_debug_info->tensor_data.data, RET_NULL_PTR);
+  auto ret = memcpy_s(quant_debug_info->tensor_data.data, buf_size, dequant_tensor_data.data(), buf_size);
+  if (ret != EOK) {
+    MS_LOG(ERROR) << "memcpy memory failed.";
+    return false;
   }
+  quant_debug_info->tensor_data.data_type = kNumberTypeFloat32;
+  quant_debug_info->tensor_data.size = buf_size;
+  quant_debug_info->tensor_data.elements_num = tensor.ElementsNum();
   return RET_OK;
 }
 
@@ -238,17 +256,6 @@ int DebugInfoManager::AddComparedInfo(const mindspore::CallBackParam &call_back_
       return RET_ERROR;
     }
   }
-  compared_debug_info.tensor_data.data = malloc(compared_tensor->Size());
-  CHECK_MALLOC_RES(compared_debug_info.tensor_data.data, RET_NULL_PTR);
-  auto ret = memcpy_s(compared_debug_info.tensor_data.data, compared_tensor->Size(), compared_tensor->data(),
-                      compared_tensor->Size());
-  if (ret != EOK) {
-    MS_LOG(ERROR) << "memcpy memory failed.";
-    return false;
-  }
-  compared_debug_info.tensor_data.data_type = compared_tensor->data_type();
-  compared_debug_info.tensor_data.size = compared_tensor->Size();
-  compared_debug_info.tensor_data.elements_num = compared_tensor->ElementsNum();
   compared_info_.push_back(compared_debug_info);
   return RET_OK;
 }
@@ -340,7 +347,6 @@ KernelCallBack DebugInfoManager::GetBeforeCallBack(
             return false;
           }
         }
-
         AddComparedInfo(call_param, op_parameters.at(call_param.node_name), true, i,
                         static_cast<mindspore::lite::Tensor *>(tensor));
       }
@@ -403,8 +409,9 @@ int DebugInfoManager::CompareOriginWithDequant(const quant::SessionModel &origin
     auto dequant_before_callBack = GetBeforeCallBack(dequant_input_tensor_map, op_parameters, false);
     auto dequant_after_callBack = GetAfterCallBack(op_parameters, false);
     dequant.session->RunGraph(dequant_before_callBack, dequant_after_callBack);
+    // TODO clip rate compared cos
+    // TODO Free Buf
   }
-  // TODO compared cos
   PrintInfo();
   return RET_OK;
 }
