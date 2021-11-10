@@ -25,3 +25,7 @@ class BaseFrame(ABC):
     @abstractmethod
     def to_pandas(self):
         pass
+
+    @abstractmethod
+    def to_numpy(self):
+        pass

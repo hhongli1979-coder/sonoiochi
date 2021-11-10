@@ -61,3 +61,7 @@ class EagerFrame(BaseFrame):
             return df.apply(func, axis=axis, *args, **kwargs)
 
         return wrapper
+
+
+    def to_numpy(self):
+        return ops.to_numpy(self.partitions)

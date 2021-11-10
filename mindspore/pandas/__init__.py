@@ -24,9 +24,9 @@ Note:
 
 from .config import *
 from .dataframe import (DataFrame)
-from .io import (read_csv)
+from .io import (read_csv, from_numpy)
 from .series import (Series)
 
-__all__ = ["DataFrame", "read_csv", "Series"]
+__all__ = ["DataFrame", "read_csv", "from_numpy", "Series"]
 
 __all__.sort()

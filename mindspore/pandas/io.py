@@ -77,3 +77,7 @@ def read_csv(
     storage_options: StorageOptions = None,
 ):
     return qc.read_csv(filepath_or_buffer)
+
+
+def from_numpy(input_array):
+    return qc.from_numpy(input_array)

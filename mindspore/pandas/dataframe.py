@@ -40,3 +40,12 @@ class DataFrame(object):
 
     def _get_axis_number(self, axis):
         return pandas.DataFrame._get_axis_number(axis)
+
+    def to_numpy(self):
+        return self.backend_frame.to_numpy()
+
+    def __array__(self):
+        return self.to_numpy()
+
+    def __array_wrap__(self, result, context=None):
+        return qc.from_numpy(result)
