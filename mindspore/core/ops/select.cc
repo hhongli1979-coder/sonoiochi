@@ -41,6 +41,7 @@ void SelectImpl(const bool *conds, void *x, void *y, void *result, size_t size) 
     result_data[i] = cond ? x_data[i] : y_data[i];
   }
 }
+
 abstract::BaseShapePtr SelectInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto cond_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kCondIndex]->BuildShape());
@@ -68,10 +69,18 @@ abstract::BaseShapePtr SelectInferShape(const PrimitivePtr &primitive, const std
 }
 
 TypePtr SelectInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(prim);
   auto prim_name = prim->name();
+  const int64_t input_num = 3;
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizetoLong(input_args.size()), kGreaterEqual, input_num, prim_name);
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+
   auto x_type = input_args[kXIndex]->BuildType();
   auto y_type = input_args[kYIndex]->BuildType();
   auto cond_type = input_args[kCondIndex]->BuildType();
+
   (void)CheckAndConvertUtils::CheckSubClass("x_type", x_type, {kTensorType}, prim_name);
   (void)CheckAndConvertUtils::CheckSubClass("y_type", y_type, {kTensorType}, prim_name);
   (void)CheckAndConvertUtils::CheckTensorTypeValid("cond", cond_type, {kBool}, prim_name);
@@ -79,15 +88,24 @@ TypePtr SelectInferType(const PrimitivePtr &prim, const std::vector<AbstractBase
     MS_EXCEPTION(TypeError) << prim_name << "the x_type " << x_type->ToString() << " must be the same as y_type "
                             << y_type->ToString();
   }
-  return x_type;
+
+  std::map<std::string, TypePtr> types;
+  (void)types.emplace("x", x_type);
+  (void)types.emplace("y", y_type);
+  (void)types.emplace("cond", cond_type)
+  // // check_scalar_or_tensor_types_same
+  return CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types, "Select");
 }
+
 AbstractBasePtr SelectInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                             const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
   const int64_t input_num = 3;
-  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, "ops [select]");
-  auto type = SelectInferType(primitive, input_args);
-  auto shape = SelectInferShape(primitive, input_args);
-  return abstract::MakeAbstract(shape, type);
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
+  auto infer_type = SelectInferType(primitive, input_args);
+  auto infer_shape = SelectInferShape(primitive, input_args);
+//  return abstract::MakeAbstract(shape, type);
+  return std::make_shared<abstract::AbstractTensor>(infer_type, infer_shape);
 }
 
 ValuePtr SelectInferValue(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
