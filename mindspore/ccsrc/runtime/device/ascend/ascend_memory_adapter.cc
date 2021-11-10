@@ -36,6 +36,8 @@ bool AscendMemAdapter::Initialize() {
     MS_LOG(EXCEPTION) << "Get Device HBM memory size failed, ret = " << ret << ", total HBM size :" << device_hbm_size_;
   }
 
+  MS_LOG(ERROR) << " gold memory is " << device_hbm_size_;
+
   // reserved memory for HCCL or other component
   auto reserved_mem_size_for_others = device_hbm_size_ * 15 / 16;
   reserved_mem_size_for_others =
