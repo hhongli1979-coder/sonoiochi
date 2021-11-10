@@ -166,14 +166,15 @@ int DebugInfoManager::AddComparedInfo(const mindspore::CallBackParam &call_back_
     // TODO 抽象函数
     auto preferred_dim =
       mindspore::lite::WeightDecoder::GetPreferredDim(op_parameter, tensor_index, compared_tensor->shape());
-    // TODO 判断多种 数据类型 fp16
     float *dequant_data;
     if (compared_tensor->data_type() == kNumberTypeInt8) {
       dequant_data = mindspore::lite::WeightDecoder::DequantData<int8_t, float>(compared_tensor, preferred_dim);
     } else if (compared_tensor->data_type() == kNumberTypeInt32) {
       dequant_data = mindspore::lite::WeightDecoder::DequantData<int, float>(compared_tensor, preferred_dim);
+    } else if (compared_tensor->data_type() == kNumberTypeFloat32) {  // QuantDTypeCast(int8->float32)
+      dequant_data = mindspore::lite::WeightDecoder::DequantData<int, float>(compared_tensor, preferred_dim);
     } else {
-      MS_LOG(ERROR) << "Unsupported data type " << compared_tensor->data_type();
+      MS_LOG(ERROR) << compared_tensor->tensor_name() << " unsupported data type " << compared_tensor->data_type();
       return RET_ERROR;
     }
     std::vector<float> dequant_tensor_data(dequant_data, dequant_data + compared_tensor->ElementsNum());

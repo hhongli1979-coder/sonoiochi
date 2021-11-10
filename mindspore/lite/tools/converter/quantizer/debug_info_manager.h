@@ -33,7 +33,12 @@ struct PrimaryKey {
   InOutFlag in_out_flag;
   size_t index;
   friend bool operator<(const struct PrimaryKey &p1, const struct PrimaryKey &p2) {
-    return p1.node_name < p2.node_name || p1.in_out_flag < p2.in_out_flag || p1.index < p2.index;
+    return p1.node_name < p2.node_name || (p1.in_out_flag == p2.in_out_flag && p1.in_out_flag < p2.in_out_flag) ||
+           (p1.in_out_flag == p2.in_out_flag && p1.in_out_flag == p2.in_out_flag && p1.index < p2.index);
+  }
+  friend std::ostream &operator<<(std::ostream &os, const PrimaryKey &p) {  // for struct output
+    os << p.node_name << "," << p.in_out_flag << "," << p.index;
+    return os;
   }
 };
 
