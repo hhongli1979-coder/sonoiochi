@@ -72,7 +72,7 @@ TypePtr SelectInferType(const PrimitivePtr &prim, const std::vector<AbstractBase
   MS_EXCEPTION_IF_NULL(prim);
   auto prim_name = prim->name();
   const int64_t input_num = 3;
-  (void)CheckAndConvertUtils::CheckInteger("input number", SizetoLong(input_args.size()), kGreaterEqual, input_num,
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kGreaterEqual, input_num,
                                            prim_name);
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
@@ -99,11 +99,11 @@ AbstractBasePtr SelectInfer(const abstract::AnalysisEnginePtr &, const Primitive
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
   auto infer_type = SelectInferType(primitive, input_args);
   auto infer_shape = SelectInferShape(primitive, input_args);
-  return abstract::MakeAbstract(infer_type, infer_shape);
+  return abstract::MakeAbstract(infer_shape, infer_type);
 }
 
 bool isExistNullPtr(const ValuePtr &x, const ValuePtr &y, const ValuePtr &cond) {
-  if (x == nullptr || y == nullptr || cond_value == nullptr) {
+  if (x == nullptr || y == nullptr || cond == nullptr) {
     return true;
   }
   return false;
