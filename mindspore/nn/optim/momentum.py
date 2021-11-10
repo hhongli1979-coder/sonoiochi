@@ -161,18 +161,16 @@ class Momentum(Optimizer):
         self.use_nesterov = Validator.check_bool(use_nesterov)
         self.moments = self.params.clone(prefix="moments", init='zeros')
         self.opt = P.ApplyMomentum(use_nesterov=self.use_nesterov)
+        self.lens = len(self.params)
 
     def construct(self, gradients):
-        params = self.params
-        moments = self.moments
         gradients = self.decay_weight(gradients)
         gradients = self.gradients_centralization(gradients)
         gradients = self.scale_grad(gradients)
-        lr = self.get_lr()
-        if self.is_group_lr:
-            success = self.hyper_map_reverse(F.partial(_momentum_opt, self.opt, self.momentum),
-                                             lr, gradients, params, moments, self.ps_parameters, self.cache_enable)
-        else:
-            success = self.hyper_map_reverse(F.partial(_momentum_opt, self.opt, self.momentum, lr),
-                                             gradients, params, moments, self.ps_parameters, self.cache_enable)
+        lrs = self.get_lr()
+        success = True
+        for index, (grad, param, moment, ps_para, cache) in enumerate(zip(gradients, self.parameters, self.moments,
+                                                                          self.ps_parameters, self.cache_enable)):
+            lr = lrs[index] if self.is_group_lr else lrs
+            success = F.depend(success, _momentum_opt(self.opt, self.momentum, lr, grad, param, moment, ps_para, cache))
         return success

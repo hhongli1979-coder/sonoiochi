@@ -178,16 +178,11 @@ class SGD(Optimizer):
         self.stat = self.parameters.clone(prefix="stat", init='ones')
 
     def construct(self, gradients):
-        params = self.parameters
-        accum = self.accum
-        stat = self.stat
         gradients = self.gradients_centralization(gradients)
         gradients = self.scale_grad(gradients)
-        lr = self.get_lr()
-        if self.is_group_lr:
-            success = self.hyper_map_reverse(F.partial(_sgd_opt, self.opt, self.momentum),
-                                             lr, gradients, params, accum, stat)
-        else:
-            success = self.hyper_map_reverse(F.partial(_sgd_opt, self.opt, self.momentum, lr),
-                                             gradients, params, accum, stat)
+        lrs = self.get_lr()
+        success = True
+        for index, (grad, param, stat, accum) in enumerate(zip(gradients, self.parameters, self.stat, self.accum)):
+            lr = lrs[index] if self.is_group_lr else lrs
+            success = _sgd_opt(self.opt, self.momentum, lr, grad, param, accum, stat)
         return success
