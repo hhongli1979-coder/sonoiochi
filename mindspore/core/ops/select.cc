@@ -104,7 +104,7 @@ AbstractBasePtr SelectInfer(const abstract::AnalysisEnginePtr &, const Primitive
 
 bool isExistNullPtr(const ValuePtr &x, const ValuePtr &y, const ValuePtr &cond) {
   if (x == nullptr || y == nullptr || cond_value == nullptr) {
-      return true;
+    return true;
   }
   return false;
 }
