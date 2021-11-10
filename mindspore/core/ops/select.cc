@@ -89,13 +89,7 @@ TypePtr SelectInferType(const PrimitivePtr &prim, const std::vector<AbstractBase
     MS_EXCEPTION(TypeError) << prim_name << "the x_type " << x_type->ToString() << " must be the same as y_type "
                             << y_type->ToString();
   }
-
-  std::map<std::string, TypePtr> types;
-  (void)types.emplace("x", x_type);
-  (void)types.emplace("y", y_type);
-  (void)types.emplace("cond", cond_type)
-  // // check_scalar_or_tensor_types_same
-  return CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types, "Select");
+  return x_type;
 }
 
 AbstractBasePtr SelectInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
