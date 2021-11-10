@@ -42,7 +42,7 @@ using mindspore::kernel::AddressPtr;
 
 namespace mindspore {
 namespace device {
-constexpr float kMaxMemReuseFactor = 0.8;
+constexpr float kMaxMemReuseFactor = 1.0;
 constexpr float kMinMemReuseFactor = 0.5;
 constexpr float kRetryFactor = 0.1;
 constexpr size_t kAtomicCleanInputSize = 2;
@@ -1298,9 +1298,6 @@ void KernelRuntime::GetOrMallocAddress(const std::shared_ptr<MemScheduler> &mem_
     kernel_addr->addr = device_address->ptr_;
   } else {
     kernel_addr->addr = mem_scheduler->GetOrMalloc(device_address, device_address->size_);
-    if (mem_scheduler->IsHighPriorityMem(device_address)) {
-      device_address->ptr_ = kernel_addr->addr;
-    }
   }
 }
 
@@ -1424,7 +1421,7 @@ void KernelRuntime::InitGraphInputTensors(const std::shared_ptr<MemScheduler> &m
     if (!tensor->NeedSyncHostToDevice() && tensor_address != nullptr && tensor_address != device_address) {
       tensor->data_sync(false);
     }
-    if (AnfAlgo::IsParameterWeight(input_node->cast<ParameterPtr>()) ||
+    if (AnfAlgo::IsParameterWeight(input_node->cast<ParameterPtr>()) &&
         graph.IsUpdatedParameter(input_node->cast<ParameterPtr>())) {
       tensor->set_device_address(device_address);
       priority = kMemPriorityHigh;
@@ -1497,7 +1494,6 @@ bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph, bool mock
   if (UseMemScheduler()) {
     mem_scheduler = mem_scheduler_manager_.GetOrCreateMemScheduler(graph.graph_id());
     MS_EXCEPTION_IF_NULL(mem_scheduler);
-    mem_scheduler->SetMemHandler(mem_manager_);
     mem_scheduler->Reset();
     InitGraphInputTensors(mem_scheduler, graph);
   }
@@ -1555,7 +1551,6 @@ bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph, bool mock
     }
     LaunchKernelEvent(kernel_post_run_events, i);
   }
-
   return true;
 }
 
@@ -1566,6 +1561,8 @@ void KernelRuntime::UseMemSchedulerIfNeeded(const session::KernelGraph &graph) {
     return;
   }
   auto mem_scheduler = mem_scheduler_manager_.GetOrCreateMemScheduler(graph.graph_id());
+  mem_scheduler->SetMemHandler(mem_manager_);
+  mem_scheduler->SetExecutionKernelsNum(graph.execution_order().size());
   if (mem_scheduler->need_record_event()) {
     (void)LaunchKernelMod(graph, true);
     mem_scheduler->set_need_record_event(false);
@@ -1580,6 +1577,7 @@ void KernelRuntime::UseMemSchedulerIfNeeded(const session::KernelGraph &graph) {
     } else {
       mem_used_factor -= kRetryFactor;
     }
+    mem_scheduler->ClearLowPriorityMem();
   }
   if (!mem_scheduler->optimized()) {
     MS_LOG_EXCEPTION << "Can't run graph " << graph.graph_id() << " for memory limit.";

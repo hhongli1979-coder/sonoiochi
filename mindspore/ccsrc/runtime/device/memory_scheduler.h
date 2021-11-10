@@ -80,6 +80,8 @@ class MemScheduler {
 
   void Clear();
 
+  void ClearLowPriorityMem();
+
   bool IsHighPriorityMem(const void *key);
 
   void SetMemPriority(const void *key, MemPriority priority);
@@ -88,6 +90,8 @@ class MemScheduler {
 
   void SetNeedSwap(bool flag) { need_swap_ = flag; }
 
+  void SetExecutionKernelsNum(size_t execution_kernels_num) { execution_kernels_num_ = execution_kernels_num; }
+
  private:
   void Record(const void *key, const EventType &event_type, size_t mem_size = 0);
   void GenComputeMemEvents();
@@ -95,6 +99,8 @@ class MemScheduler {
   void CountMemUsage();
   void GenEventSpan();
   void GenNoSwapEventSet();
+  void GenFreeEvent(const std::shared_ptr<Event> last_event, MemPriority priority);
+  void AdjustFirstEventIndex(std::shared_ptr<Event> first_event, MemPriority priority);
   std::map<const void *, MemPriority> mem_priority_;
   std::map<const void *, std::vector<std::shared_ptr<Event>>> mem_events_;
   std::vector<std::vector<std::shared_ptr<Event>>> pre_compute_events_;
@@ -104,6 +110,7 @@ class MemScheduler {
   std::map<const void *, void *> swap_host_ptr_;
   std::map<const void *, void *> high_priority_device_ptr_;
   size_t compute_index_{0};
+  size_t execution_kernels_num_{0};
   bool need_record_event_{true};
   bool optimized_{false};
   bool has_compute_mem_events_{false};
