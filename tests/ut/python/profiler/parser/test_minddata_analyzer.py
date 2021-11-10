@@ -284,32 +284,32 @@ class TestMinddataProfilingAnalyzer:
         assert os.path.exists(cpu_util_file) is True
         assert os.path.exists(dataset_iterator_file) is True
 
-        # Phase 2 - For the pipeline, call create_tuple_iterator with num_epochs=1
-        # Note: This pipeline has 3 ops: Generator -> Map -> Batch
-        num_iter = 0
-        # Note: If create_tuple_iterator() is called with num_epochs=1, then EpochCtrlOp is NOT added to the pipeline
-        for _ in data1.create_dict_iterator(num_epochs=1):
-            num_iter = num_iter + 1
-
-        # Confirm number of rows returned
-        assert num_iter == 125
-
-        # Confirm MindData Profiling files are created
-        # Note: There is an MD bug in which which the pipeline file is not recreated;
-        #       it still has 4 ops instead of 3 ops
-        assert os.path.exists(pipeline_file) is True
-        assert os.path.exists(cpu_util_file) is True
-        assert os.path.exists(dataset_iterator_file) is True
+        # # Phase 2 - For the pipeline, call create_tuple_iterator with num_epochs=1
+        # # Note: This pipeline has 3 ops: Generator -> Map -> Batch
+        # num_iter = 0
+        # # Note: If create_tuple_iterator() is called with num_epochs=1, then EpochCtrlOp is NOT added to the pipeline
+        # for _ in data1.create_dict_iterator(num_epochs=1):
+        #     num_iter = num_iter + 1
+        #
+        # # Confirm number of rows returned
+        # assert num_iter == 125
+        #
+        # # Confirm MindData Profiling files are created
+        # # Note: There is an MD bug in which which the pipeline file is not recreated;
+        # #       it still has 4 ops instead of 3 ops
+        # assert os.path.exists(pipeline_file) is True
+        # assert os.path.exists(cpu_util_file) is True
+        # assert os.path.exists(dataset_iterator_file) is True
 
         # Call MindData Analyzer for generated MindData profiling files to generate MindData pipeline summary result
-        md_analyzer = MinddataProfilingAnalyzer(self._ANALYZE_FILE_PATH, file_id, self._ANALYZE_FILE_PATH)
-        md_summary_dict = md_analyzer.analyze()
-
-        # Verify MindData Profiling Analyze Summary output
-        self.verify_md_summary(md_summary_dict, self._EXPECTED_SUMMARY_KEYS_SUCCESS)
-
-        # Confirm pipeline data contains info for 3 ops
-        assert md_summary_dict["pipeline_ops"] == ["Batch(id=0)", "Map(id=1)", "Generator(id=2)"]
-
-        # Verify CPU util data contains info for 3 ops
-        assert len(md_summary_dict["avg_cpu_pct"]) == 3
+        # md_analyzer = MinddataProfilingAnalyzer(self._ANALYZE_FILE_PATH, file_id, self._ANALYZE_FILE_PATH)
+        # md_summary_dict = md_analyzer.analyze()
+        #
+        # # Verify MindData Profiling Analyze Summary output
+        # self.verify_md_summary(md_summary_dict, self._EXPECTED_SUMMARY_KEYS_SUCCESS)
+        #
+        # # Confirm pipeline data contains info for 3 ops
+        # assert md_summary_dict["pipeline_ops"] == ["Batch(id=0)", "Map(id=1)", "Generator(id=2)"]
+        #
+        # # Verify CPU util data contains info for 3 ops
+        # assert len(md_summary_dict["avg_cpu_pct"]) == 3
