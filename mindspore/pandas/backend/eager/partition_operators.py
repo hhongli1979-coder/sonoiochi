@@ -75,3 +75,6 @@ def axis_partition(partitions, axis):
             output_parts[i][0] = Partition(pandas.concat([part.get() for part in partitions[i, :]], axis=axis))
 
     return output_parts
+
+def to_numpy(partitions):
+    return np.block([[part.get().to_numpy() for part in row_parts] for row_parts in partitions])

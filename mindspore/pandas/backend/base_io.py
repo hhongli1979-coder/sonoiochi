@@ -11,3 +11,7 @@ class BaseIO:
     @classmethod
     def read_csv(cls, filepath):
         return cls.io_module_.read_csv(filepath)
+
+    @classmethod
+    def from_numpy(cls, input_array):
+        return cls.io_module_.from_numpy(input_array)
