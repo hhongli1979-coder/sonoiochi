@@ -72,7 +72,8 @@ TypePtr SelectInferType(const PrimitivePtr &prim, const std::vector<AbstractBase
   MS_EXCEPTION_IF_NULL(prim);
   auto prim_name = prim->name();
   const int64_t input_num = 3;
-  (void)CheckAndConvertUtils::CheckInteger("input number", SizetoLong(input_args.size()), kGreaterEqual, input_num, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizetoLong(input_args.size()), kGreaterEqual,
+                                            input_num, prim_name);
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
@@ -104,8 +105,7 @@ AbstractBasePtr SelectInfer(const abstract::AnalysisEnginePtr &, const Primitive
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
   auto infer_type = SelectInferType(primitive, input_args);
   auto infer_shape = SelectInferShape(primitive, input_args);
-//  return abstract::MakeAbstract(shape, type);
-  return std::make_shared<abstract::AbstractTensor>(infer_type, infer_shape);
+  return abstract::MakeAbstract(infer_type, infer_shape);
 }
 
 ValuePtr SelectInferValue(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
