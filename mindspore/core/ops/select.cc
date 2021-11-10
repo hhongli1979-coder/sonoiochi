@@ -102,13 +102,20 @@ AbstractBasePtr SelectInfer(const abstract::AnalysisEnginePtr &, const Primitive
   return abstract::MakeAbstract(infer_type, infer_shape);
 }
 
+bool isExistNullPtr(const ValuePtr &x, const ValuePtr &y, const ValuePtr &cond) {
+    if ( x == nullptr || y == nullptr || cond_value == nullptr ) {
+        return true;
+    }
+    return false;
+}
+
 ValuePtr SelectInferValue(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   auto result_type = SelectInferType(prim, input_args);
   auto result_shape = SelectInferShape(prim, input_args)->cast<abstract::ShapePtr>();
   auto cond_value = input_args[kCondIndex]->BuildValue();
   auto x = input_args[kXIndex]->BuildValue();
   auto y = input_args[kYIndex]->BuildValue();
-  if (x == nullptr || y == nullptr || cond_value == nullptr || result_shape->IsDynamic()) {
+  if ( isExistNullPtr(x, y, cond_value) || result_shape->IsDynamic()) {
     return nullptr;
   }
   auto x_tensor = x->cast<tensor::TensorPtr>();
