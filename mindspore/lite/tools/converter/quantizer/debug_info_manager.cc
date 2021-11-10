@@ -42,10 +42,10 @@ std::string DebugInfoManager::ParseQuantDataTypeToString(QuantDataType quant_dat
 }
 
 void DebugInfoManager::PrintInfo(const QuantDebugInfo &info) {
-  std::cout << info.node_name << ",";
+  std::cout << info.primary_key.node_name << ",";
   std::cout << info.node_type << ",";
   std::cout << info.tensor_name << ",";
-  std::cout << ParseInOutTensorToString(info.in_out_flag) << ",";
+  std::cout << ParseInOutTensorToString(info.primary_key.in_out_flag) << ",";
   std::cout << ParseQuantDataTypeToString(info.quant_data_type) << ",";
   std::cout << info.min << ",";
   std::cout << info.quartile1 << ",";
@@ -63,19 +63,21 @@ void DebugInfoManager::PrintInfo(const QuantDebugInfo &info) {
 void DebugInfoManager::PrintInfo() {
   std::cout << "NodeName,NodeType,TensorName,InOutFlag,QuantDataType,Min,Q1,Median,Q3,Max,Mean,Var,Sparse,Clip,"
                "CosineSimilarity,\n";
-  for (size_t i = 0; i < origin_info_.size(); ++i) {
-    auto origin_info = origin_info_.at(i);
-    auto compared_info = compared_info_[{origin_info.node_name, origin_info.tensor_name}];
-    PrintInfo(origin_info);
+  for (size_t i = 0; i < compared_info_.size(); ++i) {
+    auto compared_info = compared_info_[i];
+    auto origin_info = origin_info_.find(compared_info.primary_key);
+    if (origin_info != origin_info_.end()) {
+      PrintInfo(origin_info->second);
+    }
     PrintInfo(compared_info);
   }
 }
 
 void DebugInfoManager::SaveInfo(std::ofstream &out_file, const QuantDebugInfo &info) {
-  out_file << info.node_name << ",";
+  out_file << info.primary_key.node_name << ",";
   out_file << info.node_type << ",";
   out_file << info.tensor_name << ",";
-  out_file << ParseInOutTensorToString(info.in_out_flag) << ",";
+  out_file << ParseInOutTensorToString(info.primary_key.in_out_flag) << ",";
   out_file << ParseQuantDataTypeToString(info.quant_data_type) << ",";
   out_file << info.min << ",";
   out_file << info.quartile1 << ",";
@@ -99,10 +101,12 @@ int DebugInfoManager::SaveInfo(const std::string &file_path) {
   }
   out_file << "NodeName,NodeType,TensorName,InOutFlag,Quant,Min,Q1,Median,Q3,Max,Mean,Var,Sparse,Clip,"
               "CosineSimilarity,\n";
-  for (size_t i = 0; i < origin_info_.size(); ++i) {
-    auto origin_info = origin_info_.at(i);
-    auto compared_info = compared_info_[{origin_info.node_name, origin_info.tensor_name}];
-    SaveInfo(out_file, origin_info);
+  for (size_t i = 0; i < compared_info_.size(); ++i) {
+    auto compared_info = compared_info_[i];
+    auto origin_info = origin_info_.find(compared_info.primary_key);
+    if (origin_info != origin_info_.end()) {
+      SaveInfo(out_file, origin_info->second);
+    }
     SaveInfo(out_file, compared_info);
   }
   out_file.close();
@@ -118,10 +122,11 @@ int DebugInfoManager::AddOriginInfo(const mindspore::CallBackParam &call_back_pa
     return RET_OK;
   }
   QuantDebugInfo origin_debug_info;
-  origin_debug_info.node_name = call_back_param.node_name;
+  origin_debug_info.primary_key.node_name = call_back_param.node_name;
+  origin_debug_info.primary_key.in_out_flag = is_input ? INPUT : OUTPUT;
+  origin_debug_info.primary_key.index = tensor_index;
   origin_debug_info.node_type = call_back_param.node_type;
   origin_debug_info.tensor_name = origin_tensor->tensor_name();
-  origin_debug_info.in_out_flag = is_input ? INPUT : OUTPUT;
   // TODO 判断多种 数据类型 fp16
   std::vector<float> tensor_data_vector(static_cast<float *>(origin_tensor->data()),
                                         static_cast<float *>(origin_tensor->data()) + origin_tensor->ElementsNum());
@@ -141,7 +146,7 @@ int DebugInfoManager::AddOriginInfo(const mindspore::CallBackParam &call_back_pa
   origin_debug_info.tensor_data.data_type = origin_tensor->data_type();
   origin_debug_info.tensor_data.size = origin_tensor->Size();
   origin_debug_info.tensor_data.elements_num = origin_tensor->ElementsNum();
-  origin_info_.push_back(origin_debug_info);
+  origin_info_[origin_debug_info.primary_key] = origin_debug_info;
   return RET_OK;
 }
 
@@ -150,10 +155,11 @@ int DebugInfoManager::AddComparedInfo(const mindspore::CallBackParam &call_back_
   CHECK_NULL_RETURN(op_parameter);
   CHECK_NULL_RETURN(compared_tensor);
   QuantDebugInfo compared_debug_info;
-  compared_debug_info.node_name = call_back_param.node_name;
+  compared_debug_info.primary_key.index = tensor_index;
+  compared_debug_info.primary_key.node_name = call_back_param.node_name;
+  compared_debug_info.primary_key.in_out_flag = is_input ? INPUT : OUTPUT;
   compared_debug_info.node_type = call_back_param.node_type;
   compared_debug_info.tensor_name = compared_tensor->tensor_name();
-  compared_debug_info.in_out_flag = is_input ? INPUT : OUTPUT;
   compared_debug_info.quant_data_type = DEQUANT;
 
   if (!compared_tensor->quant_params().empty()) {
@@ -193,7 +199,7 @@ int DebugInfoManager::AddComparedInfo(const mindspore::CallBackParam &call_back_
   compared_debug_info.tensor_data.data_type = compared_tensor->data_type();
   compared_debug_info.tensor_data.size = compared_tensor->Size();
   compared_debug_info.tensor_data.elements_num = compared_tensor->ElementsNum();
-  compared_info_[{compared_debug_info.node_name, compared_debug_info.tensor_name}] = compared_debug_info;
+  compared_info_.push_back(compared_debug_info);
   return RET_OK;
 }
 

@@ -28,6 +28,15 @@ namespace mindspore::lite {
 enum InOutFlag { INPUT, OUTPUT };
 enum QuantDataType { ORIGIN, DEQUANT };
 
+struct PrimaryKey {
+  std::string node_name;
+  InOutFlag in_out_flag;
+  size_t index;
+  friend bool operator<(const struct PrimaryKey &p1, const struct PrimaryKey &p2) {
+    return p1.node_name < p2.node_name || p1.in_out_flag < p2.in_out_flag || p1.index < p2.index;
+  }
+};
+
 struct TensorData {
   void *data;
   TypeId data_type;
@@ -36,10 +45,9 @@ struct TensorData {
 };
 
 struct QuantDebugInfo {
-  std::string node_name;
+  PrimaryKey primary_key;
   std::string node_type;
   std::string tensor_name;
-  InOutFlag in_out_flag;
   QuantDataType quant_data_type;
   float min{0};
   float quartile1{0};
@@ -105,10 +113,10 @@ class DebugInfoManager {
   }
 
  private:
-  // Use vector to preserve order
-  std::vector<QuantDebugInfo> origin_info_;
-  // There may be more nodes, such as QuantCast, the key is {node_name, tensor_name}
-  std::map<std::pair<std::string, std::string>, QuantDebugInfo> compared_info_;
+  // the key is {node_name, tensor_index}
+  std::map<PrimaryKey, QuantDebugInfo> origin_info_;
+  // Use vector to preserve ordert, There may be more nodes, such as QuantCast, bias etc.
+  std::vector<QuantDebugInfo> compared_info_;
 };
 }  // namespace mindspore::lite
 
