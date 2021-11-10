@@ -28,6 +28,13 @@ namespace mindspore::lite {
 enum InOutFlag { INPUT, OUTPUT };
 enum QuantDataType { ORIGIN, DEQUANT };
 
+struct TensorData {
+  void *data;
+  TypeId data_type;
+  size_t size;
+  size_t elements_num;
+};
+
 struct QuantDebugInfo {
   std::string node_name;
   std::string node_type;
@@ -44,6 +51,7 @@ struct QuantDebugInfo {
   float sparsity{0};
   float clip{0};
   float cos_similarity{0};
+  TensorData tensor_data;
 };
 
 class DebugInfoManager {
@@ -52,8 +60,7 @@ class DebugInfoManager {
                     int tensor_index, mindspore::lite::Tensor *origin_tensor);
 
   int AddComparedInfo(const mindspore::CallBackParam &call_back_param, OpParameter *op_parameter, bool is_input,
-                      int tensor_index, mindspore::lite::Tensor *origin_tensor,
-                      mindspore::lite::Tensor *compared_tensor);
+                      int tensor_index, mindspore::lite::Tensor *compared_tensor);
 
   void PrintInfo();
 
@@ -73,13 +80,17 @@ class DebugInfoManager {
 
   void SaveInfo(std::ofstream &out_file, const QuantDebugInfo &info);
 
-  std::map<std::string, std::vector<mindspore::schema::Tensor *>> ParseInputTensorFromModel(const Model &model);
+  std::map<std::string, mindspore::schema::Tensor *> ParseInputTensorFromModel(const Model &model);
 
-  std::map<std::string, std::vector<mindspore::schema::Tensor *>> ParseOutputTensorFromModel(const Model &model);
+  std::map<std::string, mindspore::schema::Tensor *> ParseOutputTensorFromModel(const Model &model);
 
-  int GetDataFromTensorMap(const std::map<std::string, std::vector<mindspore::schema::Tensor *>> &maps,
-                           const std::string &tensor_name, size_t tensor_index, mindspore::lite::Tensor *dst_tensor);
+  int GetDataFromTensorMap(const std::map<std::string, mindspore::schema::Tensor *> &maps,
+                           const std::string &tensor_name, mindspore::lite::Tensor *dst_tensor);
 
+  KernelCallBack GetBeforeCallBack(const std::map<std::string, mindspore::schema::Tensor *> &input_tensor_map,
+                                   const std::map<std::string, OpParameter *> &op_parameters, bool is_origin);
+
+  KernelCallBack GetAfterCallBack(const std::map<std::string, OpParameter *> &op_parameters, bool is_origin);
   template <typename T>
   void GetStatByTensor(const std::vector<T> &tensor_data, QuantDebugInfo *infos) {
     MS_ASSERT(infos != nullptr);
@@ -94,8 +105,10 @@ class DebugInfoManager {
   }
 
  private:
+  // Use vector to preserve order
   std::vector<QuantDebugInfo> origin_info_;
-  std::vector<QuantDebugInfo> compared_info_;
+  // There may be more nodes, such as QuantCast, the key is {node_name, tensor_name}
+  std::map<std::pair<std::string, std::string>, QuantDebugInfo> compared_info_;
 };
 }  // namespace mindspore::lite
 

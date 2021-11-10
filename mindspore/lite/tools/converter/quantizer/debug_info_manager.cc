@@ -65,9 +65,9 @@ void DebugInfoManager::PrintInfo() {
                "CosineSimilarity,\n";
   for (size_t i = 0; i < origin_info_.size(); ++i) {
     auto origin_info = origin_info_.at(i);
-    //    auto compared_info = compared_info_.at(i);
+    auto compared_info = compared_info_[{origin_info.node_name, origin_info.tensor_name}];
     PrintInfo(origin_info);
-    //    PrintInfo(compared_info);
+    PrintInfo(compared_info);
   }
 }
 
@@ -101,7 +101,7 @@ int DebugInfoManager::SaveInfo(const std::string &file_path) {
               "CosineSimilarity,\n";
   for (size_t i = 0; i < origin_info_.size(); ++i) {
     auto origin_info = origin_info_.at(i);
-    auto compared_info = compared_info_.at(i);
+    auto compared_info = compared_info_[{origin_info.node_name, origin_info.tensor_name}];
     SaveInfo(out_file, origin_info);
     SaveInfo(out_file, compared_info);
   }
@@ -129,98 +129,109 @@ int DebugInfoManager::AddOriginInfo(const mindspore::CallBackParam &call_back_pa
   origin_debug_info.quant_data_type = ORIGIN;
   origin_debug_info.clip = 0;
   origin_debug_info.cos_similarity = 1;
+
+  origin_debug_info.tensor_data.data = malloc(origin_tensor->Size());
+  CHECK_MALLOC_RES(origin_debug_info.tensor_data.data, RET_NULL_PTR);
+  auto ret =
+    memcpy_s(origin_debug_info.tensor_data.data, origin_tensor->Size(), origin_tensor->data(), origin_tensor->Size());
+  if (ret != EOK) {
+    MS_LOG(ERROR) << "memcpy memory failed.";
+    return false;
+  }
+  origin_debug_info.tensor_data.data_type = origin_tensor->data_type();
+  origin_debug_info.tensor_data.size = origin_tensor->Size();
+  origin_debug_info.tensor_data.elements_num = origin_tensor->ElementsNum();
   origin_info_.push_back(origin_debug_info);
   return RET_OK;
 }
 
 int DebugInfoManager::AddComparedInfo(const mindspore::CallBackParam &call_back_param, OpParameter *op_parameter,
-                                      bool is_input, int tensor_index, mindspore::lite::Tensor *origin_tensor,
-                                      mindspore::lite::Tensor *compared_tensor) {
+                                      bool is_input, int tensor_index, mindspore::lite::Tensor *compared_tensor) {
   CHECK_NULL_RETURN(op_parameter);
-  CHECK_NULL_RETURN(origin_tensor);
   CHECK_NULL_RETURN(compared_tensor);
-  if (origin_tensor->ElementsNum() != compared_tensor->ElementsNum()) {
-    MS_LOG(ERROR) << " origin_tensor ElementsNum != compared_tensor ElementsNum";
-    return RET_ERROR;
-  }
-  if (call_back_param.node_type == schema::EnumNamePrimitiveType(schema::PrimitiveType_QuantDTypeCast)) {
-    return RET_OK;
-  }
   QuantDebugInfo compared_debug_info;
   compared_debug_info.node_name = call_back_param.node_name;
   compared_debug_info.node_type = call_back_param.node_type;
   compared_debug_info.tensor_name = compared_tensor->tensor_name();
   compared_debug_info.in_out_flag = is_input ? INPUT : OUTPUT;
+  compared_debug_info.quant_data_type = DEQUANT;
 
-  if (compared_tensor->data_type() == mindspore::kNumberTypeInt8) {
+  if (!compared_tensor->quant_params().empty()) {
     // TODO 抽象函数
-    compared_debug_info.quant_data_type = DEQUANT;
     auto preferred_dim =
       mindspore::lite::WeightDecoder::GetPreferredDim(op_parameter, tensor_index, compared_tensor->shape());
     // TODO 判断多种 数据类型 fp16
-    auto dequant_data = mindspore::lite::WeightDecoder::DequantData<int8_t, float>(compared_tensor, preferred_dim);
+    float *dequant_data;
+    if (compared_tensor->data_type() == kNumberTypeInt8) {
+      dequant_data = mindspore::lite::WeightDecoder::DequantData<int8_t, float>(compared_tensor, preferred_dim);
+    } else if (compared_tensor->data_type() == kNumberTypeInt32) {
+      dequant_data = mindspore::lite::WeightDecoder::DequantData<int, float>(compared_tensor, preferred_dim);
+    } else {
+      MS_LOG(ERROR) << "Unsupported data type " << compared_tensor->data_type();
+      return RET_ERROR;
+    }
     std::vector<float> dequant_tensor_data(dequant_data, dequant_data + compared_tensor->ElementsNum());
     GetStatByTensor(dequant_tensor_data, &compared_debug_info);
     compared_debug_info.clip = mindposre::lite::GetClipRate(
       compared_tensor->quant_params(), tensor_index, dequant_tensor_data, compared_tensor->shape(), preferred_dim);
-    compared_debug_info.cos_similarity = mindposre::lite::CosSimilarity(
-      static_cast<const float *>(origin_tensor->data()), static_cast<const float *>(dequant_tensor_data.data()),
-      dequant_tensor_data.size());
   } else {
     // TODO 抽象函数 + 判断多种 数据类型 fp16
     std::vector<float> tensor_data_vector(
       static_cast<float *>(compared_tensor->data()),
       static_cast<float *>(compared_tensor->data()) + compared_tensor->ElementsNum());
     GetStatByTensor(tensor_data_vector, &compared_debug_info);
-    compared_debug_info.quant_data_type = ORIGIN;
     compared_debug_info.clip = 0;
-    compared_debug_info.cos_similarity =
-      mindposre::lite::CosSimilarity(static_cast<const float *>(origin_tensor->data()),
-                                     static_cast<const float *>(compared_tensor->data()), origin_tensor->ElementsNum());
   }
-  compared_info_.push_back(compared_debug_info);
+  compared_debug_info.tensor_data.data = malloc(compared_tensor->Size());
+  CHECK_MALLOC_RES(compared_debug_info.tensor_data.data, RET_NULL_PTR);
+  auto ret = memcpy_s(compared_debug_info.tensor_data.data, compared_tensor->Size(), compared_tensor->data(),
+                      compared_tensor->Size());
+  if (ret != EOK) {
+    MS_LOG(ERROR) << "memcpy memory failed.";
+    return false;
+  }
+  compared_debug_info.tensor_data.data_type = compared_tensor->data_type();
+  compared_debug_info.tensor_data.size = compared_tensor->Size();
+  compared_debug_info.tensor_data.elements_num = compared_tensor->ElementsNum();
+  compared_info_[{compared_debug_info.node_name, compared_debug_info.tensor_name}] = compared_debug_info;
   return RET_OK;
 }
 
-std::map<std::string, std::vector<mindspore::schema::Tensor *>> DebugInfoManager::ParseInputTensorFromModel(
-  const Model &model) {
-  std::map<std::string, std::vector<mindspore::schema::Tensor *>> maps;
+std::map<std::string, mindspore::schema::Tensor *> DebugInfoManager::ParseInputTensorFromModel(const Model &model) {
+  std::map<std::string, mindspore::schema::Tensor *> maps;
   for (auto node : model.all_nodes_) {
     for (auto index : node->input_indices_) {
-      maps[node->name_].push_back(model.all_tensors_[index]);
+      auto tensor_name = model.all_tensors_[index]->name()->str();
+      maps[tensor_name] = model.all_tensors_[index];
     }
   }
   return maps;
 }
 
-std::map<std::string, std::vector<mindspore::schema::Tensor *>> DebugInfoManager::ParseOutputTensorFromModel(
-  const Model &model) {
-  std::map<std::string, std::vector<mindspore::schema::Tensor *>> maps;
+std::map<std::string, mindspore::schema::Tensor *> DebugInfoManager::ParseOutputTensorFromModel(const Model &model) {
+  std::map<std::string, mindspore::schema::Tensor *> maps;
   for (auto node : model.all_nodes_) {
     for (auto index : node->output_indices_) {
-      maps[node->name_].push_back(model.all_tensors_[index]);
+      auto tensor_name = model.all_tensors_[index]->name()->str();
+      maps[tensor_name] = model.all_tensors_[index];
     }
   }
   return maps;
 }
 
-int DebugInfoManager::GetDataFromTensorMap(const std::map<std::string, std::vector<mindspore::schema::Tensor *>> &maps,
-                                           const std::string &tensor_name, size_t tensor_index,
-                                           mindspore::lite::Tensor *dst_tensor) {
+int DebugInfoManager::GetDataFromTensorMap(const std::map<std::string, mindspore::schema::Tensor *> &maps,
+                                           const std::string &tensor_name, mindspore::lite::Tensor *dst_tensor) {
   auto iter = maps.find(tensor_name);
   if (iter == maps.end()) {
+    MS_LOG(ERROR) << tensor_name << " find failed.";
     return RET_ERROR;
   }
-  if (iter->second.size() <= tensor_index) {
-    return RET_ERROR;
-  }
-  auto data = iter->second.at(tensor_index);
   auto src_tensor = new (std::nothrow) SchemaTensorWrapper();
   if (src_tensor == nullptr) {
     MS_LOG(ERROR) << "Create SchemaTensorWrapper return nullptr";
     return RET_ERROR;
   }
-  src_tensor->Init(*data, SCHEMA_CUR, "");
+  src_tensor->Init(*iter->second, SCHEMA_CUR, "");
   auto ret = WeightDecoder::DecompressTensor(*src_tensor, dst_tensor);
   if (ret == RET_NO_CHANGE) {
     if (src_tensor->length() < dst_tensor->Size()) {
@@ -238,11 +249,62 @@ int DebugInfoManager::GetDataFromTensorMap(const std::map<std::string, std::vect
   return RET_OK;
 }
 
+KernelCallBack DebugInfoManager::GetBeforeCallBack(
+  const std::map<std::string, mindspore::schema::Tensor *> &input_tensor_map,
+  const std::map<std::string, OpParameter *> &op_parameters, bool is_origin) {
+  KernelCallBack before_callback = [&](const std::vector<mindspore::tensor::MSTensor *> &inputs,
+                                       const std::vector<mindspore::tensor::MSTensor *> &outputs,
+                                       const CallBackParam &call_param) {
+    for (size_t i = 0; i < inputs.size(); ++i) {
+      auto tensor = inputs.at(i);
+      if (tensor->IsConst()) {
+        auto ret =
+          GetDataFromTensorMap(input_tensor_map, tensor->tensor_name(), static_cast<mindspore::lite::Tensor *>(tensor));
+        if (ret != RET_OK) {
+          MS_LOG(ERROR) << tensor->tensor_name() << " get data from tensor map failed.";
+          return false;
+        }
+      }
+      if (is_origin) {
+        AddOriginInfo(call_param, op_parameters.at(call_param.node_name), true, i,
+                      static_cast<mindspore::lite::Tensor *>(tensor));
+      } else {
+        AddComparedInfo(call_param, op_parameters.at(call_param.node_name), true, i,
+                        static_cast<mindspore::lite::Tensor *>(tensor));
+      }
+    }
+    return true;
+  };
+  return before_callback;
+}
+
+KernelCallBack DebugInfoManager::GetAfterCallBack(const std::map<std::string, OpParameter *> &op_parameters,
+                                                  bool is_origin) {
+  KernelCallBack after_callback = [&](const std::vector<mindspore::tensor::MSTensor *> &inputs,
+                                      const std::vector<mindspore::tensor::MSTensor *> &outputs,
+                                      const CallBackParam &call_param) {
+    // all outputs are same dtype.
+    for (size_t i = 0; i < outputs.size(); ++i) {
+      auto tensor = outputs.at(i);
+      if (is_origin) {
+        AddOriginInfo(call_param, op_parameters.at(call_param.node_name), false, i,
+                      static_cast<mindspore::lite::Tensor *>(tensor));
+      } else {
+        AddComparedInfo(call_param, op_parameters.at(call_param.node_name), false, i,
+                        static_cast<mindspore::lite::Tensor *>(tensor));
+      }
+    }
+    return true;
+  };
+  return after_callback;
+}
+
 int DebugInfoManager::CompareOriginWithDequant(const quant::SessionModel &origin, const quant::SessionModel &dequant,
                                                const preprocess::DataPreProcessParam &data_preprocess,
                                                const std::string &debug_info_save_path,
                                                const std::map<std::string, OpParameter *> &op_parameters) {
   auto origin_input_tensor_map = ParseInputTensorFromModel(*origin.model);
+  auto dequant_input_tensor_map = ParseInputTensorFromModel(*dequant.model);
 
   for (int round = 0; round < data_preprocess.calibrate_size; round++) {
     for (auto tensor : origin.session->GetInputs()) {
@@ -252,39 +314,16 @@ int DebugInfoManager::CompareOriginWithDequant(const quant::SessionModel &origin
         return ret;
       }
     }
-
-    KernelCallBack before_callBack = [&](const std::vector<mindspore::tensor::MSTensor *> &inputs,
-                                         const std::vector<mindspore::tensor::MSTensor *> &outputs,
-                                         const CallBackParam &call_param) {
-      for (size_t i = 0; i < inputs.size(); ++i) {
-        auto tensor = inputs.at(i);
-        if (tensor->IsConst()) {
-          auto ret = GetDataFromTensorMap(origin_input_tensor_map, tensor->tensor_name(), i,
-                                          static_cast<mindspore::lite::Tensor *>(tensor));
-          if (ret != RET_OK) {
-            MS_LOG(ERROR) << tensor->tensor_name() << " get data from tensor map failed.";
-            return false;
-          }
-        }
-        AddOriginInfo(call_param, op_parameters.at(call_param.node_name), true, i,
-                      static_cast<mindspore::lite::Tensor *>(tensor));
-      }
-      return true;
-    };
-
-    KernelCallBack after_callBack = [&](const std::vector<mindspore::tensor::MSTensor *> &inputs,
-                                        const std::vector<mindspore::tensor::MSTensor *> &outputs,
-                                        const CallBackParam &call_param) {
-      // all outputs are same dtype.
-      for (size_t i = 0; i < outputs.size(); ++i) {
-        auto tensor = outputs.at(i);
-        AddOriginInfo(call_param, op_parameters.at(call_param.node_name), false, i,
-                      static_cast<mindspore::lite::Tensor *>(tensor));
-      }
-      return true;
-    };
-    origin.session->RunGraph(before_callBack, after_callBack);
+    MS_LOG(ERROR) << "round:" << round << " origin session run graph.";
+    auto origin_before_callBack = GetBeforeCallBack(origin_input_tensor_map, op_parameters, true);
+    auto origin_after_callBack = GetAfterCallBack(op_parameters, true);
+    origin.session->RunGraph(origin_before_callBack, origin_after_callBack);
+    MS_LOG(ERROR) << "round:" << round << " dequant session run graph.";
+    auto dequant_before_callBack = GetBeforeCallBack(dequant_input_tensor_map, op_parameters, false);
+    auto dequant_after_callBack = GetAfterCallBack(op_parameters, false);
+    dequant.session->RunGraph(dequant_before_callBack, dequant_after_callBack);
   }
+  // TODO compared cos
   PrintInfo();
   return RET_OK;
 }
