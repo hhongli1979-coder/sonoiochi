@@ -43,7 +43,8 @@ Status ReduceMethod::InferDevMatrixShape() {
 std::vector<int64_t> ReduceMethod::reduce_dim() {
   std::vector<int64_t> dim_list;
   if (input_value_.size() < 2) {
-    MS_LOG(EXCEPTION) << name_ << ": Input value size is smaller than 2.";
+    MS_LOG(EXCEPTION) << name_ << ": Input value size is smaller than 2"
+                      << ", the size of inputs :" << input_value_.size();
   }
   if (input_value_.back() == nullptr) {
     MS_LOG(EXCEPTION) << name_ << ": Input value is nullptr.";
@@ -83,7 +84,8 @@ Status ReduceMethod::GetAttrs() {
   if (keep_dims_iter != attrs_.end()) {
     MS_EXCEPTION_IF_NULL(keep_dims_iter->second);
     if (!keep_dims_iter->second->isa<BoolImm>()) {
-      MS_LOG(ERROR) << name_ << ": Keep_dims is not a bool.";
+      MS_LOG(ERROR) << name_ << ": The type of keep_dims must be bool, but got the type : "
+                    << keep_dims_iter->second->type_name();
       return FAILED;
     }
     keepdims_ = keep_dims_iter->second->cast<BoolImmPtr>()->value();
@@ -93,7 +95,8 @@ Status ReduceMethod::GetAttrs() {
   if (cross_batch_iter != attrs_.end()) {
     MS_EXCEPTION_IF_NULL(cross_batch_iter->second);
     if (!cross_batch_iter->second->isa<BoolImm>()) {
-      MS_LOG(ERROR) << name_ << ": cross_batch is not a bool.";
+      MS_LOG(ERROR) << name_ << ": The type of cross_batch must be bool, but got the type : "
+                    << cross_batch_iter->second->type_name();
       return FAILED;
     }
     cross_batch_ = cross_batch_iter->second->cast<BoolImmPtr>()->value();

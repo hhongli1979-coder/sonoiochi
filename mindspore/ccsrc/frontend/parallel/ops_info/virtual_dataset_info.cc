@@ -38,7 +38,8 @@ Status VirtualDatasetInfo::CheckStrategy(const StrategyPtr &strategy) {
 
   Strategys stra = strategy->GetInputDim();
   if (stra.size() < 1) {
-    MS_LOG(ERROR) << name_ << ": Strategy size must be larger than 1.";
+    MS_LOG(ERROR) << name_ << ": Strategy size must be larger than 1"
+                  << ", but got the size of strategy : " << stra.size();
     return FAILED;
   }
   used_devices_ = int64_t(std::accumulate(stra[0].begin(), stra[0].end(), 1, std::multiplies<int64_t>()));

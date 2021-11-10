@@ -213,7 +213,7 @@ Status RedistributionOperatorInfer::InsertOperator(const OperatorName &name, con
 
 Status RedistributionOperatorInfer::TransferSplitByAxis(const Args &args) {
   if (args.size() < TRANSFER_SPLIT_ARGS_SIZE) {
-    MS_LOG(ERROR) << "args size should not be less than 3!";
+    MS_LOG(ERROR) << "args size should not be less than 3, but got the size of args : " << args.size();
     return Status::FAILED;
   }
   size_t index = LongToSize(args[TRANSFER_PERMUTE_SPLIT_DIM_INDEX]);
@@ -231,7 +231,7 @@ Status RedistributionOperatorInfer::TransferSplitByAxis(const Args &args) {
 
 Status RedistributionOperatorInfer::TransferPermuteByAxis(const Args &args) {
   if (args.size() < TRANSFER_PERMUTE_ARGS_SIZE) {
-    MS_LOG(ERROR) << "args size should not be less than 5!";
+    MS_LOG(ERROR) << "args size should not be less than 5, but got the size of args : " << args.size();
     return Status::FAILED;
   }
   if (constructor_.AlltoAllOP(args) != Status::SUCCESS) {
@@ -255,7 +255,7 @@ Status RedistributionOperatorInfer::TransferPermuteByAxis(const Args &args) {
 
 Status RedistributionOperatorInfer::TransferConcatByAxis(const Args &args) {
   if (args.size() < TRANSFER_CONCAT_ARGS_SIZE) {
-    MS_LOG(ERROR) << "args size should not be less than 3!";
+    MS_LOG(ERROR) << "args size should not be less than 3, but got the size of args : " << args.size();
     return Status::FAILED;
   }
   int64_t tensor_dim = args[TRANSFER_CONCAT_TENSOR_DIM_INDEX];

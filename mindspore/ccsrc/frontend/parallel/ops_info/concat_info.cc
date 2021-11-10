@@ -36,7 +36,8 @@ Status ConcatInfo::GetAttrs() {
     if (axis_iter->second->isa<Int64Imm>()) {
       axis = axis_iter->second->cast<Int64ImmPtr>()->value();
     } else {
-      MS_LOG(ERROR) << name_ << ": The value of axis is not int64_t";
+      MS_LOG(ERROR) << name_
+                    << ": The value of axis must be int64_t, but got the type : " << axis_iter->second->type_name();
       return FAILED;
     }
   } else {
@@ -72,7 +73,10 @@ Status ConcatInfo::CheckStrategy(const StrategyPtr &strategy) {
   }
 
   if (stra.size() != inputs_shape_.size()) {
-    MS_LOG(ERROR) << name_ << ": The size of strategy must be equal to the size of inputs shape";
+    MS_LOG(ERROR) << name_
+                  << ": The size of strategy must be equal to the size of inputs shape, "
+                     "but got the size of stra: "
+                  << stra.size() << ",  the size of inputs shape: " << inputs_shape_.size();
     return FAILED;
   }
 
@@ -80,7 +84,10 @@ Status ConcatInfo::CheckStrategy(const StrategyPtr &strategy) {
     auto strategy_ele = stra[i];
     auto input_shape_ele = inputs_shape_[i];
     if (strategy_ele.size() != input_shape_ele.size()) {
-      MS_LOG(ERROR) << name_ << ": The size of strategy element must be equal to the size of input shape";
+      MS_LOG(ERROR) << name_
+                    << ": The size of strategy element must be equal to the size of input shape, "
+                       "but got the size of strategy_ele: "
+                    << strategy_ele.size() << ", the size of inputs shape: " << input_shape_ele.size();
       return FAILED;
     }
 
@@ -96,7 +103,8 @@ Status ConcatInfo::CheckStrategy(const StrategyPtr &strategy) {
 
     for (size_t j = 0; j < strategy_ele.size(); ++j) {
       if (strategy_ele[j] != stra[0][j]) {
-        MS_LOG(ERROR) << name_ << ": The strategy of each input tensor must be equal";
+        MS_LOG(ERROR) << name_ << ": The strategy of each input tensor must be equal, the strategy_ele[" << j
+                      << "]: " << strategy_ele[j] << "and the stra[0][" << j << "]: " << stra[0][j];
         return FAILED;
       }
     }

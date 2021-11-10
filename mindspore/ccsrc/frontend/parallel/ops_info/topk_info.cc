@@ -112,7 +112,10 @@ Status TopKInfo::InferMirrorOps() {
   }
 
   if (inputs_tensor_map_.size() != inputs_shape_.size()) {
-    MS_LOG(ERROR) << name_ << ": The size of inputs tensor map is not equal to the size of inputs shape";
+    MS_LOG(ERROR) << name_
+                  << ": The size of inputs tensor map is not equal to the size of inputs shape, "
+                     "the size of inputs tensor map : "
+                  << inputs_tensor_map_.size() << ", the size of inputs shape : " << inputs_shape_.size();
     return FAILED;
   }
 

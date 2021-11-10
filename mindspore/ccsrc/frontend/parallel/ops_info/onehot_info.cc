@@ -37,7 +37,7 @@ Status OneHotInfo::GetAttrs() {
       axis_value_ptr_ = iter->second;
       axis_ = iter->second->cast<Int64ImmPtr>()->value();
     } else {
-      MS_LOG(ERROR) << name_ << ": The value of axis is not int64_t.";
+      MS_LOG(ERROR) << name_ << ": The value of axis must be int64_t, but got the type : " << iter->second->type_name();
       return FAILED;
     }
   }
@@ -154,7 +154,7 @@ Status OneHotInfo::ExtractInputInfo() {
   if (value_ptr->isa<Int64Imm>()) {
     total_class_number_ = value_ptr->cast<Int64ImmPtr>()->value();
   } else {
-    MS_LOG(ERROR) << "OneHot Primitive depth type must be int64_t";
+    MS_LOG(ERROR) << "OneHot Primitive depth type must be int64_t, but got the type: " << value_ptr->type_name();
     return FAILED;
   }
   classes_each_device_ = total_class_number_ / old_dev_matrix_back_;

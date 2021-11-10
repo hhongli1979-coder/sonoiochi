@@ -41,7 +41,7 @@ Status BroadcastToInfo::GetAttrs() {
     }
     for (auto &ele : var->value()) {
       if (!ele->isa<Int64Imm>()) {
-        MS_LOG(ERROR) << name_ << ": The element of shape must be int";
+        MS_LOG(ERROR) << name_ << ": The element of shape must be int, but got the type : " << ele->type_name();
         return FAILED;
       }
       out_shape_.push_back(static_cast<int64_t>(GetValue<int64_t>(ele)));

@@ -46,7 +46,8 @@ Status ScatterUpdateInfo::CheckStrategy(const StrategyPtr &strategy) {
 
   std::vector<Dimensions> stra = strategy->GetInputDim();
   if (stra.size() != 3) {
-    MS_LOG(ERROR) << name_ << ": The size of strategy must be 3";
+    MS_LOG(ERROR) << name_ << ": The size of strategy must be 3"
+                  << ", but got the size of stra : " << stra.size();
     return FAILED;
   }
 
@@ -105,7 +106,8 @@ Status ScatterUpdateInfo::InferDevMatrixShape() {
 
 Status ScatterUpdateInfo::InferTensorMap() {
   if (inputs_shape_.size() != 3) {
-    MS_LOG(ERROR) << name_ << "The size of inputs shape must be 3";
+    MS_LOG(ERROR) << name_ << "The size of inputs shape must be 3"
+                  << ", but got the size of inputs shape : " << inputs_shape_.size();
     return FAILED;
   }
 

@@ -87,11 +87,17 @@ Status TensorLayout::InitFromVector(const Shape &device_arrangement, const Shape
 
 bool TensorLayout::IsValidTensorLayout() const {
   if (tensor_map_origin_.GetMaxItem() >= static_cast<int64_t>(device_arrangement_origin_.GetDimSize())) {
-    MS_LOG(ERROR) << "the max element in tensor_map_origin_ must be smaller than device_arrangement_origin_ size!";
+    MS_LOG(ERROR) << "the max element in tensor_map_origin_ must be smaller than device_arrangement_origin_ size, "
+                     "but got the max element in tensor_map_origin_ : "
+                  << tensor_map_origin_.GetMaxItem()
+                  << ", the size of device_arrangement_origin_ : " << device_arrangement_origin_.GetDimSize();
     return false;
   }
   if (tensor_map_origin_.GetDimSize() != tensor_shape_origin_.GetDimSize()) {
-    MS_LOG(ERROR) << "tensor_map_origin_ size must be equal to tensor_shape_origin_ size!";
+    MS_LOG(ERROR) << "tensor_map_origin_ size must be equal to tensor_shape_origin_ size, "
+                     "but got the size of tensor_map_origin_ : "
+                  << tensor_map_origin_.GetDimSize()
+                  << ", the size of tensor_shape_origin_ size : " << tensor_shape_origin_.GetDimSize();
     return false;
   }
   if (!TensorShapeDimensionIsDividedBySplitDeviceDimension()) {
@@ -342,7 +348,8 @@ Arrangement TensorLayout::slice_shape() const {
 
 Status TensorLayout::UpdateTensorMap(size_t index, int64_t value) {
   if (index >= tensor_map_.GetDimSize()) {
-    MS_LOG(ERROR) << "Index is out of the size of the tensor map!";
+    MS_LOG(ERROR) << "Index is out of the size of the tensor map, the size of the tensor map: "
+                  << tensor_map_.GetDimSize();
     return Status::FAILED;
   }
   auto shape = tensor_map_.array();

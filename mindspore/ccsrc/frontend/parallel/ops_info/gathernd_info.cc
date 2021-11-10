@@ -40,13 +40,14 @@ Status GatherNdInfo::CheckStrategy(const StrategyPtr &strategy) {
 
   std::vector<Dimensions> stra = strategy->GetInputDim();
   if (stra.size() != 2) {
-    MS_LOG(ERROR) << name_ << ": The size of strategies must be 2";
+    MS_LOG(ERROR) << name_ << ": The size of strategies must be 2, but got the size of strategies: " << stra.size();
     return FAILED;
   }
 
   int64_t input_split_size = std::accumulate(stra[0].begin(), stra[0].end(), 1, std::multiplies<int64_t>());
   if (input_split_size != 1) {
-    MS_LOG(ERROR) << name_ << ": The input can not be split";
+    MS_LOG(ERROR) << name_ << ": The input can not be split, the size of input_split_size must be 1,"
+                  << "but got the value: " << input_split_size;
     return FAILED;
   }
 
@@ -68,7 +69,7 @@ Status GatherNdInfo::InferDevMatrixShape() {
   MS_EXCEPTION_IF_NULL(strategy_);
   std::vector<Dimensions> stra = strategy_->GetInputDim();
   if (stra.size() != 2) {
-    MS_LOG(ERROR) << name_ << "The size of strategies must be 2";
+    MS_LOG(ERROR) << name_ << "The size of strategies must be 2, but got the size of strategies :" << stra.size();
     return FAILED;
   }
 
@@ -82,7 +83,7 @@ Status GatherNdInfo::InferDevMatrixShape() {
 // input map: [-1, -1, -1], indices map: [3, 2, 1, 0], output map: [3, 2, 1, -1]
 Status GatherNdInfo::InferTensorMap() {
   if (inputs_shape_.size() != 2) {
-    MS_LOG(ERROR) << name_ << "The size of input shapes must be 2";
+    MS_LOG(ERROR) << name_ << "The size of input shapes must be 2, but got the value: " << inputs_shape_.size();
     return FAILED;
   }
 

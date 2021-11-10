@@ -36,7 +36,7 @@ Status StackInfo::GetAttrs() {
     if (axis_iter->second->isa<Int64Imm>()) {
       axis = axis_iter->second->cast<Int64ImmPtr>()->value();
     } else {
-      MS_LOG(ERROR) << name_ << ": The value of axis is not int";
+      MS_LOG(ERROR) << name_ << ": The type of axis must be int, but got the type : " << axis_iter->second->type_name();
       return FAILED;
     }
   } else {
@@ -68,13 +68,16 @@ Status StackInfo::CheckStrategy(const StrategyPtr &strategy) {
   for (size_t i = 0; i < stra.size(); ++i) {
     auto strategy_ele = stra[i];
     if (axis_ > strategy_ele.size()) {
-      MS_LOG(ERROR) << name_ << ": The axis is out of range, the axis is " << axis_;
+      MS_LOG(ERROR) << name_ << ": The axis is out of range, the axis is " << axis_
+                    << ", the size of strategy_ele : " << strategy_ele.size();
       return FAILED;
     }
 
     for (size_t j = 0; j < strategy_ele.size(); ++j) {
       if (strategy_ele[j] != stra[0][j]) {
-        MS_LOG(ERROR) << name_ << ": The strategy of each input tensor must be equal";
+        MS_LOG(ERROR) << name_ << ": The strategy of each input tensor must be equal, "
+                      << "the strategy_ele[" << j << "]: " << strategy_ele[j] << "and the stra[0][" << j
+                      << "]: " << stra[0][j];
         return FAILED;
       }
     }

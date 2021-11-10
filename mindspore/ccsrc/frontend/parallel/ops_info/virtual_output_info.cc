@@ -36,13 +36,14 @@ Status VirtualOutputInfo::CheckStrategy(const StrategyPtr &strategy) {
 
   Strategys stra = strategy->GetInputDim();
   if (stra.size() != 1) {
-    MS_LOG(ERROR) << name_ << ": Strategys size must be  1.";
+    MS_LOG(ERROR) << name_ << ": Strategys size must be  1, but got the size of strategys : " << stra.size();
     return FAILED;
   }
   Dimensions strategy_first = stra.at(0);
   for (auto dim = strategy_first.begin() + 1; dim != strategy_first.end(); ++dim) {
     if (*dim != 1) {
-      MS_LOG(ERROR) << name_ << ": All dimension except the first dimension of the strategy must be 1.";
+      MS_LOG(ERROR) << name_ << ": All dimension except the first dimension of the strategy must be 1"
+                    << ", but got the dimension of the strategy : " << *dim;
       return FAILED;
     }
   }

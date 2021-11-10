@@ -35,7 +35,7 @@ Status GatherDInfo::GetAttrs() {
   }
 
   if (!input_value_[1]->isa<Int64Imm>()) {
-    MS_LOG(ERROR) << name_ << ": The value of dim is not int";
+    MS_LOG(ERROR) << name_ << ": The value of dim must be int, but got the type : " << input_value_[1]->type_name();
     return FAILED;
   }
 
@@ -65,7 +65,7 @@ Status GatherDInfo::CheckStrategy(const StrategyPtr &strategy) {
 
   std::vector<Dimensions> stra = strategy->GetInputDim();
   if (stra.size() != 2) {
-    MS_LOG(ERROR) << name_ << ": The size of strategy must be 2, but got " << stra.size();
+    MS_LOG(ERROR) << name_ << ": The size of strategy must be 2, but got the size of strategy : " << stra.size();
     return FAILED;
   }
 
@@ -148,7 +148,9 @@ Status GatherDInfo::InferMirrorOps() {
   }
 
   if (inputs_tensor_map_.size() != inputs_shape_.size()) {
-    MS_LOG(ERROR) << name_ << ": The size of inputs tensor map is not equal to the size of inputs shape";
+    MS_LOG(ERROR) << name_ << ": The size of inputs tensor map is not equal to the size of inputs shape"
+                  << ", but got the size of inputs_tensor_map_ : " << inputs_tensor_map_.size()
+                  << ", and the size of inputs_shape_ : " << inputs_shape_.size();
     return FAILED;
   }
 

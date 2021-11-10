@@ -55,7 +55,7 @@ Status UniformRealInfo::CheckStrategy(const StrategyPtr &strategy) {
 
   std::vector<Dimensions> stra = strategy->GetInputDim();
   if (stra.size() != 1) {
-    MS_LOG(ERROR) << name_ << ": The size of strategy must be 1, but got " << stra.size();
+    MS_LOG(ERROR) << name_ << ": The size of strategy must be 1, but got the value : " << stra.size();
     return FAILED;
   }
   return SUCCESS;

@@ -36,7 +36,8 @@ DeviceMatrix::DeviceMatrix(int64_t rank, RankList dev_list, Shape dev_shape)
   }
   int64_t total = std::accumulate(dev_shape_.begin(), dev_shape_.end(), 1, std::multiplies<int64_t>());
   if (LongToSize(total) != dev_list_.size()) {
-    MS_LOG(EXCEPTION) << "Device shape does not match the size of the device list!";
+    MS_LOG(EXCEPTION) << "Device shape does not match the size of the device list, the device shape : " << total
+                      << ", the size of device list : " << dev_list_.size();
   }
 }
 

@@ -210,7 +210,7 @@ Status MatmulDDSInfo::GetAttrs() {
     if (iter->second->isa<Int64Imm>()) {
       batch_size_ = iter->second->cast<Int64ImmPtr>()->value();
     } else {
-      MS_LOG(ERROR) << name_ << ": The value of axis is not int64_t.";
+      MS_LOG(ERROR) << name_ << ": The type of axis must be int64_t, but got the type : " << iter->second->type_name();
       return FAILED;
     }
   }
@@ -220,7 +220,7 @@ Status MatmulDDSInfo::GetAttrs() {
     if (iter->second->isa<Int64Imm>()) {
       num_heads_ = iter->second->cast<Int64ImmPtr>()->value();
     } else {
-      MS_LOG(ERROR) << name_ << ": The value of axis is not int64_t.";
+      MS_LOG(ERROR) << name_ << ": The type of axis must be int64_t, but got the type : " << iter->second->type_name();
       return FAILED;
     }
   }

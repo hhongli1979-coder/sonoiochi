@@ -54,7 +54,8 @@ Status L2NormalizeInfo::GetAttrs() {
     if (iter->second->isa<ValueSequeue>()) {
       axis_ = GetValue<std::vector<int64_t>>(iter->second)[0];
     } else {
-      MS_LOG(ERROR) << name_ << " : The value of axis is not int64_t.";
+      MS_LOG(ERROR) << name_
+                    << " : The value of axis must be int64_t, but got the type : " << iter->second->type_name();
       return FAILED;
     }
   }

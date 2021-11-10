@@ -48,7 +48,8 @@ Status GatherInfo::GetManualSplitWithoutOffsetAttr() {
     for (auto &ele : value_vector) {
       index_offsets_.push_back(offset);
       if (!ele->isa<Int64Imm>()) {
-        MS_LOG(ERROR) << name_ << ": The element of manual split must be int64_t";
+        MS_LOG(ERROR) << name_
+                      << ": The element of manual split must be int64_t, but got the type : " << ele->type_name();
         return FAILED;
       }
       int64_t param_split_shape = static_cast<int64_t>(GetValue<int64_t>(ele));
@@ -86,7 +87,10 @@ Status GatherInfo::GetManualSplitAttr() {
       }
       std::vector<ValuePtr> value_vector = ele->cast<ValueTuplePtr>()->value();
       if (value_vector.size() != 2) {
-        MS_LOG(ERROR) << name_ << ": Size of manual split with offset's element must be 2";
+        MS_LOG(ERROR) << name_
+                      << ": Size of manual split with offset's element must be 2, "
+                         "but got the size of value_vector : "
+                      << value_vector.size();
         return FAILED;
       }
       int64_t param_split_row = (GetValue<int64_t>(value_vector[0]));
@@ -144,7 +148,8 @@ Status GatherInfo::GetAttrs() {
     if (target_iter->second->isa<StringImm>()) {
       target_ = target_iter->second->cast<StringImmPtr>()->value();
     } else {
-      MS_LOG(ERROR) << name_ << ": The value of target is not a string.";
+      MS_LOG(ERROR) << name_
+                    << ": The value of target must be string, but got the type : " << target_iter->second->type_name();
     }
   }
 
@@ -178,7 +183,10 @@ Status GatherInfo::CheckManualSplit(const Strategys &strategy) {
   Dimensions param_strategy = strategy[0];
   Dimensions indices_strategy = strategy[1];
   if (param_strategy.size() != 2 || indices_strategy.size() != 2) {
-    MS_LOG(ERROR) << name_ << ": The size of param strategy or indices strategy must be 2";
+    MS_LOG(ERROR) << name_
+                  << ": The size of param strategy or indices strategy must be 2, "
+                     "but got the size of param strategy : "
+                  << param_strategy.size() << " and the size of indices strategy : " << indices_strategy.size();
     return FAILED;
   }
 
@@ -188,12 +196,18 @@ Status GatherInfo::CheckManualSplit(const Strategys &strategy) {
   }
 
   if (param_strategy[0] != indices_strategy[1]) {
-    MS_LOG(ERROR) << name_ << ": The param_strategy[0] must be equal to indices_strategy[1]";
+    MS_LOG(ERROR) << name_
+                  << ": The param_strategy[0] must be equal to indices_strategy[1], "
+                     "but got the value of param_strategy[0] : "
+                  << param_strategy[0] << " and the value of indices_strategy[1] : " << indices_strategy[1];
     return FAILED;
   }
 
   if (indices_strategy[1] != SizeToLong(param_split_shapes_.size())) {
-    MS_LOG(ERROR) << name_ << ": The indices_strategy[1] must be equal to manual split size";
+    MS_LOG(ERROR) << name_
+                  << ": The indices_strategy[1] must be equal to manual split size, "
+                     "but got the value of indices_strategy[1] : "
+                  << indices_strategy[1] << " and the size of param_split_shapes : " << param_split_shapes_.size();
     return FAILED;
   }
 
@@ -220,7 +234,10 @@ Status GatherInfo::CheckManualSplit(const Strategys &strategy) {
   int64_t split_shape_sum = std::accumulate(param_split_shapes_.begin(), param_split_shapes_.end(), 0,
                                             [](int64_t s, int64_t shape) { return s + shape; });
   if (split_shape_sum != inputs_shape_[0][0]) {
-    MS_LOG(ERROR) << name_ << ": Sum of split shapes must be equal to param_shape[0]";
+    MS_LOG(ERROR) << name_
+                  << ": Sum of split shapes must be equal to param_shape[0], "
+                     "but got the sum of split shapes: "
+                  << split_shape_sum << " and the value of param_shape[0] : " << inputs_shape_[0];
     return FAILED;
   }
   return SUCCESS;
@@ -663,7 +680,7 @@ Status GatherInfo::InferOffset() {
   MS_EXCEPTION_IF_NULL(strategy_);
   auto param_strategy = strategy_->GetInputDim()[0];
   if (param_strategy.size() != 2) {
-    MS_LOG(ERROR) << "The size of param strategy must be 2";
+    MS_LOG(ERROR) << "The size of param strategy must be 2, but got the size : " << param_strategy.size();
     return FAILED;
   }
   size_t index = rank / LongToSize(param_strategy[1]);

@@ -84,12 +84,12 @@ Operator CreateStridedSliceOp(int64_t value, const Shape &begin, const Shape &en
 
 Status ConstructOperator::StridedSliceOP(const Args &args) {
   if (args.size() < STRIDED_SLICE_ARGS_SIZE) {
-    MS_LOG(ERROR) << "args size should not be less than 3!";
+    MS_LOG(ERROR) << "args size should not be less than 3, but got the size of args : " << args.size();
     return Status::FAILED;
   }
   int64_t split_count = args[TRANSFER_PERMUTE_SPLIT_COUNT_INDEX];
   if (split_count <= 0) {
-    MS_LOG(ERROR) << "split_count should not be less than 0!";
+    MS_LOG(ERROR) << "split_count should not be less than 0, but got the split_count : " << split_count;
     return Status::FAILED;
   }
   int64_t split_dim = args[TRANSFER_PERMUTE_SPLIT_DIM_INDEX];
@@ -195,7 +195,7 @@ Status ConstructOperator::SplitOP(int64_t split_count) {
 
 Status ConstructOperator::AlltoAllOP(const Args &args) {
   if (args.size() < TRANSFER_PERMUTE_ARGS_SIZE) {
-    MS_LOG(ERROR) << "args size should not be less than 5!";
+    MS_LOG(ERROR) << "args size should not be less than 5, but got the size of args : " << args.size();
     return Status::FAILED;
   }
   int64_t split_count = args[TRANSFER_PERMUTE_SPLIT_COUNT_INDEX];

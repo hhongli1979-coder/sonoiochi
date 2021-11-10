@@ -36,7 +36,8 @@ Status Activation::CheckStrategy(const StrategyPtr &strategy) { return CheckStra
 
 Status ActivationInfo::GetAttrs() {
   if (attrs_.size() < ACTIVATION_ATTR_SIZE) {
-    MS_LOG(ERROR) << name_ << " : The size of attrs small than 1.";
+    MS_LOG(ERROR) << name_ << " : The size of attrs must be greater than or equal to 1, but got the size of attrs: "
+                  << attrs_.size();
     return FAILED;
   }
 
@@ -52,11 +53,15 @@ Status ActivationInfo::GetAttrs() {
     if (iter->second->isa<StringImm>()) {
       std::string val = iter->second->cast<StringImmPtr>()->value();
       if ((val != RELU_TYPE) && (val != RELU6_TYPE) && (val != SIGMOID_TYPE)) {
-        MS_LOG(ERROR) << name_ << " : Activation type is wrong.";
+        MS_LOG(ERROR) << name_
+                      << " : Activation type should be RELU_TYPE, RELU6_TYPE or SIGMOID_TYPE, "
+                         "but got the activation type: "
+                      << val;
         return FAILED;
       }
     } else {
-      MS_LOG(ERROR) << name_ << " : The value of activation_type is not string.";
+      MS_LOG(ERROR) << name_ << " : The value of activation_type must be string, but got the type: "
+                    << iter->second->type_name();
       return FAILED;
     }
   }
@@ -130,7 +135,8 @@ Status Softmax::CheckStrategy(const StrategyPtr &strategy) {
 
 Status Softmax::GetAttrs() {
   if (attrs_.size() < SOFTMAX_ATTR_SIZE) {
-    MS_LOG(ERROR) << name_ << " : The size of attrs small than 1.";
+    MS_LOG(ERROR) << name_ << " : The size of attrs must be greater than or equal to 1, but got the size of attrs: "
+                  << attrs_.size();
     return FAILED;
   }
 
