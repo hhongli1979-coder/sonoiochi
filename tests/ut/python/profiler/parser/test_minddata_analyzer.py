@@ -302,8 +302,8 @@ class TestMinddataProfilingAnalyzer:
         # assert os.path.exists(dataset_iterator_file) is True
 
         # Call MindData Analyzer for generated MindData profiling files to generate MindData pipeline summary result
-        # md_analyzer = MinddataProfilingAnalyzer(self._ANALYZE_FILE_PATH, file_id, self._ANALYZE_FILE_PATH)
-        # md_summary_dict = md_analyzer.analyze()
+        md_analyzer = MinddataProfilingAnalyzer(self._ANALYZE_FILE_PATH, file_id, self._ANALYZE_FILE_PATH)
+        md_summary_dict = md_analyzer.analyze()
         #
         # # Verify MindData Profiling Analyze Summary output
         # self.verify_md_summary(md_summary_dict, self._EXPECTED_SUMMARY_KEYS_SUCCESS)
