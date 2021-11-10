@@ -26,15 +26,16 @@
 
 namespace mindspore::lite {
 enum InOutFlag { INPUT, OUTPUT };
-enum QuantDataType { ORIGIN, DEQUANT };
+enum DataTypeFlag { ORIGIN, DEQUANT };
+enum TensorTypeFlag { ACTIVATION, WEIGHT };
 
 struct PrimaryKey {
   std::string node_name;
   InOutFlag in_out_flag;
   size_t index;
   friend bool operator<(const struct PrimaryKey &p1, const struct PrimaryKey &p2) {
-    return p1.node_name < p2.node_name || (p1.in_out_flag == p2.in_out_flag && p1.in_out_flag < p2.in_out_flag) ||
-           (p1.in_out_flag == p2.in_out_flag && p1.in_out_flag == p2.in_out_flag && p1.index < p2.index);
+    return p1.node_name < p2.node_name || (p1.node_name == p2.node_name && p1.in_out_flag < p2.in_out_flag) ||
+           (p1.node_name == p2.node_name && p1.in_out_flag == p2.in_out_flag && p1.index < p2.index);
   }
   friend std::ostream &operator<<(std::ostream &os, const PrimaryKey &p) {  // for struct output
     os << p.node_name << "," << p.in_out_flag << "," << p.index;
@@ -53,7 +54,8 @@ struct QuantDebugInfo {
   PrimaryKey primary_key;
   std::string node_type;
   std::string tensor_name;
-  QuantDataType quant_data_type;
+  DataTypeFlag data_type_flag;
+  TensorTypeFlag tensor_type_flag;
   float min{0};
   float quartile1{0};
   float median{0};
@@ -85,7 +87,9 @@ class DebugInfoManager {
                                const std::map<std::string, OpParameter *> &op_parameters);
 
  private:
-  std::string ParseQuantDataTypeToString(QuantDataType quant_data_type);
+  std::string ParseDataTypeFlagToString(DataTypeFlag data_type_flag);
+
+  std::string ParseTensorTypeFlagToString(TensorTypeFlag tensor_type_flag);
 
   std::string ParseInOutTensorToString(InOutFlag in_out_flag);
 

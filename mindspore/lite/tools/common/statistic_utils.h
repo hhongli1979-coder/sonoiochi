@@ -116,10 +116,9 @@ float GetClipRate(const std::vector<mindspore::lite::LiteQuantParam> &quant_para
   for (size_t i = 0; i < origin_datas.size(); ++i) {
     auto bucket_index = mindspore::lite::GetBucketIndex(dims, preferred_dim, i);
     MS_ASSERT(bucket_index < lower_bounds.size());
-    for (auto data : origin_datas) {
-      if (data < lower_bounds.at(bucket_index) || data > upper_bounds.at(bucket_index)) {
-        clip_nums++;
-      }
+    auto data = origin_datas.at(i);
+    if (data < lower_bounds.at(bucket_index) || data > upper_bounds.at(bucket_index)) {
+      clip_nums++;
     }
   }
   return 1.0f * clip_nums / origin_datas.size();

@@ -31,12 +31,22 @@ std::string DebugInfoManager::ParseInOutTensorToString(InOutFlag in_out_flag) {
   return "ERROR";
 }
 
-std::string DebugInfoManager::ParseQuantDataTypeToString(QuantDataType quant_data_type) {
-  switch (quant_data_type) {
+std::string DebugInfoManager::ParseDataTypeFlagToString(DataTypeFlag data_type_flag) {
+  switch (data_type_flag) {
     case ORIGIN:
       return "Origin";
     case DEQUANT:
       return "Dequant";
+  }
+  return "ERROR";
+}
+
+std::string DebugInfoManager::ParseTensorTypeFlagToString(TensorTypeFlag data_type_flag) {
+  switch (data_type_flag) {
+    case ACTIVATION:
+      return "Activation";
+    case WEIGHT:
+      return "Weight";
   }
   return "ERROR";
 }
@@ -46,7 +56,8 @@ void DebugInfoManager::PrintInfo(const QuantDebugInfo &info) {
   std::cout << info.node_type << ",";
   std::cout << info.tensor_name << ",";
   std::cout << ParseInOutTensorToString(info.primary_key.in_out_flag) << ",";
-  std::cout << ParseQuantDataTypeToString(info.quant_data_type) << ",";
+  std::cout << ParseDataTypeFlagToString(info.data_type_flag) << ",";
+  std::cout << ParseTensorTypeFlagToString(info.tensor_type_flag) << ",";
   std::cout << info.min << ",";
   std::cout << info.quartile1 << ",";
   std::cout << info.median << ",";
@@ -61,14 +72,18 @@ void DebugInfoManager::PrintInfo(const QuantDebugInfo &info) {
 }
 
 void DebugInfoManager::PrintInfo() {
-  std::cout << "NodeName,NodeType,TensorName,InOutFlag,QuantDataType,Min,Q1,Median,Q3,Max,Mean,Var,Sparse,Clip,"
-               "CosineSimilarity,\n";
+  std::cout
+    << ",NodeName,NodeType,TensorName,InOutFlag,DataTypeFlag,TensorTypeFlag,Min,Q1,Median,Q3,Max,Mean,Var,Sparse,Clip,"
+       "CosineSimilarity,\n";
+  size_t total = 0;
   for (size_t i = 0; i < compared_info_.size(); ++i) {
     auto compared_info = compared_info_[i];
     auto origin_info = origin_info_.find(compared_info.primary_key);
     if (origin_info != origin_info_.end()) {
+      std::cout << total++ << ",";
       PrintInfo(origin_info->second);
     }
+    std::cout << total++ << ",";
     PrintInfo(compared_info);
   }
 }
@@ -78,7 +93,8 @@ void DebugInfoManager::SaveInfo(std::ofstream &out_file, const QuantDebugInfo &i
   out_file << info.node_type << ",";
   out_file << info.tensor_name << ",";
   out_file << ParseInOutTensorToString(info.primary_key.in_out_flag) << ",";
-  out_file << ParseQuantDataTypeToString(info.quant_data_type) << ",";
+  out_file << ParseDataTypeFlagToString(info.data_type_flag) << ",";
+  out_file << ParseTensorTypeFlagToString(info.tensor_type_flag) << ",";
   out_file << info.min << ",";
   out_file << info.quartile1 << ",";
   out_file << info.median << ",";
@@ -99,14 +115,18 @@ int DebugInfoManager::SaveInfo(const std::string &file_path) {
     MS_LOG(ERROR) << "file open failed";
     return RET_ERROR;
   }
-  out_file << "NodeName,NodeType,TensorName,InOutFlag,Quant,Min,Q1,Median,Q3,Max,Mean,Var,Sparse,Clip,"
-              "CosineSimilarity,\n";
+  out_file
+    << ",NodeName,NodeType,TensorName,InOutFlag,DataTypeFlag,TensorTypeFlag,Min,Q1,Median,Q3,Max,Mean,Var,Sparse,Clip,"
+       "CosineSimilarity,\n";
+  size_t total = 0;
   for (size_t i = 0; i < compared_info_.size(); ++i) {
     auto compared_info = compared_info_[i];
     auto origin_info = origin_info_.find(compared_info.primary_key);
     if (origin_info != origin_info_.end()) {
+      out_file << total++ << ",";
       SaveInfo(out_file, origin_info->second);
     }
+    out_file << total++ << ",";
     SaveInfo(out_file, compared_info);
   }
   out_file.close();
@@ -127,11 +147,22 @@ int DebugInfoManager::AddOriginInfo(const mindspore::CallBackParam &call_back_pa
   origin_debug_info.primary_key.index = tensor_index;
   origin_debug_info.node_type = call_back_param.node_type;
   origin_debug_info.tensor_name = origin_tensor->tensor_name();
+  origin_debug_info.tensor_type_flag = origin_tensor->IsConst() ? WEIGHT : ACTIVATION;
   // TODO 判断多种 数据类型 fp16
-  std::vector<float> tensor_data_vector(static_cast<float *>(origin_tensor->data()),
-                                        static_cast<float *>(origin_tensor->data()) + origin_tensor->ElementsNum());
-  GetStatByTensor(tensor_data_vector, &origin_debug_info);
-  origin_debug_info.quant_data_type = ORIGIN;
+  if (origin_tensor->data_type() == kNumberTypeFloat32) {
+    std::vector<float> tensor_data_vector(static_cast<float *>(origin_tensor->data()),
+                                          static_cast<float *>(origin_tensor->data()) + origin_tensor->ElementsNum());
+    GetStatByTensor(tensor_data_vector, &origin_debug_info);
+  } else if (origin_tensor->data_type() == kNumberTypeInt32) {
+    std::vector<int> tensor_data_vector(static_cast<int *>(origin_tensor->data()),
+                                        static_cast<int *>(origin_tensor->data()) + origin_tensor->ElementsNum());
+    GetStatByTensor(tensor_data_vector, &origin_debug_info);
+  } else {
+    MS_LOG(ERROR) << origin_tensor->tensor_name() << " unsupported data type " << origin_tensor->data_type();
+    return RET_ERROR;
+  }
+
+  origin_debug_info.data_type_flag = ORIGIN;
   origin_debug_info.clip = 0;
   origin_debug_info.cos_similarity = 1;
 
@@ -160,8 +191,8 @@ int DebugInfoManager::AddComparedInfo(const mindspore::CallBackParam &call_back_
   compared_debug_info.primary_key.in_out_flag = is_input ? INPUT : OUTPUT;
   compared_debug_info.node_type = call_back_param.node_type;
   compared_debug_info.tensor_name = compared_tensor->tensor_name();
-  compared_debug_info.quant_data_type = DEQUANT;
-
+  compared_debug_info.data_type_flag = DEQUANT;
+  compared_debug_info.tensor_type_flag = compared_tensor->IsConst() ? WEIGHT : ACTIVATION;
   if (!compared_tensor->quant_params().empty()) {
     // TODO 抽象函数
     auto preferred_dim =
@@ -169,10 +200,10 @@ int DebugInfoManager::AddComparedInfo(const mindspore::CallBackParam &call_back_
     float *dequant_data;
     if (compared_tensor->data_type() == kNumberTypeInt8) {
       dequant_data = mindspore::lite::WeightDecoder::DequantData<int8_t, float>(compared_tensor, preferred_dim);
-    } else if (compared_tensor->data_type() == kNumberTypeInt32) {
+    } else if (compared_tensor->data_type() == kNumberTypeInt32) {  // Bias
       dequant_data = mindspore::lite::WeightDecoder::DequantData<int, float>(compared_tensor, preferred_dim);
-    } else if (compared_tensor->data_type() == kNumberTypeFloat32) {  // QuantDTypeCast(int8->float32)
-      dequant_data = mindspore::lite::WeightDecoder::DequantData<int, float>(compared_tensor, preferred_dim);
+    } else if (compared_tensor->data_type() == kNumberTypeFloat32) {  // QuantDTypeCast(int8->float32/float32->int8)
+      dequant_data = static_cast<float *>(compared_tensor->data());
     } else {
       MS_LOG(ERROR) << compared_tensor->tensor_name() << " unsupported data type " << compared_tensor->data_type();
       return RET_ERROR;
@@ -182,11 +213,20 @@ int DebugInfoManager::AddComparedInfo(const mindspore::CallBackParam &call_back_
     compared_debug_info.clip = mindposre::lite::GetClipRate(
       compared_tensor->quant_params(), tensor_index, dequant_tensor_data, compared_tensor->shape(), preferred_dim);
   } else {
-    // TODO 抽象函数 + 判断多种 数据类型 fp16
-    std::vector<float> tensor_data_vector(
-      static_cast<float *>(compared_tensor->data()),
-      static_cast<float *>(compared_tensor->data()) + compared_tensor->ElementsNum());
-    GetStatByTensor(tensor_data_vector, &compared_debug_info);
+    if (compared_tensor->data_type() == kNumberTypeFloat32) {
+      // TODO 抽象函数 + 判断多种 数据类型 fp16
+      std::vector<float> tensor_data_vector(
+        static_cast<float *>(compared_tensor->data()),
+        static_cast<float *>(compared_tensor->data()) + compared_tensor->ElementsNum());
+      GetStatByTensor(tensor_data_vector, &compared_debug_info);
+    } else if (compared_tensor->data_type() == kNumberTypeInt32) {
+      std::vector<int> tensor_data_vector(static_cast<int *>(compared_tensor->data()),
+                                          static_cast<int *>(compared_tensor->data()) + compared_tensor->ElementsNum());
+      GetStatByTensor(tensor_data_vector, &compared_debug_info);
+    } else {
+      MS_LOG(ERROR) << compared_tensor->tensor_name() << " unsupported data type " << compared_tensor->data_type();
+      return RET_ERROR;
+    }
     compared_debug_info.clip = 0;
   }
   compared_debug_info.tensor_data.data = malloc(compared_tensor->Size());
