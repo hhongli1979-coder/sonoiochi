@@ -164,6 +164,7 @@ class MS_CORE_API AbstractBase : public Base {
   ///
   /// \return A pointer to the combined abstract.
   virtual AbstractBasePtr Join(const AbstractBasePtr &) { return shared_from_base<AbstractBase>(); }
+  bool IsBroaden() const { return value_ == kAnyValue; }
 
   /// \brief Write the abstract's string to the std::ostream.
   ///
@@ -795,6 +796,11 @@ class MS_CORE_API AbstractTuple final : public AbstractSequeue {
 
   std::string ToString() const override { return type_name() + "(" + AbstractSequeue::ToString() + ")"; }
 
+  /// \brief Check whether all elements of the tuple are tensors.
+  ///
+  /// \return Whether all elements of the tuple are tensors.
+  bool ContainsAllBroadenTensors() const;
+
   /// \brief Overwrite the operator '==' to compare other abstract tuple.
   ///
   /// \param[in] other The other instance of AbstractTuple.
@@ -804,8 +810,13 @@ class MS_CORE_API AbstractTuple final : public AbstractSequeue {
 
   bool operator==(const AbstractBase &other) const override;
 
+  void SetGenerateFromAbstractList(bool from_list) { generate_from_abstract_list_ = from_list; }
+
+  bool GenerateFromAbstractList() { return generate_from_abstract_list_; }
+
  protected:
   ValuePtr RealBuildValue() const override { return ElementsBuildValue<ValueTuple>(); }
+  bool generate_from_abstract_list_ = false;
 };
 using AbstractTuplePtr = std::shared_ptr<AbstractTuple>;
 
