@@ -41,6 +41,7 @@ void SelectImpl(const bool *conds, void *x, void *y, void *result, size_t size) 
     result_data[i] = cond ? x_data[i] : y_data[i];
   }
 }
+
 abstract::BaseShapePtr SelectInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto cond_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kCondIndex]->BuildShape());
@@ -68,10 +69,19 @@ abstract::BaseShapePtr SelectInferShape(const PrimitivePtr &primitive, const std
 }
 
 TypePtr SelectInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(prim);
   auto prim_name = prim->name();
+  const int64_t input_num = 3;
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizetoLong(input_args.size()), kGreaterEqual, input_num,
+                                           prim_name);
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+
   auto x_type = input_args[kXIndex]->BuildType();
   auto y_type = input_args[kYIndex]->BuildType();
   auto cond_type = input_args[kCondIndex]->BuildType();
+
   (void)CheckAndConvertUtils::CheckSubClass("x_type", x_type, {kTensorType}, prim_name);
   (void)CheckAndConvertUtils::CheckSubClass("y_type", y_type, {kTensorType}, prim_name);
   (void)CheckAndConvertUtils::CheckTensorTypeValid("cond", cond_type, {kBool}, prim_name);
@@ -81,13 +91,22 @@ TypePtr SelectInferType(const PrimitivePtr &prim, const std::vector<AbstractBase
   }
   return x_type;
 }
+
 AbstractBasePtr SelectInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                             const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
   const int64_t input_num = 3;
-  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, "ops [select]");
-  auto type = SelectInferType(primitive, input_args);
-  auto shape = SelectInferShape(primitive, input_args);
-  return abstract::MakeAbstract(shape, type);
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
+  auto infer_type = SelectInferType(primitive, input_args);
+  auto infer_shape = SelectInferShape(primitive, input_args);
+  return abstract::MakeAbstract(infer_type, infer_shape);
+}
+
+bool isExistNullPtr(const ValuePtr &x, const ValuePtr &y, const ValuePtr &cond) {
+    if (x == nullptr || y == nullptr || cond_value == nullptr) {
+        return true;
+    }
+    return false;
 }
 
 ValuePtr SelectInferValue(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
@@ -96,7 +115,7 @@ ValuePtr SelectInferValue(const PrimitivePtr &prim, const std::vector<AbstractBa
   auto cond_value = input_args[kCondIndex]->BuildValue();
   auto x = input_args[kXIndex]->BuildValue();
   auto y = input_args[kYIndex]->BuildValue();
-  if (x == nullptr || y == nullptr || cond_value == nullptr || result_shape->IsDynamic()) {
+  if (isExistNullPtr(x, y, cond_value) || result_shape->IsDynamic()) {
     return nullptr;
   }
   auto x_tensor = x->cast<tensor::TensorPtr>();
