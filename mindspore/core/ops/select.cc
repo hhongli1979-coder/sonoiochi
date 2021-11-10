@@ -115,7 +115,7 @@ ValuePtr SelectInferValue(const PrimitivePtr &prim, const std::vector<AbstractBa
   auto cond_value = input_args[kCondIndex]->BuildValue();
   auto x = input_args[kXIndex]->BuildValue();
   auto y = input_args[kYIndex]->BuildValue();
-  if ( isExistNullPtr(x, y, cond_value) || result_shape->IsDynamic()) {
+  if ( isExistNullPtr(x, y, cond_value) || result_shape->IsDynamic() ) {
     return nullptr;
   }
   auto x_tensor = x->cast<tensor::TensorPtr>();
