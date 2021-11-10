@@ -53,3 +53,25 @@ def to_pandas(partitions):
     output_df = pandas.concat(row_dfs)
     return output_df
 
+def axis_partition(partitions, axis):
+    """Perform repartitioning along given axis
+
+    Args:
+        partitions: the input partitions
+        axis: {0, 1}
+            0 for column partitions, 1 for row partitions
+
+    Return:
+        output_partitions: a numpy array of partitions
+    """
+    num_rows, num_cols = partitions.shape
+    if axis == 0:
+        output_parts = np.ndarray((1, num_cols), dtype=object)
+        for j in range(num_cols):
+            output_parts[0][j] = Partition(pandas.concat([part.get() for part in partitions[:, j]], axis=axis))
+    elif axis == 1:
+        output_parts = np.ndarray((num_rows, 1), dtype=object)
+        for i in range(num_rows):
+            output_parts[i][0] = Partition(pandas.concat([part.get() for part in partitions[i, :]], axis=axis))
+
+    return output_parts

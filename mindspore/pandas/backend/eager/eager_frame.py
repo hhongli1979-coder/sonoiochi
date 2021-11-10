@@ -1,3 +1,4 @@
+import pandas
 import numpy as np
 from .partition import Partition
 import mindspore.pandas as mpd
@@ -32,3 +33,31 @@ class EagerFrame(BaseFrame):
 
     def to_pandas(self):
         return ops.to_pandas(self.partitions)
+
+    def apply(self, func, axis, raw, result_type, *args, **kwargs):
+        """Support callable function
+
+        Args:
+            func: the function to apply on the dataframe
+            axis: the axis to apply the func along
+            args: other arguments that are passed to func
+            kwargs: other arguments that are passed to func
+
+        Return:
+            An EagerFrame or a pandas.Series, depend on whether func is a reduce dimension operation
+        """
+
+        func = self._wrap_apply_func(func, axis=axis, *args, **kwargs)
+        axis_partitions = ops.axis_partition(self.partitions, axis=axis)
+        output_partitions = ops.map(axis_partitions, func)
+        if isinstance(output_partitions[0][0].data, pandas.Series):
+            return pandas.concat([part.data for part in output_partitions.flatten()])
+
+        result = EagerFrame(output_partitions)
+        return result
+
+    def _wrap_apply_func(self, func, axis, *args, **kwargs):
+        def wrapper(df):
+            return df.apply(func, axis=axis, *args, **kwargs)
+
+        return wrapper

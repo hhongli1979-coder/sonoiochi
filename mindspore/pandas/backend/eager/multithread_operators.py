@@ -63,3 +63,40 @@ def to_pandas(partitions):
     output_df = pandas.concat(row_dfs)
     return output_df
 
+def axis_partition(partitions, axis):
+    """Perform repartitioning along given axis
+
+    Args:
+        partitions: the input partitions
+        axis: {0, 1}
+            0 for column partitions, 1 for row partitions
+
+    Return:
+        output_partitions: a numpy array of partitions
+    """
+    num_rows, num_cols = partitions.shape
+    def wrap_partitions(axis, idx):
+        if axis == 0:
+            data = pandas.concat([part.get() for part in partitions[:, idx]], axis=axis)
+            coord = (0, idx)
+        else:
+            data = pandas.concat([part.get() for part in partitions[idx, :]], axis=axis)
+            coord = (idx, 0)
+        data_r, data_c = data.shape
+        return Partition(data=data, coord=coord, num_rows=data_r, num_cols=data_c)
+
+    with concurrent.futures.ThreadPoolExecutor() as executor:
+        if axis == 0:
+            output_parts = np.ndarray((1, num_cols), dtype=object)
+            future_parts = {executor.submit(wrap_partitions, axis, j): j for j in range(num_cols)}
+            for future in concurrent.futures.as_completed(future_parts):
+                idx = future_parts[future]
+                output_parts[0][idx] = future.result()
+        elif axis == 1:
+            output_parts = np.ndarray((num_rows, 1), dtype=object)
+            future_parts = {executor.submit(wrap_partitions, axis, i): i for i in range(num_rows)}
+            for future in concurrent.futures.as_completed(future_parts):
+                idx = future_parts[future]
+                output_parts[idx][0] = future.result()
+
+    return output_parts
