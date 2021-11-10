@@ -78,7 +78,6 @@ class LiteOpActor : public OpActor<lite::Tensor> {
  protected:
   void SetInputShape();
   int InitInputData();
-  void SetOutputData(OpContext<Tensor> *context);
   void AsyncOutput(OpContext<Tensor> *context);
   int CompileArrowThroughPartialCall();
   int CompileArrowThroughOutputKernels();
