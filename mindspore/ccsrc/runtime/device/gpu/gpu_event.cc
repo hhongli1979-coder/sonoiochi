@@ -56,5 +56,10 @@ void GpuEvent::ElapsedTime(float *cost_time, const DeviceEvent *other) {
                                      "cudaEventElapsedTime failed");
 }
 
+bool GpuEvent::QueryEventComplete() {
+  MS_EXCEPTION_IF_NULL(event_);
+  return cudaEventQuery(event_) == cudaSuccess;
+}
+
 bool GpuEvent::NeedWait() { return need_wait_; }
 }  // namespace mindspore::device::gpu

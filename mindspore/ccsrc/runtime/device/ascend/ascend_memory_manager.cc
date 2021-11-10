@@ -19,6 +19,7 @@
 #include "runtime/device/ascend/ascend_memory_adapter.h"
 #include "utils/ms_context.h"
 #include "runtime/mem.h"
+#include "runtime/stream.h"
 #ifndef ENABLE_SECURITY
 #include "runtime/device/ascend/profiling/profiling_manager.h"
 #include "profiler/device/ascend/memory_profiling.h"
@@ -31,9 +32,29 @@ namespace mindspore {
 namespace device {
 namespace ascend {
 
-void AscendMemoryManager::MallocDeviceMemory() { (void)AscendMemAdapter::GetInstance().Initialize(); }
+void AscendMemoryManager::MallocDeviceMemory() {
+  rtError_t rt_ret = rtStreamCreateWithFlags(&swap_in_stream_, 0, RT_STREAM_HUGE);
+  if (rt_ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Call rt api rtStreamCreateWithFlags failed, ret: " << rt_ret;
+  }
+  rt_ret = rtStreamCreateWithFlags(&swap_out_stream_, 0, RT_STREAM_HUGE);
+  if (rt_ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Call rt api rtStreamCreateWithFlags failed, ret: " << rt_ret;
+  }
+  (void)AscendMemAdapter::GetInstance().Initialize();
+}
 
-void AscendMemoryManager::FreeDeviceMemory() { (void)AscendMemAdapter::GetInstance().DeInitialize(); }
+void AscendMemoryManager::FreeDeviceMemory() {
+  rtError_t rt_ret = rtStreamDestroy(&swap_in_stream_);
+  if (rt_ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Call rt api rtStreamDestroy failed, ret: " << rt_ret;
+  }
+  rt_ret = rtStreamDestroy(&swap_out_stream_);
+  if (rt_ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Call rt api rtStreamDestroy failed, ret: " << rt_ret;
+  }
+  (void)AscendMemAdapter::GetInstance().DeInitialize();
+}
 
 void AscendMemoryManager::ResetDynamicMemory() { (void)AscendMemAdapter::GetInstance().ResetDynamicMemory(); }
 
@@ -48,9 +69,13 @@ void *AscendMemoryManager::MallocDevice(size_t size) {
 
 void *AscendMemoryManager::MallocMemFromMemPool(size_t size) {
   auto align_size = GetCommonAlignSize(size);
-  const auto device_addr = AscendMemoryPool::GetInstance().AllocTensorMem(align_size);
-  MS_EXCEPTION_IF_NULL(device_addr);
-  return device_addr;
+  auto device_ptr = AscendMemoryPool::GetInstance().AllocTensorMem(align_size);
+  while (device_ptr == nullptr && !swap_out_event_queue_.empty()) {
+    SyncAndFreeOneSwapOutTask();
+    device_ptr = AscendMemoryPool::GetInstance().AllocTensorMem(align_size);
+  }
+  MS_EXCEPTION_IF_NULL(device_ptr);
+  return device_ptr;
 }
 
 void AscendMemoryManager::FreeMemFromMemPool(void *device_ptr) {
@@ -125,38 +150,77 @@ size_t AscendMemoryManager::GetAvailableMemSize() {
   return available_mem_size;
 }
 
-void AscendMemoryManager::SwapIn(const void *host_ptr, void *device_ptr, size_t mem_size, void *stream) {
-  if (stream == nullptr) {
-    auto ret_rt_memcpy = rtMemcpy(device_ptr, mem_size, host_ptr, mem_size, RT_MEMCPY_HOST_TO_DEVICE);
-    if (ret_rt_memcpy != RT_ERROR_NONE) {
-      MS_EXCEPTION(DeviceProcessError) << "SwapIn rtMemcpy failed.";
-    }
-  } else {
-    auto ret_rt_memcpy = rtMemcpyAsync(device_ptr, mem_size, host_ptr, mem_size, RT_MEMCPY_HOST_TO_DEVICE, stream);
-    if (ret_rt_memcpy != RT_ERROR_NONE) {
-      MS_EXCEPTION(DeviceProcessError) << "SwapIn rtMemcpyAsync failed.";
-    }
-    if (rtStreamSynchronize(stream) != RT_ERROR_NONE) {
-      MS_LOG(ERROR) << "Call runtime rtStreamSynchronize error.";
-    }
+void AscendMemoryManager::SwapInAsync(void *device_ptr, void *host_ptr, size_t mem_size, void *prefix_stream,
+                                      void *suffix_stream) {
+  if (prefix_stream != nullptr) {
+    auto prefix_event = std::make_shared<AscendEvent>();
+    prefix_event->set_record_stream(prefix_stream);
+    prefix_event->set_wait_stream(swap_in_stream_);
+    prefix_event->RecordEvent();
+    prefix_event->WaitEvent();
   }
+  auto ret_rt_memcpy =
+    rtMemcpyAsync(device_ptr, mem_size, host_ptr, mem_size, RT_MEMCPY_HOST_TO_DEVICE, swap_in_stream_);
+
+  if (ret_rt_memcpy != RT_ERROR_NONE) {
+    MS_EXCEPTION(DeviceProcessError) << "SwapIn rtMemcpyAsync failed.";
+  }
+  auto suffix_event = std::make_shared<AscendEvent>();
+  suffix_event->set_record_stream(swap_in_stream_);
+  suffix_event->RecordEvent();
+  if (suffix_stream != nullptr) {
+    suffix_event->set_wait_stream(suffix_stream);
+    suffix_event->WaitEvent();
+  }
+  swap_in_event_queue_.emplace(suffix_event, host_ptr);
 }
 
-void AscendMemoryManager::SwapOut(const void *device_ptr, void *host_ptr, size_t mem_size, void *stream) {
-  if (stream == nullptr) {
-    auto ret_rt_memcpy = rtMemcpy(host_ptr, mem_size, device_ptr, mem_size, RT_MEMCPY_DEVICE_TO_HOST);
-    if (ret_rt_memcpy != RT_ERROR_NONE) {
-      MS_EXCEPTION(DeviceProcessError) << "SwapOut rtMemcpy failed.";
-    }
-  } else {
-    auto ret_rt_memcpy = rtMemcpyAsync(host_ptr, mem_size, device_ptr, mem_size, RT_MEMCPY_DEVICE_TO_HOST, stream);
-    if (ret_rt_memcpy != RT_ERROR_NONE) {
-      MS_EXCEPTION(DeviceProcessError) << "SwapOut rtMemcpyAsync failed.";
-    }
-    if (rtStreamSynchronize(stream) != RT_ERROR_NONE) {
-      MS_LOG(ERROR) << "Call runtime rtStreamSynchronize error.";
-    }
+void AscendMemoryManager::SwapOutAsync(void *host_ptr, void *device_ptr, size_t mem_size, void *prefix_stream,
+                                       void *suffix_stream) {
+  if (prefix_stream != nullptr) {
+    auto prefix_event = std::make_shared<AscendEvent>();
+    prefix_event->set_record_stream(prefix_stream);
+    prefix_event->set_wait_stream(swap_out_stream_);
+    prefix_event->RecordEvent();
+    prefix_event->WaitEvent();
   }
+  auto ret_rt_memcpy =
+    rtMemcpyAsync(host_ptr, mem_size, device_ptr, mem_size, RT_MEMCPY_DEVICE_TO_HOST, swap_out_stream_);
+  if (ret_rt_memcpy != RT_ERROR_NONE) {
+    MS_EXCEPTION(DeviceProcessError) << "SwapOut rtMemcpyAsync failed.";
+  }
+  auto suffix_event = std::make_shared<AscendEvent>();
+  suffix_event->set_record_stream(swap_out_stream_);
+  suffix_event->RecordEvent();
+  if (suffix_stream != nullptr) {
+    suffix_event->set_wait_stream(suffix_stream);
+    suffix_event->WaitEvent();
+  }
+  swap_out_event_queue_.emplace(suffix_event, device_ptr);
+}
+
+void *AscendMemoryManager::UpdateSwapTask(SwapEventQueue &swap_event_queue) {
+  if (swap_event_queue.empty()) {
+    return nullptr;
+  }
+  auto swap_task = swap_event_queue.front();
+  if (!swap_task.first->QueryEventComplete()) {
+    return nullptr;
+  }
+  swap_event_queue.pop();
+  return swap_task.second;
+}
+
+void AscendMemoryManager::SyncAndFreeOneSwapOutTask() {
+  if (swap_out_event_queue_.empty()) {
+    return;
+  }
+  const auto swap_out_task = swap_out_event_queue_.front();
+  if (!swap_out_task.first->QueryEventComplete()) {
+    swap_out_task.first->SyncEvent();
+  }
+  FreeDevice(swap_out_task.second);
+  swap_out_event_queue_.pop();
 }
 }  // namespace ascend
 }  // namespace device

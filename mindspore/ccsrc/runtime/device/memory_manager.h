@@ -93,11 +93,22 @@ class MemoryManager : public MemHandler {
     auto mem_size = iter->second->size();
     cached_host_mem_[mem_size].emplace(iter->first);
   }
-  void SwapIn(const void *host_ptr, void *device_ptr, size_t mem_size, void *stream) override {
-    MS_LOG(INFO) << "Call default swap in " << host_ptr << "," << device_ptr << "," << mem_size << "," << stream;
+
+  void SwapInAsync(void *device_ptr, void *host_ptr, size_t mem_size, void *prefix_stream,
+                   void *suffix_stream) override {
+    MS_LOG(INFO) << "Call default SwapIn " << host_ptr << " to " << device_ptr << "," << mem_size;
   }
-  void SwapOut(const void *device_ptr, void *host_ptr, size_t mem_size, void *stream) override {
-    MS_LOG(INFO) << "Call default swap out " << host_ptr << "," << device_ptr << "," << mem_size << "," << stream;
+  void SwapOutAsync(void *host_ptr, void *device_ptr, size_t mem_size, void *prefix_stream,
+                    void *suffix_stream) override {
+    MS_LOG(INFO) << "Call default SwapOut " << device_ptr << " to " << host_ptr << "," << mem_size;
+  }
+  void *UpdateSwapInTask() override {
+    MS_LOG(INFO) << "Call default UpdateSwapInTask ";
+    return nullptr;
+  }
+  void *UpdateSwapOutTask() override {
+    MS_LOG(INFO) << "Call default UpdateSwapInTask ";
+    return nullptr;
   }
   size_t GetAvailableMemSize() override {
     MS_LOG(ERROR) << "Return default 0 mem size!";
