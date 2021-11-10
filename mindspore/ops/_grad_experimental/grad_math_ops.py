@@ -16,7 +16,6 @@
 """Define the grad rules of math related operations."""
 
 from mindspore.common import dtype as mstype
-import mindspore.numpy as mnp
 import numpy as np
 from .. import functional as F
 from .. import operations as P
@@ -106,7 +105,7 @@ def get_bprop_bessel_k0e(self):
     bessel_k1e = P.BesselK1e()
 
     def bprop(x, out, dout):
-        dx = dout * ( out- bessel_k1e(x) )
+        dx = dout * (out- bessel_k1e(x))
         return (dx,)
     return bprop
 
