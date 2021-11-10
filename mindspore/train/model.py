@@ -40,29 +40,8 @@ from . import amp
 from ..common.api import _pynative_executor
 
 
-def _transfer_tensor_to_tuple(inputs):
-    """
-    If the input is a tensor, convert it to a tuple. If not, the output is unchanged.
-    """
-    if isinstance(inputs, Tensor):
-        return (inputs,)
-
-    return inputs
-
-
-class _StepSync(Callback):
-    @staticmethod
-    def step_end(run_context):
-        _pynative_executor.sync()
-
-
-class Model:
-    """
-    High-Level API for training or inference.
-
-    `Model` groups layers into an object with training and inference features.
-
-    Args:
+doc_str = {
+        'model_doc': """Args:
         network (Cell): A training or testing network.
         loss_fn (Cell): Objective function, if loss_fn is None, the
                              network should contain the logic of loss and grads calculation,
@@ -97,7 +76,34 @@ class Model:
               the accuracy is the same as the original accuracy.
             - O2: Enable the boost mode, the performance is improved by about 30%, and
               the accuracy is reduced by less than 3%.
-            If you want to config boost mode by yourself, you can set boost_config_dict as `boost.py`.
+            If you want to config boost mode by yourself, you can set boost_config_dict as `boost.py`."""
+    }
+
+
+def _transfer_tensor_to_tuple(inputs):
+    """
+    If the input is a tensor, convert it to a tuple. If not, the output is unchanged.
+    """
+    if isinstance(inputs, Tensor):
+        return (inputs,)
+
+    return inputs
+
+
+class _StepSync(Callback):
+    @staticmethod
+    def step_end(run_context):
+        _pynative_executor.sync()
+
+
+class Model: # pylint: disable=missing-docstring
+    __doc__ = """
+    High-Level API for training or inference.
+
+    `Model` groups layers into an object with training and inference features.
+
+    {model_doc}
+
     Examples:
         >>> from mindspore import Model, nn
         >>>
@@ -130,7 +136,7 @@ class Model:
         >>> # document on the official website.
         >>> dataset = create_custom_dataset()
         >>> model.train(2, dataset)
-    """
+    """.format(**doc_str)
 
     def __init__(self, network, loss_fn=None, optimizer=None, metrics=None, eval_network=None,
                  eval_indexes=None, amp_level="O0", boost_level="O0", **kwargs):
