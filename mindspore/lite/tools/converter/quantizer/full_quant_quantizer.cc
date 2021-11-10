@@ -600,6 +600,7 @@ STATUS FullQuantQuantizer::DoBiasQuant(const AnfNodePtr &bias, const PrimitivePt
     } else {
       quant_param.scale = bias_scale;
     }
+    quant_param.numBits = 32;
     quant_param.zeroPoint = 0;
     quant_param.inited = true;
     quant_params.emplace_back(quant_param);

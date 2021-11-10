@@ -72,9 +72,9 @@ void DebugInfoManager::PrintInfo(const QuantDebugInfo &info) {
 }
 
 void DebugInfoManager::PrintInfo() {
-  std::cout
-    << ",NodeName,NodeType,TensorName,InOutFlag,DataTypeFlag,TensorTypeFlag,Min,Q1,Median,Q3,Max,Mean,Var,Sparse,Clip,"
-       "CosineSimilarity,\n";
+  std::cout << ",NodeName,NodeType,TensorName,InOutFlag,DataTypeFlag,TensorTypeFlag,Min,Q1,Median,Q3,Max,Mean,Var,"
+               "sparsity,Clip,"
+               "CosineSimilarity,\n";
   size_t total = 0;
   for (size_t i = 0; i < compared_info_.size(); ++i) {
     auto compared_info = compared_info_[i];
@@ -115,9 +115,9 @@ int DebugInfoManager::SaveInfo(const std::string &file_path) {
     MS_LOG(ERROR) << "file open failed";
     return RET_ERROR;
   }
-  out_file
-    << ",NodeName,NodeType,TensorName,InOutFlag,DataTypeFlag,TensorTypeFlag,Min,Q1,Median,Q3,Max,Mean,Var,Sparse,Clip,"
-       "CosineSimilarity,\n";
+  out_file << ",NodeName,NodeType,TensorName,InOutFlag,DataTypeFlag,TensorTypeFlag,Min,Q1,Median,Q3,Max,Mean,Var,"
+              "sparsity,Clip,"
+              "CosineSimilarity,\n";
   size_t total = 0;
   for (size_t i = 0; i < compared_info_.size(); ++i) {
     auto compared_info = compared_info_[i];
@@ -169,7 +169,7 @@ int DebugInfoManager::SetDequantStaticInfo(OpParameter *op_parameter, int tensor
   quant_debug_info->clip = mindposre::lite::GetClipRate(tensor.quant_params(), tensor_index, dequant_tensor_data,
                                                         tensor.shape(), preferred_dim);
   if (quant_debug_info->clip > 0) {
-    MS_LOG(ERROR) << tensor.tensor_name() << ":" << quant_debug_info->clip;
+    MS_LOG(ERROR) << "quant_debug_info->clip > 0 " << tensor.tensor_name() << ":" << quant_debug_info->clip;
   }
   return RET_OK;
 }
@@ -308,50 +308,75 @@ int DebugInfoManager::GetDataFromTensorMap(const std::map<std::string, mindspore
 KernelCallBack DebugInfoManager::GetBeforeCallBack(
   const std::map<std::string, mindspore::schema::Tensor *> &input_tensor_map,
   const std::map<std::string, OpParameter *> &op_parameters, bool is_origin) {
-  KernelCallBack before_callback = [&](const std::vector<mindspore::tensor::MSTensor *> &inputs,
-                                       const std::vector<mindspore::tensor::MSTensor *> &outputs,
-                                       const CallBackParam &call_param) {
-    for (size_t i = 0; i < inputs.size(); ++i) {
-      auto tensor = inputs.at(i);
-      if (tensor->IsConst()) {
-        auto ret =
-          GetDataFromTensorMap(input_tensor_map, tensor->tensor_name(), static_cast<mindspore::lite::Tensor *>(tensor));
-        if (ret != RET_OK) {
-          MS_LOG(ERROR) << tensor->tensor_name() << " get data from tensor map failed.";
-          return false;
+  KernelCallBack before_callback;
+  if (is_origin) {
+    before_callback = [&](const std::vector<mindspore::tensor::MSTensor *> &inputs,
+                          const std::vector<mindspore::tensor::MSTensor *> &outputs, const CallBackParam &call_param) {
+      for (size_t i = 0; i < inputs.size(); ++i) {
+        auto tensor = inputs.at(i);
+        if (tensor->IsConst()) {
+          auto ret = GetDataFromTensorMap(input_tensor_map, tensor->tensor_name(),
+                                          static_cast<mindspore::lite::Tensor *>(tensor));
+          if (ret != RET_OK) {
+            MS_LOG(ERROR) << tensor->tensor_name() << " get data from tensor map failed.";
+            return false;
+          }
         }
-      }
-      if (is_origin) {
         AddOriginInfo(call_param, op_parameters.at(call_param.node_name), true, i,
                       static_cast<mindspore::lite::Tensor *>(tensor));
-      } else {
+      }
+      return true;
+    };
+  } else {
+    before_callback = [&](const std::vector<mindspore::tensor::MSTensor *> &inputs,
+                          const std::vector<mindspore::tensor::MSTensor *> &outputs, const CallBackParam &call_param) {
+      for (size_t i = 0; i < inputs.size(); ++i) {
+        auto tensor = inputs.at(i);
+        if (tensor->IsConst()) {
+          auto ret = GetDataFromTensorMap(input_tensor_map, tensor->tensor_name(),
+                                          static_cast<mindspore::lite::Tensor *>(tensor));
+          if (ret != RET_OK) {
+            MS_LOG(ERROR) << tensor->tensor_name() << " get data from tensor map failed.";
+            return false;
+          }
+        }
+
         AddComparedInfo(call_param, op_parameters.at(call_param.node_name), true, i,
                         static_cast<mindspore::lite::Tensor *>(tensor));
       }
-    }
-    return true;
-  };
+      return true;
+    };
+  }
   return before_callback;
 }
 
 KernelCallBack DebugInfoManager::GetAfterCallBack(const std::map<std::string, OpParameter *> &op_parameters,
                                                   bool is_origin) {
-  KernelCallBack after_callback = [&](const std::vector<mindspore::tensor::MSTensor *> &inputs,
-                                      const std::vector<mindspore::tensor::MSTensor *> &outputs,
-                                      const CallBackParam &call_param) {
-    // all outputs are same dtype.
-    for (size_t i = 0; i < outputs.size(); ++i) {
-      auto tensor = outputs.at(i);
-      if (is_origin) {
+  KernelCallBack after_callback;
+  if (is_origin) {
+    after_callback = [&](const std::vector<mindspore::tensor::MSTensor *> &inputs,
+                         const std::vector<mindspore::tensor::MSTensor *> &outputs, const CallBackParam &call_param) {
+      // all outputs are same dtype.
+      for (size_t i = 0; i < outputs.size(); ++i) {
+        auto tensor = outputs.at(i);
         AddOriginInfo(call_param, op_parameters.at(call_param.node_name), false, i,
                       static_cast<mindspore::lite::Tensor *>(tensor));
-      } else {
+      }
+      return true;
+    };
+  } else {
+    after_callback = [&](const std::vector<mindspore::tensor::MSTensor *> &inputs,
+                         const std::vector<mindspore::tensor::MSTensor *> &outputs, const CallBackParam &call_param) {
+      // all outputs are same dtype.
+      for (size_t i = 0; i < outputs.size(); ++i) {
+        auto tensor = outputs.at(i);
         AddComparedInfo(call_param, op_parameters.at(call_param.node_name), false, i,
                         static_cast<mindspore::lite::Tensor *>(tensor));
       }
-    }
-    return true;
-  };
+      return true;
+    };
+  }
+
   return after_callback;
 }
 
