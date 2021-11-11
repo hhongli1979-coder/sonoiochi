@@ -35,7 +35,6 @@
 #include "tools/converter/quantizer/quant_cast.h"
 #include "tools/converter/quantizer/quantize_util.h"
 #include "tools/optimizer/common/gllo_utils.h"
-#include "tools/optimizer/common/format_utils.h"
 #include "src/common/log_adapter.h"
 #include "securec/include/securec.h"
 #include "tools/common/tensor_util.h"
@@ -43,6 +42,8 @@
 #include "tools/common/node_util.h"
 #include "tools/converter/preprocess/image_preprocess.h"
 #include "nnacl/op_base.h"
+#include "tools/converter/quantizer/debug_info_manager.h"
+#include "tools/anf_exporter/fetch_content.h"
 
 using std::string;
 using std::vector;
@@ -599,6 +600,7 @@ STATUS FullQuantQuantizer::DoBiasQuant(const AnfNodePtr &bias, const PrimitivePt
     } else {
       quant_param.scale = bias_scale;
     }
+    quant_param.numBits = 32;
     quant_param.zeroPoint = 0;
     quant_param.inited = true;
     quant_params.emplace_back(quant_param);
@@ -1317,12 +1319,12 @@ STATUS FullQuantQuantizer::DoQuantize(FuncGraphPtr func_graph) {
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
     return RET_ERROR;
   }
-
+  SessionModel int8_sm;
   if (calibrator_->GetBiasCorrection()) {
     // init in8 session
     MS_LOG(INFO) << "create quant session";
     flags.commonQuantParam.quant_type = schema::QuantType_QUANT_ALL;
-    auto int8_sm = CreateSessionByFuncGraph(func_graph, flags, calibrator_->GetThreadNum());
+    int8_sm = CreateSessionByFuncGraph(func_graph, flags, calibrator_->GetThreadNum());
     int8_session_ = int8_sm.session;
     int8_model_ = int8_sm.model;
     if (int8_session_ == nullptr || int8_model_ == nullptr) {
@@ -1335,6 +1337,10 @@ STATUS FullQuantQuantizer::DoQuantize(FuncGraphPtr func_graph) {
       MS_LOG(WARNING) << "BiasCorrection failed.";
     }
   }
+  std::map<std::string, OpParameter *> op_parameters;
+  FetchOpParameterFromFuncGraph(func_graph, &op_parameters);
+  DebugInfoManager manager;
+  manager.CompareOriginWithDequant(sm, int8_sm, flags.dataPreProcessParam, "", op_parameters);
   return RET_OK;
 }
 
