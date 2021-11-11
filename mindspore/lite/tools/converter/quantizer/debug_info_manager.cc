@@ -424,16 +424,24 @@ int DebugInfoManager::CompareOriginWithDequant(const quant::SessionModel &origin
         return ret;
       }
     }
-    // TODO delete
-    MS_LOG(ERROR) << "round:" << round << " origin session run graph.";
+    MS_LOG(INFO) << "round:" << round << " origin session run graph.";
     auto origin_before_callBack = GetBeforeCallBack(origin_input_tensor_map, op_parameters, true);
     auto origin_after_callBack = GetAfterCallBack(op_parameters, true);
-    origin.session->RunGraph(origin_before_callBack, origin_after_callBack);
-    // TODO delete
-    MS_LOG(ERROR) << "round:" << round << " dequant session run graph.";
+    auto ret = origin.session->RunGraph(origin_before_callBack, origin_after_callBack);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "round:" << round << " origin session run graph failed.";
+      FreeBuffer();
+      return ret;
+    }
+    MS_LOG(INFO) << "round:" << round << " dequant session run graph.";
     auto dequant_before_callBack = GetBeforeCallBack(dequant_input_tensor_map, op_parameters, false);
     auto dequant_after_callBack = GetAfterCallBack(op_parameters, false);
-    dequant.session->RunGraph(dequant_before_callBack, dequant_after_callBack);
+    ret = dequant.session->RunGraph(dequant_before_callBack, dequant_after_callBack);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "round:" << round << " dequant session run graph failed.";
+      FreeBuffer();
+      return ret;
+    }
     for (auto &info : compared_info_) {
       auto iter = origin_info_.find(info.primary_key);
       if (iter == origin_info_.end()) {
