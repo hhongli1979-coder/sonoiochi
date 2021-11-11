@@ -84,7 +84,36 @@ float GetSparsity(const std::vector<T> &datas) {
 }
 
 template <typename T>
-float CosSimilarity(const T *vector_a, const T *vector_b, size_t size) {
+float GetClipRate(const T *origin, const T *compared, size_t size) {
+  MS_ASSERT(vector_a != nullptr);
+  MS_ASSERT(vector_b != nullptr);
+  auto min = *std::min_element(compared, compared + size);
+  auto max = *std::max_element(compared, compared + size);
+  size_t total = 0;
+  for (size_t i = 0; i < size; ++i) {
+    if (origin[i] > max || origin[i] < min) {
+      total++;
+    }
+  }
+  return 1.0f * total / size;
+}
+
+inline float GetClipRate(const void *vector_a, const void *vector_b, size_t size, mindspore::TypeId type_id) {
+  MS_ASSERT(vector_a != nullptr);
+  MS_ASSERT(vector_b != nullptr);
+  if (type_id == mindspore::kNumberTypeFloat32) {
+    return mindposre::lite::GetClipRate<float>(static_cast<const float *>(vector_a),
+                                               static_cast<const float *>(vector_b), size);
+  } else if (type_id == mindspore::kNumberTypeInt32) {
+    return mindposre::lite::GetClipRate(static_cast<const int *>(vector_a), static_cast<const int *>(vector_b), size);
+  } else {
+    MS_LOG(ERROR) << "Unsupported data type:" << type_id;
+    return 0;
+  }
+}
+
+template <typename T>
+float GetCosSimilarity(const T *vector_a, const T *vector_b, size_t size) {
   MS_ASSERT(vector_a != nullptr);
   MS_ASSERT(vector_b != nullptr);
   MS_ASSERT(vector_a.size() == vector_b.size());
@@ -110,14 +139,15 @@ float CosSimilarity(const T *vector_a, const T *vector_b, size_t size) {
   return dot_sum / (std::sqrt(sum_a) * std::sqrt(sum_b));
 }
 
-inline float CosSimilarity(const void *vector_a, const void *vector_b, size_t size, mindspore::TypeId type_id) {
+inline float GetCosSimilarity(const void *vector_a, const void *vector_b, size_t size, mindspore::TypeId type_id) {
   MS_ASSERT(vector_a != nullptr);
   MS_ASSERT(vector_b != nullptr);
   if (type_id == mindspore::kNumberTypeFloat32) {
-    return mindposre::lite::CosSimilarity<float>(static_cast<const float *>(vector_a),
-                                                 static_cast<const float *>(vector_b), size);
+    return mindposre::lite::GetCosSimilarity<float>(static_cast<const float *>(vector_a),
+                                                    static_cast<const float *>(vector_b), size);
   } else if (type_id == mindspore::kNumberTypeInt32) {
-    return mindposre::lite::CosSimilarity(static_cast<const int *>(vector_a), static_cast<const int *>(vector_b), size);
+    return mindposre::lite::GetCosSimilarity(static_cast<const int *>(vector_a), static_cast<const int *>(vector_b),
+                                             size);
   } else {
     MS_LOG(ERROR) << "Unsupported data type:" << type_id;
     return 0;

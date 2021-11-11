@@ -409,7 +409,6 @@ int DebugInfoManager::CompareOriginWithDequant(const quant::SessionModel &origin
     auto dequant_before_callBack = GetBeforeCallBack(dequant_input_tensor_map, op_parameters, false);
     auto dequant_after_callBack = GetAfterCallBack(op_parameters, false);
     dequant.session->RunGraph(dequant_before_callBack, dequant_after_callBack);
-    // TODO clip rate
     for (auto &info : compared_info_) {
       auto iter = origin_info_.find(info.primary_key);
       if (iter == origin_info_.end()) {
@@ -422,8 +421,11 @@ int DebugInfoManager::CompareOriginWithDequant(const quant::SessionModel &origin
                       << " data is not match origin";
         return RET_ERROR;
       }
-      info.cos_similarity = mindposre::lite::CosSimilarity(iter->second.tensor_data.data, info.tensor_data.data,
-                                                           info.tensor_data.elements_num, info.tensor_data.data_type);
+      info.cos_similarity =
+        mindposre::lite::GetCosSimilarity(iter->second.tensor_data.data, info.tensor_data.data,
+                                          info.tensor_data.elements_num, info.tensor_data.data_type);
+      info.clip = mindposre::lite::GetClipRate(iter->second.tensor_data.data, info.tensor_data.data,
+                                               info.tensor_data.elements_num, info.tensor_data.data_type);
     }
     // TODO Free Buf
     PrintInfo();
