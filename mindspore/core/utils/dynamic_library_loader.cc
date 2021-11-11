@@ -14,40 +14,41 @@
  * limitations under the License.
  */
 
-#include "src/common/dynamic_library_loader.h"
+#include "mindspore/core/utils/dynamic_library_loader.h"
 #include <climits>
 #ifndef _WIN32
 #include <dlfcn.h>
 #else
 #include <windows.h>
-#undef ERROR
-#undef SM_DEBUG
 #endif
-#include "include/errorcode.h"
-#include "src/common/file_utils.h"
+#include "mindspore/core/utils/log_adapter.h"
+#include "utils/file_utils.h"
 
 namespace mindspore {
-namespace lite {
 int DynamicLibraryLoader::Open(const std::string &lib_path) {
   if (handler_ != nullptr) {
-    return RET_ERROR;
+    return -1;
   }
-  std::string real_path = RealPath(lib_path.c_str());
+  auto real_path = FileUtils::GetRealPath(lib_path.c_str());
+  if (!real_path.has_value()) {
+    MS_LOG(ERROR) << "Real path of " + lib_path + " is invalid.";
+    return -1;
+  }
 
 #ifndef _WIN32
 #ifndef ENABLE_ARM
-  handler_ = dlopen(real_path.c_str(), RTLD_LAZY | RTLD_DEEPBIND);
+  handler_ = dlopen(real_path.value().c_str(), RTLD_LAZY | RTLD_DEEPBIND);
 #else
-  handler_ = dlopen(real_path.c_str(), RTLD_LAZY);
+  handler_ = dlopen(real_path.value().c_str(), RTLD_LAZY);
 #endif
 #else
-  handler_ = LoadLibrary(real_path.c_str());
+  handler_ = LoadLibrary(real_path.value().c_str());
 #endif
   if (handler_ == nullptr) {
     MS_LOG(ERROR) << "handler is nullptr.";
-    return RET_ERROR;
+    return -1;
   }
-  return RET_OK;
+  return 0;
 }
 
 void *DynamicLibraryLoader::GetFunc(const std::string &func_name) {
@@ -61,23 +62,23 @@ void *DynamicLibraryLoader::GetFunc(const std::string &func_name) {
 
 int DynamicLibraryLoader::Close() {
   if (handler_ == nullptr) {
-    return RET_OK;
+    return 0;
   }
 #ifndef _WIN32
   auto close_res = dlclose(handler_);
   if (close_res != 0) {
     MS_LOG(ERROR) << "can not close handler";
-    return RET_ERROR;
+    return -1;
   }
 #else
   auto close_res = FreeLibrary(reinterpret_cast<HINSTANCE__ *>(handler_));
   if (close_res == 0) {
     MS_LOG(ERROR) << "can not close handler";
-    return RET_ERROR;
+    return -1;
   }
 #endif
   handler_ = nullptr;
-  return RET_OK;
+  return 0;
 }
 
 DynamicLibraryLoader::~DynamicLibraryLoader() {
@@ -85,5 +86,4 @@ DynamicLibraryLoader::~DynamicLibraryLoader() {
     Close();
   }
 }
-}  // namespace lite
 }  // namespace mindspore

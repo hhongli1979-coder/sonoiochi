@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "mindspore/lite/src/common/dynamic_library_loader.h"
+#include "mindspore/core/utils/dynamic_library_loader.h"
 #include "common/common_test.h"
 
 namespace mindspore {
@@ -32,7 +32,7 @@ class LoaderUtilTest : public mindspore::CommonTest {
  nm -D libadd.so
 */
 TEST_F(LoaderUtilTest, TestAdd) {
-  lite::DynamicLibraryLoader loader;
+  DynamicLibraryLoader loader;
   loader.Open("./libadd.so");
   int (*add)(int a, int b);
   add = (int (*)(int, int))loader.GetFunc("add");

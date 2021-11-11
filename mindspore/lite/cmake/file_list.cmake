@@ -60,6 +60,7 @@ set(UTILS_HEADER
         ${CORE_DIR}/utils/misc.h
         ${CORE_DIR}/utils/ms_exception.h
         ${CORE_DIR}/utils/ms_utils.h
+        ${CORE_DIR}/utils/dynamic_library_loader.h
         ${CORE_DIR}/utils/ordered_map.h
         ${CORE_DIR}/utils/ordered_set.h
         ${CORE_DIR}/utils/overload.h
