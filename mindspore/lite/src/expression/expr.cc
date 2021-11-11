@@ -40,7 +40,7 @@ void EXPR::Clear() {
   for (auto &itr : params_) itr->Clear();
 }
 
-void EXPR::printDot(std::vector<EXPR *> vec) {
+void EXPR::PrintDot(std::vector<EXPR *> vec) {
   // std::unordered_map<std::string> lables;
   std::cout << "digraph \"expr\" { " << std::endl;
   for (auto e : vec) {

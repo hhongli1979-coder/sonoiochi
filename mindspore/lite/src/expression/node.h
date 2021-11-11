@@ -20,6 +20,8 @@
 #include <vector>
 #include <string>
 #include <iostream>
+#include <memory>
+#include "inner/model_generated.h"
 #include "src/expression/params.h"
 #include "src/expression/expr.h"
 
@@ -43,6 +45,11 @@ class Node {
     name_ = name;
     return v;
   }
+  std::vector<EXPR*> operator()(const std::vector<EXPR *> &inputs) {
+     auto x = construct(inputs);
+     output_ = x;
+     return x;
+  }
   void RenameOps(std::string name);
   void set_primitive(int primitive) { primitive_ = primitive; }
   int primitive() { return primitive_; }
@@ -53,10 +60,13 @@ class Node {
   std::vector<Node *> ops_;
   Node *add_;
   size_t Load(std::string file_name, size_t offset = 0);
+  void PrintDot() {EXPR::PrintDot(output_);}
+  std::unique_ptr<Node> TrainNet(Node *optimizer, Node *loss_fn, std::vector<EXPR*> inputs) { return nullptr;}
+  std::vector<Params *> params() {return params_;}
   // Params weight_;
-  virtual Params weight() { return param_; }
-  virtual Params bias() { return param_; }
-
+  virtual Params weight() {return *params_.at(0);}
+  virtual Params bias() {return *params_.at(1);}
+  mindspore::schema::MetaGraphT *MakeMs();
  protected:
   std::vector<Params *> params_;
 
@@ -64,6 +74,7 @@ class Node {
   std::string name_;
   int primitive_;
   Params param_;
+  std::vector<EXPR *> output_;
 };
 }  // namespace expression
 }  // namespace mindspore

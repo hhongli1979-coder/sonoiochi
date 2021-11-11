@@ -39,10 +39,7 @@ class CommonData {
     vertex_.resize(n,nullptr);
   }
   ~CommonData() {
-    if (meta_graph_ != nullptr) {
-      delete meta_graph_;
-      meta_graph_ = nullptr;
-    }
+    std::cout << "call destructor " << std::endl;
   }
   int GetInput(int id, int num) {
     return input_list_.at(id).at(num);
@@ -55,24 +52,35 @@ class CommonData {
   }
   int GetOutput(int id) { return output_tensors_[id];} 
   std::vector<EXPR *> vertex_;  // inputs for specific node_id
-  mindspore::schema::MetaGraphT *meta_graph_ = nullptr;
+  mindspore::schema::MetaGraphT *& meta_graph() {return meta_graph_;}
   private:
   std::vector<int> output_tensors_;
-  std::vector<std::vector<int>> input_list_;  // input per node (expr)
+  std::vector<std::vector<int>> input_list_; // input per node (expr)
+  mindspore::schema::MetaGraphT *meta_graph_ = nullptr;  
 };
 
 class Export {
  public:
   Export() {
-    common_ = new CommonData(EXPR::ItemCount());
+    common_ = std::make_shared<CommonData>(EXPR::ItemCount());
   }
-  void MakeMs(std::vector<EXPR *> outs);
-  CommonData *common() { return common_; }
-  virtual ~Export();
+  explicit Export(std::shared_ptr<CommonData> common): common_(common) {}
+  
+  void Clean() {
+    for (auto v :common_->vertex_) {delete v;}
+  }
+  mindspore::schema::MetaGraphT *MakeMs(std::vector<EXPR *> outs);
+  std::shared_ptr<CommonData> common() { return common_;}
+  virtual ~Export() {
+    if (graph_ != nullptr) {
+      delete graph_;
+      graph_ = nullptr;
+    }
+  }
   virtual void MakeEntry(EXPR *expr) {}
 
  protected:
-  CommonData *common_ = nullptr;
+  std::shared_ptr<CommonData> common_;
   std::vector<uint8_t> ConvertData(std::vector<float> vec) {
     uint8_t *bin_data = reinterpret_cast<uint8_t *>(vec.data());
     size_t size = vec.size()*sizeof(float) / sizeof(uint8_t);
@@ -86,10 +94,10 @@ class Export {
   }
   std::unique_ptr<mindspore::schema::TensorT> CreateTensor(std::string name, int type, int data_type,
                                                            const std::vector<int32_t> dims, std::vector<uint8_t> &&data={});
-  mindspore::lite::Tensor *ConvertTensor(const schema::TensorT &src_tensor);
+  std::unique_ptr<mindspore::lite::Tensor> ConvertTensor(const schema::TensorT &src_tensor);
  private:
   TGraph *graph_;
-  int ExportInit(std::string name, std::string version);
+  int Init(std::string name, std::string version);
   std::vector<int> Sort(std::vector<EXPR *> vec);
 };
 

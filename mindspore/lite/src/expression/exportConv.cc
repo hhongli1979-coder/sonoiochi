@@ -35,6 +35,7 @@ std::unique_ptr<mindspore::schema::CNodeT> ExportConv::CreateNode(Node *node, st
   prim1->dilation = conv->diletion_;
   prim1->out_channel = conv->out_channel_;
   prim1->in_channel = conv->in_channel_;
+  prim1->group = conv->group_;
   convNode->primitive->value.value = prim1;
   convNode->name = conv->name();
   convNode->inputIndex = inputIndex;
@@ -50,7 +51,7 @@ void ExportConv::MakeEntry(EXPR *expr) {
   uint32_t tensor_id = common_->GetOutput(input_id);
   input_idx.push_back(tensor_id);
   // create weight tensor
-  auto id = common_->meta_graph_->allTensors.size();
+  auto id = common_->meta_graph()->allTensors.size();
   input_idx.push_back(id);
   std::vector<int32_t> dims = {conv->out_channel_, static_cast<int32_t>(conv->kernel_size_[0]),
                                static_cast<int32_t>(conv->kernel_size_[1]), conv->in_channel_};
@@ -59,21 +60,22 @@ void ExportConv::MakeEntry(EXPR *expr) {
   std::vector<uint32_t> output_idx = {static_cast<uint32_t>(id + 1)};
   // create node
   auto cnode = CreateNode(expr->node_, input_idx, output_idx);
+  auto ims_tensor = ConvertTensor(*common_->meta_graph()->allTensors.at(tensor_id));
   auto wms_tensor = ConvertTensor(*wtensor);
-  std::vector<mindspore::lite::Tensor *> inputs = {wms_tensor};
-  auto out_ms_tensor = new mindspore::lite::Tensor();
-  std::vector<mindspore::lite::Tensor *> outputs = {out_ms_tensor};
+  std::vector<mindspore::lite::Tensor *> inputs = {ims_tensor.get(),wms_tensor.get()};
+  auto out_ms_tensor =std::make_unique<mindspore::lite::Tensor>();
+  std::vector<mindspore::lite::Tensor *> outputs = {out_ms_tensor.get()};
   NodeInferShpae(*cnode, inputs, &outputs);
   // create out tensor
   auto odims = outputs[0]->shape();
   auto otensor =
     CreateTensor(std::to_string(id + 1), mindspore::lite::NodeType_CNode, kNumberTypeFloat32, odims);
   // push all tensors
-  common_->meta_graph_->allTensors.emplace_back(std::move(wtensor));
+  common_->meta_graph()->allTensors.emplace_back(std::move(wtensor));
   common_->UpdateOutput(expr->id());
-  common_->meta_graph_->allTensors.emplace_back(std::move(otensor));
+  common_->meta_graph()->allTensors.emplace_back(std::move(otensor));
   // add node
-  common_->meta_graph_->nodes.emplace_back(std::move(cnode));
+  common_->meta_graph()->nodes.emplace_back(std::move(cnode));
 }
 
 }  // namespace lite

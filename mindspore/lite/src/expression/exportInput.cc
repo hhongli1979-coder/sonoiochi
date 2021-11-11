@@ -22,11 +22,11 @@ namespace lite {
 
 void ExportInput::MakeEntry(EXPR *expr) {
   InputM *input = static_cast<InputM *>(expr->node_);
-  auto id = common_->meta_graph_->allTensors.size();
+  auto id = common_->meta_graph()->allTensors.size();
   auto in_tensor = CreateTensor(expr->name() + std::to_string(id + 1), mindspore::lite::NodeType_CNode,
                                 kNumberTypeFloat32, input->dims());
   common_->UpdateOutput(expr->id());
-  common_->meta_graph_->allTensors.emplace_back(std::move(in_tensor));
+  common_->meta_graph()->allTensors.emplace_back(std::move(in_tensor));
 }
 }  // namespace lite
 }  // namespace mindspore

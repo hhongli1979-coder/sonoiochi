@@ -74,6 +74,10 @@ Node *SoftmaxCrossEntropy() {
   s->set_primitive(OP_SOFTMAXCE);
   return s;
 }
+// TODO
+Node *Adam(std::vector<Params *> params, float lr) {
+  return nullptr;
+}
 
 };  // namespace NN
 

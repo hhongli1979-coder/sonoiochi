@@ -16,6 +16,7 @@
 
 #include "src/expression/node.h"
 #include "src/expression/ops.h"
+#include "src/expression/export.h"
 
 namespace mindspore {
 namespace lite {
@@ -42,6 +43,8 @@ std::vector<EXPR*> Node::construct(const std::initializer_list<EXPR *> &inputs) 
   return construct(v);
 }
 
+
+
 size_t Node::Load(std::string file_name, size_t offset) {
   size_t of = offset;
   std::ifstream s;
@@ -50,6 +53,12 @@ size_t Node::Load(std::string file_name, size_t offset) {
   }
   return of;
 }
+
+ mindspore::schema::MetaGraphT *Node::MakeMs() {
+   Export exp;
+   return exp.MakeMs(output_);
+ }
+
 
 }  // namespace expression
 }  // namespace mindspore

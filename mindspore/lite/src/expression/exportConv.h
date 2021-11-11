@@ -22,7 +22,7 @@ namespace mindspore {
 namespace lite {
 class ExportConv : public Export {
  public:
-  explicit ExportConv(Export *exp) { this->common_ = exp->common(); }
+  explicit ExportConv(Export *exp) :Export(exp->common()) {}
   void MakeEntry(EXPR *expr) override;
 
  private:

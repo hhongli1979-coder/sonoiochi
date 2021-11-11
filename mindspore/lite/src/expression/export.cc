@@ -29,13 +29,6 @@ namespace lite {
 
 constexpr static int kFmkVal = 3;
 
-Export::~Export() {
-  if (common_ != nullptr) {
-    delete common_;
-    common_ = nullptr;
-  }
-}
-
 std::vector<int> Export::Sort(std::vector<EXPR *> vec) {
   int max = EXPR::ItemCount();
   graph_ = new TGraph(max);
@@ -48,9 +41,10 @@ std::vector<int> Export::Sort(std::vector<EXPR *> vec) {
   }
   return graph_->topologicalSort();
 }
-int Export::ExportInit(const std::string model_name, std::string version) {
-  auto meta_graph_ = new (std::nothrow) mindspore::schema::MetaGraphT();
-  if (meta_graph_ == nullptr) {
+int Export::Init(const std::string model_name, std::string version) {
+  auto &meta_graph = common()->meta_graph();
+  meta_graph = new (std::nothrow) mindspore::schema::MetaGraphT();
+  if (meta_graph == nullptr) {
     MS_LOG(ERROR) << "cannot allocate meta_graph";
     return RET_ERROR;
   }
@@ -60,14 +54,14 @@ int Export::ExportInit(const std::string model_name, std::string version) {
     return RET_ERROR;
   }
   sub_graph->name = model_name + "_subgraph";
-  meta_graph_->subGraph.emplace_back(std::move(sub_graph));
-  meta_graph_->fmkType = kFmkVal;
-  meta_graph_->name = model_name;
-  meta_graph_->version = version;
+  meta_graph->subGraph.emplace_back(std::move(sub_graph));
+  meta_graph->fmkType = kFmkVal;
+  meta_graph->name = model_name;
+  meta_graph->version = version;
   return RET_OK;
 }
 
-mindspore::lite::Tensor *Export::ConvertTensor(const schema::TensorT &src_tensor) {
+std::unique_ptr<mindspore::lite::Tensor> Export::ConvertTensor(const schema::TensorT &src_tensor) {
   int32_t data_type = src_tensor.dataType;
   auto src_category = Category::CONST_TENSOR;
   std::vector<int> shape;
@@ -77,9 +71,7 @@ mindspore::lite::Tensor *Export::ConvertTensor(const schema::TensorT &src_tensor
   for (size_t j = 0; j < src_tensor.dims.size(); j++) {
     shape.push_back(src_tensor.dims[j]);
   }
-  lite::Tensor *dst_tensor = nullptr;
-  dst_tensor = new (std::nothrow)
-    lite::Tensor(TypeId(data_type), shape, static_cast<mindspore::Format>(src_tensor.format), src_category);
+  auto dst_tensor = std::make_unique<mindspore::lite::Tensor>(TypeId(data_type), shape, static_cast<mindspore::Format>(src_tensor.format), src_category);
   return dst_tensor;
 }
 
@@ -103,7 +95,8 @@ std::unique_ptr<mindspore::schema::TensorT> Export::CreateTensor(std::string nam
   return tensorT;
 }
 
-void Export::MakeMs(std::vector<EXPR *> outs) {
+ mindspore::schema::MetaGraphT *Export::MakeMs(std::vector<EXPR *> outs) {
+  Init("name","1.1.0"); // TODO take name from network
   auto res = Sort(outs);
   for (auto idx : res) {
     auto e = common_->vertex_[idx];
@@ -129,6 +122,8 @@ void Export::MakeMs(std::vector<EXPR *> outs) {
         break;
     }
   }
+  Clean();
+  return common_->meta_graph();
 }
 
 }  // namespace lite

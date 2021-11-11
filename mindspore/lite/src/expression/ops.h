@@ -78,6 +78,7 @@ Node *Dense(int in, int out, bool has_bias = false);
 Node *Input(std::vector<int> dims);
 Node *Add();
 Node *SoftmaxCrossEntropy();
+Node *Adam(std::vector<Params *> params, float lr);
 };  // namespace NN
 
 }  // namespace expression

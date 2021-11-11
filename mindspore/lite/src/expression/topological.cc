@@ -49,6 +49,7 @@ std::vector<int> TGraph::topologicalSort() {
     res.push_back(Stack.top());
     Stack.pop();
   }
+  delete [] visited;
   return res;
 }
 }  // namespace expression
