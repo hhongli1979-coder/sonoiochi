@@ -113,6 +113,9 @@ class DebugInfoManager {
                                    const std::map<std::string, OpParameter *> &op_parameters, bool is_origin);
 
   KernelCallBack GetAfterCallBack(const std::map<std::string, OpParameter *> &op_parameters, bool is_origin);
+
+  void FreeBuffer();
+
   template <typename T>
   void GetStatByTensor(const std::vector<T> &tensor_data, QuantDebugInfo *infos) {
     MS_ASSERT(infos != nullptr);

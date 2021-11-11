@@ -51,6 +51,29 @@ std::string DebugInfoManager::ParseTensorTypeFlagToString(TensorTypeFlag data_ty
   return "ERROR";
 }
 
+void DebugInfoManager::FreeBuffer() {
+  for (auto iter = origin_info_.begin(); iter != origin_info_.end(); ++iter) {
+    auto tensor = iter->second.tensor_data;
+    if (tensor.data != nullptr) {
+      free(tensor.data);
+      tensor.data = nullptr;
+      tensor.size = 0;
+      tensor.elements_num = 0;
+    }
+  }
+  origin_info_.clear();
+  for (const auto &info : compared_info_) {
+    auto tensor = info.tensor_data;
+    if (tensor.data != nullptr) {
+      free(tensor.data);
+      tensor.data = nullptr;
+      tensor.size = 0;
+      tensor.elements_num = 0;
+    }
+  }
+  compared_info_.clear();
+}
+
 void DebugInfoManager::PrintInfo(const QuantDebugInfo &info) {
   std::cout << info.primary_key.node_name << ",";
   std::cout << info.node_type << ",";
@@ -401,10 +424,12 @@ int DebugInfoManager::CompareOriginWithDequant(const quant::SessionModel &origin
         return ret;
       }
     }
+    // TODO delete
     MS_LOG(ERROR) << "round:" << round << " origin session run graph.";
     auto origin_before_callBack = GetBeforeCallBack(origin_input_tensor_map, op_parameters, true);
     auto origin_after_callBack = GetAfterCallBack(op_parameters, true);
     origin.session->RunGraph(origin_before_callBack, origin_after_callBack);
+    // TODO delete
     MS_LOG(ERROR) << "round:" << round << " dequant session run graph.";
     auto dequant_before_callBack = GetBeforeCallBack(dequant_input_tensor_map, op_parameters, false);
     auto dequant_after_callBack = GetAfterCallBack(op_parameters, false);
@@ -419,6 +444,7 @@ int DebugInfoManager::CompareOriginWithDequant(const quant::SessionModel &origin
           iter->second.tensor_data.elements_num != info.tensor_data.elements_num) {
         MS_LOG(ERROR) << info.primary_key << " "
                       << " data is not match origin";
+        FreeBuffer();
         return RET_ERROR;
       }
       info.cos_similarity =
@@ -427,8 +453,8 @@ int DebugInfoManager::CompareOriginWithDequant(const quant::SessionModel &origin
       info.clip = mindposre::lite::GetClipRate(iter->second.tensor_data.data, info.tensor_data.data,
                                                info.tensor_data.elements_num, info.tensor_data.data_type);
     }
-    // TODO Free Buf
     PrintInfo();
+    FreeBuffer();
   }
   return RET_OK;
 }
