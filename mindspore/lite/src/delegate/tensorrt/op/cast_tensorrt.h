@@ -19,6 +19,7 @@
 #include <vector>
 #include "src/delegate/tensorrt/op/tensorrt_op.h"
 #include "src/delegate/tensorrt/cuda_impl/cast.cuh"
+//#include <cuda_runtime.h>
 
 namespace mindspore::lite {
 class CastTensorRT : public TensorRTOp {

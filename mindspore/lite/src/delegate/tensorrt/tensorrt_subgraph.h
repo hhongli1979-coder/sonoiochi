@@ -24,6 +24,7 @@
 #include "include/api/kernel.h"
 #include "src/delegate/tensorrt/tensorrt_runtime.h"
 #include "src/delegate/tensorrt/tensorrt_utils.h"
+#include "src/delegate/parameter_cache/embedding_cache_manager.h"
 #include "include/api/context.h"
 
 namespace mindspore::lite {
@@ -73,6 +74,8 @@ class TensorRTSubGraph : public kernel::Kernel {
   int BuildTensorRTGraph();
 
   int Init();
+
+  void SetCacheManager(std::shared_ptr<cache::EmbeddingCacheManager> &cache_mgr) { cache_mgr_ = cache_mgr; }
 
  private:
   int BuildEngine();
@@ -126,6 +129,7 @@ class TensorRTSubGraph : public kernel::Kernel {
   int input_batchsize_index_{0};
   int output_batchsize_index_{0};
   int input_hw_index_{0};
+  std::shared_ptr<cache::EmbeddingCacheManager> cache_mgr_{nullptr};
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_TENSORRT_SUBGTAPH_H_

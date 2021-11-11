@@ -223,8 +223,16 @@ int TensorRTSubGraph::BuildTensorRTGraph() {
         cur_op->AddInnerInTensors(ITensorHelper{trt_tensor, in_tensor.format()});
         continue;
       }
-
+      if (cache_mgr_ != nullptr && cache_mgr_->IsCacheTensor(in_tensor) && in_tensor.Data() != nullptr) {
+        ret = HandleCacheTensor(cur_op, in_tensor);
+        if (ret != RET_OK) {
+          MS_LOG(ERROR) << "HandleCacheTensor failed for " << in_tensor.Name();
+          return RET_ERROR;
+        }
+        continue;
+      }
       ITensorHelper trt_tensor = FindTensorRTInputs(cur_op, in_tensor);
+
       if (trt_tensor.trt_tensor_ == nullptr) {
         // weight tensor
         if (IsCached(cur_op, in_tensor) && in_tensor.Data() != nullptr) {

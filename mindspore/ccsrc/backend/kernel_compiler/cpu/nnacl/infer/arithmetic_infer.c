@@ -71,7 +71,7 @@ int ArithmeticInferShape(const TensorC *const *inputs, size_t inputs_size, Tenso
   SetOutputDtypeFormat(input0, input1, output);
 
   if (!InferFlag(inputs, inputs_size)) {
-    return NNACL_INFER_INVALID;
+      return NNACL_INFER_INVALID;
   }
 
   int in_shape0[MAX_SHAPE_SIZE] = {0};
@@ -81,7 +81,7 @@ int ArithmeticInferShape(const TensorC *const *inputs, size_t inputs_size, Tenso
   bool has_broad_cast = false;
   if (BroadCastInferShape(input_shape0_size, input_shape1_size, input_shape0, input_shape1, &ndim, in_shape0, in_shape1,
                           output_shape, &has_broad_cast) != NNACL_OK) {
-    return NNACL_ERR;
+      return NNACL_ERR;
   }
 
   SetShapeArray(output, output_shape, ndim);
@@ -89,7 +89,7 @@ int ArithmeticInferShape(const TensorC *const *inputs, size_t inputs_size, Tenso
   param->broadcasting_ = has_broad_cast;
   param->ndim_ = ndim;
   if (ndim > MAX_SHAPE_SIZE) {
-    return NNACL_ERR;
+      return NNACL_ERR;
   }
   memcpy(param->in_shape0_, in_shape0, ndim * sizeof(int));
   memcpy(param->in_shape1_, in_shape1, ndim * sizeof(int));

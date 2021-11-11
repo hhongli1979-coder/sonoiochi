@@ -47,8 +47,8 @@ OpParameter *PopulateReduceScatterParameter(const void *prim) {
     return nullptr;
   }
   memset(param, 0, sizeof(ReduceScatterParameter));
-
-  memcpy(param->group_, group->c_str(), group->size());
+  printf("zxt %d %s\n", param->rank_size_, value->group()->c_str());
+  memcpy(param->group_, value->group()->c_str(), value->group()->size());
   param->mode_ = value->mode();
   param->op_parameter_.type_ = primitive->value_type();
   return reinterpret_cast<OpParameter *>(param);

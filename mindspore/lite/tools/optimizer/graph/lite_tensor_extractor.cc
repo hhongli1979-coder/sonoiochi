@@ -105,11 +105,13 @@ int ConvertToLiteTensor(const std::vector<lite::DataInfo> &data_infos, std::vect
           MS_LOG(ERROR) << "tensor_data is nullptr.";
           return lite::RET_ERROR;
         }
-        if (memcpy_s(tensor_data, tensor_size, data_info.data_.data(), tensor_size) != EOK) {
-          free(tensor_data);
-          MS_LOG(ERROR) << "memcpy data error.";
-          return lite::RET_ERROR;
-        }
+        // todo
+        memcpy(tensor_data, data_info.data_.data(), tensor_size);
+//        if (memcpy_s(tensor_data, tensor_size, data_info.data_.data(), tensor_size) != EOK) {
+//          free(tensor_data);
+//          MS_LOG(ERROR) << "memcpy data error.";
+//          return lite::RET_ERROR;
+//        }
         tensor->set_data(tensor_data);
       }
     }

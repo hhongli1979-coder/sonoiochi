@@ -47,7 +47,8 @@ OpParameter *PopulateAllGatherParameter(const void *prim) {
   }
   memset(param, 0, sizeof(AllGatherParameter));
 
-  memcpy(param->group_, group->c_str(), group->size());
+  printf("zxt %d %s\n", param->rank_size_, value->group()->c_str());
+  memcpy(param->group_, value->group()->c_str(), value->group()->size());
   param->op_parameter_.type_ = primitive->value_type();
   return reinterpret_cast<OpParameter *>(param);
 }

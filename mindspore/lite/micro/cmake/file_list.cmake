@@ -156,6 +156,8 @@ set(LITE_SRC
         ${LITE_DIR}/tools/common/flag_parser.cc
         ${LITE_DIR}/tools/converter/quantizer/fse_decoder.cc
         ${LITE_DIR}/tools/converter/quantizer/fse_bit_stream.cc
+        ${LITE_DIR}/src/delegate/tensorrt/distribution/distribution_collective_stub.cc
+
         )
 
 set(REGISTRY_SRC

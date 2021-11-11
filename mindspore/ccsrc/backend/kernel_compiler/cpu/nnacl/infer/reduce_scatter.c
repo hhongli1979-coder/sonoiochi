@@ -31,8 +31,8 @@ int ReduceScatterInferShape(const TensorC *const *inputs, size_t inputs_size, Te
   }
 
   ReduceScatterParameter *param = (ReduceScatterParameter *)parameter;
-  param->rank_ = get_rank(param->group_);
-  if (param->rank_ <= 0) {
+//  param->rank_size_ = get_rank(param->group_);
+  if (param->rank_size_ <= 0) {
     return NNACL_INFER_INVALID;
   }
 
@@ -40,13 +40,13 @@ int ReduceScatterInferShape(const TensorC *const *inputs, size_t inputs_size, Te
   const int *in_shape = input_tensor->shape_;
   TensorC *out_tensor = outputs[0];
 
-  if (in_shape[0] % param->rank_ != 0) {
+  if (in_shape[0] % param->rank_size_ != 0) {
     return NNACL_INFER_INVALID;
   }
 
   int out_shape[MAX_SHAPE_SIZE];
   size_t out_shape_size = 0;
-  out_shape[0] = in_shape[0] / param->rank_;
+  out_shape[0] = in_shape[0] / param->rank_size_;
   out_shape_size++;
   for (int i = 1; i < input_tensor->shape_size_; i++) {
     out_shape[i] = in_shape[i];
