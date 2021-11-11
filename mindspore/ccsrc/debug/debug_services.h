@@ -21,6 +21,7 @@
 #endif
 
 #ifdef OFFLINE_DBG_MODE
+#include "utils/hash_map.h"
 #include "base/float16.h"
 #endif
 
@@ -30,7 +31,6 @@
 #include <string>
 #include <memory>
 #include <tuple>
-#include <unordered_map>
 #include <set>
 #include <mutex>
 #include <map>
@@ -469,10 +469,10 @@ class DebugServices {
   std::mutex overflow_wp_lock_;
 
   // to keep track of watchpoints that have been checked already for a tensor in current step
-  std::unordered_map<std::string, std::set<int32_t>> wp_id_cache_;
-  std::unordered_map<unsigned int, watchpoint_t> watchpoint_table_;
+  mindspore::HashMap<std::string, std::set<int32_t>> wp_id_cache_;
+  mindspore::HashMap<unsigned int, watchpoint_t> watchpoint_table_;
   // key is the iteration path, value is vector of op_names which have overflowed
-  std::unordered_map<std::string, std::vector<std::string>> overflow_ops_;
+  mindspore::HashMap<std::string, std::vector<std::string>> overflow_ops_;
   std::string net_name_;
   std::string dump_dir_;
   // store history of graphs that have been run (rank_id, graph_id)

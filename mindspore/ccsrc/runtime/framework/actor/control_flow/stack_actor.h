@@ -20,7 +20,6 @@
 #include <vector>
 #include <string>
 #include <memory>
-#include <unordered_map>
 #include <stack>
 #include "runtime/framework/actor/actor_common.h"
 #include "runtime/framework/actor/control_flow/control_actor.h"

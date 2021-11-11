@@ -16,6 +16,8 @@
 
 #include "backend/optimizer/trt_pass/trt_converter_context.h"
 
+#include <utility>
+#include <algorithm>
 #include "runtime/device/gpu/trt_loader.h"
 #include "backend/optimizer/trt_pass/trt_op_factory.h"
 #include "backend/kernel_compiler/gpu/trt/trt_utils.h"
@@ -219,7 +221,7 @@ bool TrtConverterContext::LoadLayerInput(const AnfNodePtr &node, std::vector<Lay
 
 std::vector<AnfNodePtr> TrtConverterContext::GetGraphInputs() const {
   // Get Anf-graph inputs without weights. All weights were binded to Trt-graph.
-  std::unordered_map<std::string, AnfNodePtr> graph_inputs;
+  mindspore::HashMap<std::string, AnfNodePtr> graph_inputs;
   for (const auto &input_node : func_graph_->parameters()) {
     if (!input_node->isa<Parameter>()) {
       continue;
