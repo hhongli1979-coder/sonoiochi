@@ -10,15 +10,16 @@ class QueryCompiler:
         return mpd.DataFrame(backend_frame=frame)
 
     @classmethod
-    def mean(cls, input_dataframe):
-        map_func = ff.sum_count()
-        reduce_func = ff.reduce_mean()
-        frame = input_dataframe.backend_frame.map_reduce(map_func, reduce_func)
+    def mean(cls, input_dataframe, axis=0, skipna=True, numeric_only=False, **kwargs):
+        map_func = ff.sum_count(axis=axis, skipna=skipna, numeric_only=numeric_only, **kwargs)
+        reduce_func = ff.reduce_mean(axis=axis, skipna=skipna)
+        frame = input_dataframe.backend_frame.map_reduce(map_func, reduce_func, axis=axis)
         return mpd.Series(backend_frame=frame)
 
     @classmethod
     def from_numpy(cls, input_array):
         frame = BaseIO.from_numpy(input_array)
+        return mpd.DataFrame(backend_frame=frame)
 
     @classmethod
     def drop(cls, input_dataframe, index=None, columns=None):

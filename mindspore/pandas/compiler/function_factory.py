@@ -9,12 +9,12 @@ class FunctionFactory:
         print("function factory type not implemented")
 
     @classmethod
-    def sum_count(cls, **kwargs):
-        return cls.ff_.SumCount(axis=0)
+    def sum_count(cls, axis=0, skipna=True, numeric_only=False, **kwargs):
+        return cls.ff_.SumCount(axis=axis, skipna=skipna, numeric_only=numeric_only, **kwargs)
 
     @classmethod
-    def reduce_mean(cls, **kwargs):
-        return cls.ff_.ReduceMean(axis=0)
+    def reduce_mean(cls, axis=0, skipna=True, numeric_only=False, **kwargs):
+        return cls.ff_.ReduceMean(axis=axis, skipna=skipna, numeric_only=numeric_only, **kwargs)
 
     @classmethod
     def gb_count(cls, **kwargs):

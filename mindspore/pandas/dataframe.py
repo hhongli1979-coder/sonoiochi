@@ -19,9 +19,24 @@ class DataFrame(object):
     def columns(self):
         return self.backend_frame.columns_from_partitions
 
-    def mean(self):
-        output_dataframe = qc.mean(self)
+
+    def mean(self, axis=None, skipna=None, level=None, numeric_only=None, **kwargs):
+        if axis is None:
+            axis = 0
+        axis = self._get_axis_number(axis)
+
+        if skipna is None:
+            skipna = True
+
+        if level is not None:
+            raise NotImplementedError("mindspore.DataFrame.mean() does not support multiindex yet")
+
+        if numeric_only is None:
+            numeric_only = True
+
+        output_dataframe = qc.mean(self, axis=axis, skipna=skipna, numeric_only=numeric_only, **kwargs)
         return output_dataframe
+
 
     def fillna(self,
                value=None,
@@ -42,6 +57,7 @@ class DataFrame(object):
             downcast=downcast,
         )
         return output_dataframe
+
 
     def __repr__(self):
         #print partitions for debugging
