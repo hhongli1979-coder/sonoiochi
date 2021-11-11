@@ -295,6 +295,7 @@ constexpr auto kFusedSparseProximalAdagradName = "FusedSparseProximalAdagrad";
 constexpr auto kFusedSparseLazyAdamName = "FusedSparseLazyAdam";
 constexpr auto kSparseApplyFtrlName = "SparseApplyFtrl";
 constexpr auto kSparseApplyFtrlV2Name = "SparseApplyFtrlV2";
+constexpr auto kSparseTensorDenseMatmul = "SparseTensorDenseMatmul";
 constexpr auto kSGDName = "SGD";
 constexpr auto kLARSUpdateName = "LARSUpdate";
 constexpr auto kBasicLSTMCellCStateGradOpName = "BasicLSTMCellCStateGrad";
@@ -706,7 +707,8 @@ const std::set<std::string> kOptOperatorSet = {kMomentumOpName,
                                                kLARSUpdateName,
                                                kCombineMomentumWeightOpName,
                                                kCombineMomentumOpName,
-                                               kSparseApplyProximalAdagradOpName};
+                                               kSparseApplyProximalAdagradOpName,
+		               SparseTensorDenseMatmul};
 
 const std::set<std::string> kNodeWithSeedOperators = {kGammaOpName,          kPoissonOpName,    kStandardLaplaceOpName,
                                                       kStandardNormalOpName, kUniformIntOpName, kUniformRealOpName};
