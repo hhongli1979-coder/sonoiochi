@@ -16,9 +16,9 @@
 #include "backend/session/kernel_graph.h"
 #include <algorithm>
 #include <queue>
-#include <unordered_set>
 #include <set>
 #include <exception>
+#include "utils/hash_set.h"
 #include "base/core_ops.h"
 #include "ir/param_info.h"
 #include "utils/utils.h"
@@ -39,7 +39,7 @@ const std::set<std::string> kOpAssignKernelNameList = {prim::kPrimAssign->name()
                                                        prim::kPrimAssignSub->name()};
 
 void PushNoVisitedNode(const AnfNodePtr &node, std::queue<AnfNodePtr> *que,
-                       std::unordered_set<AnfNodePtr> *visited_nodes) {
+                       mindspore::HashSet<AnfNodePtr> *visited_nodes) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(que);
   MS_EXCEPTION_IF_NULL(visited_nodes);
@@ -163,7 +163,7 @@ std::vector<AnfNodePtr> KernelGraph::outputs() const {
 }
 
 void KernelGraph::EnqueueActiveNodes(const AnfNodePtr &node, std::queue<AnfNodePtr> *visit_queue,
-                                     std::unordered_set<AnfNodePtr> *visited_nodes, bool comm_first) {
+                                     mindspore::HashSet<AnfNodePtr> *visited_nodes, bool comm_first) {
   MS_EXCEPTION_IF_NULL(visit_queue);
   MS_EXCEPTION_IF_NULL(visited_nodes);
   auto it = node_output_edges_.find(node);
@@ -213,7 +213,7 @@ void KernelGraph::SetExecOrderByDefault() {
   std::queue<AnfNodePtr> seed_nodes;
   UpdateNodeEdgeList(&seed_nodes);
   execution_order_.clear();
-  std::unordered_set<AnfNodePtr> visited_nodes;
+  mindspore::HashSet<AnfNodePtr> visited_nodes;
   std::queue<AnfNodePtr> zero_input_nodes;
   std::queue<AnfNodePtr> delay_comm_stack;
   std::queue<AnfNodePtr> communication_descendants;
@@ -858,7 +858,7 @@ void KernelGraph::UpdateNodeEdgeList(std::queue<AnfNodePtr> *seed_nodes) {
   node_output_edges_.clear();
   node_input_num_.clear();
   node_input_edges_.clear();
-  std::unordered_set<AnfNodePtr> visited_nodes;
+  mindspore::HashSet<AnfNodePtr> visited_nodes;
   std::queue<AnfNodePtr> que;
   que.push(get_return());
   while (!que.empty()) {
@@ -900,7 +900,7 @@ void KernelGraph::AddRefCorrespondPairs(const AnfWithOutIndex &final_pair, const
     MS_LOG(EXCEPTION) << "Out_pair is already in RefOutputMap, node is " << final_pair.first->DebugString()
                       << ", index is " << final_pair.second;
   }
-  (void)ref_out_in_map_.insert(std::make_pair(final_pair, origin_pair));
+  (void)ref_out_in_map_.emplace(final_pair, origin_pair);
 }
 
 bool KernelGraph::RemoveValueNodeFromGraph(const ValueNodePtr &value_node) {

@@ -18,7 +18,6 @@
 #include <set>
 #include <map>
 #include <list>
-#include <unordered_map>
 #include <vector>
 #include <stack>
 #include <utility>
@@ -28,6 +27,7 @@
 #include "frontend/operator/composite/multitype_funcgraph.h"
 #include "utils/flags.h"
 #include "utils/utils.h"
+#include "utils/hash_map.h"
 #include "utils/ordered_map.h"
 #include "utils/ordered_set.h"
 #include "base/core_ops.h"
@@ -209,7 +209,7 @@ prim::MultitypeFuncGraphPtr GetFuncMultitypeFuncGraph(const CNodePtr &cnode) {
 // --------------------------------------------------------------------
 using SccVector = std::set<FuncGraphPtr>;
 using SccPtr = std::shared_ptr<SccVector>;
-using SccMap = std::unordered_map<FuncGraphPtr, SccPtr>;
+using SccMap = mindspore::HashMap<FuncGraphPtr, SccPtr>;
 
 // ---------------------------------------------------------------------
 // SccFinder find SCCs using Tarjan's algorithm.
@@ -219,7 +219,7 @@ class SccFinder {
   explicit SccFinder(const FuncGraphPtr &root) : root_(root) {}
   ~SccFinder() = default;
   void Run() { (void)Search(root_); }
-  const SccMap &scc_map() const { return scc_map_; }
+  SccMap scc_map() { return std::move(scc_map_); }
 
  private:
   // Save state of a func graph.
@@ -232,14 +232,14 @@ class SccFinder {
   };
 
   // Search SCCs from the given graph.
-  const State &Search(FuncGraphPtr graph) {
+  const State Search(FuncGraphPtr graph) {
     // Create graph state, set it as visited.
     MS_EXCEPTION_IF_NULL(graph);
     auto [inserted, ok] = visited_.emplace(graph, State(index_++));
     if (!ok) {
       MS_LOG(EXCEPTION) << "Already visited: " << graph->ToString();
     }
-    auto &state = inserted->second;
+    auto state = inserted->second;
     // Push visited graph to stack.
     stack_.push(graph);
     state.in_stack = true;
@@ -249,7 +249,7 @@ class SccFinder {
       auto iter = visited_.find(sg);
       if (iter == visited_.end()) {
         // Successor graph has not yet been visited, recurse on it.
-        auto &sg_state = Search(sg);
+        auto sg_state = Search(sg);
         state.lowlink = std::min(state.lowlink, sg_state.lowlink);
       } else if (iter->second.in_stack) {
         // Successor graph is in stack and hence in the current SCC.
@@ -290,7 +290,7 @@ class SccFinder {
   size_t index_ = 1;
 
   // Visited graphs and their states.
-  std::unordered_map<FuncGraphPtr, State> visited_;
+  mindspore::HashMap<FuncGraphPtr, State> visited_;
 
   // The stack for Tarjan algorithm.
   std::stack<FuncGraphPtr> stack_;

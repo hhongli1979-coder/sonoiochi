@@ -19,9 +19,9 @@
 
 #include <vector>
 #include <utility>
-#include <unordered_map>
 #include <memory>
 
+#include "utils/hash_map.h"
 #include "frontend/optimizer/irpass.h"
 #include "ir/func_graph.h"
 #include "pipeline/jit/resource.h"
@@ -42,16 +42,16 @@ using PrimBpropOptGraphInfoPtr = std::shared_ptr<PrimBpropOptGraphInfo>;
 
 using PrimBpropOptGraphLevel2InfoPtr = std::shared_ptr<PrimBpropOptGraphLevel2Info>;
 
-using PrimBpropCache = std::unordered_map<PrimitivePtr, PrimBpropOptGraphInfoPtr, PrimitiveHasher, PrimitiveTotalEqual>;
+using PrimBpropCache = mindspore::HashMap<PrimitivePtr, PrimBpropOptGraphInfoPtr, PrimitiveHasher, PrimitiveTotalEqual>;
 
 using TupleListKey = std::pair<PrimitivePtr, abstract::AbstractBasePtrList>;
 
 using PrimBpropLevel2Cache =
-  std::unordered_map<abstract::AbstractBasePtrList, PrimBpropOptGraphLevel2InfoPtr, abstract::AbstractBasePtrListHasher,
+  mindspore::HashMap<abstract::AbstractBasePtrList, PrimBpropOptGraphLevel2InfoPtr, abstract::AbstractBasePtrListHasher,
                      abstract::AbstractBasePtrListEqual>;
 
 using PrimTupleListCache =
-  std::unordered_map<TupleListKey, FuncGraphPtr, PrimitiveTupleListHasher, PrimitiveTupleListEqual>;
+  mindspore::HashMap<TupleListKey, FuncGraphPtr, PrimitiveTupleListHasher, PrimitiveTupleListEqual>;
 
 struct PrimitiveTupleListHasher {
   bool operator()(const TupleListKey &key) const {

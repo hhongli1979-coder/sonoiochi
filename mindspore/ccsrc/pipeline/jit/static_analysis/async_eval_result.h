@@ -22,7 +22,6 @@
 #include <future>
 #include <thread>
 #include <memory>
-#include <unordered_map>
 #include <vector>
 #include <string>
 #include <functional>
@@ -31,6 +30,7 @@
 #include <fstream>
 #include <chrono>
 
+#include "utils/hash_map.h"
 #include "pipeline/jit/static_analysis/static_analysis.h"
 
 namespace mindspore {
@@ -331,7 +331,7 @@ class AsyncInferTask {
 };
 
 using EvaluatorCacheMap =
-  std::unordered_map<AbstractBasePtrList, EvalResultPtr, AbstractBasePtrListHasher, AbstractBasePtrListEqual>;
+  mindspore::HashMap<AbstractBasePtrList, EvalResultPtr, AbstractBasePtrListHasher, AbstractBasePtrListEqual>;
 using EvalResultCache = NormalCache<AbstractBasePtrList, EvalResultPtr, EvaluatorCacheMap>;
 
 class EvaluatorCacheMgr {
@@ -353,7 +353,7 @@ class EvaluatorCacheMgr {
 class AnalysisResultCacheMgr {
  public:
   using AnalysisConfigResultMap =
-    std::unordered_map<AnfNodeConfigPtr, EvalResultPtr, AnfNodeConfigHasher, AnfNodeConfigEqual>;
+    mindspore::HashMap<AnfNodeConfigPtr, EvalResultPtr, AnfNodeConfigHasher, AnfNodeConfigEqual>;
   using AnalysisConfigResultCache = NormalCache<AnfNodeConfigPtr, EvalResultPtr, AnalysisConfigResultMap>;
   using const_iterator = typename AnalysisConfigResultCache::const_iterator;
 
@@ -379,7 +379,7 @@ class AnalysisResultCacheMgr {
 
  private:
   using AnalysisConfigAsyncResultMap =
-    std::unordered_map<AnfNodeConfigPtr, AsyncAbstractPtr, AnfNodeConfigHasher, AnfNodeConfigEqual>;
+    mindspore::HashMap<AnfNodeConfigPtr, AsyncAbstractPtr, AnfNodeConfigHasher, AnfNodeConfigEqual>;
   using AnalysisConfigAsyncResultCache =
     MultiThreadCache<AnfNodeConfigPtr, AsyncAbstractPtr, AnalysisConfigAsyncResultMap>;
   AnalysisResultCacheMgr() = default;

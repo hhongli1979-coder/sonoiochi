@@ -23,7 +23,6 @@
 #include <iterator>
 #include <map>
 #include <numeric>
-#include <unordered_set>
 #include <utility>
 #include <regex>
 #include "pybind11/embed.h"
@@ -38,6 +37,7 @@
 #include "debug/debugger/tensor_summary.h"
 #include "utils/file_utils.h"
 #include "linux/limits.h"
+#include "utils/hash_set.h"
 #ifdef ONLINE_DBG_MODE
 namespace mindspore {
 #endif
@@ -223,8 +223,8 @@ void DebugServices::AddWatchPointsToCheck(bool init_dbg_suspend, bool step_end, 
   const auto tensor_name_no_slot = tensor_name.substr(0, tensor_name.find_first_of(':'));
   const auto tensor_device_id = tensor->GetDeviceId();
   const auto tensor_root_graph_id = tensor->GetRootGraphId();
-  for (auto w_table_item : watchpoint_table_) {
-    auto wp = std::get<1>(w_table_item);
+  for (auto &w_table_item : watchpoint_table_) {
+    auto &wp = w_table_item.second;
     // check ONLY init conditions on initial suspended state.
     // skip other conditions on initial suspended state
     if (init_dbg_suspend && (wp.condition.type != INIT)) {
@@ -987,8 +987,8 @@ void DebugServices::ReadGraphsHistory(uint32_t rank_id, uint32_t root_graph_id) 
 
 std::map<std::tuple<uint32_t, uint32_t>, std::vector<std::tuple<std::string, bool>>> DebugServices::GetAllWpNodes() {
   std::map<std::tuple<uint32_t, uint32_t>, std::vector<std::tuple<std::string, bool>>> rank_and_graph_to_nodes;
-  for (auto w_table_item : watchpoint_table_) {
-    auto wp = std::get<1>(w_table_item);
+  for (auto &w_table_item : watchpoint_table_) {
+    auto &wp = w_table_item.second;
     unsigned int index = 0;
     for (auto check_node : wp.check_node_list) {
       std::vector<uint32_t> ranks = std::get<1>(wp.check_node_device_list[index]);
@@ -1379,9 +1379,9 @@ void DebugServices::SearchNodesTensors(const std::vector<std::string> &name,
 #ifdef ONLINE_DBG_MODE
 bool DebugServices::IsWatchPoint(const std::string &kernel_name, const CNodePtr &kernel) const {
   bool ret = false;
-  for (auto w_table_item : watchpoint_table_) {
-    auto check_node_list = std::get<1>(w_table_item).check_node_list;
-    for (auto check_node : check_node_list) {
+  for (auto &w_table_item : watchpoint_table_) {
+    auto &check_node_list = w_table_item.second.check_node_list;
+    for (auto &check_node : check_node_list) {
       std::string w_name = std::get<0>(check_node);
       bool w_type = std::get<1>(check_node);
       if ((w_type == true &&

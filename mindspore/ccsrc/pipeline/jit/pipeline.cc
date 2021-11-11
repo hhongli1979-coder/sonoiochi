@@ -21,11 +21,11 @@
 #include <memory>
 #include <sstream>
 #include <map>
-#include <unordered_map>
 #include <cstdlib>
 #include <algorithm>
 #include <iomanip>
 
+#include "utils/hash_map.h"
 #include "pybind_api/pybind_patch.h"
 #include "ir/param_info.h"
 #include "pipeline/jit/pass.h"
@@ -110,7 +110,7 @@ bool GraphExecutorPy::debugger_terminate_ = false;
 bool GraphExecutorPy::exit_success_ = false;
 #endif
 
-std::unordered_map<abstract::AbstractBasePtrList, uint64_t, abstract::AbstractBasePtrListHasher,
+mindspore::HashMap<abstract::AbstractBasePtrList, uint64_t, abstract::AbstractBasePtrListHasher,
                    abstract::AbstractBasePtrListEqual>
   g_args_cache;
 

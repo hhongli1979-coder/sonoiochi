@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2020 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,9 +22,9 @@
 #include <utility>
 #include <stack>
 #include <vector>
-#include <unordered_map>
-#include <unordered_set>
 
+#include "utils/hash_map.h"
+#include "utils/hash_set.h"
 #include "utils/convert_utils_base.h"
 #include "utils/any.h"
 #include "base/base_ref.h"
@@ -54,8 +54,8 @@ struct PairHasher {
 
 enum EquivState { kNotEquiv = 0, kEquiv = 1, kPending = 2 };
 
-using FuncGraphPairMapEquiv = std::unordered_map<std::pair<FuncGraphPtr, FuncGraphPtr>, EquivState, PairHasher>;
-using NodeMapEquiv = std::unordered_map<AnfNodePtr, AnfNodePtr>;
+using FuncGraphPairMapEquiv = mindspore::HashMap<std::pair<FuncGraphPtr, FuncGraphPtr>, EquivState, PairHasher>;
+using NodeMapEquiv = mindspore::HashMap<AnfNodePtr, AnfNodePtr>;
 
 bool Isomorphic(const FuncGraphPtr &g1, const FuncGraphPtr &g2, FuncGraphPairMapEquiv *equiv_func_graph,
                 NodeMapEquiv *equiv_node);

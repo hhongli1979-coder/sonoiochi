@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,11 +21,11 @@
 
 #include <vector>
 #include <string>
-#include <unordered_map>
 #include <utility>
 #include <map>
 #include <set>
 #include <memory>
+#include "utils/hash_map.h"
 #include "pipeline/jit/static_analysis/static_analysis.h"
 #include "utils/misc.h"
 #include "ir/dtype.h"
@@ -48,14 +48,14 @@ class MultitypeFuncGraph : public MetaFuncGraph {
 
   FuncGraphPtr GenerateFromTypes(const TypePtrList &types) override;
   size_t GetPyFnCacheSize() const { return fn_cache_py_.size(); }
-  const std::unordered_map<TypePtrList, py::function, TypeListHasher, TypeListEqual> &GetPyFunctions() const {
+  const mindspore::HashMap<TypePtrList, py::function, TypeListHasher, TypeListEqual> &GetPyFunctions() const {
     return fn_cache_py_;
   }
 
  private:
   const std::pair<py::function, bool> SignMatch(const TypePtrList &types);
-  std::unordered_map<TypePtrList, specialize_fn, TypeListHasher, TypeListEqual> fn_cache_;
-  std::unordered_map<TypePtrList, py::function, TypeListHasher, TypeListEqual> fn_cache_py_;
+  mindspore::HashMap<TypePtrList, specialize_fn, TypeListHasher, TypeListEqual> fn_cache_;
+  mindspore::HashMap<TypePtrList, py::function, TypeListHasher, TypeListEqual> fn_cache_py_;
 };
 using MultitypeFuncGraphPtr = std::shared_ptr<MultitypeFuncGraph>;
 }  // namespace prim
