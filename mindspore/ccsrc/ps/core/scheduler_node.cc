@@ -16,6 +16,7 @@
 
 #include "ps/core/scheduler_node.h"
 #include <unordered_map>
+#include <utility>
 
 namespace mindspore {
 namespace ps {
