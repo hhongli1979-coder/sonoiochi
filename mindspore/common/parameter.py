@@ -439,10 +439,13 @@ class Parameter(Tensor_):
         x.requires_aggr = self.requires_aggr
         if self.cache_shape:
             x.cache_shape = self.cache_shape
-        if init != 'same':
+        if init != 'same' or "auto_parallel" in _get_parallel_mode():
             shape = self.shape
             dtype = self.dtype
-            x.set_data(initializer(init, shape=shape, dtype=dtype))
+            if init == 'same':
+                x.set_data(initializer(self.init, shape=shape, dtype=dtype))
+            else:
+                x.set_data(initializer(init, shape=shape, dtype=dtype))
         return x
 
     @property
