@@ -1922,15 +1922,6 @@ static bool CheckExtractInfomation(const CNodePtr &cnode) {
   return true;
 }
 
-void SetStridedSliceSplitStrategy(const std::vector<AnfNodePtr> &all_nodes) {
-  for (auto &node : all_nodes) {
-    auto cnode = node->cast<CNodePtr>();
-    if (IsPrimitiveCNode(cnode, prim::kPrimVirtualDataset)) {
-      LableBatchSizeSplit(cnode);
-    }
-  }
-}
-
 static void ExtractStrategyAndInit(const CNodePtr &cnode, const PrimitivePtr &prim, const OperatorInfoPtr &op_info) {
   StrategyPtr in_strategy = nullptr, out_strategy = nullptr;
   auto attrs = prim->attrs();
@@ -1971,13 +1962,15 @@ static void ExtractStrategyAndInit(const CNodePtr &cnode, const PrimitivePtr &pr
 }
 
 void ExtractInformation(const std::vector<AnfNodePtr> &all_nodes) {
-  SetStridedSliceSplitStrategy(all_nodes);
   for (auto &node : all_nodes) {
     auto cnode = node->cast<CNodePtr>();
     if (!CheckExtractInfomation(cnode) || IsPrimitiveCNode(node, prim::kPrimSend)) {
       continue;
     }
 
+    if (IsPrimitiveCNode(cnode, prim::kPrimVirtualDataset)) {
+      LableBatchSizeSplit(cnode);
+    }
     SetVirtualDatasetStrategy(cnode);
     ValueNodePtr prim_anf_node = cnode->input(0)->cast<ValueNodePtr>();
     PrimitivePtr prim = GetValueNode<PrimitivePtr>(prim_anf_node);
@@ -3137,6 +3130,89 @@ static void PipelinePostProcess(const FuncGraphPtr &root, const std::vector<AnfN
   }
 }
 
+bool IsInsertVirtualDataset(const std::vector<AnfNodePtr> &all_nodes) {
+  for (auto &node : all_nodes) {
+    auto cnode = node->cast<CNodePtr>();
+    if (IsPrimitiveCNode(cnode, prim::kPrimVirtualDataset)) {
+      return false;
+    }
+  }
+  MS_LOG(INFO) << "Need to insert VirtualDataset node";
+  return true;
+}
+
+CNodePtr CreateTupleGetItem(const AnfNodePtr &node, size_t index, const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(func_graph);
+  auto idx = NewValueNode(SizeToLong(index));
+  MS_EXCEPTION_IF_NULL(idx);
+  auto imm = std::make_shared<Int64Imm>(SizeToLong(index));
+  auto abstract_scalar = std::make_shared<abstract::AbstractScalar>(imm);
+  idx->set_abstract(abstract_scalar);
+  CNodePtr tuple_get_item = func_graph->NewCNode({NewValueNode(prim::kPrimTupleGetItem), node, idx});
+  MS_EXCEPTION_IF_NULL(tuple_get_item);
+  tuple_get_item->set_scope(node->scope());
+  auto input_abstract_tuple = node->abstract()->cast<abstract::AbstractTuplePtr>();
+  MS_EXCEPTION_IF_NULL(input_abstract_tuple);
+  auto tuple_get_item_abstract = input_abstract_tuple->elements()[index];
+  MS_EXCEPTION_IF_NULL(tuple_get_item_abstract);
+  tuple_get_item->set_abstract(tuple_get_item_abstract);
+  return tuple_get_item;
+}
+
+CNodePtr CreateVirtualDataset(const FuncGraphPtr &func_graph) {
+  OperatorAttrs attrs;
+  ValuePtr pyop_instance = CreatOpInstance(attrs, VIRTUAL_DATA_SET, VIRTUAL_DATA_SET);
+  auto value_node = NewValueNode(pyop_instance);
+  std::vector<AbstractBasePtr> abstract_list;
+  std::vector<AnfNodePtr> virtual_dataset_node_inputs = {value_node};
+  for (size_t index = 0; index < func_graph->get_inputs().size() - 1; index++) {
+    auto graph_input_index = func_graph->get_inputs()[index];
+    auto virtual_dataset_abstract = graph_input_index->abstract()->Clone();
+    MS_EXCEPTION_IF_NULL(virtual_dataset_abstract);
+    auto shape_ptr = dyn_cast<abstract::Shape>(graph_input_index->Shape());
+    MS_EXCEPTION_IF_NULL(shape_ptr);
+    std::shared_ptr<abstract::BaseShape> virtual_dataset_shape = std::make_shared<abstract::Shape>(shape_ptr->shape());
+    virtual_dataset_abstract->set_shape(virtual_dataset_shape);
+    abstract_list.emplace_back(virtual_dataset_abstract);
+    virtual_dataset_node_inputs.push_back(func_graph->get_inputs()[index]);
+  }
+  CNodePtr virtual_dataset_node = func_graph->NewCNode(virtual_dataset_node_inputs);
+  MS_EXCEPTION_IF_NULL(virtual_dataset_node);
+  virtual_dataset_node->set_in_forward_flag(true);
+  virtual_dataset_node->set_abstract(std::make_shared<abstract::AbstractTuple>(abstract_list));
+  return virtual_dataset_node;
+}
+
+void InsertVirtualDataset(const FuncGraphPtr &root) {
+  MS_EXCEPTION_IF_NULL(root);
+  std::set<FuncGraphPtr> forward_graph_set = ForwardGraph(root);
+  for (auto forward_graph : forward_graph_set) {
+    FuncGraphManagerPtr manager = forward_graph->manager();
+    MS_EXCEPTION_IF_NULL(manager);
+    std::vector<AnfNodePtr> graph_inputs = forward_graph->get_inputs();
+    auto node_user_map = manager->node_users();
+    for (size_t index = 0; index < graph_inputs.size() - 1; index++) {
+      auto node_users = node_user_map[graph_inputs[index]];
+      for (auto node_user : node_users) {
+        auto cnode = node_user.first->cast<CNodePtr>();
+        for (size_t input_index = 1; input_index < cnode->inputs().size(); input_index++) {
+           bool flag = !(
+             IsValueNode<Tensor>(cnode->inputs()[input_index]) || IsValueNode<ValueList>(cnode->inputs()[input_index]) ||
+             IsValueNode<ValueTuple>(cnode->inputs()[input_index]))
+          if (find(graph_inputs.begin(), graph_inputs.end(), cnode->inputs()[input_index]) != graph_inputs.end() &&
+             flag) {
+            auto virtual_dataset_node = CreateVirtualDataset(forward_graph);
+            auto tuple_get_item_node = CreateTupleGetItem(virtual_dataset_node, index, forward_graph);
+            manager->SetEdge(cnode, input_index, tuple_get_item_node);
+            manager->SetEdge(tuple_get_item_node, 1, virtual_dataset_node);
+          }
+        }
+      }
+    }
+  }
+}
+
 bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) {
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
   if (ps::PSContext::instance()->is_server() || ps::PSContext::instance()->is_scheduler()) {
@@ -3195,6 +3271,14 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
 
     if (FindCommunicationOp(all_nodes)) {
       MS_LOG(EXCEPTION) << "The graph contain communication op";
+    }
+
+    if (IsInsertVirtualDataset(all_nodes)) {
+      InsertVirtualDataset(root);
+      AnfNodePtr ret_after = root->get_return();
+      MS_EXCEPTION_IF_NULL(ret_after);
+      all_nodes = DeepScopedGraphSearch(ret_after);
+      std::reverse(all_nodes.begin(), all_nodes.end());
     }
 
     if (IsInsertVirtualOutput(root)) {
