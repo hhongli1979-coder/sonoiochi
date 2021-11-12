@@ -1111,7 +1111,7 @@ kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
       MS_LOG(ERROR) << "Try repeat infer fail: " << node->name_;
     }
   } else if (status == RET_NOT_SUPPORT) {
-    free(op_parameter);
+    return nullptr;
   }
 #ifdef OP_INT8_CLIP
   if (desc.data_type == kNumberTypeInt8) {
@@ -1314,6 +1314,10 @@ std::vector<kernel::LiteKernel *> Scheduler::ScheduleMainSubGraphToKernels() {
   auto ret = ScheduleSubGraphToKernels(kMainSubGraphIndex, &kernels, &in_tensors, &out_tensors);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Schedule subgraph failed, index: " << kMainSubGraphIndex;
+    for (auto *kernel : kernels) {
+      delete kernel;
+      kernel = nullptr;
+    }
     return {};
   }
   return kernels;
