@@ -29,6 +29,7 @@ from .._utils import _check_lineage_value, _check_to_numpy, _make_directory, che
 from ._summary_adapter import get_event_file_name, package_graph_event
 from ._explain_adapter import check_explain_proto
 from ._writer_pool import WriterPool
+from .enums import PluginEnum
 
 # for the moment, this lock is for caution's sake,
 # there are actually no any concurrences happening.
@@ -290,6 +291,8 @@ class SummaryRecord:
         elif plugin == 'explainer':
             check_explain_proto(value)
             self._data_pool[plugin].append(dict(value=value.SerializeToString()))
+        elif plugin == PluginEnum.LANDSCAPE.value:
+            self._data_pool[plugin].append(dict(tag=name, value=value.SerializeToString()))
         else:
             raise ValueError(f'No such plugin of {repr(plugin)}')
 
