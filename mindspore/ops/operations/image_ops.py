@@ -18,7 +18,7 @@ from ... import context
 from ..._checkparam import Validator as validator
 from ..._checkparam import Rel
 from ...common import dtype as mstype
-from ..primitive import PrimitiveWithInfer, prim_attr_register
+from ..primitive import PrimitiveWithInfer, prim_attr_register, Primitive
 
 
 class CropAndResize(PrimitiveWithInfer):
@@ -144,3 +144,47 @@ class CropAndResize(PrimitiveWithInfer):
         return {'shape': out_shape,
                 'dtype': mstype.float32,
                 'value': None}
+
+class ResizeArea(Primitive):
+    """
+    Resize images to size using area interpolation.
+    
+    Args:
+        align_corners (bool): If true, the centers of the 4 corner pixels of the input and output tensors are aligned,
+            preserving the values at the corner pixels. Defaults to false.
+
+    Inputs:
+        - **images** (Tensor) -  Input images must be a 4-D tensor with shape which is [batch, height, width, channels].
+            The format must be NHWC.
+            Types allowed: int8, int16, int32, int64, float16, float32, float64, uint8, uint16.
+        - **size** (Tensor) - Input size must be a 1-D tensor of 2 elements: new_height, new_width. 
+            The new size of output image. Types allowed: int32.
+
+    Outputs:
+        A 4-D tensor of shape [batch, new_height, new_width, channels]. The format must be NHWC. Types allowed: float32.
+
+    Raises:
+        TypeError: If dtype of `images` is not a valid type mentioned above.
+        TypeError: If dtype of `size` is not int32.
+        ValueError: If the num of inputs is not 2.
+        ValueError: If the rank of `images` shape is not 4.
+        ValueError: If the rank of `size` shape is not 1.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> images = Tensor([[[[2], [4], [6], [8]], [[10], [12], [14], [16]]]], mindspore.float16)
+        >>> size = Tensor([1, 2], mindspore.int32)
+        >>> resizearea = ops.ResizeArea()
+        >>> output = resizearea(images, size)
+        >>> print(output.asnumpy())
+        [[[[7],[11]]]]
+    """
+    @prim_attr_register
+    def __init__(self, align_corners = False):
+        """Initialize ResizeArea"""
+        self.init_prim_io_names(inputs=['images','size'], outputs=['y'])
+        self.set_const_input_indexes([1])
+        validator.check_value_type("align_corners", align_corners, [bool], self.name)
+        self.align_corners = align_corners
