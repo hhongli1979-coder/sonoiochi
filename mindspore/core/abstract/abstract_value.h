@@ -436,14 +436,6 @@ class MS_CORE_API AbstractFunction : public AbstractBase {
   /// \return A point to the AbstractFunction.
   static AbstractFunctionPtr MakeAbstractFunction(const AbstractFuncAtomPtrList &func_list);
 
-  /// \brief Get the tracking anf node.
-  ///
-  /// \return A point to the anf node.
-  virtual AnfNodePtr tracking_id() const { return nullptr; }
-
-  /// \brief Set a tracking anf node to the abstract.
-  virtual void set_tracking_id(AnfNodePtr) {}
-
   /// \brief Get the context which manages the abstract.
   ///
   /// \return A point to the context.
