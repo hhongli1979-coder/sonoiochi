@@ -28,7 +28,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameAddcdiv = "Addcdiv";
 class Addcdiv : public PrimitiveC {
- public:
+public:
   Addcdiv() : PrimitiveC(kNameAddcdiv) { InitIOName({"input_data", "x1", "x2", "value"}, {"output"}); }
   ~Addcdiv() = default;
   MS_DECLARE_PARENT(Addcdiv, PrimitiveC);

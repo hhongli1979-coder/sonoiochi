@@ -28,7 +28,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameAddcmul = "Addcmul";
 class Addcmul : public PrimitiveC {
- public:
+public:
   Addcmul() : PrimitiveC(kNameAddcmul) { InitIOName({"input_data", "x1", "x2", "value"}, {"output"}); }
   ~Addcmul() = default;
   MS_DECLARE_PARENT(Addcmul, PrimitiveC);
