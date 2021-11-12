@@ -2653,6 +2653,10 @@ test_case_array_ops = [
 ]
 
 test_case_other_ops = [
+    ('NonDeterministicInts', {
+        'block': P.NonDeterministicInts(dtype = mstype.int32),
+        'desc_inputs': [(2,2)],
+        'skip': ['backward']}),
     ('ScalarLog', {
         'block': F.scalar_log,
         'desc_const': [0.0],
