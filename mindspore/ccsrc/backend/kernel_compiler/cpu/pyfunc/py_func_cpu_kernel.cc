@@ -244,7 +244,7 @@ void PyFuncCpuKernel::BuildFuncInfo(const CNodePtr &kernel_node) {
 
   if (AnfAlgo::HasNodeAttr("out_types", kernel_node)) {
     const auto &out_type_ptrs = AnfAlgo::GetNodeAttr<std::vector<TypePtr>>(kernel_node, "out_types");
-    std::for_each(out_type_ptrs.begin(), out_type_ptrs.end(),
+    (void)std::for_each(out_type_ptrs.begin(), out_type_ptrs.end(),
                   [&out_types](auto p) { out_types.emplace_back(p->type_id()); });
   } else {
     out_types = AnfAlgo::GetAllOutputDeviceTypes(kernel_node);
@@ -258,7 +258,7 @@ void PyFuncCpuKernel::BuildFuncInfo(const CNodePtr &kernel_node) {
       std::vector<int64_t> in_shape_tmp;
       std::for_each(in_shape.begin(), in_shape.end(),
                     [&in_shape_tmp](size_t c) { in_shape_tmp.push_back(SizeToLong(c)); });
-      in_shapes.emplace_back(in_shape_tmp);
+      (void)in_shapes.emplace_back(in_shape_tmp);
     }
   }
 
@@ -270,7 +270,7 @@ void PyFuncCpuKernel::BuildFuncInfo(const CNodePtr &kernel_node) {
       std::vector<int64_t> out_shape_tmp;
       std::for_each(out_shape.begin(), out_shape.end(),
                     [&out_shape_tmp](size_t c) { out_shape_tmp.push_back(SizeToLong(c)); });
-      out_shapes.emplace_back(out_shape_tmp);
+      (void)out_shapes.emplace_back(out_shape_tmp);
     }
   }
 

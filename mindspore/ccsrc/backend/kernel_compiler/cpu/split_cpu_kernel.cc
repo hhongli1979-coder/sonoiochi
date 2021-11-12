@@ -113,8 +113,9 @@ void SplitCPUKernel<T>::CheckParam(const CNodePtr &kernel_node) {
   if (axis_ < 0) {
     axis_ += SizeToLong(input_shape_.size());
   }
-  if (output_num_ > IntToSize(input_shape_[LongToUlong(axis_)])) {
-    MS_LOG(EXCEPTION) << "Attr output_num " << output_num_ << " must be less than " << input_shape_[axis_];
+  auto axis_index = LongToUlong(axis_);
+  if (output_num_ > IntToSize(input_shape_[axis_index])) {
+    MS_LOG(EXCEPTION) << "Attr output_num " << output_num_ << " must be less than " << input_shape_[axis_index];
   }
 }
 }  // namespace kernel
