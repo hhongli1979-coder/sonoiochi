@@ -572,7 +572,10 @@ class TestMinddataProfilingManager:
         assert [str(tp) for tp in data1.output_types()] == ["int64"]
         assert data1.get_dataset_size() == 32
 
-    def test_profiling_simple_pipelin2(self):
+        for _ in data1:
+            pass
+
+    def test_profiling_simple_pipeline2(self):
         """
         Generator -> Shuffle -> Batch
         """
@@ -591,6 +594,9 @@ class TestMinddataProfilingManager:
         assert data1.output_shapes() == [[32, 1]]
         assert [str(tp) for tp in data1.output_types()] == ["int64"]
         assert data1.get_dataset_size() == 32
+
+        for _ in data1:
+            pass
 
     def test_profiling_simple_pipeline3(self):
         """
@@ -612,6 +618,9 @@ class TestMinddataProfilingManager:
         assert [str(tp) for tp in data1.output_types()] == ["int64"]
         assert data1.get_dataset_size() == 32
 
+        for _ in data1:
+            pass
+
     def test_profiling_simple_pipeline4(self):
         """
         Generator -> Shuffle -> Batch
@@ -631,6 +640,9 @@ class TestMinddataProfilingManager:
         assert data1.output_shapes() == [[32, 1]]
         assert [str(tp) for tp in data1.output_types()] == ["int64"]
         assert data1.get_dataset_size() == 32
+
+        for _ in data1:
+            pass
 
     def test_profiling_simple_pipeline5(self):
         """
@@ -652,6 +664,9 @@ class TestMinddataProfilingManager:
         assert [str(tp) for tp in data1.output_types()] == ["int64"]
         assert data1.get_dataset_size() == 32
 
+        for _ in data1:
+            pass
+
     def test_profiling_simple_pipeline6(self):
         """
         Generator -> Shuffle -> Batch
@@ -671,6 +686,9 @@ class TestMinddataProfilingManager:
         assert data1.output_shapes() == [[32, 1]]
         assert [str(tp) for tp in data1.output_types()] == ["int64"]
         assert data1.get_dataset_size() == 32
+
+        for _ in data1:
+            pass
 
     def test_profiling_simple_pipeline7(self):
         """
@@ -692,6 +710,9 @@ class TestMinddataProfilingManager:
         assert [str(tp) for tp in data1.output_types()] == ["int64"]
         assert data1.get_dataset_size() == 32
 
+        for _ in data1:
+            pass
+
     def test_profiling_simple_pipeline8(self):
         """
         Generator -> Shuffle -> Batch
@@ -711,6 +732,9 @@ class TestMinddataProfilingManager:
         assert data1.output_shapes() == [[32, 1]]
         assert [str(tp) for tp in data1.output_types()] == ["int64"]
         assert data1.get_dataset_size() == 32
+
+        for _ in data1:
+            pass
 
     def test_profiling_simple_pipeline9(self):
         """
@@ -732,6 +756,9 @@ class TestMinddataProfilingManager:
         assert [str(tp) for tp in data1.output_types()] == ["int64"]
         assert data1.get_dataset_size() == 32
 
+        for _ in data1:
+            pass
+
     def test_profiling_simple_pipeline10(self):
         """
         Generator -> Shuffle -> Batch
@@ -751,6 +778,9 @@ class TestMinddataProfilingManager:
         assert data1.output_shapes() == [[32, 1]]
         assert [str(tp) for tp in data1.output_types()] == ["int64"]
         assert data1.get_dataset_size() == 32
+
+        for _ in data1:
+            pass
 
     def test_profiling_simple_pipeline11(self):
         """
@@ -772,6 +802,9 @@ class TestMinddataProfilingManager:
         assert [str(tp) for tp in data1.output_types()] == ["int64"]
         assert data1.get_dataset_size() == 32
 
+        for _ in data1:
+            pass
+
     def test_profiling_simple_pipeline12(self):
         """
         Generator -> Shuffle -> Batch
@@ -791,6 +824,9 @@ class TestMinddataProfilingManager:
         assert data1.output_shapes() == [[32, 1]]
         assert [str(tp) for tp in data1.output_types()] == ["int64"]
         assert data1.get_dataset_size() == 32
+
+        for _ in data1:
+            pass
 
     def test_profiling_simple_pipeline13(self):
         """
@@ -812,6 +848,9 @@ class TestMinddataProfilingManager:
         assert [str(tp) for tp in data1.output_types()] == ["int64"]
         assert data1.get_dataset_size() == 32
 
+        for _ in data1:
+            pass
+
     def test_profiling_simple_pipeline14(self):
         """
         Generator -> Shuffle -> Batch
@@ -831,6 +870,9 @@ class TestMinddataProfilingManager:
         assert data1.output_shapes() == [[32, 1]]
         assert [str(tp) for tp in data1.output_types()] == ["int64"]
         assert data1.get_dataset_size() == 32
+
+        for _ in data1:
+            pass
 
     def test_profiling_simple_pipeline15(self):
         """
@@ -852,6 +894,9 @@ class TestMinddataProfilingManager:
         assert [str(tp) for tp in data1.output_types()] == ["int64"]
         assert data1.get_dataset_size() == 32
 
+        for _ in data1:
+            pass
+
     def test_profiling_simple_pipeline16(self):
         """
         Generator -> Shuffle -> Batch
@@ -871,6 +916,9 @@ class TestMinddataProfilingManager:
         assert data1.output_shapes() == [[32, 1]]
         assert [str(tp) for tp in data1.output_types()] == ["int64"]
         assert data1.get_dataset_size() == 32
+
+        for _ in data1:
+            pass
 
     def test_profiling_simple_pipeline17(self):
         """
@@ -892,6 +940,9 @@ class TestMinddataProfilingManager:
         assert [str(tp) for tp in data1.output_types()] == ["int64"]
         assert data1.get_dataset_size() == 32
 
+        for _ in data1:
+            pass
+
     def test_profiling_simple_pipeline18(self):
         """
         Generator -> Shuffle -> Batch
@@ -911,6 +962,9 @@ class TestMinddataProfilingManager:
         assert data1.output_shapes() == [[32, 1]]
         assert [str(tp) for tp in data1.output_types()] == ["int64"]
         assert data1.get_dataset_size() == 32
+
+        for _ in data1:
+            pass
 
     def test_profiling_simple_pipeline19(self):
         """
@@ -932,6 +986,9 @@ class TestMinddataProfilingManager:
         assert [str(tp) for tp in data1.output_types()] == ["int64"]
         assert data1.get_dataset_size() == 32
 
+        for _ in data1:
+            pass
+
     def test_profiling_simple_pipeline20(self):
         """
         Generator -> Shuffle -> Batch
@@ -952,6 +1009,9 @@ class TestMinddataProfilingManager:
         assert [str(tp) for tp in data1.output_types()] == ["int64"]
         assert data1.get_dataset_size() == 32
 
+        for _ in data1:
+            pass
+
     def test_profiling_simple_pipeline21(self):
         """
         Generator -> Shuffle -> Batch
@@ -971,6 +1031,9 @@ class TestMinddataProfilingManager:
         assert data1.output_shapes() == [[32, 1]]
         assert [str(tp) for tp in data1.output_types()] == ["int64"]
         assert data1.get_dataset_size() == 32
+
+        for _ in data1:
+            pass
 
     def test_profiling_simple_pipeline22(self):
         """
@@ -1012,6 +1075,9 @@ class TestMinddataProfilingManager:
         assert [str(tp) for tp in data1.output_types()] == ["int64"]
         assert data1.get_dataset_size() == 32
 
+        for _ in data1:
+            pass
+
     def test_profiling_simple_pipeline24(self):
         """
         Generator -> Shuffle -> Batch
@@ -1032,6 +1098,9 @@ class TestMinddataProfilingManager:
         assert [str(tp) for tp in data1.output_types()] == ["int64"]
         assert data1.get_dataset_size() == 32
 
+        for _ in data1:
+            pass
+
     def test_profiling_simple_pipeline25(self):
         """
         Generator -> Shuffle -> Batch
@@ -1051,3 +1120,6 @@ class TestMinddataProfilingManager:
         assert data1.output_shapes() == [[32, 1]]
         assert [str(tp) for tp in data1.output_types()] == ["int64"]
         assert data1.get_dataset_size() == 32
+
+        for _ in data1:
+            pass
