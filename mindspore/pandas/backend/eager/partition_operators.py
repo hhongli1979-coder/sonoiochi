@@ -161,5 +161,49 @@ def mask(partitions, rows_index, columns_index):
 
     return output_partitions
 
-def groupby_count(partitions, axis, keys, map_func, reduce_func):
-    pass
+def groupby_map(partitions, axis, keys_partitions, map_func):
+    """Perform repartitioning along given axis
+
+    Args:
+        partitions: the masked partitions
+        axis: {0 for ‘index’, 1 for ‘columns’}, default 0
+            Split along rows (0) or columns (1).
+        keys_partitions: the keys partitions
+        map_func:
+
+    Return:
+        output_partitions: a numpy array of partitions
+    """
+    if axis == 0:
+        output_partitions = np.array(
+            [
+                [part.group_apply(map_func, key_parts[0]) for part in row_parts]
+                for row_parts, key_parts in zip(partitions, keys_partitions)
+            ]
+        )
+    else:
+        output_partitions = np.array(
+            [
+                [part.group_apply(map_func, key_parts[0]) for part, key_parts in zip(row_parts, keys_partitions)]
+                for row_parts in partitions
+            ]
+        )
+    return output_partitions
+
+def groupby_reduce(partitions, axis, reduce_func):
+    num_rows, num_cols = partitions.shape
+    partition_list = []
+    if axis == 0:
+        for j in range(num_cols):
+            partition_list.append(Partition(pandas.concat([part.get() for part in partitions[:, j]], axis=axis)))
+    else:
+        for i in range(num_rows):
+            partition_list.append(Partition(pandas.concat([part.get() for part in partitions[i, :]], axis=axis)))
+
+    output_partitions = np.array(
+        [
+            [part.apply(reduce_func) ]
+            for part in partition_list
+        ]
+    )
+    return output_partitions if axis==1 else output_partitions.T

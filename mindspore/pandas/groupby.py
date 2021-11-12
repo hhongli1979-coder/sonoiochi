@@ -51,7 +51,7 @@ class DataFrameGroupBy(object):
                 masked_dataframe = qc.drop(self, columns=by_list)
             else:
                 masked_dataframe = qc.drop(self, index=by_list)
-            output_dataframe = qc.groupby_count(self, masked_dataframe, self._axis, self._by_dataframe)
+            output_dataframe = qc.groupby_count(self, masked_dataframe, self._axis, self._by_dataframe, **kwargs)
         else:
-            output_dataframe = qc.groupby_count(self, None, self._axis, self._by_dataframe)
+            output_dataframe = qc.groupby_count(self, None, self._axis, self._by_dataframe, **kwargs)
         return output_dataframe

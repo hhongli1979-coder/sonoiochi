@@ -36,7 +36,7 @@ class GroupbyCount:
     def __init__(self, **kwargs):
         self.axis = kwargs["axis"]
 
-    def __call__(self, df):
+    def __call__(self, df, by):
         return pandas.DataFrame(df.groupby(by).count())
 
 
