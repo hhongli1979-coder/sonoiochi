@@ -28,8 +28,8 @@ space_to_batch_op_info = TBERegOp("SpaceToBatch") \
     .input(0, "x", False, "required", "all") \
     .input(1, "paddings", False, "required", "all") \
     .output(0, "y", False, "required", "all") \
-    .dtype_format(DataType.F16_5HD,DataType.F16_2HD, DataType.F16_5HD) \
-    .dtype_format(DataType.F32_5HD,DataType.F16_2HD, DataType.F32_5HD) \
+    .dtype_format(DataType.F16_5HD,DataType.I16_None, DataType.F16_5HD) \
+    .dtype_format(DataType.F32_5HD,DataType.I32_None, DataType.F32_5HD) \
     .get_op_info()
 
 

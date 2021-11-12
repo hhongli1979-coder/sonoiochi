@@ -32,7 +32,39 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   auto shape_ptr=CheckAndConvertUtils::GetTensorInputShape(prim_name,input_args,0);
+  auto paddings_shape_ptr=CheckAndConvertUtils::GetTensorInputShape(prim_name,input_args,1);
+  std::cout<<"测试C++测能否正常输出";
+  std::cout<<"输入的size为"<<input_args.size();
+  auto paddingValuePtr = input_args[1]->BuildValue();
+  std::vector<std::vector<int64_t>> paddings;
+  auto paddingsShape=paddings_shape_ptr->shape();
+  std::cout<<"padding的shape为"<<paddingsShape<<std::endl;
+  std::cout<<"paddingValuePtr的类型为"<<typeid(paddingValuePtr).name()<<std::endl;
+  auto paddingTensor=paddingValuePtr->cast<tensor::TensorPtr>();
+  if(paddingTensor!=nullptr){
 
+  std::cout<<"padding Tensor的大小"<<SizeToLong(paddingTensor->DataSize())<<std::endl;
+  auto paddingData = reinterpret_cast<int *>(paddingTensor->data_c());
+  std::vector<int64_t> paddings0;
+  std::vector<int64_t> paddings1;
+  std::cout<<"获取padding值的输入为"<<static_cast<int64_t>(*(paddingData));
+  paddings0.push_back(static_cast<int64_t>(*(paddingData)));
+  paddings0.push_back(static_cast<int64_t>(*(paddingData+1)));
+  paddings1.push_back(static_cast<int64_t>(*(paddingData+2)));
+  paddings1.push_back(static_cast<int64_t>(*(paddingData+3)));
+  paddings.push_back(paddings0);
+  paddings.push_back(paddings1);
+//  paddings.push_back({static_cast<int64_t>(*(paddingData)),static_cast<int64_t>(*(paddingData+1))});
+//  paddings.push_back({static_cast<int64_t>(*(paddingData+2)),static_cast<int64_t>(*(paddingData+3))});
+
+  }else{
+  paddings.push_back({4,4});
+  paddings.push_back({6,6});
+  }
+
+
+
+  std::cout<<paddings;
 //  auto input_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack());
   auto input_shape=shape_ptr->shape();
   auto input_min_shape=shape_ptr->min_shape();
@@ -46,11 +78,11 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
 //  }
   const int64_t x_rank = 4;
   (void)CheckAndConvertUtils::CheckInteger("x rank", SizeToLong(input_shape.size()), kEqual, x_rank, prim_name);
-  std::vector<int64_t> output_shape(input_shape.size());
-  std::vector<int64_t> output_min_shape(input_shape.size());
-  std::vector<int64_t> output_max_shape(input_shape.size());
+  ShapeVector output_shape(input_shape.size());
+  ShapeVector output_min_shape(input_shape.size());
+  ShapeVector output_max_shape(input_shape.size());
   auto block_size = GetValue<int64_t>(primitive->GetAttr("block_size"));
-  auto paddings = GetValue<std::vector<std::vector<int64_t>>>(primitive->GetAttr("paddings"));
+//  auto paddings = GetValue<std::vector<std::vector<int64_t>>>(primitive->GetAttr("paddings"));
   const size_t kDimsOffset = 2;
   for (size_t i = 0; i < kDimsOffset; i++) {
      if(input_shape[i+2]==-1){
@@ -109,23 +141,9 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
   return CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());
 }
 }  // namespace
-void SpaceToBatch::set_paddings(const std::vector<std::vector<int64_t>> &paddings) {
-  (void)this->AddAttr(kPaddings, MakeValue<std::vector<std::vector<int64_t>>>(paddings));
-  int64_t h = SizeToLong(paddings.size());
-  int64_t w = SizeToLong(paddings[0].size());
-  std::vector<int64_t> temp_w = {2, 2};
-  CheckAndConvertUtils::Check(kPaddings, {h, w}, kEqual, "paddings_shape(2,2)", temp_w, this->name());
-  for (size_t i = 0; i < LongToSize(h); i++) {
-    for (size_t j = 0; j < LongToSize(w); j++) {
-      (void)CheckAndConvertUtils::CheckInteger(kPadding, paddings[i][j], kGreaterEqual, 0, this->name());
-    }
-  }
-}
 
-std::vector<std::vector<int64_t>> SpaceToBatch::get_paddings() const {
-  auto value_ptr = GetAttr(kPaddings);
-  return GetValue<std::vector<std::vector<int64_t>>>(value_ptr);
-}
+
+
 void SpaceToBatch::set_block_size(const int64_t block_size) {
   (void)this->AddAttr(kBlockSize, MakeValue<int64_t>(block_size));
 }
@@ -134,15 +152,14 @@ int64_t SpaceToBatch::get_block_size() const {
   return GetValue<int64_t>(GetAttr(kBlockSize));
 }
 
-void SpaceToBatch::Init(const int64_t block_size, const std::vector<std::vector<int64_t>> &paddings) {
+void SpaceToBatch::Init(const int64_t block_size) {
 std::cout<<"block_size为"<<block_size<<std::endl;
-  this->set_paddings(paddings);
   this->set_block_size(block_size);
 }
 AbstractBasePtr SpaceToBatchInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                   const std::vector<AbstractBasePtr> &input_args) {
-  return std::make_shared<abstract::AbstractTensor>(InferType(primitive, input_args),
-                                                    InferShape(primitive, input_args));
+  return abstract::MakeAbstract(InferShape(primitive, input_args),
+                                                    InferType(primitive, input_args));
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(SpaceToBatch,prim::kPrimSpaceToBatch,SpaceToBatchInfer,nullptr,true);
 }  // namespace ops
