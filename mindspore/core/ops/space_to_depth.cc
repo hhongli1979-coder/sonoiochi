@@ -60,8 +60,8 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   (void)CheckAndConvertUtils::CheckInteger("width of input shape / block_size", x_shape[2] % block_size, kEqual,
                                              0, prim_name);
     output_shape={x_shape[0],x_shape[1]/block_size,x_shape[2]/block_size,x_shape[3]*block_size*block_size};
-    output_min_shape={x_min_shape[0],x_min_shape[1]/block_size,x_min_shape[2]/block_size,x_min_shape[2]*block_size*block_size};
-    output_max_shape={x_max_shape[0],x_max_shape[1]/block_size,x_max_shape[2]/block_size,x_max_shape[2]*block_size*block_size};
+    output_min_shape={x_min_shape[0],x_min_shape[1]/block_size,x_min_shape[2]/block_size,x_min_shape[3]*block_size*block_size};
+    output_max_shape={x_max_shape[0],x_max_shape[1]/block_size,x_max_shape[2]/block_size,x_max_shape[3]*block_size*block_size};
 
 
   }
