@@ -73,7 +73,7 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
 } // namespace
 AbstractBasePtr AddcdivInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive, 
                            const std::vector<AbstractBasePtr> &input_args) {
-    return abstract::MakeAbstract(InferType(primitive, input_args), InferShape(primitive, input_args)->shape());
+    return abstract::MakeAbstract(InferShape(primitive, input_args), InferType(primitive, input_args));
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(Addcdiv, prim::kPrimAddcdiv, AddcdivInfer, nullptr, true);
 
