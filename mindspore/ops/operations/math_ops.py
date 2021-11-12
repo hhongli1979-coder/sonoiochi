@@ -5539,3 +5539,93 @@ class Trunc(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize Trunc"""
+
+
+class Addcdiv(primitive):
+    """
+    Performs the element-wise division of tensor x1 by tensor x2, multiply the result by the scalar value and add it to input_data.
+
+    .. math::
+        y[i] = input_data[i] + value[i] * (x1[i] / x2[i])
+
+    Inputs:
+        - **input_data**(Tensor) - The tensor to be added.
+        - **x1** (Tensor) - The numerator tensor, with data type float16 and float32.
+        - **x2** (Tensor) - The denominator tensor, with data type float16 and float32.
+        - **value** (Tensor) - The multiplier for tensor x1/x2, with data type float16, float32, int32.
+
+    Outputs:
+        Tensor y, has the same shape and dtype as x1/x2.
+
+    Raises:
+        TypeError: If dtype of `x1` or 'x2' is neither float32 nor float16.
+        TypeError: If dtype of `value` is not one of: float32, float16, int32.
+        TypeError: If dtype of `input_data` is not one of: float32, float16.
+        TypeError: If dtype of `x1`, `x2`, `value`, `input_data`is not tensor.
+        ValueError: If `x1` could not be broadcast to a tensor with shape of `x2`.
+        ValueError: If `value` could not be broadcast to tensors with shapes of `x1/x2`.
+        ValueError: If `input_data` could not be broadcast to tensors with shapes of `value*x1/x2`.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> input_data = Tensor(np.array([1,1,1,1]), mindspore.float32)
+        >>> x1 = Tensor(np.array([1,2,3,4]), mindspore.float32)
+        >>> x2 = Tensor(np.array([4,3,2,1]), mindspore.float32)
+        >>> value = 1
+        >>> addcdiv = ops.Addcdiv()
+        >>> y = addcdiv(input_data, x1, x2, value)
+        >>> print(y)
+        [1.25, 1.6667, 2.5, 5.]
+    """
+
+    @prim_attr_register
+    def __init__(self, input_data):
+        """Initialize Addcdiv """
+        self.init_prim_io_names(inputs=['input_data', 'x1', 'x2', 'value'], outputs=['y'])
+
+
+class Addcmul(primitive):
+    """
+    Performs the element-wise division of tensor x1 by tensor x2, multiply the result by the scalar value and add it to input_data.
+
+    .. math::
+        output[i] = input_data[i] + value[i] * (x1[i] * x2[i])
+
+    Args:
+        input_data(Tensor): The tensor to be added.
+
+    Inputs:
+        - **x1** (Tensor) - The tensor to be multiplied, with data type float16 and float32.
+        - **x2** (Tensor) - The tensor to be multiplied, with data type float16 and float32.
+        - **value** (Tensor) - The multiplier for tensor x1*x2, with data type float16, float32, int32.
+    Outputs:
+        Tensor, has the same shape and dtype as x1*x2.
+
+    Raises:
+        TypeError: If dtype of `x1` or 'x2' is neither float32 nor float16.
+        TypeError: If dtype of `value` is not one of: float32, float16, int32.
+        TypeError: If dtype of `input_data` is not one of: float32, float16.
+        TypeError: If dtype of `x1`, `x2`, `value`, `input_data`is not tensor.
+        ValueError: If `x1` could not be broadcast to a tensor with shape of `x2`.
+        ValueError: If `value` could not be broadcast to tensors with shapes of `x1` * `x2`.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+    >>> input_data = Tensor(np.array([1,1,1,1]), mindspore.float32)
+        >>> x1 = Tensor(np.array([1,2,3,4]), mindspore.float32)
+        >>> x2 = Tensor(np.array([4,3,2,1]), mindspore.float32)
+        >>> value = 1
+        >>> addcmul = ops.Addcmul()
+        >>> y = addcmul(input_data, x1, x2, value)
+        >>> print(y)
+        [4., 6.,6., 4.]
+    """
+
+    @prim_attr_register
+    def __init__(self, input_data):
+        """Initialize Addcmul """
+        self.init_prim_io_names(inputs=['input_data', 'x1', 'x2', 'value'], outputs=['y'])
