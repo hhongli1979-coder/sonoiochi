@@ -134,7 +134,15 @@ class AscendDeviceContext : public DeviceContext {
   void AllocateGraphMemory(const NotNull<KernelGraphPtr> &root_graph) const;
   void AssignInputMemory(const NotNull<KernelGraphPtr> &graph, NotNull<std::set<KernelGraphPtr> *> memo) const;
   void LoadModel(const NotNull<KernelGraphPtr> &root_graph) const;
+  // Insert AtomicClean in execution order
   void UpdateExecOrder(const KernelGraphPtr &graph) const;
+
+  // LaunchGraph interface
+  bool ExecuteGraph(const KernelGraphPtr &graph) const;
+
+  void AssignOutputNopNodeDeviceAddress(const KernelGraphPtr &graph) const;
+  bool LaunchAtomicClean(const CNodePtr &node, const std::vector<AddressPtr> &workspace,
+                         const std::vector<AddressPtr> &outputs) const;
 
   // Kernel Runtime  --- only for task sink
   AscendKernelRuntime *runtime_instance_{nullptr};
@@ -143,8 +151,6 @@ class AscendDeviceContext : public DeviceContext {
   uint32_t rank_id_{0};
   bool initialized_{false};
 
-  // LaunchGraph interface
-  bool ExecuteGraph(const KernelGraphPtr &graph) const;
   // The ExecuteGraph is not thread safety specifically, it is not recommended that multiple threads access the same
   // func at the same time, so need the launch mutex when multiple threads launch the graph.
   mutable std::mutex launch_mutex_;
@@ -153,10 +159,7 @@ class AscendDeviceContext : public DeviceContext {
   mutable std::set<KernelGraphPtr> memo_;
   // Using node to get it's atomics
   mutable std::map<CNodePtr, std::vector<CNodePtr>> node_atomics_;
-  void AssignOutputNopNodeDeviceAddress(const KernelGraphPtr &graph) const;
-  bool LaunchAtomicClean(const CNodePtr &node, const std::vector<AddressPtr> &workspace,
-                         const std::vector<AddressPtr> &outputs) const;
-  void *compute_stream_;
+  void *compute_stream_{nullptr};
 };
 }  // namespace ascend
 }  // namespace device

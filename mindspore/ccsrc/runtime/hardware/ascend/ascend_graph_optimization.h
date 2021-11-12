@@ -31,6 +31,7 @@
 namespace mindspore {
 namespace device {
 namespace ascend {
+using KernelGraph = mindspore::session::KernelGraph;
 class AscendGraphOptimization {
  public:
   static AscendGraphOptimization &GetInstance() {
@@ -62,6 +63,15 @@ class AscendGraphOptimization {
   void HardWareOptimization(const KernelGraphPtr &graph);
   void HandleControlFlow(const NotNull<KernelGraphPtr> graph);
   void RootGraphExecutorValidate(NotNull<KernelGraphPtr> graph);
+
+  // Set memory reuse execution order
+  void InitMemReuseExecOrder(KernelGraph *kernel_graph);
+  CNodePtr GetNextLabelSet(const std::vector<CNodePtr> &kernel_nodes, uint32_t index);
+  std::vector<CNodePtr> HandleRecursiveCall(const std::vector<CNodePtr> &kernel_cnodes, const uint32_t &back_label,
+                                            uint32_t *index, std::vector<CNodePtr> *back);
+  void UnfoldRecursiveExecOrder(KernelGraph *kernel_graph);
+  void GetSubGraphExecOrder(const KernelGraph *kernel_graph, uint32_t index, const CNodePtr &back_node,
+                            std::vector<CNodePtr> *mem_reuse_order);
 
   // Number of operators whose precision changes after select kernel
   size_t raise_precision_count_{0};
