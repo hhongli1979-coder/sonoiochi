@@ -16,8 +16,51 @@
 
 from ..._checkparam import Validator, Rel
 from ...common import dtype as mstype
-from ..primitive import PrimitiveWithInfer, prim_attr_register
+from ..primitive import PrimitiveWithInfer,Primitive, prim_attr_register
 from .._utils import get_broadcast_shape
+
+class NonDeterministicInts(Primitive):
+    r"""
+    Generates  generates some integers that match the given type .
+
+    Returns the tensor with the given shape, the random numbers in it drawn from the data range
+    that a given type can represent.
+
+    Args:
+        dtype (mindspore.dtype): The type of output. Its value must be one of mindspore.int32 or mindspore.int64. Default: mindspore.int64.
+
+    Inputs:
+        - **shape** (tuple) - The shape of random tensor to be generated. Only constant value is allowed.
+
+    Outputs:
+        Tensor. The shape is devided by the input `shape`. The dtype is spcified by dtype.
+
+    Raises:
+        TypeError: If `shape` is not a tuple.
+        TypeError: If `dtype` is not allowed.
+        ValueError: If `shape` is not greater than zero.
+        ValueError: If `shape` has less than 2 elements.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> shape = (2, 2)
+        >>> ndints = ops.NonDeterministicInts(dtype=mstype.int32)
+        >>> output = ndints(shape)
+        >>> print(output)
+        [[13031056   -141954883 ]
+         [ 140364228  290834494 ]]
+    """
+
+    @prim_attr_register
+    def __init__(self, dtype=mstype.int64):
+        """Initialize NonDeterministicInts"""
+        self.dtype = dtype
+        valid_values = (mstype.int32, mstype.int64)
+        Validator.check_type_name("dtype", dtype, valid_values, self.name)
+        self.init_prim_io_names(inputs=["shape"], outputs=["output"])
+        self.add_prim_attr("_random_effect", True)
 
 
 class StandardNormal(PrimitiveWithInfer):

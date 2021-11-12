@@ -745,7 +745,7 @@ inline const PrimitivePtr kPrimDynamicBroadcastGradientArgs =
 
 // Random
 inline const PrimitivePtr kPrimStandardNormal = std::make_shared<Primitive>("StandardNormal");
-
+inline const PrimitivePtr kPrimNonDeterministicInts = std::make_shared<Primitive>("NonDeterministicInts");
 class DoSignaturePrimitive : public Primitive {
  public:
   explicit DoSignaturePrimitive(const std::string &name, const ValuePtr &function)
