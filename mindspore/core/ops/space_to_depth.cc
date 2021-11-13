@@ -43,15 +43,19 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   if (data_format != Format::NHWC) {
     MS_LOG(EXCEPTION) << "The input tensor's DATA_FORMAT " << prim_name << " should be NHWC";
   }
+  const int64_t batchIndex=0;
+  const int64_t widthIndex=1;
+  const int64_t heightIndex=2;
+  const int64_t channelIndex=3;
   (void)CheckAndConvertUtils::CheckInteger("The input tensor's height divided by `block_size` ",
-                                           x_shape[1] % block_size, kEqual, 0, prim_name);
-  (void)CheckAndConvertUtils::CheckInteger("The input tensor's width divided by `block_size` ", x_shape[2] % block_size,
+                                           x_shape[widthIndex] % block_size, kEqual, 0, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("The input tensor's width divided by `block_size` ", x_shape[heightIndex] % block_size,
                                            kEqual, 0, prim_name);
-  output_shape = {x_shape[0], x_shape[1] / block_size, x_shape[2] / block_size, x_shape[3] * block_size * block_size};
-  output_min_shape = {x_min_shape[0], x_min_shape[1] / block_size, x_min_shape[2] / block_size,
-                      x_min_shape[3] * block_size * block_size};
-  output_max_shape = {x_max_shape[0], x_max_shape[1] / block_size, x_max_shape[2] / block_size,
-                      x_max_shape[3] * block_size * block_size};
+  output_shape = {x_shape[batchIndex], x_shape[widthIndex] / block_size, x_shape[heightIndex] / block_size, x_shape[channelIndex] * block_size * block_size};
+  output_min_shape = {x_min_shape[batchIndex], x_min_shape[widthIndex] / block_size, x_min_shape[heightIndex] / block_size,
+                      x_min_shape[channelIndex] * block_size * block_size};
+  output_max_shape = {x_max_shape[batchIndex], x_max_shape[widthIndex] / block_size, x_max_shape[heightIndex] / block_size,
+                      x_max_shape[channelIndex] * block_size * block_size};
 
   return std::make_shared<abstract::Shape>(output_shape, output_min_shape, output_max_shape);
 }
