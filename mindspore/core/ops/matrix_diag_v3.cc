@@ -34,8 +34,6 @@ abstract::ShapePtr MatrixDiagV3InferShape(const PrimitivePtr &primitive, const s
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name=primitive->name();
 
-  const int64_t com_num1 = -1;
-  const int64_t com_num2 = 0;
   const int64_t com_num3 = 1;
 
   //get k val
@@ -104,7 +102,7 @@ TypePtr MatrixDiagV3InferType(const PrimitivePtr &prim, const std::vector<Abstra
   MS_EXCEPTION_IF_NULL(prim);
   auto prim_name=prim->name();
 
-  auto align_value_ptr = primitive->GetAttr(kAlign);
+  auto align_value_ptr = prim->GetAttr(kAlign);
   MS_EXCEPTION_IF_NULL(align_value_ptr);
   if (!align_value_ptr->isa<StringImm>()) {
     MS_LOG(EXCEPTION) << "Allign should be String.";
