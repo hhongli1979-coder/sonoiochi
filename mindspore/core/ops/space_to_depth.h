@@ -37,7 +37,7 @@ class MS_CORE_API SpaceToDepth : public PrimitiveC {
   ~SpaceToDepth() = default;
   MS_DECLARE_PARENT(SpaceToDepth, PrimitiveC);
   /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.SpaceToDepth for the inputs.
-  void Init(const int64_t block_size, const Format &format = NCHW);
+  void Init(const int64_t block_size, const Format &format = Format::NCHW);
   /// \brief Set block_size.
   void set_block_size(const int64_t block_size);
   /// \brief Get block_size.
