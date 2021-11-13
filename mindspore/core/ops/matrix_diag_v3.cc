@@ -102,12 +102,6 @@ TypePtr MatrixDiagV3InferType(const PrimitivePtr &prim, const std::vector<Abstra
   MS_EXCEPTION_IF_NULL(prim);
   auto prim_name=prim->name();
 
-  auto align_value_ptr = prim->GetAttr(kAlign);
-  MS_EXCEPTION_IF_NULL(align_value_ptr);
-  if (!align_value_ptr->isa<StringImm>()) {
-    MS_LOG(EXCEPTION) << "Allign should be String.";
-  }
-
   auto x=CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
   CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 1);
   CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 2);
