@@ -90,12 +90,19 @@ class TopCellInfo {
   FuncGraphPtr df_builder() const { return df_builder_; }
   FuncGraphPtr fg() const { return fg_; }
   void set_fg(const FuncGraphPtr &fg) { fg_ = fg; }
+  size_t ms_backend_op_index() const { return ms_backend_op_index_; }
+  void set_ms_backend_op_index(int64_t ms_backend_op_index) { ms_backend_op_index_ = ms_backend_op_index; }
+  void IncreaseMsBackendOpIndex() { ++ms_backend_op_index_; }
   size_t op_num() const { return op_num_; }
   void set_op_num(size_t op_num) { op_num_ = op_num; }
+  void IncreaseOpNum() { ++op_num_; }
   const std::string &cell_id() const { return cell_id_; }
   const std::string &already_run_cell_id() const { return already_run_cell_id_; }
   const std::string &input_args_id() const { return input_args_id_; }
   void set_input_args_id(const std::string &input_args_id) { input_args_id_ = input_args_id; }
+  bool top_cell_cache_hit() const { return top_cell_cache_hit_; }
+  void set_top_cell_cache_hit(bool top_cell_cache_hit) { top_cell_cache_hit_ = top_cell_cache_hit; }
+  std::vector<std::string> &op_graph_info_cache() { return op_graph_info_cache_; }
   std::string &all_op_info() { return all_op_info_; }
   const std::string &grad_operation() const { return grad_operation_; }
   void set_grad_operation(const std::string &grad_operation) { grad_operation_ = grad_operation; }
@@ -126,7 +133,9 @@ class TopCellInfo {
   bool is_init_kpynative_{false};
   bool forward_already_run_{false};
   bool need_compile_graph_{false};
+  bool top_cell_cache_hit_{false};
   size_t op_num_{0};
+  size_t ms_backend_op_index_{0};
   size_t grad_order_{0};
   pipeline::ResourcePtr resource_{nullptr};
   FuncGraphPtr fg_{nullptr};
@@ -137,6 +146,7 @@ class TopCellInfo {
   std::string input_args_id_;
   std::string all_op_info_;
   std::string grad_operation_;
+  std::vector<std::string> op_graph_info_cache_;
   OrderedMap<FuncGraphPtr, GraphInfoPtr> graph_info_map_;
   std::unordered_set<std::string> sub_cell_list_;
   OpInfoWithTensorId op_info_with_tensor_id_;
@@ -238,7 +248,7 @@ class GradExecutor {
   void HandleInputArgsForTopCell(const py::args &args, bool is_bprop_top);
   void InitResourceAndDfBuilder(const std::string &cell_id, const py::args &args);
   void MakeNewTopGraph(const string &cell_id, const py::args &args, bool is_topest);
-  void UpdateTopCellInfo(bool forward_already_run, bool need_compile_graph, bool vm_compiled);
+  void UpdateTopCellInfo(bool forward_already_run, bool need_compile_graph, bool vm_compiled, bool top_cell_cache_hit);
   // Manage resource when run grad process.
   bool IsBpropGraph(const std::string &cell_id);
   bool IsCellObjIdEq(const std::string &l_cell_id, const std::string &r_cell_id) const;
