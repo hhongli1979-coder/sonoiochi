@@ -157,3 +157,18 @@ def get_bprop_extract_volume_patches(self):
         return (dx,)
 
     return bprop
+
+
+@bprop_getters.register(P.MatrixDiagV3)
+def get_bprop_matrix_diag_v3(self):
+    """Generate bprop for MatrixDiagV3"""
+    matrix_diag_part_v3 = P.MatrixDiagPartV3
+
+    def bprop(x, k, num_rows, num_cols, padding_value, align, out, dout):
+
+        return matrix_diag_part_v3(
+            x=dout, k=k, padding_value=0, align=align), \
+            zeros_like(k), zeros_like(num_rows), zeros_like(num_cols), zeros_like(padding_value)
+
+    return bprop
+

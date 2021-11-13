@@ -95,6 +95,9 @@ constexpr auto kDiagPart = "DiagPart";
 constexpr auto kDynamicBroadcastGradientArgs = "DynamicBroadcastGradientArgs";
 constexpr auto kTranspose = "Transpose";
 constexpr auto kSplitV = "SplitV";
+constexpr auto kMatrixDiagV3 = "MatrixDiagV3";
+constexpr auto kMatrixDiagPartV3 = "MatrixDiagPartV3";
+constexpr auto kMatrixSetDiagV3 = "MatrixSetDiagV3";
 
 // NN
 constexpr auto kCTCLoss = "CTCLoss";
@@ -170,6 +173,9 @@ inline const PrimitivePtr kPrimStackPush = std::make_shared<Primitive>("StackPus
 inline const PrimitivePtr kPrimStackPop = std::make_shared<Primitive>("StackPop");
 
 // Arrays
+inline const PrimitivePtr kPrimMatrixDiagV3 = std::make_shared<Primitive>("MatrixDiagV3");
+inline const PrimitivePtr kPrimMatrixDiagPartV3 = std::make_shared<Primitive>("MatrixDiagPartV3");
+inline const PrimitivePtr kPrimMatrixSetDiagV3 = std::make_shared<Primitive>("MatrixSetDiagV3");
 inline const PrimitivePtr kPrimBroadcastTo = std::make_shared<Primitive>("BroadcastTo");
 inline const PrimitivePtr kPrimScalarToArray = std::make_shared<Primitive>("scalar_to_array");
 inline const PrimitivePtr kPrimTopK = std::make_shared<Primitive>("TopK");
