@@ -5021,14 +5021,12 @@ class SpaceToDepth(Primitive):
     """
 
     @prim_attr_register
-    def __init__(self, block_size,data_format="NHWC"):
+    def __init__(self, block_size, data_format="NHWC"):
         """Initialize SpaceToDepth"""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
         validator.check_value_type('block_size', block_size, [int], self.name)
         validator.check('block_size', block_size, '', 2, Rel.GE)
         self.block_size = block_size
-
-
 
 
 class DepthToSpace(PrimitiveWithInfer):
