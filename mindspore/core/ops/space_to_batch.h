@@ -30,7 +30,7 @@ namespace ops {
 constexpr auto kNameSpaceToBatch = "SpaceToBatch";
 class MS_CORE_API SpaceToBatch : public PrimitiveC {
  public:
-  SpaceToBatch() : PrimitiveC(kNameSpaceToBatch) {InitIOName({"x"}, {"y"});}
+  SpaceToBatch() : PrimitiveC(kNameSpaceToBatch) {InitIOName({"x","paddings"}, {"y"});}
   ~SpaceToBatch() = default;
   MS_DECLARE_PARENT(SpaceToBatch, PrimitiveC);
   void Init(const int64_t block_size);
