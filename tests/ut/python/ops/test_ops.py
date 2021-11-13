@@ -1048,6 +1048,14 @@ class ApplyKerasMomentumNet(nn.Cell):
         out = self.apply_keras_momentum(self.var, self.accum, lr, grad, momentum)
         return out
 
+        
+class ExpNet(nn.Cell):
+    def __init__(self):
+        super(ExpNet, self).__init__()
+        self.exp = P.Exp()
+    def construct(self, x):
+        return self.exp(x)
+
 test_case_math_ops = [
     ('Ger', {
         'block': P.Ger(),

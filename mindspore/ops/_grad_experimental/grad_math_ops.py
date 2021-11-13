@@ -80,6 +80,16 @@ def get_bprop_index_lerp(self):
 
     return bprop
 
+@bprop_getters.register(P.Exp)
+def get_bprop_exp(self):
+    """Grad definition for `Exp` operation."""
+    input_grad = G.ExpGrad()
+
+    def bprop(input_x, out, dout):
+        dx = input_grad(input_x, dout)
+        return (dx,)
+
+    return bprop
 
 @bprop_getters.register(P.Erfinv)
 def get_bprop_erfinv(self):
