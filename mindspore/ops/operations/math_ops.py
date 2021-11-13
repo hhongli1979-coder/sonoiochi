@@ -5278,6 +5278,49 @@ class MatrixInverse(PrimitiveWithInfer):
         return x_shape
 
 
+class MatrixSolve(Primitive):
+    """
+    Solves systems of linear equations.
+
+    Args:
+        adjoint (bool) : An optional bool. Default: False.
+
+    Inputs:
+        - **matrix** (Tensor) - A matrix to be calculated. A Tensor of input. Shape is [..., M, M].
+          the Matrix must be square.
+          matrix.types: float, double, complex64, complex128.
+        - **rhs** (Tensor) - The input rhs must have the same type as matrix.
+          types: float, double, complex64, complex128.
+
+    Outputs:
+        Tensor, has the same type and shape as input `x`.
+
+    Raises:
+        TypeError: If `adjoint` is not a bool.
+        TypeError: If dtype of `matrix` and `rhs` is not float, double, complex64, complex128.
+        ValueError: If the input `matrix` is not square matrix.
+        ValueError: If the Input `matrix` and `rhs` are incompatible.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> matrix = Tensor(np.array([[1.0  , 4.0],
+        ...                       [2.0 , 7.0]]), mindspore.float32)
+        >>> rhs = Tensor(np.array([[1.0]  , [3.0]]), mindspore.float32)
+        >>> matrix_solve = ops.MatrixSolve()
+        >>> output = matrix_solve(matrix, rhs, adjoint = False)
+        >>> print(output)
+        [[5.0], [-1.0]]
+    """
+
+    @prim_attr_register
+    def __init__(self, adjoint=False):
+        """Initialize MatrixSolve"""
+        validator.check_value_type('adjoint', adjoint, [bool], self.name)
+        self.init_prim_io_names(inputs=['matrix', 'rhs'], outputs=['output'])
+
+
 class IndexAdd(Primitive):
     """
     Adds tensor y to specified axis and indices of tensor x. The axis should be in the range from 0 to len(x.dim) - 1,
