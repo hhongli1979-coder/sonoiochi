@@ -107,7 +107,9 @@ void AscendGraphOptimization::OptimizeExecutionOrder(const KernelGraphPtr &graph
   }
 #endif
 
-  opt::HideNopNode(graph.get());
+  if (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
+    opt::HideNopNode(graph.get());
+  }
 
   auto execution_order = graph->execution_order();
   AnfAlgo::ReorderExecList(NOT_NULL(&execution_order));

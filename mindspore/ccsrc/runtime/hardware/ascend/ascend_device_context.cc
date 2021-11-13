@@ -279,6 +279,12 @@ void AscendDeviceContext::Initialize() {
   MS_LOG(INFO) << "Status record: Initialize success.";
 }
 
+bool AscendDeviceContext::IsGraphMode() {
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  return context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode;
+}
+
 void AscendDeviceContext::Destroy() {
   MS_LOG(INFO) << "Status record: Enter Destroy...";
   if (!initialized_) {
@@ -297,7 +303,7 @@ void AscendDeviceContext::Destroy() {
 
 std::vector<GraphSegmentPtr> AscendDeviceContext::PartitionGraph(
   const FuncGraphPtr &func_graph, const std::vector<GraphSegmentPtr> &default_partition_segments) {
-  return std::vector<GraphSegmentPtr>();
+  return IsGraphMode() ? std::vector<GraphSegmentPtr>() : default_partition_segments;
 }
 
 void AscendDeviceContext::UnifyMindIR(const KernelGraphPtr &graph) const {
@@ -521,8 +527,8 @@ bool AscendDeviceContext::SyncStream(size_t stream_id) const {
   MS_EXCEPTION_IF_NULL(runtime_instance_);
   return runtime_instance_->SyncStream();
 }
-bool AscendDeviceContext::IsExecutingSink(const KernelGraphPtr &graph) const { return true; }
-bool AscendDeviceContext::IsLoopCountSink(const KernelGraphPtr &graph) const { return true; }
+bool AscendDeviceContext::IsExecutingSink(const KernelGraphPtr &graph) const { return IsGraphMode(); }
+bool AscendDeviceContext::IsLoopCountSink(const KernelGraphPtr &graph) const { return IsGraphMode(); }
 
 // kernel by kernel mode interface
 void AscendDeviceContext::OptimizeSingleOpGraph(const KernelGraphPtr &graph) const {
