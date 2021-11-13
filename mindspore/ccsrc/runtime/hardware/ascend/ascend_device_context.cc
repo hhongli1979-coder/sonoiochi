@@ -568,19 +568,23 @@ bool AscendDeviceContext::LaunchKernel(const CNodePtr &kernel, const vector<Addr
   MS_EXCEPTION_IF_NULL(kernel_mod);
 
   std::vector<AddressPtr> real_inputs;
-  auto input_num = AnfAlgo::GetInputTensorNum(kernel);
-  if (input_num != inputs.size()) {
-    MS_LOG(ERROR) << "Input num is " << input_num << " but input address num is " << inputs.size();
-    return false;
-  }
-
-  for (size_t i = 0; i < input_num; ++i) {
-    auto real_index = AnfAlgo::GetRealInputIndex(kernel, i);
-    if (real_index >= input_num) {
-      MS_LOG(ERROR) << "Total input num is " << input_num << " but get real_index " << real_index;
+  if (AnfAlgo::GetCNodeName(kernel) != kAtomicAddrCleanOpName) {
+    auto input_num = AnfAlgo::GetInputTensorNum(kernel);
+    if (input_num != inputs.size()) {
+      MS_LOG(ERROR) << "Input num is " << input_num << " but input address num is " << inputs.size();
       return false;
     }
-    real_inputs.push_back(inputs[real_index]);
+
+    for (size_t i = 0; i < input_num; ++i) {
+      auto real_index = AnfAlgo::GetRealInputIndex(kernel, i);
+      if (real_index >= input_num) {
+        MS_LOG(ERROR) << "Total input num is " << input_num << " but get real_index " << real_index;
+        return false;
+      }
+      real_inputs.push_back(inputs[real_index]);
+    }
+  } else {
+    real_inputs = inputs;
   }
 
   std::lock_guard<std::mutex> locker(launch_mutex_);
