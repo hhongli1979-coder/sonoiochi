@@ -24,8 +24,7 @@ import numbers
 from collections import Counter
 
 import numpy as np
-
-from mindspore import log as logger
+from mindspore import log as logger, string
 from mindspore.common.initializer import Zero
 from .. import signature as sig
 from .._utils import get_broadcast_shape
@@ -1237,79 +1236,7 @@ class Size(PrimitiveWithInfer):
         return out
 
 class MatrixDiagV3(Primitive):
-    """
-        Reduces a dimension of a tensor by summing all elements in the dimension, by Default. And also can reduces
-        a dimension of `x` along the axis. Determine whether the dimensions of the output and input are the same by
-        controlling `keep_dims`.
 
-        Args:
-            keep_dims (bool): If true, keep these reduced dimensions and the length is 1.
-                              If false, don't keep these dimensions. Default: False.
-
-        Inputs:
-             - **x** (Tensor[Number]) - The input tensor. The dtype of the tensor to be reduced is number.
-               :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
-             - **axis** (Union[int, tuple(int), list(int)]) - The dimensions to reduce. Default: (), reduce all dimensions.
-               Only constant value is allowed. Must be in the range [-rank(`x`), rank(`x`)).
-
-        Outputs:
-            Tensor, has the same dtype as the `x`.
-
-            - If axis is (), and keep_dims is False,
-              the output is a 0-D tensor representing the sum of all elements in the input tensor.
-            - If axis is int, set as 2, and keep_dims is False,
-              the shape of output is :math:`(x_1, x_3, ..., x_R)`.
-            - If axis is tuple(int), set as (2, 3), and keep_dims is False,
-              the shape of output is :math:`(x_1, x_4, ..., x_R)`.
-
-        Raises:
-            TypeError: If `keep_dims` is not a bool.
-            TypeError: If `x` is not a Tensor.
-            ValueError: If `axis` is None.
-
-        Supported Platforms:
-            ``Ascend`` ``GPU`` ``CPU``
-
-        Examples:
-            >>> x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
-            >>> op = ops.ReduceSum(keep_dims=True)
-            >>> output = op(x, 1)
-            >>> output.shape
-            (3, 1, 5, 6)
-            >>> # case 1: Reduces a dimension by averaging all elements in the dimension.
-            >>> x = Tensor(np.array([[[1, 1, 1, 1, 1, 1], [2, 2, 2, 2, 2, 2], [3, 3, 3, 3, 3, 3]],
-            ...                      [[4, 4, 4, 4, 4, 4], [5, 5, 5, 5, 5, 5], [6, 6, 6, 6, 6, 6]],
-            ...                      [[7, 7, 7, 7, 7, 7], [8, 8, 8, 8, 8, 8], [9, 9, 9, 9, 9, 9]]]), mindspore.float32)
-            >>> output = op(x)
-            >>> print(output)
-            [[[270.]]]
-            >>> print(output.shape)
-            (1, 1, 1)
-            >>> # case 2: Reduces a dimension along axis 0.
-            >>> output = op(x, 0)
-            >>> print(output)
-            [[[12. 12. 12. 12. 12. 12.]
-              [15. 15. 15. 15. 15. 15.]
-              [18. 18. 18. 18. 18. 18.]]]
-            >>> # case 3: Reduces a dimension along axis 1.
-            >>> output = op(x, 1)
-            >>> print(output)
-            [[[ 6.  6.  6.  6.  6.  6.]]
-             [[15. 15. 15. 15. 15. 15.]]
-             [[24. 24. 24. 24. 24. 24.]]]
-            >>> # case 4: Reduces a dimension along axis 2.
-            >>> output = op(x, 2)
-            >>> print(output)
-            [[[ 6.]
-              [12.]
-              [18.]]
-             [[24.]
-              [30.]
-              [36.]]
-             [[42.]
-              [48.]
-              [54.]]]
-        """
 
     __mindspore_signature__ = (
         sig.make_sig('x',  dtype=sig.sig_dtype.T),
@@ -1328,79 +1255,7 @@ class MatrixDiagV3(Primitive):
 
 
 class MatrixDiagPartV3(Primitive):
-    """
-        Reduces a dimension of a tensor by summing all elements in the dimension, by Default. And also can reduces
-        a dimension of `x` along the axis. Determine whether the dimensions of the output and input are the same by
-        controlling `keep_dims`.
 
-        Args:
-            keep_dims (bool): If true, keep these reduced dimensions and the length is 1.
-                              If false, don't keep these dimensions. Default: False.
-
-        Inputs:
-             - **x** (Tensor[Number]) - The input tensor. The dtype of the tensor to be reduced is number.
-               :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
-             - **axis** (Union[int, tuple(int), list(int)]) - The dimensions to reduce. Default: (), reduce all dimensions.
-               Only constant value is allowed. Must be in the range [-rank(`x`), rank(`x`)).
-
-        Outputs:
-            Tensor, has the same dtype as the `x`.
-
-            - If axis is (), and keep_dims is False,
-              the output is a 0-D tensor representing the sum of all elements in the input tensor.
-            - If axis is int, set as 2, and keep_dims is False,
-              the shape of output is :math:`(x_1, x_3, ..., x_R)`.
-            - If axis is tuple(int), set as (2, 3), and keep_dims is False,
-              the shape of output is :math:`(x_1, x_4, ..., x_R)`.
-
-        Raises:
-            TypeError: If `keep_dims` is not a bool.
-            TypeError: If `x` is not a Tensor.
-            ValueError: If `axis` is None.
-
-        Supported Platforms:
-            ``Ascend`` ``GPU`` ``CPU``
-
-        Examples:
-            >>> x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
-            >>> op = ops.ReduceSum(keep_dims=True)
-            >>> output = op(x, 1)
-            >>> output.shape
-            (3, 1, 5, 6)
-            >>> # case 1: Reduces a dimension by averaging all elements in the dimension.
-            >>> x = Tensor(np.array([[[1, 1, 1, 1, 1, 1], [2, 2, 2, 2, 2, 2], [3, 3, 3, 3, 3, 3]],
-            ...                      [[4, 4, 4, 4, 4, 4], [5, 5, 5, 5, 5, 5], [6, 6, 6, 6, 6, 6]],
-            ...                      [[7, 7, 7, 7, 7, 7], [8, 8, 8, 8, 8, 8], [9, 9, 9, 9, 9, 9]]]), mindspore.float32)
-            >>> output = op(x)
-            >>> print(output)
-            [[[270.]]]
-            >>> print(output.shape)
-            (1, 1, 1)
-            >>> # case 2: Reduces a dimension along axis 0.
-            >>> output = op(x, 0)
-            >>> print(output)
-            [[[12. 12. 12. 12. 12. 12.]
-              [15. 15. 15. 15. 15. 15.]
-              [18. 18. 18. 18. 18. 18.]]]
-            >>> # case 3: Reduces a dimension along axis 1.
-            >>> output = op(x, 1)
-            >>> print(output)
-            [[[ 6.  6.  6.  6.  6.  6.]]
-             [[15. 15. 15. 15. 15. 15.]]
-             [[24. 24. 24. 24. 24. 24.]]]
-            >>> # case 4: Reduces a dimension along axis 2.
-            >>> output = op(x, 2)
-            >>> print(output)
-            [[[ 6.]
-              [12.]
-              [18.]]
-             [[24.]
-              [30.]
-              [36.]]
-             [[42.]
-              [48.]
-              [54.]]]
-        """
 
     __mindspore_signature__ = (
         sig.make_sig('x',  dtype=sig.sig_dtype.T),
@@ -1415,79 +1270,7 @@ class MatrixDiagPartV3(Primitive):
         self.init_prim_io_names(inputs=['x', 'k','padding_value'], outputs=['y'])
 
 class MatrixSetDiagV3(Primitive):
-    """
-        Reduces a dimension of a tensor by summing all elements in the dimension, by Default. And also can reduces
-        a dimension of `x` along the axis. Determine whether the dimensions of the output and input are the same by
-        controlling `keep_dims`.
 
-        Args:
-            keep_dims (bool): If true, keep these reduced dimensions and the length is 1.
-                              If false, don't keep these dimensions. Default: False.
-
-        Inputs:
-             - **x** (Tensor[Number]) - The input tensor. The dtype of the tensor to be reduced is number.
-               :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
-             - **axis** (Union[int, tuple(int), list(int)]) - The dimensions to reduce. Default: (), reduce all dimensions.
-               Only constant value is allowed. Must be in the range [-rank(`x`), rank(`x`)).
-
-        Outputs:
-            Tensor, has the same dtype as the `x`.
-
-            - If axis is (), and keep_dims is False,
-              the output is a 0-D tensor representing the sum of all elements in the input tensor.
-            - If axis is int, set as 2, and keep_dims is False,
-              the shape of output is :math:`(x_1, x_3, ..., x_R)`.
-            - If axis is tuple(int), set as (2, 3), and keep_dims is False,
-              the shape of output is :math:`(x_1, x_4, ..., x_R)`.
-
-        Raises:
-            TypeError: If `keep_dims` is not a bool.
-            TypeError: If `x` is not a Tensor.
-            ValueError: If `axis` is None.
-
-        Supported Platforms:
-            ``Ascend`` ``GPU`` ``CPU``
-
-        Examples:
-            >>> x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
-            >>> op = ops.ReduceSum(keep_dims=True)
-            >>> output = op(x, 1)
-            >>> output.shape
-            (3, 1, 5, 6)
-            >>> # case 1: Reduces a dimension by averaging all elements in the dimension.
-            >>> x = Tensor(np.array([[[1, 1, 1, 1, 1, 1], [2, 2, 2, 2, 2, 2], [3, 3, 3, 3, 3, 3]],
-            ...                      [[4, 4, 4, 4, 4, 4], [5, 5, 5, 5, 5, 5], [6, 6, 6, 6, 6, 6]],
-            ...                      [[7, 7, 7, 7, 7, 7], [8, 8, 8, 8, 8, 8], [9, 9, 9, 9, 9, 9]]]), mindspore.float32)
-            >>> output = op(x)
-            >>> print(output)
-            [[[270.]]]
-            >>> print(output.shape)
-            (1, 1, 1)
-            >>> # case 2: Reduces a dimension along axis 0.
-            >>> output = op(x, 0)
-            >>> print(output)
-            [[[12. 12. 12. 12. 12. 12.]
-              [15. 15. 15. 15. 15. 15.]
-              [18. 18. 18. 18. 18. 18.]]]
-            >>> # case 3: Reduces a dimension along axis 1.
-            >>> output = op(x, 1)
-            >>> print(output)
-            [[[ 6.  6.  6.  6.  6.  6.]]
-             [[15. 15. 15. 15. 15. 15.]]
-             [[24. 24. 24. 24. 24. 24.]]]
-            >>> # case 4: Reduces a dimension along axis 2.
-            >>> output = op(x, 2)
-            >>> print(output)
-            [[[ 6.]
-              [12.]
-              [18.]]
-             [[24.]
-              [30.]
-              [36.]]
-             [[42.]
-              [48.]
-              [54.]]]
-        """
 
     __mindspore_signature__ = (
         sig.make_sig('x', dtype=sig.sig_dtype.T),
