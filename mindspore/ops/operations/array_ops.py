@@ -1236,7 +1236,7 @@ class Size(PrimitiveWithInfer):
         return out
 
 class MatrixDiagV3(Primitive):
-    """
+    r"""
     Returns a batched diagonal tensor with given batched diagonal values.
 
     Note:
@@ -1315,7 +1315,7 @@ class MatrixDiagV3(Primitive):
 
 
 class MatrixDiagPartV3(Primitive):
-    """
+    r"""
         Returns the batched diagonal part of a batched tensor.
 
         Note:
@@ -1386,7 +1386,7 @@ class MatrixDiagPartV3(Primitive):
         self.init_prim_io_names(inputs=['x', 'k','padding_value'], outputs=['y'])
 
 class MatrixSetDiagV3(Primitive):
-    """
+    r"""
         Returns a batched matrix tensor with new batched diagonal values.
 
         .. warning::
