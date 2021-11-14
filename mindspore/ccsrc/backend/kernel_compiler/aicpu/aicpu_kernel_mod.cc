@@ -16,21 +16,22 @@
 
 #include "backend/kernel_compiler/aicpu/aicpu_kernel_mod.h"
 
-#include <memory>
-#include <vector>
-#include <string>
 #include <algorithm>
+#include <memory>
+#include <string>
+#include <vector>
 
+#include "backend/kernel_compiler/aicpu/aicpu_util.h"
+#include "runtime/device/ascend/executor/ai_cpu_dynamic_kernel.h"
+#include "runtime/device/ascend/executor/host_dynamic_kernel.h"
+#include "runtime/device/kernel_runtime.h"
 #include "runtime/mem.h"
 #include "runtime/rt.h"
 #include "utils/convert_utils.h"
-#include "backend/kernel_compiler/aicpu/aicpu_util.h"
 #include "utils/ms_context.h"
-#include "runtime/device/ascend/executor/ai_cpu_dynamic_kernel.h"
-#include "runtime/device/kernel_runtime.h"
-#include "runtime/device/ascend/executor/host_dynamic_kernel.h"
 
-using AicpuTaskInfoPtr = std::shared_ptr<mindspore::ge::model_runner::AicpuTaskInfo>;
+using AicpuTaskInfoPtr =
+    std::shared_ptr<mindspore::ge::model_runner::AicpuTaskInfo>;
 using AicpuDynamicKernel = mindspore::device::ascend::AiCpuDynamicKernel;
 using HostDynamicKernel = mindspore::device::ascend::HostDynamicKernel;
 
@@ -52,32 +53,57 @@ AicpuOpKernelMod::~AicpuOpKernelMod() {
   ext_info_.clear();
 }
 
-void AicpuOpKernelMod::SetInputSizeList(const std::vector<size_t> &size_list) { input_size_list_ = size_list; }
-const std::vector<size_t> &AicpuOpKernelMod::GetInputSizeList() const { return input_size_list_; }
-void AicpuOpKernelMod::SetOutputSizeList(const std::vector<size_t> &size_list) { output_size_list_ = size_list; }
-const std::vector<size_t> &AicpuOpKernelMod::GetOutputSizeList() const { return output_size_list_; }
-void AicpuOpKernelMod::SetWorkspaceSizeList(const std::vector<size_t> &size_list) { workspace_size_list_ = size_list; }
-const std::vector<size_t> &AicpuOpKernelMod::GetWorkspaceSizeList() const { return workspace_size_list_; }
-void AicpuOpKernelMod::SetInputList(const std::vector<int64_t> &inputList) { inputList_ = inputList; }
-void AicpuOpKernelMod::SetOutputList(const std::vector<int64_t> &outputList) { outputList_ = outputList; }
-void AicpuOpKernelMod::SetNodeDef(const std::string &nodeDef) { (void)node_def_str_.assign(nodeDef); }
-void AicpuOpKernelMod::SetExtInfo(const std::string &ext_info) { ext_info_ = ext_info; }
-void AicpuOpKernelMod::SetNodeName(const std::string &node_name) { node_name_ = node_name; }
+void AicpuOpKernelMod::SetInputSizeList(const std::vector<size_t> &size_list) {
+  input_size_list_ = size_list;
+}
+const std::vector<size_t> &AicpuOpKernelMod::GetInputSizeList() const {
+  return input_size_list_;
+}
+void AicpuOpKernelMod::SetOutputSizeList(const std::vector<size_t> &size_list) {
+  output_size_list_ = size_list;
+}
+const std::vector<size_t> &AicpuOpKernelMod::GetOutputSizeList() const {
+  return output_size_list_;
+}
+void AicpuOpKernelMod::SetWorkspaceSizeList(
+    const std::vector<size_t> &size_list) {
+  workspace_size_list_ = size_list;
+}
+const std::vector<size_t> &AicpuOpKernelMod::GetWorkspaceSizeList() const {
+  return workspace_size_list_;
+}
+void AicpuOpKernelMod::SetInputList(const std::vector<int64_t> &inputList) {
+  inputList_ = inputList;
+}
+void AicpuOpKernelMod::SetOutputList(const std::vector<int64_t> &outputList) {
+  outputList_ = outputList;
+}
+void AicpuOpKernelMod::SetNodeDef(const std::string &nodeDef) {
+  (void)node_def_str_.assign(nodeDef);
+}
+void AicpuOpKernelMod::SetExtInfo(const std::string &ext_info) {
+  ext_info_ = ext_info;
+}
+void AicpuOpKernelMod::SetNodeName(const std::string &node_name) {
+  node_name_ = node_name;
+}
 void AicpuOpKernelMod::SetAnfNode(const mindspore::AnfNodePtr &anf_node) {
   MS_EXCEPTION_IF_NULL(anf_node);
   anf_node_ = anf_node;
 }
 
-void AicpuOpKernelMod::CreateCpuKernelInfo(const std::vector<AddressPtr> &inputs,
-                                           const std::vector<AddressPtr> &outputs) {
+void AicpuOpKernelMod::CreateCpuKernelInfo(
+    const std::vector<AddressPtr> &inputs,
+    const std::vector<AddressPtr> &outputs) {
   MS_LOG(INFO) << "CreateCpuKernelInfoOffline start";
 
   if (kCustAiCpuKernelOps.find(node_name_) != kCustAiCpuKernelOps.end()) {
     constexpr int last = 14;
     constexpr int ZERO = 0;
     constexpr int middle = 3;
-    node_so_ = std::string(CUST_AICPU_OPS_SO_NAME, ZERO, last) + "_" + node_name_ +
-              std::string(CUST_AICPU_OPS_SO_NAME, last, middle);    node_name_ = kCustRunApi;
+    node_so_ = std::string(CUST_AICPU_OPS_SO_NAME, ZERO, last) + "_" +
+               node_name_ + std::string(CUST_AICPU_OPS_SO_NAME, last, middle);
+    node_name_ = kCustRunApi;
   } else if (kCacheKernelOps.find(node_name_) != kCacheKernelOps.end()) {
     node_so_ = AICPU_OPS_SO_NAME;
     node_name_ = kCustRunApi;
@@ -88,13 +114,16 @@ void AicpuOpKernelMod::CreateCpuKernelInfo(const std::vector<AddressPtr> &inputs
   }
   // InputOutputAddr
   vector<void *> io_addrs;
-  (void)std::transform(std::begin(inputs), std::end(inputs), std::back_inserter(io_addrs),
-                       [](const AddressPtr &input) -> void * { return input->addr; });
-  (void)std::transform(std::begin(outputs), std::end(outputs), std::back_inserter(io_addrs),
-                       [](const AddressPtr &output) -> void * { return output->addr; });
+  (void)std::transform(
+      std::begin(inputs), std::end(inputs), std::back_inserter(io_addrs),
+      [](const AddressPtr &input) -> void * { return input->addr; });
+  (void)std::transform(
+      std::begin(outputs), std::end(outputs), std::back_inserter(io_addrs),
+      [](const AddressPtr &output) -> void * { return output->addr; });
 
   auto io_addrs_num = io_addrs.size();
-  // calculate paramLen: AicpuParamHead.len + ioAddrsSize + notifyId.len + customizedAttr.len
+  // calculate paramLen: AicpuParamHead.len + ioAddrsSize + notifyId.len +
+  // customizedAttr.len
   auto param_len = sizeof(AicpuParamHead);
 
   // get input and output addrs size, no need to check overflow
@@ -119,10 +148,12 @@ void AicpuOpKernelMod::CreateCpuKernelInfo(const std::vector<AddressPtr> &inputs
   }
 
   args_.clear();
-  (void)args_.append(reinterpret_cast<const char *>(&aicpu_param_head), sizeof(AicpuParamHead));
+  (void)args_.append(reinterpret_cast<const char *>(&aicpu_param_head),
+                     sizeof(AicpuParamHead));
   // TaskArgs append ioAddrs
   if (io_addrs_size != 0) {
-    (void)args_.append(reinterpret_cast<const char *>(io_addrs.data()), io_addrs_size);
+    (void)args_.append(reinterpret_cast<const char *>(io_addrs.data()),
+                       io_addrs_size);
   }
 
   // size for node_def
@@ -130,14 +161,17 @@ void AicpuOpKernelMod::CreateCpuKernelInfo(const std::vector<AddressPtr> &inputs
 
   // When it's aicpu customized ops, taskArgs should append customized attr
   if (node_def_len != 0) {
-    (void)args_.append(reinterpret_cast<const char *>(node_def_str_.data()), node_def_len);
+    (void)args_.append(reinterpret_cast<const char *>(node_def_str_.data()),
+                       node_def_len);
   }
 
   MS_LOG(INFO) << "CreateCpuKernelInfoOffline end";
 }
 
-bool AicpuOpKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
-                              const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+bool AicpuOpKernelMod::Launch(const std::vector<AddressPtr> &inputs,
+                              const std::vector<AddressPtr> &,
+                              const std::vector<AddressPtr> &outputs,
+                              void *stream_ptr) {
   if (stream_ptr == nullptr) {
     MS_LOG(ERROR) << "stream_ptr should not be nullptr.";
     return false;
@@ -152,11 +186,13 @@ bool AicpuOpKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::
   if (node_name_ == kStack) {
     node_name_ = kPack;
   }
-  MS_LOG(INFO) << "Aicpu launch, node_so_:" << node_so_ << ", node name:" << node_name_
+  MS_LOG(INFO) << "Aicpu launch, node_so_:" << node_so_
+               << ", node name:" << node_name_
                << ", args_size:" << args_.length();
   if (rtCpuKernelLaunch(reinterpret_cast<const void *>(node_so_.c_str()),
                         reinterpret_cast<const void *>(node_name_.c_str()), 1,
-                        reinterpret_cast<const void *>(args_.data()), static_cast<uint32_t>(args_.length()), nullptr,
+                        reinterpret_cast<const void *>(args_.data()),
+                        static_cast<uint32_t>(args_.length()), nullptr,
                         stream_) != RT_ERROR_NONE) {
     MS_LOG(ERROR) << "Aicpu op launch failed!";
 
@@ -165,9 +201,9 @@ bool AicpuOpKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::
   return true;
 }
 
-std::vector<TaskInfoPtr> AicpuOpKernelMod::GenTask(const std::vector<AddressPtr> &inputs,
-                                                   const std::vector<AddressPtr> &,
-                                                   const std::vector<AddressPtr> &outputs, uint32_t stream_id) {
+std::vector<TaskInfoPtr> AicpuOpKernelMod::GenTask(
+    const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
+    const std::vector<AddressPtr> &outputs, uint32_t stream_id) {
   MS_LOG(INFO) << "AicpuOpKernelMod GenTask start";
 
   stream_id_ = stream_id;
@@ -175,8 +211,8 @@ std::vector<TaskInfoPtr> AicpuOpKernelMod::GenTask(const std::vector<AddressPtr>
     constexpr int last = 14;
     constexpr int ZERO = 0;
     constexpr int middle = 3;
-    node_so_ = std::string(CUST_AICPU_OPS_SO_NAME, ZERO, last) + "_" + node_name_ +
-              std::string(CUST_AICPU_OPS_SO_NAME, last, middle);
+    node_so_ = std::string(CUST_AICPU_OPS_SO_NAME, ZERO, last) + "_" +
+               node_name_ + std::string(CUST_AICPU_OPS_SO_NAME, last, middle);
     node_name_ = kCustRunApi;
   } else if (kCacheKernelOps.find(node_name_) != kCacheKernelOps.end()) {
     node_so_ = AICPU_OPS_SO_NAME;
@@ -187,12 +223,16 @@ std::vector<TaskInfoPtr> AicpuOpKernelMod::GenTask(const std::vector<AddressPtr>
     }
   }
   std::vector<void *> input_data_addrs;
-  (void)std::transform(std::begin(inputs), std::end(inputs), std::back_inserter(input_data_addrs),
-                       [](const AddressPtr &input) -> void * { return input->addr; });
+  (void)std::transform(
+      std::begin(inputs), std::end(inputs),
+      std::back_inserter(input_data_addrs),
+      [](const AddressPtr &input) -> void * { return input->addr; });
 
   std::vector<void *> output_data_addrs;
-  (void)std::transform(std::begin(outputs), std::end(outputs), std::back_inserter(output_data_addrs),
-                       [](const AddressPtr &output) -> void * { return output->addr; });
+  (void)std::transform(
+      std::begin(outputs), std::end(outputs),
+      std::back_inserter(output_data_addrs),
+      [](const AddressPtr &output) -> void * { return output->addr; });
 
   if (node_name_ == kTopK) {
     node_name_ = kTopKV2;
@@ -202,20 +242,23 @@ std::vector<TaskInfoPtr> AicpuOpKernelMod::GenTask(const std::vector<AddressPtr>
     node_name_ = kPack;
   }
 
-  AicpuTaskInfoPtr task_info_ptr = std::make_shared<mindspore::ge::model_runner::AicpuTaskInfo>(
-    unique_name_, stream_id, node_so_, node_name_, node_def_str_, ext_info_, input_data_addrs, output_data_addrs,
-    NeedDump());
+  AicpuTaskInfoPtr task_info_ptr =
+      std::make_shared<mindspore::ge::model_runner::AicpuTaskInfo>(
+          unique_name_, stream_id, node_so_, node_name_, node_def_str_,
+          ext_info_, input_data_addrs, output_data_addrs, NeedDump());
 
   MS_LOG(INFO) << "AicpuOpKernelMod GenTask end";
   return {task_info_ptr};
 }
 
-device::DynamicKernelPtr AicpuOpKernelMod::GenDynamicKernel(const CNodePtr &cnode_ptr, void *stream_ptr) {
+device::DynamicKernelPtr AicpuOpKernelMod::GenDynamicKernel(
+    const CNodePtr &cnode_ptr, void *stream_ptr) {
   KernelLaunchInfo kernel_launch_info;
   device::KernelRuntime::GenLaunchArgs(*this, cnode_ptr, &kernel_launch_info);
 
   CreateCpuKernelInfo(kernel_launch_info.inputs_, kernel_launch_info.outputs_);
-  return std::make_shared<AicpuDynamicKernel>(stream_ptr, cnode_ptr, args_, ext_info_, node_so_, node_name_);
+  return std::make_shared<AicpuDynamicKernel>(stream_ptr, cnode_ptr, args_,
+                                              ext_info_, node_so_, node_name_);
 }
 }  // namespace kernel
 }  // namespace mindspore
