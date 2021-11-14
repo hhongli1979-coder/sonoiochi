@@ -52,8 +52,8 @@ Node *Conv(const ConvConfig &cfg) {
 }
 
 Node *Relu(float th) {
-  auto r = new ReluM(th);
-  r->set_primitive(OP_RELU);
+  auto r = new ActM(schema::ActivationType_RELU);
+  r->set_primitive(OP_ACT);
   return r;
 }
 

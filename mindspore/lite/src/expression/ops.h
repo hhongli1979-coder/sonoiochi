@@ -37,7 +37,7 @@ class ConvM : public Node {
   int out_channel_;
   std::vector<int64_t> kernel_size_;
   std::vector<int64_t> stride_;
-  std::string pad_mode_;
+  PadMode pad_mode_;
   std::vector<int64_t> padding_;
   std::vector<int64_t> diletion_;
   int group_;
@@ -48,12 +48,11 @@ class ConvM : public Node {
   Params weight_;
 };
 
-class ReluM : public Node {
+class ActM : public Node {
  public:
-  ReluM(float th) : th_(th){};
-
- private:
-  float th_;
+  ActM(schema::ActivationType type) : type_(type){};
+  schema::ActivationType type_;
+  float alpha_;
 };
 class DenseM : public Node {
  public:
@@ -73,7 +72,7 @@ class SoftmaxCrossEntropyM : public Node {
 
 namespace NN {
 Node *Conv(const ConvConfig &cfg);
-Node *Relu(float th_);
+Node *Relu();
 Node *Dense(int in, int out, bool has_bias = false);
 Node *Input(std::vector<int> dims);
 Node *Add();

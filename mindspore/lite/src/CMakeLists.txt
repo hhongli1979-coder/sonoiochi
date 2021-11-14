@@ -242,6 +242,7 @@ set(TRAIN_SRC
 set(EXPRESSION_SRC 
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/cfg.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/export.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/expression/exportAct.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/exportConv.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/exportInput.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/expr.cc

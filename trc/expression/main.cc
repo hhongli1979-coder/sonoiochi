@@ -2,7 +2,7 @@
 #include "src/expression/export.h"
 
 
-std::vector<EXPR *> RunForward(Node *net, std::vector<EXPR *> input) {
+std::vector<EXPR *> ForwardExpression(Node *net, std::vector<EXPR *> input) {
   
   auto x = (*net)(input);
   return x;
@@ -23,12 +23,14 @@ int main(int argc, char *argv[]) {
   auto labelM = std::unique_ptr<Node>(NN::Input({10}));
   EXPR *input = inputM->create("input");
   auto net =  std::make_unique<Lenet>("Lenet");
-  auto x = RunForward(net.get(),{input});
+  auto x = ForwardExpression(net.get(),{input});
   net->PrintDot();
   auto ms_graph = net->MakeMs();
+  
   EXPR *label = labelM->create("label");
   std::vector<EXPR *> inputs = {input,label};
   auto netTrain = CreateTrainNet(net.get(),inputs);
-  netTrain->PrintDot();
+  if (netTrain != nullptr)
+    netTrain->PrintDot();
   return 0;
 }

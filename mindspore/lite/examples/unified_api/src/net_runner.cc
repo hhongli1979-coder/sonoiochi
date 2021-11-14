@@ -118,6 +118,24 @@ NetRunner::~NetRunner() {
   }
 }
 
+class NetWithLoss: public Graph {
+  public:
+  NetWithLoss(Graph net, Graph loss): net_(net),loss_(loss) {
+  }
+  std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) override {
+    EXPR *input = inputs[0];
+    EXPR *label = inputs[1];
+    auto x = net_({input});
+    x = loss_({x[0], label});
+    return x;
+  }
+  private:
+  Graph *net_;
+  Graph *loss_;
+};
+
+
+
 void NetRunner::InitAndFigureInputs() {
   auto context = std::make_shared<mindspore::Context>();
   auto cpu_context = std::make_shared<mindspore::CPUDeviceInfo>();
@@ -140,8 +158,11 @@ void NetRunner::InitAndFigureInputs() {
 
   model_ = new mindspore::Model();
   MS_ASSERT(model_ != nullptr);
-
-  status = model_->Build(mindspore::GraphCell(*graph_), context, cfg);
+  
+  auto netWithLoss = new NetWithLoss(graph_,NN::SoftmaxCrossEntopy());
+  auto optimizer = NN:Adam(graph_->params(),1e-3);
+  // status = model_->Build(mindspore::GraphCell(*graph_), context, cfg);
+  status = model_->BuildTrain(graph_, mindspore::GraphCell(*netWithLoss), optimizer,context, cfg);
   if (status != mindspore::kSuccess) {
     std::cout << "Error " << status << " during build of model " << ms_file_;
     MS_ASSERT(status != mindspore::kSuccess);

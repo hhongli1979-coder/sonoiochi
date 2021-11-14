@@ -28,7 +28,7 @@
 namespace mindspore {
 namespace lite {
 
-enum OPS { OP_INPUT, OP_BLOCK, OP_CONV, OP_RELU, OP_DENSE, OP_ADD, OP_SOFTMAXCE };
+enum OPS { OP_INPUT, OP_BLOCK, OP_CONV, OP_ACT, OP_DENSE, OP_ADD, OP_SOFTMAXCE };
 
 #define REG(_name)                                                              \
   _name->set_name(this->name().empty() ? #_name : this->name() + "/" + #_name); \

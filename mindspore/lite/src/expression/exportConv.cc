@@ -43,6 +43,7 @@ std::unique_ptr<mindspore::schema::CNodeT> ExportConv::CreateNode(Node *node, st
   return convNode;
 }
 
+
 void ExportConv::MakeEntry(EXPR *expr) {
   ConvM *conv = static_cast<ConvM *>(expr->node_);
   std::vector<uint32_t> input_idx;

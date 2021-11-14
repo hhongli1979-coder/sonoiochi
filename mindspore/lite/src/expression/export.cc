@@ -71,10 +71,10 @@ std::unique_ptr<mindspore::lite::Tensor> Export::ConvertTensor(const schema::Ten
   for (size_t j = 0; j < src_tensor.dims.size(); j++) {
     shape.push_back(src_tensor.dims[j]);
   }
-  auto dst_tensor = std::make_unique<mindspore::lite::Tensor>(TypeId(data_type), shape, static_cast<mindspore::Format>(src_tensor.format), src_category);
+  auto dst_tensor = std::make_unique<mindspore::lite::Tensor>(
+    TypeId(data_type), shape, static_cast<mindspore::Format>(src_tensor.format), src_category);
   return dst_tensor;
 }
-
 
 std::unique_ptr<mindspore::schema::TensorT> Export::CreateTensor(std::string name, int type, int data_type,
                                                                  const std::vector<int32_t> dims,
@@ -95,17 +95,17 @@ std::unique_ptr<mindspore::schema::TensorT> Export::CreateTensor(std::string nam
   return tensorT;
 }
 
- mindspore::schema::MetaGraphT *Export::MakeMs(std::vector<EXPR *> outs) {
-  Init("name","1.1.0"); // TODO take name from network
+mindspore::schema::MetaGraphT *Export::MakeMs(std::vector<EXPR *> outs) {
+  Init("name", "1.1.0");  // TODO take name from network
   auto res = Sort(outs);
   for (auto idx : res) {
     auto e = common_->vertex_[idx];
     std::cout << e->id() << " " << e->name() << std::endl;
     for (auto i : graph_->GetOutputs(idx)) {
-      common_->UpdateInput(i,idx);
+      common_->UpdateInput(i, idx);
     }
     switch (e->node_->primitive()) {
-      case OP_INPUT:{
+      case OP_INPUT: {
         ExportInput exin(this);
         exin.MakeEntry(e);
         break;
@@ -115,7 +115,11 @@ std::unique_ptr<mindspore::schema::TensorT> Export::CreateTensor(std::string nam
         exconv.MakeEntry(e);
         break;
       }
-      case OP_RELU:
+      case OP_ACT: {
+        ExportAct exact(this);
+        exact.MakeEntry(e);
+        break;
+      }
       case OP_DENSE:
       case OP_ADD:
       case OP_SOFTMAXCE:

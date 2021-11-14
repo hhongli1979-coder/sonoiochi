@@ -19,6 +19,7 @@
 
 #include <vector>
 #include <string>
+
 namespace mindspore {
 namespace lite {
 
@@ -29,7 +30,7 @@ class ConvConfig {
   int out_channel_ = 3;
   std::vector<int64_t> kernel_size_ = {3, 3};
   std::vector<int64_t> stride_ = {1, 1};
-  std::string pad_mode_ = "normal";
+  PadMode pad_mode =  Pad_same;
   std::vector<int64_t> padding_ = {0, 0, 0, 0};
   std::vector<int64_t> diletion_ = {1L, 1L};
   int group_ = 1;

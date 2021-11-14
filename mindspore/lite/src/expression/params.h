@@ -17,6 +17,7 @@ class Params {
 
   size_t Load(std::string file_name, size_t offset = 0) { return data_.size() * sizeof(float); }
   size_t Load(std::ifstream &s, int offset = 0) { return data_.size() * sizeof(float); }
+  void copy(std::vector<uint8_t> data);
 };
 
 }  // namespace expression

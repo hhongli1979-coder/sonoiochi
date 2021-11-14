@@ -42,5 +42,11 @@ Params::Mode Params::String2Enum(std::string mode) {
   if (mode == "zeors") return ZEROS;
   return NOT_SUPPORTED;
 }
+
+void Params::Copy(std::vector<uint8_t data) {
+  float float_data = reinterpret_cast<float *>(data.data())
+  data_ = std::vector<float>(float_data,float_data+data.size()/sizeof(float));
+}
+
 }  // namespace expression
 }  // namespace mindspore
