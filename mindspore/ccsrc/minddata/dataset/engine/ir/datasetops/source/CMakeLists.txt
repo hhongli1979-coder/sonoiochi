@@ -3,6 +3,7 @@ set_property(SOURCE ${_CURRENT_SRC_FILES} PROPERTY COMPILE_DEFINITIONS SUBMODULE
 add_subdirectory(samplers)
 
 set(DATASET_ENGINE_IR_DATASETOPS_SOURCE_SRC_FILES
+        ag_news_node.cc
         album_node.cc
         celeba_node.cc
         cifar100_node.cc
@@ -11,6 +12,7 @@ set(DATASET_ENGINE_IR_DATASETOPS_SOURCE_SRC_FILES
         clue_node.cc
         coco_node.cc
         csv_node.cc
+        dbpedia_node.cc
         div2k_node.cc
         emnist_node.cc
         fake_image_node.cc

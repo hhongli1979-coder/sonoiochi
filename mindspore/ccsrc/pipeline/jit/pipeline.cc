@@ -58,6 +58,12 @@
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/device/kernel_runtime_manager.h"
 
+#ifndef ENABLE_SECURITY
+#ifdef ENABLE_D
+#include "mindspore/ccsrc/profiler/device/ascend/parallel_strategy_profiling.h"
+#endif
+#endif
+
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/constants.h"
 #include "ps/util.h"
@@ -125,9 +131,21 @@ std::string GetBaseNameForIR(int64_t stage_idx, const std::string &action_name) 
 }
 #endif
 
-AbstractBasePtr ArgsToAbstract(const ValuePtr &value) {
+bool CheckAllTensor(const ValueTuplePtr &value_tuple) {
+  auto elements = value_tuple->value();
+  for (auto element : elements) {
+    if (!(element->isa<ValueTuple>() && CheckAllTensor(element->cast<ValueTuplePtr>())) &&
+        !(element->isa<MetaTensor>())) {
+      return false;
+    }
+  }
+  return true;
+}
+
+AbstractBasePtr ArgsToAbstract(const ValuePtr &value, bool enable_tuple_broaden = false) {
   MS_EXCEPTION_IF_NULL(value);
   bool broaden = value->isa<MetaTensor>() ||
+                 (enable_tuple_broaden && value->isa<ValueTuple>() && CheckAllTensor(value->cast<ValueTuplePtr>())) ||
                  (MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) && value->isa<Scalar>());
 
   return abstract::FromValue(value, broaden);
@@ -187,7 +205,9 @@ void GetCachedFuncGraph(const ResourcePtr &resource, const std::string &queue_na
     return;
   }
   MS_LOG(INFO) << "Use the compilation cache \"" << realpath.value() << "\" and execute the backend actions only.";
-  FuncGraphPtr fg = mindspore::LoadMindIR(realpath.value());
+  MindIRLoader mindir_loader;
+  mindir_loader.set_need_renormalize(false);
+  FuncGraphPtr fg = mindir_loader.LoadMindIR(realpath.value());
   if (fg == nullptr) {
     MS_LOG(ERROR) << "Failed to load the compilation cache file: " << realpath.value();
     return;
@@ -253,7 +273,7 @@ void CheckArgsValid(const py::tuple &args) {
   }
 }
 
-py::object GenerateArgumentsKey(const std::unordered_map<std::string, py::object> &args) {
+py::object GenerateArgumentsKey(const std::unordered_map<std::string, py::object> &args, bool enable_tuple_broaden) {
   MS_LOG(DEBUG) << "GenerateArgumentsKey args size:" << args.size();
   abstract::AbstractBasePtrList args_spec;
 
@@ -265,7 +285,7 @@ py::object GenerateArgumentsKey(const std::unordered_map<std::string, py::object
     if (!parse::ConvertData(arg.second, &converted)) {
       MS_LOG(EXCEPTION) << "GenerateArgumentsKey convert arg failed";
     }
-    args_spec.push_back(ArgsToAbstract(converted));
+    args_spec.push_back(ArgsToAbstract(converted, enable_tuple_broaden));
   }
 
   uint64_t key;
@@ -626,6 +646,13 @@ void GraphExecutorPy::SaveCompiledGraph(const std::string &phase) {
 
   MS_LOG(INFO) << "Save compiled func graph(" << func_graph->ToString() << ") phase(" << phase << ")!";
   info_[phase]->func_graph = func_graph;
+
+#ifndef ENABLE_SECURITY
+#ifdef ENABLE_D
+  profiler::ascend::DumpProfileParallelStrategy(func_graph);
+#endif
+#endif
+
   if ((func_graph != nullptr) && func_graph->has_flag(parallel::AUTO_PARALLEL) &&
       ((parallel_mode == parallel::AUTO_PARALLEL) || (parallel_mode == parallel::SEMI_AUTO_PARALLEL))) {
     MS_LOG(DEBUG) << "Save model parallel parameter layout graph!";
@@ -709,7 +736,7 @@ std::vector<ActionItem> GetPipeline(const ResourcePtr &resource, const std::stri
 }
 
 bool GraphExecutorPy::CompileInner(const py::object &source_obj, const py::tuple &args, const py::object &phase_obj,
-                                   bool use_vm, const std::string &queue_name) {
+                                   bool use_vm, const std::string &queue_name, bool enable_tuple_broaden) {
   // Check if the phase is valid.
   if ((!py::isinstance<py::str>(phase_obj))) {
     MS_LOG(ERROR) << "The `phase` must be string.";
@@ -757,7 +784,7 @@ bool GraphExecutorPy::CompileInner(const py::object &source_obj, const py::tuple
     if (!succ) {
       MS_LOG(EXCEPTION) << "Fail to convert the " << i << "th argument, args[" << i << "]: " << py::str(args[i]);
     }
-    args_spec.push_back(ArgsToAbstract(converted));
+    args_spec.push_back(ArgsToAbstract(converted, enable_tuple_broaden));
   }
   resource->set_args_spec(args_spec);
   executor_info->arg_list_size = size;
@@ -805,16 +832,16 @@ void GraphExecutorPy::ReleaseResource(const py::object &phase) {
 }
 
 bool GraphExecutorPy::Compile(const py::object &source_obj, const py::tuple &args, const py::object &phase, bool use_vm,
-                              const std::string &queue_name) {
+                              const std::string &queue_name, bool enable_tuple_broaden) {
   bool ret_value = false;
   try {
-    ret_value = CompileInner(source_obj, args, phase, use_vm, queue_name);
+    ret_value = CompileInner(source_obj, args, phase, use_vm, queue_name, enable_tuple_broaden);
   } catch (const py::error_already_set &ex) {
     if (!StaticAnalysisException::Instance().HasException()) {
       // print function call stack info before release
-      std::string exception_info = GetCompileExceptionInfo();
-      if (!exception_info.empty()) {
-        MS_LOG(ERROR) << exception_info;
+      std::string compile_exception_info = GetCompileExceptionInfo();
+      if (!compile_exception_info.empty()) {
+        MS_LOG(ERROR) << compile_exception_info;
       }
     }
     ReleaseResource(phase);
@@ -1373,8 +1400,8 @@ void ExportGraph(const std::string &file_name, const std::string &, const std::s
 
 FuncGraphPtr LoadMindIR(const std::string &file_name, char *dec_key, const size_t key_len,
                         const std::string &dec_mode) {
-  auto func_graph =
-    mindspore::LoadMindIR(file_name, false, reinterpret_cast<unsigned char *>(dec_key), key_len, dec_mode);
+  MindIRLoader mindir_loader(false, reinterpret_cast<unsigned char *>(dec_key), key_len, dec_mode, false);
+  auto func_graph = mindir_loader.LoadMindIR(file_name);
 #ifdef ENABLE_DUMP_IR
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);

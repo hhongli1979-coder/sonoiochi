@@ -32,6 +32,7 @@
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
 #include "utils/check_convert_utils.h"
+#include "utils/ms_utils_secure.h"
 
 using std::string;
 
@@ -321,6 +322,7 @@ bool MSANFModelParser::BuildParameterForFuncGraph(const ParameterPtr &node,
   anfnode_build_map_[parameter_proto.name()] = node;
   return true;
 }
+
 bool MSANFModelParser::GetTensorDataFromExternal(const mind_ir::TensorProto &tensor_proto,
                                                  const tensor::TensorPtr &tensor_info) {
   if (!tensor_proto.has_external_data()) {
@@ -368,8 +370,8 @@ bool MSANFModelParser::GetTensorDataFromExternal(const mind_ir::TensorProto &ten
   }
   auto *tensor_data_buf = reinterpret_cast<uint8_t *>(tensor_info->data_c());
   MS_EXCEPTION_IF_NULL(tensor_data_buf);
-  auto ret = memcpy_s(tensor_data_buf, tensor_info->data().nbytes(), data + tensor_proto.external_data().offset(),
-                      tensor_proto.external_data().length());
+  auto ret = common::huge_memcpy_s(tensor_data_buf, tensor_info->data().nbytes(),
+                                   data + tensor_proto.external_data().offset(), tensor_proto.external_data().length());
   if (ret != 0) {
     MS_LOG(ERROR) << "Build parameter occur memcpy_s error.";
     return false;
@@ -638,6 +640,12 @@ bool MSANFModelParser::GetAttrValueForCNode(const PrimitivePtr &prim, const mind
             << res->ToString();
         }
         prim->AddAttr(attr_name, res);
+        break;
+      } else if (ref_attr_name.find("Tuple[]") != std::string::npos) {
+        prim->AddAttr(attr_name, std::make_shared<ValueTuple>(std::vector<ValuePtr>()));
+        break;
+      } else if (ref_attr_name.find("List[]") != std::string::npos) {
+        prim->AddAttr(attr_name, std::make_shared<ValueList>(std::vector<ValuePtr>()));
         break;
       }
       ObtainCNodeAttrInScalarForm(attr_proto, &multi_value_map);
@@ -962,7 +970,7 @@ void MSANFModelParser::SetCNodeAbastract(const mind_ir::NodeProto &node_proto, C
 
   // If the operator is not a primitive, the abstract will been set to null.
   // Because there are not some operators in front end, the abstract of primitive should be reserved.
-  if (prim == nullptr) {
+  if (prim == nullptr && need_renormalize()) {
     cnode_ptr->set_abstract(nullptr);
     return;
   }

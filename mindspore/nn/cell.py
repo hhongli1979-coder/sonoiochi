@@ -27,10 +27,10 @@ from mindspore.common.parameter import PARAMETER_NAME_DEFAULT
 from mindspore.common._decorator import deprecated
 from mindspore.context import ParallelMode
 from .. import context
-from .._c_expression import init_pipeline, Cell_, FuncGraph
+from .._c_expression import init_pipeline, Cell_, FuncGraph, MixedPrecisionType
 from .._checkparam import Validator
 from ..common import dtype as mstype
-from ..common.api import _cell_graph_executor, _pynative_executor
+from ..common.api import _cell_graph_executor, _pynative_executor, _check_all_tensor
 from ..common.parameter import Parameter, ParameterTuple
 from ..common.tensor import Tensor
 from ..ops.operations import HookBackward, Cast
@@ -279,7 +279,7 @@ class Cell(Cell_):
         if '_params' in self.__dict__:
             params = self.__dict__['_params']
             if name in params:
-                if context.get_context("mode") == context.PYNATIVE_MODE:
+                if context._get_mode() == context.PYNATIVE_MODE:
                     return self.cast_param(params[name])
                 return params[name]
         if '_cells' in self.__dict__:
@@ -302,7 +302,7 @@ class Cell(Cell_):
         raise AttributeError("The '{}' object has no attribute '{}'.".format(type(self).__name__, name))
 
     def __del__(self):
-        if context.get_context is not None and context.get_context("mode") == context.PYNATIVE_MODE:
+        if context.get_context is not None and context._get_mode() == context.PYNATIVE_MODE:
             _pynative_executor.del_cell(str(id(self)))
         if self.compile_cache:
             _cell_graph_executor.del_net_res(self.compile_cache)
@@ -431,6 +431,16 @@ class Cell(Cell_):
             if _pynative_executor.is_top_cell():
                 _pynative_executor.set_lazy_build(False)
 
+    def auto_cast_inputs(self, inputs):
+        cast_inputs = inputs
+        mixed_type = self.get_mixed_precision_type()
+        if mixed_type == MixedPrecisionType.FP16:
+            cast_inputs = self._cast_mixed_precision_inputs(inputs, mstype.float16)
+        if mixed_type == MixedPrecisionType.FP32:
+            cast_inputs = self._cast_mixed_precision_inputs(inputs, mstype.float32)
+
+        return cast_inputs
+
     def __call__(self, *args, **kwargs):
         if self.__class__.construct is Cell.construct:
             logger.warning(f"The '{self.__class__}' does not override the method 'construct', "
@@ -442,7 +452,7 @@ class Cell(Cell_):
             kwargs = bound_arguments.kwargs
 
         # Run in Graph mode.
-        if context.get_context("mode") == context.GRAPH_MODE:
+        if context._get_mode() == context.GRAPH_MODE:
             self._check_construct_args(*args, **kwargs)
             if self.enable_hook:
                 raise ValueError("The graph mode does not support hook function.")
@@ -463,14 +473,7 @@ class Cell(Cell_):
         if self.requires_grad is True:
             _pynative_executor.set_grad_flag(True)
         _pynative_executor.new_graph(self, *args, **kwargs)
-        cast_inputs = list()
-        if hasattr(self, "_mindspore_flags"):
-            if self._mindspore_flags.get('fp16'):
-                cast_inputs = self._cast_mixed_precision_inputs(args, mstype.float16)
-            if self._mindspore_flags.get('fp32'):
-                cast_inputs = self._cast_mixed_precision_inputs(args, mstype.float32)
-        if not cast_inputs:
-            cast_inputs = args
+        cast_inputs = self.auto_cast_inputs(args)
 
         with self.CellGuard():
             try:
@@ -551,7 +554,7 @@ class Cell(Cell_):
                                  format(value, item.name))
             exist_names.add(item.name)
 
-        if context.get_context("mode") == context.PYNATIVE_MODE:
+        if context._get_mode() == context.PYNATIVE_MODE:
             if name in self.__dict__:
                 del self.__dict__[name]
             if name in params:
@@ -592,6 +595,24 @@ class Cell(Cell_):
         if hasattr(self, '_cell_init_args'):
             self.cell_init_args += str({name: value})
 
+    def _set_attr_for_params(self, name, value):
+        if isinstance(value, Tensor) and self._params[name] is not None:
+            self._params[name].set_data(value)
+        elif value is not None:
+            raise TypeError(f"The type of value should be Parameter or ParameterTuple, "
+                            f"but got {type(value).__name__}.")
+        else:
+            self.insert_param_to_cell(name, None)
+
+    def _set_attr_for_tensor(self, name, value):
+        if context._get_mode() == context.PYNATIVE_MODE:
+            tensor_list = self.__dict__.get('_tensor_list')
+            if name in self.__dict__:
+                del self.__dict__[name]
+            tensor_list[name] = value
+        else:
+            object.__setattr__(self, name, value)
+
     def _check_param_list_tuple(self, value):
         """
         Check the type of input in list or tuple is Parameter.
@@ -606,7 +627,6 @@ class Cell(Cell_):
     def __setattr__(self, name, value):
         cells = self.__dict__.get('_cells')
         params = self.__dict__.get('_params')
-        tensor_list = self.__dict__.get('_tensor_list')
         if isinstance(value, Parameter):
             self._set_attr_for_parameter(name, value)
         elif isinstance(value, ParameterTuple):
@@ -616,24 +636,13 @@ class Cell(Cell_):
         elif isinstance(value, Cell):
             self._set_attr_for_cell(name, value)
         elif params and name in params:
-            if isinstance(value, Tensor) and self._params[name] is not None:
-                self._params[name].set_data(value)
-            elif value is not None:
-                raise TypeError(f"The type of value should be Parameter or ParameterTuple, "
-                                f"but got {type(value).__name__}.")
-            else:
-                self.insert_param_to_cell(name, None)
+            self._set_attr_for_params(name, value)
         elif cells and name in cells:
             if value is not None:
                 raise TypeError(f"The type of value should be cell, but got {type(value).__name__}.")
             self._cells[name] = None
         elif isinstance(value, Tensor):
-            if context.get_context("mode") == context.PYNATIVE_MODE:
-                if name in self.__dict__:
-                    del self.__dict__[name]
-                tensor_list[name] = value
-            else:
-                object.__setattr__(self, name, value)
+            self._set_attr_for_tensor(name, value)
         else:
             if isinstance(value, Primitive):
                 value.set_prim_instance_name(name)
@@ -779,6 +788,9 @@ class Cell(Cell_):
                 new_inputs.append(i)
             elif context.get_context("grad_for_scalar") and isinstance(i, (int, float)):
                 new_inputs.append(i)
+            elif hasattr(self, "enable_tuple_broaden") and self.enable_tuple_broaden and isinstance(i, tuple) and\
+                    _check_all_tensor(i):
+                new_inputs.append(i)
 
         if self._auto_parallel_mode:
             if new_inputs and isinstance(new_inputs[0], Tensor) and inputs[0].virtual_flag:
@@ -845,10 +857,11 @@ class Cell(Cell_):
         Returns:
             Parameter, the input parameter with type automatically cast.
         """
-        if hasattr(self, "_mindspore_flags"):
-            if self._mindspore_flags.get('fp32'):
+        mixed_type = self.get_mixed_precision_type()
+        if mixed_type != MixedPrecisionType.NOTSET:
+            if mixed_type == MixedPrecisionType.FP32:
                 param.set_cast_dtype(mstype.float32)
-            elif self._mindspore_flags.get('fp16'):
+            elif mixed_type == MixedPrecisionType.FP16:
                 param.set_cast_dtype(mstype.float16)
             elif hasattr(param, "set_cast_dtype"):
                 # retest dtype
@@ -1258,6 +1271,12 @@ class Cell(Cell_):
             self._mindspore_flags = {}
         return self._mindspore_flags
 
+    def _set_mixed_precision_type_recursive(self, mixed_type):
+        """Set mixed precision type to each cell"""
+        Cell_.set_mixed_precision_type(self, mixed_type)
+        for cell in self.cells():
+            cell._set_mixed_precision_type_recursive(mixed_type)
+
     def to_float(self, dst_type):
         """
         Add cast on all inputs of cell and child cells to run with certain float type.
@@ -1287,8 +1306,11 @@ class Cell(Cell_):
         """
         if dst_type not in (mstype.float16, mstype.float32):
             raise ValueError("The dst_type should inside float32 or float16.")
+        if dst_type == mstype.float16:
+            self._set_mixed_precision_type_recursive(MixedPrecisionType.FP16)
+        else:
+            self._set_mixed_precision_type_recursive(MixedPrecisionType.FP32)
         flags = {'fp16': dst_type == mstype.float16, 'fp32': dst_type == mstype.float32}
-        self.add_flags_recursive(**flags)
         self._add_init_args(**flags)
         return self
 
@@ -1481,7 +1503,7 @@ class Cell(Cell_):
         """
         Set the cell recomputed.
         """
-        if context.get_context("mode") == context.PYNATIVE_MODE:
+        if context._get_mode() == context.PYNATIVE_MODE:
             raise TypeError("Recompute is not supported in pynative mode currently.")
         Validator.check_bool(mode)
         Validator.check_bool(output_recompute)

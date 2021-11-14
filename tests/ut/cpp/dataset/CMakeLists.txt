@@ -14,6 +14,7 @@ SET(DE_UT_SRCS
         c_api_audio_a_to_q_test.cc
         c_api_audio_r_to_z_test.cc
         c_api_cache_test.cc
+        c_api_dataset_ag_news_test.cc
         c_api_dataset_album_test.cc
         c_api_dataset_cifar_test.cc
         c_api_dataset_cityscapes_test.cc
@@ -21,6 +22,7 @@ SET(DE_UT_SRCS
         c_api_dataset_coco_test.cc
         c_api_dataset_config_test.cc
         c_api_dataset_csv_test.cc
+        c_api_dataset_dbpedia_test.cc
         c_api_dataset_div2k_test.cc
         c_api_dataset_emnist_test.cc
         c_api_dataset_fake_image_test.cc
@@ -104,6 +106,7 @@ SET(DE_UT_SRCS
         pad_op_test.cc
         path_test.cc
         perf_data_test.cc
+        profiler_test.cc
         queue_test.cc
         random_affine_op_test.cc
         random_color_adjust_op_test.cc
