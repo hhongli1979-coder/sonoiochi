@@ -118,6 +118,15 @@ class MapOp : public ParallelOp<std::unique_ptr<MapWorkerJob>, TensorRow> {
 
   const auto &TFuncs() const { return tfuncs_; }
 
+  bool IsPython() const override {
+    for (const auto &tensorOp : tfuncs_) {
+      if (tensorOp->Name() == kPyFuncOp) {
+        return true;
+      }
+    }
+    return false;
+  }
+
  private:
   // A helper function to create jobs for workers.
   Status GenerateWorkerJob(const std::unique_ptr<MapWorkerJob> *worker_job);
@@ -180,6 +189,11 @@ class MapOp : public ParallelOp<std::unique_ptr<MapWorkerJob>, TensorRow> {
   // who does the increment wakes up the master.
   // @return - Status
   Status WaitForWorkers() override;
+
+  /// Send quit flag row to worker at worker_id to make it exit
+  /// \param worker_id id of the worker
+  /// \return Status code
+  Status SendQuitFlagToWorker(int32_t worker_id) override;
 };
 }  // namespace dataset
 }  // namespace mindspore

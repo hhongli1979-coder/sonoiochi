@@ -37,7 +37,7 @@ namespace dataset {
 
 using PadInfo = std::map<std::string, std::pair<TensorShape, std::shared_ptr<Tensor>>>;
 
-enum batchCtrl : int8_t { kNoCtrl = 0, kEOE = 1, kEOF = 2, kQuit = 3 };
+enum batchCtrl : int8_t { kNoCtrl = 0, kEOE = 1, kEOF = 2, kQuit = 3, kWait = 4 };
 
 // Parameters associate with one batch.
 // This struct is used for both internal control and python callback.
@@ -208,6 +208,15 @@ class BatchOp : public ParallelOp<std::pair<std::unique_ptr<TensorQTable>, CBatc
                            const std::unordered_map<std::string, int32_t> &column_name_id_map);
 
   int64_t GetTreeBatchSize() override;
+
+  bool IsPython() const override {
+#ifdef ENABLE_PYTHON
+    if (batch_map_func_ || batch_size_func_) {
+      return true;
+    }
+#endif
+    return false;
+  }
 
  private:
   // Worker thread for doing the memcpy of batch

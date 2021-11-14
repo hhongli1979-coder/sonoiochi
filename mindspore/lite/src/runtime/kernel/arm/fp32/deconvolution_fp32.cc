@@ -185,10 +185,10 @@ int DeConvolutionCPUKernel::Prepare() {
   }
   if (matmul_param_ == nullptr) {
     matmul_param_ = new (std::nothrow) MatMulParameter();
-  }
-  if (matmul_param_ == nullptr) {
-    MS_LOG(ERROR) << "Memory allocation failed";
-    return RET_ERROR;
+    if (matmul_param_ == nullptr) {
+      MS_LOG(ERROR) << "Memory allocation failed";
+      return RET_ERROR;
+    }
   }
   if (in_tensors_.at(kWeightIndex)->data() != nullptr) {
     int error_code = InitConvWeightBias();

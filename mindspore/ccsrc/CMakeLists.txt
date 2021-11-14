@@ -102,11 +102,6 @@ if(ENABLE_GPU)
             "runtime/device/gpu/*.cc"
             "runtime/device/gpu/*.cu"
             "backend/kernel_compiler/gpu/*.cu"
-            "backend/kernel_compiler/akg/gpu/*.cc"
-            "backend/kernel_compiler/akg/akg_kernel_json_generator.cc"
-            "backend/kernel_compiler/akg/akg_kernel_json_decoder.cc"
-            "backend/kernel_compiler/akg/akg_kernel_attrs_process.cc"
-            "backend/kernel_compiler/akg/akg_kernel_build.cc"
             )
 
     list(APPEND CUDA_NVCC_FLAGS -arch=sm_53 --expt-relaxed-constexpr)
@@ -115,8 +110,7 @@ if(ENABLE_GPU)
                                   "runtime/device/gpu/distribution/collective_wrapper.cc"
                                   "runtime/device/gpu/distribution/mpi_wrapper.cc"
                                   "runtime/device/gpu/distribution/nccl_wrapper.cc"
-                                  "runtime/device/gpu/trt_loader.cc"
-                                  )
+                                  "runtime/device/gpu/trt_loader.cc")
 
     if(NOT ${TENSORRT_HOME} STREQUAL "")
         find_path(TENSORRT_HOME_INCLUDE NvInfer.h HINTS ${TENSORRT_HOME}/include)

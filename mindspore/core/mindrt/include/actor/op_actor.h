@@ -81,9 +81,7 @@ struct OpContext {
     if (code == MindrtStatus::KINIT) {
       code = MindrtStatus::KERROR;
     }
-    for (auto promise : *results_) {
-      promise.SetFailed(code);
-    }
+    results_->front().SetFailed(code);
   }
 
   void SetSuccess(int32_t code) {
@@ -154,7 +152,6 @@ int MindrtRun(const std::vector<OpDataPtr<T>> &input_data, std::vector<OpDataPtr
 
   return 0;
 }
-
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_MINDRT_INCLUDE_ACTOR_OP_ACTOR_H

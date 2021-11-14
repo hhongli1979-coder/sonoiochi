@@ -357,6 +357,32 @@ STATUS ValidateFileStr(const std::string &modelFile, const std::string &fileType
   }
 }
 
+void SetSubgraphTensorIndices(schema::MetaGraphT *meta_graphT) {
+  for (auto &subgraph : meta_graphT->subGraph) {
+    std::vector<uint32_t> subgraph_indices{};
+    subgraph_indices.assign(subgraph->inputIndices.begin(), subgraph->inputIndices.end());
+    subgraph_indices.assign(subgraph->outputIndices.begin(), subgraph->outputIndices.end());
+    for (auto &node_idx : subgraph->nodeIndices) {
+      auto &node = meta_graphT->nodes.at(node_idx);
+      for (auto &input_idx : node->inputIndex) {
+        if (IsContain(subgraph_indices, input_idx)) {
+          continue;
+        } else {
+          subgraph_indices.push_back(input_idx);
+        }
+      }
+      for (auto &output_idx : node->outputIndex) {
+        if (IsContain(subgraph_indices, output_idx)) {
+          continue;
+        } else {
+          subgraph_indices.push_back(output_idx);
+        }
+      }
+    }
+    subgraph->tensorIndices.assign(subgraph_indices.begin(), subgraph_indices.end());
+  }
+}
+
 std::string GetModelName(const std::string &modelFile) {
   std::string modelName = modelFile;
   modelName = modelName.substr(modelName.find_last_of('/') + 1);
@@ -474,6 +500,40 @@ STATUS UpdateGraphOutputName(schema::MetaGraphT *meta_graph) {
     auto &tensor = meta_graph->allTensors.at(meta_graph->outputIndex.at(idx));
     tensor->name = output_names.at(idx);
   }
+  return RET_OK;
+}
+
+int TransferMetaGraph(const schema::MetaGraphT &graph, void **model_buf, size_t *size) {
+  if (model_buf == nullptr) {
+    MS_LOG(ERROR) << "input model_buf invalid";
+    return RET_ERROR;
+  }
+  if (size == nullptr) {
+    MS_LOG(ERROR) << "input size invalid";
+    return RET_ERROR;
+  }
+
+  /* model_buf malloc here, free outside */
+  if (*model_buf != nullptr) {
+    MS_LOG(ERROR) << "input model_buf must be nullptr";
+    return RET_ERROR;
+  }
+  flatbuffers::FlatBufferBuilder builder(MAX_GRAPH_SIZE);
+  auto offset = schema::MetaGraph::Pack(builder, &graph);
+  builder.Finish(offset);
+  schema::FinishMetaGraphBuffer(builder, offset);
+  *size = builder.GetSize();
+  auto content = builder.GetBufferPointer();
+  if (content == nullptr) {
+    MS_LOG(ERROR) << "GetBufferPointer nullptr";
+    return RET_ERROR;
+  }
+  *model_buf = malloc(*size);
+  if (*model_buf == nullptr) {
+    MS_LOG(ERROR) << "malloc model_buf failed";
+    return RET_ERROR;
+  }
+  (void)memcpy(*model_buf, content, *size);
   return RET_OK;
 }
 }  // namespace lite

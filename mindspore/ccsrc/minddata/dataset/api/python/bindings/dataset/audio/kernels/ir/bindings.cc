@@ -30,6 +30,7 @@
 #include "minddata/dataset/audio/ir/kernels/biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/complex_norm_ir.h"
 #include "minddata/dataset/audio/ir/kernels/contrast_ir.h"
+#include "minddata/dataset/audio/ir/kernels/db_to_amplitude_ir.h"
 #include "minddata/dataset/audio/ir/kernels/dc_shift_ir.h"
 #include "minddata/dataset/audio/ir/kernels/deemph_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/detect_pitch_frequency_ir.h"
@@ -44,6 +45,7 @@
 #include "minddata/dataset/audio/ir/kernels/mu_law_decoding_ir.h"
 #include "minddata/dataset/audio/ir/kernels/mu_law_encoding_ir.h"
 #include "minddata/dataset/audio/ir/kernels/overdrive_ir.h"
+#include "minddata/dataset/audio/ir/kernels/phaser_ir.h"
 #include "minddata/dataset/audio/ir/kernels/riaa_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/time_masking_ir.h"
 #include "minddata/dataset/audio/ir/kernels/time_stretch_ir.h"
@@ -168,6 +170,17 @@ PYBIND_REGISTER(ContrastOperation, 1, ([](const py::module *m) {
                         return contrast;
                       }));
                 }));
+
+PYBIND_REGISTER(
+  DBToAmplitudeOperation, 1, ([](const py::module *m) {
+    (void)py::class_<audio::DBToAmplitudeOperation, TensorOperation, std::shared_ptr<audio::DBToAmplitudeOperation>>(
+      *m, "DBToAmplitudeOperation")
+      .def(py::init([](float ref, float power) {
+        auto db_to_amplitude = std::make_shared<audio::DBToAmplitudeOperation>(ref, power);
+        THROW_IF_ERROR(db_to_amplitude->ValidateParams());
+        return db_to_amplitude;
+      }));
+  }));
 
 PYBIND_REGISTER(DCShiftOperation, 1, ([](const py::module *m) {
                   (void)py::class_<audio::DCShiftOperation, TensorOperation, std::shared_ptr<audio::DCShiftOperation>>(
@@ -347,6 +360,18 @@ PYBIND_REGISTER(OverdriveOperation, 1, ([](const py::module *m) {
                         THROW_IF_ERROR(overdrive->ValidateParams());
                         return overdrive;
                       }));
+                }));
+
+PYBIND_REGISTER(PhaserOperation, 1, ([](const py::module *m) {
+                  (void)py::class_<audio::PhaserOperation, TensorOperation, std::shared_ptr<audio::PhaserOperation>>(
+                    *m, "PhaserOperation")
+                    .def(py::init([](int32_t sample_rate, float gain_in, float gain_out, float delay_ms, float decay,
+                                     float mod_speed, bool sinusoidal) {
+                      auto phaser = std::make_shared<audio::PhaserOperation>(sample_rate, gain_in, gain_out, delay_ms,
+                                                                             decay, mod_speed, sinusoidal);
+                      THROW_IF_ERROR(phaser->ValidateParams());
+                      return phaser;
+                    }));
                 }));
 
 PYBIND_REGISTER(

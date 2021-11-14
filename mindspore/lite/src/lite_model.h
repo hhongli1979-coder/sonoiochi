@@ -18,6 +18,7 @@
 #define MINDSPORE_LITE_SRC_LITE_MODEL_H_
 
 #include <string>
+#include <utility>
 #include <vector>
 #include "include/errorcode.h"
 #include "include/model.h"
@@ -26,6 +27,7 @@
 #include "src/common/common.h"
 #include "src/common/log_adapter.h"
 #include "src/common/version_manager.h"
+#include "src/schema_tensor_wrapper.h"
 #ifdef ENABLE_V0
 #include "schema/model_v0_generated.h"
 #endif
@@ -37,7 +39,9 @@ namespace mindspore {
 namespace lite {
 class LiteModel : public Model {
  public:
-  int ConstructModel();
+  explicit LiteModel(std::string model_path = "") : model_path_(std::move(model_path)) {}
+
+  int ConstructModel(const char *model_buf, size_t size, bool take_buf);
 
   bool ModelVerify() const;
 
@@ -53,12 +57,18 @@ class LiteModel : public Model {
 
   int GetSchemaVersion() const { return schema_version_; }
 
+  SchemaTensorWrapper *GetSchemaTensor(const size_t &tensor_index) const;
+
+  static int VersionVerify(flatbuffers::Verifier *verify);
+
  private:
 #ifdef ENABLE_V0
   int ConvertAttrs(Model::Node *node, std::vector<schema::Tensor *> *dst_tensor);
 
   int ConvertAttrToTensors();
 #endif
+
+  bool PrepareInnerTensors();
 
   template <typename T = schema::MetaGraph, typename U = schema::CNode>
   bool ConvertNodes(const T &meta_graph) {
@@ -257,11 +267,7 @@ class LiteModel : public Model {
   void SetNodeDeviceType(Node *node, const schema::v0::CNode &c_node) { node->device_type_ = -1; }
 #endif
 
-  int VersionVerify(flatbuffers::Verifier *verify) const;
-
-  const void *GetMetaGraphByVerison();
-
-  int GenerateModelByVersion(const void *meta_graph);
+  int GenerateModelByVersion();
 
   int ConvertSubGraph(const schema::SubGraph &sub_graph);
 
@@ -277,6 +283,9 @@ class LiteModel : public Model {
   std::vector<char *> attr_tensor_bufs_;
   bool keep_model_buf_ = false;
   int schema_version_ = SCHEMA_VERSION::SCHEMA_CUR;
+  // tensor_index --- external_data
+  std::vector<SchemaTensorWrapper *> inner_all_tensors_;
+  const std::string model_path_;
 };
 
 Model *ImportFromBuffer(const char *model_buf, size_t size, bool take_buf);

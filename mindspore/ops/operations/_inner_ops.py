@@ -16,15 +16,16 @@
 """Inner operators."""
 
 import numpy as np
+
 from mindspore.common import Tensor
+from .. import signature as sig
+from ..operations.math_ops import _infer_shape_reduce
+from ..primitive import PrimitiveWithCheck, PrimitiveWithInfer, prim_attr_register, Primitive
+from ... import context
 from ..._checkparam import Rel
 from ..._checkparam import Validator as validator
-from ... import context
 from ...common import dtype as mstype
-from ..primitive import PrimitiveWithCheck, PrimitiveWithInfer, prim_attr_register, Primitive
-from ..operations.math_ops import _infer_shape_reduce
 from ...communication.management import GlobalComm
-from .. import signature as sig
 
 
 class ExtractImagePatches(PrimitiveWithInfer):
@@ -287,8 +288,8 @@ class MatrixDiag(PrimitiveWithInfer):
     Inputs:
         - **x** (Tensor) - A tensor which to be element-wise multi by `assist`. It can be one of the following data
           types: float32, float16, int32, int8, and uint8.
-        - **assist** (Tensor) - A eye tensor of the same type as `x`. It's rank must greater than or equal to 2 and
-          it's last dimension must equal to the second to last dimension.
+        - **assist** (Tensor) - A eye tensor of the same type as `x`. It's rank must be greater than or equal to 2 and
+          it's last dimension must be equal to the second to last dimension.
 
     Outputs:
         Tensor, has the same type and shape as input `assist`.
@@ -382,7 +383,7 @@ class Send(PrimitiveWithInfer):
     Send tensors from src_rank to the specified dest_rank.
 
     Note:
-        Send and Recveive must be used in combination and have same sr_tag.
+        Send and Receive must be used in combination and have same sr_tag.
         Send must be used between servers.
 
     Args:
@@ -1318,6 +1319,7 @@ class DSDGrad(PrimitiveWithInfer):
     """
     The definition of the CusSquare primitive.
     """
+
     @prim_attr_register
     def __init__(self):
         self.init_prim_io_names(inputs=['w1_gm', 'w2_gm', 'v_gm', 'a_gm', 'd_a_gm'],
@@ -1373,8 +1375,57 @@ class NonZero(Primitive):
         [[ 0 0]
          [ 1 1]]
     """
+
     @prim_attr_register
     def __init__(self, transpose=False):
         """Initialize ScatterElements"""
         validator.check_value_type("transpose", transpose, [bool], self.name)
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
+
+
+class SliceGetItem(Primitive):
+    """
+        using SliceGetItem to get slice's attribute of 'start' 'stop' 'step'
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize ScatterElements"""
+        self.init_prim_io_names(inputs=['slice', 'attr'], outputs=['slice_item'])
+
+    def __call__(self, slice_value, value):
+        if not isinstance(slice_value, slice):
+            raise TypeError(
+                "Primitive[SliceGetItem] only support to get a slice type element but got {}".format(slice_value))
+        if value == "start":
+            return slice_value.start
+        if value == "stop":
+            return slice_value.stop
+        if value == "step":
+            return slice_value.step
+        raise AttributeError("\'slice\' object has no attribute {}".format(value))
+
+
+class DynamicBroadcastTo(Primitive):
+    """
+    Broadcasts input tensor to a given shape.
+
+    Inputs:
+        - **input_x** (Tensor) - The input tensor. The data type should be one of the following types:
+          float16, float32, int32, int8, uint8.
+          The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
+        - **shape** (Tensor): The target shape to broadcast.
+
+    Outputs:
+        Tensor, with the given `shape` and the same data type as `input_x`.
+
+    Raises:
+        ValueError: if the target and input shapes are incompatible.
+
+    Supported Platforms:
+        ``Ascend``
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize DynamicBroadcastTo"""
+        self.init_prim_io_names(inputs=['x', 'shape'], outputs=['y'])

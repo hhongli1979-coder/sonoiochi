@@ -12,6 +12,10 @@ if(MSLITE_ENABLE_V0)
     add_definitions(-DENABLE_V0)
 endif()
 
+if(MSLITE_ENABLE_RUNTIME_CONVERT)
+    add_definitions(-DRUNTIME_CONVERT)
+endif()
+
 file(GLOB_RECURSE TEST_UT_SRC
         ${TEST_DIR}/main.cc
         ${TEST_DIR}/common/common_test.cc
@@ -21,16 +25,20 @@ file(GLOB_RECURSE TEST_UT_SRC
         ${TEST_DIR}/ut/src/registry/registry_test.cc
         ${TEST_DIR}/ut/src/registry/registry_custom_op_test.cc
         ${TEST_DIR}/ut/src/runtime/runtime_pass_tests.cc
-        ${TEST_DIR}/ut/src/runtime/runtime_convert_tests.cc
         ${TEST_DIR}/st/multiple_device_test.cc
         ${TEST_DIR}/st/mindrt_parallel_runtime_test.cc
         ${TEST_DIR}/st/mix_data_type_test.cc
         ${TEST_DIR}/ut/nnacl/infer/*.cc
+        ${TEST_DIR}/ut/nnacl/int8/*.cc
         ${TEST_DIR}/ut/src/runtime/kernel/arm/common/*.cc
         ${TEST_DIR}/ut/src/runtime/kernel/arm/fp32/*.cc
         ${TEST_DIR}/ut/src/runtime/kernel/arm/int8/*.cc
         ${TEST_DIR}/ut/src/runtime/kernel/arm/string/*.cc
         )
+
+if(MSLITE_ENABLE_RUNTIME_CONVERT)
+    list(APPEND TEST_UT_SRC ${TEST_DIR}/ut/src/runtime/runtime_convert_tests.cc)
+endif()
 
 if(MSLITE_ENABLE_TRAIN)
     file(GLOB_RECURSE TEST_TRAIN_UT_SRC
@@ -107,6 +115,7 @@ if(MSLITE_ENABLE_CONVERTER)
         ${LITE_DIR}/src/ops/ops_utils.cc
         ${LITE_DIR}/src/ops/ops_def.cc
         ${LITE_DIR}/src/tensor.cc
+        ${LITE_DIR}/src/schema_tensor_wrapper.cc
         )
 endif()
 

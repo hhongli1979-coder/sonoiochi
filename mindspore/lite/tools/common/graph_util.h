@@ -38,6 +38,7 @@
 
 namespace mindspore {
 namespace lite {
+#define MAX_GRAPH_SIZE 1024
 using STATUS = int;
 enum InsertPlace { kBefore, kAfter };
 
@@ -75,6 +76,8 @@ NodeIter InsertNodeAfter(schema::MetaGraphT *graphT, NodeIter existNodeIter, siz
 
 STATUS ValidateFileStr(const std::string &modelFile, const std::string &fileType);
 
+void SetSubgraphTensorIndices(schema::MetaGraphT *meta_graphT);
+
 std::string GetModelName(const std::string &modelFile);
 
 std::vector<int> GetTransposePerm(schema::MetaGraphT *graph, const std::unique_ptr<schema::CNodeT> &cnode);
@@ -88,6 +91,8 @@ TypeId GetParameterDtype(const ParameterPtr &param_node);
 STATUS UpdateFuncGraphInputsAndOutputsDtype(const FuncGraphPtr &func_graph);
 
 STATUS UpdateGraphOutputName(schema::MetaGraphT *meta_graph);
+
+int TransferMetaGraph(const schema::MetaGraphT &graph, void **model_buf, size_t *size);
 
 template <typename T>
 bool IndexingCompress(const std::set<T> &quant_data_set, const std::map<T, size_t> &unique_value_index_map,
@@ -115,7 +120,8 @@ bool IndexingCompress(const std::set<T> &quant_data_set, const std::map<T, size_
     }
   }
   if (index > pack_repetition_size_in_byte * 8) {
-    MS_LOG(ERROR) << "unexpected index: " << index << " should not greater than " << pack_repetition_size_in_byte * 8;
+    MS_LOG(ERROR) << "unexpected index: " << index << " should not be greater than "
+                  << pack_repetition_size_in_byte * 8;
     return false;
   }
   // update tensor data
@@ -188,7 +194,7 @@ bool SparsityCompress(const std::set<T> &quant_data_set, const std::map<T, size_
     }
   }
   if ((unsigned int)index > pack_sparsity_size_in_byte * 8) {
-    MS_LOG(ERROR) << "unexpected index: " << index << " should not greater than " << pack_sparsity_size_in_byte * 8;
+    MS_LOG(ERROR) << "unexpected index: " << index << " should not be greater than " << pack_sparsity_size_in_byte * 8;
     return false;
   }
   auto new_data_str = BoolVectorToString(bits);

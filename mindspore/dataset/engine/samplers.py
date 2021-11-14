@@ -121,7 +121,17 @@ class BuiltinSampler:
         self.child_sampler = sampler
 
     def get_child(self):
-        """ Get the child sampler. """
+        """
+        Get the child sampler of given sampler.
+
+        Returns:
+            Sampler, The child sampler of given sampler.
+
+        Examples:
+            >>> sampler = ds.SequentialSampler(start_index=0, num_samples=3)
+            >>> sampler.add_child(ds.RandomSampler(num_samples=2))
+            >>> child_sampler = sampler.get_child()
+        """
         return self.child_sampler
 
     def parse_child(self):
@@ -189,6 +199,10 @@ class BuiltinSampler:
 
         Returns:
             int, the number of samples, or None.
+
+        Examples:
+            >>> sampler = ds.SequentialSampler(start_index=0, num_samples=3)
+            >>> num_samplers = sampler.get_num_samples()
         """
         if self.child_sampler is not None:
             child_samples = self.child_sampler.get_num_samples()
@@ -306,7 +320,7 @@ class Sampler(BuiltinSampler):
 
 class DistributedSampler(BuiltinSampler):
     """
-    A sampler that accesses a shard of the dataset.
+    A sampler that accesses a shard of the dataset, it helps divide dataset into multi-subset for distributed training.
 
     Args:
         num_shards (int): Number of shards to divide the dataset into.
@@ -385,6 +399,7 @@ class DistributedSampler(BuiltinSampler):
                                                      self.seed, num_samples, self.offset)
         c_child_sampler = self.parse_child_for_minddataset()
         c_sampler.add_child(c_child_sampler)
+        c_sampler.set_num_samples(num_samples)
         return c_sampler
 
     def is_shuffled(self):
@@ -488,6 +503,7 @@ class PKSampler(BuiltinSampler):
         c_sampler = cde.MindrecordPkSampler(self.num_val, self.class_column, self.shuffle, num_samples)
         c_child_sampler = self.parse_child_for_minddataset()
         c_sampler.add_child(c_child_sampler)
+        c_sampler.set_num_samples(num_samples)
         return c_sampler
 
 
@@ -543,6 +559,7 @@ class RandomSampler(BuiltinSampler):
         c_sampler = cde.MindrecordRandomSampler(num_samples, self.replacement, self.reshuffle_each_epoch)
         c_child_sampler = self.parse_child_for_minddataset()
         c_sampler.add_child(c_child_sampler)
+        c_sampler.set_num_samples(num_samples)
         return c_sampler
 
     def is_shuffled(self):
@@ -607,6 +624,7 @@ class SequentialSampler(BuiltinSampler):
         c_sampler = cde.MindrecordSequentialSampler(num_samples, start_index)
         c_child_sampler = self.parse_child_for_minddataset()
         c_sampler.add_child(c_child_sampler)
+        c_sampler.set_num_samples(num_samples)
         return c_sampler
 
     def is_shuffled(self):
@@ -699,6 +717,7 @@ class SubsetSampler(BuiltinSampler):
         c_sampler = cde.MindrecordSubsetSampler(self.indices)
         c_child_sampler = self.parse_child_for_minddataset()
         c_sampler.add_child(c_child_sampler)
+        c_sampler.set_num_samples(self.get_num_samples())
         return c_sampler
 
     def get_num_samples(self):
@@ -746,6 +765,7 @@ class SubsetRandomSampler(SubsetSampler):
         c_sampler = cde.MindrecordSubsetSampler(self.indices, ds.config.get_seed())
         c_child_sampler = self.parse_child_for_minddataset()
         c_sampler.add_child(c_child_sampler)
+        c_sampler.set_num_samples(self.get_num_samples())
         return c_sampler
 
 

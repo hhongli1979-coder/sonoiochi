@@ -24,7 +24,7 @@
 #include "backend/optimizer/common/pass.h"
 #include "include/errorcode.h"
 #include "include/api/types.h"
-#include "include/registry/parser_context.h"
+#include "include/registry/converter_context.h"
 #include "cxx_api/model/acl/acl_model_options.h"
 #include "tools/converter/adapter/acl/common/acl_types.h"
 #include "tools/converter/converter_flags.h"
@@ -64,6 +64,7 @@ class AclPassImpl {
   std::shared_ptr<mindspore::Context> CreateModelContext();
   void SetAclModelInitOptions(const std::shared_ptr<Ascend310DeviceInfo> &ascend310_info);
   void SetAclModelBuildOptions(const std::shared_ptr<Ascend310DeviceInfo> &ascend310_info);
+  std::string AdjustCnodeName(const PrimitivePtr &prim);
 
   std::string device_type_;
   FmkType fmk_type_;

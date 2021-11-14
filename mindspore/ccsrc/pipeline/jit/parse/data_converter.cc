@@ -30,6 +30,7 @@
 #include "ir/cell.h"
 #include "utils/symbolic.h"
 #include "utils/ms_context.h"
+#include "utils/utils.h"
 
 namespace mindspore {
 namespace parse {
@@ -44,11 +45,15 @@ static constexpr int kBit8 = 8;
 static constexpr int kBit16 = 16;
 static constexpr int kBit32 = 32;
 static constexpr int kBit64 = 64;
+
 class DataConverter {
  public:
   explicit DataConverter(InstanceConvertFunc convert_func) : convert_func_(std::move(convert_func)) {}
+
   virtual ~DataConverter() = default;
+
   virtual bool Matched(const py::object &obj) = 0;
+
   virtual ValuePtr ConvertPyObject(const py::object &obj, bool use_sig, const TypePtr &dtype) {
     if (convert_func_ == nullptr) {
       MS_LOG(EXCEPTION) << "convert func is null";
@@ -59,6 +64,7 @@ class DataConverter {
  private:
   InstanceConvertFunc convert_func_ = nullptr;
 };
+
 using DataConverterPtr = std::shared_ptr<DataConverter>;
 
 using ArgsObjConvertFunc = std::function<ValuePtr(const py::object &)>;
@@ -71,24 +77,29 @@ class ByTypeDataConverter : public DataConverter {
  public:
   explicit ByTypeDataConverter(const InstanceConvertFunc &convert_func)
       : DataConverter(convert_func), check_func_(py::isinstance<T>) {}
+
   explicit ByTypeDataConverter(const ValuePtr &converted_type)
       : DataConverter(
           [converted_type](const py::object &, bool, const TypePtr &) -> ValuePtr { return converted_type; }),
         check_func_(py::isinstance<T>) {}
+
   explicit ByTypeDataConverter(const ArgsObjConvertFunc &convert_func)
       : DataConverter(
           [convert_func](const py::object &obj, bool, const TypePtr &) -> ValuePtr { return convert_func(obj); }),
         check_func_(py::isinstance<T>) {}
+
   explicit ByTypeDataConverter(const ArgsObjSigConvertFunc &convert_func)
       : DataConverter([convert_func](const py::object &obj, bool use_sig, const TypePtr &) -> ValuePtr {
           return convert_func(obj, use_sig);
         }),
         check_func_(py::isinstance<T>) {}
+
   explicit ByTypeDataConverter(const ArgsOjbTypeConvertFunc &convert_func)
       : DataConverter([convert_func](const py::object &obj, bool, const TypePtr &dtype) -> ValuePtr {
           return convert_func(obj, dtype);
         }),
         check_func_(py::isinstance<T>) {}
+
   ~ByTypeDataConverter() override = default;
 
   bool Matched(const py::object &obj) override { return check_func_ != nullptr ? check_func_(obj) : false; }
@@ -104,12 +115,15 @@ class ByAttrDataConverter : public DataConverter {
       : DataConverter(
           [convert_func](const py::object &obj, bool, const TypePtr &) -> ValuePtr { return convert_func(obj); }),
         attr_name_(attr_name) {}
+
   ByAttrDataConverter(const char *attr_name, const ArgsObjSigConvertFunc &convert_func)
       : DataConverter([convert_func](const py::object &obj, bool use_sig, const TypePtr &) -> ValuePtr {
           return convert_func(obj, use_sig);
         }),
         attr_name_(attr_name) {}
+
   ~ByAttrDataConverter() override = default;
+
   bool Matched(const py::object &obj) override { return py::hasattr(obj, attr_name_); }
 
  private:
@@ -302,12 +316,15 @@ ValuePtr ConvertSlice(const py::object &obj) {
       auto value = py::cast<int64_t>(py_attr);
       return MakeValue(value);
     }
-    MS_LOG(EXCEPTION) << "Attribute '" << attr << "' of " << py::str(obj) << " should be int but got "
-                      << py::str(py_attr);
+    if (py::isinstance<Tensor>(py_attr)) {
+      return py::cast<TensorPtr>(py_attr);
+    }
+    MS_LOG(EXCEPTION) << "Attribute '" << attr << "' of " << py::str(obj)
+                      << " should be int or Tensor with Int type but got " << py::str(py_attr);
   };
-  ValuePtr start = convert_func("start");
-  ValuePtr stop = convert_func("stop");
-  ValuePtr step = convert_func("step");
+  ValuePtr start = convert_func(kSliceStart);
+  ValuePtr stop = convert_func(kSliceStop);
+  ValuePtr step = convert_func(kSliceStep);
   return std::make_shared<ValueSlice>(start, stop, step);
 }
 
@@ -366,7 +383,7 @@ ValuePtr ConvertOtherObj(const py::object &obj) {
   // The fallback feature is enabled in default.
   // Not support change the flag during the process is alive.
   static const auto support_fallback = common::GetEnv("ENV_SUPPORT_FALLBACK");
-  static const auto use_fallback = (support_fallback == "1");
+  static const auto use_fallback = (support_fallback != "0");
   if (use_fallback) {
     auto res = std::make_shared<InterpretedObject>(obj, py::str(obj));
     MS_LOG(DEBUG) << "Get interpreted object: " << res->ToString();
@@ -467,15 +484,19 @@ ValuePtr ObjCast(const py::object &obj) {
 std::vector<DataConverterPtr> GetDataConverters() {
   static std::vector<DataConverterPtr> data_converters = {
     // Convert data by python object type.
-    std::make_shared<ByTypeDataConverter<py::none>>(kNone),
+    std::make_shared<ByTypeDataConverter<Tensor>>(ObjCast<TensorPtr>),
+    std::make_shared<ByTypeDataConverter<MetaTensor>>(ObjCast<MetaTensorPtr>),
+    std::make_shared<ByTypeDataConverter<py::tuple>>(ConvertTuple),
+    std::make_shared<ByTypeDataConverter<py::list>>(ConvertList),
     std::make_shared<ByTypeDataConverter<py::bool_>>(PyCast<BoolImm, bool>),
+    std::make_shared<ByTypeDataConverter<py::int_>>(ConvertIntegerWithType),
+    std::make_shared<ByTypeDataConverter<py::float_>>(ConvertFloatWithType),
     std::make_shared<ByTypeDataConverter<py::str>>(PyCast<StringImm, string>),
+    std::make_shared<ByTypeDataConverter<py::none>>(kNone),
     std::make_shared<ByTypeDataConverter<py::ellipsis>>(kEllipsis),
     std::make_shared<ByTypeDataConverter<py::module>>(ConvertModuleNameSpace),
     std::make_shared<ByAttrDataConverter>(PYTHON_DATACLASS_FIELDS, ConvertDataClass),
     std::make_shared<ByTypeDataConverter<Type>>(ObjCast<TypePtr>),
-    std::make_shared<ByTypeDataConverter<Tensor>>(ObjCast<TensorPtr>),
-    std::make_shared<ByTypeDataConverter<MetaTensor>>(ObjCast<MetaTensorPtr>),
     std::make_shared<ByTypeDataConverter<UMonad>>(ObjCast<UMonadPtr>),
     std::make_shared<ByTypeDataConverter<IOMonad>>(ObjCast<IOMonadPtr>),
     std::make_shared<ByTypeDataConverter<EnvInstance>>(ObjCast<std::shared_ptr<EnvInstance>>),
@@ -486,14 +507,10 @@ std::vector<DataConverterPtr> GetDataConverters() {
                                             MS_LOG(DEBUG) << "name_space: " << res->ToString();
                                             return res;
                                           }),
-    std::make_shared<ByTypeDataConverter<py::int_>>(ConvertIntegerWithType),
-    std::make_shared<ByTypeDataConverter<py::float_>>(ConvertFloatWithType),
     std::make_shared<ByTypeDataConverter<py::dict>>(ConvertDict),
     std::make_shared<ByTypeDataConverter<py::slice>>(ConvertSlice),
-    std::make_shared<ByTypeDataConverter<py::tuple>>(ConvertTuple),
     std::make_shared<ByAttrDataConverter>(PYTHON_CELL_AS_LIST, ConvertCellList),
     std::make_shared<ByTypeDataConverter<Cell>>(ConvertCellObjToFuncGraph),
-    std::make_shared<ByTypeDataConverter<py::list>>(ConvertList),
     std::make_shared<ByAttrDataConverter>(PYTHON_PRIMITIVE_FLAG, ConvertPrimitive),
     std::make_shared<ByTypeDataConverter<MetaFuncGraph>>(ConvertMetaFuncGraph),
     std::make_shared<ByTypeDataConverter<FuncGraph>>(ConvertFuncGraph),
@@ -556,6 +573,7 @@ FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const std::string &python
 
   return func_graph;
 }
+
 namespace data_converter {
 static std::unordered_map<std::string, ValuePtr> object_map_;
 
@@ -572,6 +590,7 @@ const std::unordered_map<std::string, std::vector<FuncGraphPtr>> &GetObjGraphs()
 }
 
 void CacheObjectValue(const std::string &obj_key, const ValuePtr &data) { object_map_[obj_key] = data; }
+
 bool GetObjectValue(const std::string &obj_key, ValuePtr *const data) {
   if (object_map_.count(obj_key)) {
     *data = object_map_[obj_key];
@@ -579,6 +598,7 @@ bool GetObjectValue(const std::string &obj_key, ValuePtr *const data) {
   }
   return false;
 }
+
 std::vector<std::string> GetObjKey(const py::object &obj) {
   py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
   py::tuple obj_tuple = python_adapter::CallPyModFn(mod, PYTHON_MOD_RESOLVE_GET_OBJ_KEY, obj);

@@ -214,8 +214,8 @@ void Parser::GenerateArgsNodeForFunction(const FunctionBlockPtr &block, const py
     para_node->debug_info()->set_name(arg_name);
     block_fg->add_parameter(para_node);
     AnfNodePtr para_after_cast = GetMixedPrecisionCastHelp(block_fg, para_node);
-    block->WriteVariable(arg_name, para_after_cast);
     MS_LOG(DEBUG) << "The arg[" << i << "] is " << arg_name;
+    block->WriteVariable(arg_name, para_after_cast);
   }
 }
 
@@ -697,6 +697,7 @@ AnfNodePtr Parser::GenerateAnfNodeForCall(const FunctionBlockPtr &block, const A
 
 bool Parser::ParseArgsInCall(const FunctionBlockPtr &block, const py::list &args,
                              std::vector<AnfNodePtr> *packed_arguments, std::vector<AnfNodePtr> *group_arguments) {
+  MS_LOG(DEBUG) << "Process ast args in call";
   MS_EXCEPTION_IF_NULL(packed_arguments);
   MS_EXCEPTION_IF_NULL(group_arguments);
   bool need_unpack = false;
@@ -723,6 +724,7 @@ bool Parser::ParseArgsInCall(const FunctionBlockPtr &block, const py::list &args
 
 bool Parser::ParseKeywordsInCall(const FunctionBlockPtr &block, const py::object &node,
                                  std::vector<AnfNodePtr> *packed_arguments) {
+  MS_LOG(DEBUG) << "Process ast key words in call";
   bool need_unpack = false;
   py::list keywords = python_adapter::GetPyObjAttr(node, "keywords");
   if (!keywords.empty()) {
@@ -1194,6 +1196,9 @@ FunctionBlockPtr Parser::ParseWhile(const FunctionBlockPtr &block, const py::obj
   {
     TraceGuard guard(std::make_shared<TraceWhileHeader>(block->func_graph()->debug_info()));
     header_block = MakeFunctionBlock(*this);
+    auto func_graph = header_block->func_graph();
+    MS_EXCEPTION_IF_NULL(func_graph);
+    func_graph->set_flag(GRAPH_FLAG_IS_WHILE_HEADER, true);
   }
   {
     TraceGuard guard(std::make_shared<TraceWhileBody>(block->func_graph()->debug_info()));
@@ -1825,7 +1830,7 @@ AnfNodePtr Parser::HandleInterpret(const FunctionBlockPtr &block, const AnfNodeP
                                    const py::object &value_object) {
   // The fallback feature is enabled in default.
   // Not support change the flag during the process is alive.
-  static const auto use_fallback = (support_fallback() == "1");
+  static const auto use_fallback = (support_fallback() != "0");
   if (!use_fallback || !value_node->interpret()) {
     return value_node;
   }
@@ -1842,19 +1847,19 @@ AnfNodePtr Parser::HandleInterpret(const FunctionBlockPtr &block, const AnfNodeP
   auto [keys, values] = block->local_py_params();
   auto local_dict_node = ParseDictByKeysAndValues(block, keys, values);
   // Update the valued node if it need interpreting.
-  constexpr int recursive_level = 3;
+  constexpr int recursive_level = 2;
   MS_LOG(INFO) << "[" << block->func_graph()->ToString() << "] script_text: `" << script_text
                << "`,\nvalue_node: " << value_node->DebugString(recursive_level)
                << ",\nglobal_dict_node: " << global_dict_node->ToString()
-               << ",\nlocal_dict_node: " << local_dict_node->ToString();
+               << ",\nlocal_dict_node: " << local_dict_node->DebugString(recursive_level);
   AnfNodePtr interpreted_node = block->MakeInterpret(script_text, global_dict_node, local_dict_node, value_node);
 
   // Print a hint for user.
   auto line_info = trace::GetDebugInfo(value_node->debug_info());
-  MS_LOG(DEBUG) << "Found unsupported syntax in Graph mode, those codes would be fell back to Python interpreter:"
-                << "\n\n"
-                << line_info;
-  InterpretNodeRecorder::GetInstance().Push(line_info);
+  MS_LOG(INFO) << "Found unsupported syntax in Graph mode, those codes would be fallen back to Python interpreter:"
+               << "\n\n"
+               << line_info;
+  InterpretNodeRecorder::GetInstance().PushLineInfo(line_info);
   return interpreted_node;
 }
 

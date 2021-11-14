@@ -31,9 +31,6 @@ class EltWiseMapper : public PrimitiveMapper {
   ~EltWiseMapper() override = default;
 
   STATUS Mapper(const CNodePtr &cnode) override;
-
- private:
-  STATUS AddAttrForDynInputPrimitive(const CNodePtr &cnode);
 };
 }  // namespace lite
 }  // namespace mindspore

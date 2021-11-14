@@ -37,6 +37,9 @@
 #include "src/delegate/tensorrt/op/pool_tensorrt.h"
 #include "src/delegate/tensorrt/op/pad_tensorrt.h"
 #include "src/delegate/tensorrt/op/resize_tensorrt.h"
+#include "src/delegate/tensorrt/op/equal_tensorrt.h"
+#include "src/delegate/tensorrt/op/cast_tensorrt.h"
+#include "src/delegate/tensorrt/op/topk_tensorrt.h"
 
 namespace mindspore::lite {
 TensorRTDelegate::~TensorRTDelegate() {
@@ -77,6 +80,7 @@ Status TensorRTDelegate::Init() {
     {schema::PrimitiveType_Activation, GetTensorRTOp<ActivationTensorRT>},
     {schema::PrimitiveType_Concat, GetTensorRTOp<ConcateTensorRT>},
     {schema::PrimitiveType_Conv2DFusion, GetTensorRTOp<ConvolutionTensorRT>},
+    {schema::PrimitiveType_Cast, GetTensorRTOp<CastTensorRT>},
     {schema::PrimitiveType_Conv2dTransposeFusion, GetTensorRTOp<DeconvolutionTensorRT>},
     {schema::PrimitiveType_SubFusion, GetTensorRTOp<ElementWiseTensorRT>},
     {schema::PrimitiveType_DivFusion, GetTensorRTOp<ElementWiseTensorRT>},
@@ -84,6 +88,10 @@ Status TensorRTDelegate::Init() {
     {schema::PrimitiveType_AddFusion, GetTensorRTOp<ElementWiseTensorRT>},
     {schema::PrimitiveType_MulFusion, GetTensorRTOp<ElementWiseTensorRT>},
     {schema::PrimitiveType_Eltwise, GetTensorRTOp<ElementWiseTensorRT>},
+    {schema::PrimitiveType_Minimum, GetTensorRTOp<ElementWiseTensorRT>},
+    {schema::PrimitiveType_Maximum, GetTensorRTOp<ElementWiseTensorRT>},
+    {schema::PrimitiveType_BiasAdd, GetTensorRTOp<ElementWiseTensorRT>},
+    {schema::PrimitiveType_Equal, GetTensorRTOp<EqualTensorRT>},
     {schema::PrimitiveType_Gather, GetTensorRTOp<GatherTensorRT>},
     {schema::PrimitiveType_MatMul, GetTensorRTOp<MatMulTensorRT>},
     {schema::PrimitiveType_FullConnection, GetTensorRTOp<MatMulTensorRT>},
@@ -100,10 +108,13 @@ Status TensorRTDelegate::Init() {
     {schema::PrimitiveType_Reshape, GetTensorRTOp<ShuffleTensorRT>},
     {schema::PrimitiveType_Transpose, GetTensorRTOp<ShuffleTensorRT>},
     {schema::PrimitiveType_Flatten, GetTensorRTOp<ShuffleTensorRT>},
+    {schema::PrimitiveType_ExpandDims, GetTensorRTOp<ShuffleTensorRT>},
     {schema::PrimitiveType_Softmax, GetTensorRTOp<SoftMaxTensorRT>},
+    {schema::PrimitiveType_ArgMaxFusion, GetTensorRTOp<TopKTensorRT>},
     {schema::PrimitiveType_Sqrt, GetTensorRTOp<UnaryTensorRT>},
   };
   unsupport_hw_op_lists_ = {schema::PrimitiveType_Reshape};
+  unsupport_resize_op_list_ = {};
   lite::SetCudaDevice(device_info_);
   if (runtime_ == nullptr) {
     runtime_ = new (std::nothrow) TensorRTRuntime();
@@ -121,6 +132,16 @@ Status TensorRTDelegate::Build(DelegateModel *model) {
   std::vector<TensorRTOp *> tensorrt_ops;
   for (KernelIter iter = model->BeginKernelIterator(); iter != model->EndKernelIterator(); iter++) {
     kernel::Kernel *kernel = *iter;
+    if (support_resize_) {
+      for (auto no_type : unsupport_resize_op_list_) {
+        if (model->GetPrimitive(kernel)->value_type() == no_type) {
+          support_resize_ = false;
+          support_hw_resize_ = false;
+          MS_LOG(INFO) << "network has op don't support resize.";
+          continue;
+        }
+      }
+    }
     if (support_hw_resize_) {
       for (auto no_type : unsupport_hw_op_lists_) {
         if (model->GetPrimitive(kernel)->value_type() == no_type) {
@@ -180,8 +201,8 @@ TensorRTSubGraph *TensorRTDelegate::CreateTensorRTGraph(const std::vector<Tensor
                                                         KernelIter from, KernelIter end) {
   auto in_tensors = GraphInTensors<TensorRTOp>(ops, model, from, end);
   auto out_tensors = GraphOutTensors<TensorRTOp>(ops, model, from, end);
-  auto *tensorrt_graph = new (std::nothrow)
-    TensorRTSubGraph(ops, in_tensors, out_tensors, context_, device_info_, runtime_, support_hw_resize_);
+  auto *tensorrt_graph = new (std::nothrow) TensorRTSubGraph(ops, in_tensors, out_tensors, context_, device_info_,
+                                                             runtime_, support_resize_, support_hw_resize_);
   if (tensorrt_graph == nullptr) {
     MS_LOG(ERROR) << "new tensorrt_graph failed.";
     return nullptr;

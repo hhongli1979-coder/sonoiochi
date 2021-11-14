@@ -70,7 +70,7 @@ class SparseToDense(Cell):
 class SparseTensorDenseMatmul(Cell):
     """
     Multiplies sparse matrix `a` and dense matrix `b`.
-    The rank of sparse matrix and dense matrix must equal to `2`.
+    The rank of sparse matrix and dense matrix must be equal to `2`.
 
     Args:
         adjoint_st (bool): If true, sparse tensor is transposed before multiplication. Default: False.
@@ -97,7 +97,7 @@ class SparseTensorDenseMatmul(Cell):
     Raises:
         TypeError: If the type of `adjoint_st` or `adjoint_dt` is not bool, or the dtype of `indices`,
             dtype of `values` and dtype of `dense` don't meet the parameter description.
-        ValueError: If `sparse_shape`, shape of `indices, shape of `values`,
+        ValueError: If `sparse_shape`, shape of `indices`, shape of `values`,
             and shape of `dense` don't meet the parameter description.
 
     Supported Platforms:

@@ -79,8 +79,7 @@ class DfGraphConvertor {
 #ifndef ENABLE_SECURITY
     std::ofstream fout(name);
     if (!fout.is_open()) {
-      MS_LOG(ERROR) << "Open file '" << name << "' failed!"
-                    << " Errno:" << errno << " ErrInfo:" << strerror(errno);
+      MS_LOG(ERROR) << "Open file '" << name << "' failed!";
       return;
     }
     fout << compute_sout_.str();
@@ -92,8 +91,7 @@ class DfGraphConvertor {
 #ifndef ENABLE_SECURITY
     std::ofstream fout(name);
     if (!fout.is_open()) {
-      MS_LOG(ERROR) << "Open file '" << name << "' failed!"
-                    << " Errno:" << errno << " ErrInfo:" << strerror(errno);
+      MS_LOG(ERROR) << "Open file '" << name << "' failed!";
       return;
     }
     fout << init_sout_.str();
@@ -103,8 +101,7 @@ class DfGraphConvertor {
   void DrawSaveCheckpointGraph(const std::string &name) {
     std::ofstream fout(name);
     if (!fout.is_open()) {
-      MS_LOG(ERROR) << "Open file '" << name << "' failed!"
-                    << " Errno:" << errno << " ErrInfo:" << strerror(errno);
+      MS_LOG(ERROR) << "Open file '" << name << "' failed!";
       return;
     }
     fout << checkpoint_sout_.str();
@@ -164,6 +161,7 @@ class DfGraphConvertor {
   void ConvertMakeTuple(const CNodePtr node);
   void ConvertTopK(const CNodePtr node);
   void ConvertReshape(const CNodePtr node);
+  void ConvertConv2D(const CNodePtr node);
   std::vector<int64_t> CastToInt(const ValuePtr &value);
   bool CheckCNode(const std::string &name, const CNodePtr node);
   void TraceOutput(AnfNodePtr node);
@@ -177,6 +175,7 @@ class DfGraphConvertor {
   void BuildSaveCheckpointGraph();
   void DrawCNode(const CNodePtr node, const OpAdapterPtr adpt);
   void UpdateDataOpDesc(const AnfNodePtr &it, const OperatorPtr &op) const;
+  void UpdateConstOpDesc(const AnfNodePtr &it, const OperatorPtr &op) const;
   void AddGraphConstInput(const OperatorPtr &op);
   OperatorPtr ToOperatorPtr(const AnfNodePtr &node);
   bool IsSourceEdgeNode(const AnfNodePtr &node);

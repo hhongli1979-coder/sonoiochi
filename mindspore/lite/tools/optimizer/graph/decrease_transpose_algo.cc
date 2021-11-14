@@ -118,10 +118,9 @@ void SetTransType(const std::set<CNodePtr> &cnodes, FormatTransNodeType *trans_t
   }
 }
 
-bool JudgeCanOptimizerForMultiOp(const FuncGraphPtr &func_graph, const std::set<CNodePtr> &in_nodes,
-                                 const std::set<CNodePtr> &out_nodes, const std::set<CNodePtr> &middle_nodes,
-                                 TransTypePair *trans_info) {
-  MS_ASSERT(func_graph != nullptr && trans_info != nullptr);
+bool JudgeCanOptimizerForMultiOp(const std::set<CNodePtr> &in_nodes, const std::set<CNodePtr> &out_nodes,
+                                 const std::set<CNodePtr> &middle_nodes, TransTypePair *trans_info) {
+  MS_ASSERT(trans_info != nullptr);
   SetTransType(in_nodes, &trans_info->pre_);
   if (trans_info->pre_ == kNONE) {
     return false;
@@ -140,7 +139,7 @@ bool JudgeCanOptimizerForMultiOp(const FuncGraphPtr &func_graph, const std::set<
     }
     auto middle_node_prim = GetValueNode<PrimitivePtr>(middle_cnode->input(0));
     MS_CHECK_TRUE_MSG(middle_node_prim != nullptr, false, "GetValueNode failed");
-    if (!transpose_strategy.CanChangeOpAxis(func_graph, middle_cnode)) {
+    if (!transpose_strategy.CanChangeOpAxis(middle_cnode)) {
       return false;
     }
   }
@@ -233,8 +232,8 @@ STATUS DecreaseTransposeAlgo::PostTransposeFusion(const FuncGraphPtr &func_graph
   return lite::RET_OK;
 }
 
-STATUS DecreaseTransposeAlgo::GenNewInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode, std::vector<int> perm,
-                                          bool before, size_t index) {
+STATUS DecreaseTransposeAlgo::GenNewInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
+                                          const std::vector<int> perm, bool before, size_t index) {
   MS_ASSERT(func_graph != nullptr && cnode != nullptr);
   AnfNodePtr new_input = nullptr;
   new_input = transpose_strategy_.TransposePairFuseWhenInsert(func_graph, cnode, perm, before, index);
@@ -388,6 +387,7 @@ STATUS DecreaseTransposeAlgo::InsertPostTransNode(const FuncGraphPtr &func_graph
           return lite::RET_ERROR;
         } else {
           tuple_get_item = GenTupleGetItemNode(func_graph, cnode, 0);
+          MS_CHECK_TRUE_RET(tuple_get_item != nullptr, lite::RET_ERROR);
           post_node = tuple_get_item;
           func_graph->manager()->Replace(cnode, tuple_get_item);
         }
@@ -428,7 +428,7 @@ STATUS DecreaseTransposeAlgo::HandleGraphMultiNode(const FuncGraphPtr &func_grap
     }
   }
   TransTypePair trans_info;
-  if (!JudgeCanOptimizerForMultiOp(func_graph, in_nodes, out_nodes, middle_nodes, &trans_info)) {
+  if (!JudgeCanOptimizerForMultiOp(in_nodes, out_nodes, middle_nodes, &trans_info)) {
     return lite::RET_NO_CHANGE;
   }
   auto node_list = TopoSort(func_graph->get_return());
@@ -489,7 +489,13 @@ int DecreaseTransposeAlgo::SetSubGraphInput(const CNodePtr &cnode, const FuncGra
     auto last_underline = node_name.find_last_of("_");
     node_name = node_name.substr(0, last_underline);
     last_underline = node_name.find_last_of("_");
-    auto index = std::stoi(node_name.substr(last_underline + 1)) + static_cast<int>(kInputSizeThree);
+    auto index = 0;
+    try {
+      index = std::stoi(node_name.substr(last_underline + 1)) + static_cast<int>(kInputSizeThree);
+    } catch (const std::exception &e) {
+      MS_LOG(ERROR) << "Get index failed: " << e.what();
+      return lite::RET_ERROR;
+    }
     param_node->set_abstract(GetCNodeInputAbstract(cnode, index)->Clone());
     if (utils::isa<CNodePtr>(cnode->input(index))) {
       ShapeVector shape_vec = {-1};
@@ -545,8 +551,8 @@ int DecreaseTransposeAlgo::ResetSubGraphInput() {
   return lite::RET_OK;
 }
 
-int DecreaseTransposeAlgo::SetSubGraphOutput(const CNodePtr &cnode, const FuncGraphPtr &sub_graph) {
-  MS_ASSERT(cnode != nullptr && sub_graph != nullptr);
+int DecreaseTransposeAlgo::SetSubGraphOutput(const FuncGraphPtr &sub_graph) {
+  MS_ASSERT(sub_graph != nullptr);
   auto return_node = sub_graph->get_return();
   MS_ASSERT(return_node != nullptr);
   auto origin_input = return_node->inputs();
@@ -621,7 +627,7 @@ bool DecreaseTransposeAlgo::DecreaseTransposeForSingleOp(const FuncGraphPtr &fun
         return false;
       }
       (void)DecreaseTransposeForSingleOp(sub_func_graph);
-      ret = SetSubGraphOutput(cnode, sub_func_graph);
+      ret = SetSubGraphOutput(sub_func_graph);
       if (ret != lite::RET_OK) {
         MS_LOG(ERROR) << "SetSubGraphOutput failed";
         return false;
@@ -637,7 +643,7 @@ bool DecreaseTransposeAlgo::DecreaseTransposeForSingleOp(const FuncGraphPtr &fun
         return false;
       }
       (void)DecreaseTransposeForSingleOp(sub_func_graph);
-      ret = SetSubGraphOutput(cnode, sub_func_graph);
+      ret = SetSubGraphOutput(sub_func_graph);
       if (ret != lite::RET_OK) {
         MS_LOG(ERROR) << "SetSubGraphOutput failed";
         return false;

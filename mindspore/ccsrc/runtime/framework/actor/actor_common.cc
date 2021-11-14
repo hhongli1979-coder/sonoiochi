@@ -23,28 +23,22 @@ namespace runtime {
 void ComputeThreadNums(size_t *actor_thread_num, size_t *actor_and_kernel_thread_num) {
   MS_EXCEPTION_IF_NULL(actor_thread_num);
   MS_EXCEPTION_IF_NULL(actor_and_kernel_thread_num);
-  size_t cpu_core_num = std::thread::hardware_concurrency() - 1;
-
-  // Compute the actor thread num.
-  const size_t kActorThreadMaxNum = 5;
+  const size_t cpu_core_num = std::thread::hardware_concurrency() - 1;
   // The MemoryManagerActor binds single thread, and the other actors share one thread at least, so the min num is 2.
   const size_t kActorThreadMinNum = 2;
+  // Compute the actor thread num.
+  const size_t kActorThreadMaxNum = 5;
+  // a machine may run multiple process, a process should not use all CPUs. default run 5 process in the same time.
+  const size_t kParallelNum = 5;
+  const size_t kThreadMaxNum = cpu_core_num / kParallelNum;
+
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  // The pyNative mode is the step execution strategy, so only need the kActorThreadMinNum.
-  if (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
-    *actor_thread_num = kActorThreadMinNum;
-  } else {
-    *actor_thread_num = cpu_core_num < kActorThreadMinNum ? kActorThreadMinNum : cpu_core_num;
-    *actor_thread_num = *actor_thread_num > kActorThreadMaxNum ? kActorThreadMaxNum : *actor_thread_num;
-  }
+  *actor_thread_num = cpu_core_num < kActorThreadMinNum ? kActorThreadMinNum : cpu_core_num;
+  *actor_thread_num = *actor_thread_num > kActorThreadMaxNum ? kActorThreadMaxNum : *actor_thread_num;
 
-  // Compute the actor and kernel thread num.
-  const size_t kActorAndKernelThreadMaxNum = 23;
-  *actor_and_kernel_thread_num = cpu_core_num > *actor_thread_num ? cpu_core_num : (*actor_thread_num + 1);
-  *actor_and_kernel_thread_num = *actor_and_kernel_thread_num > kActorAndKernelThreadMaxNum
-                                   ? kActorAndKernelThreadMaxNum
-                                   : *actor_and_kernel_thread_num;
+  // Compute the actor and kernel thread num. 1 thread is useless for kernel, so kernel thread num should at least 2.
+  *actor_and_kernel_thread_num = kThreadMaxNum > (*actor_thread_num + 2) ? kThreadMaxNum : (*actor_thread_num + 2);
 }
 
 bool IsDeviceQueueDSActor(const AnfNodePtr &node, GraphExecutionStrategy strategy) {
@@ -108,7 +102,7 @@ bool IsInternalParameter(const AnfNodePtr &node, const KernelGraphPtr &graph) {
 
 bool IsKernelActor(const AnfNodePtr &node, GraphExecutionStrategy strategy) {
   MS_EXCEPTION_IF_NULL(node);
-  if (!node->isa<CNode>()) {
+  if (!AnfUtils::IsRealCNodeKernel(node)) {
     return false;
   }
 
@@ -138,16 +132,6 @@ bool IsPersistentDeviceTensor(const AnfNodePtr &node) {
   return false;
 }
 
-bool IsGatherActor(const AnfNodePtr &front_node,
-                   const std::unordered_map<std::string, OpActor<DeviceTensor> *> &actor_name_to_actor) {
-  MS_EXCEPTION_IF_NULL(front_node);
-  if (front_node->isa<Parameter>() && (!AnfAlgo::IsParameterWeight(front_node->cast<ParameterPtr>())) &&
-      (front_node->func_graph() != nullptr) && (actor_name_to_actor.count(front_node->func_graph()->ToString()) > 0)) {
-    return true;
-  }
-  return false;
-}
-
 bool Copy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor) {
   MS_EXCEPTION_IF_NULL(dst_device_tensor);
   MS_EXCEPTION_IF_NULL(src_device_tensor);
@@ -165,6 +149,10 @@ bool Copy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_
   } else if (dst_device_tensor->DeviceType() == device::DeviceAddressType::kCPU) {
     // Other device tensor copy to CPU device tensor.
     return src_device_tensor->SyncDeviceToHost(copy_size, dst_device_tensor->GetMutablePtr());
+  } else if (dst_device_tensor->DeviceType() == src_device_tensor->DeviceType()) {
+    return dst_device_tensor->SyncDeviceToDevice(ShapeVector(), src_device_tensor->GetSize(),
+                                                 src_device_tensor->type_id(), src_device_tensor->GetPtr(),
+                                                 src_device_tensor->format());
   } else {
     MS_LOG(ERROR) << "Invalid device type, src device type: " << src_device_tensor->DeviceType()
                   << ", dst device type: " << dst_device_tensor->DeviceType();

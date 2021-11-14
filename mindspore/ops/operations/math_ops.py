@@ -94,7 +94,7 @@ class _MathBinaryOp(_BinaryOp):
         args_type = {"x": x_dtype, "y": y_dtype}
         complex_types = [mstype.tensor_type(mstype.complex64), mstype.tensor_type(mstype.complex128)]
         if x_dtype in complex_types or y_dtype in complex_types:
-            tpye_infer_dict = {
+            type_infer_dict = {
                 (mstype.complex64, mstype.complex64): mstype.tensor_type(mstype.complex64),
                 (mstype.complex64, mstype.float32): mstype.tensor_type(mstype.complex64),
                 (mstype.float32, mstype.complex64): mstype.tensor_type(mstype.complex64),
@@ -102,12 +102,12 @@ class _MathBinaryOp(_BinaryOp):
                 (mstype.complex128, mstype.float64): mstype.tensor_type(mstype.complex128),
                 (mstype.float64, mstype.complex128): mstype.tensor_type(mstype.complex128),
             }
-            if (x_dtype.element_type(), y_dtype.element_type()) not in tpye_infer_dict.keys():
+            if (x_dtype.element_type(), y_dtype.element_type()) not in type_infer_dict.keys():
                 raise TypeError('Complex math binary op expecting Tensor [complex64, complex64],'
                                 + '[complex64, float32], [float32, complex64], [complex128, complex128],'
                                 + '[complex128, float64], [float64, complex128],'
                                 + f'but got : [{format(x_dtype)},{format(y_dtype)}].')
-            return tpye_infer_dict.get((x_dtype.element_type(), y_dtype.element_type()))
+            return type_infer_dict.get((x_dtype.element_type(), y_dtype.element_type()))
 
         validator.check_tensors_dtypes_same_and_valid(args_type, valid_dtype, prim_name)
         return x_dtype
@@ -225,7 +225,7 @@ class Add(_MathBinaryOp):
         >>> print(output)
         [5. 6. 7.]
         >>> # the data type of x is int32, the data type of y is float32,
-        >>> # and the output is the data format of higher precision flost32.
+        >>> # and the output is the data format of higher precision float32.
         >>> print(output.dtype)
         Float32
     """
@@ -262,7 +262,7 @@ class TensorAdd(_MathBinaryOp):
         return None
 
 
-class AssignAdd(PrimitiveWithInfer):
+class AssignAdd(Primitive):
     """
     Updates a `Parameter` by adding a value to it.
 
@@ -280,7 +280,7 @@ class AssignAdd(PrimitiveWithInfer):
 
     Inputs:
         - **variable** (Parameter) - The `Parameter`.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
         - **value** (Union[numbers.Number, Tensor]) - The value to be added to the `variable`.
           It must have the same shape as `variable` if it is a Tensor.
           it is recommended to use the same data type when using this operator.
@@ -314,23 +314,15 @@ class AssignAdd(PrimitiveWithInfer):
         [101]
     """
     __mindspore_signature__ = (
-        sig.make_sig('x', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('ref', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
         sig.make_sig('value', dtype=sig.sig_dtype.T)
     )
 
     @prim_attr_register
     def __init__(self):
         """Initialize AssignAdd"""
-        self.init_prim_io_names(inputs=['ref', 'value'], outputs=['output'])
+        self.init_prim_io_names(inputs=['ref', 'value'], outputs=['ref'])
         self.add_prim_attr('side_effect_mem', True)
-
-    def infer_shape(self, variable, value):
-        return value
-
-    def infer_dtype(self, variable, value):
-        args = {"variable": variable, "value": value}
-        validator.check_scalar_or_tensor_types_same(args, mstype.number_type, self.name)
-        return value
 
 
 class AssignSub(PrimitiveWithInfer):
@@ -351,7 +343,7 @@ class AssignSub(PrimitiveWithInfer):
 
     Inputs:
         - **variable** (Parameter) - The `Parameter`.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank be should be less than 8.
         - **value** (Union[numbers.Number, Tensor]) - The value to be subtracted from the `variable`.
           It must have the same shape as `variable` if it is a Tensor.
           it is recommended to use the same data type when using this operator.
@@ -451,9 +443,8 @@ class _Reduce(PrimitiveWithInfer):
                 axis_shape = axis_shape_list[0]
                 if axis_shape == -1 and not self.keep_dims:
                     out_shape = np.array([-2]).tolist()
-                    output_min_shape = np.ones_like(input_shp).tolist()
-                    output_max_shape = max_v * np.ones_like(input_shp)
-                    output_max_shape = output_max_shape.tolist()
+                    output_min_shape = input_x['min_shape']
+                    output_max_shape = input_x['max_shape']
                 elif not self.keep_dims:
                     out_shape = -1 * np.ones_like(input_shp[:-axis_shape])
                     out_shape = out_shape.tolist()
@@ -467,12 +458,12 @@ class _Reduce(PrimitiveWithInfer):
                     output_max_shape = max_v * np.ones_like(input_shp)
                     output_max_shape = output_max_shape.tolist()
             else:
-                out_shape = _infer_shape_reduce(input_shp, axis_v, self.keep_dims, self.name)
                 output_max_shape = _infer_shape_reduce(input_x['max_shape'], axis_v, self.keep_dims, self.name)
                 output_min_shape = _infer_shape_reduce(input_x['min_shape'], axis_v, self.keep_dims, self.name)
+                out_shape = _infer_shape_reduce(input_shp, axis_v, self.keep_dims, self.name)
         else:
             if axis_v is None:
-                raise ValueError(f"For {self.name}, the 'axis' cannot be None.")
+                raise ValueError(f"For {self.name}, axis must be const, its value cannot be None.")
             out_shape = _infer_shape_reduce(input_shp, axis_v, self.keep_dims, self.name)
             output_max_shape = out_shape
             output_min_shape = out_shape
@@ -488,7 +479,9 @@ class _Reduce(PrimitiveWithInfer):
 
             if np_reduce_func is not None:
                 value = input_x['value'].asnumpy()
-                if not axis_v:
+                if isinstance(axis_v, int):
+                    axis_v = (axis_v,)
+                elif not axis_v:
                     axis_v = [i for i in range(len(input_x['shape']))]
                     axis_v = tuple(axis_v)
                 value = np_reduce_func(value, axis_v, keepdims=self.keep_dims)
@@ -516,7 +509,7 @@ class ReduceMean(_Reduce):
 
     Inputs:
         - **x** (Tensor[Number]) - The input tensor. The dtype of the tensor to be reduced is number.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
         - **axis** (Union[int, tuple(int), list(int)]) - The dimensions to reduce. Default: (), reduce all dimensions.
           Only constant value is allowed. Must be in the range [-rank(`x`), rank(`x`)).
 
@@ -593,7 +586,7 @@ class ReduceSum(_Reduce):
 
     Inputs:
          - **x** (Tensor[Number]) - The input tensor. The dtype of the tensor to be reduced is number.
-           :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
+           :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
          - **axis** (Union[int, tuple(int), list(int)]) - The dimensions to reduce. Default: (), reduce all dimensions.
            Only constant value is allowed. Must be in the range [-rank(`x`), rank(`x`)).
 
@@ -676,7 +669,7 @@ class ReduceAll(_Reduce):
 
     Inputs:
         - **x** (Tensor[bool]) - The input tensor. The dtype of the tensor to be reduced is bool.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
         - **axis** (Union[int, tuple(int), list(int)]) - The dimensions to reduce. Default: (), reduce all dimensions.
           Only constant value is allowed. Must be in the range [-rank(x), rank(x)).
 
@@ -735,7 +728,7 @@ class ReduceAny(_Reduce):
 
     Inputs:
         - **x** (Tensor[bool]) - The input tensor. The dtype of the tensor to be reduced is bool.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
         - **axis** (Union[int, tuple(int), list(int)]) - The dimensions to reduce. Default: (), reduce all dimensions.
           Only constant value is allowed. Must be in the range [-rank(x), rank(x)).
 
@@ -794,7 +787,7 @@ class ReduceMax(_Reduce):
 
     Inputs:
          - **x** (Tensor[Number]) - The input tensor. The dtype of the tensor to be reduced is number.
-           :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
+           :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
          - **axis** (Union[int, tuple(int), list(int)]) - The dimensions to reduce. Default: (), reduce all dimensions.
            Only constant value is allowed. Must be in the range [-rank(x), rank(x)).
 
@@ -881,7 +874,7 @@ class ReduceMin(_Reduce):
 
     Inputs:
         - **x** (Tensor[Number]) - The input tensor. The dtype of the tensor to be reduced is number.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
         - **axis** (Union[int, tuple(int), list(int)]) - The dimensions to reduce. Default: (), reduce all dimensions.
           Only constant value is allowed. Must be in the range [-rank(x), rank(x)).
 
@@ -959,7 +952,7 @@ class ReduceProd(_Reduce):
 
     Inputs:
         - **x** (Tensor[Number]) - The input tensor. The dtype of the tensor to be reduced is number.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
         - **axis** (Union[int, tuple(int), list(int)]) - The dimensions to reduce. Default: (), reduce all dimensions.
           Only constant value is allowed. Must be in the range [-rank(x), rank(x)).
 
@@ -1038,7 +1031,7 @@ class CumProd(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor[Number]) - The input tensor.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
         - **axis** (int) - The dimensions to compute the cumulative product.
           Only constant value is allowed.
 
@@ -1438,10 +1431,10 @@ class AddN(Primitive):
             return True, inputs[0]
         raise TypeError(f"For '{self.name}', the type of 'inputs[0]' should be a tensor, but "
                         f"got {type(inputs[0]).__name__}, "
-                        f"or the length of 'inputs' should not equal to 1, but got ({len(inputs)}).")
+                        f"or the length of 'inputs' should not be equal to 1, but got ({len(inputs)}).")
 
 
-class AccumulateNV2(PrimitiveWithInfer):
+class AccumulateNV2(Primitive):
     """
     Computes accumulation of all input tensors element-wise.
 
@@ -1454,12 +1447,14 @@ class AccumulateNV2(PrimitiveWithInfer):
     Inputs:
         - **x** (Union(tuple[Tensor], list[Tensor])) - The input tuple or list
           is made up of multiple tensors whose dtype is number to be added together.
+          Each element of tuple or list should have the same shape.
 
     Outputs:
         Tensor, has the same shape and dtype as each entry of the `x`.
 
     Raises:
         TypeError: If `x` is neither tuple nor list.
+        ValueError: If there is an input element with a different shape.
 
     Supported Platforms:
         ``Ascend``
@@ -1494,26 +1489,7 @@ class AccumulateNV2(PrimitiveWithInfer):
             return True, inputs[0]
         raise TypeError(f"For '{self.name}', the type of 'inputs[0]' should be a tensor, "
                         f"but got {type(inputs[0]).__name__}, "
-                        f"or the length of 'inputs' should not equal to 1, but got ({len(inputs)}).")
-
-    def infer_shape(self, inputs):
-        cls_name = self.name
-        validator.check_int(len(inputs), 1, Rel.GE, "inputs", cls_name)
-        self.add_prim_attr('n', len(inputs))
-        shp0 = inputs[0]
-        for i, shp in enumerate(inputs):
-            validator.check(f"shape of inputs[{i}]", shp, 'shape of inputs[0]', shp0, Rel.EQ, cls_name)
-        return shp0
-
-    def infer_dtype(self, inputs):
-        cls_name = self.name
-        validator.check_value_type("inputs", inputs, [tuple, list], cls_name)
-        validator.check_int(len(inputs), 1, Rel.GE, "inputs", cls_name)
-        args = {}
-        for i, dtype in enumerate(inputs):
-            args[f"inputs[{i}]"] = dtype
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type + (mstype.bool_,), cls_name)
-        return inputs[0]
+                        f"or the length of 'inputs' should not be equal to 1, but got ({len(inputs)}).")
 
 
 class Neg(PrimitiveWithInfer):
@@ -1526,7 +1502,7 @@ class Neg(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - The input tensor whose dtype is number.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
 
     Outputs:
         Tensor, has the same shape and dtype as input.
@@ -1576,7 +1552,7 @@ class InplaceAdd(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - The first input is a tensor whose data type is float16, float32 or int32.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
         - **input_v** (Tensor) - The second input is a tensor that has the same dimension sizes as x except
           the first dimension, which must be the same as indices' size. It has the same data type with `x`.
 
@@ -1645,7 +1621,7 @@ class InplaceSub(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - The first input is a tensor whose data type is float16, float32 or int32.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
         - **input_v** (Tensor) - The second input is a tensor who has the same dimension sizes as x except
           the first dimension, which must be the same as indices' size. It has the same data type with `x`.
 
@@ -1846,7 +1822,7 @@ class SquaredDifference(_MathBinaryOp):
     """
 
     def infer_dtype(self, x_dtype, y_dtype):
-        valid_type = [mstype.float16, mstype.float32, mstype.int32]
+        valid_type = [mstype.float16, mstype.float32, mstype.float64, mstype.int32]
         return _MathBinaryOp.do_infer_dtype(x_dtype, y_dtype, valid_type, self.name)
 
 
@@ -1860,7 +1836,7 @@ class Square(Primitive):
 
     Inputs:
         - **x** (Tensor) - The input tensor whose dtype is number.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
 
     Outputs:
         Tensor, has the same shape and dtype as the `x`.
@@ -1895,7 +1871,7 @@ class Rsqrt(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - The input of Rsqrt. Each element must be a non-negative number.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
 
     Outputs:
         Tensor, has the same type and shape as `x`.
@@ -1947,7 +1923,7 @@ class Sqrt(PrimitiveWithCheck):
 
     Inputs:
         - **x** (Tensor) - The input tensor whose dtype is number.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
 
     Outputs:
         Tensor, has the same shape and data type as the `x`.
@@ -1994,7 +1970,7 @@ class Reciprocal(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - The input tensor.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
 
     Outputs:
         Tensor, has the same shape as the `x`.
@@ -2106,7 +2082,7 @@ class Exp(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - The input tensor.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
 
     Outputs:
         Tensor, has the same shape and dtype as the `x`.
@@ -2156,7 +2132,7 @@ class Expm1(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - The input tensor. With float16 or float32 data type.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
 
     Outputs:
         Tensor, has the same shape as the `x`.
@@ -2256,7 +2232,7 @@ class Log(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - The input tensor. The value must be greater than 0.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
 
     Outputs:
         Tensor, has the same shape as the `x`.
@@ -2306,7 +2282,7 @@ class Log1p(Primitive):
     Inputs:
         - **x** (Tensor) - The input tensor. With float16 or float32 data type.
           The value must be greater than -1.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
 
     Outputs:
         Tensor, has the same shape as the `x`.
@@ -2341,7 +2317,7 @@ class Erf(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - The input tensor. The data type must be float16 or float32.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
 
     Outputs:
         Tensor, has the same shape and dtype as the `x`.
@@ -2383,7 +2359,7 @@ class Erfc(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - The input tensor. The data type must be float16 or float32.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
 
     Outputs:
         Tensor, has the same shap dtype as the `x`.
@@ -2720,9 +2696,9 @@ class MulNoNan(_MathBinaryOp):
 
     Inputs:
         - **x** (Union[Tensor]) - The first input is a tensor whose data type is one of
-          flota16, float32, int32, int64 currently or scalar.
+          float16, float32, int32, int64 currently or scalar.
         - **y** (Union[Tensor]) - The second input is a tensor whose data type is one of
-          flota16, float32, int32, int64 currently or scalar.
+          float16, float32, int32, int64 currently or scalar.
 
     Outputs:
         Tensor, the shape is the same as the shape after broadcasting,
@@ -2959,7 +2935,7 @@ class Mod(_MathBinaryOp):
         return None
 
 
-class Floor(PrimitiveWithInfer):
+class Floor(Primitive):
     r"""
     Rounds a tensor down to the closest integer element-wise.
 
@@ -2968,14 +2944,14 @@ class Floor(PrimitiveWithInfer):
         out_i = \lfloor x_i \rfloor
 
     Inputs:
-        - **x** (Tensor) - The input tensor. Its element data type must be float.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
+        - **x** (Tensor) - The input tensor. Its element data type must be float16 or float32.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
 
     Outputs:
         Tensor, has the same shape as `x`.
 
     Raises:
-        TypeError: If dtype of `x` is not float.
+        TypeError: If dtype of `x` is not in [float16, float32, float64].
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -2992,13 +2968,6 @@ class Floor(PrimitiveWithInfer):
     def __init__(self):
         """Initialize Floor."""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
-
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid("x", x_dtype, mstype.float_type, self.name)
-        return x_dtype
 
 
 class FloorMod(_MathBinaryOp):
@@ -3062,7 +3031,7 @@ class Ceil(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - The input tensor. It's element data type must be float16 or float32.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
 
     Outputs:
         Tensor, has the same shape as `x`.
@@ -3194,7 +3163,7 @@ class Acosh(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - The data type should be one of the following types: float16, float32.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
 
     Outputs:
         Tensor, has the same shape and type as `x`.
@@ -3238,7 +3207,7 @@ class Cosh(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - The shape of tensor is
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
 
     Outputs:
         Tensor, has the same shape as `x`.
@@ -3279,7 +3248,7 @@ class Asinh(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - The shape of tensor is
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
           The data type should be one of the following types: float16, float32.
 
     Outputs:
@@ -3321,7 +3290,7 @@ class Sinh(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - The shape of tensor is
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
 
     Outputs:
         Tensor, has the same shape as `x`.
@@ -3451,7 +3420,7 @@ class ApproximateEqual(_LogicBinaryOp):
 
     Inputs:
         - **x** (Tensor) - A tensor. Must be one of the following types: float32, float16.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
         - **y** (Tensor) - A tensor of the same type and shape as 'x'.
 
     Outputs:
@@ -3783,14 +3752,6 @@ class Less(_LogicBinaryOp):
         [False False True]
     """
 
-    def infer_value(self, x, y):
-        if x is not None and y is not None:
-            x = x.asnumpy()
-            y = y.asnumpy()
-            out = np.array(np.less(x, y))
-            return Tensor(out)
-        return None
-
 
 class LessEqual(_LogicBinaryOp):
     r"""
@@ -3833,14 +3794,6 @@ class LessEqual(_LogicBinaryOp):
         >>> print(output)
         [ True False  True]
     """
-
-    def infer_value(self, x, y):
-        if x is not None and y is not None:
-            x = x.asnumpy()
-            y = y.asnumpy()
-            out = np.array(np.less_equal(x, y))
-            return Tensor(out)
-        return None
 
 
 class LogicalNot(PrimitiveWithInfer):
@@ -3997,7 +3950,7 @@ class LogicalOr(_LogicBinaryOp):
         return None
 
 
-class IsNan(PrimitiveWithInfer):
+class IsNan(Primitive):
     r"""
     Determines which elements are NaN for each position.
 
@@ -4028,7 +3981,7 @@ class IsNan(PrimitiveWithInfer):
         >>> x = Tensor(np.array([np.log(-1), 1, np.log(0)]), mindspore.float32)
         >>> output = is_nan(x)
         >>> print(output)
-        [True False False]
+        [ True False False]
     """
 
     @prim_attr_register
@@ -4036,14 +3989,8 @@ class IsNan(PrimitiveWithInfer):
         """Initialize IsNan"""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
-    def infer_shape(self, x_shape):
-        return x_shape
 
-    def infer_dtype(self, x_dtype):
-        return mstype.tensor_type(mstype.bool_)
-
-
-class IsInf(PrimitiveWithInfer):
+class IsInf(Primitive):
     r"""
     Determines which elements are inf or -inf for each position
 
@@ -4067,7 +4014,7 @@ class IsInf(PrimitiveWithInfer):
         TypeError: If `x` is not a Tensor.
 
     Supported Platforms:
-        ``GPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> is_inf = ops.IsInf()
@@ -4081,12 +4028,6 @@ class IsInf(PrimitiveWithInfer):
     def __init__(self):
         """Initialize IsInf"""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
-
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        return mstype.tensor_type(mstype.bool_)
 
 
 class IsFinite(PrimitiveWithInfer):
@@ -4146,7 +4087,7 @@ class FloatStatus(PrimitiveWithInfer):
         Tensor, has the shape of `(1,)`, and the dtype is `mindspore.dtype.float32`.
 
     Raises:
-        TypeError: If dtype of `x` is neither float16 nor float32.
+        TypeError: If dtype of `x` is not in [float16, float32, float64].
 
     Supported Platforms:
         ``GPU``
@@ -4168,7 +4109,7 @@ class FloatStatus(PrimitiveWithInfer):
         return [1]
 
     def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, [mstype.float32, mstype.float16], self.name)
+        validator.check_tensor_dtype_valid('x', x_dtype, [mstype.float32, mstype.float16, mstype.float64], self.name)
         return mstype.float32
 
 
@@ -4219,7 +4160,7 @@ class NPUGetFloatStatus(PrimitiveWithInfer):
     Inputs:
         - **x** (Tensor) - The output tensor of `NPUAllocFloatStatus`.
           The data type must be float16 or float32.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
 
     Outputs:
         Tensor, has the same shape as `x`. All the elements in the tensor will be zero.
@@ -4319,6 +4260,10 @@ class NPUClearFloatStatus(PrimitiveWithInfer):
 class Cos(Primitive):
     r"""
     Computes cosine of input element-wise.
+
+    .. warning::
+        Currently support Float16, Float32 data type. If use Float64, there may
+        be a problem of missing precision.
 
     .. math::
         out_i = cos(x_i)
@@ -4441,7 +4386,7 @@ class Asin(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - The shape of tensor is
-           :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
 
     Outputs:
         Tensor, has the same shape as `x`.
@@ -4777,7 +4722,7 @@ class Atanh(PrimitiveWithInfer):
         >>> atanh = ops.Atanh()
         >>> output = atanh(x)
         >>> print(output)
-        [0. -0.54930614]
+        [ 0.         -0.54930615]
     """
 
     @prim_attr_register
@@ -5284,7 +5229,7 @@ class MatrixInverse(PrimitiveWithInfer):
         ValueError: If the dimension of `x` is less than 2.
 
     Supported Platforms:
-        ``GPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([[[-0.710504  , -1.1207525],
@@ -5324,6 +5269,8 @@ class IndexAdd(Primitive):
 
     Args:
         axis (int): The dimension along which to index.
+        use_lock (bool): If true, use lock mode. If false, don't use lock mode. Default: True.
+        check_index_bound (bool): If true, check index boundary. If false, don't check index boundary. Default: True.
 
     Inputs:
         - **x** (Parameter) - The input tensor to add to.

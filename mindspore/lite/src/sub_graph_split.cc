@@ -15,7 +15,7 @@
  */
 
 #include "src/sub_graph_split.h"
-#include <stdlib.h>
+#include <cstdlib>
 #include <utility>
 #include <algorithm>
 #include <iterator>
@@ -25,9 +25,14 @@
 #include "schema/model_generated.h"
 #include "src/ops/populate/populate_register.h"
 #include "src/scheduler.h"
+#include "src/tensor_category.h"
 #include "nnacl/pooling_parameter.h"
 #include "include/model.h"
 #include "nnacl/base/conv_common_base.h"
+
+namespace {
+constexpr const int kMaxDepth = 2048;
+}
 
 namespace mindspore::lite {
 size_t CommConvMul(std::vector<int> weight_shape, std::vector<int> output_shape) {
@@ -66,9 +71,9 @@ void SearchSubGraph::UpdateOfflineParallelFlag() {
     return;
   }
   // visited whole models to find any conv && depthwise conv have been set to device type
-  offline_parallel_enable_ =
-    std::any_of(this->model_->all_nodes_.begin(), this->model_->all_nodes_.end(),
-                [&](lite::Model::Node *node) { return IsOfflineParallelNode(node->primitive_, node->device_type_); });
+  offline_parallel_enable_ = std::any_of(
+    this->model_->all_nodes_.begin(), this->model_->all_nodes_.end(),
+    [&](const lite::Model::Node *node) { return IsOfflineParallelNode(node->primitive_, node->device_type_); });
 }
 
 bool SearchSubGraph::CheckIsParallelSubGraph(const std::vector<Subgraph> &subgraphs) {
@@ -118,6 +123,9 @@ bool SearchSubGraph::CheckIsParallelSubGraph(const std::vector<Subgraph> &subgra
 
 void SearchSubGraph::dfs(int i, int n, int current_sum, int except_value, int *min_value, std::vector<bool> *tmp_group,
                          std::vector<bool> *cor_group, std::vector<Subgraph> *sub_graphs) {
+  if (i > kMaxDepth) {
+    return;
+  }
   if (i == n) {
     if (abs(except_value - current_sum) < *min_value) {
       for (int j = 0; j < n; j++) {
@@ -141,7 +149,7 @@ void SearchSubGraph::dfs(int i, int n, int current_sum, int except_value, int *m
   return;
 }
 
-SearchSubGraph::CostModel SearchSubGraph::CalculateConv2DFusion(Model::Node *node) {
+SearchSubGraph::CostModel SearchSubGraph::CalculateConv2DFusion(const Model::Node *node) {
   CostModel cost;
   std::vector<uint32_t> inputs = node->input_indices_;
   std::vector<uint32_t> outputs = node->output_indices_;
@@ -581,7 +589,7 @@ void SearchSubGraph::InsertNodeByMid(uint32_t node_index, Subgraph *subgraph, ui
   return;
 }
 
-void SearchSubGraph::InitMiddleSubgraph(std::vector<uint32_t> *multy_in_nodes) {
+void SearchSubGraph::InitMiddleSubgraph(const std::vector<uint32_t> *multy_in_nodes) {
   for (uint32_t node_index : *multy_in_nodes) {
     std::vector<Subgraph> node_subs;
     Model::Node *node = node_list_[node_index];
@@ -648,9 +656,11 @@ void SearchSubGraph::InitSearchTensor() {
   for (size_t i = 0; i < tensors_.size(); i++) {
     tensors_[i].type_ = NORMAL;
     mindspore::schema::Tensor *src_tensor = model_->all_tensors_[i];
-    auto category = TensorCategory(src_tensor);
-    if (category == mindspore::lite::Tensor::Category::CONST_TENSOR ||
-        category == mindspore::lite::Tensor::Category::CONST_SCALAR) {
+    if (src_tensor == nullptr) {
+      continue;
+    }
+    auto category = TensorCategory(*src_tensor);
+    if (category == mindspore::lite::Category::CONST_TENSOR || category == mindspore::lite::Category::CONST_SCALAR) {
       tensors_[i].type_ = CONST;
     }
   }

@@ -135,10 +135,10 @@ enum SubModuleId : int {
   SM_PROFILER,           // profiler
   SM_PS,                 // Parameter Server
   SM_FL,                 // Federated Learning
+  SM_DISTRIBUTED,        // Distributed
   SM_LITE,               // LITE
   SM_ARMOUR,             // ARMOUR
   SM_HCCL_ADPT,          // Hccl Adapter
-  SM_MINDQUANTUM,        // MindQuantum
   SM_RUNTIME_FRAMEWORK,  // Runtime framework
   SM_GE,                 // GraphEngine
   NUM_SUBMODUES          // number of submodules
@@ -251,6 +251,13 @@ class LogWriter {
     if ((ptr) == nullptr) {                                          \
       MS_LOG(EXCEPTION) << ": The pointer[" << #ptr << "] is null."; \
     }                                                                \
+  } while (0)
+
+#define MS_EXCEPTION_IF_CHECK_FAIL(condition, error_info)              \
+  do {                                                                 \
+    if (!(condition)) {                                                \
+      MS_LOG(EXCEPTION) << ": Failure info [" << (error_info) << "]."; \
+    }                                                                  \
   } while (0)
 
 #define MS_EXCEPTION_IF_ZERO(name, value)                   \

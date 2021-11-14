@@ -362,12 +362,12 @@ class GetNextSingleOp(Cell):
     """
     Cell to run for getting the next operation.
 
+    For detailed information, refer to `ops.operations.GetNext`.
+
     Args:
         dataset_types (list[:class:`mindspore.dtype`]): The types of dataset.
         dataset_shapes (list[tuple[int]]): The shapes of dataset.
         queue_name (str): Queue name to fetch the data.
-
-    For detailed information, refer to `ops.operations.GetNext`.
 
     Inputs:
         No inputs.
@@ -440,6 +440,7 @@ class _MicroBatch(Cell):
         super(_MicroBatch, self).__init__()
         self.shape = P.Shape()
         self.micro_size = micro_size
+        self.strided_slice = P.StridedSlice()
 
     def construct(self, i, *inputs):
         micro_inputs = ()
@@ -447,7 +448,14 @@ class _MicroBatch(Cell):
             input_shape = self.shape(each_input)
             micro_batch_begin = i * input_shape[0] // self.micro_size
             micro_batch_end = (i + 1) * input_shape[0] // self.micro_size
-            micro_input = each_input[micro_batch_begin:micro_batch_end]
+            strided_slice_begin = (micro_batch_begin,)
+            strided_slice_strides = (1,)
+            for _ in range(len(input_shape) - 1):
+                strided_slice_begin += (0,)
+                strided_slice_strides += (1,)
+            strided_slice_end = (micro_batch_end,)
+            strided_slice_end += input_shape[1:]
+            micro_input = self.strided_slice(each_input, strided_slice_begin, strided_slice_end, strided_slice_strides)
             micro_inputs += (micro_input,)
         return micro_inputs
 
@@ -471,6 +479,7 @@ class MicroBatchInterleaved(Cell):
         self.interleave_inputs = nn.CellList()
         for _ in range(interleave_num):
             interleave_data = _MicroBatch(interleave_num)
+            interleave_data.strided_slice.add_prim_attr("strided_slice_flag", True)
             self.interleave_inputs.append(interleave_data)
 
     def construct(self, *inputs):
@@ -592,7 +601,7 @@ class WithEvalCell(Cell):
     Args:
         network (Cell): The network Cell.
         loss_fn (Cell): The loss Cell.
-        add_cast_fp32 (bool): Adjust the data type to float32.
+        add_cast_fp32 (bool): Adjust the data type to float32. Default: False.
 
     Inputs:
         - **data** (Tensor) - Tensor of shape :math:`(N, \ldots)`.

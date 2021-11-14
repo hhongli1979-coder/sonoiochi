@@ -92,9 +92,15 @@ enum class KernelTransformType {
 
 #define SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(strategy, op_context, device_context, kernel_name, alloc_size) \
   {                                                                                                                \
-    std::string message = "Device(id:" + std::to_string((device_context).device_context_key().device_id_) +        \
-                          ") memory isn't enough and alloc failed, kernel name: " + kernel_name +                  \
-                          ", alloc size: " + std::to_string(alloc_size) + "B.";                                    \
+    std::string message = "";                                                                                      \
+    if ((device_context).device_context_key().device_name_ == "CPU") {                                             \
+      message = "Memory isn't enough and alloc failed, kernel name: " + kernel_name +                              \
+                ", alloc size: " + std::to_string(alloc_size) + "B.";                                              \
+    } else {                                                                                                       \
+      message = "Device(id:" + std::to_string((device_context).device_context_key().device_id_) +                  \
+                ") memory isn't enough and alloc failed, kernel name: " + kernel_name +                            \
+                ", alloc size: " + std::to_string(alloc_size) + "B.";                                              \
+    }                                                                                                              \
     if (strategy == GraphExecutionStrategy::kStep) {                                                               \
       MS_LOG(EXCEPTION) << message;                                                                                \
     }                                                                                                              \
@@ -126,10 +132,6 @@ bool IsInternalParameter(const AnfNodePtr &node, const KernelGraphPtr &graph);
 
 // Judge whether the device tensor of the node is persistent or not.
 bool IsPersistentDeviceTensor(const AnfNodePtr &node);
-
-// Judge whether the front node is in a gather actor.
-bool IsGatherActor(const AnfNodePtr &front_node,
-                   const std::unordered_map<std::string, OpActor<DeviceTensor> *> &actor_name_to_actor);
 
 // Copy data from src_device_tensor to dst_device_tensor.
 bool Copy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor);

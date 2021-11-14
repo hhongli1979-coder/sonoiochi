@@ -50,6 +50,7 @@ class DataSourceActor : public DebugAwareActor {
 
  protected:
   friend class GraphScheduler;
+  friend class ControlNodeScheduler;
 
   void Run(OpContext<DeviceTensor> *const context) override { FetchData(context); }
 
@@ -59,8 +60,8 @@ class DataSourceActor : public DebugAwareActor {
   // Construct the device tensors and fill to device tensor buffer from the member nodes during the data fetching.
   virtual void FillDataBuffer() = 0;
 
-  void UpdateOutputData(OpData<DeviceTensor> *const output_data, const DataArrow *data_arrow,
-                        OpContext<DeviceTensor> *const context) override;
+  void UpdateOutputData(OpData<DeviceTensor> *const output_data, const DataArrowPtr &data_arrow,
+                        const AnfNodePtr &output_node, OpContext<DeviceTensor> *const context) override;
 
   // The buffers store the device tensors.
   std::queue<std::vector<DeviceTensor *>> buffers_;
@@ -96,6 +97,7 @@ class DeviceQueueDataSourceActor : public DataSourceActor {
 
  private:
   friend class GraphScheduler;
+  friend class ControlNodeScheduler;
 
   // Input data kernel(for example GetNext) fetches data from device queue.
   CNodePtr data_kernel_{nullptr};
@@ -130,6 +132,7 @@ class HostQueueDataSourceActor : public DataSourceActor {
 
  private:
   friend class GraphScheduler;
+  friend class ControlNodeScheduler;
 
   // Judge all the data_nodes_ is from the same device.
   bool IsSameDeviceType() const;

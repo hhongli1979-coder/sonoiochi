@@ -24,9 +24,9 @@ def _valid_index(cell_num, index, op_name=None):
     """Internal function, used to detect the value and type of index."""
     msg_prefix = f"For '{op_name}', the" if op_name else "The"
     if not isinstance(index, int):
-        raise TypeError(f"{msg_prefix} type of index should be int type, but got {type(index).__name__}.")
+        raise TypeError(f"{msg_prefix} type of 'index' should be int, but got {type(index).__name__}.")
     if not -cell_num <= index < cell_num:
-        raise IndexError(f"{msg_prefix} value of index should be a number in range [{-cell_num}, {cell_num}), "
+        raise IndexError(f"{msg_prefix} value of 'index' should be a number in range [{-cell_num}, {cell_num}), "
                          f"but got {index}.")
     return index % cell_num
 
@@ -36,8 +36,7 @@ def _valid_cell(cell, op_name=None):
     if issubclass(cell.__class__, Cell):
         return True
     msg_prefix = f"For '{op_name}'," if op_name else ""
-    raise TypeError(f'{msg_prefix} each cell should be subclass of Cell. '
-                    f'Please check your code')
+    raise TypeError(f'{msg_prefix} each cell should be subclass of Cell, but got {type(cell).__name__}.')
 
 
 def _get_prefix_and_index(cells):
@@ -218,7 +217,11 @@ class SequentialCell(Cell):
             cell.set_grad(flag)
 
     def append(self, cell):
-        """Appends a given cell to the end of the list.
+        """
+        Appends a given cell to the end of the list.
+
+        Args:
+            cell(Cell): The subcell to be appended.
 
         Examples:
             >>> conv = nn.Conv2d(3, 2, 3, pad_mode='valid', weight_init="ones")
@@ -295,14 +298,14 @@ class CellList(_CellListBase, Cell):
         if isinstance(index, int):
             index = _valid_index(len(self), index, cls_name)
             return self._cells[str(index)]
-        raise TypeError(f"For '{cls_name}', the type of index should be int type or slice type, "
-                        f"but got {type(index).__name__}")
+        raise TypeError(f"For '{cls_name}', the type of 'index' should be int or slice, "
+                        f"but got {type(index).__name__}.")
 
     def __setitem__(self, index, cell):
         cls_name = self.__class__.__name__
         if not isinstance(index, int) and _valid_cell(cell, cls_name):
-            raise TypeError(f"For '{cls_name}', the type of index should be int type, "
-                            f"but got {type(index).__name__}")
+            raise TypeError(f"For '{cls_name}', the type of 'index' should be int, "
+                            f"but got {type(index).__name__}.")
         index = _valid_index(len(self), index, cls_name)
         if self._auto_prefix:
             prefix, _ = _get_prefix_and_index(self._cells)
@@ -319,8 +322,8 @@ class CellList(_CellListBase, Cell):
             for key in keys:
                 del self._cells[key]
         else:
-            raise TypeError(f"For '{cls_name}', the type of index should be int type or slice type, "
-                            f"but got {type(index).__name__}")
+            raise TypeError(f"For '{cls_name}', the type of 'index' should be int or slice, "
+                            f"but got {type(index).__name__}.")
         # adjust orderedDict
         prefix, key_index = _get_prefix_and_index(self._cells)
         temp_dict = OrderedDict()
@@ -342,7 +345,13 @@ class CellList(_CellListBase, Cell):
         return self
 
     def insert(self, index, cell):
-        """Inserts a given cell before a given index in the list."""
+        """
+        Inserts a given cell before a given index in the list.
+
+        Args:
+            index(int): The Insert index in the CellList.
+            cell(Cell): The subcell to be inserted.
+        """
         cls_name = self.__class__.__name__
         idx = _valid_index(len(self), index, cls_name)
         _valid_cell(cell, cls_name)
@@ -363,13 +372,16 @@ class CellList(_CellListBase, Cell):
         """
         Appends cells from a Python iterable to the end of the list.
 
+        Args:
+            cells(list): The subcells to be extended.
+
         Raises:
             TypeError: If the cells are not a list of subcells.
         """
         cls_name = self.__class__.__name__
         if not isinstance(cells, list):
             raise TypeError(f"For '{cls_name}', the new cells wanted to append "
-                            f"should be instance of list.")
+                            f"should be instance of list, but got {type(cells).__name__}.")
         prefix, _ = _get_prefix_and_index(self._cells)
         for cell in cells:
             if _valid_cell(cell, cls_name):
@@ -379,7 +391,12 @@ class CellList(_CellListBase, Cell):
         return self
 
     def append(self, cell):
-        """Appends a given cell to the end of the list."""
+        """
+        Appends a given cell to the end of the list.
+
+        Args:
+            cell(Cell): The subcell to be appended.
+        """
         if _valid_cell(cell, self.__class__.__name__):
             if self._auto_prefix:
                 prefix, _ = _get_prefix_and_index(self._cells)

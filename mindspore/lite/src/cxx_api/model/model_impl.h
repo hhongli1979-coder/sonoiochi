@@ -63,6 +63,7 @@ class ModelImpl {
                const std::shared_ptr<Context> &model_context);
   Status Build(const std::string &model_path, ModelType model_type, const std::shared_ptr<Context> &model_context);
   Status Resize(const std::vector<MSTensor> &inputs, const std::vector<std::vector<int64_t>> &dims);
+  Status UpdateWeights(const std::vector<MSTensor> &new_weights);
 
   Status Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs, const MSKernelCallBack &before,
                  const MSKernelCallBack &after);
@@ -70,6 +71,7 @@ class ModelImpl {
   session::LiteSession *CreateLiteSession(lite::InnerContext *context);
 
   Status LoadConfig(const std::string &config_path);
+  Status UpdateConfig(const std::string &section, const std::pair<std::string, std::string> &config);
   std::vector<MSTensor> GetInputs();
   std::vector<MSTensor> GetOutputs();
   std::vector<MSTensor> GetGradients() const;
@@ -84,7 +86,7 @@ class ModelImpl {
   static bool CheckModelSupport(const std::string &device_type, ModelType model_type);
   bool IsTrainModel();
 
-  Status InitMetrics(std::vector<Metrics *> metrics) {
+  Status InitMetrics(const std::vector<Metrics *> metrics) {
     metrics_ = metrics;
     return kSuccess;
   }
@@ -112,6 +114,7 @@ class ModelImpl {
   void SetConfig(const std::shared_ptr<TrainCfg> cfg) { cfg_ = cfg; }
   Status RunGraph(const MSKernelCallBack &before, const MSKernelCallBack &after);
   std::map<std::string, TypeId> execution_plan_;
+  std::map<std::string, std::map<std::string, std::string>> config_info_;
 };
 }  // namespace mindspore
 

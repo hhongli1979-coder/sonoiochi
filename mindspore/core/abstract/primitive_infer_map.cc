@@ -47,6 +47,7 @@ std::vector<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
   const auto kStridedSlice = prim::kPrimStridedSlice->name();
   const auto kStridedSliceGrad = prim::kPrimStridedSliceGrad->name();
   const auto kReduceSum = prim::kPrimReduceSum->name();
+  const auto kDynamicBroadcastTo = prim::kPrimDynamicBroadcastTo->name();
   const auto kUnsortedSegmentSum = prim::kPrimUnsortedSegmentSum->name();
   const auto kUnsortedSegmentMin = prim::kPrimUnsortedSegmentMin->name();
   const auto kUnsortedSegmentMax = prim::kPrimUnsortedSegmentMax->name();
@@ -78,7 +79,8 @@ std::vector<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
                                                                               {kTile, {1}},
                                                                               {kReshape, {1}},
                                                                               {kSlice, {1, 2}},
-                                                                              {kSliceGrad, {2, 3}}};
+                                                                              {kSliceGrad, {2, 3}},
+                                                                              {kDynamicBroadcastTo, {1}}};
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -96,7 +98,12 @@ std::vector<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto iter = dynamic_shape_depends.find(primitive->ToString());
   if (iter != dynamic_shape_depends.end()) {
-    return iter->second;
+    int64_t cnode_input_size = SizeToLong(cnode->inputs().size());
+    std::vector<int64_t> res;
+    auto ori = iter->second;
+    (void)std::copy_if(ori.begin(), ori.end(), std::back_inserter(res),
+                       [&](auto idx) { return idx < cnode_input_size - 1; });
+    return res;
   }
   return {};
 }
@@ -121,6 +128,7 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimReal, {InferImplReal, nullptr, true}},
     // Array
     {prim::kPrimRange, {InferImplRange, nullptr, true}},
+    {prim::kPrimStack, {InferImplStack, nullptr, true}},
     {prim::kPrimScalarToArray, {InferImplScalarToArray, nullptr, true}},
     {prim::kPrimArrayToScalar, {InferImplArrayToScalar, nullptr, true}},
     {prim::kPrimBroadcastShape, {InferImplBroadCastShape, nullptr, true}},
@@ -154,7 +162,6 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimMakeTuple, {InferImplMakeTuple, nullptr, true}},
     {prim::kPrimMakeList, {InferImplMakeList, nullptr, true}},
     {prim::kPrimMakeDict, {InferImplMakeDict, nullptr, true}},
-    {prim::kPrimMakeSlice, {InferImplMakeSlice, nullptr, true}},
     {prim::kPrimMakeKeywordArg, {InferImplMakeKwarg, nullptr, true}},
     {prim::kPrimExtractKeywordArg, {InferImplExtractKwarg, nullptr, true}},
     {prim::kPrimTupleGetItem, {InferImplTupleGetItem, nullptr, true}},
@@ -254,12 +261,10 @@ PrimitiveEvalImplMap &GetPrimitiveToBackendEvalImplMap() {
     {prim::kPrimLinSpace, {InferImplLinSpace, nullptr, true}},
 
     {prim::kPrimLess, {InferImplLess, nullptr, true}},
-    {prim::kPrimStack, {InferImplStack, nullptr, true}},
     {prim::kPrimPad, {InferImplPad, nullptr, true}},
     {prim::kPrimUnsortedSegmentSum, {InferImplUnsortedSegmentSum, nullptr, true}},
     {prim::kPrimDiv, {InferImplDiv, nullptr, true}},
     {prim::kPrimRealDiv, {ops::RealDivInfer, nullptr, false}},
-    {prim::kPrimShape, {InferImplShape, nullptr, false}},
     {prim::kPrimTranspose, {InferImplTranspose, nullptr, true}},
     {prim::kPrimStridedSlice, {ops::StridedSliceInfer, nullptr, true}},
     {prim::kPrimSlice, {ops::SliceInfer, nullptr, true}},

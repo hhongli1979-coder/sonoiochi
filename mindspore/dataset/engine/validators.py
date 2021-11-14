@@ -26,7 +26,7 @@ from mindspore._c_expression import typing
 from ..core.validator_helpers import parse_user_args, type_check, type_check_list, check_value, \
     INT32_MAX, check_valid_detype, check_dir, check_file, check_sampler_shuffle_shard_options, \
     validate_dataset_param_value, check_padding_options, check_gnn_list_or_ndarray, check_gnn_list_of_pair_or_ndarray, \
-    check_num_parallel_workers, check_columns, check_pos_int32, check_valid_str
+    check_num_parallel_workers, check_columns, check_pos_int32, check_valid_str, check_dataset_num_shards_shard_id
 
 from . import datasets
 from . import samplers
@@ -78,6 +78,66 @@ def check_mnist_cifar_dataset(method):
         usage = param_dict.get('usage')
         if usage is not None:
             check_valid_str(usage, ["train", "test", "all"], "usage")
+
+        validate_dataset_param_value(nreq_param_int, param_dict, int)
+        validate_dataset_param_value(nreq_param_bool, param_dict, bool)
+
+        check_sampler_shuffle_shard_options(param_dict)
+
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_photo_tour_dataset(method):
+    """A wrapper that wraps a parameter checker around the original Dataset(PhotoTourDataset)."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        _, param_dict = parse_user_args(method, *args, **kwargs)
+
+        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
+        nreq_param_bool = ['shuffle']
+
+        dataset_dir = param_dict.get('dataset_dir')
+        check_dir(dataset_dir)
+
+        usage = param_dict.get('usage')
+        if usage is not None:
+            check_valid_str(usage, ["train", "test"], "usage")
+        name = param_dict.get('name')
+        check_valid_str(name, ["notredame", "yosemite", "liberty", "notredame_harris",
+                               "yosemite_harris", "liberty_harris"], "name")
+        validate_dataset_param_value(nreq_param_int, param_dict, int)
+        validate_dataset_param_value(nreq_param_bool, param_dict, bool)
+
+        check_sampler_shuffle_shard_options(param_dict)
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_places365_dataset(method):
+    """A wrapper that wraps a parameter checker around the original Dataset(Places365Dataset)."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        _, param_dict = parse_user_args(method, *args, **kwargs)
+
+        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
+        nreq_param_bool = ['shuffle', 'small', 'decode']
+
+        dataset_dir = param_dict.get('dataset_dir')
+        check_dir(dataset_dir)
+
+        usage = param_dict.get('usage')
+        if usage is not None:
+            check_valid_str(usage, ["train-standard", "train-challenge", "val"], "usage")
 
         validate_dataset_param_value(nreq_param_int, param_dict, int)
         validate_dataset_param_value(nreq_param_bool, param_dict, bool)
@@ -432,7 +492,7 @@ def check_minddataset(method):
         dataset_file = param_dict.get('dataset_file')
         if isinstance(dataset_file, list):
             if len(dataset_file) > 4096:
-                raise ValueError("length of dataset_file should less than or equal to {}.".format(4096))
+                raise ValueError("length of dataset_file should be less than or equal to {}.".format(4096))
             for f in dataset_file:
                 check_file(f)
         else:
@@ -475,7 +535,7 @@ def check_generatordataset(method):
             raise ValueError("Neither columns_names nor schema are provided.")
 
         if schema is not None:
-            if not isinstance(schema, datasets.Schema) and not isinstance(schema, str):
+            if not isinstance(schema, (datasets.Schema, str)):
                 raise ValueError("schema should be a path to schema file or a schema object.")
 
         # check optional argument
@@ -488,13 +548,7 @@ def check_generatordataset(method):
 
         num_shards = param_dict.get("num_shards")
         shard_id = param_dict.get("shard_id")
-        if (num_shards is None) != (shard_id is None):
-            # These two parameters appear together.
-            raise ValueError("num_shards and shard_id need to be passed in together.")
-        if num_shards is not None:
-            check_pos_int32(num_shards, "num_shards")
-            if shard_id >= num_shards:
-                raise ValueError("shard_id should be less than num_shards.")
+        check_dataset_num_shards_shard_id(num_shards, shard_id)
 
         sampler = param_dict.get("sampler")
         if sampler is not None:
@@ -716,7 +770,7 @@ def check_map(method):
     def new_method(self, *args, **kwargs):
         from mindspore.dataset.callback import DSCallback
         [_, input_columns, output_columns, column_order, num_parallel_workers, python_multiprocessing, cache,
-         callbacks, max_rowsize], _ = \
+         callbacks, max_rowsize, offload], _ = \
             parse_user_args(method, *args, **kwargs)
 
         nreq_param_columns = ['input_columns', 'output_columns', 'column_order']
@@ -728,6 +782,7 @@ def check_map(method):
         type_check(python_multiprocessing, (bool,), "python_multiprocessing")
         check_cache_option(cache)
         type_check(max_rowsize, (int,), "max_rowsize")
+        type_check(offload, (bool,), "offload")
 
         if callbacks is not None:
             if isinstance(callbacks, (list, tuple)):
@@ -1668,3 +1723,33 @@ def check_fake_image_dataset(method):
         return method(self, *args, **kwargs)
 
     return new_method
+
+
+def check_ag_news_dataset(method):
+    """A wrapper that wraps a parameter checker around the original Dataset(AGNewsDataset)."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        _, param_dict = parse_user_args(method, *args, **kwargs)
+
+        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
+
+        # check dataset_files; required argument
+        dataset_dir = param_dict.get('dataset_dir')
+        check_dir(dataset_dir)
+
+        # check usage
+        usage = param_dict.get('usage')
+        if usage is not None:
+            check_valid_str(usage, ["train", "test", "all"], "usage")
+
+        validate_dataset_param_value(nreq_param_int, param_dict, int)
+        check_sampler_shuffle_shard_options(param_dict)
+
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+    

@@ -32,6 +32,7 @@
 #define C4NUM 4
 #define C5NUM 5
 #define C6NUM 6
+#define C7NUM 7
 #define C8NUM 8
 #define C12NUM 12
 #define C16NUM 16
@@ -39,6 +40,8 @@
 #define C24NUM 24
 #define C32NUM 32
 #define C40NUM 40
+#define C48NUM 48
+#define C56NUM 56
 #define C64NUM 64
 #define TILE_NUM 8
 
@@ -54,15 +57,15 @@
 
 #define MSVALID(left, x, right) (MSMIN((MSMAX(left, x)), right))
 #define SIZE_MUL_OVERFLOW(x, y) (((x) == 0) ? false : (SIZE_MAX / (x)) < (y))
-#define INT_MUL_OVERFLOW(x, y)                                                             \
-  ((x == 0) ? false                                                                        \
-            : ((x) > 0 ? ((y >= 0) ? (INT_MAX / (x)) < (y) : (INT_MAX / (x)) < (-1 * (y))) \
-                       : ((y >= 0) ? (INT_MAX / (x)) > (-1 * (y)) : (INT_MAX / (x)) > (y))))
+#define INT_MUL_OVERFLOW(x, y)                                                                 \
+  (((x) == 0) ? false                                                                          \
+              : ((x) > 0 ? (((y) >= 0) ? (INT_MAX / (x)) < (y) : (INT_MAX / (x)) < (-1 * (y))) \
+                         : (((y) >= 0) ? (INT_MAX / (x)) > (-1 * (y)) : (INT_MAX / (x)) > (y))))
 
-#define INT_MUL_OVERFLOW_THRESHOLD(x, y, threshold)                                                \
-  ((x == 0) ? false                                                                                \
-            : ((x) > 0 ? ((y >= 0) ? ((threshold) / (x)) < (y) : ((threshold) / (x)) < (-1 * (y))) \
-                       : ((y >= 0) ? ((threshold) / (x)) > (-1 * (y)) : ((threshold) / (x)) > (y))))
+#define INT_MUL_OVERFLOW_THRESHOLD(x, y, threshold)                                                    \
+  (((x) == 0) ? false                                                                                  \
+              : ((x) > 0 ? (((y) >= 0) ? ((threshold) / (x)) < (y) : ((threshold) / (x)) < (-1 * (y))) \
+                         : (((y) >= 0) ? ((threshold) / (x)) > (-1 * (y)) : ((threshold) / (x)) > (y))))
 
 #define INT_ADD_OVERFLOW(x, y) (INT_MAX - (x)) < (y)
 
@@ -76,6 +79,7 @@
 #define THIRD_INPUT 2
 #define FOURTH_INPUT 3
 #define FIFTH_INPUT 4
+#define SIXTH_INPUT 5
 
 #define DIMENSION_1D 1
 #define DIMENSION_2D 2

@@ -475,7 +475,7 @@ void AnfExporter::OutputStatementComment(std::ofstream &ofs, const CNodePtr &nod
       comment << ",";
     }
     FuncGraphPtr fg = GetValueNode<FuncGraphPtr>(arg);
-    std::string func_graph_id = fg->debug_info()->get_id();
+    auto func_graph_id = fg->debug_info()->get_id();
     comment << " fg_" << func_graph_id << "=" << fg->ToString();
   }
   if (has_comment) {
@@ -526,7 +526,7 @@ void AnfExporter::OutputCNodes(std::ofstream &ofs, const std::vector<AnfNodePtr>
   if (func_graph == nullptr) {
     return;
   }
-
+  MS_LOG_TRY_CATCH_SCOPE;
   int idx = 1;
   std::map<AnfNodePtr, int> apply_map;
   for (const AnfNodePtr &node : nodes) {

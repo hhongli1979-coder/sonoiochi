@@ -282,7 +282,6 @@ void Debugger::PreExecuteGraphDebugger(const std::vector<KernelGraphPtr> &graphs
   if (device_target_ != kGPUDevice) {
     return;
   }
-  E2eDump::UpdateIterGPUDump();
   // Store graphs that are run in one step.
   graph_ptr_step_vec_ = graphs;
   for (size_t graph_index = 0; graph_index < graphs.size(); ++graph_index) {
@@ -290,7 +289,6 @@ void Debugger::PreExecuteGraphDebugger(const std::vector<KernelGraphPtr> &graphs
     if (debugger_) {
       debugger_->PreExecute(graph);
     }
-    DumpSetup(graph);
   }
 }
 
@@ -390,6 +388,7 @@ uint32_t Debugger::GetRankID() {
 
 void Debugger::Dump(const KernelGraphPtr &kernel_graph) const {
   uint32_t rank_id = GetRankID();
+  E2eDump::DumpRunIter(kernel_graph, rank_id);
   if (debugger_ && debugger_->DebuggerBackendEnabled()) {
     MS_EXCEPTION_IF_NULL(kernel_graph);
     (void)E2eDump::DumpParametersAndConstData(kernel_graph.get(), rank_id, debugger_.get());
@@ -407,9 +406,8 @@ void Debugger::DumpSingleNode(const CNodePtr &node, uint32_t graph_id) {
 
 void Debugger::DumpSetup(const KernelGraphPtr &kernel_graph) const {
   MS_LOG(INFO) << "Start!";
-  uint32_t rank_id = GetRankID();
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  E2eDump::DumpSetup(kernel_graph.get(), rank_id);
+  E2eDump::DumpSetup(kernel_graph.get());
   MS_LOG(INFO) << "Finish!";
 }
 
@@ -459,6 +457,7 @@ void Debugger::PostExecuteGraphDebugger() {
   if (debugger_) {
     debugger_->PostExecute();
   }
+  E2eDump::UpdateIterGPUDump();
 }
 
 void Debugger::PostExecute() {
@@ -992,7 +991,7 @@ void Debugger::RemoveWatchpoint(const int32_t id) { debug_services_->RemoveWatch
 std::list<TensorProto> Debugger::LoadTensors(const ProtoVector<TensorProto> &tensors) const {
   std::vector<std::string> name;
   std::vector<std::string> ret_name;
-  std::vector<char *> data_ptr;
+  std::vector<const char *> data_ptr;
   std::vector<ssize_t> data_size;
   std::vector<unsigned int> dtype;
   std::vector<std::vector<int64_t>> shape;

@@ -72,8 +72,7 @@ bool QuantStrategy::CanOpFullQuantized(const AnfNodePtr &node) {
                                                           prim::kPrimSplit,         prim::kPrimTranspose,
                                                           prim::kPrimReduceFusion,  prim::kPrimDivFusion,
                                                           prim::kPrimSqrt,          prim::kPrimPowFusion,
-                                                          prim::kPrimUnsqueeze,     prim::kPrimLayerNormFusion,
-                                                          prim::kPrimAffine};
+                                                          prim::kPrimUnsqueeze,     prim::kPrimAffine};
   // The return node does not need to be quantified.
   if (opt::CheckPrimitiveType(cnode, prim::kPrimReturn) || opt::CheckPrimitiveType(cnode, prim::kPrimMakeTuple)) {
     return false;
@@ -91,7 +90,7 @@ bool QuantStrategy::CanOpFullQuantized(const AnfNodePtr &node) {
   auto ret = opt::GetDataTypeFromAnfNode(cnode, &type_id);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Fetch DataType from cnode failed.";
-    return ret;
+    return false;
   }
 
   bool is_data_type_fp32 = type_id == kNumberTypeFloat32;
@@ -132,15 +131,19 @@ bool QuantStrategy::CanTensorQuantized(const AnfNodePtr &input_node, int preferr
   if (weight_shape.size() < kDim2) {  // do not quant single dim tensors
     return false;
   }
-  size_t shape_size = std::accumulate(weight_shape.begin(), weight_shape.end(), 1, std::multiplies<int>());
-  if (shape_size < min_quant_weight_size_) {
-    MS_LOG(INFO) << "shape_size " << shape_size << " less min_quant_weight_size_ " << shape_size;
+  int64_t total_shape_size = 1;
+  for (auto shape : weight_shape) {
+    MS_CHECK_FALSE_MSG(INT_MUL_OVERFLOW(total_shape_size, shape), RET_ERROR, "Int mul overflow");
+    total_shape_size *= shape;
+  }
+  if (total_shape_size < 0 || static_cast<size_t>(total_shape_size) < min_quant_weight_size_) {
+    MS_LOG(INFO) << "shape_size " << total_shape_size << " less min_quant_weight_size_ " << min_quant_weight_size_;
     return false;
   }
 
   // min_quant_weight_channel_ only supports convolution
   if (weight_shape.size() > kDim2 && weight_shape[preferred_dim] <= static_cast<int>(min_quant_weight_channel_)) {
-    MS_LOG(INFO) << "preferred_dim shape" << weight_shape[preferred_dim] << " less min_quant_weight_channel_ "
+    MS_LOG(INFO) << "preferred_dim shape:" << weight_shape[preferred_dim] << " less min_quant_weight_channel_ "
                  << min_quant_weight_channel_;
     return false;
   }
@@ -428,7 +431,8 @@ std::string NodePrimitiveType(const CNodePtr &cnode) {
   return primitive_c->name();
 }
 
-SessionModel CreateSessionByFuncGraph(const FuncGraphPtr &func_graph, const converter::Flags &flags, int thread_num) {
+SessionModel CreateSessionByFuncGraph(const FuncGraphPtr &func_graph, const converter::Flags &flags, int thread_num,
+                                      int *size) {
   SessionModel sm;
   auto meta_graph = Export(func_graph, true, true);
   if (meta_graph == nullptr) {
@@ -450,13 +454,13 @@ SessionModel CreateSessionByFuncGraph(const FuncGraphPtr &func_graph, const conv
   auto offset = schema::MetaGraph::Pack(builder, meta_graph);
   builder.Finish(offset);
   schema::FinishMetaGraphBuffer(builder, offset);
-  auto size = builder.GetSize();
+  *size = builder.GetSize();
   auto *content = reinterpret_cast<const char *>(builder.GetBufferPointer());
   if (content == nullptr) {
     MS_LOG(ERROR) << "GetBufferPointer return null";
     return sm;
   }
-  auto model = lite::Model::Import(content, size);
+  auto model = lite::Model::Import(content, *size);
   if (model == nullptr) {
     MS_LOG(ERROR) << "Import model failed";
     return sm;
@@ -468,6 +472,7 @@ SessionModel CreateSessionByFuncGraph(const FuncGraphPtr &func_graph, const conv
     MS_LOG(ERROR) << "create session failed.";
     model->Free();
     delete meta_graph;
+    delete model;
     return sm;
   }
 
@@ -477,6 +482,7 @@ SessionModel CreateSessionByFuncGraph(const FuncGraphPtr &func_graph, const conv
     model->Free();
     delete meta_graph;
     delete session;
+    delete model;
     return sm;
   }
   model->Free();
@@ -486,52 +492,9 @@ SessionModel CreateSessionByFuncGraph(const FuncGraphPtr &func_graph, const conv
   return sm;
 }
 
-FuncGraphPtr CopyFuncGraph(const FuncGraphPtr &func_graph) {
-  MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
-  Cloner cloner({func_graph}, true, true, true, std::make_shared<TraceCopy>(), nullptr);
-  auto new_func_graph = cloner[func_graph];
-
-  std::map<std::string, CNodePtr> old_cnode_map;
-  for (const auto &cnode : func_graph->GetOrderedCnodes()) {
-    old_cnode_map[cnode->fullname_with_scope()] = cnode;
-  }
-
-  for (auto &cnode : new_func_graph->GetOrderedCnodes()) {
-    auto cnode_name = cnode->fullname_with_scope();
-    auto old_cnode_iter = old_cnode_map.find(cnode_name);
-    if (old_cnode_iter == old_cnode_map.end()) {
-      MS_LOG(ERROR) << "can not find node: " << cnode_name;
-      return nullptr;
-    }
-    auto old_cnode = old_cnode_iter->second;
-    auto inputs = cnode->inputs();
-    for (const auto &input_node : inputs) {
-      if (input_node->isa<Parameter>()) {
-        auto param_node = input_node->cast<ParameterPtr>();
-        if (!param_node->has_default()) {
-          MS_LOG(ERROR) << "Param node has no default parameter: " << cnode_name;
-          return nullptr;
-        }
-        auto old_tensor_info = std::static_pointer_cast<tensor::Tensor>(param_node->default_param());
-        if (old_tensor_info == nullptr) {
-          MS_LOG(ERROR) << "Default param of param node is not a tensor info:" << cnode_name;
-          return nullptr;
-        }
-        auto new_tensor_info = lite::CreateTensorInfo(old_tensor_info->data().data(), old_tensor_info->data().nbytes(),
-                                                      old_tensor_info->shape(), old_tensor_info->data_type());
-        if (new_tensor_info == nullptr) {
-          MS_LOG(ERROR) << "Create tensor info failed";
-          return nullptr;
-        }
-        auto status = lite::InitParameterFromTensorInfo(param_node, new_tensor_info);
-        if (status != RET_OK) {
-          MS_LOG(ERROR) << "init parameter from tensor info failed";
-          return nullptr;
-        }
-      }
-    }  // end inputs loop
-  }    // end cnodes loop
-  return new_func_graph;
+SessionModel CreateSessionByFuncGraph(const FuncGraphPtr &func_graph, const converter::Flags &flags, int thread_num) {
+  int size = 0;
+  return CreateSessionByFuncGraph(func_graph, flags, thread_num, &size);
 }
 
 void GetLiteParameter(const AnfNodePtr &node, ParameterPtr *param_node, tensor::TensorPtr *tensor_info) {
@@ -558,7 +521,8 @@ void GetLiteParameter(const AnfNodePtr &node, ParameterPtr *param_node, tensor::
   }
 }
 
-STATUS UpdateTensorDataAndSize(const tensor::TensorPtr &weight, void *quant_datas, int new_size, TypeId new_data_type) {
+STATUS UpdateTensorDataAndSize(const ParameterPtr &parameter, const tensor::TensorPtr &weight, void *quant_datas,
+                               int new_size, TypeId new_data_type) {
   MS_CHECK_TRUE_RET(weight != nullptr, RET_NULL_PTR);
   MS_CHECK_TRUE_RET(new_size > 0, RET_NULL_PTR);
   weight->set_data_type(new_data_type);
@@ -570,10 +534,48 @@ STATUS UpdateTensorDataAndSize(const tensor::TensorPtr &weight, void *quant_data
     MS_LOG(ERROR) << "memcpy data failed.";
     return RET_ERROR;
   }
+  // set dtype
+  auto abstract_base = parameter->abstract();
+  if (abstract_base == nullptr) {
+    MS_LOG(ERROR) << "Abstract of parameter is nullptr, " << parameter->name();
+    return RET_NULL_PTR;
+  }
+  if (!utils::isa<abstract::AbstractTensorPtr>(abstract_base)) {
+    MS_LOG(ERROR) << "Abstract of parameter should be anstract tensor, " << parameter->name();
+    return RET_ERROR;
+  }
+  auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(abstract_base);
+  CHECK_NULL_RETURN(abstract_tensor);
+  CHECK_NULL_RETURN(abstract_tensor->element());
+  abstract_tensor->element()->set_type(TypeIdToType(new_data_type));
   return RET_OK;
 }
 
-int CalChannels(const ShapeVector &dims, int channel_cnt, bool *channel_at_first) {
+int GetMatMulPreferredDim(const PrimitivePtr &primitive, int input_index, const std::vector<int> &dims) {
+  size_t last_first_index = dims.size() - 1;
+  size_t last_second_index = dims.size() - 2;
+  auto matmul_prim = primitive->cast<std::shared_ptr<ops::MatMul>>();
+  MS_ASSERT(matmul_prim != nullptr);
+  // For MatMul A
+  if (input_index == 0) {
+    if (matmul_prim->GetAttr(ops::kTransposeA) != nullptr && matmul_prim->get_transpose_a()) {
+      return last_first_index;
+    } else {
+      return last_second_index;
+    }
+  }
+  // For MatMul B
+  if (input_index == 1) {
+    if (matmul_prim->GetAttr(ops::kTransposeB) != nullptr && matmul_prim->get_transpose_b()) {
+      return last_second_index;
+    } else {
+      return last_first_index;
+    }
+  }
+  return 0;
+}
+
+int CalChannels(const std::vector<int> &dims, int channel_cnt, bool *channel_at_first) {
   auto channels = dims[0];
   if (!(*channel_at_first)) {
     if (dims.size() != 2) {
@@ -588,38 +590,25 @@ int CalChannels(const ShapeVector &dims, int channel_cnt, bool *channel_at_first
   return channels;
 }
 
-void CalQuantAssitInfo(const PrimitivePtr &primitive, const ShapeVector &shapes, int index, bool *channel_at_first,
-                       int *channel_cnt) {
-  MS_ASSERT(primitive != nullptr);
-  if (shapes.empty()) {
-    MS_LOG(ERROR) << " shape vector is empty.";
-    return;
+int GetPreferredDim(const PrimitivePtr &primitive, int input_index, const std::vector<int> &dims) {
+  if (primitive->name() == ops::kNameMatMul) {
+    return GetMatMulPreferredDim(primitive, input_index, dims);
   }
-  if (primitive->name() == ops::kNameMatMul && static_cast<int>(shapes.size()) == DIMENSION_2D) {
-    auto matmul_prim = primitive->cast<std::shared_ptr<ops::MatMul>>();
-    MS_ASSERT(matmul_prim != nullptr);
-    *channel_at_first =
-      index != 1 || (matmul_prim->GetAttr(ops::kTransposeB) != nullptr && matmul_prim->get_transpose_b());
-  } else if (primitive->name() == ops::kNameLSTM) {
-    if (index == kLstmInputWeightIndex || index == kLstmStateWeightIndex) {
-      if (shapes.size() != kLstmWeightShapeSize) {
-        MS_LOG(WARNING) << "unexpected lstm shape size: " << shapes.size();
-      } else {
-        *channel_cnt = shapes[0] * shapes[1];
-      }
-    } else if (index == kLstmBiasIndex) {
-      if (shapes.size() != kLstmBiasShapeSize) {
-        MS_LOG(WARNING) << "unexpected lstm shape size: " << shapes.size();
-      } else {
-        auto tensor_elem_cnt = shapes[0] * shapes[1];
-        if (tensor_elem_cnt % kSingleDirBiasTensorSize == 0) {
-          *channel_cnt = kSingleDirBiasTensorSize;
-        }
-      }
+  // The first index.
+  return 0;
+}
+
+std::vector<int> ConvertShapeVectorToInt32(const ShapeVector &dims) {
+  std::vector<int> shape;
+  for (auto dim : dims) {
+    if (dim > INT32_MAX || dim < INT32_MIN) {
+      MS_LOG(ERROR) << dim << " over int32 range.";
+      shape.push_back(-1);
     } else {
-      MS_LOG(WARNING) << "unexpected index of lstm: " << index;
+      shape.push_back(dim);
     }
   }
+  return shape;
 }
 
 void CalQuantAssitInfo(const schema::PrimitiveT &primitive, const std::vector<int> &shapes, int index,
@@ -655,8 +644,9 @@ void CalQuantAssitInfo(const schema::PrimitiveT &primitive, const std::vector<in
   }
 }
 
-STATUS MixedBitQuantFilter(const tensor::TensorPtr &weight, const PrimitivePtr &primitive, QuantType quant_type,
-                           WeightQuantType weight_quant_type, TypeId quant_data_type, double init_scale, int index) {
+STATUS MixedBitQuantFilter(const ParameterPtr &parameter, const tensor::TensorPtr &weight,
+                           const PrimitivePtr &primitive, QuantType quant_type, WeightQuantType weight_quant_type,
+                           TypeId quant_data_type, double init_scale, int index) {
   MS_CHECK_TRUE_RET(primitive != nullptr, RET_NULL_PTR);
   MS_CHECK_TRUE_RET(weight != nullptr, RET_NULL_PTR);
   auto dims = weight->shape();
@@ -676,14 +666,29 @@ STATUS MixedBitQuantFilter(const tensor::TensorPtr &weight, const PrimitivePtr &
 
   std::vector<int16_t> quant_data(elem_count);
   int ret = RET_OK;
-  if (weight_quant_type == MIXED_BIT_PER_LAYER) {
-    MixedBitWeightQuantizer quantizer(init_scale);
-    quantizer.DoQuantization(static_cast<float *>(weight->data_c()), weight->shape_c(), 0, &quant_params, &quant_data);
-  } else {
+  if (weight_quant_type != MIXED_BIT_PER_LAYER) {
     MS_LOG(ERROR) << "Unsupported weight quant type:" << weight_quant_type;
+    return RET_ERROR;
   }
+  MixedBitWeightQuantizer quantizer(init_scale);
+  ret =
+    quantizer.DoQuantization(static_cast<float *>(weight->data_c()), weight->shape_c(), 0, &quant_params, &quant_data);
+  if (ret == RET_NO_CHANGE) {
+    int quant_max = 127;
+    int quant_min = -128;
+    int bit_num = 8;
+    MS_LOG(WARNING)
+      << parameter->fullname_with_scope()
+      << " mixed bit quantization search failed, the current layer rolls back to 8 bit fixed quantization.";
+    return FixedBitQuantFilter<int8_t>(parameter, weight, primitive, QuantType_QUANT_WEIGHT, quant_max, quant_min,
+                                       bit_num, FIXED_BIT_PER_CHANNEL, kNumberTypeInt8, index);
+  }
+  if (ret != RET_OK) {
+    return ret;
+  }
+
   auto status =
-    UpdateTensorDataAndSize(weight, quant_data.data(), quant_data.size() * sizeof(int16_t), quant_data_type);
+    UpdateTensorDataAndSize(parameter, weight, quant_data.data(), quant_data.size() * sizeof(int16_t), quant_data_type);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "UpdateTensorDataAndSize error";
     return RET_ERROR;
@@ -695,8 +700,10 @@ STATUS MixedBitQuantFilter(const tensor::TensorPtr &weight, const PrimitivePtr &
   }
   auto quant_param_holder = GetCNodeQuantHolder(primitive);
   quant_param_holder->set_input_quant_param(index, quant_params);
+  quant_param_holder->set_quant_type(quant_type);
   return ret;
 }
+
 bool CheckNodeInSet(const CNodePtr &cnode, const std::set<PrimitivePtr> &support_primitive_types) {
   for (const auto &type : support_primitive_types) {
     if (opt::CheckPrimitiveType(cnode, type)) {

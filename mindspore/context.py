@@ -62,7 +62,7 @@ def _make_directory(path):
             os.makedirs(path)
             real_path = path
         except PermissionError as e:
-            logger.error(f"No write permission on the directory `{path}`, error = {e}")
+            logger.critical(f"No write permission on the directory `{path}`, error = {e}")
             raise ValueError(f"No write permission on the directory `{path}`.")
     return real_path
 
@@ -170,6 +170,10 @@ class _Context:
     def set_param(self, param, value):
         self._context_handle.set_param(param, value)
 
+    def get_mode(self):
+        """Get current mode."""
+        return self.get_param(ms_ctx_param.mode)
+
     def set_mode(self, mode):
         """
         Switch between Graph mode and PyNative mode.
@@ -180,6 +184,10 @@ class _Context:
         if mode == PYNATIVE_MODE:
             if self.enable_debug_runtime:
                 self.set_backend_policy("vm")
+            parallel_mode = _get_auto_parallel_context("parallel_mode")
+            if parallel_mode not in (ParallelMode.DATA_PARALLEL, ParallelMode.STAND_ALONE):
+                raise ValueError(f"Pynative Only support STAND_ALONE and DATA_PARALLEL for ParallelMode,"
+                                 f"but got {parallel_mode.upper()}.")
             self._context_switches.push(True, None)
         elif mode == GRAPH_MODE:
             if self.enable_debug_runtime:
@@ -345,7 +353,8 @@ def _context():
 @args_type_check(device_num=int, global_rank=int, gradients_mean=bool, gradient_fp32_sync=bool, parallel_mode=str,
                  auto_parallel_search_mode=str, parameter_broadcast=bool, strategy_ckpt_load_file=str,
                  strategy_ckpt_save_file=str, full_batch=bool, enable_parallel_optimizer=bool,
-                 all_reduce_fusion_config=list, pipeline_stages=int, grad_accumulation_step=int)
+                 all_reduce_fusion_config=list, pipeline_stages=int, grad_accumulation_step=int,
+                 parallel_optimizer_config=dict)
 def set_auto_parallel_context(**kwargs):
     r"""
     Set auto parallel context, which is valid only for Ascend and GPU target.
@@ -371,7 +380,7 @@ def set_auto_parallel_context(**kwargs):
     parallel_mode                strategy_ckpt_load_file
     all_reduce_fusion_config     strategy_ckpt_save_file
     enable_parallel_optimizer    dataset_strategy
-               \                 pipeline_stages
+    parallel_optimizer_config    pipeline_stages
                \                 grad_accumulation_step
     ===========================  ===========================
 
@@ -383,7 +392,8 @@ def set_auto_parallel_context(**kwargs):
         gradient_fp32_sync (bool): Run allreduce of gradients in fp32. "stand_alone", "data_parallel"
                      and "hybrid_parallel" do not support gradient_fp32_sync. Default: True.
         parallel_mode (str): There are five kinds of parallel modes, "stand_alone", "data_parallel",
-                     "hybrid_parallel", "semi_auto_parallel" and "auto_parallel". Default: "stand_alone".
+                     "hybrid_parallel", "semi_auto_parallel" and "auto_parallel". Note the pynative mode only supports
+                     the "stand_alone" and "data_parallel" mode. Default: "stand_alone".
 
                      - stand_alone: Only one processor is working.
 
@@ -427,6 +437,21 @@ def set_auto_parallel_context(**kwargs):
                         Default: 1.
         grad_accumulation_step (int): Set the accumulation steps of gradients in auto and semi auto parallel mode.
                         This should be a positive int. Default: 1.
+        parallel_optimizer_config (dict): A dict contains the keys and values for setting the parallel optimizer
+                        configure. The configure provides more detailed behavior control about parallel training
+                        when parallel optimizer is enabled. Currently it supports the key `gradient_accumulation_shard`.
+                        The configure will be effective when we use
+                        context.set_auto_parallel_context(enable_parallel_optimizer=True).
+                        It supports the following keys.
+
+                        - gradient_accumulation_shard: If ture, the accumulation gradient parameters will be
+                          sharded across the data parallel devices. This will
+                          introduce additional communication(ReduceScatter) at
+                          each step when accumulate the gradients, but saves a
+                          lot of device memories, thus can make model be trained
+                          with larger batch size. This configure is effective only
+                          when the model runs on pipeline training or gradient
+                          accumulation with data parallel.
 
     Raises:
         ValueError: If input key is not attribute in auto parallel context.
@@ -446,6 +471,8 @@ def set_auto_parallel_context(**kwargs):
         >>> context.set_auto_parallel_context(enable_parallel_optimizer=False)
         >>> context.set_auto_parallel_context(all_reduce_fusion_config=[8, 160])
         >>> context.set_auto_parallel_context(pipeline_stages=2)
+        >>> parallel_config = {"gradient_accumulation_shard": True}
+        >>> context.set_auto_parallel_context(parallel_optimizer_config=parallel_config, enable_parallel_optimizer=True)
     """
     _set_auto_parallel_context(**kwargs)
 
@@ -629,8 +656,8 @@ def set_context(**kwargs):
 
             configure RDR:
 
-            - enable: controls whether the RDR is enabled to collects the key data during training and
-              saves key data in the fault scenario. When set to true, the RDR will be turned on.
+            - enable: controls whether the RDR is enabled to collect the key data during training and
+              save key data in the fault scenario. When set to true, the RDR will be turned on.
               When set to false, the RDR will be turned off.
             - path: sets the path where RDR saves data. The current path must be absolute.
 
@@ -814,6 +841,17 @@ def get_context(attr_key):
     raise ValueError("Get context keyword %s is not recognized!" % attr_key)
 
 
+def _get_mode():
+    """
+    Get execution mode. Only for internal using.
+
+    Returns:
+        Object: The Value of execution mode.
+    """
+    ctx = _context()
+    return ctx.get_mode()
+
+
 class ParallelMode:
     """
     Parallel mode options.
@@ -848,12 +886,19 @@ def set_ps_context(**kwargs):
         These environment variables are listed below:
 
         MS_SERVER_NUM: Server number
+
         MS_WORKER_NUM: Worker number
+
         MS_SCHED_HOST: Scheduler IP address
+
         MS_SCHED_PORT: Scheduler port
+
         MS_ROLE: The role of this process:
+
         MS_SCHED: represents the scheduler,
+
         MS_WORKER: represents the worker,
+
         MS_PSERVER: represents the Server
 
     Args:

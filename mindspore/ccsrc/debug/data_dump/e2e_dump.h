@@ -35,9 +35,11 @@ class E2eDump {
  public:
   E2eDump() = default;
   ~E2eDump() = default;
-  static void DumpSetup(const session::KernelGraph *graph, uint32_t rank_id);
+  static void DumpSetup(const session::KernelGraph *graph);
 
   static void UpdateIterGPUDump();
+
+  static void DumpRunIter(const KernelGraphPtr &graph_ptr, uint32_t rank_id = 0);
 
   static void DumpData(const session::KernelGraph *graph, uint32_t rank_id, const Debugger *debugger = nullptr);
 
@@ -56,10 +58,6 @@ class E2eDump {
                              std::string *kernel_name, const Debugger *debugger);
 
   static bool DumpDirExists(const std::string &dump_path);
-
-  static bool MoveDumpFiles(const std::string &first_dir, const std::string &second_dir);
-
-  static bool DeleteDirContents(const std::string &dir_path);
 
  private:
   static void DumpOutput(const session::KernelGraph *graph, const std::string &dump_path, const Debugger *debugger);

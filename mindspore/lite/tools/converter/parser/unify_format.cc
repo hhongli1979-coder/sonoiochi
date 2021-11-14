@@ -265,7 +265,7 @@ STATUS UnifyFormatToNHWC::ConvertOnnxResizeForConstShape(const FuncGraphPtr &fun
     MS_LOG(ERROR) << "init parameter from tensor info failed";
     return RET_ERROR;
   }
-  cnode->set_input(kNumResizeInputShape, new_shape_node);
+  manager_->SetEdge(cnode, kNumResizeInputShape, new_shape_node);
   return RET_OK;
 }
 
@@ -288,16 +288,14 @@ STATUS UnifyFormatToNHWC::ConvertOnnxResizeForVariableShape(const FuncGraphPtr &
   MS_CHECK_TRUE_MSG(gather_prim != nullptr, RET_NULL_PTR, "gather_prim is nullptr.");
   auto value_ptr = MakeValue<int64_t>(NHWC);
   MS_CHECK_TRUE_MSG(value_ptr != nullptr, RET_NULL_PTR, "value_ptr is nullptr.");
-  gather_prim->AddAttr(ops::kFormat, value_ptr);
+  (void)gather_prim->AddAttr(ops::kFormat, value_ptr);
   gather_cnode->set_abstract(abstract->Clone());
   auto shape_ptr = std::make_shared<abstract::Shape>(indices_shape);
   MS_CHECK_TRUE_MSG(shape_ptr != nullptr, RET_NULL_PTR, "shape_ptr is nullptr.");
   abstract->set_shape(shape_ptr);
-  auto tr = func_graph->manager()->Transact();
-  tr.SetEdge(cnode, kNumIndex_2, gather_cnode);
-  tr.Commit();
+  manager_->SetEdge(cnode, kNumIndex_2, gather_cnode);
   auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-  prim->AddAttr(ops::kFormat, MakeValue<int64_t>(NHWC));
+  (void)prim->AddAttr(ops::kFormat, MakeValue<int64_t>(NHWC));
   return RET_OK;
 }
 
@@ -325,6 +323,7 @@ STATUS UnifyFormatToNHWC::ResizeNodeProcess(const FuncGraphPtr &func_graph, cons
 
 bool UnifyFormatToNHWC::ProcessResizeAndFormat(const FuncGraphPtr &func_graph) {
   MS_ASSERT(func_graph != nullptr);
+  manager_->AddFuncGraph(func_graph);
   auto node_list = TopoSort(func_graph->get_return());
   int status;
   for (auto &node : node_list) {
@@ -374,6 +373,11 @@ bool UnifyFormatToNHWC::ProcessResizeAndFormat(const FuncGraphPtr &func_graph) {
 
 bool UnifyFormatToNHWC::Run(const FuncGraphPtr &func_graph) {
   MS_ASSERT(func_graph != nullptr);
+  manager_ = Manage(func_graph, true);
+  if (manager_ == nullptr) {
+    MS_LOG(ERROR) << "manager is nullptr.";
+    return false;
+  }
   if (!ProcessResizeAndFormat(func_graph)) {
     MS_LOG(ERROR) << "ProcessResizeAndFormat failed.";
     return false;

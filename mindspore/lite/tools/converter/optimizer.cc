@@ -24,10 +24,11 @@ Optimizer::~Optimizer() {
   for (auto pass : graph_passes_) {
     delete (pass);
   }
-
+  graph_passes_.clear();
   for (auto pass : node_passes_) {
     delete (pass);
   }
+  node_passes_.clear();
 }
 
 void Optimizer::AddPass(GraphPass *graph_pass) {
@@ -53,7 +54,10 @@ STATUS Optimizer::Run(schema::MetaGraphT *graph_defT) {
       if (graph_node == nullptr) {
         return RET_ERROR;
       }
-      CHECK_NULL_RETURN(pass);
+      if (pass == nullptr) {
+        delete graph_node;
+        return RET_ERROR;
+      }
       status = pass->Run(graph_node);
       delete graph_node;
       if (status != RET_OK && status != RET_NO_CHANGE && status != RET_INFER_INVALID) {

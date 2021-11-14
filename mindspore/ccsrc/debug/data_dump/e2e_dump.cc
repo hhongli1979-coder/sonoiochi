@@ -52,8 +52,8 @@ void E2eDump::DumpGPUMemToFile(const std::string &file_path, const std::string &
   auto ret = debugger->DumpTensorToFile(original_kernel_name, trans_flag, file_path, format, int_shapes, host_type,
                                         device_type, addr.format(), slot);
   if (!ret) {
-    MS_LOG(ERROR) << "DumpTensorToFile Failed: flag:" << trans_flag << ", path:" << file_path
-                  << ", host_format:" << format;
+    MS_LOG(INFO) << "DumpTensorToFile Failed: flag:" << trans_flag << ", path:" << file_path
+                 << ", host_format:" << format;
   }
 #endif
 }
@@ -290,16 +290,12 @@ void E2eDump::UpdateIterDumpSetup(const session::KernelGraph *graph, bool sink_m
     MS_LOG(INFO) << "No need to update iteration for dataset graph.";
     return;
   }
-  if (starting_graph_id == INT32_MAX) {
-    // Identify the first graph id and not increasing dump iter for the first iteration (initial dump iter = 0).
-    starting_graph_id = graph_id;
-  } else {
-    // In multi network scripts, dump iter is equal to the number of networks that have been run so far.
-    dump_json_parser.UpdateDumpIter();
-  }
+
+  // In multi network scripts, dump iter is equal to the number of networks that have been executed so far.
+  dump_json_parser.UpdateDumpIter();
 }
 
-void E2eDump::DumpSetup(const session::KernelGraph *graph, uint32_t rank_id) {
+void E2eDump::DumpSetup(const session::KernelGraph *graph) {
   auto &dump_json_parser = DumpJsonParser::GetInstance();
   bool sink_mode = (ConfigManager::GetInstance().dataset_mode() || E2eDump::isDatasetGraph(graph));
 
@@ -308,10 +304,45 @@ void E2eDump::DumpSetup(const session::KernelGraph *graph, uint32_t rank_id) {
   }
 }
 
-void E2eDump::UpdateIterGPUDump() {
-  if (starting_graph_id != INT32_MAX) {
-    DumpJsonParser::GetInstance().UpdateDumpIter();
+void E2eDump::UpdateIterGPUDump() { DumpJsonParser::GetInstance().UpdateDumpIter(); }
+
+void E2eDump::DumpRunIter(const KernelGraphPtr &graph, uint32_t rank_id) {
+  auto &json_parser = DumpJsonParser::GetInstance();
+  if (!(json_parser.async_dump_enabled() || json_parser.e2e_dump_enabled())) {
+    return;
   }
+  bool sink_mode = (ConfigManager::GetInstance().dataset_mode() || graph->IsDatasetGraph());
+  auto iter_num = SizeToInt(LongToSize(ConfigManager::GetInstance().iter_num()));
+  if (graph->IsDatasetGraph()) {
+    MS_LOG(INFO) << "graph: " << graph->graph_id() << " is dataset graph, not creating graph history file.";
+    return;
+  }
+  std::string execution_order_path = json_parser.path() + "/rank_" + std::to_string(rank_id) + "/execution_order/";
+  std::string file_name_to_check =
+    execution_order_path + "/ms_global_execution_order_graph_" + std::to_string(graph->graph_id()) + ".csv";
+  auto real_path = Common::CreatePrefixPath(file_name_to_check);
+  if (!real_path.has_value()) {
+    MS_LOG(WARNING) << "Check file path: " << file_name_to_check << " failed.";
+    return;
+  }
+  std::string file_name = real_path.value();
+  ChangeFileMode(file_name, S_IWUSR);
+  std::ofstream fout(file_name, std::ofstream::app);
+  if (!fout.is_open()) {
+    MS_LOG(WARNING) << "Open file for saving graph global execution order failed.";
+    return;
+  }
+  if (sink_mode && json_parser.async_dump_enabled()) {
+    // for async dump when sink_mode = true, cur_dump_iter() = current_epoch
+    // dump history for all iterations in the epoch
+    for (int i = 0; i < iter_num; i++) {
+      fout << std::to_string(json_parser.cur_dump_iter() * iter_num + i) + "\n";
+    }
+  } else {
+    fout << std::to_string(json_parser.cur_dump_iter()) + "\n";
+  }
+  fout.close();
+  ChangeFileMode(file_name, S_IRUSR);
 }
 
 void E2eDump::DumpData(const session::KernelGraph *graph, uint32_t rank_id, const Debugger *debugger) {
@@ -386,56 +417,5 @@ bool E2eDump::DumpDirExists(const std::string &dump_path) {
     return true;
   }
   return false;
-}
-
-bool E2eDump::MoveDumpFiles(const std::string &first_dir, const std::string &second_dir) {
-  DIR *d_handle = opendir(first_dir.c_str());
-  struct dirent *next_file;
-
-  while ((next_file = readdir(d_handle)) != nullptr) {
-    if (next_file->d_type != DT_REG) {
-      continue;
-    }
-    // build the path for each file in the folder
-    std::string file_name = next_file->d_name;
-    std::string old_file_path = first_dir + "/" + file_name;
-    std::string new_file_path = second_dir + "/" + file_name;
-    if (rename(old_file_path.c_str(), new_file_path.c_str()) != 0) {
-      if (closedir(d_handle) == -1) {
-        MS_LOG(WARNING) << "Dump dir " << first_dir << " close failed!";
-      }
-      return false;
-    }
-  }
-  if (closedir(d_handle) == -1) {
-    MS_LOG(WARNING) << "Dump dir " << first_dir << " close failed!";
-  }
-  return true;
-}
-
-bool E2eDump::DeleteDirContents(const std::string &dir_path) {
-  DIR *d_handle = opendir(dir_path.c_str());
-  struct dirent *next_file;
-
-  while ((next_file = readdir(d_handle)) != nullptr) {
-    if (next_file->d_type != DT_REG) {
-      continue;
-    }
-    // build the path for each file in the folder
-    std::string file_name = next_file->d_name;
-    std::string file_path = dir_path + "/" + file_name;
-    int res = remove(file_path.c_str());
-    if (res != 0) {
-      // Could not remove the file
-      if (closedir(d_handle) == -1) {
-        MS_LOG(WARNING) << "Dump dir " << dir_path << " close failed!";
-      }
-      return false;
-    }
-  }
-  if (closedir(d_handle) == -1) {
-    MS_LOG(WARNING) << "Dump dir " << dir_path << " close failed!";
-  }
-  return true;
 }
 }  // namespace mindspore

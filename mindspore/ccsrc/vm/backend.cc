@@ -379,6 +379,7 @@ const ActorInfo &MindRTBackend::CompileGraphs(const FuncGraphPtr &func_graph) {
 
   // Compile root graph.
   graph_id_to_device_context_.clear();
+  func_graph_to_kernel_graph_ids_.clear();
   control_nodes_.clear();
   auto subgraph_need_compile = CompileGraph(root_graph);
 
@@ -476,6 +477,10 @@ void MindRTBackend::CompileGraph(const GraphSegmentPtr &segment, bool contain_mu
     }
 
     graph_id_to_device_context_[graph_id] = device_context;
+
+    const auto &func_graph = segment->nodes_[0]->func_graph();
+    MS_EXCEPTION_IF_NULL(func_graph);
+    func_graph_to_kernel_graph_ids_[func_graph].emplace_back(graph_id);
   } else {
     // Compile the cut node.
     auto cut_node = segment->nodes_[0];
@@ -866,6 +871,13 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args,
     }
   }
 
+  MS_EXCEPTION_IF_NULL(graph_compiler_);
+  graph_compiler_->Summary(graph_compiler_info.graphs_);
+
+  // Update device address for output node of graph.
+  // Summary processing will use the output device address, so must be after the summary processing.
+  actor_set->output_actor_->UpdateOutputDeviceAddress();
+
   // Fetch outputs.
   MS_EXCEPTION_IF_NULL(actor_set->output_actor_);
   auto &output_tensors = actor_set->output_actor_->outputs();
@@ -873,13 +885,6 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args,
     size_t output_position = 0;
     ConstructOutputs(root_graph_->output(), output_tensors, &output_position, outputs);
   }
-
-  MS_EXCEPTION_IF_NULL(graph_compiler_);
-  graph_compiler_->Summary(graph_compiler_info.graphs_);
-
-  // Update device address for output node of graph.
-  // Summary processing will use the output device address, so must be after the summary processing.
-  actor_set->output_actor_->UpdateOutputDeviceAddress();
   MS_LOG(INFO) << "Status record: end run actor: " << actor_info;
 }
 
@@ -971,8 +976,18 @@ std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(con
     (void)name.append("_").append(std::to_string(graph_id_to_context.first));
   }
 
+  FuncGraphToKernelGraph func_graph_to_kernel_graphs;
+  for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
+    const auto &func_graph = func_graph_to_kernel_graph_ids.first;
+    for (const auto &graph_id : func_graph_to_kernel_graph_ids.second) {
+      const auto &kernel_graph = graph_compiler_->Fetch(graph_id);
+      MS_EXCEPTION_IF_NULL(kernel_graph);
+      func_graph_to_kernel_graphs[func_graph].emplace_back(kernel_graph);
+    }
+  }
+
   auto parser = std::make_shared<ControlNodeParser>();
-  parser->Parse(control_nodes_, graphs, device_contexts, root_graph);
+  parser->Parse(control_nodes_, graphs, device_contexts, root_graph, func_graph_to_kernel_graphs);
 
   runtime::KernelMapPosition outputs_order;
   size_t outputs_num = 0;
@@ -980,13 +995,6 @@ std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(con
     AnfAlgo::VisitKernelWithReturnType(root_graph->output(), 0, false, {prim::kPrimTupleGetItem}).first;
   size_t position = 0;
   auto outputs = AnfAlgo::GetAllOutputWithIndex(root_output);
-  if (runtime::IsCallNode(root_output)) {
-    std::vector<AnfNodePtr> call_nodes;
-    size_t call_output_num = runtime::FetchOutputSizebyCallNode(root_output, &call_nodes);
-    for (size_t i = 0; i < call_output_num; ++i) {
-      (void)outputs.emplace_back(root_output, i);
-    }
-  }
   outputs_num = outputs.size();
   for (const auto &output : outputs) {
     if (outputs_order.count(output) == 0) {
@@ -1033,7 +1041,7 @@ std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(
   auto parser = std::make_shared<ControlNodeParser>();
   return std::make_unique<GraphCompilerInfo>(graphs, device_contexts, tensors_mask_list, input_tensors_list,
                                              std::vector<AnfNodePtr>(), std::vector<AnfNodePtr>(), parser,
-                                             outputs_order, outputs_order.size(), actor_info, need_erase,
+                                             outputs_order, 0, actor_info, need_erase,
                                              runtime::GraphExecutionStrategy::kStep);
 }
 

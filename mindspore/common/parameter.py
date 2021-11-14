@@ -81,7 +81,37 @@ class Parameter(Tensor_):
     Args:
         default_input (Union[Tensor, int, float, numpy.ndarray, list]): Parameter data,
             to initialize the parameter data.
-        name (str): Name of the child parameter. Default: None.
+        name (str): Name of the parameter. Default: None.
+
+            1) If the parameter is not given a name, the default name is its variable name. For example, the name of
+            param_a below is name_a, and the name of param_b is the variable name param_b.
+
+            .. code-block::
+                self.param_a = Parameter(Tensor([1], ms.float32), name="name_a")
+                self.param_b = Parameter(Tensor([2], ms.float32))
+
+            2) If parameter in list or tuple is not given a name, will give it a unique name. For example, the names of
+            parameters below are Parameter$1 and Parameter$2.
+
+            .. code-block::
+                self.param_list = [Parameter(Tensor([3], ms.float32)),
+                                   Parameter(Tensor([4], ms.float32))]
+
+            3) If the parameter is given a name, and the same name exists between different parameters, an exception
+            will be thrown. For example, "its name 'name_a' already exists." will be thrown.
+
+            .. code-block::
+                self.param_a = Parameter(Tensor([1], ms.float32), name="name_a")
+                self.param_tuple = (Parameter(Tensor([5], ms.float32), name="name_a"),
+                                    Parameter(Tensor([6], ms.float32)))
+
+            4) If a parameter appear multiple times in list or tuple, check the name of the object only once. For
+            example, the following example will not throw an exception.
+
+            .. code-block::
+                self.param_a = Parameter(Tensor([1], ms.float32), name="name_a")
+                self.param_tuple = (self.param_a, self.param_a)
+
         requires_grad (bool): True if the parameter requires gradient. Default: True.
         layerwise_parallel (bool): When layerwise_parallel is true in data/hybrid parallel mode,
             broadcast and gradients communication would not be applied to parameters. Default: False.
@@ -329,7 +359,8 @@ class Parameter(Tensor_):
     @comm_fusion.setter
     def comm_fusion(self, comm_fusion_):
         if context.get_context("mode") == context.PYNATIVE_MODE and "auto_parallel" in _get_parallel_mode():
-            raise RuntimeError("`comm_fusion` does not support PYNATIVE_MODE")
+            raise RuntimeError(
+                "`comm_fusion` does not support PYNATIVE_MODE in AUTO_PARALLEL and SEMI_AUTO_PARALLEL mode.")
         Validator.check_non_negative_int(comm_fusion_)
         self.param_info.comm_fusion = comm_fusion_
 
@@ -466,7 +497,13 @@ class Parameter(Tensor_):
 
     @property
     def requires_grad(self):
-        """Return whether the parameter requires gradient."""
+        """
+        Return whether the parameter requires gradient.
+
+        The main function of requires_grad is to tell auto grad to start recording operations on a Tensor.
+        If a Tensor has requires_grad=False, then Tensor requires_grad will make auto grad start recording
+        operations on the tensor.
+        """
         return self.param_info.requires_grad
 
     @requires_grad.setter

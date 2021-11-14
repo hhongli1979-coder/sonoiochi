@@ -24,6 +24,7 @@
 #include <vector>
 #include <memory>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <set>
 
@@ -73,6 +74,9 @@ using FuncGraphVector = std::vector<FuncGraphPtr>;
 
 class Primitive;
 using PrimitivePtr = std::shared_ptr<Primitive>;
+class PrimitiveHasher;
+class PrimitiveEqual;
+using PrimitiveSet = std::unordered_set<PrimitivePtr, PrimitiveHasher, PrimitiveEqual>;
 
 class BaseRef;
 
@@ -103,18 +107,23 @@ class MS_CORE_API AnfNode : public Base {
   /// \brief Constructor.
   ///
   /// \param[in] func_graph The FuncGraph to which this AnfNode belongs.
-  explicit AnfNode(const FuncGraphPtr &func_graph)
+  /// \param[in] debug_info The debug info to be used for this AnfNode.
+  AnfNode(const FuncGraphPtr &func_graph, NodeDebugInfoPtr &&debug_info)
       : func_graph_(FuncGraphWeakPtr(func_graph)),
         abstract_(nullptr),
         intermediate_abstract_(nullptr),
-        debug_info_(std::make_shared<NodeDebugInfo>()),
+        debug_info_(std::move(debug_info)),
         fullname_with_scope_(""),
         hash_(std::hash<const AnfNode *>()),
+        scope_(ScopeManager::GetInstance().GetCurrentScope()),
         kernel_info_(nullptr),
         interpret_(false),
-        interpreted_node_(nullptr) {
-    scope_ = ScopeManager::GetInstance().GetCurrentScope();
-  }
+        interpreted_node_(nullptr) {}
+
+  /// \brief Constructor.
+  ///
+  /// \param[in] func_graph The FuncGraph to which this AnfNode belongs.
+  explicit AnfNode(const FuncGraphPtr &func_graph) : AnfNode(func_graph, std::make_shared<NodeDebugInfo>()) {}
 
   /// \brief Destructor.
   ~AnfNode() override = default;
@@ -375,7 +384,7 @@ class MS_CORE_API AnfNode : public Base {
 // stop_gradient_: a flag used to stop gradient.
 // Using stop_gradient() to get this flag, mainly used in ad.
 // Using set_stop_gradient() to set this flag.
-class MS_CORE_API CNode : public AnfNode, public EffectInfoHolder {
+class MS_CORE_API CNode final : public AnfNode, public EffectInfoHolder {
  public:
   /// \brief Constructor.
   ///
@@ -402,6 +411,13 @@ class MS_CORE_API CNode : public AnfNode, public EffectInfoHolder {
     primal_attrs_ = PrimalAttrManager::GetInstance().GetCurrentPrimalAttr();
     primal_debug_infos_ = PrimalDebugInfoManager::GetInstance().GetCurrentPrimalDebugInfo();
   }
+
+  /// \brief Constructor.
+  ///
+  /// \param[in] inputs Input nodes of this Cnode.
+  /// \param[in] func_graph The FuncGraph to which this CNode belongs.
+  /// \param[in] debug_info The debug info to be used for this CNode.
+  CNode(std::vector<AnfNodePtr> &&inputs, const FuncGraphPtr &func_graph, NodeDebugInfoPtr &&debug_info);
 
   /// \brief Destructor.
   ~CNode() override = default;
@@ -634,6 +650,7 @@ class MS_CORE_API CNode : public AnfNode, public EffectInfoHolder {
     CloneUserData(node);
     set_kernel_info(node->kernel_info_ptr());
     set_primal_debug_infos(node->primal_debug_infos());
+    set_fused_debug_infos(node->fused_debug_infos());
   }
 
   /// \brief Set the number of input tensors.
@@ -651,6 +668,28 @@ class MS_CORE_API CNode : public AnfNode, public EffectInfoHolder {
   /// \param[in] handled Boolean.
   void SetEffectHandled(bool handled) { effect_handled_ = handled; }
 
+  /// \brief Get the debug infos of fused nodes.
+  ///
+  /// \return A vector of debug infos.
+  std::vector<NodeDebugInfoPtr> fused_debug_infos() const { return fused_debug_infos_; }
+
+  /// \brief Set the debug infos for CNode.
+  ///
+  /// \param fused_debug_infos The debuf infos to be set.
+  void set_fused_debug_infos(const std::vector<NodeDebugInfoPtr> &fused_debug_infos) {
+    fused_debug_infos_ = fused_debug_infos;
+  }
+
+  /// \brief Add a node's debug info or fused debug info.
+  ///
+  /// \param node An anf node.
+  void AddFusedDebugInfo(const AnfNodePtr &node) {}
+
+  /// \brief Add a vector of nodes' debug info or fused debug info.
+  ///
+  /// \param nodes A vector of anf nodes.
+  void AddFusedDebugInfoList(const std::vector<AnfNodePtr> &nodes) {}
+
  private:
   std::vector<AnfNodePtr> inputs_;
   VarPtr func_graph_as_var_;
@@ -665,6 +704,7 @@ class MS_CORE_API CNode : public AnfNode, public EffectInfoHolder {
   std::unordered_map<std::string, ValuePtr> attrs_;
   std::unordered_map<std::string, ValuePtr> primal_attrs_;
   std::vector<NodeDebugInfoPtr> primal_debug_infos_;
+  std::vector<NodeDebugInfoPtr> fused_debug_infos_;
   ssize_t input_tensor_num_ = -1;
 };
 
@@ -677,6 +717,13 @@ class MS_CORE_API ANode : public AnfNode {
   ///
   /// \param[in] func_graph The FuncGraph to which this ANode belongs.
   explicit ANode(const FuncGraphPtr &func_graph) : AnfNode(func_graph) {}
+
+  /// \brief Constructor.
+  ///
+  /// \param[in] func_graph The FuncGraph to which this ANode belongs.
+  /// \param[in] debug_info The debug info to be used for this ANode.
+  ANode(const FuncGraphPtr &func_graph, NodeDebugInfoPtr &&debug_info) : AnfNode(func_graph, std::move(debug_info)) {}
+
   /// \brief Destructor.
   virtual ~ANode() = default;
 
@@ -686,13 +733,25 @@ class MS_CORE_API ANode : public AnfNode {
 // Parameter represents the parameter inputs of a function. They have no value.
 // Attributes:
 // default_param_value_: used to hold the inputting tensor of the model.
-class MS_CORE_API Parameter : public ANode {
+class MS_CORE_API Parameter final : public ANode {
  public:
   /// \brief Constructor.
   ///
   /// \param[in] func_graph The FuncGraph to which this Parameter belongs.
   explicit Parameter(const FuncGraphPtr &func_graph)
       : ANode(func_graph), name_(""), has_default_(false), default_param_(nullptr), used_graph_count_(0) {}
+
+  /// \brief Constructor.
+  ///
+  /// \param[in] func_graph The FuncGraph to which this Parameter belongs.
+  /// \param[in] debug_info The debug info to be used for this Parameter.
+  Parameter(const FuncGraphPtr &func_graph, NodeDebugInfoPtr &&debug_info)
+      : ANode(func_graph, std::move(debug_info)),
+        name_(""),
+        has_default_(false),
+        default_param_(nullptr),
+        used_graph_count_(0) {}
+
   /// \brief Destructor.
   ~Parameter() override = default;
   MS_DECLARE_PARENT(Parameter, ANode);
@@ -866,12 +925,20 @@ class MS_CORE_API Value : public Base {
 
 // ValueNode is used to hold value. Unlike CNode and Parameter, ValueNode
 // does not belong to any particular function graph.
-class MS_CORE_API ValueNode : public ANode {
+class MS_CORE_API ValueNode final : public ANode {
  public:
   /// \brief Constructor of ValueNode.
   ///
   /// \param[in] value The value of this ValueNode.
   explicit ValueNode(const ValuePtr &value) : value_(value) {}
+
+  /// \brief Constructor of ValueNode.
+  ///
+  /// \param[in] value The value of this ValueNode.
+  /// \param[in] debug_info The debug info to be used for this ValueNode.
+  ValueNode(const ValuePtr &value, NodeDebugInfoPtr &&debug_info)
+      : ANode(nullptr, std::move(debug_info)), value_(value) {}
+
   /// \brief Destructor.
   ~ValueNode() override = default;
   MS_DECLARE_PARENT(ValueNode, ANode);
@@ -992,6 +1059,16 @@ PrimitivePtr GetCNodePrimitive(const AnfNodePtr &node);
 /// \param[in] value Primitive value.
 /// \return Whether the given node is a ValueNode with some Primitive value.
 MS_CORE_API bool IsPrimitive(const AnfNodePtr &node, const PrimitivePtr &value);
+
+// Check whether the given node is a ValueNode belonging to a primitive set.
+bool IsOneOfPrimitive(const AnfNodePtr &node, const PrimitiveSet &prim_set);
+
+/// \brief Used to check whether the given node is a CNode belonging to a primitive set.
+///
+/// \param[in] node The input node.
+/// \param[in] prim_set Primitive set.
+/// \return Whether the given node is a CNode belonging to a primitive set.
+MS_CORE_API bool IsOneOfPrimitiveCNode(const AnfNodePtr &node, const PrimitiveSet &prim_set);
 
 // Check whether two primitives are same.
 bool IsPrimitiveEquals(const PrimitivePtr &prim1, const PrimitivePtr &prim2);

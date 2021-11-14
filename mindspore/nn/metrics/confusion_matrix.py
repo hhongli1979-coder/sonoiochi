@@ -182,8 +182,6 @@ class ConfusionMatrixMetric(Metric):
         >>> x = Tensor(np.array([[[0], [1]], [[1], [0]]]))
         >>> y = Tensor(np.array([[[0], [1]], [[0], [1]]]))
         >>> metric.update(x, y)
-        >>> x = Tensor(np.array([[[0], [1]], [[1], [0]]]))
-        >>> y = Tensor(np.array([[[0], [1]], [[1], [0]]]))
         >>> avg_output = metric.eval()
         >>> print(avg_output)
         [0.5]
@@ -219,12 +217,21 @@ class ConfusionMatrixMetric(Metric):
         """
         Update state with predictions and targets.
 
+        Args:
+            inputs: Input `y_pred` and `y`. `y_pred` and `y` are ndarray.
+                y_pred: Input data to compute. It must be one-hot format and the first dim represents batch.
+                The shape of `y_pred` is :math:`(N, C, ...)` or :math:`(N, ...)`.
+                As for classification tasks, `y_pred` should have the shape [BN] where N is larger than 1.
+                As for segmentation tasks, the shape should be [BNHW] or [BNHWD].
+                y: Compute the true value of the measure. It must be one-hot format and first dim is batch.
+                The shape of `y` is :math:`(N, C, ...)`.
+
         inputs:
             Input `y_pred` and `y`. `y_pred` and `y` are a `Tensor`, a list or an array.
 
             - **y_pred** (ndarray) - Input data to compute. It must be one-hot format and first dim is batch.
               The shape of `y_pred` is :math:`(N, C, ...)` or :math:`(N, ...)`.
-              As for classification tasks, `y_pred` should has the shape [BN] where N is larger than 1.
+              As for classification tasks, `y_pred` should have the shape [BN] where N is larger than 1.
               As for segmentation tasks, the shape should be [BNHW] or [BNHWD].
             - **y** (ndarray) - Compute the true value of the measure. It must be one-hot format and first dim is batch.
               The shape of `y` is :math:`(N, C, ...)`.

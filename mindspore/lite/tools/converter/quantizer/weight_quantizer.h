@@ -24,6 +24,7 @@
 #include <list>
 #include <string>
 #include <vector>
+#include <set>
 #include "tools/converter/quantizer/quantizer.h"
 #include "tools/converter/quantizer/quantize_util.h"
 #include "tools/converter/quantizer/quant_params.h"
@@ -42,23 +43,23 @@ class WeightQuantizer : public Quantizer {
   ~WeightQuantizer() override;
 
   STATUS DoQuantize(FuncGraphPtr func_graph) override;
-  STATUS DoOptimizerQuantize(const CNodePtr &cnode);
-
-  int quant_max_{127};
-  int quant_min_{-128};
-  TypeId type_id_{kNumberTypeInt8};
+  STATUS DoQuantize(FuncGraphPtr func_graph, double init_scale);
+  STATUS DoWeightQuantize(const CNodePtr &cnode);
 
  private:
   std::unique_ptr<QuantStrategy> quant_strategy_;
   size_t bit_num_{8};
-  std::map<tensor::TensorPtr, ParameterPtr> weight_quantized_tensors_;
+  // delete it in the future.
+  std::set<tensor::TensorPtr> weight_quantized_tensors_;
   std::vector<std::unordered_map<std::string, mindspore::tensor::MSTensor *>> fp32_output_tensors_;
   bool is_mixed_bit_ = false;
-
-  STATUS SetAbstract(const tensor::TensorPtr &tensor_info, const ParameterPtr &param_node,
-                     const PrimitivePtr &primitive);
+  double mixed_bit_init_scale_ = 0.02;
   STATUS MarkWeightQuantizationInNodes(const FuncGraphPtr &);
   STATUS DoMarkWeightQuantizeIfQuantized(const CNodePtr &);
+
+  int quant_max_{127};
+  int quant_min_{-128};
+  TypeId type_id_{kNumberTypeInt8};
 };
 }  // namespace mindspore::lite::quant
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_WEIGHT_QUANTIZER_H_

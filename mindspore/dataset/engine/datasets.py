@@ -47,10 +47,11 @@ from PIL import Image
 import mindspore._c_dataengine as cde
 from mindspore._c_expression import typing
 
-from mindspore import Tensor
+from mindspore.common import Tensor
 from mindspore import log as logger
 from mindspore.parallel._ps_context import _is_role_pserver, _is_role_sched
 from mindspore.parallel._utils import _get_device_num
+from mindspore.dataset.engine.offload import GetOffloadModel, op_to_model
 
 import mindspore.dataset.transforms.py_transforms as py_transforms
 
@@ -66,7 +67,8 @@ from .validators import check_batch, check_shuffle, check_map, check_filter, che
     check_bucket_batch_by_length, check_cluedataset, check_save, check_csvdataset, check_paddeddataset, \
     check_tuple_iterator, check_dict_iterator, check_schema, check_to_device_send, check_flickr_dataset, \
     check_sb_dataset, check_flowers102dataset, check_cityscapes_dataset, check_usps_dataset, check_div2k_dataset, \
-    check_sbu_dataset, check_qmnist_dataset, check_emnist_dataset, check_fake_image_dataset
+    check_sbu_dataset, check_qmnist_dataset, check_emnist_dataset, check_fake_image_dataset, check_places365_dataset, \
+    check_photo_tour_dataset, check_ag_news_dataset
 from ..core.config import get_callback_timeout, _init_device_info, get_enable_shared_mem, get_num_parallel_workers, \
     get_prefetch_size
 from ..core.datatypes import mstype_to_detype, mstypelist_to_detypelist
@@ -89,6 +91,29 @@ class Shuffle(str, Enum):
 ShuffleToShuffleMode = {Shuffle.FILES: cde.ShuffleMode.FILES,
                         Shuffle.GLOBAL: cde.ShuffleMode.GLOBAL,
                         Shuffle.INFILE: cde.ShuffleMode.INFILE}
+
+
+def get_offloadable_ops(operations):
+    """
+    Check if operations are supported by offload hardware accelarator.
+
+    Args:
+        operations: list of operations.
+
+    Returns:
+        Dictionary with boolean key for each operation for offload support.
+    """
+    is_offloadable = {}
+    if not isinstance(operations, list):
+        operations = [operations]
+    for op in operations:
+        name = op.__class__.__name__
+        if name in op_to_model:
+            is_offloadable[name] = True
+        else:
+            is_offloadable[name] = False
+
+    return is_offloadable
 
 
 def shuffle_to_shuffle_mode(shuffle):
@@ -272,6 +297,11 @@ class Dataset:
             child.close_pool()
 
     def notify_watchdog(self):
+        """
+        Close watchdog thread in dataset. Now GeneratorDataset/map/batch will use a thread named watch_dog tp monitor
+        multiprocess, for get_dataset_size/output_shapes/output_types/get_col_name/num_classes, we need notify_watchdog
+        to close watch_dog thread manually.
+        """
         if hasattr(self, 'sample_fn') and self.sample_fn is not None:
             if self.sample_fn.multi_process:
                 self.sample_fn._abort_watchdog()  # pylint: disable=W0212
@@ -417,22 +447,21 @@ class Dataset:
             BucketBatchByLengthDataset, dataset bucketed and batched by length.
 
         Examples:
-            >>> # Create a dataset where every 100 rows are combined into a batch
+            >>> # Create a dataset where certain counts rows are combined into a batch
             >>> # and drops the last incomplete batch if there is one.
             >>> import numpy as np
             >>> def generate_2_columns(n):
             ...     for i in range(n):
             ...         yield (np.array([i]), np.array([j for j in range(i + 1)]))
+            >>>
             >>> column_names = ["col1", "col2"]
-            >>> dataset = ds.GeneratorDataset(generate_2_columns(202), column_names)
+            >>> dataset = ds.GeneratorDataset(generate_2_columns(8), column_names)
             >>> bucket_boundaries = [5, 10]
-            >>> bucket_batch_sizes = [5, 1, 1]
+            >>> bucket_batch_sizes = [2, 1, 1]
             >>> element_length_function = (lambda col1, col2: max(len(col1), len(col2)))
-            >>> # Will pad col1 to shape [2, bucket_boundaries[i]] where i is the
+            >>> # Will pad col2 to shape [bucket_boundaries[i]] where i is the
             >>> # index of the bucket that is currently being batched.
-            >>> # Will pad col2 to a shape where each dimension is the longest in all
-            >>> # the elements currently being batched.
-            >>> pad_info = {"col1": ([2, None], -1)}
+            >>> pad_info = {"col2": ([None], -1)}
             >>> pad_to_bucket_boundary = True
             >>> dataset = dataset.bucket_batch_by_length(column_names, bucket_boundaries,
             ...                                          bucket_batch_sizes,
@@ -629,7 +658,7 @@ class Dataset:
         """
         dataset = None
         if not hasattr(func, '__call__'):
-            logger.error("func must be a function.")
+            logger.critical("func must be a function.")
             raise TypeError("func must be a function.")
 
         for row_data in self.create_tuple_iterator(output_numpy=True):
@@ -639,13 +668,14 @@ class Dataset:
                 dataset += func(row_data)
 
         if not isinstance(dataset, Dataset):
-            logger.error("flat_map must return a Dataset object.")
+            logger.critical("flat_map must return a Dataset object.")
             raise TypeError("flat_map must return a Dataset object.")
         return dataset
 
     @check_map
     def map(self, operations, input_columns=None, output_columns=None, column_order=None,
-            num_parallel_workers=None, python_multiprocessing=False, cache=None, callbacks=None, max_rowsize=16):
+            num_parallel_workers=None, python_multiprocessing=False, cache=None, callbacks=None,
+            max_rowsize=16, offload=False):
         """
         Apply each operation in operations to this dataset.
 
@@ -685,8 +715,9 @@ class Dataset:
             cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
                 (default=None, which means no cache is used).
             callbacks (DSCallback, list[DSCallback], optional): List of Dataset callbacks to be called (Default=None).
-            max_rowsize(int, optional): Maximum size of row in MB that is used for shared memory allocation to copy
-               data between processes.  This is only used if python_multiprocessing is set to True (default=16).
+            max_rowsize (int, optional): Maximum size of row in MB that is used for shared memory allocation to copy
+               data between processes.  This is only used if python_multiprocessing is set to True (Default=16).
+            offload (bool, optional): Flag to indicate whether offload is used (Default=False).
 
 
         Returns:
@@ -780,7 +811,7 @@ class Dataset:
         """
 
         return MapDataset(self, operations, input_columns, output_columns, column_order, num_parallel_workers,
-                          python_multiprocessing, cache, callbacks, max_rowsize)
+                          python_multiprocessing, cache, callbacks, max_rowsize, offload)
 
     @check_filter
     def filter(self, predicate, input_columns=None, num_parallel_workers=None):
@@ -1145,7 +1176,7 @@ class Dataset:
         Returns:
             Vocab, vocab built from the dataset.
 
-        Example:
+        Examples:
             >>> import numpy as np
             >>>
             >>> def gen_corpus():
@@ -1213,21 +1244,15 @@ class Dataset:
         Returns:
             SentencePieceVocab, vocab built from the dataset.
 
-        Example:
+        Examples:
             >>> from mindspore.dataset.text import SentencePieceModel
             >>>
-            >>> def gen_corpus():
-            ...     # key: word, value: number of occurrences, reason for using letters is so their order is apparent
-            ...     corpus = {"Z": 4, "Y": 4, "X": 4, "W": 3, "U": 3, "V": 2, "T": 1}
-            ...     for k, v in corpus.items():
-            ...         yield (np.array([k] * v, dtype='S'),)
-            >>> column_names = ["column1","column2","column3"]
-            >>> dataset = ds.GeneratorDataset(gen_corpus, column_names)
-            >>> dataset = dataset.build_sentencepiece_vocab(columns=["column3", "column1", "column2"],
-            ...                                             vocab_size=5000,
-            ...                                             character_coverage=0.9995,
-            ...                                             model_type=SentencePieceModel.UNIGRAM,
-            ...                                             params={})
+            >>> # DE_C_INTER_SENTENCEPIECE_MODE is a mapping dict
+            >>> from mindspore.dataset.text.utils import DE_C_INTER_SENTENCEPIECE_MODE
+            >>> dataset = ds.TextFileDataset("/path/to/sentence/piece/vocab/file", shuffle=False)
+            >>> dataset = dataset.build_sentencepiece_vocab(["text"], 5000, 0.9995,
+            ...                                             DE_C_INTER_SENTENCEPIECE_MODE[SentencePieceModel.UNIGRAM],
+            ...                                             {})
         """
         vocab = cde.SentencePieceVocab()
 
@@ -1549,6 +1574,10 @@ class Dataset:
 
         Returns:
             list, list of column names in the dataset.
+
+        Examples:
+            >>> # dataset is an instance object of Dataset
+            >>> col_names = dataset.get_col_names()
         """
         if self._col_names is None:
             runtime_getter = self._init_tree_getters()
@@ -1563,6 +1592,10 @@ class Dataset:
 
         Returns:
             list, list of shapes of each column.
+
+        Examples:
+            >>> # dataset is an instance object of Dataset
+            >>> output_shapes = dataset.output_shapes()
         """
         if self.saved_output_shapes is None:
             runtime_getter = self._init_tree_getters()
@@ -1580,6 +1613,10 @@ class Dataset:
 
         Returns:
             list, list of data types.
+
+        Examples:
+            >>> # dataset is an instance object of Dataset
+            >>> output_types = dataset.output_types()
         """
         if self.saved_output_types is None:
             runtime_getter = self._init_tree_getters()
@@ -1597,6 +1634,10 @@ class Dataset:
 
         Returns:
             int, number of batches.
+
+        Examples:
+            >>> # dataset is an instance object of Dataset
+            >>> dataset_size = dataset.get_dataset_size()
         """
         if self.dataset_size is None:
             runtime_getter = self.__init_size_getter()
@@ -1612,6 +1653,16 @@ class Dataset:
         Args:
             columns (dict): A dict contains shape information of each column in dataset.
                 The value of shape[i] is :py:obj:`None` indicates that the data length of shape[i] is dynamic.
+
+        Examples:
+            >>> import numpy as np
+            >>>
+            >>> def generator1():
+            >>>     for i in range(1, 100):
+            >>>         yield np.ones((16, i, 83)), np.array(i)
+            >>>
+            >>> dataset = ds.GeneratorDataset(generator1, ["data1", "data2"])
+            >>> dataset.set_dynamic_columns(columns={"data1": [16, None, 83], "data2": []})
         """
         if not isinstance(columns, dict):
             raise TypeError("Pass a dict to set dynamic shape, example: {\"data1\": [16, None, 256]}")
@@ -1624,10 +1675,38 @@ class Dataset:
 
         Returns:
             lists, min_shapes, max_shapes of source data.
+
+        Examples:
+            >>> import numpy as np
+            >>>
+            >>> def generator1():
+            >>>     for i in range(1, 100):
+            >>>         yield np.ones((16, i, 83)), np.array(i)
+            >>>
+            >>> dataset = ds.GeneratorDataset(generator1, ["data1", "data2"])
+            >>> dataset.set_dynamic_columns(columns={"data1": [16, None, 83], "data2": []})
+            >>> min_shapes, max_shapes = dataset.dynamic_min_max_shapes()
         """
         if self.saved_min_shapes is None or self.saved_max_shapes is None:
             self.saved_output_shapes, self.saved_min_shapes, self.saved_max_shapes = self._dynamic_output_shapes()
         return self.saved_min_shapes, self.saved_max_shapes
+
+    @staticmethod
+    def __check_dynamic_column_name(dynamic_columns, dataset_columns):
+        for column in dynamic_columns:
+            if column not in dataset_columns:
+                raise RuntimeError("dynamic column [" + column + "] does not match any column in dataset: " +
+                                   str(dataset_columns))
+
+    @staticmethod
+    def __check_dynamic_column_shape(data, col, dynamic_columns):
+        shape_mismatch = "dynamic column [" + col + "] with shape " + str(dynamic_columns[col]) + \
+                         " does not match dataset column [" + col + "] with shape " + str(list(data[col].shape))
+        if data[col].ndim != len(dynamic_columns[col]):
+            raise RuntimeError(shape_mismatch)
+        for dim in range(len(dynamic_columns[col])):
+            if dynamic_columns[col][dim] is not None and dynamic_columns[col][dim] != data[col].shape[dim]:
+                raise RuntimeError(shape_mismatch)
 
     def _dynamic_output_shapes(self):
         """
@@ -1649,10 +1728,7 @@ class Dataset:
         dynamic_columns = self.dynamic_setting[1]
         # ["data1", "data2"]
         dataset_columns = self.get_col_names()
-        for column in dynamic_columns:
-            if column not in dataset_columns:
-                raise RuntimeError("dynamic column [" + column + "] does not match any column in dataset: " +
-                                   str(dataset_columns))
+        Dataset.__check_dynamic_column_name(dynamic_columns, dataset_columns)
 
         # Shape[1] of data1 is variable
         # {"data1": {(batch_size, 100, feat_len), (16, 200, 83)}, "data2": {(batch_size, feat_len)}}
@@ -1662,13 +1738,7 @@ class Dataset:
             dataset_size_counter += 1
             for col in data.keys():
                 if col in dynamic_columns:
-                    shape_mismatch = "dynamic column [" + col + "] with shape " + str(dynamic_columns[col]) + \
-                    " does not match dataset column [" + col + "] with shape " + str(list(data[col].shape))
-                    if data[col].ndim != len(dynamic_columns[col]):
-                        raise RuntimeError(shape_mismatch)
-                    for dim in range(len(dynamic_columns[col])):
-                        if dynamic_columns[col][dim] is not None and dynamic_columns[col][dim] != data[col].shape[dim]:
-                            raise RuntimeError(shape_mismatch)
+                    Dataset.__check_dynamic_column_shape(data, col, dynamic_columns)
                 column_shape_set[col].add(tuple(data[col].shape))
 
         # we get dataset_size after dryrun
@@ -1712,6 +1782,10 @@ class Dataset:
 
         Returns:
             int, number of classes.
+
+        Examples:
+            >>> # dataset is an instance object of Dataset
+            >>> num_classes = dataset.num_classes()
         """
         if self._num_classes is None:
             runtime_getter = self._init_tree_getters()
@@ -1771,6 +1845,10 @@ class Dataset:
 
         Returns:
             int, the number of data in a batch.
+
+        Examples:
+            >>> # dataset is an instance object of Dataset
+            >>> batch_size = dataset.get_batch_size()
         """
         if self._batch_size is None:
             runtime_getter = self._init_tree_getters()
@@ -1785,6 +1863,10 @@ class Dataset:
 
         Returns:
             int, the count of repeat.
+
+        Examples:
+            >>> # dataset is an instance object of Dataset
+            >>> repeat_count = dataset.get_repeat_count()
         """
         if self._repeat_count is None:
             runtime_getter = self._init_tree_getters()
@@ -1801,6 +1883,10 @@ class Dataset:
             dict, a str-to-int mapping from label name to index.
             dict, a str-to-list<int> mapping from label name to index for Coco ONLY. The second number
             in the list is used to indicate the super category.
+
+        Examples:
+            >>> # dataset is an instance object of Dataset
+            >>> class_indexing = dataset.get_class_indexing()
         """
         if self.children:
             return self.children[0].get_class_indexing()
@@ -1927,7 +2013,18 @@ class MappableDataset(SourceDataset):
         self.sampler = samplers.select_sampler(num_samples, sampler, shuffle, num_shards, shard_id)
 
     def add_sampler(self, new_sampler):
-        """ add a sampler """
+        """
+        Add a sampler for current dataset,.
+
+        Args:
+            new_sampler (Sampler): The sampler to be added as the parent sampler for current dataset.
+
+        Examples:
+            >>> # dataset is an instance object of Dataset
+            >>> # use a DistributedSampler instead
+            >>> new_sampler = ds.DistributedSampler(10, 2)
+            >>> dataset.add_sampler(new_sampler)
+        """
         # note: By adding a sampler, the sampled IDs will flow to new_sampler
         # after first passing through the current samplers attached to this dataset.
         self.dataset_size = None
@@ -2233,18 +2330,24 @@ class BatchDataset(Dataset):
             # Wrap per_batch_map into _PythonCallable
             self.per_batch_map = _PythonCallable(self.per_batch_map, idx, self.process_pool, arg_q_list, res_q_list)
             self.hook = _ExceptHookHandler()
+
+            # batch will launch a watch dog thread to monitoring sub processes
+            self._launch_watch_dog()
+
             atexit.register(_mp_pool_exit_preprocess)
             # If Python version greater than 3.8, we need to close ThreadPool in atexit for unclean pool teardown.
             if sys.version_info >= (3, 8):
                 atexit.register(self.process_pool.close)
-            if platform.system().lower() != 'windows':
-                self.eot = threading.Event()
-                self.watch_dog = threading.Thread(target=_watch_dog, args=(self.eot, self.pids))
-                self.watch_dog.daemon = True
-                self.watch_dog.start()
         else:
             if self.per_batch_map is not None:
                 self.per_batch_map = FuncWrapper(self.per_batch_map)
+
+    def _launch_watch_dog(self):
+        if platform.system().lower() != 'windows':
+            self.eot = threading.Event()
+            self.watch_dog = threading.Thread(target=_watch_dog, args=(self.eot, self.pids))
+            self.watch_dog.daemon = True
+            self.watch_dog.start()
 
     def _abort_watchdog(self):
         if not self.eot.is_set():
@@ -2442,6 +2545,9 @@ class ShuffleDataset(Dataset):
 
 # This wait function is for cleaning zombie subprocesses
 def wait_pid():
+    """
+    This function is used by the main process to release subprocess resources.
+    """
     try:
         while True:
             child_pid, _ = os.waitpid(-1, os.WNOHANG)
@@ -2456,7 +2562,7 @@ def wait_pid():
 # and thread can't be a member function otherwise python won't collect and release resources.
 def _watch_dog(eot, pids):
     """
-    This thread is for monitoring subprocesses forked by GeneratorDataset/MapDataset/BatchDataset
+    This thread is for monitoring subprocesses forked by GeneratorDataset/map/batch
     """
     while not eot.is_set():
         subprocess_exit_num = 0
@@ -2482,8 +2588,8 @@ def _watch_dog(eot, pids):
                 wait_pid()
             ## multiprocessing.queue may hang in .get() forever when put() process was killed.
             ## We have to exit main process otherwise main process will hang.
-            logger.exception("The subprocess of dataset may exit unexpected or be killed, "
-                             "main process will exit.")
+            logger.critical("The subprocess of dataset may exit unexpected or be killed, "
+                            "main process will exit.")
             os.kill(os.getpid(), signal.SIGTERM)
 
 
@@ -2562,43 +2668,14 @@ class _PythonCallable:
 
     def __call__(self, *args):
         if self._pool_is_running() and check_iterator_cleanup() is False:
-            # arg_q will have 0 size if we are not using shared memory
-            # if using multi-processing shared queue instead of multiprocess arg passing
-            if self.arg_q != []:
-                tid = threading.get_ident()
-                # Need to register each thread to use a different queue to send data to pool
-                if not tid in self.queuemap:
-                    qid = self.next_queue
-                    self.next_queue = self.next_queue + 1
-                    self.queuemap[tid] = qid
-                else:
-                    qid = self.queuemap[tid]
-                self.arg_q[qid].put(args)
-
-                # This call will send the tensors along with Python callable index to the process pool.
-                # Block, yield GIL. Current thread will reacquire GIL once result is returned.
-                if self._pool_is_running() and check_iterator_cleanup() is False:
-                    result = self.pool.apply_async(_pyfunc_worker_exec, [self.idx, qid, []])
-                else:
-                    return self.py_callable(*args)
-            else:
-                result = self.pool.apply_async(_pyfunc_worker_exec, [self.idx, -1, *args])
+            result, qid, ret = self._send(*args)
+            if ret:
+                return result
 
             # todo this check might be wrong
             while check_iterator_cleanup() is False:
                 try:
-                    if self.arg_q != []:
-                        r = result.get(30)
-                        if isinstance(r, ExceptionHandler):
-                            r.reraise()
-                        if r[0] != qid:
-                            raise Exception("In PyCallable, got results from wrong thread")
-                        r = self.res_q[qid].get()
-                        return r
-                    r = result.get(30)
-                    if isinstance(r, ExceptionHandler):
-                        r.reraise()
-                    return r
+                    return self._receive(result, qid)
                 except multiprocessing.TimeoutError:
                     continue
                 except KeyboardInterrupt:
@@ -2612,6 +2689,55 @@ class _PythonCallable:
 
     def to_json(self):
         return self.py_callable.to_json()
+
+    def _send(self, *args):
+        """
+        The map/batch operator will use multiprocessing-pool apply_async interface to execute python function
+        in a sub process, apply_async will release GIL temporarily. For better performance, we use shared memory
+        feature and pass shared queue instead of multiprocess args.
+        """
+        ret = False
+        qid = None
+        if self.arg_q != []:
+            tid = threading.get_ident()
+            # Need to register each thread to use a different queue to send data to pool
+            if not tid in self.queuemap:
+                qid = self.next_queue
+                self.next_queue = self.next_queue + 1
+                self.queuemap[tid] = qid
+            else:
+                qid = self.queuemap[tid]
+            self.arg_q[qid].put(args)
+
+            # This call will send the tensors along with Python callable index to the process pool.
+            # Block, yield GIL. Current thread will reacquire GIL once result is returned.
+            if self._pool_is_running() and check_iterator_cleanup() is False:
+                result = self.pool.apply_async(_pyfunc_worker_exec, [self.idx, qid, []])
+            else:
+                ret = True
+                result = self.py_callable(*args)
+        else:
+            result = self.pool.apply_async(_pyfunc_worker_exec, [self.idx, -1, *args])
+        return result, qid, ret
+
+    def _receive(self, result, qid):
+        """
+        The map/batch operator will use multiprocessing-pool get interface to sync output data from a sub process,
+        get interface will reacquire GIL. For better performance, we use shared memory feature and get data from
+        shared queue directly.
+        """
+        if self.arg_q != []:
+            r = result.get(30)
+            if isinstance(r, ExceptionHandler):
+                r.reraise()
+            if r[0] != qid:
+                raise Exception("In PyCallable, got results from wrong thread")
+            r = self.res_q[qid].get()
+            return r
+        r = result.get(30)
+        if isinstance(r, ExceptionHandler):
+            r.reraise()
+        return r
 
     def _pool_is_running(self):
         # note here: the RUN state of python3.7 and python3.8 is different:
@@ -2636,7 +2762,7 @@ class _ExceptHookHandler:
         sys.excepthook = self.__handler_exception
 
     def __handler_exception(self, ex_type, value, tb):
-        logger.exception("Uncaught exception: ", exc_info=(ex_type, value, tb))
+        logger.critical("Uncaught exception: ", exc_info=(ex_type, value, tb))
         _mp_pool_exit_preprocess()
 
 
@@ -2667,13 +2793,15 @@ class MapDataset(Dataset):
         callbacks (DSCallback, list[DSCallback], optional): List of Dataset callbacks to be called (Default=None)
         max_rowsize(int, optional): Maximum size of row in MB that is used for shared memory allocation to copy
             data between processes.  This is only used if python_multiprocessing is set to True (default=16).
+        offload (bool, optional): Flag to indicate whether offload is used (Default=False).
 
     Raises:
         ValueError: If len(input_columns) != len(output_columns) and column_order is not specified.
     """
 
     def __init__(self, input_dataset, operations=None, input_columns=None, output_columns=None, column_order=None,
-                 num_parallel_workers=None, python_multiprocessing=False, cache=None, callbacks=None, max_rowsize=16):
+                 num_parallel_workers=None, python_multiprocessing=False, cache=None, callbacks=None, max_rowsize=16,
+                 offload=False):
         super().__init__(children=input_dataset, num_parallel_workers=num_parallel_workers, cache=cache)
         self.operations = to_list(operations)
         self.operations = py_transforms.Compose.reduce(self.operations)
@@ -2699,6 +2827,20 @@ class MapDataset(Dataset):
 
         self.callbacks = to_list(callbacks)
         self.max_rowsize = max_rowsize
+        self.offload = offload
+
+        if self.offload is True:
+            offloadable_ops = get_offloadable_ops(operations)
+            cannot_offload = False
+            invalid_ops = []
+            for op in offloadable_ops:
+                if offloadable_ops[op] is not True:
+                    cannot_offload = True
+                    invalid_ops.append(op)
+            if cannot_offload is True:
+                logger.warning(("In map(), offload is set to True, but offload is not supported for the following "
+                                "operation(s): {} \nSetting offload to False").format(*invalid_ops))
+                self.offload = False
 
     def parse(self, children=None):
         operations = []
@@ -2710,7 +2852,7 @@ class MapDataset(Dataset):
 
         callbacks = [cb.create_runtime_obj() for cb in self.callbacks]
         return cde.MapNode(children[0], operations, self.input_columns, self.output_columns, self.column_order,
-                           callbacks)
+                           callbacks, self.max_rowsize, self.offload)
 
     def __deepcopy__(self, memodict):
         return self.__safe_deepcopy__(memodict, exclude=("operations", "callbacks", "__transfer_dataset__"))
@@ -2730,10 +2872,9 @@ class MapDataset(Dataset):
             res_q_list = []
 
             # If user didn't specify num_parallel_workers, set it to default
+            num_parallel = get_num_parallel_workers()
             if self.num_parallel_workers is not None:
                 num_parallel = self.num_parallel_workers
-            else:
-                num_parallel = get_num_parallel_workers()
 
             if get_enable_shared_mem():
                 _check_shm_usage(num_parallel, 1, self.max_rowsize, 2)
@@ -2744,7 +2885,7 @@ class MapDataset(Dataset):
             # Pass #1, look for Python callables and build list
             for op in self.operations:
                 # our c transforms is now callable and should not be run in Python multithreading
-                if callable(op) and str(op).find("c_transform") < 0:
+                if MapDataset.__operation_valid_for_multiprocessing(op):
                     callable_list.append(op)
 
             if callable_list:
@@ -2767,7 +2908,7 @@ class MapDataset(Dataset):
                     _OP_PROCESS.update(process_id)
                 for op in self.operations:
                     # our c transforms is now callable and should not be run in Python multithreading
-                    if callable(op) and str(op).find("c_transform") < 0:
+                    if MapDataset.__operation_valid_for_multiprocessing(op):
                         # Wrap Python callable into _PythonCallable
                         iter_specific_operations.append(_PythonCallable(op, idx, self.process_pool,
                                                                         arg_q_list, res_q_list))
@@ -2777,15 +2918,27 @@ class MapDataset(Dataset):
                         iter_specific_operations.append(op)
                 self.operations = iter_specific_operations
                 self.hook = _ExceptHookHandler()
+
+                # Map multiprocessing will launch a watch dog thread for monitoring sub processes
+                self._launch_watch_dog()
+
                 atexit.register(_mp_pool_exit_preprocess)
                 # If Python version greater than 3.8, we need to close ThreadPool in atexit for unclean pool teardown.
                 if sys.version_info >= (3, 8):
                     atexit.register(self.process_pool.close)
-                if platform.system().lower() != 'windows':
-                    self.eot = threading.Event()
-                    self.watch_dog = threading.Thread(target=_watch_dog, args=(self.eot, self.pids))
-                    self.watch_dog.daemon = True
-                    self.watch_dog.start()
+
+    @staticmethod
+    def __operation_valid_for_multiprocessing(op):
+        if callable(op) and str(op).find("c_transform") < 0:
+            return True
+        return False
+
+    def _launch_watch_dog(self):
+        if platform.system().lower() != 'windows':
+            self.eot = threading.Event()
+            self.watch_dog = threading.Thread(target=_watch_dog, args=(self.eot, self.pids))
+            self.watch_dog.daemon = True
+            self.watch_dog.start()
 
     def _abort_watchdog(self):
         if not self.eot.is_set():
@@ -3099,6 +3252,13 @@ class _ToDevice:
     def __deepcopy__(self, memodict):
         return self
 
+    def get_offload_model(self):
+        """
+        Get offload model containing removed offload ops from pipeline.
+        """
+        offload_model = GetOffloadModel(self._to_device)
+        return offload_model
+
 
 class TransferDataset(Dataset):
     """
@@ -3176,6 +3336,12 @@ class TransferDataset(Dataset):
             return self._to_device.get_data_info()
         raise RuntimeError("Calling get_data_info with bad state.")
 
+    def get_offload_model(self):
+        if self._to_device is not None:
+            return self._to_device.get_offload_model()
+
+        raise RuntimeError("get_offload_model, _to_device is None")
+
     def release(self):
         """
         Manually terminate Device Queue instead of relying on out of scope destruction.
@@ -3213,6 +3379,128 @@ class RangeDataset(MappableDataset):
         if self.dataset_size is None:
             self.dataset_size = math.ceil((self.stop - self.start) / self.step)
         return self.dataset_size
+
+
+class FashionMnistDataset(MappableDataset):
+    """
+    A source dataset for reading and parsing the FASHION-MNIST dataset.
+
+    The generated dataset has two columns :py:obj:`[image, label]`.
+    The tensor of column :py:obj:`image` is of the uint8 type.
+    The tensor of column :py:obj:`label` is a scalar of the uint32 type.
+
+    Args:
+        dataset_dir (str): Path to the root directory that contains the dataset.
+        usage (str, optional): Usage of this dataset, can be `train`, `test` or `all`. `train` will read from 60,000
+            train samples, `test` will read from 10,000 test samples, `all` will read from all 70,000 samples.
+            (default=None, will read all samples)
+        num_samples (int, optional): The number of images to be included in the dataset
+            (default=None, will read all images).
+        num_parallel_workers (int, optional): Number of workers to read the data
+            (default=None, will use value set in the config).
+        shuffle (bool, optional): Whether or not to perform shuffle on the dataset
+            (default=None, expected order behavior shown in the table).
+        sampler (Sampler, optional): Object used to choose samples from the
+            dataset (default=None, expected order behavior shown in the table).
+        num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).
+            When this argument is specified, `num_samples` reflects the maximum sample number of per shard.
+        shard_id (int, optional): The shard ID within `num_shards` (default=None). This
+            argument can only be specified when `num_shards` is also specified.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+            (default=None, which means no cache is used).
+
+    Raises:
+        RuntimeError: If dataset_dir does not contain data files.
+        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
+        RuntimeError: If sampler and shuffle are specified at the same time.
+        RuntimeError: If sampler and sharding are specified at the same time.
+        RuntimeError: If num_shards is specified but shard_id is None.
+        RuntimeError: If shard_id is specified but num_shards is None.
+        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+
+    Note:
+        - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
+          The table below shows what input arguments are allowed and their expected behavior.
+
+    .. list-table:: Expected Order Behavior of Using `sampler` and `shuffle`
+       :widths: 25 25 50
+       :header-rows: 1
+
+       * - Parameter `sampler`
+         - Parameter `shuffle`
+         - Expected Order Behavior
+       * - None
+         - None
+         - random order
+       * - None
+         - True
+         - random order
+       * - None
+         - False
+         - sequential order
+       * - Sampler object
+         - None
+         - order defined by sampler
+       * - Sampler object
+         - True
+         - not allowed
+       * - Sampler object
+         - False
+         - not allowed
+
+    Examples:
+        >>> fashion_mnist_dataset_dir = "/path/to/fashion_mnist_dataset_directory"
+        >>>
+        >>> # Read 3 samples from FASHIONMNIST dataset
+        >>> dataset = ds.FashionMnistDataset(dataset_dir=fashion_mnist_dataset_dir, num_samples=3)
+        >>>
+        >>> # Note: In FASHIONMNIST dataset, each dictionary has keys "image" and "label"
+
+    About Fashion-MNIST dataset:
+
+    Fashion-MNIST is a dataset of Zalando's article images—consisting of a training set of 60,000 examples and
+    a test set of 10,000 examples. Each example is a 28x28 grayscale image, associated with a label from 10 classes.
+    We intend Fashion-MNIST to serve as a direct drop-in replacement for the original MNIST dataset for benchmarking
+    machine learning algorithms. It shares the same image size and structure of training and testing splits.
+
+    Here is the original Fashion-MNIST dataset structure.
+    You can unzip the dataset files into this directory structure and read by MindSpore's API.
+
+    .. code-block::
+
+        .
+        └── fashionmnist_dataset_dir
+             ├── t10k-images-idx3-ubyte
+             ├── t10k-labels-idx1-ubyte
+             ├── train-images-idx3-ubyte
+             └── train-labels-idx1-ubyte
+
+    Citation:
+
+    .. code-block::
+
+        @online{xiao2017/online,
+          author       = {Han Xiao and Kashif Rasul and Roland Vollgraf},
+          title        = {Fashion-MNIST: a Novel Image Dataset for Benchmarking Machine Learning Algorithms},
+          date         = {2017-08-28},
+          year         = {2017},
+          eprintclass  = {cs.LG},
+          eprinttype   = {arXiv},
+          eprint       = {cs.LG/1708.07747},
+        }
+    """
+
+    @check_mnist_cifar_dataset
+    def __init__(self, dataset_dir, usage=None, num_samples=None, num_parallel_workers=None, shuffle=None,
+                 sampler=None, num_shards=None, shard_id=None, cache=None):
+        super().__init__(num_parallel_workers=num_parallel_workers, sampler=sampler, num_samples=num_samples,
+                         shuffle=shuffle, num_shards=num_shards, shard_id=shard_id, cache=cache)
+
+        self.dataset_dir = dataset_dir
+        self.usage = replace_none(usage, "all")
+
+    def parse(self, children=None):
+        return cde.FashionMnistNode(self.dataset_dir, self.usage, self.sampler)
 
 
 class ImageFolderDataset(MappableDataset):
@@ -3464,6 +3752,300 @@ class MnistDataset(MappableDataset):
         return cde.MnistNode(self.dataset_dir, self.usage, self.sampler)
 
 
+class PhotoTourDataset(MappableDataset):
+    """
+    A source dataset for reading and parsing the PhotoTour dataset.
+
+    The generated dataset with different usage has different output columns.
+    If train, the generated dataset has one column :py:obj:`[image]`,
+    else three columns :py:obj:`[image1, image2, matches]`.
+    The tensor of column :py:obj:`image`, :py:obj:`image1` and :py:obj:`image2` is of the uint8 type.
+    The tensor of column :py:obj:`matches` is a scalar of the uint32 type.
+
+    Args:
+        dataset_dir (str): Path to the root directory that contains the dataset.
+        name (str): Name of the dataset to load,
+            should be one of 'notredame', 'yosemite', 'liberty', 'notredame_harris',
+            'yosemite_harris' or 'liberty_harris'.
+        usage (str, optional): Usage of the dataset, can be `train` or `test` (Default=None, will be set to 'train').
+            When usage is `train`, number of samples for each `name` is
+            {'notredame': 468159, 'yosemite': 633587, 'liberty': 450092, 'liberty_harris': 379587,
+             'yosemite_harris': 450912, 'notredame_harris': 325295}.
+            When usage is `test`, will read 100,000 samples for testing.
+        num_samples (int, optional): The number of images to be included in the dataset
+            (default=None, will read all images).
+        num_parallel_workers (int, optional): Number of workers to read the data
+            (default=None, will use value set in the config).
+        shuffle (bool, optional): Whether or not to perform shuffle on the dataset
+            (default=None, expected order behavior shown in the table).
+        sampler (Sampler, optional): Object used to choose samples from the
+            dataset (default=None, expected order behavior shown in the table).
+        num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).
+            When this argument is specified, `num_samples` reflects the max sample number of per shard.
+        shard_id (int, optional): The shard ID within `num_shards` (default=None). This
+            argument can only be specified when `num_shards` is also specified.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+            (default=None, which means no cache is used).
+
+    Raises:
+        RuntimeError: If dataset_dir does not contain data files.
+        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
+        RuntimeError: If sampler and shuffle are specified at the same time.
+        RuntimeError: If sampler and sharding are specified at the same time.
+        RuntimeError: If num_shards is specified but shard_id is None.
+        RuntimeError: If shard_id is specified but num_shards is None.
+        ValueError: If dataset_dir is not exist.
+        ValueError: If usage is not in ["train", "test"].
+        ValueError: If name is not in ["notredame", "yosemite", "liberty",
+            "notredame_harris", "yosemite_harris", "liberty_harris"].
+        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+
+    Note:
+        - This dataset can take in a sampler. `sampler` and `shuffle` are mutually exclusive. The table
+          below shows what input arguments are allowed and their expected behavior.
+
+    .. list-table:: Expected Order Behavior of Using 'sampler' and 'shuffle'
+       :widths: 64 64 1
+       :header-rows: 1
+
+       * - Parameter `sampler`
+         - Parameter `shuffle`
+         - Expected Order Behavior
+       * - None
+         - None
+         - random order
+       * - None
+         - True
+         - random order
+       * - None
+         - False
+         - sequential order
+       * - Sampler object
+         - None
+         - order defined by sampler
+       * - Sampler object
+         - True
+         - not allowed
+       * - Sampler object
+         - False
+         - not allowed
+
+    Examples:
+        >>> # Read 3 samples from PhotoTour dataset.
+        >>> dataset = ds.PhotoTourDataset(dataset_dir="/path/to/photo_tour_dataset_directory",
+        ...                               name='liberty', usage='train', num_samples=3)
+        >>>
+        >>> # In PhotoTourDataset dataset, if usage is 'train', each dictionary has key "image",
+        >>> # else has keys "image1" "image2" and "matches".
+
+    About PhotoTour dataset:
+
+    The data is taken from Photo Tourism reconstructions from Trevi Fountain (Rome), Notre Dame (Paris) and Half
+    Dome (Yosemite). Each dataset consists of a series of corresponding patches, which are obtained by projecting
+    3D points from Photo Tourism reconstructions back into the original images.
+
+    The dataset consists of 1024 x 1024 bitmap (.bmp) images, each containing a 16 x 16 array of image patches.
+    Each patch is sampled as 64 x 64 grayscale, with a canonical scale and orientation. For details of how the scale
+    and orientation is established, please see the paper. An associated metadata file info.txt contains the match
+    information. Each row of info.txt corresponds to a separate patch, with the patches ordered from left to right and
+    top to bottom in each bitmap image. The first number on each row of info.txt is the 3D point ID from which that
+    patch was sampled -- patches with the same 3D point ID are projected from the same 3D point (into different images).
+    The second number in info.txt corresponds to the image from which the patch was sampled, and is not used at present.
+
+    You can unzip the original PhotoTour dataset files into this directory structure and read by MindSpore's API.
+
+    .. code-block::
+        .
+        └── photo_tour_dataset_directory
+            ├── liberty/
+            │    ├── info.txt                 // two columns: 3D_point_ID, unused
+            │    ├── m50_100000_100000_0.txt  // seven columns: patch_ID1, 3D_point_ID1, unused1,
+            │    │                            // patch_ID2, 3D_point_ID2, unused2, unused3
+            │    ├── patches0000.bmp          // 1024*1024 pixels, with 16 * 16 patches.
+            │    ├── patches0001.bmp
+            │    ├── ...
+            ├── yosemite/
+            │    ├── ...
+            ├── notredame/
+            │    ├── ...
+            ├── liberty_harris/
+            │    ├── ...
+            ├── yosemite_harris/
+            │    ├── ...
+            ├── notredame_harris/
+            │    ├── ...
+
+    Citation:
+
+    .. code-block::
+
+        @INPROCEEDINGS{4269996,
+            author={Winder, Simon A. J. and Brown, Matthew},
+            booktitle={2007 IEEE Conference on Computer Vision and Pattern Recognition},
+            title={Learning Local Image Descriptors},
+            year={2007},
+            volume={},
+            number={},
+            pages={1-8},
+            doi={10.1109/CVPR.2007.382971}
+        }
+    """
+
+    @check_photo_tour_dataset
+    def __init__(self, dataset_dir, name, usage=None, num_samples=None, num_parallel_workers=None,
+                 shuffle=None, sampler=None, num_shards=None, shard_id=None, cache=None):
+        super().__init__(num_parallel_workers=num_parallel_workers, sampler=sampler, num_samples=num_samples,
+                         shuffle=shuffle, num_shards=num_shards, shard_id=shard_id, cache=cache)
+
+        self.dataset_dir = dataset_dir
+        self.name = name
+        self.usage = replace_none(usage, "train")
+
+    def parse(self, children=None):
+        return cde.PhotoTourNode(self.dataset_dir, self.name, self.usage, self.sampler)
+
+
+class Places365Dataset(MappableDataset):
+    """
+    A source dataset for reading and parsing the Places365 dataset.
+
+    The generated dataset has two columns :py:obj:`[image, label]`.
+    The tensor of column :py:obj:`image` is of the uint8 type.
+    The tensor of column :py:obj:`label` is a scalar of the uint32 type.
+
+    Args:
+        dataset_dir (str): Path to the root directory that contains the dataset.
+        usage (str, optional): Usage of this dataset, can be `train-standard`, `train-challenge` or `val`
+            (default=None, will be set to 'train-standard').
+        small (bool, optional): Use 256 * 256 images (True) or high resolution images (False) (default=False).
+        decode (bool, optional): Decode the images after reading (default=True).
+        num_samples (int, optional): The number of images to be included in the dataset
+            (default=None, will read all images).
+        num_parallel_workers (int, optional): Number of workers to read the data
+            (default=None, will use value set in the config).
+        shuffle (bool, optional): Whether or not to perform shuffle on the dataset
+            (default=None, expected order behavior shown in the table).
+        sampler (Sampler, optional): Object used to choose samples from the
+            dataset (default=None, expected order behavior shown in the table).
+        num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).
+            When this argument is specified, `num_samples` reflects the max sample number of per shard.
+        shard_id (int, optional): The shard ID within `num_shards` (default=None). This
+            argument can only be specified when `num_shards` is also specified.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+            (default=None, which means no cache is used).
+
+    Raises:
+        RuntimeError: If dataset_dir does not contain data files.
+        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
+        RuntimeError: If sampler and shuffle are specified at the same time.
+        RuntimeError: If sampler and sharding are specified at the same time.
+        RuntimeError: If num_shards is specified but shard_id is None.
+        RuntimeError: If shard_id is specified but num_shards is None.
+        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+        ValueError: If usage is not in ["train-standard", "train-challenge", "val"].
+        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+
+    Note:
+        - This dataset can take in a sampler. 'sampler' and 'shuffle' are mutually exclusive.
+          The table below shows what input arguments are allowed and their expected behavior.
+
+    .. list-table:: Expected Order Behavior of Using 'sampler' and 'shuffle'
+       :widths: 25 25 50
+       :header-rows: 1
+
+       * - Parameter `sampler`
+         - Parameter `shuffle`
+         - Expected Order Behavior
+       * - None
+         - None
+         - random order
+       * - None
+         - True
+         - random order
+       * - None
+         - False
+         - sequential order
+       * - Sampler object
+         - None
+         - order defined by sampler
+       * - Sampler object
+         - True
+         - not allowed
+       * - Sampler object
+         - False
+         - not allowed
+
+    Examples:
+        >>> place365_dataset_dir = "/path/to/place365_dataset_directory"
+        >>>
+        >>> # Read 3 samples from Places365 dataset
+        >>> dataset = ds.Places365Dataset(dataset_dir=place365_dataset_dir, usage='train-standard',
+        ...                               small=True, decode=True, num_samples=3)
+        >>>
+        >>> # In places365 dataset, each dictionary has keys "image" and "label".
+
+    About Places365 dataset:
+
+    Convolutional neural networks (CNNs) trained on the Places2 Database can be used for scene recognition as well as
+    generic deep scene features for visual recognition.
+
+    The author releases the data of Places365-Standard and the data of Places365-Challenge to the public.
+    Places365-Standard is the core set of Places2 Database, which has been used to train the Places365-CNNs. The author
+    will add other kinds of annotation on the Places365-Standard in the future. Places365-Challenge is the competition
+    set of Places2 Database, which has 6.2 million extra images compared to the Places365-Standard.
+    The Places365-Challenge will be used for the Places Challenge 2016.
+
+    You can unzip the original Places365 dataset files into this directory structure and read by MindSpore's API.
+
+    .. code-block::
+        .
+        └─├── categories_places365.txt
+            ├── places365_train-standard.txt
+            ├── places365_train-challenge.txt
+            ├── val_large/
+            │    ├── Places365_val_00000001.jpg
+            │    ├── Places365_val_00000002.jpg
+            │    ├── Places365_val_00000003.jpg
+            │    ├── ...
+            ├── val_256/
+            │    ├── ...
+            ├── data_large_standard/
+            │    ├── ...
+            ├── data_256_standard/
+            │    ├── ...
+            ├── data_large_challenge/
+            │    ├── ...
+            ├── data_256_challenge /
+            │    ├── ...
+
+    Citation:
+
+    .. code-block::
+
+        article{zhou2017places,
+            title={Places: A 10 million Image Database for Scene Recognition},
+            author={Zhou, Bolei and Lapedriza, Agata and Khosla, Aditya and Oliva, Aude and Torralba, Antonio},
+            journal={IEEE Transactions on Pattern Analysis and Machine Intelligence},
+            year={2017},
+            publisher={IEEE}
+        }
+    """
+
+    @check_places365_dataset
+    def __init__(self, dataset_dir, usage=None, small=True, decode=False, num_samples=None, num_parallel_workers=None,
+                 shuffle=None, sampler=None, num_shards=None, shard_id=None, cache=None):
+        super().__init__(num_parallel_workers=num_parallel_workers, sampler=sampler, num_samples=num_samples,
+                         shuffle=shuffle, num_shards=num_shards, shard_id=shard_id, cache=cache)
+
+        self.dataset_dir = os.path.abspath(dataset_dir)
+        self.usage = replace_none(usage, "train-standard")
+        self.small = small
+        self.decode = decode
+
+    def parse(self, children=None):
+        return cde.Places365Node(self.dataset_dir, self.usage, self.small, self.decode, self.sampler)
+
+
 class QMnistDataset(MappableDataset):
     """
     A source dataset for reading and parsing the QMNIST dataset.
@@ -3680,12 +4262,15 @@ class MindDataset(MappableDataset):
     @check_minddataset
     def __init__(self, dataset_file, columns_list=None, num_parallel_workers=None, shuffle=None, num_shards=None,
                  shard_id=None, sampler=None, padded_sample=None, num_padded=None, num_samples=None, cache=None):
+        super().__init__(num_parallel_workers=num_parallel_workers, sampler=sampler, num_samples=num_samples,
+                         shuffle=shuffle_to_bool(shuffle), num_shards=num_shards, shard_id=shard_id, cache=cache)
         if shuffle is not None and not isinstance(shuffle, (bool, Shuffle)):
             raise TypeError("shuffle must be of boolean or enum of 'Shuffle' values like 'Shuffle.GLOBAL' or "
                             "'Shuffle.FILES' or 'Shuffle.INFILE'.")
+        if num_samples and shuffle in (Shuffle.FILES, Shuffle.INFILE):
+            raise ValueError("'Shuffle.FILES' or 'Shuffle.INFILE' and 'num_samples' "
+                             "cannot be specified at the same time.")
         self.shuffle_option = shuffle
-        super().__init__(num_parallel_workers=num_parallel_workers, sampler=sampler, num_samples=num_samples,
-                         shuffle=shuffle_to_bool(shuffle), num_shards=num_shards, shard_id=shard_id, cache=cache)
         if isinstance(dataset_file, list):
             self.load_dataset = False
         else:
@@ -3811,7 +4396,7 @@ def _check_shm_usage(num_worker, queue_size, max_rowsize, num_queues=1):
                     "Recommend to set_enable_shared_mem to False, reduce max_rowsize or reduce num_parallel_workers."
                     .format(shm_estimate_usage, shm_available))
         except FileNotFoundError:
-            logger.warning("Expected /dev/shm to exist.")
+            raise RuntimeError("Expected /dev/shm to exist.")
 
 
 def _convert_row(row):
@@ -3819,12 +4404,17 @@ def _convert_row(row):
     Convert Op return value to numpy
     """
     value = []
+    if isinstance(row, dict):
+        raise ValueError("Return value in user defined python function should be numpy array, but got dict.")
+
     # convert each column in row into numpy array
     for x in row:
         if isinstance(x, bytes):         # got image bytes from a file
             value.append(np.frombuffer(x, np.uint8))
         elif isinstance(x, Tensor):      # got mindspore.Tensor
             value.append(x.asnumpy())
+        elif isinstance(x, dict):
+            raise ValueError("Return value in user defined python function should be numpy array, but got dict.")
         else:
             value.append(np.array(x, copy=False))
     return tuple(value)
@@ -4431,7 +5021,7 @@ class ManifestDataset(MappableDataset):
 
     Args:
         dataset_file (str): File to be read.
-        usage (str, optional): Acceptable usages include `train`, `eval` and `inference` (default=`train`).
+        usage (str, optional): Acceptable usages include `train`, `eval` and `inference` (default= `train`).
         num_samples (int, optional): The number of images to be included in the dataset.
             (default=None, will include all images).
         num_parallel_workers (int, optional): Number of workers to read the data
@@ -4523,6 +5113,12 @@ class ManifestDataset(MappableDataset):
 
         Returns:
             dict, a str-to-int mapping from label name to index.
+
+        Examples:
+            >>> manifest_dataset_dir = "/path/to/manifest_dataset_file"
+            >>>
+            >>> dataset = ds.ManifestDataset(dataset_file=manifest_dataset_dir)
+            >>> class_indexing = dataset.get_class_indexing()
         """
         if self.class_indexing is None or not self.class_indexing:
             if self._class_indexing is None:
@@ -4532,6 +5128,93 @@ class ManifestDataset(MappableDataset):
             for pair in self._class_indexing:
                 self.class_indexing[pair[0]] = pair[1][0]
         return self.class_indexing
+
+
+class AGNewsDataset(SourceDataset):
+    """
+    A source dataset that reads and parses AG News datasets.
+
+    The generated dataset has three columns: :py:obj:`[index, title, description]`.
+    The tensor of column :py:obj:`index` is of the string type.
+    The tensor of column :py:obj:`title` is of the string type.
+    The tensor of column :py:obj:`description` is of the string type.
+
+    Args:
+        dataset_dir (str): Path to the root directory that contains the dataset.
+        usage (str, optional): Acceptable usages include `train`, `test` and `all` (default=None, all samples).
+        num_samples (int, optional): Number of samples (rows) to read (default=None, reads the full dataset).
+        num_parallel_workers (int, optional): Number of workers to read the data
+            (default=None, number set in the config).
+        shuffle (Union[bool, Shuffle level], optional): Perform reshuffling of the data every epoch
+            (default=Shuffle.GLOBAL).
+            If shuffle is False, no shuffling will be performed;
+            If shuffle is True, the behavior is the same as setting shuffle to be Shuffle.GLOBAL
+            Otherwise, there are two levels of shuffling:
+
+            - Shuffle.GLOBAL: Shuffle both the files and samples.
+
+            - Shuffle.FILES: Shuffle files only.
+
+        num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).
+            When this argument is specified, 'num_samples' reflects the max sample number of per shard.
+        shard_id (int, optional): The shard ID within num_shards (default=None). This
+            argument can only be specified when num_shards is also specified.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+            (default=None, which means no cache is used).
+
+    Examples:
+        >>> ag_news_dataset_dir = "/path/to/ag_news_dataset_file"
+        >>> dataset = ds.AGNewsDataset(dataset_dir=ag_news_dataset_dir, usage='all')
+
+    About AGNews dataset:
+
+    AG is a collection of over 1 million news articles. The news articles were collected
+    by ComeToMyHead from over 2,000 news sources in over 1 year of activity. ComeToMyHead
+    is an academic news search engine that has been in operation since July 2004.
+    The dataset is provided by academics for research purposes such as data mining
+    (clustering, classification, etc.), information retrieval (ranking, searching, etc.),
+    xml, data compression, data streaming, and any other non-commercial activities.
+    AG's news topic classification dataset was constructed by selecting the four largest
+    classes from the original corpus. Each class contains 30,000 training samples and
+    1,900 test samples. The total number of training samples in train.csv is 120,000
+    and the number of test samples in test.csv is 7,600.
+
+    You can unzip the dataset files into the following structure and read by MindSpore's API:
+
+    .. code-block::
+
+        .
+        └── ag_news_dataset_dir
+            ├── classes.txt
+            ├── train.csv
+            ├── test.csv
+            └── readme.txt
+
+    Citation:
+
+    .. code-block::
+
+        @misc{zhang2015characterlevel,
+        title={Character-level Convolutional Networks for Text Classification},
+        author={Xiang Zhang and Junbo Zhao and Yann LeCun},
+        year={2015},
+        eprint={1509.01626},
+        archivePrefix={arXiv},
+        primaryClass={cs.LG}
+        }
+    """
+
+    @check_ag_news_dataset
+    def __init__(self, dataset_dir, usage=None, num_samples=None,
+                 num_parallel_workers=None, shuffle=Shuffle.GLOBAL, num_shards=None, shard_id=None, cache=None):
+        super().__init__(num_parallel_workers=num_parallel_workers, num_samples=num_samples, shuffle=shuffle,
+                         num_shards=num_shards, shard_id=shard_id, cache=cache)
+        self.dataset_dir = dataset_dir
+        self.usage = replace_none(usage, "all")
+
+    def parse(self, children=None):
+        return cde.AGNewsNode(self.dataset_dir, self.usage, self.num_samples, self.shuffle_flag, self.num_shards,
+                              self.shard_id)
 
 
 class Cifar10Dataset(MappableDataset):
@@ -4843,7 +5526,7 @@ class Schema:
     Raises:
         RuntimeError: If schema file failed to load.
 
-    Example:
+    Examples:
         >>> from mindspore import dtype as mstype
         >>>
         >>> # Create schema; specify column name, mindspore.dtype and shape of the column
@@ -4896,7 +5579,7 @@ class Schema:
             RuntimeError: If column's name field is missing.
             RuntimeError: If column's type field is missing.
 
-        Example:
+        Examples:
             >>> schema = Schema()
             >>> columns1 = [{'name': 'image', 'type': 'int8', 'shape': [3, 3]},
             >>>             {'name': 'label', 'type': 'int8', 'shape': [1]}]
@@ -5050,8 +5733,8 @@ class VOCDataset(MappableDataset):
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
         task (str, optional): Set the task type of reading voc data, now only support `Segmentation` or `Detection`
-            (default=`Segmentation`).
-        usage (str, optional): Set the task type of ImageSets(default=`train`). If task is `Segmentation`, image and
+            (default= `Segmentation`).
+        usage (str, optional): Set the task type of ImageSets(default= `train`). If task is `Segmentation`, image and
             annotation list will be loaded in ./ImageSets/Segmentation/usage + ".txt"; If task is `Detection`, image and
             annotation list will be loaded in ./ImageSets/Main/usage + ".txt"; if task and usage are not set, image and
             annotation list will be loaded in ./ImageSets/Segmentation/train.txt as default.
@@ -5220,6 +5903,12 @@ class VOCDataset(MappableDataset):
 
         Returns:
             dict, a str-to-int mapping from label name to index.
+
+        Examples:
+            >>> voc_dataset_dir = "/path/to/voc_dataset_directory"
+            >>>
+            >>> dataset = ds.VOCDataset(dataset_dir=voc_dataset_dir)
+            >>> class_indexing = dataset.get_class_indexing()
         """
         if self.task != "Detection":
             raise NotImplementedError("Only 'Detection' support get_class_indexing.")
@@ -5255,7 +5944,7 @@ class CocoDataset(MappableDataset):
         dataset_dir (str): Path to the root directory that contains the dataset.
         annotation_file (str): Path to the annotation JSON file.
         task (str, optional): Set the task type for reading COCO data. Supported task types:
-            `Detection`, `Stuff`, `Panoptic` and `Keypoint` (default=`Detection`).
+            `Detection`, `Stuff`, `Panoptic` and `Keypoint` (default= `Detection`).
         num_samples (int, optional): The number of images to be included in the dataset
             (default=None, all images).
         num_parallel_workers (int, optional): Number of workers to read the data
@@ -5423,7 +6112,18 @@ class CocoDataset(MappableDataset):
         Get the class index.
 
         Returns:
-            dict, a str-to-list<int> mapping from label name to index
+            dict, a str-to-list<int> mapping from label name to index.
+
+        Examples:
+            >>> coco_dataset_dir = "/path/to/coco_dataset_directory/images"
+            >>> coco_annotation_file = "/path/to/coco_dataset_directory/annotation_file"
+            >>>
+            >>> # Read COCO data for Detection task
+            >>> dataset = ds.CocoDataset(dataset_dir=coco_dataset_dir,
+            ...                          annotation_file=coco_annotation_file,
+            ...                          task='Detection')
+            >>>
+            >>> class_indexing = dataset.get_class_indexing()
         """
         if self.task not in {"Detection", "Panoptic"}:
             raise NotImplementedError("Only 'Detection' and 'Panoptic' support get_class_indexing.")
@@ -5448,7 +6148,7 @@ class CelebADataset(MappableDataset):
             the config).
         shuffle (bool, optional): Whether to perform shuffle on the dataset (default=None).
         usage (str, optional): Specify the `train`, `valid`, `test` part or `all` parts of dataset
-            (default=`all`, will read all samples).
+            (default= `all`, will read all samples).
         sampler (Sampler, optional): Object used to choose samples from the dataset (default=None).
         decode (bool, optional): decode the images after reading (default=False).
         extensions (list[str], optional): List of file extensions to be included in the dataset (default=None).
@@ -5920,6 +6620,7 @@ class _Flowers102Dataset:
     """
     Mainly for loading Flowers102 Dataset, and return one row each time.
     """
+
     def __init__(self, dataset_dir, task, usage, decode):
         self.dataset_dir = os.path.realpath(dataset_dir)
         self.task = task
@@ -6810,8 +7511,8 @@ class SBDataset(GeneratorDataset):
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
-        task (str, optional): Acceptable tasks include `Boundaries` or `Segmentation` (default=`Boundaries`).
-        usage (str, optional): Acceptable usages include `train`, `val`, `train_noval` and `all` (default=`all`).
+        task (str, optional): Acceptable tasks include `Boundaries` or `Segmentation` (default= `Boundaries`).
+        usage (str, optional): Acceptable usages include `train`, `val`, `train_noval` and `all` (default= `all`).
         num_samples (int, optional): The number of images to be included in the dataset.
             (default=None, all images).
         num_parallel_workers (int, optional): Number of workers to read the data
@@ -7014,9 +7715,9 @@ class CityscapesDataset(MappableDataset):
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
         usage (str): Acceptable usages include `train`, `test`, `val` or `all` if quality_mode is `fine`
-            otherwise `train`, `train_extra`, `val` or `all` (default=`train`).
-        quality_mode (str): Acceptable quality_modes include `fine` or `coarse` (default=`fine`).
-        task (str): Acceptable tasks include `instance`, `semantic`, `polygon` or `color` (default=`instance`).
+            otherwise `train`, `train_extra`, `val` or `all` (default= `train`).
+        quality_mode (str): Acceptable quality_modes include `fine` or `coarse` (default= `fine`).
+        task (str): Acceptable tasks include `instance`, `semantic`, `polygon` or `color` (default= `instance`).
         num_samples (int, optional): The number of images to be included in the dataset.
             (default=None, all images).
         num_parallel_workers (int, optional): Number of workers to read the data
@@ -7082,15 +7783,15 @@ class CityscapesDataset(MappableDataset):
         >>>
         >>> # 1) Get all samples from Cityscapes dataset in sequence
         >>> dataset = ds.CityscapesDataset(dataset_dir=cityscapes_dataset_dir, task="instance", quality_mode="fine",
-        >>>                                usage="train", shuffle=False, num_parallel_workers=1)
+        ...                                usage="train", shuffle=False, num_parallel_workers=1)
         >>>
         >>> # 2) Randomly select 350 samples from Cityscapes dataset
         >>> dataset = ds.CityscapesDataset(dataset_dir=cityscapes_dataset_dir, num_samples=350, shuffle=True,
-        >>>                                num_parallel_workers=1)
+        ...                                num_parallel_workers=1)
         >>>
         >>> # 3) Get samples from Cityscapes dataset for shard 0 in a 2-way distributed training
         >>> dataset = ds.CityscapesDataset(dataset_dir=cityscapes_dataset_dir, num_shards=2, shard_id=0,
-        >>>                                num_parallel_workers=1)
+        ...                                num_parallel_workers=1)
         >>>
         >>> # In Cityscapes dataset, each dictionary has keys "image" and "task"
 
@@ -7182,9 +7883,9 @@ class DIV2KDataset(MappableDataset):
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
-        usage (str): Acceptable usages include `train`, `valid` or `all` (default=`train`).
+        usage (str): Acceptable usages include `train`, `valid` or `all` (default= `train`).
         downgrade (str): Acceptable downgrades include `bicubic`, `unknown`, `mild`, `difficult` or
-            `wild` (default=`bicubic`).
+            `wild` (default= `bicubic`).
         scale (int): Acceptable scales include 2, 3, 4 or 8 (default=2).
             When `downgrade` is `bicubic`, scale can be 2, 3, 4, 8.
             When `downgrade` is `unknown`, scale can only be 2, 3, 4.
@@ -7256,15 +7957,15 @@ class DIV2KDataset(MappableDataset):
         >>>
         >>> # 1) Get all samples from DIV2K dataset in sequence
         >>> dataset = ds.DIV2KDataset(dataset_dir=div2k_dataset_dir, usage="train", scale=2, downgrade="bicubic",
-        >>>                           shuffle=False)
+        ...                           shuffle=False)
         >>>
         >>> # 2) Randomly select 350 samples from DIV2K dataset
         >>> dataset = ds.DIV2KDataset(dataset_dir=div2k_dataset_dir, usage="train", scale=2, downgrade="bicubic",
-        >>>                           num_samples=350, shuffle=True)
+        ...                           num_samples=350, shuffle=True)
         >>>
         >>> # 3) Get samples from DIV2K dataset for shard 0 in a 2-way distributed training
         >>> dataset = ds.DIV2KDataset(dataset_dir=div2k_dataset_dir, usage="train", scale=2, downgrade="bicubic",
-        >>>                           num_shards=2, shard_id=0)
+        ...                           num_shards=2, shard_id=0)
         >>>
         >>> # In DIV2K dataset, each dictionary has keys "hr_image" and "lr_image"
 

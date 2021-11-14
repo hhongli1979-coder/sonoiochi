@@ -31,10 +31,8 @@
 #include "thread/hqueue.h"
 
 namespace mindspore {
-
 class ActorBase;
 class IOMgr;
-
 class ActorMgr {
  public:
   static inline ActorMgr *GetActorMgrRef() { return &actorMgr; }
@@ -80,7 +78,7 @@ class ActorMgr {
       return false;
     }
   }
-  int EnqueueMessage(ActorReference actor, std::unique_ptr<MessageBase> msg);
+  int EnqueueMessage(const ActorReference actor, std::unique_ptr<MessageBase> msg);
   // in order to avoid being initialized many times
   std::atomic_bool initialized_{false};
 
@@ -101,6 +99,5 @@ class ActorMgr {
   static ActorMgr actorMgr;
   static std::map<std::string, std::shared_ptr<IOMgr> > ioMgrs;
 };  // end of class ActorMgr
-
 };  // end of namespace mindspore
 #endif

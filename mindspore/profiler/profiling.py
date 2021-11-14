@@ -22,10 +22,11 @@ from enum import Enum
 from mindspore import log as logger, context
 from mindspore.communication.management import GlobalComm, release, get_rank, get_group_size
 import mindspore._c_expression as c_expression
+import mindspore._c_dataengine as cde
 from mindspore.dataset.core.config import _stop_dataset_profiler
 from mindspore.profiler.common.exceptions.exceptions import ProfilerFileNotFoundException, \
     ProfilerIOException, ProfilerException, ProfilerRawFileException
-from mindspore.profiler.common.util import get_file_names, fwrite_format
+from mindspore.profiler.common.util import get_file_path, fwrite_format
 from mindspore.profiler.common.validator.validate_path import \
     validate_and_normalize_path
 from mindspore.profiler.parser.aicpu_data_parser import DataPreProcessParser
@@ -68,7 +69,7 @@ class Profiler:
 
     This API enables MindSpore users to profile the performance of neural network.
     Profiler supports Ascend and GPU, both of them are used in the same way,
-    but only output_path in args works on GPU.
+    but only output_path in args works on GPU. And it can only be initialized once.
 
     Args:
         output_path (str): Output data path.
@@ -128,16 +129,23 @@ class Profiler:
     _opcompute_output_filename_target = "output_op_compute_time_"
     _aicpu_op_output_filename_target = "output_data_preprocess_aicpu_"
     _has_analysed = False
+    _has_initialized = False
 
     def __init__(self, **kwargs):
+        if Profiler._has_initialized:
+            msg = "Do not init twice in the profiler."
+            raise RuntimeError(msg)
+        Profiler._has_initialized = True
         _environment_check()
         # get device_id and device_target
         self._get_devid_rankid_and_devtarget()
         self._get_output_path(kwargs)
         self._profile_communication = False
 
-        os.environ['PROFILING_MODE'] = 'true'
-        os.environ['MINDDATA_PROFILING_DIR'] = self._output_path
+        # Setup and start MindData Profiling
+        self._md_profiler = cde.GlobalContext.profiling_manager()
+        self._md_profiler.init(self._output_path)
+        self._md_profiler.start()
 
         if self._device_target:
             cpu_profiler = c_expression.CPUProfiler
@@ -163,7 +171,7 @@ class Profiler:
             # Characters longer than 2048 are ignored, resulting in profiling option resolution errors
             if len(profiling_options) > 2048:
                 msg = "The parameter length exceeds the limit (2048), please input valid parameters."
-                logger.error(msg)
+                logger.critical(msg)
                 raise ValueError(msg)
             # use context interface to open profiling, for the new mindspore version(after 2020.5.21)
             self._ascend_profiler = c_expression.AscendProfiler.get_instance()
@@ -215,7 +223,7 @@ class Profiler:
             job_dir = validate_and_normalize_path(job_dir)
             if not os.path.exists(job_dir):
                 msg = f"Invalid ascend_job_id: {job_dir}, Please pass the absolute path of the JOB dir"
-                logger.error(msg)
+                logger.critical(msg)
                 raise ValueError(msg)
             self._output_path, _ = os.path.split(job_dir)
 
@@ -244,12 +252,14 @@ class Profiler:
         Profiler._has_analysed = True
         _environment_check()
         self._cpu_profiler.stop()
+        self._md_profiler.stop()
         _stop_dataset_profiler()
         if self._device_target and self._device_target == "GPU":
             self._gpu_analyse()
 
         elif self._device_target and self._device_target == "Ascend":
             self._ascend_analyse()
+        logger.info("Profiling: all the data have been analyzed.")
 
     def _ascend_analyse(self):
         """Collect and analyse ascend performance data"""
@@ -272,10 +282,12 @@ class Profiler:
         source_path = validate_and_normalize_path(source_path)
         hwts_output_filename = validate_and_normalize_path(hwts_output_filename)
         hwtslog_parser = HWTSLogParser(source_path, hwts_output_filename)
+        logger.info("Profiling: analyzing hwts data.")
         hwtslog_parser.execute()
 
         # parse Framework file, and get the relation of op and tasks
         framework_parser = FrameworkParser(job_id, self._dev_id, self._rank_id, self._output_path)
+        logger.info("Profiling: analyzing framework data.")
         framework_parser.parse()
         op_task_dict = framework_parser.to_task_id_full_op_name_dict()
         if not op_task_dict:
@@ -290,6 +302,7 @@ class Profiler:
             hwts_output_filename, opcompute_output_filename,
             op_task_dict, self._output_path, self._rank_id
         )
+        logger.info("Profiling: analyzing the operation compute time.")
         optime_parser.execute()
 
         # parse DATA_PREPROCESS.dev.AICPU file, write output_data_preprocess_aicpu_x.txt
@@ -297,14 +310,17 @@ class Profiler:
         output_data_preprocess_aicpu = os.path.join(self._output_path, output_data_preprocess_aicpu)
         output_data_preprocess_aicpu = validate_and_normalize_path(output_data_preprocess_aicpu)
         aicpu_data_parser = DataPreProcessParser(source_path, output_data_preprocess_aicpu)
+        logger.info("Profiling: analyzing the data preprocess data.")
         aicpu_data_parser.execute()
 
         # Parsing minddata AICPU profiling
+        logger.info("Profiling: analyzing the minddata AICPU data.")
         MinddataParser.execute(source_path, self._output_path, self._rank_id)
 
         # parse minddata pipeline operator and queue
         try:
             pipeline_parser = MinddataPipelineParser(self._output_path, self._rank_id, self._output_path)
+            logger.info("Profiling: analyzing the minddata pipeline operator and queue.")
             pipeline_parser.parse()
         except ProfilerException as err:
             logger.warning(err.message)
@@ -312,12 +328,14 @@ class Profiler:
         # Analyze minddata information
         try:
             md_analyzer = MinddataProfilingAnalyzer(self._output_path, self._rank_id, self._output_path)
+            logger.info("Profiling: analyzing the minddata information.")
             md_analyzer.analyze()
         except ProfilerException as err:
             logger.warning(err.message)
 
         # analyse op compute time info
         try:
+            logger.info("Profiling: analyzing the operation compute time.")
             self._analyser_op_info()
         except ProfilerException as err:
             logger.warning(err.message)
@@ -327,12 +345,14 @@ class Profiler:
         is_training_mode_flag = False
 
         try:
+            logger.info("Profiling: analyzing the step trace data.")
             points, is_training_mode_flag = self._analyse_step_trace(source_path, framework_parser)
         except ProfilerException as err:
             logger.warning(err.message)
 
         # analyse timeline info
         try:
+            logger.info("Profiling: analyzing the timeline data.")
             self._analyse_timeline(aicpu_data_parser, optime_parser, source_path)
         except (ProfilerIOException, ProfilerFileNotFoundException, RuntimeError) as err:
             logger.warning('Fail to write timeline data: %s', err)
@@ -340,6 +360,7 @@ class Profiler:
         # analyse memory usage info
         if self._profile_memory:
             try:
+                logger.info("Profiling: analyzing the memory usage info.")
                 self._analyse_memory_usage(points)
             except (ProfilerIOException, ProfilerFileNotFoundException, ProfilerRawFileException) as err:
                 logger.warning(err.message)
@@ -347,6 +368,7 @@ class Profiler:
         # analyse hccl profiler info
         if self._profile_communication:
             try:
+                logger.info("Profiling: analyzing the hccl profiler info.")
                 self._analyse_hccl_info()
             except (ProfilerIOException, ProfilerFileNotFoundException, ProfilerRawFileException) as err:
                 logger.warning(err.message)
@@ -354,9 +376,8 @@ class Profiler:
         # get op FLOPs from aicore.data.x.slice.0 file, and compute FLOPS, write output_op_flops_x.txt
         flops_parser = FlopsParser(source_path, self._output_path, op_task_dict,
                                    self._dev_id, self._rank_id, is_training_mode_flag)
+        logger.info("Profiling: analyzing the operation FLOPs.")
         flops_parser.execute()
-
-        os.environ['PROFILING_MODE'] = str("false")
         self._ascend_profiler.stop()
 
     def _gpu_analyse(self):
@@ -370,6 +391,7 @@ class Profiler:
         # parse minddata pipeline operator and queue for GPU
         try:
             pipeline_parser = MinddataPipelineParser(self._output_path, self._dev_id, self._output_path)
+            logger.info("Profiling: analyzing the minddata pipeline operator and queue for GPU.")
             pipeline_parser.parse()
         except ProfilerException as err:
             logger.warning(err.message)
@@ -377,20 +399,20 @@ class Profiler:
         # Analyze minddata information
         try:
             md_analyzer = MinddataProfilingAnalyzer(self._output_path, self._dev_id, self._output_path)
+            logger.info("Profiling: analyzing the minddata information.")
             md_analyzer.analyze()
         except ProfilerException as err:
             logger.warning(err.message)
 
         # analyse step trace info
         try:
+            logger.info("Profiling: analyzing the step trace info.")
             self._analyse_step_trace(
                 is_training_mode_flag=timeline_generator.check_op_name('Gradients'),
                 is_gpu_kernel_async_launch_flag=timeline_generator.is_gpu_kernel_async_launch()
             )
         except ProfilerException as err:
             logger.warning(err.message)
-
-        os.environ['PROFILING_MODE'] = str("false")
 
         logger.warning(
             '\nMemory Usage is not supported on GPU currently.\n'
@@ -523,35 +545,44 @@ class Profiler:
         """
 
         job_id = ""
+        job_dirs = filter(lambda item: item.startswith('JOB') and os.path.isdir(os.path.join(self._output_path, item)),
+                          os.listdir(self._output_path))
+        sorted_job_dirs = sorted(job_dirs, key=lambda x: os.path.getmtime(os.path.join(self._output_path, x)),
+                                 reverse=True)
 
-        for item in os.listdir(self._output_path):
-            if item.startswith('JOB'):
-                path = os.path.join(self._output_path, item)
+        for dir_name in sorted_job_dirs:
+            job_dir = os.path.join(self._output_path, dir_name)
+            host_start_file_path = get_file_path(job_dir, "host_start.log")
+            if host_start_file_path is None:
+                logger.warning("Find profiling job path %s, but host_start.log not exist, "
+                               "profiler will ignore this job dir.", job_dir)
+                continue
 
-                log_file = get_file_names(path, "host_start.log")
-                if not log_file:
-                    logger.error("Profiling: job path %s, host_start.log not exist.", path)
-                    continue
+            training_device_id = host_start_file_path.split('.')[-1]
+            if self._dev_id != training_device_id:
+                logger.warning("Find profiling find job path %s, but not current training device id. "
+                               "Current training device id %s, but job path device id: %s, "
+                               "profiler will ignore this job dir.", job_dir, self._dev_id, training_device_id)
+                continue
 
-                training_device_id = log_file[0].split('.')[-1]
-                if self._dev_id == training_device_id:
-                    log_file = os.path.join(path, log_file[0])
-                    job_start_time = self._parse_host_start_log(log_file)
-                    if not job_start_time:
-                        logger.error("Profiling: job path %s, fail to get job start info.", path)
-                        break
-                    job_id = item
-                    if self._start_time > int(job_start_time):
-                        logger.info("Profiling: job path %s, start_time %s, training start_time %d.",
-                                    path, job_start_time, self._start_time)
-                    break
-                else:
-                    logger.info("Profiling: job path %s, dev id %s, training device id %s.",
-                                path, training_device_id, self._dev_id)
+            job_start_time = self._parse_host_start_log(host_start_file_path)
+            if not job_start_time:
+                logger.warning("Find profiling job path %s, but fail to get job start info, "
+                               "profiler will ignore this job dir.", job_start_time)
+                continue
+
+            if int(job_start_time) < self._start_time:
+                logger.warning("Find profiling job path %s, but start_time(%d) is earlier than this training "
+                               "start_time(%d), profiler will ignore this job dir.",
+                               job_dir, job_start_time, self._start_time)
+                continue
+
+            job_id = dir_name
+            break
 
         if not job_id:
             msg = "Fail to get profiling job, output path is {}, " \
-                  "please check whether job dir in output path was generated, " \
+                  "please check whether job dir(name startswith JOB) in output path was generated, " \
                   "or may be the device id from job dir dismatch the " \
                   "device_id in current process.".format(self._output_path)
             raise RuntimeError(msg)
@@ -710,9 +741,9 @@ class Profiler:
             from hccl_parser.entry import hccl_parse_op
             hccl_parse_op(self._dev_id, self._output_path, hccl_path, op_type='all')
         except ImportError as err:
-            logger.error("%s,please check if the hccl_parser-{version}-py3-none-any.whl is installed."
-                         "The hccl_parser-{version}-py3-none-any.whl package is usually located "
-                         "in the /usr/local/Ascend/tools Directory", err)
+            logger.critical("%s,please check if the hccl_parser-{version}-py3-none-any.whl is installed."
+                            "The hccl_parser-{version}-py3-none-any.whl package is usually located "
+                            "in the /usr/local/Ascend/tools Directory", err)
             raise ImportError(err)
         logger.info("Parse hccl info successfully.")
         logger.info("Start analyse hccl info.")

@@ -28,35 +28,15 @@ if(ENABLE_CPU)
         "cpu/mkldnn/*.cc"
         "cpu/fl/*.cc"
         "cpu/ps/*.cc"
-        "cpu/quantum/*.cc"
         "cpu/pyfunc/*.cc"
         "cpu/rl/*.cc"
+        "cpu/custom/*.cc"
     )
 
     if(NOT ENABLE_MPI)
         list(REMOVE_ITEM CPU_SRC_LIST "cpu/allgather_cpu_kernel.cc")
         list(REMOVE_ITEM CPU_SRC_LIST "cpu/reduce_scatter_cpu_kernel.cc")
         list(REMOVE_ITEM CPU_SRC_LIST "cpu/embedding_look_up_comm_grad_cpu_kernel.cc")
-    endif()
-
-    file(GLOB_RECURSE QUANTUM_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
-        "cpu/quantum/*.cc"
-    )
-
-    foreach(qcc ${QUANTUM_SRC_LIST})
-        list(REMOVE_ITEM CPU_SRC_LIST ${qcc})
-    endforeach()
-
-    if(${CMAKE_SYSTEM_NAME} MATCHES "Linux"
-        AND ${CMAKE_HOST_SYSTEM_PROCESSOR} MATCHES "x86_64")
-        message("compiled quantum kernel_compiler")
-        set_property(SOURCE ${QUANTUM_SRC_LIST} PROPERTY COMPILE_DEFINITIONS
-            SUBMODULE_ID=mindspore::SubModuleId::SM_MINDQUANTUM)
-        set_property(SOURCE ${QUANTUM_SRC_LIST} PROPERTY COMPILE_DEFINITIONS INTRIN)
-        set_property(SOURCE ${QUANTUM_SRC_LIST} PROPERTY COMPILE_OPTIONS -fopenmp -mavx -ffast-math)
-    else()
-        message("not compiled quantum kernel_compiler")
-        set(QUANTUM_SRC_LIST "")
     endif()
 
     if(PLATFORM_ARM64)
@@ -116,7 +96,6 @@ if(ENABLE_AKG AND ${CMAKE_SYSTEM_NAME} MATCHES "Linux")
         "akg/akg_kernel_build.cc"
         "akg/akg_kernel_json_generator.cc"
         "akg/akg_kernel_json_decoder.cc"
-        "akg/akg_kernel_attrs_process.cc"
     )
     if(ENABLE_GPU)
         file(GLOB_RECURSE AKG_GPU_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
@@ -142,4 +121,4 @@ endif()
 set_property(SOURCE ${KERNEL_SRC_LIST} ${CPU_SRC_LIST} ${GPU_SRC_LIST} ${D_SRC_LIST} ${AKG_SRC_LIST}
     PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_KERNEL)
 add_library(_mindspore_backend_kernel_compiler_obj OBJECT ${KERNEL_SRC_LIST} ${CPU_SRC_LIST}
-    ${GPU_SRC_LIST} ${D_SRC_LIST} ${AKG_SRC_LIST} ${QUANTUM_SRC_LIST})
+    ${GPU_SRC_LIST} ${D_SRC_LIST} ${AKG_SRC_LIST})
