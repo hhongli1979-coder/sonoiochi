@@ -17,10 +17,11 @@
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_AICPU_AICPU_UTIL_H_
 
 #include <cstdint>
-#include <vector>
 #include <map>
 #include <set>
 #include <string>
+#include <vector>
+
 #include "backend/kernel_compiler/kernel.h"
 namespace mindspore {
 namespace kernel {
@@ -65,12 +66,22 @@ constexpr auto kSearchSorted = "SearchSorted";
 constexpr auto kResizeBilinear = "ResizeBilinear";
 constexpr auto kResizeBilinearGrad = "ResizeBilinearGrad";
 constexpr auto kScatterElements = "ScatterElements";
-const std::set<std::string> kCustAiCpuKernelOps{kIdentity,     kMaskedSelect,   kMaskedSelectGrad,   kDynamicStitch,
-                                                kSearchSorted, kResizeBilinear, kResizeBilinearGrad, kScatterElements};
-const std::set<std::string> kCacheKernelOps{kUpdateCache, kCacheSwapTable, kSubAndFilter,
-                                            kPadAndShift, kDropout3D,      kDropout2D};
-const std::set<std::string> kDynamicInputOps{
-  kPrint, kPack, kMeshgrid, kStackInitOpName, kStackDestroyOpName, kStackPushOpName, kStackPopOpName, kDynamicStitch};
+constexpr auto kResizeArea = "ResizeArea";
+const std::set<std::string> kCustAiCpuKernelOps{
+    kIdentity,           kMaskedSelect,    kMaskedSelectGrad,
+    kDynamicStitch,      kSearchSorted,    kResizeBilinear,
+    kResizeBilinearGrad, kScatterElements, kResizeArea};
+const std::set<std::string> kCacheKernelOps{kUpdateCache,  kCacheSwapTable,
+                                            kSubAndFilter, kPadAndShift,
+                                            kDropout3D,    kDropout2D};
+const std::set<std::string> kDynamicInputOps{kPrint,
+                                             kPack,
+                                             kMeshgrid,
+                                             kStackInitOpName,
+                                             kStackDestroyOpName,
+                                             kStackPushOpName,
+                                             kStackPopOpName,
+                                             kDynamicStitch};
 struct AicpuParamHead {
   uint32_t length;         // Total length: include cunstom message
   uint32_t ioAddrNum;      // Input and output address number
