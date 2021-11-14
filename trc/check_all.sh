@@ -27,7 +27,6 @@ while getopts "net:vm:" opt; do
 done
 
 base=`git rev-parse --show-toplevel`
-export CLOUD_MODEL_ZOO=${base}/model_zoo/
 pushd ${base}
 if [[ "${no_compile}" != "1" ]]; then
   rm -rf third_party/libjpeg-turbo
