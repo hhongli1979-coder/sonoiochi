@@ -36,6 +36,16 @@ abstract::ShapePtr MatrixDiagV3InferShape(const PrimitivePtr &primitive, const s
 
   const int64_t com_num3 = 1;
 
+ //get row val
+  auto row = input_args[2]->cast<abstract::AbstractTensorPtr>();
+  MS_EXCEPTION_IF_NULL(row);
+  auto row_value_ptr = row->BuildValue();
+  MS_EXCEPTION_IF_NULL(row_value_ptr);
+  auto row_tensor = row_value_ptr->cast<tensor::TensorPtr>();
+  MS_EXCEPTION_IF_NULL(row_tensor);
+  auto row_ptr = reinterpret_cast<int *>(row_tensor->data_c());
+  int64_t row_val = static_cast<int64_t>(*row_ptr);
+
   //get k val
   auto k = input_args[1]->cast<abstract::AbstractTensorPtr>();
   MS_EXCEPTION_IF_NULL(k);
@@ -47,15 +57,6 @@ abstract::ShapePtr MatrixDiagV3InferShape(const PrimitivePtr &primitive, const s
   int k_val_size =
     std::accumulate(k_tensor->shape().begin(), k_tensor->shape().end(), 1, std::multiplies<int>());
 
-  //get row val
-  auto row = input_args[2]->cast<abstract::AbstractTensorPtr>();
-  MS_EXCEPTION_IF_NULL(row);
-  auto row_value_ptr = row->BuildValue();
-  MS_EXCEPTION_IF_NULL(row_value_ptr);
-  auto row_tensor = row_value_ptr->cast<tensor::TensorPtr>();
-  MS_EXCEPTION_IF_NULL(row_tensor);
-  auto row_ptr = reinterpret_cast<int *>(row_tensor->data_c());
-  int64_t row_val = static_cast<int64_t>(*row_ptr);
 
   //get col val
   auto col = input_args[3]->cast<abstract::AbstractTensorPtr>();
