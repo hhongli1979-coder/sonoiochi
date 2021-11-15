@@ -23,6 +23,8 @@
 #include "pipeline/jit/static_analysis/prim.h"
 #include "abstract/abstract_function.h"
 #include "debug/trace.h"
+#include "pipeline/jit/resource.h"
+#include "pipeline/jit/top_graph_resource.h"
 
 namespace mindspore {
 using Shape = abstract::Shape;
@@ -54,12 +56,13 @@ class TestComposite : public UT::Common {
 
 void TestComposite::SetUp() {
   // init resource
-  std::shared_ptr<FuncGraphManager> graph_manager = MakeManager();
-  engine_ = std::make_shared<AnalysisEngine>(abstract::GetPrimEvaluatorConstructors(), graph_manager);
+  auto res = pipeline::TopGraphResource::GenOneTopResource();
+  engine_ = res->engine();
 }
 
 void TestComposite::TearDown() {
   // destroy resource
+  pipeline::TopGraphResource::ClearTopRes();
 }
 
 class UTCompositeUtils {
@@ -125,7 +128,6 @@ TEST_F(TestComposite, test_TupleSlice_arg_one_number) {
   AbstractBasePtrList args_spec_list = {tuple_tensor, start_index};
 
   try {
-    trace::ClearTraceStack();
     engine_->Run(tupleSliceGraphPtr, args_spec_list);
     FAIL() << "Excepted exception: Args type is wrong";
   } catch (pybind11::type_error const &err) {

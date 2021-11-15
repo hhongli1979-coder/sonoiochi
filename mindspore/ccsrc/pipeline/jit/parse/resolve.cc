@@ -28,7 +28,7 @@
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/opt.h"
 #include "frontend/optimizer/irpass.h"
-#include "frontend/optimizer/irpass/symbol_resolver.h"
+#include "pipeline/jit/top_graph_resource.h"
 
 namespace mindspore {
 namespace parse {
@@ -400,10 +400,8 @@ bool ResolveAll(const FuncGraphManagerPtr &manager) {
          "called from root graph, so it's not necessary to pass all graphs as roots. "
          "Please ensure your usage.";
   }
-  // Should not use pipeline::Resource as Resource::Clean will clean some
-  // global variable such as ScopeManager, it will cause JExpandedGraphs::GetBprop
-  // fail as valid scope has been cleaned.
-  auto res = std::make_shared<pipeline::ResourceBase>();
+
+  auto res = pipeline::TopGraphResource::GenOneTopResource();
   res->set_manager(manager);
 
   auto roots = manager->roots();
@@ -414,6 +412,7 @@ bool ResolveAll(const FuncGraphManagerPtr &manager) {
       MS_LOG(ERROR) << "Resolve fg " << fg->ToString() << " failed";
     }
   }
+  pipeline::TopGraphResource::ClearTopRes();
   return true;
 }
 }  // namespace parse

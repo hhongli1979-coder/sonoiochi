@@ -233,7 +233,7 @@ class BaseFuncGraphEvaluator : public Evaluator {
                                    const AnalysisContextPtr &context);
   static void EnterStackFrame(const AnalysisEnginePtr &engine, const StackFramePtr &current_stack_frame,
                               const StackFramePtr &new_stack_frame);
-  static void LeaveStackFrame(const AnalysisEnginePtr &, const StackFramePtr &current_stack_frame);
+  static void LeaveStackFrame(const AnalysisEnginePtr &engine, const StackFramePtr &current_stack_frame);
 };
 
 class FuncGraphEvaluator : public BaseFuncGraphEvaluator {
@@ -255,7 +255,6 @@ class FuncGraphEvaluator : public BaseFuncGraphEvaluator {
  private:
   FuncGraphPtr func_graph_;
   FuncGraphCacheMap func_graph_cache_;
-  std::vector<AbstractBasePtrList> trace_;
 };
 using FuncGraphEvaluatorPtr = std::shared_ptr<FuncGraphEvaluator>;
 

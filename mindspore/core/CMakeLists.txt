@@ -23,6 +23,7 @@ file(GLOB_RECURSE CORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
   "ir/*.cc"
   "utils/*.cc"
   "load_mindir/*.cc"
+  "cycle_breaker/*cc"
   )
 
 if(ENABLE_SECURITY)

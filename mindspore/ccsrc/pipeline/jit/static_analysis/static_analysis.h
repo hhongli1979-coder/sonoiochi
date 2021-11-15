@@ -29,6 +29,7 @@
 #include <set>
 #include <unordered_set>
 #include <mutex>
+#include <deque>
 
 #ifdef DEBUG
 #include <stack>
@@ -58,6 +59,11 @@ size_t StackFrameMaxDepth();
 // define attribute value map
 using AttrValueMap = std::unordered_map<std::string, ValuePtr>;
 using AttrValueMapPtr = std::shared_ptr<AttrValueMap>;
+
+class AnfNodeConfig;
+using AnfNodeConfigPtr = std::shared_ptr<AnfNodeConfig>;
+using TraceGraphEvalStack = std::deque<std::pair<abstract::AnalysisContextPtr, abstract::AnfNodeConfigPtr>>;
+using TraceCNodeEvalStack = std::vector<abstract::AnfNodeConfigPtr>;
 
 // the class to save evaluated result: abstract value and modified attribute
 class EvalResult : public Base {
@@ -161,8 +167,6 @@ class AnfNodeConfig : public Config {
   // Where to call the node.
   FuncGraphPtr func_graph_;
 };
-
-using AnfNodeConfigPtr = std::shared_ptr<AnfNodeConfig>;
 
 struct AnfNodeConfigHasher {
   std::size_t operator()(const AnfNodeConfigPtr conf) const;
@@ -321,7 +325,6 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
   std::atomic_long forward_count_;
 
   bool enable_recursive_eval_;
-
 #ifdef DEBUG
   std::vector<AnfNodePtr> compute_conf_stack_;
 #endif
