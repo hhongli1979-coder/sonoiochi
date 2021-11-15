@@ -888,6 +888,8 @@ def _save_mindir(net, file_name, *inputs, **kwargs):
                 front_info = _encrypt(front_info, len(front_info), kwargs['enc_key'],
                                       len(kwargs['enc_key']), kwargs['enc_mode'])
             f.write(front_info)
+            os.chmod(data_file_name, stat.S_IRUSR)
+
 
 
 def _save_mindir_together(net_dict, model, file_name, is_encrypt, **kwargs):
