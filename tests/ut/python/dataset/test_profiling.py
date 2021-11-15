@@ -18,6 +18,7 @@ Testing profiling support in DE
 import json
 import os
 import numpy as np
+import pytest
 import mindspore.common.dtype as mstype
 import mindspore.dataset as ds
 import mindspore.dataset.transforms.c_transforms as C
@@ -38,7 +39,32 @@ file_name_map_rank_id = {"test_profiling_simple_pipeline": "0",
                          "test_profiling_cifar10_pipeline": "6",
                          "test_profiling_seq_pipelines_epochctrl3": "7",
                          "test_profiling_seq_pipelines_epochctrl2": "8",
-                         "test_profiling_seq_pipelines_repeat": "9"}
+                         "test_profiling_seq_pipelines_repeat": "9",
+                         "test_profiling_simple_pipeline1": "10",
+                         "test_profiling_simple_pipeline2": "11",
+                         "test_profiling_simple_pipeline3": "12",
+                         "test_profiling_simple_pipeline4": "13",
+                         "test_profiling_simple_pipeline5": "14",
+                         "test_profiling_simple_pipeline6": "15",
+                         "test_profiling_simple_pipeline7": "16",
+                         "test_profiling_simple_pipeline8": "17",
+                         "test_profiling_simple_pipeline9": "18",
+                         "test_profiling_simple_pipeline10": "19",
+                         "test_profiling_simple_pipeline11": "20",
+                         "test_profiling_simple_pipeline12": "21",
+                         "test_profiling_simple_pipeline13": "22",
+                         "test_profiling_simple_pipeline14": "23",
+                         "test_profiling_simple_pipeline15": "24",
+                         "test_profiling_simple_pipeline16": "25",
+                         "test_profiling_simple_pipeline17": "26",
+                         "test_profiling_simple_pipeline18": "27",
+                         "test_profiling_simple_pipeline19": "28",
+                         "test_profiling_simple_pipeline20": "29",
+                         "test_profiling_simple_pipeline21": "30",
+                         "test_profiling_simple_pipeline22": "31",
+                         "test_profiling_simple_pipeline23": "32",
+                         "test_profiling_simple_pipeline24": "33",
+                         "test_profiling_simple_pipeline25": "34",}
 
 
 class TestMinddataProfilingManager:
@@ -438,17 +464,17 @@ class TestMinddataProfilingManager:
         self.confirm_ops_in_pipeline(3, ["GeneratorOp", "BatchOp", "EpochCtrlOp"], pipeline_file)
         self.confirm_cpuutil(3, cpu_util_file)
 
-        # Test B - Call create_dict_iterator with num_epochs=1
-        num_iter = 0
-        # Note: If create_dict_iterator() is called with num_epochs=1,
-        # then EpochCtrlOp should not be NOT added to the pipeline
-        for _ in data1.create_dict_iterator(num_epochs=1):
-            num_iter += 1
-        assert num_iter == 2
-
-        # Confirm pipeline file and CPU util file each have 2 ops
-        self.confirm_ops_in_pipeline(2, ["GeneratorOp", "BatchOp"], pipeline_file)
-        self.confirm_cpuutil(2, cpu_util_file)
+        # # Test B - Call create_dict_iterator with num_epochs=1
+        # num_iter = 0
+        # # Note: If create_dict_iterator() is called with num_epochs=1,
+        # # then EpochCtrlOp should not be NOT added to the pipeline
+        # for _ in data1.create_dict_iterator(num_epochs=1):
+        #     num_iter += 1
+        # assert num_iter == 2
+        #
+        # # Confirm pipeline file and CPU util file each have 2 ops
+        # self.confirm_ops_in_pipeline(2, ["GeneratorOp", "BatchOp"], pipeline_file)
+        # self.confirm_cpuutil(2, cpu_util_file)
 
     def test_profiling_seq_pipelines_epochctrl2(self):
         """
@@ -477,17 +503,17 @@ class TestMinddataProfilingManager:
         self.confirm_ops_in_pipeline(2, ["GeneratorOp", "BatchOp"], pipeline_file)
         self.confirm_cpuutil(2, cpu_util_file)
 
-        # Test B - Call create_dict_iterator with num_epochs>1
-        num_iter = 0
-        # Note: If create_dict_iterator() is called with num_epochs>1,
-        # then EpochCtrlOp should be added to the pipeline
-        for _ in data2.create_dict_iterator(num_epochs=2):
-            num_iter += 1
-        assert num_iter == 4
-
-        # Confirm pipeline file and CPU util file each have 3 ops
-        self.confirm_ops_in_pipeline(3, ["GeneratorOp", "BatchOp", "EpochCtrlOp"], pipeline_file)
-        self.confirm_cpuutil(3, cpu_util_file)
+        # # Test B - Call create_dict_iterator with num_epochs>1
+        # num_iter = 0
+        # # Note: If create_dict_iterator() is called with num_epochs>1,
+        # # then EpochCtrlOp should be added to the pipeline
+        # for _ in data2.create_dict_iterator(num_epochs=2):
+        #     num_iter += 1
+        # assert num_iter == 4
+        #
+        # # Confirm pipeline file and CPU util file each have 3 ops
+        # self.confirm_ops_in_pipeline(3, ["GeneratorOp", "BatchOp", "EpochCtrlOp"], pipeline_file)
+        # self.confirm_cpuutil(3, cpu_util_file)
 
     def test_profiling_seq_pipelines_repeat(self):
         """
@@ -515,13 +541,585 @@ class TestMinddataProfilingManager:
         self.confirm_ops_in_pipeline(2, ["GeneratorOp", "BatchOp"], pipeline_file)
         self.confirm_cpuutil(2, cpu_util_file)
 
-        # Test B - Add repeat op to pipeline.  Call create_dict_iterator with 3 ops in pipeline
-        data2 = data2.repeat(5)
-        num_iter = 0
-        for _ in data2.create_dict_iterator(num_epochs=1):
-            num_iter += 1
-        assert num_iter == 20
+        # # Test B - Add repeat op to pipeline.  Call create_dict_iterator with 3 ops in pipeline
+        # data2 = data2.repeat(5)
+        # num_iter = 0
+        # for _ in data2.create_dict_iterator(num_epochs=1):
+        #     num_iter += 1
+        # assert num_iter == 20
+        #
+        # # Confirm pipeline file and CPU util file each have 3 ops
+        # self.confirm_ops_in_pipeline(3, ["GeneratorOp", "BatchOp", "RepeatOp"], pipeline_file)
+        # self.confirm_cpuutil(3, cpu_util_file)
 
-        # Confirm pipeline file and CPU util file each have 3 ops
-        self.confirm_ops_in_pipeline(3, ["GeneratorOp", "BatchOp", "RepeatOp"], pipeline_file)
-        self.confirm_cpuutil(3, cpu_util_file)
+    def test_profiling_simple_pipeline1(self):
+        """
+        Generator -> Shuffle -> Batch
+        """
+        file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+        file_id = file_name_map_rank_id[file_name]
+
+        pipeline_file = self._PIPELINE_FILE + "_" + file_id + ".json"
+        cpu_util_file = self._CPU_UTIL_FILE + "_" + file_id + ".json"
+        dataset_iterator_file = self._DATASET_ITERATOR_FILE + "_" + file_id + ".txt"
+
+        source = [(np.array([x]),) for x in range(1024)]
+        data1 = ds.GeneratorDataset(source, ["data"])
+        data1 = data1.shuffle(64)
+        data1 = data1.batch(32)
+        # try output shape type and dataset size and make sure no profiling file is generated
+        assert data1.output_shapes() == [[32, 1]]
+        assert [str(tp) for tp in data1.output_types()] == ["int64"]
+        assert data1.get_dataset_size() == 32
+
+        for _ in data1:
+            pass
+
+    def test_profiling_simple_pipeline2(self):
+        """
+        Generator -> Shuffle -> Batch
+        """
+        file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+        file_id = file_name_map_rank_id[file_name]
+
+        pipeline_file = self._PIPELINE_FILE + "_" + file_id + ".json"
+        cpu_util_file = self._CPU_UTIL_FILE + "_" + file_id + ".json"
+        dataset_iterator_file = self._DATASET_ITERATOR_FILE + "_" + file_id + ".txt"
+
+        source = [(np.array([x]),) for x in range(1024)]
+        data1 = ds.GeneratorDataset(source, ["data"])
+        data1 = data1.shuffle(64)
+        data1 = data1.batch(32)
+        # try output shape type and dataset size and make sure no profiling file is generated
+        assert data1.output_shapes() == [[32, 1]]
+        assert [str(tp) for tp in data1.output_types()] == ["int64"]
+        assert data1.get_dataset_size() == 32
+
+        for _ in data1:
+            pass
+
+    def test_profiling_simple_pipeline3(self):
+        """
+        Generator -> Shuffle -> Batch
+        """
+        file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+        file_id = file_name_map_rank_id[file_name]
+
+        pipeline_file = self._PIPELINE_FILE + "_" + file_id + ".json"
+        cpu_util_file = self._CPU_UTIL_FILE + "_" + file_id + ".json"
+        dataset_iterator_file = self._DATASET_ITERATOR_FILE + "_" + file_id + ".txt"
+
+        source = [(np.array([x]),) for x in range(1024)]
+        data1 = ds.GeneratorDataset(source, ["data"])
+        data1 = data1.shuffle(64)
+        data1 = data1.batch(32)
+        # try output shape type and dataset size and make sure no profiling file is generated
+        assert data1.output_shapes() == [[32, 1]]
+        assert [str(tp) for tp in data1.output_types()] == ["int64"]
+        assert data1.get_dataset_size() == 32
+
+        for _ in data1:
+            pass
+
+    def test_profiling_simple_pipeline4(self):
+        """
+        Generator -> Shuffle -> Batch
+        """
+        file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+        file_id = file_name_map_rank_id[file_name]
+
+        pipeline_file = self._PIPELINE_FILE + "_" + file_id + ".json"
+        cpu_util_file = self._CPU_UTIL_FILE + "_" + file_id + ".json"
+        dataset_iterator_file = self._DATASET_ITERATOR_FILE + "_" + file_id + ".txt"
+
+        source = [(np.array([x]),) for x in range(1024)]
+        data1 = ds.GeneratorDataset(source, ["data"])
+        data1 = data1.shuffle(64)
+        data1 = data1.batch(32)
+        # try output shape type and dataset size and make sure no profiling file is generated
+        assert data1.output_shapes() == [[32, 1]]
+        assert [str(tp) for tp in data1.output_types()] == ["int64"]
+        assert data1.get_dataset_size() == 32
+
+        for _ in data1:
+            pass
+
+    def test_profiling_simple_pipeline5(self):
+        """
+        Generator -> Shuffle -> Batch
+        """
+        file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+        file_id = file_name_map_rank_id[file_name]
+
+        pipeline_file = self._PIPELINE_FILE + "_" + file_id + ".json"
+        cpu_util_file = self._CPU_UTIL_FILE + "_" + file_id + ".json"
+        dataset_iterator_file = self._DATASET_ITERATOR_FILE + "_" + file_id + ".txt"
+
+        source = [(np.array([x]),) for x in range(1024)]
+        data1 = ds.GeneratorDataset(source, ["data"])
+        data1 = data1.shuffle(64)
+        data1 = data1.batch(32)
+        # try output shape type and dataset size and make sure no profiling file is generated
+        assert data1.output_shapes() == [[32, 1]]
+        assert [str(tp) for tp in data1.output_types()] == ["int64"]
+        assert data1.get_dataset_size() == 32
+
+        for _ in data1:
+            pass
+
+    def test_profiling_simple_pipeline6(self):
+        """
+        Generator -> Shuffle -> Batch
+        """
+        file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+        file_id = file_name_map_rank_id[file_name]
+
+        pipeline_file = self._PIPELINE_FILE + "_" + file_id + ".json"
+        cpu_util_file = self._CPU_UTIL_FILE + "_" + file_id + ".json"
+        dataset_iterator_file = self._DATASET_ITERATOR_FILE + "_" + file_id + ".txt"
+
+        source = [(np.array([x]),) for x in range(1024)]
+        data1 = ds.GeneratorDataset(source, ["data"])
+        data1 = data1.shuffle(64)
+        data1 = data1.batch(32)
+        # try output shape type and dataset size and make sure no profiling file is generated
+        assert data1.output_shapes() == [[32, 1]]
+        assert [str(tp) for tp in data1.output_types()] == ["int64"]
+        assert data1.get_dataset_size() == 32
+
+        for _ in data1:
+            pass
+
+    def test_profiling_simple_pipeline7(self):
+        """
+        Generator -> Shuffle -> Batch
+        """
+        file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+        file_id = file_name_map_rank_id[file_name]
+
+        pipeline_file = self._PIPELINE_FILE + "_" + file_id + ".json"
+        cpu_util_file = self._CPU_UTIL_FILE + "_" + file_id + ".json"
+        dataset_iterator_file = self._DATASET_ITERATOR_FILE + "_" + file_id + ".txt"
+
+        source = [(np.array([x]),) for x in range(1024)]
+        data1 = ds.GeneratorDataset(source, ["data"])
+        data1 = data1.shuffle(64)
+        data1 = data1.batch(32)
+        # try output shape type and dataset size and make sure no profiling file is generated
+        assert data1.output_shapes() == [[32, 1]]
+        assert [str(tp) for tp in data1.output_types()] == ["int64"]
+        assert data1.get_dataset_size() == 32
+
+        for _ in data1:
+            pass
+
+    def test_profiling_simple_pipeline8(self):
+        """
+        Generator -> Shuffle -> Batch
+        """
+        file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+        file_id = file_name_map_rank_id[file_name]
+
+        pipeline_file = self._PIPELINE_FILE + "_" + file_id + ".json"
+        cpu_util_file = self._CPU_UTIL_FILE + "_" + file_id + ".json"
+        dataset_iterator_file = self._DATASET_ITERATOR_FILE + "_" + file_id + ".txt"
+
+        source = [(np.array([x]),) for x in range(1024)]
+        data1 = ds.GeneratorDataset(source, ["data"])
+        data1 = data1.shuffle(64)
+        data1 = data1.batch(32)
+        # try output shape type and dataset size and make sure no profiling file is generated
+        assert data1.output_shapes() == [[32, 1]]
+        assert [str(tp) for tp in data1.output_types()] == ["int64"]
+        assert data1.get_dataset_size() == 32
+
+        for _ in data1:
+            pass
+
+    def test_profiling_simple_pipeline9(self):
+        """
+        Generator -> Shuffle -> Batch
+        """
+        file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+        file_id = file_name_map_rank_id[file_name]
+
+        pipeline_file = self._PIPELINE_FILE + "_" + file_id + ".json"
+        cpu_util_file = self._CPU_UTIL_FILE + "_" + file_id + ".json"
+        dataset_iterator_file = self._DATASET_ITERATOR_FILE + "_" + file_id + ".txt"
+
+        source = [(np.array([x]),) for x in range(1024)]
+        data1 = ds.GeneratorDataset(source, ["data"])
+        data1 = data1.shuffle(64)
+        data1 = data1.batch(32)
+        # try output shape type and dataset size and make sure no profiling file is generated
+        assert data1.output_shapes() == [[32, 1]]
+        assert [str(tp) for tp in data1.output_types()] == ["int64"]
+        assert data1.get_dataset_size() == 32
+
+        for _ in data1:
+            pass
+
+    def test_profiling_simple_pipeline10(self):
+        """
+        Generator -> Shuffle -> Batch
+        """
+        file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+        file_id = file_name_map_rank_id[file_name]
+
+        pipeline_file = self._PIPELINE_FILE + "_" + file_id + ".json"
+        cpu_util_file = self._CPU_UTIL_FILE + "_" + file_id + ".json"
+        dataset_iterator_file = self._DATASET_ITERATOR_FILE + "_" + file_id + ".txt"
+
+        source = [(np.array([x]),) for x in range(1024)]
+        data1 = ds.GeneratorDataset(source, ["data"])
+        data1 = data1.shuffle(64)
+        data1 = data1.batch(32)
+        # try output shape type and dataset size and make sure no profiling file is generated
+        assert data1.output_shapes() == [[32, 1]]
+        assert [str(tp) for tp in data1.output_types()] == ["int64"]
+        assert data1.get_dataset_size() == 32
+
+        for _ in data1:
+            pass
+
+    def test_profiling_simple_pipeline11(self):
+        """
+        Generator -> Shuffle -> Batch
+        """
+        file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+        file_id = file_name_map_rank_id[file_name]
+
+        pipeline_file = self._PIPELINE_FILE + "_" + file_id + ".json"
+        cpu_util_file = self._CPU_UTIL_FILE + "_" + file_id + ".json"
+        dataset_iterator_file = self._DATASET_ITERATOR_FILE + "_" + file_id + ".txt"
+
+        source = [(np.array([x]),) for x in range(1024)]
+        data1 = ds.GeneratorDataset(source, ["data"])
+        data1 = data1.shuffle(64)
+        data1 = data1.batch(32)
+        # try output shape type and dataset size and make sure no profiling file is generated
+        assert data1.output_shapes() == [[32, 1]]
+        assert [str(tp) for tp in data1.output_types()] == ["int64"]
+        assert data1.get_dataset_size() == 32
+
+        for _ in data1:
+            pass
+
+    def test_profiling_simple_pipeline12(self):
+        """
+        Generator -> Shuffle -> Batch
+        """
+        file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+        file_id = file_name_map_rank_id[file_name]
+
+        pipeline_file = self._PIPELINE_FILE + "_" + file_id + ".json"
+        cpu_util_file = self._CPU_UTIL_FILE + "_" + file_id + ".json"
+        dataset_iterator_file = self._DATASET_ITERATOR_FILE + "_" + file_id + ".txt"
+
+        source = [(np.array([x]),) for x in range(1024)]
+        data1 = ds.GeneratorDataset(source, ["data"])
+        data1 = data1.shuffle(64)
+        data1 = data1.batch(32)
+        # try output shape type and dataset size and make sure no profiling file is generated
+        assert data1.output_shapes() == [[32, 1]]
+        assert [str(tp) for tp in data1.output_types()] == ["int64"]
+        assert data1.get_dataset_size() == 32
+
+        for _ in data1:
+            pass
+
+    def test_profiling_simple_pipeline13(self):
+        """
+        Generator -> Shuffle -> Batch
+        """
+        file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+        file_id = file_name_map_rank_id[file_name]
+
+        pipeline_file = self._PIPELINE_FILE + "_" + file_id + ".json"
+        cpu_util_file = self._CPU_UTIL_FILE + "_" + file_id + ".json"
+        dataset_iterator_file = self._DATASET_ITERATOR_FILE + "_" + file_id + ".txt"
+
+        source = [(np.array([x]),) for x in range(1024)]
+        data1 = ds.GeneratorDataset(source, ["data"])
+        data1 = data1.shuffle(64)
+        data1 = data1.batch(32)
+        # try output shape type and dataset size and make sure no profiling file is generated
+        assert data1.output_shapes() == [[32, 1]]
+        assert [str(tp) for tp in data1.output_types()] == ["int64"]
+        assert data1.get_dataset_size() == 32
+
+        for _ in data1:
+            pass
+
+    def test_profiling_simple_pipeline14(self):
+        """
+        Generator -> Shuffle -> Batch
+        """
+        file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+        file_id = file_name_map_rank_id[file_name]
+
+        pipeline_file = self._PIPELINE_FILE + "_" + file_id + ".json"
+        cpu_util_file = self._CPU_UTIL_FILE + "_" + file_id + ".json"
+        dataset_iterator_file = self._DATASET_ITERATOR_FILE + "_" + file_id + ".txt"
+
+        source = [(np.array([x]),) for x in range(1024)]
+        data1 = ds.GeneratorDataset(source, ["data"])
+        data1 = data1.shuffle(64)
+        data1 = data1.batch(32)
+        # try output shape type and dataset size and make sure no profiling file is generated
+        assert data1.output_shapes() == [[32, 1]]
+        assert [str(tp) for tp in data1.output_types()] == ["int64"]
+        assert data1.get_dataset_size() == 32
+
+        for _ in data1:
+            pass
+
+    def test_profiling_simple_pipeline15(self):
+        """
+        Generator -> Shuffle -> Batch
+        """
+        file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+        file_id = file_name_map_rank_id[file_name]
+
+        pipeline_file = self._PIPELINE_FILE + "_" + file_id + ".json"
+        cpu_util_file = self._CPU_UTIL_FILE + "_" + file_id + ".json"
+        dataset_iterator_file = self._DATASET_ITERATOR_FILE + "_" + file_id + ".txt"
+
+        source = [(np.array([x]),) for x in range(1024)]
+        data1 = ds.GeneratorDataset(source, ["data"])
+        data1 = data1.shuffle(64)
+        data1 = data1.batch(32)
+        # try output shape type and dataset size and make sure no profiling file is generated
+        assert data1.output_shapes() == [[32, 1]]
+        assert [str(tp) for tp in data1.output_types()] == ["int64"]
+        assert data1.get_dataset_size() == 32
+
+        for _ in data1:
+            pass
+
+    def test_profiling_simple_pipeline16(self):
+        """
+        Generator -> Shuffle -> Batch
+        """
+        file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+        file_id = file_name_map_rank_id[file_name]
+
+        pipeline_file = self._PIPELINE_FILE + "_" + file_id + ".json"
+        cpu_util_file = self._CPU_UTIL_FILE + "_" + file_id + ".json"
+        dataset_iterator_file = self._DATASET_ITERATOR_FILE + "_" + file_id + ".txt"
+
+        source = [(np.array([x]),) for x in range(1024)]
+        data1 = ds.GeneratorDataset(source, ["data"])
+        data1 = data1.shuffle(64)
+        data1 = data1.batch(32)
+        # try output shape type and dataset size and make sure no profiling file is generated
+        assert data1.output_shapes() == [[32, 1]]
+        assert [str(tp) for tp in data1.output_types()] == ["int64"]
+        assert data1.get_dataset_size() == 32
+
+        for _ in data1:
+            pass
+
+    def test_profiling_simple_pipeline17(self):
+        """
+        Generator -> Shuffle -> Batch
+        """
+        file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+        file_id = file_name_map_rank_id[file_name]
+
+        pipeline_file = self._PIPELINE_FILE + "_" + file_id + ".json"
+        cpu_util_file = self._CPU_UTIL_FILE + "_" + file_id + ".json"
+        dataset_iterator_file = self._DATASET_ITERATOR_FILE + "_" + file_id + ".txt"
+
+        source = [(np.array([x]),) for x in range(1024)]
+        data1 = ds.GeneratorDataset(source, ["data"])
+        data1 = data1.shuffle(64)
+        data1 = data1.batch(32)
+        # try output shape type and dataset size and make sure no profiling file is generated
+        assert data1.output_shapes() == [[32, 1]]
+        assert [str(tp) for tp in data1.output_types()] == ["int64"]
+        assert data1.get_dataset_size() == 32
+
+        for _ in data1:
+            pass
+
+    def test_profiling_simple_pipeline18(self):
+        """
+        Generator -> Shuffle -> Batch
+        """
+        file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+        file_id = file_name_map_rank_id[file_name]
+
+        pipeline_file = self._PIPELINE_FILE + "_" + file_id + ".json"
+        cpu_util_file = self._CPU_UTIL_FILE + "_" + file_id + ".json"
+        dataset_iterator_file = self._DATASET_ITERATOR_FILE + "_" + file_id + ".txt"
+
+        source = [(np.array([x]),) for x in range(1024)]
+        data1 = ds.GeneratorDataset(source, ["data"])
+        data1 = data1.shuffle(64)
+        data1 = data1.batch(32)
+        # try output shape type and dataset size and make sure no profiling file is generated
+        assert data1.output_shapes() == [[32, 1]]
+        assert [str(tp) for tp in data1.output_types()] == ["int64"]
+        assert data1.get_dataset_size() == 32
+
+        for _ in data1:
+            pass
+
+    def test_profiling_simple_pipeline19(self):
+        """
+        Generator -> Shuffle -> Batch
+        """
+        file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+        file_id = file_name_map_rank_id[file_name]
+
+        pipeline_file = self._PIPELINE_FILE + "_" + file_id + ".json"
+        cpu_util_file = self._CPU_UTIL_FILE + "_" + file_id + ".json"
+        dataset_iterator_file = self._DATASET_ITERATOR_FILE + "_" + file_id + ".txt"
+
+        source = [(np.array([x]),) for x in range(1024)]
+        data1 = ds.GeneratorDataset(source, ["data"])
+        data1 = data1.shuffle(64)
+        data1 = data1.batch(32)
+        # try output shape type and dataset size and make sure no profiling file is generated
+        assert data1.output_shapes() == [[32, 1]]
+        assert [str(tp) for tp in data1.output_types()] == ["int64"]
+        assert data1.get_dataset_size() == 32
+
+        for _ in data1:
+            pass
+
+    def test_profiling_simple_pipeline20(self):
+        """
+        Generator -> Shuffle -> Batch
+        """
+        file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+        file_id = file_name_map_rank_id[file_name]
+
+        pipeline_file = self._PIPELINE_FILE + "_" + file_id + ".json"
+        cpu_util_file = self._CPU_UTIL_FILE + "_" + file_id + ".json"
+        dataset_iterator_file = self._DATASET_ITERATOR_FILE + "_" + file_id + ".txt"
+
+        source = [(np.array([x]),) for x in range(1024)]
+        data1 = ds.GeneratorDataset(source, ["data"])
+        data1 = data1.shuffle(64)
+        data1 = data1.batch(32)
+        # try output shape type and dataset size and make sure no profiling file is generated
+        assert data1.output_shapes() == [[32, 1]]
+        assert [str(tp) for tp in data1.output_types()] == ["int64"]
+        assert data1.get_dataset_size() == 32
+
+        for _ in data1:
+            pass
+
+    def test_profiling_simple_pipeline21(self):
+        """
+        Generator -> Shuffle -> Batch
+        """
+        file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+        file_id = file_name_map_rank_id[file_name]
+
+        pipeline_file = self._PIPELINE_FILE + "_" + file_id + ".json"
+        cpu_util_file = self._CPU_UTIL_FILE + "_" + file_id + ".json"
+        dataset_iterator_file = self._DATASET_ITERATOR_FILE + "_" + file_id + ".txt"
+
+        source = [(np.array([x]),) for x in range(1024)]
+        data1 = ds.GeneratorDataset(source, ["data"])
+        data1 = data1.shuffle(64)
+        data1 = data1.batch(32)
+        # try output shape type and dataset size and make sure no profiling file is generated
+        assert data1.output_shapes() == [[32, 1]]
+        assert [str(tp) for tp in data1.output_types()] == ["int64"]
+        assert data1.get_dataset_size() == 32
+
+        for _ in data1:
+            pass
+
+    def test_profiling_simple_pipeline22(self):
+        """
+        Generator -> Shuffle -> Batch
+        """
+        file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+        file_id = file_name_map_rank_id[file_name]
+
+        pipeline_file = self._PIPELINE_FILE + "_" + file_id + ".json"
+        cpu_util_file = self._CPU_UTIL_FILE + "_" + file_id + ".json"
+        dataset_iterator_file = self._DATASET_ITERATOR_FILE + "_" + file_id + ".txt"
+
+        source = [(np.array([x]),) for x in range(1024)]
+        data1 = ds.GeneratorDataset(source, ["data"])
+        data1 = data1.shuffle(64)
+        data1 = data1.batch(32)
+        # try output shape type and dataset size and make sure no profiling file is generated
+        assert data1.output_shapes() == [[32, 1]]
+        assert [str(tp) for tp in data1.output_types()] == ["int64"]
+        assert data1.get_dataset_size() == 32
+
+    def test_profiling_simple_pipeline23(self):
+        """
+        Generator -> Shuffle -> Batch
+        """
+        file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+        file_id = file_name_map_rank_id[file_name]
+
+        pipeline_file = self._PIPELINE_FILE + "_" + file_id + ".json"
+        cpu_util_file = self._CPU_UTIL_FILE + "_" + file_id + ".json"
+        dataset_iterator_file = self._DATASET_ITERATOR_FILE + "_" + file_id + ".txt"
+
+        source = [(np.array([x]),) for x in range(1024)]
+        data1 = ds.GeneratorDataset(source, ["data"])
+        data1 = data1.shuffle(64)
+        data1 = data1.batch(32)
+        # try output shape type and dataset size and make sure no profiling file is generated
+        assert data1.output_shapes() == [[32, 1]]
+        assert [str(tp) for tp in data1.output_types()] == ["int64"]
+        assert data1.get_dataset_size() == 32
+
+        for _ in data1:
+            pass
+
+    def test_profiling_simple_pipeline24(self):
+        """
+        Generator -> Shuffle -> Batch
+        """
+        file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+        file_id = file_name_map_rank_id[file_name]
+
+        pipeline_file = self._PIPELINE_FILE + "_" + file_id + ".json"
+        cpu_util_file = self._CPU_UTIL_FILE + "_" + file_id + ".json"
+        dataset_iterator_file = self._DATASET_ITERATOR_FILE + "_" + file_id + ".txt"
+
+        source = [(np.array([x]),) for x in range(1024)]
+        data1 = ds.GeneratorDataset(source, ["data"])
+        data1 = data1.shuffle(64)
+        data1 = data1.batch(32)
+        # try output shape type and dataset size and make sure no profiling file is generated
+        assert data1.output_shapes() == [[32, 1]]
+        assert [str(tp) for tp in data1.output_types()] == ["int64"]
+        assert data1.get_dataset_size() == 32
+
+        for _ in data1:
+            pass
+
+    def test_profiling_simple_pipeline25(self):
+        """
+        Generator -> Shuffle -> Batch
+        """
+        file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+        file_id = file_name_map_rank_id[file_name]
+
+        pipeline_file = self._PIPELINE_FILE + "_" + file_id + ".json"
+        cpu_util_file = self._CPU_UTIL_FILE + "_" + file_id + ".json"
+        dataset_iterator_file = self._DATASET_ITERATOR_FILE + "_" + file_id + ".txt"
+
+        source = [(np.array([x]),) for x in range(1024)]
+        data1 = ds.GeneratorDataset(source, ["data"])
+        data1 = data1.shuffle(64)
+        data1 = data1.batch(32)
+        # try output shape type and dataset size and make sure no profiling file is generated
+        assert data1.output_shapes() == [[32, 1]]
+        assert [str(tp) for tp in data1.output_types()] == ["int64"]
+        assert data1.get_dataset_size() == 32
+
+        for _ in data1:
+            pass
