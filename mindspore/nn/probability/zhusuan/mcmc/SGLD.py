@@ -17,13 +17,15 @@
 from mindspore.ops import functional as F, composite as C, operations as P
 from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
-import mindspore.common.dtype as mstype
 from mindspore._checkparam import Validator as validator
+from mindspore import Tensor
+import mindspore.common.dtype as mstype
 import mindspore.nn.probability.distribution as msd
 import mindspore.ops as ops
 
 from mindspore.nn.optim.optimizer import Optimizer
 from mindspore.nn.optim.optimizer import opt_init_args_register
+from mindspore.nn.probability.zhusuan.utils import check_type
 
 import numpy as np
 
@@ -61,7 +63,15 @@ class SGLD(Optimizer):
     """
 
     @opt_init_args_register
-    def __init__(self, params, learning_rate=0.1, learning_rate_min=0, step=1, lr_adjust=0.6):
+    def __init__(self, params, learning_rate=0.1, learning_rate_min=0., step=1, lr_adjust=0.6):
+
+        check_type(learning_rate, float)
+        check_type(learning_rate_min, float)
+        check_type(step, int)
+        check_type(lr_adjust, float)
+        for param in params:
+            check_type(param, Tensor)
+
         self.weight_decay = 0.0
         self.loss_scale = 1.0
         self._momentum = 0.0

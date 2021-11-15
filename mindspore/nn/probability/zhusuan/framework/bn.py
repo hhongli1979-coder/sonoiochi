@@ -17,8 +17,11 @@
 import mindspore.nn as nn
 
 import mindspore.nn.probability.distribution as msd
+from mindspore import Tensor
 from mindspore.common import dtype as mstype
 from mindspore.ops import operations as P
+from mindspore.ops.primitive import constexpr
+from mindspore.nn.probability.zhusuan.utils import check_type
 
 
 class BayesianNet(nn.Cell):
@@ -61,8 +64,7 @@ class BayesianNet(nn.Cell):
             TypeError: If type(name) not equals to str
         """
 
-        #if not isinstance(name, str):
-        #    raise TypeError("the name should be a string")
+        check_type('name', name, str)
 
         if name in observed:
             node = observed[name]
@@ -105,8 +107,7 @@ class BayesianNet(nn.Cell):
             TypeError: If type(name) not equals to str
         """
 
-        #if not isinstance(name, str):
-        #    raise TypeError("the name should be a string")
+        check_type('name', name, str)
 
         if name in observed:
             node = observed[name]

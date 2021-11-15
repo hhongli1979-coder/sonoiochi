@@ -30,6 +30,8 @@ from mindspore.nn import TrainOneStepCell
 from mindspore import dtype as mstype
 from utility import DatasetGenerator
 
+from mindspore.nn.probability.zhusuan.utils import check_shape
+
 __all__ = ['CRMMD']
 context.set_context(mode=context.GRAPH_MODE, device_target="GPU", device_id=0)
 
@@ -121,6 +123,12 @@ class CRMMD(BaseModel):
         Attributes:
             model: a trained model.
         """
+
+        check_shape('train_data', len(train_data.shape), 3)
+        check_shape('train_label', len(train_label.shape), 2)
+        check_shape('val_data', len(val_data.shape), 3)
+        check_shape('val_label', len(val_label.shape), 2)
+
         dataset_generator = DatasetGenerator(train_data, train_label)
         train_dataset = ds.GeneratorDataset(dataset_generator, column_names=[
                                             'data', 'label'], shuffle=False)
@@ -216,6 +224,9 @@ class CRMMD(BaseModel):
             calibration error and rmse (a tuple): the uncertainty evaluation score and rmse 
             for test data, i.e. ECPE, EPIW.
         """
+        check_shape('test_data', len(test_data.shape), 3)
+        check_shape('test_label', len(test_label.shape), 2)
+
         test_data, test_label = Tensor(
             test_data, mstype.float32), Tensor(test_label, mstype.float32)
         pre_mean, logvar = self.rnn_model(test_data)

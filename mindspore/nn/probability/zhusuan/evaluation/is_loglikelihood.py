@@ -9,7 +9,8 @@ all__ = [
 def is_loglikelihood(bn, proposal, observed):
     """
     Marginal log likelihood (:math:`log p(x)`) estimates using self-normalized
-    importance sampling. Currently, we use ELBO to relpace the importance sampling.
+    importance sampling. Currently, we use ELBO to relpace the importance sampling
+    to get an approximate result.
 
     Args: 
         bn (BayesianNet): the network describing the generating process of the Bayesian net.

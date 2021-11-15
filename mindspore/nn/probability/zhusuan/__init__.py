@@ -17,4 +17,5 @@
 from .framework import BayesianNet
 from .variational import ELBO, REINFORCE
 from .evaluation import is_loglikelihood
+from .mcmc import SGLD
 from .toolkit import *
