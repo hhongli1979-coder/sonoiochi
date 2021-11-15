@@ -55,7 +55,7 @@ class AscendDeviceAddress : public DeviceAddress {
   bool SyncDeviceToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *src_ptr,
                           const std::string &format) const override;
   void ClearDeviceMemory() override;
-  DeviceAddressType DeviceType() const override { return DeviceAddressType::kAscend; }
+
 #ifndef ENABLE_SECURITY
   bool DumpMemToFile(const std::string &filepath, const std::string &host_fmt, const ShapeVector &host_shape,
                      TypeId host_type, bool trans_flag) const override;
@@ -65,7 +65,8 @@ class AscendDeviceAddress : public DeviceAddress {
                      const ShapeVector &host_shape, TypeId host_type, size_t slot, bool keep_prev,
                      uint32_t root_graph_id = 0) const override;
 #endif
-
+ protected:
+  DeviceAddressType dev_addr_type_{DeviceAddressType::kAscend};
  private:
   bool SyncDeviceToHostAndConvertFormat(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr) const;
   bool ConvertFormatAndSyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *host_ptr) const;

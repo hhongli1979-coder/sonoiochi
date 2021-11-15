@@ -50,14 +50,14 @@ class GPUDeviceAddress : public DeviceAddress {
   void ClearDeviceMemory() override;
   void set_status(DeviceAddressStatus status) { status_ = status; }
   DeviceAddressStatus status() const { return status_; }
-  DeviceAddressType DeviceType() const override { return DeviceAddressType::kGPU; }
 
 #ifdef ENABLE_DEBUGGER
   bool LoadMemToHost(const std::string &tensor_name, int execution_order, const std::string &host_fmt,
                      const ShapeVector &host_shape, TypeId host_type, size_t slot, bool keep_prev,
                      uint32_t root_graph_id = 0) const override;
 #endif
-
+ protected:
+  DeviceAddressType dev_addr_type_{DeviceAddressType::kGPU};
  private:
   DeviceAddressStatus status_{DeviceAddressStatus::kInDevice};
 };

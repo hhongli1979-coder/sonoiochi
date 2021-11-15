@@ -47,9 +47,19 @@
 namespace mindspore {
 namespace runtime {
 namespace {
-bool IsNeedInsertCopyActor(const DeviceContext *from_device_context, const DeviceContext *to_device_context) {
+bool IsNeedInsertCopyActor(const AnfNodePtr &from_node, const DeviceContext *from_device_context,
+                           const AnfNodePtr &to_node, const DeviceContext *to_device_context) {
   MS_EXCEPTION_IF_NULL(from_device_context);
   MS_EXCEPTION_IF_NULL(to_device_context);
+  auto from_cnode = from_node->cast<CNodePtr>();
+  auto to_cnode = to_node->cast<CNodePtr>();
+  if (from_cnode != nullptr && to_cnode != nullptr) {
+    auto from_host = AnfAlgo::IsHostKernel(from_cnode);
+    auto to_host = AnfAlgo::IsHostKernel(to_cnode);
+    if (from_host != to_host) {
+      return true;
+    }
+  }
 
   if (from_device_context->GetDeviceAddressType() == to_device_context->GetDeviceAddressType()) {
     return false;
@@ -1043,7 +1053,8 @@ void GraphScheduler::LinkDataArrowForBaseActor(AbstractActor *const from_actor, 
     MS_LOG(EXCEPTION) << "The device contexts size is wrong.";
   }
 
-  if (IsNeedInsertCopyActor(from_actor->device_contexts_[position], to_actor->device_contexts_[0])) {
+  if (IsNeedInsertCopyActor(from_kernel, from_actor->device_contexts_[position], to_kernel_with_input_idx.first,
+                            to_actor->device_contexts_[0])) {
     LinkDataArrowForCopyActor(from_actor, to_actor, from_kernel_with_output_idx, to_kernel_with_input_idx);
   } else {
     AddDataArrow(from_actor, to_actor, from_kernel, from_output_index, to_input_index);

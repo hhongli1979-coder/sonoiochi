@@ -103,7 +103,8 @@ class DeviceAddress : public mindspore::DeviceSync {
   void set_host_shape(const ShapeVector &shape) { host_shape_ = shape; }
   virtual void set_status(DeviceAddressStatus status) {}
   virtual DeviceAddressStatus status() const { return DeviceAddressStatus::kInDevice; }
-  virtual DeviceAddressType DeviceType() const { return DeviceAddressType::kUnknown; }
+  virtual DeviceAddressType DeviceType() const { return dev_addr_type_; }
+  virtual void SetDeviceType(DeviceAddressType type) { dev_addr_type_ = type; }
   void *GetMutablePtr() const override { return ptr_; }
 
   virtual void SetNodeIndex(const AnfNodePtr &node, size_t out_index) { node_index_ = {node, out_index}; }
@@ -128,6 +129,7 @@ class DeviceAddress : public mindspore::DeviceSync {
   const void *ptr() const { return ptr_; }
   size_t size() const { return size_; }
 
+  DeviceAddressType dev_addr_type_{DeviceAddressType::kUnknown};
   mutable void *ptr_{nullptr};
   size_t size_{0};
   string format_{"DefaultFormat"};

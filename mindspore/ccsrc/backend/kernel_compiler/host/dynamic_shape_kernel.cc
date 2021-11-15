@@ -22,6 +22,10 @@
 namespace mindspore {
 namespace kernel {
 void DynamicShapeKernel::Execute() {
+  // rm
+  struct timeval start_time, end_time;
+  (void)gettimeofday(&start_time, nullptr);
+
   MS_LOG(INFO) << "Execute DynamicShapeKernel Start";
   auto cnode = cnode_ptr_.lock();
   MS_EXCEPTION_IF_NULL(cnode);
@@ -46,7 +50,7 @@ void DynamicShapeKernel::Execute() {
 
   auto output_addr = AnfAlgo::GetOutputAddr(cnode, 0);
   MS_EXCEPTION_IF_NULL(output_addr);
-
+  /*
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetCurrentKernelRuntime();
   MS_EXCEPTION_IF_NULL(runtime_instance);
   auto ret = runtime_instance->SyncStream();
@@ -57,6 +61,34 @@ void DynamicShapeKernel::Execute() {
   output_addr->SyncHostToDevice(output_shape, LongToSize(output_tensor_for_sync->data().nbytes()),
                                 output_tensor_for_sync->data_type(), output_tensor_for_sync->data_c(),
                                 output_tensor_for_sync->device_info().host_format_);
+  */
+  auto ret = memcpy_s(const_cast<void *>(output_addr->GetPtr()), output_addr->GetSize(),
+                      output_tensor_for_sync->data_c(), LongToSize(output_tensor_for_sync->data().nbytes()));
+  if (ret != EOK) {
+    MS_LOG(ERROR) << "Execute DynamicShapeKernel memcpy_s failed!";
+  }
+
+  // orig 76
+
+  // 146 us
+  /* auto status =
+    rtMemcpyAsync(const_cast<void *>(output_addr->GetPtr()), output_addr->GetSize(), output_tensor_for_sync->data_c(),
+                  LongToSize(output_tensor_for_sync->data().nbytes()), RT_MEMCPY_HOST_TO_DEVICE, stream_); */
+  /* 126
+  auto status =
+    rtMemcpyAsync(const_cast<void *>(output_addr->GetPtr()), output_addr->GetSize(), output_tensor_for_sync->data_c(),
+                  LongToSize(output_tensor_for_sync->data().nbytes()), RT_MEMCPY_HOST_TO_DEVICE_EX, stream_);*/
+  /* 55
+  auto status =
+    rtMemcpy(const_cast<void *>(output_addr->GetPtr()), output_addr->GetSize(), output_tensor_for_sync->data_c(),
+                  LongToSize(output_tensor_for_sync->data().nbytes()), RT_MEMCPY_HOST_TO_DEVICE);*/
+
+  (void)gettimeofday(&end_time, nullptr);
+  const uint64_t kUSecondInSecond = 1000000;
+  uint64_t cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec);
+  cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);
+  MS_LOG(INFO) << "Execute DynamicShapeKernel time: " << cost << " us.";
+
   MS_LOG(INFO) << "Execute DynamicShapeKernel End";
 }
 
