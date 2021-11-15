@@ -145,7 +145,7 @@ class Profiler:
         # Setup and start MindData Profiling
         self._md_profiler = cde.GlobalContext.profiling_manager()
         self._md_profiler.init(self._output_path)
-        self._md_profiler.start()
+        self._ascend_profiler.init(self._output_path, int(self._dev_id), profiling_options)
 
         if self._device_target:
             cpu_profiler = c_expression.CPUProfiler
@@ -186,7 +186,9 @@ class Profiler:
             # add job id env through user input later
             self._job_id_env = 0
             self._start_time = int(time.time() * 10000000)
-            logger.info("Profiling: profiling start time: %d", self._start_time)
+            logger.info("Profiling: profiling init time: %d", self._start_time)
+            if self.start_profile:
+                self.start()
 
     def _construct_profiling_options(self):
         """
@@ -226,7 +228,9 @@ class Profiler:
                 logger.critical(msg)
                 raise ValueError(msg)
             self._output_path, _ = os.path.split(job_dir)
-
+        self.start_profile = kwargs.pop("start_profile", True)
+        if not isinstance(self.start_profile, bool):
+            raise TypeError("The parameter start_profile must be bool.")
         self._profile_communication = kwargs.pop("profile_communication", False)
         if not isinstance(self._profile_communication, bool):
             raise TypeError("The parameter profile_communication must be bool.")
@@ -378,7 +382,41 @@ class Profiler:
                                    self._dev_id, self._rank_id, is_training_mode_flag)
         logger.info("Profiling: analyzing the operation FLOPs.")
         flops_parser.execute()
+        # stop
+        if (not self.start_profile) or self._has_started:
+            self._ascend_profiler.stop()
+        else:
+            msg = "The profiler has not start, so can not stop."
+            logger.info(msg)
+        self._ascend_profiler.finalize()
+
+    def start(self):
+        if not self._has_started:
+            self._has_started = True
+        else:
+            msg = "The profiler has already started."
+            logger.error(msg)
+            raise RuntimeError(msg)
+        profiling_options = json.dumps(self._construct_profiling_options())
+        # Characters longer than 2048 are ignored, resulting in profiling option resolution errors
+        if len(profiling_options) > 2048:
+            msg = "The parameter length exceeds the limit (2048), please input valid parameters."
+            logger.error(msg)
+            raise ValueError(msg)
+        self._ascend_profiler.start(profiling_options)
+        self._start_time = int(time.time() * 10000000)
+        logger.info("Profiling: start time: %d", self._start_time)
+
+    def stop(self):
+        if self._has_started:
+            self._has_started = False
+        else:
+            msg = "The profiler has not start, so can not stop."
+            logger.error(msg)
+            raise RuntimeError(msg)
         self._ascend_profiler.stop()
+        self._stop_time = int(time.time() * 10000000)
+        logger.info("Profiling: stop time: %d", self._stop_time)
 
     def _gpu_analyse(self):
         """Collect and analyse gpu performance data"""
