@@ -30,43 +30,12 @@
 namespace mindspore {
 namespace ops {
 namespace {
+const int64_t MAX_LEN = 1000000;
 abstract::ShapePtr MatrixDiagV3InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name=primitive->name();
 
   const int64_t com_num3 = 1;
-
- //get row val
-  auto row = input_args[2]->cast<abstract::AbstractTensorPtr>();
-  MS_EXCEPTION_IF_NULL(row);
-  auto row_value_ptr = row->BuildValue();
-  MS_EXCEPTION_IF_NULL(row_value_ptr);
-  auto row_tensor = row_value_ptr->cast<tensor::TensorPtr>();
-  MS_EXCEPTION_IF_NULL(row_tensor);
-  auto row_ptr = reinterpret_cast<int *>(row_tensor->data_c());
-  int64_t row_val = static_cast<int64_t>(*row_ptr);
-
-  //get k val
-  auto k = input_args[1]->cast<abstract::AbstractTensorPtr>();
-  MS_EXCEPTION_IF_NULL(k);
-  auto k_value_ptr = k->BuildValue();
-  MS_EXCEPTION_IF_NULL(k_value_ptr);
-  auto k_tensor = k_value_ptr->cast<tensor::TensorPtr>();
-  MS_EXCEPTION_IF_NULL(k_tensor);
-  auto k_val = reinterpret_cast<int *>(k_tensor->data_c());
-  int k_val_size =
-    std::accumulate(k_tensor->shape().begin(), k_tensor->shape().end(), 1, std::multiplies<int>());
-
-
-  //get col val
-  auto col = input_args[3]->cast<abstract::AbstractTensorPtr>();
-  MS_EXCEPTION_IF_NULL(col);
-  auto col_value_ptr = col->BuildValue();
-  MS_EXCEPTION_IF_NULL(col_value_ptr);
-  auto col_tensor = col_value_ptr->cast<tensor::TensorPtr>();
-  MS_EXCEPTION_IF_NULL(col_tensor);
-  auto col_ptr = reinterpret_cast<int *>(col_tensor->data_c());
-  int64_t col_val = static_cast<int64_t>(*col_ptr);
 
   //get shape and check rank
   auto k_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
@@ -83,20 +52,59 @@ abstract::ShapePtr MatrixDiagV3InferShape(const PrimitivePtr &primitive, const s
   auto rank = x_shape.size();
   CheckAndConvertUtils::CheckInteger("x_rank", SizeToLong(rank), kGreaterEqual, com_num3, prim_name);
 
-  //calculate out_shape
-  std::vector<int64_t> out_shape;
-  if(k_val_size==1||k_val[0]==k_val[1])
-  {
-    (void)out_shape.insert(out_shape.end(), x_shape.begin(), x_shape.end()-1);
-  }
-  else
-  {
-    (void)out_shape.insert(out_shape.end(), x_shape.begin(), x_shape.end()-2);
-  }
-  out_shape.push_back(row_val);
-  out_shape.push_back(col_val);
+  if (input_args[1]->isa<abstract::AbstractTensor>() && !input_args[1]->BuildValue()->isa<AnyValue>() &&
+      !input_args[1]->BuildValue()->isa<None>()) {
+      //get k val
+      auto k = input_args[1]->cast<abstract::AbstractTensorPtr>();
+      MS_EXCEPTION_IF_NULL(k);
+      auto k_value_ptr = k->BuildValue();
+      MS_EXCEPTION_IF_NULL(k_value_ptr);
+      auto k_tensor = k_value_ptr->cast<tensor::TensorPtr>();
+      MS_EXCEPTION_IF_NULL(k_tensor);
+      auto k_val = reinterpret_cast<int *>(k_tensor->data_c());
+      int k_val_size =
+        std::accumulate(k_tensor->shape().begin(), k_tensor->shape().end(), 1, std::multiplies<int>());
 
-  return std::make_shared<abstract::Shape>(out_shape);
+      //get row val
+      auto row = input_args[2]->cast<abstract::AbstractTensorPtr>();
+      MS_EXCEPTION_IF_NULL(row);
+      auto row_value_ptr = row->BuildValue();
+      MS_EXCEPTION_IF_NULL(row_value_ptr);
+      auto row_tensor = row_value_ptr->cast<tensor::TensorPtr>();
+      MS_EXCEPTION_IF_NULL(row_tensor);
+      auto row_ptr = reinterpret_cast<int *>(row_tensor->data_c());
+      int64_t row_val = static_cast<int64_t>(*row_ptr);
+
+      //get col val
+      auto col = input_args[3]->cast<abstract::AbstractTensorPtr>();
+      MS_EXCEPTION_IF_NULL(col);
+      auto col_value_ptr = col->BuildValue();
+      MS_EXCEPTION_IF_NULL(col_value_ptr);
+      auto col_tensor = col_value_ptr->cast<tensor::TensorPtr>();
+      MS_EXCEPTION_IF_NULL(col_tensor);
+      auto col_ptr = reinterpret_cast<int *>(col_tensor->data_c());
+      int64_t col_val = static_cast<int64_t>(*col_ptr);
+
+      //calculate out_shape
+      std::vector<int64_t> out_shape;
+      if(k_val_size==1||k_val[0]==k_val[1])
+      {
+        (void)out_shape.insert(out_shape.end(), x_shape.begin(), x_shape.end()-1);
+      }
+      else
+      {
+        (void)out_shape.insert(out_shape.end(), x_shape.begin(), x_shape.end()-2);
+      }
+      out_shape.push_back(row_val);
+      out_shape.push_back(col_val);
+
+      return std::make_shared<abstract::Shape>(out_shape);
+    } else {
+      ShapeVector out_shape = {abstract::Shape::SHP_ANY};
+      ShapeVector infer_shape_min = {0};
+      ShapeVector infer_shape_max = {MAX_LEN};
+      return std::make_shared<abstract::Shape>(out_shape, infer_shape_min, infer_shape_max);
+  }
 }
 
 TypePtr MatrixDiagV3InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

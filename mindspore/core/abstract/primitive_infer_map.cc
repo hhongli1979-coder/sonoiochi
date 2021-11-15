@@ -84,8 +84,7 @@ std::vector<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
                                                                               {kSliceGrad, {2, 3}},
                                                                               {kMatrixDiagV3, {1, 2, 3}},
                                                                               {kMatrixDiagPartV3, {1}},
-                                                                              {kMatrixSetDiagV3, {2}}
-                                                                              };
+                                                                              {kMatrixSetDiagV3, {2}}};
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);

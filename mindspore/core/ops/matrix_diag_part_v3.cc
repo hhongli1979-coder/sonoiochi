@@ -44,36 +44,44 @@ abstract::ShapePtr MatrixDiagPartV3InferShape(const PrimitivePtr &primitive, con
   auto rank = SizeToLong(x_shape.size());
   CheckAndConvertUtils::CheckInteger("x_rank", rank, kGreaterEqual, 2, prim_name);
 
-  auto k = input_args[1]->cast<abstract::AbstractTensorPtr>();
-  MS_EXCEPTION_IF_NULL(k);
-  auto k_value_ptr = k->BuildValue();
-  MS_EXCEPTION_IF_NULL(k_value_ptr);
-  auto k_tensor = k_value_ptr->cast<tensor::TensorPtr>();
-  MS_EXCEPTION_IF_NULL(k_tensor);
-  auto k_val = reinterpret_cast<int *>(k_tensor->data_c());
-  int k_val_size =
-    std::accumulate(k_tensor->shape().begin(), k_tensor->shape().end(), 1, std::multiplies<int>());
+  if (input_args[1]->isa<abstract::AbstractTensor>() && !input_args[1]->BuildValue()->isa<AnyValue>() &&
+      !input_args[1]->BuildValue()->isa<None>()) {
+      auto k = input_args[1]->cast<abstract::AbstractTensorPtr>();
+      MS_EXCEPTION_IF_NULL(k);
+      auto k_value_ptr = k->BuildValue();
+      MS_EXCEPTION_IF_NULL(k_value_ptr);
+      auto k_tensor = k_value_ptr->cast<tensor::TensorPtr>();
+      MS_EXCEPTION_IF_NULL(k_tensor);
+      auto k_val = reinterpret_cast<int *>(k_tensor->data_c());
+      int k_val_size =
+        std::accumulate(k_tensor->shape().begin(), k_tensor->shape().end(), 1, std::multiplies<int>());
 
-  std::vector<int64_t> out_shape;
-  (void)out_shape.insert(out_shape.end(), x_shape.begin(), x_shape.end()-2);
+      std::vector<int64_t> out_shape;
+      (void)out_shape.insert(out_shape.end(), x_shape.begin(), x_shape.end()-2);
 
-  int64_t mm=x_shape[rank-2];
-  int64_t nn=x_shape[rank-1];
-  int64_t max_diag_len=0;
+      int64_t mm=x_shape[rank-2];
+      int64_t nn=x_shape[rank-1];
+      int64_t max_diag_len=0;
 
-  if(k_val_size==1||k_val[0]==k_val[1])
-  {
-    max_diag_len = std::min(mm + std::min(k_val[0], 0), nn + std::min(-k_val[0], 0));
-    out_shape.push_back(max_diag_len);
+      if(k_val_size==1||k_val[0]==k_val[1])
+      {
+        max_diag_len = std::min(mm + std::min(k_val[0], 0), nn + std::min(-k_val[0], 0));
+        out_shape.push_back(max_diag_len);
+      }
+      else
+      {
+        max_diag_len = std::min(mm + std::min(k_val[1], 0), nn + std::min(-k_val[0], 0));
+        out_shape.push_back(k_val[1]-k_val[0]+1);
+        out_shape.push_back(max_diag_len);
+      }
+
+      return std::make_shared<abstract::Shape>(out_shape);
+    } else {
+      ShapeVector out_shape = {abstract::Shape::SHP_ANY};
+      ShapeVector infer_shape_min = {0};
+      ShapeVector infer_shape_max = {MAX_LEN};
+      return std::make_shared<abstract::Shape>(out_shape, infer_shape_min, infer_shape_max);
   }
-  else
-  {
-    max_diag_len = std::min(mm + std::min(k_val[1], 0), nn + std::min(-k_val[0], 0));
-    out_shape.push_back(k_val[1]-k_val[0]+1);
-    out_shape.push_back(max_diag_len);
-  }
-
-  return std::make_shared<abstract::Shape>(out_shape);
 }
 
 TypePtr MatrixDiagPartV3InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

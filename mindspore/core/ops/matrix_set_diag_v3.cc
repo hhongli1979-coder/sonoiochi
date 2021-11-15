@@ -47,6 +47,8 @@ abstract::ShapePtr MatrixSetDiagV3InferShape(const PrimitivePtr &primitive, cons
   auto diagonal_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   auto diagonal_rank = diagonal_shape.size();
 
+  if (input_args[1]->isa<abstract::AbstractTensor>() && !input_args[1]->BuildValue()->isa<AnyValue>() &&
+      !input_args[1]->BuildValue()->isa<None>()) {
   auto k = input_args[2]->cast<abstract::AbstractTensorPtr>();
   MS_EXCEPTION_IF_NULL(k);
   auto k_value_ptr = k->BuildValue();
@@ -64,6 +66,7 @@ abstract::ShapePtr MatrixSetDiagV3InferShape(const PrimitivePtr &primitive, cons
   else
   {
     CheckAndConvertUtils::CheckInteger("diagonal_rank", SizeToLong(diagonal_rank), kEqual, rank, prim_name);
+  }
   }
 
   return std::make_shared<abstract::Shape>(x_shape);
