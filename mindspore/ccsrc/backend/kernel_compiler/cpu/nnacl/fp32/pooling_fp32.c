@@ -39,6 +39,7 @@ int AvgPoolingBatch(const float *src_b_ptr, float *dst_b_ptr, const PoolingParam
   MS_FLOAT32X4 max_value = MS_MOVQ_F32(maxf);
 #endif
 
+  int real_count = win_w * win_h;
   for (int thread_id = task_id; thread_id < out_tile_count; thread_id += pooling_param->thread_num_) {
     int cal_start_index = thread_id * TILE_NUM;
     int real_cal_num = (out_plane - cal_start_index) > TILE_NUM ? TILE_NUM : (out_plane - cal_start_index);
@@ -62,17 +63,14 @@ int AvgPoolingBatch(const float *src_b_ptr, float *dst_b_ptr, const PoolingParam
         const float *src_c_ptr = src_plane_ptr + ci;
         float *dst_c_ptr = dst_plane_ptr + ci;
         MS_FLOAT32X8 tmp_avg = MS_MOV256_F32(0);
-        int real_count = 0;
+
         for (int h = real_win_h_start; h < real_win_h_end; h++) {
           for (int w = real_win_w_start; w < real_win_w_end; w++) {
             const float *src_win_ptr = src_c_ptr + ((in_h_index + h) * in_w + in_w_index + w) * channel;
             tmp_avg = MS_ADD256_F32(tmp_avg, MS_LD256_F32(src_win_ptr));
-            ++real_count;
           }  // win_w loop
         }    // win_h loop
-        if (real_count == 0) {
-          return NNACL_ERR;
-        }
+
         tmp_avg = MS_DIV256_F32(tmp_avg, MS_MOV256_F32(real_count));
         tmp_avg = MS_MAX256_F32(tmp_avg, min_value_8);
         tmp_avg = MS_MIN256_F32(tmp_avg, max_value_8);
@@ -84,17 +82,12 @@ int AvgPoolingBatch(const float *src_b_ptr, float *dst_b_ptr, const PoolingParam
         const float *src_c_ptr = src_plane_ptr + ci;
         float *dst_c_ptr = dst_plane_ptr + ci;
         MS_FLOAT32X4 tmp_avg = MS_MOVQ_F32(0);
-        int real_count = 0;
         for (int h = real_win_h_start; h < real_win_h_end; h++) {
           for (int w = real_win_w_start; w < real_win_w_end; w++) {
             const float *src_win_ptr = src_c_ptr + ((in_h_index + h) * in_w + in_w_index + w) * channel;
             tmp_avg = MS_ADDQ_F32(tmp_avg, MS_LDQ_F32(src_win_ptr));
-            ++real_count;
           }  // win_w loop
         }    // win_h loop
-        if (real_count == 0) {
-          return NNACL_ERR;
-        }
         tmp_avg = MS_DIVQ_F32(tmp_avg, MS_MOVQ_F32(real_count));
         tmp_avg = MS_MAXQ_F32(tmp_avg, min_value);
         tmp_avg = MS_MINQ_F32(tmp_avg, max_value);
@@ -105,17 +98,12 @@ int AvgPoolingBatch(const float *src_b_ptr, float *dst_b_ptr, const PoolingParam
         const float *src_c_ptr = src_plane_ptr + ci;
         float *dst_c_ptr = dst_plane_ptr + ci;
         float tmp_avg = 0;
-        int real_count = 0;
         for (int h = real_win_h_start; h < real_win_h_end; h++) {
           for (int w = real_win_w_start; w < real_win_w_end; w++) {
             const float *src_win_ptr = src_c_ptr + ((in_h_index + h) * in_w + in_w_index + w) * channel;
             tmp_avg += src_win_ptr[0];
-            ++real_count;
           }  // win_w loop
         }    // win_h loop
-        if (real_count == 0) {
-          return NNACL_ERR;
-        }
         tmp_avg = tmp_avg / (float)real_count;
         tmp_avg = fmaxf(tmp_avg, minf);
         tmp_avg = fminf(tmp_avg, maxf);
