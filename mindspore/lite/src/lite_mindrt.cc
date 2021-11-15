@@ -37,6 +37,7 @@ void LiteOpActor::RunOpData(OpData<lite::Tensor> *inputs, OpContext<lite::Tensor
   input_op_datas_[op_uuid].push_back(inputs);
   inputs_data_[inputs->index_] = inputs->data_;
   if (input_op_datas_[op_uuid].size() < kernel_->in_tensors().size()) {
+    context->ActCountFetchSubAndCheck();
     return;
   }
 
@@ -51,7 +52,6 @@ void LiteOpActor::RunOpData(OpData<lite::Tensor> *inputs, OpContext<lite::Tensor
   }
   input_op_datas_.erase(op_uuid);
   AsyncOutput(context);
-  SetOutputData(context);
   return;
 }
 
@@ -565,15 +565,10 @@ void LiteOpActor::AsyncOutput(OpContext<Tensor> *context) {
     auto data = outputs_data_.at(i);
     Async(output_data_arrows_[i]->to_op_id_, &mindspore::OpActor<Tensor>::RunOpData, data.get(), context);
   }
+  context->SetSuccess(&results_index_);
 }
 
 void LiteOpActor::AddResultIndex(size_t index) { results_index_.push_back(index); }
-
-void LiteOpActor::SetOutputData(OpContext<Tensor> *context) {
-  for (auto index : results_index_) {
-    context->SetResult(index, RET_OK);
-  }
-}
 
 int LiteOpActor::PrepareOutputData() {
   outputs_data_.resize(output_data_arrows_.size());
