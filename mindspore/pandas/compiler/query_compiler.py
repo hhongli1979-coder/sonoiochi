@@ -44,4 +44,22 @@ class QueryCompiler:
             frame = masked_dataframe.groupby_reduce(axis, by, map_func, reduce_func)
         else:
             frame = input_dataframe.backend_frame.groupby_reduce(axis, by, map_func, reduce_func)
+
+    @classmethod
+    def fillna(cls, **kwargs):
+        input_dataframe = kwargs.pop("input_dataframe", None)
+        squeeze_self = kwargs.pop("squeeze_self", False)
+        squeeze_value = kwargs.pop("squeeze_value", False)
+        axis = kwargs.get("axis", 0)
+        value = kwargs.pop("value")
+        method = kwargs.get("method", None)
+        limit = kwargs.get("limit", None)
+        full_axis = method is not None or limit is not None
+
+        map_func = ff.fill_na(value=value, **kwargs)
+
+        if full_axis:
+            pass
+        else:
+            frame = input_dataframe.backend_frame.map(map_func)
         return mpd.DataFrame(backend_frame=frame)

@@ -23,6 +23,26 @@ class DataFrame(object):
         output_dataframe = qc.mean(self)
         return output_dataframe
 
+    def fillna(self,
+               value=None,
+               method=None,
+               axis=None,
+               inplace=False,
+               limit=None,
+               downcast=None):
+        output_dataframe = qc.fillna(
+            input_dataframe=self,
+            squeeze_self=False,
+            squeeze_value=False,
+            value=value,
+            method=method,
+            axis=axis,
+            inplace=inplace,
+            limit=limit,
+            downcast=downcast,
+        )
+        return output_dataframe
+
     def __repr__(self):
         #print partitions for debugging
         for row_parts in self.backend_frame.partitions:

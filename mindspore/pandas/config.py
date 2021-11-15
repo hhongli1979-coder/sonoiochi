@@ -2,5 +2,6 @@
 functions = "pandas"
 mode = "eager"
 backend = "python"
-concurrency = "multithread"
+concurrency = "singlethread"
 partition_shape = (5,5)
+
