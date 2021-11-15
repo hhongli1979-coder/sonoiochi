@@ -82,9 +82,9 @@ std::vector<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
                                                                               {kReshape, {1}},
                                                                               {kSlice, {1, 2}},
                                                                               {kSliceGrad, {2, 3}},
-                                                                              {kMatrixDiagV3, {1, 2, 3}},
-                                                                              {kMatrixDiagPartV3, {1}},
-                                                                              {kMatrixSetDiagV3, {2}}
+                                                                              {kPrimMatrixDiagV3, {1, 2, 3}},
+                                                                              {kPrimMatrixDiagPartV3, {1}},
+                                                                              {kPrimMatrixSetDiagV3, {2}}
                                                                               };
 
   auto ms_context = MsContext::GetInstance();
