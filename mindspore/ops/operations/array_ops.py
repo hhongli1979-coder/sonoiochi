@@ -24,7 +24,7 @@ import numbers
 from collections import Counter
 
 import numpy as np
-from mindspore import log as logger, string
+from mindspore import log as logger
 from mindspore.common.initializer import Zero
 from .. import signature as sig
 from .._utils import get_broadcast_shape
