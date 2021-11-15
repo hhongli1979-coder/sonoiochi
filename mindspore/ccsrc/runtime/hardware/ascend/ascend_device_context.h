@@ -135,6 +135,7 @@ class AscendDeviceContext : public DeviceContext {
   void AssignInputMemory(const NotNull<KernelGraphPtr> &graph, NotNull<std::set<KernelGraphPtr> *> memo) const;
   void LoadModel(const NotNull<KernelGraphPtr> &root_graph) const;
   void UpdateExecOrder(const KernelGraphPtr &graph) const;
+  void GenKernelEvents(const NotNull<KernelGraphPtr> &root_graph) const;
 
   // Kernel Runtime  --- only for task sink
   AscendKernelRuntime *runtime_instance_{nullptr};
