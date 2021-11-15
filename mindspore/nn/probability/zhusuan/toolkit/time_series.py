@@ -292,6 +292,8 @@ class CRMMD(BaseModel):
             PIs (two numpy arrays): the lower bound and the upper bound arrays.
             of the predictive intervals for test data.
         """
+        check_shape('test_data', len(test_data.shape), 3)
+
         test_data = Tensor(test_data, mstype.float32)
         self.rnn_model.set_train(False)
         pre_mean, logvar = self.rnn_model(test_data)
