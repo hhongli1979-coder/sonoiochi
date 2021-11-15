@@ -46,3 +46,11 @@ class GroupbySum:
 
     def __call__(self, df):
         return pandas.DataFrame(df.groupby(df.index).sum())
+
+
+class Fillna:
+    def __init__(self, **kwargs):
+        self.value = kwargs["value"]
+
+    def __call__(self, df):
+        return pandas.DataFrame(df.fillna(value=self.value))

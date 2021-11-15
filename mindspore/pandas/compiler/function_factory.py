@@ -23,3 +23,7 @@ class FunctionFactory:
     @classmethod
     def gb_sum(cls, **kwargs):
         return cls.ff_.GroupbySum(axis=0)
+
+    @classmethod
+    def fill_na(cls, **kwargs):
+        return cls.ff_.Fillna(**kwargs)
