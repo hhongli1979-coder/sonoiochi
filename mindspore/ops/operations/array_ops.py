@@ -1306,7 +1306,7 @@ class MatrixDiagV3(Primitive):
         sig.make_sig('padding_value', dtype=sig.sig_dtype.T)
     )
     @prim_attr_register
-    def __init__(self,align='RIGHT_LEFT'):
+    def __init__(self, align="RIGHT_LEFT"):
         """"Initialize MatrixDiagV3"""
         validator.check_value_type("align", align, [str], self.name)
         validator.check_string(align,['LEFT_RIGHT','RIGHT_LEFT','LEFT_LEFT','RIGHT_RIGHT'],'align',self.name)
@@ -1379,7 +1379,7 @@ class MatrixDiagPartV3(Primitive):
         sig.make_sig('padding_value', dtype=sig.sig_dtype.T)
     )
     @prim_attr_register
-    def __init__(self,align='RIGHT_LEFT'):
+    def __init__(self, align="RIGHT_LEFT"):
         """"Initialize MatrixDiagPartV3"""
         validator.check_value_type("align", align, [str], self.name)
         validator.check_string(align,['LEFT_RIGHT','RIGHT_LEFT','LEFT_LEFT','RIGHT_RIGHT'],'align',self.name)
@@ -1459,7 +1459,7 @@ class MatrixSetDiagV3(Primitive):
         sig.make_sig('k')
     )
     @prim_attr_register
-    def __init__(self,align='RIGHT_LEFT'):
+    def __init__(self, align="RIGHT_LEFT"):
         """"Initialize MatrixSetDiagV3"""
         validator.check_value_type("align", align, [str], self.name)
         validator.check_string(align,['LEFT_RIGHT','RIGHT_LEFT','LEFT_LEFT','RIGHT_RIGHT'],'align',self.name)
