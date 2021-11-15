@@ -31,10 +31,10 @@ class QueryCompiler:
         else:
             columns_numeric_indices = np.sort(input_dataframe._columns.get_indexer_for(input_dataframe._columns))
         frame = input_dataframe._backend_frame.mask(rows_index=index_numeric_indices, columns_index=columns_numeric_indices)
-        return mpd.DataFrame(frame)
+        return frame
 
     @classmethod
-    def groupby_count(cls, input_dataframe, masked_dataframe, axis, by):
+    def groupby_count(cls, input_dataframe, masked_dataframe, axis, by, **kwargs):
         """
         input_dataframe: DataFrameGroupBy type
         """

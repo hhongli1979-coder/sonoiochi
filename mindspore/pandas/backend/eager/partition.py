@@ -11,6 +11,12 @@ class Partition(object):
         output_partition = Partition(output_data, coord=self.coord)
         return output_partition
 
+    def group_apply(self, apply_func, keys):
+        output_data = apply_func(self.data, keys.data)
+        new_num_rows, new_num_columns = len(output_data.index), len(output_data.columns)
+        output_partition = Partition(output_data, coord=self.coord, num_rows=new_num_rows, num_cols=new_num_columns)
+        return output_partition
+
     def get(self):
         return self.data
 

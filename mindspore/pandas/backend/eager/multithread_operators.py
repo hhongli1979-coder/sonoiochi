@@ -3,7 +3,7 @@ import numpy as np
 import pandas
 
 from .partition import Partition
-from .partition_operators import mask, groupby_count
+from .partition_operators import mask, groupby_reduce
 
 def map(partitions, map_func):
     output_partitions = np.ndarray(partitions.shape, dtype=object)
@@ -104,3 +104,31 @@ def axis_partition(partitions, axis):
 
 def to_numpy(partitions):
     return np.block([[part.get().to_numpy() for part in row_parts] for row_parts in partitions])
+
+def groupby_map(partitions, axis, keys_partitions, map_func):
+    """Perform repartitioning along given axis
+
+    Args:
+        partitions: the masked partitions
+        axis: {0 for ‘index’, 1 for ‘columns’}, default 0
+            Split along rows (0) or columns (1).
+        keys_partitions: the keys partitions
+        map_func:
+
+    Return:
+        output_partitions: a numpy array of partitions
+    """
+    output_partitions = np.ndarray(partitions.shape, dtype=object)
+    with concurrent.futures.ThreadPoolExecutor() as executor:
+        if axis == 0:
+            future_parts = {executor.submit(part.group_apply, map_func, key_parts[0]) : part
+            for row_parts, key_parts in zip(partitions, keys_partitions) for part in row_parts }
+        else:
+            future_parts = {executor.submit(part.group_apply, map_func, key_parts[0]) : part
+            for row_parts in partitions for part, key_parts in zip(row_parts, keys_partitions)}
+
+        for future in concurrent.futures.as_completed(future_parts):
+            input_part = future_parts[future]
+            output_part = future.result()
+            output_partitions[output_part.coord] = output_part
+    return output_partitions

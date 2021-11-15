@@ -13,11 +13,11 @@ class DataFrame(object):
 
     @property
     def index(self):
-        return self.backend_frame.index
+        return self.backend_frame.index_from_partitions
 
     @property
     def columns(self):
-        return self.backend_frame.columns
+        return self.backend_frame.columns_from_partitions
 
     def mean(self):
         output_dataframe = qc.mean(self)
