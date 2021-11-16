@@ -18,7 +18,6 @@ bessel_k0_op_info = TBERegOp("BesselK0") \
                         .output(0, "y", False, "required", "all") \
                         .dtype_format(DataType.F16_None, DataType.F16_None) \
                         .dtype_format(DataType.F32_None, DataType.F32_None) \
-                        .dtype_format(DataType.F64_None, DataType.F64_None) \
                         .get_op_info()
 
 @op_info_register(bessel_k0_op_info)
