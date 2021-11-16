@@ -106,15 +106,13 @@ void AscendProfiler::Start() {
   uint32_t device_num = 1;
   uint64_t mask = GetOptionsMask();
   aclprofAicoreMetrics aic_metrics = GetAicMetrics();
-  acl_config_ = aclprofCreateConfig(device_list, device_num, aic_metrics, nullptr, GetOptionsMask());
+  acl_config_ = aclprofCreateConfig(device_list, device_num, GetAicMetrics(), nullptr, GetOptionsMask());
   if (acl_config_ == nullptr) {
-    MS_LOG(ERROR) << "Failed to call aclprofCreateConfig function.";
-    return false;
+    MS_LOG(EXCEPTION) << "Failed to call aclprofCreateConfig function.";
   }
   aclError aclRet = aclprofStart(acl_config_);
   if (aclRet != ACL_SUCCESS) {
-    MS_LOG(ERROR) << "Failed to call aclprofStart function.";
-    return false;
+    MS_LOG(EXCEPTION) << "Failed to call aclprofStart function.";
   }
   MS_LOG(INFO) << "Start profiling, options mask is " << mask << " aic_metrics is " << aic_metrics;
 
@@ -124,20 +122,18 @@ void AscendProfiler::Start() {
 void AscendProfiler::Stop() {
   MS_LOG(INFO) << "Begin to stop profiling.";
   if (acl_config_ == nullptr) {
-    MS_LOG(ERROR)
+    MS_LOG(EXCEPTION)
       << "Failed to stop profiling because of null acl config.Please make sure call Profiler.Start function "
          "before call Profiler.Stop function.";
-    return false;
   }
 
   aclError aclRet = aclprofStop(acl_config_);
   if (aclRet != ACL_SUCCESS) {
-    MS_LOG(ERROR) << "Failed to call aclprofStop function.";
-    return false;
+    MS_LOG(EXCEPTION) << "Failed to call aclprofStop function.";
   }
-  aclRet = aclprofDestroyConfig(acl_config_) if (aclRet != ACL_SUCCESS) {
-    MS_LOG(ERROR) << "Failed to call aclprofDestroyConfig function.";
-    return false;
+  aclRet = aclprofDestroyConfig(acl_config_);
+  if (aclRet != ACL_SUCCESS) {
+    MS_LOG(EXCEPTION) << "Failed to call aclprofDestroyConfig function.";
   }
 
   StepProfilingEnable(false);
@@ -155,7 +151,7 @@ REGISTER_PYBIND_DEFINE(AscendProfiler_, ([](const py::module *m) {
                          (void)py::class_<AscendProfiler, std::shared_ptr<AscendProfiler>>(*m, "AscendProfiler")
                            .def_static("get_instance", &AscendProfiler::GetInstance, "AscendProfiler get_instance.")
                            .def("init", &AscendProfiler::InitProfiling, py::arg("profiling_path"), py::arg("device_id"),
-                                "init")
+                                py::arg("profiling_options"), "init")
                            .def("start", &AscendProfiler::Start, "start")
                            .def("stop", &AscendProfiler::Stop, "stop")
                            .def("finalize", &AscendProfiler::Finalize, "finalize");
