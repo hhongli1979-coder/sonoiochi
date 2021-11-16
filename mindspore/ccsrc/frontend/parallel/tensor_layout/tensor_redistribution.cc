@@ -23,7 +23,8 @@
 
 namespace mindspore {
 namespace parallel {
-Status TensorRedistribution::Init(const TensorLayout &from, const TensorLayout &to, const RankList &dev_list) {
+Status TensorRedistribution::Init(const TensorLayout &from, const TensorLayout &to, const RankList &dev_list,
+                                  bool disable_all_to_all) {
   from_origin_ = from;
   to_origin_ = to;
   if (from_origin_.tensor_shape().size() != to_origin_.tensor_shape().size()) {
@@ -36,6 +37,7 @@ Status TensorRedistribution::Init(const TensorLayout &from, const TensorLayout &
   dev_list_ = dev_list;
   from_ = from_origin_.SqueezeShape();
   to_ = to_origin_.SqueezeShape();
+  disable_all_to_all_ = disable_all_to_all;
   return Status::SUCCESS;
 }
 
@@ -178,7 +180,8 @@ Status TensorRedistribution::InferRedistribution(const TensorLayout &from_layout
   MS_EXCEPTION_IF_NULL(operator_vector);
   MS_EXCEPTION_IF_NULL(output_info_vector);
   RedistributionOperatorInfer operator_infer(construct_op_flag_);
-  if (operator_infer.Init(from_layout, to_layout.tensor_map(), dev_list_, is_cost_model) == Status::FAILED) {
+  if (operator_infer.Init(from_layout, to_layout.tensor_map(), dev_list_, disable_all_to_all_, is_cost_model) ==
+      Status::FAILED) {
     MS_LOG(ERROR) << "Init operatorInfer failed";
     return Status::FAILED;
   }

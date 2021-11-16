@@ -24,7 +24,7 @@
 namespace mindspore {
 namespace parallel {
 Status RedistributionOperatorInfer::Init(const TensorLayout &tensor_layout, const Map &out_tensor_map,
-                                         RankList dev_list, bool is_cost_model) {
+                                         RankList dev_list, bool disable_all_to_all, bool is_cost_model) {
   in_tensor_map_ = tensor_layout.tensor_map();
   dev_mat_ = tensor_layout.device_arrangement();
 
@@ -54,6 +54,7 @@ Status RedistributionOperatorInfer::Init(const TensorLayout &tensor_layout, cons
   }
 
   is_cost_model_ = is_cost_model;
+  disable_all_to_all_ = disable_all_to_all;
   return Status::SUCCESS;
 }
 
@@ -134,7 +135,8 @@ Status RedistributionOperatorInfer::InferPermuteByAxis() {
                     [out_dim](const RedistributionOperatorMap::value_type &a) { return a.second == out_dim; })) {
       int64_t cat_dim = in_tensor_map_.GetIndexByValue(out_dim);
       int64_t dev_num = dev_mat_.GetDimByReverseIdx(LongToSize(out_dim));
-      if (ParallelContext::GetInstance()->enable_all2all()) {
+      if (ParallelContext::GetInstance()->enable_all2all() && !disable_all_to_all_) {
+        MS_LOG(INFO) << "disable all to all: " << disable_all_to_all_;
         int64_t dev_dim = in_tensor_map_.GetDimByIdx(LongToUlong(cat_dim));
         Args args_alltoall = {dev_mat_.GetDimByReverseIdx(LongToUlong(dev_dim)), UlongToLong(index), cat_dim, dev_dim,
                               dev_num};

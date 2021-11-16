@@ -46,7 +46,7 @@ class TensorRedistribution {
         memory_cost_(0.0),
         construct_op_flag_(construct_op_flag),
         keep_reshape_(keep_reshape) {}
-  Status Init(const TensorLayout &from, const TensorLayout &to, const RankList &dev_list);
+  Status Init(const TensorLayout &from, const TensorLayout &to, const RankList &dev_list, bool disable_all_to_all=false);
   ~TensorRedistribution() = default;
   RedistributionOpListPtr InferTensorRedistributionOperatorList(bool is_cost_model = false);
   OperatorList operator_list() const { return operator_list_; }
@@ -89,6 +89,7 @@ class TensorRedistribution {
   bool construct_op_flag_;
   bool keep_reshape_;
   bool expand_able_ = true;
+  bool disable_all_to_all_ = false;
 };
 }  // namespace parallel
 }  // namespace mindspore
