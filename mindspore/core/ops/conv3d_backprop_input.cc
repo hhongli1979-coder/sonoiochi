@@ -21,7 +21,6 @@
 #include "abstract/primitive_infer_map.h"
 #include "ops/op_utils.h"
 #include "utils/tensor_construct_utils.h"
-
 namespace mindspore {
 namespace ops {
 namespace {
@@ -30,7 +29,8 @@ abstract::ShapePtr Conv3DBackpropInputInferShape(const PrimitivePtr &primitive,
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   const int64_t kInputNum = 3;
-  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kGreaterEqual, kInputNum, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kGreaterEqual, kInputNum,
+                                           prim_name);
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
@@ -39,46 +39,30 @@ abstract::ShapePtr Conv3DBackpropInputInferShape(const PrimitivePtr &primitive,
   auto dout_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
   auto x_size = GetValue<std::vector<int64_t>>(input_args[kInputIndex2]->BuildValue());
   std::set<TypePtr> x_val_type = {kTuple};
-  // std::set<TypePtr> x_element_val_type = {kInt};
   auto x_size_type = input_args[kInputIndex2]->BuildType();
-  
   (void)CheckAndConvertUtils::CheckInteger("w_shape size", w_shape.size(), kEqual, kInputDimension, prim_name);
   (void)CheckAndConvertUtils::CheckInteger("dout_shape size", dout_shape.size(), kEqual, kInputDimension, prim_name);
   (void)CheckAndConvertUtils::CheckInteger("input_size_value size", x_size.size(), kEqual, kInputDimension,
-                                           prim_name);
-  // for (size_t i = 0; i < x_size.size(); i++) {
-  //   (void)CheckAndConvertUtils::CheckTypeValid("x_element_size", x_size_type, x_val_type, prim_name);
-  // }                                         
+                                           prim_name);}
   (void)CheckAndConvertUtils::CheckTypeValid("x_size", x_size_type, x_val_type, prim_name);
   (void)CheckAndConvertUtils::CheckValue("filter's batch", w_shape[0], kEqual, dout_shape[1], prim_name);
   (void)CheckAndConvertUtils::CheckValue("filter's channel", w_shape[1], kEqual, x_size[1], prim_name);
   (void)CheckAndConvertUtils::CheckValue("input_size's batch", x_size[0], kEqual, dout_shape[0], prim_name);
-
-  // if (*weight_shape[0] != *dout_shape[1]) {
-  //     MS_EXCEPTION(ValueError) << prim_name << " evaluator arg filter's channel " << weight_shape[0]->ToString()
-  //                              << " are not consistent with dout's channel " << dout_shape[1]->ToString();
-  // }
-  // if (*weight_shape[1] != *input_size_value[1]) {
-  //     MS_EXCEPTION(ValueError) << prim_name << " evaluator arg filter's batch " << weight_shape[1]->ToString()
-  //                              << " are not consistent with input_size's channel " << input_size_value[1]->ToString();
-  // }
-  // if (*input_size_value[0] != *dout_shape[0]) {
-  //     MS_EXCEPTION(ValueError) << prim_name << " evaluator arg input_size's batch " << input_size_value[0]->ToString()
-  //                              << " are not consistent with dout's batch " << dout_shape[0]->ToString();
-  // }
-  auto kernel = GetValue<std::vector<Int64ImmPtr>>(primitive->GetAttr(kKernelSize));
-  auto kernel_d = kernel[0]->value();
-  auto kernel_h = kernel[1]->value();
-  auto kernel_w = kernel[2]->value();
-  auto stride = GetValue<std::vector<Int64ImmPtr>>(primitive->GetAttr(kStride));
-  auto stride_d = stride[2]->value();
-  auto stride_h = stride[3]->value();
-  auto stride_w = stride[4]->value();
-  auto dilation = GetValue<std::vector<Int64ImmPtr>>(primitive->GetAttr(kDilation));
-  auto dilation_d = dilation[2]->value();
-  auto dilation_h = dilation[3]->value();
-  auto dilation_w = dilation[4]->value();
-  auto pad_mode = GetValue<std::string>(primitive->GetAttr(kPadMode));
+  auto kernel_size = CheckAndConvertUtils::CheckAttrIntOrTupleInt("kernel_size", primitive->GetAttr(kKernelSize),
+                                                                  prim_name);
+  auto kernel_d = kernel_size[0];
+  auto kernel_h = kernel_size[1];
+  auto kernel_w = kernel_size[2];
+  auto stride = CheckAndConvertUtils::CheckAttrIntOrTupleInt("stride", primitive->GetAttr("strides"), prim_name);
+  auto stride_d = stride[2];
+  auto stride_h = stride[3];
+  auto stride_w = stride[4];
+  auto dilations = CheckAndConvertUtils::CheckAttrIntOrTupleInt("dilation", primitive->GetAttr("dilations"), prim_name);
+  auto dilation_d = dilations[2];
+  auto dilation_h = dilations[3];
+  auto dilation_w = dilations[4];
+  int64_t pad_mode;
+  CheckAndConvertUtils::GetPadModEnumValue(primitive->GetAttr("pad_mode"), &pad_mode);
   // set the max shape and min shape of output
   std::vector<int64_t> x_size_max;
   std::vector<int64_t> x_size_min;
@@ -86,13 +70,12 @@ abstract::ShapePtr Conv3DBackpropInputInferShape(const PrimitivePtr &primitive,
     x_size_max.emplace_back(x_size[i]);
     x_size_min.emplace_back(1);
   }
-
-  if (pad_mode == "valid") {
+  if (pad_mode == PadMode::VALID) {
     std::unordered_map<std::string, ValuePtr> attrs;
     attrs.emplace(kPadList, MakeValue(std::vector<int64_t>{0, 0, 0, 0, 0, 0}));
     primitive->SetAttrs(attrs);
   }
-  if (pad_mode == "same") {
+  if (pad_mode == PadMode::SAME) {
     auto pad_needed_d =
       std::max((int64_t)(0), (dout_shape[2] - 1) * stride_d + dilation_d * (kernel_d - 1) + 1 - x_size[2]);
     auto pad_head = (int64_t)std::floor(pad_needed_d * 1.0 / 2);
@@ -106,7 +89,7 @@ abstract::ShapePtr Conv3DBackpropInputInferShape(const PrimitivePtr &primitive,
     auto pad_needed_w =
       std::max((int64_t)(0), (dout_shape[4] - 1) * stride_w + dilation_w * (kernel_w - 1) + 1 - x_size[4]);
     auto pad_left = (int64_t)std::floor(pad_needed_w * 1.0 / 2);
-    auto pad_right = pad_needed_h - pad_left;
+    auto pad_right = pad_needed_w - pad_left;
 
     std::unordered_map<std::string, ValuePtr> attrs1;
     std::vector<int64_t> pad_list = {pad_head, pad_tail, pad_top, pad_bottom, pad_left, pad_right};
@@ -145,7 +128,8 @@ AbstractBasePtr Conv3DBackpropInputInfer(const abstract::AnalysisEnginePtr &, co
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
 
-REGISTER_PRIMITIVE_EVAL_IMPL(Conv3DBackpropInput, prim::kPrimConv3DBackpropInput, Conv3DBackpropInputInfer, nullptr, true);
+REGISTER_PRIMITIVE_EVAL_IMPL(Conv3DBackpropInput, prim::kPrimConv3DBackpropInput, Conv3DBackpropInputInfer, nullptr,
+                             true);
 
 }  // namespace ops
 }  // namespace mindspore
