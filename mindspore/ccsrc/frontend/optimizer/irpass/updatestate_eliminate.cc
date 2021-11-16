@@ -153,6 +153,11 @@ AnfNodePtr EliminateUpdateStateWithDepend(const CNodePtr &update_state) {
   // Replace Depend with its input.
   if (depend->size() == kMinDependSize) {
     auto depend_input = depend->input(kInputIndex);
+    // Don't replace if depend_input only used by depend, and depend only used by update_state.
+    // Otherwise the depend_input node will be lost in the graph.
+    if (OnlyUsedByOneNode(depend_input, depend) && OnlyUsedByOneNode(depend, update_state)) {
+      return nullptr;
+    }
     mgr->Replace(depend, depend_input);
   } else {
     auto inputs = depend->inputs();
