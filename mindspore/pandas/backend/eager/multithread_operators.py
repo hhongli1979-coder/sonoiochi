@@ -15,18 +15,13 @@ def map(partitions, map_func):
             output_partitions[output_part.coord] = output_part
     return output_partitions
 
-def reduce(partitions, reduce_func):
-    num_rows, num_cols = partitions.shape
-    col_parts = []
-    for j in range(num_cols):
-        col_parts.append(Partition(pandas.concat([part.get() for part in partitions[:, j]])))
-    output_partitions = np.array(
-        [
-            [part.apply(reduce_func) ]
-            for part in col_parts
-        ]
-    )
+
+def reduce(partitions, reduce_func, axis=0):
+    output_partitions = axis_partition(partitions, axis, reduce_func)
+    if axis == 0 and isinstance(output_partitions[0,0].get(), pandas.Series):
+        output_partitions = output_partitions.T
     return output_partitions
+
 
 def repartition(partitions, output_shape):
     input_shape = partitions.shape
@@ -64,7 +59,7 @@ def to_pandas(partitions):
     output_df = pandas.concat(row_dfs)
     return output_df
 
-def axis_partition(partitions, axis):
+def axis_partition(partitions, axis, apply_func=None):
     """Perform repartitioning along given axis
 
     Args:
@@ -84,6 +79,8 @@ def axis_partition(partitions, axis):
             data = pandas.concat([part.get() for part in partitions[idx, :]], axis=axis)
             coord = (idx, 0)
         data_r, data_c = data.shape
+        if apply_func is not None:
+            data = apply_func(data)
         return Partition(data=data, coord=coord, num_rows=data_r, num_cols=data_c)
 
     with concurrent.futures.ThreadPoolExecutor() as executor:

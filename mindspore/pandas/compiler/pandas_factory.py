@@ -1,14 +1,16 @@
 import pandas
 
 class SumCount:
-    def __init__(self, **kwargs):
-        self.axis = kwargs["axis"]
+    def __init__(self, axis=0, skipna=True, numeric_only=False, **kwargs):
+        self.axis = axis
+        self.skipna = skipna
+        self.numeric_only = numeric_only
 
     def __call__(self, df):
         result = pandas.DataFrame(
                 {
-                    "sum": df.sum(axis=self.axis),
-                    "count": df.count(axis=self.axis),
+                    "sum": df.sum(axis=self.axis, skipna=self.skipna, numeric_only=self.numeric_only),
+                    "count": df.count(axis=self.axis, numeric_only=self.numeric_only),
                  }
                 )
         result = result if self.axis else result.T
@@ -16,19 +18,22 @@ class SumCount:
 
 
 class ReduceMean:
-    def __init__(self, **kwargs):
-        self.axis = kwargs["axis"]
+    def __init__(self, axis=0, skipna=True, numeric_only=False, **kwargs):
+        self.axis = axis
+        self.skipna = skipna
+        self.numeric_only = numeric_only
 
     def __call__(self, df):
         if self.axis:
-          sum_val = df["sum"]
-          count_val = df["count"]
+            sum_val = df["sum"]
+            count_val = df["count"]
         else:
-          sum_val = df.loc["sum"]
-          count_val = df.loc["count"]
+            sum_val = df.loc["sum"]
+            count_val = df.loc["count"]
+
         if not isinstance(sum_val, pandas.Series):
-          sum_val = sum_val.sum(axis=self.axis)
-          count_val = count_val.sum(axis=self.axis)
+            sum_val = sum_val.sum(axis=self.axis, skipna=self.skipna)
+            count_val = count_val.sum(axis=self.axis)
         return sum_val/count_val
 
 

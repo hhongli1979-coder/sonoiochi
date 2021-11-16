@@ -15,7 +15,7 @@ class BaseFrame(ABC):
         pass
 
     @abstractmethod
-    def map_reduce(self, map_func, reduce_func):
+    def map_reduce(self, map_func, reduce_func, axis=0):
         pass
 
     @abstractmethod
